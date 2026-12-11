@@ -1,5 +1,6 @@
 package ch.urinet.archiv.protokoll.application;
 
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 
 import java.util.List;
@@ -11,6 +12,9 @@ import java.util.List;
 public interface ZugriffProtokoll {
 
     void schreiben(ZugriffEintrag eintrag);
+
+    /** Schreibt in das angegebene aktive Mandantenschema, auch ausserhalb einer Mandanten-Anfrage. */
+    void schreiben(MandantCode mandant, ZugriffEintrag eintrag);
 
     /**
      * Schreibt mehrere Einträge in der laufenden Transaktion (z. B. ein Lauf und je Dokument ein Eintrag beim

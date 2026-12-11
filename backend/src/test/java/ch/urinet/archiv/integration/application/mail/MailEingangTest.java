@@ -38,6 +38,12 @@ class MailEingangTest {
     private final MailEinrichten einrichten = new MailEinrichten(new Register(), konfiguration, schluessel);
 
     @Test
+    void abrufgrenzeDarfDieVorgeseheneNachrichtenmengeNichtUeberschreiten() {
+        assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, post, 51)).hasMessageContaining("zwischen 1 und 50");
+    }
+
+    @Test
     void ohnePostfachOderInaktivRuftDasArchivNichtsAb() {
         assertThat(eingang.abrufen(URINET)).isEmpty();
         einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",

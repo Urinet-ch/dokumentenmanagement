@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideApi } from '../../../gemeinsam/api';
+import { UploadFortschritt } from '../../upload-fortschritt';
 import { Eintrag } from './eintrag';
 import { WarteschlangeUpload } from './warteschlange-upload';
 
@@ -30,6 +31,7 @@ describe('WarteschlangeUpload (Req 4.7, 4.9)', () => {
   };
 
   it('sendet Rohaufnahmen als Originale und Zuschnitte als Arbeitsfassungen, als ein Dokument', async () => {
+    const fortschrittUebernehmen = vi.spyOn(TestBed.inject(UploadFortschritt), 'uebernehmen');
     const antwort = upload.senden(eintrag);
     const anfrage = http.expectOne({ method: 'POST', url: '/api/v1/dokumente' });
     const formular = anfrage.request.body as FormData;
@@ -44,7 +46,9 @@ describe('WarteschlangeUpload (Req 4.7, 4.9)', () => {
     expect(await Promise.all(arbeitsfassungen.map((d) => d.text()))).toEqual(['ab1', 'ab2']);
     expect(formular.get('zusammenfassen')).toBe('true');
     anfrage.flush([{ datei: 'Aufnahme 13.11.2026 08:15', status: 'NEU', id: 'd1' }], { status: 202, statusText: 'Accepted' });
-    expect(await antwort).toEqual({ art: 'angenommen', ergebnisse: [{ datei: 'Aufnahme 13.11.2026 08:15', status: 'NEU', id: 'd1' }] });
+    const ergebnisse = [{ datei: 'Aufnahme 13.11.2026 08:15', status: 'NEU', id: 'd1' }];
+    expect(await antwort).toEqual({ art: 'angenommen', ergebnisse });
+    expect(fortschrittUebernehmen).toHaveBeenCalledWith(ergebnisse);
   });
 
   it('liefert Status und Meldung einer Ablehnung', async () => {

@@ -1,11 +1,10 @@
-package ch.urinet.archiv.dokument.adapter.out.tika;
+package ch.urinet.archiv.dokument.adapter.out.dateityp;
 
 import ch.urinet.archiv.dokument.application.Typerkennung;
+import ch.urinet.archiv.dokument.domain.Dateipruefung;
 import ch.urinet.archiv.dokument.domain.Dateityp;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.apache.tika.Tika;
 
-import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -13,19 +12,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 
-/**
- * Erkennt den Typ nur am Inhalt (Magic Bytes, Req 3.3): Apache Tika bekommt den Strom ohne Namen, damit weder die
- * Endung noch der Content-Type der Anfrage zählen.
- */
+/** Erkennt unterstützte Upload-Typen anhand der festen Dateisignatur, ohne den Inhalt zu dekodieren. */
 @ApplicationScoped
-public class TikaTyperkennung implements Typerkennung {
-
-    private final Tika tika = new Tika();
+public class MagicByteTyperkennung implements Typerkennung {
 
     @Override
     public Optional<Dateityp> erkennen(Path datei) {
-        try (InputStream ein = new BufferedInputStream(Files.newInputStream(datei))) {
-            return Dateityp.ausMime(tika.detect(ein));
+        try {
+            long groesse = Files.size(datei);
+            try (InputStream ein = Files.newInputStream(datei)) {
+                return Dateipruefung.ausKopf(ein.readNBytes(Dateipruefung.KOPF), groesse);
+            }
         } catch (IOException e) {
             throw new UncheckedIOException("Upload-Datei nicht lesbar", e);
         }

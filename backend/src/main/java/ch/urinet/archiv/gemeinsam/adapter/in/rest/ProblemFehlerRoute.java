@@ -116,6 +116,8 @@ public class ProblemFehlerRoute {
         router.route(PUBLIC).order(RouteConstants.ROUTE_ORDER_BODY_HANDLER - 1)
                 .handler(this::chunkedBegrenzen)
                 .failureHandler(this::begrenzteAnfrageZuGross);
+        // Erst die globale Grössengrenze (413), danach das Identitätskontingent, beide vor dem Multipart-Staging.
+        router.route(API).order(RouteConstants.ROUTE_ORDER_UPLOAD_LIMIT - 2).handler(this::grenzePruefen);
         router.route().order(-2).failureHandler(this::ueberlastet);
         router.route(API).order(-1).failureHandler(this::behandeln);
     }

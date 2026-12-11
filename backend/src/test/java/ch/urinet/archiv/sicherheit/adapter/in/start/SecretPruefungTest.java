@@ -36,6 +36,8 @@ class SecretPruefungTest {
         SmallRyeConfig config = config("api", Map.of());
         assertThat(config.getValue(DB_APP, String.class)).isEqualTo("attrappe-archiv_db_app");
         assertThat(config.getValue(DB_OWNER, String.class)).isEqualTo("attrappe-archiv_db_owner");
+        assertThat(config.getValue("archiv.api-token.pepper-datei", String.class))
+                .isEqualTo("attrappe-archiv_api_token_pepper");
     }
 
     @Test
@@ -43,8 +45,47 @@ class SecretPruefungTest {
         dateien("s3_app_zugang_id", "s3_app_zugang_geheimnis", "archiv_db_owner", "archiv_manifest_key");
         assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_OWNER, String.class))
                 .hasMessageContaining("archiv_db_app")
+                .hasMessageContaining("archiv_api_token_pepper")
                 .hasMessageContaining("infomaniak_ai_token")
                 .hasMessageContaining(verzeichnis.toString());
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("req-2.5")
+    void apiTokenSchluesselErfordertAppGeheimnisDatei() throws IOException {
+        dateien("s3_app_zugang_id");
+        Map<String, String> ohneAppGeheimnis = Map.of(SecretPruefung.PFLICHT, "s3_app_zugang_id",
+                SecretPruefung.MIGRIEREN, "false", SecretPruefung.ADMIN_URL, "");
+
+        assertThatThrownBy(() -> config("api", ohneAppGeheimnis)
+                .getValue("quarkus.s3.aws.credentials.static-provider.access-key-id", String.class))
+                .hasMessageContaining("archiv_db_app")
+                .hasMessageContaining("archiv_api_token_pepper");
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("req-2.5")
+    void fehlenderApiTokenPepperVerhindertProdStart() throws IOException {
+        dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
+                "infomaniak_ai_token", "archiv_manifest_key", "keycloak_verwaltung_secret");
+
+        assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_APP, String.class))
+                .hasMessageContaining("archiv_api_token_pepper");
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("req-2.5")
+    void apiTokenSchluesselIstFuerWorkerNichtPflicht() throws IOException {
+        dateien("s3_app_zugang_id");
+        Map<String, String> ohneAppGeheimnis = Map.of(SecretPruefung.PFLICHT, "s3_app_zugang_id",
+                SecretPruefung.MIGRIEREN, "false");
+
+        assertThatCode(() -> config("worker", ohneAppGeheimnis)
+                .getValue("quarkus.s3.aws.credentials.static-provider.access-key-id", String.class))
+                .doesNotThrowAnyException();
     }
 
     @Test
@@ -77,7 +118,9 @@ class SecretPruefungTest {
     void workerLehntZugaengeAusDerUmgebungOhneWertInDerMeldungAb() throws IOException {
         alleDateien();
         for (var ziel : SecretPruefung.ZIELE.entrySet()) {
-            if (ziel.getValue().equals("keycloak_verwaltung_secret") || ziel.getValue().equals("archiv_db_owner")) {
+            if (ziel.getValue().equals("keycloak_verwaltung_secret") || ziel.getValue().equals("archiv_db_owner")
+                    || ziel.getValue().equals("archiv_api_token_pepper")
+                    || ziel.getValue().equals("namenssperre_salz")) {
                 continue;
             }
             assertThatThrownBy(() -> config("worker", Map.of(SecretPruefung.MIGRIEREN, "false",
@@ -90,8 +133,8 @@ class SecretPruefungTest {
 
     @Test
     void eigentuemerNurBeiMigration() throws IOException {
-        dateien("archiv_db_app", "s3_app_zugang_id", "s3_app_zugang_geheimnis", "infomaniak_ai_token",
-                "archiv_manifest_key", "keycloak_verwaltung_secret");
+        dateien("archiv_db_app", "archiv_api_token_pepper", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
+                "infomaniak_ai_token", "archiv_manifest_key", "keycloak_verwaltung_secret");
         assertThatCode(() -> config("worker", Map.of()).getValue(DB_APP, String.class)).as("Worker")
                 .doesNotThrowAnyException();
         assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_APP, String.class)).as("API")
@@ -99,8 +142,26 @@ class SecretPruefungTest {
     }
 
     @Test
+    void namenssperreSalzIstBeiGetrennterBestandsmigrationPflicht() throws IOException {
+        dateien("archiv_db_app", "archiv_db_owner", "archiv_api_token_pepper", "s3_app_zugang_id",
+                "s3_app_zugang_geheimnis", "infomaniak_ai_token", "archiv_manifest_key",
+                "keycloak_verwaltung_secret");
+
+        assertThatThrownBy(() -> config("migration", Map.of()).getValue(DB_OWNER, String.class))
+                .hasMessageContaining("namenssperre_salz");
+
+        dateien("namenssperre_salz");
+        assertThatCode(() -> config("migration", Map.of()).getValue(DB_OWNER, String.class))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> config("migration", Map.of("archiv.verwaltung.namenssperre-salz",
+                "synthetisch-uebersteuert")).getValue(DB_OWNER, String.class))
+                .hasMessageContaining("namenssperre_salz")
+                .hasMessageNotContaining("synthetisch-uebersteuert");
+    }
+
+    @Test
     void laufzeitrolleBrauchtBeiGetrennterMigrationKeinenEigentuemerZugang() throws IOException {
-        dateien("archiv_db_app", "s3_app_zugang_id", "s3_app_zugang_geheimnis", "infomaniak_ai_token",
+        dateien("archiv_db_app", "archiv_api_token_pepper", "s3_app_zugang_id", "s3_app_zugang_geheimnis", "infomaniak_ai_token",
                 "archiv_manifest_key", "keycloak_verwaltung_secret");
         SmallRyeConfig laufzeit = config("api", Map.of("archiv.db.migration-separat", "true"));
 
@@ -110,7 +171,7 @@ class SecretPruefungTest {
 
     @Test
     void adminKommandoVerlangtEigentuemerdateiBeimZugriff() throws IOException {
-        dateien("archiv_db_app", "s3_app_zugang_id", "s3_app_zugang_geheimnis", "infomaniak_ai_token",
+        dateien("archiv_db_app", "archiv_api_token_pepper", "s3_app_zugang_id", "s3_app_zugang_geheimnis", "infomaniak_ai_token",
                 "archiv_manifest_key", "keycloak_verwaltung_secret");
         SmallRyeConfig kommando = config("kommando", Map.of("archiv.db.migration-separat", "true"));
 
@@ -119,8 +180,22 @@ class SecretPruefungTest {
     }
 
     @Test
+    void restoreKommandoVerlangtKeineMigrationsSecrets() throws IOException {
+        dateien("archiv_db_app", "archiv_api_token_pepper");
+        SmallRyeConfig kommando = config("kommando", Map.of(
+                "archiv.db.migration-separat", "true",
+                "archiv.db.kommando-ohne-eigentuemer", "true",
+                SecretPruefung.PFLICHT, "archiv_db_app",
+                SecretPruefung.MIGRIEREN, "false",
+                SecretPruefung.ADMIN_URL, ""));
+
+        assertThatCode(() -> kommando.getOptionalValue(DB_OWNER, String.class)).doesNotThrowAnyException();
+        assertThat(kommando.getValue(DB_APP, String.class)).isEqualTo("attrappe-archiv_db_app");
+    }
+
+    @Test
     void keycloakSecretNurFuerApiUndKommando() throws IOException {
-        dateien("archiv_db_app");
+        dateien("archiv_db_app", "archiv_api_token_pepper");
         Map<String, String> ohneMigration = Map.of(SecretPruefung.PFLICHT, "archiv_db_app",
                 SecretPruefung.MIGRIEREN, "false");
 
@@ -136,7 +211,7 @@ class SecretPruefungTest {
 
     @Test
     void keycloakSecretErstMitAdminAdresse() throws IOException {
-        dateien("archiv_db_app");
+        dateien("archiv_db_app", "archiv_api_token_pepper");
         Map<String, String> ohneAdresse = Map.of(SecretPruefung.PFLICHT, "archiv_db_app",
                 SecretPruefung.MIGRIEREN, "false", SecretPruefung.ADMIN_URL, "");
 
@@ -157,8 +232,8 @@ class SecretPruefungTest {
     @Test
     @Tag("req-16.24")
     void stufePOhneKiUndManifestSchluesselZulaessigUndStufeBVerlangtKiToken() throws IOException {
-        dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
-                "keycloak_verwaltung_secret");
+        dateien("archiv_db_app", "archiv_db_owner", "archiv_api_token_pepper", "s3_app_zugang_id",
+                "s3_app_zugang_geheimnis", "keycloak_verwaltung_secret", "namenssperre_salz");
         String pflichtOhneKiOderManifest = "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis";
         SmallRyeConfig stufeP = config("api", Map.of(SecretPruefung.PFLICHT, pflichtOhneKiOderManifest));
 
@@ -174,8 +249,9 @@ class SecretPruefungTest {
     }
 
     private void alleDateien() throws IOException {
-        dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
-                "infomaniak_ai_token", "archiv_manifest_key", "keycloak_verwaltung_secret");
+        dateien("archiv_db_app", "archiv_db_owner", "archiv_api_token_pepper", "s3_app_zugang_id",
+                "s3_app_zugang_geheimnis", "infomaniak_ai_token", "archiv_manifest_key",
+                "keycloak_verwaltung_secret", "namenssperre_salz");
     }
 
     private void dateien(String... namen) throws IOException {
@@ -194,12 +270,13 @@ class SecretPruefungTest {
         werte.put("archiv.rolle", rolle);
         werte.put("%prod." + SecretPruefung.PFLICHT,
                 "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis,infomaniak_ai_token,archiv_manifest_key");
-        werte.put("%prod." + SecretPruefung.PFLICHT_MIGRATION, "archiv_db_owner");
+        werte.put("%prod." + SecretPruefung.PFLICHT_MIGRATION, "archiv_db_owner,namenssperre_salz");
         werte.put(SecretPruefung.MIGRIEREN, "true");
         werte.put("%prod." + SecretPruefung.ADMIN_URL, "http://kc:8080");
         werte.put("%prod.smallrye.config.source.file.locations", verzeichnis.toString());
         SecretPruefung.ZIELE.forEach((ziel, datei) -> werte.put("%prod." + ziel,
-                "${" + datei + (datei.equals("keycloak_verwaltung_secret") ? ":" : "") + "}"));
+                "${" + datei + (datei.equals("keycloak_verwaltung_secret")
+                        || datei.equals("archiv_api_token_pepper") ? ":" : "") + "}"));
         return new SmallRyeConfigBuilder()
                 .addDefaultInterceptors()
                 .addDiscoveredInterceptors()

@@ -43,10 +43,15 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
      * Tabellen, in die die App-Rolle nur einfügt und aus denen sie nur liest (Req 10.3, 10.10). Zusätzlich verhindert je
      * ein Trigger UPDATE, DELETE und TRUNCATE, auch für den Eigentümer.
      */
+    // Triggergeschützte Steuer-Tabellen mit Sperren bleiben ausserhalb dieser ACL-Liste, damit UPDATE verfügbar ist.
     static final List<String> NUR_EINFUEGEN = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
             "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version", "wissensseite_version",
-            "wissensseite_version_dokument", "wissens_log", "steuer_jahresfreigabe", "steuer_nachlauf_vorschlag",
-            "steuer_nachlauf_korrektur");
+            "wissensseite_version_dokument", "wissens_log", "steuer_nachlauf_vorschlag",
+            "steuer_nachlauf_korrektur", "dokument_beziehung");
+    /** Steuer-Tabellen mit Sperren behalten UPDATE, erlauben der App-Rolle aber weder DELETE noch TRUNCATE. */
+    static final List<String> KEIN_DELETE_TRUNCATE = List.of("steuer_jahresfreigabe", "steuer_markierung",
+            "steuer_markierung_version");
+    static final List<String> NUR_EINFUEGEN_PUBLIC = List.of("benutzername_sperre", "sicherung_export");
     /** Spalten von {@code public.mandant}, die die App-Rolle ändern darf (Changeset 047): nur Einstellungen. */
     static final List<String> REGISTER_SPALTEN_APP = List.of("geschaeftsjahr_ende", "kennungen", "wissen_freigeschaltet");
 
@@ -361,9 +366,10 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
                 + "public.verwaltung_vorgang to "
                 + appRolle);
         befehl.execute("grant select, insert, update on public.mandant_budget to " + appRolle);
-        befehl.execute("grant select, insert on public.benutzername_sperre to " + appRolle);
+        for (String tabelle : NUR_EINFUEGEN_PUBLIC) {
+            befehl.execute("grant select, insert on public." + tabelle + " to " + appRolle);
+        }
         befehl.execute("grant select on public.benutzername_sperre_status to " + appRolle);
-        befehl.execute("grant select, insert on public.sicherung_export to " + appRolle);
         befehl.execute("grant select, insert, update, delete on public.token_widerruf to " + appRolle);
         befehl.execute("grant usage, select on all sequences in schema public to " + appRolle);
     }
@@ -408,7 +414,8 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
     /**
      * Die App-Rolle liest und schreibt, legt aber keine Tabellen an; ohne die Rolle (Dev Services) entfällt das. Auf den
      * Tabellen aus {@link #NUR_EINFUEGEN} entzieht sie UPDATE, DELETE und TRUNCATE wieder, in derselben Transaktion wie
-     * das GRANT (auch über die Default Privileges vergebene Rechte).
+     * das GRANT (auch über die Default Privileges vergebene Rechte). Für {@link #KEIN_DELETE_TRUNCATE} bleiben
+     * UPDATE-Rechte für die Tabellen-Sperren bestehen.
      */
     private void berechtigen(Statement befehl, String schema) throws SQLException {
         if (!rolleVorhanden(befehl.getConnection())) {
@@ -425,6 +432,11 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
         for (String tabelle : NUR_EINFUEGEN) {
             if (tabelleVorhanden(befehl.getConnection(), schema, tabelle)) {
                 befehl.execute("revoke update, delete, truncate on " + schema + "." + tabelle + " from " + appRolle);
+            }
+        }
+        for (String tabelle : KEIN_DELETE_TRUNCATE) {
+            if (tabelleVorhanden(befehl.getConnection(), schema, tabelle)) {
+                befehl.execute("revoke delete, truncate on " + schema + "." + tabelle + " from " + appRolle);
             }
         }
     }

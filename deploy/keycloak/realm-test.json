@@ -1192,8 +1192,7 @@
         "realm-management": [
           "query-users",
           "view-users",
-          "manage-users",
-          "manage-consent"
+          "manage-users"
         ]
       }
     },

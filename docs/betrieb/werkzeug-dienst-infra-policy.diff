@@ -1,0 +1,51 @@
+diff --git a/bin/compose-policy.py b/bin/compose-policy.py
+--- a/bin/compose-policy.py
++++ b/bin/compose-policy.py
+@@ -113,7 +113,7 @@
+     "image", "restart", "env_file", "environment", "networks", "healthcheck", "labels",
+     "volumes", "secrets", "read_only", "tmpfs", "cap_drop", "security_opt", "user",
+     "mem_limit", "cpus", "command", "entrypoint", "depends_on", "init",
+-    "stop_grace_period", "working_dir",
++    "stop_grace_period", "working_dir", "pids_limit",
+ }
+ TOP_KEYS = {"name", "services", "networks", "volumes", "secrets"}
+ SECURITY_OPTS = {"no-new-privileges", "no-new-privileges:true", "no-new-privileges=true"}
+@@ -1024,6 +1024,10 @@
+         p.fail("include nicht erlaubt (bindet Dateien ausserhalb des Bundles ein)")
+     services = raw.get("services") or {}
+     for svc, s in (services.items() if isinstance(services, dict) else []):
++        if isinstance(s, dict) and "pids_limit" in s:
++            pids_limit = s["pids_limit"]
++            if type(pids_limit) is not int or not 1 <= pids_limit <= 64:
++                p.fail(f"Service {svc}: pids_limit muss eine ganze Zahl zwischen 1 und 64 sein")
+         if isinstance(s, dict) and "extends" in s:
+             p.fail(f"Service {svc}: extends nicht erlaubt (bindet Dateien ausserhalb des Bundles ein)")
+         # Einen Service mit inaktivem Profil lässt «compose config» weg — die
+@@ -1274,6 +1278,10 @@
+         for k in s:
+             if k not in SERVICE_KEYS and not k.startswith("x-"):
+                 p.fail(f"{where}: Schlüssel '{k}' nicht erlaubt")
++        if "pids_limit" in s:
++            pids_limit = s["pids_limit"]
++            if isinstance(pids_limit, bool) or not isinstance(pids_limit, int) or not 1 <= pids_limit <= 64:
++                p.fail(f"{where}: pids_limit muss eine ganze Zahl zwischen 1 und 64 sein")
+         img = str(s.get("image", ""))
+         d = compose_image(app, img)
+         if d is None:
+diff --git a/tests/compose-policy-test.sh b/tests/compose-policy-test.sh
+--- a/tests/compose-policy-test.sh
++++ b/tests/compose-policy-test.sh
+@@ -206,9 +206,13 @@
+       traefik.http.middlewares.qrreceiver-rl.ratelimit.average: "5"' | fall ok qrreceiver "zweiter Router mit && (… || …) und Middleware"
+ mit 'tls.certresolver' '      traefik.http.routers.qrreceiver.middlewares: qrreceiver-h
+       traefik.http.middlewares.qrreceiver-h.headers.stsseconds: "31536000"' | fall ok qrreceiver "Middleware headers"
++mit 'image:' '    pids_limit: 64' | fall ok qrreceiver "pids_limit 64"
+ for d in 2m 1m30s 120s 500ms; do mit 'image:' "    stop_grace_period: $d" | fall ok qrreceiver "stop_grace_period $d"; done
+ 
+ echo "── Verstösse (müssen abgelehnt werden)"
++for p in 0 65 '"64"'; do
++  mit 'image:' "    pids_limit: $p" | GRUND=pids_limit fall abgelehnt qrreceiver "pids_limit $p ausserhalb des Bereichs"
++done
+ for d in 121s 1h 2m0.5s; do
+   mit 'image:' "    stop_grace_period: $d" | GRUND=stop_grace_period fall abgelehnt qrreceiver "stop_grace_period $d (über 120 s)"
+ done

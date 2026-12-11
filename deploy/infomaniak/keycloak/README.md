@@ -223,7 +223,7 @@ Was dieses Muster leistet:
   `master`, Benutzer `archiv-admin`, Server `http://kc:8080` (intern; die Admin-Konsole bleibt für Traefik gesperrt).
 - **`-Duser.home=/tmp`:** Das Dateisystem ist schreibgeschützt; die `kcadm`-Konfiguration (mit Token) liegt im tmpfs `/tmp` und
   verschwindet mit dem Container. `$HOME` genügt nicht, `kcadm` nimmt `user.home` der JVM.
-- **Speicher:** Der Container erbt `mem_limit: 768m` des Dienstes `kc` zusätzlich zum laufenden Keycloak. `KC_OPTS` (nur `kcadm.sh`
+- **Speicher:** Der Container erbt `mem_limit: 640m` des Dienstes `kc` zusätzlich zum laufenden Keycloak. `KC_OPTS` (nur `kcadm.sh`
   liest `KC_OPTS`, nicht `JAVA_OPTS`) hält den Heap bei 96 MiB. Jeder `kcadm`-Aufruf startet eine JVM: Lokal dauerten alle Läufe des Echt-Tests (rund ein Dutzend)
   zusammen rund eineinhalb Minuten, auf der VPS (`cpus: 0.6`) länger; nicht gleichzeitig mit einer Speichermessung (Aufgabe 1.10) oder einem Deploy starten.
 - **Keine Geheimnisse in der Ausgabe.** Die Vorlagen schreiben nur Meldungen über Flows, Rollen und Einstellungen; temporäre Dateien
@@ -318,14 +318,24 @@ Der Realm-Import wirkt nur bei der Erstanlage. Auf einer bestehenden Stufe A die
    Leerlauf-Laufzeiten der Offline-Sitzungen setzen.
 2. Aus der zusammengesetzten Standardrolle `default-roles-urinet-archiv` die Rolle `offline_access` entfernen.
 3. Beim Client `archiv-pwa` die Standard-Scopes mit dem Export abgleichen und alle optionalen Scopes entfernen.
-4. Dem Dienstkonto `archiv-verwaltung` die Rolle `manage-consent` von `realm-management` zuweisen; sie wird nur für den
-   serverseitigen Widerruf der PWA-Einwilligung verwendet.
+4. Keine zusätzliche Rolle zuweisen: Das bestehende `manage-users`-Recht von `realm-management` deckt auch den
+   benutzerspezifischen Widerruf von Einwilligungen über die Admin-API ab.
 5. Bestehende Einwilligungen und Offline-Sitzungen des Clients `archiv-pwa` widerrufen. Den Abschluss erst bestätigen,
    wenn keine solche Sitzung mehr besteht.
 
 Danach die wirksamen Realm-Einstellungen, Scope-Zuordnungen und den Widerruf einer vorhandenen Einwilligung prüfen.
 Keine anderen Clients oder Benutzersitzungen ändern. Der Nachweis `RealmExportKeycloakTest` prüft den Export gegen einen
 frisch importierten Keycloak; er ersetzt die Prüfung der bestehenden Stufe A nicht.
+
+Die Vorlage [`sr-b2-01-nachruesten-vorlage.sh`](./sr-b2-01-nachruesten-vorlage.sh) wird wie die anderen Vorlagen im
+Wegwerf-Container zuerst mit `bash <vorlagenpfad>/vorlage-ausfuehren.sh <vorlagenpfad>/sr-b2-01-nachruesten-vorlage.sh --pruefen` aufgerufen
+(Exit 0: nichts zu tun; Exit 10: Änderungen nötig), dann mit
+`bash <vorlagenpfad>/vorlage-ausfuehren.sh <vorlagenpfad>/sr-b2-01-nachruesten-vorlage.sh` zum Angleichen und
+Nachprüfen. Ein weiterer Prüflauf muss Exit 0 ergeben; `<vorlagenpfad>` bezeichnet das im Container eingehängte Verzeichnis.
+Stufe A wurde am 08.12.2026 nachgerüstet. Der lokale Nachweis:
+`bash deploy/infomaniak/keycloak/test/sr-b2-01-nachruesten-keycloak-test.sh` (Wegwerf-Keycloak, nicht in der CI).
+Fehler bei Abfragen prüft `bash deploy/infomaniak/keycloak/test/sr-b2-01-nachruesten-vorlage-test.sh`
+(kcadm-Attrappe, kein Docker).
 
 ## Kontoverwaltung einschränken (Aufgabe 26.2)
 Spec 06, Req 11.5: In der Kontoverwaltung ändert ein Benutzer weder Benutzername, Name, E-Mail noch Mandant und verknüpft kein

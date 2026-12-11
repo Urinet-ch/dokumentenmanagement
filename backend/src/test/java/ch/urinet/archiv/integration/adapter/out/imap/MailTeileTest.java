@@ -1,6 +1,7 @@
 package ch.urinet.archiv.integration.adapter.out.imap;
 
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Anhang;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import jakarta.activation.DataHandler;
 import jakarta.mail.Part;
 import jakarta.mail.Session;
@@ -77,6 +78,21 @@ class MailTeileTest {
 
         bestaetigt.setHeader("Authentication-Results", "anderer-auth; dmarc=pass header.from=example.invalid");
         assertThat(MailTeile.absenderBestaetigt(bestaetigt, "mail-auth")).isFalse();
+    }
+
+    @Test
+    void absenderpruefungGibtNurBegrenzteProtokolldatenZurueck() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=pass header.from=example.invalid");
+
+        assertThat(MailTeile.absenderpruefung(neuGelesen(nachricht), "mail-auth"))
+                .isEqualTo(new Absenderpruefung(true, Absenderpruefung.Grund.BESTAETIGT,
+                        Optional.of("mail-auth"), Absenderpruefung.DmarcErgebnis.PASS));
+
+        nachricht.setHeader("Authentication-Results", "fremd-auth; dmarc=pass header.from=example.invalid");
+        assertThat(MailTeile.absenderpruefung(neuGelesen(nachricht), "mail-auth"))
+                .isEqualTo(new Absenderpruefung(false, Absenderpruefung.Grund.AUTHSERV_ID_ABWEICHEND,
+                        Optional.of("fremd-auth"), Absenderpruefung.DmarcErgebnis.PASS));
     }
 
     @Test
