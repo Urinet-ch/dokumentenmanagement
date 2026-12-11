@@ -148,7 +148,9 @@ public final class Testdokumente {
             throws SQLException {
         String schema = new MandantCode(angaben.mandant()).schema();
         String sql = "insert into " + schema + ".dokument (id, art, titel, quelle, vertraulichkeit, erstellt_von, "
-                + "person_benutzer, status, bestaetigt, bestaetigt_von) values (?, ?, ?, 'UPLOAD', ?, ?, ?, ?, ?, ?)"
+                + "person_benutzer, status, archiviert, bestaetigt, bestaetigt_von) "
+                + "values (?, ?, ?, 'UPLOAD', ?, ?, ?, ?, "
+                + "case when ? = 'ARCHIVIERT' then clock_timestamp() end, ?, ?)"
                 + (fallsFehlt ? " on conflict (id) do nothing" : "");
         try (Connection verbindung = datenquelle.getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
@@ -159,8 +161,9 @@ public final class Testdokumente {
             einfuegen.setString(5, angaben.erstelltVon());
             einfuegen.setString(6, angaben.personBenutzer());
             einfuegen.setString(7, angaben.status());
-            einfuegen.setObject(8, angaben.bestaetigt() ? OffsetDateTime.now() : null, Types.TIMESTAMP_WITH_TIMEZONE);
-            einfuegen.setString(9, angaben.bestaetigt() ? "probe" : null);
+            einfuegen.setString(8, angaben.status());
+            einfuegen.setObject(9, angaben.bestaetigt() ? OffsetDateTime.now() : null, Types.TIMESTAMP_WITH_TIMEZONE);
+            einfuegen.setString(10, angaben.bestaetigt() ? "probe" : null);
             einfuegen.executeUpdate();
         }
     }
