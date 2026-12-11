@@ -86,20 +86,16 @@ danach ist der Stapelstatus nicht mehr `GETRENNT`.
   ~/urinet-archiv-probelauf/stapelprotokoll.json
 ```
 
-Das Protokoll gibt es nicht als Export-Knopf. Vor einer Entscheidung im
-Eingangskorb mit dem folgenden Befehl abrufen. Das Werkzeug liest das API-Token
-aus `~/.config/urinet-archiv/token`, prüft die Dateirechte und folgt keinen
-Weiterleitungen. Es schreibt nur in den vom Generator markierten Ordner
-`~/urinet-archiv-probelauf` ausserhalb des Repositorys und überschreibt keine
-vorhandene Datei:
+Vor einer Entscheidung im Eingangskorb die Seite «Stapel» in der angemeldeten
+Web-App öffnen und den Stapel auswählen. «Stapelprotokoll als JSON
+herunterladen» speichert die angezeigten Daten als `stapelprotokoll.json`.
+Diesen Download unter `~/urinet-archiv-probelauf/stapelprotokoll.json`
+ausserhalb des Repositorys und der Golden-Wurzel ablegen. Der Abruf nutzt die
+bereits angemeldete Sitzung; ein API-Token oder kopiertes Sitzungstoken ist
+nicht erforderlich.
 
-```sh
-~/urinet-archiv-probelauf-venv/bin/python -m tools.probelauf.stapelprotokoll_exportieren \
-  --basis-url "<API-BASIS-URL>" \
-  --stapel-id "<STAPEL-ID>"
-```
-
-Die Ausgabe liegt unter `~/urinet-archiv-probelauf/stapelprotokoll.json`.
+Für den Probelauf keine Anmeldedaten oder Sitzungstoken in Argumente,
+Umgebungsvariablen, Logs oder Berichte übernehmen.
 
 Exit-Code 0 bedeutet «Gate Probelauf erfüllt», 1 bedeutet Abweichungen oder ein
 unvollständiges Protokoll; 2 weist auf eine unlesbare Eingabe/Erwartungsdatei

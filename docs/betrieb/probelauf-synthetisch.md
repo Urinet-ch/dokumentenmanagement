@@ -74,26 +74,17 @@ nachgebildeten QR-Seiten.
 ## 4. Stapelprotokoll sichern und vergleichen
 
 Das Protokoll vor jeder Entscheidung im Eingangskorb abrufen, solange der
-Stapel den Status `GETRENNT` hat. Einen Export-Knopf gibt es nicht. Token aus
-der lokalen Datei lesen lassen; nie als Kommandozeilenargument oder
-Umgebungsvariable einsetzen. Falls nötig, die Dateirechte auf dem Mac setzen:
+Stapel den Status `GETRENNT` hat. In der angemeldeten Web-App die Seite
+«Stapel» öffnen und den Stapel auswählen. «Stapelprotokoll als JSON
+herunterladen» speichert die bereits in der Sitzung angezeigten Daten als
+`stapelprotokoll.json`. Den Download direkt unter
+`~/urinet-archiv-probelauf/stapelprotokoll.json` ausserhalb des Repositorys
+und der Golden-Wurzel ablegen.
 
-```sh
-chmod 600 ~/.config/urinet-archiv/token
-```
-
-Im Repository-Hauptverzeichnis den folgenden Python-Aufruf ausführen. Die
-Platzhalter durch die Werte der Testumgebung ersetzen. Das Werkzeug liest das
-Token aus `~/.config/urinet-archiv/token`, prüft dessen Dateirechte und folgt
-keinen Weiterleitungen. Es speichert das Protokoll nur in
-`~/urinet-archiv-probelauf/stapelprotokoll.json` ausserhalb des Repositorys;
-die Datei darf noch nicht existieren:
-
-```sh
-~/urinet-archiv-probelauf-venv/bin/python -m tools.probelauf.stapelprotokoll_exportieren \
-  --basis-url "<API-BASIS-URL>" \
-  --stapel-id "<STAPEL-ID>"
-```
+Für den Abruf genügt ein berechtigtes Benutzerkonto in der Web-App; es wird
+weder ein API-Token noch ein kopiertes Sitzungstoken benötigt. Keine
+Anmeldedaten oder Sitzungstoken in Befehle, Umgebungsvariablen, Logs oder
+Berichte übernehmen.
 
 Das Vergleichswerkzeug gegen die vom Generator erzeugte Erwartung ausführen:
 

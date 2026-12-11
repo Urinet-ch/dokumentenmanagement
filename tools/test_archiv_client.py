@@ -5,6 +5,7 @@ Aufruf: python3 -m unittest tools/test_archiv_client.py
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import socket
@@ -18,10 +19,12 @@ from email.policy import HTTP
 from io import StringIO
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import archiv_client  # noqa: E402
+from tools.probelauf import stapelprotokoll_exportieren as stapelprotokoll_export  # noqa: E402
 
 TOKEN = "urn_probe_token"
 
@@ -448,6 +451,168 @@ class ArchivClientTest(unittest.TestCase):
             archiv_client.archivieren(self.pdf("r.pdf"), self.metadaten("2026-901"), url=self.url)
 
         self.assertEqual([], _Archiv.empfangen)
+
+    def test_token_datei_muss_eine_ascii_zeile_sein_ohne_inhalt_in_fehlermeldung(self):
+        geheim = "datei-geheimwert"
+        Path(os.environ["ARCHIV_TOKEN_DATEI"]).write_text(f"{geheim}\nzweite-zeile\n", encoding="utf-8")
+
+        with self.assertRaises(archiv_client.ArchivFehler) as fehler:
+            archiv_client.archivieren(self.pdf("r.pdf"), self.metadaten("2026-901"), url=self.url)
+
+        self.assertIn("genau eine Zeile druckbares ASCII ohne Leerzeichen", str(fehler.exception))
+        self.assertNotIn(geheim, str(fehler.exception))
+        self.assertNotIn("zweite-zeile", str(fehler.exception))
+        self.assertEqual([], _Archiv.empfangen)
+
+    def test_fehlermeldung_gibt_token_oder_authorization_header_nicht_aus(self):
+        _Archiv.antworten = [(401, {"detail": f"Authorization: Bearer {TOKEN}"})]
+
+        with self.assertRaises(archiv_client.ArchivFehler) as fehler:
+            archiv_client.archivieren(self.pdf("r.pdf"), self.metadaten("2026-901"), url=self.url)
+
+        self.assertNotIn(TOKEN, str(fehler.exception))
+        self.assertNotIn("Authorization: Bearer", str(fehler.exception))
+
+    def test_lokaler_host_ignoriert_proxy_umgebung(self):
+        _Archiv.antworten = [(201, {"id": "d-1", "status": "NEU"})]
+
+        class FalscherOeffner:
+            def open(self, *_argumente, **_benannt):
+                raise AssertionError("Der globale Proxy-Öffner darf für lokale Adressen nicht verwendet werden.")
+
+        with patch.object(archiv_client, "_OEFFNER", FalscherOeffner()), patch.dict(os.environ, {
+            "http_proxy": "http://127.0.0.1:1",
+            "HTTP_PROXY": "http://127.0.0.1:1",
+            "no_proxy": "",
+            "NO_PROXY": "",
+        }):
+            ergebnis = archiv_client.archivieren(
+                self.pdf("r.pdf"), self.metadaten("2026-901"), url=self.url)
+
+        self.assertEqual("ANGENOMMEN", ergebnis.zustand)
+        self.assertEqual(1, len(_Archiv.empfangen))
+
+
+class StapelprotokollExportTest(unittest.TestCase):
+
+    def setUp(self):
+        self.ordner = Path(tempfile.mkdtemp(prefix="stapelprotokoll-export-"))
+        self.zielordner = self.ordner / "urinet-archiv-probelauf"
+        self.zielordner.mkdir()
+        (self.zielordner / stapelprotokoll_export.MARKER).write_text("generator\n", encoding="utf-8")
+        self.token_datei = self.ordner / "token"
+        self.token_datei.write_text("testzugriffstoken\n", encoding="ascii")
+        self.token_datei.chmod(0o600)
+        self.patches = [
+            patch.object(stapelprotokoll_export, "AUSGABEORDNER", self.zielordner),
+            patch.object(stapelprotokoll_export, "TOKEN_DATEI", self.token_datei),
+        ]
+        for item in self.patches:
+            item.start()
+
+        class AntwortHandler(BaseHTTPRequestHandler):
+            def do_GET(handler):
+                handler.server.anfragen += 1
+                status = getattr(handler.server, "status", 200)
+                handler.send_response(status)
+                if status == 302:
+                    handler.send_header("Location", "/ziel")
+                handler.send_header("Content-Type", "application/json")
+                handler.send_header("Content-Length", str(len(handler.server.inhalt)))
+                handler.end_headers()
+                handler.wfile.write(handler.server.inhalt)
+
+            def log_message(self, *_):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), AntwortHandler)
+        self.server.anfragen = 0
+        self.server.status = 200
+        self.server.inhalt = b'{"stapel":{"status":"GETRENNT"}}'
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}/api/v1/stapel"
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        for item in self.patches:
+            item.stop()
+        for pfad in sorted(self.ordner.rglob("*"), reverse=True):
+            pfad.rmdir() if pfad.is_dir() else pfad.unlink()
+        self.ordner.rmdir()
+
+    def test_lokaler_oeffner_ignoriert_proxy_und_verfolgt_keine_weiterleitung(self):
+        class FalscherOeffner:
+            def open(self, *_argumente, **_benannt):
+                raise AssertionError("Der globale Proxy-Öffner darf für lokale Adressen nicht verwendet werden.")
+
+        with patch.object(stapelprotokoll_export, "_OEFFNER", FalscherOeffner()), patch.dict(os.environ, {
+            "http_proxy": "http://127.0.0.1:1",
+            "HTTP_PROXY": "http://127.0.0.1:1",
+            "no_proxy": "",
+            "NO_PROXY": "",
+        }):
+            self.assertEqual(
+                self.server.inhalt,
+                stapelprotokoll_export._protokoll_abrufen(self.url, "testzugriffstoken"),
+            )
+            self.server.status = 302
+            with self.assertRaisesRegex(ValueError, "Weiterleitung"):
+                stapelprotokoll_export._protokoll_abrufen(self.url, "testzugriffstoken")
+        self.assertEqual(2, self.server.anfragen)
+
+    def test_ungültiges_tokenformat_gibt_keinen_dateiinhalt_aus(self):
+        geheim = "datei-geheimwert"
+        self.token_datei.write_text(f"{geheim}\nzweite-zeile\n", encoding="utf-8")
+
+        with self.assertRaises(ValueError) as fehler:
+            stapelprotokoll_export._token_lesen()
+
+        self.assertNotIn(geheim, str(fehler.exception))
+        self.assertNotIn("zweite-zeile", str(fehler.exception))
+
+    def test_http_protokollfehler_zeigt_keine_http_details(self):
+        class Oeffner:
+            def open(self, *_args, **_kwargs):
+                raise http.client.RemoteDisconnected("verdeckte HTTP-Details")
+
+        with patch.object(stapelprotokoll_export, "_OEFFNER", Oeffner()):
+            with self.assertRaises(ValueError) as fehler:
+                stapelprotokoll_export._protokoll_abrufen("https://archiv.example/stapel", "token")
+
+        self.assertNotIn("verdeckte HTTP-Details", str(fehler.exception))
+
+    def test_teildatei_wird_nach_schreibfehler_entfernt(self):
+        ziel = self.zielordner / "stapelprotokoll.json"
+        echtes_oeffnen = Path.open
+
+        class Schreibfehler:
+            def __init__(self, datei):
+                self.datei = datei
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *argumente):
+                self.datei.__exit__(*argumente)
+
+            def write(self, inhalt):
+                self.datei.write(inhalt[:4])
+                raise OSError("disk full")
+
+        def open_mit_schreibfehler(pfad, mode="r", *argumente, **benannt):
+            datei = echtes_oeffnen(pfad, mode, *argumente, **benannt)
+            if pfad.resolve() == ziel.resolve() and mode == "xb":
+                return Schreibfehler(datei)
+            return datei
+
+        with patch.object(Path, "open", new=open_mit_schreibfehler), \
+                patch.object(stapelprotokoll_export, "_protokoll_abrufen", return_value=b'{"stapel":{}}'):
+            with self.assertRaisesRegex(ValueError, "Speicherplatz"):
+                stapelprotokoll_export.exportieren("https://archiv.example", "2ebd02d3-a0a5-4d9f-91f7-f7e448ab8401")
+
+        self.assertFalse(ziel.exists())
 
 
 if __name__ == "__main__":

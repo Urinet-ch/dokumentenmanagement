@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import stat
@@ -27,6 +28,12 @@ class _KeineWeiterleitung(urllib.request.HTTPRedirectHandler):
 
 
 _OEFFNER = urllib.request.build_opener(_KeineWeiterleitung)
+
+
+def _oeffner_fuer(url: str) -> urllib.request.OpenerDirector:
+    if urlsplit(url).hostname in LOKALE_HOSTS:
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}), _KeineWeiterleitung)
+    return _OEFFNER
 
 
 def _basis_url_pruefen(basis_url: str) -> str:
@@ -62,13 +69,18 @@ def _stapel_id_pruefen(stapel_id: str) -> str:
 
 def _token_lesen() -> str:
     if not TOKEN_DATEI.is_file():
-        raise ValueError("Die Token-Datei fehlt. Bitte das API-Token dort ablegen (Rechte 600).")
+        raise ValueError("Die Token-Datei fehlt. Bitte das Zugriffstoken dort ablegen (Rechte 600).")
     if stat.S_IMODE(TOKEN_DATEI.stat().st_mode) & 0o077:
         raise ValueError("Die Token-Datei ist für andere lesbar. Bitte mit «chmod 600» schützen.")
-    token = TOKEN_DATEI.read_text(encoding="utf-8").strip()
-    if not token:
-        raise ValueError("Die Token-Datei ist leer.")
-    return token
+    try:
+        token = TOKEN_DATEI.read_bytes()
+    except OSError:
+        raise ValueError("Die Token-Datei kann nicht gelesen werden.") from None
+    if token.endswith(b"\n"):
+        token = token[:-1]
+    if not token or any(byte < 0x21 or byte > 0x7E for byte in token):
+        raise ValueError("Die Token-Datei muss genau eine Zeile druckbares ASCII ohne Leerzeichen enthalten.")
+    return token.decode("ascii")
 
 
 def _ziel_pruefen() -> Path:
@@ -97,13 +109,15 @@ def _protokoll_abrufen(url: str, token: str) -> bytes:
         headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
     )
     try:
-        with _OEFFNER.open(anfrage, timeout=120) as antwort:
+        with _oeffner_fuer(url).open(anfrage, timeout=120) as antwort:
             inhalt = antwort.read(MAX_ANTWORT_BYTES + 1)
             status = antwort.status
     except urllib.error.HTTPError as fehler:
         if 300 <= fehler.code < 400:
             raise ValueError("Das Archiv antwortet mit einer Weiterleitung; diese wird nicht verfolgt.") from None
         raise ValueError(f"Das Archiv antwortet mit HTTP-Status {fehler.code}.") from None
+    except http.client.HTTPException:
+        raise ValueError("Das Stapelprotokoll konnte nicht abgerufen werden; die HTTP-Antwort ist unvollständig.") from None
     except (urllib.error.URLError, OSError, TimeoutError):
         raise ValueError("Das Stapelprotokoll konnte nicht abgerufen werden; Verbindung bitte prüfen.") from None
     if status != 200:
@@ -125,8 +139,24 @@ def exportieren(basis_url: str, stapel_id: str) -> Path:
     ziel = _ziel_pruefen()
     token = _token_lesen()
     inhalt = _protokoll_abrufen(f"{basis}/api/v1/stapel/{identitaet}", token)
-    with ziel.open("xb") as datei:
-        datei.write(inhalt)
+    try:
+        datei = ziel.open("xb")
+    except FileExistsError:
+        raise ValueError("stapelprotokoll.json existiert bereits; zuerst die vorhandene Datei prüfen.") from None
+    except OSError:
+        raise ValueError("Das Stapelprotokoll konnte nicht gespeichert werden; bitte Speicherplatz und Schreibrechte prüfen.") from None
+    try:
+        with datei:
+            if datei.write(inhalt) != len(inhalt):
+                raise OSError
+    except OSError:
+        try:
+            ziel.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            raise ValueError("Das Stapelprotokoll konnte nicht gespeichert werden; die Teildatei liess sich nicht entfernen.") from None
+        raise ValueError("Das Stapelprotokoll konnte nicht gespeichert werden; bitte Speicherplatz und Schreibrechte prüfen.") from None
     return ziel
 
 

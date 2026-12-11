@@ -188,7 +188,7 @@ def nachlauf(rechnungen: str | os.PathLike, *, trocken: bool = False, quelllauf:
                     status = "SCHON_VORHANDEN"
                     anzahl["schonVorhanden"] += 1
                 else:
-                    raise ArchivFehler(_meldung(code, antwort), status=code, code=antwort.get("fehlercode"),
+                    raise ArchivFehler(_meldung(code, antwort, token), status=code, code=antwort.get("fehlercode"),
                                        felder=antwort.get("felder"))
         except (ArchivFehler, _NichtErreichbar) as fehler:
             anzahl["fehler"] += 1
@@ -258,7 +258,7 @@ def quelle_importieren(pdf: str | os.PathLike, quelle: str, *, trocken: bool = F
             raise
         ergebnisse = antwort if isinstance(antwort, list) else antwort.get("ergebnisse", [])
         if status not in (200, 202, 400, 413, 415, 422) or not ergebnisse:
-            meldung = _meldung(status, antwort if isinstance(antwort, dict) else {})
+            meldung = _meldung(status, antwort if isinstance(antwort, dict) else {}, token)
             try:
                 _quelllauf_abschliessen(adresse, token, lauf,
                                         {"uebersprungen": 0, "meldungen": [meldung], "abgebrochen": True})
@@ -277,13 +277,18 @@ def quelle_importieren(pdf: str | os.PathLike, quelle: str, *, trocken: bool = F
 def token_lesen() -> str:
     pfad = Path(os.environ.get("ARCHIV_TOKEN_DATEI") or Path.home() / ".config" / "urinet-archiv" / "token")
     if not pfad.is_file():
-        raise ArchivFehler(f"Keine Token-Datei unter {pfad}. Bitte das API-Token dort ablegen (Rechte 600).")
+        raise ArchivFehler(f"Keine Token-Datei unter {pfad}. Bitte das Token dort ablegen (Rechte 600).")
     if stat.S_IMODE(pfad.stat().st_mode) & 0o077:
         raise ArchivFehler(f"Die Token-Datei {pfad} ist für andere lesbar. Bitte mit «chmod 600 {pfad}» schützen.")
-    token = pfad.read_text(encoding="utf-8").strip()
-    if not token:
-        raise ArchivFehler(f"Die Token-Datei {pfad} ist leer.")
-    return token
+    try:
+        token = pfad.read_bytes()
+    except OSError:
+        raise ArchivFehler("Die Token-Datei kann nicht gelesen werden.") from None
+    if token.endswith(b"\n"):
+        token = token[:-1]
+    if not token or any(byte < 0x21 or byte > 0x7E for byte in token):
+        raise ArchivFehler("Die Token-Datei muss genau eine Zeile druckbares ASCII ohne Leerzeichen enthalten.")
+    return token.decode("ascii")
 
 
 def _adresse(url: str | None) -> str:
@@ -302,6 +307,12 @@ class _KeineWeiterleitung(urllib.request.HTTPRedirectHandler):
 
 
 _OEFFNER = urllib.request.build_opener(_KeineWeiterleitung)
+
+
+def _oeffner_fuer(adresse: str) -> urllib.request.OpenerDirector:
+    if urllib.parse.urlsplit(adresse).hostname in LOKALE_HOSTS:
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}), _KeineWeiterleitung)
+    return _OEFFNER
 
 
 def _nachsenden(adresse: str, token: str, basis: Path) -> bool:
@@ -334,7 +345,7 @@ def _behandeln(adresse: str, token: str, pdf: Path, metadaten: Mapping[str, Any]
     if status in (200, 201, 202):
         zustand = VORHANDEN if status == 200 else ANGENOMMEN
         return Ergebnis(zustand, id=antwort.get("id"), status=antwort.get("status"))
-    meldung = _meldung(status, antwort)
+    meldung = _meldung(status, antwort, token)
     if status == 409:
         ziel = _verschieben(pdf, basis / KONFLIKT, metadaten)
         print(f"archiv_client: {meldung} Das PDF liegt jetzt unter {ziel}.", file=sys.stderr)
@@ -372,7 +383,7 @@ def _senden(adresse: str, token: str, pdf: Path, metadaten: Mapping[str, Any], *
         "Accept": "application/json, application/problem+json",
     })
     try:
-        with _OEFFNER.open(anfrage, timeout=ZEITGRENZE) as antwort:
+        with _oeffner_fuer(adresse).open(anfrage, timeout=ZEITGRENZE) as antwort:
             return antwort.status, _json(antwort.read())
     except urllib.error.HTTPError as fehler:
         inhalt = _json(fehler.read())
@@ -382,8 +393,8 @@ def _senden(adresse: str, token: str, pdf: Path, metadaten: Mapping[str, Any], *
         if fehler.code >= 500:
             raise _NichtErreichbar(f"Das Archiv antwortet mit HTTP {fehler.code}.") from None
         return fehler.code, inhalt
-    except (urllib.error.URLError, socket.timeout, ConnectionError, TimeoutError) as fehler:
-        raise _NichtErreichbar(f"Das Archiv ist nicht erreichbar ({fehler}).") from None
+    except (urllib.error.URLError, socket.timeout, ConnectionError, TimeoutError):
+        raise _NichtErreichbar("Das Archiv ist nicht erreichbar.") from None
 
 
 def _import_upload(adresse: str, token: str, pdf: Path, lauf: str) -> tuple[int, dict | list]:
@@ -405,7 +416,7 @@ def _import_upload(adresse: str, token: str, pdf: Path, lauf: str) -> tuple[int,
         "Accept": "application/json, application/problem+json",
     })
     try:
-        with _OEFFNER.open(anfrage, timeout=ZEITGRENZE) as antwort:
+        with _oeffner_fuer(adresse).open(anfrage, timeout=ZEITGRENZE) as antwort:
             return antwort.status, _json_any(antwort.read())
     except urllib.error.HTTPError as fehler:
         inhalt = _json_any(fehler.read())
@@ -415,8 +426,8 @@ def _import_upload(adresse: str, token: str, pdf: Path, lauf: str) -> tuple[int,
         if fehler.code >= 500:
             raise _NichtErreichbar(f"Das Archiv antwortet mit HTTP {fehler.code}.") from None
         return fehler.code, inhalt
-    except (urllib.error.URLError, socket.timeout, ConnectionError, TimeoutError) as fehler:
-        raise _NichtErreichbar(f"Das Archiv ist nicht erreichbar ({fehler}).") from None
+    except (urllib.error.URLError, socket.timeout, ConnectionError, TimeoutError):
+        raise _NichtErreichbar("Das Archiv ist nicht erreichbar.") from None
 
 
 def _post_json(adresse: str, token: str, pfad: str, koerper: Mapping[str, Any]) -> dict:
@@ -427,16 +438,16 @@ def _post_json(adresse: str, token: str, pfad: str, koerper: Mapping[str, Any]) 
         "Accept": "application/json, application/problem+json",
     })
     try:
-        with _OEFFNER.open(anfrage, timeout=ZEITGRENZE) as antwort:
+        with _oeffner_fuer(adresse).open(anfrage, timeout=ZEITGRENZE) as antwort:
             status, inhalt = antwort.status, _json(antwort.read())
     except urllib.error.HTTPError as fehler:
         status, inhalt = fehler.code, _json(fehler.read())
-    except (urllib.error.URLError, socket.timeout, ConnectionError, TimeoutError) as fehler:
-        raise _NichtErreichbar(f"Das Archiv ist nicht erreichbar ({fehler}).") from None
+    except (urllib.error.URLError, socket.timeout, ConnectionError, TimeoutError):
+        raise _NichtErreichbar("Das Archiv ist nicht erreichbar.") from None
     if status >= 500:
         raise _NichtErreichbar(f"Das Archiv antwortet mit HTTP {status}.")
     if status < 200 or status >= 300:
-        raise ArchivFehler(_meldung(status, inhalt), status=status, code=inhalt.get("fehlercode"))
+        raise ArchivFehler(_meldung(status, inhalt, token), status=status, code=inhalt.get("fehlercode"))
     return inhalt
 
 
@@ -494,14 +505,18 @@ def _json_any(inhalt: bytes) -> dict | list:
     return wert if isinstance(wert, (dict, list)) else {}
 
 
-def _meldung(status: int, antwort: dict) -> str:
+def _meldung(status: int, antwort: dict, token: str | None = None) -> str:
     teile = [f"HTTP {status}"]
     if antwort.get("fehlercode"):
         teile.append(antwort["fehlercode"])
     text = antwort.get("detail") or antwort.get("title") or ""
     if antwort.get("felder"):
         text = f"{text} Felder: {', '.join(antwort['felder'])}".strip()
-    return f"Das Archiv lehnt das PDF ab ({', '.join(teile)}): {text}".rstrip(": ")
+    if token:
+        text = text.replace(token, "[geschützt]")
+    meldung = f"Das Archiv lehnt das PDF ab ({', '.join(teile)}): {text}".rstrip(": ")
+    meldung = re.sub(r"(?i)\bauthorization\s*[:=]\s*[^,\r\n;}]+", "[geschützter Header]", meldung)
+    return meldung.replace(token, "[geschützt]") if token else meldung
 
 
 def _zurueckstellen(pdf: Path, metadaten: Mapping[str, Any], basis: Path, grund: str) -> Ergebnis:

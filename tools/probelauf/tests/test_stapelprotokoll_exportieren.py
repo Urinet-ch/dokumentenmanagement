@@ -1,7 +1,9 @@
+import http.client
 import io
 import json
 import stat
-import urllib.error
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
@@ -81,14 +83,97 @@ def test_token_datei_mit_unsicheren_rechten_wird_abgewiesen(einrichtung, capsys)
     assert not oeffner.anfragen
 
 
-def test_weiterleitung_wird_nicht_verfolgt(einrichtung):
-    _, _, oeffner = einrichtung
-    oeffner.fehler = urllib.error.HTTPError("https://archiv.example", 302, "redirect", {}, None)
+@pytest.mark.parametrize(
+    "token",
+    [
+        "datei-geheim\nzweite-zeile\n",
+        "datei-geheim mit-leerzeichen\n",
+        "datei-geheim\rzweite-zeile\n",
+        "datei-geheim-é\n",
+    ],
+)
+def test_token_datei_muss_eine_ascii_zeile_sein_und_inhalt_bleibt_geheim(einrichtung, capsys, token):
+    _, token_datei, oeffner = einrichtung
+    token_datei.write_bytes(token.encode("utf-8"))
 
-    with pytest.raises(ValueError, match="Weiterleitung"):
+    ergebnis = export.main(["--basis-url", "https://archiv.example", "--stapel-id", STAPEL_ID])
+
+    fehler = capsys.readouterr().err
+    assert ergebnis == 2
+    assert "genau eine Zeile druckbares ASCII ohne Leerzeichen" in fehler
+    assert "datei-geheim" not in fehler
+    assert "zweite-zeile" not in fehler
+    assert "mit-leerzeichen" not in fehler
+    assert not oeffner.anfragen
+
+
+def test_weiterleitung_wird_mit_dem_echten_oeffner_nicht_verfolgt(monkeypatch):
+    class Weiterleitung(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.server.anfragen += 1
+            self.send_response(302)
+            self.send_header("Location", "/ziel")
+            self.end_headers()
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Weiterleitung)
+    server.anfragen = 0
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:1")
+    url = f"http://127.0.0.1:{server.server_address[1]}/protokoll"
+    try:
+        with pytest.raises(ValueError, match="Weiterleitung"):
+            export._protokoll_abrufen(url, "token")
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert server.anfragen == 1
+
+
+def test_http_protokollfehler_ergibt_feste_meldung(einrichtung):
+    _, _, oeffner = einrichtung
+    oeffner.fehler = http.client.RemoteDisconnected("verdeckte HTTP-Details")
+
+    with pytest.raises(ValueError, match="HTTP-Antwort ist unvollständig") as fehler:
+        export._protokoll_abrufen("https://archiv.example/api/v1/stapel", "token")
+
+    assert "verdeckte HTTP-Details" not in str(fehler.value)
+    assert len(oeffner.anfragen) == 1
+
+
+def test_teildatei_wird_nach_schreibfehler_entfernt(einrichtung, monkeypatch):
+    ordner, _, _ = einrichtung
+    ziel = ordner / "stapelprotokoll.json"
+    echtes_oeffnen = type(ziel).open
+
+    class Schreibfehler:
+        def __init__(self, datei):
+            self.datei = datei
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *argumente):
+            self.datei.__exit__(*argumente)
+
+        def write(self, inhalt):
+            self.datei.write(inhalt[:4])
+            raise OSError("disk full")
+
+    def open_mit_schreibfehler(pfad, mode="r", *argumente, **benannt):
+        datei = echtes_oeffnen(pfad, mode, *argumente, **benannt)
+        if pfad == ziel and mode == "xb":
+            return Schreibfehler(datei)
+        return datei
+
+    monkeypatch.setattr(type(ziel), "open", open_mit_schreibfehler)
+
+    with pytest.raises(ValueError, match="Speicherplatz"):
         export.exportieren("https://archiv.example", STAPEL_ID)
 
-    assert len(oeffner.anfragen) == 1
+    assert not ziel.exists()
 
 
 @pytest.mark.parametrize(
