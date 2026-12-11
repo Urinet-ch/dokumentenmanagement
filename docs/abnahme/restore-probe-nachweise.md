@@ -23,8 +23,6 @@ Für jeden Schritt gelten **Befehl**, **Erwartung** und **Abbruch**. Ein mit
 Nachweis bleibt offen. Lokale Tests laufen im eigenen Worktree; sie belegen
 keinen Systemzustand. Beim erwarteten negativen Test ist ein Fehler nur dann
 ein Erfolg, wenn auch die angegebenen Seiteneffekte geprüft sind.
-Die Zuständigkeiten und Reihenfolge der verbleibenden Wege stehen in
-[Offene Bedienwege](../betrieb/offene-bedienwege.md).
 
 ### Lokale Vorprüfung (31.12 und 31.13)
 
@@ -131,17 +129,13 @@ enden. Auch doppelten Hash und Ablauf der Sammelfrist prüfen. Nach jedem
 Abbruch muss `api` wieder laufen und es darf kein Klartext der Sammlung
 zurückbleiben. Nur Lauf-IDs, Ergebnis und Zähler festhalten.
 
-1. **Befehl** im freigegebenen Infra-Checkout: `tests/probe-gate-test.sh`.
-   Der vorhandene Test startet einen isolierten Docker-Container mit Attrappen
-   für `docker`, `sudo` und `age`; niemals `--innen` auf dem Host aufrufen.
-   Er ist kein Systemnachweis. **Erwartung:** unbekannter,
+1. **Befehl:** offen – im Infra-Repo freigegebene Gate-Tests mit Attrappen für
+   `docker`, `sudo` und `age` ausführen. **Erwartung:** unbekannter,
    abweichender und doppelter Hash, fehlendes und überzähliges Artefakt,
-   abgelaufene Sammelfrist und unzureichender freier Platz werden abgewiesen;
+   abgelaufene Sammelfrist und überschrittene Grenzen werden abgewiesen;
    doppelter Hash und unvollständiges `probe starten` ergeben Exit 2.
    `api` wird bei unvollständiger Sammlung nie angehalten. **Abbruch:** ein
-   Fall fehlt oder zeigt einen anderen Effekt. Der lokal bekannte Infra-Stand
-   beschreibt eine freie-Platz-Prüfung statt fester Grössenobergrenzen; diese
-   Abweichung zur Aufgabe 31.11 muss vor der Freigabe geklärt werden.
+   Fall fehlt oder zeigt einen anderen Effekt.
 2. **Befehl:** offen – dieselben Tests für fehlgeschlagenes `restore` und
    Signalabbruch sowie den freigegebenen isolierten Systemtest ausführen.
    **Erwartung:** nach jedem Ende läuft `api` wieder und kein Klartext der
@@ -163,20 +157,9 @@ zurückbleiben. Nur Lauf-IDs, Ergebnis und Zähler festhalten.
    erfolgreich; das Lauf-Manifest erfasst pro Mandant die vollständige Kette
    ab Vollexport, `FERTIG` und Manifest werden gemeinsam veröffentlicht.
    **Abbruch:** ein Test schlägt fehl. Dies ersetzt nicht den Systemnachweis.
-2. **Befehl** im freigegebenen Infra-Checkout: `tests/probe-compose-test.sh`.
-   Dieser Test prüft die Compose-Prüfsumme und Drift mit lokalen Dateien.
-   Für den im Infra-README beschriebenen Abgleich mit dem lokal bekannten
-   App-`origin/main`:
-
-   ```sh
-   git -C /pfad/zum/dokumentenmanagement show origin/main:deploy/probe/compose.yml > /tmp/archiv-probe-compose.yml
-   bin/probe-compose-check probe/compose.yml /tmp/archiv-probe-compose.yml
-   ```
-
-   Der Vergleich der tatsächlich bereitgestellten Compose-Fassung und des
-   veröffentlichten Sicherungslaufs bleibt offen; ein lokales `origin/main`
-   muss zuvor auf Aktualität geprüft sein. **Erwartung:** passender
-   freigegebener Stand, vollständiges Manifest und
+2. **Befehl:** offen – freigegebener Vergleich der bereitgestellten
+   Compose-Fassung und des veröffentlichten Sicherungslaufs im Infra-Repo.
+   **Erwartung:** passender freigegebener Stand, vollständiges Manifest und
    zugehöriger Marker; verwendete Fassung und Ergebnis ohne Inhalte
    protokollieren. **Abbruch:** Stand oder Vollständigkeit nicht belegbar.
 
@@ -200,12 +183,9 @@ Zeitgrenze; Ergebnis und Zähler, keine Inhalte, protokollieren.
    Lauf-ID festhalten. **Abbruch:** laufend, fehlgeschlagen oder Lauf nicht
    auffindbar. Die Abfrage belegt weder geplante Ausführung noch Inhalt der
    Statusartefakte oder einzelne Restore-Phasen.
-2. **Befehl** im freigegebenen maintenance-Checkout:
-   `python3 -m unittest discover -s tests -v`. Der dokumentierte Testlauf
-   umfasst `tests/test_archiv_restore_probe.py` mit synthetischen Fällen.
-   Die Prüfung des eingerichteten Cron, von `workflow_dispatch`, Gruppe
-   `restic`, Abbruchbehandlung und Auswahl der vollständigen Kette
-   einschliesslich älterer Zuwächse bleibt offen. **Erwartung:** ein
+2. **Befehl:** offen – im maintenance-Repo freigegebene Prüfung von Cron,
+   `workflow_dispatch`, Gruppe `restic`, Abbruchbehandlung und Auswahl der
+   vollständigen Kette einschliesslich älterer Zuwächse. **Erwartung:** ein
    Aufruf `probe archiv` je Artefakt, `probe starten` nur nach erfolgreicher
    vollständiger Übertragung. **Abbruch:** Konfiguration oder Testweg fehlt
    oder ein Fehler führt dennoch zum Start.
@@ -241,11 +221,8 @@ festhalten, niemals Schlüssel, Hashwerte, Adressen oder Pfade.
    nur bei `restore`, nicht bei den anderen Probe-Diensten. **Abbruch:**
    Rechte, Empfänger oder Mount-Zuordnung nicht belegbar. Keine
    Schlüsseldateien ausgeben.
-2. **Befehl** im freigegebenen Infra-Checkout:
-   `tests/probe-hash-schreiber-test.sh`. Der vorhandene Test läuft isoliert
-   im Docker-Container; niemals `--innen` auf dem Host aufrufen. Der
-   Systemnachweis für den root-eigenen Spiegel bleibt offen.
-   **Erwartung:** nur der
+2. **Befehl:** offen – freigegebene Tests des Hash-Schreibers und des
+   root-eigenen Spiegels mit synthetischen Daten. **Erwartung:** nur der
    begrenzte Schreibweg ändert den Spiegel; ungültiges Format und falsche
    Quelle werden abgelehnt, Gate-Benutzer und Probe-Key können weder Hashes
    noch Lauf-Manifeste ändern; referenzierte Hashes bleiben erhalten.

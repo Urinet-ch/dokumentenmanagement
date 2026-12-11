@@ -1,6 +1,6 @@
 # Wechsel von Stufe A auf Stufe B
 
-Drehbuch für den geplanten Wechsel am 29./30.12.2026 (Spec 01, Aufgabe 31.7). Stufe B ist der Produktivbetrieb auf
+Drehbuch für den geplanten Wechsel am 17.12.2026 (Spec 01, Aufgabe 31.7). Stufe B ist der Produktivbetrieb auf
 derselben VPS, nicht eine zweite Maschine (Entscheid Fabian vom 28.11.2026, Variante B). Dieses Dokument ist eine
 Arbeitsanleitung, kein Betriebsnachweis und keine Freigabe für echte Belege. Betriebsnachweise gehören in die
 [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md), ausserhalb des Repos. Keine Betriebswerte,
@@ -35,7 +35,7 @@ nicht als Betriebsnachweis.
 | 31.5 | Monitoring und Alarmierung eingerichtet und geprüft; Wartungsfenster der Restore-Probe korrekt berücksichtigt. |
 | 31.6 | Leistungsmessung auf der VPS abgeschlossen; allfälliges verfehltes Ziel Fabian als Entscheid vorgelegt. |
 | 31.10 | Im Infra-Repo dokumentiertes eigenes Netz für Traefik und Archiv. Die Aufgabenliste sagt, es sei umgesetzt und ausgerollt; dieser Text hat das nicht geprüft. |
-| Probe-Compose-Kopie | Das lokal bekannte Infra-`origin/main` beschreibt in `README.md` die Kopie `probe/compose.yml`, den Vergleich mit `bin/probe-compose-check` und die Installation über `bootstrap.sh`. Tatsächlich ausgerollter Commit und Übereinstimmung der Gate-Kopie fehlen als Nachweis. |
+| Probe-Compose-Kopie | Die Compose-Abweichung ist mit infomaniak-vps#46 behoben und die Server-Prüfsumme bestätigt. Bei erneutem Drift abbrechen. |
 | `ARCHIV_RESTORE_QUELLSTUFE` | Auf `main` steht derzeit `A`. Der PR-Diff schlägt `B` vor. Für die letzte Stufe-A-Probe muss die Quelle `A` sein; für die Probe nach dem Wechsel (31.9) muss `B` gelten. Tatsächlicher Wert in der Gate-Kopie und Wechselzeitpunkt sind nicht belegt. |
 | Produktiver Bucket | Es fehlt hier ein freigegebener, nachvollziehbarer Klickweg oder Befehl für Anlage und Prüfung des Produktiv-Buckets. Versionierung, Object Lock und Bucket Policy (Deny auf `s3:BypassGovernanceRetention`) müssen vor Nutzung am echten Ziel belegt sein. |
 | Zeitstempeldienste | Die Repo-Compose-Datei enthält `sgpki,freetsa`; das belegt weder Erreichbarkeit noch einen erfolgreichen produktiven RFC-3161-Stempel. Das erste produktive Manifest mit beiden Zeitstempeln ist nachzuweisen. |
@@ -176,11 +176,9 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
     **Erwartet:** nur der explizit freigegebene Sollbestand ist vorhanden; keine Testkonten, Test-API-Tokens,
     Test-Webseiten-Schlüssel oder Testdaten. **Abbruch:** Abweichung, unvollständige Prüfung oder unklarer Eintrag.
 
-11. **Infra – Probe-Gate für B vorbereiten.** Vor dem nächsten Sicherungs-/Probe-Lauf die exakt freigegebene
-    `deploy/probe/compose.yml` aus dem gemergten Stand in die vom Gate verwendete Kopie übernehmen, den freigegebenen
-    Infra-Deployweg benutzen und Quellstufe, Images, Netze, Limits und Secrets gegen den Repo-Stand prüfen. Die
-    vorgesehene Kopie und der Installationsweg sind im Infra-README beschrieben; tatsächlicher Stand, Freigabe
-    und ausgerollter Commit sind damit nicht belegt. Dies bleibt ein harter Blocker bis zum Infra-Nachweis.
+11. **Infra – Probe-Gate für B prüfen.** Die Compose-Abweichung ist mit infomaniak-vps#46 behoben und die
+    Server-Prüfsumme bestätigt; bei erneutem Drift abbrechen. Vor dem B-Probelauf Quellstufe, Images, Netze,
+    Limits und Secrets der tatsächlich verwendeten Gate-Kopie gegen den freigegebenen Repo-Stand prüfen.
     `ARCHIV_RESTORE_QUELLSTUFE` bleibt für die letzte synthetische A-Probe `A`; für die B-Probe nach dem Wechsel
     muss es `B` sein. Nicht nur das Repo prüfen, sondern den Wert der tatsächlich verwendeten Gate-Kopie.
 

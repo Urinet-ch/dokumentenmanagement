@@ -3,7 +3,7 @@
 Stand: 11.12.2026. Diese Liste ordnet die offenen Wege aus den
 [Restore-Probe-Nachweisen](../abnahme/restore-probe-nachweise.md) und dem
 [Wechseldrehbuch](./wechsel-stufe-b.md) nach ihrem Bedarf vor dem Wechsel am
-29./30.12. Sie ist weder eine Freigabe noch ein Betriebsnachweis. Ein
+17.12. Sie ist weder eine Freigabe noch ein Betriebsnachweis. Ein
 vorhandenes Skript belegt nur einen möglichen Teilweg; Fabian und Infra
 prüfen den freigegebenen Stand und die tatsächliche Einrichtung. Ohne
 freigegebenen Weg oder Nachweis gilt der jeweilige Abbruch der Anleitung.
@@ -20,7 +20,7 @@ Keine Secrets, Betriebswerte, Hashes oder Personendaten hier nachtragen.
 | 1 · 31.11 Gate | Freigegebener isolierter Systemtest für fehlende, überzählige und doppelte Artefakte, Frist, Fehler und Signal samt API-Wiederanlauf und Bereinigung. `tests/probe-gate-test.sh` testet mit Attrappen; das ersetzt keinen Systemlauf. Der gelesene Infra-Stand nennt freie-Platz-Prüfung statt fester Grössenobergrenzen: Abweichung zur Aufgabe vor Freigabe klären. | Infra |
 | 2 · 31.15 Schlüssel und Spiegel | Freigegebener Systemweg zur Rechte-, Empfänger- und Mount-Prüfung ohne Ausgabe von Schlüsseln; S3-Zugang nur für `restore` belegen. | Infra |
 | 3 · 31.15 Hash-Spiegel | Systemnachweis für ausschliesslichen Schreibweg, Format-/Quellfehler und Erhalt referenzierter Hashes. `tests/probe-hash-schreiber-test.sh` liefert einen isolierten Teiltest, keinen VPS-Nachweis. | Infra |
-| 4 · 31.12/31.13 Probe-Compose | Freigegebene Fassung, tatsächliche Gate-Kopie, ausgerollten Commit und Lauf-Manifest samt Marker vergleichen. `probe/compose.yml`, `bin/probe-compose-check` und `tests/probe-compose-test.sh` belegen den vorgesehenen Repo-Vergleich; Iststand und Ausrollung bleiben offen. | Infra; dieses Repo für App-Compose und Manifest |
+| 4 · 31.12/31.13 Sicherungslauf | Die Compose-Abweichung ist mit infomaniak-vps#46 behoben und die Server-Prüfsumme bestätigt. Bei erneutem Drift abbrechen. Der tatsächliche Sicherungslauf und das Lauf-Manifest samt Marker bleiben als Nachweis offen. | Infra; dieses Repo für Manifest |
 | 5 · 31.11 Sammlung | Isolierter Forced-Command-Systemtest mit synthetischen Chiffraten: API bleibt beim Sammeln an, Restore startet erst nach vollständiger Sammlung; Status, Wiederanlauf und Bereinigung belegen. | Infra |
 | 6 · 31.14 Workflow | Freigegebener isolierter Workflow-Test mit ausgelassenem Artefakt: rot, kein Start, kein API-Stopp, Sammlung verfällt und wird bereinigt. `scripts/archiv-restore-probe.sh` und `tests/test_archiv_restore_probe.py` zeigen einen synthetischen Teiltest. | maintenance; Infra für Gate-Nachweis |
 | 7 · 31.14 Konfiguration | Tatsächlichen Cron, manuellen Start, `restic`-Gruppe, Abbruch und vollständige Kette einschliesslich älterer Zuwächse prüfen. `.github/workflows/archiv-restore-probe.yml` und `scripts/archiv-restore-probe.sh` zeigen den vorgesehenen Ablauf, nicht seine Einrichtung. | maintenance |
