@@ -102,8 +102,9 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
   [Messanleitung Stufe A](./speichermessung-stufe-a.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
   [Aufgaben 31.3 und 31.5](../../.kiro/specs/01-archiv-kern/tasks.md).
   Seit #1111 ist `werkzeuge` ein eigener Dienst und bei Messung und Überwachung mitzuzählen: Für Stufe A gilt
-  inklusive `sftp` 2144 MiB / 1.7 CPU (Entscheid 10.12.2026, Req 16.18); das Stufe-B-Budget nach 16.30 bleibt
-  2144 MiB / 1.6 CPU. Die Messanleitung erfasst den Werkzeug-Dienst noch nicht. **Offen:** vollständiger
+  inklusive `sftp` 2144 MiB / 1.7 CPU (Entscheid 10.12.2026, Req 16.18); für Stufe B gilt nach 16.30 ebenfalls
+  2144 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026; Nachführung in Spec 01 mit #1197). Die Messanleitung erfasst
+  den Werkzeug-Dienst noch nicht. **Offen:** vollständiger
   freigegebener Messweg inklusive `werkzeuge` und Nachweis des Stufe-B-Budgets; siehe
   [Restore-Nachweise, Werkzeug-Dienst](../abnahme/restore-probe-nachweise.md).
 - [ ] **Req 16.31 – Wiederaufbau:** Die Anleitung beschreibt den Wiederaufbau auf einer neuen VPS. Beleg:
