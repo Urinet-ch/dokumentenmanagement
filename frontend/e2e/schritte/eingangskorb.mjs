@@ -299,6 +299,15 @@ Then(/^zeigt der Eintrag «([^»]+)» den erkannten Partner «([^»]+)»$/, asyn
   assert.match(await hinweis.innerText(), new RegExp(`«${name}»`));
 });
 
+Then('zeigt die Karte den Beispieltext des Vorschlags', async function () {
+  const text =
+    '![Abbildung](https://example.invalid/bild.png) [Weitere Informationen](https://example.invalid/ziel)';
+  const vorschlag = this.seite.locator('[data-test=partner-vorschlag]');
+  await vorschlag.waitFor();
+  assert.ok((await vorschlag.textContent())?.includes(text));
+  this.kiTextZiel = vorschlag;
+});
+
 Then(/^zeigt der Eintrag «([^»]+)» den Fehlertext «([^»]+)»$/, async function (titel, text) {
   assert.equal(
     (await eintrag(this, titel).locator('[data-test=fehlertext]').innerText()).trim(),

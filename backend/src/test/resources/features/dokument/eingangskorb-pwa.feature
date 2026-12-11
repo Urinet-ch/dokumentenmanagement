@@ -24,6 +24,16 @@ Funktionalität: Eingangskorb in der PWA
     Und zeigt der Eintrag «Rechnung Bürobedarf» bei «Betrag» den Wert «CHF 1'234.50» mit «bitte prüfen»
     Und zeigt der Eintrag «Rechnung Bürobedarf» den erkannten Partner «Papeterie Muster AG»
 
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
+  Szenario: Vorschläge werden als Text dargestellt
+    Angenommen der Eingangskorb enthält:
+      | titel        | art      | partner |
+      | Beispielbeleg | QUITTUNG | ![Abbildung](https://example.invalid/bild.png) [Weitere Informationen](https://example.invalid/ziel) |
+    Und ich die Textdarstellung beobachte
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Dann zeigt die Karte den Beispieltext des Vorschlags
+    Und bleibt die Darstellung auf Text beschränkt
+
   @req-8.4
   Szenario: Ein korrekt vorgeschlagenes Dokument ist auf dem Handy mit einem Tipp bestätigt
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
