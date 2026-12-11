@@ -46,7 +46,7 @@ function dateien(welt, liste) {
   });
 }
 
-/** Leitet Uploads und Statusabfragen der Upload-Fortschrittsanzeige an das Archiv weiter. */
+/** Leitet Uploads, Suche und Statusabfragen der Upload-Fortschrittsanzeige an das Archiv weiter. */
 async function uploadsWeiterleiten(welt) {
   if (welt.weiterleitung) {
     return;
@@ -65,10 +65,12 @@ async function uploadsWeiterleiten(welt) {
       const methode = anfrage.method();
       const pfad = new URL(anfrage.url()).pathname;
       return (methode === 'POST' && pfad === '/api/v1/dokumente')
-        || (methode === 'GET' && /^\/api\/v1\/dokumente\/[0-9a-f-]+$/i.test(pfad));
+        || (methode === 'GET' && (pfad === '/api/v1/dokumente'
+          || /^\/api\/v1\/dokumente\/[0-9a-f-]+$/i.test(pfad)));
     },
-    merken: async () =>
-      (await welt.seite.evaluate(() => window.__archivUploads?.shift())) ?? { namen: [], zusammenfassen: false },
+    merken: async (anfrage) => anfrage.method() === 'POST'
+      ? (await welt.seite.evaluate(() => window.__archivUploads?.shift())) ?? { namen: [], zusammenfassen: false }
+      : {},
   });
 }
 
