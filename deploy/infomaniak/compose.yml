@@ -6,8 +6,10 @@
 # nutzt das API-Limit; der Betriebsweg muss den bisherigen API-Container vor der Migration anhalten, danach warten neue
 # API/Worker auf den erfolgreichen Abschluss.
 # Speicherbudget Stufe A: höchstens 2144 MiB und 1.7 CPU (Entscheid Fabian 10.12.2026, SR-B5-01).
-# API und Migration 640m / 0.2 CPU, Werkzeugdienst 384m / 0.5 CPU, db 256m / 0.3 CPU,
-# kc 768m / 0.6 CPU, sftp 96m / 0.1 CPU; API und Migration laufen nicht gleichzeitig.
+# API und Migration 768m / 0.2 CPU, Werkzeugdienst 384m / 0.5 CPU, db 256m / 0.3 CPU,
+# kc 640m / 0.6 CPU, sftp 96m / 0.1 CPU; API und Migration laufen nicht gleichzeitig.
+# Geändert 11.12.2026 (Messung 31.3: API unter OCR-Last bei 640m wegen Speichermangel beendet): API 640m auf 768m,
+# kc 768m auf 640m (gemessene Spitze 347 MiB); Summe unverändert.
 # Historisch: bis 21.11.2026 galten 1000 MiB / 0.75 CPU; danach 1150 MiB / 0.75 CPU.
 # Die erste Messung (Spitzen unter Last: api 309, db 66, kc 358 MiB) und der OOM der API bei der ersten Verarbeitung
 # am 13.11.2026 begründeten die früheren Erhöhungen. Der Deploy-Workflow prüft die aktuellen Grenzen vor dem Bundle.
@@ -26,7 +28,7 @@ services:
       - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    mem_limit: 640m
+    mem_limit: 768m
     cpus: 0.2
     init: true
     command:
@@ -92,9 +94,9 @@ services:
         target: /srv/eingang
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    # Stufe-A-Budget: API 640m / 0.2 CPU und Werkzeugdienst 384m / 0.5 CPU.
+    # Stufe-A-Budget: API 768m / 0.2 CPU und Werkzeugdienst 384m / 0.5 CPU.
     # Die JVM-Höchstwerte für Heap, Metaspace und Codecache liegen bei zusammen 608 MiB.
-    mem_limit: 640m
+    mem_limit: 768m
     cpus: 0.2
     init: true
     environment:
@@ -364,7 +366,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     # Keycloak: gemessen 332 von 400 MiB (21.11.2026), nur 68 MiB Luft; 550m für gut 200 MiB Puffer (Entscheid Fabian)
-    mem_limit: 768m
+    mem_limit: 640m
     cpus: 0.6
     environment:
       KC_DB_URL: jdbc:postgresql://db:5432/keycloak
