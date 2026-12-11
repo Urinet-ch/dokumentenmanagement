@@ -223,7 +223,7 @@ Was dieses Muster leistet:
   `master`, Benutzer `archiv-admin`, Server `http://kc:8080` (intern; die Admin-Konsole bleibt für Traefik gesperrt).
 - **`-Duser.home=/tmp`:** Das Dateisystem ist schreibgeschützt; die `kcadm`-Konfiguration (mit Token) liegt im tmpfs `/tmp` und
   verschwindet mit dem Container. `$HOME` genügt nicht, `kcadm` nimmt `user.home` der JVM.
-- **Speicher:** Der Container erbt `mem_limit: 768m` des Dienstes `kc` zusätzlich zum laufenden Keycloak. `KC_OPTS` (nur `kcadm.sh`
+- **Speicher:** Der Container erbt `mem_limit: 640m` des Dienstes `kc` zusätzlich zum laufenden Keycloak. `KC_OPTS` (nur `kcadm.sh`
   liest `KC_OPTS`, nicht `JAVA_OPTS`) hält den Heap bei 96 MiB. Jeder `kcadm`-Aufruf startet eine JVM: Lokal dauerten alle Läufe des Echt-Tests (rund ein Dutzend)
   zusammen rund eineinhalb Minuten, auf der VPS (`cpus: 0.6`) länger; nicht gleichzeitig mit einer Speichermessung (Aufgabe 1.10) oder einem Deploy starten.
 - **Keine Geheimnisse in der Ausgabe.** Die Vorlagen schreiben nur Meldungen über Flows, Rollen und Einstellungen; temporäre Dateien

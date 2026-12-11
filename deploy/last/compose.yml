@@ -12,7 +12,7 @@ services:
     image: ${LAST_API_IMAGE:?Freigegebenes Archiv-Image mit Digest einsetzen}
     user: "10001:10001"
     init: true
-    mem_limit: 640m
+    mem_limit: 768m
     cpus: 0.2
     tmpfs: [/tmp:size=16m]
     volumes:
@@ -112,7 +112,7 @@ services:
     <<: *haertung
     image: ${LAST_KC_IMAGE:?Freigegebenes Archiv-Keycloak-Image mit Digest einsetzen}
     user: "1000:1000"
-    mem_limit: 768m
+    mem_limit: 640m
     cpus: 0.6
     tmpfs:
       - /tmp:size=32m
