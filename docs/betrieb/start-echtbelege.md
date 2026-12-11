@@ -90,22 +90,24 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
   Netzprüfung auf der VPS im Wechselprotokoll; [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
   [Wechseldrehbuch, Schritt 10](./wechsel-stufe-b.md) und
   [Aufgaben 31.3 und 31.10](../../.kiro/specs/01-archiv-kern/tasks.md).
+  Die Netzprüfung aus 31.3 ist am 11.12.2026 bestanden
+  ([Messbericht](../spikes/stufe-a-speicher.md)); die Stufe-B-Netze sind beim Wechsel zu prüfen.
 - [ ] **Req 16.29 – Geheimnisse nur im Archiv:** Secret-Dateien nur in den Diensten des Archivs, die sie brauchen;
   keine geteilten Zugänge mit anderen Apps; Zugangsdaten, Daten- und Manifest-Schlüssel der Stufe A bleiben (Entscheid 28.11.2026), darum keine Testbenutzer,
   Test-API-Tokens oder Test-Webseiten-Schlüssel übrig; privater
   Probe-Schlüssel nur root-lesbar. Beleg: Wechselprotokoll (nur Namen); Test der Compose-Datei aus 31.2;
   [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und
   [Wechseldrehbuch, Schritte 5 und 10–11](./wechsel-stufe-b.md).
-- [ ] **Req 16.18, 16.30 – Ressourcen:** Speichermessung aus 1.10 mit 2144 MiB / 1.6 CPU inklusive `sftp` abgeschlossen
-  (Entscheid Fabian 28.11.2026, Spec 09, E11), ohne Speicherabbruch und ohne kranke andere App; Budget eingehalten; Alarm bei
+- [ ] **Req 16.18, 16.30 – Ressourcen:** Speichermessung aus 1.10 inklusive `sftp` abgeschlossen,
+  ohne Speicherabbruch und ohne kranke andere App; Budget eingehalten; Alarm bei
   Speicherabbruch oder kranker anderer App eingerichtet. Beleg: Messbericht und Alarmprotokoll;
   [Messanleitung Stufe A](./speichermessung-stufe-a.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
   [Aufgaben 31.3 und 31.5](../../.kiro/specs/01-archiv-kern/tasks.md).
-  Seit #1111 ist `werkzeuge` ein eigener Dienst und bei Messung und Überwachung mitzuzählen: Für Stufe A gilt
-  inklusive `sftp` 2144 MiB / 1.7 CPU (Entscheid 10.12.2026, Req 16.18); für Stufe B gilt nach 16.30 ebenfalls
-  2144 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026; Nachführung in Spec 01 mit #1197). Die Messanleitung erfasst
-  den Werkzeug-Dienst noch nicht. **Offen:** vollständiger
-  freigegebener Messweg inklusive `werkzeuge` und Nachweis des Stufe-B-Budgets; siehe
+  Seit #1111 ist `werkzeuge` ein eigener Dienst und bei Messung und Überwachung mitzuzählen. Das Speicherbudget
+  beträgt seit dem Entscheid Fabian vom 11.12.2026 für Stufe A und B 2400 MiB (Req 16.18); CPU unverändert.
+  Der zweite Messlauf mit Werkzeug-Dienst ist am 11.12.2026 bestanden, er erfasste nur die Lastphase
+  ([Messbericht](../spikes/stufe-a-speicher.md)). **Offen:** Nachweis des Stufe-B-Budgets und Alarm;
+  siehe
   [Restore-Nachweise, Werkzeug-Dienst](../abnahme/restore-probe-nachweise.md).
 - [ ] **Req 16.31 – Wiederaufbau:** Die Anleitung beschreibt den Wiederaufbau auf einer neuen VPS. Beleg:
   [docs/wiederherstellung.md](../wiederherstellung.md) und [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md).
