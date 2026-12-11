@@ -270,6 +270,11 @@ Then(/^sehe ich den Upload-Fortschritt für «(.+)» als «(.+)»$/, async funct
           }
         }),
     }));
+    const anmeldung = {
+      tokenErneuerungen: this.keycloak?.erneuerungen,
+      tokenAnzahl: this.keycloak?.tokens.length,
+      apiPfade: this.apiAnfragen?.map((url) => new URL(url).pathname),
+    };
     const abfragen = this.weiterleitung.anfragen
       .filter(
         ({ methode, pfad }) =>
@@ -281,7 +286,7 @@ Then(/^sehe ich den Upload-Fortschritt für «(.+)» als «(.+)»$/, async funct
         dokumentStatus: antwort?.status,
       }));
     throw new Error(
-      `Upload-Fortschritt «${status}» fehlt: ${JSON.stringify({ zustand, abfragen })}`,
+      `Upload-Fortschritt «${status}» fehlt: ${JSON.stringify({ zustand, anmeldung, abfragen })}`,
       { cause: fehler },
     );
   }

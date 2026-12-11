@@ -126,6 +126,7 @@ Funktionalität: Upload im Browser
 
   @req-8.12
   Szenario: Upload-Fortschritt bleibt nach Navigation und Neuladen sichtbar
+    Angenommen Keycloak stellt Tokens mit 3600 Sekunden Gültigkeit aus
     Angenommen ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und ich im Menü «Erfassen» wähle
     Wenn ich die Dateien «fortschritt.pdf» auswähle
