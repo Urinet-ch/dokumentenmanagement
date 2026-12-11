@@ -26,7 +26,7 @@ services:
       retries: 60
 
   minio:
-    image: cgr.dev/chainguard/minio:latest@sha256:f2e56aceb4d38ad9b05c901270946e2353b19f86ba4396f25cf75b15b455b38c
+    image: cgr.dev/chainguard/minio:latest@sha256:b76ffa2ab2e8ce1e2616995370c6c512c8acca40643f3c4240be6b1a67ae504c
     command: ["server", "/tmp/daten"]
     environment:
       MINIO_ROOT_USER: archiv-dev
@@ -77,6 +77,8 @@ services:
       QUARKUS_S3_AWS_REGION: us-east-1
       QUARKUS_HTTP_HOST: 0.0.0.0
       ARCHIV_ROLLE: api
+      # Isolierter Wiederherstellungs-Test: die API darf die Testdatenbank auf den Image-Stand migrieren.
+      ARCHIV_DB_MIGRATION_SEPARAT: "false"
       ARCHIV_STUFE: A
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-a-
       ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
@@ -87,6 +89,7 @@ services:
     secrets:
       - archiv_db_app
       - archiv_db_owner
+      - archiv_api_token_pepper
       - s3_app_zugang_id
       - s3_app_zugang_geheimnis
       - infomaniak_ai_token
@@ -94,6 +97,7 @@ services:
       - keycloak_db
       - keycloak_admin
       - keycloak_verwaltung_secret
+      - namenssperre_salz
     depends_on:
       db:
         condition: service_healthy
@@ -272,6 +276,8 @@ services:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
       ARCHIV_ROLLE: api
+      # Isolierter Restore-Test: die API darf ein älteres wiederhergestelltes Schema aktualisieren.
+      ARCHIV_DB_MIGRATION_SEPARAT: "false"
       ARCHIV_STUFE: P
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
       ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
@@ -290,10 +296,12 @@ services:
     secrets:
       - archiv_db_app
       - archiv_db_owner
+      - archiv_api_token_pepper
       - s3_app_zugang_id
       - s3_app_zugang_geheimnis
       - archiv_manifest_key
       - infomaniak_ai_token
+      - namenssperre_salz
     depends_on:
       db:
         condition: service_healthy
@@ -355,6 +363,7 @@ services:
         -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
+      - archiv_api_token_pepper
       - keycloak_admin
     volumes:
       - type: bind
@@ -390,6 +399,7 @@ services:
       QUARKUS_S3_AWS_REGION: us-east-1
       ARCHIV_ROLLE: kommando
       ARCHIV_STUFE: P
+      ARCHIV_RESTORE_QUELLSTUFE: A
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
       ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
       ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D
@@ -407,6 +417,7 @@ services:
         -Xss256k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
+      - archiv_api_token_pepper
       - s3_app_zugang_id
       - s3_app_zugang_geheimnis
       - archiv_manifest_public_key
@@ -429,6 +440,8 @@ secrets:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/archiv_db_owner
   archiv_db_app:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/archiv_db_app
+  archiv_api_token_pepper:
+    file: ${ARCHIV_RESTORE_TMP:?}/secrets/archiv_api_token_pepper
   s3_app_zugang_id:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/s3_app_zugang_id
   s3_app_zugang_geheimnis:
@@ -445,6 +458,8 @@ secrets:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/keycloak_admin
   keycloak_verwaltung_secret:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/keycloak_verwaltung_secret
+  namenssperre_salz:
+    file: ${ARCHIV_RESTORE_TMP:?}/secrets/namenssperre_salz
 # Docker veröffentlicht auf einem Netz mit «internal: true» keine Ports. Darum hängen nur PostgreSQL und MinIO, die die
 # Maven-Phasen vom Host aus brauchen, zusätzlich an «hostzugang» (Ports nur an 127.0.0.1). Keycloak und APIs bleiben
 # allein im internen Netz; ihre HTTP-Prüfungen laufen aus Containern des Stacks.

@@ -6,7 +6,9 @@ import ch.urinet.archiv.ablage.domain.ManifestDatei;
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
+import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantRegister;
+import ch.urinet.archiv.mandant.application.MandantVollexport;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Blatt;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Fristen;
@@ -70,10 +72,12 @@ import java.util.function.Supplier;
  * der Lauf ab (fail closed).
  */
 @ApplicationScoped
-public class ManifestErzeugen implements AuftragHandler {
+public class ManifestErzeugen implements AuftragHandler, ManifestSchliessen {
 
     public static final AuftragTyp TYP = new AuftragTyp("MANIFEST");
     public static final String BIS_TAG = "bisTag";
+    public static final String SCHLUSS_BIS = "schlussBis";
+    private static final long MIKROSEKUNDEN_PRO_SEKUNDE = 1_000_000L;
     /** Abstand zum Ende eines Tages, damit spät festgeschriebene Zeilen nicht aus dem Fenster fallen. */
     public static final Duration NACHLAUF = Duration.ofMinutes(15);
     /**
@@ -92,12 +96,14 @@ public class ManifestErzeugen implements AuftragHandler {
     private final ZeitstempelPort zeitstempel;
     private final ManifestSchluessel schluessel;
     private final MandantRegister register;
+    private final MandantKontext kontext;
     private final JsonLeser leser;
     private final MandantEinstellungen einstellungen;
     private final Duration dienstFrist;
 
     public ManifestErzeugen(ManifestSpeichern speichern, ManifestDaten daten, AblagePort ablage,
                             ZeitstempelPort zeitstempel, ManifestSchluessel schluessel, MandantRegister register,
+                            MandantKontext kontext,
                             JsonLeser json,
                             MandantEinstellungen einstellungen,
                             @ConfigProperty(name = "archiv.manifest.dienst-frist", defaultValue = "PT90S")
@@ -108,6 +114,7 @@ public class ManifestErzeugen implements AuftragHandler {
         this.zeitstempel = zeitstempel;
         this.schluessel = schluessel;
         this.register = register;
+        this.kontext = kontext;
         this.leser = json;
         this.einstellungen = einstellungen;
         this.dienstFrist = dienstFrist;
@@ -120,6 +127,15 @@ public class ManifestErzeugen implements AuftragHandler {
 
     @Override
     public void ausfuehren(Auftrag auftrag) {
+        kontext.zurAbbauManifest(auftrag.mandant(), () -> ausfuehrenImMandantenkontext(auftrag));
+    }
+
+    private void ausfuehrenImMandantenkontext(Auftrag auftrag) {
+        java.util.OptionalLong schlussBis = auftrag.nutzlast().zahl(SCHLUSS_BIS);
+        if (schlussBis.isPresent()) {
+            schliessen(auftrag, instantAusMikrosekunden(schlussBis.getAsLong()));
+            return;
+        }
         Optional<ManifestDaten.Sperre> sperre = daten.sperren();
         if (sperre.isEmpty()) {
             LOG.infof("Auftrag %d: ein anderer Lauf erzeugt die Manifeste dieses Mandanten", auftrag.id());
@@ -136,7 +152,8 @@ public class ManifestErzeugen implements AuftragHandler {
                             erzeugt, ziel, folge);
                     return;
                 }
-                Erzeugt ergebnis = erzeugen(auftrag, datum, stand);
+                Erzeugt ergebnis = erzeugen(auftrag,
+                        ManifestFenster.fuer(datum, stand.map(ManifestStand::bis).orElse(null)), stand);
                 stand = Optional.of(ergebnis.stand());
                 erzeugt++;
                 if (ergebnis.unvollstaendig() && datum.isBefore(ziel)) {
@@ -147,7 +164,43 @@ public class ManifestErzeugen implements AuftragHandler {
                     return;
                 }
             }
+
         }
+    }
+
+    /**
+     * Schliesst das aktuelle Manifestfenster für den Vollexport oder den letzten Abbau-Lauf. Die Fenstergrenze ist
+     * der Zeitpunkt der Anforderung; spätere Protokollzeilen fallen in das nächste Tagesmanifest.
+     */
+    @Override
+    public void schliessen(Auftrag auftrag, Instant bis) {
+        if (!auftrag.typ().equals(MandantVollexport.TYP) && !auftrag.typ().equals(TYP)) {
+            throw new IllegalArgumentException("Schlussmanifest nur für einen Mandanten-Vollexport");
+        }
+        bis = instantAusMikrosekunden(epochMikrosekunden(bis));
+        LocalDate datum = ManifestFenster.tag(bis.minusNanos(1));
+        Optional<ManifestDaten.Sperre> sperre = daten.sperren();
+        if (sperre.isEmpty()) {
+            throw new IllegalStateException("Manifestierung des Mandanten läuft bereits");
+        }
+        try (ManifestDaten.Sperre gehalten = sperre.get()) {
+            Optional<ManifestStand> stand = speichern.letztes();
+            if (stand.filter(s -> !s.datum().isBefore(datum)).isPresent()) {
+                throw new IllegalStateException("Schlussmanifest für diesen Tag ist bereits festgehalten");
+            }
+            ManifestFenster fenster = new ManifestFenster(datum, stand.map(ManifestStand::bis).orElse(null), bis);
+            erzeugen(auftrag, fenster, stand);
+        }
+    }
+
+    public static long epochMikrosekunden(Instant instant) {
+        return Math.addExact(Math.multiplyExact(instant.getEpochSecond(), MIKROSEKUNDEN_PRO_SEKUNDE),
+                instant.getNano() / 1_000);
+    }
+
+    private static Instant instantAusMikrosekunden(long zeit) {
+        return Instant.ofEpochSecond(Math.floorDiv(zeit, MIKROSEKUNDEN_PRO_SEKUNDE),
+                Math.floorMod(zeit, MIKROSEKUNDEN_PRO_SEKUNDE) * 1_000);
     }
 
     /**
@@ -217,9 +270,9 @@ public class ManifestErzeugen implements AuftragHandler {
     private record Erzeugt(ManifestStand stand, boolean unvollstaendig) {
     }
 
-    private Erzeugt erzeugen(Auftrag auftrag, LocalDate datum, Optional<ManifestStand> vorgaenger) {
+    private Erzeugt erzeugen(Auftrag auftrag, ManifestFenster fenster, Optional<ManifestStand> vorgaenger) {
         MandantCode mandant = auftrag.mandant();
-        ManifestFenster fenster = ManifestFenster.fuer(datum, vorgaenger.map(ManifestStand::bis).orElse(null));
+        LocalDate datum = fenster.datum();
         ManifestSpeichern.Sammlung sammlung = speichern.sammeln(mandant, fenster);
         ManifestInhalt inhalt = new ManifestInhalt(mandant.wert(), datum, fenster.von(), fenster.bis(),
                 vorgaenger.map(ManifestStand::sha256).orElse(null), vorgaenger.map(ManifestStand::verweis).orElse(null),

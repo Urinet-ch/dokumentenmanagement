@@ -38,10 +38,26 @@ class ManifestFensterTest {
         assertThat(erstes.erstes()).isTrue();
         assertThat(zweites.erstes()).isFalse();
         assertThat(zweites.von()).isEqualTo(erstes.bis());
-        assertThatThrownBy(() -> new ManifestFenster(tag, null, erstes.bis().minusSeconds(1)))
+        assertThatThrownBy(() -> new ManifestFenster(tag, null, Instant.parse("2026-01-09T22:59:59Z")))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> ManifestFenster.fuer(tag, erstes.bis()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("von liegt nicht vor bis");
+    }
+
+    @Test
+    void schlussfensterKannAmExportzeitpunktEndenUndDasFolgefensterSchliesstNahtlosAn() {
+        LocalDate tag = LocalDate.of(2026, 1, 10);
+        Instant exportzeit = Instant.parse("2026-01-10T12:30:00Z");
+        ManifestFenster schluss = new ManifestFenster(tag, null, exportzeit);
+        ManifestFenster folgetag = ManifestFenster.fuer(tag.plusDays(1), schluss.bis());
+
+        assertThat(schluss.bis()).isEqualTo(exportzeit);
+        assertThat(folgetag.von()).isEqualTo(exportzeit);
+        assertThatThrownBy(() -> new ManifestFenster(tag, null,
+                Instant.parse("2026-01-09T22:59:59Z")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ManifestFenster(tag, null, ManifestFenster.bis(tag).plusNanos(1)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private static Duration dauer(LocalDate datum) {

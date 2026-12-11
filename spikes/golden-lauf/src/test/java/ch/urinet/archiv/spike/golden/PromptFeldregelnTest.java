@@ -8,8 +8,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Prompt v5: fremde Arten vor eigenen, Anzeigetexte, Sozialversicherungs-Regel und Feldregeln (Fabian, 09.11.2026). */
-class PromptV5Test {
+/** Prüft Dokumentartenliste und Feldregeln des Golden-Prompts. */
+class PromptFeldregelnTest {
 
     static final List<String> EIGENE = List.of("AUSGANGSRECHNUNG", "OFFERTE", "LOHNABRECHNUNG");
     static final String MANDANT = "Muster Mandant GmbH";
@@ -48,7 +48,7 @@ class PromptV5Test {
 
     @Test
     void feldregelnOfferteUndAntrag() {
-        assertThat(Prompt.SYSTEM)
+        assertThat(Prompt.FELDREGELN)
                 .contains("Bei Offerten das einmalige Total; wiederkehrende Beträge (pro Monat oder Jahr) zählen nicht.")
                 .contains("«Antrag»")
                 .doesNotContain("Geschäftsnummer");

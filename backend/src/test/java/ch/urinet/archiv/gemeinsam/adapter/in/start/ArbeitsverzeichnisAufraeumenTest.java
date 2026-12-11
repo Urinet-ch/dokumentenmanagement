@@ -55,6 +55,22 @@ class ArbeitsverzeichnisAufraeumenTest {
     }
 
     @Test
+    void raeumtNurAlteDateienAbgebrochenerMultipartUploadsAuf() throws IOException {
+        Path upload = Files.createDirectories(wurzel.resolve("upload"));
+        Path alt = datei(upload.resolve("abgebrochen"), ALT);
+        Path jung = datei(upload.resolve("aktiv"), JUNG);
+        Path andererArbeitsrest = datei(Files.createDirectories(wurzel.resolve("ocr/aktiv")).resolve("quelle"), ALT);
+
+        var ergebnis = ArbeitsverzeichnisAufraeumen.uploadResteAufraeumen(upload, GRENZE);
+
+        assertThat(alt).doesNotExist();
+        assertThat(jung).exists();
+        assertThat(andererArbeitsrest).exists();
+        assertThat(upload).isDirectory();
+        assertThat(ergebnis).isEqualTo(new ArbeitsverzeichnisAufraeumen.Ergebnis(1, 0));
+    }
+
+    @Test
     void legtDasVerzeichnisAnUndBrichtAbWennEsNichtAnlegbarIst() throws IOException {
         Path neu = wurzel.resolve("a/b/arbeit");
         ArbeitsverzeichnisAufraeumen.bereitstellen(neu);

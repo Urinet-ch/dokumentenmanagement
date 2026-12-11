@@ -13,8 +13,12 @@ public interface ProtokollBlattVergleich {
 
     Optional<ManifestVergleich.Fenster> naechstes(Optional<LocalDate> nach);
 
+    Optional<ManifestVergleich.Fenster> fenster(LocalDate datum);
+
     List<Abweichung> pruefen(ManifestVergleich.Fenster fenster,
                              Map<String, ManifestVergleich.ProtokollWurzel> protokollWurzeln);
+
+    List<Abweichung> pruefeKette(ManifestVergleich.Fenster fenster);
 
     record Abweichung(Art art, String schluessel) {
         public Abweichung {

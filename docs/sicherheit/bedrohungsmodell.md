@@ -116,7 +116,7 @@ flowchart LR
   client -- "G4 API-Token" --> traefik
   scanner -- "G5 SFTP über TCP-Eingang" --> traefik --> sftp --> eingang --> api
   absender --> postfach -- "G6 IMAP" --> api
-  api -- "G7 Dateien" --> werkzeuge
+  api -- "G7 Dateien, isolierter Werkzeugaufruf" --> werkzeuge
   api -- "G8 Dokumenttext" --> ki
   api -- "G9 Mandantenkontext" --> db
   api -- "G10" --> s3
@@ -152,6 +152,7 @@ flowchart LR
 | D17 | VPS → Actions → Zweitkopie: asymmetrisch verschlüsselte Sicherung; Rückweg für die Restore-Probe als Chiffrat | Chiffrat | G13 |
 | D18 | Agenten, Entwickler, Dependabot, Fork-PRs → Repo → CI → `main` | Code, Workflows, Texte | G14 |
 | D19 | Archiv und CI → Logs, CI-Ausgaben, Issues (`ci-fehler.yml`), Alarm-Mails | IDs, Ereignisse | G15 |
+| D20 | Kurzlebiger Migrationsdienst → PostgreSQL | Datenbankänderungen mit Eigentümerrolle; Prüfung mit Laufzeitrolle | G16 |
 
 ## 5 Vertrauensgrenzen
 Die Grenzen G1 bis G10 und G13, G14 entsprechen den Zeilen der Tabelle in design.md; G11, G12 und G15 sind aus
@@ -168,13 +169,14 @@ Zugänge haben.
 | G6 Postfach → Worker (ergänzt) | Mails und Anhänge beliebiger Absender | B5, B6 |
 | G7 Datei → Werkzeuge im Worker | fremde Bytes | B5 |
 | G8 Dokumenttext → Sprachmodell → Werkzeuge, Vorschläge, Wissensseiten, Darstellung | fremder Text | B7, B9 |
-| G9 API/Worker → PostgreSQL | Mandantenkontext, Rechte der Datenbankrolle | B1, B8 |
+| G9 API/Worker → PostgreSQL | Mandantenkontext, eingeschränkte Laufzeitrolle | B1, B8 |
 | G10 API/Worker → Object Storage, Zeitstempel, Infomaniak AI, Keycloak-Admin-API, SMTP | Schlüssel, Inhalte, Hashes | B2, B7, B8, B14 |
 | G11 Browser und Gerät (ergänzt) | Token im Arbeitsspeicher, `sessionStorage`, IndexedDB, Service-Worker-Cache | B9 |
 | G12 Archiv ↔ Nachbarn auf der VPS (ergänzt) | Netze `web-archiv` und `intern`, Docker-Host, Volumes | B6, B11 |
 | G13 GitHub Actions → VPS | Bundle, Secrets, Chiffrat | B12, B13 |
 | G14 Agenten, Entwickler, Dependabot, öffentliche Beiträge → Repo | Code, Merges, Texte | B12 |
 | G15 Archiv und CI → Logs, Issues, Alarme (ergänzt) | Text, der das Archiv verlässt | B14 |
+| G16 Kurzlebiger Migrationsdienst → PostgreSQL | Eigentümerzugang nur während des Migrationslaufs | B8, B11 |
 
 ## 6 STRIDE je Vertrauensgrenze
 S Spoofing, T Tampering, R Repudiation, I Information Disclosure, D Denial of Service, E Elevation of Privilege.
@@ -186,7 +188,7 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **R** Lesen oder Ändern ohne Eintrag im Zugriffsprotokoll (MF-32).
 - **I** Fremde IDs unterscheidbar von unbekannten (MF-02); Vertraulichkeit auf Nebenwegen (MF-08); ausgelieferte Datei
   als Seite ausgeführt (MF-21); Problem Details mit internen Angaben (MF-43).
-- **D** Grosse Uploads, teure Suche, Argon2-Last (MF-12).
+- **D** Grosse Uploads, teure Suche, Prüf- und Verarbeitungsressourcen (MF-12).
 - **E** Endpunkt ohne oder mit zu schwacher Rechteprüfung (MF-09).
 - Vorhanden: Rechte-Markierung je Endpunkt (`EndpunktWaechterTest`), Drosselung in den Traefik-Labels,
   `X-Real-Ip` nur von vertrauten Netzen (`application.properties`), Upload-Grenzen (`archiv.upload.*`), CSP und
@@ -212,7 +214,10 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **E** Erfassungs-Schlüssel erreicht interne Funktionen (MF-15).
 - Vorhanden: `@WebseitenZugang`, `LeseZugriffFilter` (Kappung der Stufe), `WebseitenGrenzenFilter`, `WebseitenSperre`,
   fester Filter in `WebseitenLesenResource`, Monatsbudget `archiv.webseite.chat.monatsbudget-tokens`, Prüfung nach
-  OWASP API Top 10 (`docs/abnahme/owasp-api-top10.md`, Stand 17.11.2026).
+  OWASP API Top 10 (`docs/abnahme/owasp-api-top10.md`, Stand 17.11.2026). Alle Endpunkte der Erfassung verwenden
+  eine Sicht nur auf Dokumente mit Referenz der authentifizierten Webseite; `quelle = 'WEBSEITE'` allein reicht nicht.
+  Nicht zugehörige Dokument-IDs antworten wie unbekannte IDs, auch bei Schreibaktionen. Die PWA-Sicht der
+  Geschäftsstelle bleibt davon getrennt.
 
 ### G4 Lokale Clients → `/api/v1`
 - **S** Gestohlene Token-Datei vom Entwicklerrechner (MF-10, MF-44).
@@ -222,7 +227,7 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **D** Massen-Upload über den Scope `import`.
 - **E** Scope erreicht mehr als `generator` bzw. `import` (MF-13).
 - Vorhanden: Token nur aus Datei mit Rechten 600 (tech.md, Regel 7; Drive-Import bricht bei falschen Rechten ab),
-  Argon2-Prüfung, Scopes (structure.md).
+  Schlüsselprüfung, Scopes (structure.md).
 
 ### G5 Heimanschluss → `sftp` → `archiv_eingang`
 - **S** Anmeldung ohne Schlüssel oder von anderer Adresse (MF-24).
@@ -251,8 +256,11 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **I** Werkzeug liest lokale Dateien (XXE, eingebettete Verweise) (MF-17).
 - **D** Dekompressions- und ZIP-Bomben, riesige Bilder, Endlosschleifen in Parsern (MF-17, MF-19).
 - **E** Codeausführung im Worker mit Zugriff auf Secret-Dateien und Datenbank (MF-17).
-- Vorhanden: `Werkzeugstarter`, Grenzen für Wissenspakete (`archiv.wissen.import.*`), CSV höchstens 5 MiB, Uploads und
-  OCR im Volume `archiv_arbeit`, `/tmp` als kleines tmpfs.
+- Vorhanden: `Werkzeugstarter` ruft einen dauerhaften, unprivilegierten Werkzeug-Dienst ohne Docker-Zugang der App auf.
+  Der Dienst hat ein schreibgeschütztes Root-Dateisystem, keine Secrets, nur ein internes Netz ohne Ausgang und erhält
+  pro Auftrag ein eigenes Unterverzeichnis im Arbeitsvolume. Die Worker-Startprüfung verlangt einen erreichbaren
+  Dienst. Grenzen für Wissenspakete (`archiv.wissen.import.*`), CSV höchstens 5 MiB, Uploads und OCR im Volume
+  `archiv_arbeit`, `/tmp` als kleines tmpfs.
 
 ### G8 Dokumenttext → Sprachmodell → Wirkung
 - **S** Dokumenttext gibt sich als Systemanweisung aus (MF-25).
@@ -337,6 +345,15 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **E** –
 - Vorhanden: tech.md «Konventionen Backend» (nur IDs loggen), Regel 6 (CI-Logs nur IDs), `docs/alarme.md`.
 
+### G16 Kurzlebiger Migrationsdienst → PostgreSQL
+- **S** Ein falsches oder nicht freigegebenes Artefakt führt einen Migrationslauf aus.
+- **T** Ein unvollständiger Migrationslauf verändert den Datenbankstand.
+- **R** Ein Lauf ohne nachvollziehbaren Exit-Code bleibt unbemerkt.
+- **I** Eigentümerzugang ist ausserhalb des kurzlebigen Dienstes verfügbar.
+- **D** Fehlgeschlagene Migration verhindert den Start von API und Worker.
+- **E** Laufzeitdienste erhalten Eigentümerrechte.
+- Vorhanden: derselbe freigegebene Image-Stand, `service_completed_successfully`, nicht persistierter Dienst und Secret-Dateien; API und Worker erhalten nur den Laufzeitzugang.
+
 ## 7 Missbrauchsfälle
 «Test» kennzeichnet Fälle, die nach Requirement 5.2 als automatischer Angriffs-Test nachzustellen sind (mindestens
 diese); «Prüfliste» heisst, nur im Betrieb prüfbar (Requirement 6).
@@ -354,7 +371,7 @@ diese); «Prüfliste» heisst, nur im Betrieb prüfbar (Requirement 6).
 | MF-09 | Schreibender Endpunkt mit zu tiefer Rolle nach Rechtematrix; `PATCH` ohne `If-Match` | A2 | G1 | B3 | Test |
 | MF-10 | Gestohlenes API-Token mit Scope `import`: Dokumente einschleusen, Prüfsummen als Bestandsorakel abfragen | A4 | G4 | B4, B6 | Test |
 | MF-11 | Gefälschtes `X-Real-Ip` umgeht Drosselung, Prüfgrenze oder Absenderprüfung | A1, A4 | G1, G3 | B4 | Test |
-| MF-12 | Durchprobieren von Tokens; gleichzeitige Argon2-Prüfungen als Last | A1 | G1, G3, G4 | B4 | Test |
+| MF-12 | Schlüsselprüfung unter paralleler Last | A1 | G1, G3, G4 | B4 | Test |
 | MF-13 | Widerrufenes Token wirkt weiter; Scope erreicht fremde Endpunkte | A4 | G3, G4 | B4 | Test |
 | MF-14 | Übernommene Webseite meldet `X-Archiv-Zugriff: vorstand` für anonyme Besucher oder liest alles bis zur Stufe des Schlüssels ab | A4 | G3 | B4, B10 | Test |
 | MF-15 | Erfassungs-Schlüssel lädt hoch, bestätigt und veröffentlicht mit frei gemeldetem Bearbeiter | A4 | G3 | B6, B10 | Test |

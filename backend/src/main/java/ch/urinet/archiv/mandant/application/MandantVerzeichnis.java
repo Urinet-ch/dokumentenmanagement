@@ -20,4 +20,9 @@ public interface MandantVerzeichnis {
     default Optional<String> schemaInProvisionierung(MandantCode code) {
         return Optional.empty();
     }
+
+    /** Schema eines deaktivierten Mandanten, solange der bestätigte Abbau noch nicht abgeschlossen ist. */
+    default Optional<String> schemaImAbbau(MandantCode code) {
+        return Optional.empty();
+    }
 }

@@ -124,6 +124,9 @@ public class DokumentUploadResource {
             + "Arbeitsfassungen passt nicht) oder alle Dateien abgelehnt, erste mit Steuerzeichen im Namen")
     @APIResponse(responseCode = "413", description = "Anfrage über archiv.upload.max-anfrage oder alle Dateien "
             + "abgelehnt, erste über 50 MB")
+    @APIResponse(responseCode = "429", description = "Upload-Kontingent überschritten",
+            content = @Content(mediaType = "application/problem+json"),
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Quelllauf beendet oder Trockenlauf; "
             + "QUELLE_LAEUFT: Quelle im Trockenlauf; nichts wurde angelegt")
     @APIResponse(responseCode = "415", description = "Alle Dateien abgelehnt, erste mit unbekanntem Typ")

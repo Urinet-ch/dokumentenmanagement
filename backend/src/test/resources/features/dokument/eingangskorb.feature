@@ -14,6 +14,7 @@ Funktionalität: Eingangskorb – Angaben für die Oberfläche
     Und das Dokument «V» hat den KI-Vorschlag '{"art":"QUITTUNG","titel":"Quittung Test","datum":"2026-03-10","belegnummer":"Q-1","betrag":12.50,"faelligkeit":null}' mit den Sicherheiten '{"art":0.95,"titel":0.8,"datum":0.5,"belegnummer":0.7}'
     Wenn «inhaber-urinet» den Eingangskorb mit Warnungen abruft
     Dann zeigt der Eingangskorb beim Dokument «V» den Vorschlag der Art «QUITTUNG» und «bitte prüfen» bei "belegnummer, betrag, datum"
+    Und hat der Eingangskorb die Gesamtzahl 1
     Wenn «inhaber-urinet» das Dokument «V» mit Warnungen liest
     Dann zeigt das Dokument «V» den Vorschlag der Art «QUITTUNG» und «bitte prüfen» bei "belegnummer, betrag, datum"
 

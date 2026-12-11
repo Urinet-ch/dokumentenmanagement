@@ -413,7 +413,7 @@ public class WissensseiteResource {
     private static Response.ResponseBuilder privateAntwort(Object entity) {
         CacheControl cache = new CacheControl();
         cache.setPrivate(true);
-        cache.setNoCache(true);
+        cache.setNoStore(true);
         return Response.ok(entity).cacheControl(cache);
     }
 

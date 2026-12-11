@@ -98,6 +98,6 @@ export class KontoSeite {
   }
 
   protected abmelden(): void {
-    this.abmeldung.abmelden();
+    void this.abmeldung.anfragen(this.warteschlange);
   }
 }

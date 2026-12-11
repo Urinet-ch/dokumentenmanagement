@@ -155,6 +155,38 @@ class WerkzeugErgebnisseTest {
     }
 
     @Test
+    void finanzwerkzeugeErfassenBelegeNurBeiVollstaendigerSicht() throws Exception {
+        for (String werkzeug : new String[]{"kennzahl", "offene_posten"}) {
+            var e = FinanzWerkzeugTesthilfe.ergebnis(werkzeug, A);
+            assertThat(e.dokumente()).extracting(ChatEreignis.QuellDokument::id).containsExactly(A);
+            assertThat(e.sichtVollstaendig()).isTrue();
+            assertThat(WerkzeugAufruf.aus(e).sichtVollstaendig()).isTrue();
+        }
+        assertThat(abbilden("kennzahl", "{}", """
+                {"belegIds":[],"datenstand":{"anzahl":51},"fremdwaehrungAusgeschlossen":0}
+                """).sichtVollstaendig()).isFalse();
+        assertThat(abbilden("kennzahl", "{}", """
+                {"belegIds":[],"datenstand":{"anzahl":0},"fremdwaehrungAusgeschlossen":1}
+                """).sichtVollstaendig()).isFalse();
+        assertThat(abbilden("kennzahl", "{}", """
+                {"belegIds":[],"datenstand":{"anzahl":0},"fremdwaehrungAusgeschlossen":0}
+                """).sichtVollstaendig()).isTrue();
+        assertThat(abbilden("kennzahl", "{}", """
+                {"belegIds":["ungueltig"],"datenstand":{"anzahl":1},"fremdwaehrungAusgeschlossen":0}
+                """).sichtVollstaendig()).isFalse();
+        assertThat(abbilden("offene_posten", "{}", """
+                {"posten":[],"gesamt":51}
+                """).sichtVollstaendig()).isFalse();
+        assertThat(abbilden("offene_posten", "{}", """
+                {"posten":[],"gesamt":0}
+                """).sichtVollstaendig()).isTrue();
+        assertThat(abbilden("offene_posten", "{}", """
+                {"posten":[{"id":"ungueltig"}],"gesamt":1}
+                """).sichtVollstaendig()).isFalse();
+        assertThat(abbilden("kennzahl", "{}", "{\"fehler\":\"unbekannt\"}").sichtVollstaendig()).isFalse();
+    }
+
+    @Test
     void ungueltigerZeitpunktNimmtDieUhrDesAufrufs() {
         ChatEreignis.WerkzeugErgebnis e = abbilden("fristen", "{}", "{\"fristen\":[],\"datenstand\":{\"zeitpunkt\":\"?\",\"anzahl\":0}}");
         assertThat(e.datenstand()).hasValueSatisfying(d -> assertThat(d.zeitpunkt()).isEqualTo(JETZT));

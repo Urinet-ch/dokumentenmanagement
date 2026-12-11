@@ -51,6 +51,16 @@ public class ManifestEinreihen {
                 new Nutzlast(Map.of(ManifestErzeugen.BIS_TAG, gestern.toEpochDay()))));
     }
 
+    /** Reiht nach der Deaktivierung höchstens den einmaligen Schlusslauf bis zum Deaktivierungszeitpunkt ein. */
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Optional<Long> schlussmanifestEinreihen(MandantCode mandant, Instant bis) {
+        if (auftraege.offen(ManifestErzeugen.TYP, Optional.empty(), true).isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(auftraege.einreihen(ManifestErzeugen.TYP,
+                new Nutzlast(Map.of(ManifestErzeugen.SCHLUSS_BIS, ManifestErzeugen.epochMikrosekunden(bis)))));
+    }
+
     private boolean inKarenz(MandantCode mandant, Instant jetzt) {
         Optional<AuftragStand.Juengster> juengster = stand.juengster(mandant, ManifestErzeugen.TYP);
         boolean inKarenz = juengster.isPresent() && juengster.get().gescheitert() && juengster.get().beendet()

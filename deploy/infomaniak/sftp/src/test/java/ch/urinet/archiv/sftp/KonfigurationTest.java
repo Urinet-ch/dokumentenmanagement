@@ -78,6 +78,17 @@ class KonfigurationTest {
     }
 
     @Test
+    void dateiUndSitzungsgroesseBleibenInnerhalbDerScanEingangsgrenze() {
+        long obergrenze = 200L * 1024 * 1024;
+        assertThat(Konfiguration.aus(Map.of(Konfiguration.MAX_DATEIGROESSE, Long.toString(obergrenze)))
+                .maxDateigroesseBytes()).isEqualTo(obergrenze);
+        assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_DATEIGROESSE,
+                Long.toString(obergrenze + 1)))).hasMessageContaining(Konfiguration.MAX_DATEIGROESSE);
+        assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_GESAMTGROESSE_PRO_SITZUNG,
+                Long.toString(obergrenze + 1)))).hasMessageContaining(Konfiguration.MAX_GESAMTGROESSE_PRO_SITZUNG);
+    }
+
+    @Test
     void portNurUeber1024() {
         assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.PORT, "22")))
                 .hasMessageContaining("ohne Root");

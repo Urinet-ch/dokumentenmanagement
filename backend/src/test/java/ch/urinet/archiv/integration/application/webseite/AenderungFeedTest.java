@@ -213,13 +213,12 @@ class AenderungFeedTest {
     }
 
     @Test
-    void einPhysischesLoeschenMeldetNichtSichtbarOhneInhalt() throws SQLException {
+    void statuswechselMeldetNichtSichtbarOhneInhalt() throws SQLException {
         UUID id = anlegen("NORMAL", true, "ARCHIVIERT");
         setzen(id, Zugriffsstufe.MITGLIEDER);
         String cursor = cursor();
 
-        ausfuehren("delete from m_urinet.dokument where id = ?", id);
-        dokumente.remove(id);
+        ausfuehren("update m_urinet.dokument set status = 'FEHLER' where id = ?", id);
 
         assertThat(letzterEintrag(id)).containsExactly("mitglieder", null);
         assertThat(lesen(Zugriffsstufe.MITGLIEDER, cursor).eintraege()).singleElement()
@@ -228,7 +227,6 @@ class AenderungFeedTest {
                     assertThat(a.stufe()).isEqualTo(Zugriffsstufe.MITGLIEDER);
                 });
         assertThat(lesen(Zugriffsstufe.OEFFENTLICH, cursor).eintraege()).isEmpty();
-        ausfuehren("delete from m_urinet.webseite_aenderung where dokument_id = ?", id);
     }
 
     @Test

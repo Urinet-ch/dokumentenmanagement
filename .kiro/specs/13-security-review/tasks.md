@@ -169,7 +169,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
-- [ ] 44.3 Prüfliste Betrieb erstellen [Review] [Infra]
+- [x] 44.3 Prüfliste Betrieb erstellen [Review] [Infra]
   - `docs/sicherheit/pruefliste-betrieb.md` aus den Punkten von 43.10 und 43.12 und aus Spec 01, 16.28 bis 16.31; ohne
     Betriebswerte.
   - _Anforderungen: 6.2_
@@ -231,14 +231,14 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 `hoch` gehen allen anderen Aufgaben vor.
 
 - [ ] 46.20 SR-B5-01 Abschottung der Datei-Werkzeuge (Stufe `hoch`) [Backend] [Infra]
+  - Behoben: PR #1111; unabhängige Prüfung ausstehend.
   - Betroffen: Spec 01, Requirement 5.1 (Verarbeitung); Klartext in der privaten Befundliste (E8). Ändert die
     Behebung Betrieb oder Speicherbudget, steht das im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.5_
 
 - [ ] 46.21 SR-B5-02 Ressourcengrenzen der Verarbeitung (Stufe `mittel`) [Backend]
-  - Nachprüfung 08.12.2026 (7.5): nicht bestanden – Hauptteil aus PR #1041 wirksam; offen bleiben die Ergänzungen
-    aus der Zweitlesung (SR-B5-Z5, SR-B5-Z6). Nach deren Umsetzung erneut nachprüfen.
+  - Behoben: PR #1041 und Ergänzungen #1092; unabhängige Prüfung der Ergänzungen ausstehend.
   - Betroffen: Spec 01, Requirement 5.1 und 5.6; Klartext in der privaten Befundliste (E8).
   - Abgleich der Lesungen (43.14): `SR-B5-Z5` und `SR-B5-Z6` ergänzen diesen Befund (Rückfallpfad der OCR,
     Wiederholung nach Ressourcengrenzen); mit der Behebung bzw. der Nachprüfung erledigen.
@@ -259,55 +259,61 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.14_
 
 - [ ] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`.
   - Betroffen: Spec 01, Req 10.9, 10.10; Spec 03, Req 8.2, 8.3; `tech.md`, Regel 4. Prüfbereich B8, ASVS V16.
   - Ändert voraussichtlich Spec 03, Req 8.2 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.8_
 
-- [ ] 46.41 SR-B8-01 Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb (`hoch`) [Backend] [Infra]
+- [x] 46.41 SR-B8-01 Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb (`hoch`) [Backend] [Infra]
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`; Sichtkontrolle durch Fabian am selben Tag.
   - Stufe im Abgleich der Lesungen (43.14) von `mittel` auf `hoch` angehoben; senken kann nur Fabian.
   - Betroffen: Spec 01, Req 1.7, 10.3. Prüfbereich B8, ASVS V13, V16.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.8_
 
 - [ ] 46.42 SR-B8-02 Prüfung der Protokoll-Hashes aus den Manifesten (`mittel`) [Backend]
-  - Nachprüfung 08.12.2026 (7.5): nicht bestanden – PR #1034 teilweise wirksam, Ergänzung nötig (Klartext in der
-    privaten Befundliste, E8).
+  - Behoben: PR #1034 und Ergänzung #1095; unabhängige Prüfung der Ergänzung ausstehend.
   - Betroffen: Spec 01, Req 10.3, 15.1, 15.5. Prüfbereich B8, ASVS V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
 - [ ] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
+  - Teilweise behoben: PR #1115, #1132, #1140 und #1162; Statuswechsel offen.
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
 - [ ] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`.
   - Betroffen: Spec 06, Req 4.9; Spec 01, Req 2.1. Prüfbereich B2, ASVS V7, V10.
   - Realm-Export und Nachrüstung für Stufe A; Nachweis gegen echtes Keycloak (`ExportKeycloak`).
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.2_
 
 - [ ] 46.61 SR-B2-02 Zugangsdaten beim Zurücksetzen und Reaktivieren (`mittel`) [Backend]
+  - Behoben: PR #1120; unabhängige Prüfung ausstehend.
   - Betroffen: Spec 06, Req 3.10, 3.13; Spec 01, Req 2.1. Prüfbereich B2, ASVS V6.
-  - Ändert voraussichtlich das Verhalten der Verwaltung nach Spec 06 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.2_
 
 - [ ] 46.80 SR-B4-01 Verfügbarkeit der Schlüsselprüfung unter Last (`mittel`) [Backend]
+  - Behoben: PR #1070; unabhängige Prüfung ausstehend.
   - Betroffen: Spec 01, Req 2.5; Spec 03, Req 12.8, 15.1. Prüfbereich B4, ASVS V2, V6.
-  - Ändert voraussichtlich Spec 01, Req 2.5 → im PR unter «Offen für Fabian» (7.7); alternativ Annahme als
-    Restrisiko durch Fabian (7.6).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.4_
 
 - [ ] 46.100 SR-B6-01 Absenderprüfung des E-Mail-Eingangs (`hoch`) [Backend]
+  - Nachprüfung 09.12.2026 (7.5): PR #1057 bestanden. Offen bis zum Abhaken: Herkunftsnachweis (PR #1112) und die
+    Punkte für die Prüfliste Betrieb (44.3) vor dem Ausrollen.
   - Betroffen: Spec 02, Req 1.2, 1.4. Prüfbereich B6, ASVS V2, V16.
   - Ändert voraussichtlich Spec 02, Req 1.4 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.6_
 
 - [ ] 46.101 SR-B6-02 Schutz des gespeicherten Zugangs der Gmail-Quelle (`hoch`) [Backend]
+  - Nachprüfung 09.12.2026 (7.5): PR #1052 bestanden. Ein Teilpunkt der Empfehlung ist offen (Klartext in der
+    privaten Befundliste, E8); Entscheid Fabian: umsetzen oder als Restrisiko annehmen.
   - Betroffen: Spec 09, Req 7.1. Prüfbereich B6, ASVS V13.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.6_
@@ -319,33 +325,32 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.3_
 
 - [ ] 46.121 SR-B3-02 Sichtregeln beim Download der Steuermappe (`mittel`) [Backend]
+  - Behoben: PR #1116; unabhängige Prüfung ausstehend.
   - Betroffen: Spec 11, Req 6.5, 8.3; Spec 01, Req 2.32. Prüfbereich B3, ASVS V8.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.3_
 
 - [ ] 46.122 SR-B3-03 Chat-Verlauf und Sichtänderungen (`mittel`) [Backend]
+  - Behoben: PR #1103; unabhängige Prüfung ausstehend.
   - Betroffen: Spec 02, Req 3, 5.2; Spec 01, Req 2.32. Prüfbereich B3, ASVS V8, V14.
-  - Ändert voraussichtlich das Verhalten des Chat-Verlaufs nach Spec 02 → im PR unter «Offen für Fabian» (7.7);
-    alternativ Annahme als Restrisiko durch Fabian (7.6).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.3_
 
 - [ ] 46.123 SR-B3-Z1 Sichtumfang des Webseiten-Erfassungsschlüssels (`mittel`) [Backend]
+  - Behoben: PR #1105; unabhängige Prüfung ausstehend.
   - Betroffen: Spec 03, Req 10.8, 10.14; Spec 01, Req 2.6. Prüfbereich B3, ASVS V8. Aus der Zweitlesung, im Abgleich
     der Lesungen (43.14) als neu eingestuft; Klartext privat (E8). Zusammenhang SR-B4-05.
-  - Ändert voraussichtlich Spec 03, Req 10.8 (Entscheid vom 13.11.2026) → im PR unter «Offen für Fabian» (7.7);
-    alternativ Annahme als Restrisiko durch Fabian (7.6) mit Ergänzung im Bedrohungsmodell.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.14_
 
 - [ ] 46.140 SR-B9-01 Zwischenspeicherung von API-Antworten im Browser (`mittel`) [Backend]
+  - Behoben: PR #1136; unabhängige Prüfung ausstehend.
   - Betroffen: Spec 01, Req 2.1, 14.6; Spec 06, Req 7.7 (Muster). Prüfbereich B9, ASVS V14.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_
 
 - [ ] 46.141 SR-B9-02 Aufnahmen der Offline-Warteschlange nach dem Abmelden (`mittel`) [Frontend]
+  - Behoben: PR #1102; unabhängige Prüfung ausstehend.
   - Betroffen: Spec 01, Req 4.4, 4.10, 4.11. Prüfbereich B9, ASVS V14.
-  - Ändert voraussichtlich Spec 01, Req 4.10 oder 4.11 → im PR unter «Offen für Fabian» (7.7); alternativ Annahme als
-    Restrisiko durch Fabian (7.6).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.9_

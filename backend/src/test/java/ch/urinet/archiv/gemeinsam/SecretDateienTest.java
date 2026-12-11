@@ -45,6 +45,7 @@ public class SecretDateienTest {
                 Map.entry("quarkus.oidc.tenant-enabled", "false"),
                 Map.entry("quarkus.quinoa", "false"),
                 Map.entry("quarkus.compose.devservices.enabled", "false"),
+                Map.entry("archiv.rolle", "api"),
                 // /var/lib/archiv/arbeit gibt es nur im Image
                 Map.entry("archiv.arbeit.verzeichnis", Path.of("target", "arbeit-prod").toAbsolutePath().toString()),
                 // wie compose.yml; ohne Dienst bricht TsaStartpruefung den Start ab
@@ -60,11 +61,14 @@ public class SecretDateienTest {
                 .isEqualTo("attrappe-schluessel-id");
         assertThat(config.getValue("quarkus.s3.aws.credentials.static-provider.secret-access-key", String.class))
                 .isEqualTo("attrappe-geheimnis");
-        assertThat(config.getValue("quarkus.datasource.password", String.class)).isEqualTo("attrappe-app");
-        assertThat(config.getValue("quarkus.liquibase.password", String.class)).isEqualTo("attrappe-owner");
+        assertThat(config.getValue("quarkus.datasource.password", String.class))
+                .isEqualTo("synthetic-app-database-password-not-a-secret");
+        assertThat(config.getOptionalValue("quarkus.liquibase.password", String.class)).isEmpty();
         assertThat(config.getValue("infomaniak_ai_token", String.class).strip()).isEqualTo("attrappe-ki-token");
         assertThat(config.getValue("archiv.manifest.schluessel", String.class))
                 .isEqualTo("attrappe-manifest-schluessel");
+        assertThat(config.getValue("archiv.api-token.pepper-datei", String.class))
+                .isEqualTo("synthetic-test-pepper-for-token-verification");
         assertThat(config.getValue("archiv.verwaltung.keycloak.client-secret", String.class))
                 .isEqualTo("attrappe-keycloak-client");
     }

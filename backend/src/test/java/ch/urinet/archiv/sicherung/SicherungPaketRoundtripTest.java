@@ -16,8 +16,11 @@ import ch.urinet.archiv.protokoll.domain.ManifestFenster;
 import ch.urinet.archiv.protokoll.domain.ManifestInhalt;
 import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
 import ch.urinet.archiv.protokoll.domain.Pruefdaten;
+import ch.urinet.archiv.protokoll.domain.ProtokollBlattAbgleich;
+import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.protokoll.domain.Stempel;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SicherungKommando;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.InjectableInstance;
 import io.quarkus.test.common.http.TestHTTPResource;
@@ -171,6 +174,8 @@ class SicherungPaketRoundtripTest {
             assertThat(wissen).containsExactly(2, 3, 2);
 
             ManifestTestdaten manifest = manifestErzeugen(schluessel, code);
+            assertThat(ProtokollBlattAbgleich.pruefen(manifest.protokolle(), Map.of(), Map.of(), java.util.Set.of()))
+                    .isEmpty();
             Map<String, String> versionen = new HashMap<>();
             for (var teil : manifest.teile().entrySet()) {
                 versionen.put(teil.getKey(),
@@ -544,14 +549,15 @@ class SicherungPaketRoundtripTest {
         try (Connection connection = datenquelle.getConnection()) {
             try (PreparedStatement p = connection.prepareStatement("insert into " + schema + ".manifest (datum, von, "
                     + "bis, sha256, vorher_sha256, anzahl, protokolle, s3_schluessel, s3_version, sig_sha256, "
-                    + "sig_s3_version, sperre_bis) values (?, null, ?, ?, null, 0, '{}'::jsonb, ?, ?, ?, ?, null)")) {
+                    + "sig_s3_version, sperre_bis) values (?, null, ?, ?, null, 0, cast(? as jsonb), ?, ?, ?, ?, null)")) {
                 p.setObject(1, MANIFEST_DATUM);
                 p.setObject(2, bis);
                 p.setString(3, Pruefsumme.von(manifest.inhalt()));
-                p.setString(4, MANIFEST);
-                p.setString(5, versionen.get(MANIFEST));
-                p.setString(6, Pruefsumme.von(manifest.teile().get(sig)));
-                p.setString(7, versionen.get(sig));
+                p.setString(4, new ObjectMapper().writeValueAsString(manifest.protokolle()));
+                p.setString(5, MANIFEST);
+                p.setString(6, versionen.get(MANIFEST));
+                p.setString(7, Pruefsumme.von(manifest.teile().get(sig)));
+                p.setString(8, versionen.get(sig));
                 p.executeUpdate();
             }
             String pruefdaten = "[{\"art\":\"kette\",\"sha256\":\"" + Pruefsumme.von(manifest.teile().get(kette))
@@ -582,8 +588,11 @@ class SicherungPaketRoundtripTest {
     }
 
     private static ManifestTestdaten manifestErzeugen(KeyPair schluessel, String code) {
+        var protokolle = new TreeMap<String, ProtokollHash>();
+        protokolle.put(ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.aus(new byte[0]));
+        protokolle.put(ProtokollHash.DOKUMENT_VERSION, ProtokollHash.aus(new byte[0]));
         byte[] inhalt = new ManifestInhalt(code, MANIFEST_DATUM, null, ManifestFenster.bis(MANIFEST_DATUM),
-                null, null, List.of(), new TreeMap<>(), List.of()).kanonisch();
+                null, null, List.of(), protokolle, List.of()).kanonisch();
         byte[] signatur = ManifestSignatur.signieren(schluessel.getPrivate(), inhalt);
         byte[] imprint = ManifestSignatur.imprint(inhalt, signatur);
         byte[] tsr = ByteBuffer.allocate(40).put(imprint)
@@ -596,10 +605,10 @@ class SicherungPaketRoundtripTest {
                 "kette haupt".getBytes(StandardCharsets.UTF_8),
                 ManifestTeil.crl("haupt").pfad(MANIFEST_DATUM),
                 "crl haupt".getBytes(StandardCharsets.UTF_8));
-        return new ManifestTestdaten(inhalt, teile);
+        return new ManifestTestdaten(inhalt, teile, protokolle);
     }
 
-    private record ManifestTestdaten(byte[] inhalt, Map<String, byte[]> teile) {
+    private record ManifestTestdaten(byte[] inhalt, Map<String, byte[]> teile, Map<String, ProtokollHash> protokolle) {
     }
 
     private void zustandSpeichern(Properties zustand) throws Exception {
