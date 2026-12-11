@@ -7,6 +7,7 @@ import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationQuelle;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
@@ -83,7 +84,14 @@ public class ZugriffProtokollSchritte {
         assertThat(eintrag.get("aktion")).isEqualTo(erwartet.get("aktion"));
         assertThat(eintrag.get("dokument")).isEqualTo(erwartet.get("dokument") == null ? null
                 : Testdokumente.NAMEN.get(erwartet.get("dokument")).toString());
-        assertThat(eintrag.get("ip")).isEqualTo(erwartet.get("ip"));
+        String ip = erwartet.get("ip");
+        if ("QUELLADRESSE".equals(ip)) {
+            assertThat(IpAdresse.aus(eintrag.get("ip"))).as("gültige Quelladresse").isPresent();
+        } else if ("-".equals(ip) || ip == null || ip.isBlank()) {
+            assertThat(eintrag.get("ip")).isNull();
+        } else {
+            assertThat(eintrag.get("ip")).isEqualTo(ip);
+        }
         assertThat(eintrag.get("grund")).isEqualTo(erwartet.get("grund"));
         assertThat(eintrag.get("fehlercode")).isEqualTo(erwartet.get("fehlercode"));
         if (eintrag.get("details_schluessel") != null) {

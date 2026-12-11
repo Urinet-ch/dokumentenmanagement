@@ -4,6 +4,7 @@ import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.application.Exportziel;
 import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ManifestSchliessen;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragHandler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
@@ -15,6 +16,9 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -23,6 +27,7 @@ import java.util.UUID;
 public class MandantVollexportHandler implements AuftragHandler {
 
     private static final Logger LOG = Logger.getLogger(MandantVollexportHandler.class);
+    static final Duration MANIFEST_NACHLAUF = Duration.ofSeconds(1);
 
     private final MandantVollexport speichern;
     private final MandantVollexportRepository repository;
@@ -30,12 +35,13 @@ public class MandantVollexportHandler implements AuftragHandler {
     private final AblagePort ablage;
     private final WissenOkfExportPort wissen;
     private final MandantVollexportKonfiguration konfiguration;
+    private final ManifestSchliessen manifestSchliessen;
     private final Path arbeitsverzeichnis;
 
     @Inject
     public MandantVollexportHandler(MandantVollexport speichern, MandantVollexportRepository repository,
                                     MandantVollexportDaten daten, AblagePort ablage, WissenOkfExportPort wissen,
-                                    MandantVollexportKonfiguration konfiguration,
+                                    MandantVollexportKonfiguration konfiguration, ManifestSchliessen manifestSchliessen,
                                     @ConfigProperty(name = "archiv.arbeit.verzeichnis") Path arbeitsverzeichnis) {
         this.speichern = speichern;
         this.repository = repository;
@@ -43,13 +49,15 @@ public class MandantVollexportHandler implements AuftragHandler {
         this.ablage = ablage;
         this.wissen = wissen;
         this.konfiguration = konfiguration;
+        this.manifestSchliessen = manifestSchliessen;
         this.arbeitsverzeichnis = arbeitsverzeichnis;
     }
 
     public MandantVollexportHandler(MandantVollexport speichern, MandantVollexportRepository repository,
                                     MandantVollexportDaten daten, AblagePort ablage, WissenOkfExportPort wissen,
-                                    Path arbeitsverzeichnis) {
-        this(speichern, repository, daten, ablage, wissen, MandantVollexportKonfiguration.leer(), arbeitsverzeichnis);
+                                    ManifestSchliessen manifestSchliessen, Path arbeitsverzeichnis) {
+        this(speichern, repository, daten, ablage, wissen, MandantVollexportKonfiguration.leer(),
+                manifestSchliessen, arbeitsverzeichnis);
     }
 
     @Override
@@ -69,12 +77,21 @@ public class MandantVollexportHandler implements AuftragHandler {
         }
 
         MandantCode mandant = auftrag.mandant();
+        Instant exportzeit = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        Thread.sleep(MANIFEST_NACHLAUF);
+        if (!repository.protokollzeilenManifestiertBis(exportzeit)) {
+            manifestSchliessen.schliessen(auftrag, exportzeit);
+        }
+        if (!repository.protokollzeilenManifestiertBis(exportzeit)) {
+            throw new IllegalStateException(
+                    "Protokollstand konnte vor dem Vollexport nicht vollständig manifestiert werden");
+        }
         ablage.exportLebenszyklusSichern(mandant);
         MandantVollexportSchreiber schreiber = new MandantVollexportSchreiber(daten, ablage, wissen, konfiguration);
         AbgelegteDatei zip;
         int anzahl;
         try (Exportziel ziel = ablage.exportSchreiben(mandant, id)) {
-            anzahl = schreiber.schreiben(mandant, id, arbeitsverzeichnis, ziel.strom());
+            anzahl = schreiber.schreiben(mandant, id, arbeitsverzeichnis, ziel.strom(), exportzeit);
             zip = ziel.abschliessen();
         } catch (MandantVollexportKonfiguration.ZuGross e) {
             UUID fehlerId = UUID.randomUUID();
@@ -85,7 +102,7 @@ public class MandantVollexportHandler implements AuftragHandler {
             }
             return;
         }
-        if (speichern.fertig(auftrag, id, zip, anzahl)) {
+        if (speichern.fertig(auftrag, id, exportzeit, zip, anzahl)) {
             LOG.infof("Mandanten-Vollexport %s fertig: dokumente=%d groesse=%d", id, anzahl, zip.groesse());
         } else {
             LOG.infof("Mandanten-Vollexport %s wurde bereits abgeschlossen", id);

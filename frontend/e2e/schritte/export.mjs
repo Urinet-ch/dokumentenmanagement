@@ -104,6 +104,10 @@ Given('die Export-Schnittstelle ist eine Attrappe', async function () {
   );
 });
 
+Then('ist die Seite «Jahresexport» vollständig gerendert', async function () {
+  await this.seite.getByRole('heading', { level: 1, name: 'Jahresexport', exact: true }).waitFor();
+});
+
 When(/^ich das Geschäftsjahr «(\d+)» wähle und auf «(.+)» klicke$/, async function (jahr, knopf) {
   await this.seite.locator('[data-test=jahr]').fill(String(jahr));
   await this.seite.getByRole('button', { name: knopf, exact: true }).click();

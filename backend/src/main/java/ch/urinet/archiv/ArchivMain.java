@@ -58,6 +58,13 @@ public class ArchivMain implements QuarkusApplication {
             "quarkus.oidc.tenant-enabled", "false",
             "quarkus.log.console.stderr", "true",
             "liquibase.command.showSummaryOutput", "log");
+    /** Einmaliger Lauf für öffentliche und bestehende Mandanten-Schemas mit der getrennten Migrationsrolle. */
+    public static final Map<String, String> MIGRATION = Map.of(
+            "archiv.rolle", "migration",
+            "quarkus.http.host-enabled", "false",
+            "quarkus.oidc.tenant-enabled", "false",
+            "quarkus.log.console.stderr", "true",
+            "liquibase.command.showSummaryOutput", "log");
 
     /**
      * {@code archiv manifest pruefen … --ohne-datenbank} (Req 15.12): Das Prüfwerkzeug braucht nur Ablage und öffentlichen
@@ -153,7 +160,13 @@ public class ArchivMain implements QuarkusApplication {
                 return;
             }
         }
-        KOMMANDO.forEach(System::setProperty);
+        (argumente[0].equals("datenbank") ? MIGRATION : KOMMANDO).forEach(System::setProperty);
+        eigentuemerZugangSetzen(argumente);
+        // Sicherung und Restore laufen mit dem Zugang der Anwendung: ohne Eigentümer-Secret und ohne Migration.
+        if (argumente[0].equals("restore") || argumente[0].equals("sicherung")) {
+            System.setProperty("archiv.db.kommando-ohne-eigentuemer", "true");
+            System.setProperty("quarkus.liquibase.migrate-at-start", "false");
+        }
         if (argumente[0].equals("manifest") && List.of(argumente).contains(ManifestKommando.OHNE_DATENBANK)) {
             OHNE_DATENBANK.forEach(System::setProperty);
         }
@@ -170,6 +183,22 @@ public class ArchivMain implements QuarkusApplication {
             }
             beenden.accept(ursache != null ? TECHNISCHER_FEHLER : code, ursache);
         }, argumente);
+    }
+
+    /** Nur Migration, Provisionierung und Abbau benötigen Eigentümerrechte; alle anderen Kommandos nutzen die App-Rolle. */
+    static boolean brauchtEigentuemer(String... argumente) {
+        return argumente[0].equals("datenbank")
+                || argumente[0].equals("mandant") && argumente.length > 1
+                && List.of("anlegen", "abbauen").contains(argumente[1]);
+    }
+
+    static void eigentuemerZugangSetzen(String... argumente) {
+        String eigentuemerlos = "archiv.db.kommando-ohne-eigentuemer";
+        if (brauchtEigentuemer(argumente)) {
+            System.clearProperty(eigentuemerlos);
+        } else {
+            System.setProperty(eigentuemerlos, "true");
+        }
     }
 
     /**
@@ -201,6 +230,8 @@ public class ArchivMain implements QuarkusApplication {
         List<String> liste = List.of(argumente);
         List<String> rest = liste.subList(1, liste.size());
         return switch (liste.getFirst()) {
+            case "datenbank" -> rest.equals(List.of("migrieren")) ? Optional.empty()
+                    : Optional.of("Aufruf: archiv datenbank migrieren");
             case "benutzer" -> !rest.isEmpty() && rest.getFirst().equals("inhaber-uebernehmen")
                     ? BestehendenInhaberKommando.lesen(rest).isPresent()
                         ? Optional.empty() : Optional.of(BestehendenInhaberKommando.AUFRUF)
@@ -248,6 +279,7 @@ public class ArchivMain implements QuarkusApplication {
                     + System.lineSeparator() + MailKommando.AUFRUF
                     + System.lineSeparator() + AlteLinksKommando.AUFRUF + System.lineSeparator()
                     + EmbeddingKommando.AUFRUF + System.lineSeparator()
+                    + "archiv datenbank migrieren" + System.lineSeparator()
                     + BenutzerAbgleichenKommando.AUFRUF + System.lineSeparator()
                     + BestehendenInhaberKommando.AUFRUF + System.lineSeparator()
                     + BenutzerMandantSperrenKommando.AUFRUF + System.lineSeparator()
@@ -289,6 +321,7 @@ public class ArchivMain implements QuarkusApplication {
         List<String> liste = List.of(argumente);
         List<String> rest = liste.subList(1, liste.size());
         return switch (liste.getFirst()) {
+            case "datenbank" -> 0;
             case "token" -> token.ausfuehren(rest, ergebnis, System.err);
             case "webseite" -> webseitenSchluessel.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err);
             case "manifest" -> manifest.ausfuehren(rest, ergebnis, System.err);

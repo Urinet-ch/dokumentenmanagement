@@ -6,9 +6,11 @@ import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Instance;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -28,7 +30,7 @@ public class StartMandantVorbereitung {
             return;
         }
         String schema = "m_" + code.get().replace('-', '_');
-        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement einfuegen = verbindung.prepareStatement(
+        try (Connection verbindung = vorbereitungsVerbindung(datenbank); PreparedStatement einfuegen = verbindung.prepareStatement(
                 "insert into public.mandant (code, name, schema_name, bucket) values (?, ?, ?, ?) on conflict do nothing");
              Statement befehl = verbindung.createStatement()) {
             einfuegen.setString(1, code.get());
@@ -39,5 +41,15 @@ public class StartMandantVorbereitung {
             befehl.execute("drop schema if exists " + schema + " cascade");
             befehl.execute("create schema " + schema);
         }
+    }
+
+    private static Connection vorbereitungsVerbindung(Instance<AgroalDataSource> datenbank) throws SQLException {
+        var config = ConfigProvider.getConfig();
+        var benutzer = config.getOptionalValue("quarkus.liquibase.username", String.class);
+        if (benutzer.isEmpty()) {
+            return datenbank.get().getConnection();
+        }
+        return DriverManager.getConnection(config.getValue("quarkus.datasource.jdbc.url", String.class),
+                benutzer.get(), config.getOptionalValue("quarkus.liquibase.password", String.class).orElse(""));
     }
 }

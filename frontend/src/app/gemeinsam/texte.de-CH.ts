@@ -750,6 +750,17 @@ export const TEXTE = {
     abmelden: {
       hinweis:
         'Melden Sie sich auf einem Gerät, das auch andere benutzen, nach der Arbeit immer ab.',
+      titel: 'Aufnahmen vor dem Abmelden',
+      frage: (anzahl: number) =>
+        `Auf diesem Gerät ${anzahl === 1 ? 'liegt 1 eigene Erfassung' : `liegen ${anzahl} eigene Erfassungen`} ` +
+        'noch nicht hochgeladen. «Behalten und abmelden» lässt Originale und Arbeitsfassungen auf diesem Gerät. ' +
+        '«Löschen und abmelden» entfernt sie endgültig vom Gerät.',
+      behalten: 'Behalten und abmelden',
+      loeschen: 'Löschen und abmelden',
+      abbrechen: 'Abbrechen',
+      fehler:
+        'Die Warteschlange konnte nicht geprüft oder gelöscht werden. Sie bleiben angemeldet. Bitte versuchen Sie es erneut.',
+      erneut: 'Erneut versuchen',
     },
   },
   httpFehler: {
@@ -790,6 +801,26 @@ export const TEXTE = {
     neu: 'Weitere Dateien erfassen',
     fortschritt: 'Fortschritt des Uploads',
     fortschrittProzent: (prozent: number) => `${prozent} % übertragen`,
+    fortschrittDatei: (prozent: number) => `Wird hochgeladen – Gesamtfortschritt: ${prozent} %`,
+    fortschrittUnterbrochen: 'Die Übertragung wurde unterbrochen. Bitte prüfen Sie den Eingangskorb, bevor Sie erneut hochladen.',
+    fortschrittTitel: 'Upload-Fortschritt',
+    fortschrittStatus: {
+      NEU: 'Wartet',
+      VERARBEITUNG: 'Wird verarbeitet',
+      EINGANGSKORB: 'Im Eingangskorb',
+      FEHLER: 'Fehler',
+      ARCHIVIERUNG_FEHLER: 'Fehler',
+      ARCHIVIERUNG: 'Wird archiviert',
+      ARCHIVIERT: 'Archiviert',
+      VERWORFEN: 'Verworfen',
+      DUBLETTE: 'Bereits vorhanden',
+      ABGELEHNT: 'Abgelehnt',
+    } as Record<string, string>,
+    fortschrittAbfrageFehler: 'Der Status kann nicht aktualisiert werden.',
+    fortschrittSpeicherFehler: 'Der Upload-Fortschritt konnte nicht für einen Neuladevorgang gespeichert werden.',
+    fortschrittErneutAbfragen: 'Status erneut abfragen',
+    fortschrittSchliessen: 'Schliessen',
+    fortschrittEntfernen: (datei: string) => `«${datei}» aus dem Upload-Fortschritt entfernen`,
     ergebnisse: 'Ergebnis je Datei',
     angenommen: 'Angenommen, wird verarbeitet',
     bereitsVorhanden: 'bereits vorhanden',
@@ -900,6 +931,8 @@ export const TEXTE = {
       'Jedes Dokument wird einmal erfasst, in PDF/A umgewandelt, per Texterkennung gelesen und landet mit KI-Vorschlag im Eingangskorb.',
     warteschlange: 'Warteschlange',
     warteschlangeHinweis: 'wird auch offline gehalten',
+    bereinigungFehler:
+      'Alte Aufnahmen konnten nicht automatisch entfernt werden. Bitte laden Sie die App neu, bevor Sie weiterarbeiten.',
     aufnahmeBildNichtPruefbar:
       'Die Bildabmessungen konnten nicht geprüft werden. Bitte wählen Sie ein JPEG, PNG, WebP oder HEIC.',
   },
@@ -982,6 +1015,28 @@ export const TEXTE = {
       erfolg: 'Der Dublettenentscheid wurde gespeichert.',
     },
     vorschau: (titel: string) => `Vorschau der ersten Seite von «${titel}»`,
+    grossansicht: {
+      oeffnen: 'Dokument gross ansehen',
+      dialogTitel: (titel: string) => `Grossansicht: ${titel}`,
+      schliessen: 'Schliessen',
+      erneutLaden: 'Erneut laden',
+      zurueck: 'Vorherige Seite',
+      weiter: 'Nächste Seite',
+      seite: (seite: number, gesamt: number) => `Seite ${seite} von ${gesamt}`,
+      vergroessern: 'Vergrössern',
+      verkleinern: 'Verkleinern',
+      dateiOeffnen: 'Datei in voller Auflösung öffnen',
+      dateiFehler: 'Die Datei konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.',
+      originalFehler: 'Diese Originaldatei ist nicht verfügbar oder nicht sichtbar. Prüfen Sie gegebenenfalls die nächste Datei.',
+      vorherigesOriginal: 'Vorherige Originaldatei',
+      naechstesOriginal: 'Nächste Originaldatei',
+      original: (nr: number) => `Originaldatei ${nr}`,
+      bildFehler: 'Das Seitenbild konnte nicht geladen werden. Öffnen Sie, wenn verfügbar, die Datei.',
+      bildbereich: 'Dokumentseite, zum Verschieben scrollen',
+      bild: (titel: string, seite: number) => `Seite ${seite} von «${titel}»`,
+      laden: 'Seite wird geladen …',
+      ohneSeiten: 'Es sind keine Seitenbilder vorhanden. Öffnen Sie, wenn verfügbar, die Datei.',
+    },
     ohneVorschau: 'Keine Vorschau',
     ohneTitel: 'Ohne Titel',
     eingang: (datum: string) => `Eingang ${datum}`,
@@ -2520,6 +2575,11 @@ export const TEXTE = {
       STEUER_MARKIERUNG_AENDERN: 'Steuermarkierung geändert',
       STEUER_MARKIERUNG_BESTAETIGEN: 'Steuermarkierung bestätigt',
       STEUER_MARKIERUNG_ABLEHNEN: 'Steuermarkierung abgelehnt',
+      SCHLUESSEL_ANLEGEN: 'Schlüssel angelegt',
+      SCHLUESSEL_AENDERN: 'Schlüssel geändert',
+      SCHLUESSEL_WIDERRUF: 'Schlüssel widerrufen',
+      SCHLUESSEL_ROTATION: 'Schlüssel rotiert',
+      SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN: 'Schlüsselprüfung fehlgeschlagen',
     } as Record<string, string>,
     rollen: {
       INHABER: 'Inhaber',
@@ -2791,10 +2851,6 @@ export const TEXTE = {
     bestaetigen: 'Bestätigen',
     grund: 'Grund',
     grundWaehlen: 'Bitte wählen',
-    passkeysOption: (anzahl: number) =>
-      `Auch ${anzahl === 1 ? 'den Passkey' : `die ${anzahl} Passkeys`} löschen`,
-    passkeysHinweis:
-      'Die Person meldet sich danach mit Passwort und Zwei-Faktor-Anmeldung an und richtet bei Bedarf einen neuen Passkey ein. Gerätedaten sehen Sie nicht.',
     aktionen: {
       sperren: {
         titel: 'Benutzer sperren',
@@ -2813,12 +2869,12 @@ export const TEXTE = {
       reaktivieren: {
         titel: 'Benutzer reaktivieren',
         wirkung:
-          'Die Person erhält eine neue Einladung und richtet ihr Passwort und die Zwei-Faktor-Anmeldung neu ein.',
+          'Bisherige Passwörter, Zwei-Faktor-Geräte, Passkeys, die Google-Verknüpfung und angemeldete Sitzungen werden entfernt; der PWA-Zugang wird widerrufen. Die Person erhält eine neue Einladung und richtet den Zugang neu ein.',
       },
       zugangZuruecksetzen: {
         titel: 'Zugang zurücksetzen',
         wirkung:
-          'Die Sitzungen enden und die Person erhält eine E-Mail, um Passwort und Zwei-Faktor-Anmeldung neu einzurichten.',
+          'Bisherige Passwörter, Zwei-Faktor-Geräte, Passkeys, die Google-Verknüpfung und angemeldete Sitzungen werden entfernt; der PWA-Zugang wird widerrufen. Die Person erhält eine E-Mail und richtet den Zugang neu ein.',
       },
       einladung: {
         titel: 'Einladung erneut senden',
@@ -2966,6 +3022,7 @@ export const TEXTE = {
     pruefsumme: 'SHA-256',
     profil: 'Profil',
     nichtVerfuegbar: 'Nicht verfügbar',
+    protokollHerunterladen: 'Stapelprotokoll als JSON herunterladen',
     statusNamen: {
       EMPFANGEN: 'Empfangen',
       ANALYSIERT: 'Analysiert',

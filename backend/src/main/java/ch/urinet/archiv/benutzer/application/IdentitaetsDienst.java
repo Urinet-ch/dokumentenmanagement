@@ -3,6 +3,7 @@ package ch.urinet.archiv.benutzer.application;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -77,6 +78,9 @@ public interface IdentitaetsDienst {
         public String toString() {
             return "Benutzer[geschützt]";
         }
+    }
+
+    record Zugangserneuerung(int entferntePasskeys, Instant einladungSeit) {
     }
 
     record Neuanlage(String benutzername, String email, String vorname, String nachname) {
@@ -162,6 +166,9 @@ public interface IdentitaetsDienst {
     void aktionenHinzufuegen(String mandant, String id, Set<ErforderlicheAktion> aktionen);
 
     void einladen(String mandant, String id, Set<ErforderlicheAktion> aktionen, Duration gueltigkeit);
+
+    Zugangserneuerung zugangErneuern(String mandant, String id, Set<ErforderlicheAktion> aktionen,
+                                      Duration gueltigkeit);
 
     void sitzungenBeenden(String mandant, String id);
 

@@ -2,6 +2,7 @@ package ch.urinet.archiv.integration.application.mail;
 
 import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.integration.application.mail.MailKonfigurationPort.Einstellung;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
@@ -29,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MailEingang {
 
     static final int MELDEN_NACH = 6;
+    private static final int MAX_NACHRICHTEN_PRO_ABRUF = 50;
 
     private static final Logger LOG = Logger.getLogger(MailEingang.class);
 
@@ -47,8 +49,9 @@ public class MailEingang {
                        Verschluesselung verschluesselung, PostfachPort postfach, MailErfassen erfassen,
                        InhaberBenachrichtigung benachrichtigung,
                        @ConfigProperty(name = "archiv.mail.max-je-abruf") int maxJeAbruf) {
-        if (maxJeAbruf < 1) {
-            throw new IllegalArgumentException("archiv.mail.max-je-abruf muss mindestens 1 sein");
+        if (maxJeAbruf < 1 || maxJeAbruf > MAX_NACHRICHTEN_PRO_ABRUF) {
+            throw new IllegalArgumentException("archiv.mail.max-je-abruf muss zwischen 1 und "
+                    + MAX_NACHRICHTEN_PRO_ABRUF + " liegen");
         }
         this.register = register;
         this.kontext = kontext;
@@ -108,9 +111,9 @@ public class MailEingang {
                         }
 
                         @Override
-                        public void zerlegungAbgelehnt(String messageId) {
+                        public void zerlegungAbgelehnt(String messageId, Absenderpruefung absenderpruefung) {
                             kontext.mit(mandant, () -> {
-                                erfassen.zerlegungAbgelehnt(mandant, messageId);
+                                erfassen.zerlegungAbgelehnt(mandant, messageId, absenderpruefung);
                                 return null;
                             });
                         }

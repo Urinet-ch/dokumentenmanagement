@@ -113,12 +113,7 @@ public class QuellenVerwaltung {
             if (register.laufenderLauf(bestehend.id()).isPresent()) {
                 throw new FachFehler(Fehlercode.QUELLE_LAEUFT);
             }
-            GmailLabelKonfiguration nachher;
-            try {
-                nachher = gmailKonfigurationLeser.lesen(konfiguration);
-            } catch (IllegalArgumentException e) {
-                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-            }
+            GmailLabelKonfiguration nachher = gmailKonfigurationLeser.lesen(konfiguration);
             try {
                 GmailLabelKonfiguration vorher = gmailKonfigurationLeser.lesen(bestehend.konfiguration());
                 geheimnisZuruecksetzen = !nachher.postfach().equals(vorher.postfach());
@@ -210,8 +205,8 @@ public class QuellenVerwaltung {
             konfiguration = gmailKonfigurationLeser.lesen(quelle.konfiguration());
         } catch (IllegalArgumentException e) {
             register.geheimnisLoeschen(quelle.code());
-            LOG.warnf("Gmail-Import: Zugang ohne gültige Serverangaben verworfen, quelle=%s", quelle.id());
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            LOG.warnf("Gmail-Import: Quelle mit ungültiger Konfiguration abgelehnt, quelle=%s", quelle.id());
+            throw new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG);
         }
         byte[] chiffrat = register.geheimnisLaden(quelle.code())
                 .orElseThrow(() -> new FachFehler(Fehlercode.STATUS_KONFLIKT));

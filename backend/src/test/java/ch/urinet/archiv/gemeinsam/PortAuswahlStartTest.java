@@ -29,7 +29,8 @@ class PortAuswahlStartTest {
 
         @Override
         public Map<String, String> getConfigOverrides() {
-            Map<String, String> werte = new HashMap<>(SecretDateienTest.prodOhneDienste("vollstaendig"));
+            Map<String, String> werte = new HashMap<>(SecretDateienTest.prodOhneDienste("worker-ohne-token"));
+            werte.put("archiv.rolle", "worker");
             werte.put("archiv.ablage.stub", "true");
             return werte;
         }

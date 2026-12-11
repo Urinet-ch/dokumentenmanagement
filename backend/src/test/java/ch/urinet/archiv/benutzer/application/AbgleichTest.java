@@ -6,6 +6,7 @@ import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.verarbeitung.application.AlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
@@ -116,7 +117,8 @@ class AbgleichTest {
         VerwaltungTransaktionen transaktionen = new VerwaltungTransaktionen(null) {
             @Override public void neu(Runnable arbeit) { arbeit.run(); }
         };
-        ZugriffProtokoll schreiben = eintrag -> protokoll.merge(aktuell.get(), 1, Integer::sum);
+        ZugriffProtokoll schreiben = new InMemoryZugriffProtokoll(
+                eintrag -> protokoll.merge(aktuell.get(), 1, Integer::sum));
         AlarmSpeicher alarme = new AlarmSpeicher() {
             @Override public void abgleichen(MandantCode mandant, Befund.Quelle quelle, Collection<Befund> neu) {
                 if (fehlerInUrinet && mandant.equals(urinet)) {

@@ -4,6 +4,8 @@ Dieser Bericht wird nach dem manuellen Probelauf durch Fabian ausgefüllt. Er
 enthält keine echten Belege, keine Betriebsadressen und keine Zugangsdaten.
 Der Probestapel und die 100-Seiten-Speicherprobe werden mit
 `tools/probelauf/` ausserhalb des Repositorys erzeugt.
+Die Schritt-für-Schritt-Anleitung steht in
+`docs/betrieb/probelauf-synthetisch.md`.
 
 ## Ablauf
 
@@ -14,14 +16,12 @@ Der Probestapel und die 100-Seiten-Speicherprobe werden mit
 2. Vor dem Scan sicherstellen, dass im Testmandanten die Dokumentart
    `QUITTUNG` aktiv ist. Den 20-Blatt-Stapel beidseitig mit dem Profil «Archiv
    Stapel» einlesen. Keine echten Belege verwenden.
-3. Solange der Stapel noch den Status `GETRENNT` hat, das JSON des
-   Stapelprotokolls mit `GET <API-BASIS-URL>/api/v1/stapel/<STAPEL-ID>`
-   abrufen und als `stapelprotokoll.json` sichern; einen Export-Knopf gibt es
-   nicht. Das API-Token aus der Datei
-   `~/.config/urinet-archiv/token` (Rechte 600) lesen, nicht als
-   Kommandozeilenargument oder Umgebungsvariable übergeben. `ARCHIV_TOKEN_DATEI`
-   enthält nach Repo-Muster höchstens den Pfad zur Token-Datei. Ein Beispiel
-   zum Abruf steht in `tools/probelauf/README.md`. Erst danach über Dokumente
+3. Solange der Stapel noch den Status `GETRENNT` hat, in der angemeldeten
+   Web-App unter «Stapel» den Stapel auswählen und «Stapelprotokoll als JSON
+   herunterladen» wählen. Die Datei als
+   `~/urinet-archiv-probelauf/stapelprotokoll.json` ausserhalb des Repositorys
+   und der Golden-Wurzel sichern. Ein berechtigtes Benutzerkonto genügt; weder
+   API-Token noch kopiertes Sitzungstoken sind nötig. Erst danach über Dokumente
    entscheiden.
 4. Protokoll mit dem mitgelieferten Vergleichswerkzeug gegen
    `erwartung.json` prüfen. Da das Stapelprotokoll keine Art- und
@@ -52,6 +52,7 @@ Der Probestapel und die 100-Seiten-Speicherprobe werden mit
 | Vergleichswerkzeug | Gate Probelauf erfüllt |  |  |
 | Sichtprüfung Art und Ordnerhinweis (7 Dokumente) | gemäss `erwartung.json` |  |  |
 | 100-Seiten-Speicherprobe | innerhalb des API-Speicherbudgets |  |  |
+| Scanzeit für 50 physische Blätter | manuell gemessen |  |  |
 | Gate Probelauf | erfüllt / nicht erfüllt |  |  |
 | Datum |  |  |  |
 | Testmandant (Kennung) | synthetischer Testmandant |  |  |

@@ -2,6 +2,7 @@ package ch.urinet.archiv.ki.chat;
 
 import ch.urinet.archiv.benutzer.adapter.out.stepup.StepUpMitAuthTime;
 import ch.urinet.archiv.benutzer.application.StepUp;
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
@@ -122,13 +123,7 @@ public class ChatAuswertungSchritte {
                 }
             }
             for (Map.Entry<String, List<UUID>> eintrag : exportDokumente.entrySet()) {
-                for (UUID dokument : eintrag.getValue()) {
-                    try (PreparedStatement befehl = verbindung.prepareStatement(
-                            "delete from " + schema(eintrag.getKey()) + ".dokument where id = ?")) {
-                        befehl.setObject(1, dokument);
-                        befehl.executeUpdate();
-                    }
-                }
+                Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
             }
             for (Map.Entry<String, List<UUID>> eintrag : exportKontakte.entrySet()) {
                 for (UUID kontakt : eintrag.getValue()) {

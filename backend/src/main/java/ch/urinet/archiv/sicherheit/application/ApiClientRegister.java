@@ -14,6 +14,9 @@ public interface ApiClientRegister {
 
     void anlegen(ApiClient client, String hash);
 
+    /** Ersetzt den Hash nur, wenn er noch dem erfolgreich geprüften Altwert entspricht. */
+    boolean hashErsetzen(String id, String erwarteterHash, String neuerHash);
+
     /** Alle Tokens des Mandanten, auch widerrufene, ohne Hash. */
     List<ApiClient> liste(String mandant);
 

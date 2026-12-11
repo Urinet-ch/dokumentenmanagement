@@ -317,7 +317,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     const pruefen = element.querySelectorAll('[data-test=bitte-pruefen]');
     expect(pruefen.length).toBe(1);
     expect(pruefen[0].closest('[data-feld]')?.getAttribute('data-feld')).toBe('betrag');
-    expect(knoepfe()).toEqual([T.bestaetigen, T.aendern, T.verwerfen]);
+    expect(knoepfe()).toEqual([T.grossansicht.oeffnen, T.bestaetigen, T.aendern, T.verwerfen]);
 
     await klicken(T.bestaetigen);
     expect(http.match({ method: 'PATCH', url: '/api/v1/dokumente/d1' })).toHaveLength(0);
@@ -509,7 +509,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(pille?.textContent?.trim()).toBe(T.unsichereFelder(1));
     expect(element.querySelector('[data-feld=betrag]')?.classList).toContain('warnung');
     expect(element.querySelector('[data-test=vorschlag-vollstaendig]')).toBeNull();
-    expect(knoepfe()).toEqual([T.bestaetigen, T.aendern, T.verwerfen]);
+    expect(knoepfe()).toEqual([T.grossansicht.oeffnen, T.bestaetigen, T.aendern, T.verwerfen]);
   });
 
   it('nennt den Vorschlag vollständig nur mit Vorschlag und ohne unsichere Felder', async () => {
@@ -671,7 +671,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
 
   it('zeigt dem Mitarbeiter keine Aktion (Req 2.6, A6–A10)', async () => {
     await zeigen(MIT_VORSCHLAG, 'mitarbeiter');
-    expect(element.querySelectorAll('button').length).toBe(0);
+    expect(knoepfe()).toEqual([T.grossansicht.oeffnen]);
     expect(element.textContent).toContain(T.keineAktion);
   });
 
@@ -845,7 +845,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(element.querySelector('[data-test=fehlertext]')?.textContent).toContain(
       'OCR fehlgeschlagen',
     );
-    expect(knoepfe()).toEqual([T.erneutVerarbeiten, T.verwerfen]);
+    expect(knoepfe()).toEqual([T.grossansicht.oeffnen, T.erneutVerarbeiten, T.verwerfen]);
     await klicken(T.erneutVerarbeiten);
     await antworten('/api/v1/dokumente/d1/wiederholen', null, 202, 'Accepted');
     expect(erledigt).toEqual([T.erfolgWiederholt(T.ohneTitel)]);
@@ -877,7 +877,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
 
   it('bietet bei ARCHIVIERUNG_FEHLER nur «Archivierung wiederholen» (Req 8.7)', async () => {
     await zeigen(dokument({ status: 'ARCHIVIERUNG_FEHLER', fehler: 'Ablage nicht erreichbar' }));
-    expect(knoepfe()).toEqual([T.archivierungWiederholen]);
+    expect(knoepfe()).toEqual([T.grossansicht.oeffnen, T.archivierungWiederholen]);
   });
 
   it('warnt bei bekannter Belegnummer mit Link zum vorhandenen Dokument (Req 8.10)', async () => {
