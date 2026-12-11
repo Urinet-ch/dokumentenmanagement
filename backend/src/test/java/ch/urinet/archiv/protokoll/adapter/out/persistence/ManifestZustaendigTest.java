@@ -179,6 +179,7 @@ class ManifestZustaendigTest {
             List<ManifestEintrag> vorher = daten.eintraege(null, T2);
             ausfuehren("update " + MANDANT.schema() + ".dokument set status = 'FEHLER' where id = ?",
                     p -> p.setObject(1, geaendert));
+            // Für die synthetisch fehlende Zeile muss der Löschschutz-Trigger umgangen werden.
             ausfuehren("set local session_replication_role = replica", p -> { });
             ausfuehren("delete from " + MANDANT.schema() + ".dokument where id = ?",
                     p -> p.setObject(1, geloescht));

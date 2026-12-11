@@ -245,6 +245,11 @@
       </div>
     }
     <main #inhalt id="inhalt" tabindex="-1">
+      @if (anmeldung.angemeldet() && !aufErfassen()) {
+        @defer (on immediate) {
+          <app-unzugeordnet-frage />
+        }
+      }
       <router-outlet />
     </main>
     <footer class="stand" [attr.aria-label]="texte.stand.beschriftung" data-test="stand">

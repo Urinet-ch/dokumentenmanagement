@@ -8,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -47,5 +48,39 @@ class PdfBoxStapelSeitenbildTest {
         }
         assertThatThrownBy(() -> new PdfBoxStapelSeitenbild().png(grosseEinheit, 1))
                 .isInstanceOf(IOException.class);
+    }
+
+    @Test
+    void verwendetDieselbenGroessenUndSeitengrenzenWieDieVerarbeitung() throws Exception {
+        Path pdf = verzeichnis.resolve("mehrseitig.pdf");
+        try (PDDocument dokument = new PDDocument()) {
+            dokument.addPage(new PDPage(new PDRectangle(72, 72)));
+            dokument.addPage(new PDPage(new PDRectangle(72, 72)));
+            dokument.save(pdf.toFile());
+        }
+
+        assertThatThrownBy(() -> new PdfBoxStapelSeitenbild(1, 300,
+                Duration.ofSeconds(30), Duration.ofMinutes(10)).png(pdf, 1))
+                .isInstanceOf(IOException.class).hasMessageContaining("Grössengrenze");
+        assertThatThrownBy(() -> new PdfBoxStapelSeitenbild(1_000_000, 1,
+                Duration.ofSeconds(30), Duration.ofMinutes(10)).png(pdf, 1))
+                .isInstanceOf(IOException.class);
+    }
+
+    @Test
+    void beendetUndRaumtVorschauNachAblaufDerKonfiguriertenFristAuf() throws Exception {
+        Path pdf = verzeichnis.resolve("zeitgrenze.pdf");
+        try (PDDocument dokument = new PDDocument()) {
+            dokument.addPage(new PDPage(new PDRectangle(72, 72)));
+            dokument.save(pdf.toFile());
+        }
+
+        assertThatThrownBy(() -> new PdfBoxStapelSeitenbild(1_000_000, 300,
+                Duration.ofMillis(1), Duration.ofMinutes(10)).png(pdf, 1))
+                .isInstanceOf(IOException.class).hasMessageContaining("Zeitgrenze");
+        try (var dateien = java.nio.file.Files.list(verzeichnis)) {
+            assertThat(dateien.map(path -> path.getFileName().toString()))
+                    .containsExactly("zeitgrenze.pdf");
+        }
     }
 }
