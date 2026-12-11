@@ -1,8 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideApi } from '../../../gemeinsam/api';
 import { UploadFortschritt } from '../../upload-fortschritt';
+import { MIT_UPLOAD_FORTSCHRITT } from '../../upload-port';
 import { Eintrag } from './eintrag';
 import { WarteschlangeUpload } from './warteschlange-upload';
 
@@ -11,12 +12,18 @@ describe('WarteschlangeUpload (Req 4.7, 4.9)', () => {
   let upload: WarteschlangeUpload;
 
   beforeEach(() => {
+    window.sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideApi('')] });
     http = TestBed.inject(HttpTestingController);
     upload = TestBed.inject(WarteschlangeUpload);
+    TestBed.inject(UploadFortschritt).benutzerWechsel({ benutzer: 'benutzer-1', mandant: 'urinet' });
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    TestBed.inject(UploadFortschritt).benutzerWechsel(null);
+    http.verify();
+    window.sessionStorage.clear();
+  });
 
   const eintrag: Eintrag = {
     id: 'e1',
@@ -34,6 +41,10 @@ describe('WarteschlangeUpload (Req 4.7, 4.9)', () => {
     const fortschrittUebernehmen = vi.spyOn(TestBed.inject(UploadFortschritt), 'uebernehmen');
     const antwort = upload.senden(eintrag);
     const anfrage = http.expectOne({ method: 'POST', url: '/api/v1/dokumente' });
+    expect(anfrage.request.reportProgress).toBe(true);
+    expect(anfrage.request.context.get(MIT_UPLOAD_FORTSCHRITT)).toBe(true);
+    anfrage.event({ type: HttpEventType.UploadProgress, loaded: 1, total: 4 });
+    expect(TestBed.inject(UploadFortschritt).eintraege()[0]).toMatchObject({ status: 'UEBERTRAGUNG', prozent: 25 });
     const formular = anfrage.request.body as FormData;
     const originale = formular.getAll('dateien') as File[];
     const arbeitsfassungen = formular.getAll('arbeitsfassungen') as File[];
@@ -63,5 +74,13 @@ describe('WarteschlangeUpload (Req 4.7, 4.9)', () => {
     const antwort = upload.senden(eintrag);
     http.expectOne('/api/v1/dokumente').error(new ProgressEvent('error'));
     expect(await antwort).toEqual({ art: 'abgelehnt', status: 0, detail: undefined, ergebnisse: undefined });
+  });
+
+  it('bricht bei Inhaberwechsel den Request ab, ohne einen Netzwerkfehler vorzutäuschen', async () => {
+    const antwort = upload.senden(eintrag);
+    const anfrage = http.expectOne('/api/v1/dokumente');
+    TestBed.inject(UploadFortschritt).benutzerWechsel({ benutzer: 'benutzer-2', mandant: 'urinet' });
+    expect(anfrage.cancelled).toBe(true);
+    expect(await antwort).toEqual({ art: 'unterbrochen' });
   });
 });

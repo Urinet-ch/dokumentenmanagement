@@ -2,60 +2,161 @@ package ch.urinet.archiv.stapel.adapter.out.pdf;
 
 import ch.urinet.archiv.stapel.application.StapelSeitenbildPort;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.io.MemoryUsageSetting;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.rendering.ImageType;
-import org.apache.pdfbox.rendering.PDFRenderer;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
-/** Rendert einzelne Originalseiten mit 72 dpi in ein grössenbegrenztes PNG. */
+/** Rendert einzelne Originalseiten ausserhalb des API-Prozesses mit denselben Grenzen wie die Stapelanalyse. */
 @ApplicationScoped
 public class PdfBoxStapelSeitenbild implements StapelSeitenbildPort {
 
-    private static final long MAX_PIXEL = 16_000_000L;
-    private static final long MAX_SCRATCH = 512L * 1024 * 1024;
+    private static final long DEFAULT_MAX_PDF = 200L * 1024 * 1024;
+    private static final int DEFAULT_MAX_SEITEN = 300;
+    private static final Semaphore PLATZ = new Semaphore(1);
+
+    private final long maxPdfBytes;
+    private final int maxSeiten;
+    private final Duration seitenfrist;
+    private final Duration gesamtfrist;
+
+    public PdfBoxStapelSeitenbild() {
+        this(DEFAULT_MAX_PDF, DEFAULT_MAX_SEITEN, Duration.ofSeconds(30), Duration.ofMinutes(10));
+    }
+
+    @Inject
+    public PdfBoxStapelSeitenbild(@ConfigProperty(name = "archiv.scan.max-groesse",
+            defaultValue = "209715200") long maxPdfBytes,
+            @ConfigProperty(name = "archiv.stapel.seitenanalyse.max-seiten", defaultValue = "300") int maxSeiten,
+            @ConfigProperty(name = "archiv.stapel.seitenanalyse.seitenzeitgrenze",
+                    defaultValue = "30s") Duration seitenfrist,
+            @ConfigProperty(name = "archiv.stapel.seitenanalyse.gesamtzeitgrenze",
+                    defaultValue = "10m") Duration gesamtfrist) {
+        if (maxPdfBytes < 1 || maxSeiten < 1 || maxSeiten > DEFAULT_MAX_SEITEN) {
+            throw new IllegalArgumentException("Ungültige Grössen- oder Seitenzahlgrenze");
+        }
+        if (seitenfrist.isZero() || seitenfrist.isNegative() || seitenfrist.toMillis() == 0) {
+            throw new IllegalArgumentException("Ungültige Zeitgrenze");
+        }
+        if (gesamtfrist.isZero() || gesamtfrist.isNegative() || gesamtfrist.toMillis() == 0) {
+            throw new IllegalArgumentException("Ungültige Gesamtzeitgrenze");
+        }
+        this.maxPdfBytes = maxPdfBytes;
+        this.maxSeiten = maxSeiten;
+        this.seitenfrist = seitenfrist;
+        this.gesamtfrist = gesamtfrist;
+    }
 
     @Override
-    public byte[] png(Path original, int nummer) throws IOException {
+    public byte[] png(Path original, int nummer) throws IOException, InterruptedException {
         if (nummer < 1) {
             throw new IllegalArgumentException("Seitennummer muss positiv sein");
         }
-        var cache = MemoryUsageSetting.setupTempFileOnly(MAX_SCRATCH)
-                .setTempDir(original.toAbsolutePath().getParent().toFile());
-        try (PDDocument dokument = Loader.loadPDF(original.toFile(), cache.streamCache)) {
-            if (nummer > dokument.getNumberOfPages()) {
-                throw new IOException("Vorschauseite ausserhalb des Originals");
+        Path datei = original.toRealPath();
+        if (!Files.isRegularFile(datei) || Files.size(datei) > maxPdfBytes) {
+            throw new IOException("Stapeldatei fehlt oder überschreitet die Grössengrenze");
+        }
+
+        long start = System.nanoTime();
+        long zeitgrenze = Math.min(seitenfrist.toNanos(), gesamtfrist.toNanos());
+        if (!PLATZ.tryAcquire(zeitgrenze, TimeUnit.NANOSECONDS)) {
+            throw new IOException("Zeitgrenze der Seitenvorschau überschritten");
+        }
+        Path temporaer = null;
+        Process prozess = null;
+        try {
+            temporaer = Files.createTempDirectory(datei.getParent(), "stapel-vorschau-");
+            Path ausgabe = temporaer.resolve("vorschau.png");
+            prozess = new ProcessBuilder(befehl(datei, nummer, maxSeiten, temporaer, ausgabe))
+                    .directory(temporaer.toFile())
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            long rest = zeitgrenze - (System.nanoTime() - start);
+            if (rest <= 0 || !prozess.waitFor(rest, TimeUnit.NANOSECONDS)) {
+                beenden(prozess);
+                throw new IOException("Zeitgrenze der Seitenvorschau überschritten");
             }
-            var seite = dokument.getPage(nummer - 1);
-            double benutzereinheit = seite.getUserUnit();
-            if (!Double.isFinite(benutzereinheit) || benutzereinheit <= 0) {
-                throw new IOException("Vorschauseite hat eine ungültige Seitengrösse");
+            if (prozess.exitValue() != 0) {
+                throw switch (prozess.exitValue()) {
+                    case StapelVorschauWorker.EXIT_HEAP -> new IOException("Arbeitsspeichergrenze überschritten");
+                    case StapelVorschauWorker.EXIT_RENDER -> new IOException("PDF-Seite konnte nicht gerendert werden");
+                    default -> new IOException("Stapel-Vorschau konnte nicht erstellt werden");
+                };
             }
-            long breite = (long) Math.ceil(seite.getCropBox().getWidth() * benutzereinheit);
-            long hoehe = (long) Math.ceil(seite.getCropBox().getHeight() * benutzereinheit);
-            if (Math.floorMod(seite.getRotation(), 180) == 90) {
-                long tausch = breite;
-                breite = hoehe;
-                hoehe = tausch;
+            long groesse = Files.size(ausgabe);
+            if (groesse < 8 || groesse > StapelVorschauWorker.MAX_PNG_BYTES) {
+                throw new IOException("PNG-Vorschau überschreitet die Bildgrenze");
             }
-            if (breite < 1 || hoehe < 1 || breite > MAX_PIXEL / hoehe) {
-                throw new IOException("Vorschauseite überschreitet die Bildgrenze");
-            }
-            BufferedImage bild = new PDFRenderer(dokument).renderImageWithDPI(nummer - 1, 72, ImageType.RGB);
-            try (ByteArrayOutputStream ausgabe = new ByteArrayOutputStream()) {
-                if (!ImageIO.write(bild, "PNG", ausgabe)) {
-                    throw new IOException("PNG-Vorschau konnte nicht erstellt werden");
+            return Files.readAllBytes(ausgabe);
+        } finally {
+            try {
+                if (prozess != null && prozess.isAlive()) {
+                    beenden(prozess);
                 }
-                return ausgabe.toByteArray();
             } finally {
-                bild.flush();
+                try {
+                    if (temporaer != null) {
+                        dateienLoeschen(temporaer);
+                    }
+                } finally {
+                    PLATZ.release();
+                }
             }
         }
+    }
+
+    private static void beenden(Process prozess) throws IOException {
+        prozess.destroyForcibly();
+        long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        boolean unterbrochen = false;
+        try {
+            while (prozess.isAlive()) {
+                long rest = ende - System.nanoTime();
+                if (rest <= 0) {
+                    throw new IOException("Seitenvorschau-Prozess konnte nicht beendet werden");
+                }
+                try {
+                    prozess.waitFor(rest, TimeUnit.NANOSECONDS);
+                } catch (InterruptedException e) {
+                    unterbrochen = true;
+                }
+            }
+        } finally {
+            if (unterbrochen) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private static void dateienLoeschen(Path verzeichnis) throws IOException {
+        try (Stream<Path> pfade = Files.walk(verzeichnis)) {
+            for (Path pfad : pfade.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                Files.delete(pfad);
+            }
+        }
+    }
+
+    private static List<String> befehl(Path datei, int nummer, int maxSeiten, Path temp, Path ausgabe) {
+        List<String> befehl = new ArrayList<>();
+        if (System.getProperty("os.name").startsWith("Linux")) {
+            befehl.addAll(List.of("/usr/bin/prlimit", "--as=2147483648", "--data=603979776", "--"));
+        }
+        befehl.addAll(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Xmx192m", "-XX:MaxMetaspaceSize=96m", "-XX:CompressedClassSpaceSize=32m",
+                "-XX:ReservedCodeCacheSize=32m", "-XX:MaxDirectMemorySize=16m", "-XX:ActiveProcessorCount=2",
+                "-Xss512k", "-Djava.awt.headless=true", "-Djava.io.tmpdir=" + temp,
+                "-cp", PdfBoxSeitenAnalyse.klassenpfad(), StapelVorschauWorker.class.getName(),
+                datei.toString(), Integer.toString(nummer), Integer.toString(maxSeiten), temp.toString(),
+                ausgabe.toString()));
+        return befehl;
     }
 }

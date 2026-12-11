@@ -2,9 +2,11 @@ package ch.urinet.archiv.stapel.adapter.out.pdf;
 
 import ch.urinet.archiv.stapel.application.ScanPdfPort;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -21,7 +23,20 @@ import java.security.MessageDigest;
 @ApplicationScoped
 public class ScanPdfPruefung implements ScanPdfPort {
     private static final long MAX_SCRATCH = 512L * 1024 * 1024;
-    private static final int MAX_SEITEN = 300;
+    private final int maxSeiten;
+
+    public ScanPdfPruefung() {
+        this(300);
+    }
+
+    @Inject
+    public ScanPdfPruefung(@ConfigProperty(name = "archiv.stapel.seitenanalyse.max-seiten",
+            defaultValue = "300") int maxSeiten) {
+        if (maxSeiten < 1 || maxSeiten > 300) {
+            throw new IllegalArgumentException("Ungültige Seitenzahlgrenze");
+        }
+        this.maxSeiten = maxSeiten;
+    }
 
     @Override
     public ScanPdfPort.Pruefsumme pruefsumme(Path datei) throws IOException {
@@ -52,7 +67,7 @@ public class ScanPdfPruefung implements ScanPdfPort {
         var cache = MemoryUsageSetting.setupTempFileOnly(MAX_SCRATCH).setTempDir(arbeit.toFile());
         try (PDDocument pdf = Loader.loadPDF(datei.toFile(), cache.streamCache)) {
             int seiten = pdf.getNumberOfPages();
-            if (seiten < 1 || seiten > MAX_SEITEN) {
+            if (seiten < 1 || seiten > maxSeiten) {
                 throw new UngueltigesPdf("SEITENZAHL");
             }
             return seiten;
