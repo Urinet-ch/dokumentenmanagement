@@ -1,10 +1,16 @@
 # Wechsel von Stufe A auf Stufe B
 
-Drehbuch für den geplanten Wechsel am 29./30.12.2026 (Spec 01, Aufgabe 31.7). Stufe B ist der Produktivbetrieb auf
-derselben VPS, nicht eine zweite Maschine (Entscheid Fabian vom 28.11.2026, Variante B). Dieses Dokument ist eine
-Arbeitsanleitung, kein Betriebsnachweis und keine Freigabe für echte Belege. Betriebsnachweise gehören in die
+Drehbuch für den im Auftrag vom 11.12.2026 genannten Wechsel am 17.12.2026 (Spec 01, Aufgabe 31.7). Stufe B
+ist der Produktivbetrieb auf derselben VPS, nicht eine zweite Maschine (Entscheid Fabian vom 28.11.2026, Variante B).
+Dieses Dokument ist eine Arbeitsanleitung, kein Betriebsnachweis und keine Freigabe für echte Belege.
+Betriebsnachweise gehören in die
 [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md), ausserhalb des Repos. Keine Betriebswerte,
 Geheimnisse, Beleginhalte oder personenbezogenen Angaben hier eintragen.
+
+**Terminblocker:** Der Repo-Stand und die übrigen Termine in `tasks.md` und `start-echtbelege.md` nennen weiterhin
+spätere Richtwerte für mehrere Voraussetzungen und den synthetischen Probelauf. Dieser Auftrag ändert sie nicht.
+Der Wechsel am 17.12. darf nur stattfinden, wenn Fabian diese Terminabweichung geklärt hat und sämtliche
+Voraussetzungen tatsächlich vorliegen; andernfalls bleibt es beim No-go.
 
 ## Stand und harte Voraussetzungen
 
@@ -35,10 +41,10 @@ nicht als Betriebsnachweis.
 | 31.10 | Im Infra-Repo dokumentiertes eigenes Netz für Traefik und Archiv. Die Aufgabenliste sagt, es sei umgesetzt und ausgerollt; dieser Text hat das nicht geprüft. |
 | Probe-Compose-Kopie | Im Infra-Repo ist nicht dokumentiert, wo die vom Gate verwendete Kopie von `deploy/probe/compose.yml` liegt und wie sie freigegeben und ausgerollt wird. Pfad, Commit und Übereinstimmung fehlen als Nachweis. |
 | `ARCHIV_RESTORE_QUELLSTUFE` | Auf `main` steht derzeit `A`. Der PR-Diff schlägt `B` vor. Für die letzte Stufe-A-Probe muss die Quelle `A` sein; für die Probe nach dem Wechsel (31.9) muss `B` gelten. Tatsächlicher Wert in der Gate-Kopie und Wechselzeitpunkt sind nicht belegt. |
-| Produktiver Bucket | Es fehlt hier ein freigegebener, nachvollziehbarer Klickweg oder Befehl für Anlage und Prüfung des Produktiv-Buckets. Versionierung, Object Lock und Bucket Policy (Deny auf `s3:BypassGovernanceRetention`) müssen vor Nutzung am echten Ziel belegt sein. |
+| Produktiver Bucket | `tools/wechsel/s3.py` bietet Anlage und Leseprüfung für Versionierung, Object Lock und Bucket Policy (Deny auf `s3:BypassGovernanceRetention`). Es wurde kein echter Bucket angelegt oder geprüft; Projekt-/Zielzuordnung bleibt vor Nutzung separat zu belegen. |
 | Zeitstempeldienste | Die Repo-Compose-Datei enthält `sgpki,freetsa`; das belegt weder Erreichbarkeit noch einen erfolgreichen produktiven RFC-3161-Stempel. Das erste produktive Manifest mit beiden Zeitstempeln ist nachzuweisen. |
 | Test-/Produktivinventar | `tools/wechsel_pruefen.py` vergleicht Archiv- und Keycloak-Datenbankbestände, aber nicht Buckets, Dokumente, tatsächliche Rollenzuweisungen oder andere Identitätsquellen. Dafür sind vollständige, getrennte Nachweise nötig. |
-| Ein-/Ausgangsstopp und Bereinigung | Im Repo fehlt ein freigegebener konkreter Stopp-/Wiederanlaufweg für Eingänge sowie ein geprüfter Bedienweg zum Leeren der S3-Versionen und Löschmarken ohne Bypass. Vorhandene Befehle/Clickpaths aus dem Infra-/Betriebsverfahren sind beizulegen; nicht improvisieren. |
+| Ein-/Ausgangsstopp und Bereinigung | Repo-Werkzeuge unter `tools/wechsel/` bieten Trockenläufe und explizite Schalter. Vor Ausführung bleiben freigegebene Compose-Dateien, Projekt, Inventare, Produktiv-Präfixe, Zugangsdaten-Dateien und Betriebsfreigaben ausserhalb des Repos erforderlich. Lokale Attrappen-Tests sind kein Betriebsnachweis. |
 
 **Fehlt ein Eintrag oder Nachweis, wird der Wechsel nicht begonnen.** Die Arbeitsanleitung darf nicht durch Annahmen,
 einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsnachweis umgedeutet werden.
@@ -71,11 +77,23 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
    `deploy/probe/compose.yml`; die Gate-Kopie muss für Stufe A beziehungsweise B separat abgestimmt werden.
 
 3. **Fabian – synthetischen Probelauf und Schreibstopp bestätigen.** Den Probelauf nach Spec 09, 29.10, mit dem
-   freigegebenen Ablauf aus Spec 09 abschliessen. Danach sämtliche Uploads und automatisierten Eingänge der Stufe A
-   nach dem freigegebenen Infra-Bedienweg stoppen. Im Wechselprotokoll nur Zeitpunkt und Zähler festhalten.
-   **Erwartet:** letzter Upload ist bekannt, alle Eingänge sind gestoppt, seit dem letzten Upload ist mindestens ein
-   Tag vergangen. **Abbruch:** es gibt keinen dokumentierten Stoppweg, ein Eingang schreibt noch, der Zeitpunkt ist
-   unklar oder es kam nach dem Stopp ein Upload. Die Frist beginnt dann für betroffene Test-Buckets neu.
+   freigegebenen Ablauf aus Spec 09 abschliessen. Mit dem freigegebenen Compose-Bundle und lokalen Docker-Kontext
+   zuerst den Trockenlauf, dann ausdrücklich den Stopp ausführen:
+
+   ```sh
+   python3 -m tools.wechsel.eingang stoppen \
+     --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt>
+   python3 -m tools.wechsel.eingang stoppen \
+     --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> --ausfuehren
+   ```
+
+   Das Werkzeug stoppt ausschliesslich `api` und `sftp` und verweigert Docker-Endpunkte über TCP oder SSH sowie
+   gesetzte `DOCKER_HOST`-/`DOCKER_CONTEXT`-Overrides. Externe Upload- und Import-Sender zusätzlich über ihren
+   freigegebenen Weg pausieren. Danach im Wechselprotokoll Zeitpunkt und Zähler festhalten und unabhängig prüfen,
+   dass kein Upload mehr angenommen wird. **Erwartet:** letzter Upload ist bekannt, beide Dienste und alle externen
+   Sender sind gestoppt, seit dem letzten Upload ist mindestens ein Tag vergangen. **Abbruch:** ein Dienst läuft
+   weiter, ein Eingang schreibt noch, der Zeitpunkt ist unklar oder es kam nach dem Stopp ein Upload. Die Frist
+   beginnt dann für betroffene Test-Buckets neu.
 
 4. **Fabian / Infra – Zustand und Rückweg vorab festhalten.** Im Wechselprotokoll Zuständigkeiten, Wartungsfenster,
    Freigabeweg, Status der anderen Apps und das externe Infra-Verfahren für Probe-Gate und Deploy referenzieren.
@@ -111,37 +129,100 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
 
 6. **Fabian – finale Freigabe vor Datenverlust.** Gegen Wechselprotokoll und die obige Tabelle prüfen, dass alle
    Tore grün und die letzte Stufe-A-Probe abgeschlossen sind. Vor dem Löschen kontrollieren, dass keine echten
-   Belege auf Stufe A liegen. **Erwartet:** Fabian erteilt die dokumentierte Freigabe für die Bereinigung.
-   **Abbruch:** jeder offene Punkt, neue Schreibaktivität, nicht abgelaufene Sperre oder Widerspruch zwischen
-   Inventar und Datenbank. Die Löschwege für Buckets, Datenbanken, Volumes und Scan-Eingang sind in den verfügbaren
-   Repo-Dokumenten nicht vollständig als sichere, ausführbare Befehle beschrieben; bis Infra den freigegebenen
-   Ablauf und Zielabgleich vorlegt, ist keine Bereinigung auszuführen.
+   Belege auf Stufe A liegen. Die folgenden Werkzeuge sind Bedienhilfen, keine Freigabe: sie prüfen weder die
+   Echtheit der Inventare noch die Betriebsfreigaben. **Erwartet:** Fabian erteilt die dokumentierte Freigabe für
+   die Bereinigung. **Abbruch:** jeder offene Punkt, neue Schreibaktivität, nicht abgelaufene Sperre oder
+   Widerspruch zwischen Inventar und Datenbank.
 
    > **PUNKT OHNE RÜCKKEHR – Beginn der Bereinigung.** Das erste Leeren/Löschen eines Stufe-A-Buckets oder das
    > Verwerfen der Stufe-A-Datenbanken ist endgültig. Ein Image-Rollback stellt weder Objekte noch Datenbanken,
    > Volumes oder die frühere Compose-Konfiguration wieder her. Nicht mit dem produktiven oder Probe-Bucket
    > verwechseln; nie Governance-Bypass oder Inhaber-Zugang verwenden.
 
-7. **Fabian / Infra – Stufe-A-Testdaten bereinigen.** Nur die zuvor inventarisierten Stufe-A-Test-Buckets und
-   Versionen einschliesslich `manifest/` bereinigen, nach Ablauf sämtlicher Sperren und mit dem App-Schlüssel ohne
-   Bypass-Header. Anschliessend vollständig nachprüfen, dass weder Buckets noch Versionen oder Löschmarken
-   übrigbleiben. Archiv- und Keycloak-Datenbanken nach dem in #757 freizugebenden Leerstartweg leer neu bereitstellen;
-   Test- und Scan-Eingangsdaten gezielt prüfen und entfernen. Stufe-A-Volumes erst nach eindeutigem Zielabgleich
-   entfernen. Das Testschlüsselpaar des Sicherungsfunktionstests nach Req 16.19 verwerfen; produktive und
-   Probe-Schlüssel nicht anfassen. Produktive Datenbanken und Test-/Probe-Buckets mit anderem Zweck ebenfalls
-   nicht anfassen.
+7. **Fabian / Infra – Stufe-A-Testdaten bereinigen.** Nur die vollständig inventarisierten Test-Buckets verwenden.
+   Die produktiven Bucket-Präfixe als nichtleere, externe Datei (ein Präfix je Zeile) und die freigegebene exakte
+   Bucket-Liste (ein Bucket je Zeile) ausserhalb des Repos bereitstellen. Zugangsdaten stehen ausschliesslich in
+   einer AWS-Credentials-Datei mit Modus 600 und Abschnitt `[default]` (`aws_access_key_id`,
+   `aws_secret_access_key`, optional `aws_session_token`); keine Schlüssel in Umgebungsvariablen oder Argumente
+   kopieren. Der Endpoint steht allein in einer Datei; HTTP ist nur für Loopback zulässig. Region und Endpoint
+   kommen aus dem freigegebenen Verfahren. Zuerst Trockenlauf, Zähler und Zielbestand prüfen:
+
+   ```sh
+   python3 -m tools.wechsel.s3 test-buckets-leeren \
+     --zugangsdaten-datei <credentials-datei> --endpoint-datei <endpoint-datei> --region <region> \
+     --bucket-liste <inventar-datei> --produktive-praefixe-datei <schutzdatei>
+   ```
+
+   Das Werkzeug akzeptiert nur den festgelegten Stufe-A-Testpräfix, sperrt jede Überschneidung mit den extern
+   eingetragenen Produktiv-Präfixen und zeigt keine Zugangsdaten an. Erst nach Freigabe exakt derselben Dateien
+   ausdrücklich löschen:
+
+   ```sh
+   python3 -m tools.wechsel.s3 test-buckets-leeren \
+     --zugangsdaten-datei <credentials-datei> --endpoint-datei <endpoint-datei> --region <region> \
+     --bucket-liste <inventar-datei> --produktive-praefixe-datei <schutzdatei> --loeschen
+   ```
+
+   Das Werkzeug listet Versionen und Löschmarken paginiert, löscht ohne Governance-Bypass-Option, prüft danach
+   nochmals auf verbliebene Einträge und löscht erst dann den leeren Bucket. Ein S3-Fehler, eine aktive Sperre,
+   ein geändertes Inventar oder ein verbliebener Eintrag bricht ab; keinen Bypass setzen und nicht blind
+   wiederholen. Keine `--loeschen`-Option verwenden, bevor alle Sperren abgelaufen sind und der letzte Upload
+   mindestens einen Tag zurückliegt.
+
+   Vor dem Deploy die Stufe-A- und freigegebene Stufe-B-Compose-Datei auf getrennte, bislang nicht angelegte
+   Daten-, Arbeits-, OCR- und Scan-Eingangs-Volumes prüfen:
+
+   ```sh
+   python3 -m tools.wechsel.volumen pruefen \
+     --stufe-a-compose <stufe-a-compose> --stufe-b-compose <freigegebene-stufe-b-compose> \
+     --projekt <compose-projekt>
+   ```
+
+   Nur wenn alle vier Volumes verschieden und die B-Volumes noch nicht vorhanden sind, kann der freigegebene
+   Deploy-Weg sie leer neu anlegen. Die Prüfung führt keinen Deploy aus. Nach erfolgreichem B-Deploy, wenn die
+   neuen Volumes existieren und die alten A-Volumes an keinem Container mehr hängen, den Trockenlauf ausführen
+   und Inventar/Labels prüfen:
+
+   ```sh
+   python3 -m tools.wechsel.volumen alte-entfernen \
+     --stufe-a-compose <stufe-a-compose> --stufe-b-compose <freigegebene-stufe-b-compose> \
+     --projekt <compose-projekt>
+   ```
+
+   Erst nach erneutem Zielabgleich mit `--loeschen` ergänzen. Das Werkzeug entfernt nur die vier Compose-Volumes,
+   deren Projekt- und Alias-Labels stimmen; es entfernt keine Container, Secrets oder B-Volumes. Keycloak- und
+   Archivbestand nach dem Deploy mit `tools/wechsel_pruefen.py` gegen den freigegebenen Sollbestand für den frischen
+   Stufe-B-Start prüfen.
+   Das Testschlüsselpaar des Sicherungsfunktionstests nach Req 16.19 separat über den freigegebenen Weg verwerfen;
+   Zugangsdaten sowie Daten-/Manifest-Schlüssel bleiben bestehen. Produktive und Probe-Schlüssel nicht anfassen.
 
    **Erwartet:** nur die bestätigten Stufe-A-Testdaten sind verworfen; Zugangsdaten und Daten-/Manifest-Schlüssel
-   bestehen weiter; Datenbanken sind leer; Eingang und neue Volumes sind leer. **Abbruch:** S3 verweigert Löschen,
-   Auflistung ist unvollständig, Sperre aktiv, ein Ziel nicht eindeutig identifiziert oder eine nichtsynthetische
-   Datei gefunden wird. Nicht umgehen, nicht verkürzen und nicht mit einem Bypass fortfahren.
+   bestehen weiter; der Sollstand der Datenbanken wird nach dem Deploy lesend bestätigt; vor dem Deploy waren alle
+   B-Volumes neu und fehlend, danach sind Datenbank, Arbeitsbereiche und Scan-Eingang auf diesen Volumes frisch.
+   **Abbruch:** S3 verweigert Löschen, Auflistung ist unvollständig, Sperre aktiv, ein Ziel nicht eindeutig
+   identifiziert oder eine nichtsynthetische Datei gefunden wird. Nicht umgehen, nicht verkürzen und nicht mit
+   einem Bypass fortfahren.
 
-8. **Fabian / Infra – produktive Ablage bereitstellen.** Den produktiven Bucket gemäss 31.7 und 5.4 anlegen. Vor
-   jeder App-Nutzung Versionierung, Object Lock und die Bucket Policy
-   mit Deny auf `s3:BypassGovernanceRetention` am richtigen Projekt und Bucket nachweisen. Nur das erwartete leere
-   Ziel freigeben. Ein konkret geprüfter Infomaniak-Klickweg oder ein freigegebener Provisionierungsbefehl fehlt
-   derzeit in dieser Anleitung: diesen Weg samt Bestätigung des tatsächlich ausgewählten Buckets vor dem
-   Wartungsfenster ergänzen, nicht im Fenster erraten.
+8. **Fabian / Infra – produktive Ablage bereitstellen.** Nur den im freigegebenen Verfahren bestimmten Bucket und
+   Projektwert einsetzen. Zuerst Trockenlauf, danach erst mit `--anwenden` und der exakten Zielbestätigung anlegen:
+
+   ```sh
+   python3 -m tools.wechsel.s3 produktiv-anlegen \
+     --zugangsdaten-datei <credentials-datei> --endpoint-datei <endpoint-datei> --region <region> \
+     --bucket <freigegebener-produktiv-bucket>
+   python3 -m tools.wechsel.s3 produktiv-anlegen \
+     --zugangsdaten-datei <credentials-datei> --endpoint-datei <endpoint-datei> --region <region> \
+     --bucket <freigegebener-produktiv-bucket> --anwenden \
+     --ziel-bestaetigen <freigegebener-produktiv-bucket>
+   python3 -m tools.wechsel.s3 produktiv-pruefen \
+     --zugangsdaten-datei <credentials-datei> --endpoint-datei <endpoint-datei> --region <region> \
+     --bucket <freigegebener-produktiv-bucket>
+   ```
+
+   Die Erstellung aktiviert Versionierung und Object Lock und setzt die Bucket-Policy mit Deny auf
+   `s3:BypassGovernanceRetention`. Es wird keine Default-Retention gesetzt. `produktiv-pruefen` liest die
+   Bucket-Konfiguration erneut; vor App-Nutzung zusätzlich Projekt und Ziel unabhängig abgleichen. Diese Prüfung
+   belegt weder Objekt-Retention noch produktive Sperrfristen.
 
    **Erwartet:** korrekte Zuordnung und wirksame Sperrkonfiguration belegt, Ziel leer. **Abbruch:** Object Lock,
    Versionierung oder Deny-Policy fehlen; Ziel ist nicht eindeutig leer oder nicht dem richtigen Mandanten
@@ -196,16 +277,26 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
 
     **Erwartet:** nur IDs und Zähler im Protokoll; gültige Sicherung und Zweitkopie, getestete Alarmierung,
     produktive Zeitstempel, Health und Netzschutz. Die vorhandenen Repo-Konfigurationen oder CI-Tests belegen diese
-    Laufzeitprüfungen nicht. Konkrete Bedienwege für Object-Storage-Prüfung, TSA-Probe und Infra-Monitoring sind
-    aktuell nicht in diesem Repo festgehalten und vor Ausführung bereitzustellen. **Abbruch:** fehlende Sicherung,
+    Laufzeitprüfungen nicht. `tools/wechsel/s3.py` prüft die Bucket-Konfiguration, ist aber kein Nachweis für
+    Objekt-Retention oder Projektzuordnung. Konkrete Bedienwege für TSA-Probe und Infra-Monitoring sind aktuell
+    nicht in diesem Repo festgehalten und vor Ausführung bereitzustellen. **Abbruch:** fehlende Sicherung,
     Restore-Nachweis, Alarmierung, Zeitstempel oder unklare Zuständigkeit.
 
 13. **Fabian / QA – Wechsel protokollieren und Go/No-go vorbereiten.** Die
     [Checkliste für echte Belege](./start-echtbelege.md) mit Betriebsnachweisen ausfüllen und 31.8 separat
     entscheiden. Aufgabe 31.8 verlangt vor dem ersten echten Beleg auch die Abnahme des Security Reviews der
-    Priorität 1. **Erwartet:** alle Checklistenpunkte belegt und ein dokumentiertes Go. Bei No-go bleiben Eingänge
-    für echte Belege geschlossen; Fabian entscheidet über Stichtag und Massnahmen. Der erste echte Beleg ist nicht
-    Teil dieses Wechseldrehbuchs.
+    Priorität 1. Nur nach dokumentiertem Go und bestandenen Prüfungen Eingänge ausdrücklich wieder öffnen:
+
+    ```sh
+    python3 -m tools.wechsel.eingang starten \
+      --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt>
+    python3 -m tools.wechsel.eingang starten \
+      --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> --ausfuehren
+    ```
+
+    Erst danach externe Upload- und Import-Sender über ihren freigegebenen Weg wieder aktivieren.
+    **Erwartet:** alle Checklistenpunkte belegt und ein dokumentiertes Go. Bei No-go bleiben Eingänge geschlossen;
+    Fabian entscheidet über Stichtag und Massnahmen. Der erste echte Beleg ist nicht Teil dieses Wechseldrehbuchs.
 
 ## Lesende Bestandsprüfung
 
