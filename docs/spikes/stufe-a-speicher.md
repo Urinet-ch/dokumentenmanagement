@@ -67,13 +67,14 @@ Testdaten: ein synthetischer 20-seitiger Bild-PDF-Scan und ein synthetisches
 
 ## Messanleitung mit Werkzeug-Dienst (31.3)
 
-Diese Anleitung wiederholt die Messung mit den aktuellen Archiv-Diensten. Die
-Beobachtungsbefehle lesen nur Containerstatus, Speicherwerte und Kernelmeldungen;
-sie ändern keine Container. Den Testbeleg ausschliesslich über die normale
-Erfassungsoberfläche in den dafür vorgesehenen Testmandanten laden. Nur
-synthetische Daten verwenden, nie echte Steuer-, Personal- oder Belegdaten.
-Kein SSH, Deploy, Neustart oder Eingriff in andere Anwendungen. Namen anderer
-Anwendungen weder ausgeben noch in den Bericht übernehmen.
+Diese Anleitung wiederholt die Messung mit den aktuellen Archiv-Diensten. Fabian
+führt sie selbst in einem VPS-Terminal aus. Die Beobachtungsbefehle lesen nur
+Containerstatus, Speicherwerte und Kernelmeldungen; sie ändern keine Container.
+Den Testbeleg ausschliesslich über die normale Erfassungsoberfläche in den
+dafür vorgesehenen Testmandanten laden. Nur synthetische Daten verwenden, nie
+echte Steuer-, Personal- oder Belegdaten. Kein Deploy, Neustart oder Eingriff in
+andere Anwendungen. Namen anderer Anwendungen weder ausgeben noch in den
+Bericht übernehmen.
 
 ### Aktuelle Limits und Messgrenzen
 
@@ -96,7 +97,7 @@ fehlt, ungesund ist oder ein Speicherlimit von der Tabelle abweicht, nicht
 starten. Den Zustand ausschliesslich für das Archiv so prüfen:
 
 ```sh
-docker ps -a --filter label=com.docker.compose.project=archiv --format '{{.Label "com.docker.compose.service"}} {{.Status}}'
+sudo docker ps -a --filter label=com.docker.compose.project=archiv --format '{{.Label "com.docker.compose.service"}} {{.Status}}'
 ```
 
 Die Messung vom 10.12.2026 bleibt als historischer Beleg erhalten; ihre alten
@@ -129,13 +130,13 @@ erfassen. Anwendungen ohne Healthcheck sind damit nicht bewertet. Es werden
 keine Namen oder IDs ausgegeben:
 
 ```sh
-docker ps -q | xargs -r docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}ohne-healthcheck{{end}} {{index .Config.Labels "com.docker.compose.project"}}' | awk '$2 != "archiv" && $1 != "ohne-healthcheck" {n[$1]++} END {printf "andere Anwendungen: gesund=%d ungesund=%d startend=%d\n", n["healthy"]+0, n["unhealthy"]+0, n["starting"]+0}'
+sudo docker ps -q | xargs -r sudo docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}ohne-healthcheck{{end}} {{index .Config.Labels "com.docker.compose.project"}}' | awk '$2 != "archiv" && $1 != "ohne-healthcheck" {n[$1]++} END {printf "andere Anwendungen: gesund=%d ungesund=%d startend=%d\n", n["healthy"]+0, n["unhealthy"]+0, n["starting"]+0}'
 ```
 
 Vorher und nachher zusätzlich die Archiv-Restarts und -Health notieren:
 
 ```sh
-docker ps -aq --filter label=com.docker.compose.project=archiv | xargs -r docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} running={{.State.Running}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}ohne-healthcheck{{end}}'
+sudo docker ps -aq --filter label=com.docker.compose.project=archiv | xargs -r sudo docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} running={{.State.Running}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}ohne-healthcheck{{end}}'
 ```
 
 Den folgenden Befehl einmal starten und bis zum Ende der OCR laufen lassen. Er
@@ -146,7 +147,7 @@ Stichproben können fehlen. Während die Anzeige läuft, nichts anderes im Archi
 ausführen.
 
 ```sh
-docker stats --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}' $(docker ps -q --filter label=com.docker.compose.project=archiv)
+sudo docker stats --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}' $(sudo docker ps -q --filter label=com.docker.compose.project=archiv)
 ```
 
 1. **Leerlauf:** Keine Uploads oder Verarbeitung starten. Fünf Minuten messen;
@@ -160,7 +161,7 @@ docker stats --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}' $(docker ps
    abgeschlossenen OCR-Lauf als OCR-Spitze markieren. Danach mit Ctrl-C
    beenden. Keine künstliche Verzögerung als OCR-Nachweis verwenden.
 
-Je Phase `docker stats`-Höchstwerte manuell protokollieren; die Spitzen einzelner
+Je Phase `sudo docker stats`-Höchstwerte manuell protokollieren; die Spitzen einzelner
 Dienste nicht addieren und als gleichzeitigen Gesamtverbrauch ausgeben. Die
 Oberfläche muss den Upload und die abgeschlossene Verarbeitung bestätigen.
 
