@@ -61,7 +61,7 @@ Ohne Go/No-go kommt kein echter Beleg ins Archiv; Fabian entscheidet bei No-go �
 | Leistungsmessung | Spec 01, 31.6 | Offen; #1172 ist Draft. Am 11.12. entschieden: darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate. | Fabian/Infra; Termin offen, Messung bleibt geschuldet. |
 | Synthetischer Probelauf | Spec 09, 29.10 | Offen; Ergebnisbericht noch leer. | Fabian/QA; vor dem Schreibstopp am 16.12. |
 | Wechsel und Bereinigung | Spec 01, 31.7 | Offen. #1209 ist gemergt und liefert Stopp-/Bereinigungswerkzeuge, aber keine Ausf체hrung oder Betriebsabnahme. | Fabian/Infra; geplant 17.12.; nur nach abgelaufenen Sperren und mindestens 24 Stunden seit dem letzten Upload. |
-| Security-Abnahme Priorit채t 1 | Spec 13, 44.7 | Offen; Bericht und Freigabe fehlen. Spec 13 plant Welle 44 weiterhin bis 30.12., also nach dem Go-Termin. | Review/Zweitlesung und Fabian; vor dem Go am 18.12.; Terminwiderspruch vorab kl채ren, Review nicht k체rzen. |
+| Security-Abnahme Priorit채t 1 | Spec 13, 44.7 | Offen; Bericht und Freigabe fehlen. Aktualisierter Richtwert: Welle 43 bis 14.12. und Welle 44 samt Abnahme bis 15.12.2026. | Review/Zweitlesung und Fabian; Abnahme bis 15.12. vor dem Go am 18.12.; Review nicht k체rzen. |
 | Go/No-go | Spec 01, 31.8 | Offen. #1192 ist eine gemergte Checkliste, kein Betriebsnachweis oder Go. | Fabian/QA; 18.12., nach 31.7 und 44.7. |
 
 31.6 bleibt offen und ist nach Entscheid vom 11.12.2026 kein Wechsel- oder Go-Gate mehr. Letzter Stufe-A-Deploy,

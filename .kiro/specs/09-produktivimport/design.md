@@ -165,7 +165,7 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   zusätzlich am internen Netz, nie an `web`; Traefik erreicht ihn über den TCP-Router `archiv-sftp` mit Pflicht-
   Middleware `archiv-sftp-allow`. Deren Quellbereiche kommen ohne Standard aus `ARCHIV_SFTP_ALLOWED_CIDRS`.
   Ein Host-Port wird nicht veröffentlicht. Der Netzwechsel setzt die Einrichtung in 28.4 voraus.
-- Das Compose-Budget beträgt für Stufe A und Stufe B mit `sftp` und Werkzeug-Dienst je 2400 MiB / 1.7 CPU (Entscheide Fabian am 10. und 11.12.2026); der API-Dienst erhält 1024 MiB. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits. Die aktualisierten Workflow-Werte, die Pflichtvariable und der Image-/Secret-Transfer liegen als Vorschlag in `docs/betrieb/sftp-deploy-workflow.diff`; diese Datei ändert keine Workflow-Datei.
+- Das Compose-Budget beträgt für Stufe A und Stufe B mit `sftp` und Werkzeug-Dienst je 2400 MiB / 1.7 CPU (Entscheide Fabian am 10. und 11.12.2026); der API-Dienst erhält 1024 MiB. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits. Die aktualisierten Workflow-Werte, die Pflichtvariable und der Image-/Secret-Transfer liegen als Vorschlag in `docs/betrieb/speicherbudget-deploy-workflow.diff`; diese Datei ändert keine Workflow-Datei.
 - Die erfolgreiche Dateiübernahme protokolliert die Grösse aus dem Staging vor dem atomaren Hardlink. Dadurch bleibt
   ein Upload erfolgreich, wenn der Worker den Zielnamen unmittelbar nach der Veröffentlichung übernimmt.
 

@@ -61,7 +61,7 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
 | 31.6 – Leistungsmessung | Offen; PR #1172 ist Draft. Nach Entscheid vom 11.12. darf die Messung nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate. | Fabian/Infra; Termin noch festzulegen, Messung bleibt geschuldet. |
 | 29.10 – synthetischer Probelauf | Offen; das Ergebnisprotokoll ist noch kein Betriebsnachweis. | Fabian/QA; vor dem Schreibstopp am 16.12. |
 | 31.7 – Wechsel und Bereinigung | Offen. PR #1209 ist gemergt und liefert Stopp-/Bereinigungswerkzeuge; die Ausführung, das vollständige Inventar und das Wechselprotokoll fehlen weiterhin. | Fabian/Infra; geplant 17.12., nur nach Ablauf aller Sperren und mindestens 24 Stunden seit dem letzten Upload. |
-| 44.7 – Security-Abnahme | Offen; der Bericht ist nicht fertiggestellt und nicht durch Fabian freigegeben. Spec 13 nennt für Welle 44 weiterhin den 30.12.; das liegt nach dem Go-Termin und ist vor dem Go zu klären, ohne das Review zu kürzen. | Review/Zweitlesung und Fabian; vor dem Go am 18.12. |
+| 44.7 – Security-Abnahme | Offen; Bericht und Freigabe fehlen. Spec 13 plant Welle 43 bis 14.12. und Welle 44 samt Abnahme bis 15.12.2026; das Review wird nicht gekürzt. | Review/Zweitlesung und Fabian; Abnahme bis 15.12., vor dem Go am 18.12. |
 | 31.8 – Go/No-go | Offen. PR #1192 ist eine gemergte Checkliste mit Nachweisquellen, kein Go-Nachweis. | Fabian/QA; 18.12., nach 31.7 und der Security-Abnahme. |
 
 Die Reihenfolge samt Abbruchkriterien und Rückwegen ist in
@@ -181,6 +181,11 @@ nicht vorab abgehakt.
   [synthetischer Probelauf](./probelauf-synthetisch.md) und
   [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md). **Offen:** freigegebene Stopp- und Bereinigungswege
   für Eingänge, Buckets und Datenbanken; das lesende Werkzeug im Drehbuch belegt nur einen Teil des Inventars.
+- [ ] **Spec 09, Req 16.8 – Geschäfts- und Steuerjahr:** Die Zuordnung nach Rechnungs- bzw. Belegdatum ist umgesetzt
+  und automatisiert für Bestätigung, Vollständigkeitsbericht und Jahresexport geprüft; das Steuerjahr wird aus dem
+  Datum vorbelegt und bleibt für begründete Korrekturen änderbar. Eine fachliche Dublettenwarnung verwirft nichts
+  automatisch; eine berechtigte Person kann nach Req 11.6 manuell verwerfen. Fabian prüft den Steuerjahresabschluss
+  vor dem Go. Beleg: grüner CI-Lauf und fachlicher Nachweis; [Aufgabe 29.11](../../.kiro/specs/09-produktivimport/tasks.md).
 - [ ] **Spec 13, Req 8.2 – Security Review der Priorität 1 abgenommen:** jeder Bereich der Priorität 1 mit
   Abdeckungsnotiz, Prüfliste Betrieb ausgefüllt, kein Befund «kritisch» oder «hoch» offen, jeder Befund «mittel»
   nachgeprüft oder von Fabian angenommen (Entscheid Fabian 07.12.2026, E2). Beleg: freigegebener Bericht;

@@ -10,7 +10,7 @@ freigegebene Nachweise verwenden.
 | Verantwortlich Fabian / Infra / QA | [offen] |
 | Freigegebener Deploy-Stand und CI-Nachweis | [offen] |
 | Probelauf Spec 09, 29.10 / letzter Upload Stufe A | [offen] |
-| Art der ausschliesslich synthetischen oder anonymisierten Testdaten auf Stufe A | [offen] |
+| Bestätigung, dass Stufe A ausschliesslich synthetische oder anonymisierte Daten enthielt (ja/nein) | [offen] |
 | Nachweise 31.2–31.5, 31.10 und 1.10 | [offen] |
 | 31.6 Leistungsmessung: späterer Termin / Nachweis (kein Wechsel-Gate) | [offen] |
 | #757: freigegebener Merge- und Deploy-Stand | [offen] |

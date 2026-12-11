@@ -13,8 +13,9 @@ Review-Aufgabe behoben, sondern als Aufgabe in Welle 46 angelegt. Ein Befund `kr
 betrifft, geht sofort an Fabian. Testdaten sind synthetisch; keine Werte echter Belege, keine Angaben zum Prüfteil.
 
 Richtwerte (vorgeschlagen 07.12.2026, entschieden mit dem Merge dieser Spec): Welle 42 bis 12.12.2026, Welle 43 bis
-22.12.2026, Welle 44 bis 30.12.2026, damit die Abnahme (44.7) vor Spec 01, Aufgabe 31.8 liegt. Verfehlt das Review einen
-Richtwert, entscheidet Fabian; das Review wird nicht gekürzt.
+14.12.2026 und Welle 44 bis 15.12.2026. Die Abnahme (44.7) erfolgt bis 15.12.2026, vor dem Go/No-go nach Spec 01,
+Aufgabe 31.8 am 18.12.2026. Verfehlt das Review einen Richtwert, entscheidet Fabian; das Review wird nicht gekürzt und
+das Go bleibt bis zur Abnahme gesperrt.
 
 Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (unabhängiger Claude-Agent ohne Zugriff auf
 die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Security-Review-Inhalte ablehnt),
@@ -193,6 +194,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 
 - [ ] 44.7 Abnahme Priorität 1 und Eintrag im Go/No-go [Fabian]
+  - Abnahme bis 15.12.2026; falls sie bis dahin nicht vollständig erteilt ist, bleibt das Go am 18.12. gesperrt. Das Review wird nicht gekürzt.
   - Restrisiken mit Datum und Begründung annehmen oder Behebung verlangen; Bericht freigeben; Punkt «Security Review» in
     `docs/betrieb/start-echtbelege.md` mit Verweis auf den Bericht abhaken.
   - _Anforderungen: 7.6, 8.2, 8.3_

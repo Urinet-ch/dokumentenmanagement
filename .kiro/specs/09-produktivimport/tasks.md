@@ -317,6 +317,18 @@ Geschäfts- und Steuerjahr folgen dem Rechnungs- bzw. Belegdatum. Spec 01, 31.6 
   - _Anforderungen: 2.9, 16.1_
   - _Abhängig von: 28.6, 28.10, 29.1_
 
+- [ ] 29.11 Geschäfts- und Steuerjahr nach Rechnungsdatum [Backend] [QA]
+  - Vor dem Go am 18.12.2026 umsetzen und testen: Geschäfts- und Steuerjahr aus dem Rechnungs- bzw. Belegdatum
+    bestimmen, nicht aus Eingangs- oder Importdatum; das Steuerjahr wird bei der Erfassung aus dem Datum vorbelegt
+    und bleibt für eine begründete Korrektur änderbar.
+  - Regressionstests für Bestätigung, Vollständigkeitsbericht und Jahresexport; ein Beleg mit Datum 2026, der erst
+    2027 eingeht oder importiert wird, muss in den Auswertungen dem Jahr 2026 zugeordnet bleiben. Steuerjahresabschluss
+    vor dem Go manuell durch Fabian prüfen.
+  - Eine fachliche Dublettenwarnung bleibt eine Warnung und verwirft nichts automatisch; die berechtigte Person kann
+    den Beleg nach Requirement 11.6 manuell verwerfen.
+  - _Anforderungen: 11.6, 12.1, 12.3, 16.5, 16.8_
+  - _Abhängig von: 29.7, 29.8_
+
 ## Welle 30 — Stichtag und Produktivimport (Fabian, nach den Gates aus Spec 01, Welle 31)
 - [ ] 30.1 Gate Echtbelege [Fabian]
   - Geändert 28.11.2026 (entschieden von Fabian am 28.11.2026, Variante B; bisher «Entscheid #731 (Variante A, B

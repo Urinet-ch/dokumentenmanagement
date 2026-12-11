@@ -21,7 +21,7 @@ der [Go/No-go-Checkliste](./start-echtbelege.md).
 | 31.6 – Leistungsmessung | Offen; #1172 ist Draft. Repo-Vorbereitung ersetzt die Messung nicht. Sie darf nach dem Start erfolgen und ist kein Go-Gate. | Fabian/Infra; Termin noch festzulegen. |
 | 29.10 – synthetischer Probelauf | Offen; Ergebnisbericht noch leer. | Fabian/QA; vor dem Schreibstopp am 16.12. |
 | 31.7 – Wechsel und Bereinigung | Offen. #1209 ist gemergt und liefert Stopp-/Bereinigungswerkzeuge, aber keine Ausführung oder Betriebsabnahme. | Fabian/Infra; geplant 17.12. |
-| 44.7 – Security-Abnahme Priorität 1 | Offen; Bericht und Freigabe fehlen. Spec 13 plant Welle 44 weiterhin bis 30.12., nach dem Go-Termin. | Review/Zweitlesung und Fabian; vor dem Go am 18.12.; Terminwiderspruch klären, das Review nicht kürzen. |
+| 44.7 – Security-Abnahme Priorität 1 | Offen; Bericht und Freigabe fehlen. Spec 13 plant Welle 43 bis 14.12. und Welle 44 samt Abnahme bis 15.12.2026. | Review/Zweitlesung und Fabian; Abnahme bis 15.12., vor dem Go am 18.12.; das Review nicht kürzen. |
 | 31.8 – Go/No-go | Offen. #1192 ist eine gemergte Checkliste mit Nachweisquellen, kein Go-Nachweis. | Fabian/QA; 18.12., nach 31.7 und 44.7. |
 
 Die Zustände der PRs sind Momentaufnahmen; auch gemergte PRs belegen nur den Repository-Stand. Die
