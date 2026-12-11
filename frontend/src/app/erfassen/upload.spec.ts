@@ -5,6 +5,7 @@ import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { HilfeLeiste } from '../hilfe/hilfe-leiste.service';
 import { Upload } from './upload';
 import { UploadEreignis, UploadPort } from './upload-port';
+import { UploadFortschritt } from './upload-fortschritt';
 
 class UploadAttrappe extends UploadPort {
   aufrufe: { namen: string[]; zusammenfassen: boolean }[] = [];
@@ -27,7 +28,11 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     port = new UploadAttrappe();
     TestBed.configureTestingModule({
       imports: [Upload],
-      providers: [provideRouter([]), { provide: UploadPort, useValue: port }],
+      providers: [
+        provideRouter([]),
+        { provide: UploadPort, useValue: port },
+        { provide: UploadFortschritt, useValue: { status: vi.fn(() => undefined), uebernehmen: vi.fn() } },
+      ],
     });
     fixture = TestBed.createComponent(Upload);
     element = fixture.nativeElement as HTMLElement;

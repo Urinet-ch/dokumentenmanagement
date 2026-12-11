@@ -20,6 +20,7 @@ import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { HilfeLeiste } from '../hilfe/hilfe-leiste.service';
 import { UploadErgebnis, UploadFehler, UploadPort } from './upload-port';
+import { UploadFortschritt } from './upload-fortschritt';
 import { uploadProblem } from './upload-problem';
 
 export const ERLAUBTE_TYPEN =
@@ -48,6 +49,7 @@ export interface Zeile {
 })
 export class Upload {
   private readonly upload = inject(UploadPort);
+  private readonly uploadFortschritt = inject(UploadFortschritt);
   private readonly injector = inject(Injector);
   protected readonly hilfe = inject(HilfeLeiste);
   private laufend?: Subscription;
@@ -72,7 +74,11 @@ export class Upload {
   protected readonly zeilen = computed<Zeile[]>(() => {
     const ergebnisse = this.ergebnisse();
     const dateien = this.dateien();
-    return dateien.map((datei, index) => ({ datei, ...auswerten(zuordnen(ergebnisse, dateien, index), !!ergebnisse) }));
+    return dateien.map((datei, index) => {
+      const ergebnis = zuordnen(ergebnisse, dateien, index);
+      const status = ergebnis?.id ? this.uploadFortschritt.status(ergebnis.id) : undefined;
+      return { datei, ...auswerten(ergebnis, !!ergebnisse, status) };
+    });
   });
   protected readonly hatAbgelehntenUpload = computed(() => this.zeilen().some((zeile) => zeile.ausgang === 'abgelehnt'));
 
@@ -138,6 +144,7 @@ export class Upload {
         if (ereignis.typ === 'fortschritt') {
           this.prozent.set(ereignis.prozent);
         } else if (ereignis.typ === 'fertig') {
+          this.uploadFortschritt.uebernehmen(ereignis.ergebnisse);
           this.ergebnisse.set(ereignis.ergebnisse);
           this.beenden();
         } else {
@@ -188,7 +195,11 @@ function zuordnen(
   return treffer.length === 1 && dateien.filter((d) => d.name === name).length === 1 ? treffer[0] : undefined;
 }
 
-function auswerten(ergebnis: UploadErgebnis | undefined, abgeschlossen: boolean): Omit<Zeile, 'datei'> {
+function auswerten(
+  ergebnis: UploadErgebnis | undefined,
+  abgeschlossen: boolean,
+  status?: string,
+): Omit<Zeile, 'datei'> {
   if (!abgeschlossen) {
     return {};
   }
@@ -205,7 +216,10 @@ function auswerten(ergebnis: UploadErgebnis | undefined, abgeschlossen: boolean)
       fehlercode: ergebnis.fehler?.fehlercode,
     };
   }
-  return { ausgang: 'angenommen', meldung: TEXTE.upload.angenommen };
+  return {
+    ausgang: 'angenommen',
+    meldung: status ? TEXTE.upload.fortschrittStatus[status] ?? TEXTE.upload.angenommen : TEXTE.upload.angenommen,
+  };
 }
 
 function dateiMeldung(fehler: UploadFehler | undefined): string {

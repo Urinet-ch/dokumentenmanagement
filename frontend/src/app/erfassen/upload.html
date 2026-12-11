@@ -35,7 +35,7 @@
     <p>{{ texte.keineDateien }}</p>
   } @else {
     <ol class="dateien">
-      @for (zeile of zeilen(); track zeile.datei; let i = $index, erste = $first, letzte = $last) {
+      @for (zeile of zeilen(); track $index; let i = $index, erste = $first, letzte = $last) {
         <li class="datei" [attr.data-ausgang]="zeile.ausgang ?? null">
           <div class="datei-kopf">
             <span class="ic" aria-hidden="true"><app-symbol name="dokument" /></span>
@@ -76,6 +76,9 @@
               </span>
             }
           </div>
+          @if (laeuft() && !abgeschlossen()) {
+            <p class="datei-ergebnis">{{ texte.fortschrittDatei(prozent()) }}</p>
+          }
           @if (zeile.ausgang) {
             <p class="datei-ergebnis" data-test="ergebnis">
               @switch (zeile.ausgang) {

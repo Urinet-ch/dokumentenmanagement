@@ -123,4 +123,22 @@ Funktionalität: Upload im Browser
       | falsch.pdf  | abgelehnt  | DATEITYP_UNBEKANNT           |
       | gross.pdf   | abgelehnt  | DATEI_ZU_GROSS               |
       | kaputt.pdf  | abgelehnt  | DATEI_UNGUELTIG              |
+
+  @req-8.12
+  Szenario: Upload-Fortschritt bleibt nach Navigation und Neuladen sichtbar
+    Angenommen ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und ich im Menü «Erfassen» wähle
+    Wenn ich die Dateien «fortschritt.pdf» auswähle
+    Und ich hochlade
+    Dann hat das Archiv einen Upload mit «fortschritt.pdf» ohne «zusammenfassen» erhalten
+    Und hat das Archiv daraus je Datei ein Dokument angelegt
+    Und sehe ich den Upload-Fortschritt für «fortschritt.pdf» als «Wartet»
+    Und passt die Fortschrittsanzeige bei 375 px ohne horizontales Scrollen
+    Wenn ich die Seite «/suche» öffne
+    Dann sehe ich den Upload-Fortschritt für «fortschritt.pdf» als «Wartet»
+    Wenn das Archiv übernimmt «fortschritt.pdf» in den Eingangskorb
+    Dann sehe ich den Upload-Fortschritt für «fortschritt.pdf» als «Im Eingangskorb»
+    Wenn ich die PWA neu lade
+    Und ich mich nach dem Neuladen anmelde
+    Dann sehe ich den Upload-Fortschritt für «fortschritt.pdf» als «Im Eingangskorb»
     Und führt «doppelt.pdf» zum vorhandenen Dokument
