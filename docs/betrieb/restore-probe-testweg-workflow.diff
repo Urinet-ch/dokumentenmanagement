@@ -1,7 +1,8 @@
 diff --git a/.github/workflows/archiv-restore-probe.yml b/.github/workflows/archiv-restore-probe.yml
+index 205dab9..8eae938 100644
 --- a/.github/workflows/archiv-restore-probe.yml
 +++ b/.github/workflows/archiv-restore-probe.yml
-@@ -6,1 +6,7 @@
+@@ -6,2 +6,8 @@ on:
    workflow_dispatch:
 +    inputs:
 +      test_tag:
@@ -9,10 +10,9 @@ diff --git a/.github/workflows/archiv-restore-probe.yml b/.github/workflows/arch
 +        required: false
 +        type: string
 +        default: ""
-@@ -38,3 +44,13 @@
-           restic version
--
-+
+
+@@ -40,2 +46,12 @@ jobs:
+
 +      - name: Synthetischen Test-Tag prüfen
 +        if: ${{ inputs.test_tag != '' }}
 +        env:
@@ -24,8 +24,9 @@ diff --git a/.github/workflows/archiv-restore-probe.yml b/.github/workflows/arch
 +          fi
 +
        - name: SSH einrichten
-@@ -61,1 +77,4 @@
+@@ -62,2 +78,5 @@ jobs:
        - name: Restore-Probe
 +        env:
 +          ARCHIV_RESTIC_RUN_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.test_tag || vars.ARCHIV_RESTIC_RUN_TAG }}
 +          ARCHIV_RESTIC_BUCKET_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.test_tag || vars.ARCHIV_RESTIC_BUCKET_TAG }}
+         run: bash scripts/archiv-restore-probe.sh

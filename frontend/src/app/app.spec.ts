@@ -190,6 +190,22 @@ describe('App (Req 2.6, 8.6)', () => {
     expect(status?.getAttribute('aria-live')).toBe('polite');
   });
 
+  it('zeigt den Übertragungsfortschritt auch nach einem Seitenwechsel', async () => {
+    const fixture = await fixtureZeigen();
+    uploadEintraege.set([{
+      schluessel: 'upload-1', datei: 'scan.pdf', status: 'UEBERTRAGUNG', prozent: 40, abfrageFehler: false,
+    }]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.upload-status')?.textContent).toContain('40 %');
+    await TestBed.inject(Router).navigateByUrl('/suche');
+    uploadEintraege.set([{
+      schluessel: 'upload-1', datei: 'scan.pdf', status: 'UEBERTRAGUNG', prozent: 65, abfrageFehler: false,
+    }]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.upload-status')?.textContent).toContain('65 %');
+    expect(fixture.nativeElement.querySelector('.upload-status')?.getAttribute('aria-live')).toBe('polite');
+  });
+
   it.each<[Rolle, string[]]>([
     [
       'inhaber',

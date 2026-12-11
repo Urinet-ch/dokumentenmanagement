@@ -470,6 +470,11 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Abhängig von: 4.11, 4.4, 4.6_
   - erledigt (PR #149): Routen `/kontakte` und `/kontakte/:id`, Liste, Detail mit Dokumenten, Bearbeiten, Zusammenführen, Inaktiv und Aktivieren (nur `inhaber`), Verknüpfungen in Import, Dokumentansicht und Zugriffsprotokoll; Vitests unter `frontend/src/app/kontakte/`; Browser-Szenarien `features/kontakt/kontakte-pwa.feature` (`@req-17.1`, `17.3`–`17.6`, `17.17`) gegen das echte Archiv im Testmodus
 
+- [x] 4.13 Dokument im Eingangskorb gross ansehen [Frontend]
+  - Grossansicht mit Seitenwechsel, Vergrösserung und Zugriff auf die Datei in voller Auflösung; Formularzustand, Rechte und Zugriffsprotokoll erhalten.
+  - Browser-Szenarien, gezielte Tests und Anleitung nachgeführt.
+  - _Anforderungen: 8.13_
+
 ## Welle 5 — GeBüV, Betrieb, Abnahme Phase 1 (Voraussetzung: Entscheide aus 4.9)
 
 - [x] 5.1 Zugriffsprotokoll vollständig [Backend] [Frontend]

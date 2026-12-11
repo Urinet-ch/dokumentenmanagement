@@ -72,6 +72,88 @@ const karten = (welt) => {
 const eintrag = (welt, titel) =>
   karten(welt).filter({ has: welt.seite.getByRole('heading', { name: titel }) });
 
+Then(/^lässt sich die Grossansicht über das Vorschaubild öffnen und schliessen, ohne den Entwurf zu verlieren$/, async function () {
+  const karte = eintrag(this, 'Beispielbeleg');
+  const bild = karte.locator('button.vorschau-knopf');
+  await bild.focus();
+  const scrollVorher = await this.seite.locator('mat-sidenav-content').evaluate((element) => element.scrollTop);
+  await this.seite.keyboard.press('Enter');
+  const dialog = this.seite.getByRole('dialog');
+  await dialog.waitFor();
+  assert.equal(await dialog.getAttribute('aria-modal'), 'true');
+  await dialog.evaluate(async (element) => {
+    await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
+  });
+  assert.equal(await dialog.locator('[data-test=seitenzahl]').innerText(), 'Seite 1 von 2');
+  await dialog.locator('[data-test=naechste-seite]').click();
+  await dialog.getByText('Seite 2 von 2', { exact: true }).waitFor();
+  await dialog.locator('[data-test=grosses-bild]').waitFor();
+  assert.equal(await dialog.locator('[data-test=seitenzahl]').innerText(), 'Seite 2 von 2');
+  await dialog.locator('[data-test=vergroessern]').click();
+  await dialog.getByText('125 %', { exact: true }).waitFor();
+  assert.equal(await dialog.locator('[data-test=grosses-bild]').evaluate((img) => img.style.width), '125%');
+  assert.ok(this.archiv.vorschauAufrufe.some((aufruf) => aufruf.seite === 2));
+  await dialog.locator('[data-test=datei-oeffnen]').waitFor();
+  assert.deepEqual(this.archiv.dateiAufrufe[0], { id: 'd-1', variante: 'pdfa', ansicht: 'vorschau', nr: null });
+  await this.seite.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await karte.getByLabel('Titel').inputValue(), 'Geänderter Entwurf');
+  await warten(() => bild.evaluate((element) => element === document.activeElement), 'Fokus kehrt nicht zum Vorschaubild zurück');
+  assert.equal(await bild.evaluate((element) => element === document.activeElement), true);
+  assert.equal(await this.seite.locator('mat-sidenav-content').evaluate((element) => element.scrollTop), scrollVorher);
+});
+
+Then(/^ist die Grossansicht bei 375 und 1280 px bedienbar$/, { timeout: 120_000 }, async function () {
+  const karte = eintrag(this, 'Beispielbeleg');
+  const bildordner = process.env.EINGANGSKORB_BILDER;
+  if (bildordner) await mkdir(bildordner, { recursive: true });
+  for (const breite of [375, 1280]) {
+    await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+    await karte.locator('[data-test=grossansicht-oeffnen]').click();
+    const dialog = this.seite.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog.evaluate(async (element) => {
+      await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
+    });
+    await dialog.locator('[data-test=grosses-bild]').waitFor();
+    for (const schema of ['light', 'dark']) {
+      await this.seite.emulateMedia({ colorScheme: schema });
+      await dialog.locator('[data-test=grosses-bild]').evaluate((bild) => bild.decode());
+      const box = await dialog.boundingBox();
+      assert.ok(box && box.width <= breite && box.width > breite * 0.8);
+      if (breite === 375) assert.ok(box.height >= 800);
+      assert.deepEqual(await axeBefunde(this.seite, null), []);
+      if (bildordner) {
+        await this.seite.screenshot({ path: join(bildordner, `grossansicht-${breite}-${schema}.png`) });
+      }
+    }
+    await dialog.locator('[data-test=grossansicht-schliessen]').click();
+    await dialog.waitFor({ state: 'hidden' });
+    assert.equal(await karte.getByLabel('Titel').inputValue(), 'Geänderter Entwurf');
+  }
+});
+
+Then(/^lässt sich bei «([^»]+)» das Original und bei «([^»]+)» die PDF\/A-Fassung öffnen$/, async function (fehler, archivierung) {
+  for (const [titel, id, variante] of [[fehler, 'd-1', 'original'], [archivierung, 'd-2', 'pdfa']]) {
+    const karte = eintrag(this, titel);
+    await karte.locator('[data-test=grossansicht-oeffnen]').click();
+    const dialog = this.seite.getByRole('dialog');
+    await dialog.locator('[data-test=datei-oeffnen]').waitFor();
+    assert.ok(this.archiv.dateiAufrufe.some((aufruf) => aufruf.id === id && aufruf.variante === variante && aufruf.ansicht === 'vorschau'));
+    if (variante === 'original') {
+      await dialog.locator('[data-test=naechstes-original]').click();
+      await dialog.getByText('Originaldatei 2', { exact: true }).waitFor();
+      await dialog.locator('[data-test=datei-oeffnen]').waitFor();
+      assert.ok(this.archiv.dateiAufrufe.some((aufruf) => aufruf.id === id && aufruf.variante === 'original' && aufruf.nr === '2'));
+      await dialog.locator('[data-test=naechstes-original]').click();
+      await dialog.getByRole('alert').waitFor();
+      assert.equal(await dialog.locator('[data-test=datei-oeffnen]').count(), 0);
+    }
+    await dialog.locator('[data-test=grossansicht-schliessen]').click();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+});
+
 async function tippen(welt, ziel) {
   await ziel.click();
   welt.tipps = (welt.tipps ?? 0) + 1;
