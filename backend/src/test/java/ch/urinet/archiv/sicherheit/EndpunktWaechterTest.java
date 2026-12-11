@@ -362,6 +362,9 @@ public class EndpunktWaechterTest {
         assertThat(verstoesse(AlleOhneTreuhaender.class)).singleElement().asString().contains("@RolesAllowed");
         assertThat(verstoesse(DokumentMitEngenRollen.class)).singleElement().asString().contains("@RolesAllowed");
         assertThat(verstoesse(DokumentOhneId.class)).singleElement().asString().contains("{id}");
+        assertThat(verstoesse(A16WissensseiteOhneSeitenpruefung.class)).anySatisfy(
+                verstoss -> assertThat(verstoss)
+                        .contains("A16 auf einer Wissensseite muss die Seiten-Sichtprüfung verwenden"));
         assertThat(verstoesse(DokumentIdNurAnKlasse.class)).singleElement().asString().contains("{id}");
         assertThat(verstoesse(ImplementierungOhneErklaerung.class)).singleElement().asString()
                 .contains("keine Erklärung");
@@ -494,6 +497,11 @@ public class EndpunktWaechterTest {
             if (erklaerungen > 1) {
                 verstoesse.add(name + ": genau eine Erklärung erlaubt");
                 continue;
+            }
+            if (aktion != null && aktion.value() == Aktion.A16
+                    && normalisiert(pfad).endsWith("/wissensseiten/{id}/webseitenfreigabe")
+                    && !methode.isAnnotationPresent(NichtDokumentbezogen.class)) {
+                verstoesse.add(name + ": A16 auf einer Wissensseite muss die Seiten-Sichtprüfung verwenden");
             }
             RolesAllowed rollen = methode.getAnnotation(RolesAllowed.class);
             if (oeffentlich) {
@@ -898,6 +906,15 @@ public class EndpunktWaechterTest {
         @NichtDokumentbezogen
         @RolesAllowed({"inhaber", "geschaeftsstelle"})
         public void kontaktDetail() {
+        }
+    }
+
+    static class A16WissensseiteOhneSeitenpruefung {
+        @POST
+        @Path("/wissensseiten/{id}/webseitenfreigabe")
+        @ErfordertAktion(Aktion.A16)
+        @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+        public void setzen() {
         }
     }
 
