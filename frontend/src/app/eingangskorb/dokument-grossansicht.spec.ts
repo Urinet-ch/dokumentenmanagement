@@ -74,27 +74,34 @@ describe('DokumentGrossansicht (Req 8.13)', () => {
     expect(fixture.nativeElement.querySelector('[data-test=datei-oeffnen]')).not.toBeNull();
   });
 
-  it('begrenzt das Blättern auf vorhandene Originaldateien', async () => {
+  it('erlaubt weitere Originaldateien, meldet eine fehlende Datei und begrenzt das Blättern', async () => {
     TestBed.overrideProvider(MAT_DIALOG_DATA, {
       useValue: { id: 'd1', titel: 'Fehler', seiten: 0 },
     });
     port.adresse
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })))
       .mockReturnValueOnce(of(adresse))
-      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })))
-      .mockReturnValueOnce(of(adresse));
+      .mockReturnValueOnce(of(adresse))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
     const fixture = TestBed.createComponent(DokumentGrossansicht);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     element.querySelector<HTMLButtonElement>('[data-test=naechstes-original]')!.click();
     await fixture.whenStable();
-    expect(port.adresse).toHaveBeenLastCalledWith('d1', 'original', 'vorschau', 1);
-    expect(element.textContent).toContain('Originaldatei 1');
-    expect(element.querySelector('[role=alert]')).toBeNull();
-    expect(
-      element.querySelector<HTMLButtonElement>('[data-test=naechstes-original]')?.disabled,
-    ).toBe(true);
-    expect(element.querySelector('[data-test=datei-oeffnen]')).not.toBeNull();
+    expect(port.adresse).toHaveBeenLastCalledWith('d1', 'original', 'vorschau', 2);
+    expect(element.textContent).toContain('Originaldatei 2');
+    element.querySelector<HTMLButtonElement>('[data-test=naechstes-original]')!.click();
+    await fixture.whenStable();
+    expect(port.adresse).toHaveBeenLastCalledWith('d1', 'original', 'vorschau', 3);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      'nicht verfügbar oder nicht sichtbar',
+    );
+    expect(element.querySelector('[data-test=datei-oeffnen]')).toBeNull();
+    const naechstes = element.querySelector<HTMLButtonElement>('[data-test=naechstes-original]')!;
+    expect(naechstes.disabled).toBe(true);
+    naechstes.click();
+    await fixture.whenStable();
+    expect(port.adresse).toHaveBeenCalledTimes(4);
     fixture.destroy();
   });
 

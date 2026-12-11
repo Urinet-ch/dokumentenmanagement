@@ -165,22 +165,11 @@ export class DokumentGrossansicht implements OnDestroy {
           if (
             this.variante() === 'original' &&
             fehler instanceof HttpErrorResponse &&
-            fehler.status === 404 &&
-            angeforderteOriginalNr > 1
+            fehler.status === 404
           ) {
             this.letztesOriginal.set(
               Math.min(this.letztesOriginal() ?? 9999, angeforderteOriginalNr - 1),
             );
-            this.originalNr.set(angeforderteOriginalNr - 1);
-            this.dateiLaden();
-            return;
-          }
-          if (
-            this.variante() === 'original' &&
-            fehler instanceof HttpErrorResponse &&
-            fehler.status === 404
-          ) {
-            this.letztesOriginal.set(0);
           }
           this.dateiFehler.set(true);
         },
