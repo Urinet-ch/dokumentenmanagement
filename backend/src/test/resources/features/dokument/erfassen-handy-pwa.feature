@@ -90,7 +90,7 @@ Funktionalität: Handy-Erfassung
     Wenn das Handy wieder online ist
     Angenommen Keycloak kennt mich als «inhaber» im Mandanten «urinet»
     Wenn ich mich anmelde
-    Und ich im Menü «Erfassen» wähle
+    Dann bin ich auf der Seite «/erfassen»
     Dann fragt die App nach Aufnahmen ohne Zuordnung: «wartet 1 Aufnahme ohne Zuordnung»
     Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Und hat das Archiv keinen Upload-Versuch erhalten
@@ -110,7 +110,7 @@ Funktionalität: Handy-Erfassung
     Wenn das Handy wieder online ist
     Angenommen Keycloak kennt mich als «inhaber» im Mandanten «urinet»
     Wenn ich mich anmelde
-    Und ich im Menü «Erfassen» wähle
+    Dann bin ich auf der Seite «/erfassen»
     Dann fragt die App nach Aufnahmen ohne Zuordnung: «wartet 1 Aufnahme ohne Zuordnung»
     Und hat das Archiv keinen Upload-Versuch erhalten
     Wenn ich die Aufnahmen ablehne
