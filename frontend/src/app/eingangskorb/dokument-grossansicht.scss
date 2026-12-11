@@ -1,8 +1,14 @@
-:host, .ansicht {
+:host,
+.ansicht {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
+}
+
+:host {
+  background: var(--karte);
+  color: var(--text);
 }
 
 .ansicht {
@@ -10,15 +16,21 @@
   box-sizing: border-box;
 }
 
-header, .werkzeuge {
+.ansicht-kopf,
+.werkzeuge {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-header {
+.ansicht-kopf {
   justify-content: space-between;
+}
+
+button:not(:disabled),
+a[mat-stroked-button] {
+  color: var(--akzent-text);
 }
 
 h2 {

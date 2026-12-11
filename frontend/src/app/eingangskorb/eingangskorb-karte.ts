@@ -228,6 +228,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       maxWidth: '1100px',
       maxHeight: '1000px',
       ariaLabel: this.texte.grossansicht.dialogTitel(this.titel()),
+      ariaModal: true,
     });
   }
   protected readonly steuerVorschlaege = computed(() => steuerVorschlaegeAus(this.dokument().vorschlag));

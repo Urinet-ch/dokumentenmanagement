@@ -200,7 +200,13 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     }
     if (aktion === 'datei') {
-      archiv.dateiAufrufe.push({ id, variante: url.searchParams.get('variante'), ansicht: url.searchParams.get('ansicht') });
+      archiv.dateiAufrufe.push({ id, variante: url.searchParams.get('variante'), ansicht: url.searchParams.get('ansicht'), nr: url.searchParams.get('nr') });
+      if (dokument.status === 'FEHLER' && url.searchParams.get('variante') === 'pdfa') {
+        return json(route, 404, { fehlercode: 'NICHT_GEFUNDEN' });
+      }
+      if (url.searchParams.get('variante') === 'original' && Number(url.searchParams.get('nr')) > 2) {
+        return json(route, 404, { fehlercode: 'NICHT_GEFUNDEN' });
+      }
       return json(route, 200, { url: 'https://example.invalid/test.pdf', gueltigBis: '2099-01-01T00:00:00Z' });
     }
     archiv.aktionen.push({

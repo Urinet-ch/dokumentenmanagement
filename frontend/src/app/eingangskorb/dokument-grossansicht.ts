@@ -1,9 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnDestroy,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
-import { Subscription, catchError, throwError } from 'rxjs';
+import { Subscription, catchError, finalize, throwError } from 'rxjs';
 import { sichereAdresse } from '../dokument/dokument-ansicht';
 import { DokumentDownloadAdresse, Variante } from '../dokument/dokument-port';
 import { HttpDokumentService } from '../dokument/http-dokument.service';
@@ -33,8 +40,10 @@ export class DokumentGrossansicht implements OnDestroy {
   protected readonly bild = signal<string | null>(null);
   protected readonly bildFehler = signal(false);
   protected readonly dateiFehler = signal(false);
+  protected readonly dateiLaedt = signal(false);
   protected readonly datei = signal<DokumentDownloadAdresse | null>(null);
-  private variante: Variante = 'pdfa';
+  protected readonly variante = signal<Variante>('pdfa');
+  protected readonly originalNr = signal(1);
   private bildAbo = new Subscription();
 
   constructor() {
@@ -52,7 +61,18 @@ export class DokumentGrossansicht implements OnDestroy {
     this.zoom.update((wert) => Math.min(300, Math.max(100, wert + schritt)));
   }
 
+  protected originalWechseln(nr: number): void {
+    if (nr < 1 || nr > 9999 || this.dateiLaedt()) return;
+    this.originalNr.set(nr);
+    this.dateiFreigeben();
+    this.dateiLaden();
+  }
+
   protected dateiOeffnen(ereignis: MouseEvent): void {
+    if (this.dateiLaedt()) {
+      ereignis.preventDefault();
+      return;
+    }
     const datei = this.datei();
     if (datei && Date.parse(datei.gueltigBis) > Date.now() + 15_000) return;
     ereignis.preventDefault();
@@ -62,13 +82,21 @@ export class DokumentGrossansicht implements OnDestroy {
       return;
     }
     fenster.opener = null;
-    this.port.adresse(this.daten.id, this.variante, 'vorschau')
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    this.dateiLaedt.set(true);
+    let navigiert = false;
+    this.port
+      .adresse(this.daten.id, this.variante(), 'vorschau', this.originalNr())
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.dateiLaedt.set(false);
+          if (!navigiert) fenster.close();
+        }),
+      )
       .subscribe({
         next: (adresse) => {
           const url = sichereAdresse(adresse.url);
           if (!url) {
-            fenster.close();
             this.dateiFehler.set(true);
             return;
           }
@@ -76,9 +104,9 @@ export class DokumentGrossansicht implements OnDestroy {
           this.datei.set(adresse);
           this.dateiFehler.set(false);
           fenster.location.href = url;
+          navigiert = true;
         },
         error: () => {
-          fenster.close();
           this.dateiFehler.set(true);
         },
       });
@@ -102,23 +130,38 @@ export class DokumentGrossansicht implements OnDestroy {
 
   protected dateiLaden(): void {
     this.dateiFehler.set(false);
-    this.port.adresse(this.daten.id, 'pdfa', 'vorschau').pipe(
-      catchError((fehler: unknown) => {
-        if (!(fehler instanceof HttpErrorResponse) || fehler.status !== 404) return throwError(() => fehler);
-        this.variante = 'original';
-        return this.port.adresse(this.daten.id, 'original', 'vorschau');
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      next: (adresse) => {
-        if (!sichereAdresse(adresse.url)) {
+    this.dateiLaedt.set(true);
+    this.port
+      .adresse(this.daten.id, this.variante(), 'vorschau', this.originalNr())
+      .pipe(
+        catchError((fehler: unknown) => {
+          if (
+            this.variante() !== 'pdfa' ||
+            !(fehler instanceof HttpErrorResponse) ||
+            fehler.status !== 404
+          ) {
+            return throwError(() => fehler);
+          }
+          this.variante.set('original');
+          return this.port.adresse(this.daten.id, 'original', 'vorschau', this.originalNr());
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (adresse) => {
+          this.dateiLaedt.set(false);
+          if (!sichereAdresse(adresse.url)) {
+            this.dateiFehler.set(true);
+            return;
+          }
+          this.dateiFreigeben();
+          this.datei.set(adresse);
+        },
+        error: () => {
+          this.dateiLaedt.set(false);
           this.dateiFehler.set(true);
-          return;
-        }
-        this.datei.set(adresse);
-      },
-      error: () => this.dateiFehler.set(true),
-    });
+        },
+      });
   }
 
   private bildFreigeben(): void {
