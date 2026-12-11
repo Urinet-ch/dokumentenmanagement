@@ -103,14 +103,24 @@ def timeout_diagnose(process, program):
 
 def dateifehler_diagnose(error):
     stelle, zeile = "unbekannt", 0
+    details = []
+    standardmodule = {
+        pathlib.Path.stat.__code__.co_filename: "pathlib",
+        os.path.realpath.__code__.co_filename: "pfad",
+    }
     traceback = error.__traceback__
     while traceback:
         code = traceback.tb_frame.f_code
         if code.co_filename == __file__ and code.co_name in ("do_POST", "run", "workspace", "checked_args", "source"):
             stelle, zeile = code.co_name, traceback.tb_lineno
+        if code.co_filename in standardmodule:
+            details.append(f"{standardmodule[code.co_filename]}:{traceback.tb_lineno}")
         traceback = traceback.tb_next
     grund = errno.errorcode.get(error.errno, "UNBEKANNT")
-    print(f"werkzeug-dateifehler stelle={stelle} zeile={zeile} errno={grund}", flush=True)
+    detail = ",".join((["gekuerzt"] if len(details) > 8 else []) + details[-8:]) or "-"
+    version = sys.version_info
+    print(f"werkzeug-dateifehler stelle={stelle} zeile={zeile} errno={grund} "
+          f"stdlib={detail} python={version.major}.{version.minor}.{version.micro}", flush=True)
 
 
 def valid_request(payload):
