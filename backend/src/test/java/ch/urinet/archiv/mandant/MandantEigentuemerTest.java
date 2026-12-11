@@ -705,6 +705,7 @@ class MandantEigentuemerTest {
         UUID zuLoeschen = UUID.randomUUID();
         UUID zuLeeren = UUID.randomUUID();
         UUID neu = UUID.randomUUID();
+        UUID ohneZeit = UUID.randomUUID();
         try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
              Statement befehl = eigentuemer.createStatement()) {
             for (UUID id : List.of(zuLoeschen, zuLeeren)) {
@@ -734,6 +735,19 @@ class MandantEigentuemerTest {
                     .isInstanceOf(SQLException.class)
                     .hasMessageContaining("archivierte Zeilen dürfen nicht gelöscht werden");
             assertThat(wert(befehl, "select count(*) from " + schema + ".dokument")).isEqualTo("3");
+            befehl.execute("insert into " + schema
+                    + ".dokument (id, quelle, erstellt_von, status) values ('" + ohneZeit
+                    + "', 'UPLOAD', 'probe', 'ARCHIVIERT')");
+            assertThatThrownBy(() -> befehl.execute("update " + schema + ".dokument set status = 'FEHLER' where id = '"
+                    + ohneZeit + "'"))
+                    .isInstanceOf(SQLException.class)
+                    .hasMessageContaining("Statuswechsel ohne Archivierungszeitpunkt nicht erlaubt");
+            assertThatThrownBy(() -> befehl.execute("delete from " + schema + ".dokument where id = '" + ohneZeit + "'"))
+                    .isInstanceOf(SQLException.class)
+                    .hasMessageContaining("archivierte Zeilen dürfen nicht gelöscht werden");
+            befehl.execute("update " + schema + ".dokument set archiviert = clock_timestamp() where id = '"
+                    + ohneZeit + "'");
+            befehl.execute("update " + schema + ".dokument set status = 'FEHLER' where id = '" + ohneZeit + "'");
         }
     }
 

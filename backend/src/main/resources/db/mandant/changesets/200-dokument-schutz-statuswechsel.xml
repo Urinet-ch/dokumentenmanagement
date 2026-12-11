@@ -35,13 +35,18 @@
                     raise exception 'dokument: Archivierungszeitpunkt darf nicht geändert werden'
                         using errcode = 'insufficient_privilege';
                 end if;
+                if old.status = 'ARCHIVIERT' and new.status &lt;&gt; 'ARCHIVIERT'
+                        and old.archiviert is null then
+                    raise exception 'dokument: Statuswechsel ohne Archivierungszeitpunkt nicht erlaubt'
+                        using errcode = 'insufficient_privilege';
+                end if;
                 return new;
             end
             $$
         </sql>
         <sql>
             create trigger dokument_archiviert_zeit_schuetzen
-                before update of archiviert on dokument
+                before update of archiviert, status on dokument
                 for each row execute function dokument_archiviert_zeit_schuetzen();
         </sql>
         <rollback>
