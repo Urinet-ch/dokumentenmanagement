@@ -36,7 +36,7 @@ konfiguration und gehören nicht in dieses Repo oder den Abnahmebericht.
 | Profil | Zielordner | Einstellungen |
 | --- | --- | --- |
 | «Archiv Stapel» | `/stapel` | Duplex, lange Kante, Farbe, 300 dpi, mehrseitiges PDF |
-| «Archiv Einzeln» | `/einzeln` | Einzeldokument |
+| «Archiv Einzeln» | `/einzeln` | Einzeldokument, einseitig, Farbe, 300 dpi |
 | «Archiv Glas» | `/glas` | Vorlagenglas, einseitig |
 
 Beim Gerät ausserdem «Hintergrundfarbe entfernen» ausschalten und den
@@ -83,28 +83,16 @@ chmod 600 ~/.config/urinet-archiv/token
 ```
 
 Im Repository-Hauptverzeichnis den folgenden Python-Aufruf ausführen. Die
-beiden Platzhalter im Skript durch die Werte der Testumgebung ersetzen. Das
-Skript schreibt das Protokoll nur in den lokalen Ausgabeordner und gibt das
-Token nicht aus:
+Platzhalter durch die Werte der Testumgebung ersetzen. Das Werkzeug liest das
+Token aus `~/.config/urinet-archiv/token`, prüft dessen Dateirechte und folgt
+keinen Weiterleitungen. Es speichert das Protokoll nur in
+`~/urinet-archiv-probelauf/stapelprotokoll.json` ausserhalb des Repositorys;
+die Datei darf noch nicht existieren:
 
 ```sh
-python3 - <<'PY'
-from pathlib import Path
-from urllib.request import Request
-
-from tools.archiv_client import _OEFFNER, _adresse, token_lesen
-
-api_basis_url = "<API-BASIS-URL>"
-stapel_id = "<STAPEL-ID>"
-ziel = Path.home() / "urinet-archiv-probelauf" / "stapelprotokoll.json"
-request = Request(
-    _adresse(api_basis_url) + f"/api/v1/stapel/{stapel_id}",
-    headers={"Authorization": f"Bearer {token_lesen()}"},
-)
-with _OEFFNER.open(request, timeout=120) as antwort:
-    ziel.write_bytes(antwort.read())
-print(f"Stapelprotokoll gespeichert: {ziel}")
-PY
+~/urinet-archiv-probelauf-venv/bin/python -m tools.probelauf.stapelprotokoll_exportieren \
+  --basis-url "<API-BASIS-URL>" \
+  --stapel-id "<STAPEL-ID>"
 ```
 
 Das Vergleichswerkzeug gegen die vom Generator erzeugte Erwartung ausführen:
