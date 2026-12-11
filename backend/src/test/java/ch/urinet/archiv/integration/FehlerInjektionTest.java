@@ -319,6 +319,285 @@ class FehlerInjektionTest {
     }
 
     @Test
+    void multipartGrenzeGiltNachPfadVorDerAnmeldungFuerContentLengthUndChunked() throws Exception {
+        long grenze = ConfigProvider.getConfig().getValue("archiv.http.max-anfrage", MemorySize.class)
+                .asLongValue();
+        String token = Testanmeldung.token("inhaber-urinet");
+        byte[] koerper = multipartDatei(Math.toIntExact(grenze + 1));
+
+        for (String anmeldung : List.of("", token)) {
+            assert413Problem(multipartContentLengthAnfrage(anmeldung, "/api/v1/kontakte", koerper.length), anmeldung);
+        }
+        assert413Problem(chunkedAnfrage("/api/v1/kontakte",
+                "multipart/form-data; boundary=grenztest", token, koerper), token);
+    }
+
+    @Test
+    void anonymeChunkedAnfragenAntwortenOhneVollstaendigenKoerper() throws Exception {
+        for (String pfad : List.of("/api/v1/kontakte", "/api/v1/dokumente",
+                "/api/v1/chat/gespraeche", "/public/v1/erfassung/dokumente")) {
+            try (Socket socket = new Socket("127.0.0.1", RestAssured.port)) {
+                socket.setSoTimeout(5_000);
+                var aus = socket.getOutputStream();
+                aus.write(("POST " + pfad + " HTTP/1.1\r\nHost: localhost\r\n"
+                        + "Content-Type: multipart/form-data; boundary=grenztest\r\n"
+                        + "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                        + "5\r\nprobe\r\n").getBytes(StandardCharsets.US_ASCII));
+                aus.flush();
+                BufferedReader leser = new BufferedReader(new InputStreamReader(socket.getInputStream(),
+                        StandardCharsets.UTF_8));
+                assertThat(leser.readLine()).as(pfad).contains(" 401 ");
+                String zeile;
+                boolean problem = false;
+                while ((zeile = leser.readLine()) != null && !zeile.isEmpty()) {
+                    if (zeile.toLowerCase(java.util.Locale.ROOT).startsWith("content-type: application/problem+json")) {
+                        problem = true;
+                    }
+                }
+                assertThat(problem).as(pfad).isTrue();
+            }
+        }
+    }
+
+    @Test
+    void uebergrosseChunkedJsonAnfrageLegtKeinenKontaktAn() throws Exception {
+        long grenze = ConfigProvider.getConfig().getValue("archiv.http.max-anfrage", MemorySize.class)
+                .asLongValue();
+        String name = "Grenzpruefung " + UUID.randomUUID();
+        String json = "{\"typ\":\"ORGANISATION\",\"name\":\"" + name + "\"}";
+        byte[] koerper = (json + " ".repeat(Math.toIntExact(grenze + 1 - json.length())))
+                .getBytes(StandardCharsets.UTF_8);
+        String token = Testanmeldung.token("inhaber-urinet");
+
+        try {
+            String antwort = chunkedAnfrage("/api/v1/kontakte", "application/json", token, koerper);
+            assert413Problem(antwort, token);
+            assertThat(kontaktAnzahl(name)).isZero();
+        } finally {
+            try (Connection c = datenbank.getConnection();
+                 PreparedStatement s = c.prepareStatement(
+                         "delete from " + new MandantCode("urinet").schema() + ".kontakt where name = ?")) {
+                s.setString(1, name);
+                s.executeUpdate();
+            }
+        }
+    }
+
+    @Test
+    void angemeldeteChunkedJsonAnfrageInnerhalbDerGrenzeWirdVerarbeitet() throws Exception {
+        String name = "Grenzpruefung " + UUID.randomUUID();
+        String json = "{\"typ\":\"ORGANISATION\",\"name\":\"" + name + "\"}";
+        String token = Testanmeldung.token("inhaber-urinet");
+        try {
+            String antwort = chunkedAnfrage("/api/v1/kontakte", "application/json", token,
+                    json.getBytes(StandardCharsets.UTF_8));
+            assertThat(antwort).contains(" 201 ");
+            assertThat(kontaktAnzahl(name)).isEqualTo(1);
+        } finally {
+            try (Connection c = datenbank.getConnection();
+                 PreparedStatement s = c.prepareStatement(
+                         "delete from " + new MandantCode("urinet").schema() + ".kontakt where name = ?")) {
+                s.setString(1, name);
+                s.executeUpdate();
+            }
+        }
+    }
+
+    @Test
+    void chunkedUploadVerwendetDieBestehendeAnfragegrenzeUndSchreibtKeinDokument() throws Exception {
+        long grenze = ConfigProvider.getConfig().getValue("archiv.upload.max-anfrage", MemorySize.class)
+                .asLongValue();
+        String dateiname = "beispiel-" + UUID.randomUUID() + ".pdf";
+        String token = Testanmeldung.token("inhaber-urinet");
+
+        for (String anmeldung : List.of("", token)) {
+            String contentLengthAntwort = multipartContentLengthAnfrage(
+                    anmeldung, "/api/v1/dokumente", grenze + 1);
+            assert413Problem(contentLengthAntwort, anmeldung);
+        }
+
+        String antwort = chunkedUploadAnfrage(token, grenze + 1, dateiname);
+
+        assert413Problem(antwort, token);
+        assertThat(dokumentAnzahl(dateiname)).isZero();
+    }
+
+    private static byte[] multipartDatei(int groesse) throws IOException {
+        byte[] anfang = ("--grenztest\r\nContent-Disposition: form-data; name=\"datei\"; "
+                + "filename=\"beispiel.pdf\"\r\nContent-Type: application/pdf\r\n\r\n")
+                .getBytes(StandardCharsets.US_ASCII);
+        byte[] ende = "\r\n--grenztest--\r\n".getBytes(StandardCharsets.US_ASCII);
+        ByteArrayOutputStream koerper = new ByteArrayOutputStream(groesse + anfang.length + ende.length);
+        koerper.write(anfang);
+        koerper.write("x".repeat(groesse).getBytes(StandardCharsets.US_ASCII));
+        koerper.write(ende);
+        return koerper.toByteArray();
+    }
+
+    private static String multipartContentLengthAnfrage(String anmeldung, String pfad, long koerperLaenge)
+            throws IOException {
+        byte[] anfang = ("--grenztest\r\nContent-Disposition: form-data; name=\"datei\"; "
+                + "filename=\"beispiel.pdf\"\r\nContent-Type: application/pdf\r\n\r\n")
+                .getBytes(StandardCharsets.US_ASCII);
+        byte[] ende = "\r\n--grenztest--\r\n".getBytes(StandardCharsets.US_ASCII);
+        byte[] block = "x".repeat(8192).getBytes(StandardCharsets.US_ASCII);
+        long dateiLaenge = koerperLaenge - anfang.length - ende.length;
+        if (dateiLaenge < 0) {
+            throw new IllegalArgumentException("Multipart-Körpergrenze zu klein");
+        }
+        try (Socket socket = new Socket("127.0.0.1", RestAssured.port)) {
+            socket.setSoTimeout(60_000);
+            var aus = socket.getOutputStream();
+            String kopf = "POST " + pfad + " HTTP/1.1\r\nHost: localhost\r\n"
+                    + (anmeldung.isBlank() ? "" : "Authorization: Bearer " + anmeldung + "\r\n")
+                    + "Content-Type: multipart/form-data; boundary=grenztest\r\n"
+                    + "Content-Length: " + koerperLaenge + "\r\nExpect: 100-continue\r\n"
+                    + "Connection: close\r\n\r\n";
+            aus.write(kopf.getBytes(StandardCharsets.US_ASCII));
+            aus.flush();
+            BufferedReader leser = new BufferedReader(new InputStreamReader(socket.getInputStream(),
+                    StandardCharsets.UTF_8));
+            String status = leser.readLine();
+            if (status != null && status.contains(" 100 ")) {
+                String zeile;
+                while ((zeile = leser.readLine()) != null && !zeile.isEmpty()) {
+                    // Kopfzeilen der Zwischenantwort
+                }
+                aus.write(anfang);
+                while (dateiLaenge > 0) {
+                    int laenge = (int) Math.min(dateiLaenge, block.length);
+                    aus.write(block, 0, laenge);
+                    dateiLaenge -= laenge;
+                }
+                aus.write(ende);
+                aus.flush();
+                status = leser.readLine();
+            }
+            return httpAntwort(leser, status);
+        }
+    }
+
+    private static String chunkedAnfrage(String pfad, String inhaltstyp, String anmeldung, byte[] koerper)
+            throws IOException {
+        try (Socket socket = new Socket("127.0.0.1", RestAssured.port)) {
+            socket.setSoTimeout(30_000);
+            var aus = socket.getOutputStream();
+            String kopf = "POST " + pfad + " HTTP/1.1\r\nHost: localhost\r\n"
+                    + (anmeldung.isBlank() ? "" : "Authorization: Bearer " + anmeldung + "\r\n")
+                    + "Content-Type: " + inhaltstyp + "\r\nTransfer-Encoding: chunked\r\n"
+                    + "Connection: close\r\n\r\n";
+            aus.write(kopf.getBytes(StandardCharsets.US_ASCII));
+            for (int offset = 0; offset < koerper.length; offset += 8192) {
+                int laenge = Math.min(8192, koerper.length - offset);
+                aus.write((Integer.toHexString(laenge) + "\r\n").getBytes(StandardCharsets.US_ASCII));
+                aus.write(koerper, offset, laenge);
+                aus.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+            }
+            aus.write("0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+            aus.flush();
+            return httpAntwort(socket);
+        }
+    }
+
+    private static String chunkedUploadAnfrage(String anmeldung, long groesse, String dateiname) throws IOException {
+        byte[] anfang = ("--grenztest\r\nContent-Disposition: form-data; name=\"dateien\"; filename=\""
+                + dateiname + "\"\r\nContent-Type: application/pdf\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+        byte[] ende = "\r\n--grenztest--\r\n".getBytes(StandardCharsets.US_ASCII);
+        byte[] block = "x".repeat(8192).getBytes(StandardCharsets.US_ASCII);
+        long uebrig = groesse - anfang.length - ende.length;
+        if (uebrig < 0) {
+            throw new IllegalArgumentException("Multipart-Körpergrenze zu klein");
+        }
+        try (Socket socket = new Socket("127.0.0.1", RestAssured.port)) {
+            socket.setSoTimeout(60_000);
+            var aus = socket.getOutputStream();
+            String kopf = "POST /api/v1/dokumente HTTP/1.1\r\nHost: localhost\r\n"
+                    + "Authorization: Bearer " + anmeldung + "\r\n"
+                    + "Content-Type: multipart/form-data; boundary=grenztest\r\n"
+                    + "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+            aus.write(kopf.getBytes(StandardCharsets.US_ASCII));
+            IOException schreibfehler = null;
+            try {
+                ueberschreiben(aus, anfang);
+                while (uebrig > 0) {
+                    int laenge = (int) Math.min(uebrig, block.length);
+                    aus.write((Integer.toHexString(laenge) + "\r\n").getBytes(StandardCharsets.US_ASCII));
+                    aus.write(block, 0, laenge);
+                    aus.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+                    uebrig -= laenge;
+                }
+                ueberschreiben(aus, ende);
+                aus.write("0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                aus.flush();
+            } catch (IOException e) {
+                schreibfehler = e;
+            }
+            String antwort = httpAntwort(socket);
+            if (schreibfehler != null && !antwort.contains(" 413 ")) {
+                throw schreibfehler;
+            }
+            return antwort;
+        }
+    }
+
+    private static void ueberschreiben(java.io.OutputStream aus, byte[] inhalt) throws IOException {
+        aus.write((Integer.toHexString(inhalt.length) + "\r\n").getBytes(StandardCharsets.US_ASCII));
+        aus.write(inhalt);
+        aus.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private static String httpAntwort(Socket socket) throws IOException {
+        BufferedReader leser = new BufferedReader(new InputStreamReader(socket.getInputStream(),
+                StandardCharsets.UTF_8));
+        return httpAntwort(leser, leser.readLine());
+    }
+
+    private static String httpAntwort(BufferedReader leser, String status) throws IOException {
+        StringBuilder antwort = new StringBuilder(status == null ? "" : status).append('\n');
+        String zeile;
+        while ((zeile = leser.readLine()) != null && !zeile.isEmpty()) {
+            antwort.append(zeile).append('\n');
+        }
+        while ((zeile = leser.readLine()) != null) {
+            antwort.append(zeile).append('\n');
+        }
+        return antwort.toString();
+    }
+
+    private int kontaktAnzahl(String name) throws Exception {
+        try (Connection c = datenbank.getConnection();
+             PreparedStatement s = c.prepareStatement(
+                     "select count(*) from " + new MandantCode("urinet").schema() + ".kontakt where name = ?")) {
+            s.setString(1, name);
+            try (var ergebnis = s.executeQuery()) {
+                ergebnis.next();
+                return ergebnis.getInt(1);
+            }
+        }
+    }
+
+    private int dokumentAnzahl(String dateiname) throws Exception {
+        try (Connection c = datenbank.getConnection();
+             PreparedStatement s = c.prepareStatement(
+                     "select count(*) from " + new MandantCode("urinet").schema()
+                             + ".dokument where dateiname = ?")) {
+            s.setString(1, dateiname);
+            try (var ergebnis = s.executeQuery()) {
+                ergebnis.next();
+                return ergebnis.getInt(1);
+            }
+        }
+    }
+
+    private static void assert413Problem(String antwort, String anmeldung) {
+        assertThat(antwort).contains(" 413 ", "application/problem+json",
+                "\"fehlercode\":\"DATEI_ZU_GROSS\"");
+        if (!anmeldung.isBlank()) {
+            assertThat(antwort).doesNotContain(anmeldung);
+        }
+    }
+
+    @Test
     void uebergrosseChunkedAnfrageLiefertProblemDetail() throws Exception {
         long grenze = ConfigProvider.getConfig().getValue("archiv.http.max-anfrage", MemorySize.class)
                 .asLongValue();

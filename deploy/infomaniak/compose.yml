@@ -202,6 +202,9 @@ services:
       traefik.http.middlewares.archiv-drossel.ratelimit.average: "10"
       traefik.http.middlewares.archiv-drossel.ratelimit.period: 1s
       traefik.http.middlewares.archiv-drossel.ratelimit.burst: "50"
+      # Gesamtes API-Kontingent je Host und Traefik-Instanz, unabhängig von der Quell-IP:
+      # acht parallele Anfragen begrenzen den Speicherbedarf und lassen mehrere gleichzeitige Clients zu.
+      traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.amount: "8"
       traefik.http.middlewares.archiv-drossel-health.ratelimit.average: "2"
       traefik.http.middlewares.archiv-drossel-health.ratelimit.period: 1s
       traefik.http.middlewares.archiv-drossel-health.ratelimit.burst: "10"
@@ -248,7 +251,7 @@ services:
       traefik.http.routers.archiv-api.entrypoints: websecure
       traefik.http.routers.archiv-api.tls.certresolver: le
       traefik.http.routers.archiv-api.service: archiv
-      traefik.http.routers.archiv-api.middlewares: archiv-sts,archiv-drossel
+      traefik.http.routers.archiv-api.middlewares: archiv-sts,archiv-drossel,archiv-api-gleichzeitig
       # PWA: alles ausser /api/, /q/ und /public/ (Readiness und Kennzahlen bleiben intern, Req 16.4)
       traefik.http.routers.archiv.rule: Host(`archiv.apps.urinet.ch`) && !PathPrefix(`/api/`) && !PathPrefix(`/q/`) && !PathPrefix(`/public/`)
       traefik.http.routers.archiv.entrypoints: websecure
