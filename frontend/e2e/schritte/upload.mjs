@@ -51,6 +51,13 @@ async function uploadsWeiterleiten(welt) {
   if (welt.weiterleitung) {
     return;
   }
+  welt.apiAntworten = [];
+  welt.seite.on('response', (antwort) => {
+    const pfad = new URL(antwort.url()).pathname;
+    if (pfad.startsWith('/api/')) {
+      welt.apiAntworten.push({ pfad, status: antwort.status() });
+    }
+  });
   await welt.seite.addInitScript(formularMitschreiben);
   await welt.seite.evaluate(formularMitschreiben);
   await weiterleiten(welt, {
@@ -274,6 +281,7 @@ Then(/^sehe ich den Upload-Fortschritt für «(.+)» als «(.+)»$/, async funct
       tokenErneuerungen: this.keycloak?.erneuerungen,
       tokenAnzahl: this.keycloak?.tokens.length,
       apiPfade: this.apiAnfragen?.map((url) => new URL(url).pathname),
+      apiAntworten: this.apiAntworten,
     };
     const abfragen = this.weiterleitung.anfragen
       .filter(
