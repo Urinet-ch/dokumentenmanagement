@@ -20,13 +20,17 @@ describe('DokumentGrossansicht (Req 8.13)', () => {
     port.vorschau.mockReset().mockReturnValue(of(new Blob(['bild'])));
     port.adresse.mockReset().mockReturnValue(of(adresse));
     freigeben = vi.fn();
-    Object.assign(URL, {
-      createObjectURL: vi
-        .fn()
-        .mockReturnValueOnce('blob:seite1')
-        .mockReturnValueOnce('blob:seite2'),
-      revokeObjectURL: freigeben,
-    });
+    const OriginalURL = URL;
+    vi.stubGlobal(
+      'URL',
+      Object.assign(class extends OriginalURL {}, {
+        createObjectURL: vi
+          .fn()
+          .mockReturnValueOnce('blob:seite1')
+          .mockReturnValueOnce('blob:seite2'),
+        revokeObjectURL: freigeben,
+      }),
+    );
     TestBed.configureTestingModule({
       imports: [DokumentGrossansicht],
       providers: [
@@ -38,7 +42,10 @@ describe('DokumentGrossansicht (Req 8.13)', () => {
     });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it('lädt jede gewählte Seite geschützt, vergrössert sie und gibt Bilder frei', async () => {
     const fixture = TestBed.createComponent(DokumentGrossansicht);
