@@ -1,6 +1,6 @@
 # Wechsel von Stufe A auf Stufe B
 
-Drehbuch für den geplanten Wechsel am 29./30.12.2026 (Spec 01, Aufgabe 31.7). Stufe B ist der Produktivbetrieb auf
+Drehbuch für den geplanten Wechsel am 17.12.2026 (Entscheid Fabian 11.12.2026, Spec 01, Aufgabe 31.7). Stufe B ist der Produktivbetrieb auf
 derselben VPS, nicht eine zweite Maschine (Entscheid Fabian vom 28.11.2026, Variante B). Dieses Dokument ist eine
 Arbeitsanleitung, kein Betriebsnachweis und keine Freigabe für echte Belege. Betriebsnachweise gehören in die
 [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md), ausserhalb des Repos. Keine Betriebswerte,
@@ -8,12 +8,14 @@ Geheimnisse, Beleginhalte oder personenbezogenen Angaben hier eintragen.
 
 ## Stand und harte Voraussetzungen
 
-**Stand der Quellen am 10.12.2026 – nicht auf der VPS oder im Infra-Repo verifiziert.** In `tasks.md` sind 31.2–31.7
+**Stand der Quellen am 11.12.2026 – nicht auf der VPS oder im Infra-Repo verifiziert.** In `tasks.md` sind 31.2–31.7
 offen; 31.3–31.6 sind ausdrückliche Voraussetzungen für 31.7. PR #757 ist ein Draft und noch nicht gemergt. Sein
-Diff schlägt Stufe B, den produktiven Bucket-Präfix ohne Höchstfristen, neue Daten-/Arbeits-Volumes und
+Diff schlägt Stufe B, den produktiven Bucket-Präfix ohne Höchstfristen, neue Daten-/Arbeits- und OCR-Volumes und
 `ARCHIV_RESTORE_QUELLSTUFE: B` für die spätere B-Probe vor. Das ist ein Vorschlag, kein ausgerollter Stand.
 Die Haupt-Compose-Datei auf `main` beschreibt weiterhin Stufe A. #757 wird hier weder geändert noch als freigegeben
-behandelt.
+behandelt. Das Budget beträgt nach Fabians Entscheid vom 11.12.2026 2400 MiB / 1.7 CPU. Der Deploy-Workflow auf
+`main` enthält bereits Werkzeug-Image und Budget; vor dem Deploy müssen Fabian und Infra die tatsächliche
+Policy, Image-Übergabe und Netzkonfiguration des Werkzeug-Dienstes sowie den Deploy-Stand nachweislich prüfen.
 
 Zusätzlich besteht ein Status-Widerspruch, der vor dem Probe-Gate geklärt werden muss: Die Beschreibung von #757
 sagt, der Restore-Dienst fehle und werde in #781 ergänzt; auf `main` ist Aufgabe 31.13 jedoch abgehakt und
@@ -131,6 +133,12 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
    Probe-Schlüssel nicht anfassen. Produktive Datenbanken und Test-/Probe-Buckets mit anderem Zweck ebenfalls
    nicht anfassen.
 
+   Der Leerstart nutzt neue, vorab auf Abwesenheit und eindeutige Zuordnung geprüfte Volumes `archiv_daten_b`,
+   `archiv_arbeit_b` und `archiv_ocr_arbeit_b`; das Datenbank-Volume enthält Archiv- und Keycloak-Datenbank.
+   Das bestehende Volume `archiv_eingang` bleibt bestehen und muss bei gestoppten Diensten vollständig geprüft
+   und ausschliesslich von identifizierten Testdaten geleert werden. Alte Volumes erst nach Zielabgleich und
+   Freigabe gezielt entfernen. Unklare oder produktive Daten nicht löschen.
+
    **Erwartet:** nur die bestätigten Stufe-A-Testdaten sind verworfen; Zugangsdaten und Daten-/Manifest-Schlüssel
    bestehen weiter; Datenbanken sind leer; Eingang und neue Volumes sind leer. **Abbruch:** S3 verweigert Löschen,
    Auflistung ist unvollständig, Sperre aktiv, ein Ziel nicht eindeutig identifiziert oder eine nichtsynthetische
@@ -167,6 +175,11 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
     einrichten und Mandant `urinet` im Wegwerf-Container anlegen; den freigegebenen Ablauf aus 31.2 verwenden.
     Anmeldungen, Mandantenzuordnung und Rollen prüfen; keine Testkonten oder Testschlüssel übernehmen. Netz- und
     Portprüfung nach 16.28 sowie Geheimniszuordnung nach 16.29 dokumentieren.
+
+    Vor Anlage produktiver Benutzer und Schlüssel den leeren Realm und die Datenbanken gegen das vollständige
+    Inventar prüfen, einschliesslich gesperrter und nicht zuordenbarer Benutzer sowie widerrufener und
+    abgelaufener Schlüssel. Dienstkonten und notwendige Standardrollen nicht mit Testkonten verwechseln.
+    Bei fehlender Berechtigung, unvollständiger Prüfung oder einem nicht zuordenbaren Eintrag abbrechen.
 
     `tools/wechsel_pruefen.py` mit dem freigegebenen produktiven Sollbestand ausführen und zusätzlich Inventar,
     Rollen, Berechtigungszuweisungen, Buckets und Schlüssel gegen die Vorher-Aufstellung prüfen. Auch widerrufene

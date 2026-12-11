@@ -27,7 +27,7 @@ def modell():
         return {
             "image": "example.invalid/test@sha256:" + "a" * 64,
             "healthcheck": {"test": ["CMD", "true"], "interval": "1s", "timeout": "1s", "retries": 1},
-            "mem_limit": "64m", "cpus": "0.5",
+            "mem_limit": "64m", "cpus": "0.1",
             "networks": {"intern": {}, **({"web-archiv": {}} if web else {})},
             "labels": {"traefik.docker.network": "web-archiv"} if web else {},
             "environment": {},
@@ -37,6 +37,7 @@ def modell():
     )
     werkzeuge["image"] = "archiv:werkzeuge-current"
     werkzeuge["networks"] = {"werkzeuge": {}}
+    api["networks"]["werkzeuge"] = {}
     api["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "198.51.100.0/28"
     sftp["image"] = "archiv:sftp-current"
     sftp["networks"] = {"intern": {}, "web-archiv": {}}
@@ -86,7 +87,7 @@ def probemodell():
             "kc": {"networks": {"intern": {}}},
             "restore": {
                 "networks": {"intern": {}, "ausgang": {}},
-                "environment": {"ARCHIV_RESTORE_QUELLSTUFE": "A"},
+                "environment": {"ARCHIV_RESTORE_QUELLSTUFE": "B"},
                 "secrets": [
                     {"source": "archiv_db_app"},
                     {"source": "archiv_api_token_pepper"},
@@ -103,6 +104,46 @@ class ComposePruefungTest(unittest.TestCase):
     def test_synthetische_vorlage_ohne_befund(self):
         self.assertEqual([], pruefung.pruefe_compose(modell()))
 
+    def test_tatsaechliche_netzwerk_namen(self):
+        daten = modell()
+        daten["networks"]["web-archiv"]["name"] = "web-archiv"
+        self.assertEqual([], pruefung.pruefe_compose(daten))
+        daten["networks"]["web-archiv"]["name"] = "web"
+        codes = {b["code"] for b in pruefung.pruefe_compose(daten)}
+        self.assertTrue({"NETZ_WEB", "NETZ_GETEILT"} <= codes)
+        daten["networks"]["web-archiv"]["name"] = "anderes-netz"
+        self.assertIn("NETZ_WEB", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten["networks"]["web-archiv"]["name"] = "web-archiv"
+        daten["networks"]["intern"]["name"] = "web"
+        self.assertIn("NETZ_GETEILT", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten["networks"]["web-archiv"]["external"] = False
+        self.assertIn("NETZ_WEB", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_internes_netz_bleibt_isoliert_und_eigenstaendig(self):
+        daten = modell()
+        daten["networks"]["extern"] = {"external": True, "name": "anderes-externes-netz"}
+        daten["networks"]["intern"]["name"] = "eigenes-internes-netz"
+        self.assertIn("NETZ_WEB", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        for name in ("web", "web-archiv", "anderes-externes-netz"):
+            with self.subTest(name=name):
+                daten["networks"]["intern"]["name"] = name
+                self.assertIn("NETZ_INTERN", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten["networks"]["intern"] = {"internal": False}
+        self.assertIn("NETZ_INTERN", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten["networks"]["intern"] = {}
+        self.assertIn("NETZ_INTERN", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_werkzeugnetz_bleibt_eigenstaendig_und_intern(self):
+        for netz in ({"internal": False}, {"internal": True, "name": "intern"},
+                     {"internal": True, "name": "web-archiv"}):
+            with self.subTest(netz=netz):
+                daten = modell()
+                daten["networks"]["werkzeuge"] = netz
+                self.assertIn("NETZ_WERKZEUGE", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten = modell()
+        del daten["services"]["werkzeuge"]
+        self.assertIn("DIENST_FEHLT", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
     def test_migrationsdienst_verwendet_app_image_ohne_healthcheck(self):
         daten = modell()
         migration = copy.deepcopy(daten["services"]["db"])
@@ -111,6 +152,8 @@ class ComposePruefungTest(unittest.TestCase):
         migration["networks"]["web-archiv"] = {}
         migration["secrets"] = ["archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"]
         daten["services"]["migration"] = migration
+        daten["services"]["api"]["depends_on"] = {
+            "migration": {"condition": "service_completed_successfully"}}
 
         self.assertEqual([], pruefung.pruefe_compose(daten))
         for secret in migration["secrets"]:
@@ -169,10 +212,18 @@ class ComposePruefungTest(unittest.TestCase):
             ("DIENST_NETZ", lambda d: d["services"]["db"].update(networks={"fremd": {}})),
             ("DIENST_NETZ", lambda d: d["services"]["werkzeuge"].update(networks={"intern": {}})),
             ("WEB_ZUGRIFF", lambda d: d["services"]["db"]["networks"].update({"web-archiv": {}})),
+            ("WEB_ZUGRIFF", lambda d: d["services"]["kc"].update(networks={"intern": {}})),
+            ("WEB_ZUGRIFF", lambda d: d["services"]["api"]["networks"].update(web={})),
+            ("TRAEFIK_NETZ", lambda d: d["services"]["kc"]["labels"].update({"traefik.docker.network": "web"})),
+            ("SECRET_ZUGRIFF", lambda d: d["services"]["kc"].update(secrets=[{"source": "archiv_manifest_key"}])),
+            ("SECRET_ZUGRIFF", lambda d: d["services"]["db"].update(
+                secrets=[{"source": "archiv_db_postgres", "target": "fremd"}])),
+            ("SECRET_VOLUME", lambda d: d["services"]["db"].update(volumes=["./datei:/run/secrets/fremd:ro"])),
             ("NETZ_WEB", lambda d: d["networks"].update(web={"external": True, "name": "web"})),
             ("NETZ_TRAEFIK", lambda d: d["services"]["kc"]["labels"].update(
                 {"traefik.docker.network": "web"})),
             ("PORTS", lambda d: d["services"]["db"].update(ports=["1234:1234"])),
+            ("ENV_FILE", lambda d: d["services"]["db"].update(env_file=["synthetisch.env"])),
             ("IMAGE_DIGEST", lambda d: d["services"]["kc"].update(image="example.invalid/test:latest")),
             ("PUBLIC_ROUTER", lambda d: d["services"]["api"]["labels"].pop(
                 "traefik.http.routers.archiv-public.middlewares")),
@@ -188,6 +239,38 @@ class ComposePruefungTest(unittest.TestCase):
                 daten = modell()
                 aendern(daten)
                 self.assertIn(code, {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_sftp_nutzt_nur_archivnetz_und_keine_hostports(self):
+        daten = modell()
+        self.assertEqual([], pruefung.pruefe_compose(daten))
+        daten["services"]["sftp"]["networks"]["web"] = {}
+        daten["services"]["sftp"]["ports"] = ["2222:22"]
+        codes = {b["code"] for b in pruefung.pruefe_compose(daten)}
+        self.assertTrue({"WEB_ZUGRIFF", "PORTS"} <= codes)
+
+    def test_budget_mit_sftp_und_separater_migration(self):
+        daten = modell()
+        for name, mem, cpu in (("api", "1024m", "0.2"), ("db", "256m", "0.3"),
+                               ("kc", "640m", "0.6"), ("sftp", "96m", "0.1"),
+                               ("werkzeuge", "384m", "0.5")):
+            daten["services"][name].update(mem_limit=mem, cpus=cpu)
+        migration = copy.deepcopy(daten["services"]["db"])
+        migration.update(mem_limit="1024m", cpus="0.2", image="archiv:current",
+                         secrets=["archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"])
+        migration["networks"]["web-archiv"] = {}
+        migration.pop("healthcheck")
+        daten["services"]["migration"] = migration
+        daten["services"]["api"]["depends_on"] = {
+            "migration": {"condition": "service_completed_successfully"}}
+        self.assertNotIn("BUDGET", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten["services"]["api"]["depends_on"]["migration"]["condition"] = "service_started"
+        codes = {b["code"] for b in pruefung.pruefe_compose(daten)}
+        self.assertTrue({"BUDGET", "MIGRATION_REIHENFOLGE"} <= codes)
+        daten["services"]["api"]["depends_on"]["migration"]["condition"] = "service_completed_successfully"
+        migration["mem_limit"] = "1025m"
+        self.assertIn("BUDGET", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        migration.update(mem_limit="1024m", cpus="0.21")
+        self.assertIn("BUDGET", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_sftp_getrenntes_netz_volume_und_nur_eigene_secrets(self):
         daten = modell()
@@ -436,8 +519,8 @@ class ComposePruefungTest(unittest.TestCase):
                 aendern(daten)
                 self.assertIn(code, {b["code"] for b in pruefung.pruefe_probe(daten)})
 
-    def test_probe_restore_quellstufe_ist_verpflichtend_und_stufe_a(self):
-        for umgebung in ({}, {"ARCHIV_RESTORE_QUELLSTUFE": "B"},
+    def test_probe_restore_quellstufe_ist_verpflichtend_und_stufe_b(self):
+        for umgebung in ({}, {"ARCHIV_RESTORE_QUELLSTUFE": "A"},
                          {"ARCHIV_RESTORE_QUELLSTUFE": "ungueltig"}):
             with self.subTest(umgebung=umgebung):
                 daten = probemodell()

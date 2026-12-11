@@ -1,11 +1,11 @@
 # UriNet Archiv auf der Infomaniak-VPS (Aufgabe 1.9; design.md «Betrieb auf der VPS», «Stufen der Plattform»).
-# Stufe A: API, PWA und Worker in einem Container (archiv.rolle=api,worker). Deploy nur über
+# Stufe B: API, PWA und Worker in einem Container (archiv.rolle=api,worker). Deploy erst beim Wechsel über
 # .github/workflows/infomaniak-deploy.yml; das Bundle bringt archiv:<sha>, archiv:db-<version> und archiv:kc-<version>
 # mit, deploy-app.sh setzt daraus archiv:current, archiv:db-current und archiv:kc-current.
 # Secrets nur als Dateien unter /run/secrets (tech.md Regel 7), je Dienst nur die eigenen. Der einmalige Migrationslauf
 # nutzt das API-Limit; der Betriebsweg muss den bisherigen API-Container vor der Migration anhalten, danach warten neue
 # API/Worker auf den erfolgreichen Abschluss.
-# Speicherbudget Stufe A: höchstens 2400 MiB und 1.7 CPU (Entscheid Fabian 11.12.2026: Reserve für die API; zuvor 2144 MiB).
+# Speicherbudget Stufe B: höchstens 2400 MiB und 1.7 CPU (Entscheid Fabian 11.12.2026: Reserve für die API; zuvor 2144 MiB).
 # API und Migration 1024m / 0.2 CPU, Werkzeugdienst 384m / 0.5 CPU, db 256m / 0.3 CPU,
 # kc 640m / 0.6 CPU, sftp 96m / 0.1 CPU; API und Migration laufen nicht gleichzeitig.
 # Geändert 11.12.2026 (Messung 31.3: API unter OCR-Last bei 640m wegen Speichermangel beendet): API 640m auf 768m,
@@ -48,10 +48,8 @@ services:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
       ARCHIV_ROLLE: migration
       ARCHIV_TSA_DIENSTE: sgpki,freetsa
-      ARCHIV_STUFE: A
-      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-a-
-      ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
-      ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D
+      ARCHIV_STUFE: B
+      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-
       JAVA_OPTS_APPEND: >-
         -Djava.util.logging.manager=org.jboss.logmanager.LogManager
         -Xmx384m -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=32m
@@ -94,7 +92,7 @@ services:
         target: /srv/eingang
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    # Stufe-A-Budget: API 1024m / 0.2 CPU und Werkzeugdienst 384m / 0.5 CPU.
+    # Stufe-B-Budget: API 1024m / 0.2 CPU und Werkzeugdienst 384m / 0.5 CPU.
     # Die JVM-Höchstwerte für Heap, Metaspace und Codecache liegen bei zusammen 608 MiB.
     mem_limit: 1024m
     cpus: 0.2
@@ -108,14 +106,9 @@ services:
       # und KI-Vorschlag (Rendern, Swiss QR Code) nicht gleichzeitig Heap belegen
       ARCHIV_WORKER_PARALLEL: "1"
       MALLOC_ARENA_MAX: "2"
-      # Stufe A (Req 6.11, entschieden von Fabian am 09.11.2026): ohne archiv.stufe gilt B, und der Start bricht mit dem
-      # Präfix der Stufe A ab. Sperren unter archiv/ und manifest/ höchstens 1 Tag, damit die Test-Buckets beim Wechsel
-      # auf Stufe B (Aufgabe 5.11) ohne Bypass-Header löschbar sind; manifest/ bleibt COMPLIANCE. DeployStufeTest prüft
-      # diese Werte in der CI gegen die Startprüfung.
-      ARCHIV_STUFE: A
-      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-a-
-      ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
-      ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D
+      # Produktive Sperren ohne Höchstfrist; manifest/ bleibt COMPLIANCE (Req 6.11, 15.4).
+      ARCHIV_STUFE: B
+      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-
       # Interner Admin-Zugang (Spec 06, 19.3); das Dienstkonto-Secret wird nur als Datei eingehängt.
       ARCHIV_KEYCLOAK_ADMIN_URL: http://kc:8080
       # Zeitstempeldienste des Manifests (Req 15.3, 15.11; 4.9-E1): zuerst der Hauptdienst (TSA der Swiss Government
@@ -474,12 +467,12 @@ networks:
 
 volumes:
   daten:
-    name: archiv_daten
+    name: archiv_daten_b
   # Arbeitsverzeichnis der API (flüchtig): Docker übernimmt beim ersten Anlegen Besitzer 10001 aus dem Image
   arbeit:
-    name: archiv_arbeit
+    name: archiv_arbeit_b
   ocr_arbeit:
-    name: archiv_ocr_arbeit
+    name: archiv_ocr_arbeit_b
   # Scan-Eingang (flüchtig): Dateien dort sind noch nicht vom Worker übernommen und werden nicht gesichert.
   eingang:
     name: archiv_eingang

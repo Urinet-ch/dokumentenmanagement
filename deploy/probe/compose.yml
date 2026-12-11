@@ -14,7 +14,7 @@ services:
       - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    # Probe-Anteil 2048 MiB; CPU-Budget pro Startphase entspricht dem API-Anteil der Stufe A.
+    # Probe-Anteil 2048 MiB; CPU-Budget pro Startphase entspricht dem API-Anteil der Stufe B.
     # Vorher 320m bei Xmx64m (höchste Stichprobe 241.2 MiB).
     mem_limit: 384m
     cpus: 0.05
@@ -105,7 +105,7 @@ services:
       QUARKUS_S3_AWS_REGION: ${ARCHIV_PROBE_S3_REGION:-}
       ARCHIV_ROLLE: kommando
       ARCHIV_STUFE: P
-      ARCHIV_RESTORE_QUELLSTUFE: A
+      ARCHIV_RESTORE_QUELLSTUFE: B
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
       ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
       ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D
