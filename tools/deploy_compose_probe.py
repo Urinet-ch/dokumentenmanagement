@@ -165,15 +165,14 @@ def yaml_override(temp, project, db_image, migration_image, api_image, *, migrat
         "  web-archiv: !reset {}",
         "volumes:",
     ]
+    index = lines.index("  web-archiv: !reset {}")
+    lines[index:index] = ["  werkzeuge:", f"    name: {project}-werkzeuge", "    internal: true"]
     if werkzeuge_image:
         index = lines.index("networks:")
         lines[index:index] = ["  werkzeuge:", f"    image: {werkzeuge_image}"]
-        index = lines.index("  web-archiv: !reset {}")
-        lines[index:index] = ["  werkzeuge:", f"    name: {project}-werkzeuge", "    internal: true"]
     for name in ("daten", "arbeit", "eingang"):
         lines.extend((f"  {name}:", f"    name: {project}-{name}"))
-    if werkzeuge_image:
-        lines.extend(("  ocr_arbeit:", f"    name: {project}-ocr-arbeit"))
+    lines.extend(("  ocr_arbeit:", f"    name: {project}-ocr-arbeit"))
     lines.append("secrets:")
     for name in SECRET_NAMES:
         lines.extend((f"  {name}:", f"    file: {json.dumps(str(secrets_dir / name))}"))
@@ -637,11 +636,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
                                   werkzeuge_image=werkzeuge_tag)
     pruefe_compose_isolation(project, head_override, head_compose, temp, pruefe_frei=True)
     if upgrade:
-        # Kennt die Vorversion den Werkzeug-Dienst schon, braucht auch sie dessen projekteigene Namen.
-        basis_werkzeuge = (werkzeuge_tag if base_compose.is_file()
-                           and "ocr_arbeit:" in base_compose.read_text(encoding="utf-8") else None)
-        override = yaml_override(temp, project, db_tag, base_tag, base_tag, override_name=f"{name}-basis",
-                                 werkzeuge_image=basis_werkzeuge)
+        override = yaml_override(temp, project, db_tag, base_tag, base_tag, override_name=f"{name}-basis")
         compose_file = base_compose
         pruefe_compose_isolation(project, override, compose_file, temp, pruefe_frei=True)
     else:
