@@ -2,12 +2,12 @@
 +++ b/.github/workflows/ci.yml
 @@ -16,8 +16,8 @@
    contents: read
- 
+
  concurrency:
 -  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
 -  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 +  group: ci-${{ github.ref }}
 +  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
- 
+
  jobs:
    wordpress:

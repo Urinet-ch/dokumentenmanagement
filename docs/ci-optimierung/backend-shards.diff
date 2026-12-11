@@ -3,7 +3,7 @@
 @@ -162,7 +162,7 @@
            mvn -B -ntp -f backend/pom.xml test -Dtest="$SPEC_TESTS" -Dsurefire.failIfNoSpecifiedTests=false \
              -Dquarkus.quinoa=false
- 
+
 -  # Die Backend-Tests laufen in fünf parallelen Jobs (Entscheid Fabian 13.11.2026: drei Jobs statt einem mit 22 min;
 +  # Die Backend-Tests laufen in sechs parallelen Jobs (Entscheid Fabian 13.11.2026: drei Jobs statt einem mit 22 min;
    # Aufteilung nach gemessener Laufzeit seit 18.11.2026, Lauf 44252904177: längster Job 14 min): «backend» (alles ohne
@@ -11,7 +11,7 @@
    # Main-Test) tragen genau eine Startgruppe @Tag("start-1") bis @Tag("start-4"), alle anderen keine (StartGruppenTest);
 @@ -266,10 +266,14 @@
          run: mvn -B -ntp -f tools/wissen_paket/pom.xml verify
- 
+
    backend:
 -    name: Backend-Tests (JUnit, ArchUnit, SpotBugs)
 +    name: Backend-Tests (Shard ${{ matrix.shard }})
@@ -34,7 +34,7 @@
            load: true
            push: false
        - name: OCR-Werkzeug-Image prüfen
-@@ -312,18 +316,25 @@
+@@ -312,18 +316,24 @@
        # der Testzahl-Prüfung, GRUPPEN in StartGruppenTest und den Tags der Szenario-Runner
        - name: Devservices-Images vorladen (parallel zum Kompilieren)
          run: nohup setsid .github/scripts/lade-devservices-images.sh > /dev/null 2>&1 &
@@ -44,7 +44,6 @@
 +        env:
 +          SHARD: ${{ matrix.shard }}
 +        run: |
-+          python3 .github/scripts/test_backend_test_shard.py
 +          python3 .github/scripts/backend-test-shard.py backend/src/test/java "$SHARD" > "$RUNNER_TEMP/shard.txt"
            .github/scripts/testklassen-der-gruppe.sh --alle > "$RUNNER_TEMP/gruppenklassen.txt"
            mvn -B -ntp -f backend/pom.xml verify -Dquarkus.quinoa=false \
@@ -63,8 +62,8 @@
 +          name: surefire-backend-${{ matrix.shard }}-${{ github.run_attempt }}
            path: backend/target/surefire-reports/TEST-*.xml
            retention-days: 3
- 
-@@ -411,7 +422,8 @@
+
+@@ -411,7 +421,8 @@
            path: berichte
        - run: |
            python3 .github/scripts/test_pruefe_testaufteilung.py
@@ -73,7 +72,7 @@
 +            backend-1=berichte/surefire-backend-1 backend-2=berichte/surefire-backend-2 \
              gruppe-1=berichte/surefire-gruppe-1 gruppe-2=berichte/surefire-gruppe-2 \
              gruppe-3=berichte/surefire-gruppe-3 gruppe-4=berichte/surefire-gruppe-4
- 
+
 --- a/backend/pom.xml
 +++ b/backend/pom.xml
 @@ -25,6 +25,7 @@
