@@ -46,6 +46,8 @@ class TrennblattCodeTest {
         assertThat(TrennblattCode.ordner("ä".repeat(60)).titel()).hasSize(60);
         assertThat(TrennblattCode.ordner("a\u0308".repeat(60)).titel()).isEqualTo("ä".repeat(60));
         assertThat(TrennblattCode.ordner("😀".repeat(60)).titel().codePointCount(0, 120)).isEqualTo(60);
+        TrennblattCode maximal = TrennblattCode.ordner("😀".repeat(60));
+        assertThat(TrennblattCode.lesen(maximal.inhalt())).contains(maximal);
         ungueltig("ä".repeat(61));
         ungueltig("😀".repeat(61));
     }
@@ -81,6 +83,13 @@ class TrennblattCodeTest {
         assertThat(TrennblattCode.lesen("URINET-TRENN;v=1;art=QUITTUNG")).contains(TrennblattCode.trenn("QUITTUNG"));
         assertThat(TrennblattCode.lesen("URINET-ORDNER;v=1;titel=" + "a".repeat(61))).isEmpty();
         assertThat(TrennblattCode.lesen(null)).isEmpty();
+    }
+
+    @Test
+    void laengengrenzeLehntEinenSonstGueltigenCodeAb() {
+        String gueltigerCode = "URINET-TRENN;v=1;art=QUITTUNG";
+        assertThat(TrennblattCode.lesen(gueltigerCode, gueltigerCode.length())).contains(TrennblattCode.trenn("QUITTUNG"));
+        assertThat(TrennblattCode.lesen(gueltigerCode, gueltigerCode.length() - 1)).isEmpty();
     }
 
     @Test

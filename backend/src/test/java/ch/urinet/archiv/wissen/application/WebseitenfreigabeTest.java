@@ -43,6 +43,16 @@ class WebseitenfreigabeTest {
     }
 
     @Test
+    void nichtBerechtigteRolleWirdVorDemLadenAbgelehnt() {
+        Speicher speicher = new Speicher();
+        assertThatThrownBy(() -> dienst(speicher, true).setzen(MITARBEITER, SEITE, true, () -> ETAG))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
+        assertThat(speicher.lesevorgaenge).isZero();
+        assertThat(speicher.schreibvorgaenge).isZero();
+    }
+
+    @Test
     void alteVersionUndUngeeigneteQuellenVerhindernFreigabe() {
         Speicher speicher = new Speicher();
         Webseitenfreigabe dienst = dienst(speicher, true);

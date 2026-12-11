@@ -284,6 +284,12 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
+- [ ] 46.44 SR-B8-05 Schlüsselwechsel des Datenschlüssels (`tief`) [Backend]
+  - Entscheid Fabian 11.12.2026: als eigene Aufgabe nach dem Start; Status bleibt offen.
+  - Betroffen: Spec 02, design.md «Verschluesselung».
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.8_
+
 - [ ] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
   - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`.
   - Betroffen: Spec 06, Req 4.9; Spec 01, Req 2.1. Prüfbereich B2, ASVS V7, V10.

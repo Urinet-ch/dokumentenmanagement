@@ -5,6 +5,9 @@ Laufzeitdurchsetzung. «Test» nennt zugeordnete Laufzeitnachweise für die konk
 bedeutet, dass dafür kein solcher Nachweis zugeordnet ist. Die Lücken werden in B3 (Aufgabe 43.3)
 geprüft. «geprüft in» bezeichnet zugeordnete Laufzeittests, nicht zwingend einen Nachweis der
 Vertraulichkeit: In 43.3 jede solche Zeile und den Inhalt der Tests einzeln daraufhin prüfen.
+Der Sammeltest `MandantenIsolationTest.alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung`
+prüft unangemeldete Aufrufe und belegt nur die Authentifizierungsmarkierung, nicht Rollen,
+Mandantentrennung oder Vertraulichkeit je Endpunkt.
 Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` starten.
 
 | Pfad | Methode | Ressource | Rechteprüfung | Mandantenbezug | Vertraulichkeit | Test |

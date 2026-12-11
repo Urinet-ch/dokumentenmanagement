@@ -260,9 +260,13 @@ werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begre
 Adressraum auf 2 GiB und den Datenspeicher auf 576 MiB;
 auf macOS begrenzen nur die JVM-Einstellungen den Heap. PDFBox verwendet dateibasierten Scratch-Speicher im
 temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontrolliertem Abbruch wird es entfernt.
-Die Schutzgrenzen sind 200 MiB je PDF, 300 Seiten, 16 Millionen Pixel je gerasterter Seite und 512 MiB Scratch-Speicher.
-Überschreitungen brechen die Analyse ab, statt Seiten stillschweigend auszulassen. Der spätere Auftrag muss die
-Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `scan.max-groesse` abstimmen.
+Die gemeinsamen Grenzen kommen aus `archiv.scan.max-groesse` (200 MiB), `archiv.stapel.seitenanalyse.max-seiten`
+(300 Seiten), `archiv.stapel.seitenanalyse.seitenzeitgrenze` (30 Sekunden) und
+`archiv.stapel.seitenanalyse.gesamtzeitgrenze` (10 Minuten). Scan-Prüfung, Seitenanalyse und Vorschau verwenden
+dieselben Dateigrössen-, Seiten- und Zeitgrenzen; die Seiten- und Zeitwerte sind Betreiberkonfiguration, keine
+Mandanteneinstellungen. Die übrigen Schutzgrenzen sind 16 Millionen Pixel je gerasterter Seite und 512 MiB Scratch-
+Speicher. Überschreitungen brechen die Analyse ab, statt Seiten stillschweigend auszulassen. Der spätere Auftrag muss
+die Stapeldatei im Volume `archiv_arbeit` bereitstellen.
 Die Auftragsverdrahtung erfolgt mit 28.5.
 `features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
 Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
@@ -413,7 +417,9 @@ Umsetzung (Aufgabe 28.10):
 - `PanacheStapelWebSpeicher` liest ausschliesslich im aktuellen Mandantenschema. `StapelWeb` filtert Dokumentverweise
   mit der bestehenden `Sichtbarkeit` und entfernt unzulässige Dokument-IDs auch aus den Seitenzeilen.
 - Die Vorschau kopiert das Stapel-Original temporär ins Arbeitsverzeichnis und rendert die ausgewählte Seite mit
-  PDFBox. Temporäre Dateien werden nach Erfolg oder Fehler entfernt; das PNG ist auf 16 Millionen Pixel begrenzt.
+  PDFBox in einem eigenen Prozess mit 192 MiB Heap, derselben konfigurierten PDF-Grösse, Seitenzahl und Seitenfrist wie
+  die Analyse, höchstens einem Vorschauprozess gleichzeitig, 16 Millionen Pixel und 64 MiB PNG-Ausgabe. Der Prozess
+  wird nach Fristablauf beendet; temporäre Dateien werden nach Erfolg, Fehler oder Abbruch entfernt.
 - A26-Aktionen sperren den Stapel und den Auftragstyp innerhalb der Transaktion und reihen genau einen
   `STAPEL_TRENNEN`-Auftrag mit der passenden Aktion ein. Die Seite zeigt `knapp_leer` im Protokoll und markiert die
   Aktion nur mit A26; die Eingangskorb-Abfrage nach angehaltenen Stapeln erfolgt nur mit A25.
@@ -440,7 +446,9 @@ Umsetzung (Aufgabe 27.5, 28.11.2026):
   doppelten Schlüssel, nichts nach dem JSON-Wert) und ist vor der Ressource auf 64 KiB begrenzt
   (`ProblemFehlerRoute`, 413 `DATEI_ZU_GROSS`); 100 Deckblätter mit je 60 als JSON-Escape geschriebenen Zeichen
   brauchen rund 39 KiB.
-- `TrennblattCode.lesen` ist streng: Der Inhalt muss genau dem entsprechen, was `inhalt()` erzeugt; ungültiges UTF-8
+- `TrennblattCode.lesen` ist streng und auf 768 Zeichen begrenzt: Der Inhalt muss genau dem entsprechen, was
+  `inhalt()` erzeugt; nur die feste Kennung mit Version und das zugehörige kanonische Feldschema werden erkannt.
+  Andere QR-Codes, unbekannte Felder und ungültige Codes bleiben normale Seiteninhalte; ungültiges UTF-8
   (z. B. `%FF`), unkodierte Trennzeichen (`=`, `+`, Leerzeichen), Hex in Kleinbuchstaben oder nicht NFC sind kein
   Trennblatt-Code.
 - Schrift: Liberation Sans aus dem PDFBox-Artefakt (`org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf`, SIL

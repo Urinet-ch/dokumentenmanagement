@@ -81,12 +81,21 @@ class EinstellungsInventarTest {
     }
 
     @Test
-    void uploadKontingentIstImInventarUndAlsStartwertKonfiguriert() throws IOException {
+    void stapelpruefungAnalyseVorschauUndUploadKontingentSindKonfiguriert() throws IOException {
         Properties properties = new Properties();
         try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
             properties.load(leser);
         }
 
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.scan.max-groesse")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.stapel.seitenanalyse.max-seiten")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.stapel.seitenanalyse.seitenzeitgrenze")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.stapel.seitenanalyse.gesamtzeitgrenze"))
+                .isEqualTo('b');
+        assertThat(properties.getProperty("archiv.scan.max-groesse")).isEqualTo("209715200");
+        assertThat(properties.getProperty("archiv.stapel.seitenanalyse.max-seiten")).isEqualTo("300");
+        assertThat(properties.getProperty("archiv.stapel.seitenanalyse.seitenzeitgrenze")).isEqualTo("30s");
+        assertThat(properties.getProperty("archiv.stapel.seitenanalyse.gesamtzeitgrenze")).isEqualTo("10m");
         assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.anfragen-je-fenster")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.bytes-je-fenster")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.zeitfenster")).isEqualTo('b');
