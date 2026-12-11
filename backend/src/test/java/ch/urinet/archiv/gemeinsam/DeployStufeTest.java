@@ -51,7 +51,7 @@ class DeployStufeTest {
             GemeinsamSchritte.REPO.resolve("deploy/backup/test/restore-compose.yml"), List.of("api", "api_restore"),
             PROBE, List.of("api"),
             GemeinsamSchritte.REPO.resolve("deploy/last/compose.yml"), List.of("api"));
-    private static final Pattern INTERPOLATION = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*?))?}");
+    private static final Pattern INTERPOLATION = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::([-?])(.*?))?}");
 
     @TempDir
     Path temporaer;
@@ -289,17 +289,27 @@ class DeployStufeTest {
 
     private static List<Map<String, String>> composeVarianten(Map<String, String> umgebung) {
         Set<String> variablen = new TreeSet<>();
+        Set<String> pflichtvariablen = new TreeSet<>();
         umgebung.values().forEach(wert -> {
             Matcher treffer = INTERPOLATION.matcher(wert);
             while (treffer.find()) {
                 variablen.add(treffer.group(1));
+                if ("?".equals(treffer.group(2))) {
+                    pflichtvariablen.add(treffer.group(1));
+                }
             }
         });
+        Map<String, String> pflichtwerte = new HashMap<>();
+        pflichtvariablen.forEach(name -> pflichtwerte.put(name, composeTestwert(name)));
         List<Map<String, String>> eingaben = new ArrayList<>();
-        eingaben.add(Map.of());
-        variablen.forEach(name -> eingaben.add(Map.of(name, "https://beispiel.invalid")));
-        Map<String, String> alle = new HashMap<>();
-        variablen.forEach(name -> alle.put(name, "https://beispiel.invalid"));
+        eingaben.add(pflichtwerte);
+        variablen.forEach(name -> {
+            Map<String, String> einzeln = new HashMap<>(pflichtwerte);
+            einzeln.put(name, composeTestwert(name));
+            eingaben.add(einzeln);
+        });
+        Map<String, String> alle = new HashMap<>(pflichtwerte);
+        variablen.forEach(name -> alle.put(name, composeTestwert(name)));
         eingaben.add(alle);
         return eingaben.stream().map(eingabe -> {
             Map<String, String> ergebnis = new HashMap<>();
@@ -312,14 +322,25 @@ class DeployStufeTest {
         Matcher treffer = INTERPOLATION.matcher(wert);
         StringBuffer ergebnis = new StringBuffer();
         while (treffer.find()) {
-            String standard = treffer.group(2) == null ? "" : treffer.group(2);
-            treffer.appendReplacement(ergebnis, Matcher.quoteReplacement(eingabe.getOrDefault(treffer.group(1), standard)));
+            String variable = treffer.group(1);
+            String operator = treffer.group(2);
+            String standard = "-".equals(operator) ? treffer.group(3) : "";
+            if ("?".equals(operator) && !eingabe.containsKey(variable)) {
+                throw new IllegalArgumentException("Pflichtvariable fehlt: " + variable);
+            }
+            String ersatz = eingabe.getOrDefault(variable, standard);
+            treffer.appendReplacement(ergebnis, Matcher.quoteReplacement(ersatz));
         }
         treffer.appendTail(ergebnis);
         if (ergebnis.indexOf("${") >= 0) {
             throw new IllegalArgumentException("Compose-Interpolation kann nicht geprüft werden: " + wert);
         }
         return ergebnis.toString();
+    }
+
+    private static String composeTestwert(String name) {
+        return "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE".equals(name)
+                ? "127.0.0.1/32" : "https://beispiel.invalid";
     }
 
     private static void synthetischeDatei(Path verzeichnis, String ziel) throws IOException {

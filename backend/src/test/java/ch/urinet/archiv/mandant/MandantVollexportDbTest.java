@@ -217,13 +217,14 @@ class MandantVollexportDbTest {
                 try (PreparedStatement einfuegen = verbindung.prepareStatement("""
                         insert into m_urinet.manifest
                             (datum, bis, sha256, anzahl, protokolle, s3_schluessel, s3_version, sig_sha256,
-                             sig_s3_version)
-                        values (?, ?, ?, 1, '{}'::jsonb, 'manifest/synthetic', 'v1', ?, 'v1')
+                             sig_s3_version, erstellt)
+                        values (?, ?, ?, 1, '{}'::jsonb, 'manifest/synthetic', 'v1', ?, 'v1', ?)
                         """)) {
                     einfuegen.setObject(1, manifestDatum);
                     einfuegen.setTimestamp(2, Timestamp.from(protokollZeit));
                     einfuegen.setString(3, "a".repeat(64));
                     einfuegen.setString(4, "b".repeat(64));
+                    einfuegen.setTimestamp(5, Timestamp.from(protokollZeit.plusSeconds(1)));
                     einfuegen.executeUpdate();
                 }
                 try (PreparedStatement einfuegen = verbindung.prepareStatement("""
@@ -270,6 +271,30 @@ class MandantVollexportDbTest {
                     .noneSatisfy(zeile -> assertThat(zeile.json()).contains(kennung));
             assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get().letzteAenderung())
                     .contains(protokollZeit);
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement einfuegen = verbindung.prepareStatement("""
+                         insert into m_urinet.zugriff_protokoll (zeit, benutzer, aktion, details)
+                         values (?, ?, 'ANZEIGEN', '{}'::jsonb)
+                         """)) {
+                einfuegen.setTimestamp(1, Timestamp.from(protokollZeit.plusSeconds(2)));
+                einfuegen.setString(2, kennung);
+                einfuegen.executeUpdate();
+            }
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get().letzteAenderung())
+                    .contains(protokollZeit.plusSeconds(2));
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement einfuegen = verbindung.prepareStatement("""
+                         insert into m_urinet.benutzer_verzeichnis
+                             (zeit, benutzer, name, rolle, gueltig_von, anlass, erfasst_von)
+                         values (?, ?, 'Synthetic User', 'INHABER', ?, 'AKTION', 'test')
+                         """)) {
+                einfuegen.setTimestamp(1, Timestamp.from(protokollZeit.plusSeconds(3)));
+                einfuegen.setString(2, kennung);
+                einfuegen.setTimestamp(3, Timestamp.from(protokollZeit.plusSeconds(3)));
+                einfuegen.executeUpdate();
+            }
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get().letzteAenderung())
+                    .contains(protokollZeit.plusSeconds(3));
         } finally {
             try (Connection verbindung = datenbank.getConnection()) {
                 verbindung.setAutoCommit(false);
@@ -851,6 +876,81 @@ class MandantVollexportDbTest {
 
         assertThat(nachher.dokumente()).isEqualTo(vorher.dokumente());
         assertThat(nachher.letzteAenderung().orElseThrow()).isAfter(vorher.letzteAenderung().orElseThrow());
+    }
+
+    @Test
+    void bestandBeruecksichtigtWissensversionenUndLogMandantengetrennt() throws Exception {
+        UUID seiteId = UUID.randomUUID();
+        String akteur = "synthetic-" + seiteId;
+        var vorherB = THREADS.submit(() -> kontext.mit(B, repository::bestand)).get();
+        var vorherA = THREADS.submit(() -> kontext.mit(A, repository::bestand)).get();
+        Instant basis = vorherB.letzteAenderung().orElse(Instant.now());
+        Instant zeit = (basis.isAfter(Instant.now()) ? basis : Instant.now())
+                .plusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        try {
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement seite = verbindung.prepareStatement("""
+                         insert into m_vhf_gsk.wissensseite
+                             (id, pfad, typ, titel, beschreibung, vertraulichkeit, inhalt, version,
+                              erzeugt_von, erzeugt_am, freigegeben_von, freigegeben_am)
+                         values (?, ?, 'Konzept', 'Test', 'Test', 'NORMAL', 'Test', 1,
+                                 'test', clock_timestamp(), 'test', clock_timestamp())
+                         """)) {
+                seite.setObject(1, seiteId);
+                seite.setString(2, "test/" + seiteId);
+                seite.executeUpdate();
+            }
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement version = verbindung.prepareStatement("""
+                         insert into m_vhf_gsk.wissensseite_version
+                             (seite_id, version, daten, inhalt, erzeugt_von, freigegeben_von, zeit)
+                         values (?, 1, '{}'::jsonb, 'Test', 'test', 'test', ?)
+                         """)) {
+                version.setObject(1, seiteId);
+                version.setTimestamp(2, Timestamp.from(zeit));
+                version.executeUpdate();
+            }
+            var nachVersion = THREADS.submit(() -> kontext.mit(B, repository::bestand)).get();
+            assertThat(nachVersion.dokumente()).isEqualTo(vorherB.dokumente());
+            assertThat(nachVersion.letzteAenderung()).contains(zeit);
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get()).isEqualTo(vorherA);
+
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement log = verbindung.prepareStatement("""
+                         insert into m_vhf_gsk.wissens_log (zeit, aktion, akteur, seiten)
+                         values (?, 'CREATION', ?, array[?]::uuid[])
+                         """)) {
+                log.setTimestamp(1, Timestamp.from(zeit.plusSeconds(1)));
+                log.setString(2, akteur);
+                log.setObject(3, seiteId);
+                log.executeUpdate();
+            }
+            var nachLog = THREADS.submit(() -> kontext.mit(B, repository::bestand)).get();
+            assertThat(nachLog.dokumente()).isEqualTo(vorherB.dokumente());
+            assertThat(nachLog.letzteAenderung()).contains(zeit.plusSeconds(1));
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get()).isEqualTo(vorherA);
+        } finally {
+            try (Connection verbindung = datenbank.getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (var befehl = verbindung.createStatement()) {
+                    befehl.execute("set local session_replication_role = replica");
+                }
+                try (PreparedStatement log = verbindung.prepareStatement(
+                        "delete from m_vhf_gsk.wissens_log where akteur = ?");
+                     PreparedStatement version = verbindung.prepareStatement(
+                             "delete from m_vhf_gsk.wissensseite_version where seite_id = ?");
+                     PreparedStatement seite = verbindung.prepareStatement(
+                             "delete from m_vhf_gsk.wissensseite where id = ?")) {
+                    log.setString(1, akteur);
+                    log.executeUpdate();
+                    version.setObject(1, seiteId);
+                    version.executeUpdate();
+                    seite.setObject(1, seiteId);
+                    seite.executeUpdate();
+                }
+                verbindung.commit();
+            }
+        }
     }
 
     private List<UUID> alleIds(MandantCode code) throws Exception {

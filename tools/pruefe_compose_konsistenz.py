@@ -2,6 +2,7 @@
 """Statische Prüfung der Deploy-Vorlagen; startet keine Dienste."""
 
 import argparse
+import ipaddress
 import json
 import re
 import subprocess
@@ -24,22 +25,25 @@ DIENST_SECRETS = {
             "infomaniak_ai_token", "archiv_manifest_key", "archiv_data_key", "archiv_smtp_passwort",
             "namenssperre_salz", "keycloak_verwaltung_secret"},
     "migration": {"archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
-                  "infomaniak_ai_token", "archiv_manifest_key", "namenssperre_salz"},
+                  "infomaniak_ai_token", "archiv_manifest_key", "namenssperre_salz", "archiv_api_token_pepper"},
     "db": {"archiv_db_postgres", "archiv_db_owner_scram", "archiv_db_app_scram", "keycloak_db_scram"},
     "kc": {"keycloak_db", "keycloak_admin", "keycloak_smtp_passwort", "google_client_id", "google_client_secret"},
     "sftp": {"archiv_sftp_hostkey", "archiv_sftp_schluessel"},
 }
 BUDGET_BYTES = 2144 * 1024 * 1024
-BUDGET_CPUS = Decimal("1.6")
+BUDGET_CPUS = Decimal("1.7")
 EIGENE_IMAGES = {
     "api": "archiv:current",
     "migration": "archiv:current",
     "db": "archiv:db-current",
     "kc": "archiv:kc-current",
     "sftp": "archiv:sftp-current",
+    "werkzeuge": "archiv:werkzeuge-current",
 }
+WERKZEUGE_IMAGE_REFERENZ = "${ARCHIV_WERKZEUGE_IMAGE:-archiv:werkzeuge-current}"
+PROXY_NETZ_REFERENZ = "${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}"
 PROBE_BUDGET_MIB = 2048
-PROBE_BUDGET_CPUS = Decimal("0.6")
+PROBE_BUDGET_CPUS = Decimal("0.2")
 PROBE_PHASEN = (
     ("db", "restore-db"),
     ("db", "realm-import"),
@@ -68,6 +72,19 @@ def limit_bytes(wert):
         return None
     faktor = {"": 1, "k": 1024, "m": 1024**2, "g": 1024**3}[treffer.group(2).lower()]
     return Decimal(treffer.group(1)) * faktor
+
+
+def proxy_netze_begrenzt(wert):
+    if not isinstance(wert, str) or not wert.strip():
+        return False
+    try:
+        netze = [ipaddress.ip_network(netz.strip(), strict=True) for netz in wert.split(",")]
+    except ValueError:
+        return False
+    return bool(netze) and all(
+        (netz.version == 4 and netz.prefixlen >= 24) or (netz.version == 6 and netz.prefixlen >= 64)
+        for netz in netze
+    )
 
 
 def speicher_bytes(wert):
@@ -165,7 +182,7 @@ def pruefe_compose(compose):
 
     dienste = compose.get("services", {})
     netze = compose.get("networks", {})
-    for name in ("api", "db", "kc", "sftp"):
+    for name in ("api", "db", "kc", "sftp", "werkzeuge"):
         if name not in dienste:
             melde("DIENST_FEHLT", name, "Erwarteter Dienst fehlt.")
     intern = netze.get("intern") or {}
@@ -176,6 +193,12 @@ def pruefe_compose(compose):
         melde("NETZ_WEB", "networks.web-archiv", "Externes Netz mit Namen web-archiv erforderlich.")
     externe_namen = {(netz or {}).get("name", name) for name, netz in netze.items()
                      if (netz or {}).get("external") is True}
+    werkzeugnetz = netze.get("werkzeuge") or {}
+    werkzeugname = werkzeugnetz.get("name", "werkzeuge")
+    if (werkzeugnetz.get("internal") is not True
+            or werkzeugname == intern.get("name", "intern")
+            or werkzeugname in {"web", "web-archiv"} | externe_namen):
+        melde("NETZ_WERKZEUGE", "networks.werkzeuge", "Werkzeugnetz muss eigenständig und intern sein.")
     if intern.get("name") in {"web", "web-archiv"} | externe_namen:
         melde("NETZ_INTERN", "networks.intern", "Internes Netz darf nicht auf ein externes Netz zeigen.")
     for name, netz in netze.items():
@@ -196,9 +219,9 @@ def pruefe_compose(compose):
                 str(eintrag.get("source")) if isinstance(eintrag, dict) else str(eintrag)
                 for eintrag in dienst.get("secrets", [])
             }
-            if not {"archiv_db_owner", "namenssperre_salz"} <= secret_namen:
+            if not {"archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"} <= secret_namen:
                 melde("MIGRATION_SECRETS", f"{ort}.secrets",
-                      "Migration benötigt Eigentümer- und Namenssperre-Secrets.")
+                      "Migration und Kommandos benötigen Eigentümer-, Namenssperre- und Token-Pepper-Secrets.")
         health = dienst.get("healthcheck") or {}
         test = health.get("test") or []
         healthcheck_fehlt = (
@@ -221,9 +244,23 @@ def pruefe_compose(compose):
                 summe_bytes += limit_bytes(dienst["mem_limit"])
                 summe_cpus += Decimal(str(dienst["cpus"]))
         dienstnetze = set(dienst.get("networks") or [])
-        if "intern" not in dienstnetze or not dienstnetze <= set(netze):
+        if name == "werkzeuge":
+            netz_gueltig = (
+                dienstnetze == {"werkzeuge"}
+                and bool((netze.get("werkzeuge") or {}).get("internal"))
+                and not dienst.get("network_mode")
+            )
+        else:
+            netz_gueltig = "intern" in dienstnetze and dienstnetze <= set(netze)
+        if not netz_gueltig:
             melde("DIENST_NETZ", ort, "Internes oder deklariertes Netz fehlt.")
-        erwartet = {"intern", "web-archiv"} if name in {"api", "kc", "sftp"} else {"intern"}
+        erwartet = {
+            "api": {"intern", "web-archiv", "werkzeuge"},
+            "migration": {"intern", "web-archiv"},
+            "kc": {"intern", "web-archiv"},
+            "sftp": {"intern", "web-archiv"},
+            "werkzeuge": {"werkzeuge"},
+        }.get(name, {"intern"})
         if dienstnetze != erwartet:
             melde("WEB_ZUGRIFF", ort, "Dienst ist nicht ausschliesslich mit den vorgesehenen Netzen verbunden.")
         if dienst.get("ports"):
@@ -242,11 +279,18 @@ def pruefe_compose(compose):
             if ziel == "/run/secrets" or ziel.startswith("/run/secrets/"):
                 melde("SECRET_VOLUME", ort, "Secret-Dateien dürfen nicht über Volumes eingehängt werden.")
         image = str(dienst.get("image", ""))
-        if not DIGEST.fullmatch(image) and image != EIGENE_IMAGES.get(name):
+        image_erlaubt = {EIGENE_IMAGES.get(name)}
+        if name == "werkzeuge":
+            image_erlaubt.add(WERKZEUGE_IMAGE_REFERENZ)
+        if not DIGEST.fullmatch(image) and image not in image_erlaubt:
             melde("IMAGE_DIGEST", ort, "Dienstimage ist nicht mit SHA-256-Digest gepinnt.")
         umgebung = dienst.get("environment") or {}
         if isinstance(umgebung, list):
             umgebung = dict(e.split("=", 1) if "=" in e else (e, "") for e in umgebung)
+        proxy_netze = umgebung.get("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE")
+        if name == "api" and proxy_netze != PROXY_NETZ_REFERENZ and not proxy_netze_begrenzt(proxy_netze):
+            melde("PROXY_NETZ", f"{ort}.environment.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE",
+                  "Vertrauensnetz fehlt oder ist zu weit gefasst.")
         for schluessel, wert in umgebung.items():
             if GEHEIMNIS.search(schluessel) and not wert_ist_referenz(wert):
                 melde("KLARTEXT", f"{ort}.environment.{schluessel}", "Möglicher Klartextwert.")
@@ -254,6 +298,8 @@ def pruefe_compose(compose):
         dienstlabels = dienst.get("labels") or {}
         if isinstance(dienstlabels, list):
             dienstlabels = dict(e.split("=", 1) if "=" in e else (e, "") for e in dienstlabels)
+        if name == "migration" and any(label.startswith("traefik.") for label in dienstlabels):
+            melde("MIGRATION_TRAEFIK", ort, "Migration und Kommandos dürfen keine Traefik-Labels tragen.")
         if name in {"api", "kc", "sftp"} and dienstlabels.get("traefik.docker.network") != "web-archiv":
             melde("TRAEFIK_NETZ", ort, "Traefik muss das Archivnetz verwenden.")
             melde("NETZ_TRAEFIK", ort, "Traefik muss web-archiv verwenden.")
@@ -476,7 +522,7 @@ def pruefe_probe(compose):
             )
             if speicher > PROBE_BUDGET_MIB * 1024**2 or cpus > PROBE_BUDGET_CPUS:
                 melde("PROBE_BUDGET", f"services.{','.join(phase)}",
-                      f"Gleichzeitige Phase überschreitet {PROBE_BUDGET_MIB} MiB / 0.6 CPU: "
+                      f"Gleichzeitige Phase überschreitet {PROBE_BUDGET_MIB} MiB / {PROBE_BUDGET_CPUS} CPU: "
                       f"{speicher / 1024**2:.0f} MiB / {cpus} CPU.")
     return befunde
 

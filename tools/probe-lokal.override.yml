@@ -1,11 +1,13 @@
 services:
   api:
+    image: ${ARCHIV_PROBE_API_IMAGE:?}
     environment:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
     secrets:
       - archiv_api_token_pepper
   restore:
+    image: ${ARCHIV_PROBE_API_IMAGE:?}
     environment:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
@@ -22,18 +24,21 @@ services:
     secrets:
       - archiv_api_token_pepper
   restore-db:
+    image: ${ARCHIV_PROBE_DB_IMAGE:?}
     volumes:
       - type: bind
         source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
         target: /run/restore
         read_only: true
   realm-import:
+    image: ${ARCHIV_PROBE_KEYCLOAK_IMAGE:?}
     volumes:
       - type: bind
         source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
         target: /run/restore
         read_only: true
   restore-auth:
+    image: ${ARCHIV_PROBE_API_IMAGE:?}
     volumes:
       - type: bind
         source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
@@ -41,6 +46,30 @@ services:
         read_only: true
     secrets:
       - archiv_api_token_pepper
+  db:
+    image: ${ARCHIV_PROBE_DB_IMAGE:?}
+  kc:
+    image: ${ARCHIV_PROBE_KEYCLOAK_IMAGE:?}
+    # Beide API-Stände nutzen das aktuelle Keycloak-Budget; der historische Wert lief in Metaspace-OOM.
+    mem_limit: 448m
+    environment:
+      JAVA_OPTS: >-
+        -XX:+UseSerialGC -Xms32m -Xmx128m -XX:MaxMetaspaceSize=192m
+        -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1 -XX:ReservedCodeCacheSize=24m
+        -XX:MaxDirectMemorySize=24m -Xss512k
+        -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/urandom
+        -Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dsun.err.encoding=UTF-8
+        -Djdk.tls.rejectClientInitiatedRenegotiation=true
+
+networks:
+  ausgang:
+    driver_opts: !override {}
+
+volumes:
+  daten:
+    name: ${COMPOSE_PROJECT_NAME:?}-daten
+  arbeit:
+    name: ${COMPOSE_PROJECT_NAME:?}-arbeit
 
 secrets:
   archiv_db_app:

@@ -86,7 +86,9 @@ public class JdbcMandantVollexportRepository implements MandantVollexportReposit
                              + "(select max(zeit) from " + schema() + ".dokument_version), "
                              + "(select max(zeit) from " + schema() + ".zugriff_protokoll), "
                              + "(select max(zeit) from " + schema() + ".benutzer_verzeichnis), "
-                             + "(select max(m.erstellt) from " + schema() + ".manifest m where exists (select 1 from "
+                             + "(select max(zeit) from " + schema() + ".wissensseite_version), "
+                             + "(select max(zeit) from " + schema() + ".wissens_log), "
+                             + "(select max(m.bis) from " + schema() + ".manifest m where exists (select 1 from "
                              + schema() + ".protokoll_blatt p where p.manifest_datum = m.datum))) from "
                              + schema() + ".dokument")) {
             abfrage.setQueryTimeout(ZEITGRENZE_S);

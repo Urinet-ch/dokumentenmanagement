@@ -61,6 +61,21 @@ class MigrationNachRolleTest {
         assertThat(config.getValue(MigrationNachRolle.MIGRIEREN, Boolean.class)).isFalse();
     }
 
+    @Test
+    void restoreKommandoErhaeltKeinenEigentuemerzugang() {
+        Map<String, String> werte = Map.of(
+                MigrationNachRolle.GETRENNTE_MIGRATION, "true",
+                "archiv.rolle", "kommando",
+                "archiv.db.kommando-ohne-eigentuemer", "true",
+                "quarkus.liquibase.username", "archiv_owner",
+                "quarkus.liquibase.password", "synthetisch");
+        SmallRyeConfig config = new SmallRyeConfigBuilder().addDefaultInterceptors()
+                .withInterceptors(new MigrationNachRolle()).withSources(new PropertiesConfigSource(werte, "probe", 100))
+                .build();
+        assertThat(config.getOptionalValue("quarkus.liquibase.username", String.class)).isEmpty();
+        assertThat(config.getOptionalValue("quarkus.liquibase.password", String.class)).isEmpty();
+    }
+
     private static boolean migriert(String rolle, String migrieren) {
         SmallRyeConfig config = new SmallRyeConfigBuilder().addDefaultInterceptors().withInterceptors(new MigrationNachRolle())
                 .withSources(new PropertiesConfigSource(Map.of(MigrationNachRolle.MIGRIEREN, migrieren, "archiv.rolle", rolle),

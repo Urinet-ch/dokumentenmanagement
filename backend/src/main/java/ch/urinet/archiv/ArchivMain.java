@@ -161,6 +161,10 @@ public class ArchivMain implements QuarkusApplication {
             }
         }
         (argumente[0].equals("datenbank") ? MIGRATION : KOMMANDO).forEach(System::setProperty);
+        if (argumente[0].equals("restore")) {
+            System.setProperty("archiv.db.kommando-ohne-eigentuemer", "true");
+            System.setProperty("quarkus.liquibase.migrate-at-start", "false");
+        }
         if (argumente[0].equals("manifest") && List.of(argumente).contains(ManifestKommando.OHNE_DATENBANK)) {
             OHNE_DATENBANK.forEach(System::setProperty);
         }

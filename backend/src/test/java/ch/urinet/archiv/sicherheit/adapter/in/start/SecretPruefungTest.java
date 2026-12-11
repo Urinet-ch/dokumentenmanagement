@@ -180,6 +180,20 @@ class SecretPruefungTest {
     }
 
     @Test
+    void restoreKommandoVerlangtKeineMigrationsSecrets() throws IOException {
+        dateien("archiv_db_app", "archiv_api_token_pepper");
+        SmallRyeConfig kommando = config("kommando", Map.of(
+                "archiv.db.migration-separat", "true",
+                "archiv.db.kommando-ohne-eigentuemer", "true",
+                SecretPruefung.PFLICHT, "archiv_db_app",
+                SecretPruefung.MIGRIEREN, "false",
+                SecretPruefung.ADMIN_URL, ""));
+
+        assertThatCode(() -> kommando.getOptionalValue(DB_OWNER, String.class)).doesNotThrowAnyException();
+        assertThat(kommando.getValue(DB_APP, String.class)).isEqualTo("attrappe-archiv_db_app");
+    }
+
+    @Test
     void keycloakSecretNurFuerApiUndKommando() throws IOException {
         dateien("archiv_db_app", "archiv_api_token_pepper");
         Map<String, String> ohneMigration = Map.of(SecretPruefung.PFLICHT, "archiv_db_app",

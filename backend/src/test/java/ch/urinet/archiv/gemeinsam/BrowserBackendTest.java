@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -112,6 +113,13 @@ class BrowserBackendTest {
 
     @Test
     void bereitstellen() throws Exception {
+        if ("true".equals(System.getenv("CI"))) {
+            String runnerTemp = System.getenv("RUNNER_TEMP");
+            if (runnerTemp == null || runnerTemp.isBlank()) {
+                throw new IllegalStateException("RUNNER_TEMP für Browser-Test fehlt");
+            }
+            browserTestSecretAnlegen(Path.of(runnerTemp));
+        }
         embedding.setzen(TestEmbeddingPort.Ersatz.STUB);
         reranker.setzen(TestRerankerPort.Ersatz.STUB);
         chat.verhalten(TestChatAgent.Verhalten.ECHT, "");
@@ -140,6 +148,13 @@ class BrowserBackendTest {
             Files.deleteIfExists(BEREIT);
             Files.deleteIfExists(STOPP);
         }
+    }
+
+    static void browserTestSecretAnlegen(Path runnerTemp) throws IOException {
+        Path dateien = Files.createDirectories(runnerTemp.resolve("secret-dateien"));
+        Files.writeString(dateien.resolve("archiv_api_token_pepper"),
+                "synthetischer-browser-test-platzhalter-ohne-geheimnis",
+                StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
     }
 
     private boolean imRegister(String code) throws Exception {

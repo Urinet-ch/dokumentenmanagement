@@ -185,15 +185,19 @@ class DeployHaertungTest {
                         "archiv_data_key", "archiv_smtp_passwort", "namenssperre_salz", "keycloak_verwaltung_secret"),
                 "migration", Set.of("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id",
                         "s3_app_zugang_geheimnis", "infomaniak_ai_token", "archiv_manifest_key",
-                        "namenssperre_salz"),
+                        "namenssperre_salz", "archiv_api_token_pepper"),
                 "db", Set.of("archiv_db_postgres", "archiv_db_owner_scram", "archiv_db_app_scram", "keycloak_db_scram"),
                 "kc", Set.of("keycloak_db", "keycloak_admin", "keycloak_smtp_passwort",
                         "google_client_id", "google_client_secret"),
                 "sftp", Set.of("archiv_sftp_hostkey", "archiv_sftp_schluessel"));
         List<String> fehler = new ArrayList<>();
         dienste.forEach((name, dienst) -> {
-            Set<String> erwartet = Set.of("api", "kc", "sftp").contains(name)
-                    ? Set.of("intern", "web-archiv") : Set.of("intern");
+            Set<String> erwartet = switch (name) {
+                case "api" -> Set.of("intern", "web-archiv", "werkzeuge");
+                case "kc", "sftp", "migration" -> Set.of("intern", "web-archiv");
+                case "werkzeuge" -> Set.of("werkzeuge");
+                default -> Set.of("intern");
+            };
             Object netze = dienst.get("networks");
             Set<?> angebunden = netze instanceof Map<?, ?> map ? map.keySet()
                     : netze instanceof List<?> liste ? Set.copyOf(liste) : Set.of();
@@ -251,7 +255,7 @@ class DeployHaertungTest {
     }
 
     @Test
-    void amArchivnetzNurApiKeycloakUndSftp() throws IOException {
+    void amArchivnetzNurApiKeycloakSftpUndKurzlebigeMigration() throws IOException {
         List<String> amWeb = new ArrayList<>();
         dienste().forEach((name, dienst) -> {
             if (dienst.get("networks") instanceof Map<?, ?> netze && netze.containsKey("web-archiv")
@@ -259,7 +263,7 @@ class DeployHaertungTest {
                 amWeb.add(name);
             }
         });
-        assertThat(amWeb).containsExactlyInAnyOrder("api", "kc", "sftp");
+        assertThat(amWeb).containsExactlyInAnyOrder("api", "kc", "sftp", "migration");
         Map<String, Object> netze = karte(yaml(COMPOSE).get("networks"));
         assertThat(netze).doesNotContainKeys("web", "traefik_archiv");
         assertThat(karte(netze.get("intern")).get("internal")).isEqualTo(true);
@@ -309,6 +313,18 @@ class DeployHaertungTest {
     }
 
     @Test
+    void leerstartVerwendetNeueDatenUndArbeitsvolumes() throws IOException {
+        Map<String, Object> volumes = karte(yaml(COMPOSE).get("volumes"));
+        assertThat(karte(volumes.get("daten"))).containsEntry("name", "archiv_daten_b");
+        assertThat(karte(volumes.get("arbeit"))).containsEntry("name", "archiv_arbeit_b");
+        assertThat(karte(volumes.get("ocr_arbeit"))).containsEntry("name", "archiv_ocr_arbeit_b");
+        assertThat(mount(dienste().get("db"), "/var/lib/postgresql/data")).containsEntry("source", "daten");
+        assertThat(mount(dienste().get("api"), "/var/lib/archiv/arbeit")).containsEntry("source", "arbeit");
+        assertThat(mount(dienste().get("api"), "/var/lib/archiv/arbeit/ocr")).containsEntry("source", "ocr_arbeit");
+        assertThat(mount(dienste().get("werkzeuge"), "/work")).containsEntry("source", "ocr_arbeit");
+    }
+
+    @Test
     void migrationLaeuftVorApiUndIstEinzigerDienstMitEigentuemerzugang() throws IOException {
         Map<String, Map<String, Object>> alleDienste = dienste();
         Map<String, Object> migration = alleDienste.get("migration");
@@ -327,6 +343,13 @@ class DeployHaertungTest {
         assertThat(karte(abhaengigkeiten.get("migration")))
                 .containsEntry("condition", "service_completed_successfully");
         assertThat(secretNamen(migration)).contains("archiv_db_owner", "archiv_db_app");
+        assertThat(secretNamen(migration)).contains("archiv_api_token_pepper");
+        assertThat(karte(migration.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "web-archiv");
+        Map<String, Object> apiUmgebung = karte(api.get("environment"));
+        for (String schluessel : List.of("ARCHIV_STUFE", "ARCHIV_ABLAGE_BUCKET_PRAEFIX",
+                "ARCHIV_ABLAGE_MAX_SPERRFRIST", "ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST", "JAVA_OPTS_APPEND")) {
+            assertThat(migrationUmgebung.get(schluessel)).as(schluessel).isEqualTo(apiUmgebung.get(schluessel));
+        }
         assertThat(secretNamen(api)).doesNotContain("archiv_db_owner");
         alleDienste.forEach((name, dienst) -> {
             if (!name.equals("migration")) {
@@ -338,7 +361,7 @@ class DeployHaertungTest {
     @Test
     void speicherbudgetDerStufeA() throws IOException {
         long budgetMib = 2144;
-        BigDecimal budgetCpus = new BigDecimal("1.6");
+        BigDecimal budgetCpus = new BigDecimal("1.7");
         Map<String, Map<String, Object>> alleDienste = dienste();
         long gemeinsameBytes = 0;
         BigDecimal gemeinsameCpus = BigDecimal.ZERO;

@@ -32,7 +32,13 @@ def modell():
             "labels": {"traefik.docker.network": "web-archiv"} if web else {},
             "environment": {},
         }
-    api, db, kc, sftp = dienst(True), dienst(False), dienst(True), dienst(False)
+    api, db, kc, sftp, werkzeuge = (
+        dienst(True), dienst(False), dienst(True), dienst(False), dienst(False),
+    )
+    werkzeuge["image"] = "archiv:werkzeuge-current"
+    werkzeuge["networks"] = {"werkzeuge": {}}
+    api["networks"]["werkzeuge"] = {}
+    api["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "198.51.100.0/28"
     sftp["image"] = "archiv:sftp-current"
     sftp["networks"] = {"intern": {}, "web-archiv": {}}
     sftp["labels"] = {
@@ -54,9 +60,10 @@ def modell():
     ]
     api["labels"].update(labels)
     return {
-        "services": {"api": api, "db": db, "kc": kc, "sftp": sftp},
+        "services": {"api": api, "db": db, "kc": kc, "sftp": sftp, "werkzeuge": werkzeuge},
         "networks": {
             "intern": {"internal": True},
+            "werkzeuge": {"internal": True},
             "web-archiv": {"external": True, "name": "web-archiv"},
         },
         "volumes": {"eingang": {"name": "archiv_eingang"}},
@@ -125,19 +132,39 @@ class ComposePruefungTest(unittest.TestCase):
         self.assertIn("NETZ_INTERN", {b["code"] for b in pruefung.pruefe_compose(daten)})
         daten["networks"]["intern"] = {}
         self.assertIn("NETZ_INTERN", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_werkzeugnetz_bleibt_eigenstaendig_und_intern(self):
+        for netz in ({"internal": False}, {"internal": True, "name": "intern"},
+                     {"internal": True, "name": "web-archiv"}):
+            with self.subTest(netz=netz):
+                daten = modell()
+                daten["networks"]["werkzeuge"] = netz
+                self.assertIn("NETZ_WERKZEUGE", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten = modell()
+        del daten["services"]["werkzeuge"]
+        self.assertIn("DIENST_FEHLT", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
     def test_migrationsdienst_verwendet_app_image_ohne_healthcheck(self):
         daten = modell()
         migration = copy.deepcopy(daten["services"]["db"])
         migration["image"] = "archiv:current"
         migration.pop("healthcheck")
-        migration["secrets"] = ["archiv_db_owner", "namenssperre_salz"]
+        migration["networks"]["web-archiv"] = {}
+        migration["secrets"] = ["archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"]
         daten["services"]["migration"] = migration
         daten["services"]["api"]["depends_on"] = {
             "migration": {"condition": "service_completed_successfully"}}
 
         self.assertEqual([], pruefung.pruefe_compose(daten))
-        migration["secrets"].remove("namenssperre_salz")
-        self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        for secret in migration["secrets"]:
+            fall = copy.deepcopy(daten)
+            fall["services"]["migration"]["secrets"].remove(secret)
+            self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(fall)})
+        del migration["networks"]["web-archiv"]
+        self.assertIn("WEB_ZUGRIFF", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        migration["networks"]["web-archiv"] = {}
+        migration["labels"]["traefik.enable"] = "true"
+        self.assertIn("MIGRATION_TRAEFIK", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_traefik_regeln_verwerfen_einfache_anfuehrungszeichen(self):
         for pruefe, daten in ((pruefung.pruefe_compose, modell()), (pruefung.pruefe_probe, probemodell())):
@@ -183,6 +210,7 @@ class ComposePruefungTest(unittest.TestCase):
             ("HEALTHCHECK", lambda d: d["services"]["db"]["healthcheck"].update(timeout="0s")),
             ("RESSOURCEN", lambda d: d["services"]["api"].update(cpus="0")),
             ("DIENST_NETZ", lambda d: d["services"]["db"].update(networks={"fremd": {}})),
+            ("DIENST_NETZ", lambda d: d["services"]["werkzeuge"].update(networks={"intern": {}})),
             ("WEB_ZUGRIFF", lambda d: d["services"]["db"]["networks"].update({"web-archiv": {}})),
             ("WEB_ZUGRIFF", lambda d: d["services"]["kc"].update(networks={"intern": {}})),
             ("WEB_ZUGRIFF", lambda d: d["services"]["api"]["networks"].update(web={})),
@@ -222,12 +250,14 @@ class ComposePruefungTest(unittest.TestCase):
 
     def test_budget_mit_sftp_und_separater_migration(self):
         daten = modell()
-        for name, mem, cpu in (("api", "1024m", "0.6"), ("db", "256m", "0.3"),
-                               ("kc", "768m", "0.6"), ("sftp", "96m", "0.1")):
+        for name, mem, cpu in (("api", "640m", "0.2"), ("db", "256m", "0.3"),
+                               ("kc", "768m", "0.6"), ("sftp", "96m", "0.1"),
+                               ("werkzeuge", "384m", "0.5")):
             daten["services"][name].update(mem_limit=mem, cpus=cpu)
         migration = copy.deepcopy(daten["services"]["db"])
-        migration.update(mem_limit="1024m", cpus="0.6", image="archiv:current",
-                         secrets=["archiv_db_owner", "namenssperre_salz"])
+        migration.update(mem_limit="640m", cpus="0.2", image="archiv:current",
+                         secrets=["archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"])
+        migration["networks"]["web-archiv"] = {}
         migration.pop("healthcheck")
         daten["services"]["migration"] = migration
         daten["services"]["api"]["depends_on"] = {
@@ -237,9 +267,9 @@ class ComposePruefungTest(unittest.TestCase):
         codes = {b["code"] for b in pruefung.pruefe_compose(daten)}
         self.assertTrue({"BUDGET", "MIGRATION_REIHENFOLGE"} <= codes)
         daten["services"]["api"]["depends_on"]["migration"]["condition"] = "service_completed_successfully"
-        migration["mem_limit"] = "1025m"
+        migration["mem_limit"] = "641m"
         self.assertIn("BUDGET", {b["code"] for b in pruefung.pruefe_compose(daten)})
-        migration.update(mem_limit="1024m", cpus="0.61")
+        migration.update(mem_limit="640m", cpus="0.21")
         self.assertIn("BUDGET", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_sftp_getrenntes_netz_volume_und_nur_eigene_secrets(self):
@@ -296,13 +326,64 @@ class ComposePruefungTest(unittest.TestCase):
                     (ordner / "bundle").mkdir(exist_ok=True)
                     (ordner / "bundle/.env").unlink(missing_ok=True)
                     ergebnis = subprocess.run(["bash", "-c", befehle], cwd=ordner,
-                                              env={"ARCHIV_SFTP_ALLOWED_CIDRS": wert},
+                                              env={"ARCHIV_SFTP_ALLOWED_CIDRS": wert,
+                                                   "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "192.0.2.0/28",
+                                                   "ARCHIV_WERKZEUGE_IMAGE": "archiv:werkzeuge-current"},
                                               text=True, capture_output=True)
                     self.assertEqual(erwartet, ergebnis.returncode, ergebnis.stdout)
                     if erwartet == 0:
-                        self.assertEqual("ARCHIV_SFTP_ALLOWED_CIDRS=" + wert + "\n",
-                                         (ordner / "bundle/.env").read_text())
+                        erwartet_env = "ARCHIV_SFTP_ALLOWED_CIDRS=" + wert + "\n"
+                        if 'printf \'ARCHIV_WERKZEUGE_IMAGE=' in befehle:
+                            erwartet_env = ("ARCHIV_WERKZEUGE_IMAGE=archiv:werkzeuge-current\n"
+                                            "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=192.0.2.0/28\n"
+                                            + erwartet_env)
+                        self.assertEqual(erwartet_env, (ordner / "bundle/.env").read_text())
                     else:
+                        self.assertFalse((ordner / "bundle/.env").exists())
+
+    def test_werkzeug_workflow_patch_schreibt_compose_pflichtvariablen(self):
+        root = pruefung.REPO
+        workflow = Path(".github/workflows/infomaniak-deploy.yml")
+        with tempfile.TemporaryDirectory() as temp:
+            ordner = Path(temp)
+            ziel = ordner / workflow
+            ziel.parent.mkdir(parents=True)
+            ziel.write_text((root / workflow).read_text())
+            patchdatei = str(root / "docs/betrieb/werkzeug-dienst-budget-workflow.diff")
+            bereits_angewendet = subprocess.run(["git", "apply", "--reverse", "--check", patchdatei],
+                                                cwd=ordner, capture_output=True).returncode == 0
+            if not bereits_angewendet:
+                subprocess.run(["git", "apply", patchdatei], cwd=ordner, check=True)
+            text = ziel.read_text()
+            start = text.index('          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS"')
+            ende = text.index("          # Die Datenbank sieht", start)
+            (ordner / "bundle").mkdir()
+            (ordner / ".github/scripts").mkdir(parents=True)
+            (ordner / ".github/scripts/schreibe-env.sh").write_text(
+                (root / ".github/scripts/schreibe-env.sh").read_text())
+            env = {"PATH": "/usr/bin:/bin", "HOST_ARCHIV": "beispiel.invalid",
+                   "ARCHIV_SFTP_ALLOWED_CIDRS": "192.0.2.0/24",
+                   "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "192.0.2.0/28",
+                   "ARCHIV_WERKZEUGE_IMAGE": "archiv:werkzeuge-current"}
+            self.assertIn("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: "
+                          "${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}",
+                          text[text.index("      - name: Bundle schnüren"):start])
+            befehle = text[start:ende]
+            subprocess.run(["bash", "-e", "-c", befehle], cwd=ordner, env=env, check=True, capture_output=True)
+            env_inhalt = (ordner / "bundle/.env").read_text()
+            werte = dict(zeile.split("=", 1) for zeile in env_inhalt.splitlines())
+            compose = (root / "deploy/infomaniak/compose.yml").read_text()
+            pflicht = set(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*):\?", compose))
+            self.assertTrue(pflicht)
+            self.assertTrue(all(werte.get(name) for name in pflicht), pflicht - werte.keys())
+            for name in ("ARCHIV_SFTP_ALLOWED_CIDRS", "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"):
+                for wert in ("", "192.0.2.1\nFREMD=wert", "${FREMD}"):
+                    with self.subTest(name=name, wert=wert):
+                        ungueltig = {**env, name: wert}
+                        (ordner / "bundle/.env").unlink(missing_ok=True)
+                        ergebnis = subprocess.run(["bash", "-e", "-c", befehle], cwd=ordner,
+                                                  env=ungueltig, capture_output=True)
+                        self.assertNotEqual(0, ergebnis.returncode)
                         self.assertFalse((ordner / "bundle/.env").exists())
 
     def test_eigene_images_muessen_trotzdem_auf_basiert_digest_geprueft_werden(self):
@@ -311,6 +392,33 @@ class ComposePruefungTest(unittest.TestCase):
 
         self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
         self.assertIn("deploy/infomaniak/sftp/Dockerfile", pruefung.DOCKERFILES)
+
+    def test_werkzeugdienst_nutzt_nur_dediziertes_internes_netz_und_freigegebenes_image(self):
+        daten = modell()
+        self.assertEqual([], pruefung.pruefe_compose(daten))
+        daten["services"]["werkzeuge"]["networks"] = {"werkzeuge": {}, "intern": {}}
+        self.assertIn("DIENST_NETZ", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten = modell()
+        daten["services"]["werkzeuge"]["image"] = "archiv-werkzeuge:current"
+        self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_werkzeuge_image_referenz_ist_gebunden(self):
+        daten = modell()
+        daten["services"]["werkzeuge"]["image"] = pruefung.WERKZEUGE_IMAGE_REFERENZ
+        self.assertNotIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten["services"]["werkzeuge"]["image"] = "${ARCHIV_WERKZEUGE_IMAGE:-fremd:current}"
+        self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_api_netzkonfiguration_wird_geprueft(self):
+        daten = modell()
+        daten["services"]["api"]["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = (
+            "${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}"
+        )
+        self.assertNotIn("PROXY_NETZ", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+        daten["services"]["api"]["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "10.0.0.0/8"
+
+        self.assertIn("PROXY_NETZ", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_klartext_und_defaultwerte_werden_ohne_wert_gemeldet(self):
         daten = modell()

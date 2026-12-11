@@ -75,11 +75,14 @@ public class SecretPruefung implements ConfigSourceInterceptor {
         ConfigValue getrennteMigration = lesen.apply(GETRENNTE_MIGRATION);
         boolean separat = getrennteMigration != null && Boolean.parseBoolean(getrennteMigration.getValue());
         List<String> rollen = werte(lesen, "archiv.rolle");
+        ConfigValue ohneEigentuemer = lesen.apply("archiv.db.kommando-ohne-eigentuemer");
+        boolean kommandoOhneEigentuemer = rollen.equals(List.of("kommando")) && ohneEigentuemer != null
+                && Boolean.parseBoolean(ohneEigentuemer.getValue());
         boolean startetMigration = migrieren != null && Boolean.parseBoolean(migrieren.getValue())
                 && (!separat || rollen.size() == 1 && rollen.contains("migration"));
         boolean brauchtEigentuemer = startetMigration
                 || separat && "quarkus.liquibase.password".equals(angefragt)
-                && rollen.size() == 1 && rollen.contains("kommando");
+                && rollen.size() == 1 && rollen.contains("kommando") && !kommandoOhneEigentuemer;
         if (brauchtEigentuemer) {
             pflicht.addAll(werte(lesen, PFLICHT_MIGRATION));
         }
