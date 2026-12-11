@@ -101,6 +101,23 @@ def timeout_diagnose(process, program):
     print(f"werkzeug-timeout programm={program} zustand={state} threads={threads}", flush=True)
 
 
+def abbruch_diagnose(program, code, output, truncated):
+    if code == 0:
+        return
+    text = output.lower()
+    if code == 124:
+        grund = "zeit"
+    elif any(hinweis in text for hinweis in (
+            "cannot allocate memory", "can not allocate memory", "failed to allocate",
+            "memory allocation failed", "out of memory", "not enough memory",
+            "std::bad_alloc", "memoryerror")):
+        grund = "speicher-hinweis"
+    else:
+        grund = "unbekannt"
+    print(f"werkzeug-abbruch programm={program} exit={code} grund={grund} "
+          f"ausgabe-gekuerzt={str(truncated).lower()}", flush=True)
+
+
 def dateifehler_diagnose(error):
     stelle, zeile = "unbekannt", 0
     details = []
@@ -379,6 +396,7 @@ def run(payload):
                 output_length = output.tell()
                 output.seek(max(0, output_length - MAX_OUTPUT))
                 result = code, output.read(MAX_OUTPUT).decode("utf-8", "replace"), output_length > MAX_OUTPUT
+                abbruch_diagnose(program, *result)
         workspace(job)
         return result
     finally:

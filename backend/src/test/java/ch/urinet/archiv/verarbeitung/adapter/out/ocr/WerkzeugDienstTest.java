@@ -92,6 +92,30 @@ class WerkzeugDienstTest {
     }
 
     @Test
+    void abbruchdiagnoseProtokolliertNurNeutraleMerkmale() throws Exception {
+        String script = """
+                import importlib.util, sys
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.abbruch_diagnose('ocrmypdf', 0, 'vertraulicher-inhalt', False)
+                dienst.abbruch_diagnose('ocrmypdf', 124, 'vertraulicher-inhalt', False)
+                dienst.abbruch_diagnose('ocrmypdf', 1, 'MemoryError vertraulicher-inhalt', True)
+                dienst.abbruch_diagnose('ocrmypdf', -9, 'vertraulicher-inhalt', False)
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).isZero();
+        assertThat(ausgabe.lines()).containsExactly(
+                "werkzeug-abbruch programm=ocrmypdf exit=124 grund=zeit ausgabe-gekuerzt=false",
+                "werkzeug-abbruch programm=ocrmypdf exit=1 grund=speicher-hinweis ausgabe-gekuerzt=true",
+                "werkzeug-abbruch programm=ocrmypdf exit=-9 grund=unbekannt ausgabe-gekuerzt=false");
+    }
+
+    @Test
     void dateifehlerdiagnoseEnthaeltWederPfadeNochInhalte() throws Exception {
         String script = """
                 import importlib.util, pathlib, sys

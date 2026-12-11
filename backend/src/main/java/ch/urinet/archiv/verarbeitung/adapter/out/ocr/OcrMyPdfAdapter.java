@@ -637,6 +637,7 @@ public class OcrMyPdfAdapter implements OcrPort {
     }
 
     private static OcrFehlgeschlagen ressourcenGrenze(String meldung) {
+        LOG.warnf("OCR-Ressourcengrenze: %s", meldung);
         return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE, meldung);
     }
 
