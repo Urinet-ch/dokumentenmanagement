@@ -10,14 +10,20 @@ import io.quarkus.security.ForbiddenException;
 import io.quarkus.security.UnauthorizedException;
 import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.vertx.http.runtime.RouteConstants;
+import io.quarkus.vertx.http.runtime.VertxHttpRecorder;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.BodyHandler;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.ws.rs.container.ContainerRequestContext;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.resteasy.reactive.server.ServerRequestFilter;
 
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Optional;
 
 /**
@@ -28,8 +34,8 @@ import java.util.Optional;
  * <p>
  * Die Grenze der Anfrage prüft {@link #grenzePruefen} für {@code /api/*} und {@code /public/*} vor der Anmeldung
  * am {@code Content-Length}; die Auswahl beruht auf Upload-Pfad und Multipart-Typ. Nach Anmeldung und
- * Kontingentprüfung begrenzt ein BodyHandler auch chunked-Anfragen. Chunked Multipart auf Upload-Pfaden wird
- * dateigestützt im konfigurierten Arbeitsverzeichnis verarbeitet und an der maximalen Upload-Grösse begrenzt.
+ * Kontingentprüfung begrenzt ein BodyHandler chunked-Anfragen ausserhalb der Upload-Pfade. Chunked Multipart auf
+ * Upload-Pfaden wird beim Lesen begrenzt und vom bestehenden Multipart-Parser verarbeitet.
  * Alle anderen Anfragen (auch Multipart auf normalen Pfaden) nutzen die kleinere Grenze
  * {@code archiv.http.max-anfrage}. Bei einer Überschreitung wird die Verbindung geschlossen, weil der Rest der Anfrage
  * nicht gelesen wird.
@@ -74,14 +80,11 @@ public class ProblemFehlerRoute {
 
     private final Optional<MemorySize> grenze;
     private final MemorySize grenzeOhneUpload;
-    private final String uploadVerzeichnis;
 
     public ProblemFehlerRoute(@ConfigProperty(name = "quarkus.http.limits.max-body-size") Optional<MemorySize> grenze,
-                              @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenzeOhneUpload,
-                              @ConfigProperty(name = "quarkus.http.body.uploads-directory") String uploadVerzeichnis) {
+                              @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenzeOhneUpload) {
         this.grenze = grenze;
         this.grenzeOhneUpload = grenzeOhneUpload;
-        this.uploadVerzeichnis = uploadVerzeichnis;
     }
 
     void einrichten(@Observes Router router) {
@@ -207,11 +210,63 @@ public class ProblemFehlerRoute {
         }
         if (istMultipart(inhaltstyp) && istUploadPfad(kontext.request().method().name(),
                 kontext.request().path())) {
-            BodyHandler.create(true).setUploadsDirectory(uploadVerzeichnis).setDeleteUploadedFilesOnEnd(true)
-                    .setBodyLimit(grenze(kontext)).handle(kontext);
+            kontext.next();
         } else {
             BodyHandler.create(false).setBodyLimit(grenze(kontext)).handle(kontext);
         }
+    }
+
+    @ServerRequestFilter(preMatching = true)
+    public void uploadStromBegrenzen(ContainerRequestContext anfrage, RoutingContext kontext) {
+        if (kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH) != null
+                || !istMultipart(kontext.request().getHeader(HttpHeaders.CONTENT_TYPE))
+                || !istUploadPfad(kontext.request().method().name(), kontext.request().path())
+                || grenze.isEmpty()) {
+            return;
+        }
+        long limit = grenze(kontext);
+        // Der eigene Stromzähler ersetzt Quarkus' leere 413-Antwort durch Problem Details.
+        kontext.remove(VertxHttpRecorder.MAX_REQUEST_SIZE_KEY);
+        InputStream strom = anfrage.getEntityStream();
+        anfrage.setEntityStream(new FilterInputStream(strom) {
+            private long gelesen;
+            private boolean zuGross;
+
+            private void zaehlen(int anzahl) {
+                if (anzahl > 0 && (gelesen > limit - anzahl)) {
+                    zuGross = true;
+                    kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
+                            .putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
+                            .endHandler(ende -> kontext.request().connection().close());
+                    throw new FachFehler(Fehlercode.DATEI_ZU_GROSS);
+                }
+                if (anzahl > 0) {
+                    gelesen += anzahl;
+                }
+            }
+
+            @Override
+            public int read() throws IOException {
+                int wert = in.read();
+                zaehlen(wert < 0 ? 0 : 1);
+                return wert;
+            }
+
+            @Override
+            public int read(byte[] bytes, int offset, int laenge) throws IOException {
+                int anzahl = in.read(bytes, offset, laenge);
+                zaehlen(anzahl);
+                return anzahl;
+            }
+
+            @Override
+            public void close() throws IOException {
+                // Bei Überschreitung schliesst erst der End-Handler die Verbindung nach der Antwort.
+                if (!zuGross) {
+                    super.close();
+                }
+            }
+        });
     }
 
     private static boolean hatEigeneGrenze(RoutingContext kontext) {

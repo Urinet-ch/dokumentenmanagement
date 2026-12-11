@@ -99,6 +99,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -433,10 +434,32 @@ class FehlerInjektionTest {
             assert413Problem(contentLengthAntwort, anmeldung);
         }
 
-        String antwort = chunkedUploadAnfrage(token, grenze + 1, dateiname);
-
-        assert413Problem(antwort, token);
+        for (String pfad : List.of("/api/v1/dokumente", "/api/v1/dokumente/generator",
+                "/api/v1/importe/crm", "/api/v1/wissensentwuerfe/import")) {
+            assert413Problem(chunkedUploadAnfrage(pfad, token, grenze + 1, dateiname), token);
+        }
         assertThat(dokumentAnzahl(dateiname)).isZero();
+    }
+
+    @Test
+    void uebergrosserChunkedWebseitenUploadWirdBegrenzt() throws Exception {
+        long grenze = ConfigProvider.getConfig().getValue("archiv.upload.max-anfrage", MemorySize.class)
+                .asLongValue();
+        String webseite = "qa-grenze-" + UUID.randomUUID().toString().substring(0, 8);
+        String token = schluesselVerwaltung.erstellen("urinet", webseite,
+                "erfassung", null, false).token().text();
+        try {
+            given().auth().oauth2(token).contentType("application/json").body(Map.of("name", "Testperson"))
+                    .when().put("/public/v1/erfassung/bearbeiter/wp:1").then().statusCode(204);
+            assert413Problem(chunkedUploadAnfrage("/public/v1/erfassung/dokumente",
+                    token, grenze + 1, "leer.pdf"), token);
+        } finally {
+            try (Connection c = datenbank.getConnection();
+                 PreparedStatement s = c.prepareStatement("delete from public.api_client where id = ?")) {
+                s.setString(1, ApiToken.lesen(token).orElseThrow().id());
+                s.executeUpdate();
+            }
+        }
     }
 
     @Test
@@ -527,7 +550,8 @@ class FehlerInjektionTest {
         }
     }
 
-    private static String chunkedUploadAnfrage(String anmeldung, long groesse, String dateiname) throws IOException {
+    private static String chunkedUploadAnfrage(String pfad, String anmeldung, long groesse, String dateiname)
+            throws IOException {
         byte[] anfang = ("--grenztest\r\nContent-Disposition: form-data; name=\"dateien\"; filename=\""
                 + dateiname + "\"\r\nContent-Type: application/pdf\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
         byte[] ende = "\r\n--grenztest--\r\n".getBytes(StandardCharsets.US_ASCII);
@@ -539,8 +563,8 @@ class FehlerInjektionTest {
         try (Socket socket = new Socket("127.0.0.1", RestAssured.port)) {
             socket.setSoTimeout(60_000);
             var aus = socket.getOutputStream();
-            String kopf = "POST /api/v1/dokumente HTTP/1.1\r\nHost: localhost\r\n"
-                    + "Authorization: Bearer " + anmeldung + "\r\n"
+            String kopf = "POST " + pfad + " HTTP/1.1\r\nHost: localhost\r\n"
+                    + "Authorization: Bearer " + anmeldung + "\r\nX-Archiv-Bearbeiter: wp:1\r\n"
                     + "Content-Type: multipart/form-data; boundary=grenztest\r\n"
                     + "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
             aus.write(kopf.getBytes(StandardCharsets.US_ASCII));

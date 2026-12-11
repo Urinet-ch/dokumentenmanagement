@@ -22,7 +22,7 @@ class ProblemFehlerRouteTest {
     private static final long MB = 1024L * 1024;
 
     private final ProblemFehlerRoute route = new ProblemFehlerRoute(Optional.of(MemorySize.of(500 * MB)),
-            MemorySize.of(10 * MB), "/tmp");
+            MemorySize.of(10 * MB));
 
     @Test
     void uploadPfadeGeltenBisZurGesamtgrenze() {
@@ -59,7 +59,7 @@ class ProblemFehlerRouteTest {
     @Test
     void dieKleinereGrenzeGewinnt() {
         ProblemFehlerRoute knapp = new ProblemFehlerRoute(Optional.of(MemorySize.of(MB)),
-                MemorySize.of(10 * MB), "/tmp");
+                MemorySize.of(10 * MB));
         assertThat(knapp.grenze("POST", "/api/v1/dokumente", "multipart/form-data; boundary=x")).isEqualTo(MB);
         assertThat(knapp.grenze("POST", "/api/v1/kontakte", "application/json")).isEqualTo(MB);
     }
