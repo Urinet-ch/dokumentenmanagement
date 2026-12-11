@@ -92,7 +92,7 @@ Funktionalität: Handy-Erfassung
     Wenn ich mich anmelde
     Dann bin ich auf der Seite «/erfassen»
     Dann fragt die App nach Aufnahmen ohne Zuordnung: «wartet 1 Aufnahme ohne Zuordnung»
-    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
+    Und ist die Frage nach Aufnahmen ohne Zuordnung bei 375 und 1280 px in beiden Farbschemata barrierefrei
     Und hat das Archiv keinen Upload-Versuch erhalten
     Wenn ich die Aufnahmen übernehme
     Dann hat das Archiv einen Upload-Versuch erhalten

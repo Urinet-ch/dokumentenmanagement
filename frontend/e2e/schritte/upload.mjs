@@ -5,8 +5,10 @@
 import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { axeBefunde, farbschemaSetzen } from './gemeinsam.mjs';
 import {
   direktHochladen,
   echteDokumente,
@@ -323,3 +325,59 @@ Then('passt die Fortschrittsanzeige bei 375 px ohne horizontales Scrollen', asyn
   );
   assert.equal(ueberlauf, false, 'Upload-Fortschritt verursacht horizontales Scrollen');
 });
+
+Then(
+  /^ist die Upload-Fortschrittsanzeige bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
+  { timeout: 120_000 },
+  async function () {
+    const bildordner = process.env.KBQANEU_BILDER;
+    if (bildordner) await mkdir(bildordner, { recursive: true });
+    const status = this.seite.locator('.upload-fortschritt .upload-status').first();
+    assert.equal(await status.getAttribute('role'), 'status');
+    assert.equal(await status.getAttribute('aria-live'), 'polite');
+
+    for (const breite of [375, 1280]) {
+      await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+      const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
+      await menue.waitFor();
+      await this.seite.locator('mat-sidenav-content').evaluate((inhalt) => {
+        inhalt.scrollTop = 0;
+      });
+      if (breite < 960 && (await menue.getAttribute('aria-expanded')) === 'true') {
+        await menue.click();
+      }
+      await this.seite.waitForFunction((viewport) => {
+        const navigation = document.querySelector('mat-sidenav');
+        return (
+          navigation &&
+          !navigation.classList.contains('mat-drawer-animating') &&
+          (viewport < 960
+            ? !navigation.classList.contains('mat-drawer-opened')
+            : navigation.classList.contains('mat-drawer-opened'))
+        );
+      }, breite);
+
+      for (const [schema, farbschema] of [
+        ['hell', 'light'],
+        ['dunkel', 'dark'],
+      ]) {
+        await farbschemaSetzen(this.seite, farbschema);
+        const ueberlauf = await this.seite.evaluate(() =>
+          [document.documentElement, document.querySelector('mat-sidenav-content')].some(
+            (element) => element.scrollWidth > element.clientWidth,
+          ),
+        );
+        const befunde = await axeBefunde(this.seite, null);
+        assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+        assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
+        if (bildordner) {
+          await this.seite.screenshot({
+            path: join(bildordner, `upload-fortschritt-${breite}-${schema}.png`),
+            fullPage: true,
+            animations: 'disabled',
+          });
+        }
+      }
+    }
+  },
+);

@@ -167,7 +167,8 @@ a {
 }
 
 // Sichtbarer Fokus für Tastaturbedienung (WCAG 2.4.7)
-:focus-visible {
+:focus-visible,
+button.mat-mdc-button-base:focus-visible {
   outline: 3px solid var(--urinet-gelb);
   outline-offset: 2px;
 }

@@ -7,11 +7,14 @@ import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
 import { rmSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { archivAttrappe } from '../hilfen/archiv-attrappe.mjs';
 import { anfrageWeiterleiten, direktLesen } from '../hilfen/echtes-backend.mjs';
 import { basisUrl } from '../hilfen/keycloak-attrappe.mjs';
 import { BREITE, HOEHE, kameraVideo, png } from '../hilfen/testbild.mjs';
+import { axeBefunde, farbschemaSetzen } from './gemeinsam.mjs';
 
 const LANGE_KANTE = 2480;
 const MOTIV_DATEI = { 'blatt.png': 'ein Blatt', 'leer.png': 'eine leere Fläche' };
@@ -689,6 +692,75 @@ Then(/^fragt die App nach Aufnahmen ohne Zuordnung: «(.+)»$/, async function (
     /\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/,
   );
 });
+
+Then(
+  /^ist die Frage nach Aufnahmen ohne Zuordnung bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
+  { timeout: 120_000 },
+  async function () {
+    const bildordner = process.env.KBQANEU_BILDER;
+    if (bildordner) await mkdir(bildordner, { recursive: true });
+    const frage = this.seite.locator('[data-test=unzugeordnet-frage]');
+    assert.equal(await frage.getAttribute('aria-live'), 'polite');
+    assert.equal(await frage.getAttribute('aria-atomic'), 'true');
+
+    for (const breite of [375, 1280]) {
+      await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+      await this.seite.waitForFunction((viewport) => {
+        const navigation = document.querySelector('mat-sidenav');
+        return (
+          navigation &&
+          !navigation.classList.contains('mat-drawer-animating') &&
+          (viewport < 960 || navigation.classList.contains('mat-drawer-opened'))
+        );
+      }, breite);
+
+      for (const [schema, farbschema] of [
+        ['hell', 'light'],
+        ['dunkel', 'dark'],
+      ]) {
+        await farbschemaSetzen(this.seite, farbschema);
+        const ueberlauf = await this.seite.evaluate(() =>
+          [document.documentElement, document.querySelector('mat-sidenav-content')].some(
+            (element) => element.scrollWidth > element.clientWidth,
+          ),
+        );
+        const befunde = await axeBefunde(this.seite, null);
+        assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+        assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
+        if (bildordner) {
+          await this.seite.screenshot({
+            path: join(bildordner, `aufnahmen-ohne-zuordnung-${breite}-${schema}.png`),
+            fullPage: true,
+            animations: 'disabled',
+          });
+        }
+      }
+
+      await this.seite.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      const knoepfe = ['[data-test=unzugeordnet-uebernehmen]', '[data-test=unzugeordnet-ablehnen]'];
+      const fokussiert = new Set();
+      for (let i = 0; i < 80 && fokussiert.size < knoepfe.length; i++) {
+        await this.seite.keyboard.press('Tab');
+        for (const selector of knoepfe) {
+          if (fokussiert.has(selector)) continue;
+          const knopf = this.seite.locator(selector);
+          if (await knopf.evaluate((element) => element === document.activeElement)) {
+            const fokusSichtbar = await knopf.evaluate((element) => {
+              const stil = getComputedStyle(element);
+              return element.matches(':focus-visible') && stil.outlineStyle !== 'none'
+                && Number.parseFloat(stil.outlineWidth) >= 2;
+            });
+            assert.equal(fokusSichtbar, true, `${selector}: Tastaturfokus ist nicht sichtbar`);
+            fokussiert.add(selector);
+          }
+        }
+      }
+      assert.equal(fokussiert.size, knoepfe.length, 'Aktionen sind nicht mit der Tabulatortaste erreichbar');
+    }
+  },
+);
 
 When('ich die Aufnahmen übernehme', async function () {
   await this.seite.locator('[data-test=unzugeordnet-uebernehmen]').click();
