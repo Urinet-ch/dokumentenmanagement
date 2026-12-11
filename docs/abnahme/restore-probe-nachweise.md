@@ -200,6 +200,11 @@ Zeitgrenze; Ergebnis und Zähler, keine Inhalte, protokollieren.
    **Abbruch:** Alarm fehlt oder der Test verändert den echten Alarmzustand
    ohne freigegebenen Rückweg.
 
+   Ergänzend prüft der [isolierte Regeltest](../../tools/restore-alarm-test/README.md)
+   den 35-Tage-Alarm mit synthetischen Zeitreihen gegen eine übergebene
+   Monitoring-Regeldatei. Er ersetzt weder die freigegebenen Alarmtests noch
+   den Nachweis der aktivierten Regel und der Benachrichtigung.
+
 ### 31.15 – Probe-Schlüssel und Hash-Spiegel
 
 **Vorhanden:** Ein grünes Probe-Statusartefakt bestätigt nicht die Ablage-,

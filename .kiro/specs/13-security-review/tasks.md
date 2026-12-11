@@ -284,6 +284,12 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
+- [ ] 46.44 SR-B8-05 Schlüsselwechsel des Datenschlüssels (`tief`) [Backend]
+  - Entscheid Fabian 11.12.2026: als eigene Aufgabe nach dem Start; Status bleibt offen.
+  - Betroffen: Spec 02, design.md «Verschluesselung».
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.8_
+
 - [ ] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
   - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`.
   - Betroffen: Spec 06, Req 4.9; Spec 01, Req 2.1. Prüfbereich B2, ASVS V7, V10.
@@ -342,6 +348,12 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
     der Lesungen (43.14) als neu eingestuft; Klartext privat (E8). Zusammenhang SR-B4-05.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.14_
+
+- [ ] 46.124 SR-B3-06 Einheitliche Antworten bei ID-Abfragen (`tief`) [Backend]
+  - Entscheid Fabian 11.12.2026: Umsetzung frühestens ab 19.12.2026; Status bleibt offen.
+  - Betroffen: Spec 11, Req 6.5; Spec 02, Req 7.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.3_
 
 - [ ] 46.140 SR-B9-01 Zwischenspeicherung von API-Antworten im Browser (`mittel`) [Backend]
   - Behoben: PR #1136; unabhängige Prüfung ausstehend.
