@@ -9,13 +9,13 @@ Die Werkzeuge starten, stoppen oder verändern keine Archiv-Dienste.
 ## Budget und Abbruch
 
 Für die Messung nach Aufgabe 31.3 gilt das Budget aus Req 16.30: Summe der
-`mem_limit` höchstens 2144 MiB und der `cpus` höchstens 1.7, einschliesslich
+`mem_limit` höchstens 2400 MiB und der `cpus` höchstens 1.7, einschliesslich
 `sftp` und Werkzeug-Dienst (Entscheid Fabian 11.12.2026 für Stufe B; zuvor 1.6 CPU). Die ältere
 Messung aus Aufgabe 1.10 und die unten genannten Skripte behandeln nur `api`,
 `kc` und `db`; sie prüfen weder `sftp` noch das neue Gesamtbudget. Insbesondere
 ist ihr ausgegebenes «Abbruchkriterium» kein Abnahmenachweis für Aufgabe 31.3.
 Für diese Aufgabe müssen Limits und Spitzenverbrauch aller Archiv-Dienste
-betrachtet und die gleichzeitigen Phasen gegen 2144 MiB / 1.7 CPU geprüft werden.
+betrachtet und die gleichzeitigen Phasen gegen 2400 MiB / 1.7 CPU geprüft werden.
 Der kurzlebige Migrationsdienst und sein geordneter Start sind einzubeziehen;
 fehlt ein Dienst in der Prüfung, ist sie unvollständig und kein Nachweis.
 

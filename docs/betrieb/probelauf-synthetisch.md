@@ -36,7 +36,7 @@ konfiguration und gehören nicht in dieses Repo oder den Abnahmebericht.
 | Profil | Zielordner | Einstellungen |
 | --- | --- | --- |
 | «Archiv Stapel» | `/stapel` | Duplex, lange Kante, Farbe, 300 dpi, mehrseitiges PDF |
-| «Archiv Einzeln» | `/einzeln` | Einzeldokument |
+| «Archiv Einzeln» | `/einzeln` | Einzeldokument, einseitig, Farbe, 300 dpi |
 | «Archiv Glas» | `/glas` | Vorlagenglas, einseitig |
 
 Beim Gerät ausserdem «Hintergrundfarbe entfernen» ausschalten und den
@@ -74,38 +74,17 @@ nachgebildeten QR-Seiten.
 ## 4. Stapelprotokoll sichern und vergleichen
 
 Das Protokoll vor jeder Entscheidung im Eingangskorb abrufen, solange der
-Stapel den Status `GETRENNT` hat. Einen Export-Knopf gibt es nicht. Token aus
-der lokalen Datei lesen lassen; nie als Kommandozeilenargument oder
-Umgebungsvariable einsetzen. Falls nötig, die Dateirechte auf dem Mac setzen:
+Stapel den Status `GETRENNT` hat. In der angemeldeten Web-App die Seite
+«Stapel» öffnen und den Stapel auswählen. «Stapelprotokoll als JSON
+herunterladen» speichert die bereits in der Sitzung angezeigten Daten als
+`stapelprotokoll.json`. Den Download direkt unter
+`~/urinet-archiv-probelauf/stapelprotokoll.json` ausserhalb des Repositorys
+und der Golden-Wurzel ablegen.
 
-```sh
-chmod 600 ~/.config/urinet-archiv/token
-```
-
-Im Repository-Hauptverzeichnis den folgenden Python-Aufruf ausführen. Die
-beiden Platzhalter im Skript durch die Werte der Testumgebung ersetzen. Das
-Skript schreibt das Protokoll nur in den lokalen Ausgabeordner und gibt das
-Token nicht aus:
-
-```sh
-python3 - <<'PY'
-from pathlib import Path
-from urllib.request import Request
-
-from tools.archiv_client import _OEFFNER, _adresse, token_lesen
-
-api_basis_url = "<API-BASIS-URL>"
-stapel_id = "<STAPEL-ID>"
-ziel = Path.home() / "urinet-archiv-probelauf" / "stapelprotokoll.json"
-request = Request(
-    _adresse(api_basis_url) + f"/api/v1/stapel/{stapel_id}",
-    headers={"Authorization": f"Bearer {token_lesen()}"},
-)
-with _OEFFNER.open(request, timeout=120) as antwort:
-    ziel.write_bytes(antwort.read())
-print(f"Stapelprotokoll gespeichert: {ziel}")
-PY
-```
+Für den Abruf genügt ein berechtigtes Benutzerkonto in der Web-App; es wird
+weder ein API-Token noch ein kopiertes Sitzungstoken benötigt. Keine
+Anmeldedaten oder Sitzungstoken in Befehle, Umgebungsvariablen, Logs oder
+Berichte übernehmen.
 
 Das Vergleichswerkzeug gegen die vom Generator erzeugte Erwartung ausführen:
 

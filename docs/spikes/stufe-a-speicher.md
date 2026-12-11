@@ -83,14 +83,14 @@ Worker; der OCR-Werkzeugprozess läuft separat in `werkzeuge`.
 
 | Dienst | Speicherlimit | CPU-Limit |
 |---|---:|---:|
-| `api` (API und Worker) | 768 MiB | 0.2 |
+| `api` (API und Worker) | 1024 MiB | 0.2 |
 | `werkzeuge` | 384 MiB | 0.5 |
 | `db` | 256 MiB | 0.3 |
 | `kc` | 640 MiB | 0.6 |
 | `sftp` | 96 MiB | 0.1 |
-| **Gleichzeitig laufende Dienste gesamt** | **2144 MiB** | **1.7** |
+| **Gleichzeitig laufende Dienste gesamt** | **2400 MiB** | **1.7** |
 
-`migration` hat separat 768 MiB / 0.2 CPU und läuft nicht gleichzeitig mit
+`migration` hat separat 1024 MiB / 0.2 CPU und läuft nicht gleichzeitig mit
 `api`; sie gehört nicht in die laufende Messung. Vor dem Start müssen alle fünf
 Dienste laufen und gesund sein, `migration` darf nicht laufen. Wenn ein Dienst
 fehlt, ungesund ist oder ein Speicherlimit von der Tabelle abweicht, nicht
@@ -207,7 +207,7 @@ Alle Speicherwerte in MiB; leere Felder erst nach der Messung ergänzen.
 
 | Dienst (Limit) | Leerlauf-Spitze | Upload-Spitze | OCR-Spitze |
 |---|---:|---:|---:|
-| `api` (768) |  |  |  |
+| `api` (1024) |  |  |  |
 | `werkzeuge` (384) |  |  |  |
 | `db` (256) |  |  |  |
 | `kc` (640) |  |  |  |
