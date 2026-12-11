@@ -284,7 +284,9 @@ def token_lesen() -> str:
         token = pfad.read_bytes()
     except OSError:
         raise ArchivFehler("Die Token-Datei kann nicht gelesen werden.") from None
-    if token.endswith(b"\n"):
+    if token.endswith(b"\r\n"):
+        token = token[:-2]
+    elif token.endswith(b"\n"):
         token = token[:-1]
     if not token or any(byte < 0x21 or byte > 0x7E for byte in token):
         raise ArchivFehler("Die Token-Datei muss genau eine Zeile druckbares ASCII ohne Leerzeichen enthalten.")
