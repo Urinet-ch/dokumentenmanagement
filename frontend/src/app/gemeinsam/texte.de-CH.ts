@@ -802,6 +802,7 @@ export const TEXTE = {
     fortschritt: 'Fortschritt des Uploads',
     fortschrittProzent: (prozent: number) => `${prozent} % übertragen`,
     fortschrittDatei: (prozent: number) => `Wird hochgeladen – Gesamtfortschritt: ${prozent} %`,
+    fortschrittUnterbrochen: 'Die Übertragung wurde unterbrochen. Bitte prüfen Sie den Eingangskorb, bevor Sie erneut hochladen.',
     fortschrittTitel: 'Upload-Fortschritt',
     fortschrittStatus: {
       NEU: 'Wartet',

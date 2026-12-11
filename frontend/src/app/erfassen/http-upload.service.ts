@@ -1,8 +1,8 @@
-import { HttpEventType } from '@angular/common/http';
+import { HttpContext, HttpEvent, HttpEventType } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, filter, map, of } from 'rxjs';
 import { DokumenteService } from '../gemeinsam/api';
-import { UploadEreignis, UploadPort } from './upload-port';
+import { MIT_UPLOAD_FORTSCHRITT, UploadEreignis, UploadErgebnis, UploadPort } from './upload-port';
 import { uploadProblem } from './upload-problem';
 
 export const UPLOAD_PFAD = '/api/v1/dokumente';
@@ -28,24 +28,27 @@ export class HttpUploadService extends UploadPort {
         undefined,
         'events',
         true,
+        { context: new HttpContext().set(MIT_UPLOAD_FORTSCHRITT, true) },
       )
       .pipe(
-        map((ereignis): UploadEreignis | null => {
-          if (ereignis.type === HttpEventType.UploadProgress) {
-            const prozent = ereignis.total
-              ? Math.round((100 * ereignis.loaded) / ereignis.total)
-              : 0;
-            return { typ: 'fortschritt', prozent };
-          }
-          if (ereignis.type === HttpEventType.Response) {
-            return { typ: 'fertig', ergebnisse: ereignis.body ?? [] };
-          }
-          return null;
-        }),
+        map(uploadEreignis),
         filter((ereignis): ereignis is UploadEreignis => ereignis !== null),
         catchError((fehler: unknown) => of(fehlerAlsEreignis(fehler))),
       );
   }
+}
+
+export function uploadEreignis(ereignis: HttpEvent<UploadErgebnis[]>): UploadEreignis | null {
+  if (ereignis.type === HttpEventType.UploadProgress) {
+    const prozent = ereignis.total
+      ? Math.min(100, Math.round((100 * ereignis.loaded) / ereignis.total))
+      : 0;
+    return { typ: 'fortschritt', prozent };
+  }
+  if (ereignis.type === HttpEventType.Response) {
+    return { typ: 'fertig', ergebnisse: ereignis.body ?? [] };
+  }
+  return null;
 }
 
 // Sind alle Dateien abgelehnt, kommt Problem Details mit der Erweiterung `ergebnisse` (design.md «Upload»)
