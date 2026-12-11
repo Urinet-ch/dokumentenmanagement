@@ -44,6 +44,7 @@ export class DokumentGrossansicht implements OnDestroy {
   protected readonly datei = signal<DokumentDownloadAdresse | null>(null);
   protected readonly variante = signal<Variante>('pdfa');
   protected readonly originalNr = signal(1);
+  protected readonly letztesOriginal = signal<number | null>(null);
   private bildAbo = new Subscription();
 
   constructor() {
@@ -62,7 +63,8 @@ export class DokumentGrossansicht implements OnDestroy {
   }
 
   protected originalWechseln(nr: number): void {
-    if (nr < 1 || nr > 9999 || this.dateiLaedt()) return;
+    const letztes = this.letztesOriginal();
+    if (nr < 1 || nr > 9999 || (letztes !== null && nr > letztes) || this.dateiLaedt()) return;
     this.originalNr.set(nr);
     this.dateiFreigeben();
     this.dateiLaden();
@@ -131,6 +133,7 @@ export class DokumentGrossansicht implements OnDestroy {
   protected dateiLaden(): void {
     this.dateiFehler.set(false);
     this.dateiLaedt.set(true);
+    const angeforderteOriginalNr = this.originalNr();
     this.port
       .adresse(this.daten.id, this.variante(), 'vorschau', this.originalNr())
       .pipe(
@@ -157,8 +160,28 @@ export class DokumentGrossansicht implements OnDestroy {
           this.dateiFreigeben();
           this.datei.set(adresse);
         },
-        error: () => {
+        error: (fehler: unknown) => {
           this.dateiLaedt.set(false);
+          if (
+            this.variante() === 'original' &&
+            fehler instanceof HttpErrorResponse &&
+            fehler.status === 404 &&
+            angeforderteOriginalNr > 1
+          ) {
+            this.letztesOriginal.set(
+              Math.min(this.letztesOriginal() ?? 9999, angeforderteOriginalNr - 1),
+            );
+            this.originalNr.set(angeforderteOriginalNr - 1);
+            this.dateiLaden();
+            return;
+          }
+          if (
+            this.variante() === 'original' &&
+            fehler instanceof HttpErrorResponse &&
+            fehler.status === 404
+          ) {
+            this.letztesOriginal.set(0);
+          }
           this.dateiFehler.set(true);
         },
       });

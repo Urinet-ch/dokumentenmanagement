@@ -94,7 +94,6 @@ export class UploadFortschritt {
         if (ereignis.typ === 'fortschritt') {
           this.liste.update((werte) => werte.map((eintrag) =>
             schluessel.includes(eintrag.schluessel) ? { ...eintrag, prozent: ereignis.prozent } : eintrag));
-          this.speichern();
         } else {
           beendet = true;
           if (ereignis.typ === 'fertig') {
