@@ -1,4 +1,4 @@
-Am Handy fehlt oft gerade das Netz. Erfassen geht trotzdem: Ihre Aufnahmen bleiben auf dem Gerät in der Warteschlange und werden hochgeladen, sobald wieder eine Verbindung besteht.
+Am Handy fehlt oft gerade das Netz. Erfassen geht trotzdem: Ihre Aufnahmen bleiben auf dem Gerät in der Warteschlange. Zum Hochladen brauchen Sie eine Verbindung und eine Anmeldung; Aufnahmen ohne Anmeldung müssen Sie zuerst übernehmen.
 
 > **Hinweis:** Erfassen Sie Dokumente nur auf Ihrem eigenen Gerät und sichern Sie es mit einer Gerätesperre, zum Beispiel PIN, Passwort oder Biometrie. Bis zum Upload liegen Original und Arbeitsfassung auf diesem Gerät.
 
@@ -21,12 +21,12 @@ Ohne Verbindung ist keine Anmeldung möglich. Mit der Kamera erfassen können Si
    «So funktioniert es» auf der Anmeldekarte öffnet vorher diese Hilfe.
 2. Die Seite «Erfassen» zeigt «Sie sind nicht angemeldet. Aufnahmen bleiben auf diesem Gerät. Nach der Anmeldung fragt die App, ob Sie sie übernehmen oder ablehnen möchten.»
 3. Nehmen Sie die Seiten auf und wählen Sie «Erfassung abschliessen».
-4. Sobald wieder eine Verbindung besteht, wählen Sie «Anmelden». Seiten, die noch nicht abgeschlossen sind, legt die App vorher in die Warteschlange. Nach der Anmeldung fragt die App, ob Sie die Aufnahmen übernehmen oder ablehnen möchten. «Übernehmen» ordnet sie Ihrem Konto zu und lädt sie hoch. «Ablehnen» löscht sie endgültig von diesem Gerät.
+4. Sobald wieder eine Verbindung besteht, wählen Sie «Anmelden». Seiten, die noch nicht abgeschlossen sind, legt die App vorher in die Warteschlange. Nach der Anmeldung zeigt die App «Aufnahmen ohne Zuordnung» mit Anzahl und Aufnahmezeitpunkten, auch wenn Sie sich auf einer anderen Seite befinden. «Übernehmen» ordnet die Aufnahmen Ihrem Konto zu; bei Verbindung werden sie hochgeladen. «Ablehnen» löscht sie endgültig von diesem Gerät.
 
 Ohne Anmeldung gibt es nur die Kamera, nicht das Hochladen von Dateien.
 Der Knopf «Hilfe» öffnet auf dieser Seite auch ohne Anmeldung diesen Abschnitt, ohne Ihre Aufnahme zu verlassen.
 
-> **Achtung:** Aufnahmen ohne Anmeldung gehören noch niemandem. Sie werden erst nach Ihrer ausdrücklichen Entscheidung zugeordnet oder gelöscht. Ohne Entscheid bleiben sie auf dem Gerät und werden nicht hochgeladen.
+> **Achtung:** Aufnahmen ohne Anmeldung gehören noch niemandem. Ohne Entscheid werden sie nicht hochgeladen; beim Start der App werden solche Aufnahmen nach 7 Tagen automatisch entfernt.
 
 ## Wenn ein Upload nicht klappt
 
