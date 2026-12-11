@@ -46,6 +46,14 @@ services:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
       ARCHIV_ROLLE: migration
       ARCHIV_TSA_DIENSTE: sgpki,freetsa
+      ARCHIV_STUFE: A
+      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-a-
+      ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
+      ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D
+      JAVA_OPTS_APPEND: >-
+        -Djava.util.logging.manager=org.jboss.logmanager.LogManager
+        -Xmx384m -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=32m
+        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
       - archiv_db_owner
@@ -54,8 +62,10 @@ services:
       - infomaniak_ai_token
       - archiv_manifest_key
       - namenssperre_salz
+      - archiv_api_token_pepper
     networks:
       intern: {}
+      web-archiv: {}
     depends_on:
       db:
         condition: service_healthy
