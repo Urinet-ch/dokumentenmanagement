@@ -591,6 +591,26 @@ def api_bereit(project, override, compose_file):
     raise ProbeFehler(f"Die API hat den Readiness-Endpunkt nicht als bereit gemeldet ({letzte_antwort}).")
 
 
+def sicherungskommando_pruefen(project, override, compose_file):
+    """Wie deploy/backup/taeglich.sh: Kommando im Wegwerf-Container des API-Dienstes, ohne Eigentümer-Secret."""
+    result = subprocess.run(
+        compose_command(project, override, "run", "--rm", "--no-deps", "--no-TTY", "api", "sh", "-c",
+                        'exec java ${JAVA_OPTS_APPEND:-} -jar /deployments/quarkus-run.jar "$@"', "archiv",
+                        "sicherung", "inventar", "--mandant", "urinet", compose_file=compose_file),
+        env=probe_env(),
+        text=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=180,
+        check=False,
+    )
+    if result.returncode != 0:
+        print(result.stdout[-3000:], file=sys.stderr)
+        raise ProbeFehler(f"«sicherung inventar» ist im API-Dienst fehlgeschlagen (Exit {result.returncode}).")
+    print("Sicherungskommando läuft im API-Dienst.")
+
+
 def logs_ausgeben(project, override, migration_log, compose_file):
     if migration_log.is_file() and migration_log.stat().st_size:
         print("Log des Migrationslaufs:", file=sys.stderr)
@@ -633,6 +653,8 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
         starte_und_warte(project, override, "werkzeuge", compose_file)
         starte_und_warte(project, override, "api", compose_file)
         api_bereit(project, override, compose_file)
+        if upgrade:
+            sicherungskommando_pruefen(project, override, compose_file)
     except (ProbeFehler, subprocess.TimeoutExpired) as exc:
         print(f"Fehler im Fall «{name}»: {exc}", file=sys.stderr)
         logs_ausgeben(project, override, migration_log, compose_file)
