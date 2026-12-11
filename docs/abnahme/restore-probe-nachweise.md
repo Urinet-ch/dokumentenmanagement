@@ -158,20 +158,30 @@ zurückbleiben. Nur Lauf-IDs, Ergebnis und Zähler festhalten.
    erfolgreich; das Lauf-Manifest erfasst pro Mandant die vollständige Kette
    ab Vollexport, `FERTIG` und Manifest werden gemeinsam veröffentlicht.
    **Abbruch:** ein Test schlägt fehl. Dies ersetzt nicht den Systemnachweis.
-2. **Ort: Mac, freigegebener Infra-Checkout. Befehl:**
+2. **Ort: Mac, eigener App-Checkout und freigegebener Infra-Checkout.**
+   `APP_CHECKOUT` und `INFRA_CHECKOUT` bezeichnen diese Checkouts; vor dem
+   Vergleich den aktuellen, freigegebenen `origin/main`-Stand im App-Checkout
+   sicherstellen. **Befehl:**
 
    ```sh
-   cd "$HOME/git/infomaniak-vps"
-   bash tests/probe-compose-test.sh
-   bin/probe-compose-check probe/compose.yml "$HOME/git/dokumentenmanagement-copilot-kbrestorewege/deploy/probe/compose.yml"
+   (
+     set -eu
+     app_compose=$(mktemp)
+     trap 'rm -f -- "$app_compose"' EXIT
+     git -C "$APP_CHECKOUT" show origin/main:deploy/probe/compose.yml > "$app_compose"
+     cd "$INFRA_CHECKOUT"
+     bash tests/probe-compose-test.sh
+     bin/probe-compose-check probe/compose.yml "$app_compose"
+   )
    ```
 
-   Der zweite Befehl vergleicht mit der Datei im eigenen App-Worktree; dessen
-   Commit muss dem freigegebenen App-Stand entsprechen. **Erwartung:** beide
-   Befehle Exit 0. **Abbruch:** Drift, Fehler oder nicht bestätigter Stand.
-   Beim Quellenvergleich am 11.12. wichen App `02c43a4c0` und Infra
-   `455c65e` bei der Compose-Datei ab; die Infra-Kopie entsprach ihrem
-   Checker. Bis zur Klärung nicht von einem bestandenen Vergleich ausgehen.
+   **Erwartung:** Test und Vergleich mit dem freigegebenen App-Stand enden
+   mit Exit 0. **Abbruch:** Drift, Fehler oder nicht bestätigter Stand.
+   Beim früheren Quellenvergleich am 11.12. unterschieden sich CPU-Grenzen
+   mehrerer Probe-Dienste und eine Kommentarzeile. Die Infra-Kopie und ihre
+   Prüfsumme wurden mit `infomaniak-vps` #46 nachgeführt und ausgerollt;
+   die Prüfsumme auf dem Server wurde bestätigt. Ein späterer Vergleich
+   bleibt bei jeder Änderung erforderlich.
 3. **Ort: VPS-Terminal, lesend, durch Fabian. Befehl:**
 
    ```sh
@@ -179,9 +189,11 @@ zurückbleiben. Nur Lauf-IDs, Ergebnis und Zähler festhalten.
    ```
 
    **Erwartung:** Exit 0; die bereitgestellte Datei entspricht der im
-   installierten Checker verankerten Prüfsumme. **Abbruch:** Fehler oder
-   nicht belegter freigegebener Checker-Stand. Dies prüft weder Deploy-Commit
-   noch das veröffentlichte Manifest mit Marker.
+   installierten Checker verankerten Prüfsumme. Das gilt auch, wenn dieser
+   Checker hinter App-`main` liegt; Exit 0 allein belegt daher keinen
+   aktuellen App-Stand. **Abbruch:** Fehler oder nicht belegter
+   freigegebener Checker-Stand. Dies prüft weder Deploy-Commit noch das
+   veröffentlichte Manifest mit Marker.
 4. **Ort: VPS-Terminal, lesend, durch Fabian. Befehl:**
 
    ```sh
@@ -241,16 +253,21 @@ Zeitgrenze; Ergebnis und Zähler, keine Inhalte, protokollieren.
    `concurrency`-Gruppe `restic`, kein Abbruch laufender Gruppenmitglieder.
    **Abbruch:** Eintrag fehlt oder freigegebener Stand unklar. Dies zeigt nur
    die Repo-Konfiguration, nicht, ob der Zeitplan tatsächlich aktiv ist.
-4. **Ort: GitHub Actions.** Nur nach Freigabe des Wartungsfensters und
-   bestätigter Isolation von Quelle, Zweitkopie, Probe-Bucket und Zielsystem
-   den Workflow `Archiv Restore-Probe` über «Run workflow» auf `main`
-   auslösen. Er verwendet die konfigurierten Secrets und Variablen, wählt den
-   jüngsten vollständigen Lauf und kann die `api` anhalten sowie den
-   Probe-Bucket bereinigen; `workflow_dispatch` bietet keine Lauf-ID- oder
-   Test-Tag-Eingabe. **Erwartung:** Abschluss `success`, Statusartefakt und
+4. **Blockiert – derzeit nicht ausführen.** Der vorhandene Dispatch kann
+   weder ein eigenes Test-Tag noch eine Lauf-ID wählen; der sichere
+   isolierte Testweg fehlt. Der heutige Workflow verwendet konfigurierte
+   Secrets und Variablen, wählt den jüngsten vollständigen Lauf und kann die
+   `api` anhalten sowie den Probe-Bucket bereinigen. **Ort: GitHub Actions.**
+   Erst nach Bereitstellung und Prüfung des isolierten Testwegs, Freigabe des
+   Wartungsfensters und bestätigter Isolation von Quelle, Zweitkopie,
+   Probe-Bucket und Zielsystem den freigegebenen Testworkflow auslösen.
+   **Erwartung:** Abschluss `success`, Statusartefakt und
    Phasen einschliesslich Anmeldung, Bucket, Prüflauf und Zählvergleich
    nachvollziehbar. **Abbruch:** Isolation, eigenes Test-Tag, Budget oder
    Phase nicht nachgewiesen; keine Auslösung als Ersatz für einen Testweg.
+   Das Gate nimmt Artefakte und Start erst ab Beginn des konfigurierten
+   UTC-Abholfensters an; zusätzlich gilt die Sammelfrist ab dem ersten
+   angenommenen Artefakt.
    Alarmtests und ausgelassenes Artefakt auf dem System: «Fehlt noch».
 
 ### 31.15 – Probe-Schlüssel und Hash-Spiegel
