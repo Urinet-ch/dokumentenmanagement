@@ -5,6 +5,8 @@ derselben VPS, nicht eine zweite Maschine (Entscheid Fabian vom 28.11.2026, Vari
 Arbeitsanleitung, kein Betriebsnachweis und keine Freigabe für echte Belege. Betriebsnachweise gehören in die
 [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md), ausserhalb des Repos. Keine Betriebswerte,
 Geheimnisse, Beleginhalte oder personenbezogenen Angaben hier eintragen.
+Die noch fehlenden Bedienwege und zuständigen Repositories sind in
+[Offene Bedienwege](./offene-bedienwege.md) nach Bedarf geordnet.
 
 ## Stand und harte Voraussetzungen
 
@@ -33,7 +35,7 @@ nicht als Betriebsnachweis.
 | 31.5 | Monitoring und Alarmierung eingerichtet und geprüft; Wartungsfenster der Restore-Probe korrekt berücksichtigt. |
 | 31.6 | Leistungsmessung auf der VPS abgeschlossen; allfälliges verfehltes Ziel Fabian als Entscheid vorgelegt. |
 | 31.10 | Im Infra-Repo dokumentiertes eigenes Netz für Traefik und Archiv. Die Aufgabenliste sagt, es sei umgesetzt und ausgerollt; dieser Text hat das nicht geprüft. |
-| Probe-Compose-Kopie | Im Infra-Repo ist nicht dokumentiert, wo die vom Gate verwendete Kopie von `deploy/probe/compose.yml` liegt und wie sie freigegeben und ausgerollt wird. Pfad, Commit und Übereinstimmung fehlen als Nachweis. |
+| Probe-Compose-Kopie | Das lokal bekannte Infra-`origin/main` beschreibt in `README.md` die Kopie `probe/compose.yml`, den Vergleich mit `bin/probe-compose-check` und die Installation über `bootstrap.sh`. Tatsächlich ausgerollter Commit und Übereinstimmung der Gate-Kopie fehlen als Nachweis. |
 | `ARCHIV_RESTORE_QUELLSTUFE` | Auf `main` steht derzeit `A`. Der PR-Diff schlägt `B` vor. Für die letzte Stufe-A-Probe muss die Quelle `A` sein; für die Probe nach dem Wechsel (31.9) muss `B` gelten. Tatsächlicher Wert in der Gate-Kopie und Wechselzeitpunkt sind nicht belegt. |
 | Produktiver Bucket | Es fehlt hier ein freigegebener, nachvollziehbarer Klickweg oder Befehl für Anlage und Prüfung des Produktiv-Buckets. Versionierung, Object Lock und Bucket Policy (Deny auf `s3:BypassGovernanceRetention`) müssen vor Nutzung am echten Ziel belegt sein. |
 | Zeitstempeldienste | Die Repo-Compose-Datei enthält `sgpki,freetsa`; das belegt weder Erreichbarkeit noch einen erfolgreichen produktiven RFC-3161-Stempel. Das erste produktive Manifest mit beiden Zeitstempeln ist nachzuweisen. |
@@ -177,8 +179,8 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
 11. **Infra – Probe-Gate für B vorbereiten.** Vor dem nächsten Sicherungs-/Probe-Lauf die exakt freigegebene
     `deploy/probe/compose.yml` aus dem gemergten Stand in die vom Gate verwendete Kopie übernehmen, den freigegebenen
     Infra-Deployweg benutzen und Quellstufe, Images, Netze, Limits und Secrets gegen den Repo-Stand prüfen. Die
-    genaue Kopie, ihr Pfad, ihr Freigabe-/Deployweg und ihr ausgerollter Commit sind derzeit nicht dokumentiert;
-    dies ist ein harter Blocker, bis Infra die Angaben und den Nachweis ausserhalb des Repos bereitstellt.
+    vorgesehene Kopie und der Installationsweg sind im Infra-README beschrieben; tatsächlicher Stand, Freigabe
+    und ausgerollter Commit sind damit nicht belegt. Dies bleibt ein harter Blocker bis zum Infra-Nachweis.
     `ARCHIV_RESTORE_QUELLSTUFE` bleibt für die letzte synthetische A-Probe `A`; für die B-Probe nach dem Wechsel
     muss es `B` sein. Nicht nur das Repo prüfen, sondern den Wert der tatsächlich verwendeten Gate-Kopie.
 
