@@ -31,9 +31,17 @@ werden dürfen; Abhängigkeiten, Freigaben und manuelle Nachweise bleiben massge
 
 ## Zwingend für die Produktivsetzung
 
-Abgeleitet aus den Taskdateien und dem Bericht `docs/sicherheit/review-2026-12.md` auf diesem Stand.
+Abgeleitet aus den Taskdateien und dem Bericht `docs/sicherheit/review-2026-12.md` auf `origin/main`.
 Massgeblich ist die Go/No-go-Checkliste `docs/betrieb/start-echtbelege.md`; diese Übersicht ersetzt
 sie nicht. Richtwert für den ersten echten Beleg: 31.12.2026, Stichtag der Umstellung 01.01.2027.
+
+Stand 11.12.2026: Der Golden-Lauf zum Erfassungsprompt v7 (PR #953) ist bestanden: 18 von 20
+richtig, 0 falsche Felder ab Schwelle 0.8. Aufgabe 31.3 ist gemäss Fabian am 11.12.2026
+abgeschlossen: Der zweite Messlauf und die Netzprüfung stehen in `docs/spikes/stufe-a-speicher.md`;
+die Prüfung der Stufe-B-Netze beim Wechsel bleibt getrennt. Die Nachprüfungen SR-B2-01, SR-B8-01 und SR-B8-04 sind im
+Bericht dokumentiert. Am 11.12.2026 wurde Stand `76e8219ab` ausgerollt (Deploy-Lauf
+`48718765435`); er enthält PR #1111 zu SR-B5-01 und PR #1186. Spätere Merges sind noch nicht
+als ausgerollt belegt.
 
 ### A. Vor dem ersten echten Beleg (Spec 01, 31.8 Go/No-go)
 
@@ -42,56 +50,59 @@ Ohne Go/No-go kommt kein echter Beleg ins Archiv; Fabian entscheidet bei No-go �
 | Voraussetzung | Aufgabe | Stand |
 |---|---|---|
 | Wechsel auf Stufe B: Stufenwerte, Prüfungen im Repo | Spec 01, 31.2 | offen |
-| Speichermessung und Schutzmassnahmen auf der VPS | Spec 01, 31.3 | offen |
+| Speichermessung und Schutzmassnahmen auf der VPS | Spec 01, 31.3 | Messung und Netzprüfung am 11.12.2026 dokumentiert; Stufe-B-Netze beim Wechsel prüfen |
 | Sicherung mit Zweitkopie und Restore-Probe auf der VPS | Spec 01, 31.4 | offen |
 | Überwachung auf der VPS | Spec 01, 31.5 | offen |
-| Leistungsmessung auf der VPS | Spec 01, 31.6 | offen |
-| Wechsel: Testdaten bereinigen, Stufe B starten | Spec 01, 31.7 | offen |
+| Leistungsmessung auf der VPS | Spec 01, 31.6 | offen; PR #1172 offen |
+| Wechsel: Testdaten bereinigen, Stufe B starten | Spec 01, 31.7 | offen; Drehbuch aus PR #1180 gemergt |
 | Abnahme Security Review Priorität 1 (Spec 13, Req 8.2/8.3) | Spec 13, 44.7 | offen |
 
-Die Abnahme der Priorität 1 verlangt: Abdeckungsnotiz je Bereich, ausgefüllte Prüfliste Betrieb (44.3, 44.4),
-**kein Befund `kritisch` oder `hoch` offen**, jeder Befund `mittel` nachgeprüft oder angenommen, Freigabe des
-Berichts durch Fabian. Dazu gehören Angriffs-Tests (44.2), Bericht (44.5) und Nachprüfung (44.6).
+Die Prüfliste Betrieb (44.3) ist erstellt; ihre Ausführung (44.4), die Angriffs-Tests (44.2), der
+fertige Bericht (44.5), die Nachprüfung (44.6) und die Abnahme (44.7) bleiben offen. Die Abnahme
+verlangt **keinen offenen Befund `kritisch` oder `hoch`**, jeden Befund `mittel` nachgeprüft oder
+angenommen sowie die Freigabe des Berichts durch Fabian.
 
-**Befunde der Stufe `hoch` (Stand Bericht auf main, ohne laufende PRs):**
+**Befunde der Stufe `hoch` (Stand Bericht auf `origin/main`):**
 
 | Kennung | Stand im Bericht | Aufgabe |
 |---|---|---|
-| SR-B2-01 | in Arbeit | 46.60 |
+| SR-B2-01 | nachgeprüft | 46.60 |
 | SR-B3-01 | nachgeprüft | PR #1053 |
 | SR-B5-01 | offen (Umbau läuft) | 46.20 |
-| SR-B6-01 | behoben | 46.100 |
-| SR-B6-02 | behoben | 46.101 |
-| SR-B8-01 | in Arbeit (PR #1110 gemergt, Nachprüfung und Rollout offen) | 46.41 |
-| SR-B8-04 | in Arbeit (PR #1121 gemergt, Rest offen) | 46.40 |
+| SR-B6-01 | nachgeprüft | 46.100 |
+| SR-B6-02 | nachgeprüft | 46.101 |
+| SR-B8-01 | nachgeprüft | 46.41 |
+| SR-B8-04 | nachgeprüft (Code; Live-Prüfung offen) | 46.40 |
 
-Ein Befund gilt erst mit Nachprüfung als erledigt; ein gemergter Teil genügt nicht. Die Befunde der Stufe
-`mittel` (Aufgaben 46.21, 46.23, 46.42, 46.43, 46.61, 46.80, 46.121–46.123, 46.140, 46.141) müssen nachgeprüft
-oder mit Datum angenommen sein.
+SR-B5-01 ist im Bericht weiterhin «in Arbeit». PR #1184 zu SR-B2-01 und PR #1174 zur
+Mandantenabbau-Folgearbeit sind gemergt; der Live-Weg beim Mandantenabbau ist laut
+Nachprüfungsbericht noch nicht belegt. Ein gemergter Teil genügt nicht; Befunde der Stufe `mittel`
+müssen nachgeprüft oder mit Datum angenommen sein.
 
 ### B. Vor dem Import des Bestands (Spec 09, Spec 01)
 
-| Voraussetzung | Aufgabe |
-|---|---|
-| Startwerte der Vollständigkeitsregeln | Spec 09, 29.8a |
-| Synthetischer Probelauf | Spec 09, 29.10 |
-| Gate Echtbelege (Probelauf mit echten Belegen) | Spec 09, 30.1 |
-| Restore-Probe auf Stufe B vor dem Bestandsimport (Richtwert 08.01.2027) | Spec 01, 31.9 |
-| Weg nach aussen, Workflow und Secrets; Scanner einrichten | Spec 09, 28.4, 28.6 |
-| Umstellung zum Stichtag, Import digital und Papier, Abschluss | Spec 09, 30.2–30.5 |
+| Voraussetzung | Aufgabe | Stand |
+|---|---|---|
+| Startwerte der Vollständigkeitsregeln | Spec 09, 29.8a | offen |
+| Synthetischer Probelauf | Spec 09, 29.10 | offen; Ergebnisbericht noch leer |
+| Gate Echtbelege (Probelauf mit echten Belegen) | Spec 09, 30.1 | offen |
+| Restore-Probe auf Stufe B vor dem Bestandsimport (Richtwert 08.01.2027) | Spec 01, 31.9 | offen |
+| Weg nach aussen, Workflow und Secrets; Scanner einrichten | Spec 09, 28.4, 28.6 | offen |
+| Umstellung zum Stichtag, Import digital und Papier, Abschluss | Spec 09, 30.2–30.5 | offen |
 
 ### C. Nicht abschliessend eingeordnet
 
 Die älteren Betriebsaufgaben von Spec 01 (5.4 Produktivbetrieb, 5.5 Sicherung, 5.6 Überwachung,
 5.7 Verfahrensbeschreibung, 5.8 Übernahme Belege 2026, 5.9 Monitoring, 5.10 Notfallunterlagen) sind
-offen. Soweit 31.x sie ersetzt oder abdeckt, entscheidet Fabian bei der Go/No-go-Prüfung; diese Übersicht
-trifft dazu keine Aussage. Nicht zwingend sind Spec 10 (frühestens Januar 2027), die optionalen Aufgaben
+offen; PR #1177 zur Verfahrensbeschreibung ist ebenfalls offen und zählt nicht als erledigt. Soweit
+31.x sie ersetzt oder abdeckt, entscheidet Fabian bei der Go/No-go-Prüfung; diese Übersicht trifft
+dazu keine Aussage. Nicht zwingend sind Spec 10 (frühestens Januar 2027), die optionalen Aufgaben
 (Spec 01 O.8, O.11; Spec 04 O.4) und die Abnahmen der Spec 03, 06, 11, 12, soweit die Checkliste sie nicht verlangt.
 
 ## Einordnung der offenen Aufgaben
 
-- **01:** 5.11 ist durch Welle 31 ersetzt. Offen bleiben unter anderem Speichermessung,
-  Sicherung und Restore-Probe, Überwachung, Leistungsmessung, Wechsel und Go/No-go.
+- **01:** 5.11 ist durch Welle 31 ersetzt. Offen bleiben unter anderem Sicherung und
+  Restore-Probe, Überwachung, Leistungsmessung, Wechsel und Go/No-go.
 - **02:** 8.1–8.6 sowie O.1–O.3 entfallen. Offen sind 6.2 (Postfach) und 9.1 (Chat-Prüfliste).
 - **03:** Vertrag und Domain, Mandant, Branding, Altbestand, Sicherung, Schlüsselgrenzen,
   Isolation und Abnahme bleiben offen.

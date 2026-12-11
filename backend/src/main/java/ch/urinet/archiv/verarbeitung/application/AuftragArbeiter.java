@@ -215,7 +215,7 @@ public class AuftragArbeiter {
                 return;
             }
             try {
-                kontext.mit(auftrag.mandant(), () -> {
+                Runnable imMandantenkontext = () -> {
                     try {
                         arbeit.tun();
                     } catch (RuntimeException e) {
@@ -223,7 +223,12 @@ public class AuftragArbeiter {
                     } catch (Exception e) {
                         throw new HandlerFehler(e);
                     }
-                });
+                };
+                if (auftrag.typ().wert().equals("MANIFEST")) {
+                    kontext.mitAbbauManifest(auftrag.mandant(), imMandantenkontext);
+                } else {
+                    kontext.mit(auftrag.mandant(), imMandantenkontext);
+                }
             } catch (HandlerFehler e) {
                 lauf.fehler = e.getCause();
             } catch (RuntimeException | Error e) {

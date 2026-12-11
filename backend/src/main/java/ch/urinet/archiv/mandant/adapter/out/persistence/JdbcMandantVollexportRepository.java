@@ -28,7 +28,7 @@ public class JdbcMandantVollexportRepository implements MandantVollexportReposit
     private static final int ZEITGRENZE_S = 30;
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
     private static final String SPALTEN =
-            "id, status, s3_schluessel, s3_version, sha256, groesse, anzahl, erstellt, fertig, fehler_art";
+            "id, status, s3_schluessel, s3_version, sha256, groesse, anzahl, erstellt, exportzeit, fertig, fehler_art";
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
@@ -59,6 +59,7 @@ public class JdbcMandantVollexportRepository implements MandantVollexportReposit
                 Optional<Long> mitGroesse = zeile.wasNull() ? Optional.empty() : Optional.of(groesse);
                 int anzahl = zeile.getInt("anzahl");
                 Optional<Integer> mitAnzahl = zeile.wasNull() ? Optional.empty() : Optional.of(anzahl);
+                Timestamp exportzeit = zeile.getTimestamp("exportzeit");
                 Timestamp fertig = zeile.getTimestamp("fertig");
                 return Optional.of(new Vollexport(zeile.getObject("id", UUID.class),
                         Status.valueOf(zeile.getString("status")),
@@ -66,6 +67,7 @@ public class JdbcMandantVollexportRepository implements MandantVollexportReposit
                         Optional.ofNullable(zeile.getString("s3_version")),
                         Optional.ofNullable(zeile.getString("sha256")), mitGroesse, mitAnzahl,
                         zeile.getTimestamp("erstellt").toInstant(),
+                        Optional.ofNullable(exportzeit).map(Timestamp::toInstant),
                         Optional.ofNullable(fertig).map(Timestamp::toInstant),
                         Optional.ofNullable(zeile.getString("fehler_art")).map(Fehlerart::valueOf)));
             }
@@ -84,7 +86,9 @@ public class JdbcMandantVollexportRepository implements MandantVollexportReposit
                              + "(select max(zeit) from " + schema() + ".dokument_version), "
                              + "(select max(zeit) from " + schema() + ".zugriff_protokoll), "
                              + "(select max(zeit) from " + schema() + ".benutzer_verzeichnis), "
-                             + "(select max(m.erstellt) from " + schema() + ".manifest m where exists (select 1 from "
+                             + "(select max(zeit) from " + schema() + ".wissensseite_version), "
+                             + "(select max(zeit) from " + schema() + ".wissens_log), "
+                             + "(select max(m.bis) from " + schema() + ".manifest m where exists (select 1 from "
                              + schema() + ".protokoll_blatt p where p.manifest_datum = m.datum))) from "
                              + schema() + ".dokument")) {
             abfrage.setQueryTimeout(ZEITGRENZE_S);
@@ -124,14 +128,16 @@ public class JdbcMandantVollexportRepository implements MandantVollexportReposit
     }
 
     @Override
-    public boolean fertig(UUID id, AbgelegteDatei zip, int anzahlDokumente) {
+    public boolean fertig(UUID id, Instant exportzeit, AbgelegteDatei zip, int anzahlDokumente) {
+        java.util.Objects.requireNonNull(exportzeit, "exportzeit");
         if (anzahlDokumente < 0) {
             throw new IllegalArgumentException("Dokumentanzahl darf nicht negativ sein");
         }
-        return aendern("update " + schema() + ".mandant_vollexport set status = 'FERTIG', s3_schluessel = ?, "
-                        + "s3_version = ?, sha256 = ?, groesse = ?, anzahl = ?, fertig = clock_timestamp() "
-                        + "where id = ? and status = 'OFFEN'",
-                zip.schluessel(), zip.versionId(), zip.sha256(), zip.groesse(), anzahlDokumente, id) == 1;
+        return aendern("update " + schema() + ".mandant_vollexport set status = 'FERTIG', exportzeit = ?, "
+                        + "s3_schluessel = ?, s3_version = ?, sha256 = ?, groesse = ?, anzahl = ?, "
+                        + "fertig = clock_timestamp() where id = ? and status = 'OFFEN'",
+                Timestamp.from(exportzeit), zip.schluessel(), zip.versionId(), zip.sha256(), zip.groesse(),
+                anzahlDokumente, id) == 1;
     }
 
     @Override

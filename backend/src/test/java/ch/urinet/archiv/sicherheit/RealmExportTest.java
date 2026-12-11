@@ -84,7 +84,7 @@ class RealmExportTest {
         assertThat(dienstkonto.path("username").asText()).isEqualTo("service-account-archiv-verwaltung");
         assertThat(dienstkonto.path("clientRoles").size()).isEqualTo(1);
         assertThat(dienstkonto.path("clientRoles").path("realm-management")).extracting(JsonNode::asText)
-                .containsExactlyInAnyOrder("query-users", "view-users", "manage-users", "manage-consent");
+                .containsExactlyInAnyOrder("query-users", "view-users", "manage-users");
         assertThat(dienstkonto.has("realmRoles")).isFalse();
         ObjectNode bereinigt = export.deepCopy();
         bereinigt.remove("identityProviders");

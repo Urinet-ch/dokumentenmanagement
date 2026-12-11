@@ -19,11 +19,19 @@ public interface MandantVollexportRepository {
 
     record Vollexport(UUID id, Status status, Optional<String> schluessel, Optional<String> versionId,
                       Optional<String> sha256, Optional<Long> groesse, Optional<Integer> anzahl, Instant erstellt,
-                      Optional<Instant> fertig, Optional<Fehlerart> fehlerart) {
+                      Optional<Instant> exportzeit, Optional<Instant> fertig, Optional<Fehlerart> fehlerart) {
         public Vollexport(UUID id, Status status, Optional<String> schluessel, Optional<String> versionId,
                           Optional<String> sha256, Optional<Long> groesse, Optional<Integer> anzahl, Instant erstellt,
                           Optional<Instant> fertig) {
-            this(id, status, schluessel, versionId, sha256, groesse, anzahl, erstellt, fertig, Optional.empty());
+            this(id, status, schluessel, versionId, sha256, groesse, anzahl, erstellt, Optional.empty(), fertig,
+                    Optional.empty());
+        }
+
+        public Vollexport(UUID id, Status status, Optional<String> schluessel, Optional<String> versionId,
+                          Optional<String> sha256, Optional<Long> groesse, Optional<Integer> anzahl, Instant erstellt,
+                          Optional<Instant> fertig, Optional<Fehlerart> fehlerart) {
+            this(id, status, schluessel, versionId, sha256, groesse, anzahl, erstellt, Optional.empty(), fertig,
+                    fehlerart);
         }
     }
 
@@ -40,7 +48,7 @@ public interface MandantVollexportRepository {
 
     Optional<Vollexport> laden(UUID id);
 
-    boolean fertig(UUID id, AbgelegteDatei zip, int anzahlDokumente);
+    boolean fertig(UUID id, Instant exportzeit, AbgelegteDatei zip, int anzahlDokumente);
 
     boolean fehler(UUID id, UUID fehlerId);
 

@@ -36,6 +36,7 @@ import { HilfeLeiste } from './hilfe/hilfe-leiste.service';
 import { Abmeldung } from './konto/abmeldung';
 import { hilfeKontext } from './hilfe/hilfe-kontext';
 import { SteuerFunktion } from './steuer/steuer-funktion';
+import { UploadFortschritt, UploadFortschrittEintrag, uploadInhaber } from './erfassen/upload-fortschritt';
 
 export const SEITE_NEU_LADEN = new InjectionToken<() => void>('SEITE_NEU_LADEN', {
   providedIn: 'root',
@@ -76,6 +77,7 @@ export class App {
   private readonly hilfeKatalog = inject(HILFE_EINTRAEGE);
   private readonly funktionen = inject(MandantFunktionen);
   private readonly steuer = inject(SteuerFunktion);
+  protected readonly uploadFortschritt = inject(UploadFortschritt);
 
   protected readonly mobil = toSignal(
     inject(BreakpointObserver)
@@ -106,6 +108,11 @@ export class App {
   protected readonly stand = { ...BUILD_INFO, gebaut: gebautAm(BUILD_INFO.gebaut) };
 
   constructor() {
+    effect(() => {
+      const benutzer = this.anmeldung.angemeldet() ? this.anmeldung.benutzer() : null;
+      untracked(() => this.uploadFortschritt.benutzerWechsel(uploadInhaber(benutzer)));
+    });
+
     effect(() => {
       const benutzerId = this.anmeldung.benutzer()?.id;
       if (benutzerId) {
@@ -169,6 +176,16 @@ export class App {
   protected initialen(name: string): string {
     const teile = name.trim().split(/\s+/).filter(Boolean);
     return (teile.length > 1 ? teile[0][0] + teile[teile.length - 1][0] : (teile[0] ?? '?').slice(0, 2)).toUpperCase();
+  }
+
+  protected uploadStatus(eintrag: UploadFortschrittEintrag): string {
+    if (eintrag.status === 'UEBERTRAGUNG') {
+      return TEXTE.upload.fortschrittDatei(eintrag.prozent ?? 0);
+    }
+    if (eintrag.abfrageFehler) {
+      return TEXTE.upload.fortschrittAbfrageFehler;
+    }
+    return TEXTE.upload.fortschrittStatus[eintrag.status] ?? TEXTE.upload.fortschrittAbfrageFehler;
   }
 
   protected zumInhalt(inhalt: HTMLElement): void {

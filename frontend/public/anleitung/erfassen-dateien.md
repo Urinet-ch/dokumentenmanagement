@@ -4,9 +4,10 @@ Digitale Belege wie PDF-Rechnungen oder eingescannte Dokumente laden Sie unter �
 
 1. Ziehen Sie die Dateien auf das Feld «Dateien hierher ziehen» oder wählen Sie «Dateien auswählen».
 2. Prüfen Sie die Liste «Ausgewählte Dateien». Mit den Pfeilen ändern Sie die Reihenfolge, mit dem Kreuz entfernen Sie eine Datei.
-3. Wählen Sie «Hochladen». Während der Übertragung sehen Sie den Fortschritt in Prozent.
-4. Unter «Ergebnis je Datei» steht für jede Datei, was geschehen ist.
-5. Mit «Weitere Dateien erfassen» beginnen Sie von vorn.
+3. Wählen Sie «Hochladen». Während der Übertragung sehen Sie den Gesamtfortschritt in Prozent auch nach einem Seitenwechsel.
+4. Nach der Annahme zeigt die App je Datei, ob sie wartet, verarbeitet wird, im Eingangskorb liegt oder ein Fehler aufgetreten ist. Die Anzeige aktualisiert sich ohne Neuladen und bleibt nach einem Seitenwechsel oder Neuladen für den angemeldeten Benutzer erhalten.
+5. Unter «Ergebnis je Datei» steht ausserdem, was beim Upload geschehen ist.
+6. Mit «Weitere Dateien erfassen» beginnen Sie von vorn.
 
 Jede Datei wird ein eigenes Dokument, ausser Sie fassen Bilder zusammen.
 
@@ -23,6 +24,7 @@ Gehören mehrere Bilder zusammen, zum Beispiel die fotografierten Seiten eines V
 - «Angenommen, wird verarbeitet»: Das Archiv liest die Datei. Danach erscheint sie im [Eingangskorb](#eingangskorb).
 - «bereits vorhanden»: Genau diese Datei ist schon im Archiv; es entsteht kein zweites Dokument. Dürfen Sie das vorhandene Dokument sehen, öffnen Sie es mit «Vorhandenes Dokument öffnen».
 - «Abgelehnt»: Die Datei wurde nicht angenommen; dahinter steht der Grund. Die übrigen Dateien sind davon nicht betroffen.
+- Prozentwerte beziehen sich nur auf die Übertragung. Die App zeigt für die anschliessende Verarbeitung keine geschätzten Prozentwerte.
 
 ## Häufige Meldungen
 
@@ -32,3 +34,4 @@ Gehören mehrere Bilder zusammen, zum Beispiel die fotografierten Seiten eines V
 - «Die Dateien sind zusammen zu gross für einen Upload. Bitte in mehreren Schritten mit weniger Dateien hochladen.»
 - «Keine Verbindung zum Archiv. Bitte prüfen Sie die Verbindung und versuchen Sie es erneut.» Dateien warten nicht in der Warteschlange. Wählen Sie «Erneut hochladen», sobald die Verbindung zurück ist.
 - «Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an und laden Sie die Dateien neu hoch.»
+- «Die Übertragung wurde unterbrochen. Bitte prüfen Sie den Eingangskorb, bevor Sie erneut hochladen.» Beim Neuladen oder Abmelden wird eine laufende Übertragung unterbrochen; das Archiv kann sie dennoch bereits angenommen haben.

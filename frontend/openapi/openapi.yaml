@@ -3374,6 +3374,11 @@ components:
       - STEUER_MARKIERUNG_AENDERN
       - STEUER_MARKIERUNG_BESTAETIGEN
       - STEUER_MARKIERUNG_ABLEHNEN
+      - SCHLUESSEL_ANLEGEN
+      - SCHLUESSEL_AENDERN
+      - SCHLUESSEL_WIDERRUF
+      - SCHLUESSEL_ROTATION
+      - SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis
         zur Zeit des Eintrags (Req 10.10)
@@ -6654,6 +6659,13 @@ paths:
         "413":
           description: "Anfrage über archiv.upload.max-anfrage oder alle Dateien abgelehnt,\
             \ erste über 50 MB"
+        "429":
+          description: Upload-Kontingent überschritten
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
+          content:
+            application/problem+json: {}
         "409":
           description: "STATUS_KONFLIKT: Quelllauf beendet oder Trockenlauf; QUELLE_LAEUFT:\
             \ Quelle im Trockenlauf; nichts wurde angelegt"

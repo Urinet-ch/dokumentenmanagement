@@ -46,6 +46,19 @@
   }
 }
 
+.vorschau-knopf {
+  padding: 0;
+  cursor: pointer;
+  align-self: start;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
 .kopf,
 .rumpf,
 .feld {

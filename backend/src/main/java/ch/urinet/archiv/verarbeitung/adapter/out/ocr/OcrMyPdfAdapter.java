@@ -12,11 +12,14 @@ import org.jboss.logging.Logger;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.nio.channels.Channels;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
@@ -64,30 +67,6 @@ public class OcrMyPdfAdapter implements OcrPort {
     private static final Pattern VERSCHLUESSELT = Pattern.compile("(?im)^Encrypted:[ \\t]*yes[ \\t]*$");
     private static final Pattern PDFINFO_PASSWORT_FEHLER =
             Pattern.compile("(?im)^Command Line Error:[ \\t]*(?:Incorrect password|Password required)[ \\t]*$");
-    static final String BILDKOPF = """
-            import sys
-            from PIL import Image
-            Image.MAX_IMAGE_PIXELS = None
-            with Image.open(sys.argv[1]) as bild:
-                def pruefen():
-                    breite, hoehe = bild.size
-                    if breite < 1 or hoehe < 1 or breite * hoehe > int(sys.argv[2]):
-                        sys.exit(42)
-                if bild.format == "PNG":
-                    # APNG-Frames teilen die Bildfläche; seek würde den vorherigen Frame dekodieren.
-                    if bild.n_frames > int(sys.argv[3]):
-                        sys.exit(43)
-                    pruefen()
-                else:
-                    for nummer in range(int(sys.argv[3]) + 1):
-                        try:
-                            bild.seek(nummer)
-                        except EOFError:
-                            break
-                        if nummer >= int(sys.argv[3]):
-                            sys.exit(43)
-                        pruefen()
-            """;
     /**
      * Seitenbilder ohne die teure PNG-Kompression (A4 mit 300 dpi: rund 0.15 s statt 6.5 s CPU je Seite; Nachtrag PR
      * #93): graue Seiten (QR) als TIFF mit LZW, farbige Seiten (Bildweg) als unkomprimiertes PPM ({@code pdftoppm} ohne
@@ -334,7 +313,7 @@ public class OcrMyPdfAdapter implements OcrPort {
         }
 
         private void pruefeBildkopf(Path bild) throws InterruptedException {
-            Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("python3", "-c", BILDKOPF, bild.toString(),
+            Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pruefe-bild", bild.toString(),
                     Long.toString(einstellungen.maxPixel()), Integer.toString(einstellungen.maxSeiten())),
                     verzeichnis, frist);
             if (lauf.exitCode() == 42) {
@@ -438,8 +417,8 @@ public class OcrMyPdfAdapter implements OcrPort {
          * Zusatzbilder (Tiefe, Alpha) nur mit {@code --with-aux}, darum nicht.
          */
         private List<String> heicBilder(Path jpeg, int nummer) throws IOException {
-            if (Files.exists(jpeg)) {
-                return List.of(jpeg.toString());
+            if (Files.exists(jpeg, LinkOption.NOFOLLOW_LINKS)) {
+                return List.of(datei(jpeg.getFileName().toString()).toString());
             }
             Pattern muster = Pattern.compile("heic-" + nummer + "-(\\d+)\\.jpg");
             List<String> bilder = nummeriert(muster);
@@ -454,10 +433,10 @@ public class OcrMyPdfAdapter implements OcrPort {
             Path text = datei("textebene.txt");
             Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pdftotext", "-q", "-enc", "UTF-8", "-l", "50",
                     pdf.toString(), text.toString()), verzeichnis, frist);
-            if (!lauf.erfolgreich() || !Files.exists(text)) {
+            if (!lauf.erfolgreich() || !Files.exists(text, LinkOption.NOFOLLOW_LINKS)) {
                 return false;
             }
-            boolean vorhanden = Files.readString(text, StandardCharsets.UTF_8).codePoints()
+            boolean vorhanden = lese(text).codePoints()
                     .anyMatch(Character::isLetterOrDigit);
             Files.delete(text);
             return vorhanden;
@@ -488,7 +467,7 @@ public class OcrMyPdfAdapter implements OcrPort {
         private Optional<PdfaFehlt> pdfaFehlt(Werkzeugstarter.Lauf lauf) throws IOException {
             return switch (lauf.exitCode()) {
                 case 0 -> {
-                    if (!Files.isRegularFile(datei("pdfa.pdf"))) {
+                    if (!Files.isRegularFile(datei("pdfa.pdf"), LinkOption.NOFOLLOW_LINKS)) {
                         throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG, "ocrmypdf lieferte keine Datei");
                     }
                     yield Optional.empty();
@@ -507,13 +486,13 @@ public class OcrMyPdfAdapter implements OcrPort {
             Path text = datei("volltext.txt");
             Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pdftotext", "-q", "-layout", "-enc", "UTF-8",
                     pdf.toString(), text.toString()), verzeichnis, frist);
-            if (!lauf.erfolgreich() || !Files.exists(text)) {
+            if (!lauf.erfolgreich() || !Files.exists(text, LinkOption.NOFOLLOW_LINKS)) {
                 if (pflicht) {
                     throw werkzeugFehler("pdftotext", lauf);
                 }
                 return "";
             }
-            return Files.readString(text, StandardCharsets.UTF_8);
+            return lese(text);
         }
 
         /** PNG je Seite mit 72 dpi; ohne PDF/A nur soweit lesbar (Req 5.9). */
@@ -547,10 +526,10 @@ public class OcrMyPdfAdapter implements OcrPort {
             }
             Path text = datei("layout.txt");
             erfolgreich(Befehl.von("pdftotext", "-q", "-layout", "-enc", "UTF-8", kopie.toString(), text.toString()));
-            if (!Files.isRegularFile(text)) {
+            if (!Files.isRegularFile(text, LinkOption.NOFOLLOW_LINKS)) {
                 throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG, "pdftotext lieferte keine Datei");
             }
-            return Files.readString(text, StandardCharsets.UTF_8);
+            return lese(text);
         }
 
         /**
@@ -619,11 +598,36 @@ public class OcrMyPdfAdapter implements OcrPort {
         }
 
         private Path datei(String name) {
-            return verzeichnis.resolve(name);
+            Path pfad = verzeichnis.resolve(name).normalize();
+            try {
+                Path wurzel = einstellungen.arbeitsverzeichnis().toRealPath();
+                Path auftrag = verzeichnis.toRealPath();
+                if (Files.isSymbolicLink(verzeichnis) || !wurzel.equals(auftrag.getParent())
+                        || !pfad.getParent().toRealPath().equals(auftrag) || Files.isSymbolicLink(pfad)
+                        || (Files.exists(pfad, LinkOption.NOFOLLOW_LINKS)
+                                && !Files.isRegularFile(pfad, LinkOption.NOFOLLOW_LINKS))) {
+                    throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
+                            "Werkzeugdatei liegt ausserhalb des Auftragsverzeichnisses");
+                }
+            } catch (IOException e) {
+                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.EIN_AUSGABE,
+                        "Werkzeugdatei kann nicht geprüft werden", e);
+            }
+            return pfad;
+        }
+
+        private String lese(Path pfad) throws IOException {
+            Path sicher = datei(pfad.getFileName().toString());
+            try (var eingabe = Channels.newInputStream(Files.newByteChannel(sicher,
+                    Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)))) {
+                return new String(eingabe.readAllBytes(), StandardCharsets.UTF_8);
+            }
         }
     }
 
     private static OcrFehlgeschlagen werkzeugFehler(String programm, Werkzeugstarter.Lauf lauf) {
+        LOG.warnf("Werkzeug %s endet mit Exit-Code %d (Kategorie %s)", programm, lauf.exitCode(),
+                Werkzeugstarter.fehlerkategorie(lauf.ausgabe()));
         if (lauf.exitCode() == 137 || SPEICHER_FEHLER.matcher(lauf.ausgabe()).find()) {
             return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE,
                     programm + " wurde wegen einer Ressourcengrenze beendet");

@@ -17,6 +17,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MandantMigrationTest {
 
     @Test
+    void restoreErneuertRegisterrechtVorDemLesen() {
+        TestDatenbank datenbank = new TestDatenbank();
+        datenbank.registerRechtFehlt = true;
+        MandantMigration migration = migration(datenbank, List.of(mandant("urinet", "m_urinet")));
+
+        assertThat(migration.aktiveMigrieren()).isEqualTo(1);
+        assertThat(datenbank.migrierteSchemas).containsExactly("m_urinet");
+    }
+
+    @Test
     void abweichendesRegisterSchemaBrichtVorJederMigrationAb() {
         TestDatenbank datenbank = new TestDatenbank();
         MandantMigration migration = migration(datenbank, List.of(
@@ -28,7 +38,7 @@ class MandantMigrationTest {
                         assertThat(fehler.grund()).isEqualTo(MandantFehler.Grund.SCHEMA_ABWEICHUNG))
                 .hasMessage("Schema im Register stimmt nicht mit dem Mandant-Code überein; Start abgebrochen (Mandant vhf-gsk)");
         assertThat(datenbank.migrierteSchemas).isEmpty();
-        assertThat(datenbank.gemeinsameBerechtigungen).isZero();
+        assertThat(datenbank.gemeinsameBerechtigungen).isEqualTo(1);
     }
 
     @Test
@@ -91,6 +101,9 @@ class MandantMigrationTest {
 
             @Override
             public List<Mandant> aktive() {
+                if (datenbank.gemeinsameBerechtigungen == 0 && datenbank.registerRechtFehlt) {
+                    throw new IllegalStateException("Registerrecht fehlt");
+                }
                 return mandanten;
             }
 
@@ -112,6 +125,7 @@ class MandantMigrationTest {
         private final List<String> gepruefteChangelogs = new ArrayList<>();
         private int gemeinsameBerechtigungen;
         private boolean changelogFehlt;
+        private boolean registerRechtFehlt;
 
         @Override
         public void schemaAnlegen(String schema) {
