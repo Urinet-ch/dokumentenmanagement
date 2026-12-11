@@ -38,7 +38,8 @@ Welche Testdaten auf Stufe A geladen wurden (Req 16.15): _wird von Fabian ergän
 
 Fabian führte die Messung auf der VPS der Stufe A mit Stand `71a1065bd` aus.
 Abweichend von der Messanleitung liefen die Skripte direkt mit `sudo` statt in
-einem Wegwerfcontainer.
+einem Wegwerfcontainer. Die Werte darunter sind ein historischer Messstand und
+nicht mit den aktuellen Limits in `deploy/infomaniak/compose.yml` gleichzusetzen.
 
 | Phase | API (1) | Keycloak (2) | Datenbank (3) | Summe |
 |---|---:|---:|---:|---:|
@@ -63,3 +64,158 @@ Testdaten: ein synthetischer 20-seitiger Bild-PDF-Scan und ein synthetisches
 12-MP-Foto aus `tools/last/testdaten_erzeugen.py`.
 
 **Bestätigung Testdaten [Fabian]:** Am 10.12.2026 bestätigt – hochgeladen wurden der 20-seitige Scan und das Foto.
+
+## Messanleitung mit Werkzeug-Dienst (31.3)
+
+Diese Anleitung wiederholt die Messung mit den aktuellen Archiv-Diensten. Die
+Beobachtungsbefehle lesen nur Containerstatus, Speicherwerte und Kernelmeldungen;
+sie ändern keine Container. Den Testbeleg ausschliesslich über die normale
+Erfassungsoberfläche in den dafür vorgesehenen Testmandanten laden. Nur
+synthetische Daten verwenden, nie echte Steuer-, Personal- oder Belegdaten.
+Kein SSH, Deploy, Neustart oder Eingriff in andere Anwendungen. Namen anderer
+Anwendungen weder ausgeben noch in den Bericht übernehmen.
+
+### Aktuelle Limits und Messgrenzen
+
+Die Limits entsprechen `deploy/infomaniak/compose.yml`. `api` enthält API und
+Worker; der OCR-Werkzeugprozess läuft separat in `werkzeuge`.
+
+| Dienst | Speicherlimit | CPU-Limit |
+|---|---:|---:|
+| `api` (API und Worker) | 640 MiB | 0.2 |
+| `werkzeuge` | 384 MiB | 0.5 |
+| `db` | 256 MiB | 0.3 |
+| `kc` | 768 MiB | 0.6 |
+| `sftp` | 96 MiB | 0.1 |
+| **Gleichzeitig laufende Dienste gesamt** | **2144 MiB** | **1.7** |
+
+`migration` hat separat 640 MiB / 0.2 CPU und läuft nicht gleichzeitig mit
+`api`; sie gehört nicht in die laufende Messung. Vor dem Start müssen alle fünf
+Dienste laufen und gesund sein, `migration` darf nicht laufen. Wenn ein Dienst
+fehlt, ungesund ist oder ein Speicherlimit von der Tabelle abweicht, nicht
+starten. Den Zustand ausschliesslich für das Archiv so prüfen:
+
+```sh
+docker ps -a --filter label=com.docker.compose.project=archiv --format '{{.Label "com.docker.compose.service"}} {{.Status}}'
+```
+
+Die Messung vom 10.12.2026 bleibt als historischer Beleg erhalten; ihre alten
+Limits gelten nicht als Erwartungswerte dieser Wiederholung.
+
+### Vorbereitung und drei Messphasen
+
+Den folgenden Generator lokal im Repository ausführen, nicht auf der VPS. Er
+legt einen neuen, geschützten Ordner ausserhalb des Repositories mit einem
+synthetischen 20-seitigen Bild-PDF ohne Textebene und einem synthetischen
+12-MP-Foto an:
+
+```sh
+python3 tools/last/testdaten_erzeugen.py "$HOME/kbmess-messdaten-$(date +%Y%m%d-%H%M%S)"
+```
+
+In einem VPS-Terminal Messbeginn und Hostreserve festhalten. Die Zählung der
+Speicherabbrüche unten zeigt nur die Anzahl passender Kernelmeldungen, nie deren
+Inhalt:
+
+```sh
+MESSSTART=$(date --iso-8601=seconds)
+printf 'Messbeginn: %s\n' "$MESSSTART"
+awk '/MemAvailable:/ {printf "Host verfügbar: %.0f MiB\n", $2 / 1024}' /proc/meminfo
+```
+
+Vor der ersten Phase, zwischen den Phasen und nach der letzten Phase die
+Health-Zustände der anderen Anwendungen mit Healthcheck als reine Summen
+erfassen. Anwendungen ohne Healthcheck sind damit nicht bewertet. Es werden
+keine Namen oder IDs ausgegeben:
+
+```sh
+docker ps -q | xargs -r docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}ohne-healthcheck{{end}} {{index .Config.Labels "com.docker.compose.project"}}' | awk '$2 != "archiv" && $1 != "ohne-healthcheck" {n[$1]++} END {printf "andere Anwendungen: gesund=%d ungesund=%d startend=%d\n", n["healthy"]+0, n["unhealthy"]+0, n["starting"]+0}'
+```
+
+Vorher und nachher zusätzlich die Archiv-Restarts und -Health notieren:
+
+```sh
+docker ps -aq --filter label=com.docker.compose.project=archiv | xargs -r docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} running={{.State.Running}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}ohne-healthcheck{{end}}'
+```
+
+Den folgenden Befehl einmal starten und bis zum Ende der OCR laufen lassen. Er
+zeigt ausschliesslich Container des Compose-Projekts `archiv` und aktualisiert
+laufend (standardmässig etwa jede Sekunde). Je Dienst den höchsten angezeigten
+Verbrauch samt Limit für jedes Phasenfenster notieren; kurze Spitzen zwischen
+Stichproben können fehlen. Während die Anzeige läuft, nichts anderes im Archiv
+ausführen.
+
+```sh
+docker stats --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}' $(docker ps -q --filter label=com.docker.compose.project=archiv)
+```
+
+1. **Leerlauf:** Keine Uploads oder Verarbeitung starten. Fünf Minuten messen;
+   alle fünf Dienste, insbesondere `werkzeuge`, müssen in der Anzeige sein.
+2. **Upload:** Während dieselbe Anzeige weiterläuft, den synthetischen
+   20-Seiten-Scan einmal über die Erfassungsoberfläche hochladen. Das
+   Upload-Fenster beginnt mit dem Absenden und endet mit der Annahme durch die
+   Oberfläche; die Werte davor als Upload-Spitze markieren.
+3. **OCR:** Die Anzeige weiterlaufen lassen und das OCR-Fenster markieren,
+   sobald die Oberfläche die Verarbeitung des Scans zeigt. Werte bis zum
+   abgeschlossenen OCR-Lauf als OCR-Spitze markieren. Danach mit Ctrl-C
+   beenden. Keine künstliche Verzögerung als OCR-Nachweis verwenden.
+
+Je Phase `docker stats`-Höchstwerte manuell protokollieren; die Spitzen einzelner
+Dienste nicht addieren und als gleichzeitigen Gesamtverbrauch ausgeben. Die
+Oberfläche muss den Upload und die abgeschlossene Verarbeitung bestätigen.
+
+### Speicherabbrüche, Reserve und Abbruchbedingungen
+
+Kernelmeldungen seit Messbeginn ausschliesslich zählen; Rohmeldungen nicht
+anzeigen oder in den Bericht kopieren:
+
+```sh
+sudo journalctl -k --since "$MESSSTART" --no-pager -o cat | tr '[:upper:]' '[:lower:]' | awk '/oom-kill|out of memory/ {n++} END {printf "Speicherabbruch-Meldungszeilen seit Messbeginn: %d\n", n+0}'
+```
+
+Hostreserve erneut messen:
+
+```sh
+awk '/MemAvailable:/ {printf "Host verfügbar: %.0f MiB\n", $2 / 1024}' /proc/meminfo
+```
+
+**Messung sofort mit Ctrl-C abbrechen und Fabian informieren**, wenn ein Dienst
+80 % seines Limits erreicht, `MemAvailable` unter 1024 MiB fällt, ein
+Archiv-Restart oder ein neuer Speicherabbruch auftritt, ein Archiv-Dienst
+ungesund wird oder sich die zusammengefasste Health anderer Anwendungen
+verschlechtert. Keine Container stoppen oder neu starten und keinen Grenzwert
+für die Messung erhöhen. Erst nach Freigabe über den vorgesehenen Betriebsweg
+weiterfahren. Für die Auswertung müssen vor und nachher keine neuen
+Speicherabbruch-Meldungen vorliegen und die Health-Summen sowie Archiv-
+Restartzähler unverändert sein.
+
+Während der Messung kann ein zweites VPS-Terminal Kernelereignisse überwachen.
+Es gibt ausschliesslich einen Hinweis aus, nie den Inhalt der Meldung:
+
+```sh
+sudo journalctl -k -f --since now --no-pager -o cat | awk 'tolower($0) ~ /oom-kill|out of memory/ {print "Neuer Speicherabbruch erkannt"; fflush()}'
+```
+
+Bei diesem Hinweis die Messanzeige sofort mit Ctrl-C beenden. Im selben
+Terminal, in dem `MESSSTART` gesetzt wurde, nach der Messung die Zählung seit
+Messbeginn ausführen.
+
+### Ergebnistabelle für die Wiederholung
+
+Alle Speicherwerte in MiB; leere Felder erst nach der Messung ergänzen.
+
+| Dienst (Limit) | Leerlauf-Spitze | Upload-Spitze | OCR-Spitze |
+|---|---:|---:|---:|
+| `api` (640) |  |  |  |
+| `werkzeuge` (384) |  |  |  |
+| `db` (256) |  |  |  |
+| `kc` (768) |  |  |  |
+| `sftp` (96) |  |  |  |
+
+| Nachweis | Vorher | Nachher |
+|---|---|---|
+| Host verfügbar (MiB) |  |  |
+| Speicherabbruch-Meldungszeilen seit Messbeginn | – |  |
+| Archiv-Restarts und Health je Dienst |  |  |
+| Health anderer Anwendungen (nur Summen) |  |  |
+| Upload angenommen und OCR abgeschlossen |  |  |
