@@ -761,7 +761,6 @@ Then(
     }
   },
 );
-
 When('ich die Aufnahmen übernehme', async function () {
   await this.seite.locator('[data-test=unzugeordnet-uebernehmen]').click();
 });

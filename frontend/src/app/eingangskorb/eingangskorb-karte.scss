@@ -175,6 +175,7 @@ button.gefahr {
 .verwerfen,
 .rueckfrage,
 .zusatzfelder {
+  min-width: 0;
   display: grid;
   gap: 0.75rem;
   margin: 0.875rem 0 0;

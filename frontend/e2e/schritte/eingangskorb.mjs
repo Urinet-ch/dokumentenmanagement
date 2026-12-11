@@ -72,6 +72,58 @@ const karten = (welt) => {
 const eintrag = (welt, titel) =>
   karten(welt).filter({ has: welt.seite.getByRole('heading', { name: titel }) });
 
+Then(/^kann ich den erkannten Partner auf der Karte mit Tastatur anlegen$/, async function () {
+  const karte = eintrag(this, 'Rechnung Bürobedarf');
+  const knopf = karte.locator('[data-test=partner-neu-oeffnen]');
+  await knopf.focus();
+  await this.seite.keyboard.press('Enter');
+  const name = karte.locator('[data-test=partner-neu-name]');
+  await name.waitFor();
+  assert.equal(await name.inputValue(), 'Papeterie Muster AG');
+  await this.seite.waitForFunction(() => document.activeElement?.getAttribute('data-test') === 'partner-neu-name');
+  await this.seite.keyboard.press('Tab');
+  assert.equal(await karte.locator('[data-test=partner-neu-typ]').evaluate((feld) => feld === document.activeElement), true);
+  await karte.locator('[data-test=partner-neu-typ]').selectOption('ORGANISATION');
+  await karte.locator('[data-test=partner-neu-pruefen]').focus();
+  await this.seite.keyboard.press('Enter');
+  await karte.getByText('Keine ähnlichen Kontakte gefunden.').waitFor();
+  assert.equal(this.archiv.kontakte.length, 0);
+});
+
+Then(/^ist die Partneranlage bei 375 und 1280 px in beiden Farbschemata bedienbar$/,
+  { timeout: 120_000 }, async function () {
+    const bildordner = process.env.EINGANGSKORB_BILDER;
+    if (bildordner) await mkdir(bildordner, { recursive: true });
+    for (const breite of [375, 1280]) {
+      await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+      for (const schema of ['light', 'dark']) {
+        await this.seite.emulateMedia({ colorScheme: schema });
+        const ueberlauf = await this.seite.evaluate(() =>
+          [document.documentElement, document.querySelector('mat-sidenav-content')].some(
+            (element) => element.scrollWidth > element.clientWidth,
+          ),
+        );
+        assert.equal(ueberlauf, false);
+        assert.deepEqual(await axeBefunde(this.seite, null), []);
+        if (bildordner) {
+          await this.seite.screenshot({ path: join(bildordner, `partneranlage-${breite}-${schema}.png`), fullPage: true });
+        }
+      }
+    }
+  },
+);
+
+When(/^ich den neuen Partner speichere$/, async function () {
+  await eintrag(this, 'Rechnung Bürobedarf').locator('[data-test=partner-neu-speichern]').click();
+});
+
+Then(/^ist der Partner nur im Entwurf der Karte gewählt$/, async function () {
+  await eintrag(this, 'Rechnung Bürobedarf').locator('[data-test=partner-gewaehlt]').waitFor();
+  assert.equal(this.archiv.kontakte.length, 1);
+  assert.equal(this.archiv.aktionen.length, 0);
+  assert.ok(!this.archiv.eintraege[0].partnerId);
+});
+
 Then(/^lässt sich die Grossansicht über das Vorschaubild öffnen und schliessen, ohne den Entwurf zu verlieren$/, async function () {
   const karte = eintrag(this, 'Beispielbeleg');
   const bild = karte.locator('button.vorschau-knopf');
