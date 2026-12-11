@@ -58,15 +58,17 @@ an Metadaten brauchen einen Grund und werden versioniert. Nach Fristablauf lösc
 
 ## 4. Zugriffe und Kontrollen
 
-Zugriffe richten sich nach Mandant, Rolle und Vertraulichkeit. Der Treuhänder liest, bestätigt und ändert nicht.
-Anzeigen, Herunterladen, Änderungen, Bestätigungen, Verwerfen, Exporte und verweigerte Zugriffe werden
-protokolliert; ohne erforderlichen Eintrag wird die Aktion nicht ausgeführt. Das Protokoll dient dem GeBüV-Nachweis
-und der Datensicherheit, nicht der Verhaltensauswertung.
+Zugriffe richten sich nach Mandant, Rolle und Vertraulichkeit. Der Treuhänder liest, bestätigt und ändert nicht;
+nur der Inhaber sieht das Zugriffsprotokoll. Anzeigen, Herunterladen, Änderungen, Bestätigungen, Verwerfen,
+Exporte und verweigerte Zugriffe werden protokolliert; ohne erforderlichen Eintrag wird die Aktion nicht
+ausgeführt. Das Protokoll dient dem GeBüV-Nachweis und der Datensicherheit, nicht der Verhaltensauswertung.
+Einträge bleiben mindestens bis zum Ende des Geschäftsjahres ihres Eintrags plus zehn Jahre erhalten und bei
+pflichtigen oder gesperrten Dokumenten gegebenenfalls länger.
 
-Tägliche Manifeste enthalten Prüfsummen, Verkettung, Signatur und Zeitstempel; Prüfläufe gleichen Dateien,
-Datenbank und Manifest ab. Die vorgesehene tägliche Sicherung schreibt eine verschlüsselte Zweitkopie, eine
-Restore-Probe prüft die Wiederherstellbarkeit. Einrichtung und Betrieb sind separat nachzuweisen. Die produktive
-API hängt vom Werkzeug-Dienst ab, den die Restore-Probe nicht enthält; während der Probe wird die API im
+Tägliche Manifeste enthalten Prüfsummen, Verkettung, Signatur und Zeitstempel; monatliche Prüfläufe gleichen
+Dateien, Datenbank und Manifest ab. Die vorgesehene tägliche Sicherung schreibt eine verschlüsselte Zweitkopie;
+eine monatliche Restore-Probe prüft die Wiederherstellbarkeit. Einrichtung und Betrieb sind separat nachzuweisen.
+Die produktive API hängt vom Werkzeug-Dienst ab, den die Probe nicht enthält; während der Probe wird die API im
 Wartungsfenster unterbrochen. Gesundheit und Wiederanlauf der Dienste sind zu prüfen.
 
 ## 5. Ausnahmen und Notfall
