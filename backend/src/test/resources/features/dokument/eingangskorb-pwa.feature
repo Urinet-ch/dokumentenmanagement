@@ -13,6 +13,26 @@ Funktionalität: Eingangskorb in der PWA
       | Rechnung Bürobedarf | LIEFERANTENRECHNUNG | 2026-11-02 | 1234.5 | Papeterie Muster AG | betrag   |
       | Quittung Parkhaus | QUITTUNG            | 2026-11-03 |        |                    |          |
 
+  @req-8.13
+  Szenario: Grossansicht erhält den Entwurf und erlaubt Seitenwechsel und Zoom
+    Angenommen der Eingangskorb enthält:
+      | titel        | art      | seiten |
+      | Beispielbeleg | QUITTUNG | 2      |
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Und ich beim Eintrag «Beispielbeleg» auf «Angaben ändern» tippe
+    Und ich beim Eintrag «Beispielbeleg» in «Titel» «Geänderter Entwurf» eingebe
+    Dann lässt sich die Grossansicht über das Vorschaubild öffnen und schliessen, ohne den Entwurf zu verlieren
+    Und ist die Grossansicht bei 375 und 1280 px bedienbar
+
+  @req-8.13
+  Szenario: Auch Dokumente mit Fehler lassen sich öffnen
+    Angenommen der Eingangskorb enthält:
+      | titel               | status              | seiten |
+      | Verarbeitung Fehler | FEHLER              | 0      |
+      | Ablage Fehler       | ARCHIVIERUNG_FEHLER | 2      |
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Dann lässt sich bei «Verarbeitung Fehler» das Original und bei «Ablage Fehler» die PDF/A-Fassung öffnen
+
   @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Der Eingangskorb zeigt Vorschaubild, Vorschläge und unsichere Felder
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne

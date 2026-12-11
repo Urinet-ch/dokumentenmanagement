@@ -1,0 +1,102 @@
+<div class="ansicht" data-test="grossansicht">
+  <div class="ansicht-kopf">
+    <h2 mat-dialog-title>{{ daten.titel }}</h2>
+    <button
+      mat-stroked-button
+      type="button"
+      mat-dialog-close
+      cdkFocusInitial
+      data-test="grossansicht-schliessen"
+    >
+      {{ texte.schliessen }}
+    </button>
+  </div>
+  <div class="werkzeuge">
+    @if (daten.seiten > 0) {
+      <button mat-button type="button" [disabled]="seite() === 1" (click)="wechseln(seite() - 1)">
+        {{ texte.zurueck }}
+      </button>
+      <span aria-live="polite" data-test="seitenzahl">{{
+        texte.seite(seite(), daten.seiten)
+      }}</span>
+      <button
+        mat-button
+        type="button"
+        [disabled]="seite() === daten.seiten"
+        (click)="wechseln(seite() + 1)"
+        data-test="naechste-seite"
+      >
+        {{ texte.weiter }}
+      </button>
+      <button mat-button type="button" [disabled]="zoom() === 100" (click)="vergroessern(-25)">
+        {{ texte.verkleinern }}
+      </button>
+      <span aria-live="polite">{{ zoom() }} %</span>
+      <button
+        mat-button
+        type="button"
+        [disabled]="zoom() === 300"
+        (click)="vergroessern(25)"
+        data-test="vergroessern"
+      >
+        {{ texte.vergroessern }}
+      </button>
+    }
+    @if (datei(); as adresse) {
+      <a
+        mat-stroked-button
+        [href]="adresse.url"
+        target="_blank"
+        rel="noopener noreferrer"
+        (click)="dateiOeffnen($event)"
+        data-test="datei-oeffnen"
+        >{{ texte.dateiOeffnen }}</a
+      >
+    }
+  </div>
+  @if (variante() === 'original') {
+    <div class="werkzeuge">
+      <button
+        mat-button
+        type="button"
+        [disabled]="dateiLaedt() || originalNr() === 1"
+        (click)="originalWechseln(originalNr() - 1)"
+      >
+        {{ texte.vorherigesOriginal }}
+      </button>
+      <span aria-live="polite">{{ texte.original(originalNr()) }}</span>
+      <button
+        mat-button
+        type="button"
+        [disabled]="dateiLaedt() || originalNr() === 9999"
+        (click)="originalWechseln(originalNr() + 1)"
+        data-test="naechstes-original"
+      >
+        {{ texte.naechstesOriginal }}
+      </button>
+    </div>
+  }
+  @if (dateiFehler()) {
+    <p role="alert">{{ variante() === 'original' ? texte.originalFehler : texte.dateiFehler }}</p>
+    <button mat-button type="button" [disabled]="dateiLaedt()" (click)="dateiLaden()">
+      {{ texte.erneutLaden }}
+    </button>
+  }
+  <div class="bildbereich" tabindex="0" [attr.aria-label]="texte.bildbereich">
+    @if (bild(); as url) {
+      <img
+        [src]="url"
+        [style.width.%]="zoom()"
+        [alt]="texte.bild(daten.titel, seite())"
+        data-test="grosses-bild"
+      />
+    } @else if (bildFehler()) {
+      <p role="alert">{{ texte.bildFehler }}</p>
+      <button mat-button type="button" (click)="bildLaden()">{{ texte.erneutLaden }}</button>
+    } @else if (daten.seiten > 0) {
+      <p role="status">{{ texte.laden }}</p>
+    } @else {
+      <p>{{ texte.ohneSeiten }}</p>
+    }
+  </div>
+</div>

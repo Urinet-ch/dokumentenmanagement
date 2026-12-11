@@ -1,5 +1,18 @@
 # Design Document
 
+### Umsetzung (Dokument im Eingangskorb ansehen, 11.12.2026)
+
+Die Karte öffnet über Vorschaubild oder Schaltfläche einen tastaturbedienbaren Dialog;
+der bestehende Formularzustand bleibt darunter erhalten. Auf 375 px füllt er den Bildschirm.
+Die geschützte Seitenvorschau liefert alle Seiten mit Navigation und Zoom; für die volle
+Auflösung öffnet die PWA wie die Dokumentansicht die PDF/A-Datei oder, falls diese fehlt,
+eine wählbare Originaldatei in einem separaten Browser-Tab. Mehrere Originale lassen sich
+auch ohne bekannte Seitenzahl einzeln abrufen; ein fehlendes Original wird angezeigt.
+Die vorhandenen Dateizugriffe prüfen Sicht und
+protokollieren Abrufe; die PWA speichert keine Datei im Service Worker. Fehler werden
+angezeigt und lassen sich erneut versuchen. Die bestehenden 72-dpi-Seitenbilder ersetzen
+nicht die Datei in voller Auflösung (Req 8.13; Entscheid Fabian 11.12.2026).
+
 ### Umsetzung (Aufgabe 31.6 Repo-Vorbereitung, 28.11.2026)
 
 `deploy/last/compose.yml` beschreibt ein isoliertes Messprojekt mit Stufe-A-Buckets,
