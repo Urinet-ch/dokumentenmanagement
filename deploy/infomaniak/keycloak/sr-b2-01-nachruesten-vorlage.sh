@@ -11,38 +11,62 @@ realm=${REALM:-urinet-archiv}
 client=archiv-pwa
 soll_default="acr basic email profile roles web-origins"
 pruefen=false
-[[ ${1:-} == --pruefen ]] && pruefen=true
+if (($# > 0)); then
+  if [[ $1 == --pruefen && $# == 1 ]]; then
+    pruefen=true
+  else
+    echo "Unbekanntes Argument oder ungültiger Aufruf." >&2
+    echo "Aufruf: sr-b2-01-nachruesten-vorlage.sh [--pruefen]" >&2
+    exit 2
+  fi
+fi
 
 kc() { "$kcadm" "$@" -r "$realm" </dev/null; }
+abfrage_json() { # <array|object> <Bezeichnung> <kcadm-Argumente …>
+  local erwartet bezeichnung antwort
+  erwartet=$1
+  bezeichnung=$2
+  shift 2
+  if ! antwort=$(kc "$@" 2>/dev/null); then
+    echo "Abfrage «${bezeichnung}» fehlgeschlagen." >&2
+    return 1
+  fi
+  if [[ -z ${antwort//[[:space:]]/} ]] ||
+      ! jq -e --arg typ "$erwartet" 'type == $typ' <<<"$antwort" >/dev/null 2>&1; then
+    echo "Abfrage «${bezeichnung}» lieferte keine gültige Antwort vom erwarteten JSON-Typ ($erwartet)." >&2
+    return 1
+  fi
+  printf '%s\n' "$antwort"
+}
 liste() { tr ' ' '\n' <<<"$1" | sed '/^$/d' | sort | tr '\n' ' ' | sed 's/ $//'; }
 
-client_id=$(kc get clients -q "clientId=$client" --fields id | jq -r '.[0].id // empty')
+client_id=$(abfrage_json array "Client-Suche" get clients -q "clientId=$client" --fields id | jq -r '.[0].id // empty')
 [[ -n $client_id ]] || { echo "Client $client nicht gefunden." >&2; exit 1; }
 
 offen_ermitteln() {
   offen=()
-  realm_ok=$("$kcadm" get "realms/$realm" </dev/null | jq -r '.revokeRefreshToken == true and .refreshTokenMaxReuse == 0
+  realm_ok=$(abfrage_json object "Realm-Einstellungen" get "realms/$realm" | jq -r '.revokeRefreshToken == true and .refreshTokenMaxReuse == 0
     and .offlineSessionIdleTimeout == 1800 and .offlineSessionMaxLifespanEnabled == true
     and .offlineSessionMaxLifespan == 2592000')
   [[ $realm_ok == true ]] || offen+=("realm-einstellungen")
-  rolle_vorhanden=$(kc get "roles/default-roles-$realm/composites/realm" | jq -r 'any(.[]; .name == "offline_access")')
+  rolle_vorhanden=$(abfrage_json array "Standardrollen" get "roles/default-roles-$realm/composites/realm" | jq -r 'any(.[]; .name == "offline_access")')
   [[ $rolle_vorhanden == false ]] || offen+=("standardrolle-offline_access")
-  ist_default=$(kc get "clients/$client_id/default-client-scopes" | jq -r '.[].name' | tr '\n' ' ')
+  ist_default=$(abfrage_json array "Standard-Client-Scopes" get "clients/$client_id/default-client-scopes" | jq -r '.[].name' | tr '\n' ' ')
   ist_default=$(liste "$ist_default")
   [[ $ist_default == "$(liste "$soll_default")" ]] || offen+=("default-scopes($ist_default)")
-  ist_optional=$(kc get "clients/$client_id/optional-client-scopes" | jq -r '.[].name' | tr '\n' ' ')
+  ist_optional=$(abfrage_json array "Optionale Client-Scopes" get "clients/$client_id/optional-client-scopes" | jq -r '.[].name' | tr '\n' ' ')
   [[ -z ${ist_optional// /} ]] || offen+=("optionale-scopes($(liste "$ist_optional"))")
   einwilligungen=()
-  benutzer=$(kc get users --fields id --limit 100000 | jq -r '.[].id')
+  benutzer=$(abfrage_json array "Benutzerliste" get users --fields id --limit 100000 | jq -r '.[].id')
   while read -r uid; do
     [[ -n $uid ]] || continue
-    einwilligung_vorhanden=$(kc get "users/$uid/consents" | jq -r --arg c "$client" 'any(.[]; .clientId == $c)')
+    einwilligung_vorhanden=$(abfrage_json array "Einwilligungen" get "users/$uid/consents" | jq -r --arg c "$client" 'any(.[]; .clientId == $c)')
     if [[ $einwilligung_vorhanden == true ]]; then
       einwilligungen+=("$uid")
     fi
   done <<<"$benutzer"
   (( ${#einwilligungen[@]} == 0 )) || offen+=("einwilligungen(${#einwilligungen[@]})")
-  sitzungen=$(kc get "clients/$client_id/offline-sessions" | jq 'length')
+  sitzungen=$(abfrage_json array "Offline-Sitzungen" get "clients/$client_id/offline-sessions" | jq 'length')
   (( sitzungen == 0 )) || offen+=("offline-sitzungen($sitzungen)")
 }
 
@@ -64,22 +88,22 @@ for punkt in "${offen[@]}"; do
       kc remove-roles --rname "default-roles-$realm" --rolename offline_access
       echo "erledigt: offline_access aus der Standardrolle entfernt" ;;
     default-scopes*)
-      scopes=$(kc get "clients/$client_id/default-client-scopes" | jq -r '.[] | "\(.id) \(.name)"')
+      scopes=$(abfrage_json array "Standard-Client-Scopes" get "clients/$client_id/default-client-scopes" | jq -r '.[] | "\(.id) \(.name)"')
       while read -r sid name; do
         [[ -n $sid ]] || continue
         [[ " $soll_default " == *" $name "* ]] || { kc delete "clients/$client_id/default-client-scopes/$sid"; echo "entfernt (default): $name"; }
       done <<<"$scopes"
       for name in $soll_default; do
-        scope_vorhanden=$(kc get "clients/$client_id/default-client-scopes" | jq -r --arg n "$name" 'any(.[]; .name == $n)')
+        scope_vorhanden=$(abfrage_json array "Standard-Client-Scopes" get "clients/$client_id/default-client-scopes" | jq -r --arg n "$name" 'any(.[]; .name == $n)')
         if [[ $scope_vorhanden == false ]]; then
-          sid=$(kc get client-scopes | jq -r --arg n "$name" '.[] | select(.name == $n) | .id')
+          sid=$(abfrage_json array "Client-Scopes" get client-scopes | jq -r --arg n "$name" '.[] | select(.name == $n) | .id')
           [[ -n $sid ]] || { echo "Client-Scope $name fehlt im Realm." >&2; exit 1; }
           kc update "clients/$client_id/default-client-scopes/$sid"
           echo "ergänzt (default): $name"
         fi
       done ;;
     optionale-scopes*)
-      scopes=$(kc get "clients/$client_id/optional-client-scopes" | jq -r '.[] | "\(.id) \(.name)"')
+      scopes=$(abfrage_json array "Optionale Client-Scopes" get "clients/$client_id/optional-client-scopes" | jq -r '.[] | "\(.id) \(.name)"')
       while read -r sid name; do
         [[ -n $sid ]] || continue
         kc delete "clients/$client_id/optional-client-scopes/$sid"
