@@ -239,6 +239,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 
 - [ ] 46.21 SR-B5-02 Ressourcengrenzen der Verarbeitung (Stufe `mittel`) [Backend]
   - Behoben: PR #1041 und Ergänzungen #1092; unabhängige Prüfung der Ergänzungen ausstehend.
+  - Historie: Nachprüfung vom 08.12.2026 bestanden.
   - Betroffen: Spec 01, Requirement 5.1 und 5.6; Klartext in der privaten Befundliste (E8).
   - Abgleich der Lesungen (43.14): `SR-B5-Z5` und `SR-B5-Z6` ergänzen diesen Befund (Rückfallpfad der OCR,
     Wiederholung nach Ressourcengrenzen); mit der Behebung bzw. der Nachprüfung erledigen.
@@ -281,6 +282,12 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 - [ ] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
   - Teilweise behoben: PR #1115, #1132, #1140 und #1162; Statuswechsel offen.
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.8_
+
+- [ ] 46.44 SR-B8-05 Schlüsselwechsel des Datenschlüssels (`tief`) [Backend]
+  - Entscheid Fabian 11.12.2026: als eigene Aufgabe nach dem Start; Status bleibt offen.
+  - Betroffen: Spec 02, design.md «Verschluesselung».
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
@@ -343,6 +350,12 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.14_
 
+- [ ] 46.124 SR-B3-06 Einheitliche Antworten bei ID-Abfragen (`tief`) [Backend]
+  - Entscheid Fabian 11.12.2026: Umsetzung frühestens ab 19.12.2026; Status bleibt offen.
+  - Betroffen: Spec 11, Req 6.5; Spec 02, Req 7.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.3_
+
 - [ ] 46.140 SR-B9-01 Zwischenspeicherung von API-Antworten im Browser (`mittel`) [Backend]
   - Behoben: PR #1136; unabhängige Prüfung ausstehend.
   - Betroffen: Spec 01, Req 2.1, 14.6; Spec 06, Req 7.7 (Muster). Prüfbereich B9, ASVS V14.
@@ -353,4 +366,10 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Behoben: PR #1102; unabhängige Prüfung ausstehend.
   - Betroffen: Spec 01, Req 4.4, 4.10, 4.11. Prüfbereich B9, ASVS V14.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.9_
+
+- [x] 46.142 SR-B9-03 Zuordnung von Aufnahmen ohne Anmeldung (`tief`) [Frontend]
+  - Umgesetzt in PR #1113; Frontend- und Browser-Szenarien grün.
+  - Betroffen: Spec 01, Req 4.10. Prüfbereich B9, ASVS V2, V16.
+  - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_

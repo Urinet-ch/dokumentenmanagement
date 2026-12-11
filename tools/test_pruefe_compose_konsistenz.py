@@ -698,5 +698,13 @@ class ComposePruefungTest(unittest.TestCase):
         self.assertIn("deploy/probe/compose.yml", " ".join(aufruf.call_args.args[0]))
 
 
+def load_tests(loader, tests, pattern):
+    # Der bestehende CI-Compose-Testlauf nimmt so die Wechselwerkzeug-Attrappen ohne Workflow-Änderung auf.
+    from tools.wechsel.test_wechsel import WechselWerkzeugeTest
+
+    tests.addTests(loader.loadTestsFromTestCase(WechselWerkzeugeTest))
+    return tests
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -53,6 +53,7 @@ async function handy(welt, { motiv, serviceWorker = false, zeitzone = 'Europe/Zu
     fehler: null,
     ersteAufnahme: null,
     kamera: [],
+    serviceWorker,
     uploads: [],
   };
   // Über eine Funktion des Kontexts, damit nichts verloren geht, wenn die Seite neu lädt (Anmeldung)
@@ -120,9 +121,9 @@ function mitschreiben() {
  * Schritt, der auf den Status wartet, darf keinen Eintrag ohne Antwort sehen. Zugeordnet wird über die Anfrage, nicht
  * über den letzten Eintrag.
  */
-async function uploadsBeantworten(welt) {
+async function uploadsBeantworten(welt, ziel = welt.seite) {
   const weitergeleitet = new Map();
-  await welt.seite.route(`${basisUrl}/api/v1/dokumente`, async (route) => {
+  await ziel.route(`${basisUrl}/api/v1/dokumente`, async (route) => {
     const anfrage = route.request();
     if (anfrage.method() !== 'POST') {
       return route.fallback();
@@ -375,6 +376,11 @@ When('ich schalte das Handy nach der PWA-Installation offline', async function (
 
 When('das Handy wieder online ist', async function () {
   await this.kontext.setOffline(false);
+  if (this.handy?.serviceWorker) {
+    // Nach dem Offline-Teil übernimmt die Kontext-Attrappe die API-Anfragen des Service Workers.
+    await archivAttrappe(this, this.kontext);
+    await uploadsBeantworten(this, this.kontext);
+  }
 });
 
 When('ich die Seite neu lade', async function () {
@@ -671,6 +677,25 @@ Then(/^fragt die App nach den Aufnahmen anderer Benutzer: «(.+)»$/, async func
   // Anzahl und Zeitpunkt, aber weder Benutzernamen noch Inhalte
   assert.equal(await frage.locator('img').count(), 0);
   assert.match(await frage.locator('[data-test=fremde-zeitpunkte]').innerText(), /\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/);
+});
+
+Then(/^fragt die App nach Aufnahmen ohne Zuordnung: «(.+)»$/, async function (text) {
+  const frage = this.seite.locator('[data-test=unzugeordnet-frage]');
+  await frage.waitFor({ timeout: 30_000 });
+  assert.ok((await frage.innerText()).includes(text), await frage.innerText());
+  assert.equal(await frage.locator('img').count(), 0);
+  assert.match(
+    await frage.locator('[data-test=unzugeordnet-zeitpunkte]').innerText(),
+    /\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/,
+  );
+});
+
+When('ich die Aufnahmen übernehme', async function () {
+  await this.seite.locator('[data-test=unzugeordnet-uebernehmen]').click();
+});
+
+When('ich die Aufnahmen ablehne', async function () {
+  await this.seite.locator('[data-test=unzugeordnet-ablehnen]').click();
 });
 
 Then('fragt die App nicht nach Aufnahmen anderer Benutzer', async function () {

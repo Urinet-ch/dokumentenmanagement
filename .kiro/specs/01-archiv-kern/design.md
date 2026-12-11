@@ -1,5 +1,10 @@
 # Design Document
 
+### Umsetzung (Partneranlage im Eingangskorb, 11.12.2026)
+- Die Karte nutzt die bestehende Partnerauswahl `GET /kontakte?q=` und `POST /kontakte` mit Recht A12. Das Formular verlangt Name und Typ, prüft vor der Anlage ähnliche aktive Kontakte und erlaubt deren Auswahl. Ändert sich der Name, ist eine neue Suche nötig; bei Suchfehler wird nicht angelegt.
+- Der Kontakt wird sofort gespeichert, seine ID aber nur im Kartenentwurf gehalten und erst mit der Dokumentbestätigung gesendet. Ein verworfener Entwurf löscht den Kontakt nicht. Nach einem nicht eindeutig beantworteten Speichern wird erneut gesucht, um eine doppelte Anlage zu vermeiden.
+- Nachweis: `eingangskorb-karte.spec.ts` und Browser-Szenario `@req-8.14`.
+
 ### Umsetzung (Dokument im Eingangskorb ansehen, 11.12.2026)
 
 Die Karte öffnet über Vorschaubild oder Schaltfläche einen tastaturbedienbaren Dialog;
@@ -1618,8 +1623,9 @@ Entscheide 4.9-E2 bis 4.9-E5 aus Aufgabe 4.9: vorgeschlagen 12.11.2026, entschie
     Benutzer weiter, aber nur bis zum Neuladen der PWA: `zuletzt` liegt nur im Arbeitsspeicher. Startet die PWA neu
     (auf dem Handy oft, wenn das Betriebssystem sie beendet) oder lädt die Seite neu (z. B. durch die Weiterleitung zu
     Keycloak beim Anmelden), fallen Aufnahmen bei abgelaufener Sitzung wieder ohne Benutzer und Mandant an, bis sich
-    jemand anmeldet. Einträge ohne Benutzer übernimmt vor dem nächsten Lauf die erste Anmeldung mit Recht A1 samt
-    ihrem Mandanten. Sichtbar (Zähler «Wartet auf Upload», Liste «Nicht hochgeladen», «Erneut versuchen») sind nur die
+    jemand anmeldet. Nach der Anmeldung fragt die PWA ausdrücklich, ob wartende Aufnahmen ohne Benutzer übernommen
+    oder lokal gelöscht werden sollen (Entscheid Fabian, 11.12.2026, SR-B9-03). Ohne Entscheid bleiben sie unverändert
+    und werden nicht hochgeladen. Sichtbar (Zähler «Wartet auf Upload», Liste «Nicht hochgeladen», «Erneut versuchen») sind nur die
     eigenen Einträge (gleicher Benutzer und Mandant) und die ohne Benutzer; Einträge anderer Benutzer oder Mandanten auf
     demselben Gerät bleiben verborgen und unberührt, bis sich deren Benutzer anmeldet. Hochgeladen wird nacheinander,
     nur online, nur mit Recht A1 und nur eigene Einträge; Anlässe sind Start der App, Wechsel auf online, Anmeldung und
@@ -1646,7 +1652,8 @@ Entscheide 4.9-E2 bis 4.9-E5 aus Aufgabe 4.9: vorgeschlagen 12.11.2026, entschie
     Speicherns noch ankam, bleibt für die nächste Erfassung stehen.
   - Benutzerwechsel auf dem Gerät (Req 4.10, 4.11; entschieden von Fabian am 15.11.2026, vorgeschlagen 15.11.2026, entschieden mit dem Merge des Spec-PR; Aufgabe 3.9, umgesetzt):
     - Nachtrag Review #1102 (09.12.2026, vorgeschlagen): Einträge ohne Benutzer verfallen nach demselben Höchstalter wie fehlerhafte und fremde Einträge; ein unlesbarer Zeitpunkt gilt als abgelaufen. «Löschen und abmelden» wartet auf einen laufenden Upload und sperrt neue Läufe bis zum Abschluss der Löschung, damit ein Upload-Fehler keine gelöschten Blobs zurückschreibt.
-    - Auslöser: Eine Anmeldung (nicht das blosse Erneuern oder der Ablauf der Sitzung) liefert einen Inhaber (`sub`, `mandant`), und `alleEintraege` enthält Einträge im Zustand `wartet` mit einem anderen Inhaber. Einträge ohne Benutzer gehören niemandem und lösen keine Frage aus (sie übernimmt wie bisher die erste Anmeldung mit Recht A1).
+    - Auslöser für fremde Einträge: Eine Anmeldung (nicht das blosse Erneuern oder der Ablauf der Sitzung) liefert einen Inhaber (`sub`, `mandant`), und `alleEintraege` enthält Einträge im Zustand `wartet` mit einem anderen Inhaber.
+    - Aufnahmen ohne Anmeldung (Entscheid Fabian, 11.12.2026, SR-B9-03): Wartende Einträge ohne Benutzer lösen nach der Anmeldung eine eigene ausdrückliche Frage aus, bevor sie zugeordnet oder hochgeladen werden. Die Karte erscheint auch auf anderen Seiten als «Erfassen» und nennt Anzahl und Aufnahmezeitpunkte, nicht Inhalte. «Übernehmen» weist die Aufnahmen dem angemeldeten Benutzer und Mandanten zu; «Ablehnen» löscht sie samt Originalen und Arbeitsfassungen lokal. Ohne Entscheid werden weder Zuordnung noch Upload ausgeführt. Die Implementierung (`unzugeordnetFrage`, `unzugeordnetUebernehmen`, `unzugeordnetAblehnen`) verarbeitet nur weiterhin wartende Einträge ohne Benutzer.
     - Frage: ein Dialog vor dem ersten Lauf des neuen Inhabers, einmal je Anmeldung, mit der Gesamtzahl der fremden wartenden Aufnahmen und deren Aufnahmezeitpunkten, ohne Benutzernamen, Mandanten und Inhalte. «Löschen» verlangt eine zweite, ausdrückliche Bestätigung und entfernt die Einträge endgültig aus IndexedDB (`WarteschlangeSpeicher.loeschen`); «Behalten» ändert nichts: Die Einträge bleiben dem bisherigen Inhaber zugeordnet, bleiben für den neuen Benutzer verborgen und werden nie unter dem neuen Benutzer hochgeladen (Mandantentrennung, Req 4.4).
     - Speicherort: Die Antwort wird nicht gespeichert und nicht an das Archiv gesendet. Gemerkt wird nur im Arbeitsspeicher, dass für diese Anmeldung schon gefragt wurde; beim nächsten Wechsel oder nach einem Neuladen mit neuer Anmeldung fragt die PWA erneut, solange fremde wartende Einträge da sind.
     - Fehlerhafte Einträge (Zustand `fehlerhaft`, Req 4.6, 4.8) sind nie Gegenstand der Frage und werden nie automatisch gelöscht; sie bleiben, bis ihr Inhaber sie in der Liste «Nicht hochgeladen» ausdrücklich löscht (neue Aktion neben «Erneut versuchen», mit Bestätigung).

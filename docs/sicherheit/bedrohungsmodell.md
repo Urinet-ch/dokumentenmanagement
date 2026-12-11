@@ -176,7 +176,7 @@ Zugänge haben.
 | G13 GitHub Actions → VPS | Bundle, Secrets, Chiffrat | B12, B13 |
 | G14 Agenten, Entwickler, Dependabot, öffentliche Beiträge → Repo | Code, Merges, Texte | B12 |
 | G15 Archiv und CI → Logs, Issues, Alarme (ergänzt) | Text, der das Archiv verlässt | B14 |
-| G16 Kurzlebiger Migrationsdienst → PostgreSQL | Eigentümerzugang nur während des Migrationslaufs | B8, B11 |
+| G16 Kurzlebiger Migrationsdienst → PostgreSQL | Eigentümerzugang nur während Migration, Mandantenanlage und Mandantenabbau | B8, B11 |
 
 ## 6 STRIDE je Vertrauensgrenze
 S Spoofing, T Tampering, R Repudiation, I Information Disclosure, D Denial of Service, E Elevation of Privilege.

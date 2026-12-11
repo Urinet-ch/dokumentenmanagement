@@ -85,6 +85,18 @@ Funktionalität: Eingangskorb in der PWA
     Dann hat das Archiv «Rechnung Bürobedarf» bestätigt mit:
       | partnerId | k-1 |
 
+  @req-8.14
+  Szenario: Einen fehlenden Partner auf der Karte anlegen und bestätigen
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Und ich beim Eintrag «Rechnung Bürobedarf» auf «Angaben ändern» tippe
+    Dann kann ich den erkannten Partner auf der Karte mit Tastatur anlegen
+    Und ist die Partneranlage bei 375 und 1280 px in beiden Farbschemata bedienbar
+    Wenn ich den neuen Partner speichere
+    Dann ist der Partner nur im Entwurf der Karte gewählt
+    Wenn ich beim Eintrag «Rechnung Bürobedarf» auf «Bestätigen» tippe
+    Dann hat das Archiv «Rechnung Bürobedarf» bestätigt mit:
+      | partnerId | k-1 |
+
   Szenario: Der Suchhinweis steht im Info-Symbol, der erkannte Partner bleibt sichtbar
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Und ich beim Eintrag «Rechnung Bürobedarf» auf «Angaben ändern» tippe
