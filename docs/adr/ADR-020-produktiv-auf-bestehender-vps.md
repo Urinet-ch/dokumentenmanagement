@@ -33,7 +33,7 @@ Löst ADR-010 teilweise ab (Punkte 5 und 6 sowie die Alternative «Dauerhaft auf
 5. **Entscheide vom 28.11.2026 zu den offenen Punkten** (Fabian): Leistungsmessung vor dem Stichtag, verfehlte
    Ziele als Entscheid an Fabian, kein automatischer Stopp; eigenes Netz für Traefik und das Archiv im Infra-Repo;
    Zugangsdaten und Schlüssel der Stufe A bleiben, nur Testdaten werden bereinigt; Restore-Probe mit angehaltener API
-   im Wartungsfenster, ohne Zusatzbudget; Budget 2144 MiB / 1.6 CPU inklusive `sftp` (E11). Zielzeit für den
+   im Wartungsfenster, ohne Zusatzbudget; damals Budget 2144 MiB / 1.6 CPU inklusive `sftp` (E11); Entscheid Fabian 11.12.2026: 2144 MiB / 1.7 CPU inklusive Werkzeug-Dienst. Zielzeit für den
    Wiederanlauf: ein Arbeitstag (Req 16.31, entschieden 30.11.2026).
 6. **Aufbau wie Stufe A:** API und Worker in einem Container, Deploy-Ziel und DNS unverändert. Ein getrennter Worker
    braucht einen Entscheid über das Budget.
@@ -55,7 +55,7 @@ Löst ADR-010 teilweise ab (Punkte 5 und 6 sowie die Alternative «Dauerhaft auf
   - Eine einzige VPS ohne Ausweichmaschine: Fällt sie aus, ist das Archiv bis zum Wiederaufbau nicht erreichbar.
     Die Daten tragen Object Lock, Manifeste, Zweitkopie und Restore-Probe (ADR-007, ADR-008); der Wiederaufbau ist
     beschrieben (Req 16.31).
-  - Ressourcen: Das Archiv bleibt im Budget von 2144 MiB / 1.6 CPU inklusive `sftp`; OCR teilt sich den Container mit der API, und die
+  - Ressourcen: Das Archiv bleibt im Budget von 2144 MiB / 1.7 CPU inklusive `sftp` und Werkzeug-Dienst (Entscheid Fabian 11.12.2026); OCR teilt sich den Container mit der API, und die
     Restore-Probe hält die API in einem Wartungsfenster an; das Archiv ist dann nicht erreichbar (Req 16.30). Ob die Leistungsziele
     (Req 16.16) damit erreicht werden, zeigt erst die Messung nach Req 16.26.
   - Der private Probe-Schlüssel liegt auf einer VPS, die auch andere Apps betreibt (nur root-lesbar, Req 16.29).

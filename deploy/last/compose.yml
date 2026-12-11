@@ -12,8 +12,8 @@ services:
     image: ${LAST_API_IMAGE:?Freigegebenes Archiv-Image mit Digest einsetzen}
     user: "10001:10001"
     init: true
-    mem_limit: 1024m
-    cpus: 0.6
+    mem_limit: 640m
+    cpus: 0.2
     tmpfs: [/tmp:size=16m]
     volumes:
       - arbeit:/var/lib/archiv/arbeit
@@ -72,8 +72,8 @@ services:
     <<: *haertung
     image: ${LAST_WERKZEUGE_IMAGE:?Werkzeug-Image mit SHA-256-Digest einsetzen}
     user: "10001:10001"
-    mem_limit: 640m
-    cpus: 0.6
+    mem_limit: 384m
+    cpus: 0.5
     pids_limit: 64
     init: true
     tmpfs: [/tmp:size=16m,mode=1777]

@@ -47,7 +47,7 @@ class SpeicherbudgetTest(unittest.TestCase):
         self.assertEqual(1, ergebnis.returncode)
         self.assertIn("Zielhosts", ergebnis.stdout)
 
-    def test_stufe_a_werkzeugdienst_budget_und_gegenprobe(self):
+    def test_stufe_a_und_b_werkzeugdienst_budget_und_gegenprobe(self):
         dienste = {
             "api": {
                 "mem_limit": 640 * 1024 * 1024, "cpus": 0.2,
@@ -64,6 +64,9 @@ class SpeicherbudgetTest(unittest.TestCase):
         self.assertIn("2144 MiB (Budget 2144), 1.7 CPU (Budget 1.7)", ergebnis.stdout)
         self.assertEqual(1, self.pruefen(dienste, budget_mib=2144, budget_cpus=1.6).returncode)
         dienste["werkzeuge"]["cpus"] = 0.51
+        self.assertEqual(1, self.pruefen(dienste, budget_mib=2144, budget_cpus=1.7).returncode)
+        dienste["werkzeuge"]["cpus"] = 0.5
+        dienste["werkzeuge"]["mem_limit"] += 1024 * 1024
         self.assertEqual(1, self.pruefen(dienste, budget_mib=2144, budget_cpus=1.7).returncode)
 
     def test_sftp_e11_limits_liegen_im_budget(self):

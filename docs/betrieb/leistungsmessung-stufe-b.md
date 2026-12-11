@@ -42,17 +42,18 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
 1. Ausgangszustand und Budget prüfen, bevor irgendein Messdienst gestartet wird.
    Archiv-Stack und alle eigenen Hilfsprozesse einrechnen, Health der anderen
    Apps und `MemTotal` festhalten. Den einmaligen Migrationsdienst in Compose und
-   dessen Speicherlimit im Budget mitzählen. Die Vorlage ohne SFTP lässt dessen Anteil frei:
+   dessen Speicherlimit im Budget mitzählen. Die Vorlage ohne SFTP lässt dessen Anteil frei
+   (96 MiB / 0.1 CPU); API und Werkzeug-Dienst tragen die Limits der Stufe B:
 
    ```sh
    docker compose -p archiv-last -f '<mess-compose>' config --quiet
    docker compose -p archiv-last -f '<mess-compose>' config --format json \
-     | python3 .github/scripts/pruefe-speicherbudget.py 2048 1.5
+     | python3 .github/scripts/pruefe-speicherbudget.py 2048 1.6
    ```
 
    Ist SFTP Teil der tatsächlich gemessenen Konfiguration, stattdessen die
-   vollständige Konfiguration einschliesslich SFTP gegen 2144 MiB und 1.6 CPU
-   prüfen. Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
+   vollständige Konfiguration einschliesslich SFTP und Werkzeug-Dienst gegen 2144 MiB und 1.7 CPU
+   prüfen (Entscheid Fabian 11.12.2026; zuvor 1.6 CPU). Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
    kranke andere Apps: nicht starten. Eine Prüfung der Compose-Summe ersetzt
    weder die Messung der tatsächlichen Hostreserve noch die Health-Prüfung.
 2. Den bisherigen API-Container im Wartungsfenster über den freigegebenen
@@ -361,7 +362,7 @@ die reine KI-Stub-Konfiguration belegt diese nicht.
 
 Vor und während jeder Phase Limits, verfügbaren Hostspeicher, Speicherabbrüche
 auf der VPS und Health anderer Apps unabhängig prüfen. Überschreitung von
-2144 MiB/1.6 CPU, nicht manuell verursachter OOM oder kranke andere App:
+2144 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026), nicht manuell verursachter OOM oder kranke andere App:
 Req 16.18, Messlast und Archiv auf Stufe A stoppen, Fabian informieren.
 Wechsel erst nach seinem Entscheid über Budget/Plattform. Manuell verursachten
 OOM mit Datum dokumentieren. Ungeklärte Health/Isolation: keine weitere Last.
