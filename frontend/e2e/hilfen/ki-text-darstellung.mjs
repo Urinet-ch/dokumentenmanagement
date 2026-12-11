@@ -15,6 +15,7 @@ export async function kiTextDarstellungBeobachten(welt) {
 export async function kiTextDarstellungPruefen(welt, textElement) {
   const beobachtung = welt.kiTextBeobachtung;
   assert.ok(beobachtung, 'Die Textdarstellung wurde nicht beobachtet');
+  await welt.seite.waitForLoadState('networkidle');
   assert.equal(await textElement.locator('*').count(), 0);
   assert.deepEqual(beobachtung.anfragen, []);
   assert.equal(beobachtung.popups.length, 0);
