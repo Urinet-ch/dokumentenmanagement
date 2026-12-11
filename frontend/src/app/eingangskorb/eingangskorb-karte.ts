@@ -102,6 +102,15 @@ type SteuerKorrektur = {
 };
 type SteuerKorrekturFeld = keyof SteuerKorrektur;
 
+function steuerjahrVorbelegung(datum: string, eingang: string): string {
+  const belegjahr = /^(\d{4})-\d{2}-\d{2}$/.exec(datum)?.[1];
+  if (belegjahr) return belegjahr;
+  const zeitpunkt = new Date(eingang);
+  return Number.isNaN(zeitpunkt.getTime())
+    ? ''
+    : new Intl.DateTimeFormat('en', { timeZone: 'Europe/Zurich', year: 'numeric' }).format(zeitpunkt);
+}
+
 function steuerVorschlaegeAus(vorschlag: object | null | undefined): SteuerVorschlagAnzeige[] {
   if (!vorschlag || typeof vorschlag !== 'object') return [];
   const werte = (vorschlag as Record<string, unknown>)['steuerVorschlaege'];
@@ -232,6 +241,9 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     });
   }
   protected readonly steuerVorschlaege = computed(() => steuerVorschlaegeAus(this.dokument().vorschlag));
+  private readonly steuerjahrVorbelegung = computed(() =>
+    steuerjahrVorbelegung(this.entwurf().datum, this.dokument().eingang),
+  );
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');
   protected readonly darfBestaetigen = computed(() => this.imKorb() && this.anmeldung.darf('A7'));
@@ -289,7 +301,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
   protected steuerKorrektur(index: number): SteuerKorrektur {
     return this.steuerKorrekturen()[index] ?? {
-      steuerjahr: this.steuerVorschlaege()[index]?.steuerjahr ?? '',
+      steuerjahr: this.steuerjahrVorbelegung() || this.steuerVorschlaege()[index]?.steuerjahr || '',
       kategorieCode: this.steuerVorschlaege()[index]?.kategorieCode ?? '',
       betrag: this.steuerVorschlaege()[index]?.betrag?.toString() ?? '',
       waehrung: this.steuerVorschlaege()[index]?.waehrung ?? '',

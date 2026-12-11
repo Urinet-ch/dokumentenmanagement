@@ -10,7 +10,7 @@ Der Code einer bestehenden Kategorie wird als Überschrift angezeigt und lässt 
 
 ## Einzelmarkierungen und KI-Vorschläge
 
-Im Eingangskorb sehen und prüfen berechtigte Personen KI-Steuervorschläge. Inhaberinnen und Inhaber können unvollständige Vorschläge ergänzen und gespeicherte Steuerpositionen ausdrücklich zur Bestätigung mit dem Dokument auswählen; ohne Auswahl wird keine bestätigt.
+Im Eingangskorb sehen und prüfen berechtigte Personen KI-Steuervorschläge. Bei einer Korrektur ist das Steuerjahr mit dem Belegdatum vorbelegt; fehlt dieses, gilt das Jahr des Eingangszeitpunkts in Schweizer Zeit. Inhaberinnen und Inhaber können das Jahr von Hand ändern, unvollständige Vorschläge ergänzen und gespeicherte Steuerpositionen ausdrücklich zur Bestätigung mit dem Dokument auswählen; ohne Auswahl wird keine bestätigt.
 
 Inhaberinnen und Inhaber können in der Ansicht eines archivierten Dokuments bei aktiver Steuerfunktion «KI-Steuervorschläge erstellen». Der Nachlauf betrifft das geöffnete Dokument und verbraucht Monatsbudget. Bei ausgeschöpftem Budget lässt er sich, falls angeboten, später fortsetzen. Unvollständige Vorschläge lassen sich mit Begründung ergänzen. Vorgeschlagene Markierungen können einzeln bestätigt oder abgelehnt werden. Näheres steht in der [Steuerübersicht](#steuer).
 

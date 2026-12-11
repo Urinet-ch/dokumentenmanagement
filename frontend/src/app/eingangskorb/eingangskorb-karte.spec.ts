@@ -405,6 +405,41 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(waehrung.value).toBe('');
   });
 
+  it('belegt das Steuerjahr mit dem Belegdatum vor und lässt die manuelle Änderung zu', async () => {
+    await zeigen(dokument({
+      datum: null,
+      vorschlag: {
+        datum: '2024-12-31',
+        steuerVorschlaege: [
+          { steuerjahr: '2025', kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+
+    const jahr = element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!;
+    expect(jahr.value).toBe('2024');
+    jahr.value = '2023';
+    jahr.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(jahr.value).toBe('2023');
+  });
+
+  it('nimmt ohne Belegdatum das Jahr des Eingangszeitpunkts in Zürich', async () => {
+    await zeigen(dokument({
+      eingang: '2026-12-31T23:30:00Z',
+      vorschlag: {
+        steuerVorschlaege: [
+          { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+
+    const jahr = element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!;
+    expect(jahr.value).toBe('2027');
+  });
+
   it('speichert eine berechtigte Korrektur als manuellen Vorschlag', async () => {
     await zeigen(dokument({
       ...MIT_VORSCHLAG,
