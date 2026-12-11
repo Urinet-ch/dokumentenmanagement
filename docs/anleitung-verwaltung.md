@@ -89,8 +89,10 @@ KI-Kosten; gelöscht wird nichts. Die Änderung wirkt nach spätestens 60 Sekund
 Seitenwechsel; fragt die App vorher eine gesperrte Funktion an, sofort.
 
 ### Normaler Weg: Admin-Kommando
-Die Kommandos laufen im Wegwerf-Container wie im README unter «Admin-Kommandos auf der VPS» beschrieben, nie in einem laufenden
-Dienst. Jeder Aufruf steht im Protokoll als `betreiber:<name>` (`--wer`). Aufruf und Platzhalter stehen im README unter
+Die Kommandos laufen im Wegwerf-Container des Dienstes `api` ohne Eigentümerzugriff wie im README unter
+«Admin-Kommandos auf der VPS» beschrieben, nie als zweite JVM in einem laufenden Dienst. Mandantenanlage und -abbau
+brauchen Eigentümerrechte und laufen stattdessen im Dienst `migration`. Jeder Aufruf steht im Protokoll als
+`betreiber:<name>` (`--wer`). Aufruf und Platzhalter stehen im README unter
 [«Benutzerverwaltung: normaler Weg»](../README.md#benutzerverwaltung-normaler-weg); hier die Bedeutung:
 
 ### Datenbankmigration und Eigentümerzugang
@@ -116,8 +118,9 @@ Benötigte GitHub-Secrets: `ARCHIV_DB_OWNER`, `ARCHIV_DB_APP`, `S3_APP_ZUGANG_ID
 `S3_APP_ZUGANG_GEHEIMNIS`, `INFOMANIAK_AI_TOKEN` und `ARCHIV_MANIFEST_KEY`; die Compose-Dateien heissen
 `archiv_db_owner`, `archiv_db_app`, `s3_app_zugang_id`, `s3_app_zugang_geheimnis`, `infomaniak_ai_token` und
 `archiv_manifest_key`. Nur der Migrationsdienst erhält `ARCHIV_DB_OWNER` beziehungsweise `archiv_db_owner`; API und
-Worker erhalten als Datenbankzugang nur `archiv_db_app`. Für weitere Betreiberkommandos mit Datenbankzugriff den
-kurzlebigen Migrationsdienst verwenden; nie eine zweite JVM im laufenden API-/Worker-Container starten.
+Worker erhalten als Datenbankzugang nur `archiv_db_app`. Nur Datenbankmigration, Mandantenanlage und Mandantenabbau benötigen die Eigentümerverbindung und verwenden den
+kurzlebigen Migrationsdienst. Alle in der Tabelle genannten Kommandos laufen im Dienst `api` ohne
+Eigentümerzugriff; nie eine zweite JVM im laufenden API-/Worker-Container starten.
 
 | Kommando | Wirkung |
 | --- | --- |
