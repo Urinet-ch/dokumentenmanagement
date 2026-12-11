@@ -603,6 +603,8 @@ class FehlerInjektionTest {
     private static void assert413Problem(String antwort, String anmeldung) {
         assertThat(antwort).contains(" 413 ", "application/problem+json",
                 "\"fehlercode\":\"DATEI_ZU_GROSS\"");
+        assertThat(antwort.toLowerCase(java.util.Locale.ROOT))
+                .contains("content-security-policy:", "cache-control: no-store");
         if (!anmeldung.isBlank()) {
             assertThat(antwort).doesNotContain(anmeldung);
         }

@@ -26,8 +26,8 @@ import java.util.Optional;
  * {@code NICHT_ERLAUBT}; Keycloak nicht erreichbar ({@code OIDCException}) gilt als nicht angemeldet. Andere Fehler gehen
  * an den nächsten Handler.
  * <p>
- * Die Grenze der Anfrage prüft {@link #grenzePruefen} für {@code /api/*} und {@code /public/*} vor dem Quarkus
- * BodyHandler am {@code Content-Length}; die Auswahl beruht auf Upload-Pfad und Multipart-Typ. Nach Anmeldung und
+ * Die Grenze der Anfrage prüft {@link #grenzePruefen} für {@code /api/*} und {@code /public/*} vor der Anmeldung
+ * am {@code Content-Length}; die Auswahl beruht auf Upload-Pfad und Multipart-Typ. Nach Anmeldung und
  * Kontingentprüfung begrenzt ein BodyHandler auch chunked-Anfragen. Chunked Multipart auf Upload-Pfaden wird
  * dateigestützt im konfigurierten Arbeitsverzeichnis verarbeitet und an der maximalen Upload-Grösse begrenzt.
  * Alle anderen Anfragen (auch Multipart auf normalen Pfaden) nutzen die kleinere Grenze
@@ -44,6 +44,8 @@ public class ProblemFehlerRoute {
     static final String API = "/api/*";
     static final String PUBLIC = "/public/*";
     static final String NOCHMALS_NACH_SEKUNDEN = "1";
+    // Nach Sicherheits- und CORS-Headern, vor WebseitenRoute (-250) und Anmeldung (-200).
+    private static final int GRENZE_VOR_ANMELDUNG = -275;
     private static final int BODY_NACH_ANMELDUNG = RouteConstants.ROUTE_ORDER_UPLOAD_LIMIT + 1;
 
     static final String MULTIPART = "multipart/form-data";
@@ -83,8 +85,8 @@ public class ProblemFehlerRoute {
     }
 
     void einrichten(@Observes Router router) {
-        router.route(API).order(RouteConstants.ROUTE_ORDER_BODY_HANDLER - 1).handler(this::grenzePruefen);
-        router.route(PUBLIC).order(RouteConstants.ROUTE_ORDER_BODY_HANDLER - 1).handler(this::grenzePruefen);
+        router.route(API).order(GRENZE_VOR_ANMELDUNG).handler(this::grenzePruefen);
+        router.route(PUBLIC).order(GRENZE_VOR_ANMELDUNG).handler(this::grenzePruefen);
         router.putWithRegex(BEWERTUNG_PFAD).order(BODY_NACH_ANMELDUNG)
                 .handler(BodyHandler.create(false).setBodyLimit(BEWERTUNG_MAX_BYTES))
                 .failureHandler(this::begrenzteAnfrageZuGross);
