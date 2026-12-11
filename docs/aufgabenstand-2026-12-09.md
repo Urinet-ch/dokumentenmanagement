@@ -38,7 +38,8 @@ sie nicht. Richtwert für den ersten echten Beleg: 31.12.2026, Stichtag der Umst
 Stand 10.12.2026: Der Golden-Lauf zum Erfassungsprompt v7 (PR #953) ist bestanden: 18 von 20 Belegen
 richtig, 0 falsche Felder ab Schwelle 0.8. Am selben Tag wurde Commit `71a1065bd` erfolgreich ausgerollt
 (Deploy-Lauf 48554221765); er enthält alle PRs bis und mit #1162. Damit sind die Änderungen zu SR-B8-01
-und SR-B8-04 ausgerollt; Nachprüfungen und Abnahmen bleiben offen.
+und SR-B8-04 ausgerollt. Die Nachprüfung dieser beiden Befunde und von SR-B2-01 ist bestanden
+(10.12.2026, Stand `75cf0a3a4`); die Abnahmen bleiben offen.
 
 ### A. Vor dem ersten echten Beleg (Spec 01, 31.8 Go/No-go)
 
@@ -62,13 +63,13 @@ Berichts durch Fabian. Dazu gehören Angriffs-Tests (44.2), Bericht (44.5) und N
 
 | Kennung | Stand im Bericht | Aufgabe |
 |---|---|---|
-| SR-B2-01 | in Arbeit | 46.60 |
+| SR-B2-01 | nachgeprüft | 46.60 |
 | SR-B3-01 | nachgeprüft | PR #1053 |
 | SR-B5-01 | offen (Umbau läuft) | 46.20 |
 | SR-B6-01 | nachgeprüft | 46.100 |
 | SR-B6-02 | nachgeprüft | 46.101 |
-| SR-B8-01 | in Arbeit (Deploy 10.12.2026 erfolgreich; Nachprüfung offen) | 46.41 |
-| SR-B8-04 | in Arbeit (Folgearbeiten PR #1140 und #1162 ausgerollt; Nachprüfung offen) | 46.40 |
+| SR-B8-01 | nachgeprüft | 46.41 |
+| SR-B8-04 | nachgeprüft | 46.40 |
 
 Ein Befund gilt erst mit Nachprüfung als erledigt; ein gemergter Teil genügt nicht. Die Befunde der Stufe
 `mittel` (Aufgaben 46.21, 46.23, 46.42, 46.43, 46.61, 46.80, 46.121–46.123, 46.140, 46.141) müssen nachgeprüft

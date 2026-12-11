@@ -156,6 +156,7 @@ sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/com
 ```
 Weitere Admin-Kommandos mit Eigentümerzugriff laufen ebenfalls kurzlebig im Dienst `migration`; andere Kommandos ohne
 Eigentümerzugriff können den Dienst `api` verwenden. Beide laufen ohne abhängige Dienste und ohne Anmeldung bei Traefik:
+Der Dienst `migration` erreicht auch den Objektspeicher und verwendet dieselbe Ablagestufe wie die API.
 Der Datenbankdienst muss bereit sein. Bei einem separaten Eigentümerkommando die API zuvor im Wartungsfenster anhalten
 und nach erfolgreichem Exit-Code die Migration-/Readiness-Prüfung erneut abwarten.
 ```bash

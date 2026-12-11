@@ -46,17 +46,20 @@ Datei einen neuen geschützten Pfad verwenden.
 
 1. Ausgangszustand und Budget prüfen, bevor irgendein Messdienst gestartet wird.
    Archiv-Stack und alle eigenen Hilfsprozesse einrechnen, Health der anderen
-   Apps und `MemTotal` festhalten. Die Vorlage ohne SFTP lässt dessen Anteil frei:
+      Apps und `MemTotal` festhalten. Die Vorlage ohne SFTP braucht bereits
+      2048 MiB / 1.6 CPU:
 
    ```sh
    docker compose -p archiv-last -f '<mess-compose>' config --quiet
    docker compose -p archiv-last -f '<mess-compose>' config --format json \
-     | python3 .github/scripts/pruefe-speicherbudget.py 2048 1.5
+     | python3 .github/scripts/pruefe-speicherbudget.py 2048 1.6
    ```
 
-   Ist SFTP Teil der tatsächlich gemessenen Konfiguration, stattdessen die
-   vollständige Konfiguration einschliesslich SFTP gegen 2144 MiB und 1.6 CPU
-   prüfen. Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
+   Dies ist noch kein gültiger Nachweis für die vollständige Stufe B: Mit dem
+   vorgesehenen SFTP-Limit von 96 MiB / 0.1 CPU wären es 2144 MiB / 1.7 CPU,
+   über dem unveränderten Stufe-B-Budget von 2144 MiB / 1.6 CPU. Fabian muss
+   die vollständige Konfiguration und das Budget vor einem Messlauf entscheiden.
+   Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
    kranke andere Apps: nicht starten. Eine Prüfung der Compose-Summe ersetzt
    weder die Messung der tatsächlichen Hostreserve noch die Health-Prüfung.
 2. Im Wartungsfenster **alle** Dienste des bisherigen Archivprojekts anhalten,
@@ -134,7 +137,8 @@ Datei einen neuen geschützten Pfad verwenden.
 
 Diese Vorbereitung ändert weder den Produktions-Workflow noch das Infra-Repo.
 `docs/betrieb/messprojekt-workflow.diff` ist ein **nicht angewendeter Vorschlag**
-für eine manuelle Ausführung und **noch nicht einsatzbereit**: Das Messziel ist
+für den aktuellen Workflow und **nicht einsatzbereit**. Er muss im separaten
+Workflow-PR vervollständigt werden. Das Messziel ist
 im Vorschlag absichtlich gesperrt; die Secret-Auswahl darunter verwendet noch
 Produktionsnamen und muss auf getrennte `LAST_*`-Namen umgebaut werden. Auch
 Stopp und gegenseitiger Ausschluss sind im bestehenden Forced Command nicht
@@ -162,8 +166,9 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      `LAST_INFOMANIAK_SSH_KEY`, `LAST_ARCHIV_DB_POSTGRES`, `LAST_ARCHIV_DB_OWNER`,
      `LAST_ARCHIV_DB_APP`, `LAST_KEYCLOAK_DB`, `LAST_KEYCLOAK_ADMIN`,
      `LAST_S3_APP_ZUGANG_ID`, `LAST_S3_APP_ZUGANG_GEHEIMNIS`,
-     `LAST_ARCHIV_MANIFEST_KEY`, `LAST_ARCHIV_DATA_KEY`, `LAST_NAMENSSPERRE_SALZ` und
-     `LAST_KEYCLOAK_VERWALTUNG_SECRET` befüllen. Ein neues Schlüsselpaar nur
+     `LAST_ARCHIV_MANIFEST_KEY`, `LAST_ARCHIV_DATA_KEY`, `LAST_NAMENSSPERRE_SALZ`,
+     `LAST_ARCHIV_API_TOKEN_PEPPER` und `LAST_KEYCLOAK_VERWALTUNG_SECRET` befüllen.
+     Der Pepper muss den Anforderungen der Startprüfung entsprechen. Ein neues Schlüsselpaar nur
      für `archiv-last` erzeugen, den öffentlichen Teil als
      `deploy-keys/archiv-last.pub` im Infra-Repo einrichten und `einrichten.sh`
      ausführen; den privaten Teil nur als `LAST_INFOMANIAK_SSH_KEY` im
@@ -180,10 +185,16 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      Reviewer-Freigabe für das Messziel blockiert dadurch auch Deploys des
      Archivs; sie ersetzt keine serverseitige Sperre während des Messfensters.
      Vor der Freigabe den Ablauf für dringende Produktions-Deploys festlegen.
-   - Der Diff prüft das jetzige Mess-Compose ohne SFTP mit 2048 MiB / 1.5 CPU.
-     Falls SFTP Teil der tatsächlich gemessenen Konfiguration ist, den
-     Workflow-PR ausdrücklich auf 2144 MiB / 1.6 CPU und die vollständige
-     Compose-Konfiguration abstimmen; nicht bloss die Prüfsumme lockern.
+   - Das Mess-Compose ohne SFTP benötigt 2048 MiB / 1.6 CPU. Für den Nachweis
+     braucht es die vollständige Stufe-B-Konfiguration mit SFTP; die aktuellen
+     Limits ergäben 2144 MiB / 1.7 CPU und überschreiten damit das unveränderte
+     Stufe-B-Budget. Vor dem Workflow-PR braucht es Fabians Entscheid zur
+     vollständigen Konfiguration; die Prüfsumme nicht bloss lockern.
+   - Der Workflow muss das Werkzeug-Image bauen, ins Mess-Bundle aufnehmen und
+     als `archiv-last:werkzeuge-current` bereitstellen. Die unveränderte
+     Compose-Policy und der Forced Command müssen Image, `pids_limit` und
+     das separate OCR-Volume akzeptieren; vor Freigabe mit dem aktuellen
+     Infra-Stand prüfen.
    - Der Workflow muss die Mess-Secrets als Dateien unter `bundle/secrets/`
      bereitstellen. Zugangsdaten dürfen nicht in Compose-
      Umgebungswerten landen. Die Bundle-Erzeugung muss die benötigten SCRAM-
@@ -249,11 +260,15 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
 ohne Traefik und ohne externe oder produktive Volumes. `db` und `kc` bleiben
 im projektspezifischen internen Netz, nur `api` besitzt einen eigenen Ausgang
 zu Infomaniak. API und Worker teilen einen Container, Parallelität 1.
-Limits: API 1024 MiB/0.6 CPU, Keycloak 768 MiB/0.6 CPU, DB 256 MiB/0.3 CPU.
-Zusammen 2048 MiB/1.5 CPU; 96 MiB/0.1 CPU sind für `sftp` reserviert.
+Die API benötigt den getrennten Werkzeug-Dienst für OCR; beide teilen nur das
+OCR-Arbeitsvolume und ein internes Netz. Limits: API 640 MiB/0.2 CPU,
+Werkzeug-Dienst 384 MiB/0.5 CPU, Keycloak 768 MiB/0.6 CPU, DB 256 MiB/0.3 CPU.
+Zusammen 2048 MiB/1.6 CPU ohne `sftp`; mit dessen vorgesehenen 96 MiB/0.1 CPU
+wäre das unveränderte Stufe-B-CPU-Budget überschritten.
 Der aktuelle SFTP-Prototyp wird hier nicht gestartet: Nach Aufgabe 28.3 muss
 Fabian dessen freigegebene Konfiguration im selben Budget ergänzen, wenn er
-zur gemessenen Stufe-B-Konfiguration gehört. Kein Zusatzbudget für Hilfscontainer.
+zur gemessenen Stufe-B-Konfiguration gehört. Die vollständige Konfiguration
+bedarf vor der Messung eines Entscheids von Fabian. Kein Zusatzbudget für Hilfscontainer.
 
 Mandant `last` wird aus `seed/last/konfiguration.json` provisioniert, Bucket
 `urinet-archiv-a-last` aus `LAST_BUCKET_PRAEFIX=urinet-archiv-a-` plus Mandant
@@ -466,7 +481,7 @@ die reine KI-Stub-Konfiguration belegt diese nicht.
 
 Vor und während jeder Phase Limits, verfügbaren Hostspeicher, Speicherabbrüche
 auf der VPS und Health anderer Apps unabhängig prüfen. Überschreitung von
-2144 MiB/1.6 CPU, nicht manuell verursachter OOM oder kranke andere App:
+des für den Messlauf freigegebenen Budgets, nicht manuell verursachter OOM oder kranke andere App:
 Req 16.18, Messlast stoppen, Archiv angehalten lassen, Fabian informieren.
 Wechsel erst nach seinem Entscheid über Budget/Plattform. Manuell verursachten
 OOM mit Datum dokumentieren. Ungeklärte Health/Isolation: keine weitere Last.
@@ -480,7 +495,7 @@ Fehler, Abbrüche und Bildweg. Rohdaten geschützt ausserhalb des Repos.
 
 Nach Messende im freigegebenen Betriebsweg nur `archiv-last` stoppen und seine
 Container entfernen. Aufräumen der eigenen Volumes `archiv-last_daten`,
-`archiv-last_arbeit` und projektspezifischen Netze anhand vorher geprüfter
+`archiv-last_arbeit`, `archiv-last_ocr_arbeit` und projektspezifischen Netze anhand vorher geprüfter
 Zuordnung; keine Wildcards, kein Docker-Prune. Mess-Bucket frühestens einen
 Tag nach letztem Upload von allen Versionen leeren und löschen, ohne
 Bypass-Header und ohne Verkürzen der Sperren. Mess-Secrets und Tokens sicher

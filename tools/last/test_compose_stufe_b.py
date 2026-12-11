@@ -22,9 +22,10 @@ class ComposeTest(unittest.TestCase):
         config = json.loads(lauf.stdout)
         self.assertEqual(config["name"], "archiv-last")
         dienste = config["services"]
-        self.assertEqual(set(dienste), {"api", "db", "kc"})
-        self.assertEqual([dienste[d]["image"] for d in ("api", "db", "kc")],
-                         ["archiv-last:current", "archiv-last:db-current", "archiv-last:kc-current"])
+        self.assertEqual(set(dienste), {"api", "db", "kc", "werkzeuge"})
+        self.assertEqual([dienste[d]["image"] for d in ("api", "db", "kc", "werkzeuge")],
+                         ["archiv-last:current", "archiv-last:db-current", "archiv-last:kc-current",
+                          "archiv-last:werkzeuge-current"])
         self.assertEqual(dienste["api"]["environment"]["QUARKUS_OIDC_AUTH_SERVER_URL"],
                          "http://kc:8080/realms/urinet-archiv")
         self.assertEqual(dienste["kc"]["environment"]["KC_HOSTNAME"], "http://kc:8080")
@@ -41,6 +42,17 @@ class ComposeTest(unittest.TestCase):
             self.assertFalse(netz.get("external", False))
         self.assertEqual(set(dienste["db"]["networks"]), {"intern"})
         self.assertEqual(set(dienste["kc"]["networks"]), {"intern"})
+        self.assertEqual(set(dienste["werkzeuge"]["networks"]), {"werkzeuge"})
+        self.assertTrue(config["networks"]["werkzeuge"]["internal"])
+        self.assertEqual(dienste["api"]["depends_on"]["werkzeuge"]["condition"], "service_healthy")
+        for name, mib, cpu in (("api", 640, 0.2), ("werkzeuge", 384, 0.5)):
+            self.assertEqual(int(dienste[name]["mem_limit"]), mib * 1024**2)
+            self.assertEqual(float(dienste[name]["cpus"]), cpu)
+        self.assertEqual(dienste["werkzeuge"]["pids_limit"], 64)
+        for dienst, ziel in (("api", "/var/lib/archiv/arbeit/ocr"), ("werkzeuge", "/work")):
+            self.assertTrue(any(v["source"] == "ocr_arbeit" and v["target"] == ziel
+                                for v in dienste[dienst]["volumes"]))
+        self.assertIn("archiv_api_token_pepper", {s["source"] for s in dienste["api"]["secrets"]})
         self.assertEqual(dienste["api"]["environment"]["ARCHIV_KI_STUB"], "false")
         self.assertEqual(dienste["api"]["environment"]["ARCHIV_OCR_STUB"], "false")
         self.assertEqual(dienste["api"]["environment"]["ARCHIV_ABLAGE_STUB"], "false")
@@ -48,7 +60,7 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual(dienste["api"]["environment"]["ARCHIV_ABLAGE_BUCKET_PRAEFIX"] + "last",
                          "urinet-archiv-a-last")
         self.assertEqual(set(v["name"] for v in config["volumes"].values()),
-                         {"archiv-last_daten", "archiv-last_arbeit"})
+                         {"archiv-last_daten", "archiv-last_arbeit", "archiv-last_ocr_arbeit"})
         for secret in config["secrets"].values():
             self.assertEqual(Path(secret["file"]).parent, REPO / "deploy/last/secrets")
         seed = json.loads((REPO / "backend/src/main/resources/seed/last/konfiguration.json")

@@ -1,9 +1,7 @@
-diff --git a/.github/workflows/infomaniak-deploy.yml b/.github/workflows/infomaniak-deploy.yml
-index b0b19954f..11ed7a5f1 100644
 --- a/.github/workflows/infomaniak-deploy.yml
 +++ b/.github/workflows/infomaniak-deploy.yml
-@@ -7,6 +7,13 @@ name: Infomaniak Deploy
-
+@@ -7,6 +7,13 @@
+ 
  on:
    workflow_dispatch:
 +    inputs:
@@ -15,10 +13,10 @@ index b0b19954f..11ed7a5f1 100644
 +        options: [bitte-waehlen, archiv, messprojekt]
    push:
      tags: ['v*']
-
-@@ -21,7 +28,8 @@ concurrency:
+ 
+@@ -21,7 +28,8 @@
    cancel-in-progress: false
-
+ 
  env:
 -  APP: archiv
 +  APP: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.ziel == 'messprojekt' && 'archiv-last' || 'archiv' }}
@@ -26,8 +24,8 @@ index b0b19954f..11ed7a5f1 100644
    HOST_ARCHIV: archiv.apps.urinet.ch
    HOST_AUTH: archiv-auth.apps.urinet.ch
    # Speicherbudget Stufe A aus tech.md (1150 MiB, geändert 21.11.2026, Entscheid Fabian: Keycloak 550m; davor 1000 MiB seit 13.11.2026, 900 MiB); liegt compose.yml darüber,
-@@ -35,12 +43,20 @@ env:
-
+@@ -35,12 +43,20 @@
+ 
  jobs:
    deploy:
 -    name: Deploy Stufe A
@@ -48,14 +46,16 @@ index b0b19954f..11ed7a5f1 100644
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
          with:
            persist-credentials: false
-@@ -55,12 +71,19 @@ jobs:
+@@ -55,14 +71,21 @@
              exit 1
            fi
-
+ 
 -      - name: Speicherbudget Stufe A (Req 16.18)
 +      - name: Speicherbudget des Deployziels (Req 16.18)
          env:
            ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
+           ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+           ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
 +          LAST_S3_ENDPOINT: ${{ vars.LAST_S3_ENDPOINT }}
 +          LAST_S3_REGION: ${{ vars.LAST_S3_REGION }}
          run: |
@@ -63,15 +63,15 @@ index b0b19954f..11ed7a5f1 100644
 -            | python3 .github/scripts/pruefe-speicherbudget.py "$BUDGET_MEM_MIB" "$BUDGET_CPUS"
 +          if [ "$APP" = archiv-last ]; then
 +            docker compose -p "$APP" -f "$DEPLOY_COMPOSE" config --format json \
-+              | python3 .github/scripts/pruefe-speicherbudget.py 2048 1.5
++              | python3 .github/scripts/pruefe-speicherbudget.py 2048 1.6
 +          else
 +            docker compose -p "$APP" -f "$DEPLOY_COMPOSE" config --format json \
 +              | python3 .github/scripts/pruefe-speicherbudget.py "$BUDGET_MEM_MIB" "$BUDGET_CPUS"
 +          fi
-
+ 
        - name: CI für diesen Stand grün
          env:
-@@ -76,6 +99,8 @@ jobs:
+@@ -78,6 +101,8 @@
            SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
            KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
            ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
@@ -80,7 +80,7 @@ index b0b19954f..11ed7a5f1 100644
            ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
            ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
            ARCHIV_DB_APP: ${{ secrets.ARCHIV_DB_APP }}
-@@ -97,6 +122,21 @@ jobs:
+@@ -99,6 +124,21 @@
            pruefe INFOMANIAK_SSH_KEY "$SSH_KEY"
            pruefe INFOMANIAK_KNOWN_HOSTS "$KNOWN_HOSTS"
            pruefe INFOMANIAK_ANDERE_APPS_HEALTH "$ANDERE_APPS"
@@ -102,41 +102,44 @@ index b0b19954f..11ed7a5f1 100644
            pruefe ARCHIV_DB_POSTGRES "$ARCHIV_DB_POSTGRES"
            pruefe ARCHIV_DB_OWNER "$ARCHIV_DB_OWNER"
            pruefe ARCHIV_DB_APP "$ARCHIV_DB_APP"
-@@ -142,6 +182,7 @@ jobs:
+@@ -144,6 +184,7 @@
            done
-
+ 
        - name: Scan-Eingang SFTP bauen
 +        if: env.APP == 'archiv'
          run: |
            for versuch in 1 2 3; do
              mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package -DskipTests && break
-@@ -157,16 +198,22 @@ jobs:
+@@ -159,19 +200,25 @@
            version() { sed -n 's/^FROM [^:]*:\([^@ ]*\)@sha256:.*/\1/p' "$1" | head -n1; }
            db_tag="db-$(version deploy/infomaniak/db/Dockerfile)-$kurz"
            kc_tag="kc-$(version deploy/infomaniak/keycloak/Dockerfile)-$kurz"
 -          sftp_tag="sftp-$(version deploy/infomaniak/sftp/Dockerfile)-$kurz"
+           werkzeuge_tag="werkzeuge-$kurz"
            docker build -q -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$kurz" backend
+           docker build -q --target werkzeuge -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$werkzeuge_tag" backend/src/main/docker
            docker build -q -t "$APP:$db_tag" deploy/infomaniak/db
            docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t "$APP:$kc_tag" deploy
 -          docker build -q -t "$APP:$sftp_tag" deploy/infomaniak/sftp
--          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag" >> "$GITHUB_OUTPUT"
-+          tags="$APP:$kurz $APP:$db_tag $APP:$kc_tag"
+-          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag $APP:$werkzeuge_tag" >> "$GITHUB_OUTPUT"
++          tags="$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$werkzeuge_tag"
 +          if [ "$APP" = archiv ]; then
 +            sftp_tag="sftp-$(version deploy/infomaniak/sftp/Dockerfile)-$kurz"
 +            docker build -q -t "$APP:$sftp_tag" deploy/infomaniak/sftp
 +            tags="$tags $APP:$sftp_tag"
 +          fi
 +          echo "tags=$tags" >> "$GITHUB_OUTPUT"
-
+ 
        - name: Bundle schnüren
          env:
            TAGS: ${{ steps.images.outputs.tags }}
+           ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
 +          LAST_S3_ENDPOINT: ${{ vars.LAST_S3_ENDPOINT }}
 +          LAST_S3_REGION: ${{ vars.LAST_S3_REGION }}
            ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
            ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
            ARCHIV_DB_APP: ${{ secrets.ARCHIV_DB_APP }}
-@@ -203,7 +250,7 @@ jobs:
+@@ -208,7 +255,7 @@
            # read -a statt Wortaufteilung ohne Anführungszeichen (die Tags enthalten keine Leerzeichen)
            read -r -a tags <<< "$TAGS"
            docker save "${tags[@]}" -o bundle/image.tar
@@ -145,21 +148,25 @@ index b0b19954f..11ed7a5f1 100644
            # Eine Datei je Secret, nur der Wert (deploy-app.sh liest bundle/secrets/<name>)
            schreibe() { printf '%s' "$2" > "bundle/secrets/$1"; }
            schreibe archiv_db_postgres "$ARCHIV_DB_POSTGRES"
-@@ -231,7 +278,12 @@ jobs:
-             echo "::error::ARCHIV_SFTP_ALLOWED_CIDRS fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
+@@ -239,9 +286,14 @@
+             echo "::error::ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
            fi
            bash .github/scripts/schreibe-env.sh bundle/.env
+-          printf 'ARCHIV_WERKZEUGE_IMAGE=%s\n' "$ARCHIV_WERKZEUGE_IMAGE" >> bundle/.env
+-          printf 'ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=%s\n' "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" >> bundle/.env
 -          printf 'ARCHIV_SFTP_ALLOWED_CIDRS=%s\n' "$ARCHIV_SFTP_ALLOWED_CIDRS" >> bundle/.env
 +          if [ "$APP" = archiv-last ]; then
 +            printf 'LAST_S3_ENDPOINT=%s\nLAST_S3_REGION=%s\n' \
 +              "$LAST_S3_ENDPOINT" "$LAST_S3_REGION" >> bundle/.env
 +          else
++            printf 'ARCHIV_WERKZEUGE_IMAGE=%s\n' "$ARCHIV_WERKZEUGE_IMAGE" >> bundle/.env
++            printf 'ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=%s\n' "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" >> bundle/.env
 +            printf 'ARCHIV_SFTP_ALLOWED_CIDRS=%s\n' "$ARCHIV_SFTP_ALLOWED_CIDRS" >> bundle/.env
 +          fi
            # Die Datenbank sieht nur SCRAM-Verifier, nie die Passwörter der Rollen
            for rolle in archiv_db_owner archiv_db_app keycloak_db; do
              python3 .github/scripts/scram-verifier.py "$rolle" < "bundle/secrets/$rolle" > "bundle/secrets/${rolle}_scram"
-@@ -286,7 +338,7 @@ jobs:
+@@ -296,7 +348,7 @@
            # sich ein beim Start noch nicht erreichbares Keycloak, ein falsch konfiguriertes endet hier und im Rollback.
            for _ in $(seq 1 40); do
              ssh -i ~/.ssh/deploy -o BatchMode=yes "deploy@$HOST" "status $APP" 2>/dev/null > status.txt || true
@@ -168,15 +175,15 @@ index b0b19954f..11ed7a5f1 100644
                cat stand.txt; rm -f status.txt stand.txt; exit 0
              fi
              sleep 15
-@@ -327,6 +379,7 @@ jobs:
+@@ -337,6 +389,7 @@
            exit 1
-
+ 
        - name: Öffentliche Prüfung
 +        if: env.APP == 'archiv'
          run: |
            code() { curl -s -o /dev/null --max-time 15 -w '%{http_code}' "$1"; }
            warte() {
-@@ -364,7 +417,7 @@ jobs:
+@@ -374,7 +427,7 @@
            sleep 60
            ausgabe=$(ssh -i ~/.ssh/deploy -o BatchMode=yes "deploy@$HOST" "status $APP" 2>/dev/null || true)
            neustart=0
