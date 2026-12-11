@@ -595,7 +595,7 @@ def sicherungskommando_pruefen(project, override, compose_file):
     result = subprocess.run(
         compose_command(project, override, "run", "--rm", "--no-deps", "--no-TTY", "api", "sh", "-c",
                         'exec java ${JAVA_OPTS_APPEND:-} -jar /deployments/quarkus-run.jar "$@"', "archiv",
-                        "sicherung", "inventar", "--mandant", "urinet", compose_file=compose_file),
+                        "sicherung", "festhalten", "--art", "db", "--sha256", "0" * 64, compose_file=compose_file),
         env=probe_env(),
         text=True,
         stdin=subprocess.DEVNULL,
@@ -606,7 +606,7 @@ def sicherungskommando_pruefen(project, override, compose_file):
     )
     if result.returncode != 0:
         print(result.stdout[-3000:], file=sys.stderr)
-        raise ProbeFehler(f"«sicherung inventar» ist im API-Dienst fehlgeschlagen (Exit {result.returncode}).")
+        raise ProbeFehler(f"«sicherung festhalten» ist im API-Dienst fehlgeschlagen (Exit {result.returncode}).")
     print("Sicherungskommando läuft im API-Dienst.")
 
 
