@@ -42,10 +42,14 @@ nicht als Betriebsnachweis.
 **Fehlt ein Eintrag oder Nachweis, wird der Wechsel nicht begonnen.** Die Arbeitsanleitung darf nicht durch Annahmen,
 einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsnachweis umgedeutet werden.
 
-**Zeitplan und offener Konflikt (11.12.2026):** Letzter Deploy und Abnahme Security Review bis 15.12.,
-Schreibstopp 16.12., Wechsel 17.12., Go/No-go 18.12.2026. Der in Schritt 9 verlangte Deploy beim Wechsel
-widerspricht dem letzten Deploy bis 15.12.; Fabian muss den zulässigen Ablauf klären, bevor der Wechsel beginnt.
-Die Restore-Probe 31.4 und alle übrigen Gates bleiben Voraussetzung.
+**Zeitplan (Entscheide Fabian vom 11.12.2026):** Abnahme Security Review und alle übrigen Gates einschliesslich
+Restore-Probe 31.4 bis 15.12.; Schreibstopp Stufe A am 16.12.; letzter Stufe-A-Deploy am 17.12. vor dem vollständigen
+Löschen aller Testdaten, danach Stufe-B-Deploy am selben Tag; Go/No-go am 18.12. Die Reihenfolge ist widerspruchsfrei,
+wenn beim Löschen alle Objektsperren abgelaufen sind und mindestens 24 Stunden seit dem letzten Upload vergangen
+sind. Das Datum allein belegt die Frist nicht. **Noch zu bestätigen:** ob der geplante Zeitablauf am 17.12. diese
+Frist tatsächlich erfüllt.
+**Empfehlung:** Schreibstopp mit Zeitpunkt protokollieren und die 24-Stunden-Frist hart prüfen; falls sie nicht
+erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verkürzte Sperre; übrige Gates bleiben.
 
 ## Vorprüfung – vor dem Wartungsfenster
 
@@ -126,7 +130,8 @@ Die Restore-Probe 31.4 und alle übrigen Gates bleiben Voraussetzung.
    > Volumes oder die frühere Compose-Konfiguration wieder her. Nicht mit dem produktiven oder Probe-Bucket
    > verwechseln; nie Governance-Bypass oder Inhaber-Zugang verwenden.
 
-7. **Fabian / Infra – Stufe-A-Testdaten bereinigen.** Nur die zuvor inventarisierten Stufe-A-Test-Buckets und
+7. **Fabian / Infra – Stufe-A-Testdaten bereinigen.** Sämtliche Stufe-A-Testdaten dürfen verworfen werden; nichts
+   muss daraus erhalten oder übernommen werden. Nur die zuvor inventarisierten Stufe-A-Test-Buckets und
    Versionen einschliesslich `manifest/` bereinigen, nach Ablauf sämtlicher Sperren und mit dem App-Schlüssel ohne
    Bypass-Header. Anschliessend vollständig nachprüfen, dass weder Buckets noch Versionen oder Löschmarken
    übrigbleiben. Archiv- und Keycloak-Datenbanken nach dem in #757 freizugebenden Leerstartweg leer neu bereitstellen;
@@ -135,7 +140,7 @@ Die Restore-Probe 31.4 und alle übrigen Gates bleiben Voraussetzung.
    Probe-Schlüssel nicht anfassen. Produktive Datenbanken und Test-/Probe-Buckets mit anderem Zweck ebenfalls
    nicht anfassen.
 
-   **Erwartet:** nur die bestätigten Stufe-A-Testdaten sind verworfen; Zugangsdaten und Daten-/Manifest-Schlüssel
+   **Erwartet:** sämtliche Testdaten sind verworfen; Zugangsdaten und Daten-/Manifest-Schlüssel
    bestehen weiter; Datenbanken sind leer; Eingang und neue Volumes sind leer. **Abbruch:** S3 verweigert Löschen,
    Auflistung ist unvollständig, Sperre aktiv, ein Ziel nicht eindeutig identifiziert oder eine nichtsynthetische
    Datei gefunden wird. Nicht umgehen, nicht verkürzen und nicht mit einem Bypass fortfahren.

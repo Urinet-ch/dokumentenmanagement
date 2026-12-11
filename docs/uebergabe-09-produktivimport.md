@@ -1,6 +1,6 @@
 # Übergabe: Spec 09 Produktivimport
 
-Stand 28.11.2026, Terminnachtrag 11.12.2026 · Auftraggeber Fabian · Repo `Urinet-ch/dokumentenmanagement`
+Stand 11.12.2026 · Auftraggeber Fabian · Repo `Urinet-ch/dokumentenmanagement`
 
 ## Auftrag
 Die Spec `.kiro/specs/09-produktivimport/` wird Welle für Welle (27 bis 30) nach dem Crew-Modell aus
@@ -9,7 +9,20 @@ Die Spec `.kiro/specs/09-produktivimport/` wird Welle für Welle (27 bis 30) nac
 UriNet Archiv, und der Bestand 2026 ist bis 31.01.2027 vollständig übernommen. Papier kommt über den Netzwerkscanner
 als Stapel mit QR-Trennblättern ins Archiv. Welle 30 mit echten Belegen beginnt erst nach dem Entscheid zum Start mit
 Echtbelegen (PR #731, Variante B entschieden) und den geltenden Gates einschliesslich Go/No-go. 31.6 ist seit
-11.12.2026 kein Gate mehr, die übrigen bleiben. Abgrenzung der Belege vom 18.–31.12.2026 noch klären.
+11.12.2026 kein Gate mehr, die übrigen bleiben. Ab dem 18.12. nehmen alle normalen Eingänge Belege jedes Datums an,
+auch ältere Nachzügler nach dem Bestandsimport; das Geschäftsjahr folgt dem Rechnungs- bzw. Belegdatum, OD-15 bleibt
+zum bisherigen Termin.
+
+**Prüfstand der bestehenden Umsetzung:** `DokumentBestaetigen` verwendet ein explizit mitgesendetes
+`geschaeftsjahr` vorrangig vor dem Vorschlag aus dem Belegdatum; für `urinet` mit Jahresende 31.12. ergibt der
+Vorschlag das Kalenderjahr des Belegs. Vollständigkeitsbericht und Geschäftsjahresexport lesen das gespeicherte
+Geschäftsjahr. Der Steuerexport liest das Jahr der jeweils letzten bestätigten Steuermarkierung und erzwingt keine
+Übereinstimmung mit dem Belegdatum. Damit erzwingt der Code die neue Datumsregel noch nicht in allen Fällen; das ist
+eine Implementierungsabweichung, keine offene Produktentscheidung. Die vorhandene Dublettenprüfung vergleicht
+SHA-256 beim Eingang und sucht fachliche Treffer nach der Metadatenerkennung; gleiche Art und aliasaufgelöste
+Belegnummer gelten als sicher, wenn Partner übereinstimmt oder bei einem Eintrag fehlt. Anders gescannte Dateien
+mit fehlenden oder falschen Metadaten können die fachliche Prüfung verfehlen. Ein vollständiger Nachweis für alle
+normalen Eingangswege und die Behandlung dieser Lücken ist noch nötig.
 
 ## Grundlagen
 | Dokument | Inhalt |
@@ -55,7 +68,7 @@ Echtbelegen (PR #731, Variante B entschieden) und den geltenden Gates einschlies
 | --- | --- | --- |
 | #731 | Start mit Echtbelegen | Variante B entschieden; Welle 30 nach den geltenden Gates |
 | E6 | Übertragungsweg Scanner | SFTP nach Spike; sonst E-Mail-Eingang (Aufgabe 28.11) oder Mac-Netzwerkordner |
-| E7 | Stichtag und Ende des Bestandsimports | Stichtag 18.12.2026, Bestand bis 31.01.2027; Abgrenzung noch offen |
+| E7 | Stichtag und Ende des Bestandsimports | Stichtag 18.12.2026, Bestand bis 31.01.2027; entschieden: normale Eingänge ohne Datumssperre, auch ältere Belege und Nachzügler nach dem Bestandsimport; Geschäfts- und Steuerjahr nach Rechnungs- bzw. Belegdatum |
 | E8 | Private Zahlungsquittungen als Anhang | Aktion «als Anhang verknüpfen» |
 | E9 | Projektdokumente nur als freigegebene PDF | Unterordner des Mac-Eingangs |
 | E10 | Weg des Scan-Eingangs nach aussen | Aufgaben 28.3 und 28.4 |

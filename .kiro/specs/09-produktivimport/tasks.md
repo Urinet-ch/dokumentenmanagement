@@ -30,9 +30,14 @@ abgeschlossen (Richtwert 24.12. bis 28.12.2026, bisher «vom 28.12. bis 31.12.20
 zu den Wellen 27 bis 29.
 
 **Geändert 11.12.2026 (Entscheid Fabian):** Go und Stichtag sind der 18.12.2026. Der synthetische Probelauf 29.10
-muss vor dem Schreibstopp am 16.12.2026 abgeschlossen sein; der Wechsel folgt am 17.12.2026. Die bisherigen
-Richtwerte bis Ende Dezember gelten dafür nicht mehr. Der Bestandstermin 31.01.2027 bleibt; die Abgrenzung der
-Belege vom 18.–31.12.2026 ist noch zu klären. Spec 01, 31.6 darf nach dem Start erfolgen; alle übrigen Gates bleiben.
+muss vor dem Schreibstopp am 16.12.2026 abgeschlossen sein; der Wechsel folgt am 17.12.2026. Der letzte
+Stufe-A-Deploy findet am 17.12. vor dem vollständigen Löschen des Testbestands statt; anschliessend erfolgt am selben
+Tag der Stufe-B-Deploy. Das Löschen bleibt an mindestens 24 Stunden seit dem letzten Upload gebunden; ein
+Datumseintrag allein belegt diese Frist nicht. Falls sie am 17.12. nicht erfüllt ist, werden Löschung und
+Stufe-B-Deploy verschoben, nicht die Sperrregeln umgangen. Der Bestandstermin 31.01.2027 bleibt. Ab dem Stichtag
+nehmen alle normalen Eingänge Belege jedes Datums an, auch ältere Belege und Nachzügler nach dem Bestandsimport;
+Geschäfts- und Steuerjahr folgen dem Rechnungs- bzw. Belegdatum. Spec 01, 31.6 darf nach dem Start erfolgen; alle
+übrigen Gates bleiben. (Entscheid Fabian 11.12.2026 und Nachtrag 2 vom 11.12.2026.)
 
 ## Welle 27 — Entscheide, Grundlagen und Spike
 - [x] 27.1 Entscheide und Bestandsaufnahme [Fabian]
@@ -325,10 +330,12 @@ Belege vom 18.–31.12.2026 ist noch zu klären. Spec 01, 31.6 darf nach dem Sta
   - _Abhängig von: 29.10, Spec 01: 31.8_
 
 - [ ] 30.2 Umstellung zum Stichtag [Fabian]
-  - Stichtag 18.12.2026 (Entscheid Fabian 11.12.2026); die Abgrenzung gegenüber dem Bestand 2026 ist noch zu klären.
+  - Stichtag 18.12.2026; ab diesem Tag Web-/Handy-Upload, Generatoren, E-Mail, Mac-Eingangsordner und Scan-Eingang ohne Datumssperre für Belege jedes Datums aktivieren, auch für ältere Nachzügler nach dem Bestandsimport.
+  - Die Prüfsummen- und fachliche Dublettenprüfung für Web-/Handy-Upload und Scan beibehalten; gleiche SHA-256 als `DUBLETTE`, fachliche Treffer als Warnung melden, nie automatisch verwerfen.
+  - Geschäfts- und Steuerjahr dem Rechnungs- bzw. Belegdatum zuordnen, nicht dem Eingangs- oder Importdatum; OD-15 bleibt zum bisherigen Termin.
   - Generatoren auf Archiv-Versand, Mac-Eingang einrichten, Weiterleitung an `<archiv-postfach>`, Scanprofile auf den
     Mandanten `urinet`.
-  - _Anforderungen: 16.5_
+  - _Anforderungen: 16.5, 16.8_
   - _Abhängig von: 30.1_
 
 - [ ] 30.3 Import des digitalen Bestands 2026 [Fabian] [QA]

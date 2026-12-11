@@ -34,8 +34,11 @@ werden dürfen; Abhängigkeiten, Freigaben und manuelle Nachweise bleiben massge
 Abgeleitet aus den Taskdateien und dem Bericht `docs/sicherheit/review-2026-12.md` auf `origin/main`.
 Massgeblich ist die Go/No-go-Checkliste `docs/betrieb/start-echtbelege.md`; diese Übersicht ersetzt
 sie nicht. **Entscheid Fabian 11.12.2026:** Go und Stichtag der Umstellung neu 18.12.2026 (bisher Go bis
-31.12.2026 und Stichtag 01.01.2027). Schreibstopp 16.12., Wechsel 17.12.; letzter Deploy und Abnahme Security
-Review bis 15.12. Die Leistungsmessung 31.6 darf nach dem Start erfolgen; alle übrigen Gates bleiben.
+31.12.2026 und Stichtag 01.01.2027). Schreibstopp 16.12.; letzter Stufe-A-Deploy und Stufe-B-Deploy beim Wechsel
+am 17.12.; Abnahme Security Review bis 15.12. Die Testdaten dürfen erst nach Ablauf aller Sperren und frühestens
+24 Stunden nach dem letzten Upload gelöscht werden. Die Daten allein garantieren die Frist nicht; bei Nichteinhaltung
+werden Löschung und Stufe-B-Deploy verschoben. Die Leistungsmessung 31.6 darf nach dem Start erfolgen; alle übrigen
+Gates bleiben.
 
 Stand 11.12.2026: Der Golden-Lauf zum Erfassungsprompt v7 (PR #953) ist bestanden: 18 von 20
 richtig, 0 falsche Felder ab Schwelle 0.8. Der Nachweis zur Speichermessung aus Aufgabe 31.3 steht
@@ -58,9 +61,11 @@ Ohne Go/No-go kommt kein echter Beleg ins Archiv; Fabian entscheidet bei No-go �
 | Wechsel: Testdaten bereinigen, Stufe B starten | Spec 01, 31.7 | offen; Drehbuch aus PR #1180 gemergt |
 | Abnahme Security Review Priorität 1 (Spec 13, Req 8.2/8.3) | Spec 13, 44.7 | offen |
 
-31.6 bleibt offen und ist nach Entscheid vom 11.12.2026 kein Wechsel- oder Go-Gate mehr. Der vorgegebene letzte
-Deploy bis 15.12. steht im Konflikt mit dem in 31.7 vorgesehenen Stufe-B-Deploy beim Wechsel am 17.12.; Ablauf
-vorher mit Fabian klären.
+31.6 bleibt offen und ist nach Entscheid vom 11.12.2026 kein Wechsel- oder Go-Gate mehr. Letzter Stufe-A-Deploy,
+Testdatenbereinigung und Stufe-B-Deploy lassen sich am 17.12. ordnen, wenn vor der Bereinigung alle Sperren
+abgelaufen und mindestens 24 Stunden seit dem letzten Upload vergangen sind. Vorab mit Fabian den Zeitpunkt des
+Schreibstopps und das verfügbare Wartungsfenster festlegen; falls die Frist nicht eingehalten ist, Bereinigung und
+Stufe-B-Deploy verschieben.
 
 Die Prüfliste Betrieb (44.3) ist erstellt; ihre Ausführung (44.4), die Angriffs-Tests (44.2), der
 fertige Bericht (44.5), die Nachprüfung (44.6) und die Abnahme (44.7) bleiben offen. Die Abnahme

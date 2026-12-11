@@ -463,7 +463,7 @@ behandelt.
 | --- | --- |
 | OD-13 | A – Jahresexport des Treuhänders im Privatmandanten nach dem Steuerjahr der bestätigten Markierung, Zeitraum 01.01.–31.12.; kein erzwungenes Geschäftsjahresende 31.12. Umgesetzt in Spec 02, Req 7.7 (geändert) und Aufgabe 37.1. |
 | OD-14 | Eine Jahresfreigabe ist nur für einen Treuhänder möglich, der sich angemeldet hat und im eigenen Mandanten mit Rolle `treuhaender` auflösbar ist (Stand PR #992). Für eine offene Einladung gibt es keine Freigabe; das Verhalten bleibt, keine Änderung an Spec 01. |
-| OD-15 | Bedienfläche für Erteilen und Widerrufen der Jahresfreigabe (A37) in der App, nach dem Stichtag; bis dahin nur über die API. Aufgabe 35.4. Der Stichtag ist seit Entscheid Fabian vom 11.12.2026 der 18.12.2026 statt 01.01.2027. Ob die Bedienfläche dadurch vor dem bisher genannten Datum 01.01.2027 vorgezogen werden darf, ist offen; bis zum Entscheid nicht vorziehen. |
+| OD-15 | Bedienfläche für Erteilen und Widerrufen der Jahresfreigabe (A37) in der App, nach dem Stichtag; bis dahin nur über die API. Aufgabe 35.4. Der Stichtag ist seit Entscheid Fabian vom 11.12.2026 der 18.12.2026 statt 01.01.2027. **Nachtrag 11.12.2026:** Die Jahresfreigabe-Bedienfläche wird nicht vorgezogen; der bisherige Termin ab 01.01.2027 bleibt. |
 
 OD-8 bleibt bis zum Abschluss der Fachprüfung 32.2 offen; weder Fristen noch physische Löschung
 werden vor deren Ergebnis festgelegt.

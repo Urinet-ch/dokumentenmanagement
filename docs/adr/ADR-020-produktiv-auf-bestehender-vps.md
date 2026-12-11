@@ -7,7 +7,11 @@ Löst ADR-010 teilweise ab (Punkte 5 und 6 sowie die Alternative «Dauerhaft auf
 **Datum:** 28.11.2026
 
 **Nachtrag 11.12.2026 (Entscheid Fabian):** Go und Stichtag neu 18.12.2026 statt 31.12.2026 bzw. 01.01.2027;
-Leistungsmessung 31.6 darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate. Die übrigen Gates,
+Leistungsmessung 31.6 darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate. Der letzte Stufe-A-Deploy
+und der Stufe-B-Deploy finden beim Wechsel am 17.12. statt; Schreibstopp ist am 16.12. Testdaten werden erst nach
+Ablauf aller Sperren und mindestens 24 Stunden nach dem letzten Upload gelöscht. Reicht der tatsächliche Abstand
+nicht, werden Löschung und Stufe-B-Deploy verschoben. Das Plattformbudget beträgt neu 2400 MiB / 1.7 CPU für
+beide Stufen, API 1024 MiB (#1202); die CPU-Grenze bleibt gemäss #1197 unverändert. Die übrigen Gates,
 insbesondere die Restore-Probe, und der Bestandstermin 31.01.2027 bleiben. Die nachfolgenden Daten und Aussagen
 zur Messung vor dem Stichtag geben den historischen Entscheid vom 28.11. wieder.
 
@@ -16,9 +20,9 @@ zur Messung vor dem Stichtag geben den historischen Entscheid vom 28.11. wieder.
   eigenen VPS, bevor echte Belege ins Archiv kommen (Req 16.15, 16.17). Begründung: Die bestehende VPS teilt das Netz
   «web» mit anderen Apps und hatte keine Reserven.
 - Die VPS wurde am 23.11.2026 erweitert (tech.md); Fabian hat am 24.11.2026 entschieden, sie so zu belassen. Das
-  Budget der Stufe A beträgt seit dem Entscheid vom 27.11.2026 höchstens 2048 MiB und 1.5 CPU (ADR-010, Nachtrag
-  27.11.2026); für den Dienst `sftp` kommen +96 MiB und +0.1 CPU dazu (Spec 09, E11, entschieden von Fabian am 28.11.2026), zusammen
-  2144 MiB und 1.6 CPU.
+  Budget war zunächst 2048 MiB / 1.5 CPU, mit `sftp` 2144 MiB / 1.6 CPU (Entscheide bis 28.11.2026). Seit
+  #1202 vom 11.12.2026 gilt für beide Stufen höchstens 2400 MiB / 1.7 CPU einschliesslich `sftp`; die API erhält
+  1024 MiB. Die CPU-Grenze von Stufe B bleibt gemäss #1197 unverändert.
 - Spec 09 legt den Stichtag auf den 01.01.2027 und den Import des Bestands 2026 bis 31.01.2027 (E7). Die
   Entscheidungshilfe `docs/betrieb/start-echtbelege.md` (PR #731) stellte drei Varianten zur Wahl: A (Pilot mit
   Kopien), B (bestehende VPS wird produktiv), C (Stufe B auf eigener VPS nach Spec).
@@ -38,7 +42,8 @@ zur Messung vor dem Stichtag geben den historischen Entscheid vom 28.11. wieder.
 5. **Entscheide vom 28.11.2026 zu den offenen Punkten** (Fabian): Leistungsmessung vor dem Stichtag, verfehlte
    Ziele als Entscheid an Fabian, kein automatischer Stopp; eigenes Netz für Traefik und das Archiv im Infra-Repo;
    Zugangsdaten und Schlüssel der Stufe A bleiben, nur Testdaten werden bereinigt; Restore-Probe mit angehaltener API
-   im Wartungsfenster, ohne Zusatzbudget; Budget 2144 MiB / 1.6 CPU inklusive `sftp` (E11). Zielzeit für den
+   im Wartungsfenster, ohne Zusatzbudget; damaliges Budget 2144 MiB / 1.6 CPU inklusive `sftp` (E11), seit #1202
+   aktualisiert auf 2400 MiB / 1.7 CPU und API 1024 MiB. Zielzeit für den
    Wiederanlauf: ein Arbeitstag (Req 16.31, entschieden 30.11.2026).
 6. **Aufbau wie Stufe A:** API und Worker in einem Container, Deploy-Ziel und DNS unverändert. Ein getrennter Worker
    braucht einen Entscheid über das Budget.
@@ -60,7 +65,7 @@ zur Messung vor dem Stichtag geben den historischen Entscheid vom 28.11. wieder.
   - Eine einzige VPS ohne Ausweichmaschine: Fällt sie aus, ist das Archiv bis zum Wiederaufbau nicht erreichbar.
     Die Daten tragen Object Lock, Manifeste, Zweitkopie und Restore-Probe (ADR-007, ADR-008); der Wiederaufbau ist
     beschrieben (Req 16.31).
-  - Ressourcen: Das Archiv bleibt im Budget von 2144 MiB / 1.6 CPU inklusive `sftp`; OCR teilt sich den Container mit der API, und die
+  - Ressourcen: Das Archiv bleibt im Budget von 2400 MiB / 1.7 CPU inklusive `sftp`; die API erhält 1024 MiB. OCR teilt sich den Container mit der API, und die
     Restore-Probe hält die API in einem Wartungsfenster an; das Archiv ist dann nicht erreichbar (Req 16.30). Ob die Leistungsziele
     (Req 16.16) damit erreicht werden, zeigt erst die Messung nach Req 16.26.
   - Der private Probe-Schlüssel liegt auf einer VPS, die auch andere Apps betreibt (nur root-lesbar, Req 16.29).
