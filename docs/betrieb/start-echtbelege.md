@@ -35,56 +35,82 @@ Die aktuelle Compose-Datei unter `deploy/infomaniak/compose.yml` beschreibt Stuf
 `ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D` und `ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D` begrenzen dort die Sperren der
 Test-Buckets, damit diese beim Wechsel aufgeräumt werden können. Für Stufe B gelten die produktiven Sperrregeln
 (Req 6.11, 15.4): Stufe `B`, Präfix `urinet-archiv-`, keine Höchstfristen, `manifest/` im Modus COMPLIANCE. Die
-Werte kommen mit Aufgabe 31.2 ins Repo und werden erst im Wechsel (31.7) deployt.
+Werte aus Aufgabe 31.2 sind noch nicht auf `main` und werden erst im Wechsel (31.7) deployt.
 
 ## Go/No-go-Checkliste
 
-Die Punkte müssen vor dem ersten echten Beleg (Spec 09, Aufgabe 30.1) mit dem genannten Beleg nachgewiesen sein. Die
-Checkboxen bleiben offen, bis Fabian den Betriebsnachweis geprüft hat.
+Die Punkte bis einschliesslich Aufgabe 31.8 müssen vor dem ersten echten Beleg (Spec 09, Aufgabe 30.1) mit dem
+genannten Beleg nachgewiesen sein. Die Punkte danach folgen zu den jeweils genannten Zeitpunkten. Die Checkboxen
+bleiben offen, bis Fabian den Betriebsnachweis geprüft hat. Vorgehen und offene Bedienwege stehen im
+[Wechseldrehbuch](./wechsel-stufe-b.md); vor dem Wechsel sind dessen Voraussetzungen zu prüfen, der endgültige
+Go/No-go folgt erst nach dem Wechsel. Die ausgefüllte
+[Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md) und geschützte Einzelprotokolle tragen die
+Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betriebsnachweise.
 
 ### Entscheide
 
 - [ ] **Aufgabe 31.1 – Entscheide:** Am 28.11.2026 entschieden von Fabian: Leistungsmessung vor dem Stichtag,
   verfehlte Ziele als Entscheid an Fabian (16.17, 16.26); eigenes Netz für Traefik und das Archiv (16.28);
   Zugangsdaten und Schlüssel der Stufe A bleiben (16.29); Restore-Probe mit angehaltener API im Wartungsfenster
-  (16.30); Spec 09, E11. Zielzeit für den Wiederanlauf: ein Arbeitstag (16.31, 30.11.2026). Beleg: datierte Einträge in der Spec.
+  (16.30); Spec 09, E11. Zielzeit für den Wiederanlauf: ein Arbeitstag (16.31, 30.11.2026). Beleg:
+  [Aufgabe 31.1](../../.kiro/specs/01-archiv-kern/tasks.md) und datierte Einträge in den
+  [Requirements](../../.kiro/specs/01-archiv-kern/requirements.md).
 
 ### Plattform, Daten und Deploy
 
 - [ ] **Req 16.1 – Plattform:** Stufe B läuft auf der bestehenden VPS vollständig aus der freigegebenen
   Compose-Konfiguration hinter Traefik; API und Keycloak sind unter den vorgesehenen Domains erreichbar. Beleg:
-  Deploy-Protokoll; [Aufgaben 31.2 und 31.7](../../.kiro/specs/01-archiv-kern/tasks.md).
+  Deploy-Protokoll; [Wechseldrehbuch, Schritte 9–10](./wechsel-stufe-b.md) und
+  [Aufgaben 31.2 und 31.7](../../.kiro/specs/01-archiv-kern/tasks.md).
 - [ ] **Req 6.11, 15.4 – produktive Sperren:** Stufe `B`, Präfix `urinet-archiv-`, keine Höchstfristen; produktiver
   Bucket mit Versionierung, Object Lock und Bucket Policy (Deny auf `s3:BypassGovernanceRetention`). Beleg:
-  Deploy- und Konfigurationsprotokoll; [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md).
+  Deploy- und Konfigurationsprotokoll; [Wechseldrehbuch, Schritte 8–9](./wechsel-stufe-b.md) und
+  [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md). **Offen:** freigegebener Bedienweg für Anlage und Prüfung
+  des produktiven Buckets; siehe Drehbuch, Schritt 8. [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md).
 - [ ] **Req 15.3 – Zeitstempeldienst angebunden:** vor dem ersten produktiven Archivieren. Beleg: erstes Manifest mit
-  Zeitstempeln; [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md).
+  Zeitstempeln; [Wechseldrehbuch, Schritt 12](./wechsel-stufe-b.md). **Offen:** konkreter Bedienweg für die
+  TSA-Probe. [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md).
 - [ ] **Req 16.7–16.10 – Datenstandort, Schlüssel und Deploy:** Speicher, Datenbank und KI liegen bei Infomaniak;
   CI-Logs enthalten keine Dokumentinhalte; der Sicherungslauf transportiert nur serverseitig verschlüsselte Daten;
   Secrets liegen nur als Dateien unter `/run/secrets/`; der Deploy erfolgt ausschliesslich über den geprüften
   GitHub-Actions-Workflow. Beleg: freigegebene Konfiguration und Deploy-Lauf;
+  [Wechseldrehbuch](./wechsel-stufe-b.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
   [tech.md, Regeln 6–7](../../.kiro/steering/tech.md), [ADR-008](../adr/ADR-008-sicherung-zweitkopie.md).
 - [ ] **Req 16.11, 16.13–16.14 – Migrationen, Architektur und Tests:** Migrationen bleiben mit dem Vorgänger
-  kompatibel; die ArchUnit- und Req-Szenarien laufen in der CI grün. Beleg: CI für den deployten Commit.
+  kompatibel; die ArchUnit- und Req-Szenarien laufen in der CI grün. Beleg: CI für den deployten Commit;
+  [Wechseldrehbuch, Schritt 9](./wechsel-stufe-b.md).
 
 ### Schutzmassnahmen der geteilten VPS
 
-- [ ] **Req 16.28 – Netze und Ports:** Am Netz «web» hängen nur `api` und `kc`; in den internen Netzen des Archivs
+- [ ] **Req 16.28 – Netze und Ports:** Auf Stufe A hängen am Netz «web» nur `api` und `kc`; in den internen Netzen des Archivs
   hängen nur Container des Archivs; kein veröffentlichter Port ausser dem nach Spec 09, 1.6 freigegebenen Eingang;
-  `api` und `kc` hängen nur am internen Netz und am eigenen Netz von Traefik und Archiv (Aufgabe 31.10), an dem
+  ab Stufe B hängen `api` und `kc` nur am internen Netz und am eigenen Netz von Traefik und Archiv (Aufgabe 31.10), an dem
   keine andere App hängt; `sftp` (Spec 09) hängt am internen Netz und am eigenen Netz von Traefik und Archiv, nie
   am Netz «web»; kein Container einer anderen App erreicht einen Dienst des Archivs an Traefik vorbei. Beleg:
-  Netzprüfung auf der VPS im Wechselprotokoll; [Aufgabe 31.3](../../.kiro/specs/01-archiv-kern/tasks.md).
+  Netzprüfung auf der VPS im Wechselprotokoll; [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
+  [Wechseldrehbuch, Schritt 10](./wechsel-stufe-b.md) und
+  [Aufgaben 31.3 und 31.10](../../.kiro/specs/01-archiv-kern/tasks.md).
 - [ ] **Req 16.29 – Geheimnisse nur im Archiv:** Secret-Dateien nur in den Diensten des Archivs, die sie brauchen;
   keine geteilten Zugänge mit anderen Apps; Zugangsdaten, Daten- und Manifest-Schlüssel der Stufe A bleiben (Entscheid 28.11.2026), darum keine Testbenutzer,
   Test-API-Tokens oder Test-Webseiten-Schlüssel übrig; privater
-  Probe-Schlüssel nur root-lesbar. Beleg: Wechselprotokoll (nur Namen); Test der Compose-Datei aus 31.2.
+  Probe-Schlüssel nur root-lesbar. Beleg: Wechselprotokoll (nur Namen); Test der Compose-Datei aus 31.2;
+  [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und
+  [Wechseldrehbuch, Schritte 5 und 10–11](./wechsel-stufe-b.md).
 - [ ] **Req 16.18, 16.30 – Ressourcen:** Speichermessung aus 1.10 mit 2144 MiB / 1.6 CPU inklusive `sftp` abgeschlossen
   (Entscheid Fabian 28.11.2026, Spec 09, E11), ohne Speicherabbruch und ohne kranke andere App; Budget eingehalten; Alarm bei
   Speicherabbruch oder kranker anderer App eingerichtet. Beleg: Messbericht und Alarmprotokoll;
-  [Messanleitung Stufe A](./speichermessung-stufe-a.md), [Aufgaben 31.3 und 31.5](../../.kiro/specs/01-archiv-kern/tasks.md).
+  [Messanleitung Stufe A](./speichermessung-stufe-a.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
+  [Aufgaben 31.3 und 31.5](../../.kiro/specs/01-archiv-kern/tasks.md).
+  Seit #1111 ist `werkzeuge` ein eigener Dienst und bei Messung und Überwachung mitzuzählen: Für Stufe A gilt
+  inklusive `sftp` 2144 MiB / 1.7 CPU (Entscheid 10.12.2026, Req 16.18); für Stufe B gilt nach 16.30 ebenfalls
+  2144 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026; Nachführung in Spec 01 mit #1197). Die Messanleitung erfasst
+  den Werkzeug-Dienst noch nicht. **Offen:** vollständiger
+  freigegebener Messweg inklusive `werkzeuge` und Nachweis des Stufe-B-Budgets; siehe
+  [Restore-Nachweise, Werkzeug-Dienst](../abnahme/restore-probe-nachweise.md).
 - [ ] **Req 16.31 – Wiederaufbau:** Die Anleitung beschreibt den Wiederaufbau auf einer neuen VPS. Beleg:
-  [docs/wiederherstellung.md](../wiederherstellung.md).
+  [docs/wiederherstellung.md](../wiederherstellung.md) und [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md).
+  **Offen:** Die Wiederherstellungsanleitung beschreibt die Datenwiederherstellung, aber noch keinen vollständigen
+  konkreten Ablauf für den Wiederaufbau auf einer neuen VPS.
 
 ### Sicherung, Wiederherstellung und Betrieb
 
@@ -92,39 +118,68 @@ Checkboxen bleiben offen, bis Fabian den Betriebsnachweis geprüft hat.
   Bucket-Zuwachs und Manifest-Schlüssel; Chiffrate werden an die vorgesehenen Empfänger verschlüsselt und mit restic
   auf die Zweitkopie geschrieben; der tägliche Zugang kann nur anhängen. Die Aufbewahrung (30 Tages-, 12 Monats-
   und 10 Jahresstände, Bucket-Zuwächse vom Ausdünnen ausgenommen) gilt ab dem Wechsel. Beleg: Sicherungsprotokoll,
-  `backup-gate.sh`; [Aufgabe 31.4](../../.kiro/specs/01-archiv-kern/tasks.md),
-  [ADR-008](../adr/ADR-008-sicherung-zweitkopie.md).
+  Gate-Bericht; [Sicherungsanleitung](../../deploy/backup/README.md),
+  [Restore-Nachweise zu 31.4](../abnahme/restore-probe-nachweise.md) und
+  [Aufgabe 31.4](../../.kiro/specs/01-archiv-kern/tasks.md),
+  [ADR-008](../adr/ADR-008-sicherung-zweitkopie.md). **Offen:** freigegebene Bedienwege für den Zweitkopie-Test
+  einschliesslich des negativen `forget`-Tests.
 - [ ] **Req 16.3, 16.23–16.25, 16.27 – Restore-Probe:** Die Wiederherstellung ist in einer Testumgebung vollständig
   durchgespielt; die Restore-Probe lief auf der VPS vor dem Wechsel mit synthetischen Daten grün (Zählvergleich nach
   Spec 04, 13.7), Alarm bei rotem oder zu altem Lauf. Beleg: Restore-Protokoll und
-  [docs/wiederherstellung.md](../wiederherstellung.md); [Aufgabe 31.4](../../.kiro/specs/01-archiv-kern/tasks.md).
+  [docs/wiederherstellung.md](../wiederherstellung.md),
+  [Restore-Nachweise und offene Systemprüfungen](../abnahme/restore-probe-nachweise.md),
+  [Restore-Diagnose](./restore-probe-diagnose.md) und [Aufgabe 31.4](../../.kiro/specs/01-archiv-kern/tasks.md).
+  Für die Probe gilt nach Req 16.30 der Entscheid vom 05.12.2026: 2048 MiB / 0.6 CPU bei angehaltener API;
+  gleichzeitig weiterlaufende Dienste einschliesslich `werkzeuge` sind zusätzlich zu berücksichtigen.
+  **Offen:** freigegebene Bedienwege für vollständigen Systemlauf, Messung und Fehlerfälle sowie die tatsächlich vom
+  Gate verwendete Probe-Compose-Kopie. Die Stufe-A-Probe belegt keine strenge Sperrprüfung für Stufe B.
 - [ ] **Req 16.4–16.5 – Health, Kennzahlen und Alarme:** Interne Health und Kennzahlen sowie Alarme für lang
   verarbeitete oder fehlerhafte Aufträge, fehlgeschlagene Sicherungen, fehlende Manifeste, endgültig gescheiterte
   Prüfläufe und JVM-Speicherschwellen sind angebunden und geprüft. Bekannte Lücke nach Entscheid 28.11.2026: keine
   eigene externe Prüfung des Anmelde-Hosts. Beleg: Monitoring- und Alarmprotokoll;
-  [Aufgaben 5.6, 5.9 und 31.5](../../.kiro/specs/01-archiv-kern/tasks.md), [docs/alarme.md](../alarme.md).
+  [Aufgaben 5.6, 5.9 und 31.5](../../.kiro/specs/01-archiv-kern/tasks.md), [docs/alarme.md](../alarme.md),
+  [Überwachung der Erreichbarkeit](./ueberwachung-erreichbarkeit.md) und
+  [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md). **Offen:** konkreter Bedienweg für die Prüfung des
+  Infra-Monitorings; siehe [Wechseldrehbuch, Schritt 12](./wechsel-stufe-b.md).
 - [ ] **Req 16.6, 16.12 – Verfahren und Notfallunterlagen:** Die freigegebene Verfahrensbeschreibung und
   versiegelte Notfallunterlagen sind vorhanden; keine Zugangsdaten stehen im Repository. Beleg: freigegebene
-  Dokumente und dokumentierte Prüfung; [Aufgaben 5.7 und 5.10](../../.kiro/specs/01-archiv-kern/tasks.md).
+  Dokumente und dokumentierte Prüfung; [Verfahrensbeschreibung](../verfahrensbeschreibung.md),
+  [Notfallunterlagen](../notfall/notfallunterlagen.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md)
+  und [Aufgaben 5.7 und 5.10](../../.kiro/specs/01-archiv-kern/tasks.md). Prüfung und Freigabe der Entwürfe sowie
+  das Ausfüllen und Versiegeln der Notfallunterlagen sind offen.
 - [ ] **Req 16.16, 16.26 – Leistungsziele:** vor dem Stichtag gemessen auf der VPS als eigenes Compose-Projekt mit
   synthetischen Daten (Entscheid 28.11.2026); ein verfehltes Ziel ist Fabian als Entscheid vorgelegt. Beleg: Messbericht; [Aufgabe 31.6](../../.kiro/specs/01-archiv-kern/tasks.md),
   [Messvorbereitung Stufe B](./leistungsmessung-stufe-b.md) (noch nicht ausführungsbereit).
+  **Offen:** freigegebenes Messprojekt-Ziel und Hybrid-Nachweis; die vorhandene Anleitung berücksichtigt den
+  Werkzeug-Dienst und das geänderte Stufe-A-Budget noch nicht vollständig.
 
 ### Wechsel und Übernahme
 
 - [ ] **Req 16.15, 16.17, 16.19 – Testdaten verworfen:** Test-Buckets der Stufe A frühestens 1 Tag nach dem letzten
   Upload geleert und gelöscht, Archiv- und Keycloak-Datenbank leer neu (Testbenutzer weg), Testschlüsselpaar
   verworfen; bestätigt, welche Testdaten auf Stufe A lagen. Beleg: Wechselprotokoll;
-  [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md).
+  [Wechseldrehbuch, Schritte 3–7 und 10](./wechsel-stufe-b.md),
+  [synthetischer Probelauf](./probelauf-synthetisch.md) und
+  [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md). **Offen:** freigegebene Stopp- und Bereinigungswege
+  für Eingänge, Buckets und Datenbanken; das lesende Werkzeug im Drehbuch belegt nur einen Teil des Inventars.
 - [ ] **Spec 13, Req 8.2 – Security Review der Priorität 1 abgenommen:** jeder Bereich der Priorität 1 mit
   Abdeckungsnotiz, Prüfliste Betrieb ausgefüllt, kein Befund «kritisch» oder «hoch» offen, jeder Befund «mittel»
   nachgeprüft oder von Fabian angenommen (Entscheid Fabian 07.12.2026, E2). Beleg: freigegebener Bericht;
-  [Spec 13, Aufgabe 44.7](../../.kiro/specs/13-security-review/tasks.md).
-- [ ] **Aufgabe 31.8 – Go:** alle Punkte oben abgehakt; Ergebnis im Wechselprotokoll.
+  [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und
+  [Spec 13, Aufgaben 44.4–44.7](../../.kiro/specs/13-security-review/tasks.md).
+- [ ] **Aufgabe 31.8 – Go:** alle Punkte oben abgehakt; Ergebnis im Wechselprotokoll;
+  [Wechseldrehbuch, Schritt 13](./wechsel-stufe-b.md). Bei No-go kein echter Beleg; Fabian entscheidet über
+  Stichtag und Massnahmen.
+
+### Nach dem Go
+
 - [ ] **Aufgabe 31.9 – Restore-Probe auf Stufe B:** nach dem Probelauf mit echten Belegen und vor dem Import des
-  Bestands grün. Beleg: Restore-Protokoll.
+  Bestands grün. Beleg: Restore-Protokoll; [Restore-Nachweise](../abnahme/restore-probe-nachweise.md) und
+  [Wechseldrehbuch, Schritt 11](./wechsel-stufe-b.md). **Offen:** freigegebener Weg zur Gate-Compose-Kopie und
+  Umstellung der Quellstufe auf B.
 - [ ] **Aufgabe 5.8 – Übernahme und Abnahme:** über Spec 09, Welle 30; Realitätsprüfung erneut gelaufen, Stichprobe
-  auffindbar, Prüflauf grün, Mandantentrennung geprüft. Beleg: Abnahmeprotokoll (Spec 09, 30.5).
+  auffindbar, Prüflauf grün, Mandantentrennung geprüft. Beleg: Abnahmeprotokoll;
+  [Spec 09, Aufgabe 30.5](../../.kiro/specs/09-produktivimport/tasks.md).
 
 ## Zeitplan (Richtwerte, rückwärts vom Stichtag)
 
