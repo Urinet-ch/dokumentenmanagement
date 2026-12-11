@@ -61,7 +61,7 @@ class PrueflaufHandlerTest {
     private static final MandantCode MANDANT = new MandantCode("urinet");
     private static final UUID DOKUMENT = UUID.fromString("0b6f0a52-6d1e-4f43-9a8e-3a2d5c0e7f11");
     private static final String SCHLUESSEL = "archiv/2026/" + DOKUMENT + "/1-original.pdf";
-    private static final String MANIFEST = "manifest/2026/11/30.json";
+    private static final String MANIFEST = "manifest/2026-11-30.sig";
     private static final String SHA = "a".repeat(64);
     private static final Duration EIN_TAG = Duration.ofDays(1);
 
@@ -70,7 +70,8 @@ class PrueflaufHandlerTest {
     private static final Instant ARCHIVIERT = Instant.parse("2026-11-30T10:00:00Z");
     private static final LocalDate MANIFEST_DATUM = LocalDate.parse("2026-11-30");
     private static final Fenster MANIFEST_FENSTER = new Fenster(MANIFEST_DATUM,
-            Optional.of(Instant.parse("2026-11-29T23:00:00Z")), Instant.parse("2026-11-30T23:00:00Z"), "c".repeat(64));
+            Optional.of(Instant.parse("2026-11-29T23:00:00Z")), Instant.parse("2026-11-30T23:00:00Z"),
+            "c".repeat(64), Optional.of("d".repeat(64)));
 
     private final List<String> verlaengert = new ArrayList<>();
     private final List<UUID> mails = new ArrayList<>();
@@ -92,6 +93,8 @@ class PrueflaufHandlerTest {
     private List<Objektversion> manifestVersionen = List.of(new Objektversion(MANIFEST, "m1", false));
     /** Fenster der festgehaltenen Manifeste; ausserhalb davon gibt es kein zuständiges Manifest. */
     private List<Fenster> manifestFenster = List.of(MANIFEST_FENSTER);
+    /** Fälliges Folgemanifest, dessen Zeile und Datei nicht mehr vorhanden sind. */
+    private Optional<LocalDate> fehlendesNeuestesManifest = Optional.empty();
     /** abweichender Inhalt je Datum; sonst enthält das Manifest jede Datei der Testdokumente mit {@link #SHA} */
     private final Map<LocalDate, Manifest> manifestInhalt = new HashMap<>();
     /** Ausnahme, die {@code lesen} für dieses Datum wirft. */
@@ -139,6 +142,7 @@ class PrueflaufHandlerTest {
         speicher.protokollFenster = Optional.of(MANIFEST_FENSTER);
         speicher.protokollAbweichungen = List.of(new ProtokollBlattVergleich.Abweichung(
                 Art.MANIFEST_PRUEFSUMME, "protokoll/zugriff_protokoll/1"));
+        manifestVersionen = List.of(new Objektversion("manifest/" + MANIFEST_DATUM + ".json", "m-json", false));
 
         lauf(handler(speicher), speicher);
 
@@ -150,10 +154,36 @@ class PrueflaufHandlerTest {
 
     @Test
     @org.junit.jupiter.api.Tag("req-15.5")
+    void manifestAusDerAblageOhneDatenbankfensterErzeugtBefund() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        manifestVersionen = List.of(new Objektversion("manifest/" + MANIFEST_DATUM + ".json", "m-json", false));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).contains(new Abweichung(Art.MANIFEST_EINTRAG_FEHLT,
+                Optional.empty(), "protokoll/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void vollstaendigesManifestfensterWirdAusDerAblageGeprueft() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        speicher.protokollFenster = Optional.of(MANIFEST_FENSTER);
+        manifestVersionen = List.of(new Objektversion("manifest/" + MANIFEST_DATUM + ".json", "m-json", false));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.protokollWurzelnGeprueft).containsExactly(MANIFEST_DATUM);
+        assertThat(speicher.abweichungen).noneMatch(a -> a.schluessel().startsWith("protokoll/"));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
     void fehlerBeimNachrechnenMeldetPrueffehlerUndFaehrtFort() throws Exception {
         Speicher speicher = new Speicher(Stufe.P);
         speicher.protokollFenster = Optional.of(MANIFEST_FENSTER);
         speicher.protokollFehler = new IllegalStateException("synthetischer Fehler");
+        manifestVersionen = List.of(new Objektversion("manifest/" + MANIFEST_DATUM + ".json", "m-json", false));
 
         lauf(handler(speicher), speicher);
 
@@ -396,7 +426,7 @@ class PrueflaufHandlerTest {
         archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false),
                 new Objektversion(SCHLUESSEL, "v0", false), new Objektversion(SCHLUESSEL, "v9", true));
         manifestVersionen = List.of(new Objektversion(MANIFEST, "m1", false),
-                new Objektversion("manifest/2026/12/01.json", "m2", false));
+                new Objektversion("manifest/2026-12-01.sig", "m2", false));
         Speicher speicher = new Speicher(Stufe.A, 2);
         lauf(handler(speicher), speicher);
 
@@ -566,6 +596,90 @@ class PrueflaufHandlerTest {
     }
 
     @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void manifestEintragOhneBestandszeileWirdGemeldet() throws Exception {
+        UUID weiteresDokument = UUID.fromString("3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f");
+        Speicher speicher = new Speicher(Stufe.A);
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM, Map.of(
+                new Eintrag(DOKUMENT, "original", 1), SHA,
+                new Eintrag(weiteresDokument, "original", 1), SHA)));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_EINTRAG_OHNE_BESTAND,
+                Optional.of(weiteresDokument), "manifest/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void abweichendePruefsummeDesBestandseintragsWirdGemeldet() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        pruefsummen.put(SCHLUESSEL, "b".repeat(64));
+        manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM,
+                Map.of(new Eintrag(DOKUMENT, "original", 1), "b".repeat(64))));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(
+                new Abweichung(Art.PRUEFSUMME, Optional.of(DOKUMENT), SCHLUESSEL, Optional.of("v1")),
+                new Abweichung(Art.MANIFEST_BESTAND_PRUEFSUMME, Optional.of(DOKUMENT),
+                        "manifest/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void gleichePruefsummeDesBestandseintragsBleibtOhneBefund() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void unvollstaendigeFensterketteWirdGemeldet() throws Exception {
+        manifestFenster = List.of(new Fenster(MANIFEST_DATUM, MANIFEST_FENSTER.von(), MANIFEST_FENSTER.bis(),
+                MANIFEST_FENSTER.sha256(), MANIFEST_FENSTER.vorherSha256(), false));
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_FENSTER_UNVOLLSTAENDIG,
+                Optional.empty(), "manifest/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void fehlendesNeuestesManifestWirdGemeldet() throws Exception {
+        manifestFenster = List.of();
+        manifestVersionen = List.of();
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        fehlendesNeuestesManifest = Optional.of(MANIFEST_DATUM);
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_FEHLT, Optional.empty(),
+                "manifest/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void vollstaendigerBestandBleibtOhneAbweichung() throws Exception {
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).isEmpty();
+    }
+
+    @Test
     void abweichendeSha256ImManifestIstManifestPruefsumme() throws Exception {
         Speicher speicher = new Speicher(Stufe.A);
         manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM,
@@ -608,7 +722,7 @@ class PrueflaufHandlerTest {
     void ohneZustaendigesManifestKeinVergleichUndKeinLesen() throws Exception {
         Speicher speicher = new Speicher(Stufe.A);
         manifestFenster = List.of(new Fenster(MANIFEST_DATUM.minusDays(1), Optional.empty(),
-                MANIFEST_FENSTER.von().orElseThrow(), "c".repeat(64)));
+                MANIFEST_FENSTER.von().orElseThrow(), "c".repeat(64), Optional.empty()));
         handler(speicher).ausfuehren(auftrag(speicher.lauf.id(), 1));
         manifestFenster = List.of();
         Speicher ohne = new Speicher(Stufe.A);
@@ -792,6 +906,12 @@ class PrueflaufHandlerTest {
             }
 
             @Override
+            public List<Fenster> fenster(MandantCode mandant, Optional<LocalDate> nach, int anzahl) {
+                return manifestFenster.stream().filter(f -> nach.map(d -> f.datum().isAfter(d)).orElse(true))
+                        .sorted(Comparator.comparing(Fenster::datum)).limit(anzahl).toList();
+            }
+
+            @Override
             public Manifest lesen(MandantCode mandant, Fenster fenster) {
                 manifestGelesen.add(fenster.datum());
                 if (manifestFehler.containsKey(fenster.datum())) {
@@ -801,6 +921,20 @@ class PrueflaufHandlerTest {
                         speicher.dokumente.stream().flatMap(d -> d.dateien().stream()
                                         .map(f -> new Eintrag(d.id(), f.variante(), f.nr())))
                                 .collect(java.util.stream.Collectors.toMap(e -> e, e -> SHA))));
+            }
+
+            @Override
+            public Map<Eintrag, String> bestand(MandantCode mandant, Fenster fenster) {
+                return speicher.dokumente.stream()
+                        .filter(dokument -> dokument.archiviert().filter(fenster::enthaelt).isPresent())
+                        .flatMap(dokument -> dokument.dateien().stream().filter(Datei::imManifest)
+                                .map(datei -> new Eintrag(dokument.id(), datei.variante(), datei.nr())))
+                        .collect(java.util.stream.Collectors.toUnmodifiableMap(e -> e, e -> SHA));
+            }
+
+            @Override
+            public Optional<LocalDate> fehlendesNeuestes(MandantCode mandant, Instant jetzt) {
+                return fehlendesNeuestesManifest;
             }
         };
         Optional<Duration> frist = Optional.of(EIN_TAG);
@@ -851,6 +985,7 @@ class PrueflaufHandlerTest {
         private List<ProtokollBlattVergleich.Abweichung> protokollAbweichungen = List.of();
         private RuntimeException protokollFehler;
         private final List<Optional<LocalDate>> protokollGeprueft = new ArrayList<>();
+        private final List<LocalDate> protokollWurzelnGeprueft = new ArrayList<>();
         private Runnable nachErsterLesung = () -> { };
         private Runnable nachStapelLesung = () -> { };
 
@@ -885,13 +1020,24 @@ class PrueflaufHandlerTest {
         }
 
         @Override
+        public Optional<ManifestVergleich.Fenster> protokollfenster(LocalDate datum) {
+            return protokollFenster.filter(f -> f.datum().equals(datum));
+        }
+
+        @Override
         public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollfenster(
                 ManifestVergleich.Fenster fenster,
                 Map<String, ManifestVergleich.ProtokollWurzel> protokollWurzeln) {
             if (protokollFehler != null) {
                 throw protokollFehler;
             }
+            protokollWurzelnGeprueft.add(fenster.datum());
             return protokollAbweichungen;
+        }
+
+        @Override
+        public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollkette(ManifestVergleich.Fenster fenster) {
+            return List.of();
         }
 
         @Override

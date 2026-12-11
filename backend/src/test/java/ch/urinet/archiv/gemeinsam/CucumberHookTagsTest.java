@@ -24,7 +24,8 @@ class CucumberHookTagsTest {
     private static final Pattern JAVASCRIPT_STRING_ARGUMENT = Pattern.compile("^\\s*(['\"])(.*?)\\1\\s*$",
             Pattern.DOTALL);
     private static final Pattern REQUIREMENT_TAG = Pattern.compile("@(?:req|spec)-");
-    private static final Pattern NON_INFRASTRUCTURE_TAG = Pattern.compile("@(?!infra-)[\\w-]+");
+    // Bei Setup-Hooks gilt auch ein in «not @tag» genannter Tag als Fachtag.
+    private static final Pattern SETUP_HOOK_FACHTAG = Pattern.compile("@(?!infra-)[\\w-]+");
 
     @Test
     void hookTagAusdrueckeVerwendenKeineAnforderungsTags() throws IOException {
@@ -45,6 +46,13 @@ class CucumberHookTagsTest {
     @Test
     void setupHookMitFachtagWirdAlsAbweichungErkannt() {
         String setupHook = "@" + "Before" + "(" + "\"@mac-eingang\"" + ") void vorbereiten() {}";
+        assertThat(javaSetupHookAusdruecke(setupHook))
+                .anyMatch(CucumberHookTagsTest::enthaeltFachtag);
+    }
+
+    @Test
+    void setupHookMitNegiertemFachtagWirdAlsAbweichungErkannt() {
+        String setupHook = "@" + "Before" + "(" + "\"not @mac-eingang\"" + ") void vorbereiten() {}";
         assertThat(javaSetupHookAusdruecke(setupHook))
                 .anyMatch(CucumberHookTagsTest::enthaeltFachtag);
     }
@@ -115,7 +123,7 @@ class CucumberHookTagsTest {
     }
 
     private static boolean enthaeltFachtag(String ausdruck) {
-        return NON_INFRASTRUCTURE_TAG.matcher(ausdruck).find();
+        return SETUP_HOOK_FACHTAG.matcher(ausdruck).find();
     }
 
     private static int klammerEnde(String quelle, int start) {

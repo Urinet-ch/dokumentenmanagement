@@ -13,7 +13,15 @@ Bedienung wird nur in der App gepflegt (Spec 07, Requirement 7.7).
 | Eingangskorb prüfen, Angaben ergänzen und bestätigen | `/hilfe#eingangskorb` |
 | Dokument suchen, öffnen und Angaben ändern | `/hilfe#suche`, `/hilfe#dokument` |
 | Meldungen beim Hochladen («bereits vorhanden», Dateityp, Grösse) | `/hilfe#erfassen` |
+| Mit der Tastatur direkt zum Hauptinhalt springen | «Zum Inhalt springen» am Seitenanfang |
+| Stapel nach dem Scan prüfen und angehaltene Stapel bearbeiten | `/hilfe#stapel` |
+| Quellenläufe und Vollständigkeit prüfen | `/hilfe#quellen`, `/hilfe#vollstaendigkeit` |
+| Wissen nachschlagen, Wissensentwürfe und Quellen bearbeiten (wenn Wissen freigeschaltet ist) | `/hilfe#wissen`, `/hilfe#wissen-entwuerfe`, `/hilfe#wissen-quellen` |
+| Eigenes Konto, Darstellung und Passkeys | `/hilfe#erste-schritte-konto`, `/hilfe#erste-schritte-passkey` |
 | Sitzung abgelaufen, fehlendes Recht, kein Mandant oder keine Rolle | `/hilfe#probleme` |
+
+Die Anleitung blendet Abschnitte nach Rolle aus. Benutzerverwaltung und Einstellungen sowie «Chat-Auswertung» und
+«Steuerübersicht» sind Inhaberinnen und Inhabern vorbehalten und erscheinen deshalb nicht für die Geschäftsstelle.
 
 ## Zugang und Kontaktstelle
 - Das Archiv öffnen Sie über den bereitgestellten Link: [Link zum Archiv eintragen].

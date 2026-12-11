@@ -257,7 +257,6 @@ model/wissensseiten-webseitenfreigabe.ts
 model/wissensversion.ts
 model/wissensversionen.ts
 model/zeile-dto.ts
-model/zugang-optionen.ts
 param.ts
 provide-api.ts
 query.params.ts

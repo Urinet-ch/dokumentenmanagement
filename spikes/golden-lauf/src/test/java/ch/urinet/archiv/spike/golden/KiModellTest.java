@@ -65,13 +65,16 @@ class KiModellTest {
                          "usage":{"prompt_tokens":11,"completion_tokens":7,"total_tokens":18}}
                         """)));
 
-        var antwort = extraktor.extrahiere("System", Prompt.qr(Optional.empty()), "Text");
+        var antwort = extraktor.extrahiere("System", Prompt.benutzer(Prompt.qr(Optional.empty()), "Text"));
 
         assertThat(antwort.content().art()).isEqualTo(MetadatenVorschlag.ArtCode.QUITTUNG);
         server.verify(1, postRequestedFor(urlEqualTo(PFAD))
                 .withRequestBody(matchingJsonPath("$.model", equalTo("google/gemma-4-31B-it")))
                 .withRequestBody(matchingJsonPath("$.response_format.type", equalTo("json_schema")))
                 .withRequestBody(matchingJsonPath("$.response_format.json_schema.strict", equalTo("true")))
+                .withRequestBody(matchingJsonPath("$.messages[0].content", equalTo("System")))
+                .withRequestBody(matchingJsonPath("$.messages[1].content",
+                        equalTo(Prompt.benutzer(Prompt.qr(Optional.empty()), "Text"))))
                 .withRequestBody(matchingJsonPath("$[?(@.temperature == 0)]"))
                 .withRequestBody(matchingJsonPath("$[?(@.top_p == 1)]"))
                 .withRequestBody(matchingJsonPath("$[?(@.presence_penalty == 0)]"))
@@ -84,7 +87,8 @@ class KiModellTest {
         server.stubFor(post(urlEqualTo(PFAD)).willReturn(aResponse().withStatus(502)
                 .withBody("{\"result\":\"error\",\"error\":{\"code\":\"502\",\"message\":\"Bad Gateway\"}}")));
 
-        assertThatThrownBy(() -> extraktor.extrahiere("System", Prompt.qr(Optional.empty()), "Text"));
+        assertThatThrownBy(() -> extraktor.extrahiere("System",
+                Prompt.benutzer(Prompt.qr(Optional.empty()), "Text")));
 
         server.verify(1, postRequestedFor(urlEqualTo(PFAD)));
         assertThat(tokenZaehler.stand().fehler()).isEqualTo(1);

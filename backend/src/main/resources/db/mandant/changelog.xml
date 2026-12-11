@@ -86,6 +86,7 @@
     <include file="changesets/159-stapel-abschluss.xml" relativeToChangelogFile="true"/>
     <include file="changesets/165-vollstaendigkeit-identitaetsschluessel.xml" relativeToChangelogFile="true"/>
     <include file="changesets/166-scan-protokoll.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/167-prueflauf-manifest-bestand.xml" relativeToChangelogFile="true"/>
     <include file="changesets/173-scan-empfang-index.xml" relativeToChangelogFile="true"/>
     <include file="changesets/174-stapel-aufloesung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/175-dokument-seite-vermerk.xml" relativeToChangelogFile="true"/>
@@ -101,4 +102,12 @@
     <include file="changesets/178-steuer-jahresfreigabe.xml" relativeToChangelogFile="true"/>
     <include file="changesets/190-startseite-anpassung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/191-steuerbewertung-schutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/192-verarbeitung-grenzkontingent.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/193-dokument-archiviert-loeschschutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/194-prueflauf-manifestfenster-befunde.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/195-mail-eingang-absenderpruefung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/196-mail-eingang-herkunftsschutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/197-mandant-vollexport-exportzeit.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/198-dokument-archiviert-truncate-schema.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/199-schluessel-protokollaktionen.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

@@ -1,6 +1,8 @@
 package ch.urinet.archiv.protokoll.adapter.out.persistence;
 
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.mandant.application.MandantVerzeichnis;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnisPflege;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.Benutzerangaben;
@@ -16,6 +18,7 @@ import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -43,15 +46,24 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
+    private final MandantVerzeichnis mandanten;
     private final BenutzerVerzeichnisPflege verzeichnis;
     private final NameAusAnmeldung namen;
 
+    @Inject
     public JdbcZugriffProtokoll(Instance<AgroalDataSource> datenquelle, MandantAufloesung aufloesung,
-                                BenutzerVerzeichnisPflege verzeichnis, NameAusAnmeldung namen) {
+                                MandantVerzeichnis mandanten, BenutzerVerzeichnisPflege verzeichnis,
+                                NameAusAnmeldung namen) {
         this.datenquelle = datenquelle;
         this.aufloesung = aufloesung;
+        this.mandanten = mandanten;
         this.verzeichnis = verzeichnis;
         this.namen = namen;
+    }
+
+    public JdbcZugriffProtokoll(Instance<AgroalDataSource> datenquelle, MandantAufloesung aufloesung,
+                                BenutzerVerzeichnisPflege verzeichnis, NameAusAnmeldung namen) {
+        this(datenquelle, aufloesung, null, verzeichnis, namen);
     }
 
     @Override
@@ -62,10 +74,21 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
     /** Alle Einträge per Batch in der laufenden Transaktion (Req 10.8); scheitert einer, wirft er für alle. */
     @Override
     public void schreiben(List<ZugriffEintrag> eintraege) {
+        schreiben(aufloesung.schema(), eintraege);
+    }
+
+    @Override
+    public void schreiben(MandantCode mandant, ZugriffEintrag eintrag) {
+        String schema = mandanten.aktivesSchema(mandant)
+                .filter(mandant.schema()::equals)
+                .orElseThrow(() -> new IllegalStateException("Zugriffsprotokoll ohne aktives Mandantenschema"));
+        schreiben(schema, List.of(eintrag));
+    }
+
+    private void schreiben(String schema, List<ZugriffEintrag> eintraege) {
         if (!QuarkusTransaction.isActive()) {
             throw new IllegalStateException("Zugriffsprotokoll nur in einer Transaktion");
         }
-        String schema = aufloesung.schema();
         if (!SCHEMA.matcher(schema).matches()) {
             throw new IllegalStateException("Zugriffsprotokoll ohne Mandanten-Schema");
         }

@@ -40,6 +40,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -492,6 +493,9 @@ class KeycloakAdminAdapterTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> adapter.pruefePositivliste("GET", "/admin/realms/urinet-archiv/clients"))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> adapter.pruefePositivliste("DELETE",
+                USERS + "/benutzer-1/consents/anderer-client"))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> adapter.pruefePositivliste("POST", "/admin/realms/master/users"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> adapter.pruefePositivliste("DELETE", USERS + "/benutzer-1/credentials"))
@@ -502,6 +506,7 @@ class KeycloakAdminAdapterTest {
                 "/admin/realms/urinet-archiv/roles/inhaber")).isInstanceOf(IllegalArgumentException.class);
         adapter.pruefePositivliste("GET", USERS + "/benutzer-1/credentials");
         adapter.pruefePositivliste("DELETE", USERS + "/benutzer-1/credentials/credential-1");
+        adapter.pruefePositivliste("DELETE", USERS + "/benutzer-1/consents/archiv-pwa");
         adapter.pruefePositivliste("GET", USERS + "/benutzer-1/role-mappings/realm/available");
     }
 
@@ -1022,6 +1027,63 @@ class KeycloakAdminAdapterTest {
     }
 
     @Test
+    void zugangErneuernEntferntAlleCredentialsUndAktiviertNurFuerNeueEinladung() {
+        tokenAntwort();
+        benutzerStubFuerZugangserneuerung("benutzer-1", "urinet");
+        server.stubFor(post(urlPathEqualTo(USERS + "/benutzer-1/logout")).willReturn(aResponse().withStatus(204)));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/consents")).willReturn(okJson("[]")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/credentials")).willReturn(okJson("""
+                [{"id":"password-1","type":"password"},{"id":"otp-1","type":"otp"},
+                 {"id":"pk-1","type":"webauthn-passwordless"}]
+                """)));
+        server.stubFor(delete(urlPathMatching(USERS + "/benutzer-1/credentials/.*"))
+                .willReturn(aResponse().withStatus(204)));
+        server.stubFor(put(urlPathEqualTo(USERS + "/benutzer-1/execute-actions-email"))
+                .inScenario("Zugangserneuerung benutzer-1").whenScenarioStateIs("AKTIV")
+                .willReturn(aResponse().withStatus(204)));
+        Instant vorEinladung = Instant.now();
+
+        var erneuerung = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).zugangErneuern("urinet", "benutzer-1",
+                Set.of(ErforderlicheAktion.UPDATE_PASSWORD, ErforderlicheAktion.CONFIGURE_TOTP), Duration.ofHours(1));
+
+        assertThat(erneuerung.entferntePasskeys()).isEqualTo(1);
+        assertThat(erneuerung.einladungSeit()).isAfterOrEqualTo(vorEinladung);
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/federated-identity/google")));
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/credentials/password-1")));
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/credentials/otp-1")));
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/credentials/pk-1")));
+        server.verify(2, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1"))
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("false"))));
+        server.verify(1, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1"))
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("true"))));
+        server.verify(1, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/execute-actions-email")));
+    }
+
+    @Test
+    void zugangErneuernLaesstBenutzerBeiFehlgeschlagenerEinladungGesperrt() {
+        tokenAntwort();
+        benutzerStubFuerZugangserneuerung("benutzer-1", "urinet");
+        server.stubFor(post(urlPathEqualTo(USERS + "/benutzer-1/logout")).willReturn(aResponse().withStatus(204)));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/consents")).willReturn(okJson("[]")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/credentials")).willReturn(okJson("""
+                [{"id":"password-1","type":"password"},{"id":"otp-1","type":"otp"}]
+                """)));
+        server.stubFor(delete(urlPathMatching(USERS + "/benutzer-1/credentials/.*"))
+                .willReturn(aResponse().withStatus(204)));
+        server.stubFor(put(urlPathEqualTo(USERS + "/benutzer-1/execute-actions-email"))
+                .willReturn(aResponse().withStatus(503)));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).zugangErneuern("urinet",
+                "benutzer-1", Set.of(ErforderlicheAktion.UPDATE_PASSWORD), Duration.ofHours(1)))
+                .isInstanceOf(FachFehler.class);
+
+        server.verify(3, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1"))
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("false"))));
+        server.verify(1, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1"))
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("true"))));
+    }
+
+    @Test
     void sitzungenBeendenWiderruftPwaEinwilligung() {
         tokenAntwort();
         benutzerStub("benutzer-1", "urinet");
@@ -1168,6 +1230,32 @@ class KeycloakAdminAdapterTest {
         }
         server.stubFor(stub.willReturn(okJson("{\"id\":\"" + id + "\",\"username\":\"u\",\"enabled\":true,"
                 + "\"attributes\":{\"mandant\":[\"" + mandant + "\"]},\"requiredActions\":[]}")));
+    }
+
+    private void benutzerStubFuerZugangserneuerung(String id, String mandant) {
+        String szenario = "Zugangserneuerung " + id;
+        String userPfad = USERS + "/" + id;
+        server.stubFor(get(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs(STARTED)
+                .willReturn(okJson("{\"id\":\"" + id + "\",\"enabled\":true,\"attributes\":{\"mandant\":[\""
+                        + mandant + "\"]},\"requiredActions\":[]}")));
+        server.stubFor(get(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs("GESPERRT")
+                .willReturn(okJson("{\"id\":\"" + id + "\",\"enabled\":false,\"attributes\":{\"mandant\":[\""
+                        + mandant + "\"]},\"requiredActions\":[]}")));
+        server.stubFor(get(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs("AKTIV")
+                .willReturn(okJson("{\"id\":\"" + id + "\",\"enabled\":true,\"attributes\":{\"mandant\":[\""
+                        + mandant + "\"]},\"requiredActions\":[]}")));
+        server.stubFor(put(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs(STARTED)
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("false")))
+                .willSetStateTo("GESPERRT").willReturn(aResponse().withStatus(204)));
+        server.stubFor(put(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs("GESPERRT")
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("false")))
+                .willReturn(aResponse().withStatus(204)));
+        server.stubFor(put(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs("GESPERRT")
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("true")))
+                .willSetStateTo("AKTIV").willReturn(aResponse().withStatus(204)));
+        server.stubFor(put(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs("AKTIV")
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("false")))
+                .willSetStateTo("GESPERRT").willReturn(aResponse().withStatus(204)));
     }
 
     private static final class SteuerbareUhr extends Clock {

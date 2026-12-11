@@ -17,6 +17,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MandantMigrationTest {
 
     @Test
+    void restoreErneuertRegisterrechtVorDemLesen() {
+        TestDatenbank datenbank = new TestDatenbank();
+        datenbank.registerRechtFehlt = true;
+        MandantMigration migration = migration(datenbank, List.of(mandant("urinet", "m_urinet")));
+
+        assertThat(migration.aktiveMigrieren()).isEqualTo(1);
+        assertThat(datenbank.migrierteSchemas).containsExactly("m_urinet");
+    }
+
+    @Test
     void abweichendesRegisterSchemaBrichtVorJederMigrationAb() {
         TestDatenbank datenbank = new TestDatenbank();
         MandantMigration migration = migration(datenbank, List.of(
@@ -28,7 +38,7 @@ class MandantMigrationTest {
                         assertThat(fehler.grund()).isEqualTo(MandantFehler.Grund.SCHEMA_ABWEICHUNG))
                 .hasMessage("Schema im Register stimmt nicht mit dem Mandant-Code überein; Start abgebrochen (Mandant vhf-gsk)");
         assertThat(datenbank.migrierteSchemas).isEmpty();
-        assertThat(datenbank.gemeinsameBerechtigungen).isZero();
+        assertThat(datenbank.gemeinsameBerechtigungen).isEqualTo(1);
     }
 
     @Test
@@ -41,8 +51,24 @@ class MandantMigrationTest {
 
         assertThat(migration.aktiveMigrieren()).isEqualTo(2);
         assertThat(datenbank.migrierteSchemas).containsExactly("m_urinet", "m_vhf_gsk");
+        assertThat(datenbank.gepruefteChangelogs)
+                .containsExactly("public", "m_urinet", "m_vhf_gsk", "m_urinet", "m_vhf_gsk");
         assertThat(gepruefteSchemas).containsExactly("m_urinet", "m_vhf_gsk");
         assertThat(datenbank.gemeinsameBerechtigungen).isEqualTo(1);
+    }
+
+    @Test
+    void fehlenderLiquibaseStandBrichtVorBereitschaftUndSchemaPruefungAb() {
+        TestDatenbank datenbank = new TestDatenbank();
+        datenbank.changelogFehlt = true;
+        List<String> gepruefteSchemas = new ArrayList<>();
+        MandantMigration migration = migration(datenbank, List.of(mandant("urinet", "m_urinet")), gepruefteSchemas);
+
+        assertThatThrownBy(migration::aktivePruefen)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Changeset fehlt");
+        assertThat(datenbank.gepruefteChangelogs).containsExactly("public");
+        assertThat(gepruefteSchemas).isEmpty();
     }
 
     @Test
@@ -75,6 +101,9 @@ class MandantMigrationTest {
 
             @Override
             public List<Mandant> aktive() {
+                if (datenbank.gemeinsameBerechtigungen == 0 && datenbank.registerRechtFehlt) {
+                    throw new IllegalStateException("Registerrecht fehlt");
+                }
                 return mandanten;
             }
 
@@ -93,7 +122,10 @@ class MandantMigrationTest {
 
     private static final class TestDatenbank implements MandantDatenbank {
         private final List<String> migrierteSchemas = new ArrayList<>();
+        private final List<String> gepruefteChangelogs = new ArrayList<>();
         private int gemeinsameBerechtigungen;
+        private boolean changelogFehlt;
+        private boolean registerRechtFehlt;
 
         @Override
         public void schemaAnlegen(String schema) {
@@ -128,6 +160,14 @@ class MandantMigrationTest {
         @Override
         public void gemeinsamesSchemaBerechtigen() {
             gemeinsameBerechtigungen++;
+        }
+
+        @Override
+        public void migrationenPruefen(String schema) {
+            gepruefteChangelogs.add(schema);
+            if (changelogFehlt) {
+                throw new IllegalStateException("Changeset fehlt");
+            }
         }
     }
 }

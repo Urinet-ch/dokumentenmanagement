@@ -72,6 +72,16 @@ public class PanacheMandantRegister implements MandantRegister, MandantAbbauRegi
 
     @Override
     @Transactional
+    public List<ManifestMandant> fuerManifestplanung() {
+        return MandantEintrag.<MandantEintrag>list("aktiv = true or (deaktiviertAm is not null "
+                        + "and vollexportBestaetigt is not null and abbauAbgeschlossen = false) order by code").stream()
+                .map(e -> new ManifestMandant(ausEintrag(e),
+                        Optional.ofNullable(e.deaktiviertAm).map(OffsetDateTime::toInstant)))
+                .toList();
+    }
+
+    @Override
+    @Transactional
     public Optional<Mandant> inProvisionierung(MandantCode code) {
         MandantEintrag eintrag = MandantEintrag.findById(code.wert());
         if (eintrag == null || !inProvisionierung(eintrag)) {

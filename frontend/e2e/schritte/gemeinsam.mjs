@@ -3,6 +3,10 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import axe from 'axe-core';
 import { archivAttrappe } from '../hilfen/archiv-attrappe.mjs';
+import {
+  kiTextDarstellungBeobachten,
+  kiTextDarstellungPruefen,
+} from '../hilfen/ki-text-darstellung.mjs';
 
 const basisUrl = process.env.ARCHIV_URL ?? 'http://localhost:8080';
 const browser = new Map();
@@ -45,6 +49,14 @@ Before(async function ({ pickle }) {
   // Eingangskorb und Zähler (Aufgabe 3.6): Das Archiv, das die PWA ausliefert, hat keine Datenbank; ohne Attrappe
   // lehnte es das Token der Keycloak-Attrappe ab, und die PWA beendete nach dem Anmelden die Sitzung.
   await archivAttrappe(this);
+});
+
+When('ich die Textdarstellung beobachte', async function () {
+  await kiTextDarstellungBeobachten(this);
+});
+
+Then('bleibt die Darstellung auf Text beschränkt', async function () {
+  await kiTextDarstellungPruefen(this, this.kiTextZiel);
 });
 
 After(async function () {

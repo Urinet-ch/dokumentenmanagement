@@ -146,12 +146,22 @@ java -jar quarkus-run.jar mandant wissen <code> [ein|aus]
 
 ### Admin-Kommandos auf der VPS
 Nie per `docker exec` im laufenden API- oder Keycloak-Container: Eine zweite JVM sprengt dessen `mem_limit`
-(Keycloak wurde so zweimal beendet, Erkenntnis 12.11.2026). Admin-Kommandos laufen in einem Wegwerf-Container mit den
-Einstellungen der API (Image, Secrets, `JAVA_OPTS_APPEND`, `mem_limit`), ohne abhängige Dienste zu starten und ohne
-Anmeldung bei Traefik (`traefik.enable=false`):
+(Keycloak wurde so zweimal beendet, Erkenntnis 12.11.2026). Datenbankmigrationen laufen im kurzlebigen Dienst
+`migration`; der Dienst verwendet dasselbe Image wie API und Worker und wird beim Compose-Start vor ihnen ausgeführt.
+Der API-Dienst startet erst nach erfolgreichem Abschluss. Für eine separate Migration:
 ```bash
 sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
-  run --rm --no-deps -T -l traefik.enable=false api \
+  run --rm --no-deps -T -l traefik.enable=false migration \
+  sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar datenbank migrieren'
+```
+Weitere Admin-Kommandos mit Eigentümerzugriff laufen ebenfalls kurzlebig im Dienst `migration`; andere Kommandos ohne
+Eigentümerzugriff können den Dienst `api` verwenden. Beide laufen ohne abhängige Dienste und ohne Anmeldung bei Traefik:
+Der Dienst `migration` erreicht auch den Objektspeicher und verwendet dieselbe Ablagestufe wie die API.
+Der Datenbankdienst muss bereit sein. Bei einem separaten Eigentümerkommando die API zuvor im Wartungsfenster anhalten
+und nach erfolgreichem Exit-Code die Migration-/Readiness-Prüfung erneut abwarten.
+```bash
+sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
+  run --rm --no-deps -T -l traefik.enable=false migration \
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar <kommando>'
 ```
 - `<kommando>` z. B. `mandant anlegen urinet --name "UriNet Aschwanden"` oder
@@ -167,8 +177,8 @@ sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/com
   `vergleichen` und `einspielen` die Datei nur lesend einbinden, z. B. `run … -v "$PWD/konfiguration.json:/arbeit/konfiguration.json:ro" …`
   und `/arbeit/konfiguration.json` als `<datei>` angeben. Gelesen wird höchstens 1 MiB; ein Export in eine Datei
   überschreibt nie und legt sie mit Rechten 600 an.
-- Der Wegwerf-Container belegt für einige Sekunden ein zweites `mem_limit` der API; nicht während einer Messung des
-  Speicherbudgets (Aufgabe 1.10) starten.
+- Der Wegwerf-Container belegt für einige Sekunden Ressourcen zusätzlich zu den laufenden Diensten; nicht während einer
+  Messung des Speicherbudgets (Aufgabe 1.10) starten.
 - Keycloak-Vorlagen mit `kcadm.sh` (Passkey-Realm 24.3, Verwaltungsclient und SMTP 19.3) laufen im selben Muster, aber mit dem
   Dienst `kc` und `--entrypoint bash` (kopierbare Aufrufe, `jq` und die Anmeldung ohne Passwort im Terminal:
   `deploy/infomaniak/keycloak/README.md`, «Passkey-Realm nachrüsten»).
@@ -187,8 +197,8 @@ java -jar quarkus-run.jar embedding nachberechnen <code> [--nur-fehlende]
 
 ## API-Token für Skripte (Generator-Client, Drive-Import)
 Ein API-Token `ua_<id>_<geheimnis>` gilt für genau einen Mandanten und einen Scope (`generator` oder `import`) und
-erreicht nur die Endpunkte dieses Scopes (Req 2.5). Das Archiv speichert nur den Argon2id-Hash; das Token wird nur beim
-Anlegen ein einziges Mal angezeigt. Anlegen, Auflisten und Widerrufen darf nur der `inhaber` (A14, Req 2.20): in der
+erreicht nur die Endpunkte dieses Scopes (Req 2.5). Das Archiv speichert nur einen geschützten Hash; das Token wird nur
+beim Anlegen ein einziges Mal angezeigt. Anlegen, Auflisten und Widerrufen darf nur der `inhaber` (A14, Req 2.20): in der
 Verwaltung (`/api/v1/api-tokens`) oder per Kommando (auf der VPS im Wegwerf-Container wie `mandant anlegen`, siehe
 «Admin-Kommandos auf der VPS»; stdout in eine neue Datei mit Rechten 600 umleiten und erst bei Erfolg an ihren Platz
 schieben, damit ein Fehlschlag kein gültiges Token überschreibt):

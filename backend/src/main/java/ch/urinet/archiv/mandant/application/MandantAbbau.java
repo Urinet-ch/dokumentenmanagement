@@ -193,11 +193,13 @@ public class MandantAbbau {
      * Dokumente ohne Kopie weg.
      */
     private void exportAktuellPruefen(MandantCode code, MandantVollexportRepository.Vollexport export) {
+        Instant exportzeit = export.exportzeit().orElseThrow(
+                () -> fehler("Startzeit des Vollexports fehlt; neuen Vollexport erstellen"));
         MandantVollexportRepository.Bestand bestand = kontext.mit(code, () -> exporte.bestand());
         if (export.anzahl().isEmpty() || export.anzahl().get() != bestand.dokumente()) {
             throw fehler("Vollexport veraltet: Dokumentanzahl weicht vom Ist-Stand ab, neuen Vollexport erstellen");
         }
-        if (bestand.letzteAenderung().filter(z -> z.isAfter(export.erstellt())).isPresent()) {
+        if (bestand.letzteAenderung().filter(z -> z.isAfter(exportzeit)).isPresent()) {
             throw fehler("Vollexport veraltet: Dokumente wurden danach geändert, neuen Vollexport erstellen");
         }
         boolean zipDa = export.schluessel().isPresent() && export.versionId().isPresent()
@@ -206,6 +208,12 @@ public class MandantAbbau {
                 export.groesse().get());
         if (!zipDa) {
             throw fehler("Vollexport-ZIP fehlt in der Ablage (abgelaufen?), neuen Vollexport erstellen");
+        }
+        boolean protokolleManifestiert = kontext.mit(code,
+                () -> exporte.protokollzeilenManifestiertBis(exportzeit));
+        if (!protokolleManifestiert) {
+            throw fehler("Protokollstand noch nicht vollständig manifestiert; nach dem nächsten Manifest einen neuen "
+                    + "Vollexport erstellen");
         }
     }
 

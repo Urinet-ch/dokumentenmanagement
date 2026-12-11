@@ -161,6 +161,28 @@ class MandantAbbauTest {
     }
 
     @Test
+    void dokumentaenderungWaerendDesExportlaufsMachtDenExportVeraltet() {
+        Testaufbau t = new Testaufbau(START);
+        t.letzteAenderung = Optional.of(START.plusSeconds(1));
+        t.fertigAm = START.plusSeconds(2);
+
+        assertThatThrownBy(() -> t.abbau().ausfuehren(CODE, EXPORT_ID, false, false, null))
+                .isInstanceOf(MandantFehler.class).hasMessageContaining("geändert");
+    }
+
+    @Test
+    void nichtManifestierteProtokollzeilenBlockierenDeaktivierung() {
+        Testaufbau t = new Testaufbau(START);
+        t.protokollzeilenManifestiert = false;
+
+        assertThatThrownBy(() -> t.abbau().ausfuehren(CODE, EXPORT_ID, true, false, ANLASS))
+                .isInstanceOf(MandantFehler.class).hasMessageContaining("nach dem nächsten Manifest");
+        assertThat(t.register.status.mandant().aktiv()).isTrue();
+        assertThat(t.ablageAufrufe.get()).isZero();
+        assertThat(t.datenbank.schemaEntfernt).isFalse();
+    }
+
+    @Test
     void fehlendesZipBlockiertDeaktivierungAuchImTrockenlauf() {
         Testaufbau t = new Testaufbau(START);
         t.zipVorhanden = false;
@@ -329,7 +351,9 @@ class MandantAbbauTest {
         boolean namenssicherungFehlt;
         int anzahl = 3;
         int bestandAnzahl = 3;
+        boolean protokollzeilenManifestiert = true;
         Optional<Instant> letzteAenderung = Optional.of(START.minusSeconds(60));
+        Instant fertigAm = START;
         boolean zipVorhanden = true;
         final Clock uhr;
 
@@ -356,7 +380,8 @@ class MandantAbbauTest {
                 @Override
                 public Optional<Vollexport> laden(UUID id) {
                     return Optional.of(new Vollexport(id, exportStatus, Optional.of("exporte/x.zip"), Optional.of("v1"),
-                            Optional.of("abc"), Optional.of(1L), Optional.of(anzahl), START, Optional.of(START)));
+                            Optional.of("abc"), Optional.of(1L), Optional.of(anzahl), START, Optional.of(START),
+                            Optional.of(fertigAm), Optional.empty()));
                 }
 
                 @Override
@@ -365,7 +390,12 @@ class MandantAbbauTest {
                 }
 
                 @Override
-                public boolean fertig(UUID id, AbgelegteDatei zip, int anzahlDokumente) {
+                public boolean protokollzeilenManifestiertBis(Instant bis) {
+                    return protokollzeilenManifestiert;
+                }
+
+                @Override
+                public boolean fertig(UUID id, Instant exportzeit, AbgelegteDatei zip, int anzahlDokumente) {
                     throw new UnsupportedOperationException();
                 }
 
@@ -514,6 +544,11 @@ class MandantAbbauTest {
 
         @Override
         public void gemeinsamesSchemaBerechtigen() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void migrationenPruefen(String schema) {
             throw new UnsupportedOperationException();
         }
     }

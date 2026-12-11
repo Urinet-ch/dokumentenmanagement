@@ -121,18 +121,20 @@ public class JdbcQuellenRegister implements QuellenRegister {
 
     @Override
     public Optional<Quelle> aendern(String code, int version, QuellenStatus status, String bemerkung,
-                                    String konfiguration) {
+                                    String konfiguration, boolean geheimnisLoeschen) {
         String sql = "update " + schema() + ".quelle set status = coalesce(?, status), "
                 + "bemerkung = case when ?::text is null then bemerkung else nullif(?, '') end, "
-                + "konfiguration = coalesce(?::jsonb, konfiguration), version = version + 1, "
+                + "konfiguration = coalesce(?::jsonb, konfiguration), "
+                + "geheimnis = case when ? then null else geheimnis end, version = version + 1, "
                 + "geaendert = clock_timestamp() where code = ? and version = ?";
         try (Connection verbindung = verbindung(); PreparedStatement befehl = verbindung.prepareStatement(sql)) {
             befehl.setString(1, status == null ? null : status.name());
             befehl.setString(2, bemerkung);
             befehl.setString(3, bemerkung);
             befehl.setString(4, konfiguration);
-            befehl.setString(5, code);
-            befehl.setInt(6, version);
+            befehl.setBoolean(5, geheimnisLoeschen);
+            befehl.setString(6, code);
+            befehl.setInt(7, version);
             if (befehl.executeUpdate() != 1) {
                 return Optional.empty();
             }
@@ -162,6 +164,12 @@ public class JdbcQuellenRegister implements QuellenRegister {
         } catch (SQLException e) {
             throw fehler("Geheimnis nicht geladen", e);
         }
+    }
+
+    @Override
+    public void geheimnisLoeschen(String code) {
+        ausfuehren("update " + schema() + ".quelle set geheimnis = null, version = version + 1, "
+                + "geaendert = clock_timestamp() where code = ?", List.of(code));
     }
 
     @Override
@@ -254,7 +262,8 @@ public class JdbcQuellenRegister implements QuellenRegister {
 
     @Override
     public Optional<List<QuellLauf>> sichtbareLaeufe(String code, Sichtregel sicht, int hoechstens) {
-        SichtregelSql.Ausdruck filter = SichtregelSql.dokument(sicht, "d");
+        String schema = schema();
+        SichtregelSql.Ausdruck filter = SichtregelSql.dokument(sicht, "d", schema);
         List<Object> werte = new ArrayList<>();
         StringBuilder bedingung = new StringBuilder();
         Matcher name = BENANNT.matcher(filter.bedingung());
@@ -265,7 +274,6 @@ public class JdbcQuellenRegister implements QuellenRegister {
         name.appendTail(bedingung);
         werte.add(0, code);
         werte.add(hoechstens);
-        String schema = schema();
         String sql = laufAbfrage(schema) + " " + """
                 where q.code = ?
                   and exists (select 1 from %1$s.quelle_lauf l where l.quelle_id = q.id)
@@ -330,7 +338,8 @@ public class JdbcQuellenRegister implements QuellenRegister {
     public Set<String> vorhandenePruefsummen(Collection<String> sha256, Optional<Sichtregel> sicht,
                                               boolean stapelEinsehbar) {
         // dasselbe Prädikat wie Suche und Listen (SichtregelSql), benannte Parameter als Platzhalter der Reihe nach
-        SichtregelSql.Ausdruck filter = sicht.map(r -> SichtregelSql.dokument(r, "d"))
+        String schema = schema();
+        SichtregelSql.Ausdruck filter = sicht.map(r -> SichtregelSql.dokument(r, "d", schema))
                 .orElseGet(() -> new SichtregelSql.Ausdruck("1 = 1", Map.of()));
         List<Object> werte = new ArrayList<>();
         Matcher name = BENANNT.matcher(filter.bedingung());
@@ -340,7 +349,6 @@ public class JdbcQuellenRegister implements QuellenRegister {
             name.appendReplacement(bedingung, "?");
         }
         name.appendTail(bedingung);
-        String schema = schema();
         String sql = "select distinct f.sha256 from " + schema + ".dokument_datei f join " + schema
                 + ".dokument d on d.id = f.dokument_id where f.rolle = 'ORIGINAL' and f.status <> 'VERWORFEN' "
                 + "and d.status <> 'VERWORFEN' and f.sha256 = any (?) and " + bedingung;

@@ -3374,6 +3374,11 @@ components:
       - STEUER_MARKIERUNG_AENDERN
       - STEUER_MARKIERUNG_BESTAETIGEN
       - STEUER_MARKIERUNG_ABLEHNEN
+      - SCHLUESSEL_ANLEGEN
+      - SCHLUESSEL_AENDERN
+      - SCHLUESSEL_WIDERRUF
+      - SCHLUESSEL_ROTATION
+      - SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis
         zur Zeit des Eintrags (Req 10.10)
@@ -5116,11 +5121,6 @@ components:
           type: string
         jahresSumme:
           type: string
-    ZugangOptionen:
-      type: object
-      properties:
-        passkeys:
-          type: boolean
   securitySchemes:
     SecurityScheme:
       type: openIdConnect
@@ -5881,7 +5881,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ZugangOptionen"
+              type: object
         required: true
       responses:
         "204":
@@ -6659,6 +6659,13 @@ paths:
         "413":
           description: "Anfrage über archiv.upload.max-anfrage oder alle Dateien abgelehnt,\
             \ erste über 50 MB"
+        "429":
+          description: Upload-Kontingent überschritten
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
+          content:
+            application/problem+json: {}
         "409":
           description: "STATUS_KONFLIKT: Quelllauf beendet oder Trockenlauf; QUELLE_LAEUFT:\
             \ Quelle im Trockenlauf; nichts wurde angelegt"
@@ -10117,12 +10124,12 @@ paths:
           content:
             application/json:
               schema: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: Mappe nicht gefunden oder nicht sichtbar
+          description: Mappe nicht gefunden
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       security:
       - SecurityScheme:
         - inhaber
@@ -10575,12 +10582,12 @@ paths:
           content:
             application/json:
               schema: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: Mappe nicht gefunden oder nicht sichtbar
+          description: Mappe nicht gefunden
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       security:
       - SecurityScheme:
         - inhaber
@@ -10609,12 +10616,12 @@ paths:
           description: "PDF-Datei, nicht zwischenspeichern"
           content:
             application/pdf: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: "Mappe nicht gefunden, nicht sichtbar oder abgelaufen"
+          description: Mappe nicht gefunden oder abgelaufen
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       security:
       - SecurityScheme:
         - inhaber
@@ -11354,8 +11361,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
         - geschaeftsstelle
   /api/v1/wissensseiten:
     get:

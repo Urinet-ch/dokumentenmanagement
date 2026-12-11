@@ -113,11 +113,13 @@ Funktionalität: Chat in der PWA
     Angenommen Keycloak kennt mich als «inhaber» im Mandanten «urinet»
     Wenn ich die Seite «/chat» öffne
     Und ich mich anmelde
-    Und ich die Frage «![Bild](https://example.invalid/bild) [Link](https://example.invalid/ziel)» sende
+    Und ich die Textdarstellung beobachte
+    Und ich die Frage «Wie wird die Antwort angezeigt?» sende
     Dann sehe ich die Antwort:
       """
-      Antwort auf «![Bild](https://example.invalid/bild) [Link](https://example.invalid/ziel)».
+      ![Abbildung](https://example.invalid/bild.png) [Weitere Informationen](https://example.invalid/ziel)
       """
+    Und bleibt die Darstellung auf Text beschränkt
 
   @req-5.5
   Szenario: Mehr als 100 Fragen in der Stunde

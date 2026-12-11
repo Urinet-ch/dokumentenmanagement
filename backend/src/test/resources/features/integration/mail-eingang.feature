@@ -64,6 +64,15 @@ Funktionalität: E-Mail-Eingang
     Dann hat das Archiv im Mandanten «urinet» zur Mail genau ein Dokument angelegt
     Und das Dokument der Mail ist das Foto «IMG_0042.jpg» als «image/jpeg», nicht Korrespondenz
 
+  @req-1.2 @req-1.4
+  Szenario: Ein bestätigter und zugelassener Absender wird erfasst
+    Angenommen für «urinet» ist «sender@example.invalid» zusätzlich zugelassen
+    Und im Postfach liegt eine Mail von «sender@example.invalid» mit dem Betreff «Synthetische Nachricht» und einem PDF «synthetisch.pdf»
+    Wenn der Mail-Eingang das Postfach von «urinet» abruft
+    Dann hat das Archiv im Mandanten «urinet» zur Mail genau ein Dokument angelegt
+    Und «mail_eingang» von «urinet» führt die Mail als «ERFASST» mit diesem Dokument
+    Und «mail_eingang» von «urinet» speichert den Herkunftsnachweis «BESTAETIGT» mit authserv-id «mail-auth» und DMARC «PASS»
+
   @req-1.3 @req-1.6
   Szenario: Eine Mail ohne unterstützten Anhang wird Korrespondenz mit .eml und PDF/A aus dem Text im Eingangskorb
     Angenommen die Verarbeitung ist bereit
@@ -97,6 +106,39 @@ Funktionalität: E-Mail-Eingang
     Dann liegt die Mail im Ordner «Quarantaene» und der Posteingang ist leer
     Und hat das Archiv im Mandanten «urinet» zur Mail kein Dokument angelegt
     Und «mail_eingang» von «urinet» führt die Mail als «QUARANTAENE» ohne Dokument
+    Und «mail_eingang» von «urinet» speichert den Herkunftsnachweis «BESTAETIGT» mit authserv-id «mail-auth» und DMARC «PASS»
+    Und im Mandanten «vhf-gsk» ist zur Mail nichts entstanden
+
+  @req-1.4
+  Szenario: Eine Mail ohne bestätigte Absenderprüfung kommt in die Quarantäne
+    Angenommen für «urinet» ist «sender@example.invalid» zusätzlich zugelassen
+    Und im Postfach liegt eine Mail von «sender@example.invalid» ohne bestätigte Absenderprüfung
+    Wenn der Mail-Eingang das Postfach von «urinet» abruft
+    Dann liegt die Mail im Ordner «Quarantaene» und der Posteingang ist leer
+    Und hat das Archiv im Mandanten «urinet» zur Mail kein Dokument angelegt
+    Und «mail_eingang» von «urinet» führt die Mail als «QUARANTAENE» ohne Dokument
+    Und «mail_eingang» von «urinet» speichert den Herkunftsnachweis «ERGEBNIS_FEHLT» ohne authserv-id und DMARC «FEHLT»
+    Und im Mandanten «vhf-gsk» ist zur Mail nichts entstanden
+
+  @req-1.4
+  Szenario: Ein negatives Prüfergebnis des konfigurierten Servers führt zur Quarantäne
+    Angenommen für «urinet» ist «sender@example.invalid» zusätzlich zugelassen
+    Und im Postfach liegt eine Mail von «sender@example.invalid» mit negativem Prüfergebnis
+    Wenn der Mail-Eingang das Postfach von «urinet» abruft
+    Dann liegt die Mail im Ordner «Quarantaene» und der Posteingang ist leer
+    Und hat das Archiv im Mandanten «urinet» zur Mail kein Dokument angelegt
+    Und «mail_eingang» von «urinet» führt die Mail als «QUARANTAENE» ohne Dokument
+    Und «mail_eingang» von «urinet» speichert den Herkunftsnachweis «DMARC_NICHT_PASS» mit authserv-id «mail-auth» und DMARC «FAIL»
+
+  @req-1.4
+  Szenario: Ein positives Ergebnis in einem tieferen Kopf wird nicht verwendet
+    Angenommen für «urinet» ist «sender@example.invalid» zusätzlich zugelassen
+    Und im Postfach liegt eine Mail von «sender@example.invalid» mit Prüfergebnissen in mehreren Köpfen
+    Wenn der Mail-Eingang das Postfach von «urinet» abruft
+    Dann liegt die Mail im Ordner «Quarantaene» und der Posteingang ist leer
+    Und hat das Archiv im Mandanten «urinet» zur Mail kein Dokument angelegt
+    Und «mail_eingang» von «urinet» führt die Mail als «QUARANTAENE» ohne Dokument
+    Und «mail_eingang» von «urinet» speichert den Herkunftsnachweis «DMARC_FEHLT» mit authserv-id «mail-auth» und DMARC «FEHLT»
 
   @req-1.4 @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Kopfwerte mit Steuerzeichen oder überlanger Message-ID kommen bereinigt in die Quarantäne
@@ -109,11 +151,13 @@ Funktionalität: E-Mail-Eingang
   Szenario: Ist der Absender später zugelassen, erfasst das Archiv die Mail aus der Quarantäne, wenn sie wieder im Posteingang liegt
     Angenommen im Postfach liegt eine Mail von «spaet@example.invalid» mit dem Betreff «Vergessen» und einem PDF «beleg.pdf»
     Und der Mail-Eingang hat das Postfach von «urinet» abgerufen
+    Und «mail_eingang» von «urinet» speichert den Herkunftsnachweis «BESTAETIGT» mit authserv-id «mail-auth» und DMARC «PASS»
     Und für «urinet» ist «spaet@example.invalid» zusätzlich zugelassen
     Und die Mail liegt wieder im Posteingang
     Wenn der Mail-Eingang das Postfach von «urinet» abruft
     Dann hat das Archiv im Mandanten «urinet» zur Mail genau ein Dokument angelegt
     Und «mail_eingang» von «urinet» führt die Mail als «ERFASST» mit diesem Dokument
+    Und «mail_eingang» von «urinet» speichert den Herkunftsnachweis «BESTAETIGT» mit authserv-id «mail-auth» und DMARC «PASS»
     Und liegt die Mail im Ordner «Archiviert» und der Posteingang ist leer
 
   @req-1.5 @infra-scan-eingang-ssh-rsa

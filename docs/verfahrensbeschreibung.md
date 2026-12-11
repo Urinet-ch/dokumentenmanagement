@@ -1,8 +1,17 @@
 # Verfahrensbeschreibung «Erfassen und Archivieren»
 
-> **Freigegeben durch Fabian am 03.12.2026** (Fassung vom 02.12.2026). Gegenlesen durch den Treuhänder und
-> Ablage als PDF/A stehen aus. Gültig ab: 03.12.2026.
-> Die beschriebenen Betriebsabläufe sind teilweise noch nicht eingerichtet oder nachgewiesen.
+> **Stand 10.12.2026; diese aktualisierte Fassung ist durch Fabian zu prüfen und freizugeben.**
+> Die [freigegebene Fassung vom 03.12.2026](https://github.com/Urinet-ch/dokumentenmanagement/blob/aa9fc2046b6d8dd74a643fd6d77aee7a9e0fab1d/docs/verfahrensbeschreibung.md)
+> bleibt bis zur neuen Freigabe massgeblich. Gegenlesen durch den Treuhänder und Ablage der
+> freigegebenen Fassung als PDF/A stehen aus.
+
+## Vor der Freigabe durch Fabian zu entscheiden oder zu ergänzen
+
+- Treuhänder-Gegenlesen, Freigabe und Ablage der Fassung mit «gültig ab» als PDF/A.
+- Notfallkontakt, zuständige Rolle und Ort der versiegelten Unterlagen festlegen; Details nur im geschützten
+  Notfallprozess festhalten.
+- Scannerprofile und Übertragungsweg einrichten; produktive Sicherung und Wiederherstellung datiert belegen.
+  Implementierter Code belegt keine Einrichtung oder Aktivierung.
 
 ## Eingang und Prüfung
 
@@ -12,12 +21,13 @@ Seite, ist lesbar und hat mindestens 300 dpi. Bei aktiver Scanqualitätsprüfung
 markiert; die Bestätigung bleibt möglich. Die prüfende Person beurteilt die markierten Seiten und scannt
 bei Bedarf erneut. Papieroriginale werden aufbewahrt und nicht vernichtet; das Archiv enthält eine Kopie.
 
-Der vorgesehene Scan-Eingang übernimmt abgeschlossene Übertragungen per SFTP. Das Profil «Stapel» trennt
-an QR-Trennblättern; «Einzeln» und «Glas» ergeben je ein Dokument. Deckblätter geben Ordnerhinweise,
-Art-Codes schlagen Arten vor. Trenn-, Deck- und Leerseiten bleiben im unveränderten Stapel-Original;
-knapp als leer eingestufte Seiten werden gemeldet. Das Stapelprotokoll weist die Seiten und ihre Zuordnung
-aus; bei ungültiger Seitenbilanz oder einem Dokument ohne Inhaltsseite wird der Stapel angehalten.
-Einzelheiten und Umsetzungsstand: [Scan-Eingang](verfahren/scan-eingang.md).
+Nach Einrichtung nimmt der SFTP-Eingang abgeschlossene Übertragungen an. Die Anwendung unterstützt drei
+Scanprofile: «Stapel» trennt an QR-Trennblättern; «Einzeln» und «Glas» erfassen je ein Dokument.
+Deckblätter liefern Ordnerhinweise, Art-Codes Vorschläge. Trenn-, Deck- und Leerseiten bleiben im
+Stapel-Original; knapp leere Seiten werden gemeldet. Ungültige Seitenbilanz oder ein Dokument ohne
+Inhaltsseite halten den Stapel an. Die Stapelansicht zeigt Protokoll und Seitenvorschau. Scanner-Einrichtung
+und produktiver Übertragungsweg sind separat nachzuweisen; ihre Aktivierung wird hier nicht behauptet.
+Einzelheiten: [Scan-Eingang](verfahren/scan-eingang.md).
 
 Beim Empfang werden SHA-256 und Zeitpunkt festgehalten. Der Worker erzeugt Volltext und PDF/A; Vorschläge
 für Metadaten und fachliche Dubletten sind keine Entscheide. Eine berechtigte Person prüft im Eingangskorb
@@ -52,10 +62,14 @@ bestätigten pflichtigen oder gesperrten Dokumenten, gegebenenfalls bis zum spä
 bei unbefristeter Aufbewahrung solange das Dokument besteht. Dokumentversionen bleiben solange wie das
 Dokument. Einträge werden in dieser Spec weder gelöscht noch pseudonymisiert (Spec 01, Req 10.9).
 
-Das tägliche Manifest enthält Prüfsummen, ist verkettet, signiert, zeitgestempelt und gesperrt. Der
-monatliche Prüflauf vergleicht Dateien, Datenbank und Manifest und meldet Abweichungen. Die GOVERNANCE-Sperre
-der Dokumente schützt vor Versehen, nicht vor Eingriffen mit entsprechend berechtigtem Schlüssel; Manifeste
-sind produktiv im Modus COMPLIANCE gesperrt. Prüfsummen und Prüflauf können Abweichungen sichtbar machen.
+Das Archiv erstellt täglich Manifeste mit Prüfsummen, Verkettung, Signatur und Zeitstempel. Der monatliche
+Prüflauf vergleicht Dateien, Datenbank und Manifest und meldet Abweichungen. Die GOVERNANCE-Sperre schützt
+vor Versehen, nicht vor Eingriffen mit entsprechend berechtigtem Schlüssel; produktive Manifeste sind im
+Modus COMPLIANCE gesperrt. Einrichtung und Betrieb dieser Kontrollen sind datiert nachzuweisen.
+
+Beim Mandantenabbau wird zuerst ein Manifest erstellt, danach der Vollexport und erst anschliessend die
+Deaktivierung ausgelöst. Sind bis zum Exportzeitpunkt Protokollzeilen noch keinem Manifest zugeordnet, wird
+die Deaktivierung abgelehnt; nach dem nächsten Manifest ist ein neuer Vollexport erforderlich.
 
 ## Ausnahmen und Notfall
 
@@ -64,14 +78,16 @@ Eingangskorb angezeigt. Ist PDF/A nicht möglich, entscheidet der Inhaber über 
 oder Verwerfen. Bei Archivierungsfehler bleiben bestätigte Metadaten erhalten; die Archivierung kann
 wiederholt werden.
 
-Bei Ausfall oder Abweichung meldet der Treuhänder den Vorfall an `<Kontakt/Kontaktweg; Fabian festlegen>`;
-`<beauftragte Rolle; Fabian festlegen>` prüft die Sicherung und stellt sie zunächst in einer getrennten
-Umgebung wieder her. Nur durch ein gültiges Manifest belegte Sicherungen verwenden, Objektbestand und
-Sperren anhand des Inventars prüfen und nach erfolgreichem Prüflauf zur Freigabe vorlegen. Die versiegelten
-Notfallunterlagen liegen ausserhalb des Systems unter `<Ablageort; Fabian festlegen>`; sie enthalten die
-Zugänge, nicht diese Beschreibung. Die tägliche verschlüsselte Zweitkopie und die monatliche Restore-Probe
-sind vorgesehen; Betriebs- und Wiederherstellungsnachweise stehen noch aus
-([Wiederherstellung](wiederherstellung.md), [Notfallunterlagen](notfall/notfallunterlagen.md)).
+Bei Ausfall oder Abweichung meldet der Treuhänder den Vorfall über den noch festzulegenden Kontaktweg an
+die zuständige Rolle. Diese prüft die Sicherung und stellt sie zunächst in einer getrennten Umgebung
+wieder her. Es dürfen nur durch ein gültiges Manifest belegte Sicherungen verwendet werden; Objektbestand
+und Sperren sind anhand des Inventars zu prüfen und nach erfolgreichem Prüflauf zur Freigabe vorzulegen.
+Die versiegelten Notfallunterlagen liegen ausserhalb des Systems und enthalten die Zugänge, nicht diese
+Beschreibung. Der Sicherungs- und Wiederherstellungsablauf ist in der
+[Wiederherstellungsanleitung](wiederherstellung.md) beschrieben. Vorgesehen sind eine tägliche
+verschlüsselte Zweitkopie und eine monatliche Restore-Probe. Die produktive Sicherung und die Restore-Probe
+sind durch Betriebsnachweise zu belegen; diese liegen noch nicht vor
+([Notfallunterlagen](notfall/notfallunterlagen.md)).
 
 Jede freigegebene Fassung wird mit «gültig ab» als PDF/A im Archiv abgelegt
 ([Spec 01, Req 16.6](../.kiro/specs/01-archiv-kern/requirements.md)).
