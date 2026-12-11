@@ -202,9 +202,11 @@ services:
       traefik.http.middlewares.archiv-drossel.ratelimit.average: "10"
       traefik.http.middlewares.archiv-drossel.ratelimit.period: 1s
       traefik.http.middlewares.archiv-drossel.ratelimit.burst: "50"
-      # Gesamtes API-Kontingent je Host und Traefik-Instanz, unabhängig von der Quell-IP:
-      # acht parallele Anfragen begrenzen den Speicherbedarf und lassen mehrere gleichzeitige Clients zu.
-      traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.amount: "8"
+      # Je Verbindungsadresse: pro Client bis zu vier Statusabfragen, ein Mehrdatei-Upload, ein Handy-Upload
+      # und ein Chat-Stream. 24 Plätze decken drei solche Kombinationen plus drei weitere Anfragen ab.
+      # Tiefe 0 nutzt den direkten Peer; bei einem vorgeschalteten Proxy muss die Adressstrategie geprüft werden.
+      traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.amount: "24"
+      traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.ipstrategy.depth: "0"
       traefik.http.middlewares.archiv-drossel-health.ratelimit.average: "2"
       traefik.http.middlewares.archiv-drossel-health.ratelimit.period: 1s
       traefik.http.middlewares.archiv-drossel-health.ratelimit.burst: "10"

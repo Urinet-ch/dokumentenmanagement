@@ -129,7 +129,10 @@ def _option_name(middleware_type, option):
             "period": "period",
             "burst": "burst",
         },
-        "inflightreq": {"amount": "amount"},
+        "inflightreq": {
+            "amount": "amount",
+            "sourcecriterion.ipstrategy.depth": "sourceCriterion",
+        },
     }
     try:
         section = {
@@ -158,7 +161,7 @@ def _typed_value(middleware_type, option, value):
         return value.lower() == "true"
     if middleware_type == "ratelimit" and option in {"average", "burst"}:
         return int(value)
-    if middleware_type == "inflightreq" and option == "amount":
+    if middleware_type == "inflightreq" and option in {"amount", "sourcecriterion.ipstrategy.depth"}:
         return int(value)
     return value
 
@@ -216,9 +219,10 @@ def derive_file_configuration(compose, stub_urls):
                 raise RauchtestFehler(f"Ungültige Middleware-Option: {path}.")
             middleware_type, option = teile
             section, key = _option_name(middleware_type, option)
-            config.setdefault(section, {})[key] = _typed_value(
-                middleware_type, option, value
-            )
+            wert = _typed_value(middleware_type, option, value)
+            if middleware_type == "inflightreq" and option == "sourcecriterion.ipstrategy.depth":
+                wert = {"ipStrategy": {"depth": wert}}
+            config.setdefault(section, {})[key] = wert
         if "headers" in config:
             # HTTP-only smoke test: production enables HSTS on HTTPS routers.
             config["headers"]["forceSTSHeader"] = True
