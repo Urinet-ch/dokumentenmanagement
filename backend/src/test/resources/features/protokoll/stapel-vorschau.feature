@@ -21,7 +21,7 @@ Funktionalität: Protokollierte Stapelvorschau
     Und der Stand der Stapel-Zugriffsprotokolle von «urinet» ist gemerkt
     Wenn «inhaber-urinet» die Vorschau des eigenen Stapels ohne Proxy-Header abruft
     Dann antwortet die Vorschau mit HTTP 200 und Inhaltstyp «image/png»
-    Und ist die Quell-IP der Seitenvorschau nicht vorhanden
+    Und ist die Verbindungsadresse als Quell-IP der Seitenvorschau protokolliert
 
   @req-10.2
   Szenario: SR-B3-01: Seitenvorschau ohne Dokumentverweis

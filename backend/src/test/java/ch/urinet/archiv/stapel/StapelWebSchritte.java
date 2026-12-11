@@ -172,7 +172,7 @@ public class StapelWebSchritte {
     @Wenn("«{word}» die Vorschau des eigenen Stapels ohne Proxy-Header abruft")
     public void eigeneVorschauOhneProxyHeaderAbrufen(String benutzer) {
         vorschauKontextSetzen(benutzer);
-        antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+        antwort = given().baseUri("http://127.0.0.1").auth().oauth2(Testanmeldung.token(benutzer))
                 .when().get("/api/v1/stapel/" + vorschauStapel + "/seiten/1/vorschau");
     }
 
@@ -247,9 +247,9 @@ public class StapelWebSchritte {
         assertThat(antwort.header("Cache-Control")).contains("no-store");
     }
 
-    @Dann("ist die Quell-IP der Seitenvorschau nicht vorhanden")
-    public void vorschauOhneQuellIpProtokolliert() throws SQLException {
-        seitenvorschauEintraegePruefen(1, vorschauBenutzer, vorschauDokument, null);
+    @Dann("ist die Verbindungsadresse als Quell-IP der Seitenvorschau protokolliert")
+    public void vorschauMitVerbindungsadresseProtokolliert() throws SQLException {
+        seitenvorschauEintraegePruefen(1, vorschauBenutzer, vorschauDokument, "127.0.0.1");
     }
 
     @Dann("ist eine Seitenvorschau ohne Dokumentverweis protokolliert")
@@ -265,7 +265,7 @@ public class StapelWebSchritte {
         try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
                 verbindung.prepareStatement("""
                         select benutzer, rolle, aktion, dokument_id, zeit,
-                               ip = ?::inet as ip_gleich, ip is null as ip_fehlt,
+                               ip = ?::inet as ip_gleich,
                                details->>'stapelId' as stapel_id
                         from %s.zugriff_protokoll
                         where id > ? and benutzer = ? and aktion = 'ANZEIGEN'
@@ -289,11 +289,7 @@ public class StapelWebSchritte {
                     Instant zeit = zeilen.getTimestamp("zeit").toInstant();
                     assertThat(zeit).isAfter(protokollZeitpunkt.minusSeconds(1))
                             .isBefore(Instant.now().plusSeconds(1));
-                    if (ip == null) {
-                        assertThat(zeilen.getBoolean("ip_fehlt")).isTrue();
-                    } else {
-                        assertThat(zeilen.getBoolean("ip_gleich")).isTrue();
-                    }
+                    assertThat(zeilen.getBoolean("ip_gleich")).isTrue();
                     assertThat(zeilen.getString("stapel_id")).isEqualTo(vorschauStapel.toString());
                 }
                 assertThat(zeilen.next()).isFalse();
