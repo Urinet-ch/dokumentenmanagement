@@ -245,8 +245,9 @@ Status den Folgeauftrag nicht verhindert.
 Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.1 bis 3 versioniert (Standard 0.5);
 `StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
 sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
-rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
-von 30 Sekunden je Seite. Zusätzlich begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
+rastert jede Seite bei 150 dpi in einer eigenen JVM, mit einer Frist von 30 Sekunden je Seite. Seitenanalyse und
+Vorschau teilen sich einen Prozessplatz; insgesamt läuft höchstens ein solcher Prozess gleichzeitig. Zusätzlich
+begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
 die gesamte Analyse eines Stapels einschliesslich Wartezeit auf den Analyseplatz. Bei Ablauf wird ein laufender
 Worker beendet, die Analyse mit der Meldung «Gesamtzeitgrenze der Stapelanalyse überschritten» abgebrochen und keine
 Teilergebnisliste zurückgegeben; das Original bleibt unverändert. Der Adapter gibt die Meldung als wertefreie
@@ -418,8 +419,9 @@ Umsetzung (Aufgabe 28.10):
   mit der bestehenden `Sichtbarkeit` und entfernt unzulässige Dokument-IDs auch aus den Seitenzeilen.
 - Die Vorschau kopiert das Stapel-Original temporär ins Arbeitsverzeichnis und rendert die ausgewählte Seite mit
   PDFBox in einem eigenen Prozess mit 192 MiB Heap, derselben konfigurierten PDF-Grösse, Seitenzahl und Seitenfrist wie
-  die Analyse, höchstens einem Vorschauprozess gleichzeitig, 16 Millionen Pixel und 64 MiB PNG-Ausgabe. Der Prozess
-  wird nach Fristablauf beendet; temporäre Dateien werden nach Erfolg, Fehler oder Abbruch entfernt.
+  die Analyse. Vorschau und Seitenanalyse teilen sich einen Prozessplatz; insgesamt läuft höchstens ein solcher
+  Prozess gleichzeitig. Die Vorschau begrenzt die Ausgabe auf 16 Millionen Pixel und 24 MiB PNG. Der Prozess wird
+  nach Fristablauf beendet; temporäre Dateien werden nach Erfolg, Fehler oder Abbruch entfernt.
 - A26-Aktionen sperren den Stapel und den Auftragstyp innerhalb der Transaktion und reihen genau einen
   `STAPEL_TRENNEN`-Auftrag mit der passenden Aktion ein. Die Seite zeigt `knapp_leer` im Protokoll und markiert die
   Aktion nur mit A26; die Eingangskorb-Abfrage nach angehaltenen Stapeln erfolgt nur mit A25.
