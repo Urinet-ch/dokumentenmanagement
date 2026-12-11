@@ -72,6 +72,46 @@ const karten = (welt) => {
 const eintrag = (welt, titel) =>
   karten(welt).filter({ has: welt.seite.getByRole('heading', { name: titel }) });
 
+Then(/^lässt sich die Grossansicht über das Vorschaubild öffnen und schliessen, ohne den Entwurf zu verlieren$/, async function () {
+  const karte = eintrag(this, 'Beispielbeleg');
+  const bild = karte.locator('button').filter({ has: karte.locator('[data-test=vorschau]') });
+  await bild.focus();
+  await this.seite.keyboard.press('Enter');
+  const dialog = this.seite.getByRole('dialog');
+  await dialog.waitFor();
+  assert.equal(await dialog.locator('[data-test=seitenzahl]').innerText(), 'Seite 1 von 2');
+  await dialog.locator('[data-test=naechste-seite]').click();
+  assert.equal(await dialog.locator('[data-test=seitenzahl]').innerText(), 'Seite 2 von 2');
+  await dialog.locator('[data-test=vergroessern]').click();
+  assert.equal(await dialog.locator('[data-test=grosses-bild]').evaluate((img) => img.style.width), '125%');
+  assert.ok(this.archiv.vorschauAufrufe.some((aufruf) => aufruf.seite === 2));
+  assert.deepEqual(this.archiv.dateiAufrufe[0], { id: 'd-1', variante: 'pdfa', ansicht: 'vorschau' });
+  await this.seite.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await karte.getByLabel('Titel').inputValue(), 'Geänderter Entwurf');
+  assert.equal(await bild.evaluate((element) => element === document.activeElement), true);
+});
+
+Then(/^ist die Grossansicht bei 375 und 1280 px bedienbar$/, { timeout: 120_000 }, async function () {
+  const karte = eintrag(this, 'Beispielbeleg');
+  for (const breite of [375, 1280]) {
+    await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+    await karte.locator('[data-test=grossansicht-oeffnen]').click();
+    const dialog = this.seite.getByRole('dialog');
+    await dialog.waitFor();
+    for (const schema of ['light', 'dark']) {
+      await this.seite.emulateMedia({ colorScheme: schema });
+      const box = await dialog.boundingBox();
+      assert.ok(box && box.width <= breite && box.width > breite * 0.8);
+      if (breite === 375) assert.ok(box.height >= 800);
+      assert.deepEqual(await axeBefunde(this.seite, null), []);
+    }
+    await dialog.locator('[data-test=grossansicht-schliessen]').click();
+    await dialog.waitFor({ state: 'hidden' });
+    assert.equal(await karte.getByLabel('Titel').inputValue(), 'Geänderter Entwurf');
+  }
+});
+
 async function tippen(welt, ziel) {
   await ziel.click();
   welt.tipps = (welt.tipps ?? 0) + 1;

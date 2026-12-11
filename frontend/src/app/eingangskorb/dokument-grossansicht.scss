@@ -1,0 +1,41 @@
+:host, .ansicht {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.ansicht {
+  padding: 1rem;
+  box-sizing: border-box;
+}
+
+header, .werkzeuge {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+header {
+  justify-content: space-between;
+}
+
+h2 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bildbereich {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--karte-2);
+}
+
+img {
+  display: block;
+  max-width: none;
+  height: auto;
+}

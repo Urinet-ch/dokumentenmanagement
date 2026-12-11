@@ -67,6 +67,8 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     aktionen: [],
     ablehnung: null,
     abfragen: [],
+    vorschauAufrufe: [],
+    dateiAufrufe: [],
     // Funktionen des Mandanten (Spec 05, Req 8.8; Spec 04, Req 22.4): Testdaten schalten Wissen für jeden Mandanten
     // ausdrücklich ein; ein Szenario trägt Mandanten ohne Freischaltung in `wissenAus` ein oder setzt
     // `funktionenStatus` auf einen Fehlerstatus
@@ -92,7 +94,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       url.pathname === '/api/v1/kontakte' ||
       /^\/api\/v1\/dokumente\/[^/]+\/steuer-markierungen$/.test(url.pathname) ||
       /^\/api\/v1\/dokumentarten\/[^/]+\/klassifikationen$/.test(url.pathname) ||
-      /^\/api\/v1\/dokumente\/[^/]+\/(vorschau|bestaetigen|verwerfen|wiederholen)$/.test(
+      /^\/api\/v1\/dokumente\/[^/]+\/(vorschau|datei|bestaetigen|verwerfen|wiederholen)$/.test(
         url.pathname,
       ) ||
       // Zusatzangaben ändern (PATCH) vor dem Bestätigen, wenn die Art Zusatzfelder hat
@@ -194,7 +196,12 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       return json(route, 200, dokument);
     }
     if (aktion === 'vorschau') {
+      archiv.vorschauAufrufe.push({ id, seite: Number(url.searchParams.get('seite') ?? 1) });
       return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    }
+    if (aktion === 'datei') {
+      archiv.dateiAufrufe.push({ id, variante: url.searchParams.get('variante'), ansicht: url.searchParams.get('ansicht') });
+      return json(route, 200, { url: 'https://example.invalid/test.pdf', gueltigBis: '2099-01-01T00:00:00Z' });
     }
     archiv.aktionen.push({
       aktion,
@@ -244,7 +251,7 @@ export function dokumentAus(zeile, index) {
     warnungen: zeile.warnung ? [{ code: zeile.warnung, vorhandenId: 'vorhanden-1' }] : [],
     fehler: zeile.fehler || null,
     pdfaFehlt: false,
-    seiten: 1,
+    seiten: zeile.seiten ? Number(zeile.seiten) : 1,
     vorschlag: status === 'EINGANGSKORB' && Object.keys(vorschlag).length > 0 ? vorschlag : null,
     unsicher: zeile.unsicher ? zeile.unsicher.split(', ') : [],
   };

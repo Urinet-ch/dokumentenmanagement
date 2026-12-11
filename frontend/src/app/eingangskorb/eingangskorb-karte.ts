@@ -17,6 +17,7 @@ import {
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import {
   Observable,
   Subject,
@@ -49,6 +50,7 @@ import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { EingangskorbEntwurfSpeicher } from './entwurf-speicher';
 import { DublettenVergleich } from './dubletten-vergleich';
 import { Scanqualitaet } from './scanqualitaet';
+import { DokumentGrossansicht } from './dokument-grossansicht';
 import {
   ZusatzFeld,
   anzeigeText,
@@ -137,6 +139,7 @@ const IM_FORMULAR: Record<string, string> = {
   selector: 'app-eingangskorb-karte',
   imports: [
     MatButtonModule,
+    MatDialogModule,
     RouterLink,
     TitelAnzeige,
     Listenfeld,
@@ -160,6 +163,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
 
   readonly dokument = input.required<Dokument>();
   readonly arten = input<ReadonlyMap<string, Dokumentart>>(new Map());
@@ -215,6 +219,17 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     anzeigeTitel(this.dokument().titel, this.entwurf().titel, this.dokument().dateiname),
   );
   protected readonly titel = computed(() => this.anzeige().text);
+  protected grossansichtOeffnen(): void {
+    const dokument = this.dokument();
+    this.dialog.open(DokumentGrossansicht, {
+      data: { id: dokument.id, titel: this.titel(), seiten: dokument.seiten ?? 0 },
+      width: '100vw',
+      height: '100dvh',
+      maxWidth: '1100px',
+      maxHeight: '1000px',
+      ariaLabel: this.texte.grossansicht.dialogTitel(this.titel()),
+    });
+  }
   protected readonly steuerVorschlaege = computed(() => steuerVorschlaegeAus(this.dokument().vorschlag));
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');

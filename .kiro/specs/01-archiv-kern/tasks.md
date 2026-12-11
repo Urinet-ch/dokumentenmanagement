@@ -453,6 +453,11 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Abhängig von: 3.1, 3.5, 4.2, 4.5; mit 4.3 abstimmen (Übernahme `CsvUebernehmenSpeichern`, dieselben Dateien)_
   - erledigt (PR #146): Changeset 026, `KontaktResource` (Liste, Detail, Verweise, Zusammenführen, inaktiv, aktiv), `KontaktZusammenfuehren`, `KontaktVerweise`; Szenarien `features/kontakt/kontakte-pflegen.feature` und Ergänzungen in `kontakte.feature`, `dokument/generator.feature`, `aendern.feature`, `bestaetigen.feature`, `importe/vorschau-abgleich.feature`, `uebernahme.feature`; JUnit `KontaktVerweiseTest`, `KontaktAbgleichTest`, `JdbcKontaktRegisterTest`, `KontaktListeParameterTest` (design.md «Umsetzung (Aufgabe 4.11, 14.11.2026)»)
 
+- [ ] 4.13 Dokument im Eingangskorb gross ansehen [Frontend]
+  - Grossansicht mit Seitenwechsel, Vergrösserung und Zugriff auf die Datei in voller Auflösung; Formularzustand, Rechte und Zugriffsprotokoll erhalten.
+  - Browser-Szenario, gezielte Tests und Anleitung nachführen.
+  - _Anforderungen: 8.13_
+
 - [x] 4.12 Kontakte ansehen und pflegen: Oberfläche [Frontend]
   - Herkunft wie 4.11 (Req 17; design.md «Kontakte ansehen und pflegen», Abschnitt «Oberfläche»); parallel zu Spec 02, Welle 7, der Chat hat Vorrang
   - Routen `/kontakte` und `/kontakte/:id` (lazy, Guard auf A6), Eintrag «Kontakte» in der Navigation nur mit A6
