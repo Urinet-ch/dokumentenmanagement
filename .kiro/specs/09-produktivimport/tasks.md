@@ -338,6 +338,12 @@ Geschäfts- und Steuerjahr folgen dem Rechnungs- bzw. Belegdatum. Spec 01, 31.6 
   - _Anforderungen: 16.5, 16.8_
   - _Abhängig von: 30.1_
 
+- [x] 30.2a Jahreszuordnung nach Belegdatum umsetzen und testen [Backend]
+  - Für `urinet` das Geschäftsjahr bei Bestätigung, Generator und Metadatenänderung aus dem Belegdatum bestimmen,
+    ohne Datum aus dem Eingang. Vollständigkeitsbericht und Jahresexport filtern nach dem gespeicherten Geschäftsjahr.
+  - Der Steuerjahresabschluss bleibt der manuelle Nachweis nach 16.8.
+  - _Anforderungen: 16.8_
+
 - [ ] 30.3 Import des digitalen Bestands 2026 [Fabian] [QA]
   - Reihenfolge nach 16.3; je Quelle Trockenlauf, dann echter Lauf; Aliasse `<alias-startwerte>` vorher anlegen.
   - Eingangskorb und Dubletten abarbeiten; Quelle danach `ABGESCHLOSSEN` bzw. `LAUFEND`.

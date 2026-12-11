@@ -19,6 +19,7 @@ import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
 import ch.urinet.archiv.konfiguration.application.RegelPruefung;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -164,7 +165,8 @@ public class DokumentGenerator {
                 RegelMetadaten.aus(mitPartner, art.vertraulichkeit().name(), art.gruppen().contains("finanz"),
                         regelPruefung.zusatzWerte(anfrage.zusatzJson())), null, null);
 
-        MandantEinstellungen.Werte mandant = einstellungen.lesen(aufloesung.pruefen());
+        MandantCode mandantCode = aufloesung.pruefen();
+        MandantEinstellungen.Werte mandant = einstellungen.lesen(mandantCode);
         boolean finanz = art.gruppen().contains("finanz");
         boolean belegnummerEigen = mandant.eigeneArten().contains(art.code()) && finanz && b.belegnummer() != null;
         if (belegnummerEigen && status.belegnummerInhaber(art.code(), b.belegnummer()).isPresent()) {
@@ -174,8 +176,9 @@ public class DokumentGenerator {
 
         Instant eingang = erfassen.jetzt();
         MonthDay gjEnde = mandant.geschaeftsjahresende().monatTag();
-        int geschaeftsjahr = b.geschaeftsjahr() != null ? b.geschaeftsjahr()
-                : Aufbewahrung.geschaeftsjahrVorschlagen(b.datum(), eingang, gjEnde);
+        int vorgeschlagenesJahr = Aufbewahrung.geschaeftsjahrVorschlagen(b.datum(), eingang, gjEnde);
+        int geschaeftsjahr = "urinet".equals(mandantCode.wert()) ? vorgeschlagenesJahr
+                : b.geschaeftsjahr() != null ? b.geschaeftsjahr() : vorgeschlagenesJahr;
         boolean vertrag = art.gruppen().contains("vertrag");
         Aufbewahrung aufbewahrung = Aufbewahrung.berechne(art.aufbewahrung(), b.datum(), eingang, geschaeftsjahr,
                 vertrag ? b.gueltigBis() : null, gjEnde, LocalDate.now(Aufbewahrung.ZUERICH),
