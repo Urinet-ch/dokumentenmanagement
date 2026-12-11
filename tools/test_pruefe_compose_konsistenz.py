@@ -250,12 +250,12 @@ class ComposePruefungTest(unittest.TestCase):
 
     def test_budget_mit_sftp_und_separater_migration(self):
         daten = modell()
-        for name, mem, cpu in (("api", "640m", "0.2"), ("db", "256m", "0.3"),
-                               ("kc", "768m", "0.6"), ("sftp", "96m", "0.1"),
+        for name, mem, cpu in (("api", "768m", "0.2"), ("db", "256m", "0.3"),
+                               ("kc", "640m", "0.6"), ("sftp", "96m", "0.1"),
                                ("werkzeuge", "384m", "0.5")):
             daten["services"][name].update(mem_limit=mem, cpus=cpu)
         migration = copy.deepcopy(daten["services"]["db"])
-        migration.update(mem_limit="640m", cpus="0.2", image="archiv:current",
+        migration.update(mem_limit="768m", cpus="0.2", image="archiv:current",
                          secrets=["archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"])
         migration["networks"]["web-archiv"] = {}
         migration.pop("healthcheck")
@@ -267,9 +267,9 @@ class ComposePruefungTest(unittest.TestCase):
         codes = {b["code"] for b in pruefung.pruefe_compose(daten)}
         self.assertTrue({"BUDGET", "MIGRATION_REIHENFOLGE"} <= codes)
         daten["services"]["api"]["depends_on"]["migration"]["condition"] = "service_completed_successfully"
-        migration["mem_limit"] = "641m"
+        migration["mem_limit"] = "769m"
         self.assertIn("BUDGET", {b["code"] for b in pruefung.pruefe_compose(daten)})
-        migration.update(mem_limit="640m", cpus="0.21")
+        migration.update(mem_limit="768m", cpus="0.21")
         self.assertIn("BUDGET", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_sftp_getrenntes_netz_volume_und_nur_eigene_secrets(self):

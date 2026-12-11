@@ -181,7 +181,7 @@ den Auftrags-Poller ein. Aus einem Build entstehen zwei Images: `archiv` (API mi
 
 **Stufe A, Entscheid Fabian 10.12.2026 (SR-B5-01):** Budget einschliesslich `sftp` neu
 2144 MiB / 1.7 CPU statt 2144 MiB / 1.6 CPU. API und Migration laufen nacheinander und erhalten
-je 640 MiB / 0.2 CPU; der getrennte Werkzeug-Dienst erhält 384 MiB / 0.5 CPU.
+je 768 MiB / 0.2 CPU (seit 11.12.2026; Keycloak 640 MiB); der getrennte Werkzeug-Dienst erhält 384 MiB / 0.5 CPU.
 Für Stufe B gilt seit dem Entscheid Fabian vom 11.12.2026 ebenfalls 2144 MiB / 1.7 CPU (Req 16.30).
 Der auf `main` ergänzte Deploy-Workflow prüft 1.7 CPU und erstellt das Werkzeug-Image; sein tatsächlich
 ausgerollter Stand und die Infra-Policy sind vor dem Rollout zu prüfen.
