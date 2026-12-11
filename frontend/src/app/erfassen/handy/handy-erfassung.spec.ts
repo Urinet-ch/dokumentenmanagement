@@ -361,6 +361,13 @@ describe('HandyErfassung (Req 4.2–4.4, 4.7)', () => {
       benutzer,
       mandant: 'urinet',
     });
+    const ohneInhaber = (id: string): Eintrag => ({
+      id,
+      aufgenommen: new Date().toISOString(),
+      seiten: [{ original: new Blob(['o']), arbeitsfassung: new Blob(['a']) }],
+      fehlversuche: 0,
+      zustand: 'wartet',
+    });
     const frage = () => element.querySelector('[data-test=fremde-frage]');
     const test = (name: string) => element.querySelector<HTMLButtonElement>(`[data-test=${name}]`)!;
     const klick = async (name: string) => {
@@ -397,6 +404,39 @@ describe('HandyErfassung (Req 4.2–4.4, 4.7)', () => {
       await klick('fremde-behalten');
       expect(frage()).toBeNull();
       expect(speicher.inhalt.get('a')).toMatchObject({ benutzer: 'u1', zustand: 'wartet' });
+    });
+
+    it('fragt vor Zuordnung nach Aufnahmen ohne Anmeldung und übernimmt sie dem angemeldeten Benutzer', async () => {
+      speicher.inhalt.set('ohne', ohneInhaber('ohne'));
+      anmeldung.als('inhaber');
+      await zeigen();
+
+      const frageOhneInhaber = element.querySelector('[data-test=unzugeordnet-frage]');
+      expect(frageOhneInhaber?.textContent).toContain(TEXTE.handy.unzugeordnetFrage(1));
+      expect(frageOhneInhaber?.querySelector('img')).toBeNull();
+      expect(speicher.inhalt.get('ohne')).not.toHaveProperty('benutzer');
+      await klick('unzugeordnet-uebernehmen');
+
+      expect(speicher.inhalt.get('ohne')).toMatchObject({ benutzer: 'u1', mandant: 'urinet' });
+      expect(element.querySelector('[data-test=unzugeordnet-frage]')).toBeNull();
+      expect(element.querySelector('[data-test=erfassung-meldung]')?.textContent).toContain(
+        TEXTE.handy.unzugeordnetUebernommen,
+      );
+    });
+
+    it('löscht Aufnahmen ohne Anmeldung nach «Ablehnen» lokal', async () => {
+      speicher.inhalt.set('ohne', ohneInhaber('ohne'));
+      anmeldung.als('inhaber');
+      await zeigen();
+
+      expect(element.querySelector('[data-test=unzugeordnet-frage]')).not.toBeNull();
+      await klick('unzugeordnet-ablehnen');
+
+      expect(speicher.inhalt.size).toBe(0);
+      expect(element.querySelector('[data-test=unzugeordnet-frage]')).toBeNull();
+      expect(element.querySelector('[data-test=erfassung-meldung]')?.textContent).toContain(
+        TEXTE.handy.unzugeordnetAbgelehnt,
+      );
     });
 
     it('zeigt bei einem Fehler im Speicher eine Fehlermeldung statt «gelöscht»', async () => {

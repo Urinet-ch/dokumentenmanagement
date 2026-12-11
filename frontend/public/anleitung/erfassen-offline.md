@@ -8,7 +8,7 @@ Im Teil «Warteschlange» der Seite «Erfassen» steht «Wartet auf Upload» mit
 Der Link «So funktioniert es» bei der Warteschlange und bei fehlgeschlagenen Uploads öffnet diese Hilfe, ohne die Seite zu verlassen.
 Fehlerhafte Aufnahmen und Aufnahmen ohne Benutzer, die älter als 7 Tage sind, werden beim Start der App automatisch entfernt. Aufnahmen anderer Benutzer werden entfernt, sobald eine Anmeldung vorliegt und sie älter als 7 Tage sind. Ist der Aufnahmezeitpunkt nicht lesbar, wird die Aufnahme ebenfalls entfernt.
 
-Hochgeladen wird von selbst, sobald das Gerät online ist und Sie angemeldet sind: beim Start der App, wenn die Verbindung zurückkommt, nach der Anmeldung und gleich nach dem Erfassen. Erfolgreich hochgeladene Erfassungen verschwinden aus der Warteschlange. Ist ein Dokument schon im Archiv, gilt die Erfassung ebenfalls als hochgeladen.
+Hochgeladen wird von selbst, sobald das Gerät online ist und Sie angemeldet sind: beim Start der App, wenn die Verbindung zurückkommt, nach der Anmeldung und gleich nach dem Erfassen. Aufnahmen ohne Anmeldung fragt die App vor der Zuordnung und dem Upload ausdrücklich ab. Erfolgreich hochgeladene Erfassungen verschwinden aus der Warteschlange. Ist ein Dokument schon im Archiv, gilt die Erfassung ebenfalls als hochgeladen.
 Während der Übertragung zeigt «Upload-Fortschritt» den Gesamtfortschritt in Prozent, auch nach einem Seitenwechsel. Beim Neuladen wird eine laufende Übertragung unterbrochen; die Warteschlange versucht sie erneut.
 
 > **Hinweis:** Hochgeladen wird nur, solange die App offen ist. Öffnen Sie sie nach einer Erfassung ohne Netz wieder, sobald Sie Verbindung haben.
@@ -19,14 +19,14 @@ Ohne Verbindung ist keine Anmeldung möglich. Mit der Kamera erfassen können Si
 
 1. Wählen Sie auf der Startseite «Ohne Verbindung erfassen». Der Link erscheint nur, solange keine Verbindung besteht.
    «So funktioniert es» auf der Anmeldekarte öffnet vorher diese Hilfe.
-2. Die Seite «Erfassen» zeigt «Sie sind nicht angemeldet. Aufnahmen bleiben auf diesem Gerät und werden nach der Anmeldung hochgeladen.»
+2. Die Seite «Erfassen» zeigt «Sie sind nicht angemeldet. Aufnahmen bleiben auf diesem Gerät. Nach der Anmeldung fragt die App, ob Sie sie übernehmen oder ablehnen möchten.»
 3. Nehmen Sie die Seiten auf und wählen Sie «Erfassung abschliessen».
-4. Sobald wieder eine Verbindung besteht, wählen Sie «Anmelden». Seiten, die noch nicht abgeschlossen sind, legt die App vorher in die Warteschlange. Nach der Anmeldung werden die Aufnahmen hochgeladen.
+4. Sobald wieder eine Verbindung besteht, wählen Sie «Anmelden». Seiten, die noch nicht abgeschlossen sind, legt die App vorher in die Warteschlange. Nach der Anmeldung fragt die App, ob Sie die Aufnahmen übernehmen oder ablehnen möchten. «Übernehmen» ordnet sie Ihrem Konto zu und lädt sie hoch. «Ablehnen» löscht sie endgültig von diesem Gerät.
 
 Ohne Anmeldung gibt es nur die Kamera, nicht das Hochladen von Dateien.
 Der Knopf «Hilfe» öffnet auf dieser Seite auch ohne Anmeldung diesen Abschnitt, ohne Ihre Aufnahme zu verlassen.
 
-> **Achtung:** Aufnahmen ohne Anmeldung gehören noch niemandem. Hochgeladen werden sie mit der nächsten Anmeldung auf diesem Gerät, die Dokumente erfassen darf. Melden Sie sich darum selbst an, bevor jemand anderes das Gerät benutzt.
+> **Achtung:** Aufnahmen ohne Anmeldung gehören noch niemandem. Sie werden erst nach Ihrer ausdrücklichen Entscheidung zugeordnet oder gelöscht. Ohne Entscheid bleiben sie auf dem Gerät und werden nicht hochgeladen.
 
 ## Wenn ein Upload nicht klappt
 
