@@ -360,6 +360,23 @@ class FehlerInjektionTest {
     }
 
     @Test
+    void internerWebseitenpfadBleibtAuchMitGrossemContentLengthGesperrt() throws Exception {
+        long grenze = ConfigProvider.getConfig().getValue("archiv.upload.max-anfrage", MemorySize.class)
+                .asLongValue();
+        try (Socket socket = new Socket("127.0.0.1", RestAssured.port)) {
+            socket.setSoTimeout(5_000);
+            socket.getOutputStream().write(("POST /api/v1/public/v1/erfassung/dokumente HTTP/1.1\r\n"
+                    + "Host: localhost\r\nContent-Type: multipart/form-data; boundary=grenztest\r\n"
+                    + "Content-Length: " + (grenze + 1) + "\r\nConnection: close\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().flush();
+            BufferedReader leser = new BufferedReader(new InputStreamReader(socket.getInputStream(),
+                    StandardCharsets.UTF_8));
+            assertThat(leser.readLine()).contains(" 404 ");
+        }
+    }
+
+    @Test
     void uebergrosseChunkedJsonAnfrageLegtKeinenKontaktAn() throws Exception {
         long grenze = ConfigProvider.getConfig().getValue("archiv.http.max-anfrage", MemorySize.class)
                 .asLongValue();

@@ -44,8 +44,8 @@ public class ProblemFehlerRoute {
     static final String API = "/api/*";
     static final String PUBLIC = "/public/*";
     static final String NOCHMALS_NACH_SEKUNDEN = "1";
-    // Nach Sicherheits- und CORS-Headern, vor WebseitenRoute (-250) und Anmeldung (-200).
-    private static final int GRENZE_VOR_ANMELDUNG = -275;
+    // Nach Sicherheits- und CORS-Headern sowie WebseitenRoute (-250), vor Anmeldung (-200).
+    private static final int GRENZE_VOR_ANMELDUNG = -225;
     private static final int BODY_NACH_ANMELDUNG = RouteConstants.ROUTE_ORDER_UPLOAD_LIMIT + 1;
 
     static final String MULTIPART = "multipart/form-data";
