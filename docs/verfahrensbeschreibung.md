@@ -1,6 +1,6 @@
 # Verfahrensbeschreibung «Erfassen und Archivieren»
 
-| Version | 2.0 – Entwurf | Stand | 11.12.2026 |
+| Version | Entwurf vom 11.12.2026 | Stand | 11.12.2026 |
 | --- | --- | --- | --- |
 | Gültig ab | nach Freigabe durch Fabian | Status | Prüfung durch Fabian und Treuhänder; kein Betriebsnachweis |
 
