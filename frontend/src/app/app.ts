@@ -36,7 +36,7 @@ import { HilfeLeiste } from './hilfe/hilfe-leiste.service';
 import { Abmeldung } from './konto/abmeldung';
 import { hilfeKontext } from './hilfe/hilfe-kontext';
 import { SteuerFunktion } from './steuer/steuer-funktion';
-import { UploadFortschritt, UploadFortschrittEintrag } from './erfassen/upload-fortschritt';
+import { UploadFortschritt, UploadFortschrittEintrag, uploadInhaber } from './erfassen/upload-fortschritt';
 
 export const SEITE_NEU_LADEN = new InjectionToken<() => void>('SEITE_NEU_LADEN', {
   providedIn: 'root',
@@ -110,10 +110,7 @@ export class App {
   constructor() {
     effect(() => {
       const benutzer = this.anmeldung.angemeldet() ? this.anmeldung.benutzer() : null;
-      const inhaber = benutzer?.id && benutzer.mandant
-        ? { benutzer: benutzer.id, mandant: benutzer.mandant }
-        : null;
-      untracked(() => this.uploadFortschritt.benutzerWechsel(inhaber));
+      untracked(() => this.uploadFortschritt.benutzerWechsel(uploadInhaber(benutzer)));
     });
 
     effect(() => {

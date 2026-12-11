@@ -15,12 +15,13 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { httpFehlerText } from '../gemeinsam/http-fehler';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { HilfeLeiste } from '../hilfe/hilfe-leiste.service';
 import { UploadErgebnis, UploadFehler, UploadPort } from './upload-port';
-import { UploadFortschritt } from './upload-fortschritt';
+import { UploadFortschritt, uploadInhaber } from './upload-fortschritt';
 import { uploadProblem } from './upload-problem';
 
 export const ERLAUBTE_TYPEN =
@@ -50,6 +51,7 @@ export interface Zeile {
 export class Upload {
   private readonly upload = inject(UploadPort);
   private readonly uploadFortschritt = inject(UploadFortschritt);
+  private readonly anmeldung = inject(AnmeldungService);
   private readonly injector = inject(Injector);
   protected readonly hilfe = inject(HilfeLeiste);
   private laufend?: Subscription;
@@ -143,6 +145,7 @@ export class Upload {
         if (ereignis.typ === 'fortschritt') {
           this.prozent.set(ereignis.prozent);
         } else if (ereignis.typ === 'fertig') {
+          this.uploadFortschritt.benutzerWechsel(uploadInhaber(this.anmeldung.benutzer()));
           this.uploadFortschritt.uebernehmen(ereignis.ergebnisse);
           this.ergebnisse.set(ereignis.ergebnisse);
           this.beenden();

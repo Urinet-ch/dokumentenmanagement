@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
+import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { HilfeLeiste } from '../hilfe/hilfe-leiste.service';
 import { Upload } from './upload';
@@ -31,7 +32,8 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
       providers: [
         provideRouter([]),
         { provide: UploadPort, useValue: port },
-        { provide: UploadFortschritt, useValue: { uebernehmen: vi.fn() } },
+        { provide: AnmeldungService, useValue: { benutzer: () => ({ id: 'benutzer-1', mandant: 'urinet' }) } },
+        { provide: UploadFortschritt, useValue: { benutzerWechsel: vi.fn(), uebernehmen: vi.fn() } },
       ],
     });
     fixture = TestBed.createComponent(Upload);
@@ -121,6 +123,7 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
   });
 
   it('zeigt den Fortschritt und danach das Ergebnis je Datei (Req 3.5–3.7)', async () => {
+    const fortschritt = TestBed.inject(UploadFortschritt);
     await waehlen(pdf('neu.pdf'), pdf('doppelt.pdf'), pdf('gross.pdf'), pdf('kaputt.pdf'), pdf('text.txt'));
     await senden({ typ: 'fortschritt', prozent: 40 });
     expect(element.querySelector('mat-progress-bar')?.getAttribute('aria-valuenow')).toBe('40');
@@ -142,6 +145,7 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
       ],
     });
     await fixture.whenStable();
+    expect(fortschritt.benutzerWechsel).toHaveBeenCalledWith({ benutzer: 'benutzer-1', mandant: 'urinet' });
 
     expect(element.querySelector('mat-progress-bar')).toBeNull();
     expect(ergebnisse()).toEqual([

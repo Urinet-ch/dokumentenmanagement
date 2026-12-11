@@ -2,8 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Signal, inject, signal } from '@angular/core';
 import { EMPTY, Subscription, catchError, exhaustMap, finalize, takeWhile, tap, timer } from 'rxjs';
 import { DokumenteService } from '../gemeinsam/api';
-import { FENSTER } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Dokument } from '../gemeinsam/api/model/dokument';
+import { Benutzer, FENSTER } from '../gemeinsam/anmeldung/anmeldung.service';
 import { UploadErgebnis } from './upload-port';
 
 const ABFRAGE_PAUSE_MS = 3_000;
@@ -20,9 +20,15 @@ export interface UploadFortschrittEintrag {
   abfrageFehler: boolean;
 }
 
-interface Inhaber {
+export interface UploadInhaber {
   benutzer: string;
   mandant: string;
+}
+
+export function uploadInhaber(benutzer: Benutzer | null): UploadInhaber | null {
+  return benutzer?.id && benutzer.mandant
+    ? { benutzer: benutzer.id, mandant: benutzer.mandant }
+    : null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -38,7 +44,7 @@ export class UploadFortschritt {
   readonly eintraege: Signal<readonly UploadFortschrittEintrag[]> = this.liste.asReadonly();
   readonly speicherFehler: Signal<boolean> = this.speicherProblem.asReadonly();
 
-  benutzerWechsel(inhaber: Inhaber | null): void {
+  benutzerWechsel(inhaber: UploadInhaber | null): void {
     const neuerSchluessel = inhaber ? storageSchluessel(inhaber) : null;
     if (neuerSchluessel === this.schluessel) {
       return;
@@ -179,7 +185,7 @@ export class UploadFortschritt {
   }
 }
 
-function storageSchluessel(inhaber: Inhaber): string {
+function storageSchluessel(inhaber: UploadInhaber): string {
   return `archiv.upload-fortschritt.v1:${encodeURIComponent(inhaber.mandant)}:${encodeURIComponent(inhaber.benutzer)}`;
 }
 
