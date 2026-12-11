@@ -98,16 +98,16 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
   Probe-Schlüssel nur root-lesbar. Beleg: Wechselprotokoll (nur Namen); Test der Compose-Datei aus 31.2;
   [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und
   [Wechseldrehbuch, Schritte 5 und 10–11](./wechsel-stufe-b.md).
-- [ ] **Req 16.18, 16.30 – Ressourcen:** Speichermessung aus 1.10 inklusive `sftp` abgeschlossen,
-  ohne Speicherabbruch und ohne kranke andere App; Budget eingehalten; Alarm bei
+- [ ] **Req 16.18, 16.30 – Ressourcen:** Speichermessung aus 1.10 mit 2400 MiB / 1.7 CPU inklusive `sftp` und Werkzeug-Dienst abgeschlossen
+  (Entscheid Fabian 11.12.2026; zuvor 1.6 CPU nach E11 vom 28.11.2026), ohne Speicherabbruch und ohne kranke andere App; Budget eingehalten; Alarm bei
   Speicherabbruch oder kranker anderer App eingerichtet. Beleg: Messbericht und Alarmprotokoll;
   [Messanleitung Stufe A](./speichermessung-stufe-a.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
   [Aufgaben 31.3 und 31.5](../../.kiro/specs/01-archiv-kern/tasks.md).
-  Seit #1111 ist `werkzeuge` ein eigener Dienst und bei Messung und Überwachung mitzuzählen. Das Speicherbudget
-  beträgt seit dem Entscheid Fabian vom 11.12.2026 für Stufe A und B 2400 MiB (Req 16.18); CPU unverändert.
+  Seit #1111 ist `werkzeuge` ein eigener Dienst und bei Messung und Überwachung mitzuzählen: Für Stufe A gilt
+  inklusive `sftp` 2400 MiB / 1.7 CPU (Entscheide 10. und 11.12.2026, Req 16.18); für Stufe B gilt nach 16.30 ebenfalls
+  2400 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026, Spec 01, Req 16.30).
   Der zweite Messlauf mit Werkzeug-Dienst ist am 11.12.2026 bestanden, er erfasste nur die Lastphase
-  ([Messbericht](../spikes/stufe-a-speicher.md)). **Offen:** Nachweis des Stufe-B-Budgets und Alarm;
-  siehe
+  ([Messbericht](../spikes/stufe-a-speicher.md)). **Offen:** Nachweis des Stufe-B-Budgets und Alarm; siehe
   [Restore-Nachweise, Werkzeug-Dienst](../abnahme/restore-probe-nachweise.md).
 - [ ] **Req 16.31 – Wiederaufbau:** Die Anleitung beschreibt den Wiederaufbau auf einer neuen VPS. Beleg:
   [docs/wiederherstellung.md](../wiederherstellung.md) und [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md).
