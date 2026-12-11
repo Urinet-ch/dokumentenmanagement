@@ -252,6 +252,9 @@ Then(/^sehe ich den Upload-Fortschritt für «(.+)» als «(.+)»$/, async funct
     await eintrag.getByText(status, { exact: true }).waitFor({ timeout: 5_000 });
   } catch (fehler) {
     const zustand = await this.seite.evaluate(() => ({
+      eingeloggt: !!document.querySelector('[data-test=benutzer]'),
+      panel: !!document.querySelector('.upload-fortschritt'),
+      zeilen: document.querySelectorAll('.upload-fortschritt li').length,
       sichtbareStatus: [...document.querySelectorAll('.upload-fortschritt .upload-status')].map(
         (element) => element.textContent?.trim(),
       ),
