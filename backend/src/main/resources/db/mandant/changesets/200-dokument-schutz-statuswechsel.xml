@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="200-dokument-schutz-statuswechsel" author="copilot">
+        <sql splitStatements="false">
+            create or replace function dokument_archiviert_nicht_loeschen() returns trigger language plpgsql as $$
+            declare
+                archivierte_zeilen boolean;
+            begin
+                if tg_op = 'DELETE' then
+                    if old.status = 'ARCHIVIERT' or old.archiviert is not null then
+                        raise exception 'dokument: archivierte Zeilen dürfen nicht gelöscht werden'
+                            using errcode = 'insufficient_privilege';
+                    end if;
+                    return old;
+                end if;
+                execute format('select exists (select 1 from %I.dokument '
+                        || 'where status = %L or archiviert is not null)', tg_table_schema, 'ARCHIVIERT')
+                    into archivierte_zeilen;
+                if archivierte_zeilen then
+                    raise exception 'dokument: archivierte Zeilen dürfen nicht gelöscht werden'
+                        using errcode = 'insufficient_privilege';
+                end if;
+                return null;
+            end
+            $$
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+                do $$
+                begin
+                    if exists (select 1 from dokument where status &lt;&gt; 'ARCHIVIERT' and archiviert is not null) then
+                        raise exception 'Rollback nur ohne Statuswechsel archivierter Dokumente erlaubt';
+                    end if;
+                end
+                $$
+            </sql>
+            <sql splitStatements="false">
+                create or replace function dokument_archiviert_nicht_loeschen() returns trigger language plpgsql as $$
+                declare
+                    archivierte_zeilen boolean;
+                begin
+                    if tg_op = 'DELETE' then
+                        if old.status = 'ARCHIVIERT' then
+                            raise exception 'dokument: archivierte Zeilen dürfen nicht gelöscht werden'
+                                using errcode = 'insufficient_privilege';
+                        end if;
+                        return old;
+                    end if;
+                    execute format('select exists (select 1 from %I.dokument where status = %L)',
+                            tg_table_schema, 'ARCHIVIERT')
+                        into archivierte_zeilen;
+                    if archivierte_zeilen then
+                        raise exception 'dokument: archivierte Zeilen dürfen nicht gelöscht werden'
+                            using errcode = 'insufficient_privilege';
+                    end if;
+                    return null;
+                end
+                $$
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

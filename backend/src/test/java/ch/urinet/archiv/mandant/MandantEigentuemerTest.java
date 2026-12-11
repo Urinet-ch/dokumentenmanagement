@@ -698,6 +698,32 @@ class MandantEigentuemerTest {
     }
 
     @Test
+    @Tag("req-15.5")
+    void archivierteDokumenteBleibenNachStatuswechselGeschuetzt() throws SQLException {
+        String schema = "m_probe_statuswechsel";
+        datenbank.schemaAnlegen(schema);
+        UUID zuLoeschen = UUID.randomUUID();
+        UUID zuLeeren = UUID.randomUUID();
+        try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
+             Statement befehl = eigentuemer.createStatement()) {
+            for (UUID id : List.of(zuLoeschen, zuLeeren)) {
+                befehl.execute("insert into " + schema
+                        + ".dokument (id, quelle, erstellt_von, status, archiviert) values ('" + id
+                        + "', 'UPLOAD', 'probe', 'ARCHIVIERT', clock_timestamp())");
+            }
+            befehl.execute("update " + schema + ".dokument set status = 'FEHLER'");
+
+            assertThatThrownBy(() -> befehl.execute("delete from " + schema + ".dokument where id = '" + zuLoeschen
+                    + "'")).isInstanceOf(SQLException.class)
+                    .hasMessageContaining("archivierte Zeilen dürfen nicht gelöscht werden");
+            assertThatThrownBy(() -> befehl.execute("truncate table " + schema + ".dokument cascade"))
+                    .isInstanceOf(SQLException.class)
+                    .hasMessageContaining("archivierte Zeilen dürfen nicht gelöscht werden");
+            assertThat(wert(befehl, "select count(*) from " + schema + ".dokument")).isEqualTo("2");
+        }
+    }
+
+    @Test
     void jahresfreigabeSichtpruefungKannMitAppRolleTabellenSperren() throws Exception {
         String schema = "m_probe_jahresfreigabe";
         datenbank.schemaAnlegen(schema);
