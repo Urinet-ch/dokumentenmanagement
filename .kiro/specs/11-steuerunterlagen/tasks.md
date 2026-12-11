@@ -190,8 +190,9 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Abhängig von: 35.1, 35.2_
 
 - [ ] 35.4 Bedienfläche für die Jahresfreigabe [Frontend] [QA]
-  - Entscheid Fabian 07.12.2026 (OD-15): erst nach dem Stichtag 01.01.2027, nach Spec 01, Welle 31 und Spec 13,
-    Wellen 42 bis 44.
+  - Entscheid Fabian 07.12.2026 (OD-15): erst nach dem Stichtag, nach Spec 01, Welle 31 und Spec 13,
+    Wellen 42 bis 44. Stichtag neu 18.12.2026 (Entscheid 11.12.2026, bisher 01.01.2027); ob die Aufgabe vor
+    dem bisher genannten Datum vorgezogen werden darf, ist offen. Bis zum Entscheid nicht vorziehen.
   - Karte «Freigaben für den Treuhänder» unter «Verwaltung», nur für `inhaber` (A37): je Treuhänder die freigegebenen
     Steuerjahre, Erteilen und Widerrufen mit Rückfrage, über die bestehenden Endpunkte; keine neue API, kein neues Recht.
   - Treuhänder mit offener Einladung erscheinen ohne Freigabemöglichkeit mit Hinweis, dass die Freigabe nach der ersten

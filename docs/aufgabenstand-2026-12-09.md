@@ -33,7 +33,9 @@ werden dürfen; Abhängigkeiten, Freigaben und manuelle Nachweise bleiben massge
 
 Abgeleitet aus den Taskdateien und dem Bericht `docs/sicherheit/review-2026-12.md` auf `origin/main`.
 Massgeblich ist die Go/No-go-Checkliste `docs/betrieb/start-echtbelege.md`; diese Übersicht ersetzt
-sie nicht. Richtwert für den ersten echten Beleg: 31.12.2026, Stichtag der Umstellung 01.01.2027.
+sie nicht. **Entscheid Fabian 11.12.2026:** Go und Stichtag der Umstellung neu 18.12.2026 (bisher Go bis
+31.12.2026 und Stichtag 01.01.2027). Schreibstopp 16.12., Wechsel 17.12.; letzter Deploy und Abnahme Security
+Review bis 15.12. Die Leistungsmessung 31.6 darf nach dem Start erfolgen; alle übrigen Gates bleiben.
 
 Stand 11.12.2026: Der Golden-Lauf zum Erfassungsprompt v7 (PR #953) ist bestanden: 18 von 20
 richtig, 0 falsche Felder ab Schwelle 0.8. Der Nachweis zur Speichermessung aus Aufgabe 31.3 steht
@@ -53,9 +55,12 @@ Ohne Go/No-go kommt kein echter Beleg ins Archiv; Fabian entscheidet bei No-go �
 | Speichermessung und Schutzmassnahmen auf der VPS | Spec 01, 31.3 | Teilnachweis zur Messung dokumentiert; VPS-Prüfungen offen |
 | Sicherung mit Zweitkopie und Restore-Probe auf der VPS | Spec 01, 31.4 | offen |
 | Überwachung auf der VPS | Spec 01, 31.5 | offen |
-| Leistungsmessung auf der VPS | Spec 01, 31.6 | offen; PR #1172 offen |
 | Wechsel: Testdaten bereinigen, Stufe B starten | Spec 01, 31.7 | offen; Drehbuch aus PR #1180 gemergt |
 | Abnahme Security Review Priorität 1 (Spec 13, Req 8.2/8.3) | Spec 13, 44.7 | offen |
+
+31.6 bleibt offen und ist nach Entscheid vom 11.12.2026 kein Wechsel- oder Go-Gate mehr. Der vorgegebene letzte
+Deploy bis 15.12. steht im Konflikt mit dem in 31.7 vorgesehenen Stufe-B-Deploy beim Wechsel am 17.12.; Ablauf
+vorher mit Fabian klären.
 
 Die Prüfliste Betrieb (44.3) ist erstellt; ihre Ausführung (44.4), die Angriffs-Tests (44.2), der
 fertige Bericht (44.5), die Nachprüfung (44.6) und die Abnahme (44.7) bleiben offen. Die Abnahme
@@ -84,7 +89,7 @@ müssen nachgeprüft oder mit Datum angenommen sein.
 | Voraussetzung | Aufgabe | Stand |
 |---|---|---|
 | Startwerte der Vollständigkeitsregeln | Spec 09, 29.8a | offen |
-| Synthetischer Probelauf | Spec 09, 29.10 | offen; Ergebnisbericht noch leer |
+| Synthetischer Probelauf vor Schreibstopp und Wechsel | Spec 09, 29.10 | offen; Ergebnisbericht noch leer |
 | Gate Echtbelege (Probelauf mit echten Belegen) | Spec 09, 30.1 | offen |
 | Restore-Probe auf Stufe B vor dem Bestandsimport (Richtwert 08.01.2027) | Spec 01, 31.9 | offen |
 | Weg nach aussen, Workflow und Secrets; Scanner einrichten | Spec 09, 28.4, 28.6 | offen |

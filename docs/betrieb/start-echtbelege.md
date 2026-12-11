@@ -9,8 +9,10 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) gehören nicht in diese Datei.
 ## Entscheid 28.11.2026: Variante B
 
 Entschieden von Fabian am 28.11.2026: **Variante B – die bestehende VPS wird produktiv.** Eine zweite VPS (bisher
-«Stufe B» als eigene Maschine) wird nicht bestellt. Der Stichtag bleibt: Ab 01.01.2027 läuft jeder neue Beleg über
-das Archiv, der Bestand 2026 ist bis 31.01.2027 importiert (Spec 09, E7). Grundlage:
+«Stufe B» als eigene Maschine) wird nicht bestellt. **Entscheid Fabian 11.12.2026:** Go und Stichtag sind neu
+18.12.2026 (bisher Go bis 31.12.2026 und Stichtag 01.01.2027); ab Stichtag läuft jeder neue Beleg über
+das Archiv. Der Bestand 2026 ist bis 31.01.2027 importiert (Spec 09, E7); die Abgrenzung der Belege vom
+18.–31.12.2026 ist noch zu klären. Grundlage:
 [ADR-020](../adr/ADR-020-produktiv-auf-bestehender-vps.md), Nachtrag 28.11.2026 in
 [ADR-010](../adr/ADR-010-plattform-zwei-stufen.md).
 
@@ -49,12 +51,13 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
 
 ### Entscheide
 
-- [ ] **Aufgabe 31.1 – Entscheide:** Am 28.11.2026 entschieden von Fabian: Leistungsmessung vor dem Stichtag,
-  verfehlte Ziele als Entscheid an Fabian (16.17, 16.26); eigenes Netz für Traefik und das Archiv (16.28);
+- [ ] **Aufgabe 31.1 – Entscheide:** Am 28.11.2026 entschieden von Fabian: verfehlte Leistungsziele als Entscheid an
+  Fabian (16.17, 16.26); eigenes Netz für Traefik und das Archiv (16.28);
   Zugangsdaten und Schlüssel der Stufe A bleiben (16.29); Restore-Probe mit angehaltener API im Wartungsfenster
   (16.30); Spec 09, E11. Zielzeit für den Wiederanlauf: ein Arbeitstag (16.31, 30.11.2026). Beleg:
   [Aufgabe 31.1](../../.kiro/specs/01-archiv-kern/tasks.md) und datierte Einträge in den
-  [Requirements](../../.kiro/specs/01-archiv-kern/requirements.md).
+  [Requirements](../../.kiro/specs/01-archiv-kern/requirements.md). Entscheid Fabian 11.12.2026: Die
+  Leistungsmessung darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate.
 
 ### Plattform, Daten und Deploy
 
@@ -147,12 +150,6 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
   [Notfallunterlagen](../notfall/notfallunterlagen.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md)
   und [Aufgaben 5.7 und 5.10](../../.kiro/specs/01-archiv-kern/tasks.md). Prüfung und Freigabe der Entwürfe sowie
   das Ausfüllen und Versiegeln der Notfallunterlagen sind offen.
-- [ ] **Req 16.16, 16.26 – Leistungsziele:** vor dem Stichtag gemessen auf der VPS als eigenes Compose-Projekt mit
-  synthetischen Daten (Entscheid 28.11.2026); ein verfehltes Ziel ist Fabian als Entscheid vorgelegt. Beleg: Messbericht; [Aufgabe 31.6](../../.kiro/specs/01-archiv-kern/tasks.md),
-  [Messvorbereitung Stufe B](./leistungsmessung-stufe-b.md) (noch nicht ausführungsbereit).
-  **Offen:** freigegebenes Messprojekt-Ziel und Hybrid-Nachweis; die vorhandene Anleitung berücksichtigt den
-  Werkzeug-Dienst und das geänderte Stufe-A-Budget noch nicht vollständig.
-
 ### Wechsel und Übernahme
 
 - [ ] **Req 16.15, 16.17, 16.19 – Testdaten verworfen:** Test-Buckets der Stufe A frühestens 1 Tag nach dem letzten
@@ -173,6 +170,10 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
 
 ### Nach dem Go
 
+- [ ] **Req 16.16, 16.26 – Leistungsziele:** Messung 31.6 bleibt geschuldet, darf aber nach dem Start erfolgen
+  (Entscheid Fabian 11.12.2026); ein verfehltes Ziel ist Fabian als Entscheid vorzulegen. Beleg: Messbericht;
+  [Messvorbereitung Stufe B](./leistungsmessung-stufe-b.md). **Offen:** Termin, freigegebenes Messprojekt-Ziel und
+  Hybrid-Nachweis; die Anleitung berücksichtigt Werkzeug-Dienst und Budget noch nicht vollständig.
 - [ ] **Aufgabe 31.9 – Restore-Probe auf Stufe B:** nach dem Probelauf mit echten Belegen und vor dem Import des
   Bestands grün. Beleg: Restore-Protokoll; [Restore-Nachweise](../abnahme/restore-probe-nachweise.md) und
   [Wechseldrehbuch, Schritt 11](./wechsel-stufe-b.md). **Offen:** freigegebener Weg zur Gate-Compose-Kopie und
@@ -187,15 +188,17 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
 | --- | --- |
 | 02.12.2026 | 31.1 Zielzeit für den Wiederanlauf – erledigt: ein Arbeitstag (entschieden 30.11.2026) |
 | 09.12.2026 | 31.10 eigenes Netz für Traefik und das Archiv (Infra-Repo) |
-| 11.12.2026 | 31.2 Stufenwerte und Prüfungen im Repo; 31.3 Speichermessung und Schutzmassnahmen |
-| 18.12.2026 | 31.4 Sicherung und Restore-Probe; 31.5 Überwachung |
-| 22.12.2026 | 31.6 Leistungsmessung |
-| 28.12.2026 | synthetischer Probelauf auf Stufe A (Spec 09, 29.10), danach keine Uploads mehr auf Stufe A |
-| 29.–30.12.2026 | 31.7 Wechsel |
-| 31.12.2026 | 31.8 Go/No-go; Probelauf mit echten Belegen (Spec 09, 30.1) |
-| 01.01.2027 | Stichtag (Spec 09, 30.2) |
-| 08.01.2027 | 31.9 Restore-Probe auf Stufe B vor dem Bestandsimport |
+| bis 15.12.2026 | Letzter Deploy und Abnahme Security Review; alle übrigen Wechselvoraussetzungen einschliesslich 31.4 Restore-Probe, 31.5 Überwachung und synthetischem Probelauf 29.10 abschliessen |
+| 16.12.2026 | Schreibstopp Stufe A; letzter Upload vor dem Leeren mindestens einen Tag zurück |
+| 17.12.2026 | 31.7 Wechsel auf Stufe B |
+| 18.12.2026 | 31.8 Go/No-go; nach Go Echtbeleg-Probelauf 30.1 und Stichtag 30.2 |
+| nach Go, vor Bestandsimport | 31.9 Restore-Probe auf Stufe B |
+| Termin offen, auch nach Start | 31.6 Leistungsmessung |
 | 31.01.2027 | Bestand 2026 importiert (Spec 09, 30.3, 30.4) |
+
+**Terminkonflikt:** 31.7 verlangt den Deploy der Stufe B beim Wechsel am 17.12.2026; der letzte Deploy ist
+gemäss Auftrag bis 15.12.2026 vorgesehen. Die zulässige Reihenfolge muss Fabian vor dem Wechsel klären;
+kein Gate wird dadurch aufgehoben.
 
 ## Nicht oder nur mit Aufwand umkehrbar
 

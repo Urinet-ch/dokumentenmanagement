@@ -11,7 +11,8 @@ freigegebene Nachweise verwenden.
 | Freigegebener Deploy-Stand und CI-Nachweis | [offen] |
 | Probelauf Spec 09, 29.10 / letzter Upload Stufe A | [offen] |
 | Art der ausschliesslich synthetischen oder anonymisierten Testdaten auf Stufe A | [offen] |
-| Nachweise 31.2–31.6, 31.10 und 1.10 | [offen] |
+| Nachweise 31.2–31.5, 31.10 und 1.10 | [offen] |
+| 31.6 Leistungsmessung: späterer Termin / Nachweis (kein Wechsel-Gate) | [offen] |
 | #757: freigegebener Merge- und Deploy-Stand | [offen] |
 | Probe-Gate: api angehalten, bei jedem Ende gestartet, Probe und Alarme nach Fensterende | [offen] |
 | Verfehltes Leistungsziel / Entscheid Fabian, falls nötig | [offen] |

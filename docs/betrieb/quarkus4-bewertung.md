@@ -1,7 +1,8 @@
 # Bewertung Quarkus 4 und Cucumber-Hauptversionen
 
-Stand: 01.12.2026, Basis `cae354c6`. **Empfehlung: nach dem Stichtag
-01.01.2027**, nicht jetzt. Der gemeinsame Versuch ist nicht lauffähig; eine Migration
+Stand: 01.12.2026, Basis `cae354c6`. **Empfehlung: nach dem Stichtag**, nicht jetzt.
+Der Stichtag ist seit Entscheid Fabian vom 11.12.2026 der 18.12.2026 (bisher 01.01.2027).
+Der gemeinsame Versuch ist nicht lauffähig; eine Migration
 von Serialisierung, Schnittstellen und Tests ist grösser als eine kleine Anpassung.
 Auch nach dem Stichtag erst nach vollständiger Prüfung übernehmen.
 

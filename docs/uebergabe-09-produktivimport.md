@@ -1,13 +1,15 @@
 # Übergabe: Spec 09 Produktivimport
 
-Stand 28.11.2026 · Auftraggeber Fabian · Repo `Urinet-ch/dokumentenmanagement`
+Stand 28.11.2026, Terminnachtrag 11.12.2026 · Auftraggeber Fabian · Repo `Urinet-ch/dokumentenmanagement`
 
 ## Auftrag
 Die Spec `.kiro/specs/09-produktivimport/` wird Welle für Welle (27 bis 30) nach dem Crew-Modell aus
-`docs/umsetzungsplan.md` umgesetzt. Ziel: Ab dem Stichtag (Richtwert 01.01.2027) läuft jeder neue Beleg über das
+`docs/umsetzungsplan.md` umgesetzt. Ziel: Ab dem Stichtag 18.12.2026 (Entscheid Fabian 11.12.2026, bisher
+01.01.2027) läuft jeder neue Beleg über das
 UriNet Archiv, und der Bestand 2026 ist bis 31.01.2027 vollständig übernommen. Papier kommt über den Netzwerkscanner
 als Stapel mit QR-Trennblättern ins Archiv. Welle 30 mit echten Belegen beginnt erst nach dem Entscheid zum Start mit
-Echtbelegen (PR #731).
+Echtbelegen (PR #731, Variante B entschieden) und den geltenden Gates einschliesslich Go/No-go. 31.6 ist seit
+11.12.2026 kein Gate mehr, die übrigen bleiben. Abgrenzung der Belege vom 18.–31.12.2026 noch klären.
 
 ## Grundlagen
 | Dokument | Inhalt |
@@ -51,9 +53,9 @@ Echtbelegen (PR #731).
 ## Offene Entscheide und Klärungen
 | # | Thema | Wirkung auf die Umsetzung |
 | --- | --- | --- |
-| #731 | Start mit Echtbelegen (Varianten A, B, C) | Gate für Welle 30; Zeitpunkt des Stichtags |
+| #731 | Start mit Echtbelegen | Variante B entschieden; Welle 30 nach den geltenden Gates |
 | E6 | Übertragungsweg Scanner | SFTP nach Spike; sonst E-Mail-Eingang (Aufgabe 28.11) oder Mac-Netzwerkordner |
-| E7 | Stichtag und Ende des Bestandsimports | Zeitrahmen, gebunden an #731 |
+| E7 | Stichtag und Ende des Bestandsimports | Stichtag 18.12.2026, Bestand bis 31.01.2027; Abgrenzung noch offen |
 | E8 | Private Zahlungsquittungen als Anhang | Aktion «als Anhang verknüpfen» |
 | E9 | Projektdokumente nur als freigegebene PDF | Unterordner des Mac-Eingangs |
 | E10 | Weg des Scan-Eingangs nach aussen | Aufgaben 28.3 und 28.4 |

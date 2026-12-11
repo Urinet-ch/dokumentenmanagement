@@ -29,6 +29,11 @@ Stufe A liegt und Test-Buckets erst 1 Tag nach dem letzten Upload gelöscht werd
 abgeschlossen (Richtwert 24.12. bis 28.12.2026, bisher «vom 28.12. bis 31.12.2026»); Spec 01, Welle 31 läuft parallel
 zu den Wellen 27 bis 29.
 
+**Geändert 11.12.2026 (Entscheid Fabian):** Go und Stichtag sind der 18.12.2026. Der synthetische Probelauf 29.10
+muss vor dem Schreibstopp am 16.12.2026 abgeschlossen sein; der Wechsel folgt am 17.12.2026. Die bisherigen
+Richtwerte bis Ende Dezember gelten dafür nicht mehr. Der Bestandstermin 31.01.2027 bleibt; die Abgrenzung der
+Belege vom 18.–31.12.2026 ist noch zu klären. Spec 01, 31.6 darf nach dem Start erfolgen; alle übrigen Gates bleiben.
+
 ## Welle 27 — Entscheide, Grundlagen und Spike
 - [x] 27.1 Entscheide und Bestandsaufnahme [Fabian]
   - Erledigt 28.11.2026: Entscheide E8 bis E13 von Fabian, datiert in design.md, «Open Points» (nachgetragen mit
@@ -307,19 +312,20 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 2.9, 16.1_
   - _Abhängig von: 28.6, 28.10, 29.1_
 
-## Welle 30 — Stichtag und Produktivimport (Fabian, erst nach Spec 01, Welle 31)
+## Welle 30 — Stichtag und Produktivimport (Fabian, nach den Gates aus Spec 01, Welle 31)
 - [ ] 30.1 Gate Echtbelege [Fabian]
   - Geändert 28.11.2026 (entschieden von Fabian am 28.11.2026, Variante B; bisher «Entscheid #731 (Variante A, B
     oder C) liegt vor; die dann geltenden Voraussetzungen sind erfüllt (z. B. Spec 01, 5.11 Stufe B, 5.4
     Produktivbetrieb, 5.5 Sicherung, oder die Änderung von 16.15 und 16.17 durch den Entscheid)»): Das Archiv läuft
     auf Stufe B auf der bestehenden VPS (Spec 01, 16.17); die Gates aus Spec 01, Welle 31 sind mit Betriebsnachweis
-    erfüllt und das Go/No-go (Spec 01, 31.8) ist «Go».
-  - Probelauf mit wenigen echten Belegen auf Stufe B, Richtwert 31.12.2026; Messung nach 3.10.
+    erfüllt und das Go/No-go (Spec 01, 31.8) ist «Go». Ausnahme seit Entscheid Fabian 11.12.2026: 31.6 ist kein Gate.
+  - Probelauf mit wenigen echten Belegen auf Stufe B nach Go am 18.12.2026; Messung nach 3.10 bleibt erforderlich.
   - Ergebnis in `docs/abnahme/09-echtbelege.md` (ohne Inhalte und Nummern echter Belege).
   - _Anforderungen: 3.10, 16.2_
   - _Abhängig von: 29.10, Spec 01: 31.8_
 
 - [ ] 30.2 Umstellung zum Stichtag [Fabian]
+  - Stichtag 18.12.2026 (Entscheid Fabian 11.12.2026); die Abgrenzung gegenüber dem Bestand 2026 ist noch zu klären.
   - Generatoren auf Archiv-Versand, Mac-Eingang einrichten, Weiterleitung an `<archiv-postfach>`, Scanprofile auf den
     Mandanten `urinet`.
   - _Anforderungen: 16.5_

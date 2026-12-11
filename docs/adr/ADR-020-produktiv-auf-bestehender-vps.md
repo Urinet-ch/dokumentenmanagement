@@ -6,6 +6,11 @@ Löst ADR-010 teilweise ab (Punkte 5 und 6 sowie die Alternative «Dauerhaft auf
 
 **Datum:** 28.11.2026
 
+**Nachtrag 11.12.2026 (Entscheid Fabian):** Go und Stichtag neu 18.12.2026 statt 31.12.2026 bzw. 01.01.2027;
+Leistungsmessung 31.6 darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate. Die übrigen Gates,
+insbesondere die Restore-Probe, und der Bestandstermin 31.01.2027 bleiben. Die nachfolgenden Daten und Aussagen
+zur Messung vor dem Stichtag geben den historischen Entscheid vom 28.11. wieder.
+
 ## Kontext
 - ADR-010 sah zwei Plattformen vor: Stufe A auf der bestehenden VPS nur mit Testdaten und Stufe B auf einer
   eigenen VPS, bevor echte Belege ins Archiv kommen (Req 16.15, 16.17). Begründung: Die bestehende VPS teilt das Netz
