@@ -345,6 +345,12 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Anforderungen: 4.10, 4.11_
   - _Abhängig von: 3.7_
 
+- [x] 3.10 Upload-Fortschritt nach Annahme [Frontend]
+  - PWA-Anzeige je Datei vom tatsächlichen Upload-Fortschritt bis zum Status im Eingangskorb oder Fehler; Status bleibt über Navigation und Neuladen erhalten, auch bei Handy-Erfassung
+  - Nachverfolgung per sichtbarer Dokumentstatus-API, getrennt nach Benutzer und Mandant; Sichtbarkeit und Dateiname nach Req 2.3 sowie 3.11/3.12; Statuswechsel barrierefrei ansagen, keine Prozentwerte für OCR/KI
+  - Browser-Szenario, fokussierte Frontend-Tests sowie Anleitung und Hilfe nachführen
+  - _Anforderungen: 8.12_
+
 ## Welle 4 — CSV-Import, Suche, Generatoren, Altbestand
 
 - [x] 4.1 CSV-Erkennung und Spaltenzuordnung [Backend]
@@ -637,7 +643,7 @@ der Bestand 2026 ist bis 31.01.2027 importiert. Kein Agent greift auf die VPS, d
 Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen nur mit Betriebsnachweis.
 
 - [x] 31.1 Entscheide zu Variante B [Fabian]
-  - Entschieden von Fabian am 28.11.2026 (eingetragen in Req 16.17, 16.26, 16.28–16.30): Leistungsmessung vor dem Stichtag (31.6), ein verfehltes Ziel wird Fabian als Entscheid vorgelegt, kein automatischer Stopp; eigenes Netz nur für Traefik und das Archiv im Infra-Repo (31.10); Zugangsdaten, Daten- und Manifest-Schlüssel der Stufe A bleiben, nur Testdaten werden bereinigt; Restore-Probe mit angehaltener API in einem Wartungsfenster (Probe-Anteil am 04.12.2026 auf 1088 MiB / 0.6 CPU angepasst); Spec 09, E11: Budget 2144 MiB / 1.6 CPU inklusive `sftp`
+  - Entschieden von Fabian am 28.11.2026 (eingetragen in Req 16.17, 16.26, 16.28–16.30): Leistungsmessung vor dem Stichtag (31.6), ein verfehltes Ziel wird Fabian als Entscheid vorgelegt, kein automatischer Stopp; eigenes Netz nur für Traefik und das Archiv im Infra-Repo (31.10); Zugangsdaten, Daten- und Manifest-Schlüssel der Stufe A bleiben, nur Testdaten werden bereinigt; Restore-Probe mit angehaltener API in einem Wartungsfenster (Probe-Anteil am 04.12.2026 auf 1088 MiB / 0.6 CPU angepasst); Spec 09, E11: damals Budget 2144 MiB / 1.6 CPU inklusive `sftp`; Entscheid Fabian 11.12.2026: neu 2400 MiB / 1.7 CPU inklusive Werkzeug-Dienst
   - Entschieden von Fabian am 30.11.2026 (eingetragen in Req 16.31): Zielzeit für den Wiederanlauf auf einer neuen VPS ein Arbeitstag ab dem Entscheid «neu aufbauen» bis Health UP mit den Daten der letzten Sicherung
   - _Anforderungen: 16.17, 16.26, 16.28, 16.29, 16.30, 16.31_
 
@@ -651,7 +657,7 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
   - _Abhängig von: 31.10 (Name des Netzes)_
 
 - [ ] 31.3 Speichermessung und Schutzmassnahmen auf der VPS prüfen [Fabian] [Infra] [QA]
-  - Richtwert bis 11.12.2026. Messung aus 1.10 mit Budget 2144 MiB / 1.6 CPU inklusive `sftp` (Entscheid Fabian 28.11.2026, Spec 09, E11) abschliessen (Messbericht ohne Namen anderer Apps), Health und Speicherabbrüche der anderen Apps während der Messung (16.18)
+  - Richtwert bis 11.12.2026. Messung aus 1.10 mit Budget 2400 MiB / 1.7 CPU inklusive `sftp` und Werkzeug-Dienst (Entscheid Fabian 11.12.2026; zuvor 1.6 CPU nach E11 vom 28.11.2026) abschliessen (Messbericht ohne Namen anderer Apps), Health und Speicherabbrüche der anderen Apps während der Messung (16.18)
   - Auf der VPS prüfen: in den internen Netzen des Archivs nur Container des Archivs, `api` und `kc` nur am internen Netz und am eigenen Netz von Traefik und Archiv, an dem keine andere App hängt, nicht mehr am Netz «web», `sftp` am internen Netz und am eigenen Netz von Traefik und Archiv, nie am Netz «web», keine veröffentlichten Ports ausser dem Eingang nach Spec 09, 1.6 (16.28); Secret-Dateien nur in Diensten des Archivs (16.29)
   - Ergebnis im Wechselprotokoll (nur Namen und Zähler, keine Werte)
   - _Anforderungen: 16.15, 16.18, 16.28, 16.29, 16.30_

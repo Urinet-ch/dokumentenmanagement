@@ -15,11 +15,13 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { httpFehlerText } from '../gemeinsam/http-fehler';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { HilfeLeiste } from '../hilfe/hilfe-leiste.service';
 import { UploadErgebnis, UploadFehler, UploadPort } from './upload-port';
+import { UploadFortschritt, uploadInhaber } from './upload-fortschritt';
 import { uploadProblem } from './upload-problem';
 
 export const ERLAUBTE_TYPEN =
@@ -48,6 +50,8 @@ export interface Zeile {
 })
 export class Upload {
   private readonly upload = inject(UploadPort);
+  private readonly uploadFortschritt = inject(UploadFortschritt);
+  private readonly anmeldung = inject(AnmeldungService);
   private readonly injector = inject(Injector);
   protected readonly hilfe = inject(HilfeLeiste);
   private laufend?: Subscription;
@@ -72,7 +76,10 @@ export class Upload {
   protected readonly zeilen = computed<Zeile[]>(() => {
     const ergebnisse = this.ergebnisse();
     const dateien = this.dateien();
-    return dateien.map((datei, index) => ({ datei, ...auswerten(zuordnen(ergebnisse, dateien, index), !!ergebnisse) }));
+    return dateien.map((datei, index) => {
+      const ergebnis = zuordnen(ergebnisse, dateien, index);
+      return { datei, ...auswerten(ergebnis, !!ergebnisse) };
+    });
   });
   protected readonly hatAbgelehntenUpload = computed(() => this.zeilen().some((zeile) => zeile.ausgang === 'abgelehnt'));
 
@@ -138,6 +145,8 @@ export class Upload {
         if (ereignis.typ === 'fortschritt') {
           this.prozent.set(ereignis.prozent);
         } else if (ereignis.typ === 'fertig') {
+          this.uploadFortschritt.benutzerWechsel(uploadInhaber(this.anmeldung.benutzer()));
+          this.uploadFortschritt.uebernehmen(ereignis.ergebnisse);
           this.ergebnisse.set(ereignis.ergebnisse);
           this.beenden();
         } else {
@@ -188,7 +197,10 @@ function zuordnen(
   return treffer.length === 1 && dateien.filter((d) => d.name === name).length === 1 ? treffer[0] : undefined;
 }
 
-function auswerten(ergebnis: UploadErgebnis | undefined, abgeschlossen: boolean): Omit<Zeile, 'datei'> {
+function auswerten(
+  ergebnis: UploadErgebnis | undefined,
+  abgeschlossen: boolean,
+): Omit<Zeile, 'datei'> {
   if (!abgeschlossen) {
     return {};
   }
