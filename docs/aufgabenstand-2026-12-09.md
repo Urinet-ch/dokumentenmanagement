@@ -39,7 +39,9 @@ Stand 11.12.2026: Der Golden-Lauf zum Erfassungsprompt v7 (PR #953) ist bestande
 richtig, 0 falsche Felder ab Schwelle 0.8. Der Nachweis zur Speichermessung aus Aufgabe 31.3 steht
 in `docs/spikes/stufe-a-speicher.md`; die Aufgabe bleibt offen, da die Prüfung der Schutzmassnahmen
 auf der VPS dort nicht belegt ist. Die Nachprüfungen SR-B2-01, SR-B8-01 und SR-B8-04 sind im
-Bericht dokumentiert; spätere Merges sind nicht als ausgerollt belegt.
+Bericht dokumentiert. Am 11.12.2026 wurde Stand `76e8219ab` ausgerollt (Deploy-Lauf
+`48718765435`); er enthält PR #1111 zu SR-B5-01 und PR #1186. Spätere Merges sind noch nicht
+als ausgerollt belegt.
 
 ### A. Vor dem ersten echten Beleg (Spec 01, 31.8 Go/No-go)
 
@@ -52,7 +54,7 @@ Ohne Go/No-go kommt kein echter Beleg ins Archiv; Fabian entscheidet bei No-go �
 | Sicherung mit Zweitkopie und Restore-Probe auf der VPS | Spec 01, 31.4 | offen |
 | Überwachung auf der VPS | Spec 01, 31.5 | offen |
 | Leistungsmessung auf der VPS | Spec 01, 31.6 | offen; PR #1172 offen |
-| Wechsel: Testdaten bereinigen, Stufe B starten | Spec 01, 31.7 | offen; PR #1180 offen |
+| Wechsel: Testdaten bereinigen, Stufe B starten | Spec 01, 31.7 | offen; Drehbuch aus PR #1180 gemergt |
 | Abnahme Security Review Priorität 1 (Spec 13, Req 8.2/8.3) | Spec 13, 44.7 | offen |
 
 Die Prüfliste Betrieb (44.3) ist erstellt; ihre Ausführung (44.4), die Angriffs-Tests (44.2), der
@@ -72,8 +74,8 @@ angenommen sowie die Freigabe des Berichts durch Fabian.
 | SR-B8-01 | nachgeprüft | 46.41 |
 | SR-B8-04 | nachgeprüft (Code; Live-Prüfung offen) | 46.40 |
 
-SR-B5-01 ist im Bericht weiterhin «in Arbeit». PR #1184 zu SR-B2-01 ist offen und zählt nicht als
-Abschluss. PR #1174 zur Mandantenabbau-Folgearbeit ist ebenfalls offen; der Live-Weg ist laut
+SR-B5-01 ist im Bericht weiterhin «in Arbeit». PR #1184 zu SR-B2-01 und PR #1174 zur
+Mandantenabbau-Folgearbeit sind gemergt; der Live-Weg beim Mandantenabbau ist laut
 Nachprüfungsbericht noch nicht belegt. Ein gemergter Teil genügt nicht; Befunde der Stufe `mittel`
 müssen nachgeprüft oder mit Datum angenommen sein.
 
