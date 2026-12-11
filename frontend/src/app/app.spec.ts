@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
 import { Subject } from 'rxjs';
 import { App, SEITE_NEU_LADEN } from './app';
-import { WarteschlangeService } from './erfassen/handy/warteschlange/warteschlange.service';
+import { UnzugeordnetFrage, WarteschlangeService } from './erfassen/handy/warteschlange/warteschlange.service';
 import { EingangskorbEntwurfSpeicher } from './eingangskorb/entwurf-speicher';
 import { Entwurf } from './eingangskorb/entwurf';
 import { BrandingService, STANDARD_BRANDING } from './gemeinsam/branding.service';
@@ -73,6 +73,7 @@ describe('App (Req 2.6, 8.6)', () => {
   let activateUpdate: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
   let seiteNeuLaden: ReturnType<typeof vi.fn<() => void>>;
   let uploadEintraege: ReturnType<typeof signal<readonly UploadFortschrittEintrag[]>>;
+  let unzugeordnet: ReturnType<typeof signal<UnzugeordnetFrage | null>>;
 
   beforeEach(() => {
     anmeldung = new AnmeldungAttrappe();
@@ -83,6 +84,7 @@ describe('App (Req 2.6, 8.6)', () => {
     activateUpdate = vi.fn<() => Promise<boolean>>();
     seiteNeuLaden = vi.fn<() => void>();
     uploadEintraege = signal<readonly UploadFortschrittEintrag[]>([]);
+    unzugeordnet = signal<UnzugeordnetFrage | null>(null);
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -103,6 +105,9 @@ describe('App (Req 2.6, 8.6)', () => {
               bereinigungAbwarten: vi.fn(async () => undefined),
               eigeneIds: vi.fn(() => []),
               eigeneLoeschen: vi.fn(async () => undefined),
+              unzugeordnetFrage: unzugeordnet,
+              unzugeordnetUebernehmen: vi.fn(async () => { unzugeordnet.set(null); return 1; }),
+              unzugeordnetAblehnen: vi.fn(async () => { unzugeordnet.set(null); return 1; }),
             };
           },
         },
@@ -152,6 +157,23 @@ describe('App (Req 2.6, 8.6)', () => {
   it('startet die Warteschlange der Handy-Erfassung mit der App (Req 4.5)', async () => {
     await zeigen();
     await vi.waitFor(() => expect(warteschlangeGestartet).toBe(true));
+  });
+
+  it('fragt nach der Anmeldung auch auf der Startseite nach Aufnahmen ohne Zuordnung', async () => {
+    const fixture = await fixtureZeigen();
+    unzugeordnet.set({ anzahl: 1, aufgenommen: [new Date().toISOString()], ids: ['aufnahme'] });
+    anmeldung.als('inhaber');
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-test=unzugeordnet-frage]')?.textContent)
+        .toContain(TEXTE.handy.unzugeordnetFrage(1));
+    });
+    fixture.nativeElement.querySelector('[data-test=unzugeordnet-ablehnen]').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-test=unzugeordnet-frage]')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain(TEXTE.handy.unzugeordnetAbgelehnt);
   });
 
   it('zeigt den Titel und ohne Anmeldung kein Menü', async () => {
