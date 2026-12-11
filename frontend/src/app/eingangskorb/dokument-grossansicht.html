@@ -68,7 +68,7 @@
       <button
         mat-button
         type="button"
-        [disabled]="dateiLaedt() || originalNr() === 9999"
+        [disabled]="dateiLaedt() || originalNr() >= (letztesOriginal() ?? 9999)"
         (click)="originalWechseln(originalNr() + 1)"
         data-test="naechstes-original"
       >
