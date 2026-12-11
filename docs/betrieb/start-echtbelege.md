@@ -50,6 +50,25 @@ Go/No-go folgt erst nach dem Wechsel. Die ausgefüllte
 [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md) und geschützte Einzelprotokolle tragen die
 Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betriebsnachweise.
 
+### Stand am 11.12.2026: Nachweise, Zuständigkeit und Termin
+
+| Punkt | Stand und Beleg | Zuständig und Termin |
+| --- | --- | --- |
+| 31.2 – Stufenwerte und Prüfungen | In `tasks.md` offen; die Compose-Datei auf `main` beschreibt weiterhin Stufe A. Der Repo-Stand ersetzt weder Merge noch Deploy. | Backend/Infra; Repo-Prüfungen bis 11.12., Merge und Deploy erst im Wechsel am 17.12. |
+| 31.3 – Speicher und Schutz | Fabian bestätigte am 11.12. den zweiten Messlauf und die Netzprüfung; dokumentiert in [Messbericht](../spikes/stufe-a-speicher.md). Die Prüfung der Stufe-B-Netze bleibt beim Wechsel offen. | Fabian/Infra; erneute Netzprüfung beim Wechsel am 17.12. |
+| 31.4 – Sicherung und Restore-Probe | Offen. Zwei grüne Workflow-Läufe vom 06.12. sind im [Nachweisentwurf](../abnahme/restore-probe-nachweise.md) erfasst; sie belegen weder alle Restore-Schritte noch den negativen `forget`-Test, die Messung oder die vollständigen Fehlerfälle. Die offenen PRs #1214, #1206 und #1194 liefern Teilvorbereitung, keine Betriebsabnahme. | Fabian/Infra; bis 15.12. und zwingend vor 31.7. |
+| 31.5 – Überwachung | Offen; ein Monitoring-PR (#1222) ist Draft und damit weder freigegeben noch Betriebsnachweis. | Fabian/Infra; bis 15.12. und zwingend vor 31.7. |
+| 31.6 – Leistungsmessung | Offen; PR #1172 ist Draft. Nach Entscheid vom 11.12. darf die Messung nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate. | Fabian/Infra; Termin noch festzulegen, Messung bleibt geschuldet. |
+| 29.10 – synthetischer Probelauf | Offen; das Ergebnisprotokoll ist noch kein Betriebsnachweis. | Fabian/QA; vor dem Schreibstopp am 16.12. |
+| 31.7 – Wechsel und Bereinigung | Offen. PR #1209 ist gemergt und liefert Stopp-/Bereinigungswerkzeuge; die Ausführung, das vollständige Inventar und das Wechselprotokoll fehlen weiterhin. | Fabian/Infra; geplant 17.12., nur nach Ablauf aller Sperren und mindestens 24 Stunden seit dem letzten Upload. |
+| 44.7 – Security-Abnahme | Offen; der Bericht ist nicht fertiggestellt und nicht durch Fabian freigegeben. Spec 13 nennt für Welle 44 weiterhin den 30.12.; das liegt nach dem Go-Termin und ist vor dem Go zu klären, ohne das Review zu kürzen. | Review/Zweitlesung und Fabian; vor dem Go am 18.12. |
+| 31.8 – Go/No-go | Offen. PR #1192 ist eine gemergte Checkliste mit Nachweisquellen, kein Go-Nachweis. | Fabian/QA; 18.12., nach 31.7 und der Security-Abnahme. |
+
+Die Reihenfolge samt Abbruchkriterien und Rückwegen ist in
+[Go/No-go am 18.12.2026](./go-no-go-18-12.md) festgehalten. Sie ersetzt weder die Aufgabenliste noch den
+Betriebsnachweis. Bei einem offenen oder nicht belegten Gate bleibt es beim No-go; die Checkboxen werden dadurch
+nicht vorab abgehakt.
+
 ### Entscheide
 
 - [ ] **Aufgabe 31.1 – Entscheide:** Am 28.11.2026 entschieden von Fabian: verfehlte Leistungsziele als Entscheid an
