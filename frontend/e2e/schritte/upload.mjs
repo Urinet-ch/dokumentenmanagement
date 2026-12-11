@@ -57,16 +57,11 @@ async function uploadsWeiterleiten(welt) {
     passt: (anfrage) => {
       const methode = anfrage.method();
       const pfad = new URL(anfrage.url()).pathname;
-      return (
-        (methode === 'POST' && pfad === '/api/v1/dokumente') ||
-        (methode === 'GET' && /^\/api\/v1\/dokumente\/[0-9a-f-]+$/i.test(pfad))
-      );
+      return (methode === 'POST' && pfad === '/api/v1/dokumente')
+        || (methode === 'GET' && /^\/api\/v1\/dokumente\/[0-9a-f-]+$/i.test(pfad));
     },
     merken: async () =>
-      (await welt.seite.evaluate(() => window.__archivUploads?.shift())) ?? {
-        namen: [],
-        zusammenfassen: false,
-      },
+      (await welt.seite.evaluate(() => window.__archivUploads?.shift())) ?? { namen: [], zusammenfassen: false },
   });
 }
 
@@ -123,21 +118,15 @@ Given('die API meldet die Sitzung als abgelaufen', async function () {
   this.weiterleitung.sitzungAbgelaufen = true;
 });
 
-Given(
-  /^die Datei «(.+)» ist (ein Text|leer|abgeschnitten|grösser als 50 MB)$/,
-  function (name, art) {
-    zustand(this).inhalte.set(name, inhalt(name, art));
-  },
-);
+Given(/^die Datei «(.+)» ist (ein Text|leer|abgeschnitten|grösser als 50 MB)$/, function (name, art) {
+  zustand(this).inhalte.set(name, inhalt(name, art));
+});
 
-Given(
-  /^«(.+)» im Mandanten «(.+)» hat die Datei «(.+)» schon hochgeladen$/,
-  async function (rolle, mandant, name) {
-    const [ergebnis] = await direktHochladen(rolle, mandant, dateien(this, name));
-    assert.equal(ergebnis.status, 'NEU', JSON.stringify(ergebnis));
-    echteDokumente(this).set(name, ergebnis.id);
-  },
-);
+Given(/^«(.+)» im Mandanten «(.+)» hat die Datei «(.+)» schon hochgeladen$/, async function (rolle, mandant, name) {
+  const [ergebnis] = await direktHochladen(rolle, mandant, dateien(this, name));
+  assert.equal(ergebnis.status, 'NEU', JSON.stringify(ergebnis));
+  echteDokumente(this).set(name, ergebnis.id);
+});
 
 When(/^ich die Dateien «(.+)» auswähle$/, async function (liste) {
   await uploadsWeiterleiten(this);
@@ -155,11 +144,7 @@ When(/^ich die Dateien «(.+)» auswähle$/, async function (liste) {
 
 When(/^ich die Dateien «(.+)» in die Ablage ziehe$/, async function (liste) {
   await uploadsWeiterleiten(this);
-  const daten = dateien(this, liste).map((d) => ({
-    name: d.name,
-    typ: d.mimeType,
-    inhalt: d.buffer.toString('base64'),
-  }));
+  const daten = dateien(this, liste).map((d) => ({ name: d.name, typ: d.mimeType, inhalt: d.buffer.toString('base64') }));
   const uebertragung = await this.seite.evaluateHandle((liste) => {
     const dt = new DataTransfer();
     for (const d of liste) {
@@ -174,9 +159,7 @@ When(/^ich die Dateien «(.+)» in die Ablage ziehe$/, async function (liste) {
 });
 
 When(/^ich «(.+)» nach (oben|unten) verschiebe$/, async function (datei, richtung) {
-  await this.seite
-    .getByRole('button', { name: `«${datei}» nach ${richtung}`, exact: true })
-    .click();
+  await this.seite.getByRole('button', { name: `«${datei}» nach ${richtung}`, exact: true }).click();
 });
 
 When('ich «als ein Dokument» wähle', async function () {
@@ -200,70 +183,45 @@ Then(/^sehe ich die Dateien «(.+)» in dieser Reihenfolge$/, async function (li
   assert.deepEqual(namen, erwartet);
 });
 
-Then(
-  /^hat das Archiv einen Upload mit «(.+)» (mit|ohne) «zusammenfassen» erhalten$/,
-  { timeout: 150_000 },
-  async function (liste, art) {
-    await ergebnisAbwarten(this);
-    const anfragen = this.weiterleitung.anfragen
-      .filter(({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente')
-      .map(({ namen, zusammenfassen }) => ({ namen, zusammenfassen }));
-    assert.deepEqual(anfragen, [{ namen: liste.split(', '), zusammenfassen: art === 'mit' }]);
-  },
-);
+Then(/^hat das Archiv einen Upload mit «(.+)» (mit|ohne) «zusammenfassen» erhalten$/, { timeout: 150_000 }, async function (liste, art) {
+  await ergebnisAbwarten(this);
+  const anfragen = this.weiterleitung.anfragen
+    .filter(({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente')
+    .map(({ namen, zusammenfassen }) => ({ namen, zusammenfassen }));
+  assert.deepEqual(anfragen, [{ namen: liste.split(', '), zusammenfassen: art === 'mit' }]);
+});
 
 Then(/^hat das Archiv daraus (ein Dokument|je Datei ein Dokument) angelegt$/, async function (art) {
   const uploads = () =>
-    this.weiterleitung.anfragen.filter(
-      ({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente',
-    );
+    this.weiterleitung.anfragen.filter(({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente');
   for (let versuch = 0; versuch < 50 && uploads()[0]?.antwort === undefined; versuch++) {
     await this.seite.waitForTimeout(100);
   }
   const [{ status, antwort }] = uploads();
   assert.equal(status, 202, JSON.stringify(antwort));
-  assert.ok(
-    antwort.every((e) => e.status === 'NEU' && e.id),
-    JSON.stringify(antwort),
-  );
+  assert.ok(antwort.every((e) => e.status === 'NEU' && e.id), JSON.stringify(antwort));
   const ids = new Set(antwort.map((e) => e.id));
   assert.equal(ids.size, art === 'ein Dokument' ? 1 : antwort.length, JSON.stringify(antwort));
 });
 
 Then('sehe ich je Datei das Ergebnis:', { timeout: 150_000 }, async function (tabelle) {
   const ueberschrift = await ergebnisAbwarten(this);
-  assert.equal(
-    await ueberschrift.evaluate((e) => e === document.activeElement),
-    true,
-    'Fokus nicht auf dem Ergebnis',
-  );
+  assert.equal(await ueberschrift.evaluate((e) => e === document.activeElement), true, 'Fokus nicht auf dem Ergebnis');
   for (const zeile of tabelle.hashes()) {
-    const eintrag = this.seite.locator('li.datei', {
-      has: this.seite.getByText(zeile.datei, { exact: true }),
-    });
+    const eintrag = this.seite.locator('li.datei', { has: this.seite.getByText(zeile.datei, { exact: true }) });
     assert.equal(await eintrag.getAttribute('data-ausgang'), zeile.ausgang, zeile.datei);
     const text = await eintrag.locator('[data-test=ergebnis]').innerText();
-    assert.ok(
-      text.includes(zeile.meldung),
-      `${zeile.datei}: «${text}» enthält nicht «${zeile.meldung}»`,
-    );
+    assert.ok(text.includes(zeile.meldung), `${zeile.datei}: «${text}» enthält nicht «${zeile.meldung}»`);
   }
 });
 
 Then(/^führt «(.+)» zum vorhandenen Dokument$/, async function (datei) {
-  const eintrag = this.seite.locator('li.datei', {
-    has: this.seite.getByText(datei, { exact: true }),
-  });
-  assert.equal(
-    await eintrag.getByRole('link').getAttribute('href'),
-    `/dokument/${echteDokumente(this).get(datei)}`,
-  );
+  const eintrag = this.seite.locator('li.datei', { has: this.seite.getByText(datei, { exact: true }) });
+  assert.equal(await eintrag.getByRole('link').getAttribute('href'), `/dokument/${echteDokumente(this).get(datei)}`);
 });
 
 Then(/^bietet «(.+)» keinen Link$/, async function (datei) {
-  const eintrag = this.seite.locator('li.datei', {
-    has: this.seite.getByText(datei, { exact: true }),
-  });
+  const eintrag = this.seite.locator('li.datei', { has: this.seite.getByText(datei, { exact: true }) });
   assert.equal(await eintrag.getByRole('link').count(), 0);
 });
 
