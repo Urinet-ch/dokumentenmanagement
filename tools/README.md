@@ -23,8 +23,10 @@ python3 -m unittest tools/wechsel/test_wechsel.py
 ```
 
 Die Tests verwenden S3- und Docker-Attrappen und greifen weder auf MinIO noch auf ein Docker- oder S3-System zu.
-Die Betriebswerkzeuge starten standardmässig als Trockenlauf; die Ausführung und Löschung benötigen getrennte,
-ausdrückliche Optionen. Details und Grenzen stehen im [Wechseldrehbuch](../docs/betrieb/wechsel-stufe-b.md).
+Der bestehende CI-Compose-Testlauf nimmt diese Suite über `load_tests` auf; Änderungen an Workflow-Dateien sind
+nicht erforderlich. Die Betriebswerkzeuge starten standardmässig als Trockenlauf; die Ausführung und Löschung
+benötigen getrennte, ausdrückliche Optionen. Details und Grenzen stehen im
+[Wechseldrehbuch](../docs/betrieb/wechsel-stufe-b.md).
 
 ## Compose-Konsistenzprüfung
 

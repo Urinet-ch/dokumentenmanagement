@@ -13,6 +13,9 @@ from tools.wechsel.gemeinsam import WechselFehler
 
 
 TEST_BUCKET_PREFIX = "urinet-archiv-a-"
+PROBE_BUCKET_PREFIX = "urinet-archiv-p-"
+PRODUCTIVE_BUCKET = "urinet-archiv-urinet"
+PRODUCTIVE_BUCKET_PREFIX = "urinet-archiv-"
 MAX_KEYS = 1000
 BUCKET_NAME = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 
@@ -93,8 +96,38 @@ def pruefe_test_bucket(bucket, produktive_praefixe):
     pruefe_bucket_name(bucket)
     if not bucket.startswith(TEST_BUCKET_PREFIX):
         raise WechselFehler("Nur inventarisierte Stufe-A-Test-Buckets dürfen bereinigt werden.")
-    if any(bucket.startswith(p) or p.startswith(bucket) for p in produktive_praefixe):
+    if any(
+        (typ == "bucket" and bucket == name)
+        or (typ == "prefix" and bucket.startswith(name))
+        for typ, name in produktive_praefixe
+    ):
         raise WechselFehler("Bucket überschneidet sich mit einem geschützten produktiven Präfix.")
+
+
+def lese_schutzregeln(pfad):
+    zeilen = lese_liste(pfad, "Liste geschützter S3-Ziele")
+    regeln = []
+    for zeile in zeilen:
+        typ, separator, name = zeile.partition(":")
+        if not separator or typ not in ("bucket", "prefix"):
+            raise WechselFehler("Schutzliste verlangt bucket:<vollständiger-name> oder prefix:<praefix>.")
+        if typ == "bucket":
+            pruefe_bucket_name(name)
+        elif not re.fullmatch(r"[a-z0-9][a-z0-9.-]*-", name):
+            raise WechselFehler("Ein geschützter Bucket-Präfix muss mit Bindestrich enden.")
+        if typ == "prefix" and (
+            name.startswith(TEST_BUCKET_PREFIX) or TEST_BUCKET_PREFIX.startswith(name)
+        ):
+            raise WechselFehler("Ein Schutzpräfix darf keine Stufe-A-Test-Buckets einschliessen.")
+        regel = (typ, name)
+        if regel in regeln:
+            raise WechselFehler("Schutzliste enthält doppelte Regeln.")
+        regeln.append(regel)
+    if ("bucket", PRODUCTIVE_BUCKET) not in regeln or ("prefix", PROBE_BUCKET_PREFIX) not in regeln:
+        raise WechselFehler(
+            f"Schutzliste muss bucket:{PRODUCTIVE_BUCKET} und prefix:{PROBE_BUCKET_PREFIX} enthalten."
+        )
+    return regeln
 
 
 class S3:
@@ -199,11 +232,63 @@ def objektversionen(s3, bucket):
         key_marker, version_marker = marker
 
 
+def multipart_uploads(s3, bucket):
+    uploads = []
+    key_marker = None
+    upload_marker = None
+    gesehen = set()
+    while True:
+        argumente = ["--bucket", bucket, "--max-uploads", str(MAX_KEYS), "--no-paginate"]
+        if key_marker is not None:
+            argumente.extend(["--key-marker", key_marker])
+        if upload_marker is not None:
+            argumente.extend(["--upload-id-marker", upload_marker])
+        seite = s3.call("list-multipart-uploads", *argumente)
+        eintraege = seite.get("Uploads", [])
+        if not isinstance(eintraege, list):
+            raise WechselFehler("S3-Auflistung enthält eine ungültige Multipart-Liste.")
+        for upload in eintraege:
+            if (
+                not isinstance(upload, dict)
+                or not isinstance(upload.get("Key"), str)
+                or not isinstance(upload.get("UploadId"), str)
+                or not upload["UploadId"]
+            ):
+                raise WechselFehler("S3-Auflistung enthält einen unvollständigen Multipart-Upload.")
+            uploads.append({"Key": upload["Key"], "UploadId": upload["UploadId"]})
+        abgeschnitten = seite.get("IsTruncated", False)
+        if not isinstance(abgeschnitten, bool):
+            raise WechselFehler("S3-Auflistung enthält einen ungültigen Multipart-Seitenstatus.")
+        if not abgeschnitten:
+            return uploads
+        neu_key = seite.get("NextKeyMarker")
+        neu_upload = seite.get("NextUploadIdMarker")
+        if not isinstance(neu_key, str) or not isinstance(neu_upload, str):
+            raise WechselFehler("S3-Auflistung enthält ungültige Multipart-Folgemarker.")
+        marker = (neu_key, neu_upload)
+        if not neu_key or marker in gesehen or marker == (key_marker, upload_marker):
+            raise WechselFehler("S3-Multipart-Auflistung ist unvollständig oder wiederholt einen Marker.")
+        gesehen.add(marker)
+        key_marker, upload_marker = marker
+
+
 def loesche_test_bucket(s3, bucket, loeschen=False, inventar=None):
-    inventar = objektversionen(s3, bucket) if inventar is None else inventar
+    if inventar is None:
+        inventar = objektversionen(s3, bucket)
+    uploads = multipart_uploads(s3, bucket)
     if not loeschen:
-        print(f"Trockenlauf: {len(inventar)} Versionen/Löschmarken und der Bucket würden entfernt.")
+        print(
+            f"Trockenlauf: {bucket}: {len(inventar)} Versionen/Löschmarken, "
+            f"{len(uploads)} unvollständige Multipart-Uploads; Bucket würde entfernt."
+        )
         return len(inventar)
+    for upload in uploads:
+        s3.call(
+            "abort-multipart-upload",
+            "--bucket", bucket, "--key", upload["Key"], "--upload-id", upload["UploadId"],
+        )
+    if multipart_uploads(s3, bucket):
+        raise WechselFehler("Multipart-Uploads sind nach dem Abbruch nicht vollständig entfernt.")
     for start in range(0, len(inventar), MAX_KEYS):
         stapel = {"Objects": inventar[start:start + MAX_KEYS], "Quiet": True}
         with tempfile.TemporaryDirectory() as temp:
@@ -223,7 +308,7 @@ def loesche_test_bucket(s3, bucket, loeschen=False, inventar=None):
     if objektversionen(s3, bucket):
         raise WechselFehler("Bucket ist nach dem Löschen nicht leer; keine weiteren Schritte ausführen.")
     s3.call("delete-bucket", "--bucket", bucket)
-    print(f"Bucket bereinigt und gelöscht; {len(inventar)} Versionen/Löschmarken entfernt.")
+    print(f"Bucket {bucket} bereinigt und gelöscht; {len(inventar)} Versionen/Löschmarken entfernt.")
     return len(inventar)
 
 
@@ -288,18 +373,35 @@ def produktiv_pruefen(s3, bucket):
         raise WechselFehler("Unerwartete Default-Retention gefunden; nicht weiter konfigurieren.")
     if not policy_schuetzt_bypass(policy, bucket):
         raise WechselFehler("Bucket-Policy enthält keinen wirksamen Deny auf Governance-Bypass.")
-    print("Prüfung ok: Versionierung, Object Lock und Deny-Policy sind aktiv.")
+    if objektversionen(s3, bucket):
+        raise WechselFehler("Produktiver Bucket enthält Objekte, Versionen oder Löschmarken; Ziel ist nicht leer.")
+    if multipart_uploads(s3, bucket):
+        raise WechselFehler("Produktiver Bucket enthält unvollständige Multipart-Uploads; Ziel ist nicht leer.")
+    print(f"Prüfung ok: Bucket {bucket} ist leer; Versionierung, Object Lock und Deny-Policy sind aktiv.")
 
 
-def produktiv_anlegen(s3, bucket, anwenden, ziel_bestaetigen=None):
+def produktiv_anlegen(s3, bucket, anwenden, ziel_bestaetigen=None, bucket_praefix=None):
     pruefe_bucket_name(bucket)
-    if bucket.startswith(TEST_BUCKET_PREFIX):
-        raise WechselFehler("Ein Produktiv-Bucket darf nicht den Stufe-A-Testpräfix verwenden.")
+    if bucket_praefix != PRODUCTIVE_BUCKET_PREFIX or not bucket.startswith(PRODUCTIVE_BUCKET_PREFIX):
+        raise WechselFehler(f"Produktiv-Bucket muss das Präfix {PRODUCTIVE_BUCKET_PREFIX} verwenden.")
+    if bucket.startswith((TEST_BUCKET_PREFIX, PROBE_BUCKET_PREFIX)):
+        raise WechselFehler("Stufe-A-Test- und Probe-Buckets sind als Produktivziel ausgeschlossen.")
     if not anwenden:
-        print("Trockenlauf: Bucket mit Versionierung, Object Lock und Deny-Policy würde angelegt.")
+        print(
+            f"Trockenlauf: Bucket {bucket} würde mit Versionierung, Object Lock und Deny-Policy angelegt."
+        )
         return
     if ziel_bestaetigen != bucket:
         raise WechselFehler("--ziel-bestaetigen muss exakt dem Bucket-Namen entsprechen.")
+    inventar = s3.call("list-buckets")
+    vorhandene = inventar.get("Buckets")
+    if not isinstance(vorhandene, list) or any(
+        not isinstance(eintrag, dict) or not isinstance(eintrag.get("Name"), str)
+        for eintrag in vorhandene
+    ):
+        raise WechselFehler("Bucket-Inventar ist unvollständig; Anlage abgebrochen.")
+    if any(eintrag["Name"] == bucket for eintrag in vorhandene):
+        raise WechselFehler(f"Bucket {bucket} existiert bereits; keine Policy wird überschrieben.")
     erstellen = ["--bucket", bucket, "--object-lock-enabled-for-bucket"]
     if s3.region != "us-east-1":
         erstellen.extend([
@@ -331,12 +433,13 @@ def main(argv=None):
     leeren = unter.add_parser("test-buckets-leeren")
     basis_optionen(leeren)
     leeren.add_argument("--bucket-liste", required=True, help="Inventarisierte Test-Buckets, je Zeile einer")
-    leeren.add_argument("--produktive-praefixe-datei", required=True, help="Geschützte Präfixe, je Zeile eines")
+    leeren.add_argument("--schutzliste", required=True, help="Geschützte Buckets/Präfixe, je Zeile ein Typ:Wert")
     leeren.add_argument("--loeschen", action="store_true", help="Versionen, Löschmarken und Buckets tatsächlich löschen")
 
     anlegen = unter.add_parser("produktiv-anlegen")
     basis_optionen(anlegen)
     anlegen.add_argument("--bucket", required=True)
+    anlegen.add_argument("--bucket-praefix", required=True)
     anlegen.add_argument("--anwenden", action="store_true", help="Bucket tatsächlich anlegen und konfigurieren")
     anlegen.add_argument("--ziel-bestaetigen", help="Muss bei --anwenden exakt dem Bucket-Namen entsprechen")
 
@@ -348,9 +451,7 @@ def main(argv=None):
         s3 = neue_s3(args)
         if args.aktion == "test-buckets-leeren":
             buckets = lese_liste(args.bucket_liste, "Bucket-Liste")
-            praefixe = lese_liste(args.produktive_praefixe_datei, "Liste produktiver Präfixe")
-            if any(not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", praefix) for praefix in praefixe):
-                raise WechselFehler("Liste produktiver Präfixe enthält einen ungültigen Eintrag.")
+            praefixe = lese_schutzregeln(args.schutzliste)
             for bucket in buckets:
                 pruefe_test_bucket(bucket, praefixe)
             if args.loeschen:
@@ -363,7 +464,9 @@ def main(argv=None):
                 for bucket in buckets:
                     loesche_test_bucket(s3, bucket)
         elif args.aktion == "produktiv-anlegen":
-            produktiv_anlegen(s3, args.bucket, args.anwenden, args.ziel_bestaetigen)
+            produktiv_anlegen(
+                s3, args.bucket, args.anwenden, args.ziel_bestaetigen, args.bucket_praefix,
+            )
         else:
             produktiv_pruefen(s3, args.bucket)
     except WechselFehler as exc:

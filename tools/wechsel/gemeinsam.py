@@ -65,6 +65,11 @@ def compose_basis(docker, compose_datei, projekt):
         raise WechselFehler("Die Compose-Datei fehlt oder ist keine Datei.")
     if not PROJEKTNAME.fullmatch(projekt):
         raise WechselFehler("Compose-Projektname ist ungültig.")
-    return [
+    befehl = [
         "compose", "--project-name", projekt, "--file", str(datei),
+        "--project-directory", str(datei.parent),
     ]
+    env_datei = datei.parent / ".env"
+    if env_datei.is_file():
+        befehl.extend(["--env-file", str(env_datei)])
+    return befehl
