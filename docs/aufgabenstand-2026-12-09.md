@@ -36,9 +36,9 @@ Massgeblich ist die Go/No-go-Checkliste `docs/betrieb/start-echtbelege.md`; dies
 sie nicht. Richtwert für den ersten echten Beleg: 31.12.2026, Stichtag der Umstellung 01.01.2027.
 
 Stand 11.12.2026: Der Golden-Lauf zum Erfassungsprompt v7 (PR #953) ist bestanden: 18 von 20
-richtig, 0 falsche Felder ab Schwelle 0.8. Der Nachweis zur Speichermessung aus Aufgabe 31.3 steht
-in `docs/spikes/stufe-a-speicher.md`; die Aufgabe bleibt offen, da die Prüfung der Schutzmassnahmen
-auf der VPS dort nicht belegt ist. Die Nachprüfungen SR-B2-01, SR-B8-01 und SR-B8-04 sind im
+richtig, 0 falsche Felder ab Schwelle 0.8. Aufgabe 31.3 ist gemäss Fabian am 11.12.2026
+abgeschlossen: Der zweite Messlauf und die Netzprüfung stehen in `docs/spikes/stufe-a-speicher.md`;
+die Prüfung der Stufe-B-Netze beim Wechsel bleibt getrennt. Die Nachprüfungen SR-B2-01, SR-B8-01 und SR-B8-04 sind im
 Bericht dokumentiert. Am 11.12.2026 wurde Stand `76e8219ab` ausgerollt (Deploy-Lauf
 `48718765435`); er enthält PR #1111 zu SR-B5-01 und PR #1186. Spätere Merges sind noch nicht
 als ausgerollt belegt.
@@ -50,7 +50,7 @@ Ohne Go/No-go kommt kein echter Beleg ins Archiv; Fabian entscheidet bei No-go �
 | Voraussetzung | Aufgabe | Stand |
 |---|---|---|
 | Wechsel auf Stufe B: Stufenwerte, Prüfungen im Repo | Spec 01, 31.2 | offen |
-| Speichermessung und Schutzmassnahmen auf der VPS | Spec 01, 31.3 | Teilnachweis zur Messung dokumentiert; VPS-Prüfungen offen |
+| Speichermessung und Schutzmassnahmen auf der VPS | Spec 01, 31.3 | Messung und Netzprüfung am 11.12.2026 dokumentiert; Stufe-B-Netze beim Wechsel prüfen |
 | Sicherung mit Zweitkopie und Restore-Probe auf der VPS | Spec 01, 31.4 | offen |
 | Überwachung auf der VPS | Spec 01, 31.5 | offen |
 | Leistungsmessung auf der VPS | Spec 01, 31.6 | offen; PR #1172 offen |
@@ -101,8 +101,8 @@ dazu keine Aussage. Nicht zwingend sind Spec 10 (frühestens Januar 2027), die o
 
 ## Einordnung der offenen Aufgaben
 
-- **01:** 5.11 ist durch Welle 31 ersetzt. Offen bleiben unter anderem Speichermessung,
-  Sicherung und Restore-Probe, Überwachung, Leistungsmessung, Wechsel und Go/No-go.
+- **01:** 5.11 ist durch Welle 31 ersetzt. Offen bleiben unter anderem Sicherung und
+  Restore-Probe, Überwachung, Leistungsmessung, Wechsel und Go/No-go.
 - **02:** 8.1–8.6 sowie O.1–O.3 entfallen. Offen sind 6.2 (Postfach) und 9.1 (Chat-Prüfliste).
 - **03:** Vertrag und Domain, Mandant, Branding, Altbestand, Sicherung, Schlüsselgrenzen,
   Isolation und Abnahme bleiben offen.

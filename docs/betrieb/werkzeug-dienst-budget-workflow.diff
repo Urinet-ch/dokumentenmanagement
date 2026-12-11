@@ -3,7 +3,7 @@ diff --git a/.github/workflows/infomaniak-deploy.yml b/.github/workflows/infoman
 +++ b/.github/workflows/infomaniak-deploy.yml
 @@ -28,5 +28,5 @@
    # gilt Req 16.18 (kein Deploy auf Stufe A)
-   BUDGET_MEM_MIB: '2144'
+   BUDGET_MEM_MIB: '2400'
 -  BUDGET_CPUS: '1.6'
 +  BUDGET_CPUS: '1.7'
    # Eingeführt, als Push auf main ohne CI lief (Entscheid Fabian 11.11.2026, PR #50; seit PR #58 läuft ci.yml wieder auf

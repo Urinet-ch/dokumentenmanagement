@@ -4,6 +4,8 @@ Die Seite «Stapel» zeigt Stapel, die im Scan-Eingang eingetroffen sind. Inhabe
 
 Das Protokoll nennt Empfangszeit, Profil, Prüfsumme, Seitenzahl, Seitenbilanz, Status und Meldungen. Bei jeder Seite sehen Sie den Typ und, falls bereits getrennte Dokumente daraus entstanden sind, den Verweis und die Position im Dokument. Inhalte und Dateinamen stehen nicht im Stapelprotokoll.
 
+Mit «Stapelprotokoll als JSON herunterladen» speichern Sie das angezeigte Protokoll als `stapelprotokoll.json`. Dafür genügt die Anmeldung in der Web-App mit einem berechtigten Benutzerkonto; ein API-Token oder ein kopiertes Sitzungstoken ist nicht nötig.
+
 Seiten mit dem Hinweis «Knapp leer» wurden als leer erkannt, enthalten aber noch messbare Bildpunkte. Bei der normalen Trennung bleiben sie im Stapel-Original erhalten und werden nicht in ein Dokument übernommen. Bei «Als ein Dokument übernehmen» werden dagegen alle Originalseiten übernommen, auch knapp leere Seiten.
 
 Im Privatmandanten können Treuhänder eine Originalseite nur ansehen, wenn sie einem sichtbaren Dokument mit aktueller Jahresfreigabe zugeordnet ist. Nicht zugeordnete Seiten bleiben gesperrt; nach einem Widerruf ist die Vorschau nicht mehr verfügbar.
