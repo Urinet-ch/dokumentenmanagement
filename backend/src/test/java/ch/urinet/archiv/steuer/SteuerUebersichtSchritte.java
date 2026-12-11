@@ -568,6 +568,33 @@ public class SteuerUebersichtSchritte {
                 .body("[1].status", equalTo("BESTAETIGT"))
                 .body("[2].status", equalTo("VORGESCHLAGEN"))
                 .body("[3].status", equalTo("ABGELEHNT"));
+
+        UUID markierungId = UUID.fromString(neueMarkierungId);
+        var historie = im(() -> markierungen.historie(markierungId));
+        Map<String, Object> mehrfach = Map.of("markierungen", List.of(
+                Map.of("markierungId", markierungId, "etag", abgelehnt.getHeader("ETag"))),
+                "steuerjahr", jahr, "begruendung", "Synthetische Korrektur");
+        Map<String, Object> auswahl = Map.of("markierungen", List.of(Map.of(
+                "dokumentId", dokument, "markierungId", markierungId, "etag", abgelehnt.getHeader("ETag"))),
+                "steuerjahr", jahr, "begruendung", "Synthetische Korrektur");
+        for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet",
+                "geschaeftsstelle-vhf-gsk", "ohne-rolle-urinet")) {
+            String ohneRecht = Testanmeldung.token(benutzer);
+            given().auth().oauth2(ohneRecht).contentType(ContentType.JSON).body(angaben)
+                    .post(basis).then().statusCode(403);
+            given().auth().oauth2(ohneRecht).contentType(ContentType.JSON).body(mehrfach)
+                    .patch(basis + "/mehrfach").then().statusCode(403);
+            given().auth().oauth2(ohneRecht).header("If-Match", abgelehnt.getHeader("ETag"))
+                    .contentType(ContentType.JSON).body(angaben)
+                    .patch(basis + "/" + markierungId).then().statusCode(403);
+            for (String aktion : List.of("bestaetigen", "ablehnen")) {
+                given().auth().oauth2(ohneRecht).header("If-Match", abgelehnt.getHeader("ETag"))
+                        .post(basis + "/" + markierungId + "/" + aktion).then().statusCode(403);
+            }
+            given().auth().oauth2(ohneRecht).contentType(ContentType.JSON).body(auswahl)
+                    .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(403);
+        }
+        assertThat(im(() -> markierungen.historie(markierungId))).isEqualTo(historie);
     }
 
     @Angenommen("ein unbestätigtes Dokument mit einem Steuervorschlag liegt vor")
