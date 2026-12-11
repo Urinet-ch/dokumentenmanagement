@@ -13,6 +13,22 @@ rund 15 min) die Laufzeit. Gemessen am 11.12.2026 an Läufen von `ci.yml`.
 - **Ursprüngliche Idee:** Keycloak-Container und Realm-Import innerhalb der Klasse wiederverwenden statt je Test neu aufzubauen.
 - **Bedingung:** Keine Prüfung entfernen oder abschwächen, gleiche `@req`-Abdeckung, drei Läufe in Folge grün.
 - **Fertig, wenn:** Laufzeit der Klasse vorher/nachher im PR genannt ist.
+- **Nachweis aus #1213:** Derselbe lokale Maven-Aufruf mass vorher 244,2 s und
+  nachher 136,4 s, 131,1 s und 130,5 s; drei Läufe mit jeweils 25 Tests waren
+  grün. Das sind Klassenzeiten, keine CI-Jobzeiten.
+
+Zwei vollständige erfolgreiche `main`-CI-Läufe vom 11.12.2026 zum Vergleich:
+
+| Lauf | Stand | Gesamtlauf | Backend-Tests | Backend-Gruppe 1 |
+| --- | --- | ---: | ---: | ---: |
+| [48830616446](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/48830616446) | vor #1213 | 21 min 52 s | 15 min 20 s | 19 min 1 s |
+| [48888951926](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/48888951926) | nach #1213 | 15 min 19 s | 14 min 54 s | 13 min 53 s |
+
+Die CI-Gesamtzeit umfasst Wartezeiten; Jobzeiten enthalten Einrichtung und
+weitere Tests. Zwischen den Ständen liegen weitere Änderungen, weshalb die
+Differenzen keine isolierte Einsparung durch #1213 belegen. Der `main`-Lauf
+direkt zu #1213 ([48836158047](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/48836158047))
+war insgesamt fehlgeschlagen und wird nicht als grüner Lauf gezählt.
 
 ## B. Job «Backend-Tests» auf zwei Jobs teilen
 - **Stand:** Noch nicht angewendet. Der Vorschlag
