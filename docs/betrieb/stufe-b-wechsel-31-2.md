@@ -4,16 +4,16 @@ Diese Änderungen werden erst beim Wechsel 31.7 gemergt und deployt. `web-archiv
 angelegt. Fabian prüft in 31.10, dass nur Traefik und Archivdienste angeschlossen sind.
 Das Netz ist im Infra-Repo angelegt (Urinet-ch/infomaniak-vps#7; Werte nur dort, README «Netze»). Die GitHub-Variable
 `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE` erhält dessen CIDR-Bereich; Fabian vergleicht ihn vor Freigabe mit dem
-tatsächlich angelegten Netz; ein leerer Wert vertraut keinem Proxy. Die Netz-Policy erlaubt `web-archiv` nur für `archiv`, nie
+tatsächlich angelegten Netz; ein leerer Wert verhindert die Compose-Interpolation. Die Netz-Policy erlaubt `web-archiv` nur für `archiv`, nie
 zugleich mit `web`; Compose setzt bei `api` und `kc` das Label `traefik.docker.network: web-archiv`.
 Die Übergabe der GitHub-Variable im Deploy-Workflow wurde durch #762 übernommen.
 
 ## Leerstart
 
-Die Compose-Datei verwendet neue Volumes `archiv_daten_b` und `archiv_arbeit_b`. Dadurch werden weder Archiv- noch
+Die Compose-Datei verwendet neue Volumes `archiv_daten_b`, `archiv_arbeit_b` und `archiv_ocr_arbeit_b`. Dadurch werden weder Archiv- noch
 Keycloak-Datenbank oder flüchtige Arbeitsdateien der Stufe A übernommen. Fabian prüft vor dem Wechsel, dass diese
 Namen nicht bereits belegt sind. Erst nach erfolgreichem Wechsel und Prüfung nach 31.7 entfernt Fabian die alten
-Volumes `archiv_daten` und `archiv_arbeit` gezielt; das ist endgültig. Der Scan-Eingang `archiv_eingang` wird
+Volumes `archiv_daten`, `archiv_arbeit` und `archiv_ocr_arbeit` nach Inventar und Zielabgleich gezielt; das ist endgültig. Der Scan-Eingang `archiv_eingang` wird
 weiterverwendet und muss nach dem Stoppen aller Eingänge vor dem Leerstart auf verbliebene Testdaten geprüft und
 nachweislich geleert werden; bei unklarer Herkunft den Wechsel anhalten. Test-Buckets und Testschlüsselpaar separat
 in 31.7 verwerfen. `deploy/backup/taeglich.sh` verwendet die über `ARCHIV_COMPOSE_FILE` angegebene deployte
@@ -36,7 +36,7 @@ wenn die alten Datenbank-Volumes noch vorhanden sind; sie ergeben keinen vollst�
 entscheidet über die Wiederholung des Wechsels oder eine neu eingerichtete, ausschliesslich synthetische Stufe A.
 Nach Eingang echter Belege nicht auf Stufe A mit verkürzten Sperren zurückschalten und keine produktiven Daten
 verwerfen; Eingänge stoppen und nach [Wiederherstellung](../wiederherstellung.md) vorgehen. Die ausführliche
-Reihenfolge steht in [Wechsel von Stufe A auf Stufe B](wechsel-stufe-b.md#rückweg).
+Reihenfolge steht in [Wechsel von Stufe A auf Stufe B](wechsel-stufe-b.md#abbruch-und-rückweg).
 
 ## Restore-Probe
 
@@ -44,9 +44,9 @@ Das Gate hält während der Probe die API an und startet sie bei jedem Ende wied
 nicht erreichbar. Für die gleichzeitig laufenden Dienste gelten je Phase höchstens 2048 MiB und 0.6 CPU
 (Entscheid Fabian 05.12.2026). Funktion und Laufzeit sind beim synthetischen Betriebslauf 31.4 nachzuweisen.
 Die Umstellung der Quellstufe und der Kopie im Infra-Repo erfolgt nach der
-[Wechselanleitung](wechsel-stufe-b.md#produktiv-einrichten-und-prüfen): bis zum Wechsel `A`, für 31.9 `B`.
+[Wechselanleitung](wechsel-stufe-b.md#wechsel-im-wartungsfenster): bis zum Wechsel `A`, für 31.9 `B`.
 
-## Späterer SFTP-Eingang
+## SFTP-Eingang
 
 TCP-EntryPoint und Policy-Ausnahme für den Traefik-TCP-Router wurden mit Urinet-ch/infomaniak-vps#9 übernommen
 und ausgerollt. Die Cloud-Firewall-Freigabe für SFTP bleibt Sache von Fabian.

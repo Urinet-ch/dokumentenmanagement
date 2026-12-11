@@ -97,8 +97,8 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
   Probe-Schlüssel nur root-lesbar. Beleg: Wechselprotokoll (nur Namen); Test der Compose-Datei aus 31.2;
   [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und
   [Wechseldrehbuch, Schritte 5 und 10–11](./wechsel-stufe-b.md).
-- [ ] **Req 16.18, 16.30 – Ressourcen:** Speichermessung aus 1.10 mit 2144 MiB / 1.6 CPU inklusive `sftp` abgeschlossen
-  (Entscheid Fabian 28.11.2026, Spec 09, E11), ohne Speicherabbruch und ohne kranke andere App; Budget eingehalten; Alarm bei
+- [ ] **Req 16.18, 16.30 – Ressourcen:** Speichermessung aus 1.10 mit 2144 MiB / 1.7 CPU inklusive `sftp` und
+  `werkzeuge` abgeschlossen (Entscheid Fabian 11.12.2026), ohne Speicherabbruch und ohne kranke andere App; Budget eingehalten; Alarm bei
   Speicherabbruch oder kranker anderer App eingerichtet. Beleg: Messbericht und Alarmprotokoll;
   [Messanleitung Stufe A](./speichermessung-stufe-a.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
   [Aufgaben 31.3 und 31.5](../../.kiro/specs/01-archiv-kern/tasks.md).
@@ -192,7 +192,7 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
 | 18.12.2026 | 31.4 Sicherung und Restore-Probe; 31.5 Überwachung |
 | 22.12.2026 | 31.6 Leistungsmessung |
 | 28.12.2026 | synthetischer Probelauf auf Stufe A (Spec 09, 29.10), danach keine Uploads mehr auf Stufe A |
-| 29.–30.12.2026 | 31.7 Wechsel |
+| 17.12.2026 | 31.7 Wechsel (Entscheid Fabian 11.12.2026; alle Gates bleiben Voraussetzung) |
 | 31.12.2026 | 31.8 Go/No-go; Probelauf mit echten Belegen (Spec 09, 30.1) |
 | 01.01.2027 | Stichtag (Spec 09, 30.2) |
 | 08.01.2027 | 31.9 Restore-Probe auf Stufe B vor dem Bestandsimport |
