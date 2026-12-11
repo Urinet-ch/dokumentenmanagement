@@ -181,7 +181,7 @@ den Auftrags-Poller ein. Aus einem Build entstehen zwei Images: `archiv` (API mi
 
 **Stufe A, Entscheid Fabian 10.12.2026 (SR-B5-01):** Budget einschliesslich `sftp` neu
 2144 MiB / 1.7 CPU statt 2144 MiB / 1.6 CPU. API und Migration laufen nacheinander und erhalten
-je 640 MiB / 0.2 CPU; der getrennte Werkzeug-Dienst erhält 384 MiB / 0.5 CPU.
+je 768 MiB / 0.2 CPU (seit 11.12.2026; Keycloak 640 MiB); der getrennte Werkzeug-Dienst erhält 384 MiB / 0.5 CPU.
 Das Stufe-B-Budget bleibt unverändert. Der Deploy-Workflow prüft noch 1.6 CPU und muss vor dem Rollout separat angepasst werden.
 - **Stufe A** (Welle 1 bis zum Wechsel, bestehende VPS, Werte in `tech.md`): dieselbe `compose.yml` und derselbe Deploy-Workflow wie Stufe B; die stufenabhängigen Werte (ein App-Dienst statt zwei, Limits, Speicher-Einstellungen) liegen versioniert unter `deploy/infomaniak/`, nie von Hand auf dem Server.
   - `archiv-api` mit Image `archiv-worker` und `archiv.rolle=api,worker`; `archiv.stufe=A`; `archiv.worker.parallel=1`; OCRmyPDF seitenweise nacheinander (`--jobs 1`).

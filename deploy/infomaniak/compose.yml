@@ -366,6 +366,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     # Keycloak: gemessen 332 von 400 MiB (21.11.2026), nur 68 MiB Luft; 550m für gut 200 MiB Puffer (Entscheid Fabian)
+    # 11.12.2026: Limit 640m, gemessene Spitze 347 MiB mit Werkzeug-Dienst (Messung 31.3).
     mem_limit: 640m
     cpus: 0.6
     environment:
