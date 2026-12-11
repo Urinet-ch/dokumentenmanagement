@@ -70,11 +70,12 @@ angenommen sowie die Freigabe des Berichts durch Fabian.
 | SR-B6-01 | nachgeprüft | 46.100 |
 | SR-B6-02 | nachgeprüft | 46.101 |
 | SR-B8-01 | nachgeprüft | 46.41 |
-| SR-B8-04 | nachgeprüft | 46.40 |
+| SR-B8-04 | nachgeprüft (Code; Live-Prüfung offen) | 46.40 |
 
 SR-B5-01 ist im Bericht weiterhin «in Arbeit». PR #1184 zu SR-B2-01 ist offen und zählt nicht als
-Abschluss. Ein gemergter Teil genügt nicht; Befunde der Stufe `mittel` müssen nachgeprüft oder mit
-Datum angenommen sein.
+Abschluss. PR #1174 zur Mandantenabbau-Folgearbeit ist ebenfalls offen; der Live-Weg ist laut
+Nachprüfungsbericht noch nicht belegt. Ein gemergter Teil genügt nicht; Befunde der Stufe `mittel`
+müssen nachgeprüft oder mit Datum angenommen sein.
 
 ### B. Vor dem Import des Bestands (Spec 09, Spec 01)
 
