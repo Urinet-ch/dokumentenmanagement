@@ -65,7 +65,9 @@ public class ProblemFehlerRoute {
             "^/api/v1/dokumente/generator/?$",
             "^/api/v1/importe/crm/?$",
             "^/api/v1/wissensentwuerfe/import/?$",
-            "^/public/v1/erfassung/dokumente/?$"
+            "^/public/v1/erfassung/dokumente/?$",
+            // WebseitenRoute leitet vor der Anmeldung auf diesen internen Pfad um.
+            "^/api/v1/public/v1/erfassung/dokumente/?$"
     };
 
     private final Optional<MemorySize> grenze;

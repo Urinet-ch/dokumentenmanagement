@@ -422,6 +422,17 @@ class FehlerInjektionTest {
         assertThat(dokumentAnzahl(dateiname)).isZero();
     }
 
+    @Test
+    void kleinerChunkedUploadErreichtDieDateipruefung() throws Exception {
+        String token = Testanmeldung.token("inhaber-urinet");
+        byte[] koerper = ("--grenztest\r\nContent-Disposition: form-data; name=\"dateien\"; "
+                + "filename=\"leer.pdf\"\r\nContent-Type: application/pdf\r\n\r\n"
+                + "\r\n--grenztest--\r\n").getBytes(StandardCharsets.US_ASCII);
+        String antwort = chunkedAnfrage("/api/v1/dokumente",
+                "multipart/form-data; boundary=grenztest", token, koerper);
+        assertThat(antwort).contains(" 422 ", "\"fehlercode\":\"DATEI_UNGUELTIG\"");
+    }
+
     private static byte[] multipartDatei(int groesse) throws IOException {
         byte[] anfang = ("--grenztest\r\nContent-Disposition: form-data; name=\"datei\"; "
                 + "filename=\"beispiel.pdf\"\r\nContent-Type: application/pdf\r\n\r\n")

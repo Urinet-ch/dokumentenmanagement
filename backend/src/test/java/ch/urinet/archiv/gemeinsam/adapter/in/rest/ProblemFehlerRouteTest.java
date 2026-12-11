@@ -38,6 +38,8 @@ class ProblemFehlerRouteTest {
                 .isEqualTo(500 * MB);
         assertThat(route.grenze("POST", "/public/v1/erfassung/dokumente", "multipart/form-data; boundary=x"))
                 .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/api/v1/public/v1/erfassung/dokumente", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
     }
 
     @Test
