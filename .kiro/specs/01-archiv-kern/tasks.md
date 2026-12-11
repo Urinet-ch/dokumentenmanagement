@@ -345,6 +345,12 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Anforderungen: 4.10, 4.11_
   - _Abhängig von: 3.7_
 
+- [x] 3.10 Upload-Fortschritt nach Annahme [Frontend]
+  - PWA-Anzeige je Datei vom tatsächlichen Upload-Fortschritt bis zum Status im Eingangskorb oder Fehler; Status bleibt über Navigation und Neuladen erhalten, auch bei Handy-Erfassung
+  - Nachverfolgung per sichtbarer Dokumentstatus-API, getrennt nach Benutzer und Mandant; Sichtbarkeit und Dateiname nach Req 2.3 sowie 3.11/3.12; Statuswechsel barrierefrei ansagen, keine Prozentwerte für OCR/KI
+  - Browser-Szenario, fokussierte Frontend-Tests sowie Anleitung und Hilfe nachführen
+  - _Anforderungen: 8.12_
+
 ## Welle 4 — CSV-Import, Suche, Generatoren, Altbestand
 
 - [x] 4.1 CSV-Erkennung und Spaltenzuordnung [Backend]

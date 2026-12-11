@@ -18,6 +18,7 @@ import { EingangskorbZaehler } from './gemeinsam/eingangskorb-zaehler';
 import { ONLINE } from './gemeinsam/online';
 import { TEXTE } from './gemeinsam/texte.de-CH';
 import { WissenEntwurfZaehler } from './wissen/wissen-entwurf-zaehler';
+import { UploadFortschritt, UploadFortschrittEintrag } from './erfassen/upload-fortschritt';
 
 class AnmeldungAttrappe {
   readonly zustand = signal<Sitzungszustand>('abgemeldet');
@@ -71,6 +72,7 @@ describe('App (Req 2.6, 8.6)', () => {
   let versionUpdates: Subject<{ type: string }>;
   let activateUpdate: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
   let seiteNeuLaden: ReturnType<typeof vi.fn<() => void>>;
+  let uploadEintraege: ReturnType<typeof signal<readonly UploadFortschrittEintrag[]>>;
 
   beforeEach(() => {
     anmeldung = new AnmeldungAttrappe();
@@ -80,6 +82,7 @@ describe('App (Req 2.6, 8.6)', () => {
     versionUpdates = new Subject<{ type: string }>();
     activateUpdate = vi.fn<() => Promise<boolean>>();
     seiteNeuLaden = vi.fn<() => void>();
+    uploadEintraege = signal<readonly UploadFortschrittEintrag[]>([]);
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -106,6 +109,17 @@ describe('App (Req 2.6, 8.6)', () => {
         { provide: AnmeldungService, useValue: anmeldung },
         { provide: BrandingService, useValue: { branding: signal(STANDARD_BRANDING) } },
         { provide: EingangskorbZaehler, useValue: zaehler },
+        {
+          provide: UploadFortschritt,
+          useValue: {
+            benutzerWechsel: vi.fn(),
+            eintraege: uploadEintraege,
+            speicherFehler: signal(false),
+            aktiv: vi.fn(() => false),
+            entfernen: vi.fn(),
+            erneutAbfragen: vi.fn(),
+          },
+        },
         { provide: WissenEntwurfZaehler, useValue: { anzahl: signal(3), fehler: signal(null), auffrischen: vi.fn() } },
         { provide: ONLINE, useValue: online },
         {
@@ -153,6 +167,27 @@ describe('App (Req 2.6, 8.6)', () => {
     expect(knopf?.getAttribute('aria-label')).toBe(TEXTE.hilfe.titel);
     expect(knopf?.getAttribute('aria-expanded')).toBe('false');
     expect(knopf?.querySelector('app-symbol')?.getAttribute('name')).toBe('hilfe');
+  });
+
+  it('sagt laufende Upload-Statuswechsel mit einer Live-Region an', async () => {
+    const fixture = await fixtureZeigen();
+    const eintrag: UploadFortschrittEintrag = {
+      schluessel: 'upload-1',
+      id: 'dokument-1',
+      datei: 'scan.pdf',
+      status: 'NEU',
+      abfrageFehler: false,
+    };
+    uploadEintraege.set([eintrag]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.upload-status')?.textContent?.trim()).toBe('Wartet');
+
+    uploadEintraege.set([{ ...eintrag, status: 'VERARBEITUNG' }]);
+    fixture.detectChanges();
+    const status = fixture.nativeElement.querySelector('.upload-status');
+    expect(status?.textContent?.trim()).toBe('Wird verarbeitet');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.getAttribute('aria-live')).toBe('polite');
   });
 
   it.each<[Rolle, string[]]>([

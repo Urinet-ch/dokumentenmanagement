@@ -7,7 +7,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { direktHochladen, echteDokumente, inhalt, weiterleiten } from '../hilfen/echtes-backend.mjs';
+import {
+  direktHochladen,
+  echteDokumente,
+  inhalt,
+  statusSetzen,
+  weiterleiten,
+} from '../hilfen/echtes-backend.mjs';
 
 const MIME = {
   pdf: 'application/pdf',
@@ -40,17 +46,31 @@ function dateien(welt, liste) {
   });
 }
 
-/** Leitet nur die Uploads (POST /api/v1/dokumente) an das Archiv weiter; alles andere beantworten die Attrappen. */
+/** Leitet Uploads, Suche und Statusabfragen der Upload-Fortschrittsanzeige an das Archiv weiter. */
 async function uploadsWeiterleiten(welt) {
   if (welt.weiterleitung) {
     return;
   }
+  welt.apiAntworten = [];
+  welt.seite.on('response', (antwort) => {
+    const pfad = new URL(antwort.url()).pathname;
+    if (pfad.startsWith('/api/')) {
+      welt.apiAntworten.push({ pfad, status: antwort.status() });
+    }
+  });
   await welt.seite.addInitScript(formularMitschreiben);
   await welt.seite.evaluate(formularMitschreiben);
   await weiterleiten(welt, {
-    passt: (anfrage) => anfrage.method() === 'POST' && new URL(anfrage.url()).pathname === '/api/v1/dokumente',
-    merken: async () =>
-      (await welt.seite.evaluate(() => window.__archivUploads?.shift())) ?? { namen: [], zusammenfassen: false },
+    passt: (anfrage) => {
+      const methode = anfrage.method();
+      const pfad = new URL(anfrage.url()).pathname;
+      return (methode === 'POST' && pfad === '/api/v1/dokumente')
+        || (methode === 'GET' && (pfad === '/api/v1/dokumente'
+          || /^\/api\/v1\/dokumente\/[0-9a-f-]+$/i.test(pfad)));
+    },
+    merken: async (anfrage) => anfrage.method() === 'POST'
+      ? (await welt.seite.evaluate(() => window.__archivUploads?.shift())) ?? { namen: [], zusammenfassen: false }
+      : {},
   });
 }
 
@@ -174,15 +194,19 @@ Then(/^sehe ich die Dateien «(.+)» in dieser Reihenfolge$/, async function (li
 
 Then(/^hat das Archiv einen Upload mit «(.+)» (mit|ohne) «zusammenfassen» erhalten$/, { timeout: 150_000 }, async function (liste, art) {
   await ergebnisAbwarten(this);
-  const anfragen = this.weiterleitung.anfragen.map(({ namen, zusammenfassen }) => ({ namen, zusammenfassen }));
+  const anfragen = this.weiterleitung.anfragen
+    .filter(({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente')
+    .map(({ namen, zusammenfassen }) => ({ namen, zusammenfassen }));
   assert.deepEqual(anfragen, [{ namen: liste.split(', '), zusammenfassen: art === 'mit' }]);
 });
 
 Then(/^hat das Archiv daraus (ein Dokument|je Datei ein Dokument) angelegt$/, async function (art) {
-  for (let versuch = 0; versuch < 50 && this.weiterleitung.anfragen[0]?.antwort === undefined; versuch++) {
+  const uploads = () =>
+    this.weiterleitung.anfragen.filter(({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente');
+  for (let versuch = 0; versuch < 50 && uploads()[0]?.antwort === undefined; versuch++) {
     await this.seite.waitForTimeout(100);
   }
-  const [{ status, antwort }] = this.weiterleitung.anfragen;
+  const [{ status, antwort }] = uploads();
   assert.equal(status, 202, JSON.stringify(antwort));
   assert.ok(antwort.every((e) => e.status === 'NEU' && e.id), JSON.stringify(antwort));
   const ids = new Set(antwort.map((e) => e.id));
@@ -208,4 +232,94 @@ Then(/^führt «(.+)» zum vorhandenen Dokument$/, async function (datei) {
 Then(/^bietet «(.+)» keinen Link$/, async function (datei) {
   const eintrag = this.seite.locator('li.datei', { has: this.seite.getByText(datei, { exact: true }) });
   assert.equal(await eintrag.getByRole('link').count(), 0);
+});
+
+When(/^das Archiv übernimmt «(.+)» in den Eingangskorb$/, async function (datei) {
+  const upload = this.weiterleitung.anfragen.find(
+    ({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente',
+  );
+  assert.ok(upload?.antwort, 'Upload-Antwort fehlt');
+  const dokument = upload.antwort.find((ergebnis) => ergebnis.datei === datei);
+  assert.ok(dokument?.id, `Keine Dokument-ID für «${datei}»`);
+  await statusSetzen('urinet', dokument.id, 'EINGANGSKORB');
+});
+
+When('ich die PWA neu lade', async function () {
+  await this.seite.reload();
+});
+
+When('ich mich nach dem Neuladen anmelde', async function () {
+  await this.seite.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await this.seite.locator('[data-test=benutzer]').waitFor();
+});
+
+Then(/^sehe ich den Upload-Fortschritt für «(.+)» als «(.+)»$/, async function (datei, status) {
+  const eintrag = this.seite.locator('.upload-fortschritt li').filter({
+    has: this.seite.locator('.upload-datei', { hasText: datei }),
+  });
+  try {
+    await eintrag.getByText(status, { exact: true }).waitFor({ timeout: 5_000 });
+  } catch (fehler) {
+    const zustand = await this.seite.evaluate(() => ({
+      eingeloggt: !!document.querySelector('[data-test=benutzer]'),
+      panel: !!document.querySelector('.upload-fortschritt'),
+      zeilen: document.querySelectorAll('.upload-fortschritt li').length,
+      sichtbareStatus: [...document.querySelectorAll('.upload-fortschritt .upload-status')].map(
+        (element) => element.textContent?.trim(),
+      ),
+      gespeicherteStatus: Object.keys(sessionStorage)
+        .filter((schluessel) => schluessel.startsWith('archiv.upload-fortschritt.'))
+        .map((schluessel) => {
+          try {
+            return JSON.parse(sessionStorage.getItem(schluessel) ?? '[]').map(
+              (eintrag) => eintrag.status,
+            );
+          } catch {
+            return 'ungueltig';
+          }
+        }),
+    }));
+    const anmeldung = {
+      tokenErneuerungen: this.keycloak?.erneuerungen,
+      tokenAnzahl: this.keycloak?.tokens.length,
+      apiPfade: this.apiAnfragen?.map((url) => new URL(url).pathname),
+      apiAntworten: this.apiAntworten,
+    };
+    const abfragen = this.weiterleitung.anfragen
+      .filter(
+        ({ methode, pfad }) =>
+          methode === 'GET' && /^\/api\/v1\/dokumente\/[0-9a-f-]+$/i.test(pfad),
+      )
+      .map(({ pfad, status: httpStatus, antwort }) => ({
+        id: pfad.split('/').pop(),
+        httpStatus,
+        dokumentStatus: antwort?.status,
+      }));
+    throw new Error(
+      `Upload-Fortschritt «${status}» fehlt: ${JSON.stringify({ zustand, anmeldung, abfragen })}`,
+      { cause: fehler },
+    );
+  }
+});
+
+Then('passt die Fortschrittsanzeige bei 375 px ohne horizontales Scrollen', async function () {
+  await this.seite.setViewportSize({ width: 375, height: 812 });
+  const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
+  await menue.waitFor();
+  if ((await menue.getAttribute('aria-expanded')) === 'true') {
+    await menue.click();
+  }
+  await this.seite.waitForFunction(() => {
+    const navigation = document.querySelector('mat-sidenav');
+    const inhalt = document.querySelector('mat-sidenav-content');
+    return navigation && inhalt && !navigation.classList.contains('mat-drawer-animating')
+      && !navigation.classList.contains('mat-drawer-opened')
+      && getComputedStyle(inhalt).marginLeft === '0px';
+  });
+  const ueberlauf = await this.seite.evaluate(() =>
+    [document.documentElement, document.querySelector('mat-sidenav-content')].some(
+      (element) => element.scrollWidth > element.clientWidth,
+    ),
+  );
+  assert.equal(ueberlauf, false, 'Upload-Fortschritt verursacht horizontales Scrollen');
 });
