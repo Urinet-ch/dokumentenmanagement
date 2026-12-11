@@ -165,7 +165,8 @@ auch den Objektspeicher und verwendet dieselbe Ablagestufe wie die API. Der Date
 Eigentümerkommando die API zuvor im Wartungsfenster anhalten und nach erfolgreichem Exit-Code die Migration-/Readiness-
 Prüfung erneut abwarten.
 
-Für Kommandos ohne Eigentümerzugriff:
+Für Kommandos ohne Eigentümerzugriff im Dienst `api` muss kurzzeitig Platz für einen zweiten API-Container vorhanden
+sein:
 ```bash
 sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
   run --rm --no-deps -T -l traefik.enable=false api \

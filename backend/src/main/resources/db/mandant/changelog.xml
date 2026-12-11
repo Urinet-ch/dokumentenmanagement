@@ -110,4 +110,5 @@
     <include file="changesets/197-mandant-vollexport-exportzeit.xml" relativeToChangelogFile="true"/>
     <include file="changesets/198-dokument-archiviert-truncate-schema.xml" relativeToChangelogFile="true"/>
     <include file="changesets/199-schluessel-protokollaktionen.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/200-dokument-schutz-statuswechsel.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

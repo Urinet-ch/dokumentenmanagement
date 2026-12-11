@@ -115,8 +115,8 @@ class JdbcSteuerMarkierungRepositoryTest {
         for (MandantCode code : List.of(URINET, ZWEITER)) {
             im(code, () -> {
                 entityManager.createNativeQuery("""
-                                insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr)
-                                values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, 2026)
+                                insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, archiviert)
+                                values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, 2026, clock_timestamp())
                                 """)
                         .setParameter("id", dokumentId)
                         .setParameter("datum", LocalDate.of(2026, 12, 4))

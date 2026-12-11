@@ -322,6 +322,8 @@ auch auf dem Handy, damit nichts liegen bleibt.
 
 13. WENN ein Benutzer ein nach Requirement 2.3 sichtbares Dokument im Eingangskorb prüfen will, DANN SOLL er es über das Vorschaubild oder eine sichtbare Schaltfläche gross öffnen, alle Seiten lesbar ansehen und vergrössern können; auf dem Mac neben den Feldern oder in einer grossen Ansicht, bei 375 px im Vollbild. Schliessen SOLL zur selben Stelle und zu den unveränderten Eingaben zurückführen. Dies gilt auch bei `FEHLER` und `ARCHIVIERUNG_FEHLER`, soweit eine Datei darstellbar ist; das Ansehen wird nach Requirement 10 protokolliert (ergänzt und entschieden von Fabian am 11.12.2026; 8.12 ist durch den parallelen Auftrag zum Upload-Fortschritt belegt).
 
+14. WENN ein Benutzer mit Recht A12 einen fehlenden Partner im Eingangskorb zuordnen will, DANN SOLL er neben der Partnersuche einen Kontakt mit den Pflichtfeldern von `POST /kontakte` anlegen können; der erkannte Name ist vorbelegt. Vor dem Speichern SOLL die App ähnliche aktive Kontakte anzeigen und deren Auswahl statt einer Neuanlage erlauben. Der angelegte oder gewählte Partner ist im Entwurf der Karte gewählt und wird dem Dokument erst beim Bestätigen zugeordnet; der Kontakt selbst bleibt auch bei verworfenem Entwurf bestehen. Ohne A12 erscheint die Schaltfläche nicht. Fehler bei Suche und Anlage SOLLEN verständlich angezeigt werden. Die Bedienung SOLL mit Tastatur und Screenreader sowie bei 375 px möglich sein (Entscheid Fabian 11.12.2026).
+
 ### Requirement 9: Dokumentarten, Zusatzfelder und Aufbewahrung (D6)
 **User Story:** Als Inhaber möchte ich Dokumentarten und ihre Felder selbst pflegen,
 damit auch VHF/GSK eigene Arten ohne Programmänderung erhält.
