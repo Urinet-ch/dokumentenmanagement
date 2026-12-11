@@ -5,6 +5,7 @@
 | `archiv_client.py` | Client für Generator-Uploads und Quellimporte (Spec 01, Req 11.4, 11.5, 11.9; Spec 09, Req 10.7) |
 | `test_archiv_client.py` | Tests zum Client: `python3 -m unittest tools/test_archiv_client.py` |
 | `test_pruefe_speicherbudget.py` | Tests für das Deploy-Speicherbudget: `python3 -m unittest tools/test_pruefe_speicherbudget.py` |
+| `wechsel/` | Trockenlauf-Werkzeuge für Eingänge, frische Compose-Volumes und sichere S3-Bereinigung/-Prüfung; Details unter [`docs/betrieb/wechsel-stufe-b.md`](../docs/betrieb/wechsel-stufe-b.md) |
 | `pruefe_compose_konsistenz.py` | Statische Prüfung von Compose und Keycloak-Vorlagen; startet keine Dienste |
 | `traefik_rauchtest.py` | Lokaler Laufzeittest aller Traefik-Router mit synthetischen Diensten; Details unter `docs/betrieb/traefik-rauchtest.md` |
 | `test_traefik_rauchtest.py` | Dockerfreie Tests zur Ableitung der lokalen Traefik-Konfiguration |
@@ -14,6 +15,18 @@
 | `last/` | Lastskripte (Stufe B, Aufgabe 5.11): Upload, Suche, Handy-Foto (JPEG oder HEIC); `--begleit-pdf` reiht für die HEIC-Messung einen synthetischen 20-seitigen Scan ein; `--aufwaermen` für Anfragen, die nicht zählen; Tests in `test_last.py` |
 | `last/testdaten_erzeugen.py` | Erzeugt lokal und ohne Netzwerk in einem neuen geschützten Ordner einen 20-seitigen Bildscan und ein synthetisches 12-MP-JPEG |
 | `last/test_testdaten_erzeugen.py` | Prüft Scan-Grösse, Seitenzahl, fehlende Textebene, Fotoauflösung und Dateirechte: `python3 -m unittest tools/last/test_testdaten_erzeugen.py` |
+
+## Wechsel Stufe A/B
+
+```sh
+python3 -m unittest tools/wechsel/test_wechsel.py
+```
+
+Die Tests verwenden S3- und Docker-Attrappen und greifen weder auf MinIO noch auf ein Docker- oder S3-System zu.
+Der bestehende CI-Compose-Testlauf nimmt diese Suite über `load_tests` auf; Änderungen an Workflow-Dateien sind
+nicht erforderlich. Die Betriebswerkzeuge starten standardmässig als Trockenlauf; die Ausführung und Löschung
+benötigen getrennte, ausdrückliche Optionen. Details und Grenzen stehen im
+[Wechseldrehbuch](../docs/betrieb/wechsel-stufe-b.md).
 
 ## Compose-Konsistenzprüfung
 
