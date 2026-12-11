@@ -638,7 +638,8 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
     pruefe_compose_isolation(project, head_override, head_compose, temp, pruefe_frei=True)
     if upgrade:
         # Kennt die Vorversion den Werkzeug-Dienst schon, braucht auch sie dessen projekteigene Namen.
-        basis_werkzeuge = werkzeuge_tag if "ocr_arbeit:" in base_compose.read_text(encoding="utf-8") else None
+        basis_werkzeuge = (werkzeuge_tag if base_compose.is_file()
+                           and "ocr_arbeit:" in base_compose.read_text(encoding="utf-8") else None)
         override = yaml_override(temp, project, db_tag, base_tag, base_tag, override_name=f"{name}-basis",
                                  werkzeuge_image=basis_werkzeuge)
         compose_file = base_compose
