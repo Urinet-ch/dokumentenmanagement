@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherung.adapter.in.kommando;
 
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.SicherungExportSpeicher;
@@ -235,16 +236,7 @@ class SicherungKommandoDbTest {
             assertThat(dateiVersion(id, eingangSchluessel)).isEqualTo(neueEingangVersion);
             assertThat(pdfaVersion(id)).isEqualTo(neuePdfaVersion);
         } finally {
-            try (Connection v = datenbank.get().getConnection()) {
-                try (PreparedStatement p = v.prepareStatement("delete from m_urinet.dokument_datei where dokument_id = ?")) {
-                    p.setObject(1, id);
-                    p.executeUpdate();
-                }
-                try (PreparedStatement p = v.prepareStatement("delete from m_urinet.dokument where id = ?")) {
-                    p.setObject(1, id);
-                    p.executeUpdate();
-                }
-            }
+            Testdokumente.loeschen(datenbank.get(), AKTIV, List.of(id));
         }
     }
 

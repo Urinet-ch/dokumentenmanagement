@@ -1,0 +1,352 @@
+package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
+
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class WerkzeugDienstTest {
+
+    @TempDir
+    Path arbeit;
+
+    private Process dienst;
+    private HttpServer stub;
+    private Path job;
+    private OcrEinstellungen einstellungen;
+
+    @BeforeEach
+    void starten() throws Exception {
+        int port;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            port = socket.getLocalPort();
+        }
+        Path root = arbeit.resolve("ocr");
+        Files.createDirectory(root);
+        job = Files.createDirectory(root.resolve("lauf-" + UUID.randomUUID()));
+        einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, root,
+                Optional.of(URI.create("http://127.0.0.1:" + port)), "/usr/bin:/bin");
+        Path script = Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath();
+        ProcessBuilder builder = new ProcessBuilder("python3", script.toString()).redirectErrorStream(true);
+        builder.environment().put("WERKZEUG_ROOT", root.toString());
+        builder.environment().put("WERKZEUG_PORT", Integer.toString(port));
+        dienst = builder.start();
+        warteAufDienst(port);
+    }
+
+    @AfterEach
+    void stoppen() throws Exception {
+        if (dienst != null) {
+            dienst.destroy();
+            if (!dienst.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                dienst.destroyForcibly();
+                dienst.waitFor();
+            }
+            assertThat(dienst.isAlive()).isFalse();
+        }
+        if (stub != null) {
+            stub.stop(0);
+        }
+    }
+
+    @Test
+    void zeitdiagnoseEnthaeltKeineWerkzeugausgabe() throws Exception {
+        String script = """
+                import importlib.util, subprocess, sys
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                prozess = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(20)'])
+                try:
+                    dienst.timeout_diagnose(prozess, 'heif-info')
+                finally:
+                    prozess.terminate()
+                    prozess.wait()
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).isZero();
+        assertThat(ausgabe.trim()).matches("werkzeug-timeout programm=heif-info zustand=[RSDTZI?] threads=[0-9]+");
+    }
+
+    @Test
+    void dateifehlerdiagnoseEnthaeltWederPfadeNochInhalte() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.ROOT = pathlib.Path(sys.argv[2]).resolve()
+                try:
+                    dienst.workspace('lauf-vertraulicher-dateiname')
+                    raise AssertionError('Arbeitsverzeichnis fehlt')
+                except OSError as fehler:
+                    dienst.dateifehler_diagnose(fehler)
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+        assertThat(ausgabe.trim()).matches("werkzeug-dateifehler stelle=workspace zeile=[0-9]+ errno=ENOENT "
+                + "stdlib=(?:-|(?:gekuerzt,)?(?:pathlib|pfad):[0-9]+(?:,(?:pathlib|pfad):[0-9]+)*) "
+                + "python=[0-9]+\\.[0-9]+\\.[0-9]+");
+    }
+
+    @Test
+    void dienstLehntUnbekannteBefehleUndDateigroessenUeberDerGrenzeAb() throws Exception {
+        Werkzeugstarter starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
+        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("sh", "-c", "echo unerlaubt"), job,
+                Instant.now().plusSeconds(10))).isInstanceOf(OcrFehlgeschlagen.class);
+
+        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo",
+                job.resolve("quelle-1.pdf").toString()), job, Instant.now().plusSeconds(10)))
+                .isInstanceOf(OcrFehlgeschlagen.class).hasMessageContaining("HTTP 400");
+
+        Path fremdeDatei = Files.writeString(job.resolve("fremd.pdf"), "synthetisch");
+        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo", fremdeDatei.toString()), job,
+                Instant.now().plusSeconds(10))).isInstanceOf(OcrFehlgeschlagen.class);
+
+        Path grosseDatei = job.resolve("quelle-1.pdf");
+        try (var datei = Files.newByteChannel(grosseDatei, java.util.Set.of(
+                java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE))) {
+            datei.position(1024L * 1024 * 1024);
+            datei.write(java.nio.ByteBuffer.wrap(new byte[]{0}));
+        }
+        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo", grosseDatei.toString()), job,
+                Instant.now().plusSeconds(10))).hasMessageContaining("Arbeitsverzeichnis überschreitet die Dateigrösse");
+    }
+
+    @Test
+    void verschwindendeZwischendateiBrichtDiePruefungNichtAb() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                wurzel = pathlib.Path(sys.argv[2]).resolve()
+                dienst.ROOT = wurzel
+                (wurzel / 'auftrag').mkdir()
+                (wurzel / 'auftrag' / 'zwischen.tmp').write_text('synthetisch')
+                echt = pathlib.Path.is_file
+                def loeschen_nach_pruefung(pfad, *args, **kwargs):
+                    ergebnis = echt(pfad, *args, **kwargs)
+                    if pfad.name == 'zwischen.tmp':
+                        pfad.unlink()
+                    return ergebnis
+                pathlib.Path.is_file = loeschen_nach_pruefung
+                dienst.workspace('auftrag')
+                """;
+        Path wurzel = Files.createDirectory(arbeit.resolve("fluechtig"));
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), wurzel.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
+    void dienstBegrenztArbeitsbereich() throws Exception {
+        Path ausserhalb = Files.writeString(arbeit.resolve("synthetische-datei.txt"), "synthetisch");
+        Files.createSymbolicLink(job.resolve("synthetischer-link"), ausserhalb);
+        assertThatThrownBy(() -> new Werkzeugstarter(einstellungen, Clock.systemUTC()).ausfuehren(
+                Befehl.von("pdfinfo", job.resolve("fremd.pdf").toString()), job, Instant.now().plusSeconds(10)))
+                .hasMessageContaining("Link ausserhalb des Auftrags");
+        Files.delete(job.resolve("synthetischer-link"));
+
+        for (int i = 0; i < 5; i++) {
+            Path datei = job.resolve("gross-" + i + ".dat");
+            try (var kanal = Files.newByteChannel(datei, java.util.Set.of(
+                    java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE))) {
+                kanal.position(1024L * 1024 * 1024 - 1);
+                kanal.write(java.nio.ByteBuffer.wrap(new byte[]{0}));
+            }
+        }
+
+        assertThatThrownBy(() -> new Werkzeugstarter(einstellungen, Clock.systemUTC()).ausfuehren(
+                Befehl.von("pdfinfo", job.resolve("fremd.pdf").toString()), job, Instant.now().plusSeconds(10)))
+                .hasMessageContaining("Arbeitsverzeichnis überschreitet die Gesamtgrösse");
+    }
+
+    @Test
+    void arbeitsbereichVertraegtVerschwindendeZwischendateien() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                from unittest.mock import patch
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.ROOT = pathlib.Path(sys.argv[2]).resolve()
+                job = dienst.ROOT / 'lauf-test'
+                job.mkdir()
+                nach_stat = job / 'nach-stat'
+                vor_stat = job / 'vor-stat'
+                nach_stat.touch()
+                vor_stat.touch()
+                original = pathlib.Path.stat
+                besucht = set()
+                def stat(path, *args, **kwargs):
+                    if kwargs.get('follow_symlinks', True) and path == nach_stat and path not in besucht:
+                        besucht.add(path)
+                        ergebnis = original(path, *args, **kwargs)
+                        path.unlink()
+                        return ergebnis
+                    if kwargs.get('follow_symlinks', True) and path == vor_stat and path not in besucht:
+                        besucht.add(path)
+                        path.unlink()
+                    return original(path, *args, **kwargs)
+                with patch.object(pathlib.Path, 'stat', stat):
+                    dienst.workspace('lauf-test')
+                assert besucht == {nach_stat, vor_stat}
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
+    void arbeitsbereichUeberspringtVerschwindendenLink() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                from unittest.mock import patch
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.ROOT = pathlib.Path(sys.argv[2]).resolve()
+                job = dienst.ROOT / 'lauf-test'
+                job.mkdir()
+                link = job / 'vergaenglicher-link'
+                link.symlink_to(job / 'ziel')
+                original = pathlib.Path.resolve
+                def resolve(path, *args, **kwargs):
+                    if path == link:
+                        path.unlink()
+                        raise FileNotFoundError(2, 'No such file or directory', str(path))
+                    return original(path, *args, **kwargs)
+                with patch.object(pathlib.Path, 'resolve', resolve):
+                    assert dienst.workspace('lauf-test') == job
+                assert not link.exists()
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
+    void prozessendeWirdVollstaendigDurchgesetzt() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.name").toLowerCase().contains("linux"));
+        String script = """
+                import importlib.util, os, pathlib, sys
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                root = pathlib.Path(sys.argv[2])
+                dienst.ROOT = root
+                (root / 'lauf-test').mkdir()
+                code = "import os,time; os.setsid(); time.sleep(60)"
+                dienst.checked_args = lambda program, args, directory: [sys.executable, '-c',
+                    "import subprocess,sys; p=subprocess.Popen([sys.executable,'-c',sys.argv[1]]); print(p.pid,flush=True)",
+                    code]
+                _, ausgabe, _ = dienst.run({'job':'lauf-test','programm':'pdfinfo','argumente':[],'timeout':10})
+                pid = int(ausgabe.strip())
+                try:
+                    os.kill(pid, 0)
+                    raise SystemExit(3)
+                except ProcessLookupError:
+                    pass
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
+    void adapterSendetNurDenAuftragsnamenUndErkenntDieAntwortDesDienstes() throws Exception {
+        Files.writeString(job.resolve("eingabe.pdf"), "synthetisch");
+        AtomicReference<String> requestBody = new AtomicReference<>();
+        try (ServerSocket socket = new ServerSocket(0)) {
+            socket.setReuseAddress(true);
+            int port = socket.getLocalPort();
+            socket.close();
+            stub = HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", port), 0);
+            stub.createContext("/v1/run", austausch -> {
+                String request = new String(austausch.getRequestBody().readAllBytes(),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                requestBody.set(request);
+                byte[] response = "{\"exitCode\":0,\"ausgabe\":\"ok\"}".getBytes(
+                        java.nio.charset.StandardCharsets.UTF_8);
+                austausch.sendResponseHeaders(200, response.length);
+                austausch.getResponseBody().write(response);
+                austausch.close();
+            });
+            stub.start();
+            OcrEinstellungen stubEinstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, job.getParent(),
+                    Optional.of(URI.create("http://127.0.0.1:" + port)), "/usr/bin:/bin");
+            Werkzeugstarter starter = new Werkzeugstarter(stubEinstellungen, Clock.systemUTC());
+
+            Werkzeugstarter.Lauf antwort = starter.ausfuehren(Befehl.von("pdfinfo",
+                    job.resolve("eingabe.pdf").toString()), job, Instant.now().plusSeconds(10));
+
+            assertThat(antwort.exitCode()).isZero();
+            assertThat(antwort.ausgabe()).isEqualTo("ok");
+            assertThat(requestBody.get()).contains(job.getFileName().toString(), "pdfinfo", "eingabe.pdf")
+                    .doesNotContain(job.toString());
+            stub.stop(0);
+            stub = null;
+        }
+    }
+
+    private static void warteAufDienst(int port) throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+        Instant ende = Instant.now().plusSeconds(10);
+        while (Instant.now().isBefore(ende)) {
+            try {
+                if (client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/health"))
+                                .timeout(Duration.ofSeconds(1)).GET().build(), HttpResponse.BodyHandlers.ofString())
+                        .statusCode() == 200) {
+                    return;
+                }
+            } catch (java.io.IOException ignored) {
+                Thread.sleep(50);
+            }
+        }
+        throw new IllegalStateException("Werkzeug-Dienst im Test nicht gestartet");
+    }
+}

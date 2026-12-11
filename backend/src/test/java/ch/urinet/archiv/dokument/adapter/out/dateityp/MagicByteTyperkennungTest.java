@@ -1,4 +1,4 @@
-package ch.urinet.archiv.dokument.adapter.out.tika;
+package ch.urinet.archiv.dokument.adapter.out.dateityp;
 
 import ch.urinet.archiv.dokument.Testdateien;
 import ch.urinet.archiv.dokument.domain.Dateityp;
@@ -14,9 +14,9 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Typ am Inhalt, nicht an der Endung (Req 3.3). */
-class TikaTyperkennungTest {
+class MagicByteTyperkennungTest {
 
-    private final TikaTyperkennung erkennung = new TikaTyperkennung();
+    private final MagicByteTyperkennung erkennung = new MagicByteTyperkennung();
 
     @TempDir
     Path ordner;
@@ -24,7 +24,6 @@ class TikaTyperkennungTest {
     @ParameterizedTest
     @CsvSource({"pdf,PDF", "jpeg,JPEG", "png,PNG", "heic,HEIC", "heif,HEIF", "tiff,TIFF"})
     void erkenntDenTypAmInhalt(String datei, Dateityp erwartet) throws IOException {
-        // Endung absichtlich falsch: Sie zählt nicht
         Path pfad = Files.write(ordner.resolve("beleg.txt"), Testdateien.erzeugen(datei));
         assertThat(erkennung.erkennen(pfad)).contains(erwartet);
     }

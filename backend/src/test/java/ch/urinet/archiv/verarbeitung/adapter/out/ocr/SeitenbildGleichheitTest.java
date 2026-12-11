@@ -4,6 +4,7 @@ import ch.urinet.archiv.ki.adapter.out.bild.AwtSeitenbild;
 import ch.urinet.archiv.ki.adapter.out.bild.PpmLeser;
 import ch.urinet.archiv.verarbeitung.application.OcrPort.Render;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -30,18 +31,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Leitplanke Gate für den Bildweg (@req-7.1, Review PR #93): Die farbigen Seiten als PPM ergeben dieselben Pixel und
  * dasselbe JPEG wie der PNG-Weg des Golden-Laufs ({@code pdftoppm -r 300 -png}, ImageIO). Gerendert wird mit den
- * echten Werkzeugen im Image der Stufe {@code werkzeuge}; synthetische farbige Seiten.
+ * echten Werkzeugen im Werkzeug-Dienst; synthetische farbige Seiten.
  */
 class SeitenbildGleichheitTest {
 
     private static final Path BASIS = Path.of("target/ocr-arbeit/gleichheit").toAbsolutePath();
     private static final long PIXEL_MAX = 8_750_000;
     private static OcrEinstellungen einstellungen;
+    private static WerkzeugTestDienst dienst;
 
     @BeforeAll
     static void imageBauen() throws Exception {
+        dienst = WerkzeugTestDienst.starten(BASIS);
         einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, BASIS,
-                Optional.of(WerkzeugImage.sicherstellen()), "docker", "/usr/bin:/bin");
+                Optional.of(dienst.adresse()), "/usr/bin:/bin");
+    }
+
+    @AfterAll
+    static void dienstBeenden() throws Exception {
+        dienst.close();
     }
 
     @Test
@@ -55,7 +63,7 @@ class SeitenbildGleichheitTest {
     }
 
     private void vergleichen(int anzahl) throws Exception {
-        Path lauf = Files.createDirectories(BASIS.resolve(UUID.randomUUID().toString()));
+        Path lauf = Files.createDirectories(BASIS.resolve("lauf-" + UUID.randomUUID()));
         try {
             vergleichen(anzahl, lauf);
         } finally {
@@ -70,7 +78,7 @@ class SeitenbildGleichheitTest {
         for (int i = 1; i <= anzahl; i++) {
             bilder.add(farbigeSeite(i));
         }
-        Path pdf = Files.write(lauf.resolve("foto.pdf"), OcrTestdateien.bildPdf(bilder));
+        Path pdf = Files.write(lauf.resolve("quelle-1.pdf"), OcrTestdateien.bildPdf(bilder));
         List<Path> png = pngWieImGoldenLauf(pdf, lauf, anzahl);
         AwtSeitenbild seitenbild = new AwtSeitenbild(PIXEL_MAX);
         byte[] jpegPng = seitenbild.jpeg(png);
@@ -99,11 +107,12 @@ class SeitenbildGleichheitTest {
         for (int i = 1; i <= anzahl; i++) {
             Werkzeugstarter.Lauf ergebnis = starter.ausfuehren(Befehl.von("pdftoppm", "-q", "-r", "300", "-f",
                     Integer.toString(i), "-l", Integer.toString(i), "-png", pdf.toString(),
-                    lauf.resolve("alt").toString()), lauf, Instant.now().plus(Duration.ofMinutes(5)));
+                    lauf.resolve("seite").toString()), lauf, Instant.now().plus(Duration.ofMinutes(5)));
             assertThat(ergebnis.erfolgreich()).isTrue();
         }
         try (var dateien = Files.list(lauf)) {
-            dateien.filter(p -> p.getFileName().toString().matches("alt-\\d+\\.png")).sorted().forEach(seiten::add);
+            dateien.filter(p -> p.getFileName().toString().matches("seite-\\d+\\.png")).sorted()
+                    .forEach(seiten::add);
         }
         assertThat(seiten).hasSize(anzahl);
         return seiten;

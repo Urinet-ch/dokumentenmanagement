@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="196-mail-eingang-herkunftsschutz" author="copilot">
+        <sql splitStatements="false"><![CDATA[
+            create function mail_eingang_herkunft_immutable() returns trigger language plpgsql as $$
+            begin
+                if old.absender_bestaetigt is distinct from new.absender_bestaetigt
+                    or old.absender_pruefung_grund is distinct from new.absender_pruefung_grund
+                    or old.authserv_id is distinct from new.authserv_id
+                    or old.dmarc_ergebnis is distinct from new.dmarc_ergebnis then
+                    raise exception 'Mail-Eingang: Herkunftsnachweis ist unveränderlich'
+                        using errcode = 'insufficient_privilege';
+                end if;
+                return new;
+            end
+            $$
+        ]]></sql>
+        <sql>
+            create trigger mail_eingang_herkunft_immutable
+                before update on mail_eingang
+                for each row execute function mail_eingang_herkunft_immutable()
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (
+                        select 1 from mail_eingang
+                        where absender_bestaetigt
+                           or absender_pruefung_grund <> 'NICHT_ERMITTELT'
+                           or authserv_id is not null
+                           or dmarc_ergebnis <> 'NICHT_ERMITTELT'
+                    ) then
+                        raise exception 'Rollback 196-mail-eingang-herkunftsschutz würde Herkunftsnachweise verlieren';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <sql>
+                drop trigger mail_eingang_herkunft_immutable on mail_eingang;
+                drop function mail_eingang_herkunft_immutable()
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

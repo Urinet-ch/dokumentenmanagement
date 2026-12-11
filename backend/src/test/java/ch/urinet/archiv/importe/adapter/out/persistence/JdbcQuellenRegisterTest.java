@@ -3,6 +3,7 @@ package ch.urinet.archiv.importe.adapter.out.persistence;
 import ch.urinet.archiv.importe.application.quelle.QuellenRegister;
 import ch.urinet.archiv.importe.application.quelle.QuellenVerwaltung;
 import ch.urinet.archiv.importe.application.quelle.GmailNachrichtVerarbeiten;
+import ch.urinet.archiv.importe.application.quelle.GmailImportHandler;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.importe.domain.quelle.LaufArt;
@@ -15,10 +16,20 @@ import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschri
 import ch.urinet.archiv.integration.application.mail.PostfachPort;
 import ch.urinet.archiv.integration.application.mail.MailEingangRegister;
 import ch.urinet.archiv.integration.application.mail.MailErfassen;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.DmarcErgebnis;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.Grund;
+import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
+import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.integration.domain.mail.MailStatus;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.application.Verschluesselung;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.verarbeitung.application.Auftrag;
+import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
+import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -31,14 +42,18 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.util.List;
+import java.time.LocalDate;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -58,6 +73,201 @@ class JdbcQuellenRegisterTest {
     @Inject MailErfassen mailErfassen;
     @Inject MailEingangRegister mailRegister;
     @Inject GmailNachrichtVerarbeiten gmail;
+    @Inject Verschluesselung verschluesselung;
+
+    @Test
+    void gmailGeheimnisIstAnServerangabenGebundenUndAenderungenVerwerfenEs() throws Exception {
+        if (!imRegister("urinet")) {
+            provisionierung.anlegen("urinet", null, null);
+        }
+        String code = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        String nichtZuordenbar = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        String konfiguration = gmailKonfiguration("imap.gmail.com", 993, "test@example.invalid",
+                "2020-01-01");
+        String geaenderteKonfiguration = gmailKonfiguration("imap.gmail.com", 993,
+                "synthetisch-neu@example.invalid", "2020-01-01");
+        AtomicInteger abrufe = new AtomicInteger();
+        PostfachPort postfach = new PostfachPort() {
+            @Override
+            public Abruf abrufen(Postfach ziel, String passwort, int max, Verarbeiter verarbeiter) {
+                return new Abruf(0, 0);
+            }
+
+            @Override
+            public Abruf abrufenNurLesend(Postfach ziel, String passwort, String label, LocalDate seit, int max,
+                                          Verarbeiter verarbeiter) {
+                assertThat(ziel).isEqualTo(new Postfach("imap.gmail.com", 993, "test@example.invalid"));
+                assertThat(passwort).isEqualTo("synthetisches-app-passwort");
+                abrufe.incrementAndGet();
+                return new Abruf(0, 0);
+            }
+        };
+        GmailImportHandler handler = new GmailImportHandler(verwaltung, gmail, postfach);
+
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            try {
+                UUID quelleId = UUID.randomUUID();
+                QuellLauf laufVorhandenesGeheimnis = in(thread, "urinet", () -> {
+                    register.anlegen(quelleId, code, "Synthetische Quelle", QuellenTyp.GMAIL_LABEL,
+                            konfiguration, Optional.empty());
+                    register.geheimnisSetzen(code, verschluesselung.verschluesseln(
+                            "synthetisches-app-passwort".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                            "quelle:m_urinet:" + code));
+                    return verwaltung.laufStarten(code, "ECHT", Optional.empty());
+                });
+                thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                    handler.ausfuehren(gmailAuftrag(laufVorhandenesGeheimnis.id()));
+                    return null;
+                })).get(30, TimeUnit.SECONDS);
+                assertThat(in(thread, "urinet", () -> register.lauf(laufVorhandenesGeheimnis.id(), false))
+                        .orElseThrow().status()).isEqualTo(QuellLaufStatus.FERTIG);
+                assertThat(in(thread, "urinet", () -> register.finde(code, false)).orElseThrow().geheimnisGesetzt())
+                        .isTrue();
+                assertThat(abrufe).hasValue(1);
+
+                QuellLauf unveraenderterLauf = in(thread, "urinet",
+                        () -> verwaltung.laufStarten(code, "ECHT", Optional.empty()));
+                thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                    handler.ausfuehren(gmailAuftrag(unveraenderterLauf.id()));
+                    return null;
+                })).get(30, TimeUnit.SECONDS);
+                assertThat(in(thread, "urinet", () -> register.lauf(unveraenderterLauf.id(), false))
+                        .orElseThrow().status()).isEqualTo(QuellLaufStatus.FERTIG);
+                assertThat(abrufe).hasValue(2);
+
+                in(thread, "urinet", () -> {
+                    Quelle quelle = register.finde(code, false).orElseThrow();
+                    verwaltung.aendern(code, quelle.version(), null, null, geaenderteKonfiguration);
+                    return null;
+                });
+                assertThat(in(thread, "urinet", () -> register.finde(code, false)).orElseThrow().geheimnisGesetzt())
+                        .isFalse();
+                QuellLauf geaenderterLauf = in(thread, "urinet",
+                        () -> verwaltung.laufStarten(code, "ECHT", Optional.empty()));
+                thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                    handler.ausfuehren(gmailAuftrag(geaenderterLauf.id()));
+                    return null;
+                })).get(30, TimeUnit.SECONDS);
+                assertThat(in(thread, "urinet", () -> register.lauf(geaenderterLauf.id(), false))
+                        .orElseThrow().status()).isEqualTo(QuellLaufStatus.ABGEBROCHEN);
+                assertThat(abrufe).hasValue(2);
+
+                QuellLauf laufNichtZuordenbar = in(thread, "urinet", () -> {
+                    register.anlegen(UUID.randomUUID(), nichtZuordenbar, "Synthetische Quelle",
+                            QuellenTyp.GMAIL_LABEL, konfiguration, Optional.empty());
+                    register.geheimnisSetzen(nichtZuordenbar, verschluesselung.verschluesseln(
+                            "nicht-zuordenbares-synthetisches-geheimnis"
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                            "quelle:m_vhf_gsk:" + nichtZuordenbar));
+                    return verwaltung.laufStarten(nichtZuordenbar, "ECHT", Optional.empty());
+                });
+                thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                    handler.ausfuehren(gmailAuftrag(laufNichtZuordenbar.id()));
+                    return null;
+                })).get(30, TimeUnit.SECONDS);
+                assertThat(in(thread, "urinet", () -> register.lauf(laufNichtZuordenbar.id(), false))
+                        .orElseThrow().status()).isEqualTo(QuellLaufStatus.ABGEBROCHEN);
+                assertThat(in(thread, "urinet", () -> register.geheimnisLaden(nichtZuordenbar))).isEmpty();
+                assertThat(abrufe).hasValue(2);
+            } finally {
+                try (Connection verbindung = datenbank.getConnection()) {
+                    for (String quelle : List.of(code, nichtZuordenbar)) {
+                        for (String sql : List.of(
+                                "delete from m_urinet.gmail_label_fortschritt where quelle_id "
+                                        + "in (select id from m_urinet.quelle where code = ?)",
+                                "update m_urinet.quelle set letzter_lauf = null where code = ?",
+                                "delete from m_urinet.quelle_lauf where quelle_id "
+                                        + "in (select id from m_urinet.quelle where code = ?)",
+                                "delete from m_urinet.quelle where code = ?")) {
+                            try (PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+                                befehl.setString(1, quelle);
+                                befehl.executeUpdate();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static Auftrag gmailAuftrag(UUID laufId) {
+        return new Auftrag(1, new MandantCode("urinet"), new AuftragTyp("QUELLLAUF_GMAIL"),
+                new Nutzlast(Map.of("laufId", laufId, "trocken", false)), 0);
+    }
+
+    @Test
+    void gmailQuelleLehntNichtZugelassenenServerBeimAnlegenUndAendernAb() throws Exception {
+        if (!imRegister("urinet")) {
+            provisionierung.anlegen("urinet", null, null);
+        }
+        String code = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        String gueltig = gmailKonfiguration("2026-01-01");
+        String ungueltig = gmailKonfiguration("mail.example.invalid", 993, "test@example.invalid", "2026-01-01");
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            assertThatThrownBy(() -> in(thread, "urinet", () ->
+                    verwaltung.anlegen(code, "Synthetische Quelle", "GMAIL_LABEL", ungueltig, null)))
+                    .hasRootCauseInstanceOf(FachFehler.class);
+            assertThat(in(thread, "urinet", () -> register.finde(code, false))).isEmpty();
+
+            Quelle quelle = in(thread, "urinet", () ->
+                    verwaltung.anlegen(code, "Synthetische Quelle", "GMAIL_LABEL", gueltig, null));
+            assertThatThrownBy(() -> in(thread, "urinet", () ->
+                    verwaltung.aendern(code, quelle.version(), null, null, ungueltig)))
+                    .hasRootCauseInstanceOf(FachFehler.class);
+            Quelle unveraendert = in(thread, "urinet", () -> register.finde(code, false)).orElseThrow();
+            assertThat(unveraendert.konfiguration()).contains("imap.gmail.com").doesNotContain("mail.example.invalid");
+            assertThat(unveraendert.version()).isEqualTo(quelle.version());
+        } finally {
+            quelleLoeschen(code);
+        }
+    }
+
+    @Test
+    void vorhandeneQuelleMitNichtZugelassenemServerVerbindetSichNicht() throws Exception {
+        if (!imRegister("urinet")) {
+            provisionierung.anlegen("urinet", null, null);
+        }
+        String code = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        AtomicInteger abrufe = new AtomicInteger();
+        PostfachPort postfach = new PostfachPort() {
+            @Override
+            public Abruf abrufen(Postfach ziel, String passwort, int max, Verarbeiter verarbeiter) {
+                return new Abruf(0, 0);
+            }
+
+            @Override
+            public Abruf abrufenNurLesend(Postfach ziel, String passwort, String label, LocalDate seit, int max,
+                                          Verarbeiter verarbeiter) {
+                abrufe.incrementAndGet();
+                return new Abruf(0, 0);
+            }
+        };
+        GmailImportHandler handler = new GmailImportHandler(verwaltung, gmail, postfach);
+
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            QuellLauf lauf = in(thread, "urinet", () -> {
+                register.anlegen(UUID.randomUUID(), code, "Synthetische Quelle", QuellenTyp.GMAIL_LABEL,
+                        gmailKonfiguration("mail.example.invalid", 993, "test@example.invalid", "2026-01-01"),
+                        Optional.empty());
+                register.geheimnisSetzen(code, verschluesselung.verschluesseln(
+                        "synthetisches-app-passwort".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        "quelle:m_urinet:" + code));
+                return verwaltung.laufStarten(code, "ECHT", Optional.empty());
+            });
+            thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                handler.ausfuehren(gmailAuftrag(lauf.id()));
+                return null;
+            })).get(30, TimeUnit.SECONDS);
+
+            QuellLauf beendet = in(thread, "urinet", () -> register.lauf(lauf.id(), false)).orElseThrow();
+            assertThat(beendet.status()).isEqualTo(QuellLaufStatus.ABGEBROCHEN);
+            assertThat(beendet.meldungen()).anySatisfy(meldung -> assertThat(meldung)
+                    .contains("QUELLE_KONFIGURATION").doesNotContain("mail.example.invalid"));
+            assertThat(abrufe).hasValue(0);
+        } finally {
+            quelleLoeschen(code);
+        }
+    }
 
     @Test
     void uebergrosseNachrichtBleibtMitGrundUndZaehlerUeberZweiLaeufeErhalten() throws Exception {
@@ -305,6 +515,91 @@ class JdbcQuellenRegisterTest {
     }
 
     @Test
+    void gmailUebernahmeAusQuarantaeneBleibtMandantenspezifisch() throws Exception {
+        List<String> mandanten = List.of("urinet", "vhf-gsk");
+        for (String mandant : mandanten) {
+            if (!imRegister(mandant)) {
+                provisionierung.anlegen(mandant, null, null);
+            }
+        }
+        String quarantaeneId = "<" + UUID.randomUUID() + "@example.invalid>";
+        String bekannteId = "<" + UUID.randomUUID() + "@example.invalid>";
+        Absenderpruefung nachweis = new Absenderpruefung(false, Grund.DMARC_NICHT_PASS,
+                Optional.of("mail-auth"), DmarcErgebnis.FAIL);
+        PostfachPort.Nachricht quarantaeneNachricht = new PostfachPort.Nachricht(quarantaeneId,
+                Optional.of("gmail@example.invalid"), Optional.of("Gmail-Betreff"), Optional.empty(),
+                Path.of("synthetische-nachricht.eml"), List.of(), "");
+        PostfachPort.Nachricht bekannteNachricht = new PostfachPort.Nachricht(bekannteId,
+                Optional.of("gmail@example.invalid"), Optional.of("Gmail-Betreff"), Optional.empty(),
+                Path.of("synthetische-nachricht.eml"), List.of(), "");
+
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            for (String mandant : mandanten) {
+                MandantCode code = new MandantCode(mandant);
+                in(thread, mandant, () -> {
+                    mailRegister.eintragen(code, quarantaeneId, Optional.of("postfach@example.invalid"),
+                            Optional.of("Postfach-Betreff"), MailStatus.QUARANTAENE, MailHerkunft.POSTFACH, nachweis);
+                    mailRegister.eintragen(code, bekannteId, Optional.of("bekannt@example.invalid"),
+                            Optional.of("Bekannter Betreff"), MailStatus.ERFASST, MailHerkunft.POSTFACH, nachweis);
+                    return null;
+                });
+            }
+
+            MandantCode urinet = new MandantCode("urinet");
+            MailErfassen.GmailErgebnis uebernommen = in(thread, "urinet",
+                    () -> mailErfassen.erfassenGmail(urinet, quarantaeneNachricht, false));
+            assertThat(uebernommen.uebersprungen()).isEqualTo(1);
+            assertMailEingang("urinet", quarantaeneId, MailStatus.ERFASST, MailHerkunft.GMAIL_LABEL,
+                    "gmail@example.invalid", "Gmail-Betreff", nachweis);
+            assertMailEingang("vhf-gsk", quarantaeneId, MailStatus.QUARANTAENE, MailHerkunft.POSTFACH,
+                    "postfach@example.invalid", "Postfach-Betreff", nachweis);
+
+            for (String mandant : mandanten) {
+                MandantCode code = new MandantCode(mandant);
+                MailErfassen.GmailErgebnis bereitsBekannt = in(thread, mandant,
+                        () -> mailErfassen.erfassenGmail(code, bekannteNachricht, false));
+                assertThat(bereitsBekannt.uebersprungen()).isEqualTo(1);
+                assertMailEingang(mandant, bekannteId, MailStatus.ERFASST, MailHerkunft.POSTFACH,
+                        "bekannt@example.invalid", "Bekannter Betreff", nachweis);
+            }
+        } finally {
+            for (String mandant : mandanten) {
+                try (Connection verbindung = datenbank.getConnection();
+                     PreparedStatement befehl = verbindung.prepareStatement(
+                             "delete from " + new MandantCode(mandant).schema()
+                                     + ".mail_eingang where message_id in (?, ?)")) {
+                    befehl.setString(1, quarantaeneId);
+                    befehl.setString(2, bekannteId);
+                    befehl.executeUpdate();
+                }
+            }
+        }
+    }
+
+    private void assertMailEingang(String mandant, String messageId, MailStatus status, MailHerkunft herkunft,
+                                   String absender, String betreff, Absenderpruefung nachweis) throws Exception {
+        String schema = new MandantCode(mandant).schema();
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select status, herkunft, absender, betreff, "
+                     + "absender_bestaetigt, absender_pruefung_grund, authserv_id, dmarc_ergebnis from "
+                     + schema + ".mail_eingang where message_id = ?")) {
+            abfrage.setString(1, messageId);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString("status")).isEqualTo(status.name());
+                assertThat(zeile.getString("herkunft")).isEqualTo(herkunft.name());
+                assertThat(zeile.getString("absender")).isEqualTo(absender);
+                assertThat(zeile.getString("betreff")).isEqualTo(betreff);
+                assertThat(zeile.getBoolean("absender_bestaetigt")).isEqualTo(nachweis.bestaetigt());
+                assertThat(zeile.getString("absender_pruefung_grund")).isEqualTo(nachweis.grund().name());
+                assertThat(zeile.getString("authserv_id")).isEqualTo(nachweis.authservId().orElseThrow());
+                assertThat(zeile.getString("dmarc_ergebnis")).isEqualTo(nachweis.dmarcErgebnis().name());
+                assertThat(zeile.next()).isFalse();
+            }
+        }
+    }
+
+    @Test
     void lesefehlerRolltMessageIdZurueckUndDerNaechsteLaufKannSieErfassen(@TempDir Path temp) throws Exception {
         if (!imRegister("urinet")) {
             provisionierung.anlegen("urinet", null, null);
@@ -400,8 +695,90 @@ class JdbcQuellenRegisterTest {
     }
 
     private static String gmailKonfiguration(String seit) {
-        return "{\"host\":\"imap.gmail.com\",\"port\":993,\"benutzer\":\"test@example.invalid\","
+        return gmailKonfiguration("imap.gmail.com", seit);
+    }
+
+    private static String gmailKonfiguration(String host, String seit) {
+        return gmailKonfiguration(host, 993, "test@example.invalid", seit);
+    }
+
+    private static String gmailKonfiguration(String host, int port, String benutzer, String seit) {
+        return "{\"host\":\"" + host + "\",\"port\":" + port + ",\"benutzer\":\"" + benutzer + "\","
                 + "\"label\":\"Testlabel\",\"seit\":\"" + seit + "\",\"ohneAnhang\":false,\"maxJeLauf\":10}";
+    }
+
+    private void quelleLoeschen(String code) throws Exception {
+        try (Connection verbindung = datenbank.getConnection()) {
+            for (String sql : List.of(
+                    "delete from m_urinet.gmail_label_fortschritt where quelle_id "
+                            + "in (select id from m_urinet.quelle where code = ?)",
+                    "update m_urinet.quelle set letzter_lauf = null where code = ?",
+                    "delete from m_urinet.quelle_lauf where quelle_id "
+                            + "in (select id from m_urinet.quelle where code = ?)",
+                    "delete from m_urinet.quelle where code = ?")) {
+                try (PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+                    befehl.setString(1, code);
+                    befehl.executeUpdate();
+                }
+            }
+        }
+    }
+
+    @Test
+    void vorhandenePruefsummenFuehrenJahresfreigabeSichtImMandantenschemaAus() throws Exception {
+        if (!imRegister("vhf-gsk")) {
+            provisionierung.anlegen("vhf-gsk", null, null);
+        }
+        Sichtregel sicht = new Sichtregel("synthetische-treuhand", Sichtregel.Unbestaetigt.KEINE,
+                true, true, Sichtregel.Personal.ALLE, false, null, true);
+        List<UUID> dokumentIds = List.of(UUID.randomUUID(), UUID.randomUUID());
+        List<String> sha256 = dokumentIds.stream().map(id -> id.toString().replace("-", "").repeat(2)).toList();
+
+        try {
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement dokument = verbindung.prepareStatement(
+                         "insert into m_vhf_gsk.dokument (id, quelle, vertraulichkeit, erstellt_von, status, "
+                                 + "bestaetigt, bestaetigt_von) values (?, 'UPLOAD', 'NORMAL', 'test', "
+                                 + "'EINGANGSKORB', now(), 'test')");
+                 PreparedStatement unbestaetigtesDokument = verbindung.prepareStatement(
+                         "insert into m_vhf_gsk.dokument (id, quelle, vertraulichkeit, erstellt_von, status, "
+                                 + "bestaetigt, bestaetigt_von) values (?, 'UPLOAD', 'NORMAL', 'test', "
+                                 + "'EINGANGSKORB', null, null)");
+                 PreparedStatement datei = verbindung.prepareStatement(
+                         "insert into m_vhf_gsk.dokument_datei (dokument_id, nr, rolle, sha256, status) "
+                                 + "values (?, 1, 'ORIGINAL', ?, 'AKTIV')")) {
+                dokument.setObject(1, dokumentIds.get(0));
+                dokument.executeUpdate();
+                datei.setObject(1, dokumentIds.get(0));
+                datei.setString(2, sha256.get(0));
+                datei.executeUpdate();
+                unbestaetigtesDokument.setObject(1, dokumentIds.get(1));
+                unbestaetigtesDokument.executeUpdate();
+                datei.setObject(1, dokumentIds.get(1));
+                datei.setString(2, sha256.get(1));
+                datei.executeUpdate();
+            }
+
+            try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+                Set<String> vorhanden = in(thread, "vhf-gsk", () -> register.vorhandenePruefsummen(
+                        List.of(sha256.get(0), sha256.get(1), "0".repeat(64)), Optional.of(sicht), false));
+
+                assertThat(vorhanden).containsExactly(sha256.get(0));
+            }
+        } finally {
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement datei = verbindung.prepareStatement(
+                         "delete from m_vhf_gsk.dokument_datei where dokument_id = ?");
+                 PreparedStatement dokument = verbindung.prepareStatement(
+                         "delete from m_vhf_gsk.dokument where id = ?")) {
+                for (UUID dokumentId : dokumentIds) {
+                    datei.setObject(1, dokumentId);
+                    datei.executeUpdate();
+                    dokument.setObject(1, dokumentId);
+                    dokument.executeUpdate();
+                }
+            }
+        }
     }
 
     @Test

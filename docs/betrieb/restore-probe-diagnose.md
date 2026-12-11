@@ -18,14 +18,15 @@ ersten echten Läufen; für den vollständigen Restore-Ablauf gilt weiterhin die
 `bash tools/probe-lokal.sh` erzeugt synthetische Dumps, einen Probe-Realm, Inventare und Bucket-Teile über den
 lokalen Sicherungslauf und startet danach die unveränderte `deploy/probe/compose.yml` mit
 `tools/probe-lokal.override.yml`. Docker, Java 25, Maven, `age`, `age-keygen`, OpenSSL, Python 3, `curl` und `tar`
-müssen lokal verfügbar sein. Vor dem Lauf `origin/main` und den Nur-Lese-Ref `pr-897` aktualisieren
-(`git fetch origin` und `git fetch origin pull/897/head:pr-897`). Der Lauf baut bei Bedarf die lokalen Images und
-benötigt etwa 15–30 Minuten, abhängig von Cache und Docker-Leistung. Er vergleicht die aktuell geholten Stände;
-wenn der untersuchte PR bereits in `origin/main` enthalten ist, ist `origin/main` kein Vorher-Stand mehr.
+müssen lokal verfügbar sein. Vor dem Lauf den Nur-Lese-Ref `pr-897` aktualisieren
+(`git fetch origin pull/897/head:pr-897`). Der Lauf baut die Images aus dem aktuellen Worktree und dem Vergleichs-Ref
+und benötigt etwa 15–30 Minuten, abhängig von Cache und Docker-Leistung.
 
 Der Lauf zeigt Exit-Codes, OOM-Status, Startdauer und die höchste `docker stats`-Stichprobe pro Dienst. Die
-Produktionslimits, CPU- und JVM-Optionen sowie `depends_on` bleiben dabei unverändert; gemessen wird insbesondere,
-ob die API unter dem Restore-Anmelde- und Prüflauf mit `MaxDirectMemorySize=16m` durchläuft. Der lokale Lauf belegt
+Produktionslimits, CPU- und JVM-Optionen sowie `depends_on` bleiben für den aktuellen Stand unverändert. Im
+historischen Vergleich verwendet Keycloak das aktuelle Speicherbudget, da der damalige Metaspace-Wert beim Anmelden
+zum OOM führte; die übrigen historischen Limits bleiben erhalten. Gemessen wird insbesondere, ob die aktuelle API
+unter dem Restore-Anmelde- und Prüflauf mit `MaxDirectMemorySize=16m` durchläuft. Der lokale Lauf belegt
 weder die Leistung noch das Egress-Verhalten der VPS, ersetzt keine Prüfung mit echten Sicherungsartefakten und
 misst Spitzen nur im Takt der `docker stats`-Abfrage. Wegwerf-Secrets werden zur Laufzeit erzeugt und nach dem Lauf
 entfernt. Er ist ein Vorabtest mit vollständig synthetischen Daten.
@@ -33,8 +34,9 @@ entfernt. Er ist ein Vorabtest mit vollständig synthetischen Daten.
 Der öffentliche Manifest-Schlüssel für `restore` wird aus dem Wegwerf-Schlüssel der synthetischen Sammlung
 abgeleitet; die gebauten Images enthalten daneben den regulären öffentlichen Schlüssel aus `docs/`. MinIO bildet
 Object Lock im Modus COMPLIANCE nicht nach; der lokale Lauf belegt diesen Schutz nicht.
-Der Export-Modus von `deploy/backup/restore-uebung-lokal.sh` taggt seine lokalen Images als `archiv:current` und
-`archiv:kc-current` um. `tools/probe-lokal.sh` sichert diese Tags vor dem Lauf und stellt sie danach wieder her.
+Der Export-Modus von `deploy/backup/restore-uebung-lokal.sh` benötigt die eigenen Image-Tags
+`ARCHIV_RESTORE_PROBE_API_IMAGE` und `ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE`. `tools/probe-lokal.sh` erzeugt diese
+eindeutig pro Lauf; bestehende Image-Tags und Compose-Projekte bleiben unverändert.
 
 ## Fehlerbilder
 

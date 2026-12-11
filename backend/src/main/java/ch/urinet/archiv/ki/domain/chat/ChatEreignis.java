@@ -33,7 +33,8 @@ public sealed interface ChatEreignis {
      */
     record WerkzeugErgebnis(String name, Map<String, Object> parameter, List<QuellDokument> dokumente,
                             Optional<Datenstand> datenstand, Optional<QuellWissen> wissen,
-                            Optional<Kontextstufe> kontextstufe, String suchweg) implements ChatEreignis {
+                            Optional<Kontextstufe> kontextstufe, String suchweg,
+                            boolean sichtVollstaendig) implements ChatEreignis {
         public WerkzeugErgebnis {
             Objects.requireNonNull(name, "name");
             parameter = Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(parameter, "parameter")));
@@ -41,6 +42,12 @@ public sealed interface ChatEreignis {
             Objects.requireNonNull(datenstand, "datenstand");
             Objects.requireNonNull(wissen, "wissen");
             Objects.requireNonNull(kontextstufe, "kontextstufe");
+        }
+
+        public WerkzeugErgebnis(String name, Map<String, Object> parameter, List<QuellDokument> dokumente,
+                                Optional<Datenstand> datenstand, Optional<QuellWissen> wissen,
+                                Optional<Kontextstufe> kontextstufe, String suchweg) {
+            this(name, parameter, dokumente, datenstand, wissen, kontextstufe, suchweg, false);
         }
 
         public WerkzeugErgebnis(String name, Map<String, Object> parameter, List<QuellDokument> dokumente,

@@ -46,16 +46,21 @@ class ProblemFehlerRouteTest {
 
     @Test
     void vorDerResourceAbgelehnteSchluesselpruefungLiefert429MitRetryAfterUndGrund() {
-        pruefen429(new ZuVieleAnfragen(ZuVieleAnfragen.Grund.SCHLUESSELPRUEFUNG, 2));
+        pruefen429(new ZuVieleAnfragen(ZuVieleAnfragen.Grund.SCHLUESSELPRUEFUNG, 2), "SCHLUESSELPRUEFUNG", "2");
     }
 
     @Test
     void vonDerAnmeldungVerpackteSchluesselpruefungLiefert429MitRetryAfterUndGrund() {
         pruefen429(new AuthenticationCompletionException(
-                new ZuVieleAnfragen(ZuVieleAnfragen.Grund.SCHLUESSELPRUEFUNG, 2)));
+                new ZuVieleAnfragen(ZuVieleAnfragen.Grund.SCHLUESSELPRUEFUNG, 2)), "SCHLUESSELPRUEFUNG", "2");
     }
 
-    private void pruefen429(Throwable fehler) {
+    @Test
+    void uploadKontingentLiefert429MitRetryAfterUndProblemgrund() {
+        pruefen429(new ZuVieleAnfragen(ZuVieleAnfragen.Grund.UPLOADS, 3600), "UPLOADS", "3600");
+    }
+
+    private void pruefen429(Throwable fehler, String grund, String retryAfter) {
         AtomicInteger status = new AtomicInteger();
         AtomicReference<String> body = new AtomicReference<>();
         Map<String, String> headers = new HashMap<>();
@@ -85,9 +90,9 @@ class ProblemFehlerRouteTest {
         route.ueberlastet(kontext);
 
         assertThat(status).hasValue(429);
-        assertThat(headers).containsEntry("Retry-After", "2");
+        assertThat(headers).containsEntry("Retry-After", retryAfter);
         assertThat(body.get()).contains("\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"",
-                "\"grund\":\"SCHLUESSELPRUEFUNG\"");
+                "\"grund\":\"" + grund + "\"");
     }
 
     interface Antwort {

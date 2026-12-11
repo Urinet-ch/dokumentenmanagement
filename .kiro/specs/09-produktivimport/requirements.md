@@ -76,7 +76,7 @@ kann, damit ein von aussen erreichbarer Port kein Risiko für das Archiv ist.
 6. Der Scan-Eingang SOLL von aussen nur über den Weg erreichbar sein, den Fabian im Infra-Repo der VPS freigibt, und nur für `<heim-adresse>`; die Compose-Datei des Archivs SOLL dafür keinen Port selbst veröffentlichen, solange die Compose-Policy der VPS das nicht erlaubt; WO keine feste Adresse vorhanden ist (K6), SOLL der Dienst ausschliesslich fehlgeschlagene Schlüsselanmeldungen je Quelladresse und Benutzer begrenzen und nach wiederholtem Fehlschlag sperren. Verbindungen ohne Schlüsselanmeldeversuch SOLLEN nicht als Fehlanmeldungen zählen. Eine Sperre SOLL nur das betroffene Adress-Benutzer-Paar betreffen. Nachweis: manuell [Fabian] (Freigabe im Infra-Repo) und JUnit (Sperre je Quelladresse und Benutzer). (Weg nach aussen entschieden von Fabian am 28.11.2026, E10: Variante (a), TCP-Eingang von Traefik mit IP-Freigabe; die Compose-Datei des Archivs veröffentlicht keinen Port; design.md, «Open Points». **Geändert nach Auftrag P50 vom 04.12.2026:** gemeinsamer TCP-Proxy macht die Quelladresse für alle Verbindungen gleich; die Sperre wird zusätzlich nach Benutzer getrennt.)
 7. Der Scan-Eingang SOLL jede Anmeldung (Zeit, Benutzer, Quelladresse, Ergebnis) und jede geschriebene Datei (Zeit, Benutzer, Unterordner, Grösse, vom Gerät vergebener Dateiname) in seinem Log festhalten; Inhalte der Dateien SOLLEN nie ins Log gelangen.
 8. Der Dienst SOLL die Härtung der übrigen Dienste erfüllen (`cap_drop: ALL`, `no-new-privileges`, numerische uid ungleich 0, `read_only`, `mem_limit`, `cpus`, Healthcheck, Image per Digest bzw. eigenes Image aus dem Workflow) und von `DeployHaertungTest` und `tools/pruefe_compose_konsistenz.py` geprüft werden. Nachweis: JUnit (`DeployHaertungTest`).
-9. Die Limits des Dienstes SOLLEN im geltenden Speicherbudget der Plattform liegen (Spec 01, 16.18); FALLS das Budget dafür nicht reicht, DANN SOLL der Dienst erst nach einem Entscheid über das Budget in die Compose-Datei kommen. (Budget entschieden von Fabian am 28.11.2026, E11: Stufe A +96 MiB und +0.1 CPU für den Dienst `sftp`, neu 2144 MiB und 1.6 CPU; umgesetzt mit Aufgabe 28.3.) Nachweis: JUnit (`DeployHaertungTest`) und Skript (`.github/scripts/pruefe-speicherbudget.py`).
+9. Die Limits des Dienstes SOLLEN im geltenden Speicherbudget der Plattform liegen (Spec 01, 16.18); FALLS das Budget dafür nicht reicht, DANN SOLL der Dienst erst nach einem Entscheid über das Budget in die Compose-Datei kommen. (Budget entschieden von Fabian am 28.11.2026, E11: Stufe A +96 MiB und +0.1 CPU für den Dienst `sftp`, damals 2144 MiB und 1.6 CPU; umgesetzt mit Aufgabe 28.3. Seit 10.12.2026 gilt für Stufe A, seit Entscheid Fabian 11.12.2026 auch für Stufe B wegen des Werkzeug-Dienstes 1.7 CPU; nach Messung 31.3 beträgt das Speicherbudget für beide Stufen 2400 MiB.) Nachweis: JUnit (`DeployHaertungTest`) und Skript (`.github/scripts/pruefe-speicherbudget.py`).
 10. Host-Schlüssel und autorisierte Schlüssel der Scan-Benutzer SOLLEN als Secret-Dateien unter `/run/secrets/` bereitgestellt werden (Quelle GitHub-Secrets, tech.md Regel 7), nicht im Image und nicht in Umgebungsvariablen.
 
 ### Requirement 2: Übernahme aus dem Scan-Eingang (D9)
@@ -152,7 +152,7 @@ davon habe.
 sie nicht einzeln herunterladen muss.
 
 #### Acceptance Criteria
-1. Das Archiv SOLL eine Quelle vom Typ `GMAIL_LABEL` mit Server, Benutzer, App-Passwort, Label und Startdatum unterstützen; das App-Passwort SOLL es wie das Passwort des E-Mail-Eingangs mit dem Datenschlüssel (AES-GCM, Secret-Datei `archiv_data_key`) verschlüsselt speichern und nie zurückgeben.
+1. Das Archiv SOLL eine Quelle vom Typ `GMAIL_LABEL` mit Server, Benutzer, App-Passwort, Label und Startdatum unterstützen; das App-Passwort SOLL es wie das Passwort des E-Mail-Eingangs mit dem Datenschlüssel (AES-GCM, Secret-Datei `archiv_data_key`) verschlüsselt speichern und nie zurückgeben. Die Verschlüsselung SOLL das App-Passwort an Mandant, Quelle sowie Host, Port und Benutzer binden. Ändert sich eine dieser Serverangaben, SOLL das Archiv das gespeicherte App-Passwort verwerfen und vor dem nächsten Gmail-Import eine erneute Eingabe verlangen. Bereits gespeicherte Passwörter SOLL das Archiv beim ersten Zugriff eindeutig der Quelle zuordnen und an deren aktuell gespeicherte Serverangaben binden; nicht eindeutig zuordenbare Passwörter SOLL es fail closed verwerfen, protokollieren und eine erneute Eingabe verlangen.
 2. WENN ein Quelllauf für diese Quelle startet, DANN SOLL das Archiv den Label-Ordner per IMAP über TLS ausschliesslich lesend öffnen und keine Nachricht verändern, verschieben oder als gelesen markieren.
 3. Das Archiv SOLL jeden Anhang vom Typ PDF, JPEG, PNG, HEIC oder TIFF als eigenes Dokument (Quelle `GMAIL`) über den bestehenden Erfassungsweg erfassen und Absender, Betreff und Datum als Hinweis an die KI geben, wie Spec 02, 1.2.
 4. Das Archiv SOLL Bilder unter 20 KB (Signaturen, Logos) überspringen und im Quelllauf als «übersprungen» zählen.
@@ -263,11 +263,14 @@ ohnehin alle Dokumente sehen darf, damit der Scan-Eingang keine Hintertür zu fr
 | A28 | Quellen pflegen (Status, Bemerkung, Konfiguration, Geheimnis, Lauf starten) | erlaubt | 403 | 403 | 403 |
 | A29 | Lücken begründen und Begründung zurückziehen | erlaubt | 403 | 403 | 403 |
 
-   ¹ Für `geschaeftsstelle` gelten bei A28 und A29 403, bis Spec 03, 3.5 die Verwaltungsrechte entscheidet. A25 und
-   A26 folgen A3 und A4: Ein Stapel enthält Seiten aller Vertraulichkeitsstufen, darum sieht ihn nur, wer alle Stufen
-   sieht. Im Privatmandanten muss der Treuhänder für A25 zusätzlich eine aktive Jahresfreigabe für alle dem Stapel
-   zugeordneten Dokumente haben (Spec 01, 2.32); eine Teilansicht des Stapels ist nicht zulässig. Sind die Nummern
-   A25 bis A29 beim Merge schon vergeben, verschiebt Aufgabe 27.1 sie fortlaufend.
+   ¹ Für `geschaeftsstelle` gelten bei A28 und A29 403, bis Spec 03, 3.5 die Verwaltungsrechte entscheidet. A25 zeigt
+   nur Seiten von Dokumenten, die der Benutzer nach Spec 01, 2.21 sehen darf; unbestätigte Dokumente sind für den
+   Treuhänder nicht sichtbar. Im Privatmandanten muss der Treuhänder für A25 zusätzlich eine aktive Jahresfreigabe
+   für alle dem Stapel zugeordneten Dokumente haben (Spec 01, 2.32); eine Teilansicht des Stapels ist dort nicht
+   zulässig. A26 folgt A3 und A4: Ein Stapel enthält Seiten aller Vertraulichkeitsstufen, darum darf ihn nur
+   bearbeiten, wer alle Stufen sieht. Sind die Nummern A25 bis A29 beim Merge schon vergeben, verschiebt Aufgabe
+   27.1 sie fortlaufend. (Geändert 09.12.2026, entschieden von Fabian: A25 folgt der Dokumentensicht nach Spec 01,
+   2.21; A26 bleibt auf Benutzer mit Gesamtsicht beschränkt. Bisher setzten A25 und A26 beide Gesamtsicht voraus.)
 2. FALLS ein Benutzer ohne das Recht einer Aktion A25 bis A29 sie ausführt, DANN SOLL das Archiv mit HTTP 403 `NICHT_ERLAUBT` antworten und `VERWEIGERT` protokollieren (Spec 01, 10.7).
 
 ### Requirement 16: Probelauf, Stichtag und Produktivimport (Abnahme)

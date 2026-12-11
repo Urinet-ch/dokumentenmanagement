@@ -172,11 +172,11 @@ public class SteuerNachlaufResource {
         if (anfrage == null || anfrage.dokumente() == null || anfrage.dokumente().isEmpty()
                 || anfrage.dokumente().size() > MAX_DOKUMENTE
                 || anfrage.dokumente().stream().anyMatch(java.util.Objects::isNull)) {
-            return Response.status(Response.Status.BAD_REQUEST).build();
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         LinkedHashSet<UUID> ids = new LinkedHashSet<>(anfrage.dokumente());
         if (ids.size() != anfrage.dokumente().size()) {
-            return Response.status(Response.Status.BAD_REQUEST).build();
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         var archivierte = nachlauf.archivierteDokumenteLaden(ids);
         Set<UUID> geladeneIds = archivierte.stream()
@@ -189,10 +189,10 @@ public class SteuerNachlaufResource {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
         if (!budget.darfFortsetzen()) {
-            return Response.status(429).build();
+            throw new FachFehler(Fehlercode.BUDGET);
         }
         if (auftraege.offen(SteuerKiNachlaufHandler.TYP, Optional.empty(), true).isPresent()) {
-            return Response.status(Response.Status.CONFLICT).build();
+            throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
         Map<String, Object> nutzlast = new java.util.LinkedHashMap<>();
         int nummer = 1;
@@ -233,7 +233,7 @@ public class SteuerNachlaufResource {
     @APIResponse(responseCode = "429", description = "Monatsbudget ist weiterhin erschöpft")
     public Response fortsetzen(@jakarta.ws.rs.PathParam("auftragId") long auftragId) {
         if (auftragId < 1) {
-            return Response.status(Response.Status.NOT_FOUND).build();
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
         var mandantCode = mandant.pruefen();
         if (!nachlauf.fortschritt(auftragId, mandantCode).isPresent()) {
@@ -243,13 +243,13 @@ public class SteuerNachlaufResource {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
         if (!budget.darfFortsetzen()) {
-            return Response.status(429).build();
+            throw new FachFehler(Fehlercode.BUDGET);
         }
         if (auftraege.offen(SteuerKiNachlaufHandler.TYP, Optional.empty(), true).isPresent()) {
-            return Response.status(Response.Status.CONFLICT).build();
+            throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
         if (!nachlauf.wiederaufnehmen(auftragId, mandantCode)) {
-            return Response.status(Response.Status.CONFLICT).build();
+            throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
         return Response.accepted().build();
     }

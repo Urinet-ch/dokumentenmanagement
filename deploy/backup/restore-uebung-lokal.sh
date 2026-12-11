@@ -126,9 +126,10 @@ geheimnis_erzeugen() {
   openssl rand -hex 32 > "$temp/secrets/$1"
 }
 
-for geheimnis in postgres_password archiv_db_owner archiv_db_app keycloak_db keycloak_admin keycloak_verwaltung_secret; do
+for geheimnis in postgres_password archiv_db_owner archiv_db_app archiv_api_token_pepper keycloak_db keycloak_admin keycloak_verwaltung_secret; do
   geheimnis_erzeugen "$geheimnis"
 done
+openssl rand -base64 32 > "$temp/secrets/namenssperre_salz"
 printf '%s' archiv-dev > "$temp/secrets/s3_app_zugang_id"
 printf '%s' archiv-dev-zugang > "$temp/secrets/s3_app_zugang_geheimnis"
 printf '%s' archiv-dev > "$temp/secrets/zugang_id"
@@ -357,8 +358,17 @@ probe_sammlung_exportieren() {
   cp "$temp/secrets/keycloak_admin" "$ziel/secrets/keycloak_admin"
   chmod 700 "$ziel" "$ziel/sammlung" "$ziel/secrets"
   chmod 444 "$ziel/sammlung/"* "$ziel/secrets/keycloak_admin"
-  docker image tag "$api_image" archiv:current
-  docker image tag "$keycloak_image" archiv:kc-current
+  [[ -n ${ARCHIV_RESTORE_PROBE_API_IMAGE:-} && -n ${ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE:-} ]] \
+    || fehler "Eigene Image-Tags für den Probe-Export fehlen."
+  for image in "$ARCHIV_RESTORE_PROBE_API_IMAGE" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"; do
+    if docker image inspect "$image" >/dev/null 2>&1; then
+      fehler "Image-Tag für den Probe-Export ist bereits belegt: $image"
+    fi
+  done
+  [[ $ARCHIV_RESTORE_PROBE_API_IMAGE != "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE" ]] \
+    || fehler "Die Image-Tags für den Probe-Export müssen verschieden sein."
+  docker image tag "$api_image" "$ARCHIV_RESTORE_PROBE_API_IMAGE"
+  docker image tag "$keycloak_image" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"
   bericht OK "Synthetische Sammlung und lokale Probe-Images exportiert" "$((SECONDS))"
 }
 

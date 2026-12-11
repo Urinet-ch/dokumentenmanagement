@@ -2,7 +2,7 @@
 @spec-01
 Funktionalität: API-Tokens für Skripte
   Generator-Client und Drive-Import melden sich mit einem API-Token `ua_<id>_<geheimnis>` an. Das Token ist an einen
-  Mandanten und einen Scope gebunden, wird nur als Argon2id-Hash gespeichert und ist widerrufbar (Req 2.5).
+  Mandanten und einen Scope gebunden, wird nur als geschützter Hash gespeichert und ist widerrufbar (Req 2.5).
   Anlegen, Anzeigen und Widerrufen ist Aktion A14 und nur dem «inhaber» erlaubt (Req 2.20).
   Der Scope import erreicht den Upload «/api/v1/dokumente» (A1, Aufgabe 2.4), der Scope generator den Generator
   «/api/v1/dokumente/generator» (A1, Aufgabe 4.7); jede Anfrage sendet eine frische synthetische PDF. Der Schritt
@@ -90,6 +90,22 @@ Funktionalität: API-Tokens für Skripte
     Wenn «inhaber-urinet» die Tokens auflistet
     Dann hat das Token «verwaltet» in der Liste kein Ablaufdatum
     Und das Zugriffsprotokoll von «urinet» enthält seit dem gemerkten Stand zwei Aktionen «AENDERN» ohne Geheimnis
+    Und kein Logeintrag enthält das Geheimnis eines Tokens
+
+  @req-2.5
+  Szenario: Schlüsselereignisse protokollieren nur die Schlüssel-ID
+    Wenn «inhaber-urinet» ein Token «ereignis» mit Scope «import» anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 201
+    Und das Zugriffsprotokoll von «urinet» hat für das Token «ereignis» genau einen Eintrag «SCHLUESSEL_ANLEGEN» mit Schlüssel-ID ohne Geheimnis
+    Wenn «inhaber-urinet» den Ablauf des Tokens «ereignis» auf «morgen» setzt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+    Und das Zugriffsprotokoll von «urinet» hat für das Token «ereignis» genau einen Eintrag «SCHLUESSEL_AENDERN» mit Schlüssel-ID ohne Geheimnis
+    Wenn «inhaber-urinet» das Token «ereignis» widerruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+    Und das Zugriffsprotokoll von «urinet» hat für das Token «ereignis» genau einen Eintrag «SCHLUESSEL_WIDERRUF» mit Schlüssel-ID ohne Geheimnis
+    Wenn das Token «ereignis» mit falschem Geheimnis an «/api/v1/dokumente» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 401 und Fehlercode «NICHT_ANGEMELDET»
+    Und das Zugriffsprotokoll von «urinet» hat für das Token «ereignis» genau einen Eintrag «SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN» mit Schlüssel-ID ohne Geheimnis
     Und kein Logeintrag enthält das Geheimnis eines Tokens
 
   @req-2.5

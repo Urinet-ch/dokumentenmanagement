@@ -29,5 +29,7 @@ Funktionalität: Schema nur über versionierte Migrationen
 
   Szenario: MandantMigration ohne Migration (Start des Workers) prüft jedes Mandanten-Schema und bricht ab
     Angenommen im Register steht der aktive Mandant «probe-worker» mit leerem Schema
+    Und das Archiv die aktiven Mandanten migriert
+    Und im Schema «m_probe_worker» fehlt die Spalte «aktiv» der Tabelle «dokumentart»
     Wenn das Archiv die aktiven Mandanten nur prüft
     Dann bricht das Archiv mit «SCHEMA_ABWEICHUNG» ab

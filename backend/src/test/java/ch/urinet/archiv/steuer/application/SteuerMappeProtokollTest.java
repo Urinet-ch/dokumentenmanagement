@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuer.application;
 
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
@@ -18,7 +19,7 @@ class SteuerMappeProtokollTest {
     @Test
     void schreibtJedeTatsaechlicheQuelleUndKennzeichnetDieMappe() {
         List<ZugriffEintrag> eintraege = new ArrayList<>();
-        SteuerMappeProtokoll protokoll = new SteuerMappeProtokoll(eintraege::add);
+        SteuerMappeProtokoll protokoll = new SteuerMappeProtokoll(new InMemoryZugriffProtokoll(eintraege::add));
         Benutzer benutzer = new Benutzer("synthetisch", Rolle.INHABER);
         UUID mappe = UUID.randomUUID();
         UUID dokument = UUID.randomUUID();
@@ -36,9 +37,9 @@ class SteuerMappeProtokollTest {
 
     @Test
     void protokollfehlerWirdNichtUnterdrueckt() {
-        SteuerMappeProtokoll protokoll = new SteuerMappeProtokoll(eintrag -> {
+        SteuerMappeProtokoll protokoll = new SteuerMappeProtokoll(new InMemoryZugriffProtokoll(eintrag -> {
             throw new IllegalStateException("synthetischer Protokollfehler");
-        });
+        }));
         assertThatThrownBy(() -> protokoll.schreiben(new Benutzer("synthetisch", Rolle.INHABER), 2026,
                 UUID.randomUUID(), ProtokollAktion.EXPORTIEREN, "ANGEFORDERT", List.of(), Optional.empty()))
                 .isInstanceOf(IllegalStateException.class);

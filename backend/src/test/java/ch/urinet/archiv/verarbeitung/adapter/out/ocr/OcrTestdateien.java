@@ -201,6 +201,20 @@ public final class OcrTestdateien {
         }
     }
 
+    /** PDF mit Besitzerpasswort und leerem Benutzerpasswort; ohne Passwort lesbar. */
+    public static byte[] pdfMitBesitzerpasswort() {
+        try (PDDocument dok = new PDDocument()) {
+            textSeite(dok, "Lesbarer Testbeleg");
+            dok.getDocumentInformation().setTitle("encrypted ledger");
+            var schutz = new StandardProtectionPolicy("eigner-test", "", new AccessPermission());
+            schutz.setEncryptionKeyLength(256);
+            dok.protect(schutz);
+            return speichern(dok);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** PDF mit Textebene und CMS-Signatur (selbstsigniertes Testzertifikat, nur im Speicher). */
     public static byte[] signiertesPdf() {
         try {

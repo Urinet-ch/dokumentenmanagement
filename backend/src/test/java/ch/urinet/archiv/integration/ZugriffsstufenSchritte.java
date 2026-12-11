@@ -2,6 +2,7 @@ package ch.urinet.archiv.integration;
 
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.sicherheit.application.WebseitenSchluesselVerwaltung;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
@@ -137,7 +138,7 @@ public class ZugriffsstufenSchritte {
         protokollStand = hoechsteProtokollId(mandant);
     }
 
-    @Dann("das Zugriffsprotokoll von «{word}» hat genau einen neuen Eintrag VERWEIGERT NICHT_ERLAUBT ohne Dokument, IP und Header-Werte")
+    @Dann("das Zugriffsprotokoll von «{word}» hat genau einen neuen Eintrag VERWEIGERT NICHT_ERLAUBT mit Quelladresse, ohne Dokument und Header-Werte")
     public void verweigerungProtokolliert(String mandant) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage = verbindung.prepareStatement(
                 "select aktion, dokument_id::text, host(ip), details->>'fehlercode', details::text from "
@@ -147,7 +148,7 @@ public class ZugriffsstufenSchritte {
                 assertThat(zeile.next()).as("ein neuer Eintrag").isTrue();
                 assertThat(zeile.getString(1)).isEqualTo("VERWEIGERT");
                 assertThat(zeile.getString(2)).as("Dokument").isNull();
-                assertThat(zeile.getString(3)).as("IP").isNull();
+                assertThat(IpAdresse.aus(zeile.getString(3))).as("gültige Quelladresse").isPresent();
                 assertThat(zeile.getString(4)).isEqualTo("NICHT_ERLAUBT");
                 assertThat(zeile.getString(5)).as("Einzelheiten ohne Header-Wert").doesNotContain("vorstand")
                         .doesNotContain("mitglieder").doesNotContain("192.0.2");

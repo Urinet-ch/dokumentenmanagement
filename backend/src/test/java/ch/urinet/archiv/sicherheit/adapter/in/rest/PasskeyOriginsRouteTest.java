@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
 import io.vertx.core.Vertx;
+import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.Router;
 import org.junit.jupiter.api.Test;
 
@@ -22,9 +23,9 @@ class PasskeyOriginsRouteTest {
 
     @Test
     void fehlendeOderUngueltigeKonfigurationLiefertKeinenErfolg() throws Exception {
-        pruefen(Optional.empty(), 503, "Keycloak-Origin fehlt oder ist ungültig.", null);
+        pruefen(Optional.empty(), 503, null, "application/problem+json");
         pruefen(Optional.of("https://user@auth.example.invalid/realms/test"), 503,
-                "Keycloak-Origin fehlt oder ist ungültig.", null);
+                null, "application/problem+json");
     }
 
     @Test
@@ -46,10 +47,21 @@ class PasskeyOriginsRouteTest {
             HttpResponse<String> antwort = HttpClient.newHttpClient().send(
                     HttpRequest.newBuilder(adresse).GET().build(), HttpResponse.BodyHandlers.ofString());
             assertThat(antwort.statusCode()).isEqualTo(status);
-            assertThat(antwort.body()).isEqualTo(inhalt);
             assertThat(antwort.headers().firstValue("cache-control")).contains("no-store");
             if (contentType != null) {
                 assertThat(antwort.headers().firstValue("content-type")).contains(contentType);
+            }
+            if (status == 503) {
+                JsonObject problem = new JsonObject(antwort.body());
+                assertThat(problem.getString("type"))
+                        .isEqualTo("urn:urinet:archiv:fehler:IDENTITAETSDIENST_NICHT_ERREICHBAR");
+                assertThat(problem.getString("fehlercode")).isEqualTo("IDENTITAETSDIENST_NICHT_ERREICHBAR");
+                assertThat(problem.getInteger("status")).isEqualTo(503);
+                assertThat(antwort.headers().firstValue("retry-after")).contains("1");
+                assertThat(antwort.body()).doesNotContain("Keycloak-Origin", "auth.example.invalid",
+                        "PasskeyOriginsRoute", "java.lang.");
+            } else {
+                assertThat(antwort.body()).isEqualTo(inhalt);
             }
         } finally {
             vertx.close().toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
