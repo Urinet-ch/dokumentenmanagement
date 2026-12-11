@@ -374,7 +374,7 @@ class WechselWerkzeugeTest(unittest.TestCase):
             compose = Path(temp) / "compose.yml"
             compose.write_text("services: {}\n")
             docker = EingangsDocker()
-            with patch("tools.wechsel.eingang.socket.gethostname", return_value="workstation"):
+            with patch("tools.wechsel.gemeinsam.socket.gethostname", return_value="workstation"):
                 eingang.eingang_steuern(
                     docker, compose, "test-project", "stoppen", "workstation",
                 )
@@ -385,7 +385,7 @@ class WechselWerkzeugeTest(unittest.TestCase):
             compose = Path(temp) / "compose.yml"
             compose.write_text("services: {}\n")
             docker = EingangsDocker()
-            with patch("tools.wechsel.eingang.socket.gethostname", return_value="workstation"):
+            with patch("tools.wechsel.gemeinsam.socket.gethostname", return_value="workstation"):
                 eingang.eingang_steuern(
                     docker, compose, "test-project", "stoppen", "workstation", ausfuehren=True,
                 )
@@ -398,7 +398,7 @@ class WechselWerkzeugeTest(unittest.TestCase):
             compose.write_text("services: {}\n")
             docker = EingangsDocker()
             docker.running.clear()
-            with patch("tools.wechsel.eingang.socket.gethostname", return_value="workstation"):
+            with patch("tools.wechsel.gemeinsam.socket.gethostname", return_value="workstation"):
                 eingang.eingang_steuern(
                     docker, compose, "test-project", "starten", "workstation", ausfuehren=True,
                 )
@@ -410,7 +410,7 @@ class WechselWerkzeugeTest(unittest.TestCase):
             compose = Path(temp) / "compose.yml"
             compose.write_text("services: {}\n")
             docker = EingangsDocker()
-            with patch("tools.wechsel.eingang.socket.gethostname", return_value="right-host"):
+            with patch("tools.wechsel.gemeinsam.socket.gethostname", return_value="right-host"):
                 with self.assertRaisesRegex(WechselFehler, "Rechnerbestätigung"):
                     eingang.eingang_steuern(
                         docker, compose, "test-project", "stoppen", "wrong-host", ausfuehren=True,
@@ -422,7 +422,7 @@ class WechselWerkzeugeTest(unittest.TestCase):
             compose = Path(temp) / "compose.yml"
             compose.write_text("services: {}\n")
             docker = EingangsDocker(containers=("api",))
-            with patch("tools.wechsel.eingang.socket.gethostname", return_value="workstation"):
+            with patch("tools.wechsel.gemeinsam.socket.gethostname", return_value="workstation"):
                 with self.assertRaisesRegex(WechselFehler, "keine vorhandenen Container"):
                     eingang.eingang_steuern(
                         docker, compose, "wrong-project", "stoppen", "workstation", ausfuehren=True,
@@ -471,7 +471,7 @@ class WechselWerkzeugeTest(unittest.TestCase):
                 return ""
 
             docker.run = run
-            volumen.pruefe_neue_volumen(docker, a, b, "test-project")
+            volumen.pruefe_neue_volumen(docker, a, b, "archiv")
 
     def test_pruefung_stimmt_mit_pr757_ueberein_drei_neue_volumes_eingang_geteilt(self):
         modell_a = compose_volumenmodell("A")
@@ -484,6 +484,64 @@ class WechselWerkzeugeTest(unittest.TestCase):
         )
         self.assertEqual("A", modell_a["services"]["api"]["environment"]["ARCHIV_STUFE"])
         self.assertEqual("B", modell_b["services"]["api"]["environment"]["ARCHIV_STUFE"])
+
+    def test_volumenpruefung_und_loeschung_verweigern_falsche_a_und_b_namen(self):
+        with tempfile.TemporaryDirectory() as temp:
+            a, b = Path(temp) / "a.yml", Path(temp) / "b.yml"
+            a.touch()
+            b.touch()
+            calls = []
+
+            for falsche_stufe, falscher_name in (
+                ("A", "archiv_probe_daten"),
+                ("B", "archiv_probe_daten"),
+            ):
+                with self.subTest(stufe=falsche_stufe):
+                    calls.clear()
+
+                    def run(args):
+                        calls.append(args)
+                        if args[-3:] == ["config", "--format", "json"]:
+                            stufe = (
+                                "A" if args[args.index("--file") + 1] == str(a.resolve()) else "B"
+                            )
+                            modell = compose_volumenmodell(stufe)
+                            if stufe == falsche_stufe:
+                                modell["volumes"]["daten"]["name"] = falscher_name
+                            return json.dumps(modell)
+                        raise AssertionError("Ungeprüfte Volumes dürfen nicht inventarisiert werden.")
+
+                    docker = FakeDocker()
+                    docker.run = run
+                    meldung = (
+                        "freigegebenen A-Volume-Namen"
+                        if falsche_stufe == "A"
+                        else "freigegebenen B-Volume-Namen"
+                    )
+                    with self.assertRaisesRegex(WechselFehler, meldung):
+                        volumen.pruefe_neue_volumen(docker, a, b, "archiv")
+                    with self.assertRaisesRegex(WechselFehler, meldung):
+                        volumen.entferne_alte_volumen(docker, a, b, "archiv", loeschen=True)
+                    self.assertFalse(any(args[:2] in (["volume", "ls"], ["volume", "rm"])
+                                         for args in calls))
+
+    def test_volumen_cli_verweigert_falschen_rechner_vor_dockerzugriff(self):
+        with patch("tools.wechsel.gemeinsam.socket.gethostname", return_value="target-host"), patch(
+            "tools.wechsel.volumen.Docker"
+        ) as docker:
+            with self.assertRaises(SystemExit) as fehler:
+                volumen.main([
+                    "pruefen", "--stufe-a-compose", "a.yml", "--stufe-b-compose", "b.yml",
+                    "--projekt", "archiv", "--rechner-bestaetigen", "other-host",
+                ])
+        self.assertEqual(2, fehler.exception.code)
+        docker.assert_not_called()
+
+    def test_volumenpruefung_verweigert_probe_projekt_vor_composezugriff(self):
+        docker = FakeDocker()
+        with self.assertRaisesRegex(WechselFehler, "freigegebene Compose-Projekt archiv"):
+            volumen.pruefe_neue_volumen(docker, "a.yml", "b.yml", "archiv-probe")
+        self.assertEqual([], docker.calls)
 
     def test_neue_volumen_die_bereits_existieren_blockieren(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -500,7 +558,7 @@ class WechselWerkzeugeTest(unittest.TestCase):
             docker = FakeDocker()
             docker.run = run
             with self.assertRaisesRegex(WechselFehler, "existiert bereits"):
-                volumen.pruefe_neue_volumen(docker, a, b, "test-project")
+                volumen.pruefe_neue_volumen(docker, a, b, "archiv")
 
     def test_alte_volumen_arbeiten_mit_pr757_und_wiederaufnahme_nach_teilfehler(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -526,7 +584,7 @@ class WechselWerkzeugeTest(unittest.TestCase):
                 if args[:2] == ["volume", "inspect"]:
                     name = args[2]
                     alias = next(alias for alias, volume in [*alte.items(), *neue.items()] if volume == name)
-                    project = "test-project"
+                    project = "archiv"
                     return json.dumps([{"Labels": {
                         volumen.PROJEKT_LABEL: project,
                         volumen.VOLUMEN_LABEL: alias,
@@ -537,12 +595,12 @@ class WechselWerkzeugeTest(unittest.TestCase):
 
             docker = FakeDocker()
             docker.run = run
-            volumen.entferne_alte_volumen(docker, a, b, "test-project")
+            volumen.entferne_alte_volumen(docker, a, b, "archiv")
             self.assertFalse(any(args[:2] == ["volume", "rm"] for args in calls))
             self.assertIn(alte["eingang"], vorhanden)
             docker.run = run
             vorhanden.remove(alte["daten"])
-            volumen.entferne_alte_volumen(docker, a, b, "test-project", loeschen=True)
+            volumen.entferne_alte_volumen(docker, a, b, "archiv", loeschen=True)
             self.assertNotIn(alte["daten"], vorhanden)
             self.assertFalse(loeschbar & vorhanden)
             self.assertIn(alte["eingang"], vorhanden)
@@ -562,7 +620,7 @@ class WechselWerkzeugeTest(unittest.TestCase):
             docker = FakeDocker()
             docker.run = run
             with self.assertRaisesRegex(WechselFehler, "Erwartet wurde Stufe A"):
-                volumen.pruefe_neue_volumen(docker, a, b, "test-project")
+                volumen.pruefe_neue_volumen(docker, a, b, "archiv")
 
     def test_fremde_b_volume_labels_blockieren_alte_bereinigung(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -589,7 +647,7 @@ class WechselWerkzeugeTest(unittest.TestCase):
             docker = FakeDocker()
             docker.run = run
             with self.assertRaisesRegex(WechselFehler, "gehört nicht eindeutig"):
-                volumen.entferne_alte_volumen(docker, a, b, "test-project", loeschen=True)
+                volumen.entferne_alte_volumen(docker, a, b, "archiv", loeschen=True)
 
 
 if __name__ == "__main__":

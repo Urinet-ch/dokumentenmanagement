@@ -1,16 +1,14 @@
 import argparse
 import json
-import socket
 
-from tools.wechsel.gemeinsam import Docker, WechselFehler, compose_basis
+from tools.wechsel.gemeinsam import Docker, WechselFehler, compose_basis, pruefe_rechner
 
 
 DIENSTE = ("api", "sftp")
 
 
 def pruefe_ziel(docker, basis, projekt, rechner):
-    if rechner != socket.gethostname():
-        raise WechselFehler("Die Rechnerbestätigung stimmt nicht mit diesem Rechner überein.")
+    pruefe_rechner(rechner)
     try:
         modell = json.loads(docker.run([*basis, "config", "--format", "json"]))
         dienste = modell["services"]

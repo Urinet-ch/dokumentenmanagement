@@ -1,12 +1,18 @@
 import json
 import os
 import re
+import socket
 import subprocess
 from pathlib import Path
 
 
 class WechselFehler(RuntimeError):
     pass
+
+
+def pruefe_rechner(rechner):
+    if rechner != socket.gethostname():
+        raise WechselFehler("Die Rechnerbestätigung stimmt nicht mit diesem Rechner überein.")
 
 
 PROJEKTNAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")

@@ -2,11 +2,24 @@ import argparse
 import json
 import re
 
-from tools.wechsel.gemeinsam import Docker, WechselFehler, compose_basis
+from tools.wechsel.gemeinsam import Docker, WechselFehler, compose_basis, pruefe_rechner
 
 
 ALIASE = ("daten", "arbeit", "ocr_arbeit", "eingang")
 NEU_ALIASE = ("daten", "arbeit", "ocr_arbeit")
+PROJEKT = "archiv"
+A_VOLUMEN = {
+    "daten": "archiv_daten",
+    "arbeit": "archiv_arbeit",
+    "ocr_arbeit": "archiv_ocr_arbeit",
+    "eingang": "archiv_eingang",
+}
+B_VOLUMEN = {
+    "daten": "archiv_daten_b",
+    "arbeit": "archiv_arbeit_b",
+    "ocr_arbeit": "archiv_ocr_arbeit_b",
+    "eingang": "archiv_eingang",
+}
 PROJEKT_LABEL = "com.docker.compose.project"
 VOLUMEN_LABEL = "com.docker.compose.volume"
 VOLUMENNAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
@@ -50,6 +63,13 @@ def pruefe_stufe(docker, compose, projekt, erwartet):
         raise WechselFehler(f"Erwartet wurde Stufe {erwartet}, gefunden wurde {stufe!r}.")
 
 
+def pruefe_wechsel_volumen(alte, neue):
+    if alte != A_VOLUMEN:
+        raise WechselFehler("Stufe-A-Compose muss exakt die freigegebenen A-Volume-Namen verwenden.")
+    if neue != B_VOLUMEN:
+        raise WechselFehler("Stufe-B-Compose muss exakt die freigegebenen B-Volume-Namen verwenden.")
+
+
 def vorhandene_volumen(docker):
     return set(docker.run(["volume", "ls", "--format", "{{.Name}}"]).splitlines())
 
@@ -65,10 +85,13 @@ def pruefe_volume_eigentuemer(docker, alias, name, projekt):
 
 
 def pruefe_neue_volumen(docker, compose_a, compose_b, projekt):
+    if projekt != PROJEKT:
+        raise WechselFehler(f"Nur das freigegebene Compose-Projekt {PROJEKT} ist zulässig.")
     pruefe_stufe(docker, compose_a, projekt, "A")
     pruefe_stufe(docker, compose_b, projekt, "B")
     alte = compose_volumen(docker, compose_a, projekt)
     neue = compose_volumen(docker, compose_b, projekt)
+    pruefe_wechsel_volumen(alte, neue)
     if alte["eingang"] != neue["eingang"]:
         raise WechselFehler("Das Scan-Eingangs-Volume muss gemäss Stufe-B-Compose gemeinsam bleiben.")
     gleich = [alias for alias in NEU_ALIASE if alte[alias] == neue[alias]]
@@ -83,10 +106,13 @@ def pruefe_neue_volumen(docker, compose_a, compose_b, projekt):
 
 
 def entferne_alte_volumen(docker, compose_a, compose_b, projekt, loeschen=False):
+    if projekt != PROJEKT:
+        raise WechselFehler(f"Nur das freigegebene Compose-Projekt {PROJEKT} ist zulässig.")
     pruefe_stufe(docker, compose_a, projekt, "A")
     pruefe_stufe(docker, compose_b, projekt, "B")
     alte = compose_volumen(docker, compose_a, projekt)
     neue = compose_volumen(docker, compose_b, projekt)
+    pruefe_wechsel_volumen(alte, neue)
     if alte["eingang"] != neue["eingang"]:
         raise WechselFehler("Das Scan-Eingangs-Volume muss gemäss Stufe-B-Compose gemeinsam bleiben.")
     if len(set(alte.values())) != len(ALIASE) or len(set(neue.values())) != len(ALIASE):
@@ -132,11 +158,16 @@ def main(argv=None):
         teil.add_argument("--stufe-a-compose", required=True)
         teil.add_argument("--stufe-b-compose", required=True)
         teil.add_argument("--projekt", required=True)
+        teil.add_argument("--rechner-bestaetigen", required=True,
+                          help="Muss exakt dem lokal bestätigten Zielrechner entsprechen.")
         teil.add_argument("--docker", default="docker")
         if aktion == "alte-entfernen":
             teil.add_argument("--loeschen", action="store_true", help="Alte A-Volumes tatsächlich entfernen")
     args = parser.parse_args(argv)
     try:
+        pruefe_rechner(args.rechner_bestaetigen)
+        if args.projekt != PROJEKT:
+            raise WechselFehler(f"Nur das freigegebene Compose-Projekt {PROJEKT} ist zulässig.")
         docker = Docker(args.docker)
         if args.aktion == "pruefen":
             pruefe_neue_volumen(docker, args.stufe_a_compose, args.stufe_b_compose, args.projekt)

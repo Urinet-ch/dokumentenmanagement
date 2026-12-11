@@ -82,12 +82,14 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
    dazugehörigen Compose-Datei. Niemals aus dem Copilot-Worktree auf einem anderen Rechner oder über SSH/TCP
    ausführen. Docker-Kontext muss auf den lokalen Unix-Socket zeigen; `DOCKER_HOST` und `DOCKER_CONTEXT` bleiben
    unset. Das Werkzeug liest `.env` neben der Compose-Datei ausdrücklich ein und übernimmt keine Variablen aus
-   der Shell. Den bestätigten lokalen Rechnernamen mit `hostname` ermitteln. Erst Trockenlauf:
+   der Shell. Den Hostnamen des freigegebenen Zielrechners vorab unabhängig bestätigen und am Zielrechner
+   mit `hostname` abgleichen. In den Befehlen den bestätigten Namen ausdrücklich eintragen, nicht dynamisch
+   `$(hostname)` einsetzen. Erst Trockenlauf:
 
    ```sh
    python3 -m tools.wechsel.eingang stoppen \
      --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
-     --rechner-bestaetigen "$(hostname)"
+     --rechner-bestaetigen <vorab-bestaetigter-rechnername>
    ```
 
    Der Trockenlauf prüft Compose-Datei, lokales Ziel, Projekt und vorhandene Container für beide Eingänge. Nur bei
@@ -96,7 +98,7 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
    ```sh
    python3 -m tools.wechsel.eingang stoppen \
      --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
-     --rechner-bestaetigen "$(hostname)" --ausfuehren
+     --rechner-bestaetigen <vorab-bestaetigter-rechnername> --ausfuehren
    ```
 
    Das Werkzeug stoppt ausschliesslich `api` und `sftp`, prüft vorher, dass beide Compose-Dienste definiert und
@@ -114,7 +116,7 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
    ```sh
    python3 -m tools.wechsel.eingang pruefen-gestoppt \
      --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
-     --rechner-bestaetigen "$(hostname)"
+     --rechner-bestaetigen <vorab-bestaetigter-rechnername>
    ```
 
 4. **Fabian / Infra – Zustand und Rückweg vorab festhalten.** Im Wechselprotokoll Zuständigkeiten, Wartungsfenster,
@@ -216,11 +218,14 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
    ```sh
    python3 -m tools.wechsel.volumen pruefen \
      --stufe-a-compose <stufe-a-compose> --stufe-b-compose <freigegebene-stufe-b-compose> \
-     --projekt <compose-projekt>
+     --projekt archiv --rechner-bestaetigen <vorab-bestaetigter-rechnername>
    ```
 
    Nur wenn beide Compose-Dateien die erwartete Stufe (`A` bzw. `B`) und alle drei frischen B-Volumes korrekt
-   ausweisen, kann der freigegebene Deploy-Weg sie leer neu anlegen. Die Prüfung führt keinen Deploy aus.
+   ausweisen, kann der freigegebene Deploy-Weg sie leer neu anlegen. Das Werkzeug akzeptiert ausschliesslich das
+   Projekt `archiv`, die festgelegten A-/B-Volume-Namen und eine Rechnerbestätigung, die mit dem lokalen Hostnamen
+   übereinstimmt; den bestätigten Zielrechnernamen vorher ausserhalb des Repos feststellen. Die Prüfung führt keinen
+   Deploy aus.
    Eingangsdaten werden ausserhalb des Werkzeugs nach Inventar geprüft und nur über den freigegebenen Bedienweg
    geleert; das gemeinsame Eingangs-Volume bleibt bestehen. `volumen pruefen` und `alte-entfernen` auf der lokalen
    Konsole des freigegebenen Zielrechners, mit lokalem Docker-Socket und der dort freigegebenen Compose-Kopie,
@@ -230,7 +235,7 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
    ```sh
    python3 -m tools.wechsel.volumen alte-entfernen \
      --stufe-a-compose <stufe-a-compose> --stufe-b-compose <freigegebene-stufe-b-compose> \
-     --projekt <compose-projekt>
+     --projekt archiv --rechner-bestaetigen <vorab-bestaetigter-rechnername>
    ```
 
    Erst nach erneutem Zielabgleich mit `--loeschen` ergänzen. Das Werkzeug entfernt nur die drei unbenutzten
@@ -358,10 +363,10 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
     ```sh
     python3 -m tools.wechsel.eingang starten \
       --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
-      --rechner-bestaetigen "$(hostname)"
+      --rechner-bestaetigen <vorab-bestaetigter-rechnername>
     python3 -m tools.wechsel.eingang starten \
       --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
-      --rechner-bestaetigen "$(hostname)" --ausfuehren
+      --rechner-bestaetigen <vorab-bestaetigter-rechnername> --ausfuehren
     ```
 
     Erst danach externe Upload- und Import-Sender über ihren freigegebenen Weg wieder aktivieren.
