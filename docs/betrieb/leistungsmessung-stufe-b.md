@@ -216,8 +216,9 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      freigeben lassen; das Messziel erst nach erfolgreichem Deploy-Lauf als
      freigegeben betrachten.
 2. Änderungen im Infra-Repo der VPS durch Fabian:
-   - Die generische Compose-Policy nicht lockern: Die Vorlage erfüllt sie mit
-     eigenen Image-Tags, Secret-Dateien, Volumes und Netzen. Den Forced Command
+   - Die generische Compose-Policy nicht lockern: Die Vorlage muss sie mit
+     eigenen Image-Tags, Secret-Dateien, Volumes und Netzen erfüllen; dies nach
+     der Ergänzung des Werkzeug-Dienstes erneut prüfen. Den Forced Command
      nur um die für den sicheren Messbetrieb nötigen, eng begrenzten Funktionen
      ergänzen und testen. Keine generische Shell und keinen Zugriff des
      Messschlüssels auf das Produktionsprojekt erlauben.
@@ -265,9 +266,9 @@ OCR-Arbeitsvolume und ein internes Netz. Limits: API 640 MiB/0.2 CPU,
 Werkzeug-Dienst 384 MiB/0.5 CPU, Keycloak 768 MiB/0.6 CPU, DB 256 MiB/0.3 CPU.
 Zusammen 2048 MiB/1.6 CPU ohne `sftp`; mit dessen vorgesehenen 96 MiB/0.1 CPU
 wäre das unveränderte Stufe-B-CPU-Budget überschritten.
-Der aktuelle SFTP-Prototyp wird hier nicht gestartet: Nach Aufgabe 28.3 muss
-Fabian dessen freigegebene Konfiguration im selben Budget ergänzen, wenn er
-zur gemessenen Stufe-B-Konfiguration gehört. Die vollständige Konfiguration
+Der aktuelle SFTP-Prototyp wird hier nicht gestartet: Für den vollständigen
+Stufe-B-Nachweis muss Fabian dessen freigegebene Konfiguration im selben Budget
+ergänzen. Die vollständige Konfiguration
 bedarf vor der Messung eines Entscheids von Fabian. Kein Zusatzbudget für Hilfscontainer.
 
 Mandant `last` wird aus `seed/last/konfiguration.json` provisioniert, Bucket
