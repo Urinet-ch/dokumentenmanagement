@@ -129,8 +129,8 @@ java -jar quarkus-run.jar mandant wissen <code> [ein|aus]
 ```
 - Schaltet den Bereich Wissen (Wissensbasis, Wissenschat, Wissensquellen) für einen Mandanten ein oder aus (Spec 04,
   Requirement 22, Zusatzleistung). Ohne `ein` oder `aus` gibt das Kommando nur den Zustand aus. Auf der VPS als
-  Admin-Kommando (unten); ein anderer Weg (Oberfläche, REST, API-Token, Konfigurationsdatei, Einstellungen) existiert
-  nicht, auch nicht für die Rolle `inhaber`.
+  Betreiberkommando im kurzlebigen Dienst `api` (oben); es braucht keinen Eigentümerzugang. Ein anderer Weg
+  (Oberfläche, REST, API-Token, Konfigurationsdatei, Einstellungen) existiert nicht, auch nicht für die Rolle `inhaber`.
 - Die laufende App übernimmt die Änderung ohne Deploy und ohne Neustart nach spätestens 60 Sekunden. Ausgeschaltet
   ist der Bereich in der App unsichtbar, die Schnittstelle antwortet auf Wissenspfade mit 403
   `WISSEN_NICHT_FREIGESCHALTET`, der öffentliche Wissenschat ist aus, und die Wissensbasis ruft keine KI auf; laufende
@@ -154,21 +154,35 @@ sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/com
   run --rm --no-deps -T -l traefik.enable=false migration \
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar datenbank migrieren'
 ```
-Weitere Admin-Kommandos mit Eigentümerzugriff laufen ebenfalls kurzlebig im Dienst `migration`; andere Kommandos ohne
-Eigentümerzugriff können den Dienst `api` verwenden. Beide laufen ohne abhängige Dienste und ohne Anmeldung bei Traefik:
-Der Dienst `migration` erreicht auch den Objektspeicher und verwendet dieselbe Ablagestufe wie die API.
-Der Datenbankdienst muss bereit sein. Bei einem separaten Eigentümerkommando die API zuvor im Wartungsfenster anhalten
-und nach erfolgreichem Exit-Code die Migration-/Readiness-Prüfung erneut abwarten.
+Nur Datenbankmigration, Mandantenanlage und Mandantenabbau brauchen die Eigentümerverbindung und laufen im kurzlebigen
+Dienst `migration`. Die übrigen Betreiberkommandos verwenden ausschliesslich die App-Datenbankrolle, ohne deren Rechte
+zu erweitern, und laufen im kurzlebigen Dienst `api`. Dazu gehören `token erstellen`, `mail einrichten`/`mail abschalten`,
+`embedding nachberechnen`, `mandant wissen`, Benutzerverwaltung, Konfiguration, `mandant export` und `manifest pruefen`.
+`manifest pruefen` mit
+`--ohne-datenbank` braucht keine Datenbankverbindung. Beide Dienste laufen ohne abhängige Dienste und ohne Anmeldung
+bei Traefik; `migration` erreicht
+auch den Objektspeicher und verwendet dieselbe Ablagestufe wie die API. Der Datenbankdienst muss bereit sein. Für ein
+Eigentümerkommando die API zuvor im Wartungsfenster anhalten und nach erfolgreichem Exit-Code die Migration-/Readiness-
+Prüfung erneut abwarten.
+
+Für Kommandos ohne Eigentümerzugriff:
+```bash
+sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
+  run --rm --no-deps -T -l traefik.enable=false api \
+  sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar <kommando>'
+```
+
+Für Mandantenanlage, Mandantenabbau und Migration:
 ```bash
 sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
   run --rm --no-deps -T -l traefik.enable=false migration \
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar <kommando>'
 ```
-- `<kommando>` z. B. `mandant anlegen urinet --name "UriNet Aschwanden"` oder
-  `mandant konfiguration einspielen <code> <datei> --wer <name> --grund <text>`; der Exit-Code des Kommandos ist der
-  von `docker compose run`. Der Name geht in den Prompt des KI-Vorschlags ein: Nur mit genau «UriNet Aschwanden» (und
-  den Seed-Arten) entspricht die Prompt-Kennung der von Gate 0 (`v6-7a39224f2f5e`), sonst warnt das Log bei jedem
-  Aufruf.
+- `<kommando>` im Dienst `migration` z. B. `mandant anlegen urinet --name "UriNet Aschwanden"` oder
+  `mandant abbauen <code> --nach-export <exportId> --dry-run`; Konfiguration und andere App-Kommandos laufen im Dienst
+  `api`. Der Exit-Code des Kommandos ist der von `docker compose run`. Der Name geht in den Prompt des KI-Vorschlags
+  ein: Nur mit genau «UriNet Aschwanden» (und den Seed-Arten) entspricht die Prompt-Kennung der von Gate 0
+  (`v6-7a39224f2f5e`), sonst warnt das Log bei jedem Aufruf.
 - Riskante Einstellungsänderungen beim Einspielen mit `--bestaetigt <schluessel,…>` ausdrücklich bestätigen; ohne
   Bestätigung wird nichts geändert und das Kommando endet mit einem Fehler. Das Betreiberkommando verlangt kein
   Benutzer-Step-up.
@@ -189,7 +203,8 @@ java -jar quarkus-run.jar embedding nachberechnen <code> [--nur-fehlende]
 ```
 - Reiht für den Mandanten den Auftrag `EMBEDDING_ALLE` ein; der Worker zerlegt danach jedes archivierte Dokument neu in
   Abschnitte und bettet sie ein (Spec 02, Req 2.4). Mit `--nur-fehlende` nur Dokumente ohne Abschnitte oder mit
-  Abschnitten ohne Embedding (z. B. nach einem Lauf mit Stub oder ohne Token). Auf der VPS als Admin-Kommando (oben).
+  Abschnitten ohne Embedding (z. B. nach einem Lauf mit Stub oder ohne Token). Auf der VPS im kurzlebigen Dienst `api`
+  (oben), ohne Eigentümerzugang.
 - Läuft für den Mandanten noch eine Nachberechnung, reiht das Kommando nichts ein und meldet «läuft bereits» mit der
   Auftrags-ID; ein erneuter Aufruf ist also gefahrlos.
 - Exit-Code 0 eingereiht oder läuft bereits, 1 Mandant nicht angelegt oder nicht aktiv, 2 falscher Aufruf,
@@ -199,9 +214,9 @@ java -jar quarkus-run.jar embedding nachberechnen <code> [--nur-fehlende]
 Ein API-Token `ua_<id>_<geheimnis>` gilt für genau einen Mandanten und einen Scope (`generator` oder `import`) und
 erreicht nur die Endpunkte dieses Scopes (Req 2.5). Das Archiv speichert nur einen geschützten Hash; das Token wird nur
 beim Anlegen ein einziges Mal angezeigt. Anlegen, Auflisten und Widerrufen darf nur der `inhaber` (A14, Req 2.20): in der
-Verwaltung (`/api/v1/api-tokens`) oder per Kommando (auf der VPS im Wegwerf-Container wie `mandant anlegen`, siehe
-«Admin-Kommandos auf der VPS»; stdout in eine neue Datei mit Rechten 600 umleiten und erst bei Erfolg an ihren Platz
-schieben, damit ein Fehlschlag kein gültiges Token überschreibt):
+Verwaltung (`/api/v1/api-tokens`) oder per Kommando (auf der VPS im Wegwerf-Container des Dienstes `api` ohne
+Eigentümerzugriff, siehe «Admin-Kommandos auf der VPS»; stdout in eine neue Datei mit Rechten 600 umleiten und erst bei
+Erfolg an ihren Platz schieben, damit ein Fehlschlag kein gültiges Token überschreibt):
 ```bash
 mkdir -p ~/.config/urinet-archiv
 (umask 077; java -jar quarkus-run.jar token erstellen <mandant> <name> <generator|import> > token.neu) \
@@ -235,7 +250,8 @@ im Log.
    Deploy legt ihn als Secret-Datei `archiv_data_key` ab (tech.md Regel 7). Den Schlüssel nicht wechseln, solange ein
    Postfach eingerichtet ist: Mit einem anderen Schlüssel lässt sich das Passwort nicht mehr entschlüsseln, das
    Postfach muss dann neu eingerichtet werden.
-2. Nach dem Deploy das Postfach im Wegwerf-Container einrichten (wie «Admin-Kommandos auf der VPS»). Das Passwort
+2. Nach dem Deploy das Postfach im Wegwerf-Container des Dienstes `api` ohne Eigentümerzugriff einrichten (siehe
+   «Admin-Kommandos auf der VPS»). Das Passwort
    kommt als erste Zeile über die Standardeingabe, nie als Argument; IMAP-Server und Port aus den Angaben des
    Mail-Anbieters (TLS, Standard 993), danach die zugelassenen Absender:
    ```bash
@@ -327,7 +343,9 @@ Benutzerverzeichnis bleiben bis zum Mandantenabbau erhalten:
 mandant benutzer-sperren <code> [--json]
 ```
 
-Diese Admin-Kommandos laufen im Wegwerf-Container wie unter «Admin-Kommandos auf der VPS» beschrieben.
+Diese Admin-Kommandos laufen ohne Eigentümerzugriff im Wegwerf-Container des Dienstes `api` wie unter
+«Admin-Kommandos auf der VPS» beschrieben. Nur `mandant anlegen` und `mandant abbauen` verwenden den Dienst
+`migration`.
 
 ## Notfallweg: Benutzer in Keycloak per kcadm.sh anlegen
 Nur wenn das Dienstkonto oder der Mailversand nicht bereit ist, kann der Betreiber Benutzer im Realm `urinet-archiv`

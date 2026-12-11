@@ -13,9 +13,11 @@ Entscheid zu Req 15.6.
 
 ## Ablauf
 
-Auf der VPS laufen die folgenden `archiv`-Kommandos im kurzlebigen Dienst `migration`, nicht mit `docker exec` in der
-API. Der Betriebsweg und das Wartungsfenster stehen im README unter «Admin-Kommandos auf der VPS».
-Zwischen dem Einreihen und dem fertigen Export muss der API-/Worker-Dienst wieder laufen.
+Auf der VPS laufen `archiv mandant export` und `archiv mandant export --download` im kurzlebigen Dienst `api` ohne
+Eigentümerzugriff. `archiv mandant abbauen` läuft im kurzlebigen Dienst `migration`, weil der Abbau die
+Eigentümerverbindung braucht. Nie mit `docker exec` eine zweite JVM in der API starten. Betriebsweg und Wartungsfenster
+stehen im README unter «Admin-Kommandos auf der VPS». Zwischen dem Einreihen und dem fertigen Export muss der
+API-/Worker-Dienst wieder laufen.
 
 1. Vollexport anfordern: `archiv mandant export <code>`. Warten, bis der Auftrag fertig ist, und die Export-ID
    notieren.
