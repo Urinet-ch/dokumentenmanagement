@@ -70,13 +70,52 @@ Funktionalität: Handy-Erfassung
     Wenn ich die Startseite öffne
     Und ich auf den Link «Ohne Verbindung erfassen» tippe
     Dann bin ich auf der Seite «/erfassen»
-    Und sehe ich die Meldung «Sie sind nicht angemeldet. Aufnahmen bleiben auf diesem Gerät und werden nach der Anmeldung hochgeladen.»
+    Und sehe ich die Meldung «Sie sind nicht angemeldet. Aufnahmen bleiben auf diesem Gerät. Nach der Anmeldung fragt die App, ob Sie sie übernehmen oder ablehnen möchten.»
     Wenn ich 2 Seiten aufnehme
     Und zeigt Seite 2 «Kanten erkannt, zugeschnitten und entzerrt.»
     Und ich die Erfassung abschliesse
     Dann zeigt der Zähler «Wartet auf Upload: 1»
     Wenn ich die Seite neu lade
     Dann zeigt der Zähler «Wartet auf Upload: 1»
+
+  @req-4.10
+  Szenario: Nach der Anmeldung übernehme ich wartende Aufnahmen ohne Zuordnung ausdrücklich
+    Angenommen ein Handy mit installierter PWA, dessen Rückkamera «ein Blatt» filmt
+    Und ich schalte das Handy nach der PWA-Installation offline
+    Wenn ich die Startseite öffne
+    Und ich auf den Link «Ohne Verbindung erfassen» tippe
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann liegen 1 Erfassung im lokalen Speicher
+    Wenn das Handy wieder online ist
+    Angenommen Keycloak kennt mich als «inhaber» im Mandanten «urinet»
+    Wenn ich mich anmelde
+    Und ich im Menü «Erfassen» wähle
+    Dann fragt die App nach Aufnahmen ohne Zuordnung: «wartet 1 Aufnahme ohne Zuordnung»
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
+    Und hat das Archiv keinen Upload-Versuch erhalten
+    Wenn ich die Aufnahmen übernehme
+    Dann hat das Archiv einen Upload-Versuch erhalten
+    Und liegen 0 Erfassungen im lokalen Speicher
+
+  @req-4.10
+  Szenario: Nach der Anmeldung lehne ich wartende Aufnahmen ohne Zuordnung ab
+    Angenommen ein Handy mit installierter PWA, dessen Rückkamera «ein Blatt» filmt
+    Und ich schalte das Handy nach der PWA-Installation offline
+    Wenn ich die Startseite öffne
+    Und ich auf den Link «Ohne Verbindung erfassen» tippe
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann liegen 1 Erfassung im lokalen Speicher
+    Wenn das Handy wieder online ist
+    Angenommen Keycloak kennt mich als «inhaber» im Mandanten «urinet»
+    Wenn ich mich anmelde
+    Und ich im Menü «Erfassen» wähle
+    Dann fragt die App nach Aufnahmen ohne Zuordnung: «wartet 1 Aufnahme ohne Zuordnung»
+    Und hat das Archiv keinen Upload-Versuch erhalten
+    Wenn ich die Aufnahmen ablehne
+    Dann liegen 0 Erfassungen im lokalen Speicher
+    Und hat das Archiv keinen Upload-Versuch erhalten
 
   @req-4.4
   Szenario: Beim Abmelden entscheide ich bewusst über meine nicht hochgeladene Aufnahme

@@ -156,10 +156,13 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     });
   });
 
-  it('lädt nach der Anmeldung und wieder online automatisch hoch und löscht übertragene Einträge', async () => {
+  it('lädt nach ausdrücklicher Übernahme und wieder online hoch und löscht übertragene Einträge', async () => {
     await schlange.hinzufuegen([seite()], new Date());
     anmeldung.als('u1');
     await ruhig();
+    expect(upload.gesendet).toEqual([]);
+    expect(schlange.unzugeordnetFrage()?.anzahl).toBe(1);
+    expect(await schlange.unzugeordnetUebernehmen()).toBe(1);
     expect(upload.gesendet).toEqual([]);
     online.set(true);
     await ruhig();
@@ -388,20 +391,28 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     expect(upload.gesendet).toHaveLength(1);
   });
 
-  it('ordnet Einträge ohne Anmeldung der nächsten Anmeldung zu und lädt sie nur in deren Mandanten hoch', async () => {
+  it('fragt vor der Zuordnung nach Aufnahmen ohne Anmeldung und lädt sie erst nach Übernahme hoch', async () => {
     await schlange.hinzufuegen([seite()], new Date());
     expect(schlange.wartend()).toBe(1);
     anmeldung.als('a', 'mitarbeiter', 'vhf-gsk');
     await ruhig();
+    expect(schlange.unzugeordnetFrage()?.anzahl).toBe(1);
+    expect(schlange.unzugeordnetFrage()?.ids).toHaveLength(1);
+    expect([...speicher.inhalt.values()][0]).not.toHaveProperty('benutzer');
+    expect(upload.gesendet).toEqual([]);
+    expect(await schlange.unzugeordnetUebernehmen()).toBe(1);
     expect([...speicher.inhalt.values()][0]).toMatchObject({ benutzer: 'a', mandant: 'vhf-gsk' });
     expect(upload.gesendet).toEqual([]);
 
+    anmeldung.als('b', 'inhaber', 'urinet');
+    await ruhig();
     online.set(true);
     for (const [id, mandant] of [['a', 'urinet'], ['b', 'urinet'], ['b', 'vhf-gsk']]) {
       anmeldung.als(id, 'inhaber', mandant);
       await ruhig();
       expect(schlange.wartend()).toBe(0);
     }
+    expect(speicher.inhalt.size).toBe(1);
     anmeldung.ende();
     await ruhig();
     expect(schlange.wartend()).toBe(0);
@@ -487,6 +498,25 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
         ids: ['a', 'bb'],
       });
       expect(speicher.inhalt.size).toBe(2);
+    });
+
+    it('fragt vor der Zuordnung nach Aufnahmen ohne Inhaber und löscht sie bei Ablehnung lokal', async () => {
+      const ohneInhaber: Eintrag = {
+        id: 'ohne-inhaber',
+        aufgenommen: new Date().toISOString(),
+        seiten: [seite()],
+        fehlversuche: 0,
+        zustand: 'wartet',
+      };
+      await ablegen(ohneInhaber, fremd('fremd'));
+      anmeldung.als('u2');
+      await ruhig();
+      expect(schlange.unzugeordnetFrage()?.anzahl).toBe(1);
+      expect(upload.gesendet).toEqual([]);
+      expect(await schlange.unzugeordnetAblehnen()).toBe(1);
+      expect([...speicher.inhalt.keys()]).toEqual(['fremd']);
+      expect(schlange.unzugeordnetFrage()).toBeNull();
+      expect(upload.gesendet).toEqual([]);
     });
 
     it('fragt auch beim Wechsel des Mandanten', async () => {

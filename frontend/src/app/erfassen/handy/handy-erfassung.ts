@@ -150,6 +150,26 @@ export class HandyErfassung {
     }
   }
 
+  protected async unzugeordnetUebernehmen(ids: string[]): Promise<void> {
+    try {
+      this.meldung.set(
+        (await this.warteschlange.unzugeordnetUebernehmen(ids)) > 0 ? this.texte.unzugeordnetUebernommen : null,
+      );
+    } catch {
+      this.meldung.set(this.texte.unzugeordnetFehler);
+    }
+  }
+
+  protected async unzugeordnetAblehnen(ids: string[]): Promise<void> {
+    try {
+      this.meldung.set(
+        (await this.warteschlange.unzugeordnetAblehnen(ids)) > 0 ? this.texte.unzugeordnetAbgelehnt : null,
+      );
+    } catch {
+      this.meldung.set(this.texte.loeschenFehler);
+    }
+  }
+
   async kameraStarten(): Promise<void> {
     const medien = this.dokument.defaultView?.navigator.mediaDevices;
     if (!medien?.getUserMedia) {

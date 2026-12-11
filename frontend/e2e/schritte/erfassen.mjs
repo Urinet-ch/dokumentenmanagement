@@ -673,6 +673,25 @@ Then(/^fragt die App nach den Aufnahmen anderer Benutzer: «(.+)»$/, async func
   assert.match(await frage.locator('[data-test=fremde-zeitpunkte]').innerText(), /\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/);
 });
 
+Then(/^fragt die App nach Aufnahmen ohne Zuordnung: «(.+)»$/, async function (text) {
+  const frage = this.seite.locator('[data-test=unzugeordnet-frage]');
+  await frage.waitFor({ timeout: 30_000 });
+  assert.ok((await frage.innerText()).includes(text), await frage.innerText());
+  assert.equal(await frage.locator('img').count(), 0);
+  assert.match(
+    await frage.locator('[data-test=unzugeordnet-zeitpunkte]').innerText(),
+    /\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/,
+  );
+});
+
+When('ich die Aufnahmen übernehme', async function () {
+  await this.seite.locator('[data-test=unzugeordnet-uebernehmen]').click();
+});
+
+When('ich die Aufnahmen ablehne', async function () {
+  await this.seite.locator('[data-test=unzugeordnet-ablehnen]').click();
+});
+
 Then('fragt die App nicht nach Aufnahmen anderer Benutzer', async function () {
   await this.seite.locator('[data-test=wartet]').waitFor();
   // Nach «Behalten» oder «Endgültig löschen» verschwindet die Karte erst nach dem nächsten Rendern
