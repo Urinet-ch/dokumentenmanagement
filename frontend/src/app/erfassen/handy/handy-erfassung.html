@@ -40,35 +40,7 @@
   </section>
 }
 
-@if (warteschlange.unzugeordnetFrage(); as frage) {
-  <section class="karte frage" aria-labelledby="unzugeordnet-titel" data-test="unzugeordnet-frage">
-    <h2 id="unzugeordnet-titel"><app-symbol name="warnung" />{{ texte.unzugeordnetTitel }}</h2>
-    <p>{{ texte.unzugeordnetFrage(frage.anzahl) }}</p>
-    <p class="gedaempft" data-test="unzugeordnet-zeitpunkte">
-      {{ texte.fremdeZeitpunkte }} {{ zeitpunkte(frage.aufgenommen) }}
-    </p>
-    <div class="aktionen">
-      <button
-        mat-flat-button
-        type="button"
-        data-test="unzugeordnet-uebernehmen"
-        [disabled]="unzugeordnetEntscheidLaeuft()"
-        (click)="unzugeordnetUebernehmen(frage.ids)"
-      >
-        {{ texte.unzugeordnetUebernehmen }}
-      </button>
-      <button
-        mat-stroked-button
-        type="button"
-        data-test="unzugeordnet-ablehnen"
-        [disabled]="unzugeordnetEntscheidLaeuft()"
-        (click)="unzugeordnetAblehnen(frage.ids)"
-      >
-        {{ texte.unzugeordnetAblehnen }}
-      </button>
-    </div>
-  </section>
-}
+<app-unzugeordnet-frage />
 
 <!-- Mobil zuerst Kamera und Warteschlange (Hauptfall), breit rechts neben dem Upload (Prototyp «Erfassen») -->
 <div class="raster" [class.mit-upload]="anmeldung.darf('A1')">

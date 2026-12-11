@@ -117,6 +117,26 @@ Funktionalität: Handy-Erfassung
     Dann liegen 0 Erfassungen im lokalen Speicher
     Und hat das Archiv keinen Upload-Versuch erhalten
 
+  @req-4.10
+  Szenario: Auch nach Anmeldung auf der Startseite erscheint die Frage zu Aufnahmen ohne Zuordnung
+    Angenommen ein Handy mit installierter PWA, dessen Rückkamera «ein Blatt» filmt
+    Und ich schalte das Handy nach der PWA-Installation offline
+    Wenn ich die Startseite öffne
+    Und ich auf den Link «Ohne Verbindung erfassen» tippe
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann liegen 1 Erfassung im lokalen Speicher
+    Wenn das Handy wieder online ist
+    Und ich die Startseite öffne
+    Angenommen Keycloak kennt mich als «inhaber» im Mandanten «urinet»
+    Wenn ich mich anmelde
+    Dann bin ich auf der Seite «/»
+    Und fragt die App nach Aufnahmen ohne Zuordnung: «wartet 1 Aufnahme ohne Zuordnung»
+    Und hat das Archiv keinen Upload-Versuch erhalten
+    Wenn ich die Aufnahmen ablehne
+    Dann liegen 0 Erfassungen im lokalen Speicher
+    Und hat das Archiv keinen Upload-Versuch erhalten
+
   @req-4.4
   Szenario: Beim Abmelden entscheide ich bewusst über meine nicht hochgeladene Aufnahme
     Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt

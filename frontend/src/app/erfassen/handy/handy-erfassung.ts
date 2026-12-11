@@ -30,6 +30,7 @@ import { Ecken } from './scanner/ecken';
 import { ScannerPort } from './scanner/scanner.service';
 import { WarteschlangeService } from './warteschlange/warteschlange.service';
 import { Zuschnitt } from './zuschnitt';
+import { UnzugeordnetFrage } from './unzugeordnet-frage';
 
 /** `fehler`: keine Arbeitsfassung, die Seite hält das Abschliessen auf; `anpassenFehler`: die bisherige bleibt. */
 type Hinweis = 'laeuft' | 'kantenErkannt' | 'keineKanten' | 'angepasst' | 'ganzesBild' | 'anpassenFehler' | 'fehler';
@@ -59,7 +60,7 @@ const ORIGINAL_QUALITAET = 0.95;
  */
 @Component({
   selector: 'app-handy-erfassung',
-  imports: [MatButtonModule, Symbol, Upload, Zuschnitt],
+  imports: [MatButtonModule, Symbol, Upload, Zuschnitt, UnzugeordnetFrage],
   templateUrl: './handy-erfassung.html',
   styleUrl: './handy-erfassung.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,7 +83,6 @@ export class HandyErfassung {
   protected readonly loeschenFuer = signal<string | null>(null);
   /** Die zweite Bestätigung zur Frage nach Aufnahmen anderer Inhaber ist offen (Req 4.10). */
   protected readonly fremdeBestaetigen = signal(false);
-  protected readonly unzugeordnetEntscheidLaeuft = signal(false);
   protected readonly zeitpunkte = (iso: string[]) => iso.map((z) => aufnahmeZeit(new Date(z))).join(', ');
   /** Die Erfassung wird gespeichert: Aufnehmen, Dateiwahl, Zuschnitt, Verwerfen und Abschliessen sind gesperrt. */
   protected readonly speichert = signal(false);
@@ -148,32 +148,6 @@ export class HandyErfassung {
       this.meldung.set((await this.warteschlange.fremdeLoeschen(ids)) > 0 ? this.texte.fremdeGeloescht : null);
     } catch {
       this.meldung.set(this.texte.loeschenFehler);
-    }
-  }
-
-  protected async unzugeordnetUebernehmen(ids: string[]): Promise<void> {
-    this.unzugeordnetEntscheidLaeuft.set(true);
-    try {
-      this.meldung.set(
-        (await this.warteschlange.unzugeordnetUebernehmen(ids)) > 0 ? this.texte.unzugeordnetUebernommen : null,
-      );
-    } catch {
-      this.meldung.set(this.texte.unzugeordnetFehler);
-    } finally {
-      this.unzugeordnetEntscheidLaeuft.set(false);
-    }
-  }
-
-  protected async unzugeordnetAblehnen(ids: string[]): Promise<void> {
-    this.unzugeordnetEntscheidLaeuft.set(true);
-    try {
-      this.meldung.set(
-        (await this.warteschlange.unzugeordnetAblehnen(ids)) > 0 ? this.texte.unzugeordnetAbgelehnt : null,
-      );
-    } catch {
-      this.meldung.set(this.texte.loeschenFehler);
-    } finally {
-      this.unzugeordnetEntscheidLaeuft.set(false);
     }
   }
 
