@@ -107,8 +107,35 @@ class NurSpecTest {
                     "`WissenLesenSchritte (@req-3.1)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/eingehend"),
                     "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/webseitenfreigabe"),
+                    "`konfiguration/MandantenIsolationTest.wissensseitenBleibenBeimMandantenAusDerAnmeldung`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/wissensseiten/{id}/webseitenfreigabe"),
+                    "`konfiguration/MandantenIsolationTest.wissensseitenBleibenBeimMandantenAusDerAnmeldung`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/steuerjahre/{jahr}/mappen"),
+                    "`steuerunterlagen/mappe.feature (@req-6.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/mappen/{id}"),
+                    "`steuerunterlagen/mappe.feature (@req-6.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/mappen/{id}/download"),
+                    "`steuerunterlagen/mappe.feature (@req-6.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuer-mappen/{id}"),
+                    "`steuerunterlagen/mappe.feature (@req-6.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/csv"),
+                    "`steuerunterlagen/steuer-uebersicht-pwa.feature (@req-5.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/xlsx"),
+                    "`steuerunterlagen/steuer-uebersicht-pwa.feature (@req-5.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/exporte"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/exporte"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/exporte/{id}"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/exporte/{id}/datei"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/wissensbasis/log"),
                     "`WissenLesenSchritte (@req-3.1)`"));
+
+    private static final String ALLGEMEINER_LAUFZEITTEST =
+            "`konfiguration/MandantenIsolationTest.alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung`";
 
     @TempDir
     Path tmp;
@@ -389,7 +416,7 @@ class NurSpecTest {
         assertThat(endpunkte).containsAll(LAUFZEITTEST_NACH_ENDPUNKT.keySet());
         EndpunktWaechterTest.inventarEndpunkte().forEach(e -> {
             Endpunkt endpunkt = new Endpunkt(e.methode(), e.pfad());
-            String test = LAUFZEITTEST_NACH_ENDPUNKT.get(endpunkt);
+            String test = laufzeittest(endpunkt);
             String vertraulichkeit = vertraulichkeit(e.ressource(), endpunkt, test);
             boolean dokumentdaten = bearbeitetDokumentdaten(e.ressource(), endpunkt);
             assertThat(vertraulichkeit.startsWith("`geprüft in "))
@@ -408,7 +435,8 @@ class NurSpecTest {
             testklassen = dateien.filter(p -> p.toString().endsWith(".java"))
                     .map(p -> p.getFileName().toString().replace(".java", "")).toList();
         }
-        LAUFZEITTEST_NACH_ENDPUNKT.values().stream().flatMap(test -> testPfade(test).stream()).forEach(pfad -> {
+        Stream.concat(LAUFZEITTEST_NACH_ENDPUNKT.values().stream(), Stream.of(ALLGEMEINER_LAUFZEITTEST))
+                .flatMap(test -> testPfade(test).stream()).forEach(pfad -> {
             if (pfad.endsWith(".feature") || pfad.contains(".feature/")) {
                 assertThat(Files.exists(REPO.resolve("backend/src/test/resources/features").resolve(pfad)))
                         .as("Feature " + pfad).isTrue();
@@ -438,6 +466,9 @@ class NurSpecTest {
                 bedeutet, dass dafür kein solcher Nachweis zugeordnet ist. Die Lücken werden in B3 (Aufgabe 43.3)
                 geprüft. «geprüft in» bezeichnet zugeordnete Laufzeittests, nicht zwingend einen Nachweis der
                 Vertraulichkeit: In 43.3 jede solche Zeile und den Inhalt der Tests einzeln daraufhin prüfen.
+                Der Sammeltest `MandantenIsolationTest.alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung`
+                prüft unangemeldete Aufrufe und belegt nur die Authentifizierungsmarkierung, nicht Rollen,
+                Mandantentrennung oder Vertraulichkeit je Endpunkt.
                 Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` starten.
 
                 | Pfad | Methode | Ressource | Rechteprüfung | Mandantenbezug | Vertraulichkeit | Test |
@@ -445,7 +476,7 @@ class NurSpecTest {
                 """);
         for (EndpunktWaechterTest.InventarEndpunkt e : endpunkte) {
             Endpunkt endpunkt = new Endpunkt(e.methode(), e.pfad());
-            String test = LAUFZEITTEST_NACH_ENDPUNKT.get(endpunkt);
+            String test = laufzeittest(endpunkt);
             if (!RESSOURCEN_MIT_DOKUMENTDATEN.contains(e.ressource())
                     && !RESSOURCEN_OHNE_DOKUMENTDATEN.contains(e.ressource())
                     && !RESSOURCEN_GEMISCHT.contains(e.ressource())) {
@@ -460,6 +491,10 @@ class NurSpecTest {
                     .append(System.lineSeparator());
         }
         return markdown.toString();
+    }
+
+    private static String laufzeittest(Endpunkt endpunkt) {
+        return LAUFZEITTEST_NACH_ENDPUNKT.getOrDefault(endpunkt, ALLGEMEINER_LAUFZEITTEST);
     }
 
     private static String vertraulichkeit(String ressource, Endpunkt endpunkt, String test) {
