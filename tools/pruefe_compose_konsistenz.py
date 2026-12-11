@@ -30,7 +30,7 @@ DIENST_SECRETS = {
     "kc": {"keycloak_db", "keycloak_admin", "keycloak_smtp_passwort", "google_client_id", "google_client_secret"},
     "sftp": {"archiv_sftp_hostkey", "archiv_sftp_schluessel"},
 }
-BUDGET_BYTES = 2144 * 1024 * 1024
+BUDGET_BYTES = 2400 * 1024 * 1024
 BUDGET_CPUS = Decimal("1.7")
 EIGENE_IMAGES = {
     "api": "archiv:current",

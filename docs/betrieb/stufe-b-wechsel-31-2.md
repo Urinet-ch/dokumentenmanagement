@@ -41,7 +41,7 @@ Reihenfolge steht in [Wechsel von Stufe A auf Stufe B](wechsel-stufe-b.md#abbruc
 ## Restore-Probe
 
 Das Gate hält während der Probe die API an und startet sie bei jedem Ende wieder; der Betrieb ist währenddessen
-nicht erreichbar. Für die gleichzeitig laufenden Dienste gelten je Phase höchstens 2048 MiB und 0.6 CPU
+nicht erreichbar. Für die gleichzeitig laufenden Dienste gelten je Phase höchstens 2048 MiB und 0.2 CPU
 (Entscheid Fabian 05.12.2026). Funktion und Laufzeit sind beim synthetischen Betriebslauf 31.4 nachzuweisen.
 Die Umstellung der Quellstufe und der Kopie im Infra-Repo erfolgt nach der
 [Wechselanleitung](wechsel-stufe-b.md#wechsel-im-wartungsfenster): bis zum Wechsel `A`, für 31.9 `B`.
