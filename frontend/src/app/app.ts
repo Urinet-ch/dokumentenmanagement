@@ -179,6 +179,9 @@ export class App {
   }
 
   protected uploadStatus(eintrag: UploadFortschrittEintrag): string {
+    if (eintrag.status === 'UEBERTRAGUNG') {
+      return TEXTE.upload.fortschrittDatei(eintrag.prozent ?? 0);
+    }
     if (eintrag.abfrageFehler) {
       return TEXTE.upload.fortschrittAbfrageFehler;
     }

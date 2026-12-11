@@ -36,6 +36,7 @@ export const STANDARD_WARTEN_MS = 30_000;
 /** Ausgang eines Upload-Versuchs, ohne Angular-Typen. */
 export type Ausgang =
   | { art: 'angenommen'; ergebnisse: UploadErgebnis[] }
+  | { art: 'unterbrochen' }
   | { art: 'abgelehnt'; status: number; fehlercode?: string; detail?: string; ergebnisse?: UploadErgebnis[]; retryAfter?: number | null };
 
 export type Bewertung =
@@ -50,6 +51,9 @@ export type Bewertung =
  * nicht (Req 4.6).
  */
 export function bewerten(eintrag: Eintrag, ausgang: Ausgang, online: boolean, meldungen: Meldungen): Bewertung {
+  if (ausgang.art === 'unterbrochen') {
+    return { art: 'behalten', eintrag };
+  }
   if (ausgang.art === 'angenommen') {
     const abgelehnt = ausgang.ergebnisse.filter((e) => e.status !== 'NEU' && e.status !== 'DUBLETTE');
     // Nur angenommen oder Dublette (3.4): übertragen, lokal löschen (Req 4.5)
