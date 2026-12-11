@@ -166,6 +166,34 @@ class ManifestZustaendigTest {
 
     @Test
     @org.junit.jupiter.api.Tag("req-15.5")
+    void bestandEnthaeltStatuswechselUndErkenntFehlendesDokument() {
+        UUID geaendert = UUID.randomUUID();
+        UUID geloescht = UUID.randomUUID();
+        String geaendertSha = sha();
+        String geloeschtSha = sha();
+        List<List<ManifestEintrag>> bestaende = zurueckgerollt(() -> {
+            dokument(geaendert, T1);
+            datei(geaendert, 1, "ORIGINAL", "AKTIV", geaendertSha);
+            dokument(geloescht, T1);
+            datei(geloescht, 1, "ORIGINAL", "AKTIV", geloeschtSha);
+            List<ManifestEintrag> vorher = daten.eintraege(null, T2);
+            ausfuehren("update " + MANDANT.schema() + ".dokument set status = 'FEHLER' where id = ?",
+                    p -> p.setObject(1, geaendert));
+            ausfuehren("set local session_replication_role = replica", p -> { });
+            ausfuehren("delete from " + MANDANT.schema() + ".dokument where id = ?",
+                    p -> p.setObject(1, geloescht));
+            ausfuehren("set local session_replication_role = origin", p -> { });
+            return List.of(vorher, daten.eintraege(null, T2));
+        });
+
+        ManifestEintrag vorhanden = new ManifestEintrag(geaendert, "original", 1, geaendertSha, "v1");
+        ManifestEintrag fehlt = new ManifestEintrag(geloescht, "original", 1, geloeschtSha, "v1");
+        assertThat(bestaende.getFirst()).contains(vorhanden, fehlt);
+        assertThat(bestaende.getLast()).contains(vorhanden).doesNotContain(fehlt);
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
     void prueflaufErkenntLueckenloseFensterkette() {
         List<Zustaendig> ergebnis = zurueckgerollt(() -> {
             String erstesSha = sha();

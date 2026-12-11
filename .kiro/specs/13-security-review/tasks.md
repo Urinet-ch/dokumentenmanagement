@@ -279,8 +279,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.8_
 
 - [x] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
-  - Behoben 11.12.2026: PR #1218, Changeset 200 schützt archivierte Dokumente unabhängig vom Status; Test
-    `MandantEigentuemerTest.archivierteDokumenteBleibenNachStatuswechselGeschuetzt`.
+  - Behoben 11.12.2026: PR #1218, Changeset 200 schützt archivierte Dokumente und ihren Archivierungszeitpunkt
+    unabhängig vom Status. `MandantEigentuemerTest` und `ManifestZustaendigTest` belegen den Bestandsschutz.
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_

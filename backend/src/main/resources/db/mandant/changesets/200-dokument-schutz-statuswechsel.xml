@@ -28,6 +28,22 @@
             end
             $$
         </sql>
+        <sql splitStatements="false">
+            create function dokument_archiviert_zeit_schuetzen() returns trigger language plpgsql as $$
+            begin
+                if old.archiviert is not null and new.archiviert is distinct from old.archiviert then
+                    raise exception 'dokument: Archivierungszeitpunkt darf nicht geändert werden'
+                        using errcode = 'insufficient_privilege';
+                end if;
+                return new;
+            end
+            $$
+        </sql>
+        <sql>
+            create trigger dokument_archiviert_zeit_schuetzen
+                before update of archiviert on dokument
+                for each row execute function dokument_archiviert_zeit_schuetzen();
+        </sql>
         <rollback>
             <sql splitStatements="false">
                 do $$
@@ -37,6 +53,10 @@
                     end if;
                 end
                 $$
+            </sql>
+            <sql>
+                drop trigger if exists dokument_archiviert_zeit_schuetzen on dokument;
+                drop function if exists dokument_archiviert_zeit_schuetzen();
             </sql>
             <sql splitStatements="false">
                 create or replace function dokument_archiviert_nicht_loeschen() returns trigger language plpgsql as $$

@@ -704,6 +704,7 @@ class MandantEigentuemerTest {
         datenbank.schemaAnlegen(schema);
         UUID zuLoeschen = UUID.randomUUID();
         UUID zuLeeren = UUID.randomUUID();
+        UUID neu = UUID.randomUUID();
         try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
              Statement befehl = eigentuemer.createStatement()) {
             for (UUID id : List.of(zuLoeschen, zuLeeren)) {
@@ -711,15 +712,28 @@ class MandantEigentuemerTest {
                         + ".dokument (id, quelle, erstellt_von, status, archiviert) values ('" + id
                         + "', 'UPLOAD', 'probe', 'ARCHIVIERT', clock_timestamp())");
             }
+            befehl.execute("insert into " + schema
+                    + ".dokument (id, quelle, erstellt_von, status) values ('" + neu
+                    + "', 'UPLOAD', 'probe', 'ARCHIVIERUNG')");
+            befehl.execute("update " + schema + ".dokument set status = 'ARCHIVIERT', archiviert = clock_timestamp()"
+                    + " where id = '" + neu + "'");
             befehl.execute("update " + schema + ".dokument set status = 'FEHLER'");
+            befehl.execute("update " + schema + ".dokument set archiviert = archiviert, titel = 'Probe' where id = '"
+                    + zuLoeschen + "'");
 
+            for (String zuweisung : List.of("archiviert = null", "archiviert = archiviert + interval '1 day'")) {
+                assertThatThrownBy(() -> befehl.execute("update " + schema + ".dokument set " + zuweisung
+                        + " where id = '" + zuLoeschen + "'"))
+                        .isInstanceOf(SQLException.class)
+                        .hasMessageContaining("Archivierungszeitpunkt darf nicht geändert werden");
+            }
             assertThatThrownBy(() -> befehl.execute("delete from " + schema + ".dokument where id = '" + zuLoeschen
                     + "'")).isInstanceOf(SQLException.class)
                     .hasMessageContaining("archivierte Zeilen dürfen nicht gelöscht werden");
             assertThatThrownBy(() -> befehl.execute("truncate table " + schema + ".dokument cascade"))
                     .isInstanceOf(SQLException.class)
                     .hasMessageContaining("archivierte Zeilen dürfen nicht gelöscht werden");
-            assertThat(wert(befehl, "select count(*) from " + schema + ".dokument")).isEqualTo("2");
+            assertThat(wert(befehl, "select count(*) from " + schema + ".dokument")).isEqualTo("3");
         }
     }
 
