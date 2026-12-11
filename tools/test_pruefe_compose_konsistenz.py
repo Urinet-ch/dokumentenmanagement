@@ -108,12 +108,20 @@ class ComposePruefungTest(unittest.TestCase):
         migration = copy.deepcopy(daten["services"]["db"])
         migration["image"] = "archiv:current"
         migration.pop("healthcheck")
-        migration["secrets"] = ["archiv_db_owner", "namenssperre_salz"]
+        migration["networks"]["web-archiv"] = {}
+        migration["secrets"] = ["archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"]
         daten["services"]["migration"] = migration
 
         self.assertEqual([], pruefung.pruefe_compose(daten))
-        migration["secrets"].remove("namenssperre_salz")
-        self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        for secret in migration["secrets"]:
+            fall = copy.deepcopy(daten)
+            fall["services"]["migration"]["secrets"].remove(secret)
+            self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(fall)})
+        del migration["networks"]["web-archiv"]
+        self.assertIn("WEB_ZUGRIFF", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        migration["networks"]["web-archiv"] = {}
+        migration["labels"]["traefik.enable"] = "true"
+        self.assertIn("MIGRATION_TRAEFIK", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_traefik_regeln_verwerfen_einfache_anfuehrungszeichen(self):
         for pruefe, daten in ((pruefung.pruefe_compose, modell()), (pruefung.pruefe_probe, probemodell())):

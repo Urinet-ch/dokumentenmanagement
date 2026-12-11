@@ -140,7 +140,7 @@ class DeployHaertungTest {
     }
 
     @Test
-    void amArchivnetzNurApiKeycloakUndSftp() throws IOException {
+    void amArchivnetzNurApiKeycloakSftpUndKurzlebigeMigration() throws IOException {
         List<String> amWeb = new ArrayList<>();
         dienste().forEach((name, dienst) -> {
             if (dienst.get("networks") instanceof Map<?, ?> netze && netze.containsKey("web-archiv")
@@ -148,7 +148,7 @@ class DeployHaertungTest {
                 amWeb.add(name);
             }
         });
-        assertThat(amWeb).containsExactlyInAnyOrder("api", "kc", "sftp");
+        assertThat(amWeb).containsExactlyInAnyOrder("api", "kc", "sftp", "migration");
         Map<String, Object> netze = karte(yaml(COMPOSE).get("networks"));
         assertThat(netze).doesNotContainKeys("web", "traefik_archiv");
         assertThat(karte(netze.get("intern")).get("internal")).isEqualTo(true);
@@ -216,6 +216,13 @@ class DeployHaertungTest {
         assertThat(karte(abhaengigkeiten.get("migration")))
                 .containsEntry("condition", "service_completed_successfully");
         assertThat(secretNamen(migration)).contains("archiv_db_owner", "archiv_db_app");
+        assertThat(secretNamen(migration)).contains("archiv_api_token_pepper");
+        assertThat(karte(migration.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "web-archiv");
+        Map<String, Object> apiUmgebung = karte(api.get("environment"));
+        for (String schluessel : List.of("ARCHIV_STUFE", "ARCHIV_ABLAGE_BUCKET_PRAEFIX",
+                "ARCHIV_ABLAGE_MAX_SPERRFRIST", "ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST", "JAVA_OPTS_APPEND")) {
+            assertThat(migrationUmgebung.get(schluessel)).as(schluessel).isEqualTo(apiUmgebung.get(schluessel));
+        }
         assertThat(secretNamen(api)).doesNotContain("archiv_db_owner");
         alleDienste.forEach((name, dienst) -> {
             if (!name.equals("migration")) {

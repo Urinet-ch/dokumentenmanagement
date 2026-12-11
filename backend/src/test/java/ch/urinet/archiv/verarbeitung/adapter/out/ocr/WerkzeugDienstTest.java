@@ -92,10 +92,38 @@ class WerkzeugDienstTest {
     }
 
     @Test
+    void dateifehlerdiagnoseEnthaeltWederPfadeNochInhalte() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.ROOT = pathlib.Path(sys.argv[2]).resolve()
+                try:
+                    dienst.workspace('lauf-vertraulicher-dateiname')
+                    raise AssertionError('Arbeitsverzeichnis fehlt')
+                except OSError as fehler:
+                    dienst.dateifehler_diagnose(fehler)
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+        assertThat(ausgabe.trim()).matches("werkzeug-dateifehler stelle=workspace zeile=[0-9]+ errno=ENOENT");
+    }
+
+    @Test
     void dienstLehntUnbekannteBefehleUndDateigroessenUeberDerGrenzeAb() throws Exception {
         Werkzeugstarter starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
         assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("sh", "-c", "echo unerlaubt"), job,
                 Instant.now().plusSeconds(10))).isInstanceOf(OcrFehlgeschlagen.class);
+
+        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo",
+                job.resolve("quelle-1.pdf").toString()), job, Instant.now().plusSeconds(10)))
+                .isInstanceOf(OcrFehlgeschlagen.class).hasMessageContaining("HTTP 400");
 
         Path fremdeDatei = Files.writeString(job.resolve("fremd.pdf"), "synthetisch");
         assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo", fremdeDatei.toString()), job,
@@ -161,6 +189,78 @@ class WerkzeugDienstTest {
         assertThatThrownBy(() -> new Werkzeugstarter(einstellungen, Clock.systemUTC()).ausfuehren(
                 Befehl.von("pdfinfo", job.resolve("fremd.pdf").toString()), job, Instant.now().plusSeconds(10)))
                 .hasMessageContaining("Arbeitsverzeichnis überschreitet die Gesamtgrösse");
+    }
+
+    @Test
+    void arbeitsbereichVertraegtVerschwindendeZwischendateien() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                from unittest.mock import patch
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.ROOT = pathlib.Path(sys.argv[2]).resolve()
+                job = dienst.ROOT / 'lauf-test'
+                job.mkdir()
+                nach_stat = job / 'nach-stat'
+                vor_stat = job / 'vor-stat'
+                nach_stat.touch()
+                vor_stat.touch()
+                original = pathlib.Path.stat
+                besucht = set()
+                def stat(path, *args, **kwargs):
+                    if kwargs.get('follow_symlinks', True) and path == nach_stat and path not in besucht:
+                        besucht.add(path)
+                        ergebnis = original(path, *args, **kwargs)
+                        path.unlink()
+                        return ergebnis
+                    if kwargs.get('follow_symlinks', True) and path == vor_stat and path not in besucht:
+                        besucht.add(path)
+                        path.unlink()
+                    return original(path, *args, **kwargs)
+                with patch.object(pathlib.Path, 'stat', stat):
+                    dienst.workspace('lauf-test')
+                assert besucht == {nach_stat, vor_stat}
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
+    void arbeitsbereichUeberspringtVerschwindendenLink() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                from unittest.mock import patch
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.ROOT = pathlib.Path(sys.argv[2]).resolve()
+                job = dienst.ROOT / 'lauf-test'
+                job.mkdir()
+                link = job / 'vergaenglicher-link'
+                link.symlink_to(job / 'ziel')
+                original = pathlib.Path.resolve
+                def resolve(path, *args, **kwargs):
+                    if path == link:
+                        path.unlink()
+                        raise FileNotFoundError(2, 'No such file or directory', str(path))
+                    return original(path, *args, **kwargs)
+                with patch.object(pathlib.Path, 'resolve', resolve):
+                    assert dienst.workspace('lauf-test') == job
+                assert not link.exists()
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
     }
 
     @Test
