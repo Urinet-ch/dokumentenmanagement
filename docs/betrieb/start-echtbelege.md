@@ -90,6 +90,8 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
   Netzprüfung auf der VPS im Wechselprotokoll; [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
   [Wechseldrehbuch, Schritt 10](./wechsel-stufe-b.md) und
   [Aufgaben 31.3 und 31.10](../../.kiro/specs/01-archiv-kern/tasks.md).
+  Die Netzprüfung aus 31.3 ist am 11.12.2026 bestanden
+  ([Messbericht](../spikes/stufe-a-speicher.md)); die Stufe-B-Netze sind beim Wechsel zu prüfen.
 - [ ] **Req 16.29 – Geheimnisse nur im Archiv:** Secret-Dateien nur in den Diensten des Archivs, die sie brauchen;
   keine geteilten Zugänge mit anderen Apps; Zugangsdaten, Daten- und Manifest-Schlüssel der Stufe A bleiben (Entscheid 28.11.2026), darum keine Testbenutzer,
   Test-API-Tokens oder Test-Webseiten-Schlüssel übrig; privater
@@ -103,9 +105,9 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
   [Aufgaben 31.3 und 31.5](../../.kiro/specs/01-archiv-kern/tasks.md).
   Seit #1111 ist `werkzeuge` ein eigener Dienst und bei Messung und Überwachung mitzuzählen: Für Stufe A gilt
   inklusive `sftp` 2400 MiB / 1.7 CPU (Entscheide 10. und 11.12.2026, Req 16.18); für Stufe B gilt nach 16.30 ebenfalls
-  2400 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026, Spec 01, Req 16.30). Die Messanleitung erfasst
-  den Werkzeug-Dienst noch nicht. **Offen:** vollständiger
-  freigegebener Messweg inklusive `werkzeuge` und Nachweis des Stufe-B-Budgets; siehe
+  2400 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026, Spec 01, Req 16.30).
+  Der zweite Messlauf mit Werkzeug-Dienst ist am 11.12.2026 bestanden, er erfasste nur die Lastphase
+  ([Messbericht](../spikes/stufe-a-speicher.md)). **Offen:** Nachweis des Stufe-B-Budgets und Alarm; siehe
   [Restore-Nachweise, Werkzeug-Dienst](../abnahme/restore-probe-nachweise.md).
 - [ ] **Req 16.31 – Wiederaufbau:** Die Anleitung beschreibt den Wiederaufbau auf einer neuen VPS. Beleg:
   [docs/wiederherstellung.md](../wiederherstellung.md) und [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md).
