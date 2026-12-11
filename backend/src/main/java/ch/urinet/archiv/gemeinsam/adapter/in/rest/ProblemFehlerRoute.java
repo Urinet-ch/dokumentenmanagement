@@ -176,6 +176,7 @@ public class ProblemFehlerRoute {
         String laenge = kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH);
         if (laenge != null && zuGross(laenge, grenze(kontext))) {
             kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
+                    .putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
                     .endHandler(ende -> kontext.request().connection().close());
             senden(kontext, ProblemAntwort.fuer(Fehlercode.DATEI_ZU_GROSS), false);
             return;
