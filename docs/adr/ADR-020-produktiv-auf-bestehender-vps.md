@@ -29,7 +29,8 @@ zur Messung vor dem Stichtag geben den historischen Entscheid vom 28.11. wieder.
 
 ## Entscheid
 1. **Variante B** (Fabian, 28.11.2026): Die bestehende VPS wird produktiv. Eine zweite VPS wird nicht bestellt. Der
-   Stichtag bleibt der 01.01.2027, der Bestand 2026 ist bis 31.01.2027 importiert.
+   damalige Stichtag war der 01.01.2027; er wurde am 11.12.2026 auf den 18.12.2026 vorgezogen. Der Bestand 2026 ist
+   bis 31.01.2027 importiert.
 2. **Stufe B bleibt als Begriff:** Stufe B heisst Produktivbetrieb (`archiv.stufe=B`, produktive Sperren, Sicherung
    mit Aufbewahrung), jetzt auf derselben VPS wie Stufe A. Stufe A endet mit dem Wechsel (Req 16.17).
 3. **Gates vor dem ersten echten Beleg** (Spec 01, Welle 31): Testdaten der Stufe A verwerfen, Stufenwerte der
@@ -42,8 +43,7 @@ zur Messung vor dem Stichtag geben den historischen Entscheid vom 28.11. wieder.
 5. **Entscheide vom 28.11.2026 zu den offenen Punkten** (Fabian): Leistungsmessung vor dem Stichtag, verfehlte
    Ziele als Entscheid an Fabian, kein automatischer Stopp; eigenes Netz für Traefik und das Archiv im Infra-Repo;
    Zugangsdaten und Schlüssel der Stufe A bleiben, nur Testdaten werden bereinigt; Restore-Probe mit angehaltener API
-   im Wartungsfenster, ohne Zusatzbudget; damaliges Budget 2144 MiB / 1.6 CPU inklusive `sftp` (E11), seit #1202
-   aktualisiert auf 2400 MiB / 1.7 CPU und API 1024 MiB. Zielzeit für den
+   im Wartungsfenster, ohne Zusatzbudget; damals Budget 2144 MiB / 1.6 CPU inklusive `sftp` (E11); seit dem Entscheid Fabian vom 11.12.2026 gilt für beide Stufen 2400 MiB / 1.7 CPU inklusive Werkzeug-Dienst und API 1024 MiB. Zielzeit für den
    Wiederanlauf: ein Arbeitstag (Req 16.31, entschieden 30.11.2026).
 6. **Aufbau wie Stufe A:** API und Worker in einem Container, Deploy-Ziel und DNS unverändert. Ein getrennter Worker
    braucht einen Entscheid über das Budget.
@@ -53,7 +53,8 @@ zur Messung vor dem Stichtag geben den historischen Entscheid vom 28.11. wieder.
   Stufe A mit verkürzten Sperren und Testschlüsseln ist dafür nicht gebaut.
 - **Variante C – Stufe B auf einer eigenen VPS nach ADR-010:** Nicht gewählt. Zusätzliche Bestellung, Einrichtung,
   DNS-Wechsel und Rückbau der Stufe A vor dem Stichtag; Fabian hat die VPS am 24.11.2026 bewusst unverändert gelassen.
-- **Stichtag verschieben:** Nicht gewählt; der Stichtag 01.01.2027 bleibt (Spec 09, E7).
+- **Stichtag verschieben:** Im Entscheid vom 28.11.2026 nicht gewählt; am 11.12.2026 wurde Go und Stichtag auf den
+  18.12.2026 vorgezogen (Spec 09, E7).
 
 ## Folgen
 - **Positiv:** Keine zweite Plattform, kein DNS- und Deploy-Ziel-Wechsel; die Erfahrungen aus Stufe A gelten direkt
@@ -65,7 +66,7 @@ zur Messung vor dem Stichtag geben den historischen Entscheid vom 28.11. wieder.
   - Eine einzige VPS ohne Ausweichmaschine: Fällt sie aus, ist das Archiv bis zum Wiederaufbau nicht erreichbar.
     Die Daten tragen Object Lock, Manifeste, Zweitkopie und Restore-Probe (ADR-007, ADR-008); der Wiederaufbau ist
     beschrieben (Req 16.31).
-  - Ressourcen: Das Archiv bleibt im Budget von 2400 MiB / 1.7 CPU inklusive `sftp`; die API erhält 1024 MiB. OCR teilt sich den Container mit der API, und die
+  - Ressourcen: Das Archiv bleibt im Budget von 2400 MiB / 1.7 CPU inklusive `sftp` und Werkzeug-Dienst (Entscheid Fabian 11.12.2026); OCR teilt sich den Container mit der API, und die
     Restore-Probe hält die API in einem Wartungsfenster an; das Archiv ist dann nicht erreichbar (Req 16.30). Ob die Leistungsziele
     (Req 16.16) damit erreicht werden, zeigt erst die Messung nach Req 16.26.
   - Der private Probe-Schlüssel liegt auf einer VPS, die auch andere Apps betreibt (nur root-lesbar, Req 16.29).

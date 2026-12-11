@@ -46,8 +46,8 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
 1. Ausgangszustand und Budget prüfen, bevor irgendein Messdienst gestartet wird.
    Archiv-Stack und alle eigenen Hilfsprozesse einrechnen, Health der anderen
    Apps und `MemTotal` festhalten. Den einmaligen Migrationsdienst in Compose und dessen Speicherlimit prüfen; er
-   erhält 1024 MiB / 0.2 CPU und läuft nicht gleichzeitig mit der API. Der
-   Budgetdeckel bleibt 2400 MiB / 1.7 CPU:
+   erhält 1024 MiB / 0.2 CPU und läuft nicht gleichzeitig mit der API. Das Budget umfasst alle aktiven Dienste
+   einschliesslich `sftp` und Werkzeug-Dienst; der Deckel beträgt 2400 MiB / 1.7 CPU:
 
    ```sh
    docker compose -p archiv-last -f '<mess-compose>' config --quiet
@@ -368,7 +368,7 @@ die reine KI-Stub-Konfiguration belegt diese nicht.
 
 Vor und während jeder Phase Limits, verfügbaren Hostspeicher, Speicherabbrüche
 auf der VPS und Health anderer Apps unabhängig prüfen. Überschreitung von
-2400 MiB/1.7 CPU, nicht manuell verursachter OOM oder kranke andere App:
+2400 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026), nicht manuell verursachter OOM oder kranke andere App:
 Req 16.18, Messlast und Archiv auf Stufe A stoppen, Fabian informieren.
 Wechsel erst nach seinem Entscheid über Budget/Plattform. Manuell verursachten
 OOM mit Datum dokumentieren. Ungeklärte Health/Isolation: keine weitere Last.

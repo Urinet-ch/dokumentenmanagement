@@ -161,7 +161,8 @@ public class ArchivMain implements QuarkusApplication {
             }
         }
         (argumente[0].equals("datenbank") ? MIGRATION : KOMMANDO).forEach(System::setProperty);
-        if (argumente[0].equals("restore")) {
+        // Sicherung und Restore laufen mit dem Zugang der Anwendung: ohne Eigentümer-Secret und ohne Migration.
+        if (argumente[0].equals("restore") || argumente[0].equals("sicherung")) {
             System.setProperty("archiv.db.kommando-ohne-eigentuemer", "true");
             System.setProperty("quarkus.liquibase.migrate-at-start", "false");
         }
