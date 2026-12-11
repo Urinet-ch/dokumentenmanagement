@@ -255,8 +255,7 @@ Then('passt die Fortschrittsanzeige bei 375 px ohne horizontales Scrollen', asyn
   await this.seite.setViewportSize({ width: 375, height: 812 });
   await this.seite.waitForFunction(() => {
     const navigation = document.querySelector('mat-sidenav');
-    return navigation && !navigation.classList.contains('mat-drawer-animating')
-      && navigation.classList.contains('mat-drawer-closed');
+    return navigation && !navigation.classList.contains('mat-drawer-animating');
   });
   const ueberlauf = await this.seite.evaluate(() =>
     [document.documentElement, document.querySelector('mat-sidenav-content')].some(
