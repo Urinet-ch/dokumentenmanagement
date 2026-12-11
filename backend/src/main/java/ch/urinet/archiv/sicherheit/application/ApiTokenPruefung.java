@@ -44,6 +44,7 @@ public class ApiTokenPruefung {
 
     private final ApiClientRegister register;
     private final GeheimnisHasher hasher;
+    private final SchluesselEreignisProtokoll ereignisse;
     private final ApiTokenPruefGrenzen pruefGrenzen;
     private final PruefCacheSignierer cacheSignierer;
     private final Clock uhr;
@@ -57,29 +58,33 @@ public class ApiTokenPruefung {
     public ApiTokenPruefung(ApiClientRegister register, GeheimnisHasher hasher, HashSperre sperre,
                            ApiTokenPruefGrenzen pruefGrenzen, PruefCacheSignierer cacheSignierer,
                            @ConfigProperty(name = "archiv.webseite.pruef-cache", defaultValue = "PT5M")
-                           Duration cacheDauer) {
-        this(register, hasher, Clock.systemUTC(), sperre, pruefGrenzen, cacheDauer, cacheSignierer);
+                           Duration cacheDauer, SchluesselEreignisProtokoll ereignisse) {
+        this(register, hasher, Clock.systemUTC(), sperre, pruefGrenzen, cacheDauer, cacheSignierer, ereignisse);
     }
 
     ApiTokenPruefung(ApiClientRegister register, GeheimnisHasher hasher, Clock uhr, HashSperre sperre,
-                     PruefCacheSignierer cacheSignierer) {
-        this(register, hasher, uhr, sperre, testGrenzen(uhr), Duration.ofMinutes(5), cacheSignierer);
+                     PruefCacheSignierer cacheSignierer, SchluesselEreignisProtokoll ereignisse) {
+        this(register, hasher, uhr, sperre, testGrenzen(uhr), Duration.ofMinutes(5), cacheSignierer, ereignisse);
     }
 
     ApiTokenPruefung(ApiClientRegister register, GeheimnisHasher hasher, Clock uhr, HashSperre sperre,
-                     Duration cacheDauer, PruefCacheSignierer cacheSignierer) {
-        this(register, hasher, uhr, sperre, testGrenzen(uhr), cacheDauer, cacheSignierer);
+                     Duration cacheDauer, PruefCacheSignierer cacheSignierer,
+                     SchluesselEreignisProtokoll ereignisse) {
+        this(register, hasher, uhr, sperre, testGrenzen(uhr), cacheDauer, cacheSignierer, ereignisse);
     }
 
     ApiTokenPruefung(ApiClientRegister register, GeheimnisHasher hasher, Clock uhr, HashSperre sperre,
-                     ApiTokenPruefGrenzen pruefGrenzen, PruefCacheSignierer cacheSignierer) {
-        this(register, hasher, uhr, sperre, pruefGrenzen, Duration.ofMinutes(5), cacheSignierer);
+                     ApiTokenPruefGrenzen pruefGrenzen, PruefCacheSignierer cacheSignierer,
+                     SchluesselEreignisProtokoll ereignisse) {
+        this(register, hasher, uhr, sperre, pruefGrenzen, Duration.ofMinutes(5), cacheSignierer, ereignisse);
     }
 
     ApiTokenPruefung(ApiClientRegister register, GeheimnisHasher hasher, Clock uhr, HashSperre sperre,
-                     ApiTokenPruefGrenzen pruefGrenzen, Duration cacheDauer, PruefCacheSignierer cacheSignierer) {
+                     ApiTokenPruefGrenzen pruefGrenzen, Duration cacheDauer, PruefCacheSignierer cacheSignierer,
+                     SchluesselEreignisProtokoll ereignisse) {
         this.register = register;
         this.hasher = hasher;
+        this.ereignisse = ereignisse;
         this.pruefGrenzen = pruefGrenzen;
         this.cacheSignierer = cacheSignierer;
         this.uhr = uhr;
@@ -130,6 +135,11 @@ public class ApiTokenPruefung {
             }
         }
         if (!passt || !nutzbar) {
+            SchluesselEreignisProtokoll.Pruefgrund grund = !passt
+                    ? SchluesselEreignisProtokoll.Pruefgrund.GEHEIMNIS_UNGUELTIG
+                    : !client.aktiv() ? SchluesselEreignisProtokoll.Pruefgrund.WIDERRUFEN
+                    : SchluesselEreignisProtokoll.Pruefgrund.ABGELAUFEN;
+            ereignisse.pruefungFehlgeschlagen(client, grund);
             return Optional.empty();
         }
         // Nur nach erfolgreicher Prüfung einschreiben; der Ablauf ist absolut und wird nicht verlängert.

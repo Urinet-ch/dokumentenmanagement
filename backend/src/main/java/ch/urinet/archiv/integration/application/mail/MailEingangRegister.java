@@ -34,11 +34,21 @@ public interface MailEingangRegister {
     }
 
     /**
-     * Setzt eine Mail aus der Quarantäne auf {@code ERFASST}, wenn ihr Absender inzwischen zugelassen ist.
+     * Setzt eine Mail nach erneuter Prüfung aus der Quarantäne auf {@code ERFASST}.
      *
      * @return {@code false}, wenn sie nicht (mehr) in der Quarantäne steht
      */
     boolean ausQuarantaene(MandantCode mandant, String messageId);
+
+    /**
+     * Übernimmt eine Nachricht aus der Quarantäne über Gmail und aktualisiert Herkunft, Absender und Betreff;
+     * Absenderprüfungsdaten bleiben unverändert und beziehen sich weiterhin auf den ursprünglichen Empfang im
+     * E-Mail-Eingang, nicht auf die aktualisierten Gmail-Angaben.
+     *
+     * @return {@code false}, wenn sie nicht (mehr) in der Quarantäne steht
+     */
+    boolean ausQuarantaeneGmail(MandantCode mandant, String messageId, Optional<String> absender,
+                                Optional<String> betreff);
 
     void dokumenteSetzen(MandantCode mandant, String messageId, List<UUID> dokumente);
 }

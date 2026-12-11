@@ -30,11 +30,11 @@ export class HttpDokumentService extends DokumentPort {
     return this.arten.apiV1DokumentartenGet();
   }
 
-  adresse(id: string, variante: Variante, ansicht: Ansicht): Observable<DokumentDownloadAdresse> {
+  adresse(id: string, variante: Variante, ansicht: Ansicht, nr = 1): Observable<DokumentDownloadAdresse> {
     if (this.anmeldung.benutzer()?.rolle === 'treuhaender') {
       let params = new HttpParams().set('variante', variante).set('ansicht', ansicht);
       if (variante === 'original') {
-        params = params.set('nr', '1');
+        params = params.set('nr', nr);
       }
       return this.http
         .get(`/api/v1/dokumente/${encodeURIComponent(id)}/datei`, {
@@ -65,7 +65,7 @@ export class HttpDokumentService extends DokumentPort {
           }),
         );
     }
-    return this.dokumente.apiV1DokumenteIdDateiGet(id, ansicht, variante === 'original' ? 1 : undefined, variante, 'body', false, {
+    return this.dokumente.apiV1DokumenteIdDateiGet(id, ansicht, variante === 'original' ? nr : undefined, variante, 'body', false, {
       httpHeaderAccept: 'application/json',
     });
   }

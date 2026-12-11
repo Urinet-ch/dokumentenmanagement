@@ -212,6 +212,7 @@ Then('sehe ich die Antwort:', async function (text) {
     ([el, soll]) => el.textContent === soll,
     [await inhalt.elementHandle(), text],
   );
+  this.kiTextZiel = inhalt;
   // reiner Text: keine Elemente in der Antwort, Zeilenumbrüche bleiben sichtbar
   assert.equal(await inhalt.locator('*').count(), 0);
   await this.seite

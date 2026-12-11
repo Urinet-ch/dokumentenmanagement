@@ -25,7 +25,7 @@ class DokumentArchivLoeschschutzRollbackWacheTest {
 
     @Test
     void rollbackBrichtSobaldArchivierteDokumenteVorhandenSind() throws Exception {
-        String sql = rollbackWache();
+        String sql = rollbackWacheSql();
         String schema = "wache_" + UUID.randomUUID().toString().replace("-", "");
         try (Connection verbindung = datenbank.getConnection()) {
             verbindung.setAutoCommit(false);
@@ -37,7 +37,7 @@ class DokumentArchivLoeschschutzRollbackWacheTest {
                 assertThatCode(() -> befehl.execute(sql)).doesNotThrowAnyException();
                 befehl.execute("insert into dokument values ('ARCHIVIERT')");
                 assertThatThrownBy(() -> befehl.execute(sql)).isInstanceOf(SQLException.class)
-                        .hasMessageContaining("nur ohne archivierte Dokumentzeilen");
+                        .hasMessageContaining("Rollback nur ohne archivierte Dokumentzeilen");
                 befehl.execute("rollback to savepoint leer");
             } finally {
                 verbindung.rollback();
@@ -45,7 +45,7 @@ class DokumentArchivLoeschschutzRollbackWacheTest {
         }
     }
 
-    private static String rollbackWache() throws Exception {
+    private static String rollbackWacheSql() throws Exception {
         String changeset = "db/mandant/changesets/193-dokument-archiviert-loeschschutz.xml";
         try (InputStream xml = DokumentArchivLoeschschutzRollbackWacheTest.class.getClassLoader()
                 .getResourceAsStream(changeset)) {

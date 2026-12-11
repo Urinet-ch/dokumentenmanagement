@@ -31,6 +31,47 @@ Die tatsächliche Rollback-Dauer ist **nicht geprüft**. Das Skript begrenzt
 Sperrwartezeit und weitere Schritte kommen hinzu, und ein Timeout bedeutet
 keinen erfolgreichen Rollback.
 
+## Deploy an der Migration gescheitert
+
+Im Deploy-Workflow auf die Fehlermeldung zum Dienst `migration` achten. Die API
+startet erst, wenn der Migrationscontainer erfolgreich beendet wurde. Vor
+jedem weiteren Deploy- oder Rollback-Versuch die Logs des Migrationscontainers
+sichern:
+
+```sh
+docker ps -a --filter label=com.docker.compose.service=migration
+docker logs <migrationscontainer-id> > <sicherer-pfad>/migration.log 2>&1
+```
+
+Ein weiterer Lauf kann den Container ersetzen und damit diese Diagnose
+überschreiben. Logs ausserhalb des öffentlichen Repos sicher aufbewahren und
+nicht unverändert in einen PR oder Kommentar kopieren.
+
+Der Server-Rollback setzt nur Images zurück, nicht die `compose.yml`. Nach
+einer Compose-Änderung kann die aktuelle Datei deshalb weiterhin einen Befehl
+oder Dienst verlangen, den das alte Image nicht kennt; dann scheitert auch
+der Server-Rollback. In diesem Fall den letzten erfolgreichen Deploy-Lauf
+auf `main` ermitteln, dessen Commit und Ergebnis prüfen und genau diesen Lauf
+erneut ausführen. So werden Image und Compose-Datei desselben erfolgreichen
+Stands wiederverwendet:
+
+```sh
+gh run list --workflow infomaniak-deploy.yml --branch main --status success --limit 5
+gh run view <lauf-id>
+gh run rerun <lauf-id>
+```
+
+GitHub erlaubt die Wiederholung nur bis 30 Tage nach dem ursprünglichen Lauf
+([GitHub-Dokumentation](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)).
+Ist diese Frist abgelaufen, kann dieser Lauf nicht mehr erneut ausgeführt werden.
+
+Das ist kein Datenbank-Rollback. Hat der fehlgeschlagene Lauf die Datenbank
+bereits verändert oder eine Migration teilweise ausgeführt, zuerst den
+tatsächlichen Datenbankstand und die Rückwärtskompatibilität der alten
+Anwendung beurteilen. Bei nicht rückwärtskompatiblen oder irreversiblen
+Schema- oder Datenänderungen den alten Deploy-Lauf nicht blind erneut
+ausführen; eine Wiederherstellung der Datenbank ist ein separates Verfahren.
+
 ### Schema neuer als Image
 Nach einem Rückfall läuft das ältere Image auf dem neueren Schema; Liquibase
 lässt Changesets, die das ältere Image nicht kennt, stehen. Für

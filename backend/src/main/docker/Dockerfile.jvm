@@ -1,52 +1,66 @@
-# Ein Image für beide Laufarten (tech.md: archiv.rolle=api, worker oder api,worker); die PWA steckt über Quinoa im Artefakt.
-# Bauen nach `mvn -f backend/pom.xml package`: docker build -f backend/src/main/docker/Dockerfile.jvm -t urinet-archiv backend
-# Stufe A: API und Worker in einem Container, darum trägt dieses Image die OCR-Werkzeuge (Aufgabe 2.6, design.md
-# «Verarbeitung»); ein eigenes Worker-Image kommt erst mit Stufe B.
+# API und Worker teilen in Stufe A ein Image (tech.md: archiv.rolle=api, worker oder api,worker); die PWA steckt über
+# Quinoa im Artefakt. Bauen nach `mvn -f backend/pom.xml package`:
+# docker build -f backend/src/main/docker/Dockerfile.jvm -t urinet-archiv backend
 
-# Stufe «werkzeuge»: JRE und OCR-Werkzeuge ohne Anwendung. Tests und das Profil lokal rufen die Werkzeuge darin auf
-# (archiv.ocr.container-image): docker build --target werkzeuge -t urinet-archiv-werkzeuge:lokal - < backend/src/main/docker/Dockerfile.jvm
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd AS werkzeuge
+# Gemeinsame, minimale JVM-Basis für App und Werkzeug-Dienst. Das App-Image enthält keine OCR-Werkzeuge.
+FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd AS basis
 
-# OCRmyPDF mit Tesseract (deu, eng, osd für --rotate-pages), Ghostscript (PDF/A), img2pdf, libheif mit HEVC-Decoder
-# (heif-convert), poppler-utils (pdftotext, pdftoppm) und tini; die Versionsabfragen brechen den Build ab, falls eines fehlt
 # Der Paketmirror ist auf den GitHub-Runnern gelegentlich sehr langsam (26.11.2026: 70 kB/s, Download 16 Minuten); in der
 # Zwischenzeit löscht er veraltete Sicherheits-Pakete (404 auf libtiff6), und der Build bricht ab. Darum die Schleife:
 # Paketlisten und Installation bis zu dreimal neu (Acquire::Retries wiederholt nur einzelne Downloads)
 # Danach die Sicherheitsupdates von Ubuntu (Spec 13, Req 4.5): Das Temurin-Image wird seltener gebaut, als Ubuntu
 # Korrekturen liefert. Java stammt im Basis-Image nicht aus apt und bleibt auf der Version des Digests. Der Deploy baut
-# ohne Cache, neue Korrekturen kommen also mit jedem Deploy; die CI nutzt den Cache dieser Stufe.
+# ohne Cache, neue Korrekturen kommen also mit jedem Deploy.
 RUN set -eu; \
     for versuch in 1 2 3; do \
         apt-get -o Acquire::Retries=5 update \
         && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 upgrade -y --no-install-recommends \
-        && apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
-            ocrmypdf tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng tesseract-ocr-osd \
-            ghostscript img2pdf libheif-examples libheif-plugin-libde265 poppler-utils tini \
+        && apt-get -o Acquire::Retries=5 install -y --no-install-recommends tini \
         && break; \
         [ "$versuch" -lt 3 ] || exit 1; \
         sleep 15; \
     done \
     && dpkg-query -W -f='${db:Status-Abbrev} ${binary:Package}\t${Version}\n' | awk '$1 == "ii" {print $2 "\t" $3}' >&2 \
     && rm -rf /var/lib/apt/lists/* \
-    && tini --version && ocrmypdf --version && img2pdf --version && gs --version && pdftotext -v && pdftoppm -v \
-    && command -v heif-convert && test -x /usr/bin/prlimit \
-    && tesseract --list-langs | grep -qx deu && tesseract --list-langs | grep -qx eng \
-    && tesseract --list-langs | grep -qx osd
+    && tini --version
 
 # Numerische uid ungleich 0 (Compose-Policy der VPS, tech.md)
 RUN groupadd --system --gid 10001 archiv && useradd --system --uid 10001 --gid archiv --no-create-home archiv
 # Arbeitsverzeichnis (archiv.arbeit.verzeichnis): Mountpunkt des Volumes archiv_arbeit; ein neues, leeres Volume übernimmt
 # Besitzer und Rechte von hier. Kein VOLUME-Befehl, das Volume legt nur compose.yml an.
-RUN install -d -o 10001 -g 10001 -m 700 /var/lib/archiv/arbeit
+RUN install -d -o 10001 -g 10001 -m 700 /var/lib/archiv/arbeit /var/lib/archiv/arbeit/ocr /work
 USER 10001
-
-# Init-Prozess: Bricht der Worker ein Werkzeug ab (Zeitgrenze, Unterbrechung), hängen dessen Nachfahren (tesseract, gs)
-# danach am Init. Die JVM holt nur ihre eigenen Kinder ab; ohne Init blieben sie als Zombies stehen. -s (Subreaper)
-# wirkt auch, wenn tini nicht PID 1 ist (z. B. unter «init: true» in Compose). Die Stufe «archiv» erbt den ENTRYPOINT
-# und setzt nur CMD; WerkzeugImageInitTest prüft das.
 ENTRYPOINT ["tini", "-s", "--"]
 
-FROM werkzeuge AS archiv
+# Dauerhafter Werkzeug-Dienst ohne Anwendung. Build aus dem Repo-Hauptverzeichnis:
+# docker build --target werkzeuge -t archiv:werkzeuge-current -f backend/src/main/docker/Dockerfile.jvm backend/src/main/docker
+FROM basis AS werkzeuge
+USER root
+RUN set -eu; \
+    for versuch in 1 2 3; do \
+        apt-get -o Acquire::Retries=5 update \
+        && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 upgrade -y --no-install-recommends \
+        && apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
+            ocrmypdf tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng tesseract-ocr-osd \
+            ghostscript img2pdf libheif-examples libheif-plugin-libde265 poppler-utils \
+        && break; \
+        [ "$versuch" -lt 3 ] || exit 1; \
+        sleep 15; \
+    done \
+    && dpkg-query -W -f='${db:Status-Abbrev} ${binary:Package}\t${Version}\n' | awk '$1 == "ii" {print $2 "\t" $3}' >&2 \
+    && rm -rf /var/lib/apt/lists/* \
+    && ocrmypdf --version && img2pdf --version && gs --version && pdftotext -v && pdftoppm -v \
+    && command -v heif-convert && test -x /usr/bin/prlimit \
+    && tesseract --list-langs | grep -qx deu && tesseract --list-langs | grep -qx eng \
+    && tesseract --list-langs | grep -qx osd \
+    && test -x /usr/bin/python3
+COPY werkzeug-dienst.py /usr/local/bin/werkzeug-dienst.py
+RUN chmod 0555 /usr/local/bin/werkzeug-dienst.py
+USER 10001
+EXPOSE 8090
+CMD ["python3", "/usr/local/bin/werkzeug-dienst.py"]
+
+FROM basis AS archiv
 
 ENV JAVA_OPTS_APPEND="-Djava.util.logging.manager=org.jboss.logmanager.LogManager"
 

@@ -4,11 +4,12 @@ umask 077
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 override_file="$repo_root/tools/probe-lokal.override.yml"
-temp=$(mktemp -d "${TMPDIR:-/tmp}/archiv-probe-lokal.XXXXXX")
+temp=$(mktemp -d "$repo_root/.archiv-probe-lokal.XXXXXX")
 chmod 700 "$temp"
 lauf=${temp##*/}
 lauf=${lauf//./-}
 lauf=$(printf '%s' "$lauf" | tr '[:upper:]' '[:lower:]')
+lauf=${lauf#-}
 fixture_root="$temp/runtime"
 events_pid=
 run_pid=
@@ -45,31 +46,17 @@ raeume_projekt_auf() {
   local projekt=$1
   [[ -n $projekt ]] || return 0
   if docker container inspect "$projekt-minio" >/dev/null 2>&1; then
-    docker rm --force "$projekt-minio" >/dev/null || status=3
+    if [[ $(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$projekt-minio") == "$projekt" ]]; then
+      docker rm --force "$projekt-minio" >/dev/null || status=3
+    else
+      printf 'MinIO-Container gehört nicht zum eigenen Projekt: %s\n' "$projekt" >&2
+      status=3
+    fi
   fi
   if ! docker compose --project-name "$projekt" --file "$aktuelles_compose_file" --file "$override_file" \
     down --remove-orphans --volumes --timeout 20 >/dev/null; then
     printf 'Eigener Restore-Compose-Stack konnte nicht entfernt werden: %s\n' "$projekt" >&2
     status=3
-  fi
-}
-
-restore_image_tags() {
-  local image vorher
-  [[ -f $temp/image-tags.tsv ]] || return 0
-  while IFS=' ' read -r image vorher; do
-    [[ -n $image ]] || continue
-    if [[ $vorher == fehlt ]]; then
-      if docker image inspect "$image" >/dev/null 2>&1; then
-        docker image rm "$image" >/dev/null || status=3
-      fi
-    else
-      docker image tag "$vorher" "$image" || status=3
-    fi
-  done < "$temp/image-tags.tsv"
-  image="archiv:probe-lokal-main-$lauf"
-  if docker image inspect "$image" >/dev/null 2>&1; then
-    docker image rm "$image" >/dev/null || status=3
   fi
 }
 
@@ -79,7 +66,13 @@ aufräumen() {
   stoppe_pid "$run_pid"
   stoppe_pid "$events_pid"
   raeume_projekt_auf "$aktuelles_projekt"
-  restore_image_tags
+  if [[ -f $temp/eigene-images ]]; then
+    while IFS= read -r image; do
+      if docker image inspect "$image" >/dev/null 2>&1; then
+        docker image rm "$image" >/dev/null || status=3
+      fi
+    done < "$temp/eigene-images"
+  fi
   if ! rm -rf -- "$temp"; then
     printf 'Temporäre Restore-Probe-Daten konnten nicht entfernt werden.\n' >&2
     status=3
@@ -98,16 +91,8 @@ docker info >/dev/null 2>&1 || {
   printf 'Docker ist nicht verfügbar.\n' >&2
   exit 2
 }
-git -C "$repo_root" rev-parse --verify "origin/main^{commit}" >/dev/null 2>&1 || {
-  printf 'origin/main fehlt; zuerst git fetch origin ausführen.\n' >&2
-  exit 2
-}
 git -C "$repo_root" rev-parse --verify "pr-897^{commit}" >/dev/null 2>&1 || {
   printf 'Der lokale Nur-Lese-Ref pr-897 fehlt; zuerst git fetch origin pull/897/head:pr-897 ausführen.\n' >&2
-  exit 2
-}
-main_ref=$(git -C "$repo_root" rev-parse --verify "origin/main^{commit}") || {
-  printf 'Der aktuelle Stand von origin/main konnte nicht ermittelt werden.\n' >&2
   exit 2
 }
 pr_ref=$(git -C "$repo_root" rev-parse --verify "pr-897^{commit}") || {
@@ -120,37 +105,38 @@ pr_ref=$(git -C "$repo_root" rev-parse --verify "pr-897^{commit}") || {
 }
 
 mkdir -p "$fixture_root/secrets" "$fixture_root/sammlung" "$temp/logs" "$temp/metrics"
-main_source="$temp/origin-main"
 archive_source="$temp/pr-897"
-mkdir -p "$main_source" "$archive_source"
-git -C "$repo_root" archive --format=tar "$main_ref" backend deploy/probe/compose.yml docs/manifest-schluessel.pub.pem \
-  deploy/infomaniak/sftp \
-  tools/drive_import tools/wissen_paket | tar -xf - -C "$main_source"
+mkdir -p "$archive_source"
 git -C "$repo_root" archive --format=tar "$pr_ref" backend deploy/probe/compose.yml docs/manifest-schluessel.pub.pem \
-  deploy/infomaniak/sftp tools/drive_import tools/wissen_paket \
-  | tar -xf - -C "$archive_source"
-main_compose_file="$main_source/deploy/probe/compose.yml"
-: > "$temp/image-tags.tsv"
+  deploy/infomaniak/sftp deploy/infomaniak/keycloak deploy/keycloak/realm-export.json \
+  tools/drive_import tools/wissen_paket \
+  | tar -xpf - -C "$archive_source"
+main_compose_file="$repo_root/deploy/probe/compose.yml"
 export ARCHIV_PROBE_LOCAL_ROOT=$fixture_root
 export ARCHIV_RESTORE_PROBE_EXPORT_DIR=$fixture_root
 export TMPDIR="$temp/fixture-tmp"
 mkdir -p "$TMPDIR"
 
-for image in archiv:current archiv:kc-current archiv:db-current; do
-  if docker ps --quiet --filter "ancestor=$image" | grep -q .; then
-    printf 'Lokales Image wird von einem laufenden Container verwendet: %s\n' "$image" >&2
+export ARCHIV_PROBE_API_IMAGE="archiv:probe-api-$lauf"
+export ARCHIV_PROBE_KEYCLOAK_IMAGE="archiv:probe-kc-$lauf"
+export ARCHIV_PROBE_DB_IMAGE="archiv:probe-db-$lauf"
+alt_image="archiv:probe-alt-$lauf"
+alt_kc_image="archiv:probe-alt-kc-$lauf"
+for image in "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" "$alt_image" "$alt_kc_image"; do
+  if docker image inspect "$image" >/dev/null 2>&1; then
+    printf 'Image-Tag ist bereits belegt und bleibt unverändert: %s\n' "$image" >&2
     exit 2
   fi
-  if image_id=$(docker image inspect --format '{{.Id}}' "$image" 2>/dev/null); then
-    printf '%s %s\n' "$image" "$image_id" >> "$temp/image-tags.tsv"
-  else
-    printf '%s fehlt\n' "$image" >> "$temp/image-tags.tsv"
-  fi
 done
+printf '%s\n' "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" "$alt_image" "$alt_kc_image" \
+  > "$temp/eigene-images"
+export ARCHIV_RESTORE_PROBE_API_IMAGE=$ARCHIV_PROBE_API_IMAGE
+export ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE=$ARCHIV_PROBE_KEYCLOAK_IMAGE
 
-for name in archiv_db_app archiv_db_owner archiv_db_postgres keycloak_db; do
+for name in archiv_db_app archiv_db_owner archiv_db_postgres archiv_api_token_pepper keycloak_db; do
   openssl rand -hex 32 > "$fixture_root/secrets/$name"
 done
+openssl rand -base64 32 > "$fixture_root/secrets/namenssperre_salz"
 openssl rand -hex 16 > "$fixture_root/secrets/s3_probe_zugang_id"
 openssl rand -hex 32 > "$fixture_root/secrets/s3_probe_zugang_geheimnis"
 
@@ -180,7 +166,7 @@ PY
 chmod 444 "$fixture_root/secrets/"*
 
 printf 'Baue das PostgreSQL-Image mit pgvector für die Restore-Probe.\n'
-docker build --quiet --tag archiv:db-current --file "$repo_root/deploy/infomaniak/db/Dockerfile" \
+docker build --quiet --tag "$ARCHIV_PROBE_DB_IMAGE" --file "$repo_root/deploy/infomaniak/db/Dockerfile" \
   "$repo_root/deploy/infomaniak/db" >/dev/null
 
 printf 'Erzeuge synthetische Dumps, Realm, Inventare und Bucket-Teile über den bestehenden Sicherungslauf.\n'
@@ -193,7 +179,6 @@ else
   grep -E '^(FEHLER|BUILD FAILURE|\[ERROR\])' "$temp/logs/fixture.log" | tail -n 8 >&2 || true
   exit 3
 fi
-docker image tag archiv:current "archiv:probe-lokal-main-$lauf"
 runtime_admin="$temp/runtime-admin"
 openssl rand -hex 32 > "$runtime_admin"
 while cmp -s "$runtime_admin" "$fixture_root/secrets/keycloak_admin"; do
@@ -235,21 +220,27 @@ openssl pkey -in "$fixture_root/sammlung/$manifest_hash" -pubout \
 chmod 444 "$fixture_root/manifest-probe.pub.pem"
 
 preflight_project_resources() {
-  local project=$1 volume network_id bridge
-  for volume in archiv_probe_daten archiv_probe_arbeit; do
+  local project=$1 volume network container
+  container=$(docker ps --all --quiet --filter "label=com.docker.compose.project=$project") || {
+    printf 'Compose-Projekt konnte nicht geprüft werden: %s\n' "$project" >&2
+    return 2
+  }
+  if [[ -n $container ]]; then
+    printf 'Compose-Projekt ist bereits belegt: %s\n' "$project" >&2
+    return 2
+  fi
+  for volume in "$project-daten" "$project-arbeit"; do
     if docker volume inspect "$volume" >/dev/null 2>&1; then
       printf 'Wegwerf-Volume besteht bereits und wird nicht angerührt: %s\n' "$volume" >&2
       return 2
     fi
   done
-  while IFS= read -r network_id; do
-    [[ -n $network_id ]] || continue
-    bridge=$(docker network inspect --format '{{index .Options "com.docker.network.bridge.name"}}' "$network_id")
-    if [[ $bridge == br-archiv-probe ]]; then
-      printf 'Probe-Netzwerk ist bereits belegt; fremdes Netz bleibt unverändert.\n' >&2
+  for network in "$project-intern" "$project-ausgang" "${project}_intern" "${project}_ausgang"; do
+    if docker network inspect "$network" >/dev/null 2>&1; then
+      printf 'Probe-Netzwerk ist bereits belegt: %s\n' "$network" >&2
       return 2
     fi
-  done < <(docker network ls --quiet)
+  done
   if docker container inspect "$project-minio" >/dev/null 2>&1; then
     printf 'Der eigene MinIO-Containername ist bereits belegt: %s\n' "$project-minio" >&2
     return 2
@@ -266,7 +257,7 @@ start_minio() {
     --memory 128m --cpus 0.1 --tmpfs /tmp/daten \
     --publish 127.0.0.1::9000 \
     --env "MINIO_ROOT_USER=$minio_id" --env "MINIO_ROOT_PASSWORD=$minio_secret" \
-    cgr.dev/chainguard/minio:latest@sha256:f2e56aceb4d38ad9b05c901270946e2353b19f86ba4396f25cf75b15b455b38c \
+    cgr.dev/chainguard/minio:latest@sha256:b76ffa2ab2e8ce1e2616995370c6c512c8acca40643f3c4240be6b1a67ae504c \
     server /tmp/daten >/dev/null
   port=$(docker port "$project-minio" 9000/tcp)
   port=${port##*:}
@@ -285,11 +276,12 @@ start_minio() {
   chmod 600 "$curl_config"
   for bucket in urinet-archiv-p-urinet urinet-archiv-p-vhf-gsk; do
     if ! http=$(curl --config "$curl_config" --silent --output /dev/null --write-out '%{http_code}' \
-      --max-time 10 --request PUT "http://127.0.0.1:$port/$bucket"); then
+      --max-time 10 --request PUT --header 'x-amz-bucket-object-lock-enabled: true' \
+      "http://127.0.0.1:$port/$bucket"); then
       printf 'MinIO-Bucket konnte nicht vorbereitet werden (keine HTTP-Antwort).\n' >&2
       return 3
     fi
-    if [[ $http != 200 && $http != 409 ]]; then
+    if [[ $http != 200 ]]; then
       printf 'MinIO-Bucket konnte nicht vorbereitet werden (HTTP %s).\n' "$http" >&2
       return 3
     fi
@@ -367,14 +359,15 @@ run_probe() {
   local states="$temp/metrics/$1-states.tsv"
   local start=$SECONDS run_status
   : > "$stats" "$health"
+  preflight_project_resources "$project" || return $?
   aktuelles_projekt=$project
   aktuelles_compose_file=$base_compose
-  preflight_project_resources "$project"
+  export COMPOSE_PROJECT_NAME=$project
   export ARCHIV_PROBE_S3_ENDPOINT=http://minio:9000
   export ARCHIV_PROBE_S3_REGION=us-east-1
-  compose config --quiet
-  compose up --detach db >/dev/null
-  compose create restore >/dev/null
+  compose config --quiet || return $?
+  compose up --detach db >/dev/null || return $?
+  compose create restore >/dev/null || return $?
   local network_id network
   network_id=$(docker network ls --quiet \
     --filter "label=com.docker.compose.project=$project" \
@@ -552,28 +545,22 @@ PY
 }
 
 printf 'Erzeuge SCRAM-Verifier und Wegwerf-Secrets ausschliesslich im temporären Verzeichnis.\n'
-printf 'Baue die API aus origin/main (%s).\n' "$main_ref"
-if ! (cd "$main_source/backend" && mvn -ntp -Dquarkus.http.test-port=0 \
-  "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi-main" -DskipTests package) \
-  > "$temp/logs/main-build.log" 2>&1; then
-  grep -E 'BUILD FAILURE|\[ERROR\]' "$temp/logs/main-build.log" | tail -n 12 >&2 || true
-  exit 3
-fi
-docker build --quiet --tag archiv:current --file "$main_source/backend/src/main/docker/Dockerfile.jvm" \
-  "$main_source/backend" >/dev/null
-printf 'Führe die Probe aus origin/main aus und vergleiche danach den Nur-Lese-Ref pr-897.\n'
+printf 'Führe die Probe mit dem Image des aktuellen Worktrees aus und vergleiche danach den Nur-Lese-Ref pr-897.\n'
 
-if run_probe origin-main "archiv-probe-lokal-$lauf-main" "$main_compose_file"; then
+if run_probe aktuell "archiv-probe-lokal-$lauf-main" "$main_compose_file"; then
   main_status=0
 else
   main_status=$?
 fi
-if [[ ! -f $temp/logs/origin-main.log ]]; then
+if [[ ! -f $temp/logs/aktuell.log ]]; then
   printf 'Hauptlauf wurde vor dem Start von compose run abgebrochen.\n' >&2
   exit 3
 fi
-printf 'Ergebnis origin/main: Exit %s; sichere Diagnose:\n' "$main_status"
-show_diagnostics "$temp/logs/origin-main.log"
+printf 'Ergebnis aktueller Worktree: Exit %s; sichere Diagnose:\n' "$main_status"
+show_diagnostics "$temp/logs/aktuell.log"
+if (( main_status != 0 )); then
+  exit 3
+fi
 
 printf 'Baue die API aus pr-897 (%s).\n' "$pr_ref"
 mvn -ntp -f "$archive_source/backend/pom.xml" -Dquarkus.http.test-port=0 \
@@ -582,8 +569,12 @@ mvn -ntp -f "$archive_source/backend/pom.xml" -Dquarkus.http.test-port=0 \
     grep -E 'BUILD FAILURE|\[ERROR\]' "$temp/logs/pr-897-build.log" | tail -n 12 >&2 || true
     exit 3
   }
-docker build --quiet --tag archiv:current --file "$archive_source/backend/src/main/docker/Dockerfile.jvm" \
+docker build --quiet --tag "$alt_image" --file "$archive_source/backend/src/main/docker/Dockerfile.jvm" \
   "$archive_source/backend" >/dev/null
+docker build --quiet --tag "$alt_kc_image" --file "$archive_source/deploy/infomaniak/keycloak/Dockerfile" \
+  "$archive_source/deploy" >/dev/null
+export ARCHIV_PROBE_API_IMAGE=$alt_image
+export ARCHIV_PROBE_KEYCLOAK_IMAGE=$alt_kc_image
 
 if run_probe pr-897 "archiv-probe-lokal-$lauf-pr897" "$archive_source/deploy/probe/compose.yml"; then
   pr_status=0
@@ -598,4 +589,4 @@ else
   exit 3
 fi
 
-printf 'Beide aktuellen Refs wurden mit denselben synthetischen Restore-Artefakten geprüft.\n'
+printf 'Aktueller Worktree und Vergleichs-Ref wurden mit denselben synthetischen Restore-Artefakten geprüft.\n'

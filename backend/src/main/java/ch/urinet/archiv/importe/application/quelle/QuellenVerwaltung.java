@@ -113,12 +113,7 @@ public class QuellenVerwaltung {
             if (register.laufenderLauf(bestehend.id()).isPresent()) {
                 throw new FachFehler(Fehlercode.QUELLE_LAEUFT);
             }
-            GmailLabelKonfiguration nachher;
-            try {
-                nachher = gmailKonfigurationLeser.lesen(konfiguration);
-            } catch (IllegalArgumentException e) {
-                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-            }
+            GmailLabelKonfiguration nachher = gmailKonfigurationLeser.lesen(konfiguration);
             try {
                 GmailLabelKonfiguration vorher = gmailKonfigurationLeser.lesen(bestehend.konfiguration());
                 geheimnisZuruecksetzen = !nachher.postfach().equals(vorher.postfach());

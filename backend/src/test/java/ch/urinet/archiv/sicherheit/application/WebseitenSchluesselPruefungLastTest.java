@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.application;
 
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.sicherheit.adapter.out.krypto.HmacGeheimnisHasher;
 import ch.urinet.archiv.sicherheit.application.GeheimnisHasher;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
@@ -69,7 +70,9 @@ class WebseitenSchluesselPruefungLastTest {
         };
         ApiTokenPruefung pruefung = new ApiTokenPruefung(register, unterBeobachtung, uhr,
                 new HashSperre(2, Duration.ofMillis(200)), grenzen, Duration.ofMinutes(5),
-                geheimnis -> geheimnis.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                geheimnis -> geheimnis.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                SchluesselEreignisProtokollTesthelfer.mitProtokoll(
+                        new InMemoryZugriffProtokoll(eintrag -> { })));
 
         assertThat(pruefung.pruefen(token, Optional.of("synthetic-authorized-source"))).isPresent();
         uhr.weiter(Duration.ofMinutes(6));

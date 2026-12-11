@@ -1,0 +1,112 @@
+import os
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from tools import deploy_compose_probe as probe
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROBE = ROOT / "tools/deploy_compose_probe.py"
+
+
+class DeployComposeProbeTest(unittest.TestCase):
+    def test_app_image_baut_mit_werkzeugdatei_im_isolierten_kontext(self):
+        with tempfile.TemporaryDirectory() as verzeichnis, patch.object(probe, "ausfuehren"):
+            backend = Path(verzeichnis) / "backend"
+            docker = backend / "src/main/docker"
+            docker.mkdir(parents=True)
+            (docker / "werkzeug-dienst.py").write_text("synthetisch")
+            (backend / ".dockerignore").write_text("*\n")
+            probe.baue_image("beispiel", backend)
+            self.assertEqual("synthetisch", (backend / "werkzeug-dienst.py").read_text())
+            self.assertIn("!werkzeug-dienst.py", (backend / ".dockerignore").read_text().splitlines())
+
+    def test_isolation_weist_fremde_ressourcen_und_secrets_zurueck(self):
+        with tempfile.TemporaryDirectory() as verzeichnis:
+            temp = Path(verzeichnis)
+            modell = {
+                "volumes": {"daten": {"name": "kbdep-test-daten"}},
+                "networks": {"intern": {"name": "kbdep-test-intern"}},
+                "secrets": {"app": {"file": str(temp / "secrets/app")}},
+            }
+            with patch.object(probe, "ausfuehren", side_effect=lambda *a, **k: json.dumps(modell)):
+                probe.pruefe_compose_isolation("kbdep-test", temp / "override", temp / "compose", temp)
+                for bereich, key, feld, fremd in (
+                    ("volumes", "daten", "name", "fremdes-volume"),
+                    ("networks", "intern", "name", "fremdes-netz"),
+                    ("secrets", "app", "file", str(temp / "secrets/../fremd")),
+                ):
+                    with self.subTest(bereich=bereich):
+                        vorher = modell[bereich][key][feld]
+                        modell[bereich][key][feld] = fremd
+                        with self.assertRaises(probe.ProbeFehler):
+                            probe.pruefe_compose_isolation("kbdep-test", temp / "override", temp / "compose", temp)
+                        modell[bereich][key][feld] = vorher
+
+    def test_fehlende_isolation_loest_keine_bereinigung_aus(self):
+        with tempfile.TemporaryDirectory() as verzeichnis, \
+             patch.object(probe, "pruefe_namen_frei"), \
+             patch.object(probe, "pruefe_compose_isolation", side_effect=probe.ProbeFehler("fremd")), \
+             patch.object(probe.subprocess, "run") as docker:
+            with self.assertRaises(probe.ProbeFehler):
+                probe.projekt_pruefen("leer", "kbdep-test", Path(verzeichnis), ("base", "head", "db", "tenant", "tools"),
+                                      Path("head.yml"), Path("base.yml"))
+            docker.assert_not_called()
+
+    def test_upgrade_verwendet_alte_und_danach_neue_compose(self):
+        with tempfile.TemporaryDirectory() as verzeichnis, \
+             patch.object(probe, "pruefe_namen_frei"), \
+             patch.object(probe, "pruefe_compose_isolation"), \
+             patch.object(probe, "starte_und_warte") as start, \
+             patch.object(probe, "migration_ausfuehren") as migration, \
+             patch.object(probe, "mandant_anlegen") as anlegen, \
+             patch.object(probe, "api_bereit"), \
+             patch.object(probe.subprocess, "run") as docker:
+            docker.return_value.returncode = 0
+            temp = Path(verzeichnis)
+            base, head = Path("base.yml"), Path("head.yml")
+            probe.projekt_pruefen("upgrade", "kbdep-test", temp, ("base", "head", "db", "tenant", "tools"),
+                                  head, base, upgrade=True)
+            self.assertEqual([base, head], [ruf.args[-1] for ruf in migration.call_args_list])
+            self.assertNotEqual(migration.call_args_list[0].args[1], migration.call_args_list[1].args[1])
+            self.assertEqual(base, anlegen.call_args.args[-1])
+            self.assertEqual([base, head, head], [ruf.args[-1] for ruf in start.call_args_list])
+            self.assertEqual(["db", "werkzeuge", "api"], [ruf.args[2] for ruf in start.call_args_list])
+
+    def test_werkzeugressourcen_sind_auf_das_testprojekt_begrenzt(self):
+        with tempfile.TemporaryDirectory() as verzeichnis:
+            override = probe.yaml_override(Path(verzeichnis), "kbdep-test", "db", "migration", "api",
+                                           werkzeuge_image="archiv:kbdep-werkzeuge-test")
+            text = override.read_text()
+            self.assertIn("image: archiv:kbdep-werkzeuge-test", text)
+            self.assertIn("name: kbdep-test-werkzeuge", text)
+            self.assertIn("name: kbdep-test-ocr-arbeit", text)
+
+    def test_skript_ist_aufrufbar(self):
+        result = subprocess.run(
+            [sys.executable, str(PROBE), "--help"],
+            cwd=ROOT,
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(0, result.returncode, result.stdout)
+        self.assertIn("Wegwerf-Daten", result.stdout)
+
+    @unittest.skipUnless(
+        os.environ.get("ARCHIV_DEPLOY_COMPOSE_PROBE") == "1",
+        "Explizite Docker-Deploy-Probe; im CI-Schritt ARCHIV_DEPLOY_COMPOSE_PROBE=1 setzen.",
+    )
+    def test_deploy_compose_mit_vorversions_upgrade(self):
+        subprocess.run([sys.executable, str(PROBE)], cwd=ROOT, check=True, timeout=9000)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,6 +8,7 @@ import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantRegister;
+import ch.urinet.archiv.mandant.application.MandantVollexport;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Blatt;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Fristen;
@@ -173,7 +174,7 @@ public class ManifestErzeugen implements AuftragHandler, ManifestSchliessen {
      */
     @Override
     public void schliessen(Auftrag auftrag, Instant bis) {
-        if (!auftrag.typ().wert().equals("MANDANT_EXPORT") && !auftrag.typ().equals(TYP)) {
+        if (!auftrag.typ().equals(MandantVollexport.TYP) && !auftrag.typ().equals(TYP)) {
             throw new IllegalArgumentException("Schlussmanifest nur für einen Mandanten-Vollexport");
         }
         bis = instantAusMikrosekunden(epochMikrosekunden(bis));

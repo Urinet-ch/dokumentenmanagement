@@ -3,6 +3,7 @@ package ch.urinet.archiv.mandant;
 import ch.urinet.archiv.mandant.adapter.in.kommando.MandantKommando;
 import ch.urinet.archiv.mandant.application.MandantAbbauRegister;
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
+import ch.urinet.archiv.mandant.application.MandantMigration;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
@@ -53,6 +54,8 @@ class MandantEigentuemerTest {
             "benutzer_verzeichnis", "manifest", "manifest_zeitstempel", "protokoll_blatt",
             "konfiguration_version", "wissensseite_version", "wissensseite_version_dokument", "wissens_log",
             "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur", "dokument_beziehung");
+    private static final List<String> KEIN_DELETE_TRUNCATE = List.of("steuer_jahresfreigabe", "steuer_markierung",
+            "steuer_markierung_version");
 
     public static class ProdRollen implements QuarkusTestProfile {
         @Override
@@ -77,6 +80,9 @@ class MandantEigentuemerTest {
 
     @Inject
     MandantDatenbank datenbank;
+
+    @Inject
+    MandantMigration migration;
 
     @Inject
     MandantKommando kommando;
@@ -372,6 +378,31 @@ class MandantEigentuemerTest {
     }
 
     @Test
+    void restoreErneuertRegisterrechteVorMandantenmigration() throws SQLException {
+        try {
+            try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
+                 Statement befehl = eigentuemer.createStatement()) {
+                befehl.execute("revoke all on public.mandant from archiv_app");
+            }
+            try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
+                assertThatThrownBy(() -> befehl.executeQuery("select * from public.mandant"))
+                        .isInstanceOf(SQLException.class).hasMessageContaining("permission denied for table mandant");
+            }
+
+            migration.aktiveMigrieren();
+
+            try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant', 'SELECT')")).isTrue();
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant', 'INSERT')")).isFalse();
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant', 'DELETE')")).isFalse();
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant', 'UPDATE')")).isFalse();
+            }
+        } finally {
+            datenbank.gemeinsamesSchemaBerechtigen();
+        }
+    }
+
+    @Test
     void mandantenschemaAbbauErhaeltGemeinsameNamenssperre() throws SQLException {
         datenbank.schemaAnlegen("m_probe_namenssperre");
         byte[] gesperrterName = new byte[32];
@@ -622,11 +653,11 @@ class MandantEigentuemerTest {
                     + " values ('" + markierungId + "', '" + dokumentId + "', 'probe', clock_timestamp())");
             assertThat(wert(befehl, "select id from " + schema + ".steuer_markierung where id = '"
                     + markierungId + "' for update")).isEqualTo(markierungId);
-            for (String sql : List.of("update " + schema + ".steuer_markierung set erstellt_von = 'probe'",
-                    "delete from " + schema + ".steuer_markierung")) {
-                assertThatThrownBy(() -> befehl.execute(sql)).isInstanceOf(SQLException.class)
-                        .hasMessageContaining("append-only");
-            }
+            assertThatThrownBy(() -> befehl.execute("update " + schema
+                    + ".steuer_markierung set erstellt_von = 'probe'"))
+                    .isInstanceOf(SQLException.class).hasMessageContaining("append-only");
+            assertThatThrownBy(() -> befehl.execute("delete from " + schema + ".steuer_markierung"))
+                    .isInstanceOf(SQLException.class).hasMessageContaining("permission denied");
             for (String tabelle : NUR_EINFUEGEN_MANDANT) {
                 for (String recht : List.of("UPDATE", "DELETE", "TRUNCATE")) {
                     assertThat(wahr(befehl, "has_table_privilege('" + schema + "." + tabelle + "', '" + recht + "')"))
@@ -670,18 +701,44 @@ class MandantEigentuemerTest {
     void jahresfreigabeSichtpruefungKannMitAppRolleTabellenSperren() throws Exception {
         String schema = "m_probe_jahresfreigabe";
         datenbank.schemaAnlegen(schema);
+        assertThat(produktionsliste("KEIN_DELETE_TRUNCATE")).isEqualTo(KEIN_DELETE_TRUNCATE);
         try (Connection app = verbinden("archiv_app", "app-nur-test")) {
             app.setAutoCommit(false);
             try (Statement befehl = app.createStatement()) {
                 assertThat(wert(befehl, "select current_user")).isEqualTo("archiv_app");
-                assertThat(wahr(befehl, "has_table_privilege('" + schema
-                        + ".steuer_jahresfreigabe', 'UPDATE')")).isTrue();
-                assertThat(wahr(befehl, "has_table_privilege('" + schema
-                        + ".steuer_markierung_version', 'UPDATE')")).isTrue();
+                for (String tabelle : KEIN_DELETE_TRUNCATE) {
+                    for (String recht : List.of("DELETE", "TRUNCATE")) {
+                        assertThat(wahr(befehl, "has_table_privilege('" + schema + "." + tabelle
+                                + "', '" + recht + "')")).as(tabelle + " " + recht).isFalse();
+                    }
+                    assertThat(wahr(befehl, "has_table_privilege('" + schema + "." + tabelle
+                            + "', 'UPDATE')")).as(tabelle + " UPDATE").isTrue();
+                }
                 befehl.execute("""
                         lock table %1$s.steuer_jahresfreigabe, %1$s.steuer_markierung,
                             %1$s.steuer_markierung_version in share row exclusive mode
                         """.formatted(schema));
+                try (ResultSet ergebnis = befehl.executeQuery("""
+                        select d.id, v.kategorie_code
+                        from %1$s.steuer_markierung m
+                        join %1$s.dokument d on d.id = m.dokument_id
+                        join lateral (
+                            select * from %1$s.steuer_markierung_version
+                            where markierung_id = m.id order by version desc limit 1
+                        ) v on true
+                        where v.steuerjahr = 2030 and v.status = 'BESTAETIGT' and d.status = 'ARCHIVIERT'
+                        """.formatted(schema))) {
+                    assertThat(ergebnis.next()).isFalse();
+                }
+                for (String tabelle : KEIN_DELETE_TRUNCATE) {
+                    for (String sql : List.of("delete from " + schema + "." + tabelle,
+                            "truncate table " + schema + "." + tabelle)) {
+                        var savepoint = app.setSavepoint();
+                        assertThatThrownBy(() -> befehl.execute(sql)).as(sql)
+                                .isInstanceOf(SQLException.class).hasMessageContaining("permission denied");
+                        app.rollback(savepoint);
+                    }
+                }
             }
         }
     }

@@ -47,7 +47,7 @@ Funktionalität: Generator-Schnittstelle für Skripte
     Und gibt es im Mandanten «urinet» kein Dokument zur PDF «B1»
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer       | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | inhaber-urinet | INHABER | VERWEIGERT |          |    | A1    | NICHT_ERLAUBT |
+      | inhaber-urinet | INHABER | VERWEIGERT |          | 127.0.0.1 | A1    | NICHT_ERLAUBT |
 
   @req-11.3
   Szenario: Eine eigene Belegnummer mit anderer PDF ergibt 409 und überschreibt nichts

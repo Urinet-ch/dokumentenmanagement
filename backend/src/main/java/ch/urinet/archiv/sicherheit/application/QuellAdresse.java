@@ -6,6 +6,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.net.InetAddress;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -26,18 +27,20 @@ public class QuellAdresse {
 
     @Inject
     public QuellAdresse(
-            @ConfigProperty(name = "archiv.api-token.vertrauenswuerdige-proxies") Optional<List<String>> netze) {
-        this(netze.orElse(List.of()));
+            @ConfigProperty(name = "archiv.api-token.vertrauenswuerdige-proxies") Optional<String> netze) {
+        this(netze.map(QuellAdresse::netzeLesen).orElse(List.of()));
     }
 
     public QuellAdresse(List<String> netze) {
         List<Netz> gelesen = new ArrayList<>();
         for (String eintrag : netze) {
-            if (!eintrag.isBlank()) {
-                gelesen.add(Netz.lesen(eintrag.strip()));
-            }
+            gelesen.add(Netz.lesen(eintrag.strip()));
         }
         this.netze = List.copyOf(gelesen);
+    }
+
+    static List<String> netzeLesen(String netze) {
+        return netze.isEmpty() ? List.of() : Arrays.asList(netze.split(",", -1));
     }
 
     /** Ohne Netz wird {@code X-Real-Ip} nie ausgewertet; produktiv warnt der Start davor. */

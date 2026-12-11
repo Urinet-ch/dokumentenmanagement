@@ -46,7 +46,9 @@ class MandantVollexportHandlerTest {
         t.handler(temp).ausfuehren(auftrag(ID));
 
         assertThat(t.manifestGeschlossen).isFalse();
+        assertThat(t.pruefNachlaeufe.getFirst()).isGreaterThanOrEqualTo(MandantVollexportHandler.MANIFEST_NACHLAUF);
         assertThat(t.fertigeAnzahl).containsExactly(2);
+        assertThat(t.gespeicherteExportzeiten).hasSize(1).doesNotContainNull();
         assertThat(t.lebenszyklus).isTrue();
         assertThat(t.zielAbgeschlossen).isTrue();
         try (ZipInputStream zip = new ZipInputStream(new java.io.ByteArrayInputStream(t.zipBytes.toByteArray()))) {
@@ -59,6 +61,19 @@ class MandantVollexportHandlerTest {
     }
 
     @Test
+    void nachlaufBeruecksichtigtSpaetSichtbareProtokollzeilen(@TempDir Path temp) throws Exception {
+        Testaufbau t = new Testaufbau(Repository.offen());
+        t.protokollImNachlauf = true;
+
+        t.handler(temp).ausfuehren(auftrag(ID));
+
+        assertThat(t.manifestGeschlossen).isTrue();
+        assertThat(t.pruefNachlaeufe.getFirst()).isGreaterThanOrEqualTo(MandantVollexportHandler.MANIFEST_NACHLAUF);
+        assertThat(t.ablauf).containsSubsequence("manifest", "zip");
+        assertThat(t.gespeicherteExportzeiten).containsExactly(t.exportzeit);
+    }
+
+    @Test
     void fehlendeProtokollblaetterWerdenVorDemSchreibenDesExportsGeschlossen(@TempDir Path temp) throws Exception {
         Testaufbau t = new Testaufbau(Repository.offen());
         t.protokolleManifestiert = false;
@@ -67,7 +82,9 @@ class MandantVollexportHandlerTest {
 
         assertThat(t.manifestGeschlossen).isTrue();
         assertThat(t.ablauf).containsSubsequence("manifest", "zip");
+        assertThat(t.manifestNachlauf).isGreaterThanOrEqualTo(MandantVollexportHandler.MANIFEST_NACHLAUF);
         assertThat(t.daten.exportzeitpunkte).hasSize(2).containsOnly(t.exportzeit);
+        assertThat(t.gespeicherteExportzeiten).containsExactly(t.exportzeit);
         assertThat(t.exportzeit.getNano() % 1_000).isZero();
         assertThat(t.lebenszyklus).isTrue();
         assertThat(t.zielAbgeschlossen).isTrue();
@@ -278,7 +295,7 @@ class MandantVollexportHandlerTest {
         }
 
         @Override
-        public boolean fertig(UUID id, AbgelegteDatei zip, int anzahlDokumente) {
+        public boolean fertig(UUID id, Instant exportzeit, AbgelegteDatei zip, int anzahlDokumente) {
             throw new UnsupportedOperationException();
         }
 
@@ -340,14 +357,19 @@ class MandantVollexportHandlerTest {
         private final Optional<MandantVollexportRepository.Vollexport> export;
         private final TestDaten daten = new TestDaten();
         private final List<Integer> fertigeAnzahl = new ArrayList<>();
+        final List<Instant> gespeicherteExportzeiten = new ArrayList<>();
         private final List<Map.Entry<UUID, UUID>> fehler = new ArrayList<>();
         final List<MandantVollexportRepository.Fehlerart> fehlerarten = new ArrayList<>();
         final ByteArrayOutputStream zipBytes = new ByteArrayOutputStream();
         final List<String> ablauf = new ArrayList<>();
+        final List<java.time.Duration> pruefNachlaeufe = new ArrayList<>();
         MandantVollexportKonfiguration konfiguration = MandantVollexportKonfiguration.leer();
         boolean protokolleManifestiert = true;
+        boolean protokollImNachlauf;
         boolean manifestGeschlossen;
+        java.time.Duration manifestNachlauf;
         Instant exportzeit;
+        long startNanos;
         private boolean lebenszyklus;
         boolean zielAbgeschlossen;
         boolean zielGeschlossen;
@@ -360,14 +382,27 @@ class MandantVollexportHandlerTest {
         MandantVollexportHandler handler(Path temp) {
             Repository repository = new Repository(export) {
                 @Override
+                public Optional<Vollexport> laden(UUID id) {
+                    startNanos = System.nanoTime();
+                    return super.laden(id);
+                }
+
+                @Override
                 public boolean protokollzeilenManifestiertBis(Instant bis) {
+                    java.time.Duration nachlauf = java.time.Duration.ofNanos(System.nanoTime() - startNanos);
+                    pruefNachlaeufe.add(nachlauf);
+                    if (protokollImNachlauf && !manifestGeschlossen) {
+                        return false;
+                    }
                     return protokolleManifestiert;
                 }
             };
             MandantVollexport speichern = new MandantVollexport(repository, null, null) {
                 @Override
-                public boolean fertig(Auftrag auftrag, UUID id, AbgelegteDatei zip, int anzahlDokumente) {
+                public boolean fertig(Auftrag auftrag, UUID id, Instant exportzeit, AbgelegteDatei zip,
+                                      int anzahlDokumente) {
                     fertigeAnzahl.add(anzahlDokumente);
+                    gespeicherteExportzeiten.add(exportzeit);
                     return true;
                 }
 
@@ -423,6 +458,7 @@ class MandantVollexportHandlerTest {
                     (mandant, strom) -> {}, konfiguration, (auftrag, bis) -> {
                         manifestGeschlossen = true;
                         exportzeit = bis;
+                        manifestNachlauf = java.time.Duration.ofNanos(System.nanoTime() - startNanos);
                         ablauf.add("manifest");
                         protokolleManifestiert = true;
                     }, temp);

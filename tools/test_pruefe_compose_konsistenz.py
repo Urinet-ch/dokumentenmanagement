@@ -2,6 +2,7 @@ import copy
 import contextlib
 import io
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -31,7 +32,12 @@ def modell():
             "labels": {"traefik.docker.network": "web-archiv"} if web else {},
             "environment": {},
         }
-    api, db, kc, sftp = dienst(True), dienst(False), dienst(True), dienst(False)
+    api, db, kc, sftp, werkzeuge = (
+        dienst(True), dienst(False), dienst(True), dienst(False), dienst(False),
+    )
+    werkzeuge["image"] = "archiv:werkzeuge-current"
+    werkzeuge["networks"] = {"werkzeuge": {}}
+    api["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "198.51.100.0/28"
     sftp["image"] = "archiv:sftp-current"
     sftp["networks"] = {"intern": {}, "web-archiv": {}}
     sftp["labels"] = {
@@ -53,9 +59,10 @@ def modell():
     ]
     api["labels"].update(labels)
     return {
-        "services": {"api": api, "db": db, "kc": kc, "sftp": sftp},
+        "services": {"api": api, "db": db, "kc": kc, "sftp": sftp, "werkzeuge": werkzeuge},
         "networks": {
             "intern": {"internal": True},
+            "werkzeuge": {"internal": True},
             "web-archiv": {"external": True, "name": "web-archiv"},
         },
         "volumes": {"eingang": {"name": "archiv_eingang"}},
@@ -66,7 +73,15 @@ def modell():
 def probemodell():
     return {
         "services": {
-            "api": {"networks": {"intern": {}}},
+            "api": {
+                "networks": {"intern": {}},
+                "environment": {
+                    "ARCHIV_ROLLE": "api",
+                    "ARCHIV_DB_MIGRATION_SEPARAT": "false",
+                    "ARCHIV_SECRETS_PFLICHT_MIGRATION": "archiv_db_owner",
+                },
+                "secrets": [{"source": "archiv_db_owner"}, {"source": "archiv_api_token_pepper"}],
+            },
             "db": {"networks": {"intern": {}}},
             "kc": {"networks": {"intern": {}}},
             "restore": {
@@ -74,6 +89,7 @@ def probemodell():
                 "environment": {"ARCHIV_RESTORE_QUELLSTUFE": "A"},
                 "secrets": [
                     {"source": "archiv_db_app"},
+                    {"source": "archiv_api_token_pepper"},
                     {"source": "s3_probe_zugang_id", "target": "/run/secrets/s3_app_zugang_id"},
                     {"source": "s3_probe_zugang_geheimnis", "target": "/run/secrets/s3_app_zugang_geheimnis"},
                 ],
@@ -92,9 +108,20 @@ class ComposePruefungTest(unittest.TestCase):
         migration = copy.deepcopy(daten["services"]["db"])
         migration["image"] = "archiv:current"
         migration.pop("healthcheck")
+        migration["networks"]["web-archiv"] = {}
+        migration["secrets"] = ["archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"]
         daten["services"]["migration"] = migration
 
         self.assertEqual([], pruefung.pruefe_compose(daten))
+        for secret in migration["secrets"]:
+            fall = copy.deepcopy(daten)
+            fall["services"]["migration"]["secrets"].remove(secret)
+            self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(fall)})
+        del migration["networks"]["web-archiv"]
+        self.assertIn("WEB_ZUGRIFF", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        migration["networks"]["web-archiv"] = {}
+        migration["labels"]["traefik.enable"] = "true"
+        self.assertIn("MIGRATION_TRAEFIK", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_traefik_regeln_verwerfen_einfache_anfuehrungszeichen(self):
         for pruefe, daten in ((pruefung.pruefe_compose, modell()), (pruefung.pruefe_probe, probemodell())):
@@ -140,6 +167,7 @@ class ComposePruefungTest(unittest.TestCase):
             ("HEALTHCHECK", lambda d: d["services"]["db"]["healthcheck"].update(timeout="0s")),
             ("RESSOURCEN", lambda d: d["services"]["api"].update(cpus="0")),
             ("DIENST_NETZ", lambda d: d["services"]["db"].update(networks={"fremd": {}})),
+            ("DIENST_NETZ", lambda d: d["services"]["werkzeuge"].update(networks={"intern": {}})),
             ("WEB_ZUGRIFF", lambda d: d["services"]["db"]["networks"].update({"web-archiv": {}})),
             ("NETZ_WEB", lambda d: d["networks"].update(web={"external": True, "name": "web"})),
             ("NETZ_TRAEFIK", lambda d: d["services"]["kc"]["labels"].update(
@@ -215,13 +243,64 @@ class ComposePruefungTest(unittest.TestCase):
                     (ordner / "bundle").mkdir(exist_ok=True)
                     (ordner / "bundle/.env").unlink(missing_ok=True)
                     ergebnis = subprocess.run(["bash", "-c", befehle], cwd=ordner,
-                                              env={"ARCHIV_SFTP_ALLOWED_CIDRS": wert},
+                                              env={"ARCHIV_SFTP_ALLOWED_CIDRS": wert,
+                                                   "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "192.0.2.0/28",
+                                                   "ARCHIV_WERKZEUGE_IMAGE": "archiv:werkzeuge-current"},
                                               text=True, capture_output=True)
                     self.assertEqual(erwartet, ergebnis.returncode, ergebnis.stdout)
                     if erwartet == 0:
-                        self.assertEqual("ARCHIV_SFTP_ALLOWED_CIDRS=" + wert + "\n",
-                                         (ordner / "bundle/.env").read_text())
+                        erwartet_env = "ARCHIV_SFTP_ALLOWED_CIDRS=" + wert + "\n"
+                        if 'printf \'ARCHIV_WERKZEUGE_IMAGE=' in befehle:
+                            erwartet_env = ("ARCHIV_WERKZEUGE_IMAGE=archiv:werkzeuge-current\n"
+                                            "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=192.0.2.0/28\n"
+                                            + erwartet_env)
+                        self.assertEqual(erwartet_env, (ordner / "bundle/.env").read_text())
                     else:
+                        self.assertFalse((ordner / "bundle/.env").exists())
+
+    def test_werkzeug_workflow_patch_schreibt_compose_pflichtvariablen(self):
+        root = pruefung.REPO
+        workflow = Path(".github/workflows/infomaniak-deploy.yml")
+        with tempfile.TemporaryDirectory() as temp:
+            ordner = Path(temp)
+            ziel = ordner / workflow
+            ziel.parent.mkdir(parents=True)
+            ziel.write_text((root / workflow).read_text())
+            patchdatei = str(root / "docs/betrieb/werkzeug-dienst-budget-workflow.diff")
+            bereits_angewendet = subprocess.run(["git", "apply", "--reverse", "--check", patchdatei],
+                                                cwd=ordner, capture_output=True).returncode == 0
+            if not bereits_angewendet:
+                subprocess.run(["git", "apply", patchdatei], cwd=ordner, check=True)
+            text = ziel.read_text()
+            start = text.index('          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS"')
+            ende = text.index("          # Die Datenbank sieht", start)
+            (ordner / "bundle").mkdir()
+            (ordner / ".github/scripts").mkdir(parents=True)
+            (ordner / ".github/scripts/schreibe-env.sh").write_text(
+                (root / ".github/scripts/schreibe-env.sh").read_text())
+            env = {"PATH": "/usr/bin:/bin", "HOST_ARCHIV": "beispiel.invalid",
+                   "ARCHIV_SFTP_ALLOWED_CIDRS": "192.0.2.0/24",
+                   "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "192.0.2.0/28",
+                   "ARCHIV_WERKZEUGE_IMAGE": "archiv:werkzeuge-current"}
+            self.assertIn("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: "
+                          "${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}",
+                          text[text.index("      - name: Bundle schnüren"):start])
+            befehle = text[start:ende]
+            subprocess.run(["bash", "-e", "-c", befehle], cwd=ordner, env=env, check=True, capture_output=True)
+            env_inhalt = (ordner / "bundle/.env").read_text()
+            werte = dict(zeile.split("=", 1) for zeile in env_inhalt.splitlines())
+            compose = (root / "deploy/infomaniak/compose.yml").read_text()
+            pflicht = set(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*):\?", compose))
+            self.assertTrue(pflicht)
+            self.assertTrue(all(werte.get(name) for name in pflicht), pflicht - werte.keys())
+            for name in ("ARCHIV_SFTP_ALLOWED_CIDRS", "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"):
+                for wert in ("", "192.0.2.1\nFREMD=wert", "${FREMD}"):
+                    with self.subTest(name=name, wert=wert):
+                        ungueltig = {**env, name: wert}
+                        (ordner / "bundle/.env").unlink(missing_ok=True)
+                        ergebnis = subprocess.run(["bash", "-e", "-c", befehle], cwd=ordner,
+                                                  env=ungueltig, capture_output=True)
+                        self.assertNotEqual(0, ergebnis.returncode)
                         self.assertFalse((ordner / "bundle/.env").exists())
 
     def test_eigene_images_muessen_trotzdem_auf_basiert_digest_geprueft_werden(self):
@@ -230,6 +309,33 @@ class ComposePruefungTest(unittest.TestCase):
 
         self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
         self.assertIn("deploy/infomaniak/sftp/Dockerfile", pruefung.DOCKERFILES)
+
+    def test_werkzeugdienst_nutzt_nur_dediziertes_internes_netz_und_freigegebenes_image(self):
+        daten = modell()
+        self.assertEqual([], pruefung.pruefe_compose(daten))
+        daten["services"]["werkzeuge"]["networks"] = {"werkzeuge": {}, "intern": {}}
+        self.assertIn("DIENST_NETZ", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten = modell()
+        daten["services"]["werkzeuge"]["image"] = "archiv-werkzeuge:current"
+        self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_werkzeuge_image_referenz_ist_gebunden(self):
+        daten = modell()
+        daten["services"]["werkzeuge"]["image"] = pruefung.WERKZEUGE_IMAGE_REFERENZ
+        self.assertNotIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten["services"]["werkzeuge"]["image"] = "${ARCHIV_WERKZEUGE_IMAGE:-fremd:current}"
+        self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_api_netzkonfiguration_wird_geprueft(self):
+        daten = modell()
+        daten["services"]["api"]["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = (
+            "${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}"
+        )
+        self.assertNotIn("PROXY_NETZ", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+        daten["services"]["api"]["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "10.0.0.0/8"
+
+        self.assertIn("PROXY_NETZ", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_klartext_und_defaultwerte_werden_ohne_wert_gemeldet(self):
         daten = modell()
@@ -321,6 +427,8 @@ class ComposePruefungTest(unittest.TestCase):
             ("PROBE_S3_SECRETS", lambda d: d["services"]["api"].update(secrets=["s3_probe_zugang_id"])),
             ("PROBE_S3_SECRETS", lambda d: d["services"]["api"].update(
                 secrets=[{"source": "anderes", "target": "/run/secrets/s3_app_zugang_geheimnis"}])),
+            ("PROBE_MIGRATION_SECRETS", lambda d: d["services"]["api"]["secrets"].remove(
+                {"source": "archiv_db_owner"})),
         )
         for code, aendern in aenderungen:
             with self.subTest(code=code):
@@ -338,6 +446,79 @@ class ComposePruefungTest(unittest.TestCase):
                     "PROBE_RESTORE_QUELLSTUFE",
                     {befund["code"] for befund in pruefung.pruefe_probe(daten)},
                 )
+
+    def test_probe_migrationspflicht_beschraenkt_sich_auf_eigentuemer(self):
+        daten = probemodell()
+        self.assertEqual([], pruefung.pruefe_probe(daten))
+
+        ohne_eigentuemer = copy.deepcopy(daten)
+        ohne_eigentuemer["services"]["api"]["secrets"] = []
+        self.assertIn(
+            "PROBE_MIGRATION_SECRETS",
+            {befund["code"] for befund in pruefung.pruefe_probe(ohne_eigentuemer)},
+        )
+
+        ohne_explizite_praezisierung = copy.deepcopy(daten)
+        del ohne_explizite_praezisierung["services"]["api"]["environment"][
+            "ARCHIV_SECRETS_PFLICHT_MIGRATION"
+        ]
+        self.assertIn(
+            "PROBE_MIGRATION_SECRETS",
+            {befund["code"] for befund in pruefung.pruefe_probe(ohne_explizite_praezisierung)},
+        )
+
+    def test_probe_tokenrolle_braucht_token_pepper(self):
+        daten = probemodell()
+        daten["services"]["api"]["secrets"].remove({"source": "archiv_api_token_pepper"})
+        self.assertIn(
+            "PROBE_TOKEN_SECRET",
+            {befund["code"] for befund in pruefung.pruefe_probe(daten)},
+        )
+
+    def test_lokale_restore_skripte_erzeugen_namenssperre_salz(self):
+        repo = pruefung.REPO
+        restore = (repo / "deploy/backup/restore-uebung-lokal.sh").read_text(encoding="utf-8")
+        probe = (repo / "tools/probe-lokal.sh").read_text(encoding="utf-8")
+        override = (repo / "tools/probe-lokal.override.yml").read_text(encoding="utf-8")
+
+        self.assertIn('openssl rand -base64 32 > "$temp/secrets/namenssperre_salz"', restore)
+        self.assertIn('openssl rand -base64 32 > "$fixture_root/secrets/namenssperre_salz"', probe)
+        self.assertIn(
+            "file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/namenssperre_salz",
+            override,
+        )
+
+    def test_lokale_compose_secrets_werden_von_den_skripten_erzeugt(self):
+        repo = pruefung.REPO
+
+        def dateien_im_secretblock(datei):
+            inhalt = (repo / datei).read_text(encoding="utf-8")
+            block = re.search(r"(?ms)^secrets:\s*\n((?:^[ \t].*\n|^\s*$)*)", inhalt)
+            self.assertIsNotNone(block, datei)
+            return set(re.findall(r"(?m)^\s+file: .*?/secrets/([A-Za-z0-9_]+)\s*$", block.group(1)))
+
+        def erzeugte_dateien(skript, wurzel):
+            dateien = set()
+            for schleife in re.findall(r"(?m)^for \w+ in ([^;\n]+); do$", skript):
+                dateien.update(schleife.split())
+            dateien.update(re.findall(rf"\${wurzel}/secrets/([A-Za-z0-9_]+)", skript))
+            for namensliste in re.findall(r"for name in \(([^)]*)\):", skript):
+                dateien.update(f"{name}_scram" for name in re.findall(r'"([^"]+)"', namensliste))
+            return dateien
+
+        restore = (repo / "deploy/backup/restore-uebung-lokal.sh").read_text(encoding="utf-8")
+        probe = (repo / "tools/probe-lokal.sh").read_text(encoding="utf-8")
+        restore_dateien = erzeugte_dateien(restore, "temp")
+        probe_dateien = restore_dateien | erzeugte_dateien(probe, "fixture_root")
+
+        self.assertEqual(
+            set(),
+            dateien_im_secretblock("deploy/backup/test/restore-compose.yml") - restore_dateien,
+        )
+        self.assertEqual(
+            set(),
+            dateien_im_secretblock("tools/probe-lokal.override.yml") - probe_dateien,
+        )
 
     def test_probe_jvm_readiness_braucht_schonfrist(self):
         for name in ("api", "kc", "restore"):
@@ -498,6 +679,15 @@ class ComposePruefungTest(unittest.TestCase):
                         for eintrag in dienste[name].get("secrets", [])
                     }
                     self.assertIn("archiv_db_owner", geheimnisse, name)
+                    if datei == "deploy/probe/compose.yml":
+                        self.assertNotIn("namenssperre_salz", geheimnisse, name)
+                        self.assertEqual(
+                            "archiv_db_owner",
+                            umgebung.get("ARCHIV_SECRETS_PFLICHT_MIGRATION"),
+                            name,
+                        )
+                    else:
+                        self.assertIn("namenssperre_salz", geheimnisse, name)
 
     def test_probe_modus_prueft_probe_statt_produktionsvorlage(self):
         antwort = pruefung.subprocess.CompletedProcess([], 0, stdout=json.dumps(probemodell()))

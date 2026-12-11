@@ -9,6 +9,7 @@ Der Link «So funktioniert es» bei der Warteschlange und bei fehlgeschlagenen U
 Fehlerhafte Aufnahmen und Aufnahmen ohne Benutzer, die älter als 7 Tage sind, werden beim Start der App automatisch entfernt. Aufnahmen anderer Benutzer werden entfernt, sobald eine Anmeldung vorliegt und sie älter als 7 Tage sind. Ist der Aufnahmezeitpunkt nicht lesbar, wird die Aufnahme ebenfalls entfernt.
 
 Hochgeladen wird von selbst, sobald das Gerät online ist und Sie angemeldet sind: beim Start der App, wenn die Verbindung zurückkommt, nach der Anmeldung und gleich nach dem Erfassen. Erfolgreich hochgeladene Erfassungen verschwinden aus der Warteschlange. Ist ein Dokument schon im Archiv, gilt die Erfassung ebenfalls als hochgeladen.
+Während der Übertragung zeigt «Upload-Fortschritt» den Gesamtfortschritt in Prozent, auch nach einem Seitenwechsel. Beim Neuladen wird eine laufende Übertragung unterbrochen; die Warteschlange versucht sie erneut.
 
 > **Hinweis:** Hochgeladen wird nur, solange die App offen ist. Öffnen Sie sie nach einer Erfassung ohne Netz wieder, sobald Sie Verbindung haben.
 
