@@ -55,10 +55,10 @@ async function uploadsWeiterleiten(welt) {
   await welt.seite.evaluate(formularMitschreiben);
   await weiterleiten(welt, {
     passt: (anfrage) => {
-      const { method } = anfrage;
+      const methode = anfrage.method();
       const pfad = new URL(anfrage.url()).pathname;
-      return (method() === 'POST' && pfad === '/api/v1/dokumente')
-        || (method() === 'GET' && /^\/api\/v1\/dokumente\/[0-9a-f-]+$/i.test(pfad));
+      return (methode === 'POST' && pfad === '/api/v1/dokumente')
+        || (methode === 'GET' && /^\/api\/v1\/dokumente\/[0-9a-f-]+$/i.test(pfad));
     },
     merken: async () =>
       (await welt.seite.evaluate(() => window.__archivUploads?.shift())) ?? { namen: [], zusammenfassen: false },
