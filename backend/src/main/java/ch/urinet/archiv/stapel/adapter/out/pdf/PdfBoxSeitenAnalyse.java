@@ -23,31 +23,42 @@ import java.util.concurrent.TimeUnit;
 /** Rastert jede Seite in einem separat begrenzten Prozess. */
 @ApplicationScoped
 public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
-    private static final long MAX_PDF = 200L * 1024 * 1024;
     private static final int MAX_ANTWORT = 4096;
     private static final Semaphore PLATZ = new Semaphore(1);
-    private static final Duration SEITENFRIST = Duration.ofSeconds(30);
+    private static final Duration SEITENFRIST_STANDARD = Duration.ofSeconds(30);
     private static final Duration GESAMTFRIST_STANDARD = Duration.ofMinutes(10);
+    private final long maxPdfBytes;
+    private final int maxSeiten;
     private final Duration seitenfrist;
     private final Duration gesamtfrist;
 
     public PdfBoxSeitenAnalyse() {
-        this(SEITENFRIST, GESAMTFRIST_STANDARD);
-    }
-
-    @Inject
-    public PdfBoxSeitenAnalyse(@ConfigProperty(name = "archiv.stapel.seitenanalyse.gesamtzeitgrenze",
-            defaultValue = "10m") Duration gesamtfrist) {
-        this(SEITENFRIST, gesamtfrist);
+        this(200L * 1024 * 1024, 300, SEITENFRIST_STANDARD, GESAMTFRIST_STANDARD);
     }
 
     PdfBoxSeitenAnalyse(Duration seitenfrist, Duration gesamtfrist) {
+        this(200L * 1024 * 1024, 300, seitenfrist, gesamtfrist);
+    }
+
+    @Inject
+    public PdfBoxSeitenAnalyse(@ConfigProperty(name = "archiv.scan.max-groesse",
+            defaultValue = "209715200") long maxPdfBytes,
+            @ConfigProperty(name = "archiv.stapel.seitenanalyse.max-seiten", defaultValue = "300") int maxSeiten,
+            @ConfigProperty(name = "archiv.stapel.seitenanalyse.seitenzeitgrenze",
+                    defaultValue = "30s") Duration seitenfrist,
+            @ConfigProperty(name = "archiv.stapel.seitenanalyse.gesamtzeitgrenze",
+                    defaultValue = "10m") Duration gesamtfrist) {
+        if (maxPdfBytes < 1 || maxSeiten < 1 || maxSeiten > 300) {
+            throw new IllegalArgumentException("Ungültige Grössen- oder Seitenzahlgrenze");
+        }
         if (seitenfrist.isZero() || seitenfrist.isNegative() || seitenfrist.toMillis() == 0) {
             throw new IllegalArgumentException("Ungültige Zeitgrenze");
         }
         if (gesamtfrist.isZero() || gesamtfrist.isNegative() || gesamtfrist.toMillis() == 0) {
             throw new IllegalArgumentException("Ungültige Gesamtzeitgrenze");
         }
+        this.maxPdfBytes = maxPdfBytes;
+        this.maxSeiten = maxSeiten;
         this.seitenfrist = seitenfrist;
         this.gesamtfrist = gesamtfrist;
     }
@@ -60,7 +71,7 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
             throw new IllegalArgumentException("Leerseitenschwelle ausserhalb der erlaubten Grenzen");
         }
         Path datei = pdf.toRealPath();
-        if (!Files.isRegularFile(datei) || Files.size(datei) > MAX_PDF) {
+        if (!Files.isRegularFile(datei) || Files.size(datei) > maxPdfBytes) {
             throw new IOException("Stapeldatei fehlt oder überschreitet die Grössengrenze");
         }
         long start = System.nanoTime();
@@ -105,7 +116,8 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
                 "-XX:ReservedCodeCacheSize=32m", "-XX:MaxDirectMemorySize=16m", "-XX:ActiveProcessorCount=2",
                 "-Xss512k", "-Djava.awt.headless=true", "-Djava.io.tmpdir=" + arbeit,
                 "-cp", klassenpfad(), SeitenAnalyseWorker.class.getName(), datei.toString(),
-                Integer.toString(nummer), schwelle.stripTrailingZeros().toPlainString(), arbeit.toString()));
+                Integer.toString(nummer), schwelle.stripTrailingZeros().toPlainString(), arbeit.toString(),
+                Integer.toString(maxSeiten)));
         ProcessBuilder starter = new ProcessBuilder(befehl).directory(arbeit.toFile())
                 .redirectError(ProcessBuilder.Redirect.DISCARD);
         starter.environment().clear();
@@ -133,7 +145,7 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
             if (daten.length > MAX_ANTWORT) {
                 throw new IOException("Antwort der Seitenanalyse überschreitet die Grenze");
             }
-            return lesen(daten, nummer);
+            return lesen(daten, nummer, maxSeiten);
         } finally {
             if (prozess.isAlive()) {
                 beenden(prozess);
@@ -180,7 +192,7 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
         }
     }
 
-    private static Ergebnis lesen(byte[] daten, int nummer) throws IOException {
+    private static Ergebnis lesen(byte[] daten, int nummer, int maxSeiten) throws IOException {
         try (var eingabe = new DataInputStream(new ByteArrayInputStream(daten))) {
             int anzahl = eingabe.readInt();
             var typ = AnalysierteSeite.Typ.valueOf(eingabe.readUTF());
@@ -189,7 +201,7 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
                     .orElseThrow(() -> new IOException("Ungültiger Code in der Seitenanalyse"));
             BigDecimal anteil = new BigDecimal(eingabe.readUTF());
             String dpi = eingabe.readUTF();
-            if (anzahl < nummer || anzahl > 300 || eingabe.available() != 0) {
+            if (anzahl < nummer || anzahl > maxSeiten || eingabe.available() != 0) {
                 throw new IOException("Ungültige Antwort der Seitenanalyse");
             }
             return new Ergebnis(anzahl, new AnalysierteSeite(nummer, typ, code, anteil,
@@ -199,7 +211,7 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
         }
     }
 
-    private static String klassenpfad() {
+    static String klassenpfad() {
         var quelle = SeitenAnalyseWorker.class.getProtectionDomain().getCodeSource();
         if (quelle != null && "file".equals(quelle.getLocation().getProtocol())) {
             try {
