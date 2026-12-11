@@ -112,7 +112,9 @@ class WerkzeugDienstTest {
         String ausgabe = new String(prozess.getInputStream().readAllBytes(),
                 java.nio.charset.StandardCharsets.UTF_8);
         assertThat(prozess.exitValue()).as(ausgabe).isZero();
-        assertThat(ausgabe.trim()).matches("werkzeug-dateifehler stelle=workspace zeile=[0-9]+ errno=ENOENT");
+        assertThat(ausgabe.trim()).matches("werkzeug-dateifehler stelle=workspace zeile=[0-9]+ errno=ENOENT "
+                + "stdlib=(?:-|(?:gekuerzt,)?(?:pathlib|pfad):[0-9]+(?:,(?:pathlib|pfad):[0-9]+)*) "
+                + "python=[0-9]+\\.[0-9]+\\.[0-9]+");
     }
 
     @Test

@@ -2999,6 +2999,7 @@ export const TEXTE = {
     pruefsumme: 'SHA-256',
     profil: 'Profil',
     nichtVerfuegbar: 'Nicht verfügbar',
+    protokollHerunterladen: 'Stapelprotokoll als JSON herunterladen',
     statusNamen: {
       EMPFANGEN: 'Empfangen',
       ANALYSIERT: 'Analysiert',
