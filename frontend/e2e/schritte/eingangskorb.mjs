@@ -227,7 +227,13 @@ Then(/^ist die Partnersuche beim Eintrag «([^»]+)» mit Info-Hinweis ohne Layo
   assert.match(await karte.locator(`[id="${kennungen[1]}"]`).innerText(), /Papeterie Muster AG/);
   const blase = karte.locator(`[id="${kennungen[0]}"]`);
   assert.equal(await blase.isVisible(), false);
+  await info.focus();
+  await blase.waitFor({ state: 'visible' });
   await info.click();
+  await blase.waitFor({ state: 'hidden' });
+  await feld.focus();
+  await info.focus();
+  await blase.waitFor({ state: 'visible' });
   assert.equal(await blase.innerText(), 'Mindestens 2 Zeichen; höchstens 20 Treffer.');
   const bildordner = process.env.EINGANGSKORB_BILDER;
   if (bildordner) await mkdir(bildordner, { recursive: true });
@@ -239,7 +245,7 @@ Then(/^ist die Partnersuche beim Eintrag «([^»]+)» mit Info-Hinweis ohne Layo
         await feld.focus();
         await info.focus();
       }
-      assert.equal(await blase.isVisible(), true);
+      await blase.waitFor({ state: 'visible' });
       const befunde = await axeBefunde(this.seite, null);
       assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
       if (bildordner) {

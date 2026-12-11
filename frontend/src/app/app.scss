@@ -37,6 +37,45 @@
   flex: 1;
 }
 
+.upload-fortschritt {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 1rem 1rem;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+
+  ol {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .upload-datei {
+    flex: 1 1 10rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .upload-status,
+  .upload-fehler {
+    color: var(--text-gedaempft);
+  }
+}
+
 // Seitenleiste: schwebendes Glas-Panel (Prototyp docs/oberflaeche/)
 mat-sidenav {
   width: 276px;
