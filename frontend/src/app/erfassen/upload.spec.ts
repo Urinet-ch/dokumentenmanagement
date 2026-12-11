@@ -31,7 +31,7 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
       providers: [
         provideRouter([]),
         { provide: UploadPort, useValue: port },
-        { provide: UploadFortschritt, useValue: { status: vi.fn(() => undefined), uebernehmen: vi.fn() } },
+        { provide: UploadFortschritt, useValue: { uebernehmen: vi.fn() } },
       ],
     });
     fixture = TestBed.createComponent(Upload);

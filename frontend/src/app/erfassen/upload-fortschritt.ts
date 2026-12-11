@@ -76,10 +76,6 @@ export class UploadFortschritt {
     }
   }
 
-  status(id: string): UploadStatus | undefined {
-    return this.liste().find((eintrag) => eintrag.id === id)?.status;
-  }
-
   entfernen(schluessel: string): void {
     const eintrag = this.liste().find((wert) => wert.schluessel === schluessel);
     if (!eintrag || laeuft(eintrag)) {

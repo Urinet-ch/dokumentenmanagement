@@ -76,8 +76,7 @@ export class Upload {
     const dateien = this.dateien();
     return dateien.map((datei, index) => {
       const ergebnis = zuordnen(ergebnisse, dateien, index);
-      const status = ergebnis?.id ? this.uploadFortschritt.status(ergebnis.id) : undefined;
-      return { datei, ...auswerten(ergebnis, !!ergebnisse, status) };
+      return { datei, ...auswerten(ergebnis, !!ergebnisse) };
     });
   });
   protected readonly hatAbgelehntenUpload = computed(() => this.zeilen().some((zeile) => zeile.ausgang === 'abgelehnt'));
@@ -198,7 +197,6 @@ function zuordnen(
 function auswerten(
   ergebnis: UploadErgebnis | undefined,
   abgeschlossen: boolean,
-  status?: string,
 ): Omit<Zeile, 'datei'> {
   if (!abgeschlossen) {
     return {};
@@ -216,10 +214,7 @@ function auswerten(
       fehlercode: ergebnis.fehler?.fehlercode,
     };
   }
-  return {
-    ausgang: 'angenommen',
-    meldung: status ? TEXTE.upload.fortschrittStatus[status] ?? TEXTE.upload.angenommen : TEXTE.upload.angenommen,
-  };
+  return { ausgang: 'angenommen', meldung: TEXTE.upload.angenommen };
 }
 
 function dateiMeldung(fehler: UploadFehler | undefined): string {
