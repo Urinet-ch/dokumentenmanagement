@@ -14,19 +14,13 @@ describe('DokumentGrossansicht (Req 8.13)', () => {
     vorschau: vi.fn(),
     adresse: vi.fn(),
   };
-  let freigeben: ReturnType<typeof vi.fn>;
-
   beforeEach(() => {
     port.vorschau.mockReset().mockReturnValue(of(new Blob(['bild'])));
     port.adresse.mockReset().mockReturnValue(of(adresse));
-    freigeben = vi.fn();
-    Object.assign(URL, {
-      createObjectURL: vi
-        .fn()
-        .mockReturnValueOnce('blob:seite1')
-        .mockReturnValueOnce('blob:seite2'),
-      revokeObjectURL: freigeben,
-    });
+    vi.spyOn(URL, 'createObjectURL')
+      .mockReturnValueOnce('blob:seite1')
+      .mockReturnValueOnce('blob:seite2');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     TestBed.configureTestingModule({
       imports: [DokumentGrossansicht],
       providers: [
@@ -55,9 +49,9 @@ describe('DokumentGrossansicht (Req 8.13)', () => {
     expect(element.querySelector<HTMLImageElement>('[data-test=grosses-bild]')?.style.width).toBe(
       '125%',
     );
-    expect(freigeben).toHaveBeenCalledWith('blob:seite1');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:seite1');
     fixture.destroy();
-    expect(freigeben).toHaveBeenCalledWith('blob:seite2');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:seite2');
   });
 
   it('verwendet bei fehlender PDF/A-Datei das Original, auch ohne Seitenbilder', async () => {
