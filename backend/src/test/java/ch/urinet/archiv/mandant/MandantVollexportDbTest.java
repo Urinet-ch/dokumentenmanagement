@@ -878,6 +878,81 @@ class MandantVollexportDbTest {
         assertThat(nachher.letzteAenderung().orElseThrow()).isAfter(vorher.letzteAenderung().orElseThrow());
     }
 
+    @Test
+    void bestandBeruecksichtigtWissensversionenUndLogMandantengetrennt() throws Exception {
+        UUID seiteId = UUID.randomUUID();
+        String akteur = "synthetic-" + seiteId;
+        var vorherB = THREADS.submit(() -> kontext.mit(B, repository::bestand)).get();
+        var vorherA = THREADS.submit(() -> kontext.mit(A, repository::bestand)).get();
+        Instant basis = vorherB.letzteAenderung().orElse(Instant.now());
+        Instant zeit = (basis.isAfter(Instant.now()) ? basis : Instant.now())
+                .plusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        try {
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement seite = verbindung.prepareStatement("""
+                         insert into m_vhf_gsk.wissensseite
+                             (id, pfad, typ, titel, beschreibung, vertraulichkeit, inhalt, version,
+                              erzeugt_von, erzeugt_am, freigegeben_von, freigegeben_am)
+                         values (?, ?, 'Konzept', 'Test', 'Test', 'NORMAL', 'Test', 1,
+                                 'test', clock_timestamp(), 'test', clock_timestamp())
+                         """)) {
+                seite.setObject(1, seiteId);
+                seite.setString(2, "test/" + seiteId);
+                seite.executeUpdate();
+            }
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement version = verbindung.prepareStatement("""
+                         insert into m_vhf_gsk.wissensseite_version
+                             (seite_id, version, daten, inhalt, erzeugt_von, freigegeben_von, zeit)
+                         values (?, 1, '{}'::jsonb, 'Test', 'test', 'test', ?)
+                         """)) {
+                version.setObject(1, seiteId);
+                version.setTimestamp(2, Timestamp.from(zeit));
+                version.executeUpdate();
+            }
+            var nachVersion = THREADS.submit(() -> kontext.mit(B, repository::bestand)).get();
+            assertThat(nachVersion.dokumente()).isEqualTo(vorherB.dokumente());
+            assertThat(nachVersion.letzteAenderung()).contains(zeit);
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get()).isEqualTo(vorherA);
+
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement log = verbindung.prepareStatement("""
+                         insert into m_vhf_gsk.wissens_log (zeit, aktion, akteur, seiten)
+                         values (?, 'CREATION', ?, array[?]::uuid[])
+                         """)) {
+                log.setTimestamp(1, Timestamp.from(zeit.plusSeconds(1)));
+                log.setString(2, akteur);
+                log.setObject(3, seiteId);
+                log.executeUpdate();
+            }
+            var nachLog = THREADS.submit(() -> kontext.mit(B, repository::bestand)).get();
+            assertThat(nachLog.dokumente()).isEqualTo(vorherB.dokumente());
+            assertThat(nachLog.letzteAenderung()).contains(zeit.plusSeconds(1));
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get()).isEqualTo(vorherA);
+        } finally {
+            try (Connection verbindung = datenbank.getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (var befehl = verbindung.createStatement()) {
+                    befehl.execute("set local session_replication_role = replica");
+                }
+                try (PreparedStatement log = verbindung.prepareStatement(
+                        "delete from m_vhf_gsk.wissens_log where akteur = ?");
+                     PreparedStatement version = verbindung.prepareStatement(
+                             "delete from m_vhf_gsk.wissensseite_version where seite_id = ?");
+                     PreparedStatement seite = verbindung.prepareStatement(
+                             "delete from m_vhf_gsk.wissensseite where id = ?")) {
+                    log.setString(1, akteur);
+                    log.executeUpdate();
+                    version.setObject(1, seiteId);
+                    version.executeUpdate();
+                    seite.setObject(1, seiteId);
+                    seite.executeUpdate();
+                }
+                verbindung.commit();
+            }
+        }
+    }
+
     private List<UUID> alleIds(MandantCode code) throws Exception {
         return THREADS.submit(() -> kontext.mit(code, () -> {
             List<UUID> ids = new ArrayList<>();
