@@ -66,10 +66,21 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
 
 ## Reihenfolge nach Tagen
 
-| Termin | Verantwortlich | Voraussetzung und Reihenfolge |
-| --- | --- | --- |
-| 16.12. | Fabian / Infra / QA | Nach Security-Abnahme 44.7, Überwachung 31.5 und synthetischem Probelauf 29.10 zunächst Sicherung und Restore-Probe 31.4 gemäss [Nachweisen](../abnahme/restore-probe-nachweise.md) vollständig belegen. Erst nach erfolgreichem Wiederanlauf und Abschluss der nötigen Exporte externe Sender pausieren und Schritt 3 ausführen; letzten Upload und Stoppzeitpunkt geschützt festhalten. Fehlender sicherer Systemtest oder Nachweis: No-go. |
-| 17.12. | Fabian / Infra | Vor dem letzten A-Deploy den unten beschriebenen durchgehenden Schreibschutz nachweisen. Danach Stopp erneut prüfen; erst nach mindestens 24 Stunden seit dem letzten tatsächlichen Upload und Ablauf **aller** Sperren Inventar und Freigabe prüfen, Schritte 6–10 ausführen, B-Gate konfigurieren und Sicherung/Überwachung nach Schritten 11–12 belegen. Fehlender Schreibschutz, Sicherungsweg oder Nachweis: No-go. |
+Die Dauer jedes Schritts ist vor dem Fenster von den Zuständigen festzulegen und bei der Durchführung zu messen;
+es liegen hier keine belastbaren Dauern vor. Wartezeiten sind keine Freigabe. Die
+[Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md#zeitlinie-und-rollback-entscheid)
+hält Ist-Dauer, Ergebnis und Rollback-Entscheid je Schritt fest.
+
+| Termin / Schritt | Zuständig | Dauer | Abbruchkriterium | Rückweg / Rollback-Entscheid |
+| --- | --- | --- | --- | --- |
+| 16.12. Probelauf 29.10, Sicherung und [Restore-Probe 31.4](../abnahme/restore-probe-nachweise.md#1612--ablauf-und-schranke), danach Wiederanlauf und Exporte | Fabian / Infra / QA | offen; messen | Gate, isolierter Systemweg, Zweitkopie, Probe, Alarm oder Wiederanlauf fehlt oder ist rot | Kein Wechsel; A nur mit Testdaten. Fabian entscheidet über Korrektur und neuen Termin. |
+| 16.12. Sender pausieren, Schreibstopp und letzten Upload nach Schritt 3 bestätigen | Fabian / Infra | offen; messen | Sender oder Eingang schreibt, Stopp oder Zeitpunkt nicht belegt | Keine Bereinigung; Stopp herstellen und Frist ab letztem Upload neu bestimmen. Rückkehr zu A-Testbetrieb nur nach Fabians Entscheid. |
+| 17.12. Vorprüfung, Inventar und letzter A-Deploy nach Schritten 4–5 | Fabian / Infra / QA | offen; messen | Gate, vollständiges Inventar, CI oder durchgehender Schreibschutz fehlt; neuer Upload | Vor Bereinigung abbrechen; A-Testbetrieb nur nach Fabians Entscheid. Bei neuem Upload Frist neu bestimmen. |
+| 17.12. Frist und Freigabe nach Schritt 6 | Fabian / Infra | mindestens 24 Stunden seit letztem Upload und bis alle Sperren abgelaufen sind; tatsächliche Dauer belegen | Frist, Sperre oder Herkunft unklar; Freigabe fehlt | Keine Löschung; Eingänge geschlossen halten und Wechsel verschieben. |
+| 17.12. Test-Buckets und Eingang bereinigen, B-Volumes vorprüfen, produktiven Bucket bereitstellen, Schritte 7–8 | Fabian / Infra | offen; messen | Teilfehler, aktive Sperre, unvollständiges Inventar oder falsches Ziel | Nach Beginn der Bereinigung keine weiteren Löschungen; A ist nicht unverändert. Fabian entscheidet über synthetischen Neuaufbau oder Fortsetzung nach Klärung. |
+| 17.12. B-Deploy, frischen Bestand und Identitäten prüfen, alte A-Volumes nach Schritt 9 entfernen, Schritte 9–10 | Fabian / Infra | offen; messen | Deploy, Health, Schutz, Anmeldung oder Zielabgleich fehlerhaft | Eingänge geschlossen; Rollback nur nach [Deploy-Verfahren](./deploy-rollback.md). Es stellt weder Daten noch Compose-Konfiguration wieder her; Fabian entscheidet über weiteres Vorgehen. |
+| 17.12. B-Probe vorbereiten; Sicherung, Zweitkopie, Überwachung und Zeitstempel nach Schritten 11–12 belegen | Fabian / Infra | offen; messen | Schutz oder freigegebener Bedienweg fehlt; Nachweis rot oder unvollständig | Eingänge geschlossen; kein blindes Wiederholen. Fabian entscheidet über Korrektur oder Verschiebung. Die B-Probe 31.9 folgt erst nach dem gesonderten Echtbeleg-Go und Probelauf. |
+| 18.12. [Öffentlichen Rauchtest](./rauchtest-go.md) und Go/No-go ohne echte Belege nach Schritt 13 | Fabian / Infra / QA | offen; messen | Fehlender Schutz, Rauchtestfehler oder fehlender Pflichtnachweis | No-go; Eingänge geschlossen halten, Fabian entscheidet über Korrektur und Termin. Kein automatischer Rückbau auf A. |
 
 Alle Befehle gelten ab dem Wurzelverzeichnis des jeweils genannten freigegebenen Checkouts. Werte in `<…>` stammen
 aus freigegebenem Inventar, Betriebsverfahren oder dort genannten Variablen und Secret-Dateien; sie sind vor dem
@@ -84,6 +95,10 @@ freigegebenen Schutz für **alle** Eingänge und schreibenden Worker auch währe
 Ein solcher vollständiger Bedienweg ist hier nicht belegt. Fehlt er, Deploy beziehungsweise Probe nicht starten.
 Nach jedem erlaubten Start den Stopp gemäss Schritt 3 wiederherstellen und nachprüfen; jede neue Schreibaktivität
 oder ein unklarer letzter Upload setzt die Frist für die betroffenen Buckets neu.
+`tools/wechsel/eingang.py` stoppt beziehungsweise startet nur die beiden Compose-Dienste und prüft deren
+Laufstatus. Es setzt keinen dauerhaften Schreibschutz, pausiert keine externen Sender und schützt nicht vor
+einem späteren Neustart. Auch ein lesender Rauchtest braucht eine erreichbare API: Ein freigegebener,
+unabhängig wirksamer Schutz muss bei jedem dafür nötigen Start bereits bestehen.
 
 ## Vorprüfung – vor dem Wartungsfenster
 
@@ -278,8 +293,9 @@ Der Workflow-Erfolg belegt keine getrennten Netz- oder Sicherungsnachweise.
    Eingangsdaten werden ausserhalb des Werkzeugs nach Inventar geprüft und nur über den freigegebenen Bedienweg
    geleert; das gemeinsame Eingangs-Volume bleibt bestehen. `volumen pruefen` und `alte-entfernen` auf der lokalen
    Konsole des freigegebenen Zielrechners, mit lokalem Docker-Socket und der dort freigegebenen Compose-Kopie,
-   nicht auf dem Operator-Arbeitsplatz oder über SSH/TCP ausführen. Nach erfolgreichem B-Deploy, wenn die B-Volumes
-   existieren und die A-Volumes an keinem Container mehr hängen, den Trockenlauf ausführen:
+   nicht auf dem Operator-Arbeitsplatz oder über SSH/TCP ausführen. **Nach Schritt 9**, nach erfolgreichem
+   B-Deploy, wenn die B-Volumes existieren und die A-Volumes an keinem Container mehr hängen, den Trockenlauf
+   ausführen:
 
    ```sh
    python3 -m tools.wechsel.volumen alte-entfernen \
@@ -295,6 +311,8 @@ Der Workflow-Erfolg belegt keine getrennten Netz- oder Sicherungsnachweise.
      --projekt archiv --rechner-bestaetigen <vorab-bestaetigter-rechnername> --loeschen
    ```
 
+   Dieser Teil von Schritt 7 folgt zeitlich auf Schritt 9; der frische B-Start setzt die Entfernung der alten
+   A-Volumes nicht voraus. Die Bereinigung ist erst nach deren bestätigter Entfernung vollständig.
    Erfolg: `Drei A-Volumes entfernt oder bereits entfernt`; bei Fehler keine weiteren Löschungen, Ziel,
    Labels und Containerbindungen erneut prüfen. Das Werkzeug entfernt nur die drei unbenutzten
    A-Volumes, deren Projekt- und Alias-Labels stimmen; es entfernt keine Container, Secrets, das gemeinsame
@@ -311,7 +329,7 @@ Der Workflow-Erfolg belegt keine getrennten Netz- oder Sicherungsnachweise.
    drei B-Volumes neu und fehlend, danach sind Datenbank und Arbeitsbereiche frisch. Das Scan-Eingangs-Volume ist
    dasselbe wie in Stufe A und muss separat leer geprüft werden.
    **Abbruch:** S3 verweigert Löschen, Auflistung ist unvollständig, Sperre aktiv, ein Ziel nicht eindeutig
-   identifiziert oder eine nichtsynthetische Datei gefunden wird. Nicht umgehen, nicht verkürzen und nicht mit
+   identifiziert oder eine weder synthetische noch anonymisierte Datei gefunden wird. Nicht umgehen, nicht verkürzen und nicht mit
    einem Bypass fortfahren.
 
 8. **Fabian / Infra – produktive Ablage bereitstellen.** Nur den im freigegebenen Verfahren bestimmten Bucket
@@ -386,8 +404,11 @@ Der Workflow-Erfolg belegt keine getrennten Netz- oder Sicherungsnachweise.
     Exit `0` bedeutet angelegt, `1` fachlicher Fehler, `2` falscher Aufruf, `3` technischer Fehler; bei Fehler
     abbrechen und Ursache sowie bestehenden Bestand prüfen, nicht blind wiederholen. Danach Migration und Readiness
     gemäss freigegebenem Betriebsweg prüfen, ohne den durchgehenden Schreibschutz aufzuheben.
-    Anmeldungen, Mandantenzuordnung und Rollen prüfen; keine Testkonten oder Testschlüssel übernehmen. Netz- und
-    Portprüfung nach 16.28 sowie Geheimniszuordnung nach 16.29 dokumentieren.
+    Anmeldungen, Mandantenzuordnung und Rollen prüfen; keine Testkonten oder Testschlüssel übernehmen. Für
+    Prüfungen, die eine laufende API benötigen, diese nur über einen freigegebenen Bedienweg und mit bereits
+    nachgewiesenem unabhängig wirksamem Schreibschutz starten; externe Sender bleiben pausiert. Ohne diesen
+    Bedienweg abbrechen. Danach den Stopp nach Schritt 3 wiederherstellen und prüfen. Netz- und Portprüfung nach
+    16.28 sowie Geheimniszuordnung nach 16.29 dokumentieren.
 
     Mit den lesenden PostgreSQL-Services und dem freigegebenen produktiven Sollbestand aus Schritt 5 abgleichen:
 
@@ -464,9 +485,15 @@ Der Workflow-Erfolg belegt keine getrennten Netz- oder Sicherungsnachweise.
     mit lokalem Docker-Socket ausführen:
 
     Vor dem Go/No-go am 18.12. den öffentlichen, lesenden
-    [Rauchtest für den Go-live](./rauchtest-go.md) ausführen. Ein Fehler ist ein No-go, bis die Abweichung über
-    den freigegebenen Betriebsweg geklärt ist. Ein erfolgreicher Lauf ersetzt keinen der oben genannten
-    Betriebsnachweise und ist keine Freigabe für echte Belege.
+    [Rauchtest für den Go-live](./rauchtest-go.md#rauchtest-für-den-go-live) nach dessen Aufruf ausführen.
+    Er benötigt die laufende API und den Checkout des tatsächlich deployten Stands. Bei gestoppter API ist ein
+    Erfolg nicht zu erwarten. Vor einem für den Test nötigen Start müssen der unabhängig wirksame Schreibschutz
+    für alle Eingänge und schreibenden Worker sowie der Startweg freigegeben und nachgewiesen sein; andernfalls
+    No-go. Externe Sender bleiben pausiert. Nach dem Test Stopp nach Schritt 3 wiederherstellen und prüfen.
+    Ein Fehler ist ein No-go, bis die Abweichung über den freigegebenen Betriebsweg geklärt ist. Ein erfolgreicher
+    Lauf ersetzt keinen der oben genannten Betriebsnachweise und ist keine Freigabe für echte Belege.
+    `tools/traefik_rauchtest.py` prüft Router mit lokalen Attrappen; er ist kein öffentlicher Go-Rauchtest und
+    ersetzt keinen Betriebsnachweis.
 
     ```sh
     python3 -m tools.wechsel.eingang starten \
