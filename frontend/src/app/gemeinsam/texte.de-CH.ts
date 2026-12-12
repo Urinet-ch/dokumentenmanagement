@@ -820,7 +820,7 @@ export const TEXTE = {
     fortschrittSpeicherFehler: 'Der Upload-Fortschritt konnte nicht für einen Neuladevorgang gespeichert werden.',
     fortschrittErneutAbfragen: 'Status erneut abfragen',
     fortschrittSchliessen: 'Schliessen',
-    fortschrittEntfernen: (datei: string) => `«${datei}» aus dem Upload-Fortschritt entfernen`,
+    fortschrittEntfernen: (datei: string) => `Schliessen: «${datei}» aus dem Upload-Fortschritt entfernen`,
     ergebnisse: 'Ergebnis je Datei',
     angenommen: 'Angenommen, wird verarbeitet',
     bereitsVorhanden: 'bereits vorhanden',
