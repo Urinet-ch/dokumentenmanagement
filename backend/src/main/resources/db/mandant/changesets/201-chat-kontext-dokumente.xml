@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="201-chat-kontext-dokumente" author="copilot">
+        <addColumn tableName="chat_nachricht">
+            <column name="kontext_dokumente" type="jsonb"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="chat_nachricht" columnName="kontext_dokumente"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

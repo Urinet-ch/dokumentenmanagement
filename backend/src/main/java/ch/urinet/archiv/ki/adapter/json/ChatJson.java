@@ -66,6 +66,18 @@ public final class ChatJson {
         return text(quellenWerte(quellen));
     }
 
+    public static String dokumentIds(List<UUID> ids) {
+        return text(ids.stream().map(UUID::toString).toList());
+    }
+
+    public static List<UUID> dokumentIdsLesen(String json) {
+        List<UUID> ids = new ArrayList<>();
+        for (JsonNode wert : baum(json)) {
+            ids.add(UUID.fromString(wert.asText()));
+        }
+        return List.copyOf(ids);
+    }
+
     public static List<Map<String, Object>> quellenWerte(List<Quelle> quellen) {
         List<Map<String, Object>> werte = new ArrayList<>();
         for (Quelle quelle : quellen) {

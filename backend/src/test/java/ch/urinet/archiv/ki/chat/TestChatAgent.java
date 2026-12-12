@@ -44,6 +44,7 @@ public class TestChatAgent implements ChatAgentPort {
         /** Der echte Adapter (Aufgabe 7.2) gegen das simulierte Sprachmodell (WireMock), die Werkzeuge laufen echt. */
         ECHT,
         FOLGE,
+        KONTEXT,
         /** Text, dann Warten, bis der Client den ersten Text gemeldet hat, dann weiterer Text und Ende. */
         ERSTER_TEXT_WARTET,
         /** Text, dann Warten auf die Freigabe durch die Schritte, dann Ende. */
@@ -103,6 +104,11 @@ public class TestChatAgent implements ChatAgentPort {
                 case NICHT_VERFUEGBAR -> ausgabe.accept(new ChatEreignis.Ausfall("ChatNichtVerfuegbar"));
                 case ECHT -> echt.beantworten(anfrage, ausgabe, abbruch);
                 case FOLGE -> folge.forEach(ausgabe);
+                case KONTEXT -> {
+                    boolean alpha = anfrage.verlauf().stream().anyMatch(e -> e.inhalt().contains("Alpha"));
+                    ausgabe.accept(new ChatEreignis.Text(alpha ? "Folge Alpha" : "Unabhängig"));
+                    ausgabe.accept(new ChatEreignis.Ende(1, 1));
+                }
                 case ERSTER_TEXT_WARTET -> {
                     ausgabe.accept(new ChatEreignis.Text(text));
                     vorEnde = ersterText.await(WARTEN.toMillis(), TimeUnit.MILLISECONDS);

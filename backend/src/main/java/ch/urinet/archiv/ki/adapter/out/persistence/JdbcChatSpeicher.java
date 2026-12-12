@@ -181,12 +181,14 @@ public class JdbcChatSpeicher implements ChatSpeicher {
                           '$[*] ? (@.name starts with "wissen_")'), false)
                 ))
                 """.formatted(s);
-        List<ChatNachricht> neueste = abfragen("select n.id, n.rolle, n.inhalt, n.quellen::text, n.status, n.zeit "
+        List<ChatNachricht> neueste = abfragen("select n.id, n.rolle, n.inhalt, n.quellen::text, n.status, n.zeit, "
+                        + "n.kontext_dokumente::text "
                         + "from " + s + ".chat_nachricht n where n.gespraech_id = ? and n.inhalt <> '' "
                         + wissenFilter + "order by n.id desc limit ?",
                 z -> new ChatNachricht(z.getLong(1), ChatRolle.valueOf(z.getString(2)), z.getString(3),
                         ChatJson.quellenLesen(z.getString(4)), Optional.ofNullable(z.getString(5))
-                        .map(ChatStatus::valueOf), z.getTimestamp(6).toInstant(), false),
+                        .map(ChatStatus::valueOf), z.getTimestamp(6).toInstant(), false,
+                        Optional.ofNullable(z.getString(7)).map(ChatJson::dokumentIdsLesen)),
                 gespraech, anzahl);
         List<ChatNachricht> verlauf = new ArrayList<>(neueste);
         Collections.reverse(verlauf);
@@ -231,14 +233,14 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     private long antwortEinfuegen(String s, UUID gespraech, ChatAntwort antwort, Instant zeit) {
         long id = abfragen("insert into " + s + ".chat_nachricht (gespraech_id, rolle, inhalt, werkzeuge, quellen, tokens_ein, "
                         + "tokens_aus, status, zeit, kontext_vollstaendig, zeit_bis_erster_text_ms, modellkennung, "
-                        + "systemprompt_version) "
-                        + "values (?, 'ASSISTENT', ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?) returning id",
+                        + "systemprompt_version, kontext_dokumente) "
+                        + "values (?, 'ASSISTENT', ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) returning id",
                 z -> z.getLong(1),
                 gespraech, antwort.inhalt(), ChatJson.werkzeuge(antwort.werkzeuge()), ChatJson.quellen(antwort.quellen()),
                 antwort.tokens().map(t -> (Object) t.tokensEin()).orElse(Leer.INT),
                 antwort.tokens().map(t -> (Object) t.tokensAus()).orElse(Leer.INT), antwort.status().name(),
                 Timestamp.from(zeit), antwort.kontextVollstaendig(), antwort.zeitBisErstemTextMs(),
-                antwort.modellkennung(), antwort.systempromptVersion()).getFirst();
+                antwort.modellkennung(), antwort.systempromptVersion(), ChatJson.dokumentIds(antwort.kontextDokumente())).getFirst();
         geaendert(s, gespraech, zeit);
         return id;
     }
@@ -265,14 +267,14 @@ public class JdbcChatSpeicher implements ChatSpeicher {
                 id, benutzer).stream().findFirst();
         return kopf.map(k -> {
             record Zeile(long id, ChatRolle rolle, String inhalt, String quellen, String status, Instant zeit,
-                         boolean nachweis, String werkzeuge, boolean verlauf) { }
+                         boolean nachweis, String werkzeuge, boolean verlauf, String kontextDokumente) { }
             List<Zeile> zeilen = abfragen("select n.id, n.rolle, n.inhalt, n.quellen::text, n.status, n.zeit, "
-                            + "n.kontext_vollstaendig, n.werkzeuge::text, g.verlauf_vollstaendig from " + s
+                            + "n.kontext_vollstaendig, n.werkzeuge::text, g.verlauf_vollstaendig, n.kontext_dokumente::text from " + s
                             + ".chat_nachricht n join " + s + ".chat_gespraech g on g.id = n.gespraech_id "
                             + "where n.gespraech_id = ? and g.benutzer = ? order by n.id",
                     z -> new Zeile(z.getLong(1), ChatRolle.valueOf(z.getString(2)), z.getString(3), z.getString(4),
                             z.getString(5), z.getTimestamp(6).toInstant(), z.getBoolean(7), z.getString(8),
-                            z.getBoolean(9)), id, benutzer);
+                            z.getBoolean(9), z.getString(10)), id, benutzer);
             List<ChatNachricht> nachrichten = new ArrayList<>();
             boolean erlaubt = true;
             for (Zeile z : zeilen) {
@@ -286,7 +288,8 @@ public class JdbcChatSpeicher implements ChatSpeicher {
                 }
                 nachrichten.add(new ChatNachricht(z.id(), z.rolle(), z.inhalt(), ChatJson.quellenLesen(z.quellen()),
                         Optional.ofNullable(z.status()).map(ChatStatus::valueOf), z.zeit(),
-                        erlaubt && z.rolle() == ChatRolle.ASSISTENT && "OK".equals(z.status())));
+                        erlaubt && z.rolle() == ChatRolle.ASSISTENT && "OK".equals(z.status()),
+                        Optional.ofNullable(z.kontextDokumente()).map(ChatJson::dokumentIdsLesen)));
             }
             return new Gespraech(k, nachrichten);
         });

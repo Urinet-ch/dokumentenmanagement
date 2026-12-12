@@ -56,11 +56,12 @@ public class ChatVerlauf {
     }
 
     public record ModellVerlauf(List<VerlaufEintrag> verlauf, List<UUID> geseheneDokumente,
-                               List<UUID> nummerierteTreffer) {
+                               List<UUID> nummerierteTreffer, List<UUID> kontextDokumente) {
         public ModellVerlauf {
             verlauf = List.copyOf(verlauf);
             geseheneDokumente = List.copyOf(geseheneDokumente);
             nummerierteTreffer = List.copyOf(nummerierteTreffer);
+            kontextDokumente = List.copyOf(kontextDokumente);
         }
     }
 
@@ -99,10 +100,21 @@ public class ChatVerlauf {
         Map<Long, Set<UUID>> werkzeugIds = werkzeugIdsNachricht(werkzeugDokumente);
         Set<Long> unvollstaendigeNachrichten = unvollstaendigeNachrichten(werkzeugDokumente);
 
-        List<VerlaufEintrag> verlauf = VerlaufEintrag.normalisieren(nachrichten.stream()
-                .map(n -> new VerlaufEintrag(n.rolle(),
-                        antwortAusblenden(n, sichtbareDokumente, werkzeugIds, unvollstaendigeNachrichten).inhalt()))
-                .toList());
+        List<ChatNachricht> sichtbareNachrichten = nachrichten.stream()
+                .map(n -> antwortAusblenden(n, sichtbareDokumente, werkzeugIds, unvollstaendigeNachrichten)).toList();
+        List<VerlaufEintrag> verlauf = VerlaufEintrag.normalisieren(sichtbareNachrichten.stream()
+                .map(n -> new VerlaufEintrag(n.rolle(), n.inhalt())).toList());
+        Set<UUID> kontextDokumente = new LinkedHashSet<>();
+        boolean begonnen = false;
+        for (ChatNachricht n : sichtbareNachrichten) {
+            if (n.rolle() == ChatRolle.BENUTZER) {
+                begonnen = true;
+            } else if (begonnen && !ANTWORT_AUSGEBLENDET.equals(n.inhalt())) {
+                n.quellen().forEach(q -> kontextDokumente.addAll(dokumentIds(q)));
+                kontextDokumente.addAll(werkzeugIds.getOrDefault(n.id(), Set.of()));
+                n.kontextDokumente().ifPresent(kontextDokumente::addAll);
+            }
+        }
         List<ChatWerkzeugDokument> sichtbareWerkzeugDokumente = werkzeugDokumente.stream()
                 .filter(w -> w.dokumentId() != null && sichtbareDokumente.contains(w.dokumentId())).toList();
         List<UUID> geseheneDokumente = sichtbareWerkzeugDokumente.stream()
@@ -110,7 +122,7 @@ public class ChatVerlauf {
         List<UUID> nummerierteTreffer = sichtbareWerkzeugDokumente.stream()
                 .filter(w -> WerkzeugAuswahl.DOKUMENTE_SUCHEN.equals(w.werkzeug()))
                 .map(ChatWerkzeugDokument::dokumentId).distinct().toList();
-        return new ModellVerlauf(verlauf, geseheneDokumente, nummerierteTreffer);
+        return new ModellVerlauf(verlauf, geseheneDokumente, nummerierteTreffer, List.copyOf(kontextDokumente));
     }
 
     private static ChatNachricht antwortAusblenden(ChatNachricht nachricht, Set<UUID> sichtbareDokumente,
@@ -121,8 +133,11 @@ public class ChatVerlauf {
         boolean werkzeugquelleUnsichtbar = werkzeugIds.getOrDefault(nachricht.id(), Set.of()).stream()
                 .anyMatch(id -> !sichtbareDokumente.contains(id));
         boolean unvollstaendig = unvollstaendigeNachrichten.contains(nachricht.id());
+        boolean kontextUnsichtbar = nachricht.kontextDokumente().isEmpty()
+                || nachricht.kontextDokumente().orElseThrow().stream()
+                .anyMatch(id -> !sichtbareDokumente.contains(id));
         if (nachricht.rolle() != ChatRolle.ASSISTENT
-                || (!quelleUnsichtbar && !werkzeugquelleUnsichtbar && !unvollstaendig)) {
+                || (!quelleUnsichtbar && !werkzeugquelleUnsichtbar && !unvollstaendig && !kontextUnsichtbar)) {
             return nachricht;
         }
         return new ChatNachricht(nachricht.id(), nachricht.rolle(), ANTWORT_AUSGEBLENDET,
@@ -144,6 +159,7 @@ public class ChatVerlauf {
     private static Set<UUID> dokumentIds(Collection<ChatNachricht> nachrichten) {
         Set<UUID> ids = new LinkedHashSet<>();
         nachrichten.stream().flatMap(n -> n.quellen().stream()).forEach(q -> ids.addAll(dokumentIds(q)));
+        nachrichten.forEach(n -> n.kontextDokumente().ifPresent(ids::addAll));
         return Set.copyOf(ids);
     }
 
