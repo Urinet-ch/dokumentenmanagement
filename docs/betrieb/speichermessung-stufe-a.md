@@ -8,15 +8,21 @@ Die Werkzeuge starten, stoppen oder verändern keine Archiv-Dienste.
 
 ## Budget und Abbruch
 
-Für die Messung nach Aufgabe 31.3 gilt das Budget aus Req 16.30: Summe der
-`mem_limit` höchstens 2400 MiB und der `cpus` höchstens 1.7, einschliesslich
-`sftp` und Werkzeug-Dienst (Entscheid Fabian 11.12.2026; zuvor 1.6 CPU nach E11 vom 28.11.2026); der API-Dienst
-erhält 1024 MiB. Die ältere Messung aus Aufgabe 1.10 und die unten genannten Skripte behandeln nur `api`,
-`kc` und `db`; sie prüfen weder `sftp`, `werkzeuge` noch das neue Gesamtbudget. Ihr ausgegebenes
-«Abbruchkriterium» ist kein Abnahmenachweis für Aufgabe 31.3. Für diese Aufgabe müssen Limits und
-Spitzenverbrauch aller Archiv-Dienste betrachtet und die gleichzeitigen Phasen gegen 2400 MiB / 1.7 CPU geprüft
-werden. Der kurzlebige Migrationsdienst und sein geordneter Start sind einzubeziehen; fehlt ein Dienst oder gibt
-es für einen Dienst nicht genau einen Container, ist die Prüfung unvollständig und kein Nachweis.
+Für die Messung nach Aufgabe 31.3 gilt das Budget aus Req 16.30: gleichzeitige Summe der
+`mem_limit` höchstens 3040 MiB und der `cpus` höchstens 1.7, einschliesslich
+`sftp` und Werkzeug-Dienst (Entscheid Fabian 12.12.2026; zuvor 2400 MiB / 1.7 CPU). Der API-Dienst erhält 1024 MiB. Die ältere
+Messung aus Aufgabe 1.10 und die unten genannten Skripte behandeln nur `api`,
+`kc` und `db`; sie prüfen weder `sftp`, `werkzeuge` noch das neue Gesamtbudget. Insbesondere
+ist ihr ausgegebenes «Abbruchkriterium» kein Abnahmenachweis für Aufgabe 31.3.
+Für diese Aufgabe müssen Limits und Spitzenverbrauch aller Archiv-Dienste
+betrachtet und die gleichzeitigen Phasen gegen 3040 MiB / 1.7 CPU geprüft werden.
+Der Entscheid Fabian vom 12.12.2026 hebt das Werkzeuglimit auf 1024 MiB; damit
+liegt die aktuelle Compose-Spitze bei 3040 MiB und entspricht dem Budget
+(Entscheid Fabian 12.12.2026). Der Deploy-Workflow prüft noch 2400 MiB; vor
+Deploy muss der Patch `docs/betrieb/speicherbudget-deploy-workflow.diff`
+übernommen werden.
+Der kurzlebige Migrationsdienst und sein geordneter Start sind einzubeziehen;
+fehlt ein Dienst oder gibt es für einen Dienst nicht genau einen Container, ist die Prüfung unvollständig und kein Nachweis.
 
 Bei Überschreitung oder einem speicherbedingten Abbruch auf dem Host die Last
 nicht fortsetzen. Health und Speicherabbrüche anderer Apps während und nach

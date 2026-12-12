@@ -44,7 +44,7 @@ def foto_bytes() -> bytes:
     return puffer.getvalue()
 
 
-def erzeugen(zielordner: Path) -> tuple[Path, Path]:
+def erzeugen(zielordner: Path, *, seiten: int = 20, jpeg_qualitaet: int = 92) -> tuple[Path, Path]:
     repo = Path(__file__).resolve().parents[2]
     zielordner = zielordner.resolve()
     if zielordner.is_relative_to(repo):
@@ -52,10 +52,11 @@ def erzeugen(zielordner: Path) -> tuple[Path, Path]:
 
     zielordner.mkdir(parents=True, mode=0o700, exist_ok=False)
     os.chmod(zielordner, 0o700)
-    scan = zielordner / SCAN_NAME
+    scan = zielordner / (SCAN_NAME if seiten == 20 and jpeg_qualitaet == 92
+                         else f"scan-{seiten}-seiten.pdf")
     foto = zielordner / FOTO_NAME
     try:
-        scan_erzeugen.erzeugen(scan, vorfallsgroesse=True)
+        scan_erzeugen.erzeugen(scan, vorfallsgroesse=True, seiten=seiten, jpeg_qualitaet=jpeg_qualitaet)
         with foto.open("xb") as datei:
             datei.write(foto_bytes())
         os.chmod(scan, 0o600)
@@ -71,9 +72,11 @@ def erzeugen(zielordner: Path) -> tuple[Path, Path]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("zielordner", type=Path, help="neuer Ausgabepfad ausserhalb des Repositories")
+    parser.add_argument("--seiten", type=int, default=20)
+    parser.add_argument("--jpeg-qualitaet", type=int, default=92)
     args = parser.parse_args()
     try:
-        scan, foto = erzeugen(args.zielordner)
+        scan, foto = erzeugen(args.zielordner, seiten=args.seiten, jpeg_qualitaet=args.jpeg_qualitaet)
     except (OSError, ValueError) as fehler:
         print(f"Abbruch: {fehler}", file=sys.stderr)
         return 1

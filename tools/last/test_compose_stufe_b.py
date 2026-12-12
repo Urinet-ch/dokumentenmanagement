@@ -31,7 +31,7 @@ class ComposeTest(unittest.TestCase):
             self.assertEqual(int(dienste["api"]["mem_limit"]), 1024 * 1024**2)
             self.assertEqual(int(dienste["kc"]["mem_limit"]), 640 * 1024**2)
             self.assertLessEqual(sum(int(s["mem_limit"]) for s in dienste.values()) + 96 * 1024**2,
-                                 2400 * 1024**2)
+                                 3040 * 1024**2)
             cpus = sum(Decimal(str(s["cpus"])) for s in dienste.values())
             self.assertLessEqual(cpus + Decimal("0.1"), Decimal("1.7"))
             self.assertTrue(config["networks"]["intern"]["internal"])
