@@ -13,10 +13,16 @@ if [[ -n "$empfaenger" && ! "$empfaenger" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.
   echo "::error::Variable ARCHIV_ALARM_EMPFAENGER_URINET ist keine einzelne E-Mail-Adresse; kein Deploy."
   exit 1
 fi
+sicherung_aktiv="${ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV:-false}"
+if [[ "$sicherung_aktiv" != "true" && "$sicherung_aktiv" != "false" ]]; then
+  echo "::error::Variable ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV muss true oder false sein; kein Deploy."
+  exit 1
+fi
 # ARCHIV_BASIS_URL braucht start.sh von Keycloak (Realm-Import: Redirect-URIs); ohne den Wert startet Keycloak nicht.
 host="${HOST_ARCHIV:-}"
 if [[ ! "$host" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$ ]]; then
   echo "::error::Variable HOST_ARCHIV fehlt oder ist kein Hostname; kein Deploy."
   exit 1
 fi
-printf 'ARCHIV_ALARM_EMPFAENGER_URINET=%s\nARCHIV_BASIS_URL=https://%s\n' "$empfaenger" "$host" > "$ziel"
+printf 'ARCHIV_ALARM_EMPFAENGER_URINET=%s\nARCHIV_BASIS_URL=https://%s\nARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV=%s\n' \
+  "$empfaenger" "$host" "$sicherung_aktiv" > "$ziel"
