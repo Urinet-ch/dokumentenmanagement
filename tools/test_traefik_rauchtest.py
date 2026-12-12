@@ -69,6 +69,21 @@ class TraefikRauchtestTest(unittest.TestCase):
         )
         self.assertIn("archiv-api", config["http"]["routers"])
 
+    def test_leitet_inflight_quelladresse_ab(self):
+        compose = compose_vorlage()
+        labels = compose["services"]["api"]["labels"]
+        labels["traefik.http.routers.archiv-api.middlewares"] += ",archiv-api-gleichzeitig"
+        prefix = "traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq."
+        labels[prefix + "amount"] = "24"
+        labels[prefix + "sourcecriterion.ipstrategy.depth"] = "0"
+        config = rauchtest.derive_file_configuration(
+            compose, {"archiv": "http://rauchtest-api:8080"}
+        )
+        self.assertEqual(
+            {"amount": 24, "sourceCriterion": {"ipStrategy": {"depth": 0}}},
+            config["http"]["middlewares"]["archiv-api-gleichzeitig"]["inFlightReq"],
+        )
+
     def test_middleware_von_anderem_compose_dienst_wird_abgewiesen(self):
         compose = compose_vorlage()
         api_labels = compose["services"]["api"]["labels"]
