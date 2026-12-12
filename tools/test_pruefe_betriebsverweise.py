@@ -5,10 +5,14 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.pruefe_betriebsverweise import main, pruefe_verweise
+from tools.pruefe_betriebsverweise import DOKUMENTE, main, pruefe_verweise
 
 
 class BetriebsverweiseTest(unittest.TestCase):
+    def test_betriebspruefung_und_staging_baseline_sind_erfasst(self):
+        self.assertIn("docs/sicherheit/pruefliste-betrieb.md", DOKUMENTE)
+        self.assertIn("docs/betrieb/zap-baseline-staging.md", DOKUMENTE)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
