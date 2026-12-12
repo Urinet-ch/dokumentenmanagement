@@ -16,6 +16,10 @@ Messung aus Aufgabe 1.10 und die unten genannten Skripte behandeln nur `api`,
 ist ihr ausgegebenes «Abbruchkriterium» kein Abnahmenachweis für Aufgabe 31.3.
 Für diese Aufgabe müssen Limits und Spitzenverbrauch aller Archiv-Dienste
 betrachtet und die gleichzeitigen Phasen gegen 2400 MiB / 1.7 CPU geprüft werden.
+Der Entscheid Fabian vom 12.12.2026 hebt das Werkzeuglimit auf 1024 MiB; damit
+liegt die aktuelle Compose-Spitze bei 3040 MiB und 640 MiB über dem Budget.
+Die Deploy-Prüfung bleibt beim Budget von 2400 MiB. Vor einer VPS-Messung mit
+diesen Limits ist eine dokumentierte Gegenrechnung und Freigabe von Fabian nötig.
 Der kurzlebige Migrationsdienst und sein geordneter Start sind einzubeziehen;
 fehlt ein Dienst in der Prüfung, ist sie unvollständig und kein Nachweis.
 

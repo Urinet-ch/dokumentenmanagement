@@ -47,27 +47,29 @@ class SpeicherbudgetTest(unittest.TestCase):
         self.assertEqual(1, ergebnis.returncode)
         self.assertIn("Zielhosts", ergebnis.stdout)
 
-    def test_stufe_a_und_b_werkzeugdienst_budget_und_gegenprobe(self):
+    def test_werkzeugdienst_1g_ueberschreitet_budget_bis_zur_gegenrechnung(self):
         dienste = {
             "api": {
                 "mem_limit": 1024 * 1024 * 1024, "cpus": 0.2,
                 "depends_on": {"migration": {"condition": "service_completed_successfully"}},
             },
             "migration": {"mem_limit": 1024 * 1024 * 1024, "cpus": 0.2},
-            "werkzeuge": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.5},
+            "werkzeuge": {"mem_limit": 1024 * 1024 * 1024, "cpus": 0.5},
             "db": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.3},
             "kc": {"mem_limit": 640 * 1024 * 1024, "cpus": 0.6},
             "sftp": {"mem_limit": 96 * 1024 * 1024, "cpus": 0.1},
         }
         ergebnis = self.pruefen(dienste, budget_mib=2400, budget_cpus=1.7)
-        self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
-        self.assertIn("2400 MiB (Budget 2400), 1.7 CPU (Budget 1.7)", ergebnis.stdout)
+        self.assertEqual(1, ergebnis.returncode, ergebnis.stdout)
+        self.assertIn("Deklarierte Summe (nicht gleichzeitig): 4064 MiB, 1.9 CPU", ergebnis.stdout)
+        self.assertIn("3040 MiB (Budget 2400), 1.7 CPU (Budget 1.7)", ergebnis.stdout)
+        self.assertEqual(0, self.pruefen(dienste, budget_mib=3040, budget_cpus=1.7).returncode)
         self.assertEqual(1, self.pruefen(dienste, budget_mib=2400, budget_cpus=1.6).returncode)
         dienste["werkzeuge"]["cpus"] = 0.51
         self.assertEqual(1, self.pruefen(dienste, budget_mib=2400, budget_cpus=1.7).returncode)
         dienste["werkzeuge"]["cpus"] = 0.5
         dienste["werkzeuge"]["mem_limit"] += 1024 * 1024
-        self.assertEqual(1, self.pruefen(dienste, budget_mib=2400, budget_cpus=1.7).returncode)
+        self.assertEqual(1, self.pruefen(dienste, budget_mib=3040, budget_cpus=1.7).returncode)
 
     def test_sftp_e11_limits_liegen_im_budget(self):
         ergebnis = subprocess.run(

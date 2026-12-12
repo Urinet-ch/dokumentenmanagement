@@ -55,8 +55,18 @@ inclusion: always
 **Stufen A und B:** Das Gesamtbudget beträgt einschliesslich `sftp` und Werkzeug-Dienst
 2400 MiB / 1.7 CPU (Entscheide Fabian 10. und 11.12.2026; zuvor 2144 MiB / 1.6 CPU).
 API und Migration erhalten je 1024 MiB / 0.2 CPU und laufen nacheinander; Keycloak erhält
-640 MiB, der getrennte Werkzeug-Dienst 384 MiB / 0.5 CPU.
-Der Deploy-Workflow prüft diese Grenzen.
+640 MiB, der getrennte Werkzeug-Dienst seit Entscheid Fabian vom 12.12.2026 1024 MiB / 0.5 CPU.
+Die Compose-Datei deklariert damit 4064 MiB; gleichzeitig laufen höchstens 3040 MiB, weil
+Migration und API nacheinander laufen. Die Spitze liegt 640 MiB über dem geltenden Budget.
+Der Deploy-Workflow prüft weiterhin 2400 MiB und blockiert bis zur entschiedenen Gegenrechnung.
+
+Für eine mögliche Gegenrechnung zeigen die Messungen vom 11.12.2026 585 MiB API,
+347 MiB Keycloak, 129 MiB DB, 60 MiB SFTP und 196 MiB Werkzeugdienst. Diese Einzelspitzen
+waren nicht gleichzeitig und enthalten keinen 35-MP-Lauf. Keycloak von 640m auf 512m
+würde 128 MiB freigeben, liesse aber nur 165 MiB über der gemessenen Spitze statt der
+bisher angestrebten rund 200 MiB. Damit sind die übrigen 512 MiB nicht belegt; keine
+Limitreduktion ist freigegeben. Vor Deploy braucht es eine 35-MP-Gesamtmessung, weitere
+belegte Reserve oder eine ausdrücklich geänderte Budgetentscheidung.
 
 Dieser Abschnitt gilt auch ohne Zugriff auf andere Repos, Wikis oder Skills. Was hier fehlt, wird nachgefragt, nicht geraten.
 - **Server in zwei Stufen (P1, geändert 08.11.2026):** Object Storage in beiden Stufen unverändert in einem eigenen Infomaniak-Public-Cloud-Projekt.

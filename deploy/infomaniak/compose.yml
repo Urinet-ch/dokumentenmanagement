@@ -6,7 +6,9 @@
 # nutzt das API-Limit; der Betriebsweg muss den bisherigen API-Container vor der Migration anhalten, danach warten neue
 # API/Worker auf den erfolgreichen Abschluss.
 # Speicherbudget Stufe A: höchstens 2400 MiB und 1.7 CPU (Entscheid Fabian 11.12.2026: Reserve für die API; zuvor 2144 MiB).
-# API und Migration 1024m / 0.2 CPU, Werkzeugdienst 384m / 0.5 CPU, db 256m / 0.3 CPU,
+# Deklarierte Summe inkl. Migration: 4064 MiB; gleichzeitige Spitze: 3040 MiB / 1.7 CPU, 640 MiB über Budget.
+# Deploy bleibt bis zur Gegenrechnung gesperrt.
+# API und Migration 1024m / 0.2 CPU, Werkzeugdienst 1024m / 0.5 CPU, db 256m / 0.3 CPU,
 # kc 640m / 0.6 CPU, sftp 96m / 0.1 CPU; API und Migration laufen nicht gleichzeitig.
 # Geändert 11.12.2026 (Messung 31.3: API unter OCR-Last bei 640m wegen Speichermangel beendet): API 640m auf 768m,
 # kc 768m auf 640m (gemessene Spitze 347 MiB); Summe unverändert.
@@ -94,7 +96,8 @@ services:
         target: /srv/eingang
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    # Stufe-A-Budget: API 1024m / 0.2 CPU und Werkzeugdienst 384m / 0.5 CPU.
+    # Stufe-A-Limits: API 1024m / 0.2 CPU und Werkzeugdienst 1024m / 0.5 CPU; zusammen mit den anderen Diensten
+    # 3040 MiB / 1.7 CPU gleichzeitig und damit bis zur Gegenrechnung 640 MiB über dem geltenden Speicherbudget.
     # Die JVM-Höchstwerte für Heap, Metaspace und Codecache liegen bei zusammen 608 MiB.
     mem_limit: 1024m
     cpus: 0.2
@@ -446,7 +449,7 @@ services:
         target: /work
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    mem_limit: 384m
+    mem_limit: 1024m
     cpus: 0.5
     pids_limit: 64
     init: true

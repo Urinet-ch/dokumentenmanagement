@@ -111,17 +111,22 @@ Worker; der OCR-Werkzeugprozess läuft separat in `werkzeuge`.
 | Dienst | Speicherlimit | CPU-Limit |
 |---|---:|---:|
 | `api` (API und Worker) | 1024 MiB | 0.2 |
-| `werkzeuge` | 384 MiB | 0.5 |
+| `werkzeuge` | 1024 MiB | 0.5 |
 | `db` | 256 MiB | 0.3 |
 | `kc` | 640 MiB | 0.6 |
 | `sftp` | 96 MiB | 0.1 |
-| **Gleichzeitig laufende Dienste gesamt** | **2400 MiB** | **1.7** |
+| **Gleichzeitig laufende Dienste gesamt** | **3040 MiB** | **1.7** |
 
 `migration` hat separat 1024 MiB / 0.2 CPU und läuft nicht gleichzeitig mit
 `api`; sie gehört nicht in die laufende Messung. Vor dem Start müssen alle fünf
 Dienste laufen und gesund sein, `migration` darf nicht laufen. Wenn ein Dienst
 fehlt, ungesund ist oder ein Speicherlimit von der Tabelle abweicht, nicht
 starten. Den Zustand ausschliesslich für das Archiv so prüfen:
+
+**Budgetstatus:** Die aktuelle Spitze von 3040 MiB überschreitet das geltende
+2400-MiB-Budget um 640 MiB. Dies ist keine Freigabe, die Last unter den aktuellen
+Limits auf der VPS zu starten. Erst nach dokumentierter Gegenrechnung und
+Freigabe durch Fabian messen; die Deploy-Prüfung bleibt bis dahin bei 2400 MiB.
 
 ```sh
 sudo docker ps -a --filter label=com.docker.compose.project=archiv --format '{{.Label "com.docker.compose.service"}} {{.Status}}'
