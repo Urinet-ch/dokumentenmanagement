@@ -32,18 +32,40 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
 
    Die SHA-256 muss exakt einem Hash im Feld `sicherung` eines geprüften Manifests und dem passenden `sha256`-Eintrag
    in `public.sicherung_export` entsprechen. Ein «neuester» Snapshot ohne Manifestnachweis wird nicht eingespielt.
-3. **Datenbanken und Realm wiederherstellen.** Die Zielrollen und leeren Datenbanken mit den vorgesehenen
-   Berechtigungen bereitstellen. Dumps nicht als Superuser einspielen, zum Beispiel:
+3. **Datenbanken und Realm wiederherstellen. Rollen prüfen:** Die Initialisierung legt `archiv_owner`,
+   `archiv_app` und `keycloak` an. Die leere Archivdatenbank und ihr Schema `public` gehören `archiv_owner`;
+   die leere Keycloak-Datenbank gehört `keycloak`. Vor dem Einspielen Rollen, Eigentümerschaft und
+   Berechtigungen der Zielumgebung prüfen. `vector` und `pg_trgm` werden in der Archivdatenbank bei der
+   Initialisierung privilegiert angelegt; Dumps nicht als Superuser einspielen.
+
+   Wie in der Probe zuerst die Inhaltslisten erzeugen und Erweiterungen samt ihren Kommentaren daraus entfernen.
+   Die folgenden Befehle setzen bereitgestellte, entschlüsselte Dumps und eine geschützte Passwortdatei voraus:
 
    ```sh
-   pg_restore --no-owner --role=archiv_app --dbname=archiv archiv.dump
-   pg_restore --no-owner --role=keycloak_app --dbname=keycloak keycloak.dump
+   pg_restore --list archiv.dump > archiv.list
+   sed -E '/ (EXTENSION -|COMMENT - EXTENSION )/d' archiv.list > archiv-gefiltert.list
+   pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+     --username=archiv_owner --role=archiv_owner --dbname=archiv \
+     --use-list=archiv-gefiltert.list < archiv.dump
+
+   pg_restore --list keycloak.dump > keycloak.list
+   sed -E '/ (EXTENSION -|COMMENT - EXTENSION )/d' keycloak.list > keycloak-gefiltert.list
+   pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+     --username=keycloak --role=keycloak --dbname=keycloak \
+     --use-list=keycloak-gefiltert.list < keycloak.dump
    ```
 
-   Den Realm-Export bei gestopptem Keycloak einspielen:
+   Die Rollen besitzen die von ihnen wiederhergestellten Objekte; `archiv_app` ist nicht Eigentümerin.
+   `--no-acl` übernimmt keine Berechtigungen aus dem Dump. Die Anwendung vergibt die vorgesehenen App-Rechte
+   beim Start mit Eigentümerverbindung erneut; anschliessend Rollen und Rechte prüfen. Wie die Probe die
+   Eigentümerschaft und den freien Liquibase-Lock prüft, steht in `deploy/probe/compose.yml` bei `restore-db`.
+
+   Den Realm aus dem entschlüsselten Realm-Archiv bei gestopptem Keycloak entnehmen und in der für Keycloak
+   vorbereiteten Umgebung einspielen. Der Import überschreibt den vorhandenen Realm:
 
    ```sh
-   kc.sh import --file realm-export.json
+   tar -xOf keycloak-realm.tar realm/urinet-archiv-realm.json > realm-export.json
+   kc.sh import --optimized --file realm-export.json --override true
    ```
 4. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
    aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche
