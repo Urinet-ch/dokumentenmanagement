@@ -43,6 +43,23 @@ vorhandenen Backend-Szenarien, ersetzt aber weder den Import der generierten
 Shell-Konfiguration; keine Betriebsadresse oder Zugangsdaten in Befehle,
 Ausgaben oder Bericht übernehmen.
 
+## 2a. Scannerprofile einrichten (Aufgabe 28.6)
+
+Am Scanner die drei Profile gemäss Aufgabe 28.6 einrichten. Adressen,
+Gerätekennungen und Zugangsdaten bleiben in der Geräte- bzw. Betriebs-
+konfiguration und gehören nicht in dieses Repo oder den Abnahmebericht.
+
+| Profil | Zielordner | Einstellungen |
+| --- | --- | --- |
+| «Archiv Stapel» | `/stapel` | Duplex, lange Kante, Farbe, 300 dpi, mehrseitiges PDF |
+| «Archiv Einzeln» | `/einzeln` | Einzeldokument, einseitig, Farbe, 300 dpi |
+| «Archiv Glas» | `/glas` | Vorlagenglas, einseitig |
+
+Beim Gerät ausserdem «Hintergrundfarbe entfernen» ausschalten und den
+Dateinamen so einstellen, dass er keinen Dokumentinhalt enthält. Für alle
+Profile den eingerichteten SFTP-Zielweg verwenden. Die Weboberfläche des
+Scanners und ihre Zugangsdaten nicht in Befehle, Logs oder Bericht kopieren.
+
 ## 2. Stage-A-Testmandant und Trennblätter vorbereiten
 
 1. Im freigegebenen Stage-A-Testsystem einen frischen, dedizierten Testmandanten
