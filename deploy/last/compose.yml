@@ -55,6 +55,7 @@ services:
       - archiv_manifest_key
       - archiv_data_key
       - namenssperre_salz
+      - archiv_api_token_pepper
       - keycloak_verwaltung_secret
     networks: [intern, ausgang, werkzeuge]
     depends_on:
@@ -176,3 +177,4 @@ secrets:
   archiv_manifest_key: {file: "${LAST_SECRETS:?}/archiv_manifest_key"}
   archiv_data_key: {file: "${LAST_SECRETS:?}/archiv_data_key"}
   namenssperre_salz: {file: "${LAST_SECRETS:?}/namenssperre_salz"}
+  archiv_api_token_pepper: {file: "${LAST_SECRETS:?}/archiv_api_token_pepper"}
