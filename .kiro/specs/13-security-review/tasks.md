@@ -254,7 +254,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.5_
 
-- [ ] 46.23 SR-B5-Z2 Grenzen des Anfragekörpers (`mittel`) [Backend]
+- [x] 46.23 SR-B5-Z2 Grenzen des Anfragekörpers (`mittel`) [Backend]
+  - Behoben: PR #1219; unabhängige Nachprüfung in 44.6 und Entscheid zur Deploy-Wirkung stehen noch aus.
   - Betroffen: Spec 01, Req 3.6. Prüfbereich B5, ASVS V15, V5. Aus der Zweitlesung, im Abgleich der Lesungen (43.14)
     als neu eingestuft; Klartext privat (E8).
   - Ändert die Behebung den Betrieb (Eingang), steht das im PR unter «Offen für Fabian» (7.7).

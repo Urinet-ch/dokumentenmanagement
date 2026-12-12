@@ -196,7 +196,7 @@ public class DokumentAendern {
     }
 
     private Metadaten geschaeftsjahrNachDatum(Metadaten metadaten, MandantCode mandant) {
-        if (!"urinet".equals(mandant.wert())) {
+        if (!mandant.geschaeftsjahrFolgtBelegdatum()) {
             return metadaten;
         }
         MonthDay gjEnde = einstellungen.lesen(mandant).geschaeftsjahresende().monatTag();

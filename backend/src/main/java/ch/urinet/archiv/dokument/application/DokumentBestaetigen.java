@@ -136,7 +136,7 @@ public class DokumentBestaetigen {
 
         MonthDay gjEnde = mandant.geschaeftsjahresende().monatTag();
         int vorgeschlagenesJahr = Aufbewahrung.geschaeftsjahrVorschlagen(b.datum(), stand.eingang(), gjEnde);
-        int geschaeftsjahr = "urinet".equals(mandantCode.wert()) ? vorgeschlagenesJahr
+        int geschaeftsjahr = mandantCode.geschaeftsjahrFolgtBelegdatum() ? vorgeschlagenesJahr
                 : b.geschaeftsjahr() != null ? b.geschaeftsjahr() : vorgeschlagenesJahr;
         boolean vertrag = art.gruppen().contains("vertrag");
         Aufbewahrung aufbewahrung = Aufbewahrung.berechne(art.aufbewahrung(), b.datum(), stand.eingang(),

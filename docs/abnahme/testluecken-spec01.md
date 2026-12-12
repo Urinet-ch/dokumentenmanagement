@@ -18,7 +18,6 @@ die Oberfläche, nicht den Aufruf des echten Archivs.
 | `5.5`     | Kein passendes Spec-01-`@req`-Szenario                                       | p95-Leistungsnachweis mit der festgelegten Stufe-B-Messumgebung; ein Unit- oder CI-Test wäre kein Ersatz.                                                             |
 | `8.4`     | Browser-Szenarien nur in `dokument/eingangskorb-pwa.feature` mit `@attrappe` | Backend-Bestätigung ist separat getestet; die PWA-Integration mit dem echten Archiv bleibt offen.                                                                     |
 | `8.13`    | Browser-Szenarien nur in `dokument/eingangskorb-pwa.feature` mit `@attrappe` | Die Erhaltung des Entwurfs nach der Grossansicht ist nicht gegen die echte API geprüft.                                                                               |
-| `8.14`    | Vor diesem Bericht nur `@attrappe`                                           | Durch `dokument/eingangskorb-partner-echt-pwa.feature` ergänzt: echte Kontaktanlage, Entwurf ohne Dokumentzuordnung und Zuordnung erst bei erfolgreicher Bestätigung. |
 
 Die Kriterien `0.2`, `0.7` und `5.5` benötigen die vorgesehenen Gate- beziehungsweise
 manuellen Nachweise. Es wird dafür kein synthetischer Test als Ersatz ausgegeben.

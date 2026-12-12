@@ -444,6 +444,21 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(jahr.value).toBe('2027');
   });
 
+  it('nimmt am Jahreswechsel ohne Belegdatum vor Mitternacht in Zürich noch das bisherige Jahr', async () => {
+    await zeigen(dokument({
+      eingang: '2026-12-31T22:30:00Z',
+      vorschlag: {
+        steuerVorschlaege: [
+          { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+
+    const jahr = element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!;
+    expect(jahr.value).toBe('2026');
+  });
+
   it('speichert einen Beleg von 2026 mit Eingang 2027 im vorbelegten Steuerjahr 2026', async () => {
     await zeigen(dokument({
       eingang: '2027-01-02T08:30:00Z',

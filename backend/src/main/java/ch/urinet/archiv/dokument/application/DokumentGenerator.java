@@ -177,7 +177,7 @@ public class DokumentGenerator {
         Instant eingang = erfassen.jetzt();
         MonthDay gjEnde = mandant.geschaeftsjahresende().monatTag();
         int vorgeschlagenesJahr = Aufbewahrung.geschaeftsjahrVorschlagen(b.datum(), eingang, gjEnde);
-        int geschaeftsjahr = "urinet".equals(mandantCode.wert()) ? vorgeschlagenesJahr
+        int geschaeftsjahr = mandantCode.geschaeftsjahrFolgtBelegdatum() ? vorgeschlagenesJahr
                 : b.geschaeftsjahr() != null ? b.geschaeftsjahr() : vorgeschlagenesJahr;
         boolean vertrag = art.gruppen().contains("vertrag");
         Aufbewahrung aufbewahrung = Aufbewahrung.berechne(art.aufbewahrung(), b.datum(), eingang, geschaeftsjahr,
