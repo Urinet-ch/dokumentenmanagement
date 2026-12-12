@@ -403,6 +403,7 @@ assert grep -q 'docker build --tag archiv:restore-roundtrip-kc-archiv-restore-' 
 assert grep -q 'docker image rm archiv:restore-roundtrip-archiv-restore-' "$MOCK_LOG"
 assert grep -q 'docker image rm archiv:restore-roundtrip-kc-archiv-restore-' "$MOCK_LOG"
 assert grep -q '^OK      SHA256SUMS des Sicherungspakets prüfen' "$temp/erfolg.stdout"
+assert grep -q '^OK      Falschen age-Schlüssel zurückweisen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Manipulierte SHA256SUMS zurückweisen' "$temp/erfolg.stdout"
 for ziel in 'kc 9000 /health/ready' 'api 8080 /q/health/ready'; do
   assert grep -q "exec -T db timeout 3 bash -c .* _ $ziel\$" "$MOCK_LOG"

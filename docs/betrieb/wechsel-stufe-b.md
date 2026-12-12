@@ -463,6 +463,11 @@ Der Workflow-Erfolg belegt keine getrennten Netz- oder Sicherungsnachweise.
     Befehle auf der lokalen Konsole des freigegebenen Zielrechners, im freigegebenen Compose-Checkout aus Schritt 3,
     mit lokalem Docker-Socket ausführen:
 
+    Vor dem Go/No-go am 18.12. den öffentlichen, lesenden
+    [Rauchtest für den Go-live](./rauchtest-go.md) ausführen. Ein Fehler ist ein No-go, bis die Abweichung über
+    den freigegebenen Betriebsweg geklärt ist. Ein erfolgreicher Lauf ersetzt keinen der oben genannten
+    Betriebsnachweise und ist keine Freigabe für echte Belege.
+
     ```sh
     python3 -m tools.wechsel.eingang starten \
       --compose-datei <freigegebene-compose-datei> --projekt archiv \
