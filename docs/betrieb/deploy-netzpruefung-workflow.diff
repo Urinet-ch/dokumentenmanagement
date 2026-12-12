@@ -1,0 +1,12 @@
+--- a/.github/workflows/infomaniak-deploy.yml
++++ b/.github/workflows/infomaniak-deploy.yml
+@@ -234,8 +234,3 @@
+           # bricht das Skript ab (kein Deploy)
+-          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS" =~ ^[0-9a-fA-F:.,/]+$ ]]; then
+-            echo "::error::ARCHIV_SFTP_ALLOWED_CIDRS fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
+-          fi
+-          if [[ ! "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" =~ ^[0-9a-fA-F:.,/]+$ ]]; then
+-            echo "::error::ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
+-          fi
++          python3 tools/pruefe_deploy_netze.py
+           bash .github/scripts/schreibe-env.sh bundle/.env
