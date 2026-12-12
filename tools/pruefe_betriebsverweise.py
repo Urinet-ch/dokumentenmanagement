@@ -158,7 +158,7 @@ def pruefe_verweise(root=REPO, dokumente=DOKUMENTE):
                 elif pfad:
                     inhalt = pfad.read_text(encoding="utf-8")
                     for option in OPTION.findall(treffer.group("argumente")):
-                        if not re.search(rf"{re.escape(option)}(?![\w-])", inhalt):
+                        if not re.search(rf"(?<![\w-]){re.escape(option)}(?![\w-])", inhalt):
                             melden(quelle, start, f"{ziel} {option}", "Option im Skript nicht gefunden.")
     return sorted(befunde)
 

@@ -1,8 +1,11 @@
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
-from tools.pruefe_betriebsverweise import pruefe_verweise
+from tools.pruefe_betriebsverweise import main, pruefe_verweise
 
 
 class BetriebsverweiseTest(unittest.TestCase):
@@ -36,7 +39,7 @@ class BetriebsverweiseTest(unittest.TestCase):
         self.assertEqual([], befunde)
 
     def test_fehlende_pfade_optionen_und_anker_mit_zeile(self):
-        self.schreiben("tools/start.py", 'parser.add_argument("--ziel-lang")\n')
+        self.schreiben("tools/start.py", 'parser.add_argument("--ziel-lang", "--kein--ziel")\n')
         self.schreiben("docs/ziel.md", "# Vorhanden\n```\n# Versteckt\n```\n")
         befunde = self.pruefen(
             "`deploy/fehlt.yml` `.github/workflows/fehlt.yml`\n"
@@ -87,6 +90,19 @@ class BetriebsverweiseTest(unittest.TestCase):
     def test_fehlendes_dokument_ist_fehler(self):
         with self.assertRaises(FileNotFoundError):
             pruefe_verweise(self.root, self.dokumente)
+
+    def test_cli_meldet_befunde_und_lesefehler(self):
+        ausgabe = StringIO()
+        with patch("tools.pruefe_betriebsverweise.pruefe_verweise",
+                   return_value=[("docs/a.md", 3, "tools/fehlt.py", "fehlt")]), redirect_stdout(ausgabe):
+            self.assertEqual(1, main())
+        self.assertIn("docs/a.md:3: tools/fehlt.py", ausgabe.getvalue())
+
+        fehler = StringIO()
+        with patch("tools.pruefe_betriebsverweise.pruefe_verweise",
+                   side_effect=OSError("nicht lesbar")), redirect_stderr(fehler):
+            self.assertEqual(2, main())
+        self.assertIn("nicht lesbar", fehler.getvalue())
 
 
 if __name__ == "__main__":
