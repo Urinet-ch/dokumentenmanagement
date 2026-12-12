@@ -32,7 +32,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
@@ -113,24 +112,21 @@ class AuftragArbeiterTest {
             lauf.get(30, TimeUnit.SECONDS);
         }
         arbeiter.forEach(AuftragArbeiter::herunterfahren);
-        try (Connection c = datenquelle.getConnection();
-             PreparedStatement s = c.prepareStatement("delete from public.auftrag where id = ?")) {
-            for (long id : auftragsIds) {
-                s.setLong(1, id);
-                s.executeUpdate();
-            }
-        }
+        AuftragRestPruefung.loeschen(datenquelle, auftragsIds);
         AuftragRestPruefung.keineNeuen(datenquelle, Set.of());
     }
 
     @Test
     void restpruefungMeldetNurNeuHinzugekommeneAuftraege() throws Exception {
-        einreihen("urinet", TestHandler.OK);
+        long vorhanden = einreihen("urinet", TestHandler.OK);
         Set<Long> vorher = AuftragRestPruefung.bestand(datenquelle);
         AuftragRestPruefung.keineNeuen(datenquelle, vorher);
         long neu = einreihen("urinet", TestHandler.OK);
         assertThatThrownBy(() -> AuftragRestPruefung.keineNeuen(datenquelle, vorher))
                 .isInstanceOf(AssertionError.class).hasMessageContaining(Long.toString(neu));
+        AuftragRestPruefung.loeschen(datenquelle, List.of(neu));
+        AuftragRestPruefung.keineNeuen(datenquelle, vorher);
+        assertThat(AuftragRestPruefung.bestand(datenquelle)).contains(vorhanden).doesNotContain(neu);
     }
 
     // Soll 1: ein Handler, der den Interrupt ignoriert, läuft nie doppelt

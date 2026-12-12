@@ -2,9 +2,11 @@ package ch.urinet.archiv.verarbeitung;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -30,5 +32,15 @@ public final class AuftragRestPruefung {
         Set<Long> rest = bestand(datenbank);
         rest.removeAll(vorher);
         assertThat(rest).as("Nach dem Test verbliebene Aufträge").isEmpty();
+    }
+
+    public static void loeschen(DataSource datenbank, Collection<Long> ids) throws SQLException {
+        try (Connection c = datenbank.getConnection();
+             PreparedStatement s = c.prepareStatement("delete from public.auftrag where id = ?")) {
+            for (long id : ids) {
+                s.setLong(1, id);
+                s.executeUpdate();
+            }
+        }
     }
 }
