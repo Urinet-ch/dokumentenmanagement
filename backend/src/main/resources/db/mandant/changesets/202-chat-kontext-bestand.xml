@@ -48,5 +48,8 @@
                     )
               );
         </sql>
+        <rollback>
+            <sql>select 1</sql>
+        </rollback>
     </changeSet>
 </databaseChangeLog>
