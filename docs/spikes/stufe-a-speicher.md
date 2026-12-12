@@ -123,10 +123,12 @@ Dienste laufen und gesund sein, `migration` darf nicht laufen. Wenn ein Dienst
 fehlt, ungesund ist oder ein Speicherlimit von der Tabelle abweicht, nicht
 starten. Den Zustand ausschliesslich für das Archiv so prüfen:
 
-**Budgetstatus:** Die aktuelle Spitze von 3040 MiB überschreitet das geltende
-2400-MiB-Budget um 640 MiB. Dies ist keine Freigabe, die Last unter den aktuellen
-Limits auf der VPS zu starten. Erst nach dokumentierter Gegenrechnung und
-Freigabe durch Fabian messen; die Deploy-Prüfung bleibt bis dahin bei 2400 MiB.
+**Budgetstatus:** Fabian hat das Budget am 12.12.2026 auf 3040 MiB / 1.7 CPU
+angehoben; die aktuelle Compose-Spitze entspricht dem Budget. Die Messwerte oben
+enthalten keinen 35-MP-Lauf. Nach dem Deploy sind RSS des Werkzeugdienstes und
+verfügbarer Hostspeicher während einer 35-MP-Seite zu messen. Der Deploy-Workflow
+prüft bis zur Übernahme des Patches in
+`docs/betrieb/speicherbudget-deploy-workflow.diff` noch 2400 MiB.
 
 ```sh
 sudo docker ps -a --filter label=com.docker.compose.project=archiv --format '{{.Label "com.docker.compose.service"}} {{.Status}}'

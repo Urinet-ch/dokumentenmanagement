@@ -47,7 +47,7 @@ class SpeicherbudgetTest(unittest.TestCase):
         self.assertEqual(1, ergebnis.returncode)
         self.assertIn("Zielhosts", ergebnis.stdout)
 
-    def test_werkzeugdienst_1g_ueberschreitet_budget_bis_zur_gegenrechnung(self):
+    def test_werkzeugdienst_1g_haelt_budgetgenau_ein_und_wachstum_ist_rot(self):
         dienste = {
             "api": {
                 "mem_limit": 1024 * 1024 * 1024, "cpus": 0.2,
@@ -59,14 +59,14 @@ class SpeicherbudgetTest(unittest.TestCase):
             "kc": {"mem_limit": 640 * 1024 * 1024, "cpus": 0.6},
             "sftp": {"mem_limit": 96 * 1024 * 1024, "cpus": 0.1},
         }
-        ergebnis = self.pruefen(dienste, budget_mib=2400, budget_cpus=1.7)
-        self.assertEqual(1, ergebnis.returncode, ergebnis.stdout)
+        ergebnis = self.pruefen(dienste, budget_mib=3040, budget_cpus=1.7)
+        self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
         self.assertIn("Deklarierte Summe (nicht gleichzeitig): 4064 MiB, 1.9 CPU", ergebnis.stdout)
-        self.assertIn("3040 MiB (Budget 2400), 1.7 CPU (Budget 1.7)", ergebnis.stdout)
-        self.assertEqual(0, self.pruefen(dienste, budget_mib=3040, budget_cpus=1.7).returncode)
-        self.assertEqual(1, self.pruefen(dienste, budget_mib=2400, budget_cpus=1.6).returncode)
+        self.assertIn("3040 MiB (Budget 3040), 1.7 CPU (Budget 1.7)", ergebnis.stdout)
+        self.assertEqual(1, self.pruefen(dienste, budget_mib=3039, budget_cpus=1.7).returncode)
+        self.assertEqual(1, self.pruefen(dienste, budget_mib=3040, budget_cpus=1.6).returncode)
         dienste["werkzeuge"]["cpus"] = 0.51
-        self.assertEqual(1, self.pruefen(dienste, budget_mib=2400, budget_cpus=1.7).returncode)
+        self.assertEqual(1, self.pruefen(dienste, budget_mib=3040, budget_cpus=1.7).returncode)
         dienste["werkzeuge"]["cpus"] = 0.5
         dienste["werkzeuge"]["mem_limit"] += 1024 * 1024
         self.assertEqual(1, self.pruefen(dienste, budget_mib=3040, budget_cpus=1.7).returncode)

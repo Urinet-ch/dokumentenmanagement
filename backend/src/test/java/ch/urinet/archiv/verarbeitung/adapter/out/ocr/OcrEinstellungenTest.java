@@ -69,6 +69,15 @@ class OcrEinstellungenTest {
                 .isLessThan(kuerzeste.getValue());
     }
 
+    @Test
+    void ausgeschopfteOcrFristLaesstFuenfMinutenFuerVerarbeiten() throws IOException {
+        ProdZeitgrenzen grenzen = ProdZeitgrenzen.laden();
+
+        assertThat(grenzen.dauer("archiv.ocr.zeitgrenze")).isEqualTo(Duration.ofMinutes(25));
+        assertThat(grenzen.auftraege().get("VERARBEITEN").minus(grenzen.dauer("archiv.ocr.zeitgrenze")))
+                .isEqualTo(Duration.ofMinutes(5));
+    }
+
     /** Das Arbeitsverzeichnis darf keine Steuerzeichen oder Pfadseparatoren enthalten. */
     @ParameterizedTest
     @ValueSource(strings = {"/tmp/mit leerzeichen", "/tmp/a:b", "/tmp/a,b", "/tmp/a;b", "/tmp/$x"})

@@ -48,12 +48,12 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
    ```sh
    docker compose -p archiv-last -f '<mess-compose>' config --quiet
    docker compose -p archiv-last -f '<mess-compose>' config --format json \
-     | python3 .github/scripts/pruefe-speicherbudget.py 2304 1.6
+     | python3 .github/scripts/pruefe-speicherbudget.py 2944 1.6
    ```
 
    Ist SFTP Teil der tatsächlich gemessenen Konfiguration, stattdessen die
-   vollständige Konfiguration einschliesslich SFTP und Werkzeug-Dienst gegen 2400 MiB und 1.7 CPU
-   prüfen (Entscheid Fabian 11.12.2026; zuvor 1.6 CPU). Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
+   vollständige Konfiguration einschliesslich SFTP und Werkzeug-Dienst gegen 3040 MiB und 1.7 CPU
+   prüfen (Entscheid Fabian 12.12.2026; zuvor 2400 MiB). Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
    kranke andere Apps: nicht starten. Eine Prüfung der Compose-Summe ersetzt
    weder die Messung der tatsächlichen Hostreserve noch die Health-Prüfung.
 2. Den bisherigen API-Container im Wartungsfenster über den freigegebenen
@@ -362,7 +362,7 @@ die reine KI-Stub-Konfiguration belegt diese nicht.
 
 Vor und während jeder Phase Limits, verfügbaren Hostspeicher, Speicherabbrüche
 auf der VPS und Health anderer Apps unabhängig prüfen. Überschreitung von
-2400 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026), nicht manuell verursachter OOM oder kranke andere App:
+3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026), nicht manuell verursachter OOM oder kranke andere App:
 Req 16.18, Messlast und Archiv auf Stufe A stoppen, Fabian informieren.
 Wechsel erst nach seinem Entscheid über Budget/Plattform. Manuell verursachten
 OOM mit Datum dokumentieren. Ungeklärte Health/Isolation: keine weitere Last.
