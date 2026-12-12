@@ -19,6 +19,9 @@ Die [Checkliste](./start-echtbelege.md) und das [Wechseldrehbuch](./wechsel-stuf
 zwischen dem Start ohne echte Belege und deren gesonderter Freigabe. Die unveränderten Spec-Abhängigkeiten
 einschliesslich 44.7 vor 31.7 bleiben verbindlich.
 
+Nach einem erteilten Go begleitet die [Checkliste für die erste Woche](./hypercare-erste-woche.md) den Betrieb.
+Sie ersetzt weder den Go-Entscheid noch die gesonderte Freigabe echter Belege.
+
 ## Stand der Voraussetzungen
 
 Die folgenden Repo-Links dokumentieren Status oder Verfahren, nicht die Durchführung auf einem Betriebssystem.
