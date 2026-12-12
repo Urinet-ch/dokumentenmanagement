@@ -563,7 +563,7 @@ if (( main_status != 0 )); then
 fi
 
 printf 'Baue die API aus pr-897 (%s).\n' "$pr_ref"
-mvn -ntp -f "$archive_source/backend/pom.xml" -Dquarkus.http.test-port=0 \
+mvn -ntp -f "$archive_source/backend/pom.xml" -Dquarkus.http.test-port=18930 \
   "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi-pr" -DskipTests package \
   > "$temp/logs/pr-897-build.log" 2>&1 || {
     grep -E 'BUILD FAILURE|\[ERROR\]' "$temp/logs/pr-897-build.log" | tail -n 12 >&2 || true
