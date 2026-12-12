@@ -1,6 +1,6 @@
 # Go/No-go am 18.12.2026
 
-Stand der Unterlagen: 12.12.2026. Diese Seite ordnet die Entscheide für den Wechsel am 17.12. und das Go am
+Stand der Unterlagen: 12.12.2026, abends. Diese Seite ordnet die Entscheide für den Wechsel am 17.12. und das Go am
 18.12. Sie ist weder Betriebsanweisung noch Betriebsnachweis. Keine Häkchen, Betriebswerte, Zugangsdaten,
 Beleginhalte oder personenbezogenen Angaben hier eintragen. Massgeblich bleiben die freigegebenen Verfahren,
 die Aufgaben in den Specs und das geschützte Wechselprotokoll. Ein PR, Merge, Test oder diese Seite belegt
@@ -24,22 +24,26 @@ Sie ersetzt weder den Go-Entscheid noch die gesonderte Freigabe echter Belege.
 
 ## Stand der Voraussetzungen
 
-| Punkt | Stand am 12.12.2026 und Beleg | Zuständig und Termin |
-| --- | --- | --- |
-| 31.2 – Stufenwerte und Prüfungen | In `tasks.md` offen; `deploy/infomaniak/compose.yml` auf `main` beschreibt weiterhin Stufe A. | Backend/Infra; Repo-Prüfungen bis 11.12.; Merge und Deploy erst im Wechsel am 17.12. |
-| 31.3 – Speicher und Schutz | Fabian bestätigte den zweiten Messlauf und die Netzprüfung; [Messbericht](../spikes/stufe-a-speicher.md). Stufe-B-Netze beim Wechsel erneut prüfen. | Fabian/Infra; Netzprüfung am 17.12. |
-| 31.4 – Sicherung und Restore-Probe | Offen. Zwei grüne Workflow-Läufe vom 06.12. sind im [Nachweisentwurf](../abnahme/restore-probe-nachweise.md) erfasst, belegen aber nicht alle geforderten Systemprüfungen. #1214, #1206 und #1194 sind gemergte Teilvorbereitungen, keine Betriebsabnahme. | Fabian/Infra; Restore-Probe am 16.12. und vor 31.7. |
-| 31.5 – Überwachung | Offen; #1222 ist gemergte Vorbereitung, kein Betriebsnachweis. | Fabian/Infra; bis 15.12. und vor 31.7. |
-| 31.6 – Leistungsmessung | Offen; #1172 ist Draft. Repo-Vorbereitung ersetzt die Messung nicht. Sie darf nach dem Start erfolgen und ist kein Go-Gate. | Fabian/Infra; Termin noch festzulegen. |
-| 29.10 – synthetischer Probelauf | Offen; Ergebnisbericht noch leer. | Fabian/QA; vor dem Schreibstopp am 16.12. |
-| 31.7 – Wechsel und Bereinigung | Offen. #1209 ist gemergt und liefert Stopp-/Bereinigungswerkzeuge, aber keine Ausführung oder Betriebsabnahme. | Fabian/Infra; geplant 17.12. |
-| 44.7 – Security-Abnahme Priorität 1 | Offen; Bericht und Freigabe fehlen. Spec 13 plant Welle 43 bis 14.12. und Welle 44 samt Abnahme bis 15.12.2026. Der aktive Penetrationstest folgt nach 44.7 unter den oben genannten Bedingungen. | Review/Zweitlesung und Fabian; Abnahme bis 15.12., vor 31.7; das Review nicht kürzen. |
-| 31.8 – Go/No-go für echte Belege | Offen. #1192 ist eine gemergte Checkliste mit Nachweisquellen, kein Go-Nachweis. | Fabian/QA; nach 31.7 und 44.7, gesondert vom geplanten Start ohne echte Belege. |
-| Repository und Deploy | Stufe-A-Stand `7b422529a` ist am 12.12. deployt; er enthält Changeset 200, Traefik-Grenze #1219, Partner anlegen #1223 und Jahresregel #1225. Infra-Änderungen Urinet-ch/infomaniak-vps#49 und Urinet-ch/infomaniak-vps#50 sind gemergt und installiert. | Stufe-A-Deploy erfolgt; Wechsel und Betriebsnachweise bleiben offen. |
-| Grenzen | Die PNG-Ausgabegrenze beträgt 24 MiB (#1224). Grossscan-Fix #1221 mit 1 GiB für den Werkzeugdienst ist noch nicht deployt; der Compose- und Budgetentscheid sowie Hinweise im PR bleiben offen. | #1221 ist offen; Freigabe und Deploy stehen aus. |
+Die folgenden Repo-Links dokumentieren Status oder Verfahren, nicht die Durchführung auf einem Betriebssystem.
+Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und geschützt dokumentiert hat.
 
-Die Zustände der PRs sind Momentaufnahmen; auch gemergte PRs belegen nur den Repository-Stand. Die
-[Aufgabenübersicht](../aufgabenstand-2026-12-09.md) hält den früheren Stand und die Teilnachweise fest.
+| Gate | Zuständig | Termin | Nachweis / aktueller Stand | Status | Anleitung |
+| --- | --- | --- | --- | --- | --- |
+| 31.2 – Stufenwerte und Prüfungen für Stufe B | Fabian / Infra | 17.12.2026 | [Wechseldrehbuch](./wechsel-stufe-b.md); Repo- und Deploy-Prüfung nicht als Betriebsnachweis belegt | offen | [Wechseldrehbuch](./wechsel-stufe-b.md) |
+| 31.4 – Sicherung und vollständige Restore-Probe mit synthetischen Daten | Fabian / Infra / QA | 16.12.2026 | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md): lokale Prüfungen, kein vollständiger Lauf | offen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
+| 31.5 – Überwachung und Alarmierung | Fabian / Infra | 15.12.2026 | [Überwachungsstatus](./ueberwachung-stufe-b.md): nicht eingerichtet, kein Betriebsnachweis | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
+| 29.10 – synthetischer Probelauf | Fabian / QA | vor Schreibstopp am 16.12.2026 | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
+| 31.7 – Wechsel und Bereinigung | Fabian / Infra | 17.12.2026 | [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md): unausgefüllt, keine Ausführung belegt | offen | [Wechseldrehbuch](./wechsel-stufe-b.md) |
+| 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | bis 15.12.2026, vor 31.7 | [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md): Entwurf, keine Abnahme | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) |
+| Rauchtest nach dem Stufe-B-Deploy | Fabian | 18.12.2026 | [Rauchtest-Anleitung](./rauchtest-go.md): kein Laufnachweis vorhanden | offen | [Rauchtest-Anleitung](./rauchtest-go.md) |
+| 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor 44.7 am 15.12.2026 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) erstellt, Ausführung und [Staging-Baseline](./zap-baseline-staging.md) offen; [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |
+| Erster Sicherungslauf auf Stufe B | Fabian / Infra | 17.12.2026 | [Sicherungsanleitung](../../deploy/backup/README.md): Lauf und Prüfung nicht belegt | offen | [Sicherungsanleitung](../../deploy/backup/README.md) |
+| Alarmzustellung für Überwachung, Probe und Sicherung | Fabian / Infra | 15.–17.12.2026 gemäss den jeweiligen Gates | [Überwachungsstatus](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md): Zustellung nicht geprüft | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
+| Go Stufe B ohne echte Belege | Fabian | 18.12.2026 | [Security-Berichtsentwurf](../sicherheit/abschlussbericht-2026-12.md) und diese Liste; Entscheid am Go-Termin noch ausstehend | Entscheid Fabian | [Wechseldrehbuch](./wechsel-stufe-b.md) |
+
+«Lokal geprobt» bezeichnet ausschliesslich lokale Prüfungen und ist keine Gate-Abnahme. «Entscheid Fabian» bezeichnet
+den noch ausstehenden Go/No-go-Entscheid am 18.12.; der Entscheid vom 12.12. legt nur den geplanten Start ohne echte
+Belege fest. Die [Aufgabenübersicht](../aufgabenstand-2026-12-09.md) ist eine historische Momentaufnahme.
 
 ## Entscheidsfolge am 17./18.12.
 
@@ -115,14 +119,13 @@ stoppen und nach dem freigegebenen Wiederherstellungsverfahren vorgehen.
 
 ## Offen für Fabian
 
-- Vor dem Wechsel bleibt die vollständige Abnahme 44.7 erforderlich. Der aktive Penetrationstest folgt nach 44.7
-  und Behebung der hohen Befunde, mit getrennter Testinstanz und menschlichem Prüfer. Echte Belege bleiben bis zur
-  gesonderten Freigabe gesperrt. Ein gekürztes Review ist kein Ersatz.
-- Vor 31.7 sind die vollständigen Betriebsnachweise für 31.2, 31.4 und 31.5 sowie der synthetische Probelauf 29.10
-  vorzulegen. Für 31.4 bleiben unter anderem der vollständige Sicherungs-/Restore-Lauf, die negativen
-  Berechtigungstests, die gemessene Laufzeit und der Wiederanlauf offen; für 31.5 die aktive Überwachung und
-  getesteten Alarme.
-- Die tatsächliche 24-Stunden-Frist seit dem letzten Upload und das Ende aller Sperren sind am Ziel zu prüfen.
-  Werden beide Bedingungen am 17.12. nicht erfüllt, Bereinigung und Stufe-B-Deploy verschieben.
-- Die Restore-Probe ist für den 16.12. vorgesehen; der Betriebsnachweis bleibt offen.
-- 31.6 bleibt geschuldet, ist aber kein Go-Gate; Fabian/Infra legen den Termin für die Messung nach dem Start fest.
+- Fabian trifft den tatsächlichen Go/No-go-Entscheid am 18.12. ausschliesslich anhand der dann vorliegenden
+  Betriebsnachweise. Das geplante Go gilt ohne echte Belege und öffnet keine Eingänge.
+- Falls ein Pflichtnachweis fehlt oder die Wartefrist beziehungsweise Sperren am 17.12. nicht eingehalten sind,
+  Wechsel und Bereinigung verschieben; Fabian entscheidet dann über den Folgetermin.
+
+Die Security-Abnahme bis 15.12., die Restore-Probe am 16.12., der synthetische Probelauf vor dem Schreibstopp und
+die übrigen offenen Nachweise bleiben Voraussetzungen, keine bereits getroffenen Freigaben. Der aktive
+Penetrationstest und echte Dokumente folgen erst nach Behebung der hohen Befunde; der Test erfolgt auf einer
+getrennten Testinstanz durch einen menschlichen Prüfer. Die Leistungsmessung 31.6 bleibt nach dem Start geschuldet,
+ist aber kein Wechsel- oder Go-Gate.
