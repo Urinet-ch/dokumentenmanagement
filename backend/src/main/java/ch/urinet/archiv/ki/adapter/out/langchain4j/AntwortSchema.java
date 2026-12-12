@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.adapter.out.langchain4j;
 
+import ch.urinet.archiv.dokument.application.Bestaetigung;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ch.urinet.archiv.ki.domain.ArtEintrag;
@@ -57,13 +58,15 @@ public final class AntwortSchema {
     static String json(Class<?> antworttyp) {
         try {
             return new ObjectMapper().writeValueAsString(striktesSchema(
-                    JsonSchemas.jsonSchemaFrom(antworttyp).orElseThrow().rootElement(), true));
+                    JsonSchemas.jsonSchemaFrom(antworttyp).orElseThrow().rootElement(), true, null,
+                    antworttyp == MetadatenVorschlag.class));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Antwortschema nicht serialisierbar", e);
         }
     }
 
-    private static Map<String, Object> striktesSchema(JsonSchemaElement element, boolean pflicht) {
+    private static Map<String, Object> striktesSchema(JsonSchemaElement element, boolean pflicht, String feld,
+                                                       boolean metadaten) {
         Map<String, Object> schema = new LinkedHashMap<>();
         if (element instanceof JsonReferenceSchema referenz) {
             if (referenz.reference() != null) {
@@ -85,20 +88,33 @@ public final class AntwortSchema {
         if (element.description() != null) {
             schema.put("description", element.description());
         }
+        if (metadaten && element instanceof JsonStringSchema) {
+            if ("titel".equals(feld)) {
+                schema.put("maxLength", Bestaetigung.TITEL_MAX);
+            } else if ("partnerName".equals(feld)) {
+                schema.put("maxLength", Bestaetigung.PARTNER_MAX);
+            } else if ("tags".equals(feld)) {
+                schema.put("maxLength", Bestaetigung.TAG_MAX);
+            }
+        }
         if (element instanceof JsonObjectSchema objekt) {
             Map<String, Object> eigenschaften = new LinkedHashMap<>();
             objekt.properties().forEach((name, wert) ->
-                    eigenschaften.put(name, striktesSchema(wert, objekt.required().contains(name))));
+                    eigenschaften.put(name, striktesSchema(wert, objekt.required().contains(name), name, metadaten)));
             schema.put("properties", eigenschaften);
             schema.put("required", List.copyOf(objekt.properties().keySet()));
             schema.put("additionalProperties", false);
             if (!objekt.definitions().isEmpty()) {
                 Map<String, Object> definitionen = new LinkedHashMap<>();
-                objekt.definitions().forEach((name, wert) -> definitionen.put(name, striktesSchema(wert, true)));
+                objekt.definitions().forEach((name, wert) ->
+                        definitionen.put(name, striktesSchema(wert, true, name, metadaten)));
                 schema.put("$defs", definitionen);
             }
         } else if (element instanceof JsonArraySchema array) {
-            schema.put("items", array.items() == null ? Map.of() : striktesSchema(array.items(), true));
+            schema.put("items", array.items() == null ? Map.of() : striktesSchema(array.items(), true, feld, metadaten));
+            if (metadaten && "tags".equals(feld)) {
+                schema.put("maxItems", Bestaetigung.TAGS_MAX);
+            }
         } else if (element instanceof JsonEnumSchema auswahl) {
             schema.put("enum", auswahl.enumValues());
         }

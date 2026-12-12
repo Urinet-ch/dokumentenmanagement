@@ -169,11 +169,13 @@ public class DokumentResource {
             + "Zusatzfelder kommen aus dem gespeicherten Dokument.")
     public record BestaetigungDto(
             @Schema(required = true, description = "Code einer aktiven Dokumentart") String art,
-            @Schema(nullable = true) String titel,
+            @Schema(nullable = true, maxLength = Bestaetigung.TITEL_MAX) String titel,
             @Schema(nullable = true) LocalDate datum,
             @Schema(nullable = true, description = "ID eines Kontakts des Mandanten") UUID partnerId,
             @Schema(nullable = true) String projekt,
-            @Schema(nullable = true) List<String> tags,
+            @Schema(nullable = true, maxItems = Bestaetigung.TAGS_MAX,
+                    description = "Höchstens 100 Tags, je höchstens 100 Zeichen")
+            List<String> tags,
             @Schema(nullable = true, type = SchemaType.OBJECT, description = "Werte nach Klassifikations-Code")
             Map<String, List<String>> klassifikationen,
             @Schema(nullable = true, enumeration = {"NORMAL", "INTERN", "PERSONAL"},
@@ -202,6 +204,7 @@ public class DokumentResource {
             @Schema(hidden = true) JsonNode dateiname) {
 
         Bestaetigung bestaetigung() {
+            DokumentBestaetigen.textlaengenPruefen(titel, null, tags);
             return new Bestaetigung(art, titel, datum, partnerId, projekt, tags, vertraulichkeit, personBenutzer,
                     geschaeftsjahr, belegnummer, richtung, betrag, waehrung, faelligkeit, qrReferenz, konto, gueltigAb,
                     gueltigBis, kuendigungsfrist, naechsteFrist, ohnePdfa, fristAbgelaufenAkzeptiert,

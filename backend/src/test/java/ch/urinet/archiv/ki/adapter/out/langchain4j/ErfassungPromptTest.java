@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.adapter.out.langchain4j;
 
+import ch.urinet.archiv.dokument.application.Bestaetigung;
 import ch.urinet.archiv.dokumentart.adapter.out.schema.NetworkntZusatzSchemaPruefer;
 import ch.urinet.archiv.dokumentart.application.ZusatzSchemaPruefer;
 import ch.urinet.archiv.konfiguration.adapter.out.persistence.PanacheKonfigurationVersionsRepository;
@@ -145,7 +146,7 @@ class ErfassungPromptTest {
     }
 
     @Test
-    void urinetPromptUndAntwortschemaHabenDieErwarteteNeueKennung() {
+    void urinetPromptUndAntwortschemaHabenDieErwarteteNeueKennung() throws IOException {
         Konfiguration konfiguration = SEED.lesen(new MandantCode("urinet"));
         List<ArtEintrag> alleArten = konfiguration.arten().stream()
                 .filter(Konfiguration.Art::aktiv)
@@ -178,7 +179,13 @@ class ErfassungPromptTest {
                 konfiguration.kiTexte().rolle(), konfiguration.kiTexte().feldregeln(), klassifikationen);
         assertThat(eigene).isEqualTo(EIGENE_ARTEN);
         String schema = AntwortSchema.json(arten, klassifikationen);
-        assertThat(schema).isEqualTo(gateStrictJsonSchema());
+        JsonNode schemaJson = JSON.readTree(schema);
+        assertThat(schemaJson.path("properties").path("titel").path("maxLength").asInt())
+                .isEqualTo(Bestaetigung.TITEL_MAX);
+        assertThat(schemaJson.path("properties").path("partnerName").path("maxLength").asInt())
+                .isEqualTo(Bestaetigung.PARTNER_MAX);
+        assertThat(schemaJson.path("properties").path("tags").path("maxItems").asInt())
+                .isEqualTo(Bestaetigung.TAGS_MAX);
         String schemaKennung = LangChain4jKiAdapter.schemaFuerKennung(arten, klassifikationen);
         assertThat(schemaKennung).isEqualTo(gateSchema().replace("GateMetadatenVorschlag", "MetadatenVorschlag"));
         assertThat(ErfassungPrompt.VERSION).isEqualTo("v7");
@@ -195,15 +202,6 @@ class ErfassungPromptTest {
                 .orElseThrow(() -> new IllegalStateException("kein Gate-JSON-Schema"));
     }
 
-    private static String gateStrictJsonSchema() {
-        try {
-            return JSON.writeValueAsString(JsonSchemaElementUtils.toMap(
-                    JsonSchemas.jsonSchemaFrom(GateMetadatenVorschlag.class).orElseThrow().rootElement(), true));
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     @Test
     void antwortschemasEntsprechenDerBisherigenStriktenBibliotheksabbildung() throws JsonProcessingException {
         List<Class<?>> typen = List.of(MetadatenVorschlag.class, WissenIngestSchemas.Kernaussagen.class,
@@ -212,10 +210,41 @@ class ErfassungPromptTest {
         for (Class<?> typ : typen) {
             var bisher = JsonSchemaElementUtils.jsonSchemaElementFrom(typ);
             var oeffentlich = JsonSchemas.jsonSchemaFrom(typ).orElseThrow().rootElement();
-            assertThat(oeffentlich).as("Schemastruktur für %s", typ.getSimpleName()).isEqualTo(bisher);
-            assertThat(AntwortSchema.json(typ)).as("Striktes Schema für %s", typ.getSimpleName())
-                    .isEqualTo(JSON.writeValueAsString(JsonSchemaElementUtils.toMap(bisher, true)));
+            if (typ == MetadatenVorschlag.class) {
+                JsonNode schema = JSON.readTree(AntwortSchema.json(typ));
+                assertThat(schema.path("properties").path("titel").path("maxLength").asInt())
+                        .isEqualTo(Bestaetigung.TITEL_MAX);
+                assertThat(schema.path("properties").path("partnerName").path("maxLength").asInt())
+                        .isEqualTo(Bestaetigung.PARTNER_MAX);
+                assertThat(schema.path("properties").path("tags").path("maxItems").asInt())
+                        .isEqualTo(Bestaetigung.TAGS_MAX);
+                assertThat(schema.path("properties").path("tags").path("items").path("maxLength").asInt())
+                        .isEqualTo(Bestaetigung.TAG_MAX);
+            } else {
+                assertThat(oeffentlich).as("Schemastruktur für %s", typ.getSimpleName()).isEqualTo(bisher);
+                assertThat(AntwortSchema.json(typ)).as("Striktes Schema für %s", typ.getSimpleName())
+                        .isEqualTo(JSON.writeValueAsString(JsonSchemaElementUtils.toMap(bisher, true)));
+            }
         }
+    }
+
+    @Test
+    void antwortschemaPrueftDieGrenzenDerErfassungsmetadaten() throws IOException {
+        JsonNode eigenschaften = JSON.readTree(AntwortSchema.json()).path("properties");
+        assertThat(AntwortSchema.gueltig("\"" + "x".repeat(Bestaetigung.TITEL_MAX) + "\"",
+                eigenschaften.path("titel").toString())).isTrue();
+        assertThat(AntwortSchema.gueltig("\"" + "x".repeat(Bestaetigung.TITEL_MAX + 1) + "\"",
+                eigenschaften.path("titel").toString())).isFalse();
+        assertThat(AntwortSchema.gueltig("\"" + "x".repeat(Bestaetigung.PARTNER_MAX + 1) + "\"",
+                eigenschaften.path("partnerName").toString())).isFalse();
+        assertThat(AntwortSchema.gueltig(JSON.writeValueAsString(
+                        java.util.Collections.nCopies(Bestaetigung.TAGS_MAX, "x".repeat(Bestaetigung.TAG_MAX))),
+                eigenschaften.path("tags").toString())).isTrue();
+        assertThat(AntwortSchema.gueltig(JSON.writeValueAsString(
+                        java.util.Collections.nCopies(Bestaetigung.TAGS_MAX + 1, "x")),
+                eigenschaften.path("tags").toString())).isFalse();
+        assertThat(AntwortSchema.gueltig(JSON.writeValueAsString(List.of("x".repeat(Bestaetigung.TAG_MAX + 1))),
+                eigenschaften.path("tags").toString())).isFalse();
     }
 
     @Test

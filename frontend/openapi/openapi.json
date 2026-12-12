@@ -704,7 +704,8 @@
             "description" : "Code einer aktiven Dokumentart"
           },
           "titel" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "maxLength" : 500
           },
           "datum" : {
             "type" : [ "string", "null" ],
@@ -730,7 +731,9 @@
             "type" : [ "array", "null" ],
             "items" : {
               "type" : "string"
-            }
+            },
+            "description" : "Höchstens 100 Tags, je höchstens 100 Zeichen",
+            "maxItems" : 100
           },
           "klassifikationen" : {
             "type" : [ "object", "null" ],
