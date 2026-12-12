@@ -237,6 +237,8 @@ class ErfassungPromptTest {
                 eigenschaften.path("titel").toString())).isFalse();
         assertThat(AntwortSchema.gueltig("\"" + "x".repeat(Bestaetigung.PARTNER_MAX + 1) + "\"",
                 eigenschaften.path("partnerName").toString())).isFalse();
+        assertThat(AntwortSchema.gueltig("\"" + "x".repeat(250) + "\"",
+                eigenschaften.path("partnerName").toString())).isFalse();
         assertThat(AntwortSchema.gueltig(JSON.writeValueAsString(
                         java.util.Collections.nCopies(Bestaetigung.TAGS_MAX, "x".repeat(Bestaetigung.TAG_MAX))),
                 eigenschaften.path("tags").toString())).isTrue();
