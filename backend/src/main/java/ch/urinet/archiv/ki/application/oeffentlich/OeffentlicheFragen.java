@@ -294,7 +294,8 @@ public class OeffentlicheFragen {
             huelle.sperren();
             return wissen.hatFreigegebeneSeite();
         })) {
-            wissenAusgeben(annahme, new ChatAntwort("", List.of(), List.of(), Optional.empty(), ChatStatus.OK), strom);
+            wissenAusgeben(annahme,
+                    new ChatAntwort("", List.of(), List.of(), Optional.empty(), ChatStatus.OK, false, List.of()), strom);
             return;
         }
         try {

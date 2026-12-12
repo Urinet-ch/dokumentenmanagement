@@ -30,7 +30,7 @@ class OeffentlicheWissenAusgabeTest {
     private static final UUID ID = UUID.randomUUID();
     private static final OeffentlichesWissenPort.Stand STAND = new OeffentlichesWissenPort.Stand(ID, 1, 1);
     private static final ChatAntwort ANTWORT = new ChatAntwort("Belegte Antwort", List.of(), List.of(),
-            Optional.empty(), ChatStatus.OK);
+            Optional.empty(), ChatStatus.OK, false, List.of());
 
     @Test
     void nurGezeigteAktuelleSeitenErlaubenAntwortMitQuellen() {
