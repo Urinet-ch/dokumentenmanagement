@@ -43,7 +43,7 @@ vorhandenen Backend-Szenarien, ersetzt aber weder den Import der generierten
 Shell-Konfiguration; keine Betriebsadresse oder Zugangsdaten in Befehle,
 Ausgaben oder Bericht übernehmen.
 
-## 2a. Scannerprofile einrichten (Aufgabe 28.6)
+## 1b. Scannerprofile einrichten (Aufgabe 28.6)
 
 Am Scanner die drei Profile gemäss Aufgabe 28.6 einrichten. Adressen,
 Gerätekennungen und Zugangsdaten bleiben in der Geräte- bzw. Betriebs-
