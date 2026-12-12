@@ -41,9 +41,9 @@ Download fehlschlägt, aktualisieren Sie den Status oder fordern eine neue Mappe
 
 Im Eingangskorb können Inhaberinnen und Inhaber Steuervorschläge prüfen und ausdrücklich zur
 Bestätigung mit dem Dokument auswählen. Ohne Auswahl bleibt ein Steuervorschlag unbestätigt.
-Bei einer Korrektur ist das Steuerjahr mit dem Belegdatum vorbelegt; fehlt dieses, gilt das Jahr
-des Eingangszeitpunkts in Schweizer Zeit. Sie können das Jahr von Hand ändern und prüfbedürftige
-Vorschläge ergänzen; die Korrektur bleibt ein Vorschlag.
+Bei einer Korrektur ist «Steuerjahr» mit dem Belegdatum vorbelegt; fehlt dieses, gilt das Jahr
+des Eingangszeitpunkts in Schweizer Zeit. Sie können das Jahr mit einer «Begründung» ändern und
+prüfbedürftige Vorschläge ergänzen; die Korrektur bleibt ein Vorschlag.
 
 Öffnen Sie ein archiviertes Dokument. Bei aktiver Steuerfunktion können Inhaberinnen und Inhaber
 «KI-Steuervorschläge erstellen» wählen. Der Nachlauf betrifft dieses Dokument; sein Status zeigt den

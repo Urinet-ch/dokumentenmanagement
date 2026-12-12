@@ -11,6 +11,7 @@ import ch.urinet.archiv.ki.TestRerankerPort;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
 import ch.urinet.archiv.verarbeitung.application.AuftragSchlange;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -238,8 +239,16 @@ class BrowserBackendTest {
         String dokument = anfrage.path("dokument").asText();
         String status = anfrage.path("status").asText();
         String titel = anfrage.hasNonNull("titel") ? anfrage.path("titel").asText() : null;
+        Integer seiten = anfrage.hasNonNull("seiten") ? anfrage.path("seiten").asInt() : null;
+        boolean vorschlagVorhanden = anfrage.path("vorschlag").asBoolean(false);
         if (titel != null && (titel.isBlank() || titel.length() > 200)) {
             throw new IllegalArgumentException("Titel nicht zulässig");
+        }
+        if (seiten != null && (seiten < 1 || seiten > 9999)) {
+            throw new IllegalArgumentException("Seitenzahl nicht zulässig");
+        }
+        if (vorschlagVorhanden && titel == null) {
+            throw new IllegalArgumentException("Vorschlag benötigt einen Titel");
         }
         if (!MANDANTEN.contains(mandant)) {
             throw new IllegalArgumentException("Mandant nicht zulässig");
@@ -272,18 +281,29 @@ class BrowserBackendTest {
             }
             PreparedStatement aendern;
             if (status.equals("EINGANGSKORB")) {
+                if (seiten != null) {
+                    vorschauenAnlegen(code, id, seiten);
+                }
                 byte[] pdfa = ("%PDF-1.4 synthetisch PDF/A " + UUID.randomUUID()).getBytes(StandardCharsets.US_ASCII);
                 DateiSchluessel schluessel = DateiSchluessel.pdfa(eingang.atZone(ZUERICH).getYear(), id);
                 AbgelegteDatei abgelegt = ablage.ablegenEingang(code, schluessel, new ByteArrayInputStream(pdfa),
                         pdfa.length);
                 aendern = verbindung.prepareStatement("update " + schema + ".dokument set status = 'EINGANGSKORB', "
-                        + "titel = ?, ki_vorschlag = null, sha256_pdfa = ?, s3_pdfa = ?, s3_version_pdfa = ?, "
-                        + "seiten = 1 where id = ? and status = 'NEU'");
+                        + "titel = ?, ki_vorschlag = cast(? as jsonb), ki_sicherheit = cast(? as jsonb), "
+                        + "sha256_pdfa = ?, s3_pdfa = ?, s3_version_pdfa = ?, seiten = ? "
+                        + "where id = ? and status = 'NEU'");
                 aendern.setString(1, titel);
-                aendern.setString(2, abgelegt.sha256());
-                aendern.setString(3, schluessel.pfad(Ablageort.EINGANG));
-                aendern.setString(4, abgelegt.versionId());
-                aendern.setObject(5, id);
+                aendern.setString(2, vorschlagVorhanden
+                        ? json.writeValueAsString(Map.of("art", "QUITTUNG", "titel", titel, "datum", "2026-03-10",
+                                "richtung", "AUSGABE", "betrag", 12.5, "waehrung", "CHF")) : null);
+                aendern.setString(3, vorschlagVorhanden
+                        ? json.writeValueAsString(Map.of("art", 0.99, "titel", 0.99, "datum", 0.99,
+                                "richtung", 0.99, "betrag", 0.99, "waehrung", 0.99)) : null);
+                aendern.setString(4, abgelegt.sha256());
+                aendern.setString(5, schluessel.pfad(Ablageort.EINGANG));
+                aendern.setString(6, abgelegt.versionId());
+                aendern.setInt(7, seiten == null ? 1 : seiten);
+                aendern.setObject(8, id);
             } else {
                 aendern = verbindung.prepareStatement("update " + schema + ".dokument set status = 'FEHLER', "
                         + "titel = null, ki_vorschlag = null, fehler = 'Probe: Verarbeitung gescheitert' "
@@ -295,6 +315,18 @@ class BrowserBackendTest {
                     throw new IllegalStateException("Status nicht gesetzt: " + id);
                 }
             }
+        }
+    }
+
+    private void vorschauenAnlegen(MandantCode code, UUID dokument, int seiten) throws IOException {
+        Path bild = Files.createTempFile("archiv-browser-vorschau-", ".png");
+        try {
+            for (int seite = 1; seite <= seiten; seite++) {
+                Files.write(bild, OcrTestdateien.png(OcrTestdateien.seite(0, "Synthetische Testseite " + seite)));
+                ablage.ablegenVorschau(code, dokument, seite, bild);
+            }
+        } finally {
+            Files.deleteIfExists(bild);
         }
     }
 }

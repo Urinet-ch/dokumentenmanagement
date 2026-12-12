@@ -207,6 +207,80 @@ class WechselWerkzeugeTest(unittest.TestCase):
         self.assertTrue(s3.policy_schuetzt_bypass(policy, "synthetic-bucket"))
         self.assertFalse(s3.policy_schuetzt_bypass({"Statement": []}, "synthetic-bucket"))
 
+    def test_sr_b4_z1_policy(self):
+        policy = s3.policy_fuer("synthetic-bucket")
+        statement = policy["Statement"][0]
+        self.assertTrue(s3.policy_schuetzt_bypass(policy, "synthetic-bucket"))
+        for condition in (
+            {},
+            {"Bool": {"aws:SecureTransport": "true"}},
+            {"StringEquals": {"aws:PrincipalArn": "synthetic"}},
+            {"UnknownOperator": {"synthetic": "synthetic"}},
+        ):
+            with self.subTest(condition=condition):
+                regel = {**statement, "Condition": condition}
+                self.assertFalse(s3.policy_schuetzt_bypass({"Statement": [regel]}, "synthetic-bucket"))
+        for feld, wert in (
+            ("NotPrincipal", "*"),
+            ("NotAction", "s3:GetObject"),
+            ("Unbekannt", True),
+            ("Principal", {"AWS": "*", "Service": "synthetic"}),
+            ("Action", ["s3:BypassGovernanceRetention", {}]),
+            ("Resource", ["arn:aws:s3:::synthetic-bucket/*", {}]),
+            ("Resource", "arn:aws:s3:::synthetic-bucket/teil/*"),
+        ):
+            with self.subTest(feld=feld, wert=wert):
+                regel = {**statement, feld: wert}
+                self.assertFalse(s3.policy_schuetzt_bypass({"Statement": [regel]}, "synthetic-bucket"))
+        ohne_resource = {key: value for key, value in statement.items() if key != "Resource"}
+        self.assertFalse(s3.policy_schuetzt_bypass({"Statement": [ohne_resource]}, "synthetic-bucket"))
+        self.assertFalse(s3.policy_schuetzt_bypass({**policy, "Unbekannt": True}, "synthetic-bucket"))
+        self.assertTrue(s3.policy_schuetzt_bypass(
+            {"Statement": [{**statement, "Principal": {"AWS": "*"},
+                            "Action": ["S3:BypassGovernanceRetention"],
+                            "Resource": [statement["Resource"]]}]}, "synthetic-bucket"))
+
+    def test_sr_b4_z1_mehrere_regeln(self):
+        regel = s3.policy_fuer("synthetic-bucket")["Statement"][0]
+        andere = {**regel, "Condition": {"Bool": {"aws:SecureTransport": "true"}}}
+        teil = {**regel, "Resource": "arn:aws:s3:::synthetic-bucket/teil/*"}
+        for regeln in ([andere, regel], [regel, andere]):
+            with self.subTest(regeln=regeln):
+                self.assertTrue(s3.policy_schuetzt_bypass({"Statement": regeln}, "synthetic-bucket"))
+        for regeln in ([andere, teil], [teil, andere], [andere, {**regel, "Resource": "arn:aws:s3:::other/*"}]):
+            with self.subTest(regeln=regeln):
+                self.assertFalse(s3.policy_schuetzt_bypass({"Statement": regeln}, "synthetic-bucket"))
+
+    def test_sr_b4_z1_ergebnis(self):
+        class FakeBucketS3:
+            def __init__(self, policy):
+                self.policy = policy
+
+            def call(self, operation, *args):
+                if operation == "get-bucket-versioning":
+                    return {"Status": "Enabled"}
+                if operation == "get-object-lock-configuration":
+                    return {"ObjectLockConfiguration": {"ObjectLockEnabled": "Enabled"}}
+                if operation == "get-bucket-policy":
+                    return {"Policy": self.policy}
+                if operation == "list-object-versions":
+                    return {"Versions": [], "DeleteMarkers": [], "IsTruncated": False}
+                if operation == "list-multipart-uploads":
+                    return {"Uploads": [], "IsTruncated": False}
+                raise AssertionError(operation)
+
+        policy = s3.policy_fuer("synthetic-bucket")
+        ausgabe = io.StringIO()
+        with contextlib.redirect_stdout(ausgabe):
+            s3.produktiv_pruefen(FakeBucketS3(json.dumps(policy)), "synthetic-bucket")
+        self.assertIn("Wirksame Policy und Provider-Berechtigungen zusätzlich unabhängig bestätigen", ausgabe.getvalue())
+
+        policy["Statement"][0]["Condition"] = {"Bool": {"aws:SecureTransport": "true"}}
+        with self.assertRaisesRegex(WechselFehler, "nicht bestätigt.*unbedingte Deny-Regel"):
+            s3.produktiv_pruefen(FakeBucketS3(json.dumps(policy)), "synthetic-bucket")
+        with self.assertRaisesRegex(WechselFehler, "nicht bestätigt.*ungültig"):
+            s3.produktiv_pruefen(FakeBucketS3('{"Statement": [], "Statement": []}'), "synthetic-bucket")
+
     def test_produktiv_pruefung_blockiert_unerwartete_default_retention(self):
         class FakeBucketS3:
             def call(self, operation, *args):

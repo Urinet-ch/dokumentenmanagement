@@ -1,5 +1,11 @@
 # UriNet Archiv — Umsetzungsplan
 
+**Nachtrag Fabian 12.12.2026:** Die neuere Planung sieht Stufe B am 18.12. ohne echte Belege vor; die
+Restore-Probe ist am 16.12. vorgesehen. Echte Belege und der aktive Penetrationstest folgen erst nach Behebung
+der hohen Befunde, der Test mit getrennter Testinstanz und menschlichem Prüfer. Zur gesonderten Freigabe und
+den aktuellen Nachweisen siehe [Go/No-go-Unterlage](betrieb/go-no-go-18-12.md); ältere Terminangaben unten
+bleiben historisch.
+
 Stand 08.11.2026 · Grundlage: Konzept «UriNet Archiv — Konzept und Anforderungen» und die
 Specs unter `.kiro/specs/`.
 

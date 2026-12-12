@@ -200,6 +200,11 @@ public class DownloadSchritte {
         assertThat(Integer.parseInt(gueltig.group(1))).isPositive().isLessThanOrEqualTo(300);
     }
 
+    @Dann("setzt die API-Antwort X-Content-Type-Options auf «{word}»")
+    public void typSchutz(String wert) {
+        assertThat(antwort.header("X-Content-Type-Options")).isEqualTo(wert);
+    }
+
     @Und("die Adresse liefert «{}»")
     public void inhalt(String erwartet) throws Exception {
         if (antwort.statusCode() == 200 && !"application/json".equals(antwort.contentType().split(";")[0])) {

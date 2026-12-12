@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { axeBefunde, farbschemaSetzen } from './gemeinsam.mjs';
 import { basisUrl, benutzer, keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
 import { dokumentAus } from '../hilfen/archiv-attrappe.mjs';
-import { echteDokumente } from '../hilfen/echtes-backend.mjs';
+import { direktLesen, echteDokumente } from '../hilfen/echtes-backend.mjs';
 import { platzhalterPruefen } from '../hilfen/platzhalter.mjs';
 
 Then(/^erklärt der Eingangskorb dem Treuhänder den leeren, gefilterten Zustand$/, async function () {
@@ -163,9 +163,28 @@ Then(/^lässt sich die Grossansicht über das Vorschaubild öffnen und schliesse
   await dialog.locator('[data-test=vergroessern]').click();
   await dialog.getByText('125 %', { exact: true }).waitFor();
   assert.equal(await dialog.locator('[data-test=grosses-bild]').evaluate((img) => img.style.width), '125%');
-  assert.ok(this.archiv.vorschauAufrufe.some((aufruf) => aufruf.seite === 2));
   await dialog.locator('[data-test=datei-oeffnen]').waitFor();
-  assert.deepEqual(this.archiv.dateiAufrufe[0], { id: 'd-1', variante: 'pdfa', ansicht: 'vorschau', nr: null });
+  if (this.weiterleitung) {
+    const dokumentId = echteDokumente(this).get('Beispielbeleg');
+    assert.ok(dokumentId, 'kein echtes Eingangskorb-Dokument angelegt');
+    const vorschau = (seite) =>
+      this.weiterleitung.anfragen.find(
+        (anfrage) =>
+          anfrage.methode === 'GET' &&
+          anfrage.pfad === `/api/v1/dokumente/${dokumentId}/vorschau` &&
+          anfrage.query.get('seite') === String(seite) &&
+          anfrage.status === 200,
+      );
+    await warten(() => vorschau(1) && vorschau(2), 'echte Seitenvorschauen fehlen');
+    assert.equal(vorschau(1).headers['content-type'], 'image/png');
+    assert.equal(vorschau(2).headers['content-type'], 'image/png');
+    const dokument = await direktLesen('inhaber', 'urinet', dokumentId);
+    assert.equal(dokument.status, 'EINGANGSKORB');
+    assert.equal(dokument.titel, 'Beispielbeleg');
+  } else {
+    assert.ok(this.archiv.vorschauAufrufe.some((aufruf) => aufruf.seite === 2));
+    assert.deepEqual(this.archiv.dateiAufrufe[0], { id: 'd-1', variante: 'pdfa', ansicht: 'vorschau', nr: null });
+  }
   await this.seite.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await karte.getByLabel('Titel').inputValue(), 'Geänderter Entwurf');

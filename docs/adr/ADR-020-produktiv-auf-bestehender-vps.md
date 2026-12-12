@@ -6,6 +6,12 @@ Löst ADR-010 teilweise ab (Punkte 5 und 6 sowie die Alternative «Dauerhaft auf
 
 **Datum:** 28.11.2026
 
+**Nachtrag Fabian 12.12.2026:** Das geplante Go für Stufe B am 18.12. erfolgt ohne echte Belege. Aktiver
+Penetrationstest und echte Belege folgen erst nach Behebung der hohen Befunde; der Test braucht eine getrennte
+Testinstanz und einen menschlichen Prüfer. Die gesonderte Freigabe echter Belege bleibt offen. Die Restore-Probe
+ist am 16.12. vorgesehen; 31.6 folgt nach dem Start. Siehe
+[Go/No-go-Unterlage](../betrieb/go-no-go-18-12.md). Der Nachtrag vom 11.12. ist insoweit überholt.
+
 **Nachtrag 11.12.2026 (Entscheid Fabian):** Go und Stichtag neu 18.12.2026 statt 31.12.2026 bzw. 01.01.2027;
 Leistungsmessung 31.6 darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate. Der letzte Stufe-A-Deploy
 und der Stufe-B-Deploy finden beim Wechsel am 17.12. statt; Schreibstopp ist am 16.12. Testdaten werden erst nach
