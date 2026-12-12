@@ -40,7 +40,7 @@ Abgeleitet aus den Taskdateien und dem Bericht `docs/sicherheit/review-2026-12.m
 Massgeblich ist die Go/No-go-Checkliste `docs/betrieb/start-echtbelege.md`; diese Übersicht ersetzt
 sie nicht. **Entscheid Fabian 11.12.2026:** Go und Stichtag der Umstellung neu 18.12.2026 (bisher Go bis
 31.12.2026 und Stichtag 01.01.2027). Schreibstopp 16.12.; letzter Stufe-A-Deploy und Stufe-B-Deploy beim Wechsel
-am 17.12.; Abnahme Security Review vor dem Wechsel. Die Testdaten dürfen erst nach Ablauf aller Sperren und frühestens
+am 17.12.; Abnahme Security Review bis 15.12. Die Testdaten dürfen erst nach Ablauf aller Sperren und frühestens
 24 Stunden nach dem letzten Upload gelöscht werden. Die Daten allein garantieren die Frist nicht; bei Nichteinhaltung
 werden Löschung und Stufe-B-Deploy verschoben. Die Leistungsmessung 31.6 darf nach dem Start erfolgen; alle übrigen
 Gates bleiben.
@@ -64,11 +64,11 @@ Ohne Go/No-go kommt kein echter Beleg ins Archiv; Fabian entscheidet bei No-go �
 | Stufenwerte und Repo-Prüfungen | Spec 01, 31.2 | Offen; die Compose-Datei auf `main` beschreibt weiterhin Stufe A. | Backend/Infra; Repo-Prüfungen bis 11.12., Merge und Deploy erst im Wechsel am 17.12. |
 | Speichermessung und Schutzmassnahmen | Spec 01, 31.3 | Fabian bestätigte am 11.12. den zweiten Messlauf und die Netzprüfung; dokumentiert in [Messbericht](spikes/stufe-a-speicher.md). Stufe-B-Netze beim Wechsel erneut prüfen. | Fabian/Infra; erneute Netzprüfung am 17.12. |
 | Sicherung und Restore-Probe | Spec 01, 31.4 | Offen. Zwei grüne Workflow-Läufe vom 06.12. sind in [Restore-Nachweisen](abnahme/restore-probe-nachweise.md) erfasst, belegen aber nicht alle geforderten Prüfungen. #1214, #1206 und #1194 sind gemergte Teilvorbereitungen. | Fabian/Infra; 16.12., zwingend vor 31.7. |
-| Überwachung | Spec 01, 31.5 | Offen; #1222 ist gemergte Vorbereitung, kein Betriebsnachweis. | Fabian/Infra; zwingend vor 31.7. |
+| Überwachung | Spec 01, 31.5 | Offen; #1222 ist gemergte Vorbereitung, kein Betriebsnachweis. | Fabian/Infra; bis 15.12., zwingend vor 31.7. |
 | Leistungsmessung | Spec 01, 31.6 | Offen; #1172 ist Draft. Am 11.12. entschieden: darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate. | Fabian/Infra; Termin offen, Messung bleibt geschuldet. |
 | Synthetischer Probelauf | Spec 09, 29.10 | Offen; Ergebnisbericht noch leer. | Fabian/QA; vor dem Schreibstopp am 16.12. |
 | Wechsel und Bereinigung | Spec 01, 31.7 | Offen. #1209 ist gemergt und liefert Stopp-/Bereinigungswerkzeuge, aber keine Ausführung oder Betriebsabnahme. | Fabian/Infra; geplant 17.12.; nur nach abgelaufenen Sperren und mindestens 24 Stunden seit dem letzten Upload. |
-| Security-Abnahme Priorität 1 | Spec 13, 44.7 | Offen; Bericht und Freigabe fehlen. | Review/Zweitlesung und Fabian; vor 31.7; Review nicht kürzen. |
+| Security-Abnahme Priorität 1 | Spec 13, 44.7 | Offen; Bericht und Freigabe fehlen. Richtwert: Welle 43 bis 14.12. und Welle 44 samt Abnahme bis 15.12.2026. | Review/Zweitlesung und Fabian; Abnahme bis 15.12., vor 31.7; Review nicht kürzen. |
 | Go/No-go für echte Belege | Spec 01, 31.8 | Offen. #1192 ist eine gemergte Checkliste, kein Betriebsnachweis oder Go. Das geplante Go ohne echte Belege ersetzt es nicht. | Fabian/QA; gesondert nach 31.7 und 44.7. |
 
 31.6 bleibt offen und ist nach Entscheid vom 11.12.2026 kein Wechsel- oder Go-Gate mehr. Letzter Stufe-A-Deploy,

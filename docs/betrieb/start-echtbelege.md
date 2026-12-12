@@ -66,11 +66,11 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
 | 31.2 – Stufenwerte und Prüfungen | In `tasks.md` offen; die Compose-Datei auf `main` beschreibt weiterhin Stufe A. Der Repo-Stand ersetzt weder Merge noch Deploy. | Backend/Infra; Repo-Prüfungen bis 11.12., Merge und Deploy erst im Wechsel am 17.12. |
 | 31.3 – Speicher und Schutz | Fabian bestätigte am 11.12. den zweiten Messlauf und die Netzprüfung; dokumentiert in [Messbericht](../spikes/stufe-a-speicher.md). Die Prüfung der Stufe-B-Netze bleibt beim Wechsel offen. | Fabian/Infra; erneute Netzprüfung beim Wechsel am 17.12. |
 | 31.4 – Sicherung und Restore-Probe | Offen. Zwei grüne Workflow-Läufe vom 06.12. sind im [Nachweisentwurf](../abnahme/restore-probe-nachweise.md) erfasst; sie belegen nicht alle geforderten Prüfungen. #1214, #1206 und #1194 sind gemergte Teilvorbereitungen, keine Betriebsabnahme. | Fabian/Infra; 16.12. und zwingend vor 31.7. |
-| 31.5 – Überwachung | Offen; #1222 ist gemergte Vorbereitung, kein Betriebsnachweis. | Fabian/Infra; zwingend vor 31.7. |
+| 31.5 – Überwachung | Offen; #1222 ist gemergte Vorbereitung, kein Betriebsnachweis. | Fabian/Infra; bis 15.12. und zwingend vor 31.7. |
 | 31.6 – Leistungsmessung | Offen; PR #1172 ist Draft. Nach Entscheid vom 11.12. darf die Messung nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate. | Fabian/Infra; Termin noch festzulegen, Messung bleibt geschuldet. |
 | 29.10 – synthetischer Probelauf | Offen; das Ergebnisprotokoll ist noch kein Betriebsnachweis. | Fabian/QA; vor dem Schreibstopp am 16.12. |
 | 31.7 – Wechsel und Bereinigung | Offen. PR #1209 ist gemergt und liefert Stopp-/Bereinigungswerkzeuge; die Ausführung, das vollständige Inventar und das Wechselprotokoll fehlen weiterhin. | Fabian/Infra; geplant 17.12., nur nach Ablauf aller Sperren und mindestens 24 Stunden seit dem letzten Upload. |
-| 44.7 – Security-Abnahme | Offen; Bericht und Freigabe fehlen. Das Review wird nicht gekürzt. Aktiver Penetrationstest nach 44.7 und Behebung der hohen Befunde, mit getrennter Testinstanz und menschlichem Prüfer. | Review/Zweitlesung und Fabian; vor 31.7. |
+| 44.7 – Security-Abnahme | Offen; Bericht und Freigabe fehlen. Spec 13 plant Welle 43 bis 14.12. und Welle 44 samt Abnahme bis 15.12.2026; das Review wird nicht gekürzt. Aktiver Penetrationstest nach 44.7 und Behebung der hohen Befunde, mit getrennter Testinstanz und menschlichem Prüfer. | Review/Zweitlesung und Fabian; Abnahme bis 15.12., vor 31.7. |
 | 31.8 – Go/No-go für echte Belege | Offen. PR #1192 ist eine gemergte Checkliste mit Nachweisquellen, kein Go-Nachweis. | Fabian/QA; gesondert nach 31.7 und der Security-Abnahme. |
 
 Die Reihenfolge samt Abbruchkriterien und Rückwegen ist in
@@ -224,7 +224,8 @@ nicht vorab abgehakt.
 | --- | --- |
 | 02.12.2026 | 31.1 Zielzeit für den Wiederanlauf – erledigt: ein Arbeitstag (entschieden 30.11.2026) |
 | 09.12.2026 | 31.10 eigenes Netz für Traefik und das Archiv (Infra-Repo) |
-| vor dem Wechsel | Wechselvoraussetzungen einschliesslich 31.5 Überwachung, synthetischem Probelauf 29.10 und Security-Abnahme 44.7 abschliessen |
+| bis 15.12.2026 | Security-Abnahme 44.7 und Überwachung 31.5 abschliessen |
+| vor dem Wechsel | Übrige Wechselvoraussetzungen einschliesslich synthetischem Probelauf 29.10 abschliessen |
 | 16.12.2026 | 31.4 Restore-Probe und Schreibstopp Stufe A; ab Schreibstopp keine Uploads mehr |
 | 17.12.2026 | Erst letzter Stufe-A-Deploy, dann nach Ablauf aller Sperren und frühestens 24 Stunden seit dem letzten Upload Testbestand vollständig löschen, anschliessend Stufe-B-Deploy; Reihenfolge nur bei erfüllter Frist |
 | 18.12.2026 | Geplantes Go/No-go Stufe B ohne echte Belege; echte Eingänge bleiben geschlossen |

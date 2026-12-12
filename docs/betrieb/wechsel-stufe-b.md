@@ -50,8 +50,8 @@ nicht als Betriebsnachweis.
 **Fehlt ein Eintrag oder Nachweis, wird der Wechsel nicht begonnen.** Die Arbeitsanleitung darf nicht durch Annahmen,
 einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsnachweis umgedeutet werden.
 
-**Zeitplan (Entscheide Fabian vom 11. und 12.12.2026):** Die Security-Abnahme 44.7 bleibt vor dem Wechsel
-erforderlich. Restore-Probe 31.4 und Schreibstopp Stufe A sind am 16.12. geplant; letzter Stufe-A-Deploy am 17.12.
+**Zeitplan (Entscheide Fabian vom 11. und 12.12.2026):** Die Security-Abnahme 44.7 und Überwachung 31.5 bleiben bis
+15.12. und vor dem Wechsel erforderlich. Restore-Probe 31.4 und Schreibstopp Stufe A sind am 16.12. geplant; letzter Stufe-A-Deploy am 17.12.
 vor dem vollständigen Löschen aller Testdaten, danach Stufe-B-Deploy am selben Tag; Go/No-go ohne echte Belege am
 18.12. Echte Eingänge bleiben bis zur gesonderten Freigabe geschlossen. Aktiver Penetrationstest und echte Belege
 folgen erst nach Behebung der hohen Befunde; der Test nach 44.7 mit getrennter Testinstanz und menschlichem Prüfer.
