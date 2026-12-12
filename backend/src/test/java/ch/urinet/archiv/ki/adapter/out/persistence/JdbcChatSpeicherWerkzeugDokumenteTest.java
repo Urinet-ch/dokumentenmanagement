@@ -317,6 +317,13 @@ class JdbcChatSpeicherWerkzeugDokumenteTest {
         given().auth().oauth2(inhaber).header("If-Match", "\"0\"").contentType("application/json")
                 .body("{}").when().post("/api/v1/wissensentwuerfe/" + entwurf + "/aenderungen/1/annehmen")
                 .then().statusCode(422);
+        ChatAntwort folge = new ChatAntwort("Folgeantwort.", List.of(), List.of(), Optional.empty(), ChatStatus.OK, true)
+                .mitKontextDokumente(List.of(dokument));
+        long folgeId = im(URINET, () -> speicher.antwortSpeichern(gespraech, folge, Instant.now()));
+        Map<String, String> folgeAnfrage = Map.of("nachrichtId", Long.toString(folgeId));
+        String folgeEntwurf = given().auth().oauth2(mitarbeiter).contentType("application/json")
+                .body(folgeAnfrage).when().post(pfad).then().statusCode(201).extract().path("id");
+        entwuerfe.add(UUID.fromString(folgeEntwurf));
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement befehl = verbindung.prepareStatement(
                      "update m_urinet.dokument set vertraulichkeit = 'PERSONAL' where id = ?")) {
@@ -325,6 +332,8 @@ class JdbcChatSpeicherWerkzeugDokumenteTest {
         }
         given().auth().oauth2(mitarbeiter).contentType("application/json")
                 .body(anfrage).when().post(pfad).then().statusCode(404);
+        given().auth().oauth2(mitarbeiter).contentType("application/json")
+                .body(folgeAnfrage).when().post(pfad).then().statusCode(404);
         ChatAntwort verboten = new ChatAntwort("Zahl", List.of(
                 new WerkzeugAufruf("kennzahl", Map.of(), List.of(), Optional.empty(),
                         Optional.of(ChatEreignis.Kontextstufe.NORMAL))), List.of(), Optional.empty(), ChatStatus.OK, true);
