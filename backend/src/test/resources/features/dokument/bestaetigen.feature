@@ -50,6 +50,22 @@ Funktionalität: Dokument bestätigen und archivieren
     Und hat das Dokument «Q» diese Werte:
       | vertraulichkeit | INTERN |
 
+  @req-8.2
+  Szenario: Ein bestehender Kontakt mit langem Namen lässt sich zuordnen
+    Angenommen im Mandanten «urinet» gibt es den Kontakt «Bestand» mit einem Namen von 250 Zeichen
+    Und im Mandanten «urinet» liegt das Dokument «Q» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
+    Wenn «inhaber-urinet» das Dokument «Q» so bestätigt:
+      | art      | QUITTUNG   |
+      | titel    | Quittung   |
+      | datum    | 2026-03-10 |
+      | partner  | Bestand    |
+      | richtung | AUSGABE    |
+      | betrag   | 12.00      |
+      | waehrung | CHF        |
+    Dann meldet das Archiv Status 202
+    Und ist das Dokument «Q» im Status «ARCHIVIERUNG»
+    Und hat das Dokument «Q» den Kontakt «Bestand» mit einem Namen von 250 Zeichen
+
   @req-2.22
   Szenario: Die bestätigte Vertraulichkeit ersetzt die der Art
     Angenommen im Mandanten «urinet» liegt das Dokument «Q» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»

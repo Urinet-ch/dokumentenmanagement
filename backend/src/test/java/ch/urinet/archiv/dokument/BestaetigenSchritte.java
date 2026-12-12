@@ -249,6 +249,21 @@ public class BestaetigenSchritte {
         kontakte.put(name, new Ort(mandant, id));
     }
 
+    @Angenommen("im Mandanten «{word}» gibt es den Kontakt «{word}» mit einem Namen von {int} Zeichen")
+    public void kontaktMitLangemNamen(String mandant, String name, int laenge) throws SQLException {
+        kontakt(mandant, name);
+        String langerName = "x".repeat(laenge);
+        ausfuehren("update " + schema(mandant) + ".kontakt set name = ?, name_normalisiert = ? where id = ?",
+                langerName, langerName, kontakte.get(name).id());
+    }
+
+    @Dann("hat das Dokument «{word}» den Kontakt «{word}» mit einem Namen von {int} Zeichen")
+    public void dokumentHatKontaktMitLangemNamen(String name, String kontakt, int laenge) throws SQLException {
+        Ort ort = ort(name);
+        assertThat(spalte(ort, "partner_id")).isEqualTo(kontakte.get(kontakt).id());
+        assertThat(spalte(ort, "partner_name")).isEqualTo("x".repeat(laenge));
+    }
+
     @Angenommen("das Dokument «{word}» hat die Art «{word}», die Belegnummer «{word}» und den Partner «{word}»")
     public void beleg(String name, String art, String belegnummer, String partner) throws SQLException {
         Ort ort = ort(name);
