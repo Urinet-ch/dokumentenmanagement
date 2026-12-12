@@ -440,6 +440,42 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(jahr.value).toBe('2027');
   });
 
+  it('speichert einen Beleg von 2026 mit Eingang 2027 im vorbelegten Steuerjahr 2026', async () => {
+    await zeigen(dokument({
+      eingang: '2027-01-02T08:30:00Z',
+      datum: null,
+      vorschlag: {
+        datum: '2026-12-31',
+        steuerVorschlaege: [
+          { steuerjahr: '2027', kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+
+    const form = element.querySelector<HTMLElement>('[data-test=steuer-korrektur-0]')!;
+    const eingaben = form.querySelectorAll<HTMLInputElement>('input');
+    expect(eingaben[0].value).toBe('2026');
+    for (const [index, wert] of ['BANKZINS', '12.35', 'CHF', 'Belegdatum geprüft'].entries()) {
+      eingaben[index + 1].value = wert;
+      eingaben[index + 1].dispatchEvent(new Event('input'));
+    }
+    await fixture.whenStable();
+    await klicken(T.steuerKorrekturSpeichern);
+
+    const anfrage = await antworten('/api/v1/dokumente/d1/steuer-markierungen', {
+      id: 'm1',
+      version: 1,
+      status: 'VORGESCHLAGEN',
+      betragQuelle: 'MANUELL',
+      steuerjahr: 2026,
+      kategorieCode: 'BANKZINS',
+      betrag: 12.35,
+      waehrung: 'CHF',
+    }, 201, 'Created');
+    expect(anfrage.body.steuerjahr).toBe(2026);
+  });
+
   it('speichert eine berechtigte Korrektur als manuellen Vorschlag', async () => {
     await zeigen(dokument({
       ...MIT_VORSCHLAG,
