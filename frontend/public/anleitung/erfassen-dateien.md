@@ -10,6 +10,7 @@ Digitale Belege wie PDF-Rechnungen oder eingescannte Dokumente laden Sie unter �
 6. Mit «Weitere Dateien erfassen» beginnen Sie von vorn.
 
 Jede Datei wird ein eigenes Dokument, ausser Sie fassen Bilder zusammen.
+Für den Mandanten Urinet bestimmt das Rechnungs- oder Belegdatum das Geschäftsjahr, nicht das Datum des Hochladens.
 
 ## Mehrere Bilder als ein Dokument
 

@@ -19,6 +19,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -111,6 +112,38 @@ class JdbcExportBelegeTest {
                         throw e;
                     }
                 }
+                Testdokumente.loeschen(datenbank, code, ids);
+            }
+        }
+    }
+
+    @Test
+    void belegdatum2026BleibtBeiEingang2027ImExport2026() throws Exception {
+        for (String code : List.of("urinet", "vhf-gsk")) {
+            MandantCode mandant = new MandantCode(code);
+            mandantVorhanden(code);
+            List<UUID> ids = new ArrayList<>();
+            try {
+                UUID spaeterEingegangen = dokument(code, "NORMAL", true, ids);
+                try (Connection c = datenbank.getConnection();
+                     PreparedStatement p = c.prepareStatement("update " + mandant.schema()
+                             + ".dokument set datum = ?, eingang = ?, geschaeftsjahr = ? where id = ?")) {
+                    p.setObject(1, LocalDate.of(2026, 12, 17));
+                    p.setTimestamp(2, Timestamp.from(Instant.parse("2027-01-05T00:30:00Z")));
+                    p.setInt(3, 2026);
+                    p.setObject(4, spaeterEingegangen);
+                    p.executeUpdate();
+                }
+
+                try (var thread = Executors.newSingleThreadExecutor()) {
+                    var export2026 = thread.submit(() -> kontext.mit(mandant,
+                            () -> belege.seite(2026, Optional.empty(), 100))).get(30, TimeUnit.SECONDS);
+                    var export2027 = thread.submit(() -> kontext.mit(mandant,
+                            () -> belege.seite(2027, Optional.empty(), 100))).get(30, TimeUnit.SECONDS);
+                    assertThat(export2026).extracting(ExportBelege.Beleg::id).contains(spaeterEingegangen);
+                    assertThat(export2027).extracting(ExportBelege.Beleg::id).doesNotContain(spaeterEingegangen);
+                }
+            } finally {
                 Testdokumente.loeschen(datenbank, code, ids);
             }
         }

@@ -40,6 +40,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -161,6 +162,20 @@ public class BestaetigenSchritte {
                 inhalt("PDF/A").length);
         ausfuehren("update " + schema(mandant) + ".dokument set sha256_pdfa = ?, s3_pdfa = ?, s3_version_pdfa = ?, "
                 + "seiten = 1 where id = ?", pdfa.sha256(), VerarbeitungTestHilfe.pdfaSchluessel(id), pdfa.versionId(), id);
+    }
+
+    @Angenommen("das Dokument «{word}» ging am {string} ein")
+    public void eingangSetzen(String name, String zeitpunkt) throws SQLException {
+        Ort ort = ort(name);
+        ausfuehren("update " + schema(ort.mandant()) + ".dokument set eingang = ? where id = ?",
+                Timestamp.from(Instant.parse(zeitpunkt)), ort.id());
+    }
+
+    @Angenommen("das Belegdatum von «{word}» ist nachträglich auf {string} gesetzt")
+    public void belegdatumSetzen(String name, String datum) throws SQLException {
+        Ort ort = ort(name);
+        ausfuehren("update " + schema(ort.mandant()) + ".dokument set datum = ? where id = ?",
+                Date.valueOf(datum), ort.id());
     }
 
     @Angenommen("im Mandanten «{word}» liegt das Dokument «{word}» ohne PDF\\/A im Eingangskorb, erfasst von «{word}»")

@@ -143,8 +143,10 @@ zulässig. Manuelle Beträge, Teilbeträge und Korrekturen einschliesslich Mehrf
 eine neue Pflichtbegründung.
 
 Das Steuerjahr ist eine Jahreszahl von 1 bis 9999; im Privatmandanten bezeichnet sie ein
-Kalenderjahr, im Firmenmandanten ein Geschäftsjahr. Es muss nicht dem Belegdatum oder dem
-Geschäftsjahr des Dokuments entsprechen.
+Kalenderjahr, im Firmenmandanten ein Geschäftsjahr. Im Eingangskorb wird es aus dem Belegdatum
+vorbelegt; fehlt das Belegdatum, gilt das Jahr des Eingangszeitpunkts in `Europe/Zurich`. Diese
+Vorbelegung ist änderbar und erzwingt keine Gleichheit mit Belegdatum oder Geschäftsjahr des
+Dokuments (Entscheid Fabian 11.12.2026).
 
 Datum, Partner, Originalbetrag und Quelldokument-URL werden über das verknüpfte Dokument und
 `dokument_finanz` gelesen, nicht in jeder Markierung dupliziert. Der angesetzte Steuerbetrag ist
@@ -204,6 +206,10 @@ ist ein Schemafehler und wird nicht abgeschnitten. Dies begrenzt nur die KI-Antw
 Anzahl manuell erfasster Markierungen. Weitere Positionen sind gegebenenfalls manuell zu erfassen.
 Ein vollständiger KI-Vorschlag wird unabhängig vom Beleg- oder Geschäftsjahr des Dokuments
 als unbestätigte Markierung abgelegt; das Steuerjahr muss im gültigen Bereich 1 bis 9999 liegen.
+Bei einer manuellen Korrektur im Eingangskorb wird das Steuerjahr zunächst aus dem Belegdatum
+vorbelegt; fehlt dieses, wird das Jahr des Eingangszeitpunkts in `Europe/Zurich` verwendet.
+Die berechtigte Person kann dieses Jahr vor dem Speichern ändern. Das gespeicherte Steuerjahr
+bleibt ein Vorschlag, bis es ausdrücklich bestätigt wird.
 
 Die KI darf keine Steuermarkierung bestätigen. Die bisherige Bestätigung im Eingangskorb bleibt
 massgeblich; bei archivierten Dokumenten erfolgt die Prüfung ausserhalb des Eingangskorbs.
