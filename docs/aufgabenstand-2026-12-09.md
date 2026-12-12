@@ -1,5 +1,10 @@
 # Aufgabenstand der Specs 01–13 (09.12.2026)
 
+**Nachtrag 12.12.2026:** Die folgenden Zahlen und Statusangaben sind eine historische Momentaufnahme.
+Abweichende neuere Entscheide und Termine stehen in der
+[Go/No-go-Unterlage](betrieb/go-no-go-18-12.md): Stufe B am 18.12. ohne echte Belege, Restore-Probe am 16.12.
+und spätere gesonderte Freigabe echter Belege.
+
 Grundlage: `origin/main` bei Commit `1c3f502e708cf31f85c385d6b345500ac728e901`
 (Commitzeit 09.12.2026, 14:05 Uhr, Schweiz). Gezählt sind die Checkboxen in den Taskdateien
 dieses Stands, einschliesslich optionaler Aufgaben und offener Punkte. Offene PRs und
