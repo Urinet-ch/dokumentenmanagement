@@ -110,8 +110,10 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.6, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.7 B7 KI ohne öffentlichen Chat [Review]
+- [x] 43.7 B7 KI ohne öffentlichen Chat [Review]
   - Stand von PR #953 (Abgrenzung des Belegtexts im Erfassungsprompt) berücksichtigen; öffentlicher Chat folgt in 45.2.
+  - Erledigt 12.12.2026 (erste Lesung): Abschnitt B7 im Bericht; Befunde SR-B7-01 bis SR-B7-03 und SR-B7-Z1 bis
+    SR-B7-Z6, Aufgaben 46.148 und 46.149. Angaben zu Quellstand und ASVS-Zuordnung teilweise ausstehend.
   - _Anforderungen: 3.7, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -133,9 +135,11 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.11, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.11 B12 Lieferkette und CI [Review]
+- [x] 43.11 B12 Lieferkette und CI [Review]
   - Einschliesslich Arbeitsweise der Agenten: Merge-Rechte, Tokens, Verhalten bei präpariertem Text in Repo, PR oder
     Issue.
+  - Erledigt 12.12.2026 (erste Lesung): Abschnitt B12 im Bericht; Befunde SR-B12-01 bis SR-B12-12,
+    Aufgaben 46.143 bis 46.146.
   - _Anforderungen: 3.12, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -144,7 +148,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.13, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.13 B14 Protokollierung, Fehler, Datenschutz [Review]
+- [x] 43.13 B14 Protokollierung, Fehler, Datenschutz [Review]
+  - Erledigt 12.12.2026 (erste Lesung): Abschnitt B14 im Bericht; Befunde SR-B14-01 bis SR-B14-09,
+    Aufgabe 46.147.
   - _Anforderungen: 3.14, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -377,3 +383,39 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Betroffen: Spec 01, Req 4.10. Prüfbereich B9, ASVS V2, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_
+
+- [ ] 46.143 SR-B12-01 Merge-Gate: Prüfung der Kommentarurheber (`mittel`) [Infra]
+  - Behoben 12.12.2026 im Werkzeug-Repo; Nachprüfung ausstehend.
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V15.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [ ] 46.144 SR-B12-02 Merge-Gate: Umfang der Schutzliste (`mittel`) [Infra]
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V15.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [ ] 46.145 SR-B12-03 Deploy: Umfang der Geheimnisse je Umgebung (`mittel`) [Infra]
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V13.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [ ] 46.146 SR-B12-04 Scan-Eingang: CI-Test und Abhängigkeitsüberwachung (`mittel`) [Infra]
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V15.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [ ] 46.147 SR-B14-01 Keycloak-Ereignisse für Zugangsdaten-Änderungen (`mittel`) [Infra]
+  - Betroffen: Spec 13, Req 3.14. Prüfbereich B14, ASVS V16.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.13_
+
+- [ ] 46.148 SR-B7-01 Erfassung: Abgrenzung aller Belegdaten im Prompt (`mittel`) [Backend]
+  - Betroffen: Spec 01, Req 7.1; Spec 13, Req 3.7. Prüfbereich B7, ASVS V1.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.7_
+
+- [ ] 46.149 SR-B7-02 Chat: Abgrenzung gespeicherter Metadaten (`mittel`) [Backend]
+  - Betroffen: Spec 02, Req 5.3; Spec 13, Req 3.7. Prüfbereich B7, ASVS V1.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.7_
