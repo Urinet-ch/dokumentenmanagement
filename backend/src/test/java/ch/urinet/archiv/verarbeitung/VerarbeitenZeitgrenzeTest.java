@@ -4,6 +4,7 @@ import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.WerkzeugImageTestRessource;
+import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -11,6 +12,7 @@ import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -63,19 +65,38 @@ class VerarbeitenZeitgrenzeTest {
     @Inject
     AuftragTestHilfe auftraege;
 
+    @Inject
+    AgroalDataSource datenbank;
+
     @ConfigProperty(name = "archiv.ocr.arbeitsverzeichnis")
     Path arbeitsverzeichnis;
 
+    private Long auftragId;
+    private Set<Long> auftraegeVorher = Set.of();
+
+    @BeforeEach
+    void vorbereiten() throws Exception {
+        hilfe.vorbereiten();
+        auftraegeVorher = AuftragRestPruefung.bestand(datenbank);
+    }
+
+    @AfterEach
+    void aufraeumen() throws Exception {
+        if (auftragId != null) {
+            AuftragRestPruefung.loeschen(datenbank, List.of(auftragId));
+        }
+        AuftragRestPruefung.keineNeuen(datenbank, auftraegeVorher);
+    }
 
     @Test
     @DisplayName("SR-B5-02: Wiederholungsverhalten")
     void zeitueberschreitungInOcrMyPdfBeendetAutomatischeWiederholung() throws Exception {
-        hilfe.vorbereiten();
         byte[] pdf = OcrTestdateien.bildPdf(Collections.nCopies(SEITEN, seite(4,
                 "Langer Testbeleg", "Zeile mit Text fuer die Texterkennung", "Noch eine Zeile Text")));
         List<Quelle> dateien = List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf", pdf));
         UUID id = hilfe.anlegen("urinet", "SCAN", dateien);
         long auftrag = hilfe.einreihen("urinet", id);
+        auftragId = auftrag;
         Set<Path> verzeichnisseVorher = verzeichnisse();
 
         AtomicBoolean ocrmypdfGesehen = new AtomicBoolean();

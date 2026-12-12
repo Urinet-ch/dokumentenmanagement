@@ -44,6 +44,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -67,6 +68,8 @@ class VerarbeitungResilienzTest {
 
     private static final String MANDANT = "urinet";
     private final List<AuftragArbeiter> arbeiter = new ArrayList<>();
+    private final List<UUID> dokumentIds = new ArrayList<>();
+    private Set<Long> auftraegeVorher = Set.of();
 
     @Inject VerarbeitungTestHilfe hilfe;
     @Inject AuftragTestHilfe auftraege;
@@ -85,11 +88,22 @@ class VerarbeitungResilienzTest {
     @BeforeEach
     void vorbereiten() throws Exception {
         hilfe.vorbereiten();
+        auftraegeVorher = AuftragRestPruefung.bestand(datenquelle.get());
     }
 
     @AfterEach
-    void aufraeumen() {
+    void aufraeumen() throws Exception {
         arbeiter.forEach(AuftragArbeiter::herunterfahren);
+        try (Connection c = datenquelle.get().getConnection();
+             PreparedStatement s = c.prepareStatement(
+                     "delete from public.auftrag where mandant = ? and nutzlast->>'dokumentId' = ?")) {
+            for (UUID id : dokumentIds) {
+                s.setString(1, MANDANT);
+                s.setString(2, id.toString());
+                s.executeUpdate();
+            }
+        }
+        AuftragRestPruefung.keineNeuen(datenquelle.get(), auftraegeVorher);
     }
 
     @Test
@@ -242,7 +256,7 @@ class VerarbeitungResilienzTest {
     @DisplayName("SR-B5-02: Verarbeitungsprüfung")
     void beschaedigtesPdfEndetNachWiederholungenMitFehlerOhneDateiinhalt() throws Exception {
         String inhalt = "Synthetischer PDF-Inhalt der ungueltig ist";
-        UUID id = hilfe.anlegen(MANDANT, "SCAN", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
+        UUID id = anlegen(MANDANT, "SCAN", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
                 "application/pdf", inhalt.getBytes(StandardCharsets.UTF_8))));
         long auftrag = hilfe.einreihen(MANDANT, id);
 
@@ -305,7 +319,7 @@ class VerarbeitungResilienzTest {
 
     @Test
     void doppelteArchivierungVeraendertDasArchivNicht() throws Exception {
-        UUID id = hilfe.anlegen(MANDANT, "SCAN", "ARCHIVIERUNG",
+        UUID id = anlegen(MANDANT, "SCAN", "ARCHIVIERUNG",
                 List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf",
                         OcrTestdateien.textPdf("Synthetische Archivierung"))));
         auftraege.ausfuehren("update m_urinet.dokument set pdfa_fehlt = true where id = '" + id + "'");
@@ -463,13 +477,23 @@ class VerarbeitungResilienzTest {
         };
     }
 
+    private UUID anlegen(String mandant, String quelle, List<Quelle> dateien) throws SQLException {
+        return anlegen(mandant, quelle, "NEU", dateien);
+    }
+
+    private UUID anlegen(String mandant, String quelle, String status, List<Quelle> dateien) throws SQLException {
+        UUID id = hilfe.anlegen(mandant, quelle, status, dateien);
+        dokumentIds.add(id);
+        return id;
+    }
+
     private UUID dokument() throws Exception {
-        return hilfe.anlegen(MANDANT, "SCAN", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
+        return anlegen(MANDANT, "SCAN", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
                 "application/pdf", OcrTestdateien.textPdf("Synthetischer Resilienztest"))));
     }
 
     private UUID dokument(String quelle, String absender) throws Exception {
-        UUID id = hilfe.anlegen(MANDANT, quelle, List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
+        UUID id = anlegen(MANDANT, quelle, List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
                 "application/pdf", OcrTestdateien.textPdf("Synthetischer Resilienztest"))));
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement mail = verbindung.prepareStatement(

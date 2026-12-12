@@ -58,6 +58,7 @@ import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.suche.application.SuchePort;
 import ch.urinet.archiv.suche.domain.Suchanfrage;
 import ch.urinet.archiv.suche.domain.Suchergebnis;
+import ch.urinet.archiv.verarbeitung.AuftragRestPruefung;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.ClientProxy;
@@ -67,6 +68,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.RestAssured;
 import io.restassured.builder.MultiPartSpecBuilder;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -115,6 +117,10 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 class FehlerInjektionTest {
     private static final String MARKER = "SYNTHETISCHER_INHALT_7F42";
 
+    private record UploadProbe(String mandant, String dateiname) { }
+    private final List<UploadProbe> uploadProben = new ArrayList<>();
+    private Set<Long> auftraegeVorher = Set.of();
+
     @Inject MandantProvisionierung provisionierung;
     @Inject AgroalDataSource datenbank;
     @Inject SuchePort suche;
@@ -149,6 +155,26 @@ class FehlerInjektionTest {
                 }
             }
         }
+        auftraegeVorher = AuftragRestPruefung.bestand(datenbank);
+    }
+
+    @AfterEach
+    void auftraegeAufraeumen() throws Exception {
+        for (UploadProbe probe : uploadProben) {
+            String schema = new MandantCode(probe.mandant()).schema();
+            try (Connection c = datenbank.getConnection();
+                 PreparedStatement s = c.prepareStatement("""
+                         delete from public.auftrag
+                         where mandant = ? and typ = 'VERARBEITEN' and nutzlast->>'dokumentId' in (
+                             select id::text from %s.dokument where dateiname = ?
+                         )
+                         """.formatted(schema))) {
+                s.setString(1, probe.mandant());
+                s.setString(2, probe.dateiname());
+                s.executeUpdate();
+            }
+        }
+        AuftragRestPruefung.keineNeuen(datenbank, auftraegeVorher);
     }
 
     @Test
@@ -1078,10 +1104,12 @@ class FehlerInjektionTest {
         ByteArrayOutputStream funktionierendeDatei = new ByteArrayOutputStream();
         datei.writeTo(funktionierendeDatei);
         funktionierendeDatei.write("\n% vor dem Ausfall".getBytes(StandardCharsets.UTF_8));
-        for (String token : tokens) {
-            given().auth().oauth2(token).contentType("multipart/form-data")
+        for (int i = 0; i < tokens.size(); i++) {
+            String dateiname = "fehlerinjektion-" + UUID.randomUUID() + ".pdf";
+            uploadProben.add(new UploadProbe(List.of("urinet", "vhf-gsk").get(i), dateiname));
+            given().auth().oauth2(tokens.get(i)).contentType("multipart/form-data")
                     .multiPart(new MultiPartSpecBuilder(funktionierendeDatei.toByteArray()).controlName("dateien")
-                            .fileName("probe.pdf").mimeType("application/octet-stream").build())
+                            .fileName(dateiname).mimeType("application/octet-stream").build())
                     .when().post("/api/v1/dokumente").then().statusCode(202);
         }
         var original = ClientProxy.unwrap(s3Ablage);
