@@ -26,6 +26,7 @@ class AufbewahrungTest {
             "2026-03-15, 12-31, 2026",
             "2026-12-31, 12-31, 2026",
             "2026-06-30, 06-30, 2026",
+            "2026-07-01, 06-30, 2027",
             "2026-08-15, 06-30, 2027",
             "2026-01-01, 06-30, 2026",
             "2028-02-29, 02-29, 2028",
@@ -41,6 +42,7 @@ class AufbewahrungTest {
             // 31.12.2026 23:30 UTC ist in Zürich schon der 01.01.2027
             "2026-12-31T23:30:00Z, 2027",
             "2026-12-31T22:59:59Z, 2026",
+            "2026-12-31T23:00:00Z, 2027",
             "2026-06-30T21:59:59Z, 2026"})
     void geschaeftsjahrOhneBelegdatumAusEingangInZuerich(Instant eingang, int erwartet) {
         assertThat(Aufbewahrung.geschaeftsjahrVorschlagen(null, eingang, ende("12-31"))).isEqualTo(erwartet);
