@@ -76,9 +76,7 @@ When(
 
 async function weiterleitungWarten(welt, methode, pfad) {
   for (let versuch = 0; versuch < 600; versuch++) {
-    if (welt.weiterleitung?.fehler) {
-      throw welt.weiterleitung.fehler;
-    }
+    weiterleitungPruefen(welt);
     const anfrage = welt.weiterleitung?.anfragen.find(
       (eintrag) =>
         eintrag.methode === methode && eintrag.pfad === pfad && eintrag.status !== undefined,
@@ -89,6 +87,22 @@ async function weiterleitungWarten(welt, methode, pfad) {
     await new Promise((weiter) => setTimeout(weiter, 50));
   }
   throw new Error(`${methode} ${pfad} wurde im echten Archiv nicht beantwortet`);
+}
+
+function weiterleitungPruefen(welt) {
+  if (welt.weiterleitung?.fehler) {
+    throw welt.weiterleitung.fehler;
+  }
+}
+
+async function bestaetigungWarten(welt, dokumentId) {
+  const bestaetigung = await weiterleitungWarten(
+    welt,
+    'POST',
+    `/api/v1/dokumente/${dokumentId}/bestaetigen`,
+  );
+  assert.equal(bestaetigung.status, 202, JSON.stringify(bestaetigung.antwort));
+  return bestaetigung;
 }
 
 Then(
@@ -117,12 +131,7 @@ Then(
   async function () {
     const dokumentId = echteDokumente(this).get(EINGANGSKORB_TITEL);
     assert.ok(dokumentId, 'kein echtes Eingangskorb-Dokument');
-    const bestaetigung = await weiterleitungWarten(
-      this,
-      'POST',
-      `/api/v1/dokumente/${dokumentId}/bestaetigen`,
-    );
-    assert.equal(bestaetigung.status, 202, JSON.stringify(bestaetigung.antwort));
+    const bestaetigung = await bestaetigungWarten(this, dokumentId);
     assert.equal(bestaetigung.body.partnerId, this.partnerNeuId);
     const dokument = await direktLesen('inhaber', 'urinet', dokumentId);
     assert.equal(dokument.partnerId, this.partnerNeuId);
@@ -135,12 +144,7 @@ Then(
   async function (titel, status) {
     const dokumentId = echteDokumente(this).get(titel);
     assert.ok(dokumentId, `kein echtes Dokument «${titel}» angelegt`);
-    const bestaetigung = await weiterleitungWarten(
-      this,
-      'POST',
-      `/api/v1/dokumente/${dokumentId}/bestaetigen`,
-    );
-    assert.equal(bestaetigung.status, 202, JSON.stringify(bestaetigung.antwort));
+    await bestaetigungWarten(this, dokumentId);
     const dokument = await direktLesen('inhaber', 'urinet', dokumentId);
     assert.equal(dokument.status, status);
   },
@@ -149,9 +153,7 @@ Then(
 // Eine gescheiterte Weiterleitung bricht die Anfrage nur ab (hilfen/echtes-backend.mjs); ihre Ursache soll im Ergebnis
 // stehen statt eines blossen Timeouts eines späteren Schritts.
 After(function () {
-  if (this.weiterleitung?.fehler) {
-    throw this.weiterleitung.fehler;
-  }
+  weiterleitungPruefen(this);
 });
 
 Given(

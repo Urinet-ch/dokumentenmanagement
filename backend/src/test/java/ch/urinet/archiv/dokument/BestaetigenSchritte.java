@@ -187,6 +187,12 @@ public class BestaetigenSchritte {
         ausfuehren("update public.mandant set geschaeftsjahr_ende = ? where code = ?", ende, mandant);
     }
 
+    @Angenommen("das Geschäftsjahresende von «{word}» ist {string}")
+    public void geschaeftsjahresendePruefen(String mandant, String ende) throws SQLException {
+        assertThat(zeile("select geschaeftsjahr_ende from public.mandant where code = ?", mandant)
+                .get("geschaeftsjahr_ende")).isEqualTo(ende);
+    }
+
     @Angenommen("das Dokument «{word}» hat eine bestätigte synthetische Steuermarkierung für {int}")
     public void steuermarkierungAnlegen(String name, int jahr) throws SQLException {
         Ort ort = ort(name);
