@@ -14,13 +14,23 @@ describe('DokumentGrossansicht (Req 8.13)', () => {
     vorschau: vi.fn(),
     adresse: vi.fn(),
   };
+  let freigeben: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
     port.vorschau.mockReset().mockReturnValue(of(new Blob(['bild'])));
     port.adresse.mockReset().mockReturnValue(of(adresse));
-    vi.spyOn(URL, 'createObjectURL')
-      .mockReturnValueOnce('blob:seite1')
-      .mockReturnValueOnce('blob:seite2');
-    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    freigeben = vi.fn();
+    const OriginalURL = URL;
+    vi.stubGlobal(
+      'URL',
+      Object.assign(class extends OriginalURL {}, {
+        createObjectURL: vi
+          .fn()
+          .mockReturnValueOnce('blob:seite1')
+          .mockReturnValueOnce('blob:seite2'),
+        revokeObjectURL: freigeben,
+      }),
+    );
     TestBed.configureTestingModule({
       imports: [DokumentGrossansicht],
       providers: [
@@ -32,7 +42,10 @@ describe('DokumentGrossansicht (Req 8.13)', () => {
     });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it('lädt jede gewählte Seite geschützt, vergrössert sie und gibt Bilder frei', async () => {
     const fixture = TestBed.createComponent(DokumentGrossansicht);
@@ -49,9 +62,9 @@ describe('DokumentGrossansicht (Req 8.13)', () => {
     expect(element.querySelector<HTMLImageElement>('[data-test=grosses-bild]')?.style.width).toBe(
       '125%',
     );
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:seite1');
+    expect(freigeben).toHaveBeenCalledWith('blob:seite1');
     fixture.destroy();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:seite2');
+    expect(freigeben).toHaveBeenCalledWith('blob:seite2');
   });
 
   it('verwendet bei fehlender PDF/A-Datei das Original, auch ohne Seitenbilder', async () => {
@@ -68,7 +81,7 @@ describe('DokumentGrossansicht (Req 8.13)', () => {
     expect(fixture.nativeElement.querySelector('[data-test=datei-oeffnen]')).not.toBeNull();
   });
 
-  it('erlaubt weitere Originaldateien und meldet eine fehlende Datei', async () => {
+  it('erlaubt weitere Originaldateien, meldet eine fehlende Datei und begrenzt das Blättern', async () => {
     TestBed.overrideProvider(MAT_DIALOG_DATA, {
       useValue: { id: 'd1', titel: 'Fehler', seiten: 0 },
     });
@@ -91,6 +104,32 @@ describe('DokumentGrossansicht (Req 8.13)', () => {
       'nicht verfügbar oder nicht sichtbar',
     );
     expect(element.querySelector('[data-test=datei-oeffnen]')).toBeNull();
+    const naechstes = element.querySelector<HTMLButtonElement>('[data-test=naechstes-original]')!;
+    expect(naechstes.disabled).toBe(true);
+    naechstes.click();
+    await fixture.whenStable();
+    expect(port.adresse).toHaveBeenCalledTimes(4);
+    fixture.destroy();
+  });
+
+  it('sperrt das Blättern, wenn schon Original 1 fehlt', async () => {
+    TestBed.overrideProvider(MAT_DIALOG_DATA, {
+      useValue: { id: 'd1', titel: 'Fehler', seiten: 0 },
+    });
+    port.adresse
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+    const fixture = TestBed.createComponent(DokumentGrossansicht);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      'nicht verfügbar oder nicht sichtbar',
+    );
+    expect(
+      element.querySelector<HTMLButtonElement>('[data-test=naechstes-original]')?.disabled,
+    ).toBe(true);
+    expect(port.adresse).toHaveBeenCalledTimes(2);
+    fixture.destroy();
   });
 
   it('sperrt den Originalwechsel während einer Linkerneuerung und schliesst ein unbeantwortetes Fenster', async () => {

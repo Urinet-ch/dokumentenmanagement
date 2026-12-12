@@ -68,7 +68,7 @@ normalen Eingangswege und die Behandlung dieser Lücken ist noch nötig.
 | --- | --- | --- |
 | #731 | Start mit Echtbelegen | Variante B entschieden; Welle 30 nach den geltenden Gates |
 | E6 | Übertragungsweg Scanner | SFTP nach Spike; sonst E-Mail-Eingang (Aufgabe 28.11) oder Mac-Netzwerkordner |
-| E7 | Stichtag und Ende des Bestandsimports | Stichtag 18.12.2026, Bestand bis 31.01.2027; entschieden: normale Eingänge ohne Datumssperre, auch ältere Belege und Nachzügler nach dem Bestandsimport; Geschäfts- und Steuerjahr nach Rechnungs- bzw. Belegdatum |
+| E7 | Stichtag und Ende des Bestandsimports | Stichtag 18.12.2026, Bestand bis 31.01.2027; normale Eingänge ohne Datumssperre, auch ältere Belege und Nachzügler nach dem Bestandsimport; Geschäftsjahr nach Rechnungs- bzw. Belegdatum, Steuerjahr daraus änderbar vorbelegt |
 | E8 | Private Zahlungsquittungen als Anhang | Aktion «als Anhang verknüpfen» |
 | E9 | Projektdokumente nur als freigegebene PDF | Unterordner des Mac-Eingangs |
 | E10 | Weg des Scan-Eingangs nach aussen | Aufgaben 28.3 und 28.4 |

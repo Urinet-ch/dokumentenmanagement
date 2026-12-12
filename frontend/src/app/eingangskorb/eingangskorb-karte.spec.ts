@@ -1068,6 +1068,108 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       expect(blase.classList.contains('offen')).toBe(true);
     });
 
+    describe('Partner auf der Karte anlegen (Req 8.14)', () => {
+      async function starten() {
+        await zeigen(MIT_VORSCHLAG);
+        await klicken(T.aendern);
+        await klicken(T.partnerNeuOeffnen);
+        expect(element.querySelector<HTMLInputElement>('[data-test=partner-neu-name]')!.value).toBe('Muster AG');
+        const typ = element.querySelector<HTMLSelectElement>('[data-test=partner-neu-typ]')!;
+        typ.value = 'ORGANISATION';
+        typ.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      }
+
+      async function pruefen(kontakte: object[] = []) {
+        await klicken(T.partnerNeuPruefen);
+        const suche = http.expectOne((r) => r.method === 'GET' && r.url === '/api/v1/kontakte');
+        expect(decodeURIComponent(suche.request.params.get('q') ?? '')).toBe('Muster AG');
+        suche.flush(kontakte);
+        await fixture.whenStable();
+      }
+
+      it('legt erst nach Dublettenprüfung an und sendet die Zuordnung erst beim Bestätigen', async () => {
+        await starten();
+        await pruefen();
+        expect(element.textContent).toContain(T.partnerNeuKeine);
+        await klicken(T.partnerNeuSpeichern);
+        const anlage = http.expectOne({ method: 'POST', url: '/api/v1/kontakte' });
+        expect(anlage.request.body).toEqual({ name: 'Muster AG', typ: 'ORGANISATION' });
+        http.expectNone((r) => r.url.startsWith('/api/v1/dokumente/d1'));
+        anlage.flush({ id: 'k-neu', name: 'Muster AG', typ: 'ORGANISATION' });
+        await fixture.whenStable();
+        expect(element.querySelector('[data-test=partner-gewaehlt]')).not.toBeNull();
+        await klicken(T.bestaetigen);
+        const bestaetigung = http.expectOne({ method: 'POST', url: '/api/v1/dokumente/d1/bestaetigen' });
+        expect(bestaetigung.request.body.partnerId).toBe('k-neu');
+        bestaetigung.flush(dokument());
+        await fixture.whenStable();
+      });
+
+      it('lässt einen ähnlichen Kontakt statt der Neuanlage wählen', async () => {
+        await starten();
+        await pruefen([{ id: 'k-alt', name: 'Muster AG', ort: 'Altdorf' }]);
+        expect(element.textContent).toContain(T.partnerNeuAehnliche);
+        await klicken('Muster AG, Altdorf');
+        expect(element.querySelector('[data-test=partner-gewaehlt]')).not.toBeNull();
+        http.expectNone({ method: 'POST', url: '/api/v1/kontakte' });
+      });
+
+      it('verlangt eine erneute Prüfung nach Namensänderung', async () => {
+        await starten();
+        await pruefen();
+        const name = element.querySelector<HTMLInputElement>('[data-test=partner-neu-name]')!;
+        name.value = 'Andere AG';
+        name.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(element.querySelector('[data-test=partner-neu-speichern]')).toBeNull();
+        expect(element.querySelector('[data-test=partner-neu-pruefen]')).not.toBeNull();
+      });
+
+      it.each([0, 409])('meldet Fehler %s und legt keinen Partner am Dokument fest', async (status) => {
+        await starten();
+        await pruefen();
+        await klicken(T.partnerNeuSpeichern);
+        http.expectOne({ method: 'POST', url: '/api/v1/kontakte' })
+          .flush({}, { status, statusText: 'Fehler' });
+        await fixture.whenStable();
+        expect(element.querySelector('[data-test=partner-neu] [role=alert]')?.textContent?.trim())
+          .toBe(status === 409 ? T.partnerNeuKonflikt : T.partnerNeuVerbindung);
+        expect(element.querySelector('[data-test=partner-gewaehlt]')).toBeNull();
+        expect(element.querySelector('[data-test=partner-neu-speichern]')).toBeNull();
+      });
+
+      it('zeigt einen Suchfehler und verhindert die Neuanlage', async () => {
+        await starten();
+        await klicken(T.partnerNeuPruefen);
+        http.expectOne((r) => r.method === 'GET' && r.url === '/api/v1/kontakte')
+          .flush({}, { status: 500, statusText: 'Fehler' });
+        await fixture.whenStable();
+        expect(element.querySelector('[data-test=partner-neu] [role=alert]')).not.toBeNull();
+        expect(element.querySelector('[data-test=partner-neu-speichern]')).toBeNull();
+      });
+
+      it('bietet die Anlage ohne A12 nicht an', async () => {
+        await zeigen(MIT_VORSCHLAG, 'geschaeftsstelle');
+        await klicken(T.aendern);
+        expect(element.querySelector('[data-test=partner-neu-oeffnen]')).toBeNull();
+      });
+
+      it('behält den angelegten Kontakt beim Verwerfen des Kartenentwurfs ohne Dokumentzuordnung', async () => {
+        await starten();
+        await pruefen();
+        await klicken(T.partnerNeuSpeichern);
+        http.expectOne({ method: 'POST', url: '/api/v1/kontakte' })
+          .flush({ id: 'k-neu', name: 'Muster AG' });
+        await fixture.whenStable();
+        await klicken(T.aendernSchliessen);
+        expect(element.querySelector('[data-test=partner-gewaehlt]')).toBeNull();
+        http.expectNone((r) => r.url.startsWith('/api/v1/dokumente/d1'));
+        await klicken(T.aendern);
+        expect(element.querySelector('[data-test=partner-gewaehlt]')).toBeNull();
+      });
+    });
+
     it('zeigt nach Wählen und Entfernen keine Antwort eines noch laufenden Abrufs (wie Review #107)', async () => {
       await oeffnen();
       vi.useFakeTimers();

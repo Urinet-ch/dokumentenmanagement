@@ -12,7 +12,8 @@ Entschieden von Fabian am 28.11.2026: **Variante B – die bestehende VPS wird p
 «Stufe B» als eigene Maschine) wird nicht bestellt. **Entscheid Fabian 11.12.2026:** Go und Stichtag sind neu
 18.12.2026 (bisher Go bis 31.12.2026 und Stichtag 01.01.2027); ab Stichtag laufen alle normalen Eingänge ohne
 Datumssperre, auch für ältere Belege und Nachzügler nach dem Bestandsimport. Rechnungs- bzw. Belegdatum bestimmt
-Geschäfts- und Steuerjahr; Belege mit Datum 2026 gehören ins Jahr 2026, auch wenn sie erst 2027 eingehen. Der Bestand
+das Geschäftsjahr und belegt das änderbare Steuerjahr vor; Belege mit Datum 2026 gehören ins Geschäftsjahr 2026,
+auch wenn sie erst 2027 eingehen. Der Bestand
 2026 ist bis 31.01.2027 importiert (Spec 09, E7). OD-15 bleibt zum bisherigen Termin. Grundlage:
 [ADR-020](../adr/ADR-020-produktiv-auf-bestehender-vps.md), Nachtrag 28.11.2026 in
 [ADR-010](../adr/ADR-010-plattform-zwei-stufen.md).

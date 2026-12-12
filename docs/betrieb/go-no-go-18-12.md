@@ -96,15 +96,14 @@ stoppen und nach dem freigegebenen Wiederherstellungsverfahren vorgehen.
 
 ## Offen für Fabian
 
-- Die Abnahme 44.7 muss vor dem Go liegen; der derzeit dokumentierte Richtwert der Spec 13 liegt danach.
-  Termin und vollständiger Review-Umfang sind zu klären. Ein gekürztes Review ist kein Ersatz.
+- Die Abnahme 44.7 ist bis 15.12. und vor dem Go am 18.12. vorgesehen; der vollständige Review-Umfang bleibt
+  erforderlich. Ein gekürztes Review ist kein Ersatz.
 - Vor 31.7 sind die vollständigen Betriebsnachweise für 31.2, 31.4 und 31.5 sowie der synthetische Probelauf 29.10
   vorzulegen. Für 31.4 bleiben unter anderem der vollständige Sicherungs-/Restore-Lauf, die negativen
   Berechtigungstests, die gemessene Laufzeit und der Wiederanlauf offen; für 31.5 die aktive Überwachung und
   getesteten Alarme.
 - Die tatsächliche 24-Stunden-Frist seit dem letzten Upload und das Ende aller Sperren sind am Ziel zu prüfen.
   Werden beide Bedingungen am 17.12. nicht erfüllt, Bereinigung und Stufe-B-Deploy verschieben.
-- Vor dem ersten Probe-Lauf den abweichenden Stand der Probe-Ressourcenangaben in Spec 01, `tech.md` und den
-  Nachweisunterlagen mit dem freigegebenen Betriebskonzept abgleichen; keine lokale Annahme als Laufzeitvorgabe
-  verwenden.
+- Für die Restore-Probe gilt der freigegebene Anteil von 2048 MiB / 0.6 CPU nach Req 16.30 (Entscheid Fabian
+  05.12.2026, #945); der Betriebsnachweis bleibt offen.
 - 31.6 bleibt geschuldet, ist aber kein Go-Gate; Fabian/Infra legen den Termin für die Messung nach dem Start fest.

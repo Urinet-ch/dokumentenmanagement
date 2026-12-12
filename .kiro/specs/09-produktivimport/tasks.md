@@ -36,7 +36,7 @@ Tag der Stufe-B-Deploy. Das Löschen bleibt an mindestens 24 Stunden seit dem le
 Datumseintrag allein belegt diese Frist nicht. Falls sie am 17.12. nicht erfüllt ist, werden Löschung und
 Stufe-B-Deploy verschoben, nicht die Sperrregeln umgangen. Der Bestandstermin 31.01.2027 bleibt. Ab dem Stichtag
 nehmen alle normalen Eingänge Belege jedes Datums an, auch ältere Belege und Nachzügler nach dem Bestandsimport;
-Geschäfts- und Steuerjahr folgen dem Rechnungs- bzw. Belegdatum. Spec 01, 31.6 darf nach dem Start erfolgen; alle
+Das Geschäftsjahr folgt dem Rechnungs- bzw. Belegdatum; das Steuerjahr wird daraus änderbar vorbelegt. Spec 01, 31.6 darf nach dem Start erfolgen; alle
 übrigen Gates bleiben. (Entscheid Fabian 11.12.2026 und Nachtrag 2 vom 11.12.2026.)
 
 ## Welle 27 — Entscheide, Grundlagen und Spike
@@ -318,9 +318,9 @@ Geschäfts- und Steuerjahr folgen dem Rechnungs- bzw. Belegdatum. Spec 01, 31.6 
   - _Abhängig von: 28.6, 28.10, 29.1_
 
 - [ ] 29.11 Geschäfts- und Steuerjahr nach Rechnungsdatum [Backend] [QA]
-  - Vor dem Go am 18.12.2026 umsetzen und testen: Geschäfts- und Steuerjahr aus dem Rechnungs- bzw. Belegdatum
+  - Vor dem Go am 18.12.2026 umsetzen und testen: Geschäftsjahr aus dem Rechnungs- bzw. Belegdatum
     bestimmen, nicht aus Eingangs- oder Importdatum; das Steuerjahr wird bei der Erfassung aus dem Datum vorbelegt
-    und bleibt für eine begründete Korrektur änderbar.
+    und bleibt für eine begründete Korrektur änderbar. Vorbelegung und Änderung automatisiert prüfen.
   - Regressionstests für Bestätigung, Vollständigkeitsbericht und Jahresexport; ein Beleg mit Datum 2026, der erst
     2027 eingeht oder importiert wird, muss in den Auswertungen dem Jahr 2026 zugeordnet bleiben. Steuerjahresabschluss
     vor dem Go manuell durch Fabian prüfen.
@@ -344,11 +344,16 @@ Geschäfts- und Steuerjahr folgen dem Rechnungs- bzw. Belegdatum. Spec 01, 31.6 
 - [ ] 30.2 Umstellung zum Stichtag [Fabian]
   - Stichtag 18.12.2026; ab diesem Tag Web-/Handy-Upload, Generatoren, E-Mail, Mac-Eingangsordner und Scan-Eingang ohne Datumssperre für Belege jedes Datums aktivieren, auch für ältere Nachzügler nach dem Bestandsimport.
   - Die Prüfsummen- und fachliche Dublettenprüfung für Web-/Handy-Upload und Scan beibehalten; gleiche SHA-256 als `DUBLETTE`, fachliche Treffer als Warnung melden, nie automatisch verwerfen.
-  - Geschäfts- und Steuerjahr dem Rechnungs- bzw. Belegdatum zuordnen, nicht dem Eingangs- oder Importdatum; OD-15 bleibt zum bisherigen Termin.
+  - Geschäftsjahr nach Rechnungs- bzw. Belegdatum zuordnen und Steuerjahr daraus änderbar vorbelegen, nicht aus dem Eingangs- oder Importdatum; OD-15 bleibt zum bisherigen Termin.
   - Generatoren auf Archiv-Versand, Mac-Eingang einrichten, Weiterleitung an `<archiv-postfach>`, Scanprofile auf den
     Mandanten `urinet`.
   - _Anforderungen: 16.5, 16.8_
-  - _Abhängig von: 30.1_
+  - _Abhängig von: 30.1, 30.2a_
+
+- [ ] 30.2a Jahresregel bei der Umstellung prüfen [Fabian] [QA]
+  - Vor Aktivierung der normalen Eingänge den vor dem Go erbrachten Nachweis aus 29.11 prüfen: Geschäftsjahr nach Rechnungs- bzw. Belegdatum, Steuerjahr daraus vorbelegt und für begründete Korrekturen änderbar.
+  - _Anforderungen: 16.8_
+  - _Abhängig von: 29.11, 30.1_
 
 - [ ] 30.3 Import des digitalen Bestands 2026 [Fabian] [QA]
   - Reihenfolge nach 16.3; je Quelle Trockenlauf, dann echter Lauf; Aliasse `<alias-startwerte>` vorher anlegen.
