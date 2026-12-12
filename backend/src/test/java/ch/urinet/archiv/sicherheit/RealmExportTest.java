@@ -126,7 +126,7 @@ class RealmExportTest {
                 .extracting(JsonNode::asText)
                 .contains("LOGIN_ERROR", "IDENTITY_PROVIDER_LOGIN", "IDENTITY_PROVIDER_LOGIN_ERROR",
                         "IDENTITY_PROVIDER_FIRST_LOGIN_ERROR", "FEDERATED_IDENTITY_LINK",
-                        "REMOVE_FEDERATED_IDENTITY");
+                        "REMOVE_FEDERATED_IDENTITY", "UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL");
         assertThat(export.path("authenticationFlows").findValuesAsText("alias"))
                 .contains("google-nur-verknuepft", "google-totp-pflicht");
     }
