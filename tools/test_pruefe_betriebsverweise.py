@@ -13,6 +13,7 @@ class BetriebsverweiseTest(unittest.TestCase):
         neu = (
             "docs/sicherheit/pruefliste-betrieb.md", "docs/betrieb/zap-baseline-staging.md",
             "docs/betrieb/go-no-go-18-12.md", "docs/betrieb/hypercare-erste-woche.md",
+            "docs/betrieb/notfall.md",
         )
         for dokument in DOKUMENTE:
             self.schreiben(dokument, "`tools/fehlt.py`\n" if dokument in neu else "# Anleitung\n")

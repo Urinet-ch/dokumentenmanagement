@@ -18,6 +18,8 @@ der [Go/No-go-Checkliste](./start-echtbelege.md).
 Die [Checkliste](./start-echtbelege.md) und das [Wechseldrehbuch](./wechsel-stufe-b.md) unterscheiden ebenfalls
 zwischen dem Start ohne echte Belege und deren gesonderter Freigabe. Die unveränderten Spec-Abhängigkeiten
 einschliesslich 44.7 vor 31.7 bleiben verbindlich.
+Der [Notfallleitfaden](./notfall.md) ist ein öffentlicher Entwurf und ersetzt weder die versiegelten
+Notfallunterlagen noch deren Prüfung und Freigabe.
 
 Nach einem erteilten Go begleitet die [Checkliste für die erste Woche](./hypercare-erste-woche.md) den Betrieb.
 Sie ersetzt weder den Go-Entscheid noch die gesonderte Freigabe echter Belege.
