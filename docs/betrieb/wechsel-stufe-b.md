@@ -87,6 +87,10 @@ oder ein unklarer letzter Upload setzt die Frist für die betroffenen Buckets ne
 
 ## Vorprüfung – vor dem Wartungsfenster
 
+Im Repo-Checkout prüft `python3 tools/pruefe_betriebsverweise.py` die erfassten Pfade, Skriptoptionen und
+Markdown-Anker dieses Drehbuchs und der drei zugehörigen Betriebsdokumente. Die Prüfung kontrolliert nur den
+Repo-Stand und ersetzt weder Betriebsnachweise noch die Prüfung der tatsächlich verwendeten Infra-Kopien.
+
 1. **Fabian / QA – Gates abhaken.** In `docs/betrieb/start-echtbelege.md` alle Vorbedingungen einschliesslich
    Security Review der Priorität 1 prüfen. Für die Wechselvorbereitung zusätzlich im Repo die offenen Abhängigkeiten
    nachsehen:
