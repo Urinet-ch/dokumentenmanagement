@@ -5,6 +5,33 @@ Monitoring und Alarmweg über das freigegebene Infra-Verfahren ein und hält Zus
 Repos fest. Keine Zugangsdaten, Betriebsadressen, Dokumentinhalte, Personendaten oder Namen anderer Apps ins Repo
 übernehmen. Diese Anleitung ändert weder den Server noch die Monitoring-Konfiguration.
 
+## Gegenüberstellung zu 31.5
+
+Stand 12.12.2026. «Im Repo belegt» bezeichnet eine vorhandene Funktion oder lokale Prüfung, **keinen**
+Betriebsnachweis; «nur Infra» bezeichnet eine extern einzurichtende oder nachzuweisende Überwachung, nicht deren
+bereits bestätigten Betrieb. «Fehlt» bezeichnet eine nicht vorhandene Funktion. Anforderungen:
+`.kiro/specs/01-archiv-kern/requirements.md:451–452,472,477`; Auftrag:
+`.kiro/specs/01-archiv-kern/tasks.md:683–686`.
+
+| Anforderung / Prüfung | Fundstelle | Status |
+| --- | --- | --- |
+| 16.4: interne Health und schlanke öffentliche Liveness | `docs/betrieb/ueberwachung-erreichbarkeit.md:10–19`, `tools/ueberwachung_pruefen.py:37–63` | im Repo belegt: lokale Containerprüfung; nur Infra: unabhängige laufende Prüfung und Alarm |
+| 16.4: Aufträge, Eingangskorb und Dokumente | `backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/in/kennzahlen/MicrometerKennzahlen.java:18–26,47–65`, `docs/alarme.md:100–110` | im Repo belegt: Kennzahlen; nur Infra: Abruf und Überwachung |
+| 16.4: Korrekturquote und JVM-Bereiche | `backend/src/main/java/ch/urinet/archiv/ki/adapter/out/kennzahlen/MicrometerKorrekturZaehler.java:15–28`, `backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/kennzahlen/MicrometerSpeicherKennzahl.java:13–19` | im Repo belegt: Kennzahlen; nur Infra: Abruf und Überwachung |
+| 31.5: Fehleraufträge und fehlende Messung | `docs/alarme.md:38–39,108`, `.kiro/specs/01-archiv-kern/tasks.md:601,683–684` | im Repo belegt: Fehler-Gauge; nur Infra: Alarm und fehlende Reihe. Zeitpunkt der Anbindung siehe unten |
+| 16.5: Dokument, Manifest, Sicherung, Prüflauf und JVM-Mail | `docs/alarme.md:73–81,90–95` | im Repo belegt: App-Meldungen; nur Infra: Einrichtung und zugestellte Test-Mail. Sicherungsexport ist kein Restore-Nachweis |
+| 16.25: fehlgeschlagene Probe und letzter grüner Lauf älter als 35 Tage | `.kiro/specs/01-archiv-kern/requirements.md:472`, `docs/betrieb/restore-probe-diagnose.md:8–20` | nur Infra: Workflow-Ergebnis, Altersregel, fehlender Status und Zustellung; App kennt das Gesamtergebnis nicht |
+| 16.30: Speicherabbruch und Health anderer Apps | `.kiro/specs/01-archiv-kern/requirements.md:477`, `tools/ueberwachung_pruefen.py:60–63` | im Repo belegt: aktueller Containerzustand; nur Infra: VPS-weite Ereignisse, andere Apps und Alarm |
+| 16.30: erwartete Ausfälle im Restore-Fenster und Wiederanlauf danach | `.kiro/specs/01-archiv-kern/tasks.md:685`, `docs/betrieb/restore-probe-diagnose.md:20–22` | nur Infra: Fenster und unabhängiger Alarm nach Fensterende; Ablaufbeschreibung ist kein Zustellnachweis |
+| 16.30: gleichzeitiger Betrieb von API und Migration | `tools/ueberwachung_pruefen.py:37–73`, `deploy/infomaniak/compose.yml:21–34,77–103` | im Repo belegt: lesende Momentaufnahme; nur Infra: kontinuierliche Überwachung und Alarm |
+| 31.5: externe Einzelprüfung des Anmelde-Hosts | `docs/betrieb/ueberwachung-erreichbarkeit.md:4–7,15–16`, `.kiro/specs/01-archiv-kern/tasks.md:686` | fehlt: bewusst nicht gewählt; kein eigener externer Alarm |
+| Prüfung des Werkzeugs in der CI | `tools/test_ueberwachung_pruefen.py`, `docs/betrieb/ueberwachung-ci.patch` | fehlt: Tests sind vorhanden, aber nicht an CI angebunden; Patch zur Freigabe beigelegt |
+
+**Terminwiderspruch:** Aufgabe 31.5 verlangt Fehlerauftragsalarme vor dem Wechsel, während Aufgabe 5.9 die Anbindung
+der App-Kennzahlen erst nach dem Stichtag vorsieht (`tasks.md:601,683–684`). Die App-Mail für Dokumente ersetzt keinen
+Fehlerauftragsalarm. Fabian muss den Nachweis für die Zeit vor der Kennzahlenanbindung oder eine Änderung des Termins
+entscheiden; bis dahin ist dieser Teil nicht als erfüllt auszuweisen.
+
 ## Messpunkte und Alarme
 
 Die Sollwerte stammen aus `deploy/infomaniak/compose.yml`. Je Dienst genau einen laufenden, gesunden Container
@@ -62,11 +89,13 @@ richten keine Alarme ein und ersetzen keine unabhängige Prüfung der laufenden 
    python3 tools/ueberwachung_pruefen.py
    ```
 
-   Erwartet: fünf Zeilen `OK`, Exit 0. Exit 1 bedeutet Abweichung, Exit 2 unvollständige Prüfung. Das Skript sucht
-   ausschliesslich Projekt `archiv` und die fünf Dienst-Labels, prüft Zustand, Docker-Health und Limits. Es meldet
-   `OOMKilled` des aktuellen Containerzustands; nach Neustart kann ein früherer OOM unsichtbar sein. Es prüft weder
-   Ereignishistorie, tatsächliche Migration noch Host-OOM und keine anderen Apps. Für diese Punkte ist das
-   unabhängige Monitoring erforderlich.
+   Erwartet: fünf Zeilen `OK`, keine Migrationsmeldung, Exit 0. Exit 1 bedeutet Abweichung, Exit 2 unvollständige
+   Prüfung. Das Skript sucht ausschliesslich Projekt `archiv`, prüft Zustand, Docker-Health und Limits der fünf
+   Dienste sowie aktive Migrationscontainer. Eine aktive Migration ist bei dieser Betriebsprüfung eine Abweichung;
+   während eines geplanten Migrationsfensters ist das Ergebnis entsprechend einzuordnen. Die Abfragen erfolgen
+   nacheinander und belegen keine lückenlose Gleichzeitigkeit. `OOMKilled` betrifft nur den aktuellen Containerzustand;
+   nach Neustart kann ein früherer OOM unsichtbar sein. Ereignishistorie, gescheiterte abgeschlossene Migrationen,
+   Host-OOM und andere Apps prüft das Skript nicht. Dafür ist unabhängiges Monitoring erforderlich.
 
 2. Öffentliche Liveness:
 
@@ -107,18 +136,35 @@ richten keine Alarme ein und ersetzen keine unabhängige Prüfung der laufenden 
    Erwartet: kein HTTP 200 und keine Weiterleitung auf eine öffentlich erreichbare Detailantwort; Netzwerkfehler ist
    kein Nachweis der Abschirmung. Internen Monitoring-Zugriff getrennt nachweisen, ohne Pfade öffentlich freizugeben.
 
-## Einrichtung und Nachweis durch Fabian
+## Zu installieren, Nachweis, wie prüfen
 
-- [ ] Monitoring-Quelle intern mit den obigen Messpunkten verbinden; alle fünf Dienst-Labels, Limits, Health und
-  Ausfall der Messquelle prüfen. Migration, Host-OOM und Health anderer Apps unabhängig einbeziehen.
-- [ ] Alarme einschliesslich Fehleraufträgen, JVM-Pools, Backup, Probe-Fehlschlag, fehlendem Status und > 35 Tagen
-  sowie Wartungsfenster und Wiederanlaufregel im zuständigen Infra-Verfahren konfigurieren.
-- [ ] App-Empfänger und SMTP-Secret-Datei über den freigegebenen Deploy-Weg setzen; Sicherungsprüfung erst mit
-  laufender Sicherung aktivieren. Keine Secret-Werte ausgeben.
-- [ ] Mit freigegebenen synthetischen Tests getrennt Ausfall, Fehlerauftrag, Mailzustellung, Probe-Fehlschlag,
-  fehlenden/alten Probe-Status und fehlgeschlagenen Wiederanlauf nach Fensterende prüfen. Auch den unabhängigen
-  Alarmweg und die Rückkehr zum Normalzustand nachweisen; keine produktiven Daten verändern.
-- [ ] Zeitpunkt, geprüften Commit, Resultate und Verweis auf die Betriebsnachweise ausserhalb des Repos festhalten.
-  Erst nach allen Nachweisen darf Fabian Aufgabe 31.5 abhaken.
+Die folgenden Punkte liegen bei Fabian/Infra; eine Repo-Änderung richtet sie nicht ein. Tests nur über freigegebene,
+isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven Daten verändern.
+
+1. **Erreichbarkeit und Health.** Zu installieren: unabhängige externe Anwendungsprüfung, interne Dienst-Health
+   und Alarm bei Ausfall oder fehlender Messung. Nachweis: Regel, Zustellung und Wiederherstellung. Wie prüfen:
+   Ausfall und fehlende Messung getrennt simulieren und den unabhängigen Alarmweg kontrollieren.
+2. **Interne Kennzahlen und Fehleraufträge.** Zu installieren: interner Abruf, Fehlerauftragsalarm je aktivem
+   Mandanten, Alarm für fehlende Reihen sowie die übrigen Kennzahlen und JVM-Schwellen. Nachweis: Regel, Schwelle,
+   Wartezeit und Zustellung. Wie prüfen: synthetischen Fehlerauftrag und fehlende Messreihe getrennt prüfen; die
+   Terminfrage oben vor dem Wechsel entscheiden.
+3. **App-Mail und Sicherung.** Zu installieren: Empfänger und Secret-Datei über den freigegebenen Deploy-Weg;
+   Sicherungsprüfung bei laufender täglicher Sicherung einschalten und Workflow-Fehler unabhängig melden. Nachweis:
+   zugestellte Test-Mail und unabhängiger Sicherungsalarm. Wie prüfen: synthetischen App-Alarm und fehlgeschlagenen
+   Sicherungslauf getrennt auslösen; keine Secret-Werte ausgeben.
+4. **Restore-Ergebnis.** Zu installieren: Workflow-Fehler und Monitoring-Regeln für fehlgeschlagenen Lauf, letzten
+   grünen Lauf über 35 Tage und fehlenden, unlesbaren, zukünftigen oder veralteten Status. Nachweis: Quelle, Regeln
+   und Zustellung für jeden Fall. Wie prüfen: synthetische Statusfälle getrennt einspeisen; den echten Probe-Ablauf
+   nur über einen freigegebenen Testweg nachweisen (`docs/betrieb/restore-probe-diagnose.md:8–12`).
+5. **Restore-Wartungsfenster.** Zu installieren: zeitlich begrenztes Fenster ausschliesslich für erwartete
+   Erreichbarkeits- und Health-Ausfälle des Archivs, unabhängiges Ende und Wiederanlaufalarm. Nachweis: Fenster,
+   nicht unterdrückte Probe- und Fremdalarme, Alarm nach Ende und Rückkehr zu gesund. Wie prüfen: im synthetischen
+   Fenster Ausfall und gescheiterte Probe, danach eine weiterhin ungesunde API und ihre Erholung getrennt prüfen.
+6. **VPS und Budget.** Zu installieren: VPS-weite Speicherabbruch-Ereignisse, Health anderer Apps, aktive Migration
+   parallel zur API und Ausfall der Messquelle. Nachweis: Regeln, Zustellung und Deploy-Sperre bis zu Fabians
+   Entscheid. Wie prüfen: Ereignisse und ausgefallene Messung synthetisch einspielen; keine fremden Namen festhalten.
+7. **Abschluss.** Zu installieren: unabhängiger Alarmweg mit Verantwortlichkeit und Eskalation. Nachweis: Zeitpunkt,
+   geprüfter Commit, Zustellung, Ergebnisse und Verweis auf Betriebsnachweise ausserhalb des Repos. Wie prüfen:
+   alle obigen Fälle sowie Rückkehr zum Normalzustand durchgehen. Erst nach allen Nachweisen darf Fabian 31.5 abhaken.
 
 Solange Einrichtung oder Nachweise fehlen, bleibt 31.5 offen und der Wechsel ist nicht freigegeben.
