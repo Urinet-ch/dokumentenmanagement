@@ -4,6 +4,7 @@
 // echten Belege.
 import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -67,7 +68,9 @@ async function uploadsWeiterleiten(welt) {
       const methode = anfrage.method();
       const pfad = new URL(anfrage.url()).pathname;
       return (methode === 'POST' && pfad === '/api/v1/dokumente')
+        || (methode === 'POST' && /^\/api\/v1\/dokumente\/[0-9a-f-]+\/bestaetigen$/i.test(pfad))
         || (methode === 'GET' && (pfad === '/api/v1/dokumente'
+          || pfad === '/api/v1/eingangskorb'
           || /^\/api\/v1\/dokumente\/[0-9a-f-]+$/i.test(pfad)));
     },
     merken: async (anfrage) => anfrage.method() === 'POST'
@@ -106,16 +109,15 @@ function formularMitschreiben() {
 /** Wartet auf das Ergebnis der Upload-Seite; scheitert die Weiterleitung, kommt ihr Fehler statt eines Timeouts. */
 async function ergebnisAbwarten(welt) {
   const ueberschrift = welt.seite.getByRole('heading', { name: 'Ergebnis je Datei' });
-  for (let versuch = 0; versuch < 1200; versuch++) {
+  try {
+    await ueberschrift.waitFor({ state: 'visible', timeout: 120_000 });
+  } catch (fehler) {
     if (welt.weiterleitung?.fehler) {
       throw welt.weiterleitung.fehler;
     }
-    if (await ueberschrift.isVisible()) {
-      return ueberschrift;
-    }
-    await welt.seite.waitForTimeout(100);
+    throw fehler;
   }
-  throw new Error('Kein Ergebnis nach 120 s');
+  return ueberschrift;
 }
 
 After(function () {
@@ -203,12 +205,10 @@ Then(/^hat das Archiv einen Upload mit «(.+)» (mit|ohne) «zusammenfassen» er
 });
 
 Then(/^hat das Archiv daraus (ein Dokument|je Datei ein Dokument) angelegt$/, async function (art) {
-  const uploads = () =>
-    this.weiterleitung.anfragen.filter(({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente');
-  for (let versuch = 0; versuch < 50 && uploads()[0]?.antwort === undefined; versuch++) {
-    await this.seite.waitForTimeout(100);
-  }
-  const [{ status, antwort }] = uploads();
+  await ergebnisAbwarten(this);
+  const uploads = this.weiterleitung.anfragen
+    .filter(({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente');
+  const [{ status, antwort }] = uploads;
   assert.equal(status, 202, JSON.stringify(antwort));
   assert.ok(antwort.every((e) => e.status === 'NEU' && e.id), JSON.stringify(antwort));
   const ids = new Set(antwort.map((e) => e.id));
@@ -245,6 +245,23 @@ When(/^das Archiv übernimmt «(.+)» in den Eingangskorb$/, async function (dat
   assert.ok(dokument?.id, `Keine Dokument-ID für «${datei}»`);
   await statusSetzen('urinet', dokument.id, 'EINGANGSKORB');
 });
+
+When(
+  /^das Archiv übernimmt «(.+)» als Eingangskorb-Dokument «(.+)» mit synthetischem Vorschlag$/,
+  async function (datei, titel) {
+    const upload = this.weiterleitung.anfragen.find(
+      ({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente',
+    );
+    assert.ok(upload?.antwort, 'Upload-Antwort fehlt');
+    const dokument = upload.antwort.find((ergebnis) => ergebnis.datei === datei);
+    assert.ok(dokument?.id, `Keine Dokument-ID für «${datei}»`);
+    const echterTitel = `${titel}-${randomUUID()}`;
+    await statusSetzen('urinet', dokument.id, 'EINGANGSKORB', echterTitel, { vorschlag: true });
+    echteDokumente(this).set(titel, dokument.id);
+    this.echteTitel ??= new Map();
+    this.echteTitel.set(titel, echterTitel);
+  },
+);
 
 When('ich die PWA neu lade', async function () {
   await this.seite.reload();
