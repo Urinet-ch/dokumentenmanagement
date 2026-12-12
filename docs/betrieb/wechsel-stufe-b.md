@@ -50,9 +50,12 @@ nicht als Betriebsnachweis.
 **Fehlt ein Eintrag oder Nachweis, wird der Wechsel nicht begonnen.** Die Arbeitsanleitung darf nicht durch Annahmen,
 einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsnachweis umgedeutet werden.
 
-**Zeitplan (Entscheide Fabian vom 11.12.2026):** Abnahme Security Review und alle übrigen Gates einschliesslich
-Restore-Probe 31.4 bis 15.12.; Schreibstopp Stufe A am 16.12.; letzter Stufe-A-Deploy am 17.12. vor dem vollständigen
-Löschen aller Testdaten, danach Stufe-B-Deploy am selben Tag; Go/No-go am 18.12. Die Reihenfolge ist widerspruchsfrei,
+**Zeitplan (Entscheide Fabian vom 11. und 12.12.2026):** Die Security-Abnahme 44.7 und Überwachung 31.5 bleiben bis
+15.12. und vor dem Wechsel erforderlich. Restore-Probe 31.4 und Schreibstopp Stufe A sind am 16.12. geplant; letzter Stufe-A-Deploy am 17.12.
+vor dem vollständigen Löschen aller Testdaten, danach Stufe-B-Deploy am selben Tag; Go/No-go ohne echte Belege am
+18.12. Echte Eingänge bleiben bis zur gesonderten Freigabe geschlossen. Aktiver Penetrationstest und echte Belege
+folgen erst nach Behebung der hohen Befunde; der Test nach 44.7 mit getrennter Testinstanz und menschlichem Prüfer.
+31.6 folgt nach dem Start. Siehe [Go/No-go-Unterlage](./go-no-go-18-12.md). Die Reihenfolge ist widerspruchsfrei,
 wenn beim Löschen alle Objektsperren abgelaufen sind und mindestens 24 Stunden seit dem letzten Upload vergangen
 sind. Das Datum allein belegt die Frist nicht. **Noch zu bestätigen:** ob der geplante Zeitablauf am 17.12. diese
 Frist tatsächlich erfüllt.
@@ -366,7 +369,8 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
 13. **Fabian / QA – Wechsel protokollieren und Go/No-go vorbereiten.** Die
     [Checkliste für echte Belege](./start-echtbelege.md) mit Betriebsnachweisen ausfüllen und 31.8 separat
     entscheiden. Aufgabe 31.8 verlangt vor dem ersten echten Beleg auch die Abnahme des Security Reviews der
-    Priorität 1. Nur nach dokumentiertem Go und bestandenen Prüfungen Eingänge ausdrücklich wieder öffnen. Die
+    Priorität 1. Die folgenden Befehle und die Freigabe externer Sender sind erst nach dem gesonderten Go für
+    echte Belege und bestandenen Prüfungen zulässig, nicht beim Start ohne echte Belege am 18.12. Die
     Befehle auf der lokalen Konsole des freigegebenen Zielrechners, im freigegebenen Compose-Checkout aus Schritt 3,
     mit lokalem Docker-Socket ausführen:
 
