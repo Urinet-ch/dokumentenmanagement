@@ -201,6 +201,17 @@ public class PrueflaufSchritte {
         assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FERTIG");
     }
 
+    @Angenommen("im Testmandanten wird nach der Manifest-Erstellung eine Protokollzeile im Fenster festgeschrieben")
+    public void protokollNachManifest() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into " + schema(manifestMandant)
+                             + ".zugriff_protokoll (zeit, benutzer, rolle, aktion) values (?, 'test', 'INHABER', 'ANZEIGEN')")) {
+            einfuegen.setTimestamp(1, java.sql.Timestamp.from(zeit("10.01.2026", "12:00")));
+            assertThat(einfuegen.executeUpdate()).isEqualTo(1);
+        }
+    }
+
     @Wenn("der Prüflauf für den Testmandanten läuft")
     public void testPrueflaufLaeuft() throws Exception {
         UUID lauf = starten(manifestMandant, Optional.empty()).orElseThrow();
@@ -238,6 +249,14 @@ public class PrueflaufSchritte {
         assertThat(abfragen("select art from " + schema(manifestMandant) + ".prueflauf_abweichung where lauf_id = '"
                 + manifestLaeufe.getLast() + "' and dokument_id = '" + manifestDokument(name).id()
                 + "' order by id", String.class)).containsExactly(art);
+    }
+
+    @Dann("meldet der Prüflauf im Testmandanten eine Protokollabweichung im festgehaltenen Fenster")
+    public void testProtokollAbweichung() throws SQLException {
+        assertThat(abfragen("select art from " + schema(manifestMandant)
+                + ".prueflauf_abweichung where lauf_id = '" + manifestLaeufe.getLast()
+                + "' and s3_schluessel like 'protokoll/zugriff_protokoll/%' order by art", String.class))
+                .containsExactly("MANIFEST_EINTRAG_FEHLT");
     }
 
     @Dann("hat der Inhaber eine Mail zum Test-Prüflauf erhalten, die nur IDs nennt")
