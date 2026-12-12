@@ -306,6 +306,14 @@ public class ChatSchritte {
         antwort = fragenMit(benutzer, koerper(frage, letztesGespraech.get(benutzer)));
     }
 
+    @Wenn("«{word}» stellt {int} Folgefragen")
+    public void folgefragen(String benutzer, int anzahl) throws Exception {
+        for (int i = 0; i < anzahl; i++) {
+            imEigenen(benutzer, "Folgefrage " + (i + 1));
+            streamText("Folge Alpha");
+        }
+    }
+
     @Angenommen("die letzte normale Chatantwort wird für den Analysevorschlag vorgemerkt")
     public void normaleAntwortVormerken() {
         antwortVorSteuer = Long.parseLong(ereignis("fertig").daten().path("nachrichtId").asText());

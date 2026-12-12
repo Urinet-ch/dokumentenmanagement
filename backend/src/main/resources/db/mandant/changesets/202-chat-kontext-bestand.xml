@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="202-chat-kontext-bestand" author="copilot">
+        <sql>
+            update chat_nachricht ziel
+            set kontext_dokumente = (
+                select coalesce(jsonb_agg(distinct dokument.id), '[]'::jsonb)
+                from (
+                    select id.wert as id
+                    from chat_nachricht vorher
+                    cross join lateral jsonb_array_elements(vorher.werkzeuge) aufruf(wert)
+                    cross join lateral jsonb_array_elements_text(aufruf.wert -> 'dokumentIds') id(wert)
+                    where vorher.gespraech_id = ziel.gespraech_id
+                      and vorher.rolle = 'ASSISTENT' and vorher.id &lt; ziel.id
+                    union
+                    select quelle.wert ->> 'id'
+                    from chat_nachricht vorher
+                    cross join lateral jsonb_array_elements(vorher.quellen) quelle(wert)
+                    where vorher.gespraech_id = ziel.gespraech_id
+                      and vorher.rolle = 'ASSISTENT' and vorher.id &lt; ziel.id
+                      and quelle.wert ->> 'id' is not null
+                    union
+                    select substring(dokument.wert ->> 'link' from 11)
+                    from chat_nachricht vorher
+                    cross join lateral jsonb_array_elements(vorher.quellen) quelle(wert)
+                    cross join lateral jsonb_array_elements(quelle.wert -> 'dokumente') dokument(wert)
+                    where vorher.gespraech_id = ziel.gespraech_id
+                      and vorher.rolle = 'ASSISTENT' and vorher.id &lt; ziel.id
+                      and dokument.wert ->> 'link' like '/dokument/%'
+                ) dokument
+            )
+            from chat_gespraech g
+            where ziel.gespraech_id = g.id and ziel.rolle = 'ASSISTENT'
+              and ziel.kontext_dokumente is null and g.verlauf_vollstaendig
+              and not exists (
+                  select 1 from chat_nachricht vorher
+                  where vorher.gespraech_id = ziel.gespraech_id
+                    and vorher.rolle = 'ASSISTENT' and vorher.id &lt; ziel.id
+                    and (
+                        not vorher.kontext_vollstaendig or exists (
+                            select 1 from jsonb_array_elements(vorher.werkzeuge) aufruf(wert)
+                            where aufruf.wert ->> 'name' in ('kennzahl', 'offene_posten', 'vollstaendigkeit')
+                              and aufruf.wert -> 'sichtVollstaendig' is distinct from 'true'::jsonb
+                        )
+                    )
+              );
+        </sql>
+    </changeSet>
+</databaseChangeLog>

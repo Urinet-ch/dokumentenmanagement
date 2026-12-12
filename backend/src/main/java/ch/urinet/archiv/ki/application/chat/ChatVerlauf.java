@@ -106,10 +106,12 @@ public class ChatVerlauf {
                 .map(n -> new VerlaufEintrag(n.rolle(), n.inhalt())).toList());
         Set<UUID> kontextDokumente = new LinkedHashSet<>();
         boolean begonnen = false;
-        for (ChatNachricht n : sichtbareNachrichten) {
+        for (int i = 0; i < sichtbareNachrichten.size(); i++) {
+            ChatNachricht n = sichtbareNachrichten.get(i);
             if (n.rolle() == ChatRolle.BENUTZER) {
                 begonnen = true;
-            } else if (begonnen && !ANTWORT_AUSGEBLENDET.equals(n.inhalt())) {
+            } else if (begonnen && n == nachrichten.get(i)) {
+                // Nur unveränderte Einträge werden in den Kontext übernommen.
                 n.quellen().forEach(q -> kontextDokumente.addAll(dokumentIds(q)));
                 kontextDokumente.addAll(werkzeugIds.getOrDefault(n.id(), Set.of()));
                 n.kontextDokumente().ifPresent(kontextDokumente::addAll);

@@ -110,6 +110,47 @@ class JdbcChatSpeicherWerkzeugDokumenteTest {
     }
 
     @Test
+    void kontextdatenSindMandantengebundenUndWerdenFuerAnalysenVerwendet() throws SQLException {
+        for (MandantCode code : List.of(URINET, ZWEITER)) {
+            if (!vorhanden(code)) {
+                provisionierung.anlegen(code.wert(), null, null);
+            }
+        }
+        UUID gespraech = gespraech(URINET, "benutzer-a", urinetGespraeche);
+        UUID dokument = UUID.randomUUID();
+        ChatAntwort antwort = new ChatAntwort("Antwort", List.of(), List.of(), Optional.empty(), ChatStatus.OK, true)
+                .mitKontextDokumente(List.of(dokument));
+        long id = im(URINET, () -> speicher.antwortSpeichern(gespraech, antwort, Instant.now()));
+        assertThat(im(URINET, () -> speicher.verlaufNachrichten(gespraech, 10, true)))
+                .singleElement().satisfies(n -> assertThat(n.kontextDokumente()).contains(List.of(dokument)));
+        assertThat(im(URINET, () -> speicher.analyseDaten(id, "benutzer-a")).orElseThrow().quellen())
+                .singleElement().satisfies(q -> assertThat(q.dokumentId()).isEqualTo(dokument));
+        assertThat(im(ZWEITER, () -> speicher.gespraech(gespraech, "benutzer-a"))).isEmpty();
+        assertThat(im(URINET, () -> speicher.gespraech(gespraech, "benutzer-b"))).isEmpty();
+    }
+
+    @Test
+    void antwortOhneKontextnachweisBleibtGeschuetzt() throws SQLException {
+        if (!vorhanden(URINET)) {
+            provisionierung.anlegen(URINET.wert(), null, null);
+        }
+        UUID gespraech = gespraech(URINET, "benutzer-a", urinetGespraeche);
+        ChatAntwort antwort = new ChatAntwort("Antwort", List.of(), List.of(), Optional.empty(), ChatStatus.OK, true);
+        long id = im(URINET, () -> speicher.antwortSpeichern(gespraech, antwort, Instant.now()));
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "update m_urinet.chat_nachricht set kontext_dokumente = null where id = ?")) {
+            befehl.setLong(1, id);
+            befehl.executeUpdate();
+        }
+        Benutzer benutzer = new Benutzer("benutzer-a", Rolle.INHABER);
+        assertThat(im(URINET, () -> verlauf.gespraech(benutzer, gespraech)).gespraech().nachrichten())
+                .singleElement().satisfies(n -> assertThat(n.inhalt()).isEqualTo(ChatVerlauf.ANTWORT_AUSGEBLENDET));
+        assertThat(im(URINET, () -> speicher.analyseDaten(id, "benutzer-a")).orElseThrow().vollstaendig())
+                .isFalse();
+    }
+
+    @Test
     void gespeicherteAntwortHatImVerlaufDieselbeIdUndIstNurDemEigentuemerSichtbar() throws SQLException {
         for (MandantCode code : List.of(URINET, ZWEITER)) {
             if (!vorhanden(code)) {

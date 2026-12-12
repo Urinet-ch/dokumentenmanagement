@@ -299,13 +299,15 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Transactional(Transactional.TxType.MANDATORY)
     public Optional<ChatAnalyseDaten> analyseDaten(long nachrichtId, String benutzer) {
         String s = schema();
-        record Ziel(UUID gespraech, String inhalt, String status, boolean vollstaendig, String quellen) { }
-        Optional<Ziel> ziel = abfragen("select g.id, n.inhalt, n.status, g.verlauf_vollstaendig, n.quellen::text "
+        record Ziel(UUID gespraech, String inhalt, String status, boolean vollstaendig, String quellen,
+                    String kontextDokumente) { }
+        Optional<Ziel> ziel = abfragen("select g.id, n.inhalt, n.status, g.verlauf_vollstaendig, n.quellen::text, "
+                        + "n.kontext_dokumente::text "
                         + "from " + s + ".chat_nachricht n join " + s
                         + ".chat_gespraech g on g.id = n.gespraech_id "
                         + "where n.id = ? and n.rolle = 'ASSISTENT' and g.benutzer = ? for update of g",
                 z -> new Ziel(z.getObject(1, UUID.class), z.getString(2), z.getString(3), z.getBoolean(4),
-                        z.getString(5)), nachrichtId, benutzer).stream().findFirst();
+                        z.getString(5), z.getString(6)), nachrichtId, benutzer).stream().findFirst();
         if (ziel.isEmpty()) {
             return Optional.empty();
         }
@@ -313,7 +315,8 @@ public class JdbcChatSpeicher implements ChatSpeicher {
         List<Antwort> antworten = abfragen("select kontext_vollstaendig, werkzeuge::text from " + s
                         + ".chat_nachricht where gespraech_id = ? and rolle = 'ASSISTENT' and id <= ? order by id",
                 z -> new Antwort(z.getBoolean(1), z.getString(2)), ziel.get().gespraech(), nachrichtId);
-        boolean vollstaendig = ziel.get().vollstaendig() && antworten.stream().allMatch(Antwort::vollstaendig);
+        boolean vollstaendig = ziel.get().vollstaendig() && ziel.get().kontextDokumente() != null
+                && antworten.stream().allMatch(Antwort::vollstaendig);
         List<ChatAnalyseDaten.Werkzeug> werkzeuge = vollstaendig
                 ? antworten.stream().flatMap(a -> ChatJson.analyseWerkzeugeLesen(a.werkzeuge()).stream()).toList()
                 : List.of();
@@ -329,6 +332,8 @@ public class JdbcChatSpeicher implements ChatSpeicher {
                     case Quelle.Stand ignored -> { }
                 }
             }
+            ChatJson.dokumentIdsLesen(ziel.get().kontextDokumente())
+                    .forEach(id -> quellen.add(new ChatAnalyseDaten.Quelle(id, null)));
         }
         return Optional.of(new ChatAnalyseDaten(ziel.get().inhalt(), ziel.get().status(), vollstaendig,
                 werkzeuge, quellen));

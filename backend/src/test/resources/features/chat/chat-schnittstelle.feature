@@ -244,6 +244,24 @@ Funktionalität: Chat-Schnittstelle (Aufgabe 7.3)
     Und nennt die letzte Verlaufsantwort das Dokument «D2»
 
   @req-5.6
+  Szenario: Gesprächskontext über das Nachrichtenfenster
+    Angenommen im Mandanten «urinet» liegt das für «mitarbeiter-urinet» sichtbare Chat-Dokument «D1»
+    Und der Testagent liefert diese Folge:
+      | art      | name            | dokumente | belege | parameter | wert         |
+      | werkzeug | dokument_zeigen |           |        |           |              |
+      | ergebnis | dokument_zeigen | D1        |        | id=D1     |              |
+      | text     |                 |           |        |           | Quelle Alpha |
+      | ende     |                 |           |        |           | 10/2         |
+    Wenn «mitarbeiter-urinet» die Frage «Frage eins» stellt
+    Und der Testagent antwortet anhand des Kontexts
+    Und «mitarbeiter-urinet» stellt 6 Folgefragen
+    Und das Chat-Dokument «D1» auf INTERN umgestuft wird
+    Und «mitarbeiter-urinet» im eigenen Gespräch die Frage «Frage danach» stellt
+    Dann enthält der Stream den Text «Unabhängig»
+    Wenn «mitarbeiter-urinet» im eigenen Gespräch die Frage «Nächste Frage» stellt
+    Dann enthält der Stream den Text «Unabhängig»
+
+  @req-5.6
   Szenariogrundriss: Der gespeicherte Verlauf folgt der aktuellen Dokumentensicht
     Angenommen im Mandanten «urinet» liegt das für «mitarbeiter-urinet» sichtbare Chat-Dokument «D1»
     Und das Chat-Dokument «D1» ist eine synthetische Ausgangsrechnung
