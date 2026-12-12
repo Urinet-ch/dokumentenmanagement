@@ -10,8 +10,11 @@ from tools.pruefe_betriebsverweise import DOKUMENTE, main, pruefe_verweise
 
 class BetriebsverweiseTest(unittest.TestCase):
     def test_betriebspruefung_und_staging_baseline_sind_erfasst(self):
-        self.assertIn("docs/sicherheit/pruefliste-betrieb.md", DOKUMENTE)
-        self.assertIn("docs/betrieb/zap-baseline-staging.md", DOKUMENTE)
+        neu = ("docs/sicherheit/pruefliste-betrieb.md", "docs/betrieb/zap-baseline-staging.md")
+        for dokument in DOKUMENTE:
+            self.schreiben(dokument, "`tools/fehlt.py`\n" if dokument in neu else "# Anleitung\n")
+        befunde = pruefe_verweise(self.root)
+        self.assertEqual(set(neu), {datei for datei, _, _, _ in befunde})
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
