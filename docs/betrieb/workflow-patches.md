@@ -1,53 +1,46 @@
 # Inventar der Workflow-Patches
 
-Stand: 12.12.2026, Workflow-Basis `d1806822c`. Der Status stammt aus
-`python3 tools/pruefe_workflow_patches.py`: erst Einzelprüfung, danach kumulative
-Prüfung in alphabetischer Dateireihenfolge in einem temporären Verzeichnis. Die
-Workflow-Dateien im Worktree bleiben unverändert. «Risiko» meint hier nur
-Änderungs- und Zusammenführungsaufwand, nicht eine Bewertung von Befunden.
+Stand: 12.12.2026, Workflow-Basis `bd6600f20`. Die Ausgabe von
+`python3 tools/pruefe_workflow_patches.py` prüft die Dateien in alphabetischer
+Reihenfolge kumulativ in einem temporären Verzeichnis. Bereits angewendete
+Patches werden nicht erneut angewendet. «Zieldatei fehlt» bedeutet, dass die
+Anwendbarkeit in diesem Repository nicht geprüft werden kann.
 
-| Patch | Zweck | Spec / Kennung | Status | Abhängigkeiten | Empfohlene Reihenfolge | Risiko |
-| --- | --- | --- | --- | --- | --- | --- |
-| `ci-beschleunigung-workflow.diff` | CI-Ablauf anpassen | — (keine direkte Kennung im Patch) | Konflikt: aktueller Stand | Aktueller CI-Stand | Zurückstellen; auf aktuelle CI-Version neu erstellen und erneut prüfen | Mittel |
-| `ci-last-tests.diff` | CI-Tests ergänzen | — (keine direkte Kennung im Patch) | Konflikt: aktueller Stand | Aktueller CI-Stand | Zurückstellen; auf aktuelle CI-Version neu erstellen und erneut prüfen | Mittel |
-| `ci-pr-ready-draft-race.diff` | CI-Ereignisbehandlung anpassen | — (keine direkte Kennung im Patch) | Anwendbar | Keine erkannte | 1; vor den übrigen anwendbaren CI-Patches | Mittel |
-| `compose-konsistenz-ci.diff` | Compose-Prüfung in CI | — (keine direkte Kennung im Patch) | Bereits angewendet | Keine | Nicht erneut anwenden | Niedrig |
-| `deploy-rollback-pruefung.diff` | Deploy-Ablauf prüfen | — (keine direkte Kennung im Patch) | Anwendbar | Überschneidet sich mit Deploy-Patches | 4; erst nach Abgleich der zusammengehörigen Deploy-Patches | Hoch |
-| `keycloak-secrets-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Konflikt: `deploy-rollback-pruefung.diff` | Deploy-Patches | Vor `deploy-rollback-pruefung.diff` prüfen; als Patch-Gruppe erneut testen | Hoch |
-| `leistungsmessung-ci.diff` | Leistungsmessung in CI berücksichtigen | Spec 01, Req 3.2, 5.5, 14.3 | Konflikt: `ci-pr-ready-draft-race.diff` | CI-Patches | Zusammen mit `ci-pr-ready-draft-race.diff` abgleichen; Reihenfolge vor Anwendung neu testen | Mittel |
-| `namenssperre-salz-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Konflikt: `deploy-rollback-pruefung.diff` | Deploy-Patches | Vor `deploy-rollback-pruefung.diff` prüfen; als Patch-Gruppe erneut testen | Hoch |
-| `restore-probe-testweg-workflow.diff` | Testweg der Restore-Probe anpassen | Spec 01, Aufgabe 31.4 | Konflikt: aktueller Stand | Aktueller Restore-Workflow | Zurückstellen; mit dem aktuellen Workflow neu erstellen und testen | Hoch |
-| `restore-zaehlvergleich-workflow.diff` | Zählvergleich im Restore-Test ergänzen | Spec 01, Aufgabe 31.4 | Konflikt: aktueller Stand | Aktueller Restore-Workflow | Zurückstellen; mit dem aktuellen Workflow neu erstellen und testen | Mittel |
-| `secretformate-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Anwendbar | Überschneidet sich mit SFTP-Deploy-Patches | 3; nur nach Abgleich mit den SFTP-Deploy-Patches | Hoch |
-| `sftp-ci-dependabot.diff` | Update- und CI-Prüfung «SFTP-CI/Dependabot» | SR-B12-04 | Anwendbar | Keine erkannte | 2; unabhängig von den Deploy-Patches | Mittel |
-| `sftp-deploy-workflow-cidrs.diff` | SFTP-Deploy-Ablauf anpassen | Spec 09, Aufgaben 28.3–28.4; Req 16.18 | Konflikt: `deploy-rollback-pruefung.diff`, `secretformate-workflow.diff` | SFTP-Deploy-Patches und Deploy-Prüfung | Gemeinsam mit `sftp-deploy-workflow.diff` vor den übrigen Deploy-Patches abgleichen | Hoch |
-| `sftp-deploy-workflow.diff` | SFTP-Deploy-Ablauf anpassen | Spec 09, Aufgabe 28.3; Req 16.18 | Konflikt: `deploy-rollback-pruefung.diff`, `secretformate-workflow.diff` | SFTP-Deploy-Patches und Deploy-Prüfung | Gemeinsam mit `sftp-deploy-workflow-cidrs.diff` vor den übrigen Deploy-Patches abgleichen | Hoch |
-| `speicherbudget-deploy-workflow.diff` | Speicherbudget im Deploy-Workflow prüfen | Spec 01, Req 16.18 | Bereits angewendet | Keine | Nicht erneut anwenden | Niedrig |
-| `traefik-rauchtest-ci.diff` | Rauchtest in CI ergänzen | — (keine direkte Kennung im Patch) | Anwendbar | Keine erkannte | 5; nach den anderen anwendbaren CI-Patches | Mittel |
-| `werkzeug-dienst-budget-workflow.diff` | Budgetprüfung im Deploy-Workflow | Spec 01, Req 16.30 | Bereits angewendet | Keine | Nicht erneut anwenden | Niedrig |
-| `werkzeug-dienst-infra-policy.diff` | Compose-Policy-Prüfung anpassen | — (keine direkte Kennung im Patch) | Konflikt: aktueller Stand | Aktueller Policy- und Teststand | Zurückstellen; gegen beide aktuellen Dateien neu erstellen und testen | Hoch |
+**Die Serie ist noch nicht konfliktfrei.** Die nachstehende Reihenfolge ist
+deshalb keine Freigabe zur vollständigen Anwendung.
 
-## Empfohlene Anwendungsreihenfolge
+| Patch | Zweck | Spec / Kennung | Status | Abhängigkeiten |
+| --- | --- | --- | --- | --- |
+| `ci-beschleunigung-workflow.diff` | CI-Ablauf anpassen | — | Konflikt: Bestandsstand | Aktueller CI-Stand |
+| `ci-last-tests.diff` | CI-Tests ergänzen | — | Anwendbar | Aktueller CI-Stand |
+| `ci-pr-ready-draft-race.diff` | CI-Ereignisbehandlung anpassen | — | Anwendbar | Keine erkannte |
+| `ci-pruefwerkzeuge-workflow.diff` | Prüfwerkzeuge in CI ergänzen | — | Anwendbar | Keine erkannte |
+| `compose-konsistenz-ci.diff` | Compose-Prüfung in CI | — | Bereits angewendet | Keine |
+| `deploy-environment-workflow.diff` | Deploy-Umgebung ergänzen | — | Anwendbar | Deploy-Patches |
+| `deploy-rollback-pruefung.diff` | Deploy-Ablauf prüfen | — | Anwendbar | Deploy-Patches |
+| `keycloak-secrets-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Konflikt | Deploy-Patches |
+| `leistungsmessung-ci.diff` | Leistungsmessung in CI berücksichtigen | Spec 01, Req 3.2, 5.5, 14.3 | Konflikt | CI-Patches |
+| `namenssperre-salz-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Konflikt | Deploy-Patches |
+| `restore-probe-testweg-workflow.diff` | Testweg der Restore-Probe anpassen | Spec 01, Aufgabe 31.4 | Zieldatei fehlt | Zielrepository |
+| `restore-zaehlvergleich-workflow.diff` | Zählvergleich im Restore-Test ergänzen | Spec 01, Aufgabe 31.4 | Zieldatei fehlt | Zielrepository |
+| `secretformate-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Anwendbar | Deploy-Patches |
+| `sftp-ci-dependabot.diff` | Update- und CI-Prüfung «SFTP-CI/Dependabot» | SR-B12-04 | Anwendbar | Keine erkannte |
+| `sftp-deploy-workflow-cidrs.diff` | SFTP-Deploy-Ablauf anpassen | Spec 09, Aufgaben 28.3–28.4; Req 16.18 | Konflikt | Deploy-Patches |
+| `sftp-deploy-workflow.diff` | SFTP-Deploy-Ablauf anpassen | Spec 09, Aufgabe 28.3; Req 16.18 | Konflikt | Deploy-Patches |
+| `speicherbudget-deploy-workflow.diff` | Speicherbudget im Deploy-Workflow prüfen | Spec 01, Req 16.18 | Bereits angewendet | Keine |
+| `traefik-rauchtest-ci.diff` | Rauchtest in CI ergänzen | — | Anwendbar | Keine erkannte |
+| `werkzeug-dienst-budget-workflow.diff` | Budgetprüfung im Deploy-Workflow | Spec 01, Req 16.30 | Bereits angewendet | Keine |
+| `werkzeug-dienst-infra-policy.diff` | Compose-Policy-Prüfung anpassen | — | Zieldatei fehlt | Infra-Repository |
 
-1. Die drei bereits angewendeten Patches nicht erneut anwenden.
-2. Die in der Probe anwendbaren Patches in der geprüften Reihenfolge prüfen:
-   `ci-pr-ready-draft-race.diff`, `deploy-rollback-pruefung.diff`,
-   `secretformate-workflow.diff`, `sftp-ci-dependabot.diff` und
-   `traefik-rauchtest-ci.diff`. Vor dem Anwenden die Überschneidungen der
-   Deploy-Patches gemeinsam auflösen.
-3. Die Konfliktgruppen zusammen prüfen: CI-Patches samt
-   `leistungsmessung-ci.diff`; danach die SFTP-Deploy-Patches samt
-   Deploy-Prüfung und Deploy-Secrets. Der angegebene Status ist die
-   alphabetische kumulative Reihenfolge und ersetzt keine erneute Prüfung einer
-   abweichenden Anwendungsreihenfolge.
-4. Patches mit Konflikt zum aktuellen Stand zuerst auf die aktuelle Datei
-   aktualisieren; erst danach erneut einzeln und kumulativ prüfen.
+## Reihenfolge und offene Abgleiche
 
-## Veraltet: kann gelöscht werden
+Die Prüfung verwendet die alphabetische Reihenfolge der Tabelle. Der Patch
+`ci-last-tests.diff` wurde auf die aktuelle CI-Datei angepasst. Er und
+`leistungsmessung-ci.diff` betreffen denselben Testschritt; ihre Alternativen
+sind noch abzugleichen. Die Deploy-Patches müssen ebenfalls zusammengeführt
+werden. Bereits angewendete Patches bleiben unverändert und werden nicht erneut
+angewendet.
 
-Diese Patches sind bereits angewendet und können nach separatem Entscheid
-entfernt werden. Sie bleiben in diesem PR unverändert:
-
-- `compose-konsistenz-ci.diff`
-- `speicherbudget-deploy-workflow.diff`
-- `werkzeug-dienst-budget-workflow.diff`
+Die beiden Restore-Patches und der Infra-Policy-Patch benötigen ihre jeweiligen
+Zieldateien; sie sind auf der Basis dieses Repositorys nicht neu erzeugbar
+oder anwendbar.
