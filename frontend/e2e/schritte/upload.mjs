@@ -302,6 +302,13 @@ Then(/^sehe ich den Upload-Fortschritt für «(.+)» als «(.+)»$/, async funct
       { cause: fehler },
     );
   }
+  if (status === 'Im Eingangskorb') {
+    const schliessen = eintrag.getByRole('button', {
+      name: `Schliessen: «${datei}» aus dem Upload-Fortschritt entfernen`, exact: true,
+    });
+    const box = await schliessen.boundingBox();
+    assert.ok(box && box.width >= 44 && box.height >= 44, 'Touch-Ziel zum Schliessen ist kleiner als 44 px');
+  }
 });
 
 Then('passt die Fortschrittsanzeige bei 375 px ohne horizontales Scrollen', async function () {
