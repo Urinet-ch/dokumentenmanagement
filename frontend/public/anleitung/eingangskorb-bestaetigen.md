@@ -12,7 +12,7 @@ Die Meldung nennt den Titel mit dem Zusatz «bestätigt, wird archiviert.» Das 
 ## Angaben korrigieren
 
 1. Wählen Sie «Angaben ändern». Das Formular zeigt die Felder, die zur gewählten Art gehören, zum Beispiel Finanzangaben, Zusatzfelder und Klassifikationen. Pflichtfelder sind markiert.
-2. Korrigieren Sie die Angaben. Einen Partner wählen Sie über «Partner suchen» (mindestens 2 Zeichen) aus den Kontakten; das Info-Symbol zeigt den Suchhinweis. Mit «Partner entfernen» heben Sie die Wahl auf. Den Betrag geben Sie ohne Tausendertrennzeichen mit Punkt ein, zum Beispiel `1234.50`.
+2. Korrigieren Sie die Angaben. Bei Urinet wird das «Geschäftsjahr» aus dem Rechnungs- oder Belegdatum bestimmt, nicht aus dem Eingangsdatum. Einen Partner wählen Sie über «Partner suchen» (mindestens 2 Zeichen) aus den Kontakten; das Info-Symbol zeigt den Suchhinweis. Mit «Partner entfernen» heben Sie die Wahl auf. Den Betrag geben Sie ohne Tausendertrennzeichen mit Punkt ein, zum Beispiel `1234.50`.
 3. Bei «Vertraulichkeit» legen Sie fest, wie vertraulich das Dokument ist. Mit «Standard der Art» übernimmt das Archiv seinen Vorschlag bzw. die Vorgabe der Dokumentart.
 4. Wählen Sie «Bestätigen». Ihre Korrekturen und die Bestätigung gehen in einem Schritt.
 
