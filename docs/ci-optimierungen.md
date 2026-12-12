@@ -31,9 +31,10 @@ direkt zu #1213 ([48836158047](https://github.com/Urinet-ch/dokumentenmanagement
 war insgesamt fehlgeschlagen und wird nicht als grüner Lauf gezählt.
 
 ## B. Job «Backend-Tests» auf zwei Jobs teilen
-- **Stand:** Noch nicht angewendet. Der Vorschlag
-  [`backend-shards.diff`](ci-optimierung/backend-shards.diff) setzt die
-  Aufteilung auf dem dort dokumentierten Basisstand um. Der Selektor und seine
+- **Stand:** Angewendet am 12.12.2026 (Auftrag Fabian, Branch `ci/backend-shards-concurrency`; die Patches
+  [`backend-shards.diff`](ci-optimierung/backend-shards.diff) und
+  [`main-concurrency.diff`](ci-optimierung/main-concurrency.diff) bleiben als Nachweis). Laufzeit vorher/nachher nach den
+  ersten Läufen auf `main` hier nachtragen. Der Selektor und seine
   Tests liegen bereits unter `.github/scripts/`; sie ändern den bestehenden
   CI-Lauf nicht.
 - **Ausgangslage:** rund 11 min Tests in 638 Klassen plus Build und SpotBugs in einem Job.
