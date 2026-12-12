@@ -155,6 +155,16 @@ Then(/^lässt sich die Grossansicht über das Vorschaubild öffnen und schliesse
   await dialog.evaluate(async (element) => {
     await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
   });
+  const schliessen = dialog.locator('[data-test=grossansicht-schliessen]');
+  const bildbereich = dialog.locator('.bildbereich');
+  await this.seite.waitForFunction(
+    () => document.activeElement?.getAttribute('data-test') === 'grossansicht-schliessen',
+  );
+  await bildbereich.focus();
+  await this.seite.keyboard.press('Tab');
+  assert.equal(await schliessen.evaluate((element) => element === document.activeElement), true);
+  await this.seite.keyboard.press('Shift+Tab');
+  assert.equal(await bildbereich.evaluate((element) => element === document.activeElement), true);
   assert.equal(await dialog.locator('[data-test=seitenzahl]').innerText(), 'Seite 1 von 2');
   await dialog.locator('[data-test=naechste-seite]').click();
   await dialog.getByText('Seite 2 von 2', { exact: true }).waitFor();
@@ -206,6 +216,16 @@ Then(/^ist die Grossansicht bei 375 und 1280 px bedienbar$/, { timeout: 120_000 
       await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
     });
     await dialog.locator('[data-test=grosses-bild]').waitFor();
+    const ziele = await dialog.locator('button:not([disabled]), a[mat-stroked-button]').evaluateAll((knoepfe) =>
+      knoepfe.map((knopf) => {
+        const ziel = knopf.querySelector('.mat-mdc-button-touch-target') ?? knopf;
+        const box = ziel.getBoundingClientRect();
+        return { text: knopf.textContent.trim(), breite: box.width, hoehe: box.height };
+      }),
+    );
+    for (const ziel of ziele) {
+      assert.ok(ziel.breite >= 44 && ziel.hoehe >= 44, `${breite}px: Touch-Ziel ${JSON.stringify(ziel)}`);
+    }
     for (const schema of ['light', 'dark']) {
       await farbschemaSetzen(this.seite, schema);
       await dialog.locator('[data-test=grosses-bild]').evaluate((bild) => bild.decode());
@@ -304,6 +324,16 @@ Then(/^sind die fehlenden Steuerwerte bei 375 und 1280 px in beiden Farbschemata
       assert.ok(text.includes(wert), `Fehlender Hinweis: ${wert}`);
     }
     assert.equal(await this.seite.locator('[data-test=vorschlag-vollstaendig]').count(), 0);
+    const korrektur = this.seite.locator('[data-test=steuer-korrektur-0]');
+    const steuerjahr = korrektur.getByLabel('Steuerjahr', { exact: true });
+    const kategorie = korrektur.getByLabel('Kategoriecode', { exact: true });
+    await steuerjahr.focus();
+    assert.equal(await steuerjahr.evaluate((element) => element === document.activeElement), true);
+    await this.seite.keyboard.press('Tab');
+    assert.equal(await kategorie.evaluate((element) => element === document.activeElement), true);
+    for (const name of ['Betrag', 'Währung', 'Begründung']) {
+      assert.equal(await korrektur.getByLabel(name, { exact: true }).count(), 1);
+    }
     const bildordner = process.env.EINGANGSKORB_BILDER;
     if (bildordner) await mkdir(bildordner, { recursive: true });
     for (const breite of [375, 1280]) {

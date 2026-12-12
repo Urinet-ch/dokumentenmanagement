@@ -135,7 +135,7 @@ Then(
         const befunde = await axeBefunde(this.seite, null);
         assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
         if (bildordner) {
-          await feld.scrollIntoViewIfNeeded();
+          await feld.evaluate((element) => element.scrollIntoView({ block: 'center' }));
           await this.seite.screenshot({
             path: join(bildordner, `dokument-geschaeftsjahr-${breite}-${schema}.png`),
             fullPage: true,
