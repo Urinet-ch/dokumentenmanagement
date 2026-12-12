@@ -2,7 +2,10 @@
 // die Änderung ohne Titel (Aufgabe 4.10) auch gegen das Archiv im Testmodus (weitergeleitete Anfragen).
 import { Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { DOKUMENTE } from '../hilfen/suche-attrappe.mjs';
+import { axeBefunde, farbschemaSetzen } from './gemeinsam.mjs';
 
 const formular = (seite) => seite.locator('[data-test=bearbeiten-formular]');
 
@@ -89,6 +92,60 @@ Then(/^zeigt die Dokumentansicht das Vorschaubild der Seite (\d+) von «(.+)»$/
 Then(/^trägt die Dokumentansicht den Titel «(.+)»$/, async function (titel) {
   await this.seite.getByRole('heading', { name: titel, level: 1 }).waitFor();
 });
+
+Then(
+  /^ist das Feld «Geschäftsjahr» im Formular bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
+  { timeout: 120_000 },
+  async function () {
+    const bildordner = process.env.KBQANEU_BILDER;
+    if (bildordner) await mkdir(bildordner, { recursive: true });
+    const feld = formular(this.seite).getByLabel('Geschäftsjahr', { exact: true });
+    await feld.waitFor();
+
+    for (const breite of [375, 1280]) {
+      await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+      const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
+      await menue.waitFor();
+      if (breite < 960 && (await menue.getAttribute('aria-expanded')) === 'true') {
+        await menue.click();
+      }
+      await this.seite.waitForFunction((viewport) => {
+        const navigation = document.querySelector('mat-sidenav');
+        return (
+          navigation &&
+          !navigation.classList.contains('mat-drawer-animating') &&
+          (viewport < 960
+            ? !navigation.classList.contains('mat-drawer-opened')
+            : navigation.classList.contains('mat-drawer-opened'))
+        );
+      }, breite);
+
+      for (const [schema, farbschema] of [
+        ['hell', 'light'],
+        ['dunkel', 'dark'],
+      ]) {
+        await farbschemaSetzen(this.seite, farbschema);
+        assert.equal(await feld.isVisible(), true);
+        const ueberlauf = await this.seite.evaluate(() =>
+          [document.documentElement, document.querySelector('mat-sidenav-content')].some(
+            (element) => element.scrollWidth > element.clientWidth,
+          ),
+        );
+        assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+        const befunde = await axeBefunde(this.seite, null);
+        assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
+        if (bildordner) {
+          await feld.scrollIntoViewIfNeeded();
+          await this.seite.screenshot({
+            path: join(bildordner, `dokument-geschaeftsjahr-${breite}-${schema}.png`),
+            fullPage: true,
+            animations: 'disabled',
+          });
+        }
+      }
+    }
+  },
+);
 
 Then(/^ist im Formular das Feld «(.+)» leer$/, async function (feld) {
   assert.equal(await formular(this.seite).getByLabel(feld, { exact: true }).inputValue(), '');

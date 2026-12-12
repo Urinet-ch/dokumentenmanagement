@@ -526,8 +526,21 @@ public class ExportSchritte {
 
     @Angenommen("im Mandanten «{word}» wurde «{word}» am {word} archiviert")
     public void archiviertAm(String mandant, String name, String tag) throws SQLException {
-        ausfuehren("update " + schema(mandant) + ".dokument set archiviert = ? where id = ?",
-                OffsetDateTime.parse(tag + "T10:00:00+01:00"), belege.get(name).id());
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement trigger = verbindung.createStatement();
+                 PreparedStatement aendern = verbindung.prepareStatement(
+                         "update " + schema(mandant) + ".dokument set archiviert = ? where id = ?")) {
+                trigger.execute("set local session_replication_role = replica");
+                aendern.setObject(1, OffsetDateTime.parse(tag + "T10:00:00+01:00"));
+                aendern.setObject(2, belege.get(name).id());
+                assertThat(aendern.executeUpdate()).isEqualTo(1);
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            }
+        }
     }
 
     @Wenn("«{word}» den Jahresexport mit dem Body «{}» anfordert")

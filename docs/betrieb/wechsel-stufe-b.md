@@ -1,6 +1,6 @@
 # Wechsel von Stufe A auf Stufe B
 
-Drehbuch für den im Auftrag vom 11.12.2026 genannten Wechsel am 17.12.2026 (Spec 01, Aufgabe 31.7). Stufe B
+Drehbuch für den geplanten Wechsel am 17.12.2026 (Entscheid Fabian 11.12.2026, Spec 01, Aufgabe 31.7). Stufe B
 ist der Produktivbetrieb auf derselben VPS, nicht eine zweite Maschine (Entscheid Fabian vom 28.11.2026, Variante B).
 Dieses Dokument ist eine Arbeitsanleitung, kein Betriebsnachweis und keine Freigabe für echte Belege.
 Betriebsnachweise gehören in die
@@ -17,7 +17,7 @@ Voraussetzungen tatsächlich vorliegen; andernfalls bleibt es beim No-go.
 ## Stand und harte Voraussetzungen
 
 **Stand der Quellen am 10.12.2026 – nicht auf der VPS oder im Infra-Repo verifiziert.** In `tasks.md` sind 31.2–31.7
-offen; 31.3–31.6 sind ausdrückliche Voraussetzungen für 31.7. PR #757 ist ein Draft und noch nicht gemergt. Sein
+offen; 31.3–31.5 bleiben Voraussetzungen für 31.7, 31.6 darf nach dem Start folgen (Entscheid Fabian 11.12.2026). PR #757 war ein Draft und noch nicht gemergt. Sein
 Diff schlägt Stufe B, den produktiven Bucket-Präfix ohne Höchstfristen, neue Daten-/Arbeits-Volumes und
 `ARCHIV_RESTORE_QUELLSTUFE: B` für die spätere B-Probe vor. Das ist ein Vorschlag, kein ausgerollter Stand.
 Die Haupt-Compose-Datei auf `main` beschreibt weiterhin Stufe A. #757 wird hier weder geändert noch als freigegeben
@@ -28,7 +28,7 @@ sagt, der Restore-Dienst fehle und werde in #781 ergänzt; auf `main` ist Aufgab
 `deploy/probe/compose.yml` enthält bereits den Dienst `restore`. Weder dieser Repo-Stand noch ein PR-Text belegt,
 welche Compose-Kopie im Infra-Gate liegt oder was dort tatsächlich ausgerollt ist.
 
-Vor dem Wechsel müssen die Nachweise und Freigaben zu 31.2–31.6, 31.10 und Spec 09, 29.10 vorliegen. Laut
+Vor dem Wechsel müssen die Nachweise und Freigaben zu 31.2–31.5, 31.10 und Spec 09, 29.10 vorliegen. Laut
 `tasks.md` sind 31.2–31.6 am Stichtag dieses Dokuments noch offen; 31.11, 31.14 und 31.15 zur Restore-Probe sind
 ebenfalls offen. Die lokale Vorbereitungsarbeit, ein CI-Lauf, eine gelesene Compose-Datei oder ein PR-Text gelten
 nicht als Betriebsnachweis.
@@ -39,7 +39,6 @@ nicht als Betriebsnachweis.
 | 31.3 / 1.10 | Speichermessung und Schutzprüfung auf der VPS bestanden; Netze, Ports und Secret-Zuordnung tatsächlich geprüft. |
 | 31.4 / 31.11–31.15 | Sicherung, Zweitkopie, vollständiger grüner Restore-Probelauf auf Stufe A sowie Wiederanlauf der API und Alarme belegt. |
 | 31.5 | Monitoring und Alarmierung eingerichtet und geprüft; Wartungsfenster der Restore-Probe korrekt berücksichtigt. |
-| 31.6 | Leistungsmessung auf der VPS abgeschlossen; allfälliges verfehltes Ziel Fabian als Entscheid vorgelegt. |
 | 31.10 | Im Infra-Repo dokumentiertes eigenes Netz für Traefik und Archiv. Die Aufgabenliste sagt, es sei umgesetzt und ausgerollt; dieser Text hat das nicht geprüft. |
 | Probe-Compose-Kopie | Die Compose-Abweichung ist mit infomaniak-vps#46 behoben und die Server-Prüfsumme bestätigt. Bei erneutem Drift abbrechen. |
 | `ARCHIV_RESTORE_QUELLSTUFE` | Auf `main` steht derzeit `A`. Der PR-Diff schlägt `B` vor. Für die letzte Stufe-A-Probe muss die Quelle `A` sein; für die Probe nach dem Wechsel (31.9) muss `B` gelten. Tatsächlicher Wert in der Gate-Kopie und Wechselzeitpunkt sind nicht belegt. |
@@ -50,6 +49,15 @@ nicht als Betriebsnachweis.
 
 **Fehlt ein Eintrag oder Nachweis, wird der Wechsel nicht begonnen.** Die Arbeitsanleitung darf nicht durch Annahmen,
 einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsnachweis umgedeutet werden.
+
+**Zeitplan (Entscheide Fabian vom 11.12.2026):** Abnahme Security Review und alle übrigen Gates einschliesslich
+Restore-Probe 31.4 bis 15.12.; Schreibstopp Stufe A am 16.12.; letzter Stufe-A-Deploy am 17.12. vor dem vollständigen
+Löschen aller Testdaten, danach Stufe-B-Deploy am selben Tag; Go/No-go am 18.12. Die Reihenfolge ist widerspruchsfrei,
+wenn beim Löschen alle Objektsperren abgelaufen sind und mindestens 24 Stunden seit dem letzten Upload vergangen
+sind. Das Datum allein belegt die Frist nicht. **Noch zu bestätigen:** ob der geplante Zeitablauf am 17.12. diese
+Frist tatsächlich erfüllt.
+**Empfehlung:** Schreibstopp mit Zeitpunkt protokollieren und die 24-Stunden-Frist hart prüfen; falls sie nicht
+erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verkürzte Sperre; übrige Gates bleiben.
 
 ## Vorprüfung – vor dem Wartungsfenster
 
@@ -63,8 +71,8 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
 
    **Erwartet:** keine unbeabsichtigten lokalen Änderungen; der zu deployende Stand und seine Nachweise werden
    separat festgehalten. Dieser Befehl liest nur den lokalen Checkout und beweist nichts über Betrieb, VPS oder
-   Merge-Status. **Abbruch:** ein offener Gate-Nachweis, eine ungeklärte Abweichung oder ein Leistungsziel ohne
-   Fabians Entscheid.
+   Merge-Status. **Abbruch:** ein offener Gate-Nachweis, eine ungeklärte Abweichung oder ein bereits gemessenes
+   verfehltes Leistungsziel ohne Fabians Entscheid. Eine noch ausstehende Messung 31.6 verhindert den Wechsel nicht.
 
 2. **Fabian / Infra – PR #757 und den Deploy-Stand prüfen.** Nur lesen:
 
@@ -249,7 +257,8 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
    Das Testschlüsselpaar des Sicherungsfunktionstests nach Req 16.19 separat über den freigegebenen Weg verwerfen;
    Zugangsdaten sowie Daten-/Manifest-Schlüssel bleiben bestehen. Produktive und Probe-Schlüssel nicht anfassen.
 
-   **Erwartet:** nur die bestätigten Stufe-A-Testdaten sind verworfen; Zugangsdaten und Daten-/Manifest-Schlüssel
+   **Erwartet:** sämtliche Stufe-A-Testdaten dürfen verworfen werden; nichts muss daraus erhalten oder übernommen
+   werden. Nur bestätigte Testdaten sind verworfen; Zugangsdaten und Daten-/Manifest-Schlüssel
    bestehen weiter; der Sollstand der Datenbanken wird nach dem Deploy lesend bestätigt; vor dem Deploy waren die
    drei B-Volumes neu und fehlend, danach sind Datenbank und Arbeitsbereiche frisch. Das Scan-Eingangs-Volume ist
    dasselbe wie in Stufe A und muss separat leer geprüft werden.

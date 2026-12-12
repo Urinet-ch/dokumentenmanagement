@@ -9,8 +9,12 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) gehören nicht in diese Datei.
 ## Entscheid 28.11.2026: Variante B
 
 Entschieden von Fabian am 28.11.2026: **Variante B – die bestehende VPS wird produktiv.** Eine zweite VPS (bisher
-«Stufe B» als eigene Maschine) wird nicht bestellt. Der Stichtag bleibt: Ab 01.01.2027 läuft jeder neue Beleg über
-das Archiv, der Bestand 2026 ist bis 31.01.2027 importiert (Spec 09, E7). Grundlage:
+«Stufe B» als eigene Maschine) wird nicht bestellt. **Entscheid Fabian 11.12.2026:** Go und Stichtag sind neu
+18.12.2026 (bisher Go bis 31.12.2026 und Stichtag 01.01.2027); ab Stichtag laufen alle normalen Eingänge ohne
+Datumssperre, auch für ältere Belege und Nachzügler nach dem Bestandsimport. Rechnungs- bzw. Belegdatum bestimmt
+das Geschäftsjahr und belegt das änderbare Steuerjahr vor; Belege mit Datum 2026 gehören ins Geschäftsjahr 2026,
+auch wenn sie erst 2027 eingehen. Der Bestand
+2026 ist bis 31.01.2027 importiert (Spec 09, E7). OD-15 bleibt zum bisherigen Termin. Grundlage:
 [ADR-020](../adr/ADR-020-produktiv-auf-bestehender-vps.md), Nachtrag 28.11.2026 in
 [ADR-010](../adr/ADR-010-plattform-zwei-stufen.md).
 
@@ -47,14 +51,34 @@ Go/No-go folgt erst nach dem Wechsel. Die ausgefüllte
 [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md) und geschützte Einzelprotokolle tragen die
 Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betriebsnachweise.
 
+### Stand am 11.12.2026: Nachweise, Zuständigkeit und Termin
+
+| Punkt | Stand und Beleg | Zuständig und Termin |
+| --- | --- | --- |
+| 31.2 – Stufenwerte und Prüfungen | In `tasks.md` offen; die Compose-Datei auf `main` beschreibt weiterhin Stufe A. Der Repo-Stand ersetzt weder Merge noch Deploy. | Backend/Infra; Repo-Prüfungen bis 11.12., Merge und Deploy erst im Wechsel am 17.12. |
+| 31.3 – Speicher und Schutz | Fabian bestätigte am 11.12. den zweiten Messlauf und die Netzprüfung; dokumentiert in [Messbericht](../spikes/stufe-a-speicher.md). Die Prüfung der Stufe-B-Netze bleibt beim Wechsel offen. | Fabian/Infra; erneute Netzprüfung beim Wechsel am 17.12. |
+| 31.4 – Sicherung und Restore-Probe | Offen. Zwei grüne Workflow-Läufe vom 06.12. sind im [Nachweisentwurf](../abnahme/restore-probe-nachweise.md) erfasst; sie belegen weder alle Restore-Schritte noch den negativen `forget`-Test, die Messung oder die vollständigen Fehlerfälle. Die offenen PRs #1214, #1206 und #1194 liefern Teilvorbereitung, keine Betriebsabnahme. | Fabian/Infra; bis 15.12. und zwingend vor 31.7. |
+| 31.5 – Überwachung | Offen; ein Monitoring-PR (#1222) ist Draft und damit weder freigegeben noch Betriebsnachweis. | Fabian/Infra; bis 15.12. und zwingend vor 31.7. |
+| 31.6 – Leistungsmessung | Offen; PR #1172 ist Draft. Nach Entscheid vom 11.12. darf die Messung nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate. | Fabian/Infra; Termin noch festzulegen, Messung bleibt geschuldet. |
+| 29.10 – synthetischer Probelauf | Offen; das Ergebnisprotokoll ist noch kein Betriebsnachweis. | Fabian/QA; vor dem Schreibstopp am 16.12. |
+| 31.7 – Wechsel und Bereinigung | Offen. PR #1209 ist gemergt und liefert Stopp-/Bereinigungswerkzeuge; die Ausführung, das vollständige Inventar und das Wechselprotokoll fehlen weiterhin. | Fabian/Infra; geplant 17.12., nur nach Ablauf aller Sperren und mindestens 24 Stunden seit dem letzten Upload. |
+| 44.7 – Security-Abnahme | Offen; Bericht und Freigabe fehlen. Spec 13 plant Welle 43 bis 14.12. und Welle 44 samt Abnahme bis 15.12.2026; das Review wird nicht gekürzt. | Review/Zweitlesung und Fabian; Abnahme bis 15.12., vor dem Go am 18.12. |
+| 31.8 – Go/No-go | Offen. PR #1192 ist eine gemergte Checkliste mit Nachweisquellen, kein Go-Nachweis. | Fabian/QA; 18.12., nach 31.7 und der Security-Abnahme. |
+
+Die Reihenfolge samt Abbruchkriterien und Rückwegen ist in
+[Go/No-go am 18.12.2026](./go-no-go-18-12.md) festgehalten. Sie ersetzt weder die Aufgabenliste noch den
+Betriebsnachweis. Bei einem offenen oder nicht belegten Gate bleibt es beim No-go; die Checkboxen werden dadurch
+nicht vorab abgehakt.
+
 ### Entscheide
 
-- [ ] **Aufgabe 31.1 – Entscheide:** Am 28.11.2026 entschieden von Fabian: Leistungsmessung vor dem Stichtag,
-  verfehlte Ziele als Entscheid an Fabian (16.17, 16.26); eigenes Netz für Traefik und das Archiv (16.28);
+- [ ] **Aufgabe 31.1 – Entscheide:** Am 28.11.2026 entschieden von Fabian: verfehlte Leistungsziele als Entscheid an
+  Fabian (16.17, 16.26); eigenes Netz für Traefik und das Archiv (16.28);
   Zugangsdaten und Schlüssel der Stufe A bleiben (16.29); Restore-Probe mit angehaltener API im Wartungsfenster
   (16.30); Spec 09, E11. Zielzeit für den Wiederanlauf: ein Arbeitstag (16.31, 30.11.2026). Beleg:
   [Aufgabe 31.1](../../.kiro/specs/01-archiv-kern/tasks.md) und datierte Einträge in den
-  [Requirements](../../.kiro/specs/01-archiv-kern/requirements.md).
+  [Requirements](../../.kiro/specs/01-archiv-kern/requirements.md). Entscheid Fabian 11.12.2026: Die
+  Leistungsmessung darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate.
 
 ### Plattform, Daten und Deploy
 
@@ -103,11 +127,10 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
   Speicherabbruch oder kranker anderer App eingerichtet. Beleg: Messbericht und Alarmprotokoll;
   [Messanleitung Stufe A](./speichermessung-stufe-a.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
   [Aufgaben 31.3 und 31.5](../../.kiro/specs/01-archiv-kern/tasks.md).
-  Seit #1111 ist `werkzeuge` ein eigener Dienst und bei Messung und Überwachung mitzuzählen: Für Stufe A gilt
-  inklusive `sftp` 2400 MiB / 1.7 CPU (Entscheide 10. und 11.12.2026, Req 16.18); für Stufe B gilt nach 16.30 ebenfalls
-  2400 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026, Spec 01, Req 16.30).
-  Der zweite Messlauf mit Werkzeug-Dienst ist am 11.12.2026 bestanden, er erfasste nur die Lastphase
-  ([Messbericht](../spikes/stufe-a-speicher.md)). **Offen:** Nachweis des Stufe-B-Budgets und Alarm; siehe
+  Stufe A und Stufe B haben je ein Budget von 2400 MiB / 1.7 CPU inklusive `sftp` und Werkzeug-Dienst; der API-Dienst
+  erhält 1024 MiB (#1202; Req 16.18, 16.30). Der zweite Messlauf mit Werkzeug-Dienst ist am 11.12.2026 bestanden,
+  er erfasste nur die Lastphase ([Messbericht](../spikes/stufe-a-speicher.md)). **Offen:** Nachweis des
+  Stufe-B-Budgets und Alarm; siehe
   [Restore-Nachweise, Werkzeug-Dienst](../abnahme/restore-probe-nachweise.md).
 - [ ] **Req 16.31 – Wiederaufbau:** Die Anleitung beschreibt den Wiederaufbau auf einer neuen VPS. Beleg:
   [docs/wiederherstellung.md](../wiederherstellung.md) und [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md).
@@ -149,21 +172,21 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
   [Notfallunterlagen](../notfall/notfallunterlagen.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md)
   und [Aufgaben 5.7 und 5.10](../../.kiro/specs/01-archiv-kern/tasks.md). Prüfung und Freigabe der Entwürfe sowie
   das Ausfüllen und Versiegeln der Notfallunterlagen sind offen.
-- [ ] **Req 16.16, 16.26 – Leistungsziele:** vor dem Stichtag gemessen auf der VPS als eigenes Compose-Projekt mit
-  synthetischen Daten (Entscheid 28.11.2026); ein verfehltes Ziel ist Fabian als Entscheid vorgelegt. Beleg: Messbericht; [Aufgabe 31.6](../../.kiro/specs/01-archiv-kern/tasks.md),
-  [Messvorbereitung Stufe B](./leistungsmessung-stufe-b.md) (noch nicht ausführungsbereit).
-  **Offen:** freigegebenes Messprojekt-Ziel und Hybrid-Nachweis; die vorhandene Anleitung berücksichtigt den
-  Werkzeug-Dienst und das geänderte Stufe-A-Budget noch nicht vollständig.
-
 ### Wechsel und Übernahme
 
-- [ ] **Req 16.15, 16.17, 16.19 – Testdaten verworfen:** Test-Buckets der Stufe A frühestens 1 Tag nach dem letzten
-  Upload geleert und gelöscht, Archiv- und Keycloak-Datenbank leer neu (Testbenutzer weg), Testschlüsselpaar
-  verworfen; bestätigt, welche Testdaten auf Stufe A lagen. Beleg: Wechselprotokoll;
+- [ ] **Req 16.15, 16.17, 16.19 – Testdaten verworfen:** Test-Buckets der Stufe A nach Ablauf aller Sperren und frühestens
+  24 Stunden nach dem letzten Upload vollständig geleert und gelöscht, Archiv- und Keycloak-Datenbank leer neu (Testbenutzer weg), Testschlüsselpaar
+  verworfen; bestätigen, dass Stufe A nur synthetische oder anonymisierte Daten enthielt. Keine Testdatensätze müssen
+  erhalten oder übernommen werden. Beleg: Wechselprotokoll;
   [Wechseldrehbuch, Schritte 3–7 und 10](./wechsel-stufe-b.md),
   [synthetischer Probelauf](./probelauf-synthetisch.md) und
   [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md). **Offen:** freigegebene Stopp- und Bereinigungswege
   für Eingänge, Buckets und Datenbanken; das lesende Werkzeug im Drehbuch belegt nur einen Teil des Inventars.
+- [ ] **Spec 09, Req 16.8 – Geschäfts- und Steuerjahr:** Die Zuordnung nach Rechnungs- bzw. Belegdatum ist umgesetzt
+  und automatisiert für Bestätigung, Vollständigkeitsbericht und Jahresexport geprüft; das Steuerjahr wird aus dem
+  Datum vorbelegt und bleibt für begründete Korrekturen änderbar. Eine fachliche Dublettenwarnung verwirft nichts
+  automatisch; eine berechtigte Person kann nach Req 11.6 manuell verwerfen. Fabian prüft den Steuerjahresabschluss
+  vor dem Go. Beleg: grüner CI-Lauf und fachlicher Nachweis; [Aufgabe 29.11](../../.kiro/specs/09-produktivimport/tasks.md).
 - [ ] **Spec 13, Req 8.2 – Security Review der Priorität 1 abgenommen:** jeder Bereich der Priorität 1 mit
   Abdeckungsnotiz, Prüfliste Betrieb ausgefüllt, kein Befund «kritisch» oder «hoch» offen, jeder Befund «mittel»
   nachgeprüft oder von Fabian angenommen (Entscheid Fabian 07.12.2026, E2). Beleg: freigegebener Bericht;
@@ -175,6 +198,10 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
 
 ### Nach dem Go
 
+- [ ] **Req 16.16, 16.26 – Leistungsziele:** Messung 31.6 bleibt geschuldet, darf aber nach dem Start erfolgen
+  (Entscheid Fabian 11.12.2026); ein verfehltes Ziel ist Fabian als Entscheid vorzulegen. Beleg: Messbericht;
+  [Messvorbereitung Stufe B](./leistungsmessung-stufe-b.md). **Offen:** Termin, freigegebenes Messprojekt-Ziel und
+  Hybrid-Nachweis; die Anleitung berücksichtigt Werkzeug-Dienst und Budget noch nicht vollständig.
 - [ ] **Aufgabe 31.9 – Restore-Probe auf Stufe B:** nach dem Probelauf mit echten Belegen und vor dem Import des
   Bestands grün. Beleg: Restore-Protokoll; [Restore-Nachweise](../abnahme/restore-probe-nachweise.md) und
   [Wechseldrehbuch, Schritt 11](./wechsel-stufe-b.md). **Offen:** freigegebener Weg zur Gate-Compose-Kopie und
@@ -189,15 +216,19 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
 | --- | --- |
 | 02.12.2026 | 31.1 Zielzeit für den Wiederanlauf – erledigt: ein Arbeitstag (entschieden 30.11.2026) |
 | 09.12.2026 | 31.10 eigenes Netz für Traefik und das Archiv (Infra-Repo) |
-| 11.12.2026 | 31.2 Stufenwerte und Prüfungen im Repo; 31.3 Speichermessung und Schutzmassnahmen |
-| 18.12.2026 | 31.4 Sicherung und Restore-Probe; 31.5 Überwachung |
-| 22.12.2026 | 31.6 Leistungsmessung |
-| 28.12.2026 | synthetischer Probelauf auf Stufe A (Spec 09, 29.10), danach keine Uploads mehr auf Stufe A |
-| 29.–30.12.2026 | 31.7 Wechsel |
-| 31.12.2026 | 31.8 Go/No-go; Probelauf mit echten Belegen (Spec 09, 30.1) |
-| 01.01.2027 | Stichtag (Spec 09, 30.2) |
-| 08.01.2027 | 31.9 Restore-Probe auf Stufe B vor dem Bestandsimport |
+| bis 15.12.2026 | Abnahme Security Review; alle übrigen Wechselvoraussetzungen einschliesslich 31.4 Restore-Probe, 31.5 Überwachung und synthetischem Probelauf 29.10 abschliessen |
+| 16.12.2026 | Schreibstopp Stufe A; ab dann keine Uploads mehr |
+| 17.12.2026 | Erst letzter Stufe-A-Deploy, dann nach Ablauf aller Sperren und frühestens 24 Stunden seit dem letzten Upload Testbestand vollständig löschen, anschliessend Stufe-B-Deploy; Reihenfolge nur bei erfüllter Frist |
+| 18.12.2026 | 31.8 Go/No-go; nach Go Echtbeleg-Probelauf 30.1 und Stichtag 30.2 |
+| nach Go, vor Bestandsimport | 31.9 Restore-Probe auf Stufe B |
+| Termin offen, auch nach Start | 31.6 Leistungsmessung |
 | 31.01.2027 | Bestand 2026 importiert (Spec 09, 30.3, 30.4) |
+
+**Noch zu bestätigen:** Die Reihenfolge am 17.12.2026 ist widerspruchsfrei, wenn der letzte Stufe-A-Deploy vor dem
+vollständigen Löschen erfolgt und beim Löschen alle Sperren abgelaufen sind sowie mindestens 24 Stunden seit dem letzten Upload verstrichen sind;
+der Stufe-B-Deploy folgt danach am selben Tag. Die Datumsangaben allein garantieren die Frist nicht. Empfehlung:
+Schreibstopp mit protokolliertem Zeitpunkt am 16.12. einhalten und die 24-Stunden-Frist als harte Sperre behandeln;
+falls sie am 17.12. nicht erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Weder Bypass noch verkürzte Sperren.
 
 ## Nicht oder nur mit Aufwand umkehrbar
 

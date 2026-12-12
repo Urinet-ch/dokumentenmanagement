@@ -1,5 +1,9 @@
 # Leistungsmessung Stufe B (31.6)
 
+Entscheid Fabian 11.12.2026: Die Messung bleibt geschuldet, darf aber nach dem Start am 18.12.2026 erfolgen und
+ist kein Wechsel- oder Go-Gate. Bei einer Messung nach dem Start ruht der Archiv-Stack; nur synthetische Daten im
+getrennten Messprojekt verwenden. Verfehlte Ziele bleiben Fabian vorzulegen, ohne automatischen Stopp.
+
 Vorbereitung für Fabian bis 22.12.2026, **kein Betriebsnachweis**. Die Checkbox
 31.6 bleibt offen. Grundlage: Spec 01, 3.2, 5.5, 14.3, 16.16, 16.26 und 16.30,
 ADR-020 sowie die weiterhin gültigen Messbedingungen von Aufgabe 5.11.
@@ -41,21 +45,22 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
 
 1. Ausgangszustand und Budget prüfen, bevor irgendein Messdienst gestartet wird.
    Archiv-Stack und alle eigenen Hilfsprozesse einrechnen, Health der anderen
-   Apps und `MemTotal` festhalten. Den einmaligen Migrationsdienst in Compose und
-   dessen Speicherlimit im Budget mitzählen. Die Vorlage ohne SFTP lässt dessen Anteil frei
-   (96 MiB / 0.1 CPU); API und Werkzeug-Dienst tragen die Limits der Stufe B:
+   Apps und `MemTotal` festhalten. Den einmaligen Migrationsdienst in Compose und dessen Speicherlimit prüfen; er
+   erhält 1024 MiB / 0.2 CPU und läuft nicht gleichzeitig mit der API. Das Budget umfasst alle aktiven Dienste
+   einschliesslich `sftp` und Werkzeug-Dienst; der Deckel beträgt 2400 MiB / 1.7 CPU:
 
    ```sh
    docker compose -p archiv-last -f '<mess-compose>' config --quiet
    docker compose -p archiv-last -f '<mess-compose>' config --format json \
-     | python3 .github/scripts/pruefe-speicherbudget.py 2304 1.6
+     | python3 .github/scripts/pruefe-speicherbudget.py 2400 1.7
    ```
 
-   Ist SFTP Teil der tatsächlich gemessenen Konfiguration, stattdessen die
-   vollständige Konfiguration einschliesslich SFTP und Werkzeug-Dienst gegen 2400 MiB und 1.7 CPU
-   prüfen (Entscheid Fabian 11.12.2026; zuvor 1.6 CPU). Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
-   kranke andere Apps: nicht starten. Eine Prüfung der Compose-Summe ersetzt
-   weder die Messung der tatsächlichen Hostreserve noch die Health-Prüfung.
+   Die Compose-Konfiguration muss alle aktiven Dienste einschliesslich
+   `werkzeuge` und `sftp` enthalten. Fehlt ein Dienst, ist die Messung kein
+   Nachweis des Budgets. Unbekannte Limits, fehlende Reserve, konkurrierende
+   Archivlast oder kranke andere Apps: nicht starten. Eine Prüfung der
+   Compose-Summe ersetzt weder die Messung der tatsächlichen Hostreserve noch
+   die Health-Prüfung.
 2. Den bisherigen API-Container im Wartungsfenster über den freigegebenen
    Betriebsweg anhalten, bevor der Migrationsdienst startet; alte API und
    Migration dürfen nicht gleichzeitig laufen. Mess-Bundle und Secrets gemäss
@@ -139,11 +144,12 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
 ohne Traefik und ohne externe oder produktive Volumes. `db` und `kc` bleiben
 im projektspezifischen internen Netz, nur `api` besitzt einen eigenen Ausgang
 zu Infomaniak. API und Worker teilen einen Container, Parallelität 1.
-Limits: API 1024 MiB/0.6 CPU, Keycloak 768 MiB/0.6 CPU, DB 256 MiB/0.3 CPU.
-Zusammen 2048 MiB/1.5 CPU; 96 MiB/0.1 CPU sind für `sftp` reserviert.
-Der aktuelle SFTP-Prototyp wird hier nicht gestartet: Nach Aufgabe 28.3 muss
-Fabian dessen freigegebene Konfiguration im selben Budget ergänzen, wenn er
-zur gemessenen Stufe-B-Konfiguration gehört. Kein Zusatzbudget für Hilfscontainer.
+Limits nach Req 16.30: API 1024 MiB/0.2 CPU, Keycloak 640 MiB/0.6 CPU,
+DB 256 MiB/0.3 CPU, `werkzeuge` 384 MiB/0.5 CPU und `sftp` 96 MiB/0.1 CPU;
+zusammen höchstens 2400 MiB/1.7 CPU. Die Migration erhält separat 1024 MiB/
+0.2 CPU und läuft nacheinander statt gleichzeitig mit der API. Der Messaufbau
+muss alle aktiven Dienste einschliesslich `werkzeuge` und `sftp` enthalten;
+kein Zusatzbudget für Hilfscontainer.
 
 Mandant `last` wird aus `seed/last/konfiguration.json` provisioniert, Bucket
 `urinet-archiv-a-last` aus `LAST_BUCKET_PRAEFIX=urinet-archiv-a-` plus Mandant

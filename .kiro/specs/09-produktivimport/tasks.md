@@ -29,6 +29,16 @@ Stufe A liegt und Test-Buckets erst 1 Tag nach dem letzten Upload gelöscht werd
 abgeschlossen (Richtwert 24.12. bis 28.12.2026, bisher «vom 28.12. bis 31.12.2026»); Spec 01, Welle 31 läuft parallel
 zu den Wellen 27 bis 29.
 
+**Geändert 11.12.2026 (Entscheid Fabian):** Go und Stichtag sind der 18.12.2026. Der synthetische Probelauf 29.10
+muss vor dem Schreibstopp am 16.12.2026 abgeschlossen sein; der Wechsel folgt am 17.12.2026. Der letzte
+Stufe-A-Deploy findet am 17.12. vor dem vollständigen Löschen des Testbestands statt; anschliessend erfolgt am selben
+Tag der Stufe-B-Deploy. Das Löschen bleibt an mindestens 24 Stunden seit dem letzten Upload gebunden; ein
+Datumseintrag allein belegt diese Frist nicht. Falls sie am 17.12. nicht erfüllt ist, werden Löschung und
+Stufe-B-Deploy verschoben, nicht die Sperrregeln umgangen. Der Bestandstermin 31.01.2027 bleibt. Ab dem Stichtag
+nehmen alle normalen Eingänge Belege jedes Datums an, auch ältere Belege und Nachzügler nach dem Bestandsimport;
+Das Geschäftsjahr folgt dem Rechnungs- bzw. Belegdatum; das Steuerjahr wird daraus änderbar vorbelegt. Spec 01, 31.6 darf nach dem Start erfolgen; alle
+übrigen Gates bleiben. (Entscheid Fabian 11.12.2026 und Nachtrag 2 vom 11.12.2026.)
+
 ## Welle 27 — Entscheide, Grundlagen und Spike
 - [x] 27.1 Entscheide und Bestandsaufnahme [Fabian]
   - Erledigt 28.11.2026: Entscheide E8 bis E13 von Fabian, datiert in design.md, «Open Points» (nachgetragen mit
@@ -307,23 +317,43 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 2.9, 16.1_
   - _Abhängig von: 28.6, 28.10, 29.1_
 
-## Welle 30 — Stichtag und Produktivimport (Fabian, erst nach Spec 01, Welle 31)
+- [ ] 29.11 Geschäfts- und Steuerjahr nach Rechnungsdatum [Backend] [QA]
+  - Vor dem Go am 18.12.2026 umsetzen und testen: Geschäftsjahr aus dem Rechnungs- bzw. Belegdatum
+    bestimmen, nicht aus Eingangs- oder Importdatum; das Steuerjahr wird bei der Erfassung aus dem Datum vorbelegt
+    und bleibt für eine begründete Korrektur änderbar. Vorbelegung und Änderung automatisiert prüfen.
+  - Regressionstests für Bestätigung, Vollständigkeitsbericht und Jahresexport; ein Beleg mit Datum 2026, der erst
+    2027 eingeht oder importiert wird, muss in den Auswertungen dem Jahr 2026 zugeordnet bleiben. Steuerjahresabschluss
+    vor dem Go manuell durch Fabian prüfen.
+  - Eine fachliche Dublettenwarnung bleibt eine Warnung und verwirft nichts automatisch; die berechtigte Person kann
+    den Beleg nach Requirement 11.6 manuell verwerfen.
+  - _Anforderungen: 11.6, 12.1, 12.3, 16.5, 16.8_
+  - _Abhängig von: 29.7, 29.8_
+
+## Welle 30 — Stichtag und Produktivimport (Fabian, nach den Gates aus Spec 01, Welle 31)
 - [ ] 30.1 Gate Echtbelege [Fabian]
   - Geändert 28.11.2026 (entschieden von Fabian am 28.11.2026, Variante B; bisher «Entscheid #731 (Variante A, B
     oder C) liegt vor; die dann geltenden Voraussetzungen sind erfüllt (z. B. Spec 01, 5.11 Stufe B, 5.4
     Produktivbetrieb, 5.5 Sicherung, oder die Änderung von 16.15 und 16.17 durch den Entscheid)»): Das Archiv läuft
     auf Stufe B auf der bestehenden VPS (Spec 01, 16.17); die Gates aus Spec 01, Welle 31 sind mit Betriebsnachweis
-    erfüllt und das Go/No-go (Spec 01, 31.8) ist «Go».
-  - Probelauf mit wenigen echten Belegen auf Stufe B, Richtwert 31.12.2026; Messung nach 3.10.
+    erfüllt und das Go/No-go (Spec 01, 31.8) ist «Go». Ausnahme seit Entscheid Fabian 11.12.2026: 31.6 ist kein Gate.
+  - Probelauf mit wenigen echten Belegen auf Stufe B nach Go am 18.12.2026; Messung nach 3.10 bleibt erforderlich.
   - Ergebnis in `docs/abnahme/09-echtbelege.md` (ohne Inhalte und Nummern echter Belege).
   - _Anforderungen: 3.10, 16.2_
   - _Abhängig von: 29.10, Spec 01: 31.8_
 
 - [ ] 30.2 Umstellung zum Stichtag [Fabian]
+  - Stichtag 18.12.2026; ab diesem Tag Web-/Handy-Upload, Generatoren, E-Mail, Mac-Eingangsordner und Scan-Eingang ohne Datumssperre für Belege jedes Datums aktivieren, auch für ältere Nachzügler nach dem Bestandsimport.
+  - Die Prüfsummen- und fachliche Dublettenprüfung für Web-/Handy-Upload und Scan beibehalten; gleiche SHA-256 als `DUBLETTE`, fachliche Treffer als Warnung melden, nie automatisch verwerfen.
+  - Geschäftsjahr nach Rechnungs- bzw. Belegdatum zuordnen und Steuerjahr daraus änderbar vorbelegen, nicht aus dem Eingangs- oder Importdatum; OD-15 bleibt zum bisherigen Termin.
   - Generatoren auf Archiv-Versand, Mac-Eingang einrichten, Weiterleitung an `<archiv-postfach>`, Scanprofile auf den
     Mandanten `urinet`.
-  - _Anforderungen: 16.5_
-  - _Abhängig von: 30.1_
+  - _Anforderungen: 16.5, 16.8_
+  - _Abhängig von: 30.1, 30.2a_
+
+- [ ] 30.2a Jahresregel bei der Umstellung prüfen [Fabian] [QA]
+  - Vor Aktivierung der normalen Eingänge den vor dem Go erbrachten Nachweis aus 29.11 prüfen: Geschäftsjahr nach Rechnungs- bzw. Belegdatum, Steuerjahr daraus vorbelegt und für begründete Korrekturen änderbar.
+  - _Anforderungen: 16.8_
+  - _Abhängig von: 29.11, 30.1_
 
 - [ ] 30.3 Import des digitalen Bestands 2026 [Fabian] [QA]
   - Reihenfolge nach 16.3; je Quelle Trockenlauf, dann echter Lauf; Aliasse `<alias-startwerte>` vorher anlegen.

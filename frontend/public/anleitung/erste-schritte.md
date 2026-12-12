@@ -18,7 +18,7 @@ Statt Passwort und Code können Sie sich mit einem Passkey anmelden, wenn Sie ei
 
 Ein Zurücksetzen des Passworts auf der Anmeldeseite gibt es nicht. Haben Sie Ihr Passwort vergessen oder das Gerät mit der Authenticator-App verloren, wenden Sie sich an die Person, die Ihren Zugang eingerichtet hat.
 
-> **Hinweis:** Ohne Verbindung ist keine Anmeldung möglich. Die Startseite zeigt dann den Link «Ohne Verbindung erfassen». Damit nehmen Sie Papier mit der Kamera auch ohne Anmeldung auf; hochgeladen wird es nach der Anmeldung.
+> **Hinweis:** Ohne Verbindung ist keine Anmeldung möglich. Die Startseite zeigt dann den Link «Ohne Verbindung erfassen». Damit nehmen Sie Papier mit der Kamera auch ohne Anmeldung auf; nach der Anmeldung entscheiden Sie, ob Sie die Aufnahmen übernehmen und hochladen oder ablehnen.
 
 ## Sich zurechtfinden
 
