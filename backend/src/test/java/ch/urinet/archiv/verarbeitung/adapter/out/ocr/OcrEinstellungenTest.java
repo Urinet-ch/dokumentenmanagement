@@ -27,6 +27,21 @@ class OcrEinstellungenTest {
     }
 
     @Test
+    void zeitbudgetWirdMitZehnSekundenJeSeiteUndHoechstens25MinutenBerechnet() {
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(25), 1, Path.of("/tmp/archiv-ocr"),
+                Optional.empty(), "/usr/bin");
+
+        assertThat(einstellungen.zeitgrenzeFuerSeiten(1)).isEqualTo(Duration.ofSeconds(130));
+        assertThat(einstellungen.zeitgrenzeFuerSeiten(85)).isEqualTo(Duration.ofSeconds(970));
+        assertThat(einstellungen.zeitgrenzeFuerSeiten(500)).isEqualTo(Duration.ofMinutes(25));
+        var kurz = new OcrEinstellungen(Duration.ofMillis(500), 1, Path.of("/tmp/archiv-ocr"),
+                Optional.empty(), "/usr/bin");
+        assertThat(kurz.zeitgrenzeFuerSeiten(1)).isEqualTo(Duration.ofMillis(500));
+        assertThatThrownBy(() -> einstellungen.zeitgrenzeFuerSeiten(0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void ressourcengrenzenMuessenPositivSein() {
         assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, 0, 1, 1,
                 Path.of("/tmp/archiv-ocr"), Optional.empty(), "/usr/bin"))
@@ -52,6 +67,15 @@ class OcrEinstellungenTest {
         assertThat(grenzen.dauer("archiv.ocr.zeitgrenze")).isLessThan(grenzen.auftraege().get("VERARBEITEN"));
         assertThat(grenzen.dauer("quarkus.s3.api-call-timeout")).as(kuerzeste.getKey())
                 .isLessThan(kuerzeste.getValue());
+    }
+
+    @Test
+    void ausgeschopfteOcrFristLaesstFuenfMinutenFuerVerarbeiten() throws IOException {
+        ProdZeitgrenzen grenzen = ProdZeitgrenzen.laden();
+
+        assertThat(grenzen.dauer("archiv.ocr.zeitgrenze")).isEqualTo(Duration.ofMinutes(25));
+        assertThat(grenzen.auftraege().get("VERARBEITEN").minus(grenzen.dauer("archiv.ocr.zeitgrenze")))
+                .isEqualTo(Duration.ofMinutes(5));
     }
 
     /** Das Arbeitsverzeichnis darf keine Steuerzeichen oder Pfadseparatoren enthalten. */

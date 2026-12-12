@@ -141,7 +141,7 @@ class VerarbeitungResilienzTest {
         assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
         assertThat(hilfe.dokument(MANDANT, id)).containsEntry("status", "FEHLER");
         assertThat((String) hilfe.dokument(MANDANT, id).get("fehler"))
-                .contains("Zeit- oder Ressourcengrenze")
+                .contains("Speicher- oder Ressourcengrenze")
                 .doesNotContain("nach 3 Versuchen");
     }
 

@@ -16,11 +16,12 @@ die Oberfläche, nicht den Aufruf des echten Archivs.
 | `0.2`     | Kein passendes `@req`-Szenario                                               | Gate-0-Prototypvergleich und Golden-Nachweis; Golden-Daten bleiben ausserhalb des Repos.                                                                              |
 | `0.7`     | Kein passendes `@req`-Szenario                                               | Gate-0-Vergleichsregeln; nicht durch synthetische CI-Daten als Golden-Nachweis ersetzbar.                                                                             |
 | `5.5`     | Kein passendes Spec-01-`@req`-Szenario                                       | p95-Leistungsnachweis mit der festgelegten Stufe-B-Messumgebung; ein Unit- oder CI-Test wäre kein Ersatz.                                                             |
-| `8.4`     | Browser-Szenarien nur in `dokument/eingangskorb-pwa.feature` mit `@attrappe` | Backend-Bestätigung ist separat getestet; die PWA-Integration mit dem echten Archiv bleibt offen.                                                                     |
-| `8.13`    | Browser-Szenarien nur in `dokument/eingangskorb-pwa.feature` mit `@attrappe` | Die Erhaltung des Entwurfs nach der Grossansicht ist nicht gegen die echte API geprüft.                                                                               |
 
 Die Kriterien `0.2`, `0.7` und `5.5` benötigen die vorgesehenen Gate- beziehungsweise
 manuellen Nachweise. Es wird dafür kein synthetischer Test als Ersatz ausgegeben.
+Die zuvor offenen Kriterien `8.4` und `8.13` sind mit den echten Browser-Szenarien in
+`dokument/eingangskorb-echt-pwa.feature` nachgewiesen und darum nicht mehr als Lücken
+aufgeführt.
 
 ## Zehn priorisierte Risiken und vorhandene echte Tests
 
@@ -45,6 +46,6 @@ Risikoreduktion ergänzt.
 ## Grenzen
 
 Die bisherigen Attrappe-Szenarien für `8.4` und `8.13` bleiben als Oberflächentests
-erhalten. Sie sind nicht als echte Backend-Integration ausgewiesen. Für `0.2`, `0.7` und
-`5.5` bleibt der externe Gate-/Messnachweis offen und wird nicht durch diese Testprüfung
-freigegeben.
+erhalten; die neuen Szenarien belegen zusätzlich die Integration mit dem Archiv im
+Testmodus. Für `0.2`, `0.7` und `5.5` bleibt der externe Gate-/Messnachweis offen und
+wird nicht durch diese Testprüfung freigegeben.

@@ -65,7 +65,7 @@ class ProbelaufErwartungTest {
                 } else {
                     deckblattseiten.add(nummer);
                 }
-                tinte = INHALT;
+                tinte = new BigDecimal("0.04");
             } else if (leereSeiten.contains(nummer)) {
                 tinte = knappLeereSeiten.contains(nummer) ? KNAPP_LEER : BigDecimal.ZERO;
             } else {
