@@ -25,6 +25,7 @@
         <verapdf.version>1.30.4</verapdf.version>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.6.1</surefire-plugin.version>
+        <archiv.speicher-test.skip>false</archiv.speicher-test.skip>
         <argLine></argLine>
         <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
         <build-helper-plugin.version>3.9.0</build-helper-plugin.version>
@@ -471,6 +472,7 @@
                             </includes>
                             <!-- fest, damit -Dtest=… keine anderen Tests in diesen Fork holt -->
                             <test>*KnapperHeapTest</test>
+                            <skipTests>${archiv.speicher-test.skip}</skipTests>
                             <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
                             <argLine>-Xmx64m -Djava.awt.headless=true</argLine>
                             <systemPropertyVariables>
