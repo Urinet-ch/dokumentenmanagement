@@ -17,3 +17,7 @@ deploy/infomaniak/.env
 # tokenade — legacy per-project embedding model cache (now global)
 .fastembed_cache/
 .claude/worktrees/
+
+# Python-Bytecode
+__pycache__/
+*.pyc
