@@ -137,7 +137,8 @@ Funktionalität: Jahreszuordnung nach Belegdatum
 
   @req-16.8
   Szenariogrundriss: Ohne Belegdatum zählt der Jahreswechsel in Zürich
-    Angenommen im Mandanten «urinet» liegt das Dokument «ZEITGRENZE» im Status «EINGANGSKORB», erfasst von «mitarbeiter-urinet»
+    Angenommen das Geschäftsjahresende von «urinet» ist "12-31"
+    Und im Mandanten «urinet» liegt das Dokument «ZEITGRENZE» im Status «EINGANGSKORB», erfasst von «mitarbeiter-urinet»
     Und das Dokument «ZEITGRENZE» ging am "<eingang>" ein
     Wenn «inhaber-urinet» das Dokument «ZEITGRENZE» so bestätigt:
       | art     | PROJEKTDOKUMENT |
