@@ -42,8 +42,8 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    Die folgenden Befehle setzen bereitgestellte, entschlüsselte Dumps und eine geschützte Passwortdatei voraus:
 
    ```sh
-   pg_restore --list archiv.dump > archiv.list
-   sed -E '/ (EXTENSION -|COMMENT - EXTENSION )/d' archiv.list > archiv-gefiltert.list
+   pg_restore --list archiv.dump > datenbank.list
+   sed -E '/ (EXTENSION -|COMMENT - EXTENSION )/d' datenbank.list > archiv-gefiltert.list
    pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
      --username=archiv_owner --role=archiv_owner --dbname=archiv \
      --use-list=archiv-gefiltert.list < archiv.dump
