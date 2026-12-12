@@ -212,6 +212,20 @@ class DeployHaertungTest {
     }
 
     @Test
+    void sicherungspruefungIstNurInApiKonfigurierbarUndStandardmaessigAus() throws IOException {
+        String variable = "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV";
+        dienste().forEach((name, dienst) -> {
+            Map<String, Object> umgebung = dienst.containsKey("environment")
+                    ? karte(dienst.get("environment")) : Map.of();
+            if (name.equals("api")) {
+                assertThat(umgebung).containsEntry(variable, "${ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV:-false}");
+            } else {
+                assertThat(umgebung).as(name).doesNotContainKey(variable);
+            }
+        });
+    }
+
+    @Test
     void migrationLaeuftVorApiUndIstEinzigerDienstMitEigentuemerzugang() throws IOException {
         Map<String, Map<String, Object>> alleDienste = dienste();
         Map<String, Object> migration = alleDienste.get("migration");
