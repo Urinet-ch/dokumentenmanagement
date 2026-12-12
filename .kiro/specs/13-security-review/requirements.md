@@ -189,6 +189,12 @@ laufend finden, ohne dass jeder PR länger dauert.
 5. FALLS der geplante Lauf auf `main` eine Schwachstelle der Stufe «hoch» oder «kritisch» meldet, DANN SOLL er rot enden
    und über `ci-fehler.yml` ein Issue erzeugen; das Issue nennt Paket, Version und Kennung der Schwachstelle, keine
    Inhalte. Nachweis: Dokument (verlinkter Lauf).
+   **Geändert 07.12.2026 (Entscheid Fabian, PR #1009):** Für die gebauten Images gilt das nur für Schwachstellen, für
+   die es in derselben Version des Ökosystems (z. B. «Debian:13») eine Korrektur gibt. Schwachstellen ohne Korrektur
+   zählt der Lauf je Stufe, ohne rot zu enden; sie werden im Befundprozess (Requirement 7) bewertet. Für die
+   Abhängigkeiten bleibt es bei «hoch» oder «kritisch». Das Issue nennt, weil das Repository öffentlich ist, nur die
+   Zählungen und den Lauf; Paket, Version und Kennung stehen nur in der privaten Befundliste (E8, Entscheid Fabian
+   07.12.2026).
 6. Dependabot SOLL zusätzlich Composer (`wordpress/urinet-archiv-plugin/`) und die Python-Abhängigkeiten unter `tools/`
    abdecken. Nachweis: Dokument.
 

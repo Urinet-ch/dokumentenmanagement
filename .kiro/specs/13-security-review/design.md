@@ -133,6 +133,17 @@ mit Pfadfilter auf Abhängigkeitsdateien (`**/pom.xml`, `**/package-lock.json`, 
 Dockerfiles. `permissions: contents: read`. Werkzeuge in fester Version mit Prüfsumme bzw. Digest; Schwachstellen-Daten
 dürfen geladen werden, Code und Befunde verlassen den Runner nicht. Der Lauf ist kein Teil von `ci.yml` und zählt nicht
 zum Deploy-Nachweis; rot wird er nur bei Stufe «hoch» oder «kritisch». `ci-fehler.yml` nimmt ihn unter «workflows» auf.
+Bei den Images zählt dafür nur eine Lücke, für die es in derselben Version des Ökosystems eine Korrektur gibt
+(`fixed` in einem Eintrag `affected` mit gleichem Paket und gleichem Ökosystem, z. B. «Debian:13», «Ubuntu:24.04»; die
+Datensätze nennen auch Korrekturen anderer Versionen wie Debian 12 und 14, Ubuntu 26.04 oder Ubuntu Pro, die nicht zählen,
+und schreiben Ubuntu mit dem Zusatz «:LTS»). Nennt ein Datensatz nur andere Versionen derselben Distribution, gibt es
+keine Korrektur; nennt er gar keine, gilt die Lücke als korrigierbar, damit nichts still grün bleibt. Python-Pakete unter
+`/usr/lib/python3/dist-packages/` stammen aus dem Betriebssystem (apt), das sie nachbessert, ohne die Version anzuheben;
+der Vergleich mit PyPI macht den Lauf nicht rot, sie werden getrennt gezählt. Lücken ohne Korrektur werden je Stufe
+gezählt (Req 4.5, geändert 07.12.2026, Entscheid Fabian). Die Dockerfiles spielen die Sicherheitsupdates des
+Betriebssystems beim Bau ein (PR #1022), der Image-Job baut darum wie der Deploy ohne Cache.
+Erkenntnis aus dem ersten Lauf: Ohne diese Regel war der Lauf allein wegen Paketen des Betriebssystems ohne Korrektur
+rot; mit ihr zeigt er, wo ein neueres Basis-Image oder ein Paket-Update hilft.
 Ausnahmen (begründete Fehlalarme, nicht betroffene Pfade) stehen mit Datum und Grund in einer Datei im Repo, nie als
 stiller Filter.
 
