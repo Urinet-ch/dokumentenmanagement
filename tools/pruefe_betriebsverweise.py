@@ -13,6 +13,7 @@ DOKUMENTE = (
     "docs/betrieb/go-no-go-18-12.md",
     "docs/betrieb/notfall.md",
     "docs/betrieb/wechsel-stufe-b.md",
+    "docs/betrieb/hypercare-erste-woche.md",
     "docs/betrieb/start-echtbelege.md",
     "docs/betrieb/restore-probe-diagnose.md",
     "docs/betrieb/zap-baseline-staging.md",
