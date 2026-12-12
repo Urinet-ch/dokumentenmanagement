@@ -376,3 +376,6 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Betroffen: Spec 01, Req 4.10. Prüfbereich B9, ASVS V2, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_
+
+- [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
+  - _Anforderungen: 7.3, 7.4, 7.5_

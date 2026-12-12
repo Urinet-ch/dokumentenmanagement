@@ -81,6 +81,17 @@ class EinstellungsInventarTest {
     }
 
     @Test
+    void erfassungsAusgabetokenSindKonfiguriert() throws IOException {
+        Properties properties = new Properties();
+        try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            properties.load(leser);
+        }
+
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.ki.erfassung.max-tokens")).isEqualTo('b');
+        assertThat(properties.getProperty("archiv.ki.erfassung.max-tokens")).isEqualTo("1024");
+    }
+
+    @Test
     void stapelpruefungAnalyseVorschauUndUploadKontingentSindKonfiguriert() throws IOException {
         Properties properties = new Properties();
         try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
