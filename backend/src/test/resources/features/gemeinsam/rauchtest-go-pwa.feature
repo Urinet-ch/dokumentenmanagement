@@ -1,3 +1,4 @@
+# language: de
 # Browser-Rauchtest der Anmeldung, Erfassung, Suche und Abmeldung gegen Dev Services. Alle Inhalte sind synthetisch.
 @spec-01 @browser @rauchtest
 Funktionalität: Go-live-Rauchtest in der PWA

@@ -122,6 +122,7 @@ When(/^ich nach «(.+)» suche$/, async function (begriff) {
 When('ich die Filter setze und suche:', async function (tabelle) {
   await sucheBereit(this);
   await filterOeffnen(this.seite);
+  const vorher = this.suche.anfragen.length;
   for (const { filter, wert } of tabelle.hashes()) {
     const feld = this.seite.locator(`#filterleiste [name=${FELDER[filter]}]`);
     if (!(await feld.isVisible())) {
@@ -133,11 +134,8 @@ When('ich die Filter setze und suche:', async function (tabelle) {
       await feld.fill(wert);
     }
   }
-  const antwort = suchantwortAbwarten(this, Object.fromEntries(
-    tabelle.hashes().map(({ filter, wert }) => [FELDER[filter], wert.split('|')]),
-  ));
   await this.seite.locator('#filterleiste').getByRole('button', { name: 'Suchen', exact: true }).click();
-  await antwort;
+  await letzteAnfrage(this, vorher + 1);
 });
 
 When(/^ich den Treffer «(.+)» öffne$/, async function (titel) {
