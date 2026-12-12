@@ -21,6 +21,11 @@ public record MandantCode(String wert) {
         }
     }
 
+    /** Ob das Geschäftsjahr zwingend nach dem Belegdatum bestimmt wird (Spec 09, Req 16.8). */
+    public boolean geschaeftsjahrFolgtBelegdatum() {
+        return "urinet".equals(wert);
+    }
+
     /** Schema {@code m_<code>}, Bindestriche als Unterstrich ({@code vhf-gsk} → {@code m_vhf_gsk}). */
     public String schema() {
         return "m_" + wert.replace('-', '_');

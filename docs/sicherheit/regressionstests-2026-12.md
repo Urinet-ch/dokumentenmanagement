@@ -11,3 +11,5 @@
 | SR-B6-02 | `JdbcQuellenRegisterTest#gmailGeheimnisIstAnServerangabenGebundenUndAenderungenVerwerfenEs` |
 | SR-B8-01 | `MandantEigentuemerTest#laufzeitDatenquelleVerwendetAppRolle`, `#appRolleNurDml`; `ArchivMainDatenbankKommandoTest#betriebskommandosNutzenEigentuemerNurFuerMandantenanlageUndAbbau` |
 | SR-B8-04 | `MandantVollexportDbTest#protokollDatenWerdenMandantengetrenntGelesenUndVerhindernVeraltetenExport`; `MandantAbbauTest#nichtManifestierteProtokollzeilenBlockierenDeaktivierung`; `features/mandant/vollexport-abbau.feature` (`@spec-03 @req-8.2`, `@spec-03 @req-8.3`): «Das ZIP enthält Dokumente, Protokolle und Manifest mit stimmenden Prüfsummen», «Nicht manifestierte Protokollzeilen verhindern die Deaktivierung» |
+
+Die Zuordnung lässt sich lokal mit `python3 tools/pruefe_regressionstest_zuordnung.py` prüfen.

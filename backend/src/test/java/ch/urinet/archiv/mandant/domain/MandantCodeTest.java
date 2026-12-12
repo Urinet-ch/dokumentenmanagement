@@ -21,6 +21,12 @@ class MandantCodeTest {
     }
 
     @Test
+    void geschaeftsjahrFolgtBelegdatumNurBeiUriNet() {
+        assertThat(new MandantCode("urinet").geschaeftsjahrFolgtBelegdatum()).isTrue();
+        assertThat(new MandantCode("vhf-gsk").geschaeftsjahrFolgtBelegdatum()).isFalse();
+    }
+
+    @Test
     void codesMitAStrichSindFuerStufeAReserviert() {
         for (String code : new String[]{"a-urinet", "a-x"}) {
             assertThatThrownBy(() -> new MandantCode(code)).as(code).isInstanceOf(IllegalArgumentException.class);
