@@ -28,6 +28,19 @@ bestätigt. Vor der Durchführung den freigegebenen Stand prüfen.
 Beim erwarteten negativen Test ist ein Fehler nur dann ein Erfolg, wenn auch
 die angegebenen Seiteneffekte geprüft sind.
 
+### 16.12. – Ablauf und Schranke
+
+Fabian / Infra / QA: Zuerst 29.10 und die Voraussetzungen 31.11–31.15 sowie
+die Ressourcen- und Alarmprüfung freigeben, danach 31.4 mit synthetischen Daten
+und vollständiger Zweitkopie nachweisen. Erst nach dokumentiertem Probe-Ende,
+API-Wiederanlauf und Abschluss der Exporte den Schreibstopp im
+[Wechseldrehbuch](../betrieb/wechsel-stufe-b.md#vorprüfung--vor-dem-wartungsfenster)
+herstellen. Das Gate startet die API nach der Probe wieder; eine Probe nach
+dem Schreibstopp ist ohne unabhängig wirksamen Schreibschutz nicht zulässig.
+Derzeit fehlt der freigegebene isolierte Systemweg für den Gesamtlauf und
+mehrere Negativtests (siehe «Fehlt noch»). Bis zu dessen Bereitstellung kein
+Systemlauf als Ersatz und kein Wechsel-Go.
+
 ### Lokale Vorprüfung (31.12 und 31.13)
 
 1. **Ort: Mac, eigener App-Worktree. Befehl:** `bash deploy/backup/test/taeglich-test.sh`.
@@ -159,9 +172,11 @@ zurückbleiben. Nur Lauf-IDs, Ergebnis und Zähler festhalten.
    ab Vollexport, `FERTIG` und Manifest werden gemeinsam veröffentlicht.
    **Abbruch:** ein Test schlägt fehl. Dies ersetzt nicht den Systemnachweis.
 2. **Ort: Mac, eigener App-Checkout und freigegebener Infra-Checkout.**
-   `APP_CHECKOUT` und `INFRA_CHECKOUT` bezeichnen diese Checkouts; vor dem
-   Vergleich den aktuellen, freigegebenen `origin/main`-Stand im App-Checkout
-   sicherstellen. **Befehl:**
+   `APP_CHECKOUT` und `INFRA_CHECKOUT` bezeichnen die freigegebenen lokalen
+   Checkout-Pfade; sie vor dem Aufruf aus dem lokalen Betriebsverfahren als
+   Shell-Variablen setzen, nicht als Secret-Werte. Vor dem Vergleich den
+   aktuellen, freigegebenen `origin/main`-Stand im App-Checkout sicherstellen.
+   **Befehl:**
 
    ```sh
    (

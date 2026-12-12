@@ -5,13 +5,21 @@ ersten echten Läufen; für den vollständigen Restore-Ablauf gilt weiterhin die
 
 ## Ablauf der Probe
 
-1. Das Lauf-Manifest des jüngsten vollständigen Sicherungslaufs auswählen und seine Prüfsummen im Register abgleichen.
-2. Alle benötigten Chiffrate aus der Zweitkopie holen und einzeln beim Probe-Gate mit ihrer SHA-256 registrieren.
-3. Die Probe erst starten, wenn das Gate alle erwarteten Artefakte angenommen hat.
-4. Datenbanken und Realm wiederherstellen und die Anmeldung testen; anschliessend bereinigt `restore` vor der
+Der maintenance-Workflow übernimmt Auswahl, Abholung und Registrierung. Die folgende Reihenfolge beschreibt seine
+Phasen, keine Aufforderung, Gate-Befehle oder Restore-Container von Hand aufzurufen. Der bestehende Dispatch kann
+weder ein eigenes Test-Tag noch eine Lauf-ID wählen und kann die API anhalten und den Probe-Bucket bereinigen.
+Für die geforderte isolierte Systemprobe fehlt der freigegebene Testweg: **nicht als Ersatz auslösen**. Vollständige
+Voraussetzungen, Negativtests und Abbruch stehen in den [Restore-Nachweisen](../abnahme/restore-probe-nachweise.md).
+
+1. Workflow wählt das Lauf-Manifest des jüngsten vollständigen Sicherungslaufs und gleicht die Prüfsummen ab.
+2. Workflow holt alle benötigten Chiffrate aus der Zweitkopie und registriert sie einzeln beim Probe-Gate.
+3. Das Gate startet die Probe erst, wenn es alle erwarteten Artefakte angenommen hat.
+4. Die Probe stellt Datenbanken und Realm wieder her und testet die Anmeldung; anschliessend bereinigt `restore` vor der
    Prüfung des Probe-Buckets abgelaufene und ungesperrte Versionen ohne Legal Hold sowie Löschmarken, stellt die
    Bucket-Kette wieder her und prüft die Sperren.
-5. Den Prüflauf ausführen; Ergebnis und Alarm enthalten nur IDs und Zähler.
+5. Die Probe führt den Prüflauf aus; Ergebnis und Alarm enthalten nur IDs und Zähler. Die API wird beim Ende
+   wieder gestartet. Nach einem Schreibstopp gilt der zusätzliche Schutz aus dem
+   [Wechseldrehbuch](./wechsel-stufe-b.md#reihenfolge-nach-tagen).
 
 ## Lokal vor dem VPS-Lauf
 
@@ -22,7 +30,11 @@ müssen lokal verfügbar sein. Vor dem Lauf den Nur-Lese-Ref `pr-897` aktualisie
 (`git fetch origin pull/897/head:pr-897`). Der Lauf baut die Images aus dem aktuellen Worktree und dem Vergleichs-Ref
 und benötigt etwa 15–30 Minuten, abhängig von Cache und Docker-Leistung.
 
-Der Lauf zeigt Exit-Codes, OOM-Status, Startdauer und die höchste `docker stats`-Stichprobe pro Dienst. Die
+**Ort:** eigener lokaler App-Checkout. **Erfolg:** Exit `0` und die Schlusszeile
+`Aktueller Worktree und Vergleichs-Ref wurden mit denselben synthetischen Restore-Artefakten geprüft.`
+**Fehler:** Exit `2` bei fehlender Voraussetzung, sonst bei fehlgeschlagenem Lauf insbesondere `3`; Diagnose lesen,
+Ursache beheben und erst dann erneut starten. Der Lauf zeigt Exit-Codes, OOM-Status, Startdauer und die höchste
+`docker stats`-Stichprobe pro Dienst. Die
 Produktionslimits, CPU- und JVM-Optionen sowie `depends_on` bleiben für den aktuellen Stand unverändert. Im
 historischen Vergleich verwendet Keycloak das aktuelle Speicherbudget, da der damalige Metaspace-Wert beim Anmelden
 zum OOM führte; die übrigen historischen Limits bleiben erhalten. Gemessen wird insbesondere, ob die aktuelle API

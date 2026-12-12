@@ -122,7 +122,22 @@ und vor `FERTIG`; ein abgebrochener Lauf hinterlässt keines. Es steht nicht in 
 
 ## Aufruf und Fehlercodes
 
-`taeglich.sh` hat keine Positionsargumente. Fehlende oder ungültige Konfiguration führt zu
+Der freigegebene Betriebsdienst stellt die Pflichtvariablen aus seiner geschützten Konfiguration bereit und führt
+im zugehörigen Checkout ohne Positionsargumente aus:
+
+```sh
+bash deploy/backup/taeglich.sh
+```
+
+Dies ist der Export, nicht der Aufruf des Transport- oder Zweitkopie-Gates; nicht ausserhalb des freigegebenen
+Betriebswegs als Ersatz starten. `api`, `db` und `kc` müssen laufen. Ist die API für den Wechsel gestoppt, bricht
+der Export mit Exit `3` ab; ein sicherer zeitweiliger Start braucht den unabhängig wirksamen Schreibschutz aus dem
+[Wechseldrehbuch](../../docs/betrieb/wechsel-stufe-b.md#reihenfolge-nach-tagen).
+Der Dienst konfiguriert `ARCHIV_COMPOSE_FILE`, `ARCHIV_SICHERUNGSVERZEICHNIS`, `ARCHIV_MANDANTEN` und beide
+`ARCHIV_AGE_EMPFAENGER_*` gemäss Tabelle oben; private Schlüssel und Passwörter nie in Argumente einsetzen.
+Keycloak wird während des Exports kurz gestoppt und wieder gestartet.
+
+Fehlende oder ungültige Konfiguration führt zu
 Exit-Code `2`; technische Fehler, ein belegter Lauf oder ein fehlgeschlagener Export führen zu
 Exit-Code `3`; ein vollständig abgeschlossener Lauf endet mit `0`. Abbruch durch `SIGINT` und
 `SIGTERM` liefert `130` beziehungsweise `143`. Fehler werden auf stderr gemeldet. Vor dem
