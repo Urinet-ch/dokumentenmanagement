@@ -1,5 +1,11 @@
 @if (warteschlange.unzugeordnetFrage(); as frage) {
-  <section class="karte frage" aria-labelledby="unzugeordnet-titel" data-test="unzugeordnet-frage">
+  <section
+    class="karte frage"
+    aria-labelledby="unzugeordnet-titel"
+    aria-live="polite"
+    aria-atomic="true"
+    data-test="unzugeordnet-frage"
+  >
     <h2 id="unzugeordnet-titel"><app-symbol name="warnung" />{{ texte.unzugeordnetTitel }}</h2>
     <p>{{ texte.unzugeordnetFrage(frage.anzahl) }}</p>
     <p class="gedaempft" data-test="unzugeordnet-zeitpunkte">
