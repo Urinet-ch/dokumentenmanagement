@@ -7,7 +7,7 @@ import java.util.Objects;
 public final class SeitenAnalyse {
     public static final BigDecimal MIN_SCHWELLE = new BigDecimal("0.001");
     public static final BigDecimal MAX_SCHWELLE = new BigDecimal("0.03");
-    public static final BigDecimal MAX_TRENNBLATT_TINTENANTEIL = new BigDecimal("0.07");
+    public static final BigDecimal MAX_TRENNBLATT_TINTENANTEIL = new BigDecimal("0.10");
 
     private SeitenAnalyse() {
     }

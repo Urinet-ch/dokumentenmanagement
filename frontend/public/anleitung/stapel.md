@@ -10,7 +10,7 @@ Die Seitenvorschau wird als PNG mit höchstens 24 MiB bereitgestellt. Kann sie w
 
 Seiten mit dem Hinweis «Knapp leer» wurden als leer erkannt, enthalten aber noch messbare Bildpunkte. Bei der normalen Trennung bleiben sie im Stapel-Original erhalten und werden nicht in ein Dokument übernommen. Bei «Als ein Dokument übernehmen» werden dagegen alle Originalseiten übernommen, auch knapp leere Seiten.
 
-Eine Seite mit Trennblatt-Code und zusätzlichem Seiteninhalt wird als Inhaltsseite übernommen. Das Stapelprotokoll zeigt dazu eine Meldung; prüfen Sie dort die Seitenfolge und die Dokumentgrenzen.
+Eine Seite mit Trennblatt-Code und zusätzlichem Seiteninhalt wird als Inhaltsseite übernommen. Auch invertiert gescannte Trennblätter (weisse Schrift auf dunklem Grund) gelten als Inhalt und trennen den Stapel nicht. Das Stapelprotokoll zeigt bei erkanntem Code eine Meldung; prüfen Sie dort die Seitenfolge und die Dokumentgrenzen.
 
 Im Privatmandanten können Treuhänder eine Originalseite nur ansehen, wenn sie einem sichtbaren Dokument mit aktueller Jahresfreigabe zugeordnet ist. Nicht zugeordnete Seiten bleiben gesperrt; nach einem Widerruf ist die Vorschau nicht mehr verfügbar.
 

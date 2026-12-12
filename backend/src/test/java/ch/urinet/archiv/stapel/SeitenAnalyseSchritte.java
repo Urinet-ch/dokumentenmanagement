@@ -30,6 +30,7 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -114,7 +115,7 @@ public class SeitenAnalyseSchritte {
             assertThat(seite.tintenanteil()).isLessThanOrEqualTo(SeitenAnalyse.MAX_TRENNBLATT_TINTENANTEIL);
         });
         var ergebnis = StapelTrenner.trennen(StapelTrenner.Profil.STAPEL, seiten.size(), seiten,
-                java.util.Set.of("QUITTUNG"));
+                Set.of("QUITTUNG"));
         assertThat(ergebnis.dokumente()).hasSize(1);
         assertThat(ergebnis.dokumente().getFirst().seiten()).containsExactly(1);
         assertThat(ergebnis.meldungen()).containsExactly(new StapelTrenner.Meldung(

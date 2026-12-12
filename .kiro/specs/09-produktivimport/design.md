@@ -235,11 +235,33 @@ Teilumsetzung in #811: `SeitenBildAnalyse` wertet ein bereits gerastertes Graubi
 Die fachliche Einstufung verwendet die übergebene Schwelle; erkannte QR-Codes bleiben auch unter der Leerschwelle Inhalt,
 sofern sie kein gültiger Trenn- oder Deckblattcode sind. Der gesamte Seitenbereich wird auf QR-Codes geprüft.
 Ein gültiger Trenn- oder Deckblattcode löst die Seitentrennung nur aus, wenn der Tintenanteil im ausgewerteten
-Seitenbereich (ohne den bestehenden 5-%-Rand) höchstens 7 % beträgt. Das deckt auch das synthetische Deckblatt mit
-der längsten zulässigen Beschriftung ab (gemessen 6,576 % bei 150 dpi); synthetische Rundlauftests prüfen diese Grenze
-und eine Code-Seite mit zusätzlichem Flächeninhalt. Oberhalb der Grenze bleibt der erkannte Code an der Inhaltsseite
-erhalten und das Stapelprotokoll erhält `SEITENINHALT_MIT_CODE`. Die vorhandene Spalte `qr_inhalt` speichert den Code
-auch bei `INHALT`, eine Schemakorrektur ist nicht nötig.
+Seitenbereich (ohne den bestehenden 5-%-Rand) höchstens 10 % beträgt. Oberhalb der Grenze bleibt der erkannte Code
+an der Inhaltsseite erhalten und das Stapelprotokoll erhält `SEITENINHALT_MIT_CODE`. Die Meldung bleibt auch in den
+Profilen `EINZELN` und `GLAS` bestehen: Der Code wird dort ebenfalls als auffälliger Seiteninhalt ausgewiesen, auch
+wenn diese Profile keine Trennung an Trennblättern vornehmen. Die vorhandene Spalte `qr_inhalt` speichert den Code
+auch bei `INHALT`, eine Schemakorrektur ist nicht nötig. Invertiert gescannte Trenn- und Deckblätter gelten wegen
+ihres hohen Dunkelanteils als `INHALT`, auch wenn ihr Code erkannt wird; sie trennen den Stapel nicht.
+
+Die feste Grenze wurde mit `SeitenBildAnalyseTest` gemessen: Generator-PDFs mit 60 breiten Zeichen `WM`, einer Art
+aus 40 `W` sowie Deckblättern mit 60 `WM`- bzw. 60 `ẞ`-Zeichen; Rasterung direkt bei 150, 200 und 300 dpi.
+Die Störungen werden einzeln und kombiniert auf das Raster angewandt: 0,005 % zufällige dunkle Pixel, 50 dunkle
+Staubpunkte, ein etwa 0,8 mm breiter grauer Falzstreifen, 1° Drehung und ein schwarzer Streifen über 3 % des linken
+Rands. Die Tabelle zeigt je Variante das Maximum über die drei Blätter (Prozent, auf drei Dezimalen gerundet):
+
+| dpi | Unverändert | Rauschen | Staub | Falz | Schief | Rand | Kombiniert |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 150 | 6,575 | 6,580 | 6,577 | 6,928 | 6,783 | 6,575 | 7,137 |
+| 200 | 6,492 | 6,496 | 6,493 | 6,889 | 6,664 | 6,492 | 7,058 |
+| 300 | 6,402 | 6,407 | 6,404 | 6,799 | 6,529 | 6,402 | 6,927 |
+
+Das Maximum 7,137 % liegt 28,6 % unter der Grenze; der Rundlauftest verlangt mindestens 25 % Reserve und prüft
+auch Code und Seitentyp. Eine synthetische textreiche Inhaltsseite mit aufgedrucktem Code misst 19,166 % bei 150 dpi
+und bleibt Inhalt. Die Messreihe belegt nur diese erzeugten Beispiele, keine Erkennungsgarantie für beliebige Scans;
+insbesondere kann stärkeres Rauschen bereits das Lesen des Codes verhindern. Im Betrieb wird jede Seite bei 150 dpi
+gerastert. Für den PDF-Rundlauf werden die 200- und 300-dpi-Raster zusätzlich als Scan-PDF gespeichert, wieder
+geladen und bei 150 dpi ausgewertet: Die Maxima betragen 6,153 % bzw. 6,196 % unverändert und 5,919 % bzw.
+6,045 % mit kombinierten Störungen. Die Grenze bleibt fest: Eine Mandanteneinstellung würde zusätzlich Katalog,
+Validierung, Verwaltung und Auftragsübergabe samt Tests betreffen und ist für die belegte Reserve nicht erforderlich.
 `SeitenAnalyseSpeicher` ersetzt die Ergebnisse eines Stapels transaktional im aktuellen Mandanten und verweigert
 Änderungen an bereits getrennten Stapeln oder solchen mit Dokumentverweisen. `PanacheSeitenAnalyseSpeicher` setzt den
 Status dabei auf `ANALYSIERT`; der SFTP-Auftragsadapter speichert danach die Zähler und reiht `STAPEL_TRENNEN` in
