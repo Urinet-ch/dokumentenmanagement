@@ -122,7 +122,8 @@ public class DokumentBestaetigen {
         }
         werte(b);
         String partnerName = b.partnerId() == null ? null : partnerName(kontakte, b.partnerId(), dokument.partnerId());
-        textlaengenPruefen(b.titel(), partnerName, b.tags());
+        // Der Name stammt aus einem bestehenden Kontakt, nicht aus der Bestätigung.
+        textlaengenPruefen(b.titel(), null, b.tags());
 
         MandantCode mandantCode = aufloesung.pruefen();
         MandantEinstellungen.Werte mandant = einstellungen.lesen(mandantCode);
