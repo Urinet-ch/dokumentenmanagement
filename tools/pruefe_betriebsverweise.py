@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prüft Pfade, Skriptoptionen und Markdown-Anker in vier Betriebsdokumenten."""
+"""Prüft Pfade, Skriptoptionen und Markdown-Anker in Betriebsdokumenten."""
 
 import html
 import re
@@ -13,6 +13,8 @@ DOKUMENTE = (
     "docs/betrieb/wechsel-stufe-b.md",
     "docs/betrieb/start-echtbelege.md",
     "docs/betrieb/restore-probe-diagnose.md",
+    "docs/betrieb/zap-baseline-staging.md",
+    "docs/sicherheit/pruefliste-betrieb.md",
     "deploy/backup/README.md",
 )
 REPO_PFAD = re.compile(

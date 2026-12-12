@@ -5,10 +5,17 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.pruefe_betriebsverweise import main, pruefe_verweise
+from tools.pruefe_betriebsverweise import DOKUMENTE, main, pruefe_verweise
 
 
 class BetriebsverweiseTest(unittest.TestCase):
+    def test_betriebspruefung_und_staging_baseline_sind_erfasst(self):
+        neu = ("docs/sicherheit/pruefliste-betrieb.md", "docs/betrieb/zap-baseline-staging.md")
+        for dokument in DOKUMENTE:
+            self.schreiben(dokument, "`tools/fehlt.py`\n" if dokument in neu else "# Anleitung\n")
+        befunde = pruefe_verweise(self.root)
+        self.assertEqual(set(neu), {datei for datei, _, _, _ in befunde})
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)

@@ -10,9 +10,74 @@ Ein Punkt gilt erst als erledigt, wenn das erwartete Ergebnis geprüft und der N
 geschützt festgehalten ist. Abweichungen nicht als bestanden markieren, sondern im
 Security-Review-Bericht als Befund behandeln.
 
+## Anwendung
+
+**Fabian** führt die Prüfung aus; **Infra** stellt die freigegebenen Ansichten und den
+Sollstand bereit und unterstützt, wo genannt. Nur Fabian prüft Staging. Es werden keine
+Änderungen, Deploys, Wiederherstellungen oder Scans ausserhalb des eigens freigegebenen
+Verfahrens ausgelöst. Die Restore-Probe am 16.12. ist ein eigener Vorgang; ein grüner
+Workflow allein belegt sie nicht. Die Leistungsmessung 31.6 folgt nach dem Start und ist
+nicht Gegenstand dieser Liste.
+
+1. Fabian beschafft den freigegebenen Stand von Compose, Infra-Konfiguration, Deploy- und
+   Überwachungsansicht sowie die geschützten Laufnachweise. Betriebswerte kommen aus diesen
+   Quellen oder den bezeichneten Variablen und Secrets, nie aus Beispielen. In Befehlen
+   `<…>` einschliesslich der spitzen Klammern durch den jeweiligen Wert ersetzen; keine
+   Secret-Inhalte in Befehle einsetzen.
+2. Jeden Punkt anhand der genannten **Ansicht** oder des Befehls prüfen und Soll und Ist
+   vergleichen. Ansichten dürfen Betriebswerte enthalten: nicht kopieren oder veröffentlichen.
+   Eine nicht verfügbare Ansicht, ein fehlender Nachweis, ein nicht freigegebener Bedienweg
+   oder ein Fehler bedeutet **offen**, nicht bestanden.
+3. In das jeweilige Ergebnisfeld nur Datum, prüfende Rolle, `bestanden`, `Abweichung` oder
+   `offen`, gegebenenfalls Namen geprüfter Komponenten und aggregierte Zähler eintragen.
+   Keine Werte, IDs, Adressen, Ports, Zugangsdaten, Hashes, Inhalte oder Freitext aus Logs
+   eintragen. Das Häkchen erst bei vollständig belegtem Ergebnis setzen. Bestehende Häkchen
+   dokumentieren nur den jeweils genannten früheren Teilnachweis, nicht automatisch eine
+   erneute Prüfung aller hier ergänzten Schritte.
+4. Bei Abweichung die betroffene Prüfung abbrechen und Fabian informieren; keine Sperren
+   umgehen, keinen Ersatzlauf starten und nichts eigenmächtig ändern. Details und
+   Belegreferenz bleiben in der geschützten privaten Befundliste. Im öffentlichen
+   `docs/sicherheit/review-2026-12.md`, Abschnitt «Prüfung im Betrieb» und beim betroffenen
+   Bereich, nur Kennung, neutralen Titel, Stufe und Status nach Requirement 7 eintragen.
+   Fabian entscheidet über Annahme eines Restrisikos. Unbelegte Punkte bleiben offen.
+
+### Lesende Docker-Ansichten
+
+Nur Fabian oder Infra auf der VPS: `<container-name>` und `<netz-name>` aus der
+geschützten Docker- bzw. Infra-Ansicht einsetzen. Die folgenden Befehle ändern nichts;
+Ausgaben nur am geschützten Bildschirm vergleichen und nicht ins Repo kopieren.
+
+```sh
+sudo docker ps -a --format '{{.Names}}'
+sudo docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' '<container-name>'
+sudo docker network inspect --format '{{range .Containers}}{{println .Name}}{{end}}' '<netz-name>'
+sudo docker port '<container-name>'
+sudo docker inspect --format 'user={{.Config.User}} readonly={{.HostConfig.ReadonlyRootfs}} cap_drop={{.HostConfig.CapDrop}} security={{.HostConfig.SecurityOpt}}' '<container-name>'
+sudo docker inspect --format '{{range .Mounts}}{{println .Destination}}{{end}}' '<container-name>'
+```
+
+In dieser Reihenfolge zeigen sie Containernamen, Netzzuordnung, Netzmitglieder,
+veröffentlichte Bindungen, Härtungsfelder und Mount-Ziele. **Erfolg:** Der jeweilige
+Befehl endet ohne Fehler; die Angaben entsprechen dem freigegebenen Soll. Eine leere
+Portausgabe bedeutet keine veröffentlichten Bindungen dieses Containers. **Fehler:**
+Fehlermeldung, nicht gefundener Container oder Netzname, fehlende Berechtigung oder
+Abweichung: Prüfung abbrechen und als offen beziehungsweise Abweichung eintragen.
+Die Ansichten ersetzen weder Firewallprüfung noch Rechteprüfung beim Anbieter.
+
 ## VPS und Infra-Repo
 
 ### Netze, Ports und Erreichbarkeit
+
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.28; Spec 13, 6.1.
+**Ansicht / Ablauf:** Infra öffnet im freigegebenen Infra-Checkout die Netz- und
+Firewall-Konfiguration und in der Docker-Verwaltung die Netzzuordnung jedes laufenden
+Archivdienstes und die Mitglieder jedes Archivnetzes. Fabian vergleicht Dienst für Dienst
+mit `deploy/infomaniak/compose.yml` und den Regeln der jeweiligen Stufe; bei einem
+abgeschlossenen Einmaldienst dessen freigegebene Konfiguration statt eines laufenden
+Containers prüfen. Die Befehle unter «Lesende Docker-Ansichten» liefern die Namen.
+Danach in der Portansicht veröffentlichte Bindungen mit den
+freigegebenen Eingängen vergleichen. Bei unklarer Netz- oder Portzuordnung abbrechen.
+**Nachweis:** Namen der geprüften Dienste und Anzahl Abweichungen im Ergebnisfeld.
 
 - [ ] **Prüfschritt:** Die laufenden Container, Netzzuordnungen und veröffentlichten Ports auf
   der VPS mit der freigegebenen Compose-Konfiguration und den Netzwerkregeln im Infra-Repo
@@ -31,6 +96,16 @@ Security-Review-Bericht als Befund behandeln.
 
 ### SFTP-Eingang von aussen
 
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.28; Spec 09, 1.6.
+**Ansicht / Ablauf:** Infra zeigt die drei Freigabestellen (Traefik, Host- und
+Cloud-Firewall) und bestätigt Quelle und Ziel aus der geschützten Freigabe. Fabian prüft
+den vorhandenen Nachweis eines einzelnen Verbindungsversuchs von einer nicht zugelassenen
+Quelle sowie den getrennten Nachweis des freigegebenen Wegs. Nur falls ein neuer Versuch
+ausdrücklich freigegeben ist, führt ihn Fabian nach dem freigegebenen Infra-Verfahren
+für genau diesen Eingang aus; kein Portscan. Ein Timeout allein beweist weder die Ursache
+noch den freigegebenen Zugang. Fehlt einer der Nachweise, bleibt der vollständige Punkt
+offen. **Nachweis:** Anzahl geprüfter Freigabestellen und Ergebnis je Versuch.
+
 - [x] **Prüfschritt:** Von einem nicht freigegebenen externen Zugang prüfen, ob der
   SFTP-Eingang erreichbar ist. Die Prüfung auf den freigegebenen Eingang beschränken; keine
   anderen Systeme oder Ports testen.
@@ -43,6 +118,18 @@ Security-Review-Bericht als Befund behandeln.
 
 ### Container-Härtung, Ressourcen und Images
 
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.10, 16.18, 16.30;
+Spec 13, 3.11.
+**Ansicht / Ablauf für Härtung und Images:** Infra öffnet die freigegebene
+`deploy/infomaniak/compose.yml`, das Image-Build-/Deploy-Protokoll und die
+schreibgeschützte Container-Konfigurationsansicht. Fabian vergleicht je Dienst Benutzer,
+Capabilities, `no-new-privileges`, Schreibschutz, Mounts, Limits und Image-Identität.
+Die Befehle unter «Lesende Docker-Ansichten» zeigen einen Teil dieser Felder; Limits und
+Image-Identität zusätzlich in der geschützten Container- und Build-Ansicht vergleichen.
+Auch den nur zeitweise laufenden Migrationsdienst anhand seines Deploy-Nachweises prüfen.
+Fehlender Sollstand oder nicht vergleichbare Image-Identität: offen.
+**Nachweis:** Dienstnamen und Anzahl geprüfter Dienste und Abweichungen.
+
 - [ ] **Prüfschritt:** Die Laufzeitkonfiguration jedes Archiv-Dienstes mit der freigegebenen
   Compose-Datei prüfen. Benutzerkennung, Linux-Capabilities, Privilegien, Schreibschutz,
   Mounts und Ressourcenbegrenzungen kontrollieren; für Images die freigegebene Quelle und
@@ -54,6 +141,16 @@ Security-Review-Bericht als Befund behandeln.
   `no-new-privileges` und die vorgesehenen Schreib- und Ressourcenbegrenzungen gelten.
   Eingesetzte Images entsprechen den freigegebenen Digests oder dem freigegebenen Build.
 - **Datum:** ____________________  **Ergebnis:** ____________________
+
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.18, 16.30.
+**Ansicht / Ablauf für Budget und Alarm:** Im freigegebenen Deploy-Lauf den Schritt zur
+Budgetprüfung und sein Ergebnis öffnen; Sollgrenzen aus der gültigen Spec 01, nicht aus
+älteren Steering-Ständen übernehmen. Anschliessend im Mess- und Monitoring-Nachweis die
+gleichzeitige Spitze und die Alarmierung für Speicherabbruch und kranke Nachbar-App
+vergleichen. Der Prüfer `.github/scripts/pruefe-speicherbudget.py` wertet die gerenderte
+Compose-Konfiguration und die ihm übergebenen Grenzen aus; er misst nicht die Laufzeit
+und belegt keinen Alarm. Ein veraltetes Deploy-Gate oder ein fehlender Alarmnachweis ist
+offen. **Nachweis:** Namen der beiden Alarmarten und Anzahl Abweichungen.
 
 - [ ] **Prüfschritt:** Das Ressourcenbudget gegen die freigegebene Konfiguration und die
   Überwachung nach dem letzten Deploy prüfen. Alarmregeln für einen speicherbedingten
@@ -68,6 +165,14 @@ Security-Review-Bericht als Befund behandeln.
 
 ### Datenbankrollen und Secrets
 
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 1.7, 16.9.
+**Ansicht / Ablauf:** In der geschützten Datenbankverwaltung die effektive Laufzeitrolle
+und deren Rechte ansehen; in der Container-Mountansicht des Dienstes `api` nur Zielnamen
+der Secret-Dateien ansehen. Mit dem freigegebenen Rollenkonzept und
+`deploy/infomaniak/compose.yml` vergleichen; Migration und `api` nicht verwechseln.
+Fehlt der Berechtigungsnachweis, bleibt dieser Teil offen.
+**Nachweis:** Rollen- und Dienstnamen, Anzahl Abweichungen.
+
 - [x] **Prüfschritt:** Die Laufzeitkonfiguration von `api` und die Datenbankberechtigungen
   prüfen, ohne Secret-Werte auszulesen oder auszugeben.
 - **Prüfmittel:** Secret-Zuweisungen und Mounts im Infra-Repo prüfen; in der geschützten
@@ -76,6 +181,16 @@ Security-Review-Bericht als Befund behandeln.
   ist im Container `api` nicht vorhanden.
 - **Datum:** von Fabian geprüft am 10.12.2026
   **Ergebnis:** Kein `archiv_db_owner` im Container `api`.
+
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.9, 16.29.
+**Ansicht / Ablauf:** Pro Dienst in Compose die Liste `secrets` mit den Zielnamen in der
+geschützten Mountansicht vergleichen (Befehl unter «Lesende Docker-Ansichten»);
+auch die Zuweisung an andere Apps kontrollieren.
+In den geschützten Benutzer- und Schlüsselverwaltungen nur Status und Anzahl der
+Testzugänge prüfen. Keine Secret-Datei öffnen und keine vollständige
+Container-Inspektion oder Umgebungswerte ausgeben. Die Entfernung von Testzugängen ist
+erst beim vorgesehenen Wechsel zu belegen. **Nachweis:** Dienst- und Secret-Namen sowie
+Anzahl verbliebener Testzugänge und Abweichungen.
 
 - [ ] **Prüfschritt:** Prüfen, welche Secret-Dateien an welche Dienste übergeben werden und
   ob sie ausschliesslich den Archivdiensten gehören, die sie benötigen. Dabei nur
@@ -89,6 +204,14 @@ Security-Review-Bericht als Befund behandeln.
   Ausgabe und Nachweis enthalten keine Secret-Werte.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 6.10, 16.29.
+**Ansicht / Ablauf:** In der geschützten Object-Storage-Verwaltung jeden vorgesehenen
+Mandanten auswählen; Policy und effektiven Berechtigungsumfang des App-Zugangs mit der
+freigegebenen Sollkonfiguration vergleichen. Im freigegebenen Code- bzw. Prüfbericht
+den Nachweis zum Bypass-Header ansehen; weder Schlüssel noch Objektadressen ausgeben.
+Fehlt der Nachweis der wirksamen Provider-Rechte, nicht aus einer Soll-Policy auf die
+Ist-Rechte schliessen. **Nachweis:** Anzahl geprüfter Mandanten und Abweichungen.
+
 - [ ] **Prüfschritt:** Für jeden Mandanten die Bucket-Policy und die Rechte des
   Anwendungsschlüssels prüfen. Sicherstellen, dass die Policy das Umgehen einer
   Governance-Sperre ausdrücklich verweigert und dass die Anwendung keinen Bypass-Header
@@ -101,6 +224,15 @@ Security-Review-Bericht als Befund behandeln.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
 ### Restore-Probe und Probe-Schlüssel
+
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.23, 16.24, 16.30.
+**Ansicht / Ablauf:** Infra zeigt `deploy/probe/compose.yml`, die tatsächlich verwendete
+Probe-Netz- und sudo-Konfiguration und die Dateieigenschaften des Probe-Schlüssels ohne
+Inhalt. Fabian vergleicht Netz, Traefik-Routen, Secret-Zuordnung, Eigentümer und
+Leserechte. Im geschützten Probe-Protokoll den API-Stopp und den gesunden Wiederanlauf
+einschliesslich Werkzeug-Dienst prüfen. Die Probe nicht aus dieser Prüfliste starten:
+`docs/betrieb/restore-probe-diagnose.md` benennt den fehlenden freigegebenen isolierten
+Systemweg und die Schranke. **Nachweis:** Dienstnamen und Anzahl Abweichungen.
 
 - [ ] **Prüfschritt:** Probe-Compose, Netzzuordnungen und die eng begrenzte sudo-Regel mit
   der freigegebenen Konfiguration vergleichen. Die Verwahrung und Berechtigungen des
@@ -122,6 +254,15 @@ Security-Review-Bericht als Befund behandeln.
 
 ### Sicherung und Zweitkopie
 
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.2, 16.8, 16.19.
+**Ansicht / Ablauf:** Im geschützten Sicherungs- und Transportprotokoll den letzten
+vollständigen Lauf auswählen. Anhand der Artefaktarten im Lauf-Manifest in
+`deploy/backup/README.md` Vollständigkeit je Mandant, Marker und registrierte
+Prüfsummen kontrollieren; anschliessend den Nachweis der Verschlüsselung vor dem Runner,
+der Zweitkopie und der getrennten Rechte prüfen. Keinen Export oder `forget`/`prune`
+starten. In Stufe A ist dies ein Funktionstest, kein Aufbewahrungsnachweis für Stufe B.
+**Nachweis:** Artefaktarten und Anzahl geprüfter Mandanten und Abweichungen.
+
 - [ ] **Prüfschritt:** Den letzten vollständigen Sicherungslauf samt Gate-Ergebnis prüfen.
   Verifizieren, dass Archiv- und Keycloak-Datenbank, Realm sowie Bucket-Inhalte und
   -Zuwächse abgedeckt sind, die Prüfsummen durch ein gültiges Manifest belegt sind und die
@@ -138,6 +279,14 @@ Security-Review-Bericht als Befund behandeln.
 
 ### Restore-Nachweis und Alarm
 
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.3, 16.23, 16.25, 16.27.
+**Ansicht / Ablauf:** Im geschützten Protokoll den letzten vollständigen Lauf öffnen
+und Zeitpunkt, Quelle, Datenbank-, Realm-, Bucket-, Anmelde-, Sperr- und
+Prüflaufergebnis sowie den Alarmnachweis vergleichen. Die Bedingungen und Einschränkungen
+der Quellstufe aus `docs/wiederherstellung.md` beachten. Fehlender Lauf oder fehlender
+Teilnachweis bleibt offen; den bestehenden Dispatch nicht ersatzweise auslösen.
+**Nachweis:** Namen der geprüften Teilprüfungen und Anzahl Abweichungen.
+
 - [ ] **Prüfschritt:** Status und Alter des letzten vollständigen Restore-Probelaufs,
   Prüflauf-Ergebnis sowie die Alarmierung bei fehlgeschlagenem oder überfälligem Lauf
   prüfen. Sicherstellen, dass der Test in der isolierten Probe-Umgebung mit synthetischen
@@ -153,6 +302,13 @@ Security-Review-Bericht als Befund behandeln.
 
 ### Integrität des Restore-Index
 
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.3; Spec 13, 3.13, 6.1.
+**Ansicht / Ablauf:** Im geschützten vollständigen Probe-Protokoll die Prüfung von
+Exportkette und Inventar vor dem Schreiben sowie den Schutz des daraus aufgebauten Index
+nachvollziehen; mit der Implementierung und dem freigegebenen Ablauf abgleichen. Reicht
+der Nachweis nicht für alle drei Schritte, offen lassen und als Befund behandeln.
+**Nachweis:** Namen der geprüften Schritte und Anzahl Abweichungen.
+
 - [ ] **Prüfschritt:** Im freigegebenen Restore-Ablauf prüfen, wie der Index für die
   Wiederherstellung aus Export und Inventar aufgebaut, geschützt und vor dem Schreiben
   verwendet wird. Die Prüfung umfasst einen vollständigen Lauf in der isolierten Probe,
@@ -166,6 +322,14 @@ Security-Review-Bericht als Befund behandeln.
 
 ### Wiederaufbau auf neuer VPS
 
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.3, 16.31.
+**Ansicht / Ablauf:** `docs/wiederherstellung.md` und das geschützte Übungsprotokoll
+öffnen. Vorbereitete Umgebung, vollständigen Neuaufbau, Pipeline-Deploy, Daten- und
+Bucket-Restore, Sperren sowie Zielzeit und Übungsnachweis einzeln abhaken. Die Anleitung
+bezeichnet den vollständigen Neuaufbau derzeit ausdrücklich als offen; daher diesen Punkt
+nicht allein aufgrund der Datenwiederherstellung bestehen lassen.
+**Nachweis:** Namen der geprüften Schritte und Anzahl fehlender Nachweise.
+
 - [ ] **Prüfschritt:** Die Wiederherstellungsanleitung darauf prüfen, ob sie den
   Wiederaufbau auf einer neuen VPS, den Deploy ausschliesslich über den freigegebenen
   Workflow und die Wiederherstellung aus Bucket und Zweitkopie beschreibt. Den
@@ -178,6 +342,14 @@ Security-Review-Bericht als Befund behandeln.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
 ### Notfallunterlagen
+
+**Zuständig:** Fabian; Infra unterstützt bei der Inventarliste. **Anforderung:** Spec 01,
+16.12; Spec 13, 3.13.
+**Ansicht / Ablauf:** Fabian prüft den versiegelten Satz am geschützten Aufbewahrungsort
+gegen die Liste in `docs/notfall/notfallunterlagen.md`, ohne Zugangsdaten zu öffnen.
+Die Anleitung ist als Entwurf gekennzeichnet; Freigabe, Verwahrung und Vollständigkeit
+müssen gesondert nachgewiesen sein. Den ausgeschlossenen Probe-Schlüssel gesondert
+kontrollieren. **Nachweis:** Namen der geprüften Kategorien und Anzahl fehlender Kategorien.
 
 - [ ] **Prüfschritt:** Die versiegelten Notfallunterlagen ausserhalb des Systems anhand der
   freigegebenen Liste auf Vollständigkeit und Erreichbarkeit prüfen. Keine Zugangsdaten
@@ -194,6 +366,16 @@ Security-Review-Bericht als Befund behandeln.
 ## Staging
 
 ### Öffentliche Pfade und passive Baseline
+
+**Zuständig:** Fabian; Infra liefert die freigegebene Routenliste. **Anforderung:**
+Spec 13, 5.3, 6.1; Spec 01, 16.4, 16.28.
+**Ansicht / Ablauf:** Die Routenliste in der geschützten Traefik-Ansicht mit den
+freigegebenen Routen und dem Nachweis der nicht öffentlichen Pfade vergleichen. Fabian
+führt danach im genehmigten Wartungsfenster die Schritte in
+`docs/betrieb/zap-baseline-staging.md` selbst aus; dort stehen Vorbereitung, Aufruf,
+Abbruch und Auswertung. Fehlende Freigabe, fehlender Bericht oder nicht abschliessend
+bewertete Meldungen bedeuten offen. **Nachweis:** Anzahl geprüfter Routen und
+aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
 
 - [ ] **Prüfschritt:** Die freigegebenen öffentlichen Routen gegen die Konfiguration prüfen
   und die passive ZAP-Baseline für Staging nach
@@ -213,6 +395,13 @@ Security-Review-Bericht als Befund behandeln.
 
 ### Zulassungsliste
 
+**Zuständig:** Fabian, Infra für die Mailserver-Ansicht. **Anforderung:** Spec 02, 1.2,
+1.4; Spec 13, 6.1.
+**Ansicht / Ablauf:** In der geschützten Mandantenkonfiguration die Zulassungsliste
+öffnen, alle Einträge zählen und einzeln gegen den geschützten Eigentumsnachweis der
+jeweiligen Domain vergleichen. Keine Adresse kopieren. Fehlt ein Nachweis, bleibt der
+Eintrag offen. **Nachweis:** Anzahl Einträge und Anzahl ohne Nachweis.
+
 - [ ] **Prüfschritt:** Die Zulassungsliste des E-Mail-Eingangs prüfen und für jede
   eingetragene Adresse belegen, dass ihre Domain dem eigenen Unternehmen gehört.
 - **Prüfmittel:** Geschützte Konfigurationsansicht und geeigneter Nachweis der
@@ -223,6 +412,14 @@ Security-Review-Bericht als Befund behandeln.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
 ### DMARC-Kopf vor Aktivierung
+
+**Zuständig:** Fabian, Infra für den eigenen Mailserver. **Anforderung:** Spec 02, 1.4.
+**Ansicht / Ablauf:** Infra zeigt in der geschützten Mailserver-Konfiguration, wo der
+Server den obersten Authentisierungskopf ergänzt. Fabian öffnet die vollständigen
+Kopfzeilen einer kontrollierten synthetischen Testmail in der geschützten Ansicht,
+vergleicht ausschliesslich den obersten Kopf mit der Serverkonfiguration und prüft dessen
+Herkunft. Bei fehlendem Herkunftsnachweis `archiv.mail.authserv-id` nicht setzen.
+**Nachweis:** Anzahl geprüfter Testmails und Abweichungen.
 
 - [ ] **Prüfschritt:** Vor dem Setzen von `archiv.mail.authserv-id` eine kontrollierte
   Testmail anhand ihrer vollständigen Kopfzeilen und der Konfiguration des eigenen
@@ -238,6 +435,14 @@ Security-Review-Bericht als Befund behandeln.
 
 ### Anbieterformat und Quarantäne
 
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 02, 1.4.
+**Ansicht / Ablauf:** Anbieterformat und unterstützten Parser anhand der geschützten
+Konfiguration und `.kiro/specs/02-abgleich-chat/design.md` vergleichen. Nur in einer
+freigegebenen Testumgebung mit synthetischen Nachrichten die vier genannten Fälle
+kontrolliert zustellen und danach Quarantäne und fehlende Erfassung in den geschützten
+Ansichten prüfen. Existiert kein freigegebener Testweg, offen lassen; keine produktiven
+Mails verändern. **Nachweis:** Anzahl geprüfter Fälle und Abweichungen.
+
 - [ ] **Prüfschritt:** Das tatsächlich verwendete Format des obersten
   `Authentication-Results`-Kopfs mit dem vom Archiv unterstützten Format vergleichen.
   Kontrolliert prüfen, wie der Mail-Eingang auf einen fehlenden, fremden, mehrdeutigen oder
@@ -250,6 +455,13 @@ Security-Review-Bericht als Befund behandeln.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
 ### Herkunftsnachweis in `mail_eingang`
+
+**Zuständig:** Fabian, Infra. **Anforderung:** Spec 02, 1.4; Spec 13, 6.1.
+**Ansicht / Ablauf:** In einer freigegebenen Testumgebung eine synthetische Nachricht
+prüfen; die vier genannten Felder vor und nach einer kontrollierten Statusänderung in
+einer geschützten Nur-Lese-Ansicht vergleichen. Keine Werte oder vollständigen Zeilen
+ausgeben. Ohne freigegebenen Testweg oder Vorher-Nachher-Nachweis offen lassen.
+**Nachweis:** Anzahl verglichener Felder und Abweichungen.
 
 - [ ] **Prüfschritt:** Bei einer kontrollierten Testmail prüfen, dass der Herkunftsnachweis
   in `mail_eingang` gespeichert wird und bei einer späteren Statusänderung nicht
