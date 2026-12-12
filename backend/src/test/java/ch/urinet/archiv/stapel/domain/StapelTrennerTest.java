@@ -78,6 +78,21 @@ class StapelTrennerTest {
         assertThat(ergebnis.bilanz()).isEqualTo(b(5, 2, 1, 1, 1));
     }
 
+    @Test
+    void inhaltsseiteMitCodeBleibtImDokumentUndWirdGemeldet() {
+        TrennblattCode code = TrennblattCode.trenn("QUITTUNG");
+        List<AnalysierteSeite> eingabe = List.of(
+                new AnalysierteSeite(1, AnalysierteSeite.Typ.INHALT, code, new BigDecimal("0.07")),
+                SeitenAnalyse.einstufen(2, TrennblattCode.trenn(null), new BigDecimal("0.04"),
+                        new BigDecimal("0.005")));
+
+        StapelTrenner.Ergebnis ergebnis = StapelTrenner.trennen(STAPEL, 2, eingabe, ARTEN);
+
+        assertThat(ergebnis.dokumente()).containsExactly(d("1", null, null, true));
+        assertThat(ergebnis.meldungen()).containsExactly(m(SEITENINHALT_MIT_CODE, 1));
+        assertThat(ergebnis.bilanz()).isEqualTo(b(2, 1, 1, 0, 0));
+    }
+
     private static Arguments f(StapelTrenner.Profil p, String seiten, List<StapelTrenner.Dokument> dokumente,
                                StapelTrenner.Bilanz bilanz, StapelTrenner.Meldung... meldungen) {
         return Arguments.of(p, seiten, dokumente, bilanz, List.of(meldungen));
@@ -107,8 +122,8 @@ class StapelTrennerTest {
                 case 'P' -> TrennblattCode.ordner("Andere");
                 default -> null;
             };
-            ergebnis.add(SeitenAnalyse.einstufen(i + 1, code,
-                    typ == 'L' ? BigDecimal.ZERO : BigDecimal.ONE, new BigDecimal("0.005")));
+            BigDecimal tinte = code != null ? new BigDecimal("0.04") : typ == 'L' ? BigDecimal.ZERO : BigDecimal.ONE;
+            ergebnis.add(SeitenAnalyse.einstufen(i + 1, code, tinte, new BigDecimal("0.005")));
         }
         return ergebnis;
     }

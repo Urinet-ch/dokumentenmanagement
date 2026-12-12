@@ -3065,6 +3065,7 @@ export const TEXTE = {
     } as Record<string, string>,
     meldungen: {
       TRENNBLATT_IM_EINZELPROFIL: 'Trennblatt im Einzelprofil',
+      SEITENINHALT_MIT_CODE: 'Die Seite mit Trennblatt-Code enthält weiteren Inhalt und wurde als Inhaltsseite übernommen.',
       ART_INAKTIV: 'Die Art des Trennblatts ist nicht aktiv.',
       NUR_LEERSEITEN: 'Das Dokument enthält nur Leerseiten.',
       SEITE_KNAPP_LEER: 'Die Seite ist knapp leer.',
