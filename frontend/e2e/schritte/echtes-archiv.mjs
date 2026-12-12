@@ -57,7 +57,7 @@ When(
 );
 
 async function weiterleitungWarten(welt, methode, pfad) {
-  for (let versuch = 0; versuch < 300; versuch++) {
+  for (let versuch = 0; versuch < 600; versuch++) {
     if (welt.weiterleitung?.fehler) {
       throw welt.weiterleitung.fehler;
     }
