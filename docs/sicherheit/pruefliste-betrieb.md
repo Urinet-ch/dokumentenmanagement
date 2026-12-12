@@ -382,7 +382,8 @@ aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
   `docs/betrieb/zap-baseline-staging.md` im genehmigten Wartungsfenster ausführen.
   Keine Zugangsdaten verwenden und keinen aktiven Scan starten.
 - **Prüfmittel:** Traefik-Routen und freigegebene Staging-Ansicht; Anleitung zur
-  ZAP-Baseline. Berichte und Logs geschützt ausserhalb aller Repositorys ablegen.
+  ZAP-Baseline und Nachweisdatei `docs/abnahme/zap-regeln.tsv`. Berichte und Logs
+  geschützt ausserhalb aller Repositorys ablegen.
 - **Erwartetes Ergebnis:** Öffentlich erreichbar sind nur die vorgesehenen App- und
   Anmeldepfade sowie der schlanke Health-Pfad; Admin-Konsole, Detail-Health und Kennzahlen
   sind nicht öffentlich. Die Antworten tragen die freigegebenen Sicherheitsheader und
