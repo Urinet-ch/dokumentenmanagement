@@ -259,6 +259,13 @@ public class PrueflaufSchritte {
                 .containsExactly("MANIFEST_EINTRAG_FEHLT");
     }
 
+    @Dann("meldet der Prüflauf im Testmandanten keine Protokollabweichung im festgehaltenen Fenster")
+    public void testKeineProtokollAbweichung() throws SQLException {
+        assertThat(abfragen("select art from " + schema(manifestMandant)
+                + ".prueflauf_abweichung where lauf_id = '" + manifestLaeufe.getLast()
+                + "' and s3_schluessel like 'protokoll/zugriff_protokoll/%' order by art", String.class)).isEmpty();
+    }
+
     @Dann("hat der Inhaber eine Mail zum Test-Prüflauf erhalten, die nur IDs nennt")
     public void testPrueflaufMail() {
         UUID lauf = manifestLaeufe.getLast();
