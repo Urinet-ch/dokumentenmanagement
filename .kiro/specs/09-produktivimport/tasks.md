@@ -321,7 +321,7 @@ Das Geschäftsjahr folgt dem Rechnungs- bzw. Belegdatum; das Steuerjahr wird dar
   - Vor dem Go am 18.12.2026 umsetzen und testen: Geschäftsjahr aus dem Rechnungs- bzw. Belegdatum
     bestimmen, nicht aus Eingangs- oder Importdatum; das Steuerjahr wird bei der Erfassung aus dem Datum vorbelegt
     und bleibt für eine begründete Korrektur änderbar. Vorbelegung und Änderung automatisiert prüfen.
-  - Umsetzung und automatisierte Szenarien für Bestätigung, Generator, Metadatenänderung, Vollständigkeitsbericht,
+  - Umsetzung und automatisierte Tests für Bestätigung, Generator, Metadatenänderung, Vollständigkeitsbericht,
     Jahresexport und Steuerjahr-Vorbelegung; der manuelle Steuerjahresabschluss bleibt offen.
   - Regressionstests für Bestätigung, Vollständigkeitsbericht und Jahresexport; ein Beleg mit Datum 2026, der erst
     2027 eingeht oder importiert wird, muss in den Auswertungen dem Jahr 2026 zugeordnet bleiben. Steuerjahresabschluss

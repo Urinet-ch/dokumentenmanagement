@@ -45,7 +45,7 @@ Funktionalität: Jahreszuordnung nach Belegdatum
       | datum          | 2026-03-10 |
       | geschaeftsjahr | 2026       |
 
-  @req-16.8 @req-9.7
+  @req-16.8
   Szenario: Ein korrigiertes Geschäftsjahr verlängert bei einer anderen Änderung die Aufbewahrung
     Angenommen im Mandanten «urinet» liegt das Dokument «ALT» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
     Und «inhaber-urinet» das Dokument «ALT» so bestätigt:
