@@ -19,10 +19,98 @@ import {
 } from '../hilfen/echtes-backend.mjs';
 
 const OHNE_NAMEN = 'ohne Namen';
+const EINGANGSKORB_TITEL = 'Rechnung Bürobedarf';
 
 Given('die PWA spricht mit dem Archiv im Testmodus', async function () {
   await weiterleiten(this);
 });
+
+Given(/^im echten Archiv gibt es das Eingangskorb-Dokument «([^»]+)»$/, async function (titel) {
+  const dateiname = `e2e-partner-${randomUUID()}.pdf`;
+  const [ergebnis] = await direktHochladen('inhaber', 'urinet', [
+    { name: dateiname, mimeType: 'application/pdf', buffer: inhalt(dateiname) },
+  ]);
+  assert.equal(ergebnis.status, 'NEU', JSON.stringify(ergebnis));
+  await statusSetzen('urinet', ergebnis.id, 'EINGANGSKORB', titel);
+  echteDokumente(this).set(titel, ergebnis.id);
+});
+
+When(
+  /^ich beim Eintrag «([^»]+)» den Partner «([^»]+)» vom Typ «(ORGANISATION|PERSON)» neu anlege und prüfe$/,
+  async function (titel, name, typ) {
+    const id = echteDokumente(this).get(titel);
+    assert.ok(id, `kein echtes Dokument «${titel}» angelegt`);
+    const eindeutigerName = `${name} ${randomUUID()}`;
+    const karte = this.seite.locator(`[data-test=eintrag][aria-labelledby="titel-${id}"]`);
+    await karte.locator('[data-test=partner-neu-oeffnen]').click();
+    await karte.locator('[data-test=partner-neu-name]').fill(eindeutigerName);
+    await karte.locator('[data-test=partner-neu-typ]').selectOption(typ);
+    const antwort = this.seite.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return response.request().method() === 'GET' && url.pathname === '/api/v1/kontakte';
+    });
+    await karte.locator('[data-test=partner-neu-pruefen]').click();
+    assert.equal((await antwort).status(), 200);
+    await karte.getByText('Keine ähnlichen Kontakte gefunden.', { exact: true }).waitFor();
+    this.partnerNeuName = eindeutigerName;
+  },
+);
+
+async function weiterleitungWarten(welt, methode, pfad) {
+  for (let versuch = 0; versuch < 300; versuch++) {
+    if (welt.weiterleitung?.fehler) {
+      throw welt.weiterleitung.fehler;
+    }
+    const anfrage = welt.weiterleitung?.anfragen.find(
+      (eintrag) =>
+        eintrag.methode === methode && eintrag.pfad === pfad && eintrag.status !== undefined,
+    );
+    if (anfrage) {
+      return anfrage;
+    }
+    await new Promise((weiter) => setTimeout(weiter, 50));
+  }
+  throw new Error(`${methode} ${pfad} wurde im echten Archiv nicht beantwortet`);
+}
+
+Then(
+  'ist der echte Partner im Kartenentwurf gewählt, aber noch nicht am Dokument gespeichert',
+  async function () {
+    const dokumentId = echteDokumente(this).get(EINGANGSKORB_TITEL);
+    assert.ok(dokumentId, 'kein echtes Eingangskorb-Dokument');
+    const kontakt = await weiterleitungWarten(this, 'POST', '/api/v1/kontakte');
+    assert.equal(kontakt.status, 201, JSON.stringify(kontakt.antwort));
+    assert.equal(kontakt.antwort.name, this.partnerNeuName);
+    assert.ok(kontakt.antwort.id, 'Kontaktantwort enthält keine ID');
+    this.partnerNeuId = kontakt.antwort.id;
+    await this.seite
+      .locator(
+        `[data-test=eintrag][aria-labelledby="titel-${dokumentId}"] [data-test=partner-gewaehlt]`,
+      )
+      .waitFor();
+    const dokument = await direktLesen('inhaber', 'urinet', dokumentId);
+    assert.equal(dokument.status, 'EINGANGSKORB');
+    assert.equal(dokument.partnerId ?? null, null);
+  },
+);
+
+Then(
+  'hat das echte Dokument den neu angelegten Partner erst beim Bestätigen gespeichert',
+  async function () {
+    const dokumentId = echteDokumente(this).get(EINGANGSKORB_TITEL);
+    assert.ok(dokumentId, 'kein echtes Eingangskorb-Dokument');
+    const bestaetigung = await weiterleitungWarten(
+      this,
+      'POST',
+      `/api/v1/dokumente/${dokumentId}/bestaetigen`,
+    );
+    assert.equal(bestaetigung.status, 202, JSON.stringify(bestaetigung.antwort));
+    assert.equal(bestaetigung.body.partnerId, this.partnerNeuId);
+    const dokument = await direktLesen('inhaber', 'urinet', dokumentId);
+    assert.equal(dokument.partnerId, this.partnerNeuId);
+    assert.equal(dokument.status, 'ARCHIVIERUNG');
+  },
+);
 
 // Eine gescheiterte Weiterleitung bricht die Anfrage nur ab (hilfen/echtes-backend.mjs); ihre Ursache soll im Ergebnis
 // stehen statt eines blossen Timeouts eines späteren Schritts.
