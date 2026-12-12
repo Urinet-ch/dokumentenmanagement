@@ -16,8 +16,9 @@ Voraussetzungen tatsächlich vorliegen; andernfalls bleibt es beim No-go.
 
 ## Stand und harte Voraussetzungen
 
-**Stand der Quellen am 10.12.2026 – nicht auf der VPS oder im Infra-Repo verifiziert.** In `tasks.md` sind 31.2–31.7
-offen; 31.3–31.5 bleiben Voraussetzungen für 31.7, 31.6 darf nach dem Start folgen (Entscheid Fabian 11.12.2026). PR #757 war ein Draft und noch nicht gemergt. Sein
+**Stand der Quellen am 10.12.2026 – nicht auf der VPS oder im Infra-Repo verifiziert.** Damals waren in `tasks.md`
+31.2–31.7 offen; 31.3–31.5 bleiben Voraussetzungen für 31.7, 31.6 darf nach dem Start folgen (Entscheid Fabian
+11.12.2026). PR #757 war ein Draft und noch nicht gemergt. Sein
 Diff schlägt Stufe B, den produktiven Bucket-Präfix ohne Höchstfristen, neue Daten-/Arbeits-Volumes und
 `ARCHIV_RESTORE_QUELLSTUFE: B` für die spätere B-Probe vor. Das ist ein Vorschlag, kein ausgerollter Stand.
 Die Haupt-Compose-Datei auf `main` beschreibt weiterhin Stufe A. #757 wird hier weder geändert noch als freigegeben
@@ -28,9 +29,10 @@ sagt, der Restore-Dienst fehle und werde in #781 ergänzt; auf `main` ist Aufgab
 `deploy/probe/compose.yml` enthält bereits den Dienst `restore`. Weder dieser Repo-Stand noch ein PR-Text belegt,
 welche Compose-Kopie im Infra-Gate liegt oder was dort tatsächlich ausgerollt ist.
 
-Vor dem Wechsel müssen die Nachweise und Freigaben zu 31.2–31.5, 31.10 und Spec 09, 29.10 vorliegen. Laut
-`tasks.md` sind 31.2–31.6 am Stichtag dieses Dokuments noch offen; 31.11, 31.14 und 31.15 zur Restore-Probe sind
-ebenfalls offen. Die lokale Vorbereitungsarbeit, ein CI-Lauf, eine gelesene Compose-Datei oder ein PR-Text gelten
+Vor dem Wechsel müssen die Nachweise und Freigaben zu 31.2–31.5, 31.10 und Spec 09, 29.10 vorliegen. Auf dem
+hier geprüften Repo-Stand sind 31.3, 31.12 und 31.13 in `tasks.md` abgehakt; 31.2, 31.4–31.6, 31.11, 31.14 und
+31.15 sind offen. Ein Aufgabenhaken ersetzt nicht den für diesen Wechsel nötigen Betriebsnachweis. Die lokale
+Vorbereitungsarbeit, ein CI-Lauf, eine gelesene Compose-Datei oder ein PR-Text gelten
 nicht als Betriebsnachweis.
 
 | Voraussetzung / offene Lücke | Erwarteter Nachweis vor dem Start |
@@ -61,6 +63,27 @@ sind. Das Datum allein belegt die Frist nicht. **Noch zu bestätigen:** ob der g
 Frist tatsächlich erfüllt.
 **Empfehlung:** Schreibstopp mit Zeitpunkt protokollieren und die 24-Stunden-Frist hart prüfen; falls sie nicht
 erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verkürzte Sperre; übrige Gates bleiben.
+
+## Reihenfolge nach Tagen
+
+| Termin | Verantwortlich | Voraussetzung und Reihenfolge |
+| --- | --- | --- |
+| 16.12. | Fabian / Infra / QA | Nach Security-Abnahme 44.7, Überwachung 31.5 und synthetischem Probelauf 29.10 zunächst Sicherung und Restore-Probe 31.4 gemäss [Nachweisen](../abnahme/restore-probe-nachweise.md) vollständig belegen. Erst nach erfolgreichem Wiederanlauf und Abschluss der nötigen Exporte externe Sender pausieren und Schritt 3 ausführen; letzten Upload und Stoppzeitpunkt geschützt festhalten. Fehlender sicherer Systemtest oder Nachweis: No-go. |
+| 17.12. | Fabian / Infra | Vor dem letzten A-Deploy den unten beschriebenen durchgehenden Schreibschutz nachweisen. Danach Stopp erneut prüfen; erst nach mindestens 24 Stunden seit dem letzten tatsächlichen Upload und Ablauf **aller** Sperren Inventar und Freigabe prüfen, Schritte 6–10 ausführen, B-Gate konfigurieren und Sicherung/Überwachung nach Schritten 11–12 belegen. Fehlender Schreibschutz, Sicherungsweg oder Nachweis: No-go. |
+
+Alle Befehle gelten ab dem Wurzelverzeichnis des jeweils genannten freigegebenen Checkouts. Werte in `<…>` stammen
+aus freigegebenem Inventar, Betriebsverfahren oder dort genannten Variablen und Secret-Dateien; sie sind vor dem
+Aufruf zu ersetzen, nie ihre geheimen Inhalte in Argumente, Ausgaben oder Protokolle übernehmen.
+Das Compose-Projekt dieses Repos heisst `archiv`; die tatsächlich verwendete Compose-Datei und der unabhängig
+bestätigte Rechnername stehen im geschützten Infra-Verfahren. Ein Prüfkommando ist kein Freigabebeleg.
+
+**Schreibschutz über Deploy und Probe:** Der Deploy startet `api` und `sftp`; das Probe-Gate startet die zuvor
+gestoppte API nach der Probe wieder. Ein anschliessender Stopp schliesst ein Schreibfenster nicht rückwirkend.
+Vor einem A- oder B-Deploy beziehungsweise einer Probe nach dem Schreibstopp muss Infra einen unabhängig wirksamen,
+freigegebenen Schutz für **alle** Eingänge und schreibenden Worker auch während Start und Health-Prüfung nachweisen.
+Ein solcher vollständiger Bedienweg ist hier nicht belegt. Fehlt er, Deploy beziehungsweise Probe nicht starten.
+Nach jedem erlaubten Start den Stopp gemäss Schritt 3 wiederherstellen und nachprüfen; jede neue Schreibaktivität
+oder ein unklarer letzter Upload setzt die Frist für die betroffenen Buckets neu.
 
 ## Vorprüfung – vor dem Wartungsfenster
 
@@ -101,7 +124,7 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
 
    ```sh
    python3 -m tools.wechsel.eingang stoppen \
-     --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
+     --compose-datei <freigegebene-compose-datei> --projekt archiv \
      --rechner-bestaetigen <vorab-bestaetigter-rechnername>
    ```
 
@@ -110,7 +133,7 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
 
    ```sh
    python3 -m tools.wechsel.eingang stoppen \
-     --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
+     --compose-datei <freigegebene-compose-datei> --projekt archiv \
      --rechner-bestaetigen <vorab-bestaetigter-rechnername> --ausfuehren
    ```
 
@@ -128,7 +151,7 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
 
    ```sh
    python3 -m tools.wechsel.eingang pruefen-gestoppt \
-     --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
+     --compose-datei <freigegebene-compose-datei> --projekt archiv \
      --rechner-bestaetigen <vorab-bestaetigter-rechnername>
    ```
 
@@ -163,6 +186,15 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
    Exit-Code oder ein unvollständiger Snapshot bedeutet **Abbruch**.
 
 ## Wechsel im Wartungsfenster
+
+**17.12. vor Schritt 6 – Fabian / Infra: letzter Stufe-A-Deploy.** Nur wenn der durchgehende Schreibschutz
+oben nachgewiesen und ein freigegebener Stufe-A-Stand auf `main` samt CI-Nachweis vorhanden ist: In GitHub
+**Repository → Actions → Infomaniak Deploy → Run workflow → Branch `main` → Run workflow** wählen. Derselbe
+Run muss abgeschlossen und erfolgreich sein; der Job `Deploy Stufe A` darf nicht übersprungen sein. Der Workflow
+akzeptiert `main` oder ein Release-Tag und setzt die Repository-Variable `INFOMANIAK_HOST` voraus. Er startet
+Dienste neu; anschliessend Stopp und letzten Upload mit Schritt 3 prüfen. Bei fehlendem Schutz, übersprungenem oder
+fehlgeschlagenem Job, Health-Fehler, neuem Upload oder unklarer Frist: abbrechen; keine Bereinigung beginnen.
+Der Workflow-Erfolg belegt keine getrennten Netz- oder Sicherungsnachweise.
 
 6. **Fabian – finale Freigabe vor Datenverlust.** Gegen Wechselprotokoll und die obige Tabelle prüfen, dass alle
    Tore grün und die letzte Stufe-A-Probe abgeschlossen sind. Vor dem Löschen kontrollieren, dass keine echten
@@ -251,7 +283,16 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
      --projekt archiv --rechner-bestaetigen <vorab-bestaetigter-rechnername>
    ```
 
-   Erst nach erneutem Zielabgleich mit `--loeschen` ergänzen. Das Werkzeug entfernt nur die drei unbenutzten
+   Erst nach erneutem Zielabgleich tatsächlich entfernen:
+
+   ```sh
+   python3 -m tools.wechsel.volumen alte-entfernen \
+     --stufe-a-compose <stufe-a-compose> --stufe-b-compose <freigegebene-stufe-b-compose> \
+     --projekt archiv --rechner-bestaetigen <vorab-bestaetigter-rechnername> --loeschen
+   ```
+
+   Erfolg: `Drei A-Volumes entfernt oder bereits entfernt`; bei Fehler keine weiteren Löschungen, Ziel,
+   Labels und Containerbindungen erneut prüfen. Das Werkzeug entfernt nur die drei unbenutzten
    A-Volumes, deren Projekt- und Alias-Labels stimmen; es entfernt keine Container, Secrets, das gemeinsame
    Scan-Eingangs- oder B-Volumes. Bereits entfernte A-Volumes gelten beim Wiederholungslauf als erledigt;
    verbleibende werden weiterhin anhand von Labels und Containerbindungen geprüft. Keycloak- und Archivbestand
@@ -289,7 +330,8 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
    wird die Bucket-Liste gelesen; existiert das Ziel schon oder ist die Liste unvollständig, bricht das Werkzeug ab,
    bevor es eine Policy ändern könnte. Die Erstellung aktiviert Versionierung und Object Lock und setzt die
    Bucket-Policy mit Deny auf `s3:BypassGovernanceRetention`. Es wird keine Default-Retention gesetzt.
-   `produktiv-pruefen` liest die Konfiguration, alle Versionen/Löschmarken und Multipart-Uploads erneut und
+   Der Anlage-Trockenlauf bestätigt nur die Absicht, nicht die Erreichbarkeit oder Nichtexistenz des Buckets;
+   die Bucket-Liste wird erst mit `--anwenden` gelesen. `produktiv-pruefen` liest die Konfiguration, alle Versionen/Löschmarken und Multipart-Uploads erneut und
    bestätigt nur ein vollständig leeres Ziel mit passender unbedingter Deny-Regel für den ganzen Bucket.
    Vor App-Nutzung Projekt und Ziel sowie die wirksame Policy samt Provider-Berechtigungen zusätzlich unabhängig
    bestätigen. Diese Prüfung belegt weder Objekt-Retention noch produktive Sperrfristen.
@@ -307,13 +349,15 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
    **Repository → Actions → Infomaniak Deploy → Run workflow → Branch `main` → Run workflow**. Kein manuelles
    `docker compose up`, kein Deploy aus dem Draft-Branch und kein echter Beleg als Funktionstest.
 
-   Der Deploy-Workflow startet `api` und `sftp` neu. Sobald derselbe Workflow-Run grün ist und Deploy/Health
+   Der Deploy-Workflow startet `api` und `sftp` neu. Er ist nur mit dem oben geforderten durchgehenden
+   Schreibschutz zulässig; sofortiges Stoppen allein genügt nicht. Sobald derselbe Workflow-Run grün ist und Deploy/Health
    bestätigt hat, auf dem freigegebenen lokalen Zielrechner den Schreibstopp aus Schritt 3 erneut ausführen und
    anschliessend `pruefen-gestoppt` verifizieren. Damit bleiben API-Uploads und Scan-Eingang während der Schritte
    10–12 geschlossen. Scheitert Stopp oder Bestätigung, ist der Wechsel blockiert; keine Test-/Produktivdaten
    eingeben und Infra muss den Schreibstopp über den freigegebenen lokalen Weg herstellen.
 
-   **Erwartet:** derselbe Workflow-Run weist den grünen CI-Nachweis, Budget- und Secret-Prüfungen, erfolgreiches
+   **Erwartet:** derselbe Workflow-Run ist abgeschlossen und erfolgreich, der Deploy-Job ist nicht übersprungen und
+   weist den grünen CI-Nachweis, Budget- und Secret-Prüfungen, erfolgreiches
    Deploy, gesunde Container, öffentliche Health-Prüfung, keine Speicherabbrüche und gesunde andere Apps aus;
    danach sind `api` und `sftp` wieder gestoppt.
    Tatsächlich muss die freigegebene Compose-Datei `ARCHIV_STUFE: B`, den produktiven Bucket-Präfix, keine
@@ -324,13 +368,35 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
    [Deploy und Rollback](./deploy-rollback.md): Images werden zurückgesetzt, Compose-Datei, Migrationen,
    Datenbanken, Volumes und Object-Storage nicht. Kein echter Beleg vor erneuter Prüfung und Freigabe.
 
-10. **Fabian – produktiven Realm und Mandant einrichten und Bestand prüfen.** Den produktiven Realm mit TOTP
-    einrichten und Mandant `urinet` im Wegwerf-Container anlegen; den freigegebenen Ablauf aus 31.2 verwenden.
+10. **Fabian – produktiven Realm und Mandant einrichten und Bestand prüfen.** Den produktiven Realm mit TOTP nach
+    dem freigegebenen Ablauf aus 31.2 einrichten. Für den Mandanten auf der lokalen Konsole des freigegebenen
+    Zielrechners mit der tatsächlich ausgerollten Compose-Datei und nur nach bestätigtem Leerstart, gestoppter API
+    und ausreichendem Budget:
+
+    ```sh
+    sudo docker compose --project-directory <freigegebenes-compose-verzeichnis> \
+      -f <freigegebene-compose-datei> run --rm --no-deps -T -l traefik.enable=false migration \
+      sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar mandant anlegen urinet --name "UriNet Aschwanden"'
+    ```
+
+    Exit `0` bedeutet angelegt, `1` fachlicher Fehler, `2` falscher Aufruf, `3` technischer Fehler; bei Fehler
+    abbrechen und Ursache sowie bestehenden Bestand prüfen, nicht blind wiederholen. Danach Migration und Readiness
+    gemäss freigegebenem Betriebsweg prüfen, ohne den durchgehenden Schreibschutz aufzuheben.
     Anmeldungen, Mandantenzuordnung und Rollen prüfen; keine Testkonten oder Testschlüssel übernehmen. Netz- und
     Portprüfung nach 16.28 sowie Geheimniszuordnung nach 16.29 dokumentieren.
 
-    `tools/wechsel_pruefen.py` mit dem freigegebenen produktiven Sollbestand ausführen und zusätzlich Inventar,
-    Rollen, Berechtigungszuweisungen, Buckets und Schlüssel gegen die Vorher-Aufstellung prüfen. Auch widerrufene
+    Mit den lesenden PostgreSQL-Services und dem freigegebenen produktiven Sollbestand aus Schritt 5 abgleichen:
+
+    ```sh
+    python3 tools/wechsel_pruefen.py \
+      --archiv-service <freigegebener-archiv-leseservice> \
+      --keycloak-service <freigegebener-keycloak-leseservice> \
+      --soll <pfad-zum-freigegebenen-produktiven-sollbestand>
+    ```
+
+    Exit `0` bedeutet Übereinstimmung des geprüften Datenbankteils, `1` Abweichung, `2` unvollständige Prüfung.
+    Bei Fehler abbrechen und nach Korrektur neu prüfen. Zusätzlich Inventar, Rollen, Berechtigungszuweisungen,
+    Buckets und Schlüssel gegen die Vorher-Aufstellung prüfen. Auch widerrufene
     und abgelaufene Testschlüssel sowie deaktivierte oder nicht zugeordnete Benutzer zählen.
     **Erwartet:** nur der explizit freigegebene Sollbestand ist vorhanden; keine Testkonten, Test-API-Tokens,
     Test-Webseiten-Schlüssel oder Testdaten. **Abbruch:** Abweichung, unvollständige Prüfung oder unklarer Eintrag.
@@ -341,12 +407,13 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
     `ARCHIV_RESTORE_QUELLSTUFE` bleibt für die letzte synthetische A-Probe `A`; für die B-Probe nach dem Wechsel
     muss es `B` sein. Nicht nur das Repo prüfen, sondern den Wert der tatsächlich verwendeten Gate-Kopie.
 
-    **Erwartet:** freigegebene Kopie und Repo-Compose stimmen überein; B-Probe nutzt Quelle B, einen isolierten
-    Probe-Bucket und ausschliesslich Probe-Zugangsdaten. Die API wird während der Probe nach dem Gate-Verfahren
-    angehalten und bei jedem Ende wieder gestartet. Danach auf dem freigegebenen lokalen Zielrechner unverzüglich
-    den Stopp aus Schritt 3 erneut ausführen und `pruefen-gestoppt` bestätigen. **Abbruch:** fehlende Kopie,
-    veralteter Stand, Quelle A für die B-Probe, ungeklärte Limits, fehlerhafter Wiederanlauf oder nach der Probe
-    erneut laufende Eingänge.
+    **Erwartet:** freigegebene Kopie und Repo-Compose stimmen überein; die spätere B-Probe nutzt Quelle B, einen
+    isolierten Probe-Bucket und ausschliesslich Probe-Zugangsdaten. Dieser Schritt prüft nur die Vorbereitung;
+    31.9 findet erst nach dem gesonderten Go und dem Echtbeleg-Probelauf statt. Das Gate hält bei einer Probe
+    die API an und startet sie beim Ende wieder. Vor jeder Probe nach einem Schreibstopp gilt der durchgehende
+    Schreibschutz oben; danach auf dem freigegebenen lokalen Zielrechner den Stopp aus Schritt 3 erneut ausführen
+    und `pruefen-gestoppt` bestätigen. **Abbruch:** fehlende Kopie, veralteter Stand, Quelle A für die B-Probe,
+    ungeklärte Limits, fehlender Schreibschutz, fehlerhafter Wiederanlauf oder erneut laufende Eingänge.
 
 12. **Fabian / Infra – Sicherung, Überwachung und Zeitstempel belegen.** Den ersten täglichen Sicherungslauf mit
     Archiv- und Keycloak-Datenbank, Realm, Bucket und Manifest-Schlüssel samt Zweitkopie prüfen; den tatsächlichen
@@ -355,9 +422,27 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
     samt beiden RFC-3161-Stempeln nachweisen. Den Health-/Netz-/Secret-Betriebsnachweis sowie den erfolgreichen
     Restore-Probelauf der Stufe A vor dem Wechsel referenzieren.
 
-    Nach dem Sicherungslauf auf dem freigegebenen lokalen Zielrechner mit `pruefen-gestoppt` sicherstellen, dass
-    weder `api` noch `sftp` zwischenzeitlich gestartet wurden; falls doch, Stopp aus Schritt 3 erneut ausführen
-    und verifizieren.
+    **Blocker:** `deploy/backup/taeglich.sh` verlangt laufende Dienste `api`, `db` und `kc`; bei gestoppter API
+    endet es mit Exit `3` und `Ein benötigter Compose-Dienst läuft nicht.` Der Ablauf «API durchgehend gestoppt
+    und gleichzeitig Sicherung erfolgreich» ist daher nicht ausführbar. Ein temporärer API-Start ist nur mit dem
+    oben geforderten unabhängig wirksamen Schreibschutz und freigegebenem Sicherungsweg zulässig. Solange dieser
+    Weg fehlt: Sicherungsnachweis und Wechsel nicht als abgeschlossen erklären; keine Eingänge öffnen.
+    Aufruf, Pflichtvariablen und Exit-Codes des Exports stehen in der
+    [Sicherungsanleitung](../../deploy/backup/README.md#aufruf-und-fehlercodes); Transport und Zweitkopie sind
+    nicht Teil von `taeglich.sh`.
+
+    Nach dem Sicherungslauf auf dem freigegebenen lokalen Zielrechner den Stopp aus Schritt 3 wiederherstellen und
+    prüfen:
+
+    ```sh
+    python3 -m tools.wechsel.eingang pruefen-gestoppt \
+      --compose-datei <freigegebene-compose-datei> --projekt archiv \
+      --rechner-bestaetigen <vorab-bestaetigter-rechnername>
+    ```
+
+    Erfolg: `Schreibstopp bestätigt`; bei Exit `2`, falschem Ziel oder laufendem Eingang abbrechen und den Stopp
+    gemäss Schritt 3 erneut herstellen. Die Statusprüfung allein beweist nicht, dass während des Sicherungslaufs
+    keine Schreibzugriffe stattfanden.
 
     **Erwartet:** nur IDs und Zähler im Protokoll; gültige Sicherung und Zweitkopie, getestete Alarmierung,
     produktive Zeitstempel, Health und Netzschutz. Die vorhandenen Repo-Konfigurationen oder CI-Tests belegen diese
@@ -376,14 +461,16 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
 
     ```sh
     python3 -m tools.wechsel.eingang starten \
-      --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
+      --compose-datei <freigegebene-compose-datei> --projekt archiv \
       --rechner-bestaetigen <vorab-bestaetigter-rechnername>
     python3 -m tools.wechsel.eingang starten \
-      --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
+      --compose-datei <freigegebene-compose-datei> --projekt archiv \
       --rechner-bestaetigen <vorab-bestaetigter-rechnername> --ausfuehren
     ```
 
-    Erst danach externe Upload- und Import-Sender über ihren freigegebenen Weg wieder aktivieren.
+    Erfolg: Der Trockenlauf meldet `Trockenlauf`, der zweite Aufruf `Eingänge gestartet bestätigt`. Bei Exit `2`
+    oder falschem Ziel abbrechen und den tatsächlichen Dienststatus klären; nicht blind wiederholen. Erst danach
+    externe Upload- und Import-Sender über ihren freigegebenen Weg wieder aktivieren.
     **Erwartet:** alle Checklistenpunkte belegt und ein dokumentiertes Go. Bei No-go bleiben Eingänge geschlossen;
     Fabian entscheidet über Stichtag und Massnahmen. Der erste echte Beleg ist nicht Teil dieses Wechseldrehbuchs.
 

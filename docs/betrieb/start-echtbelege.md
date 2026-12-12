@@ -78,6 +78,17 @@ Die Reihenfolge samt Abbruchkriterien und Rückwegen ist in
 Betriebsnachweis. Bei einem offenen oder nicht belegten Gate bleibt es beim No-go; die Checkboxen werden dadurch
 nicht vorab abgehakt.
 
+**16.12., Fabian / Infra / QA:** Nach 29.10, Security-Abnahme und den Restore-Voraussetzungen zuerst die
+[Restore-Probe](../abnahme/restore-probe-nachweise.md#1612--ablauf-und-schranke) einschliesslich Wiederanlauf
+belegen, danach Schreibstopp und letzten Upload protokollieren. Fehlender isolierter Systemweg: No-go.
+
+**17.12., Fabian / Infra:** Vor letztem A-Deploy den durchgehenden Schreibschutz für Deploy und gegebenenfalls
+Probe nachweisen; Deploy und Probe können die API wieder starten. Nach erneut bestätigtem Stopp, Ablauf aller
+Sperren und mindestens 24 Stunden seit dem letzten tatsächlichen Upload Inventar freigeben, Testdaten bereinigen,
+B deployen und Sicherung/Überwachung belegen. Bei unklarem Schreibschutz, Sicherungsweg oder Zeitablauf verschieben.
+Die [Befehle und Abbruchkriterien](./wechsel-stufe-b.md#reihenfolge-nach-tagen) gelten vorrangig; echte Eingänge
+bleiben bis zum gesonderten Go geschlossen.
+
 ### Entscheide
 
 - [ ] **Aufgabe 31.1 – Entscheide:** Am 28.11.2026 entschieden von Fabian: verfehlte Leistungsziele als Entscheid an
@@ -98,7 +109,8 @@ nicht vorab abgehakt.
   Bucket mit Versionierung, Object Lock und Bucket Policy (Deny auf `s3:BypassGovernanceRetention`). Beleg:
   Deploy- und Konfigurationsprotokoll; [Wechseldrehbuch, Schritte 8–9](./wechsel-stufe-b.md) und
   [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md). **Offen:** freigegebener Bedienweg für Anlage und Prüfung
-  des produktiven Buckets; siehe Drehbuch, Schritt 8. [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md).
+  der Zielzuordnung und der wirksamen Provider-Berechtigungen; die Anlage- und Prüfbefehle stehen im Drehbuch,
+  Schritt 8. [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md).
 - [ ] **Req 15.3 – Zeitstempeldienst angebunden:** vor dem ersten produktiven Archivieren. Beleg: erstes Manifest mit
   Zeitstempeln; [Wechseldrehbuch, Schritt 12](./wechsel-stufe-b.md). **Offen:** konkreter Bedienweg für die
   TSA-Probe. [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md).
@@ -188,8 +200,9 @@ nicht vorab abgehakt.
   erhalten oder übernommen werden. Beleg: Wechselprotokoll;
   [Wechseldrehbuch, Schritte 3–7 und 10](./wechsel-stufe-b.md),
   [synthetischer Probelauf](./probelauf-synthetisch.md) und
-  [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md). **Offen:** freigegebene Stopp- und Bereinigungswege
-  für Eingänge, Buckets und Datenbanken; das lesende Werkzeug im Drehbuch belegt nur einen Teil des Inventars.
+  [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md). **Offen:** durchgehender Schreibschutz bei Deploy
+  und Sicherung sowie freigegebener Leerstart der Datenbanken; die Werkzeuge im Drehbuch decken Stopp und
+  Bucket-Bereinigung ab, das lesende Werkzeug nur einen Teil des Inventars.
 - [ ] **Spec 09, Req 16.8 – Geschäfts- und Steuerjahr:** Die Zuordnung nach Rechnungs- bzw. Belegdatum ist umgesetzt
   und automatisiert für Bestätigung, Vollständigkeitsbericht und Jahresexport geprüft; das Steuerjahr wird aus dem
   Datum vorbelegt und bleibt für begründete Korrekturen änderbar. Eine fachliche Dublettenwarnung verwirft nichts
