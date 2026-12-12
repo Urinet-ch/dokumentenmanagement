@@ -5,10 +5,36 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.pruefe_betriebsverweise import DOKUMENTE, main, pruefe_verweise
+from tools.pruefe_betriebsverweise import (
+    AUSNAHMEN,
+    DOKUMENTENORDNER,
+    DOKUMENTE,
+    REPO,
+    ZUSATZDOKUMENTE,
+    _dokumente,
+    main,
+    pruefe_verweise,
+)
 
 
 class BetriebsverweiseTest(unittest.TestCase):
+    def test_dokumente_werden_aus_den_vorgegebenen_ordnern_ermittelt(self):
+        for ordner in DOKUMENTENORDNER:
+            self.schreiben(f"{ordner}/verschachtelt/anleitung.md", "# Anleitung\n")
+        self.schreiben("docs/betrieb/nicht-markdown.txt", "kein Dokument\n")
+
+        self.assertEqual(
+            tuple(sorted(
+                f"{ordner}/verschachtelt/anleitung.md"
+                for ordner in DOKUMENTENORDNER
+            )),
+            _dokumente(self.root),
+        )
+
+    def test_dokumente_enthalten_alle_markdown_dateien_des_repositorys(self):
+        self.assertEqual(_dokumente(REPO), DOKUMENTE)
+        self.assertTrue(set(ZUSATZDOKUMENTE).issubset(DOKUMENTE))
+
     def test_betriebsdokumente_sind_erfasst(self):
         neu = (
             "docs/sicherheit/pruefliste-betrieb.md", "docs/betrieb/zap-baseline-staging.md",
@@ -19,6 +45,23 @@ class BetriebsverweiseTest(unittest.TestCase):
             self.schreiben(dokument, "`tools/fehlt.py`\n" if dokument in neu else "# Anleitung\n")
         befunde = pruefe_verweise(self.root)
         self.assertEqual(set(neu), {datei for datei, _, _, _ in befunde})
+
+    def test_quellzeilen_und_ausnahmen_werden_ohne_fehlalarm_geprueft(self):
+        dokument = "docs/betrieb/anleitung.md"
+        self.schreiben(
+            dokument,
+            "[Quelle](../abnahme/bericht.md:12–15#abschnitt)\n"
+            "python3 -c 'print(\"synthetisch\")'\n"
+            "bash tests/probe-gate-test.sh\n"
+            "sed -n '1,18p' .github/workflows/archiv-restore-probe.yml\n"
+            "`scripts/archiv-restore-probe.sh`\n",
+        )
+        self.schreiben("docs/abnahme/bericht.md", "# Abschnitt\n")
+
+        self.assertTrue(all(AUSNAHMEN["pfade"].values()))
+        self.assertTrue(all(AUSNAHMEN["module"].values()))
+        self.assertTrue(all(AUSNAHMEN["generierte_ordner"].values()))
+        self.assertEqual([], pruefe_verweise(self.root, (dokument,)))
 
     def test_hypercare_verweise_und_skriptoptionen_werden_geprueft(self):
         dokument = "docs/betrieb/hypercare-erste-woche.md"
@@ -56,6 +99,7 @@ class BetriebsverweiseTest(unittest.TestCase):
             "`tools/wechsel/start.py` `.github/workflows/ci.yml`\n"
             "[Ziel](../ziel.md#prüfung-äpfel--birnen-1)\n"
             "python3 -m tools.wechsel.start \\\n  --ziel <pfad>\n"
+            "`backend/target/leistungsbasis.csv`\n"
             "`deploy/<umgebung>/compose.yml`\n"
         )
         self.assertEqual([], befunde)

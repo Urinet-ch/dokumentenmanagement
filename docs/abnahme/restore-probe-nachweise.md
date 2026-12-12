@@ -1,6 +1,6 @@
 # Entwurf: Nachweise zur Restore-Probe
 
-Stand: 11.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
+Stand: 12.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
 benötigt. Dieser Entwurf sammelt den derzeit sichtbaren Workflow-Stand
 für die Aufgaben 31.4 und 31.11–31.15. Er ist kein Betriebsnachweis,
 setzt keine Haken in `tasks.md` und ersetzt keine Prüfung durch Fabian auf dem

@@ -9,29 +9,61 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 REPO = Path(__file__).resolve().parents[1]
-DOKUMENTE = (
-    "docs/betrieb/go-no-go-18-12.md",
-    "docs/betrieb/notfall.md",
-    "docs/betrieb/wechsel-stufe-b.md",
-    "docs/betrieb/hypercare-erste-woche.md",
-    "docs/betrieb/start-echtbelege.md",
-    "docs/betrieb/restore-probe-diagnose.md",
-    "docs/betrieb/zap-baseline-staging.md",
-    "docs/sicherheit/pruefliste-betrieb.md",
-    "deploy/backup/README.md",
-)
+DOKUMENTENORDNER = ("docs/betrieb", "docs/abnahme", "docs/sicherheit")
+ZUSATZDOKUMENTE = ("deploy/backup/README.md",)
+
+
+def _dokumente(root):
+    dokumente = {
+        pfad.relative_to(root).as_posix()
+        for ordner in DOKUMENTENORDNER
+        for pfad in (root / ordner).rglob("*.md")
+    }
+    dokumente.update(
+        pfad for pfad in ZUSATZDOKUMENTE if (root / pfad).is_file()
+    )
+    return tuple(sorted(dokumente))
+
+
+DOKUMENTE = _dokumente(REPO)
+# Externe Artefakte und Interpreter-Module sind ausserhalb dieses Repositorys
+# nicht prüfbar. Alle Markdown-Dateien in DOKUMENTENORDNER bleiben eingeschlossen.
+AUSNAHMEN = {
+    "pfade": {
+        "tests/probe-gate-test.sh": "Test liegt im separaten Wartungs-Repository.",
+        "tests/probe-compose-test.sh": "Test liegt im separaten Wartungs-Repository.",
+        "tests/probe-hash-schreiber-test.sh": "Test liegt im separaten Wartungs-Repository.",
+        "tests/test_archiv_restore_probe.py": "Test liegt im separaten Wartungs-Repository.",
+        "tests/compose-policy-test.sh": "Test liegt im separaten Infrastruktur-Repository.",
+        "scripts/archiv-restore-probe.sh": "Skript liegt im separaten Wartungs-Repository.",
+        ".github/workflows/archiv-restore-probe.yml":
+            "Workflow liegt im separaten Wartungs-Repository.",
+    },
+    "module": {
+        "pip": "Externes Python-Modul.",
+        "unittest": "Python-Standardbibliothek.",
+        "venv": "Python-Standardbibliothek.",
+    },
+    "generierte_ordner": {
+        "target": "Build-Ausgaben, die lokal erst durch einen Build entstehen.",
+        "node_modules": "Installierte Frontend-Abhängigkeiten.",
+        "coverage": "Lokal erzeugte Testabdeckung.",
+    },
+}
 REPO_PFAD = re.compile(
-    r"(?<![\w./-])(?P<pfad>(?:deploy|tools|docs|\.github/workflows)/[^\s`\"'|)\]#]*)"
+    r"(?<![\w./-])(?P<pfad>(?:deploy|tools|docs|scripts|tests|backend|frontend|"
+    r"wordpress|\.kiro|\.github/workflows)/[^\s`\"'|)\]#]*)"
 )
 LINK = re.compile(r"\]\(\s*(?P<ziel>[^)\s]+)")
 AUFRUF = re.compile(
     r"(?<![\w/.-])(?:(?:bash|python3)\s+"
-    r"(?:(?:-m\s+(?P<modul>[\w.]+))|(?P<pfad>[^\s`]+))|"
+    r"(?:(?:-m\s+(?P<modul>[\w.]+))|(?P<pfad>(?!-)[^\s`]+))|"
     r"(?P<direkt>(?:\./)?(?:deploy|tools)/[^\s`]+\.(?:sh|py)))"
     r"(?P<argumente>[^\n`;&|]*)"
 )
 OPTION = re.compile(r"(?<![\w-])--[a-zA-Z][\w-]*")
 UEBERSCHRIFT = re.compile(r"^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$")
+QUELLZEILEN = re.compile(r":\d+(?:[-–]\d+)?(?:,\d+(?:[-–]\d+)?)*$")
 
 # Diese absoluten Skriptpfade gehören zum Infra-Checkout beziehungsweise Zielsystem,
 # nicht zu diesem Repository. Neue Ausnahmen benötigen eine eigene Begründung.
@@ -109,6 +141,11 @@ def pruefe_verweise(root=REPO, dokumente=DOKUMENTE):
         befunde.add((quelle.relative_to(root).as_posix(), zeile, ziel, grund))
 
     def pruefe_pfad(quelle, zeile, ziel, relativ=False):
+        ziel = QUELLZEILEN.sub("", ziel)
+        if ziel in AUSNAHMEN["pfade"]:
+            return None
+        if set(Path(ziel).parts) & AUSNAHMEN["generierte_ordner"].keys():
+            return None
         pfad = _pfad(root, quelle, ziel, relativ)
         if pfad is None:
             return None
@@ -154,8 +191,12 @@ def pruefe_verweise(root=REPO, dokumente=DOKUMENTE):
             nummer += 1
             for treffer in AUFRUF.finditer(befehl):
                 modul = treffer.group("modul")
+                if modul in AUSNAHMEN["module"]:
+                    continue
                 ziel = (modul.replace(".", "/") + ".py" if modul
                         else treffer.group("pfad") or treffer.group("direkt"))
+                if not ziel:
+                    continue
                 ziel = ziel.rstrip(".,;:!?")
                 pfad = pruefe_pfad(quelle, start, ziel)
                 if pfad and not pfad.is_file():
