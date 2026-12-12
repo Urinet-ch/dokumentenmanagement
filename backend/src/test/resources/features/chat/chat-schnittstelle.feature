@@ -196,6 +196,72 @@ Funktionalität: Chat-Schnittstelle (Aufgabe 7.3)
       | ASSISTENT | Antwort eins | OK     | D1      |
 
   @req-5.6
+  Szenario: Gesprächskontext mit mehreren Antworten
+    Angenommen im Mandanten «urinet» liegt das für «mitarbeiter-urinet» sichtbare Chat-Dokument «D1»
+    Und im Mandanten «urinet» liegt das für «mitarbeiter-urinet» sichtbare Chat-Dokument «D2»
+    Und der Testagent liefert diese Folge:
+      | art      | name            | dokumente | belege | parameter | wert         |
+      | werkzeug | dokument_zeigen |           |        |           |              |
+      | ergebnis | dokument_zeigen | D1        |        | id=D1     |              |
+      | text     |                 |           |        |           | Quelle Alpha |
+      | ende     |                 |           |        |           | 10/2         |
+    Wenn «mitarbeiter-urinet» die Frage «Frage eins» stellt
+    Und der Testagent antwortet anhand des Kontexts
+    Und «mitarbeiter-urinet» im eigenen Gespräch die Frage «Frage zwei» stellt
+    Dann enthält der Stream den Text «Folge Alpha»
+    Wenn das Chat-Dokument «D1» auf INTERN umgestuft wird
+    Und «mitarbeiter-urinet» im eigenen Gespräch die Frage «Frage drei» stellt
+    Dann enthält der Stream den Text «Unabhängig»
+    Wenn «mitarbeiter-urinet» im eigenen Gespräch die Frage «Frage vier» stellt
+    Dann enthält der Stream den Text «Unabhängig»
+    Und erhielt der Testagent zur letzten Frage diesen Verlauf:
+      | rolle     | inhalt                                                       |
+      | BENUTZER  | Frage eins                                                   |
+      | ASSISTENT | [Antwort ausgeblendet: Eine Quelle ist nicht mehr sichtbar.] |
+      | BENUTZER  | Frage zwei                                                   |
+      | ASSISTENT | [Antwort ausgeblendet: Eine Quelle ist nicht mehr sichtbar.] |
+      | BENUTZER  | Frage drei                                                   |
+      | ASSISTENT | Unabhängig                                                   |
+    Wenn der Testagent liefert diese Folge:
+      | art      | name            | dokumente | belege | parameter | wert          |
+      | werkzeug | dokument_zeigen |           |        |           |               |
+      | ergebnis | dokument_zeigen | D2        |        | id=D2     |               |
+      | text     |                 |           |        |           | Quelle Beta   |
+      | ende     |                 |           |        |           | 10/2          |
+    Und «mitarbeiter-urinet» im eigenen Gespräch die Frage «Frage fünf» stellt
+    Und «mitarbeiter-urinet» den Verlauf des Gesprächs von «mitarbeiter-urinet» abruft
+    Dann zeigt der Verlauf diese Texte:
+      | Frage eins                                                   |
+      | [Antwort ausgeblendet: Eine Quelle ist nicht mehr sichtbar.] |
+      | Frage zwei                                                   |
+      | [Antwort ausgeblendet: Eine Quelle ist nicht mehr sichtbar.] |
+      | Frage drei                                                   |
+      | Unabhängig                                                   |
+      | Frage vier                                                   |
+      | Unabhängig                                                   |
+      | Frage fünf                                                   |
+      | Quelle Beta                                                  |
+    Und nennt die letzte Verlaufsantwort das Dokument «D2»
+
+  @req-5.6
+  Szenario: Gesprächskontext über das Nachrichtenfenster
+    Angenommen im Mandanten «urinet» liegt das für «mitarbeiter-urinet» sichtbare Chat-Dokument «D1»
+    Und der Testagent liefert diese Folge:
+      | art      | name            | dokumente | belege | parameter | wert         |
+      | werkzeug | dokument_zeigen |           |        |           |              |
+      | ergebnis | dokument_zeigen | D1        |        | id=D1     |              |
+      | text     |                 |           |        |           | Quelle Alpha |
+      | ende     |                 |           |        |           | 10/2         |
+    Wenn «mitarbeiter-urinet» die Frage «Frage eins» stellt
+    Und der Testagent antwortet anhand des Kontexts
+    Und «mitarbeiter-urinet» stellt 6 Folgefragen
+    Und das Chat-Dokument «D1» auf INTERN umgestuft wird
+    Und «mitarbeiter-urinet» im eigenen Gespräch die Frage «Frage danach» stellt
+    Dann enthält der Stream den Text «Unabhängig»
+    Wenn «mitarbeiter-urinet» im eigenen Gespräch die Frage «Nächste Frage» stellt
+    Dann enthält der Stream den Text «Unabhängig»
+
+  @req-5.6
   Szenariogrundriss: Der gespeicherte Verlauf folgt der aktuellen Dokumentensicht
     Angenommen im Mandanten «urinet» liegt das für «mitarbeiter-urinet» sichtbare Chat-Dokument «D1»
     Und das Chat-Dokument «D1» ist eine synthetische Ausgangsrechnung

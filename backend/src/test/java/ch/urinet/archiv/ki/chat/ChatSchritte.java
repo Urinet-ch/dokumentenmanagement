@@ -201,6 +201,11 @@ public class ChatSchritte {
         agent.verhalten(TestChatAgent.Verhalten.NICHT_VERFUEGBAR, "");
     }
 
+    @Angenommen("der Testagent antwortet anhand des Kontexts")
+    public void antwortAusKontext() {
+        agent.verhalten(TestChatAgent.Verhalten.KONTEXT, "");
+    }
+
     @Angenommen("der Testagent fällt nach dem Text «{}» aus")
     public void ausfallNachText(String text) {
         agent.folge(List.of(new ChatEreignis.Text(text), new ChatEreignis.Ausfall("TestAusfall")));
@@ -299,6 +304,14 @@ public class ChatSchritte {
     @Wenn("«{word}» im eigenen Gespräch die Frage «{}» stellt")
     public void imEigenen(String benutzer, String frage) throws Exception {
         antwort = fragenMit(benutzer, koerper(frage, letztesGespraech.get(benutzer)));
+    }
+
+    @Wenn("«{word}» stellt {int} Folgefragen")
+    public void folgefragen(String benutzer, int anzahl) throws Exception {
+        for (int i = 0; i < anzahl; i++) {
+            imEigenen(benutzer, "Folgefrage " + (i + 1));
+            streamText("Folge Alpha");
+        }
     }
 
     @Angenommen("die letzte normale Chatantwort wird für den Analysevorschlag vorgemerkt")
@@ -1050,6 +1063,26 @@ public class ChatSchritte {
         List<VerlaufEintrag> erwartet = tabelle.asMaps().stream()
                 .map(z -> new VerlaufEintrag(ChatRolle.valueOf(z.get("rolle")), z.get("inhalt"))).toList();
         assertThat(agent.laeufe().getLast().anfrage().verlauf()).containsExactlyElementsOf(erwartet);
+    }
+
+    @Dann("enthält der Stream den Text «{}»")
+    public void streamText(String text) {
+        assertThat(ereignis("text").daten().path("delta").asText()).isEqualTo(text);
+    }
+
+    @Dann("zeigt der Verlauf diese Texte:")
+    public void verlaufTexte(DataTable tabelle) {
+        List<String> inhalte = new ArrayList<>();
+        abgerufen.path("nachrichten").forEach(n -> inhalte.add(n.path("inhalt").asText()));
+        assertThat(inhalte).containsExactlyElementsOf(tabelle.asList());
+    }
+
+    @Dann("nennt die letzte Verlaufsantwort das Dokument «{word}»")
+    public void letzteVerlaufsquelle(String name) {
+        JsonNode nachrichten = abgerufen.path("nachrichten");
+        JsonNode letzte = nachrichten.get(nachrichten.size() - 1);
+        assertThat(letzte.path("quellen").get(0).path("link").asText())
+                .isEqualTo("/dokument/" + dokument(name));
     }
 
     @Dann("hat der letzte Agentenlauf keine unsichtbaren Dokument-IDs zur Auswahl")

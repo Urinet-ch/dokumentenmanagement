@@ -129,7 +129,7 @@ class ChatSteuerDurchgangTest {
         ChatAnfrage anfrage = new ChatAnfrage(MANDANT, BENUTZER, Sichtregel.fuer(BENUTZER), Optional.empty(),
                 "Test", "Synthetische Frage", List.of());
         var annahme = new ChatFragen.Annahme(UUID.randomUUID(), UUID.randomUUID(), Instant.now(), anfrage,
-                grenzen.belegen(MANDANT, BENUTZER.id()).orElseThrow());
+                grenzen.belegen(MANDANT, BENUTZER.id()).orElseThrow(), List.of());
         List<ChatAusgabe> ausgaben = new ArrayList<>();
         CompletableFuture<Void> fertig = new CompletableFuture<>();
         try {
