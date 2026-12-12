@@ -20,7 +20,7 @@ class WerkzeugSandboxTest {
 
         assertThat(dienst).contains("image: ${ARCHIV_WERKZEUGE_IMAGE:-archiv:werkzeuge-current}", "read_only: true",
                 "user: \"10001:10001\"", "cap_drop: [ALL]", "no-new-privileges",
-                "mem_limit: 384m", "cpus: 0.5", "pids_limit: 64", "source: ocr_arbeit", "target: /work");
+                "mem_limit: 1024m", "cpus: 0.5", "pids_limit: 64", "source: ocr_arbeit", "target: /work");
         assertThat(dienst).doesNotContain("ports:", "docker.sock", "secrets:");
         assertThat(compose).contains("werkzeuge:\n    name: archiv_werkzeuge\n    driver: bridge\n    internal: true");
     }
@@ -35,7 +35,8 @@ class WerkzeugSandboxTest {
         assertThat(quelle).contains("PROGRAMS =", "\"ocrmypdf\"", "\"pruefe-bild\"",
                 "program not in PROGRAMS", "MAX_REQUEST = 65536", "MAX_FILES = 2048",
                 "MAX_BYTES = 4 * 1024 * 1024 * 1024", "MAX_FILE_BYTES = 1024 * 1024 * 1024",
-                "MAX_SECONDS = 480", "--as=536870912", "--fsize={MAX_FILE_BYTES}",
+                "MAX_SECONDS = 1500", "PIXEL_LIMIT = 36", "--as=1073741824", "--cpu=750",
+                "--fsize={MAX_FILE_BYTES}",
                 "candidate.is_symlink()", "Nicht freigegebener Werkzeugaufruf", "MAX_OUTPUT = 1024 * 1024");
         assertThat(quelle).doesNotContain("\"sh\"", "\"bash\"", "\"python3\"");
         assertThat(app).doesNotContainIgnoringCase("docker", "DOCKER_HOST");

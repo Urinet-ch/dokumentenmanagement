@@ -126,6 +126,7 @@ class WerkzeugstarterTest {
         assertThat(Werkzeugstarter.fehlerkategorie("Permission denied: quelle-1.pdf")).isEqualTo("RECHTE");
         assertThat(Werkzeugstarter.fehlerkategorie("No space left on device")).isEqualTo("PLATZ");
         assertThat(Werkzeugstarter.fehlerkategorie("Cannot allocate memory")).isEqualTo("SPEICHER");
+        assertThat(Werkzeugstarter.fehlerkategorie("pixCreate: pixd not made")).isEqualTo("SPEICHER");
         assertThat(Werkzeugstarter.fehlerkategorie("No such file or directory")).isEqualTo("PFAD");
         assertThat(Werkzeugstarter.fehlerkategorie("BlockingIOError: Resource temporarily unavailable"))
                 .isEqualTo("PROZESSGRENZE");

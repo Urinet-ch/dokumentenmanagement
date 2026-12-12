@@ -11,7 +11,7 @@ DIENSTE = {
     "db": (256, Fraction(3, 10)),
     "kc": (640, Fraction(3, 5)),
     "sftp": (96, Fraction(1, 10)),
-    "werkzeuge": (384, Fraction(1, 2)),
+    "werkzeuge": (1024, Fraction(1, 2)),
 }
 FORMAT = ('{{index .Config.Labels "com.docker.compose.project"}} '
           '{{index .Config.Labels "com.docker.compose.service"}} '

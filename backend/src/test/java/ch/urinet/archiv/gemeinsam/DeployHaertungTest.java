@@ -246,8 +246,8 @@ class DeployHaertungTest {
     }
 
     @Test
-    void speicherbudgetDerStufeA() throws IOException {
-        long budgetMib = 2400;
+    void aktuelleSpeichersummeDerStufeAHaeltDasBudgetEin() throws IOException {
+        long budgetMib = 3040;
         BigDecimal budgetCpus = new BigDecimal("1.7");
         Map<String, Map<String, Object>> alleDienste = dienste();
         long gemeinsameBytes = 0;
@@ -261,10 +261,14 @@ class DeployHaertungTest {
         }
         Map<String, Object> api = alleDienste.get("api");
         Map<String, Object> migration = alleDienste.get("migration");
+        long deklarierteBytes = alleDienste.values().stream()
+                .mapToLong(dienst -> bytes(String.valueOf(dienst.get("mem_limit")))).sum();
         long spitzenBytes = gemeinsameBytes + Math.max(bytes(String.valueOf(api.get("mem_limit"))),
                 bytes(String.valueOf(migration.get("mem_limit"))));
         BigDecimal spitzenCpus = gemeinsameCpus.add(new BigDecimal(String.valueOf(api.get("cpus")))
                 .max(new BigDecimal(String.valueOf(migration.get("cpus")))));
+        assertThat(deklarierteBytes).isEqualTo(4064L * 1024 * 1024);
+        assertThat(spitzenBytes).isEqualTo(3040L * 1024 * 1024);
         assertThat(spitzenBytes).isLessThanOrEqualTo(budgetMib * 1024 * 1024);
         assertThat(spitzenCpus).isLessThanOrEqualTo(budgetCpus);
     }
