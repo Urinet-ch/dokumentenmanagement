@@ -1,93 +1,94 @@
 # Verfahrensbeschreibung «Erfassen und Archivieren»
 
-> **Stand 10.12.2026; diese aktualisierte Fassung ist durch Fabian zu prüfen und freizugeben.**
-> Die [freigegebene Fassung vom 03.12.2026](https://github.com/Urinet-ch/dokumentenmanagement/blob/aa9fc2046b6d8dd74a643fd6d77aee7a9e0fab1d/docs/verfahrensbeschreibung.md)
-> bleibt bis zur neuen Freigabe massgeblich. Gegenlesen durch den Treuhänder und Ablage der
-> freigegebenen Fassung als PDF/A stehen aus.
+| Version | Entwurf vom 11.12.2026 | Stand | 11.12.2026 |
+| --- | --- | --- | --- |
+| Gültig ab | nach Freigabe durch Fabian | Status | Prüfung durch Fabian und Treuhänder; kein Betriebsnachweis |
 
-## Vor der Freigabe durch Fabian zu entscheiden oder zu ergänzen
+## Inhaltsverzeichnis
 
-- Treuhänder-Gegenlesen, Freigabe und Ablage der Fassung mit «gültig ab» als PDF/A.
-- Notfallkontakt, zuständige Rolle und Ort der versiegelten Unterlagen festlegen; Details nur im geschützten
-  Notfallprozess festhalten.
-- Scannerprofile und Übertragungsweg einrichten; produktive Sicherung und Wiederherstellung datiert belegen.
-  Implementierter Code belegt keine Einrichtung oder Aktivierung.
+1. [Zweck und Geltungsbereich](#1-zweck-und-geltungsbereich)
+2. [Erfassen und Prüfen](#2-erfassen-und-prüfen)
+3. [Bestätigen und Archivieren](#3-bestätigen-und-archivieren)
+4. [Zugriffe und Kontrollen](#4-zugriffe-und-kontrollen)
+5. [Ausnahmen und Notfall](#5-ausnahmen-und-notfall)
+6. [Offen für Fabian](#offen-für-fabian)
 
-## Eingang und Prüfung
+## 1. Zweck und Geltungsbereich
 
-Berechtigte Personen erfassen digitale Dateien, Handyaufnahmen oder Papierbelege. Der Scan zeigt die ganze
-Seite, ist lesbar und hat mindestens 300 dpi. Bei aktiver Scanqualitätsprüfung werden Inhaltsseiten unter
-290 dpi und nicht leere Seiten mit weniger als 20 erkannten Zeichen im Eingangskorb mit Vorschau und Grund
-markiert; die Bestätigung bleibt möglich. Die prüfende Person beurteilt die markierten Seiten und scannt
-bei Bedarf erneut. Papieroriginale werden aufbewahrt und nicht vernichtet; das Archiv enthält eine Kopie.
-
-Nach Einrichtung nimmt der SFTP-Eingang abgeschlossene Übertragungen an. Die Anwendung unterstützt drei
-Scanprofile: «Stapel» trennt an QR-Trennblättern; «Einzeln» und «Glas» erfassen je ein Dokument.
-Deckblätter liefern Ordnerhinweise, Art-Codes Vorschläge. Trenn-, Deck- und Leerseiten bleiben im
-Stapel-Original; knapp leere Seiten werden gemeldet. Ungültige Seitenbilanz oder ein Dokument ohne
-Inhaltsseite halten den Stapel an. Die Stapelansicht zeigt Protokoll und Seitenvorschau. Scanner-Einrichtung
-und produktiver Übertragungsweg sind separat nachzuweisen; ihre Aktivierung wird hier nicht behauptet.
-Einzelheiten: [Scan-Eingang](verfahren/scan-eingang.md).
-
-Beim Empfang werden SHA-256 und Zeitpunkt festgehalten. Der Worker erzeugt Volltext und PDF/A; Vorschläge
-für Metadaten und fachliche Dubletten sind keine Entscheide. Eine berechtigte Person prüft im Eingangskorb
-Dokument, Qualität, Vorschläge, Art, Vertraulichkeit und Pflichtfelder und entscheidet über Dubletten.
-Ohne Pflichtfelder keine Bestätigung. Solange die Art unbestätigt ist, gilt `PERSONAL`; sichtbar ist das
-Dokument nur für Rollen mit Bestätigungsrecht und den Erfasser.
-
-## Archivierung und Aufbewahrung
-
-Nach Bestätigung legt der Archivauftrag Original, Arbeitsfassung und PDF/A ab. `ARCHIVIERT` gilt erst nach
-erfolgreicher Ablage und erforderlicher Sperre. Für gesetzlich aufbewahrungspflichtige Arten gilt die aus
-Art und massgeblichen Daten berechnete Frist; andere Arten werden ohne Pflichtsperre abgelegt. Sperren
-werden nie verkürzt. Eine archivierte Datei wird nicht überschrieben; Metadatenänderungen brauchen einen
-Grund und erzeugen eine nachvollziehbare Version. Nach Fristablauf löscht dieses Verfahren nicht automatisch.
+Das Archiv erfasst Belege und Geschäftsdokumente einmalig und bewahrt empfangene Dateien unverändert, eine
+durchsuchbare PDF/A-Fassung und bestätigte Metadaten auf. Es ist eine Kopie: Papieroriginale werden nicht wegen
+der Digitalisierung vernichtet. Unterschriebene Verträge, Policen und die Jahresrechnung bleiben im Original.
 Wissensquellen und Wissensseiten sind keine Buchungsbelege oder Geschäftsbücher nach GeBüV und nicht
 aufbewahrungspflichtig.
 
-Das Stapel-Original bleibt bis zum Entscheid über alle Dokumente ungesperrt im Eingang. Ist mindestens ein
-Dokument archiviert, wird das Original unverändert archiviert und bei Pflicht bis zur spätesten Frist
-gesperrt; erforderliche Verlängerungen werden nachgeführt. Sind alle Dokumente verworfen, wird das
-Stapel-Original nach Protokollierung gelöscht. Seiten verworfener Dokumente bleiben im gesperrten
-Stapel-Original erhalten. Eine Dublette wird nie selbständig verworfen.
+Stufe B bezeichnet den Produktivbetrieb auf derselben VPS wie Stufe A; eine zweite VPS ist nicht vorgesehen.
+Der Auftrag vom 11.12.2026 sieht den Wechsel am 17.12. und Go sowie Stichtag am 18.12.2026 vor. Das sind
+Zieltermine, kein Nachweis eines erfolgten Wechsels oder Go. Vor dokumentiertem Go werden keine echten Belege
+produktiv erfasst.
 
-## Zugriffe und Kontrollen
+## 2. Erfassen und Prüfen
 
-Die Rechtematrix regelt Zugriffe nach Mandant, Rolle und Vertraulichkeit. Der Treuhänder liest nur; er
-bestätigt und ändert nicht (Rechtematrix A6/A7). Anzeigen, Herunterladen, Ändern, Bestätigen, Verwerfen, Export und verweigerte
-Zugriffe werden protokolliert; ohne Eintrag wird die Aktion nicht ausgeführt. Nur der Inhaber sieht das
-Zugriffsprotokoll. Es dient dem GeBüV-Nachweis und der Datensicherheit, nicht der Verhaltensauswertung.
-Einträge bleiben mindestens bis zum Ende des Geschäftsjahres des Eintrags plus zehn Jahre und, bei
-bestätigten pflichtigen oder gesperrten Dokumenten, gegebenenfalls bis zum späteren `aufbewahren_bis`;
-bei unbefristeter Aufbewahrung solange das Dokument besteht. Dokumentversionen bleiben solange wie das
-Dokument. Einträge werden in dieser Spec weder gelöscht noch pseudonymisiert (Spec 01, Req 10.9).
+Berechtigte Personen laden Dateien hoch, fotografieren Belege oder erfassen Papier über den Scan-Eingang. Scans
+zeigen die ganze Seite, sind lesbar und haben mindestens 300 dpi. Profile, Trennblätter, Seitenbilanz und
+Stapelprotokoll beschreibt der [Anhang zum Scan-Eingang](verfahren/scan-eingang.md); Scanner und Übertragungsweg
+sind vor dem produktiven Einsatz einzurichten und nachzuweisen.
 
-Das Archiv erstellt täglich Manifeste mit Prüfsummen, Verkettung, Signatur und Zeitstempel. Der monatliche
-Prüflauf vergleicht Dateien, Datenbank und Manifest und meldet Abweichungen. Die GOVERNANCE-Sperre schützt
-vor Versehen, nicht vor Eingriffen mit entsprechend berechtigtem Schlüssel; produktive Manifeste sind im
-Modus COMPLIANCE gesperrt. Einrichtung und Betrieb dieser Kontrollen sind datiert nachzuweisen.
+Aufnahmen ohne Anmeldung bleiben lokal, bis eine angemeldete Person sie ausdrücklich übernimmt oder ablehnt.
+Ohne Entscheid gibt es weder Zuordnung noch Upload. Das Archiv prüft empfangene Dateien, erzeugt OCR-Volltext und
+PDF/A; Metadatenvorschläge ersetzen keine Prüfung.
 
-Beim Mandantenabbau wird zuerst ein Manifest erstellt, danach der Vollexport und erst anschliessend die
-Deaktivierung ausgelöst. Sind bis zum Exportzeitpunkt Protokollzeilen noch keinem Manifest zugeordnet, wird
-die Deaktivierung abgelehnt; nach dem nächsten Manifest ist ein neuer Vollexport erforderlich.
+Im Eingangskorb prüft eine berechtigte Person Datei, Lesbarkeit, Vorschläge, Art, Vertraulichkeit, Pflichtfelder
+und Hinweise. Das Geschäftsjahr leitet sich aus dem Belegdatum und dem mandantenspezifischen Geschäftsjahresende
+ab. Mit Recht A12 kann bei fehlendem Partner ein Kontakt angelegt oder ein ähnlicher aktiver Kontakt ausgewählt
+werden. Erst bei Bestätigung wird er dem Dokument zugeordnet; der Kontakt bleibt auch bei verworfenem Entwurf.
 
-## Ausnahmen und Notfall
+Eine Datei mit bekannter Prüfsumme wird nicht nochmals aufgenommen. Fachliche Dubletten erscheinen mit Warnung
+und, soweit sichtbar, Verweis auf den Beleg. Automatisches Verwerfen gibt es nicht: Recht A7 erlaubt die
+Entscheidung über Verknüpfen oder «kein Duplikat», Recht A9 zusätzlich das Verwerfen. Eine offene sichere
+Dublette muss vor der Bestätigung entschieden werden.
 
-Nach drei fehlgeschlagenen Verarbeitungsversuchen bleibt das Original erhalten und der Fehler wird im
-Eingangskorb angezeigt. Ist PDF/A nicht möglich, entscheidet der Inhaber über Archivierung des Originals
-oder Verwerfen. Bei Archivierungsfehler bleiben bestätigte Metadaten erhalten; die Archivierung kann
-wiederholt werden.
+## 3. Bestätigen und Archivieren
 
-Bei Ausfall oder Abweichung meldet der Treuhänder den Vorfall über den noch festzulegenden Kontaktweg an
-die zuständige Rolle. Diese prüft die Sicherung und stellt sie zunächst in einer getrennten Umgebung
-wieder her. Es dürfen nur durch ein gültiges Manifest belegte Sicherungen verwendet werden; Objektbestand
-und Sperren sind anhand des Inventars zu prüfen und nach erfolgreichem Prüflauf zur Freigabe vorzulegen.
-Die versiegelten Notfallunterlagen liegen ausserhalb des Systems und enthalten die Zugänge, nicht diese
-Beschreibung. Der Sicherungs- und Wiederherstellungsablauf ist in der
-[Wiederherstellungsanleitung](wiederherstellung.md) beschrieben. Vorgesehen sind eine tägliche
-verschlüsselte Zweitkopie und eine monatliche Restore-Probe. Die produktive Sicherung und die Restore-Probe
-sind durch Betriebsnachweise zu belegen; diese liegen noch nicht vor
-([Notfallunterlagen](notfall/notfallunterlagen.md)).
+Eine berechtigte Person bestätigt das vollständig geprüfte Dokument; ohne Pflichtfelder keine Bestätigung. Bis
+zur Bestätigung der Dokumentart gilt `PERSONAL`. Das Archiv speichert Datei, Arbeitsfassung und PDF/A. «Archiviert»
+gilt erst nach erfolgreicher Ablage und gegebenenfalls erforderlicher Sperre.
 
-Jede freigegebene Fassung wird mit «gültig ab» als PDF/A im Archiv abgelegt
-([Spec 01, Req 16.6](../.kiro/specs/01-archiv-kern/requirements.md)).
+Die Aufbewahrungsfrist richtet sich nach Art und massgeblichem Datum; Sperren werden nie verkürzt. Änderungen
+an Metadaten brauchen einen Grund und werden versioniert. Nach Fristablauf löscht das System nicht automatisch.
+
+## 4. Zugriffe und Kontrollen
+
+Zugriffe richten sich nach Mandant, Rolle und Vertraulichkeit. Der Treuhänder liest, bestätigt und ändert nicht;
+nur der Inhaber sieht das Zugriffsprotokoll. Anzeigen, Herunterladen, Änderungen, Bestätigungen, Verwerfen,
+Exporte und verweigerte Zugriffe werden protokolliert; ohne erforderlichen Eintrag wird die Aktion nicht
+ausgeführt. Das Protokoll dient dem GeBüV-Nachweis und der Datensicherheit, nicht der Verhaltensauswertung.
+Einträge bleiben mindestens bis zum Ende des Geschäftsjahres ihres Eintrags plus zehn Jahre erhalten und bei
+pflichtigen oder gesperrten Dokumenten gegebenenfalls länger.
+
+Tägliche Manifeste enthalten Prüfsummen, Verkettung, Signatur und Zeitstempel; monatliche Prüfläufe gleichen
+Dateien, Datenbank und Manifest ab. Die vorgesehene tägliche Sicherung schreibt eine verschlüsselte Zweitkopie;
+eine monatliche Restore-Probe prüft die Wiederherstellbarkeit. Einrichtung und Betrieb sind separat nachzuweisen.
+Die produktive API hängt vom Werkzeug-Dienst ab, den die Probe nicht enthält; während der Probe wird die API im
+Wartungsfenster unterbrochen. Gesundheit und Wiederanlauf der Dienste sind zu prüfen.
+
+## 5. Ausnahmen und Notfall
+
+Nach gescheiterter Verarbeitung bleibt die Datei erhalten; der Fehler erscheint im Eingangskorb. Ist PDF/A nicht
+möglich, entscheidet der Inhaber über Archivierung des Originals oder Verwerfen. Bei Archivierungsfehler bleiben
+bestätigte Metadaten erhalten und ein erneuter Versuch ist möglich.
+
+Bei Ausfall wird der Notfallkontakt informiert. Die Wiederherstellung beginnt mit der Prüfung von Sicherung und
+Manifest in einer getrennten Umgebung. Dateien, Anmeldung, Objektbestand und Sperren werden kontrolliert; erst
+nach erfolgreichem Prüflauf wird freigegeben. Versiegelte Notfallunterlagen liegen ausserhalb des Systems.
+Geheimnisse gehören nicht in diese Beschreibung, Meldungen oder Protokolle. Details: [Wiederherstellung](wiederherstellung.md)
+und [Notfallunterlagen](notfall/notfallunterlagen.md).
+
+## Offen für Fabian
+
+- Wechsel, Go/No-go und tatsächlichen Stichtag mit Betriebsnachweisen dokumentieren; die abweichenden Termine in
+  Spec 01 und Spec 09 separat nachführen.
+- Notfallkontakt, zuständige Rollen und Verwahrungsort festlegen; Notfallunterlagen ausfüllen, versiegeln und
+  ihre Erreichbarkeit prüfen.
+- Scannerprofile und produktiven Übertragungsweg einrichten und nachweisen.
+- Zweitkopie, vollständige Restore-Probe, Überwachung und Wiederanlauf einschliesslich Werkzeug-Dienst belegen.
+- Diese Fassung prüfen und freigeben, mit dem Treuhänder gegenlesen und danach mit «gültig ab» als PDF/A ablegen.
