@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 REPO = Path(__file__).resolve().parents[1]
 DOKUMENTE = (
     "docs/betrieb/go-no-go-18-12.md",
+    "docs/betrieb/notfall.md",
     "docs/betrieb/wechsel-stufe-b.md",
     "docs/betrieb/start-echtbelege.md",
     "docs/betrieb/restore-probe-diagnose.md",

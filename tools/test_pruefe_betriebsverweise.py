@@ -9,11 +9,12 @@ from tools.pruefe_betriebsverweise import DOKUMENTE, main, pruefe_verweise
 
 
 class BetriebsverweiseTest(unittest.TestCase):
-    def test_betriebspruefung_staging_baseline_und_go_no_go_sind_erfasst(self):
+    def test_betriebspruefung_staging_baseline_go_no_go_und_notfall_sind_erfasst(self):
         neu = (
             "docs/sicherheit/pruefliste-betrieb.md",
             "docs/betrieb/zap-baseline-staging.md",
             "docs/betrieb/go-no-go-18-12.md",
+            "docs/betrieb/notfall.md",
         )
         for dokument in DOKUMENTE:
             self.schreiben(dokument, "`tools/fehlt.py`\n" if dokument in neu else "# Anleitung\n")
