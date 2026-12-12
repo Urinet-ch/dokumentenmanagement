@@ -102,6 +102,7 @@ public class BestaetigenSchritte {
     private final Map<String, Ort> kontakte = new LinkedHashMap<>();
     private final Map<UUID, String> echtePruefsumme = new HashMap<>();
     private final Map<String, Instant> gemerkteSperren = new HashMap<>();
+    private final Map<String, String> urspruenglicheGeschaeftsjahresenden = new HashMap<>();
     private final Map<UUID, byte[]> vorschauen = new HashMap<>();
     private Response antwort;
     private long laufenderEmbeddingAuftrag;
@@ -111,6 +112,10 @@ public class BestaetigenSchritte {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
         assertAll("Bestätigung zurücksetzen",
+                () -> assertAll("Geschäftsjahresenden zurücksetzen",
+                        urspruenglicheGeschaeftsjahresenden.entrySet().stream().<Executable>map(e -> () ->
+                                ausfuehren("update public.mandant set geschaeftsjahr_ende = ? where code = ?",
+                                        e.getValue(), e.getKey()))),
                 () -> assertAll("Aufträge und Eingänge entfernen", dokumente.values().stream().<Executable>map(ort -> () ->
                         assertAll("Dokument zurücksetzen",
                                 () -> auftraege.ausfuehren(
@@ -142,6 +147,7 @@ public class BestaetigenSchritte {
         echtePruefsumme.clear();
         gemerkteSperren.clear();
         vorschauen.clear();
+        urspruenglicheGeschaeftsjahresenden.clear();
     }
 
     @Angenommen("die Archivierung ist bereit")
@@ -169,6 +175,42 @@ public class BestaetigenSchritte {
         Ort ort = ort(name);
         ausfuehren("update " + schema(ort.mandant()) + ".dokument set eingang = ? where id = ?",
                 Timestamp.from(Instant.parse(zeitpunkt)), ort.id());
+    }
+
+    @Angenommen("das Geschäftsjahresende von «{word}» ist für das Szenario {string}")
+    public void geschaeftsjahresendeSetzen(String mandant, String ende) throws SQLException {
+        if (!urspruenglicheGeschaeftsjahresenden.containsKey(mandant)) {
+            urspruenglicheGeschaeftsjahresenden.put(mandant,
+                    (String) zeile("select geschaeftsjahr_ende from public.mandant where code = ?", mandant)
+                            .get("geschaeftsjahr_ende"));
+        }
+        ausfuehren("update public.mandant set geschaeftsjahr_ende = ? where code = ?", ende, mandant);
+    }
+
+    @Angenommen("das Dokument «{word}» hat eine bestätigte synthetische Steuermarkierung für {int}")
+    public void steuermarkierungAnlegen(String name, int jahr) throws SQLException {
+        Ort ort = ort(name);
+        UUID id = UUID.randomUUID();
+        String schema = schema(ort.mandant());
+        ausfuehren("insert into " + schema + ".steuer_markierung (id, dokument_id, erstellt_von, erstellt_am) "
+                + "values (?, ?, 'probe', clock_timestamp())", id, ort.id());
+        ausfuehren("insert into " + schema + ".steuer_markierung_version "
+                + "(markierung_id, version, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich, "
+                + "status, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag, konfigurationsversion, "
+                + "geaendert_von, zeit_utc) values (?, 1, ?, 'PROBE', 'Probe', 'PRIVAT', 'BESTAETIGT', "
+                + "12.00, 'CHF', 'DOKUMENT', false, 'synthetic-v1', 'probe', clock_timestamp())", id, jahr);
+    }
+
+    @Dann("bleibt die bestätigte Steuermarkierung von «{word}» unverändert im Jahr {int}")
+    public void steuermarkierungPruefen(String name, int jahr) throws SQLException {
+        Ort ort = ort(name);
+        Map<String, Object> zeile = zeile("select count(*) as anzahl, min(v.steuerjahr) as jahr, "
+                + "min(v.status) as status from " + schema(ort.mandant()) + ".steuer_markierung m join "
+                + schema(ort.mandant()) + ".steuer_markierung_version v on v.markierung_id = m.id "
+                + "where m.dokument_id = ?", ort.id());
+        assertThat(((Number) zeile.get("anzahl")).intValue()).isEqualTo(1);
+        assertThat(((Number) zeile.get("jahr")).intValue()).isEqualTo(jahr);
+        assertThat(zeile.get("status")).isEqualTo("BESTAETIGT");
     }
 
     @Angenommen("das Belegdatum von «{word}» ist nachträglich auf {string} gesetzt")

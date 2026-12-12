@@ -47,6 +47,16 @@ Funktionalität: Monatlicher Prüflauf (PRUEFLAUF)
     Dann ist der Prüflauf im Testmandanten abgeschlossen
     Und meldet der Prüflauf im Testmandanten für «A» keine Manifest-Abweichung
 
+  @req-15.1 @req-15.5
+  Szenario: Der Prüflauf berücksichtigt Protokollzeilen im festgehaltenen Fenster
+    Angenommen ein eigener Mandant «pl-manifest-e» für den Manifest-Prüflauf
+    Und im Testmandanten ist das Dokument «A» am «10.01.2026» um «09:15» archiviert
+    Wenn für den Testmandanten das Tages-Manifest bis «10.01.2026» erzeugt wird
+    Und im Testmandanten wird nach der Manifest-Erstellung eine Protokollzeile im Fenster festgeschrieben
+    Und der Prüflauf für den Testmandanten läuft
+    Dann ist der Prüflauf im Testmandanten abgeschlossen
+    Und meldet der Prüflauf im Testmandanten eine Protokollabweichung im festgehaltenen Fenster
+
   @req-15.5 @req-15.10
   Szenario: Abweichende Prüfsumme, fremde Version und Löschmarke stehen im Bericht, der Inhaber erhält eine Mail mit IDs
     Angenommen im Mandanten «urinet» ist das unbefristete Dokument «A» archiviert, gesperrt für 2 Stunden

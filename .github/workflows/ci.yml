@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
 
 jobs:
   wordpress:
@@ -162,7 +162,7 @@ jobs:
           mvn -B -ntp -f backend/pom.xml test -Dtest="$SPEC_TESTS" -Dsurefire.failIfNoSpecifiedTests=false \
             -Dquarkus.quinoa=false
 
-  # Die Backend-Tests laufen in fünf parallelen Jobs (Entscheid Fabian 13.11.2026: drei Jobs statt einem mit 22 min;
+  # Die Backend-Tests laufen in sechs parallelen Jobs (Entscheid Fabian 13.11.2026: drei Jobs statt einem mit 22 min;
   # Aufteilung nach gemessener Laufzeit seit 18.11.2026, Lauf 44252904177: längster Job 14 min): «backend» (alles ohne
   # Gruppe, dazu ArchUnit, Abdeckung @req, SpotBugs) und vier Gruppen. Klassen mit eigenem Quarkus-Start (Profil,
   # Main-Test) tragen genau eine Startgruppe @Tag("start-1") bis @Tag("start-4"), alle anderen keine (StartGruppenTest);
@@ -266,10 +266,14 @@ jobs:
         run: mvn -B -ntp -f tools/wissen_paket/pom.xml verify
 
   backend:
-    name: Backend-Tests (JUnit, ArchUnit, SpotBugs)
+    name: Backend-Tests (Shard ${{ matrix.shard }})
     if: needs.art.outputs.nur-spec != 'true'
     needs: art
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -287,7 +291,7 @@ jobs:
           tags: urinet-archiv-werkzeuge:${{ steps.werkzeug-image.outputs.tag }}
           cache-from: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
           # Nur dieser Job schreibt den Cache; die Gruppen lesen ihn, ohne auf diesen Job zu warten.
-          cache-to: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }},mode=max,ignore-error=true
+          cache-to: ${{ matrix.shard == 1 && 'type=gha,scope=ocr-werkzeuge-' || 'type=gha,scope=ocr-werkzeuge-shard-2-' }}${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }},mode=max,ignore-error=true
           load: true
           push: false
       - name: OCR-Werkzeug-Image prüfen
@@ -312,18 +316,24 @@ jobs:
       # der Testzahl-Prüfung, GRUPPEN in StartGruppenTest und den Tags der Szenario-Runner
       - name: Devservices-Images vorladen (parallel zum Kompilieren)
         run: nohup setsid .github/scripts/lade-devservices-images.sh > /dev/null 2>&1 &
-      - name: mvn verify (JUnit, ArchUnit, Abdeckung @req, SpotBugs) ohne Gruppen
+      - name: mvn verify (Shard ${{ matrix.shard }})
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
+          python3 .github/scripts/backend-test-shard.py backend/src/test/java "$SHARD" > "$RUNNER_TEMP/shard.txt"
           .github/scripts/testklassen-der-gruppe.sh --alle > "$RUNNER_TEMP/gruppenklassen.txt"
           mvn -B -ntp -f backend/pom.xml verify -Dquarkus.quinoa=false \
             -DexcludedGroups=szenarien-1,szenarien-2,start-1,start-2,start-3,start-4 \
-            -Dsurefire.excludesFile="$RUNNER_TEMP/gruppenklassen.txt"
+            -Dsurefire.includesFile="$RUNNER_TEMP/shard.txt" \
+            -Dsurefire.excludesFile="$RUNNER_TEMP/gruppenklassen.txt" \
+            -Dspotbugs.skip=${{ matrix.shard == 2 }} \
+            -Darchiv.speicher-test.skip=${{ matrix.shard == 2 }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           # Versuch im Namen: Nach «Re-run failed jobs» bleiben die Berichte früherer Versuche im Lauf; die Prüfung
           # «Backend-Tests vollständig» nimmt je Job nur den neuesten (pruefe-testaufteilung.py)
-          name: surefire-backend-${{ github.run_attempt }}
+          name: surefire-backend-${{ matrix.shard }}-${{ github.run_attempt }}
           path: backend/target/surefire-reports/TEST-*.xml
           retention-days: 3
 
@@ -411,7 +421,8 @@ jobs:
           path: berichte
       - run: |
           python3 .github/scripts/test_pruefe_testaufteilung.py
-          python3 .github/scripts/pruefe-testaufteilung.py backend/src/test/java backend=berichte/surefire-backend \
+          python3 .github/scripts/pruefe-testaufteilung.py backend/src/test/java \
+            backend-1=berichte/surefire-backend-1 backend-2=berichte/surefire-backend-2 \
             gruppe-1=berichte/surefire-gruppe-1 gruppe-2=berichte/surefire-gruppe-2 \
             gruppe-3=berichte/surefire-gruppe-3 gruppe-4=berichte/surefire-gruppe-4
 

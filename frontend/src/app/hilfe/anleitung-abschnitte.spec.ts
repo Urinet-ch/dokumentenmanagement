@@ -90,6 +90,50 @@ const AUFGABE_22_5 = [
   'dokument-aendern',
 ];
 
+const FUNKTIONSABGLEICH = [
+  {
+    anker: 'erfassen-dateien',
+    beschriftungen: [
+      TEXTE.upload.fortschrittTitel,
+      TEXTE.upload.fortschrittStatus['NEU'],
+      TEXTE.upload.fortschrittStatus['VERARBEITUNG'],
+      TEXTE.upload.fortschrittStatus['EINGANGSKORB'],
+      TEXTE.upload.fortschrittStatus['FEHLER'],
+    ],
+  },
+  {
+    anker: 'eingangskorb',
+    beschriftungen: [
+      TEXTE.eingangskorb.grossansicht.oeffnen,
+      TEXTE.eingangskorb.grossansicht.zurueck,
+      TEXTE.eingangskorb.grossansicht.weiter,
+      TEXTE.eingangskorb.grossansicht.dateiOeffnen,
+      TEXTE.eingangskorb.grossansicht.schliessen,
+      TEXTE.eingangskorb.grossansicht.vergroessern,
+      TEXTE.eingangskorb.grossansicht.verkleinern,
+      TEXTE.eingangskorb.partnerNeuOeffnen,
+      TEXTE.eingangskorb.partnerNeuPruefen,
+      TEXTE.eingangskorb.partnerNeuSpeichern,
+    ],
+  },
+  {
+    anker: 'erfassen-offline',
+    beschriftungen: [
+      TEXTE.handy.unzugeordnetTitel,
+      TEXTE.handy.unzugeordnetUebernehmen,
+      TEXTE.handy.unzugeordnetAblehnen,
+    ],
+  },
+  {
+    anker: 'steuer',
+    beschriftungen: [TEXTE.eingangskorb.steuerjahr, TEXTE.eingangskorb.steuerBegruendung],
+  },
+  {
+    anker: 'stapel',
+    beschriftungen: [TEXTE.stapel.vorschauFehler],
+  },
+] as const;
+
 /** Namen in Guillemets, die nicht aus der App stammen: Menüs der Browser (erfassen-handy.md). */
 const FREMDE_NAMEN = ['Zum Home-Bildschirm', 'App installieren', 'Zum Startbildschirm hinzufügen'];
 
@@ -130,6 +174,21 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
 
   it('enthält alle Abschnitte der Aufgabe 22.5', () => {
     for (const anker of AUFGABE_22_5) expect(hilfeEintrag(anker), anker).toBeDefined();
+  });
+
+  it('führt die neuen Funktionen im Hilfe-Katalog mit den Beschriftungen der App', () => {
+    for (const { anker, beschriftungen } of FUNKTIONSABGLEICH) {
+      expect(hilfeEintrag(anker), anker).toBeDefined();
+      const inhalt = lesen(`public/anleitung/${anker}.md`);
+      for (const beschriftung of beschriftungen) {
+        expect(inhalt, `${anker}: ${beschriftung}`).toContain(beschriftung);
+      }
+    }
+
+    expect(lesen('public/anleitung/erfassen-dateien.md')).toContain('«Geschäftsjahr» aus dem Rechnungs- oder Belegdatum');
+    expect(lesen('public/anleitung/eingangskorb-bestaetigen.md')).toContain('nicht aus dem Eingangsdatum');
+    expect(lesen('public/anleitung/steuer.md')).toContain('mit einer «Begründung» ändern');
+    expect(lesen('public/anleitung/stapel.md')).toContain('höchstens 24 MiB');
   });
 
   it('verwendet für die Startseiten-Anleitung die tatsächlichen Beschriftungen', () => {

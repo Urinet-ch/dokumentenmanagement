@@ -5,12 +5,12 @@ Digitale Belege wie PDF-Rechnungen oder eingescannte Dokumente laden Sie unter �
 1. Ziehen Sie die Dateien auf das Feld «Dateien hierher ziehen» oder wählen Sie «Dateien auswählen».
 2. Prüfen Sie die Liste «Ausgewählte Dateien». Mit den Pfeilen ändern Sie die Reihenfolge, mit dem Kreuz entfernen Sie eine Datei.
 3. Wählen Sie «Hochladen». Während der Übertragung sehen Sie den Gesamtfortschritt in Prozent auch nach einem Seitenwechsel.
-4. Unter «Upload-Fortschritt» oberhalb des Seiteninhalts zeigt die App je Datei, ob sie wartet, verarbeitet wird, im Eingangskorb liegt oder ein Fehler aufgetreten ist. Die Anzeige aktualisiert sich ohne Neuladen und bleibt nach einem Seitenwechsel oder Neuladen für den angemeldeten Benutzer erhalten.
+4. Unter «Upload-Fortschritt» oberhalb des Seiteninhalts zeigt die App je Datei den aktuellen Stand, zum Beispiel «Wartet», «Wird verarbeitet», «Im Eingangskorb» oder «Fehler». Die Anzeige aktualisiert sich ohne Neuladen und bleibt nach einem Seitenwechsel oder Neuladen für denselben angemeldeten Benutzer erhalten.
 5. Unter «Ergebnis je Datei» steht ausserdem, was beim Upload geschehen ist.
 6. Mit «Weitere Dateien erfassen» beginnen Sie von vorn.
 
 Jede Datei wird ein eigenes Dokument, ausser Sie fassen Bilder zusammen.
-Für den Mandanten Urinet bestimmt das Rechnungs- oder Belegdatum das Geschäftsjahr, nicht das Datum des Hochladens.
+Für den Mandanten Urinet wird das «Geschäftsjahr» aus dem Rechnungs- oder Belegdatum bestimmt, nicht aus dem Upload- oder Eingangsdatum. Auch ein später eingehender Beleg bleibt so dem passenden Geschäftsjahr zugeordnet.
 
 ## Mehrere Bilder als ein Dokument
 
