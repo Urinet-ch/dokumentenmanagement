@@ -31,9 +31,12 @@ class OcrEinstellungenTest {
         var einstellungen = new OcrEinstellungen(Duration.ofMinutes(25), 1, Path.of("/tmp/archiv-ocr"),
                 Optional.empty(), "/usr/bin");
 
-        assertThat(einstellungen.zeitgrenzeFuerSeiten(1)).isEqualTo(Duration.ofSeconds(10));
-        assertThat(einstellungen.zeitgrenzeFuerSeiten(85)).isEqualTo(Duration.ofSeconds(850));
+        assertThat(einstellungen.zeitgrenzeFuerSeiten(1)).isEqualTo(Duration.ofSeconds(130));
+        assertThat(einstellungen.zeitgrenzeFuerSeiten(85)).isEqualTo(Duration.ofSeconds(970));
         assertThat(einstellungen.zeitgrenzeFuerSeiten(500)).isEqualTo(Duration.ofMinutes(25));
+        var kurz = new OcrEinstellungen(Duration.ofMillis(500), 1, Path.of("/tmp/archiv-ocr"),
+                Optional.empty(), "/usr/bin");
+        assertThat(kurz.zeitgrenzeFuerSeiten(1)).isEqualTo(Duration.ofMillis(500));
         assertThatThrownBy(() -> einstellungen.zeitgrenzeFuerSeiten(0))
                 .isInstanceOf(IllegalArgumentException.class);
     }

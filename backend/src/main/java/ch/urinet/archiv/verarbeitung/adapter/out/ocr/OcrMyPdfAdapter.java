@@ -246,7 +246,7 @@ public class OcrMyPdfAdapter implements OcrPort {
 
         OcrErgebnis ausfuehren(OcrEingabe eingabe) throws IOException, InterruptedException {
             if (eingabe.quellen().size() > einstellungen.maxSeiten()) {
-                throw ressourcenGrenze("Eingabe überschreitet die Seitengrenze");
+                throw seitenGrenze();
             }
             List<Path> quellen = kopieren(eingabe.quellen());
             Path eingang = eingabe.istPdf() ? quellen.getFirst() : bilderZuPdf(eingabe.quellen(), quellen);
@@ -322,7 +322,7 @@ public class OcrMyPdfAdapter implements OcrPort {
                 throw pixelGrenze("Bild überschreitet die Pixelgrenze");
             }
             if (lauf.exitCode() == 43) {
-                throw ressourcenGrenze("Eingabe überschreitet die Seitengrenze");
+                throw seitenGrenze();
             }
             if (!lauf.erfolgreich() || lauf.ausgabeAbgeschnitten()) {
                 throw werkzeugFehler("Bildkopf", lauf);
@@ -352,7 +352,7 @@ public class OcrMyPdfAdapter implements OcrPort {
                     throw pixelGrenze("Bild überschreitet die Pixelgrenze");
                 }
                 if (anzahl > einstellungen.maxSeiten()) {
-                    throw ressourcenGrenze("Eingabe überschreitet die Seitengrenze");
+                    throw seitenGrenze();
                 }
             }
             if (anzahl == 0) {
@@ -377,9 +377,12 @@ public class OcrMyPdfAdapter implements OcrPort {
                 throw werkzeugFehler("pdfinfo", lauf);
             }
             if (anzahl > einstellungen.maxSeiten()) {
-                throw ressourcenGrenze("Eingabe überschreitet die Seitengrenze");
+                throw seitenGrenze();
             }
-            frist = beginn.plus(einstellungen.zeitgrenzeFuerSeiten(anzahl));
+            Instant seitenfrist = beginn.plus(einstellungen.zeitgrenzeFuerSeiten(anzahl));
+            if (seitenfrist.isBefore(frist)) {
+                frist = seitenfrist;
+            }
             if (mindestDpi == 0) {
                 return Optional.empty();
             }
@@ -639,9 +642,10 @@ public class OcrMyPdfAdapter implements OcrPort {
                 + lauf.exitCode());
     }
 
-    private static OcrFehlgeschlagen ressourcenGrenze(String meldung) {
-        LOG.warnf("OCR-Ressourcengrenze: %s", meldung);
-        return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE, meldung);
+    private static OcrFehlgeschlagen seitenGrenze() {
+        LOG.warn("OCR-Seitengrenze überschritten");
+        return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.SEITEN_GRENZE,
+                "Eingabe überschreitet die Seitengrenze");
     }
 
     private static OcrFehlgeschlagen pixelGrenze(String meldung) {

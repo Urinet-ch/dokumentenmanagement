@@ -159,7 +159,7 @@ public class VerarbeitenHandler implements AuftragHandler {
 
     @Override
     public void nachLetztemFehlversuch(Auftrag auftrag, AuftragFehler fehler) {
-        if (!List.of("zeitgrenze", "ocr_zeitgrenze", "ocr_ressourcengrenze", "ocr_pixelgrenze")
+        if (!List.of("zeitgrenze", "ocr_zeitgrenze", "ocr_ressourcengrenze", "ocr_pixelgrenze", "ocr_seitengrenze")
                 .contains(fehler.art())) {
             nachLetztemFehlversuch(auftrag, fehler.fehlerId());
             return;
@@ -184,6 +184,8 @@ public class VerarbeitenHandler implements AuftragHandler {
             case "ocr_pixelgrenze" -> "Die Verarbeitung wurde beendet, weil eine Bildseite die zulässige Pixelgrenze "
                     + "überschreitet. Das Original ist unverändert. Verwenden Sie eine Fassung mit geringerer "
                     + "Auflösung oder teilen Sie das Dokument auf";
+            case "ocr_seitengrenze" -> "Die Verarbeitung wurde beendet, weil das Dokument die zulässige Seitengrenze "
+                    + "überschreitet. Das Original ist unverändert. Teilen Sie das Dokument auf";
             case "ocr_zeitgrenze", "zeitgrenze" -> "Die Verarbeitung wurde beendet, weil die Zeitgrenze überschritten "
                     + "wurde. Das Original ist unverändert. Verarbeitung erneut starten oder das Dokument verwerfen";
             default -> "Die Verarbeitung wurde wegen einer Speicher- oder Ressourcengrenze beendet. Das Original ist "

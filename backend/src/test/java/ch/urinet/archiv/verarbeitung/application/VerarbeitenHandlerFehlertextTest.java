@@ -14,4 +14,12 @@ class VerarbeitenHandlerFehlertextTest {
         assertThat(text).contains("zulässige Pixelgrenze", "geringerer Auflösung", "Original ist unverändert")
                 .doesNotContain("Zeit- oder Ressourcengrenze");
     }
+
+    @Test
+    void seitengrenzeErklaertUrsacheUndNaechstenSchritt() {
+        String text = VerarbeitenHandler.grenzfehlertext(AuftragFehler.neu("ocr_seitengrenze"));
+
+        assertThat(text).contains("Seitengrenze", "Teilen Sie das Dokument auf", "Original ist unverändert")
+                .doesNotContain("Speicher- oder Ressourcengrenze");
+    }
 }

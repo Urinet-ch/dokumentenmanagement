@@ -118,7 +118,7 @@ class WerkzeugDienstTest {
     }
 
     @Test
-    void dienstErlaubt40MegapixelUndBegrenztAuf25Minuten() throws Exception {
+    void dienstErlaubt36MegapixelUndBegrenztAuf25Minuten() throws Exception {
         Files.writeString(job.resolve("quelle-1.pdf"), "synthetisch");
         String script = """
                 import importlib.util, pathlib, sys
@@ -128,7 +128,7 @@ class WerkzeugDienstTest {
                 verzeichnis = pathlib.Path(sys.argv[2]).resolve()
                 dienst.ROOT = verzeichnis.parent
                 assert dienst.MAX_SECONDS == 1500
-                assert dienst.PIXEL_LIMIT == 40
+                assert dienst.PIXEL_LIMIT == 36
                 assert dienst.valid_request({
                     'job': pathlib.Path(sys.argv[2]).name,
                     'programm': 'pdfinfo',
@@ -136,11 +136,11 @@ class WerkzeugDienstTest {
                     'timeout': 1800
                 })[3] == 1500
                 prefix = ['--output-type', 'pdfa-2', '--rotate-pages', '--deskew',
-                          '--max-image-mpixels', '40', '-l', 'deu+eng', '--jobs', '1']
+                          '--max-image-mpixels', '36', '-l', 'deu+eng', '--jobs', '1']
                 assert dienst.checked_args('ocrmypdf', prefix + ['quelle-1.pdf', 'pdfa.pdf'],
                                            verzeichnis)[0] == '/usr/bin/ocrmypdf'
                 try:
-                    dienst.checked_args('ocrmypdf', prefix[:5] + ['40.1'] + prefix[6:]
+                    dienst.checked_args('ocrmypdf', prefix[:5] + ['36.1'] + prefix[6:]
                                         + ['quelle-1.pdf', 'pdfa.pdf'], verzeichnis)
                 except ValueError:
                     pass

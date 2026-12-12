@@ -12,9 +12,10 @@ public record OcrEinstellungen(Duration zeitgrenze, int jobs, long maxSpeicherBy
                                Path arbeitsverzeichnis, Optional<URI> werkzeugDienst, String pfad) {
 
     private static final long STANDARD_MAX_SPEICHER_BYTES = 1024L * 1024 * 1024;
-    private static final long STANDARD_MAX_PIXEL = 40_000_000;
+    private static final long STANDARD_MAX_PIXEL = 36_000_000;
     private static final int STANDARD_MAX_SEITEN = 500;
     private static final long SEKUNDEN_PRO_SEITE = 10;
+    private static final long SOCKEL_SEKUNDEN = 120;
     private static final long MAX_ZEITGRENZE_SEKUNDEN = Duration.ofMinutes(25).toSeconds();
     private static final Pattern SICHERER_PFAD = Pattern.compile("/[A-Za-z0-9._/-]*");
 
@@ -67,9 +68,9 @@ public record OcrEinstellungen(Duration zeitgrenze, int jobs, long maxSpeicherBy
         if (seiten < 1) {
             throw new IllegalArgumentException("seiten muss mindestens 1 sein");
         }
-        long sekunden = Math.multiplyExact(SEKUNDEN_PRO_SEITE, (long) seiten);
-        return Duration.ofSeconds(Math.max(1, Math.min(sekunden,
-                Math.min(zeitgrenze.toSeconds(), MAX_ZEITGRENZE_SEKUNDEN))));
+        long sekunden = SOCKEL_SEKUNDEN + SEKUNDEN_PRO_SEITE * seiten;
+        Duration seitenfrist = Duration.ofSeconds(Math.min(sekunden, MAX_ZEITGRENZE_SEKUNDEN));
+        return zeitgrenze.compareTo(seitenfrist) < 0 ? zeitgrenze : seitenfrist;
     }
 
 }

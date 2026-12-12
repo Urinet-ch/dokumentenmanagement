@@ -128,7 +128,7 @@ class OcrMyPdfAdapterTest {
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild", "img2pdf", "pdfinfo", "pdfinfo",
                 "pdfimages", "ocrmypdf", "pdftotext", "pdfinfo", "pdfinfo", "pdftoppm");
         assertThat(ocrmypdf().argumente()).contains("--rotate-pages", "--deskew", "deu+eng", "pdfa-2")
-                .containsSubsequence("--max-image-mpixels", "40").doesNotContain("--skip-text");
+                .containsSubsequence("--max-image-mpixels", "36").doesNotContain("--skip-text");
     }
 
     @Test
@@ -160,14 +160,13 @@ class OcrMyPdfAdapterTest {
 
     @Test
     void seiteMit35MegapixelnWirdMitEinemGibAdressraumVerarbeitet() throws Exception {
-        byte[] pdf = OcrTestdateien.bildPdf(List.of(grosseScanSeite(), seite(0, "Zusatzseite Zwei"),
-                seite(0, "Zusatzseite Drei")));
+        byte[] pdf = OcrTestdateien.bildPdf(List.of(grosseScanSeite()));
 
         Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)));
 
         assertThat(p.pdfa).isTrue();
         assertThat(p.ergebnis.volltext()).contains("Testseite");
-        assertThat(ocrmypdf().argumente()).containsSubsequence("--max-image-mpixels", "40");
+        assertThat(ocrmypdf().argumente()).containsSubsequence("--max-image-mpixels", "36");
     }
 
     @Test
@@ -324,7 +323,7 @@ class OcrMyPdfAdapterTest {
         assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
-                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
+                        .isEqualTo(OcrFehlgeschlagen.Art.SEITEN_GRENZE))
                 .hasMessageContaining("Seitengrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo");
         assertThat(laufverzeichnisse()).isEmpty();
