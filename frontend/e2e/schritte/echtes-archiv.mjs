@@ -26,14 +26,32 @@ Given('die PWA spricht mit dem Archiv im Testmodus', async function () {
 });
 
 Given(/^im echten Archiv gibt es das Eingangskorb-Dokument «([^»]+)»$/, async function (titel) {
+  await eingangskorbDokumentAnlegen(this, titel);
+});
+
+Given(
+  /^im echten Archiv gibt es das korrekt vorgeschlagene Eingangskorb-Dokument «([^»]+)»$/,
+  async function (titel) {
+    await eingangskorbDokumentAnlegen(this, titel, { vorschlag: true });
+  },
+);
+
+Given(
+  /^im echten Archiv gibt es das Eingangskorb-Dokument «([^»]+)» mit (\d+) Seiten$/,
+  async function (titel, seiten) {
+    await eingangskorbDokumentAnlegen(this, titel, { seiten: Number(seiten) });
+  },
+);
+
+async function eingangskorbDokumentAnlegen(welt, titel, optionen = {}) {
   const dateiname = `e2e-partner-${randomUUID()}.pdf`;
   const [ergebnis] = await direktHochladen('inhaber', 'urinet', [
     { name: dateiname, mimeType: 'application/pdf', buffer: inhalt(dateiname) },
   ]);
   assert.equal(ergebnis.status, 'NEU', JSON.stringify(ergebnis));
-  await statusSetzen('urinet', ergebnis.id, 'EINGANGSKORB', titel);
-  echteDokumente(this).set(titel, ergebnis.id);
-});
+  await statusSetzen('urinet', ergebnis.id, 'EINGANGSKORB', titel, optionen);
+  echteDokumente(welt).set(titel, ergebnis.id);
+}
 
 When(
   /^ich beim Eintrag «([^»]+)» den Partner «([^»]+)» vom Typ «(ORGANISATION|PERSON)» neu anlege und prüfe$/,
@@ -109,6 +127,22 @@ Then(
     const dokument = await direktLesen('inhaber', 'urinet', dokumentId);
     assert.equal(dokument.partnerId, this.partnerNeuId);
     assert.equal(dokument.status, 'ARCHIVIERUNG');
+  },
+);
+
+Then(
+  /^ist das echte Dokument «([^»]+)» im Archiv im Status «([^»]+)»$/,
+  async function (titel, status) {
+    const dokumentId = echteDokumente(this).get(titel);
+    assert.ok(dokumentId, `kein echtes Dokument «${titel}» angelegt`);
+    const bestaetigung = await weiterleitungWarten(
+      this,
+      'POST',
+      `/api/v1/dokumente/${dokumentId}/bestaetigen`,
+    );
+    assert.equal(bestaetigung.status, 202, JSON.stringify(bestaetigung.antwort));
+    const dokument = await direktLesen('inhaber', 'urinet', dokumentId);
+    assert.equal(dokument.status, status);
   },
 );
 
