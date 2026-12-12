@@ -15,11 +15,9 @@ Belege ist keine solche Freigabe. Die übrigen geltenden Wechselvoraussetzungen 
 nach dem Start erfolgen. Die vollständige Nachweisliste für echte Belege steht in
 der [Go/No-go-Checkliste](./start-echtbelege.md).
 
-**Abgleich offener Querverweise:** Die Checkliste und das
-[Wechseldrehbuch](./wechsel-stufe-b.md) enthalten noch den älteren Termin- und Freigabestand vom 11.12.:
-Insbesondere sind Restore-Probe und Echtbelegstart dort nicht an den Entscheid vom 12.12. angepasst. Bis zu deren
-Nachführung ist dieser Nachtrag zu beachten; die unveränderten Spec-Abhängigkeiten einschliesslich 44.7 vor 31.7
-bleiben verbindlich.
+Die [Checkliste](./start-echtbelege.md) und das [Wechseldrehbuch](./wechsel-stufe-b.md) unterscheiden ebenfalls
+zwischen dem Start ohne echte Belege und deren gesonderter Freigabe. Die unveränderten Spec-Abhängigkeiten
+einschliesslich 44.7 vor 31.7 bleiben verbindlich.
 
 ## Stand der Voraussetzungen
 
@@ -34,8 +32,8 @@ bleiben verbindlich.
 | 31.7 – Wechsel und Bereinigung | Offen. #1209 ist gemergt und liefert Stopp-/Bereinigungswerkzeuge, aber keine Ausführung oder Betriebsabnahme. | Fabian/Infra; geplant 17.12. |
 | 44.7 – Security-Abnahme Priorität 1 | Offen; Bericht und Freigabe fehlen. Der aktive Penetrationstest folgt nach 44.7 unter den oben genannten Bedingungen. | Review/Zweitlesung und Fabian; vor 31.7; das Review nicht kürzen. |
 | 31.8 – Go/No-go für echte Belege | Offen. #1192 ist eine gemergte Checkliste mit Nachweisquellen, kein Go-Nachweis. | Fabian/QA; nach 31.7 und 44.7, gesondert vom geplanten Start ohne echte Belege. |
-| Repository und Deploy | Jahresregel #1225 und Partner anlegen #1223 sind gemergt. Letzter bekannter Stufe-A-Deploy: `ad8ceac91`; Changeset 200 und Traefik-Grenze #1219 sind noch auszurollen. | Fabian/Infra; Deploy und Nachweis ausstehend. |
-| Grenzen | Für grosse Scans sind 1 GiB für den Werkzeugdienst in PR #1221 vorgesehen; der dortige Budgetentscheid ist offen. Die PNG-Ausgabegrenze beträgt 24 MiB (#1224). | #1221 ist offen; Freigabe und Deploy stehen aus. |
+| Repository und Deploy | Stufe-A-Stand `7b422529a` ist am 12.12. deployt; er enthält Changeset 200, Traefik-Grenze #1219, Partner anlegen #1223 und Jahresregel #1225. Infra-Änderungen Urinet-ch/infomaniak-vps#49 und Urinet-ch/infomaniak-vps#50 sind gemergt und installiert. | Stufe-A-Deploy erfolgt; Wechsel und Betriebsnachweise bleiben offen. |
+| Grenzen | Die PNG-Ausgabegrenze beträgt 24 MiB (#1224). Grossscan-Fix #1221 mit 1 GiB für den Werkzeugdienst ist noch nicht deployt; der Compose- und Budgetentscheid sowie Hinweise im PR bleiben offen. | #1221 ist offen; Freigabe und Deploy stehen aus. |
 
 Die Zustände der PRs sind Momentaufnahmen; auch gemergte PRs belegen nur den Repository-Stand. Die
 [Aufgabenübersicht](../aufgabenstand-2026-12-09.md) hält den früheren Stand und die Teilnachweise fest.
