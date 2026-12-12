@@ -99,26 +99,35 @@ kann dieselbe Stufe also noch einmal gemeldet werden. Springt der Wert gleich au
 
 ## Kennzahlen unter `/q/metrics`
 
-`/q/metrics` ist nur intern erreichbar (nicht öffentlich) und enthält nur Zähler und Feldnamen, keine Inhalte. Die
+`/q/metrics` ist nur intern erreichbar (nicht öffentlich). Die Werte enthalten keine Dokumentinhalte; das Label
+`mandant` enthält jedoch den Mandantencode, der einen Namen erkennen lassen kann. Die Feld-Labels sind feste
+Feldbezeichnungen, keine Feldwerte. Die
 Werte der Auftrags- und Dokumentkennzahlen erhebt ein eigener Takt (`archiv.kennzahlen.intervall`, Standard `1m`), nicht
 der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt einen alten Wert zu zeigen.
 
-| Name | Art | Tags | Bedeutung |
-| --- | --- | --- | --- |
-| `archiv_auftraege` | Gauge | `mandant`, `status` (`OFFEN`, `LAEUFT`, `FEHLER`) | Offene, laufende und fehlgeschlagene Aufträge; ein dauerhaft hoher Wert für `FEHLER` oder `OFFEN` heisst, dass die Schlange nicht abgearbeitet wird |
-| `archiv_dokumente` | Gauge | `mandant`, `status` (`NEU`, `VERARBEITUNG`, `EINGANGSKORB`, `ARCHIVIERUNG`, `ARCHIVIERUNG_FEHLER`, `FEHLER`) | Dokumente je Status ohne die Endzustände `ARCHIVIERT` und `VERWORFEN`; `FEHLER` und `ARCHIVIERUNG_FEHLER` sind die Fehler, die der Dokument-Alarm nach der Grenze meldet |
-| `archiv_eingangskorb` | Gauge | `mandant` | Dokumente im Eingangskorb, also Status `EINGANGSKORB`, `FEHLER` und `ARCHIVIERUNG_FEHLER` zusammen |
-| `archiv_jvm_speicher_prozent` | Gauge | `pool` (`Metaspace`, `Compressed Class Space`, `Heap`) | Auslastung des Bereichs in Prozent des Maximums, gemessen im Takt der Speicherprüfung; ohne Maximum keine Reihe. Grundlage des Speicher-Alarms, siehe [speicherbudget.md](speicherbudget.md) |
-| `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Wie oft ein KI-Vorschlag für das Feld unverändert bestätigt bzw. korrigiert wurde; die Reihen aller Felder entstehen beim ersten Zählen eines Mandanten mit 0 |
-| `archiv_ki_feld_korrekturquote` | Gauge | `feld`, `mandant` | korrigiert geteilt durch bestätigt seit dem Start des Prozesses (0 ohne Bestätigung); die Quote über einen längeren Zeitraum rechnet das Monitoring aus den Zählern (`increase(…[90d])`) |
-| `archiv_ki_beispiele` | Gauge | `mandant` | Zeilen in `ki_beispiel` je aktivem Mandanten, erhoben im Takt von `archiv.kennzahlen.intervall`; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
-| `archiv_oeffentliche_fragen_ohne_beleg` | Gauge | `mandant` | Gespeicherte Zeilen in `oeffentliche_frage` mit leerem Quellenarray (`quellen = []`) je aktivem Mandanten; umfasst Archiv- und Wissenschat, liest keine Inhalte und folgt der Aufbewahrung; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
-| `archiv_ki_beispiel_kandidaten_seconds_*` | Timer | `mandant` | Dauer von `JdbcKiBeispiel.kandidaten`; wird nur erfasst, wenn der zuletzt erhobene Bestand mindestens 1'000 Zeilen hat |
-| `archiv_webseite_grenze_ausgefallen_total` | Zähler | – | Prüfung einer Grenze je Webseiten-Schlüssel ist fehlgeschlagen; die Anfrage wurde wie vorgesehen durchgelassen |
-| `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` | Zähler | – | Tokenverbrauch oder `ki_verbrauch` des öffentlichen Chats konnte nicht geschrieben werden; die Antwort wurde trotzdem ausgegeben |
+| Name | Art | Tags | Einheit | Bedeutung |
+| --- | --- | --- | --- | --- |
+| `archiv_auftraege` | Gauge | `mandant`, `status` (`OFFEN`, `LAEUFT`, `FEHLER`) | Anzahl | Offene, laufende und fehlgeschlagene Aufträge; ein dauerhaft hoher Wert für `FEHLER` oder `OFFEN` heisst, dass die Schlange nicht abgearbeitet wird |
+| `archiv_dokumente` | Gauge | `mandant`, `status` (`NEU`, `VERARBEITUNG`, `EINGANGSKORB`, `ARCHIVIERUNG`, `ARCHIVIERUNG_FEHLER`, `FEHLER`) | Anzahl | Dokumente je Status ohne die Endzustände `ARCHIVIERT` und `VERWORFEN`; `FEHLER` und `ARCHIVIERUNG_FEHLER` sind die Fehler, die der Dokument-Alarm nach der Grenze meldet |
+| `archiv_eingangskorb` | Gauge | `mandant` | Anzahl | Dokumente im Eingangskorb, also Status `EINGANGSKORB`, `FEHLER` und `ARCHIVIERUNG_FEHLER` zusammen |
+| `archiv_jvm_speicher_prozent` | Gauge | `pool` (`Metaspace`, `Compressed Class Space`, `Heap`) | Prozent | Auslastung des Bereichs in Prozent des Maximums, gemessen im Takt der Speicherprüfung; ohne Maximum keine Reihe. Grundlage des Speicher-Alarms, siehe [speicherbudget.md](speicherbudget.md) |
+| `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Wie oft ein KI-Vorschlag für das Feld unverändert bestätigt bzw. korrigiert wurde; die Reihen aller Felder entstehen beim ersten Zählen eines Mandanten mit 0 |
+| `archiv_ki_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | korrigiert geteilt durch bestätigt seit dem Start des Prozesses (0 ohne Bestätigung); die Quote über einen längeren Zeitraum rechnet das Monitoring aus den Zählern (`increase(…[90d])`) |
+| `archiv_ki_beispiele` | Gauge | `mandant` | Anzahl | Zeilen in `ki_beispiel` je aktivem Mandanten, erhoben im Takt von `archiv.kennzahlen.intervall`; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
+| `archiv_oeffentliche_fragen_ohne_beleg` | Gauge | `mandant` | Anzahl | Gespeicherte Zeilen in `oeffentliche_frage` mit leerem Quellenarray (`quellen = []`) je aktivem Mandanten; umfasst Archiv- und Wissenschat, liest keine Inhalte und folgt der Aufbewahrung; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
+| `archiv_ki_beispiel_kandidaten_seconds_count` | Timer | `mandant` | Anzahl | Anzahl gemessener Aufrufe von `JdbcKiBeispiel.kandidaten`; Messung nur, wenn der zuletzt erhobene Bestand mindestens 1'000 Zeilen hat |
+| `archiv_ki_beispiel_kandidaten_seconds_sum`, `archiv_ki_beispiel_kandidaten_seconds_max` | Timer | `mandant` | Sekunden | Summe und Maximum der gemessenen Dauer für dieselben Aufrufe. Das Maximum gilt für das Micrometer-Zeitfenster, nicht seit Prozessstart |
+| `archiv_webseite_grenze_abgelehnt_total` | Zähler | `grund` (`ANFRAGEN`, `SUCHE`, `UPLOADS`) | Anzahl | Wegen einer Webseiten-Grenze abgelehnte Anfragen; je Grund von Beginn an mit 0 angelegt |
+| `archiv_webseite_grenze_ausgefallen_total` | Zähler | – | Anzahl | Prüfung einer Grenze je Webseiten-Schlüssel ist fehlgeschlagen; die Anfrage wurde wie vorgesehen durchgelassen |
+| `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` | Zähler | – | Anzahl | Tokenverbrauch oder `ki_verbrauch` des öffentlichen Chats konnte nicht geschrieben werden; die Antwort wurde trotzdem ausgegeben |
 
 Die Kennzahlen des Speichers sind je JVM (API und Worker getrennt), die Zähler der KI-Felder gehören dem Prozess, der
 den Vorschlag bestätigt.
+
+Der statische Abgleich `python3 tools/pruefe_kennzahlen_doku.py` prüft die Tabelle und Verweise in diesen drei
+Betriebsdokumenten gegen die erkannten Java-Registrierungen. Gauge-Einheiten ohne Micrometer-`baseUnit` werden im
+Prüfskript fachlich nachgeführt; sie sind nicht allein aus der Registrierung ableitbar. Neue Registrierungsformen und
+Labelwerte müssen bei Änderungen zusätzlich im Code geprüft werden. Der Abgleich ersetzt keinen Abruf im Betrieb.
 
 ### Alarmvorschlag: Fehler der Webseiten-Grenzen
 
