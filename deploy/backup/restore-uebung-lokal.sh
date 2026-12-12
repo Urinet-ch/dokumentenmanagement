@@ -162,7 +162,7 @@ fi
 
 baue_maven() {
   local start=$SECONDS
-  if (cd "$backend" && mvn -ntp -Dquarkus.http.test-port=18930 \
+  if (cd "$backend" && mvn -ntp -Dquarkus.http.test-port=0 \
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi" -DskipTests package) >"$temp/package.log" 2>&1; then
     bericht OK "Quarkus-Artefakt bauen" "$((SECONDS - start))"
   else
@@ -272,7 +272,7 @@ test_maven() {
   local args=(
     -ntp
     -Dtest=SicherungPaketRoundtripTest
-    -Dquarkus.http.test-port=18930
+    -Dquarkus.http.test-port=0
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi"
     -Darchiv.restore.e2e=true
     "-Darchiv.restore.phase=$phase"
