@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,6 +18,7 @@ import {
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import {
   Observable,
   Subject,
@@ -49,6 +51,7 @@ import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { EingangskorbEntwurfSpeicher } from './entwurf-speicher';
 import { DublettenVergleich } from './dubletten-vergleich';
 import { Scanqualitaet } from './scanqualitaet';
+import { DokumentGrossansicht } from './dokument-grossansicht';
 import {
   ZusatzFeld,
   anzeigeText,
@@ -137,6 +140,7 @@ const IM_FORMULAR: Record<string, string> = {
   selector: 'app-eingangskorb-karte',
   imports: [
     MatButtonModule,
+    MatDialogModule,
     RouterLink,
     TitelAnzeige,
     Listenfeld,
@@ -160,6 +164,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
 
   readonly dokument = input.required<Dokument>();
   readonly arten = input<ReadonlyMap<string, Dokumentart>>(new Map());
@@ -199,6 +204,14 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly grund = signal('');
   protected readonly vorschauUrl = signal<string | null>(null);
   protected readonly treffer = signal<readonly Kontakt[] | null>(null);
+  protected readonly darfPartnerAnlegen = computed(() => this.anmeldung.darf('A12'));
+  protected readonly partnerNeuOffen = signal(false);
+  protected readonly partnerNeuName = signal('');
+  protected readonly partnerNeuTyp = signal<'' | 'PERSON' | 'ORGANISATION'>('');
+  protected readonly partnerNeuTreffer = signal<readonly Kontakt[] | null>(null);
+  protected readonly partnerNeuGeprueft = signal('');
+  protected readonly partnerNeuLaeuft = signal(false);
+  protected readonly partnerNeuFehler = signal('');
   private zusatz: Zusatz = {};
   /** Hat der Benutzer die Vertraulichkeit im Formular selbst gewählt? Sonst folgt sie der Art (Req 2.22). */
   private vertraulichkeitGewaehlt = false;
@@ -215,6 +228,18 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     anzeigeTitel(this.dokument().titel, this.entwurf().titel, this.dokument().dateiname),
   );
   protected readonly titel = computed(() => this.anzeige().text);
+  protected grossansichtOeffnen(): void {
+    const dokument = this.dokument();
+    this.dialog.open(DokumentGrossansicht, {
+      data: { id: dokument.id, titel: this.titel(), seiten: dokument.seiten ?? 0 },
+      width: '100vw',
+      height: '100dvh',
+      maxWidth: '1100px',
+      maxHeight: '1000px',
+      ariaLabel: this.texte.grossansicht.dialogTitel(this.titel()),
+      ariaModal: true,
+    });
+  }
   protected readonly steuerVorschlaege = computed(() => steuerVorschlaegeAus(this.dokument().vorschlag));
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');
@@ -716,11 +741,109 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   protected partnerWaehlen(kontakt: Kontakt): void {
+    this.partnerNeuOffen.set(false);
     const name = [kontakt.vorname, kontakt.name].filter(Boolean).join(' ');
     this.entwurf.update((e) => ({ ...e, partnerId: kontakt.id ?? '', partnerName: name }));
     this.suche.next('');
     this.treffer.set(null);
     this.fokus('[data-test="partner-gewaehlt"]');
+  }
+
+  protected partnerNeuOeffnen(): void {
+    this.suche.next('');
+    this.treffer.set(null);
+    this.partnerNeuName.set(this.erkannterPartner() ?? '');
+    this.partnerNeuTyp.set('');
+    this.partnerNeuTreffer.set(null);
+    this.partnerNeuGeprueft.set('');
+    this.partnerNeuFehler.set('');
+    this.partnerNeuOffen.set(true);
+    this.fokus('[data-test="partner-neu-name"]');
+  }
+
+  protected partnerNeuNameSetzen(name: string): void {
+    this.partnerNeuName.set(name);
+    this.partnerNeuTreffer.set(null);
+    this.partnerNeuGeprueft.set('');
+    this.partnerNeuFehler.set('');
+  }
+
+  protected partnerNeuTypSetzen(typ: string): void {
+    this.partnerNeuTyp.set(typ === 'PERSON' || typ === 'ORGANISATION' ? typ : '');
+  }
+
+  protected partnerNeuPruefen(): void {
+    const name = this.partnerNeuName().trim();
+    if (!name || name.length > 200 || !this.partnerNeuTyp()) {
+      this.partnerNeuFehler.set(this.texte.partnerNeuPflicht);
+      return;
+    }
+    this.partnerNeuFehler.set('');
+    this.partnerNeuLaeuft.set(true);
+    this.kontakte.apiV1KontakteGet(name).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (kontakte) => {
+        this.partnerNeuTreffer.set(kontakte);
+        this.partnerNeuGeprueft.set(name);
+        this.partnerNeuLaeuft.set(false);
+        this.fokus(kontakte.length ? '[data-test="partner-neu-treffer"] button' : '[data-test="partner-neu-speichern"]');
+      },
+      error: (fehler: unknown) => {
+        this.partnerNeuLaeuft.set(false);
+        this.partnerNeuFehler.set(this.partnerNeuFehlerText(fehler));
+      },
+    });
+  }
+
+  protected partnerNeuSpeichern(): void {
+    const name = this.partnerNeuName().trim();
+    const typ = this.partnerNeuTyp();
+    if (this.partnerNeuLaeuft() || !typ || !name || name !== this.partnerNeuGeprueft()) return;
+    this.partnerNeuLaeuft.set(true);
+    this.partnerNeuFehler.set('');
+    this.kontakte.apiV1KontaktePost({ name, typ }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (kontakt) => {
+        this.partnerNeuLaeuft.set(false);
+        if (!kontakt.id) {
+          this.partnerNeuGeprueft.set('');
+          this.partnerNeuFehler.set(this.texte.partnerNeuAntwortFehler);
+          return;
+        }
+        this.partnerNeuOffen.set(false);
+        this.partnerWaehlen(kontakt);
+      },
+      error: (fehler: unknown) => {
+        this.partnerNeuLaeuft.set(false);
+        this.partnerNeuGeprueft.set('');
+        if (fehler instanceof HttpErrorResponse && fehler.status === 0) {
+          this.partnerNeuFehler.set(this.texte.partnerNeuVerbindung);
+        } else if (fehler instanceof HttpErrorResponse && fehler.status === 409) {
+          this.partnerNeuFehler.set(this.texte.partnerNeuKonflikt);
+        } else if (fehler instanceof HttpErrorResponse && (fehler.status === 401 || fehler.status === 403)) {
+          this.partnerNeuFehler.set(httpFehlerText(fehler.status));
+        } else {
+          this.partnerNeuFehler.set(this.texte.partnerNeuSpeicherFehler);
+        }
+      },
+    });
+  }
+
+  protected partnerNeuAuswaehlen(kontakt: Kontakt): void {
+    this.partnerNeuOffen.set(false);
+    this.partnerWaehlen(kontakt);
+  }
+
+  protected partnerNeuAbbrechen(): void {
+    this.partnerNeuOffen.set(false);
+    this.fokus('[data-test="partner-neu-oeffnen"]');
+  }
+
+  private partnerNeuFehlerText(fehler: unknown): string {
+    if (fehler instanceof HttpErrorResponse && fehler.status === 409) {
+      return this.texte.partnerNeuKonflikt;
+    }
+    return fehler instanceof HttpErrorResponse
+      ? httpFehlerText(fehler.status)
+      : this.texte.partnerNeuAntwortFehler;
   }
 
   protected partnerEntfernen(): void {
@@ -745,6 +868,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
 
   protected schliessen(): void {
     if (this.modus() === 'formular') {
+      this.partnerNeuOffen.set(false);
       this.entwurf.set(entwurfAus(this.dokument()));
       this.zusatzEingaben.set(this.zusatzStart());
       this.klassifikationEingaben.set(this.dokument().klassifikationen ?? {});
@@ -775,6 +899,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   protected bestaetigen(zusatz: Zusatz = {}): void {
+    if (this.partnerNeuOffen()) return;
     if (this.steuerAuswahl().size !== this.steuerPruefbar()
       .filter((m) => m.id && this.steuerAuswahl().has(m.id)).length) {
       this.imFormular(this.texte.steuerLadenFehler, []);

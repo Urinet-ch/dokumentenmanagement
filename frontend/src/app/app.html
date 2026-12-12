@@ -182,6 +182,40 @@
         </button>
       }
     </header>
+    @if (uploadFortschritt.speicherFehler()) {
+      <p class="hinweis gefahr" role="alert">{{ texte.upload.fortschrittSpeicherFehler }}</p>
+    }
+    @if (uploadFortschritt.eintraege().length > 0) {
+      <section class="karte upload-fortschritt" aria-labelledby="upload-fortschritt-titel">
+        <h2 id="upload-fortschritt-titel">{{ texte.upload.fortschrittTitel }}</h2>
+        <ol>
+          @for (eintrag of uploadFortschritt.eintraege(); track eintrag.schluessel) {
+            <li>
+              <span class="upload-datei">{{ eintrag.datei }}</span>
+              <span class="upload-status" role="status" aria-live="polite">{{ uploadStatus(eintrag) }}</span>
+              @if (eintrag.fehler) {
+                <span class="upload-fehler">{{ eintrag.fehler }}</span>
+              }
+              @if (eintrag.abfrageFehler) {
+                <button type="button" class="knopf" (click)="uploadFortschritt.erneutAbfragen(eintrag.id)">
+                  {{ texte.upload.fortschrittErneutAbfragen }}
+                </button>
+              }
+              @if (!uploadFortschritt.aktiv(eintrag)) {
+                <button
+                  type="button"
+                  class="knopf"
+                  [attr.aria-label]="texte.upload.fortschrittEntfernen(eintrag.datei)"
+                  (click)="uploadFortschritt.entfernen(eintrag.schluessel)"
+                >
+                  {{ texte.upload.fortschrittSchliessen }}
+                </button>
+              }
+            </li>
+          }
+        </ol>
+      </section>
+    }
     @if (abmeldung.frage(); as frage) {
       <section class="karte" aria-labelledby="abmelde-frage-titel" data-test="abmelde-frage">
         <h2 id="abmelde-frage-titel">{{ texte.konto.abmelden.titel }}</h2>
@@ -211,6 +245,11 @@
       </div>
     }
     <main #inhalt id="inhalt" tabindex="-1">
+      @if (anmeldung.angemeldet() && !aufErfassen()) {
+        @defer (on immediate) {
+          <app-unzugeordnet-frage />
+        }
+      }
       <router-outlet />
     </main>
     <footer class="stand" [attr.aria-label]="texte.stand.beschriftung" data-test="stand">

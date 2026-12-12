@@ -9,15 +9,14 @@ Die Werkzeuge starten, stoppen oder verändern keine Archiv-Dienste.
 ## Budget und Abbruch
 
 Für die Messung nach Aufgabe 31.3 gilt das Budget aus Req 16.30: Summe der
-`mem_limit` höchstens 2144 MiB und der `cpus` höchstens 1.6, einschliesslich
-`sftp` (96 MiB und 0.1 CPU zusätzlich zu 2048 MiB und 1.5 CPU). Die ältere
-Messung aus Aufgabe 1.10 und die unten genannten Skripte behandeln nur `api`,
-`kc` und `db`; sie prüfen weder `sftp` noch das neue Gesamtbudget. Insbesondere
-ist ihr ausgegebenes «Abbruchkriterium» kein Abnahmenachweis für Aufgabe 31.3.
-Für diese Aufgabe müssen Limits und Spitzenverbrauch aller vier Dienste
-betrachtet und die Limits manuell gegen 2144 MiB / 1.6 CPU summiert werden.
-Fehlt `sftp` oder gibt es für einen Dienst nicht genau einen Container, ist
-die Prüfung unvollständig; nicht als Nachweis verwenden.
+`mem_limit` höchstens 2400 MiB und der `cpus` höchstens 1.7, einschliesslich
+`sftp` und Werkzeug-Dienst (Entscheid Fabian 11.12.2026; zuvor 1.6 CPU nach E11 vom 28.11.2026); der API-Dienst
+erhält 1024 MiB. Die ältere Messung aus Aufgabe 1.10 und die unten genannten Skripte behandeln nur `api`,
+`kc` und `db`; sie prüfen weder `sftp`, `werkzeuge` noch das neue Gesamtbudget. Ihr ausgegebenes
+«Abbruchkriterium» ist kein Abnahmenachweis für Aufgabe 31.3. Für diese Aufgabe müssen Limits und
+Spitzenverbrauch aller Archiv-Dienste betrachtet und die gleichzeitigen Phasen gegen 2400 MiB / 1.7 CPU geprüft
+werden. Der kurzlebige Migrationsdienst und sein geordneter Start sind einzubeziehen; fehlt ein Dienst oder gibt
+es für einen Dienst nicht genau einen Container, ist die Prüfung unvollständig und kein Nachweis.
 
 Bei Überschreitung oder einem speicherbedingten Abbruch auf dem Host die Last
 nicht fortsetzen. Health und Speicherabbrüche anderer Apps während und nach
@@ -141,7 +140,8 @@ nach tatsächlicher Prüfung durch die zutreffenden Angaben zu ersetzen.
 
 Nach Prüfung auf OOM und Health die passenden Werte ausdrücklich einsetzen.
 Die folgende Skriptauswertung zeigt die drei erfassten Dienste; das Ergebnis
-ist wegen der alten Grenzwerte und des fehlenden `sftp` kein Abnahmenachweis
+ist wegen der alten Grenzwerte und der fehlenden `sftp`- und
+`werkzeuge`-Messung kein Abnahmenachweis
 für Aufgabe 31.3. Deren Gesamtbudget separat wie oben prüfen:
 
 ```sh

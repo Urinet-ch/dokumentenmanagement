@@ -165,15 +165,14 @@ def yaml_override(temp, project, db_image, migration_image, api_image, *, migrat
         "  web-archiv: !reset {}",
         "volumes:",
     ]
+    index = lines.index("  web-archiv: !reset {}")
+    lines[index:index] = ["  werkzeuge:", f"    name: {project}-werkzeuge", "    internal: true"]
     if werkzeuge_image:
         index = lines.index("networks:")
         lines[index:index] = ["  werkzeuge:", f"    image: {werkzeuge_image}"]
-        index = lines.index("  web-archiv: !reset {}")
-        lines[index:index] = ["  werkzeuge:", f"    name: {project}-werkzeuge", "    internal: true"]
     for name in ("daten", "arbeit", "eingang"):
         lines.extend((f"  {name}:", f"    name: {project}-{name}"))
-    if werkzeuge_image:
-        lines.extend(("  ocr_arbeit:", f"    name: {project}-ocr-arbeit"))
+    lines.extend(("  ocr_arbeit:", f"    name: {project}-ocr-arbeit"))
     lines.append("secrets:")
     for name in SECRET_NAMES:
         lines.extend((f"  {name}:", f"    file: {json.dumps(str(secrets_dir / name))}"))
@@ -591,6 +590,26 @@ def api_bereit(project, override, compose_file):
     raise ProbeFehler(f"Die API hat den Readiness-Endpunkt nicht als bereit gemeldet ({letzte_antwort}).")
 
 
+def sicherungskommando_pruefen(project, override, compose_file):
+    """Wie deploy/backup/taeglich.sh: Kommando im Wegwerf-Container des API-Dienstes, ohne Eigentümer-Secret."""
+    result = subprocess.run(
+        compose_command(project, override, "run", "--rm", "--no-deps", "--no-TTY", "api", "sh", "-c",
+                        'exec java ${JAVA_OPTS_APPEND:-} -jar /deployments/quarkus-run.jar "$@"', "archiv",
+                        "sicherung", "festhalten", "--art", "db", "--sha256", "0" * 64, compose_file=compose_file),
+        env=probe_env(),
+        text=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=180,
+        check=False,
+    )
+    if result.returncode != 0:
+        print(result.stdout[-3000:], file=sys.stderr)
+        raise ProbeFehler(f"«sicherung festhalten» ist im API-Dienst fehlgeschlagen (Exit {result.returncode}).")
+    print("Sicherungskommando läuft im API-Dienst.")
+
+
 def logs_ausgeben(project, override, migration_log, compose_file):
     if migration_log.is_file() and migration_log.stat().st_size:
         print("Log des Migrationslaufs:", file=sys.stderr)
@@ -633,6 +652,8 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
         starte_und_warte(project, override, "werkzeuge", compose_file)
         starte_und_warte(project, override, "api", compose_file)
         api_bereit(project, override, compose_file)
+        if upgrade:
+            sicherungskommando_pruefen(project, override, compose_file)
     except (ProbeFehler, subprocess.TimeoutExpired) as exc:
         print(f"Fehler im Fall «{name}»: {exc}", file=sys.stderr)
         logs_ausgeben(project, override, migration_log, compose_file)

@@ -1,6 +1,7 @@
 # Entwurf: Nachweise zur Restore-Probe
 
-Stand: 11.12.2026. Dieser Entwurf sammelt den derzeit sichtbaren Workflow-Stand
+Stand: 11.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
+benötigt. Dieser Entwurf sammelt den derzeit sichtbaren Workflow-Stand
 für die Aufgaben 31.4 und 31.11–31.15. Er ist kein Betriebsnachweis,
 setzt keine Haken in `tasks.md` und ersetzt keine Prüfung durch Fabian auf dem
 System. Die Workflow-Abfragen erfolgten lesend im Repository
@@ -18,28 +19,31 @@ Bedienweg erst die im Infra- beziehungsweise maintenance-Repo freigegebene
 Anleitung und deren Stand klären; nicht ersatzweise direkt Docker, restic oder
 das Gate auf dem Produktivsystem aufrufen.
 
-Für jeden Schritt gelten **Befehl**, **Erwartung** und **Abbruch**. Ein mit
-«offen» bezeichneter Befehl ist noch nicht ausführbar und der zugehörige
-Nachweis bleibt offen. Lokale Tests laufen im eigenen Worktree; sie belegen
-keinen Systemzustand. Beim erwarteten negativen Test ist ein Fehler nur dann
-ein Erfolg, wenn auch die angegebenen Seiteneffekte geprüft sind.
+Für jeden Schritt gelten **Ort**, **Befehl**, **Erwartung** und **Abbruch**.
+Die Reihenfolge ist: lokale Vorprüfung, 31.11, 31.15, 31.12/31.13, 31.14,
+danach 31.4. Fehlende Systemwege stehen am Schluss; ein bestandener Teiltest
+ersetzt sie nicht. Die lokalen Quellstände `maintenance` `0fd1376` und
+`infomaniak-vps` `455c65e` sind nicht als aktueller oder ausgerollter Stand
+bestätigt. Vor der Durchführung den freigegebenen Stand prüfen.
+Beim erwarteten negativen Test ist ein Fehler nur dann ein Erfolg, wenn auch
+die angegebenen Seiteneffekte geprüft sind.
 
 ### Lokale Vorprüfung (31.12 und 31.13)
 
-1. **Befehl** im Repository: `bash deploy/backup/test/taeglich-test.sh`.
+1. **Ort: Mac, eigener App-Worktree. Befehl:** `bash deploy/backup/test/taeglich-test.sh`.
    **Erwartung:** Exit 0 und `Shell-Tests erfolgreich.` Der Test prüft unter
    anderem Lauf-Manifest, Bucket-Kette und atomare Veröffentlichung mit
    Attrappen; das echte `age` wird nur geprüft, wenn `age` und `age-keygen`
    vorhanden sind. **Abbruch:** Exit ungleich 0 oder fehlende Schlussmeldung.
    Der Test belegt weder die Zweitkopie noch den Hash-Spiegel der VPS.
-2. **Befehl** im Repository:
-   `mvn -B -ntp -f backend/pom.xml test -Dtest=DeployHaertungTest,DeployStufeTest,RestoreProbeKommandoTest -Dquarkus.quinoa=false`.
+2. **Ort: Mac, eigener App-Worktree. Befehl:**
+   `mvn -B -ntp -f backend/pom.xml test -Dtest=DeployHaertungTest,DeployStufeTest,RestoreProbeKommandoTest -Dquarkus.quinoa=false -Dquarkus.http.test-port=18601`.
    **Erwartung:** `BUILD SUCCESS`, keine fehlgeschlagenen Tests. Diese Tests
    prüfen unter anderem Probe-Compose, Abhängigkeiten, Isolation und
    Restore-Fehlerpfade. **Abbruch:** Fehler, übersprungene oder nicht gefundene
    relevante Tests. Der tatsächliche Deploy und der Systemlauf bleiben separat
    nachzuweisen.
-3. **Befehl** im Repository:
+3. **Ort: Mac, eigener App-Worktree. Befehl:**
    `docker compose -f deploy/probe/compose.yml config --services`.
    **Erwartung:** `db`, `restore-db`, `realm-import`, `kc`, `api`,
    `restore-auth`, `restore`; kein Probe-`worker`. **Abbruch:** Compose-Fehler
@@ -58,8 +62,8 @@ separaten Dienst; die Produktions-`api` hängt von dessen Healthcheck ab.
 Die Probe-Compose enthält ihn nicht. Vor einem Wartungsfenster muss Fabian
 das gleichzeitig laufende Produktions- und Probe-Budget inklusive
 `werkzeuge`, der übrigen Dienste und der anderen Anwendungen prüfen und
-messen. **Befehl:** der freigegebene Mess- und Bedienweg im Infra-Repo ist
-hier offen. **Erwartung:** Budget und Wiederanlauf aller benötigten Dienste
+messen. Der vollständige Mess- und Bedienweg fehlt noch, siehe unten.
+**Erwartung:** Budget und Wiederanlauf aller benötigten Dienste
 nachweislich eingehalten. **Abbruch:** fehlender Nachweis, Ressourcenmangel
 oder nicht gesunder Dienst; insbesondere keinen Stopp von `werkzeuge` aus
 dem blossen Anhalten der `api` ableiten.
@@ -78,7 +82,7 @@ weder alle manuellen Abnahmekriterien noch die negativen Fehlerfälle.
 
 ## Nachweisstand und offene Systemprüfungen
 
-### 31.4 – Sicherung mit Zweitkopie und Restore-Probe
+### 31.4 – Sicherung mit Zweitkopie und Restore-Probe (nach 31.11–31.15)
 
 **Vorhanden:** Die beiden grünen Workflow-Läufe oben weisen eine erfolgreiche
 Restore-Probe mit zehn Artefakten aus.
@@ -91,30 +95,28 @@ Speicherverbrauch und Länge des Wartungsfensters für den ersten Lauf messen
 und nach Aufgabe 31.4 protokollieren. Keine echten Belege oder Zugangsdaten in
 den Nachweis übernehmen.
 
-1. **Befehl:** offen – freigegebener Testweg im maintenance-/Infra-Repo für
-   `backup`, `check` und `restore` mit dem täglichen Schlüssel und isolierten
-   synthetischen Testdaten. **Erwartung:** alle drei erfolgreich, Restore aus
-   der Zweitkopie vollständig. **Abbruch:** fehlendes Artefakt, Prüffehler,
-   Fehlercode oder nicht belegte Herkunft des Restores aus der Zweitkopie.
-2. **Befehl:** offen – freigegebener Negativtest für `forget` mit demselben
-   täglichen Schlüssel und ausschliesslich isoliertem Testbestand. **Erwartung:**
-   nicht null und nachgewiesene Ablehnung wegen Append-only; vorher und nachher
-   derselbe Testbestand. **Abbruch:** `forget` gelingt, Ursache der Ablehnung
-   unklar oder Bestand verändert. Niemals den zweiten Schlüssel oder `prune`
-   für diesen Test verwenden.
-3. **Befehl:** offen – freigegebener Start des vollständigen
-   maintenance-Workflows mit synthetischem Sicherungslauf und eigenem Test-Tag;
-   nicht unmittelbar `compose run` starten. **Erwartung:** vollständige
-   Sammlung, grüner Restore inklusive Anmeldung, Bucket und Prüflauf sowie
-   Wissenszählvergleich je Mandant. **Abbruch:** fehlender Zählvergleich,
-   Abweichung, fehlende Phase oder nicht grüner Lauf. Status allein beweist
-   die einzelnen Phasen nicht.
-4. **Befehl:** offen – freigegebene Messung von Übertragungszeit, Probezeit,
-   Spitzenverbrauch und Wartungsfenster inklusive Wiederanlauf. **Erwartung:**
-   Messwerte und Zeitfenster im Wechselprotokoll, Budget eingehalten; daraus
-   Sammelfrist und Workflow-Zeitgrenze nach den freigegebenen Bedienwegen
-   nachführen. **Abbruch:** Messung unvollständig, Budget überschritten oder
-   benötigter Dienst nach dem Lauf nicht gesund.
+1. **Ort: Mac, freigegebener maintenance-Checkout.** Lokaler Transporttest
+   mit installiertem `restic` und `rclone`:
+
+   ```sh
+   cd "$HOME/git/maintenance"
+   ARCHIV_ECHTER_RESTIC_TEST=1 python3 -B -m unittest discover -s tests -p test_archiv_sicherung.py -v
+   ```
+
+   **Erwartung:** `OK`, insbesondere
+   `test_append_only_backup_check_restore_und_forget` ohne Skip. Der Test
+   verwendet synthetische Daten und einen lokalen stdio-Server, keine
+   Serververbindung. `backup`, `check` und Restore gelingen; der append-only
+   Server verweigert `forget` mit 403 und der Snapshot bleibt erhalten. Der
+   Test prüft anschliessend die Gegenprobe ohne Append-only ausschliesslich im
+   lokalen Wegwerf-Repository. **Abbruch:** fehlende Werkzeuge, Skip, Fehler,
+   fehlende 403-Ablehnung oder veränderter Snapshot. Restic 0.18 kann trotz
+   verweigerter Löschung Exit 0 liefern; ein Exit-Code allein genügt nicht.
+   Dies belegt weder den täglichen Schlüssel noch das echte Zweitkopieziel.
+2. Der Test mit dem tatsächlichen täglichen Schlüssel, die Messung und der
+   sichere Gesamtlauf mit eigenem Test-Tag benötigen die unten genannten
+   fehlenden Systemwege. Kein `forget` gegen den echten Bestand und kein
+   `prune` als Ersatz.
 
 ### 31.11 – Gate für mehrere Artefakte und `probe starten`
 
@@ -129,27 +131,26 @@ enden. Auch doppelten Hash und Ablauf der Sammelfrist prüfen. Nach jedem
 Abbruch muss `api` wieder laufen und es darf kein Klartext der Sammlung
 zurückbleiben. Nur Lauf-IDs, Ergebnis und Zähler festhalten.
 
-1. **Befehl:** offen – im Infra-Repo freigegebene Gate-Tests mit Attrappen für
-   `docker`, `sudo` und `age` ausführen. **Erwartung:** unbekannter,
+1. **Ort: Mac, freigegebener Infra-Checkout. Befehl:**
+
+   ```sh
+   cd "$HOME/git/infomaniak-vps"
+   bash tests/probe-gate-test.sh
+   ```
+
+   Der Test startet einen isolierten Docker-Container und installiert darin
+   Testabhängigkeiten; `--innen` niemals auf dem Host ausführen. Docker,
+   Image-Zugriff und Paketnetz im Container sind nötig.
+   **Erwartung:** unbekannter,
    abweichender und doppelter Hash, fehlendes und überzähliges Artefakt,
-   abgelaufene Sammelfrist und überschrittene Grenzen werden abgewiesen;
+   abgelaufene Sammelfrist und unzureichender freier Platz werden abgewiesen;
    doppelter Hash und unvollständiges `probe starten` ergeben Exit 2.
    `api` wird bei unvollständiger Sammlung nie angehalten. **Abbruch:** ein
-   Fall fehlt oder zeigt einen anderen Effekt.
-2. **Befehl:** offen – dieselben Tests für fehlgeschlagenes `restore` und
-   Signalabbruch sowie den freigegebenen isolierten Systemtest ausführen.
-   **Erwartung:** nach jedem Ende läuft `api` wieder und kein Klartext der
-   Sammlung bleibt zurück. Bei abgelaufener Sammlung wird kein neues
-   Status-JSON eines Probe-Laufs erzeugt. **Abbruch:** Wiederanlauf oder
-   Bereinigung nicht belegt; den Fehler nach Infra-Anleitung behandeln.
-3. **Befehl:** offen – im isolierten Systemtest `probe archiv <sha256>` je
-   synthetischem Chiffrat und erst nach vollständiger Sammlung
-   `probe starten <lauf-id>` über den freigegebenen Forced-Command-Weg.
-   **Erwartung:** beim Sammeln läuft `api` weiter und `restore` startet nicht;
-   erst beim vollständigen Start folgt der synchrone Restore, danach
-   Wiederanlauf und Bereinigung. **Abbruch:** vorzeitiger Stopp oder Start,
-   fehlender Status oder unerwarteter Exit. Die Platzhalter nicht mit
-   Hashwerten oder Verbindungsdaten im Protokoll festhalten.
+   Fall fehlt oder zeigt einen anderen Effekt. Derselbe Test prüft Restore-Fehler
+   und Signal mit API-Wiederanlauf und Klartextbereinigung sowie den Ablauf
+   ohne neuen Status. Er ersetzt keinen isolierten Forced-Command-Systemtest.
+   **Abweichung:** Der gelesene Infra-Stand prüft freien Platz statt fester
+   Grössenobergrenzen nach 31.11; vor Freigabe klären.
 
 ### 31.12 und 31.13 – Lauf-Manifest und Probe-Compose
 
@@ -157,11 +158,54 @@ zurückbleiben. Nur Lauf-IDs, Ergebnis und Zähler festhalten.
    erfolgreich; das Lauf-Manifest erfasst pro Mandant die vollständige Kette
    ab Vollexport, `FERTIG` und Manifest werden gemeinsam veröffentlicht.
    **Abbruch:** ein Test schlägt fehl. Dies ersetzt nicht den Systemnachweis.
-2. **Befehl:** offen – freigegebener Vergleich der bereitgestellten
-   Compose-Fassung und des veröffentlichten Sicherungslaufs im Infra-Repo.
-   **Erwartung:** passender freigegebener Stand, vollständiges Manifest und
-   zugehöriger Marker; verwendete Fassung und Ergebnis ohne Inhalte
-   protokollieren. **Abbruch:** Stand oder Vollständigkeit nicht belegbar.
+2. **Ort: Mac, eigener App-Checkout und freigegebener Infra-Checkout.**
+   `APP_CHECKOUT` und `INFRA_CHECKOUT` bezeichnen diese Checkouts; vor dem
+   Vergleich den aktuellen, freigegebenen `origin/main`-Stand im App-Checkout
+   sicherstellen. **Befehl:**
+
+   ```sh
+   (
+     set -eu
+     app_compose=$(mktemp)
+     trap 'rm -f -- "$app_compose"' EXIT
+     git -C "$APP_CHECKOUT" show origin/main:deploy/probe/compose.yml > "$app_compose"
+     cd "$INFRA_CHECKOUT"
+     bash tests/probe-compose-test.sh
+     bin/probe-compose-check probe/compose.yml "$app_compose"
+   )
+   ```
+
+   **Erwartung:** Test und Vergleich mit dem freigegebenen App-Stand enden
+   mit Exit 0. **Abbruch:** Drift, Fehler oder nicht bestätigter Stand.
+   Beim früheren Quellenvergleich am 11.12. unterschieden sich CPU-Grenzen
+   mehrerer Probe-Dienste und eine Kommentarzeile. Die Infra-Kopie und ihre
+   Prüfsumme wurden mit `infomaniak-vps` #46 nachgeführt und ausgerollt;
+   die Prüfsumme auf dem Server wurde bestätigt. Ein späterer Vergleich
+   bleibt bei jeder Änderung erforderlich.
+3. **Ort: VPS-Terminal, lesend, durch Fabian. Befehl:**
+
+   ```sh
+   sudo /usr/local/sbin/probe-compose-check /srv/apps/archiv-probe/compose.yml
+   ```
+
+   **Erwartung:** Exit 0; die bereitgestellte Datei entspricht der im
+   installierten Checker verankerten Prüfsumme. Das gilt auch, wenn dieser
+   Checker hinter App-`main` liegt; Exit 0 allein belegt daher keinen
+   aktuellen App-Stand. **Abbruch:** Fehler oder nicht belegter
+   freigegebener Checker-Stand. Dies prüft weder Deploy-Commit noch das
+   veröffentlichte Manifest mit Marker.
+4. **Ort: VPS-Terminal, lesend, durch Fabian. Befehl:**
+
+   ```sh
+   sudo -u deploy /usr/bin/python3 -I /srv/bin/archiv-sicherung-pruefen.py --liste
+   ```
+
+   **Erwartung:** die gewünschte Lauf-ID erscheint. Der Prüfer liest Marker,
+   Manifest und Prüfsummen, prüft die Pflichtartefakte des jeweiligen Laufs
+   und deren Hashes. **Abbruch:** Fehler, leere Liste oder gewünschter Lauf
+   fehlt. Ungültige Läufe werden bei `--liste` übersprungen; die Liste belegt
+   weder deren Abwesenheit noch die vollständige ältere Kette in der
+   Zweitkopie. Nur die Lauf-ID, keine Dateinamen oder Hashes protokollieren.
 
 ### 31.14 – maintenance-Workflow der Restore-Probe
 
@@ -177,28 +221,59 @@ Lauf, eine verworfene Sammlung und einen letzten grünen Lauf älter als 35
 Tage prüfen. Die gemessene Übertragungs- und Probezeit bestimmt die
 Zeitgrenze; Ergebnis und Zähler, keine Inhalte, protokollieren.
 
-1. **Befehl** für eine bekannte Workflow-Lauf-ID:
-   `gh run view <workflow-lauf-id> -R Urinet-ch/maintenance --json status,conclusion,createdAt,updatedAt`.
-   **Erwartung:** abgeschlossener Lauf mit `conclusion` `success`; Datum und
-   Lauf-ID festhalten. **Abbruch:** laufend, fehlgeschlagen oder Lauf nicht
-   auffindbar. Die Abfrage belegt weder geplante Ausführung noch Inhalt der
-   Statusartefakte oder einzelne Restore-Phasen.
-2. **Befehl:** offen – im maintenance-Repo freigegebene Prüfung von Cron,
-   `workflow_dispatch`, Gruppe `restic`, Abbruchbehandlung und Auswahl der
-   vollständigen Kette einschliesslich älterer Zuwächse. **Erwartung:** ein
-   Aufruf `probe archiv` je Artefakt, `probe starten` nur nach erfolgreicher
-   vollständiger Übertragung. **Abbruch:** Konfiguration oder Testweg fehlt
-   oder ein Fehler führt dennoch zum Start.
-3. **Befehl:** offen – freigegebener isolierter Workflow-Test mit einem
-   ausgelassenen Artefakt. **Erwartung:** Workflow rot, kein `probe starten`,
-   `api` nie angehalten; verbliebene Sammlung verfällt und wird bereinigt.
-   **Abbruch:** Start erfolgt, API wird angehalten oder Ablauf/Bereinigung
-   ist nicht belegt.
-4. **Befehl:** offen – freigegebene Alarmtests für roten Lauf, verworfene
-   Sammlung und letzten grünen Lauf älter als 35 Tage. **Erwartung:** je
-   Fehlerfall der vorgesehene Alarm; Status und Zähler ohne Inhalte.
-   **Abbruch:** Alarm fehlt oder der Test verändert den echten Alarmzustand
-   ohne freigegebenen Rückweg.
+1. **Ort: Mac. Befehl:**
+
+   ```sh
+   gh run list -R Urinet-ch/maintenance --workflow archiv-restore-probe.yml --limit 5 --json databaseId,status,conclusion,createdAt,updatedAt
+   ```
+
+   **Erwartung:** der gesuchte Lauf ist abgeschlossen und hat `conclusion`
+   `success`; Datum und Lauf-ID festhalten. **Abbruch:** laufend,
+   fehlgeschlagen oder Lauf nicht auffindbar. Die Abfrage belegt weder
+   geplante Ausführung noch Inhalt der Statusartefakte oder einzelne Phasen.
+2. **Ort: Mac, freigegebener maintenance-Checkout. Befehl:**
+
+   ```sh
+   cd "$HOME/git/maintenance"
+   python3 -B -m unittest discover -s tests -p test_archiv_restore_probe.py -v
+   ```
+
+   **Erwartung:** `OK` ohne Skip; der vollständige synthetische Lauf überträgt
+   auch ältere Zuwächse und startet erst danach. Fehlendes Chiffrat oder
+   verworfene Sammlung brechen ohne Start ab. **Abbruch:** Fehler, Skip oder
+   Start trotz Fehler. Die Tests ersetzen keinen Workflow-Systemtest.
+3. **Ort: Mac, freigegebener maintenance-Checkout. Befehl:**
+
+   ```sh
+   cd "$HOME/git/maintenance"
+   sed -n '1,18p' .github/workflows/archiv-restore-probe.yml
+   ```
+
+   **Erwartung:** monatlicher `schedule`, `workflow_dispatch`,
+   `concurrency`-Gruppe `restic`, kein Abbruch laufender Gruppenmitglieder.
+   **Abbruch:** Eintrag fehlt oder freigegebener Stand unklar. Dies zeigt nur
+   die Repo-Konfiguration, nicht, ob der Zeitplan tatsächlich aktiv ist.
+4. **Blockiert – derzeit nicht ausführen.** Der vorhandene Dispatch kann
+   weder ein eigenes Test-Tag noch eine Lauf-ID wählen; der sichere
+   isolierte Testweg fehlt. Der heutige Workflow verwendet konfigurierte
+   Secrets und Variablen, wählt den jüngsten vollständigen Lauf und kann die
+   `api` anhalten sowie den Probe-Bucket bereinigen. **Ort: GitHub Actions.**
+   Erst nach Bereitstellung und Prüfung des isolierten Testwegs, Freigabe des
+   Wartungsfensters und bestätigter Isolation von Quelle, Zweitkopie,
+   Probe-Bucket und Zielsystem den freigegebenen Testworkflow auslösen.
+   **Erwartung:** Abschluss `success`, Statusartefakt und
+   Phasen einschliesslich Anmeldung, Bucket, Prüflauf und Zählvergleich
+   nachvollziehbar. **Abbruch:** Isolation, eigenes Test-Tag, Budget oder
+   Phase nicht nachgewiesen; keine Auslösung als Ersatz für einen Testweg.
+   Das Gate nimmt Artefakte und Start erst ab Beginn des konfigurierten
+   UTC-Abholfensters an; zusätzlich gilt die Sammelfrist ab dem ersten
+   angenommenen Artefakt.
+   Alarmtests und ausgelassenes Artefakt auf dem System: «Fehlt noch».
+
+   Ergänzend prüft der [isolierte Regeltest](../../tools/restore-alarm-test/README.md)
+   den 35-Tage-Alarm mit synthetischen Zeitreihen gegen eine übergebene
+   Monitoring-Regeldatei. Er ersetzt weder die freigegebenen Alarmtests noch
+   den Nachweis der aktivierten Regel und der Benachrichtigung.
 
 ### 31.15 – Probe-Schlüssel und Hash-Spiegel
 
@@ -215,19 +290,68 @@ Format-/Quellfehlerpfad und den Erhalt der Hashes prüfen, solange ein
 Lauf-Manifest sie referenziert. Im Wechselprotokoll nur Namen und Prüfergebnis
 festhalten, niemals Schlüssel, Hashwerte, Adressen oder Pfade.
 
-1. **Befehl:** offen – freigegebene Rechte- und Mount-Prüfung im Infra-Repo.
-   **Erwartung:** privater Probe-Schlüssel nur für root lesbar und in keinem
-   Container; öffentlicher Teil als Empfänger eingerichtet. Probe-S3-Schlüssel
-   nur bei `restore`, nicht bei den anderen Probe-Diensten. **Abbruch:**
-   Rechte, Empfänger oder Mount-Zuordnung nicht belegbar. Keine
-   Schlüsseldateien ausgeben.
-2. **Befehl:** offen – freigegebene Tests des Hash-Schreibers und des
-   root-eigenen Spiegels mit synthetischen Daten. **Erwartung:** nur der
-   begrenzte Schreibweg ändert den Spiegel; ungültiges Format und falsche
-   Quelle werden abgelehnt, Gate-Benutzer und Probe-Key können weder Hashes
-   noch Lauf-Manifeste ändern; referenzierte Hashes bleiben erhalten.
-   **Abbruch:** fehlender Testfall, unerlaubter Schreibzugriff oder Verlust
-   eines referenzierten Hashes.
+1. **Ort: Mac, freigegebener Infra-Checkout. Befehl:**
+
+   ```sh
+   cd "$HOME/git/infomaniak-vps"
+   bash tests/probe-hash-schreiber-test.sh
+   ```
+
+   **Erwartung:** Exit 0; Format- und Quellfehler werden abgelehnt, ältere
+   Hashes und Manifeste erhalten. Isolierter Docker-Container mit
+   Paketinstallation; `--innen` niemals auf dem Host ausführen.
+   **Abbruch:** Docker-, Netz- oder Testfehler. Der Test ist kein Nachweis der
+   tatsächlichen VPS-Rechte oder des Forced Commands.
+2. **Ort: VPS-Terminal, lesend, durch Fabian. Befehl:**
+
+   ```sh
+   sudo systemctl is-active archiv-probe-hash-schreiber.timer
+   sudo systemctl is-enabled archiv-probe-hash-schreiber.timer
+   sudo systemctl show archiv-probe-hash-schreiber.service -p Result -p ExecMainStatus -p ExecMainStartTimestampMonotonic
+   sudo stat -c '%U:%G %a' /srv/etc/archiv-probe-spiegel /srv/etc/archiv-probe-spiegel/hashes /srv/etc/archiv-probe-spiegel/laeufe
+   ```
+
+   **Erwartung:** Timer aktiv und aktiviert; `Result=success`,
+   `ExecMainStatus=0` und ein Startzeitstempel grösser als 0 belegen einen
+   erfolgreichen Dienstlauf. Spiegel-Verzeichnisse `root:root 755`, Register
+   `root:root 644`. Der Einmal-Dienst darf danach inaktiv sein.
+   **Abbruch:** fehlender, fehlerhafter oder nicht bestimmbarer Status oder
+   abweichende Rechte. Diese Prüfung belegt weder ACLs noch Schreibrechte des
+   Forced Commands, Schlüssel-Mounts oder den öffentlichen Empfänger.
+
+## Fehlt noch
+
+Aufwände sind grobe Schätzungen für Umsetzung und isolierte Prüfung, keine
+Freigabe oder Zusage:
+
+- **maintenance und infomaniak-vps, 1–2 Tage:** isolierter Systemtest mit
+  täglichem Schlüssel und synthetischem eigenem Bestand für `backup`, `check`,
+  Restore aus der tatsächlichen Zweitkopie und abgelehntes `forget` samt
+  unverändertem Bestand; keine Prüfung gegen bestehende produktive Snapshots.
+- **maintenance und infomaniak-vps, 1–2 Tage:** wählbarer isolierter
+  synthetischer Sicherungs- und Workflowlauf mit eigenem Test-Tag, eindeutiger
+  Zielprüfung und Nachweis aller Phasen und Wissenszähler. Der vorhandene
+  Dispatch wählt weder Tag noch Lauf-ID.
+- **infomaniak-vps, 1–2 Tage:** isolierter Forced-Command-Systemtest für
+  fehlende, überzählige und doppelte Artefakte, Frist, Fehler und Signal
+  einschliesslich API-Wiederanlauf und Bereinigung; feste Grössenobergrenzen
+  gegenüber 31.11 klären.
+- **infomaniak-vps und dokumentenmanagement, 0.5–1 Tag:** lesender Nachweis
+  des ausgerollten Compose- und Checker-Stands sowie der vollständigen älteren
+  Kette in der Zweitkopie ohne Ausgabe von Inhalten. Den lokalen Lauf prüft
+  bereits `archiv-sicherung-pruefen.py`; das ersetzt keinen Kettennachweis.
+- **infomaniak-vps, 0.5–1 Tag:** lesender Systemnachweis für Schlüsselrechte,
+  Empfänger und Container-Mounts, S3-Zuordnung, ACLs und ausschliesslichen
+  Schreibweg des Spiegels. Docker-Gruppenzugehörigkeit von `deploy` ist
+  effektiv root-äquivalent; der Forced Command ist die relevante Grenze.
+- **maintenance, infomaniak-vps und onprem-infrastructure, 1–2 Tage:**
+  isolierter Workflow-Fehlertest mit ausgelassenem Artefakt und Alarmtests
+  für roten Lauf, verworfene Sammlung und letzten grünen Lauf älter als
+  35 Tage, ohne echten Alarmzustand zu verändern.
+- **infomaniak-vps und maintenance, 0.5–1 Tag:** Mess- und Auswertungsweg
+  für Übertragung, Probe, Spitzenspeicher, Wartungsfenster, Health aller
+  benötigten Dienste und Wiederanlauf; daraus Sammelfrist und Workflow-Limit
+  nachführen. Kein Stopp von `werkzeuge` aus dem API-Stopp ableiten.
 
 ## Abschluss
 

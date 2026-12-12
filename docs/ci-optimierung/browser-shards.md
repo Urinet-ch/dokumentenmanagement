@@ -1,6 +1,10 @@
 # Vorschlag: Browser-Szenarien in zwei Shards
 
-Dieser Diff ist ein Vorschlag und **nicht angewendet**. Jeder Matrixjob startet
+**Stand 11.12.2026:** Die Aufteilung wurde in #873 anders umgesetzt: Die zwei
+Matrixjobs teilen nach Spec-Tags statt mit `--shard`. Der folgende historische
+Diff ist deshalb überholt und darf nicht angewendet werden.
+
+Jeder Matrixjob startet
 auf einem eigenen Runner ein eigenes Browser-Testbackend mit eigenem Keycloak,
 PostgreSQL und MinIO. So teilen sich die Shards weder die TOTP-Schritte noch
 die Testdaten. Die Jobnamen ändern sich; wer den Diff anwendet, prüft auch
@@ -34,7 +38,8 @@ den Backend-Start. Die Summe ist die Addition der nacheinander gemessenen Shards
 keine gemessene parallele Laufzeit. Der erneute Dry-Run bestätigte 215
 Szenarien, vollständig und disjunkt.
 
-Der parallele CI-Lauf und eine Zeitersparnis sind noch nicht belegt. Nach
+Zur Zeit des ursprünglichen Vorschlags waren der parallele CI-Lauf und eine
+Zeitersparnis noch nicht belegt. Nach
 Anwendung muss der Diff in mindestens zwei vollständigen CI-Läufen geprüft
 werden; `fail-fast: false` verhindert, dass ein fehlerhafter Shard den anderen
 abbricht. Kein Szenario wird ausgelassen.

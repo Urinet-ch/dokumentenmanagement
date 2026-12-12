@@ -1,5 +1,9 @@
 # Leistungsmessung Stufe B (31.6)
 
+Entscheid Fabian 11.12.2026: Die Messung bleibt geschuldet, darf aber nach dem Start am 18.12.2026 erfolgen und
+ist kein Wechsel- oder Go-Gate. Bei einer Messung nach dem Start ruht der Archiv-Stack; nur synthetische Daten im
+getrennten Messprojekt verwenden. Verfehlte Ziele bleiben Fabian vorzulegen, ohne automatischen Stopp.
+
 Vorbereitung für Fabian bis 22.12.2026, **kein Betriebsnachweis**. Die Checkbox
 31.6 bleibt offen. Grundlage: Spec 01, 3.2, 5.5, 14.3, 16.16, 16.26 und 16.30,
 ADR-020 sowie die weiterhin gültigen Messbedingungen von Aufgabe 5.11.
@@ -46,32 +50,39 @@ Datei einen neuen geschützten Pfad verwenden.
 
 1. Ausgangszustand und Budget prüfen, bevor irgendein Messdienst gestartet wird.
    Archiv-Stack und alle eigenen Hilfsprozesse einrechnen, Health der anderen
-      Apps und `MemTotal` festhalten. Die Vorlage ohne SFTP braucht bereits
-      2048 MiB / 1.6 CPU:
+   Apps und `MemTotal` festhalten. Den einmaligen Migrationsdienst in Compose und dessen Speicherlimit prüfen; er
+   erhält 1024 MiB / 0.2 CPU und läuft nicht gleichzeitig mit der API. Das Budget umfasst alle aktiven Dienste
+   einschliesslich `sftp` und Werkzeug-Dienst; der Deckel beträgt 2400 MiB / 1.7 CPU:
 
    ```sh
    docker compose -p archiv-last -f '<mess-compose>' config --quiet
    docker compose -p archiv-last -f '<mess-compose>' config --format json \
-     | python3 .github/scripts/pruefe-speicherbudget.py 2048 1.6
+     | python3 .github/scripts/pruefe-speicherbudget.py 2400 1.7
    ```
 
-   Dies ist noch kein gültiger Nachweis für die vollständige Stufe B: Mit dem
-   vorgesehenen SFTP-Limit von 96 MiB / 0.1 CPU wären es 2144 MiB / 1.7 CPU,
-   über dem unveränderten Stufe-B-Budget von 2144 MiB / 1.6 CPU. Fabian muss
-   die vollständige Konfiguration und das Budget vor einem Messlauf entscheiden.
-   Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
-   kranke andere Apps: nicht starten. Eine Prüfung der Compose-Summe ersetzt
-   weder die Messung der tatsächlichen Hostreserve noch die Health-Prüfung.
-2. Im Wartungsfenster **alle** Dienste des bisherigen Archivprojekts anhalten,
-   nicht nur die API. Während des gesamten Fensters darf kein Produktions-Deploy,
-   keine Sicherung und keine Restore-Probe starten. Erst nach überprüftem Stillstand
-   darf das Messprojekt starten; die Summe der beiden Projekte darf das Budget
-   nie gleichzeitig belegen. Die aktuelle Vorlage hat keinen separaten
-   Migrationsdienst: Die Mess-API migriert ihre eigene Datenbank beim Start
-   (`ARCHIV_DB_MIGRATION_SEPARAT=false`) und enthält dafür den ausschliesslich
-   für das Messprojekt erzeugten Eigentümerzugang. Dies ist nicht die
-   Produktionskonfiguration. Der gespeicherte Changeset-Stand muss zum
-   Laufzeit-Changelog des Images passen.
+   Die Compose-Konfiguration muss alle aktiven Dienste einschliesslich
+   `werkzeuge` und `sftp` enthalten. Fehlt ein Dienst, ist die Messung kein
+   Nachweis des Budgets. Unbekannte Limits, fehlende Reserve, konkurrierende
+   Archivlast oder kranke andere Apps: nicht starten. Eine Prüfung der
+   Compose-Summe ersetzt weder die Messung der tatsächlichen Hostreserve noch
+   die Health-Prüfung.
+2. Im Wartungsfenster **alle** Dienste des bisherigen Archivprojekts über den
+   freigegebenen Betriebsweg anhalten, bevor der Migrationsdienst startet.
+   Während des Messfensters dürfen weder Produktions-Deploy noch Sicherung oder
+   Restore-Probe starten. Mess-Bundle und Secrets gemäss
+   «Isoliertes Messprojekt» bereitstellen, Freigabe des Messprojekt-Ziels
+   nachweisen und darüber DB, Keycloak und Speicher starten. Danach den
+   kurzlebigen Migrationsdienst mit demselben
+   Artefakt ausführen und dessen erfolgreichen Abschluss abwarten; er benötigt
+   `archiv_db_owner` und `archiv_db_app`. Erst danach API und Worker starten;
+   beide erhalten nur `archiv_db_app` und müssen ihre vollständige
+   Changeset-Prüfung vor Readiness bestehen. `archiv mandant anlegen` und
+   `archiv mandant abbauen` ebenfalls im kurzlebigen Prozess mit
+   Eigentümerzugang ausführen. Im laufenden API-Container prüfen,
+   dass `/run/secrets/archiv_db_owner` nicht existiert; den gespeicherten
+   Changeset-Stand mit dem Laufzeit-Changelog des Images abgleichen. Das Kommando
+   `archiv mandant anlegen last` läuft ebenfalls als kurzlebiger Prozess mit
+   Eigentümerzugang, nie als zweite JVM im API-Container.
    Nur den leeren Messmandanten und den zugehörigen separaten
    Bucket akzeptieren; sonst abbrechen. Synthetische Rollen und Token-Dateien
    bereitstellen. Details und Einschränkungen stehen im nächsten Abschnitt.
@@ -185,13 +196,14 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      Reviewer-Freigabe für das Messziel blockiert dadurch auch Deploys des
      Archivs; sie ersetzt keine serverseitige Sperre während des Messfensters.
      Vor der Freigabe den Ablauf für dringende Produktions-Deploys festlegen.
-   - Das Mess-Compose ohne SFTP benötigt 2048 MiB / 1.6 CPU. Für den Nachweis
-     braucht es die vollständige Stufe-B-Konfiguration mit SFTP; die aktuellen
-     Limits ergäben 2144 MiB / 1.7 CPU und überschreiten damit das unveränderte
-     Stufe-B-Budget. Vor dem Workflow-PR braucht es Fabians Entscheid zur
-     vollständigen Konfiguration; die Prüfsumme nicht bloss lockern.
+   - Das Mess-Compose ohne SFTP benötigt 2304 MiB / 1.6 CPU. Für den Nachweis
+     braucht es die vollständige Stufe-B-Konfiguration mit SFTP (zusammen
+     2400 MiB / 1.7 CPU) und einen separaten Migrationsdienst, der nicht
+     gleichzeitig mit der API läuft. Die Vorlage enthält beide noch nicht;
+     vor Freigabe ergänzen und die tatsächliche Konfiguration prüfen.
    - Der Workflow muss das Werkzeug-Image bauen, ins Mess-Bundle aufnehmen und
-     als `archiv-last:werkzeuge-current` bereitstellen. Die unveränderte
+     wie die übrigen Images über die `LAST_*_IMAGE`-Variablen der Vorlage
+     bereitstellen. Der Vorschlag ist dafür noch anzupassen. Die unveränderte
      Compose-Policy und der Forced Command müssen Image, `pids_limit` und
      das separate OCR-Volume akzeptieren; vor Freigabe mit dem aktuellen
      Infra-Stand prüfen.
@@ -200,9 +212,9 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      Umgebungswerten landen. Die Bundle-Erzeugung muss die benötigten SCRAM-
      Verifier für die drei Datenbankrollen wie beim bestehenden Deploy
      erstellen.
-   - Der einzelne Deploy-Job startet die Services des Mess-Compose gemeinsam.
-     Die Mess-API migriert ihre isolierte Datenbank selbst; sie hat dazu den
-     eigenen Mess-Eigentümerzugang. Es gibt keinen separaten Migrationsdienst.
+   - Der Workflow muss den separaten Migrationsdienst vor der API ausführen
+     und dessen Erfolg abwarten. Die API erhält keinen Eigentümerzugang.
+     Der Vorschlag setzt das noch nicht um und bleibt deshalb gesperrt.
    - Die Ausführung muss von `main` kommen, CI für genau diesen Commit
      nachweisen, vor dem Deploy den Zustand der anderen Apps prüfen und den
      freigegebenen SSH-Forced-Command benutzen. Für `messprojekt` gelten
@@ -224,7 +236,7 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      Messschlüssels auf das Produktionsprojekt erlauben.
    - Sicherstellen, dass `archiv-last` beim Deploy genau als Compose-
      Projektnamen verwendet wird. Die von `deploy/last/compose.yml`
-     verwendeten Secret-Dateipfade müssen auf die bereitgestellten
+     verwendeten Secret-Dateipfade (`LAST_SECRETS`) müssen auf die bereitgestellten
      Mess-Secret-Dateien zeigen. Der Server darf keine App-Secrets aus
      Umgebungsvariablen oder einem anderen Projekt übernehmen.
    - Die bestehende VPS-Netz- und Härtungspolitik unverändert einhalten:
@@ -262,14 +274,14 @@ ohne Traefik und ohne externe oder produktive Volumes. `db` und `kc` bleiben
 im projektspezifischen internen Netz, nur `api` besitzt einen eigenen Ausgang
 zu Infomaniak. API und Worker teilen einen Container, Parallelität 1.
 Die API benötigt den getrennten Werkzeug-Dienst für OCR; beide teilen nur das
-OCR-Arbeitsvolume und ein internes Netz. Limits: API 640 MiB/0.2 CPU,
-Werkzeug-Dienst 384 MiB/0.5 CPU, Keycloak 768 MiB/0.6 CPU, DB 256 MiB/0.3 CPU.
-Zusammen 2048 MiB/1.6 CPU ohne `sftp`; mit dessen vorgesehenen 96 MiB/0.1 CPU
-wäre das unveränderte Stufe-B-CPU-Budget überschritten.
-Der aktuelle SFTP-Prototyp wird hier nicht gestartet: Für den vollständigen
-Stufe-B-Nachweis muss Fabian dessen freigegebene Konfiguration im selben Budget
-ergänzen. Die vollständige Konfiguration
-bedarf vor der Messung eines Entscheids von Fabian. Kein Zusatzbudget für Hilfscontainer.
+OCR-Arbeitsvolume und ein internes Netz. Limits nach Req 16.30:
+API 1024 MiB/0.2 CPU, Keycloak 640 MiB/0.6 CPU,
+DB 256 MiB/0.3 CPU, `werkzeuge` 384 MiB/0.5 CPU und `sftp` 96 MiB/0.1 CPU;
+zusammen höchstens 2400 MiB/1.7 CPU. Die Migration erhält separat 1024 MiB/
+0.2 CPU und läuft nacheinander statt gleichzeitig mit der API. Der Messaufbau
+muss alle aktiven Dienste einschliesslich `werkzeuge` und `sftp` enthalten;
+kein Zusatzbudget für Hilfscontainer. Die aktuelle Vorlage enthält weder
+`sftp` noch einen separaten Migrationsdienst und ist vor dem Messlauf zu ergänzen.
 
 Mandant `last` wird aus `seed/last/konfiguration.json` provisioniert, Bucket
 `urinet-archiv-a-last` aus `LAST_BUCKET_PRAEFIX=urinet-archiv-a-` plus Mandant
@@ -286,7 +298,9 @@ Vorbereitung durch Fabian im freigegebenen Betriebsweg:
    Sicherung, Restore-Probe oder andere Last. Ausgangsspeicher und Health der
    anderen Apps prüfen. Projekte, Volumes und Bucket dürfen noch nicht bestehen.
 2. Im geschützten Mess-Bundle ausserhalb des Repos Variablen setzen:
-   `LAST_S3_ENDPOINT`, `LAST_S3_REGION`, `LAST_BUCKET_PRAEFIX`.
+   `LAST_S3_ENDPOINT`, `LAST_S3_REGION`, `LAST_BUCKET_PRAEFIX`,
+   `LAST_SECRETS` und die vier `LAST_*_IMAGE`-Variablen mit freigegebenen
+   Image-Digests.
    Secrets nur als einzelne Dateien, niemals Werte in Umgebungsvariablen.
    Eigene Mess-Zugänge, Datenbankpasswörter und SCRAM-Verifier; S3-Zugang nur
    zum Mess-Bucket. Optionale Mail-Secrets bleiben leer.
@@ -296,10 +310,10 @@ Vorbereitung durch Fabian im freigegebenen Betriebsweg:
    Der bestehende Archiv-Workflow hat noch kein Messprojekt-Ziel; dessen
    Freigabe/Einbindung ist ein Schritt für Fabian im Infra-/Pipeline-Betriebsweg,
    nicht durch diese Vorlage erledigt. Keine Produktionsroute auf das Projekt legen.
-4. Die Mess-API migriert `public` und bestehende aktive Mandantenschemas beim
-   Start mit dem separaten Mess-Eigentümerzugang. `archiv mandant anlegen last`
+4. Der separate Migrationsdienst migriert `public` und bestehende aktive
+   Mandantenschemas vor dem Start der API. `archiv mandant anlegen last`
    benötigt ein kurzlebiges Kommando mit Eigentümerzugang; keine zweite JVM im
-   laufenden API-Container starten.
+   laufenden API-Container starten. Die Vorlage muss dafür erst angepasst werden.
    Bucket und aktive Mandanten unabhängig prüfen: ausschliesslich `last` und
    `urinet-archiv-a-last`. Das Init des leeren DB-Volumes legt nur Messdatenbanken an.
 5. Im eigenen Keycloak ausschliesslich synthetische Benutzer anlegen:
@@ -307,7 +321,7 @@ Vorbereitung durch Fabian im freigegebenen Betriebsweg:
    jeweils die entsprechende Rolle. Beim Generator den tatsächlichen Subject-
    Claim des synthetischen Mitarbeiters mit `--mitarbeiter-sub` einsetzen.
    Tokens als Dateien mit Rechten 600.
-   Issuer ist `http://kc:8080/realms/urinet-archiv`, nicht der produktive Issuer.
+   Issuer ist `http://last-kc:8080/realms/urinet-archiv`, nicht der produktive Issuer.
 6. Lastclient im internen Netz des Messprojekts mit Adresse `http://api:8080`
    ausführen, niemals im Netz einer anderen App. Das Konto und der Issuer müssen
    zusammenpassen. Hilfsprozesse in das Hostbudget einrechnen; keinen Docker-Socket
@@ -482,7 +496,7 @@ die reine KI-Stub-Konfiguration belegt diese nicht.
 
 Vor und während jeder Phase Limits, verfügbaren Hostspeicher, Speicherabbrüche
 auf der VPS und Health anderer Apps unabhängig prüfen. Überschreitung von
-des für den Messlauf freigegebenen Budgets, nicht manuell verursachter OOM oder kranke andere App:
+2400 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026), nicht manuell verursachter OOM oder kranke andere App:
 Req 16.18, Messlast stoppen, Archiv angehalten lassen, Fabian informieren.
 Wechsel erst nach seinem Entscheid über Budget/Plattform. Manuell verursachten
 OOM mit Datum dokumentieren. Ungeklärte Health/Isolation: keine weitere Last.

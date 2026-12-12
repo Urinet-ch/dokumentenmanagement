@@ -355,11 +355,16 @@ assert grep -q '^OK      Shelltests des täglichen Exports' "$temp/erfolg.stdout
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase quelle' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter täglicher Export' "$temp/erfolg.stdout"
 assert grep -q '^OK      Lauf-Manifest prüfen, synthetische Artefakte sammeln und Restore-Index schreiben' "$temp/erfolg.stdout"
-assert grep -q '^OK      Fehlendes Artefakt vor dem Start von restore zurückweisen' "$temp/erfolg.stdout"
+assert grep -q '^OK      Fehlendes Artefakt vor API-Stopp zurückweisen' "$temp/erfolg.stdout"
 assert grep -q '^OK      compose run --rm restore und Prüflauf' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase probe-buckets' "$temp/erfolg.stdout"
 assert grep -q '^OK      Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Vollständiger lokaler Sicherungs-Roundtrip abgeschlossen' "$temp/erfolg.stdout"
+gate_pruefung=$(grep -nF 'probe-fehlt.log' "$script" | cut -d: -f1)
+api_stopp=$(grep -nF 'compose stop api kc >/dev/null' "$script" | cut -d: -f1)
+assert test -n "$gate_pruefung"
+assert test -n "$api_stopp"
+assert test "$gate_pruefung" -lt "$api_stopp"
 assert grep -q "shelltest $MOCK_BACKUP_TEST" "$MOCK_LOG"
 assert grep -q "taeglich $MOCK_TAEGLICH_SCRIPT" "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -ntp -Dquarkus.http.test-port=0 -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi -DskipTests package' "$MOCK_LOG"

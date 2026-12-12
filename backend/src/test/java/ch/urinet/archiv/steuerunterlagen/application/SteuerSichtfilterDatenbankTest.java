@@ -188,14 +188,30 @@ class SteuerSichtfilterDatenbankTest {
                 sql.execute("create table " + schema + ".steuer_markierung (id uuid, dokument_id uuid)");
                 sql.execute("create table " + schema + ".steuer_markierung_version "
                         + "(markierung_id uuid, version int, steuerjahr int, status text, kategorie_code text)");
+                String vorherigeSperrfrist;
+                try (var einstellung = sql.executeQuery("select current_setting('lock_timeout')")) {
+                    einstellung.next();
+                    vorherigeSperrfrist = einstellung.getString(1);
+                }
                 CountDownLatch geprueft = new CountDownLatch(1);
                 CountDownLatch fortsetzen = new CountDownLatch(1);
                 try (var threads = Executors.newSingleThreadExecutor()) {
                     var pruefung = threads.submit(() -> pruefenUndWarten(schema, geprueft, fortsetzen));
                     assertThat(geprueft.await(5, TimeUnit.SECONDS)).isTrue();
-                    sql.execute("set lock_timeout = '1s'");
-                    sql.execute("insert into " + schema + ".dokument values ('" + UUID.randomUUID()
-                            + "', 'NEU')");
+                    verbindung.setAutoCommit(false);
+                    try {
+                        sql.execute("set local lock_timeout = '1s'");
+                        sql.execute("insert into " + schema + ".dokument values ('" + UUID.randomUUID()
+                                + "', 'NEU')");
+                        verbindung.commit();
+                    } finally {
+                        verbindung.rollback();
+                        verbindung.setAutoCommit(true);
+                    }
+                    try (var einstellung = sql.executeQuery("select current_setting('lock_timeout')")) {
+                        einstellung.next();
+                        assertThat(einstellung.getString(1)).isEqualTo(vorherigeSperrfrist);
+                    }
                     fortsetzen.countDown();
                     pruefung.get(5, TimeUnit.SECONDS);
                 } finally {

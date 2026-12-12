@@ -63,7 +63,7 @@
 -            | python3 .github/scripts/pruefe-speicherbudget.py "$BUDGET_MEM_MIB" "$BUDGET_CPUS"
 +          if [ "$APP" = archiv-last ]; then
 +            docker compose -p "$APP" -f "$DEPLOY_COMPOSE" config --format json \
-+              | python3 .github/scripts/pruefe-speicherbudget.py 2048 1.6
++              | python3 .github/scripts/pruefe-speicherbudget.py 2400 1.7
 +          else
 +            docker compose -p "$APP" -f "$DEPLOY_COMPOSE" config --format json \
 +              | python3 .github/scripts/pruefe-speicherbudget.py "$BUDGET_MEM_MIB" "$BUDGET_CPUS"

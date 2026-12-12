@@ -161,8 +161,9 @@ public class ArchivMain implements QuarkusApplication {
             }
         }
         (argumente[0].equals("datenbank") ? MIGRATION : KOMMANDO).forEach(System::setProperty);
-        if (argumente[0].equals("restore")) {
-            System.setProperty("archiv.db.kommando-ohne-eigentuemer", "true");
+        eigentuemerZugangSetzen(argumente);
+        // Sicherung und Restore laufen mit dem Zugang der Anwendung: ohne Eigentümer-Secret und ohne Migration.
+        if (argumente[0].equals("restore") || argumente[0].equals("sicherung")) {
             System.setProperty("quarkus.liquibase.migrate-at-start", "false");
         }
         if (argumente[0].equals("manifest") && List.of(argumente).contains(ManifestKommando.OHNE_DATENBANK)) {
@@ -181,6 +182,22 @@ public class ArchivMain implements QuarkusApplication {
             }
             beenden.accept(ursache != null ? TECHNISCHER_FEHLER : code, ursache);
         }, argumente);
+    }
+
+    /** Nur Migration, Provisionierung und Abbau benötigen Eigentümerrechte; alle anderen Kommandos nutzen die App-Rolle. */
+    static boolean brauchtEigentuemer(String... argumente) {
+        return argumente[0].equals("datenbank")
+                || argumente[0].equals("mandant") && argumente.length > 1
+                && List.of("anlegen", "abbauen").contains(argumente[1]);
+    }
+
+    static void eigentuemerZugangSetzen(String... argumente) {
+        String eigentuemerlos = "archiv.db.kommando-ohne-eigentuemer";
+        if (brauchtEigentuemer(argumente)) {
+            System.clearProperty(eigentuemerlos);
+        } else {
+            System.setProperty(eigentuemerlos, "true");
+        }
     }
 
     /**

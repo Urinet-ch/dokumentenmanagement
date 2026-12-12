@@ -4,6 +4,8 @@ import pathlib
 import tempfile
 import unittest
 
+from test_backend_test_shard import BackendTestShardTest
+
 _SPEC = importlib.util.spec_from_file_location(
     "pruefe_testaufteilung", pathlib.Path(__file__).with_name("pruefe-testaufteilung.py"))
 modul = importlib.util.module_from_spec(_SPEC)

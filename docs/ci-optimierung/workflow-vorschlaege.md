@@ -3,12 +3,42 @@
 `ci.yml` bleibt unverändert. Die folgenden Änderungen sind nur Vorschläge und
 werden erst nach eigenem Entscheid in `.github/workflows/` übernommen.
 
+Die Patches `backend-shards.diff`, `main-concurrency.diff` und
+`deploy-diagnose-workflow.diff` wurden einzeln mit `git apply --check` auf
+`origin/main` bei `33acf99be` geprüft. Sie sind unabhängig anzuwenden und
+danach erneut gegen den aktuellen Stand zu prüfen. Das Anwenden ändert
+Workflow-Dateien und ist nicht Teil dieses PRs.
+
+## Backend-Tests aufteilen
+
+Nach Übernahme des Selektors aus diesem PR kann Fabian auf einer eigenen
+Arbeitskopie den Vorschlag anwenden:
+
+```sh
+git apply --check docs/ci-optimierung/backend-shards.diff
+git apply docs/ci-optimierung/backend-shards.diff
+```
+
+Die beiden Shards bestimmen die Testklassen stabil anhand des relativen
+Dateipfads; Gruppenklassen bleiben ausgeschlossen. Die separaten
+Speichertests und SpotBugs laufen nur in Shard 1, ArchUnit in genau dem Shard
+seiner Klasse. Die Vollständigkeitsprüfung wertet beide Artefakte und ihre
+jeweils neuesten Versuche getrennt aus. Die Änderung ist nicht in CI
+ausgeführt; nach Freigabe müssen insbesondere die Surefire-Auswahl und
+Speichertest-Ausführung sowie die Gesamtlaufzeit mit vollständigen CI-Läufen
+nachgewiesen werden. Eine Laufzeitersparnis ist noch nicht belegt.
+
 Der CI-Schritt für das Wissenspaket-Werkzeug wurde in #395 angewendet, der
 Vergleich des Webseiten-Vertrags in #405. Der
 [Deploy-Diagnose-Vorschlag](./deploy-diagnose-workflow.diff) ist noch nicht
 angewendet und wartet auf das Gate «diagnose archiv» im Infra-Repo.
 
 ## 1. Veraltete `main`-Läufe abbrechen
+
+Der anwendbare Vorschlag steht in `main-concurrency.diff`:
+`git apply --check docs/ci-optimierung/main-concurrency.diff` und danach
+`git apply docs/ci-optimierung/main-concurrency.diff`. Die nachstehende
+Beschreibung und die Prüfung vor Übernahme gelten weiterhin.
 
 Ein `main`-Push kann einen älteren `main`-Lauf ersetzen: der neue Kopf enthält
 bereits dessen Änderungen und erhält seinen eigenen vollständigen CI-Lauf.
@@ -39,6 +69,11 @@ ebenfalls die Concurrency-Gruppe mit Push-Läufen; das ist beabsichtigt, weil
 beide denselben Commit-Nachweis erzeugen.
 
 ## 2. Spec-Testlauf im vollen Lauf nicht doppelt ausführen
+
+**Nicht als anwendbarer Patch vorbereitet:** Die verbindliche Projektregel
+verlangt derzeit, dass die Spec-Prüfungen auch im vollen Lauf ausgeführt
+werden. Ein Aussetzen braucht zuerst einen ausdrücklichen Entscheid über
+diese Regel; der nachstehende historische Vorschlag allein genügt nicht.
 
 Alle sechs Tests in `SPEC_TESTS` laufen im vollen Lauf bereits in
 `Backend-Tests (JUnit, ArchUnit, SpotBugs)`: dieser führt `mvn verify` ohne die

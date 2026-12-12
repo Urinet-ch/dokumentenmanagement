@@ -1,10 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
+import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { DokumenteService } from '../gemeinsam/api';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { HilfeLeiste } from '../hilfe/hilfe-leiste.service';
 import { Upload } from './upload';
 import { UploadEreignis, UploadPort } from './upload-port';
+import { UploadFortschritt } from './upload-fortschritt';
 
 class UploadAttrappe extends UploadPort {
   aufrufe: { namen: string[]; zusammenfassen: boolean }[] = [];
@@ -27,7 +32,12 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     port = new UploadAttrappe();
     TestBed.configureTestingModule({
       imports: [Upload],
-      providers: [provideRouter([]), { provide: UploadPort, useValue: port }],
+      providers: [
+        provideRouter([]),
+        { provide: UploadPort, useValue: port },
+        { provide: AnmeldungService, useValue: { benutzer: () => ({ id: 'benutzer-1', mandant: 'urinet' }) } },
+        { provide: UploadFortschritt, useValue: { benutzerWechsel: vi.fn(), verfolgen: vi.fn((_dateien, quelle) => quelle) } },
+      ],
     });
     fixture = TestBed.createComponent(Upload);
     element = fixture.nativeElement as HTMLElement;
@@ -116,8 +126,10 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
   });
 
   it('zeigt den Fortschritt und danach das Ergebnis je Datei (Req 3.5–3.7)', async () => {
+    const fortschritt = TestBed.inject(UploadFortschritt);
     await waehlen(pdf('neu.pdf'), pdf('doppelt.pdf'), pdf('gross.pdf'), pdf('kaputt.pdf'), pdf('text.txt'));
     await senden({ typ: 'fortschritt', prozent: 40 });
+    expect(fortschritt.verfolgen).toHaveBeenCalledOnce();
     expect(element.querySelector('mat-progress-bar')?.getAttribute('aria-valuenow')).toBe('40');
     expect(element.querySelector('[role=status]')?.textContent).toContain('40 % übertragen');
     expect(knopf(TEXTE.upload.hochladen).disabled).toBe(true);
@@ -136,7 +148,9 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
         { datei: 'text.txt', status: 'ABGELEHNT', fehler: { status: 415, fehlercode: 'DATEITYP_UNBEKANNT' } },
       ],
     });
+
     await fixture.whenStable();
+    expect(fortschritt.benutzerWechsel).toHaveBeenCalledWith({ benutzer: 'benutzer-1', mandant: 'urinet' });
 
     expect(element.querySelector('mat-progress-bar')).toBeNull();
     expect(ergebnisse()).toEqual([
@@ -247,5 +261,39 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
       ],
     });
     expect(ergebnisse()).toEqual([`✓ ${TEXTE.upload.angenommen}`, `= ${TEXTE.upload.bereitsVorhanden}`]);
+  });
+});
+
+describe('Upload bei Seitenwechsel', () => {
+  it('führt die laufende Übertragung nach Zerstörung der Seite im rootweiten Dienst fort', async () => {
+    window.sessionStorage.clear();
+    const port = new UploadAttrappe();
+    TestBed.configureTestingModule({
+      imports: [Upload],
+      providers: [
+        provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+        { provide: UploadPort, useValue: port },
+        { provide: DokumenteService, useValue: {} },
+        { provide: AnmeldungService, useValue: { benutzer: () => ({ id: 'benutzer-1', mandant: 'urinet' }) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(Upload);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const eingabe = element.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(eingabe, 'files', { value: [pdf('a.pdf')], configurable: true });
+    eingabe.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === TEXTE.upload.hochladen)!.click();
+    port.antwort.next({ typ: 'fortschritt', prozent: 40 });
+    fixture.destroy();
+    port.antwort.next({ typ: 'fortschritt', prozent: 70 });
+    const fortschritt = TestBed.inject(UploadFortschritt);
+    expect(fortschritt.eintraege()[0]).toMatchObject({ datei: 'a.pdf', status: 'UEBERTRAGUNG', prozent: 70 });
+    port.antwort.next({ typ: 'fertig', ergebnisse: [{ datei: 'a.pdf', status: 'DUBLETTE' }] });
+    expect(fortschritt.eintraege()[0].status).toBe('DUBLETTE');
+    fortschritt.benutzerWechsel(null);
+    window.sessionStorage.clear();
   });
 });
