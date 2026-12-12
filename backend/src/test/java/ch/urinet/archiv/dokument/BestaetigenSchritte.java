@@ -171,6 +171,13 @@ public class BestaetigenSchritte {
                 Timestamp.from(Instant.parse(zeitpunkt)), ort.id());
     }
 
+    @Angenommen("das Belegdatum von «{word}» ist nachträglich auf {string} gesetzt")
+    public void belegdatumSetzen(String name, String datum) throws SQLException {
+        Ort ort = ort(name);
+        ausfuehren("update " + schema(ort.mandant()) + ".dokument set datum = ? where id = ?",
+                Date.valueOf(datum), ort.id());
+    }
+
     @Angenommen("im Mandanten «{word}» liegt das Dokument «{word}» ohne PDF\\/A im Eingangskorb, erfasst von «{word}»")
     public void ohnePdfa(String mandant, String name, String erfasser) throws Exception {
         UUID id = mitOriginal(mandant, name, "EINGANGSKORB", erfasser);

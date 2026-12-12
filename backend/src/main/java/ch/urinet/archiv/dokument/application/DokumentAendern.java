@@ -364,6 +364,7 @@ public class DokumentAendern {
     private Metadaten fristUndSperre(UUID id, Aenderung a, Metadaten alt, Metadaten neu, Dokumentart art,
                                      boolean artGewechselt, MandantCode mandant) {
         boolean ausloeser = a.hat(Aenderung.DATUM) || artGewechselt || a.hat(Aenderung.GESCHAEFTSJAHR)
+                || !Objects.equals(alt.geschaeftsjahr(), neu.geschaeftsjahr())
                 || a.hat(Aenderung.GUELTIG_BIS)
                 || a.hat(Aenderung.ZUSATZ) && art != null && art.aufbewahrung().ab() == AufbewahrungAb.FELD
                 && !java.util.Objects.equals(arten.fristbezug(alt.zusatz()).datum(art.aufbewahrung().feld()),

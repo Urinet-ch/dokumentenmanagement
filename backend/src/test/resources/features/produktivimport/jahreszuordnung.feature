@@ -1,7 +1,8 @@
 # language: de
 @spec-09
 Funktionalität: Jahreszuordnung nach Belegdatum
-  Geschäfts- und Steuerjahr folgen dem Belegdatum, nicht dem Eingang. Ohne Belegdatum gilt der Eingang in Zürich.
+  Das Geschäftsjahr folgt dem Belegdatum. Das Steuerjahr wird daraus vorbelegt und bleibt änderbar.
+  Ohne Belegdatum gilt der Eingang in Zürich.
   Alle Dokumente sind synthetisch.
 
   Hintergrund:
@@ -43,6 +44,28 @@ Funktionalität: Jahreszuordnung nach Belegdatum
     Und hat das Dokument «KORREKTUR» diese Werte:
       | datum          | 2026-03-10 |
       | geschaeftsjahr | 2026       |
+
+  @req-16.8 @req-9.7
+  Szenario: Ein korrigiertes Geschäftsjahr verlängert bei einer anderen Änderung die Aufbewahrung
+    Angenommen im Mandanten «urinet» liegt das Dokument «ALT» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
+    Und «inhaber-urinet» das Dokument «ALT» so bestätigt:
+      | art      | QUITTUNG   |
+      | titel    | Probe      |
+      | datum    | 2025-03-10 |
+      | richtung | AUSGABE    |
+      | betrag   | 12.00      |
+      | waehrung | CHF        |
+    Und der Worker die Archivierung ausführt
+    Und die Sperren der Dateien von «ALT» sind gemerkt
+    Und das Belegdatum von «ALT» ist nachträglich auf "2026-03-10" gesetzt
+    Wenn «inhaber-urinet» das Dokument «ALT» so ändert:
+      | titel | Probe korrigiert |
+      | grund | Titel korrigiert |
+    Dann meldet das Archiv Status 200
+    Und hat das Dokument «ALT» diese Werte:
+      | geschaeftsjahr | 2026       |
+      | aufbewahren_bis | 2036-12-31 |
+    Und sind die Sperren der Dateien von «ALT» verlängert
 
   @req-16.8
   Szenario: Ein vor dem Stichtag datierter Beleg wird nach dem Stichtag angenommen

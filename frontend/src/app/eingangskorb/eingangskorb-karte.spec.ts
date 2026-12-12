@@ -231,10 +231,14 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   }
 
   afterEach(() => {
-    http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
-      if (!anfrage.cancelled) anfrage.flush([]);
-    });
-    http.verify();
+    try {
+      http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
+        if (!anfrage.cancelled) anfrage.flush([]);
+      });
+      http.verify();
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   const knoepfe = () => [...element.querySelectorAll('button')].map((b) => b.textContent?.trim());
@@ -959,9 +963,8 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   });
 
   it('lädt die Vorschau als Bild mit Alternativtext (Req 8.1)', async () => {
-    const erstellen = vi.fn(() => 'blob:vorschau');
-    const freigeben = vi.fn();
-    Object.assign(URL, { createObjectURL: erstellen, revokeObjectURL: freigeben });
+    const erstellen = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:vorschau');
+    const freigeben = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     await zeigen(dokument({ titel: 'Beleg', seiten: 2 }));
     await antworten('/api/v1/dokumente/d1/vorschau?seite=1', new Blob(['png']));
     const bild = element.querySelector<HTMLImageElement>('[data-test=vorschau]')!;

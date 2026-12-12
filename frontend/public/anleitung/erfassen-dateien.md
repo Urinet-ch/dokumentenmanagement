@@ -5,11 +5,12 @@ Digitale Belege wie PDF-Rechnungen oder eingescannte Dokumente laden Sie unter �
 1. Ziehen Sie die Dateien auf das Feld «Dateien hierher ziehen» oder wählen Sie «Dateien auswählen».
 2. Prüfen Sie die Liste «Ausgewählte Dateien». Mit den Pfeilen ändern Sie die Reihenfolge, mit dem Kreuz entfernen Sie eine Datei.
 3. Wählen Sie «Hochladen». Während der Übertragung sehen Sie den Gesamtfortschritt in Prozent auch nach einem Seitenwechsel.
-4. Nach der Annahme zeigt die App je Datei, ob sie wartet, verarbeitet wird, im Eingangskorb liegt oder ein Fehler aufgetreten ist. Die Anzeige aktualisiert sich ohne Neuladen und bleibt nach einem Seitenwechsel oder Neuladen für den angemeldeten Benutzer erhalten.
+4. Unter «Upload-Fortschritt» oberhalb des Seiteninhalts zeigt die App je Datei, ob sie wartet, verarbeitet wird, im Eingangskorb liegt oder ein Fehler aufgetreten ist. Die Anzeige aktualisiert sich ohne Neuladen und bleibt nach einem Seitenwechsel oder Neuladen für den angemeldeten Benutzer erhalten.
 5. Unter «Ergebnis je Datei» steht ausserdem, was beim Upload geschehen ist.
 6. Mit «Weitere Dateien erfassen» beginnen Sie von vorn.
 
 Jede Datei wird ein eigenes Dokument, ausser Sie fassen Bilder zusammen.
+Für den Mandanten Urinet bestimmt das Rechnungs- oder Belegdatum das Geschäftsjahr, nicht das Datum des Hochladens.
 
 ## Mehrere Bilder als ein Dokument
 
@@ -25,6 +26,7 @@ Gehören mehrere Bilder zusammen, zum Beispiel die fotografierten Seiten eines V
 - «bereits vorhanden»: Genau diese Datei ist schon im Archiv; es entsteht kein zweites Dokument. Dürfen Sie das vorhandene Dokument sehen, öffnen Sie es mit «Vorhandenes Dokument öffnen».
 - «Abgelehnt»: Die Datei wurde nicht angenommen; dahinter steht der Grund. Die übrigen Dateien sind davon nicht betroffen.
 - Prozentwerte beziehen sich nur auf die Übertragung. Die App zeigt für die anschliessende Verarbeitung keine geschätzten Prozentwerte.
+- Kann der Status nicht aktualisiert werden, wählen Sie «Status erneut abfragen». Mit «Schliessen» entfernen Sie einen abgeschlossenen Eintrag aus der Fortschrittsanzeige, nicht das Dokument aus dem Archiv.
 
 ## Häufige Meldungen
 

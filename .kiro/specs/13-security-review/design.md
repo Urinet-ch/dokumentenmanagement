@@ -28,7 +28,7 @@ Stand `origin/main` am 07.12.2026 (`f2d0a5a3`).
 | Webseiten-Schnittstelle | `docs/abnahme/owasp-api-top10.md` (OWASP API Top 10, Quellstand 17.11.2026, Folgeaufgaben F1 bis F4 erledigt), `docs/abnahme/03-12.3-sicherheit.md`. | B10 führt nach, statt neu zu beginnen. |
 | ZAP | Lokal: `tools/sicherheit/zap-baseline-lokal.sh`, `zap-ausnahmen.conf`, `docs/betrieb/zap-baseline-lokal.md`. Staging: `docs/betrieb/zap-baseline-staging.md`, Lauf offen. | 5.1 erweitert das lokale Skript um den angemeldeten Scan; 5.3 holt Staging nach. |
 | KI | Offener PR #953 «Erfassungsprompt: Belegtext als Daten abgrenzen (Golden-Lauf nötig)». | B7 berücksichtigt den Stand von #953 und bewertet ihn, ohne ihn vorwegzunehmen. |
-| Go/No-go | `docs/betrieb/start-echtbelege.md`, Spec 01, Requirement 16.17 und Aufgabe 31.8 (Richtwert 31.12.2026). | E2: neuer Punkt der Checkliste, Nachtrag an 16.17 und 31.8 (dieser PR). |
+| Go/No-go | `docs/betrieb/start-echtbelege.md`, Spec 01, Requirement 16.17 und Aufgabe 31.8 (Go am 18.12.2026; Security-Abnahme bis 15.12.2026). | E2: neuer Punkt der Checkliste, Nachtrag an 16.17 und 31.8 (dieser PR). |
 | Spec-Prüfungen | `ReqAbdeckung` (Aufgabenformat, `_Anforderungen: …_`, Nachweis-Vermerke), `NurSpecTest`. | Alle Kriterien tragen einen Nachweis-Vermerk; keine Feature-Datei mit `@spec-13`. |
 
 **Lücken, die das Review schliesst:** kein Bedrohungsmodell; kein Inventar «Endpunkt × Recht × Vertraulichkeit × Test»
@@ -220,7 +220,7 @@ In den Aufgaben, nicht in diesem PR: `structure.md` (Ordner `docs/sicherheit/`, 
 ## Risiken des Vorgehens
 | Risiko | Gegenmassnahme |
 | --- | --- |
-| Der Richtwert 31.12.2026 für 31.8 wird knapp. | Reihenfolge B1, B3, B5, B8 zuerst; Wellen 42 und 43 parallel; verfehlt das Review den Richtwert, entscheidet Fabian über Stichtag oder Annahme, das Review wird nicht gekürzt (8.2). |
+| Die Abnahme 44.7 bis 15.12.2026 ist knapp vor dem Go am 18.12. | Reihenfolge B1, B3, B5, B8 zuerst; Wellen 42 und 43 parallel; verfehlt das Review den Richtwert, bleibt das Go gesperrt, bis Fabian die Abnahme erteilt; das Review wird nicht gekürzt (8.2). |
 | Agenten prüfen eigenen Code. | Zweitlesung (3.17), Gegenlesen nach Urheber, externer Test (E7). |
 | Viele Meldungen der neuen Werkzeuge. | Einmalige Bewertung im Bericht (4.1); Ausnahmen datiert im Repo; PR-CI unverändert. |
 | Angriffs-Tests verlängern die CI. | Tests in bestehende Runner und Startgruppen einordnen (`StartGruppenTest`), keine neuen Quarkus-Starts ohne Grund. |
