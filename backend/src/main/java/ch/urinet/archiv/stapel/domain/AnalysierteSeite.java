@@ -18,7 +18,8 @@ public record AnalysierteSeite(int nummer, Typ typ, TrennblattCode code, BigDeci
         if (nummer < 1 || tintenanteil.signum() < 0 || tintenanteil.compareTo(BigDecimal.ONE) > 0
                 || (aufloesungDpi != null && aufloesungDpi.signum() <= 0)
                 || switch (typ) {
-                    case INHALT, LEER -> code != null;
+                    case INHALT -> false;
+                    case LEER -> code != null;
                     case TRENN -> code == null || code.typ() != TrennblattCode.Typ.TRENN;
                     case ORDNER -> code == null || code.typ() != TrennblattCode.Typ.ORDNER;
                 }) {

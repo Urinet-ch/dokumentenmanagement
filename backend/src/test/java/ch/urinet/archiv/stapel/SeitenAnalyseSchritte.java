@@ -5,6 +5,8 @@ import ch.urinet.archiv.stapel.adapter.out.pdf.PdfBoxSeitenAnalyse;
 import ch.urinet.archiv.stapel.adapter.out.pdf.PdfBoxTrennblattPdf;
 import ch.urinet.archiv.stapel.adapter.out.pdf.SeitenBildAnalyse;
 import ch.urinet.archiv.stapel.domain.AnalysierteSeite;
+import ch.urinet.archiv.stapel.domain.SeitenAnalyse;
+import ch.urinet.archiv.stapel.domain.StapelTrenner;
 import ch.urinet.archiv.stapel.domain.TrennblattCode;
 import ch.urinet.archiv.stapel.domain.TrennblattSatz;
 import com.google.zxing.BarcodeFormat;
@@ -14,7 +16,14 @@ import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import io.restassured.response.Response;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -62,6 +71,54 @@ public class SeitenAnalyseSchritte {
             assertThat(s.typ()).isEqualTo(AnalysierteSeite.Typ.TRENN);
             assertThat(s.code()).isEqualTo(TrennblattCode.trenn("QUITTUNG"));
         });
+    }
+
+    @Angenommen("ein synthetischer Seitenstapel mit Code-Seite und Inhaltsseite vorliegt")
+    public void seitenstapelMitCodeUndInhalt() throws Exception {
+        byte[] trennblatt = new PdfBoxTrennblattPdf().erzeugen(
+                List.of(new TrennblattSatz(TrennblattCode.trenn("QUITTUNG"), "Quittung", 1)));
+        pdf = Files.createTempFile("seitenanalyse-", ".pdf");
+        Files.delete(pdf);
+        try (PDDocument stapel = new PDDocument(); PDDocument trennblaetter = Loader.loadPDF(trennblatt)) {
+            PDPage inhaltsseite = new PDPage(PDRectangle.A4);
+            stapel.addPage(inhaltsseite);
+            var matrix = new QRCodeWriter().encode(TrennblattCode.trenn("QUITTUNG").inhalt(),
+                    BarcodeFormat.QR_CODE, 300, 300);
+            BufferedImage qr = new BufferedImage(matrix.getWidth(), matrix.getHeight(), BufferedImage.TYPE_BYTE_GRAY);
+            for (int y = 0; y < matrix.getHeight(); y++) {
+                for (int x = 0; x < matrix.getWidth(); x++) {
+                    qr.getRaster().setSample(x, y, 0, matrix.get(x, y) ? 0 : 255);
+                }
+            }
+            try (PDPageContentStream inhalt = new PDPageContentStream(stapel, inhaltsseite)) {
+                inhalt.drawImage(LosslessFactory.createFromImage(stapel, qr), 65, 690, 120, 120);
+                inhalt.setNonStrokingColor(Color.BLACK);
+                for (int zeile = 0; zeile < 18; zeile++) {
+                    inhalt.addRect(65, 630 - zeile * 20, 470, 10);
+                }
+                inhalt.fill();
+            }
+            stapel.importPage(trennblaetter.getPage(0));
+            stapel.importPage(trennblaetter.getPage(1));
+            stapel.save(pdf.toFile());
+        }
+    }
+
+    @Dann("wird die Code-Seite als Inhalt protokolliert und das generierte Trennblatt bleibt erkannt")
+    public void codeSeiteAlsInhaltProtokolliert() {
+        assertThat(seiten).hasSize(3);
+        assertThat(seiten.getFirst().typ()).isEqualTo(AnalysierteSeite.Typ.INHALT);
+        assertThat(seiten.getFirst().code()).isEqualTo(TrennblattCode.trenn("QUITTUNG"));
+        assertThat(seiten.subList(1, 3)).allSatisfy(seite -> {
+            assertThat(seite.typ()).isEqualTo(AnalysierteSeite.Typ.TRENN);
+            assertThat(seite.tintenanteil()).isLessThanOrEqualTo(SeitenAnalyse.MAX_TRENNBLATT_TINTENANTEIL);
+        });
+        var ergebnis = StapelTrenner.trennen(StapelTrenner.Profil.STAPEL, seiten.size(), seiten,
+                java.util.Set.of("QUITTUNG"));
+        assertThat(ergebnis.dokumente()).hasSize(1);
+        assertThat(ergebnis.dokumente().getFirst().seiten()).containsExactly(1);
+        assertThat(ergebnis.meldungen()).containsExactly(new StapelTrenner.Meldung(
+                StapelTrenner.Meldungsart.SEITENINHALT_MIT_CODE, 1));
     }
 
     @Angenommen("ein synthetischer Swiss-QR-Code liegt auf einer sonst weissen Seite")

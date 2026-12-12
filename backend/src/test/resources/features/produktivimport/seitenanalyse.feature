@@ -9,6 +9,12 @@ Funktionalität: Seitenanalyse im Stapel
     Wenn die Seitenanalyse den Stapel auswertet
     Dann wird Seite 1 als TRENN mit dem Trennblattcode erkannt
 
+  @req-3.2
+  Szenario: Die Seitenanalyse ordnet Code-Seiten anhand des Seiteninhalts ein
+    Angenommen ein synthetischer Seitenstapel mit Code-Seite und Inhaltsseite vorliegt
+    Wenn die Seitenanalyse den Stapel auswertet
+    Dann wird die Code-Seite als Inhalt protokolliert und das generierte Trennblatt bleibt erkannt
+
   @req-3.1 @req-4.1
   Szenario: Ein kleiner Swiss-QR-Code bleibt Inhalt unter der Leerschwelle
     Angenommen ein synthetischer Swiss-QR-Code liegt auf einer sonst weissen Seite

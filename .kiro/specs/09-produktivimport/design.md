@@ -234,6 +234,12 @@ Teilumsetzung in #811: `SeitenBildAnalyse` wertet ein bereits gerastertes Graubi
 `QRCodeMultiReader` mit beiden Binarisierern und beiden Polaritäten und prüft den Inhalt mit `TrennblattCode.lesen`.
 Die fachliche Einstufung verwendet die übergebene Schwelle; erkannte QR-Codes bleiben auch unter der Leerschwelle Inhalt,
 sofern sie kein gültiger Trenn- oder Deckblattcode sind. Der gesamte Seitenbereich wird auf QR-Codes geprüft.
+Ein gültiger Trenn- oder Deckblattcode löst die Seitentrennung nur aus, wenn der Tintenanteil im ausgewerteten
+Seitenbereich (ohne den bestehenden 5-%-Rand) höchstens 7 % beträgt. Das deckt auch das synthetische Deckblatt mit
+der längsten zulässigen Beschriftung ab (gemessen 6,576 % bei 150 dpi); synthetische Rundlauftests prüfen diese Grenze
+und eine Code-Seite mit zusätzlichem Flächeninhalt. Oberhalb der Grenze bleibt der erkannte Code an der Inhaltsseite
+erhalten und das Stapelprotokoll erhält `SEITENINHALT_MIT_CODE`. Die vorhandene Spalte `qr_inhalt` speichert den Code
+auch bei `INHALT`, eine Schemakorrektur ist nicht nötig.
 `SeitenAnalyseSpeicher` ersetzt die Ergebnisse eines Stapels transaktional im aktuellen Mandanten und verweigert
 Änderungen an bereits getrennten Stapeln oder solchen mit Dokumentverweisen. `PanacheSeitenAnalyseSpeicher` setzt den
 Status dabei auf `ANALYSIERT`; der SFTP-Auftragsadapter speichert danach die Zähler und reiht `STAPEL_TRENNEN` in

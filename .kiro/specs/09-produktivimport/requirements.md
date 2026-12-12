@@ -101,7 +101,7 @@ ich nicht jedes Dokument einzeln scannen muss.
 
 #### Acceptance Criteria
 1. WENN ein Stapel analysiert wird, DANN SOLL das Archiv auf jeder Seite nach einem QR-Code mit Präfix `URINET-TRENN;` oder `URINET-ORDNER;` suchen, auch wenn die Seite um 90, 180 oder 270 Grad gedreht ist; andere QR-Codes (z. B. Swiss QR) SOLLEN die Seite nicht zum Trennblatt machen.
-2. WENN eine Seite einen Trennblatt-Code trägt, DANN SOLL das Archiv dort ein neues Dokument beginnen und die Seite nicht in ein Dokument übernehmen.
+2. WENN eine Seite einen Trennblatt-Code trägt, DANN SOLL das Archiv dort nur dann ein neues Dokument beginnen und die Seite nicht in ein Dokument übernehmen, wenn der Anteil dunkler Pixel (Grauwert < 160) im Seitenbereich ausserhalb des 5 % breiten Randes höchstens 7 % beträgt; andernfalls SOLL es die Seite als Inhalt übernehmen und im Stapelprotokoll eine Meldung festhalten.
 3. WENN mehrere Trennblatt- oder Deckblattseiten direkt aufeinander folgen (Vorder- und Rückseite), DANN SOLL das Archiv sie als ein Trennereignis behandeln und kein leeres Dokument erzeugen.
 4. WO ein Trennblatt-Code eine Art enthält (`art=<CODE>`), SOLL das Archiv diese Art dem folgenden Dokument als vorbelegte Art mitgeben; FALLS der Code keiner aktiven Dokumentart des Mandanten entspricht, DANN SOLL das Archiv die Art ignorieren und dies im Stapelprotokoll vermerken.
 5. WENN eine Seite einen Deckblatt-Code trägt, DANN SOLL das Archiv den Titel als Ordner-Hinweis an alle folgenden Dokumente bis zum nächsten Deckblatt geben.

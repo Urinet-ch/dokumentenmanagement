@@ -1,6 +1,7 @@
 package ch.urinet.archiv.stapel.adapter.out.pdf;
 
 import ch.urinet.archiv.stapel.domain.AnalysierteSeite;
+import ch.urinet.archiv.stapel.domain.SeitenAnalyse;
 import ch.urinet.archiv.stapel.domain.TrennblattCode;
 import ch.urinet.archiv.stapel.domain.TrennblattSatz;
 import com.google.zxing.BarcodeFormat;
@@ -51,14 +52,19 @@ class SeitenBildAnalyseTest {
             for (int drehung : List.of(0, 90, 180, 270)) {
                 dokument.getPage(0).setRotation(drehung);
                 BufferedImage bild = new PDFRenderer(dokument).renderImageWithDPI(0, 150, ImageType.GRAY);
-                assertThat(SeitenBildAnalyse.analysieren(1, bild, SCHWELLE).code()).isEqualTo(code);
+                var seite = SeitenBildAnalyse.analysieren(1, bild, SCHWELLE);
+                assertThat(seite.code()).isEqualTo(code);
+                assertThat(seite.tintenanteil()).isLessThanOrEqualTo(SeitenAnalyse.MAX_TRENNBLATT_TINTENANTEIL);
+                assertThat(seite.typ()).isEqualTo(AnalysierteSeite.Typ.TRENN);
                 var raster = bild.getRaster();
                 for (int y = 0; y < bild.getHeight(); y++) {
                     for (int x = 0; x < bild.getWidth(); x++) {
                         raster.setSample(x, y, 0, 255 - raster.getSample(x, y, 0));
                     }
                 }
-                assertThat(SeitenBildAnalyse.analysieren(1, bild, SCHWELLE).code()).isEqualTo(code);
+                var invertiert = SeitenBildAnalyse.analysieren(1, bild, SCHWELLE);
+                assertThat(invertiert.code()).isEqualTo(code);
+                assertThat(invertiert.typ()).isEqualTo(AnalysierteSeite.Typ.INHALT);
             }
         }
     }
@@ -69,7 +75,10 @@ class SeitenBildAnalyseTest {
         byte[] pdf = new PdfBoxTrennblattPdf().erzeugen(List.of(new TrennblattSatz(code, code.titel(), 1)));
         try (PDDocument dokument = Loader.loadPDF(pdf)) {
             BufferedImage bild = new PDFRenderer(dokument).renderImageWithDPI(0, 150, ImageType.GRAY);
-            assertThat(SeitenBildAnalyse.analysieren(1, bild, SCHWELLE).code()).isEqualTo(code);
+            var seite = SeitenBildAnalyse.analysieren(1, bild, SCHWELLE);
+            assertThat(seite.code()).isEqualTo(code);
+            assertThat(seite.tintenanteil()).isLessThanOrEqualTo(SeitenAnalyse.MAX_TRENNBLATT_TINTENANTEIL);
+            assertThat(seite.typ()).isEqualTo(AnalysierteSeite.Typ.ORDNER);
         }
     }
 

@@ -7,6 +7,7 @@ import java.util.Objects;
 public final class SeitenAnalyse {
     public static final BigDecimal MIN_SCHWELLE = new BigDecimal("0.001");
     public static final BigDecimal MAX_SCHWELLE = new BigDecimal("0.03");
+    public static final BigDecimal MAX_TRENNBLATT_TINTENANTEIL = new BigDecimal("0.07");
 
     private SeitenAnalyse() {
     }
@@ -23,7 +24,7 @@ public final class SeitenAnalyse {
         if (schwelle.compareTo(MIN_SCHWELLE) < 0 || schwelle.compareTo(MAX_SCHWELLE) > 0) {
             throw new IllegalArgumentException("Leerseitenschwelle ausserhalb der erlaubten Grenzen");
         }
-        AnalysierteSeite.Typ typ = code != null
+        AnalysierteSeite.Typ typ = code != null && tintenanteil.compareTo(MAX_TRENNBLATT_TINTENANTEIL) <= 0
                 ? switch (code.typ()) {
                     case TRENN -> AnalysierteSeite.Typ.TRENN;
                     case ORDNER -> AnalysierteSeite.Typ.ORDNER;
