@@ -63,6 +63,50 @@ class WorkflowPatchInventoryTest(unittest.TestCase):
             self.assertEqual(results[1].status, "Konflikt")
             self.assertEqual(results[1].conflicts_with, "a-first.diff")
 
+    def test_patch_can_depend_on_preceding_patch(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workflow = root / WORKFLOW
+            workflow.parent.mkdir(parents=True)
+            workflow.write_text(BASE, encoding="utf-8")
+            write_patch(root, "a-first.diff", "first")
+            write_patch(root, "b-second.diff", "second")
+            second = root / "docs/betrieb/b-second.diff"
+            second.write_text(second.read_text(encoding="utf-8").replace(
+                "-      - run: echo base", "-      - run: echo first"
+            ), encoding="utf-8")
+
+            results = inspect_patches(root)
+
+            self.assertEqual([result.status for result in results], ["anwendbar", "anwendbar"])
+
+    def test_missing_target_is_not_a_content_conflict(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            write_patch(root, "first.diff", "first")
+
+            results = inspect_patches(root)
+
+            self.assertEqual(results[0].status, "Zieldatei fehlt")
+            self.assertEqual(results[0].conflicts_with, str(WORKFLOW))
+
+    def test_patch_can_modify_file_created_by_preceding_patch(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            write_patch(root, "b-second.diff", "second")
+            first = root / "docs/betrieb/a-first.diff"
+            first.write_text(
+                "--- /dev/null\n"
+                "+++ b/.github/workflows/ci.yml\n"
+                "@@ -0,0 +1,5 @@\n"
+                + "".join(f"+{line}\n" for line in BASE.splitlines()),
+                encoding="utf-8",
+            )
+
+            results = inspect_patches(root)
+
+            self.assertEqual([result.status for result in results], ["anwendbar", "anwendbar"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -42,6 +42,22 @@ def patch_paths(patch: Path) -> set[Path]:
     return paths
 
 
+def missing_sources(root: Path, patch: Path) -> list[Path]:
+    sources: list[Path] = []
+    for line in patch.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("--- "):
+            continue
+        raw_path = line[4:].split("\t", 1)[0].split(" ", 1)[0]
+        if raw_path == "/dev/null":
+            continue
+        if raw_path.startswith("a/"):
+            raw_path = raw_path[2:]
+        path = Path(raw_path)
+        if not (root / path).is_file():
+            sources.append(path)
+    return sources
+
+
 def make_tree(root: Path, paths: set[Path]) -> tempfile.TemporaryDirectory[str]:
     temporary = tempfile.TemporaryDirectory(prefix="workflow-patches-")
     destination = Path(temporary.name)
@@ -116,15 +132,14 @@ def inspect_patches(root: Path) -> list[PatchResult]:
         applied: list[Path] = []
         for patch in patches:
             initial_state = initial_states[patch]
+            missing = missing_sources(cumulative, patch)
+            if missing:
+                results[patch] = PatchResult(
+                    patch.name, "Zieldatei fehlt", ", ".join(str(path) for path in missing)
+                )
+                continue
             if initial_state == "applied":
                 results[patch] = PatchResult(patch.name, "bereits angewendet")
-                continue
-            if initial_state == "conflict":
-                results[patch] = PatchResult(
-                    patch.name,
-                    "Konflikt",
-                    check_conflicts(root, patch, applied, all_paths),
-                )
                 continue
             if git_apply(cumulative, patch, "--check").returncode != 0:
                 results[patch] = PatchResult(
