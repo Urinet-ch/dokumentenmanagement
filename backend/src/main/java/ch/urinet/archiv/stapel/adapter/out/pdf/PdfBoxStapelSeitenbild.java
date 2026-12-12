@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -21,7 +20,6 @@ public class PdfBoxStapelSeitenbild implements StapelSeitenbildPort {
 
     private static final long DEFAULT_MAX_PDF = 200L * 1024 * 1024;
     private static final int DEFAULT_MAX_SEITEN = 300;
-    private static final Semaphore PLATZ = new Semaphore(1);
 
     private final long maxPdfBytes;
     private final int maxSeiten;
@@ -67,7 +65,7 @@ public class PdfBoxStapelSeitenbild implements StapelSeitenbildPort {
 
         long start = System.nanoTime();
         long zeitgrenze = Math.min(seitenfrist.toNanos(), gesamtfrist.toNanos());
-        if (!PLATZ.tryAcquire(zeitgrenze, TimeUnit.NANOSECONDS)) {
+        if (!PdfBoxProzessPlatz.PLATZ.tryAcquire(zeitgrenze, TimeUnit.NANOSECONDS)) {
             throw new IOException("Zeitgrenze der Seitenvorschau überschritten");
         }
         Path temporaer = null;
@@ -96,7 +94,13 @@ public class PdfBoxStapelSeitenbild implements StapelSeitenbildPort {
             if (groesse < 8 || groesse > StapelVorschauWorker.MAX_PNG_BYTES) {
                 throw new IOException("PNG-Vorschau überschreitet die Bildgrenze");
             }
-            return Files.readAllBytes(ausgabe);
+            try (var eingabe = Files.newInputStream(ausgabe)) {
+                byte[] png = eingabe.readNBytes((int) StapelVorschauWorker.MAX_PNG_BYTES + 1);
+                if (png.length < 8 || png.length > StapelVorschauWorker.MAX_PNG_BYTES) {
+                    throw new IOException("PNG-Vorschau überschreitet die Bildgrenze");
+                }
+                return png;
+            }
         } finally {
             try {
                 if (prozess != null && prozess.isAlive()) {
@@ -108,7 +112,7 @@ public class PdfBoxStapelSeitenbild implements StapelSeitenbildPort {
                         dateienLoeschen(temporaer);
                     }
                 } finally {
-                    PLATZ.release();
+                    PdfBoxProzessPlatz.PLATZ.release();
                 }
             }
         }
