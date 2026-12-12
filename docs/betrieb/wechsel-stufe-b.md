@@ -8,6 +8,7 @@ Betriebsnachweise gehören in die
 Geheimnisse, Beleginhalte oder personenbezogenen Angaben hier eintragen.
 Die noch fehlenden Bedienwege und zuständigen Repositories sind in
 [Offene Bedienwege](./offene-bedienwege.md) nach Bedarf geordnet.
+Nach dem Go ergänzt die [Checkliste für die erste Woche](./hypercare-erste-woche.md) dieses Drehbuch.
 
 **Terminblocker:** Der Repo-Stand und die übrigen Termine in `tasks.md` und `start-echtbelege.md` nennen weiterhin
 spätere Richtwerte für mehrere Voraussetzungen und den synthetischen Probelauf. Dieser Auftrag ändert sie nicht.
