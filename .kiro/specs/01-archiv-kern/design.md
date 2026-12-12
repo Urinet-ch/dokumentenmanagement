@@ -1972,11 +1972,14 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
   der Resource ein Failure-Handler am Router). Die Antwort 401 ohne Token entsteht nicht als Fehler, sondern als
   Challenge; unter `/api/` schreibt sie `ProblemAnmeldung` als Problem Details. Spec 03 ergänzt (Spec 03, Req 15.2,
   15.3; umgesetzt in Spec 03, Aufgabe 11.6): ebenso unter `/public/`.
+- Partnernamen aus KI-Vorschlägen sind auf 200 Zeichen begrenzt. Bei der Bestätigung gilt diese Grenze nicht für den
+  Namen eines über ID gewählten bestehenden Kontakts (Entscheid Fabian 12.12.2026).
 - Fehlercodes:
 
 | HTTP | `fehlercode` | Wann |
 | --- | --- | --- |
 | 400 | `ANFRAGE_UNGUELTIG` | Anfrage formal ungültig (Pfad, Parameter, JSON), auch andere 4xx des Frameworks mit ihrem Status (z. B. 405, 406) |
+| 400 | `METADATEN_ZU_LANG` | Titel oder Tag überschreitet die Grenze bei der Bestätigung |
 | 400 | `TRENNBLATT_UNGUELTIG` | Titel eines Ordner-Deckblatts fehlt, ist länger als 60 Zeichen oder enthält Zeichen nach Req 3.10 (Spec 09, Req 6.5; umgesetzt in Spec 09, Aufgabe 27.5) |
 | 401 | `NICHT_ANGEMELDET` | Token fehlt, ungültig oder abgelaufen, mit `WWW-Authenticate: Bearer` |
 | 401 | `STEP_UP_NOETIG` | frische Anmeldung für geschützte Verwaltungsaktion fehlt, mit `WWW-Authenticate` und `max_age` (Spec 06, Req 7.2) |

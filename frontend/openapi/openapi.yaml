@@ -558,6 +558,7 @@ components:
           type:
           - string
           - "null"
+          maxLength: 500
         datum:
           type:
           - string
@@ -583,6 +584,8 @@ components:
           - "null"
           items:
             type: string
+          description: "Höchstens 100 Tags, je höchstens 100 Zeichen"
+          maxItems: 100
         klassifikationen:
           type:
           - object

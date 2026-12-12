@@ -109,11 +109,10 @@ public class QuellenVerwaltung {
         boolean fortschrittZuruecksetzen = false;
         boolean geheimnisZuruecksetzen = false;
         if (konfiguration != null && bestehend.typ() == QuellenTyp.GMAIL_LABEL) {
-            gmailKonfigurationPruefen(konfiguration);
+            GmailLabelKonfiguration nachher = gmailKonfigurationPruefen(konfiguration);
             if (register.laufenderLauf(bestehend.id()).isPresent()) {
                 throw new FachFehler(Fehlercode.QUELLE_LAEUFT);
             }
-            GmailLabelKonfiguration nachher = gmailKonfigurationLeser.lesen(konfiguration);
             try {
                 GmailLabelKonfiguration vorher = gmailKonfigurationLeser.lesen(bestehend.konfiguration());
                 geheimnisZuruecksetzen = !nachher.postfach().equals(vorher.postfach());
@@ -369,9 +368,9 @@ public class QuellenVerwaltung {
         return wert.length() + ":" + wert;
     }
 
-    private void gmailKonfigurationPruefen(String json) {
+    private GmailLabelKonfiguration gmailKonfigurationPruefen(String json) {
         try {
-            gmailKonfigurationLeser.lesen(json);
+            return gmailKonfigurationLeser.lesen(json);
         } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG);
         }

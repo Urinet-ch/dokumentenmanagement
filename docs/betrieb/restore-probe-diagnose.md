@@ -30,6 +30,12 @@ müssen lokal verfügbar sein. Vor dem Lauf den Nur-Lese-Ref `pr-897` aktualisie
 (`git fetch origin pull/897/head:pr-897`). Der Lauf baut die Images aus dem aktuellen Worktree und dem Vergleichs-Ref
 und benötigt etwa 15–30 Minuten, abhängig von Cache und Docker-Leistung.
 
+Die separate synthetische Sicherungs-Generalprobe läuft über
+`deploy/backup/restore-uebung-lokal.sh`; Ergebnis, Testumfang und Messstatus für
+Aufgabe 31.4 stehen in den [Restore-Nachweisen](../abnahme/restore-probe-nachweise.md).
+Ein fehlendes lokales Image ist eine Vorbedingungslücke: nicht automatisch
+herunterladen und nicht durch einen Betriebs- oder Serverlauf ersetzen.
+
 **Ort:** eigener lokaler App-Checkout. **Erfolg:** Exit `0` und die Schlusszeile
 `Aktueller Worktree und Vergleichs-Ref wurden mit denselben synthetischen Restore-Artefakten geprüft.`
 **Fehler:** Exit `2` bei fehlender Voraussetzung, sonst bei fehlgeschlagenem Lauf insbesondere `3`; Diagnose lesen,

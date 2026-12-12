@@ -1,6 +1,6 @@
 # Entwurf: Nachweise zur Restore-Probe
 
-Stand: 11.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
+Stand: 12.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
 benötigt. Dieser Entwurf sammelt den derzeit sichtbaren Workflow-Stand
 für die Aufgaben 31.4 und 31.11–31.15. Er ist kein Betriebsnachweis,
 setzt keine Haken in `tasks.md` und ersetzt keine Prüfung durch Fabian auf dem
@@ -61,6 +61,60 @@ Systemlauf als Ersatz und kein Wechsel-Go.
    **Erwartung:** `db`, `restore-db`, `realm-import`, `kc`, `api`,
    `restore-auth`, `restore`; kein Probe-`worker`. **Abbruch:** Compose-Fehler
    oder abweichende Dienstliste. Dies liest nur die lokale Compose-Datei.
+
+### Lokale Generalprobe 31.4 (synthetische Daten)
+
+**Stand 12.12.2026:** `deploy/backup/restore-uebung-lokal.sh` wurde im
+Copilot-Worktree gestartet. Die Vorprüfung stoppte vor Build und vor
+Containerstart, weil ein lokal benötigtes, versionsgebundenes Image fehlte.
+Es wurde kein Image nachgeladen. Darum gab es keinen Restore-Roundtrip, keine
+Anmeldung nach Restore und keine Messung der Wiederanlaufzeiten. Das ist kein
+Betriebsnachweis.
+
+Der zugehörige Shell-Test `deploy/backup/test/restore-uebung-lokal-test.sh`
+lief erfolgreich. Er prüft mit Attrappen unter anderem einen abgebrochenen
+Testlauf, die Zurückweisung eines falschen Schlüssels, Prüfsummenabweichungen
+und eine vor dem Restore erkannte unvollständige Artefaktsammlung. Der
+Testaufbau simuliert die Fehlerpfade; er prüft weder eine volle reale Platte
+noch einen vollständigen Lauf in Docker. Die lokalen Backend-Tests prüfen die
+Restore-Schrittfolge und die Zählvergleichsfehler. Ein separater
+WireMock-Test belegt den geschützten Anmeldeaufruf des Restore-Kommandos mit
+synthetischen Antworten; er belegt keine Anmeldung gegen wiederhergestellte
+Daten.
+
+| Wiederanlauf-Schritt | Dauer |
+|---|---|
+| Vorprüfung und Image-Verfügbarkeit | nicht gemessen |
+| Sicherung und Integritätsprüfung | nicht gemessen |
+| Datenbank- und Realm-Wiederherstellung | nicht gemessen |
+| Anmeldung nach Restore | nicht gemessen |
+| Bucket-Wiederherstellung und Sperrprüfung | nicht gemessen |
+| Zählvergleich je Mandant | nicht gemessen |
+| Wiederanlauf und Bereinigung | nicht gemessen |
+
+Die Tabelle enthält bewusst nur Dauern; sie enthält keine Sicherungswerte,
+Hashes, Zugangsdaten oder Betriebsadressen.
+
+### Soll/Ist Req 16.25 und 16.30
+
+«Lokal geprobt» bezeichnet ausschliesslich Repository-Tests oder den
+synthetischen lokalen Versuch. «Betriebsnachweis» erfordert die freigegebene
+Systemprobe und die Prüfung durch Fabian; ein lokales Ergebnis ersetzt ihn
+nicht.
+
+| Kriterium | Soll | Lokal geprobt | Betriebsnachweis |
+|---|---|---|---|
+| Req 16.30 – Ressourcen | Probe innerhalb 2048 MiB / 0.6 CPU, während des freigegebenen Wartungsfensters und bei angehaltener API | Compose-/Härteprüfungen grün; vollständige lokale Probe wegen fehlendem Image nicht gestartet, daher keine Ressourcenmessung | Offen: Ist-Verbrauch und eingehaltene Limits im Wartungsfenster bestätigen |
+| Req 16.30 – API-Wiederanlauf | API startet bei jedem Probe-Ende wieder und wird anschliessend gesund | Abbruchpfade sind durch Code-/Shell-Tests teilweise geprüft; vollständiger Wiederanlauf nicht lokal gemessen | Offen: Wiederanlauf und Readiness im freigegebenen Lauf nachweisen |
+| Req 16.25 – fehlgeschlagene Probe | Alarm bei rotem Lauf | Kein Alarmempfang lokal geprüft | Offen: Alarmregel und Empfang einer Testbenachrichtigung bestätigen |
+| Req 16.25 – veralteter Erfolg | Alarm, wenn der letzte grüne Lauf älter als 35 Tage ist | Kein aktiver Monitoring-Regeltest ausgeführt | Offen: aktive Regel und Alarmempfang bestätigen |
+| Req 16.3 / 16.30 – Zählvergleich | Wiederhergestellte Zähler stimmen je Mandant mit dem Sicherungsmanifest überein | JUnit- und Shell-Tests prüfen Vergleichs- und Fehlerpfade; kein kompletter Roundtrip | Offen: Zählvergleich im freigegebenen Probe-Lauf bestätigen |
+
+**Offen für Fabian**
+
+- Das Wartungsfenster für den Systemlauf festlegen und die Freigabe bestätigen.
+- Den freigegebenen Bedienweg und die dafür nötigen Zugänge im Betriebsverfahren bestätigen; keine Zugangsdaten in diesem Nachweis festhalten.
+- Nachweisen, dass die Alarmbenachrichtigung bei rotem Lauf und veraltetem Erfolg tatsächlich empfangen wird.
 
 Die Vorlage startet über `restore` nacheinander Datenbank-Restore,
 Realm-Import, Probe-Keycloak und Probe-API, Anmeldeprüfung sowie Bucket-Restore,

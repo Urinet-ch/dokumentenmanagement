@@ -1,0 +1,68 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.pruefe_workflow_patches import inspect_patches
+
+
+WORKFLOW = Path(".github/workflows/ci.yml")
+BASE = "name: CI\njobs:\n  build:\n    steps:\n      - run: echo base\n"
+
+
+def write_patch(root: Path, name: str, replacement: str) -> None:
+    patch_dir = root / "docs/betrieb"
+    patch_dir.mkdir(parents=True, exist_ok=True)
+    patch_dir.joinpath(name).write_text(
+        "--- a/.github/workflows/ci.yml\n"
+        "+++ b/.github/workflows/ci.yml\n"
+        "@@ -5 +5 @@\n"
+        f"-      - run: echo base\n"
+        f"+      - run: echo {replacement}\n",
+        encoding="utf-8",
+    )
+
+
+class WorkflowPatchInventoryTest(unittest.TestCase):
+    def test_patch_is_reported_as_applicable(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workflow = root / WORKFLOW
+            workflow.parent.mkdir(parents=True)
+            workflow.write_text(BASE, encoding="utf-8")
+            write_patch(root, "first.diff", "first")
+
+            results = inspect_patches(root)
+
+            self.assertEqual([(result.status, result.conflicts_with) for result in results],
+                             [("anwendbar", "–")])
+
+    def test_patch_is_reported_as_already_applied(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workflow = root / WORKFLOW
+            workflow.parent.mkdir(parents=True)
+            workflow.write_text(BASE.replace("echo base", "echo first"), encoding="utf-8")
+            write_patch(root, "first.diff", "first")
+
+            results = inspect_patches(root)
+
+            self.assertEqual(results[0].status, "bereits angewendet")
+
+    def test_conflict_names_the_patch_that_precedes_it(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workflow = root / WORKFLOW
+            workflow.parent.mkdir(parents=True)
+            workflow.write_text(BASE, encoding="utf-8")
+            write_patch(root, "a-first.diff", "first")
+            write_patch(root, "b-second.diff", "second")
+
+            results = inspect_patches(root)
+
+            self.assertEqual(results[0].status, "anwendbar")
+            self.assertEqual(results[1].status, "Konflikt")
+            self.assertEqual(results[1].conflicts_with, "a-first.diff")
+
+
+if __name__ == "__main__":
+    unittest.main()

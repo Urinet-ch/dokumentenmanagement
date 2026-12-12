@@ -5,6 +5,7 @@ import { basisUrl, benutzer, keycloakAttrappe } from '../hilfen/keycloak-attrapp
 const KNOPF_ANMELDEN = 'Anmelden';
 // Angemeldet zeigt die Kopfzeile das Benutzerelement «Mein Konto», nicht mehr «Abmelden» (Spec 06, Req 11.2)
 const KONTO = /^Mein Konto/;
+const regexEscapieren = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function anmelden(welt) {
   const seite = welt.seite;
@@ -73,7 +74,7 @@ When(/^ich im Menü «(.+)» wähle$/, async function (punkt) {
   }
   await this.seite
     .getByRole('navigation', { name: 'Hauptnavigation' })
-    .getByRole('link', { name: punkt, exact: true })
+    .getByRole('link', { name: new RegExp(`^${regexEscapieren(punkt)}(?:\\s|,|$)`) })
     .click();
   if (mobil) {
     await oeffnen.waitFor({ state: 'visible' });

@@ -1,6 +1,6 @@
 # Image-Digests: Vorschlag
 
-Stand: 27.11.2026. Diese Notiz beschreibt nur den Ist-Zustand und einen möglichen
+Stand: 12.12.2026. Diese Notiz beschreibt nur den Ist-Zustand und einen möglichen
 Änderungsweg. Sie pinnt keine Images und ändert weder Compose noch Workflow.
 
 ## Ist-Zustand

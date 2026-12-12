@@ -303,9 +303,18 @@ schritt_ereignisse() {
   # Bei leerer Liste ist die Bedeutung (alle Typen oder keiner) nicht geprüft; Anfügen könnte die Erfassung einschränken.
   jq -e '(.enabledEventTypes // []) | length > 0' "$arbeit/realm.json" >/dev/null ||
     abbruch "Die Liste enabledEventTypes ist leer oder fehlt; das Anfügen könnte die Erfassung auf zwei Typen einschränken, manuell prüfen."
-  jq '{enabledEventTypes: ((.enabledEventTypes // []) + ["UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL"] | unique)}' \
+  jq '{
+    enabledEventTypes: (
+      reduce ((.enabledEventTypes // []) + ["UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL"])[] as $typ
+        ([]; if index($typ) == null then . + [$typ] else . end)
+    )
+  }' \
     "$arbeit/realm.json" > "$arbeit/ereignisse.json"
-  if ! jq -e '(.enabledEventTypes // []) as $ist | (["UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL"] - $ist) | length == 0' \
+  if ! jq -e '
+      (.enabledEventTypes // []) as $ist
+      | (reduce ($ist + ["UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL"])[] as $typ
+          ([]; if index($typ) == null then . + [$typ] else . end)) == $ist
+    ' \
       "$arbeit/realm.json" >/dev/null; then
     aendern "Ereignisse UPDATE_CREDENTIAL und REMOVE_CREDENTIAL aktivieren" \
       kc update "realms/$realm" -f "$arbeit/ereignisse.json"

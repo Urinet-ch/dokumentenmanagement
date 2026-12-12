@@ -267,8 +267,7 @@ public class LangChain4jKiAdapter implements KiPort {
 
     /** Antwortschema aus {@link MetadatenVorschlag}, wie es LangChain4j an das Modell sendet (Prompt-Hash). */
     public static String schema() {
-        return JsonSchemas.jsonSchemaFrom(MetadatenVorschlag.class).map(Object::toString)
-                .orElseThrow(() -> new IllegalStateException("kein JSON-Schema für MetadatenVorschlag"));
+        return AntwortSchema.json();
     }
 
     /** Art-Codes werden je Anfrage aus der Konfiguration gebildet. */
