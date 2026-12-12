@@ -2,26 +2,32 @@
 
 ## Zusammenfassung
 
-**Stand 12.12.2026: Entwurf, keine Abnahme.** Die Erstlesungen für B1 bis B6, B8 und B9 sowie die
-Zweitlesungen für B1, B3, B5 und B8 sind dokumentiert. Weitere Bereiche der Priorität 1, die
-automatische Analyse, Teile der Angriffs-Tests und die Betriebsprüfung sind offen. Die unten
-aufgeführten Befunde sind deshalb kein vollständiges Ergebnis des gesamten Reviews.
+**Stand 12.12.2026: Entwurf, keine Abnahme.** Die Erstlesungen für B1 bis B9, B12 und B14 sind
+bis zum 12.12.2026 durchgeführt; die Zweitlesungen für B1, B3, B5 und B8 sind ebenfalls
+durchgeführt. Die Kurzformen aus den Erstlesungen
+B7, B12 und B14 sind noch nicht abgeglichen mit der öffentlichen Registerquelle und sind nicht
+in den nachstehenden Zahlen enthalten. Weitere Bereiche der Priorität 1, die automatische
+Analyse, Teile der Angriffs-Tests und die Betriebsprüfung sind offen.
 
-Die abgeglichene Liste enthält 72 Einträge: keine kritisch, sieben hoch, zwölf mittel,
-27 tief und 26 Hinweise. Diese Zahlen sind eine Momentaufnahme der dokumentierten Befunde,
-nicht der noch ausstehenden Prüfungen. Davon sind 20 nachgeprüft (bei vier bleiben
+Die abgeglichene öffentliche Kurzformenliste für B1–B6, B8 und B9 enthält 71 Einträge:
+keine kritisch, sieben hoch, zwölf mittel, 27 tief und 25 Hinweise. Diese Zahlen sind eine
+Momentaufnahme dieser Bereiche und enthalten weder die noch nicht abgeglichenen Kurzformen
+aus B7, B12 und B14 noch die noch ausstehenden Prüfungen. Davon sind 20 nachgeprüft (bei vier bleiben
 Gesamtaufgabe oder Teilpunkt offen), 31 offen, 13 in Arbeit, drei angenommen und drei
 behoben (bei zweien ist die Nachprüfung offen); je einer ist teilweise nachgeprüft
-beziehungsweise teilweise behoben.
+beziehungsweise teilweise behoben. Hoch-Befunde des Infrastruktur-Reviews sind separat im
+privaten Register geführt und in diesen Zahlen nicht enthalten.
 
-Für das Go/No-go wird vorläufig **No-go** empfohlen. Fabian entscheidet über die Abnahme und das
-Go/No-go; dieser Entwurf nimmt keinen Entscheid vorweg.
+Entscheid Fabian vom 12.12.2026: **Go Stufe B am 18.12.2026 ohne echte Belege.** Die
+Security-Abnahme sperrt dieses Go nicht. Echte Dokumente bleiben bis zur Behebung der
+Hoch-Befunde und zur erforderlichen Security-Abnahme ausgeschlossen. Dieser Berichtsentwurf
+nimmt keine darüber hinausgehende Freigabe vorweg.
 
 ## Quellstand
 
 | Gegenstand | Stand |
 | --- | --- |
-| Grundlage dieses Entwurfs: `main` | `0d4a6fec7aaf569ad7ef4e5c38b1c7f507b05f0c`, 12.12.2026 |
+| Grundlage dieses Entwurfs: `origin/main` | `ece3df191a4a2ab9a731cae92024cb9c16199822`, 12.12.2026 |
 | Backend-Version auf diesem Stand | `0.1.0-SNAPSHOT` |
 | Frontend-Version auf diesem Stand | `0.0.0` |
 | Einzelne Lesungen und Prüfungen | Unterschiedliche ältere Stände; jeweils in den Abdeckungsnotizen des [Arbeitsberichts](review-2026-12.md) angegeben |
@@ -38,19 +44,28 @@ sind insbesondere manuelle Erst- und unabhängige Zweitlesungen, Konfigurations-
 Inventarprüfung, automatische Analyse, lokale dynamische Prüfung und Angriffs-Tests sowie
 Fabians Betriebsprüfung. Ergänzende Massstäbe gelten für API, KI und Plattform gemäss Spec 13.
 
-Die Erstlesungen für B7 und B11 bis B14 sind offen. B10 und der öffentliche Chat folgen in
+Die Erstlesungen B7, B12 und B14 sind durchgeführt; ihr Abgleich mit der öffentlichen
+Kurzformenquelle ist offen. B11 und B13 bleiben offen. B10 und der öffentliche Chat folgen in
 Priorität 2, B15 in Priorität 3. Die erste Auswertung der geplanten automatischen Analyse
 (42.6) ist offen. Die [Betriebsprüfliste](pruefliste-betrieb.md) ist erstellt, aber nur
-teilweise ausgefüllt; die passive Staging-Baseline ist offen. Es werden nur synthetische
-Testdaten verwendet; Betriebswerte und vertrauliche Nachweise gehören nicht in diesen Bericht.
+teilweise ausgefüllt; die passive Staging-Baseline ist offen. Aktive Angriffs-Tests erfolgen
+nicht mit echten Dokumenten. Betriebswerte und vertrauliche Nachweise gehören nicht in diesen
+Bericht.
+
+Der Basisstand enthält den B14-Nachtrag aus #1260; die Kurzformen aus der B14-Erstlesung sind
+davon getrennt und noch nicht öffentlich abgeglichen.
 
 ## Befundliste
 
 Stand der vorhandenen öffentlichen Kurzformen auf dem obigen Basis-Commit. Pro abgeglichenem
 Befund eine Zeile; Kennungen der Zweitlesung, die im Arbeitsbericht einem Hauptbefund
-zugeordnet sind, werden nicht doppelt gezählt. «Teilweise» bedeutet, dass ein Rest offen
-bleibt. Ein bestandenes Nachprüfungsergebnis ist nicht gleichbedeutend mit dem Abschluss einer
-noch offenen Gesamtaufgabe.
+zugeordnet sind, werden nicht doppelt gezählt. SR-B8-Z12 ist dort ausdrücklich kein eigener
+Eintrag und wird nicht mitgezählt. Die Kurzformen B7, B12 und B14 sind noch nicht in der
+öffentlichen Registerquelle abgeglichen und nicht enthalten. PR #1258 mit deren öffentlicher
+Zusammenfassung ist zum Stand dieses Berichts offen und Draft; die Stufenzuordnung bleibt
+«Stufe: in Bearbeitung». «Teilweise» bedeutet, dass ein Rest offen bleibt. Ein bestandenes
+Nachprüfungsergebnis ist nicht gleichbedeutend mit dem Abschluss einer noch offenen
+Gesamtaufgabe.
 
 | Kennung | Neutraler Titel | Stufe | Status |
 | --- | --- | --- | --- |
@@ -117,7 +132,6 @@ noch offenen Gesamtaufgabe.
 | SR-B8-Z6 | Tabellenregeln im Manifest | tief | offen |
 | SR-B8-Z8 | Schutz von Prüfergebnissen | tief | offen |
 | SR-B8-Z11 | Unabhängige Manifest-Prüfung | Hinweis | offen |
-| SR-B8-Z12 | Konfiguration beim Stufenwechsel | Hinweis | offen (Stufenwechsel) |
 | SR-B8-Z14 | Testabdeckung des Löschschutzes | Hinweis | offen |
 | SR-B9-01 | Zwischenspeicherung im Browser | mittel | nachgeprüft |
 | SR-B9-02 | Offline-Warteschlange | mittel | nachgeprüft |
@@ -135,8 +149,8 @@ noch offene Zuordnungen; ein genannter Befund kann inzwischen behoben oder nachg
 
 | Kapitel | Ergebnis auf Basis der vorhandenen Bereichsnotizen |
 | --- | --- |
-| V1 Encoding and Sanitization | teilweise: B1 und B9 geprüft, B5 mit Befund; B7 offen |
-| V2 Validation and Business Logic | teilweise: B3 geprüft, B4, B5, B6 und B9 mit Befunden |
+| V1 Encoding and Sanitization | teilweise: B1, B5 und B9; B7-Erstlesung erfolgt, öffentliche Zuordnung in Bearbeitung |
+| V2 Validation and Business Logic | teilweise: B3, B4, B5, B6 und B9 |
 | V3 Web Frontend Security | teilweise: B9 mit Befunden |
 | V4 API and Web Service | teilweise: B3 und B4 geprüft; B10 offen |
 | V5 File Handling | teilweise: B5 mit Befunden, Teil B6 geprüft |
@@ -146,11 +160,11 @@ noch offene Zuordnungen; ein genannter Befund kann inzwischen behoben oder nachg
 | V9 Self-contained Tokens | teilweise: B2 Level 2 erfüllt; B4 nicht anwendbar |
 | V10 OAuth and OIDC | teilweise: B2 mit Befunden |
 | V11 Cryptography | teilweise: B4 geprüft, B8 Level 3 mit Befund; B13 offen |
-| V12 Secure Communication | offen: B7 und B11 |
-| V13 Configuration | teilweise: B2, B4, B5, B6 und B8 mit Befunden; B11 und B12 offen |
-| V14 Data Protection | teilweise: B1 Level 3 geprüft, B3, B8 und B9 mit Befunden; B14 offen |
-| V15 Secure Coding and Architecture | teilweise: B5 mit Befunden; B12 offen |
-| V16 Security Logging and Error Handling | teilweise: B2, B3, B4, B6, B8 und B9 mit Befunden; B14 offen |
+| V12 Secure Communication | teilweise: B7-Erstlesung erfolgt, öffentliche Zuordnung in Bearbeitung; B11 offen |
+| V13 Configuration | teilweise: B2, B4, B5, B6 und B8; B11 offen; B12-Erstlesung erfolgt, öffentliche Zuordnung in Bearbeitung |
+| V14 Data Protection | teilweise: B1 Level 3, B3, B8 und B9; B14-Erstlesung erfolgt, öffentliche Zuordnung in Bearbeitung |
+| V15 Secure Coding and Architecture | teilweise: B5; B12-Erstlesung erfolgt, öffentliche Zuordnung in Bearbeitung |
+| V16 Security Logging and Error Handling | teilweise: B2, B3, B4, B6, B8 und B9; B14-Erstlesung erfolgt, öffentliche Zuordnung in Bearbeitung |
 | V17 WebRTC | nicht anwendbar laut B9 |
 
 ## Angriffs-Tests
@@ -163,26 +177,26 @@ dieses Entwurfs. Die Zuordnung der Regressionstests steht separat in
 
 Geplant sind die vollständigen automatisierten Tests zu den Missbrauchsfällen, einschliesslich
 Mandanten- und Rollenabgrenzung, Dateiverarbeitung und KI-Fällen. KI-Tests verwenden WireMock;
-wo das echte Modell massgeblich ist, sind manuelle Prüfungen mit synthetischen Belegen beim
-vorgesehenen Anbieter nötig. Laut Arbeitsbericht sind elf Missbrauchsfälle noch ohne eigenen
-Angriffs-Test; der Abgleich der neuen Tests ist offen (44.2). Fehlgeschlagene Tests werden als
-Befunde behandelt, nicht abgeschwächt.
+wo das echte Modell massgeblich ist, sind manuelle Prüfungen mit synthetischen Daten beim
+vorgesehenen Anbieter nötig. Laut öffentlichem Arbeitsbericht sind elf Missbrauchsfälle noch
+ohne eigenen Angriffs-Test; der Abgleich der neuen Tests ist offen (44.2). Fehlgeschlagene Tests
+werden als Befunde behandelt, nicht abgeschwächt.
 
 Die lokale dynamische Prüfung ist auf einem älteren Stand dokumentiert (44.1). Eine passive
 Staging-Baseline und die übrige Betriebsprüfung sind durch Fabian noch auszuführen (44.4);
 eine erneute Prüfung auf dem Basis-Commit ist nicht belegt.
 
-Der externe Penetrationstest (45.4) ist **offen**: erst nach Go und Behebung der Hoch-Befunde,
-auf einer getrennten Testinstanz und durch einen menschlichen externen Tester. Anbieter,
-Umfang, Zielumgebung, Kosten und Termin sind offen. Er ersetzt weder die vorherige Abnahme
-der Priorität 1 noch die bis dahin erforderlichen Prüfungen; er ist vor dem Gate Phase 3
-vorgesehen.
+Der aktive externe Penetrationstest (45.4) ist **offen**. Er erfolgt erst nach Behebung der
+Hoch-Befunde, auf einer getrennten Testinstanz und durch einen menschlichen externen Tester.
+Die Bedingung umfasst auch Hoch-Befunde des Infrastruktur-Reviews, die separat im privaten
+Register geführt sind. Anbieter, Umfang, Zielumgebung, Kosten und Termin sind offen. Der
+Pentest ist vor dem Gate Phase 3 vorgesehen.
 
 ## Restrisiken
 
 | Gegenstand | Stand |
 | --- | --- |
-| Unabhängige Freigabe auf `main` | Bleibt wie sie ist; mittleres Restrisiko. Entscheid Fabian, 12.12.2026. |
+| Unabhängige Freigabe auf `main` | Bleibt unverändert. Bewusster Entscheid Fabian, 12.12.2026; mittleres Restrisiko. |
 | SR-B3-07 und SR-B5-04 | Fabian hat diese tiefen Restrisiken am 11.12.2026 angenommen. |
 | SR-B9-05 | Fabian hat das Restrisiko am 08.12.2026 angenommen; Überprüfung am 08.12.2027 vorgesehen. |
 | Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; die Staging-Prüfung bleibt unabhängig offen. |
@@ -192,12 +206,11 @@ Die Annahme eines Befunds erfordert Fabians Entscheid mit Datum und Begründung.
 
 ## Empfehlung für das Go/No-go
 
-**Entwurf: No-go.** Für die Abnahme der Priorität 1 fehlen noch Abdeckungsnotizen, die
-vollständige Betriebsprüfung und der Abschluss der übrigen offenen Nachweise. Insbesondere
-sind bei Befunden der Stufen hoch und mittel noch Gesamtaufgaben, Teilpunkte oder unabhängige
-Nachprüfungen offen. Ein Haken bei einer Behebungsaufgabe ersetzt diese Nachprüfung nicht.
-
-Vor der Freigabe sind die Voraussetzungen nach Spec 13, Requirement 8.2, einschliesslich
-Fabians Annahme allfälliger Restrisiken, zu erfüllen. Die Abnahme ist bis 15.12.2026
-vorgesehen; ohne sie bleibt das Go am 18.12.2026 gesperrt. Fabian entscheidet und gibt den
-Bericht in Aufgabe 44.7 frei.
+**Entwurf gemäss Entscheid Fabian vom 12.12.2026: Go Stufe B am 18.12.2026 ohne echte
+Belege.** Dieses Go hängt nicht von der Security-Abnahme ab. Der Einsatz echter Dokumente
+bleibt separat gesperrt, bis die Hoch-Befunde behoben und die Voraussetzungen der Security-
+Abnahme nach Spec 13, Requirement 8.2, erfüllt sind. Bis dahin erfolgt kein aktiver Pentest;
+danach ist er auf einer getrennten Testinstanz durch einen menschlichen Tester vorgesehen.
+Offene mittlere Befunde müssen vor einer Freigabe für echte Dokumente nach Requirement 8.2
+nachgeprüft oder von Fabian angenommen sein. Dieser Abschnitt ist ein Entwurf, kein Go für
+echte Dokumente; Fabian entscheidet über Abnahme und spätere Freigaben.
