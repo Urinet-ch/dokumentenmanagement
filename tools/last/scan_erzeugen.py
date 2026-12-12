@@ -11,13 +11,16 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 
-def erzeugen(ziel: Path, *, vorfallsgroesse: bool = False) -> None:
+def erzeugen(ziel: Path, *, vorfallsgroesse: bool = False, seiten: int = 20,
+             jpeg_qualitaet: int = 92) -> None:
+    if seiten < 1 or not 1 <= jpeg_qualitaet <= 95:
+        raise ValueError("Seitenzahl oder JPEG-Qualität ungültig.")
     repo = Path(__file__).resolve().parents[2]
     if ziel.resolve().is_relative_to(repo):
         raise ValueError("Ausgabe muss ausserhalb des Repositories liegen.")
     with ziel.open("xb") as datei:
         pdf = canvas.Canvas(datei, pagesize=(595, 842), invariant=1 if vorfallsgroesse else None)
-        for nr in range(1, 21):
+        for nr in range(1, seiten + 1):
             if vorfallsgroesse:
                 rauschen = random.Random(nr).randbytes(1240 * 1754)
                 bild = Image.frombytes("L", (1240, 1754), rauschen)
@@ -31,7 +34,7 @@ def erzeugen(ziel: Path, *, vorfallsgroesse: bool = False) -> None:
                 zeichner.text((80, y), f"Testzeile {zeile + 1:02}  Synthetischer Inhalt {nr:02}", fill="black")
             puffer = io.BytesIO()
             if vorfallsgroesse:
-                bild.save(puffer, format="JPEG", quality=92, optimize=True)
+                bild.save(puffer, format="JPEG", quality=jpeg_qualitaet, optimize=True)
             else:
                 bild.save(puffer, format="PNG")
             puffer.seek(0)

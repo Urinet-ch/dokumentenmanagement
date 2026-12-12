@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
@@ -105,7 +106,7 @@ class VerarbeitenZeitgrenzeTest {
         assertThat(dokument).containsEntry("status", "FEHLER").containsEntry("s3_pdfa", null)
                 .containsEntry("seiten", null).containsEntry("volltext", null);
         assertThat((String) dokument.get("fehler"))
-                .contains("Zeit- oder Ressourcengrenze")
+                .contains("Zeitgrenze überschritten")
                 .doesNotContain("nach 3 Versuchen");
         assertThat(hilfe.versionen("urinet", VerarbeitungTestHilfe.pdfaSchluessel(id))).isEmpty();
         assertThat(hilfe.versionen("urinet", VerarbeitungTestHilfe.vorschauOrdner(id))).isEmpty();
@@ -121,6 +122,8 @@ class VerarbeitenZeitgrenzeTest {
                     .filter(Files::isRegularFile).map(p -> {
                         try {
                             return Files.readString(p);
+                        } catch (NoSuchFileException e) {
+                            return "";
                         } catch (IOException e) {
                             throw new IllegalStateException(e);
                         }

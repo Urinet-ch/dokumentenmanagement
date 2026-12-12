@@ -264,7 +264,8 @@ class AuftragArbeiterTest {
     void ocrGrenzenBeendenAutomatischeWiederholung() throws Exception {
         AuftragArbeiter worker = arbeiter(schlange, 1);
         for (OcrFehlgeschlagen.Art art : List.of(OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG,
-                OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE)) {
+                OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE, OcrFehlgeschlagen.Art.PIXEL_GRENZE,
+                OcrFehlgeschlagen.Art.SEITEN_GRENZE)) {
             TestHandler.OCR_GRENZE_ART.set(art);
             long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
             starten(worker, 1);
@@ -273,8 +274,12 @@ class AuftragArbeiterTest {
             assertThat(hilfe.zeile(id).status()).isEqualTo("FEHLER");
             assertThat(hilfe.zeile(id).versuche()).isEqualTo(1);
             assertThat(AuftragFehler.lesen(hilfe.zeile(id).fehler()).orElseThrow().art())
-                    .isEqualTo(art == OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG
-                            ? "ocr_zeitgrenze" : "ocr_ressourcengrenze");
+                    .isEqualTo(switch (art) {
+                        case ZEITUEBERSCHREITUNG -> "ocr_zeitgrenze";
+                        case PIXEL_GRENZE -> "ocr_pixelgrenze";
+                        case SEITEN_GRENZE -> "ocr_seitengrenze";
+                        default -> "ocr_ressourcengrenze";
+                    });
             assertThat(worker.abholen()).isEmpty();
         }
 
