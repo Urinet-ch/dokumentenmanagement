@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
@@ -121,6 +122,8 @@ class VerarbeitenZeitgrenzeTest {
                     .filter(Files::isRegularFile).map(p -> {
                         try {
                             return Files.readString(p);
+                        } catch (NoSuchFileException e) {
+                            return "";
                         } catch (IOException e) {
                             throw new IllegalStateException(e);
                         }
