@@ -13,7 +13,7 @@ Die abgeglichene öffentliche Kurzformenliste für B1–B6, B8 und B9 enthält 7
 keine kritisch, sieben hoch, zwölf mittel, 27 tief und 25 Hinweise. Diese Zahlen sind eine
 Momentaufnahme dieser Bereiche und enthalten weder die noch nicht abgeglichenen Kurzformen
 aus B7, B12 und B14 noch die noch ausstehenden Prüfungen. Davon sind 20 nachgeprüft (bei vier bleiben
-Gesamtaufgabe oder Teilpunkt offen), 31 offen, 13 in Arbeit, drei angenommen und drei
+Gesamtaufgabe oder Teilpunkt offen), 30 offen, 13 in Arbeit, drei angenommen und drei
 behoben (bei zweien ist die Nachprüfung offen); je einer ist teilweise nachgeprüft
 beziehungsweise teilweise behoben. Hoch-Befunde des Infrastruktur-Reviews sind separat im
 privaten Register geführt und in diesen Zahlen nicht enthalten.
