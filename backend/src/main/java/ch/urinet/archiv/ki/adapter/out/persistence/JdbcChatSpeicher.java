@@ -21,6 +21,7 @@ import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.transaction.Transactional;
+import org.jboss.logging.Logger;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -50,6 +51,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     static final int ZEITGRENZE_S = 30;
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
     private static final ZoneId ZUERICH = ZoneId.of("Europe/Zurich");
+    private static final Logger LOG = Logger.getLogger(JdbcChatSpeicher.class);
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
@@ -185,10 +187,13 @@ public class JdbcChatSpeicher implements ChatSpeicher {
                         + "n.kontext_dokumente::text "
                         + "from " + s + ".chat_nachricht n where n.gespraech_id = ? and n.inhalt <> '' "
                         + wissenFilter + "order by n.id desc limit ?",
-                z -> new ChatNachricht(z.getLong(1), ChatRolle.valueOf(z.getString(2)), z.getString(3),
-                        ChatJson.quellenLesen(z.getString(4)), Optional.ofNullable(z.getString(5))
-                        .map(ChatStatus::valueOf), z.getTimestamp(6).toInstant(), false,
-                        Optional.ofNullable(z.getString(7)).map(ChatJson::dokumentIdsLesen)),
+                z -> {
+                    ChatRolle rolle = ChatRolle.valueOf(z.getString(2));
+                    return new ChatNachricht(z.getLong(1), rolle, z.getString(3),
+                            ChatJson.quellenLesen(z.getString(4)), Optional.ofNullable(z.getString(5))
+                            .map(ChatStatus::valueOf), z.getTimestamp(6).toInstant(), false,
+                            kontextDokumenteLesen(z.getLong(1), rolle, z.getString(7)));
+                },
                 gespraech, anzahl);
         List<ChatNachricht> verlauf = new ArrayList<>(neueste);
         Collections.reverse(verlauf);
@@ -289,10 +294,22 @@ public class JdbcChatSpeicher implements ChatSpeicher {
                 nachrichten.add(new ChatNachricht(z.id(), z.rolle(), z.inhalt(), ChatJson.quellenLesen(z.quellen()),
                         Optional.ofNullable(z.status()).map(ChatStatus::valueOf), z.zeit(),
                         erlaubt && z.rolle() == ChatRolle.ASSISTENT && "OK".equals(z.status()),
-                        Optional.ofNullable(z.kontextDokumente()).map(ChatJson::dokumentIdsLesen)));
+                        kontextDokumenteLesen(z.id(), z.rolle(), z.kontextDokumente())));
             }
             return new Gespraech(k, nachrichten);
         });
+    }
+
+    private static Optional<List<UUID>> kontextDokumenteLesen(long nachrichtId, ChatRolle rolle, String json) {
+        if (rolle != ChatRolle.ASSISTENT) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(ChatJson.dokumentIdsLesen(json));
+        } catch (IllegalStateException e) {
+            LOG.warnf("Chat-Kontextnachweis der Nachricht %d ist unlesbar; Antwort wird ausgeblendet", nachrichtId);
+            return Optional.empty();
+        }
     }
 
     @Override

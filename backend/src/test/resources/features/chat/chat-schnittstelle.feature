@@ -97,6 +97,7 @@ Funktionalität: Chat-Schnittstelle (Aufgabe 7.3)
     Wenn «inhaber-urinet» eine Frage mit 2000 Zeichen stellt
     Dann endet der Stream mit «fertig»
 
+  @req-5.6
   Szenario: Ein fremdes oder unbekanntes Gespräch ergibt 404, auch im Verlauf
     Wenn «mitarbeiter-urinet» die Frage «Meine eigene Frage» stellt
     Und «inhaber-urinet» im Gespräch von «mitarbeiter-urinet» die Frage «Fremdes Gespräch?» stellt
@@ -262,6 +263,40 @@ Funktionalität: Chat-Schnittstelle (Aufgabe 7.3)
     Dann enthält der Stream den Text «Unabhängig»
 
   @req-5.6
+  Szenario: PERSONAL-Kontext wird nach Wechsel der zugeordneten Person ausgeblendet
+    Angenommen im Mandanten «urinet» liegt das für «mitarbeiter-urinet» sichtbare Chat-Dokument «D1»
+    Und das Chat-Dokument «D1» ist PERSONAL für «mitarbeiter-urinet»
+    Und der Testagent liefert diese Folge:
+      | art      | name            | dokumente | belege | parameter | wert         |
+      | werkzeug | dokument_zeigen |           |        |           |              |
+      | ergebnis | dokument_zeigen | D1        |        | id=D1     |              |
+      | text     |                 |           |        |           | Antwort Alpha |
+      | ende     |                 |           |        |           | 10/2         |
+    Wenn «mitarbeiter-urinet» die Frage «Frage eins» stellt
+    Angenommen der Testagent antwortet anhand des Kontexts
+    Und «mitarbeiter-urinet» im eigenen Gespräch die Frage «Frage zwei» stellt
+    Dann enthält der Stream den Text «Folge Alpha»
+    Wenn das PERSONAL-Chat-Dokument «D1» nun «inhaber-urinet» zugeordnet ist
+    Angenommen der Testagent antwortet anhand des Kontexts
+    Und «mitarbeiter-urinet» im eigenen Gespräch die Frage «Frage drei» stellt
+    Dann enthält der Stream den Text «Unabhängig»
+    Und erhielt der Testagent zur letzten Frage diesen Verlauf:
+      | rolle     | inhalt                                                       |
+      | BENUTZER  | Frage eins                                                   |
+      | ASSISTENT | [Antwort ausgeblendet: Eine Quelle ist nicht mehr sichtbar.] |
+      | BENUTZER  | Frage zwei                                                   |
+      | ASSISTENT | [Antwort ausgeblendet: Eine Quelle ist nicht mehr sichtbar.] |
+    Und hat der letzte Agentenlauf keine unsichtbaren Dokument-IDs zur Auswahl
+    Wenn «mitarbeiter-urinet» den Verlauf des Gesprächs von «mitarbeiter-urinet» abruft
+    Dann zeigt der Verlauf diese Texte:
+      | Frage eins                                                   |
+      | [Antwort ausgeblendet: Eine Quelle ist nicht mehr sichtbar.] |
+      | Frage zwei                                                   |
+      | [Antwort ausgeblendet: Eine Quelle ist nicht mehr sichtbar.] |
+      | Frage drei                                                   |
+      | Unabhängig                                                   |
+
+  @req-5.6
   Szenariogrundriss: Der gespeicherte Verlauf folgt der aktuellen Dokumentensicht
     Angenommen im Mandanten «urinet» liegt das für «mitarbeiter-urinet» sichtbare Chat-Dokument «D1»
     Und das Chat-Dokument «D1» ist eine synthetische Ausgangsrechnung
@@ -305,7 +340,7 @@ Funktionalität: Chat-Schnittstelle (Aufgabe 7.3)
     Und «mitarbeiter-urinet» den Verlauf des Gesprächs von «mitarbeiter-urinet» abruft
     Dann zeigt der Verlauf die Wissensquelle nur mit dem sichtbaren Chat-Dokument «D1»
 
-  @infra-jahresfreigabe-endpunkt-testaufraeumen @infra-jahresfreigabe-testidentitaeten
+  @req-5.6 @infra-jahresfreigabe-endpunkt-testaufraeumen @infra-jahresfreigabe-testidentitaeten
   Szenario: Nach Widerruf der Jahresfreigabe bleibt der Chat-Verlauf geschützt
     Angenommen eine private Dokument-Jahresfreigabe-Prüfung mit synthetischen Daten ist vorbereitet
     Wenn der Inhaber das Jahr 2025 freigibt
