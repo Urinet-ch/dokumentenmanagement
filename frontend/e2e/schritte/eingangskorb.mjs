@@ -92,12 +92,27 @@ Then(/^kann ich den erkannten Partner auf der Karte mit Tastatur anlegen$/, asyn
 
 Then(/^ist die Partneranlage bei 375 und 1280 px in beiden Farbschemata bedienbar$/,
   { timeout: 120_000 }, async function () {
-    const bildordner = process.env.EINGANGSKORB_BILDER;
+    const bildordner = process.env.KBQANEU_BILDER ?? process.env.EINGANGSKORB_BILDER;
     if (bildordner) await mkdir(bildordner, { recursive: true });
     for (const breite of [375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+      const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
+      await menue.waitFor();
+      if (breite < 960 && (await menue.getAttribute('aria-expanded')) === 'true') {
+        await menue.click();
+      }
+      await this.seite.waitForFunction((viewport) => {
+        const navigation = document.querySelector('mat-sidenav');
+        return (
+          navigation &&
+          !navigation.classList.contains('mat-drawer-animating') &&
+          (viewport < 960
+            ? !navigation.classList.contains('mat-drawer-opened')
+            : navigation.classList.contains('mat-drawer-opened'))
+        );
+      }, breite);
       for (const schema of ['light', 'dark']) {
-        await this.seite.emulateMedia({ colorScheme: schema });
+        await farbschemaSetzen(this.seite, schema);
         const ueberlauf = await this.seite.evaluate(() =>
           [document.documentElement, document.querySelector('mat-sidenav-content')].some(
             (element) => element.scrollWidth > element.clientWidth,
@@ -106,7 +121,11 @@ Then(/^ist die Partneranlage bei 375 und 1280 px in beiden Farbschemata bedienba
         assert.equal(ueberlauf, false);
         assert.deepEqual(await axeBefunde(this.seite, null), []);
         if (bildordner) {
-          await this.seite.screenshot({ path: join(bildordner, `partneranlage-${breite}-${schema}.png`), fullPage: true });
+          await this.seite.screenshot({
+            path: join(bildordner, `partneranlage-${breite}-${schema}.png`),
+            fullPage: true,
+            animations: 'disabled',
+          });
         }
       }
     }
