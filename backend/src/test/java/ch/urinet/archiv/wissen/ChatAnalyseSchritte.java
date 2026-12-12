@@ -106,11 +106,12 @@ public class ChatAnalyseSchritte {
                              + "values (?, ?, 'Probe', now(), now(), true)");
              PreparedStatement nachrichtAnlegen = verbindung.prepareStatement(
                      "insert into m_urinet.chat_nachricht "
-                             + "(gespraech_id, rolle, inhalt, werkzeuge, quellen, status, zeit, kontext_vollstaendig) "
+                             + "(gespraech_id, rolle, inhalt, werkzeuge, quellen, status, zeit, kontext_vollstaendig, "
+                             + "kontext_dokumente) "
                              + "values (?, 'ASSISTENT', ?, "
                              + "jsonb_build_array(jsonb_build_object('name', ?, 'kontextstufe', ?, "
                              + "'dokumentIds', jsonb_build_array(), 'parameter', jsonb_build_object())), "
-                             + "'[]'::jsonb, 'OK', now(), true) returning id")) {
+                             + "'[]'::jsonb, 'OK', now(), true, '[]'::jsonb) returning id")) {
             gespraechAnlegen.setObject(1, gespraech);
             gespraechAnlegen.setString(2, Testanmeldung.sub("mitarbeiter-urinet"));
             gespraechAnlegen.executeUpdate();
