@@ -23,6 +23,11 @@ public record Bestaetigung(String art, String titel, LocalDate datum, UUID partn
                            LocalDate gueltigBis, String kuendigungsfrist, LocalDate naechsteFrist, boolean ohnePdfa,
                            boolean fristAbgelaufenAkzeptiert, Map<String, List<String>> klassifikationen) {
 
+    public static final int TITEL_MAX = 500;
+    public static final int PARTNER_MAX = 200;
+    public static final int TAG_MAX = 100;
+    public static final int TAGS_MAX = 100;
+
     public Bestaetigung(String art, String titel, LocalDate datum, UUID partnerId, String projekt,
                         List<String> tags, String vertraulichkeit, String personBenutzer, Integer geschaeftsjahr,
                         String belegnummer, String richtung, BigDecimal betrag, String waehrung,

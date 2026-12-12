@@ -122,6 +122,7 @@ public class DokumentBestaetigen {
         }
         werte(b);
         String partnerName = b.partnerId() == null ? null : partnerName(kontakte, b.partnerId(), dokument.partnerId());
+        textlaengenPruefen(b.titel(), partnerName, b.tags());
 
         MandantCode mandantCode = aufloesung.pruefen();
         MandantEinstellungen.Werte mandant = einstellungen.lesen(mandantCode);
@@ -270,6 +271,19 @@ public class DokumentBestaetigen {
                 || b.betrag() != null && (b.betrag().scale() > 2 || b.betrag().precision() - b.betrag().scale() > 10)) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
+    }
+
+    /** Prüft bestätigte Textfelder ohne Werte in der Fehlermeldung zu nennen. */
+    public static void textlaengenPruefen(String titel, String partnerName, List<String> tags) {
+        if (zuLang(titel, Bestaetigung.TITEL_MAX) || zuLang(partnerName, Bestaetigung.PARTNER_MAX)
+                || tags != null && (tags.size() > Bestaetigung.TAGS_MAX
+                || tags.stream().anyMatch(tag -> zuLang(tag, Bestaetigung.TAG_MAX)))) {
+            throw new FachFehler(Fehlercode.METADATEN_ZU_LANG);
+        }
+    }
+
+    private static boolean zuLang(String text, int max) {
+        return text != null && text.codePointCount(0, text.length()) > max;
     }
 
     /**
