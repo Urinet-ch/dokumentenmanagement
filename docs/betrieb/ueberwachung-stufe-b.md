@@ -1,6 +1,6 @@
 # Überwachung vor dem Wechsel auf Stufe B
 
-Vorbereitung für Aufgabe 31.5, Stand 11.12.2026. **Nicht eingerichtet und kein Betriebsnachweis.** Fabian richtet
+Vorbereitung für Aufgabe 31.5, Stand 12.12.2026. **Nicht eingerichtet und kein Betriebsnachweis.** Fabian richtet
 Monitoring und Alarmweg über das freigegebene Infra-Verfahren ein und hält Zustellung und Ergebnisse ausserhalb des
 Repos fest. Keine Zugangsdaten, Betriebsadressen, Dokumentinhalte, Personendaten oder Namen anderer Apps ins Repo
 übernehmen. Diese Anleitung ändert weder den Server noch die Monitoring-Konfiguration.
