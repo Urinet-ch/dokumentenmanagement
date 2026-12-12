@@ -328,9 +328,19 @@ def policy_fuer(bucket):
 def policy_schuetzt_bypass(policy, bucket):
     if not isinstance(policy, dict) or not isinstance(policy.get("Statement"), list):
         return False
+    if set(policy) - {"Version", "Id", "Statement"}:
+        return False
+    if "Version" in policy and policy["Version"] not in ("2008-10-17", "2012-10-17"):
+        return False
+    if "Id" in policy and not isinstance(policy["Id"], str):
+        return False
     erwartet = f"arn:aws:s3:::{bucket}/*"
     for statement in policy.get("Statement", []):
         if not isinstance(statement, dict) or statement.get("Effect") != "Deny":
+            continue
+        if set(statement) - {"Sid", "Effect", "Principal", "Action", "Resource"}:
+            continue
+        if "Sid" in statement and not isinstance(statement["Sid"], str):
             continue
         actions = statement.get("Action", [])
         resources = statement.get("Resource", [])
@@ -339,18 +349,32 @@ def policy_schuetzt_bypass(policy, bucket):
             actions = [actions]
         if isinstance(resources, str):
             resources = [resources]
-        if not isinstance(actions, list) or not isinstance(resources, list):
+        if (
+            not isinstance(actions, list)
+            or not all(isinstance(action, str) for action in actions)
+            or not isinstance(resources, list)
+            or not all(isinstance(resource, str) for resource in resources)
+        ):
             continue
         alle_principals = principal == "*" or (
-            isinstance(principal, dict) and principal.get("AWS") == "*"
+            isinstance(principal, dict) and principal == {"AWS": "*"}
         )
         if (
             alle_principals
-            and any(str(a).casefold() == "s3:bypassgovernanceretention" for a in actions)
+            and any(a.casefold() == "s3:bypassgovernanceretention" for a in actions)
             and erwartet in resources
         ):
             return True
     return False
+
+
+def policy_json_objekt(paare):
+    ergebnis = {}
+    for schluessel, wert in paare:
+        if schluessel in ergebnis:
+            raise ValueError("Doppelter Policy-Schlüssel")
+        ergebnis[schluessel] = wert
+    return ergebnis
 
 
 def produktiv_pruefen(s3, bucket):
@@ -359,9 +383,9 @@ def produktiv_pruefen(s3, bucket):
     sperre = s3.call("get-object-lock-configuration", "--bucket", bucket)
     policy_antwort = s3.call("get-bucket-policy", "--bucket", bucket)
     try:
-        policy = json.loads(policy_antwort["Policy"])
-    except (KeyError, json.JSONDecodeError, TypeError) as exc:
-        raise WechselFehler("Bucket-Policy fehlt oder ist ungültig.") from exc
+        policy = json.loads(policy_antwort["Policy"], object_pairs_hook=policy_json_objekt)
+    except (KeyError, ValueError, TypeError) as exc:
+        raise WechselFehler("Bucket-Policy nicht bestätigt: Sie fehlt oder ist ungültig.") from exc
     if versionierung.get("Status") != "Enabled":
         raise WechselFehler("Versionierung ist nicht aktiviert.")
     lock_config = sperre.get("ObjectLockConfiguration", {})
@@ -372,12 +396,13 @@ def produktiv_pruefen(s3, bucket):
     if lock_config.get("Rule"):
         raise WechselFehler("Unerwartete Default-Retention gefunden; nicht weiter konfigurieren.")
     if not policy_schuetzt_bypass(policy, bucket):
-        raise WechselFehler("Bucket-Policy enthält keinen wirksamen Deny auf Governance-Bypass.")
+        raise WechselFehler("Bucket-Policy nicht bestätigt: Keine passende unbedingte Deny-Regel gefunden.")
     if objektversionen(s3, bucket):
         raise WechselFehler("Produktiver Bucket enthält Objekte, Versionen oder Löschmarken; Ziel ist nicht leer.")
     if multipart_uploads(s3, bucket):
         raise WechselFehler("Produktiver Bucket enthält unvollständige Multipart-Uploads; Ziel ist nicht leer.")
-    print(f"Prüfung ok: Bucket {bucket} ist leer; Versionierung, Object Lock und Deny-Policy sind aktiv.")
+    print(f"Prüfung ok: Bucket {bucket} ist leer; Versionierung, Object Lock und Deny-Regel sind bestätigt.")
+    print("Hinweis: Wirksame Policy und Provider-Berechtigungen zusätzlich unabhängig bestätigen.")
 
 
 def produktiv_anlegen(s3, bucket, anwenden, ziel_bestaetigen=None, bucket_praefix=None):

@@ -287,8 +287,9 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
    bevor es eine Policy ändern könnte. Die Erstellung aktiviert Versionierung und Object Lock und setzt die
    Bucket-Policy mit Deny auf `s3:BypassGovernanceRetention`. Es wird keine Default-Retention gesetzt.
    `produktiv-pruefen` liest die Konfiguration, alle Versionen/Löschmarken und Multipart-Uploads erneut und
-   bestätigt nur ein vollständig leeres Ziel. Vor App-Nutzung Projekt und Ziel zusätzlich unabhängig abgleichen.
-   Diese Prüfung belegt weder Objekt-Retention noch produktive Sperrfristen.
+   bestätigt nur ein vollständig leeres Ziel mit passender unbedingter Deny-Regel für den ganzen Bucket.
+   Vor App-Nutzung Projekt und Ziel sowie die wirksame Policy samt Provider-Berechtigungen zusätzlich unabhängig
+   bestätigen. Diese Prüfung belegt weder Objekt-Retention noch produktive Sperrfristen.
 
    Auch diese S3-Befehle ausschliesslich auf dem freigegebenen Operator-Arbeitsplatz aus Schritt 7 und mit
    Zugangsdaten aus der Credentials-Datei ausführen.
