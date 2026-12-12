@@ -1186,7 +1186,9 @@ public class WebseitenErfassungSchritte {
                     : endpunkt.pfad().endsWith("/bestaetigen") ? "EINGANGSKORB" : "ARCHIVIERT";
             ausfuehren("update " + new MandantCode(eigener.mandant()).schema()
                     + ".dokument set status = ?, bestaetigt = "
-                    + (status.equals("ARCHIVIERT") ? "now()" : "null") + " where id = ?", status, eigeneId);
+                    + (status.equals("ARCHIVIERT") ? "now()" : "null")
+                    + (status.equals("ARCHIVIERT") ? ", archiviert = coalesce(archiviert, clock_timestamp())" : "")
+                    + " where id = ?", status, eigeneId);
             letzteId = eigeneId;
             String etag = aktuellesEtag(name);
             Response fremd = inventarAnfrage(name, endpunkt, fremdeId, etag);
@@ -1269,6 +1271,7 @@ public class WebseitenErfassungSchritte {
     private void pflegeStatusSetzen(String schema, UUID id, String status) throws SQLException {
         ausfuehren("update " + schema + ".dokument set art = 'WEBTEST_ERFASSUNG', titel = 'Pflegeprobe', "
                         + "status = ?, bestaetigt = " + (status.equals("ARCHIVIERT") ? "now()" : "null")
+                        + (status.equals("ARCHIVIERT") ? ", archiviert = coalesce(archiviert, clock_timestamp())" : "")
                         + ", geschaeftsjahr = 2026, zusatz = "
                         + "'{\"zugriff\":\"mitglieder\",\"veroeffentlicht\":false,\"jahr\":2026}'::jsonb where id = ?",
                 status, id);

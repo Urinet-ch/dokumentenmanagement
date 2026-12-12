@@ -37,6 +37,7 @@ import { Abmeldung } from './konto/abmeldung';
 import { hilfeKontext } from './hilfe/hilfe-kontext';
 import { SteuerFunktion } from './steuer/steuer-funktion';
 import { UploadFortschritt, UploadFortschrittEintrag, uploadInhaber } from './erfassen/upload-fortschritt';
+import { UnzugeordnetFrage } from './erfassen/handy/unzugeordnet-frage';
 
 export const SEITE_NEU_LADEN = new InjectionToken<() => void>('SEITE_NEU_LADEN', {
   providedIn: 'root',
@@ -52,7 +53,7 @@ export const SEITE_NEU_LADEN = new InjectionToken<() => void>('SEITE_NEU_LADEN',
 });
 
 @Component({
-  imports: [HilfeLeisteAnsicht, MatButtonModule, MatSidenavModule, RouterLink, RouterLinkActive, RouterOutlet, Symbol],
+  imports: [HilfeLeisteAnsicht, MatButtonModule, MatSidenavModule, RouterLink, RouterLinkActive, RouterOutlet, Symbol, UnzugeordnetFrage],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
@@ -96,6 +97,7 @@ export class App {
   );
   /** Nur der genaueste Menüpunkt ist aktiv: auf /wissen/entwuerfe «Wissensentwürfe», nicht zusätzlich «Wissen». */
   protected readonly aktiverPfad = computed(() => aktiverPfad(this.url(), this.menue().map((punkt) => punkt.pfad)));
+  protected readonly aufErfassen = computed(() => this.url().split('?')[0] === '/erfassen');
   protected readonly abschnitte = computed(() => abschnitte(this.menue()));
   protected readonly darfSuchen = computed(() => this.menue().length > 0 && this.anmeldung.darf('A2'));
   private readonly hilfeAnker = computed(() =>

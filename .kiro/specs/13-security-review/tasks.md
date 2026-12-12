@@ -230,15 +230,16 @@ Befund meldet. Ablauf nach design.md «Weg eines Befunds»: Test,
 der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.6). Aufgaben zu Befunden `kritisch` und
 `hoch` gehen allen anderen Aufgaben vor.
 
-- [ ] 46.20 SR-B5-01 Abschottung der Datei-Werkzeuge (Stufe `hoch`) [Backend] [Infra]
-  - Behoben: PR #1111; unabhängige Prüfung ausstehend.
+- [x] 46.20 SR-B5-01 Abschottung der Datei-Werkzeuge (Stufe `hoch`) [Backend] [Infra]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1111, einschliesslich SR-B5-Z1.
   - Betroffen: Spec 01, Requirement 5.1 (Verarbeitung); Klartext in der privaten Befundliste (E8). Ändert die
     Behebung Betrieb oder Speicherbudget, steht das im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.5_
 
-- [ ] 46.21 SR-B5-02 Ressourcengrenzen der Verarbeitung (Stufe `mittel`) [Backend]
-  - Behoben: PR #1041 und Ergänzungen #1092; unabhängige Prüfung der Ergänzungen ausstehend.
+- [x] 46.21 SR-B5-02 Ressourcengrenzen der Verarbeitung (Stufe `mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1041 und Ergänzungen #1092.
+  - Historie: Nachprüfung vom 08.12.2026 bestanden.
   - Betroffen: Spec 01, Requirement 5.1 und 5.6; Klartext in der privaten Befundliste (E8).
   - Abgleich der Lesungen (43.14): `SR-B5-Z5` und `SR-B5-Z6` ergänzen diesen Befund (Rückfallpfad der OCR,
     Wiederholung nach Ressourcengrenzen); mit der Behebung bzw. der Nachprüfung erledigen.
@@ -272,14 +273,15 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.8_
 
-- [ ] 46.42 SR-B8-02 Prüfung der Protokoll-Hashes aus den Manifesten (`mittel`) [Backend]
-  - Behoben: PR #1034 und Ergänzung #1095; unabhängige Prüfung der Ergänzung ausstehend.
+- [x] 46.42 SR-B8-02 Prüfung der Protokoll-Hashes aus den Manifesten (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1034 und Ergänzung #1095.
   - Betroffen: Spec 01, Req 10.3, 15.1, 15.5. Prüfbereich B8, ASVS V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
-- [ ] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
-  - Teilweise behoben: PR #1115, #1132, #1140 und #1162; Statuswechsel offen.
+- [x] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
+  - Behoben 11.12.2026: PR #1218, Changeset 200 schützt archivierte Dokumente und ihren Archivierungszeitpunkt
+    unabhängig vom Status. `MandantEigentuemerTest` und `ManifestZustaendigTest` belegen den Bestandsschutz.
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
@@ -297,14 +299,14 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.2_
 
-- [ ] 46.61 SR-B2-02 Zugangsdaten beim Zurücksetzen und Reaktivieren (`mittel`) [Backend]
-  - Behoben: PR #1120; unabhängige Prüfung ausstehend.
+- [x] 46.61 SR-B2-02 Zugangsdaten beim Zurücksetzen und Reaktivieren (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1120.
   - Betroffen: Spec 06, Req 3.10, 3.13; Spec 01, Req 2.1. Prüfbereich B2, ASVS V6.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.2_
 
-- [ ] 46.80 SR-B4-01 Verfügbarkeit der Schlüsselprüfung unter Last (`mittel`) [Backend]
-  - Behoben: PR #1070; unabhängige Prüfung ausstehend.
+- [x] 46.80 SR-B4-01 Verfügbarkeit der Schlüsselprüfung unter Last (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1070.
   - Betroffen: Spec 01, Req 2.5; Spec 03, Req 12.8, 15.1. Prüfbereich B4, ASVS V2, V6.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.4_
@@ -330,20 +332,20 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.3_
 
-- [ ] 46.121 SR-B3-02 Sichtregeln beim Download der Steuermappe (`mittel`) [Backend]
-  - Behoben: PR #1116; unabhängige Prüfung ausstehend.
+- [x] 46.121 SR-B3-02 Sichtregeln beim Download der Steuermappe (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1116.
   - Betroffen: Spec 11, Req 6.5, 8.3; Spec 01, Req 2.32. Prüfbereich B3, ASVS V8.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.3_
 
-- [ ] 46.122 SR-B3-03 Chat-Verlauf und Sichtänderungen (`mittel`) [Backend]
-  - Behoben: PR #1103; unabhängige Prüfung ausstehend.
+- [x] 46.122 SR-B3-03 Chat-Verlauf und Sichtänderungen (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1103.
   - Betroffen: Spec 02, Req 3, 5.2; Spec 01, Req 2.32. Prüfbereich B3, ASVS V8, V14.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.3_
 
-- [ ] 46.123 SR-B3-Z1 Sichtumfang des Webseiten-Erfassungsschlüssels (`mittel`) [Backend]
-  - Behoben: PR #1105; unabhängige Prüfung ausstehend.
+- [x] 46.123 SR-B3-Z1 Sichtumfang des Webseiten-Erfassungsschlüssels (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1105.
   - Betroffen: Spec 03, Req 10.8, 10.14; Spec 01, Req 2.6. Prüfbereich B3, ASVS V8. Aus der Zweitlesung, im Abgleich
     der Lesungen (43.14) als neu eingestuft; Klartext privat (E8). Zusammenhang SR-B4-05.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
@@ -355,14 +357,20 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.3_
 
-- [ ] 46.140 SR-B9-01 Zwischenspeicherung von API-Antworten im Browser (`mittel`) [Backend]
-  - Behoben: PR #1136; unabhängige Prüfung ausstehend.
+- [x] 46.140 SR-B9-01 Zwischenspeicherung von API-Antworten im Browser (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1136.
   - Betroffen: Spec 01, Req 2.1, 14.6; Spec 06, Req 7.7 (Muster). Prüfbereich B9, ASVS V14.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_
 
-- [ ] 46.141 SR-B9-02 Aufnahmen der Offline-Warteschlange nach dem Abmelden (`mittel`) [Frontend]
-  - Behoben: PR #1102; unabhängige Prüfung ausstehend.
+- [x] 46.141 SR-B9-02 Aufnahmen der Offline-Warteschlange nach dem Abmelden (`mittel`) [Frontend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1102.
   - Betroffen: Spec 01, Req 4.4, 4.10, 4.11. Prüfbereich B9, ASVS V14.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.9_
+
+- [x] 46.142 SR-B9-03 Zuordnung von Aufnahmen ohne Anmeldung (`tief`) [Frontend]
+  - Umgesetzt in PR #1113; Frontend- und Browser-Szenarien grün.
+  - Betroffen: Spec 01, Req 4.10. Prüfbereich B9, ASVS V2, V16.
+  - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_

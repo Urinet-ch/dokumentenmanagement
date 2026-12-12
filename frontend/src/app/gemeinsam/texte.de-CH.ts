@@ -191,7 +191,7 @@ export const TEXTE = {
     rolle: (rolle: string) =>
       `Hier legen Sie Dokumente einmal ab und finden sie danach in Sekunden wieder, immer mit Quelle. Sie sind als «${rolle}» angemeldet; die App zeigt Ihnen nur die Bereiche, die Ihre Rolle nutzen darf.`,
     erfassen:
-      'Unter «Erfassen» fotografieren Sie Papier mit dem Handy oder laden Dateien hoch. Ohne Netz wartet die Aufnahme auf dem Gerät und wird nach der Anmeldung hochgeladen, sobald wieder eine Verbindung besteht.',
+      'Unter «Erfassen» fotografieren Sie Papier mit dem Handy oder laden Dateien hoch. Ohne Netz wartet die Aufnahme auf dem Gerät. Aufnahmen ohne Anmeldung werden erst nach ausdrücklicher Übernahme zugeordnet und hochgeladen.',
     pruefen:
       'Neue Dokumente kommen in den «Eingangskorb». Das Archiv schlägt Art und Angaben vor; Sie prüfen den Vorschlag, korrigieren ihn wo nötig und bestätigen.',
     pruefenMitSteuer:
@@ -848,7 +848,7 @@ export const TEXTE = {
     kameraTitel: 'Mit der Kamera',
     einleitung: 'Seiten nacheinander aufnehmen; zusammen ergeben sie ein Dokument.',
     ohneAnmeldung:
-      'Sie sind nicht angemeldet. Aufnahmen bleiben auf diesem Gerät und werden nach der Anmeldung hochgeladen.',
+      'Sie sind nicht angemeldet. Aufnahmen bleiben auf diesem Gerät. Nach der Anmeldung fragt die App, ob Sie sie übernehmen oder ablehnen möchten.',
     kameraOeffnen: 'Kamera öffnen',
     kameraLaeuft: 'Kamera wird geöffnet …',
     kamera: 'Kamerabild',
@@ -922,6 +922,15 @@ export const TEXTE = {
     fremdeGeloescht: 'Die Aufnahmen wurden gelöscht.',
     fremdeBehaltenMeldung:
       'Die Aufnahmen bleiben auf diesem Gerät und gehen erst nach der Anmeldung ihres Inhabers hoch.',
+    unzugeordnetTitel: 'Aufnahmen ohne Zuordnung',
+    unzugeordnetFrage: (anzahl: number) =>
+      `Auf diesem Gerät ${anzahl === 1 ? 'wartet 1 Aufnahme' : `warten ${anzahl} Aufnahmen`} ohne Zuordnung. ` +
+      'Sie wurden noch nicht hochgeladen. Möchten Sie sie übernehmen oder ablehnen?',
+    unzugeordnetUebernehmen: 'Übernehmen',
+    unzugeordnetAblehnen: 'Ablehnen',
+    unzugeordnetUebernommen: 'Die Aufnahmen wurden Ihrem Konto zugeordnet.',
+    unzugeordnetAbgelehnt: 'Die Aufnahmen wurden von diesem Gerät gelöscht.',
+    unzugeordnetFehler: 'Die Aufnahmen konnten nicht übernommen werden. Bitte erneut versuchen.',
     fehlerUnbekannt: 'Das Archiv hat die Erfassung abgelehnt. Bitte prüfen und erneut versuchen.',
     fehlerWiederholt:
       'Der Upload ist dreimal fehlgeschlagen (Verbindung oder Archiv). Bitte später erneut versuchen.',
@@ -1151,6 +1160,22 @@ export const TEXTE = {
     partnerSuchen: 'Partner suchen',
     partnerSuchenHinweis: 'Mindestens 2 Zeichen; höchstens 20 Treffer.',
     partnerKeine: 'Kein Kontakt gefunden.',
+    partnerNeuOeffnen: 'Neuen Partner anlegen',
+    partnerNeuName: 'Firmen- oder Nachname *',
+    partnerNeuTyp: 'Typ *',
+    partnerNeuTypWaehlen: 'Bitte Typ wählen',
+    partnerNeuOrganisation: 'Organisation',
+    partnerNeuPerson: 'Person',
+    partnerNeuPflicht: 'Bitte einen Typ und einen Namen mit höchstens 200 Zeichen angeben.',
+    partnerNeuPruefen: 'Ähnliche Kontakte prüfen',
+    partnerNeuAehnliche: 'Ähnliche Kontakte gefunden. Wählen Sie einen Kontakt oder legen Sie einen neuen an.',
+    partnerNeuKeine: 'Keine ähnlichen Kontakte gefunden.',
+    partnerNeuLaeuft: 'Bitte warten …',
+    partnerNeuSpeichern: 'Partner speichern',
+    partnerNeuKonflikt: 'Der Partner konnte wegen eines Konflikts nicht angelegt werden. Prüfen Sie die Kontakte erneut.',
+    partnerNeuVerbindung: 'Die Verbindung wurde unterbrochen. Der Partner wurde möglicherweise bereits angelegt. Prüfen Sie die Verbindung und suchen Sie erneut.',
+    partnerNeuSpeicherFehler: 'Der Partner konnte nicht sicher gespeichert werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
+    partnerNeuAntwortFehler: 'Der Partner konnte nicht zugeordnet werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
     partnerEntfernen: 'Partner entfernen',
     partnerGewaehlt: (name: string) => `Partner «${name}» gewählt`,
     artWaehlen: 'Bitte Art wählen',

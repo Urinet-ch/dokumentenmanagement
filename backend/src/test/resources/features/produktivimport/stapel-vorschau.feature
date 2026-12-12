@@ -56,7 +56,7 @@ Funktionalität: Jahresfreigabe der Stapelvorschau
     Dann sind 1 Seitenvorschau-Einträge für «treuhaender-urinet» vorhanden
 
   @req-15.1 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
-  Szenario: SR-B3-01: Treuhänder ohne Jahresfreigabe erhält 404 ohne Protokolleintrag
+  Szenario: SR-B3-01: Sichtbarkeit der Seitenvorschau im Privatmandanten
     Angenommen die Testmandanten für den Stapel bestehen
     Und Web-Stapel für beide Testmandanten liegen vor
     Und urinet ist für die Stapelprüfung als Privatmandant konfiguriert
