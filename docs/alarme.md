@@ -28,6 +28,8 @@ der Wechsel auf Stufe B ist nicht beauftragt. Ergebnisse ohne Geheimnisse, Adres
 
 Nur Checkliste, keine ausgeführte Anbindung; Stufe B bleibt zurückgestellt. Keine Betriebsadressen, Geheimnisse oder
 Dokumentdaten in Nachweisen ablegen. Die Tabelle «Kennzahlen unter `/q/metrics`» enthält die vorhandenen Namen und Tags.
+Die ergänzende [Anleitung für Aufgabe 31.5](betrieb/ueberwachung-stufe-b.md) umfasst alle fünf Dienste, Alarmwege und
+lesende Vorprüfungen; auch sie ist kein Betriebsnachweis.
 
 - [ ] Internen Zugang zu Detail-Health und `/q/metrics` im Monitoring einrichten; prüfen, dass beide nicht öffentlich
   erreichbar sind. Den öffentlichen Liveness-Pfad getrennt überwachen.

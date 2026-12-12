@@ -20,7 +20,7 @@ public final class StapelVorschauWorker {
     static final int EXIT_RENDER = 21;
     private static final long MAX_PIXEL = 16_000_000L;
     private static final long MAX_SCRATCH = 512L * 1024 * 1024;
-    static final long MAX_PNG_BYTES = 64L * 1024 * 1024;
+    static final long MAX_PNG_BYTES = 24L * 1024 * 1024;
 
     private StapelVorschauWorker() {
     }

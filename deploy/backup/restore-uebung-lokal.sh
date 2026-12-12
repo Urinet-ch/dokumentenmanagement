@@ -461,8 +461,6 @@ openssl pkey -in "$temp/entschluesselt/manifest.key" -noout >/dev/null 2>&1 \
   || fehler "Wiederhergestellter Manifest-Schlüssel ist ungültig."
 bericht OK "Alle Sicherungsartefakte mit beiden Wegwerf-Schlüsseln entschlüsseln" 0
 
-compose stop api kc >/dev/null || fehler "Quell-Anwendung konnte vor dem Restore nicht angehalten werden."
-test_maven probe-buckets P urinet-archiv-p- archiv
 simuliere_probe_gate
 fehlender_hash=$(awk -F '\t' 'NR > 1 {print $4; exit}' "$lauf/LAUF-MANIFEST")
 mv -- "$temp/entschluesselt-probe/$fehlender_hash" "$temp/fehlendes-artefakt"
@@ -472,13 +470,16 @@ fi
 [[ ! -e $temp/restore-gestartet ]] || fehler "Restore wurde trotz fehlendem Artefakt gestartet."
 mv -- "$temp/fehlendes-artefakt" "$temp/entschluesselt-probe/$fehlender_hash"
 probe_sammlung_vollstaendig || fehler "Probe-Sammlung konnte für den vollständigen Lauf nicht repariert werden."
+bericht OK "Fehlendes Artefakt vor API-Stopp zurückweisen" 0
+compose stop api kc >/dev/null || fehler "Quell-Anwendung konnte vor dem Restore nicht angehalten werden."
+test_maven probe-buckets P urinet-archiv-p- archiv
+
 chmod 0555 "$temp/entschluesselt-probe"
 probe_sammlung_exportieren
 if [[ -n ${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-} ]]; then
   bericht OK "Fixture-Erzeugung für den lokalen Ende-zu-Ende-Lauf abgeschlossen" "$((SECONDS))"
   exit 0
 fi
-bericht OK "Fehlendes Artefakt vor dem Start von restore zurückweisen" 0
 
 start=$SECONDS
 if probe_gate_start >"$temp/probe-restore.log" 2>&1; then

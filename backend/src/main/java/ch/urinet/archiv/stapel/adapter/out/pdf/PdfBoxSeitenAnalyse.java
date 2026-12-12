@@ -24,7 +24,8 @@ import java.util.concurrent.TimeUnit;
 @ApplicationScoped
 public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
     private static final int MAX_ANTWORT = 4096;
-    private static final Semaphore PLATZ = new Semaphore(1);
+    private static final long DEFAULT_MAX_PDF_BYTES = 200L * 1024 * 1024;
+    private static final int MAX_SEITEN = 300;
     private static final Duration SEITENFRIST_STANDARD = Duration.ofSeconds(30);
     private static final Duration GESAMTFRIST_STANDARD = Duration.ofMinutes(10);
     private final long maxPdfBytes;
@@ -33,11 +34,11 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
     private final Duration gesamtfrist;
 
     public PdfBoxSeitenAnalyse() {
-        this(200L * 1024 * 1024, 300, SEITENFRIST_STANDARD, GESAMTFRIST_STANDARD);
+        this(DEFAULT_MAX_PDF_BYTES, MAX_SEITEN, SEITENFRIST_STANDARD, GESAMTFRIST_STANDARD);
     }
 
     PdfBoxSeitenAnalyse(Duration seitenfrist, Duration gesamtfrist) {
-        this(200L * 1024 * 1024, 300, seitenfrist, gesamtfrist);
+        this(DEFAULT_MAX_PDF_BYTES, MAX_SEITEN, seitenfrist, gesamtfrist);
     }
 
     @Inject
@@ -48,7 +49,7 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
                     defaultValue = "30s") Duration seitenfrist,
             @ConfigProperty(name = "archiv.stapel.seitenanalyse.gesamtzeitgrenze",
                     defaultValue = "10m") Duration gesamtfrist) {
-        if (maxPdfBytes < 1 || maxSeiten < 1 || maxSeiten > 300) {
+        if (maxPdfBytes < 1 || maxSeiten < 1 || maxSeiten > MAX_SEITEN) {
             throw new IllegalArgumentException("Ungültige Grössen- oder Seitenzahlgrenze");
         }
         if (seitenfrist.isZero() || seitenfrist.isNegative() || seitenfrist.toMillis() == 0) {
@@ -75,7 +76,7 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
             throw new IOException("Stapeldatei fehlt oder überschreitet die Grössengrenze");
         }
         long start = System.nanoTime();
-        if (!PLATZ.tryAcquire(restzeit(start), TimeUnit.NANOSECONDS)) {
+        if (!PdfBoxProzessPlatz.PLATZ.tryAcquire(restzeit(start), TimeUnit.NANOSECONDS)) {
             throw gesamtzeitUeberschritten();
         }
         try {
@@ -94,7 +95,7 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
             pruefeGesamtzeit(start);
             return List.copyOf(ergebnisse);
         } finally {
-            PLATZ.release();
+            PdfBoxProzessPlatz.PLATZ.release();
         }
     }
 

@@ -11,6 +11,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from tools.test_ueberwachung_pruefen import UeberwachungPruefenTest  # noqa: F401 – auch Sollwerte gegen Compose prüfen
+
 SCRIPT = Path(__file__).resolve().parents[1] / ".github" / "scripts" / "pruefe-speicherbudget.py"
 
 
