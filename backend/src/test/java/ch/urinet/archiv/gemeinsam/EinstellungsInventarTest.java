@@ -75,8 +75,8 @@ class EinstellungsInventarTest {
         assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-speicher-bytes")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-pixel")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-seiten")).isEqualTo('b');
-        assertThat(properties.getProperty("archiv.ocr.max-speicher-bytes")).isEqualTo("536870912");
-        assertThat(properties.getProperty("archiv.ocr.max-pixel")).isEqualTo("25000000");
+        assertThat(properties.getProperty("archiv.ocr.max-speicher-bytes")).isEqualTo("1073741824");
+        assertThat(properties.getProperty("archiv.ocr.max-pixel")).isEqualTo("40000000");
         assertThat(properties.getProperty("archiv.ocr.max-seiten")).isEqualTo("500");
     }
 

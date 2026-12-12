@@ -105,7 +105,7 @@ class VerarbeitenZeitgrenzeTest {
         assertThat(dokument).containsEntry("status", "FEHLER").containsEntry("s3_pdfa", null)
                 .containsEntry("seiten", null).containsEntry("volltext", null);
         assertThat((String) dokument.get("fehler"))
-                .contains("Zeit- oder Ressourcengrenze")
+                .contains("Zeitgrenze überschritten")
                 .doesNotContain("nach 3 Versuchen");
         assertThat(hilfe.versionen("urinet", VerarbeitungTestHilfe.pdfaSchluessel(id))).isEmpty();
         assertThat(hilfe.versionen("urinet", VerarbeitungTestHilfe.vorschauOrdner(id))).isEmpty();

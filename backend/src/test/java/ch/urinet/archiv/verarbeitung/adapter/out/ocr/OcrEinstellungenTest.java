@@ -27,6 +27,18 @@ class OcrEinstellungenTest {
     }
 
     @Test
+    void zeitbudgetWirdMitZehnSekundenJeSeiteUndHoechstens25MinutenBerechnet() {
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(25), 1, Path.of("/tmp/archiv-ocr"),
+                Optional.empty(), "/usr/bin");
+
+        assertThat(einstellungen.zeitgrenzeFuerSeiten(1)).isEqualTo(Duration.ofSeconds(10));
+        assertThat(einstellungen.zeitgrenzeFuerSeiten(85)).isEqualTo(Duration.ofSeconds(850));
+        assertThat(einstellungen.zeitgrenzeFuerSeiten(500)).isEqualTo(Duration.ofMinutes(25));
+        assertThatThrownBy(() -> einstellungen.zeitgrenzeFuerSeiten(0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void ressourcengrenzenMuessenPositivSein() {
         assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, 0, 1, 1,
                 Path.of("/tmp/archiv-ocr"), Optional.empty(), "/usr/bin"))

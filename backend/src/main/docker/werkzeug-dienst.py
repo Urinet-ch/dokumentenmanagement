@@ -20,7 +20,7 @@ MAX_FILES = 2048
 MAX_BYTES = 4 * 1024 * 1024 * 1024
 MAX_FILE_BYTES = 1024 * 1024 * 1024
 MAX_OUTPUT = 1024 * 1024
-MAX_SECONDS = 480
+MAX_SECONDS = 1500
 PROGRAMS = {
     "ocrmypdf", "img2pdf", "heif-convert", "heif-info", "pdfinfo",
     "pdfimages", "pdftotext", "pdftoppm", "pruefe-bild",
@@ -30,7 +30,7 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,100}\Z")
 IMAGE = re.compile(r"quelle-[1-9][0-9]{0,2}\.(?:heic|jpe?g|png|tiff?|bmp|gif|webp)\Z")
 PDF = re.compile(r"(?:quelle-[1-9][0-9]{0,2}\.pdf|bilder\.pdf|pdfa\.pdf|modell\.pdf|seiten\.pdf)\Z")
 HEIC_IMAGE = re.compile(r"heic-[1-9][0-9]{0,2}(?:-[1-9][0-9]{0,2})?\.jpg\Z")
-PIXEL_LIMIT = 25
+PIXEL_LIMIT = 40
 PAGE_LIMIT = 500
 LOCK = threading.BoundedSemaphore(1)
 
@@ -110,7 +110,7 @@ def abbruch_diagnose(program, code, output, truncated):
     elif any(hinweis in text for hinweis in (
             "cannot allocate memory", "can not allocate memory", "failed to allocate",
             "memory allocation failed", "out of memory", "not enough memory",
-            "std::bad_alloc", "memoryerror")):
+            "std::bad_alloc", "memoryerror", "pixd not made")):
         grund = "speicher-hinweis"
     else:
         grund = "unbekannt"
@@ -349,7 +349,7 @@ def run(payload):
             temporaer = pathlib.Path(temporaer)
             with tempfile.TemporaryFile(dir=temporaer) as output:
                 # Die PID-Grenze gilt pro Container; RLIMIT_NPROC zählt auch fremde Threads derselben Host-UID.
-                command = ["/usr/bin/prlimit", "--as=536870912", "--cpu=480", f"--fsize={MAX_FILE_BYTES}",
+                command = ["/usr/bin/prlimit", "--as=1073741824", "--cpu=750", f"--fsize={MAX_FILE_BYTES}",
                            "--nofile=64", "--"] + command
                 subreaper()
                 process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,

@@ -101,6 +101,7 @@ class WerkzeugDienstTest {
                 dienst.abbruch_diagnose('ocrmypdf', 0, 'vertraulicher-inhalt', False)
                 dienst.abbruch_diagnose('ocrmypdf', 124, 'vertraulicher-inhalt', False)
                 dienst.abbruch_diagnose('ocrmypdf', 1, 'MemoryError vertraulicher-inhalt', True)
+                dienst.abbruch_diagnose('ocrmypdf', 1, 'pixCreate: pixd not made', False)
                 dienst.abbruch_diagnose('ocrmypdf', -9, 'vertraulicher-inhalt', False)
                 """;
         Process prozess = new ProcessBuilder("python3", "-c", script,
@@ -112,7 +113,47 @@ class WerkzeugDienstTest {
         assertThat(ausgabe.lines()).containsExactly(
                 "werkzeug-abbruch programm=ocrmypdf exit=124 grund=zeit ausgabe-gekuerzt=false",
                 "werkzeug-abbruch programm=ocrmypdf exit=1 grund=speicher-hinweis ausgabe-gekuerzt=true",
+                "werkzeug-abbruch programm=ocrmypdf exit=1 grund=speicher-hinweis ausgabe-gekuerzt=false",
                 "werkzeug-abbruch programm=ocrmypdf exit=-9 grund=unbekannt ausgabe-gekuerzt=false");
+    }
+
+    @Test
+    void dienstErlaubt40MegapixelUndBegrenztAuf25Minuten() throws Exception {
+        Files.writeString(job.resolve("quelle-1.pdf"), "synthetisch");
+        String script = """
+                import importlib.util, pathlib, sys
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                verzeichnis = pathlib.Path(sys.argv[2]).resolve()
+                dienst.ROOT = verzeichnis.parent
+                assert dienst.MAX_SECONDS == 1500
+                assert dienst.PIXEL_LIMIT == 40
+                assert dienst.valid_request({
+                    'job': pathlib.Path(sys.argv[2]).name,
+                    'programm': 'pdfinfo',
+                    'argumente': ['quelle-1.pdf'],
+                    'timeout': 1800
+                })[3] == 1500
+                prefix = ['--output-type', 'pdfa-2', '--rotate-pages', '--deskew',
+                          '--max-image-mpixels', '40', '-l', 'deu+eng', '--jobs', '1']
+                assert dienst.checked_args('ocrmypdf', prefix + ['quelle-1.pdf', 'pdfa.pdf'],
+                                           verzeichnis)[0] == '/usr/bin/ocrmypdf'
+                try:
+                    dienst.checked_args('ocrmypdf', prefix[:5] + ['40.1'] + prefix[6:]
+                                        + ['quelle-1.pdf', 'pdfa.pdf'], verzeichnis)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError('Pixelgrenze wurde nicht angewendet')
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), job.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
     }
 
     @Test
@@ -346,11 +387,12 @@ class WerkzeugDienstTest {
             Werkzeugstarter starter = new Werkzeugstarter(stubEinstellungen, Clock.systemUTC());
 
             Werkzeugstarter.Lauf antwort = starter.ausfuehren(Befehl.von("pdfinfo",
-                    job.resolve("eingabe.pdf").toString()), job, Instant.now().plusSeconds(10));
+                    job.resolve("eingabe.pdf").toString()), job, Instant.now().plus(Duration.ofHours(1)));
 
             assertThat(antwort.exitCode()).isZero();
             assertThat(antwort.ausgabe()).isEqualTo("ok");
-            assertThat(requestBody.get()).contains(job.getFileName().toString(), "pdfinfo", "eingabe.pdf")
+            assertThat(requestBody.get()).contains(job.getFileName().toString(), "pdfinfo", "eingabe.pdf",
+                    "\"timeout\":1500")
                     .doesNotContain(job.toString());
             stub.stop(0);
             stub = null;

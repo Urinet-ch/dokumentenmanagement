@@ -159,7 +159,8 @@ public class VerarbeitenHandler implements AuftragHandler {
 
     @Override
     public void nachLetztemFehlversuch(Auftrag auftrag, AuftragFehler fehler) {
-        if (!List.of("zeitgrenze", "ocr_zeitgrenze", "ocr_ressourcengrenze").contains(fehler.art())) {
+        if (!List.of("zeitgrenze", "ocr_zeitgrenze", "ocr_ressourcengrenze", "ocr_pixelgrenze")
+                .contains(fehler.art())) {
             nachLetztemFehlversuch(auftrag, fehler.fehlerId());
             return;
         }
@@ -167,7 +168,7 @@ public class VerarbeitenHandler implements AuftragHandler {
         if (id.isEmpty()) {
             return;
         }
-        if (speichern.grenzfehlerSetzen(auftrag.id(), id.get(), grenzfehlertext(fehler.fehlerId()))) {
+        if (speichern.grenzfehlerSetzen(auftrag.id(), id.get(), grenzfehlertext(fehler))) {
             LOG.infof("Dokument %s nach einer Verarbeitungsgrenze auf FEHLER (fehler-id=%s)", id.get(),
                     fehler.fehlerId());
         }
@@ -178,10 +179,17 @@ public class VerarbeitenHandler implements AuftragHandler {
                 + "unverändert. Verarbeitung wiederholen oder das Dokument verwerfen (Fehler-ID " + fehlerId + ").";
     }
 
-    private static String grenzfehlertext(UUID fehlerId) {
-        return "Die Verarbeitung wurde wegen einer Zeit- oder Ressourcengrenze beendet. Das Original ist unverändert. "
-                + "Einstellungen prüfen und Verarbeitung erneut starten oder das Dokument verwerfen (Fehler-ID "
-                + fehlerId + ").";
+    static String grenzfehlertext(AuftragFehler fehler) {
+        String grund = switch (fehler.art()) {
+            case "ocr_pixelgrenze" -> "Die Verarbeitung wurde beendet, weil eine Bildseite die zulässige Pixelgrenze "
+                    + "überschreitet. Das Original ist unverändert. Verwenden Sie eine Fassung mit geringerer "
+                    + "Auflösung oder teilen Sie das Dokument auf";
+            case "ocr_zeitgrenze", "zeitgrenze" -> "Die Verarbeitung wurde beendet, weil die Zeitgrenze überschritten "
+                    + "wurde. Das Original ist unverändert. Verarbeitung erneut starten oder das Dokument verwerfen";
+            default -> "Die Verarbeitung wurde wegen einer Speicher- oder Ressourcengrenze beendet. Das Original ist "
+                    + "unverändert. Einstellungen prüfen und Verarbeitung erneut starten oder das Dokument verwerfen";
+        };
+        return grund + " (Fehler-ID " + fehler.fehlerId() + ").";
     }
 
     private static UUID dokumentId(Auftrag auftrag) {
