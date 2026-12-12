@@ -5,10 +5,10 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { axeBefunde } from './gemeinsam.mjs';
+import { axeBefunde, farbschemaSetzen } from './gemeinsam.mjs';
 import { basisUrl, benutzer, keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
 import { dokumentAus } from '../hilfen/archiv-attrappe.mjs';
-import { echteDokumente } from '../hilfen/echtes-backend.mjs';
+import { direktLesen, echteDokumente } from '../hilfen/echtes-backend.mjs';
 import { platzhalterPruefen } from '../hilfen/platzhalter.mjs';
 
 Then(/^erklärt der Eingangskorb dem Treuhänder den leeren, gefilterten Zustand$/, async function () {
@@ -72,6 +72,77 @@ const karten = (welt) => {
 const eintrag = (welt, titel) =>
   karten(welt).filter({ has: welt.seite.getByRole('heading', { name: titel }) });
 
+Then(/^kann ich den erkannten Partner auf der Karte mit Tastatur anlegen$/, async function () {
+  const karte = eintrag(this, 'Rechnung Bürobedarf');
+  const knopf = karte.locator('[data-test=partner-neu-oeffnen]');
+  await knopf.focus();
+  await this.seite.keyboard.press('Enter');
+  const name = karte.locator('[data-test=partner-neu-name]');
+  await name.waitFor();
+  assert.equal(await name.inputValue(), 'Papeterie Muster AG');
+  await this.seite.waitForFunction(() => document.activeElement?.getAttribute('data-test') === 'partner-neu-name');
+  await this.seite.keyboard.press('Tab');
+  assert.equal(await karte.locator('[data-test=partner-neu-typ]').evaluate((feld) => feld === document.activeElement), true);
+  await karte.locator('[data-test=partner-neu-typ]').selectOption('ORGANISATION');
+  await karte.locator('[data-test=partner-neu-pruefen]').focus();
+  await this.seite.keyboard.press('Enter');
+  await karte.getByText('Keine ähnlichen Kontakte gefunden.').waitFor();
+  assert.equal(this.archiv.kontakte.length, 0);
+});
+
+Then(/^ist die Partneranlage bei 375 und 1280 px in beiden Farbschemata bedienbar$/,
+  { timeout: 120_000 }, async function () {
+    const bildordner = process.env.KBQANEU_BILDER ?? process.env.EINGANGSKORB_BILDER;
+    if (bildordner) await mkdir(bildordner, { recursive: true });
+    for (const breite of [375, 1280]) {
+      await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+      const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
+      await menue.waitFor();
+      if (breite < 960 && (await menue.getAttribute('aria-expanded')) === 'true') {
+        await menue.click();
+      }
+      await this.seite.waitForFunction((viewport) => {
+        const navigation = document.querySelector('mat-sidenav');
+        return (
+          navigation &&
+          !navigation.classList.contains('mat-drawer-animating') &&
+          (viewport < 960
+            ? !navigation.classList.contains('mat-drawer-opened')
+            : navigation.classList.contains('mat-drawer-opened'))
+        );
+      }, breite);
+      for (const schema of ['light', 'dark']) {
+        await farbschemaSetzen(this.seite, schema);
+        const ueberlauf = await this.seite.evaluate(() =>
+          [document.documentElement, document.querySelector('mat-sidenav-content')].some(
+            (element) => element.scrollWidth > element.clientWidth,
+          ),
+        );
+        assert.equal(ueberlauf, false);
+        assert.deepEqual(await axeBefunde(this.seite, null), []);
+        if (bildordner) {
+          await this.seite.screenshot({
+            path: join(bildordner, `partneranlage-${breite}-${schema}.png`),
+            fullPage: true,
+            animations: 'disabled',
+          });
+        }
+      }
+    }
+  },
+);
+
+When(/^ich den neuen Partner speichere$/, async function () {
+  await eintrag(this, 'Rechnung Bürobedarf').locator('[data-test=partner-neu-speichern]').click();
+});
+
+Then(/^ist der Partner nur im Entwurf der Karte gewählt$/, async function () {
+  await eintrag(this, 'Rechnung Bürobedarf').locator('[data-test=partner-gewaehlt]').waitFor();
+  assert.equal(this.archiv.kontakte.length, 1);
+  assert.equal(this.archiv.aktionen.length, 0);
+  assert.ok(!this.archiv.eintraege[0].partnerId);
+});
+
 Then(/^lässt sich die Grossansicht über das Vorschaubild öffnen und schliessen, ohne den Entwurf zu verlieren$/, async function () {
   const karte = eintrag(this, 'Beispielbeleg');
   const bild = karte.locator('button.vorschau-knopf');
@@ -92,9 +163,28 @@ Then(/^lässt sich die Grossansicht über das Vorschaubild öffnen und schliesse
   await dialog.locator('[data-test=vergroessern]').click();
   await dialog.getByText('125 %', { exact: true }).waitFor();
   assert.equal(await dialog.locator('[data-test=grosses-bild]').evaluate((img) => img.style.width), '125%');
-  assert.ok(this.archiv.vorschauAufrufe.some((aufruf) => aufruf.seite === 2));
   await dialog.locator('[data-test=datei-oeffnen]').waitFor();
-  assert.deepEqual(this.archiv.dateiAufrufe[0], { id: 'd-1', variante: 'pdfa', ansicht: 'vorschau', nr: null });
+  if (this.weiterleitung) {
+    const dokumentId = echteDokumente(this).get('Beispielbeleg');
+    assert.ok(dokumentId, 'kein echtes Eingangskorb-Dokument angelegt');
+    const vorschau = (seite) =>
+      this.weiterleitung.anfragen.find(
+        (anfrage) =>
+          anfrage.methode === 'GET' &&
+          anfrage.pfad === `/api/v1/dokumente/${dokumentId}/vorschau` &&
+          anfrage.query.get('seite') === String(seite) &&
+          anfrage.status === 200,
+      );
+    await warten(() => vorschau(1) && vorschau(2), 'echte Seitenvorschauen fehlen');
+    assert.equal(vorschau(1).headers['content-type'], 'image/png');
+    assert.equal(vorschau(2).headers['content-type'], 'image/png');
+    const dokument = await direktLesen('inhaber', 'urinet', dokumentId);
+    assert.equal(dokument.status, 'EINGANGSKORB');
+    assert.equal(dokument.titel, 'Beispielbeleg');
+  } else {
+    assert.ok(this.archiv.vorschauAufrufe.some((aufruf) => aufruf.seite === 2));
+    assert.deepEqual(this.archiv.dateiAufrufe[0], { id: 'd-1', variante: 'pdfa', ansicht: 'vorschau', nr: null });
+  }
   await this.seite.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await karte.getByLabel('Titel').inputValue(), 'Geänderter Entwurf');
@@ -105,7 +195,7 @@ Then(/^lässt sich die Grossansicht über das Vorschaubild öffnen und schliesse
 
 Then(/^ist die Grossansicht bei 375 und 1280 px bedienbar$/, { timeout: 120_000 }, async function () {
   const karte = eintrag(this, 'Beispielbeleg');
-  const bildordner = process.env.EINGANGSKORB_BILDER;
+  const bildordner = process.env.KBQANEU_BILDER ?? process.env.EINGANGSKORB_BILDER;
   if (bildordner) await mkdir(bildordner, { recursive: true });
   for (const breite of [375, 1280]) {
     await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
@@ -117,14 +207,18 @@ Then(/^ist die Grossansicht bei 375 und 1280 px bedienbar$/, { timeout: 120_000 
     });
     await dialog.locator('[data-test=grosses-bild]').waitFor();
     for (const schema of ['light', 'dark']) {
-      await this.seite.emulateMedia({ colorScheme: schema });
+      await farbschemaSetzen(this.seite, schema);
       await dialog.locator('[data-test=grosses-bild]').evaluate((bild) => bild.decode());
       const box = await dialog.boundingBox();
       assert.ok(box && box.width <= breite && box.width > breite * 0.8);
       if (breite === 375) assert.ok(box.height >= 800);
       assert.deepEqual(await axeBefunde(this.seite, null), []);
       if (bildordner) {
-        await this.seite.screenshot({ path: join(bildordner, `grossansicht-${breite}-${schema}.png`) });
+        await this.seite.screenshot({
+          path: join(bildordner, `grossansicht-${breite}-${schema}.png`),
+          fullPage: true,
+          animations: 'disabled',
+        });
       }
     }
     await dialog.locator('[data-test=grossansicht-schliessen]').click();

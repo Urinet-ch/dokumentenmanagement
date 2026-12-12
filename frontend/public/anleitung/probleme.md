@@ -9,7 +9,7 @@ Die Startseite oder eine Meldung zeigt «Ihre Sitzung ist abgelaufen. Bitte meld
 2. Melden Sie sich wie gewohnt an.
 
 ## Sie sind offline
-Oben erscheint «Sie sind offline. Daten aus dem Archiv lassen sich erst mit einer Verbindung laden.» Prüfen Sie WLAN oder mobile Daten. Sobald die Verbindung zurück ist, verschwindet die Meldung. Unter «Erfassen» können Sie auch ohne Verbindung Dokumente aufnehmen; sie werden hochgeladen, sobald wieder eine Verbindung besteht.
+Oben erscheint «Sie sind offline. Daten aus dem Archiv lassen sich erst mit einer Verbindung laden.» Prüfen Sie WLAN oder mobile Daten. Sobald die Verbindung zurück ist, verschwindet die Meldung. Unter «Erfassen» können Sie auch ohne Verbindung Dokumente aufnehmen. Zum Hochladen müssen Sie angemeldet sein; Aufnahmen ohne Anmeldung müssen Sie zuerst übernehmen.
 
 ## Keine Verbindung zum Archiv
 Eine Meldung beginnt mit «Keine Verbindung zum Archiv.» Ihre Anfrage hat das Archiv nicht erreicht. Prüfen Sie WLAN oder mobile Daten und wiederholen Sie den Schritt.

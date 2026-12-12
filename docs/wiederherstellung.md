@@ -1,5 +1,10 @@
 # Wiederherstellung
 
+Stufe B ist der Produktivbetrieb auf derselben VPS wie Stufe A; die Restore-Probe läuft getrennt auf dieser VPS.
+Der Auftrag vom 11.12.2026 nennt den Wechsel am 17.12. und Go sowie Stichtag am 18.12. Diese Zieltermine sind
+kein Nachweis des erfolgten Wechsels oder Go. Diese Anleitung beschreibt die Datenwiederherstellung in einer
+vorbereiteten Umgebung, nicht den vollständigen Neuaufbau einer VPS; dieser bleibt gemäss Req 16.31 offen.
+
 ## Voraussetzungen
 
 Wiederherstellungen erfolgen zuerst in einer getrennten Testumgebung. Die benötigten Schlüssel werden aus den
@@ -43,8 +48,9 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
 4. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
    aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche
    Zuwächse mit wiederholtem `--strom` in zeitlicher Reihenfolge aufführen; als `--inventar` das jüngste Inventar
-   verwenden. Ein Zusammenkopieren ist nicht nötig; eine bereits zusammengefügte Datei ist weiterhin zulässig:
-   Die Artefakte des Sicherungslaufs und das Lauf-Manifest sind in der
+   verwenden. Ein Zusammenkopieren ist nicht nötig; eine bereits zusammengefügte Datei ist weiterhin zulässig.
+   Das Kommando `archiv sicherung wiederherstellen` läuft im kurzlebigen Dienst `api`. Die Artefakte des Sicherungslaufs
+   und das Lauf-Manifest sind in der
    [Sicherungsdokumentation](../deploy/backup/README.md#lauf-manifest) beschrieben.
 
    ```sh
@@ -70,14 +76,19 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
 
    S3 vergibt beim Schreiben neue Versions-IDs. Das Wiederherstellungskommando aktualisiert deshalb nach erfolgreichem
    Schreiben und Sperren die passenden Referenzen der Dokumentdateien unter `archiv/` und `eingang/` in der
-   wiederhergestellten Datenbank. Die unveränderlichen Manifest-Dateien unter `manifest/` werden nicht umgeschrieben. Die Datenbankzeilen `manifest.s3_version`, `manifest.sig_s3_version` und `manifest_zeitstempel.s3_version` bleiben ebenfalls unverändert: Die Tabellen sind per Trigger nur einfügbar (Req 15), ein Umschreiben würde die Beweiskette verletzen. Nach einer Wiederherstellung zeigen diese drei Spalten deshalb auf Versions-IDs der alten Quelle, die im neuen Bucket nicht existieren. Bei der Prüfung (Schritt 5) Manifeste über Schlüssel und SHA-256 auflösen, nicht über die gespeicherte Versions-ID; Code, der Manifeste über diese Versions-ID liest (Export, Prüfwerkzeug), kann im Ziel scheitern, bis Aufgabe 5.12 die Auflösung festlegt.
+   wiederhergestellten Datenbank. Die unveränderlichen Manifest-Dateien unter `manifest/` werden nicht umgeschrieben.
+   Die Datenbankzeilen `manifest.s3_version`, `manifest.sig_s3_version` und `manifest_zeitstempel.s3_version` bleiben
+   ebenfalls unverändert: Die Tabellen sind per Trigger nur einfügbar (Req 15), ein Umschreiben würde die Beweiskette
+   verletzen. Nach einer Wiederherstellung zeigen diese drei Spalten deshalb auf Versions-IDs der alten Quelle, die
+   im neuen Bucket nicht existieren. Manifestdateien werden für Prüfung und Export über Schlüssel und SHA-256
+   aufgelöst (Aufgabe 5.12); die alten Versions-IDs sind dafür nicht massgeblich.
 5. **Prüfen.** Die Anzahl wiederhergestellter Objekte mit den Datenbankeinträgen abgleichen, Manifeste prüfen und den
    vorgesehenen Prüflauf erfolgreich abschliessen. Abweichungen sind vor der Freigabe zu klären.
 
 ## Sperrprüfung der Restore-Probe
 
 Nach der Wiederherstellung von Datenbank und Bucket prüft dieses Kommando die Objektversionen unabhängig vom
-Dokument-Prüflauf:
+Dokument-Prüflauf. `archiv sicherung sperren-pruefen` läuft im kurzlebigen Dienst `api`:
 
 ```sh
 archiv sicherung sperren-pruefen --mandant <code> [--stichprobe <0..50>]
@@ -103,7 +114,7 @@ Fehler.
 
 ## Prüflauf der Restore-Probe
 
-Nach der Sperrprüfung führt die Probe je Mandant den Prüflauf ohne Worker aus:
+Nach der Sperrprüfung führt die Probe je Mandant den Prüflauf ohne Worker im kurzlebigen Dienst `api` aus:
 
 ```sh
 archiv sicherung prueflauf --mandant <code>
@@ -111,7 +122,14 @@ archiv sicherung prueflauf --mandant <code>
 
 Das Kommando ist nur in Stufe P zulässig und verlängert keine Sperren. Es gibt eine Lauf-ID und Zähler als JSON aus.
 Exit `0` bedeutet keine Abweichung, `1` eine Abweichung und `3` einen technischen Fehler; ein ungültiger Aufruf
-endet mit `2`. Die wiederkehrende Probe und ihr automatischer Einstieg sind noch nicht umgesetzt.
+endet mit `2`. Der Repo-Stand enthält inzwischen einen maintenance-Workflow und dokumentierte grüne Workflow-Statusläufe. Diese
+Läufe belegen für sich weder den geplanten Rhythmus noch Backup, `check` und Restore aus der Zweitkopie oder alle
+Fehlerfälle. Der vollständige Betriebsnachweis und die regelmässige Ausführung bleiben offen.
+
+Der Produktions-Compose enthält zusätzlich den Werkzeug-Dienst; die Restore-Probe hat keinen entsprechenden
+Probe-Dienst. Die produktive API hängt von der Gesundheit des Werkzeug-Dienstes ab. Vor und nach einem
+Probe-Wartungsfenster ist deshalb der freigegebene Dienststatus zu prüfen; aus dem Anhalten der API darf nicht
+abgeleitet werden, dass der Werkzeug-Dienst ebenfalls angehalten oder wieder gestartet wurde.
 
 ## Aufbewahrung und Rückfall
 

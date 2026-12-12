@@ -1,4 +1,5 @@
-# Verfahrensbeschreibung «Erfassen und Archivieren»
+# Älterer Dokumentpfad «Erfassen und Archivieren»
 
-Die beiden früheren Entwürfe wurden in den ungeprüften
-[Entwurf am Zielpfad](verfahrensbeschreibung.md) zusammengeführt. Prüfung und Freigabe stehen aus.
+Die aktuelle, für die Prüfung und Freigabe vorgesehene Fassung steht unter
+[docs/verfahrensbeschreibung.md](verfahrensbeschreibung.md). Diese Datei bleibt als Verweis auf den früheren
+Dokumentpfad erhalten; sie ist selbst keine freigegebene Verfahrensbeschreibung.

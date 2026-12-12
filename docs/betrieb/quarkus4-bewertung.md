@@ -1,7 +1,8 @@
 # Bewertung Quarkus 4 und Cucumber-Hauptversionen
 
-Stand: 01.12.2026, Basis `cae354c6`. **Empfehlung: nach dem Stichtag
-01.01.2027**, nicht jetzt. Der gemeinsame Versuch ist nicht lauffähig; eine Migration
+Stand: 01.12.2026, Basis `cae354c6`. **Empfehlung: nach dem Stichtag**, nicht jetzt.
+Der Stichtag ist seit Entscheid Fabian vom 11.12.2026 der 18.12.2026 (bisher 01.01.2027).
+Der gemeinsame Versuch ist nicht lauffähig; eine Migration
 von Serialisierung, Schnittstellen und Tests ist grösser als eine kleine Anpassung.
 Auch nach dem Stichtag erst nach vollständiger Prüfung übernehmen.
 
@@ -69,7 +70,9 @@ Schlüssel sind bei der eigentlichen Migration vollständig gegen den Leitfaden 
 
 **Nicht gemessen:** Der Backend-Versuch scheiterte vor einem Quarkus-Start; es gibt
 deshalb weder RSS noch Startzeit für Quarkus 4 und keinen belastbaren Vergleich.
-Das Stufe-A-Budget von 2048 MiB für die Archivdienste ist damit nicht nachgewiesen.
+Das aktuelle Plattformbudget von 3040 MiB / 1.7 CPU (API 1024 MiB, Entscheid
+Fabian 12.12.2026; zuvor 2400 MiB nach #1202) ist damit nicht nachgewiesen. Die ältere
+Bewertung bezog sich auf das damalige Budget von 2048 MiB.
 Vor einer Übernahme sind ein vergleichbarer Start unter 3.40 und 4.x, RSS und
 Container-Gesamtspeicher einschliesslich aller Dienste sowie ein Lastlauf unter
 den geltenden Limits zu messen. Ein lokaler Test-RSS allein belegt das

@@ -72,6 +72,11 @@ Anwendung beurteilen. Bei nicht rückwärtskompatiblen oder irreversiblen
 Schema- oder Datenänderungen den alten Deploy-Lauf nicht blind erneut
 ausführen; eine Wiederherstellung der Datenbank ist ein separates Verfahren.
 
+Mit Changeset `200-dokument-schutz-statuswechsel` werden auch Bestandszeilen
+mit gesetztem `archiviert` und einem Status ungleich `ARCHIVIERT` vor Löschen
+und Leeren geschützt. Vor dem Deploy den Bestand je Mandant auf solche Zeilen
+prüfen und erforderlichen Bereinigungsbedarf vorgängig klären.
+
 ### Schema neuer als Image
 Nach einem Rückfall läuft das ältere Image auf dem neueren Schema; Liquibase
 lässt Changesets, die das ältere Image nicht kennt, stehen. Für

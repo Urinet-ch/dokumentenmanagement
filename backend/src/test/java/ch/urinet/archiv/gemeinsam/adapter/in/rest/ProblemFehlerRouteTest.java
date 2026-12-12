@@ -25,23 +25,43 @@ class ProblemFehlerRouteTest {
             MemorySize.of(10 * MB));
 
     @Test
-    void uploadGiltBisZurGesamtgrenze() {
-        assertThat(route.grenze("multipart/form-data; boundary=x")).isEqualTo(500 * MB);
-        assertThat(route.grenze(" Multipart/Form-Data;boundary=x")).isEqualTo(500 * MB);
+    void uploadPfadeGeltenBisZurGesamtgrenze() {
+        assertThat(route.grenze("POST", "/api/v1/dokumente", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente", " Multipart/Form-Data;boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente/generator", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/api/v1/importe/crm", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/api/v1/wissensentwuerfe/import", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/public/v1/erfassung/dokumente", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/api/v1/public/v1/erfassung/dokumente", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
     }
 
     @Test
-    void alleAnderenAnfragenNurBisZurKleinenGrenze() {
-        assertThat(route.grenze("application/json")).isEqualTo(10 * MB);
-        assertThat(route.grenze("application/octet-stream")).isEqualTo(10 * MB);
-        assertThat(route.grenze("multipart/mixed; boundary=x")).isEqualTo(10 * MB);
-        assertThat(route.grenze(null)).isEqualTo(10 * MB);
+    void alleAnderenPfadeNurBisZurKleinenGrenze() {
+        assertThat(route.grenze("POST", "/api/v1/kontakte", "multipart/form-data; boundary=x"))
+                .isEqualTo(10 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente/123/datei", "multipart/form-data; boundary=x"))
+                .isEqualTo(10 * MB);
+        assertThat(route.grenze("GET", "/api/v1/dokumente", "multipart/form-data; boundary=x"))
+                .isEqualTo(10 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente", "application/json")).isEqualTo(10 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente", "application/octet-stream")).isEqualTo(10 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente", "multipart/mixed; boundary=x")).isEqualTo(10 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente", null)).isEqualTo(10 * MB);
     }
 
     @Test
     void dieKleinereGrenzeGewinnt() {
-        ProblemFehlerRoute knapp = new ProblemFehlerRoute(Optional.of(MemorySize.of(MB)), MemorySize.of(10 * MB));
-        assertThat(knapp.grenze("application/json")).isEqualTo(MB);
+        ProblemFehlerRoute knapp = new ProblemFehlerRoute(Optional.of(MemorySize.of(MB)),
+                MemorySize.of(10 * MB));
+        assertThat(knapp.grenze("POST", "/api/v1/dokumente", "multipart/form-data; boundary=x")).isEqualTo(MB);
+        assertThat(knapp.grenze("POST", "/api/v1/kontakte", "application/json")).isEqualTo(MB);
     }
 
     @Test

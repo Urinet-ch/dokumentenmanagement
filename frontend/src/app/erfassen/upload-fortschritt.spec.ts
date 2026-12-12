@@ -135,14 +135,18 @@ describe('UploadFortschritt', () => {
     vi.useFakeTimers();
     fortschritt.benutzerWechsel({ benutzer: 'benutzer-1', mandant: 'urinet' });
     const quelle = new Subject<UploadEreignis>();
+    const speichern = vi.spyOn(Storage.prototype, 'setItem');
     const seite = fortschritt.verfolgen(['a.pdf', 'b.pdf'], quelle).subscribe();
+    expect(speichern).toHaveBeenCalledTimes(1);
     quelle.next({ typ: 'fortschritt', prozent: 40 });
-    seite.unsubscribe();
     quelle.next({ typ: 'fortschritt', prozent: 65 });
+    expect(speichern).toHaveBeenCalledTimes(1);
+    seite.unsubscribe();
     expect(fortschritt.eintraege().map((eintrag) => [eintrag.status, eintrag.prozent]))
       .toEqual([['UEBERTRAGUNG', 65], ['UEBERTRAGUNG', 65]]);
     expect(fortschritt.aktiv(fortschritt.eintraege()[0])).toBe(true);
     quelle.next({ typ: 'fertig', ergebnisse: [angenommen()] });
+    expect(speichern).toHaveBeenCalledTimes(2);
     expect(fortschritt.eintraege().map((eintrag) => eintrag.status)).toEqual(['NEU']);
     await vi.advanceTimersByTimeAsync(0);
     http.expectOne('/api/v1/dokumente/dokument-1').flush({ status: 'EINGANGSKORB' });

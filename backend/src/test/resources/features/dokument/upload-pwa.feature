@@ -135,6 +135,7 @@ Funktionalität: Upload im Browser
     Dann hat das Archiv einen Upload mit «fortschritt.pdf» ohne «zusammenfassen» erhalten
     Und hat das Archiv daraus je Datei ein Dokument angelegt
     Und sehe ich den Upload-Fortschritt für «fortschritt.pdf» als «Wartet»
+    Und ist die Upload-Fortschrittsanzeige bei 375 und 1280 px in beiden Farbschemata barrierefrei
     Und passt die Fortschrittsanzeige bei 375 px ohne horizontales Scrollen
     Wenn ich im Menü «Suche» wähle
     Dann bin ich auf der Seite «/suche»

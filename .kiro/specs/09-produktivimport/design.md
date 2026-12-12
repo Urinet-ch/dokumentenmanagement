@@ -61,7 +61,7 @@ Für das Design massgeblich:
 | Token-Scopes `generator`, `import`, `webseite-lesen`, `webseite-erfassung` | umgesetzt | kein Scope `upload`; `import` wird erweitert |
 | Benachrichtigung des Inhabers `InhaberBenachrichtigung` | umgesetzt | neue Anlässe Scan-Eingang |
 | `belegnummer_alias`, `dokument_beziehung`, Hauptfassung, Textähnlichkeit, Quellläufe, Stapel, SFTP | fehlt | in dieser Spec |
-| Compose: Dienste `api`, `db`, `kc`; kein `ports:`; Budget 2048 MiB und 1.5 CPU voll belegt | umgesetzt | E10 (Weg nach aussen) und E11 (Budget) vor dem Dienst `sftp` |
+| Compose: Dienste `api`, `db`, `kc`; kein `ports:`; Budget beider Stufen 3040 MiB und 1.7 CPU (Entscheid Fabian 12.12.2026), API 1024 MiB nach #1202 | umgesetzt | E10 (Weg nach aussen) und E11 (Budget) vor dem Dienst `sftp`; Stufe B nach Spec 01, 16.30 |
 | Testmandant | fehlt | Probelauf in einem Mandanten `probe-scan` nach Spec 03, Muster Mandant anlegen |
 
 ## Architecture
@@ -165,10 +165,7 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   zusätzlich am internen Netz, nie an `web`; Traefik erreicht ihn über den TCP-Router `archiv-sftp` mit Pflicht-
   Middleware `archiv-sftp-allow`. Deren Quellbereiche kommen ohne Standard aus `ARCHIV_SFTP_ALLOWED_CIDRS`.
   Ein Host-Port wird nicht veröffentlicht. Der Netzwechsel setzt die Einrichtung in 28.4 voraus.
-- Das Compose-Budget beträgt mit `sftp` und Werkzeug-Dienst 3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026 für Stufe A und B; zuvor 2400 MiB / 1.7 CPU und 1.6 CPU). Die Budgetprüfung verlangt für `sftp` genau die E11-Limits;
-  die damaligen Workflow-Werte, die Pflichtvariable und der Image-/Secret-Transfer liegen als Vorschlag in
-  `docs/betrieb/sftp-deploy-workflow.diff`. Die nachfolgende Erhöhung auf 1.7 CPU wurde mit dem
-  Werkzeug-Dienst im Deploy-Workflow übernommen.
+- Das Compose-Budget beträgt für Stufe A und Stufe B mit `sftp` und Werkzeug-Dienst je 3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026; zuvor 2400 MiB); der API-Dienst erhält 1024 MiB. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits. Die Anpassung des Workflow-Budgetwerts liegt als Vorschlag in `docs/betrieb/speicherbudget-deploy-workflow.diff`; diese Datei ändert keine Workflow-Datei.
 - Die erfolgreiche Dateiübernahme protokolliert die Grösse aus dem Staging vor dem atomaren Hardlink. Dadurch bleibt
   ein Upload erfolgreich, wenn der Worker den Zielnamen unmittelbar nach der Veröffentlichung übernimmt.
 
@@ -245,8 +242,9 @@ Status den Folgeauftrag nicht verhindert.
 Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.1 bis 3 versioniert (Standard 0.5);
 `StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
 sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
-rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
-von 30 Sekunden je Seite. Zusätzlich begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
+rastert jede Seite bei 150 dpi in einer eigenen JVM, mit einer Frist von 30 Sekunden je Seite. Seitenanalyse und
+Vorschau teilen sich einen Prozessplatz; insgesamt läuft höchstens ein solcher Prozess gleichzeitig. Zusätzlich
+begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
 die gesamte Analyse eines Stapels einschliesslich Wartezeit auf den Analyseplatz. Bei Ablauf wird ein laufender
 Worker beendet, die Analyse mit der Meldung «Gesamtzeitgrenze der Stapelanalyse überschritten» abgebrochen und keine
 Teilergebnisliste zurückgegeben; das Original bleibt unverändert. Der Adapter gibt die Meldung als wertefreie
@@ -418,8 +416,9 @@ Umsetzung (Aufgabe 28.10):
   mit der bestehenden `Sichtbarkeit` und entfernt unzulässige Dokument-IDs auch aus den Seitenzeilen.
 - Die Vorschau kopiert das Stapel-Original temporär ins Arbeitsverzeichnis und rendert die ausgewählte Seite mit
   PDFBox in einem eigenen Prozess mit 192 MiB Heap, derselben konfigurierten PDF-Grösse, Seitenzahl und Seitenfrist wie
-  die Analyse, höchstens einem Vorschauprozess gleichzeitig, 16 Millionen Pixel und 64 MiB PNG-Ausgabe. Der Prozess
-  wird nach Fristablauf beendet; temporäre Dateien werden nach Erfolg, Fehler oder Abbruch entfernt.
+  die Analyse. Vorschau und Seitenanalyse teilen sich einen Prozessplatz; insgesamt läuft höchstens ein solcher
+  Prozess gleichzeitig. Die Vorschau begrenzt die Ausgabe auf 16 Millionen Pixel und 24 MiB PNG. Der Prozess wird
+  nach Fristablauf beendet; temporäre Dateien werden nach Erfolg, Fehler oder Abbruch entfernt.
 - A26-Aktionen sperren den Stapel und den Auftragstyp innerhalb der Transaktion und reihen genau einen
   `STAPEL_TRENNEN`-Auftrag mit der passenden Aktion ein. Die Seite zeigt `knapp_leer` im Protokoll und markiert die
   Aktion nur mit A26; die Eingangskorb-Abfrage nach angehaltenen Stapeln erfolgt nur mit A25.
@@ -962,12 +961,12 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 
 ## Open Points
 - E6 (entschieden von Fabian am 30.11.2026 nach dem Spike 27.4): SFTP. Nötig ist nur das ältere Verfahren `ssh-rsa`; Bericht `docs/spikes/09-scanner-sftp.md`. Der Rückfall über den E-Mail-Eingang (28.11) entfällt.
-- E7: **entschieden von Fabian am 28.11.2026** mit Variante B: Stichtag 01.01.2027, Bestand 2026 bis 31.01.2027 importiert (bisher «Richtwert 01.01.2027 … Richtwert 31.01.2027, abhängig vom Entscheid #731»).
+- E7: **entschieden von Fabian am 28.11.2026** mit Variante B: Stichtag 01.01.2027, Bestand 2026 bis 31.01.2027 importiert. **Geändert 11.12.2026:** Stichtag und Go neu 18.12.2026; Bestandstermin unverändert. **Nachtrag 11.12.2026:** Ab dem 18.12. nehmen alle normalen Eingänge Belege jedes Datums an, auch ältere Belege und Nachzügler nach dem Bestandsimport; es gibt keine Datumssperre. Rechnungs- bzw. Belegdatum bestimmt das Geschäftsjahr; das Steuerjahr wird daraus vorbelegt und bleibt für begründete Korrekturen änderbar (Req 16.8). Die Abgrenzung gegenüber dem Bestand und die Behandlung am Jahreswechsel sind damit entschieden; OD-15 wird nicht vorgezogen.
 - E8 (entschieden von Fabian am 28.11.2026): ja, private Zahlungsquittungen kommen als Anhang zum Beleg (Aktion `ANHANG`, Requirement 11.6).
 - E9 (entschieden von Fabian am 28.11.2026): ja, Projektdokumente nur als freigegebene PDF (Quelle `<quelle-projekt>`).
 - E10 (entschieden von Fabian am 01.12.2026): Variante (c), Tailnet über Heimserver-Relais. Die VPS veröffentlicht `SFTP_PORT` nur auf `127.0.0.1`; `tailscale serve --tcp` macht den Eingang im Tailnet erreichbar. Der Heimserver leitet über einen gehärteten systemd-Dienst an den als Variable konfigurierten Tailnet-DNS-Namen der VPS weiter. Nach dem Cutover entfällt die ufw- und nach erfolgreicher Prüfung die Cloud-Firewall-Regel für `SFTP_PORT`; die Compose-Policy erlaubt im Tailnet-Modus ausschliesslich `172.31.254.1/32` (Docker-Gateway, Nachweis oben). Die App-Compose bleibt ohne `ports:`; der Compose-Vertrag #848 und Workflow #864 liegen auf `main`. Der öffentliche Eingang bleibt bis zum Cutover bestehen; Reihenfolge und operativer Rollback stehen in Aufgabe 28.4. Die Quelladress-Sperre im SFTP-Dienst unterscheidet hinter Traefik keine Clients mehr; Schlüssel-Anmeldung und die globale Sitzungsgrenze bleiben Pflicht.
-- E11 (entschieden von Fabian am 28.11.2026): Budget Stufe A +96 MiB und +0.1 CPU für den Dienst `sftp` (`mem_limit` 96m, Heap 48m, `cpus` 0.1), neu höchstens 2144 MiB und 1.6 CPU; Compose, `DeployHaertungTest` und `.github/scripts/pruefe-speicherbudget.py` ziehen das mit Aufgabe 28.3 nach, bis dahin galt 2048 MiB und 1.5 CPU. Seit 10.12.2026 gilt für Stufe A, seit dem Entscheid Fabian vom 11.12.2026 auch für Stufe B wegen des Werkzeug-Dienstes 1.7 CPU; nach Messung 31.3 galt für beide Stufen 2400 MiB. Entscheid Fabian 12.12.2026: neu 3040 MiB / 1.7 CPU für Stufe A und B.
+- E11 (entschieden von Fabian am 28.11.2026): Budget Stufe A +96 MiB und +0.1 CPU für den Dienst `sftp` (`mem_limit` 96m, Heap 48m, `cpus` 0.1), umgesetzt mit Aufgabe 28.3. Seit dem Entscheid Fabian vom 12.12.2026 gilt für beide Stufen ein Gesamtbudget von je 3040 MiB / 1.7 CPU inklusive Werkzeug-Dienst; der API-Dienst erhält 1024 MiB. Die Compose-Prüfung umfasst alle aktiven Dienste.
 - E12 (entschieden von Fabian am 28.11.2026): ja, Dateinamen-Regeln dürfen Vorschlagsfelder mit Sicherheit 1.0 vorsetzen; der Mensch bestätigt wie bisher im Eingangskorb, ein Widerspruch zur OCR ergibt einen Hinweis (9.3); der Dateiname bleibt aus dem Prompt (Ergänzung zu Spec 01, 3.11 und 3.12).
 - E13 (entschieden von Fabian am 28.11.2026): Seiten verworfener Dokumente bleiben im gesperrten Stapel-Original (ADR-018); die Alternative (Original nach der Entscheidung durch die Auszüge ersetzen) entfällt.
-- Entscheid #731: Start mit Echtbelegen (Varianten A, B, C); bestimmt, wann und wo Welle 30 laufen darf. **Entschieden von Fabian am 28.11.2026: Variante B** – Welle 30 läuft auf der bestehenden VPS (Stufe B), nach den Gates aus Spec 01, Welle 31 (ADR-020). E11 (entschieden von Fabian am 28.11.2026: +96 MiB / +0.1 CPU für `sftp`, Budget 2144 MiB / 1.6 CPU; Eintrag oben mit PR #749) galt auch für Stufe B; Entscheid Fabian 11.12.2026: wegen des Werkzeug-Dienstes neu 2400 MiB / 1.7 CPU; Entscheid Fabian 12.12.2026: neu 3040 MiB / 1.7 CPU (Spec 01, 16.30).
+- Entscheid #731: Start mit Echtbelegen (Varianten A, B, C); bestimmt, wann und wo Welle 30 laufen darf. **Entschieden von Fabian am 28.11.2026: Variante B** – Welle 30 läuft auf der bestehenden VPS (Stufe B), nach den Gates aus Spec 01, Welle 31 (ADR-020; Leistungsmessung 31.6 ist seit Entscheid Fabian vom 11.12.2026 kein Gate mehr). Für beide Stufen gilt gemäss dem Entscheid vom 12.12.2026 ein Budget von 3040 MiB / 1.7 CPU inklusive Werkzeug-Dienst; der API-Dienst erhält 1024 MiB. Für Stufe B gilt zusätzlich Spec 01, 16.30.
 - K6 feste Adresse oder DNS-Name; K7 Verfahren des Geräts (Spike 27.3); K8 `<papierbestand>`; K9 Gmail-Zugang; K11 `<startwerte-vollstaendigkeit>` und Begründungen `<erwartete-luecken>`. K10 ist mit der Bestandsaufnahme erledigt.

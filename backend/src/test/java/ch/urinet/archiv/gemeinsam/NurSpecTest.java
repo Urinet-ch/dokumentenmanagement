@@ -69,12 +69,41 @@ class NurSpecTest {
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}/datei"),
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/steuer-markierungen"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/dokumente/{id}/steuer-markierungen/mehrfach"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/ablehnen"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/wissen-ingest"),
                     "`wissen/ingest.feature (@req-5.2, @req-5.7, @req-20.11)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/pruefsummen"),
                     "`QuellenSchritte (@req-10.6)`"),
             Map.entry(new Endpunkt("DELETE", "/api/v1/dokumente/{id}/wissensquelle"),
                     "`wissen/markierung.feature (@req-20.3)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/kontakte"),
+                    "`kontakt/kontakte.feature (@req-2.6, @req-1.2); "
+                            + "kontakt/kontakte-pflegen.feature (@req-17.5)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/kontakte"),
+                    "`kontakt/kontakte.feature (@req-2.18); kontakt/kontakte-pflegen.feature (@req-2.18)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/kontakte/liste"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.3, @req-17.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/kontakte/{kontaktId}"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.3, @req-17.5)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/kontakte/{kontaktId}"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.6, @req-17.10)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/kontakte/{kontaktId}/aktiv"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.6, @req-17.10, @req-17.15)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/kontakte/{kontaktId}/inaktiv"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.6, @req-17.10, @req-17.11)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/kontakte/{kontaktId}/verweise"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.3, @req-17.6)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/kontakte/{kontaktId}/zusammenfuehren"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.6, @req-17.7, @req-17.10)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/quellen"),
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/quellen/{code}/laeufe"),
@@ -107,8 +136,37 @@ class NurSpecTest {
                     "`WissenLesenSchritte (@req-3.1)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/eingehend"),
                     "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/webseitenfreigabe"),
+                    "`konfiguration/MandantenIsolationTest.wissensseitenBleibenBeimMandantenAusDerAnmeldung`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/wissensseiten/{id}/webseitenfreigabe"),
+                    "`konfiguration/MandantenIsolationTest.wissensseitenBleibenBeimMandantenAusDerAnmeldung`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/steuerjahre/{jahr}/mappen"),
+                    "`steuerunterlagen/mappe.feature (@req-6.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/mappen/{id}"),
+                    "`steuerunterlagen/mappe.feature (@req-6.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/mappen/{id}/download"),
+                    "`steuerunterlagen/mappe.feature (@req-6.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuer-mappen/{id}"),
+                    "`steuerunterlagen/mappe.feature (@req-6.5)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/steuer/uebersicht/{jahr}/mehrfach"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/csv"),
+                    "`steuerunterlagen/steuer-uebersicht-pwa.feature (@req-5.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/xlsx"),
+                    "`steuerunterlagen/steuer-uebersicht-pwa.feature (@req-5.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/exporte"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/exporte"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/exporte/{id}"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/exporte/{id}/datei"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/wissensbasis/log"),
                     "`WissenLesenSchritte (@req-3.1)`"));
+
+    private static final String ALLGEMEINER_LAUFZEITTEST =
+            "`konfiguration/MandantenIsolationTest.alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung`";
 
     @TempDir
     Path tmp;
@@ -389,7 +447,7 @@ class NurSpecTest {
         assertThat(endpunkte).containsAll(LAUFZEITTEST_NACH_ENDPUNKT.keySet());
         EndpunktWaechterTest.inventarEndpunkte().forEach(e -> {
             Endpunkt endpunkt = new Endpunkt(e.methode(), e.pfad());
-            String test = LAUFZEITTEST_NACH_ENDPUNKT.get(endpunkt);
+            String test = laufzeittest(endpunkt);
             String vertraulichkeit = vertraulichkeit(e.ressource(), endpunkt, test);
             boolean dokumentdaten = bearbeitetDokumentdaten(e.ressource(), endpunkt);
             assertThat(vertraulichkeit.startsWith("`geprüft in "))
@@ -408,7 +466,8 @@ class NurSpecTest {
             testklassen = dateien.filter(p -> p.toString().endsWith(".java"))
                     .map(p -> p.getFileName().toString().replace(".java", "")).toList();
         }
-        LAUFZEITTEST_NACH_ENDPUNKT.values().stream().flatMap(test -> testPfade(test).stream()).forEach(pfad -> {
+        Stream.concat(LAUFZEITTEST_NACH_ENDPUNKT.values().stream(), Stream.of(ALLGEMEINER_LAUFZEITTEST))
+                .flatMap(test -> testPfade(test).stream()).forEach(pfad -> {
             if (pfad.endsWith(".feature") || pfad.contains(".feature/")) {
                 assertThat(Files.exists(REPO.resolve("backend/src/test/resources/features").resolve(pfad)))
                         .as("Feature " + pfad).isTrue();
@@ -438,6 +497,9 @@ class NurSpecTest {
                 bedeutet, dass dafür kein solcher Nachweis zugeordnet ist. Die Lücken werden in B3 (Aufgabe 43.3)
                 geprüft. «geprüft in» bezeichnet zugeordnete Laufzeittests, nicht zwingend einen Nachweis der
                 Vertraulichkeit: In 43.3 jede solche Zeile und den Inhalt der Tests einzeln daraufhin prüfen.
+                Der Sammeltest `MandantenIsolationTest.alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung`
+                prüft unangemeldete Aufrufe und belegt nur die Authentifizierungsmarkierung, nicht Rollen,
+                Mandantentrennung oder Vertraulichkeit je Endpunkt.
                 Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` starten.
 
                 | Pfad | Methode | Ressource | Rechteprüfung | Mandantenbezug | Vertraulichkeit | Test |
@@ -445,7 +507,7 @@ class NurSpecTest {
                 """);
         for (EndpunktWaechterTest.InventarEndpunkt e : endpunkte) {
             Endpunkt endpunkt = new Endpunkt(e.methode(), e.pfad());
-            String test = LAUFZEITTEST_NACH_ENDPUNKT.get(endpunkt);
+            String test = laufzeittest(endpunkt);
             if (!RESSOURCEN_MIT_DOKUMENTDATEN.contains(e.ressource())
                     && !RESSOURCEN_OHNE_DOKUMENTDATEN.contains(e.ressource())
                     && !RESSOURCEN_GEMISCHT.contains(e.ressource())) {
@@ -460,6 +522,10 @@ class NurSpecTest {
                     .append(System.lineSeparator());
         }
         return markdown.toString();
+    }
+
+    private static String laufzeittest(Endpunkt endpunkt) {
+        return LAUFZEITTEST_NACH_ENDPUNKT.getOrDefault(endpunkt, ALLGEMEINER_LAUFZEITTEST);
     }
 
     private static String vertraulichkeit(String ressource, Endpunkt endpunkt, String test) {

@@ -182,8 +182,15 @@ export function echteDokumente(welt) {
  * BrowserBackendTest setzt es auf Anfrage per SQL auf EINGANGSKORB oder FEHLER, ohne Vorschlag und ohne Titel; nur
  * für EINGANGSKORB setzt der optionale `titel` einen Titel (Chat-Quellen tragen den Titel).
  */
-export async function statusSetzen(mandant, id, status, titel = undefined) {
-  await testhilfe({ mandant, dokument: id, status, ...(titel ? { titel } : {}) });
+export async function statusSetzen(mandant, id, status, titel = undefined, { seiten, vorschlag = false } = {}) {
+  await testhilfe({
+    mandant,
+    dokument: id,
+    status,
+    ...(titel ? { titel } : {}),
+    ...(seiten === undefined ? {} : { seiten }),
+    ...(vorschlag ? { vorschlag } : {}),
+  });
 }
 
 /** Führt den angegebenen Exportauftrag mit dem echten Handler im Testmodus aus. */

@@ -100,6 +100,8 @@ class AuftragArbeiterTest {
     @BeforeEach
     void vorbereiten() throws Exception {
         hilfe.vorbereiten();
+        // Aufträge anderer Testklassen derselben JVM würden vom Arbeiter dieses Tests mit abgeholt (Reihenfolgeabhängigkeit)
+        hilfe.ausfuehren("delete from public.auftrag");
     }
 
     @AfterEach

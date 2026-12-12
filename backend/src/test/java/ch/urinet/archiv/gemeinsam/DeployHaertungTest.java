@@ -159,6 +159,20 @@ class DeployHaertungTest {
     }
 
     @Test
+    void apiBegrenztGleichzeitigeAnfragenProQuelladresse() throws IOException {
+        Map<String, Object> labels = karte(dienste().get("api").get("labels"));
+        assertThat(labels)
+                .containsEntry("traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.amount", "24")
+                .containsEntry("traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.ipstrategy.depth",
+                        "0")
+                .containsEntry("traefik.http.routers.archiv-api.middlewares",
+                        "archiv-sts,archiv-drossel,archiv-api-gleichzeitig")
+                .doesNotContainKeys(
+                        "traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.requestheadername",
+                        "traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.requesthost");
+    }
+
+    @Test
     void sftpIstNurMitArchivNetzenUndDemGemeinsamenEingangsvolumeVerbunden() throws IOException {
         Map<String, Map<String, Object>> alleDienste = dienste();
         Map<String, Object> sftp = alleDienste.get("sftp");

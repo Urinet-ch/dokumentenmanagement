@@ -410,6 +410,7 @@
                 type="search"
                 autocomplete="off"
                 data-test="partner-suche"
+                [disabled]="partnerNeuOffen()"
                 [attr.aria-required]="pflicht('partner') || null"
                 [attr.aria-invalid]="ungueltig('partner') || null"
                 [attr.aria-describedby]="d.id + '-partner-hinweis' + (erkannterPartner() ? ' ' + d.id + '-partner-vorschlag' : '')"
@@ -440,6 +441,67 @@
                     </ul>
                   }
                 </div>
+              }
+              @if (darfPartnerAnlegen()) {
+                @if (!partnerNeuOffen()) {
+                  <button mat-stroked-button type="button" data-test="partner-neu-oeffnen" (click)="partnerNeuOeffnen()">
+                    {{ texte.partnerNeuOeffnen }}
+                  </button>
+                } @else {
+                  <fieldset class="zusatzfelder" data-test="partner-neu">
+                    <legend>{{ texte.partnerNeuOeffnen }}</legend>
+                    <div class="feld">
+                      <label [for]="d.id + '-partner-neu-name'">{{ texte.partnerNeuName }}</label>
+                      <input [id]="d.id + '-partner-neu-name'" data-test="partner-neu-name"
+                        type="text" maxlength="200" aria-required="true"
+                        [value]="partnerNeuName()" [disabled]="partnerNeuLaeuft()"
+                        (input)="partnerNeuNameSetzen(wert($event))" />
+                    </div>
+                    <div class="feld">
+                      <label [for]="d.id + '-partner-neu-typ'">{{ texte.partnerNeuTyp }}</label>
+                      <select [id]="d.id + '-partner-neu-typ'" data-test="partner-neu-typ"
+                        aria-required="true" [disabled]="partnerNeuLaeuft()"
+                        (change)="partnerNeuTypSetzen(wert($event))">
+                        <option value="">{{ texte.partnerNeuTypWaehlen }}</option>
+                        <option value="ORGANISATION">{{ texte.partnerNeuOrganisation }}</option>
+                        <option value="PERSON">{{ texte.partnerNeuPerson }}</option>
+                      </select>
+                    </div>
+                    @if (partnerNeuFehler()) {
+                      <p class="hinweis gefahr" role="alert">{{ partnerNeuFehler() }}</p>
+                    }
+                    @if (partnerNeuLaeuft()) {
+                      <p role="status">{{ texte.partnerNeuLaeuft }}</p>
+                    }
+                    @if (partnerNeuTreffer(); as aehnliche) {
+                      <div aria-live="polite">
+                        <p>{{ aehnliche.length ? texte.partnerNeuAehnliche : texte.partnerNeuKeine }}</p>
+                        <ul class="treffer" data-test="partner-neu-treffer">
+                          @for (kontakt of aehnliche; track kontakt.id) {
+                            <li><button mat-stroked-button type="button" [disabled]="partnerNeuLaeuft()"
+                              (click)="partnerNeuAuswaehlen(kontakt)">{{ kontaktName(kontakt) }}</button></li>
+                          }
+                        </ul>
+                      </div>
+                    }
+                    <div class="knoepfe">
+                      @if (partnerNeuGeprueft()) {
+                        <button mat-flat-button type="button" data-test="partner-neu-speichern"
+                          [disabled]="partnerNeuLaeuft() || !partnerNeuTyp()" (click)="partnerNeuSpeichern()">
+                          {{ texte.partnerNeuSpeichern }}
+                        </button>
+                      } @else {
+                        <button mat-stroked-button type="button" data-test="partner-neu-pruefen"
+                          [disabled]="partnerNeuLaeuft()" (click)="partnerNeuPruefen()">
+                          {{ texte.partnerNeuPruefen }}
+                        </button>
+                      }
+                      <button mat-button type="button" [disabled]="partnerNeuLaeuft()" (click)="partnerNeuAbbrechen()">
+                        {{ texte.abbrechen }}
+                      </button>
+                    </div>
+                  </fieldset>
+                }
               }
             }
           </div>
@@ -612,10 +674,10 @@
             </div>
           }
           <div class="knoepfe">
-            <button mat-flat-button type="submit" [disabled]="laeuft() || k.status !== 'ok'">
+            <button mat-flat-button type="submit" [disabled]="laeuft() || partnerNeuOffen() || k.status !== 'ok'">
               {{ laeuft() ? texte.bestaetigenLaeuft : texte.bestaetigen }}
             </button>
-            <button mat-button type="button" [disabled]="laeuft()" (click)="schliessen()">
+            <button mat-button type="button" [disabled]="laeuft() || partnerNeuLaeuft()" (click)="schliessen()">
               {{ texte.aendernSchliessen }}
             </button>
           </div>

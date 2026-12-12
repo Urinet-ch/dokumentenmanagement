@@ -347,6 +347,20 @@ public class VollstaendigkeitSchritte {
         }
     }
 
+    @Angenommen("die Belege der Vollständigkeitsprüfung gingen am {string} ein")
+    public void eingangSetzen(String zeitpunkt) throws SQLException {
+        OffsetDateTime eingang = OffsetDateTime.parse(zeitpunkt);
+        for (Ort dokument : dokumente) {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement befehl = verbindung.prepareStatement("update "
+                         + new MandantCode(dokument.mandant()).schema() + ".dokument set eingang = ? where id = ?")) {
+                befehl.setObject(1, eingang);
+                befehl.setObject(2, dokument.id());
+                befehl.executeUpdate();
+            }
+        }
+    }
+
     private void einfuegen(Connection verbindung, String mandant, String art, String vertraulichkeit, LocalDate datum,
                            String belegnummer, Kontakt partner, Map<String, String> zusatz, String status,
                            boolean bestaetigt) throws SQLException {
