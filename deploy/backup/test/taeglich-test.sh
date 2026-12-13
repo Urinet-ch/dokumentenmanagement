@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
+source "$repo_root/deploy/backup/test/shelltest-diagnose.sh"
 script="$repo_root/deploy/backup/taeglich.sh"
 temp=$(mktemp -d)
-trap 'rm -rf -- "$temp"' EXIT
+shelltest_start "$temp"
 
 # Echtes age (falls vorhanden) vor dem Voranstellen der Attrappen auflösen.
 echtes_age=$(command -v age 2>/dev/null || true)
@@ -316,13 +317,6 @@ export ARCHIV_AGE_EMPFAENGER_PROBE=$schluessel_b
 export ARCHIV_DOCKER_BIN=docker
 export ARCHIV_AGE_BIN=age-mock
 printf 'synthetic compose\n' > "$ARCHIV_COMPOSE_FILE"
-
-assert() {
-  if ! "$@"; then
-    printf 'Test fehlgeschlagen: %s\n' "$*" >&2
-    exit 1
-  fi
-}
 
 dateirechte() {
   stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"
@@ -936,8 +930,11 @@ export MOCK_KILL_AT=
 
 # Letzter vollständiger Lauf (mit FERTIG) im Sicherungsverzeichnis.
 neuester_lauf() {
-  find "$ARCHIV_SICHERUNGSVERZEICHNIS/laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' -exec test -e '{}/FERTIG' ';' -print \
-    | LC_ALL=C sort | tail -n 1
+  local laeufe="$ARCHIV_SICHERUNGSVERZEICHNIS/laeufe" laufname
+  # Nur Laufnamen sortieren; Verzeichnispfade können Bindestriche enthalten, die PID-Endung ist numerisch.
+  laufname=$(find "$laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' -exec test -e '{}/FERTIG' ';' \
+    -exec basename '{}' ';' | LC_ALL=C sort -t- -k2,2 -k3,3n | tail -n 1)
+  [[ -z $laufname ]] || printf '%s/%s\n' "$laeufe" "$laufname"
 }
 # Summe des Chiffrats einer Datei laut SHA256SUMS.
 summe_von() {
@@ -951,6 +948,14 @@ sicherung_lauf() {
   "$script" 2> "$temp/kette.stderr" || { cat "$temp/kette.stderr" >&2; exit 1; }
   sleep 1
 }
+
+gleichzeitige_laeufe="$temp/gleichzeitige-laeufe"
+mkdir -p "$gleichzeitige_laeufe/laeufe/lauf-20261116T000000Z-9000" \
+  "$gleichzeitige_laeufe/laeufe/lauf-20261116T000000Z-10000"
+: > "$gleichzeitige_laeufe/laeufe/lauf-20261116T000000Z-9000/FERTIG"
+: > "$gleichzeitige_laeufe/laeufe/lauf-20261116T000000Z-10000/FERTIG"
+export ARCHIV_SICHERUNGSVERZEICHNIS=$gleichzeitige_laeufe
+assert test "$(neuester_lauf)" = "$gleichzeitige_laeufe/laeufe/lauf-20261116T000000Z-10000"
 
 export ARCHIV_SICHERUNGSVERZEICHNIS="$temp/kette"
 
