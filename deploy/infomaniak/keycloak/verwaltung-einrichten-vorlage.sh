@@ -55,7 +55,8 @@ jq -n '{
   serviceAccountsEnabled: true
 }' > "$arbeitsverzeichnis/client.json"
 if (( anzahl == 0 )); then
-  kc create clients -r "$realm" -f "$arbeitsverzeichnis/client.json" >/dev/null
+  jq '. + {fullScopeAllowed: false}' "$arbeitsverzeichnis/client.json" > "$arbeitsverzeichnis/neuer-client.json"
+  kc create clients -r "$realm" -f "$arbeitsverzeichnis/neuer-client.json" >/dev/null
   kc get clients -r "$realm" -q clientId=archiv-verwaltung > "$arbeitsverzeichnis/clients.json"
 fi
 client_id=$(jq -er '[.[] | select(.clientId == "archiv-verwaltung") | .id] | if length == 1 then .[0] else error("Client fehlt") end' "$arbeitsverzeichnis/clients.json")
@@ -64,6 +65,27 @@ kc update "clients/$client_id" -r "$realm" -f "$arbeitsverzeichnis/client.json" 
 kc get client-scopes -r "$realm" > "$arbeitsverzeichnis/scopes.json"
 scope_id=$(jq -er '[.[] | select(.name == "kc-admin-api") | .id] | if length == 1 then .[0] else error("Scope kc-admin-api fehlt") end' "$arbeitsverzeichnis/scopes.json")
 kc update "clients/$client_id/default-client-scopes/$scope_id" -r "$realm" >/dev/null
+
+kc get clients -r "$realm" -q clientId=realm-management > "$arbeitsverzeichnis/management.json"
+management_id=$(jq -er '[.[] | select(.clientId == "realm-management") | .id] |
+  if length == 1 then .[0] else error("realm-management fehlt") end' "$arbeitsverzeichnis/management.json")
+kc get "clients/$client_id/scope-mappings/realm" -r "$realm" > "$arbeitsverzeichnis/scope-rollen.json"
+for rolle in inhaber mitarbeiter treuhaender geschaeftsstelle "default-roles-$realm" uma_authorization offline_access; do
+  if ! jq -e --arg rolle "$rolle" 'any(.[]; .name == $rolle)' "$arbeitsverzeichnis/scope-rollen.json" >/dev/null; then
+    kc get "roles/$rolle" -r "$realm" | jq -e '[select(.id and .name) | {id, name}] | select(length == 1)' \
+      > "$arbeitsverzeichnis/scope-rolle.json"
+    kc create "clients/$client_id/scope-mappings/realm" -r "$realm" -f "$arbeitsverzeichnis/scope-rolle.json" >/dev/null
+  fi
+done
+kc get "clients/$client_id/scope-mappings/clients/$management_id" -r "$realm" > "$arbeitsverzeichnis/scope-rollen.json"
+for rolle in query-users view-users manage-users; do
+  if ! jq -e --arg rolle "$rolle" 'any(.[]; .name == $rolle)' "$arbeitsverzeichnis/scope-rollen.json" >/dev/null; then
+    kc get "clients/$management_id/roles/$rolle" -r "$realm" |
+      jq -e '[select(.id and .name) | {id, name}] | select(length == 1)' > "$arbeitsverzeichnis/scope-rolle.json"
+    kc create "clients/$client_id/scope-mappings/clients/$management_id" -r "$realm" \
+      -f "$arbeitsverzeichnis/scope-rolle.json" >/dev/null
+  fi
+done
 
 dienstkonto_id=$(kc get "clients/$client_id/service-account-user" -r "$realm" | jq -er '.id')
 kc get "users/$dienstkonto_id/role-mappings" -r "$realm" > "$arbeitsverzeichnis/rollen.json"
