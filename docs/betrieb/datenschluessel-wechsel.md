@@ -4,8 +4,9 @@ Der Wechsel betrifft verschlüsselte Zugänge in allen vorhandenen Mandantensche
 Dateien. Ein Chiffrat ohne Kennung gehört zur Schlüsselversion 1. Neue Chiffrate tragen die Version des aktuellen
 Schlüssels; der vorherige Schlüssel dient ausschliesslich zum Lesen.
 
-**Voraussetzung:** Der Deploy-Patch für die zweite Secret-Datei ist noch nicht übernommen. Die Bereitstellung und der
-Wechsel erfolgen nicht durch diesen Auftrag.
+**Voraussetzung:** Vor einem Deploy dieses Stands muss der
+[Workflow-Patch](datenschluessel-wechsel-workflow.diff) für die zweite Secret-Datei übernommen werden.
+Die Bereitstellung und der Wechsel erfolgen nicht durch diesen Auftrag.
 
 ## Vorbereitung
 

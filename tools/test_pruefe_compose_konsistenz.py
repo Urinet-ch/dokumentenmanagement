@@ -151,7 +151,8 @@ class ComposePruefungTest(unittest.TestCase):
         migration.pop("healthcheck")
         migration["networks"]["web-archiv"] = {}
         migration["command"] = ["java", "-Darchiv.secrets.pflicht=archiv_db_app"]
-        migration["secrets"] = ["archiv_db_app", "archiv_db_owner", "namenssperre_salz"]
+        migration["secrets"] = ["archiv_db_app", "archiv_db_owner", "namenssperre_salz",
+                                "archiv_data_key", "archiv_data_key_vorher"]
         daten["services"]["migration"] = migration
 
         self.assertEqual([], pruefung.pruefe_compose(daten))
