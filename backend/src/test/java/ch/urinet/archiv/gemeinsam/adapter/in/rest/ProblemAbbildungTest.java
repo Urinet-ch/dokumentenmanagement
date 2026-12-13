@@ -1,14 +1,17 @@
 package ch.urinet.archiv.gemeinsam.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.BestaetigungNoetig;
 import ch.urinet.archiv.gemeinsam.domain.EntwurfBefunde;
 import ch.urinet.archiv.gemeinsam.domain.RegelVerletzt;
 import ch.urinet.archiv.gemeinsam.domain.StepUpNoetig;
 import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.PersistenceException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.PSQLState;
@@ -17,9 +20,13 @@ import java.sql.SQLException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@Tag("spec-01")
+@Tag("req-10.7")
 class ProblemAbbildungTest {
 
-    private final ProblemAbbildung abbildung = new ProblemAbbildung();
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    private final ProblemAbbildung abbildung =
+            new ProblemAbbildung(new AnfragelimitEreignisMelder(registry));
 
     @Test
     void deadlockIstEinStatuskonflikt() {
@@ -92,6 +99,29 @@ class ProblemAbbildungTest {
             assertThat(antwort.getEntity()).asString()
                     .contains("\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"")
                     .contains("\"grund\":\"UPLOADS\"");
+        }
+    }
+
+    @Test
+    void jedeAnfragelimitAblehnungErhoehtDenZaehlerMitFestemGrund() {
+        for (ZuVieleAnfragen.Grund grund : ZuVieleAnfragen.Grund.values()) {
+            try (Response antwort = abbildung.fachFehler(new ZuVieleAnfragen(grund, 1))) {
+                assertThat(antwort.getStatus()).isEqualTo(429);
+            }
+            assertThat(registry.get(AnfragelimitEreignisMelder.METRIK)
+                    .tag("grund", grund.name()).counter().count()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void anfragelimitMeldungenSindJeGrundGedrosselt() {
+        AnfragelimitEreignisMelder melder = new AnfragelimitEreignisMelder(new SimpleMeterRegistry());
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            melder.abgelehnt(ZuVieleAnfragen.Grund.ANFRAGEN);
+            melder.abgelehnt(ZuVieleAnfragen.Grund.ANFRAGEN);
+            assertThat(log.eintraege()).filteredOn(
+                    eintrag -> eintrag.getLoggerName().equals(AnfragelimitEreignisMelder.class.getName()))
+                    .hasSize(1);
         }
     }
 

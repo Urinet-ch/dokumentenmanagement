@@ -657,7 +657,8 @@ class JdbcSteuerMarkierungRepositoryTest {
             assertThat(im(URINET, () -> repository.historie(korrektur))).hasSize(1);
 
             JdbcZugriffProtokoll protokollOriginal = ClientProxy.unwrap(jdbcProtokoll);
-            QuarkusMock.installMockForType(new JdbcZugriffProtokoll(null, null, null, null) {
+            QuarkusMock.installMockForType(new JdbcZugriffProtokoll(null, null, null, null, null,
+                    (fehlerId, benutzerId, dokumentId, aktion, ursache) -> { }) {
                 @Override
                 public void schreiben(ZugriffEintrag eintrag) {
                     if (eintrag.aktion() == ProtokollAktion.STEUER_MARKIERUNG_BESTAETIGEN) {
@@ -791,7 +792,8 @@ class JdbcSteuerMarkierungRepositoryTest {
             assertThat(mehrfachEintraege.intValue()).isEqualTo(3);
 
             JdbcZugriffProtokoll protokollOriginal = ClientProxy.unwrap(jdbcProtokoll);
-            QuarkusMock.installMockForType(new JdbcZugriffProtokoll(null, null, null, null) {
+            QuarkusMock.installMockForType(new JdbcZugriffProtokoll(null, null, null, null, null,
+                    (fehlerId, benutzerId, dokumentId, aktion, ursache) -> { }) {
                 @Override
                 public void schreiben(ZugriffEintrag eintrag) {
                     throw new IllegalStateException("Synthetischer Protokollfehler");

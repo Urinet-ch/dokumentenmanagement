@@ -8,6 +8,7 @@ import ch.urinet.archiv.ablage.domain.Versionsseite;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.SicherungBucketExport;
 import ch.urinet.archiv.sicherung.application.SicherungBucketExport.InventarZeile;
+import ch.urinet.archiv.sicherung.application.BucketExportLeser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SicherungBucketExportTest {
 
     private static final MandantCode MANDANT = new MandantCode("probe");
+    private static final String LAUF_ID = "lauf-test";
     private static final String HEADER = SicherungBucketExport.BUCKET_FORMAT;
     private static final int OBJEKT = 0x55424a31;
     private static final int SHA256 = 0x53484131;
@@ -52,7 +54,7 @@ class SicherungBucketExportTest {
         SicherungBucketExport export = new SicherungBucketExport(ablage(eintraege));
         List<InventarZeile> inventar = new ArrayList<>();
 
-        export.inventar(MANDANT, inventar::add);
+        export.inventar(MANDANT, LAUF_ID, inventar::add);
 
         assertThat(inventar).extracting(InventarZeile::schluessel).containsExactly(
                 "archiv/a", "archiv/a", "archiv/geloescht", "eingang/b", "manifest/c.json");
@@ -67,7 +69,7 @@ class SicherungBucketExportTest {
             assertThat(z.sha256()).isEmpty();
         });
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
-        export.zuwachs(MANDANT, version -> true, ausgabe);
+        export.zuwachs(MANDANT, LAUF_ID, version -> true, ausgabe);
         assertThat(leseObjekte(ausgabe.toByteArray())).noneMatch(s -> s.startsWith("steuer-mappen/"));
     }
 
@@ -76,13 +78,13 @@ class SicherungBucketExportTest {
         Eintrag alt = eintrag("archiv/a", "a1", false, "alt", null);
         Eintrag neu = eintrag("archiv/a", "a2", false, "neu", null);
         SicherungBucketExport export = new SicherungBucketExport(ablage(List.of(neu, alt)));
-        InventarZeile vorherZeile = new InventarZeile(SicherungBucketExport.INVENTAR_FORMAT, "archiv/a", "a1", false,
+        InventarZeile vorherZeile = new InventarZeile(SicherungBucketExport.INVENTAR_FORMAT_V1, "archiv/a", "a1", false,
                 3, alt.version().lastModified().toString(), "", null, null);
         ObjectMapper json = new ObjectMapper();
         String vorher = json.writeValueAsString(vorherZeile) + "\n";
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
 
-        export.zuwachs(MANDANT, new InventarAbgleich(new StringReader(vorher), json), ausgabe);
+        export.zuwachs(MANDANT, LAUF_ID, new InventarAbgleich(MANDANT, new StringReader(vorher), json), ausgabe);
 
         assertThat(leseObjekte(ausgabe.toByteArray())).containsExactly("archiv/a@a2:" + neu.sha256());
         String doppelt = vorher + json.writeValueAsString(vorherZeile) + "\n";
@@ -98,14 +100,18 @@ class SicherungBucketExportTest {
                 new String(daten, StandardCharsets.UTF_8), null))));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
 
-        export.zuwachs(MANDANT, version -> true, ausgabe);
-        export.zuwachs(MANDANT, version -> true, ausgabe);
+        export.zuwachs(MANDANT, LAUF_ID, version -> true, ausgabe);
+        export.zuwachs(MANDANT, LAUF_ID, version -> true, ausgabe);
 
         try (DataInputStream strom = new DataInputStream(new ByteArrayInputStream(ausgabe.toByteArray()))) {
             assertThat(new String(strom.readNBytes(HEADER.length()), StandardCharsets.US_ASCII)).isEqualTo(HEADER);
+            assertThat(text(strom)).isEqualTo(MANDANT.wert());
+            assertThat(text(strom)).isEqualTo(LAUF_ID);
             assertThat(leseObjekt(strom)).isEqualTo("archiv/a@a1:" + HexFormat.of().formatHex(
                     MessageDigest.getInstance("SHA-256").digest(daten)));
             assertThat(new String(strom.readNBytes(HEADER.length()), StandardCharsets.US_ASCII)).isEqualTo(HEADER);
+            assertThat(text(strom)).isEqualTo(MANDANT.wert());
+            assertThat(text(strom)).isEqualTo(LAUF_ID);
             assertThat(leseObjekt(strom)).isEqualTo("archiv/a@a1:" + HexFormat.of().formatHex(
                     MessageDigest.getInstance("SHA-256").digest(daten)));
             assertThat(strom.read()).isEqualTo(-1);
@@ -119,20 +125,22 @@ class SicherungBucketExportTest {
         SicherungBucketExport export = new SicherungBucketExport(ablage(List.of(eintrag)));
         List<InventarZeile> inventar = new ArrayList<>();
 
-        export.inventar(MANDANT, inventar::add);
+        export.inventar(MANDANT, LAUF_ID, inventar::add);
 
         assertThat(inventar).singleElement().satisfies(zeile -> {
             assertThat(zeile.schluessel()).isEqualTo(schluessel);
             String json = new ObjectMapper().valueToTree(zeile).toString();
             assertThat(json).contains("\\n").doesNotContain("\n");
         });
-        var abgleich = new InventarAbgleich(new StringReader(new ObjectMapper().writeValueAsString(inventar.getFirst())
-                + "\n"), new ObjectMapper());
+        ObjectMapper json = new ObjectMapper();
+        var abgleich = new InventarAbgleich(MANDANT, new StringReader(json.writeValueAsString(
+                new SicherungBucketExport.InventarKopf(SicherungBucketExport.INVENTAR_FORMAT, MANDANT.wert(),
+                        LAUF_ID)) + "\n" + json.writeValueAsString(inventar.getFirst()) + "\n"), json);
         assertThat(abgleich.test(eintrag.version())).isFalse();
         abgleich.vollstaendigPruefen();
 
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
-        export.zuwachs(MANDANT, version -> true, ausgabe);
+        export.zuwachs(MANDANT, LAUF_ID, version -> true, ausgabe);
 
         assertThat(leseObjekte(ausgabe.toByteArray()))
                 .containsExactly(schluessel + "@u1:" + eintrag.sha256());
@@ -145,10 +153,12 @@ class SicherungBucketExportTest {
         SicherungBucketExport export = new SicherungBucketExport(ablage(List.of(eintrag)));
         ZaehlerAusgabe ausgabe = new ZaehlerAusgabe();
 
-        export.zuwachs(MANDANT, version -> true, ausgabe);
+        export.zuwachs(MANDANT, LAUF_ID, version -> true, ausgabe);
 
-        long rahmen = HEADER.length() + Integer.BYTES * 3L + "archiv/gross".getBytes(StandardCharsets.UTF_8).length
-                + "v1".length() + 2L * Long.BYTES + Integer.BYTES + 32;
+        long rahmen = HEADER.length() + 2L * Integer.BYTES + MANDANT.wert().length() + LAUF_ID.length()
+                + Integer.BYTES * 3L
+                + "archiv/gross".getBytes(StandardCharsets.UTF_8).length + "v1".length()
+                + 2L * Long.BYTES + Integer.BYTES + 32;
         assertThat(ausgabe.geschrieben()).isEqualTo(rahmen + groesse);
     }
 
@@ -173,11 +183,13 @@ class SicherungBucketExportTest {
 
     private static List<String> leseObjekte(byte[] daten) throws Exception {
         List<String> objekte = new ArrayList<>();
-        try (DataInputStream strom = new DataInputStream(new ByteArrayInputStream(daten))) {
-            assertThat(new String(strom.readNBytes(HEADER.length()), StandardCharsets.US_ASCII)).isEqualTo(HEADER);
-            while (strom.available() > 0) {
-                objekte.add(leseObjekt(strom));
-            }
+        BucketExportLeser leser = new BucketExportLeser(new ByteArrayInputStream(daten));
+        for (var naechstes = leser.naechstes(); naechstes.isPresent(); naechstes = leser.naechstes()) {
+            var objekt = naechstes.orElseThrow();
+            objekt.inhalt().readAllBytes();
+            var pruefung = objekt.pruefsummePruefen();
+            assertThat(pruefung.bestaetigt()).isTrue();
+            objekte.add(objekt.schluessel() + "@" + objekt.versionId() + ":" + pruefung.sha256());
         }
         return objekte;
     }

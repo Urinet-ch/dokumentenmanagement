@@ -24,6 +24,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.Executors;
 import java.util.UUID;
 
@@ -81,18 +82,26 @@ class SicherungKommandoDbTest {
                 Wissenszaehler.Anzahl zaehler;
                 try (Connection v = datenbank.get().getConnection();
                      PreparedStatement p = v.prepareStatement("select (select count(*) from " + mandant.schema()
-                             + ".wissensseite), (select count(*) from " + mandant.schema() + ".wissensseite_version)");
+                             + ".wissensseite), (select count(*) from " + mandant.schema()
+                             + ".wissensseite_version), (select count(*) from " + mandant.schema() + ".dokument)");
                      ResultSet r = p.executeQuery()) {
                     assertThat(r.next()).isTrue();
-                    zaehler = new Wissenszaehler.Anzahl(r.getLong(1), r.getLong(2));
+                    zaehler = new Wissenszaehler.Anzahl(r.getLong(1), r.getLong(2),
+                            OptionalLong.of(r.getLong(3)));
                 }
                 try (var thread = Executors.newSingleThreadExecutor()) {
                     assertThat(thread.submit(() -> wissenszaehlvergleich.stimmt(mandant, zaehler)).get()).isTrue();
                     assertThat(thread.submit(() -> wissenszaehlvergleich.stimmt(mandant,
-                            new Wissenszaehler.Anzahl(zaehler.seiten() + 1, zaehler.versionen())))
+                            new Wissenszaehler.Anzahl(zaehler.seiten() + 1, zaehler.versionen(),
+                                    zaehler.dokumente())))
                             .get()).isFalse();
                     assertThat(thread.submit(() -> wissenszaehlvergleich.stimmt(mandant,
-                            new Wissenszaehler.Anzahl(zaehler.seiten(), zaehler.versionen() + 1)))
+                            new Wissenszaehler.Anzahl(zaehler.seiten(), zaehler.versionen() + 1,
+                                    zaehler.dokumente())))
+                            .get()).isFalse();
+                    assertThat(thread.submit(() -> wissenszaehlvergleich.stimmt(mandant,
+                            new Wissenszaehler.Anzahl(zaehler.seiten(), zaehler.versionen(),
+                                    OptionalLong.of(zaehler.dokumente().orElseThrow() + 1))))
                             .get()).isFalse();
                 }
             }

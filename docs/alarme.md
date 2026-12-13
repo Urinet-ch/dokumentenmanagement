@@ -118,6 +118,9 @@ der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt ei
 | `archiv_ki_beispiel_kandidaten_seconds_count` | Timer | `mandant` | Anzahl | Anzahl gemessener Aufrufe von `JdbcKiBeispiel.kandidaten`; Messung nur, wenn der zuletzt erhobene Bestand mindestens 1'000 Zeilen hat |
 | `archiv_ki_beispiel_kandidaten_seconds_sum`, `archiv_ki_beispiel_kandidaten_seconds_max` | Timer | `mandant` | Sekunden | Summe und Maximum der gemessenen Dauer für dieselben Aufrufe. Das Maximum gilt für das Micrometer-Zeitfenster, nicht seit Prozessstart |
 | `archiv_webseite_grenze_abgelehnt_total` | Zähler | `grund` (`ANFRAGEN`, `SUCHE`, `UPLOADS`) | Anzahl | Wegen einer Webseiten-Grenze abgelehnte Anfragen; je Grund von Beginn an mit 0 angelegt |
+| `archiv_anfragelimit_abgelehnt_total` | Zähler | `grund` (`STUNDENLIMIT`, `LAEUFT`, `ANFRAGEN`, `SUCHE`, `UPLOADS`, `SCHLUESSELPRUEFUNG`, `VERWALTUNG`, `CHAT_BEWERTUNGEN`) | Anzahl | Wegen eines Anfragelimits abgelehnte Anfragen; je Grund von Beginn an mit 0 angelegt |
+| `archiv_schluessel_pruefung_unbekannt_total` | Zähler | – | Anzahl | Abgelehnte Prüfungen mit nicht zuordenbarer Schlüssel-ID; ohne Kennungs-Tag |
+| `archiv_verweigerung_nicht_protokolliert_total` | Zähler | – | Anzahl | Verweigerungen, deren Protokolleintrag nicht gespeichert werden konnte |
 | `archiv_webseite_grenze_ausgefallen_total` | Zähler | – | Anzahl | Prüfung einer Grenze je Webseiten-Schlüssel ist fehlgeschlagen; die Anfrage wurde wie vorgesehen durchgelassen |
 | `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` | Zähler | – | Anzahl | Tokenverbrauch oder `ki_verbrauch` des öffentlichen Chats konnte nicht geschrieben werden; die Antwort wurde trotzdem ausgegeben |
 
@@ -142,6 +145,13 @@ Vorschlag für das externe Monitoring: Alarm, wenn
 `increase(archiv_oeffentlicher_chat_nutzung_schreibfehler_total[5m]) > 0`. Die Antwort bleibt bei einem Schreibfehler
 fail-open, da sie bereits gestreamt sein kann; in diesem Fall ist die monatliche Budgetobergrenze nicht nachgewiesen.
 Bei einem Alarm den Fehlergrund im Log prüfen und die Nutzungsbuchung wiederherstellen.
+
+### Alarmvorschlag: Verweigerungseintrag nicht gespeichert
+
+Vorschlag für das externe Monitoring: Alarm, wenn
+`increase(archiv_verweigerung_nicht_protokolliert_total[5m]) > 0`. Jeder Zähleranstieg ist ein einzelner Befund und
+soll ohne zusätzliche Wartezeit gemeldet werden. Der Alarm muss über den unabhängigen Monitoring-Alarmweg zugestellt
+werden; die Kennzahl richtet ihn nicht selbst ein.
 
 ## Abweichungen zwischen Spec und Code
 

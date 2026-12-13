@@ -6,7 +6,7 @@ name: archiv-probe
 services:
   api:
     image: archiv:current
-    restart: unless-stopped
+    restart: "no"
     user: "10001:10001"
     read_only: true
     tmpfs:
@@ -157,7 +157,7 @@ services:
 
   db:
     image: archiv:db-current
-    restart: unless-stopped
+    restart: "no"
     user: "999:999"
     read_only: true
     tmpfs:
@@ -352,7 +352,7 @@ services:
 
   kc:
     image: archiv:kc-current
-    restart: unless-stopped
+    restart: "no"
     user: "1000:1000"
     read_only: true
     tmpfs:

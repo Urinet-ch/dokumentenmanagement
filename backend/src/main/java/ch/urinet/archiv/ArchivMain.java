@@ -58,11 +58,12 @@ public class ArchivMain implements QuarkusApplication {
             "quarkus.oidc.tenant-enabled", "false",
             "quarkus.log.console.stderr", "true",
             "liquibase.command.showSummaryOutput", "log");
-    /** Einmaliger Lauf für öffentliche und bestehende Mandanten-Schemas mit der getrennten Migrationsrolle. */
+    /** Einmaliger Lauf für öffentliche und bestehende Mandanten-Schemas, ohne Zugang zum Objektspeicher. */
     public static final Map<String, String> MIGRATION = Map.of(
             "archiv.rolle", "migration",
             "quarkus.http.host-enabled", "false",
             "quarkus.oidc.tenant-enabled", "false",
+            "quarkus.s3.aws.credentials.type", "anonymous",
             "quarkus.log.console.stderr", "true",
             "liquibase.command.showSummaryOutput", "log");
 
