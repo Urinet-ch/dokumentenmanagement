@@ -121,12 +121,17 @@ describe('Seite /hilfe (Spec 07, Req 5.1 bis 5.4, 6.2, 6.3, 6.5, 7.6)', () => {
     expect(
       [...seite.querySelectorAll('nav .inhalt-gruppe h3')].map((h) => h.textContent?.trim()),
     ).toEqual([
-      'Einstieg und Konto',
-      'Erfassen und Scannen',
-      'Suchen und Chat',
-      'Importe, Quellen und Vollständigkeit',
-      'Hilfe bei Problemen',
+      TEXTE.hilfe.gruppen.einstieg,
+      TEXTE.hilfe.gruppen.erfassen,
+      TEXTE.hilfe.gruppen.suchen,
+      TEXTE.hilfe.gruppen.importe,
+      TEXTE.hilfe.gruppen.probleme,
     ]);
+    for (const gruppe of nav.querySelectorAll<HTMLElement>('.inhalt-gruppe')) {
+      expect(gruppe.tagName).toBe('DIV');
+      expect(gruppe.getAttribute('role')).toBe('group');
+      expect(gruppe.querySelector('h3')?.id).toBe(gruppe.getAttribute('aria-labelledby'));
+    }
     expect(abschnitte(seite)).toEqual(inhalt(seite));
     // Unterabschnitt bleibt als h3 in der Karte seines Abschnitts; die Navigation gruppiert die Abschnitte.
     expect(seite.querySelector('[data-anker="erfassen"] h3#erfassen-offline')).not.toBeNull();
