@@ -76,6 +76,17 @@ zehn Sekunden. Daneben zählt jeder tatsächliche Versandversuch. Bei Zeitübers
 fehlt der Anmeldestatus bis zum nächsten Ergebnis; die letzte Erfolgszeit bleibt erhalten. Die Prüfung belegt keine
 Zustellung. In der Restore-Probe und ohne Passwort findet keine Anmeldung statt.
 
+Für einen Alarm bei fehlendem oder zu altem Versand-Erfolg kann Prometheus den fehlenden Zeitstempel bei
+konfiguriertem Mailversand sowie einen Zeitstempel älter als 24 Stunden gemeinsam prüfen:
+
+```promql
+(time() - mail_versand_letzter_erfolg_sekunden > 86400)
+or
+(mail_versand_konfiguriert == 1 unless mail_versand_letzter_erfolg_sekunden)
+```
+
+Ein fehlender Erfolgszeitstempel ist damit kein Erfolg und löst den Alarm aus, sobald der Versand konfiguriert ist.
+
 **Sicherungsprüfung einschalten:** `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` bleibt ohne Einstellung `false`. Erst nach
 nachgewiesenem erstem Sicherungslauf und bei laufender täglicher Sicherung setzt Fabian die GitHub-Variable auf `true`
 und übernimmt sie über den freigegebenen Deploy-Weg. Dazu ist der Workflow-Patch

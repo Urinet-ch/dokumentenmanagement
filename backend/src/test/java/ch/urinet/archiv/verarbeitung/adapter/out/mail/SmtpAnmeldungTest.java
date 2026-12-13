@@ -2,25 +2,29 @@ package ch.urinet.archiv.verarbeitung.adapter.out.mail;
 
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.adapter.out.mail.Ueberwacht;
-import ch.urinet.archiv.benutzer.adapter.out.mail.MailBenutzerMitteilung;
-import ch.urinet.archiv.export.adapter.out.mail.MailExportBenachrichtigung;
-import ch.urinet.archiv.mandant.adapter.out.mail.MailMandantBericht;
-import ch.urinet.archiv.steuer.adapter.out.mail.MailSteuerMappeBenachrichtigung;
 import ch.urinet.archiv.verarbeitung.adapter.in.kennzahlen.MicrometerMailVersandKennzahl;
 import ch.urinet.archiv.verarbeitung.application.SmtpAnmeldeProbe;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaConstructor;
+import com.tngtech.archunit.core.domain.JavaField;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaParameter;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.mailer.Mail;
 import io.quarkus.mailer.Mailer;
 import io.smallrye.config.SmallRyeConfigBuilder;
 import jakarta.mail.AuthenticationFailedException;
+import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -46,8 +50,32 @@ class SmtpAnmeldungTest {
         assertThat(registry.get(MicrometerMailVersandKennzahl.LETZTER_ERFOLG).gauge().value())
                 .isEqualTo(letzterErfolg);
 
+        Mailer empfaengerAbgelehnt = mails -> {
+            throw new IllegalStateException("550 Empfänger abgelehnt; AUTH im Text ist kein Anmeldefehler");
+        };
+        assertThatThrownBy(() -> new UeberwachterMailer(empfaengerAbgelehnt, kennzahl, config(true)).send(MAIL))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(wert()).isZero();
+        assertThat(registry.get(MicrometerMailVersandKennzahl.LETZTER_ERFOLG).gauge().value())
+                .isEqualTo(letzterErfolg);
+
         new UeberwachterMailer(erfolgreich, kennzahl, config(true)).send(MAIL);
         assertThat(wert()).isEqualTo(1);
+    }
+
+    @Test
+    void nichtAuthFehlerLaesstDenLetztenErfolgsstatusStehen() {
+        new UeberwachterMailer(mails -> { }, kennzahl, config(true)).send(MAIL);
+        double letzterErfolg = registry.get(MicrometerMailVersandKennzahl.LETZTER_ERFOLG).gauge().value();
+
+        assertThatThrownBy(() -> new UeberwachterMailer(
+                mails -> { throw new IllegalStateException("550 5.1.1 Empfänger abgelehnt"); },
+                kennzahl, config(true)).send(MAIL))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(wert()).isEqualTo(1);
+        assertThat(registry.get(MicrometerMailVersandKennzahl.LETZTER_ERFOLG).gauge().value())
+                .isEqualTo(letzterErfolg);
     }
 
     @Test
@@ -83,14 +111,20 @@ class SmtpAnmeldungTest {
     }
 
     @Test
-    void ohnePasswortWederProbeNochKennzahl() {
-        AtomicBoolean aufgerufen = new AtomicBoolean();
-        SmtpAnmeldeTakt takt = new SmtpAnmeldeTakt(() -> aufgerufen.set(true), kennzahl, config(false));
+    void ohnePasswortWederProbeNochKennzahl() throws InterruptedException {
+        CountDownLatch aufgerufen = new CountDownLatch(1);
+        SmtpAnmeldeTakt takt = new SmtpAnmeldeTakt(aufgerufen::countDown, kennzahl, config(false));
         takt.starten();
         new UeberwachterMailer(mails -> { }, kennzahl, config(false)).send(MAIL);
-        assertThat(aufgerufen).isFalse();
+        assertThat(aufgerufen.await(100, TimeUnit.MILLISECONDS)).isFalse();
         assertThat(registry.find(MicrometerMailVersandKennzahl.ANMELDUNG).gauge()).isNull();
         assertThat(registry.find(MicrometerMailVersandKennzahl.LETZTER_ERFOLG).gauge()).isNull();
+    }
+
+    @Test
+    void probeIstBeiDeaktivierungUndInStufePAusgelassen() throws InterruptedException {
+        pruefungUebersprungen(config(true, false, "B"));
+        pruefungUebersprungen(config(true, true, " P "));
     }
 
     @Test
@@ -119,18 +153,60 @@ class SmtpAnmeldungTest {
 
     @Test
     void alleVersandstellenVerwendenDenUeberwachtenMailer() {
-        for (Class<?> typ : new Class<?>[]{MailBenutzerMitteilung.class, MailExportBenachrichtigung.class,
-                MailMandantBericht.class, MailSteuerMappeBenachrichtigung.class, MailSpeicherAlarm.class,
-                MailInhaberBenachrichtigung.class}) {
-            assertThat(Arrays.stream(typ.getDeclaredConstructors())
-                    .flatMap(konstruktor -> Arrays.stream(konstruktor.getParameters()))
-                    .filter(parameter -> parameter.getType() == Mailer.class))
-                    .as(typ.getSimpleName()).singleElement()
-                    .satisfies(parameter -> assertThat(parameter.isAnnotationPresent(Ueberwacht.class)).isTrue());
+        JavaClasses klassen = new ClassFileImporter()
+                .withImportOption(new ImportOption.DoNotIncludeTests())
+                .importPackages("ch.urinet.archiv");
+        int versandstellen = 0;
+        for (JavaClass typ : klassen) {
+            boolean dekorator = typ.isEquivalentTo(UeberwachterMailer.class);
+            for (JavaConstructor konstruktor : typ.getConstructors()) {
+                if (!dekorator) {
+                    versandstellen += pruefeMailerParameter(konstruktor.getParameters(), typ.getName());
+                }
+            }
+            if (!dekorator) {
+                for (JavaField feld : typ.getAllFields()) {
+                    if (feld.getRawType().isEquivalentTo(Mailer.class) && feld.isAnnotatedWith(Inject.class)) {
+                        versandstellen++;
+                        assertThat(feld.isAnnotatedWith(Ueberwacht.class))
+                                .as("%s: Mailer-Feld muss @Ueberwacht tragen", feld.getFullName())
+                                .isTrue();
+                    }
+                }
+                for (JavaMethod methode : typ.getMethods()) {
+                    // This producer intentionally receives the raw Quarkus Mailer so it can wrap it.
+                    if (typ.isEquivalentTo(UeberwachterMailerProduzent.class)
+                            && methode.isAnnotatedWith(Produces.class)) {
+                        continue;
+                    }
+                    versandstellen += pruefeMailerParameter(methode.getParameters(), methode.getFullName());
+                }
+            }
         }
+        assertThat(versandstellen).isPositive();
+
         Mailer mailer = new UeberwachterMailerProduzent().mailer(mails -> { }, kennzahl, config(true));
         mailer.send(MAIL);
         assertThat(wert()).isEqualTo(1);
+    }
+
+    private static int pruefeMailerParameter(Iterable<JavaParameter> parameter, String verwendung) {
+        int anzahl = 0;
+        for (JavaParameter eintrag : parameter) {
+            if (eintrag.getRawType().isEquivalentTo(Mailer.class)) {
+                anzahl++;
+                assertThat(eintrag.isAnnotatedWith(Ueberwacht.class))
+                        .as("%s: Mailer muss @Ueberwacht tragen", verwendung)
+                        .isTrue();
+            }
+        }
+        return anzahl;
+    }
+
+    private void pruefungUebersprungen(Config config) throws InterruptedException {
+        CountDownLatch aufgerufen = new CountDownLatch(1);
+        new SmtpAnmeldeTakt(aufgerufen::countDown, kennzahl, config).starten();
+        assertThat(aufgerufen.await(100, TimeUnit.MILLISECONDS)).isFalse();
     }
 
     private SmtpAnmeldeTakt takt(SmtpAnmeldeProbe probe) {
@@ -142,10 +218,16 @@ class SmtpAnmeldungTest {
     }
 
     private static Config config(boolean passwort) {
+        return config(passwort, true, "B");
+    }
+
+    private static Config config(boolean passwort, boolean pruefungAktiv, String stufe) {
         SmallRyeConfigBuilder builder = new SmallRyeConfigBuilder();
         if (passwort) {
             builder.withDefaultValue("quarkus.mailer.password", "synthetisch");
         }
+        builder.withDefaultValue("archiv.mail.anmeldepruefung-aktiv", Boolean.toString(pruefungAktiv));
+        builder.withDefaultValue("archiv.stufe", stufe);
         return builder.build();
     }
 }

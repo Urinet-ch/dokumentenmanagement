@@ -28,8 +28,6 @@ public class UeberwachterMailer implements Mailer {
             if (konfiguriert) {
                 if (SmtpErgebnis.aus(fehler) == SmtpErgebnis.ANMELDUNG) {
                     kennzahl.anmeldungsfehler();
-                } else {
-                    kennzahl.unbekannt();
                 }
             }
             throw fehler;
