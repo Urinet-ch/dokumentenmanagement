@@ -7,6 +7,33 @@ script="$repo_root/deploy/backup/taeglich.sh"
 temp=$(mktemp -d)
 shelltest_start "$temp"
 
+diagnose_helper="$repo_root/deploy/backup/test/shelltest-diagnose.sh"
+if bash -c 'set -Eeuo pipefail; source "$1"; diagnose_temp=$(mktemp -d); shelltest_start "$diagnose_temp"; assert test synthetic-private-sentinel = sichtbar' \
+  bash "$diagnose_helper" > "$temp/diagnose-assert.stdout" 2> "$temp/diagnose-assert.stderr"; then
+  diagnose_status=0
+else
+  diagnose_status=$?
+fi
+assert test "$diagnose_status" -eq 1
+assert grep -Fq 'Prüfung/Befehl: assert test [SYNTHETISCHER SCHLUESSEL REDIGIERT] = sichtbar' \
+  "$temp/diagnose-assert.stderr"
+assert grep -Fq 'Erwartet: Prüfung erfolgreich (Exit-Code 0)' "$temp/diagnose-assert.stderr"
+assert grep -Fq 'Tatsächlich: Exit-Code 1.' "$temp/diagnose-assert.stderr"
+if grep -Fq synthetic-private-sentinel "$temp/diagnose-assert.stderr"; then
+  shelltest_abbruch 'Diagnoseausgabe darf keine synthetischen Schlüsselwerte zeigen' \
+    'Wert redigiert' "$temp/diagnose-assert.stdout" "$temp/diagnose-assert.stderr"
+fi
+
+if bash -c 'set -Eeuo pipefail; source "$1"; diagnose_temp=$(mktemp -d); shelltest_start "$diagnose_temp"; false' \
+  bash "$diagnose_helper" > "$temp/diagnose-err.stdout" 2> "$temp/diagnose-err.stderr"; then
+  diagnose_status=0
+else
+  diagnose_status=$?
+fi
+assert test "$diagnose_status" -eq 1
+assert grep -Fq 'Prüfung/Befehl: false' "$temp/diagnose-err.stderr"
+assert grep -Fq 'Erwartet: Befehl erfolgreich (Exit-Code 0)' "$temp/diagnose-err.stderr"
+
 # Echtes age (falls vorhanden) vor dem Voranstellen der Attrappen auflösen.
 echtes_age=$(command -v age 2>/dev/null || true)
 echtes_age_keygen=$(command -v age-keygen 2>/dev/null || true)
