@@ -2,8 +2,7 @@
 
 Stand: Repository-Tests auf dem aktuellen Arbeitsstand. Die Matrix belegt automatisierte
 Repository-Prüfungen mit synthetischen Testdaten; sie ist weder ein Betriebsnachweis noch eine
-Abnahme gegen einen produktiven Bestand. In der gezielten lokalen Prüfrunde schlug ein Test fehl;
-die Isolation für diesen Nachweis ist nicht bestätigt und die Abnahme bleibt offen.
+Abnahme gegen einen produktiven Bestand.
 
 ## Abdeckungsregel
 
