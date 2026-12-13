@@ -14,8 +14,10 @@ import ch.urinet.archiv.ki.application.chat.WerkzeugAuswahl;
 import ch.urinet.archiv.ki.application.chat.WerkzeugKontext;
 import ch.urinet.archiv.ki.application.chat.WerkzeugKontextRegister;
 import ch.urinet.archiv.ki.application.chat.Werkzeuglauf;
+import ch.urinet.archiv.ki.application.chat.WerkzeugTransaktion;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -163,7 +165,8 @@ class ArchivWerkzeugeTest {
             }
         };
         ArchivWerkzeuge werkzeuge = werkzeuge(new DokumenteSuchen(null, null, null, null, null, null,
-                new BigDecimal("0.6")), new DokumentZeigen(null, null, null, null), new FristenAbfrage(null, null, null),
+                new BigDecimal("0.6")), new DokumentZeigen(null, null, null, null),
+                new FristenAbfrage(null, null, null),
                 new OffenePostenAbfrage(null, null, null, null), new KennzahlAbfrage(null, null, null, null), steuer);
         register.festhalten("lauf", kontext());
 
@@ -298,6 +301,32 @@ class ArchivWerkzeugeTest {
         }
     }
 
+    @Test
+    void fehlgeschlageneVerweigerungMeldetFehlerOhneDieAntwortZuAendern() {
+        RuntimeException ursache = new IllegalStateException("synthetischer Fehler");
+        InMemoryZugriffProtokoll protokoll = new InMemoryZugriffProtokoll(eintrag -> {
+            throw ursache;
+        });
+        WerkzeugTransaktion transaktion = new WerkzeugTransaktion() {
+            @Override
+            public <T> T neu(Supplier<T> arbeit) {
+                return arbeit.get();
+            }
+        };
+        DokumentZeigen zeigen = new DokumentZeigen(null, null, protokoll, transaktion);
+
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> zeigen.zeigen(kontext(), "ungueltig")))
+                .isInstanceOf(ch.urinet.archiv.ki.application.chat.WerkzeugFehler.class)
+                .hasMessage(ch.urinet.archiv.ki.application.chat.WerkzeugFehler.NICHT_GEFUNDEN);
+        assertThat(protokoll.fehlermeldungen()).singleElement().satisfies(meldung -> {
+            assertThat(meldung.fehlerId()).isNotNull();
+            assertThat(meldung.benutzerId()).contains("fabian");
+            assertThat(meldung.dokumentId()).isEmpty();
+            assertThat(meldung.aktion()).contains("A2");
+            assertThat(meldung.ursache()).isSameAs(ursache);
+        });
+    }
+
     /** Ändert das letzte Zeichen. */
     private static String verfaelscht(java.util.UUID id) {
         String text = id.toString();
@@ -314,7 +343,8 @@ class ArchivWerkzeugeTest {
 
     private ArchivWerkzeuge werkzeuge() {
         return werkzeuge(new DokumenteSuchen(null, null, null, null, null, null, new BigDecimal("0.6")),
-                new DokumentZeigen(null, null, null, null), new FristenAbfrage(null, null, null),
+                new DokumentZeigen(null, null, null, null),
+                new FristenAbfrage(null, null, null),
                 new OffenePostenAbfrage(null, null, null, null), new KennzahlAbfrage(null, null, null, null));
     }
 

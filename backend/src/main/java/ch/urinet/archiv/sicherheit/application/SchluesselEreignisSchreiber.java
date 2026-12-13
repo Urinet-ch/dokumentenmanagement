@@ -2,6 +2,7 @@ package ch.urinet.archiv.sicherheit.application;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
@@ -24,9 +25,11 @@ public class SchluesselEreignisSchreiber {
     }
 
     @Transactional(TxType.REQUIRES_NEW)
-    public void schreiben(ApiClient client, SchluesselEreignisProtokoll.Pruefgrund grund) {
+    public void schreiben(ApiClient client, SchluesselEreignisProtokoll.Pruefgrund grund,
+                          Optional<String> quelle) {
         ZugriffEintrag eintrag = new ZugriffEintrag(Optional.empty(), Optional.empty(),
-                ProtokollAktion.SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN, Optional.empty(), Optional.empty(),
+                ProtokollAktion.SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN, Optional.empty(),
+                quelle.flatMap(IpAdresse::aus).map(IpAdresse::gekuerzt),
                 ProtokollDetails.token(client.id(), grund.name()));
         protokoll.schreiben(new MandantCode(client.mandant()), eintrag);
     }
