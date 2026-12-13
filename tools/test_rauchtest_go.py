@@ -23,6 +23,7 @@ class MockZustand:
     }
     api_status = 401
     health_body = b'{"status":"UP","checks":[]}'
+    operational_status = 404
     unbekannt_body = b"not found"
     http_redirect_scheme = "https"
     requests = []
@@ -45,6 +46,23 @@ class _Handler(BaseHTTPRequestHandler):
             self._antwort(MockZustand.api_status, body, MockZustand.security_headers)
         elif self.path == "/q/health/live":
             self._antwort(200, MockZustand.health_body, MockZustand.security_headers)
+        elif self.path in {
+            "/q/health",
+            "/q/health/",
+            "/q/health/ready",
+            "/q/health/started",
+            "/q/health/well",
+            "/q/health/group/detail",
+            "/q/metrics",
+            "/q/openapi",
+            "/q/swagger-ui",
+            "/q/swagger-ui/",
+        }:
+            self._antwort(
+                MockZustand.operational_status,
+                b"restricted response",
+                MockZustand.security_headers,
+            )
         elif isinstance(self.server, _HttpServer):
             location = (
                 f"{MockZustand.http_redirect_scheme}://localhost:"
@@ -161,6 +179,7 @@ class RauchtestGoTest(unittest.TestCase):
         }
         MockZustand.api_status = 401
         MockZustand.health_body = b'{"status":"UP","checks":[]}'
+        MockZustand.operational_status = 404
         MockZustand.unbekannt_body = b"not found"
         MockZustand.http_redirect_scheme = "https"
         MockZustand.requests = []
@@ -204,10 +223,25 @@ class RauchtestGoTest(unittest.TestCase):
             if port == MockZustand.tls_port
         ]
         self.assertEqual(
-            ["/", "/api/v1/benutzer", "/q/health/live", "/__rauchtest-unbekannt__"],
+            [
+                "/",
+                "/api/v1/benutzer",
+                "/q/health/live",
+                "/q/health",
+                "/q/health/",
+                "/q/health/ready",
+                "/q/health/started",
+                "/q/health/well",
+                "/q/health/group/detail",
+                "/q/metrics",
+                "/q/openapi",
+                "/q/swagger-ui",
+                "/q/swagger-ui/",
+                "/__rauchtest-unbekannt__",
+            ],
             tls_pfade,
         )
-        self.assertEqual(5, len(MockZustand.requests))
+        self.assertEqual(15, len(MockZustand.requests))
         http_anfragen = [
             request
             for request in MockZustand.requests
@@ -266,6 +300,26 @@ class RauchtestGoTest(unittest.TestCase):
         self.assertIn("FEHLER Unbekannter Pfad", ausgabe)
         self.assertNotIn("File.java", ausgabe)
         self.assertNotIn("IllegalStateException", ausgabe)
+
+    def test_lehnt_oeffentliche_betriebsendpunkte_ab(self):
+        MockZustand.operational_status = 200
+
+        code, ausgabe = self._laufen_lassen()
+
+        self.assertEqual(1, code)
+        for path in (
+            "/q/health",
+            "/q/health/",
+            "/q/health/ready",
+            "/q/health/started",
+            "/q/health/well",
+            "/q/health/group/detail",
+            "/q/metrics",
+            "/q/openapi",
+            "/q/swagger-ui",
+            "/q/swagger-ui/",
+        ):
+            self.assertIn(f"FEHLER Betriebs-Endpunkt {path}", ausgabe)
 
     def test_rate_limit_wird_aus_compose_ohne_lasttest_geprueft(self):
         self.compose_datei.write_text(

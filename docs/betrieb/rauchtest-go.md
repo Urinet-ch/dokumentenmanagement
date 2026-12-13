@@ -27,7 +27,9 @@ Wiederholungen und keine 429-Antwort provoziert.
 Der Test verlangt: Startseite `200`; gültiges HTTPS-Zertifikat mit ausgewiesener Restlaufzeit; HTTP-Weiterleitung
 auf HTTPS; HSTS, `X-Content-Type-Options: nosniff`, Content-Security-Policy und Referrer-Policy; kein
 Versionshinweis im `Server`-Kopf; für `/api/v1/benutzer` ohne Anmeldung `401` oder `403`; eine minimale,
-nicht angemeldete Antwort von `/q/health/live`; sowie `404` ohne Stacktrace-Hinweis für einen unbekannten Pfad.
+nicht angemeldete Antwort von `/q/health/live`; sowie für Readiness, weitere Health-Gruppen, Kennzahlen,
+OpenAPI und Swagger UI öffentlich `401`, `403` oder `404`. Zusätzlich `404` ohne Stacktrace-Hinweis für einen
+unbekannten Pfad.
 Die Health-Antwort darf nur `status: UP` und optional eine leere `checks`-Liste enthalten.
 
 Nur die genannten festen Leseanfragen werden gesendet. Es gibt keine Erkundung weiterer Pfade, keine Anmeldung,
