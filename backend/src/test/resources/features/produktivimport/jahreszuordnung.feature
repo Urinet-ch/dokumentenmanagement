@@ -45,6 +45,17 @@ Funktionalität: Jahreszuordnung nach Belegdatum
       | datum          | 2026-03-10 |
       | geschaeftsjahr | 2026       |
 
+  @req-16.8 @infra-export-mail-testaufraeumen
+  Szenario: Ein Beleg von 2026 mit Eingang 2027 bleibt im Jahresexport 2026
+    Angenommen im Mandanten «urinet» gibt es keinen offenen Export
+    Und im Mandanten «urinet» liegen diese Belege:
+      | name     | art      | datum      | jahr | status     | partner | belegnummer | richtung | betrag | vertraulichkeit | pdfa_fehlt | eingang              |
+      | B_BELEG  | QUITTUNG | 2026-03-10 | 2026 | ARCHIVIERT |         |             | AUSGABE  | 12.00  | NORMAL          | nein       | 2027-01-05T00:30:00Z |
+    Wenn «inhaber-urinet» den Jahresexport 2026 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 1 Belegen
+    Und die Belegliste enthält das Dokument «B_BELEG»
+
   @req-16.8
   Szenario: Ein korrigiertes Geschäftsjahr verlängert bei einer anderen Änderung die Aufbewahrung
     Angenommen im Mandanten «urinet» liegt das Dokument «ALT» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»

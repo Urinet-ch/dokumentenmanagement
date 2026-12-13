@@ -425,6 +425,10 @@ public class ExportSchritte {
                     LocalDate.parse(z.get("datum")), jahr, z.get("partner"), ohnePdfa,
                     archiviert ? OffsetDateTime.now() : null, ohnePdfa ? null : schluessel,
                     ohnePdfa ? null : version, ohnePdfa ? null : sha, id);
+            if (z.get("eingang") != null) {
+                ausfuehren("update " + s + ".dokument set eingang = ? where id = ?",
+                        OffsetDateTime.parse(z.get("eingang")), id);
+            }
             if (ohnePdfa) {
                 ausfuehren("insert into " + s + ".dokument_datei (dokument_id, nr, rolle, sha256, s3_schluessel, "
                         + "s3_version, mime, groesse) values (?, 1, 'ORIGINAL', ?, ?, ?, 'application/pdf', ?)",
