@@ -22,6 +22,7 @@ import io.quarkus.security.ForbiddenException;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.Response;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
@@ -49,15 +50,18 @@ public class RollenVerweigerungAbbildung {
     private final Berechtigung berechtigung;
     private final Wissensfreischaltung wissen;
     private final TokenWiderruf widerruf;
+    private final ProblemAbbildung problemAbbildung;
 
+    @Inject
     public RollenVerweigerungAbbildung(SecurityIdentity identitaet, MandantAufloesung aufloesung,
                                        Berechtigung berechtigung, Wissensfreischaltung wissen,
-                                       TokenWiderruf widerruf) {
+                                       TokenWiderruf widerruf, ProblemAbbildung problemAbbildung) {
         this.identitaet = identitaet;
         this.aufloesung = aufloesung;
         this.berechtigung = berechtigung;
         this.wissen = wissen;
         this.widerruf = widerruf;
+        this.problemAbbildung = problemAbbildung;
     }
 
     @ServerExceptionMapper
@@ -110,7 +114,7 @@ public class RollenVerweigerungAbbildung {
         } catch (Verweigerung v) {
             return ProblemAbbildung.antwort(ProblemAntwort.fuer(v.code()));
         } catch (FachFehler f) {
-            return new ProblemAbbildung().fachFehler(f);
+            return problemAbbildung.fachFehler(f);
         }
     }
 }

@@ -72,7 +72,7 @@ class WebseitenSchluesselPruefungLastTest {
                 new HashSperre(2, Duration.ofMillis(200)), grenzen, Duration.ofMinutes(5),
                 geheimnis -> geheimnis.getBytes(java.nio.charset.StandardCharsets.UTF_8),
                 SchluesselEreignisProtokollTesthelfer.mitProtokoll(
-                        new InMemoryZugriffProtokoll(eintrag -> { })));
+                        new InMemoryZugriffProtokoll(eintrag -> { })), quelle -> { });
 
         assertThat(pruefung.pruefen(token, Optional.of("synthetic-authorized-source"))).isPresent();
         uhr.weiter(Duration.ofMinutes(6));

@@ -16,6 +16,7 @@ import ch.urinet.archiv.ki.application.chat.WerkzeugKontextRegister;
 import ch.urinet.archiv.ki.application.chat.Werkzeuglauf;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ProtokollFehlerMelder;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -42,6 +43,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code null}): Jede Antwort entsteht also vor dem ersten Zugriff.
  */
 class ArchivWerkzeugeTest {
+
+    private static final ProtokollFehlerMelder KEIN_PROTOKOLL_FEHLER =
+            (fehlerId, benutzerId, dokumentId, aktion, ursache) -> { };
 
     private static final Pattern VERBOTEN = Pattern.compile(
             "mandant|tenant|benutzer|user|rolle|role|sicht|vertraulich|kontext|identit|principal");
@@ -163,7 +167,8 @@ class ArchivWerkzeugeTest {
             }
         };
         ArchivWerkzeuge werkzeuge = werkzeuge(new DokumenteSuchen(null, null, null, null, null, null,
-                new BigDecimal("0.6")), new DokumentZeigen(null, null, null, null), new FristenAbfrage(null, null, null),
+                new BigDecimal("0.6")), new DokumentZeigen(null, null, null, null, KEIN_PROTOKOLL_FEHLER),
+                new FristenAbfrage(null, null, null),
                 new OffenePostenAbfrage(null, null, null, null), new KennzahlAbfrage(null, null, null, null), steuer);
         register.festhalten("lauf", kontext());
 
@@ -191,7 +196,7 @@ class ArchivWerkzeugeTest {
                                 "/dokument/" + id, null)), 1, null);
                     }
                 },
-                new DokumentZeigen(null, null, null, null) {
+                new DokumentZeigen(null, null, null, null, KEIN_PROTOKOLL_FEHLER) {
                     @Override
                     public Ansicht zeigen(WerkzeugKontext kontext, String idText) {
                         gezeigt.add(idText);
@@ -243,7 +248,7 @@ class ArchivWerkzeugeTest {
     @Test
     void dokumentZeigenStelltDenMetadatenkopfVorDenDokumentinhalt() throws Exception {
         java.util.UUID id = java.util.UUID.fromString("6f0c2a7e-1b3d-4c5e-8f60-123456789abc");
-        DokumentZeigen zeigen = new DokumentZeigen(null, null, null, null) {
+        DokumentZeigen zeigen = new DokumentZeigen(null, null, null, null, KEIN_PROTOKOLL_FEHLER) {
             @Override
             public Ansicht zeigen(WerkzeugKontext kontext, String idText) {
                 return new Ansicht("Metadaten (bestätigt)\nBelegnummer: 1100745\nBetrag: CHF 123.45"
@@ -269,7 +274,7 @@ class ArchivWerkzeugeTest {
     void dokumentZeigenMeldetGekuerztenInhaltAlsEigeneFelderUndNurDann() throws Exception {
         java.util.UUID id = java.util.UUID.fromString("6f0c2a7e-1b3d-4c5e-8f60-123456789abc");
         for (boolean gekuerzt : new boolean[] {true, false}) {
-            DokumentZeigen zeigen = new DokumentZeigen(null, null, null, null) {
+            DokumentZeigen zeigen = new DokumentZeigen(null, null, null, null, KEIN_PROTOKOLL_FEHLER) {
                 @Override
                 public Ansicht zeigen(WerkzeugKontext kontext, String idText) {
                     return new Ansicht("Metadaten (bestätigt)", "Anfang", gekuerzt ? Boolean.TRUE : null,
@@ -314,7 +319,8 @@ class ArchivWerkzeugeTest {
 
     private ArchivWerkzeuge werkzeuge() {
         return werkzeuge(new DokumenteSuchen(null, null, null, null, null, null, new BigDecimal("0.6")),
-                new DokumentZeigen(null, null, null, null), new FristenAbfrage(null, null, null),
+                new DokumentZeigen(null, null, null, null, KEIN_PROTOKOLL_FEHLER),
+                new FristenAbfrage(null, null, null),
                 new OffenePostenAbfrage(null, null, null, null), new KennzahlAbfrage(null, null, null, null));
     }
 
