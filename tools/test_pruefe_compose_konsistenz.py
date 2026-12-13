@@ -317,7 +317,8 @@ class ComposePruefungTest(unittest.TestCase):
                     if erwartet == 0:
                         erwartet_env = "ARCHIV_SFTP_ALLOWED_CIDRS=" + wert + "\n"
                         if 'printf \'ARCHIV_WERKZEUGE_IMAGE=' in befehle:
-                            erwartet_env = ("ARCHIV_WERKZEUGE_IMAGE=archiv:werkzeuge-current\n"
+                            erwartet_env = ("ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM=urinet\n"
+                                            "ARCHIV_WERKZEUGE_IMAGE=archiv:werkzeuge-current\n"
                                             "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=192.0.2.0/28\n"
                                             + erwartet_env)
                         self.assertEqual(erwartet_env, (ordner / "bundle/.env").read_text())
