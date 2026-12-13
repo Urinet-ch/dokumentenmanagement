@@ -51,6 +51,8 @@
   }
 
   a.pille {
+    box-sizing: border-box;
+    min-height: 44px;
     text-decoration: none;
     white-space: normal;
     line-height: 1.25;
