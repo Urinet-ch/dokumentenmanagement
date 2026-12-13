@@ -1,0 +1,120 @@
+--- a/.github/workflows/infomaniak-deploy.yml
++++ b/.github/workflows/infomaniak-deploy.yml
+@@ -42,2 +42,5 @@
+     timeout-minutes: 45
++    env:
++      HOST_ARCHIV: ''
++      HOST_AUTH: ''
+     steps:
+@@ -50,1 +53,66 @@
++      - name: Deploy-Log-Maskierung
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          python3 - <<'PY'
++          import json
++          import os
++          import re
++          import sys
++          import urllib.error
++          import urllib.parse
++          import urllib.request
++
++          def maskiere(wert):
++              if wert:
++                  wert = wert.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
++                  print(f"::add-mask::{wert}", flush=True)
++
++          quelle = open(".github/workflows/infomaniak-deploy.yml", encoding="utf-8").read()
++          hosts = {}
++          for name in ("HOST_ARCHIV", "HOST_AUTH"):
++              match = re.search(rf"^  {name}: ([^\s]+)$", quelle, re.MULTILINE)
++              if not match:
++                  sys.exit("::error::Deploy-Log-Maskierung konnte nicht eingerichtet werden.")
++              hosts[name] = match.group(1)
++              maskiere(hosts[name])
++          for name in re.findall(r"^\s+schreibe ([a-z0-9_]+) ", quelle, re.MULTILINE):
++              maskiere(name)
++              maskiere(name + "_scram")
++
++          namen = ("INFOMANIAK_HOST", "INFOMANIAK_KNOWN_HOSTS", "INFOMANIAK_ANDERE_APPS_HEALTH",
++                   "ARCHIV_ALARM_EMPFAENGER_URINET", "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE",
++                   "ARCHIV_SFTP_ALLOWED_CIDRS")
++          basis = os.environ["GITHUB_API_URL"] + "/repos/" + os.environ["GITHUB_REPOSITORY"] + "/actions/variables"
++          variablen = {}
++          seite = 1
++          try:
++              while True:
++                  anfrage = urllib.request.Request(f"{basis}?per_page=30&page={seite}", headers={
++                      "Authorization": "Bearer " + os.environ["GH_TOKEN"],
++                      "Accept": "application/vnd.github+json",
++                  })
++                  with urllib.request.urlopen(anfrage) as antwort:
++                      daten = json.load(antwort)
++                  for eintrag in daten["variables"]:
++                      if eintrag["name"] in namen:
++                          variablen[eintrag["name"]] = eintrag["value"]
++                  if seite * 30 >= daten["total_count"]:
++                      break
++                  seite += 1
++              if not variablen.get("INFOMANIAK_HOST"):
++                  raise ValueError("Host-Variable fehlt")
++              for wert in variablen.values():
++                  maskiere(wert)
++                  for teil in re.split(r"[\s,]+", wert):
++                      maskiere(teil)
++                      if "://" in teil:
++                          maskiere(urllib.parse.urlsplit(teil).hostname)
++          except (OSError, ValueError, KeyError, TypeError):
++              sys.exit("::error::Deploy-Log-Maskierung konnte nicht eingerichtet werden.")
++          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as ausgabe:
++              for name, wert in hosts.items():
++                  print(f"{name}={wert}", file=ausgabe)
++          PY
++
+       - name: Commit liegt auf main
+@@ -248,4 +316,4 @@
+           done
+-          ls bundle bundle/secrets
++          echo "Bundle erstellt."
+-
++
+       - name: SSH vorbereiten
+@@ -266,3 +334,3 @@
+           for url in $ANDERE_APPS; do
+-            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: $url"; else echo "::error::nicht gesund: $url"; fehler=1; fi
++            if curl -fs -o /dev/null --max-time 15 "$url"; then echo "Prüfung erfolgreich."; else echo "::error::Eine Prüfung ist fehlgeschlagen."; fehler=1; fi
+           done
+@@ -282,3 +350,3 @@
+             | ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "deploy@$HOST" "deploy $APP" 2>&1 \
+-            | tee deploy.log
++            | tee deploy.log > /dev/null
+           # Geheimnisse und Images verlassen den Runner nicht weiter
+@@ -322,5 +390,4 @@
+           grep -oE '[A-Za-z_][A-Za-z0-9_.]*(Exception|Error)\b' status.txt | sort | uniq -c | sort -rn | head -8 || true
+-          # Liquibase: nur Changeset-Kennung und SQL-State der gescheiterten Migration (ohne Meldungstext, der Werte enthalten kann)
+-          echo "Gescheiterte Changesets im Log:"
+-          grep -oE 'Migration failed for changeset [^ ]+' status.txt | sort | uniq -c | head -4 || true
++          # Liquibase: nur Anzahl und SQL-State, keine Pfade aus dem Log
++          echo "Gescheiterte Changesets im Log: $(grep -c 'Migration failed for changeset ' status.txt || true)"
+           grep -oE 'SQL State *: *[0-9A-Z]{5}|SQLState[ :=]+[0-9A-Z]{5}' status.txt | sort | uniq -c | head -4 || true
+@@ -343,3 +410,3 @@
+             for _ in $(seq 1 30); do [ "$(code "$1")" = 200 ] && return 0; sleep 10; done
+-            echo "::error::$1 liefert nach 5 Minuten nicht 200"; return 1
++            echo "::error::Öffentliche Prüfung liefert nach 5 Minuten nicht 200"; return 1
+           }
+@@ -350,3 +417,3 @@
+             ist=$(code "$2")
+-            if [ "$ist" = "$1" ]; then echo "ok: $2 → $ist"; else echo "::error::$2 → $ist, erwartet $1"; fehler=1; fi
++            if [ "$ist" = "$1" ]; then echo "Prüfung erfolgreich: $ist"; else echo "::error::Prüfung: $ist, erwartet $1"; fehler=1; fi
+           }
+@@ -392,3 +459,3 @@
+           for url in $ANDERE_APPS; do
+-            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: $url"; else echo "::error::nicht gesund: $url"; fehler=1; fi
++            if curl -fs -o /dev/null --max-time 15 "$url"; then echo "Prüfung erfolgreich."; else echo "::error::Eine Prüfung ist fehlgeschlagen."; fehler=1; fi
+           done
+@@ -418,3 +485,3 @@
+           ssh -i ~/.ssh/deploy -o BatchMode=yes "deploy@$HOST" "rollback $APP" > rollback.log 2>&1 || rc=$?
+-          grep -E '^(rollback|  Dienst|kein )' rollback.log || true
++          echo "Rollback-Ausgabe erfasst."
+           if grep -q "^kein $APP:previous vorhanden" rollback.log; then
