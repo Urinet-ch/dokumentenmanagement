@@ -35,10 +35,12 @@ class BetriebsverweiseTest(unittest.TestCase):
     def test_dokumente_enthalten_alle_markdown_dateien_des_repositorys(self):
         self.assertEqual(_dokumente(REPO), DOKUMENTE)
         self.assertTrue(set(ZUSATZDOKUMENTE).issubset(DOKUMENTE))
+        self.assertIn("docs/sicherheit/abnahme-44-7-entscheidungsblatt.md", DOKUMENTE)
 
     def test_betriebsdokumente_sind_erfasst(self):
         neu = (
             "docs/sicherheit/pruefliste-betrieb.md", "docs/betrieb/zap-baseline-staging.md",
+            "docs/sicherheit/abnahme-44-7-entscheidungsblatt.md",
             "docs/betrieb/go-no-go-18-12.md", "docs/betrieb/hypercare-erste-woche.md",
             "docs/betrieb/notfall.md", "docs/betrieb/loeschfolgen-nach-restore.md",
         )
