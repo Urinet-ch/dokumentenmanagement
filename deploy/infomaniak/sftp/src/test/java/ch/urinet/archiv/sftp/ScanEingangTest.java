@@ -12,6 +12,7 @@ import org.apache.sshd.common.SshException;
 import org.apache.sshd.common.kex.BuiltinDHFactories;
 import org.apache.sshd.client.ClientBuilder;
 import org.apache.sshd.common.keyprovider.KeyPairProvider;
+import org.apache.sshd.common.session.Session;
 import org.apache.sshd.core.CoreModuleProperties;
 import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
@@ -184,8 +185,11 @@ class ScanEingangTest {
         TestEingang e = starten(List.of());
         for (int i = 1; i <= 4; i++) {
             try (ClientSession session = e.verbinden("scan-urinet")) {
+                Session serverSitzung = serverSitzung(e, session);
                 session.addPublicKeyIdentity(e.andere);
                 assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+                session.close();
+                warteBis(serverSitzung::isClosed);
             }
             int erwarteteLogs = i;
             warteBis(() -> anzahlAbgelehnt(e) >= erwarteteLogs);
@@ -204,16 +208,22 @@ class ScanEingangTest {
     void mehrereFalscheSchluesselInEinerSitzungZaehlenEinmal() throws Exception {
         TestEingang e = starten(List.of());
         try (ClientSession session = e.verbinden("scan-urinet")) {
+            Session serverSitzung = serverSitzung(e, session);
             for (int i = 0; i < 5; i++) {
                 session.addPublicKeyIdentity(KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256));
             }
             assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+            session.close();
+            warteBis(serverSitzung::isClosed);
         }
         e.logZeile("\"ergebnis\":\"abgelehnt\"");
         for (int i = 2; i <= 4; i++) {
             try (ClientSession session = e.verbinden("scan-urinet")) {
+                Session serverSitzung = serverSitzung(e, session);
                 session.addPublicKeyIdentity(e.andere);
                 assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+                session.close();
+                warteBis(serverSitzung::isClosed);
             }
             int erwarteteLogs = i;
             warteBis(() -> anzahlAbgelehnt(e) >= erwarteteLogs);
@@ -230,13 +240,19 @@ class ScanEingangTest {
             for (int i = 0; i < 4; i++) {
                 int erwarteteLogs = runde * 4 + i + 1;
                 try (ClientSession session = e.verbinden("scan-urinet")) {
+                    Session serverSitzung = serverSitzung(e, session);
                     session.addPublicKeyIdentity(e.andere);
                     assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+                    session.close();
+                    warteBis(serverSitzung::isClosed);
                 }
                 warteBis(() -> anzahlAbgelehnt(e) >= erwarteteLogs);
             }
             try (ClientSession session = e.anmelden("scan-urinet", e.scanner)) {
+                Session serverSitzung = serverSitzung(e, session);
                 assertThat(session.isAuthenticated()).isTrue();
+                session.close();
+                warteBis(serverSitzung::isClosed);
             }
         }
     }
@@ -277,8 +293,11 @@ class ScanEingangTest {
                 new KeyPair(e.scanner.getPublic(), falscherPrivaterSchluessel.getPrivate()));
         for (KeyPair schluessel : fehlversuche) {
             try (ClientSession session = e.verbinden("scan-test")) {
+                Session serverSitzung = serverSitzung(e, session);
                 session.addPublicKeyIdentity(schluessel);
                 assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+                session.close();
+                warteBis(serverSitzung::isClosed);
             }
         }
 
@@ -330,8 +349,11 @@ class ScanEingangTest {
 
         for (int i = 0; i < 3; i++) {
             try (ClientSession session = e.verbinden("scan-test")) {
+                Session serverSitzung = serverSitzung(e, session);
                 session.addPublicKeyIdentity(e.andere);
                 assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+                session.close();
+                warteBis(serverSitzung::isClosed);
             }
         }
         try (ClientSession session = e.verbinden("scan-test")) {
@@ -346,9 +368,11 @@ class ScanEingangTest {
     void nichtAngemeldeteVerbindungenZaehlenNichtAlsFehlanmeldung() throws Exception {
         TestEingang e = starten(List.of());
         for (int i = 0; i < 10; i++) {
+            Session serverSitzung;
             try (ClientSession ignored = e.verbinden("scan-urinet")) {
-                // Verbindung ohne Schlüsselanmeldeversuch.
+                serverSitzung = serverSitzung(e, ignored);
             }
+            warteBis(serverSitzung::isClosed);
         }
         assertThat(e.logSnapshot()).noneMatch(zeile -> zeile.contains("\"ereignis\":\"anmeldung\""));
 
@@ -367,8 +391,11 @@ class ScanEingangTest {
 
         for (int i = 0; i < 5; i++) {
             try (ClientSession session = e.verbinden("scan-test")) {
+                Session serverSitzung = serverSitzung(e, session);
                 session.addPublicKeyIdentity(e.andere);
                 assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+                session.close();
+                warteBis(serverSitzung::isClosed);
             }
         }
         try (ClientSession session = e.verbinden("scan-test")) {
@@ -394,8 +421,11 @@ class ScanEingangTest {
 
         for (int i = 0; i < 5; i++) {
             try (ClientSession session = e.verbinden("scan-urinet")) {
+                Session serverSitzung = serverSitzung(e, session);
                 session.addPublicKeyIdentity(e.andere);
                 assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+                session.close();
+                warteBis(serverSitzung::isClosed);
             }
         }
         try (ClientSession session = e.verbinden("scan-urinet")) {
@@ -595,9 +625,13 @@ class ScanEingangTest {
                 KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), false, false);
         eingang = e;
 
-        ClientSession sitzung = e.anmelden("scan-test", e.scanner);
-        warteBis(sitzung::isClosed);
-        sitzung.close(true);
+        try (ClientSession sitzung = e.verbinden("scan-test")) {
+            Session serverSitzung = serverSitzung(e, sitzung);
+            sitzung.addPublicKeyIdentity(e.scanner);
+            sitzung.auth().verify(TestEingang.WARTEN);
+            warteBis(sitzung::isClosed);
+            warteBis(serverSitzung::isClosed);
+        }
 
         try (ClientSession erste = e.anmelden("scan-test", e.scanner)) {
             assertThatThrownBy(() -> e.anmelden("scan-test", e.scanner)).isInstanceOf(IOException.class);
@@ -621,15 +655,24 @@ class ScanEingangTest {
                 KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), false, false);
         eingang = e;
 
+        Session ersteAmServer;
         try (ClientSession erste = e.verbinden("scan-test")) {
-            ClientSession zweite = e.verbinden("scan-test");
+            ersteAmServer = serverSitzung(e, erste);
+            e.logZeile("\"ereignis\":\"verfahren\"");
+            ClientSession zweite;
             try {
-                warteBis(zweite::isClosed);
-                assertThat(erste.isOpen()).isTrue();
-            } finally {
-                zweite.close(true);
+                zweite = e.verbinden("scan-test");
+            } catch (IOException abgelehnt) {
+                zweite = null;
             }
+            if (zweite != null) {
+                try (ClientSession abgelehnte = zweite) {
+                    warteBis(abgelehnte::isClosed);
+                }
+            }
+            assertThat(erste.isOpen()).isTrue();
         }
+        warteBis(ersteAmServer::isClosed);
 
         try (ClientSession nachFreigabe = e.anmelden("scan-test", e.scanner);
              SftpClient sftp = SftpClientFactory.instance().createSftpClient(nachFreigabe);
@@ -756,8 +799,20 @@ class ScanEingangTest {
         }
     }
 
+    private static Session serverSitzung(TestEingang eingang, ClientSession client) throws InterruptedException {
+        var adresse = client.getIoSession().getLocalAddress();
+        AtomicReference<Session> gefunden = new AtomicReference<>();
+        warteBis(() -> {
+            eingang.server.getActiveSessions().stream()
+                    .filter(sitzung -> adresse.equals(sitzung.getIoSession().getRemoteAddress()))
+                    .findFirst().ifPresent(gefunden::set);
+            return gefunden.get() != null;
+        });
+        return gefunden.get();
+    }
+
     private static void warteBis(java.util.function.BooleanSupplier bedingung) throws InterruptedException {
-        long ende = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+        long ende = System.nanoTime() + TestEingang.WARTEN.toNanos();
         while (!bedingung.getAsBoolean() && System.nanoTime() < ende) {
             Thread.sleep(10);
         }

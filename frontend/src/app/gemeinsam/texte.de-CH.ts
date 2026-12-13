@@ -2800,7 +2800,7 @@ export const TEXTE = {
       'jahresexport-steuer': 'Steuerzugriff für Treuhänder',
       verwaltung: 'Verwaltung',
       'verwaltung-dokumentarten': 'Dokumentarten',
-      'verwaltung-steuerkategorien': 'Steuerkategorien',
+      'verwaltung-steuerkategorien': 'Steuerfunktion und Kategorien',
       'verwaltung-protokoll': 'Zugriffsprotokoll',
       'verwaltung-api-tokens': 'API-Tokens',
       'verwaltung-steuer': 'Steuerbereich',

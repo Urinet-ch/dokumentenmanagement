@@ -2,7 +2,7 @@
 
 ## Steuerfunktion und Kategorien
 
-Öffnen Sie als Inhaberin oder Inhaber «Verwaltung», «Einstellungen» und den Reiter «Steuerkategorien». Dort sehen Sie die Mandantenart und können «Steuerfunktion für diesen Mandanten aktivieren» einschalten. Das ist nur möglich, wenn mindestens eine freigegebene Kategorie aktiv ist. Mit «Steuerkonfiguration speichern» werden Änderungen als neue Konfigurationsversion gespeichert.
+Öffnen Sie als Inhaberin oder Inhaber «Verwaltung», «Einstellungen» und den Reiter «Steuerkategorien». Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst wurde. Bei einer individuellen Anpassung prüfen Sie den Schalter und mindestens eine freigegebene Kategorie. Dort sehen Sie auch die Mandantenart und können «Steuerfunktion für diesen Mandanten aktivieren» einschalten. Das ist nur möglich, wenn mindestens eine freigegebene Kategorie aktiv ist. Mit «Steuerkonfiguration speichern» werden Änderungen als neue Konfigurationsversion gespeichert.
 
 Der Katalog ist ein bearbeitbarer Startpunkt und ordnet Kategorien keinem Kanton, Steuerformular oder einer Formularziffer zu. Im Reiter können Sie Name, Beschreibung, Bereich, Mindest-Vertraulichkeit, Status und Reihenfolge ändern oder eine Kategorie hinzufügen. Private Kategorien sind nur für Privatmandanten zulässig. Besonders schützenswerte Kategorien sind gesperrt; ihr Schutz folgt.
 

@@ -33,6 +33,11 @@
   }
 }
 
+.verzeichnis-ueberschrift {
+  margin: 0;
+  font: inherit;
+}
+
 .verzeichnis-knopf {
   display: flex;
   align-items: center;
@@ -86,7 +91,7 @@
     display: none;
   }
 
-  h3 {
+  h4 {
     margin: 0 0 0.375rem;
     color: var(--text-gedaempft);
     font-size: 11px;
@@ -102,6 +107,8 @@
   }
 
   a.pille {
+    box-sizing: border-box;
+    min-height: 44px;
     text-decoration: none;
     white-space: normal;
     line-height: 1.25;
