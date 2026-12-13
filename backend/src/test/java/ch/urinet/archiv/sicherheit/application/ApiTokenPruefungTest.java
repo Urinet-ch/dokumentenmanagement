@@ -5,11 +5,14 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
+import ch.urinet.archiv.sicherheit.adapter.out.kennzahlen.MicrometerUnbekannteSchluesselIdMeldung;
 import ch.urinet.archiv.sicherheit.adapter.out.krypto.HmacGeheimnisHasher;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator;
 import org.bouncycastle.crypto.params.Argon2Parameters;
 import org.junit.jupiter.api.Tag;
@@ -53,13 +56,16 @@ class ApiTokenPruefungTest {
     private final List<ZugriffEintrag> pruefungsEintraege = new ArrayList<>();
     private final InMemoryZugriffProtokoll protokollAdapter =
             new InMemoryZugriffProtokoll(pruefungsEintraege::add);
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    private final UnbekannteSchluesselIdMeldung unbekannteIdMeldung =
+            new MicrometerUnbekannteSchluesselIdMeldung(registry);
     private final SchluesselEreignisProtokoll ereignisProtokoll =
             new SchluesselEreignisProtokoll(protokollAdapter,
                     new SchluesselEreignisSchreiber(protokollAdapter), uhr);
     private final ApiTokenPruefung pruefung = new ApiTokenPruefung(register, hasher, uhr,
             new HashSperre(2, Duration.ofMillis(200)), new ApiTokenPruefGrenzen(
             new ApiTokenPruefGrenzen.Einstellung(100, 100, 100), uhr), Duration.ofMinutes(5), SIGNIERER,
-            ereignisProtokoll);
+            ereignisProtokoll, unbekannteIdMeldung);
 
     private SchluesselEreignisProtokoll keineEreignisse() {
         return SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { }));
@@ -78,12 +84,13 @@ class ApiTokenPruefungTest {
         ApiTokenPruefung pruefungMitFehler = new ApiTokenPruefung(register, hasher, uhr,
                 new HashSperre(2, Duration.ofMillis(200)), new ApiTokenPruefGrenzen(
                 new ApiTokenPruefGrenzen.Einstellung(100, 100, 100), uhr), Duration.ofMinutes(5), SIGNIERER,
-                ereignisse);
+                ereignisse, unbekannteIdMeldung);
 
         assertThat(pruefungMitFehler.pruefen(falsch)).isEmpty();
     }
 
     @Test
+    @Tag("req-10.7")
     void unbekannteIdVergleichtTrotzdemEinmalGegenDieAttrappe() {
         ApiToken unbekannt = ApiToken.neu(zufall);
 
@@ -93,18 +100,24 @@ class ApiTokenPruefungTest {
         // Unbekannte IDs folgen demselben Prüfpfad wie bekannte.
         assertThat(hasher.vergleiche).isEqualTo(2);
         assertThat(hasher.gepruefteHashes).allMatch(h -> h.startsWith("hash:"));
+        assertThat(registry.get("archiv.schluessel.pruefung.unbekannt").counter().count()).isEqualTo(2);
+        assertThat(registry.get("archiv.schluessel.pruefung.unbekannt").counter().getId().getTags()).isEmpty();
     }
 
     @Test
+    @Tag("req-10.7")
     void falschesGeheimnisWirdMitKontrolliertemGrundProtokolliert() {
         ApiToken gueltig = register.anlegen(ApiToken.neu(zufall), true);
         ApiToken anderes = ApiToken.neu(zufall);
         ApiToken falsch = ApiToken.lesen(anderes.text().replace(anderes.id(), gueltig.id())).orElseThrow();
 
-        assertThat(pruefung.pruefen(falsch)).isEmpty();
+        String quelle = java.net.InetAddress.getLoopbackAddress().getHostAddress();
+        assertThat(pruefung.pruefen(falsch, Optional.of(quelle))).isEmpty();
         assertThat(pruefungsEintraege).extracting(e -> e.details().grund())
                 .containsExactly("GEHEIMNIS_UNGUELTIG");
         assertThat(pruefungsEintraege).extracting(e -> e.details().tokenId()).containsExactly(gueltig.id());
+        assertThat(pruefungsEintraege).extracting(ZugriffEintrag::ip)
+                .containsExactly(Optional.of(IpAdresse.aus(quelle).orElseThrow().gekuerzt()));
     }
 
     @Test
@@ -127,7 +140,7 @@ class ApiTokenPruefungTest {
             warten(los);
         };
         ApiTokenPruefung eng = new ApiTokenPruefung(register, hasher, uhr,
-                new HashSperre(1, Duration.ofMillis(50)), SIGNIERER, keineEreignisse());
+                new HashSperre(1, Duration.ofMillis(50)), SIGNIERER, keineEreignisse(), unbekannteIdMeldung);
         ApiToken bekannt = register.anlegen(ApiToken.neu(zufall), true);
         CompletableFuture<Optional<ApiClient>> erste = CompletableFuture.supplyAsync(() -> eng.pruefen(bekannt));
         assertThat(drin.await(5, TimeUnit.SECONDS)).isTrue();
@@ -152,7 +165,8 @@ class ApiTokenPruefungTest {
             warten(los);
         };
         HashSperre sperre = new HashSperre(1, Duration.ofMillis(50));
-        ApiTokenPruefung eng = new ApiTokenPruefung(register, hasher, uhr, sperre, SIGNIERER, keineEreignisse());
+        ApiTokenPruefung eng = new ApiTokenPruefung(register, hasher, uhr, sperre, SIGNIERER, keineEreignisse(),
+                unbekannteIdMeldung);
         ApiTokenVerwaltung verwaltung = new ApiTokenVerwaltung(register, hasher,
                 code -> Optional.of("m_" + code.wert()), sperre, new BenutzerVerzeichnisPflege(null), Clock.systemUTC(),
                 keineEreignisse());
@@ -242,7 +256,8 @@ class ApiTokenPruefungTest {
             }
         };
         ApiTokenPruefung mitBeobachtung = new ApiTokenPruefung(register, unterBeobachtung, uhr,
-                new HashSperre(16, Duration.ofMillis(200)), grenzen, SIGNIERER, keineEreignisse());
+                new HashSperre(16, Duration.ofMillis(200)), grenzen, SIGNIERER, keineEreignisse(),
+                unbekannteIdMeldung);
         ApiToken berechtigt = register.anlegen(ApiToken.neu(zufall), schnellerHasher);
         int quellen = 15;
         ExecutorService ausfuehrer = Executors.newFixedThreadPool(quellen);
@@ -279,7 +294,7 @@ class ApiTokenPruefungTest {
         String altHash = historischerPruefwert(token.geheimnis());
         register.anlegenMitHash(token, altHash);
         ApiTokenPruefung mitHmac = new ApiTokenPruefung(register, hmac, uhr,
-                new HashSperre(2, Duration.ofMillis(200)), SIGNIERER, keineEreignisse());
+                new HashSperre(2, Duration.ofMillis(200)), SIGNIERER, keineEreignisse(), unbekannteIdMeldung);
         ApiToken falscherWert = ApiToken.lesen("ua_" + token.id() + "_" + ApiToken.neu(zufall).geheimnis())
                 .orElseThrow();
 
@@ -340,7 +355,7 @@ class ApiTokenPruefungTest {
         ApiTokenPruefGrenzen grenzen = new ApiTokenPruefGrenzen(
                 new ApiTokenPruefGrenzen.Einstellung(1, 2, 10), uhr);
         ApiTokenPruefung pruefungMitGrenzen = new ApiTokenPruefung(register, hasher, uhr,
-                new HashSperre(1, Duration.ZERO), grenzen, SIGNIERER, keineEreignisse());
+                new HashSperre(1, Duration.ZERO), grenzen, SIGNIERER, keineEreignisse(), unbekannteIdMeldung);
         Optional<String> quelleA = Optional.of("192.0.2.1");
         Optional<String> quelleB = Optional.of("192.0.2.2");
 
@@ -371,7 +386,7 @@ class ApiTokenPruefungTest {
         ApiTokenPruefGrenzen grenzen = new ApiTokenPruefGrenzen(
                 new ApiTokenPruefGrenzen.Einstellung(1, 2, 10), uhr);
         ApiTokenPruefung pruefungMitGrenzen = new ApiTokenPruefung(register, hasher, uhr,
-                new HashSperre(1, Duration.ZERO), grenzen, SIGNIERER, keineEreignisse());
+                new HashSperre(1, Duration.ZERO), grenzen, SIGNIERER, keineEreignisse(), unbekannteIdMeldung);
         Optional<String> quelle = Optional.of("192.0.2.3");
         ApiToken website = register.anlegenWebseite(ApiToken.neu(zufall), true, Optional.empty());
 
@@ -432,7 +447,8 @@ class ApiTokenPruefungTest {
     void abgelaufenerPruefCacheFuehrtNeuePruefungAus() {
         ApiToken token = register.anlegenWebseite(ApiToken.neu(zufall), true, Optional.empty());
         ApiTokenPruefung kurzerCache = new ApiTokenPruefung(register, hasher, uhr,
-                new HashSperre(2, Duration.ofMillis(200)), Duration.ofSeconds(10), SIGNIERER, keineEreignisse());
+                new HashSperre(2, Duration.ofMillis(200)), Duration.ofSeconds(10), SIGNIERER, keineEreignisse(),
+                unbekannteIdMeldung);
 
         assertThat(kurzerCache.pruefen(token)).isPresent();
         uhr.weiter(Duration.ofSeconds(11));
@@ -480,7 +496,8 @@ class ApiTokenPruefungTest {
         CountDownLatch imHash = new CountDownLatch(2);
         CountDownLatch loslassen = new CountDownLatch(1);
         HashSperre sperre = new HashSperre(2, Duration.ofMillis(100));
-        ApiTokenPruefung unterLast = new ApiTokenPruefung(register, hasher, uhr, sperre, SIGNIERER, keineEreignisse());
+        ApiTokenPruefung unterLast = new ApiTokenPruefung(register, hasher, uhr, sperre, SIGNIERER, keineEreignisse(),
+                unbekannteIdMeldung);
         ApiToken website = register.anlegenWebseite(ApiToken.neu(zufall), true, Optional.empty());
         assertThat(unterLast.pruefen(website)).isPresent();
         hasher.bremse = () -> {

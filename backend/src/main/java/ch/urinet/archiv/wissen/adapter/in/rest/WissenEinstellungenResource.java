@@ -29,6 +29,7 @@ import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
@@ -67,12 +68,15 @@ public class WissenEinstellungenResource {
     private final WissenEinstellungen einstellungen;
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
+    private final ProblemAbbildung problemAbbildung;
 
+    @Inject
     public WissenEinstellungenResource(WissenEinstellungen einstellungen, MandantAufloesung aufloesung,
-                                       SecurityIdentity identitaet) {
+                                       SecurityIdentity identitaet, ProblemAbbildung problemAbbildung) {
         this.einstellungen = einstellungen;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
+        this.problemAbbildung = problemAbbildung;
     }
 
     @GET
@@ -115,7 +119,7 @@ public class WissenEinstellungenResource {
 
     @ServerExceptionMapper
     public Response fachFehler(FachFehler fehler) {
-        Response antwort = new ProblemAbbildung().fachFehler(fehler);
+        Response antwort = problemAbbildung.fachFehler(fehler);
         return switch (fehler.code()) {
             case VERSION_FEHLT, VERSION_KONFLIKT, BESTAETIGUNG_NOETIG, STEP_UP_NOETIG,
                     KONFIGURATION_UNGUELTIG, ZU_VIELE_ANFRAGEN ->

@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.Set;
 
 @ApplicationScoped
@@ -40,7 +41,9 @@ public class Wissenszaehlvergleich {
 
     static Map<MandantCode, Wissenszaehler.Anzahl> lesen(String inhalt, Set<MandantCode> mandanten) throws IOException {
         String[] zeilen = inhalt.split("\n", -1);
-        if (zeilen.length < 3 || !zeilen[0].equals("urinet-wissenszaehler-v1")
+        boolean alteVersion = zeilen.length > 0 && zeilen[0].equals("urinet-wissenszaehler-v1");
+        boolean neueVersion = zeilen.length > 0 && zeilen[0].equals("urinet-wissenszaehler-v2");
+        if (zeilen.length < 3 || (!alteVersion && !neueVersion)
                 || !zeilen[zeilen.length - 1].isEmpty()) {
             throw new IOException("Wissenszähler fehlen oder sind ungültig");
         }
@@ -48,13 +51,16 @@ public class Wissenszaehlvergleich {
         try {
             for (int i = 1; i < zeilen.length - 1; i++) {
                 String[] felder = zeilen[i].split("\t", -1);
-                if (felder.length != 3 || !felder[1].matches("0|[1-9][0-9]*")
-                        || !felder[2].matches("0|[1-9][0-9]*")) {
+                if (felder.length != (neueVersion ? 4 : 3)
+                        || !felder[1].matches("0|[1-9][0-9]*")
+                        || !felder[2].matches("0|[1-9][0-9]*")
+                        || neueVersion && !felder[3].matches("0|[1-9][0-9]*")) {
                     throw new IllegalArgumentException();
                 }
                 MandantCode code = new MandantCode(felder[0]);
                 Wissenszaehler.Anzahl zaehler =
-                        new Wissenszaehler.Anzahl(Long.parseLong(felder[1]), Long.parseLong(felder[2]));
+                        new Wissenszaehler.Anzahl(Long.parseLong(felder[1]), Long.parseLong(felder[2]),
+                                neueVersion ? OptionalLong.of(Long.parseLong(felder[3])) : OptionalLong.empty());
                 if (result.putIfAbsent(code, zaehler) != null) {
                     throw new IllegalArgumentException();
                 }
@@ -69,6 +75,8 @@ public class Wissenszaehlvergleich {
     }
 
     boolean stimmt(MandantCode mandant, Wissenszaehler.Anzahl soll) {
-        return soll.equals(wissenszaehler.zaehlen(mandant));
+        Wissenszaehler.Anzahl ist = wissenszaehler.zaehlen(mandant);
+        return soll.seiten() == ist.seiten() && soll.versionen() == ist.versionen()
+                && (soll.dokumente().isEmpty() || soll.dokumente().equals(ist.dokumente()));
     }
 }
