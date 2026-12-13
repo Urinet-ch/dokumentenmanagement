@@ -47,16 +47,18 @@ client_id() {
     | if length == 1 then .[0] else error("Client fehlt oder ist mehrdeutig") end'
 }
 full_scope_setzen() {
-  local id=$1 wert=$2
+  local id=$1 wert=$2 name=$3
   kc update "clients/$id" -s "fullScopeAllowed=$wert"
   if ! kc get "clients/$id" | jq -e --arg id "$id" --argjson wert "$wert" \
     '.id == $id and .fullScopeAllowed == $wert' >/dev/null; then
-    echo "Full Scope konnte nach der Änderung nicht bestätigt werden; Zustand prüfen und gegebenenfalls zurücksetzen." >&2
+    echo "Full Scope für Client $name (ID $id) nach der Änderung nicht bestätigt. Zuvor erfolgreich geändert: ${geaendert:-keiner}; auch der aktuelle Client kann geändert sein. Zustand prüfen und gegebenenfalls zurücksetzen." >&2
     return 1
   fi
+  geaendert=$name
 }
 pwa=$(client_id archiv-pwa)
 verwaltung=$(client_id archiv-verwaltung)
+geaendert=
 
 if $zurueck; then
   [[ -f $snapshot && ! -L $snapshot ]] || { echo "Snapshot fehlt oder ist ein symbolischer Link." >&2; exit 1; }
@@ -71,13 +73,25 @@ if $zurueck; then
   for name in archiv-pwa archiv-verwaltung; do
     id=$(jq -er --arg name "$name" '.clients[$name].client.id' "$snapshot")
     wert=$(jq -er --arg name "$name" '.clients[$name].client.fullScopeAllowed | tostring' "$snapshot")
-    full_scope_setzen "$id" "$wert"
+    full_scope_setzen "$id" "$wert" "$name"
   done
   echo "Full Scope gemäss Snapshot wiederhergestellt; Rollenzuordnungen bleiben bestehen."
   exit 0
 fi
 
 [[ ! -e $snapshot && ! -L $snapshot ]] || { echo "Snapshot existiert bereits; neuen Pfad wählen." >&2; exit 1; }
+for id in "$pwa" "$verwaltung"; do
+  kc get "clients/$id/default-client-scopes" > "$arbeit/default-scopes.json"
+  if ! jq -e 'type == "array" and any(.[]; .name == "roles")' "$arbeit/default-scopes.json" >/dev/null; then
+    echo "Erforderlicher Default-Scope roles fehlt; Full Scope wurde nicht geändert." >&2
+    exit 1
+  fi
+  if [[ $id == "$verwaltung" ]] && ! jq -e 'type == "array" and any(.[]; .name == "kc-admin-api")' "$arbeit/default-scopes.json" >/dev/null; then
+    echo "Erforderlicher Default-Scope kc-admin-api fehlt; Full Scope wurde nicht geändert." >&2
+    exit 1
+  fi
+done
+
 for name in archiv-pwa archiv-verwaltung; do
   if [[ $name == archiv-pwa ]]; then id=$pwa; else id=$verwaltung; fi
   kc get "clients/$id" | jq -e --arg id "$id" --arg name "$name" '
@@ -95,18 +109,6 @@ jq -n --arg realm "$realm" \
 # noclobber verhindert das Überschreiben eines vorhandenen Snapshots auch bei gleichzeitigem Aufruf.
 ( set -o noclobber; cat "$arbeit/snapshot.json" > "$snapshot" )
 echo "Snapshot gesichert: $snapshot"
-
-for id in "$pwa" "$verwaltung"; do
-  kc get "clients/$id/default-client-scopes" > "$arbeit/default-scopes.json"
-  if ! jq -e 'type == "array" and any(.[]; .name == "roles")' "$arbeit/default-scopes.json" >/dev/null; then
-    echo "Erforderlicher Default-Scope roles fehlt; Full Scope wurde nicht geändert." >&2
-    exit 1
-  fi
-  if [[ $id == "$verwaltung" ]] && ! jq -e 'type == "array" and any(.[]; .name == "kc-admin-api")' "$arbeit/default-scopes.json" >/dev/null; then
-    echo "Erforderlicher Default-Scope kc-admin-api fehlt; Full Scope wurde nicht geändert." >&2
-    exit 1
-  fi
-done
 
 management=$(client_id realm-management)
 for id in "$pwa" "$verwaltung"; do
@@ -131,7 +133,8 @@ done
 echo "Rollenzuordnungen gesetzt. Full Scope für beide Clients abschalten? Eingabe: ABSCHALTEN"
 read -r bestaetigung
 [[ $bestaetigung == ABSCHALTEN ]] || { echo "Abgebrochen; Full Scope wurde nicht abgeschaltet." >&2; exit 1; }
-for id in "$pwa" "$verwaltung"; do
-  full_scope_setzen "$id" false
+for name in archiv-pwa archiv-verwaltung; do
+  if [[ $name == archiv-pwa ]]; then id=$pwa; else id=$verwaltung; fi
+  full_scope_setzen "$id" false "$name"
 done
 echo "Full Scope abgeschaltet; neue Tokens und Dienstkonto prüfen."
