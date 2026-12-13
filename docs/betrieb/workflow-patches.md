@@ -23,6 +23,7 @@ Workflow-Dateien im Worktree bleiben unverändert. «Risiko» meint hier nur
 | `restore-probe-testweg-workflow.diff` | Testweg der Restore-Probe anpassen | Spec 01, Aufgabe 31.4 | Konflikt: aktueller Stand | Aktueller Restore-Workflow | Zurückstellen; mit dem aktuellen Workflow neu erstellen und testen | Hoch |
 | `restore-zaehlvergleich-workflow.diff` | Zählvergleich im Restore-Test ergänzen | Spec 01, Aufgabe 31.4 | Konflikt: aktueller Stand | Aktueller Restore-Workflow | Zurückstellen; mit dem aktuellen Workflow neu erstellen und testen | Mittel |
 | `secretformate-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Anwendbar | Überschneidet sich mit SFTP-Deploy-Patches | 3; nur nach Abgleich mit den SFTP-Deploy-Patches | Hoch |
+| `sicherung-shelltests-workflow.diff` | Sicherungs- und Restore-Shelltests in CI ausführen | SR-B13-09 | Anwendbar | Aktueller CI-Stand | Nach den Sicherungsänderungen; mit allen Workflow-Patches erneut prüfen | Niedrig |
 | `sftp-ci-dependabot.diff` | Update- und CI-Prüfung «SFTP-CI/Dependabot» | SR-B12-04 | Anwendbar | Keine erkannte | 2; unabhängig von den Deploy-Patches | Mittel |
 | `sftp-deploy-workflow-cidrs.diff` | SFTP-Deploy-Ablauf anpassen | Spec 09, Aufgaben 28.3–28.4; Req 16.18 | Konflikt: Deploy-Patches | SFTP-Deploy-Patches und Deploy-Prüfung | Gemeinsam mit `sftp-deploy-workflow.diff` vor den übrigen Deploy-Patches abgleichen | Hoch |
 | `sftp-deploy-workflow.diff` | SFTP-Deploy-Ablauf anpassen | Spec 09, Aufgabe 28.3; Req 16.18 | Konflikt: Deploy-Patches | SFTP-Deploy-Patches und Deploy-Prüfung | Gemeinsam mit `sftp-deploy-workflow-cidrs.diff` vor den übrigen Deploy-Patches abgleichen | Hoch |
@@ -37,9 +38,10 @@ Workflow-Dateien im Worktree bleiben unverändert. «Risiko» meint hier nur
 1. Die drei bereits angewendeten Patches nicht erneut anwenden.
 2. Die in der Probe anwendbaren Patches in der geprüften Reihenfolge prüfen:
    `ci-pr-ready-draft-race.diff`, `ci-pruefwerkzeuge-workflow.diff`,
-   `deploy-environment-workflow.diff`, `deploy-log-maskierung-workflow.diff`,
-   `deploy-netzpruefung-workflow.diff`, `deploy-rollback-pruefung.diff`,
-   `secretformate-workflow.diff`, `sftp-ci-dependabot.diff`, `sicherungsalarm-workflow.diff` und
+   `sicherung-shelltests-workflow.diff`, `deploy-environment-workflow.diff`,
+   `deploy-log-maskierung-workflow.diff`, `deploy-netzpruefung-workflow.diff`,
+   `deploy-rollback-pruefung.diff`, `secretformate-workflow.diff`,
+   `sftp-ci-dependabot.diff`, `sicherungsalarm-workflow.diff` und
    `traefik-rauchtest-ci.diff`. Vor dem Anwenden die Überschneidungen der
    Deploy-Patches gemeinsam auflösen.
 3. Die Konfliktgruppen zusammen prüfen: CI-Patches samt
