@@ -36,7 +36,8 @@ bash "$vorlage" --snapshot "$SNAPSHOT" >/dev/null
 
 printf 'NEIN\n' | bash "$vorlage" --snapshot "$SNAPSHOT" --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
 jq -e '.clients["archiv-pwa"].scopeMappings and .clients["archiv-verwaltung"].scopeMappings' "$SNAPSHOT" >/dev/null
-[[ $(stat -f '%Lp' "$SNAPSHOT") == 600 ]]
+rechte=$(stat -f '%Lp' "$SNAPSHOT" 2>/dev/null) || rechte=$(stat -c '%a' "$SNAPSHOT")
+[[ $rechte == 600 ]]
 [[ $(grep -c '^create ' "$AUFRUFE") == 17 ]]
 for rolle in inhaber mitarbeiter treuhaender geschaeftsstelle default-roles-urinet-archiv uma_authorization offline_access; do
   [[ $(grep -Fc "get roles/$rolle " "$AUFRUFE") == 2 ]]
