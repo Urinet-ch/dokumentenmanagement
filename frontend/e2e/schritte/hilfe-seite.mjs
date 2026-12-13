@@ -46,11 +46,10 @@ Then(
 );
 
 Then(/^sehe ich die Navigationsgruppen «(.+)»$/, async function (erwartet) {
-  const gruppen = await inhalt(this.seite).locator('.inhalt-gruppe h3').allInnerTexts();
-  assert.deepEqual(
-    gruppen.map((titel) => titel.trim()),
-    erwartet.split(' ; '),
-  );
+  const gruppen = await inhalt(this.seite)
+    .locator('.inhalt-gruppe h3')
+    .evaluateAll((titel) => titel.map((element) => element.textContent.trim()));
+  assert.deepEqual(gruppen, erwartet.split(' ; '));
 });
 
 Then('folgen die Abschnitte dem Inhaltsverzeichnis', async function () {
