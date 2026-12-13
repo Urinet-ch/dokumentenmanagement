@@ -32,6 +32,16 @@ services:
     security_opt: [no-new-privileges]
     mem_limit: 1024m
     cpus: 0.2
+    pids_limit: 64
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 8192
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     init: true
     command:
       - java
@@ -97,6 +107,16 @@ services:
     # Die JVM-Höchstwerte für Heap, Metaspace und Codecache liegen bei zusammen 608 MiB.
     mem_limit: 1024m
     cpus: 0.2
+    pids_limit: 64
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 8192
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     init: true
     environment:
       # Keine Geheimnisse: nur Adressen und Stufenwerte
@@ -281,6 +301,16 @@ services:
     security_opt: [no-new-privileges]
     mem_limit: 96m
     cpus: 0.1
+    pids_limit: 64
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 8192
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     init: true
     environment:
       ARCHIV_SFTP_AELTERE_VERFAHREN: ssh-rsa
@@ -327,6 +357,16 @@ services:
     security_opt: [no-new-privileges]
     mem_limit: 256m
     cpus: 0.3
+    pids_limit: 64
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 8192
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     stop_grace_period: 60s
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/archiv_db_postgres
@@ -374,6 +414,16 @@ services:
     # 11.12.2026: Limit 640m, gemessene Spitze 347 MiB mit Werkzeug-Dienst (Messung 31.3).
     mem_limit: 640m
     cpus: 0.6
+    pids_limit: 64
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 8192
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     environment:
       KC_DB_URL: jdbc:postgresql://db:5432/keycloak
       ARCHIV_BASIS_URL: ${ARCHIV_BASIS_URL:-}
@@ -454,6 +504,15 @@ services:
     mem_limit: 1024m
     cpus: 0.5
     pids_limit: 64
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 8192
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     init: true
     networks:
       werkzeuge: {}

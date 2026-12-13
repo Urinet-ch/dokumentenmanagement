@@ -28,6 +28,9 @@ def modell():
             "image": "example.invalid/test@sha256:" + "a" * 64,
             "healthcheck": {"test": ["CMD", "true"], "interval": "1s", "timeout": "1s", "retries": 1},
             "mem_limit": "64m", "cpus": "0.5",
+            "pids_limit": 64,
+            "ulimits": {"nofile": {"soft": 4096, "hard": 8192}},
+            "logging": {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}},
             "networks": {"intern": {}, **({"web-archiv": {}} if web else {})},
             "labels": {"traefik.docker.network": "web-archiv"} if web else {},
             "environment": {},
@@ -102,6 +105,21 @@ def probemodell():
 class ComposePruefungTest(unittest.TestCase):
     def test_synthetische_vorlage_ohne_befund(self):
         self.assertEqual([], pruefung.pruefe_compose(modell()))
+
+    def test_prozess_datei_und_loggrenzen_werden_erzwungen(self):
+        regressions = (
+            ("PROZESSGRENZE", lambda d: d["services"]["api"].update(pids_limit=65)),
+            ("PROZESSGRENZE", lambda d: d["services"]["api"].update(pids_limit=True)),
+            ("DATEIGRENZE", lambda d: d["services"]["api"]["ulimits"]["nofile"].update(hard=9000)),
+            ("DATEIGRENZE", lambda d: d["services"]["api"]["ulimits"]["nofile"].update(soft=9000)),
+            ("LOGROTATION", lambda d: d["services"]["api"]["logging"]["options"].update({"max-file": "4"})),
+            ("LOGROTATION", lambda d: d["services"]["api"]["logging"].update(driver="local")),
+        )
+        for code, aendern in regressions:
+            with self.subTest(code=code):
+                daten = modell()
+                aendern(daten)
+                self.assertIn(code, {befund["code"] for befund in pruefung.pruefe_compose(daten)})
 
     def test_migrationsdienst_verwendet_app_image_ohne_healthcheck(self):
         daten = modell()

@@ -154,8 +154,50 @@ def pruefe_traefik_regeln(compose):
     return befunde
 
 
+def pruefe_laufzeitgrenzen(compose):
+    befunde = []
+    for name, dienst in sorted((compose.get("services") or {}).items()):
+        ort = f"services.{name}"
+        pids_limit = dienst.get("pids_limit")
+        if type(pids_limit) is not int or not 1 <= pids_limit <= 64:
+            befunde.append({
+                "code": "PROZESSGRENZE",
+                "ort": f"{ort}.pids_limit",
+                "meldung": "pids_limit muss eine ganze Zahl zwischen 1 und 64 sein.",
+            })
+
+        nofile = ((dienst.get("ulimits") or {}).get("nofile")
+                  if isinstance(dienst.get("ulimits"), dict) else None)
+        if (not isinstance(nofile, dict)
+                or type(nofile.get("soft")) is not int
+                or type(nofile.get("hard")) is not int
+                or nofile["soft"] < 1
+                or nofile["soft"] > nofile["hard"]
+                or nofile["hard"] > 8192):
+            befunde.append({
+                "code": "DATEIGRENZE",
+                "ort": f"{ort}.ulimits.nofile",
+                "meldung": "nofile muss positive soft-/hard-Grenzen bis 8192 und soft <= hard setzen.",
+            })
+
+        logging = dienst.get("logging")
+        optionen = logging.get("options") if isinstance(logging, dict) else None
+        if (not isinstance(logging, dict)
+                or logging.get("driver") != "json-file"
+                or not isinstance(optionen, dict)
+                or optionen.get("max-size") != "10m"
+                or optionen.get("max-file") != "3"):
+            befunde.append({
+                "code": "LOGROTATION",
+                "ort": f"{ort}.logging",
+                "meldung": "json-file-Logs müssen auf 10m und drei Dateien begrenzt sein.",
+            })
+    return befunde
+
+
 def pruefe_compose(compose):
-    befunde = pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
+    befunde = (pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
+               + pruefe_laufzeitgrenzen(compose))
 
     def melde(code, ort, meldung):
         befunde.append({"code": code, "ort": ort, "meldung": meldung})

@@ -86,6 +86,24 @@ class DeployHaertungTest {
         assertThat(fehler).isEmpty();
     }
 
+    @Test
+    void jederProduktivdienstHatProzessDateiUndLoggrenzen() throws IOException {
+        dienste().forEach((name, dienst) -> {
+            assertThat(dienst.get("pids_limit")).as("%s pids_limit", name).isEqualTo(64);
+
+            Map<String, Object> nofile = karte(karte(dienst.get("ulimits")).get("nofile"));
+            assertThat(nofile).as("%s nofile", name)
+                    .containsEntry("soft", 4096)
+                    .containsEntry("hard", 8192);
+
+            Map<String, Object> logging = karte(dienst.get("logging"));
+            assertThat(logging).as("%s log driver", name).containsEntry("driver", "json-file");
+            assertThat(karte(logging.get("options"))).as("%s log rotation", name)
+                    .containsEntry("max-size", "10m")
+                    .containsEntry("max-file", "3");
+        });
+    }
+
     /** Ein allfälliger Worker läuft nie als root; die Restore-Probe selbst hat keinen Worker. */
     @ParameterizedTest
     @ValueSource(strings = {"deploy/infomaniak/compose.yml", "deploy/probe/compose.yml"})
