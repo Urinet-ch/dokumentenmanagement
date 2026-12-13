@@ -117,11 +117,13 @@ class DeployHaertungTest {
         assertThat(restore.get("restart")).isEqualTo("no");
         assertThat(vorbereitung.get("restart")).isEqualTo("no");
         assertThat(restoreUmgebung).containsEntry("ARCHIV_ROLLE", "kommando")
+                .containsEntry("ARCHIV_KOMMANDO_API_TOKEN_AKTIV", "false")
                 .containsEntry("ARCHIV_STUFE", "P")
                 .containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "A")
                 .containsEntry("ARCHIV_RESTORE_VERZEICHNIS", "/run/restore/s3");
         assertThat(karte(vorbereitung.get("environment")))
                 .containsEntry("ARCHIV_ROLLE", "kommando")
+                .containsEntry("ARCHIV_KOMMANDO_API_TOKEN_AKTIV", "false")
                 .containsEntry("ARCHIV_RESTORE_VERZEICHNIS", "/run/restore")
                 .containsEntry("ARCHIV_RESTORE_VORBEREITETES_VERZEICHNIS",
                         "/var/lib/archiv/arbeit/restore-sammlung");
@@ -158,6 +160,7 @@ class DeployHaertungTest {
         assertThat(secrets).contains("s3_probe_zugang_id", "s3_probe_zugang_geheimnis");
         assertThat(secrets).doesNotContain("archiv_api_token_pepper", "keycloak_admin", "keycloak_db");
         assertThat(secretNamen(vorbereitung)).doesNotContain("s3_probe_zugang_id", "s3_probe_zugang_geheimnis",
+                "archiv_api_token_pepper", "archiv_manifest_key", "keycloak_verwaltung_secret",
                 "keycloak_admin", "keycloak_db");
         assertThat(((List<?>) api.get("secrets")).stream().map(String::valueOf))
                 .noneMatch(secret -> secret.contains("s3_"));

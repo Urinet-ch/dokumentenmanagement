@@ -16,6 +16,7 @@ PROBE_PHASEN = (
     ("db", "restore-db"),
     ("db", "realm-import"),
     ("db", "kc", "api", "restore-auth"),
+    ("db", "kc", "api", "restore-vorbereitung"),
     ("db", "kc", "api", "restore"),
 )
 PROBE_DIENSTE = set().union(*map(set, PROBE_PHASEN))
