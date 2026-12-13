@@ -15,6 +15,14 @@ on:
 permissions:
   contents: read
 
+# Maven Central weist GitHub-Runner bei vielen parallelen Läufen mit HTTP 429 ab (20.11. und 13.12.2026: Scan-Eingang SFTP
+# scheiterte beim Auflösen). Mehr Wiederholungen mit längerer Wartezeit für alle Maven-Schritte (Maven 3.9 liest MAVEN_ARGS)
+env:
+  MAVEN_ARGS: >-
+    -Daether.transport.http.retryHandler.count=8
+    -Daether.transport.http.retryHandler.interval=15000
+    -Daether.transport.http.retryHandler.intervalMax=60000
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}

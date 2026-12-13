@@ -259,6 +259,23 @@ class KonfigurationMigrationSeedTest {
                 verbindung.commit();
                 liquibase(verbindung, "204-urinet-steuerfunktion.xml", schema);
                 verbindung.commit();
+                if (fall.equals("unveraendert")) {
+                    String versionVorErneutemLauf = wert(befehl,
+                            "select max(version)::text from konfiguration_version");
+                    String protokolleVorErneutemLauf = wert(befehl,
+                            "select count(*)::text from zugriff_protokoll");
+                    befehl.executeUpdate("""
+                            delete from databasechangelog
+                            where id = '204-urinet-steuerfunktion' and author = 'copilot'
+                            """);
+                    verbindung.commit();
+                    liquibase(verbindung, "204-urinet-steuerfunktion.xml", schema);
+                    verbindung.commit();
+                    assertThat(wert(befehl, "select max(version)::text from konfiguration_version"))
+                            .isEqualTo(versionVorErneutemLauf);
+                    assertThat(wert(befehl, "select count(*)::text from zugriff_protokoll"))
+                            .isEqualTo(protokolleVorErneutemLauf);
+                }
                 String aktiv = wert(befehl, """
                         select inhalt #>> '{steuer,funktionAktiv}'
                         from konfiguration_version order by version desc limit 1

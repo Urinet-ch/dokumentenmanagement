@@ -39,6 +39,7 @@ jobs:
     # Nur main oder ein Release-Tag; ohne Server-Variable läuft nichts
     if: vars.INFOMANIAK_HOST != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-24.04
+    environment: produktion
     timeout-minutes: 45
     steps:
       - name: Deploy-Log-Maskierung
