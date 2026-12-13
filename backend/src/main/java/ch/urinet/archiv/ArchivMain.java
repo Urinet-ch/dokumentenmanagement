@@ -256,8 +256,8 @@ public class ArchivMain implements QuarkusApplication {
                             ? Optional.empty() : Optional.of(WebseitenSchluesselKommando.AUFRUF);
             case "manifest" -> ManifestKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(ManifestKommando.AUFRUF);
-            case "restore" -> rest.isEmpty() ? Optional.empty()
-                    : rest.equals(List.of("anmeldung")) ? Optional.empty()
+            case "restore" -> rest.isEmpty() || rest.equals(List.of("anmeldung"))
+                    || rest.equals(List.of("vorbereiten")) ? Optional.empty()
                     : Optional.of(rest.getFirst().equals("anmeldung")
                             ? RestoreAnmeldungKommando.AUFRUF : RestoreProbeKommando.AUFRUF);
             case "sicherung" -> SicherungKommando.lesen(rest).isPresent()
@@ -324,7 +324,8 @@ public class ArchivMain implements QuarkusApplication {
             case "token" -> token.ausfuehren(rest, ergebnis, System.err);
             case "webseite" -> webseitenSchluessel.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err);
             case "manifest" -> manifest.ausfuehren(rest, ergebnis, System.err);
-            case "restore" -> rest.isEmpty() ? restoreProbe.ausfuehren(rest, ergebnis, System.err)
+            case "restore" -> rest.isEmpty() || rest.getFirst().equals("vorbereiten")
+                    ? restoreProbe.ausfuehren(rest, ergebnis, System.err)
                     : restoreAnmeldung.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err);
             case "sicherung" -> SperrpruefungKommando.lesen(rest).isPresent()
                     ? sperrpruefung.ausfuehren(rest, ergebnis, System.err)

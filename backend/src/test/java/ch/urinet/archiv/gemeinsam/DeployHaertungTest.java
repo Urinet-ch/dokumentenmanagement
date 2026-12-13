@@ -108,33 +108,57 @@ class DeployHaertungTest {
         Map<String, Object> compose = yaml(REPO.resolve("deploy/probe/compose.yml"));
         Map<String, Map<String, Object>> services = dienste(REPO.resolve("deploy/probe/compose.yml"));
         Map<String, Object> restore = services.get("restore");
+        Map<String, Object> vorbereitung = services.get("restore-vorbereitung");
         Map<String, Object> api = services.get("api");
         Map<String, Object> netze = karte(compose.get("networks"));
         Map<String, Object> restoreUmgebung = karte(restore.get("environment"));
 
-        assertThat(services).containsKey("restore").doesNotContainKey("worker");
+        assertThat(services).containsKeys("restore", "restore-vorbereitung").doesNotContainKey("worker");
         assertThat(restore.get("restart")).isEqualTo("no");
+        assertThat(vorbereitung.get("restart")).isEqualTo("no");
         assertThat(restoreUmgebung).containsEntry("ARCHIV_ROLLE", "kommando")
                 .containsEntry("ARCHIV_STUFE", "P")
-                .containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "A");
+                .containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "A")
+                .containsEntry("ARCHIV_RESTORE_VERZEICHNIS", "/run/restore/s3");
+        assertThat(karte(vorbereitung.get("environment")))
+                .containsEntry("ARCHIV_ROLLE", "kommando")
+                .containsEntry("ARCHIV_RESTORE_VERZEICHNIS", "/run/restore")
+                .containsEntry("ARCHIV_RESTORE_VORBEREITETES_VERZEICHNIS",
+                        "/var/lib/archiv/arbeit/restore-sammlung");
         assertThat(karte(netze.get("intern"))).containsEntry("internal", true);
         assertThat(netze).containsKey("ausgang");
         assertThat(karte(karte(netze.get("ausgang")).get("driver_opts")))
                 .containsEntry("com.docker.network.bridge.name", "br-archiv-probe");
         assertThat(restore.get("networks")).isEqualTo(List.of("intern", "ausgang"));
+        assertThat(vorbereitung.get("networks")).isEqualTo(List.of("intern"));
+        assertThat(services.entrySet().stream()
+                .filter(e -> !"restore".equals(e.getKey()))
+                .filter(e -> e.getValue().get("networks") instanceof List<?> liste && liste.contains("ausgang"))
+                .map(Map.Entry::getKey).toList()).isEmpty();
         assertThat(api.get("networks")).isEqualTo(List.of("intern"));
         assertThat(restore.get("ports")).isNull();
         assertThat(restore.get("labels")).isNull();
+        assertThat(((List<?>) restore.get("volumes")).stream().map(DeployHaertungTest::karte)
+                .filter(volume -> "restore_sammlung".equals(volume.get("source"))).findFirst().orElseThrow())
+                .containsEntry("target", "/run/restore").containsEntry("read_only", true);
+        assertThat(((List<?>) vorbereitung.get("volumes")).stream().map(DeployHaertungTest::karte)
+                .filter(volume -> "/run/archiv-probe-sammlung".equals(volume.get("source")))
+                .findFirst().orElseThrow()).containsEntry("read_only", true);
+        assertThat(((List<?>) restore.get("volumes")).stream().map(DeployHaertungTest::karte)
+                .noneMatch(volume -> "/run/archiv-probe-sammlung".equals(volume.get("source")))).isTrue();
         assertThat((List<?>) restore.get("volumes")).anySatisfy(volume ->
                 assertThat(karte(volume)).containsEntry("source", "arbeit")
                         .containsEntry("target", "/var/lib/archiv/arbeit/ablage"));
-        assertThat(karte(compose.get("volumes"))).containsKey("arbeit");
+        assertThat(karte(compose.get("volumes"))).containsKeys("arbeit", "restore_sammlung");
 
         List<String> secrets = ((List<?>) restore.get("secrets")).stream()
                 .map(secret -> secret instanceof Map<?, ?> map
                         ? String.valueOf(map.get("source")) : String.valueOf(secret))
                 .toList();
         assertThat(secrets).contains("s3_probe_zugang_id", "s3_probe_zugang_geheimnis");
+        assertThat(secrets).doesNotContain("archiv_api_token_pepper", "keycloak_admin", "keycloak_db");
+        assertThat(secretNamen(vorbereitung)).doesNotContain("s3_probe_zugang_id", "s3_probe_zugang_geheimnis",
+                "keycloak_admin", "keycloak_db");
         assertThat(((List<?>) api.get("secrets")).stream().map(String::valueOf))
                 .noneMatch(secret -> secret.contains("s3_"));
     }
@@ -292,18 +316,22 @@ class DeployHaertungTest {
         Map<String, Map<String, Object>> probe = dienste(REPO.resolve("deploy/probe/compose.yml"));
         Map<String, Object> produktionsApi = dienste().get("api");
         assertThat(probe.keySet()).containsExactlyInAnyOrder(
-                "db", "restore-db", "realm-import", "kc", "api", "restore-auth", "restore");
+                "db", "restore-db", "realm-import", "kc", "api", "restore-auth", "restore-vorbereitung", "restore");
         assertThat(bytes(String.valueOf(probe.get("api").get("mem_limit"))))
                 .isEqualTo(384L * 1024 * 1024);
+        assertThat(bytes(String.valueOf(probe.get("restore-vorbereitung").get("mem_limit"))))
+                .isEqualTo(256L * 1024 * 1024);
 
-        for (String dienst : List.of("restore-db", "realm-import", "restore-auth", "restore")) {
+        for (String dienst : List.of("restore-db", "realm-import", "restore-auth", "restore-vorbereitung",
+                "restore")) {
             assertThat(probe.get(dienst).get("restart")).as(dienst).isEqualTo("no");
         }
         for (List<String> abhaengigkeit : List.of(
                 List.of("realm-import", "restore-db"),
                 List.of("kc", "realm-import"),
                 List.of("api", "restore-db"),
-                List.of("restore", "restore-auth"))) {
+                List.of("restore-vorbereitung", "restore-auth"),
+                List.of("restore", "restore-vorbereitung"))) {
             Map<String, Object> dependsOn = karte(probe.get(abhaengigkeit.get(0)).get("depends_on"));
             assertThat(karte(dependsOn.get(abhaengigkeit.get(1))))
                     .as("%s nach %s", abhaengigkeit.get(0), abhaengigkeit.get(1))
@@ -323,6 +351,7 @@ class DeployHaertungTest {
                 List.of("db", "restore-db"),
                 List.of("db", "realm-import"),
                 List.of("db", "kc", "api", "restore-auth"),
+                List.of("db", "kc", "api", "restore-vorbereitung"),
                 List.of("db", "kc", "api", "restore"))) {
             long speicher = 0;
             BigDecimal cpus = BigDecimal.ZERO;
