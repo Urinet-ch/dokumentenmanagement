@@ -1,6 +1,8 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -10,7 +12,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -20,11 +24,11 @@ final class WerkzeugTestDienst implements AutoCloseable {
     private final String name = "archiv-werkzeuge-test-" + UUID.randomUUID();
     private final URI adresse;
 
-    private WerkzeugTestDienst(Path arbeitsverzeichnis) throws Exception {
+    private WerkzeugTestDienst(Path arbeitsverzeichnis, int hostPort) throws Exception {
         Files.createDirectories(arbeitsverzeichnis);
         String image = WerkzeugImage.sicherstellen();
         List<String> start = new ArrayList<>(List.of("run", "-d", "--name", name,
-                "--network", "bridge", "-p", "127.0.0.1::8090", "--memory=1g", "--cpus=0.5",
+                "--network", "bridge", "-p", "127.0.0.1:" + hostPort + ":8090", "--memory=1g", "--cpus=0.5",
                 "--pids-limit=64", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                 "--tmpfs=/tmp:size=16m,mode=1777", "--user", hostId("-u") + ":" + hostId("-g"),
                 "--mount", "type=bind,source=" + arbeitsverzeichnis.toAbsolutePath().normalize() + ",target=/work",
@@ -44,7 +48,7 @@ final class WerkzeugTestDienst implements AutoCloseable {
             }
             String protokoll = "";
             try {
-                protokoll = ausfuehren("logs", name);
+                protokoll = ausfuehren("logs", "--tail", "100", name);
             } catch (Exception logFehler) {
                 protokoll = logFehler.getMessage();
             }
@@ -59,19 +63,45 @@ final class WerkzeugTestDienst implements AutoCloseable {
     }
 
     static WerkzeugTestDienst starten(Path arbeitsverzeichnis) throws Exception {
+        return mitPortWiederholung(port -> new WerkzeugTestDienst(arbeitsverzeichnis, port));
+    }
+
+    @FunctionalInterface
+    interface PortStart<T> {
+        T starten(int port) throws Exception;
+    }
+
+    static <T> T mitPortWiederholung(PortStart<T> start) throws Exception {
+        Set<Integer> verwendetePorts = new HashSet<>();
+        List<IllegalStateException> fehlversuche = new ArrayList<>();
         for (int versuch = 1; ; versuch++) {
             try {
-                return new WerkzeugTestDienst(arbeitsverzeichnis);
+                return start.starten(freierPort(verwendetePorts));
             } catch (IllegalStateException e) {
                 String meldung = e.getMessage();
                 if (versuch == 5 || meldung == null
                         || !meldung.contains("failed to bind host port")
-                        || !meldung.contains("address already in use")) {
+                        || !meldung.contains("address already in use")
+                        || (e.getCause() != null && e.getCause().getSuppressed().length > 0)) {
+                    fehlversuche.forEach(e::addSuppressed);
                     throw e;
                 }
+                fehlversuche.add(e);
                 Thread.sleep(100L * versuch);
             }
         }
+    }
+
+    private static int freierPort(Set<Integer> verwendetePorts) throws IOException {
+        for (int versuch = 0; versuch < 50; versuch++) {
+            try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+                int port = socket.getLocalPort();
+                if (verwendetePorts.add(port)) {
+                    return port;
+                }
+            }
+        }
+        throw new IOException("Kein neuer lokaler Port für den Werkzeug-Dienst gefunden");
     }
 
     static AutoCloseable nebenThreadsStarten() throws Exception {
@@ -136,8 +166,9 @@ final class WerkzeugTestDienst implements AutoCloseable {
                     return;
                 }
             } catch (IOException ignored) {
-                Thread.sleep(100);
+                // Der Dienst kann während des Starts noch nicht erreichbar sein.
             }
+            Thread.sleep(100);
         }
         throw new IllegalStateException("Werkzeug-Dienst-Testcontainer ist nicht bereit");
     }
@@ -155,15 +186,24 @@ final class WerkzeugTestDienst implements AutoCloseable {
     private static String ausfuehren(String... argumente) throws Exception {
         List<String> befehl = new ArrayList<>(List.of("docker"));
         befehl.addAll(List.of(argumente));
-        Process prozess = new ProcessBuilder(befehl).redirectErrorStream(true).start();
-        String ausgabe = new String(prozess.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-        if (!prozess.waitFor(2, TimeUnit.MINUTES)) {
-            prozess.destroyForcibly();
-            throw new IllegalStateException("Docker-Testbefehl überschritt die Zeitgrenze");
+        Path ausgabedatei = Files.createTempFile("werkzeug-docker-", ".log");
+        try {
+            Process prozess = new ProcessBuilder(befehl).redirectErrorStream(true)
+                    .redirectOutput(ausgabedatei.toFile()).start();
+            if (!prozess.waitFor(2, TimeUnit.MINUTES)) {
+                prozess.destroyForcibly();
+                prozess.waitFor();
+                throw new IllegalStateException("Docker-Testbefehl überschritt die Zeitgrenze: "
+                        + Files.readString(ausgabedatei));
+            }
+            String ausgabe = Files.readString(ausgabedatei);
+            if (prozess.exitValue() != 0) {
+                throw new IllegalStateException("Docker-Testbefehl gescheitert (Exit-Code "
+                        + prozess.exitValue() + "): " + ausgabe);
+            }
+            return ausgabe.trim();
+        } finally {
+            Files.deleteIfExists(ausgabedatei);
         }
-        if (prozess.exitValue() != 0) {
-            throw new IllegalStateException("Docker-Testbefehl gescheitert: " + ausgabe);
-        }
-        return ausgabe.trim();
     }
 }
