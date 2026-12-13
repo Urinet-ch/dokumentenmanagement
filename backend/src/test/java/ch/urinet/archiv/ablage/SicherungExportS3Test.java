@@ -168,6 +168,11 @@ class SicherungExportS3Test {
         return zeilen;
     }
 
+    private SicherungBucketExport.InventarPaket inventarPaket(List<InventarZeile> zeilen) {
+        return new SicherungBucketExport.InventarPaket(new SicherungBucketExport.InventarKopf(
+                SicherungBucketExport.INVENTAR_FORMAT, mandant.wert(), "lauf-test"), zeilen);
+    }
+
     private Path exportDatei(byte[] voll, byte[] zuwachs) throws IOException {
         Path datei = Files.createTempFile("bucket-wiederherstellung-", ".bin");
         datei.toFile().deleteOnExit();
@@ -408,7 +413,7 @@ class SicherungExportS3Test {
                 referenzen.add(new Referenz(key, alt, neu));
 
         Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(ziel, Clock.systemUTC(), referenz)
-                .wiederherstellen(mandant, quelle, strom, false);
+                .wiederherstellen(mandant, inventarPaket(quelle), strom, false);
 
         assertThat(ergebnis.exitCode()).isZero();
         assertThat(ergebnis.zaehler().versionen()).isEqualTo(5);
@@ -438,13 +443,15 @@ class SicherungExportS3Test {
 
         String falschesBucket = zielBucketAnlegen(FALSCHES_PRAEFIX);
         Wiederherstellung.Ergebnis abgelehnt = new Wiederherstellung(wiederherstellungsZiel(FALSCHES_PRAEFIX),
-                Clock.fixed(jetzt, ZoneOffset.UTC), KEINE_REFERENZ).wiederherstellen(mandant, quelle, datei, true);
+                Clock.fixed(jetzt, ZoneOffset.UTC), KEINE_REFERENZ)
+                .wiederherstellen(mandant, inventarPaket(quelle), datei, true);
         assertThat(abgelehnt.exitCode()).isEqualTo(2);
         assertThat(verwaltung.listObjectVersions(r -> r.bucket(falschesBucket)).versions()).isEmpty();
 
         String probeBucket = zielBucketAnlegen(PROBE_PRAEFIX);
         Wiederherstellung.Ergebnis wiederhergestellt = new Wiederherstellung(wiederherstellungsZiel(PROBE_PRAEFIX),
-                Clock.fixed(jetzt, ZoneOffset.UTC), KEINE_REFERENZ).wiederherstellen(mandant, quelle, datei, true);
+                Clock.fixed(jetzt, ZoneOffset.UTC), KEINE_REFERENZ)
+                .wiederherstellen(mandant, inventarPaket(quelle), datei, true);
 
         assertThat(wiederhergestellt.exitCode()).isZero();
         assertThat(wiederhergestellt.zaehler().gekappt()).isEqualTo(1);
@@ -465,7 +472,7 @@ class SicherungExportS3Test {
         String vollesBucket = zielBucketAnlegen(ZIEL_PRAEFIX);
         put(vollesBucket, "archiv/vorhanden.bin", "vorhanden");
         Wiederherstellung.Ergebnis abgelehnt = new Wiederherstellung(wiederherstellungsZiel(ZIEL_PRAEFIX),
-                Clock.systemUTC(), KEINE_REFERENZ).wiederherstellen(mandant, quelle, datei, false);
+                Clock.systemUTC(), KEINE_REFERENZ).wiederherstellen(mandant, inventarPaket(quelle), datei, false);
         assertThat(abgelehnt.exitCode()).isEqualTo(2);
         assertThat(verwaltung.listObjectVersions(r -> r.bucket(vollesBucket)).versions())
                 .extracting(v -> v.key()).containsExactly("archiv/vorhanden.bin");
@@ -485,7 +492,7 @@ class SicherungExportS3Test {
         Path korrupt = exportDatei(manipuliert, new byte[0]);
         Wiederherstellung.Ergebnis fehler = new Wiederherstellung(
                 wiederherstellungsZiel("restore-test-korrupt-"), Clock.systemUTC(), KEINE_REFERENZ)
-                .wiederherstellen(mandant, quelle, korrupt, false);
+                .wiederherstellen(mandant, inventarPaket(quelle), korrupt, false);
 
         assertThat(fehler.exitCode()).isEqualTo(3);
         assertThat(verwaltung.listObjectVersions(r -> r.bucket(korruptBucket)).versions()).isEmpty();

@@ -483,6 +483,40 @@ assert test -n "$vorher_datei"
 assert cmp -s "$vorher_datei" "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$erster_lauf/inventar-urinet.jsonl"
 assert grep -q '"mandant":"urinet"' "$vorher_datei"
 
+# V1-Vorinventar nach dem Formatwechsel erzwingt einen neuen V2-Vollexport; danach läuft V2 wieder inkrementell.
+aktueller_zustand=$(< "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/aktuell")
+vorinventar="$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$aktueller_zustand/inventar-urinet.jsonl"
+printf '{"format":"urinet-sicherungsinventar-v1","schluessel":"archiv/alt","versionId":"v1"}\n' > "$vorinventar"
+: > "$MOCK_LOG"
+if ! "$script" 2> "$temp/formatwechsel.stderr"; then
+  cat "$temp/formatwechsel.stderr" >&2
+  exit 1
+fi
+if ! grep -q 'Format-Wechsel (Vorinventar ohne V2-Provenienz)' "$temp/formatwechsel.stderr"; then
+  cat "$temp/formatwechsel.stderr" >&2
+  exit 1
+fi
+if grep -q 'sicherung zuwachs --mandant urinet .*--inventar-vorher' "$MOCK_LOG"; then
+  printf 'Nach einem V1-Vorinventar wurde kein V2-Vollexport erstellt.\n' >&2
+  exit 1
+fi
+neuer_zustand=$(< "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/aktuell")
+kette_formatwechsel="$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$neuer_zustand/kette-urinet.tsv"
+if ! grep -q $'^0\t' "$kette_formatwechsel"; then
+  printf 'Kette nach dem Formatwechsel ist unerwartet:\n' >&2
+  cat "$kette_formatwechsel" >&2
+  exit 1
+fi
+: > "$MOCK_LOG"
+if ! "$script" 2> "$temp/formatwechsel-folge.stderr"; then
+  cat "$temp/formatwechsel-folge.stderr" >&2
+  exit 1
+fi
+assert grep -q -- '--inventar-vorher -' "$MOCK_LOG"
+v2_vorinventar=$(find "$MOCK_STDIN_DIR" -type f -name 'vorher-urinet.*' -print -quit)
+assert test -n "$v2_vorinventar"
+assert grep -q '"format":"urinet-sicherungsinventar-v2","mandant":"urinet","laufId":"lauf-' "$v2_vorinventar"
+
 # ---- Wechsel des Probe-Schlüssels erzwingt einen Vollexport (Req 16.23) ------------------------------------------
 export MOCK_EMPFAENGER_PROBE=$schluessel_c
 export ARCHIV_AGE_EMPFAENGER_PROBE=$schluessel_c

@@ -64,6 +64,10 @@ Probe-Empfängers, bei Abweichung oder fehlendem Eintrag folgt ein Vollexport f�
 Zuwachs der Tage vor dem Wechsel nur für den alten Probe-Schlüssel lesbar. Von Hand erzwingt man ihn mit
 `ARCHIV_VOLLEXPORT=1`. Das Vorinventar enthält Objektschlüssel, Versionen und Sperrfristen und liegt bewusst nur
 mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen privaten Schlüssel zum Entschlüsseln.
+Nach dem Wechsel auf das V2-Format erkennt `taeglich.sh` ein Vorinventar ohne V2-Provenienz und erstellt automatisch
+einen Vollexport («Format-Wechsel»); erst der nächste Lauf fährt mit V2-Zuwächsen fort. V1-Artefakte sind nicht
+wiederherstellbar. Falls der neue Zustand fehlt oder zurückgesetzt wird, vor dem nächsten Lauf vorsorglich
+`ARCHIV_VOLLEXPORT=1` setzen.
 
 ## Ablauf
 
@@ -77,8 +81,10 @@ mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen priva
    `archiv sicherung zuwachs` den Bucket-Strom anhand des Inventars des letzten erfolgreichen
    Laufs. Beim ersten Lauf für einen Mandanten wird bewusst der Vollexport verwendet. Ein
    fehlerhafter oder unvollständiger Export wird verworfen.
-   V1-Inventare bleiben als Vorinventar für einen neuen Export lesbar; eine Wiederherstellung
-   akzeptiert ausschliesslich V2-Inventare und -Ströme.
+   V1-Inventare bleiben als Vorinventar für einen neuen Export lesbar; beim ersten Lauf mit einem solchen Inventar
+   erzwingt das Skript automatisch einen Vollexport, damit die neue Kette ausschliesslich V2-Artefakte enthält.
+   Eine Wiederherstellung akzeptiert ausschliesslich V2-Inventare und -Ströme. V1-Artefakte zuerst durch einen
+   Vollexport mit `ARCHIV_VOLLEXPORT=1` ersetzen.
 4. Die Dumps, der Realm-Export, der Manifest-Schlüssel, jedes Inventar und jeder Bucket-Strom
    werden mit `age` an beide Empfänger verschlüsselt. SHA-256 wird je Chiffrat berechnet.
 5. Die verschlüsselten Dateien und `SHA256SUMS` werden atomar unter

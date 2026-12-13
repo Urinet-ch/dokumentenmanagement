@@ -338,7 +338,8 @@ public class SicherungKommando {
                 fehler.println(e.getMessage());
             } catch (InventarFormatNichtUnterstuetzt e) {
                 ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0));
-                fehler.println("Inventarformat V1 wird nicht unterstützt; für Restore ist V2 erforderlich.");
+                fehler.println("Inventarformat V1 wird nicht unterstützt; neuen Vollexport mit ARCHIV_VOLLEXPORT=1 "
+                        + "erzeugen und dessen V2-Inventar sowie V2-Strom wiederherstellen.");
             } catch (IOException | IllegalArgumentException | SicherungExportFehler e) {
                 ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0));
                 fehler.println("Wiederherstellung fehlgeschlagen.");
@@ -363,7 +364,9 @@ public class SicherungKommando {
     private static String schlechteWiederherstellung(int code) {
         return switch (code) {
             case 2 -> "Wiederherstellung abgebrochen: Ziel nicht leer oder Kappung nicht zulässig.";
-            case 3 -> "Wiederherstellung wegen eines Format-, Zuordnungs-, Prüf- oder Schreibfehlers abgebrochen.";
+            case 3 -> "Wiederherstellung wegen eines Format-, Zuordnungs-, Prüf- oder Schreibfehlers abgebrochen. "
+                    + "Bei V1-Inventar oder -Strom: neuen Vollexport mit ARCHIV_VOLLEXPORT=1 erzeugen und dessen "
+                    + "V2-Artefakte für Restore verwenden.";
             case 4 -> "Wiederherstellung abgebrochen: Exportkette unvollständig oder überzählig.";
             default -> "Wiederherstellung fehlgeschlagen.";
         };

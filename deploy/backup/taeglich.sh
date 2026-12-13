@@ -181,6 +181,17 @@ lese_kette() {
   (( erwartet > 0 ))
 }
 
+inventar_hat_v2_provenienz() {
+  local inventar=$1 mandant=$2 kopf= erwarteter_praefix lauf_muster
+  [[ -f $inventar && ! -L $inventar ]] || return 1
+  IFS= read -r kopf < "$inventar" || [[ -n $kopf ]] || return 1
+  printf -v erwarteter_praefix '{"format":"urinet-sicherungsinventar-v2","mandant":"%s","laufId":"lauf-' "$mandant"
+  [[ $kopf == "$erwarteter_praefix"* ]] || return 1
+  kopf=${kopf#"$erwarteter_praefix"}
+  lauf_muster='^[a-zA-Z0-9._-]{1,128}"\}$'
+  [[ $kopf =~ $lauf_muster ]]
+}
+
 cleanup() {
   local status=$?
   trap - EXIT
@@ -500,7 +511,9 @@ for mandant in "${mandanten[@]}"; do
   inkrementell=0
   mandant_grund=$vollexport_grund
   if [[ -n $vorheriges_inventar ]] && (( ! vollexport )); then
-    if lese_kette "$zustandslaeufe/$vorheriger_lauf/kette-$mandant.tsv"; then
+    if ! inventar_hat_v2_provenienz "$vorheriges_inventar" "$mandant"; then
+      mandant_grund="Format-Wechsel (Vorinventar ohne V2-Provenienz)"
+    elif lese_kette "$zustandslaeufe/$vorheriger_lauf/kette-$mandant.tsv"; then
       inkrementell=1
     else
       mandant_grund="Kette der Bucket-Zuwächse fehlt oder ist ungültig"

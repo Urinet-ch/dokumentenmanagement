@@ -173,7 +173,9 @@ class SicherungRestoreUebungTest {
             Wiederherstellung.Ergebnis ergebnis;
             try (var thread = java.util.concurrent.Executors.newSingleThreadExecutor()) {
                 ergebnis = thread.submit(() -> new Wiederherstellung(wiederherstellungsZiel, Clock.systemUTC(), referenz)
-                        .wiederherstellen(mandant, inventar, strom, false)).get();
+                        .wiederherstellen(mandant, new SicherungBucketExport.InventarPaket(
+                                new SicherungBucketExport.InventarKopf(SicherungBucketExport.INVENTAR_FORMAT,
+                                        mandant.wert(), "lauf-test"), inventar), strom, false)).get();
             }
 
             assertThat(ergebnis.exitCode()).isZero();

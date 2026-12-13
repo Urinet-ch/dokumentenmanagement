@@ -53,12 +53,11 @@ public final class Wiederherstellung {
         this.originalSperren = java.util.Objects.requireNonNull(originalSperren, "originalSperren");
     }
 
-    public Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, Path strom, boolean kappen) {
+    Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, Path strom, boolean kappen) {
         return wiederherstellen(mandant, paket(inventar), List.of(strom), kappen);
     }
 
-    public Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, List<Path> stroeme,
-                                     boolean kappen) {
+    Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, List<Path> stroeme, boolean kappen) {
         return wiederherstellen(mandant, paket(inventar), stroeme, kappen);
     }
 

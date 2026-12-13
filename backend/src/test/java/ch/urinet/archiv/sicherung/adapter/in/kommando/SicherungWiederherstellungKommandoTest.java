@@ -178,7 +178,30 @@ class SicherungWiederherstellungKommandoTest {
         assertThat(exit).isEqualTo(3);
         assertThat(ziel.geschriebene).isEmpty();
         assertThat(stderr.toString(StandardCharsets.UTF_8))
-                .contains("Inventarformat V1 wird nicht unterstützt; für Restore ist V2 erforderlich.");
+                .contains("Inventarformat V1 wird nicht unterstützt", "ARCHIV_VOLLEXPORT=1", "V2-Inventar");
+    }
+
+    @Test
+    void weistV1StromMitV2InventarVorDemSchreibenAbUndNenntNeuenVollexport(
+            @org.junit.jupiter.api.io.TempDir Path temp) throws Exception {
+        Path strom = temp.resolve("strom-v1.bin");
+        Files.writeString(strom, SicherungBucketExport.BUCKET_FORMAT_V1, StandardCharsets.US_ASCII);
+        Path inventar = temp.resolve("inventar-v2.jsonl");
+        ObjectMapper json = new ObjectMapper();
+        Files.writeString(inventar, json.writeValueAsString(new SicherungBucketExport.InventarKopf(
+                SicherungBucketExport.INVENTAR_FORMAT, CODE.wert(), LAUF_ID)) + "\n", StandardCharsets.UTF_8);
+        InMemoryZiel ziel = new InMemoryZiel();
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando(ziel).ausfuehren(List.of("wiederherstellen", "--mandant", CODE.wert(), "--inventar",
+                        inventar.toString(), "--strom", strom.toString()),
+                new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8),
+                new PrintStream(stderr, true, StandardCharsets.UTF_8));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(ziel.geschriebene).isEmpty();
+        assertThat(stderr.toString(StandardCharsets.UTF_8)).contains("V1-Inventar oder -Strom",
+                "ARCHIV_VOLLEXPORT=1");
     }
 
     @Test
