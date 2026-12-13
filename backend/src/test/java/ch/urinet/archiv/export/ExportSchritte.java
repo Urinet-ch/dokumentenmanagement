@@ -199,6 +199,46 @@ public class ExportSchritte {
         }
     }
 
+    @After("@infra-export-privat-jahreszuordnung")
+    public void privatenJahreszuordnungsexportAufraeumen() {
+        if (exportId != null) {
+            assertAll("Privaten Testexport entfernen",
+                    () -> auftraege.ausfuehren("delete from public.auftrag where typ = 'EXPORT_JAHR' "
+                            + "and nutzlast ->> 'exportId' = '" + exportId + "'"),
+                    () -> ausfuehren("delete from m_steuer_privat.export where id = ?", exportId),
+                    () -> TestAblage.loeschen("steuer-privat", "exporte/" + exportId + ".zip", k -> true));
+        }
+    }
+
+    @Dann("enthält der Jahresexport von «{word}» den bestätigten Beleg «{}»")
+    public void privaterExportEnthaeltBestaetigtenBeleg(String mandant, String titel) throws Exception {
+        Response liste = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant)).get("/api/v1/exporte");
+        assertThat(liste.statusCode()).as(liste.asString()).isEqualTo(200);
+        assertThat(liste.jsonPath().getString("find { it.id == '" + exportId + "' }.status")).isEqualTo("FERTIG");
+        UUID dokumentId;
+        try (Connection v = datenbank.get().getConnection(); PreparedStatement p = v.prepareStatement(
+                "select id from " + schema(mandant) + ".dokument where titel = ? and bestaetigt is not null")) {
+            p.setString(1, titel);
+            try (ResultSet z = p.executeQuery()) {
+                assertThat(z.next()).isTrue();
+                dokumentId = z.getObject(1, UUID.class);
+                assertThat(z.next()).isFalse();
+            }
+        }
+        String[] ablage = ablage(mandant);
+        boolean gefunden = false;
+        try (ZipInputStream ein = new ZipInputStream(new ByteArrayInputStream(
+                TestAblage.lesen(mandant, ablage[0], ablage[1])), StandardCharsets.UTF_8)) {
+            for (ZipEntry e = ein.getNextEntry(); e != null; e = ein.getNextEntry()) {
+                if ("belegliste.csv".equals(e.getName())) {
+                    gefunden = true;
+                    assertThat(new String(ein.readAllBytes(), StandardCharsets.UTF_8)).contains(dokumentId.toString());
+                }
+            }
+        }
+        assertThat(gefunden).isTrue();
+    }
+
     @Angenommen("im Mandanten «{word}» gibt es keinen offenen Export")
     public void keinOffenerExport(String mandant) throws SQLException {
         ausfuehren("delete from " + schema(mandant) + ".export");
