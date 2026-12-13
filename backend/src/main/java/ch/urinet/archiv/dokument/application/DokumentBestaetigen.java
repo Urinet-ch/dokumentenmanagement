@@ -77,13 +77,15 @@ public class DokumentBestaetigen {
     private final KlassifikationVerwaltung klassifikationen;
     private final RegelPruefung regelPruefung;
     private final DokumentEreignisse ereignisse;
+    private final GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie;
 
     public DokumentBestaetigen(DokumentRepository repository, DublettenRepository dubletten,
                                DokumentStatusPort status, FristKennzeichen frist,
                                DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
                                MandantEinstellungen einstellungen, AuftragService auftraege,
                                KorrekturLernen lernen, KlassifikationVerwaltung klassifikationen,
-                               RegelPruefung regelPruefung, DokumentEreignisse ereignisse) {
+                               RegelPruefung regelPruefung, DokumentEreignisse ereignisse,
+                               GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie) {
         this.repository = repository;
         this.dubletten = dubletten;
         this.status = status;
@@ -97,6 +99,7 @@ public class DokumentBestaetigen {
         this.klassifikationen = klassifikationen;
         this.regelPruefung = regelPruefung;
         this.ereignisse = ereignisse;
+        this.geschaeftsjahrRichtlinie = geschaeftsjahrRichtlinie;
     }
 
     /** @return die neue Version des Dokuments (für das ETag) */
@@ -138,7 +141,7 @@ public class DokumentBestaetigen {
 
         MonthDay gjEnde = mandant.geschaeftsjahresende().monatTag();
         int vorgeschlagenesJahr = Aufbewahrung.geschaeftsjahrVorschlagen(b.datum(), stand.eingang(), gjEnde);
-        int geschaeftsjahr = mandantCode.geschaeftsjahrFolgtBelegdatum() ? vorgeschlagenesJahr
+        int geschaeftsjahr = geschaeftsjahrRichtlinie.folgtBelegdatum(mandantCode) ? vorgeschlagenesJahr
                 : b.geschaeftsjahr() != null ? b.geschaeftsjahr() : vorgeschlagenesJahr;
         boolean vertrag = art.gruppen().contains("vertrag");
         Aufbewahrung aufbewahrung = Aufbewahrung.berechne(art.aufbewahrung(), b.datum(), stand.eingang(),

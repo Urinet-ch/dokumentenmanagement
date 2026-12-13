@@ -318,6 +318,7 @@ Das Geschäftsjahr folgt dem Rechnungs- bzw. Belegdatum; das Steuerjahr wird dar
   - _Abhängig von: 28.6, 28.10, 29.1_
 
 - [x] 29.11 Geschäfts- und Steuerjahr nach Rechnungsdatum [Backend] [QA]
+  - Gilt für alle in der Konfiguration genannten Mandanten, Standard urinet.
   - Vor dem Go am 18.12.2026 umsetzen und testen: Geschäftsjahr aus dem Rechnungs- bzw. Belegdatum
     bestimmen, nicht aus Eingangs- oder Importdatum; das Steuerjahr wird bei der Erfassung aus dem Datum vorbelegt
     und bleibt für eine begründete Korrektur änderbar. Vorbelegung und Änderung automatisiert prüfen.
