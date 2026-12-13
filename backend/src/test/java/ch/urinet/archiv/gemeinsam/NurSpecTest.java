@@ -327,9 +327,14 @@ class NurSpecTest {
     void ciLaeuftAufPushUndSpecPruefungenImmer() throws IOException {
         String ci = Files.readString(REPO.resolve(".github/workflows/ci.yml"), StandardCharsets.UTF_8);
         assertThat(ci).contains("\n  push:\n    branches: [main]\n");
+        String bedingung = "    if: github.event_name != 'pull_request' "
+                + "|| github.event.action == 'ready_for_review' || !github.event.pull_request.draft\n";
+        Matcher art = Pattern.compile("\n  art:\n(.*?)\n  [a-z]+:\n", Pattern.DOTALL).matcher(ci);
+        assertThat(art.find()).isTrue();
+        assertThat(art.group(1)).contains(bedingung);
         Matcher spec = Pattern.compile("\n  spec:\n(.*?)\n  [a-z]+:\n", Pattern.DOTALL).matcher(ci);
         assertThat(spec.find()).isTrue();
-        assertThat(spec.group(1)).contains("    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n")
+        assertThat(spec.group(1)).contains(bedingung)
                 .doesNotContain("needs:", "outputs.nur-spec");
         assertThat(ci).contains("git show \"$stand:.github/scripts/nur-spec.py\"")
                 .doesNotContain("python3 .github/scripts/nur-spec.py");

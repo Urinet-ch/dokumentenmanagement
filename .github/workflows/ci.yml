@@ -86,7 +86,7 @@ jobs:
   # Jobs samt NurSpecTest überspringen. Fehlt die Regel im Basis-Stand, ist das Ergebnis «false».
   art:
     name: Änderungsart (nur Spec?)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: github.event_name != 'pull_request' || github.event.action == 'ready_for_review' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     outputs:
       nur-spec: ${{ steps.art.outputs.nur-spec }}
@@ -131,7 +131,7 @@ jobs:
     # Job, und Regel 1 des Deploy-Nachweises («jeder Job erfolgreich») bleibt unverändert; die Doppelung mit «backend»
     # kostet etwa eine Minute auf einem eigenen Runner, parallel zu den anderen Jobs.
     name: Spec-Prüfungen (nur Spec)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: github.event_name != 'pull_request' || github.event.action == 'ready_for_review' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -180,6 +180,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Sicherungs-Shelltests
+        run: |
+          bash deploy/backup/test/taeglich-test.sh
+          bash deploy/backup/test/restore-uebung-lokal-test.sh
       # Budget der Restore-Probe 1792 MiB / 2.0 CPU (Entscheid Fabian 01.12.2026, PR #784: sieben Dienste inkl.
       # Keycloak und Realm-Import; vorher 1024 MiB)
       - name: "Restore-Probe: Compose und Speicherbudget"
@@ -258,6 +262,9 @@ jobs:
 
       - name: Drive-Import-Werkzeug (mvn verify, Unit-Tests, SpotBugs)
         run: mvn -B -ntp -f tools/drive_import/pom.xml verify
+
+      - name: Scan-Eingang SFTP (mvn verify, Unit-Tests, SpotBugs)
+        run: mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml verify
 
       - name: strace bereitstellen (Netzlaufzeitnachweis Wissenspaket)
         run: command -v strace >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq strace)
@@ -426,6 +433,20 @@ jobs:
             gruppe-1=berichte/surefire-gruppe-1 gruppe-2=berichte/surefire-gruppe-2 \
             gruppe-3=berichte/surefire-gruppe-3 gruppe-4=berichte/surefire-gruppe-4
 
+  pruefwerkzeuge:
+    name: Betriebsverweise und Regressionstest-Zuordnung
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prüfwerkzeuge (unittest)
+        run: python3 -m unittest tools/test_pruefe_betriebsverweise.py tools/test_pruefe_regressionstest_zuordnung.py
+      - name: Betriebsverweise prüfen
+        run: python3 tools/pruefe_betriebsverweise.py
+      - name: Regressionstest-Zuordnung prüfen
+        run: python3 tools/pruefe_regressionstest_zuordnung.py
+
   frontend:
     name: Frontend (ng test)
     if: needs.art.outputs.nur-spec != 'true'
@@ -459,6 +480,14 @@ jobs:
         run: python3 -m unittest tools/test_archiv_client.py
       - name: Compose-Konsistenzprüfung (synthetische Tests)
         run: python3 -m unittest tools/test_pruefe_compose_konsistenz.py
+      - name: Traefik-Rauchtest (Ableitung, synthetische Tests)
+        run: python3 -m unittest tools/test_traefik_rauchtest.py
+      - name: Kennzahlen-Dokumentation (statischer Abgleich und Tests)
+        run: |
+          python3 -m unittest tools/test_pruefe_kennzahlen_doku.py
+          python3 tools/pruefe_kennzahlen_doku.py
+      - name: Überwachungsprüfung (synthetische Tests)
+        run: python3 -m unittest tools/test_ueberwachung_pruefen.py
       - name: Compose-Konsistenzprüfung (Deploy-Vorlage)
         run: |
           status=0
