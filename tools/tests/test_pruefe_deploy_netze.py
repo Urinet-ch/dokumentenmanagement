@@ -1,0 +1,45 @@
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+from tools.pruefe_deploy_netze import gueltige_netzliste
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "pruefe_deploy_netze.py"
+
+
+class DeployNetzeTest(unittest.TestCase):
+    def test_gueltige_netzlisten(self):
+        for wert in ("10.0.0.0/8", "192.0.2.4/32", "2001:db8::/32", "2001:db8::1/128",
+                     "192.0.2.0/24,2001:db8::/32"):
+            with self.subTest(wert=wert):
+                self.assertTrue(gueltige_netzliste(wert))
+
+    def test_unzulaessige_netzlisten(self):
+        for wert in ("", "0.0.0.0/0", "::/0", "10.0.0.0/7", "2000::/31",
+                     "192.0.2.1/24", "192.0.2.1", "192.0.2.0/33", "192.0.2.0/255.255.255.0",
+                     "2001:db8::/129",
+                     "192.0.2.0/24,", ",192.0.2.0/24", "192.0.2.0/24,,2001:db8::/32",
+                     "192.0.2.0/24, ::/0", "not-a-network"):
+            with self.subTest(wert=wert):
+                self.assertFalse(gueltige_netzliste(wert))
+
+    def test_cli_prueft_beide_variablen_ohne_werte_auszugeben(self):
+        env = os.environ.copy()
+        env["ARCHIV_SFTP_ALLOWED_CIDRS"] = "192.0.2.0/24"
+        env["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "::/0"
+        result = subprocess.run([sys.executable, str(SCRIPT)], env=env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", result.stderr)
+        self.assertNotIn("::/0", result.stderr)
+        env["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "2001:db8::/32"
+        result = subprocess.run([sys.executable, str(SCRIPT)], env=env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr, "")
+
+
+if __name__ == "__main__":
+    unittest.main()
