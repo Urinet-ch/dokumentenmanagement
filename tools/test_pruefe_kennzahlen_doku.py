@@ -82,6 +82,12 @@ class KennzahlenDokuTest(unittest.TestCase):
         ))
         self.assertEqual([], pruefung.pruefen(self.root))
 
+    def test_mailanmeldung_muss_dokumentiert_sein(self):
+        self.java.write_text(JAVA + MAIL_JAVA.replace(
+            "mail_versand_konfiguriert", "mail_versand_anmeldung_ok"
+        ), encoding="utf-8")
+        self.assertTrue(any("mail_versand_anmeldung_ok: registriert" in b for b in pruefung.pruefen(self.root)))
+
     def test_neue_registrierung_muss_dokumentiert_sein(self):
         self.java.write_text(JAVA.replace('registry.timer(', 'registry.counter("archiv.neu"); registry.timer('),
                              encoding="utf-8")

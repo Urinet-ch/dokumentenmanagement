@@ -3,6 +3,7 @@ package ch.urinet.archiv.mandant.adapter.out.mail;
 import ch.urinet.archiv.mandant.application.MandantBerichtMail;
 import ch.urinet.archiv.mandant.domain.MandantBericht;
 import io.quarkus.mailer.Mail;
+import ch.urinet.archiv.gemeinsam.adapter.out.mail.Ueberwacht;
 import io.quarkus.mailer.Mailer;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.Config;
@@ -20,7 +21,7 @@ public class MailMandantBericht implements MandantBerichtMail {
     private final Mailer mailer;
     private final Config config;
 
-    public MailMandantBericht(Mailer mailer, Config config) {
+    public MailMandantBericht(@Ueberwacht Mailer mailer, Config config) {
         this.mailer = mailer;
         this.config = config;
     }
