@@ -10,7 +10,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = Path(".github/workflows/infomaniak-deploy.yml")
-PATCH = ROOT / "docs/betrieb/deploy-log-maskierung-workflow.diff"
 
 
 class DeployLogMaskierungTest(unittest.TestCase):
@@ -21,7 +20,6 @@ class DeployLogMaskierungTest(unittest.TestCase):
         target = self.root / WORKFLOW
         target.parent.mkdir(parents=True)
         shutil.copy2(ROOT / WORKFLOW, target)
-        subprocess.run(["git", "apply", str(PATCH)], cwd=self.root, check=True, capture_output=True)
         self.workflow = target.read_text(encoding="utf-8")
         match = re.search(
             r"      - name: Deploy-Log-Maskierung\n        env:\n.*?        run: \|\n(.*?)\n      - uses:",

@@ -41,6 +41,107 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
+      - name: Deploy-Log-Maskierung
+        env:
+          HOST_ARCHIV: ${{ env.HOST_ARCHIV }}
+          HOST_AUTH: ${{ env.HOST_AUTH }}
+          INFOMANIAK_HOST: ${{ vars.INFOMANIAK_HOST }}
+          KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
+          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ARCHIV_ALARM_EMPFAENGER_URINET: ${{ vars.ARCHIV_ALARM_EMPFAENGER_URINET }}
+          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
+          SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
+          ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
+          ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
+          ARCHIV_DB_APP: ${{ secrets.ARCHIV_DB_APP }}
+          KEYCLOAK_DB: ${{ secrets.KEYCLOAK_DB }}
+          KEYCLOAK_ADMIN: ${{ secrets.KEYCLOAK_ADMIN }}
+          S3_APP_ZUGANG_ID: ${{ secrets.S3_APP_ZUGANG_ID }}
+          S3_APP_ZUGANG_GEHEIMNIS: ${{ secrets.S3_APP_ZUGANG_GEHEIMNIS }}
+          INFOMANIAK_AI_TOKEN: ${{ secrets.INFOMANIAK_AI_TOKEN }}
+          ARCHIV_MANIFEST_KEY: ${{ secrets.ARCHIV_MANIFEST_KEY }}
+          ARCHIV_API_TOKEN_PEPPER: ${{ secrets.ARCHIV_API_TOKEN_PEPPER }}
+          ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
+          ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
+          ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
+          ARCHIV_SMTP_PASSWORT: ${{ secrets.ARCHIV_SMTP_PASSWORT }}
+          NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
+          KEYCLOAK_VERWALTUNG_SECRET: ${{ secrets.KEYCLOAK_VERWALTUNG_SECRET }}
+          KEYCLOAK_SMTP_PASSWORT: ${{ secrets.KEYCLOAK_SMTP_PASSWORT }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          SECRET_DATEINAMEN: |
+            archiv_db_postgres
+            archiv_db_owner
+            archiv_db_app
+            keycloak_db
+            keycloak_admin
+            s3_app_zugang_id
+            s3_app_zugang_geheimnis
+            infomaniak_ai_token
+            archiv_manifest_key
+            archiv_api_token_pepper
+            archiv_sftp_hostkey
+            archiv_sftp_schluessel
+            archiv_data_key
+            archiv_smtp_passwort
+            namenssperre_salz
+            keycloak_verwaltung_secret
+            keycloak_smtp_passwort
+            google_client_id
+            google_client_secret
+            archiv_db_owner_scram
+            archiv_db_app_scram
+            keycloak_db_scram
+        run: |
+          maskiere() {
+            local wert="$1" zeile teil
+            while IFS= read -r zeile || [ -n "$zeile" ]; do
+              [ -n "$zeile" ] || continue
+              zeile=${zeile//'%'/'%25'}
+              zeile=${zeile//$'\r'/'%0D'}
+              echo "::add-mask::$zeile"
+              local -a teile=()
+              IFS=$' \t,' read -r -a teile <<< "$zeile"
+              for teil in "${teile[@]}"; do
+                [ -n "$teil" ] || continue
+                echo "::add-mask::$teil"
+              done
+            done <<< "$wert"
+          }
+          for wert in \
+            "$HOST_ARCHIV" \
+            "$HOST_AUTH" \
+            "$INFOMANIAK_HOST" \
+            "$KNOWN_HOSTS" \
+            "$ANDERE_APPS" \
+            "$ARCHIV_ALARM_EMPFAENGER_URINET" \
+            "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" \
+            "$ARCHIV_SFTP_ALLOWED_CIDRS" \
+            "$SSH_KEY" \
+            "$ARCHIV_DB_POSTGRES" \
+            "$ARCHIV_DB_OWNER" \
+            "$ARCHIV_DB_APP" \
+            "$KEYCLOAK_DB" \
+            "$KEYCLOAK_ADMIN" \
+            "$S3_APP_ZUGANG_ID" \
+            "$S3_APP_ZUGANG_GEHEIMNIS" \
+            "$INFOMANIAK_AI_TOKEN" \
+            "$ARCHIV_MANIFEST_KEY" \
+            "$ARCHIV_API_TOKEN_PEPPER" \
+            "$ARCHIV_SFTP_HOSTKEY" \
+            "$ARCHIV_SFTP_SCHLUESSEL" \
+            "$ARCHIV_DATA_KEY" \
+            "$ARCHIV_SMTP_PASSWORT" \
+            "$NAMENSSPERRE_SALZ" \
+            "$KEYCLOAK_VERWALTUNG_SECRET" \
+            "$KEYCLOAK_SMTP_PASSWORT" \
+            "$GOOGLE_CLIENT_ID" \
+            "$GOOGLE_CLIENT_SECRET"; do
+            maskiere "$wert"
+          done
+          maskiere "$SECRET_DATEINAMEN"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -90,6 +191,7 @@ jobs:
           ARCHIV_API_TOKEN_PEPPER: ${{ secrets.ARCHIV_API_TOKEN_PEPPER }}
           ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
+          ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
           NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
           KEYCLOAK_VERWALTUNG_SECRET: ${{ secrets.KEYCLOAK_VERWALTUNG_SECRET }}
           KEYCLOAK_SMTP_PASSWORT: ${{ secrets.KEYCLOAK_SMTP_PASSWORT }}
@@ -114,9 +216,26 @@ jobs:
           pruefe NAMENSSPERRE_SALZ "$NAMENSSPERRE_SALZ"
           pruefe KEYCLOAK_VERWALTUNG_SECRET "$KEYCLOAK_VERWALTUNG_SECRET"
           pruefe KEYCLOAK_SMTP_PASSWORT "$KEYCLOAK_SMTP_PASSWORT"
-          # Format: Die Migration der Namenssperre und der Start der API brechen sonst erst nach Minuten ab (Deploy 22./23.11.2026)
-          if [ -n "$NAMENSSPERRE_SALZ" ] && [ "$(printf '%s' "$NAMENSSPERRE_SALZ" | tr -d '[:space:]' | base64 -d 2>/dev/null | wc -c | tr -d ' ')" != 32 ]; then
-            echo "::error::NAMENSSPERRE_SALZ muss Standard-Base64 für genau 32 Bytes sein (openssl rand -base64 32)"; fehlt=1
+          pruefe_32() {
+            local wert="$2"
+            wert="${wert#"${wert%%[![:space:]]*}"}"
+            wert="${wert%"${wert##*[![:space:]]}"}"
+            if [[ ! "$wert" =~ ^[A-Za-z0-9+/]{43}=$ ]] ||
+               ! groesse="$(set -o pipefail; printf '%s' "$wert" | base64 -d 2>/dev/null | wc -c)" ||
+               [ "$groesse" -ne 32 ]; then
+              echo "::error::$1 muss Standard-Base64 für genau 32 Bytes sein (openssl rand -base64 32)"; fehlt=1
+            fi
+          }
+          if [ -n "$NAMENSSPERRE_SALZ" ]; then
+            pruefe_32 NAMENSSPERRE_SALZ "$NAMENSSPERRE_SALZ"
+          fi
+          if [ -n "$ARCHIV_DATA_KEY" ]; then
+            pruefe_32 ARCHIV_DATA_KEY "$ARCHIV_DATA_KEY"
+          fi
+          if [ -n "$ARCHIV_MANIFEST_KEY" ] &&
+             ! (set -o pipefail; printf '%s' "$ARCHIV_MANIFEST_KEY" | openssl pkey -pubout -outform DER 2>/dev/null |
+               openssl asn1parse -inform DER 2>/dev/null | grep 'OBJECT *:ED25519' >/dev/null); then
+            echo "::error::ARCHIV_MANIFEST_KEY muss ein privater Ed25519-Schlüssel im PKCS#8-PEM-Format sein"; fehlt=1
           fi
           exit "$fehlt"
 
@@ -200,6 +319,7 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           # Empfänger der Benachrichtigungen je Mandant (kein Geheimnis, GitHub-Variable); optional, leer heisst nur Log
           ARCHIV_ALARM_EMPFAENGER_URINET: ${{ vars.ARCHIV_ALARM_EMPFAENGER_URINET }}
+          ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV: ${{ vars.ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV }}
           ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
           ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
         run: |
@@ -232,12 +352,7 @@ jobs:
           schreibe google_client_secret "$GOOGLE_CLIENT_SECRET"
           # .env für die Interpolation in compose.yml (deploy-app.sh übernimmt sie): nur eine einzelne Adresse, sonst
           # bricht das Skript ab (kein Deploy)
-          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS" =~ ^[0-9a-fA-F:.,/]+$ ]]; then
-            echo "::error::ARCHIV_SFTP_ALLOWED_CIDRS fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
-          fi
-          if [[ ! "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" =~ ^[0-9a-fA-F:.,/]+$ ]]; then
-            echo "::error::ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
-          fi
+          python3 tools/pruefe_deploy_netze.py
           bash .github/scripts/schreibe-env.sh bundle/.env
           printf 'ARCHIV_WERKZEUGE_IMAGE=%s\n' "$ARCHIV_WERKZEUGE_IMAGE" >> bundle/.env
           printf 'ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=%s\n' "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" >> bundle/.env
@@ -246,7 +361,7 @@ jobs:
           for rolle in archiv_db_owner archiv_db_app keycloak_db; do
             python3 .github/scripts/scram-verifier.py "$rolle" < "bundle/secrets/$rolle" > "bundle/secrets/${rolle}_scram"
           done
-          ls bundle bundle/secrets
+          echo "22 Secret-Dateien geschrieben"
 
       - name: SSH vorbereiten
         env:
@@ -264,7 +379,7 @@ jobs:
         run: |
           fehler=0
           for url in $ANDERE_APPS; do
-            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: $url"; else echo "::error::nicht gesund: $url"; fehler=1; fi
+            if curl -fs -o /dev/null --max-time 15 "$url"; then echo "Prüfung erfolgreich."; else echo "::error::Eine Prüfung ist fehlgeschlagen."; fehler=1; fi
           done
           if [ "$fehler" -ne 0 ]; then
             echo "::error::Eine andere App ist schon vor dem Deploy nicht gesund; kein Deploy, Fabian prüft die VPS."
@@ -280,7 +395,7 @@ jobs:
           set -o pipefail
           tar -C bundle -cf - . \
             | ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "deploy@$HOST" "deploy $APP" 2>&1 \
-            | tee deploy.log
+            | tee deploy.log > /dev/null
           # Geheimnisse und Images verlassen den Runner nicht weiter
           rm -rf bundle
 
@@ -321,8 +436,7 @@ jobs:
           echo "Ausnahmeklassen im Log (Anzahl Klasse):"
           grep -oE '[A-Za-z_][A-Za-z0-9_.]*(Exception|Error)\b' status.txt | sort | uniq -c | sort -rn | head -8 || true
           # Liquibase: nur Changeset-Kennung und SQL-State der gescheiterten Migration (ohne Meldungstext, der Werte enthalten kann)
-          echo "Gescheiterte Changesets im Log:"
-          grep -oE 'Migration failed for changeset [^ ]+' status.txt | sort | uniq -c | head -4 || true
+          echo "Gescheiterte Changesets im Log: $(grep -c 'Migration failed for changeset ' status.txt || true)"
           grep -oE 'SQL State *: *[0-9A-Z]{5}|SQLState[ :=]+[0-9A-Z]{5}' status.txt | sort | uniq -c | head -4 || true
           grep -oE 'Validation Failed|checksum|ValidationFailedException|Unexpected error running Liquibase' status.txt | sort | uniq -c | head -4 || true
           echo "Startversuche der API im Log: $(grep -c 'archiv-api.*started in\|Quarkus .* starting\|Installed features' status.txt || true)"
@@ -341,14 +455,14 @@ jobs:
           code() { curl -s -o /dev/null --max-time 15 -w '%{http_code}' "$1"; }
           warte() {
             for _ in $(seq 1 30); do [ "$(code "$1")" = 200 ] && return 0; sleep 10; done
-            echo "::error::$1 liefert nach 5 Minuten nicht 200"; return 1
+            echo "::error::Öffentliche Prüfung liefert nach 5 Minuten nicht 200"; return 1
           }
           warte "https://$HOST_ARCHIV/q/health/live"
           warte "https://$HOST_AUTH/realms/urinet-archiv/.well-known/openid-configuration"
           fehler=0
           erwarte() {
             ist=$(code "$2")
-            if [ "$ist" = "$1" ]; then echo "ok: $2 → $ist"; else echo "::error::$2 → $ist, erwartet $1"; fehler=1; fi
+            if [ "$ist" = "$1" ]; then echo "Prüfung erfolgreich: $ist"; else echo "::error::Prüfung: $ist, erwartet $1"; fehler=1; fi
           }
           # API ohne Anmeldung, interne Health- und Admin-Pfade nicht öffentlich
           erwarte 401 "https://$HOST_ARCHIV/api/v1/api-tokens"
@@ -390,7 +504,7 @@ jobs:
         run: |
           fehler=0
           for url in $ANDERE_APPS; do
-            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: $url"; else echo "::error::nicht gesund: $url"; fehler=1; fi
+            if curl -fs -o /dev/null --max-time 15 "$url"; then echo "Prüfung erfolgreich."; else echo "::error::Eine Prüfung ist fehlgeschlagen."; fehler=1; fi
           done
           if [ "$fehler" -ne 0 ]; then
             echo "::error::Req 16.18 eingetreten: Abbruchkriterium 1.10. Fabian informieren; er stoppt die Archiv-Dienste auf der VPS (der Deploy-Befehl kennt kein Stoppen), K5 und Wechsel (5.11) vorziehen."
@@ -398,6 +512,7 @@ jobs:
           exit "$fehler"
 
       - name: Rollback
+        id: rollback
         # Nur wenn der Server den neuen Stand übernommen hat: entweder lief der Deploy durch, oder compose hat
         # schon Container neu erstellt. Ein abgelehnter Deploy hat nichts geändert und braucht keinen Rollback.
         # Tritt 16.18 ein (Speicherabbruch, andere App krank), gilt das Abbruchkriterium aus 1.10 (stoppen), kein
@@ -416,16 +531,40 @@ jobs:
           fi
           rc=0
           ssh -i ~/.ssh/deploy -o BatchMode=yes "deploy@$HOST" "rollback $APP" > rollback.log 2>&1 || rc=$?
-          grep -E '^(rollback|  Dienst|kein )' rollback.log || true
+          echo "Rollback-Ausgabe erfasst."
           if grep -q "^kein $APP:previous vorhanden" rollback.log; then
             echo "::error::Deploy fehlgeschlagen; erster Deploy: kein Rollback möglich (kein Vorgänger-Stand). Fabian informieren; er prüft oder stoppt die Archiv-Dienste auf der VPS."
+            exit 1
           elif [ "$rc" -ne 0 ]; then
             echo "::error::Deploy fehlgeschlagen, und der Rollback ist ebenfalls fehlgeschlagen (Exit $rc). Fabian informieren, Zustand auf der VPS prüfen."
+            exit 1
           else
             echo "::error::Deploy fehlgeschlagen, Rollback auf den Vorgänger-Stand ausgeführt."
+            printf 'ausgefuehrt=true\n' >> "$GITHUB_OUTPUT"
           fi
           rm -f rollback.log
 
+      - name: Zustand nach Rollback prüfen
+        if: always() && steps.rollback.outputs.ausgefuehrt == 'true'
+        env:
+          HOST: ${{ vars.INFOMANIAK_HOST }}
+        run: |
+          umask 077
+          for _ in $(seq 1 40); do
+            ssh -i ~/.ssh/deploy -o BatchMode=yes "deploy@$HOST" "status $APP" 2>/dev/null > rollback-status.txt || true
+            if python3 .github/scripts/pruefe-container.py gesund "$RUNNER_TEMP/rollback-container.json" \
+                < rollback-status.txt > rollback-stand.txt; then
+              cat rollback-stand.txt
+              rm -f rollback-status.txt rollback-stand.txt "$RUNNER_TEMP/rollback-container.json"
+              exit 0
+            fi
+            sleep 15
+          done
+          cat rollback-stand.txt
+          echo "::error::Rollback ausgeführt, aber api, db und kc sind danach nicht alle healthy. Fabian muss den Zustand prüfen."
+          rm -f rollback-status.txt rollback-stand.txt "$RUNNER_TEMP/rollback-container.json"
+          exit 1
+
       - name: Aufräumen
         if: always()
-        run: rm -rf ~/.ssh/deploy bundle deploy.log rollback.log status.txt stand.txt "$RUNNER_TEMP/container.json"
+        run: rm -rf ~/.ssh/deploy bundle deploy.log rollback.log status.txt stand.txt rollback-status.txt rollback-stand.txt "$RUNNER_TEMP/container.json" "$RUNNER_TEMP/rollback-container.json"

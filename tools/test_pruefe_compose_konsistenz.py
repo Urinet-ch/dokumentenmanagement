@@ -260,8 +260,6 @@ class ComposePruefungTest(unittest.TestCase):
             ziel = ordner / workflow
             ziel.parent.mkdir(parents=True)
             ziel.write_text((root / workflow).read_text())
-            subprocess.run(["git", "apply", str(root / "docs/betrieb/sicherungsalarm-workflow.diff")],
-                           cwd=ordner, check=True)
             text = ziel.read_text()
             start = text.index("      - name: Bundle schnüren")
             ende = text.index("      - name:", start + len("      - name:"))
@@ -273,26 +271,26 @@ class ComposePruefungTest(unittest.TestCase):
     def test_workflow_patch_uebergibt_cidrs_und_schuetzt_env(self):
         root = pruefung.REPO
         workflow = Path(".github/workflows/infomaniak-deploy.yml")
-        patchdatei = root / "docs/betrieb/sftp-deploy-workflow-cidrs.diff"
         with tempfile.TemporaryDirectory() as temp:
             ordner = Path(temp)
             ziel = ordner / workflow
             ziel.parent.mkdir(parents=True)
             ziel.write_text((root / workflow).read_text())
-            if "ARCHIV_SFTP_ALLOWED_CIDRS" not in ziel.read_text():
-                subprocess.run(["git", "apply", str(patchdatei)], cwd=ordner, check=True)
             text = ziel.read_text()
-            self.assertEqual(2, text.count("ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}"))
-            start = text.index('          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS"')
+            self.assertEqual(3, text.count("ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}"))
+            start = text.index("          python3 tools/pruefe_deploy_netze.py")
             ende = text.index("          # Die Datenbank sieht", start)
             befehle = text[start:ende].replace("          bash .github/scripts/schreibe-env.sh bundle/.env",
                                                "          : > bundle/.env")
+            (ordner / "tools").mkdir()
+            (ordner / "tools/pruefe_deploy_netze.py").write_text(
+                (root / "tools/pruefe_deploy_netze.py").read_text())
             for wert, erwartet in (("192.0.2.0/24,2001:db8::/32", 0), ("", 1),
                                    ("192.0.2.1\nFREMD=wert", 1), ("${FREMD}", 1)):
                 with self.subTest(wert=wert):
                     (ordner / "bundle").mkdir(exist_ok=True)
                     (ordner / "bundle/.env").unlink(missing_ok=True)
-                    ergebnis = subprocess.run(["bash", "-c", befehle], cwd=ordner,
+                    ergebnis = subprocess.run(["bash", "-e", "-c", befehle], cwd=ordner,
                                               env={"ARCHIV_SFTP_ALLOWED_CIDRS": wert,
                                                    "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "192.0.2.0/28",
                                                    "ARCHIV_WERKZEUGE_IMAGE": "archiv:werkzeuge-current"},
@@ -316,16 +314,14 @@ class ComposePruefungTest(unittest.TestCase):
             ziel = ordner / workflow
             ziel.parent.mkdir(parents=True)
             ziel.write_text((root / workflow).read_text())
-            patchdatei = str(root / "docs/betrieb/werkzeug-dienst-budget-workflow.diff")
-            bereits_angewendet = subprocess.run(["git", "apply", "--reverse", "--check", patchdatei],
-                                                cwd=ordner, capture_output=True).returncode == 0
-            if not bereits_angewendet:
-                subprocess.run(["git", "apply", patchdatei], cwd=ordner, check=True)
             text = ziel.read_text()
-            start = text.index('          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS"')
+            start = text.index("          python3 tools/pruefe_deploy_netze.py")
             ende = text.index("          # Die Datenbank sieht", start)
             (ordner / "bundle").mkdir()
             (ordner / ".github/scripts").mkdir(parents=True)
+            (ordner / "tools").mkdir()
+            (ordner / "tools/pruefe_deploy_netze.py").write_text(
+                (root / "tools/pruefe_deploy_netze.py").read_text())
             (ordner / ".github/scripts/schreibe-env.sh").write_text(
                 (root / ".github/scripts/schreibe-env.sh").read_text())
             env = {"PATH": "/usr/bin:/bin", "HOST_ARCHIV": "beispiel.invalid",
