@@ -17,25 +17,50 @@ case "$1 $2" in
       *clientId=realm-management*) echo '[{"clientId":"realm-management","id":"management"}]' ;;
       *) exit 1 ;;
     esac ;;
-  'get clients/pwa') echo '{"id":"pwa","clientId":"archiv-pwa","fullScopeAllowed":true}' ;;
-  'get clients/verwaltung') echo '{"id":"verwaltung","clientId":"archiv-verwaltung","fullScopeAllowed":true}' ;;
+  'get clients/pwa'|'get clients/verwaltung')
+    id=${2#clients/}
+    wert=true
+    if [[ -f $ZUSTAND/$id ]]; then wert=$(cat "$ZUSTAND/$id"); fi
+    if [[ $id == pwa ]]; then name=archiv-pwa; else name=archiv-verwaltung; fi
+    jq -n --arg id "$id" --arg name "$name" --argjson wert "$wert" \
+      '{id:$id,clientId:$name,fullScopeAllowed:$wert,secret:"test-geheimnis",attributes:{nestedSecret:"test-geheimnis"}}' ;;
   'get clients/pwa/scope-mappings'|'get clients/verwaltung/scope-mappings') echo '{"realmMappings":[]}' ;;
+  'get clients/pwa/default-client-scopes'|'get clients/verwaltung/default-client-scopes')
+    id=${2#clients/}; id=${id%%/*}
+    jq -n --arg fehlend "${FEHLENDER_SCOPE:-}" --arg id "$id" \
+      '[{name:"roles"},{name:"kc-admin-api"}] | map(select(($id + ":" + .name) != $fehlend))' ;;
   'get clients/pwa/scope-mappings/realm'|'get clients/verwaltung/scope-mappings/realm'|'get clients/verwaltung/scope-mappings/clients/management') echo '[]' ;;
   'get roles/'*) name=${2#roles/}; jq -n --arg name "$name" '{id:$name,name:$name}' ;;
   'get clients/management/roles/'*) name=${2##*/}; jq -n --arg name "$name" '{id:$name,name:$name}' ;;
   'create '*) [[ -s $SNAPSHOT ]] || exit 1 ;;
-  'update '*) [[ -s $SNAPSHOT ]] || exit 1 ;;
+  'update '*)
+    [[ -s $SNAPSHOT ]] || exit 1
+    id=${2#clients/}
+    for argument in "$@"; do
+      case "$argument" in
+        fullScopeAllowed=*)
+          wert=${argument#fullScopeAllowed=}
+          if [[ ${READBACK_ABWEICHUNG:-} == "$id" ]]; then
+            if [[ $wert == true ]]; then wert=false; else wert=true; fi
+          fi
+          printf '%s\n' "$wert" > "$ZUSTAND/$id" ;;
+      esac
+    done ;;
   *) echo "Unerwarteter Aufruf: $*" >&2; exit 1 ;;
 esac
 EOF
 chmod 700 "$temp/kcadm"
-export KCADM="$temp/kcadm" AUFRUFE="$temp/aufrufe" SNAPSHOT="$temp/snapshot.json"
+export KCADM="$temp/kcadm" AUFRUFE="$temp/aufrufe" SNAPSHOT="$temp/snapshot.json" ZUSTAND="$temp"
 : > "$AUFRUFE"
 bash "$vorlage" --snapshot "$SNAPSHOT" >/dev/null
+[[ ! -s $AUFRUFE && ! -e $SNAPSHOT ]]
+bash "$vorlage" --snapshot "$SNAPSHOT" --zurueck >/dev/null
 [[ ! -s $AUFRUFE && ! -e $SNAPSHOT ]]
 
 printf 'NEIN\n' | bash "$vorlage" --snapshot "$SNAPSHOT" --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
 jq -e '.clients["archiv-pwa"].scopeMappings and .clients["archiv-verwaltung"].scopeMappings' "$SNAPSHOT" >/dev/null
+jq -e 'all(.clients[].client; keys == ["clientId", "fullScopeAllowed", "id"])' "$SNAPSHOT" >/dev/null
+if grep -q 'test-geheimnis' "$SNAPSHOT"; then echo "Snapshot enthält ein Secret." >&2; exit 1; fi
 rechte=$(stat -f '%Lp' "$SNAPSHOT" 2>/dev/null) || rechte=$(stat -c '%a' "$SNAPSHOT")
 [[ $rechte == 600 ]]
 [[ $(grep -c '^create ' "$AUFRUFE") == 17 ]]
@@ -57,6 +82,22 @@ printf 'ABSCHALTEN\n' | FEHLER_BEI='create clients/pwa/scope-mappings/realm' \
 [[ -s $SNAPSHOT ]]
 if grep -q '^update ' "$AUFRUFE"; then echo "Abschaltung trotz Fehler." >&2; exit 1; fi
 
+for fehlend in pwa:roles verwaltung:roles verwaltung:kc-admin-api; do
+  export SNAPSHOT="$temp/fehlend-${fehlend/:/-}.json"
+  : > "$AUFRUFE"
+  printf 'ABSCHALTEN\n' | FEHLENDER_SCOPE="$fehlend" \
+    bash "$vorlage" --snapshot "$SNAPSHOT" --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
+  [[ -s $SNAPSHOT ]]
+  if grep -q '^update ' "$AUFRUFE"; then echo "Abschaltung trotz fehlendem Default-Scope." >&2; exit 1; fi
+done
+
+export SNAPSHOT="$temp/abweichung.json"
+: > "$AUFRUFE"
+printf 'ABSCHALTEN\n' | READBACK_ABWEICHUNG=pwa \
+  bash "$vorlage" --snapshot "$SNAPSHOT" --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
+[[ $(grep -c '^update ' "$AUFRUFE") == 1 ]]
+grep -q 'nicht bestätigt' "$temp/ausgabe"
+
 export SNAPSHOT="$temp/zweiter.json"
 : > "$AUFRUFE"
 printf 'ABSCHALTEN\n' | bash "$vorlage" --snapshot "$SNAPSHOT" --ausfuehren >/dev/null
@@ -67,6 +108,11 @@ erste_abschaltung=$(grep -n '^update ' "$AUFRUFE" | head -1 | cut -d: -f1)
 : > "$AUFRUFE"
 printf 'NEIN\n' | bash "$vorlage" --snapshot "$SNAPSHOT" --zurueck --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
 if grep -q '^update ' "$AUFRUFE"; then echo "Rückweg ohne Bestätigung." >&2; exit 1; fi
+: > "$AUFRUFE"
+printf 'ZURUECK\n' | READBACK_ABWEICHUNG=pwa \
+  bash "$vorlage" --snapshot "$SNAPSHOT" --zurueck --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
+[[ $(grep -c '^update ' "$AUFRUFE") == 1 ]]
+grep -q 'nicht bestätigt' "$temp/ausgabe"
 : > "$AUFRUFE"
 printf 'ZURUECK\n' | bash "$vorlage" --snapshot "$SNAPSHOT" --zurueck --ausfuehren >/dev/null
 [[ $(grep -c '^update .*fullScopeAllowed=true' "$AUFRUFE") == 2 ]]
