@@ -14,7 +14,7 @@ Workflow-Dateien im Worktree bleiben unverändert. «Risiko» meint hier nur
 | `ci-pruefwerkzeuge-workflow.diff` | CI-Prüfwerkzeuge ergänzen | — | Anwendbar | CI-Patches | Mit den übrigen CI-Patches abgleichen | Mittel |
 | `compose-konsistenz-ci.diff` | Compose-Prüfung in CI | — (keine direkte Kennung im Patch) | Bereits angewendet | Keine | Nicht erneut anwenden | Niedrig |
 | `deploy-environment-workflow.diff` | Deploy-Umgebung ergänzen | — | Anwendbar | Deploy-Patches | Mit den übrigen Deploy-Patches abgleichen | Mittel |
-| `deploy-log-maskierung-workflow.diff` | Deploy-Log-Maskierung | KBDEPLOYLOG | Anwendbar; Einsatz gesperrt | Deploy-Patches; Berechtigung für Repo-Variablen über Actions-API ungeklärt | Nicht anwenden; Berechtigung und Betriebsweg klären | Hoch |
+| `deploy-log-maskierung-workflow.diff` | Deploy-Log-Maskierung | KBDEPLOYLOG | Anwendbar; textueller Vorschlag | Deploy-Patches | Mit der Deploy-Patch-Gruppe prüfen | Hoch |
 | `deploy-netzpruefung-workflow.diff` | Deploy-Netzprüfung | KBDEPLOYLOG | Anwendbar | `tools/pruefe_deploy_netze.py`; Deploy-Patches | Mit der Deploy-Patch-Gruppe prüfen | Hoch |
 | `deploy-rollback-pruefung.diff` | Deploy-Ablauf prüfen | — (keine direkte Kennung im Patch) | Anwendbar | Überschneidet sich mit Deploy-Patches | 4; erst nach Abgleich der zusammengehörigen Deploy-Patches | Hoch |
 | `keycloak-secrets-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Konflikt: Deploy-Patches | Deploy-Patches | Als Patch-Gruppe erneut testen | Hoch |
