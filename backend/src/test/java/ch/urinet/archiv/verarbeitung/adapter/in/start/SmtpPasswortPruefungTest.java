@@ -1,5 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.start;
 
+import ch.urinet.archiv.verarbeitung.adapter.in.kennzahlen.MicrometerMailVersandKennzahl;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.smallrye.config.EnvConfigSource;
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
@@ -93,6 +95,21 @@ class SmtpPasswortPruefungTest {
     void inProdEingeschaltet() throws IOException {
         SmallRyeConfig config = prod(Map.of());
         assertThat(config.getValue("archiv.secrets.smtp-passwort-nur-datei", Boolean.class)).isTrue();
+    }
+
+    @Test
+    void kennzahlSpiegeltPasswortAusSecretDatei() throws IOException {
+        var registry = new SimpleMeterRegistry();
+        var pruefung = new SmtpPasswortPruefung(new MicrometerMailVersandKennzahl(registry));
+        pruefung.aktualisieren(prod(Map.of())::getConfigValue);
+
+        assertThat(registry.get(MicrometerMailVersandKennzahl.NAME).gauge().value()).isZero();
+
+        Files.writeString(secrets.resolve(SmtpPasswortPruefung.DATEI), GEHEIM);
+        pruefung.aktualisieren(prod(Map.of())::getConfigValue);
+
+        assertThat(registry.get(MicrometerMailVersandKennzahl.NAME).gauge().value()).isEqualTo(1);
+        assertThat(registry.get(MicrometerMailVersandKennzahl.NAME).gauge().getId().getTags()).isEmpty();
     }
 
     private SmallRyeConfig prod(Map<String, String> umgebung) throws IOException {

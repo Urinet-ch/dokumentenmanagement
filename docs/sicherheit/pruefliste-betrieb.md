@@ -41,6 +41,22 @@ nicht Gegenstand dieser Liste.
    Bereich, nur Kennung, neutralen Titel, Stufe und Status nach Requirement 7 eintragen.
    Fabian entscheidet über Annahme eines Restrisikos. Unbelegte Punkte bleiben offen.
 
+### Mail-Versand
+
+**Zuständig:** Fabian; Infra stellt die interne Monitoring-Ansicht und den geschützten
+Mail-Empfang bereit. **Ansicht / Ablauf:** Die interne Kennzahl
+`mail_versand_konfiguriert` prüfen und eine kontrollierte Testmail über einen Alarm oder
+die Steuer-Mappe auslösen. Den Empfang in der geschützten Mail-Ansicht verifizieren;
+keine Konfiguration oder Mailinhalte ins Repository übernehmen.
+**Nachweis:** Datum, Ergebnis und Mailweg; keine Werte, Empfänger oder Inhalte.
+
+- [ ] **Prüfschritt:** Mail-Versand konfiguriert und Testmail zugestellt.
+- **Prüfmittel:** Interne `/q/metrics`-Ansicht sowie geschützte Empfangsansicht für eine
+  kontrollierte Alarmmail oder Steuer-Mappe-Mail.
+- **Erwartetes Ergebnis:** Die Kennzahl meldet «konfiguriert» und die synthetische
+  Testmail ist zugestellt. Zugangsdaten, Empfänger und Mailinhalte bleiben geschützt.
+- **Datum:** ____________________  **Ergebnis:** ____________________
+
 ### Lesende Docker-Ansichten
 
 Nur Fabian oder Infra auf der VPS: `<container-name>` und `<netz-name>` aus der

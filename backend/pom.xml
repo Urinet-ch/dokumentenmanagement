@@ -24,7 +24,7 @@
         <jbig2-imageio.version>3.0.5</jbig2-imageio.version>
         <verapdf.version>1.30.4</verapdf.version>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
-        <surefire-plugin.version>3.7.0</surefire-plugin.version>
+        <surefire-plugin.version>3.6.1</surefire-plugin.version>
         <archiv.speicher-test.skip>false</archiv.speicher-test.skip>
         <argLine></argLine>
         <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>

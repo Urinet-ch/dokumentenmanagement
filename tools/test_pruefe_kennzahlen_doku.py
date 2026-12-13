@@ -26,6 +26,16 @@ class Beispiel {
 }
 """
 
+MAIL_JAVA = """
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+class MailKennzahl {
+  void erfassen(MeterRegistry registry, int wert) {
+    Gauge.builder("mail_versand_konfiguriert", wert, Integer::doubleValue).register(registry);
+  }
+}
+"""
+
 TABELLE = """# Alarme
 | Name | Art | Tags | Einheit | Bedeutung |
 | --- | --- | --- | --- | --- |
@@ -62,6 +72,14 @@ class KennzahlenDokuTest(unittest.TestCase):
         self.assertEqual([], pruefung.pruefen())
 
     def test_registrierung_und_bedingte_labels(self):
+        self.assertEqual([], pruefung.pruefen(self.root))
+
+    def test_mailversandkennzahl_ohne_archiv_praefix_wird_erkannt(self):
+        self.java.write_text(JAVA + MAIL_JAVA, encoding="utf-8")
+        self.doc(TABELLE.replace(
+            "| `archiv_test_offen`", "| `mail_versand_konfiguriert` | Gauge | – | Binärwert | Mailstatus |\n"
+            "| `archiv_test_offen`"
+        ))
         self.assertEqual([], pruefung.pruefen(self.root))
 
     def test_neue_registrierung_muss_dokumentiert_sein(self):
