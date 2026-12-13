@@ -379,10 +379,10 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_
 
-- [ ] 46.143 SR-B11-01 Netzwerkzugriff und Dienstgrenzen (Stufe `mittel`)
-- [ ] 46.144 SR-B11-02 Zugangskontrollen für Verwaltungsfunktionen (Stufe `mittel`)
-- [ ] 46.145 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
-- [ ] 46.146 SR-B13-02 Zugriffsumfang der Restore-Prüfung (Stufe `mittel`)
-- [ ] 46.147 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
-- [ ] 46.148 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
-- [ ] 46.149 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
+- [ ] 46.150 SR-B11-01 Netzwerkzugriff und Dienstgrenzen (Stufe `mittel`)
+- [ ] 46.151 SR-B11-02 Zugangskontrollen für Verwaltungsfunktionen (Stufe `mittel`)
+- [ ] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
+- [ ] 46.153 SR-B13-02 Zugriffsumfang der Restore-Prüfung (Stufe `mittel`)
+- [ ] 46.154 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
+- [ ] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
+- [ ] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
