@@ -859,6 +859,8 @@ public class KiVorschlagSchritte {
         assertThat(schema.path("properties").fieldNames())
                 .toIterable().contains("art", "titel", "datum", "partnerName", "belegnummer", "richtung", "betrag",
                         "waehrung", "faelligkeit", "vertraulichkeit", "tags", "sicherheit");
+        assertThat(schema.path("properties").has("steuerVorschlaege"))
+                .isEqualTo(aktuelleKonfiguration(new MandantCode(MANDANT)).steuer().funktionVerfuegbar());
         assertThat(schema.path("properties").path("art").path("enum").toString())
                 .contains("LIEFERANTENBELEG", "AUSGANGSRECHNUNG").doesNotContain("WISSENSQUELLE");
         assertThat(schema.path("additionalProperties").asBoolean()).isFalse();
@@ -1024,7 +1026,7 @@ public class KiVorschlagSchritte {
     }
 
     /** Antwort des Modells nach dem Antwortschema; Werte, die die Nachbearbeitung nicht ändert, sind fest. */
-    private static String modellVorschlag(String art, String belegnummer, String vertraulichkeit) throws Exception {
+    private String modellVorschlag(String art, String belegnummer, String vertraulichkeit) throws Exception {
         ObjectNode v = JSON.createObjectNode();
         v.put("art", art);
         v.put("titel", "Rechnung Büromaterial");
@@ -1045,6 +1047,9 @@ public class KiVorschlagSchritte {
         for (String feld : List.of("art", "titel", "datum", "partnerName", "belegnummer", "richtung", "betrag",
                 "waehrung", "faelligkeit", "vertraulichkeit")) {
             s.put(feld, new BigDecimal("0.95"));
+        }
+        if (aktuelleKonfiguration(new MandantCode(MANDANT)).steuer().funktionVerfuegbar()) {
+            v.putArray("steuerVorschlaege");
         }
         return JSON.writeValueAsString(v);
     }
