@@ -49,6 +49,8 @@ class RealmExportTest {
 
         JsonNode verwaltung = client(export, "archiv-verwaltung");
         JsonNode pwa = client(export, "archiv-pwa");
+        assertThat(pwa.path("fullScopeAllowed").asBoolean(true)).isFalse();
+        assertThat(verwaltung.path("fullScopeAllowed").asBoolean(true)).isFalse();
         List<JsonNode> defaultRoles = new ArrayList<>();
         export.path("roles").path("realm").forEach(role -> {
             if ("default-roles-urinet-archiv".equals(role.path("name").asText())) {

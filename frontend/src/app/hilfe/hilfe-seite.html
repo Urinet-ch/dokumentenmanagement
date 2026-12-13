@@ -31,8 +31,9 @@
   <nav class="karte inhalt" aria-labelledby="hilfe-inhalt">
     <h2 id="hilfe-inhalt">{{ texte.inhalt }}</h2>
     @for (gruppe of navigationsgruppen(); track gruppe.id) {
-      <section
+      <div
         class="inhalt-gruppe"
+        role="group"
         [attr.data-gruppe]="gruppe.id"
         [attr.aria-labelledby]="'hilfe-gruppe-' + gruppe.id"
       >
@@ -49,7 +50,7 @@
             >
           }
         </div>
-      </section>
+      </div>
     }
   </nav>
 

@@ -10,14 +10,23 @@ class SteuerMappeGrenzenTest {
     @Test
     void fehlermeldungenNennenEineVerfuegbareHandlung() {
         for (var grund : SteuerMappeGrenzen.Grund.values()) {
-            assertThat(grund.meldung()).contains("Dokumente in der Steuerübersicht")
+            String meldung = grund == SteuerMappeGrenzen.Grund.PDF_A_FEHLT
+                    ? grund.meldung() : new SteuerMappeGrenzen.Ueberschritten(grund, 1).getMessage();
+            assertThat(meldung).contains("Dokumente in der Steuerübersicht")
                     .doesNotContain("Auswahl aufteilen", "Auswahl ein", "Mappe aufteilen", "an den Inhaber");
             if (grund == SteuerMappeGrenzen.Grund.PDF_A_FEHLT) {
-                assertThat(grund.meldung()).contains("prüfen Sie die archivierten Dateien");
+                assertThat(meldung).contains("prüfen Sie die archivierten Dateien");
             } else {
-                assertThat(grund.meldung()).contains("Belege einzeln herunter");
+                assertThat(meldung).contains("Belege einzeln herunter");
             }
         }
+    }
+
+    @Test
+    void limitgebundeneMeldungenVerlangenDieGrenze() {
+        assertThatThrownBy(() -> SteuerMappeGrenzen.Grund.DOKUMENTE.meldung())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Für diese Meldung ist die konfigurierte Grenze erforderlich.");
     }
 
     @Test
