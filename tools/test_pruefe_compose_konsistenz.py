@@ -109,7 +109,8 @@ class ComposePruefungTest(unittest.TestCase):
         migration["image"] = "archiv:current"
         migration.pop("healthcheck")
         migration["networks"]["web-archiv"] = {}
-        migration["secrets"] = ["archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"]
+        migration["command"] = ["java", "-Darchiv.secrets.pflicht=archiv_db_app"]
+        migration["secrets"] = ["archiv_db_app", "archiv_db_owner", "namenssperre_salz"]
         daten["services"]["migration"] = migration
 
         self.assertEqual([], pruefung.pruefe_compose(daten))
@@ -117,6 +118,14 @@ class ComposePruefungTest(unittest.TestCase):
             fall = copy.deepcopy(daten)
             fall["services"]["migration"]["secrets"].remove(secret)
             self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(fall)})
+        for secret in ("infomaniak_ai_token", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
+                       "archiv_manifest_key", "archiv_api_token_pepper"):
+            fall = copy.deepcopy(daten)
+            fall["services"]["migration"]["secrets"].append(secret)
+            self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(fall)})
+        fall = copy.deepcopy(daten)
+        fall["services"]["migration"]["command"].remove("-Darchiv.secrets.pflicht=archiv_db_app")
+        self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(fall)})
         del migration["networks"]["web-archiv"]
         self.assertIn("WEB_ZUGRIFF", {b["code"] for b in pruefung.pruefe_compose(daten)})
         migration["networks"]["web-archiv"] = {}

@@ -87,6 +87,20 @@ class DeployComposeProbeTest(unittest.TestCase):
             self.assertIn("name: kbdep-test-werkzeuge", text)
             self.assertIn("name: kbdep-test-ocr-arbeit", text)
 
+    def test_restore_dienste_starten_nicht_automatisch_neu_und_volumes_sind_aufzuraeumen(self):
+        compose = (ROOT / "deploy/probe/compose.yml").read_text()
+        dokumentation = (ROOT / "docs/betrieb/restore-probe-diagnose.md").read_text()
+        zeilen = compose.splitlines()
+
+        for dienst in ("api", "db", "kc"):
+            start = zeilen.index(f"  {dienst}:")
+            ende = next((i for i in range(start + 1, len(zeilen))
+                         if zeilen[i].startswith("  ") and not zeilen[i].startswith("    ")), len(zeilen))
+            with self.subTest(dienst=dienst):
+                self.assertIn('    restart: "no"', zeilen[start:ende])
+
+        self.assertIn("down --remove-orphans --volumes", dokumentation)
+
     def test_skript_ist_aufrufbar(self):
         result = subprocess.run(
             [sys.executable, str(PROBE), "--help"],
