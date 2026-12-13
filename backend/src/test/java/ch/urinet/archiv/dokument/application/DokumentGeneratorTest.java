@@ -49,7 +49,7 @@ class DokumentGeneratorTest {
     }
 
     private static DokumentGenerator generator(DokumentErfassen erfassen) {
-        return new DokumentGenerator(erfassen, null, null, null, null, null, null, null, null, null);
+        return new DokumentGenerator(erfassen, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static Bestaetigung ohneArt() {

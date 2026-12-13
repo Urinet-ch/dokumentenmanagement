@@ -14,7 +14,7 @@
     {
       "code": "STEUERTEST",
       "name": "Synthetischer Steuer-Testbeleg",
-      "gruppen": ["frei"],
+      "gruppen": ["frei", "finanz"],
       "pflichtfelder": ["titel"],
       "vertraulichkeit": "NORMAL",
       "aufbewahrung": { "jahre": 10, "ab": "GESCHAEFTSJAHR" },
@@ -31,5 +31,19 @@
       "beschreibung": "Ausschliesslich synthetische Testdaten."
     }
   ],
-  "regeln": []
+  "regeln": [
+    {
+      "code": "steuertest_monat",
+      "art": "STEUERTEST",
+      "typ": "ERWARTET",
+      "parameter": { "je": "MONAT", "datum": "BELEGDATUM", "ab": "2026-01-01" },
+      "schwere": "WARNUNG",
+      "meldung": "Für einen Monat fehlt ein synthetischer Testbeleg."
+    }
+  ],
+  "steuer": {
+    "mandantenart": "PRIVAT",
+    "funktionAktiv": false,
+    "kategorien": []
+  }
 }

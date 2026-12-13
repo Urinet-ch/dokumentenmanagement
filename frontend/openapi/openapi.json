@@ -12911,6 +12911,9 @@
           "403" : {
             "description" : "Steuerfunktion nicht freigegeben"
           },
+          "404" : {
+            "description" : "Eintrag nicht gefunden oder nicht sichtbar"
+          },
           "412" : {
             "description" : "Mindestens ein Stand ist veraltet"
           },

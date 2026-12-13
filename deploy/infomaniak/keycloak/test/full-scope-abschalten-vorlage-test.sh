@@ -87,16 +87,24 @@ for fehlend in pwa:roles verwaltung:roles verwaltung:kc-admin-api; do
   : > "$AUFRUFE"
   printf 'ABSCHALTEN\n' | FEHLENDER_SCOPE="$fehlend" \
     bash "$vorlage" --snapshot "$SNAPSHOT" --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
-  [[ -s $SNAPSHOT ]]
+  grep -Fq "Default-Scope ${fehlend#*:} fehlt" "$temp/ausgabe"
+  [[ ! -e $SNAPSHOT && ! -L $SNAPSHOT ]]
+  if grep -q '^create ' "$AUFRUFE"; then echo "Zuordnung trotz fehlendem Default-Scope." >&2; exit 1; fi
   if grep -q '^update ' "$AUFRUFE"; then echo "Abschaltung trotz fehlendem Default-Scope." >&2; exit 1; fi
 done
 
-export SNAPSHOT="$temp/abweichung.json"
-: > "$AUFRUFE"
-printf 'ABSCHALTEN\n' | READBACK_ABWEICHUNG=pwa \
-  bash "$vorlage" --snapshot "$SNAPSHOT" --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
-[[ $(grep -c '^update ' "$AUFRUFE") == 1 ]]
-grep -q 'nicht bestätigt' "$temp/ausgabe"
+for client in pwa verwaltung; do
+  export SNAPSHOT="$temp/abweichung-$client.json"
+  printf 'true\n' > "$ZUSTAND/pwa"
+  printf 'true\n' > "$ZUSTAND/verwaltung"
+  : > "$AUFRUFE"
+  printf 'ABSCHALTEN\n' | READBACK_ABWEICHUNG="$client" \
+    bash "$vorlage" --snapshot "$SNAPSHOT" --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
+  if [[ $client == pwa ]]; then anzahl=1; vorher=keiner; else anzahl=2; vorher=archiv-pwa; fi
+  [[ $(grep -c '^update ' "$AUFRUFE") == "$anzahl" ]]
+  grep -Fq "Client archiv-$client (ID $client) nach der Änderung nicht bestätigt" "$temp/ausgabe"
+  grep -Fq "Zuvor erfolgreich geändert: $vorher;" "$temp/ausgabe"
+done
 
 export SNAPSHOT="$temp/zweiter.json"
 : > "$AUFRUFE"
@@ -108,11 +116,17 @@ erste_abschaltung=$(grep -n '^update ' "$AUFRUFE" | head -1 | cut -d: -f1)
 : > "$AUFRUFE"
 printf 'NEIN\n' | bash "$vorlage" --snapshot "$SNAPSHOT" --zurueck --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
 if grep -q '^update ' "$AUFRUFE"; then echo "Rückweg ohne Bestätigung." >&2; exit 1; fi
-: > "$AUFRUFE"
-printf 'ZURUECK\n' | READBACK_ABWEICHUNG=pwa \
-  bash "$vorlage" --snapshot "$SNAPSHOT" --zurueck --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
-[[ $(grep -c '^update ' "$AUFRUFE") == 1 ]]
-grep -q 'nicht bestätigt' "$temp/ausgabe"
+for client in pwa verwaltung; do
+  printf 'false\n' > "$ZUSTAND/pwa"
+  printf 'false\n' > "$ZUSTAND/verwaltung"
+  : > "$AUFRUFE"
+  printf 'ZURUECK\n' | READBACK_ABWEICHUNG="$client" \
+    bash "$vorlage" --snapshot "$SNAPSHOT" --zurueck --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
+  if [[ $client == pwa ]]; then anzahl=1; vorher=keiner; else anzahl=2; vorher=archiv-pwa; fi
+  [[ $(grep -c '^update ' "$AUFRUFE") == "$anzahl" ]]
+  grep -Fq "Client archiv-$client (ID $client) nach der Änderung nicht bestätigt" "$temp/ausgabe"
+  grep -Fq "Zuvor erfolgreich geändert: $vorher;" "$temp/ausgabe"
+done
 : > "$AUFRUFE"
 printf 'ZURUECK\n' | bash "$vorlage" --snapshot "$SNAPSHOT" --zurueck --ausfuehren >/dev/null
 [[ $(grep -c '^update .*fullScopeAllowed=true' "$AUFRUFE") == 2 ]]
