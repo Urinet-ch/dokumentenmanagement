@@ -60,3 +60,12 @@ entfernt werden. Sie bleiben in diesem PR unverändert:
 - `compose-konsistenz-ci.diff`
 - `speicherbudget-deploy-workflow.diff`
 - `werkzeug-dienst-budget-workflow.diff`
+
+## Deploy-Gruppe: Anwendung vom 13.12.2026
+
+Der Status dieses Abschnitts ersetzt den früheren Tabellenstatus: Die Patches
+`deploy-log-maskierung-workflow.diff`, `deploy-netzpruefung-workflow.diff`,
+`sicherungsalarm-workflow.diff`, `secretformate-workflow.diff` und
+`deploy-rollback-pruefung.diff` sind angewendet und nicht erneut anzuwenden.
+`deploy-environment-workflow.diff` bleibt zurückgestellt: Fabian trägt zuerst
+die 21 Secrets im Environment `produktion` ein; erst danach folgt der Patch.
