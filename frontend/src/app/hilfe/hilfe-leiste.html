@@ -19,13 +19,31 @@
     <span class="verzeichnis-pfeil" aria-hidden="true"></span>
   </button>
 
-  <nav id="hilfe-verzeichnis" class="hilfe-inhalt" [attr.aria-label]="texte.inhalt" [hidden]="!verzeichnisOffen()">
-    @for (eintrag of eintraege(); track eintrag.anker) {
-      <a
-        [href]="'/hilfe#' + eintrag.anker"
-        [attr.aria-current]="ausgewaehlt()?.anker === eintrag.anker ? 'location' : null"
-        (click)="waehlen($event, eintrag.anker)"
-      >{{ eintrag.titel }}</a>
+  <nav
+    id="hilfe-verzeichnis"
+    class="hilfe-inhalt"
+    [attr.aria-label]="texte.inhalt"
+    [hidden]="!verzeichnisOffen()"
+  >
+    @for (gruppe of navigationsgruppen(); track gruppe.id) {
+      <section
+        class="hilfe-inhalt-gruppe"
+        [attr.data-gruppe]="gruppe.id"
+        [attr.aria-labelledby]="'hilfe-leiste-gruppe-' + gruppe.id"
+      >
+        <h3 [id]="'hilfe-leiste-gruppe-' + gruppe.id">{{ gruppe.titel }}</h3>
+        <div class="hilfe-inhalt-chips">
+          @for (eintrag of gruppe.eintraege; track eintrag.anker) {
+            <a
+              class="pille"
+              [href]="'/hilfe#' + eintrag.anker"
+              [attr.aria-current]="ausgewaehlt()?.anker === eintrag.anker ? 'location' : null"
+              (click)="waehlen($event, eintrag.anker)"
+              >{{ eintrag.titel }}</a
+            >
+          }
+        </div>
+      </section>
     }
   </nav>
 
@@ -47,5 +65,6 @@
     routerLink="/hilfe"
     [fragment]="ausgewaehlt()?.anker ?? undefined"
     (click)="navigiert.emit()"
-  >{{ texte.ganzeAnleitung }}</a>
+    >{{ texte.ganzeAnleitung }}</a
+  >
 </section>

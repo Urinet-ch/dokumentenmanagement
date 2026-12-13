@@ -1,11 +1,12 @@
 import { Rolle } from '../gemeinsam/anmeldung/rechte';
 import { HILFE_KATALOG, HilfeEintrag } from './hilfe-katalog';
-import { sichtbareAbschnitte, sichtbareAnker } from './hilfe-sichtbar';
+import { gruppierteHilfeEintraege, sichtbareAbschnitte, sichtbareAnker } from './hilfe-sichtbar';
 
 const eintrag = (anker: string, mehr: Partial<HilfeEintrag> = {}): HilfeEintrag => ({
   anker,
   titel: anker,
   datei: `/anleitung/${anker}.md`,
+  gruppe: 'einstieg',
   ...mehr,
 });
 
@@ -14,10 +15,17 @@ const KATALOG: readonly HilfeEintrag[] = [
   eintrag('erste-schritte', { abgemeldet: true }),
   eintrag('erfassen', { bedingung: { eine: ['A1'] } }),
   eintrag('erfassen-handy', { eltern: 'erfassen', bedingung: { eine: ['A1'] } }),
-  eintrag('erfassen-offline', { eltern: 'erfassen', bedingung: { eine: ['A1'] }, abgemeldet: true }),
+  eintrag('erfassen-offline', {
+    eltern: 'erfassen',
+    bedingung: { eine: ['A1'] },
+    abgemeldet: true,
+  }),
   eintrag('eingangskorb', { bedingung: { eine: ['A5'] } }),
   eintrag('eingangskorb-bestaetigen', { eltern: 'eingangskorb', bedingung: { eine: ['A7'] } }),
-  eintrag('eingangskorb-eigene', { eltern: 'eingangskorb', bedingung: { eine: ['A1'], ohne: ['A7'] } }),
+  eintrag('eingangskorb-eigene', {
+    eltern: 'eingangskorb',
+    bedingung: { eine: ['A1'], ohne: ['A7'] },
+  }),
   eintrag('suche', { bedingung: { eine: ['A2'] } }),
   eintrag('dokument', { bedingung: { eine: ['A2'] } }),
   eintrag('dokument-aendern', { eltern: 'dokument', bedingung: { eine: ['A6'] } }),
@@ -60,7 +68,14 @@ describe('Sichtbare Abschnitte der Anleitung (Spec 07, Req 6.2, 6.3)', () => {
   });
 
   it('zeigt dem Treuhänder Eingangskorb, Suche, Dokument und Jahresexport, nichts zum Erfassen', () => {
-    expect(gliederung('treuhaender')).toEqual(['erste-schritte', 'eingangskorb', 'suche', 'dokument', 'jahresexport', 'probleme']);
+    expect(gliederung('treuhaender')).toEqual([
+      'erste-schritte',
+      'eingangskorb',
+      'suche',
+      'dokument',
+      'jahresexport',
+      'probleme',
+    ]);
   });
 
   it('zeigt der Geschäftsstelle Erfassen, Bestätigen und Ändern, nicht Importe, Jahresexport und Verwaltung', () => {
@@ -79,7 +94,10 @@ describe('Sichtbare Abschnitte der Anleitung (Spec 07, Req 6.2, 6.3)', () => {
   });
 
   it('zeigt einen Unterabschnitt mit Rolle nie ohne seinen Abschnitt', () => {
-    const katalog = [eintrag('eltern', { bedingung: { eine: ['A12'] } }), eintrag('kind', { eltern: 'eltern' })];
+    const katalog = [
+      eintrag('eltern', { bedingung: { eine: ['A12'] } }),
+      eintrag('kind', { eltern: 'eltern' }),
+    ];
     expect(sichtbareAbschnitte(katalog, 'mitarbeiter')).toEqual([]);
   });
 
@@ -99,26 +117,72 @@ describe('Sichtbare Abschnitte der Anleitung (Spec 07, Req 6.2, 6.3)', () => {
   const VERBORGEN: Record<Rolle, readonly string[]> = {
     inhaber: ['eingangskorb-eigene'],
     mitarbeiter: [
-      'eingangskorb-bestaetigen', 'dokument-aendern', 'kontakte', 'wissen-entwuerfe', 'importe', 'jahresexport',
-      'quellen', 'verwaltung', 'verwaltung-dokumentarten', 'verwaltung-protokoll', 'verwaltung-api-tokens',
+      'eingangskorb-bestaetigen',
+      'dokument-aendern',
+      'kontakte',
+      'wissen-entwuerfe',
+      'importe',
+      'jahresexport',
+      'quellen',
+      'verwaltung',
+      'verwaltung-dokumentarten',
+      'verwaltung-protokoll',
+      'verwaltung-api-tokens',
     ],
     treuhaender: [
-      'erfassen', 'erfassen-handy', 'erfassen-dateien', 'erfassen-offline', 'eingangskorb-bestaetigen',
-      'eingangskorb-eigene', 'dokument-aendern', 'kontakte', 'wissen-entwuerfe', 'importe', 'verwaltung',
-      'verwaltung-dokumentarten', 'verwaltung-protokoll', 'verwaltung-api-tokens',
+      'erfassen',
+      'erfassen-handy',
+      'erfassen-dateien',
+      'erfassen-offline',
+      'eingangskorb-bestaetigen',
+      'eingangskorb-eigene',
+      'dokument-aendern',
+      'kontakte',
+      'wissen-entwuerfe',
+      'importe',
+      'verwaltung',
+      'verwaltung-dokumentarten',
+      'verwaltung-protokoll',
+      'verwaltung-api-tokens',
     ],
     geschaeftsstelle: [
-      'eingangskorb-eigene', 'importe', 'jahresexport', 'verwaltung', 'verwaltung-dokumentarten',
-      'verwaltung-protokoll', 'verwaltung-api-tokens',
+      'eingangskorb-eigene',
+      'importe',
+      'jahresexport',
+      'verwaltung',
+      'verwaltung-dokumentarten',
+      'verwaltung-protokoll',
+      'verwaltung-api-tokens',
     ],
   };
 
   // Alle Anker der Tabelle in design.md; spätere Einträge (z. B. aus Spec 06) prüft dieser Test nicht
   const TABELLE = new Set([
-    'erste-schritte', 'startseite', 'erfassen', 'erfassen-handy', 'erfassen-dateien', 'erfassen-offline', 'eingangskorb',
-    'eingangskorb-bestaetigen', 'eingangskorb-eigene', 'suche', 'chat', 'chat-bewerten', 'dokument', 'dokument-aendern', 'kontakte',
-    'wissen', 'wissen-entwuerfe', 'importe', 'quellen', 'jahresexport', 'verwaltung', 'verwaltung-dokumentarten',
-    'verwaltung-protokoll', 'verwaltung-api-tokens', 'probleme',
+    'erste-schritte',
+    'startseite',
+    'erfassen',
+    'erfassen-handy',
+    'erfassen-dateien',
+    'erfassen-offline',
+    'eingangskorb',
+    'eingangskorb-bestaetigen',
+    'eingangskorb-eigene',
+    'suche',
+    'chat',
+    'chat-bewerten',
+    'dokument',
+    'dokument-aendern',
+    'kontakte',
+    'wissen',
+    'wissen-entwuerfe',
+    'importe',
+    'quellen',
+    'jahresexport',
+    'verwaltung',
+    'verwaltung-dokumentarten',
+    'verwaltung-protokoll',
+    'verwaltung-api-tokens',
+    'probleme',
   ]);
 
   for (const [rolle, verborgen] of Object.entries(VERBORGEN) as [Rolle, readonly string[]][]) {
@@ -131,16 +195,33 @@ describe('Sichtbare Abschnitte der Anleitung (Spec 07, Req 6.2, 6.3)', () => {
   }
 
   it('blendet ohne freigeschaltetes Wissen die Abschnitte der Wissensbasis für jede Rolle aus (Spec 04, Req 22.5)', () => {
-    const wissensAnker = ['suche-wissen', 'chat-wissen', 'wissen', 'wissen-entwuerfe', 'wissen-quellen'];
+    const wissensAnker = [
+      'suche-wissen',
+      'chat-wissen',
+      'wissen',
+      'wissen-entwuerfe',
+      'wissen-quellen',
+    ];
     for (const rolle of ['inhaber', 'geschaeftsstelle', 'mitarbeiter', 'treuhaender'] as Rolle[]) {
       const mit = sichtbareAnker(sichtbareAbschnitte(HILFE_KATALOG, rolle, true));
       const ohne = sichtbareAnker(sichtbareAbschnitte(HILFE_KATALOG, rolle, false));
-      expect(wissensAnker.filter((a) => ohne.has(a)), rolle).toEqual([]);
-      expect([...mit].filter((a) => !wissensAnker.includes(a)), rolle).toEqual([...ohne]);
+      expect(
+        wissensAnker.filter((a) => ohne.has(a)),
+        rolle,
+      ).toEqual([]);
+      expect(
+        [...mit].filter((a) => !wissensAnker.includes(a)),
+        rolle,
+      ).toEqual([...ohne]);
     }
-    expect(sichtbareAnker(sichtbareAbschnitte(HILFE_KATALOG, 'inhaber', true)).has('wissen')).toBe(true);
+    expect(sichtbareAnker(sichtbareAbschnitte(HILFE_KATALOG, 'inhaber', true)).has('wissen')).toBe(
+      true,
+    );
     for (const anker of ['suche-wissen', 'chat-wissen']) {
-      expect(sichtbareAnker(sichtbareAbschnitte(HILFE_KATALOG, 'mitarbeiter', true)).has(anker), anker).toBe(true);
+      expect(
+        sichtbareAnker(sichtbareAbschnitte(HILFE_KATALOG, 'mitarbeiter', true)).has(anker),
+        anker,
+      ).toBe(true);
     }
   });
 
@@ -148,5 +229,43 @@ describe('Sichtbare Abschnitte der Anleitung (Spec 07, Req 6.2, 6.3)', () => {
     const anker = sichtbareAnker(sichtbareAbschnitte(HILFE_KATALOG, null));
     expect([...anker]).toEqual(HILFE_KATALOG.filter((e) => e.abgemeldet).map((e) => e.anker));
     expect(anker.has('erste-schritte') && anker.has('probleme')).toBe(true);
+  });
+
+  it.each([
+    [
+      'inhaber',
+      [
+        'einstieg',
+        'erfassen',
+        'pruefen',
+        'suchen',
+        'dokumente',
+        'importe',
+        'steuern',
+        'verwaltung',
+        'probleme',
+      ],
+    ],
+    ['mitarbeiter', ['einstieg', 'erfassen', 'pruefen', 'suchen', 'dokumente', 'probleme']],
+    [
+      'treuhaender',
+      ['einstieg', 'pruefen', 'suchen', 'dokumente', 'importe', 'steuern', 'probleme'],
+    ],
+    [
+      'geschaeftsstelle',
+      ['einstieg', 'erfassen', 'pruefen', 'suchen', 'dokumente', 'importe', 'probleme'],
+    ],
+    [null, ['einstieg', 'erfassen', 'probleme']],
+  ] as const)('zeigt nur belegte Gruppen für %s', (rolle, erwarteteGruppen) => {
+    const eintraege = sichtbareAbschnitte(HILFE_KATALOG, rolle).flatMap(({ eintrag, unter }) => [
+      eintrag,
+      ...unter,
+    ]);
+    const gruppen = gruppierteHilfeEintraege(eintraege);
+    expect(gruppen.map(({ id }) => id)).toEqual(erwarteteGruppen);
+    expect(gruppen.every(({ eintraege }) => eintraege.length > 0)).toBe(true);
+    expect(gruppen.flatMap(({ eintraege }) => eintraege.map(({ anker }) => anker)).sort()).toEqual(
+      eintraege.map(({ anker }) => anker).sort(),
+    );
   });
 });
