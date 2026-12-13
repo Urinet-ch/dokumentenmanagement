@@ -16,11 +16,17 @@ public final class SecretPruefungTestzugang {
     }
 
     public static SmallRyeConfig config(Map<String, String> umgebung, Path dateien) throws IOException {
+        return config(umgebung, dateien, Map.of());
+    }
+
+    public static SmallRyeConfig config(Map<String, String> umgebung, Path dateien,
+                                        Map<String, String> systemProperties) throws IOException {
         return new SmallRyeConfigBuilder().withProfile("prod").addDefaultInterceptors()
                 .addDiscoveredInterceptors()
                 .withInterceptors(new SecretPruefung(() -> true))
                 .withSources(new PropertiesConfigSource(SecretPruefungTestzugang.class.getClassLoader()
                                 .getResource("application.properties")),
+                        new PropertiesConfigSource(systemProperties, "SystemPropertiesConfigSource", 400),
                         new EnvConfigSource(umgebung, 300) {},
                         new FileSystemConfigSource(dateien.toFile()))
                 .build();
