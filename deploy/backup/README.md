@@ -85,7 +85,10 @@ mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen priva
    Sicherungsverzeichnisses aufgeräumt.
 
 Das Realm-TAR enthält neben dem Realm die Datei `wissenszaehler.tsv` (Formatkennung
-`urinet-wissenszaehler-v1`, danach je Mandant Code, Seitenzahl und Versionszahl, tabulatorgetrennt).
+`urinet-wissenszaehler-v2`, danach je Mandant Code, Wissensseiten, Seitenversionen und Dokumente,
+tabulatorgetrennt). Restore-Proben lesen auch das ältere Format `urinet-wissenszaehler-v1` weiter; dabei werden
+Dokumentenzahlen nur verglichen, wenn sie im Sicherungslauf enthalten sind. Zusätzlich bricht die Probe ab, wenn ein
+aktiver Mandant der wiederhergestellten Datenbank im Sicherungsindex fehlt.
 Der Chiffrat-Hash bindet sie an den Sicherungslauf; das äussere Lauf-Manifest bleibt unverändert.
 Die Restore-Probe bricht bei fehlenden oder ungültigen Soll-Zahlen mit Hinweis und Exit 3 ab, auch bei alten
 Sicherungen; abweichende Zahlen ergeben Exit 1. Für die Einführung muss zuerst die Probe-Anwendung mit
@@ -151,6 +154,10 @@ und meldet `Hinweis: Veraltete Sperre …`. Er startet dann Keycloak (falls der 
 lag) und entfernt verwaiste `.arbeit.*`-Verzeichnisse, die Klartext enthalten können. Gehört die Prozess-ID einem
 lebenden Prozess, bricht der Lauf mit Exit-Code `3` ab. Nach einem Neustart kann eine alte ID von einem fremden Prozess
 belegt sein; dann hilft nur, `.taeglich.lock` von Hand zu entfernen, nachdem man geprüft hat, dass kein Lauf aktiv ist.
+Jedes neue `.arbeit.*`-Verzeichnis enthält zusätzlich die PID seines Erzeugers. Nach Übernahme der Sperre entfernt der
+nächste Lauf auch bei zuvor manuell entfernter Sperre nur solche markierten Arbeitsverzeichnisse, deren Prozess nicht
+mehr lebt; aktive Verzeichnisse bleiben unangetastet. Ältere, unmarkierte Arbeitsverzeichnisse werden weiterhin nur
+beim Übernehmen einer veralteten Sperre entfernt.
 Unter derselben Sperre prüft der nächste Lauf auch Volumes mit dem eindeutigen Skript-Namensformat
 `archiv-realm-export-<UTC-Zeitstempel>-<PID>`. Verwaiste Volumes dieses Präfixes werden entfernt. Ist ein solches Volume
 noch an einen Container gebunden, bricht das Skript mit Exit-Code `3` und einer Meldung ab; es entfernt weder das

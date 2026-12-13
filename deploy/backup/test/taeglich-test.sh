@@ -216,7 +216,7 @@ case "$subcommand" in
             "SELECT 'zaehler',"*)
               mandant=${zeile#*"SELECT 'zaehler', '"}
               mandant=${mandant%%\'*}
-              printf 'zaehler\t%s\t2\t3\n' "$mandant"
+              printf 'zaehler\t%s\t2\t3\t5\n' "$mandant"
               ;;
             '\echo BEREIT') printf 'BEREIT\n' ;;
             '\q') break ;;
@@ -722,6 +722,19 @@ dump_zeile=$(grep -n 'pg_dump' "$MOCK_LOG" | head -n 1 | cut -d: -f1)
 assert test "$start_zeile" -lt "$dump_zeile"
 
 # ---- Zwei gleichzeitige Läufe und Zeitstempel-Kollisionen --------------------------------------------------------
+manuell_root="$temp/manuell-entfernte-sperre"
+export ARCHIV_SICHERUNGSVERZEICHNIS=$manuell_root
+sh -c 'exit 0' &
+abgebrochener_prozess=$!
+wait "$abgebrochener_prozess" || true
+mkdir -p "$manuell_root/.arbeit.ABCD1234/klartext" "$manuell_root/.arbeit.BCDE2345/klartext"
+printf 'synthetic-private-sentinel\n' > "$manuell_root/.arbeit.ABCD1234/klartext/manifest.key"
+printf '%s\n' "$abgebrochener_prozess" > "$manuell_root/.arbeit.ABCD1234/prozess.pid"
+printf '%s\n' "$$" > "$manuell_root/.arbeit.BCDE2345/prozess.pid"
+"$script" > /dev/null
+assert test ! -e "$manuell_root/.arbeit.ABCD1234"
+assert test -e "$manuell_root/.arbeit.BCDE2345"
+
 gleichzeitig_root="$temp/concurrent-backup"
 export ARCHIV_SICHERUNGSVERZEICHNIS=$gleichzeitig_root
 export MOCK_HANG_ZUWACHS=1
@@ -1014,7 +1027,7 @@ if [[ -n $echtes_age && -n $echtes_age_keygen ]]; then
     assert test "$(< "$temp/entschluesselt")" = synthetic-private-sentinel
     "$echtes_age" --decrypt --identity "$temp/$identitaet.key" "$age_lauf/keycloak-realm.tar.age" > "$temp/entschluesselt"
     assert test "$(tar -xOf "$temp/entschluesselt" wissenszaehler.tsv)" \
-      = "$(printf 'urinet-wissenszaehler-v1\nurinet\t2\t3\nvhf-gsk\t2\t3')"
+      = "$(printf 'urinet-wissenszaehler-v2\nurinet\t2\t3\t5\nvhf-gsk\t2\t3\t5')"
   done
   # Mit einer fremden Identität lässt sich nichts entschlüsseln.
   "$echtes_age_keygen" -o "$temp/fremd.key" 2> /dev/null
