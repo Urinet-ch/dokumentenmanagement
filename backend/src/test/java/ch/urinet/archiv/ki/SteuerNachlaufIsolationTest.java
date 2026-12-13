@@ -290,7 +290,11 @@ class SteuerNachlaufIsolationTest {
                     .then().statusCode(403);
             budgetErschoepfen();
             problem(nachlauf(tokenA, List.of(archivA)), 429, "BUDGET", archivA.toString());
-            konfigurationCache.invalidieren(new MandantCode("urinet"));
+            konfigurationCache.speichern(new MandantCode("urinet"), new Konfiguration(
+                    urinetKonfiguration.version(), urinetKonfiguration.einstellungen(), urinetKonfiguration.arten(),
+                    urinetKonfiguration.klassifikationen(), urinetKonfiguration.regeln(), urinetKonfiguration.kiTexte(),
+                    urinetKonfiguration.dateinamenRegeln(), new SteuerKonfiguration(
+                    urinetKonfiguration.steuer().mandantenart(), false, urinetKonfiguration.steuer().kategorien())));
             nachlauf(tokenA, List.of(archivA)).then().statusCode(403);
             given().auth().oauth2(tokenA)
                     .get("/api/v1/steuer-nachlaeufe/dokumente/" + archivA + "/vorschlaege")

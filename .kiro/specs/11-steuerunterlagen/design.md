@@ -112,6 +112,13 @@ und damit eine leere Steuerfunktion, ohne globalen Ersatzkatalog. Dateien ohne d
 Steuerkonfiguration.
 `mandantenart` lässt sich über einen Konfigurationsimport nicht ändern.
 
+Der Urinet-Seed aktiviert den Firmenkatalog. Changeset 204 aktiviert die Steuerfunktion auch im
+Urinet-Bestand, sofern dessen Steuerkonfiguration seit der Übernahme durch Changeset 176
+unverändert blieb und mindestens eine freigegebene Kategorie aktiv ist. Es schreibt eine neue
+Konfigurationsversion und einen Protokolleintrag. Individuell geänderte oder später ausdrücklich
+deaktivierte Steuerkonfigurationen bleiben unverändert und können in den Einstellungen geprüft
+und aktiviert werden. Andere Mandanten bleiben unberührt.
+
 ### Steuermarkierung und Historie
 
 Jede Markierung gehört zu genau einem Dokument im Mandantenschema. Ein Dokument kann beliebig viele
