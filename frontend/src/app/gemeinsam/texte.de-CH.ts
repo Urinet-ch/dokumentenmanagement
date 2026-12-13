@@ -1068,6 +1068,8 @@ export const TEXTE = {
       'Steuerpositionen konnten nicht geladen werden. Bitte laden Sie den Eingangskorb neu.',
     steuerKorrekturTitel: 'Vorschlag korrigieren',
     steuerjahr: 'Steuerjahr',
+    steuerjahrEingangHinweis:
+      'Kein Belegdatum vorhanden. Das Steuerjahr ist deshalb mit dem Eingangsdatum in Schweizer Zeit vorbelegt. Bitte prüfen Sie das Jahr oder ergänzen Sie das Belegdatum.',
     steuerkategorie: 'Kategoriecode',
     steuerbetrag: 'Betrag',
     steuerwaehrung: 'Währung',
