@@ -11,16 +11,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SteuerMappeHandlerGrenzenTest {
     @Test
@@ -57,7 +62,8 @@ class SteuerMappeHandlerGrenzenTest {
         UUID id = UUID.randomUUID();
         Speicher speichern = new Speicher(mappe(id));
         SteuerMappePdf pdf = (jahr, inhalt, dateien, ziel, scratch, grenzen) -> {
-            throw new SteuerMappeGrenzen.Ueberschritten(SteuerMappeGrenzen.Grund.AUSGABE);
+            throw new SteuerMappeGrenzen.Ueberschritten(SteuerMappeGrenzen.Grund.AUSGABE,
+                    SteuerMappeGrenzen.STANDARD.maxAusgabe());
         };
         AblagePort ablage = (AblagePort) java.lang.reflect.Proxy.newProxyInstance(
                 AblagePort.class.getClassLoader(), new Class<?>[]{AblagePort.class},
@@ -74,7 +80,32 @@ class SteuerMappeHandlerGrenzenTest {
         handler.ausfuehren(auftrag);
 
         assertThat(speichern.status).isEqualTo(SteuerMappeStatus.FEHLER);
-        assertThat(speichern.fehler).isEqualTo(SteuerMappeGrenzen.Grund.AUSGABE.meldung());
+        assertThat(speichern.fehler).isEqualTo(new SteuerMappeGrenzen.Ueberschritten(
+                SteuerMappeGrenzen.Grund.AUSGABE, SteuerMappeGrenzen.STANDARD.maxAusgabe()).getMessage());
+    }
+
+    @Test
+    void abweichendeDokumentgrenzeIstInklusiv() throws Exception {
+        pruefenKleineGrenze(belege(1, 1), new long[]{1},
+                new SteuerMappeGrenzen(1, 10, 10, 10, 10), SteuerMappeGrenzen.Grund.DOKUMENTE, true);
+        pruefenKleineGrenze(belege(2, 1), new long[]{1, 1},
+                new SteuerMappeGrenzen(1, 10, 10, 10, 10), SteuerMappeGrenzen.Grund.DOKUMENTE, false);
+    }
+
+    @Test
+    void abweichendeEingabedateigrenzeIstInklusiv() throws Exception {
+        pruefenKleineGrenze(belege(1, 1), new long[]{2},
+                new SteuerMappeGrenzen(10, 10, 2, 10, 10), SteuerMappeGrenzen.Grund.EINGABEDATEI, true);
+        pruefenKleineGrenze(belege(1, 1), new long[]{3},
+                new SteuerMappeGrenzen(10, 10, 2, 10, 10), SteuerMappeGrenzen.Grund.EINGABEDATEI, false);
+    }
+
+    @Test
+    void abweichendeGesamtgrenzeIstInklusiv() throws Exception {
+        pruefenKleineGrenze(belege(2, 1), new long[]{1, 2},
+                new SteuerMappeGrenzen(10, 10, 10, 3, 10), SteuerMappeGrenzen.Grund.EINGABEN, true);
+        pruefenKleineGrenze(belege(2, 1), new long[]{1, 3},
+                new SteuerMappeGrenzen(10, 10, 10, 3, 10), SteuerMappeGrenzen.Grund.EINGABEN, false);
     }
 
     private static void pruefen(List<SteuerMappeInhalt.Beleg> belege, Map<String, Long> groessen,
@@ -102,7 +133,74 @@ class SteuerMappeHandlerGrenzenTest {
         handler.ausfuehren(auftrag);
 
         assertThat(speichern.status).isEqualTo(SteuerMappeStatus.FEHLER);
-        assertThat(speichern.fehler).isEqualTo(erwartet.meldung());
+        assertThat(speichern.fehler).isEqualTo(new SteuerMappeGrenzen.Ueberschritten(erwartet,
+                grenze(SteuerMappeGrenzen.STANDARD, erwartet)).getMessage());
+    }
+
+    private static void pruefenKleineGrenze(List<SteuerMappeInhalt.Beleg> belege, long[] groessen,
+                                            SteuerMappeGrenzen grenzen, SteuerMappeGrenzen.Grund erwartet,
+                                            boolean grenzwertZulaessig) throws Exception {
+        UUID id = UUID.randomUUID();
+        Speicher speichern = new Speicher(mappe(id));
+        Map<String, byte[]> dateiInhalte = new HashMap<>();
+        List<SteuerMappeInhalt.Beleg> belegeMitPruefsummen = new ArrayList<>();
+        for (int i = 0; i < belege.size(); i++) {
+            SteuerMappeInhalt.Beleg beleg = belege.get(i);
+            byte[] inhalt = new byte[Math.toIntExact(groessen[i])];
+            inhalt[0] = 1;
+            dateiInhalte.put(beleg.schluessel(), inhalt);
+            belegeMitPruefsummen.add(new SteuerMappeInhalt.Beleg(beleg.dokumentId(), beleg.datum(), beleg.partner(),
+                    beleg.seiten(), beleg.schluessel(), beleg.versionId(), sha256(inhalt), beleg.markierungen()));
+        }
+        AblagePort ablage = (AblagePort) java.lang.reflect.Proxy.newProxyInstance(
+                AblagePort.class.getClassLoader(), new Class<?>[]{AblagePort.class},
+                (proxy, methode, argumente) -> {
+                    String schluessel = (String) argumente[1];
+                    byte[] dateiInhalt = dateiInhalte.get(schluessel);
+                    if ("dateigroesse".equals(methode.getName())) {
+                        return (long) dateiInhalt.length;
+                    }
+                    if ("kopieren".equals(methode.getName())) {
+                        ((java.io.OutputStream) argumente[3]).write(dateiInhalt);
+                        return new ch.urinet.archiv.ablage.domain.Kopie(sha256(dateiInhalt), dateiInhalt.length);
+                    }
+                    throw new UnsupportedOperationException("Unerwarteter Ablageaufruf: " + methode.getName());
+                });
+        AtomicBoolean pdfAufgerufen = new AtomicBoolean();
+        SteuerMappePdf pdf = (jahr, inhalt, dateiPfade, ziel, scratch, konfigurierteGrenzen) -> {
+            pdfAufgerufen.set(true);
+            throw new java.io.IOException("Grenzwert erreicht");
+        };
+        SteuerMappeHandler handler = new SteuerMappeHandler(speichern,
+                jahr -> new SteuerMappeInhalt(belegeMitPruefsummen), pdf, ablage, (mandant, jahr, mappeId) -> { },
+                grenzen, java.nio.file.Path.of(System.getProperty("java.io.tmpdir")), Optional.empty());
+        Auftrag auftrag = new Auftrag(1, new MandantCode("urinet"), SteuerMappeHandler.TYP,
+                new Nutzlast(Map.of(SteuerMappeHandler.MAPPE_ID, id)), 1);
+
+        if (grenzwertZulaessig) {
+            assertThatThrownBy(() -> handler.ausfuehren(auftrag))
+                    .isInstanceOf(java.io.IOException.class).hasMessage("Grenzwert erreicht");
+            assertThat(pdfAufgerufen).isTrue();
+            assertThat(speichern.status).isEqualTo(SteuerMappeStatus.OFFEN);
+            assertThat(speichern.fehler).isNull();
+        } else {
+            handler.ausfuehren(auftrag);
+            assertThat(pdfAufgerufen).isFalse();
+            assertThat(speichern.status).isEqualTo(SteuerMappeStatus.FEHLER);
+            assertThat(speichern.fehler).isEqualTo(new SteuerMappeGrenzen.Ueberschritten(
+                    erwartet, grenze(grenzen, erwartet)).getMessage());
+        }
+    }
+
+    private static long grenze(SteuerMappeGrenzen grenzen, SteuerMappeGrenzen.Grund grund) {
+        return switch (grund) {
+            case DOKUMENTE -> grenzen.maxDokumente();
+            case SEITEN -> grenzen.maxSeiten();
+            case EINGABEDATEI -> grenzen.maxEingabedatei();
+            case EINGABEN -> grenzen.maxEingaben();
+            case AUSGABE -> grenzen.maxAusgabe();
+            case PDF_A_FEHLT -> throw new IllegalArgumentException("Keine Betriebsgrenze für fehlende PDF/A");
+        };
     }
 
     private static List<SteuerMappeInhalt.Beleg> belege(int anzahl, int seiten) {
@@ -110,11 +208,19 @@ class SteuerMappeHandlerGrenzenTest {
         for (int i = 0; i < anzahl; i++) {
             UUID id = UUID.randomUUID();
             belege.add(new SteuerMappeInhalt.Beleg(id, LocalDate.of(2026, 1, 1), "Synthetischer Partner", seiten,
-                    "archiv/2026/" + id + "/pdfa.pdf", "version", "0".repeat(64),
+                    "archiv/2026/" + id + "/pdfa.pdf", "version", sha256(new byte[]{1}),
                     List.of(new SteuerMappeInhalt.Markierung(UUID.randomUUID(), "A", "Synthetische Kategorie",
                             java.math.BigDecimal.ONE, "CHF"))));
         }
         return belege;
+    }
+
+    private static String sha256(byte[] inhalt) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(inhalt));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static SteuerMappe mappe(UUID id) {

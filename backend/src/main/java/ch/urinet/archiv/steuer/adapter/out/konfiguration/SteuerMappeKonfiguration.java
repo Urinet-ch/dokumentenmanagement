@@ -17,13 +17,21 @@ public class SteuerMappeKonfiguration {
     public SteuerMappeKonfiguration(
             @ConfigProperty(name = "archiv.steuer.mappe.max-dokumente", defaultValue = "200") int maxDokumente,
             @ConfigProperty(name = "archiv.steuer.mappe.max-seiten", defaultValue = "2000") long maxSeiten,
-            @ConfigProperty(name = "archiv.steuer.mappe.max-eingabedatei", defaultValue = "100M")
-            MemorySize maxEingabedatei,
-            @ConfigProperty(name = "archiv.steuer.mappe.max-eingaben", defaultValue = "500M")
-            MemorySize maxEingaben,
-            @ConfigProperty(name = "archiv.steuer.mappe.max-ausgabe", defaultValue = "500M") MemorySize maxAusgabe) {
-        this.grenzen = new SteuerMappeGrenzen(maxDokumente, maxSeiten, maxEingabedatei.asLongValue(),
-                maxEingaben.asLongValue(), maxAusgabe.asLongValue());
+            @ConfigProperty(name = "archiv.steuer.mappe.max-eingabedatei", defaultValue = "100MiB")
+            String maxEingabedatei,
+            @ConfigProperty(name = "archiv.steuer.mappe.max-eingaben", defaultValue = "500MiB")
+            String maxEingaben,
+            @ConfigProperty(name = "archiv.steuer.mappe.max-ausgabe", defaultValue = "500MiB") String maxAusgabe) {
+        this.grenzen = new SteuerMappeGrenzen(maxDokumente, maxSeiten, bytes(maxEingabedatei),
+                bytes(maxEingaben), bytes(maxAusgabe));
+    }
+
+    private static long bytes(String groesse) {
+        if (groesse.endsWith("MiB")) {
+            long mebibytes = Long.parseLong(groesse.substring(0, groesse.length() - 3));
+            return Math.multiplyExact(mebibytes, 1024L * 1024);
+        }
+        return MemorySize.of(groesse).asLongValue();
     }
 
     @Produces

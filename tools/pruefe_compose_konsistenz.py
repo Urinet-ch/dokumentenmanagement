@@ -32,6 +32,13 @@ WERKZEUGE_IMAGE_REFERENZ = "${ARCHIV_WERKZEUGE_IMAGE:-archiv:werkzeuge-current}"
 PROXY_NETZ_REFERENZ = "${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}"
 PROBE_BUDGET_MIB = 2048
 PROBE_BUDGET_CPUS = Decimal("0.2")
+# Stand Infra-Policy, 13.12.2026: Urinet-ch/infomaniak-vps, bin/compose-policy.py (SERVICE_KEYS).
+POLICY_SERVICE_KEYS = frozenset({
+    "image", "restart", "env_file", "environment", "networks", "healthcheck", "labels",
+    "volumes", "secrets", "read_only", "tmpfs", "cap_drop", "security_opt", "user",
+    "mem_limit", "cpus", "command", "entrypoint", "depends_on", "init",
+    "stop_grace_period", "working_dir", "pids_limit",
+})
 PROBE_PHASEN = (
     ("db", "restore-db"),
     ("db", "realm-import"),
@@ -154,11 +161,23 @@ def pruefe_traefik_regeln(compose):
     return befunde
 
 
-# Die Infra-Compose-Policy der VPS erlaubt nur pids_limit (höchstens 64); ulimits und
-# logging würden das Deploy an der Policy-Prüfung scheitern lassen. JVM-Dienste (api, kc,
-# migration) bekommen kein Limit, solange die Thread-Spitze unter Scan-Last nicht gemessen ist.
+# Als Prozessgrenze erlaubt die Infra-Compose-Policy nur pids_limit (höchstens 64);
+# ulimits und logging würden das Deploy an der Policy-Prüfung scheitern lassen. JVM-Dienste
+# (api, kc, migration) bekommen kein Limit, solange die Thread-Spitze unter Scan-Last nicht gemessen ist.
 PFLICHT_PROZESSGRENZE = ("db", "sftp", "werkzeuge")
-UNZULAESSIGE_SCHLUESSEL = ("ulimits", "logging")
+
+
+def pruefe_policy_schluessel(compose):
+    befunde = []
+    for name, dienst in sorted((compose.get("services") or {}).items()):
+        for schluessel in dienst:
+            if schluessel not in POLICY_SERVICE_KEYS and not schluessel.startswith("x-"):
+                befunde.append({
+                    "code": "POLICY_SCHLUESSEL",
+                    "ort": f"services.{name}.{schluessel}",
+                    "meldung": f"Service-Schlüssel {schluessel} ist in der Infra-Compose-Policy nicht erlaubt.",
+                })
+    return befunde
 
 
 def pruefe_laufzeitgrenzen(compose):
@@ -174,19 +193,12 @@ def pruefe_laufzeitgrenzen(compose):
                 "ort": f"{ort}.pids_limit",
                 "meldung": "pids_limit muss eine ganze Zahl zwischen 1 und 64 sein (Pflicht für db, sftp, werkzeuge).",
             })
-        for schluessel in UNZULAESSIGE_SCHLUESSEL:
-            if schluessel in dienst:
-                befunde.append({
-                    "code": "POLICY_SCHLUESSEL",
-                    "ort": f"{ort}.{schluessel}",
-                    "meldung": f"{schluessel} lässt die Infra-Compose-Policy nicht zu; das Deploy würde abbrechen.",
-                })
     return befunde
 
 
 def pruefe_compose(compose):
     befunde = (pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
-               + pruefe_laufzeitgrenzen(compose))
+               + pruefe_policy_schluessel(compose) + pruefe_laufzeitgrenzen(compose))
 
     def melde(code, ort, meldung):
         befunde.append({"code": code, "ort": ort, "meldung": meldung})
@@ -369,7 +381,8 @@ def pruefe_compose(compose):
 
 
 def pruefe_probe(compose):
-    befunde = pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
+    befunde = (pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
+               + pruefe_policy_schluessel(compose))
     restore_secrets = {
         "archiv_api_token_pepper", "archiv_db_app", "s3_probe_zugang_id", "s3_probe_zugang_geheimnis",
     }

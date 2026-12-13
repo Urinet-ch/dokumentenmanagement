@@ -257,6 +257,10 @@ eine Datei auf 32 KiB; darüber gilt der Fehlerfall 7.6.
   Seite, keine Meldung (Requirement 5.2).
 - **Layout:** einspaltig bis etwa 1100 px, darüber Raster mit Inhaltsverzeichnis links (`position: sticky`); Abschnitte als
   `.karte`, Unterabschnitte als `h3` in der Karte ihres Abschnitts.
+- **Gruppen:** Benannte `group`-Elemente statt zusätzlicher Region-Landmarks; in der Leiste steht die Überschrift des
+  Verzeichnisses auf derselben Ebene wie der gewählte Abschnitt, die Gruppentitel eine Ebene darunter. Die Links beider
+  Verzeichnisse sind mindestens 44 px hoch. Der selbständige Prototyp hält seine Gruppentitel synchron zu `texte.de-CH.ts`;
+  ein Katalogtest prüft den Gleichstand.
 - **Abgemeldet:** dieselbe Leiste und Seite; der Filter lässt nur Einträge mit `abgemeldet: ja` durch und zeigt den
   Hinweis aus Requirement 6.3.
 

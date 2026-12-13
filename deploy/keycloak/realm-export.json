@@ -396,11 +396,27 @@
       ]
     }
   },
+  "scopeMappings": [
+    {
+      "client": "archiv-pwa",
+      "roles": ["inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", "default-roles-urinet-archiv", "uma_authorization", "offline_access"]
+    },
+    {
+      "client": "archiv-verwaltung",
+      "roles": ["inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", "default-roles-urinet-archiv", "uma_authorization", "offline_access"]
+    }
+  ],
   "clientScopeMappings": {
     "account": [
       {
         "client": "account-console",
         "roles": ["manage-account", "view-profile"]
+      }
+    ],
+    "realm-management": [
+      {
+        "client": "archiv-verwaltung",
+        "roles": ["query-users", "view-users", "manage-users"]
       }
     ]
   },
@@ -654,6 +670,7 @@
       "clientId": "archiv-verwaltung",
       "name": "UriNet Archiv (Verwaltung)",
       "enabled": true,
+      "fullScopeAllowed": false,
       "protocol": "openid-connect",
       "publicClient": false,
       "bearerOnly": false,
@@ -670,6 +687,7 @@
       "clientId": "archiv-pwa",
       "name": "UriNet Archiv (PWA)",
       "enabled": true,
+      "fullScopeAllowed": false,
       "protocol": "openid-connect",
       "publicClient": true,
       "standardFlowEnabled": true,

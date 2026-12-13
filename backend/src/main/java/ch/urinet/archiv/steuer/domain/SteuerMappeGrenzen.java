@@ -65,14 +65,10 @@ public record SteuerMappeGrenzen(int maxDokumente, long maxSeiten, long maxEinga
         }
 
         public String meldung() {
-            return meldung(switch (this) {
-                case DOKUMENTE -> STANDARD_DOKUMENTE;
-                case SEITEN -> STANDARD_SEITEN;
-                case EINGABEDATEI -> STANDARD_EINGABEDATEI;
-                case EINGABEN -> STANDARD_EINGABEN;
-                case AUSGABE -> STANDARD_AUSGABE;
-                case PDF_A_FEHLT -> 0;
-            });
+            if (this != PDF_A_FEHLT) {
+                throw new IllegalStateException("Für diese Meldung ist die konfigurierte Grenze erforderlich.");
+            }
+            return meldung;
         }
 
         private String meldung(long grenze) {
@@ -82,7 +78,7 @@ public record SteuerMappeGrenzen(int maxDokumente, long maxSeiten, long maxEinga
                 case EINGABEDATEI, EINGABEN, AUSGABE -> meldung.formatted(
                         BigDecimal.valueOf(grenze).divide(BigDecimal.valueOf(1024L * 1024), 6, RoundingMode.UP)
                                 .stripTrailingZeros().toPlainString());
-                case PDF_A_FEHLT -> meldung;
+                case PDF_A_FEHLT -> throw new IllegalStateException("Für diese Meldung ist keine Grenze vorgesehen.");
             };
         }
     }

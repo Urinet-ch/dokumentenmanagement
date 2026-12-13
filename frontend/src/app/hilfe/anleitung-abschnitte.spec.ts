@@ -164,7 +164,7 @@ const SOLL: readonly Soll[] = [
   },
   {
     anker: 'verwaltung-steuerkategorien',
-    titel: 'Steuerkategorien',
+    titel: 'Steuerfunktion und Kategorien',
     eltern: 'verwaltung',
     eine: ['A11'],
     pfade: ['/verwaltung/einstellungen'],
@@ -491,6 +491,18 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
 
   it('beschreibt den vorhandenen Kategorieneditor und kennzeichnet ausstehende Steuerbedienwege', () => {
     const text = lesen('public/anleitung/verwaltung-steuer.md');
+    const kategorienEintrag = hilfeEintrag('verwaltung-steuerkategorien')!;
+    expect(kategorienEintrag.titel).toBe('Steuerfunktion und Kategorien');
+    expect(kategorienEintrag.pfade).toContain('/verwaltung/einstellungen');
+    expect(lesen('public/anleitung/steuer.md').replace(/\s+/g, ' ')).toContain(
+      'Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst wurde',
+    );
+    expect(text).toContain(
+      'Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst wurde',
+    );
+    expect(lesen('public/anleitung/verwaltung-steuerkategorien.md')).toContain(
+      'Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst wurde',
+    );
     expect(text).toContain('«Steuerfunktion für diesen Mandanten aktivieren»');
     expect(text).toContain('«Steuerkonfiguration speichern»');
     expect(text).toContain('Private Kategorien sind nur für Privatmandanten zulässig');
