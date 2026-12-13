@@ -1,5 +1,6 @@
 package ch.urinet.archiv.dokument.application;
 
+import ch.urinet.archiv.dokument.adapter.out.konfiguration.GeschaeftsjahrKonfiguration;
 import ch.urinet.archiv.dokument.domain.Dateityp;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -49,7 +50,8 @@ class DokumentGeneratorTest {
     }
 
     private static DokumentGenerator generator(DokumentErfassen erfassen) {
-        return new DokumentGenerator(erfassen, null, null, null, null, null, null, null, null, null, null);
+        return new DokumentGenerator(erfassen, null, null, null, null, null, null, null, null, null,
+                new GeschaeftsjahrKonfiguration("urinet"));
     }
 
     private static Bestaetigung ohneArt() {

@@ -1,5 +1,6 @@
 package ch.urinet.archiv.dokument.application;
 
+import ch.urinet.archiv.dokument.adapter.out.konfiguration.GeschaeftsjahrKonfiguration;
 import ch.urinet.archiv.dokument.application.DokumentStatusPort.Stand;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.dokumentart.domain.AufbewahrungAb;
@@ -45,7 +46,7 @@ class DokumentBestaetigenTest {
                     };
                 });
         var service = new DokumentBestaetigen(null, dubletten, null, null, null, null, null, null, null, null,
-                null, null, null, null);
+                null, null, null, new GeschaeftsjahrKonfiguration("urinet"));
         FachFehler fehler = catchThrowableOfType(FachFehler.class,
                 () -> service.dublettenPruefen(UUID.randomUUID(), "urinet"));
         assertThat(fehler.code()).isEqualTo(Fehlercode.DUBLETTE_OFFEN);

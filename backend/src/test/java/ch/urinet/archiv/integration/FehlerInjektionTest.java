@@ -9,6 +9,7 @@ import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
 import ch.urinet.archiv.dokument.Testdateien;
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokument.adapter.out.konfiguration.GeschaeftsjahrKonfiguration;
 import ch.urinet.archiv.dokument.adapter.out.persistence.PanacheDokumentSuche;
 import ch.urinet.archiv.dokument.application.Aenderung;
 import ch.urinet.archiv.dokument.application.DokumentAendern;
@@ -1573,7 +1574,7 @@ class FehlerInjektionTest {
             }, DokumentLesen.class);
             try {
                 QuarkusMock.installMockForType(new DokumentAendern(null, null, null, null, null, null, null,
-                        null, null, null, null, null, null, null, null) {
+                        null, null, null, null, null, null, null, new GeschaeftsjahrKonfiguration("urinet")) {
                     @Override
                     public int aendern(Benutzer benutzer, UUID id, int version, Supplier<Aenderung> angaben) {
                         geaendert.incrementAndGet();
