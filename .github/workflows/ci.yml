@@ -19,9 +19,9 @@ permissions:
 # scheiterte beim Auflösen). Mehr Wiederholungen mit längerer Wartezeit für alle Maven-Schritte (Maven 3.9 liest MAVEN_ARGS)
 env:
   MAVEN_ARGS: >-
-    -Daether.connector.http.retryHandler.count=8
-    -Daether.connector.http.retryHandler.interval=15000
-    -Daether.connector.http.retryHandler.intervalMax=60000
+    -Daether.transport.http.retryHandler.count=8
+    -Daether.transport.http.retryHandler.interval=15000
+    -Daether.transport.http.retryHandler.intervalMax=60000
 
 concurrency:
   group: ci-${{ github.ref }}
