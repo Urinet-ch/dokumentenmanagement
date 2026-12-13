@@ -190,6 +190,13 @@ def _api_ohne_anmeldung_pruefen(antwort):
         )
 
 
+def _betriebsendpunkt_nicht_oeffentlich_pruefen(antwort, pfad):
+    if antwort.status not in (401, 403, 404):
+        raise RauchtestFehler(
+            f"{pfad} antwortet öffentlich mit HTTP {antwort.status}, erwartet 401, 403 oder 404."
+        )
+
+
 def _anfragegrenze_konfiguration_pruefen(compose_datei):
     try:
         zeilen = compose_datei.read_text(encoding="utf-8").splitlines()
@@ -391,6 +398,24 @@ def rauchtest_durchfuehren(
         _gesundheit_minimal_pruefen(antwort)
 
     pruefung("Health ohne Anmeldung", gesundheit_abrufen)
+
+    for pfad in (
+        "/q/health",
+        "/q/health/",
+        "/q/health/ready",
+        "/q/health/started",
+        "/q/health/well",
+        "/q/health/group/detail",
+        "/q/metrics",
+        "/q/openapi",
+        "/q/swagger-ui",
+        "/q/swagger-ui/",
+    ):
+        def betriebsendpunkt_abrufen(pfad=pfad):
+            antwort = _anfrage(_url(adresse, pfad), "GET", tls, body_limit=1)
+            _betriebsendpunkt_nicht_oeffentlich_pruefen(antwort, pfad)
+
+        pruefung(f"Betriebs-Endpunkt {pfad}", betriebsendpunkt_abrufen)
 
     def unbekannten_pfad_abrufen():
         antwort = _anfrage(
