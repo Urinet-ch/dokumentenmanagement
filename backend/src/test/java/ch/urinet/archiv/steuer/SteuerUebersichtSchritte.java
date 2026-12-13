@@ -67,6 +67,8 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class SteuerUebersichtSchritte {
+    private record ApiFehler(String type, String title, String detail, String fehlercode) { }
+
     private static final MandantCode MANDANT = new MandantCode("urinet");
     private static final MandantCode VERBAND = new MandantCode("vhf-gsk");
     private static final MandantCode PRIVAT = new MandantCode("steuer-privat");
@@ -663,18 +665,26 @@ public class SteuerUebersichtSchritte {
         UUID privateMarkierung = im(PRIVAT,
                 () -> markierungen.fuerDokument(dokument).stream()
                         .filter(m -> m.status() == SteuerMarkierungStatus.BESTAETIGT).findFirst().orElseThrow().id());
-        given().auth().oauth2(fremder)
-                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + markierung)
-                .then().statusCode(404);
-        given().auth().oauth2(privat)
-                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + markierung)
-                .then().statusCode(404);
-        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + fremdeMarkierung)
-                .then().statusCode(404);
-        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + privateMarkierung)
-                .then().statusCode(404);
+        Response fremdeMarkierungFremder = given().auth().oauth2(fremder)
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + markierung);
+        Response unbekannteMarkierungFremder = given().auth().oauth2(fremder)
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + UUID.randomUUID());
+        assertWieUnbekannt(fremdeMarkierungFremder, unbekannteMarkierungFremder, markierung);
+        Response fremdeMarkierungPrivat = given().auth().oauth2(privat)
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + markierung);
+        Response unbekannteMarkierungPrivat = given().auth().oauth2(privat)
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + UUID.randomUUID());
+        assertWieUnbekannt(fremdeMarkierungPrivat, unbekannteMarkierungPrivat, markierung);
+        Response unbekannteMarkierungId = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + UUID.randomUUID());
+        assertWieUnbekannt(given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + fremdeMarkierung),
+                unbekannteMarkierungId, fremdeMarkierung);
+        Response unbekanntePrivateMarkierungId = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + UUID.randomUUID());
+        assertWieUnbekannt(given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + privateMarkierung),
+                unbekanntePrivateMarkierungId, privateMarkierung);
         given().auth().oauth2(fremder)
                 .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + fremdeMarkierung)
                 .then().statusCode(200);
@@ -693,9 +703,14 @@ public class SteuerUebersichtSchritte {
                 new Testdokumente.Angaben(MANDANT.wert(), null, "NORMAL", true, "test", null, "ARCHIVIERT"));
         String nurHier = "/api/v1/dokumente/" + nurImMandanten + "/steuer-markierungen";
         given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).get(nurHier).then().statusCode(200);
-        given().auth().oauth2(fremder).get(nurHier).then().statusCode(404);
-        given().auth().oauth2(fremder).contentType(ContentType.JSON).body(angaben)
-                .post(nurHier).then().statusCode(404);
+        UUID unbekanntesDokument = UUID.randomUUID();
+        String unbekannterPfad = "/api/v1/dokumente/" + unbekanntesDokument + "/steuer-markierungen";
+        assertWieUnbekannt(given().auth().oauth2(fremder).get(nurHier),
+                given().auth().oauth2(fremder).get(unbekannterPfad), nurImMandanten);
+        assertWieUnbekannt(given().auth().oauth2(fremder).contentType(ContentType.JSON).body(angaben)
+                        .post(nurHier),
+                given().auth().oauth2(fremder).contentType(ContentType.JSON).body(angaben).post(unbekannterPfad),
+                nurImMandanten);
         List<String> fremdeDokumentMarkierungen = given().auth().oauth2(fremder).get(basis)
                 .then().statusCode(200).extract().jsonPath().getList("id");
         List<String> privateDokumentMarkierungen = given().auth().oauth2(privat).get(basis)
@@ -704,21 +719,35 @@ public class SteuerUebersichtSchritte {
                 .doesNotContain(markierung.toString());
         assertThat(privateDokumentMarkierungen).contains(privateMarkierung.toString())
                 .doesNotContain(markierung.toString());
-        given().auth().oauth2(fremder).get(einzel).then().statusCode(404);
-        given().auth().oauth2(fremder).get(einzel + "/historie").then().statusCode(404);
-        given().auth().oauth2(fremder).header("If-Match", "\"2\"").contentType(ContentType.JSON)
-                .body(angaben).patch(einzel).then().statusCode(404);
-        given().auth().oauth2(fremder).header("If-Match", "\"2\"")
-                .post(einzel + "/bestaetigen").then().statusCode(404);
-        given().auth().oauth2(fremder).header("If-Match", "\"2\"")
-                .post(einzel + "/ablehnen").then().statusCode(404);
+        assertWieUnbekannt(given().auth().oauth2(fremder).get(einzel),
+                given().auth().oauth2(fremder).get(basis + "/" + UUID.randomUUID()), markierung);
+        assertWieUnbekannt(given().auth().oauth2(fremder).get(einzel + "/historie"),
+                given().auth().oauth2(fremder).get(basis + "/" + UUID.randomUUID() + "/historie"), markierung);
+        assertWieUnbekannt(given().auth().oauth2(fremder).header("If-Match", "\"2\"").contentType(ContentType.JSON)
+                        .body(angaben).patch(einzel),
+                given().auth().oauth2(fremder).header("If-Match", "\"2\"").contentType(ContentType.JSON)
+                        .body(angaben).patch(basis + "/" + UUID.randomUUID()), markierung);
+        assertWieUnbekannt(given().auth().oauth2(fremder).header("If-Match", "\"2\"")
+                        .post(einzel + "/bestaetigen"),
+                given().auth().oauth2(fremder).header("If-Match", "\"2\"")
+                        .post(basis + "/" + UUID.randomUUID() + "/bestaetigen"), markierung);
+        assertWieUnbekannt(given().auth().oauth2(fremder).header("If-Match", "\"2\"")
+                        .post(einzel + "/ablehnen"),
+                given().auth().oauth2(fremder).header("If-Match", "\"2\"")
+                        .post(basis + "/" + UUID.randomUUID() + "/ablehnen"), markierung);
         given().auth().oauth2(fremder).contentType(ContentType.JSON).body(mehrfach)
                 .patch(basis + "/mehrfach").then().statusCode(404);
         Map<String, Object> auswahl = Map.of("markierungen", List.of(Map.of(
                 "dokumentId", dokument, "markierungId", markierung, "etag", "\"2\"")), "steuerjahr", jahr,
                 "begruendung", "Fremder Mandant");
-        given().auth().oauth2(fremder).contentType(ContentType.JSON).body(auswahl)
-                .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(412);
+        String mehrfachPfad = "/api/v1/steuer/uebersicht/" + jahr + "/mehrfach";
+        Map<String, Object> unbekannteAuswahl = Map.of("markierungen", List.of(Map.of(
+                "dokumentId", UUID.randomUUID(), "markierungId", UUID.randomUUID(), "etag", "\"2\"")),
+                "steuerjahr", jahr, "begruendung", "Fremder Mandant");
+        assertWieUnbekannt(given().auth().oauth2(fremder).contentType(ContentType.JSON).body(auswahl)
+                        .patch(mehrfachPfad),
+                given().auth().oauth2(fremder).contentType(ContentType.JSON).body(unbekannteAuswahl)
+                        .patch(mehrfachPfad), dokument, markierung);
         assertThat(im(() -> markierungen.historie(markierung))).hasSize(2);
 
         String exportA = export("inhaber-urinet");
@@ -741,6 +770,20 @@ public class SteuerUebersichtSchritte {
                 .doesNotContain("Partner B", "Partner V", "12.34", "21.11");
         assertThat(im(VERBAND, () -> markierungen.historie(fremdeMarkierung))).hasSize(2);
         assertThat(im(PRIVAT, () -> markierungen.historie(privateMarkierung))).hasSize(2);
+    }
+
+    private static void assertWieUnbekannt(Response fremd, Response unbekannt, UUID... fremdeIds) {
+        assertThat(fremd.statusCode()).isIn(403, 404);
+        assertThat(fremd.statusCode()).isEqualTo(unbekannt.statusCode());
+        assertThat(apiFehler(fremd)).isEqualTo(apiFehler(unbekannt));
+        for (UUID id : fremdeIds) {
+            assertThat(fremd.asString()).doesNotContain(id.toString());
+        }
+    }
+
+    private static ApiFehler apiFehler(Response antwort) {
+        return new ApiFehler(antwort.jsonPath().getString("type"), antwort.jsonPath().getString("title"),
+                antwort.jsonPath().getString("detail"), antwort.jsonPath().getString("fehlercode"));
     }
 
     @Und("eine Mehrfachänderung protokolliert jede Markierung einzeln")
