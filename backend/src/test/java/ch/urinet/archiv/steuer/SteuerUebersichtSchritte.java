@@ -744,6 +744,7 @@ public class SteuerUebersichtSchritte {
         Map<String, Object> unbekannteAuswahl = Map.of("markierungen", List.of(Map.of(
                 "dokumentId", UUID.randomUUID(), "markierungId", UUID.randomUUID(), "etag", "\"2\"")),
                 "steuerjahr", jahr, "begruendung", "Fremder Mandant");
+        // Nur eine existierende fremde Markierung belegt, dass der Vergleich «fremd» und «unbekannt» aussagekräftig ist.
         assertWieUnbekannt(given().auth().oauth2(fremder).contentType(ContentType.JSON).body(auswahl)
                         .patch(mehrfachPfad),
                 given().auth().oauth2(fremder).contentType(ContentType.JSON).body(unbekannteAuswahl)

@@ -87,7 +87,7 @@ public class SteuerUebersicht {
             sichtfilter.pruefen(SteuerAktion.A30, neuesJahr);
         }
         Map<UUID, SteuerUebersichtAbfrage.Zeile> sichtbareMarkierungen = sichtbar.stream()
-                .collect(Collectors.toMap(SteuerUebersichtAbfrage.Zeile::markierungId, z -> z));
+                .collect(Collectors.toMap(SteuerUebersichtAbfrage.Zeile::markierungId, z -> z, (a, b) -> a));
         for (Auswahl eintrag : auswahl) {
             var stand = sichtbareMarkierungen.get(eintrag.markierungId());
             if (stand == null || !stand.dokumentId().equals(eintrag.dokumentId())) {

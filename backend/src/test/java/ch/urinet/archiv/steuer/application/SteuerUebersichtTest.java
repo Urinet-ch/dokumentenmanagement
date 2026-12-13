@@ -85,6 +85,22 @@ class SteuerUebersichtTest {
     }
 
     @Test
+    void doppelteMarkierungsIdsInDerAbfrageWerdenAlsNichtGefundenBehandelt() {
+        UUID dokument = UUID.randomUUID();
+        UUID markierung = UUID.randomUUID();
+        UUID fremdesDokument = UUID.randomUUID();
+        SteuerUebersicht service = abfrageMit(List.of(
+                zeile(markierung, fremdesDokument, 2),
+                zeile(markierung, dokument, 2)));
+
+        assertThatThrownBy(() -> service.gemeinsamAendern(2026,
+                List.of(new SteuerUebersicht.Auswahl(dokument, markierung, 2)),
+                2027, null, "Korrektur", "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+    }
+
+    @Test
     void sichtbareMehrfachauswahlMitVeraltetemStandBleibtVersionskonflikt() {
         UUID dokument = UUID.randomUUID();
         UUID markierung = UUID.randomUUID();
@@ -98,8 +114,12 @@ class SteuerUebersichtTest {
     }
 
     private static SteuerUebersicht abfrageMit(SteuerUebersichtAbfrage.Zeile zeile) {
+        return abfrageMit(List.of(zeile));
+    }
+
+    private static SteuerUebersicht abfrageMit(List<SteuerUebersichtAbfrage.Zeile> zeilen) {
         return new SteuerUebersicht((aktion, jahr) -> { }, kategorien(true),
-                new SteuerAbfrageStub(jahr -> List.of(zeile)), null);
+                new SteuerAbfrageStub(jahr -> zeilen), null);
     }
 
     private static SteuerUebersichtAbfrage.Zeile zeile(UUID markierung, UUID dokument, int version) {
