@@ -52,7 +52,7 @@ public class ApiTokenIdentityProvider implements IdentityProvider<ApiTokenAnfrag
                     anfrage.absenderIp())) {
                 LOG.warnf("Webseiten-Schlüssel wegen Absender abgelehnt: id=%s", client.id());
                 ereignisse.pruefungFehlgeschlagen(client,
-                        SchluesselEreignisProtokoll.Pruefgrund.ABSENDER_ABGELEHNT);
+                        SchluesselEreignisProtokoll.Pruefgrund.ABSENDER_ABGELEHNT, anfrage.absenderIp());
                 throw new AuthenticationFailedException("API-Token abgelehnt");
             }
             return identitaet(client);

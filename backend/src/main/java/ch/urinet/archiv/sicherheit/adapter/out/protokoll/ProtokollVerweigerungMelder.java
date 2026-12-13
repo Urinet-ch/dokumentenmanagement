@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.adapter.out.protokoll;
 
+import ch.urinet.archiv.protokoll.application.ProtokollFehlerMelder;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
@@ -22,8 +23,8 @@ import java.util.UUID;
  * Schreibt jede Verweigerung als {@code VERWEIGERT} mit Fehlercode ins Zugriffsprotokoll, in einer eigenen Transaktion
  * (REQUIRES_NEW), damit der Eintrag den Abbruch der Anfrage übersteht (Req 10.7). {@code details.grund} ist die Zeile
  * der Rechtematrix, falls bekannt. Ohne gültigen Mandanten ({@code MANDANT_FEHLT}) gibt es kein Mandanten-Schema: dann
- * nur ein Log-Eintrag mit IDs. Scheitert das Schreiben, bleibt die Antwort 403 bzw. 404; geloggt wird nur der
- * Fehlercode.
+ * nur ein Log-Eintrag mit IDs. Scheitert das Schreiben, bleibt die Antwort 403 bzw. 404; die Diagnose enthält
+ * Fehler-ID und pseudonyme Kennungen.
  */
 @ApplicationScoped
 public class ProtokollVerweigerungMelder implements VerweigerungMelder {
@@ -33,10 +34,13 @@ public class ProtokollVerweigerungMelder implements VerweigerungMelder {
 
     private final ZugriffProtokoll protokoll;
     private final Instance<HttpServerRequest> anfrage;
+    private final ProtokollFehlerMelder protokollFehler;
 
-    public ProtokollVerweigerungMelder(ZugriffProtokoll protokoll, Instance<HttpServerRequest> anfrage) {
+    public ProtokollVerweigerungMelder(ZugriffProtokoll protokoll, Instance<HttpServerRequest> anfrage,
+                                      ProtokollFehlerMelder protokollFehler) {
         this.protokoll = protokoll;
         this.anfrage = anfrage;
+        this.protokollFehler = protokollFehler;
     }
 
     @Override
@@ -50,10 +54,11 @@ public class ProtokollVerweigerungMelder implements VerweigerungMelder {
         }
         ZugriffEintrag eintrag = new ZugriffEintrag(benutzerId, rolle.map(Rolle::name), ProtokollAktion.VERWEIGERT,
                 dokumentId, ip(), new ProtokollDetails(aktion.map(Aktion::name).orElse(null), null, fehlercode));
+        UUID fehlerId = UUID.randomUUID();
         try {
             QuarkusTransaction.requiringNew().run(() -> protokoll.schreiben(eintrag));
         } catch (RuntimeException e) {
-            LOG.errorf("Verweigerung nicht protokolliert: fehlercode=%s", fehlercode);
+            protokollFehler.nichtProtokolliert(fehlerId, benutzerId, dokumentId, aktion.map(Aktion::name), e);
         }
     }
 

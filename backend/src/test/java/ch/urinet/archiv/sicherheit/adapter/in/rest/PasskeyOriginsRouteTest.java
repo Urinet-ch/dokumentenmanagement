@@ -1,5 +1,8 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.AnfragelimitEreignisMelder;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.vertx.core.Vertx;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.Router;
@@ -40,7 +43,9 @@ class PasskeyOriginsRouteTest {
         Vertx vertx = Vertx.vertx();
         try {
             Router router = Router.router(vertx);
-            new PasskeyOriginsRoute(url).einrichten(router);
+            new PasskeyOriginsRoute(url,
+                    new ProblemAbbildung(new AnfragelimitEreignisMelder(new SimpleMeterRegistry())))
+                    .einrichten(router);
             var server = vertx.createHttpServer().requestHandler(router).listen(0, "127.0.0.1")
                     .toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
             URI adresse = URI.create("http://127.0.0.1:" + server.actualPort() + "/.well-known/webauthn");

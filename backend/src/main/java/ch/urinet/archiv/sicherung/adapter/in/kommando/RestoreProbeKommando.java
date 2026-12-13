@@ -110,6 +110,12 @@ public class RestoreProbeKommando {
             pruefeDateien(wurzel, indexPfad, erwarteteDateien);
             phase = "Manifest-Schlüssel prüfen";
             pruefeManifestSchluessel(pfad(wurzel, index.allgemein().get(SicherungsArt.SCHLUESSEL)));
+            phase = "Aktive Mandanten prüfen";
+            if (!index.mandanten().keySet().containsAll(
+                    mandanten.aktive().stream().map(mandant -> mandant.code()).toList())) {
+                fehler.println("Restore-Probe fehlgeschlagen: Sicherungsindex enthält nicht alle aktiven Mandanten.");
+                return 3;
+            }
 
             List<Map.Entry<MandantCode, RestoreIndex.MandantArtefakte>> mandanten =
                     index.mandanten().entrySet().stream()

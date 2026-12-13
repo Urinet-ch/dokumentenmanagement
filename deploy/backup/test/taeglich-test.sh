@@ -153,7 +153,8 @@ api_befehl() {
         inventar)
           lese_stdin inventar
           if [[ $MOCK_EMPTY_BUCKET != 1 ]]; then
-            printf '{"format":"urinet-sicherungsinventar-v1","mandant":"%s"}\n' "${3:-}"
+            printf '{"format":"urinet-sicherungsinventar-v2","mandant":"%s","laufId":"%s"}\n' \
+              "${3:-}" "${5:-}"
           fi
           ;;
         zuwachs)
@@ -164,13 +165,13 @@ api_befehl() {
           if [[ $MOCK_FAIL_ZUWACHS == 1 ]]; then exit 3; fi
           if [[ -n $MOCK_FAIL_ZUWACHS_MANDANT && ${3:-} == "$MOCK_FAIL_ZUWACHS_MANDANT" ]]; then exit 3; fi
           [[ ${2:-} == --mandant ]] || exit 1
-          if [[ ${4:-} == --inventar-vorher ]]; then
+          if [[ ${4:-} == --lauf-id && ${6:-} == --inventar-vorher ]]; then
             cat > "$(mktemp "$MOCK_STDIN_DIR/vorher-${3:-}.XXXXXX")"
           else
             lese_stdin zuwachs
           fi
           if [[ $MOCK_EMPTY_BUCKET != 1 ]]; then
-            printf 'URINET-BUCKET-EXPORT-V1\nsynthetic-bucket-stream\n'
+            printf 'URINET-BUCKET-EXPORT-V2\nsynthetic-bucket-stream\n'
           fi
           ;;
         festhalten)
@@ -216,7 +217,7 @@ case "$subcommand" in
             "SELECT 'zaehler',"*)
               mandant=${zeile#*"SELECT 'zaehler', '"}
               mandant=${mandant%%\'*}
-              printf 'zaehler\t%s\t2\t3\n' "$mandant"
+              printf 'zaehler\t%s\t2\t3\t5\n' "$mandant"
               ;;
             '\echo BEREIT') printf 'BEREIT\n' ;;
             '\q') break ;;
@@ -414,9 +415,14 @@ fi
 assert grep -q 'sicherung zuwachs --mandant urinet' "$MOCK_LOG"
 assert grep -q 'sicherung inventar --mandant vhf-gsk' "$MOCK_LOG"
 assert grep -q 'sicherung zuwachs --mandant vhf-gsk' "$MOCK_LOG"
+assert grep -q 'sicherung inventar --mandant urinet --lauf-id lauf-' "$MOCK_LOG"
+assert grep -q 'sicherung zuwachs --mandant urinet --lauf-id lauf-' "$MOCK_LOG"
 inventar_zeile=$(grep -n 'sicherung inventar --mandant urinet' "$MOCK_LOG" | head -n 1 | cut -d: -f1)
 zuwachs_zeile=$(grep -n 'sicherung zuwachs --mandant urinet' "$MOCK_LOG" | head -n 1 | cut -d: -f1)
 assert test "$inventar_zeile" -lt "$zuwachs_zeile"
+inventar_lauf=$(sed -n "${inventar_zeile}p" "$MOCK_LOG" | sed -E 's/.*--lauf-id (lauf-[0-9]{8}T[0-9]{6}Z-[0-9]+).*/\1/')
+zuwachs_lauf=$(sed -n "${zuwachs_zeile}p" "$MOCK_LOG" | sed -E 's/.*--lauf-id (lauf-[0-9]{8}T[0-9]{6}Z-[0-9]+).*/\1/')
+assert test "$inventar_lauf" = "$zuwachs_lauf"
 
 # Jede .age-Datei wird festgehalten (die Registrierschleife darf nicht nach der ersten Zeile enden).
 age_dateien=$(find "$run_dir" -type f -name '*.age' | wc -l | tr -d ' ')
@@ -476,6 +482,40 @@ vorher_datei=$(find "$MOCK_STDIN_DIR" -type f -name 'vorher-urinet.*' -print -qu
 assert test -n "$vorher_datei"
 assert cmp -s "$vorher_datei" "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$erster_lauf/inventar-urinet.jsonl"
 assert grep -q '"mandant":"urinet"' "$vorher_datei"
+
+# V1-Vorinventar nach dem Formatwechsel erzwingt einen neuen V2-Vollexport; danach läuft V2 wieder inkrementell.
+aktueller_zustand=$(< "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/aktuell")
+vorinventar="$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$aktueller_zustand/inventar-urinet.jsonl"
+printf '{"format":"urinet-sicherungsinventar-v1","schluessel":"archiv/alt","versionId":"v1"}\n' > "$vorinventar"
+: > "$MOCK_LOG"
+if ! "$script" 2> "$temp/formatwechsel.stderr"; then
+  cat "$temp/formatwechsel.stderr" >&2
+  exit 1
+fi
+if ! grep -q 'Format-Wechsel (Vorinventar ohne V2-Provenienz)' "$temp/formatwechsel.stderr"; then
+  cat "$temp/formatwechsel.stderr" >&2
+  exit 1
+fi
+if grep -q 'sicherung zuwachs --mandant urinet .*--inventar-vorher' "$MOCK_LOG"; then
+  printf 'Nach einem V1-Vorinventar wurde kein V2-Vollexport erstellt.\n' >&2
+  exit 1
+fi
+neuer_zustand=$(< "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/aktuell")
+kette_formatwechsel="$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$neuer_zustand/kette-urinet.tsv"
+if ! grep -q $'^0\t' "$kette_formatwechsel"; then
+  printf 'Kette nach dem Formatwechsel ist unerwartet:\n' >&2
+  cat "$kette_formatwechsel" >&2
+  exit 1
+fi
+: > "$MOCK_LOG"
+if ! "$script" 2> "$temp/formatwechsel-folge.stderr"; then
+  cat "$temp/formatwechsel-folge.stderr" >&2
+  exit 1
+fi
+assert grep -q -- '--inventar-vorher -' "$MOCK_LOG"
+v2_vorinventar=$(find "$MOCK_STDIN_DIR" -type f -name 'vorher-urinet.*' -print -quit)
+assert test -n "$v2_vorinventar"
+assert grep -q '"format":"urinet-sicherungsinventar-v2","mandant":"urinet","laufId":"lauf-' "$v2_vorinventar"
 
 # ---- Wechsel des Probe-Schlüssels erzwingt einen Vollexport (Req 16.23) ------------------------------------------
 export MOCK_EMPFAENGER_PROBE=$schluessel_c
@@ -722,6 +762,19 @@ dump_zeile=$(grep -n 'pg_dump' "$MOCK_LOG" | head -n 1 | cut -d: -f1)
 assert test "$start_zeile" -lt "$dump_zeile"
 
 # ---- Zwei gleichzeitige Läufe und Zeitstempel-Kollisionen --------------------------------------------------------
+manuell_root="$temp/manuell-entfernte-sperre"
+export ARCHIV_SICHERUNGSVERZEICHNIS=$manuell_root
+sh -c 'exit 0' &
+abgebrochener_prozess=$!
+wait "$abgebrochener_prozess" || true
+mkdir -p "$manuell_root/.arbeit.ABCD1234/klartext" "$manuell_root/.arbeit.BCDE2345/klartext"
+printf 'synthetic-private-sentinel\n' > "$manuell_root/.arbeit.ABCD1234/klartext/manifest.key"
+printf '%s\n' "$abgebrochener_prozess" > "$manuell_root/.arbeit.ABCD1234/prozess.pid"
+printf '%s\n' "$$" > "$manuell_root/.arbeit.BCDE2345/prozess.pid"
+"$script" > /dev/null
+assert test ! -e "$manuell_root/.arbeit.ABCD1234"
+assert test -e "$manuell_root/.arbeit.BCDE2345"
+
 gleichzeitig_root="$temp/concurrent-backup"
 export ARCHIV_SICHERUNGSVERZEICHNIS=$gleichzeitig_root
 export MOCK_HANG_ZUWACHS=1
@@ -1014,7 +1067,7 @@ if [[ -n $echtes_age && -n $echtes_age_keygen ]]; then
     assert test "$(< "$temp/entschluesselt")" = synthetic-private-sentinel
     "$echtes_age" --decrypt --identity "$temp/$identitaet.key" "$age_lauf/keycloak-realm.tar.age" > "$temp/entschluesselt"
     assert test "$(tar -xOf "$temp/entschluesselt" wissenszaehler.tsv)" \
-      = "$(printf 'urinet-wissenszaehler-v1\nurinet\t2\t3\nvhf-gsk\t2\t3')"
+      = "$(printf 'urinet-wissenszaehler-v2\nurinet\t2\t3\t5\nvhf-gsk\t2\t3\t5')"
   done
   # Mit einer fremden Identität lässt sich nichts entschlüsseln.
   "$echtes_age_keygen" -o "$temp/fremd.key" 2> /dev/null

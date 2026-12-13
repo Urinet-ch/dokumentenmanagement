@@ -163,7 +163,7 @@ class SicherungKommandoTest {
             }
         });
 
-        int exit = kommando.ausfuehren(List.of("zuwachs", "--mandant", "probe"), kaputt,
+        int exit = kommando.ausfuehren(List.of("zuwachs", "--mandant", "probe", "--lauf-id", "lauf-test"), kaputt,
                 new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
 
         assertThat(exit).isEqualTo(3);
@@ -211,7 +211,7 @@ class SicherungKommandoTest {
         SicherungKommando kommando = new SicherungKommando(new SicherungBucketExport(ablage),
                 new SicherungExportVerwaltung(speicher((art, mandant, sha256) -> { }), register), new ObjectMapper(),
                 arbeitsverzeichnis);
-        InventarZeile vorher = new InventarZeile(SicherungBucketExport.INVENTAR_FORMAT, "archiv/z", "v1", false,
+        InventarZeile vorher = new InventarZeile(SicherungBucketExport.INVENTAR_FORMAT_V1, "archiv/z", "v1", false,
                 1, "2026-01-01T00:00:00Z", "", null, null);
         Files.createDirectories(ARBEITSVERZEICHNIS);
         Path datei = Files.createTempFile(ARBEITSVERZEICHNIS, "archiv-vorinventar-test-", ".jsonl");
@@ -221,8 +221,8 @@ class SicherungKommandoTest {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             ByteArrayOutputStream err = new ByteArrayOutputStream();
 
-            int exit = kommando.ausfuehren(List.of("zuwachs", "--mandant", "probe", "--inventar-vorher",
-                            datei.toString()),
+            int exit = kommando.ausfuehren(List.of("zuwachs", "--mandant", "probe", "--lauf-id", "lauf-test",
+                            "--inventar-vorher", datei.toString()),
                     new PrintStream(out, true, StandardCharsets.UTF_8),
                     new PrintStream(err, true, StandardCharsets.UTF_8));
 
@@ -236,7 +236,8 @@ class SicherungKommandoTest {
                 System.setIn(new java.io.ByteArrayInputStream(vorherText.getBytes(StandardCharsets.UTF_8)));
                 ByteArrayOutputStream stdinOut = new ByteArrayOutputStream();
                 ByteArrayOutputStream stdinErr = new ByteArrayOutputStream();
-                int stdinExit = kommando.ausfuehren(List.of("zuwachs", "--mandant", "probe", "--inventar-vorher", "-"),
+                int stdinExit = kommando.ausfuehren(List.of("zuwachs", "--mandant", "probe", "--lauf-id", "lauf-test",
+                                "--inventar-vorher", "-"),
                         new PrintStream(stdinOut, true, StandardCharsets.UTF_8),
                         new PrintStream(stdinErr, true, StandardCharsets.UTF_8));
 

@@ -1,0 +1,46 @@
+package ch.urinet.archiv.sicherheit.adapter.out.protokoll;
+
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
+import ch.urinet.archiv.protokoll.adapter.out.kennzahlen.MicrometerProtokollFehlerMelder;
+import ch.urinet.archiv.sicherheit.application.Verweigerung;
+import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+
+@Tag("spec-01")
+@Tag("req-10.7")
+class ProtokollVerweigerungMelderTest {
+
+    @Test
+    void transaktionsfehlerErzeugtDiagnoseUndZaehlerOhneAntwortaenderung() {
+        var registry = new SimpleMeterRegistry();
+        var fehlerMelder = new MicrometerProtokollFehlerMelder(registry);
+        var protokoll = new InMemoryZugriffProtokoll(eintrag -> {
+            throw new IllegalStateException("synthetic failure");
+        });
+        var melder = new ProtokollVerweigerungMelder(protokoll, null, fehlerMelder);
+        UUID dokumentId = UUID.randomUUID();
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            assertThatCode(() -> melder.verweigert(Optional.of("synthetic-sub"), Optional.of(Rolle.INHABER),
+                    Optional.of(Aktion.A2), Optional.of(dokumentId), Verweigerung.Grund.NICHT_ERLAUBT))
+                    .doesNotThrowAnyException();
+            String meldungen = log.eintraege().stream()
+                    .filter(eintrag -> eintrag.getLoggerName().equals(MicrometerProtokollFehlerMelder.class.getName()))
+                    .map(log::nachricht).reduce("", (links, rechts) -> links + rechts);
+            assertThat(meldungen).contains("benutzer=synthetic-sub", "dokument=" + dokumentId, "aktion=A2")
+                    .doesNotContain("synthetic failure");
+        }
+
+        assertThat(registry.get("archiv.verweigerung.nicht.protokolliert").counter().count()).isEqualTo(1);
+    }
+}

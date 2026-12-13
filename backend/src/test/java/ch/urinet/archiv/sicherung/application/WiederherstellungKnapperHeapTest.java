@@ -27,6 +27,7 @@ class WiederherstellungKnapperHeapTest {
     private static final int OBJEKT = 0x55424a31;
     private static final int SHA256 = 0x53484131;
     private static final long GROESSE = 50L * 1024 * 1024;
+    private static final String LAUF_ID = "lauf-test";
     private static final Instant LAST_MODIFIED = Instant.parse("2026-01-01T00:00:00Z");
     private static final byte[] BLOCK = new byte[32 * 1024];
     private static final WiederherstellungsReferenz KEINE_REFERENZ = (mandant, schluessel, alt, neu) -> { };
@@ -38,7 +39,7 @@ class WiederherstellungKnapperHeapTest {
         WiederherstellungKnapperHeapZiel ziel = new WiederherstellungKnapperHeapZiel();
         SicherungBucketExport.InventarZeile inventar = new SicherungBucketExport.InventarZeile(
                 SicherungBucketExport.INVENTAR_FORMAT, "archiv/gross.bin", "v1", false, GROESSE,
-                LAST_MODIFIED.toString(), erwarteterHash, null, null);
+                LAST_MODIFIED.toString(), erwarteterHash, null, null, "probe", LAUF_ID);
 
         Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(ziel,
                 Clock.fixed(LAST_MODIFIED, ZoneOffset.UTC), KEINE_REFERENZ)
@@ -57,6 +58,8 @@ class WiederherstellungKnapperHeapTest {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         try (DataOutputStream aus = new DataOutputStream(Files.newOutputStream(strom))) {
             aus.write(SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII));
+            text(aus, "probe");
+            text(aus, LAUF_ID);
             aus.writeInt(OBJEKT);
             text(aus, "archiv/gross.bin");
             text(aus, "v1");

@@ -36,15 +36,16 @@ class SicherungExportKnapperHeapTest {
         Zaehler ausgabe = new Zaehler();
         SicherungBucketExport export = new SicherungBucketExport(ablage(false));
 
-        export.zuwachs(MANDANT, version -> true, ausgabe);
+        export.zuwachs(MANDANT, "lauf-test", version -> true, ausgabe);
 
-        long rahmen = SicherungBucketExport.BUCKET_FORMAT.length() + Integer.BYTES * 3L
+        long rahmen = SicherungBucketExport.BUCKET_FORMAT.length() + 2L * Integer.BYTES
+                + MANDANT.wert().length() + "lauf-test".length() + Integer.BYTES * 3L
                 + EXPORT_SCHLUESSEL.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
                 + EXPORT_VERSION.length() + 2L * Long.BYTES + Integer.BYTES + 32;
         assertThat(ausgabe.bytes).isEqualTo(rahmen + EXPORT_GROESSE);
 
         long[] zeilen = {0};
-        new SicherungBucketExport(ablage(true)).inventar(MANDANT, eintrag -> zeilen[0]++);
+        new SicherungBucketExport(ablage(true)).inventar(MANDANT, "lauf-test", eintrag -> zeilen[0]++);
         assertThat(zeilen[0]).isEqualTo(INVENTAR_ZEILEN);
     }
 
