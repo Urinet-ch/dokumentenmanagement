@@ -99,7 +99,11 @@ class WorkflowSecretsTest {
         String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
         String manifest = schluessel("ED25519");
         String ssh = openSshSchluessel();
-        for (String name : List.of("SSH_KEY", "ARCHIV_SFTP_HOSTKEY", "ARCHIV_SFTP_SCHLUESSEL")) {
+        for (String kaputt : List.of("attrappe", "-----BEGIN OPENSSH PRIVAT" + "E KEY-----", "scan-urinet ssh-rsa")) {
+            assertThat(ausfuehren(skript, gueltig, "", manifest, Map.of("ARCHIV_SFTP_SCHLUESSEL", kaputt)))
+                    .as("öffentlicher Schlüssel kaputt: " + kaputt).isNotZero();
+        }
+        for (String name : List.of("SSH_KEY", "ARCHIV_SFTP_HOSTKEY")) {
             assertThat(ausfuehren(skript, gueltig, "", manifest, Map.of(name, ssh + ssh))).as(name + " mit zwei Blöcken")
                     .isZero();
             for (String kaputt : List.of("attrappe", ssh.replace("\n", " "), ssh.substring(0, ssh.length() / 2),
@@ -182,9 +186,10 @@ class WorkflowSecretsTest {
             umgebung.put(name, "attrappe");
         }
         String ssh = openSshSchluessel();
-        for (String name : List.of("SSH_KEY", "ARCHIV_SFTP_HOSTKEY", "ARCHIV_SFTP_SCHLUESSEL")) {
+        for (String name : List.of("SSH_KEY", "ARCHIV_SFTP_HOSTKEY")) {
             umgebung.put(name, ssh);
         }
+        umgebung.put("ARCHIV_SFTP_SCHLUESSEL", "scan-urinet ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
         umgebung.putAll(abweichend);
         umgebung.put("NAMENSSPERRE_SALZ", salz);
         umgebung.put("ARCHIV_DATA_KEY", daten);
