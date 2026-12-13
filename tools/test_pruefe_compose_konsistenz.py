@@ -120,6 +120,24 @@ class ComposePruefungTest(unittest.TestCase):
                 aendern(daten)
                 self.assertIn(code, {befund["code"] for befund in pruefung.pruefe_compose(daten)})
 
+    def test_infra_policy_service_schluessel_allowlist_fuer_beide_compose_dateien(self):
+        for pruefen, daten in (
+            (pruefung.pruefe_compose, modell()),
+            (pruefung.pruefe_probe, probemodell()),
+        ):
+            daten["services"]["api"]["init"] = True
+            self.assertNotIn("POLICY_SCHLUESSEL", {b["code"] for b in pruefen(daten)})
+            for schluessel, wert in (
+                ("privileged", True),
+                ("cap_add", ["CAP_SYNTHETIC"]),
+                ("ports", ["synthetic"]),
+                ("ulimits", {"example": {"soft": 1, "hard": 1}}),
+            ):
+                with self.subTest(pruefen=pruefen.__name__, schluessel=schluessel):
+                    fall = copy.deepcopy(daten)
+                    fall["services"]["api"][schluessel] = wert
+                    self.assertIn("POLICY_SCHLUESSEL", {b["code"] for b in pruefen(fall)})
+
     def test_jvm_dienste_ohne_prozessgrenze_sind_zulaessig(self):
         daten = modell()
         for name in ("api", "kc"):
