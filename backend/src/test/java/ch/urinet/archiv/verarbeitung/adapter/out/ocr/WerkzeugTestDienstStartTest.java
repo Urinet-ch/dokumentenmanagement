@@ -29,6 +29,21 @@ class WerkzeugTestDienstStartTest {
     }
 
     @Test
+    void wiederholtAuchWennDockerDenPortAlsVergebenMeldet() throws Exception {
+        List<Integer> ports = new ArrayList<>();
+
+        WerkzeugTestDienst.mitPortWiederholung(port -> {
+            ports.add(port);
+            if (ports.size() == 1) {
+                throw new IllegalStateException("Bind failed: port is already allocated");
+            }
+            return port;
+        });
+
+        assertThat(ports).hasSize(2).doesNotHaveDuplicates();
+    }
+
+    @Test
     void meldetAlleFehlerNachAusgeschoepftenVersuchen() {
         List<Integer> ports = new ArrayList<>();
 

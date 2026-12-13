@@ -80,8 +80,9 @@ final class WerkzeugTestDienst implements AutoCloseable {
             } catch (IllegalStateException e) {
                 String meldung = e.getMessage();
                 if (versuch == 5 || meldung == null
-                        || !meldung.contains("failed to bind host port")
-                        || !meldung.contains("address already in use")
+                        || !(meldung.contains("failed to bind host port")
+                                && meldung.contains("address already in use")
+                                || meldung.contains("port is already allocated"))
                         || (e.getCause() != null && e.getCause().getSuppressed().length > 0)) {
                     fehlversuche.forEach(e::addSuppressed);
                     throw e;
