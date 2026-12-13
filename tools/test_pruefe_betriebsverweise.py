@@ -13,6 +13,7 @@ from tools.pruefe_betriebsverweise import (
     ZUSATZDOKUMENTE,
     _dokumente,
     main,
+    pruefe_restore_rollen,
     pruefe_verweise,
 )
 
@@ -39,7 +40,7 @@ class BetriebsverweiseTest(unittest.TestCase):
         neu = (
             "docs/sicherheit/pruefliste-betrieb.md", "docs/betrieb/zap-baseline-staging.md",
             "docs/betrieb/go-no-go-18-12.md", "docs/betrieb/hypercare-erste-woche.md",
-            "docs/betrieb/notfall.md",
+            "docs/betrieb/notfall.md", "docs/betrieb/loeschfolgen-nach-restore.md",
         )
         for dokument in DOKUMENTE:
             self.schreiben(dokument, "`tools/fehlt.py`\n" if dokument in neu else "# Anleitung\n")
@@ -156,6 +157,31 @@ class BetriebsverweiseTest(unittest.TestCase):
     def test_fehlendes_dokument_ist_fehler(self):
         with self.assertRaises(FileNotFoundError):
             pruefe_verweise(self.root, self.dokumente)
+
+    def test_restore_rollen_und_optionen_entsprechen_probe_und_initialisierung(self):
+        dateien = (
+            "docs/wiederherstellung.md", "deploy/probe/compose.yml",
+            "deploy/infomaniak/db/10-archiv-rollen.sh", "deploy/backup/test/restore-db-init.sh",
+        )
+        for datei in dateien:
+            self.schreiben(datei, (REPO / datei).read_text(encoding="utf-8"))
+        self.assertEqual([], pruefe_restore_rollen(self.root))
+
+        anleitung = (self.root / dateien[0]).read_text(encoding="utf-8")
+        for original, falsch in (
+            ("--role=archiv_owner", "--role=archiv_app"),
+            ("--role=keycloak", "--role=keycloak_app"),
+            ("--no-acl", "--no-privileges"),
+            ("`keycloak`", "`keycloak_app`"),
+        ):
+            with self.subTest(falsch=falsch):
+                self.schreiben(dateien[0], anleitung.replace(original, falsch, 1))
+                self.assertTrue(pruefe_restore_rollen(self.root))
+
+        self.schreiben(dateien[0], anleitung)
+        init = (self.root / dateien[2]).read_text(encoding="utf-8")
+        self.schreiben(dateien[2], init.replace("create role archiv_owner", "create role andere_rolle"))
+        self.assertTrue(pruefe_restore_rollen(self.root))
 
     def test_cli_meldet_befunde_und_lesefehler(self):
         ausgabe = StringIO()

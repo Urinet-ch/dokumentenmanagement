@@ -212,6 +212,20 @@ class DeployHaertungTest {
     }
 
     @Test
+    void sicherungspruefungIstNurInApiKonfigurierbarUndStandardmaessigAus() throws IOException {
+        String variable = "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV";
+        dienste().forEach((name, dienst) -> {
+            Map<String, Object> umgebung = dienst.containsKey("environment")
+                    ? karte(dienst.get("environment")) : Map.of();
+            if (name.equals("api")) {
+                assertThat(umgebung).containsEntry(variable, "${ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV:-false}");
+            } else {
+                assertThat(umgebung).as(name).doesNotContainKey(variable);
+            }
+        });
+    }
+
+    @Test
     void migrationLaeuftVorApiUndIstEinzigerDienstMitEigentuemerzugang() throws IOException {
         Map<String, Map<String, Object>> alleDienste = dienste();
         Map<String, Object> migration = alleDienste.get("migration");
@@ -394,8 +408,16 @@ class DeployHaertungTest {
             "archiv.apps.urinet.ch, /eingangskorb, archiv",
             "archiv.apps.urinet.ch, /api/v1/dokumente, archiv-api",
             "archiv.apps.urinet.ch, /q/health/live, archiv-health",
+            "archiv.apps.urinet.ch, /q/health, -",
+            "archiv.apps.urinet.ch, /q/health/, -",
             "archiv.apps.urinet.ch, /q/health/ready, -",
+            "archiv.apps.urinet.ch, /q/health/started, -",
+            "archiv.apps.urinet.ch, /q/health/well, -",
+            "archiv.apps.urinet.ch, /q/health/group/detail, -",
             "archiv.apps.urinet.ch, /q/metrics, -",
+            "archiv.apps.urinet.ch, /q/openapi, -",
+            "archiv.apps.urinet.ch, /q/swagger-ui, -",
+            "archiv.apps.urinet.ch, /q/swagger-ui/, -",
             "ARCHIV.apps.urinet.ch, /api/v1/x, archiv-api",
             "archiv-auth.apps.urinet.ch, /realms/urinet-archiv/protocol/openid-connect/auth, archiv-auth",
             "archiv-auth.apps.urinet.ch, /resources/x/login.css, archiv-auth",

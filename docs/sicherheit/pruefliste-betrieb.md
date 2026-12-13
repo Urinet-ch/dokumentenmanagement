@@ -363,6 +363,31 @@ kontrollieren. **Nachweis:** Namen der geprüften Kategorien und Anzahl fehlende
   Probe-Schlüssel ist ausgeschlossen.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
+### Ergänzende Prüfpunkte aus B11 und B13
+
+#### Plattform und Deploy (B11)
+
+- [ ] **P-B11-01:** Proxy-, Transport- und Protokollierungskonfiguration mit dem freigegebenen Sollstand vergleichen.
+- [ ] **P-B11-02:** Öffentliche Antworten und Zugangsbeschränkungen für freigegebene und nicht öffentliche Pfade passiv prüfen.
+- [ ] **P-B11-03:** Host- und Containergrundschutz, Zugriffsrechte, Ressourcenüberwachung und Wartungsstand prüfen.
+- [ ] **P-B11-04:** Netzwerkgrenzen der Dienste mit dem freigegebenen Sollstand vergleichen.
+- [ ] **P-B11-05:** Ablage, Berechtigungen, Verschlüsselung und Bereinigung von Geheimnisdateien prüfen; Inhalte nicht öffnen.
+- [ ] **P-B11-06:** Administrationsbereich der Identitätsverwaltung auf Schutz, Rollen, zusätzliche Faktoren und sichere Einbindung prüfen.
+- [ ] **P-B11-07:** Deploy-Zugang und Protokollumfang gegen den freigegebenen Sollstand prüfen.
+- [ ] **P-B11-08:** Namens- und Zertifikatsverwaltung sowie Ablaufüberwachung mit dem freigegebenen Sollstand abgleichen.
+
+#### Sicherung und Wiederherstellung (B13)
+
+- [ ] **P1:** Trennung des Zweitkopie-Zugangs sowie die zugehörigen Rechte und Alarme prüfen.
+- [ ] **P2:** Herkunft, Freigabe und Ausführungsberechtigungen des Sicherungsskripts prüfen.
+- [ ] **P3:** Abgleich von Artefaktart, Mandant und Prüfsumme mit unabhängigen Nachweisen prüfen.
+- [ ] **P4:** Nach einem Prüflauf und bei Abbruch den definierten Abbau von Arbeitsdaten und Testressourcen kontrollieren.
+- [ ] **P5:** Zugangsumfang der Probe gegen den freigegebenen Sollstand prüfen.
+- [ ] **P6:** Unabhängige Nachweisquellen und Wiederherstellbarkeit bei Ausfall der primären Umgebung überprüfen.
+- [ ] **P7:** Aktivierung der Sicherungsüberwachung sowie Empfang und Vollständigkeit der Alarme prüfen.
+- [ ] **P8:** Dokumentiertes Vorgehen für Löschungen nach Wiederherstellung und Aufbewahrung prüfen.
+- [ ] **P9:** Aufbewahrung temporärer Sicherungsartefakte kontrollieren.
+
 ## Staging
 
 ### Öffentliche Pfade und passive Baseline
@@ -382,7 +407,8 @@ aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
   `docs/betrieb/zap-baseline-staging.md` im genehmigten Wartungsfenster ausführen.
   Keine Zugangsdaten verwenden und keinen aktiven Scan starten.
 - **Prüfmittel:** Traefik-Routen und freigegebene Staging-Ansicht; Anleitung zur
-  ZAP-Baseline. Berichte und Logs geschützt ausserhalb aller Repositorys ablegen.
+  ZAP-Baseline und Nachweisdatei `docs/abnahme/zap-regeln.tsv`. Berichte und Logs
+  geschützt ausserhalb aller Repositorys ablegen.
 - **Erwartetes Ergebnis:** Öffentlich erreichbar sind nur die vorgesehenen App- und
   Anmeldepfade sowie der schlanke Health-Pfad; Admin-Konsole, Detail-Health und Kennzahlen
   sind nicht öffentlich. Die Antworten tragen die freigegebenen Sicherheitsheader und

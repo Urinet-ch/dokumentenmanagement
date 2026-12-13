@@ -135,10 +135,12 @@ Kein `docker prune` und keine anderen Container entfernen.
 1. Fabian öffnet `bericht.html` oder `bericht.md` aus der geschützten Ausgabe und
    kontrolliert, ob der Lauf vollständig ist und welche Regeln wie oft gemeldet wurden.
    Das Log und die Rohberichte nicht in Git, PRs oder öffentliche Kommentare kopieren.
-2. Regelnummer, Schweregrad und Anzahl aggregieren. Meldungen fachlich prüfen;
-   bestehende Ausnahmen oder angenommene Restrisiken nicht automatisch auf einen neuen
-   Lauf übertragen. Bei Abweichung die Details ausschliesslich in der privaten
-   Befundliste nach `docs/sicherheit/review-2026-12.md` erfassen.
+2. Regelnummer, Schweregrad und Anzahl aggregieren. Meldungen fachlich prüfen und
+   mit `docs/abnahme/zap-regeln.tsv` abgleichen; die Nachweisdatei ist keine
+   Scanner-Konfiguration und kein vollständiger Regelkatalog. Bestehende Bewertungen
+   oder angenommene Restrisiken nicht automatisch auf einen neuen Lauf übertragen.
+   Bei Abweichung die Details ausschliesslich in der privaten Befundliste nach
+   `docs/sicherheit/review-2026-12.md` erfassen.
 3. In `docs/sicherheit/pruefliste-betrieb.md` unter «Öffentliche Pfade und passive
    Baseline» Datum, Rolle, Status und aggregierte Zähler eintragen. Im Bericht unter
    «Prüfung im Betrieb» nur Kennung, neutralen Titel, Stufe und Status eines Befunds

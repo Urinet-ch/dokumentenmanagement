@@ -104,6 +104,7 @@ OpenAPI-Beschreibungen stehen; sie führen keine aktiven Angriffe oder vollstän
 fachliche Rechteprüfung aus. Der lokale Teststack ersetzt weder die Staging-Baseline
 noch die Szenarien zur Isolation. Die bestehenden API-Scan-Ausnahmen stehen in
 `tools/sicherheit/zap-ausnahmen.conf`; sie blenden keine Baseline-Regeln aus.
-Fehlalarme aus einer Baseline werden mit Regelnummer und Begründung in einer
-bei Bedarf anzulegenden TSV-Datei im Abnahmeordner dokumentiert und nur nach
-Prüfung behandelt.
+`docs/abnahme/zap-regeln.tsv` hält bekannte Regelbewertungen und offene Punkte fest;
+sie ist keine Scanner-Konfiguration. Fehlalarme werden nur nach Einzelprüfung
+mit Regelnummer und Begründung dokumentiert. Ein lokales Ergebnis gilt nicht
+automatisch für die Staging-Baseline.

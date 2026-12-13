@@ -220,11 +220,13 @@ public class LangChain4jKiAdapter implements KiPort {
                 .build();
     }
 
-    private static String benutzertext(Anfrage anfrage) {
+    static String benutzertext(Anfrage anfrage) {
         String vorlage = anfrage.bildJpeg().isPresent() ? ErfassungPrompt.BENUTZER_K1 : ErfassungPrompt.BENUTZER;
+        int qrPosition = vorlage.indexOf("{qr}");
         return (anfrage.beispiele().isEmpty() ? ""
                 : ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele()))
-                + vorlage.replace("{qr}", anfrage.qr())
+                + vorlage.substring(0, qrPosition) + ErfassungPrompt.jsonZeichenkette(anfrage.qr())
+                + vorlage.substring(qrPosition + "{qr}".length())
                         .replace("{text}", ErfassungPrompt.jsonZeichenkette(anfrage.text()))
                 + anfrage.fehler().map(fehler -> ErfassungPrompt.NACHFRAGE.replace("{fehler}", fehler)).orElse("");
     }

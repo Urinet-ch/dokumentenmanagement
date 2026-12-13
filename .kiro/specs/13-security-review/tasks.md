@@ -128,7 +128,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.9, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.10 B11 Plattform und Deploy [Review] [Infra]
+- [x] 43.10 B11 Plattform und Deploy [Review] [Infra]
+  - Erste Lesung am 12.12.2026 durchgeführt, 12 Befunde (2 `mittel`, 7 `tief`, 3 `Hinweis`), Kennungen siehe `review-2026-12.md`.
   - Was nur auf der VPS oder im Infra-Repo prüfbar ist, als Punkt für die Prüfliste Betrieb (44.3) notieren.
   - _Anforderungen: 3.11, 3.16_
   - _Abhängig von: 42.2, 42.4_
@@ -139,7 +140,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.12, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.12 B13 Sicherung und Wiederherstellung [Review] [Infra]
+- [x] 43.12 B13 Sicherung und Wiederherstellung [Review] [Infra]
+  - Erste Lesung am 12.12.2026 durchgeführt, 13 Befunde (5 `mittel`, 5 `tief`, 3 `Hinweis`), Kennungen siehe `review-2026-12.md`.
   - Punkte für die Prüfliste Betrieb (44.3) notieren.
   - _Anforderungen: 3.13, 3.16_
   - _Abhängig von: 42.2, 42.4_
@@ -377,5 +379,12 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_
 
+- [ ] 46.150 SR-B11-01 Netzwerkzugriff und Dienstgrenzen (Stufe `mittel`)
+- [ ] 46.151 SR-B11-02 Zugangskontrollen für Verwaltungsfunktionen (Stufe `mittel`)
+- [ ] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
+- [ ] 46.153 SR-B13-02 Prüfumfang der Restore-Probe (Stufe `mittel`)
+- [ ] 46.154 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
+- [ ] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
+- [ ] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
 - [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
   - _Anforderungen: 7.3, 7.4, 7.5_

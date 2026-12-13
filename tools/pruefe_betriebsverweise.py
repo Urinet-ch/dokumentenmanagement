@@ -10,7 +10,7 @@ from urllib.parse import unquote, urlsplit
 
 REPO = Path(__file__).resolve().parents[1]
 DOKUMENTENORDNER = ("docs/betrieb", "docs/abnahme", "docs/sicherheit")
-ZUSATZDOKUMENTE = ("deploy/backup/README.md",)
+ZUSATZDOKUMENTE = ("deploy/backup/README.md", "docs/wiederherstellung.md")
 
 
 def _dokumente(root):
@@ -209,17 +209,63 @@ def pruefe_verweise(root=REPO, dokumente=DOKUMENTE):
     return sorted(befunde)
 
 
+def pruefe_restore_rollen(root=REPO):
+    root = Path(root)
+    anleitung = (root / "docs/wiederherstellung.md").read_text(encoding="utf-8")
+    probe = (root / "deploy/probe/compose.yml").read_text(encoding="utf-8")
+    init = (root / "deploy/infomaniak/db/10-archiv-rollen.sh").read_text(encoding="utf-8")
+    test_init = (root / "deploy/backup/test/restore-db-init.sh").read_text(encoding="utf-8")
+    befunde = []
+
+    def restore_optionen(text):
+        befehle = re.findall(
+            r"pg_restore\s+--exit-on-error\b.*?--use-list=[^\s\\;]+",
+            text, flags=re.DOTALL,
+        )
+        return [
+            {option for option in re.findall(r"--[a-z][a-z-]*(?:=[^\s\\;]+)?", befehl)
+             if not option.startswith(("--host=", "--use-list="))}
+            for befehl in befehle
+        ]
+
+    dokument_befehle = restore_optionen(anleitung)
+    probe_befehle = restore_optionen(probe)
+    if len(dokument_befehle) != 2 or dokument_befehle != probe_befehle:
+        befunde.append("Restore-Befehle der Anleitung stimmen nicht mit der Probe überein.")
+
+    genannte_rollen = set(re.findall(
+        r"`(archiv_[a-z0-9_]+|keycloak(?:_[a-z0-9_]+)?)`", anleitung
+    ))
+    for quelle, text in (("Initialisierung", init), ("Test-Initialisierung", test_init)):
+        rollen = set(re.findall(r"\bcreate\s+role\s+(\w+)", text, flags=re.IGNORECASE))
+        eigentuemer = dict(re.findall(
+            r"\bcreate\s+database\s+(\w+)\s+owner\s+(\w+)", text, flags=re.IGNORECASE
+        ))
+        for rolle in sorted(genannte_rollen - rollen):
+            befunde.append(f"Rolle {rolle} fehlt in {quelle}.")
+        for optionen in dokument_befehle:
+            werte = dict(option[2:].split("=", 1) for option in optionen if "=" in option)
+            rolle = werte.get("role")
+            if (not rolle or rolle not in rollen or werte.get("username") != rolle
+                    or eigentuemer.get(werte.get("dbname")) != rolle):
+                befunde.append(f"Restore-Rolle oder Datenbankeigentümer stimmt nicht mit {quelle} überein.")
+    return befunde
+
+
 def main():
     try:
         befunde = pruefe_verweise()
+        rollen_befunde = pruefe_restore_rollen()
     except (OSError, UnicodeError) as fehler:
         print(f"Betriebsverweise konnten nicht geprüft werden: {fehler}", file=sys.stderr)
         return 2
-    if befunde:
+    if befunde or rollen_befunde:
         for datei, zeile, ziel, grund in befunde:
             print(f"{datei}:{zeile}: {ziel} — {grund}")
+        for befund in rollen_befunde:
+            print(f"docs/wiederherstellung.md: {befund}")
         return 1
-    print("Alle erfassten Betriebsverweise, Skriptoptionen und Markdown-Anker sind vorhanden.")
+    print("Alle Betriebsverweise, Skriptoptionen, Markdown-Anker und Restore-Rollen sind geprüft.")
     return 0
 
 

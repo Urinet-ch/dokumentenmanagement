@@ -220,6 +220,24 @@ class ComposePruefungTest(unittest.TestCase):
                 "traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange"] = wert
             self.assertIn("SFTP_ROUTER", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
+    def test_sicherungsalarm_workflow_patch_uebergibt_variable_an_bundle(self):
+        root = pruefung.REPO
+        workflow = Path(".github/workflows/infomaniak-deploy.yml")
+        with tempfile.TemporaryDirectory() as temp:
+            ordner = Path(temp)
+            ziel = ordner / workflow
+            ziel.parent.mkdir(parents=True)
+            ziel.write_text((root / workflow).read_text())
+            subprocess.run(["git", "apply", str(root / "docs/betrieb/sicherungsalarm-workflow.diff")],
+                           cwd=ordner, check=True)
+            text = ziel.read_text()
+            start = text.index("      - name: Bundle schnüren")
+            ende = text.index("      - name:", start + len("      - name:"))
+            bundle = text[start:ende]
+            self.assertIn("ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV: "
+                          "${{ vars.ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV }}", bundle)
+            self.assertIn("bash .github/scripts/schreibe-env.sh bundle/.env", bundle)
+
     def test_workflow_patch_uebergibt_cidrs_und_schuetzt_env(self):
         root = pruefung.REPO
         workflow = Path(".github/workflows/infomaniak-deploy.yml")

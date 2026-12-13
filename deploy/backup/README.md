@@ -202,7 +202,7 @@ weist einen falschen Schlüssel und eine manipulierte Prüfsumme zurück und ent
 Wegwerf-Schlüsseln.
 
 Der lokale Prüflauf startet den gesamten Restore über denselben einzelnen Einstieg wie die Probe:
-`docker compose run --rm restore`. Abhängigkeiten spielen die Archiv- und Keycloak-Dumps als `archiv_app` bzw.
+`docker compose run --rm restore`. Abhängigkeiten spielen die Archiv- und Keycloak-Dumps als `archiv_owner` bzw.
 `keycloak` in neue Datenbanken ein, importieren danach den Realm-Export mit `kc.sh import` und starten Keycloak sowie
 die wiederhergestellte API. `restore_auth` erzeugt je Lauf einen synthetischen Benutzer mit zufälligem Passwort
 und zufälligem TOTP-Geheimnis,
