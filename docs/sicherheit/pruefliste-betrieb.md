@@ -375,6 +375,7 @@ kontrollieren. **Nachweis:** Namen der geprüften Kategorien und Anzahl fehlende
 - [ ] **P-B11-06:** Administrationsbereich der Identitätsverwaltung auf Schutz, Rollen, zusätzliche Faktoren und sichere Einbindung prüfen.
 - [ ] **P-B11-07:** Deploy-Zugang und Protokollumfang gegen den freigegebenen Sollstand prüfen.
 - [ ] **P-B11-08:** Namens- und Zertifikatsverwaltung sowie Ablaufüberwachung mit dem freigegebenen Sollstand abgleichen.
+- [ ] **P-B11-09:** Belegung, freigegebene Kapazitätsgrenzen und Alarmierung der Arbeits-, OCR- und Scan-Eingangsvolumen prüfen. Für benannte Compose-Volumes hier keine nicht belegten Quoten annehmen.
 
 #### Sicherung und Wiederherstellung (B13)
 

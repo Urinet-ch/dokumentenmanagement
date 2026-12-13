@@ -240,11 +240,12 @@ class DeployHaertungTest {
                 "java", "-Djava.util.logging.manager=org.jboss.logmanager.LogManager",
                 "-Xmx384m", "-XX:MaxMetaspaceSize=192m", "-XX:ReservedCodeCacheSize=32m",
                 "-Xss512k", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError",
+                "-Darchiv.secrets.pflicht=archiv_db_app",
                 "-jar", "/deployments/quarkus-run.jar", "datenbank", "migrieren"));
         assertThat(karte(abhaengigkeiten.get("migration")))
                 .containsEntry("condition", "service_completed_successfully");
-        assertThat(secretNamen(migration)).contains("archiv_db_owner", "archiv_db_app");
-        assertThat(secretNamen(migration)).contains("archiv_api_token_pepper");
+        assertThat(secretNamen(migration)).containsExactlyInAnyOrder(
+                "archiv_db_app", "archiv_db_owner", "namenssperre_salz");
         assertThat(karte(migration.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "web-archiv");
         Map<String, Object> apiUmgebung = karte(api.get("environment"));
         for (String schluessel : List.of("ARCHIV_STUFE", "ARCHIV_ABLAGE_BUCKET_PRAEFIX",
