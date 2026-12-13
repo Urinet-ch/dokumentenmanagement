@@ -20,6 +20,10 @@ Voraussetzungen, Negativtests und Abbruch stehen in den [Restore-Nachweisen](../
 5. Die Probe führt den Prüflauf aus; Ergebnis und Alarm enthalten nur IDs und Zähler. Die API wird beim Ende
    wieder gestartet. Nach einem Schreibstopp gilt der zusätzliche Schutz aus dem
    [Wechseldrehbuch](./wechsel-stufe-b.md#reihenfolge-nach-tagen).
+6. Nach Abschluss oder Abbruch werden die Dienste beendet und die projektspezifischen Datenvolumes entfernt:
+   `docker compose --project-name archiv-probe --file deploy/probe/compose.yml down --remove-orphans --volumes`.
+   Ein fehlgeschlagenes Aufräumen verhindert den nächsten Probelauf. Die Dienste starten nach einem Neustart nicht
+   automatisch; es werden keine globalen Bereinigungsbefehle verwendet.
 
 ## Lokal vor dem VPS-Lauf
 

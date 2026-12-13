@@ -10,6 +10,7 @@ import jakarta.enterprise.inject.Instance;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.OptionalLong;
 
 @ApplicationScoped
 public class JdbcWissenszaehler implements Wissenszaehler {
@@ -32,14 +33,16 @@ public class JdbcWissenszaehler implements Wissenszaehler {
                 throw new IllegalStateException("Mandantenschema ungültig");
             }
             String sql = "select (select count(*) from " + schema + ".wissensseite), "
-                    + "(select count(*) from " + schema + ".wissensseite_version)";
+                    + "(select count(*) from " + schema + ".wissensseite_version), "
+                    + "(select count(*) from " + schema + ".dokument)";
             try (Connection verbindung = datenquelle.get().getConnection();
                  var befehl = verbindung.prepareStatement(sql);
                  var ergebnis = befehl.executeQuery()) {
                 if (!ergebnis.next()) {
                     throw new IllegalStateException("Wissenszähler nicht lesbar");
                 }
-                return new Anzahl(ergebnis.getLong(1), ergebnis.getLong(2));
+                return new Anzahl(ergebnis.getLong(1), ergebnis.getLong(2),
+                        OptionalLong.of(ergebnis.getLong(3)));
             } catch (SQLException e) {
                 throw new IllegalStateException("Wissenszähler nicht lesbar", e);
             }
