@@ -16,10 +16,12 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerExportResource;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerMarkierungResource;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerUebersichtResource;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.AnfragelimitEreignisMelder;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ResourceInfo;
@@ -46,6 +48,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * {@link ZugangFilter} ein Token nur an eine Methode mit {@link ErlaubtScope} genau seines Scopes. Ohne Mockito: Proxys.
  */
 class ZugangFilterScopeTest {
+
+    private static ProblemAbbildung problemAbbildung() {
+        return new ProblemAbbildung(new AnfragelimitEreignisMelder(new SimpleMeterRegistry()));
+    }
 
     private final List<Optional<Aktion>> verweigert = new ArrayList<>();
     private final ZugangFilter filter = new ZugangFilter(tokenIdentitaet(ApiTokenScope.GENERATOR),
@@ -175,7 +181,7 @@ class ZugangFilterScopeTest {
                         .as("%s ohne %s", name, fehlend)
                         .isInstanceOfSatisfying(Verweigerung.class, v -> {
                             assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT);
-                            assertThat(new ProblemAbbildung().fachFehler(v).getStatus()).isEqualTo(403);
+                            assertThat(problemAbbildung().fachFehler(v).getStatus()).isEqualTo(403);
                         });
                 assertThat(geprueft).contains(fehlend);
             }
@@ -225,7 +231,7 @@ class ZugangFilterScopeTest {
                         .pruefen(ressource(methode), anfrage(dokumentId)))
                         .as("%s ohne %s", name, fehlend)
                         .isInstanceOfSatisfying(Verweigerung.class, v ->
-                                assertThat(new ProblemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
+                                assertThat(problemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
             }
             List<Aktion> geprueft = new ArrayList<>();
             steuerFilter(null, geprueft, dokumentId).pruefen(ressource(methode), anfrage(dokumentId));
@@ -246,7 +252,7 @@ class ZugangFilterScopeTest {
                     .pruefen(ressource(methode), anfrage()))
                     .as("verfuegbar ohne %s", fehlend)
                     .isInstanceOfSatisfying(Verweigerung.class, v ->
-                            assertThat(new ProblemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
+                            assertThat(problemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
         }
         List<Aktion> geprueft = new ArrayList<>();
         steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
@@ -274,7 +280,7 @@ class ZugangFilterScopeTest {
                     .pruefen(ressource(methode), anfrage()))
                     .as("gemeinsamAendern ohne %s", fehlend)
                     .isInstanceOfSatisfying(Verweigerung.class, v ->
-                            assertThat(new ProblemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
+                            assertThat(problemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
         }
         List<Aktion> geprueft = new ArrayList<>();
         steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());

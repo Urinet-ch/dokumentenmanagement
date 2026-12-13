@@ -181,6 +181,17 @@ lese_kette() {
   (( erwartet > 0 ))
 }
 
+inventar_hat_v2_provenienz() {
+  local inventar=$1 mandant=$2 kopf= erwarteter_praefix lauf_muster
+  [[ -f $inventar && ! -L $inventar ]] || return 1
+  IFS= read -r kopf < "$inventar" || [[ -n $kopf ]] || return 1
+  printf -v erwarteter_praefix '{"format":"urinet-sicherungsinventar-v2","mandant":"%s","laufId":"lauf-' "$mandant"
+  [[ $kopf == "$erwarteter_praefix"* ]] || return 1
+  kopf=${kopf#"$erwarteter_praefix"}
+  lauf_muster='^[a-zA-Z0-9._-]{1,128}"\}$'
+  [[ $kopf =~ $lauf_muster ]]
+}
+
 cleanup() {
   local status=$?
   trap - EXIT
@@ -234,12 +245,26 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 printf '%s\n' "$$" > "$sperre/pid" || fehler 3 "Lauf-Sperre konnte nicht protokolliert werden."
 
+raeume_abgebrochene_arbeitsverzeichnisse() {
+  local verwaist pid
+  for verwaist in "$sicherungswurzel"/.arbeit.????????; do
+    [[ -d $verwaist && ! -L $verwaist && -O $verwaist ]] || continue
+    [[ -f $verwaist/prozess.pid && ! -L $verwaist/prozess.pid && -O $verwaist/prozess.pid ]] || continue
+    IFS= read -r pid < "$verwaist/prozess.pid" || continue
+    [[ $pid =~ ^[1-9][0-9]*$ && $pid != "$$" ]] || continue
+    kill -0 "$pid" 2>/dev/null && continue
+    rm -rf -- "$verwaist" || fehler 3 "Verwaistes Arbeitsverzeichnis konnte nicht entfernt werden."
+  done
+}
+raeume_abgebrochene_arbeitsverzeichnisse
+
 if (( veraltete_sperre )); then
   # Der abgebrochene Lauf kann Keycloak angehalten und Klartext im Arbeitsverzeichnis hinterlassen haben.
   compose start "$ARCHIV_KEYCLOAK_SERVICE" >/dev/null \
     || fehler 3 "Keycloak konnte nach einem abgebrochenen Lauf nicht gestartet werden."
   for verwaist in "$sicherungswurzel"/.arbeit.????????; do
     [[ -d $verwaist && ! -L $verwaist && -O $verwaist ]] || continue
+    [[ ! -e $verwaist/prozess.pid && ! -L $verwaist/prozess.pid ]] || continue
     rm -rf -- "$verwaist" || fehler 3 "Verwaistes Arbeitsverzeichnis konnte nicht entfernt werden."
   done
   for verwaist in "$laeufe"/lauf-*; do
@@ -270,6 +295,8 @@ loesche_verwaiste_realm_export_volumes
 
 arbeitsverzeichnis=$(mktemp -d "$sicherungswurzel/.arbeit.XXXXXXXX") \
   || fehler 3 "Arbeitsverzeichnis kann nicht angelegt werden."
+printf '%s\n' "$$" > "$arbeitsverzeichnis/prozess.pid" \
+  || fehler 3 "Arbeitsverzeichnis konnte nicht protokolliert werden."
 plain="$arbeitsverzeichnis/klartext"
 verschluesselt="$arbeitsverzeichnis/verschluesselt"
 neuer_zustand="$arbeitsverzeichnis/zustand"
@@ -351,7 +378,8 @@ snapshot_pid=$!
   for mandant in "${mandanten[@]}"; do
     schema="m_${mandant//-/_}"
     printf "SELECT 'zaehler', '%s', (SELECT count(*) FROM \"%s\".wissensseite), " "$mandant" "$schema"
-    printf '(SELECT count(*) FROM "%s".wissensseite_version);\n' "$schema"
+    printf '(SELECT count(*) FROM "%s".wissensseite_version), ' "$schema"
+    printf '(SELECT count(*) FROM "%s".dokument);\n' "$schema"
   done
   printf '\\echo BEREIT\n'
 } >&3
@@ -368,8 +396,8 @@ done
 snapshot=$(awk -F '\t' '$1 == "snapshot" && NF == 2 { print $2 }' "$arbeitsverzeichnis/snapshot.ausgabe")
 [[ $snapshot =~ ^[0-9A-Fa-f-]+$ ]] || fehler 3 "Datenbank-Snapshot ist ungültig."
 {
-  printf 'urinet-wissenszaehler-v1\n'
-  awk -F '\t' '$1 == "zaehler" && NF == 4 { print $2 "\t" $3 "\t" $4 }' \
+  printf 'urinet-wissenszaehler-v2\n'
+  awk -F '\t' '$1 == "zaehler" && NF == 5 { print $2 "\t" $3 "\t" $4 "\t" $5 }' \
     "$arbeitsverzeichnis/snapshot.ausgabe"
 } > "$plain/wissenszaehler.tsv"
 [[ $(wc -l < "$plain/wissenszaehler.tsv") -eq $((${#mandanten[@]} + 1)) ]] \
@@ -385,7 +413,7 @@ while IFS=$'\t' read -r art schema; do
 done < "$arbeitsverzeichnis/snapshot.ausgabe"
 for mandant in "${mandanten[@]}"; do
   [[ $(awk -F '\t' -v code="$mandant" \
-    '$1 == code && $2 ~ /^(0|[1-9][0-9]*)$/ && $3 ~ /^(0|[1-9][0-9]*)$/ && NF == 3 { n++ } END { print n+0 }' \
+    '$1 == code && $2 ~ /^(0|[1-9][0-9]*)$/ && $3 ~ /^(0|[1-9][0-9]*)$/ && $4 ~ /^(0|[1-9][0-9]*)$/ && NF == 4 { n++ } END { print n+0 }' \
     "$plain/wissenszaehler.tsv") -eq 1 ]] || fehler 3 "Wissenszähler sind ungültig."
 done
 if ! compose exec -T "$ARCHIV_DB_SERVICE" pg_dump --no-password --format=custom --snapshot="$snapshot" \
@@ -486,7 +514,7 @@ fi
 for mandant in "${mandanten[@]}"; do
   inventar="$plain/inventar-$mandant.jsonl"
   bucket="$plain/bucket-$mandant.bin"
-  if ! api_kommando sicherung inventar --mandant "$mandant" > "$inventar" < /dev/null; then
+  if ! api_kommando sicherung inventar --mandant "$mandant" --lauf-id "$laufname" > "$inventar" < /dev/null; then
     fehler 3 "Bucket-Inventar konnte nicht erstellt werden."
   fi
 
@@ -500,7 +528,9 @@ for mandant in "${mandanten[@]}"; do
   inkrementell=0
   mandant_grund=$vollexport_grund
   if [[ -n $vorheriges_inventar ]] && (( ! vollexport )); then
-    if lese_kette "$zustandslaeufe/$vorheriger_lauf/kette-$mandant.tsv"; then
+    if ! inventar_hat_v2_provenienz "$vorheriges_inventar" "$mandant"; then
+      mandant_grund="Format-Wechsel (Vorinventar ohne V2-Provenienz)"
+    elif lese_kette "$zustandslaeufe/$vorheriger_lauf/kette-$mandant.tsv"; then
       inkrementell=1
     else
       mandant_grund="Kette der Bucket-Zuwächse fehlt oder ist ungültig"
@@ -509,12 +539,13 @@ for mandant in "${mandanten[@]}"; do
 
   if (( inkrementell )); then
     if ! cat -- "$vorheriges_inventar" \
-      | api_kommando sicherung zuwachs --mandant "$mandant" --inventar-vorher - > "$bucket"; then
+      | api_kommando sicherung zuwachs --mandant "$mandant" --lauf-id "$laufname" \
+        --inventar-vorher - > "$bucket"; then
       fehler 3 "Bucket-Zuwachs konnte nicht exportiert werden."
     fi
   else
     printf 'Hinweis: %s für Mandant %s; vollständiger Bucket-Export.\n' "$mandant_grund" "$mandant" >&2
-    if ! api_kommando sicherung zuwachs --mandant "$mandant" > "$bucket" < /dev/null; then
+    if ! api_kommando sicherung zuwachs --mandant "$mandant" --lauf-id "$laufname" > "$bucket" < /dev/null; then
       fehler 3 "Vollständiger Bucket-Export konnte nicht erstellt werden."
     fi
   fi

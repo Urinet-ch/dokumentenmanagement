@@ -132,6 +132,12 @@ public class RestoreProbeKommando {
             phase = "Artefaktliste prüfen";
             Set<String> erwarteteDateien = dateinamen(index);
             pruefeDateien(wurzel, indexPfad, erwarteteDateien, Set.of(WISSENSZAEHLER_DATEI), false);
+            phase = "Aktive Mandanten prüfen";
+            if (!index.keySet().containsAll(
+                    mandanten.aktive().stream().map(mandant -> mandant.code()).toList())) {
+                fehler.println("Restore-Probe fehlgeschlagen: Sicherungsindex enthält nicht alle aktiven Mandanten.");
+                return 3;
+            }
 
             List<Map.Entry<MandantCode, RestoreIndex.MandantArtefakte>> mandanten =
                     index.entrySet().stream()

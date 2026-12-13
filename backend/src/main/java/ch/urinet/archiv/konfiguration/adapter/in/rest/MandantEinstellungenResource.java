@@ -35,6 +35,7 @@ import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
@@ -97,12 +98,14 @@ public class MandantEinstellungenResource {
     private final SecurityIdentity identitaet;
     private final ObjectMapper json;
     private final Wissensfreischaltung freischaltung;
+    private final ProblemAbbildung problemAbbildung;
 
+    @Inject
     public MandantEinstellungenResource(EinstellungenVerwaltung verwaltung, EinstellungskatalogLesen katalog,
                                         KonfigurationVerwaltung konfiguration,
                                         MandantAufloesung aufloesung, Berechtigung rechte,
                                         SecurityIdentity identitaet, ObjectMapper json,
-                                        Wissensfreischaltung freischaltung) {
+                                        Wissensfreischaltung freischaltung, ProblemAbbildung problemAbbildung) {
         this.freischaltung = freischaltung;
         this.verwaltung = verwaltung;
         this.katalog = katalog;
@@ -111,6 +114,7 @@ public class MandantEinstellungenResource {
         this.rechte = rechte;
         this.identitaet = identitaet;
         this.json = json;
+        this.problemAbbildung = problemAbbildung;
     }
 
     @GET
@@ -207,7 +211,7 @@ public class MandantEinstellungenResource {
 
     @ServerExceptionMapper
     public Response fachFehler(FachFehler fehler) {
-        Response antwort = new ProblemAbbildung().fachFehler(fehler);
+        Response antwort = problemAbbildung.fachFehler(fehler);
         return switch (fehler.code()) {
             case VERSION_FEHLT, VERSION_KONFLIKT, BESTAETIGUNG_NOETIG, STEP_UP_NOETIG,
                     KONFIGURATION_UNGUELTIG, ZU_VIELE_ANFRAGEN ->

@@ -199,6 +199,36 @@ class RestoreProbeKommandoTest {
     }
 
     @Test
+    @Tag("req-4.7")
+    void aktiveMandantenMuessenImSicherungsindexEnthaltenSein(@TempDir Path temp) throws Exception {
+        int[] bucketZugriffe = {0};
+        SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+            @Override
+            void probeZieleBereinigen(List<MandantCode> mandanten) {
+                bucketZugriffe[0]++;
+            }
+
+            @Override
+            public void probeZieleLeer(List<MandantCode> mandanten) {
+                bucketZugriffe[0]++;
+            }
+        };
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Mandant weiterer = new Mandant(new MandantCode("anderer"), "Anderer", "anderer", "anderer", null, true);
+        RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, null, null,
+                mandanten(weiterer), new ObjectMapper(), manifestSchluessel(schluessel), zaehlvergleich(true),
+                artefakteAnlegen(temp, schluessel), Optional.of("P"), Optional.of("A"));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(bucketZugriffe[0]).isZero();
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .contains("Sicherungsindex enthält nicht alle aktiven Mandanten");
+    }
+
+    @Test
     void verweigertSammelbeginnMarkerAlsSymlink(@TempDir Path temp) throws Exception {
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         Path quelle = sammlungAnlegen(temp, schluessel);
@@ -814,10 +844,17 @@ class RestoreProbeKommandoTest {
     }
 
     private static MandantRegister mandanten() {
+        return mandanten(new Mandant[0]);
+    }
+
+    private static MandantRegister mandanten(Mandant... zusaetzlicheMandanten) {
         return (MandantRegister) Proxy.newProxyInstance(MandantRegister.class.getClassLoader(),
                 new Class<?>[]{MandantRegister.class}, (proxy, methode, args) -> {
                     if (methode.getName().equals("aktive")) {
-                        return List.of(new Mandant(new MandantCode("probe"), "Probe", "probe", "probe", null, true));
+                        List<Mandant> aktive = new ArrayList<>();
+                        aktive.add(new Mandant(new MandantCode("probe"), "Probe", "probe", "probe", null, true));
+                        aktive.addAll(List.of(zusaetzlicheMandanten));
+                        return List.copyOf(aktive);
                     }
                     throw new AssertionError("Unerwarteter Registerzugriff");
                 });

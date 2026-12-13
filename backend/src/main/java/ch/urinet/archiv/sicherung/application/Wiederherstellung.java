@@ -7,6 +7,9 @@ import ch.urinet.archiv.ablage.domain.Stufenregel;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.BucketExportLeser.Objekt;
 import ch.urinet.archiv.sicherung.application.BucketExportLeser.Pruefung;
+import ch.urinet.archiv.sicherung.application.BucketExportLeser.StromKopf;
+import ch.urinet.archiv.sicherung.application.SicherungBucketExport.InventarKopf;
+import ch.urinet.archiv.sicherung.application.SicherungBucketExport.InventarPaket;
 import ch.urinet.archiv.sicherung.application.SicherungBucketExport.InventarZeile;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel.Quittung;
 
@@ -50,11 +53,19 @@ public final class Wiederherstellung {
         this.originalSperren = java.util.Objects.requireNonNull(originalSperren, "originalSperren");
     }
 
-    public Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, Path strom, boolean kappen) {
+    Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, Path strom, boolean kappen) {
+        return wiederherstellen(mandant, paket(inventar), List.of(strom), kappen);
+    }
+
+    Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, List<Path> stroeme, boolean kappen) {
+        return wiederherstellen(mandant, paket(inventar), stroeme, kappen);
+    }
+
+    public Ergebnis wiederherstellen(MandantCode mandant, InventarPaket inventar, Path strom, boolean kappen) {
         return wiederherstellen(mandant, inventar, List.of(strom), kappen);
     }
 
-    public Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, List<Path> stroeme,
+    public Ergebnis wiederherstellen(MandantCode mandant, InventarPaket inventar, List<Path> stroeme,
                                      boolean kappen) {
         Zaehler leer = Zaehler.leer();
         if (stroeme.isEmpty() || kappen && !Stufenregel.PRAEFIX_STUFE_P.equals(ziel.praefix())) {
@@ -66,8 +77,9 @@ public final class Wiederherstellung {
         List<InventarZeile> sortiert;
         Map<Objektschluessel, InventarZeile> zeilen = new HashMap<>();
         try {
-            inventar.forEach(Wiederherstellung::pruefeZeile);
-            sortiert = inventar.stream().sorted(Comparator.comparing(InventarZeile::schluessel)
+            pruefeKopf(inventar.kopf(), mandant);
+            inventar.zeilen().forEach(zeile -> pruefeZeile(zeile, inventar.kopf()));
+            sortiert = inventar.zeilen().stream().sorted(Comparator.comparing(InventarZeile::schluessel)
                     .thenComparing(Wiederherstellung::lastModified)
                     .thenComparing(InventarZeile::versionId)).toList();
             for (InventarZeile zeile : sortiert) {
@@ -80,6 +92,7 @@ public final class Wiederherstellung {
         }
 
         Map<Objektschluessel, List<Frame>> index = new HashMap<>();
+        List<StromKopf> stromKoepfe = new ArrayList<>();
         try {
             for (Path strom : stroeme) {
                 try (var quelle = Files.newInputStream(strom)) {
@@ -93,9 +106,13 @@ public final class Wiederherstellung {
                                 .add(new Frame(strom, objekt.position(), objekt.groesse(), objekt.lastModified(),
                                         trailerHash));
                     }
+                    stromKoepfe.addAll(leser.koepfe());
                 }
             }
         } catch (IOException | SicherungExportFehler e) {
+            return new Ergebnis(3, leer);
+        }
+        if (!provenienzPasst(mandant, inventar.kopf(), stromKoepfe)) {
             return new Ergebnis(3, leer);
         }
 
@@ -216,8 +233,38 @@ public final class Wiederherstellung {
         return Instant.ofEpochMilli(Instant.parse(zeile.lastModified()).toEpochMilli());
     }
 
-    private static void pruefeZeile(InventarZeile zeile) {
+    private static InventarPaket paket(List<InventarZeile> zeilen) {
+        if (zeilen.isEmpty()) {
+            return new InventarPaket(new InventarKopf("", "", ""), zeilen);
+        }
+        InventarZeile erste = zeilen.getFirst();
+        return new InventarPaket(new InventarKopf(erste.format(), erste.mandant(), erste.laufId()), zeilen);
+    }
+
+    private static void pruefeKopf(InventarKopf kopf, MandantCode mandant) {
+        if (kopf == null || !SicherungBucketExport.INVENTAR_FORMAT.equals(kopf.format())
+                || !mandant.wert().equals(kopf.mandant()) || !SicherungBucketExport.gueltigeLaufId(kopf.laufId())) {
+            throw new IllegalArgumentException("Ungültiges Inventar");
+        }
+    }
+
+    private static boolean provenienzPasst(MandantCode mandant, InventarKopf inventar, List<StromKopf> stromKoepfe) {
+        if (stromKoepfe.isEmpty()) {
+            return false;
+        }
+        for (StromKopf kopf : stromKoepfe) {
+            if (!SicherungBucketExport.BUCKET_FORMAT_ID.equals(kopf.format())
+                    || !mandant.wert().equals(kopf.mandant())) {
+                return false;
+            }
+        }
+        StromKopf letzter = stromKoepfe.getLast();
+        return inventar.laufId().equals(letzter.laufId());
+    }
+
+    private static void pruefeZeile(InventarZeile zeile, InventarKopf kopf) {
         if (zeile == null || !SicherungBucketExport.INVENTAR_FORMAT.equals(zeile.format())
+                || !kopf.mandant().equals(zeile.mandant()) || !kopf.laufId().equals(zeile.laufId())
                 || zeile.schluessel() == null || PRAEFIXE.stream().noneMatch(zeile.schluessel()::startsWith)
                 || zeile.versionId() == null || zeile.versionId().isBlank()
                 || zeile.groesse() < 0 || zeile.groesse() > MAX_GROESSE
