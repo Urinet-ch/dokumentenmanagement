@@ -269,6 +269,8 @@ mark{background:var(--accent-soft);color:inherit;padding:0 2px;border-radius:3px
 .tool .spin{width:12px;height:12px;border:2px solid var(--line-strong);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
+.hilfe-gruppe+.hilfe-gruppe{margin-top:14px}
+.hilfe-gruppe h3{margin:0 0 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 9px;font-size:12px;cursor:pointer;text-decoration:none}
 .chip:hover{border-color:var(--line-strong)}
 .chip.wiki{border-style:dashed}
@@ -772,21 +774,33 @@ V.wissen=()=>{
 
 /* Seite /hilfe (Spec 07, Aufgabe 22.2): ganze Anleitung der Rolle mit Inhaltsverzeichnis und Sprungmarken. Erreichbar
    über #hilfe; den Knopf «Hilfe» in der Kopfzeile bringt Aufgabe 22.3. Alle Texte sind erfundene Beispiele. */
+const HILFE_GRUPPEN={
+ einstieg:'Einstieg und Konto',
+ erfassen:'Erfassen und Scannen',
+ pruefen:'Prüfen und Eingangskorb',
+ suchen:'Suchen und Chat',
+ dokumente:'Dokumente und Wissen',
+ importe:'Importe, Quellen und Vollständigkeit',
+ steuern:'Steuern',
+ verwaltung:'Verwaltung und Betrieb',
+ probleme:'Hilfe bei Problemen',
+};
 const HILFE=[
- {a:'erste-schritte',t:'Erste Schritte'},
- {a:'erfassen',t:'Erfassen',need:()=>darf('A1'),u:[{a:'erfassen-offline',t:'Ohne Netz erfassen'}]},
- {a:'eingangskorb',t:'Eingangskorb',need:()=>darf('A5')||darf('A5e')},
- {a:'suche',t:'Suche'},
- {a:'jahresexport',t:'Jahresexport',need:()=>darf('EXPORT')},
- {a:'probleme',t:'Wenn etwas nicht klappt'},
+ {a:'erste-schritte',t:'Erste Schritte',g:'einstieg'},
+ {a:'erfassen',t:'Erfassen',g:'erfassen',need:()=>darf('A1'),u:[{a:'erfassen-offline',t:'Ohne Netz erfassen',g:'erfassen'}]},
+ {a:'eingangskorb',t:'Eingangskorb',g:'pruefen',need:()=>darf('A5')||darf('A5e')},
+ {a:'suche',t:'Suche',g:'suchen'},
+ {a:'jahresexport',t:'Jahresexport',g:'steuern',need:()=>darf('EXPORT')},
+ {a:'probleme',t:'Wenn etwas nicht klappt',g:'probleme'},
 ];
 V.hilfe=()=>{
  const h=HILFE.filter(x=>!x.need||x.need());
- const link=x=>`<a href="#hilfe" data-sprung="${x.a}">${esc(x.t)}</a>`;
+ const link=x=>`<a class="chip" href="#hilfe" data-sprung="${x.a}">${esc(x.t)}</a>`;
+ const gruppen=[...new Set(h.map(x=>x.g))].map(g=>({g,t:HILFE_GRUPPEN[g],eintraege:h.filter(x=>x.g===g)}));
  return ph('UriNet Archiv','Hilfe','So bedienen Sie das Archiv, Bereich für Bereich.')+
  `<div class="hint info" style="max-width:70ch;margin:0 0 16px">${ic('book')}<span class="tx">Sie sind als ‹${esc(ROLLEN[S.rolle].label)}› angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.</span></div>
  <div class="grid g-hilfe">
-  <nav class="card hilfe-toc" aria-labelledby="hilfe-inhalt"><div class="card-h"><h2 id="hilfe-inhalt">Inhalt der Anleitung</h2></div><div class="card-b"><ol>${h.map(x=>`<li>${link(x)}${x.u?`<ol>${x.u.map(u=>`<li>${link(u)}</li>`).join('')}</ol>`:''}</li>`).join('')}</ol></div></nav>
+  <nav class="card hilfe-toc" aria-labelledby="hilfe-inhalt"><div class="card-h"><h2 id="hilfe-inhalt">Inhalt der Anleitung</h2></div><div class="card-b">${gruppen.map(g=>`<section class="hilfe-gruppe"><h3 class="muted">${g.t}</h3><div class="chips">${g.eintraege.map(x=>`${link(x)}${(x.u||[]).map(link).join('')}`).join('')}</div></section>`).join('')}</div></nav>
   <div style="display:grid;gap:16px;min-width:0">${h.map(x=>`<section class="card" aria-labelledby="h-${x.a}"><div class="card-h"><h2 id="h-${x.a}" tabindex="-1">${esc(x.t)}</h2></div><div class="card-b hilfe-text">
    <p><span class="pill">Beispiel</span> Erfundener Text zum Bereich «${esc(x.t)}»: wozu er dient und was Sie dort tun.</p>
    <ol><li>Wählen Sie im Menü «${esc(x.t)}».</li><li>Folgen Sie den Knöpfen der Seite.</li></ol>

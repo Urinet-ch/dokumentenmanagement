@@ -802,7 +802,8 @@ export const TEXTE = {
     fortschritt: 'Fortschritt des Uploads',
     fortschrittProzent: (prozent: number) => `${prozent} % übertragen`,
     fortschrittDatei: (prozent: number) => `Wird hochgeladen – Gesamtfortschritt: ${prozent} %`,
-    fortschrittUnterbrochen: 'Die Übertragung wurde unterbrochen. Bitte prüfen Sie den Eingangskorb, bevor Sie erneut hochladen.',
+    fortschrittUnterbrochen:
+      'Die Übertragung wurde unterbrochen. Bitte prüfen Sie den Eingangskorb, bevor Sie erneut hochladen.',
     fortschrittTitel: 'Upload-Fortschritt',
     fortschrittStatus: {
       NEU: 'Wartet',
@@ -817,10 +818,12 @@ export const TEXTE = {
       ABGELEHNT: 'Abgelehnt',
     } as Record<string, string>,
     fortschrittAbfrageFehler: 'Der Status kann nicht aktualisiert werden.',
-    fortschrittSpeicherFehler: 'Der Upload-Fortschritt konnte nicht für einen Neuladevorgang gespeichert werden.',
+    fortschrittSpeicherFehler:
+      'Der Upload-Fortschritt konnte nicht für einen Neuladevorgang gespeichert werden.',
     fortschrittErneutAbfragen: 'Status erneut abfragen',
     fortschrittSchliessen: 'Schliessen',
-    fortschrittEntfernen: (datei: string) => `Schliessen: «${datei}» aus dem Upload-Fortschritt entfernen`,
+    fortschrittEntfernen: (datei: string) =>
+      `Schliessen: «${datei}» aus dem Upload-Fortschritt entfernen`,
     ergebnisse: 'Ergebnis je Datei',
     angenommen: 'Angenommen, wird verarbeitet',
     bereitsVorhanden: 'bereits vorhanden',
@@ -1036,11 +1039,13 @@ export const TEXTE = {
       verkleinern: 'Verkleinern',
       dateiOeffnen: 'Datei in voller Auflösung öffnen',
       dateiFehler: 'Die Datei konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.',
-      originalFehler: 'Diese Originaldatei ist nicht verfügbar oder nicht sichtbar. Prüfen Sie gegebenenfalls die nächste Datei.',
+      originalFehler:
+        'Diese Originaldatei ist nicht verfügbar oder nicht sichtbar. Prüfen Sie gegebenenfalls die nächste Datei.',
       vorherigesOriginal: 'Vorherige Originaldatei',
       naechstesOriginal: 'Nächste Originaldatei',
       original: (nr: number) => `Originaldatei ${nr}`,
-      bildFehler: 'Das Seitenbild konnte nicht geladen werden. Öffnen Sie, wenn verfügbar, die Datei.',
+      bildFehler:
+        'Das Seitenbild konnte nicht geladen werden. Öffnen Sie, wenn verfügbar, die Datei.',
       bildbereich: 'Dokumentseite, zum Verschieben scrollen',
       bild: (titel: string, seite: number) => `Seite ${seite} von «${titel}»`,
       laden: 'Seite wird geladen …',
@@ -1168,14 +1173,19 @@ export const TEXTE = {
     partnerNeuPerson: 'Person',
     partnerNeuPflicht: 'Bitte einen Typ und einen Namen mit höchstens 200 Zeichen angeben.',
     partnerNeuPruefen: 'Ähnliche Kontakte prüfen',
-    partnerNeuAehnliche: 'Ähnliche Kontakte gefunden. Wählen Sie einen Kontakt oder legen Sie einen neuen an.',
+    partnerNeuAehnliche:
+      'Ähnliche Kontakte gefunden. Wählen Sie einen Kontakt oder legen Sie einen neuen an.',
     partnerNeuKeine: 'Keine ähnlichen Kontakte gefunden.',
     partnerNeuLaeuft: 'Bitte warten …',
     partnerNeuSpeichern: 'Partner speichern',
-    partnerNeuKonflikt: 'Der Partner konnte wegen eines Konflikts nicht angelegt werden. Prüfen Sie die Kontakte erneut.',
-    partnerNeuVerbindung: 'Die Verbindung wurde unterbrochen. Der Partner wurde möglicherweise bereits angelegt. Prüfen Sie die Verbindung und suchen Sie erneut.',
-    partnerNeuSpeicherFehler: 'Der Partner konnte nicht sicher gespeichert werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
-    partnerNeuAntwortFehler: 'Der Partner konnte nicht zugeordnet werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
+    partnerNeuKonflikt:
+      'Der Partner konnte wegen eines Konflikts nicht angelegt werden. Prüfen Sie die Kontakte erneut.',
+    partnerNeuVerbindung:
+      'Die Verbindung wurde unterbrochen. Der Partner wurde möglicherweise bereits angelegt. Prüfen Sie die Verbindung und suchen Sie erneut.',
+    partnerNeuSpeicherFehler:
+      'Der Partner konnte nicht sicher gespeichert werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
+    partnerNeuAntwortFehler:
+      'Der Partner konnte nicht zugeordnet werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
     partnerEntfernen: 'Partner entfernen',
     partnerGewaehlt: (name: string) => `Partner «${name}» gewählt`,
     artWaehlen: 'Bitte Art wählen',
@@ -2806,6 +2816,17 @@ export const TEXTE = {
     // Seite /hilfe (Spec 07, Aufgabe 22.2, Req 5.1, 6.3, 6.5)
     titel: 'Hilfe',
     untertitel: 'So bedienen Sie das Archiv, Bereich für Bereich.',
+    gruppen: {
+      einstieg: 'Einstieg und Konto',
+      erfassen: 'Erfassen und Scannen',
+      pruefen: 'Prüfen und Eingangskorb',
+      suchen: 'Suchen und Chat',
+      dokumente: 'Dokumente und Wissen',
+      importe: 'Importe, Quellen und Vollständigkeit',
+      steuern: 'Steuern',
+      verwaltung: 'Verwaltung und Betrieb',
+      probleme: 'Hilfe bei Problemen',
+    },
     ganzeAnleitung: 'Ganze Anleitung öffnen',
     schliessen: 'Schliessen',
     inhalt: 'Inhalt der Anleitung',
@@ -3065,7 +3086,8 @@ export const TEXTE = {
     } as Record<string, string>,
     meldungen: {
       TRENNBLATT_IM_EINZELPROFIL: 'Trennblatt im Einzelprofil',
-      SEITENINHALT_MIT_CODE: 'Die Seite mit Trennblatt-Code enthält weiteren Inhalt und wurde als Inhaltsseite übernommen.',
+      SEITENINHALT_MIT_CODE:
+        'Die Seite mit Trennblatt-Code enthält weiteren Inhalt und wurde als Inhaltsseite übernommen.',
       ART_INAKTIV: 'Die Art des Trennblatts ist nicht aktiv.',
       NUR_LEERSEITEN: 'Das Dokument enthält nur Leerseiten.',
       SEITE_KNAPP_LEER: 'Die Seite ist knapp leer.',
