@@ -45,6 +45,12 @@ Der lokale Test verwendet ausschliesslich synthetische Werte und zwei eigene Weg
 bash deploy/infomaniak/keycloak/test/verwaltung-einrichten-keycloak-test.sh
 ```
 
+Die Vorlage für die Übernahme der eingeschränkten Rollen-Scopes eines bestehenden Realms und der Rückweg stehen im
+[Übernahmeprotokoll](../../../docs/betrieb/keycloak-full-scope.md). Die Einrichtungsvorlage legt neue
+Verwaltungsclients mit eingeschränktem Scope an; bestehende Clients schaltet sie nicht selbständig um.
+Die beiden Vorlagen lassen sich ohne Keycloak mit `bash deploy/infomaniak/keycloak/test/verwaltung-einrichten-vorlage-test.sh`
+und `bash deploy/infomaniak/keycloak/test/full-scope-abschalten-vorlage-test.sh` prüfen.
+
 ## Google-IdP
 
 Der Realm-Export enthält den deaktivierten Provider `google`, beide Anmeldeflows und die Ereignistypen. `start.sh` kann
