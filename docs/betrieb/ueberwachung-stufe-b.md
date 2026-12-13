@@ -76,16 +76,21 @@ zehn Sekunden. Daneben zählt jeder tatsächliche Versandversuch. Bei Zeitübers
 fehlt der Anmeldestatus bis zum nächsten Ergebnis; die letzte Erfolgszeit bleibt erhalten. Die Prüfung belegt keine
 Zustellung. In der Restore-Probe und ohne Passwort findet keine Anmeldung statt.
 
-Für einen Alarm bei fehlendem oder zu altem Versand-Erfolg kann Prometheus den fehlenden Zeitstempel bei
-konfiguriertem Mailversand sowie einen Zeitstempel älter als 24 Stunden gemeinsam prüfen:
+Vorschlag für einen Alarm bei fehlendem oder zu altem Versand-Erfolg: Prometheus prüft den fehlenden Zeitstempel bei
+konfiguriertem Mailversand, einen Zeitstempel älter als 24 Stunden und eine fehlgeschlagene SMTP-Anmeldung gemeinsam.
+Die 24-Stunden-Schwelle ist ein Vorschlag; Fabian legt sie fest:
 
 ```promql
 (time() - mail_versand_letzter_erfolg_sekunden > 86400)
 or
 (mail_versand_konfiguriert == 1 unless mail_versand_letzter_erfolg_sekunden)
+or mail_versand_anmeldung_ok == 0
 ```
 
 Ein fehlender Erfolgszeitstempel ist damit kein Erfolg und löst den Alarm aus, sobald der Versand konfiguriert ist.
+Die Prometheus-Alarmregel braucht zusätzlich eine Wartezeit mit `for:` (zum Beispiel `for: 5m`), damit ein nur
+kurzzeitig fehlender oder fehlerhafter Status nach einem Neustart nicht sofort alarmiert. Die konkrete Wartezeit ist
+betrieblich festzulegen.
 
 **Sicherungsprüfung einschalten:** `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` bleibt ohne Einstellung `false`. Erst nach
 nachgewiesenem erstem Sicherungslauf und bei laufender täglicher Sicherung setzt Fabian die GitHub-Variable auf `true`
