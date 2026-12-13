@@ -8,6 +8,50 @@ Funktionalität: Jahreszuordnung nach Belegdatum
   Hintergrund:
     Angenommen die Archivierung ist bereit
 
+  @req-16.8 @infra-export-privat-jahreszuordnung
+  Szenario: Ein konfigurierter privater Mandant ordnet Bestätigung und Änderung nach dem Belegdatum zu
+    Angenommen der Betreiber die Mandanten «urinet» und «steuer-privat» anlegt
+    Und im Mandanten «steuer-privat» liegt das Dokument «PRIVAT-SPAET» im Status «EINGANGSKORB», erfasst von «inhaber-steuer-privat»
+    Und das Dokument «PRIVAT-SPAET» ging am "2027-01-05T00:30:00Z" ein
+    Und die Eingangsdateien von «PRIVAT-SPAET» liegen im Eingangsjahr 2027
+    Wenn «inhaber-steuer-privat» das Dokument «PRIVAT-SPAET» so bestätigt:
+      | art            | STEUERTEST |
+      | titel          | Probe privat 29-11 |
+      | datum          | 2026-03-10 |
+      | geschaeftsjahr | 2027       |
+    Dann meldet das Archiv Status 202
+    Und hat das Dokument «PRIVAT-SPAET» diese Werte:
+      | datum          | 2026-03-10 |
+      | geschaeftsjahr | 2026       |
+    Wenn der Worker die Archivierung ausführt
+    Und «inhaber-steuer-privat» das Dokument «PRIVAT-SPAET» so ändert:
+      | geschaeftsjahr | 2027                 |
+      | grund          | Geschäftsjahr prüfen |
+    Dann meldet das Archiv Status 200
+    Und hat das Dokument «PRIVAT-SPAET» diese Werte:
+      | datum          | 2026-03-10 |
+      | geschaeftsjahr | 2026       |
+    Und der Vollständigkeitsbericht von «inhaber-steuer-privat» für 2026 berücksichtigt den Märzbeleg
+    Und im Mandanten «steuer-privat» gibt es keinen offenen Export
+    Wenn «inhaber-steuer-privat» den Jahresexport 2026 anfordert
+    Dann antwortet das Archiv auf die Anforderung mit 202 und Status «OFFEN»
+    Und der Worker die Aufträge abarbeitet
+    Dann enthält der Jahresexport von «steuer-privat» den bestätigten Beleg «Probe privat 29-11»
+
+  @req-16.8
+  Szenario: Der Generator eines konfigurierten privaten Mandanten verwendet das Belegdatum
+    Angenommen der Betreiber die Mandanten «urinet» und «steuer-privat» anlegt
+    Und der Generator ist bereit
+    Und der Generator von «steuer-privat» hat ein API-Token
+    Wenn der Generator die PDF «GEN_PRIVAT» mit diesen Metadaten sendet:
+      """
+      { "art": "STEUERTEST", "titel": "Probe", "datum": "2026-12-17", "geschaeftsjahr": 2027 }
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «GEN_PRIVAT»
+    Und hat das Generator-Dokument «GEN_PRIVAT» diese Werte:
+      | datum          | 2026-12-17 |
+      | geschaeftsjahr | 2026       |
+
   @req-16.8
   Szenario: Ein Beleg mit Datum 2026 wird auch bei Eingang 2027 dem Geschäftsjahr 2026 zugeordnet
     Angenommen im Mandanten «urinet» liegt das Dokument «SPÄT» im Status «EINGANGSKORB», erfasst von «mitarbeiter-urinet»

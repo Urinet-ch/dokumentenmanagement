@@ -89,13 +89,15 @@ public class DokumentAendern {
     private final RegelPruefung regelPruefung;
     private final DokumentEreignisse ereignisse;
     private final StapelSperreNachfuehren stapelSperre;
+    private final GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie;
 
     public DokumentAendern(DokumentRepository repository, DokumentAenderungPort port, DokumentStatusPort status,
                            SperrKonfliktProtokollPort konfliktProtokoll, AblagePort ablage,
                            DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
                            MandantEinstellungen einstellungen, AuftragService auftraege,
                            KlassifikationVerwaltung klassifikationen, RegelPruefung regelPruefung,
-                           DokumentEreignisse ereignisse, StapelSperreNachfuehren stapelSperre) {
+                           DokumentEreignisse ereignisse, StapelSperreNachfuehren stapelSperre,
+                           GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie) {
         this.repository = repository;
         this.port = port;
         this.status = status;
@@ -110,6 +112,7 @@ public class DokumentAendern {
         this.regelPruefung = regelPruefung;
         this.ereignisse = ereignisse;
         this.stapelSperre = stapelSperre;
+        this.geschaeftsjahrRichtlinie = geschaeftsjahrRichtlinie;
     }
 
     /**
@@ -196,7 +199,7 @@ public class DokumentAendern {
     }
 
     private Metadaten geschaeftsjahrNachDatum(Metadaten metadaten, MandantCode mandant) {
-        if (!mandant.geschaeftsjahrFolgtBelegdatum()) {
+        if (!geschaeftsjahrRichtlinie.folgtBelegdatum(mandant)) {
             return metadaten;
         }
         MonthDay gjEnde = einstellungen.lesen(mandant).geschaeftsjahresende().monatTag();
