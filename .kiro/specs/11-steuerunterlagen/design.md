@@ -313,6 +313,10 @@ gesperrt; Freigabe und Sichtprüfung sind vor Abschluss von 34.3 anzuschliessen.
 vor dem Lesen bzw. Schreiben geprüft, soweit die benötigten Angaben verfügbar sind; eine
 Überschreitung beendet den Auftrag kontrolliert. Die Mappe ist 24 Stunden abrufbar. Die
 Benachrichtigung enthält nur Export-ID und Statuslink.
+Die Grenzen sind über `archiv.steuer.mappe.max-dokumente`, `max-seiten`, `max-eingabedatei`,
+`max-eingaben` und `max-ausgabe` konfigurierbar; die Startwerte stehen in
+`backend/src/main/resources/application.properties`. Dateigrössen verwenden `MemorySize`-Werte
+(`100M` bzw. `500M`, in MiB).
 
 Die Steuerübersicht bietet Inhabern mit A32 und A34 Anforderung, Status und Download. Der Mail-Link
 `/steuer?mappe=<id>` öffnet die Ansicht nach der Anmeldung. Ein jahrunabhängiger Statusabruf ermittelt

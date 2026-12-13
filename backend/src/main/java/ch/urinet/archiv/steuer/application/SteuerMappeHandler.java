@@ -41,12 +41,14 @@ public class SteuerMappeHandler implements AuftragHandler {
     private final SteuerMappePdf pdf;
     private final AblagePort ablage;
     private final SteuerMappeBenachrichtigung benachrichtigung;
+    private final SteuerMappeGrenzen grenzen;
     private final Path zwischenablage;
     private final boolean stufeP;
 
     @Inject
     public SteuerMappeHandler(SteuerMappeSpeichern speichern, SteuerMappeQuelle quelle, SteuerMappePdf pdf,
                               AblagePort ablage, SteuerMappeBenachrichtigung benachrichtigung,
+                              SteuerMappeGrenzen grenzen,
                               @ConfigProperty(name = "archiv.ablage.zwischenablage") Path zwischenablage,
                               @ConfigProperty(name = "archiv.stufe") Optional<String> stufe) {
         this.speichern = speichern;
@@ -54,6 +56,7 @@ public class SteuerMappeHandler implements AuftragHandler {
         this.pdf = pdf;
         this.ablage = ablage;
         this.benachrichtigung = benachrichtigung;
+        this.grenzen = grenzen;
         this.zwischenablage = zwischenablage;
         this.stufeP = stufe.filter("P"::equalsIgnoreCase).isPresent();
     }
@@ -74,7 +77,7 @@ public class SteuerMappeHandler implements AuftragHandler {
         try {
             erzeugen(auftrag, mappe);
         } catch (Ueberschritten e) {
-            speichern.abbrechen(auftrag, id, e.grund().meldung());
+            speichern.abbrechen(auftrag, id, e.getMessage());
             LOG.warnf("Steuer-Mappe %s kontrolliert abgebrochen (%s)", id, e.grund());
             return;
         }
@@ -88,16 +91,16 @@ public class SteuerMappeHandler implements AuftragHandler {
                                 Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(SteuerMappeInhalt.Beleg::dokumentId))
                 .forEach(b -> belege.putIfAbsent(b.dokumentId(), b));
-        SteuerMappeGrenzen.dokumente(belege.size());
+        grenzen.dokumente(belege.size());
         long seiten = belege.values().stream().mapToLong(SteuerMappeInhalt.Beleg::seiten).sum();
-        SteuerMappeGrenzen.seiten(seiten);
+        grenzen.seiten(seiten);
 
         long eingaben = 0;
         for (SteuerMappeInhalt.Beleg beleg : belege.values()) {
             long groesse = ablage.dateigroesse(auftrag.mandant(), beleg.schluessel(), beleg.versionId());
-            SteuerMappeGrenzen.eingabedatei(groesse);
+            grenzen.eingabedatei(groesse);
             eingaben = Math.addExact(eingaben, groesse);
-            SteuerMappeGrenzen.eingaben(eingaben);
+            grenzen.eingaben(eingaben);
         }
 
         Files.createDirectories(zwischenablage);
@@ -126,13 +129,11 @@ public class SteuerMappeHandler implements AuftragHandler {
             Path ausgabe = arbeitsverzeichnis.resolve("mappe.pdf");
             SteuerMappePdf.Ergebnis ergebnis;
             try (OutputStream datei = Files.newOutputStream(ausgabe);
-                 OutputStream begrenzt = new AusgabeBegrenzer(datei, SteuerMappeGrenzen.MAX_AUSGABE)) {
-                ergebnis = pdf.erstellen(mappe.steuerjahr(), inhalt, dateien, begrenzt, arbeitsverzeichnis);
+                 OutputStream begrenzt = new AusgabeBegrenzer(datei, grenzen.maxAusgabe())) {
+                ergebnis = pdf.erstellen(mappe.steuerjahr(), inhalt, dateien, begrenzt, arbeitsverzeichnis, grenzen);
             }
-            SteuerMappeGrenzen.seiten(ergebnis.seiten());
-            if (Files.size(ausgabe) > SteuerMappeGrenzen.MAX_AUSGABE) {
-                throw new Ueberschritten(SteuerMappeGrenzen.Grund.AUSGABE);
-            }
+            grenzen.seiten(ergebnis.seiten());
+            grenzen.ausgabe(Files.size(ausgabe));
             AbgelegteDatei datei = ablage.steuerMappeAblegen(auftrag.mandant(), mappe.id(), ausgabe);
             List<SteuerMappeRepository.Quelle> quellen = inhalt.belege().stream()
                     .flatMap(b -> b.markierungen().stream()
@@ -188,7 +189,7 @@ public class SteuerMappeHandler implements AuftragHandler {
 
         private void pruefen(int laenge) {
             if (laenge < 0 || geschrieben > maximum - laenge) {
-                throw new Ueberschritten(SteuerMappeGrenzen.Grund.AUSGABE);
+                throw new Ueberschritten(SteuerMappeGrenzen.Grund.AUSGABE, maximum);
             }
             geschrieben += laenge;
         }
