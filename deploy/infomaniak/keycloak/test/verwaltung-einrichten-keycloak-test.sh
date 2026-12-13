@@ -74,7 +74,7 @@ management_id=$("$temp/kcadm" get clients -r urinet-archiv -q clientId=realm-man
 "$temp/kcadm" get "clients/$client_id/scope-mappings/clients/$management_id" -r urinet-archiv |
   jq -e '[.[].name] | sort == ["manage-users", "query-users", "view-users"]' >/dev/null
 "$temp/kcadm" get "clients/$client_id/default-client-scopes" -r urinet-archiv |
-  jq -e 'any(.name == "kc-admin-api")' >/dev/null
+  jq -e 'any(.name == "kc-admin-api") and any(.name == "roles")' >/dev/null
 uid=$("$temp/kcadm" get "clients/$client_id/service-account-user" -r urinet-archiv | jq -er '.id')
 "$temp/kcadm" get "users/$uid/role-mappings" -r urinet-archiv > "$temp/rollen.json"
 jq -e '[.clientMappings["realm-management"].mappings[].name] | sort ==

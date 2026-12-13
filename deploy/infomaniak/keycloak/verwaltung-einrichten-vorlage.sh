@@ -63,8 +63,11 @@ client_id=$(jq -er '[.[] | select(.clientId == "archiv-verwaltung") | .id] | if 
 kc update "clients/$client_id" -r "$realm" -f "$arbeitsverzeichnis/client.json" >/dev/null
 
 kc get client-scopes -r "$realm" > "$arbeitsverzeichnis/scopes.json"
-scope_id=$(jq -er '[.[] | select(.name == "kc-admin-api") | .id] | if length == 1 then .[0] else error("Scope kc-admin-api fehlt") end' "$arbeitsverzeichnis/scopes.json")
-kc update "clients/$client_id/default-client-scopes/$scope_id" -r "$realm" >/dev/null
+for scope in kc-admin-api roles; do
+  scope_id=$(jq -er --arg scope "$scope" '[.[] | select(.name == $scope) | .id] |
+    if length == 1 then .[0] else error("Client-Scope fehlt oder ist mehrdeutig") end' "$arbeitsverzeichnis/scopes.json")
+  kc update "clients/$client_id/default-client-scopes/$scope_id" -r "$realm" >/dev/null
+done
 
 kc get clients -r "$realm" -q clientId=realm-management > "$arbeitsverzeichnis/management.json"
 management_id=$(jq -er '[.[] | select(.clientId == "realm-management") | .id] |
