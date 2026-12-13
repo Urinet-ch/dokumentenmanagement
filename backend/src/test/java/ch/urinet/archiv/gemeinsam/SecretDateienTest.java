@@ -1,8 +1,10 @@
 package ch.urinet.archiv.gemeinsam;
 
+import ch.urinet.archiv.verarbeitung.adapter.in.kennzahlen.MicrometerMailVersandKennzahl;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTest
 @TestProfile(SecretDateienTest.ProdMitSecretDateien.class)
 public class SecretDateienTest {
+
+    @Inject
+    MicrometerMailVersandKennzahl mailVersandKennzahl;
 
     public static class ProdMitSecretDateien implements QuarkusTestProfile {
         @Override
@@ -107,6 +112,17 @@ public class SecretDateienTest {
 
     @Test
     void kennzahlenBleibenFuerInternesMonitoringVerfuegbar() {
-        given().when().get("/q/metrics").then().statusCode(200);
+        String kennzahlen = given().when().get("/q/metrics").then()
+                .statusCode(200)
+                .extract().asString();
+        assertThat(kennzahlen).contains("mail_versand_konfiguriert 0.0")
+                .doesNotContain("archiv_smtp_passwort", "quarkus.mailer.password");
+        mailVersandKennzahl.setzen(true);
+
+        String konfiguriert = given().when().get("/q/metrics").then()
+                .statusCode(200)
+                .extract().asString();
+        assertThat(konfiguriert).contains("mail_versand_konfiguriert 1.0")
+                .doesNotContain("archiv_smtp_passwort", "quarkus.mailer.password");
     }
 }
