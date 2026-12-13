@@ -75,7 +75,7 @@ class DokumentTexteTest {
                 "fristen", java.util.List.of(Map.of("dokument", Map.of("titel", text), "beschreibung", text,
                         "vertrag", Map.of("kuendigungsfrist", text))),
                 "posten", java.util.List.of(Map.of("partner", text, "belegnummer", text)),
-                "zeilen", java.util.List.of(Map.of("gruppe", text)),
+                "zeilen", java.util.List.of(Map.of("gruppe", text, "hoechste", text)),
                 "ansicht", Map.of("titel", text, "partner", text, "belegnummer", text,
                         "vertrag", Map.of("kuendigungsfrist", text))));
         JsonNode ergebnis = JSON.readTree(DokumentTexte.kennzeichnen(JSON, antwort));
@@ -90,6 +90,7 @@ class DokumentTexteTest {
         assertTextSicher(ergebnis.path("posten").get(0).path("partner").asText(), 200);
         assertTextSicher(ergebnis.path("posten").get(0).path("belegnummer").asText(), 200);
         assertTextSicher(ergebnis.path("zeilen").get(0).path("gruppe").asText(), 200);
+        assertTextSicher(ergebnis.path("zeilen").get(0).path("hoechste").asText(), 200);
         assertTextSicher(ergebnis.path("ansicht").path("titel").asText(), 500);
         assertTextSicher(ergebnis.path("ansicht").path("partner").asText(), 200);
         assertTextSicher(ergebnis.path("ansicht").path("belegnummer").asText(), 200);

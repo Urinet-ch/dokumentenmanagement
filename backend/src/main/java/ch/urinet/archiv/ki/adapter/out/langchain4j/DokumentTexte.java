@@ -29,6 +29,7 @@ final class DokumentTexte {
             "partner", Bestaetigung.PARTNER_MAX,
             "partnerName", Bestaetigung.PARTNER_MAX,
             "belegnummer", Bestaetigung.PARTNER_MAX,
+            "hoechste", Bestaetigung.PARTNER_MAX,
             "gruppe", Bestaetigung.PARTNER_MAX,
             "beschreibung", Bestaetigung.TITEL_MAX,
             "kuendigungsfrist", Bestaetigung.TITEL_MAX);
