@@ -35,6 +35,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -72,6 +73,10 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     private static final Set<String> ARCHIV_ROLLEN = Set.of(
             "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle");
     private static final Pattern ID = Pattern.compile("(?!\\.+$)[A-Za-z0-9._~-]+");
+
+    private enum Fehlerkategorie {
+        REDIRECT_URI_UNGUELTIG, CLIENT_UNBEKANNT, EMAIL_FEHLT, MAILVERSAND_FEHLGESCHLAGEN, SONSTIGE
+    }
 
     private final ObjectMapper json;
     private final Optional<URI> basis;
@@ -816,11 +821,17 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
                 if (status == 401 || status == 403) {
                     fehlgeschlagen();
                     dienstkontoAlarmVormerken(status);
-                } else if (status == 409) {
+                }
+                if (status >= 400 && status < 500) {
+                    LOG.errorf("Keycloak-Dienstkonto abgelehnt: Fehler-ID %s, Ursache %s, HTTP-Status %d, Kategorie %s.",
+                            UUID.randomUUID(), "KeycloakAntwort", status, fehlerkategorie(response.body()));
+                } else {
+                    LOG.errorf("Keycloak-Dienstkonto abgelehnt: Fehler-ID %s, Ursache %s, HTTP-Status %d.",
+                            UUID.randomUUID(), "KeycloakAntwort", status);
+                }
+                if (status == 409) {
                     throw new KonfliktException();
                 }
-                LOG.errorf("Keycloak-Dienstkonto abgelehnt: Fehler-ID %s, Ursache %s, HTTP-Status %d.",
-                        java.util.UUID.randomUUID(), "KeycloakAntwort", status);
                 throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
             }
         } catch (IOException | InterruptedException e) {
@@ -903,8 +914,14 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
                     if (antwort.statusCode() == 401 || antwort.statusCode() == 403) {
                         dienstkontoAlarmVormerken(antwort.statusCode());
                     }
-                    LOG.errorf("Keycloak-Dienstkonto konnte kein Token beziehen: Fehler-ID %s, Ursache %s, HTTP-Status %d.",
-                            java.util.UUID.randomUUID(), "KeycloakAntwort", antwort.statusCode());
+                    if (antwort.statusCode() >= 400 && antwort.statusCode() < 500) {
+                        LOG.errorf("Keycloak-Dienstkonto konnte kein Token beziehen: Fehler-ID %s, Ursache %s, "
+                                        + "HTTP-Status %d, Kategorie %s.",
+                                UUID.randomUUID(), "KeycloakAntwort", antwort.statusCode(), fehlerkategorie(antwort.body()));
+                    } else {
+                        LOG.errorf("Keycloak-Dienstkonto konnte kein Token beziehen: Fehler-ID %s, Ursache %s, HTTP-Status %d.",
+                                UUID.randomUUID(), "KeycloakAntwort", antwort.statusCode());
+                    }
                     throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
                 }
                 JsonNode inhalt = parse(antwort.body());
@@ -934,6 +951,39 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
 
     private JsonNode json(Antwort antwort) {
         return antwort.status() == 404 ? null : parse(antwort.inhalt());
+    }
+
+    private Fehlerkategorie fehlerkategorie(byte[] inhalt) {
+        final JsonNode antwort;
+        try {
+            antwort = json.readTree(inhalt);
+        } catch (IOException e) {
+            return Fehlerkategorie.SONSTIGE;
+        }
+        if (antwort == null || !antwort.isObject()) {
+            return Fehlerkategorie.SONSTIGE;
+        }
+        for (String feld : List.of("errorMessage", "error_description", "error")) {
+            JsonNode wert = antwort.get(feld);
+            if (wert == null || !wert.isTextual()) {
+                continue;
+            }
+            String text = wert.textValue().toLowerCase(Locale.ROOT);
+            if (text.contains("invalid redirect uri") || text.contains("invalid redirect_uri")
+                    || text.contains("invalid parameter") && text.contains("redirect_uri")) {
+                return Fehlerkategorie.REDIRECT_URI_UNGUELTIG;
+            }
+            if (text.contains("client not found")) {
+                return Fehlerkategorie.CLIENT_UNBEKANNT;
+            }
+            if (text.contains("user email missing")) {
+                return Fehlerkategorie.EMAIL_FEHLT;
+            }
+            if (text.contains("failed to send execute actions email")) {
+                return Fehlerkategorie.MAILVERSAND_FEHLGESCHLAGEN;
+            }
+        }
+        return Fehlerkategorie.SONSTIGE;
     }
 
     private JsonNode parse(byte[] inhalt) {

@@ -134,14 +134,51 @@ class KeycloakAdminAdapterTest {
     @Test
     void abgelehntesDienstkontoWirdAls502Abgebildet() {
         server.stubFor(post(urlPathEqualTo(TOKEN)).willReturn(aResponse().withStatus(401)
-                .withBody("{\"error\":\"synthetic private detail\"}")));
+                .withBody("{\"error_description\":\"Client not found: synthetic private detail\"}")));
 
         assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).verbindungPruefen())
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER));
-        assertThat(log.volltext()).doesNotContain("synthetic private detail");
+        assertThat(log.volltext()).contains("Kategorie CLIENT_UNBEKANNT")
+                .doesNotContain("Client not found", "synthetic private detail");
         assertThat(dienstkontoAlarme).containsExactly(401);
         server.verify(1, postRequestedFor(urlPathEqualTo(TOKEN)));
+    }
+
+    @Test
+    void einladungsfehlerLoggenNurEineFesteKategorie() {
+        tokenAntwort();
+        benutzerStub("neu-1", "urinet");
+        KeycloakAdminAdapter adapter = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1));
+        String[][] faelle = {
+                {"{\"errorMessage\":\"Invalid redirect uri: private@example.invalid\"}", "REDIRECT_URI_UNGUELTIG"},
+                {"{\"error\":\"invalid_request\",\"error_description\":\"Invalid parameter: redirect_uri\"}",
+                        "REDIRECT_URI_UNGUELTIG"},
+                {"{\"error\":\"Client not found: private-client\"}", "CLIENT_UNBEKANNT"},
+                {"{\"errorMessage\":\"User email missing: private@example.invalid\"}", "EMAIL_FEHLT"},
+                {"{\"errorMessage\":\"Failed to send execute actions email: private SMTP detail\"}",
+                        "MAILVERSAND_FEHLGESCHLAGEN"},
+                {"{\"errorMessage\":\"unknown private detail\"}", "SONSTIGE"},
+                {"kein JSON mit private detail", "SONSTIGE"},
+                {"{\"errorMessage\":{\"text\":\"Invalid redirect uri\"}}", "SONSTIGE"}
+        };
+        for (String[] fall : faelle) {
+            server.stubFor(put(urlPathEqualTo(USERS + "/neu-1/execute-actions-email"))
+                    .willReturn(aResponse().withStatus(400).withBody(fall[0])));
+            int vorher = log.eintraege().size();
+            assertThatThrownBy(() -> adapter.einladen("urinet", "neu-1",
+                    Set.of(ErforderlicheAktion.VERIFY_EMAIL), Duration.ofHours(1)))
+                    .isInstanceOfSatisfying(FachFehler.class, fehler -> {
+                        assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER);
+                        assertThat(fehler.getMessage()).isEqualTo("IDENTITAETSDIENST_FEHLER");
+                    });
+            assertThat(log.eintraege().subList(vorher, log.eintraege().size()))
+                    .anySatisfy(eintrag -> assertThat(log.nachricht(eintrag)).contains("Kategorie " + fall[1]));
+        }
+        assertThat(log.volltext()).doesNotContain(
+                "Invalid redirect uri", "Invalid parameter", "redirect_uri", "Client not found",
+                "User email missing", "Failed to send execute actions email", "private@example.invalid",
+                "private-client", "private SMTP detail", "unknown private detail", "kein JSON mit private detail");
     }
 
     @Test
