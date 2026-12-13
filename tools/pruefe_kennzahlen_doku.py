@@ -13,7 +13,7 @@ DOKUMENTE = (
     "docs/betrieb/ueberwachung-stufe-b.md",
     "docs/betrieb/hypercare-erste-woche.md",
 )
-NAME = re.compile(r"(?:archiv_[a-z0-9_]+|mail_versand_konfiguriert)(?:\*)?")
+NAME = re.compile(r"(?:archiv_[a-z0-9_]+|mail_versand_[a-z0-9_]+)(?:\*)?")
 LITERAL = re.compile(r'"([^"\\]*)"')
 # Gauges haben im Quellcode keine baseUnit; ihre fachliche Einheit wird hier bewusst geprüft nachgeführt.
 GAUGE_EINHEITEN = {
@@ -25,6 +25,8 @@ GAUGE_EINHEITEN = {
     "archiv.ki.feld.korrekturquote": "Verhältnis",
     "archiv.oeffentliche.fragen.ohne.beleg": "Anzahl",
     "mail_versand_konfiguriert": "Binärwert",
+    "mail_versand_anmeldung_ok": "Binärwert",
+    "mail_versand_letzter_erfolg_sekunden": "Sekunden",
 }
 
 
@@ -107,7 +109,7 @@ def _namen(text, pos, ausdruck, konstanten):
 
 
 def _registrieren(ergebnis, name, art, labels, einheit=None):
-    if not name.startswith("archiv.") and name != "mail_versand_konfiguriert":
+    if not name.startswith(("archiv.", "mail_versand_")):
         return
     basis = name.replace(".", "_")
     if einheit is not None:

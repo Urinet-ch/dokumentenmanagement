@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.mail;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.gemeinsam.adapter.out.mail.Ueberwacht;
 import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
@@ -28,7 +29,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
     private final Mailer mailer;
     private final Config config;
 
-    public MailInhaberBenachrichtigung(Mailer mailer, Config config) {
+    public MailInhaberBenachrichtigung(@Ueberwacht Mailer mailer, Config config) {
         this.mailer = mailer;
         this.config = config;
     }

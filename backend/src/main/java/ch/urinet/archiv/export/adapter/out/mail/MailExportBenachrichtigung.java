@@ -3,6 +3,7 @@ package ch.urinet.archiv.export.adapter.out.mail;
 import ch.urinet.archiv.export.application.ExportBenachrichtigung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.quarkus.mailer.Mail;
+import ch.urinet.archiv.gemeinsam.adapter.out.mail.Ueberwacht;
 import io.quarkus.mailer.Mailer;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.Config;
@@ -29,7 +30,7 @@ public class MailExportBenachrichtigung implements ExportBenachrichtigung {
     private final Config config;
     private final String adresse;
 
-    public MailExportBenachrichtigung(Mailer mailer, Config config,
+    public MailExportBenachrichtigung(@Ueberwacht Mailer mailer, Config config,
                                       @ConfigProperty(name = "archiv.adresse") String adresse) {
         this.mailer = mailer;
         this.config = config;
