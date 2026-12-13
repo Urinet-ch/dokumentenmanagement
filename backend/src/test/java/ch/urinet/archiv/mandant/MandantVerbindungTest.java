@@ -9,6 +9,8 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,16 +27,44 @@ class MandantVerbindungTest {
 
     @Test
     void ausgelieheneVerbindungStehtAufPublic() throws SQLException {
-        int prozess;
-        try (Connection verbindung = datenbank.getConnection()) {
-            verbindung.setSchema("information_schema");
-            assertThat(wert(verbindung, "select current_schema()")).isEqualTo("information_schema");
-            prozess = Integer.parseInt(wert(verbindung, "select pg_backend_pid()::text"));
+        // Mehrere Verbindungen gleichzeitig halten: Welche physische Verbindung der Pool danach ausleiht, ist
+        // nicht garantiert; geprüft wird, dass jede ausgeliehene Verbindung auf public steht.
+        for (int runde = 0; runde < 5; runde++) {
+            List<Connection> gehalten = new ArrayList<>();
+            try {
+                for (int i = 0; i < 3; i++) {
+                    Connection verbindung = datenbank.getConnection();
+                    gehalten.add(verbindung);
+                    verbindung.setSchema("information_schema");
+                    assertThat(wert(verbindung, "select current_schema()")).isEqualTo("information_schema");
+                }
+            } finally {
+                schliesse(gehalten);
+            }
+            try {
+                for (int i = 0; i < 3; i++) {
+                    Connection verbindung = datenbank.getConnection();
+                    gehalten.add(verbindung);
+                    assertThat(wert(verbindung, "select current_schema()")).isEqualTo("public");
+                }
+            } finally {
+                schliesse(gehalten);
+            }
         }
-        try (Connection verbindung = datenbank.getConnection()) {
-            assertThat(Integer.parseInt(wert(verbindung, "select pg_backend_pid()::text")))
-                    .as("dieselbe Pool-Verbindung").isEqualTo(prozess);
-            assertThat(wert(verbindung, "select current_schema()")).isEqualTo("public");
+    }
+
+    private static void schliesse(List<Connection> verbindungen) throws SQLException {
+        SQLException fehler = null;
+        for (Connection verbindung : verbindungen) {
+            try {
+                verbindung.close();
+            } catch (SQLException e) {
+                fehler = e;
+            }
+        }
+        verbindungen.clear();
+        if (fehler != null) {
+            throw fehler;
         }
     }
 
