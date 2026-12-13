@@ -39,6 +39,7 @@ class DeployBenachrichtigungTest {
     private static final Path SCHREIBE_ENV = GemeinsamSchritte.REPO.resolve(".github/scripts/schreibe-env.sh");
     private static final String VARIABLE = "ARCHIV_ALARM_EMPFAENGER_URINET";
     private static final String EMPFAENGER = "archiv.benachrichtigung.empfaenger.urinet";
+    private static final String SICHERUNG = "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV";
     /** Interpolation von Compose, soweit compose.yml sie nutzt: {@code ${NAME:-vorgabe}}. */
     private static final Pattern INTERPOLATION = Pattern.compile("\\$\\{([A-Z0-9_]+):-([^}]*)}");
 
@@ -54,6 +55,16 @@ class DeployBenachrichtigungTest {
         SmallRyeConfig config = DeployStufeTest.prodConfig(umgebung(Map.of()));
 
         assertThat(config.getOptionalValue(EMPFAENGER, String.class)).isEmpty();
+    }
+
+    @Test
+    void sicherungspruefungWirdDurchComposeGesteuert() throws IOException {
+        assertThat(DeployStufeTest.prodConfig(umgebung(Map.of()))
+                .getValue("archiv.ueberwachung.sicherung-aktiv", Boolean.class)).isFalse();
+        assertThat(DeployStufeTest.prodConfig(umgebung(Map.of(SICHERUNG, "true")))
+                .getValue("archiv.ueberwachung.sicherung-aktiv", Boolean.class)).isTrue();
+        assertThat(DeployStufeTest.prodConfig(umgebung(Map.of(SICHERUNG, "false")))
+                .getValue("archiv.ueberwachung.sicherung-aktiv", Boolean.class)).isFalse();
     }
 
     @Test
@@ -97,7 +108,24 @@ class DeployBenachrichtigungTest {
 
         assertThat(schreibeEnv(wert, env)).isZero();
         assertThat(Files.readAllLines(env, StandardCharsets.UTF_8)).containsExactly(VARIABLE + "=" + wert,
-                "ARCHIV_BASIS_URL=https://archiv.example.invalid");
+                "ARCHIV_BASIS_URL=https://archiv.example.invalid", SICHERUNG + "=false");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "false", ""})
+    void sicherungsschalterWirdInEnvGeschrieben(String wert, @TempDir Path ordner) throws Exception {
+        Path env = ordner.resolve(".env");
+        assertThat(schreibeEnv("", "archiv.example.invalid", wert, env)).isZero();
+        assertThat(Files.readAllLines(env, StandardCharsets.UTF_8))
+                .contains(SICHERUNG + "=" + (wert.isEmpty() ? "false" : wert));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"TRUE", "ja", "true\nFREMD=wert", "${FREMD}", " false"})
+    void ungueltigerSicherungsschalterBrichtAb(String wert, @TempDir Path ordner) throws Exception {
+        Path env = ordner.resolve(".env");
+        assertThat(schreibeEnv("", "archiv.example.invalid", wert, env)).isEqualTo(1);
+        assertThat(env).doesNotExist();
     }
 
     /** Injektionsschutz: keine weitere Zeile, keine Interpolation, keine zweite Adresse; ohne .env kein Deploy. */
@@ -128,10 +156,19 @@ class DeployBenachrichtigungTest {
     }
 
     private static int schreibeEnv(String wert, String host, Path env) throws Exception {
+        return schreibeEnv(wert, host, null, env);
+    }
+
+    private static int schreibeEnv(String wert, String host, String sicherung, Path env) throws Exception {
         ProcessBuilder pb = new ProcessBuilder("bash", SCHREIBE_ENV.toString(), env.toString())
                 .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
         pb.environment().put(VARIABLE, wert);
         pb.environment().put("HOST_ARCHIV", host);
+        if (sicherung == null) {
+            pb.environment().remove(SICHERUNG);
+        } else {
+            pb.environment().put(SICHERUNG, sicherung);
+        }
         Process p = pb.start();
         assertThat(p.waitFor(30, TimeUnit.SECONDS)).isTrue();
         return p.exitValue();

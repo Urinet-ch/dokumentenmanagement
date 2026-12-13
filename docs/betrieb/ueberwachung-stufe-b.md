@@ -71,6 +71,14 @@ Zustellungsnachweis. Fehlt bei der App Empfänger oder SMTP-Passwort, startet si
 ([Einrichtung](../../README.md#benachrichtigungen-per-mail-spec-01-aufgabe-56)). Auch einen Ausfall dieses Mailwegs
 unabhängig erkennen und einen zugestellten synthetischen Test belegen.
 
+**Sicherungsprüfung einschalten:** `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` bleibt ohne Einstellung `false`. Erst nach
+nachgewiesenem erstem Sicherungslauf und bei laufender täglicher Sicherung setzt Fabian die GitHub-Variable auf `true`
+und übernimmt sie über den freigegebenen Deploy-Weg. Dazu ist der Workflow-Patch
+[`sicherungsalarm-workflow.diff`](sicherungsalarm-workflow.diff) erforderlich. Danach meldet die App je Sicherungsart
+`FEHLT` bei fehlendem Export beziehungsweise `ZU_ALT` bei einem Export älter als die Frist (standardmässig 36 Stunden).
+Dies ersetzt weder den unabhängigen Alarm bei Workflow-Fehlschlag noch den Restore-Nachweis. Ausschalten erledigt
+offene Sicherungsalarme nicht.
+
 **Restore-Wartungsfenster:** Nur Erreichbarkeits- und Health-Ausfallalarme des Archivs während des ausdrücklich
 hinterlegten Fensters unterdrücken. Probe-Fehlschlag, fehlendes Ergebnis, OOM und andere Apps bleiben alarmiert. Nach
 Fensterende sofort wieder prüfen und alarmieren, wenn `api` nicht gesund ist. Fensterende darf nicht von einem
@@ -149,7 +157,7 @@ isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven D
    Wartezeit und Zustellung. Wie prüfen: synthetischen Fehlerauftrag und fehlende Messreihe getrennt prüfen; die
    Terminfrage oben vor dem Wechsel entscheiden.
 3. **App-Mail und Sicherung.** Zu installieren: Empfänger und Secret-Datei über den freigegebenen Deploy-Weg;
-   Sicherungsprüfung bei laufender täglicher Sicherung einschalten und Workflow-Fehler unabhängig melden. Nachweis:
+   Sicherungsprüfung nach nachgewiesenem erstem Sicherungslauf und bei laufender täglicher Sicherung einschalten und Workflow-Fehler unabhängig melden. Nachweis:
    zugestellte Test-Mail und unabhängiger Sicherungsalarm. Wie prüfen: synthetischen App-Alarm und fehlgeschlagenen
    Sicherungslauf getrennt auslösen; keine Secret-Werte ausgeben.
 4. **Restore-Ergebnis.** Zu installieren: Workflow-Fehler und Monitoring-Regeln für fehlgeschlagenen Lauf, letzten
