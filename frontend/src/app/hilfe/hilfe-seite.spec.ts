@@ -19,17 +19,23 @@ const eintrag = (anker: string, mehr: Partial<HilfeEintrag> = {}): HilfeEintrag 
   anker,
   titel: `Titel ${anker}`,
   datei: `/anleitung/${anker}.md`,
+  gruppe: 'einstieg',
   ...mehr,
 });
 
 // Synthetischer Katalog: allgemein, nur mit Recht, Unterabschnitt, nur abgemeldet sichtbarer Unterabschnitt
 const KATALOG: readonly HilfeEintrag[] = [
   eintrag('erste-schritte', { abgemeldet: true }),
-  eintrag('erfassen', { bedingung: { eine: ['A1'] } }),
-  eintrag('erfassen-offline', { eltern: 'erfassen', bedingung: { eine: ['A1'] }, abgemeldet: true }),
-  eintrag('suche', { bedingung: { eine: ['A2'] } }),
-  eintrag('importe', { bedingung: { eine: ['A12'] } }),
-  eintrag('probleme', { abgemeldet: true }),
+  eintrag('erfassen', { gruppe: 'erfassen', bedingung: { eine: ['A1'] } }),
+  eintrag('erfassen-offline', {
+    gruppe: 'erfassen',
+    eltern: 'erfassen',
+    bedingung: { eine: ['A1'] },
+    abgemeldet: true,
+  }),
+  eintrag('suche', { gruppe: 'suchen', bedingung: { eine: ['A2'] } }),
+  eintrag('importe', { gruppe: 'importe', bedingung: { eine: ['A12'] } }),
+  eintrag('probleme', { gruppe: 'probleme', abgemeldet: true }),
 ];
 const MD = { headers: { 'Content-Type': 'text/markdown' } };
 
@@ -88,16 +94,22 @@ describe('Seite /hilfe (Spec 07, Req 5.1 bis 5.4, 6.2, 6.3, 6.5, 7.6)', () => {
   const inhalt = (seite: HTMLElement) =>
     [...seite.querySelectorAll<HTMLAnchorElement>('nav a')].map((a) => a.getAttribute('href'));
   const abschnitte = (seite: HTMLElement) =>
-    [...seite.querySelectorAll<HTMLElement>('.abschnitte [data-anker]')].map((a) => `/hilfe#${a.dataset['anker']}`);
+    [...seite.querySelectorAll<HTMLElement>('.abschnitte [data-anker]')].map(
+      (a) => `/hilfe#${a.dataset['anker']}`,
+    );
 
   it('zeigt Seitenkopf mit Name aus dem Branding, Inhaltsverzeichnis und Abschnitte in derselben Reihenfolge', async () => {
     anmelden('inhaber');
     const seite = await oeffnen('/hilfe');
     expect(seite.querySelector('.seitenkopf .vorzeile')?.textContent?.trim()).toBe('Muster Archiv');
     expect(seite.querySelector('.seitenkopf h1')?.textContent?.trim()).toBe('Hilfe');
-    expect(seite.querySelector<HTMLAnchorElement>('.seitenkopf a')?.getAttribute('href')).toBe('/?einfuehrung=');
+    expect(seite.querySelector<HTMLAnchorElement>('.seitenkopf a')?.getAttribute('href')).toBe(
+      '/?einfuehrung=',
+    );
     const nav = seite.querySelector('nav')!;
-    expect(seite.querySelector(`#${nav.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe('Inhalt der Anleitung');
+    expect(
+      seite.querySelector(`#${nav.getAttribute('aria-labelledby')}`)?.textContent?.trim(),
+    ).toBe('Inhalt der Anleitung');
     expect(inhalt(seite)).toEqual([
       '/hilfe#erste-schritte',
       '/hilfe#erfassen',
@@ -106,10 +118,21 @@ describe('Seite /hilfe (Spec 07, Req 5.1 bis 5.4, 6.2, 6.3, 6.5, 7.6)', () => {
       '/hilfe#importe',
       '/hilfe#probleme',
     ]);
+    expect(
+      [...seite.querySelectorAll('nav .inhalt-gruppe h3')].map((h) => h.textContent?.trim()),
+    ).toEqual([
+      'Einstieg und Konto',
+      'Erfassen und Scannen',
+      'Suchen und Chat',
+      'Importe, Quellen und Vollständigkeit',
+      'Hilfe bei Problemen',
+    ]);
     expect(abschnitte(seite)).toEqual(inhalt(seite));
-    // Unterabschnitt als h3 in der Karte seines Abschnitts, im Inhaltsverzeichnis eingerückt
+    // Unterabschnitt bleibt als h3 in der Karte seines Abschnitts; die Navigation gruppiert die Abschnitte.
     expect(seite.querySelector('[data-anker="erfassen"] h3#erfassen-offline')).not.toBeNull();
-    expect(seite.querySelector('nav li li a')?.getAttribute('href')).toBe('/hilfe#erfassen-offline');
+    expect(
+      seite.querySelector('nav .inhalt-gruppe a[href="/hilfe#erfassen-offline"]'),
+    ).not.toBeNull();
     expect(seite.querySelector('#importe')?.textContent?.trim()).toBe('Titel importe');
   });
 
@@ -133,6 +156,7 @@ describe('Seite /hilfe (Spec 07, Req 5.1 bis 5.4, 6.2, 6.3, 6.5, 7.6)', () => {
         '/hilfe#importe',
         '/hilfe#probleme',
       ],
+      ['einstieg', 'erfassen', 'suchen', 'importe', 'probleme'],
     ],
     [
       'mitarbeiter',
@@ -143,8 +167,13 @@ describe('Seite /hilfe (Spec 07, Req 5.1 bis 5.4, 6.2, 6.3, 6.5, 7.6)', () => {
         '/hilfe#suche',
         '/hilfe#probleme',
       ],
+      ['einstieg', 'erfassen', 'suchen', 'probleme'],
     ],
-    ['treuhaender', ['/hilfe#erste-schritte', '/hilfe#suche', '/hilfe#probleme']],
+    [
+      'treuhaender',
+      ['/hilfe#erste-schritte', '/hilfe#suche', '/hilfe#probleme'],
+      ['einstieg', 'suchen', 'probleme'],
+    ],
     [
       'geschaeftsstelle',
       [
@@ -154,15 +183,26 @@ describe('Seite /hilfe (Spec 07, Req 5.1 bis 5.4, 6.2, 6.3, 6.5, 7.6)', () => {
         '/hilfe#suche',
         '/hilfe#probleme',
       ],
+      ['einstieg', 'erfassen', 'suchen', 'probleme'],
     ],
   ] as const)(
     'zeigt für %s genau die Rollenabschnitte in beiden Mandanten (Req 2.4, 6.2)',
-    async (rolle, erwarteteAbschnitte) => {
+    async (rolle, erwarteteAbschnitte, erwarteteGruppen) => {
       anmelden(rolle, 'urinet');
       const seite = await oeffnen('/hilfe');
       const text = seite.textContent;
       const anker = inhalt(seite);
       expect(anker).toEqual(erwarteteAbschnitte);
+      expect(
+        [...seite.querySelectorAll<HTMLElement>('nav .inhalt-gruppe')].map(
+          (g) => g.dataset['gruppe'],
+        ),
+      ).toEqual(erwarteteGruppen);
+      expect(
+        [...seite.querySelectorAll<HTMLElement>('nav .inhalt-gruppe')].every((g) =>
+          g.querySelector('a'),
+        ),
+      ).toBe(true);
 
       anmelden(rolle, 'vhf-gsk');
       harness.detectChanges();
@@ -191,10 +231,16 @@ describe('Seite /hilfe (Spec 07, Req 5.1 bis 5.4, 6.2, 6.3, 6.5, 7.6)', () => {
     it(`zeigt ${fall} nur die allgemeinen Abschnitte, «erfassen-offline» und den Hinweis (Req 6.3)`, async () => {
       vorbereiten();
       const seite = await oeffnen('/hilfe');
-      expect(inhalt(seite)).toEqual(['/hilfe#erste-schritte', '/hilfe#erfassen-offline', '/hilfe#probleme']);
+      expect(inhalt(seite)).toEqual([
+        '/hilfe#erste-schritte',
+        '/hilfe#erfassen-offline',
+        '/hilfe#probleme',
+      ]);
       expect(abschnitte(seite)).toEqual(inhalt(seite));
       expect(seite.querySelector('h2#erfassen-offline')).not.toBeNull();
-      expect(seite.querySelector('[data-test="hilfe-abgemeldet"]')?.textContent?.trim()).toBe(TEXTE.hilfe.abgemeldet);
+      expect(seite.querySelector('[data-test="hilfe-abgemeldet"]')?.textContent?.trim()).toBe(
+        TEXTE.hilfe.abgemeldet,
+      );
       expect(seite.querySelector('[data-test="hilfe-rolle"]')).toBeNull();
       expect(seite.querySelector('.seitenkopf a')).toBeNull();
     });
@@ -212,9 +258,11 @@ describe('Seite /hilfe (Spec 07, Req 5.1 bis 5.4, 6.2, 6.3, 6.5, 7.6)', () => {
     expect(scrollIntoView.mock.contexts[0]).toBe(ziel);
     expect(document.activeElement).toBe(ziel);
     harness.detectChanges();
-    expect(harness.routeNativeElement!.querySelector('nav a[aria-current="location"]')?.getAttribute('href')).toBe(
-      '/hilfe#suche',
-    );
+    expect(
+      harness
+        .routeNativeElement!.querySelector('nav a[aria-current="location"]')
+        ?.getAttribute('href'),
+    ).toBe('/hilfe#suche');
   });
 
   it('springt auch zu einem Unterabschnitt', async () => {
@@ -255,10 +303,14 @@ describe('Seite /hilfe (Spec 07, Req 5.1 bis 5.4, 6.2, 6.3, 6.5, 7.6)', () => {
     const seite = await oeffnen('/hilfe#probleme', ['suche']);
     const fehler = seite.querySelectorAll('[data-test="anleitung-fehler"]');
     expect(fehler.length).toBe(1);
-    expect(seite.querySelector('[data-anker="suche"] [data-test="anleitung-fehler"]')?.textContent?.trim()).toBe(
-      TEXTE.hilfe.nichtVerfuegbar,
+    expect(
+      seite
+        .querySelector('[data-anker="suche"] [data-test="anleitung-fehler"]')
+        ?.textContent?.trim(),
+    ).toBe(TEXTE.hilfe.nichtVerfuegbar);
+    expect(seite.querySelector('[data-anker="probleme"]')?.textContent).toContain(
+      'Text zu probleme.',
     );
-    expect(seite.querySelector('[data-anker="probleme"]')?.textContent).toContain('Text zu probleme.');
     // Der Sprung wartet nicht auf die fehlende Datei
     expect(document.activeElement).toBe(seite.querySelector('#probleme'));
   });
@@ -269,11 +321,14 @@ describe('Überschriften der Anleitung neben den Sprungmarken (Spec 07, Req 5.2)
   interface Dateisystem {
     readFileSync(pfad: string, kodierung: 'utf8'): string;
   }
-  const fs = (globalThis as unknown as { process: { getBuiltinModule(name: string): Dateisystem } }).process.getBuiltinModule(
-    'node:fs',
-  );
+  const fs = (
+    globalThis as unknown as { process: { getBuiltinModule(name: string): Dateisystem } }
+  ).process.getBuiltinModule('node:fs');
   const ids = (teile: readonly Anleitungsteil[]): string[] =>
-    teile.flatMap((teil) => [...(teil.art.startsWith('h') && teil.anker ? [teil.anker] : []), ...ids(teil.kinder ?? [])]);
+    teile.flatMap((teil) => [
+      ...(teil.art.startsWith('h') && teil.anker ? [teil.anker] : []),
+      ...ids(teil.kinder ?? []),
+    ]);
 
   it('keine Überschrift einer Datei hat die id eines Abschnitts', () => {
     const anker = new Set(HILFE_KATALOG.map((e) => e.anker));

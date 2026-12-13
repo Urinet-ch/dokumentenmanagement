@@ -10,7 +10,10 @@ describe('Hilfe-Leiste, Inhaltsverzeichnis (Spec 07, Req 4.7)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: AnmeldungService, useValue: { angemeldet: signal(false), benutzer: signal(null) } },
+        {
+          provide: AnmeldungService,
+          useValue: { angemeldet: signal(false), benutzer: signal(null) },
+        },
       ],
     });
     const fixture = TestBed.createComponent(HilfeLeisteAnsicht);
@@ -25,6 +28,15 @@ describe('Hilfe-Leiste, Inhaltsverzeichnis (Spec 07, Req 4.7)', () => {
     expect(knopf.getAttribute('aria-expanded')).toBe('true');
     expect(knopf.getAttribute('aria-controls')).toBe('hilfe-verzeichnis');
     expect(el.querySelector<HTMLElement>('#hilfe-verzeichnis')!.hidden).toBe(false);
+  });
+
+  it('zeigt im gruppierten Verzeichnis nur Gruppen mit sichtbaren Abschnitten', () => {
+    const el = leiste().nativeElement as HTMLElement;
+    const gruppen = [
+      ...el.querySelectorAll<HTMLElement>('#hilfe-verzeichnis .hilfe-inhalt-gruppe h3'),
+    ].map((h) => h.textContent?.trim());
+    expect(gruppen).toEqual(['Einstieg und Konto', 'Erfassen und Scannen', 'Hilfe bei Problemen']);
+    expect(el.querySelectorAll('#hilfe-verzeichnis .hilfe-inhalt-gruppe:empty').length).toBe(0);
   });
 
   it('klappt mit dem Knopf zu und wieder auf', () => {

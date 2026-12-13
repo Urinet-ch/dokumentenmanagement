@@ -5,7 +5,13 @@
     <p>{{ texte.untertitel }}</p>
   </div>
   @if (rolle()) {
-    <a mat-stroked-button routerLink="/" [queryParams]="{ einfuehrung: '' }" (click)="vermerk.neuBeginnen()">{{ texteEinfuehrung.erneut }}</a>
+    <a
+      mat-stroked-button
+      routerLink="/"
+      [queryParams]="{ einfuehrung: '' }"
+      (click)="vermerk.neuBeginnen()"
+      >{{ texteEinfuehrung.erneut }}</a
+    >
   }
 </div>
 
@@ -24,39 +30,42 @@
 <div class="raster">
   <nav class="karte inhalt" aria-labelledby="hilfe-inhalt">
     <h2 id="hilfe-inhalt">{{ texte.inhalt }}</h2>
-    <ol>
-      @for (abschnitt of abschnitte(); track abschnitt.eintrag.anker) {
-        <li>
-          <a
-            routerLink="/hilfe"
-            [fragment]="abschnitt.eintrag.anker"
-            [attr.aria-current]="aktuell() === abschnitt.eintrag.anker ? 'location' : null"
-            (click)="gewaehlt(abschnitt.eintrag.anker)"
-          >{{ abschnitt.eintrag.titel }}</a>
-          @if (abschnitt.unter.length > 0) {
-            <ol>
-              @for (unter of abschnitt.unter; track unter.anker) {
-                <li>
-                  <a
-                    routerLink="/hilfe"
-                    [fragment]="unter.anker"
-                    [attr.aria-current]="aktuell() === unter.anker ? 'location' : null"
-                    (click)="gewaehlt(unter.anker)"
-                  >{{ unter.titel }}</a>
-                </li>
-              }
-            </ol>
+    @for (gruppe of navigationsgruppen(); track gruppe.id) {
+      <section
+        class="inhalt-gruppe"
+        [attr.data-gruppe]="gruppe.id"
+        [attr.aria-labelledby]="'hilfe-gruppe-' + gruppe.id"
+      >
+        <h3 [id]="'hilfe-gruppe-' + gruppe.id">{{ gruppe.titel }}</h3>
+        <div class="inhalt-chips">
+          @for (eintrag of gruppe.eintraege; track eintrag.anker) {
+            <a
+              class="pille"
+              routerLink="/hilfe"
+              [fragment]="eintrag.anker"
+              [attr.aria-current]="aktuell() === eintrag.anker ? 'location' : null"
+              (click)="gewaehlt(eintrag.anker)"
+              >{{ eintrag.titel }}</a
+            >
           }
-        </li>
-      }
-    </ol>
+        </div>
+      </section>
+    }
   </nav>
 
   <div class="abschnitte">
     @for (abschnitt of abschnitte(); track abschnitt.eintrag.anker) {
-      <section class="karte abschnitt" [attr.aria-labelledby]="abschnitt.eintrag.anker" [attr.data-anker]="abschnitt.eintrag.anker">
+      <section
+        class="karte abschnitt"
+        [attr.aria-labelledby]="abschnitt.eintrag.anker"
+        [attr.data-anker]="abschnitt.eintrag.anker"
+      >
         <h2 [id]="abschnitt.eintrag.anker" tabindex="-1">{{ abschnitt.eintrag.titel }}</h2>
-        <app-anleitung-text [eintrag]="abschnitt.eintrag" [versatz]="1" (abschnitt)="gewaehlt($event)" />
+        <app-anleitung-text
+          [eintrag]="abschnitt.eintrag"
+          [versatz]="1"
+          (abschnitt)="gewaehlt($event)"
+        />
         @for (unter of abschnitt.unter; track unter.anker) {
           <div class="unter" [attr.data-anker]="unter.anker">
             <h3 [id]="unter.anker" tabindex="-1">{{ unter.titel }}</h3>
