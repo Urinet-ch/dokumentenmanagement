@@ -79,9 +79,10 @@ class SicherungExportGrossobjektTest {
                 Clock.systemUTC()));
         Zaehler senke = new Zaehler();
 
-        export.zuwachs(mandant, v -> true, senke);
+        export.zuwachs(mandant, "lauf-test", v -> true, senke);
 
-        long rahmen = SicherungBucketExport.BUCKET_FORMAT.length() + 4 + 4 + key.length() + 4 + versionId.length()
+        long rahmen = SicherungBucketExport.BUCKET_FORMAT.length() + 4 + "probe".length() + 4 + "lauf-test".length()
+                + 4 + 4 + key.length() + 4 + versionId.length()
                 + 8 + 8 + 4 + 32;
         assertThat(senke.anzahl).isEqualTo(rahmen + GROESSE);
         assertThat(senke.groessterSchreibaufruf).as("grösster einzelner Schreibaufruf").isLessThanOrEqualTo(8 * 1024 * 1024);

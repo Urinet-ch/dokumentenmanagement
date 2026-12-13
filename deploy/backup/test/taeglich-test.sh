@@ -153,7 +153,8 @@ api_befehl() {
         inventar)
           lese_stdin inventar
           if [[ $MOCK_EMPTY_BUCKET != 1 ]]; then
-            printf '{"format":"urinet-sicherungsinventar-v1","mandant":"%s"}\n' "${3:-}"
+            printf '{"format":"urinet-sicherungsinventar-v2","mandant":"%s","laufId":"%s"}\n' \
+              "${3:-}" "${5:-}"
           fi
           ;;
         zuwachs)
@@ -164,13 +165,13 @@ api_befehl() {
           if [[ $MOCK_FAIL_ZUWACHS == 1 ]]; then exit 3; fi
           if [[ -n $MOCK_FAIL_ZUWACHS_MANDANT && ${3:-} == "$MOCK_FAIL_ZUWACHS_MANDANT" ]]; then exit 3; fi
           [[ ${2:-} == --mandant ]] || exit 1
-          if [[ ${4:-} == --inventar-vorher ]]; then
+          if [[ ${4:-} == --lauf-id && ${6:-} == --inventar-vorher ]]; then
             cat > "$(mktemp "$MOCK_STDIN_DIR/vorher-${3:-}.XXXXXX")"
           else
             lese_stdin zuwachs
           fi
           if [[ $MOCK_EMPTY_BUCKET != 1 ]]; then
-            printf 'URINET-BUCKET-EXPORT-V1\nsynthetic-bucket-stream\n'
+            printf 'URINET-BUCKET-EXPORT-V2\nsynthetic-bucket-stream\n'
           fi
           ;;
         festhalten)
@@ -414,9 +415,14 @@ fi
 assert grep -q 'sicherung zuwachs --mandant urinet' "$MOCK_LOG"
 assert grep -q 'sicherung inventar --mandant vhf-gsk' "$MOCK_LOG"
 assert grep -q 'sicherung zuwachs --mandant vhf-gsk' "$MOCK_LOG"
+assert grep -q 'sicherung inventar --mandant urinet --lauf-id lauf-' "$MOCK_LOG"
+assert grep -q 'sicherung zuwachs --mandant urinet --lauf-id lauf-' "$MOCK_LOG"
 inventar_zeile=$(grep -n 'sicherung inventar --mandant urinet' "$MOCK_LOG" | head -n 1 | cut -d: -f1)
 zuwachs_zeile=$(grep -n 'sicherung zuwachs --mandant urinet' "$MOCK_LOG" | head -n 1 | cut -d: -f1)
 assert test "$inventar_zeile" -lt "$zuwachs_zeile"
+inventar_lauf=$(sed -n "${inventar_zeile}p" "$MOCK_LOG" | sed -E 's/.*--lauf-id (lauf-[0-9]{8}T[0-9]{6}Z-[0-9]+).*/\1/')
+zuwachs_lauf=$(sed -n "${zuwachs_zeile}p" "$MOCK_LOG" | sed -E 's/.*--lauf-id (lauf-[0-9]{8}T[0-9]{6}Z-[0-9]+).*/\1/')
+assert test "$inventar_lauf" = "$zuwachs_lauf"
 
 # Jede .age-Datei wird festgehalten (die Registrierschleife darf nicht nach der ersten Zeile enden).
 age_dateien=$(find "$run_dir" -type f -name '*.age' | wc -l | tr -d ' ')

@@ -164,7 +164,7 @@ class SicherungExportS3Test {
 
     private List<InventarZeile> inventar(SicherungBucketExport export) {
         List<InventarZeile> zeilen = new ArrayList<>();
-        export.inventar(mandant, zeilen::add);
+        export.inventar(mandant, "lauf-test", zeilen::add);
         return zeilen;
     }
 
@@ -218,6 +218,8 @@ class SicherungExportS3Test {
             if (puffer.remaining() >= kennung.length && Arrays.equals(Arrays.copyOfRange(strom, puffer.position(),
                     puffer.position() + kennung.length), kennung)) {
                 puffer.position(puffer.position() + kennung.length);
+                text(puffer);
+                text(puffer);
                 continue;
             }
             assertThat(puffer.getInt()).isEqualTo(OBJEKT);
@@ -244,7 +246,7 @@ class SicherungExportS3Test {
 
     private byte[] zuwachs(SicherungBucketExport export, java.util.function.Predicate<ch.urinet.archiv.ablage.domain.Objektversion> neu) {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
-        export.zuwachs(mandant, neu, aus);
+        export.zuwachs(mandant, "lauf-test", neu, aus);
         return aus.toByteArray();
     }
 
@@ -472,6 +474,8 @@ class SicherungExportS3Test {
         byte[] manipuliert = strom.clone();
         ByteBuffer rahmen = ByteBuffer.wrap(manipuliert);
         rahmen.position(SicherungBucketExport.BUCKET_FORMAT.length());
+        ueberspringeText(rahmen);
+        ueberspringeText(rahmen);
         assertThat(rahmen.getInt()).isEqualTo(OBJEKT);
         ueberspringeText(rahmen);
         ueberspringeText(rahmen);
@@ -494,7 +498,7 @@ class SicherungExportS3Test {
 
     private Path inventarDatei(SicherungKommando kommando) throws IOException {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
-        int exit = kommando.ausfuehren(List.of("inventar", "--mandant", mandant.wert()),
+        int exit = kommando.ausfuehren(List.of("inventar", "--mandant", mandant.wert(), "--lauf-id", "lauf-test"),
                 new PrintStream(aus, true, StandardCharsets.UTF_8), new PrintStream(OutputStream.nullOutputStream()));
         assertThat(exit).isZero();
         Files.createDirectories(ZWISCHENABLAGE);
@@ -506,8 +510,9 @@ class SicherungExportS3Test {
 
     private byte[] kommandoZuwachs(SicherungKommando kommando, Path inventar) {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
-        int exit = kommando.ausfuehren(List.of("zuwachs", "--mandant", mandant.wert(), "--inventar-vorher",
-                inventar.toString()), new PrintStream(aus, true), new PrintStream(OutputStream.nullOutputStream()));
+        int exit = kommando.ausfuehren(List.of("zuwachs", "--mandant", mandant.wert(), "--lauf-id", "lauf-test",
+                "--inventar-vorher", inventar.toString()), new PrintStream(aus, true),
+                new PrintStream(OutputStream.nullOutputStream()));
         assertThat(exit).isZero();
         return aus.toByteArray();
     }

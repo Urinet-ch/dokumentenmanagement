@@ -10,6 +10,7 @@ import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.sicherung.application.SicherungBucketExport;
+import ch.urinet.archiv.sicherung.application.BucketExportLeser;
 import ch.urinet.archiv.sicherung.application.SicherungExportSpeicher;
 import ch.urinet.archiv.sicherung.application.SicherungExportVerwaltung;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
@@ -21,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,7 +45,34 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SicherungWiederherstellungKommandoTest {
 
     private static final MandantCode CODE = new MandantCode("probe");
+    private static final String LAUF_ID = "lauf-test";
     private static final Instant LAST_MODIFIED = Instant.parse("2026-01-01T00:00:00Z");
+
+    @Test
+    void inventarUndStromTragenMandantenUndLaufbezug() throws Exception {
+        SicherungKommando kommando = kommando(new InMemoryZiel());
+        ByteArrayOutputStream inventarBytes = new ByteArrayOutputStream();
+        int inventarExit = kommando.ausfuehren(List.of("inventar", "--mandant", CODE.wert(), "--lauf-id", LAUF_ID),
+                new PrintStream(inventarBytes, true, StandardCharsets.UTF_8),
+                new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+        var kopf = new ObjectMapper().readValue(inventarBytes.toByteArray(),
+                SicherungBucketExport.InventarKopf.class);
+        ByteArrayOutputStream stromBytes = new ByteArrayOutputStream();
+        int stromExit = kommando.ausfuehren(List.of("zuwachs", "--mandant", CODE.wert(), "--lauf-id", LAUF_ID),
+                new PrintStream(stromBytes, true, StandardCharsets.UTF_8),
+                new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+        var stromLeser = new BucketExportLeser(new ByteArrayInputStream(stromBytes.toByteArray()));
+
+        assertThat(inventarExit).isZero();
+        assertThat(kopf.format()).isEqualTo(SicherungBucketExport.INVENTAR_FORMAT);
+        assertThat(kopf.mandant()).isEqualTo(CODE.wert());
+        assertThat(kopf.laufId()).isEqualTo(LAUF_ID);
+        assertThat(stromExit).isZero();
+        assertThat(stromLeser.naechstes()).isEmpty();
+        assertThat(stromLeser.koepfe()).containsExactly(new BucketExportLeser.StromKopf(
+                SicherungBucketExport.BUCKET_FORMAT_ID, CODE.wert(), LAUF_ID));
+        assertThat(SicherungKommando.lesen(List.of("inventar", "--mandant", CODE.wert()))).isEmpty();
+    }
 
     @Test
     void liestPflichtargumenteUndOptionaleKappung() {
@@ -72,10 +101,12 @@ class SicherungWiederherstellungKommandoTest {
         Path inventar = temp.resolve("inventar.jsonl");
         ObjectMapper json = new ObjectMapper();
         var erste = new SicherungBucketExport.InventarZeile(SicherungBucketExport.INVENTAR_FORMAT, "archiv/a", "v1",
-                false, inhalt.length, LAST_MODIFIED.toString(), "", null, null);
+                false, inhalt.length, LAST_MODIFIED.toString(), "", null, null, CODE.wert(), LAUF_ID);
         var zweite = new SicherungBucketExport.InventarZeile(SicherungBucketExport.INVENTAR_FORMAT, "archiv/b", "v2",
-                false, inhalt.length, LAST_MODIFIED.toString(), "", null, null);
-        Files.writeString(inventar, json.writeValueAsString(erste) + "\n" + json.writeValueAsString(zweite) + "\n");
+                false, inhalt.length, LAST_MODIFIED.toString(), "", null, null, CODE.wert(), LAUF_ID);
+        Files.writeString(inventar, json.writeValueAsString(new SicherungBucketExport.InventarKopf(
+                SicherungBucketExport.INVENTAR_FORMAT, CODE.wert(), LAUF_ID)) + "\n"
+                + json.writeValueAsString(erste) + "\n" + json.writeValueAsString(zweite) + "\n");
         InMemoryZiel ziel = new InMemoryZiel();
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
         ByteArrayOutputStream stderr = new ByteArrayOutputStream();
@@ -101,8 +132,11 @@ class SicherungWiederherstellungKommandoTest {
         Files.write(strom, frame("archiv/a", "v1", inhalt));
         Path inventar = temp.resolve("inventar.jsonl");
         var zeile = new SicherungBucketExport.InventarZeile(SicherungBucketExport.INVENTAR_FORMAT, "archiv/a", "v1",
-                false, inhalt.length, LAST_MODIFIED.toString(), "", null, null);
-        Files.writeString(inventar, new ObjectMapper().writeValueAsString(zeile) + "\n", StandardCharsets.UTF_8);
+                false, inhalt.length, LAST_MODIFIED.toString(), "", null, null, CODE.wert(), LAUF_ID);
+        ObjectMapper json = new ObjectMapper();
+        Files.writeString(inventar, json.writeValueAsString(new SicherungBucketExport.InventarKopf(
+                SicherungBucketExport.INVENTAR_FORMAT, CODE.wert(), LAUF_ID)) + "\n"
+                + json.writeValueAsString(zeile) + "\n", StandardCharsets.UTF_8);
         InMemoryZiel ziel = new InMemoryZiel();
         SicherungKommando kommando = kommando(ziel);
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
@@ -126,13 +160,38 @@ class SicherungWiederherstellungKommandoTest {
     }
 
     @Test
+    void weistV1InventarBeimRestoreOhneSchreibzugriffAb(@org.junit.jupiter.api.io.TempDir Path temp) throws Exception {
+        Path strom = temp.resolve("strom.bin");
+        Files.write(strom, frame("archiv/a", "v1", "synthetisch".getBytes(StandardCharsets.UTF_8)));
+        Path inventar = temp.resolve("inventar-v1.jsonl");
+        var zeile = new SicherungBucketExport.InventarZeile(SicherungBucketExport.INVENTAR_FORMAT_V1, "archiv/a",
+                "v1", false, 11, LAST_MODIFIED.toString(), "", null, null);
+        Files.writeString(inventar, new ObjectMapper().writeValueAsString(zeile) + "\n", StandardCharsets.UTF_8);
+        InMemoryZiel ziel = new InMemoryZiel();
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando(ziel).ausfuehren(List.of("wiederherstellen", "--mandant", "probe", "--inventar",
+                        inventar.toString(), "--strom", strom.toString()),
+                new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8),
+                new PrintStream(stderr, true, StandardCharsets.UTF_8));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(ziel.geschriebene).isEmpty();
+        assertThat(stderr.toString(StandardCharsets.UTF_8))
+                .contains("Inventarformat V1 wird nicht unterstützt; für Restore ist V2 erforderlich.");
+    }
+
+    @Test
     void kappungAusserhalbProbeWirdMitExitZweiUndOhneDateidatenAbgelehnt(
             @org.junit.jupiter.api.io.TempDir Path temp) throws Exception {
         String schluessel = "archiv/synthetische-geheimdatei.pdf";
         Path inventar = temp.resolve("inventar-mit-synthetischem-schluessel.jsonl");
         var zeile = new SicherungBucketExport.InventarZeile(SicherungBucketExport.INVENTAR_FORMAT, schluessel, "v1",
-                false, 1, LAST_MODIFIED.toString(), "", null, null);
-        Files.writeString(inventar, new ObjectMapper().writeValueAsString(zeile) + "\n", StandardCharsets.UTF_8);
+                false, 1, LAST_MODIFIED.toString(), "", null, null, CODE.wert(), LAUF_ID);
+        ObjectMapper json = new ObjectMapper();
+        Files.writeString(inventar, json.writeValueAsString(new SicherungBucketExport.InventarKopf(
+                SicherungBucketExport.INVENTAR_FORMAT, CODE.wert(), LAUF_ID)) + "\n"
+                + json.writeValueAsString(zeile) + "\n", StandardCharsets.UTF_8);
         Path strom = temp.resolve("synthetischer-strom-dateiname.bin");
         InMemoryZiel ziel = new InMemoryZiel("urinet-archiv-a-probe");
         SicherungKommando kommando = kommando(ziel);
@@ -280,6 +339,8 @@ class SicherungWiederherstellungKommandoTest {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream aus = new DataOutputStream(bytes)) {
             aus.write(SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII));
+            text(aus, CODE.wert());
+            text(aus, LAUF_ID);
             aus.writeInt(0x55424a31);
             text(aus, schluessel);
             text(aus, versionId);

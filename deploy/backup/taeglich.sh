@@ -486,7 +486,7 @@ fi
 for mandant in "${mandanten[@]}"; do
   inventar="$plain/inventar-$mandant.jsonl"
   bucket="$plain/bucket-$mandant.bin"
-  if ! api_kommando sicherung inventar --mandant "$mandant" > "$inventar" < /dev/null; then
+  if ! api_kommando sicherung inventar --mandant "$mandant" --lauf-id "$laufname" > "$inventar" < /dev/null; then
     fehler 3 "Bucket-Inventar konnte nicht erstellt werden."
   fi
 
@@ -509,12 +509,13 @@ for mandant in "${mandanten[@]}"; do
 
   if (( inkrementell )); then
     if ! cat -- "$vorheriges_inventar" \
-      | api_kommando sicherung zuwachs --mandant "$mandant" --inventar-vorher - > "$bucket"; then
+      | api_kommando sicherung zuwachs --mandant "$mandant" --lauf-id "$laufname" \
+        --inventar-vorher - > "$bucket"; then
       fehler 3 "Bucket-Zuwachs konnte nicht exportiert werden."
     fi
   else
     printf 'Hinweis: %s für Mandant %s; vollständiger Bucket-Export.\n' "$mandant_grund" "$mandant" >&2
-    if ! api_kommando sicherung zuwachs --mandant "$mandant" > "$bucket" < /dev/null; then
+    if ! api_kommando sicherung zuwachs --mandant "$mandant" --lauf-id "$laufname" > "$bucket" < /dev/null; then
       fehler 3 "Vollständiger Bucket-Export konnte nicht erstellt werden."
     fi
   fi

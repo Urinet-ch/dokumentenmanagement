@@ -73,9 +73,12 @@ mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen priva
    exportiert Realm und Keycloak-Datenbank in einem Wegwerf-Container und startet den Dienst
    auch nach einem Fehler erneut. Währenddessen ist die Anmeldung vorübergehend nicht verfügbar.
 3. Für jeden Mandanten liest `archiv sicherung inventar` zuerst alle Versionen und Sperren.
-   Danach erzeugt `archiv sicherung zuwachs` den Bucket-Strom anhand des Inventars des letzten
-   erfolgreichen Laufs. Beim ersten Lauf für einen Mandanten wird bewusst der Vollexport
-   verwendet. Ein fehlerhafter oder unvollständiger Export wird verworfen.
+   Inventar und Strom verwenden V2 und tragen denselben Mandanten- und Laufbezug. Danach erzeugt
+   `archiv sicherung zuwachs` den Bucket-Strom anhand des Inventars des letzten erfolgreichen
+   Laufs. Beim ersten Lauf für einen Mandanten wird bewusst der Vollexport verwendet. Ein
+   fehlerhafter oder unvollständiger Export wird verworfen.
+   V1-Inventare bleiben als Vorinventar für einen neuen Export lesbar; eine Wiederherstellung
+   akzeptiert ausschliesslich V2-Inventare und -Ströme.
 4. Die Dumps, der Realm-Export, der Manifest-Schlüssel, jedes Inventar und jeder Bucket-Strom
    werden mit `age` an beide Empfänger verschlüsselt. SHA-256 wird je Chiffrat berechnet.
 5. Die verschlüsselten Dateien und `SHA256SUMS` werden atomar unter
