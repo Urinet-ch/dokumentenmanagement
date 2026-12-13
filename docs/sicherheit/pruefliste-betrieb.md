@@ -375,7 +375,7 @@ kontrollieren. **Nachweis:** Namen der geprüften Kategorien und Anzahl fehlende
 - [ ] **P-B11-06:** Administrationsbereich der Identitätsverwaltung auf Schutz, Rollen, zusätzliche Faktoren und sichere Einbindung prüfen.
 - [ ] **P-B11-07:** Deploy-Zugang und Protokollumfang gegen den freigegebenen Sollstand prüfen.
 - [ ] **P-B11-08:** Namens- und Zertifikatsverwaltung sowie Ablaufüberwachung mit dem freigegebenen Sollstand abgleichen.
-- [ ] **P-B11-09:** Belegung, freigegebene Kapazitätsgrenzen und Alarmierung der Arbeits-, OCR- und Scan-Eingangsvolumen prüfen. Für benannte Compose-Volumes hier keine nicht belegten Quoten annehmen.
+- [ ] **P-B11-09:** Belegung der Volumes `arbeit`, `ocr_arbeit`, `eingang` und `daten` sowie des gemeinsamen Dateisystems beobachten; Alarm bei mehr als 80 % Belegung und den Alarmweg prüfen. Benannte lokale Volumes erhalten hier keine unbelegten Quoten. Die belegten Arbeitsgrenzen gelten je Vorgang, nicht als Volumenquote: Upload bis 500 MB je Anfrage/50 MB je Datei, Scan bis 200 MiB (`archiv.scan.max-groesse`), Werkzeugdatei bis 1 GiB und insgesamt bis 4 GiB je Auftrag. `daten` wächst mit dem Archivbestand; vor festen Grössenquoten sind Volumenverbrauch und verfügbares Dateisystem zu messen. Bei der Prüfung 35-MP- und 100-Seiten-Läufe berücksichtigen; keine Daten automatisch löschen. Protokolle (Docker-Logs) wachsen auf demselben Dateisystem; Log-Rotation und Schlüssel `ulimits` lässt die Infra-Compose-Policy derzeit nicht zu (Docker-Daemon-Standard der VPS gilt), Prozessgrenzen `pids_limit` setzt die App nur für db, sftp und werkzeuge, bis die Thread-Spitze von api und kc unter Scan-Last gemessen ist.
 
 #### Sicherung und Wiederherstellung (B13)
 

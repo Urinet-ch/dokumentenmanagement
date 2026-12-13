@@ -28,6 +28,7 @@ def modell():
             "image": "example.invalid/test@sha256:" + "a" * 64,
             "healthcheck": {"test": ["CMD", "true"], "interval": "1s", "timeout": "1s", "retries": 1},
             "mem_limit": "64m", "cpus": "0.5",
+            "pids_limit": 64,
             "networks": {"intern": {}, **({"web-archiv": {}} if web else {})},
             "labels": {"traefik.docker.network": "web-archiv"} if web else {},
             "environment": {},
@@ -102,6 +103,28 @@ def probemodell():
 class ComposePruefungTest(unittest.TestCase):
     def test_synthetische_vorlage_ohne_befund(self):
         self.assertEqual([], pruefung.pruefe_compose(modell()))
+
+    def test_prozessgrenze_und_policy_schluessel_werden_erzwungen(self):
+        regressions = (
+            ("PROZESSGRENZE", lambda d: d["services"]["api"].update(pids_limit=65)),
+            ("PROZESSGRENZE", lambda d: d["services"]["api"].update(pids_limit=True)),
+            ("PROZESSGRENZE", lambda d: d["services"]["db"].pop("pids_limit")),
+            ("PROZESSGRENZE", lambda d: d["services"]["sftp"].pop("pids_limit")),
+            ("PROZESSGRENZE", lambda d: d["services"]["werkzeuge"].pop("pids_limit")),
+            ("POLICY_SCHLUESSEL", lambda d: d["services"]["api"].update(ulimits={"nofile": {"soft": 1, "hard": 2}})),
+            ("POLICY_SCHLUESSEL", lambda d: d["services"]["api"].update(logging={"driver": "json-file"})),
+        )
+        for code, aendern in regressions:
+            with self.subTest(code=code):
+                daten = modell()
+                aendern(daten)
+                self.assertIn(code, {befund["code"] for befund in pruefung.pruefe_compose(daten)})
+
+    def test_jvm_dienste_ohne_prozessgrenze_sind_zulaessig(self):
+        daten = modell()
+        for name in ("api", "kc"):
+            daten["services"][name].pop("pids_limit")
+        self.assertEqual([], pruefung.pruefe_compose(daten))
 
     def test_migrationsdienst_verwendet_app_image_ohne_healthcheck(self):
         daten = modell()

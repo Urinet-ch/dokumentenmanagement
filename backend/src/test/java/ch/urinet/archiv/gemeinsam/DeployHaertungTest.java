@@ -86,6 +86,19 @@ class DeployHaertungTest {
         assertThat(fehler).isEmpty();
     }
 
+    /** Die Infra-Compose-Policy erlaubt nur pids_limit (höchstens 64); ulimits/logging brächen das Deploy ab. */
+    @Test
+    void prozessgrenzeNurWoGemessenUndKeineUnzulaessigenSchluessel() throws IOException {
+        dienste().forEach((name, dienst) -> {
+            if (java.util.Set.of("db", "sftp", "werkzeuge").contains(name)) {
+                assertThat(dienst.get("pids_limit")).as("%s pids_limit", name).isEqualTo(64);
+            } else if (dienst.containsKey("pids_limit")) {
+                assertThat((Integer) dienst.get("pids_limit")).as("%s pids_limit", name).isBetween(1, 64);
+            }
+            assertThat(dienst).as("%s Policy-Schlüssel", name).doesNotContainKeys("ulimits", "logging");
+        });
+    }
+
     /** Ein allfälliger Worker läuft nie als root; die Restore-Probe selbst hat keinen Worker. */
     @ParameterizedTest
     @ValueSource(strings = {"deploy/infomaniak/compose.yml", "deploy/probe/compose.yml"})
