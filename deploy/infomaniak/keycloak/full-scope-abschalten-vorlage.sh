@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # kcadm muss bereits angemeldet sein; ohne --ausfuehren erfolgen keine Aufrufe.
-set -euo pipefail
+set -Eeuo pipefail
 
 kcadm=${KCADM:-/opt/keycloak/bin/kcadm.sh}
 realm=${KC_REALM:-urinet-archiv}
@@ -109,6 +109,16 @@ jq -n --arg realm "$realm" \
 # noclobber verhindert das Überschreiben eines vorhandenen Snapshots auch bei gleichzeitigem Aufruf.
 ( set -o noclobber; cat "$arbeit/snapshot.json" > "$snapshot" )
 echo "Snapshot gesichert: $snapshot"
+abbruch_nach_snapshot() {
+  local status=$?
+  local rueckweg
+  trap - ERR
+  printf -v rueckweg '%q ' "$0" --snapshot "$snapshot" --zurueck --ausfuehren
+  echo "Abbruch nach dem Snapshot; Rollenzuordnungen können teilweise gesetzt sein. Snapshot: $snapshot" >&2
+  echo "Rückweg-Befehl: $rueckweg" >&2
+  exit "$status"
+}
+trap abbruch_nach_snapshot ERR
 
 management=$(client_id realm-management)
 for id in "$pwa" "$verwaltung"; do

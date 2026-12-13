@@ -77,9 +77,13 @@ cmp "$SNAPSHOT" "$temp/erster-snapshot"
 
 export SNAPSHOT="$temp/fehler.json"
 : > "$AUFRUFE"
-printf 'ABSCHALTEN\n' | FEHLER_BEI='create clients/pwa/scope-mappings/realm' \
+printf 'ABSCHALTEN\n' | FEHLER_BEI='create clients/verwaltung/scope-mappings/realm' \
   bash "$vorlage" --snapshot "$SNAPSHOT" --ausfuehren > "$temp/ausgabe" 2>&1 && exit 1
 [[ -s $SNAPSHOT ]]
+snapshot_pfad="$(cd "$(dirname "$SNAPSHOT")" && pwd -P)/$(basename "$SNAPSHOT")"
+grep -Fq "Snapshot: $snapshot_pfad" "$temp/ausgabe"
+grep -Fq "Rückweg-Befehl: $vorlage --snapshot $snapshot_pfad --zurueck --ausfuehren" "$temp/ausgabe"
+[[ $(grep -c '^create ' "$AUFRUFE") -gt 0 ]]
 if grep -q '^update ' "$AUFRUFE"; then echo "Abschaltung trotz Fehler." >&2; exit 1; fi
 
 for fehlend in pwa:roles verwaltung:roles verwaltung:kc-admin-api; do
