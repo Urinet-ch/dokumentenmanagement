@@ -104,7 +104,7 @@ nicht.
 
 | Kriterium | Soll | Lokal geprobt | Betriebsnachweis |
 |---|---|---|---|
-| Req 16.30 – Ressourcen | Probe innerhalb 2048 MiB / 0.6 CPU, während des freigegebenen Wartungsfensters und bei angehaltener API | Compose-/Härteprüfungen grün; vollständige lokale Probe wegen fehlendem Image nicht gestartet, daher keine Ressourcenmessung | Offen: Ist-Verbrauch und eingehaltene Limits im Wartungsfenster bestätigen |
+| Req 16.30 – Ressourcen | Probe innerhalb 2048 MiB / 0.6 CPU, während des freigegebenen Wartungsfensters und bei angehaltener API | Compose-/Härteprüfungen grün; vollständige lokale Probe nicht abgeschlossen, daher keine Ressourcenmessung | Offen: Ist-Verbrauch und eingehaltene Limits im Wartungsfenster bestätigen |
 | Req 16.30 – API-Wiederanlauf | API startet bei jedem Probe-Ende wieder und wird anschliessend gesund | Abbruchpfade sind durch Code-/Shell-Tests teilweise geprüft; vollständiger Wiederanlauf nicht lokal gemessen | Offen: Wiederanlauf und Readiness im freigegebenen Lauf nachweisen |
 | Req 16.25 – fehlgeschlagene Probe | Alarm bei rotem Lauf | Kein Alarmempfang lokal geprüft | Offen: Alarmregel und Empfang einer Testbenachrichtigung bestätigen |
 | Req 16.25 – veralteter Erfolg | Alarm, wenn der letzte grüne Lauf älter als 35 Tage ist | Kein aktiver Monitoring-Regeltest ausgeführt | Offen: aktive Regel und Alarmempfang bestätigen |
@@ -123,6 +123,12 @@ Probe-S3-Zugang. Die Anmeldeprüfung ruft Metadaten ab, nicht die Datei; der
 Prüflauf prüft die Dateien. Für Quellstufe A sind Sperrabweichungen nicht
 zwingend ein Fehler und es gibt keine Löschstichprobe. Ein grüner A-Lauf
 belegt deshalb keine strenge Sperrprüfung für B.
+
+Zwischen Anmeldeprüfung und Bucket-Restore bereitet `restore-vorbereitung`
+die Probe-Artefakte vor. Nach jedem Lauf entfernt die für das Gate zuständige
+Betriebsperson das Probe-Volume `archiv_probe_restore_sammlung` zusammen mit
+den übrigen Probe-Volumes über den freigegebenen Bereinigungsweg; Fabian
+bestätigt diesen Weg im Betriebsverfahren.
 
 **Werkzeug-Dienst:** Das Deploy-Compose enthält seit #1111 `werkzeuge` als
 separaten Dienst; die Produktions-`api` hängt von dessen Healthcheck ab.
