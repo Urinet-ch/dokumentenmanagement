@@ -502,7 +502,8 @@ public class KiVorschlagSchritte {
         Konfiguration.Einstellungen einstellungen = new Konfiguration.Einstellungen(
                 vorher.einstellungen().geschaeftsjahrEnde(), new Konfiguration.Kennungen(uid, List.of()));
         konfigurationCache.speichern(code, new Konfiguration(vorher.version(), einstellungen, vorher.arten(),
-                vorher.klassifikationen(), vorher.regeln(), vorher.kiTexte()));
+                vorher.klassifikationen(), vorher.regeln(), vorher.kiTexte(), vorher.dateinamenRegeln(),
+                vorher.steuer()));
         kennungenMandant = code;
         kennungenGeaendert = true;
     }
