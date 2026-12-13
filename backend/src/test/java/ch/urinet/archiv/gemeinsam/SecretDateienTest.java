@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Path;
 import java.util.Map;
 
+import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -83,5 +84,29 @@ public class SecretDateienTest {
         assertThat(config.getValue("quarkus.mailer.host", String.class)).isEqualTo("asmtp.mail.hostpoint.ch");
         assertThat(config.getOptionalValue("quarkus.mailer.password", String.class)).isEmpty();
         assertThat(config.getOptionalValue("archiv.benachrichtigung.empfaenger.urinet", String.class)).isEmpty();
+    }
+
+    @Test
+    void betriebsdokumentationImProduktionsprofilNichtVerfuegbar() {
+        given().when().get("/q/openapi").then().statusCode(404);
+        given().when().get("/q/swagger-ui").then().statusCode(404);
+        given().when().get("/q/swagger-ui/").then().statusCode(404);
+    }
+
+    @Test
+    void livenessImProduktionsprofilEnthaeltKeinePruefdetails() {
+        var health = given().when().get("/q/health/live").then()
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+                .getMap("");
+
+        assertThat(health).containsOnlyKeys("status", "checks").containsEntry("status", "UP");
+        assertThat(health.get("checks")).isIn(null, java.util.List.of());
+    }
+
+    @Test
+    void kennzahlenBleibenFuerInternesMonitoringVerfuegbar() {
+        given().when().get("/q/metrics").then().statusCode(200);
     }
 }
