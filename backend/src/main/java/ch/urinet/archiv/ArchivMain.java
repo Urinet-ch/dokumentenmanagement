@@ -10,6 +10,7 @@ import ch.urinet.archiv.integration.adapter.in.kommando.MailPasswortEingabe;
 import ch.urinet.archiv.konfiguration.adapter.in.kommando.KonfigurationKommando;
 import ch.urinet.archiv.mandant.adapter.in.kommando.MandantKommando;
 import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestKommando;
+import ch.urinet.archiv.sicherheit.adapter.in.kommando.DatenschluesselKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.TokenKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.WebseitenSchluesselKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SicherungKommando;
@@ -105,6 +106,9 @@ public class ArchivMain implements QuarkusApplication {
 
     @Inject
     TokenKommando token;
+
+    @Inject
+    DatenschluesselKommando datenschluessel;
 
     @Inject
     WebseitenSchluesselKommando webseitenSchluessel;
@@ -252,6 +256,8 @@ public class ArchivMain implements QuarkusApplication {
                     : MandantKommando.gueltig(rest) ? Optional.empty() : Optional.of(MandantKommando.AUFRUF);
             case "token" -> TokenKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(TokenKommando.AUFRUF);
+            case "datenschluessel" -> DatenschluesselKommando.lesen(rest).isPresent() ? Optional.empty()
+                    : Optional.of(DatenschluesselKommando.AUFRUF);
             case "webseite" -> rest.size() >= 1 && rest.getFirst().equals("schluessel")
                     && WebseitenSchluesselKommando.lesen(rest.subList(1, rest.size())).isPresent()
                             ? Optional.empty() : Optional.of(WebseitenSchluesselKommando.AUFRUF);
@@ -273,6 +279,7 @@ public class ArchivMain implements QuarkusApplication {
                     : Optional.of(EmbeddingKommando.AUFRUF);
             default -> Optional.of("Unbekanntes Kommando. " + MandantKommando.AUFRUF + System.lineSeparator()
                     + TokenKommando.AUFRUF + System.lineSeparator() + WebseitenSchluesselKommando.AUFRUF
+                    + System.lineSeparator() + DatenschluesselKommando.AUFRUF
                     + System.lineSeparator() + ManifestKommando.AUFRUF
                     + System.lineSeparator() + SicherungKommando.AUFRUF
                     + System.lineSeparator() + RestoreProbeKommando.AUFRUF
@@ -323,6 +330,7 @@ public class ArchivMain implements QuarkusApplication {
         return switch (liste.getFirst()) {
             case "datenbank" -> 0;
             case "token" -> token.ausfuehren(rest, ergebnis, System.err);
+            case "datenschluessel" -> datenschluessel.ausfuehren(rest, ergebnis, System.err);
             case "webseite" -> webseitenSchluessel.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err);
             case "manifest" -> manifest.ausfuehren(rest, ergebnis, System.err);
             case "restore" -> rest.isEmpty() ? restoreProbe.ausfuehren(rest, ergebnis, System.err)

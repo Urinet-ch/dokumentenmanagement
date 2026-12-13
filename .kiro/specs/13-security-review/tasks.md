@@ -292,7 +292,9 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.8_
 
 - [ ] 46.44 SR-B8-05 Schlüsselwechsel des Datenschlüssels (`tief`) [Backend]
-  - Entscheid Fabian 11.12.2026: als eigene Aufgabe nach dem Start; Status bleibt offen.
+  - Entscheid Fabian 13.12.2026: Umsetzung vor dem Go.
+  - ERGEBNIS: Lokal vorbereitet; PR #1346 bleibt Draft wegen Dateiüberschneidung mit #1297. Vollständige Prüfung und
+    CI stehen aus; der Deploy-Patch unter `docs/betrieb/datenschluessel-deploy.diff` ist offen für Fabian.
   - Betroffen: Spec 02, design.md «Verschluesselung».
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_

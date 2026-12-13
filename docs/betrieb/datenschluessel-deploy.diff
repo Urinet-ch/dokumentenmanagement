@@ -1,0 +1,164 @@
+--- a/.github/workflows/infomaniak-deploy.yml
++++ b/.github/workflows/infomaniak-deploy.yml
+@@ -67,4 +67,5 @@
+           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
+           ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
++          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
+           ARCHIV_SMTP_PASSWORT: ${{ secrets.ARCHIV_SMTP_PASSWORT }}
+           NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
+@@ -87,4 +88,5 @@
+             archiv_sftp_schluessel
+             archiv_data_key
++            archiv_data_key_vorher
+             archiv_smtp_passwort
+             namenssperre_salz
+@@ -135,4 +137,5 @@
+             "$ARCHIV_SFTP_SCHLUESSEL" \
+             "$ARCHIV_DATA_KEY" \
++            "$ARCHIV_DATA_KEY_VORHER" \
+             "$ARCHIV_SMTP_PASSWORT" \
+             "$NAMENSSPERRE_SALZ" \
+@@ -194,4 +197,5 @@
+           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
+           ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
++          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
+           NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
+           KEYCLOAK_VERWALTUNG_SECRET: ${{ secrets.KEYCLOAK_VERWALTUNG_SECRET }}
+@@ -251,6 +255,31 @@
+             pruefe_32 NAMENSSPERRE_SALZ "$NAMENSSPERRE_SALZ"
+           fi
++          # Ohne Präfix gilt Version 1; nur der Base64-Teil wird auf 32 Bytes geprüft.
++          pruefe_datenschluessel() {
++            local name="$1" wert="$2" version=1
++            wert="${wert#"${wert%%[![:space:]]*}"}"
++            wert="${wert%"${wert##*[![:space:]]}"}"
++            if [[ "$wert" == *:* ]]; then
++              version="${wert%%:*}"
++              wert="${wert#*:}"
++              if [[ ! "$version" =~ ^[0-9]{1,10}$ ]] ||
++                 (( 10#$version < 1 || 10#$version > 2147483647 )); then
++                echo "::error::$name hat eine ungültige Version"; fehlt=1; return
++              fi
++              version=$((10#$version))
++            fi
++            pruefe_32 "$name" "$wert"
++            if [ "$name" = ARCHIV_DATA_KEY ]; then aktuelle_version="$version"
++            else vorherige_version="$version"; fi
++          }
++          aktuelle_version= vorherige_version=
+           if [ -n "$ARCHIV_DATA_KEY" ]; then
+-            pruefe_32 ARCHIV_DATA_KEY "$ARCHIV_DATA_KEY"
++            pruefe_datenschluessel ARCHIV_DATA_KEY "$ARCHIV_DATA_KEY"
++          fi
++          if [ -n "$ARCHIV_DATA_KEY_VORHER" ]; then
++            pruefe_datenschluessel ARCHIV_DATA_KEY_VORHER "$ARCHIV_DATA_KEY_VORHER"
++            if [ -z "$aktuelle_version" ] || [ "$aktuelle_version" = "$vorherige_version" ]; then
++              echo "::error::Datenschlüssel benötigen unterschiedliche Versionen und einen aktuellen Schlüssel"; fehlt=1
++            fi
+           fi
+           if [ -n "$ARCHIV_MANIFEST_KEY" ] &&
+@@ -328,2 +357,3 @@
+           # und der Mail-Eingang ruht
++          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
+           ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
+@@ -367,4 +397,5 @@
+           schreibe archiv_sftp_schluessel "$ARCHIV_SFTP_SCHLUESSEL"
+           schreibe archiv_data_key "$ARCHIV_DATA_KEY"
++          schreibe archiv_data_key_vorher "$ARCHIV_DATA_KEY_VORHER"
+           schreibe archiv_smtp_passwort "$ARCHIV_SMTP_PASSWORT"
+           schreibe namenssperre_salz "$NAMENSSPERRE_SALZ"
+@@ -397,5 +428,5 @@
+             python3 .github/scripts/scram-verifier.py "$rolle" < "bundle/secrets/$rolle" > "bundle/secrets/${rolle}_scram"
+           done
+-          echo "22 Secret-Dateien geschrieben"
++          echo "23 Secret-Dateien geschrieben"
+-
++
+       - name: SSH vorbereiten
+--- a/deploy/infomaniak/compose.yml
++++ b/deploy/infomaniak/compose.yml
+@@ -63,4 +63,6 @@
+       - archiv_db_app
+       - archiv_db_owner
++      - archiv_data_key
++      - archiv_data_key_vorher
+       - namenssperre_salz
+     networks:
+@@ -148,2 +150,3 @@
+       # Spec 02 (Mail-Eingang): leer, solange das Geheimnis ARCHIV_DATA_KEY fehlt; dann ruht der Mail-Eingang
++      - archiv_data_key_vorher
+       - archiv_data_key
+@@ -510,4 +513,6 @@
+   archiv_data_key:
+     file: ./secrets/archiv_data_key
++  archiv_data_key_vorher:
++    file: ./secrets/archiv_data_key_vorher
+   archiv_smtp_passwort:
+     file: ./secrets/archiv_smtp_passwort
+--- a/tools/deploy_compose_probe.py
++++ b/tools/deploy_compose_probe.py
+@@ -30,4 +30,5 @@
+     "archiv_manifest_key",
+     "archiv_data_key",
++    "archiv_data_key_vorher",
+     "archiv_smtp_passwort",
+     "namenssperre_salz",
+@@ -115,5 +116,5 @@
+         if name in passwoerter or name in {
+             "archiv_db_owner_scram", "archiv_db_app_scram", "keycloak_db_scram", "archiv_manifest_key",
+-            "archiv_data_key", "namenssperre_salz",
++            "archiv_data_key", "archiv_data_key_vorher", "namenssperre_salz",
+         }:
+             continue
+@@ -121,4 +122,5 @@
+-
++
+     schreibe_secret(secrets_dir, "archiv_data_key", base64.b64encode(secrets.token_bytes(32)) + b"\n")
++    schreibe_secret(secrets_dir, "archiv_data_key_vorher", b"")
+     schreibe_secret(secrets_dir, "namenssperre_salz", base64.b64encode(secrets.token_bytes(32)) + b"\n")
+     ausfuehren(
+--- a/backend/src/test/java/ch/urinet/archiv/gemeinsam/WorkflowSecrets.java
++++ b/backend/src/test/java/ch/urinet/archiv/gemeinsam/WorkflowSecrets.java
+@@ -34,5 +34,5 @@
+             "KEYCLOAK_VERWALTUNG_SECRET", "KEYCLOAK_SMTP_PASSWORT",
+             // Spec 02, Aufgabe 6.1: Datenschlüssel für Zugangsdaten in der DB (Mail-Eingang), optional
+-            "ARCHIV_DATA_KEY",
++            "ARCHIV_DATA_KEY", "ARCHIV_DATA_KEY_VORHER",
+             // Aufgabe 5.6 (Entscheid Fabian 14.11.2026): Passwort des Postfachs für Benachrichtigungen, optional
+             "ARCHIV_SMTP_PASSWORT",
+--- a/tools/pruefe_compose_konsistenz.py
++++ b/tools/pruefe_compose_konsistenz.py
+@@ -227,3 +227,4 @@
+                 befehl = [befehl]
+-            migration_secrets = {"archiv_db_app", "archiv_db_owner", "namenssperre_salz"}
++            migration_secrets = {"archiv_db_app", "archiv_db_owner", "namenssperre_salz",
++                                 "archiv_data_key", "archiv_data_key_vorher"}
+             if (secret_namen != migration_secrets
+@@ -231,3 +232,3 @@
+                 melde("MIGRATION_SECRETS", f"{ort}.secrets",
+-                      "Migration muss auf ihre benötigten Datenbank- und Bestandsmigration-Secrets begrenzt sein.")
++                      "Migration und Kommando müssen auf ihre benötigten Secrets begrenzt sein.")
+         health = dienst.get("healthcheck") or {}
+--- a/tools/test_pruefe_compose_konsistenz.py
++++ b/tools/test_pruefe_compose_konsistenz.py
+@@ -153,3 +153,4 @@
+         migration["command"] = ["java", "-Darchiv.secrets.pflicht=archiv_db_app"]
+-        migration["secrets"] = ["archiv_db_app", "archiv_db_owner", "namenssperre_salz"]
++        migration["secrets"] = ["archiv_db_app", "archiv_db_owner", "namenssperre_salz",
++                                "archiv_data_key", "archiv_data_key_vorher"]
+         daten["services"]["migration"] = migration
+--- a/tools/tests/test_deploy_log_maskierung.py
++++ b/tools/tests/test_deploy_log_maskierung.py
+@@ -44,2 +44,3 @@
+             "ARCHIV_DB_POSTGRES": "synthetic-secret",
++            "ARCHIV_DATA_KEY_VORHER": "synthetic-previous-key",
+             "SECRET_DATEINAMEN": "archiv_db_postgres\narchiv_db_owner_scram",
+@@ -71,2 +72,3 @@
+             "synthetic-secret",
++            "synthetic-previous-key",
+             "archiv_db_owner_scram",
+@@ -83,3 +85,3 @@
+         )
+-        self.assertIn('echo "22 Secret-Dateien geschrieben"', self.workflow)
++        self.assertIn('echo "23 Secret-Dateien geschrieben"', self.workflow)
+         self.assertNotIn("ls bundle bundle/secrets", self.workflow)
