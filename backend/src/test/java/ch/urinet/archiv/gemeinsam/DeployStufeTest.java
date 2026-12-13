@@ -271,13 +271,25 @@ class DeployStufeTest {
                 synthetischeDatei(dateien, ziel);
             }
         }
-        SmallRyeConfig config = SecretPruefungTestzugang.config(umgebung, dateien);
+        Map<String, String> systemProperties = new HashMap<>();
+        Object befehl = dienst.get("command");
+        if (befehl instanceof List<?> argumente) {
+            argumente.stream().map(String::valueOf)
+                    .filter(argument -> argument.startsWith("-D") && argument.contains("="))
+                    .forEach(argument -> {
+                        int trenner = argument.indexOf('=');
+                        systemProperties.put(argument.substring(2, trenner), argument.substring(trenner + 1));
+                    });
+        }
+        SmallRyeConfig config = SecretPruefungTestzugang.config(umgebung, dateien, systemProperties);
         assertThat(config.getValue("smallrye.config.source.file.locations", String.class))
                 .as("Secret-Verzeichnis von Dienst %s", dienstName).isEqualTo("/run/secrets");
         SmallRyeConfig standard = prodConfig(Map.of());
         for (String schluessel : List.of("archiv.secrets.pflicht", "archiv.secrets.pflicht-migration")) {
-            if (!pruefeStandardPflicht && "archiv.secrets.pflicht".equals(schluessel)
-                    || !pruefeStandardMigrationsPflicht && "archiv.secrets.pflicht-migration".equals(schluessel)) {
+            if ("archiv.secrets.pflicht".equals(schluessel)
+                    && (!pruefeStandardPflicht || systemProperties.containsKey(schluessel))
+                    || "archiv.secrets.pflicht-migration".equals(schluessel)
+                    && !pruefeStandardMigrationsPflicht) {
                 continue;
             }
             assertThat(config.getOptionalValues(schluessel, String.class).orElse(List.of()))
