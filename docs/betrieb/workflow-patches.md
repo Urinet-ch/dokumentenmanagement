@@ -13,21 +13,21 @@ Workflow-Dateien im Worktree bleiben unverändert. «Risiko» meint hier nur
 | `ci-pr-ready-draft-race.diff` | CI-Ereignisbehandlung anpassen | — (keine direkte Kennung im Patch) | Anwendbar | Keine erkannte | 1; vor den übrigen anwendbaren CI-Patches | Mittel |
 | `ci-pruefwerkzeuge-workflow.diff` | CI-Prüfwerkzeuge ergänzen | — | Anwendbar | CI-Patches | Mit den übrigen CI-Patches abgleichen | Mittel |
 | `compose-konsistenz-ci.diff` | Compose-Prüfung in CI | — (keine direkte Kennung im Patch) | Bereits angewendet | Keine | Nicht erneut anwenden | Niedrig |
-| `deploy-environment-workflow.diff` | Deploy-Umgebung ergänzen | — | Zurückgestellt | 21 Secrets im Environment `produktion` | Erst Secrets eintragen, danach Patch anwenden | Mittel |
-| `deploy-log-maskierung-workflow.diff` | Deploy-Log-Maskierung | KBDEPLOYLOG | Angewendet | Deploy-Patches | Nicht erneut anwenden | Hoch |
-| `deploy-netzpruefung-workflow.diff` | Deploy-Netzprüfung | KBDEPLOYLOG | Angewendet | `tools/pruefe_deploy_netze.py`; Deploy-Patches | Nicht erneut anwenden | Hoch |
-| `deploy-rollback-pruefung.diff` | Deploy-Ablauf prüfen | — (keine direkte Kennung im Patch) | Angewendet | Überschneidet sich mit Deploy-Patches | Nicht erneut anwenden | Hoch |
+| `deploy-environment-workflow.diff` | Deploy-Umgebung ergänzen | — | Anwendbar | Deploy-Patches | Mit den übrigen Deploy-Patches abgleichen | Mittel |
+| `deploy-log-maskierung-workflow.diff` | Deploy-Log-Maskierung | KBDEPLOYLOG | Anwendbar; textueller Vorschlag | Deploy-Patches | Mit der Deploy-Patch-Gruppe prüfen | Hoch |
+| `deploy-netzpruefung-workflow.diff` | Deploy-Netzprüfung | KBDEPLOYLOG | Anwendbar | `tools/pruefe_deploy_netze.py`; Deploy-Patches | Mit der Deploy-Patch-Gruppe prüfen | Hoch |
+| `deploy-rollback-pruefung.diff` | Deploy-Ablauf prüfen | — (keine direkte Kennung im Patch) | Anwendbar | Überschneidet sich mit Deploy-Patches | 4; erst nach Abgleich der zusammengehörigen Deploy-Patches | Hoch |
 | `keycloak-secrets-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Konflikt: Deploy-Patches | Deploy-Patches | Als Patch-Gruppe erneut testen | Hoch |
 | `leistungsmessung-ci.diff` | Leistungsmessung in CI berücksichtigen | Spec 01, Req 3.2, 5.5, 14.3 | Konflikt: CI-Patches | CI-Patches | Mit den CI-Patches abgleichen; Reihenfolge vor Anwendung neu testen | Mittel |
 | `namenssperre-salz-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Konflikt: Deploy-Patches | Deploy-Patches | Als Patch-Gruppe erneut testen | Hoch |
 | `restore-probe-testweg-workflow.diff` | Testweg der Restore-Probe anpassen | Spec 01, Aufgabe 31.4 | Konflikt: aktueller Stand | Aktueller Restore-Workflow | Zurückstellen; mit dem aktuellen Workflow neu erstellen und testen | Hoch |
 | `restore-zaehlvergleich-workflow.diff` | Zählvergleich im Restore-Test ergänzen | Spec 01, Aufgabe 31.4 | Konflikt: aktueller Stand | Aktueller Restore-Workflow | Zurückstellen; mit dem aktuellen Workflow neu erstellen und testen | Mittel |
-| `secretformate-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Angewendet | Überschneidet sich mit SFTP-Deploy-Patches | Nicht erneut anwenden | Hoch |
+| `secretformate-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Anwendbar | Überschneidet sich mit SFTP-Deploy-Patches | 3; nur nach Abgleich mit den SFTP-Deploy-Patches | Hoch |
 | `sicherung-shelltests-workflow.diff` | Sicherungs- und Restore-Shelltests in CI ausführen | SR-B13-09 | Anwendbar | Aktueller CI-Stand | Nach den Sicherungsänderungen; mit allen Workflow-Patches erneut prüfen | Niedrig |
 | `sftp-ci-dependabot.diff` | Update- und CI-Prüfung «SFTP-CI/Dependabot» | SR-B12-04 | Anwendbar | Keine erkannte | 2; unabhängig von den Deploy-Patches | Mittel |
 | `sftp-deploy-workflow-cidrs.diff` | SFTP-Deploy-Ablauf anpassen | Spec 09, Aufgaben 28.3–28.4; Req 16.18 | Konflikt: Deploy-Patches | SFTP-Deploy-Patches und Deploy-Prüfung | Gemeinsam mit `sftp-deploy-workflow.diff` vor den übrigen Deploy-Patches abgleichen | Hoch |
 | `sftp-deploy-workflow.diff` | SFTP-Deploy-Ablauf anpassen | Spec 09, Aufgabe 28.3; Req 16.18 | Konflikt: Deploy-Patches | SFTP-Deploy-Patches und Deploy-Prüfung | Gemeinsam mit `sftp-deploy-workflow-cidrs.diff` vor den übrigen Deploy-Patches abgleichen | Hoch |
-| `sicherungsalarm-workflow.diff` | Sicherungsalarm im Deploy berücksichtigen | — | Angewendet | Deploy-Patches | Nicht erneut anwenden | Mittel |
+| `sicherungsalarm-workflow.diff` | Sicherungsalarm im Deploy berücksichtigen | — | Anwendbar | Deploy-Patches | Mit der Deploy-Patch-Gruppe prüfen | Mittel |
 | `speicherbudget-deploy-workflow.diff` | Speicherbudget im Deploy-Workflow prüfen | Spec 01, Req 16.18 | Bereits angewendet | Keine | Nicht erneut anwenden | Niedrig |
 | `traefik-rauchtest-ci.diff` | Rauchtest in CI ergänzen | — (keine direkte Kennung im Patch) | Anwendbar | Keine erkannte | 5; nach den anderen anwendbaren CI-Patches | Mittel |
 | `werkzeug-dienst-budget-workflow.diff` | Budgetprüfung im Deploy-Workflow | Spec 01, Req 16.30 | Bereits angewendet | Keine | Nicht erneut anwenden | Niedrig |
@@ -60,3 +60,12 @@ entfernt werden. Sie bleiben in diesem PR unverändert:
 - `compose-konsistenz-ci.diff`
 - `speicherbudget-deploy-workflow.diff`
 - `werkzeug-dienst-budget-workflow.diff`
+
+## Deploy-Gruppe: Anwendung vom 13.12.2026
+
+Der Status dieses Abschnitts ersetzt den früheren Tabellenstatus: Die Patches
+`deploy-log-maskierung-workflow.diff`, `deploy-netzpruefung-workflow.diff`,
+`sicherungsalarm-workflow.diff`, `secretformate-workflow.diff` und
+`deploy-rollback-pruefung.diff` sind angewendet und nicht erneut anzuwenden.
+`deploy-environment-workflow.diff` bleibt zurückgestellt: Fabian trägt zuerst
+die 21 Secrets im Environment `produktion` ein; erst danach folgt der Patch.
