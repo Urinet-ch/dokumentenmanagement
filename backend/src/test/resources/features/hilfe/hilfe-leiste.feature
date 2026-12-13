@@ -36,6 +36,23 @@ Funktionalität: Hilfe-Leiste ohne Verlassen der aktuellen Seite
     Und ich die Hilfe-Leiste öffne
     Dann ist die Hilfe-Leiste 375 Pixel breit
 
+  @req-9.2
+  Szenario: Die Gruppen beider Inhaltsverzeichnisse sind auf dem Handy gut bedienbar
+    Angenommen ein Bildschirm mit 375 Pixel Breite
+    Wenn ich die Seite «/hilfe» öffne
+    Dann sind die Gruppenlinks im Inhaltsverzeichnis der Seite mindestens 44 Pixel hoch
+    Wenn ich die Hilfe-Leiste öffne
+    Dann sind die Gruppenlinks im Inhaltsverzeichnis der Leiste mindestens 44 Pixel hoch
+
+  @req-9.2
+  Szenario: Auch die vollständigen Gruppen sind auf dem Handy gut bedienbar
+    Angenommen ein Bildschirm mit 375 Pixel Breite
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich in der App «/hilfe» aufrufe
+    Dann sind die Gruppenlinks im Inhaltsverzeichnis der Seite mindestens 44 Pixel hoch
+    Wenn ich die Hilfe-Leiste öffne
+    Dann sind die Gruppenlinks im Inhaltsverzeichnis der Leiste mindestens 44 Pixel hoch
+
   @req-4.5
   Szenario: Die Leiste ist am breiten Bildschirm breiter als 480 und höchstens 760 Pixel breit
     Angenommen ein Bildschirm mit 1280 Pixel Breite
