@@ -36,7 +36,8 @@ class SteuerMappeHandlerGrenzenTest {
     @Test
     void grenzeJeEingabedateiBrichtDenAuftragKontrolliertAb() throws Exception {
         List<SteuerMappeInhalt.Beleg> belege = belege(1, 1);
-        pruefen(belege, Map.of(belege.getFirst().schluessel(), SteuerMappeGrenzen.MAX_EINGABEDATEI + 1),
+        pruefen(belege, Map.of(belege.getFirst().schluessel(),
+                        SteuerMappeGrenzen.STANDARD.maxEingabedatei() + 1),
                 SteuerMappeGrenzen.Grund.EINGABEDATEI);
     }
 
@@ -46,7 +47,7 @@ class SteuerMappeHandlerGrenzenTest {
         Map<String, Long> groessen = new HashMap<>();
         for (int i = 0; i < belege.size(); i++) {
             groessen.put(belege.get(i).schluessel(), i < 5
-                    ? SteuerMappeGrenzen.MAX_EINGABEDATEI : 1L);
+                    ? SteuerMappeGrenzen.STANDARD.maxEingabedatei() : 1L);
         }
         pruefen(belege, groessen, SteuerMappeGrenzen.Grund.EINGABEN);
     }
@@ -55,7 +56,7 @@ class SteuerMappeHandlerGrenzenTest {
     void ausgabegrenzeBrichtDenAuftragKontrolliertAb(@TempDir Path temp) throws Exception {
         UUID id = UUID.randomUUID();
         Speicher speichern = new Speicher(mappe(id));
-        SteuerMappePdf pdf = (jahr, inhalt, dateien, ziel, scratch) -> {
+        SteuerMappePdf pdf = (jahr, inhalt, dateien, ziel, scratch, grenzen) -> {
             throw new SteuerMappeGrenzen.Ueberschritten(SteuerMappeGrenzen.Grund.AUSGABE);
         };
         AblagePort ablage = (AblagePort) java.lang.reflect.Proxy.newProxyInstance(
@@ -66,7 +67,7 @@ class SteuerMappeHandlerGrenzenTest {
         SteuerMappeHandler handler = new SteuerMappeHandler(speichern, jahr -> new SteuerMappeInhalt(List.of()), pdf,
                 ablage, (mandant, jahr, mappeId) -> {
                     throw new AssertionError("Bei überschrittener Ausgabegrenze darf keine Meldung versandt werden");
-                }, temp, Optional.empty());
+                }, SteuerMappeGrenzen.STANDARD, temp, Optional.empty());
         Auftrag auftrag = new Auftrag(1, new MandantCode("urinet"), SteuerMappeHandler.TYP,
                 new Nutzlast(Map.of(SteuerMappeHandler.MAPPE_ID, id)), 1);
 
@@ -89,11 +90,12 @@ class SteuerMappeHandlerGrenzenTest {
                     }
                     throw new UnsupportedOperationException("Unerwarteter Ablageaufruf: " + methode.getName());
                 });
-        SteuerMappePdf pdf = (jahr, inhalt, dateien, ziel, scratch) -> {
+        SteuerMappePdf pdf = (jahr, inhalt, dateien, ziel, scratch, grenzen) -> {
             throw new AssertionError("PDF darf bei überschrittener Eingabegrenze nicht erstellt werden");
         };
         SteuerMappeHandler handler = new SteuerMappeHandler(speichern, quelle, pdf, ablage, (mandant, jahr, mappeId) ->
-                { }, java.nio.file.Path.of(System.getProperty("java.io.tmpdir")), Optional.empty());
+                { }, SteuerMappeGrenzen.STANDARD, java.nio.file.Path.of(System.getProperty("java.io.tmpdir")),
+                Optional.empty());
         Auftrag auftrag = new Auftrag(1, new MandantCode("urinet"), SteuerMappeHandler.TYP,
                 new Nutzlast(Map.of(SteuerMappeHandler.MAPPE_ID, id)), 1);
 

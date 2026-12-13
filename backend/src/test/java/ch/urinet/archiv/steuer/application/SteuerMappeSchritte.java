@@ -828,11 +828,15 @@ public class SteuerMappeSchritte {
     public void grenzeUeberschritten(String grenze) throws Exception {
         try {
             switch (grenze) {
-                case "DOKUMENTE" -> SteuerMappeGrenzen.dokumente(SteuerMappeGrenzen.MAX_DOKUMENTE + 1L);
-                case "SEITEN" -> SteuerMappeGrenzen.seiten(SteuerMappeGrenzen.MAX_SEITEN + 1);
+                case "DOKUMENTE" ->
+                        SteuerMappeGrenzen.STANDARD.dokumente(SteuerMappeGrenzen.STANDARD_DOKUMENTE + 1L);
+                case "SEITEN" ->
+                        SteuerMappeGrenzen.STANDARD.seiten(SteuerMappeGrenzen.STANDARD_SEITEN + 1);
                 case "EINGABEDATEI" ->
-                        SteuerMappeGrenzen.eingabedatei(SteuerMappeGrenzen.MAX_EINGABEDATEI + 1);
-                case "EINGABEN" -> SteuerMappeGrenzen.eingaben(SteuerMappeGrenzen.MAX_EINGABEN + 1);
+                        SteuerMappeGrenzen.STANDARD.eingabedatei(
+                                SteuerMappeGrenzen.STANDARD_EINGABEDATEI + 1);
+                case "EINGABEN" ->
+                        SteuerMappeGrenzen.STANDARD.eingaben(SteuerMappeGrenzen.STANDARD_EINGABEN + 1);
                 case "AUSGABE" -> ausgabeUeberschreiten();
                 default -> throw new IllegalArgumentException("Unbekannte Grenze: " + grenze);
             }
@@ -947,11 +951,11 @@ public class SteuerMappeSchritte {
 
     private void ausgabeUeberschreiten() throws Exception {
         OutputStream ziel = new SteuerMappeHandler.AusgabeBegrenzer(OutputStream.nullOutputStream(),
-                SteuerMappeGrenzen.MAX_AUSGABE);
+                SteuerMappeGrenzen.STANDARD.maxAusgabe());
         byte[] block = new byte[8 * 1024 * 1024];
         long geschrieben = 0;
-        while (geschrieben < SteuerMappeGrenzen.MAX_AUSGABE) {
-            int laenge = (int) Math.min(block.length, SteuerMappeGrenzen.MAX_AUSGABE - geschrieben);
+        while (geschrieben < SteuerMappeGrenzen.STANDARD.maxAusgabe()) {
+            int laenge = (int) Math.min(block.length, SteuerMappeGrenzen.STANDARD.maxAusgabe() - geschrieben);
             ziel.write(block, 0, laenge);
             geschrieben += laenge;
         }
