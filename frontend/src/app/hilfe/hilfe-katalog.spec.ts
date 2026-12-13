@@ -9,6 +9,7 @@ import { HILFE_GRUPPEN, HILFE_KATALOG, bedingungErfuellt } from './hilfe-katalog
 interface Dateisystem {
   existsSync(pfad: string): boolean;
   readdirSync(pfad: string): string[];
+  readFileSync(pfad: string, kodierung: 'utf8'): string;
 }
 const fs = (
   globalThis as unknown as { process: { getBuiltinModule(name: string): Dateisystem } }
@@ -58,6 +59,16 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
     }
     for (const eintrag of HILFE_KATALOG)
       expect(HILFE_GRUPPEN, eintrag.anker).toContain(eintrag.gruppe);
+  });
+
+  it('hält die Gruppentitel des eigenständigen Prototyps mit den Texten der App gleich', () => {
+    const prototyp = fs.readFileSync('../docs/oberflaeche/prototyp.html', 'utf8');
+    const definition = prototyp.match(/const HILFE_GRUPPEN=\{([\s\S]*?)\};/);
+    expect(definition).not.toBeNull();
+    const titel = [...definition![1].matchAll(/^\s*(\w+):'([^']*)',\s*$/gm)];
+    expect(Object.fromEntries(titel.map(([, id, text]) => [id, text]))).toEqual(
+      TEXTE.hilfe.gruppen,
+    );
   });
 
   it('ein Unterabschnitt gehört zu einem Abschnitt, der vor ihm steht', () => {
