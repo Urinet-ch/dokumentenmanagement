@@ -81,7 +81,8 @@ class SicherungExportGrossobjektTest {
 
         export.zuwachs(mandant, "lauf-test", v -> true, senke);
 
-        long rahmen = SicherungBucketExport.BUCKET_FORMAT.length() + 4 + "probe".length() + 4 + "lauf-test".length()
+        long rahmen = SicherungBucketExport.BUCKET_FORMAT.length() + 4 + mandant.wert().length()
+                + 4 + "lauf-test".length()
                 + 4 + 4 + key.length() + 4 + versionId.length()
                 + 8 + 8 + 4 + 32;
         assertThat(senke.anzahl).isEqualTo(rahmen + GROESSE);
