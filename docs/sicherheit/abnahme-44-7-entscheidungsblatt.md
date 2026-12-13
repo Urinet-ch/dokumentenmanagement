@@ -30,9 +30,9 @@ dieser Tabelle enthalten. Sie ist daher **keine Gesamtzahl aller Befunde**.
 
 «Teilweise» fasst die Registerwerte `teilweise` und `teilweise nachgeprüft` zusammen;
 der jeweilige Rest bleibt offen. `behoben` belegt keine Nachprüfung. Der Bericht
-führt `angenommen` ausdrücklich als Status, darunter zwei tiefe Befunde und einen
-Hinweis. Offene Aufgaben oder Restpunkte werden nicht allein durch einen
-nachgeprüften Teilnachweis geschlossen.
+führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 am 11.12.2026 sowie
+SR-B9-05 am 08.12.2026. Offene Aufgaben oder Restpunkte werden nicht allein durch
+einen nachgeprüften Teilnachweis geschlossen.
 
 Zusätzlich sind **30 Kennungen aus B7, B12 und B14** noch nicht mit dem öffentlichen
 Kurzformenregister abgeglichen. Bis zum Abgleich gelten sie für die Abnahme als
@@ -62,7 +62,9 @@ aktiven Penetrationstest und echte Belege.
 
 Die beiden Infra-Review-Kennungen verweisen nur auf nummerierte Punkte des privaten
 Registers; die Titel sind neutrale Platzhalter, keine Befundbeschreibung. Sie sind
-zusätzlich zu den sieben Hoch-Zeilen der öffentlichen Tabelle offen.
+zusätzlich zu den sieben Hoch-Zeilen der öffentlichen Tabelle offen: zusammen neun
+Hoch-Punkte, davon sieben mit Nachprüfung und zwei offen. Davon unberührt bleiben
+offene Restpunkte, Registerabweichungen und noch ausstehende Einstufungen.
 
 Die Nachprüfungen stehen im [Review-Bericht](review-2026-12.md) und in
 [Spec 13, Aufgaben 46.20, 46.40–46.41, 46.60, 46.100–46.101 und 46.120](../../.kiro/specs/13-security-review/tasks.md);
@@ -72,7 +74,8 @@ ab; bei SR-B8-01 auch die Stufe. Bis Review/Zweitlesung die Register nachgeführ
 und abgeglichen hat, bleiben diese Abweichungen für die Abnahme offen; bei der Stufe
 gilt vorsorglich `hoch`. Für SR-B2-01 und SR-B6-01 bleiben zudem die jeweiligen
 Gesamtaufgaben offen. Ein offener Aufgabenhaken widerruft nicht den belegten
-Teilnachweis.
+Teilnachweis. Der betriebliche Nachweis zu SR-B5-01 bleibt im Rahmen der
+[Prüfliste Betrieb](pruefliste-betrieb.md) offen.
 
 Für die noch nicht entschiedene Einstufung gilt vorsorglich die höhere Stufe;
 die folgenden Zeilen sind bereits als `mittel` in der obigen Registerzählung
@@ -83,11 +86,15 @@ enthalten und dürfen nicht zusätzlich gezählt werden:
 | SR-B11-01 | Netzwerkzugriff der Dienste | hoch / mittel, Entscheid offen | offen |
 | SR-B11-02 | Zugang zu Verwaltungsfunktionen | hoch / mittel, Entscheid offen | offen |
 
+SR-B12-03 ist noch nicht öffentlich abgeglichen und nicht in der Registerzählung
+enthalten; die Einstufung bleibt ebenfalls für Fabian offen.
+
 ## Entscheide und Handlungen für Fabian
 
 | Entscheid / Handlung | Anleitung |
 | --- | --- |
 | SR-B11-01 und SR-B11-02 als `hoch` oder `mittel` einstufen; bis zum Entscheid die höhere Stufe berücksichtigen. Eine Stufe nur mit Begründung senken. | [Spec 13, Requirement 7.2](../../.kiro/specs/13-security-review/requirements.md); [Review-Bericht](review-2026-12.md) |
+| SR-B12-03 einstufen; bis zum Entscheid die höhere Stufe berücksichtigen. | [Spec 13, Requirement 7.2](../../.kiro/specs/13-security-review/requirements.md); [Deploy-Environment](../betrieb/deploy-environment.md) |
 | Ein zulässiges Restrisiko mit Datum und Begründung annehmen. | [Spec 13, Requirement 7.6](../../.kiro/specs/13-security-review/requirements.md); [Review, Abschnitt «Weg eines Befunds»](review-2026-12.md) |
 | Über die Anwendung verbleibender Workflow-Patches entscheiden; Workflow-Dateien bleiben in diesem PR unverändert. | [Workflow-Patches](../betrieb/workflow-patches.md) und die dort verlinkten Patch-Dateien |
 | SR-B12-03: Environment `produktion` einrichten, erforderliche Secrets geschützt eintragen und prüfen; erst danach den Patch prüfen und anwenden. | [Deploy-Environment](../betrieb/deploy-environment.md) |
@@ -96,7 +103,7 @@ enthalten und dürfen nicht zusätzlich gezählt werden:
 | Restore-Probe mit synthetischen Daten am 16.12. ausführen und geschützt nachweisen. | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | Golden-Lauf zu SR-B7-Z3 veranlassen und Ergebnis geschützt nachweisen. | [Spec 13, Aufgabe 43.7](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |
 | Bewusste Annahme der fehlenden unabhängigen Freigabe auf `main` als mittleres Restrisiko beachten: Entscheid Fabian vom 12.12.2026, bereits getroffen. | [Abschlussbericht, Restrisiken](abschlussbericht-2026-12.md#restrisiken) |
-| Pentest erst nach 44.7 und Behebung der Hoch-Befunde freigeben; getrennte Testinstanz, menschlichen Tester und Umfang festlegen. | [Spec 13, Aufgabe 45.4](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |
+| Pentest erst nach 44.7 und Behebung der Hoch-Befunde schriftlich freigeben; getrennte Testinstanz, autorisierten menschlichen Tester und Umfang festlegen. | [Spec 13, Aufgabe 45.4](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |
 | Bericht freigeben und 44.7 im Go/No-go festhalten; echte Belege bleiben bis zur gesonderten Freigabe ausgeschlossen. | [Spec 13, Requirement 8.2–8.3](../../.kiro/specs/13-security-review/requirements.md); [Go/No-go 18.12.](../betrieb/go-no-go-18-12.md); [Checkliste echte Belege](../betrieb/start-echtbelege.md) |
 
 ## Abnahme erteilt, wenn …
