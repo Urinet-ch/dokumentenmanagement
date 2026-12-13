@@ -12,16 +12,20 @@ Datum, verantwortliche Person, Realm und Ergebnis der Prüfungen im geschützten
 keine Tokens, Client-Secrets oder personenbezogenen Angaben ins Repository schreiben.
 
 1. Einen neuen lokalen Snapshot-Pfad **ausserhalb des Repos** festlegen, dessen Verzeichnis für den
-   ausführenden Prozess erreichbar ist. Der Snapshot enthält die Client-Darstellungen und Scope-Zuordnungen beider
-   Clients und kann vertrauliche Konfiguration enthalten: Zugriff auf die betreibende Person beschränken, Datei
-   geschützt aufbewahren und nach den betrieblichen Vorgaben entfernen. Die Vorlage schreibt mit Rechten 600 und
-   überschreibt keinen vorhandenen Snapshot.
+   ausführenden Prozess erreichbar ist. Der Snapshot enthält nur die für den Rückweg benötigten Client-Felder
+   und die Scope-Zuordnungen, aber keine Client-Secrets. Die Vorlage schreibt mit Rechten 600 und überschreibt
+   keinen vorhandenen Snapshot. Zugriff auf die betreibende Person beschränken; nie ins Repository oder Ticket
+   übernehmen und erst nach bestandener Token- und Funktionsprüfung einschliesslich allfälliger Kopien nach den
+   betrieblichen Vorgaben sicher löschen.
 2. Trockenlauf: `bash <vorlagenpfad>/full-scope-abschalten-vorlage.sh --snapshot <snapshot-datei>`.
    Er zeigt den Plan ohne Keycloak-Aufrufe oder Änderungen. Anschliessend mit authentifiziertem `kcadm` ausführen:
    `bash <vorlagenpfad>/full-scope-abschalten-vorlage.sh --snapshot <snapshot-datei> --ausfuehren`.
-   Die Vorlage sichert zuerst beide Clients, ergänzt dann fehlende Realm-Rollen und die drei
-   `realm-management`-Rollen und fragt erst danach mit `ABSCHALTEN` nach der Bestätigung. Bei Abbruch oder Fehler:
-   Snapshot aufbewahren, Zustand prüfen und mit neuem Snapshot-Pfad wiederholen; einzelne Änderungen können bereits
+   Die Vorlage prüft zuerst, ob `roles` bei beiden und `kc-admin-api` bei `archiv-verwaltung` als Default-Scope
+   zugeordnet sind. Fehlt eine Zuordnung, bricht sie ohne Snapshot und vor jeder Zuordnung oder Änderung von Full Scope
+   ab. Danach sichert sie beide Clients und ergänzt fehlende Realm-Rollen und die drei
+   `realm-management`-Rollen, fragt mit `ABSCHALTEN` nach der Bestätigung und liest nach jeder Änderung den
+   Wert zur Kontrolle zurück. Bei Abbruch oder Fehler:
+   einen vorhandenen Snapshot aufbewahren, Zustand prüfen und mit neuem Snapshot-Pfad wiederholen; einzelne Änderungen können bereits
    erfolgt sein. Die Vorlage entfernt keine bestehenden Zuordnungen.
 3. Für die folgenden Testkonten jeweils ein **neues** Access-Token beziehen und die Claims vor und nach der
    Umstellung vergleichen; bei interaktiven Konten zusätzlich das ID-Token prüfen. Für jedes Konto anmelden und
@@ -38,4 +42,4 @@ keine Tokens, Client-Secrets oder personenbezogenen Angaben ins Repository schre
    Weitere tatsächlich zugewiesene Rollen und Claims dürfen durch die Umstellung nicht unerwartet wegfallen.
    Ausgestellte Tokens gelten bis zu ihrem Ablauf unverändert; die Änderung erscheint erst nach neuem Login oder
    Refresh beziehungsweise beim Dienstkonto im neu bezogenen Token. Tokens nicht in das Protokoll übernehmen.
-4. Bei Abweichung Rückweg: `bash <vorlagenpfad>/full-scope-abschalten-vorlage.sh --snapshot <snapshot-datei> --zurueck --ausfuehren` und `ZURUECK` bestätigen; danach neue Tokens und Funktionen erneut prüfen. Der Rückweg stellt ausschliesslich die gespeicherten `fullScopeAllowed`-Werte wieder her und lässt ergänzte Zuordnungen bestehen.
+4. Bei Abweichung Rückweg: `bash <vorlagenpfad>/full-scope-abschalten-vorlage.sh --snapshot <snapshot-datei> --zurueck --ausfuehren` und `ZURUECK` bestätigen; danach neue Tokens und Funktionen erneut prüfen. Ein Rückweg-Trockenlauf ohne `--ausfuehren` validiert den Snapshot nicht. Der Rückweg stellt ausschliesslich die gespeicherten `fullScopeAllowed`-Werte wieder her und lässt ergänzte Zuordnungen bestehen. Den Snapshot erst nach bestandener erneuter Token- und Funktionsprüfung löschen.

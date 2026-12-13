@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
+source "$repo_root/deploy/backup/test/shelltest-diagnose.sh"
 script="$repo_root/deploy/backup/restore-uebung-lokal.sh"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
 production_compose_file="$repo_root/deploy/infomaniak/compose.yml"
 properties_file="$repo_root/backend/src/main/resources/application.properties"
 temp=$(mktemp -d)
-trap 'rm -rf -- "$temp"' EXIT
+shelltest_start "$temp"
 
 bin="$temp/bin"
 mkdir -p "$bin"
@@ -16,13 +17,6 @@ export MOCK_BACKUP_TEST="$repo_root/deploy/backup/test/taeglich-test.sh"
 export MOCK_TAEGLICH_SCRIPT="$repo_root/deploy/backup/taeglich.sh"
 export MOCK_IMAGES="$temp/images"
 : > "$MOCK_LOG"
-
-assert() {
-  if ! "$@"; then
-    printf 'Test fehlgeschlagen: %s\n' "$*" >&2
-    exit 1
-  fi
-}
 
 compose_images() {
   awk '$1 == "image:" { print $2 }' "$compose_file"
@@ -347,10 +341,15 @@ MOCK
 chmod +x "$bin"/*
 export PATH="$bin:$PATH"
 
+SHELLTEST_RELEVANT_STDOUT="$temp/erfolg.stdout"
+SHELLTEST_RELEVANT_STDERR="$temp/erfolg.stderr"
 if ! "$script" >"$temp/erfolg.stdout" 2>"$temp/erfolg.stderr"; then
-  cat "$temp/erfolg.stderr" >&2
-  exit 1
+  shelltest_abbruch 'Restore-Übung mit synthetischer Sicherung' \
+    'Vollständiger lokaler Restore-Roundtrip mit Exit-Code 0' \
+    "$temp/erfolg.stdout" "$temp/erfolg.stderr"
 fi
+SHELLTEST_RELEVANT_STDOUT=
+SHELLTEST_RELEVANT_STDERR=
 assert grep -q '^OK      Shelltests des täglichen Exports' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase quelle' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter täglicher Export' "$temp/erfolg.stdout"

@@ -7,6 +7,8 @@ import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -65,6 +67,45 @@ class SteuerUebersichtTest {
         assertThatThrownBy(() -> service.gemeinsamAendern(2026, auswahl, null, "KATEGORIE", "Grund", "inhaber"))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
+    }
+
+    @Test
+    void nichtSichtbareMehrfachauswahlIstNichtGefunden() {
+        UUID dokument = UUID.randomUUID();
+        UUID markierung = UUID.randomUUID();
+        UUID fremdesDokument = UUID.randomUUID();
+        UUID fremdeMarkierung = UUID.randomUUID();
+        SteuerUebersicht service = abfrageMit(zeile(markierung, dokument, 2));
+
+        assertThatThrownBy(() -> service.gemeinsamAendern(2026,
+                List.of(new SteuerUebersicht.Auswahl(fremdesDokument, fremdeMarkierung, 2)),
+                2027, null, "Korrektur", "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+    }
+
+    @Test
+    void sichtbareMehrfachauswahlMitVeraltetemStandBleibtVersionskonflikt() {
+        UUID dokument = UUID.randomUUID();
+        UUID markierung = UUID.randomUUID();
+        SteuerUebersicht service = abfrageMit(zeile(markierung, dokument, 2));
+
+        assertThatThrownBy(() -> service.gemeinsamAendern(2026,
+                List.of(new SteuerUebersicht.Auswahl(dokument, markierung, 1)),
+                2027, null, "Korrektur", "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.VERSION_KONFLIKT));
+    }
+
+    private static SteuerUebersicht abfrageMit(SteuerUebersichtAbfrage.Zeile zeile) {
+        return new SteuerUebersicht((aktion, jahr) -> { }, kategorien(true),
+                new SteuerAbfrageStub(jahr -> List.of(zeile)), null);
+    }
+
+    private static SteuerUebersichtAbfrage.Zeile zeile(UUID markierung, UUID dokument, int version) {
+        BigDecimal betrag = new BigDecimal("12.34");
+        return new SteuerUebersichtAbfrage.Zeile(markierung, dokument, version, LocalDate.of(2026, 12, 31),
+                "Partner", "FIRMA_A", "Firma A", betrag, "CHF", betrag, betrag, true, "Korrektur");
     }
 
     private static SteuerkategorienAbfrage kategorien(boolean aktiv) {

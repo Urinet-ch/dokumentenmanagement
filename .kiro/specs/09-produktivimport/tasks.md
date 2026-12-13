@@ -317,12 +317,18 @@ Das Geschäftsjahr folgt dem Rechnungs- bzw. Belegdatum; das Steuerjahr wird dar
   - _Anforderungen: 2.9, 16.1_
   - _Abhängig von: 28.6, 28.10, 29.1_
 
-- [ ] 29.11 Geschäfts- und Steuerjahr nach Rechnungsdatum [Backend] [QA]
+- [x] 29.11 Geschäfts- und Steuerjahr nach Rechnungsdatum [Backend] [QA]
+  - Gilt für alle in der Konfiguration genannten Mandanten, Standard urinet.
   - Vor dem Go am 18.12.2026 umsetzen und testen: Geschäftsjahr aus dem Rechnungs- bzw. Belegdatum
     bestimmen, nicht aus Eingangs- oder Importdatum; das Steuerjahr wird bei der Erfassung aus dem Datum vorbelegt
     und bleibt für eine begründete Korrektur änderbar. Vorbelegung und Änderung automatisiert prüfen.
   - Umsetzung und automatisierte Tests für Bestätigung, Generator, Metadatenänderung, Vollständigkeitsbericht,
-    Jahresexport und Steuerjahr-Vorbelegung; der manuelle Steuerjahresabschluss bleibt offen.
+    Jahresexport und Steuerjahr-Vorbelegung; der manuelle Steuerjahresabschluss bleibt bei Fabian offen.
+  - Teilstand auf main geprüft: Bestätigung, Generator, Metadatenänderung, Vollständigkeitsbericht,
+    Steuerjahr-Vorbelegung mit begründeter Korrektur sowie Dublettenentscheid sind bereits implementiert und
+    automatisiert abgedeckt. Der Jahresexport ist mit einem synthetischen Eingang 2027 für einen Beleg von 2026
+    ergänzt; ohne Belegdatum wird der Eingang in Schweizer Zeit weiterhin ausdrücklich als Vorbelegung kenntlich
+    gemacht.
   - Regressionstests für Bestätigung, Vollständigkeitsbericht und Jahresexport; ein Beleg mit Datum 2026, der erst
     2027 eingeht oder importiert wird, muss in den Auswertungen dem Jahr 2026 zugeordnet bleiben. Steuerjahresabschluss
     vor dem Go manuell durch Fabian prüfen.

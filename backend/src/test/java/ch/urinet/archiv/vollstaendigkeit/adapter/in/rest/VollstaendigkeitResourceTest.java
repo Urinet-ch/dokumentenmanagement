@@ -15,6 +15,7 @@ import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
+import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
@@ -29,6 +30,8 @@ import static org.hamcrest.Matchers.equalTo;
 
 @QuarkusTest
 class VollstaendigkeitResourceTest {
+
+    private record ApiFehler(String type, String title, String detail, String fehlercode) { }
 
     @Inject MandantProvisionierung provisionierung;
     @Inject AgroalDataSource datenbank;
@@ -120,7 +123,15 @@ class VollstaendigkeitResourceTest {
                     .body("{\"text\":\"Synthetischer Grund\"}").put(pfad).then().statusCode(204);
             given().auth().oauth2(inhaber).contentType(ContentType.JSON)
                     .body("{\"text\":\"Synthetischer Grund\"}").put(pfad).then().statusCode(409);
-            given().auth().oauth2(inhaberVhf).delete(pfad).then().statusCode(404);
+            String unbekannterSchluessel = UUID.randomUUID().toString().replace("-", "")
+                    + UUID.randomUUID().toString().replace("-", "");
+            String unbekannterPfad = "/api/v1/vollstaendigkeit/testregel/2003/luecken/" + unbekannterSchluessel;
+            Response fremdeBegruendung = given().auth().oauth2(inhaberVhf).delete(pfad);
+            Response unbekannteBegruendung = given().auth().oauth2(inhaberVhf).delete(unbekannterPfad);
+            assertThat(fremdeBegruendung.statusCode()).isEqualTo(404);
+            assertThat(unbekannteBegruendung.statusCode()).isEqualTo(404);
+            assertThat(apiFehler(fremdeBegruendung)).isEqualTo(apiFehler(unbekannteBegruendung));
+            assertThat(fremdeBegruendung.asString()).doesNotContain(schluessel);
             given().auth().oauth2(inhaberVhf).contentType(ContentType.JSON)
                     .body("{\"text\":\"Anderer synthetischer Grund\"}").put(pfad).then().statusCode(204);
             given().auth().oauth2(inhaberVhf).delete(pfad).then().statusCode(204);
@@ -180,6 +191,11 @@ class VollstaendigkeitResourceTest {
             assertThat(zeilen.next()).isTrue();
             return zeilen.getLong(1);
         }
+    }
+
+    private ApiFehler apiFehler(Response antwort) {
+        return new ApiFehler(antwort.jsonPath().getString("type"), antwort.jsonPath().getString("title"),
+                antwort.jsonPath().getString("detail"), antwort.jsonPath().getString("fehlercode"));
     }
 
     private Kennungen kennungen(String token) {

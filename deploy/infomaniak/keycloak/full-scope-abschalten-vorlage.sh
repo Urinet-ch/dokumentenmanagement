@@ -29,16 +29,13 @@ fi
 command -v jq >/dev/null || { echo "jq fehlt." >&2; exit 1; }
 ordner=$(cd "$(dirname "$snapshot")" && pwd -P)
 snapshot="$ordner/$(basename "$snapshot")"
-repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null || :)
-if [[ -n $repo && ( $snapshot == "$repo" || $snapshot == "$repo/"* ) ]]; then
-  echo "Der Snapshot muss ausserhalb des Repos liegen." >&2
-  exit 1
-fi
-repo=$(git rev-parse --show-toplevel 2>/dev/null || :)
-if [[ -n $repo && ( $snapshot == "$repo" || $snapshot == "$repo/"* ) ]]; then
-  echo "Der Snapshot muss ausserhalb des Repos liegen." >&2
-  exit 1
-fi
+for verzeichnis in "$(dirname "$0")" "."; do
+  repo=$(git -C "$verzeichnis" rev-parse --show-toplevel 2>/dev/null || :)
+  if [[ -n $repo && ( $snapshot == "$repo" || $snapshot == "$repo/"* ) ]]; then
+    echo "Der Snapshot muss ausserhalb des Repos liegen." >&2
+    exit 1
+  fi
+done
 umask 077
 arbeit=$(mktemp -d "${TMPDIR:-/tmp}/keycloak-full-scope.XXXXXX")
 trap 'rm -rf -- "$arbeit"' EXIT
@@ -49,8 +46,19 @@ client_id() {
     [.[] | select(.clientId == $name) | .id | select(type == "string" and length > 0)]
     | if length == 1 then .[0] else error("Client fehlt oder ist mehrdeutig") end'
 }
+full_scope_setzen() {
+  local id=$1 wert=$2 name=$3
+  kc update "clients/$id" -s "fullScopeAllowed=$wert"
+  if ! kc get "clients/$id" | jq -e --arg id "$id" --argjson wert "$wert" \
+    '.id == $id and .fullScopeAllowed == $wert' >/dev/null; then
+    echo "Full Scope für Client $name (ID $id) nach der Änderung nicht bestätigt. Zuvor erfolgreich geändert: ${geaendert:-keiner}; auch der aktuelle Client kann geändert sein. Zustand prüfen und gegebenenfalls zurücksetzen." >&2
+    return 1
+  fi
+  geaendert=$name
+}
 pwa=$(client_id archiv-pwa)
 verwaltung=$(client_id archiv-verwaltung)
+geaendert=
 
 if $zurueck; then
   [[ -f $snapshot && ! -L $snapshot ]] || { echo "Snapshot fehlt oder ist ein symbolischer Link." >&2; exit 1; }
@@ -65,20 +73,32 @@ if $zurueck; then
   for name in archiv-pwa archiv-verwaltung; do
     id=$(jq -er --arg name "$name" '.clients[$name].client.id' "$snapshot")
     wert=$(jq -er --arg name "$name" '.clients[$name].client.fullScopeAllowed | tostring' "$snapshot")
-    kc update "clients/$id" -s "fullScopeAllowed=$wert"
+    full_scope_setzen "$id" "$wert" "$name"
   done
   echo "Full Scope gemäss Snapshot wiederhergestellt; Rollenzuordnungen bleiben bestehen."
   exit 0
 fi
 
 [[ ! -e $snapshot && ! -L $snapshot ]] || { echo "Snapshot existiert bereits; neuen Pfad wählen." >&2; exit 1; }
+for id in "$pwa" "$verwaltung"; do
+  kc get "clients/$id/default-client-scopes" > "$arbeit/default-scopes.json"
+  if ! jq -e 'type == "array" and any(.[]; .name == "roles")' "$arbeit/default-scopes.json" >/dev/null; then
+    echo "Erforderlicher Default-Scope roles fehlt; Full Scope wurde nicht geändert." >&2
+    exit 1
+  fi
+  if [[ $id == "$verwaltung" ]] && ! jq -e 'type == "array" and any(.[]; .name == "kc-admin-api")' "$arbeit/default-scopes.json" >/dev/null; then
+    echo "Erforderlicher Default-Scope kc-admin-api fehlt; Full Scope wurde nicht geändert." >&2
+    exit 1
+  fi
+done
+
 for name in archiv-pwa archiv-verwaltung; do
   if [[ $name == archiv-pwa ]]; then id=$pwa; else id=$verwaltung; fi
-  kc get "clients/$id" > "$arbeit/$name-client.json"
+  kc get "clients/$id" | jq -e --arg id "$id" --arg name "$name" '
+    select(.id == $id and .clientId == $name and (.fullScopeAllowed | type == "boolean"))
+    | {id, clientId, fullScopeAllowed}
+  ' > "$arbeit/$name-client.json"
   kc get "clients/$id/scope-mappings" > "$arbeit/$name-mappings.json"
-  jq -e --arg id "$id" --arg name "$name" '
-    .id == $id and .clientId == $name and (.fullScopeAllowed | type == "boolean")
-  ' "$arbeit/$name-client.json" >/dev/null
   jq -e 'type == "object"' "$arbeit/$name-mappings.json" >/dev/null
 done
 jq -n --arg realm "$realm" \
@@ -113,7 +133,8 @@ done
 echo "Rollenzuordnungen gesetzt. Full Scope für beide Clients abschalten? Eingabe: ABSCHALTEN"
 read -r bestaetigung
 [[ $bestaetigung == ABSCHALTEN ]] || { echo "Abgebrochen; Full Scope wurde nicht abgeschaltet." >&2; exit 1; }
-for id in "$pwa" "$verwaltung"; do
-  kc update "clients/$id" -s fullScopeAllowed=false
+for name in archiv-pwa archiv-verwaltung; do
+  if [[ $name == archiv-pwa ]]; then id=$pwa; else id=$verwaltung; fi
+  full_scope_setzen "$id" false "$name"
 done
 echo "Full Scope abgeschaltet; neue Tokens und Dienstkonto prüfen."
