@@ -73,6 +73,8 @@ class SecretPruefungTest {
 
         assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_APP, String.class))
                 .hasMessageContaining("archiv_api_token_pepper");
+        assertThatThrownBy(() -> config("kommando", Map.of()).getValue(DB_APP, String.class))
+                .hasMessageContaining("archiv_api_token_pepper");
     }
 
     @Test
@@ -190,16 +192,29 @@ class SecretPruefungTest {
 
     @Test
     void restoreKommandoVerlangtKeineMigrationsSecrets() throws IOException {
-        dateien("archiv_db_app", "archiv_api_token_pepper");
+        dateien("archiv_db_app");
         SmallRyeConfig kommando = config("kommando", Map.of(
                 "archiv.db.migration-separat", "true",
                 "archiv.db.kommando-ohne-eigentuemer", "true",
                 SecretPruefung.PFLICHT, "archiv_db_app",
                 SecretPruefung.MIGRIEREN, "false",
+                SecretPruefung.KOMMANDO_API_TOKEN_AKTIV, "false",
                 SecretPruefung.ADMIN_URL, ""));
 
         assertThatCode(() -> kommando.getOptionalValue(DB_OWNER, String.class)).doesNotThrowAnyException();
         assertThat(kommando.getValue(DB_APP, String.class)).isEqualTo("attrappe-archiv_db_app");
+    }
+
+    @Test
+    void apiTokenPepperBleibtFuerApiRolleAuchBeiDeaktiviertemKommandoTokenPflicht() throws IOException {
+        dateien("archiv_db_app");
+        SmallRyeConfig api = config("api", Map.of(
+                SecretPruefung.PFLICHT, "archiv_db_app",
+                SecretPruefung.MIGRIEREN, "false",
+                SecretPruefung.KOMMANDO_API_TOKEN_AKTIV, "false",
+                SecretPruefung.ADMIN_URL, ""));
+
+        assertThatThrownBy(() -> api.getValue(DB_APP, String.class)).hasMessageContaining("archiv_api_token_pepper");
     }
 
     @Test
