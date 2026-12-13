@@ -199,6 +199,26 @@ jobs:
         run: |
           fehlt=0
           pruefe() { if [ -z "$2" ]; then echo "::error::$1 fehlt (Secret bzw. Variable im Repo setzen)"; fehlt=1; fi; }
+          # Mehrzeilige Schlüsseldateien: Ein auf eine Zeile geschrumpfter oder abgeschnittener
+          # Wert liess am 13.12.2026 den SFTP-Dienst in einer Neustartschleife laufen. Darum die
+          # Struktur prüfen (der Inhalt wird nie ausgegeben): jeder Block steht auf eigenen
+          # Zeilen (BEGIN, Base64, END), und das Base64 beginnt mit «openssh-key-v1».
+          pruefe_pem() {
+            local name="$1" wert="$2" bloecke
+            bloecke="$(printf '%s\n' "$wert" | awk '
+              /^-----BEGIN OPENSSH PRIVAT[E] KEY-----[[:space:]]*$/ { if (innen) bad = 1; innen = 1; zeilen = 0; next }
+              /^-----END OPENSSH PRIVAT[E] KEY-----[[:space:]]*$/ { if (!innen || zeilen < 2) bad = 1; innen = 0; n++; next }
+              innen { if ($0 !~ /^[A-Za-z0-9+\/=]+[[:space:]]*$/) bad = 1; zeilen++; next }
+              $0 !~ /^[[:space:]]*$/ { bad = 1 }
+              END { if (innen || n < 1) bad = 1; print bad ? "BAD" : n }')"
+            if [ "$bloecke" = "BAD" ] ||
+               [ "$(printf '%s\n' "$wert" | awk '/^-----BEGIN/ {i=1; next} /^-----END/ {exit} i {printf "%s", $0}' | head -c 24 | base64 -d 2>/dev/null | head -c 14)" != "openssh-key-v1" ]; then
+              echo "::error::$name ist kein vollständiger OpenSSH-Schlüssel (BEGIN, Base64-Zeilen, END je auf eigener Zeile, nichts abgeschnitten)"; fehlt=1
+            fi
+          }
+          if [ -n "$SSH_KEY" ]; then pruefe_pem INFOMANIAK_SSH_KEY "$SSH_KEY"; fi
+          if [ -n "$ARCHIV_SFTP_HOSTKEY" ]; then pruefe_pem ARCHIV_SFTP_HOSTKEY "$ARCHIV_SFTP_HOSTKEY"; fi
+          if [ -n "$ARCHIV_SFTP_SCHLUESSEL" ]; then pruefe_pem ARCHIV_SFTP_SCHLUESSEL "$ARCHIV_SFTP_SCHLUESSEL"; fi
           pruefe INFOMANIAK_SSH_KEY "$SSH_KEY"
           pruefe INFOMANIAK_KNOWN_HOSTS "$KNOWN_HOSTS"
           pruefe INFOMANIAK_ANDERE_APPS_HEALTH "$ANDERE_APPS"

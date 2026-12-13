@@ -93,6 +93,23 @@ class WorkflowSecretsTest {
         assertThat(ausfuehren(skript, gueltig, "", "kein-schluessel")).isNotZero();
     }
 
+    @Test
+    void formatpruefungVerlangtVollstaendigeMehrzeiligeOpenSshSchluessel() throws Exception {
+        String skript = vorgeschlagenesSkript();
+        String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
+        String manifest = schluessel("ED25519");
+        String ssh = openSshSchluessel();
+        for (String name : List.of("SSH_KEY", "ARCHIV_SFTP_HOSTKEY", "ARCHIV_SFTP_SCHLUESSEL")) {
+            assertThat(ausfuehren(skript, gueltig, "", manifest, Map.of(name, ssh + ssh))).as(name + " mit zwei Blöcken")
+                    .isZero();
+            for (String kaputt : List.of("attrappe", ssh.replace("\n", " "), ssh.substring(0, ssh.length() / 2),
+                    ssh.replace("-----END", "-----ENDE"))) {
+                assertThat(ausfuehren(skript, gueltig, "", manifest, Map.of(name, kaputt))).as(name + " kaputt")
+                        .isNotZero();
+            }
+        }
+    }
+
     private String vorgeschlagenesSkript() throws Exception {
         Path workflow = temporaer.resolve(".github/workflows/infomaniak-deploy.yml");
         Files.createDirectories(workflow.getParent());
@@ -121,6 +138,24 @@ class WorkflowSecretsTest {
         return prozess.waitFor();
     }
 
+    private static String openSshSchluesselCache;
+
+    private static synchronized String openSshSchluessel() throws IOException, InterruptedException {
+        if (openSshSchluesselCache == null) {
+            Path ordner = Files.createTempDirectory("ssh-attrappe");
+            Path datei = ordner.resolve("schluessel");
+            Process prozess = new ProcessBuilder("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", datei.toString())
+                    .redirectErrorStream(true).start();
+            prozess.getInputStream().readAllBytes();
+            assertThat(prozess.waitFor()).as("Synthetischen OpenSSH-Schlüssel erzeugen").isZero();
+            openSshSchluesselCache = Files.readString(datei);
+            Files.delete(datei);
+            Files.deleteIfExists(ordner.resolve("schluessel.pub"));
+            Files.delete(ordner);
+        }
+        return openSshSchluesselCache;
+    }
+
     private static String schluessel(String algorithmus) throws IOException, InterruptedException {
         Process prozess = new ProcessBuilder("openssl", "genpkey", "-algorithm", algorithmus)
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
@@ -131,6 +166,11 @@ class WorkflowSecretsTest {
 
     private static int ausfuehren(String skript, String salz, String daten, String manifest)
             throws IOException, InterruptedException {
+        return ausfuehren(skript, salz, daten, manifest, Map.of());
+    }
+
+    private static int ausfuehren(String skript, String salz, String daten, String manifest,
+                                  Map<String, String> abweichend) throws IOException, InterruptedException {
         ProcessBuilder builder = new ProcessBuilder("bash", "-e", "-o", "pipefail", "-c", skript)
                 .redirectErrorStream(true);
         Map<String, String> umgebung = builder.environment();
@@ -141,6 +181,11 @@ class WorkflowSecretsTest {
                 "ARCHIV_API_TOKEN_PEPPER")) {
             umgebung.put(name, "attrappe");
         }
+        String ssh = openSshSchluessel();
+        for (String name : List.of("SSH_KEY", "ARCHIV_SFTP_HOSTKEY", "ARCHIV_SFTP_SCHLUESSEL")) {
+            umgebung.put(name, ssh);
+        }
+        umgebung.putAll(abweichend);
         umgebung.put("NAMENSSPERRE_SALZ", salz);
         umgebung.put("ARCHIV_DATA_KEY", daten);
         umgebung.put("ARCHIV_MANIFEST_KEY", manifest);
