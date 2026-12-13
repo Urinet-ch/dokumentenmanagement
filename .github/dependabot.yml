@@ -87,6 +87,13 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build(deps)"
+    ignore:
+      # Surefire/Failsafe 3.7.0 machte am 13.12.2026 main rot (MandantVerbindungTest); #1333 setzte das Backend auf 3.6.1
+      # zurück. Updates ab 3.7.0 erst nach Entscheid (Rücknahme dieser Regel zusammen mit einem grünen Vollauf).
+      - dependency-name: "org.apache.maven.plugins:maven-surefire-plugin"
+        versions: [">=3.7.0"]
+      - dependency-name: "org.apache.maven.plugins:maven-failsafe-plugin"
+        versions: [">=3.7.0"]
     groups:
       snakeyaml:
         patterns:

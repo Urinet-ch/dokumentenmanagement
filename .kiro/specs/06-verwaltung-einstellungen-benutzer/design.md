@@ -175,6 +175,14 @@ backend/src/main/java/ch/urinet/archiv/
   (`Semaphore`, Wartezeit 200 ms, sonst 503 `UEBERLASTET`); Schreibaufrufe nie wiederholt; Leseaufrufe höchstens einmal nach
   200 ms; Schutzschalter nach 3 Fehlern in Folge innerhalb 30 s für 30 s (ohne Bibliothek, ein Zähler und ein Zeitstempel).
   Keine Ausnahme der Keycloak-Meldungen in Antworten oder Logs (Requirement 5.6).
+  Präzisierung 13.12.2026: Bei abgelehnten 4xx-Antworten werden ausschliesslich die JSON-Textfelder `errorMessage`,
+  `error_description` und `error` intern mit festen Mustern verglichen. Das Log enthält nur eine eigene Kategorie
+  `REDIRECT_URI_UNGUELTIG`, `CLIENT_UNBEKANNT`, `EMAIL_FEHLT`, `MAILVERSAND_FEHLGESCHLAGEN` oder `SONSTIGE`;
+  unbekanntes oder ungültiges JSON ergibt `SONSTIGE`. Kein Antworttext oder Fragment gelangt in Log oder Client-Antwort;
+  die Kategorie selbst erscheint ebenfalls nicht in der Client-Antwort. Das Log nennt ausserdem Methode und
+  Pfad-Schablone aus der Positivliste (nie den konkreten Pfad oder Query-Werte). Bei jedem Keycloak-Update sind die
+  Positivliste, Pfad-Schablonen und bekannten Fehlermuster anhand der aktualisierten Version zu prüfen; die Version wird
+  nicht protokolliert.
   Nachbesserung Review PR 348: Für den Schutzschalter zählen nur Transportfehler, Zeitüberschreitungen, 5xx und 401/403 des
   Dienstkontos; andere 4xx (400, 404, 405) zählen nicht. 409 wird als `IdentitaetsDienst.KonfliktException` weitergereicht;
   der Anlagevorgang bildet ihn nach geklärtem Fehlerabschluss neutral auf `BENUTZER_EXISTIERT` ab. Bei 401 wird der gecachte Token verworfen, ein lesender Aufruf wird genau

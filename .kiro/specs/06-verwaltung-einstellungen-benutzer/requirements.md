@@ -353,7 +353,9 @@ und nur im Mandanten des Inhabers anfasst, damit ein Fehler oder ein Einbruch in
    503 `IDENTITAETSDIENST_NICHT_ERREICHBAR` und `Retry-After` antworten; FALLS Keycloak mit einem unerwarteten 4xx
    (insbesondere 401 oder 403 für das Dienstkonto) antwortet, DANN SOLL es mit HTTP 502 `IDENTITAETSDIENST_FEHLER`
    antworten und einen Alarm auslösen (6.7). Antworten und Logs SOLLEN keine Meldungen, Namen oder Werte von
-   Keycloak enthalten, nur Fehler-ID, Klasse und Status. Nachweis: JUnit (`KeycloakAdminAdapterTest`,
+   Keycloak enthalten, nur Fehler-ID, Klasse und Status. Zusätzlich ist im Log eine eigene Kategorie aus einer festen
+   Liste zulässig, die ausschliesslich intern durch Abgleich bekannter Muster bestimmt wird; Texte oder Fragmente der
+   Keycloak-Antwort bleiben ausgeschlossen (Präzisierung 13.12.2026). Nachweis: JUnit (`KeycloakAdminAdapterTest`,
    `ProblemAbbildungTest`).
 7. Das Archiv SOLL mehrstufige Vorgänge (Anlegen, Rolle setzen, Einladung senden) so ausführen, dass entweder alles
    gelingt oder der Zustand vor dem Vorgang wiederhergestellt wird (Kompensation, z. B. den eben angelegten Benutzer

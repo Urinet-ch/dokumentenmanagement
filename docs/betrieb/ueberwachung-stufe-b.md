@@ -60,6 +60,7 @@ festzulegen; weder ein erfundener Wert noch ein fehlender Messpunkt darf als ein
 | Aufträge und Eingangskorb | `archiv_auftraege{mandant,status="FEHLER"}`, `OFFEN`, `LAEUFT`, `archiv_dokumente` und `archiv_eingangskorb` je Mandant beobachten. Fehleraufträge nach betrieblich festgelegter Schwelle und Wartezeit melden. Der Dokumentalarm nach > 1 h ist **kein** Ersatz für einen Fehlerauftragsalarm. |
 | Korrekturquote | `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` und `archiv_ki_feld_korrekturquote` je Mandant/Feld erfassen; Gauge gilt seit Prozessstart, 90-Tage-Quote aus den Zählern berechnen. |
 | JVM-Speicher | `archiv_jvm_speicher_prozent` je Pool: Warnung ab 85 %, kritisch ab 95 %; Heap nach letzter GC. Die App mailt je Bereich und Stufe. Fehlendes Maximum ergibt keine Reihe und muss separat geklärt werden. |
+| SMTP-Anmeldung | `mail_versand_konfiguriert` und `mail_versand_anmeldung_ok` unabhängig vom Mailweg beobachten. Bei `0` der Anmeldung das Passwort des Postfachs prüfen, das GitHub-Secret `ARCHIV_SMTP_PASSWORT` neu setzen und über die Pipeline deployen. Fehlt die Anmeldung trotz konfiguriertem Passwort nach dem Start, ist das ein eigener Alarm, kein Erfolg. `mail_versand_letzter_erfolg_sekunden` zeigt die Unix-Zeit des letzten Erfolgs seit Prozessstart; vor einem Erfolg fehlt sie. |
 | Fachliche Alarme | App-Mail bei Dokument > 1 h in `VERARBEITUNG`, `FEHLER` oder `ARCHIVIERUNG_FEHLER`, fehlendem Manifest, gescheitertem Prüflauf und fehlendem/zu altem Sicherungsexport. Sicherungsprüfung ist standardmässig aus und nach 31.7 erst bei laufender täglicher Sicherung einzuschalten (`archiv.ueberwachung.sicherung-aktiv`). Einzelheiten und Grenzen: [Alarme](../alarme.md). |
 | Sicherung und Restore-Probe | Fehlschlag des Sicherungs- bzw. Probe-Workflows unabhängig von der App melden. **Zusätzlich** im Monitoring fehlgeschlagenen Probe-Lauf und letzten grünen Lauf **älter als 35 Tage** alarmieren; fehlender, unlesbarer, zukünftiger oder veralteter Status ist ein eigener Alarm, kein Erfolg. Statusquelle und Zeitstempel im Infra-Verfahren nachweisen; Exportalter der App ist kein Restore-Nachweis. |
 | Gesamte VPS | Jeden OOM-Abbruch auf der VPS und jede fehlgeschlagene Health einer anderen App unabhängig überwachen; nur Anzahl und Zeitpunkt dokumentieren, keine fremden Namen. In Stufe B Fabian alarmieren und nicht weiter deployen, bis er entschieden hat; das Archiv nicht automatisch stoppen. Vor dem Wechsel gilt 16.18. |
@@ -70,6 +71,21 @@ Kanal, Zuständigkeit, Wiederholungen und Eskalation legt Fabian ausserhalb des 
 Zustellungsnachweis. Fehlt bei der App Empfänger oder SMTP-Passwort, startet sie trotzdem und eine Mail kann ausbleiben
 ([Einrichtung](../../README.md#benachrichtigungen-per-mail-spec-01-aufgabe-56)). Auch einen Ausfall dieses Mailwegs
 unabhängig erkennen und einen zugestellten synthetischen Test belegen.
+Die App prüft die Anmeldung nach dem Start und danach alle sechs Stunden ohne Mailversand, mit einer Zeitgrenze von
+zehn Sekunden. Daneben zählt jeder tatsächliche Versandversuch. Bei Zeitüberschreitung oder anderem Verbindungsfehler
+fehlt der Anmeldestatus bis zum nächsten Ergebnis; die letzte Erfolgszeit bleibt erhalten. Die Prüfung belegt keine
+Zustellung. In der Restore-Probe und ohne Passwort findet keine Anmeldung statt.
+
+Für einen Alarm bei fehlendem oder zu altem Versand-Erfolg kann Prometheus den fehlenden Zeitstempel bei
+konfiguriertem Mailversand sowie einen Zeitstempel älter als 24 Stunden gemeinsam prüfen:
+
+```promql
+(time() - mail_versand_letzter_erfolg_sekunden > 86400)
+or
+(mail_versand_konfiguriert == 1 unless mail_versand_letzter_erfolg_sekunden)
+```
+
+Ein fehlender Erfolgszeitstempel ist damit kein Erfolg und löst den Alarm aus, sobald der Versand konfiguriert ist.
 
 **Sicherungsprüfung einschalten:** `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` bleibt ohne Einstellung `false`. Erst nach
 nachgewiesenem erstem Sicherungslauf und bei laufender täglicher Sicherung setzt Fabian die GitHub-Variable auf `true`
@@ -124,7 +140,7 @@ richten keine Alarme ein und ersetzen keine unabhängige Prüfung der laufenden 
    Prüfung fehlgeschlagen. Die Antwort kann interne Details enthalten und gehört nicht ins Repo.
 
    ```sh
-   docker exec "$(docker ps -q --filter label=com.docker.compose.project=archiv --filter label=com.docker.compose.service=api)" bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; cat <&3' | grep -E '^HTTP/|^archiv_(auftraege|dokumente|eingangskorb|jvm_speicher_prozent|ki_feld_)|^mail_versand_konfiguriert'
+   docker exec "$(docker ps -q --filter label=com.docker.compose.project=archiv --filter label=com.docker.compose.service=api)" bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; cat <&3' | grep -E '^HTTP/|^archiv_(auftraege|dokumente|eingangskorb|jvm_speicher_prozent|ki_feld_)|^mail_versand_(konfiguriert|anmeldung_ok|letzter_erfolg_sekunden)'
    ```
 
    Erwartet: HTTP 200 und nach dem Erhebungstakt Reihen für jeden aktiven Mandanten und die JVM-Pools mit Maximum.
