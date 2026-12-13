@@ -179,7 +179,10 @@ backend/src/main/java/ch/urinet/archiv/
   `error_description` und `error` intern mit festen Mustern verglichen. Das Log enthält nur eine eigene Kategorie
   `REDIRECT_URI_UNGUELTIG`, `CLIENT_UNBEKANNT`, `EMAIL_FEHLT`, `MAILVERSAND_FEHLGESCHLAGEN` oder `SONSTIGE`;
   unbekanntes oder ungültiges JSON ergibt `SONSTIGE`. Kein Antworttext oder Fragment gelangt in Log oder Client-Antwort;
-  die Kategorie selbst erscheint ebenfalls nicht in der Client-Antwort.
+  die Kategorie selbst erscheint ebenfalls nicht in der Client-Antwort. Das Log nennt ausserdem Methode und
+  Pfad-Schablone aus der Positivliste (nie den konkreten Pfad oder Query-Werte). Bei jedem Keycloak-Update sind die
+  Positivliste, Pfad-Schablonen und bekannten Fehlermuster anhand der aktualisierten Version zu prüfen; die Version wird
+  nicht protokolliert.
   Nachbesserung Review PR 348: Für den Schutzschalter zählen nur Transportfehler, Zeitüberschreitungen, 5xx und 401/403 des
   Dienstkontos; andere 4xx (400, 404, 405) zählen nicht. 409 wird als `IdentitaetsDienst.KonfliktException` weitergereicht;
   der Anlagevorgang bildet ihn nach geklärtem Fehlerabschluss neutral auf `BENUTZER_EXISTIERT` ab. Bei 401 wird der gecachte Token verworfen, ein lesender Aufruf wird genau

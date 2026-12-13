@@ -765,7 +765,10 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
      */
     private Antwort request(String method, String path, String query, JsonNode body,
                             boolean lesend, Set<Integer> weitereErfolge, boolean kompensation) {
-        pruefePositivliste(method, path);
+        String pfadSchablone = pfadSchablone(method, path);
+        if (pfadSchablone == null) {
+            throw new IllegalArgumentException("Nicht freigegebener Keycloak-Aufruf");
+        }
         if (!kompensation) {
             pruefeSchutzschalter();
         }
@@ -823,8 +826,10 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
                     dienstkontoAlarmVormerken(status);
                 }
                 if (status >= 400 && status < 500) {
-                    LOG.errorf("Keycloak-Dienstkonto abgelehnt: Fehler-ID %s, Ursache %s, HTTP-Status %d, Kategorie %s.",
-                            UUID.randomUUID(), "KeycloakAntwort", status, fehlerkategorie(response.body()));
+                    LOG.errorf("Keycloak-Dienstkonto abgelehnt: Fehler-ID %s, Ursache %s, HTTP-Status %d, "
+                                    + "Operation %s %s, Kategorie %s.",
+                            UUID.randomUUID(), "KeycloakAntwort", status, method, pfadSchablone,
+                            fehlerkategorie(response.body()));
                 } else {
                     LOG.errorf("Keycloak-Dienstkonto abgelehnt: Fehler-ID %s, Ursache %s, HTTP-Status %d.",
                             UUID.randomUUID(), "KeycloakAntwort", status);
@@ -916,8 +921,9 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
                     }
                     if (antwort.statusCode() >= 400 && antwort.statusCode() < 500) {
                         LOG.errorf("Keycloak-Dienstkonto konnte kein Token beziehen: Fehler-ID %s, Ursache %s, "
-                                        + "HTTP-Status %d, Kategorie %s.",
-                                UUID.randomUUID(), "KeycloakAntwort", antwort.statusCode(), fehlerkategorie(antwort.body()));
+                                        + "HTTP-Status %d, Operation POST %s, Kategorie %s.",
+                                UUID.randomUUID(), "KeycloakAntwort", antwort.statusCode(),
+                                pfadSchablone("POST", tokenPath()), fehlerkategorie(antwort.body()));
                     } else {
                         LOG.errorf("Keycloak-Dienstkonto konnte kein Token beziehen: Fehler-ID %s, Ursache %s, HTTP-Status %d.",
                                 UUID.randomUUID(), "KeycloakAntwort", antwort.statusCode());
@@ -1038,10 +1044,21 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     }
 
     void pruefePositivliste(String method, String path) {
+        if (pfadSchablone(method, path) == null) {
+            throw new IllegalArgumentException("Nicht freigegebener Keycloak-Aufruf");
+        }
+    }
+
+    /**
+     * Liefert ausschliesslich die festgelegte Schablone eines erlaubten Aufrufs. Bei einem Keycloak-Update sind diese
+     * Schablonen und die Fehlermuster in fehlerkategorie gegen die aktualisierte Version zu prüfen; die Version wird
+     * absichtlich nicht protokolliert.
+     */
+    private String pfadSchablone(String method, String path) {
         for (String teil : path.split("/", -1)) {
             String klein = teil.toLowerCase(java.util.Locale.ROOT);
             if (klein.matches("\\.+") || klein.contains("%2e") || klein.contains("%2f") || klein.contains("%5c")) {
-                throw new IllegalArgumentException("Nicht freigegebener Keycloak-Aufruf");
+                return null;
             }
         }
         String rootPath = "/admin/realms/" + realm;
@@ -1049,29 +1066,39 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
         String id = "[A-Za-z0-9._~%-]+";
         String users = rootPath + "/users";
         String usersMuster = rootMuster + "/users";
-        boolean erlaubt = path.equals(tokenPath()) && method.equals("POST")
-                || path.equals(users) && Set.of("GET", "POST").contains(method)
-                || path.matches(usersMuster + "/" + id) && Set.of("GET", "PUT", "DELETE").contains(method)
-                || path.matches(usersMuster + "/" + id + "/role-mappings/realm")
-                && Set.of("GET", "POST", "DELETE").contains(method)
-                || path.matches(usersMuster + "/" + id + "/role-mappings/realm/available") && method.equals("GET")
-                || path.matches(rootMuster + "/roles/" + id + "/users") && method.equals("GET")
-                || path.matches(usersMuster + "/" + id + "/execute-actions-email") && method.equals("PUT")
-                || path.matches(usersMuster + "/" + id + "/logout") && method.equals("POST")
-                || path.matches(usersMuster + "/" + id + "/consents") && method.equals("GET")
-                || path.matches(usersMuster + "/" + id + "/consents/" + Pattern.quote(PWA_CLIENT_ID))
-                && method.equals("DELETE")
-                || path.matches(usersMuster + "/" + id + "/credentials") && method.equals("GET")
-                || path.matches(usersMuster + "/" + id + "/credentials/" + id)
-                && method.equals("DELETE")
-                || path.matches(usersMuster + "/" + id + "/federated-identity") && method.equals("GET")
-                || path.matches(usersMuster + "/" + id + "/federated-identity/google")
-                && method.equals("DELETE")
-                || path.matches(rootMuster + "/attack-detection/brute-force/users/" + id)
-                && Set.of("GET", "DELETE").contains(method);
-        if (!erlaubt) {
-            throw new IllegalArgumentException("Nicht freigegebener Keycloak-Aufruf");
+        String benutzer = usersMuster + "/" + id;
+        if (path.equals(tokenPath()) && method.equals("POST")) return "/protocol/openid-connect/token";
+        if (path.equals(users) && Set.of("GET", "POST").contains(method)) return "/users";
+        if (path.matches(benutzer) && Set.of("GET", "PUT", "DELETE").contains(method)) return "/users/{id}";
+        if (path.matches(benutzer + "/role-mappings/realm")
+                && Set.of("GET", "POST", "DELETE").contains(method)) return "/users/{id}/role-mappings/realm";
+        if (path.matches(benutzer + "/role-mappings/realm/available") && method.equals("GET")) {
+            return "/users/{id}/role-mappings/realm/available";
         }
+        if (path.matches(rootMuster + "/roles/" + id + "/users") && method.equals("GET")) return "/roles/{id}/users";
+        if (path.matches(benutzer + "/execute-actions-email") && method.equals("PUT")) {
+            return "/users/{id}/execute-actions-email";
+        }
+        if (path.matches(benutzer + "/logout") && method.equals("POST")) return "/users/{id}/logout";
+        if (path.matches(benutzer + "/consents") && method.equals("GET")) return "/users/{id}/consents";
+        if (path.matches(benutzer + "/consents/" + Pattern.quote(PWA_CLIENT_ID)) && method.equals("DELETE")) {
+            return "/users/{id}/consents/{clientId}";
+        }
+        if (path.matches(benutzer + "/credentials") && method.equals("GET")) return "/users/{id}/credentials";
+        if (path.matches(benutzer + "/credentials/" + id) && method.equals("DELETE")) {
+            return "/users/{id}/credentials/{credentialId}";
+        }
+        if (path.matches(benutzer + "/federated-identity") && method.equals("GET")) {
+            return "/users/{id}/federated-identity";
+        }
+        if (path.matches(benutzer + "/federated-identity/google") && method.equals("DELETE")) {
+            return "/users/{id}/federated-identity/google";
+        }
+        if (path.matches(rootMuster + "/attack-detection/brute-force/users/" + id)
+                && Set.of("GET", "DELETE").contains(method)) {
+            return "/attack-detection/brute-force/users/{id}";
+        }
+        return null;
     }
 
     private void pruefeSchutzschalter() {
