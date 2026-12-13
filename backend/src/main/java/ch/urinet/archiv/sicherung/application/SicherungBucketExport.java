@@ -19,17 +19,23 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /** Stromweiser Export der versionierten Bucket-Inhalte und des dazugehörigen Sperrinventars. */
 @ApplicationScoped
 public class SicherungBucketExport {
 
-    public static final String INVENTAR_FORMAT = "urinet-sicherungsinventar-v1";
-    public static final String BUCKET_FORMAT = "URINET-BUCKET-EXPORT-V1\n";
+    public static final String INVENTAR_FORMAT_V1 = "urinet-sicherungsinventar-v1";
+    public static final String INVENTAR_FORMAT = "urinet-sicherungsinventar-v2";
+    public static final String BUCKET_FORMAT_V1 = "URINET-BUCKET-EXPORT-V1\n";
+    public static final String BUCKET_FORMAT = "URINET-BUCKET-EXPORT-V2\n";
+    public static final String BUCKET_FORMAT_ID_V1 = "urinet-bucket-export-v1";
+    public static final String BUCKET_FORMAT_ID = "urinet-bucket-export-v2";
     private static final int OBJEKT = 0x55424a31;
     private static final int SHA256 = 0x53484131;
     private static final int SEITENGROESSE = 1000;
     private static final List<String> PRAEFIXE = List.of("archiv/", "eingang/", "manifest/");
+    private static final Pattern LAUF_ID = Pattern.compile("^[a-zA-Z0-9._-]{1,128}$");
 
     private final AblagePort ablage;
 
@@ -37,18 +43,39 @@ public class SicherungBucketExport {
         this.ablage = ablage;
     }
 
-    public record InventarZeile(String format, String schluessel, String versionId, boolean loeschmarke, long groesse,
-                                String lastModified, String sha256, String sperrmodus, String retainUntil) {
+    public record InventarKopf(String format, String mandant, String laufId) {
     }
 
-    public void inventar(MandantCode mandant, Consumer<InventarZeile> ausgabe) {
+    public record InventarZeile(String format, String schluessel, String versionId, boolean loeschmarke, long groesse,
+                                String lastModified, String sha256, String sperrmodus, String retainUntil,
+                                String mandant, String laufId) {
+        public InventarZeile(String format, String schluessel, String versionId, boolean loeschmarke, long groesse,
+                             String lastModified, String sha256, String sperrmodus, String retainUntil) {
+            this(format, schluessel, versionId, loeschmarke, groesse, lastModified, sha256, sperrmodus, retainUntil,
+                    null, null);
+        }
+    }
+
+    public record InventarPaket(InventarKopf kopf, List<InventarZeile> zeilen) {
+        public InventarPaket {
+            java.util.Objects.requireNonNull(kopf, "kopf");
+            zeilen = List.copyOf(zeilen);
+        }
+    }
+
+    public static boolean gueltigeLaufId(String laufId) {
+        return laufId != null && LAUF_ID.matcher(laufId).matches();
+    }
+
+    public void inventar(MandantCode mandant, String laufId, Consumer<InventarZeile> ausgabe) {
+        pruefeLaufId(laufId);
         for (String praefix : PRAEFIXE) {
             forEachVersion(mandant, praefix, version -> {
                 Optional<SicherungsSperre> sperre = ablage.sicherungsSperre(mandant, version);
                 ausgabe.accept(new InventarZeile(INVENTAR_FORMAT, version.schluessel(), version.versionId(),
                         version.loeschmarke(), version.groesse(), version.lastModified().toString(), "",
                         sperre.map(SicherungsSperre::modus).orElse(null),
-                        sperre.map(s -> s.retainUntil().toString()).orElse(null)));
+                        sperre.map(s -> s.retainUntil().toString()).orElse(null), mandant.wert(), laufId));
             });
         }
     }
@@ -57,10 +84,13 @@ public class SicherungBucketExport {
      * Schreibt ein konkatenierbares Binärformat: Kennung, dann je Objekt ein längenpräfixierter Schlüssel und eine
      * Versions-ID, Byte-Grösse, lastModified als Epoch-Millis, die Objektbytes und ein SHA256-Feld.
      */
-    public void zuwachs(MandantCode mandant, Predicate<Objektversion> neu, OutputStream ziel) {
+    public void zuwachs(MandantCode mandant, String laufId, Predicate<Objektversion> neu, OutputStream ziel) {
+        pruefeLaufId(laufId);
         DataOutputStream aus = new DataOutputStream(ziel);
         try {
             aus.write(BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII));
+            text(aus, mandant.wert());
+            text(aus, laufId);
             for (String praefix : PRAEFIXE) {
                 forEachVersion(mandant, praefix, version -> {
                     if (!neu.test(version) || version.loeschmarke()) {
@@ -123,5 +153,11 @@ public class SicherungBucketExport {
         byte[] daten = text.getBytes(StandardCharsets.UTF_8);
         aus.writeInt(daten.length);
         aus.write(daten);
+    }
+
+    private static void pruefeLaufId(String laufId) {
+        if (!gueltigeLaufId(laufId)) {
+            throw new IllegalArgumentException("Ungültige Lauf-ID");
+        }
     }
 }
