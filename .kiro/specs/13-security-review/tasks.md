@@ -169,6 +169,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Tests nach 5.2 in den Features bzw. JUnit-Tests der Spec, deren Anforderung sie belegen (mit deren `@spec-NN` und
     `@req-<x.y>`); KI-Fälle gegen WireMock, Läufe gegen Infomaniak nur mit synthetischen Belegen und von Hand.
   - Liste der Tests im Bericht; fehlschlagende Tests sind Befunde und werden nicht abgeschwächt.
+  - Teilweise auf `main`: Nachweise u. a. `MailTeileTest`, `mail-eingang.feature` und `quellen.feature`; der Abgleich
+    der Angriffs-Tests ist noch offen (siehe `docs/sicherheit/review-2026-12.md`, «Liste der Angriffs-Tests»).
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
@@ -265,7 +267,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.14_
 
 - [x] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
-  - Nachprüfung (7.5) bestanden am 10.12.2026, PR #1140.
+  - Nachprüfung (7.5) bestanden am 10.12.2026, PR #1140; Nachweis: `MandantVollexportDbTest#protokollDatenWerdenMandantengetrenntGelesenUndVerhindernVeraltetenExport`
+    und `MandantAbbauTest#nichtManifestierteProtokollzeilenBlockierenDeaktivierung`.
   - Betroffen: Spec 01, Req 10.9, 10.10; Spec 03, Req 8.2, 8.3; `tech.md`, Regel 4. Prüfbereich B8, ASVS V16.
   - Ändert voraussichtlich Spec 03, Req 8.2 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
@@ -319,13 +322,18 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 - [ ] 46.100 SR-B6-01 Absenderprüfung des E-Mail-Eingangs (`hoch`) [Backend]
   - Nachprüfung 09.12.2026 (7.5): PR #1057 bestanden. Offen bis zum Abhaken: Herkunftsnachweis (PR #1112) und die
     Punkte für die Prüfliste Betrieb (44.3) vor dem Ausrollen.
+  - Code-/Testnachweis auf `main`: `MailTeileTest#absenderbestaetigungVerlangtErgebnisDesKonfiguriertenEmpfangsservers`
+    und die Szenarien in `mail-eingang.feature`. Der Prüfschritt in `docs/sicherheit/pruefliste-betrieb.md` ist noch
+    nicht ausgeführt; die Aufgabe bleibt offen.
   - Betroffen: Spec 02, Req 1.2, 1.4. Prüfbereich B6, ASVS V2, V16.
   - Ändert voraussichtlich Spec 02, Req 1.4 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.6_
 
 - [x] 46.101 SR-B6-02 Schutz des gespeicherten Zugangs der Gmail-Quelle (`hoch`) [Backend]
-  - Nachprüfung (7.5) bestanden am 12.12.2026, PR #1052, #1131, #1277.
+  - Nachprüfung (7.5) bestanden am 12.12.2026, PR #1052, #1131, #1277; Nachweis:
+    `JdbcQuellenRegisterTest#gmailGeheimnisIstAnServerangabenGebundenUndAenderungenVerwerfenEs` und Szenario
+    «Geänderte Serverangaben verwerfen den gespeicherten Zugang» in `quellen.feature`.
   - Betroffen: Spec 09, Req 7.1. Prüfbereich B6, ASVS V13.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.6_
