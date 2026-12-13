@@ -154,44 +154,33 @@ def pruefe_traefik_regeln(compose):
     return befunde
 
 
+# Die Infra-Compose-Policy der VPS erlaubt nur pids_limit (höchstens 64); ulimits und
+# logging würden das Deploy an der Policy-Prüfung scheitern lassen. JVM-Dienste (api, kc,
+# migration) bekommen kein Limit, solange die Thread-Spitze unter Scan-Last nicht gemessen ist.
+PFLICHT_PROZESSGRENZE = ("db", "sftp", "werkzeuge")
+UNZULAESSIGE_SCHLUESSEL = ("ulimits", "logging")
+
+
 def pruefe_laufzeitgrenzen(compose):
     befunde = []
     for name, dienst in sorted((compose.get("services") or {}).items()):
         ort = f"services.{name}"
         pids_limit = dienst.get("pids_limit")
-        if type(pids_limit) is not int or not 1 <= pids_limit <= 64:
+        fehlt = pids_limit is None and name in PFLICHT_PROZESSGRENZE
+        if fehlt or (pids_limit is not None
+                     and (type(pids_limit) is not int or not 1 <= pids_limit <= 64)):
             befunde.append({
                 "code": "PROZESSGRENZE",
                 "ort": f"{ort}.pids_limit",
-                "meldung": "pids_limit muss eine ganze Zahl zwischen 1 und 64 sein.",
+                "meldung": "pids_limit muss eine ganze Zahl zwischen 1 und 64 sein (Pflicht für db, sftp, werkzeuge).",
             })
-
-        nofile = ((dienst.get("ulimits") or {}).get("nofile")
-                  if isinstance(dienst.get("ulimits"), dict) else None)
-        if (not isinstance(nofile, dict)
-                or type(nofile.get("soft")) is not int
-                or type(nofile.get("hard")) is not int
-                or nofile["soft"] < 1
-                or nofile["soft"] > nofile["hard"]
-                or nofile["hard"] > 8192):
-            befunde.append({
-                "code": "DATEIGRENZE",
-                "ort": f"{ort}.ulimits.nofile",
-                "meldung": "nofile muss positive soft-/hard-Grenzen bis 8192 und soft <= hard setzen.",
-            })
-
-        logging = dienst.get("logging")
-        optionen = logging.get("options") if isinstance(logging, dict) else None
-        if (not isinstance(logging, dict)
-                or logging.get("driver") != "json-file"
-                or not isinstance(optionen, dict)
-                or optionen.get("max-size") != "10m"
-                or optionen.get("max-file") != "3"):
-            befunde.append({
-                "code": "LOGROTATION",
-                "ort": f"{ort}.logging",
-                "meldung": "json-file-Logs müssen auf 10m und drei Dateien begrenzt sein.",
-            })
+        for schluessel in UNZULAESSIGE_SCHLUESSEL:
+            if schluessel in dienst:
+                befunde.append({
+                    "code": "POLICY_SCHLUESSEL",
+                    "ort": f"{ort}.{schluessel}",
+                    "meldung": f"{schluessel} lässt die Infra-Compose-Policy nicht zu; das Deploy würde abbrechen.",
+                })
     return befunde
 
 

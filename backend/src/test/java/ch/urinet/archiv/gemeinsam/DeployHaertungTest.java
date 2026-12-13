@@ -86,21 +86,16 @@ class DeployHaertungTest {
         assertThat(fehler).isEmpty();
     }
 
+    /** Die Infra-Compose-Policy erlaubt nur pids_limit (höchstens 64); ulimits/logging brächen das Deploy ab. */
     @Test
-    void jederProduktivdienstHatProzessDateiUndLoggrenzen() throws IOException {
+    void prozessgrenzeNurWoGemessenUndKeineUnzulaessigenSchluessel() throws IOException {
         dienste().forEach((name, dienst) -> {
-            assertThat(dienst.get("pids_limit")).as("%s pids_limit", name).isEqualTo(64);
-
-            Map<String, Object> nofile = karte(karte(dienst.get("ulimits")).get("nofile"));
-            assertThat(nofile).as("%s nofile", name)
-                    .containsEntry("soft", 4096)
-                    .containsEntry("hard", 8192);
-
-            Map<String, Object> logging = karte(dienst.get("logging"));
-            assertThat(logging).as("%s log driver", name).containsEntry("driver", "json-file");
-            assertThat(karte(logging.get("options"))).as("%s log rotation", name)
-                    .containsEntry("max-size", "10m")
-                    .containsEntry("max-file", "3");
+            if (java.util.Set.of("db", "sftp", "werkzeuge").contains(name)) {
+                assertThat(dienst.get("pids_limit")).as("%s pids_limit", name).isEqualTo(64);
+            } else if (dienst.containsKey("pids_limit")) {
+                assertThat((Integer) dienst.get("pids_limit")).as("%s pids_limit", name).isBetween(1, 64);
+            }
+            assertThat(dienst).as("%s Policy-Schlüssel", name).doesNotContainKeys("ulimits", "logging");
         });
     }
 
