@@ -1,6 +1,6 @@
 # Deploy-Environment (SR-B12-03)
 
-**Status:** Patch vorbereitet; Einrichtung und Anwendung durch Fabian.
+**Status:** Angewendet am 13.12.2026 (`environment: produktion` im Deploy-Job); die 21 Environment-Secrets hat Fabian am 13.12.2026 eingetragen (Namen identisch mit den Repository-Secrets). Die Repository-Secrets bleiben bis zu einem erfolgreichen Deploy mit Environment bestehen und werden danach entfernt (Schritt 3).
 
 1. In den Repository-Einstellungen das Environment `produktion` anlegen. Die für den
    Deploy-Job verwendeten Secrets anhand des Workflows vollständig als Environment-Secrets

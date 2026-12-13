@@ -115,9 +115,14 @@ final class TestEingang implements AutoCloseable {
 
     ClientSession anmelden(String benutzer, KeyPair schluessel) throws IOException {
         ClientSession session = verbinden(benutzer);
-        session.addPublicKeyIdentity(schluessel);
-        session.auth().verify(WARTEN);
-        return session;
+        try {
+            session.addPublicKeyIdentity(schluessel);
+            session.auth().verify(WARTEN);
+            return session;
+        } catch (IOException | RuntimeException fehler) {
+            session.close(true);
+            throw fehler;
+        }
     }
 
     /** Wartet, bis eine Log-Zeile den Text enthält (der Server schreibt nach der Antwort an den Client). */
