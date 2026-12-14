@@ -54,6 +54,8 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 6. **Benachrichtigungen:** Den Empfänger für
    `archiv.benachrichtigung.empfaenger.<mandant-code>` über den freigegebenen Deploy-Weg
    konfigurieren und die Zustellung prüfen. Empfängerwerte nicht hier eintragen.
+7. **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die
+   [öffentliche Probe](./go-probe.md) ausführen. Liveness ersetzt die interne Readiness-Prüfung nicht.
 
 ## Nach dem Go prüfen
 
