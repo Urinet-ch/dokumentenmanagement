@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import axe from 'axe-core';
+import { mitFehlendemCanvas } from '../../../../test/axe-testhilfe';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { DokumentartenService } from '../../gemeinsam/api/api/dokumentarten.service';
 import { KonfigurationService } from '../../gemeinsam/api/api/konfiguration.service';
@@ -231,9 +232,9 @@ describe('Verwaltung der Dokumentarten', () => {
   it('besteht die axe-Prüfung für die Verwaltungsseite', async () => {
     await starten();
 
-    const ergebnis = await axe.run(element, {
+    const ergebnis = await mitFehlendemCanvas(() => axe.run(element, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-    });
+    }));
 
     expect(ergebnis.violations).toEqual([]);
   });
