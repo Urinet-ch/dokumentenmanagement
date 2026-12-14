@@ -84,9 +84,10 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 **Restore-Abdeckung im Code:** `RestoreProbeKommando` verlangt im Sicherungsindex alle aktiven
 Mandanten des wiederhergestellten Registers und stellt jeden indizierten Mandanten samt Bucket
 wieder her; es prüft Sperren, Prüflauf und Wissenszähler je Mandant. Fehlt ein aktiver Mandant,
-bricht die Probe ab. Die lokale Übung `deploy/backup/restore-uebung-lokal.sh` verwendet dagegen
-fest nur `urinet` und `vhf-gsk`; sie belegt den privaten Mandanten nicht. Die tatsächlich
-eingesetzte Probe und ein erfolgreicher Lauf mit dem neuen Mandanten sind gesondert nachzuweisen.
+bricht die Probe ab. Die lokale Übung `deploy/backup/restore-uebung-lokal.sh` verwendet die
+fest verdrahtete Liste `urinet fabian-aschwanden` und prüft diesen Mandanten mit synthetischen
+Fixtures. Die tatsächlich eingesetzte Probe und ein erfolgreicher Lauf mit dem neuen Mandanten
+sind trotzdem gesondert nachzuweisen.
 
 ## Rückwege
 

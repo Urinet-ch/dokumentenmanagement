@@ -27,10 +27,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Mail-Versand und Alarm-Empfänger in prod (Aufgabe 5.6, Req 6.4, 16.5; Entscheid Fabian 14.11.2026): Versand über
  * Hostpoint mit dem Postfach {@code archiv@urinet.ch}, Passwort nur als Secret-Datei {@code archiv_smtp_passwort},
- * Empfänger aus der Umgebung {@code ARCHIV_ALARM_EMPFAENGER_URINET}, die der Deploy als {@code .env} neben
- * {@code compose.yml} legt. Geprüft wird der Weg {@code .env} → Interpolation in {@code compose.yml} → Umgebung der API →
- * {@code archiv.benachrichtigung.empfaenger.urinet}; ohne Wert bleibt es beim Log (MailInhaberBenachrichtigung). Dass
- * prod ohne Passwort und Empfänger startet, zeigt {@link SecretDateienTest}.
+ * Empfänger aus den mandantenspezifischen GitHub-Variablen, die der Deploy als {@code .env} neben {@code compose.yml}
+ * legt. Geprüft wird der Weg {@code .env} → Interpolation in {@code compose.yml} → Umgebung der API → jeweilige
+ * {@code archiv.benachrichtigung.empfaenger.<mandant>}-Eigenschaft; ohne Wert bleibt es beim Log
+ * (MailInhaberBenachrichtigung). Der noch nicht übernommene Workflow-Patch für den privaten Empfänger ist separat
+ * dokumentiert. Dass prod ohne Passwort und Empfänger startet, zeigt {@link SecretDateienTest}.
  */
 class DeployBenachrichtigungTest {
 
@@ -39,15 +40,19 @@ class DeployBenachrichtigungTest {
     private static final Path SCHREIBE_ENV = GemeinsamSchritte.REPO.resolve(".github/scripts/schreibe-env.sh");
     private static final String VARIABLE = "ARCHIV_ALARM_EMPFAENGER_URINET";
     private static final String EMPFAENGER = "archiv.benachrichtigung.empfaenger.urinet";
+    private static final String VARIABLE_PRIVAT = "ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN";
+    private static final String EMPFAENGER_PRIVAT = "archiv.benachrichtigung.empfaenger.fabian-aschwanden";
     private static final String SICHERUNG = "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV";
     /** Interpolation von Compose, soweit compose.yml sie nutzt: {@code ${NAME:-vorgabe}}. */
     private static final Pattern INTERPOLATION = Pattern.compile("\\$\\{([A-Z0-9_]+):-([^}]*)}");
 
     @Test
     void empfaengerKommtAusDerEnvDesBundles() throws IOException {
-        SmallRyeConfig config = DeployStufeTest.prodConfig(umgebung(Map.of(VARIABLE, "inhaber@example.invalid")));
+        SmallRyeConfig config = DeployStufeTest.prodConfig(umgebung(Map.of(
+                VARIABLE, "inhaber@example.invalid", VARIABLE_PRIVAT, "privat@example.invalid")));
 
         assertThat(config.getOptionalValue(EMPFAENGER, String.class)).contains("inhaber@example.invalid");
+        assertThat(config.getOptionalValue(EMPFAENGER_PRIVAT, String.class)).contains("privat@example.invalid");
     }
 
     @Test
@@ -55,6 +60,7 @@ class DeployBenachrichtigungTest {
         SmallRyeConfig config = DeployStufeTest.prodConfig(umgebung(Map.of()));
 
         assertThat(config.getOptionalValue(EMPFAENGER, String.class)).isEmpty();
+        assertThat(config.getOptionalValue(EMPFAENGER_PRIVAT, String.class)).isEmpty();
     }
 
     @Test
@@ -100,15 +106,24 @@ class DeployBenachrichtigungTest {
                 .contains("bash .github/scripts/schreibe-env.sh bundle/.env");
     }
 
-    /** Die .env hat genau eine Zeile mit der Adresse; leer bleibt die Zeile ohne Wert (Compose: nur Log). */
+    /** Beide Empfänger stehen je auf einer Zeile; leer bleibt der Wert leer (Compose: nur Log). */
     @ParameterizedTest
     @ValueSource(strings = {"inhaber@example.invalid", "vorname.nachname+alarm@sub.example.invalid", ""})
-    void envMitGenauEinerZeile(String wert, @TempDir Path ordner) throws Exception {
+    void envSchreibtBeideEmpfaenger(String wert, @TempDir Path ordner) throws Exception {
         Path env = ordner.resolve(".env");
 
         assertThat(schreibeEnv(wert, env)).isZero();
         assertThat(Files.readAllLines(env, StandardCharsets.UTF_8)).containsExactly(VARIABLE + "=" + wert,
-                "ARCHIV_BASIS_URL=https://archiv.example.invalid", SICHERUNG + "=false");
+                VARIABLE_PRIVAT + "=", "ARCHIV_BASIS_URL=https://archiv.example.invalid", SICHERUNG + "=false");
+    }
+
+    @Test
+    void privaterEmpfaengerWirdInDieEnvGeschrieben(@TempDir Path ordner) throws Exception {
+        Path env = ordner.resolve(".env");
+
+        assertThat(schreibeEnv("", "privat@example.invalid", "archiv.example.invalid", null, env)).isZero();
+        assertThat(Files.readAllLines(env, StandardCharsets.UTF_8))
+                .contains(VARIABLE + "=", VARIABLE_PRIVAT + "=privat@example.invalid");
     }
 
     @ParameterizedTest
@@ -141,6 +156,15 @@ class DeployBenachrichtigungTest {
         assertThat(env).doesNotExist();
     }
 
+    @Test
+    void ungueltigerPrivaterEmpfaengerBrichtAb(@TempDir Path ordner) throws Exception {
+        Path env = ordner.resolve(".env");
+
+        assertThat(schreibeEnv("", "privat@example.invalid\nFREMD=wert", "archiv.example.invalid", null, env))
+                .isEqualTo(1);
+        assertThat(env).doesNotExist();
+    }
+
     /** Ohne gültigen Hostnamen schreibt das Skript keine .env; sonst startet Keycloak nach dem Deploy nicht. */
     @ParameterizedTest
     @ValueSource(strings = {"", "archiv", "archiv.example.invalid/pfad", "archiv.example.invalid:8443", "a b.example.invalid"})
@@ -160,9 +184,14 @@ class DeployBenachrichtigungTest {
     }
 
     private static int schreibeEnv(String wert, String host, String sicherung, Path env) throws Exception {
+        return schreibeEnv(wert, "", host, sicherung, env);
+    }
+
+    private static int schreibeEnv(String wert, String privat, String host, String sicherung, Path env) throws Exception {
         ProcessBuilder pb = new ProcessBuilder("bash", SCHREIBE_ENV.toString(), env.toString())
                 .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
         pb.environment().put(VARIABLE, wert);
+        pb.environment().put(VARIABLE_PRIVAT, privat);
         pb.environment().put("HOST_ARCHIV", host);
         if (sicherung == null) {
             pb.environment().remove(SICHERUNG);
@@ -182,7 +211,7 @@ class DeployBenachrichtigungTest {
             umgebung.put(name, m.replaceAll(r -> Matcher.quoteReplacement(
                     Optional.ofNullable(env.get(r.group(1))).filter(s -> !s.isEmpty()).orElse(r.group(2)))));
         });
-        assertThat(umgebung).containsKey(VARIABLE);
+        assertThat(umgebung).containsKeys(VARIABLE, VARIABLE_PRIVAT);
         return umgebung;
     }
 }
