@@ -303,7 +303,9 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **D** Volle Warteschlange.
 - **E** XSS über Markdown führt Aktionen im Namen des Benutzers aus (MF-34).
 - Vorhanden: Token nur im Arbeitsspeicher (`anmeldung.service.ts`), Entwürfe in `sessionStorage` mit Benutzerbindung
-  (`entwurf-speicher.ts`), `ngsw-config.json` ohne Daten-Gruppen für `/api/`.
+  (`entwurf-speicher.ts`), kurzzeitige Step-up-Fortsetzung der Einladung (fünf geprüfte Felder; höchstens zehn Minuten,
+  an Akteur, Mandant und OIDC-Rückrufkennung gebunden; Löschung beim Übernehmen, Abmelden, Sitzungsablauf und
+  ungültigem oder abgebrochenem Rückruf), `ngsw-config.json` ohne Daten-Gruppen für `/api/`.
 
 ### G12 Archiv ↔ Nachbarn auf der VPS
 - **S** Nachbar-App spricht Dienste des Archivs über ein gemeinsames Netz an (MF-36).

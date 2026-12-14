@@ -2872,6 +2872,8 @@ export const TEXTE = {
       'Die Daten haben sich geändert. Bitte laden Sie die Angaben neu; Ihre Eingaben bleiben erhalten.',
     identitaetsdienst:
       'Der Identitätsdienst ist nicht erreichbar. Bitte versuchen Sie es später erneut.',
+    identitaetsdienstFehler:
+      'Die Einladung konnte nicht sicher abgeschlossen werden. Prüfen Sie zuerst den Vorgang in der Benutzerverwaltung, bevor Sie erneut senden.',
     bestaetigungNoetig:
       'Diese Aktion verlangt eine ausdrückliche Bestätigung, die hier nicht vorgesehen ist. Sie wurde nicht ausgeführt.',
     bestaetigungAuswirkung: 'Auswirkung:',
@@ -2887,6 +2889,8 @@ export const TEXTE = {
       'Auch nach der erneuten Anmeldung wurde die Aktion nicht zugelassen. Sie wurde nicht ausgeführt.',
     erneutEingeben:
       'Sie sind erneut angemeldet. Aus Datenschutzgründen wurden Ihre Eingaben nicht gespeichert; bitte geben Sie sie erneut ein.',
+    einladungFortgesetzt:
+      'Sie sind erneut angemeldet. Ihre Einladungsangaben sind erhalten geblieben; prüfen Sie sie und senden Sie die Einladung erneut.',
   },
   benutzerLoeschen: {
     oeffnen: 'Benutzer löschen',
