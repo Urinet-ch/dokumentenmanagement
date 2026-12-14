@@ -32,12 +32,15 @@ class BetriebsdokuTest(unittest.TestCase):
             "`INFOMANIAK_UNBEKANNT`\n"
             "`../fehlt-auch.md`\n"
             "[Klammer](../fehlt(noch).md)\n"
+            "`archiv verwaltung vorgang erfunden`\n"
         ))
         self.schreiben("docs/ziel.md", "# Ziel\n")
         self.schreiben("docs/mit leerzeichen.md", "# Ziel\n")
-        with patch.object(pruefung, "kommandos", return_value={("mandant", "pruefen")}):
+        with patch.object(pruefung, "kommandos", return_value={
+            ("mandant", "pruefen"), ("verwaltung", "vorgang"), ("verwaltung", "vorgang", "pruefen")
+        }):
             fehler, hinweise = pruefung.pruefen(self.root)
-        self.assertEqual([1, 2, 3, 3, 6, 7], [zeile for _, zeile, _ in fehler])
+        self.assertEqual([1, 2, 3, 3, 6, 7, 8], [zeile for _, zeile, _ in fehler])
         self.assertTrue(any("archiv mandant falsch" in meldung for _, _, meldung in fehler))
         self.assertEqual([(5, True)], [(zeile, "INFOMANIAK_UNBEKANNT" in meldung)
                                      for _, zeile, meldung in hinweise])
@@ -66,7 +69,8 @@ class BetriebsdokuTest(unittest.TestCase):
     def test_echter_kommandokatalog_und_dokumente(self):
         kommandos = pruefung.kommandos(pruefung.REPO)
         self.assertTrue({("mandant", "pruefen"), ("datenbank", "migrieren"),
-                         ("verwaltung", "vorgang"), ("sicherung", "wiederherstellen")}.issubset(kommandos))
+                         ("verwaltung", "vorgang"), ("verwaltung", "vorgang", "klaeren"),
+                         ("sicherung", "wiederherstellen")}.issubset(kommandos))
         self.assertNotIn(("mandant", "erfunden"), kommandos)
         fehler, _ = pruefung.pruefen()
         self.assertEqual([], fehler)

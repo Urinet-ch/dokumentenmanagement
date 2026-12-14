@@ -16,7 +16,10 @@ REPO = Path(__file__).resolve().parents[1]
 JAVA = Path("backend/src/main/java")
 MAIN = JAVA / "ch/urinet/archiv/ArchivMain.java"
 VERGLEICH = (".github/workflows/infomaniak-deploy.yml", "deploy/infomaniak/compose.yml")
-KOMMANDO = re.compile(r"\barchiv\s+([a-z][a-z-]+)\s+([a-z][a-z-]+)\b")
+KOMMANDO = re.compile(r"\barchiv[ \t]+([a-z][a-z-]+)[ \t]+([a-z][a-z-]+)\b")
+UNTERBEFEHL = re.compile(
+    r"\barchiv[ \t]+([a-z][a-z-]+)[ \t]+([a-z][a-z-]+)[ \t]+([a-z][a-z-]+)\b"
+)
 VARIABLE = re.compile(r"`((?:ARCHIV|KEYCLOAK|INFOMANIAK)_[A-Z0-9_]+)`")
 
 
@@ -58,13 +61,14 @@ def kommandos(root):
             hilfe = definition.group(1)
             aufrufe = KOMMANDO.findall(hilfe)
             result.update(aufrufe)
+            result.update(UNTERBEFEHL.findall(hilfe))
             if aufrufe:
                 result.update((aufrufe[0][0], befehl) for befehl in re.findall(
                     r'\|\s*"\s*\+\s*"([a-z][a-z-]+)\s', hilfe
                 ))
     if not gruppen or not result:
         raise ValueError("Admin-Kommandos konnten nicht aus ArchivMain gelesen werden.")
-    return {(gruppe, befehl) for gruppe, befehl in result if gruppe in gruppen}
+    return {aufruf for aufruf in result if aufruf[0] in gruppen}
 
 
 def pruefen(root=REPO):
@@ -75,6 +79,7 @@ def pruefen(root=REPO):
         for datei, zeile, ziel, grund in pruefe_verweise(root, dateien)
     ]
     bekannte_kommandos = kommandos(root)
+    gruppen_mit_unterbefehlen = {aufruf[:2] for aufruf in bekannte_kommandos if len(aufruf) == 3}
     vergleich = "\n".join((root / datei).read_text(encoding="utf-8") for datei in VERGLEICH)
     namen = set(re.findall(r"\b(?:ARCHIV|KEYCLOAK|INFOMANIAK)_[A-Z0-9_]+\b", vergleich))
     hinweise = []
@@ -94,6 +99,9 @@ def pruefen(root=REPO):
             for gruppe, befehl in KOMMANDO.findall(zeile):
                 if (gruppe, befehl) not in bekannte_kommandos:
                     fehler.append((datei, nummer, f"Fehler: Unbekanntes Kommando archiv {gruppe} {befehl}."))
+            for aufruf in UNTERBEFEHL.findall(zeile):
+                if aufruf[:2] in gruppen_mit_unterbefehlen and aufruf not in bekannte_kommandos:
+                    fehler.append((datei, nummer, f"Fehler: Unbekanntes Kommando archiv {' '.join(aufruf)}."))
             for name in VARIABLE.findall(zeile):
                 if name not in namen:
                     hinweise.append((datei, nummer, f"Hinweis: {name} nicht in Deploy-Workflow oder Compose gefunden."))
