@@ -94,8 +94,9 @@ betrieblich festzulegen.
 
 **Sicherungsprüfung einschalten:** `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` bleibt ohne Einstellung `false`. Erst nach
 nachgewiesenem erstem Sicherungslauf und bei laufender täglicher Sicherung setzt Fabian die GitHub-Variable auf `true`
-und übernimmt sie über den freigegebenen Deploy-Weg. Dazu ist der Workflow-Patch
-[`sicherungsalarm-workflow.diff`](sicherungsalarm-workflow.diff) erforderlich. Danach meldet die App je Sicherungsart
+und übernimmt sie über den freigegebenen Deploy-Weg. Die Workflow-Unterstützung ist bereits enthalten; der Patch
+[`sicherungsalarm-workflow.diff`](sicherungsalarm-workflow.diff) ist nicht erneut anzuwenden (siehe
+[Workflow-Patchstände](./workflow-patches-stand.md)). Danach meldet die App je Sicherungsart
 `FEHLT` bei fehlendem Export beziehungsweise `ZU_ALT` bei einem Export älter als die Frist (standardmässig 36 Stunden).
 Dies ersetzt weder den unabhängigen Alarm bei Workflow-Fehlschlag noch den Restore-Nachweis. Ausschalten erledigt
 offene Sicherungsalarme nicht.

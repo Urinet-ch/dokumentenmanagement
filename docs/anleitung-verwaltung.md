@@ -89,6 +89,12 @@ KI-Kosten; gelöscht wird nichts. Die Änderung wirkt nach spätestens 60 Sekund
 Seitenwechsel; fragt die App vorher eine gesperrte Funktion an, sofort.
 
 ### Normaler Weg: Admin-Kommando
+
+Für Go-Vorbereitungen sind auch das lesende Kommando
+[«Mandantenbereitschaft prüfen»](betrieb/mandant-pruefen.md) (PR #1357) und der
+[lesende Realm-Abgleich](betrieb/realm-abgleich.md) (PR #1361) dokumentiert.
+Beide ersetzen keine Betriebsabnahme.
+
 Die Kommandos laufen im Wegwerf-Container des Dienstes `api` ohne Eigentümerzugriff wie im README unter
 «Admin-Kommandos auf der VPS» beschrieben, nie als zweite JVM in einem laufenden Dienst. Mandantenanlage und -abbau
 brauchen Eigentümerrechte und laufen stattdessen im Dienst `migration`. Jeder Aufruf steht im Protokoll als
