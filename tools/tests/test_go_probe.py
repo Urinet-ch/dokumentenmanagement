@@ -122,7 +122,17 @@ class GoProbeTest(unittest.TestCase):
     def test_erfolg_json_und_nur_lesend(self):
         result = self.probe("--json", "--zeitgrenze", "3")
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertTrue(all(item["status"] == "OK" for item in json.loads(result.stdout)))
+        items = json.loads(result.stdout)
+        self.assertTrue(all(item["status"] == "OK" for item in items))
+        self.assertEqual([item["name"] for item in items], [
+            "Startseite", "Strict-Transport-Security", "X-Content-Type-Options",
+            "Content-Security-Policy", "Referrer-Policy", "Zertifikat", "Liveness",
+            "Liveness-Inhalt", "Admin-Konsole ohne Schrägstrich", "Admin-Konsole",
+            "Realm master ohne Schrägstrich", "Realm master", "Realm master Discovery",
+            "OIDC-Discovery", "OIDC-Discovery-Inhalt", "Metriken nicht öffentlich",
+            "Readiness nicht öffentlich", *[f"API {path} ohne Anmeldung" for path in API],
+            "Server-Header",
+        ])
         paths = {path for path, _ in Handler.requests}
         self.assertEqual(paths, {"/", "/q/health/live", "/admin", "/admin/",
                                  "/realms/master", "/realms/master/", MASTER, DISCOVERY,
@@ -196,13 +206,32 @@ class GoProbeTest(unittest.TestCase):
         self.assertEqual(items["Zertifikat"]["status"], "FEHLT")
 
     def test_ungueltige_eingaben_und_weiterleitungen(self):
-        for value in ("0", "abc", "-1"):
-            self.assertEqual(self.probe("--zeitgrenze", value).returncode, 2)
+        for args in (("--zeitgrenze",), ("--zeitgrenze", ""), ("--zeitgrenze", "0"),
+                     ("--zeitgrenze", "abc"), ("--zeitgrenze", "-1"),
+                     ("--zeitgrenze", "10000"), ("--unbekannt",)):
+            with self.subTest(args=args):
+                result = self.probe(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("FEHLT:", result.stderr)
+                self.assertEqual(Handler.requests, [])
         result = self.probe("--json", env={"ARCHIV_AUTH_URL": "http://ungueltig"})
         self.assertEqual(result.returncode, 2)
         self.assertEqual(json.loads(result.stdout)[0]["status"], "FEHLT")
+        self.assertEqual(Handler.requests, [])
         Handler.status = {DISCOVERY: 302}
         self.assertEqual(self.probe().returncode, 1)
+
+    def test_leere_und_unzulaessige_urls_ergeben_nur_konfigurationsfehler(self):
+        for name, value in (("ARCHIV_BASIS_URL", ""), ("ARCHIV_AUTH_URL", ""),
+                            ("ARCHIV_BASIS_URL", "https://synthetisch.invalid/pfad"),
+                            ("ARCHIV_AUTH_URL", "https://user@synthetisch.invalid")):
+            with self.subTest(name=name, value=value):
+                result = self.probe("--json", env={name: value})
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual([item["name"] for item in json.loads(result.stdout)], ["Konfiguration"])
+                self.assertEqual(result.stderr, "")
+                self.assertEqual(Handler.requests, [])
 
     def test_zeitgrenze(self):
         Handler.delay_paths = {DISCOVERY}

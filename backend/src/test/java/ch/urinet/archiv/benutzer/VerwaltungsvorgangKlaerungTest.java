@@ -86,6 +86,34 @@ class VerwaltungsvorgangKlaerungTest {
     }
 
     @Test
+    void pruefenTrenntMandantenUndLaesstBeideSperrenUnveraendert() throws Exception {
+        MandantCode anderer = new MandantCode("vhf-gsk");
+        vorbereiten(MANDANT);
+        vorbereiten(anderer);
+        UUID erster = vorgangAnlegen(MANDANT, "UNKLAR", UUID.randomUUID().toString());
+        UUID zweiter = null;
+        try {
+            zweiter = vorgangAnlegen(anderer, "UNKLAR", UUID.randomUUID().toString());
+            Ausgabe urinet = ausfuehren(List.of("vorgang", "pruefen", "--mandant", MANDANT.wert()));
+            Ausgabe vhf = ausfuehren(List.of("vorgang", "pruefen", "--mandant", anderer.wert()));
+            assertThat(urinet.exitCode()).isZero();
+            assertThat(vhf.exitCode()).isZero();
+            assertThat(urinet.stdout()).contains(erster.toString()).doesNotContain(zweiter.toString());
+            assertThat(vhf.stdout()).contains(zweiter.toString()).doesNotContain(erster.toString());
+            assertThat(urinet.stderr()).isEmpty();
+            assertThat(vhf.stderr()).isEmpty();
+            assertThat(phase(MANDANT, erster)).isEqualTo("UNKLAR");
+            assertThat(phase(anderer, zweiter)).isEqualTo("UNKLAR");
+            assertThat(anzahlKlaerungen(erster)).isZero();
+        } finally {
+            sperreEntfernen(MANDANT, erster);
+            if (zweiter != null) {
+                sperreEntfernen(anderer, zweiter);
+            }
+        }
+    }
+
+    @Test
     void unbekannteRolleBlockiertDieListeOffenerVorgaengeNicht() throws Exception {
         vorbereiten(MANDANT);
         UUID mitUnbekannterRolle = vorgangAnlegen("UNKLAR", UUID.randomUUID().toString(),

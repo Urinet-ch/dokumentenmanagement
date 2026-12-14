@@ -23,6 +23,7 @@ case $2 in
       elif env.ZUSTAND == "smtp-leer" then .smtpServer.host = "" | .smtpServer.from = ""
       else . end' "$SOLL" ;;
   events/config)
+    if [[ ${ZUSTAND:-gleich} == falsches-format ]]; then echo '[]'; exit 0; fi
     jq '{eventsEnabled,enabledEventTypes} |
       if env.ZUSTAND == "ereignisse" then .enabledEventTypes = ["ANDERS"] else . end' "$SOLL" ;;
   clients)
@@ -71,6 +72,8 @@ erwarte 0 gleich
 grep -q 'Client archiv-pwa redirectUris | gleich | Soll: 1 | Ist: 1' "$temp/ausgabe"
 grep -q 'Profil mandant Pflicht für admin | gleich | Soll: true | Ist: true' "$temp/ausgabe"
 grep -q 'SMTP auth gesetzt | gleich | Soll: true | Ist: true' "$temp/ausgabe"
+[[ $(head -n 1 "$temp/ausgabe") == 'Client archiv-pwa vorhanden | gleich | Soll: true | Ist: true' ]]
+[[ $(tail -n 1 "$temp/ausgabe") == 'Authentifizierungsflows (eigene Aliasse) | gleich | Soll: '* ]]
 if grep -q 'abweichend' "$temp/ausgabe"; then exit 1; fi
 
 for zustand in realm smtp smtp-leer ereignisse url client fehlend aktion profil rolle flow; do
@@ -105,6 +108,9 @@ grep -q 'Realm-Datei ungültig' "$temp/ausgabe"
 lauf ungueltig
 erwarte 3 ungueltig
 grep -q 'nicht auswertbar' "$temp/ausgabe"
+lauf falsches-format
+erwarte 3 falsches-format
+grep -q 'nicht auswertbar' "$temp/ausgabe"
 lauf unerreichbar
 erwarte 3 unerreichbar
 grep -q 'Keycloak-Abfrage fehlgeschlagen' "$temp/ausgabe"
@@ -113,6 +119,16 @@ for verboten in test-geheim example.invalid person@ smtp.example; do
 done
 lauf gleich --unbekannt
 erwarte 2 aufruf
+[[ ! -s $temp/aufrufe ]]
+lauf gleich --soll
+erwarte 2 fehlender-pfad
+[[ ! -s $temp/aufrufe ]]
+lauf gleich --soll ""
+erwarte 2 leerer-pfad
+[[ ! -s $temp/aufrufe ]]
+lauf gleich --soll "$temp/nicht-vorhanden.json"
+erwarte 3 fehlende-datei
+grep -q 'Realm-Datei nicht lesbar' "$temp/ausgabe"
 [[ ! -s $temp/aufrufe ]]
 lauf gleich
 if grep -v '^get ' "$temp/aufrufe"; then exit 1; fi
