@@ -3,29 +3,41 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { BenutzerverwaltungService } from '../../gemeinsam/api';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
+import { BenutzerFortsetzen, BenutzerFortsetzung } from './benutzer-fortsetzung';
 import { BenutzerEinladen } from './benutzer-einladen';
 
 describe('Benutzer einladen', () => {
   const api = { apiV1BenutzerPost: vi.fn() };
+  const fortsetzen = { starten: vi.fn() };
 
   beforeEach(() => {
     api.apiV1BenutzerPost.mockReset().mockReturnValue(of({ id: 'neuer-benutzer' }));
+    fortsetzen.starten.mockReset().mockReturnValue(false);
     TestBed.configureTestingModule({
       imports: [BenutzerEinladen],
-      providers: [{ provide: BenutzerverwaltungService, useValue: api }],
+      providers: [
+        { provide: BenutzerverwaltungService, useValue: api },
+        { provide: BenutzerFortsetzen, useValue: fortsetzen },
+      ],
     });
   });
 
-  function starten() {
+  function starten(fortsetzung: BenutzerFortsetzung | null = null) {
     const fixture = TestBed.createComponent(BenutzerEinladen);
-    fixture.componentRef.setInput('rollen', [{ code: 'mitarbeiter', beschreibung: 'Mitarbeiter', rechte: [] }]);
+    fixture.componentRef.setInput('rollen', [
+      { code: 'mitarbeiter', beschreibung: 'Mitarbeiter', rechte: [] },
+    ]);
+    fixture.componentRef.setInput('fortsetzung', fortsetzung);
     fixture.detectChanges();
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
   function ausfuellen(element: HTMLElement) {
     for (const [feld, wert] of Object.entries({
-      benutzername: 'alex', email: 'alex@example.invalid', vorname: 'Alex', nachname: 'Beispiel',
+      benutzername: 'alex',
+      email: 'alex@example.invalid',
+      vorname: 'Alex',
+      nachname: 'Beispiel',
     })) {
       const eingabe = element.querySelector<HTMLInputElement>('#einladung-' + feld)!;
       eingabe.value = wert;
@@ -41,8 +53,12 @@ describe('Benutzer einladen', () => {
     element.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
     fixture.detectChanges();
     expect(api.apiV1BenutzerPost).not.toHaveBeenCalled();
-    expect(element.querySelector('#einladung-benutzername')?.getAttribute('aria-invalid')).toBe('true');
-    expect(element.querySelector('#einladung-fehler-email')?.textContent).toContain(TEXTE.benutzerEinladen.ungueltig.email);
+    expect(element.querySelector('#einladung-benutzername')?.getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+    expect(element.querySelector('#einladung-fehler-email')?.textContent).toContain(
+      TEXTE.benutzerEinladen.ungueltig.email,
+    );
   });
 
   it('sendet gültige Angaben und unterscheidet einen Vier-Augen-Antrag', () => {
@@ -53,7 +69,11 @@ describe('Benutzer einladen', () => {
     ausfuellen(element);
     element.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(api.apiV1BenutzerPost).toHaveBeenCalledExactlyOnceWith({
-      benutzername: 'alex', email: 'alex@example.invalid', vorname: 'Alex', nachname: 'Beispiel', rolle: 'mitarbeiter',
+      benutzername: 'alex',
+      email: 'alex@example.invalid',
+      vorname: 'Alex',
+      nachname: 'Beispiel',
+      rolle: 'mitarbeiter',
     });
     expect(ergebnis).toHaveBeenCalledWith({ id: 'neuer-benutzer', antrag: true });
     fixture.detectChanges();
@@ -72,14 +92,107 @@ describe('Benutzer einladen', () => {
   });
 
   it('zeigt Befunde vom Server am Feld und erhält die Eingaben', () => {
-    api.apiV1BenutzerPost.mockReturnValue(throwError(() => new HttpErrorResponse({
-      status: 422, error: { befunde: [{ pfad: 'email', meldung: 'E-Mail-Adresse prüfen.' }] },
-    })));
+    api.apiV1BenutzerPost.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { befunde: [{ pfad: 'email', meldung: 'E-Mail-Adresse prüfen.' }] },
+          }),
+      ),
+    );
     const { fixture, element } = starten();
     ausfuellen(element);
     element.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
     fixture.detectChanges();
-    expect(element.querySelector('#einladung-fehler-email')?.textContent).toContain('E-Mail-Adresse prüfen.');
-    expect(element.querySelector<HTMLInputElement>('#einladung-email')!.value).toBe('alex@example.invalid');
+    expect(element.querySelector('#einladung-fehler-email')?.textContent).toContain(
+      'E-Mail-Adresse prüfen.',
+    );
+    expect(element.querySelector<HTMLInputElement>('#einladung-email')!.value).toBe(
+      'alex@example.invalid',
+    );
+  });
+
+  it('übergibt die gültigen Formulardaten für den Step-up-Rücksprung', () => {
+    api.apiV1BenutzerPost.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 401,
+            error: { fehlercode: 'STEP_UP_NOETIG' },
+          }),
+      ),
+    );
+    fortsetzen.starten.mockReturnValue(true);
+    const { fixture, element } = starten();
+    ausfuellen(element);
+    element.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    expect(fortsetzen.starten).toHaveBeenCalledExactlyOnceWith(
+      { aktion: 'einladen', ziel: '' },
+      expect.any(Function),
+      {
+        benutzername: 'alex',
+        email: 'alex@example.invalid',
+        vorname: 'Alex',
+        nachname: 'Beispiel',
+        rolle: 'mitarbeiter',
+      },
+    );
+    expect(api.apiV1BenutzerPost).toHaveBeenCalledOnce();
+    fixture.destroy();
+  });
+
+  it('stellt die Einladungsfelder nach geprüftem Step-up wieder her, ohne selbst zu senden', async () => {
+    const einladung = {
+      benutzername: 'alex',
+      email: 'alex@example.invalid',
+      vorname: 'Alex',
+      nachname: 'Beispiel',
+      rolle: 'mitarbeiter',
+    };
+    const { fixture, element } = starten({
+      id: 'fortsetzung-1',
+      benutzer: 'akteur-1',
+      mandant: 'urinet',
+      aktion: 'einladen',
+      ziel: '',
+      erstellt: Date.now(),
+      einladung,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector<HTMLInputElement>('#einladung-benutzername')!.value).toBe('alex');
+    expect(element.querySelector<HTMLInputElement>('#einladung-email')!.value).toBe(
+      'alex@example.invalid',
+    );
+    expect(element.querySelector<HTMLInputElement>('#einladung-vorname')!.value).toBe('Alex');
+    expect(element.querySelector<HTMLInputElement>('#einladung-nachname')!.value).toBe('Beispiel');
+    expect(element.querySelector<HTMLSelectElement>('#einladung-rolle')!.value).toBe('mitarbeiter');
+    expect(element.textContent).toContain(TEXTE.benutzerFortsetzung.einladungFortgesetzt);
+    expect(api.apiV1BenutzerPost).not.toHaveBeenCalled();
+  });
+
+  it('zeigt bei 502 und unklarem Einladungsergebnis den Prüfhinweis statt eines stillen Rücksprungs', () => {
+    api.apiV1BenutzerPost.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 502,
+            error: { fehlercode: 'IDENTITAETSDIENST_FEHLER' },
+          }),
+      ),
+    );
+    const { fixture, element } = starten();
+    ausfuellen(element);
+    element.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      TEXTE.benutzerAktionsfehler.identitaetsdienstFehler,
+    );
+    expect(fortsetzen.starten).not.toHaveBeenCalled();
   });
 });

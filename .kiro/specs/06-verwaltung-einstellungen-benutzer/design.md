@@ -1068,10 +1068,11 @@ Offline-Warteschlange; es gibt weder Passwort noch Einladungslink in der Oberfl�
 **Step-up-Fortsetzung (Req 8.5), vorsichtigere Auslegung als bei den Einstellungen (20.5).** Das Muster von 20.5
 (Eingaben im `sessionStorage`) trägt hier nicht: Die Aktionen an Benutzern enthalten Namen, E-Mail-Adressen und die
 Namensbestätigung des Löschens, also persönliche Daten. Darum gilt: Bei `STEP_UP_NOETIG` (401, Sitzung bleibt bestehen,
-Interceptor unverändert) speichert `BenutzerFortsetzen` im Tab-`sessionStorage` nur Aktion, Kennung des Ziels, ETag und
-Codes (Grund, Rolle) sowie Kennungen von Akteur und Mandant, nie Namen, Adressen oder Freitext; unzulässige Inhalte lehnt
-die Prüfung vor dem Speichern ab. Wie bei 20.5 bindet eine zufällige Kennung die Fortsetzung an den erfolgreich geprüften
-OIDC-Rückruf (`fortsetzungEntnehmen`); Akteur und Mandant müssen übereinstimmen, die Fortsetzung gilt höchstens zehn
+Interceptor unverändert) speichert `BenutzerFortsetzen` im Tab-`sessionStorage` Aktion, Kennung des Ziels, ETag und
+Codes (Grund, Rolle) sowie Kennungen von Akteur und Mandant; für die Einladung gilt die begrenzte Ausnahme unten.
+Unzulässige Inhalte lehnt die Prüfung vor dem Speichern ab. Wie bei 20.5 bindet eine zufällige Kennung die Fortsetzung
+an den erfolgreich geprüften OIDC-Rückruf (`fortsetzungEntnehmen`); Akteur und Mandant müssen übereinstimmen, die
+Fortsetzung gilt höchstens zehn
 Minuten, wird beim Übernehmen gelöscht und löst ein Neuladen ohne Rückruf nicht aus. Rückkehr ist die Detailseite des
 Ziels (beim Einladen die Liste).
 - **Sperren, Entsperren, Deaktivieren, Reaktivieren, Zugang zurücksetzen, Einladung erneut senden, Google lösen,
@@ -1080,12 +1081,20 @@ Ziels (beim Einladen die Liste).
   wie vor dem Step-up, sonst Meldung «Daten geändert» und keine Sendung). Die erste Sendung wurde laut Req 8.5 nicht
   ausgeführt. Verlangt auch die Wiederholung wieder ein Step-up, leitet die Oberfläche nicht noch einmal weiter,
   sondern meldet, dass die Aktion nicht ausgeführt wurde (keine Schleife).
-- **Löschen, Profiländerung, Einladen:** Eingaben (Benutzername zur Bestätigung, Namen, Adressen) werden nicht gespeichert.
+- **Löschen, Profiländerung:** Eingaben (Benutzername zur Bestätigung, Namen, Adressen) werden nicht gespeichert.
   Nach der Anmeldung öffnet das Löschen die Vorschau und den Dialog neu (Benutzername und Grund werden erneut erfasst,
-  bewusst auch als erneute Bestätigung einer nicht umkehrbaren Aktion); Profil und Einladung zeigen den Hinweis, dass die
-  Eingaben neu erfasst werden müssen. Das Absenden ist dann die einmalige Wiederholung durch den Benutzer. Das weicht
+  bewusst auch als erneute Bestätigung einer nicht umkehrbaren Aktion); das Profil zeigt den Hinweis, dass die Eingaben
+  neu erfasst werden müssen. Das Absenden ist dann die einmalige Wiederholung durch den Benutzer. Das weicht
   vom Wortlaut «sendet die Aktion danach erneut» ab, bleibt aber innerhalb von Req 8.5 und 7: Die erste Aktion wurde
   nicht ausgeführt, die zweite genau einmal.
+
+**Nachtrag KBEINLADUNGUX, 14.12.2026:** Die Einladung ist hiervon eng begrenzt ausgenommen, damit eine frische
+Anmeldung nicht die bereits ausgefüllte Form verwirft. Nur die fünf geprüften Formularwerte werden zusammen mit der
+Fortsetzung im Tab-`sessionStorage` gehalten, maximal zehn Minuten und 2048 UTF-8-Bytes. Sie sind an Akteur, Mandant und
+die einmalige Kennung des erfolgreichen OIDC-Rückrufs gebunden und werden beim Übernehmen gelöscht. Die PWA füllt die
+Form wieder aus, sendet aber nicht automatisch: Die Person prüft die Angaben und löst «Einladung senden» nochmals aus.
+Für andere Benutzeraktionen bleiben Namen, Adressen und Freitext vom Step-up-Speicher ausgeschlossen. Die Step-up-Prüfung
+und ihre Gültigkeit bleiben unverändert.
 
 **`BESTAETIGUNG_NOETIG` (409).** Die Benutzer-API (OpenAPI) kennt keinen Bestätigungsparameter und das Backend löst den
 Code für Benutzeraktionen nicht aus; es gibt also nichts, was die Oberfläche bestätigen und erneut senden könnte. Sie
