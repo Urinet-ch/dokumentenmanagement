@@ -1,6 +1,7 @@
 package ch.urinet.archiv.benutzer.application;
 
 import ch.urinet.archiv.benutzer.adapter.in.kommando.InhaberEinladenKommando;
+import ch.urinet.archiv.benutzer.adapter.in.kommando.VerwaltungVorgangKommando;
 import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
 import ch.urinet.archiv.mandant.application.MandantAbbauRegister;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -9,6 +10,7 @@ import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.mandant.domain.MandantVerwaltungsrollen;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnis;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.VerzeichnisEintrag;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.cucumber.java.Before;
@@ -50,6 +52,11 @@ public class BenutzerAdminKommandoSchritte {
     private int inhaberExitCode;
     private String inhaberTerminalAusgabe;
     private String inhaberTerminalFehler;
+    private VerwaltungsvorgangKlaerung.Speicher klaerungSpeicher;
+    private UUID klaerungsId;
+    private String klaerungsExitCode;
+    private String klaerungsAusgabe;
+    private String klaerungsFehler;
 
     @Before("@infra-admin-kommando-testsetup")
     public void vorbereiten() {
@@ -176,6 +183,71 @@ public class BenutzerAdminKommandoSchritte {
     public void keycloakBenutzerGeloescht() {
         assertThat(sperrBericht.geloescht()).isEqualTo(1);
         assertThat(identitaet.benutzerZaehlen(URINET.wert())).isZero();
+    }
+
+    @Angenommen("ein unklarer Verwaltungsvorgang mit vorhandenem Zielbenutzer")
+    public void unklarerVorgangMitZiel() {
+        String ziel = identitaet.anlegen(URINET.wert(),
+                new IdentitaetsDienst.Neuanlage("synthetic.user", "synthetic@example.invalid", "Synthetic", "Person"),
+                Rolle.MITARBEITER);
+        klaerungsId = UUID.randomUUID();
+        var vorgang = new VerwaltungsvorgangKlaerung.Vorgang(klaerungsId, "UNKLAR",
+                Optional.of(ProtokollDetails.Verwaltungsvorgang.ANLEGEN), Optional.of(UUID.fromString(ziel)),
+                Instant.now().minusSeconds(600));
+        klaerungSpeicher = new VerwaltungsvorgangKlaerung.Speicher() {
+            private boolean offen = true;
+
+            @Override
+            public List<VerwaltungsvorgangKlaerung.Vorgang> offeneLesen(MandantCode mandant) {
+                return offen ? List.of(vorgang) : List.of();
+            }
+
+            @Override
+            public Optional<VerwaltungsvorgangKlaerung.Vorgang> lesen(MandantCode mandant, UUID vorgangId) {
+                return offen && vorgang.id().equals(vorgangId) ? Optional.of(vorgang) : Optional.empty();
+            }
+
+            @Override
+            public Optional<VerwaltungsvorgangKlaerung.Entscheid> entscheidLesen(
+                    MandantCode mandant, UUID vorgangId) {
+                return Optional.empty();
+            }
+
+            @Override
+            public boolean klaeren(MandantCode mandant, VerwaltungsvorgangKlaerung.Vorgang zuKlaeren,
+                                   VerwaltungsvorgangKlaerung.Entscheid entscheid,
+                                   ProtokollDetails.Verwaltungsgrund grund) {
+                offen = false;
+                return true;
+            }
+        };
+    }
+
+    @Wenn("der Betreiber ihn als verworfen klären will")
+    public void unklarenVorgangVerwerfen() {
+        var klaerung = new VerwaltungsvorgangKlaerung(klaerungSpeicher, identitaet);
+        var kommando = new VerwaltungVorgangKommando(klaerung);
+        var stdout = new java.io.ByteArrayOutputStream();
+        var stderr = new java.io.ByteArrayOutputStream();
+        try (var aus = new PrintStream(stdout, true, StandardCharsets.UTF_8);
+             var fehler = new PrintStream(stderr, true, StandardCharsets.UTF_8)) {
+            int code = kommando.ausfuehren(List.of("vorgang", "klaeren", "--mandant", URINET.wert(),
+                    "--vorgang-id", klaerungsId.toString(), "--entscheid", "verworfen", "--grund", "KORREKTUR"),
+                    aus, fehler);
+            klaerungsExitCode = Integer.toString(code);
+        }
+        klaerungsAusgabe = stdout.toString(StandardCharsets.UTF_8);
+        klaerungsFehler = stderr.toString(StandardCharsets.UTF_8);
+    }
+
+    @Dann("bleibt die Sperre bestehen und die Ausgabe enthält keine Personendaten")
+    public void sperreBleibtUndAusgabeIstPersonendatenfrei() {
+        assertThat(klaerungsExitCode).isEqualTo("1");
+        assertThat(klaerungsFehler).contains("existiert noch", "--entscheid abgeschlossen")
+                .doesNotContain("synthetic@example.invalid", "Synthetic", "synthetic.user");
+        assertThat(klaerungsAusgabe).isEmpty();
+        assertThat(klaerungSpeicher.offeneLesen(URINET)).extracting(VerwaltungsvorgangKlaerung.Vorgang::id)
+                .containsExactly(klaerungsId);
     }
 
     private void benutzerAnlegen() {

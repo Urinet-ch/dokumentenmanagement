@@ -152,8 +152,41 @@ verwahrt. Die eigentliche Verzeichnisübernahme und ihre Betriebsabnahme bleiben
 
 Bei einem Abbruch des Betreibervorgangs können Absicht oder ein Abschluss `UNKLAR` bestehen bleiben. Vor einer
 Wiederholung den Vorgang und die Mandantensperre geschützt prüfen und unklare Vorgänge durch den Betreiber klären;
-nicht von einer sicheren automatischen Wiederholung ausgehen. Auch deaktivierte oder noch nicht aktivierte Benutzer
-mit der bestehenden Inhaberrolle können dokumentiert werden; das Kommando aktiviert keinen Zugang.
+nicht von einer sicheren automatischen Wiederholung ausgehen. Eine `UNKLAR`-Sperre wird nie automatisch freigegeben.
+
+#### Unklaren Verwaltungsvorgang prüfen und klären
+
+Ein Eintrag `UNKLAR` hält alle Verwaltungsaktionen des Mandanten gesperrt, bis ein Betreiber den konkreten Vorgang
+geprüft und geklärt hat. Die Prüfung ist lesend:
+
+```text
+archiv verwaltung vorgang pruefen --mandant <code>
+```
+
+Die Ausgabe nennt Vorgangs-ID, Phase, Art, Ziel-Kennung und Alter, aber keine Namen oder E-Mail-Adressen. Prüfen Sie
+anschliessend im Verwaltungsprotokoll die Absicht und den letzten protokollierten Abschluss für genau diese ID.
+Lesen Sie das Ziel in Keycloak nur lesend und vergewissern Sie sich, dass es zum angegebenen Mandanten und zum
+protokollierten Vorgang gehört. Wählen Sie `abgeschlossen` nur, wenn die beabsichtigte Wirkung tatsächlich eingetreten
+ist. Wählen Sie `verworfen`, wenn die Wirkung nicht eingetreten ist und ein halb angelegtes Ziel nicht mehr existiert.
+Falls das Ziel noch existiert, entfernen Sie es zuerst nach dem dafür vorgesehenen Betreiberverfahren oder klären Sie
+den Vorgang als `abgeschlossen`; `verworfen` wird in diesem Zustand abgelehnt. Ist Keycloak nicht erreichbar oder
+der Zustand nicht eindeutig, brechen Sie ab und lassen Sie die Sperre bestehen.
+
+Nach der Prüfung lösen Sie nur diesen Vorgang auf:
+
+```text
+archiv verwaltung vorgang klaeren --mandant <code> --vorgang-id <id> \
+  --entscheid <abgeschlossen|verworfen> --grund <SICHERHEIT|AUSTRITT|RECHTEAENDERUNG|KORREKTUR|SONSTIGES>
+```
+
+`--grund` akzeptiert nur die bestehenden festen Protokollkategorien, keinen Freitext. Das Kommando prüft die Phase
+erneut, liest den Keycloak-Zustand ohne ihn zu ändern und schreibt Entscheid und Sperrfreigabe atomar ins
+append-only Verwaltungsprotokoll. Eine Wiederholung desselben Entscheids ist idempotent. Eine unbekannte Vorgangs-ID,
+ein anderer Mandant oder eine Phase ausser `UNKLAR` wird abgelehnt. Die Sperre wird durch keinen Worker-Lauf und
+keinen Abgleich automatisch aufgehoben.
+
+Auch deaktivierte oder noch nicht aktivierte Benutzer mit der bestehenden Inhaberrolle können dokumentiert werden;
+das Kommando aktiviert keinen Zugang.
 
 ### Notweg: Benutzer per `kcadm.sh`
 Nur wenn das Dienstkonto oder der Mailversand von Keycloak nicht bereit ist (zum Beispiel bei einem Ausfall von Keycloak oder
