@@ -5,6 +5,7 @@ import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
 import ch.urinet.archiv.benutzer.application.StepUp;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.agroal.api.AgroalDataSource;
@@ -55,6 +56,7 @@ abstract class VerwaltungIsolationIT {
             new Aufruf("POST", "/loeschen", "{\"grund\":\"SICHERHEIT\"}"));
 
     @Inject MandantProvisionierung provisionierung;
+    @Inject MandantDatenbank mandantDatenbank;
     @Inject IdentitaetsDienst identitaet;
     @Inject AgroalDataSource datenbank;
     @Inject StepUp stepUp;
@@ -64,6 +66,7 @@ abstract class VerwaltungIsolationIT {
     private String verbandId;
     private String privatId;
     private String name;
+    private boolean privatMandantAngelegt;
 
     @BeforeEach
     void vorbereiten() throws Exception {
@@ -74,6 +77,9 @@ abstract class VerwaltungIsolationIT {
                 abfrage.setString(1, code);
                 try (ResultSet zeile = abfrage.executeQuery()) {
                     if (!zeile.next()) {
+                        if (code.equals("fabian-aschwanden")) {
+                            privatMandantAngelegt = true;
+                        }
                         provisionierung.anlegen(code, null, null);
                     }
                 }
@@ -91,7 +97,7 @@ abstract class VerwaltungIsolationIT {
     }
 
     @AfterEach
-    void aufraeumen() {
+    void aufraeumen() throws Exception {
         if (originalStepUp != null) {
             QuarkusMock.installMockForType(originalStepUp, StepUp.class);
         }
@@ -103,6 +109,14 @@ abstract class VerwaltungIsolationIT {
         }
         if (privatId != null) {
             identitaet.loeschen("fabian-aschwanden", privatId);
+        }
+        if (privatMandantAngelegt) {
+            mandantDatenbank.schemaEntfernen("m_fabian_aschwanden");
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement loeschen = verbindung.prepareStatement(
+                         "delete from public.mandant where code = 'fabian-aschwanden'")) {
+                loeschen.executeUpdate();
+            }
         }
     }
 
