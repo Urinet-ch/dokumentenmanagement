@@ -1356,3 +1356,15 @@ Hilfsmittel für die Probe aus Req 10.7. Die Abnahme von 24.3 ist erfolgt (Fabia
 - **Nachweis:** `KeycloakAdminAdapterTest`, `RealmExportKeycloakTest`, `features/verwaltung/benutzer-verwalten.feature`, `features/verwaltung/benutzer-lesen-pwa.feature` und gezielte Frontend-Komponententests.
 
 **Bekannte Eigenschaft (Review-Rest SR-B2-02):** Scheitert ein Teilschritt von «Zugang zurücksetzen», bleibt das Konto gesperrt. Eine berechtigte Person muss es entsperren und unmittelbar danach «Zugang zurücksetzen» erneut ausführen. Das Vorgehen ist bis zum erfolgreichen Abschluss zu wiederholen; erst dann gilt der Zugang als erneuert. Bereits versandte, noch gültige Einladungslinks werden nicht widerrufen und bleiben bis zum Ablauf gültig. Offen ist die Frage, ob «Zugang zurücksetzen» künftig auch bei gesperrten Konten möglich sein soll; das bestehende Verhalten bleibt unverändert.
+
+## Umsetzung (Nachbesserung Review PR #1360)
+
+Vor der Zielbenutzerabfrage liest `KeycloakAdminAdapter` den konfigurierten Realm und prüft, dass die Antwort ein Objekt
+mit exakt passendem Realm-Namen ist. Jede nicht erfolgreiche oder unerwartet geformte Antwort bricht die Klärung ab;
+erst danach wird der Zielbenutzer gelesen. Beim Abschluss einer Anlage wird zusätzlich die protokollierte Zielrolle
+gegen die Realm-Rollen geprüft. Fehlende Rollenangabe oder eine Abweichung lässt Vorgang und Sperre unverändert.
+
+Ausnahme ist die ausdrücklich rollenlose Vier-Augen-Anlage über `anlegenOhneRolle`: Ein offener Antrag
+`INHABER_ROLLE` für genau dieses Ziel weist diesen Ablauf nach. Der Betreiberabschluss bestätigt dabei nur die
+Benutzeranlage; die Rollenzuweisung bleibt dem separaten Vier-Augen-Antrag vorbehalten. Die Ausnahme wird weder auf
+andere Vorgangstypen noch auf erledigte Anträge erweitert.

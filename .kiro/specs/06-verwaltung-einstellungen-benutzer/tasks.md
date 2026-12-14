@@ -374,4 +374,5 @@ auf Server oder Secrets aus der Sitzung.
 - [x] 27.1 Vorgang prüfen und sicher klären [Backend] [Docs]
   - Betreiberkommando mit lesender Keycloak-Zielprüfung, atomarer append-only Protokollierung und Freigabe, Alarmhinweis,
     Anleitung, Spec-Kriterium und Tests.
+  - ERGEBNIS: Realm-Vorprüfung, Zielrolle und Vier-Augen-Ausnahme werden fail-closed geprüft; siehe PR.
   - _Anforderungen: 6.10_

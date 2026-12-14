@@ -193,7 +193,7 @@ public class BenutzerAdminKommandoSchritte {
         klaerungsId = UUID.randomUUID();
         var vorgang = new VerwaltungsvorgangKlaerung.Vorgang(klaerungsId, "UNKLAR",
                 Optional.of(ProtokollDetails.Verwaltungsvorgang.ANLEGEN), Optional.of(UUID.fromString(ziel)),
-                Instant.now().minusSeconds(600));
+                Optional.of(Rolle.MITARBEITER), false, Instant.now().minusSeconds(600));
         klaerungSpeicher = new VerwaltungsvorgangKlaerung.Speicher() {
             private boolean offen = true;
 

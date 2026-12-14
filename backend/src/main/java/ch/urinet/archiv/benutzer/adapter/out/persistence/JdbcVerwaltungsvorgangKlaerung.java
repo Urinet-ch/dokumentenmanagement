@@ -12,6 +12,7 @@ import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -57,12 +58,19 @@ public class JdbcVerwaltungsvorgangKlaerung implements VerwaltungsvorgangKlaerun
     public List<Vorgang> offeneLesen(MandantCode mandant) {
         String schema = schema(mandant);
         String sql = "select v.vorgang_id, v.phase, "
-                + "coalesce(p.zeit, v.bis - interval '15 seconds') as seit, "
-                + "p.details->>'vorgang' as art, p.details->>'ziel' as ziel "
+                + "coalesce((select min(zeit) from " + schema + ".zugriff_protokoll "
+                + "where details->>'vorgangId' = v.vorgang_id::text "
+                + "and details->>'phase' in ('ANGEFRAGT', 'UNKLAR') and aktion in (" + VORGAENGE + ")), "
+                + "v.bis - interval '15 seconds') as seit, "
+                + "p.details->>'vorgang' as art, p.details->>'ziel' as ziel, "
+                + "p.details->>'rolleNeu' as rolle, "
+                + "exists(select 1 from " + schema + ".verwaltung_antrag a "
+                + "where a.art = 'INHABER_ROLLE' and a.rolle = 'inhaber' and a.status = 'OFFEN' "
+                + "and a.ziel = p.details->>'ziel') as vier_augen_antrag "
                 + "from public.verwaltung_vorgang v left join lateral (select zeit, details from " + schema
                 + ".zugriff_protokoll where details->>'vorgangId' = v.vorgang_id::text "
                 + "and details->>'phase' in ('ANGEFRAGT', 'UNKLAR') and aktion in (" + VORGAENGE + ") "
-                + "order by zeit, id limit 1) p on true where v.mandant = ? order by seit, v.vorgang_id";
+                + "order by zeit desc, id desc limit 1) p on true where v.mandant = ? order by seit, v.vorgang_id";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
             abfrage.setString(1, mandant.wert());
@@ -82,12 +90,19 @@ public class JdbcVerwaltungsvorgangKlaerung implements VerwaltungsvorgangKlaerun
     public Optional<Vorgang> lesen(MandantCode mandant, UUID vorgangId) {
         String schema = schema(mandant);
         String sql = "select v.vorgang_id, v.phase, "
-                + "coalesce(p.zeit, v.bis - interval '15 seconds') as seit, "
-                + "p.details->>'vorgang' as art, p.details->>'ziel' as ziel "
+                + "coalesce((select min(zeit) from " + schema + ".zugriff_protokoll "
+                + "where details->>'vorgangId' = v.vorgang_id::text "
+                + "and details->>'phase' in ('ANGEFRAGT', 'UNKLAR') and aktion in (" + VORGAENGE + ")), "
+                + "v.bis - interval '15 seconds') as seit, "
+                + "p.details->>'vorgang' as art, p.details->>'ziel' as ziel, "
+                + "p.details->>'rolleNeu' as rolle, "
+                + "exists(select 1 from " + schema + ".verwaltung_antrag a "
+                + "where a.art = 'INHABER_ROLLE' and a.rolle = 'inhaber' and a.status = 'OFFEN' "
+                + "and a.ziel = p.details->>'ziel') as vier_augen_antrag "
                 + "from public.verwaltung_vorgang v left join lateral (select zeit, details from " + schema
                 + ".zugriff_protokoll where details->>'vorgangId' = v.vorgang_id::text "
                 + "and details->>'phase' in ('ANGEFRAGT', 'UNKLAR') and aktion in (" + VORGAENGE + ") "
-                + "order by zeit, id limit 1) p on true "
+                + "order by zeit desc, id desc limit 1) p on true "
                 + "where v.mandant = ? and v.vorgang_id = ?";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
@@ -212,9 +227,12 @@ public class JdbcVerwaltungsvorgangKlaerung implements VerwaltungsvorgangKlaerun
     private static Vorgang vorgang(ResultSet zeile) throws SQLException {
         String art = zeile.getString("art");
         String ziel = zeile.getString("ziel");
+        String rolle = zeile.getString("rolle");
         return new Vorgang(zeile.getObject("vorgang_id", UUID.class), zeile.getString("phase"),
                 verwaltungsvorgang(art),
                 ziel == null ? Optional.empty() : Optional.of(UUID.fromString(ziel)),
+                rolle == null ? Optional.empty() : Optional.of(Rolle.valueOf(rolle.toUpperCase(java.util.Locale.ROOT))),
+                zeile.getBoolean("vier_augen_antrag"),
                 Optional.ofNullable(zeile.getTimestamp("seit")).map(Timestamp::toInstant)
                         .orElseThrow(() -> new IllegalStateException("Vorgangszeit fehlt")));
     }

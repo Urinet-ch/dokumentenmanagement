@@ -29,8 +29,8 @@ public class VerwaltungVorgangKommando {
             + "--entscheid <abgeschlossen|verworfen> "
             + "--grund <SICHERHEIT|AUSTRITT|RECHTEAENDERUNG|KORREKTUR|SONSTIGES>";
     private static final String ZIEL_EXISTIERT =
-            "Der Zielbenutzer existiert noch. Entfernen Sie ihn zuerst oder klären Sie den Vorgang mit "
-                    + "--entscheid abgeschlossen.";
+            "Der Zielbenutzer existiert noch; «verworfen» ist nicht möglich. Für «abgeschlossen» den Vorgang mit "
+                    + "--entscheid abgeschlossen klären.";
     private static final Set<String> PRUEFEN_OPTIONEN = Set.of("--mandant");
     private static final Set<String> KLAEREN_OPTIONEN =
             Set.of("--mandant", "--vorgang-id", "--entscheid", "--grund");

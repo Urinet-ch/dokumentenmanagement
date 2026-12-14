@@ -20,6 +20,7 @@ case $2 in
     jq 'del(.clients,.roles,.components,.requiredActions,.authenticationFlows) |
       if env.ZUSTAND == "realm" then .registrationAllowed = true
       elif env.ZUSTAND == "smtp" then .smtpServer.auth = "false"
+      elif env.ZUSTAND == "smtp-leer" then .smtpServer.host = "" | .smtpServer.from = ""
       else . end' "$SOLL" ;;
   events/config)
     jq '{eventsEnabled,enabledEventTypes} |
@@ -50,10 +51,16 @@ chmod +x "$temp/kcadm"
 lauf() {
   local zustand=$1
   shift
+  local basis_url="https://synthetisch.example.invalid"
+  if [[ ${1:-} == --basis-url ]]; then
+    (($# >= 2)) || { echo "Testaufruf ohne Basisadresse." >&2; exit 1; }
+    basis_url=$2
+    shift 2
+  fi
   : > "$temp/aufrufe"
   status=0
   ZUSTAND=$zustand SOLL="$temp/soll.json" AUFRUFE="$temp/aufrufe" KCADM="$temp/kcadm" \
-    ARCHIV_BASIS_URL="https://synthetisch.example.invalid" TMPDIR="$temp" \
+    ARCHIV_BASIS_URL="$basis_url" TMPDIR="$temp" \
     bash "$vorlage" --soll "$temp/soll.json" "$@" > "$temp/ausgabe" 2>&1 || status=$?
 }
 erwarte() {
@@ -66,7 +73,7 @@ grep -q 'Profil mandant Pflicht für admin | gleich | Soll: true | Ist: true' "$
 grep -q 'SMTP auth gesetzt | gleich | Soll: true | Ist: true' "$temp/ausgabe"
 if grep -q 'abweichend' "$temp/ausgabe"; then exit 1; fi
 
-for zustand in realm smtp ereignisse url client fehlend aktion profil rolle flow; do
+for zustand in realm smtp smtp-leer ereignisse url client fehlend aktion profil rolle flow; do
   lauf "$zustand"
   erwarte 1 "$zustand"
   grep -q ' | abweichend | ' "$temp/ausgabe"
@@ -76,13 +83,30 @@ for zustand in realm smtp ereignisse url client fehlend aktion profil rolle flow
   for verboten in test-geheim example.invalid person@ smtp.example; do
     ! grep -qi "$verboten" "$temp/ausgabe" || { echo "Vertraulicher Wert in der Ausgabe." >&2; exit 1; }
   done
+  if [[ $zustand == smtp-leer ]]; then
+    grep -q 'SMTP host gesetzt | abweichend | Soll: true | Ist: false' "$temp/ausgabe"
+    grep -q 'SMTP from gesetzt | abweichend | Soll: true | Ist: false' "$temp/ausgabe"
+  fi
   if grep -v '^get ' "$temp/aufrufe"; then exit 1; fi
 done
+lauf gleich --basis-url ""
+erwarte 3 "fehlende ARCHIV_BASIS_URL"
+grep -q 'ARCHIV_BASIS_URL fehlt' "$temp/ausgabe"
+[[ ! -s $temp/aufrufe ]]
+printf '{ungültige Soll-Datei' > "$temp/ungueltig.json"
+: > "$temp/aufrufe"
+status=0
+ZUSTAND=gleich SOLL="$temp/soll.json" AUFRUFE="$temp/aufrufe" KCADM="$temp/kcadm" \
+  ARCHIV_BASIS_URL="https://synthetisch.example.invalid" TMPDIR="$temp" \
+  bash "$vorlage" --soll "$temp/ungueltig.json" > "$temp/ausgabe" 2>&1 || status=$?
+[[ $status == 3 ]] || { echo "Ungültige Soll-Datei: Exit $status statt 3." >&2; exit 1; }
+grep -q 'Realm-Datei ungültig' "$temp/ausgabe"
+[[ ! -s $temp/aufrufe ]]
 lauf ungueltig
-erwarte 1 ungueltig
+erwarte 3 ungueltig
 grep -q 'nicht auswertbar' "$temp/ausgabe"
 lauf unerreichbar
-erwarte 1 unerreichbar
+erwarte 3 unerreichbar
 grep -q 'Keycloak-Abfrage fehlgeschlagen' "$temp/ausgabe"
 for verboten in test-geheim example.invalid person@ smtp.example; do
   ! grep -qi "$verboten" "$temp/ausgabe" || { echo "Vertraulicher Wert in der Ausgabe." >&2; exit 1; }

@@ -196,6 +196,7 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
 
     @Override
     public Zielzustand zielzustandLesen(String mandant, String id) {
+        realmPruefen();
         JsonNode benutzer = json(request("GET", user(id), null, null, true, Set.of(404)));
         if (benutzer == null) {
             return Zielzustand.NICHT_VORHANDEN;
@@ -205,6 +206,12 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
             return Zielzustand.NICHT_EINDEUTIG;
         }
         return mandant.equals(werte.get(0).textValue()) ? Zielzustand.VORHANDEN : Zielzustand.ANDERER_MANDANT;
+    }
+
+    @Override
+    public Set<Rolle> rollenLesen(String mandant, String id) {
+        benutzerAbrufen(mandant, id);
+        return rollen(id);
     }
 
     @Override
@@ -1056,6 +1063,15 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
         return "/realms/" + realm + "/protocol/openid-connect/token";
     }
 
+    private void realmPruefen() {
+        JsonNode realmAntwort = json(request("GET", admin(""), null, null, true, Set.of()));
+        if (realmAntwort == null || !realmAntwort.isObject()
+                || !realmAntwort.path("realm").isTextual()
+                || !realm.equals(realmAntwort.path("realm").textValue())) {
+            throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+        }
+    }
+
     void pruefePositivliste(String method, String path) {
         if (pfadSchablone(method, path) == null) {
             throw new IllegalArgumentException("Nicht freigegebener Keycloak-Aufruf");
@@ -1081,6 +1097,7 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
         String usersMuster = rootMuster + "/users";
         String benutzer = usersMuster + "/" + id;
         if (path.equals(tokenPath()) && method.equals("POST")) return "/protocol/openid-connect/token";
+        if (path.equals(rootPath) && method.equals("GET")) return "/realm";
         if (path.equals(users) && Set.of("GET", "POST").contains(method)) return "/users";
         if (path.matches(benutzer) && Set.of("GET", "PUT", "DELETE").contains(method)) return "/users/{id}";
         if (path.matches(benutzer + "/role-mappings/realm")
