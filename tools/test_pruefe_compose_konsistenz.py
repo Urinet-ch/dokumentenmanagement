@@ -90,7 +90,6 @@ def probemodell():
                 "environment": {"ARCHIV_RESTORE_QUELLSTUFE": "A"},
                 "secrets": [
                     {"source": "archiv_db_app"},
-                    {"source": "archiv_api_token_pepper"},
                     {"source": "s3_probe_zugang_id", "target": "/run/secrets/s3_app_zugang_id"},
                     {"source": "s3_probe_zugang_geheimnis", "target": "/run/secrets/s3_app_zugang_geheimnis"},
                 ],
@@ -151,7 +150,8 @@ class ComposePruefungTest(unittest.TestCase):
         migration.pop("healthcheck")
         migration["networks"]["web-archiv"] = {}
         migration["command"] = ["java", "-Darchiv.secrets.pflicht=archiv_db_app"]
-        migration["secrets"] = ["archiv_db_app", "archiv_db_owner", "namenssperre_salz"]
+        migration["secrets"] = ["archiv_db_app", "archiv_db_owner", "namenssperre_salz",
+                                "archiv_data_key", "archiv_data_key_vorher"]
         daten["services"]["migration"] = migration
 
         self.assertEqual([], pruefung.pruefe_compose(daten))
@@ -603,10 +603,19 @@ class ComposePruefungTest(unittest.TestCase):
     def test_restore_index_healthcheck_ist_keine_jvm_readiness(self):
         daten = probemodell()
         daten["services"]["restore"]["healthcheck"] = {
-            "test": ["CMD-SHELL", "test -r /run/restore/index"], "start_period": "5s"}
+            "test": ["CMD-SHELL", "test -r /run/restore/s3/index"], "start_period": "5s"}
         self.assertEqual([], pruefung.pruefe_probe(daten))
         daten["services"]["restore"]["healthcheck"]["test"] = ["CMD", "true"]
         self.assertIn("PROBE_JVM_START_PERIOD", {b["code"] for b in pruefung.pruefe_probe(daten)})
+
+    def test_restore_kommando_ohne_tokenpepper_mit_deaktiviertem_token(self):
+        daten = probemodell()
+        daten["services"]["restore"]["environment"].update(
+            ARCHIV_ROLLE="kommando",
+            ARCHIV_KOMMANDO_API_TOKEN_AKTIV="false",
+        )
+
+        self.assertNotIn("PROBE_TOKEN_SECRET", {b["code"] for b in pruefung.pruefe_probe(daten)})
 
     def test_probe_compose_jvm_schonfrist_und_gegenprobe(self):
         antwort = subprocess.run(

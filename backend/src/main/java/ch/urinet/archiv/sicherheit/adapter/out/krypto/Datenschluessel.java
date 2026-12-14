@@ -52,6 +52,10 @@ public final class Datenschluessel {
     }
 
     public byte[] verschluesseln(byte[] klartext, String bezug) {
+        return verschluesseln(klartext, bezug, new byte[0]);
+    }
+
+    byte[] verschluesseln(byte[] klartext, String bezug, byte[] kopf) {
         Objects.requireNonNull(klartext, "klartext");
         byte[] iv = new byte[IV_BYTES];
         ZUFALL.nextBytes(iv);
@@ -59,6 +63,7 @@ public final class Datenschluessel {
             Cipher verfahren = Cipher.getInstance(VERFAHREN);
             verfahren.init(Cipher.ENCRYPT_MODE, schluessel, new GCMParameterSpec(TAG_BITS, iv));
             verfahren.updateAAD(bezug(bezug));
+            verfahren.updateAAD(kopf);
             byte[] chiffrat = verfahren.doFinal(klartext);
             byte[] ergebnis = Arrays.copyOf(iv, IV_BYTES + chiffrat.length);
             System.arraycopy(chiffrat, 0, ergebnis, IV_BYTES, chiffrat.length);
@@ -70,6 +75,10 @@ public final class Datenschluessel {
 
     /** @throws IllegalArgumentException wenn Chiffrat, Schlüssel oder Bezug nicht zusammenpassen */
     public byte[] entschluesseln(byte[] chiffrat, String bezug) {
+        return entschluesseln(chiffrat, bezug, new byte[0]);
+    }
+
+    byte[] entschluesseln(byte[] chiffrat, String bezug, byte[] kopf) {
         Objects.requireNonNull(chiffrat, "chiffrat");
         if (chiffrat.length < IV_BYTES + TAG_BITS / 8) {
             throw new IllegalArgumentException("Chiffrat zu kurz");
@@ -78,6 +87,7 @@ public final class Datenschluessel {
             Cipher verfahren = Cipher.getInstance(VERFAHREN);
             verfahren.init(Cipher.DECRYPT_MODE, schluessel, new GCMParameterSpec(TAG_BITS, chiffrat, 0, IV_BYTES));
             verfahren.updateAAD(bezug(bezug));
+            verfahren.updateAAD(kopf);
             return verfahren.doFinal(chiffrat, IV_BYTES, chiffrat.length - IV_BYTES);
         } catch (AEADBadTagException e) {
             throw new IllegalArgumentException("Chiffrat passt nicht zu Schlüssel und Bezug");

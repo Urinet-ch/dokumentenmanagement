@@ -138,6 +138,7 @@ class RealmExportTest {
             boolean ohneSecret = client.path("publicClient").asBoolean() || client.path("bearerOnly").asBoolean()
                     || "archiv-verwaltung".equals(client.path("clientId").asText());
             assertThat(ohneSecret).as(client.path("clientId").asText()).isTrue();
+            assertThat(client.has("secret")).as(client.path("clientId").asText()).isFalse();
         }
         assertThat(export.toString()).doesNotContain("localhost");
         assertThat(export.path("eventsEnabled").asBoolean()).isTrue();

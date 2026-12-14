@@ -162,7 +162,7 @@ fi
 
 baue_maven() {
   local start=$SECONDS
-  if (cd "$backend" && mvn -ntp -Dquarkus.http.test-port=0 \
+  if (cd "$backend" && mvn -ntp -Dquarkus.http.test-port=19004 \
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi" -DskipTests package) >"$temp/package.log" 2>&1; then
     bericht OK "Quarkus-Artefakt bauen" "$((SECONDS - start))"
   else
@@ -188,7 +188,7 @@ baue_image() {
 }
 
 baue_maven
-baue_image "API-Testimage bauen" docker build --tag "$api_image" \
+baue_image "API-Testimage bauen" docker build --target archiv --tag "$api_image" \
   --file "$backend/src/main/docker/Dockerfile.jvm" "$backend"
 api_image_gebaut=1
 baue_image "Keycloak-Testimage bauen" docker build --tag "$keycloak_image" \
@@ -272,7 +272,7 @@ test_maven() {
   local args=(
     -ntp
     -Dtest=SicherungPaketRoundtripTest
-    -Dquarkus.http.test-port=0
+    -Dquarkus.http.test-port=19004
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi"
     -Darchiv.restore.e2e=true
     "-Darchiv.restore.phase=$phase"

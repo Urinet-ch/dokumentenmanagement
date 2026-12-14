@@ -90,6 +90,7 @@ class DeployComposeProbeTest(unittest.TestCase):
     def test_restore_dienste_starten_nicht_automatisch_neu_und_volumes_sind_aufzuraeumen(self):
         compose = (ROOT / "deploy/probe/compose.yml").read_text()
         dokumentation = (ROOT / "docs/betrieb/restore-probe-diagnose.md").read_text()
+        runner = (ROOT / "tools/probe-lokal.sh").read_text()
         zeilen = compose.splitlines()
 
         for dienst in ("api", "db", "kc"):
@@ -100,6 +101,8 @@ class DeployComposeProbeTest(unittest.TestCase):
                 self.assertIn('    restart: "no"', zeilen[start:ende])
 
         self.assertIn("down --remove-orphans --volumes", dokumentation)
+        self.assertIn('docker compose --project-name "$projekt"', runner)
+        self.assertIn("down --remove-orphans --volumes", runner)
 
     def test_skript_ist_aufrufbar(self):
         result = subprocess.run(

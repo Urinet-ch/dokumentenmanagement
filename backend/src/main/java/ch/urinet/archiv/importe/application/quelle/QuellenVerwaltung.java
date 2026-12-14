@@ -355,17 +355,11 @@ public class QuellenVerwaltung {
     }
 
     private String bezug(String code) {
-        return "quelle:" + aufloesung.schema() + ":" + code;
+        return QuellenBezug.allgemein(aufloesung.schema(), code);
     }
 
     private String gmailBezug(Quelle quelle, GmailLabelKonfiguration konfiguration) {
-        var postfach = konfiguration.postfach();
-        return "gmail-quelle-v1:" + aufloesung.schema() + ":" + quelle.code() + ":"
-                + feldBezug(postfach.host()) + ":" + postfach.port() + ":" + feldBezug(postfach.benutzer());
-    }
-
-    private static String feldBezug(String wert) {
-        return wert.length() + ":" + wert;
+        return QuellenBezug.gmail(aufloesung.schema(), quelle.code(), konfiguration);
     }
 
     private GmailLabelKonfiguration gmailKonfigurationPruefen(String json) {

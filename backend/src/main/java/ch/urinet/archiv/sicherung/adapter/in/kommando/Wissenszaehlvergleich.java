@@ -6,6 +6,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -23,6 +25,32 @@ public class Wissenszaehlvergleich {
     }
 
     Map<MandantCode, Wissenszaehler.Anzahl> soll(Path realm, Set<MandantCode> mandanten) throws IOException {
+        return lesen(tarInhalt(realm), mandanten);
+    }
+
+    String ausTar(Path realm, Set<MandantCode> mandanten) throws IOException {
+        return schreiben(soll(realm, mandanten));
+    }
+
+    Map<MandantCode, Wissenszaehler.Anzahl> sollAusDatei(Path datei, Set<MandantCode> mandanten)
+            throws IOException {
+        if (Files.isSymbolicLink(datei) || !Files.isRegularFile(datei, LinkOption.NOFOLLOW_LINKS)
+                || Files.size(datei) > MAX_BYTES) {
+            throw new IOException("Wissenszähler fehlen oder sind ungültig");
+        }
+        return lesen(Files.readString(datei, StandardCharsets.UTF_8), mandanten);
+    }
+
+    private static String schreiben(Map<MandantCode, Wissenszaehler.Anzahl> zaehler) {
+        StringBuilder inhalt = new StringBuilder("urinet-wissenszaehler-v1\n");
+        zaehler.entrySet().stream().sorted(Map.Entry.comparingByKey(
+                java.util.Comparator.comparing(MandantCode::wert))).forEach(eintrag ->
+                inhalt.append(eintrag.getKey().wert()).append('\t').append(eintrag.getValue().seiten())
+                        .append('\t').append(eintrag.getValue().versionen()).append('\n'));
+        return inhalt.toString();
+    }
+
+    private static String tarInhalt(Path realm) throws IOException {
         Process prozess = new ProcessBuilder("tar", "-xOf", realm.toString(), "wissenszaehler.tsv")
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
         try {
@@ -30,7 +58,7 @@ public class Wissenszaehlvergleich {
             if (daten.length > MAX_BYTES || prozess.waitFor() != 0) {
                 throw new IOException("Wissenszähler fehlen oder sind ungültig");
             }
-            return lesen(new String(daten, StandardCharsets.UTF_8), mandanten);
+            return new String(daten, StandardCharsets.UTF_8);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("Wissenszähler nicht lesbar", e);

@@ -7,6 +7,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ArchivMainDatenbankKommandoTest {
 
     @Test
+    void datenschluesselKommandoErfordertExpliziteAusfuehrung() {
+        assertThat(ArchivMain.aufrufPruefen("datenschluessel", "neu-verschluesseln")).isEmpty();
+        assertThat(ArchivMain.aufrufPruefen("datenschluessel", "neu-verschluesseln", "--ausfuehren")).isEmpty();
+        assertThat(ArchivMain.aufrufPruefen("datenschluessel", "neu-verschluesseln", "--ausfuehren", "--dry-run"))
+                .isPresent();
+    }
+
+    @Test
     void eigentuemerpflichtigerFolgeaufrufLoeschtVorherigeEigentuemerloseMarkierung() {
         String eigentuemerlos = "archiv.db.kommando-ohne-eigentuemer";
         String vorher = System.getProperty(eigentuemerlos);
