@@ -71,9 +71,17 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 ## Nach dem Go prüfen
 
 - [ ] Mit dem privaten Konto anmelden; die Steuerseite ist sichtbar.
-- [ ] Frühestens 2027 einen synthetischen Testbeleg mit Belegdatum 2026 erfassen und bestätigen:
-      Der tatsächliche Eingang liegt 2027 und das Geschäftsjahr ist 2026. Dies setzt Schritt 3
-      voraus; am 18.12.2026 kann dieser konkrete Jahreswechsel nicht als bestanden gelten.
+- [ ] Für den Go am 18.12.2026 gilt der automatisierte Jahreswechseltest als Ersatznachweis
+      (Entscheid Fabian vom 14.12.2026). Er prüft mit festgelegter Uhr beide gelisteten Mandanten
+      (`urinet` und `fabian-aschwanden`) sowie einen nicht gelisteten Mandanten, den Eingang am
+      31.12. um 23:59 und am 01.01. um 00:00 in `Europe/Zurich`, ein Belegdatum im Vorjahr, den
+      Schalttag und ein fehlendes Belegdatum. Damit wird die Jahreszuordnung der Codepfade geprüft,
+      nicht die wirksame Konfiguration eines deployten Dienstes, der tatsächliche Upload oder eine
+      reale Mandantenanlage.
+- [ ] Im Januar 2027 den echten Jahreswechseltest mit einem synthetischen Beleg ausführen:
+      Belegdatum 2026, tatsächlicher Eingang 2027, Geschäftsjahr 2026. Dieser Nachtrag ersetzt
+      nicht die separate Freigabe echter Belege; aus dem Go am 18.12.2026 folgt keine solche
+      Freigabe.
 - [ ] Mandantenisolation in beide Richtungen prüfen: Das Urinet-Konto sieht keine privaten
       Dokumente, das private Konto keine Urinet-Dokumente.
 - [ ] Den ersten erfolgreichen Sicherungslauf samt Vollexport und Inventar für
@@ -110,7 +118,5 @@ sind trotzdem gesondert nachzuweisen.
   Wirksamkeit nachweisen.
 - Freigegebenen Deploy-Weg für den privaten Benachrichtigungsempfänger und, falls private Scans
   vorgesehen sind, für deren Zuordnung und Schlüsselhinterlegung klären.
-- Zeitpunkt und Freigabeweg für den Jahreswechseltest klären: Der verlangte tatsächliche Eingang
-  2027 liegt nach dem geplanten Go am 18.12.2026.
 - Erfolgreiche produktive Restore-Probe mit dem privaten Mandanten und gegebenenfalls Anpassung
   der lokalen Übung veranlassen.
