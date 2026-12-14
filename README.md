@@ -157,7 +157,8 @@ sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/com
 Nur Datenbankmigration, Mandantenanlage und Mandantenabbau brauchen die Eigentümerverbindung und laufen im kurzlebigen
 Dienst `migration`. Die übrigen Betreiberkommandos verwenden ausschliesslich die App-Datenbankrolle, ohne deren Rechte
 zu erweitern, und laufen im kurzlebigen Dienst `api`. Dazu gehören `token erstellen`, `mail einrichten`/`mail abschalten`,
-`embedding nachberechnen`, `mandant wissen`, Benutzerverwaltung, Konfiguration, `mandant export` und `manifest pruefen`.
+`embedding nachberechnen`, `mandant wissen`, `mandant pruefen`, Benutzerverwaltung, Konfiguration, `mandant export` und
+`manifest pruefen`. Für den Go-Ablauf siehe [Mandantenbereitschaft prüfen](docs/betrieb/mandant-pruefen.md).
 `manifest pruefen` mit
 `--ohne-datenbank` braucht keine Datenbankverbindung. Beide Dienste laufen ohne abhängige Dienste und ohne Anmeldung
 bei Traefik; `migration` erreicht

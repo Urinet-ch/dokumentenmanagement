@@ -33,7 +33,8 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 
    Ohne `--geschaeftsjahr-ende` verwendet die Provisionierung den Seedwert `12-31`. Exit 0
    bedeutet Erfolg; bei anderem Exit abbrechen und Ursache prüfen. Danach Migration und Readiness
-   über den freigegebenen Betriebsweg prüfen.
+   über den freigegebenen Betriebsweg prüfen. Vor dem Go zusätzlich
+   [Mandantenbereitschaft prüfen](./mandant-pruefen.md); nicht prüfbare Punkte separat nachweisen.
 3. **Geschäftsjahr nach Belegdatum:** Die Anwendungskonfiguration
    `archiv.mandant.geschaeftsjahr-folgt-belegdatum` über die GitHub-Variable
    `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` um `fabian-aschwanden` ergänzen:

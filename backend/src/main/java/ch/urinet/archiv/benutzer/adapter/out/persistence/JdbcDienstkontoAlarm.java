@@ -7,6 +7,7 @@ import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.transaction.Transactional;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -19,6 +20,10 @@ public class JdbcDienstkontoAlarm implements DienstkontoAlarm {
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
     private final MandantRegister register;
+    @ConfigProperty(name = "archiv.kommando.nur-lesen", defaultValue = "false")
+    boolean nurLesen;
+    @ConfigProperty(name = "archiv.rolle")
+    String rolle;
 
     public JdbcDienstkontoAlarm(Instance<AgroalDataSource> datenquelle, MandantAufloesung aufloesung,
                                MandantRegister register) {
@@ -30,6 +35,9 @@ public class JdbcDienstkontoAlarm implements DienstkontoAlarm {
     @Override
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void vormerken(int status) {
+        if (nurLesen && "kommando".equals(rolle)) {
+            return;
+        }
         String ereignis = switch (status) {
             case 401 -> "DIENSTKONTO_UNAUTORISIERT";
             case 403 -> "DIENSTKONTO_VERBOTEN";
