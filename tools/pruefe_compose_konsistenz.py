@@ -226,11 +226,12 @@ def pruefe_compose(compose):
             befehl = dienst.get("command") or []
             if isinstance(befehl, str):
                 befehl = [befehl]
-            migration_secrets = {"archiv_db_app", "archiv_db_owner", "namenssperre_salz"}
+            migration_secrets = {"archiv_db_app", "archiv_db_owner", "namenssperre_salz",
+                                 "archiv_data_key", "archiv_data_key_vorher"}
             if (secret_namen != migration_secrets
                     or "-Darchiv.secrets.pflicht=archiv_db_app" not in befehl):
                 melde("MIGRATION_SECRETS", f"{ort}.secrets",
-                      "Migration muss auf ihre benötigten Datenbank- und Bestandsmigration-Secrets begrenzt sein.")
+                      "Migration und Kommando müssen auf ihre benötigten Secrets begrenzt sein.")
         health = dienst.get("healthcheck") or {}
         test = health.get("test") or []
         healthcheck_fehlt = (

@@ -1,3 +1,4 @@
+import base64
 import os
 import re
 import shutil
@@ -81,11 +82,62 @@ class DeployLogMaskierungTest(unittest.TestCase):
             self.workflow.index("- name: Deploy-Log-Maskierung"),
             self.workflow.index("- uses: actions/checkout"),
         )
-        self.assertIn('echo "22 Secret-Dateien geschrieben"', self.workflow)
+        anzahl = len(re.findall(r"^          schreibe [a-z0-9_]+ ", self.workflow, re.MULTILINE)) + 3
+        self.assertIn(f'echo "{anzahl} Secret-Dateien geschrieben"', self.workflow)
         self.assertNotIn("ls bundle bundle/secrets", self.workflow)
         self.assertNotIn("set -x", self.workflow)
         self.assertIn('echo "Prüfung erfolgreich."', self.workflow)
         self.assertNotIn('echo "ok: $url"', self.workflow)
+
+    def test_schluesselwechsel_patch_maskiert_vorherigen_schluessel(self):
+        patch = ROOT / "docs/betrieb/datenschluessel-wechsel-workflow.diff"
+        subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
+        workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
+        match = re.search(
+            r"      - name: Deploy-Log-Maskierung\n        env:\n.*?        run: \|\n(.*?)\n      - uses:",
+            workflow,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        env = os.environ.copy()
+        env["ARCHIV_DATA_KEY_VORHER"] = "synthetic-previous-key"
+        result = subprocess.run(
+            ["bash", "-e", "-o", "pipefail"],
+            input=textwrap.dedent(match.group(1)) + "\n",
+            cwd=self.root,
+            env=env,
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("::add-mask::synthetic-previous-key\n", result.stdout)
+        self.assertIn('schreibe archiv_data_key_vorher "$ARCHIV_DATA_KEY_VORHER"', workflow)
+
+    def test_schluesselwechsel_patch_prueft_schluesselversionen(self):
+        patch = ROOT / "docs/betrieb/datenschluessel-wechsel-workflow.diff"
+        subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
+        workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
+        start = workflow.index("          pruefe_32() {")
+        ende = workflow.index("          if [ -n \"$ARCHIV_MANIFEST_KEY\" ]", start)
+        script = "fehlt=0\n" + textwrap.dedent(workflow[start:ende]) + "\nexit \"$fehlt\"\n"
+        wert = base64.b64encode(bytes(32)).decode("ascii")
+        for aktuell, vorher, gueltig in (
+            (wert, "", True),
+            ("2:" + wert, wert, True),
+            ("2:" + wert, "1:" + wert, True),
+            (wert, "1:" + wert, False),
+            ("", wert, False),
+            ("0:" + wert, "", False),
+            ("2:" + wert, "2147483648:" + wert, False),
+            ("2:ungueltig", "", False),
+        ):
+            with self.subTest(aktuell=aktuell[:3], vorher=vorher[:3]):
+                env = os.environ.copy()
+                env.update(ARCHIV_DATA_KEY=aktuell, ARCHIV_DATA_KEY_VORHER=vorher, NAMENSSPERRE_SALZ="")
+                result = subprocess.run(
+                    ["bash", "-e", "-o", "pipefail"], input=script, env=env, text=True, capture_output=True
+                )
+                self.assertEqual(result.returncode == 0, gueltig, result.stderr)
 
 
 if __name__ == "__main__":

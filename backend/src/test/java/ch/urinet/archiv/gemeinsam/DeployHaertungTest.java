@@ -285,7 +285,8 @@ class DeployHaertungTest {
         assertThat(karte(abhaengigkeiten.get("migration")))
                 .containsEntry("condition", "service_completed_successfully");
         assertThat(secretNamen(migration)).containsExactlyInAnyOrder(
-                "archiv_db_app", "archiv_db_owner", "namenssperre_salz");
+                "archiv_db_app", "archiv_db_owner", "namenssperre_salz",
+                "archiv_data_key", "archiv_data_key_vorher");
         assertThat(karte(migration.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "web-archiv");
         Map<String, Object> apiUmgebung = karte(api.get("environment"));
         for (String schluessel : List.of("ARCHIV_STUFE", "ARCHIV_ABLAGE_BUCKET_PRAEFIX",
