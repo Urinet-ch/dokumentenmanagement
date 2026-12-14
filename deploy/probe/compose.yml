@@ -37,6 +37,7 @@ services:
       ARCHIV_MANIFEST_BEIM_START: "false"
       ARCHIV_MANIFEST_ZEITPLAN: "off"
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
+      ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN: ""
       QUARKUS_OIDC_AUTH_SERVER_URL: http://kc:8080/realms/urinet-archiv
       QUARKUS_DATASOURCE_JDBC_MAX_SIZE: "4"
       MALLOC_ARENA_MAX: "2"
@@ -117,6 +118,7 @@ services:
       ARCHIV_MANIFEST_BEIM_START: "false"
       ARCHIV_MANIFEST_ZEITPLAN: "off"
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
+      ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN: ""
       QUARKUS_DATASOURCE_JDBC_MAX_SIZE: "4"
       # Probe-Lauf 13: Kernel-OOM bei 256m (lokal memory.peak 233–254 MiB). Entscheid Fabian 05.12.2026:
       # reichlich Reserve (1024m, Heap 384m), damit Speicher als Ursache sicher ausscheidet.
@@ -191,6 +193,7 @@ services:
       ARCHIV_MANIFEST_BEIM_START: "false"
       ARCHIV_MANIFEST_ZEITPLAN: "off"
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
+      ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN: ""
       MALLOC_ARENA_MAX: "2"
       JAVA_OPTS_APPEND: >-
         -Djava.util.logging.manager=org.jboss.logmanager.LogManager
@@ -497,6 +500,7 @@ services:
       ARCHIV_MANIFEST_BEIM_START: "false"
       ARCHIV_MANIFEST_ZEITPLAN: "off"
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
+      ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN: ""
       # Restore-Probe 10 (04.12.2026): OOM bei 256m (lokal memory.peak 209–251 MiB). Entscheid Fabian 05.12.2026:
       # 512 MiB mit Heap 192m für reichlich Reserve.
       MALLOC_ARENA_MAX: "2"

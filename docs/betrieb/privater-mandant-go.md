@@ -55,16 +55,27 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    Der Claim `mandant` ist einwertig; eine Google-Identität lässt sich nur an einen
    Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen. Vor dem Go den
    [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
-5. **Scan-Eingang, nur bei privaten Scans:** Eine eindeutige Zuordnung eines eigenen
-   SFTP-Benutzers zu `<mandant-code>` und der zugehörige öffentliche Schlüssel sind erforderlich.
-   Die Compose-Datei enthält derzeit nur die bestehende Zuordnung in `ARCHIV_SCAN_MANDANTEN`;
-   ein freigegebener Deploy-Weg zur Ergänzung ist hier nicht belegt. Private Scans bis zur
-   Klärung geschlossen lassen. Danach Zuordnung, Rechte und Zielmandant vor Verwendung prüfen.
-6. **Benachrichtigungen:** Den Empfänger für
-   `archiv.benachrichtigung.empfaenger.<mandant-code>` konfigurieren und die Zustellung prüfen.
-   Der vorhandene Deploy-Weg übergibt nur den Empfänger für `urinet`; für den privaten Mandanten
-   ist kein entsprechender Weg belegt. Ohne freigegebene Ergänzung und nachgewiesene Zustellung
-   diesen Prüfpunkt nicht als erfüllt markieren. Empfängerwerte nicht hier eintragen.
+5. **Scan-Eingang, nur bei privaten Scans:** Vor dem Deploy die Repo-Variable
+   `ARCHIV_SCAN_MANDANTEN` (Settings → Secrets and variables → Actions → Variables) auf
+   `scan-urinet=urinet,scan-fabian=fabian-aschwanden` setzen. Bestehende weitere Zuordnungen
+   erhalten. Die Deploy-Workflow-Ergänzung ist
+   [als Patch](./privater-mandant-workflow.diff) beigelegt und muss vor dem Deploy übernommen sein.
+   Den dazu passenden öffentlichen Scanner-Schlüssel als eigene Zeile mit demselben Benutzernamen
+   im GitHub-Secret `ARCHIV_SFTP_SCHLUESSEL` hinterlegen; den bestehenden Schlüssel nicht ersetzen.
+   Der Deploy schreibt die Zuordnung aus der Variable in die `.env`; Compose gibt sie an die API
+   weiter. Das Secret wird als Datei nur an den SFTP-Dienst gereicht, der für jeden darin
+   aufgeführten Benutzer ein separates Eingangsverzeichnis anlegt. Die Workflow-Prüfung verlangt,
+   dass jeder zugeordnete Benutzer auch in der Schlüsselliste vorkommt. Ohne beide Ergänzungen
+   bleiben private Scans geschlossen. Danach Benutzer, Schlüsselzuordnung und Zielmandant vor
+   Verwendung prüfen.
+6. **Benachrichtigungen:** Vor dem Deploy die optionale Repo-Variable
+   `ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN` setzen (oder leer lassen, dann bleibt es beim
+   Log). Der [Workflow-Patch](./privater-mandant-workflow.diff) muss vorher übernommen sein; der
+   Deploy prüft die Adresse und schreibt sie in die `.env`, Compose reicht sie an die API und die
+   Prod-Konfiguration `archiv.benachrichtigung.empfaenger.fabian-aschwanden` ordnet sie dem Mandanten
+   `fabian-aschwanden` zu. Die bestehende Variable
+   `ARCHIV_ALARM_EMPFAENGER_URINET` bleibt unverändert. Zustellung separat prüfen und Empfängerwerte
+   nicht hier eintragen.
 7. **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die
    [öffentliche Probe](./go-probe.md) ausführen. Liveness ersetzt die interne Readiness-Prüfung nicht.
 
@@ -107,8 +118,9 @@ eingesetzte Probe und ein erfolgreicher Lauf mit dem neuen Mandanten sind gesond
 
 - Sicherungsliste und Geschäftsjahr-Variable im freigegebenen Betrieb ergänzen und die
   Wirksamkeit nachweisen.
-- Freigegebenen Deploy-Weg für den privaten Benachrichtigungsempfänger und, falls private Scans
-  vorgesehen sind, für deren Zuordnung und Schlüsselhinterlegung klären.
+- Den Workflow-Patch `privater-mandant-workflow.diff` übernehmen und die Repo-Variablen vor dem
+  Deploy setzen. Anschliessend private Alarmzustellung und, falls private Scans vorgesehen sind,
+  die Zuordnung samt Schlüsselliste im Betrieb prüfen.
 - Zeitpunkt und Freigabeweg für den Jahreswechseltest klären: Der verlangte tatsächliche Eingang
   2027 liegt nach dem geplanten Go am 18.12.2026.
 - Erfolgreiche produktive Restore-Probe mit dem privaten Mandanten und gegebenenfalls Anpassung

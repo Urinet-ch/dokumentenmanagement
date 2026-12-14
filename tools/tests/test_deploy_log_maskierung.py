@@ -77,6 +77,39 @@ class DeployLogMaskierungTest(unittest.TestCase):
         self.assertNotIn("GITHUB_API_URL", self.script)
         self.assertNotIn("urllib", self.script)
 
+    def test_patch_maskiert_privaten_empfaenger(self):
+        patch = ROOT / "docs/betrieb/privater-mandant-workflow.diff"
+        subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
+        workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
+        match = re.search(
+            r"      - name: Deploy-Log-Maskierung\n        env:\n.*?        run: \|\n(.*?)\n      - uses:",
+            workflow,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        script = textwrap.dedent(match.group(1)) + "\n"
+        env = os.environ.copy()
+        env["ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN"] = "private-alert@example.invalid"
+        result = subprocess.run(
+            ["bash", "-e", "-o", "pipefail"],
+            input=script,
+            cwd=self.root,
+            env=env,
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("::add-mask::private-alert@example.invalid\n", result.stdout)
+        self.assertIn("ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN", script)
+
+    def test_patch_uebergibt_scan_mapping_und_prueft_schluesselbenutzer(self):
+        patch = ROOT / "docs/betrieb/privater-mandant-workflow.diff"
+        subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
+        workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
+        self.assertIn("ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}", workflow)
+        self.assertIn('scan_mandanten="${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}"', workflow)
+        self.assertIn('if ($1 in benutzer) schluessel[$1] = 1', workflow)
+
     def test_maskierungsstep_steht_vor_ausgaben_und_bundle_listing_ist_gezaehlt(self):
         self.assertLess(
             self.workflow.index("- name: Deploy-Log-Maskierung"),
@@ -89,10 +122,8 @@ class DeployLogMaskierungTest(unittest.TestCase):
         self.assertIn('echo "Prüfung erfolgreich."', self.workflow)
         self.assertNotIn('echo "ok: $url"', self.workflow)
 
-    def test_schluesselwechsel_patch_maskiert_vorherigen_schluessel(self):
-        patch = ROOT / "docs/betrieb/datenschluessel-wechsel-workflow.diff"
-        subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
-        workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
+    def test_schluesselwechsel_workflow_maskiert_vorherigen_schluessel(self):
+        workflow = self.workflow
         match = re.search(
             r"      - name: Deploy-Log-Maskierung\n        env:\n.*?        run: \|\n(.*?)\n      - uses:",
             workflow,
@@ -113,10 +144,8 @@ class DeployLogMaskierungTest(unittest.TestCase):
         self.assertIn("::add-mask::synthetic-previous-key\n", result.stdout)
         self.assertIn('schreibe archiv_data_key_vorher "$ARCHIV_DATA_KEY_VORHER"', workflow)
 
-    def test_schluesselwechsel_patch_prueft_schluesselversionen(self):
-        patch = ROOT / "docs/betrieb/datenschluessel-wechsel-workflow.diff"
-        subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
-        workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
+    def test_schluesselwechsel_workflow_prueft_schluesselversionen(self):
+        workflow = self.workflow
         start = workflow.index("          pruefe_32() {")
         ende = workflow.index("          if [ -n \"$ARCHIV_MANIFEST_KEY\" ]", start)
         script = "fehlt=0\n" + textwrap.dedent(workflow[start:ende]) + "\nexit \"$fehlt\"\n"
