@@ -39,8 +39,9 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    `archiv.mandant.geschaeftsjahr-folgt-belegdatum` über die GitHub-Variable
    `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` um `fabian-aschwanden` ergänzen:
    kommagetrennte Liste **ohne Leerzeichen**, zum Beispiel `urinet,fabian-aschwanden`;
-   bestehende Einträge erhalten. #1335 ist gemergt; die Variable erst nach dem Merge des
-   Workflow-Patches #1340 setzen und anschliessend deployen. Danach prüfen, dass der Wert
+   bestehende Einträge erhalten. #1335 und der Workflow-Support aus #1340 sind gemergt;
+   die Variable danach setzen und deployen. Der Deploy-Workflow übergibt sie bereits an den
+   API-Dienst (`.github/workflows/infomaniak-deploy.yml`). Danach prüfen, dass der Wert
    in der Umgebung des API-Dienstes angekommen ist (siehe
    [Start Echtbelege](./start-echtbelege.md#geschäftsjahr-nach-belegdatum)).
    Ohne diese Ergänzung ist der Jahreswechsel-Prüfpunkt unten nicht erfüllt.

@@ -7,8 +7,8 @@ Einrichtung des Mailversands stehen im [README](../README.md#benachrichtigungen-
 
 ## Betriebsnachweis für Fabian (Aufgabe 5.6)
 
-Diese Checkliste ist eine Vorbereitung, kein durchgeführter Nachweis. Es wird nichts auf der VPS geändert;
-der Wechsel auf Stufe B ist nicht beauftragt. Ergebnisse ohne Geheimnisse, Adressen oder Dokumentdaten festhalten.
+Diese Checkliste ist eine Vorbereitung, kein durchgeführter Nachweis und keine Freigabe für Änderungen oder
+einen Plattformwechsel. Ergebnisse ohne Geheimnisse, Adressen oder Dokumentdaten festhalten.
 
 - [ ] Mailweg und Empfänger anhand des README prüfen; mit einem freigegebenen synthetischen Test einen Alarm
   auslösen und Zustellung sowie Inhalt (nur IDs und zulässige Betriebswerte) nachweisen.
@@ -26,8 +26,10 @@ der Wechsel auf Stufe B ist nicht beauftragt. Ergebnisse ohne Geheimnisse, Adres
 
 ## Vorbereitung der Monitoring-Anbindung (Aufgabe 5.9)
 
-Nur Checkliste, keine ausgeführte Anbindung; Stufe B bleibt zurückgestellt. Keine Betriebsadressen, Geheimnisse oder
-Dokumentdaten in Nachweisen ablegen. Die Tabelle «Kennzahlen unter `/q/metrics`» enthält die vorhandenen Namen und Tags.
+Nur Checkliste, keine ausgeführte Anbindung. Die geplante Umstellung auf Stufe B ist separat im
+[Go/No-go](betrieb/go-no-go-18-12.md) beschrieben; diese Vorbereitung ist kein Betriebsnachweis. Keine
+Betriebsadressen, Geheimnisse oder Dokumentdaten in Nachweisen ablegen. Die Tabelle «Kennzahlen unter `/q/metrics`»
+enthält die vorhandenen Namen und Tags.
 Die ergänzende [Anleitung für Aufgabe 31.5](betrieb/ueberwachung-stufe-b.md) umfasst alle fünf Dienste, Alarmwege und
 lesende Vorprüfungen; auch sie ist kein Betriebsnachweis.
 

@@ -1,6 +1,7 @@
 # Aufgabenstand der Specs 01–13 (14.12.2026)
 
-**Stand:** `origin/main` bis zum gemergten PR #1366. Grundlage sind die aktuellen
+**Stand:** `origin/main` bis zum gemergten PR #1377 (einschliesslich PR #1378).
+Grundlage sind die aktuellen
 Taskdateien, die Go/No-go-Unterlage und die dokumentierten Abnahme- und
 Betriebsnachweise. Gezählte Häkchen beschreiben nur den Tasklistenstand:
 Ein gemergter Teil, ein lokaler Test oder eine vorbereitete Anleitung ersetzt
@@ -127,7 +128,7 @@ Abhängigkeiten der Specs.
 | Realm-Abgleich | Vergleichswerkzeug und Anleitung in PRs #1361 und #1364 ergänzt. Ein ausgeführter Abgleich im Betrieb ist damit nicht belegt. |
 | Öffentliche Go-Probe | Werkzeug und Anleitung in PR #1355; Nachbesserung des lokalen Testwegs in PR #1354. Die Probe ersetzt weder interne Readiness noch die weiteren Go-Nachweise. |
 | Restore-Probe / Wissenszähler | Repository-Prüfumfang in PR #1352 erweitert. Die betriebliche Restore-Probe auf Stufe B bleibt offen (Spec 01, 31.4; Spec 04, 13.7). |
-| Betriebsdokumentation | Verweis korrigiert und automatisierte Prüfung dokumentiert in PR #1366. Das ist keine vollständige Betriebsprüfung. |
+| Betriebsdokumentation | Verweis korrigiert und automatisierte Prüfung dokumentiert in PR #1366; das Workflow-Patch-Inventar wurde in PR #1378 ergänzt. Das ist keine vollständige Betriebsprüfung. |
 
 Die vollständigen Aufgaben, Abhängigkeiten und allfälligen Teilnachweise stehen
 in den verlinkten `tasks.md`-Dateien. Für Spec 08 ist der Status im
