@@ -267,7 +267,7 @@ jobs:
               version="${wert%%:*}"
               wert="${wert#*:}"
               if [[ ! "$version" =~ ^[0-9]{1,10}$ ]] ||
-                 (( 10#$version < 1 || 10#$version > 2147483647 )); then
+                 [ "$((10#$version))" -lt 1 ] || [ "$((10#$version))" -gt 2147483647 ]; then
                 echo "::error::$name hat eine ungültige Version"; fehlt=1; return
               fi
               version=$((10#$version))
