@@ -47,7 +47,8 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 4. **Keycloak:** Für denselben Menschen ein zweites Benutzerkonto mit Attribut
    `mandant=<mandant-code>` und Rolle `inhaber` einrichten und einen eigenen Passkey registrieren.
    Der Claim `mandant` ist einwertig; eine Google-Identität lässt sich nur an einen
-   Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen.
+   Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen. Vor dem Go den
+   [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
 5. **Scan-Eingang, nur bei privaten Scans:** `ARCHIV_SCAN_MANDANTEN` um eine eindeutige
    Zuordnung eines eigenen SFTP-Benutzers zu `<mandant-code>` ergänzen und den zugehörigen
    öffentlichen Schlüssel über den vorgesehenen Betriebsweg hinterlegen. Keine Schlüsselwerte
