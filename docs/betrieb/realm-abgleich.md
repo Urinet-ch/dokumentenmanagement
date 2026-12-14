@@ -20,7 +20,7 @@ sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei>
   run --rm --no-deps -T -l traefik.enable=false \
   -e KC_OPTS="-Duser.home=/tmp -XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -Xss512k" \
   -v "<jq-datei>:/usr/local/bin/jq:ro" -v "<werkzeugverzeichnis>:/arbeit:ro" \
-  --entrypoint bash kc /arbeit/vorlage-ausfuehren.sh \
+  --entrypoint /bin/bash kc /arbeit/vorlage-ausfuehren.sh \
   /arbeit/realm-abgleich-vorlage.sh --soll /arbeit/realm-export.json
 echo "Exit: $?"
 ```
