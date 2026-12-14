@@ -16,7 +16,7 @@ Diese Übersicht ist keine Abnahme.
 | 03 Zweiter Mandant | 16 | 8 | **offen**: unter anderem Vertrag, Mandant, Isolation und Abnahmen. [Tasks](../.kiro/specs/03-zweiter-mandant/tasks.md), [Abnahmen 12.3/12.4](abnahme/03-12.3-sicherheit.md) |
 | 04 Wissensbasis | 39 | 8 | **offen**: fünf aktive Aufgaben und die optionale O.4; O.5 ist übernommen, O.6 entfällt. [Tasks](../.kiro/specs/04-wissensbasis/tasks.md), [Abnahme 25.6](abnahme/04-25.6-wissen.md) |
 | 05 Mandantenkonfiguration | 13 | 0 | **erledigt** gemäss Checkboxen der Taskdatei. [Tasks](../.kiro/specs/05-mandanten-konfiguration/tasks.md) |
-| 06 Verwaltung und Einstellungen | 35 | 2 | **offen**: Abnahmen 21.6 und 26.5. [Tasks](../.kiro/specs/06-verwaltung-einstellungen-benutzer/tasks.md), [Verwaltung](abnahme/06-21.6-verwaltung.md), [Mein Konto](abnahme/06-26.5-mein-konto.md) |
+| 06 Verwaltung und Einstellungen | 36 | 2 | **offen**: Abnahmen 21.6 und 26.5. [Tasks](../.kiro/specs/06-verwaltung-einstellungen-benutzer/tasks.md), [Verwaltung](abnahme/06-21.6-verwaltung.md), [Mein Konto](abnahme/06-26.5-mein-konto.md) |
 | 07 Einführung und Hilfe | 13 | 0 | **erledigt** gemäss Checkboxen der Taskdatei. [Tasks](../.kiro/specs/07-einfuehrung-hilfe/tasks.md) |
 | 08 Löschung nach revDSG | – | – | Entwurf ohne Taskdatei und Umsetzungsaufgaben; [Design](../.kiro/specs/08-loeschung-revdsg/design.md). |
 | 09 Produktivimport | 28 | 11 | **offen**: 29.10 ist lokal geprobt, das Gate aber nicht bewertet; Scanner, Echtbeleg-Gate und Import bleiben offen. [Tasks](../.kiro/specs/09-produktivimport/tasks.md), [Probelauf](abnahme/09-probelauf.md) |
@@ -24,7 +24,7 @@ Diese Übersicht ist keine Abnahme.
 | 11 Steuerunterlagen | 13 | 5 | **offen**: Aufbewahrung, Löschung, PDF-Mappe und Abnahmen. [Tasks](../.kiro/specs/11-steuerunterlagen/tasks.md) |
 | 12 Startseite personalisieren | 14 | 1 | **offen**: Abnahme 41.4 auf iPhone und Computer. [Tasks](../.kiro/specs/12-startseite-personalisierung/tasks.md) |
 | 13 Security Review | 37 | 25 | **offen**: Betriebsprüfung, Bericht, Nachprüfung und Abnahme sind nicht vollständig abgeschlossen. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
-| **Total** | **281** | **110** | 12 Taskdateien; Spec 08 ohne Aufgabenplan. |
+| **Total** | **282** | **110** | 12 Taskdateien; Spec 08 ohne Aufgabenplan. |
 
 Die 110 nicht abgehakten Checkboxen umfassen 11 ausdrücklich entfallene und
 2 ersetzte beziehungsweise übernommene Einträge. Damit verbleiben 97 aktive
