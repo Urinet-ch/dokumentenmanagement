@@ -98,6 +98,15 @@ class MandantPruefenKommandoTest {
                     assertThat(status(bericht, "Bucket-Versionierung")).isEqualTo("OK");
                     assertThat(status(bericht, "Mailanmeldung")).isEqualTo("NICHT_PRUEFBAR");
                     assertThat(bericht.toString()).contains("Versionen und Löschmarker: 1 (nicht leer).");
+                    assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
+                    var mehrereMandanten = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
+                            c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
+                            true, kennzahlen, () -> "anderer-mandant \n" + voll.wert() + "\tweiterer-mandant");
+                    var mehrereAusgabe = new ByteArrayOutputStream();
+                    assertThat(mehrereMandanten.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                            new PrintStream(mehrereAusgabe), new PrintStream(fehler))).isZero();
+                    assertThat(status(json.readTree(mehrereAusgabe.toString(StandardCharsets.UTF_8)), "Sicherung"))
+                            .isEqualTo("OK");
                     var unvollstaendigeMailpruefung = new MandantPruefenKommando(db, s3, praefix, json,
                             c -> vorlage, c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
                             false, new SimpleMeterRegistry(), () -> voll.wert());
@@ -129,6 +138,11 @@ class MandantPruefenKommandoTest {
                     assertThat(sicherungsausgabe.toString(StandardCharsets.UTF_8)).contains("FEHLT: Sicherung");
                     assertThat(kommando.ausfuehren(List.of("pruefen", leer.wert()),
                             new PrintStream(new ByteArrayOutputStream()), new PrintStream(fehler))).isEqualTo(1);
+                    var fehlendesJson = new ByteArrayOutputStream();
+                    assertThat(kommando.ausfuehren(List.of("pruefen", leer.wert(), "--json"),
+                            new PrintStream(fehlendesJson), new PrintStream(fehler))).isEqualTo(1);
+                    assertThat(status(json.readTree(fehlendesJson.toString(StandardCharsets.UTF_8)), "Mandant"))
+                            .isEqualTo("FEHLT");
                     var unpruefbar = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
                             c -> false, identitaet, Optional.empty(), Optional.empty(),
                             false, new SimpleMeterRegistry(), () -> null);
@@ -186,6 +200,30 @@ class MandantPruefenKommandoTest {
         assertThat(MandantPruefenKommando.lesen(List.of("pruefen", "probe", "--json"))).isPresent();
         assertThat(MandantPruefenKommando.lesen(List.of("pruefen", "UNGUELTIG"))).isEmpty();
         assertThat(MandantPruefenKommando.lesen(List.of("pruefen", "probe", "--json", "--json"))).isEmpty();
+        var kommando = new MandantPruefenKommando(null, null, "", json, null, null, null,
+                Optional.empty(), Optional.empty(), false, new SimpleMeterRegistry(), () -> null);
+        for (var args : List.of(List.<String>of(), List.of("pruefen"), List.of("pruefen", ""),
+                List.of("pruefen", "probe", "--unbekannt"), List.of("pruefen", "--json", "probe"))) {
+            var aus = new ByteArrayOutputStream();
+            var fehler = new ByteArrayOutputStream();
+            assertThat(kommando.ausfuehren(args, new PrintStream(aus), new PrintStream(fehler)))
+                    .as(args.toString()).isEqualTo(2);
+            assertThat(aus.toString(StandardCharsets.UTF_8)).isEmpty();
+            assertThat(fehler.toString(StandardCharsets.UTF_8)).contains(MandantPruefenKommando.AUFRUF);
+        }
+    }
+
+    @Test
+    void technischerFehlerLiefertExitDreiOhneTeilbericht() {
+        var kommando = new MandantPruefenKommando(null, null, "", json, seed, null, null,
+                Optional.empty(), Optional.empty(), false, new SimpleMeterRegistry(), () -> null);
+        var aus = new ByteArrayOutputStream();
+        var fehler = new ByteArrayOutputStream();
+        assertThat(kommando.ausfuehren(List.of("pruefen", "steuer-privat", "--json"),
+                new PrintStream(aus), new PrintStream(fehler))).isEqualTo(3);
+        assertThat(aus.toString(StandardCharsets.UTF_8)).isEmpty();
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Mandantenprüfung fehlgeschlagen")
+                .doesNotContain("NullPointerException");
     }
 
     private static String status(com.fasterxml.jackson.databind.JsonNode bericht, String name) {
