@@ -54,6 +54,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class KeycloakAdminAdapterTest {
 
     private static final String TOKEN = "/realms/urinet-archiv/protocol/openid-connect/token";
+    private static final String REALM = "/admin/realms/urinet-archiv";
     private static final String USERS = "/admin/realms/urinet-archiv/users";
 
     private WireMockServer server;
@@ -485,11 +486,14 @@ class KeycloakAdminAdapterTest {
     @Test
     void zielzustandUnterscheidetFehlendenEigenenUndFremdenBenutzer() {
         tokenAntwort();
+        realmAntwort();
         server.stubFor(get(urlPathEqualTo(USERS + "/eigen"))
                 .willReturn(okJson("{\"attributes\":{\"mandant\":[\"urinet\"]}}")));
         server.stubFor(get(urlPathEqualTo(USERS + "/fremd"))
                 .willReturn(okJson("{\"attributes\":{\"mandant\":[\"vhf-gsk\"]}}")));
         server.stubFor(get(urlPathEqualTo(USERS + "/unklar")).willReturn(okJson("{\"attributes\":{}}")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/mehrdeutig"))
+                .willReturn(okJson("{\"attributes\":{\"mandant\":[\"urinet\",\"vhf-gsk\"]}}")));
         server.stubFor(get(urlPathEqualTo(USERS + "/fehlt")).willReturn(aResponse().withStatus(404)));
 
         var adapter = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1));
@@ -499,10 +503,85 @@ class KeycloakAdminAdapterTest {
                 .isEqualTo(IdentitaetsDienst.Zielzustand.ANDERER_MANDANT);
         assertThat(adapter.zielzustandLesen("urinet", "unklar"))
                 .isEqualTo(IdentitaetsDienst.Zielzustand.NICHT_EINDEUTIG);
+        assertThat(adapter.zielzustandLesen("urinet", "mehrdeutig"))
+                .isEqualTo(IdentitaetsDienst.Zielzustand.NICHT_EINDEUTIG);
         assertThat(adapter.zielzustandLesen("urinet", "fehlt"))
                 .isEqualTo(IdentitaetsDienst.Zielzustand.NICHT_VORHANDEN);
+        server.verify(5, getRequestedFor(urlPathEqualTo(REALM)));
         server.verify(0, putRequestedFor(urlPathMatching(USERS + "/.*")));
         server.verify(0, deleteRequestedFor(urlPathMatching(USERS + "/.*")));
+    }
+
+    @Test
+    void realm404WirdNichtAlsFehlenderBenutzerGewertet() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(REALM)).willReturn(aResponse().withStatus(404)));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1))
+                .zielzustandLesen("urinet", "fehlt"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER));
+
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/fehlt")));
+    }
+
+    @Test
+    void realmAntwortMussDemKonfiguriertenRealmEntsprechen() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(REALM)).willReturn(okJson("{\"realm\":\"anderer-realm\"}")));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1))
+                .zielzustandLesen("urinet", "fehlt"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER));
+
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/fehlt")));
+    }
+
+    @Test
+    void realmAntwortMussDieErwarteteFormHaben() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(REALM)).willReturn(okJson("{\"realm\":42}")));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1))
+                .zielzustandLesen("urinet", "fehlt"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER));
+
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/fehlt")));
+    }
+
+    @Test
+    void realm5xxVerhindertDieZielabfrage() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(REALM)).willReturn(aResponse().withStatus(503)));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1))
+                .zielzustandLesen("urinet", "fehlt"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code())
+                                .isEqualTo(Fehlercode.IDENTITAETSDIENST_NICHT_ERREICHBAR));
+
+        server.verify(2, getRequestedFor(urlPathEqualTo(REALM)));
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/fehlt")));
+    }
+
+    @Test
+    void realmTimeoutVerhindertDieZielabfrage() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(REALM))
+                .willReturn(aResponse().withStatus(200)
+                        .withBody("{\"realm\":\"urinet-archiv\"}")
+                        .withFixedDelay(500)));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(1), Duration.ofMillis(100))
+                .zielzustandLesen("urinet", "fehlt"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code())
+                                .isEqualTo(Fehlercode.IDENTITAETSDIENST_NICHT_ERREICHBAR));
+
+        server.verify(2, getRequestedFor(urlPathEqualTo(REALM)));
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/fehlt")));
     }
 
     @Test
@@ -1527,6 +1606,11 @@ class KeycloakAdminAdapterTest {
         server.stubFor(post(urlPathEqualTo(TOKEN)).willReturn(okJson("""
                 {"access_token":"synthetic-token","expires_in":300}
                 """)));
+    }
+
+    private void realmAntwort() {
+        server.stubFor(get(urlPathEqualTo(REALM))
+                .willReturn(okJson("{\"realm\":\"urinet-archiv\"}")));
     }
 
     private KeycloakAdminAdapter adapter(Duration verbindung, Duration anfrage) {

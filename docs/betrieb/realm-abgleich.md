@@ -41,10 +41,12 @@ Namen geprüft; Flows nur anhand eigener Aliasse, nicht ihrer Ausführungen. Der
 keine Benutzer oder Rollenzuweisungen.
 
 - **Exit 0:** Alle aufgeführten Punkte stimmen überein.
-- **Exit 1:** Mindestens ein Punkt weicht ab **oder** der Abgleich ist fehlgeschlagen.
-  Eine Fehlermeldung «Abbruch» bedeutet, dass kein vollständiger Vergleich vorliegt. Anmeldung,
-  Erreichbarkeit, Leserechte, Eingabedatei und benötigte Werkzeuge prüfen und erneut ausführen.
+- **Exit 1:** Mindestens ein Punkt weicht ab. Der Vergleich wurde vollständig durchgeführt.
 - **Exit 2:** Ungültiger Aufruf; Argumente korrigieren.
+- **Exit 3:** Abbruch, zum Beispiel bei fehlender Realm-Erreichbarkeit, ungültiger Soll-Datei,
+  fehlendem `ARCHIV_BASIS_URL` für enthaltene Platzhalter oder einer nicht auswertbaren Antwort.
+  Es liegt kein vollständiger Vergleich vor. Anmeldung, Erreichbarkeit, Leserechte, Eingabedatei
+  und benötigte Werkzeuge prüfen und erneut ausführen.
 
 Eine Abweichung ist nicht automatisch ein Fehler: Insbesondere kann SMTP bewusst im Betrieb
 nachgerüstet worden sein, obwohl die Realm-Datei keine SMTP-Werte enthält. Freigegebenen

@@ -91,6 +91,7 @@ class VerwaltungsvorgangKlaerungTest {
             Ausgabe ausgabe = ausfuehren(klaeren(MANDANT, vorgang, "verworfen"));
             assertThat(ausgabe.exitCode()).isEqualTo(1);
             assertThat(ausgabe.stderr()).contains("existiert noch", "--entscheid abgeschlossen");
+            assertThat(ausgabe.stderr()).doesNotContain("Sie");
             assertThat(ausgabe.stderr()).doesNotContain(email, name, username);
             assertThat(phase(vorgang)).isEqualTo("UNKLAR");
             assertThat(anzahlKlaerungen(vorgang)).isZero();
@@ -254,6 +255,51 @@ class VerwaltungsvorgangKlaerungTest {
     }
 
     @Test
+    void anlegenAbgeschlossenPrueftDieErwarteteRolle() throws Exception {
+        vorbereiten(MANDANT);
+        String ziel = benutzerAnlegen();
+        UUID vorgang = vorgangAnlegen("UNKLAR", ziel, "ANLEGEN", "treuhaender");
+        try {
+            mandantAnmelden();
+            Ausgabe ausgabe = ausfuehren(klaeren(MANDANT, vorgang, "abgeschlossen"));
+            assertThat(ausgabe.exitCode()).isEqualTo(1);
+            assertThat(ausgabe.stderr()).contains("manuelle Prüfung erforderlich");
+            assertThat(ausgabe.stderr()).doesNotContain("Sie");
+            assertThat(phase(vorgang)).isEqualTo("UNKLAR");
+            assertThat(anzahlKlaerungen(vorgang)).isZero();
+        } finally {
+            if (originalAnmeldung != null) {
+                anmeldungWiederherstellen();
+                originalAnmeldung = null;
+            }
+            sperreEntfernen(MANDANT, vorgang);
+        }
+    }
+
+    @Test
+    void vierAugenAnlageOhneRolleDarfNachAnlageAbgeschlossenWerden() throws Exception {
+        vorbereiten(MANDANT);
+        String ziel = identitaet.anlegenOhneRolle(MANDANT.wert(),
+                new IdentitaetsDienst.Neuanlage("synthetic.no-role", "no-role@example.invalid", "Synthetic", "Person"));
+        UUID vorgang = vorgangAnlegen("UNKLAR", ziel, "ANLEGEN", "inhaber");
+        UUID antrag = vierAugenAntragAnlegen(ziel);
+        try {
+            mandantAnmelden();
+            Ausgabe ausgabe = ausfuehren(klaeren(MANDANT, vorgang, "abgeschlossen"));
+            assertThat(ausgabe.exitCode()).isZero();
+            assertThat(identitaet.benutzerLesen(MANDANT.wert(), ziel).rollen()).isEmpty();
+            assertThat(phase(vorgang)).isNull();
+        } finally {
+            if (originalAnmeldung != null) {
+                anmeldungWiederherstellen();
+                originalAnmeldung = null;
+            }
+            antragEntfernen(antrag);
+            sperreEntfernen(MANDANT, vorgang);
+        }
+    }
+
+    @Test
     void paralleleKlaerungLehntDenVerlierendenAufrufAb() throws Exception {
         vorbereiten(MANDANT);
         IdentitaetsDienst original = ClientProxy.unwrap(identitaet);
@@ -377,6 +423,15 @@ class VerwaltungsvorgangKlaerungTest {
     }
 
     private UUID vorgangAnlegen(MandantCode mandant, String phase, String ziel, String art) throws Exception {
+        return vorgangAnlegen(mandant, phase, ziel, art, "mitarbeiter");
+    }
+
+    private UUID vorgangAnlegen(String phase, String ziel, String art, String rolleNeu) throws Exception {
+        return vorgangAnlegen(MANDANT, phase, ziel, art, rolleNeu);
+    }
+
+    private UUID vorgangAnlegen(MandantCode mandant, String phase, String ziel, String art, String rolleNeu)
+            throws Exception {
         UUID id = UUID.randomUUID();
         try (Connection verbindung = datenquelle.getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement(
@@ -396,14 +451,41 @@ class VerwaltungsvorgangKlaerungTest {
              PreparedStatement einfuegen = verbindung.prepareStatement(
                      "insert into " + mandant.schema() + ".zugriff_protokoll (zeit, aktion, details) "
                              + "values (clock_timestamp(), ?, "
-                             + "jsonb_build_object('vorgangId', ?, 'phase', 'UNKLAR', 'vorgang', ?, 'ziel', ?))")) {
+                             + "jsonb_build_object('vorgangId', ?, 'phase', 'UNKLAR', 'vorgang', ?, 'ziel', ?, "
+                             + "'rolleNeu', ?))")) {
             einfuegen.setString(1, aktion);
             einfuegen.setString(2, id.toString());
             einfuegen.setString(3, art);
             einfuegen.setString(4, ziel);
+            einfuegen.setString(5, rolleNeu);
             einfuegen.executeUpdate();
         }
         return id;
+    }
+
+    private UUID vierAugenAntragAnlegen(String ziel) throws Exception {
+        UUID id = UUID.randomUUID();
+        try (Connection verbindung = datenquelle.getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into " + MANDANT.schema() + ".verwaltung_antrag "
+                             + "(id, art, ziel, rolle, beantragt_von, beantragt_am, gueltig_bis, status) "
+                             + "values (?, 'INHABER_ROLLE', ?, 'inhaber', ?, clock_timestamp(), "
+                             + "clock_timestamp() + interval '1 hour', 'OFFEN')")) {
+            einfuegen.setObject(1, id);
+            einfuegen.setString(2, ziel);
+            einfuegen.setString(3, UUID.randomUUID().toString());
+            einfuegen.executeUpdate();
+        }
+        return id;
+    }
+
+    private void antragEntfernen(UUID id) throws Exception {
+        try (Connection verbindung = datenquelle.getConnection();
+             PreparedStatement entfernen = verbindung.prepareStatement(
+                     "delete from " + MANDANT.schema() + ".verwaltung_antrag where id = ?")) {
+            entfernen.setObject(1, id);
+            entfernen.executeUpdate();
+        }
     }
 
     private List<String> klaeren(MandantCode mandant, UUID vorgang, String entscheid) {

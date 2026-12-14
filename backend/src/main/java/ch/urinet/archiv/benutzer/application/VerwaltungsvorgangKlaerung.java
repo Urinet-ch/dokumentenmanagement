@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.time.Duration;
@@ -21,12 +22,13 @@ public class VerwaltungsvorgangKlaerung {
     }
 
     public record Vorgang(UUID id, String phase, Optional<ProtokollDetails.Verwaltungsvorgang> art,
-                          Optional<UUID> ziel, Instant seit) {
+                          Optional<UUID> ziel, Optional<Rolle> rolle, boolean vierAugenAntrag, Instant seit) {
         public Vorgang {
             Objects.requireNonNull(id);
             Objects.requireNonNull(phase);
             art = Objects.requireNonNull(art);
             ziel = Objects.requireNonNull(ziel);
+            rolle = Objects.requireNonNull(rolle);
             Objects.requireNonNull(seit);
         }
 
@@ -47,7 +49,7 @@ public class VerwaltungsvorgangKlaerung {
 
     public static final class ManuellePruefungErforderlich extends RuntimeException {
         public ManuellePruefungErforderlich() {
-            super("Vorgang ist nicht eindeutig prüfbar. Prüfen Sie ihn manuell; die Sperre bleibt bestehen.",
+            super("Vorgang ist nicht eindeutig prüfbar; manuelle Prüfung erforderlich. Die Sperre bleibt bestehen.",
                     null, false, false);
         }
     }
@@ -114,17 +116,24 @@ public class VerwaltungsvorgangKlaerung {
             case NICHT_VORHANDEN -> false;
             default -> throw new ManuellePruefungErforderlich();
         };
-        boolean zielErwartet = switch (art) {
-            case ANLEGEN -> entscheid == Entscheid.ABGESCHLOSSEN;
-            case LOESCHEN -> entscheid == Entscheid.VERWORFEN;
-            default -> throw new ManuellePruefungErforderlich();
-        };
+        boolean zielErwartet = entscheid == Entscheid.ABGESCHLOSSEN
+                ? art == ProtokollDetails.Verwaltungsvorgang.ANLEGEN
+                : art == ProtokollDetails.Verwaltungsvorgang.LOESCHEN;
         if (zielVorhanden != zielErwartet) {
             if (art == ProtokollDetails.Verwaltungsvorgang.ANLEGEN
                     && entscheid == Entscheid.VERWORFEN && zielVorhanden) {
                 throw new ZielNochVorhanden();
             }
             throw new ManuellePruefungErforderlich();
+        }
+
+        // Im Vier-Augen-Fall wird das Konto ohne Archiv-Rolle erstellt; ein offener Antrag belegt diese Ausnahme.
+        if (art == ProtokollDetails.Verwaltungsvorgang.ANLEGEN
+                && entscheid == Entscheid.ABGESCHLOSSEN && !vorgang.vierAugenAntrag()) {
+            Rolle erwarteteRolle = vorgang.rolle().orElseThrow(ManuellePruefungErforderlich::new);
+            if (!identitaet.rollenLesen(mandant.wert(), ziel).contains(erwarteteRolle)) {
+                throw new ManuellePruefungErforderlich();
+            }
         }
 
         speicher.klaeren(mandant, vorgang, entscheid, grund);

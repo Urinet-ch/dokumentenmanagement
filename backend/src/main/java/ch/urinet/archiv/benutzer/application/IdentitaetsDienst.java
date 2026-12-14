@@ -159,6 +159,11 @@ public interface IdentitaetsDienst {
     /** Prüft lesend, ob das Ziel fehlt, zum Mandanten gehört oder einem anderen Mandanten zugeordnet ist. */
     Zielzustand zielzustandLesen(String mandant, String id);
 
+    /** Liefert die Archiv-Rollen eines Benutzers, nachdem dessen Mandantenzugehörigkeit geprüft wurde. */
+    default Set<Rolle> rollenLesen(String mandant, String id) {
+        return benutzerLesen(mandant, id).rollen();
+    }
+
     String anlegen(String mandant, Neuanlage benutzer, Rolle rolle);
 
     /** Für einen Vier-Augen-Antrag: Ein Benutzer ohne Archiv-Rolle erhält keinen Zugang zum Archiv. */

@@ -15,7 +15,7 @@ while (($#)); do
   esac
 done
 
-abbruch() { echo "Abbruch: $*" >&2; exit 1; }
+abbruch() { echo "Abbruch: $*" >&2; exit 3; }
 command -v jq >/dev/null || abbruch "jq fehlt."
 [[ $realm =~ ^[A-Za-z0-9_-]+$ ]] || abbruch "Realm-Name ungültig."
 [[ -r $soll ]] || abbruch "Realm-Datei nicht lesbar."
