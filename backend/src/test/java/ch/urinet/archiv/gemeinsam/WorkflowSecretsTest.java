@@ -94,6 +94,29 @@ class WorkflowSecretsTest {
     }
 
     @Test
+    void formatpruefungPrueftVersionierteDatenschluessel() throws Exception {
+        String skript = vorgeschlagenesSkript();
+        String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
+        String falscheLaenge = Base64.getEncoder().encodeToString(new byte[31]);
+        String manifest = schluessel("ED25519");
+
+        assertThat(ausfuehren(skript, gueltig, gueltig, "", manifest)).isZero();
+        assertThat(ausfuehren(skript, gueltig, "2:" + gueltig, "1:" + gueltig, manifest)).isZero();
+        assertThat(ausfuehren(skript, gueltig, "2147483647:" + gueltig, "1:" + gueltig, manifest)).isZero();
+        assertThat(ausfuehren(skript, gueltig, "1:" + gueltig, "1:" + gueltig, manifest)).isNotZero();
+        assertThat(ausfuehren(skript, gueltig, gueltig, "1:" + gueltig, manifest)).isNotZero();
+        assertThat(ausfuehren(skript, gueltig, "", "1:" + gueltig, manifest)).isNotZero();
+        for (String version : List.of("0", "-1", "x", "2147483648", "99999999999")) {
+            assertThat(ausfuehren(skript, gueltig, version + ":" + gueltig, "1:" + gueltig, manifest))
+                    .as("Ungültige aktuelle Version").isNotZero();
+            assertThat(ausfuehren(skript, gueltig, "2:" + gueltig, version + ":" + gueltig, manifest))
+                    .as("Ungültige vorherige Version").isNotZero();
+        }
+        assertThat(ausfuehren(skript, gueltig, "2:" + falscheLaenge, "1:" + gueltig, manifest)).isNotZero();
+        assertThat(ausfuehren(skript, gueltig, "2:" + gueltig, "1:" + falscheLaenge, manifest)).isNotZero();
+    }
+
+    @Test
     void formatpruefungVerlangtVollstaendigeMehrzeiligeOpenSshSchluessel() throws Exception {
         String skript = vorgeschlagenesSkript();
         String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
@@ -121,16 +144,21 @@ class WorkflowSecretsTest {
         Path diff = GemeinsamSchritte.REPO.resolve("docs/betrieb/secretformate-workflow.diff");
         if (gitApply(diff, "--check") == 0) {
             assertThat(gitApply(diff)).as("Workflow-Diff anwenden").isZero();
-        } else {
-            assertThat(gitApply(diff, "--reverse", "--check")).as("Workflow-Diff bereits übernommen").isZero();
         }
         String abschnitt = Files.readString(workflow).split("      - name: Geheimnisse und Variablen vorhanden\n", 2)[1]
                 .split("\n      - uses:", 2)[0];
         assertThat(abschnitt).contains("ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}",
+                "ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}",
                 "NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}",
                 "ARCHIV_MANIFEST_KEY: ${{ secrets.ARCHIV_MANIFEST_KEY }}");
-        return abschnitt.split("        run: \\|\n", 2)[1].lines()
+        String skript = abschnitt.split("        run: \\|\n", 2)[1].lines()
                 .map(zeile -> zeile.substring(10)).collect(Collectors.joining("\n"));
+        String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
+        String manifest = schluessel("ED25519");
+        assertThat(ausfuehren(skript, gueltig, gueltig, manifest)).as("Formatprüfung mit gültigen Werten").isZero();
+        assertThat(ausfuehren(skript, "ungültig", gueltig, manifest))
+                .as("Formatprüfung mit ungültigem Salz").isNotZero();
+        return skript;
     }
 
     private int gitApply(Path diff, String... optionen) throws IOException, InterruptedException {
@@ -170,10 +198,20 @@ class WorkflowSecretsTest {
 
     private static int ausfuehren(String skript, String salz, String daten, String manifest)
             throws IOException, InterruptedException {
-        return ausfuehren(skript, salz, daten, manifest, Map.of());
+        return ausfuehren(skript, salz, daten, "", manifest, Map.of());
+    }
+
+    private static int ausfuehren(String skript, String salz, String daten, String vorher, String manifest)
+            throws IOException, InterruptedException {
+        return ausfuehren(skript, salz, daten, vorher, manifest, Map.of());
     }
 
     private static int ausfuehren(String skript, String salz, String daten, String manifest,
+                                  Map<String, String> abweichend) throws IOException, InterruptedException {
+        return ausfuehren(skript, salz, daten, "", manifest, abweichend);
+    }
+
+    private static int ausfuehren(String skript, String salz, String daten, String vorher, String manifest,
                                   Map<String, String> abweichend) throws IOException, InterruptedException {
         ProcessBuilder builder = new ProcessBuilder("bash", "-e", "-o", "pipefail", "-c", skript)
                 .redirectErrorStream(true);
@@ -193,12 +231,18 @@ class WorkflowSecretsTest {
         umgebung.putAll(abweichend);
         umgebung.put("NAMENSSPERRE_SALZ", salz);
         umgebung.put("ARCHIV_DATA_KEY", daten);
+        umgebung.put("ARCHIV_DATA_KEY_VORHER", vorher);
         umgebung.put("ARCHIV_MANIFEST_KEY", manifest);
         Process prozess = builder.start();
         String ausgabe = new String(prozess.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        for (String wert : List.of(salz, daten, manifest)) {
+        for (String wert : List.of(salz, daten, vorher, manifest)) {
             if (!wert.isEmpty()) {
                 assertThat(ausgabe).doesNotContain(wert);
+            }
+        }
+        for (String wert : List.of(daten, vorher)) {
+            if (wert.contains(":") && !wert.substring(wert.indexOf(':') + 1).isEmpty()) {
+                assertThat(ausgabe).doesNotContain(wert.substring(wert.indexOf(':') + 1));
             }
         }
         return prozess.waitFor();
