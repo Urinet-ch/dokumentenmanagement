@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SicherungKommandoDbTest {
 
     private static final String AKTIV = "urinet";
-    private static final String INAKTIV = "vhf-gsk";
+    private static final String INAKTIV = "fabian-aschwanden";
 
     @Inject
     SicherungKommando kommando;

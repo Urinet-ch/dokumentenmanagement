@@ -183,7 +183,7 @@ if [[ ${1:-} == "$MOCK_TAEGLICH_SCRIPT" ]]; then
   for datei in archiv.dump keycloak.dump; do
     printf 'synthetisch:%s\n' "$datei" > "$lauf/$datei.age"
   done
-  for mandant in urinet vhf-gsk; do
+  for mandant in urinet fabian-aschwanden; do
     for art in inventar bucket; do
       if [[ ${MOCK_FEHLENDER_BUCKET:-} == "$mandant" && $art == bucket ]]; then
         continue
@@ -271,13 +271,13 @@ if [[ ${1:-} == compose ]]; then
     *" config --images "*) awk '$1 == "image:" { print $2 }' "$datei" ;;
     *" ps --quiet db "*) printf 'mock-container\n' ;;
     *" exec -T db psql "*)
-      if [[ $* == *"to_regclass('m_vhf_gsk.dokument')"* && ${MOCK_FEHLENDES_SCHEMA:-} == vhf-gsk ]]; then
+      if [[ $* == *"to_regclass('m_fabian_aschwanden.dokument')"* && ${MOCK_FEHLENDES_SCHEMA:-} == fabian-aschwanden ]]; then
         exit 0
       fi
       if [[ $* == *"to_regclass('m_urinet.dokument')"* ]]; then
         printf 'm_urinet.dokument\n'
-      elif [[ $* == *"to_regclass('m_vhf_gsk.dokument')"* ]]; then
-        printf 'm_vhf_gsk.dokument\n'
+      elif [[ $* == *"to_regclass('m_fabian_aschwanden.dokument')"* ]]; then
+        printf 'm_fabian_aschwanden.dokument\n'
       else
         exit 1
       fi
@@ -418,7 +418,7 @@ for dienst in kc kc_restore; do
     exit 1
   fi
 done
-assert grep -q '^ARCHIV_MANDANTEN=urinet vhf-gsk$' "$MOCK_LOG"
+assert grep -q '^ARCHIV_MANDANTEN=urinet fabian-aschwanden$' "$MOCK_LOG"
 assert grep -q 'docker compose --project-name archiv-restore-' "$MOCK_LOG"
 assert grep -q 'run --rm restore' "$MOCK_LOG"
 assert test "$(grep -c 'run --rm restore' "$MOCK_LOG")" -eq 1
@@ -482,8 +482,8 @@ fehlendes=$(grep '/minio:' "$MOCK_IMAGES")
 erwarte_abbruch 2 "docker pull $fehlendes" "MOCK_FEHLENDES_IMAGE=$fehlendes"
 erwarte_abbruch 3 'SHA256SUMS nennt nicht genau die verschlüsselten Dateien' MOCK_SUMS_LUECKE=1
 erwarte_abbruch 3 'Compose-Port von minio fehlt' MOCK_PORT_NULL=1
-erwarte_abbruch 3 'Sicherungspaket für Mandant vhf-gsk ist unvollständig (bucket-vhf-gsk.bin fehlt)' \
-  MOCK_FEHLENDER_BUCKET=vhf-gsk
+erwarte_abbruch 3 'Sicherungspaket für Mandant fabian-aschwanden ist unvollständig (bucket-fabian-aschwanden.bin fehlt)' \
+  MOCK_FEHLENDER_BUCKET=fabian-aschwanden
 
 # Dieselbe Übung mit «shasum» statt «sha256sum» (macOS ohne coreutils): PATH ohne sha256sum nachbauen.
 if command -v shasum >/dev/null 2>&1; then

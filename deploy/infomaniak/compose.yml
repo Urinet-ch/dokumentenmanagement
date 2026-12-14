@@ -127,6 +127,7 @@ services:
       # Empfänger der Benachrichtigungen an den Inhaber (Aufgabe 5.6, Entscheid Fabian 14.11.2026): keine Geheimnisse, aus
       # der .env des Bundles (der Deploy schreibt sie aus der GitHub-Variable gleichen Namens); leer heisst nur Log
       ARCHIV_ALARM_EMPFAENGER_URINET: ${ARCHIV_ALARM_EMPFAENGER_URINET:-}
+      ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN: ${ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN:-}
       ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV: ${ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV:-false}
       # Domain des Mandanten VHF/GSK für das Branding (Aufgabe 10.3, Vorschlag 17.11.2026): dieselbe Variable soll später
       # der Router des Hosts lesen (vorerst keiner, siehe Labels unten); Standard ist der Platzhalter-Name

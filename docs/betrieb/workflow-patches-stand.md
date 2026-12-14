@@ -1,13 +1,14 @@
 # Stand der Workflow-Patches
 
 Stand: 14.12.2026, `origin/main` bei `ec9c05f387f00b64701abdf630e730212f95b506`.
-Alle 29 Dateien unter `docs/betrieb/` wurden einzeln mit `git apply --check` und
-`git apply --reverse --check` geprüft. «Übernommen» bedeutet: Rückwärtsprüfung
-erfolgreich; «offen anwendbar»: nur Vorwärtsprüfung erfolgreich; «überholt»:
-beide Prüfungen fehlgeschlagen. Bei Erfolg beider Prüfungen hat «übernommen»
-Vorrang. Die Prüfung ist textuell: Ein fehlgeschlagener Rückwärtscheck schliesst
-eine inhaltliche Übernahme nicht aus, und eine erfolgreiche Vorwärtsprüfung
-garantiert nicht, dass die Änderung noch fehlt.
+Die 29 Patch-Dateien auf dem genannten `origin/main`-Stand wurden einzeln mit
+`git apply --check` und `git apply --reverse --check` geprüft. «Übernommen»
+bedeutet: Rückwärtsprüfung erfolgreich; «offen anwendbar»: nur
+Vorwärtsprüfung erfolgreich; «überholt»: beide Prüfungen fehlgeschlagen. Bei
+Erfolg beider Prüfungen hat «übernommen» Vorrang. Die Prüfung ist textuell:
+Ein fehlgeschlagener Rückwärtscheck schliesst eine inhaltliche Übernahme
+nicht aus, und eine erfolgreiche Vorwärtsprüfung garantiert nicht, dass die
+Änderung noch fehlt.
 
 | Datei | Zweck | Status | Abhängig von |
 | --- | --- | --- | --- |
@@ -34,6 +35,7 @@ garantiert nicht, dass die Änderung noch fehlt.
 | `sftp-deploy-workflow.diff` | SFTP-Deploy ergänzen | überholt: SFTP-Deploy und spätere Budgetänderungen ersetzten den früheren Kontext (#847, #1253). | SFTP-Deploy und Budgetprüfung |
 | `sicherung-shelltests-workflow.diff` | Sicherungs- und Restore-Shelltests in CI | übernommen | CI-Workflow |
 | `sicherungsalarm-workflow.diff` | Sicherungsalarm im Deploy berücksichtigen | offen anwendbar **nur textuell**: Der Eintrag ist bereits an anderer Stelle vorhanden; nicht erneut anwenden. | Sicherungsprüfung; siehe [Überwachung Stufe B](ueberwachung-stufe-b.md) |
+| `sicherung-mandant2-workflow.diff` | Empfänger des privaten Mandanten maskieren und an die API übergeben | offen anwendbar; nicht übernommen, vor Anwendung prüfen | Sicherungsalarm für Mandant `fabian-aschwanden` |
 | `speicherbudget-deploy-workflow.diff` | Speicherbudget im Deploy prüfen | übernommen | Budgetprüfung |
 | `traefik-rauchtest-ci.diff` | Rauchtest in CI ergänzen | überholt: Die CI-Gruppe ergänzte den Prüfteil und änderte seinen Kontext (#1305). | CI-Workflow |
 | `werkzeug-dienst-budget-workflow.diff` | Werkzeugdienst und Budget im Deploy berücksichtigen | überholt: Der Werkzeugdienst wurde eingebunden und die Deploy-Gruppe änderte den Kontext (#1181, #1306). | Werkzeugdienst und Deploy-Budget |

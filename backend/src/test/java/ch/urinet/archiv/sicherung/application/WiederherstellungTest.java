@@ -86,7 +86,7 @@ class WiederherstellungTest {
 
     @Test
     void weistVertauschtesStromInventarPaarVorDemSchreibenUndSperrenZurueck(@TempDir Path temp) throws Exception {
-        MandantCode andererMandant = new MandantCode("vhf-gsk");
+        MandantCode andererMandant = new MandantCode("fabian-aschwanden");
         String andererLauf = "lauf-anders";
         Path mandantenStrom = temp.resolve("strom-mandant.bin");
         Path laufStrom = temp.resolve("strom-lauf.bin");
