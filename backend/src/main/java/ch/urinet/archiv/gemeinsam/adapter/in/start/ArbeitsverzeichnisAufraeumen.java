@@ -42,9 +42,13 @@ public class ArbeitsverzeichnisAufraeumen {
     }
 
     void beimStart(@Observes StartupEvent ereignis,
+                   @ConfigProperty(name = "archiv.kommando.nur-lesen", defaultValue = "false") boolean nurLesen,
                    @ConfigProperty(name = "archiv.arbeit.verzeichnis") Path verzeichnis,
                    @ConfigProperty(name = "archiv.ablage.zwischenablage") Path zwischenablage,
                    @ConfigProperty(name = "archiv.arbeit.rest-alter") Duration restAlter) {
+        if (nurLesen) {
+            return;
+        }
         if (restAlter.isNegative() || restAlter.isZero()) {
             throw new IllegalStateException("archiv.arbeit.rest-alter muss positiv sein");
         }

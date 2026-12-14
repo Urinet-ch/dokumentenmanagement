@@ -8,8 +8,11 @@ import io.quarkus.test.junit.main.Launch;
 import io.quarkus.test.junit.main.LaunchResult;
 import io.quarkus.test.junit.main.QuarkusMainTest;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 
 import java.util.List;
 
@@ -18,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Admin-Kommando {@code archiv mandant anlegen <code>} (ADR-002) über denselben Einstieg wie der Dienst, ohne Server. */
 @Tag("start-4")
 @QuarkusMainTest
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class MandantKommandoTest {
 
     /** {@code ArchivMain.main} setzt sie als System-Properties; danach laufende Tests bräuchten den HTTP-Server. */
@@ -27,6 +31,7 @@ class MandantKommandoTest {
     }
 
     @Test
+    @Order(1)
     @Launch(value = {"mandant", "anlegen", "probe-kommando", "--geschaeftsjahr-ende", "03-31"})
     void anlegen(LaunchResult ergebnis) {
         assertThat(ergebnis.exitCode()).isZero();
@@ -35,6 +40,15 @@ class MandantKommandoTest {
         assertThat(ergebnis.getOutput()).as("Quarkus gestartet").contains("Installed features");
         assertThat(ergebnis.getOutput()).as("kein HTTP-Server, keine Start-Migration")
                 .doesNotContain("Listening on: http", "aktive Mandanten migriert");
+    }
+
+    @Test
+    @Order(2)
+    @Launch(value = {"mandant", "pruefen", "probe-kommando", "--json"}, exitCode = 1)
+    void pruefenNachAnlageOhneMigration(LaunchResult ergebnis) {
+        assertThat(ergebnis.getOutput()).contains("\"pruefpunkte\"", "\"NICHT_PRUEFBAR\"");
+        assertThat(ergebnis.getOutput()).doesNotContain("Changelog-Protokoll erfolgreich gesperrt",
+                "Update summary generated");
     }
 
     @Test
@@ -56,6 +70,13 @@ class MandantKommandoTest {
     void optionOhneWert(LaunchResult ergebnis) {
         assertThat(ergebnis.getErrorOutput()).contains("Aufruf: archiv mandant anlegen");
         assertThat(ergebnis.getOutput()).as("ohne Start").doesNotContain("Installed features");
+    }
+
+    @Test
+    @Launch(value = {"mandant", "pruefen", "UNGUELTIG"}, exitCode = 2)
+    void pruefenMitUngueltigemCodeStartetNicht(LaunchResult ergebnis) {
+        assertThat(ergebnis.getErrorOutput()).contains("archiv mandant pruefen");
+        assertThat(ergebnis.getOutput()).doesNotContain("Installed features");
     }
 
     @Test

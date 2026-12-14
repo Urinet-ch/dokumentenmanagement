@@ -96,7 +96,7 @@ class ArbeitsverzeichnisAufraeumenTest {
         Path andereDateiMitPraefix = datei(ablage.resolve("steuer-mappe-datei"), ALT);
         Path link = Files.createSymbolicLink(ablage.resolve("steuer-mappe-link"), andererOrdner);
 
-        new ArbeitsverzeichnisAufraeumen().beimStart(null, arbeit, ablage, Duration.ofHours(1));
+        new ArbeitsverzeichnisAufraeumen().beimStart(null, false, arbeit, ablage, Duration.ofHours(1));
 
         assertThat(alt.getParent()).doesNotExist();
         assertThat(aktiveDatei).exists();
@@ -104,6 +104,18 @@ class ArbeitsverzeichnisAufraeumenTest {
         assertThat(andereDateiMitPraefix).exists();
         assertThat(link).isSymbolicLink();
         assertThat(arbeit).isDirectory();
+    }
+
+    @Test
+    void lesekommandoVermeidetAenderungen() throws IOException {
+        Path arbeit = Files.createDirectories(wurzel.resolve("arbeit"));
+        Path alt = datei(arbeit.resolve("alt"), ALT);
+        Path ablage = wurzel.resolve("nicht-vorhanden");
+
+        new ArbeitsverzeichnisAufraeumen().beimStart(null, true, arbeit, ablage, Duration.ofHours(1));
+
+        assertThat(alt).exists();
+        assertThat(ablage).doesNotExist();
     }
 
     @Test
