@@ -174,6 +174,12 @@ Das Kommando lehnt solche Fälle sowie widersprüchliche Zustände ab; prüfen S
 Keycloak manuell und lassen Sie die Sperre bestehen. Ist Keycloak nicht erreichbar oder der Zustand nicht eindeutig,
 brechen Sie ab und lassen Sie die Sperre bestehen.
 
+Bei `ANLEGEN` mit Entscheid `abgeschlossen` gilt die Ausnahme für eine Inhaberrolle nur, wenn der offene
+Vier-Augen-Antrag bereits angelegt ist. Ist der Prozess vor dem Anlegen des Antrags abgestürzt, greift die Ausnahme
+nicht: Ohne nachweisbare Zielrolle bleibt die Klärung bei der manuellen Prüfung und die Sperre bestehen (fail-closed).
+Ohne Antrag prüft das Kommando die Zielrolle zusätzlich in Keycloak; diese Zustandsabfrage verursacht einen
+zusätzlichen Realm-GET.
+
 Nach der Prüfung lösen Sie nur diesen Vorgang auf:
 
 ```text

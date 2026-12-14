@@ -94,6 +94,7 @@ class MandantPruefenKommandoTest {
                             .isZero();
                     var bericht = json.readTree(aus.toString(StandardCharsets.UTF_8));
                     assertThat(bericht.path("pruefpunkte")).isNotEmpty();
+                    assertThat(bericht.path("nichtPruefbar").asInt()).isEqualTo(1);
                     assertThat(status(bericht, "Bucket-Versionierung")).isEqualTo("OK");
                     assertThat(status(bericht, "Mailanmeldung")).isEqualTo("NICHT_PRUEFBAR");
                     assertThat(bericht.toString()).contains("Versionen und Löschmarker: 1 (nicht leer).");
@@ -105,7 +106,19 @@ class MandantPruefenKommandoTest {
                             new PrintStream(mailAusgabe), new PrintStream(fehler))).isZero();
                     assertThat(mailAusgabe.toString(StandardCharsets.UTF_8))
                             .contains("NICHT_PRUEFBAR: Mailversand", "NICHT_PRUEFBAR: Mailanmeldung")
-                            .doesNotContain("FEHLT:");
+                            .doesNotContain("FEHLT:")
+                            .endsWith("2 Punkte nicht prüfbar\n");
+                    var leeresMailSecret = new SimpleMeterRegistry();
+                    Gauge.builder("mail_versand_konfiguriert", () -> 0).register(leeresMailSecret);
+                    var ohneMailSecret = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
+                            c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
+                            true, leeresMailSecret, () -> voll.wert());
+                    var leeresMailSecretAusgabe = new ByteArrayOutputStream();
+                    assertThat(ohneMailSecret.ausfuehren(List.of("pruefen", voll.wert()),
+                            new PrintStream(leeresMailSecretAusgabe), new PrintStream(fehler))).isZero();
+                    assertThat(leeresMailSecretAusgabe.toString(StandardCharsets.UTF_8))
+                            .contains("NICHT_PRUEFBAR: Mailversand")
+                            .doesNotContain("FEHLT: Mailversand");
                     var nichtGesichert = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
                             c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
                             true, kennzahlen, () -> "anderer-mandant");

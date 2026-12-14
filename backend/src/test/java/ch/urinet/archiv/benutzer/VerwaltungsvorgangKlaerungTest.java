@@ -83,6 +83,22 @@ class VerwaltungsvorgangKlaerungTest {
     }
 
     @Test
+    void unbekannteRolleBlockiertDieListeOffenerVorgaengeNicht() throws Exception {
+        vorbereiten(MANDANT);
+        UUID mitUnbekannterRolle = vorgangAnlegen("UNKLAR", UUID.randomUUID().toString(),
+                "ANLEGEN", "unbekannte-rolle");
+        try {
+            Ausgabe ausgabe = ausfuehren(List.of("vorgang", "pruefen", "--mandant", MANDANT.wert()));
+            assertThat(ausgabe.exitCode()).isZero();
+            assertThat(ausgabe.stdout()).contains("1 offene oder unklare Verwaltungsvorgänge.",
+                    mitUnbekannterRolle.toString() + " UNKLAR", "rolle=UNBEKANNT");
+            assertThat(phase(mitUnbekannterRolle)).isEqualTo("UNKLAR");
+        } finally {
+            sperreEntfernen(MANDANT, mitUnbekannterRolle);
+        }
+    }
+
+    @Test
     void verworfenWirdBeiNochVorhandenemZielAbgelehnt() throws Exception {
         vorbereiten(MANDANT);
         String ziel = benutzerAnlegen();
@@ -265,6 +281,51 @@ class VerwaltungsvorgangKlaerungTest {
             assertThat(ausgabe.exitCode()).isEqualTo(1);
             assertThat(ausgabe.stderr()).contains("manuelle Prüfung erforderlich");
             assertThat(ausgabe.stderr()).doesNotContain("Sie");
+            assertThat(phase(vorgang)).isEqualTo("UNKLAR");
+            assertThat(anzahlKlaerungen(vorgang)).isZero();
+        } finally {
+            if (originalAnmeldung != null) {
+                anmeldungWiederherstellen();
+                originalAnmeldung = null;
+            }
+            sperreEntfernen(MANDANT, vorgang);
+        }
+    }
+
+    @Test
+    void passendeRolleErlaubtAbschluss() throws Exception {
+        vorbereiten(MANDANT);
+        String ziel = benutzerAnlegen();
+        UUID vorgang = vorgangAnlegen("UNKLAR", ziel, "ANLEGEN", "mitarbeiter");
+        try {
+            mandantAnmelden();
+            Ausgabe ausgabe = ausfuehren(klaeren(MANDANT, vorgang, "abgeschlossen"));
+            assertThat(ausgabe.exitCode()).as("stderr: %s", ausgabe.stderr()).isZero();
+            assertThat(ausgabe.stdout()).contains("geklärt; Sperre freigegeben");
+            assertThat(phase(vorgang)).isNull();
+            assertThat(protokollPhase(vorgang)).isEqualTo("ABGESCHLOSSEN");
+        } finally {
+            if (originalAnmeldung != null) {
+                anmeldungWiederherstellen();
+                originalAnmeldung = null;
+            }
+            sperreEntfernen(MANDANT, vorgang);
+        }
+    }
+
+    @Test
+    void vierAugenAnlageOhneAntragBleibtBeiManuellerPruefung() throws Exception {
+        vorbereiten(MANDANT);
+        String ziel = identitaet.anlegenOhneRolle(MANDANT.wert(),
+                new IdentitaetsDienst.Neuanlage("synthetic.no-application",
+                        "no-application@example.invalid", "Synthetic", "Person"));
+        UUID vorgang = vorgangAnlegen("UNKLAR", ziel, "ANLEGEN", "inhaber");
+        try {
+            mandantAnmelden();
+            Ausgabe ausgabe = ausfuehren(klaeren(MANDANT, vorgang, "abgeschlossen"));
+            assertThat(ausgabe.exitCode()).isEqualTo(1);
+            assertThat(ausgabe.stderr()).contains("manuelle Prüfung erforderlich");
+            assertThat(identitaet.benutzerLesen(MANDANT.wert(), ziel).rollen()).isEmpty();
             assertThat(phase(vorgang)).isEqualTo("UNKLAR");
             assertThat(anzahlKlaerungen(vorgang)).isZero();
         } finally {

@@ -22,16 +22,19 @@ public class JdbcDienstkontoAlarm implements DienstkontoAlarm {
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
     private final MandantRegister register;
-    @ConfigProperty(name = "archiv.kommando.nur-lesen", defaultValue = "false")
-    boolean nurLesen;
-    @ConfigProperty(name = "archiv.rolle")
-    String rolle;
+    private final boolean nurLesen;
+    private final String rolle;
 
     public JdbcDienstkontoAlarm(Instance<AgroalDataSource> datenquelle, MandantAufloesung aufloesung,
-                               MandantRegister register) {
+                               MandantRegister register,
+                               @ConfigProperty(name = "archiv.kommando.nur-lesen", defaultValue = "false")
+                               boolean nurLesen,
+                               @ConfigProperty(name = "archiv.rolle") String rolle) {
         this.datenquelle = datenquelle;
         this.aufloesung = aufloesung;
         this.register = register;
+        this.nurLesen = nurLesen;
+        this.rolle = rolle;
     }
 
     @Override
