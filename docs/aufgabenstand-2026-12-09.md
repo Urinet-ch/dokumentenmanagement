@@ -121,7 +121,7 @@ Abhängigkeiten der Specs.
 
 | Bereich | Umsetzung und Statusgrenze |
 |---|---|
-| Datenschlüsselwechsel | Die Wechsel-Funktion ist in PR #1346 umgesetzt; der dazugehörige Workflow-Patch liegt separat vor. Patch-Übernahme und Nachprüfung stehen aus; eine durchgeführte Rotation ist damit nicht belegt. Spec 13, Aufgabe 46.44 bleibt offen. |
+| Datenschlüsselwechsel | Die Wechsel-Funktion ist in PR #1346 umgesetzt; der Workflow-Patch ist mit PR #1365 übernommen und am 14.12. ausgerollt. Nachprüfung steht aus; eine durchgeführte Rotation ist nicht belegt. Spec 13, Aufgabe 46.44 bleibt offen. |
 | Betreiberklärung von Verwaltungsvorgängen | Umsetzung und Nachweise für Spec 06, Aufgabe 27.1, in PRs #1360 und #1364. Der Merge belegt keine Ausführung eines konkreten Betriebsvorgangs. |
 | Mandantenbereitschaft | Prüfkommando und Dokumentation in PRs #1357 und #1363 ergänzt. Eine ausgeführte Go-Prüfung oder Betriebsfreigabe ist damit nicht belegt. |
 | Realm-Abgleich | Vergleichswerkzeug und Anleitung in PRs #1361 und #1364 ergänzt. Ein ausgeführter Abgleich im Betrieb ist damit nicht belegt. |
