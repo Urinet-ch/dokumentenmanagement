@@ -6,6 +6,8 @@ geschlossen, bis dafür ein gesondertes Go dokumentiert ist. Die Tabelle ist ein
 Alle Nachweise gehören ins geschützte Wechselprotokoll; hier keine Betriebswerte, Zugangsdaten, Schlüssel,
 Personendaten oder Dokumentinhalte eintragen.
 
+Den Stand der Workflow-Patches und ihre Einordnung für den 18.12. zeigt die [Patchübersicht](./workflow-patches-stand.md).
+
 | Zeitpunkt | Schritt | Wer | Nachweis/Prüfbefehl | Rückweg |
 | --- | --- | --- | --- | --- |
 | Bis 15.12. | Überwachung 31.5 und Sicherheitsabnahme 44.7 abschliessen. 31.6-Leistungsmessung bleibt geschuldet, ist aber kein Wechsel- oder Go-Gate. | Infra / Fabian; Review/Zweitlesung / Fabian | Betriebsnachweis und Freigabe gemäss [Spec 01, Welle 31](../../.kiro/specs/01-archiv-kern/tasks.md) und [Go/No-go-Checkliste](./start-echtbelege.md). | Fehlt eine vor dem Wechsel verlangte Freigabe, nicht mit 31.7 fortfahren. Termin und Massnahmen entscheidet Fabian. |
