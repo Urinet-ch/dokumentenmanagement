@@ -2601,6 +2601,7 @@ export const TEXTE = {
       ROLLE_ZUWEISEN: 'Rolle zugewiesen',
       BENUTZER_ANTRAG: 'Benutzerantrag',
       BENUTZER_ABWEICHUNG: 'Benutzerabweichung',
+      BENUTZER_VORGANG_GEKLAERT: 'Verwaltungsvorgang geklärt',
       CHAT_BEWERTUNG_EXPORT: 'Chat-Bewertungen exportiert',
       WISSEN_FREIGESCHALTET: 'Wissen freigeschaltet (Betreiber)',
       WISSEN_ABGESCHALTET: 'Wissen abgeschaltet (Betreiber)',
