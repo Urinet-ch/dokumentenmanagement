@@ -45,7 +45,9 @@ direkt und räumt nur seinen eigenen Lauf auf. Der Testadapter verwendet feste
 Klassenverzeichnisse: Mehrere gleichzeitige Ausführungen derselben Klasse teilen sie;
 für eine solche Überschneidung im betroffenen CI-Lauf liegt kein Nachweis vor.
 
-Vier lokal mit Ereignissen synchronisierte synthetische Proben untersuchten den Ablauf:
+Vier lokal mit Ereignissen synchronisierte synthetische Proben (Python 3.12.16 auf macOS)
+untersuchten den Ablauf. Die Synchronisation griff an den Prüfstellen ein; beim simulierten
+Werkzeuglauf ersetzte ein Test-Doppel den Prozess:
 Das Aufräumen eines anderen Laufverzeichnisses störte die Prüfung nicht. Eine nach der
 Eingabeprüfung entfernte Datei war bei der späteren Nutzung nicht mehr vorhanden. Ein
 gezielter Zustandswechsel während der Arbeitsbereichsprüfung führte zu einer Ablehnung;
