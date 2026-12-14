@@ -60,4 +60,28 @@ class RestoreIndexTest {
         assertThatThrownBy(() -> RestoreIndex.lesen(new StringReader(gueltig() + "\n")))
                 .hasMessageContaining("(Zeile 8).");
     }
+
+    @Test
+    void liestBucketAuswahlOhneAllgemeineArtefakte() throws Exception {
+        var index = RestoreIndex.lesenBucket(new StringReader(
+                "inventar\tprobe\t-\t" + hash('e') + "\n"
+                        + "bucket\tprobe\t0\t" + hash('f') + "\n"));
+
+        assertThat(index).containsOnlyKeys(new MandantCode("probe"));
+        assertThat(index.get(new MandantCode("probe")))
+                .isEqualTo(new RestoreIndex.MandantArtefakte(hash('e'), List.of(hash('f'))));
+    }
+
+    @Test
+    void bucketAuswahlLehntAndereArtefakteUndLueckenAb() {
+        for (String quelle : List.of(
+                "db\t-\t-\t" + hash('a') + "\n",
+                "inventar\tprobe\t-\t" + hash('e') + "\n",
+                "inventar\tprobe\t-\t" + hash('e') + "\nbucket\tprobe\t1\t" + hash('f') + "\n",
+                "inventar\tprobe\t-\t" + hash('e') + "\nbucket\tprobe\t0\t" + hash('e') + "\n")) {
+            assertThatThrownBy(() -> RestoreIndex.lesenBucket(new StringReader(quelle)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("Der Restore-Index ist unvollständig oder ungültig");
+        }
+    }
 }
