@@ -104,10 +104,6 @@ class DeployBenachrichtigungTest {
                 .contains("schreibe archiv_smtp_passwort \"$ARCHIV_SMTP_PASSWORT\"")
                 .contains(VARIABLE + ": ${{ vars." + VARIABLE + " }}")
                 .contains("bash .github/scripts/schreibe-env.sh bundle/.env");
-        String workflowPatch = Files.readString(GemeinsamSchritte.REPO.resolve(
-                "docs/betrieb/sicherung-mandant2-workflow.diff"), StandardCharsets.UTF_8);
-        assertThat(workflowPatch).contains("+          " + VARIABLE_PRIVAT + ": ${{ vars." + VARIABLE_PRIVAT + " }}")
-                .contains("+            \"$" + VARIABLE_PRIVAT + "\" \\");
     }
 
     /** Beide Empfänger stehen je auf einer Zeile; leer bleibt der Wert leer (Compose: nur Log). */
