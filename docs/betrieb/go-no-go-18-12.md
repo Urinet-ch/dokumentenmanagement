@@ -86,8 +86,8 @@ oder lässt sich nicht dem freigegebenen Stand zuordnen. In diesem Fall keinen W
    entscheiden lassen. Ein identischer Rückbau auf Stufe A ist nicht belegt.
 
 3. **Stufe B bereitstellen.** Erst nach vollständig bestätigter Bereinigung den freigegebenen Stufe-B-Stand über
-   den Deploy-Workflow ausrollen. Vor Nutzung müssen der produktive Bucket, seine Sperren, der leere Start,
-   Anmeldung, Zeitstempeldienst, Netz-/Secret-Trennung und Bereitschaft der Dienste im Wechselprotokoll belegt
+   den Deploy-Workflow ausrollen und `urinet` anlegen. Vor Nutzung müssen der produktive Bucket, seine Sperren, der leere Start,
+   Anmeldung, beide Zeitstempeldienste, Netz-/Secret-Trennung und Bereitschaft der Dienste im Wechselprotokoll belegt
    sein.
 
    **Abbruch:** Deploy, Health, Netzprüfung, Anmeldung oder Zielabgleich schlägt fehl. Echte Belege bleiben

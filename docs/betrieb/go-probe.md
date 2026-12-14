@@ -1,6 +1,6 @@
 # Öffentliche Go-Probe
 
-Vor dem Go und nach jedem Deploy auf dem eigenen Rechner ausführen. Die Probe liest nur öffentliche
+Vor dem Go und nach jedem Deploy auf dem eigenen Rechner aus der Wurzel des Checkouts ausführen. Die Probe liest nur öffentliche
 Antworten; sie verwendet weder Anmeldung noch Cookies oder Secrets. Benötigt werden Bash, `curl`,
 `openssl` und `jq`. Beide Adressen müssen HTTPS-Ursprünge ohne Pfad oder Zugangsdaten sein und werden
 aus dem freigegebenen Betriebsverfahren übernommen:
@@ -9,10 +9,11 @@ aus dem freigegebenen Betriebsverfahren übernommen:
 export ARCHIV_BASIS_URL='<Archiv-Basis-URL>'
 export ARCHIV_AUTH_URL='<Anmelde-Basis-URL>'
 tools/go-probe.sh
-tools/go-probe.sh --json --zeitgrenze 10
 ```
 
-`--zeitgrenze` setzt die Zeitgrenze je HTTPS-Anfrage in Sekunden (Standard: 8). `--json` liefert
+Alternativ `tools/go-probe.sh --json --zeitgrenze 10` für JSON-Ausgabe ausführen; jeder Aufruf startet
+eine eigene Probe. `--zeitgrenze` setzt die Zeitgrenze je HTTPS-Anfrage in Sekunden (Standard: 8,
+zulässig: 1 bis 9999). `--json` liefert
 ein Array mit `name`, `status` und `begruendung`. Exit 0 bedeutet ausschliesslich, dass alle
 aufgeführten Prüfungen bestanden sind; Exit 1 meldet mindestens eine Abweichung, Exit 2 einen
 Bedienungs- oder Werkzeugfehler. Weiterleitungen werden nicht verfolgt.
@@ -27,7 +28,7 @@ Bedienungs- oder Werkzeugfehler. Weiterleitungen werden nicht verfolgt.
 | OIDC-Discovery, OIDC-Discovery-Inhalt | Discovery des Archiv-Realms liefert 200 und den erwarteten Issuer. |
 | Metriken nicht öffentlich, Readiness nicht öffentlich | `/q/metrics` und `/q/health/ready` liefern 403 oder 404. Dies prüft nur die öffentliche Sperre, nicht den Readiness-Zustand. |
 | API ohne Anmeldung | Die drei fest gewählten GET-Pfade aus der OpenAPI liefern ohne Anmeldung 401. |
-| Server-Header | Keine der empfangenen Antworten nennt dort eine Version. |
+| Server-Header | Keine der für Status und Header abgerufenen Antworten nennt dort eine Version; die separaten Inhalts- und Zertifikatsabfragen werden dafür nicht ausgewertet. |
 
 Bei **FEHLT** Go beziehungsweise Abnahme des Deploys nicht allein anhand dieser Probe freigeben.
 URLs und lokale Netzverbindung prüfen, die Probe wiederholen und den zuständigen Betrieb über den
