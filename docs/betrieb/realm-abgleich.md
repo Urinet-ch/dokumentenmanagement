@@ -33,12 +33,21 @@ Die Anmeldung erfolgt über `vorlage-ausfuehren.sh`; Zugangsdaten nicht als Argu
 ## Ergebnis und weiteres Vorgehen
 
 Je Punkt zeigt das Werkzeug «gleich» oder «abweichend» mit Soll und Ist. Bei Redirect-URIs,
-Web-Origins, Ereignistypen und Flow-Aliassen werden nur Gleichheit und Anzahl ausgegeben; bei
-Richtlinie und Profilvalidierung nur, ob ein Wert vorhanden ist. SMTP vergleicht ausschliesslich,
+Web-Origins, Ereignistypen, Flow-Aliassen und den Archiv-Rollenzuordnungen werden nur Gleichheit
+und Anzahl ausgegeben; bei Richtlinie, Profilvalidierung, Tokenabbildung und Anmeldeverfahren nur,
+ob die erwartete Einstellung vorliegt. Der Abgleich prüft auch die TOTP-Parameter, die verpflichtende
+TOTP-Einrichtung neuer Benutzer, die Passkey-Richtlinie und die Bindung der aktiven Anmeldeflows.
+Für die Benutzerverwaltung muss das Profilattribut `mandant` genau einen Wert erlauben und der PWA-Token
+muss diesen Wert als Claim ausgeben. SMTP vergleicht ausschliesslich,
 ob Host und Absender gesetzt und ob Authentifizierung aktiviert sind. Das Passwort wird weder
 verglichen noch ausgegeben. Rollen und Required Actions werden nur für die fest vorgegebenen
-Namen geprüft; Flows nur anhand eigener Aliasse, nicht ihrer Ausführungen. Der Abgleich prüft
-keine Benutzer oder Rollenzuweisungen.
+Namen geprüft; Flows werden auf ihre aktiven Bindungen und eigenen Aliasse geprüft, nicht auf die
+einzelnen Ausführungen. Der Abgleich liest keine Benutzer und prüft daher weder die Inhaberzuweisung
+noch das konkrete Attribut eines Kontos. Diese Kontoprüfungen erfolgen im
+[Ablauf «privaten Inhaber anlegen»](./privater-mandant-go.md): der Token muss `mandant=fabian-aschwanden`
+und die Rolle `inhaber` tragen. Das Attribut ist einwertig; ein Konto gehört
+genau zu einem Mandanten. Der Realm und die Clients sind gemeinsam, separate Benutzerkonten und
+Mandantenwerte bleiben getrennt.
 
 - **Exit 0:** Alle aufgeführten Punkte stimmen überein.
 - **Exit 1:** Mindestens ein Punkt weicht ab. Der Vergleich wurde vollständig durchgeführt.

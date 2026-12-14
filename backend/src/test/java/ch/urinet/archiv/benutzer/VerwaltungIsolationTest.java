@@ -62,11 +62,12 @@ abstract class VerwaltungIsolationIT {
     private StepUp originalStepUp;
     private String urinetId;
     private String verbandId;
+    private String privatId;
     private String name;
 
     @BeforeEach
     void vorbereiten() throws Exception {
-        for (String code : List.of("urinet", "vhf-gsk")) {
+        for (String code : List.of("urinet", "vhf-gsk", "fabian-aschwanden")) {
             try (Connection verbindung = datenbank.getConnection();
                  PreparedStatement abfrage = verbindung.prepareStatement(
                          "select 1 from public.mandant where code = ? and aktiv")) {
@@ -81,6 +82,7 @@ abstract class VerwaltungIsolationIT {
         name = "isolation-" + UUID.randomUUID().toString().substring(0, 8);
         urinetId = anlegen("urinet", name + "-a");
         verbandId = anlegen("vhf-gsk", name + "-b");
+        privatId = anlegen("fabian-aschwanden", name + "-c");
         originalStepUp = ClientProxy.unwrap(stepUp);
         QuarkusMock.installMockForType(new StepUpMitAuthTime(null, Duration.ofMinutes(5)) {
             @Override
@@ -99,14 +101,22 @@ abstract class VerwaltungIsolationIT {
         if (verbandId != null) {
             identitaet.loeschen("vhf-gsk", verbandId);
         }
+        if (privatId != null) {
+            identitaet.loeschen("fabian-aschwanden", privatId);
+        }
     }
 
     @Test
     void fremdeBenutzerSindBeiJederZielaktionNichtAuffindbar() {
         var a = identitaet.benutzerLesen("urinet", urinetId);
         var b = identitaet.benutzerLesen("vhf-gsk", verbandId);
+        var privat = identitaet.benutzerLesen("fabian-aschwanden", privatId);
         for (var zugang : List.of(Map.entry("inhaber-urinet", verbandId),
-                Map.entry("inhaber-vhf-gsk", urinetId))) {
+                Map.entry("inhaber-vhf-gsk", urinetId),
+                Map.entry("inhaber-urinet", privatId),
+                Map.entry("inhaber-privat-test", urinetId),
+                Map.entry("inhaber-vhf-gsk", privatId),
+                Map.entry("inhaber-privat-test", verbandId))) {
             String token = Testanmeldung.token(zugang.getKey());
             String unbekannteId = UUID.randomUUID().toString();
             for (Aufruf aufruf : ZIELAUFRUFE) {
@@ -124,6 +134,7 @@ abstract class VerwaltungIsolationIT {
         }
         assertThat(identitaet.benutzerLesen("urinet", urinetId)).isEqualTo(a);
         assertThat(identitaet.benutzerLesen("vhf-gsk", verbandId)).isEqualTo(b);
+        assertThat(identitaet.benutzerLesen("fabian-aschwanden", privatId)).isEqualTo(privat);
     }
 
     @Test

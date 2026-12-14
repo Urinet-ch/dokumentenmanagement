@@ -50,11 +50,30 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    in der Umgebung des API-Dienstes angekommen ist (siehe
    [Start Echtbelege](./start-echtbelege.md#geschäftsjahr-nach-belegdatum)).
    Ohne diese Ergänzung ist der Jahreswechsel-Prüfpunkt unten nicht erfüllt.
-4. **Keycloak:** Für denselben Menschen ein zweites Benutzerkonto mit Attribut
-   `mandant=<mandant-code>` und Rolle `inhaber` einrichten und einen eigenen Passkey registrieren.
-   Der Claim `mandant` ist einwertig; eine Google-Identität lässt sich nur an einen
-   Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen. Vor dem Go den
-   [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
+4. **Ersten Inhaber einladen:** Beide Mandanten verwenden denselben Realm und dieselben Clients.
+   Ein Keycloak-Benutzer gehört mit genau einem `mandant`-Attribut zu genau einem Mandanten; für
+   dieselbe Person im zweiten Mandanten ist ein separates Konto nötig. Das bestehende UriNet-Konto
+   nicht verschieben, umbenennen oder mit dem privaten Konto zusammenführen.
+
+   Im freigegebenen Bedienweg für Admin-Kommandos den ersten Inhaber des privaten Mandanten
+   einladen. Das Kommando legt den Benutzer mit `mandant=fabian-aschwanden` und Rolle `inhaber`
+   an und sendet die Einladung über Keycloak. Nur Platzhalter einsetzen; keine Zugangsdaten,
+   Passwörter oder Einladungslinks in ein Protokoll übernehmen:
+
+   ```sh
+   archiv mandant inhaber-einladen fabian-aschwanden \
+     --benutzer <benutzername> --email <adresse> \
+     --vorname <vorname> --nachname <nachname> --wer <betreiberkennung>
+   ```
+
+   Die eingeladene Person bestätigt ihre Adresse, setzt ihr Passwort und richtet TOTP ein.
+   TOTP ist für Passwortanmeldungen erforderlich. Ein Passkey ist ein zusätzlicher, optionaler
+   Anmeldeweg und ersetzt dort Passwort plus TOTP; er ist keine Voraussetzung für die Einladung.
+   Prüfen, dass das Konto nur ein Mandantenattribut mit dem Wert `fabian-aschwanden` und die
+   Rolle `inhaber` hat. Danach separat anmelden und den Token-Claim `mandant` sowie die Rolle
+   `inhaber` prüfen, ohne den Token zu speichern. Die Konten beider Mandanten getrennt testen.
+   Eine Google-Identität kann nicht gleichzeitig an zwei Keycloak-Konten gebunden werden.
+   Vor dem Go den [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
 5. **Scan-Eingang, nur bei privaten Scans:** Eine eindeutige Zuordnung eines eigenen
    SFTP-Benutzers zu `<mandant-code>` und der zugehörige öffentliche Schlüssel sind erforderlich.
    Die Compose-Datei enthält derzeit nur die bestehende Zuordnung in `ARCHIV_SCAN_MANDANTEN`;
@@ -71,6 +90,9 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 ## Nach dem Go prüfen
 
 - [ ] Mit dem privaten Konto anmelden; die Steuerseite ist sichtbar.
+- [ ] Der Anmeldetoken des privaten Inhabers enthält genau `mandant=fabian-aschwanden` und die
+      Rolle `inhaber`; die Anmeldung verlangt Passwort und TOTP oder verwendet einen eingerichteten
+      Passkey.
 - [ ] Frühestens 2027 einen synthetischen Testbeleg mit Belegdatum 2026 erfassen und bestätigen:
       Der tatsächliche Eingang liegt 2027 und das Geschäftsjahr ist 2026. Dies setzt Schritt 3
       voraus; am 18.12.2026 kann dieser konkrete Jahreswechsel nicht als bestanden gelten.
