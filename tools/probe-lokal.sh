@@ -229,7 +229,7 @@ preflight_project_resources() {
     printf 'Compose-Projekt ist bereits belegt: %s\n' "$project" >&2
     return 2
   fi
-  for volume in "$project-daten" "$project-arbeit"; do
+  for volume in "$project-daten" "$project-arbeit" "$project-restore-sammlung"; do
     if docker volume inspect "$volume" >/dev/null 2>&1; then
       printf 'Wegwerf-Volume besteht bereits und wird nicht angerührt: %s\n' "$volume" >&2
       return 2
@@ -335,9 +335,9 @@ collect_safe_logs() {
     service=$(docker inspect --format \
       '{{index .Config.Labels "com.docker.compose.service"}}' "$id" 2>/dev/null) || continue
     case "$service" in
-      api|kc|realm-import|restore-auth|restore-db)
+      api|kc|realm-import|restore-auth|restore-db|restore-vorbereitung)
         docker logs "$id" 2>&1 \
-          | grep -Ei 'invalid_grant|Restore-Anmeldung fehlgeschlagen|Restore-Probe fehlgeschlagen|Restore fehlgeschlagen: Phase|OutOfMemoryError: Direct buffer memory' \
+          | grep -Ei 'invalid_grant|Restore-Anmeldung fehlgeschlagen|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore fehlgeschlagen: Phase|OutOfMemoryError: Direct buffer memory' \
           >> "$output" || true
         ;;
     esac
@@ -347,7 +347,7 @@ collect_safe_logs() {
 show_diagnostics() {
   local log=$1
   [[ -f $log ]] || return 0
-  grep -Ei 'invalid_grant|Restore-Probe fehlgeschlagen|Restore-Anmeldung fehlgeschlagen|dependency failed|OOMKilled|OutOfMemoryError' \
+  grep -Ei 'invalid_grant|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore-Anmeldung fehlgeschlagen|dependency failed|OOMKilled|OutOfMemoryError' \
     "$log" \
     | sed -E 's#https?://[^[:space:]]+#<Endpunkt>#g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/<Adresse>/g; s/[[:alnum:].-]+:[0-9]{2,5}/<Dienst>/g' \
     | head -n 8 || true
@@ -418,7 +418,8 @@ import re
 import sys
 
 project, stats_path, health_path, states_path, events_path, restore_exit = sys.argv[1:]
-services = ("db", "restore-db", "realm-import", "minio", "kc", "api", "restore-auth", "restore")
+services = ("db", "restore-db", "realm-import", "minio", "kc", "api", "restore-auth",
+            "restore-vorbereitung", "restore")
 peaks = {}
 
 def mib(value):
@@ -563,13 +564,14 @@ if (( main_status != 0 )); then
 fi
 
 printf 'Baue die API aus pr-897 (%s).\n' "$pr_ref"
-mvn -ntp -f "$archive_source/backend/pom.xml" -Dquarkus.http.test-port=0 \
+mvn -ntp -f "$archive_source/backend/pom.xml" -Dquarkus.http.test-port=19004 \
   "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi-pr" -DskipTests package \
   > "$temp/logs/pr-897-build.log" 2>&1 || {
     grep -E 'BUILD FAILURE|\[ERROR\]' "$temp/logs/pr-897-build.log" | tail -n 12 >&2 || true
     exit 3
   }
-docker build --quiet --tag "$alt_image" --file "$archive_source/backend/src/main/docker/Dockerfile.jvm" \
+docker build --quiet --target archiv --tag "$alt_image" \
+  --file "$archive_source/backend/src/main/docker/Dockerfile.jvm" \
   "$archive_source/backend" >/dev/null
 docker build --quiet --tag "$alt_kc_image" --file "$archive_source/deploy/infomaniak/keycloak/Dockerfile" \
   "$archive_source/deploy" >/dev/null
