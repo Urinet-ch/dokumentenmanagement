@@ -201,6 +201,8 @@ bleiben bis zum gesonderten Go geschlossen.
   [Überwachung der Erreichbarkeit](./ueberwachung-erreichbarkeit.md) und
   [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md). **Offen:** konkreter Bedienweg für die Prüfung des
   Infra-Monitorings; siehe [Wechseldrehbuch, Schritt 12](./wechsel-stufe-b.md).
+- [ ] **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die [Probe](./go-probe.md) ausführen.
+  Sie prüft Liveness und die öffentliche Sperre der Readiness; die interne Readiness bleibt separat nachzuweisen.
 - [ ] **Req 16.6, 16.12 – Verfahren und Notfallunterlagen:** Die freigegebene Verfahrensbeschreibung und
   versiegelte Notfallunterlagen sind vorhanden; keine Zugangsdaten stehen im Repository. Beleg: freigegebene
   Dokumente und dokumentierte Prüfung; [Verfahrensbeschreibung](../verfahrensbeschreibung.md),
