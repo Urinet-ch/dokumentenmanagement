@@ -52,7 +52,7 @@ export MOCK_FAIL_REALM_COPY=0
 export MOCK_FAIL_AGE=0
 export MOCK_FAIL_SNAPSHOT=0
 export MOCK_FAIL_ZUWACHS_MANDANT=
-export MOCK_SCHEMAS=$'m_urinet\nm_vhf_gsk\n'
+export MOCK_SCHEMAS=$'m_urinet\nm_fabian_aschwanden\nm_vhf_gsk\n'
 export MOCK_EMPTY_BUCKET=0
 export MOCK_HANG_ZUWACHS=0
 export MOCK_STARTED="$temp/gestartet"
@@ -338,7 +338,7 @@ export MOCK_EMPFAENGER_PROBE=$schluessel_b
 export PATH="$mock_bin:$PATH"
 export ARCHIV_COMPOSE_FILE="$temp/compose.yml"
 export ARCHIV_SICHERUNGSVERZEICHNIS="$temp/backup"
-export ARCHIV_MANDANTEN='urinet vhf-gsk'
+export ARCHIV_MANDANTEN='urinet fabian-aschwanden vhf-gsk'
 export ARCHIV_AGE_EMPFAENGER_SICHERUNG=$schluessel_a
 export ARCHIV_AGE_EMPFAENGER_PROBE=$schluessel_b
 export ARCHIV_DOCKER_BIN=docker
@@ -383,6 +383,8 @@ assert test -s "$run_dir/keycloak-realm.tar.age"
 assert test -s "$run_dir/manifest.key.age"
 assert test -s "$run_dir/bucket-urinet.bin.age"
 assert test -s "$run_dir/inventar-urinet.jsonl.age"
+assert test -s "$run_dir/bucket-fabian-aschwanden.bin.age"
+assert test -s "$run_dir/inventar-fabian-aschwanden.jsonl.age"
 assert test -s "$run_dir/bucket-vhf-gsk.bin.age"
 assert test -s "$run_dir/inventar-vhf-gsk.jsonl.age"
 assert test ! -e "$run_dir/archiv.dump"
@@ -434,6 +436,8 @@ if grep -q ' exec -T api' "$MOCK_LOG"; then
   exit 1
 fi
 assert grep -q 'sicherung zuwachs --mandant urinet' "$MOCK_LOG"
+assert grep -q 'sicherung inventar --mandant fabian-aschwanden' "$MOCK_LOG"
+assert grep -q 'sicherung zuwachs --mandant fabian-aschwanden' "$MOCK_LOG"
 assert grep -q 'sicherung inventar --mandant vhf-gsk' "$MOCK_LOG"
 assert grep -q 'sicherung zuwachs --mandant vhf-gsk' "$MOCK_LOG"
 assert grep -q 'sicherung inventar --mandant urinet --lauf-id lauf-' "$MOCK_LOG"
@@ -448,9 +452,11 @@ assert test "$inventar_lauf" = "$zuwachs_lauf"
 # Jede .age-Datei wird festgehalten (die Registrierschleife darf nicht nach der ersten Zeile enden).
 age_dateien=$(find "$run_dir" -type f -name '*.age' | wc -l | tr -d ' ')
 festhalten_aufrufe=$(grep -c 'sicherung festhalten ' "$MOCK_LOG" || true)
-assert test "$age_dateien" -eq 8
+assert test "$age_dateien" -eq 10
 assert test "$festhalten_aufrufe" -eq "$age_dateien"
 assert grep -q 'festhalten --art bucket --mandant urinet' "$MOCK_LOG"
+assert grep -q 'festhalten --art bucket --mandant fabian-aschwanden' "$MOCK_LOG"
+assert grep -q 'festhalten --art inventar --mandant fabian-aschwanden' "$MOCK_LOG"
 assert grep -q 'festhalten --art bucket --mandant vhf-gsk' "$MOCK_LOG"
 assert grep -q 'festhalten --art inventar --mandant vhf-gsk' "$MOCK_LOG"
 assert grep -q 'festhalten --art db --sha256' "$MOCK_LOG"
@@ -663,20 +669,20 @@ if "$script" > /dev/null 2> "$temp/schema.stderr"; then
   printf 'Fehlender Mandant hätte abgelehnt werden müssen.\n' >&2
   exit 1
 fi
-assert grep -q 'Mandantenschema m_vhf_gsk fehlt in ARCHIV_MANDANTEN' "$temp/schema.stderr"
+assert grep -q 'Mandantenschema m_fabian_aschwanden fehlt in ARCHIV_MANDANTEN' "$temp/schema.stderr"
 assert test -z "$(find "$schema_root/laeufe" -mindepth 1 -maxdepth 1 -type d -print -quit)"
-export ARCHIV_MANDANTEN='urinet vhf-gsk'
+export ARCHIV_MANDANTEN='urinet fabian-aschwanden vhf-gsk'
 
 # Schlägt erst der Export von Mandant 2 fehl, gibt es keinen veröffentlichten Lauf.
 m2_root="$temp/m2-failed-backup"
 export ARCHIV_SICHERUNGSVERZEICHNIS=$m2_root
-export MOCK_FAIL_ZUWACHS_MANDANT=vhf-gsk
+export MOCK_FAIL_ZUWACHS_MANDANT=fabian-aschwanden
 if "$script" > /dev/null 2> "$temp/m2.stderr"; then
   printf 'Fehler bei Mandant 2 hätte den Lauf abbrechen müssen.\n' >&2
   exit 1
 fi
 assert grep -q 'sicherung zuwachs --mandant urinet' "$MOCK_LOG"
-assert grep -q 'sicherung zuwachs --mandant vhf-gsk' "$MOCK_LOG"
+assert grep -q 'sicherung zuwachs --mandant fabian-aschwanden' "$MOCK_LOG"
 assert test ! -e "$m2_root/.zustand/aktuell"
 assert test -z "$(find "$m2_root/laeufe" -mindepth 1 -maxdepth 1 -type d -exec test -e '{}/FERTIG' ';' -print -quit)"
 export MOCK_FAIL_ZUWACHS_MANDANT=
@@ -694,7 +700,7 @@ assert test -z "$(find "$duplicate_root/laeufe" -mindepth 1 -maxdepth 1 -type d 
 export ARCHIV_MANDANTEN=urinet
 export MOCK_SCHEMAS=$'m_urinet\n'
 
-erwarte_konfigurationsfehler 'ARCHIV_MANDANTEN darf keinen Zeilenumbruch' ARCHIV_MANDANTEN=$'urinet\nvhf-gsk'
+erwarte_konfigurationsfehler 'ARCHIV_MANDANTEN darf keinen Zeilenumbruch' ARCHIV_MANDANTEN=$'urinet\nfabian-aschwanden'
 vorherige_befehle=$(wc -l < "$MOCK_LOG")
 erwarte_konfigurationsfehler 'ARCHIV_SICHERUNGSVERZEICHNIS fehlt' 'ARCHIV_SICHERUNGSVERZEICHNIS='
 assert test "$(wc -l < "$MOCK_LOG")" -eq "$vorherige_befehle"
@@ -1022,15 +1028,15 @@ bucket3=$(summe_von "$lauf3" bucket-urinet.bin.age)
 assert test "$(kette_im_manifest "$lauf3" urinet)" = "0:$bucket1 1:$bucket2 2:$bucket3 "
 
 # Neuer Mandant: eigener Vollexport mit Kette ab 0, die Kette des bisherigen Mandanten wächst weiter.
-export ARCHIV_MANDANTEN='urinet vhf-gsk'
-export MOCK_SCHEMAS=$'m_urinet\nm_vhf_gsk\n'
+export ARCHIV_MANDANTEN='urinet fabian-aschwanden'
+export MOCK_SCHEMAS=$'m_urinet\nm_fabian_aschwanden\n'
 sicherung_lauf
 lauf4=$(neuester_lauf)
 bucket4=$(summe_von "$lauf4" bucket-urinet.bin.age)
-bucket4_vhf=$(summe_von "$lauf4" bucket-vhf-gsk.bin.age)
+bucket4_privat=$(summe_von "$lauf4" bucket-fabian-aschwanden.bin.age)
 assert test "$(kette_im_manifest "$lauf4" urinet)" = "0:$bucket1 1:$bucket2 2:$bucket3 3:$bucket4 "
-assert test "$(kette_im_manifest "$lauf4" vhf-gsk)" = "0:$bucket4_vhf "
-assert grep -q "$(printf '^inventar\tvhf-gsk\t-\t' )" "$lauf4/LAUF-MANIFEST"
+assert test "$(kette_im_manifest "$lauf4" fabian-aschwanden)" = "0:$bucket4_privat "
+assert grep -q "$(printf '^inventar\tfabian-aschwanden\t-\t' )" "$lauf4/LAUF-MANIFEST"
 
 # Abbruch mitten im Lauf (Register schlägt fehl): kein Lauf-Manifest, der Zustand und damit die Kette bleiben unverändert.
 zustand_vorher=$(< "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/aktuell")
@@ -1055,19 +1061,19 @@ sicherung_lauf
 lauf5=$(neuester_lauf)
 bucket5=$(summe_von "$lauf5" bucket-urinet.bin.age)
 assert test "$(kette_im_manifest "$lauf5" urinet)" = "0:$bucket1 1:$bucket2 2:$bucket3 3:$bucket4 4:$bucket5 "
-assert test "$(kette_im_manifest "$lauf5" vhf-gsk)" = "0:$bucket4_vhf 1:$(summe_von "$lauf5" bucket-vhf-gsk.bin.age) "
+assert test "$(kette_im_manifest "$lauf5" fabian-aschwanden)" = "0:$bucket4_privat 1:$(summe_von "$lauf5" bucket-fabian-aschwanden.bin.age) "
 
 # Ungültige oder fehlende Kette: Vollexport statt Kette mit Lücke.
 aktueller=$(< "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/aktuell")
 printf '1\t%s\n' "$bucket1" > "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$aktueller/kette-urinet.tsv"
-rm -- "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$aktueller/kette-vhf-gsk.tsv"
+rm -- "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$aktueller/kette-fabian-aschwanden.tsv"
 sleep 1
 sicherung_lauf
 assert grep -q 'Kette der Bucket-Zuwächse fehlt oder ist ungültig für Mandant urinet' "$temp/kette.stderr"
-assert grep -q 'Kette der Bucket-Zuwächse fehlt oder ist ungültig für Mandant vhf-gsk' "$temp/kette.stderr"
+assert grep -q 'Kette der Bucket-Zuwächse fehlt oder ist ungültig für Mandant fabian-aschwanden' "$temp/kette.stderr"
 lauf6=$(neuester_lauf)
 assert test "$(kette_im_manifest "$lauf6" urinet)" = "0:$(summe_von "$lauf6" bucket-urinet.bin.age) "
-assert test "$(kette_im_manifest "$lauf6" vhf-gsk)" = "0:$(summe_von "$lauf6" bucket-vhf-gsk.bin.age) "
+assert test "$(kette_im_manifest "$lauf6" fabian-aschwanden)" = "0:$(summe_von "$lauf6" bucket-fabian-aschwanden.bin.age) "
 
 # Neubeginn nach Vollexport: Die Kette beginnt bei 0, danach wächst sie wieder.
 ARCHIV_VOLLEXPORT=1 sicherung_lauf
@@ -1077,7 +1083,28 @@ assert test "$(kette_im_manifest "$lauf7" urinet)" = "0:$bucket7 "
 sicherung_lauf
 lauf8=$(neuester_lauf)
 assert test "$(kette_im_manifest "$lauf8" urinet)" = "0:$bucket7 1:$(summe_von "$lauf8" bucket-urinet.bin.age) "
-assert test "$(kette_im_manifest "$lauf8" vhf-gsk | wc -w | tr -d ' ')" -eq 2
+assert test "$(kette_im_manifest "$lauf8" fabian-aschwanden | wc -w | tr -d ' ')" -eq 2
+
+# Ein Mandant wird aus der aktiven Sicherungsliste entfernt: Der verbleibende Mandant setzt seine eigene Kette fort.
+export ARCHIV_MANDANTEN=urinet
+export MOCK_SCHEMAS=$'m_urinet\n'
+sicherung_lauf
+lauf9=$(neuester_lauf)
+bucket9=$(summe_von "$lauf9" bucket-urinet.bin.age)
+assert test "$(kette_im_manifest "$lauf9" urinet)" = "0:$bucket7 1:$(summe_von "$lauf8" bucket-urinet.bin.age) 2:$bucket9 "
+assert test -z "$(grep -E '^(bucket|inventar)\tfabian-aschwanden\t' "$lauf9/LAUF-MANIFEST" || true)"
+assert test -s "$lauf8/bucket-fabian-aschwanden.bin.age"
+
+# Wird der zweite Mandant wieder aufgenommen, beginnt nur dessen Kette mit einem Vollexport.
+export ARCHIV_MANDANTEN='urinet fabian-aschwanden'
+export MOCK_SCHEMAS=$'m_urinet\nm_fabian_aschwanden\n'
+sicherung_lauf
+lauf10=$(neuester_lauf)
+bucket10=$(summe_von "$lauf10" bucket-urinet.bin.age)
+bucket10_privat=$(summe_von "$lauf10" bucket-fabian-aschwanden.bin.age)
+assert test "$(kette_im_manifest "$lauf10" urinet)" = "0:$bucket7 1:$(summe_von "$lauf8" bucket-urinet.bin.age) 2:$bucket9 3:$bucket10 "
+assert test "$(kette_im_manifest "$lauf10" fabian-aschwanden)" = "0:$bucket10_privat "
+assert grep -q "$(printf '^inventar\tfabian-aschwanden\t-\t')" "$lauf10/LAUF-MANIFEST"
 
 # ---- Echtes age: beide Identitäten entschlüsseln ------------------------------------------------------------------
 if [[ -n $echtes_age && -n $echtes_age_keygen ]]; then
@@ -1099,7 +1126,7 @@ if [[ -n $echtes_age && -n $echtes_age_keygen ]]; then
     assert test "$(< "$temp/entschluesselt")" = synthetic-private-sentinel
     "$echtes_age" --decrypt --identity "$temp/$identitaet.key" "$age_lauf/keycloak-realm.tar.age" > "$temp/entschluesselt"
     assert test "$(tar -xOf "$temp/entschluesselt" wissenszaehler.tsv)" \
-      = "$(printf 'urinet-wissenszaehler-v2\nurinet\t2\t3\t5\nvhf-gsk\t2\t3\t5')"
+      = "$(printf 'urinet-wissenszaehler-v2\nurinet\t2\t3\t5\nfabian-aschwanden\t2\t3\t5')"
   done
   # Mit einer fremden Identität lässt sich nichts entschlüsseln.
   "$echtes_age_keygen" -o "$temp/fremd.key" 2> /dev/null

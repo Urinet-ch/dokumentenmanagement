@@ -10,16 +10,17 @@ umask 077
 
 ziel="${1:?Aufruf: schreibe-env.sh <ziel>}"
 empfaenger="${ARCHIV_ALARM_EMPFAENGER_URINET:-}"
-empfaenger_fabian="${ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN:-}"
-for eintrag in "ARCHIV_ALARM_EMPFAENGER_URINET:$empfaenger" \
-    "ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN:$empfaenger_fabian"; do
-  name="${eintrag%%:*}"
-  wert="${eintrag#*:}"
-  if [[ -n "$wert" && ! "$wert" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
-    echo "::error::Variable $name ist keine einzelne E-Mail-Adresse; kein Deploy."
+empfaenger_privat="${ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN:-}"
+adresse_muster='^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'
+pruefe_empfaenger() {
+  local name=$1 adresse=$2
+  if [[ -n "$adresse" && ! "$adresse" =~ $adresse_muster ]]; then
+    echo "::error::Variable ARCHIV_ALARM_EMPFAENGER_${name} ist keine einzelne E-Mail-Adresse; kein Deploy."
     exit 1
   fi
-done
+}
+pruefe_empfaenger URINET "$empfaenger"
+pruefe_empfaenger FABIAN_ASCHWANDEN "$empfaenger_privat"
 scan_mandanten="${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}"
 if [[ ! "$scan_mandanten" =~ ^scan-[a-z0-9]+(-[a-z0-9]+)*=[a-z0-9]+(-[a-z0-9]+)*(,scan-[a-z0-9]+(-[a-z0-9]+)*=[a-z0-9]+(-[a-z0-9]+)*)*$ ]]; then
   echo "::error::Variable ARCHIV_SCAN_MANDANTEN enthält keine gültige Liste; kein Deploy."
@@ -37,6 +38,12 @@ if ! printf '%s\n' "$scan_mandanten" | awk -F, '
   echo "::error::Variable ARCHIV_SCAN_MANDANTEN ordnet einen Scan-Benutzer mehrfach zu; kein Deploy."
   exit 1
 fi
+IFS=',' read -r -a scan_eintraege <<< "$scan_mandanten"
+for eintrag in "${scan_eintraege[@]}"; do
+  if [[ "${eintrag%%=*}" != "scan-${eintrag#*=}" ]]; then
+    echo "::warning::Scan-Benutzername entspricht nicht dem Mandanten; Zuordnung und beabsichtigten Alias prüfen."
+  fi
+done
 sicherung_aktiv="${ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV:-false}"
 if [[ "$sicherung_aktiv" != "true" && "$sicherung_aktiv" != "false" ]]; then
   echo "::error::Variable ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV muss true oder false sein; kein Deploy."
@@ -49,4 +56,4 @@ if [[ ! "$host" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z
   exit 1
 fi
 printf 'ARCHIV_ALARM_EMPFAENGER_URINET=%s\nARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN=%s\nARCHIV_SCAN_MANDANTEN=%s\nARCHIV_BASIS_URL=https://%s\nARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV=%s\n' \
-  "$empfaenger" "$empfaenger_fabian" "$scan_mandanten" "$host" "$sicherung_aktiv" > "$ziel"
+  "$empfaenger" "$empfaenger_privat" "$scan_mandanten" "$host" "$sicherung_aktiv" > "$ziel"

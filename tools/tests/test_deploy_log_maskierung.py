@@ -78,7 +78,7 @@ class DeployLogMaskierungTest(unittest.TestCase):
         self.assertNotIn("urllib", self.script)
 
     def test_patch_maskiert_privaten_empfaenger(self):
-        patch = ROOT / "docs/betrieb/privater-mandant-workflow.diff"
+        patch = ROOT / "docs/betrieb/sicherung-mandant2-workflow.diff"
         subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
         workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
         match = re.search(
@@ -103,10 +103,14 @@ class DeployLogMaskierungTest(unittest.TestCase):
         self.assertIn("ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN", script)
 
     def test_patch_uebergibt_scan_mapping_und_prueft_schluesselbenutzer(self):
-        patch = ROOT / "docs/betrieb/privater-mandant-workflow.diff"
-        subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
+        for name in ("sicherung-mandant2-workflow.diff", "privater-mandant-workflow.diff"):
+            patch = ROOT / "docs/betrieb" / name
+            subprocess.run(["git", "apply", "--check", str(patch)], cwd=self.root, check=True)
+            subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
         workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
         self.assertIn("ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}", workflow)
+        self.assertEqual(workflow.count("ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN: ${{ vars."
+                                        "ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN }}"), 2)
         self.assertIn('scan_mandanten="${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}"', workflow)
         self.assertIn('if ($1 in benutzer) schluessel[$1] = 1', workflow)
 

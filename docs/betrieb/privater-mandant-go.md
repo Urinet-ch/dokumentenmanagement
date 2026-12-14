@@ -67,10 +67,12 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    aufgeführten Benutzer ein separates Eingangsverzeichnis anlegt. Die Workflow-Prüfung verlangt,
    dass jeder zugeordnete Benutzer auch in der Schlüsselliste vorkommt. Ohne beide Ergänzungen
    bleiben private Scans geschlossen. Danach Benutzer, Schlüsselzuordnung und Zielmandant vor
-   Verwendung prüfen.
+   Verwendung prüfen. Mehrere Benutzer je Mandant sind erlaubt; weicht ein Benutzername von
+   `scan-<mandant>` ab, warnt der Deploy ohne Werte. Einen Alias nur bewusst setzen und die
+   Zuordnung prüfen; eine Warnung verhindert den Deploy nicht.
 6. **Benachrichtigungen:** Vor dem Deploy die optionale Repo-Variable
    `ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN` setzen (oder leer lassen, dann bleibt es beim
-   Log). Der [Workflow-Patch](./privater-mandant-workflow.diff) muss vorher übernommen sein; der
+   Log). Der [Workflow-Patch](./sicherung-mandant2-workflow.diff) muss vorher übernommen sein; der
    Deploy prüft die Adresse und schreibt sie in die `.env`, Compose reicht sie an die API und die
    Prod-Konfiguration `archiv.benachrichtigung.empfaenger.fabian-aschwanden` ordnet sie dem Mandanten
    `fabian-aschwanden` zu. Die bestehende Variable
@@ -82,9 +84,17 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 ## Nach dem Go prüfen
 
 - [ ] Mit dem privaten Konto anmelden; die Steuerseite ist sichtbar.
-- [ ] Frühestens 2027 einen synthetischen Testbeleg mit Belegdatum 2026 erfassen und bestätigen:
-      Der tatsächliche Eingang liegt 2027 und das Geschäftsjahr ist 2026. Dies setzt Schritt 3
-      voraus; am 18.12.2026 kann dieser konkrete Jahreswechsel nicht als bestanden gelten.
+- [ ] Für den Go am 18.12.2026 gilt der automatisierte Jahreswechseltest als Ersatznachweis
+      (Entscheid Fabian vom 14.12.2026). Er prüft mit festgelegter Uhr beide gelisteten Mandanten
+      (`urinet` und `fabian-aschwanden`) sowie einen nicht gelisteten Mandanten, den Eingang am
+      31.12. um 23:59 und am 01.01. um 00:00 in `Europe/Zurich`, ein Belegdatum im Vorjahr, den
+      Schalttag und ein fehlendes Belegdatum. Damit wird die Jahreszuordnung der Codepfade geprüft,
+      nicht die wirksame Konfiguration eines deployten Dienstes, der tatsächliche Upload oder eine
+      reale Mandantenanlage.
+- [ ] Im Januar 2027 den echten Jahreswechseltest mit einem synthetischen Beleg ausführen:
+      Belegdatum 2026, tatsächlicher Eingang 2027, Geschäftsjahr 2026. Dieser Nachtrag ersetzt
+      nicht die separate Freigabe echter Belege; aus dem Go am 18.12.2026 folgt keine solche
+      Freigabe.
 - [ ] Mandantenisolation in beide Richtungen prüfen: Das Urinet-Konto sieht keine privaten
       Dokumente, das private Konto keine Urinet-Dokumente.
 - [ ] Den ersten erfolgreichen Sicherungslauf samt Vollexport und Inventar für
@@ -95,9 +105,10 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 **Restore-Abdeckung im Code:** `RestoreProbeKommando` verlangt im Sicherungsindex alle aktiven
 Mandanten des wiederhergestellten Registers und stellt jeden indizierten Mandanten samt Bucket
 wieder her; es prüft Sperren, Prüflauf und Wissenszähler je Mandant. Fehlt ein aktiver Mandant,
-bricht die Probe ab. Die lokale Übung `deploy/backup/restore-uebung-lokal.sh` verwendet dagegen
-fest nur `urinet` und `vhf-gsk`; sie belegt den privaten Mandanten nicht. Die tatsächlich
-eingesetzte Probe und ein erfolgreicher Lauf mit dem neuen Mandanten sind gesondert nachzuweisen.
+bricht die Probe ab. Die lokale Übung `deploy/backup/restore-uebung-lokal.sh` verwendet die
+fest verdrahtete Liste `urinet fabian-aschwanden vhf-gsk` und prüft diese Mandanten mit synthetischen
+Fixtures. Die tatsächlich eingesetzte Probe und ein erfolgreicher Lauf mit dem neuen Mandanten
+sind trotzdem gesondert nachzuweisen.
 
 ## Rückwege
 
@@ -118,10 +129,9 @@ eingesetzte Probe und ein erfolgreicher Lauf mit dem neuen Mandanten sind gesond
 
 - Sicherungsliste und Geschäftsjahr-Variable im freigegebenen Betrieb ergänzen und die
   Wirksamkeit nachweisen.
-- Den Workflow-Patch `privater-mandant-workflow.diff` übernehmen und die Repo-Variablen vor dem
+- Die Workflow-Patches `sicherung-mandant2-workflow.diff` und `privater-mandant-workflow.diff`
+  gemäss Patchübersicht übernehmen und die Repo-Variablen vor dem
   Deploy setzen. Anschliessend private Alarmzustellung und, falls private Scans vorgesehen sind,
   die Zuordnung samt Schlüsselliste im Betrieb prüfen.
-- Zeitpunkt und Freigabeweg für den Jahreswechseltest klären: Der verlangte tatsächliche Eingang
-  2027 liegt nach dem geplanten Go am 18.12.2026.
 - Erfolgreiche produktive Restore-Probe mit dem privaten Mandanten und gegebenenfalls Anpassung
   der lokalen Übung veranlassen.

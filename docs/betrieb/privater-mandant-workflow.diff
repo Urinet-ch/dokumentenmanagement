@@ -1,22 +1,6 @@
 diff --git a/.github/workflows/infomaniak-deploy.yml b/.github/workflows/infomaniak-deploy.yml
 --- a/.github/workflows/infomaniak-deploy.yml
 +++ b/.github/workflows/infomaniak-deploy.yml
-@@ -49,6 +49,7 @@ jobs:
-           KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
-           ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
-           ARCHIV_ALARM_EMPFAENGER_URINET: ${{ vars.ARCHIV_ALARM_EMPFAENGER_URINET }}
-+          ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN: ${{ vars.ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN }}
-           ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
-           ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
-           SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
-@@ -119,6 +120,7 @@ jobs:
-             "$KNOWN_HOSTS" \
-             "$ANDERE_APPS" \
-             "$ARCHIV_ALARM_EMPFAENGER_URINET" \
-+            "$ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN" \
-             "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" \
-             "$ARCHIV_SFTP_ALLOWED_CIDRS" \
-             "$SSH_KEY" \
 @@ -201,7 +203,8 @@ jobs:
            ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
            ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
@@ -53,12 +37,9 @@ diff --git a/.github/workflows/infomaniak-deploy.yml b/.github/workflows/infoman
            pruefe INFOMANIAK_SSH_KEY "$SSH_KEY"
            pruefe INFOMANIAK_KNOWN_HOSTS "$KNOWN_HOSTS"
            pruefe INFOMANIAK_ANDERE_APPS_HEALTH "$ANDERE_APPS"
-@@ -375,6 +399,8 @@ jobs:
-           # Empfänger der Benachrichtigungen je Mandant (kein Geheimnis, GitHub-Variable); optional, leer heisst nur Log
-           ARCHIV_ALARM_EMPFAENGER_URINET: ${{ vars.ARCHIV_ALARM_EMPFAENGER_URINET }}
-+          ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN: ${{ vars.ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN }}
-+          ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}
+@@ -378,4 +401,5 @@ jobs:
            ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV: ${{ vars.ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV }}
            ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: ${{ vars.ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM }}
++          ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}
            ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
            ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
