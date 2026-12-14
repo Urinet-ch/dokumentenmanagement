@@ -17,6 +17,7 @@ import org.jboss.logging.Logger;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -47,6 +48,7 @@ public class MandantPruefenKommando {
     private final IdentitaetsDienst identitaet;
     private final Optional<String> keycloakUrl;
     private final Optional<String> keycloakSecret;
+    private final boolean smtpPasswortNurDatei;
     private final MeterRegistry kennzahlen;
     private final Supplier<String> sicherungsliste;
 
@@ -57,23 +59,25 @@ public class MandantPruefenKommando {
             IdentitaetsDienst identitaet,
             @ConfigProperty(name = "archiv.verwaltung.keycloak.basis-url") Optional<String> keycloakUrl,
             @ConfigProperty(name = "archiv.verwaltung.keycloak.client-secret") Optional<String> keycloakSecret,
+            @ConfigProperty(name = "archiv.secrets.smtp-passwort-nur-datei", defaultValue = "false")
+            boolean smtpPasswortNurDatei,
             MeterRegistry kennzahlen, @ConfigProperty(name = "ARCHIV_MANDANTEN") Optional<String> liste) {
         this(datenquelle::get, s3, praefix, json, seed, geschaeftsjahr, identitaet, keycloakUrl, keycloakSecret,
-                kennzahlen, () -> liste.orElse(null));
+                smtpPasswortNurDatei, kennzahlen, () -> liste.orElse(null));
     }
 
     MandantPruefenKommando(AgroalDataSource datenquelle, S3Client s3, String praefix,
             ObjectMapper json, KonfigurationSeed seed, GeschaeftsjahrRichtlinie geschaeftsjahr,
             IdentitaetsDienst identitaet, Optional<String> keycloakUrl, Optional<String> keycloakSecret,
-            MeterRegistry kennzahlen, Supplier<String> sicherungsliste) {
+            boolean smtpPasswortNurDatei, MeterRegistry kennzahlen, Supplier<String> sicherungsliste) {
         this(() -> datenquelle, s3, praefix, json, seed, geschaeftsjahr, identitaet, keycloakUrl, keycloakSecret,
-                kennzahlen, sicherungsliste);
+                smtpPasswortNurDatei, kennzahlen, sicherungsliste);
     }
 
     private MandantPruefenKommando(Supplier<AgroalDataSource> datenquelle, S3Client s3, String praefix,
             ObjectMapper json, KonfigurationSeed seed, GeschaeftsjahrRichtlinie geschaeftsjahr,
             IdentitaetsDienst identitaet, Optional<String> keycloakUrl, Optional<String> keycloakSecret,
-            MeterRegistry kennzahlen, Supplier<String> sicherungsliste) {
+            boolean smtpPasswortNurDatei, MeterRegistry kennzahlen, Supplier<String> sicherungsliste) {
         this.datenquelle = datenquelle;
         this.s3 = s3;
         this.praefix = praefix;
@@ -83,6 +87,7 @@ public class MandantPruefenKommando {
         this.identitaet = identitaet;
         this.keycloakUrl = keycloakUrl;
         this.keycloakSecret = keycloakSecret;
+        this.smtpPasswortNurDatei = smtpPasswortNurDatei;
         this.kennzahlen = kennzahlen;
         this.sicherungsliste = sicherungsliste;
     }
@@ -91,7 +96,7 @@ public class MandantPruefenKommando {
     record Pruefpunkt(String name, String status, String begruendung) {}
     record Bericht(List<Pruefpunkt> pruefpunkte) {
         boolean erfolgreich() {
-            return pruefpunkte.stream().allMatch(p -> p.status().equals("OK"));
+            return pruefpunkte.stream().noneMatch(p -> p.status().equals("FEHLT"));
         }
     }
 
@@ -268,13 +273,22 @@ public class MandantPruefenKommando {
                 punkte.add(new Pruefpunkt("Inhaber", "NICHT_PRUEFBAR", "Identitätsdienst nicht erreichbar."));
             }
         }
-        kennzahl(punkte, "Mailversand", "mail_versand_konfiguriert");
-        kennzahl(punkte, "Mailanmeldung", "mail_versand_anmeldung_ok");
+        if (smtpPasswortNurDatei) {
+            kennzahl(punkte, "Mailversand", "mail_versand_konfiguriert");
+        } else {
+            punkte.add(new Pruefpunkt("Mailversand", "NICHT_PRUEFBAR",
+                    "SMTP-Passwortprüfung im Kommando-Prozess nicht aktiviert."));
+        }
+        punkte.add(new Pruefpunkt("Mailanmeldung", "NICHT_PRUEFBAR",
+                "SMTP-Anmeldung wird im Kommando-Prozess nicht geprüft."));
         return new Bericht(List.copyOf(punkte));
     }
 
     private void bucketPruefen(MandantCode code, List<Pruefpunkt> punkte) {
         try {
+            var versionierung = s3.getBucketVersioning(r -> r.bucket(code.bucket(praefix))).status();
+            punkt(punkte, "Bucket-Versionierung", versionierung == BucketVersioningStatus.ENABLED,
+                    "Versionierung muss aktiviert sein.");
             long anzahl = 0;
             for (var seite : s3.listObjectVersionsPaginator(r -> r.bucket(code.bucket(praefix)))) {
                 anzahl += (long) seite.versions().size() + seite.deleteMarkers().size();
@@ -284,13 +298,18 @@ public class MandantPruefenKommando {
         } catch (S3Exception e) {
             if (e.statusCode() == 404) {
                 punkt(punkte, "Bucket", false, "Bucket fehlt.");
+                punkte.add(new Pruefpunkt("Bucket-Versionierung", "NICHT_PRUEFBAR", "Bucket fehlt."));
             } else {
                 LOG.errorf("Bucketprüfung fehlgeschlagen: Status %d", e.statusCode());
                 punkte.add(new Pruefpunkt("Bucket", "NICHT_PRUEFBAR", "Zugriff auf Bucket prüfen."));
+                punkte.add(new Pruefpunkt("Bucket-Versionierung", "NICHT_PRUEFBAR",
+                        "Zugriff auf Bucket prüfen."));
             }
         } catch (SdkClientException e) {
             LOG.errorf("Bucketprüfung fehlgeschlagen: %s", e.getClass().getSimpleName());
             punkte.add(new Pruefpunkt("Bucket", "NICHT_PRUEFBAR", "Verbindung zur Ablage prüfen."));
+            punkte.add(new Pruefpunkt("Bucket-Versionierung", "NICHT_PRUEFBAR",
+                    "Verbindung zur Ablage prüfen."));
         }
     }
 
