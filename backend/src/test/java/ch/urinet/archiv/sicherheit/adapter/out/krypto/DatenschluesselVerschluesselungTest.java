@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,6 +68,53 @@ class DatenschluesselVerschluesselungTest {
         assertThatThrownBy(() -> new DatenschluesselVerschluesselung(config(Map.of()), true))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("archiv_data_key ungültig")
                 .hasMessageNotContaining(kurz);
+    }
+
+    @Test
+    void formatgrenzenFuerAktuellenUndVorherigenSchluessel() throws Exception {
+        String schluessel = Base64.getEncoder().encodeToString(new byte[32]);
+        for (String wert : List.of("02:" + schluessel, "00000000002:" + schluessel, "+2:" + schluessel,
+                "٢:" + schluessel, " \t02: \t" + schluessel + "\n", "2:" + schluessel.substring(0, 43),
+                "2147483647:" + schluessel)) {
+            Files.writeString(verzeichnis.resolve("archiv_data_key"), wert);
+            Files.deleteIfExists(verzeichnis.resolve("archiv_data_key_vorher"));
+            DatenschluesselVerschluesselung aktuell = new DatenschluesselVerschluesselung(config(Map.of()), true);
+            int version = ByteBuffer.wrap(aktuell.verschluesseln(new byte[0], "b"), 8, 4).getInt();
+            assertThat(version).isEqualTo(wert.startsWith("2147483647:") ? Integer.MAX_VALUE : 2);
+
+            Files.writeString(verzeichnis.resolve("archiv_data_key"), "1:" + schluessel);
+            Files.writeString(verzeichnis.resolve("archiv_data_key_vorher"), wert);
+            assertThat(new DatenschluesselVerschluesselung(config(Map.of()), true).verfuegbar()).isTrue();
+        }
+        for (String wert : List.of(":".concat(schluessel), "2::" + schluessel, "2 :" + schluessel,
+                "2:" + schluessel.substring(0, 10) + " " + schluessel.substring(10),
+                "0:" + schluessel, "-1:" + schluessel, "2147483648:" + schluessel)) {
+            Files.deleteIfExists(verzeichnis.resolve("archiv_data_key_vorher"));
+            Files.writeString(verzeichnis.resolve("archiv_data_key"), wert);
+            assertThatThrownBy(() -> new DatenschluesselVerschluesselung(config(Map.of()), true))
+                    .isInstanceOf(IllegalStateException.class).hasMessageNotContaining(wert);
+            Files.writeString(verzeichnis.resolve("archiv_data_key"), "1:" + schluessel);
+            Files.writeString(verzeichnis.resolve("archiv_data_key_vorher"), wert);
+            assertThatThrownBy(() -> new DatenschluesselVerschluesselung(config(Map.of()), true))
+                    .isInstanceOf(IllegalStateException.class).hasMessageNotContaining(wert);
+        }
+        Files.writeString(verzeichnis.resolve("archiv_data_key"), "02:" + schluessel);
+        Files.writeString(verzeichnis.resolve("archiv_data_key_vorher"), "2:" + schluessel);
+        assertThatThrownBy(() -> new DatenschluesselVerschluesselung(config(Map.of()), true))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Versionen");
+    }
+
+    @Test
+    void base64UnterscheidetGrossUndKleinschreibung() throws Exception {
+        String gross = Base64.getEncoder().encodeToString(new byte[32]);
+        String klein = "a" + gross.substring(1);
+        Files.writeString(verzeichnis.resolve("archiv_data_key"), "2:" + gross);
+        byte[] chiffrat = new DatenschluesselVerschluesselung(config(Map.of()), true)
+                .verschluesseln(new byte[]{1}, "b");
+        Files.writeString(verzeichnis.resolve("archiv_data_key"), "2:" + klein);
+        DatenschluesselVerschluesselung anderer = new DatenschluesselVerschluesselung(config(Map.of()), true);
+        assertThatThrownBy(() -> anderer.entschluesseln(chiffrat, "b"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

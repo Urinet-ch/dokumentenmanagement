@@ -8,6 +8,19 @@ Schlüssels; der vorherige Schlüssel dient ausschliesslich zum Lesen.
 [Workflow-Patch](datenschluessel-wechsel-workflow.diff) für die zweite Secret-Datei übernommen werden.
 Die Bereitstellung und der Wechsel erfolgen nicht durch diesen Auftrag.
 
+## Format
+
+Für den Deploy `Version:Base64` verwenden: Die Version besteht aus einer bis zehn ASCII-Ziffern und liegt zwischen
+1 und 2147483647; führende Nullen sind erlaubt. Ohne Präfix gilt Version 1. Der Schlüssel besteht aus Standard-Base64
+für genau 32 Bytes mit abschliessendem Padding. Gross- und Kleinschreibung sind bedeutsam und dürfen nicht verändert
+werden. Umgebender Leerraum und Leerraum unmittelbar nach dem Doppelpunkt werden entfernt; Leerraum innerhalb der
+Version oder des Base64-Werts, mehrere Doppelpunkte und eine leere Version sind ungültig.
+
+Die App akzeptiert darüber hinaus auch Versionen mit mehr als zehn Ziffern durch führende Nullen, ein führendes Pluszeichen,
+andere von Java erkannte Dezimalziffern sowie Base64 ohne abschliessendes Padding. Der Deploy lehnt diese Schreibweisen
+ab; sie sind deshalb nicht zu verwenden. Eine leere oder nur aus Leerraum bestehende Secret-Datei gilt in der App als
+fehlend; ein nicht leerer, nur aus Leerraum bestehender Deploy-Wert wird hingegen abgelehnt.
+
 ## Vorbereitung
 
 1. Eine vollständige Sicherung erstellen und ihre Wiederherstellbarkeit prüfen. Den bisherigen Schlüssel mit seiner
