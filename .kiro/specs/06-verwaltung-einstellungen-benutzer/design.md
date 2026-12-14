@@ -1088,13 +1088,14 @@ Ziels (beim Einladen die Liste).
   vom Wortlaut «sendet die Aktion danach erneut» ab, bleibt aber innerhalb von Req 8.5 und 7: Die erste Aktion wurde
   nicht ausgeführt, die zweite genau einmal.
 
-**Nachtrag KBEINLADUNGUX, 14.12.2026:** Die Einladung ist hiervon eng begrenzt ausgenommen, damit eine frische
-Anmeldung nicht die bereits ausgefüllte Form verwirft. Nur die fünf geprüften Formularwerte werden zusammen mit der
-Fortsetzung im Tab-`sessionStorage` gehalten, maximal zehn Minuten und 2048 UTF-8-Bytes. Sie sind an Akteur, Mandant und
-die einmalige Kennung des erfolgreichen OIDC-Rückrufs gebunden und werden beim Übernehmen gelöscht. Die PWA füllt die
-Form wieder aus, sendet aber nicht automatisch: Die Person prüft die Angaben und löst «Einladung senden» nochmals aus.
-Für andere Benutzeraktionen bleiben Namen, Adressen und Freitext vom Step-up-Speicher ausgeschlossen. Die Step-up-Prüfung
-und ihre Gültigkeit bleiben unverändert.
+**Nachtrag KBEINLADUNGUX, 14.12.2026 (Entscheid Fabian):** Die Einladung ist hiervon eng begrenzt ausgenommen, damit
+eine frische Anmeldung nicht die bereits ausgefüllte Form verwirft. Nur die fünf geprüften Formularwerte werden zusammen
+mit der Fortsetzung im Tab-`sessionStorage` gehalten, maximal zehn Minuten und 2048 UTF-8-Bytes. Sie sind an Akteur,
+Mandant und die einmalige Kennung des erfolgreichen OIDC-Rückrufs gebunden. Sie werden beim Übernehmen, bei Abmeldung,
+Sitzungsablauf oder ungültigem bzw. abgebrochenem OIDC-Rückruf gelöscht. Die PWA füllt die Form wieder aus, sendet aber
+nicht automatisch: Die Person prüft die Angaben und löst «Einladung senden» nochmals aus. Für andere Benutzeraktionen
+bleiben Namen, Adressen und Freitext vom Step-up-Speicher ausgeschlossen. Die Step-up-Prüfung und ihre Gültigkeit
+bleiben unverändert.
 
 **`BESTAETIGUNG_NOETIG` (409).** Die Benutzer-API (OpenAPI) kennt keinen Bestätigungsparameter und das Backend löst den
 Code für Benutzeraktionen nicht aus; es gibt also nichts, was die Oberfläche bestätigen und erneut senden könnte. Sie

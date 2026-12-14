@@ -1,6 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Injector, inject } from '@angular/core';
-import { AnmeldungService, FENSTER } from '../../gemeinsam/anmeldung/anmeldung.service';
+import {
+  AnmeldungService,
+  BENUTZER_FORTSETZUNG_SCHLUESSEL,
+  FENSTER,
+} from '../../gemeinsam/anmeldung/anmeldung.service';
 import { zufall } from '../../gemeinsam/anmeldung/pkce';
 import { benutzernameGueltig, emailGueltig, nameGueltig } from './benutzer-formregeln';
 
@@ -37,7 +41,6 @@ export interface BenutzerEinladung {
 
 export type FortsetzungEingabe = Pick<BenutzerFortsetzung, 'aktion' | 'ziel' | 'etag' | 'grund' | 'rolle'>;
 
-const SCHLUESSEL = 'archiv.benutzer.fortsetzung';
 const MAX_ALTER_MS = 10 * 60 * 1000;
 const MAX_BYTES = 2048;
 const AKTIONEN: readonly string[] = ['sperren', 'entsperren', 'deaktivieren', 'reaktivieren', 'zugangZuruecksetzen',
@@ -115,7 +118,7 @@ export class BenutzerFortsetzen {
     const serialisiert = JSON.stringify(fortsetzung);
     if (!gueltig(fortsetzung) || new TextEncoder().encode(serialisiert).length > MAX_BYTES) return false;
     try {
-      this.speicher.setItem(SCHLUESSEL, serialisiert);
+      this.speicher.setItem(BENUTZER_FORTSETZUNG_SCHLUESSEL, serialisiert);
     } catch (fehler: unknown) {
       if (!(fehler instanceof DOMException)) throw fehler;
       return false;
@@ -139,7 +142,7 @@ export class BenutzerFortsetzen {
       this.verwerfen();
       return null;
     }
-    const gespeichert = this.speicher.getItem(SCHLUESSEL);
+    const gespeichert = this.speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL);
     this.verwerfen();
     if (gespeichert === null || new TextEncoder().encode(gespeichert).length > MAX_BYTES) return 'ungueltig';
     let gelesen: unknown;
@@ -159,7 +162,7 @@ export class BenutzerFortsetzen {
 
   verwerfen(): void {
     try {
-      this.speicher.removeItem(SCHLUESSEL);
+      this.speicher.removeItem(BENUTZER_FORTSETZUNG_SCHLUESSEL);
     } catch (fehler: unknown) {
       if (!(fehler instanceof DOMException)) throw fehler;
     }

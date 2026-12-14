@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { BenutzerverwaltungService } from '../../gemeinsam/api';
+import { AnmeldungService, FENSTER } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { BenutzerFortsetzen, BenutzerFortsetzung } from './benutzer-fortsetzung';
 import { BenutzerEinladen } from './benutzer-einladen';
@@ -173,6 +174,64 @@ describe('Benutzer einladen', () => {
     expect(element.querySelector<HTMLSelectElement>('#einladung-rolle')!.value).toBe('mitarbeiter');
     expect(element.textContent).toContain(TEXTE.benutzerFortsetzung.einladungFortgesetzt);
     expect(api.apiV1BenutzerPost).not.toHaveBeenCalled();
+  });
+
+  it('führt den Step-up-Rundlauf mit echtem Fortsetzungsdienst aus und sendet nach Rückkehr nicht automatisch', async () => {
+    const daten = new Map<string, string>();
+    let rueckrufKennung: string | null = null;
+    const fenster = {
+      sessionStorage: {
+        getItem: (key: string) => daten.get(key) ?? null,
+        setItem: (key: string, value: string) => void daten.set(key, value),
+        removeItem: (key: string) => void daten.delete(key),
+      },
+      location: { origin: 'https://archiv.test', assign: vi.fn() },
+    };
+    const anmeldung = {
+      benutzer: () => ({ id: 'akteur-1', mandant: 'urinet' }),
+      anmelden: vi.fn((_ziel: string, _neu: boolean, id: string) => {
+        rueckrufKennung = id;
+        return Promise.resolve();
+      }),
+      fortsetzungEntnehmen: vi.fn(() => rueckrufKennung),
+    };
+    TestBed.overrideProvider(FENSTER, { useValue: fenster });
+    TestBed.overrideProvider(AnmeldungService, { useValue: anmeldung });
+    TestBed.overrideProvider(BenutzerFortsetzen, {
+      useFactory: () => new BenutzerFortsetzen(),
+    });
+    api.apiV1BenutzerPost.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 401, error: { fehlercode: 'STEP_UP_NOETIG' } })),
+    );
+
+    const fortsetzungDienst = TestBed.inject(BenutzerFortsetzen);
+    const { fixture, element } = starten();
+    ausfuellen(element);
+    element.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    expect(daten.has('archiv.benutzer.fortsetzung')).toBe(true);
+    expect(anmeldung.anmelden).toHaveBeenCalledOnce();
+    const fortsetzung = fortsetzungDienst.uebernehmen();
+    expect(fortsetzung).toMatchObject({
+      aktion: 'einladen',
+      einladung: {
+        benutzername: 'alex',
+        email: 'alex@example.invalid',
+        vorname: 'Alex',
+        nachname: 'Beispiel',
+        rolle: 'mitarbeiter',
+      },
+    });
+    expect(daten.has('archiv.benutzer.fortsetzung')).toBe(false);
+
+    fixture.componentRef.setInput('fortsetzung', fortsetzung);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLInputElement>('#einladung-email')!.value).toBe('alex@example.invalid');
+    expect(element.querySelector<HTMLSelectElement>('#einladung-rolle')!.value).toBe('mitarbeiter');
+    expect(api.apiV1BenutzerPost).toHaveBeenCalledOnce();
+    fixture.destroy();
   });
 
   it('zeigt bei 502 und unklarem Einladungsergebnis den Prüfhinweis statt eines stillen Rücksprungs', () => {

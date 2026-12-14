@@ -99,6 +99,38 @@ describe('Fortsetzung nach Step-up (Spec 06, Req 8.5)', () => {
     expect(anmelden).not.toHaveBeenCalled();
   });
 
+  it('verwirft Einladungsfelder bei abgelaufener Fortsetzung sowie fremdem Akteur oder Mandant', () => {
+    const fortsetzen = TestBed.inject(BenutzerFortsetzen);
+    const einladung = {
+      benutzername: 'alex',
+      email: 'alex@example.invalid',
+      vorname: 'Alex',
+      nachname: 'Beispiel',
+      rolle: 'inhaber',
+    };
+    const neueKennung = () => {
+      daten.clear();
+      expect(fortsetzen.starten({ aktion: 'einladen', ziel: '' }, undefined, einladung)).toBe(true);
+      return JSON.parse([...daten.values()][0]).id as string;
+    };
+
+    entnehmen.mockReturnValue(neueKennung());
+    benutzer = { id: 'anderer', mandant: 'urinet' };
+    expect(fortsetzen.uebernehmen()).toBe('ungueltig');
+    expect(daten.size).toBe(0);
+
+    benutzer = { id: 'akteur-1', mandant: 'urinet' };
+    entnehmen.mockReturnValue(neueKennung());
+    benutzer = { id: 'akteur-1', mandant: 'andere-firma' };
+    expect(fortsetzen.uebernehmen()).toBe('ungueltig');
+    expect(daten.size).toBe(0);
+
+    benutzer = { id: 'akteur-1', mandant: 'urinet' };
+    entnehmen.mockReturnValue(neueKennung());
+    expect(fortsetzen.uebernehmen(Date.now() + 10 * 60 * 1000 + 1)).toBe('ungueltig');
+    expect(daten.size).toBe(0);
+  });
+
   it('verwirft alte Fortsetzungen mit der inzwischen entfernten Passkey-Option', () => {
     const fortsetzen = TestBed.inject(BenutzerFortsetzen);
     expect(fortsetzen.starten({ aktion: 'zugangZuruecksetzen', ziel: 'ziel-1' })).toBe(true);

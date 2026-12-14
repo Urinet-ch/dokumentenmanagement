@@ -13,10 +13,21 @@ denselben Akteur und Mandanten und innerhalb ihrer bestehenden Gültigkeitsfrist
 
 Vor dieser Änderung speicherte der Step-up-Ablauf bei «Einladen» keine Formulardaten und wiederholte den API-Aufruf
 nicht. Die Benutzerliste wurde korrekt geöffnet, aber das Formular war leer und zeigte nur den Hinweis zum erneuten
-Eingeben. Das war kein Rücksprung in eine Login-Schleife. Neu bleiben die geprüften Einladungsfelder einmalig im
-Tab-Speicher erhalten: Nach dem geprüften Rückruf ist das Formular ausgefüllt, wird aber nicht automatisch gesendet.
-Die Person prüft die Angaben und klickt nochmals auf «Einladung senden». Step-up bleibt erforderlich und seine
+Eingeben. Das war kein Rücksprung in eine Login-Schleife.
+
+## Datenschutzentscheid
+
+Fabian hat am 14.12.2026 entschieden, die kurzzeitige Speicherung für die Einladung zu erlauben. Im Tab-`sessionStorage`
+werden Benutzername, E-Mail, Vorname, Nachname und Rolle höchstens zehn Minuten gespeichert; der gesamte serialisierte
+Fortsetzungszustand ist auf 2048 UTF-8-Bytes begrenzt. Die Fortsetzung ist an dieselbe OIDC-Rückrufkennung, denselben
+Akteur und Mandanten gebunden. Nach dem geprüften Rückruf ist das Formular ausgefüllt, wird aber nicht automatisch
+gesendet. Die Person prüft die Angaben und klickt nochmals auf «Einladung senden». Step-up bleibt erforderlich und seine
 Gültigkeit ändert sich nicht.
+
+Der Einladungszustand wird beim einmaligen Übernehmen gelöscht, ebenso bei Abmeldung, Sitzungsablauf (einschliesslich
+fehlgeschlagener Token-Erneuerung) und bei abgebrochenem oder ungültigem OIDC-Rückruf. Beim Schliessen des Tabs endet
+der `sessionStorage` ebenfalls. Ist die Fortsetzung abgelaufen oder nicht mehr an Akteur und Mandant gebunden, werden
+die Daten verworfen und müssen neu eingegeben werden.
 
 Ein Fehler bei der Erneuerung des Anmeldetokens ist davon getrennt: `AnmeldungService` verwirft nach gescheiterter
 Erneuerung die Sitzung; eine spätere API-Antwort mit 401 kann zur Anmeldung führen. Ein 502 allein führt nicht zur
