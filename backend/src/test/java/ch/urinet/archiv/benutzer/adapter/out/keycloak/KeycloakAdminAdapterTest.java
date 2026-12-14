@@ -483,6 +483,29 @@ class KeycloakAdminAdapterTest {
     }
 
     @Test
+    void zielzustandUnterscheidetFehlendenEigenenUndFremdenBenutzer() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(USERS + "/eigen"))
+                .willReturn(okJson("{\"attributes\":{\"mandant\":[\"urinet\"]}}")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/fremd"))
+                .willReturn(okJson("{\"attributes\":{\"mandant\":[\"vhf-gsk\"]}}")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/unklar")).willReturn(okJson("{\"attributes\":{}}")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/fehlt")).willReturn(aResponse().withStatus(404)));
+
+        var adapter = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1));
+
+        assertThat(adapter.zielzustandLesen("urinet", "eigen")).isEqualTo(IdentitaetsDienst.Zielzustand.VORHANDEN);
+        assertThat(adapter.zielzustandLesen("urinet", "fremd"))
+                .isEqualTo(IdentitaetsDienst.Zielzustand.ANDERER_MANDANT);
+        assertThat(adapter.zielzustandLesen("urinet", "unklar"))
+                .isEqualTo(IdentitaetsDienst.Zielzustand.NICHT_EINDEUTIG);
+        assertThat(adapter.zielzustandLesen("urinet", "fehlt"))
+                .isEqualTo(IdentitaetsDienst.Zielzustand.NICHT_VORHANDEN);
+        server.verify(0, putRequestedFor(urlPathMatching(USERS + "/.*")));
+        server.verify(0, deleteRequestedFor(urlPathMatching(USERS + "/.*")));
+    }
+
+    @Test
     void benutzerSuchePrueftGrenzenUndFiltertVorDerPaginierung() throws Exception {
         tokenAntwort();
         server.stubFor(get(urlPathEqualTo(USERS)).willReturn(okJson("[]")));

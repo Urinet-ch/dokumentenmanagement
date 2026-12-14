@@ -93,6 +93,7 @@ auf Server oder Secrets aus der Sitzung.
   - Nachweis 24.11.2026: Die seit 19.7/19.8 und 20.2 ergänzten Endpunkte, Grund-Eingaben, Verzeichniszeilen und
     Einstellungsgrenzen sind umgesetzt. `benutzer-verwalten.feature` belegt `@req-4.7`, `6.1`–`6.4` und `6.6`;
     die ergänzenden Transaktions-, Grenz-, Übernahme- und Append-only-Tests stehen im Umsetzungsvermerk in `design.md`.
+  - ERGEBNIS: Vorgangsklärung in PR #1360.
   - _Anforderungen: 4.7, 6.1, 6.2, 6.3, 6.4, 6.6, 6.8_
   - _Abhängig von: 19.5, Spec 01: 5.1_
 

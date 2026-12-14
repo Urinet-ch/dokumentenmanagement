@@ -45,6 +45,13 @@ public class VerwaltungsvorgangKlaerung {
         }
     }
 
+    public static final class ManuellePruefungErforderlich extends RuntimeException {
+        public ManuellePruefungErforderlich() {
+            super("Vorgang ist nicht eindeutig prüfbar. Prüfen Sie ihn manuell; die Sperre bleibt bestehen.",
+                    null, false, false);
+        }
+    }
+
     public interface Speicher {
         List<Vorgang> offeneLesen(MandantCode mandant);
 
@@ -52,9 +59,9 @@ public class VerwaltungsvorgangKlaerung {
 
         Optional<Entscheid> entscheidLesen(MandantCode mandant, UUID vorgangId);
 
-        /** Schreibt den Entscheid und entfernt die Sperre atomar; false bedeutet idempotent bereits erledigt. */
-        boolean klaeren(MandantCode mandant, Vorgang vorgang, Entscheid entscheid,
-                        ProtokollDetails.Verwaltungsgrund grund);
+        /** Schreibt den Entscheid und entfernt die Sperre atomar. */
+        void klaeren(MandantCode mandant, Vorgang vorgang, Entscheid entscheid,
+                     ProtokollDetails.Verwaltungsgrund grund);
     }
 
     private final Speicher speicher;
@@ -86,25 +93,41 @@ public class VerwaltungsvorgangKlaerung {
 
         Vorgang vorgang = speicher.lesen(mandant, vorgangId)
                 .orElseThrow(() -> new FachFehler(Fehlercode.STATUS_KONFLIKT));
-        if (!"UNKLAR".equals(vorgang.phase()) || vorgang.ziel().isEmpty()) {
+        if (!"UNKLAR".equals(vorgang.phase())) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
+        ProtokollDetails.Verwaltungsvorgang art = vorgang.art()
+                .orElseThrow(ManuellePruefungErforderlich::new);
+        if (art != ProtokollDetails.Verwaltungsvorgang.ANLEGEN
+                && art != ProtokollDetails.Verwaltungsvorgang.LOESCHEN) {
+            throw new ManuellePruefungErforderlich();
+        }
+        String ziel = vorgang.ziel().map(UUID::toString).orElseThrow(ManuellePruefungErforderlich::new);
 
-        boolean zielVorhanden;
-        try {
-            identitaet.benutzerLesen(mandant.wert(), vorgang.ziel().orElseThrow().toString());
-            zielVorhanden = true;
-        } catch (FachFehler fehler) {
-            if (fehler.code() != Fehlercode.NICHT_GEFUNDEN) {
-                throw fehler;
+        IdentitaetsDienst.Zielzustand zielzustand = identitaet.zielzustandLesen(mandant.wert(), ziel);
+        if (zielzustand == IdentitaetsDienst.Zielzustand.ANDERER_MANDANT
+                || zielzustand == IdentitaetsDienst.Zielzustand.NICHT_EINDEUTIG) {
+            throw new ManuellePruefungErforderlich();
+        }
+        boolean zielVorhanden = switch (zielzustand) {
+            case VORHANDEN -> true;
+            case NICHT_VORHANDEN -> false;
+            default -> throw new ManuellePruefungErforderlich();
+        };
+        boolean zielErwartet = switch (art) {
+            case ANLEGEN -> entscheid == Entscheid.ABGESCHLOSSEN;
+            case LOESCHEN -> entscheid == Entscheid.VERWORFEN;
+            default -> throw new ManuellePruefungErforderlich();
+        };
+        if (zielVorhanden != zielErwartet) {
+            if (art == ProtokollDetails.Verwaltungsvorgang.ANLEGEN
+                    && entscheid == Entscheid.VERWORFEN && zielVorhanden) {
+                throw new ZielNochVorhanden();
             }
-            zielVorhanden = false;
-        }
-        if (zielVorhanden && entscheid == Entscheid.VERWORFEN) {
-            throw new ZielNochVorhanden();
+            throw new ManuellePruefungErforderlich();
         }
 
-        boolean bereits = !speicher.klaeren(mandant, vorgang, entscheid, grund);
-        return new Ergebnis(bereits, entscheid);
+        speicher.klaeren(mandant, vorgang, entscheid, grund);
+        return new Ergebnis(false, entscheid);
     }
 }

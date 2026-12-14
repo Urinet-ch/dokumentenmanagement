@@ -214,11 +214,10 @@ public class BenutzerAdminKommandoSchritte {
             }
 
             @Override
-            public boolean klaeren(MandantCode mandant, VerwaltungsvorgangKlaerung.Vorgang zuKlaeren,
-                                   VerwaltungsvorgangKlaerung.Entscheid entscheid,
-                                   ProtokollDetails.Verwaltungsgrund grund) {
+            public void klaeren(MandantCode mandant, VerwaltungsvorgangKlaerung.Vorgang zuKlaeren,
+                                VerwaltungsvorgangKlaerung.Entscheid entscheid,
+                                ProtokollDetails.Verwaltungsgrund grund) {
                 offen = false;
-                return true;
             }
         };
     }

@@ -2,6 +2,7 @@ package ch.urinet.archiv.benutzer.adapter.in.kommando;
 
 import ch.urinet.archiv.benutzer.application.VerwaltungsvorgangKlaerung;
 import ch.urinet.archiv.benutzer.application.VerwaltungsvorgangKlaerung.Entscheid;
+import ch.urinet.archiv.benutzer.application.VerwaltungsvorgangKlaerung.ManuellePruefungErforderlich;
 import ch.urinet.archiv.benutzer.application.VerwaltungsvorgangKlaerung.Vorgang;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -119,6 +120,9 @@ public class VerwaltungVorgangKommando {
             return 0;
         } catch (VerwaltungsvorgangKlaerung.ZielNochVorhanden e) {
             fehler.println(ZIEL_EXISTIERT);
+            return 1;
+        } catch (ManuellePruefungErforderlich e) {
+            fehler.println(e.getMessage());
             return 1;
         } catch (FachFehler e) {
             fehler.println(e.code().name());
