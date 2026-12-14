@@ -1,11 +1,11 @@
 # Rauchtest für den Go-live
 
 Der lesende Rauchtest prüft nach dem Deploy die öffentliche Archivadresse mit einer festen Anzahl einzelner
-`GET`-Anfragen. Er liest weder Antwortinhalte aus noch gibt er sie aus; geprüft werden Statuscodes, TLS-Metadaten
-und Antwortköpfe. Er sendet keine Zugangsdaten, startet keinen Schreibvorgang und löst weder absichtlich eine
+`GET`-Anfragen. Er liest Antwortinhalte begrenzt ein, insbesondere für die Health- und Stacktrace-Prüfung, gibt sie
+aber nicht aus; geprüft werden ausserdem Statuscodes, TLS-Metadaten und Antwortköpfe. Er sendet keine Zugangsdaten, startet keinen Schreibvorgang und löst weder absichtlich eine
 HTTP-429-Antwort noch eine Lastprobe aus.
 
-Auf einem freigegebenen Rechner mit Python 3 ausführen. `<adresse>` durch die freigegebene öffentliche
+Auf einem freigegebenen Rechner mit Python 3 aus der Wurzel des Checkouts ausführen. `<adresse>` durch die freigegebene öffentliche
 HTTPS-Ursprungsadresse ersetzen:
 
 ```sh
@@ -14,7 +14,7 @@ python3 tools/rauchtest_go.py 'https://<adresse>'
 
 Jede Teilprüfung erscheint als `OK` oder `FEHLER`. Ein Fehler oder Exit-Code `1` bedeutet: Go/No-go nicht aus
 diesem Lauf ableiten; Ursache über den freigegebenen Betriebsweg prüfen und erst nach Klärung erneut ausführen.
-Exit-Code `0` bestätigt nur, dass die hier aufgeführten öffentlichen Leseprüfungen zum Prüfzeitpunkt bestanden
+Ein ungültiger Kommandoaufruf liefert Exit-Code `2`. Exit-Code `0` bestätigt nur, dass die hier aufgeführten öffentlichen Leseprüfungen zum Prüfzeitpunkt bestanden
 haben. Er ersetzt weder die Gates und Betriebsnachweise des [Wechseldrehbuchs](./wechsel-stufe-b.md) noch die
 Security-Abnahme oder Fabians Go/No-go-Entscheid. Der Lauf ist ausdrücklich ohne echte Belege.
 
