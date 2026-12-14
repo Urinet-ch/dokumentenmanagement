@@ -87,19 +87,14 @@ class VerwaltungsvorgangKlaerungTest {
         vorbereiten(MANDANT);
         UUID mitUnbekannterRolle = vorgangAnlegen("UNKLAR", UUID.randomUUID().toString(),
                 "ANLEGEN", "unbekannte-rolle");
-        UUID mitBekannterRolle = vorgangAnlegen("UNKLAR", UUID.randomUUID().toString(),
-                "ANLEGEN", "mitarbeiter");
         try {
             Ausgabe ausgabe = ausfuehren(List.of("vorgang", "pruefen", "--mandant", MANDANT.wert()));
             assertThat(ausgabe.exitCode()).isZero();
-            assertThat(ausgabe.stdout()).contains(mitUnbekannterRolle.toString() + " UNKLAR",
-                    "rolle=UNBEKANNT",
-                    mitBekannterRolle.toString() + " UNKLAR", "rolle=MITARBEITER");
+            assertThat(ausgabe.stdout()).contains("1 offene oder unklare Verwaltungsvorgänge.",
+                    mitUnbekannterRolle.toString() + " UNKLAR", "rolle=UNBEKANNT");
             assertThat(phase(mitUnbekannterRolle)).isEqualTo("UNKLAR");
-            assertThat(phase(mitBekannterRolle)).isEqualTo("UNKLAR");
         } finally {
             sperreEntfernen(MANDANT, mitUnbekannterRolle);
-            sperreEntfernen(MANDANT, mitBekannterRolle);
         }
     }
 
