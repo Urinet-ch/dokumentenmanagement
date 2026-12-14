@@ -131,7 +131,8 @@ Anmeldung getrennt prüfen. **Nie:** Zertifikatsprüfung umgehen oder Zugangsdat
 Inhaber und Infra informieren. Bei unklarem Schreibschutz keinen Deploy oder Probelauf starten.
 
 **Wiederanlauf:** Inhaber entscheidet anhand des tatsächlichen Stands über Korrektur oder Wiederherstellung;
-[Deploy und Rollback](./deploy-rollback.md) beachten. Ein Image-Rollback stellt weder Compose noch Daten oder
-Schema zurück. Nach Eingang echter Belege nicht auf Stufe A mit verkürzten Sperren zurückschalten. **Nie:**
+[Deploy und Rollback](./deploy-rollback.md) und die Übersicht der [Rückwege beim Wechsel](./rueckweg-wechsel.md)
+beachten. Ein Image-Rollback stellt weder Compose noch Daten oder Schema zurück. Nach Eingang echter Belege nicht
+auf Stufe A mit verkürzten Sperren zurückschalten. **Nie:**
 Bereits gelöschte Testdaten als wiederhergestellt annehmen oder produktive Dateien und Versionen verwerfen.
 **Dokumentation:** Anzahl abgebrochener und bestandener Prüfschritte.
