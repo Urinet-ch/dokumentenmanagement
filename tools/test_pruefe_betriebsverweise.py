@@ -18,6 +18,11 @@ from tools.pruefe_betriebsverweise import (
 )
 
 
+def load_tests(loader, tests, pattern):
+    tests.addTests(loader.loadTestsFromName("tools.test_pruefe_betriebsdoku"))
+    return tests
+
+
 class BetriebsverweiseTest(unittest.TestCase):
     def test_dokumente_werden_aus_den_vorgegebenen_ordnern_ermittelt(self):
         for ordner in DOKUMENTENORDNER:
