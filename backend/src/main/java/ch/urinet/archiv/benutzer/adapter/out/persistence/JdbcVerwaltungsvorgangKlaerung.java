@@ -228,10 +228,17 @@ public class JdbcVerwaltungsvorgangKlaerung implements VerwaltungsvorgangKlaerun
         String art = zeile.getString("art");
         String ziel = zeile.getString("ziel");
         String rolle = zeile.getString("rolle");
+        Optional<Rolle> rolleNeu;
+        try {
+            rolleNeu = rolle == null ? Optional.empty()
+                    : Optional.of(Rolle.valueOf(rolle.toUpperCase(java.util.Locale.ROOT)));
+        } catch (IllegalArgumentException e) {
+            rolleNeu = Optional.empty();
+        }
         return new Vorgang(zeile.getObject("vorgang_id", UUID.class), zeile.getString("phase"),
                 verwaltungsvorgang(art),
                 ziel == null ? Optional.empty() : Optional.of(UUID.fromString(ziel)),
-                rolle == null ? Optional.empty() : Optional.of(Rolle.valueOf(rolle.toUpperCase(java.util.Locale.ROOT))),
+                rolleNeu,
                 zeile.getBoolean("vier_augen_antrag"),
                 Optional.ofNullable(zeile.getTimestamp("seit")).map(Timestamp::toInstant)
                         .orElseThrow(() -> new IllegalStateException("Vorgangszeit fehlt")));

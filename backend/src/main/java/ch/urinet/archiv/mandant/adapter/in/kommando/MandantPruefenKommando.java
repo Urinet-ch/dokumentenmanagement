@@ -94,7 +94,16 @@ public class MandantPruefenKommando {
 
     record Aufruf(MandantCode code, boolean json) {}
     record Pruefpunkt(String name, String status, String begruendung) {}
-    record Bericht(List<Pruefpunkt> pruefpunkte) {
+    record Bericht(List<Pruefpunkt> pruefpunkte, int nichtPruefbar) {
+        Bericht(List<Pruefpunkt> pruefpunkte) {
+            this(pruefpunkte, (int) pruefpunkte.stream()
+                    .filter(p -> p.status().equals("NICHT_PRUEFBAR")).count());
+        }
+
+        Bericht {
+            pruefpunkte = List.copyOf(pruefpunkte);
+        }
+
         boolean erfolgreich() {
             return pruefpunkte.stream().noneMatch(p -> p.status().equals("FEHLT"));
         }
@@ -125,6 +134,9 @@ public class MandantPruefenKommando {
             } else {
                 bericht.pruefpunkte().forEach(p -> aus.printf("%s: %s – %s%n",
                         p.status(), p.name(), p.begruendung()));
+                if (bericht.erfolgreich() && bericht.nichtPruefbar() > 0) {
+                    aus.printf("%d Punkte nicht prüfbar%n", bericht.nichtPruefbar());
+                }
             }
             return bericht.erfolgreich() ? 0 : 1;
         } catch (IOException | SQLException | RuntimeException e) {
@@ -317,6 +329,9 @@ public class MandantPruefenKommando {
         var gauge = kennzahlen.find(kennzahl).gauge();
         if (gauge == null) {
             punkte.add(new Pruefpunkt(name, "NICHT_PRUEFBAR", "Kennzahl des laufenden Dienstes prüfen."));
+        } else if (gauge.value() == 0) {
+            punkte.add(new Pruefpunkt(name, "NICHT_PRUEFBAR",
+                    "Mailversand im Kommando-Prozess nicht konfiguriert."));
         } else {
             punkt(punkte, name, gauge.value() == 1, "Kennzahl des laufenden Dienstes prüfen.");
         }

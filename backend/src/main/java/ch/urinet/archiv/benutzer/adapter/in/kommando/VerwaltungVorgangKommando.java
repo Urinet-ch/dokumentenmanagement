@@ -106,9 +106,10 @@ public class VerwaltungVorgangKommando {
                 aus.printf("Mandant %s: %d offene oder unklare Verwaltungsvorgänge.%n",
                         aufruf.mandant().wert(), offene.size());
                 Instant jetzt = Instant.now();
-                offene.forEach(vorgang -> aus.printf("%s %s art=%s ziel=%s alter=%s%n",
+                offene.forEach(vorgang -> aus.printf("%s %s art=%s ziel=%s rolle=%s alter=%s%n",
                         vorgang.id(), vorgang.phase(), vorgang.art().map(Enum::name).orElse("UNBEKANNT"),
                         vorgang.ziel().map(UUID::toString).orElse("UNBEKANNT"),
+                        vorgang.rolle().map(Enum::name).orElse("UNBEKANNT"),
                         alter(vorgang.alter(jetzt))));
                 return 0;
             }

@@ -14,7 +14,9 @@ und ausschliesslich Zähler statt Dokument- oder Benutzerdaten. `NICHT_PRUEFBAR`
 ein Informationsstatus: Er wird im Bericht ausgewiesen, verhindert aber keinen Exit 0. Exit 0
 bedeutet, dass kein prüfbarer Punkt `FEHLT`; Exit 1 bedeutet mindestens einen fehlenden Punkt,
 Exit 2 einen ungültigen Aufruf und Exit 3 einen technischen Fehler. Exit 0 ersetzt keinen
-separaten Nachweis für nicht prüfbare Punkte. Das Kommando ändert keine Mandantendaten, führt
+separaten Nachweis für nicht prüfbare Punkte. Bei Exit 0 nennt die Textausgabe abschliessend
+die Anzahl nicht prüfbarer Punkte; die JSON-Ausgabe enthält dieselbe Anzahl im Feld
+`nichtPruefbar`. Das Kommando ändert keine Mandantendaten, führt
 keine Migration aus und verwendet weder den Eigentümerzugang noch die Auftragsverarbeitung.
 
 Geprüft werden Register und Zuordnung, Schema und Dokumentenzahl, Bucket-Versionierung, Bucket
@@ -38,7 +40,9 @@ der API-Umgebung wird vom separaten Kommando-Prozess nicht übernommen.
 
 Die Mailkennzahlen sind pro Prozess gespeichert. Das Kommando kann nur die Kennzahlen seines
 eigenen Prozesses sehen, nicht die des laufenden API-Dienstes. Mailversand ist `NICHT_PRUEFBAR`,
-wenn die SMTP-Passwortprüfung im Kommando-Prozess nicht aktiviert ist; Mailanmeldung ist immer
-`NICHT_PRUEFBAR`, weil das Kommando keine SMTP-Anmeldung auslöst. Für den Go die Mailkennzahlen
+wenn die SMTP-Passwortprüfung im Kommando-Prozess nicht aktiviert ist oder dort kein Secret
+konfiguriert ist; ein fehlendes Secret im Kommando-Prozess ist kein Nachweis für einen Fehler des
+laufenden Dienstes. Mailanmeldung ist immer `NICHT_PRUEFBAR`, weil das Kommando keine SMTP-Anmeldung
+auslöst. Für den Go die Mailkennzahlen
 des laufenden Dienstes und die Zustellung über den freigegebenen Betriebsweg gesondert nachweisen.
 `NICHT_PRUEFBAR` ersetzt keinen Sicherungs-, Restore- oder Anmeldetest.

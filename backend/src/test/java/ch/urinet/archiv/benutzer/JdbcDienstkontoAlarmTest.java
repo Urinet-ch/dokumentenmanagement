@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.lang.reflect.Field;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -73,9 +72,7 @@ class JdbcDienstkontoAlarmTest {
 
     @Test
     void nurLesendesKommandoProtokolliertDienstkontoKategorieOhneWeitereDetails() throws Exception {
-        JdbcDienstkontoAlarm kommando = new JdbcDienstkontoAlarm(null, null, null);
-        setzen(kommando, "nurLesen", true);
-        setzen(kommando, "rolle", "kommando");
+        JdbcDienstkontoAlarm kommando = new JdbcDienstkontoAlarm(null, null, null, true, "kommando");
 
         try (LogMitschnitt log = LogMitschnitt.starten()) {
             kommando.vormerken(401);
@@ -106,9 +103,4 @@ class JdbcDienstkontoAlarmTest {
         }
     }
 
-    private static void setzen(Object ziel, String feldname, Object wert) throws Exception {
-        Field feld = ziel.getClass().getDeclaredField(feldname);
-        feld.setAccessible(true);
-        feld.set(ziel, wert);
-    }
 }
