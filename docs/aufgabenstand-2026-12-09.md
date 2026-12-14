@@ -111,7 +111,7 @@ Abhängigkeiten der Specs.
 | Spec 03 | **offen**: acht Checkboxen, einschliesslich Abnahmen 12.3/12.4. [Tasks](../.kiro/specs/03-zweiter-mandant/tasks.md), [Sicherheitsabnahme](abnahme/03-12.3-sicherheit.md), [Webseitenabnahme](abnahme/03-12.4-webseite.md) |
 | Spec 04 | **offen**: 13.1, 13.7, 16.2, 19.6 und 25.6; O.4 ist optional, O.5 übernommen und O.6 entfällt. [Tasks](../.kiro/specs/04-wissensbasis/tasks.md), [Abnahme 25.6](abnahme/04-25.6-wissen.md) |
 | Spec 06 | **offen**: Abnahmen 21.6 und 26.5; Dokumente vorhanden, Abnahmen nicht abgehakt. [Tasks](../.kiro/specs/06-verwaltung-einstellungen-benutzer/tasks.md), [Verwaltung](abnahme/06-21.6-verwaltung.md), [Mein Konto](abnahme/06-26.5-mein-konto.md) |
-| Spec 09 | **offen**: neben 28.4, 28.6, 29.8a und 29.10 auch 30.1–30.5; 28.11 ist als entfallen markiert. [Tasks](../.kiro/specs/09-produktivimport/tasks.md), [Probelaufbericht](abnahme/09-probelauf.md) |
+| Spec 09 | **offen**: 28.4, 28.6, 29.8a, 29.10 und 30.1–30.5; 29.11 ist gemäss Taskdatei abgehakt (PR #1328), der manuelle Steuerjahresabschluss bleibt bei Fabian. 28.11 ist als entfallen markiert. [Tasks](../.kiro/specs/09-produktivimport/tasks.md), [Probelaufbericht](abnahme/09-probelauf.md) |
 | Spec 10 | **offen**, alle 14 Aufgaben; Umsetzung frühestens Januar 2027 gemäss [Taskdatei](../.kiro/specs/10-bereitstellung/tasks.md). |
 | Spec 11 | **offen**: 32.2, 32.3, 34.3, 35.3 und 35.4. Bis zur fachlichen Freigabe 32.3 keine physische Löschung. [Tasks](../.kiro/specs/11-steuerunterlagen/tasks.md) |
 | Spec 12 | **offen**: Geräteabnahme 41.4. [Tasks](../.kiro/specs/12-startseite-personalisierung/tasks.md) |
@@ -126,6 +126,7 @@ Abhängigkeiten der Specs.
 | Mandantenbereitschaft | Prüfkommando und Dokumentation in PRs #1357 und #1363 ergänzt. Eine ausgeführte Go-Prüfung oder Betriebsfreigabe ist damit nicht belegt. |
 | Realm-Abgleich | Vergleichswerkzeug und Anleitung in PRs #1361 und #1364 ergänzt. Ein ausgeführter Abgleich im Betrieb ist damit nicht belegt. |
 | Öffentliche Go-Probe | Werkzeug und Anleitung in PR #1355; Nachbesserung des lokalen Testwegs in PR #1354. Die Probe ersetzt weder interne Readiness noch die weiteren Go-Nachweise. |
+| Restore-Probe / Wissenszähler | Repository-Prüfumfang in PR #1352 erweitert. Die betriebliche Restore-Probe auf Stufe B bleibt offen (Spec 01, 31.4; Spec 04, 13.7). |
 | Betriebsdokumentation | Verweis korrigiert und automatisierte Prüfung dokumentiert in PR #1366. Das ist keine vollständige Betriebsprüfung. |
 
 Die vollständigen Aufgaben, Abhängigkeiten und allfälligen Teilnachweise stehen
