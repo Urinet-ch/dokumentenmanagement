@@ -165,6 +165,7 @@ archiv verwaltung vorgang pruefen --mandant <code>
 
 Die Ausgabe nennt Vorgangs-ID, Phase, Art, Ziel-Kennung und Alter, aber keine Namen oder E-Mail-Adressen. Prüfen Sie
 anschliessend im Verwaltungsprotokoll die Absicht und den letzten protokollierten Abschluss für genau diese ID.
+`rolle=UNBEKANNT` bedeutet, dass für den Vorgang keine gültige Zielrolle gespeichert ist.
 Lesen Sie das Ziel in Keycloak nur lesend und vergewissern Sie sich, dass es zum angegebenen Mandanten und zum
 protokollierten Vorgang gehört. Für `ANLEGEN` muss das Ziel bei `abgeschlossen` vorhanden und bei `verworfen` nicht
 vorhanden sein. Für `LOESCHEN` muss es bei `abgeschlossen` fehlen und bei `verworfen` vorhanden sein. Ein vorhandener
