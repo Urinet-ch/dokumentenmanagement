@@ -117,7 +117,8 @@ class MandantPruefenKommandoTest {
                     assertThat(ohneMailSecret.ausfuehren(List.of("pruefen", voll.wert()),
                             new PrintStream(leeresMailSecretAusgabe), new PrintStream(fehler))).isZero();
                     assertThat(leeresMailSecretAusgabe.toString(StandardCharsets.UTF_8))
-                            .contains("NICHT_PRUEFBAR: Mailversand")
+                            .contains("NICHT_PRUEFBAR: Mailversand – Mailversand im Kommando-Prozess nicht konfiguriert.",
+                                    "NICHT_PRUEFBAR: Mailanmeldung", "2 Punkte nicht prüfbar")
                             .doesNotContain("FEHLT: Mailversand");
                     var nichtGesichert = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
                             c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),

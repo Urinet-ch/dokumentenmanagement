@@ -19,6 +19,9 @@ import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusMock;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -326,6 +329,29 @@ class VerwaltungsvorgangKlaerungTest {
             assertThat(ausgabe.exitCode()).isEqualTo(1);
             assertThat(ausgabe.stderr()).contains("manuelle Prüfung erforderlich");
             assertThat(identitaet.benutzerLesen(MANDANT.wert(), ziel).rollen()).isEmpty();
+            assertThat(phase(vorgang)).isEqualTo("UNKLAR");
+            assertThat(anzahlKlaerungen(vorgang)).isZero();
+        } finally {
+            if (originalAnmeldung != null) {
+                anmeldungWiederherstellen();
+                originalAnmeldung = null;
+            }
+            sperreEntfernen(MANDANT, vorgang);
+        }
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "unbekannte-rolle")
+    void anlegenOhneAntragMitFehlenderOderUnbekannterZielrolleBleibtGesperrt(String zielrolle) throws Exception {
+        vorbereiten(MANDANT);
+        String ziel = benutzerAnlegen();
+        UUID vorgang = vorgangAnlegen("UNKLAR", ziel, "ANLEGEN", zielrolle);
+        try {
+            mandantAnmelden();
+            Ausgabe ausgabe = ausfuehren(klaeren(MANDANT, vorgang, "abgeschlossen"));
+            assertThat(ausgabe.exitCode()).isEqualTo(1);
+            assertThat(ausgabe.stderr()).contains("manuelle Prüfung erforderlich");
             assertThat(phase(vorgang)).isEqualTo("UNKLAR");
             assertThat(anzahlKlaerungen(vorgang)).isZero();
         } finally {
