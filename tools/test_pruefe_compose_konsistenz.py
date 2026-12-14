@@ -325,6 +325,21 @@ class ComposePruefungTest(unittest.TestCase):
                     else:
                         self.assertFalse((ordner / "bundle/.env").exists())
 
+    def test_jedes_compose_secret_wird_vom_deploy_workflow_geschrieben(self):
+        # Am 14.12.2026 scheiterte ein Deploy, weil compose.yml die Secret-Datei archiv_data_key_vorher verlangte,
+        # der Workflow sie aber nicht schrieb (Policy der VPS lehnt das Bundle ab).
+        import re
+        root = pruefung.REPO
+        compose = (root / "deploy/infomaniak/compose.yml").read_text()
+        workflow = (root / ".github/workflows/infomaniak-deploy.yml").read_text()
+        verlangt = set(re.findall(r"^\s+file: \./secrets/([a-z0-9_]+)\s*$", compose, re.MULTILINE))
+        geschrieben = set(re.findall(r"^\s+schreibe ([a-z0-9_]+) ", workflow, re.MULTILINE))
+        # <rolle>_scram erzeugt der Workflow aus dem Klartext-Secret (scram-verifier.py)
+        geschrieben |= {name + "_scram" for name in geschrieben}
+        self.assertTrue(verlangt, "keine Secrets in compose.yml gefunden")
+        self.assertEqual(set(), verlangt - geschrieben,
+                         "Secret-Dateien, die compose.yml verlangt und der Deploy-Workflow nicht schreibt")
+
     def test_werkzeug_workflow_patch_schreibt_compose_pflichtvariablen(self):
         root = pruefung.REPO
         workflow = Path(".github/workflows/infomaniak-deploy.yml")

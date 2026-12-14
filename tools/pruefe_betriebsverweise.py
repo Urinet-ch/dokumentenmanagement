@@ -54,7 +54,7 @@ REPO_PFAD = re.compile(
     r"(?<![\w./-])(?P<pfad>(?:deploy|tools|docs|scripts|tests|backend|frontend|"
     r"wordpress|\.kiro|\.github/workflows)/[^\s`\"'|)\]#]*)"
 )
-LINK = re.compile(r"\]\(\s*(?P<ziel>[^)\s]+)")
+LINK = re.compile(r"\]\(\s*(?P<ziel><[^>\n]*>|(?:\\.|[^()\s]|\([^()\n]*\))+)")
 AUFRUF = re.compile(
     r"(?<![\w/.-])(?:(?:bash|python3)\s+"
     r"(?:(?:-m\s+(?P<modul>[\w.]+))|(?P<pfad>(?!-)[^\s`]+))|"
