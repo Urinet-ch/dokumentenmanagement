@@ -368,3 +368,9 @@ auf Server oder Secrets aus der Sitzung.
 - [ ] 26.5 Abnahme auf iPhone und Mac [QA] [Fabian]
   - _Anforderungen: 11.4, 11.12_
   - _Abhängig von: 26.4_
+
+## Welle 27 — Betreiberklärung unklarer Verwaltungsvorgänge (Entscheid Fabian 14.12.2026)
+- [x] 27.1 Vorgang prüfen und sicher klären [Backend] [Docs]
+  - Betreiberkommando mit lesender Keycloak-Zielprüfung, atomarer append-only Protokollierung und Freigabe, Alarmhinweis,
+    Anleitung, Spec-Kriterium und Tests.
+  - _Anforderungen: 6.10_

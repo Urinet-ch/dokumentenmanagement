@@ -4,6 +4,7 @@ import ch.urinet.archiv.benutzer.adapter.in.kommando.InhaberEinladenKommando;
 import ch.urinet.archiv.benutzer.adapter.in.kommando.BestehendenInhaberKommando;
 import ch.urinet.archiv.benutzer.adapter.in.kommando.BenutzerAbgleichenKommando;
 import ch.urinet.archiv.benutzer.adapter.in.kommando.BenutzerMandantSperrenKommando;
+import ch.urinet.archiv.benutzer.adapter.in.kommando.VerwaltungVorgangKommando;
 import ch.urinet.archiv.integration.adapter.in.kommando.AlteLinksKommando;
 import ch.urinet.archiv.integration.adapter.in.kommando.MailKommando;
 import ch.urinet.archiv.integration.adapter.in.kommando.MailPasswortEingabe;
@@ -100,6 +101,9 @@ public class ArchivMain implements QuarkusApplication {
 
     @Inject
     BenutzerMandantSperrenKommando benutzerMandantSperren;
+
+    @Inject
+    VerwaltungVorgangKommando verwaltungVorgang;
 
     @Inject
     KonfigurationKommando konfiguration;
@@ -241,6 +245,9 @@ public class ArchivMain implements QuarkusApplication {
                         ? Optional.empty() : Optional.of(BestehendenInhaberKommando.AUFRUF)
                     : BenutzerAbgleichenKommando.lesen(rest).isPresent()
                         ? Optional.empty() : Optional.of(BenutzerAbgleichenKommando.AUFRUF);
+            case "verwaltung" -> !rest.isEmpty() && rest.getFirst().equals("vorgang")
+                    && VerwaltungVorgangKommando.lesen(rest).isPresent() ? Optional.empty()
+                    : Optional.of(VerwaltungVorgangKommando.AUFRUF);
             case "mandant" -> !rest.isEmpty() && rest.getFirst().equals("benutzer-sperren")
                     ? BenutzerMandantSperrenKommando.lesen(rest).isPresent()
                             ? Optional.empty() : Optional.of(BenutzerMandantSperrenKommando.AUFRUF)
@@ -356,6 +363,7 @@ public class ArchivMain implements QuarkusApplication {
             case "benutzer" -> !rest.isEmpty() && rest.getFirst().equals("inhaber-uebernehmen")
                     ? bestehendenInhaber.ausfuehren(rest, ergebnis, System.err)
                     : benutzerAbgleichen.ausfuehren(rest, ergebnis, System.err);
+            case "verwaltung" -> verwaltungVorgang.ausfuehren(rest, ergebnis, System.err);
             default -> mandant.ausfuehren(rest, ergebnis, System.err);
         };
     }

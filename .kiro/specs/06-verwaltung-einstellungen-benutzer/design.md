@@ -227,6 +227,15 @@ Ein Vorgang mit Wirkung in Keycloak lässt sich nicht in der Datenbank-Transakti
 Der Abgleich (täglich, beim Start des Workers) findet Einträge `ANGEFRAGT` ohne Abschluss nach 5 Minuten, liest den
 Zustand in Keycloak und schreibt den Abschluss `UNKLAR` mit Alarm; er ändert nie etwas in Keycloak.
 
+Ein `UNKLAR`-Vorgang bleibt gesperrt, bis ein Betreiber ihn explizit klärt. `archiv verwaltung vorgang pruefen
+--mandant <code>` listet Sperren mit ID, Phase, Art, Ziel-Kennung und Alter ohne Personendaten. `klaeren` akzeptiert
+nur `ABGESCHLOSSEN` oder `VERWORFEN` und nur einen gegenwärtig `UNKLAR`-Vorgang; vor dem Commit liest es das
+protokollierte Ziel in Keycloak. `VERWORFEN` ist nur zulässig, wenn das Ziel fehlt. Die neue Aktion
+`BENUTZER_VORGANG_GEKLAERT` protokolliert den Entscheid mit der bestehenden festen Grundkategorie. Ein
+`REQUIRES_NEW`-Commit schreibt den Eintrag und entfernt die Sperrzeile atomar. Wiederholung desselben Entscheids
+ist idempotent; ein anderer Entscheid, eine falsche Mandantenzuordnung oder Phase wird abgelehnt. Es gibt keine
+automatische Freigabe.
+
 Für den Protokollgrund sind ausschliesslich die festen Kategorien `SICHERHEIT`, `AUSTRITT`, `RECHTEAENDERUNG`,
 `KORREKTUR` und `SONSTIGES` zulässig. So können Namen, E-Mail-Adressen und Geheimnisse nicht durch Freitext ins
 append-only Protokoll gelangen. Die Kategorie muss beim Vorgang explizit gewählt werden; Freitext wird nicht
@@ -599,6 +608,8 @@ Bestehende Codes: 401 `NICHT_ANGEMELDET`, 403 `NICHT_ERLAUBT`, 404 `NICHT_GEFUND
 archiv mandant anlegen <code> [--name <name>] [--geschaeftsjahr-ende MM-TT] [--rollen <rolle,…>]
 archiv mandant inhaber-einladen <code> --benutzer <name> --email <adresse> --vorname <v> --nachname <n> --wer <name>
 archiv benutzer abgleichen <code> [--pruefen] [--json]
+archiv verwaltung vorgang pruefen --mandant <code>
+archiv verwaltung vorgang klaeren --mandant <code> --vorgang-id <id> --entscheid <abgeschlossen|verworfen> --grund <Kategorie>
 ```
 `mandant anlegen` bekommt nur die Option `--rollen` (Satz der vergebbaren Rollen, setzt `verwaltung_rollen`) und legt nie
 einen Benutzer an. `inhaber-einladen` ruft denselben Anwendungsfall `BenutzerVerwaltung.anlegen` wie die API, mit Akteur
@@ -606,6 +617,7 @@ einen Benutzer an. `inhaber-einladen` ruft denselben Anwendungsfall `BenutzerVer
 Benutzerkennung, nie ein Passwort oder Link. `abgleichen` siehe Requirement 9.2. Das Dienstkonto braucht in diesem Weg die Secret-Datei
 `keycloak_verwaltung_secret` im Wegwerf-Container (Compose-Dienst `api`). Der Notweg `kcadm.sh` aus dem README bleibt bestehen,
 wenn Dienstkonto oder SMTP nicht bereit sind.
+`verwaltung vorgang` siehe Requirement 6.10; `--grund` nimmt ausschliesslich eine feste `Verwaltungsgrund`-Kategorie an.
 
 ## Migration und Inbetriebnahme
 
