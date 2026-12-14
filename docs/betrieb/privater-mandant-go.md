@@ -6,7 +6,7 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 
 ## Reihenfolge
 
-1. **Seed bereitstellen:** Das freigegebene Image mit `seed/fabian-aschwanden/konfiguration.json`
+1. **Seed bereitstellen:** Das freigegebene Image mit `backend/src/main/resources/seed/fabian-aschwanden/konfiguration.json`
    deployen. Der Seed führt das Kalenderjahr (`geschaeftsjahrEnde: 12-31`), aktiviert die private
    Steuerfunktion und übernimmt die Kategorien der privaten Vorlage. Krankheits- und
    Zahnarztkosten bleiben gesperrt. Die KI-Texte sind nicht freigegeben.
@@ -20,7 +20,8 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    erstellt für den neuen Mandanten bewusst einen vollständigen Bucket-Export
    (`deploy/backup/README.md`).
 
-   Im Wartungsfenster die API anhalten und den Admin-Befehl über den
+   Im Wartungsfenster die API anhalten, die Bereitschaft der Datenbank und den durchgehenden
+   Schreibschutz bestätigen und den Admin-Befehl über den
    kurzlebigen Dienst `migration` mit dem API-Image und Eigentümerzugang ausführen. Ein Kommando
    im laufenden API-Container ist für die Anlage nicht der unterstützte Weg: Es braucht die
    Eigentümerverbindung. Beispiel nach «Admin-Kommandos auf der VPS» in `README.md`:
@@ -33,15 +34,19 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 
    Ohne `--geschaeftsjahr-ende` verwendet die Provisionierung den Seedwert `12-31`. Exit 0
    bedeutet Erfolg; bei anderem Exit abbrechen und Ursache prüfen. Danach Migration und Readiness
-   über den freigegebenen Betriebsweg prüfen. Vor dem Go zusätzlich
-   [Mandantenbereitschaft prüfen](./mandant-pruefen.md); nicht prüfbare Punkte separat nachweisen.
+   über den freigegebenen Betriebsweg prüfen und die API unter weiter wirksamem Schreibschutz
+   wieder starten. Vor dem Go zusätzlich [Mandantenbereitschaft prüfen](./mandant-pruefen.md):
+   Das Kommando läuft in einem separaten Wegwerf-Container des Dienstes `api`, nicht als zweite JVM
+   im laufenden Container. Seine Umgebung muss die Belegdatum-Liste aus Schritt 3 enthalten;
+   nicht prüfbare Punkte sind separat nachzuweisen. Den dafür benötigten zusätzlichen Speicher
+   und das Betriebsbudget vor dem Aufruf prüfen.
 3. **Geschäftsjahr nach Belegdatum:** Die Anwendungskonfiguration
    `archiv.mandant.geschaeftsjahr-folgt-belegdatum` über die GitHub-Variable
    `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` um `fabian-aschwanden` ergänzen:
    kommagetrennte Liste **ohne Leerzeichen**, zum Beispiel `urinet,fabian-aschwanden`;
-   bestehende Einträge erhalten. #1335 und der Workflow-Support aus #1340 sind gemergt;
-   die Variable danach setzen und deployen. Der Deploy-Workflow übergibt sie bereits an den
-   API-Dienst (`.github/workflows/infomaniak-deploy.yml`). Danach prüfen, dass der Wert
+   bestehende Einträge erhalten. Die Workflow-Ergänzung ist im Repository übernommen
+   ([Patchübersicht](./workflow-patches-stand.md)); den freigegebenen Deploy-Stand prüfen,
+   die Variable setzen und anschliessend unter durchgehendem Schreibschutz deployen. Danach prüfen, dass der Wert
    in der Umgebung des API-Dienstes angekommen ist (siehe
    [Start Echtbelege](./start-echtbelege.md#geschäftsjahr-nach-belegdatum)).
    Ohne diese Ergänzung ist der Jahreswechsel-Prüfpunkt unten nicht erfüllt.
@@ -50,21 +55,25 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    Der Claim `mandant` ist einwertig; eine Google-Identität lässt sich nur an einen
    Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen. Vor dem Go den
    [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
-5. **Scan-Eingang, nur bei privaten Scans:** `ARCHIV_SCAN_MANDANTEN` um eine eindeutige
-   Zuordnung eines eigenen SFTP-Benutzers zu `<mandant-code>` ergänzen und den zugehörigen
-   öffentlichen Schlüssel über den vorgesehenen Betriebsweg hinterlegen. Keine Schlüsselwerte
-   hier eintragen. Zuordnung, Rechte und Zielmandant vor Verwendung prüfen.
+5. **Scan-Eingang, nur bei privaten Scans:** Eine eindeutige Zuordnung eines eigenen
+   SFTP-Benutzers zu `<mandant-code>` und der zugehörige öffentliche Schlüssel sind erforderlich.
+   Die Compose-Datei enthält derzeit nur die bestehende Zuordnung in `ARCHIV_SCAN_MANDANTEN`;
+   ein freigegebener Deploy-Weg zur Ergänzung ist hier nicht belegt. Private Scans bis zur
+   Klärung geschlossen lassen. Danach Zuordnung, Rechte und Zielmandant vor Verwendung prüfen.
 6. **Benachrichtigungen:** Den Empfänger für
-   `archiv.benachrichtigung.empfaenger.<mandant-code>` über den freigegebenen Deploy-Weg
-   konfigurieren und die Zustellung prüfen. Empfängerwerte nicht hier eintragen.
+   `archiv.benachrichtigung.empfaenger.<mandant-code>` konfigurieren und die Zustellung prüfen.
+   Der vorhandene Deploy-Weg übergibt nur den Empfänger für `urinet`; für den privaten Mandanten
+   ist kein entsprechender Weg belegt. Ohne freigegebene Ergänzung und nachgewiesene Zustellung
+   diesen Prüfpunkt nicht als erfüllt markieren. Empfängerwerte nicht hier eintragen.
 7. **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die
    [öffentliche Probe](./go-probe.md) ausführen. Liveness ersetzt die interne Readiness-Prüfung nicht.
 
 ## Nach dem Go prüfen
 
 - [ ] Mit dem privaten Konto anmelden; die Steuerseite ist sichtbar.
-- [ ] Einen synthetischen Testbeleg mit Belegdatum 2026 und Eingang 2027 erfassen und bestätigen:
-      Das Geschäftsjahr ist 2026. Dies setzt Schritt 3 voraus.
+- [ ] Frühestens 2027 einen synthetischen Testbeleg mit Belegdatum 2026 erfassen und bestätigen:
+      Der tatsächliche Eingang liegt 2027 und das Geschäftsjahr ist 2026. Dies setzt Schritt 3
+      voraus; am 18.12.2026 kann dieser konkrete Jahreswechsel nicht als bestanden gelten.
 - [ ] Mandantenisolation in beide Richtungen prüfen: Das Urinet-Konto sieht keine privaten
       Dokumente, das private Konto keine Urinet-Dokumente.
 - [ ] Den ersten erfolgreichen Sicherungslauf samt Vollexport und Inventar für
@@ -96,9 +105,11 @@ eingesetzte Probe und ein erfolgreicher Lauf mit dem neuen Mandanten sind gesond
 
 ## Offen für Fabian
 
-- Merge von #1340 abwarten und die GitHub-Variable anschliessend setzen.
-- Sicherungsliste, Empfänger und gegebenenfalls Scan-Zuordnung im freigegebenen Betrieb ergänzen;
-  die bestehende Compose-Datei enthält nur die bisherige Scan-Zuordnung und den bisherigen
-  mandantenspezifischen Empfänger.
+- Sicherungsliste und Geschäftsjahr-Variable im freigegebenen Betrieb ergänzen und die
+  Wirksamkeit nachweisen.
+- Freigegebenen Deploy-Weg für den privaten Benachrichtigungsempfänger und, falls private Scans
+  vorgesehen sind, für deren Zuordnung und Schlüsselhinterlegung klären.
+- Zeitpunkt und Freigabeweg für den Jahreswechseltest klären: Der verlangte tatsächliche Eingang
+  2027 liegt nach dem geplanten Go am 18.12.2026.
 - Erfolgreiche produktive Restore-Probe mit dem privaten Mandanten und gegebenenfalls Anpassung
   der lokalen Übung veranlassen.
