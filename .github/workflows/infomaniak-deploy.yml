@@ -66,6 +66,7 @@ jobs:
           ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
           ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
+          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
           ARCHIV_SMTP_PASSWORT: ${{ secrets.ARCHIV_SMTP_PASSWORT }}
           NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
           KEYCLOAK_VERWALTUNG_SECRET: ${{ secrets.KEYCLOAK_VERWALTUNG_SECRET }}
@@ -86,6 +87,7 @@ jobs:
             archiv_sftp_hostkey
             archiv_sftp_schluessel
             archiv_data_key
+            archiv_data_key_vorher
             archiv_smtp_passwort
             namenssperre_salz
             keycloak_verwaltung_secret
@@ -134,6 +136,7 @@ jobs:
             "$ARCHIV_SFTP_HOSTKEY" \
             "$ARCHIV_SFTP_SCHLUESSEL" \
             "$ARCHIV_DATA_KEY" \
+            "$ARCHIV_DATA_KEY_VORHER" \
             "$ARCHIV_SMTP_PASSWORT" \
             "$NAMENSSPERRE_SALZ" \
             "$KEYCLOAK_VERWALTUNG_SECRET" \
@@ -193,6 +196,7 @@ jobs:
           ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
           ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
+          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
           NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
           KEYCLOAK_VERWALTUNG_SECRET: ${{ secrets.KEYCLOAK_VERWALTUNG_SECRET }}
           KEYCLOAK_SMTP_PASSWORT: ${{ secrets.KEYCLOAK_SMTP_PASSWORT }}
@@ -254,8 +258,33 @@ jobs:
           if [ -n "$NAMENSSPERRE_SALZ" ]; then
             pruefe_32 NAMENSSPERRE_SALZ "$NAMENSSPERRE_SALZ"
           fi
+          # Ohne Präfix gilt Version 1; nur der Base64-Teil wird auf 32 Bytes geprüft.
+          pruefe_datenschluessel() {
+            local name="$1" wert="$2" version=1
+            wert="${wert#"${wert%%[![:space:]]*}"}"
+            wert="${wert%"${wert##*[![:space:]]}"}"
+            if [[ "$wert" == *:* ]]; then
+              version="${wert%%:*}"
+              wert="${wert#*:}"
+              if [[ ! "$version" =~ ^[0-9]{1,10}$ ]] ||
+                 (( 10#$version < 1 || 10#$version > 2147483647 )); then
+                echo "::error::$name hat eine ungültige Version"; fehlt=1; return
+              fi
+              version=$((10#$version))
+            fi
+            pruefe_32 "$name" "$wert"
+            if [ "$name" = ARCHIV_DATA_KEY ]; then aktuelle_version="$version"
+            else vorherige_version="$version"; fi
+          }
+          aktuelle_version= vorherige_version=
           if [ -n "$ARCHIV_DATA_KEY" ]; then
-            pruefe_32 ARCHIV_DATA_KEY "$ARCHIV_DATA_KEY"
+            pruefe_datenschluessel ARCHIV_DATA_KEY "$ARCHIV_DATA_KEY"
+          fi
+          if [ -n "$ARCHIV_DATA_KEY_VORHER" ]; then
+            pruefe_datenschluessel ARCHIV_DATA_KEY_VORHER "$ARCHIV_DATA_KEY_VORHER"
+            if [ -z "$aktuelle_version" ] || [ "$aktuelle_version" = "$vorherige_version" ]; then
+              echo "::error::Datenschlüssel benötigen unterschiedliche Versionen und einen aktuellen Schlüssel"; fehlt=1
+            fi
           fi
           if [ -n "$ARCHIV_MANIFEST_KEY" ] &&
              ! (set -o pipefail; printf '%s' "$ARCHIV_MANIFEST_KEY" | openssl pkey -pubout -outform DER 2>/dev/null |
@@ -330,6 +359,7 @@ jobs:
           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
           # Datenschlüssel für Zugangsdaten in der DB (Spec 02, Mail-Eingang); optional: ohne ihn ist die Datei leer
           # und der Mail-Eingang ruht
+          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
           ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
           # Passwort des Postfachs archiv@urinet.ch für Benachrichtigungen (Aufgabe 5.6, Entscheid Fabian 14.11.2026);
           # optional: ohne es ist die Datei leer, das Archiv startet, und jede Benachrichtigung bleibt beim Log
@@ -370,6 +400,7 @@ jobs:
           schreibe archiv_sftp_hostkey "$ARCHIV_SFTP_HOSTKEY"
           schreibe archiv_sftp_schluessel "$ARCHIV_SFTP_SCHLUESSEL"
           schreibe archiv_data_key "$ARCHIV_DATA_KEY"
+          schreibe archiv_data_key_vorher "$ARCHIV_DATA_KEY_VORHER"
           schreibe archiv_smtp_passwort "$ARCHIV_SMTP_PASSWORT"
           schreibe namenssperre_salz "$NAMENSSPERRE_SALZ"
           schreibe keycloak_verwaltung_secret "$KEYCLOAK_VERWALTUNG_SECRET"
@@ -400,7 +431,7 @@ jobs:
           for rolle in archiv_db_owner archiv_db_app keycloak_db; do
             python3 .github/scripts/scram-verifier.py "$rolle" < "bundle/secrets/$rolle" > "bundle/secrets/${rolle}_scram"
           done
-          echo "22 Secret-Dateien geschrieben"
+          echo "23 Secret-Dateien geschrieben"
 
       - name: SSH vorbereiten
         env:
