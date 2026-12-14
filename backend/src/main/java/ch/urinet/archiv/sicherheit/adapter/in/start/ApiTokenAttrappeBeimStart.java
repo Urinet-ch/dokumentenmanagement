@@ -30,6 +30,6 @@ public class ApiTokenAttrappeBeimStart {
     static boolean tokenRolle(String rollen, boolean kommandoApiTokenAktiv) {
         return Arrays.stream(rollen.split(",")).map(String::trim)
                 .anyMatch(rolle -> rolle.equals("api")
-                        || rolle.equals("kommando") && kommandoApiTokenAktiv);
+                        || (rolle.equals("kommando") && kommandoApiTokenAktiv));
     }
 }

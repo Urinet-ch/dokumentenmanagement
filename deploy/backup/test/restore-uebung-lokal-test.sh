@@ -4,11 +4,34 @@ set -Eeuo pipefail
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 source "$repo_root/deploy/backup/test/shelltest-diagnose.sh"
 script="$repo_root/deploy/backup/restore-uebung-lokal.sh"
+port_script="$repo_root/deploy/backup/test/freier-testport.py"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
 production_compose_file="$repo_root/deploy/infomaniak/compose.yml"
 properties_file="$repo_root/backend/src/main/resources/application.properties"
+runbook="$repo_root/docs/betrieb/restore-probe-diagnose.md"
 temp=$(mktemp -d)
 shelltest_start "$temp"
+
+test_port=$(python3 "$port_script")
+assert grep -Eq '^[0-9]+$' <<<"$test_port"
+assert test "$test_port" -gt 0
+assert test "$test_port" -le 65535
+python3 - "$test_port" <<'PY'
+import socket
+import sys
+
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+    sock.bind(("", int(sys.argv[1])))
+PY
+# shellcheck disable=SC2016 # Die gesuchten Ausdrücke sind wörtliche Skripttexte.
+assert grep -Fq 'python3 "$repo_root/deploy/backup/test/freier-testport.py"' "$script"
+# shellcheck disable=SC2016 # Der Ausdruck prüft die Property-Übergabe als Skripttext.
+assert grep -Fq '"-Dquarkus.http.test-port=$test_port"' "$script"
+assert test -z "$(grep -n '19004' "$script" "$repo_root/tools/probe-lokal.sh" || true)"
+assert grep -Fq 'archiv_probe_restore_sammlung' "$runbook"
+assert grep -Fq 'com.docker.compose.project' "$runbook"
+assert grep -Fq 'archiv_probe_restore_sammlung archiv-probe restore_sammlung' "$runbook"
+assert grep -Fq 'docker volume rm archiv_probe_restore_sammlung' "$runbook"
 
 bin="$temp/bin"
 mkdir -p "$bin"
@@ -366,7 +389,10 @@ assert test -n "$api_stopp"
 assert test "$gate_pruefung" -lt "$api_stopp"
 assert grep -q "shelltest $MOCK_BACKUP_TEST" "$MOCK_LOG"
 assert grep -q "taeglich $MOCK_TAEGLICH_SCRIPT" "$MOCK_LOG"
-assert grep -Eq 'mvn cwd=.* -ntp -Dquarkus.http.test-port=19004 -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi -DskipTests package' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -ntp -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi -DskipTests package' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -Dtest=SicherungPaketRoundtripTest -Dquarkus.http.test-port=[1-9][0-9]{0,4} .* -Darchiv.restore.phase=quelle' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -Dtest=SicherungPaketRoundtripTest -Dquarkus.http.test-port=[1-9][0-9]{0,4} .* -Darchiv.restore.phase=probe-buckets' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -Dtest=SicherungPaketRoundtripTest -Dquarkus.http.test-port=[1-9][0-9]{0,4} .* -Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=quelle' "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=quelle' "$MOCK_LOG"
