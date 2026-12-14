@@ -144,14 +144,11 @@ class WorkflowSecretsTest {
         Path diff = GemeinsamSchritte.REPO.resolve("docs/betrieb/secretformate-workflow.diff");
         if (gitApply(diff, "--check") == 0) {
             assertThat(gitApply(diff)).as("Workflow-Diff anwenden").isZero();
-<<<<<<< HEAD
-=======
         } else if (gitApply(diff, "--reverse", "--check") != 0) {
             // Der Diff ist übernommen und wurde seither weiterentwickelt (z. B. Datenschlüssel-Versionen, SSH-Schlüsselprüfung):
             // dann muss die Formatprüfung selbst im Workflow stehen.
             assertThat(Files.readString(workflow)).as("Workflow-Diff übernommen und weiterentwickelt")
                     .contains("pruefe_32()");
->>>>>>> origin/main
         }
         String abschnitt = Files.readString(workflow).split("      - name: Geheimnisse und Variablen vorhanden\n", 2)[1]
                 .split("\n      - uses:", 2)[0];
