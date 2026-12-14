@@ -10,6 +10,7 @@
 | `pruefe_compose_konsistenz.py` | Statische Prüfung von Compose und Keycloak-Vorlagen; startet keine Dienste |
 | `traefik_rauchtest.py` | Lokaler Laufzeittest aller Traefik-Router mit synthetischen Diensten; Details unter `docs/betrieb/traefik-rauchtest.md` |
 | `test_traefik_rauchtest.py` | Dockerfreie Tests zur Ableitung der lokalen Traefik-Konfiguration |
+| `erzeuge_app_icon.py` | Erzeugt das App-Icon (SVG-Vorlagen unter `docs/oberflaeche/app-icon/`, PNG und ICO unter `frontend/public/`); Beschreibung in `docs/oberflaeche/README.md`, Abschnitt «App-Icon» |
 | `pruefe_dokumentverweise.py` | Prüft lokale Markdown-Links und Dateiverweise unter `docs/` und `deploy/` |
 | `pruefe_betriebsdoku.py` | Prüft Betriebsdokumente auf Verweise, Admin-Kommandos und Variablennamen |
 | `golden_synth/` | Generator für synthetische Golden-Belege (Req 0.10) |
