@@ -15,10 +15,12 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.stream.StreamSupport;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -72,6 +74,8 @@ class MandantPruefenKommandoTest {
                 }
                 s3.createBucket(b -> b.bucket(voll.bucket(praefix)));
                 try {
+                    s3.putBucketVersioning(b -> b.bucket(voll.bucket(praefix))
+                            .versioningConfiguration(v -> v.status(BucketVersioningStatus.ENABLED)));
                     s3.putObject(b -> b.bucket(voll.bucket(praefix)).key("synthetic"), RequestBody.fromString("test"));
                     IdentitaetsDienstStub identitaet = new IdentitaetsDienstStub();
                     identitaet.testBenutzerSetzen(voll.wert(), new IdentitaetsDienst.Benutzer(
@@ -82,27 +86,50 @@ class MandantPruefenKommandoTest {
                     Gauge.builder("mail_versand_anmeldung_ok", () -> 1).register(kennzahlen);
                     var kommando = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
                             c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
-                            kennzahlen, () -> voll.wert());
+                            true, kennzahlen, () -> voll.wert());
                     var aus = new ByteArrayOutputStream();
                     var fehler = new ByteArrayOutputStream();
                     assertThat(kommando.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
                             new PrintStream(aus), new PrintStream(fehler))).as(aus.toString(StandardCharsets.UTF_8))
                             .isZero();
-                    assertThat(json.readTree(aus.toString(StandardCharsets.UTF_8)).path("pruefpunkte"))
-                            .isNotEmpty();
-                    assertThat(aus.toString(StandardCharsets.UTF_8)).contains("Versionen und Löschmarker: 1");
+                    var bericht = json.readTree(aus.toString(StandardCharsets.UTF_8));
+                    assertThat(bericht.path("pruefpunkte")).isNotEmpty();
+                    assertThat(status(bericht, "Bucket-Versionierung")).isEqualTo("OK");
+                    assertThat(status(bericht, "Mailanmeldung")).isEqualTo("NICHT_PRUEFBAR");
+                    assertThat(bericht.toString()).contains("Versionen und Löschmarker: 1 (nicht leer).");
+                    var unvollstaendigeMailpruefung = new MandantPruefenKommando(db, s3, praefix, json,
+                            c -> vorlage, c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
+                            false, new SimpleMeterRegistry(), () -> voll.wert());
+                    var mailAusgabe = new ByteArrayOutputStream();
+                    assertThat(unvollstaendigeMailpruefung.ausfuehren(List.of("pruefen", voll.wert()),
+                            new PrintStream(mailAusgabe), new PrintStream(fehler))).isZero();
+                    assertThat(mailAusgabe.toString(StandardCharsets.UTF_8))
+                            .contains("NICHT_PRUEFBAR: Mailversand", "NICHT_PRUEFBAR: Mailanmeldung")
+                            .doesNotContain("FEHLT:");
+                    var nichtGesichert = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
+                            c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
+                            true, kennzahlen, () -> "anderer-mandant");
+                    var sicherungsausgabe = new ByteArrayOutputStream();
+                    assertThat(nichtGesichert.ausfuehren(List.of("pruefen", voll.wert()),
+                            new PrintStream(sicherungsausgabe), new PrintStream(fehler))).isEqualTo(1);
+                    assertThat(sicherungsausgabe.toString(StandardCharsets.UTF_8)).contains("FEHLT: Sicherung");
                     assertThat(kommando.ausfuehren(List.of("pruefen", leer.wert()),
                             new PrintStream(new ByteArrayOutputStream()), new PrintStream(fehler))).isEqualTo(1);
                     var unpruefbar = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
                             c -> false, identitaet, Optional.empty(), Optional.empty(),
-                            new SimpleMeterRegistry(), () -> null);
+                            false, new SimpleMeterRegistry(), () -> null);
                     var meldung = new ByteArrayOutputStream();
                     assertThat(unpruefbar.ausfuehren(List.of("pruefen", voll.wert()),
                             new PrintStream(meldung), new PrintStream(fehler))).isEqualTo(1);
                     assertThat(meldung.toString(StandardCharsets.UTF_8))
                             .contains("NICHT_PRUEFBAR: Sicherung", "NICHT_PRUEFBAR: Inhaber",
-                                    "NICHT_PRUEFBAR: Mailanmeldung", "FEHLT: Belegdatum");
-                    ((ObjectNode) inhalt.path("steuer").path("kategorien").get(6)).put("status", "AKTIV");
+                                    "NICHT_PRUEFBAR: Mailversand", "NICHT_PRUEFBAR: Mailanmeldung",
+                                    "FEHLT: Belegdatum");
+                    var zahnarztkosten = StreamSupport.stream(
+                            inhalt.path("steuer").path("kategorien").spliterator(), false)
+                            .filter(k -> "ZAHNARZTKOSTEN".equals(k.path("code").asText()))
+                            .findFirst().orElseThrow();
+                    ((ObjectNode) zahnarztkosten).put("status", "AKTIV");
                     try (var insert = verbindung.prepareStatement("insert into " + voll.schema()
                             + ".konfiguration_version values (2, 'APP', cast(? as jsonb))")) {
                         insert.setString(1, json.writeValueAsString(inhalt));
@@ -119,7 +146,12 @@ class MandantPruefenKommandoTest {
                     }
                     assertThat(s3.listObjectsV2(b -> b.bucket(voll.bucket(praefix))).keyCount()).isEqualTo(1);
                 } finally {
-                    s3.deleteObject(b -> b.bucket(voll.bucket(praefix)).key("synthetic"));
+                    for (var seite : s3.listObjectVersionsPaginator(b -> b.bucket(voll.bucket(praefix)))) {
+                        seite.versions().forEach(v -> s3.deleteObject(b -> b.bucket(voll.bucket(praefix))
+                                .key(v.key()).versionId(v.versionId())));
+                        seite.deleteMarkers().forEach(v -> s3.deleteObject(b -> b.bucket(voll.bucket(praefix))
+                                .key(v.key()).versionId(v.versionId())));
+                    }
                     s3.deleteBucket(b -> b.bucket(voll.bucket(praefix)));
                 }
             } finally {
@@ -140,5 +172,12 @@ class MandantPruefenKommandoTest {
         assertThat(MandantPruefenKommando.lesen(List.of("pruefen", "probe", "--json"))).isPresent();
         assertThat(MandantPruefenKommando.lesen(List.of("pruefen", "UNGUELTIG"))).isEmpty();
         assertThat(MandantPruefenKommando.lesen(List.of("pruefen", "probe", "--json", "--json"))).isEmpty();
+    }
+
+    private static String status(com.fasterxml.jackson.databind.JsonNode bericht, String name) {
+        return StreamSupport.stream(bericht.path("pruefpunkte").spliterator(), false)
+                .filter(p -> name.equals(p.path("name").asText()))
+                .map(p -> p.path("status").asText())
+                .findFirst().orElseThrow();
     }
 }
