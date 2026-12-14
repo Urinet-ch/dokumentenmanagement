@@ -1,6 +1,6 @@
-# Aufgabenstand der Specs 01–13 (12.12.2026, abends)
+# Aufgabenstand der Specs 01–13 (14.12.2026)
 
-**Stand:** `origin/main` bis zum gemergten PR #1282. Grundlage sind die aktuellen
+**Stand:** `origin/main` bis zum gemergten PR #1366. Grundlage sind die aktuellen
 Taskdateien, die Go/No-go-Unterlage und die dokumentierten Abnahme- und
 Betriebsnachweise. Gezählte Häkchen beschreiben nur den Tasklistenstand:
 Ein gemergter Teil, ein lokaler Test oder eine vorbereitete Anleitung ersetzt
@@ -19,15 +19,15 @@ Diese Übersicht ist keine Abnahme.
 | 06 Verwaltung und Einstellungen | 35 | 2 | **offen**: Abnahmen 21.6 und 26.5. [Tasks](../.kiro/specs/06-verwaltung-einstellungen-benutzer/tasks.md), [Verwaltung](abnahme/06-21.6-verwaltung.md), [Mein Konto](abnahme/06-26.5-mein-konto.md) |
 | 07 Einführung und Hilfe | 13 | 0 | **erledigt** gemäss Checkboxen der Taskdatei. [Tasks](../.kiro/specs/07-einfuehrung-hilfe/tasks.md) |
 | 08 Löschung nach revDSG | – | – | Entwurf ohne Taskdatei und Umsetzungsaufgaben; [Design](../.kiro/specs/08-loeschung-revdsg/design.md). |
-| 09 Produktivimport | 27 | 12 | **offen**: 29.10 ist lokal geprobt, das Gate aber nicht bewertet; Scanner, Echtbeleg-Gate und Import bleiben offen. [Tasks](../.kiro/specs/09-produktivimport/tasks.md), [Probelauf](abnahme/09-probelauf.md) |
+| 09 Produktivimport | 28 | 11 | **offen**: 29.10 ist lokal geprobt, das Gate aber nicht bewertet; Scanner, Echtbeleg-Gate und Import bleiben offen. [Tasks](../.kiro/specs/09-produktivimport/tasks.md), [Probelauf](abnahme/09-probelauf.md) |
 | 10 Bereitstellung | 0 | 14 | **offen**, spätere Planung ab Januar 2027 gemäss Taskdatei. [Tasks](../.kiro/specs/10-bereitstellung/tasks.md) |
 | 11 Steuerunterlagen | 13 | 5 | **offen**: Aufbewahrung, Löschung, PDF-Mappe und Abnahmen. [Tasks](../.kiro/specs/11-steuerunterlagen/tasks.md) |
 | 12 Startseite personalisieren | 14 | 1 | **offen**: Abnahme 41.4 auf iPhone und Computer. [Tasks](../.kiro/specs/12-startseite-personalisierung/tasks.md) |
-| 13 Security Review | 31 | 23 | **offen**: Betriebsprüfung, Bericht, Nachprüfung und Abnahme sind nicht vollständig abgeschlossen. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
-| **Total** | **274** | **109** | 12 Taskdateien; Spec 08 ohne Aufgabenplan. |
+| 13 Security Review | 37 | 25 | **offen**: Betriebsprüfung, Bericht, Nachprüfung und Abnahme sind nicht vollständig abgeschlossen. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
+| **Total** | **281** | **110** | 12 Taskdateien; Spec 08 ohne Aufgabenplan. |
 
-Die 109 nicht abgehakten Checkboxen umfassen 11 ausdrücklich entfallene und
-2 ersetzte beziehungsweise übernommene Einträge. Damit verbleiben 96 aktive
+Die 110 nicht abgehakten Checkboxen umfassen 11 ausdrücklich entfallene und
+2 ersetzte beziehungsweise übernommene Einträge. Damit verbleiben 97 aktive
 offene Einträge; darin enthalten sind die drei optionalen Aufgaben 01 O.8,
 01 O.11 und 04 O.4 sowie die 14 später geplanten Aufgaben von Spec 10.
 Abhängigkeiten, Freigaben und manuelle Nachweise bleiben massgeblich.
@@ -115,8 +115,21 @@ Abhängigkeiten der Specs.
 | Spec 10 | **offen**, alle 14 Aufgaben; Umsetzung frühestens Januar 2027 gemäss [Taskdatei](../.kiro/specs/10-bereitstellung/tasks.md). |
 | Spec 11 | **offen**: 32.2, 32.3, 34.3, 35.3 und 35.4. Bis zur fachlichen Freigabe 32.3 keine physische Löschung. [Tasks](../.kiro/specs/11-steuerunterlagen/tasks.md) |
 | Spec 12 | **offen**: Geräteabnahme 41.4. [Tasks](../.kiro/specs/12-startseite-personalisierung/tasks.md) |
-| Spec 13 | **offen**: 23 Checkboxen, unter anderem Review- und Betriebstests, Nachprüfung sowie Abnahmen. Ein gemergter Teil ersetzt weder den Taskabschluss noch eine geforderte Nachprüfung. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
+| Spec 13 | **offen**: 25 Checkboxen, unter anderem Review- und Betriebstests, Nachprüfung sowie Abnahmen. Ein gemergter Teil ersetzt weder den Taskabschluss noch eine geforderte Nachprüfung. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
+
+### Repo-Umsetzungen seit dem letzten Stand (kein Betriebsnachweis)
+
+| Bereich | Umsetzung und Statusgrenze |
+|---|---|
+| Datenschlüsselwechsel | Die Wechsel-Funktion ist in PR #1346 umgesetzt; der dazugehörige Workflow-Patch liegt separat vor. Patch-Übernahme und Nachprüfung stehen aus; eine durchgeführte Rotation ist damit nicht belegt. Spec 13, Aufgabe 46.44 bleibt offen. |
+| Betreiberklärung von Verwaltungsvorgängen | Umsetzung und Nachweise für Spec 06, Aufgabe 27.1, in PRs #1360 und #1364. Der Merge belegt keine Ausführung eines konkreten Betriebsvorgangs. |
+| Mandantenbereitschaft | Prüfkommando und Dokumentation in PRs #1357 und #1363 ergänzt. Eine ausgeführte Go-Prüfung oder Betriebsfreigabe ist damit nicht belegt. |
+| Realm-Abgleich | Vergleichswerkzeug und Anleitung in PRs #1361 und #1364 ergänzt. Ein ausgeführter Abgleich im Betrieb ist damit nicht belegt. |
+| Öffentliche Go-Probe | Werkzeug und Anleitung in PR #1355; Nachbesserung des lokalen Testwegs in PR #1354. Die Probe ersetzt weder interne Readiness noch die weiteren Go-Nachweise. |
+| Betriebsdokumentation | Verweis korrigiert und automatisierte Prüfung dokumentiert in PR #1366. Das ist keine vollständige Betriebsprüfung. |
 
 Die vollständigen Aufgaben, Abhängigkeiten und allfälligen Teilnachweise stehen
 in den verlinkten `tasks.md`-Dateien. Für Spec 08 ist der Status im
 [Design](../.kiro/specs/08-loeschung-revdsg/design.md) festgehalten.
+
+**Stand 14.12.2026.**
