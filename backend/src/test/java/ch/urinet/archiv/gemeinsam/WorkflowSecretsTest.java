@@ -117,6 +117,25 @@ class WorkflowSecretsTest {
     }
 
     @Test
+    void formatpruefungBehandeltGrenzfaelleVersionierterDatenschluessel() throws Exception {
+        String skript = vorgeschlagenesSkript();
+        String schluessel = Base64.getEncoder().encodeToString(new byte[32]);
+        String manifest = schluessel("ED25519");
+        for (String wert : List.of("02:" + schluessel, " \t02: \t" + schluessel + "\n",
+                "2:a" + schluessel.substring(1))) {
+            assertThat(ausfuehren(skript, schluessel, wert, "1:" + schluessel, manifest)).isZero();
+            assertThat(ausfuehren(skript, schluessel, "1:" + schluessel, wert, manifest)).isZero();
+        }
+        for (String wert : List.of("00000000002:" + schluessel, "+2:" + schluessel, "٢:" + schluessel,
+                "2:" + schluessel.substring(0, 43), ":" + schluessel, "2::" + schluessel,
+                "2 :" + schluessel, "2:" + schluessel.substring(0, 10) + " " + schluessel.substring(10))) {
+            assertThat(ausfuehren(skript, schluessel, wert, "1:" + schluessel, manifest)).isNotZero();
+            assertThat(ausfuehren(skript, schluessel, "1:" + schluessel, wert, manifest)).isNotZero();
+        }
+        assertThat(ausfuehren(skript, schluessel, "02:" + schluessel, "2:" + schluessel, manifest)).isNotZero();
+    }
+
+    @Test
     void formatpruefungVerlangtVollstaendigeMehrzeiligeOpenSshSchluessel() throws Exception {
         String skript = vorgeschlagenesSkript();
         String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
