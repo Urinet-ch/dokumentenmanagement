@@ -44,9 +44,10 @@ class MandantKommandoTest {
 
     @Test
     @Order(2)
-    @Launch(value = {"mandant", "pruefen", "probe-kommando", "--json"}, exitCode = 1)
+    @Launch(value = {"mandant", "pruefen", "probe-kommando", "--json"}, exitCode = 0)
     void pruefenNachAnlageOhneMigration(LaunchResult ergebnis) {
         assertThat(ergebnis.getOutput()).contains("\"pruefpunkte\"", "\"NICHT_PRUEFBAR\"");
+        assertThat(ergebnis.getOutput()).doesNotContain("\"status\":\"FEHLT\"");
         assertThat(ergebnis.getOutput()).doesNotContain("Changelog-Protokoll erfolgreich gesperrt",
                 "Update summary generated");
     }
