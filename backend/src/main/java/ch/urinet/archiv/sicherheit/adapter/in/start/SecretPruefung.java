@@ -88,9 +88,9 @@ public class SecretPruefung implements ConfigSourceInterceptor {
             pflicht.addAll(werte(lesen, PFLICHT_MIGRATION));
         }
         ConfigValue kommandoApiTokenAktiv = lesen.apply(KOMMANDO_API_TOKEN_AKTIV);
-        boolean tokenRolle = rollen.contains("api") || rollen.contains("kommando")
+        boolean tokenRolle = rollen.contains("api") || (rollen.contains("kommando")
                 && (kommandoApiTokenAktiv == null || kommandoApiTokenAktiv.getValue() == null
-                || !kommandoApiTokenAktiv.getValue().equalsIgnoreCase("false"));
+                || !kommandoApiTokenAktiv.getValue().equalsIgnoreCase("false")));
         if (tokenRolle && !pflicht.isEmpty()) {
             pflicht.add("archiv_db_app");
             pflicht.add("archiv_api_token_pepper");
