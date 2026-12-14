@@ -230,12 +230,16 @@ Zustand in Keycloak und schreibt den Abschluss `UNKLAR` mit Alarm; er ändert ni
 
 Ein `UNKLAR`-Vorgang bleibt gesperrt, bis ein Betreiber ihn explizit klärt. `archiv verwaltung vorgang pruefen
 --mandant <code>` listet Sperren mit ID, Phase, Art, Ziel-Kennung und Alter ohne Personendaten. `klaeren` akzeptiert
-nur `ABGESCHLOSSEN` oder `VERWORFEN` und nur einen gegenwärtig `UNKLAR`-Vorgang; vor dem Commit liest es das
-protokollierte Ziel in Keycloak. `VERWORFEN` ist nur zulässig, wenn das Ziel fehlt. Die neue Aktion
-`BENUTZER_VORGANG_GEKLAERT` protokolliert den Entscheid mit der bestehenden festen Grundkategorie. Ein
-`REQUIRES_NEW`-Commit schreibt den Eintrag und entfernt die Sperrzeile atomar. Wiederholung desselben Entscheids
-ist idempotent; ein anderer Entscheid, eine falsche Mandantenzuordnung oder Phase wird abgelehnt. Es gibt keine
-automatische Freigabe.
+nur `ABGESCHLOSSEN` oder `VERWORFEN` und nur einen gegenwärtig `UNKLAR`-Vorgang. Die lesende Keycloak-Prüfung
+unterscheidet ein fehlendes Ziel von einem vorhandenen Ziel eines anderen Mandanten; ein fremdes oder nicht eindeutig
+zugeordnetes Ziel wird nie als fehlend behandelt. Für `ANLEGEN` muss das Ziel bei `ABGESCHLOSSEN` vorhanden und bei
+`VERWORFEN` nicht vorhanden sein; für `LOESCHEN` gilt es umgekehrt. Andere Vorgangsarten, insbesondere `ANTRAG`,
+lassen sich aus der blosssen Existenz des Ziels nicht beweisen und verlangen eine manuelle Prüfung; die Sperre bleibt
+dabei bestehen. Auch ein widersprüchlicher Zielzustand oder ein nicht erreichbarer Identitätsdienst gibt die Sperre
+nicht frei. Die neue Aktion `BENUTZER_VORGANG_GEKLAERT` protokolliert den Entscheid mit der bestehenden festen
+Grundkategorie. Ein `REQUIRES_NEW`-Commit schreibt den Eintrag und entfernt die Sperrzeile atomar. Eine bereits
+abgeschlossene Wiederholung desselben Entscheids ist idempotent; konkurrierende Aufrufe, ein anderer Entscheid, eine
+falsche Mandantenzuordnung oder Phase werden abgelehnt. Es gibt keine automatische Freigabe.
 
 Für den Protokollgrund sind ausschliesslich die festen Kategorien `SICHERHEIT`, `AUSTRITT`, `RECHTEAENDERUNG`,
 `KORREKTUR` und `SONSTIGES` zulässig. So können Namen, E-Mail-Adressen und Geheimnisse nicht durch Freitext ins

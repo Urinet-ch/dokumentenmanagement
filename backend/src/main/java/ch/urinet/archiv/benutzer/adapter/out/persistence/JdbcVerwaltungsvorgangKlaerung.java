@@ -112,12 +112,15 @@ public class JdbcVerwaltungsvorgangKlaerung implements VerwaltungsvorgangKlaerun
     }
 
     @Override
-    public boolean klaeren(MandantCode mandant, Vorgang vorgang, Entscheid entscheid,
-                           ProtokollDetails.Verwaltungsgrund grund) {
-        return kontext.mit(mandant, () -> {
+    public void klaeren(MandantCode mandant, Vorgang vorgang, Entscheid entscheid,
+                        ProtokollDetails.Verwaltungsgrund grund) {
+        kontext.mit(mandant, () -> {
             try {
-                return QuarkusTransaction.requiringNew().call(() -> klaerenInTransaktion(mandant, vorgang,
-                        entscheid, grund));
+                QuarkusTransaction.requiringNew().call(() -> {
+                    klaerenInTransaktion(mandant, vorgang, entscheid, grund);
+                    return null;
+                });
+                return null;
             } catch (RuntimeException e) {
                 throw e;
             } catch (Exception e) {
@@ -126,8 +129,8 @@ public class JdbcVerwaltungsvorgangKlaerung implements VerwaltungsvorgangKlaerun
         });
     }
 
-    private boolean klaerenInTransaktion(MandantCode mandant, Vorgang vorgang, Entscheid entscheid,
-                                         ProtokollDetails.Verwaltungsgrund grund) {
+    private void klaerenInTransaktion(MandantCode mandant, Vorgang vorgang, Entscheid entscheid,
+                                      ProtokollDetails.Verwaltungsgrund grund) {
         String schema = schema(mandant);
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement sperre = verbindung.prepareStatement(
@@ -137,10 +140,6 @@ public class JdbcVerwaltungsvorgangKlaerung implements VerwaltungsvorgangKlaerun
             sperre.setObject(2, vorgang.id());
             try (ResultSet zeile = sperre.executeQuery()) {
                 if (!zeile.next()) {
-                    Optional<Entscheid> vorher = entscheidLesen(verbindung, schema, vorgang.id());
-                    if (vorher.filter(entscheid::equals).isPresent()) {
-                        return false;
-                    }
                     throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
                 }
                 if (!"UNKLAR".equals(zeile.getString(1))) {
@@ -171,7 +170,6 @@ public class JdbcVerwaltungsvorgangKlaerung implements VerwaltungsvorgangKlaerun
                     throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
                 }
             }
-            return true;
         } catch (SQLException e) {
             throw new IllegalStateException("Verwaltungsvorgang nicht geklärt", e);
         }
@@ -215,11 +213,21 @@ public class JdbcVerwaltungsvorgangKlaerung implements VerwaltungsvorgangKlaerun
         String art = zeile.getString("art");
         String ziel = zeile.getString("ziel");
         return new Vorgang(zeile.getObject("vorgang_id", UUID.class), zeile.getString("phase"),
-                art == null ? Optional.empty()
-                        : Optional.of(ProtokollDetails.Verwaltungsvorgang.valueOf(art)),
+                verwaltungsvorgang(art),
                 ziel == null ? Optional.empty() : Optional.of(UUID.fromString(ziel)),
                 Optional.ofNullable(zeile.getTimestamp("seit")).map(Timestamp::toInstant)
                         .orElseThrow(() -> new IllegalStateException("Vorgangszeit fehlt")));
+    }
+
+    private static Optional<ProtokollDetails.Verwaltungsvorgang> verwaltungsvorgang(String art) {
+        if (art == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(ProtokollDetails.Verwaltungsvorgang.valueOf(art));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     private String schema(MandantCode mandant) {

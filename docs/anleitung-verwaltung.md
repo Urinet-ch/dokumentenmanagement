@@ -166,11 +166,13 @@ archiv verwaltung vorgang pruefen --mandant <code>
 Die Ausgabe nennt Vorgangs-ID, Phase, Art, Ziel-Kennung und Alter, aber keine Namen oder E-Mail-Adressen. Prüfen Sie
 anschliessend im Verwaltungsprotokoll die Absicht und den letzten protokollierten Abschluss für genau diese ID.
 Lesen Sie das Ziel in Keycloak nur lesend und vergewissern Sie sich, dass es zum angegebenen Mandanten und zum
-protokollierten Vorgang gehört. Wählen Sie `abgeschlossen` nur, wenn die beabsichtigte Wirkung tatsächlich eingetreten
-ist. Wählen Sie `verworfen`, wenn die Wirkung nicht eingetreten ist und ein halb angelegtes Ziel nicht mehr existiert.
-Falls das Ziel noch existiert, entfernen Sie es zuerst nach dem dafür vorgesehenen Betreiberverfahren oder klären Sie
-den Vorgang als `abgeschlossen`; `verworfen` wird in diesem Zustand abgelehnt. Ist Keycloak nicht erreichbar oder
-der Zustand nicht eindeutig, brechen Sie ab und lassen Sie die Sperre bestehen.
+protokollierten Vorgang gehört. Für `ANLEGEN` muss das Ziel bei `abgeschlossen` vorhanden und bei `verworfen` nicht
+vorhanden sein. Für `LOESCHEN` muss es bei `abgeschlossen` fehlen und bei `verworfen` vorhanden sein. Ein vorhandener
+Benutzer eines anderen Mandanten gilt nicht als fehlendes Ziel; in diesem Fall wird das Klären abgelehnt. Bei anderen
+Vorgangsarten, etwa `ANTRAG`, lässt sich die Wirkung nicht allein aus der Existenz des Keycloak-Benutzers ableiten.
+Das Kommando lehnt solche Fälle sowie widersprüchliche Zustände ab; prüfen Sie sie anhand des Protokolls und in
+Keycloak manuell und lassen Sie die Sperre bestehen. Ist Keycloak nicht erreichbar oder der Zustand nicht eindeutig,
+brechen Sie ab und lassen Sie die Sperre bestehen.
 
 Nach der Prüfung lösen Sie nur diesen Vorgang auf:
 
@@ -181,9 +183,11 @@ archiv verwaltung vorgang klaeren --mandant <code> --vorgang-id <id> \
 
 `--grund` akzeptiert nur die bestehenden festen Protokollkategorien, keinen Freitext. Das Kommando prüft die Phase
 erneut, liest den Keycloak-Zustand ohne ihn zu ändern und schreibt Entscheid und Sperrfreigabe atomar ins
-append-only Verwaltungsprotokoll. Eine Wiederholung desselben Entscheids ist idempotent. Eine unbekannte Vorgangs-ID,
-ein anderer Mandant oder eine Phase ausser `UNKLAR` wird abgelehnt. Die Sperre wird durch keinen Worker-Lauf und
-keinen Abgleich automatisch aufgehoben.
+append-only Verwaltungsprotokoll. Eine Wiederholung desselben bereits abgeschlossenen Entscheids ist idempotent;
+konkurrierende Aufrufe und ein Gegenentscheid werden abgelehnt. Eine unbekannte Vorgangs-ID, ein anderer Mandant oder
+eine Phase ausser `UNKLAR` wird abgelehnt. Die Sperre wird durch keinen Worker-Lauf und keinen Abgleich automatisch
+aufgehoben. Das Kommando nimmt keine ausführende Betreiberkennung entgegen; das Protokoll enthält darum keine
+personenbezogene Kennung für diesen Aufruf.
 
 Auch deaktivierte oder noch nicht aktivierte Benutzer mit der bestehenden Inhaberrolle können dokumentiert werden;
 das Kommando aktiviert keinen Zugang.

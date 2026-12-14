@@ -2,6 +2,10 @@ package ch.urinet.archiv.benutzer;
 
 import ch.urinet.archiv.benutzer.adapter.in.kommando.VerwaltungVorgangKommando;
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
+import ch.urinet.archiv.benutzer.application.IdentitaetsDienst.Zielzustand;
+import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.adapter.out.anmeldung.AnmeldungMandantAdapter;
 import ch.urinet.archiv.mandant.application.MandantAusAnmeldung;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
@@ -24,6 +28,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -112,9 +120,186 @@ class VerwaltungsvorgangKlaerungTest {
             assertThat(wiederholung.exitCode()).isZero();
             assertThat(wiederholung.stdout()).contains("war bereits geklärt");
             assertThat(anzahlKlaerungen(vorgang)).isEqualTo(1);
+
+            Ausgabe gegenentscheid = ausfuehren(klaeren(MANDANT, vorgang, "verworfen"));
+            assertThat(gegenentscheid.exitCode()).isEqualTo(1);
+            assertThat(gegenentscheid.stderr()).contains("STATUS_KONFLIKT");
+            assertThat(anzahlKlaerungen(vorgang)).isEqualTo(1);
         } finally {
             anmeldungWiederherstellen();
             originalAnmeldung = null;
+            sperreEntfernen(MANDANT, vorgang);
+        }
+    }
+
+    @Test
+    void abgeschlossenWirdBeiFehlendemAnlagezielAbgelehnt() throws Exception {
+        vorbereiten(MANDANT);
+        UUID vorgang = vorgangAnlegen("UNKLAR", null);
+        try {
+            Ausgabe ausgabe = ausfuehren(klaeren(MANDANT, vorgang, "abgeschlossen"));
+            assertThat(ausgabe.exitCode()).isEqualTo(1);
+            assertThat(ausgabe.stderr()).contains("nicht eindeutig prüfbar", "manuell");
+            assertThat(phase(vorgang)).isEqualTo("UNKLAR");
+            assertThat(anzahlKlaerungen(vorgang)).isZero();
+        } finally {
+            sperreEntfernen(MANDANT, vorgang);
+        }
+    }
+
+    @Test
+    void fremderMandantGiltNichtAlsFehlendesAnlageziel() throws Exception {
+        vorbereiten(MANDANT);
+        MandantCode fremderMandant = new MandantCode("vhf-gsk");
+        vorbereiten(fremderMandant);
+        String ziel = benutzerAnlegen(fremderMandant);
+        UUID vorgang = vorgangAnlegen("UNKLAR", ziel);
+        try {
+            Ausgabe ausgabe = ausfuehren(klaeren(MANDANT, vorgang, "verworfen"));
+            assertThat(ausgabe.exitCode()).isEqualTo(1);
+            assertThat(ausgabe.stderr()).contains("nicht eindeutig prüfbar", "manuell");
+            assertThat(phase(vorgang)).isEqualTo("UNKLAR");
+            assertThat(anzahlKlaerungen(vorgang)).isZero();
+        } finally {
+            sperreEntfernen(MANDANT, vorgang);
+        }
+    }
+
+    @Test
+    void nichtEindeutigeVorgangsartVerlangtManuellePruefung() throws Exception {
+        vorbereiten(MANDANT);
+        UUID vorgang = vorgangAnlegen("UNKLAR", UUID.randomUUID().toString(), "ANTRAG");
+        try {
+            Ausgabe ausgabe = ausfuehren(klaeren(MANDANT, vorgang, "abgeschlossen"));
+            assertThat(ausgabe.exitCode()).isEqualTo(1);
+            assertThat(ausgabe.stderr()).contains("nicht eindeutig prüfbar", "manuell");
+            assertThat(phase(vorgang)).isEqualTo("UNKLAR");
+            assertThat(anzahlKlaerungen(vorgang)).isZero();
+        } finally {
+            sperreEntfernen(MANDANT, vorgang);
+        }
+    }
+
+    @Test
+    void loeschenVerlangtFehlendesZielFuerAbschlussUndVorhandenesFuerVerwerfen() throws Exception {
+        vorbereiten(MANDANT);
+        String ziel = benutzerAnlegen();
+        UUID mitZiel = vorgangAnlegen("UNKLAR", ziel, "LOESCHEN");
+        UUID ohneZiel = null;
+        UUID verworfenMitZiel = null;
+        try {
+            mandantAnmelden();
+            Ausgabe abgeschlossenMitZiel = ausfuehren(klaeren(MANDANT, mitZiel, "abgeschlossen"));
+            assertThat(abgeschlossenMitZiel.exitCode()).isEqualTo(1);
+            assertThat(abgeschlossenMitZiel.stderr()).contains("nicht eindeutig prüfbar");
+            assertThat(phase(mitZiel)).isEqualTo("UNKLAR");
+            assertThat(anzahlKlaerungen(mitZiel)).isZero();
+            sperreEntfernen(MANDANT, mitZiel);
+
+            ohneZiel = vorgangAnlegen("UNKLAR", UUID.randomUUID().toString(), "LOESCHEN");
+            Ausgabe abgeschlossenOhneZiel = ausfuehren(klaeren(MANDANT, ohneZiel, "abgeschlossen"));
+            assertThat(abgeschlossenOhneZiel.exitCode()).isZero();
+            assertThat(protokollPhase(ohneZiel)).isEqualTo("ABGESCHLOSSEN");
+            assertThat(phase(ohneZiel)).isNull();
+
+            verworfenMitZiel = vorgangAnlegen("UNKLAR", ziel, "LOESCHEN");
+            Ausgabe verworfen = ausfuehren(klaeren(MANDANT, verworfenMitZiel, "verworfen"));
+            assertThat(verworfen.exitCode()).isZero();
+            assertThat(protokollPhase(verworfenMitZiel)).isEqualTo("FEHLGESCHLAGEN");
+            assertThat(phase(verworfenMitZiel)).isNull();
+            sperreEntfernen(MANDANT, ohneZiel);
+            sperreEntfernen(MANDANT, verworfenMitZiel);
+        } finally {
+            anmeldungWiederherstellen();
+            originalAnmeldung = null;
+            sperreEntfernen(MANDANT, mitZiel);
+            if (ohneZiel != null) {
+                sperreEntfernen(MANDANT, ohneZiel);
+            }
+            if (verworfenMitZiel != null) {
+                sperreEntfernen(MANDANT, verworfenMitZiel);
+            }
+        }
+    }
+
+    @Test
+    void keycloakAusfallLaesstVorgangUndZielUnveraendert() throws Exception {
+        vorbereiten(MANDANT);
+        IdentitaetsDienst original = ClientProxy.unwrap(identitaet);
+        var fehlerdienst = new IdentitaetsDienstStub() {
+            @Override
+            public Zielzustand zielzustandLesen(String mandant, String id) {
+                throw new FachFehler(Fehlercode.IDENTITAETSDIENST_NICHT_ERREICHBAR);
+            }
+        };
+        String ziel = fehlerdienst.anlegen(MANDANT.wert(),
+                new IdentitaetsDienst.Neuanlage("synthetic.unreachable", "unreachable@example.invalid",
+                        "Synthetic", "Person"), Rolle.MITARBEITER);
+        UUID vorgang = vorgangAnlegen("UNKLAR", ziel);
+        QuarkusMock.installMockForType(fehlerdienst, IdentitaetsDienst.class);
+        try {
+            mandantAnmelden();
+            Ausgabe ausgabe = ausfuehren(klaeren(MANDANT, vorgang, "abgeschlossen"));
+            assertThat(ausgabe.exitCode()).isEqualTo(3);
+            assertThat(ausgabe.stderr()).contains("IDENTITAETSDIENST_NICHT_ERREICHBAR");
+            assertThat(phase(vorgang)).isEqualTo("UNKLAR");
+            assertThat(anzahlKlaerungen(vorgang)).isZero();
+            assertThat(fehlerdienst.benutzerLesen(MANDANT.wert(), ziel).id()).isEqualTo(ziel);
+        } finally {
+            anmeldungWiederherstellen();
+            originalAnmeldung = null;
+            QuarkusMock.installMockForType(original, IdentitaetsDienst.class);
+            sperreEntfernen(MANDANT, vorgang);
+        }
+    }
+
+    @Test
+    void paralleleKlaerungLehntDenVerlierendenAufrufAb() throws Exception {
+        vorbereiten(MANDANT);
+        IdentitaetsDienst original = ClientProxy.unwrap(identitaet);
+        CountDownLatch pruefungenGestartet = new CountDownLatch(2);
+        CountDownLatch pruefungenFortsetzen = new CountDownLatch(1);
+        var dienst = new IdentitaetsDienstStub() {
+            @Override
+            public Zielzustand zielzustandLesen(String mandant, String id) {
+                pruefungenGestartet.countDown();
+                try {
+                    if (!pruefungenFortsetzen.await(10, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Parallele Zielprüfung nicht freigegeben");
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Parallele Zielprüfung unterbrochen", e);
+                }
+                return super.zielzustandLesen(mandant, id);
+            }
+        };
+        String ziel = dienst.anlegen(MANDANT.wert(),
+                new IdentitaetsDienst.Neuanlage("synthetic.parallel", "parallel@example.invalid",
+                        "Synthetic", "Person"), Rolle.MITARBEITER);
+        UUID vorgang = vorgangAnlegen("UNKLAR", ziel);
+        QuarkusMock.installMockForType(dienst, IdentitaetsDienst.class);
+        mandantAnmelden();
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Ausgabe> erster = executor.submit(() -> ausfuehren(klaeren(MANDANT, vorgang, "abgeschlossen")));
+            Future<Ausgabe> zweiter = executor.submit(() -> ausfuehren(klaeren(MANDANT, vorgang, "abgeschlossen")));
+            assertThat(pruefungenGestartet.await(10, TimeUnit.SECONDS)).isTrue();
+            pruefungenFortsetzen.countDown();
+            Ausgabe ersterAusgabe = erster.get(15, TimeUnit.SECONDS);
+            Ausgabe zweiteAusgabe = zweiter.get(15, TimeUnit.SECONDS);
+            assertThat(List.of(ersterAusgabe.exitCode(), zweiteAusgabe.exitCode()))
+                    .containsExactlyInAnyOrder(0, 1);
+            Ausgabe fehlgeschlagen = ersterAusgabe.exitCode() == 1 ? ersterAusgabe : zweiteAusgabe;
+            assertThat(fehlgeschlagen.stderr()).contains("STATUS_KONFLIKT");
+            assertThat(anzahlKlaerungen(vorgang)).isEqualTo(1);
+            assertThat(phase(vorgang)).isNull();
+        } finally {
+            pruefungenFortsetzen.countDown();
+            executor.shutdownNow();
+            anmeldungWiederherstellen();
+            originalAnmeldung = null;
+            QuarkusMock.installMockForType(original, IdentitaetsDienst.class);
             sperreEntfernen(MANDANT, vorgang);
         }
     }
@@ -160,11 +345,15 @@ class VerwaltungsvorgangKlaerungTest {
     }
 
     private String benutzerAnlegen() {
+        return benutzerAnlegen(MANDANT);
+    }
+
+    private String benutzerAnlegen(MandantCode mandant) {
         String suffix = UUID.randomUUID().toString();
         username = "synthetic.user." + suffix;
         email = "synthetic+" + suffix + "@example.invalid";
         name = "Synthetic-" + suffix;
-        return identitaet.anlegen(MANDANT.wert(),
+        return identitaet.anlegen(mandant.wert(),
                 new IdentitaetsDienst.Neuanlage(username, email, name, "Person"),
                 Rolle.MITARBEITER);
     }
@@ -176,10 +365,18 @@ class VerwaltungsvorgangKlaerungTest {
     }
 
     private UUID vorgangAnlegen(String phase, String ziel) throws Exception {
-        return vorgangAnlegen(MANDANT, phase, ziel);
+        return vorgangAnlegen(MANDANT, phase, ziel, "ANLEGEN");
+    }
+
+    private UUID vorgangAnlegen(String phase, String ziel, String art) throws Exception {
+        return vorgangAnlegen(MANDANT, phase, ziel, art);
     }
 
     private UUID vorgangAnlegen(MandantCode mandant, String phase, String ziel) throws Exception {
+        return vorgangAnlegen(mandant, phase, ziel, "ANLEGEN");
+    }
+
+    private UUID vorgangAnlegen(MandantCode mandant, String phase, String ziel, String art) throws Exception {
         UUID id = UUID.randomUUID();
         try (Connection verbindung = datenquelle.getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement(
@@ -190,14 +387,20 @@ class VerwaltungsvorgangKlaerungTest {
             einfuegen.setString(3, phase);
             einfuegen.executeUpdate();
         }
+        String aktion = switch (art) {
+            case "ANTRAG" -> "BENUTZER_ANTRAG";
+            case "LOESCHEN" -> "BENUTZER_LOESCHEN";
+            default -> "BENUTZER_ANLEGEN";
+        };
         try (Connection verbindung = datenquelle.getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement(
                      "insert into " + mandant.schema() + ".zugriff_protokoll (zeit, aktion, details) "
-                             + "values (clock_timestamp(), 'BENUTZER_ANLEGEN', "
-                             + "jsonb_build_object('vorgangId', ?, 'phase', 'UNKLAR', "
-                             + "'vorgang', 'ANLEGEN', 'ziel', ?))")) {
-            einfuegen.setString(1, id.toString());
-            einfuegen.setString(2, ziel);
+                             + "values (clock_timestamp(), ?, "
+                             + "jsonb_build_object('vorgangId', ?, 'phase', 'UNKLAR', 'vorgang', ?, 'ziel', ?))")) {
+            einfuegen.setString(1, aktion);
+            einfuegen.setString(2, id.toString());
+            einfuegen.setString(3, art);
+            einfuegen.setString(4, ziel);
             einfuegen.executeUpdate();
         }
         return id;

@@ -195,6 +195,19 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     }
 
     @Override
+    public Zielzustand zielzustandLesen(String mandant, String id) {
+        JsonNode benutzer = json(request("GET", user(id), null, null, true, Set.of(404)));
+        if (benutzer == null) {
+            return Zielzustand.NICHT_VORHANDEN;
+        }
+        JsonNode werte = benutzer.path("attributes").path("mandant");
+        if (!werte.isArray() || werte.size() != 1 || !werte.get(0).isTextual()) {
+            return Zielzustand.NICHT_EINDEUTIG;
+        }
+        return mandant.equals(werte.get(0).textValue()) ? Zielzustand.VORHANDEN : Zielzustand.ANDERER_MANDANT;
+    }
+
+    @Override
     public List<RealmBenutzer> seite(int seite) {
         int start = IdentitaetsDienst.seitenanfang(null, seite, MAX_SEITENGROESSE);
         String query = "max=" + MAX_SEITENGROESSE + "&first=" + start;
