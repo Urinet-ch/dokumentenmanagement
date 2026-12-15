@@ -73,13 +73,11 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    Verwendung prüfen. Mehrere Benutzer je Mandant sind erlaubt; weicht ein Benutzername von
    `scan-<mandant>` ab, warnt der Deploy ohne Werte. Einen Alias nur bewusst setzen und die
    Zuordnung prüfen; eine Warnung verhindert den Deploy nicht.
-6. **Benachrichtigungen:** Vor dem Deploy die optionale Repo-Variable
-   `ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN` setzen (oder leer lassen, dann bleibt es beim
-   Log). Der [Workflow-Patch](./sicherung-mandant2-workflow.diff) muss vorher übernommen sein; der
-   Deploy prüft die Adresse und schreibt sie in die `.env`, Compose reicht sie an die API und die
-   Prod-Konfiguration `archiv.benachrichtigung.empfaenger.fabian-aschwanden` ordnet sie dem Mandanten
-   `fabian-aschwanden` zu. Die bestehende Variable
-   `ARCHIV_ALARM_EMPFAENGER_URINET` bleibt unverändert. Zustellung separat prüfen und Empfängerwerte
+6. **Benachrichtigungen:** Es gibt einen gemeinsamen Alarm-Empfänger für alle Mandanten
+   (Entscheid Fabian 15.12.2026): Die Repo-Variable `ARCHIV_ALARM_EMPFAENGER_URINET` gilt auch für
+   `fabian-aschwanden` (Prod-Konfiguration `archiv.benachrichtigung.empfaenger.fabian-aschwanden`
+   liest dieselbe Variable). Eine eigene Variable und ein eigener Workflow-Patch entfallen. Leer
+   heisst weiter nur Log. Zustellung separat prüfen und Empfängerwerte
    nicht hier eintragen.
 7. **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die
    [öffentliche Probe](./go-probe.md) ausführen. Liveness ersetzt die interne Readiness-Prüfung nicht.
@@ -135,9 +133,8 @@ sind trotzdem gesondert nachzuweisen.
 
 - Sicherungsliste und Geschäftsjahr-Variable im freigegebenen Betrieb ergänzen und die
   Wirksamkeit nachweisen.
-- Die Workflow-Patches `sicherung-mandant2-workflow.diff` und `privater-mandant-workflow.diff`
-  gemäss Patchübersicht übernehmen und die Repo-Variablen vor dem
-  Deploy setzen. Anschliessend private Alarmzustellung und, falls private Scans vorgesehen sind,
+- Der Workflow-Patch `privater-mandant-workflow.diff` ist laut Patchübersicht übernommen;
+  die Repo-Variablen vor dem Deploy setzen. Anschliessend private Alarmzustellung und, falls private Scans vorgesehen sind,
   die Zuordnung samt Schlüsselliste im Betrieb prüfen.
 - Erfolgreiche produktive Restore-Probe mit dem privaten Mandanten und gegebenenfalls Anpassung
   der lokalen Übung veranlassen.

@@ -10,7 +10,6 @@ umask 077
 
 ziel="${1:?Aufruf: schreibe-env.sh <ziel>}"
 empfaenger="${ARCHIV_ALARM_EMPFAENGER_URINET:-}"
-empfaenger_privat="${ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN:-}"
 adresse_muster='^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'
 pruefe_empfaenger() {
   local name=$1 adresse=$2
@@ -20,7 +19,6 @@ pruefe_empfaenger() {
   fi
 }
 pruefe_empfaenger URINET "$empfaenger"
-pruefe_empfaenger FABIAN_ASCHWANDEN "$empfaenger_privat"
 scan_mandanten="${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}"
 if [[ ! "$scan_mandanten" =~ ^scan-[a-z0-9]+(-[a-z0-9]+)*=[a-z0-9]+(-[a-z0-9]+)*(,scan-[a-z0-9]+(-[a-z0-9]+)*=[a-z0-9]+(-[a-z0-9]+)*)*$ ]]; then
   echo "::error::Variable ARCHIV_SCAN_MANDANTEN enthält keine gültige Liste; kein Deploy."
@@ -55,5 +53,5 @@ if [[ ! "$host" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z
   echo "::error::Variable HOST_ARCHIV fehlt oder ist kein Hostname; kein Deploy."
   exit 1
 fi
-printf 'ARCHIV_ALARM_EMPFAENGER_URINET=%s\nARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN=%s\nARCHIV_SCAN_MANDANTEN=%s\nARCHIV_BASIS_URL=https://%s\nARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV=%s\n' \
-  "$empfaenger" "$empfaenger_privat" "$scan_mandanten" "$host" "$sicherung_aktiv" > "$ziel"
+printf 'ARCHIV_ALARM_EMPFAENGER_URINET=%s\nARCHIV_SCAN_MANDANTEN=%s\nARCHIV_BASIS_URL=https://%s\nARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV=%s\n' \
+  "$empfaenger" "$scan_mandanten" "$host" "$sicherung_aktiv" > "$ziel"

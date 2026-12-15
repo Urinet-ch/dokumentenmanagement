@@ -47,20 +47,15 @@ Die API liest optionale Empfänger mandantenspezifisch aus:
 | GitHub-Variable | API-Eigenschaft |
 | --- | --- |
 | `ARCHIV_ALARM_EMPFAENGER_URINET` | `archiv.benachrichtigung.empfaenger.urinet` |
-| `ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN` | `archiv.benachrichtigung.empfaenger.fabian-aschwanden` |
+| `ARCHIV_ALARM_EMPFAENGER_URINET` (auch für `fabian-aschwanden`) | `archiv.benachrichtigung.empfaenger.fabian-aschwanden` |
 
 Empfängeradressen werden als GitHub-Variablen gepflegt, nicht als Secret. Ein
 leerer Wert bedeutet, dass der Alarm nur protokolliert und keine Mail versandt
 wird. Das Deploy-Skript akzeptiert pro Mandant nur eine einzelne
-E-Mail-Adresse und schreibt beide Variablen in die Bundle-Umgebung; die
+E-Mail-Adresse und schreibt die Variable in die Bundle-Umgebung; die
 Ausgabe enthält die Adressen nicht.
 
-Der Workflow muss die private Mandantenvariable in beiden Schritten führen:
-in der Log-Maskierung und in der API-Umgebung des Bundles. Die Änderung ist
-als Patch unter
-[`sicherung-mandant2-workflow.diff`](sicherung-mandant2-workflow.diff)
-beigefügt. Sie darf nur nach Prüfung und Übernahme durch die zuständige Person
-in den geschützten Workflow gelangen.
+Der private Mandant nutzt denselben Empfänger wie `urinet` (Entscheid Fabian 15.12.2026); eine eigene Variable und ein Workflow-Patch dafür entfallen.
 
 Die bestehende Überwachungsvariable `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV`
 bleibt davon unabhängig. Sie schaltet die Sicherungsüberwachung für die

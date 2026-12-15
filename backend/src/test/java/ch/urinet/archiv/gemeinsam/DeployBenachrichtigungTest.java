@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Empfänger aus den mandantenspezifischen GitHub-Variablen, die der Deploy als {@code .env} neben {@code compose.yml}
  * legt. Geprüft wird der Weg {@code .env} → Interpolation in {@code compose.yml} → Umgebung der API → jeweilige
  * {@code archiv.benachrichtigung.empfaenger.<mandant>}-Eigenschaft; ohne Wert bleibt es beim Log
- * (MailInhaberBenachrichtigung). Der noch nicht übernommene Workflow-Patch für den privaten Empfänger ist separat
+ * (MailInhaberBenachrichtigung). Der private Mandant nutzt denselben Empfänger (Entscheid Fabian 15.12.2026); ein eigener Workflow-Patch entfällt
  * dokumentiert. Dass prod ohne Passwort und Empfänger startet, zeigt {@link SecretDateienTest}.
  */
 class DeployBenachrichtigungTest {
@@ -42,7 +42,6 @@ class DeployBenachrichtigungTest {
     private static final Path SCHREIBE_ENV = GemeinsamSchritte.REPO.resolve(".github/scripts/schreibe-env.sh");
     private static final String VARIABLE_URINET = "ARCHIV_ALARM_EMPFAENGER_URINET";
     private static final String EMPFAENGER_URINET = "archiv.benachrichtigung.empfaenger.urinet";
-    private static final String VARIABLE_FABIAN = "ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN";
     private static final String EMPFAENGER_FABIAN = "archiv.benachrichtigung.empfaenger.fabian-aschwanden";
     private static final String SCAN_MANDANTEN = "ARCHIV_SCAN_MANDANTEN";
     private static final String SICHERUNG = "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV";
@@ -58,11 +57,12 @@ class DeployBenachrichtigungTest {
     }
 
     @Test
-    void privaterEmpfaengerKommtAusDerEnvDesBundles() throws IOException {
+    void privaterMandantNutztDenGemeinsamenEmpfaenger() throws IOException {
         SmallRyeConfig config = DeployStufeTest.prodConfig(
-                umgebung(Map.of(VARIABLE_FABIAN, "privat@example.invalid")));
+                umgebung(Map.of(VARIABLE_URINET, "inhaber@example.invalid")));
 
-        assertThat(config.getOptionalValue(EMPFAENGER_FABIAN, String.class)).contains("privat@example.invalid");
+        assertThat(config.getOptionalValue(EMPFAENGER_URINET, String.class)).contains("inhaber@example.invalid");
+        assertThat(config.getOptionalValue(EMPFAENGER_FABIAN, String.class)).contains("inhaber@example.invalid");
     }
 
     @Test
@@ -73,14 +73,6 @@ class DeployBenachrichtigungTest {
         assertThat(apiUmgebung).containsEntry(SCAN_MANDANTEN, mapping);
         assertThat(ScanVerzeichnisse.lesen(apiUmgebung.get(SCAN_MANDANTEN)))
                 .containsEntry("scan-fabian", new MandantCode("fabian-aschwanden"));
-    }
-
-    @Test
-    void beideEmpfaengerKommenGleichzeitigAusDerEnv() throws IOException {
-        SmallRyeConfig config = DeployStufeTest.prodConfig(umgebung(Map.of(
-                VARIABLE_URINET, "inhaber@example.invalid", VARIABLE_FABIAN, "privat@example.invalid")));
-        assertThat(config.getOptionalValue(EMPFAENGER_URINET, String.class)).contains("inhaber@example.invalid");
-        assertThat(config.getOptionalValue(EMPFAENGER_FABIAN, String.class)).contains("privat@example.invalid");
     }
 
     @Test
@@ -142,30 +134,19 @@ class DeployBenachrichtigungTest {
 
         assertThat(schreibeEnv(wert, env)).isZero();
         assertThat(Files.readAllLines(env, StandardCharsets.UTF_8)).containsExactly(
-                VARIABLE_URINET + "=" + wert, VARIABLE_FABIAN + "=", SCAN_MANDANTEN + "=scan-urinet=urinet",
+                VARIABLE_URINET + "=" + wert, SCAN_MANDANTEN + "=scan-urinet=urinet",
                 "ARCHIV_BASIS_URL=https://archiv.example.invalid", SICHERUNG + "=false");
     }
 
     @Test
-    void privaterEmpfaengerWirdInDieEnvGeschrieben(@TempDir Path ordner) throws Exception {
-        Path env = ordner.resolve(".env");
-
-        assertThat(schreibeEnv("", "privat@example.invalid", "archiv.example.invalid", null, env)).isZero();
-        assertThat(Files.readAllLines(env, StandardCharsets.UTF_8))
-                .contains(VARIABLE_URINET + "=", VARIABLE_FABIAN + "=privat@example.invalid");
-    }
-
-    @Test
-    void privaterEmpfaengerUndScanZuordnungWerdenInEnvGeschrieben(@TempDir Path ordner) throws Exception {
+    void scanZuordnungWirdZusammenMitDemEmpfaengerInEnvGeschrieben(@TempDir Path ordner) throws Exception {
         Path env = ordner.resolve(".env");
 
         assertThat(schreibeEnv(Map.of(
                 VARIABLE_URINET, "inhaber@example.invalid",
-                VARIABLE_FABIAN, "privat@example.invalid",
                 SCAN_MANDANTEN, "scan-urinet=urinet,scan-fabian=fabian-aschwanden"), env)).isZero();
         assertThat(Files.readAllLines(env, StandardCharsets.UTF_8))
                 .contains(VARIABLE_URINET + "=inhaber@example.invalid",
-                        VARIABLE_FABIAN + "=privat@example.invalid",
                         SCAN_MANDANTEN + "=scan-urinet=urinet,scan-fabian=fabian-aschwanden");
     }
 
@@ -196,7 +177,6 @@ class DeployBenachrichtigungTest {
                 .redirectErrorStream(true);
         pb.environment().put("HOST_ARCHIV", "archiv.example.invalid");
         pb.environment().remove(VARIABLE_URINET);
-        pb.environment().remove(VARIABLE_FABIAN);
         pb.environment().remove(SICHERUNG);
         pb.environment().put(SCAN_MANDANTEN, mapping);
         Process p = pb.start();
@@ -214,21 +194,12 @@ class DeployBenachrichtigungTest {
                 .redirectErrorStream(true);
         pb.environment().put("HOST_ARCHIV", "archiv.example.invalid");
         pb.environment().remove(VARIABLE_URINET);
-        pb.environment().remove(VARIABLE_FABIAN);
         pb.environment().remove(SICHERUNG);
         pb.environment().put(SCAN_MANDANTEN, "scan-urinet=urinet,scan-vhf-gsk=vhf-gsk");
         Process p = pb.start();
         assertThat(p.waitFor(30, TimeUnit.SECONDS)).isTrue();
         assertThat(p.exitValue()).isZero();
         assertThat(new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8)).doesNotContain("::warning::");
-    }
-
-    @Test
-    void ungueltigerPrivaterEmpfaengerBrichtAbOhneEnvZuSchreiben(@TempDir Path ordner) throws Exception {
-        Path env = ordner.resolve(".env");
-
-        assertThat(schreibeEnv(Map.of(VARIABLE_FABIAN, "nicht-eine-adresse"), env)).isEqualTo(1);
-        assertThat(env).doesNotExist();
     }
 
     @ParameterizedTest
@@ -261,15 +232,6 @@ class DeployBenachrichtigungTest {
         assertThat(env).doesNotExist();
     }
 
-    @Test
-    void ungueltigerPrivaterEmpfaengerBrichtAb(@TempDir Path ordner) throws Exception {
-        Path env = ordner.resolve(".env");
-
-        assertThat(schreibeEnv("", "privat@example.invalid\nFREMD=wert", "archiv.example.invalid", null, env))
-                .isEqualTo(1);
-        assertThat(env).doesNotExist();
-    }
-
     /** Ohne gültigen Hostnamen schreibt das Skript keine .env; sonst startet Keycloak nach dem Deploy nicht. */
     @ParameterizedTest
     @ValueSource(strings = {"", "archiv", "archiv.example.invalid/pfad", "archiv.example.invalid:8443", "a b.example.invalid"})
@@ -289,14 +251,9 @@ class DeployBenachrichtigungTest {
     }
 
     private static int schreibeEnv(String wert, String host, String sicherung, Path env) throws Exception {
-        return schreibeEnv(wert, "", host, sicherung, env);
-    }
-
-    private static int schreibeEnv(String wert, String privat, String host, String sicherung, Path env) throws Exception {
         ProcessBuilder pb = new ProcessBuilder("bash", SCHREIBE_ENV.toString(), env.toString())
                 .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
         pb.environment().put(VARIABLE_URINET, wert);
-        pb.environment().put(VARIABLE_FABIAN, privat);
         pb.environment().remove(SCAN_MANDANTEN);
         pb.environment().put("HOST_ARCHIV", host);
         if (sicherung == null) {
@@ -314,7 +271,6 @@ class DeployBenachrichtigungTest {
                 .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
         pb.environment().put("HOST_ARCHIV", "archiv.example.invalid");
         pb.environment().remove(VARIABLE_URINET);
-        pb.environment().remove(VARIABLE_FABIAN);
         pb.environment().remove(SCAN_MANDANTEN);
         pb.environment().remove(SICHERUNG);
         pb.environment().putAll(variablen);
@@ -331,7 +287,7 @@ class DeployBenachrichtigungTest {
             umgebung.put(name, m.replaceAll(r -> Matcher.quoteReplacement(
                     Optional.ofNullable(env.get(r.group(1))).filter(s -> !s.isEmpty()).orElse(r.group(2)))));
         });
-        assertThat(umgebung).containsKeys(VARIABLE_URINET, VARIABLE_FABIAN, SCAN_MANDANTEN);
+        assertThat(umgebung).containsKeys(VARIABLE_URINET, SCAN_MANDANTEN);
         return umgebung;
     }
 }
