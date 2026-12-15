@@ -77,9 +77,18 @@ class DeployLogMaskierungTest(unittest.TestCase):
         self.assertNotIn("GITHUB_API_URL", self.script)
         self.assertNotIn("urllib", self.script)
 
+    def patch_anwenden(self, patch):
+        """Wendet den Patch an; ist er bereits im Workflow übernommen, gilt der Workflow-Stand selbst."""
+        vorwaerts = subprocess.run(["git", "apply", "--check", str(patch)], cwd=self.root,
+                                   capture_output=True)
+        if vorwaerts.returncode == 0:
+            subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
+        else:
+            subprocess.run(["git", "apply", "--reverse", "--check", str(patch)], cwd=self.root, check=True)
+
     def test_patch_maskiert_privaten_empfaenger(self):
         patch = ROOT / "docs/betrieb/sicherung-mandant2-workflow.diff"
-        subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
+        self.patch_anwenden(patch)
         workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
         match = re.search(
             r"      - name: Deploy-Log-Maskierung\n        env:\n.*?        run: \|\n(.*?)\n      - uses:",
@@ -105,8 +114,7 @@ class DeployLogMaskierungTest(unittest.TestCase):
     def test_patch_uebergibt_scan_mapping_und_prueft_schluesselbenutzer(self):
         for name in ("sicherung-mandant2-workflow.diff", "privater-mandant-workflow.diff"):
             patch = ROOT / "docs/betrieb" / name
-            subprocess.run(["git", "apply", "--check", str(patch)], cwd=self.root, check=True)
-            subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
+            self.patch_anwenden(patch)
         workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
         self.assertIn("ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}", workflow)
         self.assertEqual(workflow.count("ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN: ${{ vars."
