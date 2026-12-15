@@ -359,7 +359,6 @@ class DeployHaertungTest {
     @Test
     void probeHaeltBudgetInPhasenDesGeordnetenStartsEin() throws IOException {
         Map<String, Map<String, Object>> probe = dienste(REPO.resolve("deploy/probe/compose.yml"));
-        Map<String, Object> produktionsApi = dienste().get("api");
         assertThat(probe.keySet()).containsExactlyInAnyOrder(
                 "db", "restore-db", "realm-import", "kc", "api", "restore-auth", "restore-vorbereitung", "restore");
         assertThat(bytes(String.valueOf(probe.get("api").get("mem_limit"))))
@@ -390,8 +389,15 @@ class DeployHaertungTest {
                     .containsEntry("condition", "service_healthy");
         }
 
+        // Langsamer verfehlt Keycloak die Wartezeit der API (Lauf vom 15.12.2026)
+        assertThat(new BigDecimal(String.valueOf(probe.get("kc").get("cpus"))))
+                .isGreaterThanOrEqualTo(new BigDecimal("0.2"));
+        assertThat(new BigDecimal(String.valueOf(probe.get("api").get("cpus"))))
+                .isGreaterThanOrEqualTo(new BigDecimal("0.1"));
+
         long speicherBudget = 2048L * 1024 * 1024;
-        BigDecimal cpuBudget = new BigDecimal(String.valueOf(produktionsApi.get("cpus")));
+        // Entscheid Fabian 05.12.2026 (#945, Req 16.30), unabhängig vom Anteil der angehaltenen API
+        BigDecimal cpuBudget = new BigDecimal("0.6");
         for (List<String> phase : List.of(
                 List.of("db", "restore-db"),
                 List.of("db", "realm-import"),

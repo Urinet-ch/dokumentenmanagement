@@ -31,7 +31,7 @@ EIGENE_IMAGES = {
 WERKZEUGE_IMAGE_REFERENZ = "${ARCHIV_WERKZEUGE_IMAGE:-archiv:werkzeuge-current}"
 PROXY_NETZ_REFERENZ = "${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}"
 PROBE_BUDGET_MIB = 2048
-PROBE_BUDGET_CPUS = Decimal("0.2")
+PROBE_BUDGET_CPUS = Decimal("0.6")
 # Stand Infra-Policy, 13.12.2026: Urinet-ch/infomaniak-vps, bin/compose-policy.py (SERVICE_KEYS).
 POLICY_SERVICE_KEYS = frozenset({
     "image", "restart", "env_file", "environment", "networks", "healthcheck", "labels",
