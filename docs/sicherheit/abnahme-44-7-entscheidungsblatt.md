@@ -34,9 +34,9 @@ führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 am 11.12.2026 sowie
 SR-B9-05 am 08.12.2026. Offene Aufgaben oder Restpunkte werden nicht allein durch
 einen nachgeprüften Teilnachweis geschlossen.
 
-Zusätzlich sind **30 Kennungen aus B7, B12 und B14** noch nicht mit dem öffentlichen
-Kurzformenregister abgeglichen. Bis zum Abgleich gelten sie für die Abnahme als
-offen und sind in der obigen Stufensumme nicht enthalten. **Review/Zweitlesung**
+Zusätzlich sind **30 Kennungen aus B7, B12 und B14** mit PR #1258 im öffentlichen
+Kurzformenregister erfasst (Stand 15.12.2026, nach Merge). Sie sind in der obigen
+Stufensumme nicht enthalten; ihr Stand steht im Review-Bericht. **Review/Zweitlesung**
 gleicht sie bis 15.12.2026 vor 44.7 ab und führt die neutralen Kurzformen im
 [Review-Bericht](review-2026-12.md) und im
 [Abschlussbericht](abschlussbericht-2026-12.md) nach; Fabian entscheidet über
@@ -86,8 +86,8 @@ enthalten und dürfen nicht zusätzlich gezählt werden:
 | SR-B11-01 | Netzwerkzugriff der Dienste | hoch / mittel, Entscheid offen | offen |
 | SR-B11-02 | Zugang zu Verwaltungsfunktionen | hoch / mittel, Entscheid offen | offen |
 
-SR-B12-03 ist noch nicht öffentlich abgeglichen und nicht in der Registerzählung
-enthalten; die Einstufung bleibt ebenfalls für Fabian offen.
+SR-B12-03 ist öffentlich erfasst und von Fabian am 15.12.2026 als `mittel` eingestuft
+(umgesetzt am 15.12.2026, Nachprüfung offen).
 
 ## Nachprüfung Infra-Hoch 1 und 2 (15.12.2026)
 Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
@@ -134,8 +134,8 @@ Alle Fristen: vor Freigabe echter Belege, spätestens 31.8.
 ## Abnahme erteilt, wenn …
 
 - jeder Bereich der Priorität 1 eine Abdeckungsnotiz hat;
-- die noch nicht abgeglichenen Kurzformen aus B7, B12 und B14 öffentlich neutral
-  zugeordnet und im Bericht berücksichtigt sind;
+- die Kurzformen aus B7, B12 und B14 öffentlich neutral zugeordnet und im Bericht
+  berücksichtigt sind (mit PR #1258 erledigt; die ASVS-Zuordnung von SR-B7-Z2 bis Z6 bleibt offen);
 - die Prüfliste Betrieb vollständig ausgefüllt und der Nachweis geschützt festgehalten ist;
 - kein kritischer oder hoher Befund offen ist;
 - jeder mittlere Befund nachgeprüft oder von Fabian als Restrisiko angenommen ist;
