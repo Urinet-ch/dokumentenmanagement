@@ -9,8 +9,8 @@ die automatische Analyse, Teile der Angriffs-Tests und die Betriebsprüfung sind
 
 Die öffentliche Kurzformenliste enthält 126 Einträge: keine kritisch, 7 hoch, 26 mittel,
 47 tief und 46 Hinweise. Hoch: alle 7 nachgeprüft (bei einigen bleibt die Gesamtaufgabe
-oder ein Teilpunkt offen). Mittel: 10 nachgeprüft, 8 behoben (meist mit offener Nachprüfung),
-3 angenommen und 5 offen (SR-B7-01, SR-B7-02, SR-B12-02, SR-B12-04, SR-B14-01). Die zwei Hoch-Befunde des
+oder ein Teilpunkt offen). Mittel: 12 nachgeprüft, 1 im Code nachgeprüft mit offenem Betriebsnachweis,
+8 behoben (meist mit offener Nachprüfung), 3 angenommen und 2 offen (SR-B12-02, SR-B12-04). Die zwei Hoch-Befunde des
 Infrastruktur-Reviews sind separat im privaten Register geführt und in diesen Zahlen nicht enthalten;
 beide wurden am 15.12.2026 nachgeprüft. SR-B13-02 und SR-B13-05 («bis dahin angenommen») sind unter «behoben» gezählt. Die Zahlen sind eine Momentaufnahme der öffentlichen
 Kurzformen und keine Aussage über noch ausstehende Prüfungen.
@@ -23,8 +23,8 @@ nimmt keine darüber hinausgehende Freigabe vorweg.
 Entscheid Fabian vom 15.12.2026: **Go für die Security-Abnahme 44.7**, im
 [Go/No-go](../betrieb/go-no-go-18-12.md) vermerkt. Die Bedingungen des
 [Entscheidungsblatts](abnahme-44-7-entscheidungsblatt.md) sind damit nicht nachgewiesen; offen sind
-insbesondere die Prüfliste Betrieb, die passive Staging-Baseline, die Behandlung der fünf offenen
-mittleren Befunde und die Freigabe dieses Berichts.
+insbesondere die Prüfliste Betrieb, die passive Staging-Baseline, die Behandlung der zwei offenen
+mittleren Befunde, der Betriebsnachweis zu SR-B14-01 und die Freigabe dieses Berichts.
 
 ## Quellstand
 
@@ -121,8 +121,8 @@ Gesamtaufgabe.
 | SR-B6-05 | Zuordnung von Eingangsereignissen | Hinweis | offen |
 | SR-B6-06 | Herkunft von Uploads | Hinweis | offen |
 | SR-B6-07 | Netzanschluss des Eingangsdienstes | Hinweis | offen |
-| SR-B7-01 | Erfassung: Abgrenzung aller Belegdaten im Prompt | mittel | offen |
-| SR-B7-02 | Chat: Abgrenzung gespeicherter Metadaten | mittel | offen |
+| SR-B7-01 | Erfassung: Abgrenzung aller Belegdaten im Prompt | mittel | nachgeprüft (15.12.2026) |
+| SR-B7-02 | Chat: Abgrenzung gespeicherter Metadaten | mittel | nachgeprüft (Dezember 2026) |
 | SR-B7-03 | Erfassung: Ausgabegrenzen | tief | behoben |
 | SR-B7-Z1 | Chat-Kontext | Hinweis | nachgeprüft |
 | SR-B7-Z2 | Hinweis zur KI | Hinweis | offen |
@@ -187,7 +187,7 @@ Gesamtaufgabe.
 | SR-B13-11 | Nachweis der Sicherungsherkunft | Hinweis | offen |
 | SR-B13-12 | Zeitpunkt des Sicherungsnachweises | Hinweis | offen |
 | SR-B13-13 | Vollständigkeit der Notfallunterlagen | Hinweis | offen |
-| SR-B14-01 | Keycloak-Ereignisse für Zugangsdaten-Änderungen | mittel | offen |
+| SR-B14-01 | Keycloak-Ereignisse für Zugangsdaten-Änderungen | mittel | nachgeprüft im Code; Betriebsnachweis offen |
 | SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | offen |
 | SR-B14-03 | Protokoll der Anfragegrenzen | tief | offen |
 | SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | offen |
@@ -274,8 +274,8 @@ nachgeprüft oder von Fabian angenommen sein. Dieser Abschnitt ist ein Entwurf, 
 echte Dokumente; Fabian entscheidet über Abnahme und spätere Freigaben.
 
 Stand 15.12.2026: Fabian hat am 15.12.2026 das Go für die Security-Abnahme 44.7 erteilt (Go/No-go); die Bedingungen sind nicht nachgewiesen und dieser Bericht ist nicht freigegeben. Die Gesamtaufgaben von SR-B2-01, SR-B6-01, SR-B6-02 und SR-B8-04 sind noch offen und gelten für die Sperre weiter. Für die Abnahme nach
-Requirement 8.2 fehlen weiterhin: (1) die Behandlung der fünf offenen mittleren Befunde SR-B7-01,
-SR-B7-02, SR-B12-02, SR-B12-04 und SR-B14-01 (nachprüfen oder als Restrisiko annehmen), (2) die
-Nachprüfungen der behobenen mittleren Befunde, (3) die vollständig ausgefüllte Prüfliste Betrieb
-einschliesslich Restore-Probe (16.12.2026), (4) die passive Staging-Baseline und (5) Fabians
+Requirement 8.2 fehlen weiterhin: (1) die Behandlung der zwei offenen mittleren Befunde SR-B12-02
+und SR-B12-04 (nachprüfen oder als Restrisiko annehmen), (2) die Nachprüfungen der behobenen
+mittleren Befunde und der Betriebsnachweis zu SR-B14-01, (3) die vollständig ausgefüllte Prüfliste
+Betrieb einschliesslich Restore-Probe (16.12.2026), (4) die passive Staging-Baseline und (5) Fabians
 ausdrückliche Freigabe dieses Berichts. Bis dahin bleibt dies ein Entwurf.
