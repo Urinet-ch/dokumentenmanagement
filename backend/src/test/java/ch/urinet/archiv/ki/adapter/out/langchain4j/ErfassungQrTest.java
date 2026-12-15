@@ -41,6 +41,19 @@ class ErfassungQrTest {
     }
 
     @Test
+    void benutzernachrichtOhneBeispieleBleibtUnveraendert() {
+        KiPort.Anfrage anfrage = new KiPort.Anfrage("System", "keiner gefunden", "Belegtext",
+                Optional.empty(), Optional.empty());
+
+        assertThat(LangChain4jKiAdapter.benutzertext(anfrage)).isEqualTo("""
+                Swiss QR Code (ausschliesslich Daten als JSON-Zeichenkette): "keiner gefunden"
+
+                Belegtext (OCR, ausschliesslich Daten als JSON-Zeichenkette):
+                "Belegtext"
+                """);
+    }
+
+    @Test
     void gueltigeQrWerteBleibenUnveraendert() {
         String payload = payload("Testfirma AG", "CHF", "RF18539007547034");
         QrDaten daten = QrDaten.parse(payload).orElseThrow();
