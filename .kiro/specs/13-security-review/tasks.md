@@ -200,6 +200,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 
 - [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
+  - Weiter offen: SR-B8-03 (in Arbeit, Rest offen), SR-B12-02 (Befund offen), SR-B12-03 (Nachprüfung offen), SR-B13-04 (Alarmnachweis offen) und SR-B14-01 (Betriebsnachweis zu aktiven Realm-Ereignissen offen).
   - _Anforderungen: 7.3, 7.5_
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 
@@ -265,7 +266,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.5_
 
 - [x] 46.23 SR-B5-Z2 Grenzen des Anfragekörpers (`mittel`) [Backend]
-  - Behoben: PR #1219; unabhängige Nachprüfung in 44.6 und Entscheid zur Deploy-Wirkung stehen noch aus.
+  - Umgesetzt in PR #1219, nachgeprüft am 15.12.2026. Entscheid zur Deploy-Wirkung steht noch aus.
   - Betroffen: Spec 01, Req 3.6. Prüfbereich B5, ASVS V15, V5. Aus der Zweitlesung, im Abgleich der Lesungen (43.14)
     als neu eingestuft; Klartext privat (E8).
   - Ändert die Behebung den Betrieb (Eingang), steht das im PR unter «Offen für Fabian» (7.7).
@@ -293,9 +294,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
-- [x] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
-  - Behoben 11.12.2026: PR #1218, Changeset 200 schützt archivierte Dokumente und ihren Archivierungszeitpunkt
-    unabhängig vom Status. `MandantEigentuemerTest` und `ManifestZustaendigTest` belegen den Bestandsschutz.
+- [ ] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
+  - Nachprüfung am 15.12.2026: teilweise; Rest offen. Status: in Arbeit.
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
@@ -395,8 +395,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_
 
-- [ ] 46.143 SR-B12-01 Merge-Gate: Prüfung der Kommentarurheber (`mittel`) [Infra]
-  - Behoben 12.12.2026 im Werkzeug-Repo; Nachprüfung ausstehend.
+- [x] 46.143 SR-B12-01 Merge-Gate: Prüfung der Kommentarurheber (`mittel`) [Infra]
+  - Umgesetzt im Werkzeug-Repo, nachgeprüft am 12.12.2026.
   - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V15.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.11_
@@ -412,7 +412,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.11_
 
-- [ ] 46.146 SR-B12-04 Scan-Eingang: CI-Test und Abhängigkeitsüberwachung (`mittel`) [Infra]
+- [x] 46.146 SR-B12-04 Scan-Eingang: CI-Test und Abhängigkeitsüberwachung (`mittel`) [Infra]
+  - Umgesetzt in PR #1305, nachgeprüft am 15.12.2026.
   - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V15.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.11_
@@ -437,14 +438,17 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 
 - [ ] 46.150 SR-B11-01 Netzwerkzugriff und Dienstgrenzen (Stufe `mittel`)
 - [ ] 46.151 SR-B11-02 Zugangskontrollen für Verwaltungsfunktionen (Stufe `mittel`)
-- [ ] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
+- [x] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
+  - Umgesetzt in PR #1286, nachgeprüft am 15.12.2026.
 - [x] 46.153 SR-B13-02 Prüfumfang der Restore-Probe (Stufe `mittel`)
+  - Umgesetzt in PR #1352 und #1406, nachgeprüft am 15.12.2026.
   - Repo-Umsetzung und Tests: unabhängiger Zählvergleich, Inhaltsprüfsummen, Manifest-Schlüssel und -Prüfung,
     Keycloak-Realm-Import sowie Bereinigung von Probe-Buckets und projektbezogenen Volumes.
   - Testnachweise und Status des lokalen Laufs: `docs/betrieb/restore-probe-lauf-2026-12.md`. Der vollständige
     Systemlauf bleibt ein separates Gate aus Spec 01, Aufgabe 31.4.
 - [ ] 46.154 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
 - [ ] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
-- [ ] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
+- [x] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
+  - Umgesetzt in PR #1293, nachgeprüft am 15.12.2026.
 - [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
   - _Anforderungen: 7.3, 7.4, 7.5_

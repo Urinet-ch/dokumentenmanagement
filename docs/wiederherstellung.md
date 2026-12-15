@@ -32,7 +32,37 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
 
    Die SHA-256 muss exakt einem Hash im Feld `sicherung` eines geprüften Manifests und dem passenden `sha256`-Eintrag
    in `public.sicherung_export` entsprechen. Ein «neuester» Snapshot ohne Manifestnachweis wird nicht eingespielt.
-3. **Datenbanken und Realm wiederherstellen. Rollen prüfen:** Die Initialisierung legt `archiv_owner`,
+3. **Läufe aus der Zweitkopie abrufen.** Dieses Repository enthält keinen Befehl und keinen ausführbaren Ablauf,
+   um einen ausgewählten Sicherungslauf aus der Zweitkopie abzurufen. `deploy/backup/README.md` hält fest, dass
+   Abruf und Transport der Läufe zum Infra-Repository gehören. Den vollständigen Lauf und alle weiteren vollständigen
+   Läufe, die im `LAUF-MANIFEST` aufgeführte Chiffrate enthalten, mit dem dort freigegebenen Verfahren in ein
+   geschütztes Verzeichnis bereitstellen. Das betrifft auch Chiffrate aus früheren Läufen. Ist dieses Verfahren nicht
+   verfügbar oder kann ein Chiffrat nicht eindeutig zugeordnet werden, hier abbrechen; keinen Abrufbefehl ableiten.
+4. **Prüfsummen prüfen und Artefakte entschlüsseln.** Das Laufverzeichnis des ausgewählten Laufs muss `FERTIG`,
+   `LAUF-MANIFEST` und `SHA256SUMS` enthalten. Das `LAUF-MANIFEST` nennt keine Dateinamen und steht selbst nicht in
+   `SHA256SUMS`; ordne darum jede dort aufgeführte SHA-256 eindeutig der passenden Chiffratdatei über die
+   `SHA256SUMS`-Datei des Laufs zu, der diese Datei enthält. Prüfe für jedes verwendete Laufverzeichnis zuerst
+   `FERTIG` und dann dessen Prüfsummen. Das Arbeitsverzeichnis des folgenden Prüfsummenbefehls ist jeweils das
+   Laufverzeichnis, das die dazugehörige `SHA256SUMS` enthält:
+
+   ```sh
+   sha256sum --strict --check SHA256SUMS
+   ```
+
+   Auf Systemen ohne `sha256sum` verwendet die lokale Restore-Übung `shasum -a 256 --strict -c SHA256SUMS`.
+   Erst wenn alle Manifest-Hashes eindeutig zugeordnet und die Prüfsummen aller verwendeten Läufe gültig sind, die
+   benötigten Artefakte mit dem geschützten privaten Schlüssel entschlüsseln. Für relative Eingabepfade ist das
+   Arbeitsverzeichnis jeweils das Laufverzeichnis der Chiffratdatei; die Ausgabe bleibt im geschützten Verzeichnis.
+   Die Werte sind Platzhalter:
+
+   ```sh
+   age --decrypt --identity <private-schluessel-datei> \
+     --output <entschluesseltes-artefakt> <verschluesseltes-artefakt>
+   ```
+
+   Das Kommando ist aus `deploy/backup/restore-uebung-lokal.sh` belegt; es ist kein Abruf aus der Zweitkopie.
+   Schlüsselinhalt und entschlüsselte Dateien bleiben geschützt.
+5. **Datenbanken und Realm wiederherstellen. Rollen prüfen:** Die Initialisierung legt `archiv_owner`,
    `archiv_app` und `keycloak` an. Die leere Archivdatenbank und ihr Schema `public` gehören `archiv_owner`;
    die leere Keycloak-Datenbank gehört `keycloak`. Vor dem Einspielen Rollen, Eigentümerschaft und
    Berechtigungen der Zielumgebung prüfen. `vector` und `pg_trgm` werden in der Archivdatenbank bei der
@@ -67,7 +97,7 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    tar -xOf keycloak-realm.tar realm/urinet-archiv-realm.json > realm-export.json
    kc.sh import --optimized --file realm-export.json --override true
    ```
-4. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
+6. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
    aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche
    Zuwächse mit wiederholtem `--strom` in zeitlicher Reihenfolge aufführen; als `--inventar` das jüngste Inventar
    verwenden. Inventar und jeder Stromabschnitt müssen V2 sein und denselben Mandantenbezug tragen; die Lauf-ID des
@@ -111,7 +141,7 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    verletzen. Nach einer Wiederherstellung zeigen diese drei Spalten deshalb auf Versions-IDs der alten Quelle, die
    im neuen Bucket nicht existieren. Manifestdateien werden für Prüfung und Export über Schlüssel und SHA-256
    aufgelöst (Aufgabe 5.12); die alten Versions-IDs sind dafür nicht massgeblich.
-5. **Prüfen und Löschfolgen abgleichen.** Die Anzahl wiederhergestellter Objekte mit den Datenbankeinträgen
+7. **Prüfen und Löschfolgen abgleichen.** Die Anzahl wiederhergestellter Objekte mit den Datenbankeinträgen
    abgleichen, Manifeste prüfen und den vorgesehenen Prüflauf erfolgreich abschliessen. Vor erneutem Nutzerzugriff
    müssen auch spätere Löschungen und Mandantenabbauten berücksichtigt werden. Der
    [Verfahrensentwurf zu Löschfolgen](betrieb/loeschfolgen-nach-restore.md) ist noch nicht freigegeben; fehlende
