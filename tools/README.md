@@ -5,6 +5,7 @@
 | `archiv_client.py` | Client für Generator-Uploads und Quellimporte (Spec 01, Req 11.4, 11.5, 11.9; Spec 09, Req 10.7) |
 | `test_archiv_client.py` | Tests zum Client: `python3 -m unittest tools/test_archiv_client.py` |
 | `test_pruefe_speicherbudget.py` | Tests für das Deploy-Speicherbudget: `python3 -m unittest tools/test_pruefe_speicherbudget.py` |
+| `wechsel/vorflug.sh` | Vorflug-Prüfung vor dem Deploy: Secrets/Variablen des Deploy-Workflows vorhanden und gültig, lesend, ohne Werte ([Anleitung](../docs/betrieb/vorflug.md)); Tests: `tools/tests/vorflug-test.sh` |
 | `restore-alarm-test/` | Isolierter Test der Monitoring-Regel für den 35-Tage-Alarm mit synthetischen Zeitreihen |
 | `wechsel/` | Trockenlauf-Werkzeuge für Eingänge, frische Compose-Volumes und sichere S3-Bereinigung/-Prüfung; Details unter [`docs/betrieb/wechsel-stufe-b.md`](../docs/betrieb/wechsel-stufe-b.md) |
 | `pruefe_compose_konsistenz.py` | Statische Prüfung von Compose und Keycloak-Vorlagen; startet keine Dienste |

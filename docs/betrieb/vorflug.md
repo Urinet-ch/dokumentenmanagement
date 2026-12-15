@@ -1,0 +1,30 @@
+# Vorflug-Prüfung vor dem Deploy
+
+`tools/wechsel/vorflug.sh` prüft lesend, ob der Deploy-Workflow alles vorfindet, was er braucht. Es ändert
+nichts und gibt keine Werte aus, nur Urteile je Name.
+
+```sh
+tools/wechsel/vorflug.sh --repo Urinet-ch/dokumentenmanagement
+```
+
+Voraussetzung: `gh` angemeldet mit Leserecht auf Secrets und Variablen des Repos (Namen) sowie `python3`.
+Die Liste der benötigten Secrets und Variablen liest das Skript aus
+`.github/workflows/infomaniak-deploy.yml`; sie bleibt damit automatisch aktuell.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Pflicht-Secret fehlt (Repo oder Umgebung `produktion`) | `FEHLT`, Exit 1 |
+| `ARCHIV_DATA_KEY_VORHER` nicht gesetzt | `HINWEIS` (nur bei Datenschlüssel-Rotation nötig) |
+| Pflicht-Variable fehlt | `FEHLT`, Exit 1 |
+| Optionale Variable fehlt (Scan-Zuordnung, Alarm-Empfänger, Geschäftsjahr-Liste, Sicherungsüberwachung) | `HINWEIS` |
+| `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE` kein gültiges privates CIDR | `FEHLT` |
+| `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` weder `true` noch `false` | `FEHLT` |
+| `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` keine gültige kommagetrennte Mandantenliste | `FEHLT` |
+| `ARCHIV_SCAN_MANDANTEN` ungültige Zuordnung | `FEHLT` (die Schlüsselzeilen je Benutzer prüft der Deploy selbst, das Secret ist nicht lesbar) |
+| `ARCHIV_ALARM_EMPFAENGER_URINET` leer | `HINWEIS`: Alarme nur im Log; keine einzelne Adresse: `FEHLT` |
+| `ARCHIV_STUFE` in `deploy/infomaniak/compose.yml` | `OK` bei B, `HINWEIS` bei A (vor dem Wechsel erwartet; für den B-Deploy muss App-PR #757 gemergt sein), `FEHLT` bei uneinheitlich |
+
+Exit 0: bestanden (Hinweise erlaubt), 1: mindestens ein `FEHLT`, 2: Aufruf oder Zugriff fehlerhaft.
+Der Vorflug ersetzt keinen Betriebsnachweis: Er belegt nur, dass der Deploy an keiner fehlenden oder
+formal ungültigen Einstellung scheitert. Vor dem B-Deploy am 17.12. und vor jedem Deploy mit geänderten
+Einstellungen ausführen. Tests: `tools/tests/vorflug-test.sh`.
