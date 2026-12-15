@@ -101,6 +101,8 @@ class MandantPruefenKommandoTest {
                     var bericht = json.readTree(aus.toString(StandardCharsets.UTF_8));
                     assertThat(bericht.path("pruefpunkte")).isNotEmpty();
                     assertThat(bericht.path("nichtPruefbar").asInt()).isEqualTo(9);
+                    assertThat(status(bericht, "Private Scan-Zuordnung")).isEqualTo("NICHT_PRUEFBAR");
+                    assertThat(status(bericht, "Jahreswechseltest")).isEqualTo("NICHT_PRUEFBAR");
                     assertThat(status(bericht, "Bucket-Versionierung")).isEqualTo("OK");
                     assertThat(status(bericht, "Bucket-Object-Lock")).isEqualTo("OK");
                     assertThat(status(bericht, "Bucket-Policy")).isEqualTo("OK");
@@ -144,6 +146,29 @@ class MandantPruefenKommandoTest {
                     assertThat(kommando.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
                             new PrintStream(policyAusgabe), new PrintStream(fehler))).isEqualTo(1);
                     assertThat(status(json.readTree(policyAusgabe.toString(StandardCharsets.UTF_8)), "Bucket-Policy"))
+                            .isEqualTo("FEHLT");
+                    s3.putBucketPolicy(b -> b.bucket(voll.bucket(praefix)).policy(policy));
+                    String policyMitCondition = """
+                            {"Version":"2012-10-17","Statement":[{"Sid":"KeinBypassGovernance","Effect":"Deny",\
+                            "Principal":"*","Action":"s3:BypassGovernanceRetention","Resource":"arn:aws:s3:::%s/*",\
+                            "Condition":{"Bool":{"aws:SecureTransport":"true"}}}]}
+                            """.formatted(voll.bucket(praefix));
+                    s3.putBucketPolicy(b -> b.bucket(voll.bucket(praefix)).policy(policyMitCondition));
+                    var conditionAusgabe = new ByteArrayOutputStream();
+                    assertThat(kommando.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                            new PrintStream(conditionAusgabe), new PrintStream(fehler))).isEqualTo(1);
+                    assertThat(status(json.readTree(conditionAusgabe.toString(StandardCharsets.UTF_8)), "Bucket-Policy"))
+                            .isEqualTo("FEHLT");
+                    String policyMitPrincipal = """
+                            {"Version":"2012-10-17","Statement":[{"Sid":"KeinBypassGovernance","Effect":"Deny",\
+                            "Principal":{"AWS":"arn:aws:iam::123456789012:root"},\
+                            "Action":"s3:BypassGovernanceRetention","Resource":"arn:aws:s3:::%s/*"}]}
+                            """.formatted(voll.bucket(praefix));
+                    s3.putBucketPolicy(b -> b.bucket(voll.bucket(praefix)).policy(policyMitPrincipal));
+                    var principalAusgabe = new ByteArrayOutputStream();
+                    assertThat(kommando.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                            new PrintStream(principalAusgabe), new PrintStream(fehler))).isEqualTo(1);
+                    assertThat(status(json.readTree(principalAusgabe.toString(StandardCharsets.UTF_8)), "Bucket-Policy"))
                             .isEqualTo("FEHLT");
                     s3.putBucketPolicy(b -> b.bucket(voll.bucket(praefix)).policy(policy));
                     identitaet.aktivieren(voll.wert(), "test", false);

@@ -21,14 +21,20 @@ die Anzahl nicht prüfbarer Punkte; die JSON-Ausgabe enthält dieselbe Anzahl im
 `nichtPruefbar`. Das Kommando ändert keine Mandantendaten, führt keine Migration aus und
 verwendet weder den Eigentümerzugang noch die Auftragsverarbeitung.
 
+Das Kommando ist eine einmalige Go-Prüfung vor der Produktivnutzung, keine laufende
+Produktionsüberwachung. Nach dem Go sind Dokumente und Bucket-Inhalt erwartungsgemäss nicht
+mehr leer; die Prüfpunkte `Dokumente` und `Bucket-Inhalt` melden dann weiterhin `FEHLT` und
+bewirken Exit 1. Diese beiden Ergebnisse sind nach dem Go kein Hinweis auf einen Betriebsfehler
+und dürfen nicht als laufendes Go-Kriterium gelesen werden.
+
 ## Go-Prüfumfang
 
 | Voraussetzung | Ergebnis des Kommandos |
 |---|---|
 | Aktiver Registereintrag, Schema-/Bucket-Zuordnung und vorhandenes Schema | `Mandant`, `Registerzuordnung`, `Schema` |
-| Leerer Startbestand | `Dokumente` muss null Dokumente und `Bucket-Inhalt` null aktuelle/frühere Versionen und Löschmarker melden; andernfalls `FEHLT` |
+| Leerer Startbestand (nur vor Go) | `Dokumente` muss null Dokumente und `Bucket-Inhalt` null aktuelle/frühere Versionen und Löschmarker melden; andernfalls `FEHLT` |
 | Bucket-Grundschutz | `Bucket-Versionierung`, `Bucket-Object-Lock` (aktiv, ohne Standard-Aufbewahrung) und `Bucket-Policy` (Deny für `s3:BypassGovernanceRetention`) |
-| Seed und Konfiguration | `Seed` vergleicht die gespeicherten Seed-Bestandteile mit dem im Kommando-Image enthaltenen Seed. Dokumentarten, Klassifikationen, Regeln, private Steuervorlage und deren Schutzsperren sowie die übrigen ausgewiesenen Konfigurationspunkte werden zusätzlich geprüft. |
+| Seed und Konfiguration | `Seed` vergleicht die gespeicherten Seed-Bestandteile mit dem im Kommando-Image enthaltenen Seed. Fehlt eine Konfigurationsversion, heisst der Fehlerpunkt `Konfiguration` (nicht `Seed`). Dokumentarten, Klassifikationen, Regeln, private Steuervorlage und deren Schutzsperren sowie die übrigen ausgewiesenen Konfigurationspunkte werden zusätzlich geprüft. |
 | Geschäftsjahr nach Belegdatum | `Belegdatum` prüft die Konfiguration des Kommando-Prozesses; für einen privaten Mandanten muss die Regel aktiv sein. |
 | Inhaberrolle | `Inhaber` zählt aktive Inhaber ohne offene erforderliche Aktionen, sofern der Keycloak-Verwaltungszugang konfiguriert und erreichbar ist. |
 | Sicherungszuordnung | `Sicherung` prüft, ob der Mandant in `ARCHIV_MANDANTEN` der Kommando-Umgebung steht. |
