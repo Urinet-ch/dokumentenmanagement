@@ -357,6 +357,7 @@ class NurSpecTest {
     private static final java.util.Map<String, String> OHNE_MARKDOWN = java.util.Map.of(
             "FehlerInjektionTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)",
             "PublicVertragTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)",
+            "RestEingabeGrenzenTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)",
             "WorkflowSecretsTest", "docs/betrieb/secretformate-workflow.diff (Deploy-Vorschlag)");
 
     /**

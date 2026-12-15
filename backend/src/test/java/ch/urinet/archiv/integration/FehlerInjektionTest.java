@@ -428,6 +428,32 @@ class FehlerInjektionTest {
     }
 
     @Test
+    void chunkedAnfrageWirdVorKoerperendeBegrenzt() throws Exception {
+        long grenze = ConfigProvider.getConfig().getValue("archiv.http.max-anfrage", MemorySize.class)
+                .asLongValue();
+        String token = Testanmeldung.token("inhaber-urinet");
+        try (Socket socket = new Socket(java.net.InetAddress.getLoopbackAddress(), RestAssured.port)) {
+            socket.setSoTimeout(10_000);
+            var aus = socket.getOutputStream();
+            aus.write(("POST /api/v1/kontakte HTTP/1.1\r\nHost: " + socket.getInetAddress().getHostName() + "\r\n"
+                    + "Authorization: Bearer " + token + "\r\nContent-Type: application/json\r\n"
+                    + "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                    + Long.toHexString(grenze + 65_536) + "\r\n").getBytes(StandardCharsets.US_ASCII));
+            byte[] daten = new byte[8192];
+            long gesendet = 0;
+            while (gesendet <= grenze) {
+                int anzahl = (int) Math.min(daten.length, grenze + 1 - gesendet);
+                aus.write(daten, 0, anzahl);
+                gesendet += anzahl;
+            }
+            aus.flush();
+            BufferedReader leser = new BufferedReader(new InputStreamReader(socket.getInputStream(),
+                    StandardCharsets.UTF_8));
+            assertThat(leser.readLine()).contains(" 413 ");
+        }
+    }
+
+    @Test
     void angemeldeteChunkedJsonAnfrageInnerhalbDerGrenzeWirdVerarbeitet() throws Exception {
         String name = "Grenzpruefung " + UUID.randomUUID();
         String json = "{\"typ\":\"ORGANISATION\",\"name\":\"" + name + "\"}";
