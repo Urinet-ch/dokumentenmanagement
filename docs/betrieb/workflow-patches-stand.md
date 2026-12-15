@@ -26,6 +26,7 @@ nicht aus, und eine erfolgreiche Vorwärtsprüfung garantiert nicht, dass die
 | `geschaeftsjahr-deploy-workflow.diff` | Geschäftsjahr-Regel im Deploy berücksichtigen | übernommen | Konfiguration und Wirksamkeitsprüfung gemäss [Go-Checkliste](privater-mandant-go.md) |
 | `keycloak-secrets-workflow.diff` | Deploy-Prüfung für Keycloak ergänzen | überholt: Die spätere Deploy-Gruppe änderte und ergänzte den Prüfkontext (#1306). | Deploy-Prüfung |
 | `leistungsmessung-ci.diff` | Leistungsmessung in CI berücksichtigen | überholt: Die spätere Aufteilung des Browser-Jobs änderte den anschliessenden Kontext (#873). | CI-Lasttests; Alternative zu `ci-last-tests.diff` |
+| `privater-mandant-workflow.diff` | Scan-Zuordnung und Schlüsselbenutzer im Deploy ergänzen | offen anwendbar; Repo-Variablen vor dem Deploy setzen | Deploy-Workflow; gemeinsam mit `sicherung-mandant2-workflow.diff` |
 | `namenssperre-salz-workflow.diff` | Deploy-Prüfung der Namenssperre ergänzen | überholt: Die spätere Deploy-Gruppe änderte und ergänzte den Prüfkontext (#1306). | Deploy-Prüfung |
 | `restore-probe-testweg-workflow.diff` | Testweg der Restore-Probe anpassen | konfliktbehaftet: Die Zieldatei fehlt in diesem Repository; eine spätere Änderung im Zielrepo ist hier nicht beurteilbar. | Restore-Workflow im anderen Repository |
 | `restore-zaehlvergleich-workflow.diff` | Zählvergleich im Restore-Test ergänzen | konfliktbehaftet: Die Zieldatei fehlt in diesem Repository; eine spätere Änderung im Zielrepo ist hier nicht beurteilbar. | Restore-Test im anderen Repository |
@@ -35,7 +36,7 @@ nicht aus, und eine erfolgreiche Vorwärtsprüfung garantiert nicht, dass die
 | `sftp-deploy-workflow.diff` | SFTP-Deploy ergänzen | überholt: SFTP-Deploy und spätere Budgetänderungen ersetzten den früheren Kontext (#847, #1253). | SFTP-Deploy und Budgetprüfung |
 | `sicherung-shelltests-workflow.diff` | Sicherungs- und Restore-Shelltests in CI | übernommen | CI-Workflow |
 | `sicherungsalarm-workflow.diff` | Sicherungsalarm im Deploy berücksichtigen | offen anwendbar **nur textuell**: Der Eintrag ist bereits an anderer Stelle vorhanden; nicht erneut anwenden. | Sicherungsprüfung; siehe [Überwachung Stufe B](ueberwachung-stufe-b.md) |
-| `sicherung-mandant2-workflow.diff` | Empfänger des privaten Mandanten maskieren und an die API übergeben | offen anwendbar; nicht übernommen, vor Anwendung prüfen | Sicherungsalarm für Mandant `fabian-aschwanden` |
+| `sicherung-mandant2-workflow.diff` | Empfänger des privaten Mandanten maskieren und an die API übergeben | offen anwendbar; nicht übernommen | Sicherungsalarm für Mandant `fabian-aschwanden` |
 | `speicherbudget-deploy-workflow.diff` | Speicherbudget im Deploy prüfen | übernommen | Budgetprüfung |
 | `traefik-rauchtest-ci.diff` | Rauchtest in CI ergänzen | überholt: Die CI-Gruppe ergänzte den Prüfteil und änderte seinen Kontext (#1305). | CI-Workflow |
 | `werkzeug-dienst-budget-workflow.diff` | Werkzeugdienst und Budget im Deploy berücksichtigen | überholt: Der Werkzeugdienst wurde eingebunden und die Deploy-Gruppe änderte den Kontext (#1181, #1306). | Werkzeugdienst und Deploy-Budget |
@@ -70,3 +71,8 @@ Anwendungsempfehlung für den bereits enthaltenen Sicherungsalarm. Für die
 verbleibende offene Änderung besteht damit keine nachgewiesene
 Patch-Reihenfolge; konfliktbehaftete Patches müssen im jeweiligen Zielrepo
 zuerst neu geprüft werden.
+
+Für den privaten Mandanten wurden beide Patches einzeln und nacheinander auf
+dem Merge-Stand vorwärts geprüft: `sicherung-mandant2-workflow.diff` →
+`privater-mandant-workflow.diff`. Beide sind vor dem Deploy zu übernehmen;
+der erste ergänzt den gemeinsamen Alarm-Empfänger, der zweite die Scan-Zuordnung.

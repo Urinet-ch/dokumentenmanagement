@@ -285,13 +285,17 @@ Alarme der Überwachung (Dokument hängt, Manifest fehlt, Sicherung), gescheiter
 Mail-Eingang und fertiger Jahresexport gehen per Mail an den Inhaber des Mandanten; Betreff und Text nennen nur IDs
 (Req 16.7). Versandt wird über Hostpoint mit dem Postfach `archiv@urinet.ch` (`asmtp.mail.hostpoint.ch`, Port 587,
 STARTTLS, Anmeldung; Entscheid Fabian 14.11.2026). Host, Benutzer und Absender stehen in `application.properties`;
-Fabian setzt nur zwei Werte in den Einstellungen des Repos (Secrets and variables → Actions), nie im Repo selbst:
+Fabian setzt das Postfachpasswort und die Empfänger als Repo-Einstellungen (Secrets and variables → Actions), nie im Repo selbst:
 ```sh
 # Passwort des Postfachs archiv@urinet.ch (dasselbe wie bei der Anmeldung am Postfach); gh fragt verdeckt danach
 gh secret set ARCHIV_SMTP_PASSWORT -R Urinet-ch/dokumentenmanagement
 # Empfänger der Benachrichtigungen für den Mandanten urinet: genau eine Adresse
 gh variable set ARCHIV_ALARM_EMPFAENGER_URINET -R Urinet-ch/dokumentenmanagement --body '<adresse>'
 ```
+- Für den privaten Mandanten kann zusätzlich `ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN` als
+  Repo-Variable gesetzt oder leer gelassen werden. Diese Erweiterung wird erst durch den
+  [Workflow-Patch für den privaten Mandanten](docs/betrieb/privater-mandant-workflow.diff) wirksam;
+  den Patch vor dem Deploy übernehmen und die Variable vorher in den Repo-Einstellungen setzen.
 - Der nächste Deploy legt das Passwort als Secret-Datei `archiv_smtp_passwort` ab (tech.md Regel 7) und den Empfänger
   in die `.env` neben `compose.yml`; `compose.yml` reicht ihn als `ARCHIV_ALARM_EMPFAENGER_URINET` an die API weiter.
   Ist die Variable keine einzelne Adresse, bricht der Deploy vor dem Bundle ab (`.github/scripts/schreibe-env.sh`).

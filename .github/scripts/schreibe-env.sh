@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Schreibt die .env des Bundles (Aufgabe 5.6; Aufruf aus infomaniak-deploy.yml, «Bundle schnüren»): eine Zeile je
 # Variable, Compose interpoliert sie in compose.yml (deploy-app.sh legt die Datei neben compose.yml). Keine Geheimnisse,
-# die gehen nur als Dateien unter secrets/. Alarm-Empfänger je Mandant sind leer oder genau eine Adresse ohne Leerraum,
-# Anführungszeichen oder $; sonst entstünden weitere Zeilen, oder Compose interpolierte weiter. Dann Exit 1, ohne einen
-# Wert zu nennen, und die Datei bleibt ungeschrieben. Zusätzlich schreibt es ARCHIV_BASIS_URL aus HOST_ARCHIV (Workflow-env).
-# Test: DeployBenachrichtigungTest.
+# die gehen nur als Dateien unter secrets/. Die Alarm-Empfänger sind leer oder genau eine Adresse ohne Leerraum,
+# Anführungszeichen oder $; die Scan-Zuordnung enthält eindeutige Benutzerzuordnungen. Ungültige Werte brechen ab,
+# ohne sie zu nennen, und die Datei bleibt ungeschrieben. Zusätzlich schreibt es ARCHIV_BASIS_URL aus HOST_ARCHIV
+# (Workflow-env). Test: DeployBenachrichtigungTest.
 set -euo pipefail
 umask 077
 
@@ -21,6 +21,29 @@ pruefe_empfaenger() {
 }
 pruefe_empfaenger URINET "$empfaenger"
 pruefe_empfaenger FABIAN_ASCHWANDEN "$empfaenger_privat"
+scan_mandanten="${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}"
+if [[ ! "$scan_mandanten" =~ ^scan-[a-z0-9]+(-[a-z0-9]+)*=[a-z0-9]+(-[a-z0-9]+)*(,scan-[a-z0-9]+(-[a-z0-9]+)*=[a-z0-9]+(-[a-z0-9]+)*)*$ ]]; then
+  echo "::error::Variable ARCHIV_SCAN_MANDANTEN enthält keine gültige Liste; kein Deploy."
+  exit 1
+fi
+if ! printf '%s\n' "$scan_mandanten" | awk -F, '
+  {
+    for (i = 1; i <= NF; i++) {
+      split($i, teile, "=")
+      if (benutzer[teile[1]]++) bad = 1
+    }
+  }
+  END { exit bad }
+'; then
+  echo "::error::Variable ARCHIV_SCAN_MANDANTEN ordnet einen Scan-Benutzer mehrfach zu; kein Deploy."
+  exit 1
+fi
+IFS=',' read -r -a scan_eintraege <<< "$scan_mandanten"
+for eintrag in "${scan_eintraege[@]}"; do
+  if [[ "${eintrag%%=*}" != "scan-${eintrag#*=}" ]]; then
+    echo "::warning::Scan-Benutzername entspricht nicht dem Mandanten; Zuordnung und beabsichtigten Alias prüfen."
+  fi
+done
 sicherung_aktiv="${ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV:-false}"
 if [[ "$sicherung_aktiv" != "true" && "$sicherung_aktiv" != "false" ]]; then
   echo "::error::Variable ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV muss true oder false sein; kein Deploy."
@@ -32,5 +55,5 @@ if [[ ! "$host" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z
   echo "::error::Variable HOST_ARCHIV fehlt oder ist kein Hostname; kein Deploy."
   exit 1
 fi
-printf 'ARCHIV_ALARM_EMPFAENGER_URINET=%s\nARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN=%s\nARCHIV_BASIS_URL=https://%s\nARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV=%s\n' \
-  "$empfaenger" "$empfaenger_privat" "$host" "$sicherung_aktiv" > "$ziel"
+printf 'ARCHIV_ALARM_EMPFAENGER_URINET=%s\nARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN=%s\nARCHIV_SCAN_MANDANTEN=%s\nARCHIV_BASIS_URL=https://%s\nARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV=%s\n' \
+  "$empfaenger" "$empfaenger_privat" "$scan_mandanten" "$host" "$sicherung_aktiv" > "$ziel"
