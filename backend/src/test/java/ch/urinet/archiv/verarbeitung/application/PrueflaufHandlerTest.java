@@ -679,10 +679,30 @@ class PrueflaufHandlerTest {
         lauf(handler(speicher, Stufe.P), speicher);
 
         assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG,
-                Optional.of(weiteresDokument), "", Optional.empty()));
+                Optional.of(weiteresDokument), "(fehlt)", Optional.empty()));
         assertThat(speicher.lauf.zaehler().abweichungen()).isEqualTo(1);
         assertThat(mails).isEmpty();
         assertThat(verlaengert).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void ablageortWirdAuchBeiUnbrauchbaremManifestGemeldet() throws Exception {
+        UUID weiteresDokument = UUID.randomUUID();
+        String schluessel = "eingang/2026/" + weiteresDokument + "/1-original.pdf";
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        bestandOverride = Optional.of(Map.of(
+                new Eintrag(DOKUMENT, "original", 1), new Bestand(SHA, Optional.of(SCHLUESSEL)),
+                new Eintrag(weiteresDokument, "original", 1), new Bestand(SHA, Optional.of(schluessel))));
+        manifestInhalt.put(MANIFEST_DATUM, new Unbrauchbar(MANIFEST_DATUM, "synthetisch unbrauchbar"));
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).contains(
+                new Abweichung(Art.MANIFEST_FEHLT, Optional.empty(), "manifest/" + MANIFEST_DATUM, Optional.empty()),
+                new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG, Optional.of(weiteresDokument),
+                        schluessel, Optional.empty()));
     }
 
     @Test
