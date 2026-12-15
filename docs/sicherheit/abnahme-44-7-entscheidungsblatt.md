@@ -114,6 +114,10 @@ Zu den sieben bisher offenen mittleren Befunden:
 - SR-B13-04: behoben; der Alarm wird beim B-Deploy am 17.12.2026 nachgewiesen.
 Alle Fristen: vor Freigabe echter Belege, spätestens 31.8.
 
+Hinweis: Mit den öffentlich erfassten Kurzformen aus B7, B12 und B14 (PR #1258) kommen fünf weitere
+offene mittlere Befunde hinzu: SR-B7-01, SR-B7-02, SR-B12-02, SR-B12-04 und SR-B14-01. Sie sind
+nachzuprüfen oder von Fabian als Restrisiko anzunehmen; die Tabelle oben zählt sie noch nicht.
+
 ## Entscheide und Handlungen für Fabian
 
 | Entscheid / Handlung | Anleitung |
