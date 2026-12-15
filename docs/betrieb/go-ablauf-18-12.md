@@ -7,6 +7,8 @@ Alle Nachweise gehören ins geschützte Wechselprotokoll; hier keine Betriebswer
 Personendaten oder Dokumentinhalte eintragen.
 
 Den Stand der Workflow-Patches und ihre Einordnung für den 18.12. zeigt die [Patchübersicht](./workflow-patches-stand.md).
+Die vollständige, quellengeprüfte Reihenfolge für beide Mandanten steht in der
+[Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 
 | Zeitpunkt | Schritt | Wer | Nachweis/Prüfbefehl | Rückweg |
 | --- | --- | --- | --- | --- |
