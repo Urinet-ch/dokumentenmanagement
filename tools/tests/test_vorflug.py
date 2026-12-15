@@ -1,0 +1,118 @@
+"""Tests für tools/wechsel/vorflug.sh mit einem Stub für gh (keine Netzzugriffe)."""
+import os
+import re
+import stat
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SKRIPT = ROOT / "tools/wechsel/vorflug.sh"
+WORKFLOW = ROOT / ".github/workflows/infomaniak-deploy.yml"
+
+
+def namen(muster):
+    return sorted(set(re.findall(muster, WORKFLOW.read_text(encoding="utf-8"))))
+
+
+SECRETS = namen(r"secrets\.([A-Z0-9_]+)")
+VARS = namen(r"vars\.([A-Z0-9_]+)")
+WERTE = {
+    "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "172.31.254.0/28",
+    "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV": "true",
+    "ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM": "urinet,fabian-aschwanden",
+    "ARCHIV_SCAN_MANDANTEN": "scan-urinet=urinet,scan-fabian=fabian-aschwanden",
+    "ARCHIV_ALARM_EMPFAENGER_URINET": "alarm@example.invalid",
+}
+
+
+class VorflugTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.compose = self.root / "compose.yml"
+        self.compose.write_text("services:\n  api:\n    environment:\n      ARCHIV_STUFE: B\n", encoding="utf-8")
+
+    def gh(self, secrets, variablen, werte):
+        stub = self.root / "gh"
+        zeilen = ["#!/usr/bin/env bash"]
+        zeilen.append('case "$1 $2" in')
+        zeilen.append("  'secret list') " + ("printf '%s\\t2026-12-15T00:00:00Z\\n' " + " ".join(f"'{s}'" for s in secrets) if secrets else ":") + " ;;")
+        zeilen.append("  'variable list') " + ("printf '%s\\t\\t2026-12-15T00:00:00Z\\n' " + " ".join(f"'{v}'" for v in variablen) if variablen else ":") + " ;;")
+        zeilen.append("  'variable get') case \"$3\" in")
+        for name, wert in werte.items():
+            zeilen.append(f"    {name}) printf '%s' '{wert}' ;;")
+        zeilen.append("    *) ;; esac ;;")
+        zeilen.append("esac")
+        stub.write_text("\n".join(zeilen) + "\n", encoding="utf-8")
+        stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
+        return stub
+
+    def laufen(self, secrets=None, variablen=None, werte=None, compose=None):
+        stub = self.gh(SECRETS if secrets is None else secrets, VARS if variablen is None else variablen,
+                       WERTE if werte is None else werte)
+        env = dict(os.environ, VORFLUG_GH=str(stub), VORFLUG_COMPOSE=str(compose or self.compose))
+        return subprocess.run(["bash", str(SKRIPT)], env=env, capture_output=True, text=True)
+
+    def test_alles_vorhanden_besteht_ohne_werte_in_der_ausgabe(self):
+        erg = self.laufen()
+        self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
+        self.assertIn("Vorflug bestanden", erg.stdout)
+        for wert in WERTE.values():
+            self.assertNotIn(wert, erg.stdout + erg.stderr)
+
+    def test_fehlendes_pflichtsecret_faellt_durch(self):
+        erg = self.laufen(secrets=[s for s in SECRETS if s != "ARCHIV_DATA_KEY"])
+        self.assertEqual(erg.returncode, 1)
+        self.assertIn("FEHLT: Secret ARCHIV_DATA_KEY", erg.stdout)
+
+    def test_optionales_secret_ist_nur_hinweis(self):
+        erg = self.laufen(secrets=[s for s in SECRETS if s != "ARCHIV_DATA_KEY_VORHER"])
+        self.assertEqual(erg.returncode, 0, erg.stdout)
+        self.assertIn("HINWEIS: Secret ARCHIV_DATA_KEY_VORHER", erg.stdout)
+
+    def test_fehlende_pflichtvariable_faellt_durch(self):
+        erg = self.laufen(variablen=[v for v in VARS if v != "INFOMANIAK_HOST"])
+        self.assertEqual(erg.returncode, 1)
+        self.assertIn("FEHLT: Variable INFOMANIAK_HOST", erg.stdout)
+
+    def test_ungueltige_werte_fallen_durch(self):
+        for name, wert in (("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", "8.8.8.8/24"),
+                           ("ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV", "ja"),
+                           ("ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM", "urinet, fabian-aschwanden"),
+                           ("ARCHIV_SCAN_MANDANTEN", "scan-urinet=urinet,scan-urinet"),
+                           ("ARCHIV_ALARM_EMPFAENGER_URINET", "a@b.invalid,c@d.invalid")):
+            with self.subTest(name=name):
+                erg = self.laufen(werte=dict(WERTE, **{name: wert}))
+                self.assertEqual(erg.returncode, 1, erg.stdout)
+                self.assertIn(f"FEHLT: Wert {name}", erg.stdout)
+                self.assertNotIn(wert, erg.stdout)
+
+    def test_leerer_alarm_empfaenger_ist_hinweis(self):
+        erg = self.laufen(werte=dict(WERTE, ARCHIV_ALARM_EMPFAENGER_URINET=""))
+        self.assertEqual(erg.returncode, 0, erg.stdout)
+        self.assertIn("HINWEIS: Wert ARCHIV_ALARM_EMPFAENGER_URINET", erg.stdout)
+
+    def test_stufe_a_ist_hinweis_uneinheitlich_faellt_durch(self):
+        self.compose.write_text("      ARCHIV_STUFE: A\n", encoding="utf-8")
+        erg = self.laufen()
+        self.assertEqual(erg.returncode, 0)
+        self.assertIn("HINWEIS: Compose-Stufe", erg.stdout)
+        self.compose.write_text("      ARCHIV_STUFE: A\n      ARCHIV_STUFE: B\n", encoding="utf-8")
+        erg = self.laufen()
+        self.assertEqual(erg.returncode, 1)
+        self.assertIn("FEHLT: Compose-Stufe", erg.stdout)
+
+    def test_nicht_lesbare_secrets_sind_aufrufentscheid_zwei(self):
+        erg = self.laufen(secrets=[])
+        self.assertEqual(erg.returncode, 2)
+
+    def test_unbekannte_option(self):
+        erg = subprocess.run(["bash", str(SKRIPT), "--x"], capture_output=True, text=True)
+        self.assertEqual(erg.returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
