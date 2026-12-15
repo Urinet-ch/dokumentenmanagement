@@ -274,7 +274,8 @@ start_minio() {
   printf 'aws-sigv4 = "aws:amz:us-east-1:s3"\nuser = "%s:%s"\n' \
     "$minio_id" "$minio_secret" > "$curl_config"
   chmod 600 "$curl_config"
-  for bucket in urinet-archiv-p-urinet urinet-archiv-p-vhf-gsk; do
+  # Ziel-Buckets aus dem Sicherungsindex ableiten, damit ein neuer Mandant hier nicht vergessen geht.
+  while IFS= read -r bucket; do
     if ! http=$(curl --config "$curl_config" --silent --output /dev/null --write-out '%{http_code}' \
       --max-time 10 --request PUT --header 'x-amz-bucket-object-lock-enabled: true' \
       "http://127.0.0.1:$port/$bucket"); then
@@ -285,7 +286,7 @@ start_minio() {
       printf 'MinIO-Bucket konnte nicht vorbereitet werden (HTTP %s).\n' "$http" >&2
       return 3
     fi
-  done
+  done < <(awk -F '\t' '$2 != "-" { print "urinet-archiv-p-" $2 }' "$fixture_root/sammlung/index" | sort -u)
 }
 
 sample_stats() {
