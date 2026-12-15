@@ -417,17 +417,20 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.11_
 
-- [ ] 46.147 SR-B14-01 Keycloak-Ereignisse für Zugangsdaten-Änderungen (`mittel`) [Infra]
+- [x] 46.147 SR-B14-01 Keycloak-Ereignisse für Zugangsdaten-Änderungen (`mittel`) [Infra]
+  - Umgesetzt in PR #1260; im Code nachgeprüft, Betriebsnachweis offen.
   - Betroffen: Spec 13, Req 3.14. Prüfbereich B14, ASVS V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.13_
 
-- [ ] 46.148 SR-B7-01 Erfassung: Abgrenzung aller Belegdaten im Prompt (`mittel`) [Backend]
+- [x] 46.148 SR-B7-01 Erfassung: Abgrenzung aller Belegdaten im Prompt (`mittel`) [Backend]
+  - Umgesetzt in PR #1261; nachgeprüft am 15.12.2026.
   - Betroffen: Spec 01, Req 7.1; Spec 13, Req 3.7. Prüfbereich B7, ASVS V1.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.7_
 
-- [ ] 46.149 SR-B7-02 Chat: Abgrenzung gespeicherter Metadaten (`mittel`) [Backend]
+- [x] 46.149 SR-B7-02 Chat: Abgrenzung gespeicherter Metadaten (`mittel`) [Backend]
+  - Umgesetzt in PR #1259 und #1269; nachgeprüft im Dezember 2026.
   - Betroffen: Spec 02, Req 5.3; Spec 13, Req 3.7. Prüfbereich B7, ASVS V1.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.7_
