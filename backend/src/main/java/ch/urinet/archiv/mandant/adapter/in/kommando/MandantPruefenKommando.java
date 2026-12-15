@@ -12,12 +12,14 @@ import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.core.exception.SdkClientException;
-import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
+import software.amazon.awssdk.services.s3.model.ObjectLockEnabled;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -31,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -51,6 +54,7 @@ public class MandantPruefenKommando {
     private final boolean smtpPasswortNurDatei;
     private final MeterRegistry kennzahlen;
     private final Supplier<String> sicherungsliste;
+    private final Function<String, Optional<String>> alarmEmpfaenger;
 
     @Inject
     public MandantPruefenKommando(Instance<AgroalDataSource> datenquelle, S3Client s3,
@@ -63,7 +67,9 @@ public class MandantPruefenKommando {
             boolean smtpPasswortNurDatei,
             MeterRegistry kennzahlen, @ConfigProperty(name = "ARCHIV_MANDANTEN") Optional<String> liste) {
         this(datenquelle::get, s3, praefix, json, seed, geschaeftsjahr, identitaet, keycloakUrl, keycloakSecret,
-                smtpPasswortNurDatei, kennzahlen, () -> liste.orElse(null));
+                smtpPasswortNurDatei, kennzahlen, () -> liste.orElse(null),
+                code -> ConfigProvider.getConfig().getOptionalValue(
+                        "archiv.benachrichtigung.empfaenger." + code, String.class));
     }
 
     MandantPruefenKommando(AgroalDataSource datenquelle, S3Client s3, String praefix,
@@ -71,13 +77,23 @@ public class MandantPruefenKommando {
             IdentitaetsDienst identitaet, Optional<String> keycloakUrl, Optional<String> keycloakSecret,
             boolean smtpPasswortNurDatei, MeterRegistry kennzahlen, Supplier<String> sicherungsliste) {
         this(() -> datenquelle, s3, praefix, json, seed, geschaeftsjahr, identitaet, keycloakUrl, keycloakSecret,
-                smtpPasswortNurDatei, kennzahlen, sicherungsliste);
+                smtpPasswortNurDatei, kennzahlen, sicherungsliste, code -> Optional.of("test"));
+    }
+
+    MandantPruefenKommando(AgroalDataSource datenquelle, S3Client s3, String praefix,
+            ObjectMapper json, KonfigurationSeed seed, GeschaeftsjahrRichtlinie geschaeftsjahr,
+            IdentitaetsDienst identitaet, Optional<String> keycloakUrl, Optional<String> keycloakSecret,
+            boolean smtpPasswortNurDatei, MeterRegistry kennzahlen, Supplier<String> sicherungsliste,
+            Function<String, Optional<String>> alarmEmpfaenger) {
+        this(() -> datenquelle, s3, praefix, json, seed, geschaeftsjahr, identitaet, keycloakUrl, keycloakSecret,
+                smtpPasswortNurDatei, kennzahlen, sicherungsliste, alarmEmpfaenger);
     }
 
     private MandantPruefenKommando(Supplier<AgroalDataSource> datenquelle, S3Client s3, String praefix,
             ObjectMapper json, KonfigurationSeed seed, GeschaeftsjahrRichtlinie geschaeftsjahr,
             IdentitaetsDienst identitaet, Optional<String> keycloakUrl, Optional<String> keycloakSecret,
-            boolean smtpPasswortNurDatei, MeterRegistry kennzahlen, Supplier<String> sicherungsliste) {
+            boolean smtpPasswortNurDatei, MeterRegistry kennzahlen, Supplier<String> sicherungsliste,
+            Function<String, Optional<String>> alarmEmpfaenger) {
         this.datenquelle = datenquelle;
         this.s3 = s3;
         this.praefix = praefix;
@@ -90,6 +106,7 @@ public class MandantPruefenKommando {
         this.smtpPasswortNurDatei = smtpPasswortNurDatei;
         this.kennzahlen = kennzahlen;
         this.sicherungsliste = sicherungsliste;
+        this.alarmEmpfaenger = alarmEmpfaenger;
     }
 
     record Aufruf(MandantCode code, boolean json) {}
@@ -149,6 +166,7 @@ public class MandantPruefenKommando {
     Bericht pruefen(MandantCode code) throws SQLException, IOException {
         List<Pruefpunkt> punkte = new ArrayList<>();
         JsonNode aktuelleKonfiguration = null;
+        JsonNode gespeicherterSeed = null;
         JsonNode erwarteterSeed;
         try {
             erwarteterSeed = json.valueToTree(seed.lesen(code));
@@ -156,6 +174,7 @@ public class MandantPruefenKommando {
             erwarteterSeed = json.createObjectNode();
             punkt(punkte, "Seed-Datei", false, "Seed-Datei fehlt oder ist ungültig.");
         }
+        JsonNode seedErwartet = erwarteterSeed;
         try (Connection db = datenquelle.get().getConnection()) {
             db.setReadOnly(true);
             try (PreparedStatement register = db.prepareStatement(
@@ -190,33 +209,45 @@ public class MandantPruefenKommando {
                          ResultSet row = dokumente.executeQuery()) {
                         row.next();
                         long anzahl = row.getLong(1);
-                        punkt(punkte, "Dokumente", true,
-                                "Anzahl: " + anzahl + (anzahl == 0 ? " (leer)." : " (nicht leer)."));
+                        punkt(punkte, "Dokumente", anzahl == 0,
+                                "Anzahl: " + anzahl + (anzahl == 0
+                                        ? " (Startbestand leer)." : " (Startbestand muss leer sein)."));
                     }
                 } else {
                     punkt(punkte, "Dokumente", false, "Dokumenttabelle fehlt.");
                 }
                 if (tabelleVorhanden(db, code.schema() + ".konfiguration_version")) {
                     try (PreparedStatement abfrage = db.prepareStatement(
-                            "select inhalt::text, exists(select 1 from " + code.schema()
-                            + ".konfiguration_version where quelle = 'SEED') from " + code.schema()
+                            "select inhalt::text from " + code.schema()
                             + ".konfiguration_version order by version desc limit 1");
                          ResultSet row = abfrage.executeQuery()) {
                         if (row.next()) {
                             aktuelleKonfiguration = json.readTree(row.getString(1));
-                            punkt(punkte, "Seed", row.getBoolean(2), "Seed-Version prüfen.");
                         } else {
-                            punkt(punkte, "Seed", false, "Konfigurationsversion fehlt.");
+                            punkt(punkte, "Konfiguration", false, "Konfigurationsversion fehlt.");
+                        }
+                    }
+                    try (PreparedStatement abfrage = db.prepareStatement(
+                            "select inhalt::text from " + code.schema()
+                            + ".konfiguration_version where quelle = 'SEED' order by version limit 1");
+                         ResultSet row = abfrage.executeQuery()) {
+                        if (row.next()) {
+                            gespeicherterSeed = json.readTree(row.getString(1));
                         }
                     }
                 } else {
-                    punkt(punkte, "Seed", false, "Konfigurationstabelle fehlt.");
+                    punkt(punkte, "Konfiguration", false, "Konfigurationstabelle fehlt.");
                 }
             } else {
-                punkt(punkte, "Seed", false, "Mangels Schema nicht prüfbar.");
+                punkt(punkte, "Konfiguration", false, "Mangels Schema nicht prüfbar.");
             }
         }
         if (aktuelleKonfiguration != null) {
+            JsonNode seedImRegister = gespeicherterSeed;
+            boolean seedGeladen = seedImRegister != null
+                    && List.of("arten", "klassifikationen", "regeln", "kiTexte", "dateinamenRegeln", "steuer")
+                            .stream().allMatch(feld -> seedErwartet.path(feld).equals(seedImRegister.path(feld)));
+            punkt(punkte, "Seed", seedGeladen, "Eingespielte Seed-Konfiguration prüfen.");
             for (String feld : List.of("arten", "klassifikationen", "regeln")) {
                 JsonNode erwartet = erwarteterSeed.path(feld);
                 JsonNode aktuell = aktuelleKonfiguration.path(feld);
@@ -266,13 +297,14 @@ public class MandantPruefenKommando {
             punkt(punkte, "Konfiguration", false, "Nicht prüfbar.");
         }
         bucketPruefen(code, punkte);
+        bucketSchutzPruefen(code, punkte);
         String liste = sicherungsliste.get();
         if (liste == null) {
             punkte.add(new Pruefpunkt("Sicherung", "NICHT_PRUEFBAR",
-                    "Sicherungsliste in der Sicherungsumgebung prüfen."));
+                    "ARCHIV_MANDANTEN im Kommando-Prozess fehlt; Sicherungsumgebung separat prüfen."));
         } else {
             punkt(punkte, "Sicherung", List.of(liste.strip().split("\\s+")).contains(code.wert()),
-                    "Sicherungsliste in der Sicherungsumgebung bestätigen.");
+                    "Kommando-Liste prüfen; tatsächliche Sicherung separat nachweisen.");
         }
         if (keycloakUrl.filter(s -> !s.isBlank()).isEmpty() || keycloakSecret.filter(s -> !s.isBlank()).isEmpty()) {
             punkte.add(new Pruefpunkt("Inhaber", "NICHT_PRUEFBAR", "Identitätsdienst nicht konfiguriert."));
@@ -293,6 +325,29 @@ public class MandantPruefenKommando {
         }
         punkte.add(new Pruefpunkt("Mailanmeldung", "NICHT_PRUEFBAR",
                 "SMTP-Anmeldung wird im Kommando-Prozess nicht geprüft."));
+        Optional<String> empfaenger = alarmEmpfaenger.apply(code.wert());
+        boolean empfaengerGesetzt = empfaenger.filter(wert -> !wert.isBlank()).isPresent();
+        punkt(punkte, "Alarmempfänger", empfaengerGesetzt,
+                empfaengerGesetzt ? "Konfiguration gesetzt; Zustellung separat prüfen."
+                        : "Konfiguration für diesen Mandanten fehlt oder ist leer.");
+        punkte.add(new Pruefpunkt("Sicherungsbetrieb", "NICHT_PRUEFBAR",
+                "Tatsächlich eingesetzte Sicherungsliste und Sicherungslauf separat prüfen."));
+        punkte.add(new Pruefpunkt("Restore-Probe", "NICHT_PRUEFBAR",
+                "Vollständige Sicherungs- und Restore-Probe separat nachweisen."));
+        punkte.add(new Pruefpunkt("Alarmzustellung", "NICHT_PRUEFBAR",
+                "Zustellung an den konfigurierten Empfänger separat prüfen."));
+        punkte.add(new Pruefpunkt("Keycloak-Anmeldung", "NICHT_PRUEFBAR",
+                "Anmeldung und Passkey separat prüfen; beim privaten Mandanten zusätzlich die getrennte Identität."));
+        punkte.add(new Pruefpunkt("Mandantenisolation", "NICHT_PRUEFBAR",
+                "Isolation beider Mandanten separat testen."));
+        punkte.add(new Pruefpunkt("Betriebsfreigaben", "NICHT_PRUEFBAR",
+                "Deploy, Health, Überwachung, Sicherheitsabnahme und Go-Entscheid separat nachweisen."));
+        if ("PRIVAT".equals(seedErwartet.path("steuer").path("mandantenart").asText())) {
+            punkte.add(new Pruefpunkt("Private Scan-Zuordnung", "NICHT_PRUEFBAR",
+                    "SFTP-Zuordnung nicht geprüft; ohne freigegebenen Weg geschlossen lassen."));
+            punkte.add(new Pruefpunkt("Jahreswechseltest", "NICHT_PRUEFBAR",
+                    "Eingang im Folgejahr mit Belegdatum des Vorjahrs erst zum möglichen Zeitpunkt prüfen."));
+        }
         return new Bericht(List.copyOf(punkte));
     }
 
@@ -307,22 +362,109 @@ public class MandantPruefenKommando {
             }
             punkt(punkte, "Bucket", true,
                     "Versionen und Löschmarker: " + anzahl + (anzahl == 0 ? " (leer)." : " (nicht leer)."));
+            punkt(punkte, "Bucket-Inhalt", anzahl == 0,
+                    anzahl == 0 ? "Startbestand leer." : "Startbestand muss leer sein.");
         } catch (S3Exception e) {
             if (e.statusCode() == 404) {
                 punkt(punkte, "Bucket", false, "Bucket fehlt.");
+                punkt(punkte, "Bucket-Inhalt", false, "Bucket fehlt.");
                 punkte.add(new Pruefpunkt("Bucket-Versionierung", "NICHT_PRUEFBAR", "Bucket fehlt."));
             } else {
                 LOG.errorf("Bucketprüfung fehlgeschlagen: Status %d", e.statusCode());
                 punkte.add(new Pruefpunkt("Bucket", "NICHT_PRUEFBAR", "Zugriff auf Bucket prüfen."));
+                punkte.add(new Pruefpunkt("Bucket-Inhalt", "NICHT_PRUEFBAR", "Zugriff auf Bucket prüfen."));
                 punkte.add(new Pruefpunkt("Bucket-Versionierung", "NICHT_PRUEFBAR",
                         "Zugriff auf Bucket prüfen."));
             }
         } catch (SdkClientException e) {
             LOG.errorf("Bucketprüfung fehlgeschlagen: %s", e.getClass().getSimpleName());
             punkte.add(new Pruefpunkt("Bucket", "NICHT_PRUEFBAR", "Verbindung zur Ablage prüfen."));
+            punkte.add(new Pruefpunkt("Bucket-Inhalt", "NICHT_PRUEFBAR", "Verbindung zur Ablage prüfen."));
             punkte.add(new Pruefpunkt("Bucket-Versionierung", "NICHT_PRUEFBAR",
                     "Verbindung zur Ablage prüfen."));
         }
+    }
+
+    private void bucketSchutzPruefen(MandantCode code, List<Pruefpunkt> punkte) {
+        String bucket = code.bucket(praefix);
+        try {
+            var konfiguration = s3.getObjectLockConfiguration(r -> r.bucket(bucket)).objectLockConfiguration();
+            boolean geschuetzt = konfiguration != null
+                    && konfiguration.objectLockEnabled() == ObjectLockEnabled.ENABLED
+                    && konfiguration.rule() == null;
+            punkt(punkte, "Bucket-Object-Lock", geschuetzt,
+                    "Object Lock muss aktiviert sein; Standard-Aufbewahrung darf nicht gesetzt sein.");
+        } catch (S3Exception e) {
+            if (e.statusCode() == 404) {
+                punkt(punkte, "Bucket-Object-Lock", false, "Object Lock-Konfiguration fehlt.");
+            } else {
+                LOG.errorf("Object-Lock-Prüfung fehlgeschlagen: Status %d", e.statusCode());
+                punkte.add(new Pruefpunkt("Bucket-Object-Lock", "NICHT_PRUEFBAR",
+                        "Object Lock-Konfiguration prüfen."));
+            }
+        } catch (SdkClientException e) {
+            LOG.errorf("Object-Lock-Prüfung fehlgeschlagen: %s", e.getClass().getSimpleName());
+            punkte.add(new Pruefpunkt("Bucket-Object-Lock", "NICHT_PRUEFBAR",
+                    "Verbindung zur Ablage prüfen."));
+        }
+        try {
+            String richtlinie = s3.getBucketPolicy(r -> r.bucket(bucket)).policy();
+            boolean geschuetzt;
+            try {
+                geschuetzt = bucketPolicySchuetzt(richtlinie, bucket);
+            } catch (IOException e) {
+                geschuetzt = false;
+            }
+            punkt(punkte, "Bucket-Policy", geschuetzt,
+                    "Deny auf s3:BypassGovernanceRetention für alle Prinzipale prüfen.");
+        } catch (S3Exception e) {
+            if (e.statusCode() == 404) {
+                punkt(punkte, "Bucket-Policy", false, "Bucket Policy fehlt.");
+            } else {
+                LOG.errorf("Bucket-Policy-Prüfung fehlgeschlagen: Status %d", e.statusCode());
+                punkte.add(new Pruefpunkt("Bucket-Policy", "NICHT_PRUEFBAR", "Bucket Policy prüfen."));
+            }
+        } catch (SdkClientException e) {
+            LOG.errorf("Bucket-Policy-Prüfung fehlgeschlagen: %s", e.getClass().getSimpleName());
+            punkte.add(new Pruefpunkt("Bucket-Policy", "NICHT_PRUEFBAR",
+                    "Verbindung zur Ablage prüfen."));
+        }
+    }
+
+    private boolean bucketPolicySchuetzt(String richtlinie, String bucket) throws IOException {
+        JsonNode statementen = json.readTree(richtlinie);
+        if (statementen == null) {
+            return false;
+        }
+        statementen = statementen.path("Statement");
+        String ressourcenname = "arn:aws:s3:::" + bucket + "/*";
+        if (statementen.isObject()) {
+            return statementSchuetzt(statementen, ressourcenname);
+        }
+        return statementen.isArray() && StreamSupport.stream(statementen.spliterator(), false)
+                .anyMatch(statement -> statementSchuetzt(statement, ressourcenname));
+    }
+
+    private static boolean statementSchuetzt(JsonNode statement, String ressourcenname) {
+        return "Deny".equals(statement.path("Effect").asText())
+                && enthaelt(statement.path("Action"), "s3:BypassGovernanceRetention")
+                && enthaelt(statement.path("Resource"), ressourcenname)
+                && allePrinzipale(statement.path("Principal"))
+                && statement.path("Condition").isMissingNode();
+    }
+
+    private static boolean enthaelt(JsonNode knoten, String wert) {
+        if (knoten.isTextual()) {
+            return wert.equals(knoten.asText());
+        }
+        return knoten.isArray() && StreamSupport.stream(knoten.spliterator(), false)
+                .anyMatch(element -> element.isTextual() && wert.equals(element.asText()));
+    }
+
+    private static boolean allePrinzipale(JsonNode principal) {
+        JsonNode aws = principal.path("AWS");
+        return "*".equals(principal.asText()) || "*".equals(aws.asText())
+                || aws.isArray() && aws.size() == 1 && "*".equals(aws.get(0).asText());
     }
 
     private void kennzahl(List<Pruefpunkt> punkte, String name, String kennzahl) {
