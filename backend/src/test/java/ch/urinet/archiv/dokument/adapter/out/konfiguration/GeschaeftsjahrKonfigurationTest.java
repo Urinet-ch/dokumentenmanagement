@@ -45,6 +45,14 @@ class GeschaeftsjahrKonfigurationTest {
         assertThat(richtlinie.folgtBelegdatum(new MandantCode("vhf-gsk"))).isFalse();
     }
 
+    @Test
+    void leerzeichenUmMandantenCodesWerdenEntfernt() {
+        var richtlinie = new GeschaeftsjahrKonfiguration("urinet, privat-test ");
+        assertThat(richtlinie.folgtBelegdatum(new MandantCode("urinet"))).isTrue();
+        assertThat(richtlinie.folgtBelegdatum(new MandantCode("privat-test"))).isTrue();
+        assertThat(richtlinie.folgtBelegdatum(new MandantCode("vhf-gsk"))).isFalse();
+    }
+
     @ParameterizedTest(name = "{0}: Eingang {1}, Belegdatum {2} → Geschäftsjahr {3}")
     @MethodSource("jahreswechselFaelle")
     void jahreswechselMitFestemEingangszeitpunkt(String mandant, ZonedDateTime lokalerEingang,
@@ -69,7 +77,8 @@ class GeschaeftsjahrKonfigurationTest {
 
     @Test
     void ungueltigeCodesVerhindernDenStart() {
-        for (String codes : new String[]{"urinet,Privat", "urinet,", "p-test", "urinet,ein_code"}) {
+        for (String codes : new String[]{"urinet,Privat", "urinet, PRIVAT-TEST", "urinet,", "urinet, ,privat-test",
+                "p-test", "urinet,ein_code"}) {
             assertThatThrownBy(() -> new GeschaeftsjahrKonfiguration(codes))
                     .as(codes)
                     .isInstanceOf(IllegalArgumentException.class)

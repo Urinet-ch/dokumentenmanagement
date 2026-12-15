@@ -5,7 +5,7 @@ umask 077
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 backend="$repo_root/backend"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
-mandanten=(urinet fabian-aschwanden)
+mandanten=(urinet fabian-aschwanden vhf-gsk)
 temp=$(mktemp -d "${TMPDIR:-/tmp}/archiv-restore.XXXXXX")
 chmod 700 "$temp"
 suffix=$(printf '%s' "${temp##*.}" | tr '[:upper:]' '[:lower:]')

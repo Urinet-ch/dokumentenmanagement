@@ -15,7 +15,7 @@ Fabian richtet Netz, EntryPoint und Firewall ein und übernimmt den Workflow-Pat
   (Requirement 1.2).
 - Nur das Subsystem SFTP: keine Shell, kein Befehl (`exec`), keine Weiterleitung von Ports, kein Agent, kein X11
   (Requirement 1.3).
-- Je Benutzer `scan-<mandant>` eine eigene Wurzel `<wurzel>/scan-<mandant>` mit den Unterordnern `stapel`,
+- Je konfiguriertem Benutzer `scan-<kennung>` eine eigene Wurzel `<wurzel>/scan-<kennung>` mit den Unterordnern `stapel`,
   `einzeln`, `glas`, beim Start angelegt; ein Pfad ausserhalb der Wurzel ist nicht erreichbar.
 - Erlaubt sind nur Verzeichnislisten sowie neue Dateien direkt in diesen drei Unterordnern. Lesen, Überschreiben,
   Löschen, Umbenennen, Verzeichnisse, Links und Pfade mit `..` sind gesperrt.
@@ -66,7 +66,7 @@ Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
 | `ARCHIV_SFTP_PORT` | `2222` | Port im Container, muss über 1024 liegen |
 | `ARCHIV_SFTP_WURZEL` | `/srv/eingang` | Wurzel des Eingangs (später Volume `archiv_eingang`) |
 | `ARCHIV_SFTP_HOSTSCHLUESSEL` | `/run/secrets/archiv_sftp_hostkey` | privater Host-Schlüssel; mehrere Schlüssel (z. B. Ed25519 und RSA) hintereinander in einer Datei |
-| `ARCHIV_SFTP_SCHLUESSEL` | `/run/secrets/archiv_sftp_schluessel` | autorisierte Schlüssel, je Zeile `scan-<mandant> <typ> <schlüssel> [kommentar]` |
+| `ARCHIV_SFTP_SCHLUESSEL` | `/run/secrets/archiv_sftp_schluessel` | autorisierte Schlüssel, je Zeile `scan-<kennung> <typ> <schlüssel> [kommentar]` |
 | `ARCHIV_SFTP_AELTERE_VERFAHREN` | leer; im Betrieb `ssh-rsa` | einzige zugelassene ältere Signatur; jeder andere Name bricht den Start ab |
 | `ARCHIV_SFTP_MAX_FEHLANMELDUNGEN` | `5` | Fehlversuche je Quelladresse und Benutzer |
 | `ARCHIV_SFTP_FEHLANMELDE_FENSTER` | `PT10M` | Zeitfenster für Fehlversuche |

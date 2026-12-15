@@ -1,0 +1,45 @@
+diff --git a/.github/workflows/infomaniak-deploy.yml b/.github/workflows/infomaniak-deploy.yml
+--- a/.github/workflows/infomaniak-deploy.yml
++++ b/.github/workflows/infomaniak-deploy.yml
+@@ -201,7 +203,8 @@ jobs:
+           ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+           ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
+           ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
+           ARCHIV_DB_APP: ${{ secrets.ARCHIV_DB_APP }}
++          ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}
+           KEYCLOAK_DB: ${{ secrets.KEYCLOAK_DB }}
+           KEYCLOAK_ADMIN: ${{ secrets.KEYCLOAK_ADMIN }}
+           S3_APP_ZUGANG_ID: ${{ secrets.S3_APP_ZUGANG_ID }}
+@@ -231,5 +234,26 @@ jobs:
+             echo "::error::ARCHIV_SFTP_SCHLUESSEL muss mindestens eine Zeile «name ssh-… base64» (öffentlicher Schlüssel) enthalten"; fehlt=1
+           fi
++          scan_mandanten="${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}"
++          if ! printf '%s\n' "$ARCHIV_SFTP_SCHLUESSEL" | awk -v mapping="$scan_mandanten" '
++            BEGIN {
++              anzahl = split(mapping, eintraege, ",")
++              for (i = 1; i <= anzahl; i++) {
++                if (split(eintraege[i], paar, "=") != 2 ||
++                    paar[1] !~ /^scan-[a-z0-9]+(-[a-z0-9]+)*$/ ||
++                    paar[2] !~ /^[a-z0-9]+(-[a-z0-9]+)*$/) {
++                  bad = 1
++                  continue
++                }
++                if (benutzer[paar[1]]++) bad = 1
++              }
++            }
++            NF { if ($1 in benutzer) schluessel[$1] = 1 }
++            END {
++              for (name in benutzer) if (!(name in schluessel)) bad = 1
++              exit bad
++            }'; then
++            echo "::error::ARCHIV_SCAN_MANDANTEN muss gültige Zuordnungen mit einem Schlüssel je Benutzer enthalten"; fehlt=1
++          fi
+           pruefe INFOMANIAK_SSH_KEY "$SSH_KEY"
+           pruefe INFOMANIAK_KNOWN_HOSTS "$KNOWN_HOSTS"
+           pruefe INFOMANIAK_ANDERE_APPS_HEALTH "$ANDERE_APPS"
+@@ -378,4 +401,5 @@ jobs:
+           ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV: ${{ vars.ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV }}
+           ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: ${{ vars.ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM }}
++          ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}
+           ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+           ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}

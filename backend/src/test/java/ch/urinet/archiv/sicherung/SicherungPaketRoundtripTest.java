@@ -85,7 +85,7 @@ class SicherungPaketRoundtripTest {
 
     private static final String QUELL_PRAEFIX = "urinet-archiv-a-";
     private static final String ZIEL_PRAEFIX = "urinet-archiv-p-";
-    private static final List<String> MANDANTEN = List.of("urinet", "fabian-aschwanden");
+    private static final List<String> MANDANTEN = List.of("urinet", "fabian-aschwanden", "vhf-gsk");
     private static final String MANIFEST = "manifest/2026-01-01.json";
     private static final LocalDate MANIFEST_DATUM = LocalDate.of(2026, 1, 1);
     private static final byte[] ORIGINAL = ("%PDF-1.4\n% synthetisches Original\n"

@@ -53,18 +53,34 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 4. **Keycloak:** Für denselben Menschen ein zweites Benutzerkonto mit Attribut
    `mandant=<mandant-code>` und Rolle `inhaber` einrichten und einen eigenen Passkey registrieren.
    Der Claim `mandant` ist einwertig; eine Google-Identität lässt sich nur an einen
-   Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen. Vor dem Go den
+   Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen und den Token-Claim
+   `mandant` sowie die Rolle `inhaber` kontrollieren, ohne den Token zu speichern. Dieser Token-Test
+   bestätigt nur Claim und Rolle, nicht die Zugriffstrennung; die automatisierte Gegenprobe für
+   Verwaltungszugriffe liefert `VerwaltungIsolationTest`. Vor dem Go den
    [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
-5. **Scan-Eingang, nur bei privaten Scans:** Eine eindeutige Zuordnung eines eigenen
-   SFTP-Benutzers zu `<mandant-code>` und der zugehörige öffentliche Schlüssel sind erforderlich.
-   Die Compose-Datei enthält derzeit nur die bestehende Zuordnung in `ARCHIV_SCAN_MANDANTEN`;
-   ein freigegebener Deploy-Weg zur Ergänzung ist hier nicht belegt. Private Scans bis zur
-   Klärung geschlossen lassen. Danach Zuordnung, Rechte und Zielmandant vor Verwendung prüfen.
-6. **Benachrichtigungen:** Den Empfänger für
-   `archiv.benachrichtigung.empfaenger.<mandant-code>` konfigurieren und die Zustellung prüfen.
-   Der vorhandene Deploy-Weg übergibt nur den Empfänger für `urinet`; für den privaten Mandanten
-   ist kein entsprechender Weg belegt. Ohne freigegebene Ergänzung und nachgewiesene Zustellung
-   diesen Prüfpunkt nicht als erfüllt markieren. Empfängerwerte nicht hier eintragen.
+5. **Scan-Eingang, nur bei privaten Scans:** Vor dem Deploy die Repo-Variable
+   `ARCHIV_SCAN_MANDANTEN` (Settings → Secrets and variables → Actions → Variables) auf
+   `scan-urinet=urinet,scan-fabian=fabian-aschwanden` setzen. Bestehende weitere Zuordnungen
+   erhalten. Die Deploy-Workflow-Ergänzung ist
+   [als Patch](./privater-mandant-workflow.diff) beigelegt und muss vor dem Deploy übernommen sein.
+   Den dazu passenden öffentlichen Scanner-Schlüssel als eigene Zeile mit demselben Benutzernamen
+   im GitHub-Secret `ARCHIV_SFTP_SCHLUESSEL` hinterlegen; den bestehenden Schlüssel nicht ersetzen.
+   Der Deploy schreibt die Zuordnung aus der Variable in die `.env`; Compose gibt sie an die API
+   weiter. Das Secret wird als Datei nur an den SFTP-Dienst gereicht, der für jeden darin
+   aufgeführten Benutzer ein separates Eingangsverzeichnis anlegt. Die Workflow-Prüfung verlangt,
+   dass jeder zugeordnete Benutzer auch in der Schlüsselliste vorkommt. Ohne beide Ergänzungen
+   bleiben private Scans geschlossen. Danach Benutzer, Schlüsselzuordnung und Zielmandant vor
+   Verwendung prüfen. Mehrere Benutzer je Mandant sind erlaubt; weicht ein Benutzername von
+   `scan-<mandant>` ab, warnt der Deploy ohne Werte. Einen Alias nur bewusst setzen und die
+   Zuordnung prüfen; eine Warnung verhindert den Deploy nicht.
+6. **Benachrichtigungen:** Vor dem Deploy die optionale Repo-Variable
+   `ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN` setzen (oder leer lassen, dann bleibt es beim
+   Log). Der [Workflow-Patch](./sicherung-mandant2-workflow.diff) muss vorher übernommen sein; der
+   Deploy prüft die Adresse und schreibt sie in die `.env`, Compose reicht sie an die API und die
+   Prod-Konfiguration `archiv.benachrichtigung.empfaenger.fabian-aschwanden` ordnet sie dem Mandanten
+   `fabian-aschwanden` zu. Die bestehende Variable
+   `ARCHIV_ALARM_EMPFAENGER_URINET` bleibt unverändert. Zustellung separat prüfen und Empfängerwerte
+   nicht hier eintragen.
 7. **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die
    [öffentliche Probe](./go-probe.md) ausführen. Liveness ersetzt die interne Readiness-Prüfung nicht.
 
@@ -72,18 +88,21 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 
 - [ ] Mit dem privaten Konto anmelden; die Steuerseite ist sichtbar.
 - [ ] Für den Go am 18.12.2026 gilt der automatisierte Jahreswechseltest als Ersatznachweis
-      (Entscheid Fabian vom 14.12.2026). Er prüft mit festgelegter Uhr beide gelisteten Mandanten
+      (Entscheid Fabian vom 14.12.2026). Die Testmatrix prüft beide gelisteten Mandanten
       (`urinet` und `fabian-aschwanden`) sowie einen nicht gelisteten Mandanten, den Eingang am
       31.12. um 23:59 und am 01.01. um 00:00 in `Europe/Zurich`, ein Belegdatum im Vorjahr, den
-      Schalttag und ein fehlendes Belegdatum. Damit wird die Jahreszuordnung der Codepfade geprüft,
-      nicht die wirksame Konfiguration eines deployten Dienstes, der tatsächliche Upload oder eine
-      reale Mandantenanlage.
+      Schalttag und ein fehlendes Belegdatum anhand vorgegebener Eingangszeitpunkte. Ein zusätzlicher
+      Test führt die Bestätigung mit festgelegter Uhr und vorgegebenem Eingang durch und prüft
+      gelistete und nicht gelistete Mandanten samt abweichendem Geschäftsjahresende. Damit werden
+      Codepfade geprüft, nicht die wirksame Konfiguration eines deployten Dienstes, der tatsächliche
+      Upload oder eine reale Mandantenanlage.
 - [ ] Im Januar 2027 den echten Jahreswechseltest mit einem synthetischen Beleg ausführen:
       Belegdatum 2026, tatsächlicher Eingang 2027, Geschäftsjahr 2026. Dieser Nachtrag ersetzt
       nicht die separate Freigabe echter Belege; aus dem Go am 18.12.2026 folgt keine solche
       Freigabe.
 - [ ] Mandantenisolation in beide Richtungen prüfen: Das Urinet-Konto sieht keine privaten
-      Dokumente, das private Konto keine Urinet-Dokumente.
+      Dokumente, das private Konto keine Urinet-Dokumente. Der Token-Claim allein belegt diese
+      Zugriffstrennung nicht; `VerwaltungIsolationTest` ist die automatisierte Gegenprobe für Verwaltungszugriffe.
 - [ ] Den ersten erfolgreichen Sicherungslauf samt Vollexport und Inventar für
       `<mandant-code>` nachweisen.
 - [ ] Eine Restore-Probe mit dieser Sicherung durchführen und die Abdeckung des privaten
@@ -93,7 +112,7 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 Mandanten des wiederhergestellten Registers und stellt jeden indizierten Mandanten samt Bucket
 wieder her; es prüft Sperren, Prüflauf und Wissenszähler je Mandant. Fehlt ein aktiver Mandant,
 bricht die Probe ab. Die lokale Übung `deploy/backup/restore-uebung-lokal.sh` verwendet die
-fest verdrahtete Liste `urinet fabian-aschwanden` und prüft diesen Mandanten mit synthetischen
+fest verdrahtete Liste `urinet fabian-aschwanden vhf-gsk` und prüft diese Mandanten mit synthetischen
 Fixtures. Die tatsächlich eingesetzte Probe und ein erfolgreicher Lauf mit dem neuen Mandanten
 sind trotzdem gesondert nachzuweisen.
 
@@ -116,7 +135,9 @@ sind trotzdem gesondert nachzuweisen.
 
 - Sicherungsliste und Geschäftsjahr-Variable im freigegebenen Betrieb ergänzen und die
   Wirksamkeit nachweisen.
-- Freigegebenen Deploy-Weg für den privaten Benachrichtigungsempfänger und, falls private Scans
-  vorgesehen sind, für deren Zuordnung und Schlüsselhinterlegung klären.
+- Die Workflow-Patches `sicherung-mandant2-workflow.diff` und `privater-mandant-workflow.diff`
+  gemäss Patchübersicht übernehmen und die Repo-Variablen vor dem
+  Deploy setzen. Anschliessend private Alarmzustellung und, falls private Scans vorgesehen sind,
+  die Zuordnung samt Schlüsselliste im Betrieb prüfen.
 - Erfolgreiche produktive Restore-Probe mit dem privaten Mandanten und gegebenenfalls Anpassung
   der lokalen Übung veranlassen.

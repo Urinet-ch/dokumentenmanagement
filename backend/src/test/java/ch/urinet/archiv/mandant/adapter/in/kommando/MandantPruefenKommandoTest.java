@@ -2,6 +2,7 @@ package ch.urinet.archiv.mandant.adapter.in.kommando;
 
 import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.mandant.application.KonfigurationSeed;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
@@ -44,6 +45,7 @@ class MandantPruefenKommandoTest {
         try (var datei = getClass().getClassLoader().getResourceAsStream("seed/vorlagen/steuer-privat.json")) {
             ((ObjectNode) inhalt.path("steuer")).set("kategorien", json.readTree(datei).path("steuer").path("kategorien"));
         }
+        Konfiguration erwarteterSeed = json.treeToValue(inhalt, Konfiguration.class);
         try (var verbindung = db.getConnection(); var sql = verbindung.createStatement()) {
             try (var probe = sql.executeQuery("select to_regnamespace('" + voll.schema()
                     + "') is null and to_regnamespace('" + leer.schema() + "') is null")) {
@@ -72,11 +74,15 @@ class MandantPruefenKommandoTest {
                         insert.executeUpdate();
                     }
                 }
-                s3.createBucket(b -> b.bucket(voll.bucket(praefix)));
+                s3.createBucket(b -> b.bucket(voll.bucket(praefix)).objectLockEnabledForBucket(true));
                 try {
                     s3.putBucketVersioning(b -> b.bucket(voll.bucket(praefix))
                             .versioningConfiguration(v -> v.status(BucketVersioningStatus.ENABLED)));
-                    s3.putObject(b -> b.bucket(voll.bucket(praefix)).key("synthetic"), RequestBody.fromString("test"));
+                    String policy = """
+                            {"Version":"2012-10-17","Statement":[{"Sid":"KeinBypassGovernance","Effect":"Deny",\
+                            "Principal":"*","Action":"s3:BypassGovernanceRetention","Resource":"arn:aws:s3:::%s/*"}]}
+                            """.formatted(voll.bucket(praefix));
+                    s3.putBucketPolicy(b -> b.bucket(voll.bucket(praefix)).policy(policy));
                     IdentitaetsDienstStub identitaet = new IdentitaetsDienstStub();
                     identitaet.testBenutzerSetzen(voll.wert(), new IdentitaetsDienst.Benutzer(
                             "test", "test", "test@example.invalid", "", "", true,
@@ -84,7 +90,7 @@ class MandantPruefenKommandoTest {
                     var kennzahlen = new SimpleMeterRegistry();
                     Gauge.builder("mail_versand_konfiguriert", () -> 1).register(kennzahlen);
                     Gauge.builder("mail_versand_anmeldung_ok", () -> 1).register(kennzahlen);
-                    var kommando = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
+                    var kommando = new MandantPruefenKommando(db, s3, praefix, json, c -> erwarteterSeed,
                             c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
                             true, kennzahlen, () -> voll.wert());
                     var aus = new ByteArrayOutputStream();
@@ -94,12 +100,93 @@ class MandantPruefenKommandoTest {
                             .isZero();
                     var bericht = json.readTree(aus.toString(StandardCharsets.UTF_8));
                     assertThat(bericht.path("pruefpunkte")).isNotEmpty();
-                    assertThat(bericht.path("nichtPruefbar").asInt()).isEqualTo(1);
+                    assertThat(bericht.path("nichtPruefbar").asInt()).isEqualTo(9);
+                    assertThat(status(bericht, "Private Scan-Zuordnung")).isEqualTo("NICHT_PRUEFBAR");
+                    assertThat(status(bericht, "Jahreswechseltest")).isEqualTo("NICHT_PRUEFBAR");
                     assertThat(status(bericht, "Bucket-Versionierung")).isEqualTo("OK");
+                    assertThat(status(bericht, "Bucket-Object-Lock")).isEqualTo("OK");
+                    assertThat(status(bericht, "Bucket-Policy")).isEqualTo("OK");
+                    assertThat(status(bericht, "Bucket-Inhalt")).isEqualTo("OK");
                     assertThat(status(bericht, "Mailanmeldung")).isEqualTo("NICHT_PRUEFBAR");
-                    assertThat(bericht.toString()).contains("Versionen und Löschmarker: 1 (nicht leer).");
+                    assertThat(status(bericht, "Alarmempfänger")).isEqualTo("OK");
+                    assertThat(bericht.toString()).contains("Versionen und Löschmarker: 0 (leer).");
                     assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
-                    var mehrereMandanten = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
+                    String seedVorher = json.writeValueAsString(inhalt);
+                    ObjectNode falscherSeed = inhalt.deepCopy();
+                    falscherSeed.putArray("arten");
+                    try (var update = verbindung.prepareStatement("update " + voll.schema()
+                            + ".konfiguration_version set inhalt = cast(? as jsonb) where quelle = 'SEED'")) {
+                        update.setString(1, json.writeValueAsString(falscherSeed));
+                        update.executeUpdate();
+                    }
+                    var seedAusgabe = new ByteArrayOutputStream();
+                    assertThat(kommando.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                            new PrintStream(seedAusgabe), new PrintStream(fehler))).isEqualTo(1);
+                    assertThat(status(json.readTree(seedAusgabe.toString(StandardCharsets.UTF_8)), "Seed"))
+                            .isEqualTo("FEHLT");
+                    try (var update = verbindung.prepareStatement("update " + voll.schema()
+                            + ".konfiguration_version set inhalt = cast(? as jsonb) where quelle = 'SEED'")) {
+                        update.setString(1, seedVorher);
+                        update.executeUpdate();
+                    }
+                    s3.putObject(b -> b.bucket(voll.bucket(praefix)).key("synthetic"), RequestBody.fromString("test"));
+                    var inhaltAusgabe = new ByteArrayOutputStream();
+                    assertThat(kommando.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                            new PrintStream(inhaltAusgabe), new PrintStream(fehler))).isEqualTo(1);
+                    assertThat(status(json.readTree(inhaltAusgabe.toString(StandardCharsets.UTF_8)), "Bucket-Inhalt"))
+                            .isEqualTo("FEHLT");
+                    for (var seite : s3.listObjectVersionsPaginator(b -> b.bucket(voll.bucket(praefix)))) {
+                        seite.versions().forEach(v -> s3.deleteObject(b -> b.bucket(voll.bucket(praefix))
+                                .key(v.key()).versionId(v.versionId())));
+                        seite.deleteMarkers().forEach(v -> s3.deleteObject(b -> b.bucket(voll.bucket(praefix))
+                                .key(v.key()).versionId(v.versionId())));
+                    }
+                    s3.deleteBucketPolicy(b -> b.bucket(voll.bucket(praefix)));
+                    var policyAusgabe = new ByteArrayOutputStream();
+                    assertThat(kommando.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                            new PrintStream(policyAusgabe), new PrintStream(fehler))).isEqualTo(1);
+                    assertThat(status(json.readTree(policyAusgabe.toString(StandardCharsets.UTF_8)), "Bucket-Policy"))
+                            .isEqualTo("FEHLT");
+                    s3.putBucketPolicy(b -> b.bucket(voll.bucket(praefix)).policy(policy));
+                    String policyMitCondition = """
+                            {"Version":"2012-10-17","Statement":[{"Sid":"KeinBypassGovernance","Effect":"Deny",\
+                            "Principal":"*","Action":"s3:BypassGovernanceRetention","Resource":"arn:aws:s3:::%s/*",\
+                            "Condition":{"Bool":{"aws:SecureTransport":"true"}}}]}
+                            """.formatted(voll.bucket(praefix));
+                    s3.putBucketPolicy(b -> b.bucket(voll.bucket(praefix)).policy(policyMitCondition));
+                    var conditionAusgabe = new ByteArrayOutputStream();
+                    assertThat(kommando.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                            new PrintStream(conditionAusgabe), new PrintStream(fehler))).isEqualTo(1);
+                    assertThat(status(json.readTree(conditionAusgabe.toString(StandardCharsets.UTF_8)), "Bucket-Policy"))
+                            .isEqualTo("FEHLT");
+                    String policyMitPrincipal = """
+                            {"Version":"2012-10-17","Statement":[{"Sid":"KeinBypassGovernance","Effect":"Deny",\
+                            "Principal":{"AWS":"arn:aws:iam::123456789012:root"},\
+                            "Action":"s3:BypassGovernanceRetention","Resource":"arn:aws:s3:::%s/*"}]}
+                            """.formatted(voll.bucket(praefix));
+                    s3.putBucketPolicy(b -> b.bucket(voll.bucket(praefix)).policy(policyMitPrincipal));
+                    var principalAusgabe = new ByteArrayOutputStream();
+                    assertThat(kommando.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                            new PrintStream(principalAusgabe), new PrintStream(fehler))).isEqualTo(1);
+                    assertThat(status(json.readTree(principalAusgabe.toString(StandardCharsets.UTF_8)), "Bucket-Policy"))
+                            .isEqualTo("FEHLT");
+                    s3.putBucketPolicy(b -> b.bucket(voll.bucket(praefix)).policy(policy));
+                    identitaet.aktivieren(voll.wert(), "test", false);
+                    var rollenAusgabe = new ByteArrayOutputStream();
+                    assertThat(kommando.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                            new PrintStream(rollenAusgabe), new PrintStream(fehler))).isEqualTo(1);
+                    assertThat(status(json.readTree(rollenAusgabe.toString(StandardCharsets.UTF_8)), "Inhaber"))
+                            .isEqualTo("FEHLT");
+                    identitaet.aktivieren(voll.wert(), "test", true);
+                    var fehlenderEmpfaenger = new MandantPruefenKommando(db, s3, praefix, json, c -> erwarteterSeed,
+                            c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
+                            true, kennzahlen, () -> voll.wert(), c -> Optional.of(" "));
+                    var empfaengerAusgabe = new ByteArrayOutputStream();
+                    assertThat(fehlenderEmpfaenger.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                            new PrintStream(empfaengerAusgabe), new PrintStream(fehler))).isEqualTo(1);
+                    assertThat(status(json.readTree(empfaengerAusgabe.toString(StandardCharsets.UTF_8)),
+                            "Alarmempfänger")).isEqualTo("FEHLT");
+                    var mehrereMandanten = new MandantPruefenKommando(db, s3, praefix, json, c -> erwarteterSeed,
                             c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
                             true, kennzahlen, () -> "anderer-mandant \n" + voll.wert() + "\tweiterer-mandant");
                     var mehrereAusgabe = new ByteArrayOutputStream();
@@ -108,7 +195,7 @@ class MandantPruefenKommandoTest {
                     assertThat(status(json.readTree(mehrereAusgabe.toString(StandardCharsets.UTF_8)), "Sicherung"))
                             .isEqualTo("OK");
                     var unvollstaendigeMailpruefung = new MandantPruefenKommando(db, s3, praefix, json,
-                            c -> vorlage, c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
+                            c -> erwarteterSeed, c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
                             false, new SimpleMeterRegistry(), () -> voll.wert());
                     var mailAusgabe = new ByteArrayOutputStream();
                     assertThat(unvollstaendigeMailpruefung.ausfuehren(List.of("pruefen", voll.wert()),
@@ -116,10 +203,10 @@ class MandantPruefenKommandoTest {
                     assertThat(mailAusgabe.toString(StandardCharsets.UTF_8))
                             .contains("NICHT_PRUEFBAR: Mailversand", "NICHT_PRUEFBAR: Mailanmeldung")
                             .doesNotContain("FEHLT:")
-                            .endsWith("2 Punkte nicht prüfbar\n");
+                            .endsWith("10 Punkte nicht prüfbar\n");
                     var leeresMailSecret = new SimpleMeterRegistry();
                     Gauge.builder("mail_versand_konfiguriert", () -> 0).register(leeresMailSecret);
-                    var ohneMailSecret = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
+                    var ohneMailSecret = new MandantPruefenKommando(db, s3, praefix, json, c -> erwarteterSeed,
                             c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
                             true, leeresMailSecret, () -> voll.wert());
                     var leeresMailSecretAusgabe = new ByteArrayOutputStream();
@@ -127,9 +214,9 @@ class MandantPruefenKommandoTest {
                             new PrintStream(leeresMailSecretAusgabe), new PrintStream(fehler))).isZero();
                     assertThat(leeresMailSecretAusgabe.toString(StandardCharsets.UTF_8))
                             .contains("NICHT_PRUEFBAR: Mailversand – Mailversand im Kommando-Prozess nicht konfiguriert.",
-                                    "NICHT_PRUEFBAR: Mailanmeldung", "2 Punkte nicht prüfbar")
+                                    "NICHT_PRUEFBAR: Mailanmeldung", "10 Punkte nicht prüfbar")
                             .doesNotContain("FEHLT: Mailversand");
-                    var nichtGesichert = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
+                    var nichtGesichert = new MandantPruefenKommando(db, s3, praefix, json, c -> erwarteterSeed,
                             c -> true, identitaet, Optional.of("gesetzt"), Optional.of("gesetzt"),
                             true, kennzahlen, () -> "anderer-mandant");
                     var sicherungsausgabe = new ByteArrayOutputStream();
@@ -143,7 +230,17 @@ class MandantPruefenKommandoTest {
                             new PrintStream(fehlendesJson), new PrintStream(fehler))).isEqualTo(1);
                     assertThat(status(json.readTree(fehlendesJson.toString(StandardCharsets.UTF_8)), "Mandant"))
                             .isEqualTo("FEHLT");
-                    var unpruefbar = new MandantPruefenKommando(db, s3, praefix, json, c -> vorlage,
+                    s3.createBucket(b -> b.bucket(leer.bucket(praefix)));
+                    try {
+                        var ohneObjectLock = new ByteArrayOutputStream();
+                        assertThat(kommando.ausfuehren(List.of("pruefen", leer.wert(), "--json"),
+                                new PrintStream(ohneObjectLock), new PrintStream(fehler))).isEqualTo(1);
+                        assertThat(status(json.readTree(ohneObjectLock.toString(StandardCharsets.UTF_8)),
+                                "Bucket-Object-Lock")).isEqualTo("FEHLT");
+                    } finally {
+                        s3.deleteBucket(b -> b.bucket(leer.bucket(praefix)));
+                    }
+                    var unpruefbar = new MandantPruefenKommando(db, s3, praefix, json, c -> erwarteterSeed,
                             c -> false, identitaet, Optional.empty(), Optional.empty(),
                             false, new SimpleMeterRegistry(), () -> null);
                     var meldung = new ByteArrayOutputStream();
@@ -172,7 +269,7 @@ class MandantPruefenKommandoTest {
                         assertThat(pruefung.next()).isTrue();
                         assertThat(pruefung.getInt(1)).isEqualTo(2);
                     }
-                    assertThat(s3.listObjectsV2(b -> b.bucket(voll.bucket(praefix))).keyCount()).isEqualTo(1);
+                    assertThat(s3.listObjectsV2(b -> b.bucket(voll.bucket(praefix))).keyCount()).isZero();
                 } finally {
                     for (var seite : s3.listObjectVersionsPaginator(b -> b.bucket(voll.bucket(praefix)))) {
                         seite.versions().forEach(v -> s3.deleteObject(b -> b.bucket(voll.bucket(praefix))

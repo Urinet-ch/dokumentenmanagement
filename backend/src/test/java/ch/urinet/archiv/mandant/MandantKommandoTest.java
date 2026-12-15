@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -44,10 +45,12 @@ class MandantKommandoTest {
 
     @Test
     @Order(2)
-    @Launch(value = {"mandant", "pruefen", "probe-kommando", "--json"}, exitCode = 0)
+    @Launch(value = {"mandant", "pruefen", "probe-kommando", "--json"}, exitCode = 1)
     void pruefenNachAnlageOhneMigration(LaunchResult ergebnis) {
         assertThat(ergebnis.getOutput()).contains("\"pruefpunkte\"", "\"NICHT_PRUEFBAR\"");
-        assertThat(ergebnis.getOutput()).doesNotContain("\"status\":\"FEHLT\"");
+        var fehlendePunkte = Pattern.compile("\"name\":\"([^\"]+)\",\"status\":\"FEHLT\"")
+                .matcher(ergebnis.getOutput()).results().map(treffer -> treffer.group(1)).toList();
+        assertThat(fehlendePunkte).containsExactly("Alarmempfänger");
         assertThat(ergebnis.getOutput()).doesNotContain("Changelog-Protokoll erfolgreich gesperrt",
                 "Update summary generated");
     }
