@@ -493,7 +493,7 @@ else
   status=$?
   bericht FEHLER "compose run --rm restore (Exit $status)" "$((SECONDS - start))"
   tail -n 20 "$temp/probe-restore.log" >&2 || true
-  compose logs --no-color --tail 40 restore_db realm_import kc_restore api_restore restore_auth >&2 || true
+  compose logs --no-color --tail 40 restore_db realm_import kc_restore api_restore restore_auth restore_vorbereitung >&2 || true
   exit 3
 fi
 

@@ -86,6 +86,32 @@ class DeployHaertungTest {
         assertThat(fehler).isEmpty();
     }
 
+    /**
+     * Der Start der App legt das Verzeichnis für Uploads unter {@code /var/lib/archiv/arbeit} an, auch bei
+     * Kommandos ohne HTTP-Server. Mit read_only und ohne beschreibbares Arbeitsverzeichnis scheitert er.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"deploy/infomaniak/compose.yml", "deploy/probe/compose.yml",
+            "deploy/backup/test/restore-compose.yml"})
+    void jederAppDienstHatBeschreibbaresArbeitsverzeichnis(String datei) throws IOException {
+        String arbeit = "/var/lib/archiv/arbeit";
+        List<String> geprueft = new ArrayList<>();
+        dienste(REPO.resolve(datei)).forEach((name, dienst) -> {
+            if (!String.valueOf(dienst.get("environment")).contains("ARCHIV_STUFE")) {
+                return;
+            }
+            geprueft.add(name);
+            boolean tmpfs = dienst.get("tmpfs") instanceof List<?> liste && liste.stream()
+                    .map(String::valueOf).anyMatch(t -> t.startsWith(arbeit + ":"));
+            boolean volume = dienst.get("volumes") instanceof List<?> liste && liste.stream()
+                    .anyMatch(v -> v instanceof Map<?, ?> m ? arbeit.equals(m.get("target"))
+                            && !Boolean.TRUE.equals(m.get("read_only")) : String.valueOf(v).endsWith(":" + arbeit));
+            assertThat(tmpfs || volume || !Boolean.TRUE.equals(dienst.get("read_only")))
+                    .as("%s: %s beschreibbar", name, arbeit).isTrue();
+        });
+        assertThat(geprueft).isNotEmpty();
+    }
+
     /** Die Infra-Compose-Policy erlaubt nur pids_limit (höchstens 64); ulimits/logging brächen das Deploy ab. */
     @Test
     void prozessgrenzeNurWoGemessenUndKeineUnzulaessigenSchluessel() throws IOException {
