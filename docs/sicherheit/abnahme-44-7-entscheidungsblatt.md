@@ -1,6 +1,6 @@
 # Entscheidungsblatt: Security-Abnahme 44.7
 
-**Stand: 13.12.2026. Entscheid durch Fabian bis 15.12.2026.** Dieses Blatt ist eine
+**Stand: 15.12.2026 (aktualisiert; erste Fassung 13.12.). Entscheid durch Fabian bis 15.12.2026.** Dieses Blatt ist eine
 Entscheidungsgrundlage, keine Abnahme und kein Betriebsnachweis.
 
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12.
@@ -57,13 +57,13 @@ aktiven Penetrationstest und echte Belege.
 | SR-B6-02 | Schutz des gespeicherten Zugangs der Gmail-Quelle | hoch | nachgeprüft |
 | SR-B8-01 | Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb | hoch | nachgeprüft; Registerabgleich offen |
 | SR-B8-04 | Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau | hoch | nachgeprüft; Registerabgleich offen |
-| Infra-Review 47 / Punkt 1 | Infrastruktur-Prüfpunkt 1 | hoch | offen |
-| Infra-Review 47 / Punkt 2 | Infrastruktur-Prüfpunkt 2 | hoch | offen |
+| Infra-Review 47 / Punkt 1 | Infrastruktur-Prüfpunkt 1 | hoch | behoben (Infra #49), nachgeprüft 15.12.2026 |
+| Infra-Review 47 / Punkt 2 | Infrastruktur-Prüfpunkt 2 | hoch | behoben (Infra #50), nachgeprüft 15.12.2026 |
 
 Die beiden Infra-Review-Kennungen verweisen nur auf nummerierte Punkte des privaten
 Registers; die Titel sind neutrale Platzhalter, keine Befundbeschreibung. Sie sind
-zusätzlich zu den sieben Hoch-Zeilen der öffentlichen Tabelle offen: zusammen neun
-Hoch-Punkte, davon sieben mit Nachprüfung und zwei offen. Davon unberührt bleiben
+zusätzlich zu den sieben Hoch-Zeilen der öffentlichen Tabelle zu führen: zusammen neun
+Hoch-Punkte, davon neun mit Nachprüfung (die beiden Infra-Punkte am 15.12.2026, siehe unten). Davon unberührt bleiben
 offene Restpunkte, Registerabweichungen und noch ausstehende Einstufungen.
 
 Die Nachprüfungen stehen im [Review-Bericht](review-2026-12.md) und in
@@ -88,6 +88,23 @@ enthalten und dürfen nicht zusätzlich gezählt werden:
 
 SR-B12-03 ist noch nicht öffentlich abgeglichen und nicht in der Registerzählung
 enthalten; die Einstufung bleibt ebenfalls für Fabian offen.
+
+## Nachprüfung Infra-Hoch 1 und 2 (15.12.2026)
+Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
+- Punkt 1 (#49, Traefik-Labels aus der Image-Konfiguration): Policy-Tests 362 ok;
+  die 2 Fehler stammen aus dem Testlauf gegen den App-Compose, dem die inzwischen
+  Pflicht-Variable für die Proxy-Netze fehlt. Sie betreffen die Label-Prüfung nicht.
+  Der Test setzt die Variable nicht (Nacharbeit Infra-Repo).
+- Punkt 2 (#50, Deploy und Sicherung nur auf freigegebenem Stand): `deploy-app-test`,
+  `deploy-freigabe-test`, `backup-gate-test` und `archiv-sicherung-systemd-test` bestanden.
+- Nicht geprüft: installierte Policy und Skripte auf der VPS (Rollout-Stand), der
+  pytest-Teil `test_archiv_sicherung.py` (pytest lokal nicht installiert).
+
+## Entscheide Fabian vom 15.12.2026
+- SR-B11-01 und SR-B11-02: Einstufung `mittel`. Egress-Filter folgen im Infra-Repo.
+- SR-B12-03: Einstufung `mittel` mit Auflage: Branch-Regel `main` und `v*` auf dem
+  Environment `produktion`, doppelte Repo-Secrets löschen, SHA-Pinning aktivieren.
+  Stand 15.12.: Environment ohne Branch-Regel, `sha_pinning_required` false.
 
 ## Entscheide und Handlungen für Fabian
 
