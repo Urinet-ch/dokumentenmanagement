@@ -20,7 +20,15 @@ class SmtpTransportProbe implements SmtpAnmeldeProbe {
     }
 
     @Override
-    public void pruefen() throws MessagingException {
+    public Pruefung vorbereiten() {
+        String host = config.getValue("quarkus.mailer.host", String.class);
+        int port = config.getValue("quarkus.mailer.port", Integer.class);
+        String benutzer = config.getValue("quarkus.mailer.username", String.class);
+        String passwort = config.getValue("quarkus.mailer.password", String.class);
+        return () -> pruefen(host, port, benutzer, passwort);
+    }
+
+    private static void pruefen(String host, int port, String benutzer, String passwort) throws MessagingException {
         Properties eigenschaften = new Properties();
         eigenschaften.setProperty("mail.smtp.auth", "true");
         eigenschaften.setProperty("mail.smtp.starttls.enable", "true");
@@ -33,10 +41,7 @@ class SmtpTransportProbe implements SmtpAnmeldeProbe {
         Session session = Session.getInstance(eigenschaften);
         Transport transport = session.getTransport("smtp");
         try {
-            transport.connect(config.getValue("quarkus.mailer.host", String.class),
-                    config.getValue("quarkus.mailer.port", Integer.class),
-                    config.getValue("quarkus.mailer.username", String.class),
-                    config.getValue("quarkus.mailer.password", String.class));
+            transport.connect(host, port, benutzer, passwort);
         } finally {
             try {
                 transport.close();
