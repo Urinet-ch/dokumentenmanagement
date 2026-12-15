@@ -40,9 +40,12 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    verfügbar oder kann ein Chiffrat nicht eindeutig zugeordnet werden, hier abbrechen; keinen Abrufbefehl ableiten.
 4. **Prüfsummen prüfen und Artefakte entschlüsseln.** Das Laufverzeichnis des ausgewählten Laufs muss `FERTIG`,
    `LAUF-MANIFEST` und `SHA256SUMS` enthalten. Das `LAUF-MANIFEST` nennt keine Dateinamen und steht selbst nicht in
-   `SHA256SUMS`; ordne darum jede dort aufgeführte SHA-256 eindeutig der passenden Chiffratdatei über die
-   `SHA256SUMS`-Datei des Laufs zu, der diese Datei enthält. Prüfe für jedes verwendete Laufverzeichnis zuerst
-   `FERTIG` und dann dessen Prüfsummen. Das Arbeitsverzeichnis des folgenden Prüfsummenbefehls ist jeweils das
+   `SHA256SUMS`; deshalb wird jede dort aufgeführte SHA-256 über die `SHA256SUMS`-Datei des Laufs, der das
+   Chiffrat enthält, eindeutig der passenden Datei zugeordnet. Jede dieser SHA-256 muss ausserdem im Feld
+   `sicherung` eines geprüften Manifests und im passenden Eintrag in `public.sicherung_export` stehen. Dazu
+   gegebenenfalls auch die Manifeste und Registereinträge früherer Läufe prüfen. Fehlt ein Nachweis oder stimmt
+   ein Hash nicht überein, wird abgebrochen. Für jedes verwendete Laufverzeichnis werden zuerst
+   `FERTIG` und dann dessen Prüfsummen geprüft. Das Arbeitsverzeichnis des folgenden Prüfsummenbefehls ist jeweils das
    Laufverzeichnis, das die dazugehörige `SHA256SUMS` enthält:
 
    ```sh
@@ -50,14 +53,15 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    ```
 
    Auf Systemen ohne `sha256sum` verwendet die lokale Restore-Übung `shasum -a 256 --strict -c SHA256SUMS`.
-   Erst wenn alle Manifest-Hashes eindeutig zugeordnet und die Prüfsummen aller verwendeten Läufe gültig sind, die
-   benötigten Artefakte mit dem geschützten privaten Schlüssel entschlüsseln. Für relative Eingabepfade ist das
-   Arbeitsverzeichnis jeweils das Laufverzeichnis der Chiffratdatei; die Ausgabe bleibt im geschützten Verzeichnis.
-   Die Werte sind Platzhalter:
+   Erst wenn alle Manifest-Hashes eindeutig zugeordnet und nachgewiesen sowie die Prüfsummen aller verwendeten
+   Läufe gültig sind, werden die benötigten Artefakte mit dem geschützten privaten Schlüssel entschlüsselt.
+   Für jeden Lauf einen eigenen geschützten Ausgabeordner verwenden: Bucket-Ströme desselben Mandanten heissen
+   in jedem Lauf gleich. Für relative Eingabepfade ist das Arbeitsverzeichnis jeweils das Laufverzeichnis der
+   Chiffratdatei. Die Werte sind Platzhalter:
 
    ```sh
    age --decrypt --identity <private-schluessel-datei> \
-     --output <entschluesseltes-artefakt> <verschluesseltes-artefakt>
+     --output <geschuetzter-ordner-des-laufs>/<entschluesseltes-artefakt> <verschluesseltes-artefakt>
    ```
 
    Das Kommando ist aus `deploy/backup/restore-uebung-lokal.sh` belegt; es ist kein Abruf aus der Zweitkopie.
@@ -99,7 +103,8 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    ```
 6. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
    aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche
-   Zuwächse mit wiederholtem `--strom` in zeitlicher Reihenfolge aufführen; als `--inventar` das jüngste Inventar
+   Zuwächse mit wiederholtem `--strom` in aufsteigender Reihenfolge der Spalte `position` im `LAUF-MANIFEST`
+   aufführen (Position 0 zuerst); als `--inventar` das Inventar des ausgewählten Laufs
    verwenden. Inventar und jeder Stromabschnitt müssen V2 sein und denselben Mandantenbezug tragen; die Lauf-ID des
    letzten Stromabschnitts muss der Lauf-ID des Inventars entsprechen. So werden unpassende Kombinationen vor dem
    Schreiben abgewiesen. V1-Sicherungen lassen sich weiterhin als Vorinventar für einen neuen Export verwenden, aber
@@ -113,8 +118,8 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    [Sicherungsdokumentation](../deploy/backup/README.md#lauf-manifest) beschrieben.
 
    ```sh
-   archiv sicherung wiederherstellen --mandant <code> --inventar inventar.jsonl \
-     --strom voll.bin --strom zuwachs-1.bin --strom zuwachs-2.bin
+   archiv sicherung wiederherstellen --mandant <code> --inventar <ausgewaehlter-lauf>/inventar-<code>.jsonl \
+     --strom <lauf-position-0>/bucket-<code>.bin --strom <lauf-position-1>/bucket-<code>.bin
    ```
 
    Exit-Codes: `0` Erfolg. `2` Ziel ungeeignet (Bucket fehlt, Versionierung oder Object Lock aus), Ziel nicht leer,

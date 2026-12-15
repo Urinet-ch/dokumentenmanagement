@@ -23,7 +23,7 @@ alle Befunde.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| mittel | 26 | 18 | 1 | 2 | 1 | 1 | 0 | 3 |
+| mittel | 26 | 19 | 1 | 2 | 0 | 0 | 0 | 4 |
 | tief | 47 | 1 | 0 | 2 | 25 | 16 | 1 | 2 |
 | Hinweis | 46 | 3 | 0 | 0 | 39 | 2 | 1 | 1 |
 
@@ -33,14 +33,14 @@ geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Reg
 `teilweise behoben` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
 der jeweilige Rest bleibt offen. `behoben` belegt keine Nachprüfung. Der Bericht
 führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 (11.12.2026), SR-B9-05
-(08.12.2026) sowie SR-B11-01, SR-B11-02 und SR-B13-03 (15.12.2026).
+(08.12.2026) sowie SR-B11-01, SR-B11-02, SR-B12-02 und SR-B13-03 (15.12.2026).
 Offene Aufgaben oder Restpunkte werden nicht allein durch
 einen nachgeprüften Teilnachweis geschlossen.
 
 Die Statusverteilung wurde nach den Nachprüfungen vom 15.12.2026 aktualisiert. Der
 Review-Bericht enthält die Einzelstände; SR-B13-02 und SR-B13-05 sind nachgeprüft,
-die befristeten Annahmen dazu entfallen. SR-B8-03 ist in Arbeit, der Rest bleibt
-offen; SR-B12-02 bleibt offen.
+die befristeten Annahmen dazu entfallen. SR-B8-03 ist nachgeprüft; SR-B12-02 ist
+angenommen.
 
 ## Befunde ab Stufe hoch
 
@@ -67,7 +67,7 @@ Hoch-Punkte, davon neun mit Nachprüfung (die beiden Infra-Punkte am 15.12.2026,
 offene Restpunkte, Registerabweichungen und noch ausstehende Einstufungen.
 
 Die Nachprüfungen stehen im [Review-Bericht](review-2026-12.md) und in
-[Spec 13, Aufgaben 46.20, 46.23, 46.40–46.42, 46.60, 46.100–46.101, 46.120,
+[Spec 13, Aufgaben 46.20, 46.23, 46.40–46.43, 46.60, 46.100–46.101, 46.120,
 46.143, 46.146, 46.152–46.153 und 46.156](../../.kiro/specs/13-security-review/tasks.md);
 die privaten Register wurden ebenfalls abgeglichen. Dort weichen die Statusfelder
 für SR-B2-01, SR-B5-01, SR-B8-01 und SR-B8-04 vom öffentlichen Nachprüfungsstand
@@ -85,6 +85,7 @@ werden nicht zusätzlich gezählt:
 | --- | --- | --- | --- |
 | SR-B11-01 | Netzwerkzugriff der Dienste | mittel | angenommen (Fabian, 15.12.2026) |
 | SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | angenommen (Fabian, 15.12.2026) |
+| SR-B12-02 | Merge-Gate: Umfang der Schutzliste | mittel | angenommen (Fabian, 15.12.2026) |
 | SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | angenommen (Fabian, 15.12.2026) |
 | SR-B12-03 | Deploy: Umfang der Geheimnisse je Umgebung | mittel | behoben (15.12.2026; Nachprüfung offen) |
 
@@ -102,7 +103,9 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
 ## Entscheide Fabian vom 15.12.2026
 - SR-B11-01 | Netzwerkzugriff der Dienste | mittel | angenommen (15.12.2026).
 - SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | angenommen (15.12.2026).
-- SR-B12-03 | Deploy: Umfang der Geheimnisse je Umgebung | mittel | behoben (15.12.2026); Nachprüfung offen.
+- SR-B12-02 | Merge-Gate: Umfang der Schutzliste | mittel | angenommen (15.12.2026).
+- SR-B12-03: Einstufung `mittel` mit Auflage: Branch-Regel `main` und `v*` auf dem
+  Environment `produktion`, doppelte Repo-Secrets löschen, SHA-Pinning aktivieren.
 
 ## Restrisiken und Fristen (Entscheid Fabian, 15.12.2026)
 - SR-B11-01, SR-B11-02: als Restrisiko angenommen bis zu den Egress-Filtern im Infra-Repo; Frist: vor Freigabe echter Belege (31.8).
@@ -110,7 +113,7 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
 - SR-B13-02 und SR-B13-05: am 15.12.2026 nachgeprüft; die befristeten Annahmen sind damit entfallen.
 - SR-B13-04: behoben; der Alarm wird beim B-Deploy am 17.12.2026 nachgewiesen.
 
-Offen sind SR-B8-03 (in Arbeit, Rest offen), SR-B12-02, die Nachprüfung von SR-B12-03, der Alarmnachweis zu SR-B13-04 sowie
+Offen sind die Nachprüfung von SR-B12-03, der Alarmnachweis zu SR-B13-04 sowie
 der Betriebsnachweis zu SR-B14-01. Die Nachprüfung im Code zu SR-B14-01 ersetzt den
 Betriebsnachweis nicht.
 
@@ -118,8 +121,6 @@ Betriebsnachweis nicht.
 
 | Entscheid / Handlung | Anleitung |
 | --- | --- |
-| SR-B11-01 und SR-B11-02: Einstufung `mittel`, angenommen am 15.12.2026. | [Review-Bericht](review-2026-12.md) |
-| SR-B12-03 – Deploy: Umfang der Geheimnisse je Umgebung – mittel – Umsetzung belegt; Nachprüfung offen. | [Spec 13, Requirement 7.2](../../.kiro/specs/13-security-review/requirements.md); [Deploy-Environment](../betrieb/deploy-environment.md) |
 | Ein zulässiges Restrisiko mit Datum und Begründung annehmen. | [Spec 13, Requirement 7.6](../../.kiro/specs/13-security-review/requirements.md); [Review, Abschnitt «Weg eines Befunds»](review-2026-12.md) |
 | Über die Anwendung verbleibender Workflow-Patches entscheiden; Workflow-Dateien bleiben in diesem PR unverändert. | [Workflow-Patches](../betrieb/workflow-patches.md) und die dort verlinkten Patch-Dateien |
 | SR-B12-03 – Deploy: Umfang der Geheimnisse je Umgebung – mittel – Nachprüfung gemäss Aufgabe 46.145 offen. | [Spec 13, Aufgabe 46.145](../../.kiro/specs/13-security-review/tasks.md) |
