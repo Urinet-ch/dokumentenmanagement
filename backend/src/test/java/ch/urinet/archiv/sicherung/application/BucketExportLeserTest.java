@@ -25,8 +25,7 @@ class BucketExportLeserTest {
     void liestKonkateniertenStromUndBegrenztDenObjektinhalt() throws Exception {
         byte[] erster = frame("archiv/a", "v1", "eins".getBytes(StandardCharsets.UTF_8), false);
         byte[] zweiter = frame("manifest/b", "v2", "zwei".getBytes(StandardCharsets.UTF_8), false);
-        byte[] daten = zusammen(SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII),
-                erster, SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII), zweiter);
+        byte[] daten = zusammen(withHeader(erster), withHeader(zweiter));
         BucketExportLeser leser = new BucketExportLeser(new ByteArrayInputStream(daten));
 
         Objekt a = leser.naechstes().orElseThrow();
@@ -106,6 +105,8 @@ class BucketExportLeserTest {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream aus = new DataOutputStream(bytes)) {
                 aus.write(SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII));
+                text(aus, "probe");
+                text(aus, "lauf-test");
                 aus.writeInt(OBJEKT);
                 text(aus, schluessel);
                 text(aus, versionId);
@@ -133,6 +134,8 @@ class BucketExportLeserTest {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream aus = new DataOutputStream(bytes)) {
                 aus.write(SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII));
+                text(aus, "probe");
+                text(aus, "lauf-test");
                 aus.writeInt(OBJEKT);
                 aus.writeInt(laenge);
             }
@@ -147,6 +150,8 @@ class BucketExportLeserTest {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream aus = new DataOutputStream(bytes)) {
             aus.write(SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII));
+            text(aus, "probe");
+            text(aus, "lauf-test");
             aus.writeInt(OBJEKT);
             text(aus, "archiv/a");
             text(aus, "v1");
@@ -174,7 +179,16 @@ class BucketExportLeserTest {
     }
 
     private static byte[] withHeader(byte[] frame) {
-        return zusammen(SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII), frame);
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (DataOutputStream aus = new DataOutputStream(bytes)) {
+                aus.write(SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII));
+                aus.write(frame);
+            }
+            return bytes.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static final class InstantTestzeit {

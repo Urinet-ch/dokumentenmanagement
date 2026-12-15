@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import axe from 'axe-core';
+import { mitFehlendemCanvas } from '../../../test/axe-testhilfe';
 import { Info } from './info';
 
 @Component({
@@ -223,7 +224,7 @@ describe('Info', () => {
 
   it('ist geschlossen und geöffnet ohne axe-Befund', async () => {
     const pruefen = async () =>
-      (await axe.run(element, { rules: { region: { enabled: false } } })).violations;
+      (await mitFehlendemCanvas(() => axe.run(element, { rules: { region: { enabled: false } } }))).violations;
     expect(await pruefen()).toEqual([]);
     knopf.click();
     fixture.detectChanges();

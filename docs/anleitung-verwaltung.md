@@ -89,6 +89,12 @@ KI-Kosten; gelöscht wird nichts. Die Änderung wirkt nach spätestens 60 Sekund
 Seitenwechsel; fragt die App vorher eine gesperrte Funktion an, sofort.
 
 ### Normaler Weg: Admin-Kommando
+
+Für Go-Vorbereitungen sind auch das lesende Kommando
+[«Mandantenbereitschaft prüfen»](betrieb/mandant-pruefen.md) (PR #1357) und der
+[lesende Realm-Abgleich](betrieb/realm-abgleich.md) (PR #1361) dokumentiert.
+Beide ersetzen keine Betriebsabnahme.
+
 Die Kommandos laufen im Wegwerf-Container des Dienstes `api` ohne Eigentümerzugriff wie im README unter
 «Admin-Kommandos auf der VPS» beschrieben, nie als zweite JVM in einem laufenden Dienst. Mandantenanlage und -abbau
 brauchen Eigentümerrechte und laufen stattdessen im Dienst `migration`. Jeder Aufruf steht im Protokoll als
@@ -152,8 +158,52 @@ verwahrt. Die eigentliche Verzeichnisübernahme und ihre Betriebsabnahme bleiben
 
 Bei einem Abbruch des Betreibervorgangs können Absicht oder ein Abschluss `UNKLAR` bestehen bleiben. Vor einer
 Wiederholung den Vorgang und die Mandantensperre geschützt prüfen und unklare Vorgänge durch den Betreiber klären;
-nicht von einer sicheren automatischen Wiederholung ausgehen. Auch deaktivierte oder noch nicht aktivierte Benutzer
-mit der bestehenden Inhaberrolle können dokumentiert werden; das Kommando aktiviert keinen Zugang.
+nicht von einer sicheren automatischen Wiederholung ausgehen. Eine `UNKLAR`-Sperre wird nie automatisch freigegeben.
+
+#### Unklaren Verwaltungsvorgang prüfen und klären
+
+Ein Eintrag `UNKLAR` hält alle Verwaltungsaktionen des Mandanten gesperrt, bis ein Betreiber den konkreten Vorgang
+geprüft und geklärt hat. Die Prüfung ist lesend:
+
+```text
+archiv verwaltung vorgang pruefen --mandant <code>
+```
+
+Die Ausgabe nennt Vorgangs-ID, Phase, Art, Ziel-Kennung und Alter, aber keine Namen oder E-Mail-Adressen. Prüfen Sie
+anschliessend im Verwaltungsprotokoll die Absicht und den letzten protokollierten Abschluss für genau diese ID.
+`rolle=UNBEKANNT` bedeutet, dass für den Vorgang keine gültige Zielrolle gespeichert ist.
+Lesen Sie das Ziel in Keycloak nur lesend und vergewissern Sie sich, dass es zum angegebenen Mandanten und zum
+protokollierten Vorgang gehört. Für `ANLEGEN` muss das Ziel bei `abgeschlossen` vorhanden und bei `verworfen` nicht
+vorhanden sein. Für `LOESCHEN` muss es bei `abgeschlossen` fehlen und bei `verworfen` vorhanden sein. Ein vorhandener
+Benutzer eines anderen Mandanten gilt nicht als fehlendes Ziel; in diesem Fall wird das Klären abgelehnt. Bei anderen
+Vorgangsarten, etwa `ANTRAG`, lässt sich die Wirkung nicht allein aus der Existenz des Keycloak-Benutzers ableiten.
+Das Kommando lehnt solche Fälle sowie widersprüchliche Zustände ab; prüfen Sie sie anhand des Protokolls und in
+Keycloak manuell und lassen Sie die Sperre bestehen. Ist Keycloak nicht erreichbar oder der Zustand nicht eindeutig,
+brechen Sie ab und lassen Sie die Sperre bestehen.
+
+Bei `ANLEGEN` mit Entscheid `abgeschlossen` gilt die Ausnahme für eine Inhaberrolle nur, wenn der offene
+Vier-Augen-Antrag bereits angelegt ist. Ist der Prozess vor dem Anlegen des Antrags abgestürzt, greift die Ausnahme
+nicht: Ohne nachweisbare Zielrolle bleibt die Klärung bei der manuellen Prüfung und die Sperre bestehen (fail-closed).
+Ohne Antrag prüft das Kommando die Zielrolle zusätzlich in Keycloak; diese Zustandsabfrage verursacht einen
+zusätzlichen Realm-GET.
+
+Nach der Prüfung lösen Sie nur diesen Vorgang auf:
+
+```text
+archiv verwaltung vorgang klaeren --mandant <code> --vorgang-id <id> \
+  --entscheid <abgeschlossen|verworfen> --grund <SICHERHEIT|AUSTRITT|RECHTEAENDERUNG|KORREKTUR|SONSTIGES>
+```
+
+`--grund` akzeptiert nur die bestehenden festen Protokollkategorien, keinen Freitext. Das Kommando prüft die Phase
+erneut, liest den Keycloak-Zustand ohne ihn zu ändern und schreibt Entscheid und Sperrfreigabe atomar ins
+append-only Verwaltungsprotokoll. Eine Wiederholung desselben bereits abgeschlossenen Entscheids ist idempotent;
+konkurrierende Aufrufe und ein Gegenentscheid werden abgelehnt. Eine unbekannte Vorgangs-ID, ein anderer Mandant oder
+eine Phase ausser `UNKLAR` wird abgelehnt. Die Sperre wird durch keinen Worker-Lauf und keinen Abgleich automatisch
+aufgehoben. Das Kommando nimmt keine ausführende Betreiberkennung entgegen; das Protokoll enthält darum keine
+personenbezogene Kennung für diesen Aufruf.
+
+Auch deaktivierte oder noch nicht aktivierte Benutzer mit der bestehenden Inhaberrolle können dokumentiert werden;
+das Kommando aktiviert keinen Zugang.
 
 ### Notweg: Benutzer per `kcadm.sh`
 Nur wenn das Dienstkonto oder der Mailversand von Keycloak nicht bereit ist (zum Beispiel bei einem Ausfall von Keycloak oder

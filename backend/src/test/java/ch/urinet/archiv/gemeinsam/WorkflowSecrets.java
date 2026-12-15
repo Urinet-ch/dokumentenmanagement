@@ -33,7 +33,7 @@ final class WorkflowSecrets {
             // Spec 06, Aufgabe 19.3: Dienstkonto und SMTP für Keycloak
             "KEYCLOAK_VERWALTUNG_SECRET", "KEYCLOAK_SMTP_PASSWORT",
             // Spec 02, Aufgabe 6.1: Datenschlüssel für Zugangsdaten in der DB (Mail-Eingang), optional
-            "ARCHIV_DATA_KEY",
+            "ARCHIV_DATA_KEY", "ARCHIV_DATA_KEY_VORHER",
             // Aufgabe 5.6 (Entscheid Fabian 14.11.2026): Passwort des Postfachs für Benachrichtigungen, optional
             "ARCHIV_SMTP_PASSWORT",
             // Spec 09, Aufgabe 28.4: Host-Schlüssel und autorisierte Schlüssel des Scan-Eingangs (sftp) als Secret-Dateien

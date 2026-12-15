@@ -26,7 +26,8 @@ public final class EinstellungsInventar {
             Pattern.compile("\"(archiv\\.[A-Za-z0-9._%{}-]+)\"");
     private static final Pattern INLINE_CODE = Pattern.compile("`([^`]+)`");
     private static final Pattern DOKUMENTIERTER_SCHLUESSEL =
-            Pattern.compile("archiv\\.[A-Za-z0-9._-]+(?:\\.[A-Za-z0-9._-]+)*");
+            Pattern.compile("(?:(?<![A-Za-z0-9_.])|(?<=\\\\n))(?:-D)?"
+                    + "(archiv\\.[a-z0-9_-]+(?:\\.[a-z0-9_-]+)*)(?![A-Za-z0-9_.-])");
     private static final Map<String, String> AUSNAHMEN = Map.of(
             "archiv.apps.urinet.ch", "Öffentlicher Hostname, kein Konfigurationsschlüssel.",
             "archiv.dump", "Dateiname eines Datenbank-Dumps.",
@@ -90,7 +91,7 @@ public final class EinstellungsInventar {
             while (inline.find()) {
                 Matcher schluessel = DOKUMENTIERTER_SCHLUESSEL.matcher(inline.group(1));
                 while (schluessel.find()) {
-                    referenzen.add(schluessel.group());
+                    referenzen.add(schluessel.group(1));
                 }
             }
         }

@@ -14,6 +14,7 @@ import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -339,12 +340,35 @@ class MandantAbbauTest {
         assertThat(t.register.status.mandant().aktiv()).isTrue();
     }
 
+    @Test
+    void abbauDesPrivatenMandantenLaesstUrinetSchemaUndBucketUnberuehrt() {
+        Testaufbau t = new Testaufbau(START.plusSeconds(30L * 24 * 60 * 60));
+        MandantCode privat = new MandantCode("fabian-aschwanden");
+        Mandant urinet = new Mandant(new MandantCode("urinet"), "Urinet", "m_urinet", "bucket-urinet",
+                Geschaeftsjahresende.STANDARD, true);
+        t.register.status = new MandantAbbauRegister.Status(
+                new Mandant(privat, "Privat", "m_fabian_aschwanden", "bucket-fabian-aschwanden",
+                        Geschaeftsjahresende.STANDARD, true),
+                Optional.empty(), Optional.empty(), false);
+        t.register.weitereMandanten = List.of(urinet);
+        t.register.deaktivieren(privat, EXPORT_ID, START, "tester", "Kundenende");
+
+        MandantAbbau.Bericht bericht = t.abbau().ausfuehren(privat, EXPORT_ID, true, false, ANLASS);
+
+        assertThat(bericht.zustand()).isEqualTo(MandantAbbau.Zustand.ABGESCHLOSSEN);
+        assertThat(t.datenbank.entferntesSchema).isEqualTo("m_fabian_aschwanden");
+        assertThat(t.datenbank.schemaVorhanden("m_urinet")).isTrue();
+        assertThat(t.bucketEntferntName).isEqualTo("bucket-fabian-aschwanden");
+        assertThat(t.register.aktive()).containsExactly(urinet);
+    }
+
     static final class Testaufbau {
         final TestRegister register = new TestRegister();
         final TestDatenbank datenbank = new TestDatenbank();
         final AtomicInteger ablageAufrufe = new AtomicInteger();
         final AtomicInteger ablagePlanAufrufe = new AtomicInteger();
         final AtomicInteger bucketEntferntAufrufe = new AtomicInteger();
+        String bucketEntferntName;
         MandantVollexportRepository.Status exportStatus = MandantVollexportRepository.Status.FERTIG;
         List<MandantAblageAbbau.GesperrtesObjekt> gesperrteObjekte = List.of();
         boolean bucketEntfernbar = true;
@@ -433,6 +457,7 @@ class MandantAbbauTest {
                 @Override
                 public boolean entfernenWennLeer(String name) {
                     bucketEntferntAufrufe.incrementAndGet();
+                    bucketEntferntName = name;
                     return bucketEntfernbar;
                 }
             };
@@ -456,6 +481,7 @@ class MandantAbbauTest {
 
     static final class TestRegister implements MandantRegister, MandantAbbauRegister {
         MandantAbbauRegister.Status status;
+        List<Mandant> weitereMandanten = List.of();
 
         @Override
         public boolean existiert(MandantCode code) {
@@ -469,7 +495,12 @@ class MandantAbbauTest {
 
         @Override
         public List<Mandant> aktive() {
-            return List.of(status.mandant()).stream().filter(Mandant::aktiv).toList();
+            List<Mandant> mandanten = new ArrayList<>();
+            if (status != null) {
+                mandanten.add(status.mandant());
+            }
+            mandanten.addAll(weitereMandanten);
+            return mandanten.stream().filter(Mandant::aktiv).toList();
         }
 
         @Override
@@ -506,6 +537,7 @@ class MandantAbbauTest {
 
     static final class TestDatenbank implements MandantDatenbank {
         boolean schemaEntfernt;
+        String entferntesSchema;
 
         @Override
         public void schemaAnlegen(String schema) {
@@ -519,12 +551,13 @@ class MandantAbbauTest {
 
         @Override
         public boolean schemaVorhanden(String schema) {
-            return !schemaEntfernt;
+            return !schema.equals(entferntesSchema);
         }
 
         @Override
         public void schemaEntfernen(String schema) {
             schemaEntfernt = true;
+            entferntesSchema = schema;
         }
 
         @Override

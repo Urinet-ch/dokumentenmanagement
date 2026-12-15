@@ -112,6 +112,16 @@ und damit eine leere Steuerfunktion, ohne globalen Ersatzkatalog. Dateien ohne d
 Steuerkonfiguration.
 `mandantenart` lässt sich über einen Konfigurationsimport nicht ändern.
 
+Der Urinet-Seed aktiviert den Firmenkatalog. Changeset 204 aktiviert die Steuerfunktion auch im
+Urinet-Bestand, sofern dessen Steuerkonfiguration seit der Übernahme durch Changeset 176
+unverändert blieb und mindestens eine freigegebene Kategorie aktiv ist. Es schreibt eine neue
+Konfigurationsversion und einen Protokolleintrag. Individuell geänderte oder später ausdrücklich
+deaktivierte Steuerkonfigurationen bleiben unverändert und können in den Einstellungen geprüft
+und aktiviert werden. Andere Mandanten bleiben unberührt. Die Aktivierung schaltet die Seite
+`/steuer` frei, ermöglicht das KI-Feld `steuerVorschlaege` und das lesende Chat-Werkzeug
+`steuer_uebersicht`. Der Rückweg ist das Ausschalten des Schalters in den Einstellungen; dies
+erzeugt eine neue Konfigurationsversion, nicht ein Liquibase-Rollback.
+
 ### Steuermarkierung und Historie
 
 Jede Markierung gehört zu genau einem Dokument im Mandantenschema. Ein Dokument kann beliebig viele
@@ -313,6 +323,10 @@ gesperrt; Freigabe und Sichtprüfung sind vor Abschluss von 34.3 anzuschliessen.
 vor dem Lesen bzw. Schreiben geprüft, soweit die benötigten Angaben verfügbar sind; eine
 Überschreitung beendet den Auftrag kontrolliert. Die Mappe ist 24 Stunden abrufbar. Die
 Benachrichtigung enthält nur Export-ID und Statuslink.
+Die Grenzen sind über `archiv.steuer.mappe.max-dokumente`, `max-seiten`, `max-eingabedatei`,
+`max-eingaben` und `max-ausgabe` konfigurierbar; die Startwerte stehen in
+`backend/src/main/resources/application.properties`. Dateigrössen verwenden `MiB` als Binäreinheit:
+`100MiB` bzw. `500MiB` entsprechen jeweils der angegebenen Anzahl von 1'048'576 Byte.
 
 Die Steuerübersicht bietet Inhabern mit A32 und A34 Anforderung, Status und Download. Der Mail-Link
 `/steuer?mappe=<id>` öffnet die Ansicht nach der Anmeldung. Ein jahrunabhängiger Statusabruf ermittelt

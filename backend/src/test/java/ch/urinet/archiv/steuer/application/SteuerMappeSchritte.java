@@ -66,6 +66,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 /** Ende-zu-Ende-Szenarien der asynchronen Mappe mit synthetischen PDF-Dateien. */
 public class SteuerMappeSchritte {
     private static final String MANDANT = "urinet";
+    private record Problem(String type, String title, String detail, String fehlercode) { }
 
     @Inject
     Instance<AgroalDataSource> datenbank;
@@ -599,17 +600,38 @@ public class SteuerMappeSchritte {
 
     @Dann("wird die Mappe mit 404 verborgen")
     public void mappeVerborgen() {
-        assertThat(antwort.statusCode()).isEqualTo(404);
+        UUID unbekannteId = UUID.randomUUID();
+        Response unbekannterStatus = status("inhaber-vhf-gsk", unbekannteId, steuerjahr);
+        assertNichtGefundenWieUnbekannt(antwort, unbekannterStatus, mappeId);
+
         Response download = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
                 .when().get(downloadPfad(mappeId, steuerjahr));
-        assertThat(download.statusCode()).isEqualTo(404);
+        Response unbekannterDownload = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                .when().get(downloadPfad(unbekannteId, steuerjahr));
+        assertNichtGefundenWieUnbekannt(download, unbekannterDownload, mappeId);
         assertThat(download.asString()).doesNotContain(mappeId.toString(), "Synthetischer Partner",
                 "Synthetische Kategorie", "1.00");
+
         Response idStatus = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
                 .when().get("/api/v1/steuer-mappen/" + mappeId);
-        assertThat(idStatus.statusCode()).isEqualTo(404);
+        Response unbekannterIdStatus = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                .when().get("/api/v1/steuer-mappen/" + unbekannteId);
+        assertNichtGefundenWieUnbekannt(idStatus, unbekannterIdStatus, mappeId);
         assertThat(idStatus.asString()).doesNotContain(mappeId.toString(), "Synthetischer Partner",
                 "Synthetische Kategorie", "1.00");
+    }
+
+    private void assertNichtGefundenWieUnbekannt(Response fremd, Response unbekannt, UUID fremdeId) {
+        assertThat(fremd.statusCode()).isEqualTo(404);
+        assertThat(unbekannt.statusCode()).isEqualTo(404);
+        assertThat(problem(fremd)).isEqualTo(problem(unbekannt));
+        assertThat(fremd.asString()).doesNotContain(fremdeId.toString(),
+                "Synthetischer Partner", "Synthetische Kategorie", "1.00");
+    }
+
+    private Problem problem(Response antwort) {
+        return new Problem(antwort.jsonPath().getString("type"), antwort.jsonPath().getString("title"),
+                antwort.jsonPath().getString("detail"), antwort.jsonPath().getString("fehlercode"));
     }
 
     @Und("die Abruffrist der Mappe ist abgelaufen")
@@ -828,11 +850,15 @@ public class SteuerMappeSchritte {
     public void grenzeUeberschritten(String grenze) throws Exception {
         try {
             switch (grenze) {
-                case "DOKUMENTE" -> SteuerMappeGrenzen.dokumente(SteuerMappeGrenzen.MAX_DOKUMENTE + 1L);
-                case "SEITEN" -> SteuerMappeGrenzen.seiten(SteuerMappeGrenzen.MAX_SEITEN + 1);
+                case "DOKUMENTE" ->
+                        SteuerMappeGrenzen.STANDARD.dokumente(SteuerMappeGrenzen.STANDARD_DOKUMENTE + 1L);
+                case "SEITEN" ->
+                        SteuerMappeGrenzen.STANDARD.seiten(SteuerMappeGrenzen.STANDARD_SEITEN + 1);
                 case "EINGABEDATEI" ->
-                        SteuerMappeGrenzen.eingabedatei(SteuerMappeGrenzen.MAX_EINGABEDATEI + 1);
-                case "EINGABEN" -> SteuerMappeGrenzen.eingaben(SteuerMappeGrenzen.MAX_EINGABEN + 1);
+                        SteuerMappeGrenzen.STANDARD.eingabedatei(
+                                SteuerMappeGrenzen.STANDARD_EINGABEDATEI + 1);
+                case "EINGABEN" ->
+                        SteuerMappeGrenzen.STANDARD.eingaben(SteuerMappeGrenzen.STANDARD_EINGABEN + 1);
                 case "AUSGABE" -> ausgabeUeberschreiten();
                 default -> throw new IllegalArgumentException("Unbekannte Grenze: " + grenze);
             }
@@ -947,11 +973,11 @@ public class SteuerMappeSchritte {
 
     private void ausgabeUeberschreiten() throws Exception {
         OutputStream ziel = new SteuerMappeHandler.AusgabeBegrenzer(OutputStream.nullOutputStream(),
-                SteuerMappeGrenzen.MAX_AUSGABE);
+                SteuerMappeGrenzen.STANDARD.maxAusgabe());
         byte[] block = new byte[8 * 1024 * 1024];
         long geschrieben = 0;
-        while (geschrieben < SteuerMappeGrenzen.MAX_AUSGABE) {
-            int laenge = (int) Math.min(block.length, SteuerMappeGrenzen.MAX_AUSGABE - geschrieben);
+        while (geschrieben < SteuerMappeGrenzen.STANDARD.maxAusgabe()) {
+            int laenge = (int) Math.min(block.length, SteuerMappeGrenzen.STANDARD.maxAusgabe() - geschrieben);
             ziel.write(block, 0, laenge);
             geschrieben += laenge;
         }

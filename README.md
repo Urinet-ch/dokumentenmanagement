@@ -157,7 +157,8 @@ sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/com
 Nur Datenbankmigration, Mandantenanlage und Mandantenabbau brauchen die Eigentümerverbindung und laufen im kurzlebigen
 Dienst `migration`. Die übrigen Betreiberkommandos verwenden ausschliesslich die App-Datenbankrolle, ohne deren Rechte
 zu erweitern, und laufen im kurzlebigen Dienst `api`. Dazu gehören `token erstellen`, `mail einrichten`/`mail abschalten`,
-`embedding nachberechnen`, `mandant wissen`, Benutzerverwaltung, Konfiguration, `mandant export` und `manifest pruefen`.
+`embedding nachberechnen`, `mandant wissen`, `mandant pruefen`, Benutzerverwaltung, Konfiguration, `mandant export` und
+`manifest pruefen`. Für den Go-Ablauf siehe [Mandantenbereitschaft prüfen](docs/betrieb/mandant-pruefen.md).
 `manifest pruefen` mit
 `--ohne-datenbank` braucht keine Datenbankverbindung. Beide Dienste laufen ohne abhängige Dienste und ohne Anmeldung
 bei Traefik; `migration` erreicht
@@ -284,13 +285,14 @@ Alarme der Überwachung (Dokument hängt, Manifest fehlt, Sicherung), gescheiter
 Mail-Eingang und fertiger Jahresexport gehen per Mail an den Inhaber des Mandanten; Betreff und Text nennen nur IDs
 (Req 16.7). Versandt wird über Hostpoint mit dem Postfach `archiv@urinet.ch` (`asmtp.mail.hostpoint.ch`, Port 587,
 STARTTLS, Anmeldung; Entscheid Fabian 14.11.2026). Host, Benutzer und Absender stehen in `application.properties`;
-Fabian setzt nur zwei Werte in den Einstellungen des Repos (Secrets and variables → Actions), nie im Repo selbst:
+Fabian setzt das Postfachpasswort und die Empfänger als Repo-Einstellungen (Secrets and variables → Actions), nie im Repo selbst:
 ```sh
 # Passwort des Postfachs archiv@urinet.ch (dasselbe wie bei der Anmeldung am Postfach); gh fragt verdeckt danach
 gh secret set ARCHIV_SMTP_PASSWORT -R Urinet-ch/dokumentenmanagement
 # Empfänger der Benachrichtigungen für den Mandanten urinet: genau eine Adresse
 gh variable set ARCHIV_ALARM_EMPFAENGER_URINET -R Urinet-ch/dokumentenmanagement --body '<adresse>'
 ```
+- Der private Mandant `fabian-aschwanden` nutzt denselben Empfänger (`ARCHIV_ALARM_EMPFAENGER_URINET`); eine eigene Variable gibt es nicht.
 - Der nächste Deploy legt das Passwort als Secret-Datei `archiv_smtp_passwort` ab (tech.md Regel 7) und den Empfänger
   in die `.env` neben `compose.yml`; `compose.yml` reicht ihn als `ARCHIV_ALARM_EMPFAENGER_URINET` an die API weiter.
   Ist die Variable keine einzelne Adresse, bricht der Deploy vor dem Bundle ab (`.github/scripts/schreibe-env.sh`).

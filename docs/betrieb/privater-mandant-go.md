@@ -1,0 +1,140 @@
+# Go-Checkliste: privater Mandant
+
+Für den geplanten Go am 18.12.2026. Platzhalter wie `<host>` und `<mandant-code>` erst im
+freigegebenen Betriebsverfahren ersetzen; keine Zugangsdaten oder Betriebswerte hier eintragen.
+Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy-Wege.
+
+## Reihenfolge
+
+1. **Seed bereitstellen:** Das freigegebene Image mit `backend/src/main/resources/seed/fabian-aschwanden/konfiguration.json`
+   deployen. Der Seed führt das Kalenderjahr (`geschaeftsjahrEnde: 12-31`), aktiviert die private
+   Steuerfunktion und übernimmt die Kategorien der privaten Vorlage. Krankheits- und
+   Zahnarztkosten bleiben gesperrt. Die KI-Texte sind nicht freigegeben.
+2. **Sicherung und Mandantenanlage:** Im Wartungsfenster vor oder gleichzeitig mit der
+   Mandantenanlage `ARCHIV_MANDANTEN` der Sicherung um `fabian-aschwanden` ergänzen;
+   diese Liste ist **leerzeichengetrennt**, zum Beispiel `urinet fabian-aschwanden`.
+   Bestehende Einträge erhalten. Zwischen Listenänderung und abgeschlossener Anlage darf kein
+   Sicherungslauf starten: Ein noch fehlendes Schema verhindert den Export; umgekehrt bricht
+   `deploy/backup/taeglich.sh` mit Exit 2 ab, wenn das neue Schema nicht in der Liste steht.
+   Erst nach erfolgreicher Anlage und Prüfung Sicherungsläufe wieder zulassen. Der erste Lauf
+   erstellt für den neuen Mandanten bewusst einen vollständigen Bucket-Export
+   (`deploy/backup/README.md`).
+
+   Im Wartungsfenster die API anhalten, die Bereitschaft der Datenbank und den durchgehenden
+   Schreibschutz bestätigen und den Admin-Befehl über den
+   kurzlebigen Dienst `migration` mit dem API-Image und Eigentümerzugang ausführen. Ein Kommando
+   im laufenden API-Container ist für die Anlage nicht der unterstützte Weg: Es braucht die
+   Eigentümerverbindung. Beispiel nach «Admin-Kommandos auf der VPS» in `README.md`:
+
+   ```sh
+   sudo docker compose --project-directory <compose-verzeichnis> \
+     -f <compose-datei> run --rm --no-deps -T -l traefik.enable=false migration \
+     sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar mandant anlegen fabian-aschwanden --name "fabianAschwanden"'
+   ```
+
+   Ohne `--geschaeftsjahr-ende` verwendet die Provisionierung den Seedwert `12-31`. Exit 0
+   bedeutet Erfolg; bei anderem Exit abbrechen und Ursache prüfen. Danach Migration und Readiness
+   über den freigegebenen Betriebsweg prüfen und die API unter weiter wirksamem Schreibschutz
+   wieder starten. Vor dem Go zusätzlich [Mandantenbereitschaft prüfen](./mandant-pruefen.md):
+   Das Kommando läuft in einem separaten Wegwerf-Container des Dienstes `api`, nicht als zweite JVM
+   im laufenden Container. Seine Umgebung muss die Belegdatum-Liste aus Schritt 3 enthalten;
+   nicht prüfbare Punkte sind separat nachzuweisen. Den dafür benötigten zusätzlichen Speicher
+   und das Betriebsbudget vor dem Aufruf prüfen.
+3. **Geschäftsjahr nach Belegdatum:** Die Anwendungskonfiguration
+   `archiv.mandant.geschaeftsjahr-folgt-belegdatum` über die GitHub-Variable
+   `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` um `fabian-aschwanden` ergänzen:
+   kommagetrennte Liste **ohne Leerzeichen**, zum Beispiel `urinet,fabian-aschwanden`;
+   bestehende Einträge erhalten. Die Workflow-Ergänzung ist im Repository übernommen
+   ([Patchübersicht](./workflow-patches-stand.md)); den freigegebenen Deploy-Stand prüfen,
+   die Variable setzen und anschliessend unter durchgehendem Schreibschutz deployen. Danach prüfen, dass der Wert
+   in der Umgebung des API-Dienstes angekommen ist (siehe
+   [Start Echtbelege](./start-echtbelege.md#geschäftsjahr-nach-belegdatum)).
+   Ohne diese Ergänzung ist der Jahreswechsel-Prüfpunkt unten nicht erfüllt.
+4. **Keycloak:** Für denselben Menschen ein zweites Benutzerkonto mit Attribut
+   `mandant=<mandant-code>` und Rolle `inhaber` einrichten und einen eigenen Passkey registrieren.
+   Der Claim `mandant` ist einwertig; eine Google-Identität lässt sich nur an einen
+   Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen und den Token-Claim
+   `mandant` sowie die Rolle `inhaber` kontrollieren, ohne den Token zu speichern. Dieser Token-Test
+   bestätigt nur Claim und Rolle, nicht die Zugriffstrennung; die automatisierte Gegenprobe für
+   Verwaltungszugriffe liefert `VerwaltungIsolationTest`. Vor dem Go den
+   [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
+5. **Scan-Eingang, nur bei privaten Scans:** Vor dem Deploy die Repo-Variable
+   `ARCHIV_SCAN_MANDANTEN` (Settings → Secrets and variables → Actions → Variables) auf
+   `scan-urinet=urinet,scan-fabian=fabian-aschwanden` setzen. Bestehende weitere Zuordnungen
+   erhalten. Die Deploy-Workflow-Ergänzung ist
+   [als Patch](./privater-mandant-workflow.diff) beigelegt und muss vor dem Deploy übernommen sein.
+   Den dazu passenden öffentlichen Scanner-Schlüssel als eigene Zeile mit demselben Benutzernamen
+   im GitHub-Secret `ARCHIV_SFTP_SCHLUESSEL` hinterlegen; den bestehenden Schlüssel nicht ersetzen.
+   Der Deploy schreibt die Zuordnung aus der Variable in die `.env`; Compose gibt sie an die API
+   weiter. Das Secret wird als Datei nur an den SFTP-Dienst gereicht, der für jeden darin
+   aufgeführten Benutzer ein separates Eingangsverzeichnis anlegt. Die Workflow-Prüfung verlangt,
+   dass jeder zugeordnete Benutzer auch in der Schlüsselliste vorkommt. Ohne beide Ergänzungen
+   bleiben private Scans geschlossen. Danach Benutzer, Schlüsselzuordnung und Zielmandant vor
+   Verwendung prüfen. Mehrere Benutzer je Mandant sind erlaubt; weicht ein Benutzername von
+   `scan-<mandant>` ab, warnt der Deploy ohne Werte. Einen Alias nur bewusst setzen und die
+   Zuordnung prüfen; eine Warnung verhindert den Deploy nicht.
+6. **Benachrichtigungen:** Es gibt einen gemeinsamen Alarm-Empfänger für alle Mandanten
+   (Entscheid Fabian 15.12.2026): Die Repo-Variable `ARCHIV_ALARM_EMPFAENGER_URINET` gilt auch für
+   `fabian-aschwanden` (Prod-Konfiguration `archiv.benachrichtigung.empfaenger.fabian-aschwanden`
+   liest dieselbe Variable). Eine eigene Variable und ein eigener Workflow-Patch entfallen. Leer
+   heisst weiter nur Log. Zustellung separat prüfen und Empfängerwerte
+   nicht hier eintragen.
+7. **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die
+   [öffentliche Probe](./go-probe.md) ausführen. Liveness ersetzt die interne Readiness-Prüfung nicht.
+
+## Nach dem Go prüfen
+
+- [ ] Mit dem privaten Konto anmelden; die Steuerseite ist sichtbar.
+- [ ] Für den Go am 18.12.2026 gilt der automatisierte Jahreswechseltest als Ersatznachweis
+      (Entscheid Fabian vom 14.12.2026). Die Testmatrix prüft beide gelisteten Mandanten
+      (`urinet` und `fabian-aschwanden`) sowie einen nicht gelisteten Mandanten, den Eingang am
+      31.12. um 23:59 und am 01.01. um 00:00 in `Europe/Zurich`, ein Belegdatum im Vorjahr, den
+      Schalttag und ein fehlendes Belegdatum anhand vorgegebener Eingangszeitpunkte. Ein zusätzlicher
+      Test führt die Bestätigung mit festgelegter Uhr und vorgegebenem Eingang durch und prüft
+      gelistete und nicht gelistete Mandanten samt abweichendem Geschäftsjahresende. Damit werden
+      Codepfade geprüft, nicht die wirksame Konfiguration eines deployten Dienstes, der tatsächliche
+      Upload oder eine reale Mandantenanlage.
+- [ ] Im Januar 2027 den echten Jahreswechseltest mit einem synthetischen Beleg ausführen:
+      Belegdatum 2026, tatsächlicher Eingang 2027, Geschäftsjahr 2026. Dieser Nachtrag ersetzt
+      nicht die separate Freigabe echter Belege; aus dem Go am 18.12.2026 folgt keine solche
+      Freigabe.
+- [ ] Mandantenisolation in beide Richtungen prüfen: Das Urinet-Konto sieht keine privaten
+      Dokumente, das private Konto keine Urinet-Dokumente. Der Token-Claim allein belegt diese
+      Zugriffstrennung nicht; `VerwaltungIsolationTest` ist die automatisierte Gegenprobe für Verwaltungszugriffe.
+- [ ] Den ersten erfolgreichen Sicherungslauf samt Vollexport und Inventar für
+      `<mandant-code>` nachweisen.
+- [ ] Eine Restore-Probe mit dieser Sicherung durchführen und die Abdeckung des privaten
+      Mandanten im Ergebnis nachweisen.
+
+**Restore-Abdeckung im Code:** `RestoreProbeKommando` verlangt im Sicherungsindex alle aktiven
+Mandanten des wiederhergestellten Registers und stellt jeden indizierten Mandanten samt Bucket
+wieder her; es prüft Sperren, Prüflauf und Wissenszähler je Mandant. Fehlt ein aktiver Mandant,
+bricht die Probe ab. Die lokale Übung `deploy/backup/restore-uebung-lokal.sh` verwendet die
+fest verdrahtete Liste `urinet fabian-aschwanden vhf-gsk` und prüft diese Mandanten mit synthetischen
+Fixtures. Die tatsächlich eingesetzte Probe und ein erfolgreicher Lauf mit dem neuen Mandanten
+sind trotzdem gesondert nachzuweisen.
+
+## Rückwege
+
+- **Anlage fehlgeschlagen:** Ursache beheben und die Anlage mit denselben Angaben wiederholen;
+  eine unterbrochene Provisionierung wird fortgesetzt. Bis Schema und Bucket vollständig
+  eingerichtet sind, keinen Sicherungslauf starten. Soll der Mandant stattdessen abgebaut werden,
+  zuerst die Anlage abschliessen und dann den [Mandantenabbau](./mandantenabbau.md) mit
+  geprüftem Vollexport, Trockenlauf und Wartefrist durchführen; bei nicht abschliessbarer Anlage
+  den freigegebenen Betriebsweg zur Bereinigung klären, keine Ressourcen eigenmächtig löschen.
+- **Konto entfernen:** Das private Keycloak-Konto über die Administration entfernen; das
+  bestehende Urinet-Konto und die gemeinsamen Clients bleiben bestehen.
+- **Sicherungsliste zurücknehmen:** Den privaten Code erst entfernen, nachdem das Schema
+  tatsächlich abgebaut ist; solange es besteht, muss es gesichert werden. Dabei alle übrigen
+  Einträge erhalten und den nächsten Sicherungslauf prüfen. Bei abgebrochener Anlage ohne Schema
+  die Listenänderung vor dem nächsten Sicherungslauf zurücknehmen.
+
+## Offen für Fabian
+
+- Sicherungsliste und Geschäftsjahr-Variable im freigegebenen Betrieb ergänzen und die
+  Wirksamkeit nachweisen.
+- Der Workflow-Patch `privater-mandant-workflow.diff` ist laut Patchübersicht übernommen;
+  die Repo-Variablen vor dem Deploy setzen. Anschliessend private Alarmzustellung und, falls private Scans vorgesehen sind,
+  die Zuordnung samt Schlüsselliste im Betrieb prüfen.
+- Erfolgreiche produktive Restore-Probe mit dem privaten Mandanten und gegebenenfalls Anpassung
+  der lokalen Übung veranlassen.

@@ -442,6 +442,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
 
     const jahr = element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!;
     expect(jahr.value).toBe('2027');
+    expect(element.textContent).toContain(T.steuerjahrEingangHinweis);
   });
 
   it('nimmt am Jahreswechsel ohne Belegdatum vor Mitternacht in Zürich noch das bisherige Jahr', async () => {

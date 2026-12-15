@@ -42,9 +42,11 @@ Als Inhaberin oder Inhaber können Sie Benutzer einladen und auf der Detailseite
 Rollen ändern und Benutzer löschen. Eine Einladung verschickt Keycloak per E-Mail; das Archiv zeigt weder Passwort noch
 Einladungslink. Falls Ihre Sitzung für eine Änderung nicht mehr frisch genug ist, fragt das Archiv erneut nach Ihrer
 Anmeldung. Sperren, Entsperren, Deaktivieren, Reaktivieren, Zugang zurücksetzen und Rollenänderungen sendet das Archiv
-danach genau einmal selbst, sofern sich der Benutzer in der Zwischenzeit nicht geändert hat. Beim Löschen, bei Änderungen
-der Benutzerangaben und beim Einladen müssen Sie Ihre Eingaben nach der Anmeldung neu erfassen: Namen, Adressen und
-der bestätigende Benutzername werden aus Datenschutzgründen nie im Browser zwischengespeichert. Verlangt eine Aktion
+danach genau einmal selbst, sofern sich der Benutzer in der Zwischenzeit nicht geändert hat. Beim Löschen und bei
+Änderungen der Benutzerangaben müssen Sie Ihre Eingaben nach der Anmeldung neu erfassen. Beim Einladen bleiben
+Benutzername, E-Mail, Vorname, Nachname und Rolle ausnahmsweise höchstens zehn Minuten im Tab-Speicher erhalten, damit
+Sie die Angaben nach der erneuten Anmeldung prüfen und die Einladung nochmals senden können. Die Angaben werden beim
+Abmelden, bei abgelaufener Sitzung oder abgebrochenem Anmelderückruf gelöscht. Verlangt eine Aktion
 eine ausdrückliche Bestätigung, die die Benutzerverwaltung nicht vorsieht, führt das Archiv sie nicht aus und nennt die
 Auswirkung. Nach einer Änderung sehen Sie eine Bestätigung oder bei Vorgängen mit
 Vier-Augen-Freigabe einen offenen Antrag.

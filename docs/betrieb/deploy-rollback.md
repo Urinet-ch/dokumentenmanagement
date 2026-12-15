@@ -31,6 +31,9 @@ Die tatsächliche Rollback-Dauer ist **nicht geprüft**. Das Skript begrenzt
 Sperrwartezeit und weitere Schritte kommen hinzu, und ein Timeout bedeutet
 keinen erfolgreichen Rollback.
 
+Die schrittweise Einordnung der Rückwege und Datenverlust-Risiken für den
+Wechsel am 17./18.12. steht in [Rückweg beim Wechsel](./rueckweg-wechsel.md).
+
 ## Deploy an der Migration gescheitert
 
 Im Deploy-Workflow auf die Fehlermeldung zum Dienst `migration` achten. Die API

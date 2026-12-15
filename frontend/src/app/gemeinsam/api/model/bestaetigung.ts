@@ -25,6 +25,9 @@ export interface Bestaetigung {
      */
     partnerId?: string | null;
     projekt?: string | null;
+    /**
+     * Höchstens 100 Tags, je höchstens 100 Zeichen
+     */
     tags?: Array<string> | null;
     /**
      * Werte nach Klassifikations-Code

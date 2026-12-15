@@ -89,6 +89,8 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       url.pathname === '/api/v1/steuer/uebersicht/verfuegbar' ||
       url.pathname === '/api/v1/mandant/funktionen' ||
       url.pathname === '/api/v1/wissensentwuerfe' ||
+      url.pathname === '/api/v1/wissensseiten' ||
+      url.pathname === '/api/v1/wissen/quellen' ||
       url.pathname === '/api/v1/dokumentarten' ||
       url.pathname === '/api/v1/klassifikationen' ||
       url.pathname === '/api/v1/kontakte' ||
@@ -153,6 +155,12 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       return json(route, 200, { aktiv: false });
     }
     if (url.pathname === '/api/v1/wissensentwuerfe') {
+      return json(route, 200, []);
+    }
+    if (url.pathname === '/api/v1/wissensseiten') {
+      return json(route, 200, { treffer: [], degradiert: false });
+    }
+    if (url.pathname === '/api/v1/wissen/quellen') {
       return json(route, 200, []);
     }
     if (url.pathname === '/api/v1/dokumentarten') {

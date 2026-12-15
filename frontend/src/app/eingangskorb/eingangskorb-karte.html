@@ -85,6 +85,9 @@
               @if (steuer.bittePruefen && darfSteuerKorrigieren()) {
                 <fieldset class="steuer-korrektur" [attr.data-test]="'steuer-korrektur-' + i">
                   <legend>{{ texte.steuerKorrekturTitel }}</legend>
+                  @if (!entwurf().datum) {
+                    <p class="nebentext">{{ texte.steuerjahrEingangHinweis }}</p>
+                  }
                   <label>
                     {{ texte.steuerjahr }}
                     <input type="number" min="1" max="9999" [value]="steuerKorrektur(i).steuerjahr"

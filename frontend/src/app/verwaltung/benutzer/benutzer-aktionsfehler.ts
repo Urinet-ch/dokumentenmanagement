@@ -18,6 +18,9 @@ export function benutzerAktionsfehler(fehler: unknown): string {
     if (fehler.status === 503 && antwort.fehlercode === 'IDENTITAETSDIENST_NICHT_ERREICHBAR') {
       return TEXTE.benutzerAktionsfehler.identitaetsdienst;
     }
+    if (fehler.status === 502 && antwort.fehlercode === 'IDENTITAETSDIENST_FEHLER') {
+      return TEXTE.benutzerAktionsfehler.identitaetsdienstFehler;
+    }
   }
   return httpFehlerMeldung(fehler);
 }

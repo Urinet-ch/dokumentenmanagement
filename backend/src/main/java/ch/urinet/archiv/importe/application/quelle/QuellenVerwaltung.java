@@ -109,11 +109,10 @@ public class QuellenVerwaltung {
         boolean fortschrittZuruecksetzen = false;
         boolean geheimnisZuruecksetzen = false;
         if (konfiguration != null && bestehend.typ() == QuellenTyp.GMAIL_LABEL) {
-            gmailKonfigurationPruefen(konfiguration);
+            GmailLabelKonfiguration nachher = gmailKonfigurationPruefen(konfiguration);
             if (register.laufenderLauf(bestehend.id()).isPresent()) {
                 throw new FachFehler(Fehlercode.QUELLE_LAEUFT);
             }
-            GmailLabelKonfiguration nachher = gmailKonfigurationLeser.lesen(konfiguration);
             try {
                 GmailLabelKonfiguration vorher = gmailKonfigurationLeser.lesen(bestehend.konfiguration());
                 geheimnisZuruecksetzen = !nachher.postfach().equals(vorher.postfach());
@@ -356,22 +355,16 @@ public class QuellenVerwaltung {
     }
 
     private String bezug(String code) {
-        return "quelle:" + aufloesung.schema() + ":" + code;
+        return QuellenBezug.allgemein(aufloesung.schema(), code);
     }
 
     private String gmailBezug(Quelle quelle, GmailLabelKonfiguration konfiguration) {
-        var postfach = konfiguration.postfach();
-        return "gmail-quelle-v1:" + aufloesung.schema() + ":" + quelle.code() + ":"
-                + feldBezug(postfach.host()) + ":" + postfach.port() + ":" + feldBezug(postfach.benutzer());
+        return QuellenBezug.gmail(aufloesung.schema(), quelle.code(), konfiguration);
     }
 
-    private static String feldBezug(String wert) {
-        return wert.length() + ":" + wert;
-    }
-
-    private void gmailKonfigurationPruefen(String json) {
+    private GmailLabelKonfiguration gmailKonfigurationPruefen(String json) {
         try {
-            gmailKonfigurationLeser.lesen(json);
+            return gmailKonfigurationLeser.lesen(json);
         } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG);
         }

@@ -73,11 +73,13 @@ public class DokumentGenerator {
     private final AuftragService auftraege;
     private final KlassifikationVerwaltung klassifikationen;
     private final RegelPruefung regelPruefung;
+    private final GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie;
 
     public DokumentGenerator(DokumentErfassen erfassen, DokumentRepository repository, DokumentStatusPort status,
                              DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
                              MandantEinstellungen einstellungen, AuftragService auftraege,
-                             KlassifikationVerwaltung klassifikationen, RegelPruefung regelPruefung) {
+                             KlassifikationVerwaltung klassifikationen, RegelPruefung regelPruefung,
+                             GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie) {
         this.erfassen = erfassen;
         this.repository = repository;
         this.status = status;
@@ -88,6 +90,7 @@ public class DokumentGenerator {
         this.auftraege = auftraege;
         this.klassifikationen = klassifikationen;
         this.regelPruefung = regelPruefung;
+        this.geschaeftsjahrRichtlinie = geschaeftsjahrRichtlinie;
     }
 
     /**
@@ -177,8 +180,8 @@ public class DokumentGenerator {
         Instant eingang = erfassen.jetzt();
         MonthDay gjEnde = mandant.geschaeftsjahresende().monatTag();
         int vorgeschlagenesJahr = Aufbewahrung.geschaeftsjahrVorschlagen(b.datum(), eingang, gjEnde);
-        int geschaeftsjahr = mandantCode.geschaeftsjahrFolgtBelegdatum() ? vorgeschlagenesJahr
-                : b.geschaeftsjahr() != null ? b.geschaeftsjahr() : vorgeschlagenesJahr;
+        int geschaeftsjahr = geschaeftsjahrRichtlinie.geschaeftsjahrFestlegen(
+                mandantCode, b.geschaeftsjahr(), vorgeschlagenesJahr);
         boolean vertrag = art.gruppen().contains("vertrag");
         Aufbewahrung aufbewahrung = Aufbewahrung.berechne(art.aufbewahrung(), b.datum(), eingang, geschaeftsjahr,
                 vertrag ? b.gueltigBis() : null, gjEnde, LocalDate.now(Aufbewahrung.ZUERICH),

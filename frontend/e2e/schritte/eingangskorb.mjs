@@ -70,7 +70,20 @@ const karten = (welt) => {
 };
 
 const eintrag = (welt, titel) =>
-  karten(welt).filter({ has: welt.seite.getByRole('heading', { name: titel }) });
+  karten(welt).filter({
+    has: welt.seite.getByRole('heading', { name: welt.echteTitel?.get(titel) ?? titel }),
+  });
+
+Then('ist der Eingangskorb leer', async function () {
+  const leer = this.seite.locator('[data-test=leer]');
+  await leer.waitFor({ state: 'visible' });
+  assert.equal((await leer.innerText()).trim(), 'Der Eingangskorb ist leer.');
+  assert.equal(await this.seite.locator('[data-test=eintrag]').count(), 0);
+});
+
+Then(/^sehe ich den echten Eingangskorb-Eintrag «(.+)»$/, async function (titel) {
+  await eintrag(this, titel).waitFor({ state: 'visible' });
+});
 
 Then(/^kann ich den erkannten Partner auf der Karte mit Tastatur anlegen$/, async function () {
   const karte = eintrag(this, 'Rechnung Bürobedarf');
@@ -478,9 +491,9 @@ When(
 );
 
 Then(/^zeigt der Eingangskorb (\d+) (?:Eintrag|Einträge)$/, async function (anzahl) {
-  await warten(
-    async () => (await this.seite.locator('[data-test=eintrag]').count()) === Number(anzahl),
-    `nicht ${anzahl} Einträge`,
+  await this.seite.waitForFunction(
+    (erwartet) => document.querySelectorAll('[data-test=eintrag]').length === erwartet,
+    Number(anzahl),
   );
 });
 

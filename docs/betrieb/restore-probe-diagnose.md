@@ -20,6 +20,26 @@ Voraussetzungen, Negativtests und Abbruch stehen in den [Restore-Nachweisen](../
 5. Die Probe führt den Prüflauf aus; Ergebnis und Alarm enthalten nur IDs und Zähler. Die API wird beim Ende
    wieder gestartet. Nach einem Schreibstopp gilt der zusätzliche Schutz aus dem
    [Wechseldrehbuch](./wechsel-stufe-b.md#reihenfolge-nach-tagen).
+6. Nach Abschluss oder Abbruch werden die Dienste beendet und die projektspezifischen Datenvolumes entfernt:
+   `docker compose --project-name archiv-probe --file deploy/probe/compose.yml down --remove-orphans --volumes`.
+   Danach prüfen, ob das fest benannte Sammelvolume noch vorhanden ist:
+
+   ```sh
+   sudo docker volume inspect --format '{{.Name}} {{index .Labels "com.docker.compose.project"}} {{index .Labels "com.docker.compose.volume"}}' archiv_probe_restore_sammlung
+   ```
+
+   Falls es noch existiert, nur dann gezielt entfernen, wenn die Ausgabe exakt
+   `archiv_probe_restore_sammlung archiv-probe restore_sammlung` lautet:
+
+   ```sh
+   sudo docker volume rm archiv_probe_restore_sammlung
+   sudo docker volume ls --format '{{.Name}}' --filter name=archiv_probe_restore_sammlung
+   ```
+
+   Die zweite Ausgabe muss leer sein. Bei einem noch verwendeten Volume den Compose-Abbau für genau das Projekt
+   wiederholen und danach erneut prüfen. Bei abweichendem Namen oder Labels nichts entfernen und den Lauf als nicht
+   bereinigt melden. Ein fehlgeschlagenes Aufräumen verhindert den nächsten Probelauf. Die Dienste starten nach einem
+   Neustart nicht automatisch; es werden keine globalen Bereinigungsbefehle verwendet.
 
 ## Lokal vor dem VPS-Lauf
 
@@ -29,6 +49,13 @@ lokalen Sicherungslauf und startet danach die unveränderte `deploy/probe/compos
 müssen lokal verfügbar sein. Vor dem Lauf den Nur-Lese-Ref `pr-897` aktualisieren
 (`git fetch origin pull/897/head:pr-897`). Der Lauf baut die Images aus dem aktuellen Worktree und dem Vergleichs-Ref
 und benötigt etwa 15–30 Minuten, abhängig von Cache und Docker-Leistung.
+
+Die separate synthetische Sicherungs-Generalprobe läuft über
+`deploy/backup/restore-uebung-lokal.sh`; dafür muss Python 3 verfügbar sein, um
+einen freien Testport zu ermitteln. Ergebnis, Testumfang und Messstatus für
+Aufgabe 31.4 stehen in den [Restore-Nachweisen](../abnahme/restore-probe-nachweise.md).
+Ein fehlendes lokales Image ist eine Vorbedingungslücke: nicht automatisch
+herunterladen und nicht durch einen Betriebs- oder Serverlauf ersetzen.
 
 **Ort:** eigener lokaler App-Checkout. **Erfolg:** Exit `0` und die Schlusszeile
 `Aktueller Worktree und Vergleichs-Ref wurden mit denselben synthetischen Restore-Artefakten geprüft.`

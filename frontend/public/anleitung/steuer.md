@@ -3,6 +3,9 @@ Sie ist nur verfügbar, wenn die Steuerfunktion für Ihren Mandanten aktiv ist. 
 Übersicht derzeit nur Inhaberinnen und Inhabern zur Verfügung. Es erscheinen nur Dokumente, die
 Sie sehen dürfen.
 Treuhänder können sie auch mit einer aktiven Jahresfreigabe noch nicht in der App öffnen.
+Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst
+wurde; sonst prüfen Sie unter «Verwaltung» → «Einstellungen» → «Steuerkategorien» den Schalter und
+mindestens eine freigegebene Kategorie.
 
 Wählen Sie ein Steuerjahr und «Anzeigen». Die Übersicht gruppiert die Werte nach Kategorie und
 Währung; die Jahres- und Kategoriesummen werden vom Archiv berechnet. Über «Dokument öffnen»

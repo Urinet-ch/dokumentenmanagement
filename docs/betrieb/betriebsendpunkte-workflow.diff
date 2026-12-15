@@ -1,0 +1,17 @@
+diff --git a/.github/workflows/infomaniak-deploy.yml b/.github/workflows/infomaniak-deploy.yml
+--- a/.github/workflows/infomaniak-deploy.yml
++++ b/.github/workflows/infomaniak-deploy.yml
+@@ -353,6 +353,12 @@
+           # API ohne Anmeldung, interne Health- und Admin-Pfade nicht öffentlich
+           erwarte 401 "https://$HOST_ARCHIV/api/v1/api-tokens"
+           erwarte 404 "https://$HOST_ARCHIV/q/health/ready"
+           erwarte 404 "https://$HOST_ARCHIV/q/openapi"
++          erwarte 404 "https://$HOST_ARCHIV/q/health/started"
++          erwarte 404 "https://$HOST_ARCHIV/q/health/well"
++          erwarte 404 "https://$HOST_ARCHIV/q/health/group/detail"
++          erwarte 404 "https://$HOST_ARCHIV/q/metrics"
++          erwarte 404 "https://$HOST_ARCHIV/q/swagger-ui"
++          erwarte 404 "https://$HOST_ARCHIV/q/swagger-ui/"
+           erwarte 404 "https://$HOST_AUTH/admin/"
+           erwarte 404 "https://$HOST_AUTH/realms/master/.well-known/openid-configuration"
+           exit "$fehler"

@@ -45,7 +45,7 @@ class DokumentBestaetigenTest {
                     };
                 });
         var service = new DokumentBestaetigen(null, dubletten, null, null, null, null, null, null, null, null,
-                null, null, null);
+                null, null, null, null);
         FachFehler fehler = catchThrowableOfType(FachFehler.class,
                 () -> service.dublettenPruefen(UUID.randomUUID(), "urinet"));
         assertThat(fehler.code()).isEqualTo(Fehlercode.DUBLETTE_OFFEN);
@@ -64,6 +64,27 @@ class DokumentBestaetigenTest {
         assertThatCode(() -> DokumentBestaetigen.pflichtfelderPruefen(ART,
                 bestaetigung("Spende Probe", new BigDecimal("10.00")), stand(Set.of("zweck"))))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void prueftTextlaengenVorDerBestaetigung() {
+        assertThatCode(() -> DokumentBestaetigen.textlaengenPruefen(
+                "x".repeat(Bestaetigung.TITEL_MAX), "x".repeat(Bestaetigung.PARTNER_MAX),
+                List.of("x".repeat(Bestaetigung.TAG_MAX))))
+                .doesNotThrowAnyException();
+
+        assertThat(catchThrowableOfType(FachFehler.class,
+                () -> DokumentBestaetigen.textlaengenPruefen(
+                        "x".repeat(Bestaetigung.TITEL_MAX + 1), null, List.of())).code())
+                .isEqualTo(Fehlercode.METADATEN_ZU_LANG);
+        assertThat(catchThrowableOfType(FachFehler.class,
+                () -> DokumentBestaetigen.textlaengenPruefen("Titel",
+                        "x".repeat(Bestaetigung.PARTNER_MAX + 1), List.of())).code())
+                .isEqualTo(Fehlercode.METADATEN_ZU_LANG);
+        assertThat(catchThrowableOfType(FachFehler.class,
+                () -> DokumentBestaetigen.textlaengenPruefen("Titel", null,
+                        java.util.Collections.nCopies(Bestaetigung.TAGS_MAX + 1, "x"))).code())
+                .isEqualTo(Fehlercode.METADATEN_ZU_LANG);
     }
 
     private static Bestaetigung bestaetigung(String titel, BigDecimal betrag) {

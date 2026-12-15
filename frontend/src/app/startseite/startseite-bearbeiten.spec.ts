@@ -1,4 +1,5 @@
 import axe from 'axe-core';
+import { mitFehlendemCanvas } from '../../../test/axe-testhilfe';
 import { TestBed } from '@angular/core/testing';
 import { MENUE } from '../gemeinsam/navigation';
 import { StartseiteDto } from './startseite-anpassung.service';
@@ -171,9 +172,9 @@ describe('StartseiteBearbeiten', () => {
     );
     fixture.detectChanges();
     await fixture.whenStable();
-    const ergebnis = await axe.run(fixture.nativeElement as HTMLElement, {
+    const ergebnis = await mitFehlendemCanvas(() => axe.run(fixture.nativeElement as HTMLElement, {
       rules: { region: { enabled: false } },
-    });
+    }));
     expect(ergebnis.violations).toEqual([]);
   });
 });

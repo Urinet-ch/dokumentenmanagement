@@ -89,20 +89,28 @@ else
     -f "$arbeitsverzeichnis/google.json" >/dev/null
 fi
 
-jq -n '{
-  eventsListeners: [],
-  eventsEnabled: true,
-  enabledEventTypes: [
+"$kcadm" get "realms/$realm" > "$arbeitsverzeichnis/realm.json"
+jq --argjson standardtypen '[
     "LOGIN_ERROR",
     "IDENTITY_PROVIDER_LOGIN",
     "IDENTITY_PROVIDER_LOGIN_ERROR",
     "IDENTITY_PROVIDER_FIRST_LOGIN_ERROR",
     "FEDERATED_IDENTITY_LINK",
-    "REMOVE_FEDERATED_IDENTITY"
-  ],
-  adminEventsEnabled: true,
-  adminEventsDetailsEnabled: false
-}' > "$arbeitsverzeichnis/ereignisse.json"
+    "REMOVE_FEDERATED_IDENTITY",
+    "UPDATE_CREDENTIAL",
+    "REMOVE_CREDENTIAL"
+  ]' '
+  (.enabledEventTypes // []) as $vorhanden
+  | {
+      eventsEnabled: true,
+      enabledEventTypes: (
+        reduce ($vorhanden + $standardtypen)[] as $typ
+          ([]; if index($typ) == null then . + [$typ] else . end)
+      ),
+      adminEventsEnabled: true,
+      adminEventsDetailsEnabled: false
+    }
+' "$arbeitsverzeichnis/realm.json" > "$arbeitsverzeichnis/ereignisse.json"
 "$kcadm" update "realms/$realm" -f "$arbeitsverzeichnis/ereignisse.json" >/dev/null
 
 echo "Google-IdP vorbereitet und deaktiviert; Anmeldung bleibt bis zur Freigabe gesperrt."

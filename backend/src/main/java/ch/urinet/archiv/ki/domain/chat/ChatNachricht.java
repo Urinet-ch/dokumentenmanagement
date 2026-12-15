@@ -21,7 +21,7 @@ public record ChatNachricht(long id, ChatRolle rolle, String inhalt, List<Quelle
 
     public ChatNachricht(long id, ChatRolle rolle, String inhalt, List<Quelle> quellen, Optional<ChatStatus> status,
                          Instant zeit, boolean analyseMoeglich) {
-        this(id, rolle, inhalt, quellen, status, zeit, analyseMoeglich, Optional.of(List.of()));
+        this(id, rolle, inhalt, quellen, status, zeit, analyseMoeglich, Optional.empty());
     }
 
     public ChatNachricht(long id, ChatRolle rolle, String inhalt, List<Quelle> quellen, Optional<ChatStatus> status,

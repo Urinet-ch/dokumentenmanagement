@@ -104,6 +104,7 @@ public class BestaetigenSchritte {
     private final Map<String, Instant> gemerkteSperren = new HashMap<>();
     private final Map<String, String> urspruenglicheGeschaeftsjahresenden = new HashMap<>();
     private final Map<UUID, byte[]> vorschauen = new HashMap<>();
+    private final Map<UUID, Integer> geaenderteEingangsjahre = new HashMap<>();
     private Response antwort;
     private long laufenderEmbeddingAuftrag;
 
@@ -139,6 +140,12 @@ public class BestaetigenSchritte {
                                 ort.id(), List.of());
                     }
                 })),
+                () -> assertAll("Umgelegte Eingänge entfernen", dokumente.values().stream()
+                        .filter(ort -> geaenderteEingangsjahre.containsKey(ort.id())).<Executable>map(ort -> () -> {
+                            ablage.loeschenEingang(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR, ort.id());
+                            ablage.loeschenEingang(new MandantCode(ort.mandant()),
+                                    geaenderteEingangsjahre.get(ort.id()), ort.id());
+                        })),
                 () -> assertAll("Kontakte entfernen", kontakte.values().stream().<Executable>map(kontakt -> () ->
                         auftraege.ausfuehren("delete from " + schema(kontakt.mandant())
                                 + ".kontakt where id = '" + kontakt.id() + "'"))));
@@ -147,6 +154,7 @@ public class BestaetigenSchritte {
         echtePruefsumme.clear();
         gemerkteSperren.clear();
         vorschauen.clear();
+        geaenderteEingangsjahre.clear();
         urspruenglicheGeschaeftsjahresenden.clear();
     }
 
@@ -177,6 +185,35 @@ public class BestaetigenSchritte {
                 Timestamp.from(Instant.parse(zeitpunkt)), ort.id());
     }
 
+    @Angenommen("die Eingangsdateien von «{word}» liegen im Eingangsjahr {int}")
+    public void eingangsdateienUmlegen(String name, int jahr) throws SQLException {
+        Ort ort = ort(name);
+        MandantCode mandant = new MandantCode(ort.mandant());
+        geaenderteEingangsjahre.put(ort.id(), jahr);
+        Map<String, Object> original = zeile("select s3_schluessel, s3_version from " + schema(ort.mandant())
+                + ".dokument_datei where dokument_id = ? and rolle = 'ORIGINAL' and nr = 1", ort.id());
+        Map<String, Object> pdfa = zeile("select s3_pdfa, s3_version_pdfa from " + schema(ort.mandant())
+                + ".dokument where id = ?", ort.id());
+        AbgelegteDatei neuesOriginal = kopieren(mandant, (String) original.get("s3_schluessel"),
+                (String) original.get("s3_version"), DateiSchluessel.original(jahr, ort.id(), 1, "pdf"));
+        AbgelegteDatei neuesPdfa = kopieren(mandant, (String) pdfa.get("s3_pdfa"),
+                (String) pdfa.get("s3_version_pdfa"), DateiSchluessel.pdfa(jahr, ort.id()));
+        ausfuehren("update " + schema(ort.mandant())
+                        + ".dokument_datei set s3_schluessel = ?, s3_version = ? "
+                        + "where dokument_id = ? and rolle = 'ORIGINAL' and nr = 1",
+                DateiSchluessel.original(jahr, ort.id(), 1, "pdf").pfad(Ablageort.EINGANG),
+                neuesOriginal.versionId(), ort.id());
+        ausfuehren("update " + schema(ort.mandant()) + ".dokument set s3_pdfa = ?, s3_version_pdfa = ? where id = ?",
+                DateiSchluessel.pdfa(jahr, ort.id()).pfad(Ablageort.EINGANG), neuesPdfa.versionId(), ort.id());
+    }
+
+    private AbgelegteDatei kopieren(MandantCode mandant, String schluessel, String version,
+                                    DateiSchluessel ziel) {
+        byte[] daten = s3.getObjectAsBytes(b -> b.bucket(bucket(mandant.wert())).key(schluessel).versionId(version))
+                .asByteArray();
+        return ablage.ablegenEingang(mandant, ziel, new ByteArrayInputStream(daten), daten.length);
+    }
+
     @Angenommen("das Geschäftsjahresende von «{word}» ist für das Szenario {string}")
     public void geschaeftsjahresendeSetzen(String mandant, String ende) throws SQLException {
         if (!urspruenglicheGeschaeftsjahresenden.containsKey(mandant)) {
@@ -185,6 +222,12 @@ public class BestaetigenSchritte {
                             .get("geschaeftsjahr_ende"));
         }
         ausfuehren("update public.mandant set geschaeftsjahr_ende = ? where code = ?", ende, mandant);
+    }
+
+    @Angenommen("das Geschäftsjahresende von «{word}» ist {string}")
+    public void geschaeftsjahresendePruefen(String mandant, String ende) throws SQLException {
+        assertThat(zeile("select geschaeftsjahr_ende from public.mandant where code = ?", mandant)
+                .get("geschaeftsjahr_ende")).isEqualTo(ende);
     }
 
     @Angenommen("das Dokument «{word}» hat eine bestätigte synthetische Steuermarkierung für {int}")
@@ -241,6 +284,21 @@ public class BestaetigenSchritte {
         ausfuehren("insert into " + schema(mandant) + ".kontakt (id, typ, name, name_normalisiert, quelle) "
                 + "values (?, 'ORGANISATION', ?, ?, 'TEST')", id, name, name.toLowerCase());
         kontakte.put(name, new Ort(mandant, id));
+    }
+
+    @Angenommen("im Mandanten «{word}» gibt es den Kontakt «{word}» mit einem Namen von {int} Zeichen")
+    public void kontaktMitLangemNamen(String mandant, String name, int laenge) throws SQLException {
+        kontakt(mandant, name);
+        String langerName = "x".repeat(laenge);
+        ausfuehren("update " + schema(mandant) + ".kontakt set name = ?, name_normalisiert = ? where id = ?",
+                langerName, langerName, kontakte.get(name).id());
+    }
+
+    @Dann("hat das Dokument «{word}» den Kontakt «{word}» mit einem Namen von {int} Zeichen")
+    public void dokumentHatKontaktMitLangemNamen(String name, String kontakt, int laenge) throws SQLException {
+        Ort ort = ort(name);
+        assertThat(spalte(ort, "partner_id")).isEqualTo(kontakte.get(kontakt).id());
+        assertThat(spalte(ort, "partner_name")).isEqualTo("x".repeat(laenge));
     }
 
     @Angenommen("das Dokument «{word}» hat die Art «{word}», die Belegnummer «{word}» und den Partner «{word}»")

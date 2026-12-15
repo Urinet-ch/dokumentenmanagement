@@ -130,7 +130,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.9, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.10 B11 Plattform und Deploy [Review] [Infra]
+- [x] 43.10 B11 Plattform und Deploy [Review] [Infra]
+  - Erste Lesung am 12.12.2026 durchgeführt, 12 Befunde (2 `mittel`, 7 `tief`, 3 `Hinweis`), Kennungen siehe `review-2026-12.md`.
   - Was nur auf der VPS oder im Infra-Repo prüfbar ist, als Punkt für die Prüfliste Betrieb (44.3) notieren.
   - _Anforderungen: 3.11, 3.16_
   - _Abhängig von: 42.2, 42.4_
@@ -143,7 +144,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.12, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.12 B13 Sicherung und Wiederherstellung [Review] [Infra]
+- [x] 43.12 B13 Sicherung und Wiederherstellung [Review] [Infra]
+  - Erste Lesung am 12.12.2026 durchgeführt, 13 Befunde (5 `mittel`, 5 `tief`, 3 `Hinweis`), Kennungen siehe `review-2026-12.md`.
   - Punkte für die Prüfliste Betrieb (44.3) notieren.
   - _Anforderungen: 3.13, 3.16_
   - _Abhängig von: 42.2, 42.4_
@@ -173,6 +175,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Tests nach 5.2 in den Features bzw. JUnit-Tests der Spec, deren Anforderung sie belegen (mit deren `@spec-NN` und
     `@req-<x.y>`); KI-Fälle gegen WireMock, Läufe gegen Infomaniak nur mit synthetischen Belegen und von Hand.
   - Liste der Tests im Bericht; fehlschlagende Tests sind Befunde und werden nicht abgeschwächt.
+  - Teilweise auf `main`: Nachweise u. a. `MailTeileTest`, `mail-eingang.feature` und `quellen.feature`; der Abgleich
+    der Angriffs-Tests ist noch offen (siehe `docs/sicherheit/review-2026-12.md`, «Liste der Angriffs-Tests»).
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
@@ -268,8 +272,9 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.14_
 
-- [ ] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
-  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`.
+- [x] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
+  - Nachprüfung (7.5) bestanden am 10.12.2026, PR #1140; Nachweis: `MandantVollexportDbTest#protokollDatenWerdenMandantengetrenntGelesenUndVerhindernVeraltetenExport`
+    und `MandantAbbauTest#nichtManifestierteProtokollzeilenBlockierenDeaktivierung`.
   - Betroffen: Spec 01, Req 10.9, 10.10; Spec 03, Req 8.2, 8.3; `tech.md`, Regel 4. Prüfbereich B8, ASVS V16.
   - Ändert voraussichtlich Spec 03, Req 8.2 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
@@ -296,7 +301,9 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.8_
 
 - [ ] 46.44 SR-B8-05 Schlüsselwechsel des Datenschlüssels (`tief`) [Backend]
-  - Entscheid Fabian 11.12.2026: als eigene Aufgabe nach dem Start; Status bleibt offen.
+  - Entscheid Fabian 13.12.2026: Umsetzung vor dem Go.
+  - ERGEBNIS: Umsetzung in PR #1346; Workflow-Patch unter `docs/betrieb/datenschluessel-wechsel-workflow.diff`.
+    Nachprüfung und Übernahme des Workflow-Patches stehen aus.
   - Betroffen: Spec 02, design.md «Verschluesselung».
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
@@ -323,14 +330,18 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 - [ ] 46.100 SR-B6-01 Absenderprüfung des E-Mail-Eingangs (`hoch`) [Backend]
   - Nachprüfung 09.12.2026 (7.5): PR #1057 bestanden. Offen bis zum Abhaken: Herkunftsnachweis (PR #1112) und die
     Punkte für die Prüfliste Betrieb (44.3) vor dem Ausrollen.
+  - Code-/Testnachweis auf `main`: `MailTeileTest#absenderbestaetigungVerlangtErgebnisDesKonfiguriertenEmpfangsservers`
+    und die Szenarien in `mail-eingang.feature`. Der Prüfschritt in `docs/sicherheit/pruefliste-betrieb.md` ist noch
+    nicht ausgeführt; die Aufgabe bleibt offen.
   - Betroffen: Spec 02, Req 1.2, 1.4. Prüfbereich B6, ASVS V2, V16.
   - Ändert voraussichtlich Spec 02, Req 1.4 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.6_
 
-- [ ] 46.101 SR-B6-02 Schutz des gespeicherten Zugangs der Gmail-Quelle (`hoch`) [Backend]
-  - Nachprüfung 09.12.2026 (7.5): PR #1052 bestanden. Ein Teilpunkt der Empfehlung ist offen (Klartext in der
-    privaten Befundliste, E8); Entscheid Fabian: umsetzen oder als Restrisiko annehmen.
+- [x] 46.101 SR-B6-02 Schutz des gespeicherten Zugangs der Gmail-Quelle (`hoch`) [Backend]
+  - Nachprüfung (7.5) bestanden am 12.12.2026, PR #1052, #1131, #1277; Nachweis:
+    `JdbcQuellenRegisterTest#gmailGeheimnisIstAnServerangabenGebundenUndAenderungenVerwerfenEs` und Szenario
+    «Geänderte Serverangaben verwerfen den gespeicherten Zugang» in `quellen.feature`.
   - Betroffen: Spec 09, Req 7.1. Prüfbereich B6, ASVS V13.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.6_
@@ -395,7 +406,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.11_
 
-- [ ] 46.145 SR-B12-03 Deploy: Umfang der Geheimnisse je Umgebung (`mittel`) [Infra]
+- [x] 46.145 SR-B12-03 Deploy: Umfang der Geheimnisse je Umgebung (`mittel`) [Infra]
+  - Umgesetzt 15.12.2026: Umgebung `produktion` nur für `main` und `v*`, Geheimnisse dorthin verschoben, SHA-Pinning aktiv; Nachprüfung ausstehend.
   - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V13.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.11_
@@ -419,3 +431,17 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Betroffen: Spec 02, Req 5.3; Spec 13, Req 3.7. Prüfbereich B7, ASVS V1.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.7_
+
+- [ ] 46.150 SR-B11-01 Netzwerkzugriff und Dienstgrenzen (Stufe `mittel`)
+- [ ] 46.151 SR-B11-02 Zugangskontrollen für Verwaltungsfunktionen (Stufe `mittel`)
+- [ ] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
+- [x] 46.153 SR-B13-02 Prüfumfang der Restore-Probe (Stufe `mittel`)
+  - Repo-Umsetzung und Tests: unabhängiger Zählvergleich, Inhaltsprüfsummen, Manifest-Schlüssel und -Prüfung,
+    Keycloak-Realm-Import sowie Bereinigung von Probe-Buckets und projektbezogenen Volumes.
+  - Testnachweise und Status des lokalen Laufs: `docs/betrieb/restore-probe-lauf-2026-12.md`. Der vollständige
+    Systemlauf bleibt ein separates Gate aus Spec 01, Aufgabe 31.4.
+- [ ] 46.154 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
+- [ ] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
+- [ ] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
+- [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
+  - _Anforderungen: 7.3, 7.4, 7.5_

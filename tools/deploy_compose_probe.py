@@ -29,6 +29,7 @@ SECRET_NAMES = (
     "infomaniak_ai_token",
     "archiv_manifest_key",
     "archiv_data_key",
+    "archiv_data_key_vorher",
     "archiv_smtp_passwort",
     "namenssperre_salz",
     "keycloak_verwaltung_secret",
@@ -114,12 +115,13 @@ def bereite_secrets(temp):
     for name in SECRET_NAMES:
         if name in passwoerter or name in {
             "archiv_db_owner_scram", "archiv_db_app_scram", "keycloak_db_scram", "archiv_manifest_key",
-            "archiv_data_key", "namenssperre_salz",
+            "archiv_data_key", "archiv_data_key_vorher", "namenssperre_salz",
         }:
             continue
         schreibe_secret(secrets_dir, name, (secrets.token_urlsafe(32) + "\n").encode("ascii"))
 
     schreibe_secret(secrets_dir, "archiv_data_key", base64.b64encode(secrets.token_bytes(32)) + b"\n")
+    schreibe_secret(secrets_dir, "archiv_data_key_vorher", b"")
     schreibe_secret(secrets_dir, "namenssperre_salz", base64.b64encode(secrets.token_bytes(32)) + b"\n")
     ausfuehren(
         [

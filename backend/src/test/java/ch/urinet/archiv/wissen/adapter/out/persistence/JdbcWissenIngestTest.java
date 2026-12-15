@@ -684,7 +684,8 @@ class JdbcWissenIngestTest {
                 new ChatAntwort("Ein synthetischer Satz.",
                         List.of(new WerkzeugAufruf("dokument_zeigen", Map.of(), List.of(dokument), Optional.empty(),
                                 Optional.of(ChatEreignis.Kontextstufe.INTERN))),
-                        List.of(new Quelle.Dokument(dokument, "Probe")), Optional.empty(), ChatStatus.OK, true),
+                        List.of(new Quelle.Dokument(dokument, "Probe")), Optional.empty(), ChatStatus.OK, true,
+                        List.of()),
                 Instant.now()));
         UUID entwurf = null;
         try {

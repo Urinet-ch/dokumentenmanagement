@@ -17,17 +17,13 @@ public record ChatAntwort(String inhalt, List<WerkzeugAufruf> werkzeuge, List<Qu
         quellen = List.copyOf(quellen);
         Objects.requireNonNull(tokens, "tokens");
         Objects.requireNonNull(status, "status");
-        kontextDokumente = List.copyOf(kontextDokumente);
+        kontextDokumente = List.copyOf(Objects.requireNonNull(kontextDokumente, "kontextDokumente"));
     }
 
     public ChatAntwort(String inhalt, List<WerkzeugAufruf> werkzeuge, List<Quelle> quellen,
-                       Optional<ChatEreignis.Ende> tokens, ChatStatus status) {
-        this(inhalt, werkzeuge, quellen, tokens, status, false, null, null, null, List.of());
-    }
-
-    public ChatAntwort(String inhalt, List<WerkzeugAufruf> werkzeuge, List<Quelle> quellen,
-                       Optional<ChatEreignis.Ende> tokens, ChatStatus status, boolean kontextVollstaendig) {
-        this(inhalt, werkzeuge, quellen, tokens, status, kontextVollstaendig, null, null, null, List.of());
+                       Optional<ChatEreignis.Ende> tokens, ChatStatus status, boolean kontextVollstaendig,
+                       List<UUID> kontextDokumente) {
+        this(inhalt, werkzeuge, quellen, tokens, status, kontextVollstaendig, null, null, null, kontextDokumente);
     }
 
     public ChatAntwort mitExportdaten(Long zeitBisErstemTextMs, String modellkennung, String systempromptVersion) {

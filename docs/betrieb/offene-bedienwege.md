@@ -16,9 +16,13 @@ Ein Repository-Stand beweist weder dessen Aktualität noch einen Deploy.
 Keine Secrets, Betriebswerte, Hashes oder Personendaten hier nachtragen.
 Der im Wechseldrehbuch genannte Terminblocker bleibt bestehen.
 
-Der isolierte Testweg aus PR #1214 und der Schutz für SR-B8-03 aus PR #1218
-liegen in offenen PRs, nicht auf `main`. Der Workflow-Patch zu #1214 wartet
-auf Fabian; ein PR-Stand ist weder ein Merge noch ein Betriebsnachweis.
+Der lokale synthetische Testweg aus PR #1214 ist gemergt. Er verschiebt die
+Prüfung eines fehlenden Artefakts vor den API-Stopp und liefert einen lokalen
+Sicherungs-/Restore-Test, aber keinen freigegebenen Workflow-Systemtest oder
+Betriebsnachweis. Der Workflow-Patch
+[`restore-probe-testweg-workflow.diff`](restore-probe-testweg-workflow.diff)
+bleibt separat; sein aktueller Status steht im
+[Patch-Inventar](workflow-patches-stand.md).
 
 | Reihenfolge / Aufgabe | Was für den Bedienweg oder Nachweis fehlt | Liefern |
 | --- | --- | --- |
@@ -27,12 +31,12 @@ auf Fabian; ein PR-Stand ist weder ein Merge noch ein Betriebsnachweis.
 | 3 · 31.15 Hash-Spiegel | Systemnachweis für ausschliesslichen Schreibweg, Format-/Quellfehler und Erhalt referenzierter Hashes. `tests/probe-hash-schreiber-test.sh` liefert einen isolierten Teiltest, keinen VPS-Nachweis. | Infra |
 | 4 · 31.12/31.13 Sicherungslauf | Die Compose-Abweichung ist mit infomaniak-vps#46 behoben und die Server-Prüfsumme bestätigt. Bei erneutem Drift abbrechen. Der tatsächliche Sicherungslauf und das Lauf-Manifest samt Marker bleiben als Nachweis offen. | Infra; dieses Repo für Manifest |
 | 5 · 31.11 Sammlung | Isolierter Forced-Command-Systemtest mit synthetischen Chiffraten: API bleibt beim Sammeln an, Restore startet erst nach vollständiger Sammlung; Status, Wiederanlauf und Bereinigung belegen. | Infra |
-| 6 · 31.14 Workflow | Freigegebener isolierter Workflow-Test mit ausgelassenem Artefakt: rot, kein Start, kein API-Stopp, Sammlung verfällt und wird bereinigt. `scripts/archiv-restore-probe.sh` und `tests/test_archiv_restore_probe.py` zeigen einen synthetischen Teiltest; PR #1214 ergänzt einen lokalen Testweg, ist aber noch nicht gemergt. | maintenance; Infra für Gate-Nachweis |
+| 6 · 31.14 Workflow | Freigegebener isolierter Workflow-Test mit ausgelassenem Artefakt: rot, kein Start, kein API-Stopp, Sammlung verfällt und wird bereinigt. PR #1214 ergänzt den lokalen synthetischen Testweg (`deploy/backup/restore-uebung-lokal.sh` samt Test); das ersetzt keinen Workflow-Systemtest. | maintenance; Infra für Gate-Nachweis |
 | 7 · 31.14 Konfiguration | Tatsächlichen Cron, manuellen Start, `restic`-Gruppe, Abbruch und vollständige Kette einschliesslich älterer Zuwächse prüfen. `.github/workflows/archiv-restore-probe.yml` und `scripts/archiv-restore-probe.sh` zeigen den vorgesehenen Ablauf, nicht seine Einrichtung. | maintenance |
 | 8 · 31.14/31.5 Alarme | Der isolierte Regeltest für den 35-Tage-Alarm ist mit #1215 vorhanden: `tools/restore-alarm-test/` prüft eine übergebene Regeldatei, nicht deren Deployment oder Benachrichtigung. Tests für roten Lauf und verworfene Sammlung sowie der Betriebsnachweis für den 35-Tage-Alarm, Wartungsfenster und Wiederanlauf-Alarm bleiben offen. | maintenance und Infra |
-| 9 · 31.4 Zweitkopie | PR #1214 enthält einen isolierten lokalen Testweg mit synthetischen Daten; er ist noch nicht auf `main`. Den freigegebenen Systemweg mit täglichem Schlüssel für `backup`, `check`, `restore` aus der Zweitkopie sowie Herkunft und Vollständigkeit nachweisen. | maintenance und Infra |
-| 10 · 31.4 Append-only | Freigegebener Negativtest für `forget` nur auf isoliertem Testbestand mit täglichem Schlüssel; Ablehnungsgrund und unveränderten Bestand nachweisen. PR #1214 ist noch nicht auf `main`. Kein zweiter Schlüssel und kein `prune`. | maintenance und Infra |
-| 11 · 31.4 Gesamtlauf | Freigegebener vollständiger Workflow mit synthetischer Sicherung und eigenem Test-Tag; Anmeldung, Bucket, Prüflauf und Wissenszählvergleich je Mandant belegen. Der Workflow-Patch in #1214 wartet auf Fabian und ist nicht angewendet; `archiv-restore-probe.yml` ist keine Freigabe für einen Systemlauf. | maintenance und Infra; dieses Repo für fachlichen Zählvergleich |
+| 9 · 31.4 Zweitkopie | PR #1214 enthält den gemergten lokalen Testweg mit synthetischen Daten; er belegt nicht den freigegebenen Systemweg mit täglichem Schlüssel für `backup`, `check`, `restore` aus der Zweitkopie sowie Herkunft und Vollständigkeit. | maintenance und Infra |
+| 10 · 31.4 Append-only | Freigegebener Negativtest für `forget` nur auf isoliertem Testbestand mit täglichem Schlüssel; Ablehnungsgrund und unveränderten Bestand nachweisen. Kein zweiter Schlüssel und kein `prune`. Der lokale Testweg aus PR #1214 ersetzt diesen Systemnachweis nicht. | maintenance und Infra |
+| 11 · 31.4 Gesamtlauf | Freigegebener vollständiger Workflow mit synthetischer Sicherung und eigenem Test-Tag; Anmeldung, Bucket, Prüflauf und Wissenszählvergleich je Mandant belegen. Der Workflow-Patch `restore-probe-testweg-workflow.diff` ist laut [Patch-Inventar](workflow-patches-stand.md) im Zielrepo nicht nachgewiesen; `archiv-restore-probe.yml` ist keine Freigabe für einen Systemlauf. | maintenance und Infra; dieses Repo für fachlichen Zählvergleich |
 | 12 · 31.3/31.4 Ressourcen | Freigegebene Messung von Übertragung, Probe, Spitzenverbrauch, Wartungsfenster und Wiederanlauf einschliesslich `werkzeuge` und anderer Dienste; daraus Sammelfrist und Workflow-Zeitgrenze nachführen. | Infra und maintenance |
 | 13 · 31.3/31.5 Schutz und Monitoring | Freigegebene Prüfung der tatsächlichen Netze, Ports, Secret-Zuordnung, Health, Speicherabbrüche und Alarme einschliesslich anderer Apps. Lokale Compose-Tests belegen keinen VPS-Zustand. | Infra; dieses Repo für App-Kennzahlen |
 | 14 · 31.6 Leistung | Freigegebenes Messprojekt-Ziel im Deploy-Betriebsweg und vollständiger Messablauf einschliesslich Hybridsuche; [Leistungsmessung](./leistungsmessung-stufe-b.md) hält Repo-Vorbereitung und verbleibende Grenzen fest. | dieses Repo und Infra |

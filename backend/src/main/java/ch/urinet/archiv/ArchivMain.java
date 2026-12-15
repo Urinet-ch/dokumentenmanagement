@@ -4,12 +4,15 @@ import ch.urinet.archiv.benutzer.adapter.in.kommando.InhaberEinladenKommando;
 import ch.urinet.archiv.benutzer.adapter.in.kommando.BestehendenInhaberKommando;
 import ch.urinet.archiv.benutzer.adapter.in.kommando.BenutzerAbgleichenKommando;
 import ch.urinet.archiv.benutzer.adapter.in.kommando.BenutzerMandantSperrenKommando;
+import ch.urinet.archiv.benutzer.adapter.in.kommando.VerwaltungVorgangKommando;
 import ch.urinet.archiv.integration.adapter.in.kommando.AlteLinksKommando;
 import ch.urinet.archiv.integration.adapter.in.kommando.MailKommando;
 import ch.urinet.archiv.integration.adapter.in.kommando.MailPasswortEingabe;
 import ch.urinet.archiv.konfiguration.adapter.in.kommando.KonfigurationKommando;
 import ch.urinet.archiv.mandant.adapter.in.kommando.MandantKommando;
+import ch.urinet.archiv.mandant.adapter.in.kommando.MandantPruefenKommando;
 import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestKommando;
+import ch.urinet.archiv.sicherheit.adapter.in.kommando.DatenschluesselKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.TokenKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.WebseitenSchluesselKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SicherungKommando;
@@ -30,6 +33,7 @@ import liquibase.ui.LoggerUIService;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -58,11 +62,12 @@ public class ArchivMain implements QuarkusApplication {
             "quarkus.oidc.tenant-enabled", "false",
             "quarkus.log.console.stderr", "true",
             "liquibase.command.showSummaryOutput", "log");
-    /** Einmaliger Lauf für öffentliche und bestehende Mandanten-Schemas mit der getrennten Migrationsrolle. */
+    /** Einmaliger Lauf für öffentliche und bestehende Mandanten-Schemas, ohne Zugang zum Objektspeicher. */
     public static final Map<String, String> MIGRATION = Map.of(
             "archiv.rolle", "migration",
             "quarkus.http.host-enabled", "false",
             "quarkus.oidc.tenant-enabled", "false",
+            "quarkus.s3.aws.credentials.type", "anonymous",
             "quarkus.log.console.stderr", "true",
             "liquibase.command.showSummaryOutput", "log");
 
@@ -88,6 +93,9 @@ public class ArchivMain implements QuarkusApplication {
     MandantKommando mandant;
 
     @Inject
+    MandantPruefenKommando mandantPruefen;
+
+    @Inject
     InhaberEinladenKommando inhaberEinladen;
 
     @Inject
@@ -100,10 +108,16 @@ public class ArchivMain implements QuarkusApplication {
     BenutzerMandantSperrenKommando benutzerMandantSperren;
 
     @Inject
+    VerwaltungVorgangKommando verwaltungVorgang;
+
+    @Inject
     KonfigurationKommando konfiguration;
 
     @Inject
     TokenKommando token;
+
+    @Inject
+    DatenschluesselKommando datenschluessel;
 
     @Inject
     WebseitenSchluesselKommando webseitenSchluessel;
@@ -162,6 +176,16 @@ public class ArchivMain implements QuarkusApplication {
         }
         (argumente[0].equals("datenbank") ? MIGRATION : KOMMANDO).forEach(System::setProperty);
         eigentuemerZugangSetzen(argumente);
+        Map<String, String> vorher = new HashMap<>();
+        if (argumente[0].equals("mandant") && argumente[1].equals("pruefen")) {
+            Map.of("quarkus.liquibase.migrate-at-start", "false",
+                    "quarkus.scheduler.enabled", "false",
+                    "archiv.kommando.nur-lesen", "true",
+                    "archiv.mail.anmeldepruefung-aktiv", "false").forEach((name, wert) -> {
+                        vorher.put(name, System.getProperty(name));
+                        System.setProperty(name, wert);
+                    });
+        }
         // Sicherung und Restore laufen mit dem Zugang der Anwendung: ohne Eigentümer-Secret und ohne Migration.
         if (argumente[0].equals("restore") || argumente[0].equals("sicherung")) {
             System.setProperty("quarkus.liquibase.migrate-at-start", "false");
@@ -176,6 +200,13 @@ public class ArchivMain implements QuarkusApplication {
         Quarkus.run(ArchivMain.class, (code, ursache) -> {
             System.setOut(ergebnis);
             liquibaseScopeVerlassen(liquibaseScope);
+            vorher.forEach((name, wert) -> {
+                if (wert == null) {
+                    System.clearProperty(name);
+                } else {
+                    System.setProperty(name, wert);
+                }
+            });
             if (ursache != null) {
                 // mit eigenem Handler meldet Quarkus den Startfehler nicht selbst; nur die Meldung, kein Stacktrace
                 System.err.println("Start fehlgeschlagen: " + grundursache(ursache).getMessage());
@@ -236,6 +267,9 @@ public class ArchivMain implements QuarkusApplication {
                         ? Optional.empty() : Optional.of(BestehendenInhaberKommando.AUFRUF)
                     : BenutzerAbgleichenKommando.lesen(rest).isPresent()
                         ? Optional.empty() : Optional.of(BenutzerAbgleichenKommando.AUFRUF);
+            case "verwaltung" -> !rest.isEmpty() && rest.getFirst().equals("vorgang")
+                    && VerwaltungVorgangKommando.lesen(rest).isPresent() ? Optional.empty()
+                    : Optional.of(VerwaltungVorgangKommando.AUFRUF);
             case "mandant" -> !rest.isEmpty() && rest.getFirst().equals("benutzer-sperren")
                     ? BenutzerMandantSperrenKommando.lesen(rest).isPresent()
                             ? Optional.empty() : Optional.of(BenutzerMandantSperrenKommando.AUFRUF)
@@ -248,16 +282,21 @@ public class ArchivMain implements QuarkusApplication {
                     : !rest.isEmpty() && rest.getFirst().equals("wissen")
                             ? WissenFreischaltungKommando.lesen(rest).isPresent() ? Optional.empty()
                                     : Optional.of(WissenFreischaltungKommando.AUFRUF)
+                    : !rest.isEmpty() && rest.getFirst().equals("pruefen")
+                            ? MandantPruefenKommando.lesen(rest).isPresent() ? Optional.empty()
+                                    : Optional.of(MandantPruefenKommando.AUFRUF)
                     : MandantKommando.gueltig(rest) ? Optional.empty() : Optional.of(MandantKommando.AUFRUF);
             case "token" -> TokenKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(TokenKommando.AUFRUF);
+            case "datenschluessel" -> DatenschluesselKommando.lesen(rest).isPresent() ? Optional.empty()
+                    : Optional.of(DatenschluesselKommando.AUFRUF);
             case "webseite" -> rest.size() >= 1 && rest.getFirst().equals("schluessel")
                     && WebseitenSchluesselKommando.lesen(rest.subList(1, rest.size())).isPresent()
                             ? Optional.empty() : Optional.of(WebseitenSchluesselKommando.AUFRUF);
             case "manifest" -> ManifestKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(ManifestKommando.AUFRUF);
-            case "restore" -> rest.isEmpty() ? Optional.empty()
-                    : rest.equals(List.of("anmeldung")) ? Optional.empty()
+            case "restore" -> rest.isEmpty() || rest.equals(List.of("anmeldung"))
+                    || rest.equals(List.of("vorbereiten")) ? Optional.empty()
                     : Optional.of(rest.getFirst().equals("anmeldung")
                             ? RestoreAnmeldungKommando.AUFRUF : RestoreProbeKommando.AUFRUF);
             case "sicherung" -> SicherungKommando.lesen(rest).isPresent()
@@ -272,6 +311,7 @@ public class ArchivMain implements QuarkusApplication {
                     : Optional.of(EmbeddingKommando.AUFRUF);
             default -> Optional.of("Unbekanntes Kommando. " + MandantKommando.AUFRUF + System.lineSeparator()
                     + TokenKommando.AUFRUF + System.lineSeparator() + WebseitenSchluesselKommando.AUFRUF
+                    + System.lineSeparator() + DatenschluesselKommando.AUFRUF
                     + System.lineSeparator() + ManifestKommando.AUFRUF
                     + System.lineSeparator() + SicherungKommando.AUFRUF
                     + System.lineSeparator() + RestoreProbeKommando.AUFRUF
@@ -322,9 +362,11 @@ public class ArchivMain implements QuarkusApplication {
         return switch (liste.getFirst()) {
             case "datenbank" -> 0;
             case "token" -> token.ausfuehren(rest, ergebnis, System.err);
+            case "datenschluessel" -> datenschluessel.ausfuehren(rest, ergebnis, System.err);
             case "webseite" -> webseitenSchluessel.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err);
             case "manifest" -> manifest.ausfuehren(rest, ergebnis, System.err);
-            case "restore" -> rest.isEmpty() ? restoreProbe.ausfuehren(rest, ergebnis, System.err)
+            case "restore" -> rest.isEmpty() || rest.getFirst().equals("vorbereiten")
+                    ? restoreProbe.ausfuehren(rest, ergebnis, System.err)
                     : restoreAnmeldung.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err);
             case "sicherung" -> SperrpruefungKommando.lesen(rest).isPresent()
                     ? sperrpruefung.ausfuehren(rest, ergebnis, System.err)
@@ -336,6 +378,8 @@ public class ArchivMain implements QuarkusApplication {
             case "embedding" -> embedding.ausfuehren(rest, ergebnis, System.err);
             case "mandant" -> !rest.isEmpty() && rest.getFirst().equals("konfiguration")
                     ? konfiguration.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err)
+                    : !rest.isEmpty() && rest.getFirst().equals("pruefen")
+                            ? mandantPruefen.ausfuehren(rest, ergebnis, System.err)
                     : !rest.isEmpty() && rest.getFirst().equals("benutzer-sperren")
                             ? benutzerMandantSperren.ausfuehren(rest, ergebnis, System.err)
                     : !rest.isEmpty() && rest.getFirst().equals("inhaber-einladen")
@@ -346,6 +390,7 @@ public class ArchivMain implements QuarkusApplication {
             case "benutzer" -> !rest.isEmpty() && rest.getFirst().equals("inhaber-uebernehmen")
                     ? bestehendenInhaber.ausfuehren(rest, ergebnis, System.err)
                     : benutzerAbgleichen.ausfuehren(rest, ergebnis, System.err);
+            case "verwaltung" -> verwaltungVorgang.ausfuehren(rest, ergebnis, System.err);
             default -> mandant.ausfuehren(rest, ergebnis, System.err);
         };
     }

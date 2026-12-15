@@ -49,6 +49,20 @@ Test-Buckets, damit diese beim Wechsel aufgeräumt werden können. Für Stufe B 
 (Req 6.11, 15.4): Stufe `B`, Präfix `urinet-archiv-`, keine Höchstfristen, `manifest/` im Modus COMPLIANCE. Die
 Werte aus Aufgabe 31.2 sind noch nicht auf `main` und werden erst im Wechsel (31.7) deployt.
 
+### Geschäftsjahr nach Belegdatum
+
+Standardmässig gilt die Regel nur für `urinet`. Vor dem Deploy die GitHub-Variable
+`ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` auf eine kommagetrennte Liste ohne Leerzeichen setzen,
+zum Beispiel `urinet,<privat-code>`; den Platzhalter durch den tatsächlichen Mandanten-Code ersetzen.
+Bestehende Einträge müssen erhalten bleiben. Der Deploy-Workflow übergibt die Variable bereits ins
+Bundle und an den API-Dienst (`.github/workflows/infomaniak-deploy.yml`; PR #1340). Der Patch
+[`geschaeftsjahr-deploy-workflow.diff`](./geschaeftsjahr-deploy-workflow.diff) ist damit überholt und
+nicht erneut anzuwenden. Nach dem Deploy über den freigegebenen Betriebsweg prüfen, dass die Variable
+mit der vollständigen Mandantenliste in der Umgebung des API-Dienstes angekommen ist.
+Ungültige Codes verhindern den Start; die Einstellung vor dem Deploy prüfen. Die Konfiguration ändert
+keine bereits gespeicherten Geschäftsjahre. Der Jahresexport setzt weiterhin mindestens eine aktive
+Dokumentart mit der Gruppe `finanz` voraus.
+
 ## Go/No-go-Checkliste
 
 Die Punkte bis einschliesslich Aufgabe 31.8 müssen vor dem ersten echten Beleg (Spec 09, Aufgabe 30.1) mit dem
@@ -186,6 +200,8 @@ bleiben bis zum gesonderten Go geschlossen.
   [Überwachung der Erreichbarkeit](./ueberwachung-erreichbarkeit.md) und
   [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md). **Offen:** konkreter Bedienweg für die Prüfung des
   Infra-Monitorings; siehe [Wechseldrehbuch, Schritt 12](./wechsel-stufe-b.md).
+- [ ] **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die [Probe](./go-probe.md) ausführen.
+  Sie prüft Liveness und die öffentliche Sperre der Readiness; die interne Readiness bleibt separat nachzuweisen.
 - [ ] **Req 16.6, 16.12 – Verfahren und Notfallunterlagen:** Die freigegebene Verfahrensbeschreibung und
   versiegelte Notfallunterlagen sind vorhanden; keine Zugangsdaten stehen im Repository. Beleg: freigegebene
   Dokumente und dokumentierte Prüfung; [Verfahrensbeschreibung](../verfahrensbeschreibung.md),

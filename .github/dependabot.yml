@@ -26,6 +26,8 @@ updates:
     directories:
       - /deploy/infomaniak/db
       - /deploy/infomaniak/keycloak
+      # Dienst sftp (Spec 09, Aufgabe 27.3), Basis wie das Image der API
+      - /deploy/infomaniak/sftp
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -77,11 +79,21 @@ updates:
       - /backend
       # Drive-Import-Werkzeug (Aufgabe 4.8), eigenes Maven-Projekt
       - /tools/drive_import
+      # Dienst sftp (Spec 09, Aufgabe 27.3), eigenes Maven-Projekt; sshd.version im Backend nachziehen
+      # (ScanEingangVersionTest)
+      - /deploy/infomaniak/sftp
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build(deps)"
+    ignore:
+      # Surefire/Failsafe 3.7.0 machte am 13.12.2026 main rot (MandantVerbindungTest); #1333 setzte das Backend auf 3.6.1
+      # zurück. Updates ab 3.7.0 erst nach Entscheid (Rücknahme dieser Regel zusammen mit einem grünen Vollauf).
+      - dependency-name: "org.apache.maven.plugins:maven-surefire-plugin"
+        versions: [">=3.7.0"]
+      - dependency-name: "org.apache.maven.plugins:maven-failsafe-plugin"
+        versions: [">=3.7.0"]
     groups:
       snakeyaml:
         patterns:

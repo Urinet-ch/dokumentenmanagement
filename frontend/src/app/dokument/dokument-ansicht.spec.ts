@@ -129,6 +129,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   const steuerAktiv = signal(true);
   let klassifikationen: DokumentKlassifikationen;
   let quellen: Quelle[];
+  let urspruenglichesMatchMedia: PropertyDescriptor | undefined;
   let markierungAntwort: Observable<unknown>;
   let nachlaufStartAntwort: Observable<{ auftraege?: number[] }>;
   let nachlaufStatusAntwort: Observable<FortschrittAntwort>;
@@ -145,6 +146,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   };
 
   beforeEach(() => {
+    urspruenglichesMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     port = new DokumentAttrappe();
     klassifikationen = LEERE_DOKUMENT_KLASSIFIKATIONEN;
     quellen = [];
@@ -216,7 +218,14 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (urspruenglichesMatchMedia) {
+      Object.defineProperty(window, 'matchMedia', urspruenglichesMatchMedia);
+    } else {
+      Reflect.deleteProperty(window, 'matchMedia');
+    }
+  });
 
   async function oeffnen(art?: string) {
     fixture = TestBed.createComponent(DokumentAnsicht);
@@ -226,6 +235,22 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     }
     element = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
+  }
+
+  function schmaleAnsicht() {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn((media: string): MediaQueryList => ({
+        matches: false,
+        media,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      })),
+    });
   }
 
   const knopf = (text: string) =>
@@ -1102,6 +1127,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   it('zeigt auf schmalen Bildschirmen das Vorschaubild der ersten Seite und gibt es wieder frei', async () => {
     const erstellen = vi.fn(() => 'blob:bild-1');
     const freigeben = vi.fn();
+    schmaleAnsicht();
     Object.assign(URL, { createObjectURL: erstellen, revokeObjectURL: freigeben });
     port.dokument = of({ ...DOKUMENT, seiten: 2 });
     await oeffnen();
@@ -1115,6 +1141,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   });
 
   it('öffnet die angeforderte PDF-Seite auch in der mobilen Vorschau', async () => {
+    schmaleAnsicht();
     Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:bild'), revokeObjectURL: vi.fn() });
     port.dokument = of({ ...DOKUMENT, seiten: 3 });
     fixture = TestBed.createComponent(DokumentAnsicht);
@@ -1144,6 +1171,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
 
   it('bestellt den Abruf des Vorschaubilds beim Verlassen ab und legt keine Object-URL mehr an', async () => {
     const erstellen = vi.fn(() => 'blob:spaet');
+    schmaleAnsicht();
     Object.assign(URL, { createObjectURL: erstellen, revokeObjectURL: vi.fn() });
     const blob = new Subject<Blob>();
     port.bild = blob;

@@ -156,13 +156,14 @@ class SpeicherbudgetTest(unittest.TestCase):
             "realm-import": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.15},
             "restore": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.05},
             "restore-auth": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.05},
+            "restore-vorbereitung": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.05},
             "restore-db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
         }
 
         ergebnis = self.pruefen(dienste, "archiv-probe", 1792, 2.0)
 
         self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
-        self.assertIn("Deklarierte Summe (nicht gleichzeitig): 1856 MiB, 0.50 CPU", ergebnis.stdout)
+        self.assertIn("Deklarierte Summe (nicht gleichzeitig): 2112 MiB, 0.55 CPU", ergebnis.stdout)
         self.assertIn("Probe-Maximum gleichzeitig: 1088 MiB, 0.20 CPU", ergebnis.stdout)
 
     def test_restore_probe_ueberschreitung_der_phasenlimits_ist_rot(self):
@@ -173,6 +174,7 @@ class SpeicherbudgetTest(unittest.TestCase):
             "realm-import": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.2},
             "restore": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.3},
             "restore-auth": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.1},
+            "restore-vorbereitung": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.05},
             "restore-db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
         }
 
@@ -189,6 +191,7 @@ class SpeicherbudgetTest(unittest.TestCase):
             "realm-import": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.2},
             "restore": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.2},
             "restore-auth": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.1},
+            "restore-vorbereitung": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.05},
             "restore-db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
             "weiterer-dienst": {"mem_limit": 1, "cpus": 0.01},
         }

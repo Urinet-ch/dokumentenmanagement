@@ -56,6 +56,10 @@ public interface IdentitaetsDienst {
         VERIFY_EMAIL, UPDATE_PASSWORD, CONFIGURE_TOTP
     }
 
+    enum Zielzustand {
+        VORHANDEN, NICHT_VORHANDEN, ANDERER_MANDANT, NICHT_EINDEUTIG
+    }
+
     record Benutzer(String id, String benutzername, String email, String vorname, String nachname,
                     boolean aktiv, Set<Rolle> rollen, Set<ErforderlicheAktion> aktionen,
                     boolean totp, boolean google, int passkeys) {
@@ -151,6 +155,14 @@ public interface IdentitaetsDienst {
     }
 
     Benutzer benutzerLesen(String mandant, String id);
+
+    /** Prüft lesend, ob das Ziel fehlt, zum Mandanten gehört oder einem anderen Mandanten zugeordnet ist. */
+    Zielzustand zielzustandLesen(String mandant, String id);
+
+    /** Liefert die Archiv-Rollen eines Benutzers, nachdem dessen Mandantenzugehörigkeit geprüft wurde. */
+    default Set<Rolle> rollenLesen(String mandant, String id) {
+        return benutzerLesen(mandant, id).rollen();
+    }
 
     String anlegen(String mandant, Neuanlage benutzer, Rolle rolle);
 

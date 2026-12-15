@@ -18,9 +18,10 @@ Für diese Aufgabe müssen Limits und Spitzenverbrauch aller Archiv-Dienste
 betrachtet und die gleichzeitigen Phasen gegen 3040 MiB / 1.7 CPU geprüft werden.
 Der Entscheid Fabian vom 12.12.2026 hebt das Werkzeuglimit auf 1024 MiB; damit
 liegt die aktuelle Compose-Spitze bei 3040 MiB und entspricht dem Budget
-(Entscheid Fabian 12.12.2026). Der Deploy-Workflow prüft noch 2400 MiB; vor
-Deploy muss der Patch `docs/betrieb/speicherbudget-deploy-workflow.diff`
-übernommen werden.
+(Entscheid Fabian 12.12.2026). Die Budgetprüfung ist bereits in den
+Deploy-Workflow übernommen (`.github/scripts/pruefe-speicherbudget.py`; siehe
+[Workflow-Patchstände](./workflow-patches-stand.md)); den Patch
+`speicherbudget-deploy-workflow.diff` nicht erneut anwenden.
 Der kurzlebige Migrationsdienst und sein geordneter Start sind einzubeziehen;
 fehlt ein Dienst oder gibt es für einen Dienst nicht genau einen Container, ist die Prüfung unvollständig und kein Nachweis.
 

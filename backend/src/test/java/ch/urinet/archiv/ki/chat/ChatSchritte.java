@@ -263,6 +263,21 @@ public class ChatSchritte {
                 dokumente.get(name));
     }
 
+    @Angenommen("das Chat-Dokument «{word}» ist PERSONAL für «{word}»")
+    public void dokumentPersonal(String name, String benutzer) throws SQLException {
+        String mandant = testDokumentMandanten.get(name);
+        ausfuehren("update " + schema(mandant)
+                        + ".dokument set vertraulichkeit = 'PERSONAL', person_benutzer = ? where id = ?",
+                Testanmeldung.sub(benutzer), dokumente.get(name));
+    }
+
+    @Wenn("das PERSONAL-Chat-Dokument «{word}» nun «{word}» zugeordnet ist")
+    public void personalDokumentUebertragen(String name, String benutzer) throws SQLException {
+        String mandant = testDokumentMandanten.get(name);
+        ausfuehren("update " + schema(mandant) + ".dokument set person_benutzer = ? where id = ?",
+                Testanmeldung.sub(benutzer), dokumente.get(name));
+    }
+
     @Angenommen("der Testagent liefert das echte Abbild des Werkzeugs «{word}» für Chat-Dokument «{word}»")
     public void finanzWerkzeug(String werkzeug, String name) throws Exception {
         agent.folge(List.of(new ChatEreignis.WerkzeugStart(werkzeug),
