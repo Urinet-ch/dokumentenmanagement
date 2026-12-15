@@ -72,12 +72,14 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 
 - [ ] Mit dem privaten Konto anmelden; die Steuerseite ist sichtbar.
 - [ ] Für den Go am 18.12.2026 gilt der automatisierte Jahreswechseltest als Ersatznachweis
-      (Entscheid Fabian vom 14.12.2026). Er prüft mit festgelegter Uhr beide gelisteten Mandanten
+      (Entscheid Fabian vom 14.12.2026). Die Testmatrix prüft beide gelisteten Mandanten
       (`urinet` und `fabian-aschwanden`) sowie einen nicht gelisteten Mandanten, den Eingang am
       31.12. um 23:59 und am 01.01. um 00:00 in `Europe/Zurich`, ein Belegdatum im Vorjahr, den
-      Schalttag und ein fehlendes Belegdatum. Damit wird die Jahreszuordnung der Codepfade geprüft,
-      nicht die wirksame Konfiguration eines deployten Dienstes, der tatsächliche Upload oder eine
-      reale Mandantenanlage.
+      Schalttag und ein fehlendes Belegdatum anhand vorgegebener Eingangszeitpunkte. Ein zusätzlicher
+      Test führt die Bestätigung mit festgelegter Uhr und vorgegebenem Eingang durch und prüft
+      gelistete und nicht gelistete Mandanten samt abweichendem Geschäftsjahresende. Damit werden
+      Codepfade geprüft, nicht die wirksame Konfiguration eines deployten Dienstes, der tatsächliche
+      Upload oder eine reale Mandantenanlage.
 - [ ] Im Januar 2027 den echten Jahreswechseltest mit einem synthetischen Beleg ausführen:
       Belegdatum 2026, tatsächlicher Eingang 2027, Geschäftsjahr 2026. Dieser Nachtrag ersetzt
       nicht die separate Freigabe echter Belege; aus dem Go am 18.12.2026 folgt keine solche
