@@ -40,7 +40,7 @@ public interface ManifestVergleich {
      * Liest Dokument, Variante, Nummer und Prüfsumme des aktuellen Bestandsfensters ausschliesslich aus der Datenbank;
      * der Object Storage wird hier nicht gelesen.
      */
-    Map<Eintrag, String> bestand(MandantCode mandant, Fenster fenster);
+    Map<Eintrag, Bestand> bestand(MandantCode mandant, Fenster fenster);
 
     /** Erstes fälliges Datum nach dem letzten Fortschritt, falls das neueste Manifest aussteht. */
     Optional<LocalDate> fehlendesNeuestes(MandantCode mandant, Instant jetzt);
@@ -111,6 +111,14 @@ public interface ManifestVergleich {
         public Eintrag {
             Objects.requireNonNull(dokument, "dokument");
             Objects.requireNonNull(variante, "variante");
+        }
+    }
+
+    record Bestand(String sha256, Optional<String> s3Schluessel) {
+
+        public Bestand {
+            Objects.requireNonNull(sha256, "sha256");
+            Objects.requireNonNull(s3Schluessel, "s3Schluessel");
         }
     }
 }

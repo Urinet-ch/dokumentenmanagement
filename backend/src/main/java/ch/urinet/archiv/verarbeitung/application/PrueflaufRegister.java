@@ -55,6 +55,8 @@ public interface PrueflaufRegister {
         MANIFEST_EINTRAG_OHNE_BESTAND,
         /** SHA-256 eines Manifest-Eintrags weicht von der Datenbank-Prüfsumme ab (Req 15.5). */
         MANIFEST_BESTAND_PRUEFSUMME,
+        /** Ein Bestandsdatei-Schlüssel fehlt oder liegt nicht unter {@code archiv/} (Req 15.5). */
+        MANIFEST_ABLAGEORT_UNGUELTIG,
         /** Manifestfenster verweist nicht lückenlos auf das vorherige Fenster (Req 15.5). */
         MANIFEST_FENSTER_UNVOLLSTAENDIG,
         /** Ein fälliges Tages-Manifest fehlt oder ist unbrauchbar (Req 15.5, 15.8). */

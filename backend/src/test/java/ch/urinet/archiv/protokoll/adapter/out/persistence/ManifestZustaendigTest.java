@@ -166,6 +166,40 @@ class ManifestZustaendigTest {
 
     @Test
     @org.junit.jupiter.api.Tag("req-15.5")
+    void bestandsschluesselKommenAusDerDatenbankUndBleibenAufDasManifestfensterBegrenzt() {
+        UUID normal = UUID.randomUUID();
+        UUID ohneArchivierung = UUID.randomUUID();
+        UUID stapel = UUID.randomUUID();
+        String falscherSchluessel = "eingang/2001/" + normal + "/1-original.pdf";
+        List<ManifestDaten.Bestandsdatei> zeilen = zurueckgerollt(() -> {
+            dokument(normal, T1);
+            datei(normal, 1, "ORIGINAL", "AKTIV", sha(), falscherSchluessel);
+            ausfuehren("update " + MANDANT.schema() + ".dokument set pdfa_fehlt = true where id = ?",
+                    p -> p.setObject(1, normal));
+
+            ausfuehren("insert into " + MANDANT.schema()
+                    + ".dokument (id, quelle, erstellt_von, status) values (?, 'UPLOAD', 'probe', 'NEU')",
+                    p -> p.setObject(1, ohneArchivierung));
+            datei(ohneArchivierung, 1, "ORIGINAL", "AKTIV", sha(),
+                    "eingang/2001/" + ohneArchivierung + "/1-original.pdf");
+
+            stapel(stapel, T1);
+            return daten.bestandsdateien(T1, T2);
+        });
+
+        assertThat(zeilen).filteredOn(z -> z.eintrag().dokument().equals(normal))
+                .extracting(z -> z.s3Schluessel().orElse(""))
+                .contains(falscherSchluessel, "archiv/2001/" + normal + "/pdfa.pdf");
+        assertThat(zeilen).filteredOn(z -> z.eintrag().dokument().equals(stapel))
+                .singleElement().satisfies(z -> {
+                    assertThat(z.eintrag().variante()).isEqualTo("stapel");
+                    assertThat(z.s3Schluessel()).contains("archiv/2001/stapel/" + stapel + ".pdf");
+                });
+        assertThat(zeilen).noneMatch(z -> z.eintrag().dokument().equals(ohneArchivierung));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
     void bestandEnthaeltStatuswechselUndErkenntFehlendesDokument() {
         UUID geaendert = UUID.randomUUID();
         UUID geloescht = UUID.randomUUID();
@@ -445,14 +479,32 @@ class ManifestZustaendigTest {
     }
 
     private void datei(UUID id, int nr, String rolle, String status, String sha256) {
+        datei(id, nr, rolle, status, sha256,
+                "archiv/2001/" + id + "/" + nr + "-" + rolle.toLowerCase(java.util.Locale.ROOT) + ".pdf");
+    }
+
+    private void datei(UUID id, int nr, String rolle, String status, String sha256, String schluessel) {
         ausfuehren("insert into " + MANDANT.schema() + ".dokument_datei (dokument_id, nr, rolle, sha256, "
                 + "s3_schluessel, s3_version, status) values (?, ?, ?, ?, ?, 'v1', ?)", p -> {
             p.setObject(1, id);
             p.setInt(2, nr);
             p.setString(3, rolle);
             p.setString(4, sha256);
-            p.setString(5, "archiv/2001/" + id + "/" + nr + "-" + rolle.toLowerCase(java.util.Locale.ROOT) + ".pdf");
+            p.setString(5, schluessel);
             p.setString(6, status);
+        });
+    }
+
+    private void stapel(UUID id, Instant abgeschlossen) {
+        ausfuehren("insert into " + MANDANT.schema() + ".stapel (id, profil, eingang, sha256, groesse, s3_schluessel, "
+                + "status, empfangen, archiv_schluessel, archiv_version, abgeschlossen, gesetzliche_pflicht) "
+                + "values (?, 'STAPEL', 'SFTP', ?, 1, ?, 'ABGESCHLOSSEN', ?, ?, 'v1', ?, false)", p -> {
+            p.setObject(1, id);
+            p.setString(2, sha());
+            p.setString(3, "eingang/" + id + ".pdf");
+            p.setObject(4, abgeschlossen.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setString(5, "archiv/2001/stapel/" + id + ".pdf");
+            p.setObject(6, abgeschlossen.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
         });
     }
 
