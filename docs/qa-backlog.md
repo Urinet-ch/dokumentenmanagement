@@ -22,7 +22,7 @@ werden aufgeführt.
 | Spec 13, 43.13 | Bericht B14 | SR-B14-07 (`Hinweis`, ASVS V16): Aufbewahrung der Container-Logs. | Offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-08 (`Hinweis`, ASVS V16): Durchsetzung wertefreier Meldungen. | Offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-09 (`Hinweis`, ASVS V16): Konfigurationsänderungen im Protokoll. | Offen. |
-| Spec 13, 43.7 | Bericht B7 | SR-B7-03 (`tief`, ASVS V1): Erfassung: Ausgabegrenzen. | Offen. |
+| Spec 13, 43.7 | Bericht B7 | SR-B7-03 (`tief`, ASVS V1): Erfassung: Ausgabegrenzen. | Erledigt (Aufgabe 46.160). |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z1 (`Hinweis`, ASVS V8): Chat-Kontext. | Nachgeprüft: #1243. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z2 (`Hinweis`): Hinweis zur KI; ASVS-Zuordnung ausstehend. | Offen. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z3 (`Hinweis`): Hinweis zur KI; ASVS-Zuordnung ausstehend. | Offen. |
