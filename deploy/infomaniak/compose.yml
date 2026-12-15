@@ -5,7 +5,7 @@
 # Secrets nur als Dateien unter /run/secrets (tech.md Regel 7), je Dienst nur die eigenen. Der einmalige Migrationslauf
 # nutzt das API-Limit; der Betriebsweg muss den bisherigen API-Container vor der Migration anhalten, danach warten neue
 # API/Worker auf den erfolgreichen Abschluss.
-# Speicherbudget Stufe A: höchstens 3040 MiB und 1.7 CPU (Entscheid Fabian 12.12.2026; zuvor 2400 MiB).
+# Speicherbudget Stufen A und B: höchstens 3040 MiB und 1.7 CPU (Entscheid Fabian 12.12.2026; zuvor 2400 MiB).
 # Deklarierte Summe inkl. Migration: 4064 MiB; gleichzeitige Spitze: 3040 MiB / 1.7 CPU.
 # Das Deploy-Gate muss auf 3040 MiB aktualisiert werden (Patch in docs/betrieb/speicherbudget-deploy-workflow.diff).
 # API und Migration 1024m / 0.2 CPU, Werkzeugdienst 1024m / 0.5 CPU, db 256m / 0.3 CPU,
@@ -14,7 +14,7 @@
 # kc 768m auf 640m (gemessene Spitze 347 MiB); Summe unverändert.
 # Historisch: bis 21.11.2026 galten 1000 MiB / 0.75 CPU; danach 1150 MiB / 0.75 CPU.
 # Die erste Messung (Spitzen unter Last: api 309, db 66, kc 358 MiB) und der OOM der API bei der ersten Verarbeitung
-# am 13.11.2026 begründeten die früheren Erhöhungen. Der Deploy-Workflow prüft die aktuellen Grenzen vor dem Bundle.
+# am 13.11.2026 begründeten die früheren Erhöhungen. Der Deploy-Workflow prüft noch die frühere Speichergrenze.
 name: archiv
 
 services:
@@ -92,7 +92,7 @@ services:
         target: /srv/eingang
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    # Stufe-A-Limits: API 1024m / 0.2 CPU und Werkzeugdienst 1024m / 0.5 CPU; zusammen mit den anderen Diensten
+    # Stufen A und B: API 1024m / 0.2 CPU und Werkzeugdienst 1024m / 0.5 CPU; zusammen mit den anderen Diensten
     # höchstens 3040 MiB / 1.7 CPU gleichzeitig (Entscheid Fabian 12.12.2026).
     # Die JVM-Höchstwerte für Heap, Metaspace und Codecache liegen bei zusammen 608 MiB.
     mem_limit: 1024m
@@ -104,7 +104,7 @@ services:
       ARCHIV_ROLLE: api,worker
       ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: ${ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM:-urinet}
       ARCHIV_SCAN_MANDANTEN: ${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}
-      # Stufe A: ein Platz im Worker (tech.md «Speicherbudget Stufe A», design.md «Stufen der Plattform»), damit OCR
+      # Stufen A und B: ein Platz im Worker (tech.md «Plattform und Betrieb», design.md «Stufen der Plattform»), damit OCR
       # und KI-Vorschlag (Rendern, Swiss QR Code) nicht gleichzeitig Heap belegen
       ARCHIV_WORKER_PARALLEL: "1"
       MALLOC_ARENA_MAX: "2"
