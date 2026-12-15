@@ -405,7 +405,6 @@ class RealmExportKeycloakTest {
             assertThat(privat.path("mandant").asText()).isEqualTo("fabian-aschwanden");
             assertThat(urinet.path("realm_access").path("roles").toString()).contains("inhaber");
             assertThat(privat.path("realm_access").path("roles").toString()).contains("inhaber");
-            assertThat(urinet.path("mandant").asText()).isNotEqualTo(privat.path("mandant").asText());
         } finally {
             loeschenFallsVorhanden("/users/" + urinetId);
             loeschenFallsVorhanden("/users/" + privatId);

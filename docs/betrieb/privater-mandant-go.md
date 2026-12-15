@@ -71,7 +71,9 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    Anmeldeweg und ersetzt dort Passwort plus TOTP; er ist keine Voraussetzung für die Einladung.
    Prüfen, dass das Konto nur ein Mandantenattribut mit dem Wert `fabian-aschwanden` und die
    Rolle `inhaber` hat. Danach separat anmelden und den Token-Claim `mandant` sowie die Rolle
-   `inhaber` prüfen, ohne den Token zu speichern. Die Konten beider Mandanten getrennt testen.
+   `inhaber` prüfen, ohne den Token zu speichern. Dieser Token-Test bestätigt nur Claim und Rolle;
+   er belegt nicht die Zugriffstrennung. Die automatisierte Gegenprobe für Verwaltungszugriffe
+   liefert `VerwaltungIsolationTest`; die Konten beider Mandanten im Go-Ablauf zusätzlich getrennt testen.
    Eine Google-Identität kann nicht gleichzeitig an zwei Keycloak-Konten gebunden werden.
    Vor dem Go den [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
 5. **Scan-Eingang, nur bei privaten Scans:** Eine eindeutige Zuordnung eines eigenen
@@ -97,7 +99,8 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
       Der tatsächliche Eingang liegt 2027 und das Geschäftsjahr ist 2026. Dies setzt Schritt 3
       voraus; am 18.12.2026 kann dieser konkrete Jahreswechsel nicht als bestanden gelten.
 - [ ] Mandantenisolation in beide Richtungen prüfen: Das Urinet-Konto sieht keine privaten
-      Dokumente, das private Konto keine Urinet-Dokumente.
+      Dokumente, das private Konto keine Urinet-Dokumente. Der Token-Claim allein belegt diese
+      Zugriffstrennung nicht; `VerwaltungIsolationTest` ist die automatisierte Gegenprobe für Verwaltungszugriffe.
 - [ ] Den ersten erfolgreichen Sicherungslauf samt Vollexport und Inventar für
       `<mandant-code>` nachweisen.
 - [ ] Eine Restore-Probe mit dieser Sicherung durchführen und die Abdeckung des privaten

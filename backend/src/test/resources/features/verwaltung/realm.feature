@@ -28,4 +28,4 @@ Funktionalität: Realm-Konfiguration für die Benutzerverwaltung
     Beispiele:
       | benutzer             | mandant           |
       | inhaber-urinet       | urinet            |
-      | inhaber-privat-test  | fabian-aschwanden |
+      | inhaber-privat-test  | verwaltung-isolation |

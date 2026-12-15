@@ -6,7 +6,8 @@ vorlage="$repo/deploy/infomaniak/keycloak/realm-abgleich-vorlage.sh"
 temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT
 
-jq '.smtpServer = {host:"smtp.example.invalid",from:"person@example.invalid",auth:"true",password:"test-geheim"}' \
+jq '.smtpServer = {host:"smtp.example.invalid",from:"person@example.invalid",auth:"true",password:"test-geheim"} |
+  .requiredActions |= map(if .alias == "webauthn-register-passwordless" then .defaultAction = true else . end)' \
   "$repo/deploy/keycloak/realm-export.json" > "$temp/soll.json"
 
 cat > "$temp/kcadm" <<'STUB'
@@ -93,6 +94,7 @@ erwarte 0 gleich
 grep -q 'Client archiv-pwa redirectUris | gleich | Soll: 1 | Ist: 1' "$temp/ausgabe"
 grep -q 'Profil mandant Pflicht für admin | gleich | Soll: true | Ist: true' "$temp/ausgabe"
 grep -q 'SMTP auth gesetzt | gleich | Soll: true | Ist: true' "$temp/ausgabe"
+grep -q 'Required Action webauthn-register-passwordless defaultAction | gleich | Soll: true | Ist: true' "$temp/ausgabe"
 [[ $(head -n 1 "$temp/ausgabe") == 'Client archiv-pwa vorhanden | gleich | Soll: true | Ist: true' ]]
 [[ $(tail -n 1 "$temp/ausgabe") == 'Authentifizierungsflows (eigene Aliasse) | gleich | Soll: '* ]]
 if grep -q 'abweichend' "$temp/ausgabe"; then exit 1; fi

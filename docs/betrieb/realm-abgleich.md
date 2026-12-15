@@ -45,9 +45,10 @@ Namen geprüft; Flows werden auf ihre aktiven Bindungen und eigenen Aliasse gepr
 einzelnen Ausführungen. Der Abgleich liest keine Benutzer und prüft daher weder die Inhaberzuweisung
 noch das konkrete Attribut eines Kontos. Diese Kontoprüfungen erfolgen im
 [Ablauf «privaten Inhaber anlegen»](./privater-mandant-go.md): der Token muss `mandant=fabian-aschwanden`
-und die Rolle `inhaber` tragen. Das Attribut ist einwertig; ein Konto gehört
-genau zu einem Mandanten. Der Realm und die Clients sind gemeinsam, separate Benutzerkonten und
-Mandantenwerte bleiben getrennt.
+und die Rolle `inhaber` tragen. Dieser Token-Test belegt nur den Claim und die Rolle, nicht die
+Zugriffstrennung zwischen Mandanten. Die Gegenprobe zur Verwaltungsisolation liefert
+`VerwaltungIsolationTest`. Das Attribut ist einwertig; ein Konto gehört genau zu einem Mandanten.
+Der Realm und die Clients sind gemeinsam, separate Benutzerkonten und Mandantenwerte bleiben getrennt.
 
 - **Exit 0:** Alle aufgeführten Punkte stimmen überein.
 - **Exit 1:** Mindestens ein Punkt weicht ab. Der Vergleich wurde vollständig durchgeführt.

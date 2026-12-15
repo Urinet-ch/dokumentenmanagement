@@ -144,7 +144,7 @@ if ! jq -n -r --slurpfile soll "$soll" --slurpfile realm "$arbeit/realm.json" \
     if $name == "CONFIGURE_TOTP" then
       ergebnis("Required Action " + $name + " defaultAction"; $sa.defaultAction; $ia.defaultAction)
     elif $name == "webauthn-register-passwordless" then
-      ergebnis("Required Action " + $name + " defaultAction"; false; $ia.defaultAction)
+      ergebnis("Required Action " + $name + " defaultAction"; $sa.defaultAction; $ia.defaultAction)
     else empty end),
     (["registrationAllowed", "loginWithEmailAllowed", "bruteForceProtected", "sslRequired", "passwordPolicy",
     "browserFlow", "directGrantFlow", "resetCredentialsFlow", "otpPolicyType", "otpPolicyAlgorithm",

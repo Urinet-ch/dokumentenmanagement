@@ -7,6 +7,7 @@ import ch.urinet.archiv.benutzer.application.StepUp;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.ClientProxy;
@@ -36,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 abstract class VerwaltungIsolationIT {
     private static final String BENUTZER = "/api/v1/benutzer";
+    private static final String TESTMANDANT = "verwaltung-isolation";
 
     private record Aufruf(String methode, String pfad, String body) { }
     private record Fehler(String type, String title, String detail, String fehlercode) { }
@@ -64,22 +66,19 @@ abstract class VerwaltungIsolationIT {
     private StepUp originalStepUp;
     private String urinetId;
     private String verbandId;
-    private String privatId;
+    private String isolationsId;
     private String name;
-    private boolean privatMandantAngelegt;
 
     @BeforeEach
     void vorbereiten() throws Exception {
-        for (String code : List.of("urinet", "vhf-gsk", "fabian-aschwanden")) {
+        testMandantBereinigen();
+        for (String code : List.of("urinet", "vhf-gsk", TESTMANDANT)) {
             try (Connection verbindung = datenbank.getConnection();
                  PreparedStatement abfrage = verbindung.prepareStatement(
                          "select 1 from public.mandant where code = ? and aktiv")) {
                 abfrage.setString(1, code);
                 try (ResultSet zeile = abfrage.executeQuery()) {
                     if (!zeile.next()) {
-                        if (code.equals("fabian-aschwanden")) {
-                            privatMandantAngelegt = true;
-                        }
                         provisionierung.anlegen(code, null, null);
                     }
                 }
@@ -88,7 +87,7 @@ abstract class VerwaltungIsolationIT {
         name = "isolation-" + UUID.randomUUID().toString().substring(0, 8);
         urinetId = anlegen("urinet", name + "-a");
         verbandId = anlegen("vhf-gsk", name + "-b");
-        privatId = anlegen("fabian-aschwanden", name + "-c");
+        isolationsId = anlegen(TESTMANDANT, name + "-c");
         originalStepUp = ClientProxy.unwrap(stepUp);
         QuarkusMock.installMockForType(new StepUpMitAuthTime(null, Duration.ofMinutes(5)) {
             @Override
@@ -98,25 +97,21 @@ abstract class VerwaltungIsolationIT {
 
     @AfterEach
     void aufraeumen() throws Exception {
-        if (originalStepUp != null) {
-            QuarkusMock.installMockForType(originalStepUp, StepUp.class);
-        }
-        if (urinetId != null) {
-            identitaet.loeschen("urinet", urinetId);
-        }
-        if (verbandId != null) {
-            identitaet.loeschen("vhf-gsk", verbandId);
-        }
-        if (privatId != null) {
-            identitaet.loeschen("fabian-aschwanden", privatId);
-        }
-        if (privatMandantAngelegt) {
-            mandantDatenbank.schemaEntfernen("m_fabian_aschwanden");
-            try (Connection verbindung = datenbank.getConnection();
-                 PreparedStatement loeschen = verbindung.prepareStatement(
-                         "delete from public.mandant where code = 'fabian-aschwanden'")) {
-                loeschen.executeUpdate();
+        try {
+            if (originalStepUp != null) {
+                QuarkusMock.installMockForType(originalStepUp, StepUp.class);
             }
+            if (urinetId != null) {
+                identitaet.loeschen("urinet", urinetId);
+            }
+            if (verbandId != null) {
+                identitaet.loeschen("vhf-gsk", verbandId);
+            }
+            if (isolationsId != null) {
+                identitaet.loeschen(TESTMANDANT, isolationsId);
+            }
+        } finally {
+            testMandantBereinigen();
         }
     }
 
@@ -124,12 +119,12 @@ abstract class VerwaltungIsolationIT {
     void fremdeBenutzerSindBeiJederZielaktionNichtAuffindbar() {
         var a = identitaet.benutzerLesen("urinet", urinetId);
         var b = identitaet.benutzerLesen("vhf-gsk", verbandId);
-        var privat = identitaet.benutzerLesen("fabian-aschwanden", privatId);
+        var isolationsBenutzer = identitaet.benutzerLesen(TESTMANDANT, isolationsId);
         for (var zugang : List.of(Map.entry("inhaber-urinet", verbandId),
                 Map.entry("inhaber-vhf-gsk", urinetId),
-                Map.entry("inhaber-urinet", privatId),
+                Map.entry("inhaber-urinet", isolationsId),
                 Map.entry("inhaber-privat-test", urinetId),
-                Map.entry("inhaber-vhf-gsk", privatId),
+                Map.entry("inhaber-vhf-gsk", isolationsId),
                 Map.entry("inhaber-privat-test", verbandId))) {
             String token = Testanmeldung.token(zugang.getKey());
             String unbekannteId = UUID.randomUUID().toString();
@@ -148,7 +143,23 @@ abstract class VerwaltungIsolationIT {
         }
         assertThat(identitaet.benutzerLesen("urinet", urinetId)).isEqualTo(a);
         assertThat(identitaet.benutzerLesen("vhf-gsk", verbandId)).isEqualTo(b);
-        assertThat(identitaet.benutzerLesen("fabian-aschwanden", privatId)).isEqualTo(privat);
+        assertThat(identitaet.benutzerLesen(TESTMANDANT, isolationsId)).isEqualTo(isolationsBenutzer);
+    }
+
+    private void testMandantBereinigen() throws Exception {
+        String schema = new MandantCode(TESTMANDANT).schema();
+        try {
+            if (mandantDatenbank.schemaVorhanden(schema)) {
+                mandantDatenbank.schemaEntfernen(schema);
+            }
+        } finally {
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement loeschen = verbindung.prepareStatement(
+                         "delete from public.mandant where code = ?")) {
+                loeschen.setString(1, TESTMANDANT);
+                loeschen.executeUpdate();
+            }
+        }
     }
 
     @Test
