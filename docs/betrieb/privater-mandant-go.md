@@ -53,7 +53,10 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 4. **Keycloak:** Für denselben Menschen ein zweites Benutzerkonto mit Attribut
    `mandant=<mandant-code>` und Rolle `inhaber` einrichten und einen eigenen Passkey registrieren.
    Der Claim `mandant` ist einwertig; eine Google-Identität lässt sich nur an einen
-   Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen. Vor dem Go den
+   Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen und den Token-Claim
+   `mandant` sowie die Rolle `inhaber` kontrollieren, ohne den Token zu speichern. Dieser Token-Test
+   bestätigt nur Claim und Rolle, nicht die Zugriffstrennung; die automatisierte Gegenprobe für
+   Verwaltungszugriffe liefert `VerwaltungIsolationTest`. Vor dem Go den
    [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
 5. **Scan-Eingang, nur bei privaten Scans:** Vor dem Deploy die Repo-Variable
    `ARCHIV_SCAN_MANDANTEN` (Settings → Secrets and variables → Actions → Variables) auf
@@ -98,7 +101,8 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
       nicht die separate Freigabe echter Belege; aus dem Go am 18.12.2026 folgt keine solche
       Freigabe.
 - [ ] Mandantenisolation in beide Richtungen prüfen: Das Urinet-Konto sieht keine privaten
-      Dokumente, das private Konto keine Urinet-Dokumente.
+      Dokumente, das private Konto keine Urinet-Dokumente. Der Token-Claim allein belegt diese
+      Zugriffstrennung nicht; `VerwaltungIsolationTest` ist die automatisierte Gegenprobe für Verwaltungszugriffe.
 - [ ] Den ersten erfolgreichen Sicherungslauf samt Vollexport und Inventar für
       `<mandant-code>` nachweisen.
 - [ ] Eine Restore-Probe mit dieser Sicherung durchführen und die Abdeckung des privaten

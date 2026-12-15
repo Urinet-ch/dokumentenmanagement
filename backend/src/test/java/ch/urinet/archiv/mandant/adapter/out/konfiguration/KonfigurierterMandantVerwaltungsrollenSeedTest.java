@@ -13,10 +13,14 @@ class KonfigurierterMandantVerwaltungsrollenSeedTest {
 
     @Test
     void verwendetMandantenspezifischeRollenUndSonstDenStandard() {
-        MandantProvisionierungKonfiguration konfiguration = () -> Map.of("vhf-gsk", () -> List.of("geschaeftsstelle"));
+        MandantProvisionierungKonfiguration konfiguration = () -> Map.of(
+                "vhf-gsk", () -> List.of("geschaeftsstelle"),
+                "fabian-aschwanden", () -> List.of("inhaber", "mitarbeiter", "treuhaender"));
         var seed = new KonfigurierterMandantVerwaltungsrollenSeed(konfiguration);
 
         assertThat(seed.fuer(new MandantCode("vhf-gsk")).werte()).containsExactly("geschaeftsstelle");
+        assertThat(seed.fuer(new MandantCode("fabian-aschwanden")).werte())
+                .containsExactly("inhaber", "mitarbeiter", "treuhaender");
         assertThat(seed.fuer(new MandantCode("urinet"))).isEqualTo(MandantVerwaltungsrollen.STANDARD);
     }
 }

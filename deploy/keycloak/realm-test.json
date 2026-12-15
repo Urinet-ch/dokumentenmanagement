@@ -1248,6 +1248,37 @@
       ]
     },
     {
+      "username": "inhaber-privat-test",
+      "enabled": true,
+      "email": "inhaber-privat-test@example.invalid",
+      "emailVerified": true,
+      "firstName": "Inhaber",
+      "lastName": "privat",
+      "attributes": {
+        "mandant": [
+          "verwaltung-isolation"
+        ]
+      },
+      "realmRoles": [
+        "inhaber",
+        "default-roles-urinet-archiv"
+      ],
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test-Passwort-1",
+          "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Test",
+          "secretData": "{\"value\": \"urinet-archiv-test-otp-nur-lokal\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
       "username": "mitarbeiter-urinet",
       "enabled": true,
       "email": "mitarbeiter-urinet@example.invalid",

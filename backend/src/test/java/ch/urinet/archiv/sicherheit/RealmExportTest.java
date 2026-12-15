@@ -200,6 +200,28 @@ class RealmExportTest {
         assertThat(bearbeiten.get("firstName")).containsExactly("admin");
         assertThat(bearbeiten.get("lastName")).containsExactly("admin");
         assertThat(ansehen.get("mandant")).containsExactly("admin");
+        JsonNode mandant = null;
+        for (JsonNode attribut : attribute) {
+            if ("mandant".equals(attribut.path("name").asText())) {
+                mandant = attribut;
+            }
+        }
+        assertThat(mandant.path("multivalued").asBoolean(true)).isFalse();
+        assertThat(mandant.path("required").path("roles")).extracting(JsonNode::asText).containsExactly("admin");
+        assertThat(mandant.path("validations").path("pattern").path("pattern").asText())
+                .isEqualTo("^[a-z0-9]+(-[a-z0-9]+)*$");
+        JsonNode mandantMapper = null;
+        for (JsonNode mapper : client(export, "archiv-pwa").path("protocolMappers")) {
+            if ("mandant".equals(mapper.path("name").asText())) {
+                mandantMapper = mapper;
+            }
+        }
+        assertThat(mandantMapper).isNotNull();
+        assertThat(mandantMapper.path("protocolMapper").asText()).isEqualTo("oidc-usermodel-attribute-mapper");
+        assertThat(mandantMapper.path("config").path("user.attribute").asText()).isEqualTo("mandant");
+        assertThat(mandantMapper.path("config").path("claim.name").asText()).isEqualTo("mandant");
+        assertThat(mandantMapper.path("config").path("multivalued").asText()).isEqualTo("false");
+        assertThat(mandantMapper.path("config").path("access.token.claim").asText()).isEqualTo("true");
         for (String name : List.of("username", "email", "firstName", "lastName")) {
             assertThat(ansehen.get(name)).containsExactly("admin", "user");
         }

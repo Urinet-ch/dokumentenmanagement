@@ -6,7 +6,8 @@ vorlage="$repo/deploy/infomaniak/keycloak/realm-abgleich-vorlage.sh"
 temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT
 
-jq '.smtpServer = {host:"smtp.example.invalid",from:"person@example.invalid",auth:"true",password:"test-geheim"}' \
+jq '.smtpServer = {host:"smtp.example.invalid",from:"person@example.invalid",auth:"true",password:"test-geheim"} |
+  .requiredActions |= map(if .alias == "webauthn-register-passwordless" then .defaultAction = true else . end)' \
   "$repo/deploy/keycloak/realm-export.json" > "$temp/soll.json"
 
 cat > "$temp/kcadm" <<'STUB'
@@ -21,6 +22,9 @@ case $2 in
       if env.ZUSTAND == "realm" then .registrationAllowed = true
       elif env.ZUSTAND == "smtp" then .smtpServer.auth = "false"
       elif env.ZUSTAND == "smtp-leer" then .smtpServer.host = "" | .smtpServer.from = ""
+      elif env.ZUSTAND == "otp" then .otpPolicyPeriod = 60
+      elif env.ZUSTAND == "passkey" then .webAuthnPolicyPasswordlessUserVerificationRequirement = "preferred"
+      elif env.ZUSTAND == "flow-bindung" then .browserFlow = "browser"
       else . end' "$SOLL" ;;
   events/config)
     if [[ ${ZUSTAND:-gleich} == falsches-format ]]; then echo '[]'; exit 0; fi
@@ -28,18 +32,36 @@ case $2 in
       if env.ZUSTAND == "ereignisse" then .enabledEventTypes = ["ANDERS"] else . end' "$SOLL" ;;
   clients)
     jq '[.clients[] | select(.clientId == "archiv-pwa" or .clientId == "archiv-verwaltung") |
+      .id = .clientId |
       .redirectUris = ((.redirectUris // []) | map(gsub("\\$\\{ARCHIV_BASIS_URL\\}"; env.ARCHIV_BASIS_URL))) |
       .webOrigins = ((.webOrigins // []) | map(gsub("\\$\\{ARCHIV_BASIS_URL\\}"; env.ARCHIV_BASIS_URL))) |
       if env.ZUSTAND == "url" and .clientId == "archiv-pwa" then .redirectUris = ["https://anders.example.invalid/*"]
       elif env.ZUSTAND == "client" and .clientId == "archiv-verwaltung" then .fullScopeAllowed = true
       elif env.ZUSTAND == "fehlend" and .clientId == "archiv-verwaltung" then empty
       else . end]' "$SOLL" ;;
+  clients/*/scope-mappings/realm)
+    client=${2#clients/}
+    client=${client%%/*}
+    jq --arg client "$client" '
+      [.scopeMappings[] | select(.client == $client) | .roles[]] as $names |
+      [.roles.realm[] | select(.name as $name | $names | index($name)) |
+        {name}] |
+      if env.ZUSTAND == "rollen-zuordnung" and $client == "archiv-pwa" then map(select(.name != "inhaber")) else . end
+    ' "$SOLL" ;;
+  clients/*/protocol-mappers/models)
+    jq '
+      [.clients[] | select(.clientId == "archiv-pwa") | .protocolMappers[]] |
+      if env.ZUSTAND == "mandant-mapper" then
+        map(if .name == "mandant" then .config["access.token.claim"] = "false" else . end)
+      else . end' "$SOLL" ;;
   authentication/required-actions)
     jq '.requiredActions | if env.ZUSTAND == "aktion" then map(if .alias == "VERIFY_EMAIL" then .enabled = false else . end) else . end' "$SOLL" ;;
   users/profile)
     if [[ ${ZUSTAND:-gleich} == ungueltig ]]; then echo 'keine JSON-Antwort'; exit 0; fi
     jq '.components["org.keycloak.userprofile.UserProfileProvider"][0].config["kc.user.profile.config"][0] | fromjson |
-      if env.ZUSTAND == "profil" then .attributes |= map(if .name == "mandant" then .validations = {} else . end) else . end' "$SOLL" ;;
+      if env.ZUSTAND == "profil" then .attributes |= map(if .name == "mandant" then .validations = {} else . end)
+      elif env.ZUSTAND == "mandant-mehrwertig" then .attributes |= map(if .name == "mandant" then .multivalued = true else . end)
+      else . end' "$SOLL" ;;
   roles)
     jq '.roles.realm | if env.ZUSTAND == "rolle" then map(select(.name != "mitarbeiter")) else . end' "$SOLL" ;;
   authentication/flows)
@@ -72,11 +94,13 @@ erwarte 0 gleich
 grep -q 'Client archiv-pwa redirectUris | gleich | Soll: 1 | Ist: 1' "$temp/ausgabe"
 grep -q 'Profil mandant Pflicht für admin | gleich | Soll: true | Ist: true' "$temp/ausgabe"
 grep -q 'SMTP auth gesetzt | gleich | Soll: true | Ist: true' "$temp/ausgabe"
+grep -q 'Required Action webauthn-register-passwordless defaultAction | gleich | Soll: true | Ist: true' "$temp/ausgabe"
 [[ $(head -n 1 "$temp/ausgabe") == 'Client archiv-pwa vorhanden | gleich | Soll: true | Ist: true' ]]
 [[ $(tail -n 1 "$temp/ausgabe") == 'Authentifizierungsflows (eigene Aliasse) | gleich | Soll: '* ]]
 if grep -q 'abweichend' "$temp/ausgabe"; then exit 1; fi
 
-for zustand in realm smtp smtp-leer ereignisse url client fehlend aktion profil rolle flow; do
+for zustand in realm smtp smtp-leer ereignisse url client fehlend aktion profil rolle flow otp passkey \
+  flow-bindung mandant-mehrwertig mandant-mapper rollen-zuordnung; do
   lauf "$zustand"
   erwarte 1 "$zustand"
   grep -q ' | abweichend | ' "$temp/ausgabe"
@@ -89,6 +113,24 @@ for zustand in realm smtp smtp-leer ereignisse url client fehlend aktion profil 
   if [[ $zustand == smtp-leer ]]; then
     grep -q 'SMTP host gesetzt | abweichend | Soll: true | Ist: false' "$temp/ausgabe"
     grep -q 'SMTP from gesetzt | abweichend | Soll: true | Ist: false' "$temp/ausgabe"
+  fi
+  if [[ $zustand == otp ]]; then
+    grep -q 'Realm otpPolicyPeriod | abweichend' "$temp/ausgabe"
+  fi
+  if [[ $zustand == passkey ]]; then
+    grep -q 'Realm webAuthnPolicyPasswordlessUserVerificationRequirement | abweichend' "$temp/ausgabe"
+  fi
+  if [[ $zustand == flow-bindung ]]; then
+    grep -q 'Realm browserFlow | abweichend' "$temp/ausgabe"
+  fi
+  if [[ $zustand == mandant-mehrwertig ]]; then
+    grep -q 'Profil mandant Einzelwert | abweichend | Soll: true | Ist: false' "$temp/ausgabe"
+  fi
+  if [[ $zustand == mandant-mapper ]]; then
+    grep -q 'Client archiv-pwa Mandant-Tokenabbildung | abweichend' "$temp/ausgabe"
+  fi
+  if [[ $zustand == rollen-zuordnung ]]; then
+    grep -q 'Client archiv-pwa Archiv-Rollen | abweichend' "$temp/ausgabe"
   fi
   if grep -v '^get ' "$temp/aufrufe"; then exit 1; fi
 done

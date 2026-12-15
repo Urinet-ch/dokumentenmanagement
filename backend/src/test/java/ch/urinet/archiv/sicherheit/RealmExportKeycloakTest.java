@@ -385,6 +385,33 @@ class RealmExportKeycloakTest {
     }
 
     @Test
+    @Order(3)
+    void inhaberTokensSindAufJeEinenMandantenGebunden() throws Exception {
+        Map<String, Object> urinetBenutzer = new HashMap<>(benutzer("inhaber-token-urinet", true));
+        urinetBenutzer.put("realmRoles", List.of("inhaber", "default-roles-urinet-archiv"));
+        Map<String, Object> privatBenutzer = new HashMap<>(benutzer("inhaber-token-privat", true));
+        privatBenutzer.put("attributes", Map.of("mandant", List.of("fabian-aschwanden")));
+        privatBenutzer.put("realmRoles", List.of("inhaber", "default-roles-urinet-archiv"));
+        importieren(Map.of("ifResourceExists", "FAIL", "users", List.of(urinetBenutzer, privatBenutzer)));
+        String urinetId = adminGet(REALM + "/users?exact=true&username=inhaber-token-urinet").path("[0].id");
+        String privatId = adminGet(REALM + "/users?exact=true&username=inhaber-token-privat").path("[0].id");
+
+        try {
+            JsonNode urinet = new PwaBrowser(pwaRueckruf())
+                    .anmeldenAls("inhaber-token-urinet", PASSWORT).claims();
+            JsonNode privat = new PwaBrowser(pwaRueckruf())
+                    .anmeldenAls("inhaber-token-privat", PASSWORT).claims();
+            assertThat(urinet.path("mandant").asText()).isEqualTo("urinet");
+            assertThat(privat.path("mandant").asText()).isEqualTo("fabian-aschwanden");
+            assertThat(urinet.path("realm_access").path("roles").toString()).contains("inhaber");
+            assertThat(privat.path("realm_access").path("roles").toString()).contains("inhaber");
+        } finally {
+            loeschenFallsVorhanden("/users/" + urinetId);
+            loeschenFallsVorhanden("/users/" + privatId);
+        }
+    }
+
+    @Test
     @Order(2)
     void eingeschraenkterScopeErhaeltTokenRollenFuerAlleTestkonten() throws Exception {
         JsonNode testRealm = json.readTree(Path.of("../deploy/keycloak/realm-test.json").toFile());
