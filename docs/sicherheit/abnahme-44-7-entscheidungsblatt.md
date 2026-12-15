@@ -106,6 +106,14 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
   Environment `produktion`, doppelte Repo-Secrets löschen, SHA-Pinning aktivieren.
   Stand 15.12.: Environment ohne Branch-Regel, `sha_pinning_required` false.
 
+## Restrisiken und Fristen (Entscheid Fabian, 15.12.2026)
+Zu den sieben bisher offenen mittleren Befunden:
+- SR-B11-01, SR-B11-02: als Restrisiko angenommen bis zu den Egress-Filtern im Infra-Repo; Frist: vor Freigabe echter Belege (31.8).
+- SR-B13-03: angenommen bis zur ersten Löschung echter Daten; Entscheid und Umsetzung vor 31.8 (Verfahrensentwurf PR #1291).
+- SR-B13-01, SR-B13-02, SR-B13-05: Fix-PRs sind gemergt (#1286, #1352, #1293); Nachprüfung offen. SR-B13-02 und SR-B13-05 gelten bis dahin als angenommen, nur für synthetische Daten.
+- SR-B13-04: behoben; der Alarm wird beim B-Deploy am 17.12.2026 nachgewiesen.
+Alle Fristen: vor Freigabe echter Belege, spätestens 31.8.
+
 ## Entscheide und Handlungen für Fabian
 
 | Entscheid / Handlung | Anleitung |
