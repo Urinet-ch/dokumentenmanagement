@@ -271,13 +271,25 @@ class DeployStufeTest {
                 synthetischeDatei(dateien, ziel);
             }
         }
-        SmallRyeConfig config = SecretPruefungTestzugang.config(umgebung, dateien);
+        Map<String, String> systemProperties = new HashMap<>();
+        Object befehl = dienst.get("command");
+        if (befehl instanceof List<?> argumente) {
+            argumente.stream().map(String::valueOf)
+                    .filter(argument -> argument.startsWith("-D") && argument.contains("="))
+                    .forEach(argument -> {
+                        int trenner = argument.indexOf('=');
+                        systemProperties.put(argument.substring(2, trenner), argument.substring(trenner + 1));
+                    });
+        }
+        SmallRyeConfig config = SecretPruefungTestzugang.config(umgebung, dateien, systemProperties);
         assertThat(config.getValue("smallrye.config.source.file.locations", String.class))
                 .as("Secret-Verzeichnis von Dienst %s", dienstName).isEqualTo("/run/secrets");
         SmallRyeConfig standard = prodConfig(Map.of());
         for (String schluessel : List.of("archiv.secrets.pflicht", "archiv.secrets.pflicht-migration")) {
-            if (!pruefeStandardPflicht && "archiv.secrets.pflicht".equals(schluessel)
-                    || !pruefeStandardMigrationsPflicht && "archiv.secrets.pflicht-migration".equals(schluessel)) {
+            if ("archiv.secrets.pflicht".equals(schluessel)
+                    && (!pruefeStandardPflicht || systemProperties.containsKey(schluessel))
+                    || "archiv.secrets.pflicht-migration".equals(schluessel)
+                    && !pruefeStandardMigrationsPflicht) {
                 continue;
             }
             assertThat(config.getOptionalValues(schluessel, String.class).orElse(List.of()))
@@ -418,7 +430,7 @@ class DeployStufeTest {
         Map<String, Map<String, Object>> alleDienste = composeDienste(compose);
         Map<String, Map<String, String>> dienste = archivDienste(PROBE);
 
-        assertThat(alleDienste.keySet()).contains("api", "restore", "db", "kc");
+        assertThat(alleDienste.keySet()).contains("api", "restore", "restore-vorbereitung", "db", "kc");
         assertThat(dienste.get("restore")).containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "B");
         for (var dienst : alleDienste.entrySet()) {
             assertThat(dienst.getValue()).as("Dienst %s", dienst.getKey())
@@ -431,7 +443,7 @@ class DeployStufeTest {
                     .doesNotThrowAnyException();
             String pflichtSecrets = switch (dienst.getKey()) {
                 case "restore" -> "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis";
-                case "restore-auth" -> "archiv_db_app";
+                case "restore-auth", "restore-vorbereitung" -> "archiv_db_app";
                 default -> "archiv_db_app,archiv_db_owner";
             };
             assertThat(pruefen(umgebung, true)).as("Dienst %s", dienst.getKey()).isEmpty();
@@ -471,9 +483,12 @@ class DeployStufeTest {
     void restoreEinstiegVerkettetDumpsRealmAnmeldungUndBucketpruefung() throws IOException {
         Map<String, Map<String, Object>> dienste = composeDienste(compose(PROBE));
 
-        assertThat(dienste.keySet()).contains("restore", "restore-db", "realm-import", "kc", "api", "restore-auth");
+        assertThat(dienste.keySet()).contains("restore", "restore-vorbereitung", "restore-db", "realm-import",
+                "kc", "api", "restore-auth");
         abhaengigkeiten(dienste.get("restore"), Map.of(
                 "db", "service_healthy",
+                "restore-vorbereitung", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("restore-vorbereitung"), Map.of(
                 "restore-auth", "service_completed_successfully"));
         abhaengigkeiten(dienste.get("restore-auth"), Map.of(
                 "api", "service_healthy",

@@ -231,10 +231,14 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   }
 
   afterEach(() => {
-    http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
-      if (!anfrage.cancelled) anfrage.flush([]);
-    });
-    http.verify();
+    try {
+      http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
+        if (!anfrage.cancelled) anfrage.flush([]);
+      });
+      http.verify();
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   const knoepfe = () => [...element.querySelectorAll('button')].map((b) => b.textContent?.trim());
@@ -317,7 +321,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     const pruefen = element.querySelectorAll('[data-test=bitte-pruefen]');
     expect(pruefen.length).toBe(1);
     expect(pruefen[0].closest('[data-feld]')?.getAttribute('data-feld')).toBe('betrag');
-    expect(knoepfe()).toEqual([T.bestaetigen, T.aendern, T.verwerfen]);
+    expect(knoepfe()).toEqual([T.grossansicht.oeffnen, T.bestaetigen, T.aendern, T.verwerfen]);
 
     await klicken(T.bestaetigen);
     expect(http.match({ method: 'PATCH', url: '/api/v1/dokumente/d1' })).toHaveLength(0);
@@ -403,6 +407,93 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(text).not.toContain('CHF');
     const waehrung = element.querySelectorAll<HTMLInputElement>('[data-test=steuer-korrektur-0] input')[3];
     expect(waehrung.value).toBe('');
+  });
+
+  it('belegt das Steuerjahr mit dem Belegdatum vor und lässt die manuelle Änderung zu', async () => {
+    await zeigen(dokument({
+      datum: null,
+      vorschlag: {
+        datum: '2024-12-31',
+        steuerVorschlaege: [
+          { steuerjahr: '2025', kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+
+    const jahr = element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!;
+    expect(jahr.value).toBe('2024');
+    jahr.value = '2023';
+    jahr.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(jahr.value).toBe('2023');
+  });
+
+  it('nimmt ohne Belegdatum das Jahr des Eingangszeitpunkts in Zürich', async () => {
+    await zeigen(dokument({
+      eingang: '2026-12-31T23:30:00Z',
+      vorschlag: {
+        steuerVorschlaege: [
+          { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+
+    const jahr = element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!;
+    expect(jahr.value).toBe('2027');
+    expect(element.textContent).toContain(T.steuerjahrEingangHinweis);
+  });
+
+  it('nimmt am Jahreswechsel ohne Belegdatum vor Mitternacht in Zürich noch das bisherige Jahr', async () => {
+    await zeigen(dokument({
+      eingang: '2026-12-31T22:30:00Z',
+      vorschlag: {
+        steuerVorschlaege: [
+          { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+
+    const jahr = element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!;
+    expect(jahr.value).toBe('2026');
+  });
+
+  it('speichert einen Beleg von 2026 mit Eingang 2027 im vorbelegten Steuerjahr 2026', async () => {
+    await zeigen(dokument({
+      eingang: '2027-01-02T08:30:00Z',
+      datum: null,
+      vorschlag: {
+        datum: '2026-12-31',
+        steuerVorschlaege: [
+          { steuerjahr: '2027', kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+
+    const form = element.querySelector<HTMLElement>('[data-test=steuer-korrektur-0]')!;
+    const eingaben = form.querySelectorAll<HTMLInputElement>('input');
+    expect(eingaben[0].value).toBe('2026');
+    for (const [index, wert] of ['BANKZINS', '12.35', 'CHF', 'Belegdatum geprüft'].entries()) {
+      eingaben[index + 1].value = wert;
+      eingaben[index + 1].dispatchEvent(new Event('input'));
+    }
+    await fixture.whenStable();
+    await klicken(T.steuerKorrekturSpeichern);
+
+    const anfrage = await antworten('/api/v1/dokumente/d1/steuer-markierungen', {
+      id: 'm1',
+      version: 1,
+      status: 'VORGESCHLAGEN',
+      betragQuelle: 'MANUELL',
+      steuerjahr: 2026,
+      kategorieCode: 'BANKZINS',
+      betrag: 12.35,
+      waehrung: 'CHF',
+    }, 201, 'Created');
+    expect(anfrage.body.steuerjahr).toBe(2026);
   });
 
   it('speichert eine berechtigte Korrektur als manuellen Vorschlag', async () => {
@@ -509,7 +600,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(pille?.textContent?.trim()).toBe(T.unsichereFelder(1));
     expect(element.querySelector('[data-feld=betrag]')?.classList).toContain('warnung');
     expect(element.querySelector('[data-test=vorschlag-vollstaendig]')).toBeNull();
-    expect(knoepfe()).toEqual([T.bestaetigen, T.aendern, T.verwerfen]);
+    expect(knoepfe()).toEqual([T.grossansicht.oeffnen, T.bestaetigen, T.aendern, T.verwerfen]);
   });
 
   it('nennt den Vorschlag vollständig nur mit Vorschlag und ohne unsichere Felder', async () => {
@@ -671,7 +762,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
 
   it('zeigt dem Mitarbeiter keine Aktion (Req 2.6, A6–A10)', async () => {
     await zeigen(MIT_VORSCHLAG, 'mitarbeiter');
-    expect(element.querySelectorAll('button').length).toBe(0);
+    expect(knoepfe()).toEqual([T.grossansicht.oeffnen]);
     expect(element.textContent).toContain(T.keineAktion);
   });
 
@@ -845,7 +936,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(element.querySelector('[data-test=fehlertext]')?.textContent).toContain(
       'OCR fehlgeschlagen',
     );
-    expect(knoepfe()).toEqual([T.erneutVerarbeiten, T.verwerfen]);
+    expect(knoepfe()).toEqual([T.grossansicht.oeffnen, T.erneutVerarbeiten, T.verwerfen]);
     await klicken(T.erneutVerarbeiten);
     await antworten('/api/v1/dokumente/d1/wiederholen', null, 202, 'Accepted');
     expect(erledigt).toEqual([T.erfolgWiederholt(T.ohneTitel)]);
@@ -877,7 +968,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
 
   it('bietet bei ARCHIVIERUNG_FEHLER nur «Archivierung wiederholen» (Req 8.7)', async () => {
     await zeigen(dokument({ status: 'ARCHIVIERUNG_FEHLER', fehler: 'Ablage nicht erreichbar' }));
-    expect(knoepfe()).toEqual([T.archivierungWiederholen]);
+    expect(knoepfe()).toEqual([T.grossansicht.oeffnen, T.archivierungWiederholen]);
   });
 
   it('warnt bei bekannter Belegnummer mit Link zum vorhandenen Dokument (Req 8.10)', async () => {
@@ -888,9 +979,8 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   });
 
   it('lädt die Vorschau als Bild mit Alternativtext (Req 8.1)', async () => {
-    const erstellen = vi.fn(() => 'blob:vorschau');
-    const freigeben = vi.fn();
-    Object.assign(URL, { createObjectURL: erstellen, revokeObjectURL: freigeben });
+    const erstellen = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:vorschau');
+    const freigeben = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     await zeigen(dokument({ titel: 'Beleg', seiten: 2 }));
     await antworten('/api/v1/dokumente/d1/vorschau?seite=1', new Blob(['png']));
     const bild = element.querySelector<HTMLImageElement>('[data-test=vorschau]')!;
@@ -1063,6 +1153,108 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       info.querySelector<HTMLButtonElement>('button')!.click();
       fixture.detectChanges();
       expect(blase.classList.contains('offen')).toBe(true);
+    });
+
+    describe('Partner auf der Karte anlegen (Req 8.14)', () => {
+      async function starten() {
+        await zeigen(MIT_VORSCHLAG);
+        await klicken(T.aendern);
+        await klicken(T.partnerNeuOeffnen);
+        expect(element.querySelector<HTMLInputElement>('[data-test=partner-neu-name]')!.value).toBe('Muster AG');
+        const typ = element.querySelector<HTMLSelectElement>('[data-test=partner-neu-typ]')!;
+        typ.value = 'ORGANISATION';
+        typ.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      }
+
+      async function pruefen(kontakte: object[] = []) {
+        await klicken(T.partnerNeuPruefen);
+        const suche = http.expectOne((r) => r.method === 'GET' && r.url === '/api/v1/kontakte');
+        expect(decodeURIComponent(suche.request.params.get('q') ?? '')).toBe('Muster AG');
+        suche.flush(kontakte);
+        await fixture.whenStable();
+      }
+
+      it('legt erst nach Dublettenprüfung an und sendet die Zuordnung erst beim Bestätigen', async () => {
+        await starten();
+        await pruefen();
+        expect(element.textContent).toContain(T.partnerNeuKeine);
+        await klicken(T.partnerNeuSpeichern);
+        const anlage = http.expectOne({ method: 'POST', url: '/api/v1/kontakte' });
+        expect(anlage.request.body).toEqual({ name: 'Muster AG', typ: 'ORGANISATION' });
+        http.expectNone((r) => r.url.startsWith('/api/v1/dokumente/d1'));
+        anlage.flush({ id: 'k-neu', name: 'Muster AG', typ: 'ORGANISATION' });
+        await fixture.whenStable();
+        expect(element.querySelector('[data-test=partner-gewaehlt]')).not.toBeNull();
+        await klicken(T.bestaetigen);
+        const bestaetigung = http.expectOne({ method: 'POST', url: '/api/v1/dokumente/d1/bestaetigen' });
+        expect(bestaetigung.request.body.partnerId).toBe('k-neu');
+        bestaetigung.flush(dokument());
+        await fixture.whenStable();
+      });
+
+      it('lässt einen ähnlichen Kontakt statt der Neuanlage wählen', async () => {
+        await starten();
+        await pruefen([{ id: 'k-alt', name: 'Muster AG', ort: 'Altdorf' }]);
+        expect(element.textContent).toContain(T.partnerNeuAehnliche);
+        await klicken('Muster AG, Altdorf');
+        expect(element.querySelector('[data-test=partner-gewaehlt]')).not.toBeNull();
+        http.expectNone({ method: 'POST', url: '/api/v1/kontakte' });
+      });
+
+      it('verlangt eine erneute Prüfung nach Namensänderung', async () => {
+        await starten();
+        await pruefen();
+        const name = element.querySelector<HTMLInputElement>('[data-test=partner-neu-name]')!;
+        name.value = 'Andere AG';
+        name.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(element.querySelector('[data-test=partner-neu-speichern]')).toBeNull();
+        expect(element.querySelector('[data-test=partner-neu-pruefen]')).not.toBeNull();
+      });
+
+      it.each([0, 409])('meldet Fehler %s und legt keinen Partner am Dokument fest', async (status) => {
+        await starten();
+        await pruefen();
+        await klicken(T.partnerNeuSpeichern);
+        http.expectOne({ method: 'POST', url: '/api/v1/kontakte' })
+          .flush({}, { status, statusText: 'Fehler' });
+        await fixture.whenStable();
+        expect(element.querySelector('[data-test=partner-neu] [role=alert]')?.textContent?.trim())
+          .toBe(status === 409 ? T.partnerNeuKonflikt : T.partnerNeuVerbindung);
+        expect(element.querySelector('[data-test=partner-gewaehlt]')).toBeNull();
+        expect(element.querySelector('[data-test=partner-neu-speichern]')).toBeNull();
+      });
+
+      it('zeigt einen Suchfehler und verhindert die Neuanlage', async () => {
+        await starten();
+        await klicken(T.partnerNeuPruefen);
+        http.expectOne((r) => r.method === 'GET' && r.url === '/api/v1/kontakte')
+          .flush({}, { status: 500, statusText: 'Fehler' });
+        await fixture.whenStable();
+        expect(element.querySelector('[data-test=partner-neu] [role=alert]')).not.toBeNull();
+        expect(element.querySelector('[data-test=partner-neu-speichern]')).toBeNull();
+      });
+
+      it('bietet die Anlage ohne A12 nicht an', async () => {
+        await zeigen(MIT_VORSCHLAG, 'geschaeftsstelle');
+        await klicken(T.aendern);
+        expect(element.querySelector('[data-test=partner-neu-oeffnen]')).toBeNull();
+      });
+
+      it('behält den angelegten Kontakt beim Verwerfen des Kartenentwurfs ohne Dokumentzuordnung', async () => {
+        await starten();
+        await pruefen();
+        await klicken(T.partnerNeuSpeichern);
+        http.expectOne({ method: 'POST', url: '/api/v1/kontakte' })
+          .flush({ id: 'k-neu', name: 'Muster AG' });
+        await fixture.whenStable();
+        await klicken(T.aendernSchliessen);
+        expect(element.querySelector('[data-test=partner-gewaehlt]')).toBeNull();
+        http.expectNone((r) => r.url.startsWith('/api/v1/dokumente/d1'));
+        await klicken(T.aendern);
+        expect(element.querySelector('[data-test=partner-gewaehlt]')).toBeNull();
+      });
     });
 
     it('zeigt nach Wählen und Entfernen keine Antwort eines noch laufenden Abrufs (wie Review #107)', async () => {

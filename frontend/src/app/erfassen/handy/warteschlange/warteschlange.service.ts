@@ -30,7 +30,8 @@ const MELDUNGEN: Meldungen = {
  * Mandantentrennung: Jeder Eintrag gehört einem Benutzer in einem Mandanten. Nur dieser sieht ihn (Zähler, Liste) und
  * lädt ihn hoch. Ist die Sitzung abgelaufen, gilt bis zur nächsten Anmeldung weiter der zuletzt angemeldete Benutzer,
  * aber nur bis zum Neuladen der PWA (`zuletzt` liegt nur im Arbeitsspeicher); danach entstehen Einträge ohne Benutzer.
- * Einträge ohne Anmeldung erfasst gehören niemandem; die nächste Anmeldung mit Recht A1 übernimmt sie.
+ * Einträge ohne Anmeldung erfasst gehören niemandem; nach der nächsten Anmeldung entscheidet der Benutzer ausdrücklich,
+ * ob er sie übernimmt oder lokal löscht.
  *
  * Benutzerwechsel (Req 4.10): Meldet sich ein anderer Inhaber an und liegen wartende Einträge anderer Inhaber vor, hält
  * `fremdeFrage` die Frage bereit («Löschen» oder «Behalten»). Gemerkt wird nur im Arbeitsspeicher, wem schon gefragt
@@ -50,6 +51,7 @@ export class WarteschlangeService {
   private loeschung: Promise<void> | null = null;
   private bereinigungLauf: Promise<void> = Promise.resolve();
   private nochmal = false;
+  private unzugeordnetEntscheidLaeuft = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** Frühester nächster Versuch je Eintrag nach einem Fehlversuch (nur im Arbeitsspeicher). */
   private readonly nichtVor = new Map<string, number>();
@@ -97,6 +99,18 @@ export class WarteschlangeService {
     }
     return { anzahl: fremde.length, aufgenommen: fremde.map((e) => e.aufgenommen), ids: fremde.map((e) => e.id) };
   });
+  private readonly unzugeordnetWartende = computed(() =>
+    this.alleEintraege().filter((e) => e.zustand === 'wartet' && !e.benutzer),
+  );
+  /** Aufnahmen ohne Inhaber werden erst nach ausdrücklicher Entscheidung des angemeldeten Benutzers übernommen. */
+  readonly unzugeordnetFrage = computed<UnzugeordnetFrage | null>(() => {
+    const inhaber = this.angemeldet();
+    const eintraege = this.unzugeordnetWartende();
+    if (!inhaber || eintraege.length === 0) {
+      return null;
+    }
+    return { anzahl: eintraege.length, aufgenommen: eintraege.map((e) => e.aufgenommen), ids: eintraege.map((e) => e.id) };
+  });
   readonly geladen: Promise<void>;
 
   constructor() {
@@ -127,7 +141,7 @@ export class WarteschlangeService {
         });
       }
     });
-    // Nach der Anmeldung übernimmt der Lauf die Einträge ohne Benutzer und lädt sie hoch
+    // Nach der Anmeldung lädt der Lauf nur bereits zugeordnete Einträge hoch.
     effect(() => {
       if (this.angemeldet() && this.online()) {
         untracked(() => void this.verarbeiten());
@@ -192,6 +206,68 @@ export class WarteschlangeService {
       this.gefragtFuer.set(schluessel(this.angemeldet()));
     } finally {
       await this.neuLaden();
+    }
+    return geloescht;
+  }
+
+  /** Ordnet die ausgewählten wartenden Aufnahmen ohne Benutzer dem aktuell angemeldeten Benutzer zu. */
+  async unzugeordnetUebernehmen(ids?: string[]): Promise<number> {
+    const frage = this.unzugeordnetFrage();
+    const inhaber = this.angemeldet();
+    if (!frage || !inhaber) {
+      return 0;
+    }
+    if (this.unzugeordnetEntscheidLaeuft) {
+      throw new Error('Der Entscheid über Aufnahmen ohne Zuordnung läuft bereits.');
+    }
+    this.unzugeordnetEntscheidLaeuft = true;
+    const ausgewaehlt = new Set(ids ?? frage.ids);
+    let uebernommen = 0;
+    try {
+      for (const eintrag of this.unzugeordnetWartende()) {
+        if (ausgewaehlt.has(eintrag.id)) {
+          await this.speicher.speichern({ ...eintrag, ...inhaber });
+          uebernommen++;
+        }
+      }
+    } finally {
+      try {
+        await this.neuLaden();
+      } finally {
+        this.unzugeordnetEntscheidLaeuft = false;
+      }
+    }
+    if (uebernommen > 0) {
+      void this.verarbeiten();
+    }
+    return uebernommen;
+  }
+
+  /** Löscht nach «Ablehnen» nur die wartenden Aufnahmen ohne Benutzer aus der offenen Frage. */
+  async unzugeordnetAblehnen(ids?: string[]): Promise<number> {
+    const frage = this.unzugeordnetFrage();
+    if (!frage) {
+      return 0;
+    }
+    if (this.unzugeordnetEntscheidLaeuft) {
+      throw new Error('Der Entscheid über Aufnahmen ohne Zuordnung läuft bereits.');
+    }
+    this.unzugeordnetEntscheidLaeuft = true;
+    const ausgewaehlt = new Set(ids ?? frage.ids);
+    let geloescht = 0;
+    try {
+      for (const eintrag of this.unzugeordnetWartende()) {
+        if (ausgewaehlt.has(eintrag.id)) {
+          await this.speicher.loeschen(eintrag.id);
+          geloescht++;
+        }
+      }
+    } finally {
+      try {
+        await this.neuLaden();
+      } finally {
+        this.unzugeordnetEntscheidLaeuft = false;
+      }
     }
     return geloescht;
   }
@@ -289,7 +365,6 @@ export class WarteschlangeService {
     if (angemeldet) {
       this.zuletzt.set(angemeldet);
     }
-    await this.zuordnen();
     for (const eintrag of this.alleEintraege()) {
       if (!this.darfHochladen(eintrag)) {
         continue;
@@ -353,19 +428,6 @@ export class WarteschlangeService {
     this.timer = setTimeout(() => void this.verarbeiten(), nachMs);
   }
 
-  /** Ordnet Einträge ohne Benutzer dem angemeldeten Benutzer mit Recht A1 und seinem Mandanten zu. */
-  private async zuordnen(): Promise<void> {
-    const inhaber = this.angemeldet();
-    const ohne = this.alleEintraege().filter((e) => !e.benutzer);
-    if (!inhaber || !this.anmeldung.darf('A1') || ohne.length === 0) {
-      return;
-    }
-    for (const eintrag of ohne) {
-      await this.speicher.speichern({ ...eintrag, ...inhaber });
-    }
-    await this.neuLaden();
-  }
-
   /** Nur angemeldet mit Recht A1 und nur Einträge dieses Benutzers in seinem Mandanten. */
   private darfHochladen(eintrag: Eintrag): boolean {
     const inhaber = this.angemeldet();
@@ -408,6 +470,13 @@ export interface FremdeFrage {
   anzahl: number;
   aufgenommen: string[];
   /** Ids der gefragten Einträge: «Löschen» betrifft nur diese, nie später dazugekommene. */
+  ids: string[];
+}
+
+/** Frage zur Übernahme oder lokalen Löschung von Aufnahmen, die ohne Anmeldung entstanden sind. */
+export interface UnzugeordnetFrage {
+  anzahl: number;
+  aufgenommen: string[];
   ids: string[];
 }
 

@@ -276,7 +276,9 @@ public class WebseitenLesenSchritte {
             }
             String seiten = wert(zeile, "seiten", "-");
             ausfuehren("update " + new MandantCode(mandant).schema() + ".dokument set titel = ?, zusatz = ?::jsonb, "
-                    + "datum = ?::date, seiten = ?::int, volltext = ? where id = ?", "webtest-" + name,
+                    + "datum = ?::date, seiten = ?::int, volltext = ?, "
+                    + "archiviert = case when status = 'ARCHIVIERT' then clock_timestamp() else archiviert end "
+                    + "where id = ?", "webtest-" + name,
                     "{" + String.join(", ", felder) + "}", "-".equals(datum) ? null : datum,
                     "-".equals(seiten) ? null : seiten, wert(zeile, "text", "Webtest-Text"), id);
         }
@@ -1159,8 +1161,9 @@ public class WebseitenLesenSchritte {
     @Wenn("das Dokument «{word}» den Status «{word}» erhält")
     public void statusSetzen(String name, String status) throws SQLException {
         Dok d = dokumente.get(name);
-        ausfuehren("update " + new MandantCode(d.mandant()).schema() + ".dokument set status = ?, version = version + 1 "
-                + "where id = ?", status, d.id());
+        ausfuehren("update " + new MandantCode(d.mandant()).schema() + ".dokument set status = ?, "
+                + "archiviert = case when ? = 'ARCHIVIERT' then coalesce(archiviert, clock_timestamp()) "
+                + "else archiviert end, version = version + 1 where id = ?", status, status, d.id());
     }
 
     @Wenn("das Dokument «{word}» die Vertraulichkeit «{word}» erhält")

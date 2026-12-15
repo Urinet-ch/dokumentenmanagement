@@ -161,9 +161,9 @@ class SicherungRestoreUebungTest {
                     Clock.systemUTC());
             SicherungBucketExport export = new SicherungBucketExport(quellAblage);
             List<SicherungBucketExport.InventarZeile> inventar = new ArrayList<>();
-            export.inventar(mandant, inventar::add);
+            export.inventar(mandant, "lauf-test", inventar::add);
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            export.zuwachs(mandant, ignoriert -> true, bytes);
+            export.zuwachs(mandant, "lauf-test", ignoriert -> true, bytes);
             Path strom = temp.resolve("bucket.bin");
             java.nio.file.Files.write(strom, bytes.toByteArray());
 
@@ -173,7 +173,9 @@ class SicherungRestoreUebungTest {
             Wiederherstellung.Ergebnis ergebnis;
             try (var thread = java.util.concurrent.Executors.newSingleThreadExecutor()) {
                 ergebnis = thread.submit(() -> new Wiederherstellung(wiederherstellungsZiel, Clock.systemUTC(), referenz)
-                        .wiederherstellen(mandant, inventar, strom, false)).get();
+                        .wiederherstellen(mandant, new SicherungBucketExport.InventarPaket(
+                                new SicherungBucketExport.InventarKopf(SicherungBucketExport.INVENTAR_FORMAT,
+                                        mandant.wert(), "lauf-test"), inventar), strom, false)).get();
             }
 
             assertThat(ergebnis.exitCode()).isZero();

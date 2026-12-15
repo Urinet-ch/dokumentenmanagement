@@ -9,9 +9,11 @@ class MandantCodeTest {
 
     @Test
     void schemaUndBucketAusDemCode() {
-        MandantCode code = new MandantCode("vhf-gsk");
-        assertThat(code.schema()).isEqualTo("m_vhf_gsk");
-        assertThat(code.bucket("urinet-archiv-")).isEqualTo("urinet-archiv-vhf-gsk");
+        MandantCode code = new MandantCode("fabian-aschwanden");
+        assertThat(code.schema()).isEqualTo("m_fabian_aschwanden");
+        assertThat(code.bucket("urinet-archiv-")).isEqualTo("urinet-archiv-fabian-aschwanden");
+        assertThat(new MandantCode("urinet").bucket("urinet-archiv-"))
+                .isNotEqualTo(code.bucket("urinet-archiv-"));
     }
 
     @Test

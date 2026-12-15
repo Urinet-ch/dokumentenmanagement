@@ -58,12 +58,39 @@ Der verfügbare Hostspeicher betrug vor der Messung 1670 MiB und danach
 1629 MiB, bei insgesamt 3921 MiB und ohne Swap. Das Kernel-Log zeigte sowohl
 vorher als auch nachher für die jeweils letzte Stunde keine Speicherabbrüche.
 Alle anderen Apps mit Health-Check blieben gesund. Ergebnis der Auswertung:
-**kein-abbruch**. Die Netzprüfung aus 31.3 steht noch aus.
+**kein-abbruch**. Die Netzprüfung aus 31.3 stand zu diesem Zeitpunkt noch aus.
 
 Testdaten: ein synthetischer 20-seitiger Bild-PDF-Scan und ein synthetisches
 12-MP-Foto aus `tools/last/testdaten_erzeugen.py`.
 
 **Bestätigung Testdaten [Fabian]:** Am 10.12.2026 bestätigt – hochgeladen wurden der 20-seitige Scan und das Foto.
+
+## Messungen mit Werkzeug-Dienst vom 11.12.2026 (Aufgabe 31.3)
+
+Fabian führte zwei Läufe auf der VPS aus. Alle Speicherwerte sind MiB; die
+Lastwerte der einzelnen Dienste sind nicht als gleichzeitige Summe zu verstehen.
+
+| Dienst | Lauf 1: Leerlauf | Lauf 1: Last | Lauf 2: Last |
+|---|---:|---:|---:|
+| `api` | 573 | 640 | 585 |
+| `kc` | 347 | 347 | 345 |
+| `db` | 128 | 129 | 72 |
+| `sftp` | 58 | 60 | 60 |
+| `werkzeuge` | 59 | 196 | 196 |
+| Host minimal verfügbar | 1310 | 1195 | 1334 |
+
+- **Lauf 1:** Stand `76e8219ab`, API-Limit 640 MiB. Unter Last startete die
+  API einmal wegen Speichermangels neu. Ergebnis: **nicht bestanden**.
+- **Lauf 2:** Stand `8dd460af6`, API-Limit 1024 MiB, Keycloak-Limit 640 MiB,
+  Budget 2400 MiB. Gemessen wurde nur die Lastphase mit einem 20-seitigen Scan
+  und einem 12-MP-Foto. Es gab 0 Neustarts und 0 Speicherabbruch-Meldungen;
+  alle Archiv-Dienste waren gesund. Ergebnis: **bestanden**.
+
+Die Health anderer Anwendungen mit Healthcheck betrug vor Lauf 1 und nach
+Lauf 2 unverändert: 9 gesund, 0 ungesund, 0 startend. Die Netzprüfung 31.3
+vom 11.12.2026 ist bestanden: 3 Netze, 5 Archiv-Container ohne veröffentlichte
+Ports und 0 fremde Container mit Archiv-Dateien. Die Prüfung der Stufe-B-Netze
+beim Wechsel bleibt davon getrennt.
 
 ## Messanleitung mit Werkzeug-Dienst (31.3)
 
@@ -84,17 +111,24 @@ Worker; der OCR-Werkzeugprozess läuft separat in `werkzeuge`.
 | Dienst | Speicherlimit | CPU-Limit |
 |---|---:|---:|
 | `api` (API und Worker) | 1024 MiB | 0.2 |
-| `werkzeuge` | 384 MiB | 0.5 |
+| `werkzeuge` | 1024 MiB | 0.5 |
 | `db` | 256 MiB | 0.3 |
 | `kc` | 640 MiB | 0.6 |
 | `sftp` | 96 MiB | 0.1 |
-| **Gleichzeitig laufende Dienste gesamt** | **2400 MiB** | **1.7** |
+| **Gleichzeitig laufende Dienste gesamt** | **3040 MiB** | **1.7** |
 
 `migration` hat separat 1024 MiB / 0.2 CPU und läuft nicht gleichzeitig mit
 `api`; sie gehört nicht in die laufende Messung. Vor dem Start müssen alle fünf
 Dienste laufen und gesund sein, `migration` darf nicht laufen. Wenn ein Dienst
 fehlt, ungesund ist oder ein Speicherlimit von der Tabelle abweicht, nicht
 starten. Den Zustand ausschliesslich für das Archiv so prüfen:
+
+**Budgetstatus:** Fabian hat das Budget am 12.12.2026 auf 3040 MiB / 1.7 CPU
+angehoben; die aktuelle Compose-Spitze entspricht dem Budget. Die Messwerte oben
+enthalten keinen 35-MP-Lauf. Nach dem Deploy sind RSS des Werkzeugdienstes und
+verfügbarer Hostspeicher während einer 35-MP-Seite zu messen. Der Deploy-Workflow
+prüft bis zur Übernahme des Patches in
+`docs/betrieb/speicherbudget-deploy-workflow.diff` noch 2400 MiB.
 
 ```sh
 sudo docker ps -a --filter label=com.docker.compose.project=archiv --format '{{.Label "com.docker.compose.service"}} {{.Status}}'

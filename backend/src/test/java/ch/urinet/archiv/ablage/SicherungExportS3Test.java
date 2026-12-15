@@ -164,8 +164,13 @@ class SicherungExportS3Test {
 
     private List<InventarZeile> inventar(SicherungBucketExport export) {
         List<InventarZeile> zeilen = new ArrayList<>();
-        export.inventar(mandant, zeilen::add);
+        export.inventar(mandant, "lauf-test", zeilen::add);
         return zeilen;
+    }
+
+    private SicherungBucketExport.InventarPaket inventarPaket(List<InventarZeile> zeilen) {
+        return new SicherungBucketExport.InventarPaket(new SicherungBucketExport.InventarKopf(
+                SicherungBucketExport.INVENTAR_FORMAT, mandant.wert(), "lauf-test"), zeilen);
     }
 
     private Path exportDatei(byte[] voll, byte[] zuwachs) throws IOException {
@@ -218,6 +223,8 @@ class SicherungExportS3Test {
             if (puffer.remaining() >= kennung.length && Arrays.equals(Arrays.copyOfRange(strom, puffer.position(),
                     puffer.position() + kennung.length), kennung)) {
                 puffer.position(puffer.position() + kennung.length);
+                text(puffer);
+                text(puffer);
                 continue;
             }
             assertThat(puffer.getInt()).isEqualTo(OBJEKT);
@@ -244,7 +251,7 @@ class SicherungExportS3Test {
 
     private byte[] zuwachs(SicherungBucketExport export, java.util.function.Predicate<ch.urinet.archiv.ablage.domain.Objektversion> neu) {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
-        export.zuwachs(mandant, neu, aus);
+        export.zuwachs(mandant, "lauf-test", neu, aus);
         return aus.toByteArray();
     }
 
@@ -406,7 +413,7 @@ class SicherungExportS3Test {
                 referenzen.add(new Referenz(key, alt, neu));
 
         Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(ziel, Clock.systemUTC(), referenz)
-                .wiederherstellen(mandant, quelle, strom, false);
+                .wiederherstellen(mandant, inventarPaket(quelle), strom, false);
 
         assertThat(ergebnis.exitCode()).isZero();
         assertThat(ergebnis.zaehler().versionen()).isEqualTo(5);
@@ -436,13 +443,15 @@ class SicherungExportS3Test {
 
         String falschesBucket = zielBucketAnlegen(FALSCHES_PRAEFIX);
         Wiederherstellung.Ergebnis abgelehnt = new Wiederherstellung(wiederherstellungsZiel(FALSCHES_PRAEFIX),
-                Clock.fixed(jetzt, ZoneOffset.UTC), KEINE_REFERENZ).wiederherstellen(mandant, quelle, datei, true);
+                Clock.fixed(jetzt, ZoneOffset.UTC), KEINE_REFERENZ)
+                .wiederherstellen(mandant, inventarPaket(quelle), datei, true);
         assertThat(abgelehnt.exitCode()).isEqualTo(2);
         assertThat(verwaltung.listObjectVersions(r -> r.bucket(falschesBucket)).versions()).isEmpty();
 
         String probeBucket = zielBucketAnlegen(PROBE_PRAEFIX);
         Wiederherstellung.Ergebnis wiederhergestellt = new Wiederherstellung(wiederherstellungsZiel(PROBE_PRAEFIX),
-                Clock.fixed(jetzt, ZoneOffset.UTC), KEINE_REFERENZ).wiederherstellen(mandant, quelle, datei, true);
+                Clock.fixed(jetzt, ZoneOffset.UTC), KEINE_REFERENZ)
+                .wiederherstellen(mandant, inventarPaket(quelle), datei, true);
 
         assertThat(wiederhergestellt.exitCode()).isZero();
         assertThat(wiederhergestellt.zaehler().gekappt()).isEqualTo(1);
@@ -463,7 +472,7 @@ class SicherungExportS3Test {
         String vollesBucket = zielBucketAnlegen(ZIEL_PRAEFIX);
         put(vollesBucket, "archiv/vorhanden.bin", "vorhanden");
         Wiederherstellung.Ergebnis abgelehnt = new Wiederherstellung(wiederherstellungsZiel(ZIEL_PRAEFIX),
-                Clock.systemUTC(), KEINE_REFERENZ).wiederherstellen(mandant, quelle, datei, false);
+                Clock.systemUTC(), KEINE_REFERENZ).wiederherstellen(mandant, inventarPaket(quelle), datei, false);
         assertThat(abgelehnt.exitCode()).isEqualTo(2);
         assertThat(verwaltung.listObjectVersions(r -> r.bucket(vollesBucket)).versions())
                 .extracting(v -> v.key()).containsExactly("archiv/vorhanden.bin");
@@ -472,6 +481,8 @@ class SicherungExportS3Test {
         byte[] manipuliert = strom.clone();
         ByteBuffer rahmen = ByteBuffer.wrap(manipuliert);
         rahmen.position(SicherungBucketExport.BUCKET_FORMAT.length());
+        ueberspringeText(rahmen);
+        ueberspringeText(rahmen);
         assertThat(rahmen.getInt()).isEqualTo(OBJEKT);
         ueberspringeText(rahmen);
         ueberspringeText(rahmen);
@@ -481,7 +492,7 @@ class SicherungExportS3Test {
         Path korrupt = exportDatei(manipuliert, new byte[0]);
         Wiederherstellung.Ergebnis fehler = new Wiederherstellung(
                 wiederherstellungsZiel("restore-test-korrupt-"), Clock.systemUTC(), KEINE_REFERENZ)
-                .wiederherstellen(mandant, quelle, korrupt, false);
+                .wiederherstellen(mandant, inventarPaket(quelle), korrupt, false);
 
         assertThat(fehler.exitCode()).isEqualTo(3);
         assertThat(verwaltung.listObjectVersions(r -> r.bucket(korruptBucket)).versions()).isEmpty();
@@ -494,7 +505,7 @@ class SicherungExportS3Test {
 
     private Path inventarDatei(SicherungKommando kommando) throws IOException {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
-        int exit = kommando.ausfuehren(List.of("inventar", "--mandant", mandant.wert()),
+        int exit = kommando.ausfuehren(List.of("inventar", "--mandant", mandant.wert(), "--lauf-id", "lauf-test"),
                 new PrintStream(aus, true, StandardCharsets.UTF_8), new PrintStream(OutputStream.nullOutputStream()));
         assertThat(exit).isZero();
         Files.createDirectories(ZWISCHENABLAGE);
@@ -506,8 +517,9 @@ class SicherungExportS3Test {
 
     private byte[] kommandoZuwachs(SicherungKommando kommando, Path inventar) {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
-        int exit = kommando.ausfuehren(List.of("zuwachs", "--mandant", mandant.wert(), "--inventar-vorher",
-                inventar.toString()), new PrintStream(aus, true), new PrintStream(OutputStream.nullOutputStream()));
+        int exit = kommando.ausfuehren(List.of("zuwachs", "--mandant", mandant.wert(), "--lauf-id", "lauf-test",
+                "--inventar-vorher", inventar.toString()), new PrintStream(aus, true),
+                new PrintStream(OutputStream.nullOutputStream()));
         assertThat(exit).isZero();
         return aus.toByteArray();
     }

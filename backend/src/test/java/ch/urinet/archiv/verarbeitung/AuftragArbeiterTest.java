@@ -96,10 +96,13 @@ class AuftragArbeiterTest {
 
     private final List<AuftragArbeiter> arbeiter = new ArrayList<>();
     private final List<CompletableFuture<Void>> laeufe = new ArrayList<>();
+    private final List<Long> auftragsIds = new ArrayList<>();
 
     @BeforeEach
     void vorbereiten() throws Exception {
         hilfe.vorbereiten();
+        // Aufträge anderer Testklassen derselben JVM würden vom Arbeiter dieses Tests mit abgeholt (Reihenfolgeabhängigkeit)
+        hilfe.ausfuehren("delete from public.auftrag");
     }
 
     @AfterEach
@@ -109,6 +112,21 @@ class AuftragArbeiterTest {
             lauf.get(30, TimeUnit.SECONDS);
         }
         arbeiter.forEach(AuftragArbeiter::herunterfahren);
+        AuftragRestPruefung.loeschen(datenquelle, auftragsIds);
+        AuftragRestPruefung.keineNeuen(datenquelle, Set.of());
+    }
+
+    @Test
+    void restpruefungMeldetNurNeuHinzugekommeneAuftraege() throws Exception {
+        long vorhanden = einreihen("urinet", TestHandler.OK);
+        Set<Long> vorher = AuftragRestPruefung.bestand(datenquelle);
+        AuftragRestPruefung.keineNeuen(datenquelle, vorher);
+        long neu = einreihen("urinet", TestHandler.OK);
+        assertThatThrownBy(() -> AuftragRestPruefung.keineNeuen(datenquelle, vorher))
+                .isInstanceOf(AssertionError.class).hasMessageContaining(Long.toString(neu));
+        AuftragRestPruefung.loeschen(datenquelle, List.of(neu));
+        AuftragRestPruefung.keineNeuen(datenquelle, vorher);
+        assertThat(AuftragRestPruefung.bestand(datenquelle)).contains(vorhanden).doesNotContain(neu);
     }
 
     // Soll 1: ein Handler, der den Interrupt ignoriert, läuft nie doppelt
@@ -117,7 +135,7 @@ class AuftragArbeiterTest {
     void keinZweiterLaufSolangeDerErsteNachDerZeitgrenzeWeiterlaeuft() throws Exception {
         AuftragArbeiter worker = arbeiter(schlange, 2);
         AuftragArbeiter andereJvm = arbeiter(schlange, 2);
-        long id = hilfe.einreihen("urinet", TestHandler.STUR);
+        long id = einreihen("urinet", TestHandler.STUR);
         starten(worker, 1);
 
         // Zeitgrenze 1 s: der Handler wurde unterbrochen, läuft aber weiter
@@ -147,8 +165,8 @@ class AuftragArbeiterTest {
     @Test
     void platzBleibtBelegtBisDerHandlerEndet() throws Exception {
         AuftragArbeiter worker = arbeiter(schlange, 1);
-        hilfe.einreihen("urinet", TestHandler.STUR);
-        long ok = hilfe.einreihen("urinet", TestHandler.OK);
+        einreihen("urinet", TestHandler.STUR);
+        long ok = einreihen("urinet", TestHandler.OK);
         starten(worker, 1);
         Thread.sleep(1_300);
 
@@ -172,7 +190,7 @@ class AuftragArbeiterTest {
         List<Long> ids = new ArrayList<>();
         try {
             for (AuftragTyp typ : typen) {
-                ids.add(hilfe.rohEinreihen("urinet", typ, "{}"));
+                ids.add(rohEinreihen("urinet", typ, "{}"));
             }
 
             assertThat(worker.abholen()).isEmpty();
@@ -205,7 +223,7 @@ class AuftragArbeiterTest {
     @Test
     @Tag("req-16.24")
     void stufePAufraeumerLaesstAuftraegeAndererTypenUnveraendert() throws Exception {
-        long id = hilfe.einreihen("urinet", TestHandler.OK);
+        long id = einreihen("urinet", TestHandler.OK);
         try {
             hilfe.aendern(id, "status = 'LAEUFT', gestartet = now() - interval '1 day', "
                     + "lebenszeichen = now() - interval '1 day'");
@@ -229,7 +247,7 @@ class AuftragArbeiterTest {
     @Test
     void speichertNurDieWertefreieZeitstempelUrsacheImAuftragsfehler() throws Exception {
         TestHandler.TSA_FEHLER.set(true);
-        long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
+        long id = einreihen("urinet", TestHandler.FEHLER);
         AuftragArbeiter worker = arbeiter(schlange, 1);
 
         starten(worker, 1);
@@ -246,7 +264,7 @@ class AuftragArbeiterTest {
     @Test
     void speichertKeineMeldungNichtMarkierterAusnahmen() throws Exception {
         TestHandler.TSA_FEHLER.set(false);
-        long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
+        long id = einreihen("urinet", TestHandler.FEHLER);
         AuftragArbeiter worker = arbeiter(schlange, 1);
 
         starten(worker, 1);
@@ -262,21 +280,26 @@ class AuftragArbeiterTest {
     void ocrGrenzenBeendenAutomatischeWiederholung() throws Exception {
         AuftragArbeiter worker = arbeiter(schlange, 1);
         for (OcrFehlgeschlagen.Art art : List.of(OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG,
-                OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE)) {
+                OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE, OcrFehlgeschlagen.Art.PIXEL_GRENZE,
+                OcrFehlgeschlagen.Art.SEITEN_GRENZE)) {
             TestHandler.OCR_GRENZE_ART.set(art);
-            long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
+            long id = einreihen("urinet", TestHandler.FEHLER);
             starten(worker, 1);
             warten();
 
             assertThat(hilfe.zeile(id).status()).isEqualTo("FEHLER");
             assertThat(hilfe.zeile(id).versuche()).isEqualTo(1);
             assertThat(AuftragFehler.lesen(hilfe.zeile(id).fehler()).orElseThrow().art())
-                    .isEqualTo(art == OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG
-                            ? "ocr_zeitgrenze" : "ocr_ressourcengrenze");
+                    .isEqualTo(switch (art) {
+                        case ZEITUEBERSCHREITUNG -> "ocr_zeitgrenze";
+                        case PIXEL_GRENZE -> "ocr_pixelgrenze";
+                        case SEITEN_GRENZE -> "ocr_seitengrenze";
+                        default -> "ocr_ressourcengrenze";
+                    });
             assertThat(worker.abholen()).isEmpty();
         }
 
-        long gegenprobe = hilfe.einreihen("urinet", TestHandler.FEHLER);
+        long gegenprobe = einreihen("urinet", TestHandler.FEHLER);
         starten(worker, 1);
         warten();
         assertThat(hilfe.zeile(gegenprobe).status()).isEqualTo("OFFEN");
@@ -286,7 +309,7 @@ class AuftragArbeiterTest {
     @Test
     void steuerNachlaufMitErschoepftemBudgetEndetAlsFehlerOhneWiederholung() throws Exception {
         steuerfunktionSetzen(true);
-        long id = hilfe.einreihen("urinet",
+        long id = einreihen("urinet",
                 ch.urinet.archiv.verarbeitung.application.SteuerKiNachlaufHandler.TYP);
         Long budgetZeile = null;
         try {
@@ -319,7 +342,7 @@ class AuftragArbeiterTest {
     @Test
     void deaktivierterSteuerNachlaufEndetOhneWiederholung() throws Exception {
         steuerfunktionSetzen(false);
-        long id = hilfe.einreihen("urinet",
+        long id = einreihen("urinet",
                 ch.urinet.archiv.verarbeitung.application.SteuerKiNachlaufHandler.TYP);
         try {
             hilfe.aendern(id, "nutzlast = '{\"dokument1\":\"" + UUID.randomUUID() + "\"}'::jsonb");
@@ -353,7 +376,7 @@ class AuftragArbeiterTest {
     @Test
     void reichtKiAusfallGrundInAuftragUndLogWeiter() throws Exception {
         TestHandler.KI_AUSFALL.set(true);
-        long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
+        long id = einreihen("urinet", TestHandler.FEHLER);
         AuftragArbeiter worker = arbeiter(schlange, 1);
 
         try (LogMitschnitt log = LogMitschnitt.starten()) {
@@ -370,8 +393,8 @@ class AuftragArbeiterTest {
         StoerbareSchlange stoerbar = new StoerbareSchlange(schlange);
         stoerbar.fehlversuchScheitert = true;
         AuftragArbeiter worker = arbeiter(stoerbar, 1);
-        long stur = hilfe.einreihen("urinet", TestHandler.STUR);
-        long ok = hilfe.einreihen("urinet", TestHandler.OK);
+        long stur = einreihen("urinet", TestHandler.STUR);
+        long ok = einreihen("urinet", TestHandler.OK);
         starten(worker, 1);
         Thread.sleep(1_300);
 
@@ -393,8 +416,8 @@ class AuftragArbeiterTest {
     @Test
     void haengenderHandlerBehaeltSeinenPlatzUndDerAufraeumerGibtDenAuftragFrei() throws Exception {
         AuftragArbeiter worker = arbeiter(schlange, 1);
-        long id = hilfe.einreihen("urinet", TestHandler.STUR);
-        long ok = hilfe.einreihen("urinet", TestHandler.OK);
+        long id = einreihen("urinet", TestHandler.STUR);
+        long ok = einreihen("urinet", TestHandler.OK);
         try (LogMitschnitt log = LogMitschnitt.starten()) {
             starten(worker, 1);
             // hängend nach 2 × Zeitgrenze (1 s)
@@ -435,7 +458,7 @@ class AuftragArbeiterTest {
     void wiederGeholteIdLaeuftNichtNebenIhremHaengendenThread() throws Exception {
         AuftragArbeiter worker = arbeiter(schlange, 2);
         AuftragAufraeumen aufraeumer = new AuftragAufraeumen(schlange, verzeichnis, worker);
-        long id = hilfe.einreihen("urinet", TestHandler.STUR);
+        long id = einreihen("urinet", TestHandler.STUR);
         starten(worker, 1);
         // hängend nach 2 × Zeitgrenze (1 s), danach keine Lebenszeichen: der Aufräumer gibt frei
         Thread.sleep(3_700);
@@ -453,7 +476,7 @@ class AuftragArbeiterTest {
         assertThat(zeile.status()).isEqualTo("LAEUFT");
         assertThat(zeile.versuche()).isEqualTo(1);
         // der geparkte Anspruch belegt keinen Platz
-        long ok = hilfe.einreihen("urinet", TestHandler.OK);
+        long ok = einreihen("urinet", TestHandler.OK);
         List<CompletableFuture<Void>> okLauf = worker.abholen();
         assertThat(okLauf).hasSize(1);
         okLauf.getFirst().get(10, TimeUnit.SECONDS);
@@ -476,7 +499,7 @@ class AuftragArbeiterTest {
 
     @Test
     void anspruchSichernSperrtDieZeileBisZumEndeDerTransaktion() throws Exception {
-        long id = hilfe.einreihen("urinet", TestHandler.OK);
+        long id = einreihen("urinet", TestHandler.OK);
         Auftrag geholt = schlange.holen(Set.of(TestHandler.OK), 1).getFirst();
 
         String innen = QuarkusTransaction.requiringNew().call(() -> {
@@ -499,7 +522,7 @@ class AuftragArbeiterTest {
     void haengenderHookBelegtSeinenPlatzUndLaeuftNieDoppelt() throws Exception {
         AuftragArbeiter worker = arbeiter(schlange, 2);
         AuftragAufraeumen aufraeumer = new AuftragAufraeumen(schlange, verzeichnis, worker);
-        long id = hilfe.einreihen("urinet", TestHandler.HOOK_STUR);
+        long id = einreihen("urinet", TestHandler.HOOK_STUR);
         hilfe.aendern(id, "versuche = 2");
         try (LogMitschnitt log = LogMitschnitt.starten()) {
             starten(worker, 1);
@@ -513,8 +536,8 @@ class AuftragArbeiterTest {
         assertThat(hilfe.zeile(id).nachbearbeitet()).isFalse();
 
         // der Hook hält seinen Platz: von zwei fälligen Aufträgen startet nur einer
-        long ok1 = hilfe.einreihen("urinet", TestHandler.OK);
-        long ok2 = hilfe.einreihen("urinet", TestHandler.OK);
+        long ok1 = einreihen("urinet", TestHandler.OK);
+        long ok2 = einreihen("urinet", TestHandler.OK);
         List<CompletableFuture<Void>> okLauf = worker.abholen();
         assertThat(okLauf).hasSize(1);
         okLauf.getFirst().get(10, TimeUnit.SECONDS);
@@ -539,9 +562,9 @@ class AuftragArbeiterTest {
     void aufraeumerHoltDenHookNurAufEinemFreienPlatzNach() throws Exception {
         AuftragArbeiter worker = arbeiter(schlange, 1);
         AuftragAufraeumen aufraeumer = new AuftragAufraeumen(schlange, verzeichnis, worker);
-        hilfe.einreihen("urinet", TestHandler.STUR);
+        einreihen("urinet", TestHandler.STUR);
         starten(worker, 1);
-        long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
+        long id = einreihen("urinet", TestHandler.FEHLER);
         hilfe.aendern(id, "status = 'FEHLER', versuche = 3, fehler = 'fehlgeschlagen fehler-id=" + UUID.randomUUID()
                 + "', beendet = now() - interval '1 hour'");
 
@@ -559,7 +582,7 @@ class AuftragArbeiterTest {
     @Test
     void nachbearbeitungWirdNachFuenfFehlschlaegenAufgegeben() throws Exception {
         AuftragAufraeumen aufraeumer = new AuftragAufraeumen(schlange, verzeichnis, arbeiter(schlange, 1));
-        long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
+        long id = einreihen("urinet", TestHandler.FEHLER);
         hilfe.aendern(id, "status = 'FEHLER', versuche = 3, fehler = 'fehlgeschlagen fehler-id=" + UUID.randomUUID()
                 + "', beendet = now() - interval '1 hour', nachbearbeitung_versuche = 4");
         TestHandler.HOOK_SCHEITERT.set(true);
@@ -580,7 +603,7 @@ class AuftragArbeiterTest {
 
     @Test
     void absturzZwischenFehlerUndHookHoltDerAufraeumerNach() throws Exception {
-        long id = hilfe.einreihen("vhf-gsk", TestHandler.FEHLER);
+        long id = einreihen("vhf-gsk", TestHandler.FEHLER);
         UUID fehlerId = UUID.randomUUID();
         // Worker abgestürzt, nachdem FEHLER gespeichert war und bevor der Hook lief
         hilfe.aendern(id, "status = 'FEHLER', versuche = 3, fehler = 'fehlgeschlagen fehler-id=" + fehlerId + "', "
@@ -597,7 +620,7 @@ class AuftragArbeiterTest {
 
     @Test
     void gescheiterterHookWirdNachDerZeitgrenzeNachgeholt() throws Exception {
-        long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
+        long id = einreihen("urinet", TestHandler.FEHLER);
         hilfe.aendern(id, "versuche = 2");
         TestHandler.HOOK_SCHEITERT.set(true);
         AuftragArbeiter worker = arbeiter(schlange, 1);
@@ -633,7 +656,7 @@ class AuftragArbeiterTest {
 
     @Test
     void nachbearbeitungPausiertBeiInaktivemMandanten() throws Exception {
-        long id = hilfe.einreihen("vhf-gsk", TestHandler.FEHLER);
+        long id = einreihen("vhf-gsk", TestHandler.FEHLER);
         hilfe.aendern(id, "status = 'FEHLER', versuche = 3, fehler = 'fehlgeschlagen fehler-id=" + UUID.randomUUID()
                 + "', beendet = now() - interval '1 hour'");
         Map<AuftragTyp, Duration> grenzen = verzeichnis.zeitgrenzen();
@@ -650,8 +673,8 @@ class AuftragArbeiterTest {
 
     @Test
     void unlesbareZeileGehtAufFehlerUndDieGuteLaeuft() throws Exception {
-        long kaputt = hilfe.rohEinreihen("urinet", TestHandler.OK, "{\"kunde\":\"FC Beispiel\"}");
-        long gut = hilfe.einreihen("vhf-gsk", TestHandler.OK);
+        long kaputt = rohEinreihen("urinet", TestHandler.OK, "{\"kunde\":\"FC Beispiel\"}");
+        long gut = einreihen("vhf-gsk", TestHandler.OK);
         AuftragArbeiter worker = arbeiter(schlange, 2);
         try (LogMitschnitt log = LogMitschnitt.starten()) {
             laeufe.addAll(worker.abholen());
@@ -668,8 +691,8 @@ class AuftragArbeiterTest {
 
     @Test
     void unlesbareVerwaisteZeileHaeltDenAufraeumerNichtAuf() throws Exception {
-        long kaputt = hilfe.rohEinreihen("urinet", TestHandler.OK, "{\"kunde\":\"FC Beispiel\"}");
-        long gut = hilfe.einreihen("urinet", TestHandler.OK);
+        long kaputt = rohEinreihen("urinet", TestHandler.OK, "{\"kunde\":\"FC Beispiel\"}");
+        long gut = einreihen("urinet", TestHandler.OK);
         for (long id : List.of(kaputt, gut)) {
             hilfe.aendern(id, "status = 'LAEUFT', lebenszeichen = now() - interval '1 hour'");
         }
@@ -682,8 +705,8 @@ class AuftragArbeiterTest {
 
     @Test
     void scheitertDasSpeichernEinerUnlesbarenZeileLaufenDieAnderenWeiter() throws Exception {
-        long kaputt = hilfe.rohEinreihen("urinet", TestHandler.OK, "{\"kunde\":\"FC Beispiel\"}");
-        long gut = hilfe.einreihen("urinet", TestHandler.OK);
+        long kaputt = rohEinreihen("urinet", TestHandler.OK, "{\"kunde\":\"FC Beispiel\"}");
+        long gut = einreihen("urinet", TestHandler.OK);
         hilfe.ausfuehren("create or replace function public.test_unlesbar_stoeren() returns trigger language plpgsql "
                 + "as $$ begin if new.fehler like 'unlesbar%' then raise exception 'gestoert'; end if; return new; "
                 + "end $$");
@@ -707,7 +730,7 @@ class AuftragArbeiterTest {
     @Test
     void nutzlastIstImmerEinObjekt() {
         for (String json : List.of("[1]", "\"text\"", "5", "true")) {
-            assertThatThrownBy(() -> hilfe.rohEinreihen("urinet", TestHandler.OK, json)).as(json)
+            assertThatThrownBy(() -> rohEinreihen("urinet", TestHandler.OK, json)).as(json)
                     .isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("23514"));
         }
     }
@@ -716,7 +739,7 @@ class AuftragArbeiterTest {
 
     @Test
     void wiederGeholterAuftragGehoertNichtMehrDemAltenAnspruch() throws Exception {
-        long id = hilfe.einreihen("urinet", TestHandler.OK);
+        long id = einreihen("urinet", TestHandler.OK);
         Auftrag alt = schlange.holen(Set.of(TestHandler.OK), 1).getFirst();
         // der Aufräumer hat freigegeben und ein anderer Worker hat den Auftrag wieder geholt
         hilfe.aendern(id, "versuche = 1, status = 'LAEUFT', lebenszeichen = now()");
@@ -736,7 +759,7 @@ class AuftragArbeiterTest {
 
     @Test
     void verwaistFreigebenPrueftDasLebenszeichenErneut() throws Exception {
-        long id = hilfe.einreihen("urinet", TestHandler.OK);
+        long id = einreihen("urinet", TestHandler.OK);
         // frisch geholt: Lebenszeichen jetzt
         Auftrag geholt = schlange.holen(Set.of(TestHandler.OK), 1).getFirst();
 
@@ -755,7 +778,7 @@ class AuftragArbeiterTest {
     @Test
     void herunterfahrenGibtOhneVersuchFrei() throws Exception {
         AuftragArbeiter worker = arbeiter(schlange, 1);
-        long id = hilfe.einreihen("urinet", TestHandler.HAENGT);
+        long id = einreihen("urinet", TestHandler.HAENGT);
         starten(worker, 1);
         Thread.sleep(300);
 
@@ -767,7 +790,7 @@ class AuftragArbeiterTest {
         assertThat(zeile.status()).isEqualTo("OFFEN");
         assertThat(zeile.versuche()).isZero();
         assertThat(zeile.wartezeitSekunden()).isNull();
-        hilfe.einreihen("urinet", TestHandler.OK);
+        einreihen("urinet", TestHandler.OK);
         assertThat(worker.abholen()).isEmpty();
     }
 
@@ -776,7 +799,7 @@ class AuftragArbeiterTest {
     @Test
     void herunterfahrenMitGeschlucktemInterruptGibtOhneVersuchFrei() throws Exception {
         AuftragArbeiter worker = arbeiter(schlange, 1);
-        long id = hilfe.einreihen("urinet", TestHandler.SCHLUCKT);
+        long id = einreihen("urinet", TestHandler.SCHLUCKT);
         starten(worker, 1);
         Thread.sleep(300);
 
@@ -793,7 +816,7 @@ class AuftragArbeiterTest {
 
     @Test
     void verwaistAufFehlerBeiInaktivemMandantenRuftDenHookErstNachDerAktivierung() throws Exception {
-        long id = hilfe.einreihen("vhf-gsk", TestHandler.FEHLER);
+        long id = einreihen("vhf-gsk", TestHandler.FEHLER);
         hilfe.aendern(id, "status = 'LAEUFT', versuche = 2, lebenszeichen = now() - interval '1 hour'");
         hilfe.ausfuehren("update public.mandant set aktiv = false where code = 'vhf-gsk'");
         try {
@@ -816,8 +839,8 @@ class AuftragArbeiterTest {
 
     @Test
     void gesperrteZeileHaeltLebenszeichenUndAufraeumerNichtFest() throws Exception {
-        long gesperrt = hilfe.einreihen("urinet", TestHandler.OK);
-        long frei = hilfe.einreihen("urinet", TestHandler.OK);
+        long gesperrt = einreihen("urinet", TestHandler.OK);
+        long frei = einreihen("urinet", TestHandler.OK);
         for (long id : List.of(gesperrt, frei)) {
             hilfe.aendern(id, "status = 'LAEUFT', lebenszeichen = now() - interval '1 hour'");
         }
@@ -849,7 +872,7 @@ class AuftragArbeiterTest {
         AuftragArbeiter worker = new AuftragArbeiter(schlange, verzeichnis, kontext, 1, LEBENSZEICHEN,
                 Duration.ofMillis(300), "A");
         arbeiter.add(worker);
-        long id = hilfe.einreihen("urinet", TestHandler.STUR);
+        long id = einreihen("urinet", TestHandler.STUR);
         starten(worker, 1);
         Thread.sleep(300);
 
@@ -866,7 +889,7 @@ class AuftragArbeiterTest {
     void abschlussWirdEinmalWiederholt() throws Exception {
         StoerbareSchlange stoerbar = new StoerbareSchlange(schlange);
         stoerbar.abschlussScheitert.set(1);
-        long id = hilfe.einreihen("urinet", TestHandler.OK);
+        long id = einreihen("urinet", TestHandler.OK);
         starten(arbeiter(stoerbar, 1), 1);
         warten();
 
@@ -877,7 +900,7 @@ class AuftragArbeiterTest {
     void abschlussScheitertZweimalBleibtLaeuftMitFehlerId() throws Exception {
         StoerbareSchlange stoerbar = new StoerbareSchlange(schlange);
         stoerbar.abschlussScheitert.set(2);
-        long id = hilfe.einreihen("urinet", TestHandler.OK);
+        long id = einreihen("urinet", TestHandler.OK);
         try (LogMitschnitt log = LogMitschnitt.starten()) {
             starten(arbeiter(stoerbar, 1), 1);
             warten();
@@ -885,6 +908,18 @@ class AuftragArbeiterTest {
                     + "gespeichert");
         }
         assertThat(hilfe.zeile(id).status()).isEqualTo("LAEUFT");
+    }
+
+    private long einreihen(String mandant, AuftragTyp typ) throws Exception {
+        long id = hilfe.einreihen(mandant, typ);
+        auftragsIds.add(id);
+        return id;
+    }
+
+    private long rohEinreihen(String mandant, AuftragTyp typ, String nutzlast) throws SQLException {
+        long id = hilfe.rohEinreihen(mandant, typ, nutzlast);
+        auftragsIds.add(id);
+        return id;
     }
 
     /** Versucht die Zeile aus einem fremden Thread ohne Transaktion zu sperren; SQLState oder {@code null}. */

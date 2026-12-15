@@ -1,14 +1,19 @@
 package ch.urinet.archiv.verarbeitung;
 
+import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -35,15 +40,30 @@ class AuftragSchemaNachFehlerTest {
     @Inject
     AuftragTestHilfe hilfe;
 
+    @Inject
+    AgroalDataSource datenbank;
+
+    private final List<Long> auftragsIds = new ArrayList<>();
+    private Set<Long> auftraegeVorher = Set.of();
+
     @BeforeEach
     void vorbereiten() throws Exception {
         hilfe.vorbereiten();
+        auftraegeVorher = AuftragRestPruefung.bestand(datenbank);
+    }
+
+    @AfterEach
+    void aufraeumen() throws Exception {
+        AuftragRestPruefung.loeschen(datenbank, auftragsIds);
+        AuftragRestPruefung.keineNeuen(datenbank, auftraegeVorher);
     }
 
     @Test
     void nieImSchemaVonANachSqlFehlerUndRollback() throws Exception {
         long a = hilfe.einreihen("urinet", TestHandler.SQL_FEHLER);
+        auftragsIds.add(a);
         long b = hilfe.einreihen("vhf-gsk", TestHandler.OK);
+        auftragsIds.add(b);
 
         hilfe.einenStarten().get();
         assertThat(hilfe.zeile(a).fehler()).startsWith("fehlgeschlagen fehler-id=");

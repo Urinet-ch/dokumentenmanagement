@@ -6,20 +6,28 @@ import { DublettenVorschau } from './dubletten-vorschau';
 
 describe('DublettenVorschau', () => {
   const api = { apiV1DokumenteIdVorschauGet: vi.fn() };
-  let createUrl: ReturnType<typeof vi.spyOn>;
-  let revokeUrl: ReturnType<typeof vi.spyOn>;
+  let createUrl: ReturnType<typeof vi.fn>;
+  let revokeUrl: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     api.apiV1DokumenteIdVorschauGet.mockReset();
-    createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:synthetische-vorschau');
-    revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    createUrl = vi.fn(() => 'blob:synthetische-vorschau');
+    revokeUrl = vi.fn();
+    const OriginalURL = URL;
+    vi.stubGlobal(
+      'URL',
+      Object.assign(class extends OriginalURL {}, {
+        createObjectURL: createUrl,
+        revokeObjectURL: revokeUrl,
+      }),
+    );
     TestBed.configureTestingModule({
       imports: [DublettenVorschau],
       providers: [{ provide: DokumenteService, useValue: api }],
     });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => vi.unstubAllGlobals());
 
   function fixture(seiten: number | null | undefined) {
     const ergebnis = TestBed.createComponent(DublettenVorschau);
@@ -43,12 +51,14 @@ describe('DublettenVorschau', () => {
   });
 
   it('zeigt die erste Vorschauseite mit zugänglichem Alternativtext', async () => {
-    api.apiV1DokumenteIdVorschauGet.mockReturnValue(of(new Blob(['bild'])));
+    const vorschau = new Blob(['bild']);
+    api.apiV1DokumenteIdVorschauGet.mockReturnValue(of(vorschau));
     const ergebnis = fixture(2);
     await ergebnis.whenStable();
     ergebnis.detectChanges();
 
     expect(api.apiV1DokumenteIdVorschauGet).toHaveBeenCalledExactlyOnceWith('dokument-1', 1);
+    expect(createUrl).toHaveBeenCalledExactlyOnceWith(vorschau);
     const bild = ergebnis.nativeElement.querySelector('img') as HTMLImageElement;
     expect(bild.getAttribute('src')).toBe('blob:synthetische-vorschau');
     expect(bild.alt).toBe(TEXTE.eingangskorb.dubletten.vorschau('Synthetischer Beleg'));

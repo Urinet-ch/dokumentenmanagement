@@ -5,8 +5,10 @@
 # Secrets nur als Dateien unter /run/secrets (tech.md Regel 7), je Dienst nur die eigenen. Der einmalige Migrationslauf
 # nutzt das API-Limit; der Betriebsweg muss den bisherigen API-Container vor der Migration anhalten, danach warten neue
 # API/Worker auf den erfolgreichen Abschluss.
-# Speicherbudget Stufe B: höchstens 2400 MiB und 1.7 CPU (Entscheid Fabian 11.12.2026: Reserve für die API; zuvor 2144 MiB).
-# API und Migration 1024m / 0.2 CPU, Werkzeugdienst 384m / 0.5 CPU, db 256m / 0.3 CPU,
+# Speicherbudget Stufe A: höchstens 3040 MiB und 1.7 CPU (Entscheid Fabian 12.12.2026; zuvor 2400 MiB).
+# Deklarierte Summe inkl. Migration: 4064 MiB; gleichzeitige Spitze: 3040 MiB / 1.7 CPU.
+# Das Deploy-Gate muss auf 3040 MiB aktualisiert werden (Patch in docs/betrieb/speicherbudget-deploy-workflow.diff).
+# API und Migration 1024m / 0.2 CPU, Werkzeugdienst 1024m / 0.5 CPU, db 256m / 0.3 CPU,
 # kc 640m / 0.6 CPU, sftp 96m / 0.1 CPU; API und Migration laufen nicht gleichzeitig.
 # Geändert 11.12.2026 (Messung 31.3: API unter OCR-Last bei 640m wegen Speichermangel beendet): API 640m auf 768m,
 # kc 768m auf 640m (gemessene Spitze 347 MiB); Summe unverändert.
@@ -40,6 +42,7 @@ services:
       - -Xss512k
       - -XX:+UseSerialGC
       - -XX:+ExitOnOutOfMemoryError
+      - -Darchiv.secrets.pflicht=archiv_db_app
       - -jar
       - /deployments/quarkus-run.jar
       - datenbank
@@ -57,12 +60,9 @@ services:
     secrets:
       - archiv_db_app
       - archiv_db_owner
-      - s3_app_zugang_id
-      - s3_app_zugang_geheimnis
-      - infomaniak_ai_token
-      - archiv_manifest_key
+      - archiv_data_key
+      - archiv_data_key_vorher
       - namenssperre_salz
-      - archiv_api_token_pepper
     networks:
       intern: {}
       web-archiv: {}
@@ -92,7 +92,8 @@ services:
         target: /srv/eingang
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    # Stufe-B-Budget: API 1024m / 0.2 CPU und Werkzeugdienst 384m / 0.5 CPU.
+    # Stufe-A-Limits: API 1024m / 0.2 CPU und Werkzeugdienst 1024m / 0.5 CPU; zusammen mit den anderen Diensten
+    # höchstens 3040 MiB / 1.7 CPU gleichzeitig (Entscheid Fabian 12.12.2026).
     # Die JVM-Höchstwerte für Heap, Metaspace und Codecache liegen bei zusammen 608 MiB.
     mem_limit: 1024m
     cpus: 0.2
@@ -101,7 +102,8 @@ services:
       # Keine Geheimnisse: nur Adressen und Stufenwerte
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
       ARCHIV_ROLLE: api,worker
-      ARCHIV_SCAN_MANDANTEN: scan-urinet=urinet
+      ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: ${ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM:-urinet}
+      ARCHIV_SCAN_MANDANTEN: ${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}
       # Stufe A: ein Platz im Worker (tech.md «Speicherbudget Stufe A», design.md «Stufen der Plattform»), damit OCR
       # und KI-Vorschlag (Rendern, Swiss QR Code) nicht gleichzeitig Heap belegen
       ARCHIV_WORKER_PARALLEL: "1"
@@ -118,6 +120,7 @@ services:
       # Empfänger der Benachrichtigungen an den Inhaber (Aufgabe 5.6, Entscheid Fabian 14.11.2026): keine Geheimnisse, aus
       # der .env des Bundles (der Deploy schreibt sie aus der GitHub-Variable gleichen Namens); leer heisst nur Log
       ARCHIV_ALARM_EMPFAENGER_URINET: ${ARCHIV_ALARM_EMPFAENGER_URINET:-}
+      ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV: ${ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV:-false}
       # Domain des Mandanten VHF/GSK für das Branding (Aufgabe 10.3, Vorschlag 17.11.2026): dieselbe Variable soll später
       # der Router des Hosts lesen (vorerst keiner, siehe Labels unten); Standard ist der Platzhalter-Name
       ARCHIV_BRANDING_VHF_GSK_DOMAIN: ${ARCHIV_HOST_VHF_GSK:-archiv-vhf-gsk.apps.urinet.ch}
@@ -138,6 +141,7 @@ services:
       - infomaniak_ai_token
       - archiv_manifest_key
       # Spec 02 (Mail-Eingang): leer, solange das Geheimnis ARCHIV_DATA_KEY fehlt; dann ruht der Mail-Eingang
+      - archiv_data_key_vorher
       - archiv_data_key
       # Aufgabe 5.6: Passwort des Postfachs archiv@urinet.ch für den Versand; leer, solange ARCHIV_SMTP_PASSWORT fehlt
       - archiv_smtp_passwort
@@ -195,6 +199,11 @@ services:
       traefik.http.middlewares.archiv-drossel.ratelimit.average: "10"
       traefik.http.middlewares.archiv-drossel.ratelimit.period: 1s
       traefik.http.middlewares.archiv-drossel.ratelimit.burst: "50"
+      # Je Verbindungsadresse: pro Client bis zu vier Statusabfragen, ein Mehrdatei-Upload, ein Handy-Upload
+      # und ein Chat-Stream. 24 Plätze decken drei solche Kombinationen plus drei weitere Anfragen ab.
+      # Tiefe 0 nutzt den direkten Peer; bei einem vorgeschalteten Proxy muss die Adressstrategie geprüft werden.
+      traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.amount: "24"
+      traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.ipstrategy.depth: "0"
       traefik.http.middlewares.archiv-drossel-health.ratelimit.average: "2"
       traefik.http.middlewares.archiv-drossel-health.ratelimit.period: 1s
       traefik.http.middlewares.archiv-drossel-health.ratelimit.burst: "10"
@@ -241,7 +250,7 @@ services:
       traefik.http.routers.archiv-api.entrypoints: websecure
       traefik.http.routers.archiv-api.tls.certresolver: le
       traefik.http.routers.archiv-api.service: archiv
-      traefik.http.routers.archiv-api.middlewares: archiv-sts,archiv-drossel
+      traefik.http.routers.archiv-api.middlewares: archiv-sts,archiv-drossel,archiv-api-gleichzeitig
       # PWA: alles ausser /api/, /q/ und /public/ (Readiness und Kennzahlen bleiben intern, Req 16.4)
       traefik.http.routers.archiv.rule: Host(`archiv.apps.urinet.ch`) && !PathPrefix(`/api/`) && !PathPrefix(`/q/`) && !PathPrefix(`/public/`)
       traefik.http.routers.archiv.entrypoints: websecure
@@ -269,6 +278,7 @@ services:
     security_opt: [no-new-privileges]
     mem_limit: 96m
     cpus: 0.1
+    pids_limit: 64
     init: true
     environment:
       ARCHIV_SFTP_AELTERE_VERFAHREN: ssh-rsa
@@ -315,6 +325,7 @@ services:
     security_opt: [no-new-privileges]
     mem_limit: 256m
     cpus: 0.3
+    pids_limit: 64
     stop_grace_period: 60s
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/archiv_db_postgres
@@ -439,7 +450,7 @@ services:
         target: /work
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    mem_limit: 384m
+    mem_limit: 1024m
     cpus: 0.5
     pids_limit: 64
     init: true
@@ -494,6 +505,8 @@ secrets:
     file: ./secrets/archiv_manifest_key
   archiv_data_key:
     file: ./secrets/archiv_data_key
+  archiv_data_key_vorher:
+    file: ./secrets/archiv_data_key_vorher
   archiv_smtp_passwort:
     file: ./secrets/archiv_smtp_passwort
   namenssperre_salz:

@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherung.adapter.in.kommando;
 
 import ch.urinet.archiv.ablage.domain.Objektversion;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.SicherungBucketExport;
 import ch.urinet.archiv.sicherung.application.SicherungBucketExport.InventarZeile;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -25,15 +26,24 @@ final class InventarAbgleich implements Predicate<Objektversion> {
 
     private final BufferedReader vorher;
     private final ObjectMapper json;
+    private final MandantCode erwarteterMandant;
     private InventarZeile zeile;
     private InventarZeile letzteZeile;
     private boolean ende;
     private InventarZeile gruppe;
     private final Set<String> gruppenVersionen = new HashSet<>();
+    private boolean v2Kopf;
+    private String kopfMandant;
+    private String kopfLaufId;
 
     InventarAbgleich(Reader vorher, ObjectMapper json) {
+        this(null, vorher, json);
+    }
+
+    InventarAbgleich(MandantCode mandant, Reader vorher, ObjectMapper json) {
         this.vorher = vorher instanceof BufferedReader gepuffert ? gepuffert : new BufferedReader(vorher);
         this.json = json;
+        erwarteterMandant = mandant;
         naechsteZeile();
     }
 
@@ -73,12 +83,34 @@ final class InventarAbgleich implements Predicate<Objektversion> {
                 return;
             }
             JsonNode baum = json.readTree(text);
-            if (baum == null || !baum.isObject()
-                    || !SicherungBucketExport.INVENTAR_FORMAT.equals(baum.path("format").asText())
+            if (baum == null || !baum.isObject()) {
+                throw new InventarDateiFehler("Ungültige Inventarzeile");
+            }
+            String format = baum.path("format").asText();
+            if (SicherungBucketExport.INVENTAR_FORMAT.equals(format) && !baum.has("schluessel")) {
+                if (v2Kopf || letzteZeile != null || !baum.path("mandant").isTextual()
+                        || !baum.path("laufId").isTextual()) {
+                    throw new InventarDateiFehler("Ungültiger Inventarkopf");
+                }
+                kopfMandant = baum.path("mandant").asText();
+                kopfLaufId = baum.path("laufId").asText();
+                if (!SicherungBucketExport.gueltigeLaufId(kopfLaufId)
+                        || erwarteterMandant != null && !erwarteterMandant.wert().equals(kopfMandant)) {
+                    throw new InventarDateiFehler("Inventarkopf passt nicht zum Mandanten");
+                }
+                v2Kopf = true;
+                naechsteZeile();
+                return;
+            }
+            boolean v1 = SicherungBucketExport.INVENTAR_FORMAT_V1.equals(format);
+            boolean v2 = SicherungBucketExport.INVENTAR_FORMAT.equals(format) && v2Kopf;
+            if ((!v1 && !v2) || v1 && v2Kopf
                     || !baum.path("schluessel").isTextual() || !baum.path("versionId").isTextual()
                     || !baum.path("lastModified").isTextual() || !baum.path("loeschmarke").isBoolean()
                     || !baum.path("groesse").isIntegralNumber() || !baum.path("groesse").canConvertToLong()
-                    || !baum.path("sha256").isTextual()) {
+                    || !baum.path("sha256").isTextual()
+                    || v2 && (!kopfMandant.equals(baum.path("mandant").asText())
+                    || !kopfLaufId.equals(baum.path("laufId").asText()))) {
                 throw new InventarDateiFehler("Ungültige Inventarzeile");
             }
             String schluessel = baum.path("schluessel").asText();
@@ -89,7 +121,8 @@ final class InventarAbgleich implements Predicate<Objektversion> {
             zeile = new InventarZeile(SicherungBucketExport.INVENTAR_FORMAT, schluessel,
                     baum.path("versionId").asText(), baum.path("loeschmarke").asBoolean(),
                     baum.path("groesse").longValue(), baum.path("lastModified").asText(),
-                    baum.path("sha256").asText(), textOderNull(baum, "sperrmodus"), textOderNull(baum, "retainUntil"));
+                    baum.path("sha256").asText(), textOderNull(baum, "sperrmodus"), textOderNull(baum, "retainUntil"),
+                    v2 ? kopfMandant : null, v2 ? kopfLaufId : null);
             if (zeile.versionId().isBlank() || zeile.groesse() < 0 || !SHA256.matcher(zeile.sha256()).matches()
                     || !sperreGueltig(zeile)) {
                 throw new InventarDateiFehler("Ungültige Inventarzeile");

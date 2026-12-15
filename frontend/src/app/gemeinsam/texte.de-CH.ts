@@ -191,7 +191,7 @@ export const TEXTE = {
     rolle: (rolle: string) =>
       `Hier legen Sie Dokumente einmal ab und finden sie danach in Sekunden wieder, immer mit Quelle. Sie sind als «${rolle}» angemeldet; die App zeigt Ihnen nur die Bereiche, die Ihre Rolle nutzen darf.`,
     erfassen:
-      'Unter «Erfassen» fotografieren Sie Papier mit dem Handy oder laden Dateien hoch. Ohne Netz wartet die Aufnahme auf dem Gerät und wird nach der Anmeldung hochgeladen, sobald wieder eine Verbindung besteht.',
+      'Unter «Erfassen» fotografieren Sie Papier mit dem Handy oder laden Dateien hoch. Ohne Netz wartet die Aufnahme auf dem Gerät. Aufnahmen ohne Anmeldung werden erst nach ausdrücklicher Übernahme zugeordnet und hochgeladen.',
     pruefen:
       'Neue Dokumente kommen in den «Eingangskorb». Das Archiv schlägt Art und Angaben vor; Sie prüfen den Vorschlag, korrigieren ihn wo nötig und bestätigen.',
     pruefenMitSteuer:
@@ -801,6 +801,29 @@ export const TEXTE = {
     neu: 'Weitere Dateien erfassen',
     fortschritt: 'Fortschritt des Uploads',
     fortschrittProzent: (prozent: number) => `${prozent} % übertragen`,
+    fortschrittDatei: (prozent: number) => `Wird hochgeladen – Gesamtfortschritt: ${prozent} %`,
+    fortschrittUnterbrochen:
+      'Die Übertragung wurde unterbrochen. Bitte prüfen Sie den Eingangskorb, bevor Sie erneut hochladen.',
+    fortschrittTitel: 'Upload-Fortschritt',
+    fortschrittStatus: {
+      NEU: 'Wartet',
+      VERARBEITUNG: 'Wird verarbeitet',
+      EINGANGSKORB: 'Im Eingangskorb',
+      FEHLER: 'Fehler',
+      ARCHIVIERUNG_FEHLER: 'Fehler',
+      ARCHIVIERUNG: 'Wird archiviert',
+      ARCHIVIERT: 'Archiviert',
+      VERWORFEN: 'Verworfen',
+      DUBLETTE: 'Bereits vorhanden',
+      ABGELEHNT: 'Abgelehnt',
+    } as Record<string, string>,
+    fortschrittAbfrageFehler: 'Der Status kann nicht aktualisiert werden.',
+    fortschrittSpeicherFehler:
+      'Der Upload-Fortschritt konnte nicht für einen Neuladevorgang gespeichert werden.',
+    fortschrittErneutAbfragen: 'Status erneut abfragen',
+    fortschrittSchliessen: 'Schliessen',
+    fortschrittEntfernen: (datei: string) =>
+      `Schliessen: «${datei}» aus dem Upload-Fortschritt entfernen`,
     ergebnisse: 'Ergebnis je Datei',
     angenommen: 'Angenommen, wird verarbeitet',
     bereitsVorhanden: 'bereits vorhanden',
@@ -828,7 +851,7 @@ export const TEXTE = {
     kameraTitel: 'Mit der Kamera',
     einleitung: 'Seiten nacheinander aufnehmen; zusammen ergeben sie ein Dokument.',
     ohneAnmeldung:
-      'Sie sind nicht angemeldet. Aufnahmen bleiben auf diesem Gerät und werden nach der Anmeldung hochgeladen.',
+      'Sie sind nicht angemeldet. Aufnahmen bleiben auf diesem Gerät. Nach der Anmeldung fragt die App, ob Sie sie übernehmen oder ablehnen möchten.',
     kameraOeffnen: 'Kamera öffnen',
     kameraLaeuft: 'Kamera wird geöffnet …',
     kamera: 'Kamerabild',
@@ -902,6 +925,15 @@ export const TEXTE = {
     fremdeGeloescht: 'Die Aufnahmen wurden gelöscht.',
     fremdeBehaltenMeldung:
       'Die Aufnahmen bleiben auf diesem Gerät und gehen erst nach der Anmeldung ihres Inhabers hoch.',
+    unzugeordnetTitel: 'Aufnahmen ohne Zuordnung',
+    unzugeordnetFrage: (anzahl: number) =>
+      `Auf diesem Gerät ${anzahl === 1 ? 'wartet 1 Aufnahme' : `warten ${anzahl} Aufnahmen`} ohne Zuordnung. ` +
+      'Sie wurden noch nicht hochgeladen. Möchten Sie sie übernehmen oder ablehnen?',
+    unzugeordnetUebernehmen: 'Übernehmen',
+    unzugeordnetAblehnen: 'Ablehnen',
+    unzugeordnetUebernommen: 'Die Aufnahmen wurden Ihrem Konto zugeordnet.',
+    unzugeordnetAbgelehnt: 'Die Aufnahmen wurden von diesem Gerät gelöscht.',
+    unzugeordnetFehler: 'Die Aufnahmen konnten nicht übernommen werden. Bitte erneut versuchen.',
     fehlerUnbekannt: 'Das Archiv hat die Erfassung abgelehnt. Bitte prüfen und erneut versuchen.',
     fehlerWiederholt:
       'Der Upload ist dreimal fehlgeschlagen (Verbindung oder Archiv). Bitte später erneut versuchen.',
@@ -995,6 +1027,30 @@ export const TEXTE = {
       erfolg: 'Der Dublettenentscheid wurde gespeichert.',
     },
     vorschau: (titel: string) => `Vorschau der ersten Seite von «${titel}»`,
+    grossansicht: {
+      oeffnen: 'Dokument gross ansehen',
+      dialogTitel: (titel: string) => `Grossansicht: ${titel}`,
+      schliessen: 'Schliessen',
+      erneutLaden: 'Erneut laden',
+      zurueck: 'Vorherige Seite',
+      weiter: 'Nächste Seite',
+      seite: (seite: number, gesamt: number) => `Seite ${seite} von ${gesamt}`,
+      vergroessern: 'Vergrössern',
+      verkleinern: 'Verkleinern',
+      dateiOeffnen: 'Datei in voller Auflösung öffnen',
+      dateiFehler: 'Die Datei konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.',
+      originalFehler:
+        'Diese Originaldatei ist nicht verfügbar oder nicht sichtbar. Prüfen Sie gegebenenfalls die nächste Datei.',
+      vorherigesOriginal: 'Vorherige Originaldatei',
+      naechstesOriginal: 'Nächste Originaldatei',
+      original: (nr: number) => `Originaldatei ${nr}`,
+      bildFehler:
+        'Das Seitenbild konnte nicht geladen werden. Öffnen Sie, wenn verfügbar, die Datei.',
+      bildbereich: 'Dokumentseite, zum Verschieben scrollen',
+      bild: (titel: string, seite: number) => `Seite ${seite} von «${titel}»`,
+      laden: 'Seite wird geladen …',
+      ohneSeiten: 'Es sind keine Seitenbilder vorhanden. Öffnen Sie, wenn verfügbar, die Datei.',
+    },
     ohneVorschau: 'Keine Vorschau',
     ohneTitel: 'Ohne Titel',
     eingang: (datum: string) => `Eingang ${datum}`,
@@ -1012,6 +1068,8 @@ export const TEXTE = {
       'Steuerpositionen konnten nicht geladen werden. Bitte laden Sie den Eingangskorb neu.',
     steuerKorrekturTitel: 'Vorschlag korrigieren',
     steuerjahr: 'Steuerjahr',
+    steuerjahrEingangHinweis:
+      'Kein Belegdatum vorhanden. Das Steuerjahr ist deshalb mit dem Eingangsdatum in Schweizer Zeit vorbelegt. Bitte prüfen Sie das Jahr oder ergänzen Sie das Belegdatum.',
     steuerkategorie: 'Kategoriecode',
     steuerbetrag: 'Betrag',
     steuerwaehrung: 'Währung',
@@ -1109,6 +1167,27 @@ export const TEXTE = {
     partnerSuchen: 'Partner suchen',
     partnerSuchenHinweis: 'Mindestens 2 Zeichen; höchstens 20 Treffer.',
     partnerKeine: 'Kein Kontakt gefunden.',
+    partnerNeuOeffnen: 'Neuen Partner anlegen',
+    partnerNeuName: 'Firmen- oder Nachname *',
+    partnerNeuTyp: 'Typ *',
+    partnerNeuTypWaehlen: 'Bitte Typ wählen',
+    partnerNeuOrganisation: 'Organisation',
+    partnerNeuPerson: 'Person',
+    partnerNeuPflicht: 'Bitte einen Typ und einen Namen mit höchstens 200 Zeichen angeben.',
+    partnerNeuPruefen: 'Ähnliche Kontakte prüfen',
+    partnerNeuAehnliche:
+      'Ähnliche Kontakte gefunden. Wählen Sie einen Kontakt oder legen Sie einen neuen an.',
+    partnerNeuKeine: 'Keine ähnlichen Kontakte gefunden.',
+    partnerNeuLaeuft: 'Bitte warten …',
+    partnerNeuSpeichern: 'Partner speichern',
+    partnerNeuKonflikt:
+      'Der Partner konnte wegen eines Konflikts nicht angelegt werden. Prüfen Sie die Kontakte erneut.',
+    partnerNeuVerbindung:
+      'Die Verbindung wurde unterbrochen. Der Partner wurde möglicherweise bereits angelegt. Prüfen Sie die Verbindung und suchen Sie erneut.',
+    partnerNeuSpeicherFehler:
+      'Der Partner konnte nicht sicher gespeichert werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
+    partnerNeuAntwortFehler:
+      'Der Partner konnte nicht zugeordnet werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
     partnerEntfernen: 'Partner entfernen',
     partnerGewaehlt: (name: string) => `Partner «${name}» gewählt`,
     artWaehlen: 'Bitte Art wählen',
@@ -2522,6 +2601,7 @@ export const TEXTE = {
       ROLLE_ZUWEISEN: 'Rolle zugewiesen',
       BENUTZER_ANTRAG: 'Benutzerantrag',
       BENUTZER_ABWEICHUNG: 'Benutzerabweichung',
+      BENUTZER_VORGANG_GEKLAERT: 'Verwaltungsvorgang geklärt',
       CHAT_BEWERTUNG_EXPORT: 'Chat-Bewertungen exportiert',
       WISSEN_FREIGESCHALTET: 'Wissen freigeschaltet (Betreiber)',
       WISSEN_ABGESCHALTET: 'Wissen abgeschaltet (Betreiber)',
@@ -2723,7 +2803,7 @@ export const TEXTE = {
       'jahresexport-steuer': 'Steuerzugriff für Treuhänder',
       verwaltung: 'Verwaltung',
       'verwaltung-dokumentarten': 'Dokumentarten',
-      'verwaltung-steuerkategorien': 'Steuerkategorien',
+      'verwaltung-steuerkategorien': 'Steuerfunktion und Kategorien',
       'verwaltung-protokoll': 'Zugriffsprotokoll',
       'verwaltung-api-tokens': 'API-Tokens',
       'verwaltung-steuer': 'Steuerbereich',
@@ -2739,6 +2819,17 @@ export const TEXTE = {
     // Seite /hilfe (Spec 07, Aufgabe 22.2, Req 5.1, 6.3, 6.5)
     titel: 'Hilfe',
     untertitel: 'So bedienen Sie das Archiv, Bereich für Bereich.',
+    gruppen: {
+      einstieg: 'Einstieg und Konto',
+      erfassen: 'Erfassen und Scannen',
+      pruefen: 'Prüfen und Eingangskorb',
+      suchen: 'Suchen und Chat',
+      dokumente: 'Dokumente und Wissen',
+      importe: 'Importe, Quellen und Vollständigkeit',
+      steuern: 'Steuern',
+      verwaltung: 'Verwaltung und Betrieb',
+      probleme: 'Hilfe bei Problemen',
+    },
     ganzeAnleitung: 'Ganze Anleitung öffnen',
     schliessen: 'Schliessen',
     inhalt: 'Inhalt der Anleitung',
@@ -2782,6 +2873,8 @@ export const TEXTE = {
       'Die Daten haben sich geändert. Bitte laden Sie die Angaben neu; Ihre Eingaben bleiben erhalten.',
     identitaetsdienst:
       'Der Identitätsdienst ist nicht erreichbar. Bitte versuchen Sie es später erneut.',
+    identitaetsdienstFehler:
+      'Die Einladung konnte nicht sicher abgeschlossen werden. Prüfen Sie zuerst den Vorgang in der Benutzerverwaltung, bevor Sie erneut senden.',
     bestaetigungNoetig:
       'Diese Aktion verlangt eine ausdrückliche Bestätigung, die hier nicht vorgesehen ist. Sie wurde nicht ausgeführt.',
     bestaetigungAuswirkung: 'Auswirkung:',
@@ -2797,6 +2890,8 @@ export const TEXTE = {
       'Auch nach der erneuten Anmeldung wurde die Aktion nicht zugelassen. Sie wurde nicht ausgeführt.',
     erneutEingeben:
       'Sie sind erneut angemeldet. Aus Datenschutzgründen wurden Ihre Eingaben nicht gespeichert; bitte geben Sie sie erneut ein.',
+    einladungFortgesetzt:
+      'Sie sind erneut angemeldet. Ihre Einladungsangaben sind erhalten geblieben; prüfen Sie sie und senden Sie die Einladung erneut.',
   },
   benutzerLoeschen: {
     oeffnen: 'Benutzer löschen',
@@ -2998,6 +3093,8 @@ export const TEXTE = {
     } as Record<string, string>,
     meldungen: {
       TRENNBLATT_IM_EINZELPROFIL: 'Trennblatt im Einzelprofil',
+      SEITENINHALT_MIT_CODE:
+        'Die Seite mit Trennblatt-Code enthält weiteren Inhalt und wurde als Inhaltsseite übernommen.',
       ART_INAKTIV: 'Die Art des Trennblatts ist nicht aktiv.',
       NUR_LEERSEITEN: 'Das Dokument enthält nur Leerseiten.',
       SEITE_KNAPP_LEER: 'Die Seite ist knapp leer.',

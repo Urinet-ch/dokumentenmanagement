@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
 import { Subject } from 'rxjs';
 import { App, SEITE_NEU_LADEN } from './app';
-import { WarteschlangeService } from './erfassen/handy/warteschlange/warteschlange.service';
+import { UnzugeordnetFrage, WarteschlangeService } from './erfassen/handy/warteschlange/warteschlange.service';
 import { EingangskorbEntwurfSpeicher } from './eingangskorb/entwurf-speicher';
 import { Entwurf } from './eingangskorb/entwurf';
 import { BrandingService, STANDARD_BRANDING } from './gemeinsam/branding.service';
@@ -18,6 +18,7 @@ import { EingangskorbZaehler } from './gemeinsam/eingangskorb-zaehler';
 import { ONLINE } from './gemeinsam/online';
 import { TEXTE } from './gemeinsam/texte.de-CH';
 import { WissenEntwurfZaehler } from './wissen/wissen-entwurf-zaehler';
+import { UploadFortschritt, UploadFortschrittEintrag } from './erfassen/upload-fortschritt';
 
 class AnmeldungAttrappe {
   readonly zustand = signal<Sitzungszustand>('abgemeldet');
@@ -71,6 +72,8 @@ describe('App (Req 2.6, 8.6)', () => {
   let versionUpdates: Subject<{ type: string }>;
   let activateUpdate: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
   let seiteNeuLaden: ReturnType<typeof vi.fn<() => void>>;
+  let uploadEintraege: ReturnType<typeof signal<readonly UploadFortschrittEintrag[]>>;
+  let unzugeordnet: ReturnType<typeof signal<UnzugeordnetFrage | null>>;
 
   beforeEach(() => {
     anmeldung = new AnmeldungAttrappe();
@@ -80,6 +83,8 @@ describe('App (Req 2.6, 8.6)', () => {
     versionUpdates = new Subject<{ type: string }>();
     activateUpdate = vi.fn<() => Promise<boolean>>();
     seiteNeuLaden = vi.fn<() => void>();
+    uploadEintraege = signal<readonly UploadFortschrittEintrag[]>([]);
+    unzugeordnet = signal<UnzugeordnetFrage | null>(null);
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -100,12 +105,26 @@ describe('App (Req 2.6, 8.6)', () => {
               bereinigungAbwarten: vi.fn(async () => undefined),
               eigeneIds: vi.fn(() => []),
               eigeneLoeschen: vi.fn(async () => undefined),
+              unzugeordnetFrage: unzugeordnet,
+              unzugeordnetUebernehmen: vi.fn(async () => { unzugeordnet.set(null); return 1; }),
+              unzugeordnetAblehnen: vi.fn(async () => { unzugeordnet.set(null); return 1; }),
             };
           },
         },
         { provide: AnmeldungService, useValue: anmeldung },
         { provide: BrandingService, useValue: { branding: signal(STANDARD_BRANDING) } },
         { provide: EingangskorbZaehler, useValue: zaehler },
+        {
+          provide: UploadFortschritt,
+          useValue: {
+            benutzerWechsel: vi.fn(),
+            eintraege: uploadEintraege,
+            speicherFehler: signal(false),
+            aktiv: vi.fn(() => false),
+            entfernen: vi.fn(),
+            erneutAbfragen: vi.fn(),
+          },
+        },
         { provide: WissenEntwurfZaehler, useValue: { anzahl: signal(3), fehler: signal(null), auffrischen: vi.fn() } },
         { provide: ONLINE, useValue: online },
         {
@@ -140,6 +159,23 @@ describe('App (Req 2.6, 8.6)', () => {
     await vi.waitFor(() => expect(warteschlangeGestartet).toBe(true));
   });
 
+  it('fragt nach der Anmeldung auch auf der Startseite nach Aufnahmen ohne Zuordnung', async () => {
+    const fixture = await fixtureZeigen();
+    unzugeordnet.set({ anzahl: 1, aufgenommen: [new Date().toISOString()], ids: ['aufnahme'] });
+    anmeldung.als('inhaber');
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-test=unzugeordnet-frage]')?.textContent)
+        .toContain(TEXTE.handy.unzugeordnetFrage(1));
+    });
+    fixture.nativeElement.querySelector('[data-test=unzugeordnet-ablehnen]').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-test=unzugeordnet-frage]')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain(TEXTE.handy.unzugeordnetAbgelehnt);
+  });
+
   it('zeigt den Titel und ohne Anmeldung kein Menü', async () => {
     const element = await zeigen();
     expect(element.querySelector('.titel')?.textContent).toContain(STANDARD_BRANDING.name);
@@ -153,6 +189,43 @@ describe('App (Req 2.6, 8.6)', () => {
     expect(knopf?.getAttribute('aria-label')).toBe(TEXTE.hilfe.titel);
     expect(knopf?.getAttribute('aria-expanded')).toBe('false');
     expect(knopf?.querySelector('app-symbol')?.getAttribute('name')).toBe('hilfe');
+  });
+
+  it('sagt laufende Upload-Statuswechsel mit einer Live-Region an', async () => {
+    const fixture = await fixtureZeigen();
+    const eintrag: UploadFortschrittEintrag = {
+      schluessel: 'upload-1',
+      id: 'dokument-1',
+      datei: 'scan.pdf',
+      status: 'NEU',
+      abfrageFehler: false,
+    };
+    uploadEintraege.set([eintrag]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.upload-status')?.textContent?.trim()).toBe('Wartet');
+
+    uploadEintraege.set([{ ...eintrag, status: 'VERARBEITUNG' }]);
+    fixture.detectChanges();
+    const status = fixture.nativeElement.querySelector('.upload-status');
+    expect(status?.textContent?.trim()).toBe('Wird verarbeitet');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.getAttribute('aria-live')).toBe('polite');
+  });
+
+  it('zeigt den Übertragungsfortschritt auch nach einem Seitenwechsel', async () => {
+    const fixture = await fixtureZeigen();
+    uploadEintraege.set([{
+      schluessel: 'upload-1', datei: 'scan.pdf', status: 'UEBERTRAGUNG', prozent: 40, abfrageFehler: false,
+    }]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.upload-status')?.textContent).toContain('40 %');
+    await TestBed.inject(Router).navigateByUrl('/suche');
+    uploadEintraege.set([{
+      schluessel: 'upload-1', datei: 'scan.pdf', status: 'UEBERTRAGUNG', prozent: 65, abfrageFehler: false,
+    }]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.upload-status')?.textContent).toContain('65 %');
+    expect(fixture.nativeElement.querySelector('.upload-status')?.getAttribute('aria-live')).toBe('polite');
   });
 
   it.each<[Rolle, string[]]>([

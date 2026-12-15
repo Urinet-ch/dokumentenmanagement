@@ -25,6 +25,7 @@
         <verapdf.version>1.30.4</verapdf.version>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.6.1</surefire-plugin.version>
+        <archiv.speicher-test.skip>false</archiv.speicher-test.skip>
         <argLine></argLine>
         <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
         <build-helper-plugin.version>3.9.0</build-helper-plugin.version>
@@ -39,7 +40,7 @@
         <!-- Swiss QR Code (Aufgabe 3.2, Req 7.11): dieselbe Version wie im Golden-Lauf (spikes/golden-lauf) -->
         <zxing.version>3.5.4</zxing.version>
         <wiremock.version>3.13.2</wiremock.version>
-        <greenmail.version>2.1.16</greenmail.version>
+        <greenmail.version>2.1.17</greenmail.version>
         <!-- Gleiche Version wie deploy/infomaniak/sftp/pom.xml (ScanEingangVersionTest) -->
         <sshd.version>2.20.1</sshd.version>
         <snakeyaml-engine.version>3.2</snakeyaml-engine.version>
@@ -471,6 +472,7 @@
                             </includes>
                             <!-- fest, damit -Dtest=… keine anderen Tests in diesen Fork holt -->
                             <test>*KnapperHeapTest</test>
+                            <skipTests>${archiv.speicher-test.skip}</skipTests>
                             <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
                             <argLine>-Xmx64m -Djava.awt.headless=true</argLine>
                             <systemPropertyVariables>

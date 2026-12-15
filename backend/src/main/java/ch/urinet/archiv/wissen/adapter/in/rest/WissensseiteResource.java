@@ -6,6 +6,7 @@ import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.application.NichtDokumentbezogen;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
@@ -273,7 +274,8 @@ public class WissensseiteResource {
     @Path("/wissensseiten/{id}/webseitenfreigabe")
     @Consumes(MediaType.APPLICATION_JSON)
     @ErfordertAktion(Aktion.A16)
-    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @NichtDokumentbezogen
+    @RolesAllowed({"inhaber", "geschaeftsstelle"})
     @Operation(summary = "Webseitenfreigabe einer Wissensseite setzen oder entziehen")
     @APIResponse(responseCode = "204", description = "Freigabe geändert")
     @APIResponse(responseCode = "400", description = "Ungültige Anfrage")

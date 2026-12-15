@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.mail;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.gemeinsam.adapter.out.mail.Ueberwacht;
 import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
@@ -28,7 +29,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
     private final Mailer mailer;
     private final Config config;
 
-    public MailInhaberBenachrichtigung(Mailer mailer, Config config) {
+    public MailInhaberBenachrichtigung(@Ueberwacht Mailer mailer, Config config) {
         this.mailer = mailer;
         this.config = config;
     }
@@ -281,7 +282,11 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             case ABGLEICH -> "Aktion: BENUTZER_ABWEICHUNG\nAnzahl: 1\nZeit: "
                     + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Abgleichbefunds fehlt")
                     + "\nKennung: " + befund.gegenstand() + "\nAbweichung: " + befund.status()
-                    + "\n\nDen Betreiber zur Klärung benachrichtigen.";
+                    + ("VORGANG_OFFEN".equals(befund.status())
+                    ? "\n\nUnklaren Vorgang prüfen: archiv verwaltung vorgang pruefen --mandant <code>. "
+                        + "Nach der Prüfung mit archiv verwaltung vorgang klaeren --mandant <code> "
+                        + "--vorgang-id <id> --entscheid <abgeschlossen|verworfen> --grund <Kategorie> klären."
+                    : "\n\nDen Betreiber zur Klärung benachrichtigen.");
             case VERWALTUNGSALARM -> "Aktion: " + befund.status() + "\nAnzahl: " + switch (befund.status()) {
                 case "VERWALTUNG_AKTIONEN" -> 10;
                 case "VERWALTUNG_VERWEIGERUNGEN" -> 5;

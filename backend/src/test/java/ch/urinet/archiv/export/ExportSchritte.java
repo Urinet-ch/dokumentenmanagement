@@ -199,6 +199,46 @@ public class ExportSchritte {
         }
     }
 
+    @After("@infra-export-privat-jahreszuordnung")
+    public void privatenJahreszuordnungsexportAufraeumen() {
+        if (exportId != null) {
+            assertAll("Privaten Testexport entfernen",
+                    () -> auftraege.ausfuehren("delete from public.auftrag where typ = 'EXPORT_JAHR' "
+                            + "and nutzlast ->> 'exportId' = '" + exportId + "'"),
+                    () -> ausfuehren("delete from m_steuer_privat.export where id = ?", exportId),
+                    () -> TestAblage.loeschen("steuer-privat", "exporte/" + exportId + ".zip", k -> true));
+        }
+    }
+
+    @Dann("enthält der Jahresexport von «{word}» den bestätigten Beleg «{}»")
+    public void privaterExportEnthaeltBestaetigtenBeleg(String mandant, String titel) throws Exception {
+        Response liste = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant)).get("/api/v1/exporte");
+        assertThat(liste.statusCode()).as(liste.asString()).isEqualTo(200);
+        assertThat(liste.jsonPath().getString("find { it.id == '" + exportId + "' }.status")).isEqualTo("FERTIG");
+        UUID dokumentId;
+        try (Connection v = datenbank.get().getConnection(); PreparedStatement p = v.prepareStatement(
+                "select id from " + schema(mandant) + ".dokument where titel = ? and bestaetigt is not null")) {
+            p.setString(1, titel);
+            try (ResultSet z = p.executeQuery()) {
+                assertThat(z.next()).isTrue();
+                dokumentId = z.getObject(1, UUID.class);
+                assertThat(z.next()).isFalse();
+            }
+        }
+        String[] ablage = ablage(mandant);
+        boolean gefunden = false;
+        try (ZipInputStream ein = new ZipInputStream(new ByteArrayInputStream(
+                TestAblage.lesen(mandant, ablage[0], ablage[1])), StandardCharsets.UTF_8)) {
+            for (ZipEntry e = ein.getNextEntry(); e != null; e = ein.getNextEntry()) {
+                if ("belegliste.csv".equals(e.getName())) {
+                    gefunden = true;
+                    assertThat(new String(ein.readAllBytes(), StandardCharsets.UTF_8)).contains(dokumentId.toString());
+                }
+            }
+        }
+        assertThat(gefunden).isTrue();
+    }
+
     @Angenommen("im Mandanten «{word}» gibt es keinen offenen Export")
     public void keinOffenerExport(String mandant) throws SQLException {
         ausfuehren("delete from " + schema(mandant) + ".export");
@@ -425,6 +465,10 @@ public class ExportSchritte {
                     LocalDate.parse(z.get("datum")), jahr, z.get("partner"), ohnePdfa,
                     archiviert ? OffsetDateTime.now() : null, ohnePdfa ? null : schluessel,
                     ohnePdfa ? null : version, ohnePdfa ? null : sha, id);
+            if (z.get("eingang") != null) {
+                ausfuehren("update " + s + ".dokument set eingang = ? where id = ?",
+                        OffsetDateTime.parse(z.get("eingang")), id);
+            }
             if (ohnePdfa) {
                 ausfuehren("insert into " + s + ".dokument_datei (dokument_id, nr, rolle, sha256, s3_schluessel, "
                         + "s3_version, mime, groesse) values (?, 1, 'ORIGINAL', ?, ?, ?, 'application/pdf', ?)",
@@ -526,8 +570,21 @@ public class ExportSchritte {
 
     @Angenommen("im Mandanten «{word}» wurde «{word}» am {word} archiviert")
     public void archiviertAm(String mandant, String name, String tag) throws SQLException {
-        ausfuehren("update " + schema(mandant) + ".dokument set archiviert = ? where id = ?",
-                OffsetDateTime.parse(tag + "T10:00:00+01:00"), belege.get(name).id());
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement trigger = verbindung.createStatement();
+                 PreparedStatement aendern = verbindung.prepareStatement(
+                         "update " + schema(mandant) + ".dokument set archiviert = ? where id = ?")) {
+                trigger.execute("set local session_replication_role = replica");
+                aendern.setObject(1, OffsetDateTime.parse(tag + "T10:00:00+01:00"));
+                aendern.setObject(2, belege.get(name).id());
+                assertThat(aendern.executeUpdate()).isEqualTo(1);
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            }
+        }
     }
 
     @Wenn("«{word}» den Jahresexport mit dem Body «{}» anfordert")

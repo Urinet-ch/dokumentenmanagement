@@ -4,6 +4,29 @@ import { verzeichnisOeffnen } from '../hilfen/hilfe-verzeichnis.mjs';
 
 const dialog = (seite) => seite.getByRole('dialog', { name: 'Hilfe', exact: true });
 
+Then(
+  /^sind die Gruppenlinks im Inhaltsverzeichnis der (Seite|Leiste) mindestens 44 Pixel hoch$/,
+  async function (ort) {
+    const nav =
+      ort === 'Seite'
+        ? this.seite.locator('app-hilfe-seite nav.inhalt')
+        : await verzeichnisOeffnen(dialog(this.seite));
+    const gruppen = nav.getByRole('group');
+    await gruppen.first().waitFor({ state: 'visible' });
+    assert.ok((await gruppen.count()) > 0, `${ort}: keine Gruppen`);
+    const links = gruppen.getByRole('link');
+    assert.ok((await links.count()) > 0, `${ort}: keine Gruppenlinks`);
+    const hoehen = await links.evaluateAll((elemente) =>
+      elemente.map((element) => ({
+        text: element.textContent.trim(),
+        hoehe: element.getBoundingClientRect().height,
+      })),
+    );
+    for (const { text, hoehe } of hoehen)
+      assert.ok(hoehe >= 44, `${ort}: «${text}» ist ${hoehe}px hoch`);
+  },
+);
+
 When('ich die Hilfe-Leiste öffne', async function () {
   await this.seite.getByRole('button', { name: 'Hilfe', exact: true }).click();
   await dialog(this.seite).waitFor();

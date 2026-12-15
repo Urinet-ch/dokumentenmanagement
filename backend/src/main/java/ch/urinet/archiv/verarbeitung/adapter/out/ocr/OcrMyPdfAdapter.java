@@ -63,7 +63,7 @@ public class OcrMyPdfAdapter implements OcrPort {
     private static final Pattern SPEICHER_FEHLER = Pattern.compile(
             "(?i)(cannot allocate memory|can not allocate memory|failed to allocate|memory allocation failed|"
                     + "out of memory|outofmemoryerror|not enough memory|std::bad_alloc|memoryerror|"
-                    + "(?:malloc|calloc|realloc)\\s+(?:fail(?:ed|ure)?|error))");
+                    + "pixd not made|(?:malloc|calloc|realloc)\\s+(?:fail(?:ed|ure)?|error))");
     private static final Pattern VERSCHLUESSELT = Pattern.compile("(?im)^Encrypted:[ \\t]*yes[ \\t]*$");
     private static final Pattern PDFINFO_PASSWORT_FEHLER =
             Pattern.compile("(?im)^Command Line Error:[ \\t]*(?:Incorrect password|Password required)[ \\t]*$");
@@ -100,10 +100,10 @@ public class OcrMyPdfAdapter implements OcrPort {
 
     @Override
     public <T> T verarbeiten(OcrEingabe eingabe, Verwertung<T> verwertung) throws InterruptedException {
-        Instant frist = uhr.instant().plus(einstellungen.zeitgrenze());
+        Instant beginn = uhr.instant();
         Path lauf = laufverzeichnisAnlegen();
         try {
-            OcrErgebnis ergebnis = new Lauf(lauf, frist).ausfuehren(eingabe);
+            OcrErgebnis ergebnis = new Lauf(lauf, beginn, einstellungen.zeitgrenze()).ausfuehren(eingabe);
             pruefeUnterbrechung();
             return verwertung.verwerten(ergebnis);
         } catch (IOException e) {
@@ -116,10 +116,10 @@ public class OcrMyPdfAdapter implements OcrPort {
 
     @Override
     public String layoutText(Path pdf, Duration zeitgrenze) throws InterruptedException {
-        Instant frist = uhr.instant().plus(zeitgrenze);
+        Instant beginn = uhr.instant();
         Path lauf = laufverzeichnisAnlegen();
         try {
-            return new Lauf(lauf, frist).layoutText(pdf);
+            return new Lauf(lauf, beginn, zeitgrenze).layoutText(pdf);
         } catch (IOException e) {
             throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.EIN_AUSGABE, "Ein- oder Ausgabe beim Lesen des Texts "
                     + "gescheitert", e);
@@ -130,10 +130,10 @@ public class OcrMyPdfAdapter implements OcrPort {
 
     @Override
     public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung) throws InterruptedException {
-        Instant frist = uhr.instant().plus(render.zeitgrenze());
+        Instant beginn = uhr.instant();
         Path lauf = laufverzeichnisAnlegen();
         try {
-            List<Path> seiten = new Lauf(lauf, frist).seitenbilder(pdf, render);
+            List<Path> seiten = new Lauf(lauf, beginn, render.zeitgrenze()).seitenbilder(pdf, render);
             pruefeUnterbrechung();
             return verwertung.verwerten(seiten);
         } catch (IOException e) {
@@ -235,16 +235,18 @@ public class OcrMyPdfAdapter implements OcrPort {
     private final class Lauf {
 
         private final Path verzeichnis;
-        private final Instant frist;
+        private final Instant beginn;
+        private Instant frist;
 
-        Lauf(Path verzeichnis, Instant frist) {
+        Lauf(Path verzeichnis, Instant beginn, Duration zeitgrenze) {
             this.verzeichnis = verzeichnis;
-            this.frist = frist;
+            this.beginn = beginn;
+            this.frist = beginn.plus(zeitgrenze);
         }
 
         OcrErgebnis ausfuehren(OcrEingabe eingabe) throws IOException, InterruptedException {
             if (eingabe.quellen().size() > einstellungen.maxSeiten()) {
-                throw ressourcenGrenze("Eingabe überschreitet die Seitengrenze");
+                throw seitenGrenze();
             }
             List<Path> quellen = kopieren(eingabe.quellen());
             Path eingang = eingabe.istPdf() ? quellen.getFirst() : bilderZuPdf(eingabe.quellen(), quellen);
@@ -317,10 +319,10 @@ public class OcrMyPdfAdapter implements OcrPort {
                     Long.toString(einstellungen.maxPixel()), Integer.toString(einstellungen.maxSeiten())),
                     verzeichnis, frist);
             if (lauf.exitCode() == 42) {
-                throw ressourcenGrenze("Bild überschreitet die Pixelgrenze");
+                throw pixelGrenze("Bild überschreitet die Pixelgrenze");
             }
             if (lauf.exitCode() == 43) {
-                throw ressourcenGrenze("Eingabe überschreitet die Seitengrenze");
+                throw seitenGrenze();
             }
             if (!lauf.erfolgreich() || lauf.ausgabeAbgeschnitten()) {
                 throw werkzeugFehler("Bildkopf", lauf);
@@ -347,10 +349,10 @@ public class OcrMyPdfAdapter implements OcrPort {
                     throw werkzeugFehler("heif-info", lauf);
                 }
                 if (pixel > einstellungen.maxPixel()) {
-                    throw ressourcenGrenze("Bild überschreitet die Pixelgrenze");
+                    throw pixelGrenze("Bild überschreitet die Pixelgrenze");
                 }
                 if (anzahl > einstellungen.maxSeiten()) {
-                    throw ressourcenGrenze("Eingabe überschreitet die Seitengrenze");
+                    throw seitenGrenze();
                 }
             }
             if (anzahl == 0) {
@@ -375,7 +377,11 @@ public class OcrMyPdfAdapter implements OcrPort {
                 throw werkzeugFehler("pdfinfo", lauf);
             }
             if (anzahl > einstellungen.maxSeiten()) {
-                throw ressourcenGrenze("Eingabe überschreitet die Seitengrenze");
+                throw seitenGrenze();
+            }
+            Instant seitenfrist = beginn.plus(einstellungen.zeitgrenzeFuerSeiten(anzahl));
+            if (seitenfrist.isBefore(frist)) {
+                frist = seitenfrist;
             }
             if (mindestDpi == 0) {
                 return Optional.empty();
@@ -386,7 +392,7 @@ public class OcrMyPdfAdapter implements OcrPort {
                 OptionalInt dpi = format == null ? OptionalInt.empty()
                         : dpi(format[0], format[1], einstellungen.maxPixel());
                 if (dpi.isEmpty() || dpi.getAsInt() < mindestDpi) {
-                    throw ressourcenGrenze("PDF-Seite überschreitet die Pixelgrenze");
+                    throw pixelGrenze("PDF-Seite überschreitet die Pixelgrenze");
                 }
             }
             return Optional.empty();
@@ -407,7 +413,7 @@ public class OcrMyPdfAdapter implements OcrPort {
                     throw werkzeugFehler("pdfimages", lauf);
                 }
                 if (pixel > einstellungen.maxPixel()) {
-                    throw ressourcenGrenze("Bild überschreitet die Pixelgrenze");
+                    throw pixelGrenze("Bild überschreitet die Pixelgrenze");
                 }
             }
         }
@@ -625,7 +631,7 @@ public class OcrMyPdfAdapter implements OcrPort {
         }
     }
 
-    private static OcrFehlgeschlagen werkzeugFehler(String programm, Werkzeugstarter.Lauf lauf) {
+    static OcrFehlgeschlagen werkzeugFehler(String programm, Werkzeugstarter.Lauf lauf) {
         LOG.warnf("Werkzeug %s endet mit Exit-Code %d (Kategorie %s)", programm, lauf.exitCode(),
                 Werkzeugstarter.fehlerkategorie(lauf.ausgabe()));
         if (lauf.exitCode() == 137 || SPEICHER_FEHLER.matcher(lauf.ausgabe()).find()) {
@@ -636,8 +642,15 @@ public class OcrMyPdfAdapter implements OcrPort {
                 + lauf.exitCode());
     }
 
-    private static OcrFehlgeschlagen ressourcenGrenze(String meldung) {
-        return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE, meldung);
+    private static OcrFehlgeschlagen seitenGrenze() {
+        LOG.warn("OCR-Seitengrenze überschritten");
+        return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.SEITEN_GRENZE,
+                "Eingabe überschreitet die Seitengrenze");
+    }
+
+    private static OcrFehlgeschlagen pixelGrenze(String meldung) {
+        LOG.warnf("OCR-Pixelgrenze: %s", meldung);
+        return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.PIXEL_GRENZE, meldung);
     }
 
     private static OcrErgebnis ohnePdfa(PdfaFehlt.Grund grund) {

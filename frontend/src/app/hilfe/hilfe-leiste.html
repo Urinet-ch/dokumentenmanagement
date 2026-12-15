@@ -4,28 +4,49 @@
     <button mat-button type="button" (click)="hilfe.schliessen()">{{ texte.schliessen }}</button>
   </div>
 
-  <button
-    type="button"
-    class="verzeichnis-knopf"
-    data-test="hilfe-verzeichnis-knopf"
-    aria-controls="hilfe-verzeichnis"
-    [attr.aria-expanded]="verzeichnisOffen()"
-    (click)="verzeichnisUmschalten()"
-  >
-    <span class="verzeichnis-name">{{ texte.verzeichnis }}</span>
-    @if (ausgewaehlt(); as eintrag) {
-      <span class="verzeichnis-aktuell">{{ eintrag.titel }}</span>
-    }
-    <span class="verzeichnis-pfeil" aria-hidden="true"></span>
-  </button>
+  <h3 class="verzeichnis-ueberschrift">
+    <button
+      type="button"
+      class="verzeichnis-knopf"
+      data-test="hilfe-verzeichnis-knopf"
+      aria-controls="hilfe-verzeichnis"
+      [attr.aria-expanded]="verzeichnisOffen()"
+      (click)="verzeichnisUmschalten()"
+    >
+      <span class="verzeichnis-name">{{ texte.verzeichnis }}</span>
+      @if (ausgewaehlt(); as eintrag) {
+        <span class="verzeichnis-aktuell">{{ eintrag.titel }}</span>
+      }
+      <span class="verzeichnis-pfeil" aria-hidden="true"></span>
+    </button>
+  </h3>
 
-  <nav id="hilfe-verzeichnis" class="hilfe-inhalt" [attr.aria-label]="texte.inhalt" [hidden]="!verzeichnisOffen()">
-    @for (eintrag of eintraege(); track eintrag.anker) {
-      <a
-        [href]="'/hilfe#' + eintrag.anker"
-        [attr.aria-current]="ausgewaehlt()?.anker === eintrag.anker ? 'location' : null"
-        (click)="waehlen($event, eintrag.anker)"
-      >{{ eintrag.titel }}</a>
+  <nav
+    id="hilfe-verzeichnis"
+    class="hilfe-inhalt"
+    [attr.aria-label]="texte.inhalt"
+    [hidden]="!verzeichnisOffen()"
+  >
+    @for (gruppe of navigationsgruppen(); track gruppe.id) {
+      <div
+        class="hilfe-inhalt-gruppe"
+        role="group"
+        [attr.data-gruppe]="gruppe.id"
+        [attr.aria-labelledby]="'hilfe-leiste-gruppe-' + gruppe.id"
+      >
+        <h4 [id]="'hilfe-leiste-gruppe-' + gruppe.id">{{ gruppe.titel }}</h4>
+        <div class="hilfe-inhalt-chips">
+          @for (eintrag of gruppe.eintraege; track eintrag.anker) {
+            <a
+              class="pille"
+              [href]="'/hilfe#' + eintrag.anker"
+              [attr.aria-current]="ausgewaehlt()?.anker === eintrag.anker ? 'location' : null"
+              (click)="waehlen($event, eintrag.anker)"
+              >{{ eintrag.titel }}</a
+            >
+          }
+        </div>
+      </div>
     }
   </nav>
 
@@ -47,5 +68,6 @@
     routerLink="/hilfe"
     [fragment]="ausgewaehlt()?.anker ?? undefined"
     (click)="navigiert.emit()"
-  >{{ texte.ganzeAnleitung }}</a>
+    >{{ texte.ganzeAnleitung }}</a
+  >
 </section>

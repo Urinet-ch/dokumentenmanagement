@@ -1,5 +1,10 @@
 # Wiederherstellung
 
+Stufe B ist der Produktivbetrieb auf derselben VPS wie Stufe A; die Restore-Probe läuft getrennt auf dieser VPS.
+Der Auftrag vom 11.12.2026 nennt den Wechsel am 17.12. und Go sowie Stichtag am 18.12. Diese Zieltermine sind
+kein Nachweis des erfolgten Wechsels oder Go. Diese Anleitung beschreibt die Datenwiederherstellung in einer
+vorbereiteten Umgebung, nicht den vollständigen Neuaufbau einer VPS; dieser bleibt gemäss Req 16.31 offen.
+
 ## Voraussetzungen
 
 Wiederherstellungen erfolgen zuerst in einer getrennten Testumgebung. Die benötigten Schlüssel werden aus den
@@ -32,8 +37,8 @@ Die Zielzeit für den Wiederanlauf ist **ein Arbeitstag** ab dem Entscheid «neu
    Notfallunterlagen beziehen. Den öffentlichen Manifest-Schlüssel aus dem Repository zur Prüfung verwenden.
 2. **Snapshots auswählen und prüfen.** Nur Snapshots verwenden, deren SHA-256 in einem gültigen Manifest im Feld
    `sicherung` belegt ist. `archiv manifest pruefen <datum> [<bis-datum>]` prüft die Manifeste; mit aktiver Datenbank
-   vergleicht das Kommando sie zusätzlich mit den festgehaltenen Exporten. Die zugehörigen Einträge lassen sich so
-   nachsehen:
+   vergleicht das Kommando sie zusätzlich mit den festgehaltenen Exporten. Es läuft als kurzlebiges Kommando im Dienst
+   `api` und benötigt keine Eigentümerverbindung. Die zugehörigen Einträge lassen sich so nachsehen:
 
    ```sql
    SELECT art, mandant, sha256, erstellt
@@ -44,24 +49,54 @@ Die Zielzeit für den Wiederanlauf ist **ein Arbeitstag** ab dem Entscheid «neu
 
    Die SHA-256 muss exakt einem Hash im Feld `sicherung` eines geprüften Manifests und dem passenden `sha256`-Eintrag
    in `public.sicherung_export` entsprechen. Ein «neuester» Snapshot ohne Manifestnachweis wird nicht eingespielt.
-3. **Datenbanken und Realm wiederherstellen.** Die Zielrollen und leeren Datenbanken mit den vorgesehenen
-   Berechtigungen bereitstellen. Dumps nicht als Superuser einspielen, zum Beispiel:
+3. **Datenbanken und Realm wiederherstellen. Rollen prüfen:** Die Initialisierung legt `archiv_owner`,
+   `archiv_app` und `keycloak` an. Die leere Archivdatenbank und ihr Schema `public` gehören `archiv_owner`;
+   die leere Keycloak-Datenbank gehört `keycloak`. Vor dem Einspielen Rollen, Eigentümerschaft und
+   Berechtigungen der Zielumgebung prüfen. `vector` und `pg_trgm` werden in der Archivdatenbank bei der
+   Initialisierung privilegiert angelegt; Dumps nicht als Superuser einspielen.
+
+   Wie in der Probe zuerst die Inhaltslisten erzeugen und Erweiterungen samt ihren Kommentaren daraus entfernen.
+   Die folgenden Befehle setzen bereitgestellte, entschlüsselte Dumps und eine geschützte Passwortdatei voraus:
 
    ```sh
-   pg_restore --no-owner --role=archiv_app --dbname=archiv archiv.dump
-   pg_restore --no-owner --role=keycloak_app --dbname=keycloak keycloak.dump
+   pg_restore --list archiv.dump > datenbank.list
+   sed -E '/ (EXTENSION -|COMMENT - EXTENSION )/d' datenbank.list > archiv-gefiltert.list
+   pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+     --username=archiv_owner --role=archiv_owner --dbname=archiv \
+     --use-list=archiv-gefiltert.list < archiv.dump
+
+   pg_restore --list keycloak.dump > keycloak.list
+   sed -E '/ (EXTENSION -|COMMENT - EXTENSION )/d' keycloak.list > keycloak-gefiltert.list
+   pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+     --username=keycloak --role=keycloak --dbname=keycloak \
+     --use-list=keycloak-gefiltert.list < keycloak.dump
    ```
 
-   Den Realm-Export bei gestopptem Keycloak einspielen:
+   Die Rollen besitzen die von ihnen wiederhergestellten Objekte; `archiv_app` ist nicht Eigentümerin.
+   `--no-acl` übernimmt keine Berechtigungen aus dem Dump. Die Anwendung vergibt die vorgesehenen App-Rechte
+   beim Start mit Eigentümerverbindung erneut; anschliessend Rollen und Rechte prüfen. Wie die Probe die
+   Eigentümerschaft und den freien Liquibase-Lock prüft, steht in `deploy/probe/compose.yml` bei `restore-db`.
+
+   Den Realm aus dem entschlüsselten Realm-Archiv bei gestopptem Keycloak entnehmen und in der für Keycloak
+   vorbereiteten Umgebung einspielen. Der Import überschreibt den vorhandenen Realm:
 
    ```sh
-   kc.sh import --file realm-export.json
+   tar -xOf keycloak-realm.tar realm/urinet-archiv-realm.json > realm-export.json
+   kc.sh import --optimized --file realm-export.json --override true
    ```
 4. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
    aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche
    Zuwächse mit wiederholtem `--strom` in zeitlicher Reihenfolge aufführen; als `--inventar` das jüngste Inventar
-   verwenden. Ein Zusammenkopieren ist nicht nötig; eine bereits zusammengefügte Datei ist weiterhin zulässig:
-   Die Artefakte des Sicherungslaufs und das Lauf-Manifest sind in der
+   verwenden. Inventar und jeder Stromabschnitt müssen V2 sein und denselben Mandantenbezug tragen; die Lauf-ID des
+   letzten Stromabschnitts muss der Lauf-ID des Inventars entsprechen. So werden unpassende Kombinationen vor dem
+   Schreiben abgewiesen. V1-Sicherungen lassen sich weiterhin als Vorinventar für einen neuen Export verwenden, aber
+   nicht wiederherstellen, da ihnen dieser Bezug fehlt; Restore endet dafür mit Exit 3. Ein Zusammenkopieren ist nicht
+   nötig; eine bereits zusammengefügte Datei ist weiterhin zulässig. V1-Inventare können als Vorinventar gelesen
+   werden, lösen beim ersten Sicherungslauf mit diesem Stand aber automatisch einen Vollexport «Format-Wechsel» aus;
+   der folgende Lauf verwendet wieder V2-Zuwächse. V1-Inventare oder -Ströme lassen sich nicht wiederherstellen.
+   Dafür einen neuen V2-Vollexport erzeugen (`ARCHIV_VOLLEXPORT=1`) und dessen Inventar sowie Bucket-Strom verwenden.
+   Das Kommando `archiv sicherung wiederherstellen` läuft im kurzlebigen Dienst `api`. Die Artefakte des Sicherungslaufs
+   und das Lauf-Manifest sind in der
    [Sicherungsdokumentation](../deploy/backup/README.md#lauf-manifest) beschrieben.
 
    ```sh
@@ -71,9 +106,9 @@ Die Zielzeit für den Wiederanlauf ist **ein Arbeitstag** ab dem Entscheid «neu
 
    Exit-Codes: `0` Erfolg. `2` Ziel ungeeignet (Bucket fehlt, Versionierung oder Object Lock aus), Ziel nicht leer,
    Kappung ausserhalb des Probe-Präfixes `urinet-archiv-p-` oder Ablage-Stub (`archiv.ablage.stub`) aktiv; in all
-   diesen Fällen wurde nichts geschrieben. `3` Format-, Prüfsummen- oder technischer Schreibfehler. `4` Exportkette
-   unvollständig oder überzählig (vor dem ersten Schreibzugriff erkannt, das Ziel bleibt leer; fehlende Zuwächse
-   ergänzen und erneut starten).
+   diesen Fällen wurde nichts geschrieben. `3` Format-, Zuordnungs-, Prüfsummen- oder technischer
+   Schreibfehler. `4` Exportkette unvollständig oder überzählig (vor dem ersten Schreibzugriff erkannt; das Ziel
+   bleibt leer). Fehlende Zuwächse ergänzen und erneut starten.
 
    **Abbruch und Wiederaufnahme.** Es gibt keine Fortsetzung in einem teilweise befüllten Ziel. Nach Exit 3 oder einem
    Abbruch mitten im Lauf (zum Beispiel Netzausfall) ist das Ziel nicht mehr leer, und bereits geschriebene Versionen
@@ -88,17 +123,21 @@ Die Zielzeit für den Wiederanlauf ist **ein Arbeitstag** ab dem Entscheid «neu
    S3 vergibt beim Schreiben neue Versions-IDs. Das Wiederherstellungskommando aktualisiert deshalb nach erfolgreichem
    Schreiben und Sperren die passenden Referenzen der Dokumentdateien unter `archiv/` und `eingang/` in der
    wiederhergestellten Datenbank. Die unveränderlichen Manifest-Dateien unter `manifest/` werden nicht umgeschrieben.
-   Die Datenbankzeilen `manifest.s3_version`, `manifest.sig_s3_version` und `manifest_zeitstempel.s3_version`
-   bleiben als Quellenachweis unverändert: Die Tabellen sind per Trigger nur einfügbar. Nach dem Restore gelten
-   diese alten Versions-IDs im Ziel nicht. Prüfwerkzeug und Exporte lesen die Manifest-Teile über Schlüssel und
-   SHA-256; fehlende Teile, abweichende Hashes, zusätzliche Versionen oder Löschmarken sind Fehler (Aufgabe 5.12).
-5. **Prüfen.** Die Anzahl wiederhergestellter Objekte mit den Datenbankeinträgen abgleichen, Manifeste prüfen und den
-   vorgesehenen Prüflauf erfolgreich abschliessen. Abweichungen sind vor der Freigabe zu klären.
+   Die Datenbankzeilen `manifest.s3_version`, `manifest.sig_s3_version` und `manifest_zeitstempel.s3_version` bleiben
+   ebenfalls unverändert: Die Tabellen sind per Trigger nur einfügbar (Req 15), ein Umschreiben würde die Beweiskette
+   verletzen. Nach einer Wiederherstellung zeigen diese drei Spalten deshalb auf Versions-IDs der alten Quelle, die
+   im neuen Bucket nicht existieren. Manifestdateien werden für Prüfung und Export über Schlüssel und SHA-256
+   aufgelöst (Aufgabe 5.12); die alten Versions-IDs sind dafür nicht massgeblich.
+5. **Prüfen und Löschfolgen abgleichen.** Die Anzahl wiederhergestellter Objekte mit den Datenbankeinträgen
+   abgleichen, Manifeste prüfen und den vorgesehenen Prüflauf erfolgreich abschliessen. Vor erneutem Nutzerzugriff
+   müssen auch spätere Löschungen und Mandantenabbauten berücksichtigt werden. Der
+   [Verfahrensentwurf zu Löschfolgen](betrieb/loeschfolgen-nach-restore.md) ist noch nicht freigegeben; fehlende
+   Nachweise oder ein ungeklärter Ablauf verhindern die Freigabe. Abweichungen sind vor der Freigabe zu klären.
 
 ## Sperrprüfung der Restore-Probe
 
 Nach der Wiederherstellung von Datenbank und Bucket prüft dieses Kommando die Objektversionen unabhängig vom
-Dokument-Prüflauf:
+Dokument-Prüflauf. `archiv sicherung sperren-pruefen` läuft im kurzlebigen Dienst `api`:
 
 ```sh
 archiv sicherung sperren-pruefen --mandant <code> [--stichprobe <0..50>]
@@ -124,7 +163,7 @@ Fehler.
 
 ## Prüflauf der Restore-Probe
 
-Nach der Sperrprüfung führt die Probe je Mandant den Prüflauf ohne Worker aus:
+Nach der Sperrprüfung führt die Probe je Mandant den Prüflauf ohne Worker im kurzlebigen Dienst `api` aus:
 
 ```sh
 archiv sicherung prueflauf --mandant <code>
@@ -132,7 +171,14 @@ archiv sicherung prueflauf --mandant <code>
 
 Das Kommando ist nur in Stufe P zulässig und verlängert keine Sperren. Es gibt eine Lauf-ID und Zähler als JSON aus.
 Exit `0` bedeutet keine Abweichung, `1` eine Abweichung und `3` einen technischen Fehler; ein ungültiger Aufruf
-endet mit `2`. Die wiederkehrende Probe und ihr automatischer Einstieg sind noch nicht umgesetzt.
+endet mit `2`. Der Repo-Stand enthält inzwischen einen maintenance-Workflow und dokumentierte grüne Workflow-Statusläufe. Diese
+Läufe belegen für sich weder den geplanten Rhythmus noch Backup, `check` und Restore aus der Zweitkopie oder alle
+Fehlerfälle. Der vollständige Betriebsnachweis und die regelmässige Ausführung bleiben offen.
+
+Der Produktions-Compose enthält zusätzlich den Werkzeug-Dienst; die Restore-Probe hat keinen entsprechenden
+Probe-Dienst. Die produktive API hängt von der Gesundheit des Werkzeug-Dienstes ab. Vor und nach einem
+Probe-Wartungsfenster ist deshalb der freigegebene Dienststatus zu prüfen; aus dem Anhalten der API darf nicht
+abgeleitet werden, dass der Werkzeug-Dienst ebenfalls angehalten oder wieder gestartet wurde.
 
 ## Aufbewahrung und Rückfall
 

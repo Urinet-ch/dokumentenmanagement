@@ -5,7 +5,7 @@ umask 077
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 backend="$repo_root/backend"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
-mandanten=(urinet vhf-gsk)
+mandanten=(urinet fabian-aschwanden vhf-gsk)
 temp=$(mktemp -d "${TMPDIR:-/tmp}/archiv-restore.XXXXXX")
 chmod 700 "$temp"
 suffix=$(printf '%s' "${temp##*.}" | tr '[:upper:]' '[:lower:]')
@@ -96,7 +96,7 @@ trap aufräumen EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-for programm in bash mvn docker age age-keygen openssl curl tar awk grep cmp jq; do
+for programm in bash mvn docker age age-keygen openssl curl tar awk grep cmp jq python3; do
   voraussetzung "$programm"
 done
 if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
@@ -162,7 +162,7 @@ fi
 
 baue_maven() {
   local start=$SECONDS
-  if (cd "$backend" && mvn -ntp -Dquarkus.http.test-port=0 \
+  if (cd "$backend" && mvn -ntp \
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi" -DskipTests package) >"$temp/package.log" 2>&1; then
     bericht OK "Quarkus-Artefakt bauen" "$((SECONDS - start))"
   else
@@ -188,7 +188,7 @@ baue_image() {
 }
 
 baue_maven
-baue_image "API-Testimage bauen" docker build --tag "$api_image" \
+baue_image "API-Testimage bauen" docker build --target archiv --tag "$api_image" \
   --file "$backend/src/main/docker/Dockerfile.jvm" "$backend"
 api_image_gebaut=1
 baue_image "Keycloak-Testimage bauen" docker build --tag "$keycloak_image" \
@@ -268,11 +268,16 @@ warte_intern() {
 
 test_maven() {
   local phase=$1 stufe=$2 praefix=$3 datenbank=$4
-  local start=$SECONDS
+  local start=$SECONDS test_port
+  test_port=$(python3 "$repo_root/deploy/backup/test/freier-testport.py") \
+    || fehler "Freier Testport konnte nicht ermittelt werden."
+  if [[ ! $test_port =~ ^[0-9]+$ ]] || (( test_port < 1 || test_port > 65535 )); then
+    fehler "Ermittelter Testport ist ungültig."
+  fi
   local args=(
     -ntp
     -Dtest=SicherungPaketRoundtripTest
-    -Dquarkus.http.test-port=0
+    "-Dquarkus.http.test-port=$test_port"
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi"
     -Darchiv.restore.e2e=true
     "-Darchiv.restore.phase=$phase"
@@ -461,8 +466,6 @@ openssl pkey -in "$temp/entschluesselt/manifest.key" -noout >/dev/null 2>&1 \
   || fehler "Wiederhergestellter Manifest-Schlüssel ist ungültig."
 bericht OK "Alle Sicherungsartefakte mit beiden Wegwerf-Schlüsseln entschlüsseln" 0
 
-compose stop api kc >/dev/null || fehler "Quell-Anwendung konnte vor dem Restore nicht angehalten werden."
-test_maven probe-buckets P urinet-archiv-p- archiv
 simuliere_probe_gate
 fehlender_hash=$(awk -F '\t' 'NR > 1 {print $4; exit}' "$lauf/LAUF-MANIFEST")
 mv -- "$temp/entschluesselt-probe/$fehlender_hash" "$temp/fehlendes-artefakt"
@@ -472,13 +475,16 @@ fi
 [[ ! -e $temp/restore-gestartet ]] || fehler "Restore wurde trotz fehlendem Artefakt gestartet."
 mv -- "$temp/fehlendes-artefakt" "$temp/entschluesselt-probe/$fehlender_hash"
 probe_sammlung_vollstaendig || fehler "Probe-Sammlung konnte für den vollständigen Lauf nicht repariert werden."
+bericht OK "Fehlendes Artefakt vor API-Stopp zurückweisen" 0
+compose stop api kc >/dev/null || fehler "Quell-Anwendung konnte vor dem Restore nicht angehalten werden."
+test_maven probe-buckets P urinet-archiv-p- archiv
+
 chmod 0555 "$temp/entschluesselt-probe"
 probe_sammlung_exportieren
 if [[ -n ${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-} ]]; then
   bericht OK "Fixture-Erzeugung für den lokalen Ende-zu-Ende-Lauf abgeschlossen" "$((SECONDS))"
   exit 0
 fi
-bericht OK "Fehlendes Artefakt vor dem Start von restore zurückweisen" 0
 
 start=$SECONDS
 if probe_gate_start >"$temp/probe-restore.log" 2>&1; then

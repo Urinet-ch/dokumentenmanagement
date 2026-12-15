@@ -704,7 +704,8 @@
             "description" : "Code einer aktiven Dokumentart"
           },
           "titel" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "maxLength" : 500
           },
           "datum" : {
             "type" : [ "string", "null" ],
@@ -730,7 +731,9 @@
             "type" : [ "array", "null" ],
             "items" : {
               "type" : "string"
-            }
+            },
+            "description" : "Höchstens 100 Tags, je höchstens 100 Zeichen",
+            "maxItems" : 100
           },
           "klassifikationen" : {
             "type" : [ "object", "null" ],
@@ -3773,7 +3776,7 @@
       },
       "ProtokollAktion" : {
         "type" : "string",
-        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_NACHLAUF_STARTEN", "STEUER_NACHLAUF_FORTSETZEN", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN", "SCHLUESSEL_ANLEGEN", "SCHLUESSEL_AENDERN", "SCHLUESSEL_WIDERRUF", "SCHLUESSEL_ROTATION", "SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN" ]
+        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "BENUTZER_VORGANG_GEKLAERT", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_NACHLAUF_STARTEN", "STEUER_NACHLAUF_FORTSETZEN", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN", "SCHLUESSEL_ANLEGEN", "SCHLUESSEL_AENDERN", "SCHLUESSEL_WIDERRUF", "SCHLUESSEL_ROTATION", "SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN" ]
       },
       "ProtokollEintrag" : {
         "description" : "Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis zur Zeit des Eintrags (Req 10.10)",
@@ -12908,6 +12911,9 @@
           "403" : {
             "description" : "Steuerfunktion nicht freigegeben"
           },
+          "404" : {
+            "description" : "Eintrag nicht gefunden oder nicht sichtbar"
+          },
           "412" : {
             "description" : "Mindestens ein Stand ist veraltet"
           },
@@ -14513,7 +14519,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+          "SecurityScheme" : [ "inhaber", "geschaeftsstelle" ]
         } ]
       },
       "get" : {

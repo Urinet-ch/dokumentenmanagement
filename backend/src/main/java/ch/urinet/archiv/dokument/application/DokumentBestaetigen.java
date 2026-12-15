@@ -29,8 +29,10 @@ import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.MonthDay;
 import java.util.ArrayList;
@@ -77,13 +79,28 @@ public class DokumentBestaetigen {
     private final KlassifikationVerwaltung klassifikationen;
     private final RegelPruefung regelPruefung;
     private final DokumentEreignisse ereignisse;
+    private final GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie;
+    private final Clock uhr;
 
+    @Inject
     public DokumentBestaetigen(DokumentRepository repository, DublettenRepository dubletten,
                                DokumentStatusPort status, FristKennzeichen frist,
                                DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
                                MandantEinstellungen einstellungen, AuftragService auftraege,
                                KorrekturLernen lernen, KlassifikationVerwaltung klassifikationen,
-                               RegelPruefung regelPruefung, DokumentEreignisse ereignisse) {
+                               RegelPruefung regelPruefung, DokumentEreignisse ereignisse,
+                               GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie) {
+        this(repository, dubletten, status, frist, arten, kontakte, aufloesung, einstellungen, auftraege, lernen,
+                klassifikationen, regelPruefung, ereignisse, geschaeftsjahrRichtlinie, Clock.system(Aufbewahrung.ZUERICH));
+    }
+
+    DokumentBestaetigen(DokumentRepository repository, DublettenRepository dubletten,
+                        DokumentStatusPort status, FristKennzeichen frist,
+                        DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
+                        MandantEinstellungen einstellungen, AuftragService auftraege,
+                        KorrekturLernen lernen, KlassifikationVerwaltung klassifikationen,
+                        RegelPruefung regelPruefung, DokumentEreignisse ereignisse,
+                        GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie, Clock uhr) {
         this.repository = repository;
         this.dubletten = dubletten;
         this.status = status;
@@ -97,6 +114,8 @@ public class DokumentBestaetigen {
         this.klassifikationen = klassifikationen;
         this.regelPruefung = regelPruefung;
         this.ereignisse = ereignisse;
+        this.geschaeftsjahrRichtlinie = geschaeftsjahrRichtlinie;
+        this.uhr = uhr.withZone(Aufbewahrung.ZUERICH);
     }
 
     /** @return die neue Version des Dokuments (für das ETag) */
@@ -122,6 +141,8 @@ public class DokumentBestaetigen {
         }
         werte(b);
         String partnerName = b.partnerId() == null ? null : partnerName(kontakte, b.partnerId(), dokument.partnerId());
+        // Der Name stammt aus einem bestehenden Kontakt, nicht aus der Bestätigung.
+        textlaengenPruefen(b.titel(), null, b.tags());
 
         MandantCode mandantCode = aufloesung.pruefen();
         MandantEinstellungen.Werte mandant = einstellungen.lesen(mandantCode);
@@ -135,11 +156,12 @@ public class DokumentBestaetigen {
         }
 
         MonthDay gjEnde = mandant.geschaeftsjahresende().monatTag();
-        int geschaeftsjahr = b.geschaeftsjahr() != null ? b.geschaeftsjahr()
-                : Aufbewahrung.geschaeftsjahrVorschlagen(b.datum(), stand.eingang(), gjEnde);
+        int vorgeschlagenesJahr = Aufbewahrung.geschaeftsjahrVorschlagen(b.datum(), stand.eingang(), gjEnde);
+        int geschaeftsjahr = geschaeftsjahrRichtlinie.geschaeftsjahrFestlegen(
+                mandantCode, b.geschaeftsjahr(), vorgeschlagenesJahr);
         boolean vertrag = art.gruppen().contains("vertrag");
         Aufbewahrung aufbewahrung = Aufbewahrung.berechne(art.aufbewahrung(), b.datum(), stand.eingang(),
-                geschaeftsjahr, vertrag ? b.gueltigBis() : null, gjEnde, LocalDate.now(Aufbewahrung.ZUERICH),
+                geschaeftsjahr, vertrag ? b.gueltigBis() : null, gjEnde, LocalDate.now(uhr),
                 arten.fristbezug(dokument.zusatz()));
         if (aufbewahrung.fristAbgelaufen() && !b.fristAbgelaufenAkzeptiert()) {
             frist.markieren(id);
@@ -269,6 +291,19 @@ public class DokumentBestaetigen {
                 || b.betrag() != null && (b.betrag().scale() > 2 || b.betrag().precision() - b.betrag().scale() > 10)) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
+    }
+
+    /** Prüft bestätigte Textfelder ohne Werte in der Fehlermeldung zu nennen. */
+    public static void textlaengenPruefen(String titel, String partnerName, List<String> tags) {
+        if (zuLang(titel, Bestaetigung.TITEL_MAX) || zuLang(partnerName, Bestaetigung.PARTNER_MAX)
+                || tags != null && (tags.size() > Bestaetigung.TAGS_MAX
+                || tags.stream().anyMatch(tag -> zuLang(tag, Bestaetigung.TAG_MAX)))) {
+            throw new FachFehler(Fehlercode.METADATEN_ZU_LANG);
+        }
+    }
+
+    private static boolean zuLang(String text, int max) {
+        return text != null && text.codePointCount(0, text.length()) > max;
     }
 
     /**

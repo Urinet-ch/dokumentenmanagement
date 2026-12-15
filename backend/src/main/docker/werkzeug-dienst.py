@@ -20,7 +20,7 @@ MAX_FILES = 2048
 MAX_BYTES = 4 * 1024 * 1024 * 1024
 MAX_FILE_BYTES = 1024 * 1024 * 1024
 MAX_OUTPUT = 1024 * 1024
-MAX_SECONDS = 480
+MAX_SECONDS = 1500
 PROGRAMS = {
     "ocrmypdf", "img2pdf", "heif-convert", "heif-info", "pdfinfo",
     "pdfimages", "pdftotext", "pdftoppm", "pruefe-bild",
@@ -30,7 +30,7 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,100}\Z")
 IMAGE = re.compile(r"quelle-[1-9][0-9]{0,2}\.(?:heic|jpe?g|png|tiff?|bmp|gif|webp)\Z")
 PDF = re.compile(r"(?:quelle-[1-9][0-9]{0,2}\.pdf|bilder\.pdf|pdfa\.pdf|modell\.pdf|seiten\.pdf)\Z")
 HEIC_IMAGE = re.compile(r"heic-[1-9][0-9]{0,2}(?:-[1-9][0-9]{0,2})?\.jpg\Z")
-PIXEL_LIMIT = 25
+PIXEL_LIMIT = 36
 PAGE_LIMIT = 500
 LOCK = threading.BoundedSemaphore(1)
 
@@ -99,6 +99,23 @@ def timeout_diagnose(process, program):
     except (OSError, ValueError, IndexError):
         state, threads = "?", 0
     print(f"werkzeug-timeout programm={program} zustand={state} threads={threads}", flush=True)
+
+
+def abbruch_diagnose(program, code, output, truncated):
+    if code == 0:
+        return
+    text = output.lower()
+    if code == 124:
+        grund = "zeit"
+    elif any(hinweis in text for hinweis in (
+            "cannot allocate memory", "can not allocate memory", "failed to allocate",
+            "memory allocation failed", "out of memory", "not enough memory",
+            "std::bad_alloc", "memoryerror", "pixd not made")):
+        grund = "speicher-hinweis"
+    else:
+        grund = "unbekannt"
+    print(f"werkzeug-abbruch programm={program} exit={code} grund={grund} "
+          f"ausgabe-gekuerzt={str(truncated).lower()}", flush=True)
 
 
 def dateifehler_diagnose(error):
@@ -332,7 +349,7 @@ def run(payload):
             temporaer = pathlib.Path(temporaer)
             with tempfile.TemporaryFile(dir=temporaer) as output:
                 # Die PID-Grenze gilt pro Container; RLIMIT_NPROC zählt auch fremde Threads derselben Host-UID.
-                command = ["/usr/bin/prlimit", "--as=536870912", "--cpu=480", f"--fsize={MAX_FILE_BYTES}",
+                command = ["/usr/bin/prlimit", "--as=1073741824", "--cpu=750", f"--fsize={MAX_FILE_BYTES}",
                            "--nofile=64", "--"] + command
                 subreaper()
                 process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,
@@ -379,6 +396,7 @@ def run(payload):
                 output_length = output.tell()
                 output.seek(max(0, output_length - MAX_OUTPUT))
                 result = code, output.read(MAX_OUTPUT).decode("utf-8", "replace"), output_length > MAX_OUTPUT
+                abbruch_diagnose(program, *result)
         workspace(job)
         return result
     finally:

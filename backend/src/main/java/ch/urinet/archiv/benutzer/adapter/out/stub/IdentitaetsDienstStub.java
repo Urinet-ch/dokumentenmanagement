@@ -47,6 +47,15 @@ public class IdentitaetsDienstStub implements IdentitaetsDienst, AbgleichIdentit
         return finden(mandant, id).wert;
     }
 
+    @Override
+    public synchronized Zielzustand zielzustandLesen(String mandant, String id) {
+        Eintrag eintrag = benutzer.get(id);
+        if (eintrag == null) {
+            return Zielzustand.NICHT_VORHANDEN;
+        }
+        return eintrag.mandant.equals(mandant) ? Zielzustand.VORHANDEN : Zielzustand.ANDERER_MANDANT;
+    }
+
     /** Setzt einen bekannten Benutzer für Testfälle mit Identitäten aus dem Test-Realm. */
     public synchronized void testBenutzerSetzen(String mandant, Benutzer benutzer) {
         Objects.requireNonNull(mandant);

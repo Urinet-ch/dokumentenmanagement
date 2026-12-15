@@ -2,7 +2,7 @@
   "format": 1,
   "steuer": {
     "mandantenart": "FIRMA",
-    "funktionAktiv": false,
+    "funktionAktiv": true,
     "kategorien": [
       {
         "code": "AUFWAND",

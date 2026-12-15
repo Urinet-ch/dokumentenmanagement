@@ -1,0 +1,77 @@
+--- a/.github/workflows/infomaniak-deploy.yml
++++ b/.github/workflows/infomaniak-deploy.yml
+@@ -67,4 +67,5 @@
+           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
+           ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
++          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
+           ARCHIV_SMTP_PASSWORT: ${{ secrets.ARCHIV_SMTP_PASSWORT }}
+           NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
+@@ -87,4 +88,5 @@
+             archiv_sftp_schluessel
+             archiv_data_key
++            archiv_data_key_vorher
+             archiv_smtp_passwort
+             namenssperre_salz
+@@ -135,4 +137,5 @@
+             "$ARCHIV_SFTP_SCHLUESSEL" \
+             "$ARCHIV_DATA_KEY" \
++            "$ARCHIV_DATA_KEY_VORHER" \
+             "$ARCHIV_SMTP_PASSWORT" \
+             "$NAMENSSPERRE_SALZ" \
+@@ -194,4 +197,5 @@
+           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
+           ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
++          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
+           NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
+           KEYCLOAK_VERWALTUNG_SECRET: ${{ secrets.KEYCLOAK_VERWALTUNG_SECRET }}
+@@ -251,6 +255,31 @@
+             pruefe_32 NAMENSSPERRE_SALZ "$NAMENSSPERRE_SALZ"
+           fi
++          # Ohne Präfix gilt Version 1; nur der Base64-Teil wird auf 32 Bytes geprüft.
++          pruefe_datenschluessel() {
++            local name="$1" wert="$2" version=1
++            wert="${wert#"${wert%%[![:space:]]*}"}"
++            wert="${wert%"${wert##*[![:space:]]}"}"
++            if [[ "$wert" == *:* ]]; then
++              version="${wert%%:*}"
++              wert="${wert#*:}"
++              if [[ ! "$version" =~ ^[0-9]{1,10}$ ]] ||
++                 (( 10#$version < 1 || 10#$version > 2147483647 )); then
++                echo "::error::$name hat eine ungültige Version"; fehlt=1; return
++              fi
++              version=$((10#$version))
++            fi
++            pruefe_32 "$name" "$wert"
++            if [ "$name" = ARCHIV_DATA_KEY ]; then aktuelle_version="$version"
++            else vorherige_version="$version"; fi
++          }
++          aktuelle_version= vorherige_version=
+           if [ -n "$ARCHIV_DATA_KEY" ]; then
+-            pruefe_32 ARCHIV_DATA_KEY "$ARCHIV_DATA_KEY"
++            pruefe_datenschluessel ARCHIV_DATA_KEY "$ARCHIV_DATA_KEY"
++          fi
++          if [ -n "$ARCHIV_DATA_KEY_VORHER" ]; then
++            pruefe_datenschluessel ARCHIV_DATA_KEY_VORHER "$ARCHIV_DATA_KEY_VORHER"
++            if [ -z "$aktuelle_version" ] || [ "$aktuelle_version" = "$vorherige_version" ]; then
++              echo "::error::Datenschlüssel benötigen unterschiedliche Versionen und einen aktuellen Schlüssel"; fehlt=1
++            fi
+           fi
+           if [ -n "$ARCHIV_MANIFEST_KEY" ] &&
+@@ -328,2 +357,3 @@
+           # und der Mail-Eingang ruht
++          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
+           ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
+@@ -367,4 +397,5 @@
+           schreibe archiv_sftp_schluessel "$ARCHIV_SFTP_SCHLUESSEL"
+           schreibe archiv_data_key "$ARCHIV_DATA_KEY"
++          schreibe archiv_data_key_vorher "$ARCHIV_DATA_KEY_VORHER"
+           schreibe archiv_smtp_passwort "$ARCHIV_SMTP_PASSWORT"
+           schreibe namenssperre_salz "$NAMENSSPERRE_SALZ"
+@@ -397,5 +428,5 @@
+             python3 .github/scripts/scram-verifier.py "$rolle" < "bundle/secrets/$rolle" > "bundle/secrets/${rolle}_scram"
+           done
+-          echo "22 Secret-Dateien geschrieben"
++          echo "23 Secret-Dateien geschrieben"
+-
++
+       - name: SSH vorbereiten

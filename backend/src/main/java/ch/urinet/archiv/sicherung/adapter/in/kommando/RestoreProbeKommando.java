@@ -22,9 +22,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.KeyFactory;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.ArrayList;
@@ -38,14 +43,17 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Führt den S3-Teil der Restore-Probe über den vom Gate bereitgestellten, vollständigen Artefaktindex aus. */
+/** Führt die Restore-Probe aus einer auf Bucket-Artefakte begrenzten Auswahl aus. */
 @ApplicationScoped
 public class RestoreProbeKommando {
 
     public static final String INDEX_DATEI = "index";
-    public static final String AUFRUF = "Aufruf: archiv restore";
+    public static final String WISSENSZAEHLER_DATEI = "wissenszaehler.tsv";
+    public static final String AUFRUF = "Aufruf: archiv restore [vorbereiten]";
     // Marker aus infomaniak-vps/bin/probe-gate.sh; hält den Beginn der Artefaktsammlung fest.
     private static final String SAMMELBEGINN_MARKER = ".beginn";
+    private static final String AUSWAHL_VERZEICHNIS = "s3";
+    private static final Set<String> VORBEREITUNGS_EINTRAEGE = Set.of(AUSWAHL_VERZEICHNIS, ".vorbereitung");
     private static final byte[] SCHLUESSEL_PROBE = "manifest-schluessel".getBytes(StandardCharsets.US_ASCII);
     private static final Pattern SICHERER_S3_CODE = Pattern.compile("[A-Za-z]{1,64}");
 
@@ -57,6 +65,7 @@ public class RestoreProbeKommando {
     private final ManifestSchluessel manifestSchluessel;
     private final Wissenszaehlvergleich wissenszaehlvergleich;
     private final Path verzeichnis;
+    private final Path vorbereitetesVerzeichnis;
     private final boolean stufeP;
     private final Optional<String> quellstufe;
 
@@ -66,6 +75,9 @@ public class RestoreProbeKommando {
                                 ManifestSchluessel manifestSchluessel, Wissenszaehlvergleich wissenszaehlvergleich,
                                 @ConfigProperty(name = "archiv.restore.verzeichnis", defaultValue = "/run/restore")
                                 Path verzeichnis,
+                                @ConfigProperty(name = "archiv.restore.vorbereitetes-verzeichnis",
+                                        defaultValue = "/var/lib/archiv/arbeit/restore-sammlung")
+                                Path vorbereitetesVerzeichnis,
                                 @ConfigProperty(name = "archiv.stufe") Optional<String> stufe,
                                 @ConfigProperty(name = "archiv.restore.quellstufe") Optional<String> quellstufe) {
         this.sicherung = sicherung;
@@ -76,11 +88,23 @@ public class RestoreProbeKommando {
         this.manifestSchluessel = manifestSchluessel;
         this.wissenszaehlvergleich = wissenszaehlvergleich;
         this.verzeichnis = verzeichnis;
+        this.vorbereitetesVerzeichnis = vorbereitetesVerzeichnis;
         this.stufeP = stufe.filter("P"::equals).isPresent();
         this.quellstufe = quellstufe;
     }
 
+    RestoreProbeKommando(SicherungKommando sicherung, SperrpruefungKommando sperrpruefung,
+                        PrueflaufProbe prueflauf, MandantRegister mandanten, ObjectMapper json,
+                        ManifestSchluessel manifestSchluessel, Wissenszaehlvergleich wissenszaehlvergleich,
+                        Path verzeichnis, Optional<String> stufe, Optional<String> quellstufe) {
+        this(sicherung, sperrpruefung, prueflauf, mandanten, json, manifestSchluessel, wissenszaehlvergleich,
+                verzeichnis, verzeichnis.resolve("vorbereitet"), stufe, quellstufe);
+    }
+
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+        if (argumente.equals(List.of("vorbereiten"))) {
+            return vorbereiten(aus, fehler);
+        }
         if (!argumente.isEmpty()) {
             fehler.println(AUFRUF);
             return 2;
@@ -100,26 +124,29 @@ public class RestoreProbeKommando {
             Path indexPfad = wurzel.resolve(INDEX_DATEI);
             phase = "Restore-Verzeichnis prüfen";
             pruefeDateien(wurzel, indexPfad);
-            RestoreIndex.Inhalt index;
+            Map<MandantCode, RestoreIndex.MandantArtefakte> index;
             phase = "Restore-Index lesen";
             try (var leser = Files.newBufferedReader(indexPfad, StandardCharsets.UTF_8)) {
-                index = RestoreIndex.lesen(leser);
+                index = RestoreIndex.lesenBucket(leser);
             }
             phase = "Artefaktliste prüfen";
             Set<String> erwarteteDateien = dateinamen(index);
-            pruefeDateien(wurzel, indexPfad, erwarteteDateien);
-            phase = "Manifest-Schlüssel prüfen";
-            pruefeManifestSchluessel(pfad(wurzel, index.allgemein().get(SicherungsArt.SCHLUESSEL)));
+            pruefeDateien(wurzel, indexPfad, erwarteteDateien, Set.of(WISSENSZAEHLER_DATEI), false);
+            phase = "Aktive Mandanten prüfen";
+            if (!index.keySet().containsAll(
+                    mandanten.aktive().stream().map(mandant -> mandant.code()).toList())) {
+                fehler.println("Restore-Probe fehlgeschlagen: Sicherungsindex enthält nicht alle aktiven Mandanten.");
+                return 3;
+            }
 
             List<Map.Entry<MandantCode, RestoreIndex.MandantArtefakte>> mandanten =
-                    index.mandanten().entrySet().stream()
+                    index.entrySet().stream()
                             .sorted(Map.Entry.comparingByKey(Comparator.comparing(MandantCode::wert)))
                             .toList();
             phase = "Wissenszähler lesen";
             Map<MandantCode, Wissenszaehler.Anzahl> soll;
             try {
-                soll = wissenszaehlvergleich.soll(pfad(wurzel, index.allgemein().get(SicherungsArt.REALM)),
-                        index.mandanten().keySet());
+                soll = wissenszaehlvergleich.sollAusDatei(wurzel.resolve(WISSENSZAEHLER_DATEI), index.keySet());
             } catch (IOException e) {
                 fehler.println("Restore-Probe fehlgeschlagen: Wissenszähler fehlen, sind ungültig oder nicht lesbar.");
                 return 3;
@@ -206,6 +233,116 @@ public class RestoreProbeKommando {
             }
             return 3;
         }
+    }
+
+    private int vorbereiten(PrintStream aus, PrintStream fehler) {
+        if (!stufeP) {
+            fehler.println("Restore-Vorbereitung ist nur in Stufe P zulässig.");
+            return 3;
+        }
+        if (quellstufe.filter(stufe -> stufe.equals("A") || stufe.equals("B")).isEmpty()) {
+            fehler.println("Restore-Vorbereitung fehlgeschlagen: Phase «Quellstufe prüfen», Exit-Code 3.");
+            return 3;
+        }
+        String phase = "Artefakte prüfen";
+        try {
+            Path quelle = verzeichnis.toAbsolutePath().normalize();
+            Path indexPfad = quelle.resolve(INDEX_DATEI);
+            phase = "Restore-Verzeichnis prüfen";
+            pruefeDateien(quelle, indexPfad);
+            RestoreIndex.Inhalt index;
+            phase = "Restore-Index lesen";
+            try (var leser = Files.newBufferedReader(indexPfad, StandardCharsets.UTF_8)) {
+                index = RestoreIndex.lesen(leser);
+            }
+            phase = "Artefaktliste prüfen";
+            Set<String> alleDateien = dateinamen(index);
+            pruefeDateien(quelle, indexPfad, alleDateien, Set.of(), true);
+            phase = "Manifest-Schlüssel prüfen";
+            pruefeManifestSchluessel(pfad(quelle, index.allgemein().get(SicherungsArt.SCHLUESSEL)));
+            phase = "Wissenszähler lesen";
+            String zaehler = wissenszaehlvergleich.ausTar(
+                    pfad(quelle, index.allgemein().get(SicherungsArt.REALM)), index.mandanten().keySet());
+
+            Path ziel = vorbereitetesVerzeichnis.toAbsolutePath().normalize();
+            if (ziel.equals(quelle) || ziel.startsWith(quelle) || quelle.startsWith(ziel)) {
+                throw new IllegalArgumentException("Restore-Verzeichnisse sind ungültig.");
+            }
+            Files.createDirectories(ziel);
+            if (Files.isSymbolicLink(ziel) || !Files.isDirectory(ziel, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IllegalArgumentException("Restore-Verzeichnis ist ungültig.");
+            }
+            List<Path> vorhandeneAuswahl;
+            try (var eintraege = Files.list(ziel)) {
+                vorhandeneAuswahl = eintraege.toList();
+            }
+            if (vorhandeneAuswahl.stream().anyMatch(eintrag ->
+                    !VORBEREITUNGS_EINTRAEGE.contains(eintrag.getFileName().toString()))) {
+                throw new IllegalArgumentException("Restore-Verzeichnis enthält unerwartete Einträge.");
+            }
+            for (Path eintrag : vorhandeneAuswahl) {
+                loescheBaum(eintrag);
+            }
+
+            Path staging = ziel.resolve(".vorbereitung");
+            Files.createDirectory(staging);
+            Files.setPosixFilePermissions(staging, PosixFilePermissions.fromString("rwx------"));
+            StringBuilder bucketIndex = new StringBuilder();
+            List<Map.Entry<MandantCode, RestoreIndex.MandantArtefakte>> mandanten =
+                    index.mandanten().entrySet().stream()
+                            .sorted(Map.Entry.comparingByKey(Comparator.comparing(MandantCode::wert)))
+                            .toList();
+            for (var eintrag : mandanten) {
+                String inventar = eintrag.getValue().inventar();
+                kopiereArtefakt(quelle, staging, inventar);
+                bucketIndex.append(SicherungsArt.INVENTAR.code()).append('\t').append(eintrag.getKey().wert())
+                        .append("\t-\t").append(inventar).append('\n');
+                for (int position = 0; position < eintrag.getValue().bucket().size(); position++) {
+                    String hash = eintrag.getValue().bucket().get(position);
+                    kopiereArtefakt(quelle, staging, hash);
+                    bucketIndex.append(SicherungsArt.BUCKET.code()).append('\t').append(eintrag.getKey().wert())
+                            .append('\t').append(position).append('\t').append(hash).append('\n');
+                }
+            }
+            schreibeDatei(staging.resolve(INDEX_DATEI), bucketIndex.toString());
+            schreibeDatei(staging.resolve(WISSENSZAEHLER_DATEI), zaehler);
+            Files.move(staging, ziel.resolve(AUSWAHL_VERZEICHNIS), StandardCopyOption.ATOMIC_MOVE);
+            aus.println("{\"vorbereitung\":\"ok\"}");
+            return aus.checkError() ? 3 : 0;
+        } catch (IOException | RuntimeException e) {
+            fehler.printf("Restore-Vorbereitung fehlgeschlagen: Phase «%s», Fehlerklasse «%s».%n",
+                    phase, e.getClass().getSimpleName());
+            return 3;
+        }
+    }
+
+    private static void kopiereArtefakt(Path quelle, Path ziel, String hash) throws IOException {
+        Files.copy(pfad(quelle, hash), ziel.resolve(hash), LinkOption.NOFOLLOW_LINKS);
+        Files.setPosixFilePermissions(ziel.resolve(hash), PosixFilePermissions.fromString("r--------"));
+    }
+
+    private static void schreibeDatei(Path datei, String inhalt) throws IOException {
+        Files.writeString(datei, inhalt, StandardCharsets.UTF_8);
+        Files.setPosixFilePermissions(datei, PosixFilePermissions.fromString("r--------"));
+    }
+
+    private static void loescheBaum(Path pfad) throws IOException {
+        Files.walkFileTree(pfad, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult visitFile(Path datei, BasicFileAttributes attribute) throws IOException {
+                Files.delete(datei);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path verzeichnis, IOException fehler) throws IOException {
+                if (fehler != null) {
+                    throw fehler;
+                }
+                Files.delete(verzeichnis);
+                return FileVisitResult.CONTINUE;
+            }
+        });
     }
 
     private int prueflauf(MandantCode mandant, PrintStream aus, PrintStream fehler) {
@@ -302,7 +439,13 @@ public class RestoreProbeKommando {
 
     private static Set<String> dateinamen(RestoreIndex.Inhalt index) {
         Set<String> dateinamen = new HashSet<>(index.allgemein().values());
-        for (RestoreIndex.MandantArtefakte mandant : index.mandanten().values()) {
+        dateinamen.addAll(dateinamen(index.mandanten()));
+        return dateinamen;
+    }
+
+    private static Set<String> dateinamen(Map<MandantCode, RestoreIndex.MandantArtefakte> mandanten) {
+        Set<String> dateinamen = new HashSet<>();
+        for (RestoreIndex.MandantArtefakte mandant : mandanten.values()) {
             dateinamen.add(mandant.inventar());
             dateinamen.addAll(mandant.bucket());
         }
@@ -316,9 +459,11 @@ public class RestoreProbeKommando {
         }
     }
 
-    private static void pruefeDateien(Path wurzel, Path indexPfad, Set<String> dateinamen) throws IOException {
+    private static void pruefeDateien(Path wurzel, Path indexPfad, Set<String> dateinamen,
+                                      Set<String> zusaetzlicheDateien, boolean markerErlaubt) throws IOException {
         Set<String> erwartet = new HashSet<>(dateinamen);
         erwartet.add(INDEX_DATEI);
+        erwartet.addAll(zusaetzlicheDateien);
         try (var eintraege = Files.list(wurzel)) {
             Set<String> vorhanden = new HashSet<>();
             for (Path eintrag : eintraege.toList()) {
@@ -326,7 +471,7 @@ public class RestoreProbeKommando {
                 if (Files.isSymbolicLink(eintrag) || !Files.isRegularFile(eintrag, LinkOption.NOFOLLOW_LINKS)) {
                     throw new IllegalArgumentException("Restore-Artefakte sind ungültig.");
                 }
-                if (!SAMMELBEGINN_MARKER.equals(name)) {
+                if (!markerErlaubt || !SAMMELBEGINN_MARKER.equals(name)) {
                     vorhanden.add(name);
                 }
             }

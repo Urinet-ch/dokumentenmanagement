@@ -147,6 +147,16 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Status über den Mail-Link oder nach der Anforderung anzeigen und sie herunterladen. Treuhänder
     erhalten dieselben A34-Wege nur mit aktiver Jahresfreigabe; das Steuerjahr und die Sichtbarkeit
     der Quelldokumente werden bei Anforderung, Status und Download erneut geprüft (33.3).
+  - Ergänzt: Die fünf Betriebsgrenzen sind über `archiv.steuer.mappe.*` konfigurierbar und haben
+    die beschlossenen Standardwerte. Überschreitungen brechen den Auftrag kontrolliert mit einer
+    deutschen, handlungsorientierten Meldung ab; Grenzwert und knapp darüber sind geprüft.
+    Inhaltsverzeichnis, stabile Reihenfolge, 24-Stunden-Sperre, Benachrichtigung ohne Inhalte und
+    Mandantenschutz waren bereits umgesetzt. Die bestehende Steuerübersicht zeigt Auftragsfehler;
+    deshalb keine Frontend-, Anleitung- oder Hilfeänderung.
+  - Offen für Fabian (Infra): Umsetzung der festgelegten Sicherungsregel (keine gesonderte
+    Sicherung der Mappe), Lebenszyklus und physische Löschung nach 32.2/32.3 sowie allfällige
+    Workflow-/Betriebsgrenzen. Nicht Teil dieses Backend-/Frontend-/QA-Umfangs; nötige
+    Workflowänderungen gehören in einen separaten Infra-PR.
   - _Anforderungen: 6.1–6.5_
   - _Abhängig von: 33.2, 33.3_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
@@ -190,8 +200,9 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Abhängig von: 35.1, 35.2_
 
 - [ ] 35.4 Bedienfläche für die Jahresfreigabe [Frontend] [QA]
-  - Entscheid Fabian 07.12.2026 (OD-15): erst nach dem Stichtag 01.01.2027, nach Spec 01, Welle 31 und Spec 13,
-    Wellen 42 bis 44.
+  - Entscheid Fabian 07.12.2026 (OD-15): erst nach dem Stichtag, nach Spec 01, Welle 31 und Spec 13,
+    Wellen 42 bis 44. Stichtag neu 18.12.2026 (Entscheid 11.12.2026, bisher 01.01.2027). **Nachtrag 11.12.2026:**
+    Die Aufgabe wird nicht vorgezogen; die Bedienfläche bleibt frühestens ab 01.01.2027 vorgesehen.
   - Karte «Freigaben für den Treuhänder» unter «Verwaltung», nur für `inhaber` (A37): je Treuhänder die freigegebenen
     Steuerjahre, Erteilen und Widerrufen mit Rückfrage, über die bestehenden Endpunkte; keine neue API, kein neues Recht.
   - Treuhänder mit offener Einladung erscheinen ohne Freigabemöglichkeit mit Hinweis, dass die Freigabe nach der ersten

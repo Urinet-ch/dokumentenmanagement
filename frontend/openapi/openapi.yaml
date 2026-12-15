@@ -558,6 +558,7 @@ components:
           type:
           - string
           - "null"
+          maxLength: 500
         datum:
           type:
           - string
@@ -583,6 +584,8 @@ components:
           - "null"
           items:
             type: string
+          description: "Höchstens 100 Tags, je höchstens 100 Zeichen"
+          maxItems: 100
         klassifikationen:
           type:
           - object
@@ -3363,6 +3366,7 @@ components:
       - ROLLE_ZUWEISEN
       - BENUTZER_ANTRAG
       - BENUTZER_ABWEICHUNG
+      - BENUTZER_VORGANG_GEKLAERT
       - CHAT_BEWERTUNG_EXPORT
       - WISSEN_FREIGESCHALTET
       - WISSEN_ABGESCHALTET
@@ -10449,6 +10453,8 @@ paths:
           description: Anmeldung erforderlich
         "403":
           description: Steuerfunktion nicht freigegeben
+        "404":
+          description: Eintrag nicht gefunden oder nicht sichtbar
         "412":
           description: Mindestens ein Stand ist veraltet
         "422":
@@ -11675,8 +11681,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
         - geschaeftsstelle
     get:
       summary: Webseitenfreigabe und Quellenstufe einer Wissensseite abrufen

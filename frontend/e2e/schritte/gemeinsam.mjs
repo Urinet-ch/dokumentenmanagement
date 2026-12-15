@@ -34,6 +34,13 @@ export async function axeBefunde(seite, tags = WCAG_21_A_AA) {
   return befunde;
 }
 
+export async function farbschemaSetzen(seite, farbschema) {
+  await seite.evaluate((wert) => {
+    document.documentElement.dataset.farbschema = wert;
+  }, farbschema === 'light' ? 'hell' : 'dunkel');
+  await seite.waitForTimeout(250);
+}
+
 Before(async function ({ pickle }) {
   // Der Standard (chromium-headless-shell) hat keinen PDF-Viewer und lädt ein <object type=application/pdf> nie; Szenarien
   // mit @pdf-viewer laufen im neuen Headless-Modus des vollen Chromium, der PDFs wie ein Browser einbettet.

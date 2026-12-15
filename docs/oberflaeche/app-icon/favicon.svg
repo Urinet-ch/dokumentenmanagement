@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="UriNet Archiv">
+  <title>UriNet Archiv</title>
+  <rect x="3" y="3" width="506" height="506" rx="112" fill="#05070C" stroke="#1F2430" stroke-width="6"/>
+  <g transform="translate(256 256) scale(1.08) translate(-256 -256)">
+  <polygon fill="#EEB111" points="100.0,354.4 184.8,216.8 212.0,245.6 263.2,79.2 314.4,170.4 412.0,354.4"/>
+  <polygon fill="#F2EFE7" points="263.2,79.2 236.0,180.0 250.4,151.2 272.8,184.8 295.2,151.2 314.4,170.4"/>
+  <rect x="100.0" y="374.4" width="312.0" height="60" rx="14" fill="#F2EFE7"/>
+  </g>
+</svg>

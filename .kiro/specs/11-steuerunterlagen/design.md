@@ -112,6 +112,16 @@ und damit eine leere Steuerfunktion, ohne globalen Ersatzkatalog. Dateien ohne d
 Steuerkonfiguration.
 `mandantenart` lässt sich über einen Konfigurationsimport nicht ändern.
 
+Der Urinet-Seed aktiviert den Firmenkatalog. Changeset 204 aktiviert die Steuerfunktion auch im
+Urinet-Bestand, sofern dessen Steuerkonfiguration seit der Übernahme durch Changeset 176
+unverändert blieb und mindestens eine freigegebene Kategorie aktiv ist. Es schreibt eine neue
+Konfigurationsversion und einen Protokolleintrag. Individuell geänderte oder später ausdrücklich
+deaktivierte Steuerkonfigurationen bleiben unverändert und können in den Einstellungen geprüft
+und aktiviert werden. Andere Mandanten bleiben unberührt. Die Aktivierung schaltet die Seite
+`/steuer` frei, ermöglicht das KI-Feld `steuerVorschlaege` und das lesende Chat-Werkzeug
+`steuer_uebersicht`. Der Rückweg ist das Ausschalten des Schalters in den Einstellungen; dies
+erzeugt eine neue Konfigurationsversion, nicht ein Liquibase-Rollback.
+
 ### Steuermarkierung und Historie
 
 Jede Markierung gehört zu genau einem Dokument im Mandantenschema. Ein Dokument kann beliebig viele
@@ -143,8 +153,10 @@ zulässig. Manuelle Beträge, Teilbeträge und Korrekturen einschliesslich Mehrf
 eine neue Pflichtbegründung.
 
 Das Steuerjahr ist eine Jahreszahl von 1 bis 9999; im Privatmandanten bezeichnet sie ein
-Kalenderjahr, im Firmenmandanten ein Geschäftsjahr. Es muss nicht dem Belegdatum oder dem
-Geschäftsjahr des Dokuments entsprechen.
+Kalenderjahr, im Firmenmandanten ein Geschäftsjahr. Im Eingangskorb wird es aus dem Belegdatum
+vorbelegt; fehlt das Belegdatum, gilt das Jahr des Eingangszeitpunkts in `Europe/Zurich`. Diese
+Vorbelegung ist änderbar und erzwingt keine Gleichheit mit Belegdatum oder Geschäftsjahr des
+Dokuments (Entscheid Fabian 11.12.2026).
 
 Datum, Partner, Originalbetrag und Quelldokument-URL werden über das verknüpfte Dokument und
 `dokument_finanz` gelesen, nicht in jeder Markierung dupliziert. Der angesetzte Steuerbetrag ist
@@ -204,6 +216,10 @@ ist ein Schemafehler und wird nicht abgeschnitten. Dies begrenzt nur die KI-Antw
 Anzahl manuell erfasster Markierungen. Weitere Positionen sind gegebenenfalls manuell zu erfassen.
 Ein vollständiger KI-Vorschlag wird unabhängig vom Beleg- oder Geschäftsjahr des Dokuments
 als unbestätigte Markierung abgelegt; das Steuerjahr muss im gültigen Bereich 1 bis 9999 liegen.
+Bei einer manuellen Korrektur im Eingangskorb wird das Steuerjahr zunächst aus dem Belegdatum
+vorbelegt; fehlt dieses, wird das Jahr des Eingangszeitpunkts in `Europe/Zurich` verwendet.
+Die berechtigte Person kann dieses Jahr vor dem Speichern ändern. Das gespeicherte Steuerjahr
+bleibt ein Vorschlag, bis es ausdrücklich bestätigt wird.
 
 Die KI darf keine Steuermarkierung bestätigen. Die bisherige Bestätigung im Eingangskorb bleibt
 massgeblich; bei archivierten Dokumenten erfolgt die Prüfung ausserhalb des Eingangskorbs.
@@ -307,6 +323,10 @@ gesperrt; Freigabe und Sichtprüfung sind vor Abschluss von 34.3 anzuschliessen.
 vor dem Lesen bzw. Schreiben geprüft, soweit die benötigten Angaben verfügbar sind; eine
 Überschreitung beendet den Auftrag kontrolliert. Die Mappe ist 24 Stunden abrufbar. Die
 Benachrichtigung enthält nur Export-ID und Statuslink.
+Die Grenzen sind über `archiv.steuer.mappe.max-dokumente`, `max-seiten`, `max-eingabedatei`,
+`max-eingaben` und `max-ausgabe` konfigurierbar; die Startwerte stehen in
+`backend/src/main/resources/application.properties`. Dateigrössen verwenden `MiB` als Binäreinheit:
+`100MiB` bzw. `500MiB` entsprechen jeweils der angegebenen Anzahl von 1'048'576 Byte.
 
 Die Steuerübersicht bietet Inhabern mit A32 und A34 Anforderung, Status und Download. Der Mail-Link
 `/steuer?mappe=<id>` öffnet die Ansicht nach der Anmeldung. Ein jahrunabhängiger Statusabruf ermittelt
@@ -463,7 +483,7 @@ behandelt.
 | --- | --- |
 | OD-13 | A – Jahresexport des Treuhänders im Privatmandanten nach dem Steuerjahr der bestätigten Markierung, Zeitraum 01.01.–31.12.; kein erzwungenes Geschäftsjahresende 31.12. Umgesetzt in Spec 02, Req 7.7 (geändert) und Aufgabe 37.1. |
 | OD-14 | Eine Jahresfreigabe ist nur für einen Treuhänder möglich, der sich angemeldet hat und im eigenen Mandanten mit Rolle `treuhaender` auflösbar ist (Stand PR #992). Für eine offene Einladung gibt es keine Freigabe; das Verhalten bleibt, keine Änderung an Spec 01. |
-| OD-15 | Bedienfläche für Erteilen und Widerrufen der Jahresfreigabe (A37) in der App, nach dem Stichtag 01.01.2027; bis dahin nur über die API. Aufgabe 35.4. |
+| OD-15 | Bedienfläche für Erteilen und Widerrufen der Jahresfreigabe (A37) in der App, nach dem Stichtag; bis dahin nur über die API. Aufgabe 35.4. Der Stichtag ist seit Entscheid Fabian vom 11.12.2026 der 18.12.2026 statt 01.01.2027. **Nachtrag 11.12.2026:** Die Jahresfreigabe-Bedienfläche wird nicht vorgezogen; der bisherige Termin ab 01.01.2027 bleibt. |
 
 OD-8 bleibt bis zum Abschluss der Fachprüfung 32.2 offen; weder Fristen noch physische Löschung
 werden vor deren Ergebnis festgelegt.

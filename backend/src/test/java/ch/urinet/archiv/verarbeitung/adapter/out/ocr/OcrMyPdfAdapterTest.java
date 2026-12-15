@@ -128,7 +128,7 @@ class OcrMyPdfAdapterTest {
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild", "img2pdf", "pdfinfo", "pdfinfo",
                 "pdfimages", "ocrmypdf", "pdftotext", "pdfinfo", "pdfinfo", "pdftoppm");
         assertThat(ocrmypdf().argumente()).contains("--rotate-pages", "--deskew", "deu+eng", "pdfa-2")
-                .containsSubsequence("--max-image-mpixels", "25").doesNotContain("--skip-text");
+                .containsSubsequence("--max-image-mpixels", "36").doesNotContain("--skip-text");
     }
 
     @Test
@@ -159,6 +159,17 @@ class OcrMyPdfAdapterTest {
     }
 
     @Test
+    void seiteMit35MegapixelnWirdMitEinemGibAdressraumVerarbeitet() throws Exception {
+        byte[] pdf = OcrTestdateien.bildPdf(List.of(grosseScanSeite()));
+
+        Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)));
+
+        assertThat(p.pdfa).isTrue();
+        assertThat(p.ergebnis.volltext()).contains("Testseite");
+        assertThat(ocrmypdf().argumente()).containsSubsequence("--max-image-mpixels", "36");
+    }
+
+    @Test
     void bildKnappUnterDerPixelgrenzeWirdUnveraendertVerarbeitet() throws Exception {
         adapter = adapterMitGrenzen(10_000, 500);
         Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PNG, synthetischesBild(99, 100))));
@@ -176,7 +187,7 @@ class OcrMyPdfAdapterTest {
                 OcrEingabe.von(quelle(Quelltyp.PNG, synthetischesBild(101, 100))), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
-                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
+                        .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE))
                 .hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild");
         assertThat(laufverzeichnisse()).isEmpty();
@@ -202,7 +213,7 @@ class OcrMyPdfAdapterTest {
                 OcrEingabe.von(quelle(Quelltyp.HEIC, OcrTestdateien.heic())), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
-                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
+                        .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE))
                 .hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("heif-info");
         assertThat(laufverzeichnisse()).isEmpty();
@@ -312,7 +323,7 @@ class OcrMyPdfAdapterTest {
         assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
-                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
+                        .isEqualTo(OcrFehlgeschlagen.Art.SEITEN_GRENZE))
                 .hasMessageContaining("Seitengrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo");
         assertThat(laufverzeichnisse()).isEmpty();
@@ -352,7 +363,7 @@ class OcrMyPdfAdapterTest {
         assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
-                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
+                        .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE))
                 .hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo", "pdfinfo");
         assertThat(laufverzeichnisse()).isEmpty();
@@ -697,6 +708,18 @@ class OcrMyPdfAdapterTest {
 
     private static byte[] synthetischesBild(int breite, int hoehe) {
         return OcrTestdateien.png(neuesBild(breite, hoehe));
+    }
+
+    private static BufferedImage grosseScanSeite() {
+        BufferedImage bild = new BufferedImage(4960, 7016, BufferedImage.TYPE_BYTE_GRAY);
+        Graphics2D grafik = bild.createGraphics();
+        grafik.setColor(Color.WHITE);
+        grafik.fillRect(0, 0, bild.getWidth(), bild.getHeight());
+        grafik.setColor(Color.BLACK);
+        grafik.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 120));
+        grafik.drawString("Synthetische Testseite", 300, 600);
+        grafik.dispose();
+        return bild;
     }
 
     private static BufferedImage neuesBild(int breite, int hoehe) {

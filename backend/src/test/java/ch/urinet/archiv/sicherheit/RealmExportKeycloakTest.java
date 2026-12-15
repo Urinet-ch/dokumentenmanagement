@@ -7,6 +7,7 @@ import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.MandantBucketAttrappe;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.sicherheit.application.TokenWiderruf;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
@@ -31,6 +32,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -45,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -183,23 +186,29 @@ class RealmExportKeycloakTest {
                 provisionierung.anlegen("urinet", null, null);
             }
         }
-        // Benutzer und Probe-Clients entstehen erst nach dem Import, wie es ein Administrator täte
+        // Getrennte PWA-Benutzer vermeiden TOTP-Wiederholungen zwischen den Tests.
+        // Benutzer und Probe-Clients entstehen erst nach dem Import, wie es ein Administrator täte.
         importieren(Map.of("ifResourceExists", "SKIP",
                 "users", List.of(benutzer("ohne-totp", false), benutzer("mit-totp-1", true),
-                        benutzer("mit-totp-2", true), benutzer("step-up", true)),
+                        benutzer("mit-totp-2", true), benutzer("step-up", true),
+                        benutzer("pwa-offline", true), benutzer("pwa-consent", true),
+                        benutzer("pwa-abmeldung", true), benutzer("pwa-widerruf", true)),
                 "clients", List.of(probeClient("probe-fremd", false), probeClient("probe-mit-audience", true))));
         Map<String, Object> standardRolle = adminGet(REALM + "/roles/default-roles-urinet-archiv").as(Map.class);
-        for (String name : List.of("step-up", "mit-totp-1")) {
+        for (String name : List.of("step-up", "mit-totp-1", "pwa-offline", "pwa-consent",
+                "pwa-abmeldung", "pwa-widerruf")) {
             String benutzer = adminGet(REALM + "/users?exact=true&username=" + name).path("[0].id");
             given().auth().oauth2(admin).contentType(ContentType.JSON).body(List.of(standardRolle))
                     .post(ExportKeycloak.basisUrl + REALM + "/users/{id}/role-mappings/realm", benutzer)
                     .then().statusCode(204);
         }
-        String stepUpBenutzer = adminGet(REALM + "/users?exact=true&username=step-up").path("[0].id");
         Map<String, Object> inhaberRolle = adminGet(REALM + "/roles/inhaber").as(Map.class);
-        given().auth().oauth2(admin).contentType(ContentType.JSON).body(List.of(inhaberRolle))
-                .post(ExportKeycloak.basisUrl + REALM + "/users/" + stepUpBenutzer + "/role-mappings/realm")
-                .then().statusCode(204);
+        for (String name : List.of("step-up", "pwa-offline", "pwa-abmeldung", "pwa-widerruf")) {
+            String benutzer = adminGet(REALM + "/users?exact=true&username=" + name).path("[0].id");
+            given().auth().oauth2(admin).contentType(ContentType.JSON).body(List.of(inhaberRolle))
+                    .post(ExportKeycloak.basisUrl + REALM + "/users/" + benutzer + "/role-mappings/realm")
+                    .then().statusCode(204);
+        }
         // Ohne offene Pflichtaktion: geprüft wird die Flow-Bindung, nicht CONFIGURE_TOTP als Standardaktion
         String id = adminGet(REALM + "/users?exact=true&username=ohne-totp").path("[0].id");
         given().auth().oauth2(admin).contentType(ContentType.JSON).body(Map.of("requiredActions", List.of()))
@@ -373,6 +382,129 @@ class RealmExportKeycloakTest {
         String user = adminGet(REALM + "/users?exact=true&username=step-up").path("[0].id");
         given().auth().oauth2(token).get(ExportKeycloak.basisUrl + REALM + "/users/{id}/consents", user)
                 .then().statusCode(200);
+    }
+
+    @Test
+    @Order(3)
+    void inhaberTokensSindAufJeEinenMandantenGebunden() throws Exception {
+        Map<String, Object> urinetBenutzer = new HashMap<>(benutzer("inhaber-token-urinet", true));
+        urinetBenutzer.put("realmRoles", List.of("inhaber", "default-roles-urinet-archiv"));
+        Map<String, Object> privatBenutzer = new HashMap<>(benutzer("inhaber-token-privat", true));
+        privatBenutzer.put("attributes", Map.of("mandant", List.of("fabian-aschwanden")));
+        privatBenutzer.put("realmRoles", List.of("inhaber", "default-roles-urinet-archiv"));
+        importieren(Map.of("ifResourceExists", "FAIL", "users", List.of(urinetBenutzer, privatBenutzer)));
+        String urinetId = adminGet(REALM + "/users?exact=true&username=inhaber-token-urinet").path("[0].id");
+        String privatId = adminGet(REALM + "/users?exact=true&username=inhaber-token-privat").path("[0].id");
+
+        try {
+            JsonNode urinet = new PwaBrowser(pwaRueckruf())
+                    .anmeldenAls("inhaber-token-urinet", PASSWORT).claims();
+            JsonNode privat = new PwaBrowser(pwaRueckruf())
+                    .anmeldenAls("inhaber-token-privat", PASSWORT).claims();
+            assertThat(urinet.path("mandant").asText()).isEqualTo("urinet");
+            assertThat(privat.path("mandant").asText()).isEqualTo("fabian-aschwanden");
+            assertThat(urinet.path("realm_access").path("roles").toString()).contains("inhaber");
+            assertThat(privat.path("realm_access").path("roles").toString()).contains("inhaber");
+        } finally {
+            loeschenFallsVorhanden("/users/" + urinetId);
+            loeschenFallsVorhanden("/users/" + privatId);
+        }
+    }
+
+    @Test
+    @Order(2)
+    void eingeschraenkterScopeErhaeltTokenRollenFuerAlleTestkonten() throws Exception {
+        JsonNode testRealm = json.readTree(Path.of("../deploy/keycloak/realm-test.json").toFile());
+        List<JsonNode> testkonten = new ArrayList<>();
+        testRealm.path("users").forEach(konto -> {
+            if (!konto.has("serviceAccountClientId")) {
+                testkonten.add(konto);
+            }
+        });
+        assertThat(testkonten).isNotEmpty();
+        String pwa = clientId("archiv-pwa");
+        String verwaltung = clientId("archiv-verwaltung");
+        Map<String, Object> pwaClient = adminGet(REALM + "/clients/{id}", pwa).as(Map.class);
+        Map<String, Object> verwaltungsClient = adminGet(REALM + "/clients/{id}", verwaltung).as(Map.class);
+        assertThat(pwaClient.get("fullScopeAllowed")).isEqualTo(false);
+        assertThat(verwaltungsClient.get("fullScopeAllowed")).isEqualTo(false);
+        String secret = adminGet(REALM + "/clients/{id}/client-secret", verwaltung).path("value");
+        List<String> benutzerIds = new ArrayList<>();
+        try {
+            List<Map<String, Object>> importKonten = testkonten.stream()
+                    .map(konto -> json.convertValue(konto, new TypeReference<Map<String, Object>>() { }))
+                    .toList();
+            importieren(Map.of("ifResourceExists", "FAIL", "users", importKonten));
+            for (JsonNode konto : testkonten) {
+                benutzerIds.add(adminGet(REALM + "/users?exact=true&username={name}",
+                        konto.path("username").asText()).path("[0].id"));
+            }
+            pwaClient.put("fullScopeAllowed", true);
+            verwaltungsClient.put("fullScopeAllowed", true);
+            adminPut("/clients/" + pwa, pwaClient);
+            adminPut("/clients/" + verwaltung, verwaltungsClient);
+
+            Map<String, PwaBrowser.Anmeldung> vorher = new HashMap<>();
+            String rueckruf = pwaRueckruf();
+            for (JsonNode konto : testkonten) {
+                String name = konto.path("username").asText();
+                vorher.put(name, new PwaBrowser(rueckruf).anmeldenAls(name, "Test-Passwort-1"));
+            }
+            JsonNode dienstVorher = dienstkontoClaims(secret);
+
+            pwaClient.put("fullScopeAllowed", false);
+            verwaltungsClient.put("fullScopeAllowed", false);
+            adminPut("/clients/" + pwa, pwaClient);
+            adminPut("/clients/" + verwaltung, verwaltungsClient);
+            for (JsonNode konto : testkonten) {
+                String name = konto.path("username").asText();
+                PwaBrowser.Anmeldung anmeldung = vorher.get(name);
+                Response erneuert = given().formParam("grant_type", "refresh_token")
+                        .formParam("client_id", "archiv-pwa").formParam("refresh_token", anmeldung.refreshToken())
+                        .post(realmUrl() + "/protocol/openid-connect/token")
+                        .then().statusCode(200).extract().response();
+                assertThat(rollenClaims(jwtClaims(erneuert.path("access_token"))))
+                        .as("Access-Token: %s", name).isEqualTo(rollenClaims(anmeldung.claims()));
+                assertThat(rollenClaims(jwtClaims(erneuert.path("id_token"))))
+                        .as("ID-Token: %s", name).isEqualTo(rollenClaims(jwtClaims(anmeldung.idToken())));
+                for (JsonNode rolle : konto.path("realmRoles")) {
+                    assertThat(rollenClaims(anmeldung.claims()).getOrDefault("realm", Set.of()))
+                            .as("Rolle %s für %s", rolle.asText(), name).contains(rolle.asText());
+                }
+            }
+            assertThat(rollenClaims(dienstkontoClaims(secret))).as("Dienstkonto")
+                    .isEqualTo(rollenClaims(dienstVorher));
+        } finally {
+            pwaClient.put("fullScopeAllowed", false);
+            verwaltungsClient.put("fullScopeAllowed", false);
+            adminPut("/clients/" + pwa, pwaClient);
+            adminPut("/clients/" + verwaltung, verwaltungsClient);
+            for (String id : benutzerIds) {
+                loeschenFallsVorhanden("/users/" + id);
+            }
+        }
+    }
+
+    private JsonNode dienstkontoClaims(String secret) throws Exception {
+        String token = given().formParam("grant_type", "client_credentials")
+                .formParam("client_id", "archiv-verwaltung").formParam("client_secret", secret)
+                .post(realmUrl() + "/protocol/openid-connect/token")
+                .then().statusCode(200).extract().path("access_token");
+        return jwtClaims(token);
+    }
+
+    private static Map<String, Set<String>> rollenClaims(JsonNode claims) {
+        Map<String, Set<String>> rollen = new HashMap<>();
+        rollen.put("realm", rollenMenge(claims.path("realm_access").path("roles")));
+        claims.path("resource_access").properties().forEach(e ->
+                rollen.put(e.getKey(), rollenMenge(e.getValue().path("roles"))));
+        return rollen;
+    }
+
+    private static Set<String> rollenMenge(JsonNode rollen) {
+        Set<String> menge = new TreeSet<>();
+        rollen.forEach(rolle -> menge.add(rolle.asText()));
+        return menge;
     }
 
     @Test
@@ -937,11 +1069,10 @@ class RealmExportKeycloakTest {
     @Tag("spec-06")
     @Tag("req-4.9")
     void pwaGewaehrtKeineOfflineSitzungAuchBeiAngefordertemScope() throws Exception {
-        aufNeuenTotpWarten();
         adminTokenErneuern();
-        String benutzerId = adminGet(REALM + "/users?exact=true&username=step-up").path("[0].id");
+        String benutzerId = adminGet(REALM + "/users?exact=true&username=pwa-offline").path("[0].id");
         PwaBrowser browser = new PwaBrowser(pwaRueckruf());
-        PwaBrowser.Anmeldung anmeldung = browser.anmelden(false, true);
+        PwaBrowser.Anmeldung anmeldung = browser.anmeldenAls("pwa-offline", PASSWORT);
         assertThat(anmeldung.refreshToken()).isNotBlank();
         assertThat(given().auth().oauth2(anmeldung.accessToken()).get(ZUGANG_PROBE_PFAD).statusCode()).isEqualTo(200);
         HttpResponse<String> anfrage = browser.scopeAnfordern("openid offline_access");
@@ -977,9 +1108,8 @@ class RealmExportKeycloakTest {
     @Tag("spec-06")
     @Tag("req-4.9")
     void zugangZuruecksetzenWiderruftPwaEinwilligungUndToken() throws Exception {
-        aufNeuenTotpWarten();
         adminTokenErneuern();
-        String benutzerId = adminGet(REALM + "/users?exact=true&username=mit-totp-1").path("[0].id");
+        String benutzerId = adminGet(REALM + "/users?exact=true&username=pwa-consent").path("[0].id");
         String pwaClient = clientId("archiv-pwa");
         Map<String, Object> client = new HashMap<>(adminGet(REALM + "/clients/{id}", pwaClient).as(Map.class));
         Object consentRequired = client.get("consentRequired");
@@ -996,7 +1126,7 @@ class RealmExportKeycloakTest {
             client.put("consentRequired", true);
             adminPut("/clients/" + pwaClient, client);
             PwaBrowser benutzerBrowser = new PwaBrowser(pwaRueckruf());
-            PwaBrowser.Anmeldung anmeldung = benutzerBrowser.anmeldenAls("mit-totp-1", PASSWORT);
+            PwaBrowser.Anmeldung anmeldung = benutzerBrowser.anmeldenAls("pwa-consent", PASSWORT);
             assertThat(anmeldung.refreshToken()).isNotBlank();
             assertThat(given().auth().oauth2(anmeldung.accessToken()).get(ZUGANG_PROBE_PFAD).statusCode())
                     .isEqualTo(200);
@@ -1042,9 +1172,8 @@ class RealmExportKeycloakTest {
     @Test
     @Order(8)
     void pwaAbmeldungBeendetDieErneuerung() throws Exception {
-        aufNeuenTotpWarten();
         PwaBrowser browser = new PwaBrowser(pwaRueckruf());
-        PwaBrowser.Anmeldung anmeldung = browser.anmelden(false, true);
+        PwaBrowser.Anmeldung anmeldung = browser.anmeldenAls("pwa-abmeldung", PASSWORT);
         assertThat(anmeldung.refreshToken()).isNotBlank();
         Response erneuert = given().formParam("grant_type", "refresh_token").formParam("client_id", "archiv-pwa")
                 .formParam("refresh_token", anmeldung.refreshToken())
@@ -1066,9 +1195,8 @@ class RealmExportKeycloakTest {
     @Test
     @Order(9)
     void widerrufenesTokenWirdAnDerApiAbgelehnt() throws Exception {
-        aufNeuenTotpWarten();
         PwaBrowser browser = new PwaBrowser(pwaRueckruf());
-        String token = browser.anmelden(false, true).accessToken();
+        String token = browser.anmeldenAls("pwa-widerruf", PASSWORT).accessToken();
         JsonNode claims = jwtClaims(token);
         assertThat(given().auth().oauth2(token).get(ZUGANG_PROBE_PFAD).statusCode()).isEqualTo(200);
 
@@ -1086,7 +1214,7 @@ class RealmExportKeycloakTest {
         try {
             adminPut("", Map.of("accessTokenLifespan", 5));
             PwaBrowser browser = new PwaBrowser(pwaRueckruf());
-            String token = browser.anmelden(false, true).accessToken();
+            String token = browser.anmeldenAls("pwa-widerruf", PASSWORT).accessToken();
             assertThat(given().auth().oauth2(token).get(ZUGANG_PROBE_PFAD).statusCode()).isEqualTo(200);
             Thread.sleep(6000);
             given().auth().oauth2(token).get(ZUGANG_PROBE_PFAD).then().statusCode(401);

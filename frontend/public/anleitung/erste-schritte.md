@@ -18,7 +18,7 @@ Statt Passwort und Code können Sie sich mit einem Passkey anmelden, wenn Sie ei
 
 Ein Zurücksetzen des Passworts auf der Anmeldeseite gibt es nicht. Haben Sie Ihr Passwort vergessen oder das Gerät mit der Authenticator-App verloren, wenden Sie sich an die Person, die Ihren Zugang eingerichtet hat.
 
-> **Hinweis:** Ohne Verbindung ist keine Anmeldung möglich. Die Startseite zeigt dann den Link «Ohne Verbindung erfassen». Damit nehmen Sie Papier mit der Kamera auch ohne Anmeldung auf; hochgeladen wird es nach der Anmeldung.
+> **Hinweis:** Ohne Verbindung ist keine Anmeldung möglich. Die Startseite zeigt dann den Link «Ohne Verbindung erfassen». Damit nehmen Sie Papier mit der Kamera auch ohne Anmeldung auf; nach der Anmeldung entscheiden Sie, ob Sie die Aufnahmen übernehmen und hochladen oder ablehnen.
 
 ## Sich zurechtfinden
 
@@ -38,6 +38,8 @@ Die App folgt dem hellen oder dunklen Farbschema Ihres Geräts. Angemeldet wähl
 ## Hilfe
 
 Wählen Sie oben rechts «Hilfe» (angemeldet neben Ihrem Namen, sonst neben dem Farbschema). Die Hilfe-Leiste zeigt den Abschnitt zur aktuellen Seite, ohne sie zu verlassen. Über «Ganze Anleitung öffnen» lesen Sie alle für Ihre Rolle sichtbaren Bereiche; dort können Sie auch einen Abschnitt direkt öffnen.
+
+In der ganzen Anleitung sind die Abschnitte nach Themen gruppiert. Wählen Sie unter der passenden Zwischenüberschrift den gewünschten Abschnitt.
 
 Auf breiten Bildschirmen öffnet sich die Hilfe-Leiste rechts mit mehr Platz; auf kleinen Bildschirmen nimmt sie die ganze Breite ein. Mit «Abschnitte» klappen Sie das Verzeichnis auf oder zu. Ist beim Öffnen ein Abschnitt zur Seite gewählt, ist das Verzeichnis zuerst zugeklappt; ohne gewählten Abschnitt ist es offen. Wenn Sie einen Abschnitt wählen, klappt es zu.
 

@@ -61,7 +61,7 @@ Für das Design massgeblich:
 | Token-Scopes `generator`, `import`, `webseite-lesen`, `webseite-erfassung` | umgesetzt | kein Scope `upload`; `import` wird erweitert |
 | Benachrichtigung des Inhabers `InhaberBenachrichtigung` | umgesetzt | neue Anlässe Scan-Eingang |
 | `belegnummer_alias`, `dokument_beziehung`, Hauptfassung, Textähnlichkeit, Quellläufe, Stapel, SFTP | fehlt | in dieser Spec |
-| Compose: Dienste `api`, `db`, `kc`; kein `ports:`; Budget 2048 MiB und 1.5 CPU voll belegt | umgesetzt | E10 (Weg nach aussen) und E11 (Budget) vor dem Dienst `sftp` |
+| Compose: Dienste `api`, `db`, `kc`; kein `ports:`; Budget beider Stufen 3040 MiB und 1.7 CPU (Entscheid Fabian 12.12.2026), API 1024 MiB nach #1202 | umgesetzt | E10 (Weg nach aussen) und E11 (Budget) vor dem Dienst `sftp`; Stufe B nach Spec 01, 16.30 |
 | Testmandant | fehlt | Probelauf in einem Mandanten `probe-scan` nach Spec 03, Muster Mandant anlegen |
 
 ## Architecture
@@ -165,9 +165,7 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   zusätzlich am internen Netz, nie an `web`; Traefik erreicht ihn über den TCP-Router `archiv-sftp` mit Pflicht-
   Middleware `archiv-sftp-allow`. Deren Quellbereiche kommen ohne Standard aus `ARCHIV_SFTP_ALLOWED_CIDRS`.
   Ein Host-Port wird nicht veröffentlicht. Der Netzwechsel setzt die Einrichtung in 28.4 voraus.
-- Das Compose-Budget beträgt mit `sftp` 2144 MiB / 1.6 CPU. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits;
-  die aktualisierten Workflow-Werte, die Pflichtvariable und der Image-/Secret-Transfer liegen als Vorschlag in
-  `docs/betrieb/sftp-deploy-workflow.diff` und werden nicht in `.github/workflows/` geändert.
+- Das Compose-Budget beträgt für Stufe A und Stufe B mit `sftp` und Werkzeug-Dienst je 3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026; zuvor 2400 MiB); der API-Dienst erhält 1024 MiB. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits. Die Anpassung des Workflow-Budgetwerts liegt als Vorschlag in `docs/betrieb/speicherbudget-deploy-workflow.diff`; diese Datei ändert keine Workflow-Datei.
 - Die erfolgreiche Dateiübernahme protokolliert die Grösse aus dem Staging vor dem atomaren Hardlink. Dadurch bleibt
   ein Upload erfolgreich, wenn der Worker den Zielnamen unmittelbar nach der Veröffentlichung übernimmt.
 
@@ -236,6 +234,34 @@ Teilumsetzung in #811: `SeitenBildAnalyse` wertet ein bereits gerastertes Graubi
 `QRCodeMultiReader` mit beiden Binarisierern und beiden Polaritäten und prüft den Inhalt mit `TrennblattCode.lesen`.
 Die fachliche Einstufung verwendet die übergebene Schwelle; erkannte QR-Codes bleiben auch unter der Leerschwelle Inhalt,
 sofern sie kein gültiger Trenn- oder Deckblattcode sind. Der gesamte Seitenbereich wird auf QR-Codes geprüft.
+Ein gültiger Trenn- oder Deckblattcode löst die Seitentrennung nur aus, wenn der Tintenanteil im ausgewerteten
+Seitenbereich (ohne den bestehenden 5-%-Rand) höchstens 10 % beträgt. Oberhalb der Grenze bleibt der erkannte Code
+an der Inhaltsseite erhalten und das Stapelprotokoll erhält `SEITENINHALT_MIT_CODE`. Die Meldung bleibt auch in den
+Profilen `EINZELN` und `GLAS` bestehen: Der Code wird dort ebenfalls als auffälliger Seiteninhalt ausgewiesen, auch
+wenn diese Profile keine Trennung an Trennblättern vornehmen. Die vorhandene Spalte `qr_inhalt` speichert den Code
+auch bei `INHALT`, eine Schemakorrektur ist nicht nötig. Invertiert gescannte Trenn- und Deckblätter gelten wegen
+ihres hohen Dunkelanteils als `INHALT`, auch wenn ihr Code erkannt wird; sie trennen den Stapel nicht.
+
+Die feste Grenze wurde mit `SeitenBildAnalyseTest` gemessen: Generator-PDFs mit 60 breiten Zeichen `WM`, einer Art
+aus 40 `W` sowie Deckblättern mit 60 `WM`- bzw. 60 `ẞ`-Zeichen; Rasterung direkt bei 150, 200 und 300 dpi.
+Die Störungen werden einzeln und kombiniert auf das Raster angewandt: 0,005 % zufällige dunkle Pixel, 50 dunkle
+Staubpunkte, ein etwa 0,8 mm breiter grauer Falzstreifen, 1° Drehung und ein schwarzer Streifen über 3 % des linken
+Rands. Die Tabelle zeigt je Variante das Maximum über die drei Blätter (Prozent, auf drei Dezimalen gerundet):
+
+| dpi | Unverändert | Rauschen | Staub | Falz | Schief | Rand | Kombiniert |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 150 | 6,575 | 6,580 | 6,577 | 6,928 | 6,783 | 6,575 | 7,137 |
+| 200 | 6,492 | 6,496 | 6,493 | 6,889 | 6,664 | 6,492 | 7,058 |
+| 300 | 6,402 | 6,407 | 6,404 | 6,799 | 6,529 | 6,402 | 6,927 |
+
+Das Maximum 7,137 % liegt 28,6 % unter der Grenze; der Rundlauftest verlangt mindestens 25 % Reserve und prüft
+auch Code und Seitentyp. Eine synthetische textreiche Inhaltsseite mit aufgedrucktem Code misst 19,166 % bei 150 dpi
+und bleibt Inhalt. Die Messreihe belegt nur diese erzeugten Beispiele, keine Erkennungsgarantie für beliebige Scans;
+insbesondere kann stärkeres Rauschen bereits das Lesen des Codes verhindern. Im Betrieb wird jede Seite bei 150 dpi
+gerastert. Für den PDF-Rundlauf werden die 200- und 300-dpi-Raster zusätzlich als Scan-PDF gespeichert, wieder
+geladen und bei 150 dpi ausgewertet: Die Maxima betragen 6,153 % bzw. 6,196 % unverändert und 5,919 % bzw.
+6,045 % mit kombinierten Störungen. Die Grenze bleibt fest: Eine Mandanteneinstellung würde zusätzlich Katalog,
+Validierung, Verwaltung und Auftragsübergabe samt Tests betreffen und ist für die belegte Reserve nicht erforderlich.
 `SeitenAnalyseSpeicher` ersetzt die Ergebnisse eines Stapels transaktional im aktuellen Mandanten und verweigert
 Änderungen an bereits getrennten Stapeln oder solchen mit Dokumentverweisen. `PanacheSeitenAnalyseSpeicher` setzt den
 Status dabei auf `ANALYSIERT`; der SFTP-Auftragsadapter speichert danach die Zähler und reiht `STAPEL_TRENNEN` in
@@ -244,8 +270,9 @@ Status den Folgeauftrag nicht verhindert.
 Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.1 bis 3 versioniert (Standard 0.5);
 `StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
 sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
-rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
-von 30 Sekunden je Seite. Zusätzlich begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
+rastert jede Seite bei 150 dpi in einer eigenen JVM, mit einer Frist von 30 Sekunden je Seite. Seitenanalyse und
+Vorschau teilen sich einen Prozessplatz; insgesamt läuft höchstens ein solcher Prozess gleichzeitig. Zusätzlich
+begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
 die gesamte Analyse eines Stapels einschliesslich Wartezeit auf den Analyseplatz. Bei Ablauf wird ein laufender
 Worker beendet, die Analyse mit der Meldung «Gesamtzeitgrenze der Stapelanalyse überschritten» abgebrochen und keine
 Teilergebnisliste zurückgegeben; das Original bleibt unverändert. Der Adapter gibt die Meldung als wertefreie
@@ -259,9 +286,13 @@ werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begre
 Adressraum auf 2 GiB und den Datenspeicher auf 576 MiB;
 auf macOS begrenzen nur die JVM-Einstellungen den Heap. PDFBox verwendet dateibasierten Scratch-Speicher im
 temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontrolliertem Abbruch wird es entfernt.
-Die Schutzgrenzen sind 200 MiB je PDF, 300 Seiten, 16 Millionen Pixel je gerasterter Seite und 512 MiB Scratch-Speicher.
-Überschreitungen brechen die Analyse ab, statt Seiten stillschweigend auszulassen. Der spätere Auftrag muss die
-Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `scan.max-groesse` abstimmen.
+Die gemeinsamen Grenzen kommen aus `archiv.scan.max-groesse` (200 MiB), `archiv.stapel.seitenanalyse.max-seiten`
+(300 Seiten), `archiv.stapel.seitenanalyse.seitenzeitgrenze` (30 Sekunden) und
+`archiv.stapel.seitenanalyse.gesamtzeitgrenze` (10 Minuten). Scan-Prüfung, Seitenanalyse und Vorschau verwenden
+dieselben Dateigrössen-, Seiten- und Zeitgrenzen; die Seiten- und Zeitwerte sind Betreiberkonfiguration, keine
+Mandanteneinstellungen. Die übrigen Schutzgrenzen sind 16 Millionen Pixel je gerasterter Seite und 512 MiB Scratch-
+Speicher. Überschreitungen brechen die Analyse ab, statt Seiten stillschweigend auszulassen. Der spätere Auftrag muss
+die Stapeldatei im Volume `archiv_arbeit` bereitstellen.
 Die Auftragsverdrahtung erfolgt mit 28.5.
 `features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
 Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
@@ -412,7 +443,10 @@ Umsetzung (Aufgabe 28.10):
 - `PanacheStapelWebSpeicher` liest ausschliesslich im aktuellen Mandantenschema. `StapelWeb` filtert Dokumentverweise
   mit der bestehenden `Sichtbarkeit` und entfernt unzulässige Dokument-IDs auch aus den Seitenzeilen.
 - Die Vorschau kopiert das Stapel-Original temporär ins Arbeitsverzeichnis und rendert die ausgewählte Seite mit
-  PDFBox. Temporäre Dateien werden nach Erfolg oder Fehler entfernt; das PNG ist auf 16 Millionen Pixel begrenzt.
+  PDFBox in einem eigenen Prozess mit 192 MiB Heap, derselben konfigurierten PDF-Grösse, Seitenzahl und Seitenfrist wie
+  die Analyse. Vorschau und Seitenanalyse teilen sich einen Prozessplatz; insgesamt läuft höchstens ein solcher
+  Prozess gleichzeitig. Die Vorschau begrenzt die Ausgabe auf 16 Millionen Pixel und 24 MiB PNG. Der Prozess wird
+  nach Fristablauf beendet; temporäre Dateien werden nach Erfolg, Fehler oder Abbruch entfernt.
 - A26-Aktionen sperren den Stapel und den Auftragstyp innerhalb der Transaktion und reihen genau einen
   `STAPEL_TRENNEN`-Auftrag mit der passenden Aktion ein. Die Seite zeigt `knapp_leer` im Protokoll und markiert die
   Aktion nur mit A26; die Eingangskorb-Abfrage nach angehaltenen Stapeln erfolgt nur mit A25.
@@ -439,7 +473,9 @@ Umsetzung (Aufgabe 27.5, 28.11.2026):
   doppelten Schlüssel, nichts nach dem JSON-Wert) und ist vor der Ressource auf 64 KiB begrenzt
   (`ProblemFehlerRoute`, 413 `DATEI_ZU_GROSS`); 100 Deckblätter mit je 60 als JSON-Escape geschriebenen Zeichen
   brauchen rund 39 KiB.
-- `TrennblattCode.lesen` ist streng: Der Inhalt muss genau dem entsprechen, was `inhalt()` erzeugt; ungültiges UTF-8
+- `TrennblattCode.lesen` ist streng und auf 768 Zeichen begrenzt: Der Inhalt muss genau dem entsprechen, was
+  `inhalt()` erzeugt; nur die feste Kennung mit Version und das zugehörige kanonische Feldschema werden erkannt.
+  Andere QR-Codes, unbekannte Felder und ungültige Codes bleiben normale Seiteninhalte; ungültiges UTF-8
   (z. B. `%FF`), unkodierte Trennzeichen (`=`, `+`, Leerzeichen), Hex in Kleinbuchstaben oder nicht NFC sind kein
   Trennblatt-Code.
 - Schrift: Liberation Sans aus dem PDFBox-Artefakt (`org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf`, SIL
@@ -953,12 +989,12 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 
 ## Open Points
 - E6 (entschieden von Fabian am 30.11.2026 nach dem Spike 27.4): SFTP. Nötig ist nur das ältere Verfahren `ssh-rsa`; Bericht `docs/spikes/09-scanner-sftp.md`. Der Rückfall über den E-Mail-Eingang (28.11) entfällt.
-- E7: **entschieden von Fabian am 28.11.2026** mit Variante B: Stichtag 01.01.2027, Bestand 2026 bis 31.01.2027 importiert (bisher «Richtwert 01.01.2027 … Richtwert 31.01.2027, abhängig vom Entscheid #731»).
+- E7: **entschieden von Fabian am 28.11.2026** mit Variante B: Stichtag 01.01.2027, Bestand 2026 bis 31.01.2027 importiert. **Geändert 11.12.2026:** Stichtag und Go neu 18.12.2026; Bestandstermin unverändert. **Nachtrag 11.12.2026:** Ab dem 18.12. nehmen alle normalen Eingänge Belege jedes Datums an, auch ältere Belege und Nachzügler nach dem Bestandsimport; es gibt keine Datumssperre. Rechnungs- bzw. Belegdatum bestimmt das Geschäftsjahr; das Steuerjahr wird daraus vorbelegt und bleibt für begründete Korrekturen änderbar (Req 16.8). Die Abgrenzung gegenüber dem Bestand und die Behandlung am Jahreswechsel sind damit entschieden; OD-15 wird nicht vorgezogen.
 - E8 (entschieden von Fabian am 28.11.2026): ja, private Zahlungsquittungen kommen als Anhang zum Beleg (Aktion `ANHANG`, Requirement 11.6).
 - E9 (entschieden von Fabian am 28.11.2026): ja, Projektdokumente nur als freigegebene PDF (Quelle `<quelle-projekt>`).
 - E10 (entschieden von Fabian am 01.12.2026): Variante (c), Tailnet über Heimserver-Relais. Die VPS veröffentlicht `SFTP_PORT` nur auf `127.0.0.1`; `tailscale serve --tcp` macht den Eingang im Tailnet erreichbar. Der Heimserver leitet über einen gehärteten systemd-Dienst an den als Variable konfigurierten Tailnet-DNS-Namen der VPS weiter. Nach dem Cutover entfällt die ufw- und nach erfolgreicher Prüfung die Cloud-Firewall-Regel für `SFTP_PORT`; die Compose-Policy erlaubt im Tailnet-Modus ausschliesslich `172.31.254.1/32` (Docker-Gateway, Nachweis oben). Die App-Compose bleibt ohne `ports:`; der Compose-Vertrag #848 und Workflow #864 liegen auf `main`. Der öffentliche Eingang bleibt bis zum Cutover bestehen; Reihenfolge und operativer Rollback stehen in Aufgabe 28.4. Die Quelladress-Sperre im SFTP-Dienst unterscheidet hinter Traefik keine Clients mehr; Schlüssel-Anmeldung und die globale Sitzungsgrenze bleiben Pflicht.
-- E11 (entschieden von Fabian am 28.11.2026): Budget Stufe A +96 MiB und +0.1 CPU für den Dienst `sftp` (`mem_limit` 96m, Heap 48m, `cpus` 0.1), neu höchstens 2144 MiB und 1.6 CPU; Compose, `DeployHaertungTest` und `.github/scripts/pruefe-speicherbudget.py` ziehen das mit Aufgabe 28.3 nach, bis dahin gilt 2048 MiB und 1.5 CPU.
+- E11 (entschieden von Fabian am 28.11.2026): Budget Stufe A +96 MiB und +0.1 CPU für den Dienst `sftp` (`mem_limit` 96m, Heap 48m, `cpus` 0.1), umgesetzt mit Aufgabe 28.3. Seit dem Entscheid Fabian vom 12.12.2026 gilt für beide Stufen ein Gesamtbudget von je 3040 MiB / 1.7 CPU inklusive Werkzeug-Dienst; der API-Dienst erhält 1024 MiB. Die Compose-Prüfung umfasst alle aktiven Dienste.
 - E12 (entschieden von Fabian am 28.11.2026): ja, Dateinamen-Regeln dürfen Vorschlagsfelder mit Sicherheit 1.0 vorsetzen; der Mensch bestätigt wie bisher im Eingangskorb, ein Widerspruch zur OCR ergibt einen Hinweis (9.3); der Dateiname bleibt aus dem Prompt (Ergänzung zu Spec 01, 3.11 und 3.12).
 - E13 (entschieden von Fabian am 28.11.2026): Seiten verworfener Dokumente bleiben im gesperrten Stapel-Original (ADR-018); die Alternative (Original nach der Entscheidung durch die Auszüge ersetzen) entfällt.
-- Entscheid #731: Start mit Echtbelegen (Varianten A, B, C); bestimmt, wann und wo Welle 30 laufen darf. **Entschieden von Fabian am 28.11.2026: Variante B** – Welle 30 läuft auf der bestehenden VPS (Stufe B), nach den Gates aus Spec 01, Welle 31 (ADR-020). E11 (entschieden von Fabian am 28.11.2026: +96 MiB / +0.1 CPU für `sftp`, Budget 2144 MiB / 1.6 CPU; Eintrag oben mit PR #749) gilt auch für Stufe B (Spec 01, 16.30).
+- Entscheid #731: Start mit Echtbelegen (Varianten A, B, C); bestimmt, wann und wo Welle 30 laufen darf. **Entschieden von Fabian am 28.11.2026: Variante B** – Welle 30 läuft auf der bestehenden VPS (Stufe B), nach den Gates aus Spec 01, Welle 31 (ADR-020; Leistungsmessung 31.6 ist seit Entscheid Fabian vom 11.12.2026 kein Gate mehr). Für beide Stufen gilt gemäss dem Entscheid vom 12.12.2026 ein Budget von 3040 MiB / 1.7 CPU inklusive Werkzeug-Dienst; der API-Dienst erhält 1024 MiB. Für Stufe B gilt zusätzlich Spec 01, 16.30.
 - K6 feste Adresse oder DNS-Name; K7 Verfahren des Geräts (Spike 27.3); K8 `<papierbestand>`; K9 Gmail-Zugang; K11 `<startwerte-vollstaendigkeit>` und Begründungen `<erwartete-luecken>`. K10 ist mit der Bestandsaufnahme erledigt.

@@ -31,6 +31,9 @@ Die tatsächliche Rollback-Dauer ist **nicht geprüft**. Das Skript begrenzt
 Sperrwartezeit und weitere Schritte kommen hinzu, und ein Timeout bedeutet
 keinen erfolgreichen Rollback.
 
+Die schrittweise Einordnung der Rückwege und Datenverlust-Risiken für den
+Wechsel am 17./18.12. steht in [Rückweg beim Wechsel](./rueckweg-wechsel.md).
+
 ## Deploy an der Migration gescheitert
 
 Im Deploy-Workflow auf die Fehlermeldung zum Dienst `migration` achten. Die API
@@ -71,6 +74,11 @@ tatsächlichen Datenbankstand und die Rückwärtskompatibilität der alten
 Anwendung beurteilen. Bei nicht rückwärtskompatiblen oder irreversiblen
 Schema- oder Datenänderungen den alten Deploy-Lauf nicht blind erneut
 ausführen; eine Wiederherstellung der Datenbank ist ein separates Verfahren.
+
+Mit Changeset `200-dokument-schutz-statuswechsel` werden auch Bestandszeilen
+mit gesetztem `archiviert` und einem Status ungleich `ARCHIVIERT` vor Löschen
+und Leeren geschützt. Vor dem Deploy den Bestand je Mandant auf solche Zeilen
+prüfen und erforderlichen Bereinigungsbedarf vorgängig klären.
 
 ### Schema neuer als Image
 Nach einem Rückfall läuft das ältere Image auf dem neueren Schema; Liquibase

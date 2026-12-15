@@ -7,6 +7,8 @@ import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.transaction.Transactional;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -16,15 +18,23 @@ import java.util.UUID;
 
 @ApplicationScoped
 public class JdbcDienstkontoAlarm implements DienstkontoAlarm {
+    private static final Logger LOG = Logger.getLogger(JdbcDienstkontoAlarm.class);
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
     private final MandantRegister register;
+    private final boolean nurLesen;
+    private final String rolle;
 
     public JdbcDienstkontoAlarm(Instance<AgroalDataSource> datenquelle, MandantAufloesung aufloesung,
-                               MandantRegister register) {
+                               MandantRegister register,
+                               @ConfigProperty(name = "archiv.kommando.nur-lesen", defaultValue = "false")
+                               boolean nurLesen,
+                               @ConfigProperty(name = "archiv.rolle") String rolle) {
         this.datenquelle = datenquelle;
         this.aufloesung = aufloesung;
         this.register = register;
+        this.nurLesen = nurLesen;
+        this.rolle = rolle;
     }
 
     @Override
@@ -35,6 +45,10 @@ public class JdbcDienstkontoAlarm implements DienstkontoAlarm {
             case 403 -> "DIENSTKONTO_VERBOTEN";
             default -> throw new IllegalArgumentException("Kein Alarm für diesen Dienstkonto-Status");
         };
+        if (nurLesen && "kommando".equals(rolle)) {
+            LOG.warnf("Dienstkonto-Alarm im Nur-Lesen-Kommando nicht vorgemerkt (Kategorie: %s)", ereignis);
+            return;
+        }
         String schema = aufloesung.schema();
         List<String> schemata = schema.equals(MandantAufloesung.OHNE_MANDANT)
                 ? register.aktive().stream().map(m -> m.code().schema()).toList()

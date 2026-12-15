@@ -10,6 +10,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SeitenAnalyseTest {
+    private static final BigDecimal SCHWELLE = new BigDecimal("0.005");
+
     @ParameterizedTest
     @CsvSource({
             "0, LEER, false",
@@ -44,6 +46,20 @@ class SeitenAnalyseTest {
                 SeitenAnalyse.MAX_SCHWELLE).typ()).isEqualTo(AnalysierteSeite.Typ.TRENN);
         assertThat(SeitenAnalyse.einstufen(2, TrennblattCode.ordner("Ordner"), BigDecimal.ZERO,
                 SeitenAnalyse.MAX_SCHWELLE).typ()).isEqualTo(AnalysierteSeite.Typ.ORDNER);
+    }
+
+    @Test
+    void codeWirdAnDerTintenanteilGrenzeAlsTrennblattEingestuft() {
+        TrennblattCode code = TrennblattCode.trenn("QUITTUNG");
+        BigDecimal grenze = SeitenAnalyse.MAX_TRENNBLATT_TINTENANTEIL;
+
+        AnalysierteSeite anGrenze = SeitenAnalyse.einstufen(1, code, true, grenze, SCHWELLE);
+        AnalysierteSeite darueber = SeitenAnalyse.einstufen(2, code, true, grenze.add(new BigDecimal("0.000001")),
+                SCHWELLE);
+
+        assertThat(anGrenze.typ()).isEqualTo(AnalysierteSeite.Typ.TRENN);
+        assertThat(darueber.typ()).isEqualTo(AnalysierteSeite.Typ.INHALT);
+        assertThat(darueber.code()).isEqualTo(code);
     }
 
     @Test

@@ -23,6 +23,7 @@ import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import io.restassured.http.ContentType;
+import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.apache.pdfbox.Loader;
@@ -172,6 +173,16 @@ public class VollstaendigkeitSchritte {
     @Dann("antwortet der Vollständigkeitsbericht mit HTTP {int}")
     public void berichtStatusPruefen(int status) {
         assertThat(berichtStatus).isEqualTo(status);
+    }
+
+    @Dann("der Vollständigkeitsbericht von «{word}» für {int} berücksichtigt den Märzbeleg")
+    public void privatberichtMitMaerzbeleg(String benutzer, int jahr) {
+        Response antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .queryParam("geschaeftsjahr", jahr).get("/api/v1/vollstaendigkeit");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        List<String> luecken = antwort.jsonPath().getList(
+                "kategorien.find { it.art == 'STEUERTEST' }.luecken.wert", String.class);
+        assertThat(luecken).contains("2026-01", "2026-02").doesNotContain("2026-03");
     }
 
     @Wenn("eine offene Quelle, ein Dokument im Eingangskorb und ein angehaltener Stapel hinzukommen")
@@ -343,6 +354,20 @@ public class VollstaendigkeitSchritte {
                 einfuegen(verbindung, mandant, z.get("art"), z.get("vertraulichkeit"), LocalDate.parse(z.get("datum")),
                         z.get("belegnummer"), z.get("partner") == null ? null : kontakte.get(mandant + ":" + z.get("partner")),
                         zusatz, z.get("status"), "ja".equals(z.get("bestaetigt")));
+            }
+        }
+    }
+
+    @Angenommen("die Belege der Vollständigkeitsprüfung gingen am {string} ein")
+    public void eingangSetzen(String zeitpunkt) throws SQLException {
+        OffsetDateTime eingang = OffsetDateTime.parse(zeitpunkt);
+        for (Ort dokument : dokumente) {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement befehl = verbindung.prepareStatement("update "
+                         + new MandantCode(dokument.mandant()).schema() + ".dokument set eingang = ? where id = ?")) {
+                befehl.setObject(1, eingang);
+                befehl.setObject(2, dokument.id());
+                befehl.executeUpdate();
             }
         }
     }

@@ -20,7 +20,12 @@ import { AnleitungLader } from './anleitung-lader';
 import { AnleitungText } from './anleitung-text';
 import { EinfuehrungVermerk } from './einfuehrung-vermerk';
 import { MandantFunktionen } from '../gemeinsam/mandant-funktionen';
-import { HILFE_EINTRAEGE, sichtbareAbschnitte, sichtbareAnker } from './hilfe-sichtbar';
+import {
+  HILFE_EINTRAEGE,
+  gruppierteHilfeEintraege,
+  sichtbareAbschnitte,
+  sichtbareAnker,
+} from './hilfe-sichtbar';
 
 /**
  * Seite `/hilfe`: die ganze Anleitung der Rolle mit Inhaltsverzeichnis und Sprungmarken (Spec 07, Req 5, 6.2, 6.3,
@@ -49,9 +54,18 @@ export class HilfeSeite {
   /** Nur mit Mandant und Rolle; sonst zeigt die Anleitung die Abschnitte für Abgemeldete (Req 6.3). */
   protected readonly rolle = computed<Rolle | null>(() => {
     const benutzer = this.anmeldung.benutzer();
-    return this.anmeldung.angemeldet() && benutzer?.mandant && benutzer.rolle ? benutzer.rolle : null;
+    return this.anmeldung.angemeldet() && benutzer?.mandant && benutzer.rolle
+      ? benutzer.rolle
+      : null;
   });
-  protected readonly abschnitte = computed(() => sichtbareAbschnitte(this.katalog, this.rolle(), this.funktionen.wissenVerfuegbar()));
+  protected readonly abschnitte = computed(() =>
+    sichtbareAbschnitte(this.katalog, this.rolle(), this.funktionen.wissenVerfuegbar()),
+  );
+  protected readonly navigationsgruppen = computed(() =>
+    gruppierteHilfeEintraege(
+      this.abschnitte().flatMap(({ eintrag, unter }) => [eintrag, ...unter]),
+    ),
+  );
   private readonly anker = computed(() => sichtbareAnker(this.abschnitte()));
   private readonly geladen = computed(() =>
     this.abschnitte()
@@ -86,7 +100,9 @@ export class HilfeSeite {
   /** Req 5.2: zum Abschnitt scrollen und den Fokus auf seine Überschrift; unbekannt oder verborgen: Seite von oben. */
   private springen(anker: string | null): void {
     const ueberschrift =
-      anker && this.anker().has(anker) ? this.host.nativeElement.querySelector<HTMLElement>(`[id="${anker}"]`) : null;
+      anker && this.anker().has(anker)
+        ? this.host.nativeElement.querySelector<HTMLElement>(`[id="${anker}"]`)
+        : null;
     if (ueberschrift) {
       ueberschrift.scrollIntoView({ block: 'start' });
       ueberschrift.focus({ preventScroll: true });

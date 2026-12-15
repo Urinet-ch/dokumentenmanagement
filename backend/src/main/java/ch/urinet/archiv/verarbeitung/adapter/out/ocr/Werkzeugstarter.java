@@ -26,6 +26,7 @@ class Werkzeugstarter {
 
     private static final Logger LOG = Logger.getLogger(Werkzeugstarter.class);
     private static final Duration BEENDEN_FRIST = Duration.ofSeconds(10);
+    private static final long MAX_DIENST_SEKUNDEN = Duration.ofMinutes(25).toSeconds();
     private static final int MAX_AUSGABE = 1024 * 1024;
     private static final String PRUEFE_BILD = """
             import sys
@@ -73,7 +74,7 @@ class Werkzeugstarter {
             return "PLATZ";
         }
         if (text.contains("cannot allocate memory") || text.contains("out of memory")
-                || text.contains("memoryerror")) {
+                || text.contains("memoryerror") || text.contains("pixd not made")) {
             return "SPEICHER";
         }
         if (text.contains("no such file or directory") || text.contains("command not found")) {
@@ -166,7 +167,7 @@ class Werkzeugstarter {
                 argumente.add(argument);
             }
         }
-        long sekunden = Math.max(1, Math.min(480, rest.toSeconds()));
+        long sekunden = Math.max(1, Math.min(MAX_DIENST_SEKUNDEN, rest.toSeconds()));
         Anfrage anfrage = new Anfrage(laufverzeichnis.getFileName().toString(), befehl.programm(), argumente,
                 Math.toIntExact(sekunden));
         String inhalt = JsonMapper.INSTANCE.writeValueAsString(anfrage);

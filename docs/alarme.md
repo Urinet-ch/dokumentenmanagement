@@ -7,8 +7,8 @@ Einrichtung des Mailversands stehen im [README](../README.md#benachrichtigungen-
 
 ## Betriebsnachweis für Fabian (Aufgabe 5.6)
 
-Diese Checkliste ist eine Vorbereitung, kein durchgeführter Nachweis. Es wird nichts auf der VPS geändert;
-der Wechsel auf Stufe B ist nicht beauftragt. Ergebnisse ohne Geheimnisse, Adressen oder Dokumentdaten festhalten.
+Diese Checkliste ist eine Vorbereitung, kein durchgeführter Nachweis und keine Freigabe für Änderungen oder
+einen Plattformwechsel. Ergebnisse ohne Geheimnisse, Adressen oder Dokumentdaten festhalten.
 
 - [ ] Mailweg und Empfänger anhand des README prüfen; mit einem freigegebenen synthetischen Test einen Alarm
   auslösen und Zustellung sowie Inhalt (nur IDs und zulässige Betriebswerte) nachweisen.
@@ -26,8 +26,12 @@ der Wechsel auf Stufe B ist nicht beauftragt. Ergebnisse ohne Geheimnisse, Adres
 
 ## Vorbereitung der Monitoring-Anbindung (Aufgabe 5.9)
 
-Nur Checkliste, keine ausgeführte Anbindung; Stufe B bleibt zurückgestellt. Keine Betriebsadressen, Geheimnisse oder
-Dokumentdaten in Nachweisen ablegen. Die Tabelle «Kennzahlen unter `/q/metrics`» enthält die vorhandenen Namen und Tags.
+Nur Checkliste, keine ausgeführte Anbindung. Die geplante Umstellung auf Stufe B ist separat im
+[Go/No-go](betrieb/go-no-go-18-12.md) beschrieben; diese Vorbereitung ist kein Betriebsnachweis. Keine
+Betriebsadressen, Geheimnisse oder Dokumentdaten in Nachweisen ablegen. Die Tabelle «Kennzahlen unter `/q/metrics`»
+enthält die vorhandenen Namen und Tags.
+Die ergänzende [Anleitung für Aufgabe 31.5](betrieb/ueberwachung-stufe-b.md) umfasst alle fünf Dienste, Alarmwege und
+lesende Vorprüfungen; auch sie ist kein Betriebsnachweis.
 
 - [ ] Internen Zugang zu Detail-Health und `/q/metrics` im Monitoring einrichten; prüfen, dass beide nicht öffentlich
   erreichbar sind. Den öffentlichen Liveness-Pfad getrennt überwachen.
@@ -77,7 +81,7 @@ Dokumentdaten in Nachweisen ablegen. Die Tabelle «Kennzahlen unter `/q/metrics`
 | `Sicherung <code> FEHLT` oder `ZU_ALT` | Für eine Sicherungsart ist kein Export protokolliert (`FEHLT`) oder der jüngste ist älter als die Frist (`ZU_ALT`). Arten ohne Mandant: `db`, `keycloak`, `realm`, `schluessel`; je aktivem Mandant: `bucket-<mandant>`, `inventar-<mandant>` | `archiv.ueberwachung.sicherung-frist` (Standard `PT36H`), `archiv.ueberwachung.sicherung-aktiv` (Standard `false`: ohne Einschalten keine Prüfung, nur einmal eine Warnung im Log; Ausschalten erledigt offene Sicherungsalarme nicht, sie bleiben stehen); die Prüfung braucht einen aktiven Betriebs-Mandanten, sonst steht bei jedem Lauf eine Warnung im Log; Empfänger gehört dem Mandanten aus `archiv.ueberwachung.betrieb-mandant` (Standard `urinet`) | Mandant, Sicherungscode, Befund | Sicherungs-Export und Sicherungs-Workflow prüfen (Lauf, Fehlermeldung) |
 | `Speicher der <API/Worker/API und Worker> knapp` bzw. `kritisch (<Bereich> <n> %)` | Auslastung eines Bereichs (`Metaspace`, `Compressed Class Space`, `Heap` nach der letzten Garbage Collection) erreicht die Schwelle. Ohne Maximum (z. B. kein `-XX:MaxMetaspaceSize`) gibt es keine Schwelle, nur eine Log-Zeile | `archiv.ueberwachung.speicher.warn-prozent` (Standard 85) und `archiv.ueberwachung.speicher.kritisch-prozent` (Standard 95); es gilt `0 < warn < kritisch <= 100`, sonst bricht der Start ab | Rolle, Bereich, Prozent, benutzte und maximale MiB; Empfänger ist der Betriebs-Mandant (`archiv.ueberwachung.betrieb-mandant`) | Limit des betroffenen Bereichs in den JVM-Optionen prüfen und bei Bedarf erhöhen; läuft ein Bereich voll, beendet sich die JVM und startet neu. Messung und Einordnung: [speicherbudget.md](speicherbudget.md) |
 | `Alarm der Benutzerverwaltung` | Jede wirksame Inhabervergabe, 10 Verwaltungsaktionen oder 5 Verwaltungsverweigerungen innerhalb von 10 Minuten, endgültiges HTTP 401 oder 403 des Keycloak-Dienstkontos | Schwellen je Mandant; ein Alarm beim Erreichen der jeweiligen Schwelle. Eine 401-Antwort, die nach Erneuerung des Tokens erfolgreich ist, löst keinen Alarm aus | Aktion, Anzahl, Zeit und Ereignis-ID, ohne Benutzernamen oder Eingaben | Im Verwaltungsprotokoll nach dem Vorgang suchen; bei einer Dienstkonto-Ablehnung dessen Einrichtung und das Secret `KEYCLOAK_VERWALTUNG_SECRET` prüfen ([Rotation](geheimnisse-rotieren.md)); Notweg bei Ausfall: [Anleitung, Notweg](anleitung-verwaltung.md#notweg-benutzer-per-kcadmsh) |
-| `Abweichung in der Benutzerverwaltung` | Der Abgleich findet einen offenen Vorgang oder eine Abweichung zwischen Keycloak und Verwaltungsstand | Beim Worker-Start und täglich um 01:20 Uhr Europe/Zurich; Meldung im nächsten Überwachungstakt | `BENUTZER_ABWEICHUNG`, Anzahl, Zeit, Kennung und Abweichungscode | Verwaltungsprotokoll und Keycloak prüfen; unklare Vorgänge durch den Betreiber klären; `archiv benutzer abgleichen <code> --pruefen` zeigt die Abweichungen, ohne etwas zu ändern ([Anleitung](anleitung-verwaltung.md#normaler-weg-admin-kommando)) |
+| `Abweichung in der Benutzerverwaltung` | Der Abgleich findet einen offenen Vorgang oder eine Abweichung zwischen Keycloak und Verwaltungsstand | Beim Worker-Start und täglich um 01:20 Uhr Europe/Zurich; Meldung im nächsten Überwachungstakt | `BENUTZER_ABWEICHUNG`, Anzahl, Zeit, Kennung und Abweichungscode | Verwaltungsprotokoll und Keycloak prüfen; für `VORGANG_OFFEN` `archiv verwaltung vorgang pruefen --mandant <code>` und danach bei Bedarf `archiv verwaltung vorgang klaeren --mandant <code> --vorgang-id <id> --entscheid <abgeschlossen|verworfen> --grund <Kategorie>` verwenden. Der Abgleich selbst ändert nichts ([Anleitung](anleitung-verwaltung.md#unklaren-verwaltungsvorgang-prüfen-und-klären)); andere Abweichungen mit `archiv benutzer abgleichen <code> --pruefen` untersuchen ([Anleitung](anleitung-verwaltung.md#normaler-weg-admin-kommando)) |
 | Jahresexport mit Status `FEHLER` | Der Auftrag `EXPORT_JAHR` ist nach dem letzten Fehlversuch gescheitert | Zeitgrenze `archiv.auftrag.zeitgrenze.EXPORT_JAHR` | **Keine Mail** (so in Spec 02 festgelegt); der Export zeigt Status `FEHLER`, die Fehlerart und die Fehler-ID, im Log steht «Export … gescheitert» | Fehlerart lesen: `VERWAIST` (Worker hat sich nicht mehr gemeldet, z. B. JVM beendet), `ZEITGRENZE` (Lauf zu lang), `FEHLGESCHLAGEN` (anderer Fehler, im Log nach der Fehler-ID suchen); danach den Export neu anfordern |
 
 Zur Stufe des Speicher-Alarms: Pro Bereich geht je eine Mail für `warn` und für `kritisch`. Erneut meldet das Archiv
@@ -97,26 +101,41 @@ kann dieselbe Stufe also noch einmal gemeldet werden. Springt der Wert gleich au
 
 ## Kennzahlen unter `/q/metrics`
 
-`/q/metrics` ist nur intern erreichbar (nicht öffentlich) und enthält nur Zähler und Feldnamen, keine Inhalte. Die
+`/q/metrics` ist nur intern erreichbar (nicht öffentlich). Die Werte enthalten keine Dokumentinhalte; das Label
+`mandant` enthält jedoch den Mandantencode, der einen Namen erkennen lassen kann. Die Feld-Labels sind feste
+Feldbezeichnungen, keine Feldwerte. Die
 Werte der Auftrags- und Dokumentkennzahlen erhebt ein eigener Takt (`archiv.kennzahlen.intervall`, Standard `1m`), nicht
 der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt einen alten Wert zu zeigen.
 
-| Name | Art | Tags | Bedeutung |
-| --- | --- | --- | --- |
-| `archiv_auftraege` | Gauge | `mandant`, `status` (`OFFEN`, `LAEUFT`, `FEHLER`) | Offene, laufende und fehlgeschlagene Aufträge; ein dauerhaft hoher Wert für `FEHLER` oder `OFFEN` heisst, dass die Schlange nicht abgearbeitet wird |
-| `archiv_dokumente` | Gauge | `mandant`, `status` (`NEU`, `VERARBEITUNG`, `EINGANGSKORB`, `ARCHIVIERUNG`, `ARCHIVIERUNG_FEHLER`, `FEHLER`) | Dokumente je Status ohne die Endzustände `ARCHIVIERT` und `VERWORFEN`; `FEHLER` und `ARCHIVIERUNG_FEHLER` sind die Fehler, die der Dokument-Alarm nach der Grenze meldet |
-| `archiv_eingangskorb` | Gauge | `mandant` | Dokumente im Eingangskorb, also Status `EINGANGSKORB`, `FEHLER` und `ARCHIVIERUNG_FEHLER` zusammen |
-| `archiv_jvm_speicher_prozent` | Gauge | `pool` (`Metaspace`, `Compressed Class Space`, `Heap`) | Auslastung des Bereichs in Prozent des Maximums, gemessen im Takt der Speicherprüfung; ohne Maximum keine Reihe. Grundlage des Speicher-Alarms, siehe [speicherbudget.md](speicherbudget.md) |
-| `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Wie oft ein KI-Vorschlag für das Feld unverändert bestätigt bzw. korrigiert wurde; die Reihen aller Felder entstehen beim ersten Zählen eines Mandanten mit 0 |
-| `archiv_ki_feld_korrekturquote` | Gauge | `feld`, `mandant` | korrigiert geteilt durch bestätigt seit dem Start des Prozesses (0 ohne Bestätigung); die Quote über einen längeren Zeitraum rechnet das Monitoring aus den Zählern (`increase(…[90d])`) |
-| `archiv_ki_beispiele` | Gauge | `mandant` | Zeilen in `ki_beispiel` je aktivem Mandanten, erhoben im Takt von `archiv.kennzahlen.intervall`; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
-| `archiv_oeffentliche_fragen_ohne_beleg` | Gauge | `mandant` | Gespeicherte Zeilen in `oeffentliche_frage` mit leerem Quellenarray (`quellen = []`) je aktivem Mandanten; umfasst Archiv- und Wissenschat, liest keine Inhalte und folgt der Aufbewahrung; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
-| `archiv_ki_beispiel_kandidaten_seconds_*` | Timer | `mandant` | Dauer von `JdbcKiBeispiel.kandidaten`; wird nur erfasst, wenn der zuletzt erhobene Bestand mindestens 1'000 Zeilen hat |
-| `archiv_webseite_grenze_ausgefallen_total` | Zähler | – | Prüfung einer Grenze je Webseiten-Schlüssel ist fehlgeschlagen; die Anfrage wurde wie vorgesehen durchgelassen |
-| `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` | Zähler | – | Tokenverbrauch oder `ki_verbrauch` des öffentlichen Chats konnte nicht geschrieben werden; die Antwort wurde trotzdem ausgegeben |
+| Name | Art | Tags | Einheit | Bedeutung |
+| --- | --- | --- | --- | --- |
+| `archiv_auftraege` | Gauge | `mandant`, `status` (`OFFEN`, `LAEUFT`, `FEHLER`) | Anzahl | Offene, laufende und fehlgeschlagene Aufträge; ein dauerhaft hoher Wert für `FEHLER` oder `OFFEN` heisst, dass die Schlange nicht abgearbeitet wird |
+| `archiv_dokumente` | Gauge | `mandant`, `status` (`NEU`, `VERARBEITUNG`, `EINGANGSKORB`, `ARCHIVIERUNG`, `ARCHIVIERUNG_FEHLER`, `FEHLER`) | Anzahl | Dokumente je Status ohne die Endzustände `ARCHIVIERT` und `VERWORFEN`; `FEHLER` und `ARCHIVIERUNG_FEHLER` sind die Fehler, die der Dokument-Alarm nach der Grenze meldet |
+| `archiv_eingangskorb` | Gauge | `mandant` | Anzahl | Dokumente im Eingangskorb, also Status `EINGANGSKORB`, `FEHLER` und `ARCHIVIERUNG_FEHLER` zusammen |
+| `mail_versand_konfiguriert` | Gauge | – | Binärwert | `1`, wenn das SMTP-Passwort gesetzt ist, sonst `0`; enthält keine Mail-Zugangsdaten |
+| `mail_versand_anmeldung_ok` | Gauge | – | Binärwert | Letzter bekannter SMTP-Anmeldestatus: `1` bei Erfolg, `0` bei Anmeldefehler; ohne Passwort, vor dem ersten Versuch oder nach einem Verbindungsfehler des Anmeldetests fehlt die Reihe. Nicht-Auth-Fehler eines tatsächlichen Versands lassen den letzten Status unverändert |
+| `mail_versand_letzter_erfolg_sekunden` | Gauge | – | Sekunden | Unix-Zeit des letzten erfolgreichen SMTP-Versuchs seit Prozessstart; fehlt bis zum ersten Erfolg |
+| `archiv_jvm_speicher_prozent` | Gauge | `pool` (`Metaspace`, `Compressed Class Space`, `Heap`) | Prozent | Auslastung des Bereichs in Prozent des Maximums, gemessen im Takt der Speicherprüfung; ohne Maximum keine Reihe. Grundlage des Speicher-Alarms, siehe [speicherbudget.md](speicherbudget.md) |
+| `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Wie oft ein KI-Vorschlag für das Feld unverändert bestätigt bzw. korrigiert wurde; die Reihen aller Felder entstehen beim ersten Zählen eines Mandanten mit 0 |
+| `archiv_ki_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | korrigiert geteilt durch bestätigt seit dem Start des Prozesses (0 ohne Bestätigung); die Quote über einen längeren Zeitraum rechnet das Monitoring aus den Zählern (`increase(…[90d])`) |
+| `archiv_ki_beispiele` | Gauge | `mandant` | Anzahl | Zeilen in `ki_beispiel` je aktivem Mandanten, erhoben im Takt von `archiv.kennzahlen.intervall`; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
+| `archiv_oeffentliche_fragen_ohne_beleg` | Gauge | `mandant` | Anzahl | Gespeicherte Zeilen in `oeffentliche_frage` mit leerem Quellenarray (`quellen = []`) je aktivem Mandanten; umfasst Archiv- und Wissenschat, liest keine Inhalte und folgt der Aufbewahrung; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
+| `archiv_ki_beispiel_kandidaten_seconds_count` | Timer | `mandant` | Anzahl | Anzahl gemessener Aufrufe von `JdbcKiBeispiel.kandidaten`; Messung nur, wenn der zuletzt erhobene Bestand mindestens 1'000 Zeilen hat |
+| `archiv_ki_beispiel_kandidaten_seconds_sum`, `archiv_ki_beispiel_kandidaten_seconds_max` | Timer | `mandant` | Sekunden | Summe und Maximum der gemessenen Dauer für dieselben Aufrufe. Das Maximum gilt für das Micrometer-Zeitfenster, nicht seit Prozessstart |
+| `archiv_webseite_grenze_abgelehnt_total` | Zähler | `grund` (`ANFRAGEN`, `SUCHE`, `UPLOADS`) | Anzahl | Wegen einer Webseiten-Grenze abgelehnte Anfragen; je Grund von Beginn an mit 0 angelegt |
+| `archiv_anfragelimit_abgelehnt_total` | Zähler | `grund` (`STUNDENLIMIT`, `LAEUFT`, `ANFRAGEN`, `SUCHE`, `UPLOADS`, `SCHLUESSELPRUEFUNG`, `VERWALTUNG`, `CHAT_BEWERTUNGEN`) | Anzahl | Wegen eines Anfragelimits abgelehnte Anfragen; je Grund von Beginn an mit 0 angelegt |
+| `archiv_schluessel_pruefung_unbekannt_total` | Zähler | – | Anzahl | Abgelehnte Prüfungen mit nicht zuordenbarer Schlüssel-ID; ohne Kennungs-Tag |
+| `archiv_verweigerung_nicht_protokolliert_total` | Zähler | – | Anzahl | Verweigerungen, deren Protokolleintrag nicht gespeichert werden konnte |
+| `archiv_webseite_grenze_ausgefallen_total` | Zähler | – | Anzahl | Prüfung einer Grenze je Webseiten-Schlüssel ist fehlgeschlagen; die Anfrage wurde wie vorgesehen durchgelassen |
+| `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` | Zähler | – | Anzahl | Tokenverbrauch oder `ki_verbrauch` des öffentlichen Chats konnte nicht geschrieben werden; die Antwort wurde trotzdem ausgegeben |
 
 Die Kennzahlen des Speichers sind je JVM (API und Worker getrennt), die Zähler der KI-Felder gehören dem Prozess, der
 den Vorschlag bestätigt.
+
+Der statische Abgleich `python3 tools/pruefe_kennzahlen_doku.py` prüft die Tabelle und Verweise in diesen drei
+Betriebsdokumenten gegen die erkannten Java-Registrierungen. Gauge-Einheiten ohne Micrometer-`baseUnit` werden im
+Prüfskript fachlich nachgeführt; sie sind nicht allein aus der Registrierung ableitbar. Neue Registrierungsformen und
+Labelwerte müssen bei Änderungen zusätzlich im Code geprüft werden. Der Abgleich ersetzt keinen Abruf im Betrieb.
 
 ### Alarmvorschlag: Fehler der Webseiten-Grenzen
 
@@ -131,6 +150,13 @@ Vorschlag für das externe Monitoring: Alarm, wenn
 `increase(archiv_oeffentlicher_chat_nutzung_schreibfehler_total[5m]) > 0`. Die Antwort bleibt bei einem Schreibfehler
 fail-open, da sie bereits gestreamt sein kann; in diesem Fall ist die monatliche Budgetobergrenze nicht nachgewiesen.
 Bei einem Alarm den Fehlergrund im Log prüfen und die Nutzungsbuchung wiederherstellen.
+
+### Alarmvorschlag: Verweigerungseintrag nicht gespeichert
+
+Vorschlag für das externe Monitoring: Alarm, wenn
+`increase(archiv_verweigerung_nicht_protokolliert_total[5m]) > 0`. Jeder Zähleranstieg ist ein einzelner Befund und
+soll ohne zusätzliche Wartezeit gemeldet werden. Der Alarm muss über den unabhängigen Monitoring-Alarmweg zugestellt
+werden; die Kennzahl richtet ihn nicht selbst ein.
 
 ## Abweichungen zwischen Spec und Code
 

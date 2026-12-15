@@ -1,6 +1,6 @@
 # Anhang «Scan-Eingang»
 
-> **Stand 10.12.2026.** Empfang, Verarbeitung und Stapelansicht sind implementiert. Die Einrichtung
+> **Stand 11.12.2026.** Empfang, Verarbeitung und Stapelansicht sind implementiert. Die Einrichtung
 > des Scanners und der produktive Übertragungsweg sind noch separat nachzuweisen. Dieser Anhang ergänzt
 > die [Verfahrensbeschreibung «Erfassen und Archivieren»](../verfahrensbeschreibung.md); er enthält keine
 > Betriebsadressen oder Zugangsdaten.
@@ -28,6 +28,11 @@ Jeder Auszug durchläuft denselben Erfassungsweg wie ein Upload: Quelle «SCAN»
 Dublettenprüfung, Verarbeitung mit Vorschlägen und Prüfung durch eine berechtigte Person im Eingangskorb. Der
 Dateiname des Scanners wird nicht zum Dokument-Dateinamen. Die Person bestätigt, verknüpft oder verwirft das
 Dokument; erst danach folgt die normale Archivierung.
+
+Der Scan-Eingang ist ein eigener, authentisierter Übertragungsweg. Er ist nicht mit der lokalen Handy-Warteschlange
+gleichzusetzen: Aufnahmen ohne Anmeldung werden erst nach ausdrücklicher Übernahme durch eine angemeldete Person
+einem Benutzer und Mandanten zugeordnet oder hochgeladen. Ohne Entscheid findet kein Upload statt; siehe
+[Verfahrensbeschreibung](../verfahrensbeschreibung.md).
 
 Solange Dokumente des Stapels noch nicht entschieden sind, bleibt das Original im Eingang ungesperrt. Sind alle
 entschieden und mindestens eines archiviert, wird das Original unverändert kopiert, seine Prüfsumme verglichen

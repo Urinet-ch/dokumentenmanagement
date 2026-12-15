@@ -9,7 +9,7 @@ Bedienung wird nur in der App gepflegt (Spec 07, Requirement 7.7).
 | Thema | In der App |
 | --- | --- |
 | Anmelden, Navigation, Farbschema, Abmelden | `/hilfe#erste-schritte` |
-| Dokumente hochladen, am Computer und am Handy, auch ohne Verbindung | `/hilfe#erfassen` |
+| Dokumente hochladen oder am Handy auch ohne Verbindung aufnehmen | `/hilfe#erfassen` |
 | Eingangskorb prüfen, Angaben ergänzen und bestätigen | `/hilfe#eingangskorb` |
 | Dokument suchen, öffnen und Angaben ändern | `/hilfe#suche`, `/hilfe#dokument` |
 | Meldungen beim Hochladen («bereits vorhanden», Dateityp, Grösse) | `/hilfe#erfassen` |

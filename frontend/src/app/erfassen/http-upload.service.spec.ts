@@ -1,9 +1,10 @@
-import { HttpEventType, provideHttpClient } from '@angular/common/http';
+import { FetchBackend, HttpBackend, HttpContext, HttpEventType, HttpRequest, HttpXhrBackend, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { appConfig } from '../app.config';
 import { provideApi } from '../gemeinsam/api';
 import { HttpUploadService, UPLOAD_PFAD } from './http-upload.service';
-import { UploadEreignis } from './upload-port';
+import { MIT_UPLOAD_FORTSCHRITT, UploadEreignis } from './upload-port';
 
 describe('HttpUploadService (Req 3.1, 3.7)', () => {
   let dienst: HttpUploadService;
@@ -26,6 +27,8 @@ describe('HttpUploadService (Req 3.1, 3.7)', () => {
     dienst.hochladen([b, a], true).subscribe((e) => ereignisse.push(e));
     const anfrage = http.expectOne(UPLOAD_PFAD);
     expect(anfrage.request.method).toBe('POST');
+    expect(anfrage.request.reportProgress).toBe(true);
+    expect(anfrage.request.context.get(MIT_UPLOAD_FORTSCHRITT)).toBe(true);
     const formular = anfrage.request.body as FormData;
     expect(formular.getAll('dateien').map((d) => (d as File).name)).toEqual(['b.jpg', 'a.jpg']);
     expect(formular.get('zusammenfassen')).toBe('true');
@@ -68,5 +71,27 @@ describe('HttpUploadService (Req 3.1, 3.7)', () => {
     expect(ereignisse).toEqual([
       { typ: 'fehler', fehler: { status: 413, fehlercode: 'DATEI_ZU_GROSS', detail: 'Zu gross.' } },
     ]);
+  });
+});
+
+describe('HTTP-Konfiguration für Upload-Fortschritt', () => {
+  it('stellt beide Backends in der Anwendung bereit', () => {
+    TestBed.configureTestingModule({ providers: appConfig.providers });
+    expect(() => TestBed.inject(HttpBackend)).not.toThrow();
+  });
+
+  it('verwendet XHR nur für Uploads und behält Fetch für andere Anfragen', () => {
+    const fetch = { handle: vi.fn() };
+    const xhr = { handle: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [...appConfig.providers, { provide: FetchBackend, useValue: fetch }, { provide: HttpXhrBackend, useValue: xhr }],
+    });
+    const backend = TestBed.inject(HttpBackend);
+    const upload = new HttpRequest('POST', '/upload', null, { context: new HttpContext().set(MIT_UPLOAD_FORTSCHRITT, true) });
+    const chat = new HttpRequest('POST', '/chat', null);
+    backend.handle(upload);
+    backend.handle(chat);
+    expect(xhr.handle).toHaveBeenCalledWith(upload);
+    expect(fetch.handle).toHaveBeenCalledWith(chat);
   });
 });

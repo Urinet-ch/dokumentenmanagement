@@ -79,6 +79,6 @@ public final class ChatDurchgang {
         ChatStatus status = ende != null && ausfall == null ? ChatStatus.OK
                 : abgebrochen ? ChatStatus.ABGEBROCHEN : ChatStatus.FEHLER;
         return new ChatAntwort(text.toString(), ergebnisse.stream().map(WerkzeugAufruf::aus).toList(),
-                Quellen.aus(ergebnisse), Optional.ofNullable(ende), status, ausstehendeWerkzeuge.isEmpty());
+                Quellen.aus(ergebnisse), Optional.ofNullable(ende), status, ausstehendeWerkzeuge.isEmpty(), List.of());
     }
 }

@@ -48,7 +48,10 @@ describe('Stapel', () => {
         { nummer: 1, typ: 'INHALT', knappLeer: true },
         { nummer: 2, typ: 'LEER', knappLeer: false },
       ],
-      meldungen: [{ code: 'SEITE_KNAPP_LEER', seite: 1 }],
+      meldungen: [
+        { code: 'SEITE_KNAPP_LEER', seite: 1 },
+        { code: 'SEITENINHALT_MIT_CODE', seite: 2 },
+      ],
       dokumente: [{ id: 'dokument-1', von: 1, bis: 2 }],
     });
     const urlApi = URL as typeof URL & { createObjectURL: (obj: Blob) => string };
@@ -61,6 +64,9 @@ describe('Stapel', () => {
   it('markiert knapp leere Seiten und zeigt die Vorschau, ohne Bearbeitungsaktionen für Treuhänder', async () => {
     await detailLaden();
     expect(element.querySelector('[data-test=stapel-meldungen]')?.textContent).toContain('Seite 1');
+    expect(element.querySelector('[data-test=stapel-meldungen]')?.textContent).toContain(
+      'Die Seite mit Trennblatt-Code enthält weiteren Inhalt und wurde als Inhaltsseite übernommen. (Seite 2)',
+    );
     expect(element.querySelectorAll('.pille.warnung').length).toBeGreaterThan(0);
     expect(element.querySelector('[data-test=seitenvorschau]')?.getAttribute('src')).toBe(
       'blob:stapel-vorschau',
@@ -91,7 +97,10 @@ describe('Stapel', () => {
     const json = await heruntergeladen.text();
     expect(JSON.parse(json)).toMatchObject({
       stapel: { id: 'stapel-1', status: 'ANGEHALTEN' },
-      meldungen: [{ code: 'SEITE_KNAPP_LEER', seite: 1 }],
+      meldungen: [
+        { code: 'SEITE_KNAPP_LEER', seite: 1 },
+        { code: 'SEITENINHALT_MIT_CODE', seite: 2 },
+      ],
     });
   });
 

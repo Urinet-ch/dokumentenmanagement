@@ -1,0 +1,49 @@
+rule_files:
+  - rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'ops_archiv_restore_workflow_last_run_success{job="ops-exporter",repository="example/test",workflow_file="restore.yml"}'
+        values: '1x5'
+      - series: 'ops_archiv_restore_workflow_last_success_timestamp_seconds{job="ops-exporter",repository="example/test",workflow_file="restore.yml"}'
+        values: '-3023940x5'
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="ArchivRestoreWorkflowErfolgVeraltet",alertstate="firing"}'
+        eval_time: 1m
+        exp_samples: []
+      - expr: 'ALERTS{alertname="ArchivRestoreWorkflowErfolgVeraltet",alertstate="firing"}'
+        eval_time: 2m
+        exp_samples: []
+      - expr: 'ALERTS{alertname="ArchivRestoreWorkflowErfolgVeraltet",alertstate="firing"}'
+        eval_time: 3m
+        exp_samples:
+          - labels: 'ALERTS{alertname="ArchivRestoreWorkflowErfolgVeraltet",alertstate="firing",job="ops-exporter",repository="example/test",severity="critical",workflow_file="restore.yml"}'
+            value: 1
+
+  - interval: 1m
+    input_series:
+      - series: 'ops_archiv_restore_workflow_last_run_success{job="ops-exporter",repository="example/test",workflow_file="restore.yml"}'
+        values: '0x2 1x3'
+      - series: 'ops_archiv_restore_workflow_last_success_timestamp_seconds{job="ops-exporter",repository="example/test",workflow_file="restore.yml"}'
+        values: '-3024060x2 180x3'
+      - series: 'ops_archiv_restore_workflow_last_success_timestamp_seconds{job="other",repository="example/other",workflow_file="restore.yml"}'
+        values: '-3024060x5'
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="ArchivRestoreWorkflowErfolgVeraltet",alertstate="firing"}'
+        eval_time: 1m
+        exp_samples:
+          - labels: 'ALERTS{alertname="ArchivRestoreWorkflowErfolgVeraltet",alertstate="firing",job="ops-exporter",repository="example/test",severity="critical",workflow_file="restore.yml"}'
+            value: 1
+      - expr: 'ALERTS{alertname="ArchivRestoreWorkflowErfolgVeraltet",alertstate="firing"}'
+        eval_time: 3m
+        exp_samples: []
+
+  - interval: 1m
+    input_series: []
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="ArchivRestoreWorkflowErfolgVeraltet",alertstate="firing"}'
+        eval_time: 3m
+        exp_samples: []

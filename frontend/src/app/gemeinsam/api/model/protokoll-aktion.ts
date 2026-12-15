@@ -39,6 +39,7 @@ export const ProtokollAktion = {
     RolleZuweisen: 'ROLLE_ZUWEISEN',
     BenutzerAntrag: 'BENUTZER_ANTRAG',
     BenutzerAbweichung: 'BENUTZER_ABWEICHUNG',
+    BenutzerVorgangGeklaert: 'BENUTZER_VORGANG_GEKLAERT',
     ChatBewertungExport: 'CHAT_BEWERTUNG_EXPORT',
     WissenFreigeschaltet: 'WISSEN_FREIGESCHALTET',
     WissenAbgeschaltet: 'WISSEN_ABGESCHALTET',

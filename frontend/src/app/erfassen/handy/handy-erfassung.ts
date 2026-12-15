@@ -30,6 +30,7 @@ import { Ecken } from './scanner/ecken';
 import { ScannerPort } from './scanner/scanner.service';
 import { WarteschlangeService } from './warteschlange/warteschlange.service';
 import { Zuschnitt } from './zuschnitt';
+import { UnzugeordnetFrage } from './unzugeordnet-frage';
 
 /** `fehler`: keine Arbeitsfassung, die Seite hält das Abschliessen auf; `anpassenFehler`: die bisherige bleibt. */
 type Hinweis = 'laeuft' | 'kantenErkannt' | 'keineKanten' | 'angepasst' | 'ganzesBild' | 'anpassenFehler' | 'fehler';
@@ -59,7 +60,7 @@ const ORIGINAL_QUALITAET = 0.95;
  */
 @Component({
   selector: 'app-handy-erfassung',
-  imports: [MatButtonModule, Symbol, Upload, Zuschnitt],
+  imports: [MatButtonModule, Symbol, Upload, Zuschnitt, UnzugeordnetFrage],
   templateUrl: './handy-erfassung.html',
   styleUrl: './handy-erfassung.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

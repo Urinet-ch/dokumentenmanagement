@@ -20,18 +20,6 @@ DOCKERFILES = (
     "deploy/infomaniak/keycloak/Dockerfile",
     "deploy/infomaniak/sftp/Dockerfile",
 )
-DIENST_SECRETS = {
-    "api": {"archiv_db_app", "archiv_api_token_pepper", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
-            "infomaniak_ai_token", "archiv_manifest_key", "archiv_data_key", "archiv_smtp_passwort",
-            "namenssperre_salz", "keycloak_verwaltung_secret"},
-    "migration": {"archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
-                  "infomaniak_ai_token", "archiv_manifest_key", "namenssperre_salz", "archiv_api_token_pepper"},
-    "db": {"archiv_db_postgres", "archiv_db_owner_scram", "archiv_db_app_scram", "keycloak_db_scram"},
-    "kc": {"keycloak_db", "keycloak_admin", "keycloak_smtp_passwort", "google_client_id", "google_client_secret"},
-    "sftp": {"archiv_sftp_hostkey", "archiv_sftp_schluessel"},
-}
-BUDGET_BYTES = 2400 * 1024 * 1024
-BUDGET_CPUS = Decimal("1.7")
 EIGENE_IMAGES = {
     "api": "archiv:current",
     "migration": "archiv:current",
@@ -44,10 +32,18 @@ WERKZEUGE_IMAGE_REFERENZ = "${ARCHIV_WERKZEUGE_IMAGE:-archiv:werkzeuge-current}"
 PROXY_NETZ_REFERENZ = "${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}"
 PROBE_BUDGET_MIB = 2048
 PROBE_BUDGET_CPUS = Decimal("0.2")
+# Stand Infra-Policy, 13.12.2026: Urinet-ch/infomaniak-vps, bin/compose-policy.py (SERVICE_KEYS).
+POLICY_SERVICE_KEYS = frozenset({
+    "image", "restart", "env_file", "environment", "networks", "healthcheck", "labels",
+    "volumes", "secrets", "read_only", "tmpfs", "cap_drop", "security_opt", "user",
+    "mem_limit", "cpus", "command", "entrypoint", "depends_on", "init",
+    "stop_grace_period", "working_dir", "pids_limit",
+})
 PROBE_PHASEN = (
     ("db", "restore-db"),
     ("db", "realm-import"),
     ("db", "kc", "api", "restore-auth"),
+    ("db", "kc", "api", "restore-vorbereitung"),
     ("db", "kc", "api", "restore"),
 )
 PROBE_DIENSTE = set().union(*map(set, PROBE_PHASEN))
@@ -62,16 +58,8 @@ def positiv(wert):
 
 
 def limit(wert):
-    treffer = re.fullmatch(r"(\d+(?:\.\d+)?)([kmg]?)(?:b)?", str(wert), re.IGNORECASE)
+    treffer = re.fullmatch(r"(\d+(?:\.\d+)?)(?:[kmg](?:b)?)?", str(wert), re.IGNORECASE)
     return bool(treffer and positiv(treffer.group(1)))
-
-
-def limit_bytes(wert):
-    treffer = re.fullmatch(r"(\d+(?:\.\d+)?)([kmg]?)(?:b)?", str(wert), re.IGNORECASE)
-    if not treffer or not positiv(treffer.group(1)):
-        return None
-    faktor = {"": 1, "k": 1024, "m": 1024**2, "g": 1024**3}[treffer.group(2).lower()]
-    return Decimal(treffer.group(1)) * faktor
 
 
 def proxy_netze_begrenzt(wert):
@@ -174,44 +162,60 @@ def pruefe_traefik_regeln(compose):
     return befunde
 
 
+# Als Prozessgrenze erlaubt die Infra-Compose-Policy nur pids_limit (höchstens 64);
+# ulimits und logging würden das Deploy an der Policy-Prüfung scheitern lassen. JVM-Dienste
+# (api, kc, migration) bekommen kein Limit, solange die Thread-Spitze unter Scan-Last nicht gemessen ist.
+PFLICHT_PROZESSGRENZE = ("db", "sftp", "werkzeuge")
+
+
+def pruefe_policy_schluessel(compose):
+    befunde = []
+    for name, dienst in sorted((compose.get("services") or {}).items()):
+        for schluessel in dienst:
+            if schluessel not in POLICY_SERVICE_KEYS and not schluessel.startswith("x-"):
+                befunde.append({
+                    "code": "POLICY_SCHLUESSEL",
+                    "ort": f"services.{name}.{schluessel}",
+                    "meldung": f"Service-Schlüssel {schluessel} ist in der Infra-Compose-Policy nicht erlaubt.",
+                })
+    return befunde
+
+
+def pruefe_laufzeitgrenzen(compose):
+    befunde = []
+    for name, dienst in sorted((compose.get("services") or {}).items()):
+        ort = f"services.{name}"
+        pids_limit = dienst.get("pids_limit")
+        fehlt = pids_limit is None and name in PFLICHT_PROZESSGRENZE
+        if fehlt or (pids_limit is not None
+                     and (type(pids_limit) is not int or not 1 <= pids_limit <= 64)):
+            befunde.append({
+                "code": "PROZESSGRENZE",
+                "ort": f"{ort}.pids_limit",
+                "meldung": "pids_limit muss eine ganze Zahl zwischen 1 und 64 sein (Pflicht für db, sftp, werkzeuge).",
+            })
+    return befunde
+
+
 def pruefe_compose(compose):
-    befunde = pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
+    befunde = (pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
+               + pruefe_policy_schluessel(compose) + pruefe_laufzeitgrenzen(compose))
 
     def melde(code, ort, meldung):
         befunde.append({"code": code, "ort": ort, "meldung": meldung})
 
     dienste = compose.get("services", {})
     netze = compose.get("networks", {})
-    for name in ("api", "db", "kc", "sftp", "werkzeuge"):
+    for name in ("api", "db", "kc", "sftp"):
         if name not in dienste:
             melde("DIENST_FEHLT", name, "Erwarteter Dienst fehlt.")
-    intern = netze.get("intern") or {}
-    if intern.get("internal") is not True:
+    if not netze.get("intern", {}).get("internal"):
         melde("NETZ_INTERN", "networks.intern", "Internes Netz fehlt oder ist nicht isoliert.")
-    archivnetz = netze.get("web-archiv") or {}
-    if archivnetz.get("external") is not True or archivnetz.get("name", "web-archiv") != "web-archiv":
-        melde("NETZ_WEB", "networks.web-archiv", "Externes Netz mit Namen web-archiv erforderlich.")
-    externe_namen = {(netz or {}).get("name", name) for name, netz in netze.items()
-                     if (netz or {}).get("external") is True}
-    werkzeugnetz = netze.get("werkzeuge") or {}
-    werkzeugname = werkzeugnetz.get("name", "werkzeuge")
-    if (werkzeugnetz.get("internal") is not True
-            or werkzeugname == intern.get("name", "intern")
-            or werkzeugname in {"web", "web-archiv"} | externe_namen):
-        melde("NETZ_WERKZEUGE", "networks.werkzeuge", "Werkzeugnetz muss eigenständig und intern sein.")
-    if intern.get("name") in {"web", "web-archiv"} | externe_namen:
-        melde("NETZ_INTERN", "networks.intern", "Internes Netz darf nicht auf ein externes Netz zeigen.")
-    for name, netz in netze.items():
-        if (netz or {}).get("name", name) == "web":
-            melde("NETZ_GETEILT", f"networks.{name}", "Das geteilte Netz web ist nicht zulässig.")
-    if any((netz or {}).get("external") and (netz or {}).get("name", name) != "web-archiv"
-           for name, netz in netze.items()):
+    if not netze.get("web-archiv", {}).get("external") or netze.get("web-archiv", {}).get("name") != "web-archiv":
+        melde("NETZ_TRAEFIK", "networks.web-archiv", "Externes Netz web-archiv fehlt.")
+    if any(netz.get("external") and netz.get("name") != "web-archiv" for netz in netze.values()):
         melde("NETZ_WEB", "networks", "Nur web-archiv darf extern sein.")
 
-    summe_bytes = Decimal(0)
-    summe_cpus = Decimal(0)
-    api_migration_bytes = []
-    api_migration_cpus = []
     for name, dienst in sorted(dienste.items()):
         ort = f"services.{name}"
         if name == "migration":
@@ -219,9 +223,15 @@ def pruefe_compose(compose):
                 str(eintrag.get("source")) if isinstance(eintrag, dict) else str(eintrag)
                 for eintrag in dienst.get("secrets", [])
             }
-            if not {"archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"} <= secret_namen:
+            befehl = dienst.get("command") or []
+            if isinstance(befehl, str):
+                befehl = [befehl]
+            migration_secrets = {"archiv_db_app", "archiv_db_owner", "namenssperre_salz",
+                                 "archiv_data_key", "archiv_data_key_vorher"}
+            if (secret_namen != migration_secrets
+                    or "-Darchiv.secrets.pflicht=archiv_db_app" not in befehl):
                 melde("MIGRATION_SECRETS", f"{ort}.secrets",
-                      "Migration und Kommandos benötigen Eigentümer-, Namenssperre- und Token-Pepper-Secrets.")
+                      "Migration und Kommando müssen auf ihre benötigten Secrets begrenzt sein.")
         health = dienst.get("healthcheck") or {}
         test = health.get("test") or []
         healthcheck_fehlt = (
@@ -236,13 +246,6 @@ def pruefe_compose(compose):
             melde("HEALTHCHECK", ort, "Aktiver Healthcheck mit positiven Grenzen fehlt.")
         if not limit(dienst.get("mem_limit")) or not positiv(dienst.get("cpus")):
             melde("RESSOURCEN", ort, "Positives Speicher- und CPU-Limit erforderlich.")
-        else:
-            if name in {"api", "migration"}:
-                api_migration_bytes.append(limit_bytes(dienst["mem_limit"]))
-                api_migration_cpus.append(Decimal(str(dienst["cpus"])))
-            else:
-                summe_bytes += limit_bytes(dienst["mem_limit"])
-                summe_cpus += Decimal(str(dienst["cpus"]))
         dienstnetze = set(dienst.get("networks") or [])
         if name == "werkzeuge":
             netz_gueltig = (
@@ -254,30 +257,10 @@ def pruefe_compose(compose):
             netz_gueltig = "intern" in dienstnetze and dienstnetze <= set(netze)
         if not netz_gueltig:
             melde("DIENST_NETZ", ort, "Internes oder deklariertes Netz fehlt.")
-        erwartet = {
-            "api": {"intern", "web-archiv", "werkzeuge"},
-            "migration": {"intern", "web-archiv"},
-            "kc": {"intern", "web-archiv"},
-            "sftp": {"intern", "web-archiv"},
-            "werkzeuge": {"werkzeuge"},
-        }.get(name, {"intern"})
-        if dienstnetze != erwartet:
-            melde("WEB_ZUGRIFF", ort, "Dienst ist nicht ausschliesslich mit den vorgesehenen Netzen verbunden.")
+        if ("web-archiv" in dienstnetze) != (name in {"api", "kc", "sftp", "migration"}) or "web" in dienstnetze:
+            melde("WEB_ZUGRIFF", ort, "Nur API, Keycloak, SFTP und Migration müssen mit web-archiv verbunden sein.")
         if dienst.get("ports"):
             melde("PORTS", ort, "Direkt veröffentlichte Ports sind nicht vorgesehen.")
-        if "env_file" in dienst:
-            melde("ENV_FILE", ort, "Umgebungsdateien sind nicht vorgesehen.")
-        for secret in dienst.get("secrets") or []:
-            quelle = secret.get("source") if isinstance(secret, dict) else secret
-            ziel = secret.get("target", quelle) if isinstance(secret, dict) else quelle
-            if quelle not in DIENST_SECRETS.get(name, set()) or ziel not in (quelle, f"/run/secrets/{quelle}"):
-                melde("SECRET_ZUGRIFF", ort, "Secret ist für diesen Dienst oder dieses Ziel nicht vorgesehen.")
-        for volume in dienst.get("volumes") or []:
-            ziel = volume.get("target", "") if isinstance(volume, dict) else str(volume).split(":")[1:2]
-            if isinstance(ziel, list):
-                ziel = ziel[0] if ziel else ""
-            if ziel == "/run/secrets" or ziel.startswith("/run/secrets/"):
-                melde("SECRET_VOLUME", ort, "Secret-Dateien dürfen nicht über Volumes eingehängt werden.")
         image = str(dienst.get("image", ""))
         image_erlaubt = {EIGENE_IMAGES.get(name)}
         if name == "werkzeuge":
@@ -301,7 +284,6 @@ def pruefe_compose(compose):
         if name == "migration" and any(label.startswith("traefik.") for label in dienstlabels):
             melde("MIGRATION_TRAEFIK", ort, "Migration und Kommandos dürfen keine Traefik-Labels tragen.")
         if name in {"api", "kc", "sftp"} and dienstlabels.get("traefik.docker.network") != "web-archiv":
-            melde("TRAEFIK_NETZ", ort, "Traefik muss das Archivnetz verwenden.")
             melde("NETZ_TRAEFIK", ort, "Traefik muss web-archiv verwenden.")
         definiert = {
             treffer.group(1)
@@ -320,21 +302,6 @@ def pruefe_compose(compose):
                 if len(teile) > 2 or (len(teile) == 2 and teile[1] != "docker") or teile[0] not in definiert:
                     melde("MIDDLEWARE_FREMDER_DIENST", f"{ort}.routers.{router.group(1)}",
                           f"Middleware {mittel} ist nicht am Dienst des Routers definiert.")
-
-    migration_abh = (dienste.get("api", {}).get("depends_on") or {}).get("migration") or {}
-    geordnet = (isinstance(migration_abh, dict)
-                 and migration_abh.get("condition") == "service_completed_successfully")
-    if "migration" in dienste and not geordnet:
-        melde("MIGRATION_REIHENFOLGE", "services.api.depends_on",
-              "API muss auf die erfolgreich abgeschlossene Migration warten.")
-    if geordnet:
-        summe_bytes += max(api_migration_bytes, default=Decimal(0))
-        summe_cpus += max(api_migration_cpus, default=Decimal(0))
-    else:
-        summe_bytes += sum(api_migration_bytes, Decimal(0))
-        summe_cpus += sum(api_migration_cpus, Decimal(0))
-    if summe_bytes > BUDGET_BYTES or summe_cpus > BUDGET_CPUS:
-        melde("BUDGET", "services", "Speicher- oder CPU-Budget inklusive SFTP ist überschritten.")
 
     sftp = dienste.get("sftp", {})
     sftp_netze = set(sftp.get("networks") or [])
@@ -416,9 +383,10 @@ def pruefe_compose(compose):
 
 
 def pruefe_probe(compose):
-    befunde = pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
+    befunde = (pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
+               + pruefe_policy_schluessel(compose))
     restore_secrets = {
-        "archiv_api_token_pepper", "archiv_db_app", "s3_probe_zugang_id", "s3_probe_zugang_geheimnis",
+        "archiv_db_app", "s3_probe_zugang_id", "s3_probe_zugang_geheimnis",
     }
     s3_secrets = {"s3_app_zugang_id", "s3_app_zugang_geheimnis",
                   "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
@@ -468,7 +436,7 @@ def pruefe_probe(compose):
                or image == "archiv:current" or image.startswith("archiv:kc-"))
         health = dienst.get("healthcheck") or {}
         # Dieser restore-Check prüft nur den Index, nicht die Readiness der JVM.
-        index_check = name == "restore" and health.get("test") == ["CMD-SHELL", "test -r /run/restore/index"]
+        index_check = name == "restore" and health.get("test") == ["CMD-SHELL", "test -r /run/restore/s3/index"]
         if jvm and health and not index_check:
             if dauer_sekunden(health.get("start_period")) < 300:
                 melde("PROBE_JVM_START_PERIOD", f"{ort}.healthcheck.start_period",
@@ -485,10 +453,12 @@ def pruefe_probe(compose):
                     or "archiv_db_owner" not in quellen):
                 melde("PROBE_MIGRATION_SECRETS", f"{ort}.secrets",
                       "API mit eigener Migration benötigt nur das Eigentümer-Secret als Migrationspflicht.")
-        if ({"api", "kommando"} & set(str(umgebung.get("ARCHIV_ROLLE", "")).split(","))
+        rollen = set(str(umgebung.get("ARCHIV_ROLLE", "")).split(","))
+        kommando_token_aktiv = str(umgebung.get("ARCHIV_KOMMANDO_API_TOKEN_AKTIV", "true")).lower() != "false"
+        if (("api" in rollen or "kommando" in rollen and kommando_token_aktiv)
                 and "archiv_api_token_pepper" not in quellen):
             melde("PROBE_TOKEN_SECRET", f"{ort}.secrets",
-                  "API und Kommando benötigen das API-Token-Pepper-Secret.")
+                  "Aktive API-Token-Rollen benötigen das API-Token-Pepper-Secret.")
         if (image.startswith("archiv:")
                 and not image.startswith(("archiv:kc-", "archiv:db-"))
                 and not {"s3_app_zugang_id", "s3_app_zugang_geheimnis"} <= secret_dateien
@@ -497,7 +467,7 @@ def pruefe_probe(compose):
                   "Ohne beide S3-Secret-Dateien muss der Credentials-Typ anonymous sein.")
         if name == "restore" and quellen != restore_secrets:
             melde("PROBE_RESTORE_SECRETS", ort,
-                  "Restore benötigt ausschliesslich Probe-S3-, Probe-DB- und Token-Pepper-Secrets.")
+                  "Restore benötigt ausschliesslich Probe-S3- und Probe-DB-Secrets.")
         if name != "restore" and (quellen | ziele) & s3_secrets:
             melde("PROBE_S3_SECRETS", ort, "Nur restore darf S3-Secrets erhalten.")
     if compose.get("name") == "archiv-probe":

@@ -27,8 +27,9 @@ Lasttests (Verfügbarkeit nur als Angriffsfläche: Ressourcengrenzen, Drosselung
 Review-Aufgabe nicht auf `main` liegen (z. B. Spec 08 Löschung, Spec 10 Bereitstellung), sie werden beim Umsetzen nach
 Requirement 1.4 geprüft.
 
-Einordnung: Wellen 42 bis 46. Welle 42 bis 44 (Priorität 1) vor Spec 01, Aufgabe 31.8 (Go/No-go, Richtwert 31.12.2026);
-Welle 45 (Priorität 2 und 3, externer Penetrationstest) vor dem Gate Phase 3; Welle 46 nimmt die Behebungen auf.
+Einordnung: Wellen 42 bis 46. Welle 42 bis 44 (Priorität 1) vor Spec 01, Aufgabe 31.8 (Go/No-go am 18.12.2026);
+Welle 43 endet am 14.12.2026, Welle 44 und die Abnahme 44.7 am 15.12.2026. Welle 45 (Priorität 2 und 3, externer
+Penetrationstest) vor dem Gate Phase 3; Welle 46 nimmt die Behebungen auf.
 Schreibweise der Akzeptanzkriterien und Nachweis-Vermerke («Nachweis: manuell [Fabian]», «Nachweis: Dokument»,
 «Nachweis: JUnit») wie in Spec 01. Diese Spec hat keine eigenen Feature-Dateien und keinen Tag `@spec-13`: Ihre
 Kriterien beschreiben Prüfungen und Dokumente. Regressionstests zu Befunden gehören zur Spec, deren Anforderung der

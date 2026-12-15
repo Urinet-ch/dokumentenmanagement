@@ -30,6 +30,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
 
     static final String PFLICHT = "archiv.secrets.pflicht";
     static final String PFLICHT_MIGRATION = "archiv.secrets.pflicht-migration";
+    static final String KOMMANDO_API_TOKEN_AKTIV = "archiv.kommando.api-token-aktiv";
     static final String MIGRIEREN = "quarkus.liquibase.migrate-at-start";
     static final String GETRENNTE_MIGRATION = "archiv.db.migration-separat";
     static final String ADMIN_URL = "archiv.verwaltung.keycloak.basis-url";
@@ -86,7 +87,10 @@ public class SecretPruefung implements ConfigSourceInterceptor {
         if (brauchtEigentuemer) {
             pflicht.addAll(werte(lesen, PFLICHT_MIGRATION));
         }
-        boolean tokenRolle = rollen.contains("api") || rollen.contains("kommando");
+        ConfigValue kommandoApiTokenAktiv = lesen.apply(KOMMANDO_API_TOKEN_AKTIV);
+        boolean tokenRolle = rollen.contains("api") || (rollen.contains("kommando")
+                && (kommandoApiTokenAktiv == null || kommandoApiTokenAktiv.getValue() == null
+                || !kommandoApiTokenAktiv.getValue().equalsIgnoreCase("false")));
         if (tokenRolle && !pflicht.isEmpty()) {
             pflicht.add("archiv_db_app");
             pflicht.add("archiv_api_token_pepper");

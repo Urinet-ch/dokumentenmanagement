@@ -1201,7 +1201,8 @@ public class WissenIngestSchritte {
             volltext.append("Synthetische Seite ").append(i).append('\f');
         }
         ausfuehren("update " + schema(mandant) + ".dokument set volltext = ?, seiten = ?, s3_pdfa = ?, "
-                + "s3_version_pdfa = 'v1', pdfa_fehlt = false where id = ?", volltext.toString(), seiten,
+                + "s3_version_pdfa = 'v1', pdfa_fehlt = false, archiviert = clock_timestamp() where id = ?",
+                volltext.toString(), seiten,
                 "archiv/2026/" + id + "/pdfa.pdf", id);
     }
 

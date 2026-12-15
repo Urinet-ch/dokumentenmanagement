@@ -1,0 +1,6 @@
+Regel-ID	Name	Stufe der Behandlung	Begründung	Stand
+10024	Prüfung von Abfragefeldern	Befund prüfen	Einzelne API-Scan-Meldungen als Fehlalarm bewertet; Regel bleibt aktiv.	Lokal bewertet; Baseline offen
+10035	HSTS	offen	Ein Baseline-Bezug ist dokumentiert; eine allgemeine Behandlung ist nicht festgelegt.	offen
+10055	Content Security Policy	Befund	Lokales Restrisiko angenommen; Regel bleibt aktiv.	Lokal bewertet; Staging offen
+100000	Prüfung von Clientantworten	Befund prüfen	Einzelne API-Scan-Meldungen als Fehlalarm bewertet; Regel bleibt aktiv.	Lokal bewertet; Baseline offen
+offen	Weitere passive Regeln	offen	Ein vollständiger Regelkatalog ist im Repository nicht festgehalten.	offen

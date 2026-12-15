@@ -33,7 +33,9 @@
     "IDENTITY_PROVIDER_LOGIN_ERROR",
     "IDENTITY_PROVIDER_FIRST_LOGIN_ERROR",
     "FEDERATED_IDENTITY_LINK",
-    "REMOVE_FEDERATED_IDENTITY"
+    "REMOVE_FEDERATED_IDENTITY",
+    "UPDATE_CREDENTIAL",
+    "REMOVE_CREDENTIAL"
   ],
   "adminEventsEnabled": true,
   "adminEventsDetailsEnabled": false,
@@ -401,11 +403,27 @@
       ]
     }
   },
+  "scopeMappings": [
+    {
+      "client": "archiv-pwa",
+      "roles": ["inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", "default-roles-urinet-archiv", "uma_authorization", "offline_access"]
+    },
+    {
+      "client": "archiv-verwaltung",
+      "roles": ["inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", "default-roles-urinet-archiv", "uma_authorization", "offline_access"]
+    }
+  ],
   "clientScopeMappings": {
     "account": [
       {
         "client": "account-console",
         "roles": ["manage-account", "view-profile"]
+      }
+    ],
+    "realm-management": [
+      {
+        "client": "archiv-verwaltung",
+        "roles": ["query-users", "view-users", "manage-users"]
       }
     ]
   },
@@ -659,6 +677,7 @@
       "clientId": "archiv-verwaltung",
       "name": "UriNet Archiv (Verwaltung)",
       "enabled": true,
+      "fullScopeAllowed": false,
       "protocol": "openid-connect",
       "publicClient": false,
       "bearerOnly": false,
@@ -676,6 +695,7 @@
       "clientId": "archiv-pwa",
       "name": "UriNet Archiv (PWA)",
       "enabled": true,
+      "fullScopeAllowed": false,
       "protocol": "openid-connect",
       "publicClient": true,
       "standardFlowEnabled": true,
@@ -1206,6 +1226,37 @@
       "attributes": {
         "mandant": [
           "urinet"
+        ]
+      },
+      "realmRoles": [
+        "inhaber",
+        "default-roles-urinet-archiv"
+      ],
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test-Passwort-1",
+          "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Test",
+          "secretData": "{\"value\": \"urinet-archiv-test-otp-nur-lokal\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
+      "username": "inhaber-privat-test",
+      "enabled": true,
+      "email": "inhaber-privat-test@example.invalid",
+      "emailVerified": true,
+      "firstName": "Inhaber",
+      "lastName": "privat",
+      "attributes": {
+        "mandant": [
+          "verwaltung-isolation"
         ]
       },
       "realmRoles": [

@@ -22,6 +22,11 @@ const fehler = (status: number, mehr: Partial<Extract<Ausgang, { art: 'abgelehnt
 });
 
 describe('bewerten (Req 4.5, 4.6, 4.8)', () => {
+  it('zählt eine wegen Inhaberwechsel unterbrochene Übertragung nicht als Fehlversuch', () => {
+    expect(bewerten(eintrag(2), { art: 'unterbrochen' }, true, MELDUNGEN))
+      .toEqual({ art: 'behalten', eintrag: eintrag(2) });
+  });
+
   it('löscht angenommene Einträge und Dubletten', () => {
     const ausgang: Ausgang = {
       art: 'angenommen',

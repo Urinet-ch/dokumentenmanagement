@@ -17,12 +17,19 @@ services:
         source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/manifest-probe.pub.pem
         target: /run/manifest-probe.pub.pem
         read_only: true
+  restore-vorbereitung:
+    image: ${ARCHIV_PROBE_API_IMAGE:?}
+    environment:
+      ARCHIV_MANIFEST_OEFFENTLICHER_SCHLUESSEL_DATEI: /run/manifest-probe.pub.pem
+    volumes:
+      - type: bind
+        source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/manifest-probe.pub.pem
+        target: /run/manifest-probe.pub.pem
+        read_only: true
       - type: bind
         source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
         target: /run/restore
         read_only: true
-    secrets:
-      - archiv_api_token_pepper
   restore-db:
     image: ${ARCHIV_PROBE_DB_IMAGE:?}
     volumes:
@@ -70,6 +77,8 @@ volumes:
     name: ${COMPOSE_PROJECT_NAME:?}-daten
   arbeit:
     name: ${COMPOSE_PROJECT_NAME:?}-arbeit
+  restore_sammlung:
+    name: ${COMPOSE_PROJECT_NAME:?}-restore-sammlung
 
 secrets:
   archiv_db_app:

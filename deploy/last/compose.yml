@@ -13,7 +13,7 @@ services:
     user: "10001:10001"
     init: true
     mem_limit: 1024m
-    cpus: 0.6
+    cpus: 0.2
     tmpfs: [/tmp:size=16m]
     volumes:
       - arbeit:/var/lib/archiv/arbeit
@@ -72,8 +72,8 @@ services:
     <<: *haertung
     image: ${LAST_WERKZEUGE_IMAGE:?Werkzeug-Image mit SHA-256-Digest einsetzen}
     user: "10001:10001"
-    mem_limit: 640m
-    cpus: 0.6
+    mem_limit: 384m
+    cpus: 0.5
     pids_limit: 64
     init: true
     tmpfs: [/tmp:size=16m,mode=1777]
@@ -112,7 +112,7 @@ services:
     <<: *haertung
     image: ${LAST_KC_IMAGE:?Freigegebenes Archiv-Keycloak-Image mit Digest einsetzen}
     user: "1000:1000"
-    mem_limit: 768m
+    mem_limit: 640m
     cpus: 0.6
     tmpfs:
       - /tmp:size=32m

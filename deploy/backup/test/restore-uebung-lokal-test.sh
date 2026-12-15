@@ -1,13 +1,37 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
+source "$repo_root/deploy/backup/test/shelltest-diagnose.sh"
 script="$repo_root/deploy/backup/restore-uebung-lokal.sh"
+port_script="$repo_root/deploy/backup/test/freier-testport.py"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
 production_compose_file="$repo_root/deploy/infomaniak/compose.yml"
 properties_file="$repo_root/backend/src/main/resources/application.properties"
+runbook="$repo_root/docs/betrieb/restore-probe-diagnose.md"
 temp=$(mktemp -d)
-trap 'rm -rf -- "$temp"' EXIT
+shelltest_start "$temp"
+
+test_port=$(python3 "$port_script")
+assert grep -Eq '^[0-9]+$' <<<"$test_port"
+assert test "$test_port" -gt 0
+assert test "$test_port" -le 65535
+python3 - "$test_port" <<'PY'
+import socket
+import sys
+
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+    sock.bind(("", int(sys.argv[1])))
+PY
+# shellcheck disable=SC2016 # Die gesuchten Ausdrücke sind wörtliche Skripttexte.
+assert grep -Fq 'python3 "$repo_root/deploy/backup/test/freier-testport.py"' "$script"
+# shellcheck disable=SC2016 # Der Ausdruck prüft die Property-Übergabe als Skripttext.
+assert grep -Fq '"-Dquarkus.http.test-port=$test_port"' "$script"
+assert test -z "$(grep -n '19004' "$script" "$repo_root/tools/probe-lokal.sh" || true)"
+assert grep -Fq 'archiv_probe_restore_sammlung' "$runbook"
+assert grep -Fq 'com.docker.compose.project' "$runbook"
+assert grep -Fq 'archiv_probe_restore_sammlung archiv-probe restore_sammlung' "$runbook"
+assert grep -Fq 'docker volume rm archiv_probe_restore_sammlung' "$runbook"
 
 bin="$temp/bin"
 mkdir -p "$bin"
@@ -16,13 +40,6 @@ export MOCK_BACKUP_TEST="$repo_root/deploy/backup/test/taeglich-test.sh"
 export MOCK_TAEGLICH_SCRIPT="$repo_root/deploy/backup/taeglich.sh"
 export MOCK_IMAGES="$temp/images"
 : > "$MOCK_LOG"
-
-assert() {
-  if ! "$@"; then
-    printf 'Test fehlgeschlagen: %s\n' "$*" >&2
-    exit 1
-  fi
-}
 
 compose_images() {
   awk '$1 == "image:" { print $2 }' "$compose_file"
@@ -166,7 +183,7 @@ if [[ ${1:-} == "$MOCK_TAEGLICH_SCRIPT" ]]; then
   for datei in archiv.dump keycloak.dump; do
     printf 'synthetisch:%s\n' "$datei" > "$lauf/$datei.age"
   done
-  for mandant in urinet vhf-gsk; do
+  for mandant in urinet fabian-aschwanden vhf-gsk; do
     for art in inventar bucket; do
       if [[ ${MOCK_FEHLENDER_BUCKET:-} == "$mandant" && $art == bucket ]]; then
         continue
@@ -254,11 +271,13 @@ if [[ ${1:-} == compose ]]; then
     *" config --images "*) awk '$1 == "image:" { print $2 }' "$datei" ;;
     *" ps --quiet db "*) printf 'mock-container\n' ;;
     *" exec -T db psql "*)
-      if [[ $* == *"to_regclass('m_vhf_gsk.dokument')"* && ${MOCK_FEHLENDES_SCHEMA:-} == vhf-gsk ]]; then
+      if [[ $* == *"to_regclass('m_fabian_aschwanden.dokument')"* && ${MOCK_FEHLENDES_SCHEMA:-} == fabian-aschwanden ]]; then
         exit 0
       fi
       if [[ $* == *"to_regclass('m_urinet.dokument')"* ]]; then
         printf 'm_urinet.dokument\n'
+      elif [[ $* == *"to_regclass('m_fabian_aschwanden.dokument')"* ]]; then
+        printf 'm_fabian_aschwanden.dokument\n'
       elif [[ $* == *"to_regclass('m_vhf_gsk.dokument')"* ]]; then
         printf 'm_vhf_gsk.dokument\n'
       else
@@ -347,22 +366,35 @@ MOCK
 chmod +x "$bin"/*
 export PATH="$bin:$PATH"
 
+SHELLTEST_RELEVANT_STDOUT="$temp/erfolg.stdout"
+SHELLTEST_RELEVANT_STDERR="$temp/erfolg.stderr"
 if ! "$script" >"$temp/erfolg.stdout" 2>"$temp/erfolg.stderr"; then
-  cat "$temp/erfolg.stderr" >&2
-  exit 1
+  shelltest_abbruch 'Restore-Übung mit synthetischer Sicherung' \
+    'Vollständiger lokaler Restore-Roundtrip mit Exit-Code 0' \
+    "$temp/erfolg.stdout" "$temp/erfolg.stderr"
 fi
+SHELLTEST_RELEVANT_STDOUT=
+SHELLTEST_RELEVANT_STDERR=
 assert grep -q '^OK      Shelltests des täglichen Exports' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase quelle' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter täglicher Export' "$temp/erfolg.stdout"
 assert grep -q '^OK      Lauf-Manifest prüfen, synthetische Artefakte sammeln und Restore-Index schreiben' "$temp/erfolg.stdout"
-assert grep -q '^OK      Fehlendes Artefakt vor dem Start von restore zurückweisen' "$temp/erfolg.stdout"
+assert grep -q '^OK      Fehlendes Artefakt vor API-Stopp zurückweisen' "$temp/erfolg.stdout"
 assert grep -q '^OK      compose run --rm restore und Prüflauf' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase probe-buckets' "$temp/erfolg.stdout"
 assert grep -q '^OK      Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Vollständiger lokaler Sicherungs-Roundtrip abgeschlossen' "$temp/erfolg.stdout"
+gate_pruefung=$(grep -nF 'probe-fehlt.log' "$script" | cut -d: -f1)
+api_stopp=$(grep -nF 'compose stop api kc >/dev/null' "$script" | cut -d: -f1)
+assert test -n "$gate_pruefung"
+assert test -n "$api_stopp"
+assert test "$gate_pruefung" -lt "$api_stopp"
 assert grep -q "shelltest $MOCK_BACKUP_TEST" "$MOCK_LOG"
 assert grep -q "taeglich $MOCK_TAEGLICH_SCRIPT" "$MOCK_LOG"
-assert grep -Eq 'mvn cwd=.* -ntp -Dquarkus.http.test-port=0 -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi -DskipTests package' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -ntp -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi -DskipTests package' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -Dtest=SicherungPaketRoundtripTest -Dquarkus.http.test-port=[1-9][0-9]{0,4} .* -Darchiv.restore.phase=quelle' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -Dtest=SicherungPaketRoundtripTest -Dquarkus.http.test-port=[1-9][0-9]{0,4} .* -Darchiv.restore.phase=probe-buckets' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -Dtest=SicherungPaketRoundtripTest -Dquarkus.http.test-port=[1-9][0-9]{0,4} .* -Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=quelle' "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=quelle' "$MOCK_LOG"
@@ -388,16 +420,17 @@ for dienst in kc kc_restore; do
     exit 1
   fi
 done
-assert grep -q '^ARCHIV_MANDANTEN=urinet vhf-gsk$' "$MOCK_LOG"
+assert grep -q '^ARCHIV_MANDANTEN=urinet fabian-aschwanden vhf-gsk$' "$MOCK_LOG"
 assert grep -q 'docker compose --project-name archiv-restore-' "$MOCK_LOG"
 assert grep -q 'run --rm restore' "$MOCK_LOG"
 assert test "$(grep -c 'run --rm restore' "$MOCK_LOG")" -eq 1
 assert grep -q 'down --remove-orphans --volumes' "$MOCK_LOG"
-assert grep -q 'docker build --tag archiv:restore-roundtrip-archiv-restore-' "$MOCK_LOG"
+assert grep -q 'docker build --target archiv --tag archiv:restore-roundtrip-archiv-restore-' "$MOCK_LOG"
 assert grep -q 'docker build --tag archiv:restore-roundtrip-kc-archiv-restore-' "$MOCK_LOG"
 assert grep -q 'docker image rm archiv:restore-roundtrip-archiv-restore-' "$MOCK_LOG"
 assert grep -q 'docker image rm archiv:restore-roundtrip-kc-archiv-restore-' "$MOCK_LOG"
 assert grep -q '^OK      SHA256SUMS des Sicherungspakets prüfen' "$temp/erfolg.stdout"
+assert grep -q '^OK      Falschen age-Schlüssel zurückweisen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Manipulierte SHA256SUMS zurückweisen' "$temp/erfolg.stdout"
 for ziel in 'kc 9000 /health/ready' 'api 8080 /q/health/ready'; do
   assert grep -q "exec -T db timeout 3 bash -c .* _ $ziel\$" "$MOCK_LOG"
@@ -451,6 +484,8 @@ fehlendes=$(grep '/minio:' "$MOCK_IMAGES")
 erwarte_abbruch 2 "docker pull $fehlendes" "MOCK_FEHLENDES_IMAGE=$fehlendes"
 erwarte_abbruch 3 'SHA256SUMS nennt nicht genau die verschlüsselten Dateien' MOCK_SUMS_LUECKE=1
 erwarte_abbruch 3 'Compose-Port von minio fehlt' MOCK_PORT_NULL=1
+erwarte_abbruch 3 'Sicherungspaket für Mandant fabian-aschwanden ist unvollständig (bucket-fabian-aschwanden.bin fehlt)' \
+  MOCK_FEHLENDER_BUCKET=fabian-aschwanden
 erwarte_abbruch 3 'Sicherungspaket für Mandant vhf-gsk ist unvollständig (bucket-vhf-gsk.bin fehlt)' \
   MOCK_FEHLENDER_BUCKET=vhf-gsk
 

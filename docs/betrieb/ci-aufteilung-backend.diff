@@ -1,0 +1,31 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -337,5 +337,27 @@
+         run: |
+           python3 .github/scripts/backend-test-shard.py backend/src/test/java "$SHARD" > "$RUNNER_TEMP/shard.txt"
++          python3 - "$SHARD" "$RUNNER_TEMP/shard.txt" <<'PY'
++          import pathlib
++          import sys
++
++          shard = sys.argv[1]
++          datei = pathlib.Path(sys.argv[2])
++          klasse = "**/ch/urinet/archiv/sicherheit/KeycloakCliExportTest.java"
++          klassen = datei.read_text(encoding="utf-8").splitlines()
++
++          if shard == "1":
++              if klasse in klassen:
++                  raise SystemExit(f"{klasse} ist bereits Shard 1 zugeteilt")
++              klassen.append(klasse)
++          elif shard == "2":
++              if klassen.count(klasse) != 1:
++                  raise SystemExit(f"{klasse} muss genau einmal in Shard 2 stehen")
++              klassen.remove(klasse)
++          else:
++              raise SystemExit(f"Unbekannter Shard: {shard}")
++
++          datei.write_text("\n".join(sorted(klassen)) + "\n", encoding="utf-8")
++          PY
+           .github/scripts/testklassen-der-gruppe.sh --alle > "$RUNNER_TEMP/gruppenklassen.txt"
+           mvn -B -ntp -f backend/pom.xml verify -Dquarkus.quinoa=false \
+             -DexcludedGroups=szenarien-1,szenarien-2,start-1,start-2,start-3,start-4 \

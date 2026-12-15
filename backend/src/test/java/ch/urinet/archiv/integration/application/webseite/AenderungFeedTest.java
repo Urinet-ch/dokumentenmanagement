@@ -111,6 +111,9 @@ class AenderungFeedTest {
     private UUID anlegen(String vertraulichkeit, boolean bestaetigt, String status) throws SQLException {
         UUID id = Testdokumente.anlegen(datenquelle,
                 new Testdokumente.Angaben(MANDANT, null, vertraulichkeit, bestaetigt, "probe", null, status));
+        if ("ARCHIVIERT".equals(status)) {
+            ausfuehren("update m_urinet.dokument set archiviert = clock_timestamp() where id = ?", id);
+        }
         dokumente.add(id);
         return id;
     }

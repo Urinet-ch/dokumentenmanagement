@@ -95,7 +95,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Und CSV und XLSX enthalten dieselben bestätigten Zeilen samt Dokumentreferenz
     Und das Folgejahr enthält nur die bestätigte andere Kategorie, auch im Export
 
-  @steuer-uebersicht @req-8.5 @infra-steuer-uebersicht-testsetup @infra-steuer-uebersicht-testaufraeumen
+  @steuer-uebersicht @req-8.5 @infra-steuer-uebersicht-testsetup @infra-steuer-uebersicht-testaufraeumen @kbinventar-steuer
   Szenario: Inhaber darf die verfügbaren Steueraktionen ausführen
     Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
     Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert

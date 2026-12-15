@@ -1,17 +1,27 @@
 package ch.urinet.archiv.sicherheit;
 
+import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import jakarta.annotation.security.RolesAllowed;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.lang.reflect.AnnotatedElement;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,6 +39,32 @@ class RealmExportTest {
             "saml.signing.private.key", "saml.encryption.private.key");
     private static final String LOKAL = "http://localhost:8080";
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Test
+    void scopeMappingsEnthaltenAlleVerwendetenRealmRollen() throws IOException {
+        Set<String> apiScopes = Arrays.stream(ApiTokenScope.values()).map(ApiTokenScope::rolle)
+                .collect(Collectors.toSet());
+        Set<String> rollen = new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .importPackages("ch.urinet.archiv").stream().map(JavaClass::reflect)
+                .flatMap(klasse -> Stream.concat(Stream.of(klasse), Arrays.stream(klasse.getDeclaredMethods())))
+                .map(element -> ((AnnotatedElement) element).getAnnotation(RolesAllowed.class))
+                .filter(java.util.Objects::nonNull).flatMap(annotation -> Arrays.stream(annotation.value()))
+                .filter(rolle -> !apiScopes.contains(rolle)).collect(Collectors.toSet());
+        Set<String> archivRollen = Arrays.stream(Rolle.values()).map(Rolle::code).collect(Collectors.toSet());
+        assertThat(rollen).isNotEmpty().containsAll(archivRollen);
+        assertThat(archivRollen).containsAll(rollen);
+        JsonNode export = JSON.readTree(KEYCLOAK.resolve("realm-export.json").toFile());
+        for (String client : List.of("archiv-pwa", "archiv-verwaltung")) {
+            List<JsonNode> mappings = new ArrayList<>();
+            export.path("scopeMappings").forEach(mapping -> {
+                if (client.equals(mapping.path("client").asText())) {
+                    mappings.add(mapping);
+                }
+            });
+            assertThat(mappings).as("Scope-Zuordnung für %s", client).hasSize(1);
+            assertThat(mappings.getFirst().path("roles")).extracting(JsonNode::asText).containsAll(rollen);
+        }
+    }
 
     @Test
     void exportOhnePersonenUndOhneSecrets() throws IOException {
@@ -49,6 +85,8 @@ class RealmExportTest {
 
         JsonNode verwaltung = client(export, "archiv-verwaltung");
         JsonNode pwa = client(export, "archiv-pwa");
+        assertThat(pwa.path("fullScopeAllowed").asBoolean(true)).isFalse();
+        assertThat(verwaltung.path("fullScopeAllowed").asBoolean(true)).isFalse();
         List<JsonNode> defaultRoles = new ArrayList<>();
         export.path("roles").path("realm").forEach(role -> {
             if ("default-roles-urinet-archiv".equals(role.path("name").asText())) {
@@ -100,6 +138,7 @@ class RealmExportTest {
             boolean ohneSecret = client.path("publicClient").asBoolean() || client.path("bearerOnly").asBoolean()
                     || "archiv-verwaltung".equals(client.path("clientId").asText());
             assertThat(ohneSecret).as(client.path("clientId").asText()).isTrue();
+            assertThat(client.has("secret")).as(client.path("clientId").asText()).isFalse();
         }
         assertThat(export.toString()).doesNotContain("localhost");
         assertThat(export.path("eventsEnabled").asBoolean()).isTrue();
@@ -126,7 +165,7 @@ class RealmExportTest {
                 .extracting(JsonNode::asText)
                 .contains("LOGIN_ERROR", "IDENTITY_PROVIDER_LOGIN", "IDENTITY_PROVIDER_LOGIN_ERROR",
                         "IDENTITY_PROVIDER_FIRST_LOGIN_ERROR", "FEDERATED_IDENTITY_LINK",
-                        "REMOVE_FEDERATED_IDENTITY");
+                        "REMOVE_FEDERATED_IDENTITY", "UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL");
         assertThat(export.path("authenticationFlows").findValuesAsText("alias"))
                 .contains("google-nur-verknuepft", "google-totp-pflicht");
     }
@@ -161,6 +200,28 @@ class RealmExportTest {
         assertThat(bearbeiten.get("firstName")).containsExactly("admin");
         assertThat(bearbeiten.get("lastName")).containsExactly("admin");
         assertThat(ansehen.get("mandant")).containsExactly("admin");
+        JsonNode mandant = null;
+        for (JsonNode attribut : attribute) {
+            if ("mandant".equals(attribut.path("name").asText())) {
+                mandant = attribut;
+            }
+        }
+        assertThat(mandant.path("multivalued").asBoolean(true)).isFalse();
+        assertThat(mandant.path("required").path("roles")).extracting(JsonNode::asText).containsExactly("admin");
+        assertThat(mandant.path("validations").path("pattern").path("pattern").asText())
+                .isEqualTo("^[a-z0-9]+(-[a-z0-9]+)*$");
+        JsonNode mandantMapper = null;
+        for (JsonNode mapper : client(export, "archiv-pwa").path("protocolMappers")) {
+            if ("mandant".equals(mapper.path("name").asText())) {
+                mandantMapper = mapper;
+            }
+        }
+        assertThat(mandantMapper).isNotNull();
+        assertThat(mandantMapper.path("protocolMapper").asText()).isEqualTo("oidc-usermodel-attribute-mapper");
+        assertThat(mandantMapper.path("config").path("user.attribute").asText()).isEqualTo("mandant");
+        assertThat(mandantMapper.path("config").path("claim.name").asText()).isEqualTo("mandant");
+        assertThat(mandantMapper.path("config").path("multivalued").asText()).isEqualTo("false");
+        assertThat(mandantMapper.path("config").path("access.token.claim").asText()).isEqualTo("true");
         for (String name : List.of("username", "email", "firstName", "lastName")) {
             assertThat(ansehen.get(name)).containsExactly("admin", "user");
         }

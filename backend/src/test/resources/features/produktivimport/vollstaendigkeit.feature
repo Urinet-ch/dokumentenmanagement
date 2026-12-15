@@ -19,6 +19,16 @@ Funktionalität: Vollständigkeitsbericht im Chat
     Und «inhaber-urinet» im Chat die Vollständigkeit für das Geschäftsjahr «2003» abfragt
     Dann sind die drei Bestandszähler wieder auf dem vorherigen Stand
 
+  @req-16.8
+  Szenario: Belege 2026 bleiben trotz Eingang 2027 im Vollständigkeitsbericht 2026
+    Angenommen im Mandanten «urinet» liegen diese weiteren Dokumente für die Lückenprüfung:
+      | art                | vertraulichkeit | datum      | belegnummer | status     | bestaetigt |
+      | AUSGANGSRECHNUNG   | NORMAL          | 2026-01-15 | 2026-001    | ARCHIVIERT | ja         |
+      | AUSGANGSRECHNUNG   | NORMAL          | 2026-01-16 | 2026-003    | ARCHIVIERT | ja         |
+    Und die Belege der Vollständigkeitsprüfung gingen am "2027-01-05T00:30:00Z" ein
+    Wenn «inhaber-urinet» im Chat die Vollständigkeit für das Geschäftsjahr «2026» abfragt
+    Dann fehlen bei den Ausgangsrechnungen die Nummern «2026-002»
+
   @req-12.4
   Szenariogrundriss: Der Bericht ist nur mit dem Leserecht für den Lückenbericht verfügbar
     Wenn «<benutzer>» den Vollständigkeitsbericht für das Geschäftsjahr 2003 über die API abfragt

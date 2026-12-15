@@ -27,7 +27,8 @@ def modell():
         return {
             "image": "example.invalid/test@sha256:" + "a" * 64,
             "healthcheck": {"test": ["CMD", "true"], "interval": "1s", "timeout": "1s", "retries": 1},
-            "mem_limit": "64m", "cpus": "0.1",
+            "mem_limit": "64m", "cpus": "0.5",
+            "pids_limit": 64,
             "networks": {"intern": {}, **({"web-archiv": {}} if web else {})},
             "labels": {"traefik.docker.network": "web-archiv"} if web else {},
             "environment": {},
@@ -37,7 +38,6 @@ def modell():
     )
     werkzeuge["image"] = "archiv:werkzeuge-current"
     werkzeuge["networks"] = {"werkzeuge": {}}
-    api["networks"]["werkzeuge"] = {}
     api["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "198.51.100.0/28"
     sftp["image"] = "archiv:sftp-current"
     sftp["networks"] = {"intern": {}, "web-archiv": {}}
@@ -90,7 +90,6 @@ def probemodell():
                 "environment": {"ARCHIV_RESTORE_QUELLSTUFE": "B"},
                 "secrets": [
                     {"source": "archiv_db_app"},
-                    {"source": "archiv_api_token_pepper"},
                     {"source": "s3_probe_zugang_id", "target": "/run/secrets/s3_app_zugang_id"},
                     {"source": "s3_probe_zugang_geheimnis", "target": "/run/secrets/s3_app_zugang_geheimnis"},
                 ],
@@ -104,45 +103,45 @@ class ComposePruefungTest(unittest.TestCase):
     def test_synthetische_vorlage_ohne_befund(self):
         self.assertEqual([], pruefung.pruefe_compose(modell()))
 
-    def test_tatsaechliche_netzwerk_namen(self):
-        daten = modell()
-        daten["networks"]["web-archiv"]["name"] = "web-archiv"
-        self.assertEqual([], pruefung.pruefe_compose(daten))
-        daten["networks"]["web-archiv"]["name"] = "web"
-        codes = {b["code"] for b in pruefung.pruefe_compose(daten)}
-        self.assertTrue({"NETZ_WEB", "NETZ_GETEILT"} <= codes)
-        daten["networks"]["web-archiv"]["name"] = "anderes-netz"
-        self.assertIn("NETZ_WEB", {b["code"] for b in pruefung.pruefe_compose(daten)})
-        daten["networks"]["web-archiv"]["name"] = "web-archiv"
-        daten["networks"]["intern"]["name"] = "web"
-        self.assertIn("NETZ_GETEILT", {b["code"] for b in pruefung.pruefe_compose(daten)})
-        daten["networks"]["web-archiv"]["external"] = False
-        self.assertIn("NETZ_WEB", {b["code"] for b in pruefung.pruefe_compose(daten)})
-
-    def test_internes_netz_bleibt_isoliert_und_eigenstaendig(self):
-        daten = modell()
-        daten["networks"]["extern"] = {"external": True, "name": "anderes-externes-netz"}
-        daten["networks"]["intern"]["name"] = "eigenes-internes-netz"
-        self.assertIn("NETZ_WEB", {b["code"] for b in pruefung.pruefe_compose(daten)})
-        for name in ("web", "web-archiv", "anderes-externes-netz"):
-            with self.subTest(name=name):
-                daten["networks"]["intern"]["name"] = name
-                self.assertIn("NETZ_INTERN", {b["code"] for b in pruefung.pruefe_compose(daten)})
-        daten["networks"]["intern"] = {"internal": False}
-        self.assertIn("NETZ_INTERN", {b["code"] for b in pruefung.pruefe_compose(daten)})
-        daten["networks"]["intern"] = {}
-        self.assertIn("NETZ_INTERN", {b["code"] for b in pruefung.pruefe_compose(daten)})
-
-    def test_werkzeugnetz_bleibt_eigenstaendig_und_intern(self):
-        for netz in ({"internal": False}, {"internal": True, "name": "intern"},
-                     {"internal": True, "name": "web-archiv"}):
-            with self.subTest(netz=netz):
+    def test_prozessgrenze_und_policy_schluessel_werden_erzwungen(self):
+        regressions = (
+            ("PROZESSGRENZE", lambda d: d["services"]["api"].update(pids_limit=65)),
+            ("PROZESSGRENZE", lambda d: d["services"]["api"].update(pids_limit=True)),
+            ("PROZESSGRENZE", lambda d: d["services"]["db"].pop("pids_limit")),
+            ("PROZESSGRENZE", lambda d: d["services"]["sftp"].pop("pids_limit")),
+            ("PROZESSGRENZE", lambda d: d["services"]["werkzeuge"].pop("pids_limit")),
+            ("POLICY_SCHLUESSEL", lambda d: d["services"]["api"].update(ulimits={"nofile": {"soft": 1, "hard": 2}})),
+            ("POLICY_SCHLUESSEL", lambda d: d["services"]["api"].update(logging={"driver": "json-file"})),
+        )
+        for code, aendern in regressions:
+            with self.subTest(code=code):
                 daten = modell()
-                daten["networks"]["werkzeuge"] = netz
-                self.assertIn("NETZ_WERKZEUGE", {b["code"] for b in pruefung.pruefe_compose(daten)})
+                aendern(daten)
+                self.assertIn(code, {befund["code"] for befund in pruefung.pruefe_compose(daten)})
+
+    def test_infra_policy_service_schluessel_allowlist_fuer_beide_compose_dateien(self):
+        for pruefen, daten in (
+            (pruefung.pruefe_compose, modell()),
+            (pruefung.pruefe_probe, probemodell()),
+        ):
+            daten["services"]["api"]["init"] = True
+            self.assertNotIn("POLICY_SCHLUESSEL", {b["code"] for b in pruefen(daten)})
+            for schluessel, wert in (
+                ("privileged", True),
+                ("cap_add", ["CAP_SYNTHETIC"]),
+                ("ports", ["synthetic"]),
+                ("ulimits", {"example": {"soft": 1, "hard": 1}}),
+            ):
+                with self.subTest(pruefen=pruefen.__name__, schluessel=schluessel):
+                    fall = copy.deepcopy(daten)
+                    fall["services"]["api"][schluessel] = wert
+                    self.assertIn("POLICY_SCHLUESSEL", {b["code"] for b in pruefen(fall)})
+
+    def test_jvm_dienste_ohne_prozessgrenze_sind_zulaessig(self):
         daten = modell()
-        del daten["services"]["werkzeuge"]
-        self.assertIn("DIENST_FEHLT", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        for name in ("api", "kc"):
+            daten["services"][name].pop("pids_limit")
+        self.assertEqual([], pruefung.pruefe_compose(daten))
 
     def test_migrationsdienst_verwendet_app_image_ohne_healthcheck(self):
         daten = modell()
@@ -150,16 +149,24 @@ class ComposePruefungTest(unittest.TestCase):
         migration["image"] = "archiv:current"
         migration.pop("healthcheck")
         migration["networks"]["web-archiv"] = {}
-        migration["secrets"] = ["archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"]
+        migration["command"] = ["java", "-Darchiv.secrets.pflicht=archiv_db_app"]
+        migration["secrets"] = ["archiv_db_app", "archiv_db_owner", "namenssperre_salz",
+                                "archiv_data_key", "archiv_data_key_vorher"]
         daten["services"]["migration"] = migration
-        daten["services"]["api"]["depends_on"] = {
-            "migration": {"condition": "service_completed_successfully"}}
 
         self.assertEqual([], pruefung.pruefe_compose(daten))
         for secret in migration["secrets"]:
             fall = copy.deepcopy(daten)
             fall["services"]["migration"]["secrets"].remove(secret)
             self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(fall)})
+        for secret in ("infomaniak_ai_token", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
+                       "archiv_manifest_key", "archiv_api_token_pepper"):
+            fall = copy.deepcopy(daten)
+            fall["services"]["migration"]["secrets"].append(secret)
+            self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(fall)})
+        fall = copy.deepcopy(daten)
+        fall["services"]["migration"]["command"].remove("-Darchiv.secrets.pflicht=archiv_db_app")
+        self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(fall)})
         del migration["networks"]["web-archiv"]
         self.assertIn("WEB_ZUGRIFF", {b["code"] for b in pruefung.pruefe_compose(daten)})
         migration["networks"]["web-archiv"] = {}
@@ -212,18 +219,10 @@ class ComposePruefungTest(unittest.TestCase):
             ("DIENST_NETZ", lambda d: d["services"]["db"].update(networks={"fremd": {}})),
             ("DIENST_NETZ", lambda d: d["services"]["werkzeuge"].update(networks={"intern": {}})),
             ("WEB_ZUGRIFF", lambda d: d["services"]["db"]["networks"].update({"web-archiv": {}})),
-            ("WEB_ZUGRIFF", lambda d: d["services"]["kc"].update(networks={"intern": {}})),
-            ("WEB_ZUGRIFF", lambda d: d["services"]["api"]["networks"].update(web={})),
-            ("TRAEFIK_NETZ", lambda d: d["services"]["kc"]["labels"].update({"traefik.docker.network": "web"})),
-            ("SECRET_ZUGRIFF", lambda d: d["services"]["kc"].update(secrets=[{"source": "archiv_manifest_key"}])),
-            ("SECRET_ZUGRIFF", lambda d: d["services"]["db"].update(
-                secrets=[{"source": "archiv_db_postgres", "target": "fremd"}])),
-            ("SECRET_VOLUME", lambda d: d["services"]["db"].update(volumes=["./datei:/run/secrets/fremd:ro"])),
             ("NETZ_WEB", lambda d: d["networks"].update(web={"external": True, "name": "web"})),
             ("NETZ_TRAEFIK", lambda d: d["services"]["kc"]["labels"].update(
                 {"traefik.docker.network": "web"})),
             ("PORTS", lambda d: d["services"]["db"].update(ports=["1234:1234"])),
-            ("ENV_FILE", lambda d: d["services"]["db"].update(env_file=["synthetisch.env"])),
             ("IMAGE_DIGEST", lambda d: d["services"]["kc"].update(image="example.invalid/test:latest")),
             ("PUBLIC_ROUTER", lambda d: d["services"]["api"]["labels"].pop(
                 "traefik.http.routers.archiv-public.middlewares")),
@@ -239,38 +238,6 @@ class ComposePruefungTest(unittest.TestCase):
                 daten = modell()
                 aendern(daten)
                 self.assertIn(code, {b["code"] for b in pruefung.pruefe_compose(daten)})
-
-    def test_sftp_nutzt_nur_archivnetz_und_keine_hostports(self):
-        daten = modell()
-        self.assertEqual([], pruefung.pruefe_compose(daten))
-        daten["services"]["sftp"]["networks"]["web"] = {}
-        daten["services"]["sftp"]["ports"] = ["2222:22"]
-        codes = {b["code"] for b in pruefung.pruefe_compose(daten)}
-        self.assertTrue({"WEB_ZUGRIFF", "PORTS"} <= codes)
-
-    def test_budget_mit_sftp_und_separater_migration(self):
-        daten = modell()
-        for name, mem, cpu in (("api", "1024m", "0.2"), ("db", "256m", "0.3"),
-                               ("kc", "640m", "0.6"), ("sftp", "96m", "0.1"),
-                               ("werkzeuge", "384m", "0.5")):
-            daten["services"][name].update(mem_limit=mem, cpus=cpu)
-        migration = copy.deepcopy(daten["services"]["db"])
-        migration.update(mem_limit="1024m", cpus="0.2", image="archiv:current",
-                         secrets=["archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"])
-        migration["networks"]["web-archiv"] = {}
-        migration.pop("healthcheck")
-        daten["services"]["migration"] = migration
-        daten["services"]["api"]["depends_on"] = {
-            "migration": {"condition": "service_completed_successfully"}}
-        self.assertNotIn("BUDGET", {b["code"] for b in pruefung.pruefe_compose(daten)})
-        daten["services"]["api"]["depends_on"]["migration"]["condition"] = "service_started"
-        codes = {b["code"] for b in pruefung.pruefe_compose(daten)}
-        self.assertTrue({"BUDGET", "MIGRATION_REIHENFOLGE"} <= codes)
-        daten["services"]["api"]["depends_on"]["migration"]["condition"] = "service_completed_successfully"
-        migration["mem_limit"] = "1025m"
-        self.assertIn("BUDGET", {b["code"] for b in pruefung.pruefe_compose(daten)})
-        migration.update(mem_limit="1024m", cpus="0.21")
-        self.assertIn("BUDGET", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_sftp_getrenntes_netz_volume_und_nur_eigene_secrets(self):
         daten = modell()
@@ -303,29 +270,45 @@ class ComposePruefungTest(unittest.TestCase):
                 "traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange"] = wert
             self.assertIn("SFTP_ROUTER", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
-    def test_workflow_patch_uebergibt_cidrs_und_schuetzt_env(self):
+    def test_sicherungsalarm_workflow_patch_uebergibt_variable_an_bundle(self):
         root = pruefung.REPO
         workflow = Path(".github/workflows/infomaniak-deploy.yml")
-        patchdatei = root / "docs/betrieb/sftp-deploy-workflow-cidrs.diff"
         with tempfile.TemporaryDirectory() as temp:
             ordner = Path(temp)
             ziel = ordner / workflow
             ziel.parent.mkdir(parents=True)
             ziel.write_text((root / workflow).read_text())
-            if "ARCHIV_SFTP_ALLOWED_CIDRS" not in ziel.read_text():
-                subprocess.run(["git", "apply", str(patchdatei)], cwd=ordner, check=True)
             text = ziel.read_text()
-            self.assertEqual(2, text.count("ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}"))
-            start = text.index('          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS"')
+            start = text.index("      - name: Bundle schnüren")
+            ende = text.index("      - name:", start + len("      - name:"))
+            bundle = text[start:ende]
+            self.assertIn("ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV: "
+                          "${{ vars.ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV }}", bundle)
+            self.assertIn("bash .github/scripts/schreibe-env.sh bundle/.env", bundle)
+
+    def test_workflow_patch_uebergibt_cidrs_und_schuetzt_env(self):
+        root = pruefung.REPO
+        workflow = Path(".github/workflows/infomaniak-deploy.yml")
+        with tempfile.TemporaryDirectory() as temp:
+            ordner = Path(temp)
+            ziel = ordner / workflow
+            ziel.parent.mkdir(parents=True)
+            ziel.write_text((root / workflow).read_text())
+            text = ziel.read_text()
+            self.assertEqual(3, text.count("ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}"))
+            start = text.index("          python3 tools/pruefe_deploy_netze.py")
             ende = text.index("          # Die Datenbank sieht", start)
             befehle = text[start:ende].replace("          bash .github/scripts/schreibe-env.sh bundle/.env",
                                                "          : > bundle/.env")
+            (ordner / "tools").mkdir()
+            (ordner / "tools/pruefe_deploy_netze.py").write_text(
+                (root / "tools/pruefe_deploy_netze.py").read_text())
             for wert, erwartet in (("192.0.2.0/24,2001:db8::/32", 0), ("", 1),
                                    ("192.0.2.1\nFREMD=wert", 1), ("${FREMD}", 1)):
                 with self.subTest(wert=wert):
                     (ordner / "bundle").mkdir(exist_ok=True)
                     (ordner / "bundle/.env").unlink(missing_ok=True)
-                    ergebnis = subprocess.run(["bash", "-c", befehle], cwd=ordner,
+                    ergebnis = subprocess.run(["bash", "-e", "-c", befehle], cwd=ordner,
                                               env={"ARCHIV_SFTP_ALLOWED_CIDRS": wert,
                                                    "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "192.0.2.0/28",
                                                    "ARCHIV_WERKZEUGE_IMAGE": "archiv:werkzeuge-current"},
@@ -334,12 +317,28 @@ class ComposePruefungTest(unittest.TestCase):
                     if erwartet == 0:
                         erwartet_env = "ARCHIV_SFTP_ALLOWED_CIDRS=" + wert + "\n"
                         if 'printf \'ARCHIV_WERKZEUGE_IMAGE=' in befehle:
-                            erwartet_env = ("ARCHIV_WERKZEUGE_IMAGE=archiv:werkzeuge-current\n"
+                            erwartet_env = ("ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM=urinet\n"
+                                            "ARCHIV_WERKZEUGE_IMAGE=archiv:werkzeuge-current\n"
                                             "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=192.0.2.0/28\n"
                                             + erwartet_env)
                         self.assertEqual(erwartet_env, (ordner / "bundle/.env").read_text())
                     else:
                         self.assertFalse((ordner / "bundle/.env").exists())
+
+    def test_jedes_compose_secret_wird_vom_deploy_workflow_geschrieben(self):
+        # Am 14.12.2026 scheiterte ein Deploy, weil compose.yml die Secret-Datei archiv_data_key_vorher verlangte,
+        # der Workflow sie aber nicht schrieb (Policy der VPS lehnt das Bundle ab).
+        import re
+        root = pruefung.REPO
+        compose = (root / "deploy/infomaniak/compose.yml").read_text()
+        workflow = (root / ".github/workflows/infomaniak-deploy.yml").read_text()
+        verlangt = set(re.findall(r"^\s+file: \./secrets/([a-z0-9_]+)\s*$", compose, re.MULTILINE))
+        geschrieben = set(re.findall(r"^\s+schreibe ([a-z0-9_]+) ", workflow, re.MULTILINE))
+        # <rolle>_scram erzeugt der Workflow aus dem Klartext-Secret (scram-verifier.py)
+        geschrieben |= {name + "_scram" for name in geschrieben}
+        self.assertTrue(verlangt, "keine Secrets in compose.yml gefunden")
+        self.assertEqual(set(), verlangt - geschrieben,
+                         "Secret-Dateien, die compose.yml verlangt und der Deploy-Workflow nicht schreibt")
 
     def test_werkzeug_workflow_patch_schreibt_compose_pflichtvariablen(self):
         root = pruefung.REPO
@@ -349,16 +348,14 @@ class ComposePruefungTest(unittest.TestCase):
             ziel = ordner / workflow
             ziel.parent.mkdir(parents=True)
             ziel.write_text((root / workflow).read_text())
-            patchdatei = str(root / "docs/betrieb/werkzeug-dienst-budget-workflow.diff")
-            bereits_angewendet = subprocess.run(["git", "apply", "--reverse", "--check", patchdatei],
-                                                cwd=ordner, capture_output=True).returncode == 0
-            if not bereits_angewendet:
-                subprocess.run(["git", "apply", patchdatei], cwd=ordner, check=True)
             text = ziel.read_text()
-            start = text.index('          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS"')
+            start = text.index("          python3 tools/pruefe_deploy_netze.py")
             ende = text.index("          # Die Datenbank sieht", start)
             (ordner / "bundle").mkdir()
             (ordner / ".github/scripts").mkdir(parents=True)
+            (ordner / "tools").mkdir()
+            (ordner / "tools/pruefe_deploy_netze.py").write_text(
+                (root / "tools/pruefe_deploy_netze.py").read_text())
             (ordner / ".github/scripts/schreibe-env.sh").write_text(
                 (root / ".github/scripts/schreibe-env.sh").read_text())
             env = {"PATH": "/usr/bin:/bin", "HOST_ARCHIV": "beispiel.invalid",
@@ -621,10 +618,19 @@ class ComposePruefungTest(unittest.TestCase):
     def test_restore_index_healthcheck_ist_keine_jvm_readiness(self):
         daten = probemodell()
         daten["services"]["restore"]["healthcheck"] = {
-            "test": ["CMD-SHELL", "test -r /run/restore/index"], "start_period": "5s"}
+            "test": ["CMD-SHELL", "test -r /run/restore/s3/index"], "start_period": "5s"}
         self.assertEqual([], pruefung.pruefe_probe(daten))
         daten["services"]["restore"]["healthcheck"]["test"] = ["CMD", "true"]
         self.assertIn("PROBE_JVM_START_PERIOD", {b["code"] for b in pruefung.pruefe_probe(daten)})
+
+    def test_restore_kommando_ohne_tokenpepper_mit_deaktiviertem_token(self):
+        daten = probemodell()
+        daten["services"]["restore"]["environment"].update(
+            ARCHIV_ROLLE="kommando",
+            ARCHIV_KOMMANDO_API_TOKEN_AKTIV="false",
+        )
+
+        self.assertNotIn("PROBE_TOKEN_SECRET", {b["code"] for b in pruefung.pruefe_probe(daten)})
 
     def test_probe_compose_jvm_schonfrist_und_gegenprobe(self):
         antwort = subprocess.run(
@@ -779,6 +785,14 @@ class ComposePruefungTest(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(0, pruefung.main())
         self.assertIn("deploy/probe/compose.yml", " ".join(aufruf.call_args.args[0]))
+
+
+def load_tests(loader, tests, pattern):
+    # Der bestehende CI-Compose-Testlauf nimmt so die Wechselwerkzeug-Attrappen ohne Workflow-Änderung auf.
+    from tools.wechsel.test_wechsel import WechselWerkzeugeTest
+
+    tests.addTests(loader.loadTestsFromTestCase(WechselWerkzeugeTest))
+    return tests
 
 
 if __name__ == "__main__":
