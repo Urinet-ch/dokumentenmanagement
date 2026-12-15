@@ -292,10 +292,7 @@ gh secret set ARCHIV_SMTP_PASSWORT -R Urinet-ch/dokumentenmanagement
 # Empfänger der Benachrichtigungen für den Mandanten urinet: genau eine Adresse
 gh variable set ARCHIV_ALARM_EMPFAENGER_URINET -R Urinet-ch/dokumentenmanagement --body '<adresse>'
 ```
-- Für den privaten Mandanten kann zusätzlich `ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN` als
-  Repo-Variable gesetzt oder leer gelassen werden. Diese Erweiterung wird erst durch den
-  [Workflow-Patch für den privaten Mandanten](docs/betrieb/privater-mandant-workflow.diff) wirksam;
-  den Patch vor dem Deploy übernehmen und die Variable vorher in den Repo-Einstellungen setzen.
+- Der private Mandant `fabian-aschwanden` nutzt denselben Empfänger (`ARCHIV_ALARM_EMPFAENGER_URINET`); eine eigene Variable gibt es nicht.
 - Der nächste Deploy legt das Passwort als Secret-Datei `archiv_smtp_passwort` ab (tech.md Regel 7) und den Empfänger
   in die `.env` neben `compose.yml`; `compose.yml` reicht ihn als `ARCHIV_ALARM_EMPFAENGER_URINET` an die API weiter.
   Ist die Variable keine einzelne Adresse, bricht der Deploy vor dem Bundle ab (`.github/scripts/schreibe-env.sh`).

@@ -77,40 +77,22 @@ class DeployLogMaskierungTest(unittest.TestCase):
         self.assertNotIn("GITHUB_API_URL", self.script)
         self.assertNotIn("urllib", self.script)
 
-    def test_patch_maskiert_privaten_empfaenger(self):
-        patch = ROOT / "docs/betrieb/sicherung-mandant2-workflow.diff"
-        subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
-        workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
-        match = re.search(
-            r"      - name: Deploy-Log-Maskierung\n        env:\n.*?        run: \|\n(.*?)\n      - uses:",
-            workflow,
-            re.DOTALL,
-        )
-        self.assertIsNotNone(match)
-        script = textwrap.dedent(match.group(1)) + "\n"
-        env = os.environ.copy()
-        env["ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN"] = "private-alert@example.invalid"
-        result = subprocess.run(
-            ["bash", "-e", "-o", "pipefail"],
-            input=script,
-            cwd=self.root,
-            env=env,
-            text=True,
-            capture_output=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("::add-mask::private-alert@example.invalid\n", result.stdout)
-        self.assertIn("ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN", script)
+    def patch_anwenden(self, patch):
+        """Wendet den Patch an; ist er bereits im Workflow übernommen, gilt der Workflow-Stand selbst."""
+        vorwaerts = subprocess.run(["git", "apply", "--check", str(patch)], cwd=self.root,
+                                   capture_output=True)
+        if vorwaerts.returncode == 0:
+            subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
+        else:
+            subprocess.run(["git", "apply", "--reverse", "--check", str(patch)], cwd=self.root, check=True)
 
     def test_patch_uebergibt_scan_mapping_und_prueft_schluesselbenutzer(self):
-        for name in ("sicherung-mandant2-workflow.diff", "privater-mandant-workflow.diff"):
+        for name in ("privater-mandant-workflow.diff",):
             patch = ROOT / "docs/betrieb" / name
-            subprocess.run(["git", "apply", "--check", str(patch)], cwd=self.root, check=True)
-            subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
+            self.patch_anwenden(patch)
         workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
         self.assertIn("ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}", workflow)
-        self.assertEqual(workflow.count("ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN: ${{ vars."
-                                        "ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN }}"), 2)
+        self.assertNotIn("ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN", workflow)
         self.assertIn('scan_mandanten="${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}"', workflow)
         self.assertIn('if ($1 in benutzer) schluessel[$1] = 1', workflow)
 
