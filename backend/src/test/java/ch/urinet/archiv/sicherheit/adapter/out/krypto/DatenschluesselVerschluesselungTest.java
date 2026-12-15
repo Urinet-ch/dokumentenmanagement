@@ -150,6 +150,28 @@ class DatenschluesselVerschluesselungTest {
     }
 
     @Test
+    void rueckrotationMitBeidenSchluesselnFunktioniertAberAltesFormatBleibtInkompatibel() throws Exception {
+        String alt = schluessel();
+        String neu = schluessel();
+        String bezug = "integration_mail.passwort:mandant-a";
+        byte[] klartext = "synthetisch".getBytes(StandardCharsets.UTF_8);
+        Files.writeString(verzeichnis.resolve("archiv_data_key"), "2:" + neu);
+        Files.writeString(verzeichnis.resolve("archiv_data_key_vorher"), "1:" + alt);
+        byte[] chiffratNeu = new DatenschluesselVerschluesselung(config(Map.of()), true)
+                .verschluesseln(klartext, bezug);
+
+        Files.writeString(verzeichnis.resolve("archiv_data_key"), "1:" + alt);
+        Files.writeString(verzeichnis.resolve("archiv_data_key_vorher"), "2:" + neu);
+        DatenschluesselVerschluesselung rueckrotation = new DatenschluesselVerschluesselung(config(Map.of()), true);
+        byte[] chiffratZurueck = rueckrotation.neuVerschluesseln(chiffratNeu, bezug).orElseThrow();
+
+        assertThat(ByteBuffer.wrap(chiffratZurueck, 8, 4).getInt()).isEqualTo(1);
+        assertThat(rueckrotation.entschluesseln(chiffratZurueck, bezug)).isEqualTo(klartext);
+        assertThatThrownBy(() -> Datenschluessel.aus(alt).entschluesseln(chiffratZurueck, bezug))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void vorherigerSchluesselMussAusDateiKommenUndEineAndereVersionHaben() throws Exception {
         Files.writeString(verzeichnis.resolve("archiv_data_key"), schluessel());
         assertThatThrownBy(() -> new DatenschluesselVerschluesselung(
