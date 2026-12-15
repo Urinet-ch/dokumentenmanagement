@@ -11,7 +11,7 @@ import sys
 from decimal import Decimal
 
 PROBE_BUDGET_MIB = Decimal(2048)
-PROBE_BUDGET_CPUS = Decimal("0.2")
+PROBE_BUDGET_CPUS = Decimal("0.6")  # Req 16.30, Entscheid Fabian 05.12.2026 (#945)
 PROBE_PHASEN = (
     ("db", "restore-db"),
     ("db", "realm-import"),

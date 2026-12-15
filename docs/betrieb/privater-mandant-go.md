@@ -103,6 +103,11 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
       Zugriffstrennung nicht; `VerwaltungIsolationTest` ist die automatisierte Gegenprobe für Verwaltungszugriffe.
 - [ ] Den ersten erfolgreichen Sicherungslauf samt Vollexport und Inventar für
       `<mandant-code>` nachweisen.
+- [ ] Vor der ersten Restore-Probe mit dem neuen Mandanten den Ziel-Bucket
+      `urinet-archiv-p-<mandant-code>` im bestehenden Public-Cloud-Projekt anlegen, mit Object Lock
+      (schaltet die Versionierung ein) und ohne Standard-Aufbewahrung. Die Probe legt ihn nicht selbst
+      an; fehlt er, endet sie in der Phase «Probe-Bucket bereinigen» mit
+      `WiederherstellungsZielNichtGeeignet`.
 - [ ] Eine Restore-Probe mit dieser Sicherung durchführen und die Abdeckung des privaten
       Mandanten im Ergebnis nachweisen.
 
