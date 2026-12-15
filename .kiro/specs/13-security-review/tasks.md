@@ -200,7 +200,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 
 - [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
-  - Weiter offen: SR-B12-02 (Befund offen), SR-B12-03 (Nachprüfung offen), SR-B13-04 (Alarmnachweis offen) und SR-B14-01 (Betriebsnachweis zu aktiven Realm-Ereignissen offen).
+  - Weiter offen: SR-B8-03 (in Arbeit, Rest offen), SR-B12-02 (Befund offen), SR-B12-03 (Nachprüfung offen), SR-B13-04 (Alarmnachweis offen) und SR-B14-01 (Betriebsnachweis zu aktiven Realm-Ereignissen offen).
   - _Anforderungen: 7.3, 7.5_
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 
@@ -294,9 +294,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
-- [x] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
-  - Umgesetzt in PR #1218, nachgeprüft am 15.12.2026. Changeset 200 schützt archivierte Dokumente und ihren Archivierungszeitpunkt
-    unabhängig vom Status. `MandantEigentuemerTest` und `ManifestZustaendigTest` belegen den Bestandsschutz.
+- [ ] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
+  - Nachprüfung am 15.12.2026: teilweise; Rest offen. Status: in Arbeit.
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_

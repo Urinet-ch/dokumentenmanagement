@@ -32,21 +32,28 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
 
    Die SHA-256 muss exakt einem Hash im Feld `sicherung` eines geprüften Manifests und dem passenden `sha256`-Eintrag
    in `public.sicherung_export` entsprechen. Ein «neuester» Snapshot ohne Manifestnachweis wird nicht eingespielt.
-3. **Lauf aus der Zweitkopie abrufen.** Dieses Repository enthält keinen Befehl und keinen ausführbaren Ablauf,
+3. **Läufe aus der Zweitkopie abrufen.** Dieses Repository enthält keinen Befehl und keinen ausführbaren Ablauf,
    um einen ausgewählten Sicherungslauf aus der Zweitkopie abzurufen. `deploy/backup/README.md` hält fest, dass
-   Abruf und Transport der Läufe zum Infra-Repository gehören. Den vollständigen, geprüften Lauf deshalb nur
-   mit dem dort freigegebenen Verfahren in ein geschütztes Verzeichnis bereitstellen. Ist dieses Verfahren nicht
-   verfügbar oder kann der Lauf nicht eindeutig zugeordnet werden, hier abbrechen; keinen Abrufbefehl ableiten.
-4. **Prüfsummen prüfen und Artefakte entschlüsseln.** Einen vollständigen Lauf mit `FERTIG`, `LAUF-MANIFEST` und
-   `SHA256SUMS` verwenden. Prüfen, dass `LAUF-MANIFEST` die benötigten Artefakte aufführt, und die Prüfsummen
-   aller Chiffrate wie in der lokalen Restore-Übung validieren:
+   Abruf und Transport der Läufe zum Infra-Repository gehören. Den vollständigen Lauf und alle weiteren vollständigen
+   Läufe, die im `LAUF-MANIFEST` aufgeführte Chiffrate enthalten, mit dem dort freigegebenen Verfahren in ein
+   geschütztes Verzeichnis bereitstellen. Das betrifft auch Chiffrate aus früheren Läufen. Ist dieses Verfahren nicht
+   verfügbar oder kann ein Chiffrat nicht eindeutig zugeordnet werden, hier abbrechen; keinen Abrufbefehl ableiten.
+4. **Prüfsummen prüfen und Artefakte entschlüsseln.** Das Laufverzeichnis des ausgewählten Laufs muss `FERTIG`,
+   `LAUF-MANIFEST` und `SHA256SUMS` enthalten. Das `LAUF-MANIFEST` nennt keine Dateinamen und steht selbst nicht in
+   `SHA256SUMS`; ordne darum jede dort aufgeführte SHA-256 eindeutig der passenden Chiffratdatei über die
+   `SHA256SUMS`-Datei des Laufs zu, der diese Datei enthält. Prüfe für jedes verwendete Laufverzeichnis zuerst
+   `FERTIG` und dann dessen Prüfsummen. Das Arbeitsverzeichnis des folgenden Prüfsummenbefehls ist jeweils das
+   Laufverzeichnis, das die dazugehörige `SHA256SUMS` enthält:
 
    ```sh
    sha256sum --strict --check SHA256SUMS
    ```
 
    Auf Systemen ohne `sha256sum` verwendet die lokale Restore-Übung `shasum -a 256 --strict -c SHA256SUMS`.
-   Jedes benötigte Artefakt mit dem geschützten privaten Schlüssel entschlüsseln; die Werte sind Platzhalter:
+   Erst wenn alle Manifest-Hashes eindeutig zugeordnet und die Prüfsummen aller verwendeten Läufe gültig sind, die
+   benötigten Artefakte mit dem geschützten privaten Schlüssel entschlüsseln. Für relative Eingabepfade ist das
+   Arbeitsverzeichnis jeweils das Laufverzeichnis der Chiffratdatei; die Ausgabe bleibt im geschützten Verzeichnis.
+   Die Werte sind Platzhalter:
 
    ```sh
    age --decrypt --identity <private-schluessel-datei> \
