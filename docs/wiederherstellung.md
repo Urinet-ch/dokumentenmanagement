@@ -32,7 +32,30 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
 
    Die SHA-256 muss exakt einem Hash im Feld `sicherung` eines geprüften Manifests und dem passenden `sha256`-Eintrag
    in `public.sicherung_export` entsprechen. Ein «neuester» Snapshot ohne Manifestnachweis wird nicht eingespielt.
-3. **Datenbanken und Realm wiederherstellen. Rollen prüfen:** Die Initialisierung legt `archiv_owner`,
+3. **Lauf aus der Zweitkopie abrufen.** Dieses Repository enthält keinen Befehl und keinen ausführbaren Ablauf,
+   um einen ausgewählten Sicherungslauf aus der Zweitkopie abzurufen. `deploy/backup/README.md` hält fest, dass
+   Abruf und Transport der Läufe zum Infra-Repository gehören. Den vollständigen, geprüften Lauf deshalb nur
+   mit dem dort freigegebenen Verfahren in ein geschütztes Verzeichnis bereitstellen. Ist dieses Verfahren nicht
+   verfügbar oder kann der Lauf nicht eindeutig zugeordnet werden, hier abbrechen; keinen Abrufbefehl ableiten.
+4. **Prüfsummen prüfen und Artefakte entschlüsseln.** Einen vollständigen Lauf mit `FERTIG`, `LAUF-MANIFEST` und
+   `SHA256SUMS` verwenden. Prüfen, dass `LAUF-MANIFEST` die benötigten Artefakte aufführt, und die Prüfsummen
+   aller Chiffrate wie in der lokalen Restore-Übung validieren:
+
+   ```sh
+   sha256sum --strict --check SHA256SUMS
+   ```
+
+   Auf Systemen ohne `sha256sum` verwendet die lokale Restore-Übung `shasum -a 256 --strict -c SHA256SUMS`.
+   Jedes benötigte Artefakt mit dem geschützten privaten Schlüssel entschlüsseln; die Werte sind Platzhalter:
+
+   ```sh
+   age --decrypt --identity <private-schluessel-datei> \
+     --output <entschluesseltes-artefakt> <verschluesseltes-artefakt>
+   ```
+
+   Das Kommando ist aus `deploy/backup/restore-uebung-lokal.sh` belegt; es ist kein Abruf aus der Zweitkopie.
+   Schlüsselinhalt und entschlüsselte Dateien bleiben geschützt.
+5. **Datenbanken und Realm wiederherstellen. Rollen prüfen:** Die Initialisierung legt `archiv_owner`,
    `archiv_app` und `keycloak` an. Die leere Archivdatenbank und ihr Schema `public` gehören `archiv_owner`;
    die leere Keycloak-Datenbank gehört `keycloak`. Vor dem Einspielen Rollen, Eigentümerschaft und
    Berechtigungen der Zielumgebung prüfen. `vector` und `pg_trgm` werden in der Archivdatenbank bei der
@@ -67,7 +90,7 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    tar -xOf keycloak-realm.tar realm/urinet-archiv-realm.json > realm-export.json
    kc.sh import --optimized --file realm-export.json --override true
    ```
-4. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
+6. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
    aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche
    Zuwächse mit wiederholtem `--strom` in zeitlicher Reihenfolge aufführen; als `--inventar` das jüngste Inventar
    verwenden. Inventar und jeder Stromabschnitt müssen V2 sein und denselben Mandantenbezug tragen; die Lauf-ID des
@@ -111,7 +134,7 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    verletzen. Nach einer Wiederherstellung zeigen diese drei Spalten deshalb auf Versions-IDs der alten Quelle, die
    im neuen Bucket nicht existieren. Manifestdateien werden für Prüfung und Export über Schlüssel und SHA-256
    aufgelöst (Aufgabe 5.12); die alten Versions-IDs sind dafür nicht massgeblich.
-5. **Prüfen und Löschfolgen abgleichen.** Die Anzahl wiederhergestellter Objekte mit den Datenbankeinträgen
+7. **Prüfen und Löschfolgen abgleichen.** Die Anzahl wiederhergestellter Objekte mit den Datenbankeinträgen
    abgleichen, Manifeste prüfen und den vorgesehenen Prüflauf erfolgreich abschliessen. Vor erneutem Nutzerzugriff
    müssen auch spätere Löschungen und Mandantenabbauten berücksichtigt werden. Der
    [Verfahrensentwurf zu Löschfolgen](betrieb/loeschfolgen-nach-restore.md) ist noch nicht freigegeben; fehlende
