@@ -53,7 +53,10 @@ Solange beide Schlüssel verfügbar sind, kann die Rotation mit vertauschten akt
 und dem gleichen Kommando zurückgeführt werden. Zuerst Trockenlauf, dann Ausführung und abschliessend erneut
 Trockenlauf. Version und Schlüssel bleiben dabei jeweils zusammen.
 
-Ein älteres Anwendungsimage kennt das neue Chiffratformat nicht, auch nicht bei Version 1. Ein Image-Rollback allein
-stellt die Lesbarkeit deshalb nicht wieder her. Für die Rückkehr auf ein solches Image ist die vor dem Wechsel
-erstellte Sicherung samt zugehörigem Schlüssel wiederherzustellen; spätere Änderungen würden dabei verloren gehen.
-Vor einem Imagewechsel den Rückweg und das Wartungsfenster ausdrücklich berücksichtigen.
+Diese Rückrotation funktioniert nur mit einer schlüsselbewussten Anwendung und beiden Schlüsselversionen; sie ist
+kein Image-Rollback. Ein älteres Anwendungsimage kennt das neue Chiffratformat nicht, auch nicht bei Version 1.
+Ein Image-Rollback allein stellt die Lesbarkeit deshalb nicht wieder her. Für die Rückkehr auf ein solches Image ist
+die vor dem Wechsel erstellte Sicherung samt zugehörigem Schlüssel wiederherzustellen; spätere Änderungen würden
+dabei verloren gehen. Vor einem Imagewechsel den Rückweg und das Wartungsfenster ausdrücklich berücksichtigen.
+Für den geplanten Stufe-B-Wechsel am 17./18.12. ist keine Datenschlüsselrotation vorgesehen; siehe
+[Rückweg beim Wechsel](./rueckweg-wechsel.md).
