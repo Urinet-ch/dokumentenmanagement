@@ -6,6 +6,8 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../../../.." && pwd)
+source "$root/deploy/infomaniak/keycloak/test/keycloak-test-image.sh"
+server_image=$(keycloak_test_image "$root/deploy/infomaniak/keycloak/Dockerfile")
 # Das Arbeitsverzeichnis wird in Container eingehängt (unter macOS mit Colima gilt das für das Home-Verzeichnis).
 basis=${URINET_TEST_TMP:-${TMPDIR:-/tmp}}
 mkdir -p -- "$basis"
@@ -14,7 +16,6 @@ kennung=$$
 netz="urinet-24-3-netz-$kennung"
 server="urinet-24-3-server-$kennung"
 client="urinet-24-3-client-$kennung"
-server_image=${KEYCLOAK_TEST_IMAGE:-quay.io/keycloak/keycloak:26.8.2}
 # Die Vorlage läuft wie auf der VPS im Image der Distribution (Standard: das gleiche Image wie der Server).
 client_image=${KEYCLOAK_CLIENT_IMAGE:-$server_image}
 jq_image=${JQ_HILFS_IMAGE:-ghcr.io/jqlang/jq:1.7.1@sha256:096b83865ad59b5b02841f103f83f45c51318394331bf1995e187ea3be937432}
