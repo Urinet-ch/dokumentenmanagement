@@ -226,6 +226,27 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void sicherungsalarmGehtAnDenEmpfaengerDesJeweiligenMandanten() {
+        MandantCode privat = new MandantCode("fabian-aschwanden");
+        SmallRyeConfigBuilder config = new SmallRyeConfigBuilder()
+                .withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + MANDANT.wert(), "urinet@example.invalid")
+                .withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + privat.wert(), "privat@example.invalid");
+        var benachrichtigung = new MailInhaberBenachrichtigung(mails -> gesendet.addAll(List.of(mails)),
+                config.build());
+        var befund = new Befund(Befund.Quelle.SICHERUNG, "db", "ZU_ALT");
+
+        assertThat(benachrichtigung.alarm(MANDANT, befund)).isTrue();
+        assertThat(benachrichtigung.alarm(privat, befund)).isTrue();
+
+        assertThat(gesendet).extracting(Mail::getTo)
+                .containsExactly(List.of("urinet@example.invalid"), List.of("privat@example.invalid"));
+
+        assertThat(benachrichtigung("urinet@example.invalid", mails -> gesendet.addAll(List.of(mails)))
+                .alarm(privat, befund)).isFalse();
+        assertThat(gesendet).hasSize(2);
+    }
+
+    @Test
     void abgleichalarmNenntZeitArtUndKennungOhnePersonenangaben() {
         var befund = new Befund(Befund.Quelle.ABGLEICH, DOKUMENT.toString(), "MEHRERE_ROLLEN",
                 Instant.parse("2026-11-22T22:00:00Z"));

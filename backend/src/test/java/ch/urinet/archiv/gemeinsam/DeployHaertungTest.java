@@ -248,7 +248,8 @@ class DeployHaertungTest {
         Map<String, Object> api = dienste().get("api");
         Map<String, Object> umgebung = karte(api.get("environment"));
 
-        assertThat(umgebung.get("ARCHIV_SCAN_MANDANTEN")).isEqualTo("scan-urinet=urinet");
+        assertThat(umgebung.get("ARCHIV_SCAN_MANDANTEN"))
+                .isEqualTo("${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}");
     }
 
     @Test

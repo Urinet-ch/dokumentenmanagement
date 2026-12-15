@@ -180,8 +180,8 @@ public class DokumentGenerator {
         Instant eingang = erfassen.jetzt();
         MonthDay gjEnde = mandant.geschaeftsjahresende().monatTag();
         int vorgeschlagenesJahr = Aufbewahrung.geschaeftsjahrVorschlagen(b.datum(), eingang, gjEnde);
-        int geschaeftsjahr = geschaeftsjahrRichtlinie.folgtBelegdatum(mandantCode) ? vorgeschlagenesJahr
-                : b.geschaeftsjahr() != null ? b.geschaeftsjahr() : vorgeschlagenesJahr;
+        int geschaeftsjahr = geschaeftsjahrRichtlinie.geschaeftsjahrFestlegen(
+                mandantCode, b.geschaeftsjahr(), vorgeschlagenesJahr);
         boolean vertrag = art.gruppen().contains("vertrag");
         Aufbewahrung aufbewahrung = Aufbewahrung.berechne(art.aufbewahrung(), b.datum(), eingang, geschaeftsjahr,
                 vertrag ? b.gueltigBis() : null, gjEnde, LocalDate.now(Aufbewahrung.ZUERICH),

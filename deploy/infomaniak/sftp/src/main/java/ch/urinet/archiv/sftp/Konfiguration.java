@@ -12,7 +12,7 @@ import java.time.Duration;
  * Requirement 1.10). Öffentlich, weil die Szenarien des Backends den Dienst in-process starten (Aufgabe 27.3).
  *
  * @param port               Port im Container, über 1024, damit der Prozess ohne Root lauscht
- * @param wurzel             Wurzel des Eingangs; je Benutzer ein Ordner {@code <wurzel>/scan-<mandant>}
+ * @param wurzel             Wurzel des Eingangs; je Benutzer ein Ordner {@code <wurzel>/<scan-benutzer>}
  * @param hostSchluessel     Datei mit dem privaten Host-Schlüssel (OpenSSH- oder PEM-Format), wird nie erzeugt
  * @param schluesselDatei    Datei mit Zeilen {@code scan-<mandant> <typ> <schlüssel>}
  * @param aeltereVerfahren   ausdrücklich erlaubtes älteres Verfahren (nur ssh-rsa nach Spike 27.4, Standard leer)
