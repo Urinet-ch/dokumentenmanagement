@@ -89,6 +89,8 @@ public class SecretDateienTest {
         assertThat(config.getValue("quarkus.mailer.host", String.class)).isEqualTo("asmtp.mail.hostpoint.ch");
         assertThat(config.getOptionalValue("quarkus.mailer.password", String.class)).isEmpty();
         assertThat(config.getOptionalValue("archiv.benachrichtigung.empfaenger.urinet", String.class)).isEmpty();
+        assertThat(config.getOptionalValue("archiv.benachrichtigung.empfaenger.fabian-aschwanden", String.class))
+                .isEmpty();
     }
 
     @Test

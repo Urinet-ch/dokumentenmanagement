@@ -449,12 +449,13 @@ class DeployStufeTest {
                     .containsEntry("ARCHIV_MANIFEST_ZEITPLAN", "off")
                     .containsEntry("ARCHIV_SECRETS_PFLICHT", pflichtSecrets)
                     .containsEntry("ARCHIV_ALARM_EMPFAENGER_URINET", "");
+            assertThat(umgebung).containsEntry("ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN", "");
             assertThat(alleDienste.get(dienst.getKey()).get("secrets").toString())
                     .doesNotContain("infomaniak_ai_token", "archiv_smtp_passwort", "archiv_manifest_key");
         }
         assertThat(dienste.get("api").toString())
                 .contains("QUARKUS_OIDC_AUTH_SERVER_URL", "kc:8080")
-                .contains("ARCHIV_ALARM_EMPFAENGER_URINET");
+                .contains("ARCHIV_ALARM_EMPFAENGER_URINET", "ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN");
         assertThat(alleDienste.get("kc").get("environment").toString()).contains("KC_HOSTNAME")
                 .contains("kc:8080");
 

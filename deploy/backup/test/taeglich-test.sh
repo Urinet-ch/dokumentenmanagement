@@ -52,7 +52,7 @@ export MOCK_FAIL_REALM_COPY=0
 export MOCK_FAIL_AGE=0
 export MOCK_FAIL_SNAPSHOT=0
 export MOCK_FAIL_ZUWACHS_MANDANT=
-export MOCK_SCHEMAS=$'m_urinet\nm_fabian_aschwanden\n'
+export MOCK_SCHEMAS=$'m_urinet\nm_fabian_aschwanden\nm_vhf_gsk\n'
 export MOCK_EMPTY_BUCKET=0
 export MOCK_HANG_ZUWACHS=0
 export MOCK_STARTED="$temp/gestartet"
@@ -338,7 +338,7 @@ export MOCK_EMPFAENGER_PROBE=$schluessel_b
 export PATH="$mock_bin:$PATH"
 export ARCHIV_COMPOSE_FILE="$temp/compose.yml"
 export ARCHIV_SICHERUNGSVERZEICHNIS="$temp/backup"
-export ARCHIV_MANDANTEN='urinet fabian-aschwanden'
+export ARCHIV_MANDANTEN='urinet fabian-aschwanden vhf-gsk'
 export ARCHIV_AGE_EMPFAENGER_SICHERUNG=$schluessel_a
 export ARCHIV_AGE_EMPFAENGER_PROBE=$schluessel_b
 export ARCHIV_DOCKER_BIN=docker
@@ -385,6 +385,8 @@ assert test -s "$run_dir/bucket-urinet.bin.age"
 assert test -s "$run_dir/inventar-urinet.jsonl.age"
 assert test -s "$run_dir/bucket-fabian-aschwanden.bin.age"
 assert test -s "$run_dir/inventar-fabian-aschwanden.jsonl.age"
+assert test -s "$run_dir/bucket-vhf-gsk.bin.age"
+assert test -s "$run_dir/inventar-vhf-gsk.jsonl.age"
 assert test ! -e "$run_dir/archiv.dump"
 assert test -s "$run_dir/FERTIG"
 assert test -z "$(find "$run_dir" -type f ! -name '*.age' ! -name 'SHA256SUMS' ! -name 'FERTIG' ! -name 'LAUF-MANIFEST' -print -quit)"
@@ -436,6 +438,8 @@ fi
 assert grep -q 'sicherung zuwachs --mandant urinet' "$MOCK_LOG"
 assert grep -q 'sicherung inventar --mandant fabian-aschwanden' "$MOCK_LOG"
 assert grep -q 'sicherung zuwachs --mandant fabian-aschwanden' "$MOCK_LOG"
+assert grep -q 'sicherung inventar --mandant vhf-gsk' "$MOCK_LOG"
+assert grep -q 'sicherung zuwachs --mandant vhf-gsk' "$MOCK_LOG"
 assert grep -q 'sicherung inventar --mandant urinet --lauf-id lauf-' "$MOCK_LOG"
 assert grep -q 'sicherung zuwachs --mandant urinet --lauf-id lauf-' "$MOCK_LOG"
 inventar_zeile=$(grep -n 'sicherung inventar --mandant urinet' "$MOCK_LOG" | head -n 1 | cut -d: -f1)
@@ -448,11 +452,13 @@ assert test "$inventar_lauf" = "$zuwachs_lauf"
 # Jede .age-Datei wird festgehalten (die Registrierschleife darf nicht nach der ersten Zeile enden).
 age_dateien=$(find "$run_dir" -type f -name '*.age' | wc -l | tr -d ' ')
 festhalten_aufrufe=$(grep -c 'sicherung festhalten ' "$MOCK_LOG" || true)
-assert test "$age_dateien" -eq 8
+assert test "$age_dateien" -eq 10
 assert test "$festhalten_aufrufe" -eq "$age_dateien"
 assert grep -q 'festhalten --art bucket --mandant urinet' "$MOCK_LOG"
 assert grep -q 'festhalten --art bucket --mandant fabian-aschwanden' "$MOCK_LOG"
 assert grep -q 'festhalten --art inventar --mandant fabian-aschwanden' "$MOCK_LOG"
+assert grep -q 'festhalten --art bucket --mandant vhf-gsk' "$MOCK_LOG"
+assert grep -q 'festhalten --art inventar --mandant vhf-gsk' "$MOCK_LOG"
 assert grep -q 'festhalten --art db --sha256' "$MOCK_LOG"
 while read -r summe _; do
   assert grep -q -- "--sha256 $summe" "$MOCK_LOG"
@@ -665,7 +671,7 @@ if "$script" > /dev/null 2> "$temp/schema.stderr"; then
 fi
 assert grep -q 'Mandantenschema m_fabian_aschwanden fehlt in ARCHIV_MANDANTEN' "$temp/schema.stderr"
 assert test -z "$(find "$schema_root/laeufe" -mindepth 1 -maxdepth 1 -type d -print -quit)"
-export ARCHIV_MANDANTEN='urinet fabian-aschwanden'
+export ARCHIV_MANDANTEN='urinet fabian-aschwanden vhf-gsk'
 
 # Schlägt erst der Export von Mandant 2 fehl, gibt es keinen veröffentlichten Lauf.
 m2_root="$temp/m2-failed-backup"
