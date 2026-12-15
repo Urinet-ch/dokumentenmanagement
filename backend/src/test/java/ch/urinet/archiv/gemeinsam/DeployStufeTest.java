@@ -57,6 +57,19 @@ class DeployStufeTest {
     Path temporaer;
 
     @Test
+    void restoreProbeVerwendetDefinierteVolumesUndSecrets() throws IOException {
+        Map<String, Object> restore = composeDienste(compose(PROBE)).get("restore");
+
+        assertThat(restore.get("volumes")).isEqualTo(List.of(
+                Map.of("type", "volume", "source", "restore_sammlung", "target", "/run/restore", "read_only", true),
+                Map.of("type", "volume", "source", "arbeit", "target", "/var/lib/archiv/arbeit/ablage")));
+        assertThat(restore.get("secrets")).isEqualTo(List.of(
+                "archiv_db_app",
+                Map.of("source", "s3_probe_zugang_id", "target", "s3_app_zugang_id"),
+                Map.of("source", "s3_probe_zugang_geheimnis", "target", "s3_app_zugang_geheimnis")));
+    }
+
+    @Test
     void composeDecktDiePflichtGeheimnisse() throws IOException {
         Map<String, Object> compose = compose(COMPOSE);
         for (var dienst : archivDienste().entrySet()) {
@@ -371,6 +384,18 @@ class DeployStufeTest {
         for (var dienst : dienste.entrySet()) {
             assertThat(pruefen(dienst.getValue())).as("Dienst %s", dienst.getKey()).isEmpty();
         }
+    }
+
+    @Test
+    void ohneArchivStufeWirdDiePruefungRot() throws IOException {
+        Map<String, String> umgebung = apiUmgebung();
+        assertThat(umgebung).containsKey("ARCHIV_STUFE");
+        umgebung.remove("ARCHIV_STUFE");
+
+        assertThat(pruefen(umgebung)).isEmpty();
+        umgebung.put("ARCHIV_ABLAGE_BUCKET_PRAEFIX", "urinet-archiv-a-");
+        umgebung.put("ARCHIV_ABLAGE_MAX_SPERRFRIST", "P1D");
+        assertThat(pruefen(umgebung)).contains("archiv.ablage.bucket-praefix", "archiv.ablage.max-sperrfrist");
     }
 
     @Test

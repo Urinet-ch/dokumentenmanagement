@@ -86,6 +86,32 @@ class DeployHaertungTest {
         assertThat(fehler).isEmpty();
     }
 
+    /**
+     * Der Start der App legt das Verzeichnis für Uploads unter {@code /var/lib/archiv/arbeit} an, auch bei
+     * Kommandos ohne HTTP-Server. Mit read_only und ohne beschreibbares Arbeitsverzeichnis scheitert er.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"deploy/infomaniak/compose.yml", "deploy/probe/compose.yml",
+            "deploy/backup/test/restore-compose.yml"})
+    void jederAppDienstHatBeschreibbaresArbeitsverzeichnis(String datei) throws IOException {
+        String arbeit = "/var/lib/archiv/arbeit";
+        List<String> geprueft = new ArrayList<>();
+        dienste(REPO.resolve(datei)).forEach((name, dienst) -> {
+            if (!String.valueOf(dienst.get("environment")).contains("ARCHIV_STUFE")) {
+                return;
+            }
+            geprueft.add(name);
+            boolean tmpfs = dienst.get("tmpfs") instanceof List<?> liste && liste.stream()
+                    .map(String::valueOf).anyMatch(t -> t.startsWith(arbeit + ":"));
+            boolean volume = dienst.get("volumes") instanceof List<?> liste && liste.stream()
+                    .anyMatch(v -> v instanceof Map<?, ?> m ? arbeit.equals(m.get("target"))
+                            && !Boolean.TRUE.equals(m.get("read_only")) : String.valueOf(v).endsWith(":" + arbeit));
+            assertThat(tmpfs || volume || !Boolean.TRUE.equals(dienst.get("read_only")))
+                    .as("%s: %s beschreibbar", name, arbeit).isTrue();
+        });
+        assertThat(geprueft).isNotEmpty();
+    }
+
     /** Die Infra-Compose-Policy erlaubt nur pids_limit (höchstens 64); ulimits/logging brächen das Deploy ab. */
     @Test
     void prozessgrenzeNurWoGemessenUndKeineUnzulaessigenSchluessel() throws IOException {
@@ -460,7 +486,6 @@ class DeployHaertungTest {
     @Test
     void probeHaeltBudgetInPhasenDesGeordnetenStartsEin() throws IOException {
         Map<String, Map<String, Object>> probe = dienste(REPO.resolve("deploy/probe/compose.yml"));
-        Map<String, Object> produktionsApi = dienste().get("api");
         assertThat(probe.keySet()).containsExactlyInAnyOrder(
                 "db", "restore-db", "realm-import", "kc", "api", "restore-auth", "restore-vorbereitung", "restore");
         assertThat(bytes(String.valueOf(probe.get("api").get("mem_limit"))))
@@ -491,8 +516,15 @@ class DeployHaertungTest {
                     .containsEntry("condition", "service_healthy");
         }
 
+        // Langsamer verfehlt Keycloak die Wartezeit der API (Lauf vom 15.12.2026)
+        assertThat(new BigDecimal(String.valueOf(probe.get("kc").get("cpus"))))
+                .isGreaterThanOrEqualTo(new BigDecimal("0.2"));
+        assertThat(new BigDecimal(String.valueOf(probe.get("api").get("cpus"))))
+                .isGreaterThanOrEqualTo(new BigDecimal("0.1"));
+
         long speicherBudget = 2048L * 1024 * 1024;
-        BigDecimal cpuBudget = new BigDecimal(String.valueOf(produktionsApi.get("cpus")));
+        // Entscheid Fabian 05.12.2026 (#945, Req 16.30), unabhängig vom Anteil der angehaltenen API
+        BigDecimal cpuBudget = new BigDecimal("0.6");
         for (List<String> phase : List.of(
                 List.of("db", "restore-db"),
                 List.of("db", "realm-import"),

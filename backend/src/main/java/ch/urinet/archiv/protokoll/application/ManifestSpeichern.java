@@ -1,6 +1,7 @@
 package ch.urinet.archiv.protokoll.application;
 
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Blatt;
+import ch.urinet.archiv.protokoll.application.ManifestDaten.Bestandsdatei;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Fristen;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.ManifestStand;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.NeuesManifest;
@@ -64,6 +65,11 @@ public class ManifestSpeichern {
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public List<ManifestEintrag> eintraege(Instant von, Instant bis) {
         return daten.eintraege(von, bis);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public List<Bestandsdatei> bestandsdateien(Instant von, Instant bis) {
+        return daten.bestandsdateien(von, bis);
     }
 
     /** Das für den Zeitpunkt zuständige Manifest (Prüflauf, Req 15.5). */

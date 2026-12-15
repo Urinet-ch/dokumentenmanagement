@@ -41,12 +41,51 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SicherungWiederherstellungKommandoTest {
 
     private static final MandantCode CODE = new MandantCode("probe");
     private static final String LAUF_ID = "lauf-test";
     private static final Instant LAST_MODIFIED = Instant.parse("2026-01-01T00:00:00Z");
+
+    @Test
+    void prueftAlleZieleVorDerErstenBereinigung() {
+        MandantCode erster = new MandantCode("erster");
+        MandantCode zweiter = new MandantCode("zweiter");
+        MandantCode dritter = new MandantCode("dritter");
+        List<MandantCode> alle = List.of(erster, zweiter, dritter);
+        for (List<MandantCode> ungeeignet : List.of(List.of(zweiter), List.of(erster, dritter), List.<MandantCode>of())) {
+            List<String> aufrufe = new ArrayList<>();
+            WiederherstellungsZiel ziel = (WiederherstellungsZiel) Proxy.newProxyInstance(
+                    WiederherstellungsZiel.class.getClassLoader(), new Class<?>[]{WiederherstellungsZiel.class},
+                    (proxy, methode, args) -> {
+                        MandantCode mandant = (MandantCode) args[0];
+                        aufrufe.add(methode.getName() + ":" + mandant.wert());
+                        if (methode.getName().equals("leer")) {
+                            if (ungeeignet.contains(mandant)) {
+                                throw new WiederherstellungsZielNichtGeeignet(mandant);
+                            }
+                            return false;
+                        }
+                        if (methode.getName().equals("probeBereinigen")) {
+                            return null;
+                        }
+                        throw new AssertionError("Unerwarteter Zielzugriff");
+                    });
+            SicherungKommando kommando = kommando(ziel);
+            if (ungeeignet.isEmpty()) {
+                kommando.probeZieleBereinigen(alle);
+                assertThat(aufrufe).containsExactly("leer:erster", "leer:zweiter", "leer:dritter",
+                        "probeBereinigen:erster", "probeBereinigen:zweiter", "probeBereinigen:dritter");
+            } else {
+                assertThatThrownBy(() -> kommando.probeZieleBereinigen(alle))
+                        .isInstanceOfSatisfying(WiederherstellungsZielNichtGeeignet.class,
+                                fehler -> assertThat(fehler.mandanten()).containsExactlyElementsOf(ungeeignet));
+                assertThat(aufrufe).containsExactly("leer:erster", "leer:zweiter", "leer:dritter");
+            }
+        }
+    }
 
     @Test
     void inventarUndStromTragenMandantenUndLaufbezug() throws Exception {

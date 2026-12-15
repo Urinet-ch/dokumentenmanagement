@@ -61,8 +61,8 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 5. **Scan-Eingang, nur bei privaten Scans:** Vor dem Deploy die Repo-Variable
    `ARCHIV_SCAN_MANDANTEN` (Settings → Secrets and variables → Actions → Variables) auf
    `scan-urinet=urinet,scan-fabian=fabian-aschwanden` setzen. Bestehende weitere Zuordnungen
-   erhalten. Die Deploy-Workflow-Ergänzung ist
-   [als Patch](./privater-mandant-workflow.diff) beigelegt und muss vor dem Deploy übernommen sein.
+   erhalten. Die Deploy-Workflow-Ergänzung ist auf `origin/main` enthalten; den
+   [Patch](./privater-mandant-workflow.diff) nicht erneut anwenden.
    Den dazu passenden öffentlichen Scanner-Schlüssel als eigene Zeile mit demselben Benutzernamen
    im GitHub-Secret `ARCHIV_SFTP_SCHLUESSEL` hinterlegen; den bestehenden Schlüssel nicht ersetzen.
    Der Deploy schreibt die Zuordnung aus der Variable in die `.env`; Compose gibt sie an die API
@@ -103,6 +103,11 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
       Zugriffstrennung nicht; `VerwaltungIsolationTest` ist die automatisierte Gegenprobe für Verwaltungszugriffe.
 - [ ] Den ersten erfolgreichen Sicherungslauf samt Vollexport und Inventar für
       `<mandant-code>` nachweisen.
+- [ ] Vor der ersten Restore-Probe mit dem neuen Mandanten den Ziel-Bucket
+      `urinet-archiv-p-<mandant-code>` im bestehenden Public-Cloud-Projekt anlegen, mit Object Lock
+      (schaltet die Versionierung ein) und ohne Standard-Aufbewahrung. Die Probe legt ihn nicht selbst
+      an; fehlt er, endet sie in der Phase «Probe-Bucket bereinigen» mit
+      `WiederherstellungsZielNichtGeeignet`.
 - [ ] Eine Restore-Probe mit dieser Sicherung durchführen und die Abdeckung des privaten
       Mandanten im Ergebnis nachweisen.
 

@@ -25,9 +25,11 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class SmtpAnmeldungTest {
     private static final Mail MAIL = Mail.withText("synthetisch", "Test", "Test");
@@ -79,13 +81,13 @@ class SmtpAnmeldungTest {
     }
 
     @Test
-    void probeErfolgUndAnmeldefehlerOhneServerantwortImLog() {
-        takt(() -> { }).pruefen(Duration.ofSeconds(1));
+    void probeErfolgUndAnmeldefehlerOhneServerantwortImLog() throws InterruptedException {
+        probeAbwarten(takt(() -> { }).starten(Duration.ofSeconds(1)));
         assertThat(wert()).isEqualTo(1);
 
         try (LogMitschnitt log = LogMitschnitt.starten()) {
-            takt(() -> { throw new AuthenticationFailedException("535 vertrauliche-antwort"); })
-                    .pruefen(Duration.ofSeconds(1));
+            probeAbwarten(takt(() -> { throw new AuthenticationFailedException("535 vertrauliche-antwort"); })
+                    .starten(Duration.ofSeconds(1)));
             assertThat(wert()).isZero();
             assertThat(log.volltext()).contains("ANMELDUNG").doesNotContain("535", "vertrauliche-antwort");
         }
@@ -93,16 +95,16 @@ class SmtpAnmeldungTest {
 
     @Test
     void zeitueberschreitungEntferntStatusUndBehaeltLetztenErfolg() throws InterruptedException {
-        takt(() -> { }).pruefen(Duration.ofSeconds(1));
+        probeAbwarten(takt(() -> { }).starten(Duration.ofSeconds(1)));
         double letzterErfolg = registry.get(MicrometerMailVersandKennzahl.LETZTER_ERFOLG).gauge().value();
         CountDownLatch beendet = new CountDownLatch(1);
-        takt(() -> {
+        probeAbwarten(takt(() -> {
             try {
                 new CountDownLatch(1).await();
             } finally {
                 beendet.countDown();
             }
-        }).pruefen(Duration.ofMillis(50));
+        }).starten(Duration.ofMillis(50)));
 
         assertThat(beendet.await(1, TimeUnit.SECONDS)).isTrue();
         assertThat(registry.find(MicrometerMailVersandKennzahl.ANMELDUNG).gauge()).isNull();
@@ -113,8 +115,8 @@ class SmtpAnmeldungTest {
     @Test
     void ohnePasswortWederProbeNochKennzahl() throws InterruptedException {
         CountDownLatch aufgerufen = new CountDownLatch(1);
-        SmtpAnmeldeTakt takt = new SmtpAnmeldeTakt(aufgerufen::countDown, kennzahl, config(false));
-        takt.starten();
+        SmtpAnmeldeTakt takt = new SmtpAnmeldeTakt(() -> aufgerufen::countDown, kennzahl, config(false));
+        assertThat(takt.starten(Duration.ofSeconds(1))).isNull();
         new UeberwachterMailer(mails -> { }, kennzahl, config(false)).send(MAIL);
         assertThat(aufgerufen.await(100, TimeUnit.MILLISECONDS)).isFalse();
         assertThat(registry.find(MicrometerMailVersandKennzahl.ANMELDUNG).gauge()).isNull();
@@ -149,6 +151,56 @@ class SmtpAnmeldungTest {
             freigabe.countDown();
         }
         assertThat(beendet.await(1, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    void kommandoStartetWederBeimStartNochImTaktEineProbe() {
+        SmtpAnmeldeTakt takt = new SmtpAnmeldeTakt(() -> {
+            throw new AssertionError("Ein Kommando darf keine SMTP-Probe vorbereiten");
+        }, kennzahl, config(true, true, "B", "kommando"));
+
+        new SmtpAnmeldeStart(takt).beimStart(null);
+        takt.starten();
+
+        assertThat(registry.find(MicrometerMailVersandKennzahl.ANMELDUNG).gauge()).isNull();
+    }
+
+    @Test
+    void stoppBrichtWartendeProbeOhneAusnahmeOderKennzahlwechselAb() throws InterruptedException {
+        kennzahl.erfolg();
+        double letzterErfolg = registry.get(MicrometerMailVersandKennzahl.LETZTER_ERFOLG).gauge().value();
+        CountDownLatch begonnen = new CountDownLatch(1);
+        CountDownLatch unterbrochen = new CountDownLatch(1);
+        CountDownLatch freigabe = new CountDownLatch(1);
+        SmtpAnmeldeTakt takt = takt(() -> {
+            begonnen.countDown();
+            try {
+                freigabe.await();
+            } catch (InterruptedException stopp) {
+                unterbrochen.countDown();
+                freigabe.await();
+            }
+            throw new AuthenticationFailedException("synthetisch");
+        });
+        Thread lauf = takt.starten(Duration.ofSeconds(10));
+        assertThat(lauf).isNotNull();
+        AtomicReference<Throwable> ausnahme = new AtomicReference<>();
+        lauf.setUncaughtExceptionHandler((thread, fehler) -> ausnahme.set(fehler));
+
+        try {
+            assertThat(begonnen.await(1, TimeUnit.SECONDS)).isTrue();
+            // Die Probe bleibt bis nach dem Stopp hängen, auch wenn sie den Interrupt empfängt.
+            assertTimeoutPreemptively(Duration.ofSeconds(1), () -> takt.beimStopp(null));
+            assertThat(unterbrochen.await(1, TimeUnit.SECONDS)).isTrue();
+            probeAbwarten(lauf);
+            assertThat(ausnahme.get()).isNull();
+            assertThat(takt.starten(Duration.ofSeconds(1))).isNull();
+        } finally {
+            freigabe.countDown();
+        }
+        assertThat(wert()).isEqualTo(1);
+        assertThat(registry.get(MicrometerMailVersandKennzahl.LETZTER_ERFOLG).gauge().value())
+                .isEqualTo(letzterErfolg);
     }
 
     @Test
@@ -205,12 +257,17 @@ class SmtpAnmeldungTest {
 
     private void pruefungUebersprungen(Config config) throws InterruptedException {
         CountDownLatch aufgerufen = new CountDownLatch(1);
-        new SmtpAnmeldeTakt(aufgerufen::countDown, kennzahl, config).starten();
+        new SmtpAnmeldeTakt(() -> aufgerufen::countDown, kennzahl, config).starten();
         assertThat(aufgerufen.await(100, TimeUnit.MILLISECONDS)).isFalse();
     }
 
-    private SmtpAnmeldeTakt takt(SmtpAnmeldeProbe probe) {
-        return new SmtpAnmeldeTakt(probe, kennzahl, config(true));
+    private SmtpAnmeldeTakt takt(SmtpAnmeldeProbe.Pruefung probe) {
+        return new SmtpAnmeldeTakt(() -> probe, kennzahl, config(true));
+    }
+
+    private static void probeAbwarten(Thread lauf) throws InterruptedException {
+        assertThat(lauf).isNotNull();
+        assertThat(lauf.join(Duration.ofSeconds(2))).isTrue();
     }
 
     private double wert() {
@@ -222,12 +279,17 @@ class SmtpAnmeldungTest {
     }
 
     private static Config config(boolean passwort, boolean pruefungAktiv, String stufe) {
+        return config(passwort, pruefungAktiv, stufe, "api,worker");
+    }
+
+    private static Config config(boolean passwort, boolean pruefungAktiv, String stufe, String rolle) {
         SmallRyeConfigBuilder builder = new SmallRyeConfigBuilder();
         if (passwort) {
             builder.withDefaultValue("quarkus.mailer.password", "synthetisch");
         }
         builder.withDefaultValue("archiv.mail.anmeldepruefung-aktiv", Boolean.toString(pruefungAktiv));
         builder.withDefaultValue("archiv.stufe", stufe);
+        builder.withDefaultValue("archiv.rolle", rolle);
         return builder.build();
     }
 }

@@ -257,7 +257,7 @@ start_minio() {
     --memory 128m --cpus 0.1 --tmpfs /tmp/daten \
     --publish 127.0.0.1::9000 \
     --env "MINIO_ROOT_USER=$minio_id" --env "MINIO_ROOT_PASSWORD=$minio_secret" \
-    cgr.dev/chainguard/minio:latest@sha256:8f5871e8b468f4495c6c25abd7823e8b41dd8e74eb3c6befc0447a22bcb24ad5 \
+    cgr.dev/chainguard/minio:latest@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990 \
     server /tmp/daten >/dev/null
   port=$(docker port "$project-minio" 9000/tcp)
   port=${port##*:}
@@ -274,7 +274,8 @@ start_minio() {
   printf 'aws-sigv4 = "aws:amz:us-east-1:s3"\nuser = "%s:%s"\n' \
     "$minio_id" "$minio_secret" > "$curl_config"
   chmod 600 "$curl_config"
-  for bucket in urinet-archiv-p-urinet urinet-archiv-p-vhf-gsk; do
+  # Ziel-Buckets aus dem Sicherungsindex ableiten, damit ein neuer Mandant hier nicht vergessen geht.
+  while IFS= read -r bucket; do
     if ! http=$(curl --config "$curl_config" --silent --output /dev/null --write-out '%{http_code}' \
       --max-time 10 --request PUT --header 'x-amz-bucket-object-lock-enabled: true' \
       "http://127.0.0.1:$port/$bucket"); then
@@ -285,7 +286,7 @@ start_minio() {
       printf 'MinIO-Bucket konnte nicht vorbereitet werden (HTTP %s).\n' "$http" >&2
       return 3
     fi
-  done
+  done < <(awk -F '\t' '$2 != "-" { print "urinet-archiv-p-" $2 }' "$fixture_root/sammlung/index" | sort -u)
 }
 
 sample_stats() {

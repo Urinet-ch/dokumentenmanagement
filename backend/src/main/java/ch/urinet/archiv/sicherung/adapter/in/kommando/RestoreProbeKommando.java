@@ -7,6 +7,7 @@ import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
 import ch.urinet.archiv.sicherung.application.RestoreBucketNochGesperrt;
 import ch.urinet.archiv.sicherung.application.OriginalSperren;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
 import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
@@ -204,6 +205,12 @@ public class RestoreProbeKommando {
             } else {
                 fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Fehlerklasse «%s».%n",
                         phase, e.getClass().getSimpleName());
+                if (e instanceof WiederherstellungsZielNichtGeeignet ziel) {
+                    for (MandantCode mandant : ziel.mandanten()) {
+                        fehler.printf("Restore-Probe fehlgeschlagen: Mandant «%s»; "
+                                        + "Bucket, Versionierung und Object Lock prüfen.%n", mandant.wert());
+                    }
+                }
                 if (e instanceof RestoreBucketNochGesperrt gesperrt) {
                     fehler.printf("Restore-Probe Bereinigung: %d Versionen gesperrt bis %s%n",
                             gesperrt.anzahl(), gesperrt.bis());
@@ -219,7 +226,7 @@ public class RestoreProbeKommando {
                         break;
                     }
                 }
-                if (e instanceof RuntimeException) {
+                if (e instanceof RuntimeException && !(e instanceof WiederherstellungsZielNichtGeeignet)) {
                     for (StackTraceElement ort : e.getStackTrace()) {
                         if (ort.getClassName().startsWith("ch.urinet.")) {
                             String klasse = ort.getClassName();

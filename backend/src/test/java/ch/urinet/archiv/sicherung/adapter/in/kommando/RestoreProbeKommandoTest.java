@@ -24,6 +24,7 @@ import ch.urinet.archiv.sicherung.application.Sperrpruefung;
 import ch.urinet.archiv.sicherung.application.SperrpruefungDaten;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
 import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
@@ -401,6 +402,31 @@ class RestoreProbeKommandoTest {
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
         assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
         return fehler.toString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void ungeeigneteZieleWerdenOhneAusnahmetextOderOrtGemeldet(@TempDir Path temp) throws Exception {
+        for (List<MandantCode> mandanten : List.of(List.of(new MandantCode("probe")),
+                List.of(new MandantCode("probe"), new MandantCode("anderer")))) {
+            SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+                @Override
+                void probeZieleBereinigen(List<MandantCode> ignoriert) {
+                    var fehler = new WiederherstellungsZielNichtGeeignet(mandanten);
+                    fehler.initCause(new IllegalStateException("vertrauliche Nachricht"));
+                    throw fehler;
+                }
+            };
+            String ausgabe = bucketFehler(Files.createDirectory(temp.resolve("fall" + mandanten.size())), sicherung);
+            assertThat(ausgabe).contains("Restore-Probe fehlgeschlagen: Phase «Probe-Bucket bereinigen», "
+                            + "Fehlerklasse «WiederherstellungsZielNichtGeeignet».",
+                    "Restore-Probe fehlgeschlagen: Mandant «probe»; Bucket, Versionierung und Object Lock prüfen.")
+                    .doesNotContain("vertrauliche Nachricht", "Restore-Probe Ort:", "\tat ");
+            if (mandanten.size() == 2) {
+                assertThat(ausgabe).contains("Restore-Probe fehlgeschlagen: Mandant «anderer»;");
+            } else {
+                assertThat(ausgabe).doesNotContain("Mandant «anderer»");
+            }
+        }
     }
 
     @Test

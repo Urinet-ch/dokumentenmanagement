@@ -6,6 +6,29 @@ werden aufgeführt.
 
 | PR | Datei | Vorschlag | Status |
 | --- | --- | --- | --- |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-05 (`tief`, ASVS V15): Abhängigkeitsüberwachung: weitere Ökosysteme. | Offen. |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-06 (`tief`, ASVS V15): Fehlermeldungs-Workflow: Herkunft der Läufe. | Offen. |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-07 (`tief`, ASVS V15): Image: Bau- und Teststand. | Offen. |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-08 (`tief`, ASVS V15): Agentenregeln im öffentlichen Repo. | Offen. |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-09 (`Hinweis`, ASVS V15): Deploy-Nachweis: geforderte Jobs. | Offen. |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-10 (`Hinweis`, ASVS V15): Dokumentation Branch-Schutz. | Offen. |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-11 (`Hinweis`, ASVS V13): Rollback-Konzept. | Offen. |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-12 (`Hinweis`, ASVS V15): Skill-Prüfung: Umfang. | Offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-02 (`tief`, ASVS V16): Protokoll fehlgeschlagener Schlüsselprüfungen. | Offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-03 (`tief`, ASVS V16): Protokoll der Anfragegrenzen. | Offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-04 (`tief`, ASVS V16): Protokoll bei Schreibfehler der Verweigerung. | Offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-05 (`Hinweis`, ASVS V16): Protokollierung der Protokolleinsicht. | Offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-06 (`Hinweis`, ASVS V14): Löschweg und Auskunft für Personendaten im Protokoll. | Offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-07 (`Hinweis`, ASVS V16): Aufbewahrung der Container-Logs. | Offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-08 (`Hinweis`, ASVS V16): Durchsetzung wertefreier Meldungen. | Offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-09 (`Hinweis`, ASVS V16): Konfigurationsänderungen im Protokoll. | Offen. |
+| Spec 13, 43.7 | Bericht B7 | SR-B7-03 (`tief`, ASVS V1): Erfassung: Ausgabegrenzen. | Erledigt (Aufgabe 46.160). |
+| Spec 13, 43.7 | Bericht B7 | SR-B7-Z1 (`Hinweis`, ASVS V8): Chat-Kontext. | Nachgeprüft: #1243. |
+| Spec 13, 43.7 | Bericht B7 | SR-B7-Z2 (`Hinweis`): Hinweis zur KI; ASVS-Zuordnung ausstehend. | Offen. |
+| Spec 13, 43.7 | Bericht B7 | SR-B7-Z3 (`Hinweis`): Hinweis zur KI; ASVS-Zuordnung ausstehend. | Offen. |
+| Spec 13, 43.7 | Bericht B7 | SR-B7-Z4 (`Hinweis`): Hinweis zur KI; ASVS-Zuordnung ausstehend. | Offen. |
+| Spec 13, 43.7 | Bericht B7 | SR-B7-Z5 (`Hinweis`): Hinweis zur KI; ASVS-Zuordnung ausstehend. | Offen. |
+| Spec 13, 43.7 | Bericht B7 | SR-B7-Z6 (`Hinweis`): Hinweis zur KI; ASVS-Zuordnung ausstehend. | Offen. |
 | Spec 13, 43.1 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-01 (`tief`, B1, ASVS V8): Abgleich von Schemaname und Mandant-Code im Mandantenregister. | Erledigt: behoben in #1028 und #1050, nachgeprüft 08.12.2026. |
 | Spec 13, 43.1 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-02 (`Hinweis`, B1, ASVS V8): Zweite Trennschicht in Datenbank und Ablage; vor Gate Phase 3 entscheiden. | Offen (Security Review 2026-12). |
 | Spec 13, 43.1 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-03 (`Hinweis`, B1, ASVS V8): Architekturtest für die Herkunft des Mandanten in Eingangsadaptern. | Erledigt: behoben in #1028 und #1050, nachgeprüft 08.12.2026. |

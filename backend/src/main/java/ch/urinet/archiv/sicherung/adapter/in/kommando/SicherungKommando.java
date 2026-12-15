@@ -303,6 +303,17 @@ public class SicherungKommando {
         }
         WiederherstellungsZiel ziel = wiederherstellungsZiel.get()
                 .orElseThrow(() -> new IllegalStateException("Wiederherstellungsziel ist nicht angebunden."));
+        List<MandantCode> ungeeignete = new ArrayList<>();
+        for (MandantCode mandant : mandanten) {
+            try {
+                ziel.leer(mandant);
+            } catch (WiederherstellungsZielNichtGeeignet e) {
+                ungeeignete.addAll(e.mandanten());
+            }
+        }
+        if (!ungeeignete.isEmpty()) {
+            throw new WiederherstellungsZielNichtGeeignet(ungeeignete);
+        }
         for (MandantCode mandant : mandanten) {
             ziel.probeBereinigen(mandant);
         }

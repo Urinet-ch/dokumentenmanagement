@@ -152,8 +152,8 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
     die Prüfliste Betrieb. Nachweis: Dokument.
 12. Das Review SOLL B12 Lieferkette und CI prüfen (Priorität 1): Rechte, Auslöser und Secrets der Workflows, Deploy-Weg,
     Abhängigkeiten (Maven, npm, Composer, Python), Basis-Images, Arbeitsweise der Agenten (Merge-Rechte, Tokens,
-    Verhalten bei präpariertem Text in Repo, PR oder Issue) und der fehlende technische Schutz von `main`. Nachweis:
-    Dokument.
+    Verhalten bei präpariertem Text in Repo, PR oder Issue) und der fehlende technische Schutz von `main`.
+    Nachweis: Dokument.
 13. Das Review SOLL B13 Sicherung und Wiederherstellung prüfen (Priorität 1): Verschlüsselung vor dem Runner, Trennung
     der Schlüssel, Anhängen-only bei der Zweitkopie, Probe-Schlüssel und Probe-Netz, Vollständigkeit der
     Notfallunterlagen laut `docs/notfall/notfallunterlagen.md`. Nachweis: Dokument.

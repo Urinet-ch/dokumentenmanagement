@@ -110,8 +110,10 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.6, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.7 B7 KI ohne öffentlichen Chat [Review]
+- [x] 43.7 B7 KI ohne öffentlichen Chat [Review]
   - Stand von PR #953 (Abgrenzung des Belegtexts im Erfassungsprompt) berücksichtigen; öffentlicher Chat folgt in 45.2.
+  - Erledigt 12.12.2026 (erste Lesung): Abschnitt B7 im Bericht; Befunde SR-B7-01 bis SR-B7-03 und SR-B7-Z1 bis
+    SR-B7-Z6, Aufgaben 46.148 und 46.149. Angaben zu Quellstand und ASVS-Zuordnung teilweise ausstehend.
   - _Anforderungen: 3.7, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -134,9 +136,11 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.11, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.11 B12 Lieferkette und CI [Review]
+- [x] 43.11 B12 Lieferkette und CI [Review]
   - Einschliesslich Arbeitsweise der Agenten: Merge-Rechte, Tokens, Verhalten bei präpariertem Text in Repo, PR oder
     Issue.
+  - Erledigt 12.12.2026 (erste Lesung): Abschnitt B12 im Bericht; Befunde SR-B12-01 bis SR-B12-12,
+    Aufgaben 46.143 bis 46.146.
   - _Anforderungen: 3.12, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -146,7 +150,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.13, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.13 B14 Protokollierung, Fehler, Datenschutz [Review]
+- [x] 43.13 B14 Protokollierung, Fehler, Datenschutz [Review]
+  - Erledigt 12.12.2026 (erste Lesung): Abschnitt B14 im Bericht; Befunde SR-B14-01 bis SR-B14-09,
+    Aufgabe 46.147.
   - _Anforderungen: 3.14, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -194,6 +200,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 
 - [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
+  - Weiter offen: SR-B8-03 (in Arbeit, Rest offen), SR-B12-02 (Befund offen), SR-B12-03 (Nachprüfung offen), SR-B13-04 (Alarmnachweis offen) und SR-B14-01 (Betriebsnachweis zu aktiven Realm-Ereignissen offen).
   - _Anforderungen: 7.3, 7.5_
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 
@@ -259,7 +266,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.5_
 
 - [x] 46.23 SR-B5-Z2 Grenzen des Anfragekörpers (`mittel`) [Backend]
-  - Behoben: PR #1219; unabhängige Nachprüfung in 44.6 und Entscheid zur Deploy-Wirkung stehen noch aus.
+  - Umgesetzt in PR #1219, nachgeprüft am 15.12.2026. Entscheid zur Deploy-Wirkung steht noch aus.
   - Betroffen: Spec 01, Req 3.6. Prüfbereich B5, ASVS V15, V5. Aus der Zweitlesung, im Abgleich der Lesungen (43.14)
     als neu eingestuft; Klartext privat (E8).
   - Ändert die Behebung den Betrieb (Eingang), steht das im PR unter «Offen für Fabian» (7.7).
@@ -287,9 +294,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
-- [x] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
-  - Behoben 11.12.2026: PR #1218, Changeset 200 schützt archivierte Dokumente und ihren Archivierungszeitpunkt
-    unabhängig vom Status. `MandantEigentuemerTest` und `ManifestZustaendigTest` belegen den Bestandsschutz.
+- [ ] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
+  - Nachprüfung am 15.12.2026: teilweise; Rest offen. Status: in Arbeit.
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
@@ -389,16 +395,60 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_
 
+- [x] 46.143 SR-B12-01 Merge-Gate: Prüfung der Kommentarurheber (`mittel`) [Infra]
+  - Umgesetzt im Werkzeug-Repo, nachgeprüft am 12.12.2026.
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V15.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [ ] 46.144 SR-B12-02 Merge-Gate: Umfang der Schutzliste (`mittel`) [Infra]
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V15.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [x] 46.145 SR-B12-03 Deploy: Umfang der Geheimnisse je Umgebung (`mittel`) [Infra]
+  - Umgesetzt 15.12.2026: Umgebung `produktion` nur für `main` und `v*`, Geheimnisse dorthin verschoben, SHA-Pinning aktiv; Nachprüfung ausstehend.
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V13.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [x] 46.146 SR-B12-04 Scan-Eingang: CI-Test und Abhängigkeitsüberwachung (`mittel`) [Infra]
+  - Umgesetzt in PR #1305, nachgeprüft am 15.12.2026.
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V15.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [x] 46.147 SR-B14-01 Keycloak-Ereignisse für Zugangsdaten-Änderungen (`mittel`) [Infra]
+  - Umgesetzt in PR #1260; im Code nachgeprüft, Betriebsnachweis offen.
+  - Betroffen: Spec 13, Req 3.14. Prüfbereich B14, ASVS V16.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.13_
+
+- [x] 46.148 SR-B7-01 Erfassung: Abgrenzung aller Belegdaten im Prompt (`mittel`) [Backend]
+  - Umgesetzt in PR #1261; nachgeprüft am 15.12.2026.
+  - Betroffen: Spec 01, Req 7.1; Spec 13, Req 3.7. Prüfbereich B7, ASVS V1.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.7_
+
+- [x] 46.149 SR-B7-02 Chat: Abgrenzung gespeicherter Metadaten (`mittel`) [Backend]
+  - Umgesetzt in PR #1259 und #1269; nachgeprüft im Dezember 2026.
+  - Betroffen: Spec 02, Req 5.3; Spec 13, Req 3.7. Prüfbereich B7, ASVS V1.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.7_
+
 - [ ] 46.150 SR-B11-01 Netzwerkzugriff und Dienstgrenzen (Stufe `mittel`)
 - [ ] 46.151 SR-B11-02 Zugangskontrollen für Verwaltungsfunktionen (Stufe `mittel`)
-- [ ] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
+- [x] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
+  - Umgesetzt in PR #1286, nachgeprüft am 15.12.2026.
 - [x] 46.153 SR-B13-02 Prüfumfang der Restore-Probe (Stufe `mittel`)
+  - Umgesetzt in PR #1352 und #1406, nachgeprüft am 15.12.2026.
   - Repo-Umsetzung und Tests: unabhängiger Zählvergleich, Inhaltsprüfsummen, Manifest-Schlüssel und -Prüfung,
     Keycloak-Realm-Import sowie Bereinigung von Probe-Buckets und projektbezogenen Volumes.
   - Testnachweise und Status des lokalen Laufs: `docs/betrieb/restore-probe-lauf-2026-12.md`. Der vollständige
     Systemlauf bleibt ein separates Gate aus Spec 01, Aufgabe 31.4.
 - [ ] 46.154 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
 - [ ] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
-- [ ] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
+- [x] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
+  - Umgesetzt in PR #1293, nachgeprüft am 15.12.2026.
 - [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
   - _Anforderungen: 7.3, 7.4, 7.5_

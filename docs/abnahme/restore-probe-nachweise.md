@@ -59,12 +59,22 @@ Systemlauf als Ersatz und kein Wechsel-Go.
 3. **Ort: Mac, eigener App-Worktree. Befehl:**
    `docker compose -f deploy/probe/compose.yml config --services`.
    **Erwartung:** `db`, `restore-db`, `realm-import`, `kc`, `api`,
-   `restore-auth`, `restore`; kein Probe-`worker`. **Abbruch:** Compose-Fehler
+   `restore-auth`, `restore-vorbereitung`, `restore`; kein Probe-`worker`. **Abbruch:** Compose-Fehler
    oder abweichende Dienstliste. Dies liest nur die lokale Compose-Datei.
 
 ### Lokale Generalprobe 31.4 (synthetische Daten)
 
-**Stand 12.12.2026:** `deploy/backup/restore-uebung-lokal.sh` wurde im
+**Stand 15.12.2026:** `deploy/backup/restore-uebung-lokal.sh` lief erstmals vollständig
+durch (Exit 0, drei synthetische Mandanten): Sicherung mit zwei Wegwerf-Schlüsseln,
+Zurückweisung eines falschen Schlüssels und manipulierter Prüfsummen, Wiederherstellung von
+Datenbanken und Realm, Anmeldung, Bucket-Restore mit Prüflauf und Zählvergleich je Mandant.
+Davor scheiterte der Lauf zweimal: Der Übung fehlte der Schritt `restore-vorbereitung`, und
+dieser Dienst hatte auch in `deploy/probe/compose.yml` kein beschreibbares
+Arbeitsverzeichnis; der Systemlauf wäre an derselben Stelle gescheitert. Beides ist
+korrigiert und durch `DeployHaertungTest` abgesichert. Das ist ein lokaler Nachweis, kein
+Betriebsnachweis.
+
+**Stand 12.12.2026 (überholt):** `deploy/backup/restore-uebung-lokal.sh` wurde im
 Copilot-Worktree gestartet. Die Vorprüfung stoppte vor Build und vor
 Containerstart, weil ein lokal benötigtes, versionsgebundenes Image fehlte.
 Es wurde kein Image nachgeladen. Darum gab es keinen Restore-Roundtrip, keine
@@ -84,12 +94,12 @@ Daten.
 
 | Wiederanlauf-Schritt | Dauer |
 |---|---|
-| Vorprüfung und Image-Verfügbarkeit | nicht gemessen |
-| Sicherung und Integritätsprüfung | nicht gemessen |
-| Datenbank- und Realm-Wiederherstellung | nicht gemessen |
-| Anmeldung nach Restore | nicht gemessen |
-| Bucket-Wiederherstellung und Sperrprüfung | nicht gemessen |
-| Zählvergleich je Mandant | nicht gemessen |
+| Vorprüfung und Image-Verfügbarkeit | 235 s (15.12.2026, lokal, mit Shelltests und Build) |
+| Sicherung und Integritätsprüfung | 117 s (lokal) |
+| Datenbank- und Realm-Wiederherstellung | in 99 s enthalten (lokal, ein gemeinsamer Schritt) |
+| Anmeldung nach Restore | in 99 s enthalten (lokal, ein gemeinsamer Schritt) |
+| Bucket-Wiederherstellung und Sperrprüfung | in 99 s enthalten (lokal, ein gemeinsamer Schritt) |
+| Zählvergleich je Mandant | 110 s (lokal, einschliesslich Maven-Start) |
 | Wiederanlauf und Bereinigung | nicht gemessen |
 
 Die Tabelle enthält bewusst nur Dauern; sie enthält keine Sicherungswerte,
@@ -104,11 +114,11 @@ nicht.
 
 | Kriterium | Soll | Lokal geprobt | Betriebsnachweis |
 |---|---|---|---|
-| Req 16.30 – Ressourcen | Probe innerhalb 2048 MiB / 0.6 CPU, während des freigegebenen Wartungsfensters und bei angehaltener API | Compose-/Härteprüfungen grün; vollständige lokale Probe nicht abgeschlossen, daher keine Ressourcenmessung | Offen: Ist-Verbrauch und eingehaltene Limits im Wartungsfenster bestätigen |
+| Req 16.30 – Ressourcen | Probe innerhalb 2048 MiB / 0.6 CPU, während des freigegebenen Wartungsfensters und bei angehaltener API | Compose-/Härteprüfungen grün; vollständige lokale Probe am 15.12.2026 erfolgreich, ohne Ressourcenmessung | Offen: Ist-Verbrauch und eingehaltene Limits im Wartungsfenster bestätigen |
 | Req 16.30 – API-Wiederanlauf | API startet bei jedem Probe-Ende wieder und wird anschliessend gesund | Abbruchpfade sind durch Code-/Shell-Tests teilweise geprüft; vollständiger Wiederanlauf nicht lokal gemessen | Offen: Wiederanlauf und Readiness im freigegebenen Lauf nachweisen |
 | Req 16.25 – fehlgeschlagene Probe | Alarm bei rotem Lauf | Kein Alarmempfang lokal geprüft | Offen: Alarmregel und Empfang einer Testbenachrichtigung bestätigen |
 | Req 16.25 – veralteter Erfolg | Alarm, wenn der letzte grüne Lauf älter als 35 Tage ist | Kein aktiver Monitoring-Regeltest ausgeführt | Offen: aktive Regel und Alarmempfang bestätigen |
-| Req 16.3 / 16.30 – Zählvergleich | Wiederhergestellte Zähler stimmen je Mandant mit dem Sicherungsmanifest überein | JUnit- und Shell-Tests prüfen Vergleichs- und Fehlerpfade; kein kompletter Roundtrip | Offen: Zählvergleich im freigegebenen Probe-Lauf bestätigen |
+| Req 16.3 / 16.30 – Zählvergleich | Wiederhergestellte Zähler stimmen je Mandant mit dem Sicherungsmanifest überein | JUnit- und Shell-Tests prüfen Vergleichs- und Fehlerpfade; kompletter lokaler Roundtrip am 15.12.2026 erfolgreich | Offen: Zählvergleich im freigegebenen Probe-Lauf bestätigen |
 
 **Offen für Fabian**
 

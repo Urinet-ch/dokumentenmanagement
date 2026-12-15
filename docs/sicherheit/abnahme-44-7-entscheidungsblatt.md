@@ -1,6 +1,6 @@
 # Entscheidungsblatt: Security-Abnahme 44.7
 
-**Stand: 13.12.2026. Entscheid durch Fabian bis 15.12.2026.** Dieses Blatt ist eine
+**Stand: 15.12.2026 (aktualisiert; erste Fassung 13.12.). Entscheid durch Fabian bis 15.12.2026.** Dieses Blatt ist eine
 Entscheidungsgrundlage, keine Abnahme und kein Betriebsnachweis.
 
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12.
@@ -13,34 +13,34 @@ erfolgen. Massgeblich ist die [Go/No-go-Liste](../betrieb/go-no-go-18-12.md).
 
 ## Befundübersicht
 
-Gezählt sind ausschliesslich Befundzeilen mit Stufe und Status in den Tabellen der
-Bereichsnotizen von [review-2026-12.md](review-2026-12.md) auf `origin/main` Stand
-`bcb9bee2c`. Die dort abgeglichenen Zweitlesungs-Kennungen SR-B3-Z3 bis Z5,
-SR-B5-Z1 und Z4 bis Z6 ergänzen bestehende Befunde und werden nicht doppelt gezählt.
-Aufzählungen ohne Stufe-/Statusspalten und Infrastruktur-Review 47 sind nicht in
-dieser Tabelle enthalten. Sie ist daher **keine Gesamtzahl aller Befunde**.
+Gezählt sind die Befundzeilen mit Stufe und Status in der Befundliste des
+[Abschlussberichts](abschlussbericht-2026-12.md). Abgeglichene Zweitlesungs-Kennungen,
+die bestehende Befunde ergänzen, werden nicht doppelt gezählt. Infrastruktur-Review 47
+ist separat zu führen; diese Tabelle bildet die 126 öffentlichen Kurzformen ab, nicht
+alle Befunde.
 
-| Stufe | Anzahl | Nachgeprüft | Behoben | Offen | In Arbeit | Teilweise | Angenommen |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 |
-| mittel | 19 | 10 | 2 | 7 | 0 | 0 | 0 |
-| tief | 33 | 1 | 1 | 14 | 14 | 1 | 2 |
-| Hinweis | 25 | 2 | 0 | 20 | 1 | 1 | 1 |
+| Stufe | Anzahl | Nachgeprüft | Code geprüft; Betriebsnachweis offen | Behoben | Offen | In Arbeit | Teilweise | Angenommen |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| mittel | 26 | 18 | 1 | 2 | 1 | 1 | 0 | 3 |
+| tief | 47 | 1 | 0 | 2 | 25 | 16 | 1 | 2 |
+| Hinweis | 46 | 3 | 0 | 0 | 39 | 2 | 1 | 1 |
 
-«Teilweise» fasst die Registerwerte `teilweise` und `teilweise nachgeprüft` zusammen;
+Die Stufenzahlen beruhen auf den 126 Zeilen des öffentlichen Kurzformenregisters;
+die zwei Hoch-Befunde aus Infrastruktur-Review 47 sind separat zu zählen. «Code
+geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Registerwerte
+`teilweise behoben` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
 der jeweilige Rest bleibt offen. `behoben` belegt keine Nachprüfung. Der Bericht
-führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 am 11.12.2026 sowie
-SR-B9-05 am 08.12.2026. Offene Aufgaben oder Restpunkte werden nicht allein durch
+führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 (11.12.2026), SR-B9-05
+(08.12.2026) sowie SR-B11-01, SR-B11-02 und SR-B13-03 (15.12.2026).
+Offene Aufgaben oder Restpunkte werden nicht allein durch
 einen nachgeprüften Teilnachweis geschlossen.
 
-Zusätzlich sind **30 Kennungen aus B7, B12 und B14** noch nicht mit dem öffentlichen
-Kurzformenregister abgeglichen. Bis zum Abgleich gelten sie für die Abnahme als
-offen und sind in der obigen Stufensumme nicht enthalten. **Review/Zweitlesung**
-gleicht sie bis 15.12.2026 vor 44.7 ab und führt die neutralen Kurzformen im
-[Review-Bericht](review-2026-12.md) und im
-[Abschlussbericht](abschlussbericht-2026-12.md) nach; Fabian entscheidet über
-ausstehende Einstufungen.
+Die Statusverteilung wurde nach den Nachprüfungen vom 15.12.2026 aktualisiert. Der
+Review-Bericht enthält die Einzelstände; SR-B13-02 und SR-B13-05 sind nachgeprüft,
+die befristeten Annahmen dazu entfallen. SR-B8-03 ist in Arbeit, der Rest bleibt
+offen; SR-B12-02 bleibt offen.
 
 ## Befunde ab Stufe hoch
 
@@ -57,17 +57,18 @@ aktiven Penetrationstest und echte Belege.
 | SR-B6-02 | Schutz des gespeicherten Zugangs der Gmail-Quelle | hoch | nachgeprüft |
 | SR-B8-01 | Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb | hoch | nachgeprüft; Registerabgleich offen |
 | SR-B8-04 | Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau | hoch | nachgeprüft; Registerabgleich offen |
-| Infra-Review 47 / Punkt 1 | Infrastruktur-Prüfpunkt 1 | hoch | offen |
-| Infra-Review 47 / Punkt 2 | Infrastruktur-Prüfpunkt 2 | hoch | offen |
+| Infra-Review 47 / Punkt 1 | Infrastruktur-Prüfpunkt 1 | hoch | behoben (Infra #49), nachgeprüft 15.12.2026 |
+| Infra-Review 47 / Punkt 2 | Infrastruktur-Prüfpunkt 2 | hoch | behoben (Infra #50), nachgeprüft 15.12.2026 |
 
 Die beiden Infra-Review-Kennungen verweisen nur auf nummerierte Punkte des privaten
 Registers; die Titel sind neutrale Platzhalter, keine Befundbeschreibung. Sie sind
-zusätzlich zu den sieben Hoch-Zeilen der öffentlichen Tabelle offen: zusammen neun
-Hoch-Punkte, davon sieben mit Nachprüfung und zwei offen. Davon unberührt bleiben
+zusätzlich zu den sieben Hoch-Zeilen der öffentlichen Tabelle zu führen: zusammen neun
+Hoch-Punkte, davon neun mit Nachprüfung (die beiden Infra-Punkte am 15.12.2026, siehe unten). Davon unberührt bleiben
 offene Restpunkte, Registerabweichungen und noch ausstehende Einstufungen.
 
 Die Nachprüfungen stehen im [Review-Bericht](review-2026-12.md) und in
-[Spec 13, Aufgaben 46.20, 46.40–46.41, 46.60, 46.100–46.101 und 46.120](../../.kiro/specs/13-security-review/tasks.md);
+[Spec 13, Aufgaben 46.20, 46.23, 46.40–46.42, 46.60, 46.100–46.101, 46.120,
+46.143, 46.146, 46.152–46.153 und 46.156](../../.kiro/specs/13-security-review/tasks.md);
 die privaten Register wurden ebenfalls abgeglichen. Dort weichen die Statusfelder
 für SR-B2-01, SR-B5-01, SR-B8-01 und SR-B8-04 vom öffentlichen Nachprüfungsstand
 ab; bei SR-B8-01 auch die Stufe. Bis Review/Zweitlesung die Register nachgeführt
@@ -77,27 +78,51 @@ Gesamtaufgaben offen. Ein offener Aufgabenhaken widerruft nicht den belegten
 Teilnachweis. Der betriebliche Nachweis zu SR-B5-01 bleibt im Rahmen der
 [Prüfliste Betrieb](pruefliste-betrieb.md) offen.
 
-Für die noch nicht entschiedene Einstufung gilt vorsorglich die höhere Stufe;
-die folgenden Zeilen sind bereits als `mittel` in der obigen Registerzählung
-enthalten und dürfen nicht zusätzlich gezählt werden:
+Die folgenden Zeilen sind bereits in der obigen Registerzählung enthalten und
+werden nicht zusätzlich gezählt:
 
 | Kennung | Neutraler Titel | Stufe | Status |
 | --- | --- | --- | --- |
-| SR-B11-01 | Netzwerkzugriff der Dienste | hoch / mittel, Entscheid offen | offen |
-| SR-B11-02 | Zugang zu Verwaltungsfunktionen | hoch / mittel, Entscheid offen | offen |
+| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | angenommen (Fabian, 15.12.2026) |
+| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | angenommen (Fabian, 15.12.2026) |
+| SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | angenommen (Fabian, 15.12.2026) |
+| SR-B12-03 | Deploy: Umfang der Geheimnisse je Umgebung | mittel | behoben (15.12.2026; Nachprüfung offen) |
 
-SR-B12-03 ist noch nicht öffentlich abgeglichen und nicht in der Registerzählung
-enthalten; die Einstufung bleibt ebenfalls für Fabian offen.
+## Nachprüfung Infra-Hoch 1 und 2 (15.12.2026)
+Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
+- Punkt 1 (#49, Traefik-Labels aus der Image-Konfiguration): Policy-Tests 362 ok;
+  die 2 Fehler stammen aus dem Testlauf gegen den App-Compose, dem die inzwischen
+  Pflicht-Variable für die Proxy-Netze fehlt. Sie betreffen die Label-Prüfung nicht.
+  Der Test setzt die Variable nicht (Nacharbeit Infra-Repo).
+- Punkt 2 (#50, Deploy und Sicherung nur auf freigegebenem Stand): `deploy-app-test`,
+  `deploy-freigabe-test`, `backup-gate-test` und `archiv-sicherung-systemd-test` bestanden.
+- Nicht geprüft: installierte Policy und Skripte auf der VPS (Rollout-Stand), der
+  pytest-Teil `test_archiv_sicherung.py` (pytest lokal nicht installiert).
+
+## Entscheide Fabian vom 15.12.2026
+- SR-B11-01 | Netzwerkzugriff der Dienste | mittel | angenommen (15.12.2026).
+- SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | angenommen (15.12.2026).
+- SR-B12-03 | Deploy: Umfang der Geheimnisse je Umgebung | mittel | behoben (15.12.2026); Nachprüfung offen.
+
+## Restrisiken und Fristen (Entscheid Fabian, 15.12.2026)
+- SR-B11-01, SR-B11-02: als Restrisiko angenommen bis zu den Egress-Filtern im Infra-Repo; Frist: vor Freigabe echter Belege (31.8).
+- SR-B13-03: angenommen bis zur ersten Löschung echter Daten; Entscheid und Umsetzung vor 31.8 (Verfahrensentwurf PR #1291).
+- SR-B13-02 und SR-B13-05: am 15.12.2026 nachgeprüft; die befristeten Annahmen sind damit entfallen.
+- SR-B13-04: behoben; der Alarm wird beim B-Deploy am 17.12.2026 nachgewiesen.
+
+Offen sind SR-B8-03 (in Arbeit, Rest offen), SR-B12-02, die Nachprüfung von SR-B12-03, der Alarmnachweis zu SR-B13-04 sowie
+der Betriebsnachweis zu SR-B14-01. Die Nachprüfung im Code zu SR-B14-01 ersetzt den
+Betriebsnachweis nicht.
 
 ## Entscheide und Handlungen für Fabian
 
 | Entscheid / Handlung | Anleitung |
 | --- | --- |
-| SR-B11-01 und SR-B11-02 als `hoch` oder `mittel` einstufen; bis zum Entscheid die höhere Stufe berücksichtigen. Eine Stufe nur mit Begründung senken. | [Spec 13, Requirement 7.2](../../.kiro/specs/13-security-review/requirements.md); [Review-Bericht](review-2026-12.md) |
-| SR-B12-03 einstufen; bis zum Entscheid die höhere Stufe berücksichtigen. | [Spec 13, Requirement 7.2](../../.kiro/specs/13-security-review/requirements.md); [Deploy-Environment](../betrieb/deploy-environment.md) |
+| SR-B11-01 und SR-B11-02: Einstufung `mittel`, angenommen am 15.12.2026. | [Review-Bericht](review-2026-12.md) |
+| SR-B12-03 – Deploy: Umfang der Geheimnisse je Umgebung – mittel – Umsetzung belegt; Nachprüfung offen. | [Spec 13, Requirement 7.2](../../.kiro/specs/13-security-review/requirements.md); [Deploy-Environment](../betrieb/deploy-environment.md) |
 | Ein zulässiges Restrisiko mit Datum und Begründung annehmen. | [Spec 13, Requirement 7.6](../../.kiro/specs/13-security-review/requirements.md); [Review, Abschnitt «Weg eines Befunds»](review-2026-12.md) |
 | Über die Anwendung verbleibender Workflow-Patches entscheiden; Workflow-Dateien bleiben in diesem PR unverändert. | [Workflow-Patches](../betrieb/workflow-patches.md) und die dort verlinkten Patch-Dateien |
-| SR-B12-03: Environment `produktion` einrichten, erforderliche Secrets geschützt eintragen und prüfen; erst danach den Patch prüfen und anwenden. | [Deploy-Environment](../betrieb/deploy-environment.md) |
+| SR-B12-03 – Deploy: Umfang der Geheimnisse je Umgebung – mittel – Nachprüfung gemäss Aufgabe 46.145 offen. | [Spec 13, Aufgabe 46.145](../../.kiro/specs/13-security-review/tasks.md) |
 | Prüfliste Betrieb vollständig ausführen und Abweichungen als offen behandeln. | [Prüfliste Betrieb](pruefliste-betrieb.md) |
 | Passive ZAP-Baseline für Staging im freigegebenen Verfahren ausführen und bewerten. | [ZAP-Anleitung](../betrieb/zap-baseline-staging.md) |
 | Restore-Probe mit synthetischen Daten am 16.12. ausführen und geschützt nachweisen. | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
@@ -109,8 +134,8 @@ enthalten; die Einstufung bleibt ebenfalls für Fabian offen.
 ## Abnahme erteilt, wenn …
 
 - jeder Bereich der Priorität 1 eine Abdeckungsnotiz hat;
-- die noch nicht abgeglichenen Kurzformen aus B7, B12 und B14 öffentlich neutral
-  zugeordnet und im Bericht berücksichtigt sind;
+- die Kurzformen aus B7, B12 und B14 öffentlich neutral zugeordnet und im Bericht
+  berücksichtigt sind (mit PR #1258 erledigt; die ASVS-Zuordnung von SR-B7-Z2 bis Z6 bleibt offen);
 - die Prüfliste Betrieb vollständig ausgefüllt und der Nachweis geschützt festgehalten ist;
 - kein kritischer oder hoher Befund offen ist;
 - jeder mittlere Befund nachgeprüft oder von Fabian als Restrisiko angenommen ist;
