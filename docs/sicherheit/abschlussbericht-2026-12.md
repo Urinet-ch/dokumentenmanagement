@@ -10,9 +10,9 @@ die automatische Analyse, Teile der Angriffs-Tests und die Betriebsprüfung sind
 Die öffentliche Kurzformenliste enthält 126 Einträge: keine kritisch, 7 hoch, 26 mittel,
 47 tief und 46 Hinweise. Hoch: alle 7 nachgeprüft (bei einigen bleibt die Gesamtaufgabe
 oder ein Teilpunkt offen). Mittel: 10 nachgeprüft, 8 behoben (meist mit offener Nachprüfung),
-3 angenommen und 5 offen (SR-B7-01, SR-B7-02, SR-B12-02, SR-B12-04, SR-B14-01). Hoch-Befunde des
+3 angenommen und 5 offen (SR-B7-01, SR-B7-02, SR-B12-02, SR-B12-04, SR-B14-01). Die zwei Hoch-Befunde des
 Infrastruktur-Reviews sind separat im privaten Register geführt und in diesen Zahlen nicht enthalten;
-beide wurden am 15.12.2026 nachgeprüft. Die Zahlen sind eine Momentaufnahme der öffentlichen
+beide wurden am 15.12.2026 nachgeprüft. SR-B13-02 und SR-B13-05 («bis dahin angenommen») sind unter «behoben» gezählt. Die Zahlen sind eine Momentaufnahme der öffentlichen
 Kurzformen und keine Aussage über noch ausstehende Prüfungen.
 
 Entscheid Fabian vom 12.12.2026: **Go Stufe B am 18.12.2026 ohne echte Belege.** Die
@@ -273,7 +273,7 @@ Offene mittlere Befunde müssen vor einer Freigabe für echte Dokumente nach Req
 nachgeprüft oder von Fabian angenommen sein. Dieser Abschnitt ist ein Entwurf, kein Go für
 echte Dokumente; Fabian entscheidet über Abnahme und spätere Freigaben.
 
-Stand 15.12.2026: Fabian hat die Abnahme 44.7 freigegeben (Go/No-go). Für die Abnahme nach
+Stand 15.12.2026: Fabian hat am 15.12.2026 das Go für die Security-Abnahme 44.7 erteilt (Go/No-go); die Bedingungen sind nicht nachgewiesen und dieser Bericht ist nicht freigegeben. Die Gesamtaufgaben von SR-B2-01, SR-B6-01, SR-B6-02 und SR-B8-04 sind noch offen und gelten für die Sperre weiter. Für die Abnahme nach
 Requirement 8.2 fehlen weiterhin: (1) die Behandlung der fünf offenen mittleren Befunde SR-B7-01,
 SR-B7-02, SR-B12-02, SR-B12-04 und SR-B14-01 (nachprüfen oder als Restrisiko annehmen), (2) die
 Nachprüfungen der behobenen mittleren Befunde, (3) die vollständig ausgefüllte Prüfliste Betrieb
