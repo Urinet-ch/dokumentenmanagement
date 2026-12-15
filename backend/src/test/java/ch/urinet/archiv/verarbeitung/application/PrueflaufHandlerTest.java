@@ -14,6 +14,7 @@ import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Datei;
 import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Pruefdokument;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Bestand;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintraege;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintrag;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Fenster;
@@ -97,6 +98,7 @@ class PrueflaufHandlerTest {
     private Optional<LocalDate> fehlendesNeuestesManifest = Optional.empty();
     /** abweichender Inhalt je Datum; sonst enthält das Manifest jede Datei der Testdokumente mit {@link #SHA} */
     private final Map<LocalDate, Manifest> manifestInhalt = new HashMap<>();
+    private Optional<Map<Eintrag, Bestand>> bestandOverride = Optional.empty();
     /** Ausnahme, die {@code lesen} für dieses Datum wirft. */
     private final Map<LocalDate, RuntimeException> manifestFehler = new HashMap<>();
     private final List<LocalDate> manifestGelesen = new ArrayList<>();
@@ -641,6 +643,50 @@ class PrueflaufHandlerTest {
 
     @Test
     @org.junit.jupiter.api.Tag("req-15.5")
+    void ablageortAusserhalbArchivWirdAuchOhneManifestEintragGemeldet() throws Exception {
+        UUID weiteresDokument = UUID.randomUUID();
+        Eintrag normal = new Eintrag(DOKUMENT, "original", 1);
+        Eintrag abweichend = new Eintrag(weiteresDokument, "original", 1);
+        String abweichenderSchluessel = "eingang/2026/" + weiteresDokument + "/1-original.pdf";
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        bestandOverride = Optional.of(Map.of(
+                normal, new Bestand(SHA, Optional.of(SCHLUESSEL)),
+                abweichend, new Bestand(SHA, Optional.of(abweichenderSchluessel))));
+        manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM, Map.of(normal, SHA)));
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG,
+                Optional.of(weiteresDokument), abweichenderSchluessel, Optional.empty()));
+        assertThat(speicher.lauf.zaehler().abweichungen()).isEqualTo(1);
+        assertThat(mails).containsExactly(speicher.lauf.id());
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void fehlenderAblageschluesselWirdInStufePOhneWeitereWirkungGemeldet() throws Exception {
+        UUID weiteresDokument = UUID.randomUUID();
+        Eintrag normal = new Eintrag(DOKUMENT, "original", 1);
+        Eintrag abweichend = new Eintrag(weiteresDokument, "original", 1);
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        bestandOverride = Optional.of(Map.of(
+                normal, new Bestand(SHA, Optional.of(SCHLUESSEL)),
+                abweichend, new Bestand(SHA, Optional.empty())));
+        manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM, Map.of(normal, SHA)));
+        Speicher speicher = new Speicher(Stufe.P);
+
+        lauf(handler(speicher, Stufe.P), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG,
+                Optional.of(weiteresDokument), "", Optional.empty()));
+        assertThat(speicher.lauf.zaehler().abweichungen()).isEqualTo(1);
+        assertThat(mails).isEmpty();
+        assertThat(verlaengert).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
     void unvollstaendigeFensterketteWirdGemeldet() throws Exception {
         manifestFenster = List.of(new Fenster(MANIFEST_DATUM, MANIFEST_FENSTER.von(), MANIFEST_FENSTER.bis(),
                 MANIFEST_FENSTER.sha256(), MANIFEST_FENSTER.vorherSha256(), false));
@@ -924,12 +970,15 @@ class PrueflaufHandlerTest {
             }
 
             @Override
-            public Map<Eintrag, String> bestand(MandantCode mandant, Fenster fenster) {
-                return speicher.dokumente.stream()
+            public Map<Eintrag, Bestand> bestand(MandantCode mandant, Fenster fenster) {
+                return bestandOverride.orElseGet(() -> speicher.dokumente.stream()
                         .filter(dokument -> dokument.archiviert().filter(fenster::enthaelt).isPresent())
                         .flatMap(dokument -> dokument.dateien().stream().filter(Datei::imManifest)
-                                .map(datei -> new Eintrag(dokument.id(), datei.variante(), datei.nr())))
-                        .collect(java.util.stream.Collectors.toUnmodifiableMap(e -> e, e -> SHA));
+                                .map(datei -> Map.entry(
+                                        new Eintrag(dokument.id(), datei.variante(), datei.nr()),
+                                        new Bestand(SHA, Optional.of(datei.schluessel())))))
+                        .collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey,
+                                Map.Entry::getValue)));
             }
 
             @Override

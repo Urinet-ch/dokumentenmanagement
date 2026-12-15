@@ -446,9 +446,10 @@ public class PrueflaufHandler implements AuftragHandler {
                     s.abweichung(Art.MANIFEST_FEHLT, Optional.empty(), schluessel, Optional.empty());
                 } else {
                     Eintraege eintraege = (Eintraege) gelesen;
-                    Map<Eintrag, String> bestand = manifest.bestand(mandant, aktuell);
+                    Map<Eintrag, ManifestVergleich.Bestand> bestand = manifest.bestand(mandant, aktuell);
                     for (Map.Entry<Eintrag, String> eintrag : eintraege.sha256().entrySet()) {
-                        String bestandSha256 = bestand.get(eintrag.getKey());
+                        ManifestVergleich.Bestand bestandsdatei = bestand.get(eintrag.getKey());
+                        String bestandSha256 = bestandsdatei == null ? null : bestandsdatei.sha256();
                         if (bestandSha256 == null) {
                             s.abweichung(Art.MANIFEST_EINTRAG_OHNE_BESTAND,
                                     Optional.of(eintrag.getKey().dokument()),
@@ -456,6 +457,13 @@ public class PrueflaufHandler implements AuftragHandler {
                         } else if (!bestandSha256.equalsIgnoreCase(eintrag.getValue())) {
                             s.abweichung(Art.MANIFEST_BESTAND_PRUEFSUMME,
                                     Optional.of(eintrag.getKey().dokument()), schluessel, Optional.empty());
+                        }
+                    }
+                    for (Map.Entry<Eintrag, ManifestVergleich.Bestand> eintrag : bestand.entrySet()) {
+                        String ablageSchluessel = eintrag.getValue().s3Schluessel().orElse("");
+                        if (!ablageSchluessel.startsWith(ARCHIV)) {
+                            s.abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG,
+                                    Optional.of(eintrag.getKey().dokument()), ablageSchluessel, Optional.empty());
                         }
                     }
                 }
