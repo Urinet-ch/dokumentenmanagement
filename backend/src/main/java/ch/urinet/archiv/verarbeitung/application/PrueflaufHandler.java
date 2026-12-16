@@ -442,11 +442,11 @@ public class PrueflaufHandler implements AuftragHandler {
             }
             try {
                 Manifest gelesen = manifest.lesen(mandant, aktuell);
+                Map<Eintrag, ManifestVergleich.Bestand> bestand = manifest.bestand(mandant, aktuell);
                 if (gelesen instanceof Unbrauchbar) {
                     s.abweichung(Art.MANIFEST_FEHLT, Optional.empty(), schluessel, Optional.empty());
                 } else {
                     Eintraege eintraege = (Eintraege) gelesen;
-                    Map<Eintrag, ManifestVergleich.Bestand> bestand = manifest.bestand(mandant, aktuell);
                     for (Map.Entry<Eintrag, String> eintrag : eintraege.sha256().entrySet()) {
                         ManifestVergleich.Bestand bestandsdatei = bestand.get(eintrag.getKey());
                         String bestandSha256 = bestandsdatei == null ? null : bestandsdatei.sha256();
@@ -459,12 +459,13 @@ public class PrueflaufHandler implements AuftragHandler {
                                     Optional.of(eintrag.getKey().dokument()), schluessel, Optional.empty());
                         }
                     }
-                    for (Map.Entry<Eintrag, ManifestVergleich.Bestand> eintrag : bestand.entrySet()) {
-                        String ablageSchluessel = eintrag.getValue().s3Schluessel().orElse("");
-                        if (!ablageSchluessel.startsWith(ARCHIV)) {
-                            s.abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG,
-                                    Optional.of(eintrag.getKey().dokument()), ablageSchluessel, Optional.empty());
-                        }
+                }
+                for (Map.Entry<Eintrag, ManifestVergleich.Bestand> eintrag : bestand.entrySet()) {
+                    String ablageSchluessel = eintrag.getValue().s3Schluessel().filter(sch -> !sch.isBlank())
+                            .orElse("(fehlt)");
+                    if (!ablageSchluessel.startsWith(ARCHIV)) {
+                        s.abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG,
+                                Optional.of(eintrag.getKey().dokument()), ablageSchluessel, Optional.empty());
                     }
                 }
                 s.geprueft();
