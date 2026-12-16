@@ -210,8 +210,12 @@ public class ScanWorkerTestSupport {
         }
 
     void beobachten(Path wurzel) throws IOException {
+        beobachten(wurzel, "scan-urinet=urinet,scan-vhf-gsk=vhf-gsk");
+    }
+
+    void beobachten(Path wurzel, String zuordnung) throws IOException {
         scan = new ScanDateien(wurzel,
-                ScanVerzeichnisse.lesen("scan-urinet=urinet,scan-vhf-gsk=vhf-gsk"),
+                ScanVerzeichnisse.lesen(zuordnung),
                 new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile("(?i).*[.](tmp|part)$")));
         beobachtet = Instant.now();
         scan.abrufen(beobachtet, this::annehmen);
