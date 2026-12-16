@@ -288,7 +288,9 @@ Mandanten auswählen; Policy und effektiven Berechtigungsumfang des App-Zugangs 
 freigegebenen Sollkonfiguration vergleichen. Im freigegebenen Code- bzw. Prüfbericht
 den Nachweis zum Bypass-Header ansehen; weder Schlüssel noch Objektadressen ausgeben.
 Fehlt der Nachweis der wirksamen Provider-Rechte, nicht aus einer Soll-Policy auf die
-Ist-Rechte schliessen. **Nachweis:** Anzahl geprüfter Mandanten und Abweichungen.
+Ist-Rechte schliessen. Ablauf, Abbruchregeln und Grenzen der ergänzenden Testbucket-Probe:
+[Nachweis der Object-Storage-Sperren](../betrieb/sperren-nachweis.md).
+**Nachweis:** Anzahl geprüfter Mandanten und Abweichungen.
 
 - [ ] **Prüfschritt A08:** Für jeden Mandanten die Bucket-Policy und die Rechte des
   Anwendungsschlüssels prüfen. Sicherstellen, dass die Policy das Umgehen einer
