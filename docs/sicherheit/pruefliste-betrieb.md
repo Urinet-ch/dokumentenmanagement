@@ -515,6 +515,13 @@ aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
   Fehlerseiten enthalten keine internen Details. Der passive Lauf ist vollständig; Befunde werden nach dem
   Security-Review-Verfahren aufgenommen. Im Repository nur aggregierte Zähler, keine
   Zieladresse, IDs, Antworten oder Zugangsdaten festhalten.
+- **Teilergebnis 16.12.2026 (Claude im ausdrücklichen Einzelauftrag von Fabian):** Passive
+  Baseline vollständig, Status 2: 63 Regeln bestanden, 0 FAIL, 5 WARN. Meldungen und Bewertung im
+  [Review-Bericht](review-2026-12.md#dynamische-prüfung). Geprüft wurde nur die App-Adresse, unangemeldet.
+  Zusätzlich 15 Pfade von App und Anmeldedienst ohne Anmeldung abgefragt: 2 öffentlich wie vorgesehen,
+  13 mit 401 oder 404, darunter Admin-Konsole, Detail-Health und Kennzahlen.
+  **Offen:** Vergleich der freigegebenen Routenliste mit der Traefik-Konfiguration und Prüfung der
+  Sicherheitsheader am Anmeldedienst. Das Häkchen bleibt deshalb leer.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
 ## E-Mail-Eingang
