@@ -3,6 +3,8 @@
 // Adressen (Zugangsschlüssel auf Zeit) werden nie geloggt oder verglichen.
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { downloadWarten } from '../hilfen/download-warten.mjs';
 import { direktHochladen, echteDokumente, inhalt, statusSetzen } from '../hilfen/echtes-backend.mjs';
 
 Given(
@@ -23,6 +25,7 @@ When(/^ich die Dokumentansicht von «(.+)» öffne$/, async function (name) {
   // Antworten der Ablage (nicht der API): nur Typ und Disposition merken, nie die Adresse
   this.ablageAntworten = [];
   this.downloads = [];
+  this.downloadEreignisse = new EventEmitter();
   // Die Keycloak-Attrappe blockiert fremde Hosts; die Ablage (MinIO) ist für Vorschau und Download ausdrücklich erlaubt,
   // aber nur mit vorsignierter Adresse. Spätere Routen gehen vor.
   await this.kontext.route(
@@ -30,7 +33,10 @@ When(/^ich die Dokumentansicht von «(.+)» öffne$/, async function (name) {
     (route) => route.continue(),
   );
   const anhaengen = (seite) => {
-    seite.on('download', (download) => this.downloads.push(download));
+    seite.on('download', (download) => {
+      this.downloads.push(download);
+      this.downloadEreignisse.emit('download', download);
+    });
     seite.on('response', (antwort) => {
       const url = antwort.url();
       if (url.includes('/api/v1/') || !url.includes('X-Amz-Signature')) {
@@ -96,7 +102,11 @@ Then(
         await fallback.click();
         fenster = await fensterAbwarten;
       }
-      download = await fenster.waitForEvent('download', { timeout: 30_000 });
+      download = await downloadWarten(
+        this.downloads,
+        this.downloadEreignisse,
+        AbortSignal.timeout(30_000),
+      );
     }
     const stream = await download.createReadStream();
     assert.ok(stream, 'der Original-Download ist fehlgeschlagen');
