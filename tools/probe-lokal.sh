@@ -117,6 +117,25 @@ printf '%s\n' "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_
 export ARCHIV_RESTORE_PROBE_API_IMAGE=$ARCHIV_PROBE_API_IMAGE
 export ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE=$ARCHIV_PROBE_KEYCLOAK_IMAGE
 
+if ! quellstufe=$(COMPOSE_PROJECT_NAME="archiv-probe-lokal-$lauf-config" \
+  docker compose --file "$main_compose_file" --file "$override_file" config --format json \
+  | python3 -c '
+import json
+import sys
+
+services = json.load(sys.stdin)["services"]
+restore = services["restore"]["environment"]["ARCHIV_RESTORE_QUELLSTUFE"]
+vorbereitung = services["restore-vorbereitung"]["environment"]["ARCHIV_RESTORE_QUELLSTUFE"]
+if restore not in ("A", "B") or restore != vorbereitung:
+    sys.exit("Quellstufe der Probe ist ungültig oder uneinheitlich.")
+print(restore)
+'); then
+  printf 'Quellstufe der Probe-Compose konnte nicht bestimmt werden.\n' >&2
+  exit 2
+fi
+export ARCHIV_RESTORE_UEBUNG_QUELLSTUFE=$quellstufe
+printf 'Synthetische Sammlung für Quellstufe %s.\n' "$quellstufe"
+
 for name in archiv_db_app archiv_db_owner archiv_db_postgres archiv_api_token_pepper keycloak_db; do
   openssl rand -hex 32 > "$fixture_root/secrets/$name"
 done
@@ -332,10 +351,30 @@ collect_safe_logs() {
 show_diagnostics() {
   local log=$1
   [[ -f $log ]] || return 0
-  grep -Ei 'Probe-Sperrprüfung:|invalid_grant|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore-Anmeldung fehlgeschlagen|dependency failed|OOMKilled|OutOfMemoryError' \
+  grep -Ei 'invalid_grant|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore-Anmeldung fehlgeschlagen|dependency failed|OOMKilled|OutOfMemoryError' \
     "$log" \
     | sed -E 's#https?://[^[:space:]]+#<Endpunkt>#g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/<Adresse>/g; s/[[:alnum:].-]+:[0-9]{2,5}/<Dienst>/g' \
     | head -n 8 || true
+  python3 - "$log" <<'PY'
+import json
+import re
+import sys
+
+with open(sys.argv[1], encoding="utf-8", errors="replace") as log:
+    for line in log:
+        try:
+            result = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(result, dict) or not {"zaehler", "dokumentIds", "manifestIds"} <= result.keys():
+            continue
+        counts = result["zaehler"]
+        if isinstance(counts, dict) and all(
+            isinstance(key, str) and re.fullmatch(r"[A-Z_]+", key)
+            and type(value) is int and value >= 0 for key, value in counts.items()
+        ):
+            print("Probe-Sperrprüfung: " + ", ".join(f"{key}={value}" for key, value in counts.items()))
+PY
 }
 
 run_probe() {

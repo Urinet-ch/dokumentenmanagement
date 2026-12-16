@@ -47,7 +47,8 @@ Voraussetzungen, Negativtests und Abbruch stehen in den [Restore-Nachweisen](../
 lokalen Sicherungslauf und startet danach die unveränderte `deploy/probe/compose.yml` mit
 `tools/probe-lokal.override.yml`. Docker, Java 25, Maven, `age`, `age-keygen`, OpenSSL, Python 3, `curl` und `tar`
 müssen lokal verfügbar sein. Der Lauf baut die Images aus dem aktuellen Worktree und benötigt abhängig von Cache
-und Docker-Leistung mehrere Minuten.
+und Docker-Leistung mehrere Minuten. Die synthetische Sammlung richtet sich nach der Quellstufe der Probe-Compose:
+für B verwendet sie die regulären Aufbewahrungsfristen.
 
 Die separate synthetische Sicherungs-Generalprobe läuft über
 `deploy/backup/restore-uebung-lokal.sh`; dafür muss Python 3 verfügbar sein, um

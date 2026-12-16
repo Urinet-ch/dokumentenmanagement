@@ -4,11 +4,15 @@ import ch.urinet.archiv.ablage.adapter.out.AblageEinstellungen;
 import ch.urinet.archiv.ablage.adapter.out.s3.S3Ablage;
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
+import ch.urinet.archiv.ablage.domain.Sperrfrist;
+import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestKommando;
 import ch.urinet.archiv.protokoll.adapter.out.json.JacksonJsonLeser;
 import ch.urinet.archiv.protokoll.application.FestgehalteneManifeste;
+import ch.urinet.archiv.protokoll.application.ManifestDaten;
+import ch.urinet.archiv.protokoll.application.ManifestErzeugen;
 import ch.urinet.archiv.protokoll.application.ManifestPruefen;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.protokoll.application.ZeitstempelPort;
@@ -68,6 +72,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -164,9 +169,15 @@ class SicherungPaketRoundtripTest {
             UUID id = UUID.randomUUID();
             String originalKey = "archiv/2026/" + id + "/original.pdf";
             String pdfaKey = "archiv/2026/" + id + "/pdfa.pdf";
-            String originalVersion = ablegenGesperrt(mandant.bucket(), originalKey, ORIGINAL);
-            String pdfaVersion = ablegenGesperrt(mandant.bucket(), pdfaKey, PDFA);
-            dokumentAnlegen(mandant.schema(), id, pdfaKey, pdfaVersion, originalKey, originalVersion);
+            Instant archiviert = Instant.now();
+            boolean stufeB = quellstufeB();
+            Instant dokumentSperre = stufeB
+                    ? Sperrfrist.retainUntil(Sperrvorgabe.unbefristet(), archiviert, Optional.empty()).orElseThrow()
+                    : archiviert.plus(Duration.ofDays(2));
+            String originalVersion = ablegenGesperrt(mandant.bucket(), originalKey, ORIGINAL, dokumentSperre);
+            String pdfaVersion = ablegenGesperrt(mandant.bucket(), pdfaKey, PDFA, dokumentSperre);
+            dokumentAnlegen(mandant.schema(), id, pdfaKey, pdfaVersion, originalKey, originalVersion,
+                    stufeB ? archiviert : null, stufeB ? dokumentSperre : null);
             wissenAnlegen(mandant.schema(), id);
             restoreNeueDatenAnlegen(mandant.schema());
             restoreNeueDatenPruefen(mandant.schema());
@@ -177,9 +188,14 @@ class SicherungPaketRoundtripTest {
             assertThat(ProtokollBlattAbgleich.pruefen(manifest.protokolle(), Map.of(), Map.of(), java.util.Set.of()))
                     .isEmpty();
             Map<String, String> versionen = new HashMap<>();
+            Instant manifestSperre = stufeB
+                    ? Sperrfrist.tagesende(ManifestErzeugen.sperre(new ManifestDaten.Fristen(0, false, Optional.empty()),
+                    ManifestFenster.tag(ManifestFenster.bis(MANIFEST_DATUM)), MANIFEST_DATUM,
+                    mandant.geschaeftsjahresende().monatTag()).orElseThrow())
+                    : Instant.now().plus(Duration.ofDays(2));
             for (var teil : manifest.teile().entrySet()) {
                 versionen.put(teil.getKey(),
-                        ablegenManifestGesperrt(mandant.bucket(), teil.getKey(), teil.getValue()));
+                        ablegenManifestGesperrt(mandant.bucket(), teil.getKey(), teil.getValue(), manifestSperre));
             }
             manifestFesthalten(mandant.schema(), manifest, versionen);
             String prefix = code + ".";
@@ -376,28 +392,40 @@ class SicherungPaketRoundtripTest {
         return s3.putObject(r -> r.bucket(bucket).key(key), RequestBody.fromBytes(bytes)).versionId();
     }
 
-    private String ablegenGesperrt(String bucket, String key, byte[] bytes) {
+    private static boolean quellstufeB() {
+        return switch (System.getProperty("archiv.restore.quellstufe", "A")) {
+            case "A" -> false;
+            case "B" -> true;
+            default -> throw new IllegalArgumentException("Ungültige Quellstufe der Restore-Übung.");
+        };
+    }
+
+    private String ablegenGesperrt(String bucket, String key, byte[] bytes, Instant sperre) {
         return s3.putObject(r -> r.bucket(bucket).key(key).objectLockMode(ObjectLockMode.GOVERNANCE)
-                        .objectLockRetainUntilDate(Instant.now().plus(Duration.ofDays(2))),
+                        .objectLockRetainUntilDate(sperre),
                 RequestBody.fromBytes(bytes)).versionId();
     }
 
-    private String ablegenManifestGesperrt(String bucket, String key, byte[] bytes) {
+    private String ablegenManifestGesperrt(String bucket, String key, byte[] bytes, Instant sperre) {
         return s3.putObject(r -> r.bucket(bucket).key(key).objectLockMode(ObjectLockMode.COMPLIANCE)
-                        .objectLockRetainUntilDate(Instant.now().plus(Duration.ofDays(2))),
+                        .objectLockRetainUntilDate(sperre),
                 RequestBody.fromBytes(bytes)).versionId();
     }
 
     private void dokumentAnlegen(String schema, UUID id, String pdfaKey, String pdfaVersion,
-                                 String originalKey, String originalVersion) throws Exception {
+                                 String originalKey, String originalVersion, Instant archiviert, Instant sperre)
+            throws Exception {
         try (Connection connection = datenquelle.getConnection()) {
             try (PreparedStatement p = connection.prepareStatement("insert into " + schema
-                    + ".dokument (id, quelle, erstellt_von, status, s3_pdfa, s3_version_pdfa, sha256_pdfa) "
-                    + "values (?, 'UPLOAD', 'restore-roundtrip-test', 'ARCHIVIERT', ?, ?, ?)")) {
+                    + ".dokument (id, quelle, erstellt_von, status, s3_pdfa, s3_version_pdfa, sha256_pdfa, "
+                    + "archiviert, sperre_bis) "
+                    + "values (?, 'UPLOAD', 'restore-roundtrip-test', 'ARCHIVIERT', ?, ?, ?, ?, ?)")) {
                 p.setObject(1, id);
                 p.setString(2, pdfaKey);
                 p.setString(3, pdfaVersion);
                 p.setString(4, Pruefsumme.von(PDFA));
+                p.setObject(5, archiviert == null ? null : archiviert.atOffset(ZoneOffset.UTC));
+                p.setObject(6, sperre == null ? null : sperre.minusNanos(1).atZone(Sperrfrist.ZUERICH).toLocalDate());
                 p.executeUpdate();
             }
             try (PreparedStatement p = connection.prepareStatement("insert into " + schema
