@@ -568,7 +568,7 @@ class RestoreProbeKommandoTest {
     void originalsperreSteuertDasErgebnisDerRestoreProbe(@TempDir Path temp) throws Exception {
         LocalDate sperreBis = LocalDate.now(Sperrfrist.ZUERICH).plusYears(10);
         for (String stufe : List.of("A", "B")) {
-            for (String fallart : List.of("eintag", "unterregel", "passend")) {
+            for (String fallart : List.of("fehlend", "eintag", "unterregel", "passend")) {
                 Path fall = Files.createDirectory(temp.resolve(stufe + fallart));
                 KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
                 String key = "archiv/synthetisch";
@@ -589,7 +589,8 @@ class RestoreProbeKommandoTest {
                     int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
                                    Optional<OriginalSperren> originalSperren) {
                         originalSperren.orElseThrow().erfassen(key, "ziel",
-                                Optional.of(new SicherungsSperre("GOVERNANCE", originalBis)));
+                                fallart.equals("fehlend") ? Optional.empty()
+                                        : Optional.of(new SicherungsSperre("GOVERNANCE", originalBis)));
                         return 0;
                     }
                 };
@@ -651,7 +652,9 @@ class RestoreProbeKommandoTest {
                 assertThat(kommando.ausfuehren(List.of(), stream(aus), stream(fehler)))
                         .isEqualTo(!fallart.equals("passend") && stufe.equals("B") ? 1 : 0);
                 assertThat(aus.toString(StandardCharsets.UTF_8))
-                        .contains("\"ORIGINAL_ZU_KURZ\":" + (fallart.equals("passend") ? 0 : 1))
+                        .contains("\"ORIGINAL_OHNE_SPERRE\":" + (fallart.equals("fehlend") ? 1 : 0))
+                        .contains("\"ORIGINAL_ZU_KURZ\":"
+                                + (fallart.equals("eintag") || fallart.equals("unterregel") ? 1 : 0))
                         .doesNotContain(key);
                 if (stufe.equals("A")) {
                     assertThat(sperrArgumente).containsSequence("--stichprobe", "0");

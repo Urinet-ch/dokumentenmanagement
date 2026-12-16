@@ -8,6 +8,10 @@ Ein gemergter Teil, ein lokaler Test oder eine vorbereitete Anleitung ersetzt
 weder einen vollständigen Aufgabenabschluss noch einen Betriebsnachweis.
 Diese Übersicht ist keine Abnahme.
 
+**Nachtrag 15.12.2026:** Ein Systemlauf war für `urinet` auf Stufe A erfolgreich.
+Der [Laufnachweis](betrieb/restore-probe-lauf-2026-12.md) beschreibt den begrenzten
+Umfang; Aufgabe 31.4 bleibt insgesamt offen.
+
 ## Übersicht
 
 | Spec | Erledigte Checkboxen | Offene Checkboxen | Status und Beleg |

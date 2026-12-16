@@ -2,6 +2,28 @@
 
 Stand 28.11.2026, 07:41:02 UTC. Anlass: Der Job «Browser-Szenarien (Cucumber.js, Playwright)» ist der häufigste Grund für rote CI-Läufe.
 
+## Nachtlauf 15./16.12.2026
+
+Fünf aufeinanderfolgende Läufe auf einem Mac mit 32 GB RAM: je Lauf beide CI-Taggruppen nacheinander, mit der
+CI-Wiederholung und einem frischen Test-Backend pro Lauf. Jeweils bestanden 247 und 263 Szenarien, insgesamt
+510 Szenarien und 9'538 Schritte. Die Dauer umfasst beide Cucumber-Aufrufe, nicht Build oder Start des Teststacks.
+
+| Lauf | Dauer | Rote Szenarien und Meldung |
+| --- | --- | --- |
+| 1 | 11 min 38 s | Keine |
+| 2 | 11 min 26 s | Keine |
+| 3 | 11 min 16 s | Keine |
+| 4 | 11 min 23 s | Keine |
+| 5 | 11 min 22 s | Keine |
+
+Der Produktionsbuild der PWA und das echte Test-Backend mit Dev Services kamen zum Einsatz. Anders als in der CI
+lieferte lokal ein statischer Server die PWA aus; ausserdem teilten sich die beiden Gruppen je Lauf ein Backend,
+während die CI je Gruppe ein eigenes startet. Der Lauf belegt deshalb nicht die Auslieferung durch Quinoa.
+
+Der [PWA-Rauchtest](abnahme/rauchtest-go-pwa.md) verbindet Anmeldung, Upload, Bestätigung und Suche, aber keinen
+anschliessenden Download zu einem einzigen Szenario. Einen separaten Download mit echtem Test-Backend und Ablage
+prüft `dokument/vorschau-pwa.feature`.
+
 ## Nachmessung (Erhebung 28.11.2026, 07:41:02 UTC)
 Beide Abfragen stammen vom selben Stichtag. Die Stichproben unterscheiden sich: Der Browserwert umfasst die 80 jüngsten
 CI-Läufe aller Branches, die `main`-Zahl alle `main`-Läufe im angegebenen Zeitfenster.

@@ -84,19 +84,11 @@ trap aufräumen EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-for programm in bash docker git mvn java age age-keygen openssl python3 curl tar; do
+for programm in bash docker mvn java age age-keygen openssl python3 curl tar; do
   voraussetzung "$programm"
 done
 docker info >/dev/null 2>&1 || {
   printf 'Docker ist nicht verfügbar.\n' >&2
-  exit 2
-}
-git -C "$repo_root" rev-parse --verify "pr-897^{commit}" >/dev/null 2>&1 || {
-  printf 'Der lokale Nur-Lese-Ref pr-897 fehlt; zuerst git fetch origin pull/897/head:pr-897 ausführen.\n' >&2
-  exit 2
-}
-pr_ref=$(git -C "$repo_root" rev-parse --verify "pr-897^{commit}") || {
-  printf 'Der lokale Nur-Lese-Ref pr-897 konnte nicht ermittelt werden.\n' >&2
   exit 2
 }
 [[ -f $override_file ]] || {
@@ -105,12 +97,6 @@ pr_ref=$(git -C "$repo_root" rev-parse --verify "pr-897^{commit}") || {
 }
 
 mkdir -p "$fixture_root/secrets" "$fixture_root/sammlung" "$temp/logs" "$temp/metrics"
-archive_source="$temp/pr-897"
-mkdir -p "$archive_source"
-git -C "$repo_root" archive --format=tar "$pr_ref" backend deploy/probe/compose.yml docs/manifest-schluessel.pub.pem \
-  deploy/infomaniak/sftp deploy/infomaniak/keycloak deploy/keycloak/realm-export.json \
-  tools/drive_import tools/wissen_paket \
-  | tar -xpf - -C "$archive_source"
 main_compose_file="$repo_root/deploy/probe/compose.yml"
 export ARCHIV_PROBE_LOCAL_ROOT=$fixture_root
 export ARCHIV_RESTORE_PROBE_EXPORT_DIR=$fixture_root
@@ -120,18 +106,35 @@ mkdir -p "$TMPDIR"
 export ARCHIV_PROBE_API_IMAGE="archiv:probe-api-$lauf"
 export ARCHIV_PROBE_KEYCLOAK_IMAGE="archiv:probe-kc-$lauf"
 export ARCHIV_PROBE_DB_IMAGE="archiv:probe-db-$lauf"
-alt_image="archiv:probe-alt-$lauf"
-alt_kc_image="archiv:probe-alt-kc-$lauf"
-for image in "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" "$alt_image" "$alt_kc_image"; do
+for image in "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE"; do
   if docker image inspect "$image" >/dev/null 2>&1; then
     printf 'Image-Tag ist bereits belegt und bleibt unverändert: %s\n' "$image" >&2
     exit 2
   fi
 done
-printf '%s\n' "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" "$alt_image" "$alt_kc_image" \
+printf '%s\n' "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" \
   > "$temp/eigene-images"
 export ARCHIV_RESTORE_PROBE_API_IMAGE=$ARCHIV_PROBE_API_IMAGE
 export ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE=$ARCHIV_PROBE_KEYCLOAK_IMAGE
+
+if ! quellstufe=$(COMPOSE_PROJECT_NAME="archiv-probe-lokal-$lauf-config" \
+  docker compose --file "$main_compose_file" --file "$override_file" config --format json \
+  | python3 -c '
+import json
+import sys
+
+services = json.load(sys.stdin)["services"]
+restore = services["restore"]["environment"]["ARCHIV_RESTORE_QUELLSTUFE"]
+vorbereitung = services["restore-vorbereitung"]["environment"]["ARCHIV_RESTORE_QUELLSTUFE"]
+if restore not in ("A", "B") or restore != vorbereitung:
+    sys.exit("Quellstufe der Probe ist ungültig oder uneinheitlich.")
+print(restore)
+'); then
+  printf 'Quellstufe der Probe-Compose konnte nicht bestimmt werden.\n' >&2
+  exit 2
+fi
+export ARCHIV_RESTORE_UEBUNG_QUELLSTUFE=$quellstufe
+printf 'Synthetische Sammlung für Quellstufe %s.\n' "$quellstufe"
 
 for name in archiv_db_app archiv_db_owner archiv_db_postgres archiv_api_token_pepper keycloak_db; do
   openssl rand -hex 32 > "$fixture_root/secrets/$name"
@@ -352,6 +355,26 @@ show_diagnostics() {
     "$log" \
     | sed -E 's#https?://[^[:space:]]+#<Endpunkt>#g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/<Adresse>/g; s/[[:alnum:].-]+:[0-9]{2,5}/<Dienst>/g' \
     | head -n 8 || true
+  python3 - "$log" <<'PY'
+import json
+import re
+import sys
+
+with open(sys.argv[1], encoding="utf-8", errors="replace") as log:
+    for line in log:
+        try:
+            result = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(result, dict) or not {"zaehler", "dokumentIds", "manifestIds"} <= result.keys():
+            continue
+        counts = result["zaehler"]
+        if isinstance(counts, dict) and all(
+            isinstance(key, str) and re.fullmatch(r"[A-Z_]+", key)
+            and type(value) is int and value >= 0 for key, value in counts.items()
+        ):
+            print("Probe-Sperrprüfung: " + ", ".join(f"{key}={value}" for key, value in counts.items()))
+PY
 }
 
 run_probe() {
@@ -547,7 +570,7 @@ PY
 }
 
 printf 'Erzeuge SCRAM-Verifier und Wegwerf-Secrets ausschliesslich im temporären Verzeichnis.\n'
-printf 'Führe die Probe mit dem Image des aktuellen Worktrees aus und vergleiche danach den Nur-Lese-Ref pr-897.\n'
+printf 'Führe die Probe mit dem Image des aktuellen Worktrees aus.\n'
 
 if run_probe aktuell "archiv-probe-lokal-$lauf-main" "$main_compose_file"; then
   main_status=0
@@ -564,32 +587,4 @@ if (( main_status != 0 )); then
   exit 3
 fi
 
-printf 'Baue die API aus pr-897 (%s).\n' "$pr_ref"
-mvn -ntp -f "$archive_source/backend/pom.xml" \
-  "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi-pr" -DskipTests package \
-  > "$temp/logs/pr-897-build.log" 2>&1 || {
-    grep -E 'BUILD FAILURE|\[ERROR\]' "$temp/logs/pr-897-build.log" | tail -n 12 >&2 || true
-    exit 3
-  }
-docker build --quiet --target archiv --tag "$alt_image" \
-  --file "$archive_source/backend/src/main/docker/Dockerfile.jvm" \
-  "$archive_source/backend" >/dev/null
-docker build --quiet --tag "$alt_kc_image" --file "$archive_source/deploy/infomaniak/keycloak/Dockerfile" \
-  "$archive_source/deploy" >/dev/null
-export ARCHIV_PROBE_API_IMAGE=$alt_image
-export ARCHIV_PROBE_KEYCLOAK_IMAGE=$alt_kc_image
-
-if run_probe pr-897 "archiv-probe-lokal-$lauf-pr897" "$archive_source/deploy/probe/compose.yml"; then
-  pr_status=0
-else
-  pr_status=$?
-fi
-if (( pr_status == 0 )); then
-  printf 'Ergebnis #897: Restore-Probe einschliesslich Anmeldung und Prüflauf abgeschlossen.\n'
-else
-  printf 'Ergebnis #897: Exit %s; sichere Phasen-Diagnose:\n' "$pr_status"
-  show_diagnostics "$temp/logs/pr-897.log" >&2
-  exit 3
-fi
-
-printf 'Aktueller Worktree und Vergleichs-Ref wurden mit denselben synthetischen Restore-Artefakten geprüft.\n'
+printf 'Restore-Probe des aktuellen Worktrees abgeschlossen.\n'

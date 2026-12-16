@@ -176,7 +176,7 @@ public final class ErfassungPrompt {
             for (Feld feld : Feld.values()) {
                 if (feld != Feld.ART && b.korrektur().containsKey(feld)) {
                     sb.append("; ").append(feld.schluessel()).append('=')
-                            .append(jsonZeichenkette(wert(b.korrektur().get(feld))));
+                            .append(jsonWert(b.korrektur().get(feld)));
                 }
             }
             zeilen.add(sb.toString());
@@ -184,10 +184,11 @@ public final class ErfassungPrompt {
         return String.join("\n", zeilen);
     }
 
+    private static String jsonWert(String wert) {
+        return wert == null ? "null" : jsonZeichenkette(wert(wert));
+    }
+
     private static String wert(String wert) {
-        if (wert == null) {
-            return "null";
-        }
         String w = wert.replaceAll("\\s+", " ").strip();
         return w.length() <= MAX_WERT ? w : w.substring(0, MAX_WERT) + "…";
     }

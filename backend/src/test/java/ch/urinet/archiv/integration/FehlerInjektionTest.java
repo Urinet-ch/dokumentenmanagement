@@ -730,13 +730,15 @@ class FehlerInjektionTest {
             String antwort = leser.lines().collect(java.util.stream.Collectors.joining("\n"));
             String protokoll = log.volltext();
             assertAll(
-                    () -> assertThat(antwort.contains(MARKER) || antwort.contains(token)
-                            || antwort.contains("Exception") || antwort.contains("\tat ")
-                            || antwort.contains("Caused by:")).as("Antwort enthält Eingabe, Token oder Stacktrace")
-                            .isFalse(),
-                    () -> assertThat(protokoll.contains(MARKER) || protokoll.contains(token)
-                            || protokoll.contains("\tat ") || protokoll.contains("Caused by:"))
-                            .as("Log enthält Eingabe, Token oder Stacktrace").isFalse(),
+                    () -> assertThat(antwort).as("Antwort enthält keine Eingabe").doesNotContain(MARKER),
+                    () -> assertThat(antwort).as("Antwort enthält kein Token").doesNotContain(token),
+                    () -> assertThat(antwort).as("Antwort enthält keine Ausnahme").doesNotContain("Exception"),
+                    () -> assertThat(antwort).as("Antwort enthält keinen Stacktrace").doesNotContain("\tat "),
+                    () -> assertThat(antwort).as("Antwort enthält keine Ursache").doesNotContain("Caused by:"),
+                    () -> assertThat(protokoll).as("Log enthält keine Eingabe").doesNotContain(MARKER),
+                    () -> assertThat(protokoll).as("Log enthält kein Token").doesNotContain(token),
+                    () -> assertThat(protokoll).as("Log enthält keinen Stacktrace").doesNotContain("\tat "),
+                    () -> assertThat(protokoll).as("Log enthält keine Ursache").doesNotContain("Caused by:"),
                     () -> assertThat(antwort.toLowerCase(java.util.Locale.ROOT).contains("application/problem+json"))
                             .as("Antwort ist Problem Detail").isTrue(),
                     () -> assertThat(antwort.contains("\"fehlercode\"")).as("Antwort enthält Fehlercode").isTrue());

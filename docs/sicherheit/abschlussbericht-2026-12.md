@@ -9,8 +9,8 @@ die automatische Analyse, Teile der Angriffs-Tests und die Betriebsprüfung sind
 
 Die öffentliche Kurzformenliste enthält 126 Einträge: keine kritisch, 7 hoch, 26 mittel,
 47 tief und 46 Hinweise. Hoch: alle 7 nachgeprüft (bei einigen bleibt die Gesamtaufgabe
-oder ein Teilpunkt offen). Mittel: 18 nachgeprüft, 1 im Code nachgeprüft mit offenem Betriebsnachweis,
-2 behoben, 3 angenommen, 1 offen (SR-B12-02) und 1 in Arbeit (SR-B8-03). Die zwei Hoch-Befunde des
+oder ein Teilpunkt offen). Mittel: 19 nachgeprüft, 1 im Code nachgeprüft mit offenem Betriebsnachweis,
+2 behoben, 4 angenommen, 0 offen und 0 in Arbeit. Die zwei Hoch-Befunde des
 Infrastruktur-Reviews sind separat im privaten Register geführt und in diesen Zahlen nicht enthalten;
 beide wurden am 15.12.2026 nachgeprüft. Die Zahlen sind eine Momentaufnahme der öffentlichen
 Kurzformen und keine Aussage über noch ausstehende Prüfungen.
@@ -23,8 +23,7 @@ nimmt keine darüber hinausgehende Freigabe vorweg.
 Entscheid Fabian vom 15.12.2026: **Go für die Security-Abnahme 44.7**, im
 [Go/No-go](../betrieb/go-no-go-18-12.md) vermerkt. Die Bedingungen des
 [Entscheidungsblatts](abnahme-44-7-entscheidungsblatt.md) sind damit nicht nachgewiesen; offen sind
-insbesondere die Prüfliste Betrieb, die passive Staging-Baseline, die Behandlung des offenen
-mittleren Befunds SR-B12-02 und des in Arbeit befindlichen SR-B8-03, die Nachweise zu SR-B12-03
+insbesondere die Prüfliste Betrieb, die passive Staging-Baseline, die Nachweise zu SR-B12-03
 und SR-B13-04, der Betriebsnachweis
 zu SR-B14-01 und die Freigabe dieses Berichts.
 
@@ -134,7 +133,7 @@ Gesamtaufgabe.
 | SR-B7-Z6 | Hinweis zur KI | Hinweis | offen |
 | SR-B8-01 | Datenbankrollen im Laufzeitbetrieb | hoch | nachgeprüft |
 | SR-B8-02 | Integritätsprüfung der Protokolle | mittel | nachgeprüft |
-| SR-B8-03 | Vollständigkeitsabgleich des Bestands | mittel | in Arbeit (Nachprüfung 15.12.2026: teilweise; Rest offen) |
+| SR-B8-03 | Vollständigkeitsabgleich des Bestands | mittel | nachgeprüft (Claude, 15.12.2026; #1115, #1162, #1218, #1416; VPS nach nächstem Deploy) |
 | SR-B8-04 | Aufbewahrung des Zugriffsprotokolls | hoch | nachgeprüft; Gesamtaufgabe offen |
 | SR-B8-05 | Schlüsselwechsel | tief | offen |
 | SR-B8-06 | Zuordnung zum Manifest | Hinweis | nachgeprüft |
@@ -165,7 +164,7 @@ Gesamtaufgabe.
 | SR-B11-11 | Fehlerantworten und Pfadabdeckung | Hinweis | offen |
 | SR-B11-12 | Abgrenzung von Hilfsumgebungen | Hinweis | offen |
 | SR-B12-01 | Merge-Gate: Prüfung der Kommentarurheber | mittel | nachgeprüft (12.12.2026; Werkzeug-Repo) |
-| SR-B12-02 | Merge-Gate: Umfang der Schutzliste | mittel | offen |
+| SR-B12-02 | Merge-Gate: Umfang der Schutzliste | mittel | angenommen (Fabian, 15.12.2026) |
 | SR-B12-03 | Deploy: Umfang der Geheimnisse je Umgebung | mittel | behoben (15.12.2026; Nachprüfung offen) |
 | SR-B12-04 | Scan-Eingang: CI-Test und Abhängigkeitsüberwachung | mittel | nachgeprüft (15.12.2026; PR #1305) |
 | SR-B12-05 | Abhängigkeitsüberwachung: weitere Ökosysteme | tief | offen |
@@ -257,14 +256,13 @@ Pentest ist vor dem Gate Phase 3 vorgesehen.
 | Unabhängige Freigabe auf `main` | Bleibt unverändert. Bewusster Entscheid Fabian, 12.12.2026; mittleres Restrisiko. |
 | SR-B3-07 und SR-B5-04 | Fabian hat diese tiefen Restrisiken am 11.12.2026 angenommen. |
 | SR-B9-05 | Fabian hat das Restrisiko am 08.12.2026 angenommen; Überprüfung am 08.12.2027 vorgesehen. |
-| SR-B11-01, SR-B11-02, SR-B13-03 | Fabian hat diese mittleren Restrisiken am 15.12.2026 angenommen; zugehörige Aufgabe: 31.8. |
+| SR-B11-01, SR-B11-02, SR-B13-03 | Fabian hat diese mittleren Restrisiken am 15.12.2026 angenommen; Frist: vor Freigabe echter Belege, spätestens Aufgabe 31.8. |
+| SR-B12-02 | Merge-Gate: Umfang der Schutzliste; mittel; angenommen (Fabian, 15.12.2026). |
 | Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; die Staging-Prüfung bleibt unabhängig offen. |
 
 Die befristeten Annahmen zu SR-B13-02 und SR-B13-05 sind mit den Nachprüfungen vom
 15.12.2026 entfallen. SR-B12-03 und SR-B13-04 sind behoben, ihre Nachweise bleiben offen;
-SR-B14-01 ist im Code nachgeprüft, der Betriebsnachweis bleibt offen. SR-B12-02 ist
-weiterhin offen und wurde nicht als Restrisiko angenommen. SR-B8-03 ist in Arbeit; der
-Rest bleibt offen.
+SR-B14-01 ist im Code nachgeprüft, der Betriebsnachweis bleibt offen.
 
 Weitere offene Befunde sind nicht allein durch diesen Entwurf als Restrisiko angenommen.
 Die Annahme eines Befunds erfordert Fabians Entscheid mit Datum und Begründung.
@@ -281,8 +279,7 @@ nachgeprüft oder von Fabian angenommen sein. Dieser Abschnitt ist ein Entwurf, 
 echte Dokumente; Fabian entscheidet über Abnahme und spätere Freigaben.
 
 Stand 15.12.2026: Fabian hat am 15.12.2026 das Go für die Security-Abnahme 44.7 erteilt (Go/No-go); die Bedingungen sind nicht nachgewiesen und dieser Bericht ist nicht freigegeben. Die Gesamtaufgaben von SR-B2-01, SR-B6-01, SR-B6-02 und SR-B8-04 sind noch offen und gelten für die Sperre weiter. Für die Abnahme nach
-Requirement 8.2 fehlen weiterhin: (1) die Behandlung des offenen mittleren Befunds SR-B12-02
-(Nachprüfung nach Behebung oder Annahme als Restrisiko) und des in Arbeit befindlichen SR-B8-03, (2) die Nachprüfung zu SR-B12-03,
-der Betriebsnachweis zu SR-B13-04 und der Betriebsnachweis zu SR-B14-01, (3) die vollständig ausgefüllte Prüfliste
-Betrieb einschliesslich Restore-Probe (16.12.2026), (4) die passive Staging-Baseline und (5) Fabians
+Requirement 8.2 fehlen weiterhin: (1) die Nachprüfung zu SR-B12-03,
+der Betriebsnachweis zu SR-B13-04 und der Betriebsnachweis zu SR-B14-01, (2) die vollständig ausgefüllte Prüfliste
+Betrieb einschliesslich Restore-Probe (16.12.2026), (3) die passive Staging-Baseline und (4) Fabians
 ausdrückliche Freigabe dieses Berichts. Bis dahin bleibt dies ein Entwurf.

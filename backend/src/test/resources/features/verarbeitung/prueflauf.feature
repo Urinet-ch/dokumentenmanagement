@@ -18,6 +18,19 @@ Funktionalität: Monatlicher Prüflauf (PRUEFLAUF)
     Und meldet der Prüflauf im Testmandanten für «A» keine Manifest-Abweichung
 
   @req-15.5
+  Szenario: Der Prüflauf meldet einen abweichenden Ablageort
+    Angenommen ein eigener Mandant «pl-manifest-ort» für den Manifest-Prüflauf
+    Und im Testmandanten ist das Dokument «A» am «10.01.2026» um «09:15» archiviert
+    Und im Testmandanten ist das Dokument «B» am «10.01.2026» um «09:15» archiviert
+    Und das Testdokument «B» hat kein PDF/A
+    Wenn für den Testmandanten das Tages-Manifest bis «10.01.2026» erzeugt wird
+    Und der Ablageort des Testdokuments «A» geändert wird
+    Und der Prüflauf für den Testmandanten läuft
+    Dann ist der Prüflauf im Testmandanten abgeschlossen
+    Und meldet der Prüflauf im Testmandanten genau einen abweichenden Ablageort für «A»
+    Und meldet der Prüflauf im Testmandanten für «B» nichts
+
+  @req-15.5
   Szenario: Abweichende Prüfsumme gegenüber Datenbank und Manifest wird gemeldet
     Angenommen ein eigener Mandant «pl-manifest-b» für den Manifest-Prüflauf
     Und im Testmandanten ist das Dokument «A» am «10.01.2026» um «09:15» archiviert

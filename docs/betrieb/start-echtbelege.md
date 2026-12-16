@@ -88,6 +88,10 @@ Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betrie
 | 44.7 – Security-Abnahme | Offen; Bericht und Freigabe fehlen. Spec 13 plant Welle 43 bis 14.12. und Welle 44 samt Abnahme bis 15.12.2026; das Review wird nicht gekürzt. Aktiver Penetrationstest nach 44.7 und Behebung der hohen Befunde, mit getrennter Testinstanz und menschlichem Prüfer. | Review/Zweitlesung und Fabian; Abnahme bis 15.12., vor 31.7. |
 | 31.8 – Go/No-go für echte Belege | Offen. PR #1192 ist eine gemergte Checkliste mit Nachweisquellen, kein Go-Nachweis. | Fabian/QA; gesondert nach 31.7 und der Security-Abnahme. |
 
+**Nachtrag 15.12.2026:** Ein Systemlauf war für `urinet` auf Stufe A erfolgreich.
+Der [Laufnachweis](./restore-probe-lauf-2026-12.md) hält auch die Grenzen fest;
+31.4 bleibt insgesamt offen.
+
 Die Reihenfolge samt Abbruchkriterien und Rückwegen ist in
 [Go/No-go am 18.12.2026](./go-no-go-18-12.md) festgehalten. Sie ersetzt weder die Aufgabenliste noch den
 Betriebsnachweis. Bei einem offenen oder nicht belegten Gate bleibt es beim No-go; die Checkboxen werden dadurch
@@ -191,7 +195,8 @@ bleiben bis zum gesonderten Go geschlossen.
   [Restore-Diagnose](./restore-probe-diagnose.md) und [Aufgabe 31.4](../../.kiro/specs/01-archiv-kern/tasks.md).
   Für die Probe gilt nach Req 16.30 der Entscheid vom 05.12.2026: 2048 MiB / 0.6 CPU bei angehaltener API;
   gleichzeitig weiterlaufende Dienste einschliesslich `werkzeuge` sind zusätzlich zu berücksichtigen.
-  **Offen:** freigegebene Bedienwege für vollständigen Systemlauf, Messung und Fehlerfälle sowie die tatsächlich vom
+  **Stand 15.12.:** Ein Stufe-A-Systemlauf war für `urinet` erfolgreich.
+  **Offen:** vollständiger Nachweis einschliesslich Zweitkopie, Messung und Fehlerfälle sowie die tatsächlich vom
   Gate verwendete Probe-Compose-Kopie. Die Stufe-A-Probe belegt keine strenge Sperrprüfung für Stufe B.
 - [ ] **Req 16.4–16.5 – Health, Kennzahlen und Alarme:** Interne Health und Kennzahlen sowie Alarme für lang
   verarbeitete oder fehlerhafte Aufträge, fehlgeschlagene Sicherungen, fehlende Manifeste, endgültig gescheiterte
