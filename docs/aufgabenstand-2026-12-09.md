@@ -47,11 +47,11 @@ Behebung der hohen Befunde auf einer getrennten Testinstanz mit menschlichem
 Prüfer. [Go/No-go](betrieb/go-no-go-18-12.md),
 [Checkliste echte Belege](betrieb/start-echtbelege.md).
 
-**Fabians Entscheid zu 44.7:** Das Go/No-go hält die am 15.12. erteilte
-Abnahme fest. Zugleich sind die Bedingungen des Entscheidungsblatts nicht
-vollständig nachgewiesen; der Abschlussbericht ist nicht freigegeben und der
-Taskhaken bleibt offen. Diese widersprüchliche Nachweislage darf nicht als
-vollständiger Abschluss dargestellt werden. [Go/No-go](betrieb/go-no-go-18-12.md),
+**Fabians Entscheid zu 44.7 vom 16.12.2026:** Prüfliste Betrieb, passive
+ZAP-Baseline und Freigabe des Abschlussberichts blockieren den Wechsel nicht;
+sie bleiben vor den ersten echten Belegen erforderlich. Der Abschlussbericht
+ist nicht freigegeben, die Bedingungen und der Taskhaken bleiben offen.
+[Go/No-go](betrieb/go-no-go-18-12.md),
 [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md),
 [Tasks 44.6/44.7](../.kiro/specs/13-security-review/tasks.md).
 
@@ -61,10 +61,10 @@ vollständiger Abschluss dargestellt werden. [Go/No-go](betrieb/go-no-go-18-12.m
 |---|---|---|---|
 | Stufenwerte und Repo-Prüfungen | Spec 01, 31.2 | **offen**; der Speicherbudget-Patch im Deploy-Workflow ist übernommen, ein Betriebsnachweis fehlt. [Patchstand](betrieb/workflow-patches-stand.md), [Tasks](../.kiro/specs/01-archiv-kern/tasks.md) | 17.12. |
 | Speichermessung und Schutzmassnahmen | Spec 01, 31.3 | **erledigt** gemäss Taskdatei und [Messbericht](spikes/stufe-a-speicher.md); die gesonderte Prüfung beim Wechsel bleibt erforderlich. | 17.12. |
-| Sicherung und vollständige Restore-Probe | Spec 01, 31.4 | **teilweise nachgewiesen, insgesamt offen**; Systemlauf vom 15.12. für `urinet` auf Stufe A erfolgreich. Zweitkopie, zweiter Mandant und weitere Kriterien fehlen; Quellstufe B bleibt separat zu prüfen. [Laufnachweis](betrieb/restore-probe-lauf-2026-12.md), [Nachweisentwurf](abnahme/restore-probe-nachweise.md) | vor 31.7 |
-| Überwachung und Alarmierung | Spec 01, 31.5 | **offen**; PR #1222 ist Vorbereitung, die Einrichtung und Zustellung sind nicht nachgewiesen. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) | bis 15.12. |
+| Sicherung und vollständige Restore-Probe | Spec 01, 31.4 | **teilweise nachgewiesen, insgesamt offen**; der Systemlauf vom 15.12. für `urinet` auf Stufe A genügt für den Wechsel. Zweitkopie und private Restore-Probe auf Stufe B bleiben offen. [Laufnachweis](betrieb/restore-probe-lauf-2026-12.md), [Nachweisentwurf](abnahme/restore-probe-nachweise.md) | verschobene Nachweise vor 31.8 |
+| Überwachung und Alarmierung | Spec 01, 31.5 | **offen**; PR #1222 ist Vorbereitung. Auftragsalarme nach Wechsel, bis dahin täglich manuell prüfen; übrige Nachweise unverändert. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) | Auftragsalarme vor 31.8 |
 | Synthetischer Probelauf | Spec 09, 29.10 | **teilweise lokal geprobt**; kein vollständiger Scan, Stage-A-Lauf und Gate nicht bewertet. [Abnahmebericht](abnahme/09-probelauf.md), PR #1262 | vor Schreibstopp 16.12. |
-| Security-Abnahme Priorität 1 | Spec 13, 44.7 | **Go von Fabian am 15.12. dokumentiert**, Bedingungen und Taskhaken offen. Prüfliste, passive Baseline und Berichtsfreigabe fehlen. [Go/No-go](betrieb/go-no-go-18-12.md), [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md) | vor 31.7 |
+| Security-Abnahme Priorität 1 | Spec 13, 44.7 | **offen**; Prüfliste, passive Baseline und Berichtsfreigabe fehlen. [Go/No-go](betrieb/go-no-go-18-12.md), [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md) | Bedingungen vor 31.8 |
 | Wechsel, Bereinigung und Stufe-B-Start | Spec 01, 31.7 | **offen**; Werkzeuge und Drehbuch belegen keine Ausführung. [Wechselprotokoll-Vorlage](abnahme/wechsel-stufe-b-vorlage.md), [Drehbuch](betrieb/wechsel-stufe-b.md) | 17.12., nur wenn alle Voraussetzungen erfüllt sind |
 | Go/No-go Stufe B ohne echte Belege | Fabian | **Entscheid Fabian** am 18.12.; die Planung vom 12.12. ist keine erteilte Freigabe. 31.8 betrifft separat echte Belege. [Go/No-go](betrieb/go-no-go-18-12.md), [Tasks](../.kiro/specs/01-archiv-kern/tasks.md) | 18.12. |
 | Leistungsmessung | Spec 01, 31.6 | **offen**; kein Wechsel- oder Go-Gate, aber weiterhin geschuldet. [Messvorbereitung](betrieb/leistungsmessung-stufe-b.md) | nach dem Start |
@@ -75,18 +75,18 @@ Sperren abgelaufen sind und seit dem letzten Upload mindestens 24 Stunden
 vergangen sind; andernfalls sind Bereinigung und Wechsel zu verschieben. Ein
 PR, Merge oder grüner Repository-Test belegt keinen erfolgreichen Betrieb.
 
-**Fabian / Infra vor dem Wechsel:** Fehlende Nachweise zu Sicherung,
-Zweitkopie, Restore, Alarmzustellung, Betriebsprüfung und synthetischem
-Probelauf erbringen und bewerten; die Mandantenprüfung für beide Mandanten und
+**Fabian / Infra vor dem Wechsel:** Wechselrelevante Nachweise zu Sicherung,
+Restore, Überwachung und synthetischem Probelauf erbringen und bewerten;
+die Mandantenprüfung für beide Mandanten und
 den Schreibschutz nachweisen. [Go/No-go](betrieb/go-no-go-18-12.md),
 [Mandantenablauf](betrieb/produktivgang-beide-mandanten.md),
 [Wechseldrehbuch](betrieb/wechsel-stufe-b.md).
-Für die Fehlerauftragsalarme ist ein Terminwiderspruch dokumentiert; Fabian
-muss den Nachweis vor der Kennzahlenanbindung oder eine Terminänderung
-entscheiden. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md).
+Zweitkopie, private Restore-Probe, Fehlerauftragsalarme und die genannten
+Bedingungen zu 44.7 bleiben vor 31.8 nachzuweisen (Entscheid Fabian 16.12.2026).
+[Überwachungsstatus](betrieb/ueberwachung-stufe-b.md).
 
 **Am 17.12. geplant:** Nach erfolgreicher Vorprüfung und nur bei erfüllten
-Gates letzter Stufe-A-Deploy, Bereinigung nach Ablauf der Sperren und Frist,
+Gates Bereinigung nach Ablauf der Sperren und Frist, ohne letzten Stufe-A-Deploy,
 Stufe-B-Deploy, Mandantenanlage und erste Sicherung. Bei fehlendem Nachweis
 oder nicht erfüllter Frist: Wechsel verschieben. Am 18.12. folgen Rauchtest,
 Bewertung und Fabians Go/No-go ohne echte Belege. [Go/No-go](betrieb/go-no-go-18-12.md),

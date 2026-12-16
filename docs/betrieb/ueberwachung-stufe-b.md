@@ -1,4 +1,4 @@
-# Überwachung vor dem Wechsel auf Stufe B
+# Überwachung beim Wechsel auf Stufe B
 
 Vorbereitung für Aufgabe 31.5, Stand 12.12.2026. **Nicht eingerichtet und kein Betriebsnachweis.** Fabian richtet
 Monitoring und Alarmweg über das freigegebene Infra-Verfahren ein und hält Zustellung und Ergebnisse ausserhalb des
@@ -27,10 +27,10 @@ bereits bestätigten Betrieb. «Fehlt» bezeichnet eine nicht vorhandene Funktio
 | 31.5: externe Einzelprüfung des Anmelde-Hosts | `docs/betrieb/ueberwachung-erreichbarkeit.md:4–7,15–16`, `.kiro/specs/01-archiv-kern/tasks.md:686` | fehlt: bewusst nicht gewählt; kein eigener externer Alarm |
 | Prüfung des Werkzeugs in der CI | `tools/test_ueberwachung_pruefen.py`, `docs/betrieb/ueberwachung-ci.patch` | fehlt: Tests sind vorhanden, aber nicht an CI angebunden; Patch zur Freigabe beigelegt |
 
-**Terminwiderspruch:** Aufgabe 31.5 verlangt Fehlerauftragsalarme vor dem Wechsel, während Aufgabe 5.9 die Anbindung
-der App-Kennzahlen erst nach dem Stichtag vorsieht (`tasks.md:601,683–684`). Die App-Mail für Dokumente ersetzt keinen
-Fehlerauftragsalarm. Fabian muss den Nachweis für die Zeit vor der Kennzahlenanbindung oder eine Änderung des Termins
-entscheiden; bis dahin ist dieser Teil nicht als erfüllt auszuweisen.
+**Entscheid Fabian 16.12.2026:** Alarme für fehlgeschlagene Aufträge 31.5 werden nach dem Wechsel und vor den ersten echten
+Belegen eingerichtet und geprüft. Bis dahin fehlgeschlagene Aufträge täglich manuell prüfen und das Ergebnis
+geschützt dokumentieren. Die App-Mail ersetzt keinen Alarm für fehlgeschlagene Aufträge; Einrichtung und Zustellung bleiben offen.
+Alle übrigen Nachweise der Überwachung bleiben vor dem Wechsel erforderlich.
 
 ## Messpunkte und Alarme
 
@@ -176,8 +176,7 @@ isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven D
    Ausfall und fehlende Messung getrennt simulieren und den unabhängigen Alarmweg kontrollieren.
 2. **Interne Kennzahlen und Fehleraufträge.** Zu installieren: interner Abruf, Fehlerauftragsalarm je aktivem
    Mandanten, Alarm für fehlende Reihen sowie die übrigen Kennzahlen und JVM-Schwellen. Nachweis: Regel, Schwelle,
-   Wartezeit und Zustellung. Wie prüfen: synthetischen Fehlerauftrag und fehlende Messreihe getrennt prüfen; die
-   Terminfrage oben vor dem Wechsel entscheiden.
+   Wartezeit und Zustellung. Wie prüfen: synthetischen Fehlerauftrag und fehlende Messreihe getrennt prüfen; Alarme für fehlgeschlagene Aufträge nach dem Wechsel und vor echten Belegen nachweisen; bis dahin täglich manuell prüfen.
 3. **App-Mail und Sicherung.** Zu installieren: Empfänger und Secret-Datei über den freigegebenen Deploy-Weg;
    Sicherungsprüfung nach nachgewiesenem erstem Sicherungslauf und bei laufender täglicher Sicherung einschalten und Workflow-Fehler unabhängig melden. Nachweis:
    zugestellte Test-Mail und unabhängiger Sicherungsalarm. Wie prüfen: synthetischen App-Alarm und fehlgeschlagenen
@@ -197,4 +196,4 @@ isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven D
    geprüfter Commit, Zustellung, Ergebnisse und Verweis auf Betriebsnachweise ausserhalb des Repos. Wie prüfen:
    alle obigen Fälle sowie Rückkehr zum Normalzustand durchgehen. Erst nach allen Nachweisen darf Fabian 31.5 abhaken.
 
-Solange Einrichtung oder Nachweise fehlen, bleibt 31.5 offen und der Wechsel ist nicht freigegeben.
+Solange Einrichtung oder Nachweise fehlen, bleibt 31.5 offen. Die verschobenen Alarme für fehlgeschlagene Aufträge verhindern den Wechsel nicht, müssen aber vor den ersten echten Belegen belegt sein.

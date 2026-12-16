@@ -53,8 +53,9 @@ Für den anderen offenen Patch `betriebsendpunkte-workflow.diff` nennen die
 Begleitdokumente keine ausdrückliche Voraussetzung oder Empfehlung für das Go
 am 18.12.; daraus wird keine solche abgeleitet.
 
-Die [Restore-Diagnose](restore-probe-diagnose.md) nennt einen freigegebenen
-isolierten Systemweg als Voraussetzung für die Probe vor dem Wechsel. Die
+Der Stufe-A-Restore-Lauf für `urinet` vom 15.12. genügt für den Wechsel (Entscheid Fabian 16.12.).
+Zweitkopie und private Restore-Abdeckung bleiben auf B vor echten Belegen nachzuweisen. Die
+[Restore-Diagnose](restore-probe-diagnose.md) beschreibt den isolierten Systemweg. Die
 beiden Restore-Patches zielen nicht auf Dateien dieses Repositories; ihr Stand
 im Zielrepo und ihre Eignung als dieser Systemweg sind hier nicht nachgewiesen.
 Die bereits übernommene Geschäftsjahr-Ergänzung ersetzt nicht die in der

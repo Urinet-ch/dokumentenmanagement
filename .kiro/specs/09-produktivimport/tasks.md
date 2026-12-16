@@ -39,6 +39,10 @@ nehmen alle normalen Eingänge Belege jedes Datums an, auch ältere Belege und N
 Das Geschäftsjahr folgt dem Rechnungs- bzw. Belegdatum; das Steuerjahr wird daraus änderbar vorbelegt. Spec 01, 31.6 darf nach dem Start erfolgen; alle
 übrigen Gates bleiben. (Entscheid Fabian 11.12.2026 und Nachtrag 2 vom 11.12.2026.)
 
+**Entscheid Fabian 16.12.2026:** Der letzte Stufe-A-Deploy entfällt. Die in Spec 01,
+31.4 und 31.5 sowie Spec 13, 44.7 ausdrücklich verschobenen Nachweise folgen vor
+dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
+
 ## Welle 27 — Entscheide, Grundlagen und Spike
 - [x] 27.1 Entscheide und Bestandsaufnahme [Fabian]
   - Erledigt 28.11.2026: Entscheide E8 bis E13 von Fabian, datiert in design.md, «Open Points» (nachgetragen mit
