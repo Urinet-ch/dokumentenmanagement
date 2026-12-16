@@ -24,6 +24,7 @@ import java.util.function.Consumer;
 @ApplicationScoped
 public class JdbcAuftragAlarmSpeicher implements AuftragAlarmSpeicher {
     private static final Logger LOG = Logger.getLogger(JdbcAuftragAlarmSpeicher.class);
+    private static final int MAX_EINTRAEGE = 200;
     private final Instance<AgroalDataSource> datenquelle;
     private record Eintrag(long id, AuftragAlarm alarm) { }
 
@@ -32,8 +33,8 @@ public class JdbcAuftragAlarmSpeicher implements AuftragAlarmSpeicher {
     }
 
     @Override
-    public void melden(MandantCode mandant, Consumer<List<AuftragAlarm>> versenden) {
-        QuarkusTransaction.requiringNew().run(() -> {
+    public void melden(MandantCode mandant, Consumer<Buendel> versenden) {
+        QuarkusTransaction.requiringNew().timeout(120).run(() -> {
             try (Connection verbindung = datenquelle.get().getConnection()) {
                 if (!taktSperren(verbindung, mandant)) {
                     return;
@@ -42,7 +43,16 @@ public class JdbcAuftragAlarmSpeicher implements AuftragAlarmSpeicher {
                 if (eintraege.isEmpty()) {
                     return;
                 }
-                versenden.accept(eintraege.stream().map(Eintrag::alarm).toList());
+                long gesamtzahl;
+                try (PreparedStatement zaehlen = verbindung.prepareStatement(
+                        "select count(*) from public.auftrag_alarm where mandant = ? and gemeldet is null")) {
+                    zaehlen.setString(1, mandant.wert());
+                    try (ResultSet zeile = zaehlen.executeQuery()) {
+                        zeile.next();
+                        gesamtzahl = zeile.getLong(1);
+                    }
+                }
+                versenden.accept(new Buendel(gesamtzahl, eintraege.stream().map(Eintrag::alarm).toList()));
                 try (PreparedStatement markieren = verbindung.prepareStatement(
                         "update public.auftrag_alarm set gemeldet = clock_timestamp() where mandant = ? "
                                 + "and id = any(?::bigint[]) and gemeldet is null");
@@ -85,8 +95,9 @@ public class JdbcAuftragAlarmSpeicher implements AuftragAlarmSpeicher {
         List<Eintrag> auftraege = new ArrayList<>();
         try (PreparedStatement abfrage = verbindung.prepareStatement(
                 "select id, auftrag_id, typ, zeitpunkt, fehler_id from public.auftrag_alarm "
-                        + "where mandant = ? and gemeldet is null order by id for update")) {
+                        + "where mandant = ? and gemeldet is null order by id limit ? for update")) {
             abfrage.setString(1, mandant.wert());
+            abfrage.setInt(2, MAX_EINTRAEGE);
             try (ResultSet zeile = abfrage.executeQuery()) {
                 while (zeile.next()) {
                     long id = zeile.getLong("auftrag_id");

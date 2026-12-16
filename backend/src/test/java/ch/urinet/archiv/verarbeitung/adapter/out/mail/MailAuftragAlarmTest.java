@@ -2,6 +2,7 @@ package ch.urinet.archiv.verarbeitung.adapter.out.mail;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.AuftragAlarm;
+import ch.urinet.archiv.verarbeitung.application.AuftragAlarmSpeicher.Buendel;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import io.quarkus.mailer.Mail;
 import io.quarkus.mailer.Mailer;
@@ -13,6 +14,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,7 +35,7 @@ class MailAuftragAlarmTest {
         MailAuftragAlarm alarm = new MailAuftragAlarm(mailer, new SmallRyeConfigBuilder()
                 .withDefaultValue("archiv.benachrichtigung.empfaenger.urinet", "test@example.invalid").build());
 
-        assertThatThrownBy(() -> alarm.senden(MANDANT, AUFTRAEGE)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> alarm.senden(MANDANT, new Buendel(1, AUFTRAEGE))).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -40,8 +45,8 @@ class MailAuftragAlarmTest {
         MailAuftragAlarm mock = new MailAuftragAlarm(mailer, new SmallRyeConfigBuilder()
                 .withDefaultValue("quarkus.mailer.mock", "true").build());
 
-        assertThatThrownBy(() -> ohneEmpfaenger.senden(MANDANT, AUFTRAEGE)).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> mock.senden(MANDANT, AUFTRAEGE)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> ohneEmpfaenger.senden(MANDANT, new Buendel(1, AUFTRAEGE))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> mock.senden(MANDANT, new Buendel(1, AUFTRAEGE))).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -51,10 +56,47 @@ class MailAuftragAlarmTest {
                 new SmallRyeConfigBuilder().withDefaultValue("archiv.benachrichtigung.empfaenger.urinet",
                         "test@example.invalid").build());
 
-        alarm.senden(MANDANT, AUFTRAEGE);
+        alarm.senden(MANDANT, new Buendel(2, AUFTRAEGE));
 
         assertThat(gesendet).singleElement().satisfies(mail -> assertThat(mail.getText()).isEqualTo(
-                "Anzahl: 1\nAuftrag: 42, Typ: TEST_ALARM, Zeitpunkt: 2026-01-01T00:00:00Z, Fehler-ID: "
+                "Mandant: urinet\nAnzahl: 2\nAuftrag: 42, Typ: TEST_ALARM, Zeitpunkt: 2026-01-01T00:00:00Z, Fehler-ID: "
                         + FEHLER_ID + "\n"));
+    }
+
+    @Test
+    void unterbrochenerVersandBleibtEinFehler() throws Exception {
+        CountDownLatch begonnen = new CountDownLatch(1);
+        CountDownLatch abgebrochen = new CountDownLatch(1);
+        Mailer mailer = mails -> {
+            begonnen.countDown();
+            try {
+                new CountDownLatch(1).await();
+            } catch (InterruptedException e) {
+                abgebrochen.countDown();
+                Thread.currentThread().interrupt();
+            }
+        };
+        MailAuftragAlarm alarm = new MailAuftragAlarm(mailer, new SmallRyeConfigBuilder()
+                .withDefaultValue("archiv.benachrichtigung.empfaenger.urinet", "test@example.invalid").build());
+        AtomicReference<Throwable> fehler = new AtomicReference<>();
+        AtomicBoolean unterbrochen = new AtomicBoolean();
+        Thread aufrufer = Thread.ofVirtual().start(() -> {
+            try {
+                alarm.senden(MANDANT, new Buendel(1, AUFTRAEGE));
+            } catch (Throwable e) {
+                fehler.set(e);
+                unterbrochen.set(Thread.currentThread().isInterrupted());
+            }
+        });
+        try {
+            assertThat(begonnen.await(5, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            aufrufer.interrupt();
+            aufrufer.join(5_000);
+        }
+        assertThat(aufrufer.isAlive()).isFalse();
+        assertThat(fehler.get()).isInstanceOf(IllegalStateException.class);
+        assertThat(unterbrochen).isTrue();
+        assertThat(abgebrochen.await(5, TimeUnit.SECONDS)).isTrue();
     }
 }

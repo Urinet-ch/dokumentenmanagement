@@ -6,5 +6,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public interface AuftragAlarmSpeicher {
-    void melden(MandantCode mandant, Consumer<List<AuftragAlarm>> versenden);
+    record Buendel(long gesamtzahl, List<AuftragAlarm> auftraege) { }
+
+    void melden(MandantCode mandant, Consumer<Buendel> versenden);
 }

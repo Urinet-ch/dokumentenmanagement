@@ -31,6 +31,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -49,6 +53,7 @@ public class AuftragAlarmSchritte {
     private final List<Long> vorherOffen = new ArrayList<>();
     private String fehlerBei;
     private AuftragAlarmUeberwachung ueberwachung;
+    private final AtomicInteger paralleleSendungen = new AtomicInteger();
 
     @Angenommen("die Auftragsalarme sind für beide Mandanten vorbereitet")
     public void vorbereiten() throws Exception {
@@ -165,6 +170,56 @@ public class AuftragAlarmSchritte {
         }
     }
 
+    @Wenn("zwei Worker gleichzeitig Auftragsalarme für «{word}» melden")
+    public void paralleleWorker(String code) throws Exception {
+        ausfuehren("insert into public.auftrag_alarm_takt (mandant) values (?)", code);
+        CountDownLatch imVersand = new CountDownLatch(1);
+        CountDownLatch freigabe = new CountDownLatch(1);
+        try (var threads = Executors.newFixedThreadPool(2)) {
+            var erster = threads.submit(() -> speicher.melden(new MandantCode(code), buendel -> {
+                paralleleSendungen.incrementAndGet();
+                imVersand.countDown();
+                try {
+                    if (!freigabe.await(10, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Testfreigabe fehlt");
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+            }));
+            try {
+                assertThat(imVersand.await(10, TimeUnit.SECONDS)).isTrue();
+                var zweiter = threads.submit(() -> speicher.melden(new MandantCode(code),
+                        buendel -> paralleleSendungen.incrementAndGet()));
+                zweiter.get(10, TimeUnit.SECONDS);
+            } finally {
+                freigabe.countDown();
+            }
+            erster.get(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Dann("ist der Auftragsalarm für «{word}» genau einmal versandt und markiert")
+    public void parallelGemeldet(String code) throws SQLException {
+        assertThat(paralleleSendungen).hasValue(1);
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "select count(*) from public.auftrag_alarm where auftrag_id = ? and gemeldet is not null")) {
+            q.setLong(1, ids.get(code).getFirst());
+            try (ResultSet rs = q.executeQuery()) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getInt(1)).isEqualTo(1);
+            }
+        }
+    }
+
+    @Dann("jede Auftragsalarm-Mail nennt insgesamt {int} offene Ereignisse")
+    public void gesamtzahl(int anzahl) {
+        mails.values().forEach(liste -> assertThat(liste).singleElement()
+                .satisfies(mail -> assertThat(mail.getText()).contains("Anzahl: " + anzahl + "\n")));
+    }
+
     @Dann("ist der Fehlerauftrag von «{word}» noch nicht gemeldet")
     public void offen(String code) throws SQLException {
         for (long id : ids.get(code)) {
@@ -196,7 +251,7 @@ public class AuftragAlarmSchritte {
             ids.get(code).stream().limit(anzahlAuftraege).forEach(id -> assertThat(text).contains("Auftrag: " + id + ","));
             String anderer = code.equals("urinet") ? "vhf-gsk" : "urinet";
             ids.get(anderer).forEach(id -> assertThat(text).doesNotContain("Auftrag: " + id + ","));
-            assertThat(text).contains("Typ: TEST_ALARM", "Zeitpunkt:", "Fehler-ID:", "Anzahl:");
+            assertThat(text).contains("Mandant: " + code, "Typ: TEST_ALARM", "Zeitpunkt:", "Fehler-ID:", "Anzahl:");
         }
     }
 

@@ -41,13 +41,31 @@ Funktionalität: Alarm für endgültig fehlgeschlagene Aufträge
     Dann hat jeder Mandant 1 Auftragsalarm mit 1 eigenen Aufträgen erhalten
 
   @req-16.4 @req-16.7
-  Szenario: Vor der Migration vorhandene Fehler werden nicht nachträglich versandt
+  Szenario: Fehler ohne vorgemerktes Alarmereignis werden nicht nachträglich versandt
     Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
     Und in jedem Mandanten ist ein alter Fehlerauftrag ohne Alarmereignis
     Und in jedem Mandanten sind 1 neue Fehleraufträge
     Wenn der Auftragsalarm in Stufe «A» läuft
     Dann hat jeder Mandant 1 Auftragsalarm mit 1 eigenen Aufträgen erhalten
     Und die alten Fehleraufträge sind in keiner Auftragsalarm-Mail
+
+  @req-16.4 @req-16.7
+  Szenario: Parallele Worker melden dasselbe Bündel nur einmal
+    Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
+    Und in jedem Mandanten sind 1 neue Fehleraufträge
+    Wenn zwei Worker gleichzeitig Auftragsalarme für «urinet» melden
+    Dann ist der Auftragsalarm für «urinet» genau einmal versandt und markiert
+
+  @req-16.4 @req-16.7
+  Szenario: Ein grosses Bündel wird in begrenzten Mails gemeldet
+    Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
+    Und in jedem Mandanten sind 201 neue Fehleraufträge
+    Wenn der Auftragsalarm in Stufe «A» läuft
+    Dann hat jeder Mandant 1 Auftragsalarm mit 200 eigenen Aufträgen erhalten
+    Und jede Auftragsalarm-Mail nennt insgesamt 201 offene Ereignisse
+    Wenn eine Stunde seit dem Auftragsalarm vergangen ist
+    Und der Auftragsalarm in Stufe «A» läuft
+    Dann hat jeder Mandant 2 Auftragsalarme mit insgesamt 201 eigenen Aufträgen erhalten
 
   @req-16.4 @req-16.7
   Szenario: Ein erneut gestarteter Auftrag bleibt bis zur Meldung vorgemerkt
