@@ -38,8 +38,8 @@ Produktions-Compose und Keycloak-Konfiguration sind auf diesem Vergleichsstand u
   verweigert, alle elf Befunde blieben erhalten. Zeiten sind Einzelmessungen auf kleinem Bestand,
   keine Zusage für den Betrieb.
 - **Vorversions-Image:** Aus `85b8364d9` lokal mit
-  `mvn -f backend/pom.xml package -DskipTests -Dquarkus.quinoa=false -Dquarkus.http.test-port=18925`
-  und `docker build --target archiv` gebaut; das Frontend ist dabei nicht enthalten. Eine isolierte
+  `mvn -f backend/pom.xml package -DskipTests -Dquarkus.quinoa=false` (mit isoliertem
+  HTTP-Testport) und `docker build --target archiv` gebaut; das Frontend ist dabei nicht enthalten. Eine isolierte
   PostgreSQL-Testdatenbank wurde gestartet. Der Migrations- und Startversuch war durch eine in dieser
   Sitzung nicht erteilbare Werkzeugfreigabe blockiert. Das Image wurde deshalb weder gegen den aktuellen
   Datenbankstand gestartet noch mit einem gespeicherten neuen Befund geprüft.
