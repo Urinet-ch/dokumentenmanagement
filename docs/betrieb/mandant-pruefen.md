@@ -27,6 +27,44 @@ mehr leer; die Prüfpunkte `Dokumente` und `Bucket-Inhalt` melden dann weiterhin
 bewirken Exit 1. Diese beiden Ergebnisse sind nach dem Go kein Hinweis auf einen Betriebsfehler
 und dürfen nicht als laufendes Go-Kriterium gelesen werden.
 
+## Erwartung direkt nach der Anlage
+
+Nach einer erfolgreichen Anlage müssen `Mandant`, `Registerzuordnung`, `Schema`, `Dokumente`,
+`Bucket`, `Bucket-Inhalt`, `Bucket-Versionierung`, `Bucket-Object-Lock`, `Bucket-Policy`,
+`Konfiguration`, `Seed`, `Dokumentarten`, `Klassifikationen`, `Regeln` und `KI-Freigabe` `OK`
+sein. `Dokumente` und `Bucket-Inhalt` bestätigen dabei den leeren Startbestand.
+
+`Seed` vergleicht die Felder `arten`, `klassifikationen`, `regeln`, `kiTexte`,
+`dateinamenRegeln` und `steuer` der ersten Konfigurationsversion mit Quelle `SEED` mit dem
+Seed im Kommando-Image. Entwicklungs- und Produktionslauf verwenden dafür denselben
+Klassenpfad-Seed. Bei der Anlage wird auch der KI-Freigabewert aus dem validierten Seed
+übernommen; ein vorheriger Datenbankwert ersetzt ihn nicht. Daher müssen `Seed` und
+`KI-Freigabe` unmittelbar nach der Anlage `OK` sein.
+
+Beim privaten Mandanten müssen zusätzlich `Mandantenart`, `Steuerkategorien`,
+`Schutzkategorien` und `Belegdatum` `OK` sein. `Belegdatum` setzt voraus, dass die Liste
+`ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` im Kommando-Prozess den privaten Mandanten
+enthält. `Alarmempfänger` muss ebenfalls `OK` sein; die Konfiguration belegt jedoch keine
+Zustellung. Ein `FEHLT` bei einem dieser erwarteten Punkte verhindert Exit 0 und muss vor dem
+Go geklärt werden.
+
+## Nicht prüfbare Punkte
+
+Die folgenden Punkte dürfen `NICHT_PRUEFBAR` sein, weil das Kommando den Nachweis nicht selbst
+ausführt: `Sicherungsbetrieb`, `Restore-Probe`, `Alarmzustellung`, `Keycloak-Anmeldung`,
+`Mandantenisolation` und `Betriebsfreigaben`. Beim privaten Mandanten kommen `Private
+Scan-Zuordnung` und `Jahreswechseltest` hinzu. Dazu bleibt jeweils der separate Nachweis aus
+der Go-Checkliste erforderlich.
+
+Abhängig von der Kommando-Umgebung können auch `Sicherung` (Liste fehlt), `Inhaber`
+(Verwaltungszugang fehlt oder ist nicht erreichbar) und `Mailversand` (SMTP-Prüfung ist nicht
+aktiviert oder die Kennzahl fehlt beziehungsweise ist null) `NICHT_PRUEFBAR` sein.
+`Mailanmeldung` ist immer `NICHT_PRUEFBAR`. Ist die Sicherungsliste gesetzt, aber der Mandant
+fehlt darin, ist `Sicherung` `FEHLT`. Ist der Identitätsdienst erreichbar, aber es gibt keinen
+aktiven Inhaber, ist `Inhaber` `FEHLT`. Ein von null und eins abweichender Mailversand-Messwert
+ist `FEHLT`. Diese Status ersetzen keine Betriebsnachweise; bei einem Go-Lauf sind die für den
+konkreten Betrieb vorgesehenen Konfigurations- und Nachweiseinstellungen zu verwenden.
+
 ## Go-Prüfumfang
 
 | Voraussetzung | Ergebnis des Kommandos |

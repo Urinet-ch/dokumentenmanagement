@@ -4,6 +4,7 @@ import ch.urinet.archiv.konfiguration.domain.SteuerAnwendungsbereich;
 import ch.urinet.archiv.konfiguration.domain.SteuerKategorieStatus;
 import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.konfiguration.domain.SteuerkategorieEinstellung;
+import ch.urinet.archiv.mandant.adapter.in.kommando.MandantPruefenKommando;
 import ch.urinet.archiv.mandant.application.KonfigurationSeed;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -15,6 +16,12 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.stream.StreamSupport;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 
@@ -22,6 +29,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 class PrivaterMandantSeedTest {
     @Inject KonfigurationSeed seed;
     @Inject MandantProvisionierung provisionierung;
+    @Inject MandantPruefenKommando mandantPruefen;
     @Inject Instance<AgroalDataSource> datenbank;
     @Inject ObjectMapper json;
 
@@ -78,6 +86,14 @@ class PrivaterMandantSeedTest {
                         .contains("LOHNAUSWEIS", "BANKAUSZUG", "GESUNDHEIT", "VERTRAG");
                 assertThat(ergebnis.next()).isFalse();
             }
+            var ausgabe = new ByteArrayOutputStream();
+            var fehler = new ByteArrayOutputStream();
+            mandantPruefen.ausfuehren(List.of("pruefen", code.wert(), "--json"),
+                    new PrintStream(ausgabe), new PrintStream(fehler));
+            var bericht = json.readTree(ausgabe.toByteArray());
+            assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
+            assertThat(status(bericht, "Seed")).isEqualTo("OK");
+            assertThat(status(bericht, "KI-Freigabe")).isEqualTo("OK");
         } finally {
             try (var verbindung = datenbank.get().getConnection();
                  var befehl = verbindung.createStatement();
@@ -87,5 +103,12 @@ class PrivaterMandantSeedTest {
                 loeschen.executeUpdate();
             }
         }
+    }
+
+    private static String status(com.fasterxml.jackson.databind.JsonNode bericht, String name) {
+        return StreamSupport.stream(bericht.path("pruefpunkte").spliterator(), false)
+                .filter(p -> name.equals(p.path("name").asText()))
+                .map(p -> p.path("status").asText())
+                .findFirst().orElseThrow();
     }
 }
