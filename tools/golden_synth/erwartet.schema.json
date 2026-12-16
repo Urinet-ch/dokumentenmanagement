@@ -8,6 +8,7 @@
   "properties": {
     "version": { "const": 1 },
     "seed": { "type": ["integer", "null"] },
+    "varianten": { "const": true },
     "mandant": {
       "type": "object",
       "additionalProperties": false,

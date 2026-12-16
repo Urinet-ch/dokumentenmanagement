@@ -22,6 +22,10 @@ tools/golden_synth/.venv/bin/pip install -r tools/golden_synth/requirements.txt
 tools/golden_synth/.venv/bin/python -m tools.golden_synth --seed 20261108 --out "$ARCHIV_GOLDEN_DIR/synthetisch"
 ```
 
+Mit `--varianten` wechseln Partner, Beträge, Positionen, Adressen, Formulierungen und Layout je Seed (alles
+erfunden, Prüfziffern und QR-Daten gültig). `erwartet.json` trägt dann `"varianten": true`. Ohne den Schalter bleibt
+die Ausgabe wie bisher. Art-Verteilung, Randfälle und die Teilung 6/4 je Kategorie bleiben gleich.
+
 Ohne `--out` gilt `$ARCHIV_GOLDEN_DIR/synthetisch`, sonst `~/urinet-archiv-golden/synthetisch`. Ausgabe:
 `belege/<nr>_<kategorie>_<stichwort>.(pdf|jpg|heic)` und `erwartet.json` (Schema: `erwartet.schema.json`).
 Der Lauf druckt einen Bericht (Verteilung, Randfälle je Teil, Dateigrössen).
