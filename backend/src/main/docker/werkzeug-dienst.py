@@ -197,6 +197,8 @@ def workspace_entry(entry, directory):
 
         unveraendert = (vorher.st_dev, vorher.st_ino, stat.S_IFMT(vorher.st_mode)) == (
             nachher.st_dev, nachher.st_ino, stat.S_IFMT(nachher.st_mode))
+        if unveraendert and stat.S_ISLNK(vorher.st_mode):
+            unveraendert = vorher.st_ctime_ns == nachher.st_ctime_ns
         if not unveraendert:
             if versuch == 0:
                 continue
