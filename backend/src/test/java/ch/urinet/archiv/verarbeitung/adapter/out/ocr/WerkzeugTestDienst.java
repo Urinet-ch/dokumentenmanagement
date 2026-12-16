@@ -31,6 +31,7 @@ final class WerkzeugTestDienst implements AutoCloseable {
                 "--network", "bridge", "-p", "127.0.0.1:" + hostPort + ":8090", "--memory=1g", "--cpus=0.5",
                 "--pids-limit=64", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                 "--tmpfs=/tmp:size=16m,mode=1777", "--user", hostId("-u") + ":" + hostId("-g"),
+                // Die Tests greifen vom Host-JVM direkt auf den Pfad zu; Docker-Volumes sind dort kein Path.
                 "--mount", "type=bind,source=" + arbeitsverzeichnis.toAbsolutePath().normalize() + ",target=/work",
                 image));
         try {
