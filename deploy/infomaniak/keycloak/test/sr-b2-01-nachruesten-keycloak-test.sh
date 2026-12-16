@@ -3,12 +3,13 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../../../.." && pwd)
+source "$root/deploy/infomaniak/keycloak/test/keycloak-test-image.sh"
+image=$(keycloak_test_image "$root/deploy/infomaniak/keycloak/Dockerfile")
 basis=${URINET_TEST_TMP:-${TMPDIR:-/tmp}}
 mkdir -p -- "$basis"
 temp=$(mktemp -d "${basis%/}/urinet-srb201.XXXXXX")
 server="urinet-srb201-server-$$"
 client="urinet-srb201-client-$$"
-image=${KEYCLOAK_TEST_IMAGE:-quay.io/keycloak/keycloak:26.8.2}
 aufraeumen() {
   local status=$?
   if (( status != 0 )) && [[ -s "$temp/kcadm-fehler" ]]; then
