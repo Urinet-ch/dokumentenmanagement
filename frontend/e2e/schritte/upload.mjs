@@ -71,6 +71,8 @@ async function uploadsWeiterleiten(welt) {
         || (methode === 'POST' && /^\/api\/v1\/dokumente\/[0-9a-f-]+\/bestaetigen$/i.test(pfad))
         || (methode === 'GET' && (pfad === '/api/v1/dokumente'
           || pfad === '/api/v1/eingangskorb'
+          || pfad === '/api/v1/dokumentarten'
+          || pfad.startsWith('/api/v1/steuer/uebersicht')
           || pfad === '/api/v1/dubletten/beziehungen'
           || /^\/api\/v1\/dokumente\/[0-9a-f-]+(?:\/datei)?$/i.test(pfad)));
     },

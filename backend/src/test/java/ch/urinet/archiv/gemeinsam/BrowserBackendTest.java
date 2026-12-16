@@ -12,6 +12,7 @@ import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
+import ch.urinet.archiv.verarbeitung.application.ArchivierenHandler;
 import ch.urinet.archiv.verarbeitung.application.AuftragSchlange;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -56,8 +57,8 @@ import java.util.stream.Stream;
  * ({@code {"mandant": …, "dokument": …, "status": "EINGANGSKORB" | "FEHLER"}}) per SQL im Schema des Mandanten aus,
  * wie die Java-Szenarien diese Status herstellen, und quittiert jede mit {@code <uuid>.antwort.json}. Kein eigener
  * HTTP-Endpunkt; das Dokument bleibt ohne Vorschlag und, ausser mit dem optionalen Feld {@code titel} (nur
- * {@code EINGANGSKORB}), ohne Titel. Eine Exportanfrage holt nur einen Auftrag des Typs {@code EXPORT_JAHR} und
- * führt ihn mit dem echten Handler aus; andere Auftragstypen bleiben liegen.
+ * {@code EINGANGSKORB}), ohne Titel. Export- und Archivierungsanfragen führen den passenden Auftrag mit dem echten
+ * Handler aus; andere Auftragstypen bleiben liegen.
  * <p>
  * Chat (Spec 02, Aufgabe 7.4b): Der Test schaltet den Chat auf den echten Agenten ({@code TestChatAgent.Verhalten.ECHT});
  * das Sprachmodell ist der WireMock von {@code KiWireMock}, dessen Adresse als {@code modell} in der Bereit-Datei steht.
@@ -109,6 +110,9 @@ class BrowserBackendTest {
 
     @Inject
     ExportJahrHandler export;
+
+    @Inject
+    ArchivierenHandler archivieren;
 
     @Inject
     MandantKontext mandanten;
@@ -184,6 +188,8 @@ class BrowserBackendTest {
                 JsonNode daten = json.readTree(anfrage.toFile());
                 if ("EXPORT_ABARBEITEN".equals(daten.path("aktion").asText())) {
                     exportAbarbeiten(UUID.fromString(daten.path("exportId").asText()));
+                } else if ("ARCHIVIEREN_ABARBEITEN".equals(daten.path("aktion").asText())) {
+                    archivierungAbarbeiten(daten);
                 } else {
                     statusSetzen(daten);
                 }
@@ -227,6 +233,54 @@ class BrowserBackendTest {
         }
         if (!auftraege.abschliessen(auftrag)) {
             throw new IllegalStateException("Exportauftrag nicht abgeschlossen");
+        }
+    }
+
+    private void archivierungAbarbeiten(JsonNode anfrage) throws Exception {
+        String mandant = anfrage.path("mandant").asText();
+        String dokument = anfrage.path("dokument").asText();
+        if (!MANDANTEN.contains(mandant)) {
+            throw new IllegalArgumentException("Mandant nicht zulässig");
+        }
+        UUID dokumentId = UUID.fromString(dokument);
+        if (!dokumentId.toString().equals(dokument)) {
+            throw new IllegalArgumentException("Dokument-ID keine UUID");
+        }
+
+        var geholt = auftraege.holen(Set.of(ArchivierenHandler.TYP), 100);
+        var ziel = geholt.stream()
+                .filter(auftrag -> auftrag.mandant().wert().equals(mandant)
+                        && auftrag.nutzlast().uuid(ArchivierenHandler.DOKUMENT_ID)
+                                .filter(dokumentId::equals).isPresent())
+                .findFirst()
+                .orElse(null);
+        for (var auftrag : geholt) {
+            if (auftrag != ziel && !auftraege.freigeben(auftrag)) {
+                throw new IllegalStateException("Nicht benötigter Archivierungsauftrag nicht freigegeben");
+            }
+        }
+        if (ziel == null) {
+            throw new IllegalStateException("Archivierungsauftrag nicht gefunden");
+        }
+
+        try {
+            try (var thread = Executors.newSingleThreadExecutor()) {
+                thread.submit(() -> mandanten.mit(ziel.mandant(), () -> {
+                    try {
+                        archivieren.ausfuehren(ziel);
+                    } catch (Exception e) {
+                        throw new IllegalStateException("Archivierungsauftrag fehlgeschlagen", e);
+                    }
+                })).get(30, TimeUnit.SECONDS);
+            }
+        } catch (Exception e) {
+            if (!auftraege.freigeben(ziel)) {
+                e.addSuppressed(new IllegalStateException("Archivierungsauftrag nicht freigegeben"));
+            }
+            throw e;
+        }
+        if (!auftraege.abschliessen(ziel)) {
+            throw new IllegalStateException("Archivierungsauftrag nicht abgeschlossen");
         }
     }
 
