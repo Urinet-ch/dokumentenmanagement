@@ -1,6 +1,6 @@
-# Aufgabenstand der Specs 01–13 (14.12.2026)
+# Aufgabenstand der Specs 01–13 (16.12.2026)
 
-**Stand:** `origin/main` bis zum gemergten PR #1377 (einschliesslich PR #1378).
+**Stand:** `origin/main` bis zum gemergten PR #1434 (`2ea271879`).
 Grundlage sind die aktuellen
 Taskdateien, die Go/No-go-Unterlage und die dokumentierten Abnahme- und
 Betriebsnachweise. Gezählte Häkchen beschreiben nur den Tasklistenstand:
@@ -8,9 +8,10 @@ Ein gemergter Teil, ein lokaler Test oder eine vorbereitete Anleitung ersetzt
 weder einen vollständigen Aufgabenabschluss noch einen Betriebsnachweis.
 Diese Übersicht ist keine Abnahme.
 
-**Nachtrag 15.12.2026:** Ein Systemlauf war für `urinet` auf Stufe A erfolgreich.
-Der [Laufnachweis](betrieb/restore-probe-lauf-2026-12.md) beschreibt den begrenzten
-Umfang; Aufgabe 31.4 bleibt insgesamt offen.
+Der Dateiname bleibt für bestehende Verweise erhalten. Der
+[Laufnachweis vom 15.12.](betrieb/restore-probe-lauf-2026-12.md) dokumentiert
+einen erfolgreichen Systemlauf für `urinet` auf Stufe A; Aufgabe 31.4 bleibt
+insgesamt offen.
 
 ## Übersicht
 
@@ -28,42 +29,44 @@ Umfang; Aufgabe 31.4 bleibt insgesamt offen.
 | 10 Bereitstellung | 0 | 14 | **offen**, spätere Planung ab Januar 2027 gemäss Taskdatei. [Tasks](../.kiro/specs/10-bereitstellung/tasks.md) |
 | 11 Steuerunterlagen | 13 | 5 | **offen**: Aufbewahrung, Löschung, PDF-Mappe und Abnahmen. [Tasks](../.kiro/specs/11-steuerunterlagen/tasks.md) |
 | 12 Startseite personalisieren | 14 | 1 | **offen**: Abnahme 41.4 auf iPhone und Computer. [Tasks](../.kiro/specs/12-startseite-personalisierung/tasks.md) |
-| 13 Security Review | 37 | 25 | **offen**: Betriebsprüfung, Bericht, Nachprüfung und Abnahme sind nicht vollständig abgeschlossen. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
-| **Total** | **282** | **110** | 12 Taskdateien; Spec 08 ohne Aufgabenplan. |
+| 13 Security Review | 49 | 20 | **offen**: Betriebsprüfung, Bericht und Nachprüfung sind nicht vollständig abgeschlossen; zu 44.7 siehe unten. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
+| **Total** | **294** | **105** | 12 Taskdateien; Spec 08 ohne Aufgabenplan. |
 
-Die 110 nicht abgehakten Checkboxen umfassen 11 ausdrücklich entfallene und
-2 ersetzte beziehungsweise übernommene Einträge. Damit verbleiben 97 aktive
+Die 105 nicht abgehakten Checkboxen umfassen 11 ausdrücklich entfallene und
+2 ersetzte beziehungsweise übernommene Einträge. Damit verbleiben 92 aktive
 offene Einträge; darin enthalten sind die drei optionalen Aufgaben 01 O.8,
 01 O.11 und 04 O.4 sowie die 14 später geplanten Aufgaben von Spec 10.
 Abhängigkeiten, Freigaben und manuelle Nachweise bleiben massgeblich.
 
 ## Zwingend für die Produktivsetzung
 
-Die Go/No-go-Unterlage vom 12.12.2026 unterscheidet zwischen dem geplanten
-Stufe-B-Go und der späteren Freigabe echter Belege. **Entscheid Fabian vom
-12.12.2026:** Go Stufe B am 18.12. ohne echte Belege; echte Eingänge bleiben
-geschlossen. Aktiver Penetrationstest und echte Dokumente folgen erst nach
-Behebung der hohen Befunde; der Test erfolgt nach der Security-Abnahme auf
-einer getrennten Testinstanz mit einem menschlichen Prüfer. Die Security-
-Abnahme 44.7 bleibt bis 15.12. und vor dem Wechsel erforderlich. Restore-
-Probe 31.4 und Schreibstopp sind für den 16.12., der Wechsel 31.7 für den
-17.12. geplant. Die Leistungsmessung 31.6 darf nach dem Start erfolgen und
-bleibt geschuldet. Der formelle Go/No-go für echte Belege 31.8 ist ein
-separater, weiterhin offener Entscheid. Siehe [Go/No-go am 18.12.](betrieb/go-no-go-18-12.md)
-und [Wechseldrehbuch](betrieb/wechsel-stufe-b.md).
+**Ziel:** Stufe B am 18.12. ohne echte Belege; echte Eingänge und Kopien
+echter Belege bleiben geschlossen. Der Entscheid für echte Belege (31.8) ist
+separat und offen. Der aktive Penetrationstest folgt nach 44.7 und nach
+Behebung der hohen Befunde auf einer getrennten Testinstanz mit menschlichem
+Prüfer. [Go/No-go](betrieb/go-no-go-18-12.md),
+[Checkliste echte Belege](betrieb/start-echtbelege.md).
+
+**Fabians Entscheid zu 44.7:** Das Go/No-go hält die am 15.12. erteilte
+Abnahme fest. Zugleich sind die Bedingungen des Entscheidungsblatts nicht
+vollständig nachgewiesen; der Abschlussbericht ist nicht freigegeben und der
+Taskhaken bleibt offen. Diese widersprüchliche Nachweislage darf nicht als
+vollständiger Abschluss dargestellt werden. [Go/No-go](betrieb/go-no-go-18-12.md),
+[Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md),
+[Tasks 44.6/44.7](../.kiro/specs/13-security-review/tasks.md).
 
 ### A. Vor dem Go Stufe B ohne echte Belege
 
 | Voraussetzung | Aufgabe | Status und Beleg | Termin |
 |---|---|---|---|
-| Stufenwerte und Repo-Prüfungen | Spec 01, 31.2 | **offen**; noch kein Betriebsnachweis. [Tasks](../.kiro/specs/01-archiv-kern/tasks.md), [Go/No-go](betrieb/go-no-go-18-12.md) | 17.12. |
+| Stufenwerte und Repo-Prüfungen | Spec 01, 31.2 | **offen**; der Speicherbudget-Patch im Deploy-Workflow ist übernommen, ein Betriebsnachweis fehlt. [Patchstand](betrieb/workflow-patches-stand.md), [Tasks](../.kiro/specs/01-archiv-kern/tasks.md) | 17.12. |
 | Speichermessung und Schutzmassnahmen | Spec 01, 31.3 | **erledigt** gemäss Taskdatei und [Messbericht](spikes/stufe-a-speicher.md); die gesonderte Prüfung beim Wechsel bleibt erforderlich. | 17.12. |
-| Sicherung und vollständige Restore-Probe | Spec 01, 31.4 | **offen**; lokale Teilprüfungen und ein unvollständiger lokaler Versuch, aber kein vollständiger Restore-Roundtrip oder Betriebsnachweis. [Nachweisentwurf](abnahme/restore-probe-nachweise.md), PR #1266 | 16.12. |
+| Sicherung und vollständige Restore-Probe | Spec 01, 31.4 | **teilweise nachgewiesen, insgesamt offen**; Systemlauf vom 15.12. für `urinet` auf Stufe A erfolgreich. Zweitkopie, zweiter Mandant und weitere Kriterien fehlen; Quellstufe B bleibt separat zu prüfen. [Laufnachweis](betrieb/restore-probe-lauf-2026-12.md), [Nachweisentwurf](abnahme/restore-probe-nachweise.md) | vor 31.7 |
 | Überwachung und Alarmierung | Spec 01, 31.5 | **offen**; PR #1222 ist Vorbereitung, die Einrichtung und Zustellung sind nicht nachgewiesen. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) | bis 15.12. |
-| Synthetischer Probelauf | Spec 09, 29.10 | **lokal geprobt**; lokale Generalprobe bestanden, Stage-A-Lauf und Gate nicht bewertet. [Abnahmebericht](abnahme/09-probelauf.md), PR #1262 | vor Schreibstopp 16.12. |
-| Security-Abnahme Priorität 1 | Spec 13, 44.7 | **offen**; Prüfliste und Berichtsentwurf sind keine Abnahme. [Prüfliste](sicherheit/pruefliste-betrieb.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md), PRs #1264 und #1265 | bis 15.12., vor 31.7 |
+| Synthetischer Probelauf | Spec 09, 29.10 | **teilweise lokal geprobt**; kein vollständiger Scan, Stage-A-Lauf und Gate nicht bewertet. [Abnahmebericht](abnahme/09-probelauf.md), PR #1262 | vor Schreibstopp 16.12. |
+| Security-Abnahme Priorität 1 | Spec 13, 44.7 | **Go von Fabian am 15.12. dokumentiert**, Bedingungen und Taskhaken offen. Prüfliste, passive Baseline und Berichtsfreigabe fehlen. [Go/No-go](betrieb/go-no-go-18-12.md), [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md) | vor 31.7 |
 | Wechsel, Bereinigung und Stufe-B-Start | Spec 01, 31.7 | **offen**; Werkzeuge und Drehbuch belegen keine Ausführung. [Wechselprotokoll-Vorlage](abnahme/wechsel-stufe-b-vorlage.md), [Drehbuch](betrieb/wechsel-stufe-b.md) | 17.12., nur wenn alle Voraussetzungen erfüllt sind |
-| Go/No-go Stufe B ohne echte Belege | Fabian, 31.8 | **Entscheid Fabian** am 18.12.; der Entscheid vom 12.12. ist eine Planung, keine erteilte Freigabe. [Go/No-go](betrieb/go-no-go-18-12.md) | 18.12. |
+| Go/No-go Stufe B ohne echte Belege | Fabian | **Entscheid Fabian** am 18.12.; die Planung vom 12.12. ist keine erteilte Freigabe. 31.8 betrifft separat echte Belege. [Go/No-go](betrieb/go-no-go-18-12.md), [Tasks](../.kiro/specs/01-archiv-kern/tasks.md) | 18.12. |
 | Leistungsmessung | Spec 01, 31.6 | **offen**; kein Wechsel- oder Go-Gate, aber weiterhin geschuldet. [Messvorbereitung](betrieb/leistungsmessung-stufe-b.md) | nach dem Start |
 
 Der Schreibstopp am 16.12. und die Termine sind Planungen, keine Ausführungs-
@@ -71,6 +74,23 @@ nachweise. Die Bereinigung am 17.12. setzt voraus, dass alle betroffenen
 Sperren abgelaufen sind und seit dem letzten Upload mindestens 24 Stunden
 vergangen sind; andernfalls sind Bereinigung und Wechsel zu verschieben. Ein
 PR, Merge oder grüner Repository-Test belegt keinen erfolgreichen Betrieb.
+
+**Fabian / Infra vor dem Wechsel:** Fehlende Nachweise zu Sicherung,
+Zweitkopie, Restore, Alarmzustellung, Betriebsprüfung und synthetischem
+Probelauf erbringen und bewerten; die Mandantenprüfung für beide Mandanten und
+den Schreibschutz nachweisen. [Go/No-go](betrieb/go-no-go-18-12.md),
+[Mandantenablauf](betrieb/produktivgang-beide-mandanten.md),
+[Wechseldrehbuch](betrieb/wechsel-stufe-b.md).
+Für die Fehlerauftragsalarme ist ein Terminwiderspruch dokumentiert; Fabian
+muss den Nachweis vor der Kennzahlenanbindung oder eine Terminänderung
+entscheiden. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md).
+
+**Am 17.12. geplant:** Nach erfolgreicher Vorprüfung und nur bei erfüllten
+Gates letzter Stufe-A-Deploy, Bereinigung nach Ablauf der Sperren und Frist,
+Stufe-B-Deploy, Mandantenanlage und erste Sicherung. Bei fehlendem Nachweis
+oder nicht erfüllter Frist: Wechsel verschieben. Am 18.12. folgen Rauchtest,
+Bewertung und Fabians Go/No-go ohne echte Belege. [Go/No-go](betrieb/go-no-go-18-12.md),
+[Rückweg](betrieb/rueckweg-wechsel.md).
 
 **Befunde der Stufe «hoch»** – nur Kennung, neutraler Titel, Stufe und Status;
 Status gemäss [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md):
@@ -84,11 +104,17 @@ Status gemäss [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md):
 | SR-B6-02 | Befund B6-02 | hoch | nachgeprüft; Teilpunkt offen (PR #1277 gemergt) |
 | SR-B8-01 | Befund B8-01 | hoch | nachgeprüft |
 | SR-B8-04 | Befund B8-04 | hoch | nachgeprüft; Gesamtaufgabe offen |
+| Infra-Review 47 / Punkt 1 | Infrastruktur-Prüfpunkt 1 | hoch | nachgeprüft |
+| Infra-Review 47 / Punkt 2 | Infrastruktur-Prüfpunkt 2 | hoch | nachgeprüft |
 
-Die Security-Abnahme 44.7 verlangt, dass keine Befunde der Stufe «kritisch»
-oder «hoch» offen sind, alle Befunde der Stufe «mittel» nachgeprüft oder
-angenommen sind und Fabian den Bericht freigegeben hat. Der aktuelle
-Abschlussbericht ist ein Entwurf; 44.7 bleibt offen.
+Registerabgleich und Restpunkte bleiben gemäss
+[Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md) offen.
+
+| Kennung | Neutraler Titel | Stufe | Status |
+|---|---|---|---|
+| SR-B12-03 | Befund B12-03 | mittel | behoben; Nachprüfung offen |
+| SR-B13-04 | Befund B13-04 | mittel | Alarmnachweis offen |
+| SR-B14-01 | Befund B14-01 | mittel | Code nachgeprüft; Betriebsnachweis offen |
 
 ### B. Vor echten Belegen und vor dem Import des Bestands
 
@@ -101,7 +127,7 @@ Abhängigkeiten der Specs.
 | Startwerte der Vollständigkeitsregeln | Spec 09, 29.8a | **offen**. [Tasks](../.kiro/specs/09-produktivimport/tasks.md) |
 | Scanner und Weg nach aussen | Spec 09, 28.4 und 28.6 | **offen**; Einrichtung nicht belegt. [Tasks](../.kiro/specs/09-produktivimport/tasks.md), [Probelauf-Anleitung](betrieb/probelauf-synthetisch.md) |
 | Synthetischer Probelauf | Spec 09, 29.10 | **lokal geprobt**; das Gate vor dem Schreibstopp bleibt offen. [Abnahmebericht](abnahme/09-probelauf.md) |
-| Jahresregel und Prüfung bei der Umstellung | Spec 09, 29.11 und 30.2a | **offen** gemäss Taskdatei; PR #1225 ist gemergt, ersetzt den offenen Abnahmehaken nicht. [Tasks](../.kiro/specs/09-produktivimport/tasks.md) |
+| Jahresregel und Prüfung bei der Umstellung | Spec 09, 29.11 und 30.2a | **29.11 abgehakt**, manueller Steuerjahresabschluss und Prüfung 30.2a bei Fabian offen. [Tasks](../.kiro/specs/09-produktivimport/tasks.md), [Mandanten-Go](betrieb/privater-mandant-go.md) |
 | Gate Echtbelege | Spec 09, 30.1 | **offen**; erst nach Behebung der hohen Befunde, 44.7 und gesondertem Entscheid 31.8. [Go/No-go](betrieb/go-no-go-18-12.md) |
 | Restore-Probe auf Stufe B vor Bestandsimport | Spec 01, 31.9 | **offen**; zeitlich nachgelagert und kein Nachweis durch 31.4. [Tasks](../.kiro/specs/01-archiv-kern/tasks.md), [Go/No-go](betrieb/go-no-go-18-12.md) |
 | Umstellung, digitaler und Papierbestand, Abschluss | Spec 09, 30.2–30.5 | **offen**. [Tasks](../.kiro/specs/09-produktivimport/tasks.md) |
@@ -120,22 +146,22 @@ Abhängigkeiten der Specs.
 | Spec 10 | **offen**, alle 14 Aufgaben; Umsetzung frühestens Januar 2027 gemäss [Taskdatei](../.kiro/specs/10-bereitstellung/tasks.md). |
 | Spec 11 | **offen**: 32.2, 32.3, 34.3, 35.3 und 35.4. Bis zur fachlichen Freigabe 32.3 keine physische Löschung. [Tasks](../.kiro/specs/11-steuerunterlagen/tasks.md) |
 | Spec 12 | **offen**: Geräteabnahme 41.4. [Tasks](../.kiro/specs/12-startseite-personalisierung/tasks.md) |
-| Spec 13 | **offen**: 25 Checkboxen, unter anderem Review- und Betriebstests, Nachprüfung sowie Abnahmen. Ein gemergter Teil ersetzt weder den Taskabschluss noch eine geforderte Nachprüfung. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
+| Spec 13 | **offen**: 20 Checkboxen, unter anderem Review- und Betriebstests sowie Nachprüfung. Fabians Entscheid zu 44.7 und die offenen Bedingungen sind oben getrennt aufgeführt. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
 
-### Repo-Umsetzungen seit dem letzten Stand (kein Betriebsnachweis)
+### Änderungen seit PR #1377 (kein vollständiger Betriebsnachweis)
 
 | Bereich | Umsetzung und Statusgrenze |
 |---|---|
-| Datenschlüsselwechsel | Die Wechsel-Funktion ist in PR #1346 umgesetzt; der Workflow-Patch ist mit PR #1365 übernommen und am 14.12. ausgerollt. Nachprüfung steht aus; eine durchgeführte Rotation ist nicht belegt. Spec 13, Aufgabe 46.44 bleibt offen. |
-| Betreiberklärung von Verwaltungsvorgängen | Umsetzung und Nachweise für Spec 06, Aufgabe 27.1, in PRs #1360 und #1364. Der Merge belegt keine Ausführung eines konkreten Betriebsvorgangs. |
-| Mandantenbereitschaft | Prüfkommando und Dokumentation in PRs #1357 und #1363 ergänzt. Eine ausgeführte Go-Prüfung oder Betriebsfreigabe ist damit nicht belegt. |
-| Realm-Abgleich | Vergleichswerkzeug und Anleitung in PRs #1361 und #1364 ergänzt. Ein ausgeführter Abgleich im Betrieb ist damit nicht belegt. |
-| Öffentliche Go-Probe | Werkzeug und Anleitung in PR #1355; Nachbesserung des lokalen Testwegs in PR #1354. Die Probe ersetzt weder interne Readiness noch die weiteren Go-Nachweise. |
-| Restore-Probe / Wissenszähler | Repository-Prüfumfang in PR #1352 erweitert. Die betriebliche Restore-Probe auf Stufe B bleibt offen (Spec 01, 31.4; Spec 04, 13.7). |
-| Betriebsdokumentation | Verweis korrigiert und automatisierte Prüfung dokumentiert in PR #1366; das Workflow-Patch-Inventar wurde in PR #1378 ergänzt. Das ist keine vollständige Betriebsprüfung. |
+| Security-Review | Erste Lesungen und Nachweise nachgeführt (#1258, #1396, #1398, #1404, #1407, #1409, #1415, #1423). Status der Befunde und 44.7 siehe oben; [Bericht](sicherheit/abschlussbericht-2026-12.md). |
+| Sicherung und Restore | Mehrmandantenfähigkeit und Restore-Werkzeuge ergänzt (#1385, #1406, #1411, #1414, #1430). Der begrenzte Systemlauf ist in [#1419](betrieb/restore-probe-lauf-2026-12.md) dokumentiert; 31.4 und 31.9 bleiben offen. |
+| Beide Mandanten | Go-Prüfung, Seed und Tests ergänzt (#1389, #1392, #1431, #1435); Ergebnis nach Anlage geklärt (#1434). Der Alarmempfänger und seine Zustellung bleiben betrieblich nachzuweisen. [Lokale Generalprobe](betrieb/generalprobe-beide-mandanten-2026-12-16.md) ist kein Betriebsnachweis; [Mandantenprüfung](betrieb/mandant-pruefen.md). |
+| Jahresregel und Export | Jahresregel zusätzlich getestet (#1387, #1391); Jahresexport für den privaten Mandanten ergänzt (#1429). Tatsächlicher Jahreswechsel und Prüfung bei der Umstellung bleiben offen. [Mandanten-Go](betrieb/privater-mandant-go.md), [Tasks](../.kiro/specs/09-produktivimport/tasks.md). |
+| Deploy und Go-Ablauf | Deploy-Konfiguration und Workflow ergänzt (#1386, #1393); Vorflug, Rückweg und Ablauf dokumentiert (#1384, #1390, #1395, #1413). [Mandantenablauf](betrieb/produktivgang-beide-mandanten.md), [Vorflug](betrieb/vorflug.md); keine Ausführung belegt. |
+| Prüfungen | Realm-, Rauch-, Prüflauf- und Stabilitätstests ergänzt (#1388, #1424, #1426, #1433); CI-Berichte und übrige Abhängigkeits- oder Teständerungen ändern keinen Taskhaken. [Flake-Bericht](betrieb/flake-bericht-2026-12-16.md). |
+| Verarbeitung | Ergänzungen an Verarbeitung und KI (#1408, #1416, #1417, #1422, #1428, #1432); keine betriebliche Abnahme daraus ableiten. |
 
 Die vollständigen Aufgaben, Abhängigkeiten und allfälligen Teilnachweise stehen
 in den verlinkten `tasks.md`-Dateien. Für Spec 08 ist der Status im
 [Design](../.kiro/specs/08-loeschung-revdsg/design.md) festgehalten.
 
-**Stand 14.12.2026.**
+**Stand 16.12.2026.**
