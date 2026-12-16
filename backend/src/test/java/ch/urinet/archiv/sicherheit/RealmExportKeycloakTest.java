@@ -226,6 +226,7 @@ class RealmExportKeycloakTest {
         assertThat(new PwaBrowser(erlaubt + "/rueckruf").scopeAnfordern("openid").statusCode()).isEqualTo(200);
         HttpResponse<String> antwort = new PwaBrowser(andere.toString()).scopeAnfordern("openid");
         assertThat(antwort.statusCode()).isEqualTo(400);
+        assertThat(antwort.body()).contains("Invalid parameter: redirect_uri");
         assertThat(antwort.headers().firstValue("location")).isEmpty();
     }
 
