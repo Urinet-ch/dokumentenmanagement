@@ -290,7 +290,7 @@ produktive Ressourcen weder neu anlegen noch löschen.
    nicht anlegen, löschen oder neu konfigurieren. Die folgenden Prüfungen lesen ihre Konfiguration und den
    Bestand:
 
-```sh
+   ```sh
    python3 -m tools.wechsel.s3 produktiv-pruefen \
      --zugangsdaten-datei <credentials-datei> --endpoint-datei <endpoint-datei> --region <region> \
      --bucket urinet-archiv-urinet
@@ -299,18 +299,40 @@ produktive Ressourcen weder neu anlegen noch löschen.
      --bucket urinet-archiv-fabian-aschwanden
    ```
 
-   `produktiv-pruefen` bestätigt Versionierung, Object Lock und Deny-Regel und bricht ab, wenn Objekte,
-   Versionen, Löschmarken oder unvollständige Multipart-Uploads vorhanden sind. Bei einem nicht leeren
-   Bestand oder einer nicht eindeutigen Zuordnung abbrechen und den Bestand erhalten; keine Produktiv-Buckets
-   löschen, neu anlegen oder verändern. Vor einer Freigabe die Projekt- und Zielzuordnung gemäss dem
-   geschützten Verfahren bestätigen. Die Prüfung belegt weder Objekt-Retention noch produktive Sperrfristen.
+   `produktiv-pruefen` bestätigt Versionierung, Object Lock und Deny-Regel nur bei vollständig leerem Bucket;
+   jedes Objekt, jede Version, Löschmarke oder unvollständige Multipart-Übertragung führt zum Abbruch. Das gilt
+   auch für Systemobjekte und ist auf der bereits laufenden Stufe B zu erwarten: Der Worker plant nach
+   Schema-Bereitschaft beim Start und täglich um 03:30 fehlende Tagesmanifeste für aktive Mandanten ein. Die
+   Manifest-Erzeugung läuft auch ohne Belege und legt `manifest/<datum>.json`, `.sig` sowie je erfolgreichem
+   Zeitstempeldienst `.tsr`, `.kette.pem` und `.ocsp.der` oder `.crl.der` ab. `archiv.manifest.*` bezeichnet
+   Konfiguration, keine S3-Objektschlüssel. Manifestdateien liegen unter `manifest/`; Belegdateien liegen unter
+   `eingang/` oder `archiv/` mit Jahr, Dokument-ID und Dateiname.
+
+   JSON und Signatur werden vor den Zeitstempel-Anfragen abgelegt; ein fehlgeschlagener Versuch kann deshalb
+   unvollständige Dateien unter `manifest/` hinterlassen. Das Präfix allein bestätigt kein gültiges Manifest:
+   unvollständige oder nicht mit dem Manifestbestand bestätigte Dateien sind ein Abbruchgrund.
+
+   Bereits laufende Stufe B kann deshalb nicht mehr mit `produktiv-pruefen` geprüft werden: Ein Abbruch wegen
+   vorhandener Manifestobjekte bestätigt weder einen Konfigurationsfehler noch die Abwesenheit von Belegen.
+   Manifestobjekte sind nur dann zulässiger Systembestand, wenn sie lesend als erwartete, zusammengehörige
+   Manifeste bestätigt werden; Objekte unter `eingang/` oder `archiv/`, unbekannte Objektschlüssel,
+   Löschmarken oder offene Multipart-Übertragungen nicht. Bei unklarer Zuordnung den Bestand erhalten und die
+   Prüfung offen lassen. Im Repository gibt es keinen lesenden Ersatz, der auf einem belegten Bucket
+   Manifestobjekte von Belegen unterscheidet. Die bestehende lesende Prüfung in
+   [A08](./sperren-nachweis.md) bestätigt Konfiguration und effektive Rechte, aber nicht diese
+   Inhaltszuordnung. Keine Produktiv-Buckets löschen, neu anlegen oder verändern. Vor einer Freigabe die
+   Projekt- und Zielzuordnung gemäss dem geschützten Verfahren bestätigen. Die Prüfung belegt weder
+   Objekt-Retention noch produktive Sperrfristen.
 
    Auch diese S3-Befehle ausschliesslich auf dem freigegebenen Operator-Arbeitsplatz aus Schritt 7 und mit
    Zugangsdaten aus der Credentials-Datei ausführen.
 
-   **Erwartet:** korrekte Zuordnung und wirksame Sperrkonfiguration belegt, beide Ziele leer. **Abbruch:** Object Lock,
-   Versionierung oder Deny-Policy fehlen; Ziel ist nicht eindeutig leer oder nicht dem richtigen Mandanten
-   zugeordnet. Produktive Sperren niemals verkürzen.
+   **Erwartet:** korrekte Zuordnung und wirksame Sperrkonfiguration belegt; der dokumentierte Bestand enthält
+   keine Belegdateien und nur separat bestätigte Manifestobjekte. `produktiv-pruefen` liefert diesen Nachweis
+   nach dem Start der laufenden Stufe B nicht. **Abbruch:** Object Lock, Versionierung oder Deny-Policy fehlen;
+   Ziel oder Objektbestand ist nicht eindeutig zugeordnet, ein nicht erlaubtes Objekt ist vorhanden oder die
+   Manifestobjekte lassen sich nicht lesend bestätigen. Bis ein freigegebener lesender Inhaltsnachweis
+   vorliegt, keine Freigabe aus `produktiv-pruefen` ableiten. Produktive Sperren niemals verkürzen.
 
 9. **Fabian / Infra – B-Deploy und Schutz prüfen.** Der Deploy wurde am 16.12. abgeschlossen und wird
    nicht erneut ausgeführt. Die Stufe-B-Dienste bleiben in Betrieb; keine Aktion `stoppen`, `starten` oder

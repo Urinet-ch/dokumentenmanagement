@@ -55,7 +55,7 @@ stehen im [Wechseldrehbuch](../betrieb/wechsel-stufe-b.md#reihenfolge-nach-tagen
 
 | Prüfung | Ergebnis / Nachweis |
 | --- | --- |
-| Produktiver Bucket: leer, Versionierung, Object Lock und Deny-Policy | [offen] |
+| Produktiver Bucket: Versionierung, Object Lock und Deny-Policy; dokumentenfreier Bestand; vorhandene `manifest/`-Objekte getrennt von Belegen unter `eingang/` oder `archiv/` lesend bestätigt | [offen] |
 | Deploy und Stufe-B-Werte, Health und produktive Sperren | [offen] |
 | Realm mit TOTP, Mandant, Anmeldung und Rollen | [offen] |
 | Netze, Ports und Geheimniszuordnung nach 16.28–16.29 | [offen] |

@@ -8,7 +8,7 @@ auf den Objektspeicher. Ergebnisse gehören in den geschützten Abnahmenachweis,
 
 | Prüfmittel | Aussage und Grenze |
 | --- | --- |
-| `tools/wechsel/s3.py produktiv-pruefen` | Liest Versionierung, Object Lock und Bucket-Policy und bestätigt eine passende unbedingte Deny-Regel sowie einen leeren Bucket ohne offene Multipart-Uploads. Das Werkzeug ist für einen leeren Bucket bestimmt; es belegt weder die wirksamen Provider-Rechte noch eine Objektsperre. Siehe [Wechselanleitung](wechsel-stufe-b.md#reihenfolge-nach-tagen). |
+| `tools/wechsel/s3.py produktiv-pruefen` | Liest Versionierung, Object Lock und Bucket-Policy und bestätigt eine passende unbedingte Deny-Regel nur bei vollständig leerem Bucket ohne offene Multipart-Uploads. Es bricht auch bei erwarteten Tagesmanifesten unter `manifest/` ab; auf der laufenden Stufe B ist das kein Nachweis eines Konfigurationsfehlers. Das Werkzeug belegt weder die wirksamen Provider-Rechte noch eine Objektsperre. Siehe [Wechselanleitung](wechsel-stufe-b.md#reihenfolge-nach-tagen). |
 | `S3MandantBucket` | Richtet Object Lock, Versionierung und die Deny-Policy ein; der Quelltext allein bestätigt nicht deren aktuellen Zustand oder Wirkung beim Anbieter. |
 | `archiv sicherung sperren-pruefen` | Vergleicht Sperren und versucht stichprobenweise, eine bestimmte Version **ohne** Bypass-Header zu löschen. Das Kommando ist auf das Präfix der Restore-Probe beschränkt; es ist kein Test des produktiven Buckets und kein Test mit Bypass-Header. Siehe [Wiederherstellung](../wiederherstellung.md). |
 | [Restore-Diagnose](restore-probe-diagnose.md) und [lokale Generalprobe](generalprobe-beide-mandanten-2026-12-16.md) | Die lokalen Läufe verwenden MinIO; der Zugang der Generalprobe ist ein Administratorkonto. Sie belegen nicht die Wirksamkeit der produktiven Policy für den App-Zugang. |
@@ -22,6 +22,17 @@ Objekte, Versionen oder Löschmarken. Eine reine Ansicht der Policy ist nur ein
 Konfigurationsnachweis: Ohne unabhängige Bestätigung der effektiven Auswertung für genau diesen
 Bucket und Zugang bleibt A08 offen. Auch eine solche Bestätigung ist kein tatsächlich ausgeführter
 Löschversuch und belegt weder einzelne Objektfristen noch zukünftige Konfigurationsstände.
+
+Auf der laufenden Stufe B kann der Worker auch ohne Beleg-Upload Tagesmanifeste unter `manifest/`
+erzeugen. Diese Systemobjekte unterscheiden sich von Belegdateien unter `eingang/` oder `archiv/`
+(jeweils Jahr, Dokument-ID und Dateiname); `archiv.manifest.*` sind Konfigurationsschlüssel und
+keine Objektschlüssel. JSON und Signatur werden vor den Zeitstempel-Anfragen abgelegt; ein
+fehlgeschlagener Versuch kann unvollständige Dateien unter `manifest/` hinterlassen. Das Präfix
+allein bestätigt deshalb kein gültiges Manifest. `produktiv-pruefen` fordert dennoch null
+Objektversionen und kann deshalb auf dem laufenden Bucket nicht als Inhaltsprüfung dienen. Der
+lesende Ablauf in diesem Dokument prüft Policy und Rechte, inventarisiert aber keine Objekte und
+ordnet sie nicht zu. Im Repository gibt es derzeit keinen freigegebenen lesenden Ersatz für diese
+Inhaltszuordnung; die Bucket-Inhaltsprüfung bleibt bis zu einem solchen Nachweis offen.
 
 Eine **ergänzende Testbucket-Probe** kann das Verhalten beim Anbieter mit demselben App-Zugang und
 einer entsprechend angepassten Policy praktisch zeigen. Sie hinterlässt keine langlebigen Reste im
@@ -42,7 +53,9 @@ Nachweis nicht erforderlich. **Keine Löschprobe und kein Testobjekt im produkti
 2. Versionierung und Object Lock prüfen. Die aktuelle vollständige Bucket-Policy mit der
    freigegebenen Sollkonfiguration vergleichen: Das unbedingte `Deny` für
    `s3:BypassGovernanceRetention` muss für alle Prinzipale und alle Objekte des betreffenden
-   Buckets gelten. Zusätzlich den tatsächlichen Berechtigungsumfang des App-Zugangs prüfen.
+   Buckets gelten. Zusätzlich den tatsächlichen Berechtigungsumfang des App-Zugangs prüfen. Diese
+   Prüfung ordnet keine vorhandenen Bucket-Objekte zu; `manifest/`-Objekte sind nicht mit Belegen
+   unter `eingang/` oder `archiv/` gleichzusetzen.
 3. Die wirksame Auswertung dieser Policy und der übrigen einschlägigen Berechtigungen für genau
    diesen Bucket und App-Zugang durch eine autoritative Anbieter-Auskunft oder eine vom Anbieter
    bereitgestellte Prüfung der **effektiven** Rechte bestätigen lassen. Die Bestätigung muss die

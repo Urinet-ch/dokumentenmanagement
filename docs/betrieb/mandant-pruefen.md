@@ -22,17 +22,23 @@ die Anzahl nicht prüfbarer Punkte; die JSON-Ausgabe enthält dieselbe Anzahl im
 verwendet weder den Eigentümerzugang noch die Auftragsverarbeitung.
 
 Das Kommando ist eine einmalige Go-Prüfung vor der Produktivnutzung, keine laufende
-Produktionsüberwachung. Nach dem Go sind Dokumente und Bucket-Inhalt erwartungsgemäss nicht
-mehr leer; die Prüfpunkte `Dokumente` und `Bucket-Inhalt` melden dann weiterhin `FEHLT` und
-bewirken Exit 1. Diese beiden Ergebnisse sind nach dem Go kein Hinweis auf einen Betriebsfehler
-und dürfen nicht als laufendes Go-Kriterium gelesen werden.
+Produktionsüberwachung. Der Worker kann Tagesmanifeste auch ohne Beleg-Upload beim Start und
+täglich erzeugen. Der Prüfpunkt `Bucket-Inhalt` zählt alle Objektversionen und Löschmarker
+unabhängig vom Präfix; ein Manifest unter `manifest/` lässt ihn daher ebenfalls `FEHLT` melden.
+Das Kommando unterscheidet Manifestobjekte nicht von Belegdateien unter `eingang/` oder `archiv/`.
+Auf der laufenden Stufe B kann `Bucket-Inhalt` somit schon vor dem ersten Beleg `FEHLT` melden;
+dies ist kein Beleg dafür, dass ein Dokument hochgeladen wurde. `Dokumente` und `Bucket-Inhalt`
+bleiben einmalige Prüfungen und dürfen nicht als laufendes Go-Kriterium gelesen werden.
 
 ## Erwartung direkt nach der Anlage
 
 Nach einer erfolgreichen Anlage müssen `Mandant`, `Registerzuordnung`, `Schema`, `Dokumente`,
 `Bucket`, `Bucket-Inhalt`, `Bucket-Versionierung`, `Bucket-Object-Lock`, `Bucket-Policy`,
 `Konfiguration`, `Seed`, `Dokumentarten`, `Klassifikationen`, `Regeln` und `KI-Freigabe` `OK`
-sein. `Dokumente` und `Bucket-Inhalt` bestätigen dabei den leeren Startbestand.
+sein. `Dokumente` und `Bucket-Inhalt` bestätigen dabei den leeren Startbestand; diese Aussage
+gilt nur vor dem Start des Workers beziehungsweise bevor dieser Tagesmanifeste abgelegt hat.
+Nach Manifest-Erzeugung kann `Bucket-Inhalt` wegen der Manifestobjekte `FEHLT` melden, obwohl
+keine Belegdatei vorhanden ist.
 
 `Seed` vergleicht die Felder `arten`, `klassifikationen`, `regeln`, `kiTexte` (ohne
 `kiFreigegeben`), `dateinamenRegeln` und `steuer` der ersten Konfigurationsversion mit Quelle
@@ -71,7 +77,7 @@ konkreten Betrieb vorgesehenen Konfigurations- und Nachweiseinstellungen zu verw
 | Voraussetzung | Ergebnis des Kommandos |
 |---|---|
 | Aktiver Registereintrag, Schema-/Bucket-Zuordnung und vorhandenes Schema | `Mandant`, `Registerzuordnung`, `Schema` |
-| Leerer Startbestand (nur vor Go) | `Dokumente` muss null Dokumente und `Bucket-Inhalt` null aktuelle/frühere Versionen und Löschmarker melden; andernfalls `FEHLT` |
+| Leerer Startbestand (nur vor Start der Manifest-Erzeugung) | `Dokumente` muss null Dokumente und `Bucket-Inhalt` null aktuelle/frühere Versionen und Löschmarker melden; andernfalls `FEHLT`. Der Bucket-Prüfpunkt unterscheidet Manifestobjekte unter `manifest/` nicht von Belegdateien und ist nach deren Erzeugung kein Inhaltsnachweis. |
 | Bucket-Grundschutz | `Bucket-Versionierung`, `Bucket-Object-Lock` (aktiv, ohne Standard-Aufbewahrung) und `Bucket-Policy` (Deny für `s3:BypassGovernanceRetention`) |
 | Seed und Konfiguration | `Seed` vergleicht die gespeicherten Seed-Bestandteile mit dem im Kommando-Image enthaltenen Seed. Fehlt eine Konfigurationsversion, heisst der Fehlerpunkt `Konfiguration` (nicht `Seed`). Dokumentarten, Klassifikationen, Regeln, private Steuervorlage und deren Schutzsperren sowie die übrigen ausgewiesenen Konfigurationspunkte werden zusätzlich geprüft. |
 | Geschäftsjahr nach Belegdatum | `Belegdatum` prüft die Konfiguration des Kommando-Prozesses; für einen privaten Mandanten muss die Regel aktiv sein. |
