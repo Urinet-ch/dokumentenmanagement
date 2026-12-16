@@ -158,7 +158,7 @@ with patch.object(p, "pruefe_voraussetzungen"), patch.object(p, "bereite_secrets
 
     def test_weiteres_sigterm_unterbricht_aufraeumen_nicht(self):
         code = """
-import subprocess, time
+import subprocess, sys, time
 from unittest.mock import patch
 from tools import deploy_compose_probe as p
 def start(*args):
@@ -166,11 +166,11 @@ def start(*args):
     time.sleep(120)
 def docker(command, **kwargs):
     print("BEREINIGUNG " + " ".join(command), flush=True)
-    time.sleep(1)
+    sys.stdin.readline()
     return subprocess.CompletedProcess(command, 0, stdout="")
 def images(tags):
     print("IMAGES", flush=True)
-    time.sleep(1)
+    sys.stdin.readline()
 with patch.object(p, "pruefe_voraussetzungen"), patch.object(p, "bereite_secrets"), \\
      patch.object(p, "ausfuehren", return_value="commit"), \\
      patch.object(p, "image_bauen", return_value=("base", "head", "db", "tenant", "tools")), \\
@@ -181,15 +181,21 @@ with patch.object(p, "pruefe_voraussetzungen"), patch.object(p, "bereite_secrets
     p.main()
 """
         process = subprocess.Popen([sys.executable, "-u", "-c", code], cwd=ROOT, text=True,
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             self.assertEqual("BEREIT", process.stdout.readline().strip())
             process.send_signal(signal.SIGTERM)
             self.assertIn(" rm --force --stop migration", process.stdout.readline())
             process.send_signal(signal.SIGTERM)
+            process.stdin.write("weiter\n")
+            process.stdin.flush()
             self.assertIn(" down --volumes --timeout 20", process.stdout.readline())
+            process.stdin.write("weiter\n")
+            process.stdin.flush()
             self.assertEqual("IMAGES", process.stdout.readline().strip())
             process.send_signal(signal.SIGTERM)
+            process.stdin.write("weiter\n")
+            process.stdin.flush()
             _, stderr = process.communicate(timeout=10)
             self.assertEqual(143, process.returncode, stderr)
         finally:
