@@ -4,6 +4,13 @@ Arbeitsfolge für Fabian; Detailanleitungen, Betriebsnachweise und Entscheide bl
 Nachweise gehören ins geschützte Wechselprotokoll. Das Go am 18.12. gilt ausschliesslich für
 Stufe B ohne echte Belege; echte Eingänge bleiben bis zur gesonderten Freigabe geschlossen.
 
+**Ist-Stand 16.12.2026:** Stufe A ist seit 13:22 Uhr gestoppt; ihre Buckets und Volumes bestehen
+noch. Stufe B wurde um 14:07 Uhr mit Deploy-Lauf `49801679314` und Commit `387024b87` ausgerollt,
+abweichend von der geplanten Reihenfolge vor der Bereinigung. Beide Mandanten sind angelegt und
+in der Sicherungsliste enthalten. Dies belegt weder eine erfolgreiche Sicherung noch die übrigen
+Betriebsnachweise. Bereinigung frühestens am 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-,
+Inventar- und Freigabeprüfung; die tatsächliche letzte Schreibaktivität bleibt zu prüfen.
+
 ## Entscheide Fabian vom 16.12.2026
 
 - **Kein letzter Stufe-A-Deploy.** Auf die laufende Stufe A folgt direkt der Stufe-B-Deploy.
@@ -21,21 +28,21 @@ Stufe B ohne echte Belege; echte Eingänge bleiben bis zur gesonderten Freigabe 
 Diese Entscheide gehen älteren Angaben in den Detailquellen vor. Echte Belege bleiben gesperrt, bis alle
 verschobenen Nachweise vorliegen.
 
-## Vorbedingungen: Wechselblocker
+## Voraussetzungen für die ausstehende Bereinigung
 
-Vor dem Wechsel müssen Schreibstopp, abgelaufene Sperren, vollständiges Inventar, grüne CI von #757 und die
+Vor der Bereinigung müssen Schreibstopp, abgelaufene Sperren, vollständiges Inventar und die
 dokumentierte Freigabe vorliegen. Ein grüner Test ersetzt keinen Betriebsnachweis. Details:
 [Wechsel-Drehbuch](./wechsel-stufe-b.md), [Go/No-go](./go-no-go-18-12.md).
 
 ## 16.12. – Schreibstopp und Vorbereitung
 
-1. **`api` und `sftp` stoppen, unbedingt vor 03:30 Uhr der kommenden Nacht.** Was/Wo: auf der Konsole des
-   Servers nach [Wechsel-Drehbuch, Schritt 3](./wechsel-stufe-b.md#vorprüfung--vor-dem-wartungsfenster),
-   zuerst Trockenlauf, dann `--ausfuehren`, danach `pruefen-gestoppt`. Vorher alle automatischen Sender
-   pausieren. **Gelingt:** beide Dienste gestoppt, Zeitpunkt des letzten Uploads notiert. **Danach nicht
-   mehr starten.** Warum: Das Archiv schreibt täglich um 03:30 Uhr und, falls fällig, auch bei jedem Start
-   ein Manifest mit einer Sperre von einem Tag, auch ohne neue Uploads. Läuft es nachts weiter, verschiebt
-   sich die Bereinigung um einen Tag.
+Schritt 1 ist am 16.12. um 13:22 Uhr für Stufe A erfolgt; weitere Einzelheiten und die Schritte 2–4
+sind, soweit nicht separat belegt, offen.
+
+1. **Stufe-A-Schreibstopp – erledigt.** Stufe A wurde am 16.12. um 13:22 Uhr gestoppt. Den Zeitpunkt und
+   den letzten Upload auf Stufe A im geschützten Wechselprotokoll nachweisen; vor der Bereinigung zusätzlich
+   bestätigen, dass kein Container mehr an den Stufe-A-Volumes hängt. Keine Stopp-, Start- oder
+   Statusprüfung auf die laufende Stufe B anwenden. Externe Sender bleiben pausiert.
 
 2. **SFTP-Secrets umziehen und privaten Scan ergänzen.** Was/Wo: GitHub, Settings → Environments →
    `produktion`. `ARCHIV_SFTP_HOSTKEY` und `ARCHIV_SFTP_SCHLUESSEL` dort anlegen; in
@@ -52,12 +59,14 @@ dokumentierte Freigabe vorliegen. Ein grüner Test ersetzt keinen Betriebsnachwe
 4. **Inventar vorbereiten.** Was/Wo: [Wechsel-Drehbuch, Schritte 4–5](./wechsel-stufe-b.md). **Gelingt:**
    Bucket-Liste und Schutzdatei liegen ausserhalb des Repos bereit. **Abbruch:** Herkunft einer Ressource unklar.
 
-## 17.12. – Bereinigung, Deploy und beide Mandanten
+## 17.12. – Bereinigung und Einrichtung
 
-1. **Schreibstopp bestätigen.** Was/Wo: `pruefen-gestoppt` nach
-   [Wechsel-Drehbuch, Schritt 3](./wechsel-stufe-b.md#vorprüfung--vor-dem-wartungsfenster). **Gelingt:**
-   `api` und `sftp` sind seit dem 16.12. durchgehend gestoppt. **Abbruch:** ein Start oder Upload
-   dazwischen; Frist neu berechnen. Ein letzter Stufe-A-Deploy entfällt.
+1. **Stufe-A-Schreibstopp nachweisen.** Was/Wo: im geschützten Wechselprotokoll den Stopp vom 16.12.,
+   13:22 Uhr, und den letzten Upload auf Stufe A belegen; vor der Bereinigung bestätigen, dass kein Container
+   mehr an den Stufe-A-Volumes hängt. `pruefen-gestoppt` nicht auf die laufende Stufe B anwenden.
+   **Gelingt:** Stoppzeit und letzter Upload sind belegt, kein Container hängt an A-Volumes.
+   **Abbruch:** Nachweis oder Containerprüfung fehlt oder eine spätere Schreibaktivität ist nicht geklärt;
+   Frist neu berechnen.
 
 2. **Bereinigungszeitpunkt berechnen und freigeben.** Frühestens bereinigen, wenn beides gilt:
    mindestens 24 Stunden seit dem letzten tatsächlichen Upload **und** sämtliche betroffenen
@@ -73,48 +82,26 @@ dokumentierte Freigabe vorliegen. Ein grüner Test ersetzt keinen Betriebsnachwe
    Testidentitäten und Testschlüssel getrennt abgleichen. Zugangsdaten sowie Daten- und
    Manifest-Schlüssel bleiben bestehen. **Gelingt:** Inventar und Bereinigungsnachweis stimmen;
    keine Testressource bleibt unbeurteilt. **Abbruch:** nicht eindeutig zuordenbare Ressource,
-   aktive Sperre, Teilfehler oder nichtsynthetische Datei; keine weiteren Löschungen und kein
-   B-Deploy. Die Bereinigung ist nicht durch Image-Rollback rückgängig zu machen. Details:
+   aktive Sperre, Teilfehler oder nichtsynthetische Datei; keine weiteren Löschungen.
+   Die Bereinigung ist nicht durch Image-Rollback rückgängig zu machen. Details:
    [Wechsel-Drehbuch](./wechsel-stufe-b.md#wechsel-im-wartungsfenster),
    [Rückweg](./rueckweg-wechsel.md).
 
-4. **Stufe B und produktive Ablage bereitstellen.** Was/Wo: nach vollständiger Bereinigung zuerst
-   die [Vorflug-Prüfung](./vorflug.md) im Repository ausführen; danach den freigegebenen
-   produktiven Bucket prüfen und den freigegebenen B-Stand ausschliesslich über den
-   GitHub-Actions-Deploy ausrollen. Schreibschutz muss auch während Start und Health-Prüfung
-   wirksam bleiben. **Gelingt:** Vorflug bestanden, Deploy und Health erfolgreich; Ziel, Schutz,
-   Netze, Secrets und Zeitstempeldienste sind separat nachgewiesen; Eingänge bleiben geschlossen.
-   **Abbruch:** Vorflug meldet `FEHLT`, weitere Abweichung, fehlender Nachweis oder fehlgeschlagener
-   Deploy; keinen automatischen Rückbau auf A annehmen. Details: [Vorflug-Prüfung](./vorflug.md),
-   [Wechsel-Drehbuch](./wechsel-stufe-b.md#wechsel-im-wartungsfenster), [Rückweg](./rueckweg-wechsel.md).
+4. **Stufe B und Mandanten – erledigt am 16.12.** Deploy und Anlage beider Mandanten sowie
+   Aufnahme in die Sicherungsliste sind erfolgt. Schutz, Netz, Konfiguration, erster Sicherungslauf
+   und Zeitstempel bleiben separat nachzuweisen. Keine erneute Anlage ausführen.
 
-5. **`urinet` frisch anlegen und prüfen.** Was/Wo: Realm und Mandant im freigegebenen
-   Wartungs-/Migrationsweg nach den Seeds einrichten; mit dem lesenden Bestandsabgleich prüfen.
-   **Gelingt:** frischer Sollbestand, korrekte Anmeldung und Konfiguration sind belegt; erster
-   B-Sicherungslauf samt Zweitkopie ist erfolgreich. Sicherungsüberwachung erst bei laufendem
-   täglichen Sicherungsweg aktivieren. **Abbruch:** Migration, Readiness, Inventar oder Sicherung
-   weicht ab; keine Testidentitäten übernehmen. Details: [Wechsel-Drehbuch](./wechsel-stufe-b.md),
-   [Produktivgang-Matrix](./produktivgang-beide-mandanten.md#frische-anlage-auf-stufe-b).
+5. **Verwaltungsclient und Mailversand einrichten – offen.** Vor den Einladungen die
+   [Vorlage für Verwaltungsclient und SMTP](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193)
+   im freigegebenen Verfahren ausführen und prüfen; Secret-Dateien allein konfigurieren den Realm nicht.
 
-6. **Privaten Mandanten ergänzen und frisch anlegen.** Was/Wo: freigegebenen Seed bereitstellen;
-   die Sicherungsliste im Wartungsfenster um den Mandanten ergänzen und Anlage über den vorgesehenen
-   Migrationsweg abschliessen. Zwischen Listenänderung und vollständiger Anlage keinen
-   Sicherungslauf starten; danach Sicherungsläufe wieder zulassen. **Gelingt:** Schema, Bucket,
-   Konfiguration und Readiness vollständig; privater Start ohne KI-Freigabe. **Abbruch:**
-   Teilanlage oder unvollständiger Sicherungsschutz; Sicherung nicht starten und Anlage nicht
-   eigenmächtig abbauen. Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
-   [Mandantenprüfung](./mandant-pruefen.md).
-
-7. **Private Laufzeitregel und Anmeldung prüfen.** Was/Wo: die Geschäftsjahr-Regel im freigegebenen
-   Deploy aktivieren und ihre Wirksamkeit in API- und Bereitschaftsprüfung bestätigen; private
-   Identität getrennt einrichten und Realm-Abgleich durchführen. **Gelingt:** Regel ist wirksam und
-   Anmeldung/Zuordnung sind geprüft. **Abbruch:** Regel fehlt oder ist nicht wirksam; privates
-   Konto und privater Go bleiben aus. Fabian richtet das Konto ein: `archiv mandant inhaber-einladen
-   fabian-aschwanden …` nach der [Anleitung Verwaltung](../anleitung-verwaltung.md), mit einem eigenen
-   Benutzernamen; Keycloak schickt den Einmal-Link, danach den Passkey registrieren. Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
+6. **Laufzeitregel und Inhaber-Konten – offen.** Die private Geschäftsjahr-Regel wirksam prüfen;
+   danach beide Inhaber mit `mandant inhaber-einladen` einladen und getrennte Anmeldung, Zuordnung
+   und Passkeys prüfen. Die Konten benötigen zwei unterschiedliche E-Mail-Adressen. Erst danach
+   folgt `mandant pruefen` für beide. Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
    [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 
-8. **Beide Mandanten und Betriebsnachweise vervollständigen.** Was/Wo: tatsächliche Sicherungsliste,
+7. **Beide Mandanten und Betriebsnachweise vervollständigen.** Was/Wo: tatsächliche Sicherungsliste,
    erste vollständige Sicherung samt Zweitkopie, Alarmzustellung, Monitoring, interne Readiness,
    Netz-/Secret-Prüfung und beide Zeitstempeldienste im geschützten Protokoll belegen. **Gelingt:**
    alle geforderten Betriebsnachweise liegen vor; kein prüfbarer Punkt bleibt offen. **Abbruch:**

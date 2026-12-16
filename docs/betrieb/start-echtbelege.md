@@ -101,10 +101,12 @@ nicht vorab abgehakt.
 protokollieren. Kein letzter Stufe-A-Deploy. Der Stufe-A-Lauf für `urinet` genügt für den Wechsel;
 seine offenen Ergänzungen folgen auf B vor echten Belegen.
 
-**17.12., Fabian / Infra:** Nach bestätigt durchgehendem Stopp, Ablauf aller Sperren und mindestens
-24 Stunden seit dem letzten tatsächlichen Upload Inventar freigeben, Testdaten bereinigen und B deployen.
-Bei unklarem Schreibschutz oder Zeitablauf verschieben. Bei fehlgeschlagenem B-Deploy Eingänge schliessen,
-Korrektur per PR und neuen Deploy durchführen, kein Rückbau auf A. Siehe
+**17.12., Fabian / Infra:** Den am 16.12. um 13:22 Uhr protokollierten Stufe-A-Stopp, den letzten A-Upload
+und die fehlende Containerbindung an A-Volumes nachweisen. Danach erst nach Ablauf aller Sperren und
+mindestens 24 Stunden seit dem letzten tatsächlichen Upload Inventar freigeben und Testdaten bereinigen.
+Keine Stopp-, Start- oder Statusprüfung auf die laufende Stufe B anwenden. Bei fehlendem Nachweis oder
+unklarem Zeitablauf verschieben. Bei einer Abweichung Eingänge geschlossen halten, Korrektur per PR und
+freigegebenem Deploy-Weg; kein Rückbau auf A. Siehe
 [Wechseldrehbuch](./wechsel-stufe-b.md#reihenfolge-nach-tagen).
 
 ### Verschobene Nachweise vor 31.8
