@@ -6,7 +6,8 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 
 **Stand 16.12.2026:** Beide Mandanten sind angelegt und stehen in der Sicherungsliste.
 Verwaltungsclient und Mailversand sind eingerichtet; beide Inhaber sind eingeladen und angemeldet.
-`mandant pruefen` endete für beide mit Exit 0 bei leerem Startbestand vor dem ersten Manifest.
+`mandant pruefen` endete für beide mit Exit 0 bei leerem Startbestand vor dem ersten Manifest;
+für den privaten Mandanten meldete es `Belegdatum` `OK`, die Regel ist wirksam.
 Passkeys, der erste B-Sicherungslauf, Manifeste, Zeitstempel und Alarmzustellung bleiben offen;
 ebenso die Bedingungen von 44.7. Der Auftragsalarm #1449 ist auf `main`, aber nicht deployt.
 Stufe A ist frühestens am 17.12. ab 13:22 Uhr nach Frist-, Sperr-, Inventar- und Freigabeprüfung
@@ -37,16 +38,11 @@ Die Anlage nicht wiederholen.
    -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro"
    -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro"
    ```
-3. **Geschäftsjahr nach Belegdatum:** Die Anwendungskonfiguration
-   `archiv.mandant.geschaeftsjahr-folgt-belegdatum` über die GitHub-Variable
-   `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` um `fabian-aschwanden` ergänzen:
-   kommagetrennte Liste **ohne Leerzeichen**, zum Beispiel `urinet,fabian-aschwanden`;
-   bestehende Einträge erhalten. Die Workflow-Ergänzung ist im Repository übernommen
-   ([Patchübersicht](./workflow-patches-stand.md)); den freigegebenen Deploy-Stand prüfen,
-   die Variable setzen und anschliessend unter durchgehendem Schreibschutz deployen. Danach prüfen, dass der Wert
-   in der Umgebung des API-Dienstes angekommen ist (siehe
-   [Start Echtbelege](./start-echtbelege.md#geschäftsjahr-nach-belegdatum)).
-   Ohne diese Ergänzung ist der Jahreswechsel-Prüfpunkt unten nicht erfüllt.
+3. **Geschäftsjahr nach Belegdatum – geprüft:** Die Regel ist für den privaten Mandanten
+   wirksam; `mandant pruefen` meldete am 16.12. `Belegdatum` `OK`. Bei späteren
+   Konfigurationsänderungen den freigegebenen Deploy-Stand und die Wirksamkeit erneut prüfen:
+   [Start Echtbelege](./start-echtbelege.md#geschäftsjahr-nach-belegdatum).
+   Der tatsächliche Jahreswechseltest unten bleibt offen.
 4. **Keycloak und Mandantenprüfung – teilweise erfolgt:** Verwaltungsclient, Mailversand,
    Einladungen und Anmeldungen sind eingerichtet beziehungsweise erfolgt; die Mandantenprüfung
    lieferte für beide Exit 0 vor dem ersten Manifest. Passkeys, Realm-Abgleich,
@@ -161,8 +157,6 @@ sind trotzdem gesondert nachzuweisen.
 
 ## Offen für Fabian
 
-- Geschäftsjahr-Variable im freigegebenen Betrieb prüfen und ihre Wirksamkeit nachweisen;
-  die Sicherungsliste enthält seit 16.12. beide Mandanten.
 - Der Workflow-Patch `privater-mandant-workflow.diff` ist laut Patchübersicht übernommen;
   die Repo-Variablen vor dem Deploy setzen. Anschliessend private Alarmzustellung und die vorbereitete private Scan-
   Zuordnung samt Schlüsselliste im Betrieb prüfen.
