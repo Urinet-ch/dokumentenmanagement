@@ -7,6 +7,7 @@ import ch.urinet.archiv.mandant.application.MandantFehler;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.agroal.api.AgroalDataSource;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -42,6 +43,7 @@ import java.util.stream.StreamSupport;
 public class MandantPruefenKommando {
     public static final String AUFRUF = "Aufruf: archiv mandant pruefen <code> [--json]";
     private static final Logger LOG = Logger.getLogger(MandantPruefenKommando.class);
+    private static final String URINET = "urinet";
     private final Supplier<AgroalDataSource> datenquelle;
     private final S3Client s3;
     private final String praefix;
@@ -246,7 +248,8 @@ public class MandantPruefenKommando {
             JsonNode seedImRegister = gespeicherterSeed;
             boolean seedGeladen = seedImRegister != null
                     && List.of("arten", "klassifikationen", "regeln", "kiTexte", "dateinamenRegeln", "steuer")
-                            .stream().allMatch(feld -> seedErwartet.path(feld).equals(seedImRegister.path(feld)));
+                            .stream().allMatch(feld -> ohneKiFreigabe(feld, seedErwartet.path(feld))
+                                    .equals(ohneKiFreigabe(feld, seedImRegister.path(feld))));
             punkt(punkte, "Seed", seedGeladen, "Eingespielte Seed-Konfiguration prüfen.");
             for (String feld : List.of("arten", "klassifikationen", "regeln")) {
                 JsonNode erwartet = erwarteterSeed.path(feld);
@@ -284,12 +287,14 @@ public class MandantPruefenKommando {
                     punkt(punkte, "Schutzkategorien", schutz, "Sperren der privaten Vorlage prüfen.");
                 }
             }
+            // Die Freigabe stammt aus ki_texte, nie aus dem Seed (Spec 05, Req 6.6, 8.4); nach der Anlage ist nur
+            // `urinet` freigegeben (Gate 0, Changeset 048).
             if (erwarteterSeed.path("kiTexte").path("kiFreigegeben").isBoolean()
                     && !erwarteterSeed.path("kiTexte").path("kiFreigegeben").asBoolean()) {
+                JsonNode freigabe = aktuelleKonfiguration.path("kiTexte").path("kiFreigegeben");
                 punkt(punkte, "KI-Freigabe",
-                        aktuelleKonfiguration.path("kiTexte").path("kiFreigegeben").isBoolean()
-                        && !aktuelleKonfiguration.path("kiTexte").path("kiFreigegeben").asBoolean(),
-                        "Freigabe gemäss Seed prüfen.");
+                        freigabe.isBoolean() && freigabe.asBoolean() == URINET.equals(code.wert()),
+                        "Freigabe gemäss Gate 0 prüfen.");
             }
             boolean folgt = geschaeftsjahr.folgtBelegdatum(code);
             punkt(punkte, "Belegdatum", !(privat || erwartetPrivat) || folgt, folgt ? "Aktiv." : "Nicht aktiv.");
@@ -477,6 +482,13 @@ public class MandantPruefenKommando {
         } else {
             punkt(punkte, name, gauge.value() == 1, "Kennzahl des laufenden Dienstes prüfen.");
         }
+    }
+
+    private static JsonNode ohneKiFreigabe(String feld, JsonNode knoten) {
+        if (!"kiTexte".equals(feld) || !knoten.isObject()) {
+            return knoten;
+        }
+        return ((ObjectNode) knoten.deepCopy()).without("kiFreigegeben");
     }
 
     private static Set<String> codes(JsonNode knoten) {

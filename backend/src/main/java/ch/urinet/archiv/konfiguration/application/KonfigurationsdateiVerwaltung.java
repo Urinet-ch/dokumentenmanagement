@@ -186,7 +186,7 @@ public class KonfigurationsdateiVerwaltung {
             return konfiguration.aktuelleVersion();
         }
         Konfiguration vorher = konfiguration.aktuell();
-        speichern(seed, seed.kiTexte().kiFreigegeben());
+        speichern(seed);
         return konfiguration.aenderungSpeichern("system:seed", null, KonfigurationQuelle.SEED, vorher,
                 seed.einstellungen(), seed.steuer());
     }
@@ -369,10 +369,6 @@ public class KonfigurationsdateiVerwaltung {
     }
 
     private void speichern(Konfiguration ziel) {
-        speichern(ziel, kiTexte.lesen().kiFreigegeben());
-    }
-
-    private void speichern(Konfiguration ziel, boolean kiFreigegeben) {
         Map<String, Klassifikation> zielKlassen = nachCodeKlasse(ziel.klassifikationen());
         standardwerteOhneZielLoesen(zielKlassen);
         for (Klassifikation klasse : ziel.klassifikationen()) {
@@ -416,7 +412,7 @@ public class KonfigurationsdateiVerwaltung {
         }
         einstellungenSpeichern.speichern(ziel.einstellungen());
         KiTexte texte = ziel.kiTexte();
-        kiTexte.speichern(new KiTexte(texte.rolle(), texte.feldregeln(), kiFreigegeben));
+        kiTexte.speichern(new KiTexte(texte.rolle(), texte.feldregeln(), kiTexte.lesen().kiFreigegeben()));
     }
 
     /**

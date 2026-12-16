@@ -6,6 +6,7 @@ import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.agroal.api.AgroalDataSource;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.test.junit.QuarkusTest;
@@ -84,9 +85,12 @@ class UrinetSeedBereitschaftTest {
                 List<String> abweichendeFelder = List.of(
                                 "arten", "klassifikationen", "regeln", "kiTexte", "dateinamenRegeln", "steuer")
                         .stream()
-                        .filter(feld -> !erwarteterSeed.path(feld).equals(gespeicherterSeed.path(feld)))
+                        .filter(feld -> !ohneKiFreigabe(erwarteterSeed.path(feld))
+                                .equals(ohneKiFreigabe(gespeicherterSeed.path(feld))))
                         .toList();
                 assertThat(abweichendeFelder).as("Abweichende Seed-Felder").isEmpty();
+                // Gate 0: die Freigabe kommt aus ki_texte, nicht aus dem Seed.
+                assertThat(gespeicherterSeed.path("kiTexte").path("kiFreigegeben").asBoolean()).isTrue();
             }
         } finally {
             try (Connection verbindung = db.getConnection();
@@ -101,6 +105,10 @@ class UrinetSeedBereitschaftTest {
                 s3.deleteBucket(b -> b.bucket(bucket));
             }
         }
+    }
+
+    private static JsonNode ohneKiFreigabe(JsonNode knoten) {
+        return knoten.isObject() ? ((ObjectNode) knoten.deepCopy()).without("kiFreigegeben") : knoten;
     }
 
     private static String status(JsonNode bericht, String name) {

@@ -34,12 +34,13 @@ Nach einer erfolgreichen Anlage müssen `Mandant`, `Registerzuordnung`, `Schema`
 `Konfiguration`, `Seed`, `Dokumentarten`, `Klassifikationen`, `Regeln` und `KI-Freigabe` `OK`
 sein. `Dokumente` und `Bucket-Inhalt` bestätigen dabei den leeren Startbestand.
 
-`Seed` vergleicht die Felder `arten`, `klassifikationen`, `regeln`, `kiTexte`,
-`dateinamenRegeln` und `steuer` der ersten Konfigurationsversion mit Quelle `SEED` mit dem
-Seed im Kommando-Image. Entwicklungs- und Produktionslauf verwenden dafür denselben
-Klassenpfad-Seed. Bei der Anlage wird auch der KI-Freigabewert aus dem validierten Seed
-übernommen; ein vorheriger Datenbankwert ersetzt ihn nicht. Daher müssen `Seed` und
-`KI-Freigabe` unmittelbar nach der Anlage `OK` sein.
+`Seed` vergleicht die Felder `arten`, `klassifikationen`, `regeln`, `kiTexte` (ohne
+`kiFreigegeben`), `dateinamenRegeln` und `steuer` der ersten Konfigurationsversion mit Quelle
+`SEED` mit dem Seed im Kommando-Image. Entwicklungs- und Produktionslauf verwenden dafür denselben
+Klassenpfad-Seed. Die KI-Freigabe stammt nie aus dem Seed, sondern aus `ki_texte` (Spec 05,
+Req 6.6 und 8.4): Nach der Anlage ist nur `urinet` freigegeben (Gate 0), alle anderen Mandanten
+nicht. `KI-Freigabe` prüft genau diesen Stand. Daher müssen `Seed` und `KI-Freigabe` unmittelbar
+nach der Anlage `OK` sein.
 
 Beim privaten Mandanten müssen zusätzlich `Mandantenart`, `Steuerkategorien`,
 `Schutzkategorien` und `Belegdatum` `OK` sein. `Belegdatum` setzt voraus, dass die Liste
