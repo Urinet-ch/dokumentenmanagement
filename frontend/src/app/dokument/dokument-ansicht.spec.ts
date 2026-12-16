@@ -763,6 +763,22 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     expect(port.aufrufe).toEqual(['pdfa', 'original']);
   });
 
+  it('übernimmt beim Ersatz-Link für eine geschützte Datei den Dateinamen aus der Antwort', async () => {
+    port.pdfa = throwError(() => new HttpErrorResponse({ status: 404 }));
+    port.original = () => ({
+      url: `blob:${location.origin}/datei`,
+      gueltigBis: zukunft(),
+      dateiname: 'rechnung-ä.pdf',
+    });
+    await oeffnen();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    knopf(TEXTE.dokument.originalHerunterladen).click();
+    await fixture.whenStable();
+    const link = element.querySelector<HTMLAnchorElement>('[data-test=datei-bereit] a')!;
+    expect(link.download).toBe('rechnung-ä.pdf');
+    expect(link.href).toBe(`blob:${location.origin}/datei`);
+  });
+
   it('holt beim Klick auf den Ersatz-Link eine abgelaufene Adresse neu', async () => {
     port.pdfa = throwError(() => new HttpErrorResponse({ status: 404 }));
     port.original = () => ({
