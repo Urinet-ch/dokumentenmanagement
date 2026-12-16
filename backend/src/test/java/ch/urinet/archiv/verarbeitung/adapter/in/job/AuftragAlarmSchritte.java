@@ -46,6 +46,7 @@ public class AuftragAlarmSchritte {
     private final List<Long> alteIds = new ArrayList<>();
     private final Map<String, List<Mail>> mails = new LinkedHashMap<>();
     private final Map<String, Optional<OffsetDateTime>> alteTakte = new HashMap<>();
+    private final List<Long> vorherOffen = new ArrayList<>();
     private String fehlerBei;
     private AuftragAlarmUeberwachung ueberwachung;
 
@@ -68,6 +69,16 @@ public class AuftragAlarmSchritte {
                 }
             }
             ausfuehren("delete from public.auftrag_alarm_takt where mandant = ?", code);
+            try (Connection c = datenbank.get().getConnection();
+                 PreparedStatement q = c.prepareStatement("update public.auftrag_alarm set gemeldet = clock_timestamp() "
+                         + "where mandant = ? and gemeldet is null returning id")) {
+                q.setString(1, code);
+                try (ResultSet rs = q.executeQuery()) {
+                    while (rs.next()) {
+                        vorherOffen.add(rs.getLong(1));
+                    }
+                }
+            }
         }
         MailAuftragAlarm versand = new MailAuftragAlarm(nachrichten -> {
             for (Mail mail : nachrichten) {
@@ -108,13 +119,22 @@ public class AuftragAlarmSchritte {
         }
     }
 
-    @Angenommen("in jedem Mandanten ist ein alter bereits markierter Fehlerauftrag")
+    @Angenommen("in jedem Mandanten ist ein alter Fehlerauftrag ohne Alarmereignis")
     public void alteFehler() throws Exception {
         fehlerauftraege(1);
         for (String code : MANDANTEN) {
             long id = ids.get(code).removeLast();
             alteIds.add(id);
-            hilfe.aendern(id, "alarm_gemeldet = '1970-01-01 00:00:00+00'");
+            loescheAlarm(id);
+        }
+    }
+
+    @Angenommen("die Fehleraufträge werden erneut gestartet")
+    public void erneutStarten() throws SQLException {
+        for (List<Long> auftraege : ids.values()) {
+            for (long id : auftraege) {
+                hilfe.aendern(id, "status = 'OFFEN', fehler = null");
+            }
         }
     }
 
@@ -148,7 +168,15 @@ public class AuftragAlarmSchritte {
     @Dann("ist der Fehlerauftrag von «{word}» noch nicht gemeldet")
     public void offen(String code) throws SQLException {
         for (long id : ids.get(code)) {
-            assertThat(hilfe.wert(id, "alarm_gemeldet")).isNull();
+            try (Connection c = datenbank.get().getConnection();
+                 PreparedStatement q = c.prepareStatement(
+                         "select gemeldet from public.auftrag_alarm where auftrag_id = ?")) {
+                q.setLong(1, id);
+                try (ResultSet rs = q.executeQuery()) {
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getObject(1)).isNull();
+                }
+            }
         }
         assertThat(mails.get(code)).isEmpty();
     }
@@ -194,11 +222,27 @@ public class AuftragAlarmSchritte {
                 }
             }
         }
+        for (long id : vorherOffen) {
+            try (Connection c = datenbank.get().getConnection();
+                 PreparedStatement q = c.prepareStatement("update public.auftrag_alarm set gemeldet = null where id = ?")) {
+                q.setLong(1, id);
+                q.executeUpdate();
+            }
+        }
     }
 
     private void loeschen(long id) throws SQLException {
+        loescheAlarm(id);
         try (Connection c = datenbank.get().getConnection();
              PreparedStatement q = c.prepareStatement("delete from public.auftrag where id = ?")) {
+            q.setLong(1, id);
+            q.executeUpdate();
+        }
+    }
+
+    private void loescheAlarm(long id) throws SQLException {
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement q = c.prepareStatement("delete from public.auftrag_alarm where auftrag_id = ?")) {
             q.setLong(1, id);
             q.executeUpdate();
         }

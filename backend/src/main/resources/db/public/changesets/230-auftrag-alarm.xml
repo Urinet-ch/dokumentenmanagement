@@ -4,10 +4,27 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
     <changeSet id="230-auftrag-alarm" author="copilot">
-        <addColumn tableName="auftrag">
-            <column name="alarm_gemeldet" type="timestamptz"/>
-        </addColumn>
-        <sql>update public.auftrag set alarm_gemeldet = '1970-01-01 00:00:00+00' where status = 'FEHLER'</sql>
+        <createTable tableName="auftrag_alarm">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="mandant" type="text">
+                <constraints nullable="false" foreignKeyName="auftrag_alarm_mandant_fk"
+                             references="mandant(code)" deleteCascade="true"/>
+            </column>
+            <column name="auftrag_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="typ" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="zeitpunkt" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="fehler_id" type="uuid"/>
+            <column name="gemeldet" type="timestamptz"/>
+        </createTable>
+        <sql>create index auftrag_alarm_offen_ix on public.auftrag_alarm (mandant, id) where gemeldet is null</sql>
         <createTable tableName="auftrag_alarm_takt">
             <column name="mandant" type="text">
                 <constraints primaryKey="true" nullable="false" foreignKeyName="auftrag_alarm_takt_mandant_fk"
@@ -18,22 +35,24 @@
         <sql splitStatements="false">
             create function public.auftrag_alarm_neuer_fehler() returns trigger language plpgsql as $$
             begin
-                if new.status = 'FEHLER' and old.status != 'FEHLER' then
-                    new.alarm_gemeldet := null;
+                if new.status = 'FEHLER' and (tg_op = 'INSERT' or old.status != 'FEHLER') then
+                    insert into public.auftrag_alarm (mandant, auftrag_id, typ, zeitpunkt, fehler_id)
+                    values (new.mandant, new.id, new.typ, coalesce(new.beendet, clock_timestamp()),
+                            substring(new.fehler from 'fehler-id=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})')::uuid);
                 end if;
                 return new;
             end
             $$;
         </sql>
         <sql>
-            create trigger auftrag_alarm_neuer_fehler before update of status on public.auftrag
+            create trigger auftrag_alarm_neuer_fehler after insert or update of status on public.auftrag
             for each row execute function public.auftrag_alarm_neuer_fehler()
         </sql>
         <rollback>
             <sql>drop trigger auftrag_alarm_neuer_fehler on public.auftrag</sql>
             <sql>drop function public.auftrag_alarm_neuer_fehler()</sql>
             <dropTable tableName="auftrag_alarm_takt"/>
-            <dropColumn tableName="auftrag" columnName="alarm_gemeldet"/>
+            <dropTable tableName="auftrag_alarm"/>
         </rollback>
     </changeSet>
 </databaseChangeLog>

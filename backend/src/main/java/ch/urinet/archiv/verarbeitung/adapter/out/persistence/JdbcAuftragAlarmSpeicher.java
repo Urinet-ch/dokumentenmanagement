@@ -3,7 +3,6 @@ package ch.urinet.archiv.verarbeitung.adapter.out.persistence;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.AuftragAlarm;
 import ch.urinet.archiv.verarbeitung.application.AuftragAlarmSpeicher;
-import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -18,12 +17,15 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 @ApplicationScoped
 public class JdbcAuftragAlarmSpeicher implements AuftragAlarmSpeicher {
     private static final Logger LOG = Logger.getLogger(JdbcAuftragAlarmSpeicher.class);
     private final Instance<AgroalDataSource> datenquelle;
+    private record Eintrag(long id, AuftragAlarm alarm) { }
 
     public JdbcAuftragAlarmSpeicher(Instance<AgroalDataSource> datenquelle) {
         this.datenquelle = datenquelle;
@@ -36,20 +38,20 @@ public class JdbcAuftragAlarmSpeicher implements AuftragAlarmSpeicher {
                 if (!taktSperren(verbindung, mandant)) {
                     return;
                 }
-                List<AuftragAlarm> auftraege = offene(verbindung, mandant);
-                if (auftraege.isEmpty()) {
+                List<Eintrag> eintraege = offene(verbindung, mandant);
+                if (eintraege.isEmpty()) {
                     return;
                 }
-                versenden.accept(List.copyOf(auftraege));
+                versenden.accept(eintraege.stream().map(Eintrag::alarm).toList());
                 try (PreparedStatement markieren = verbindung.prepareStatement(
-                        "update public.auftrag set alarm_gemeldet = clock_timestamp() where mandant = ? "
-                                + "and id = any(?::bigint[]) and status = 'FEHLER' and alarm_gemeldet is null");
+                        "update public.auftrag_alarm set gemeldet = clock_timestamp() where mandant = ? "
+                                + "and id = any(?::bigint[]) and gemeldet is null");
                      PreparedStatement takt = verbindung.prepareStatement(
                              "update public.auftrag_alarm_takt set zuletzt_gemeldet = clock_timestamp() where mandant = ?")) {
                     markieren.setString(1, mandant.wert());
                     markieren.setArray(2, verbindung.createArrayOf("bigint",
-                            auftraege.stream().map(AuftragAlarm::id).toArray()));
-                    if (markieren.executeUpdate() != auftraege.size()) {
+                            eintraege.stream().map(Eintrag::id).toArray()));
+                    if (markieren.executeUpdate() != eintraege.size()) {
                         throw new IllegalStateException("Auftragsalarme nicht vollständig markiert");
                     }
                     takt.setString(1, mandant.wert());
@@ -79,15 +81,15 @@ public class JdbcAuftragAlarmSpeicher implements AuftragAlarmSpeicher {
         }
     }
 
-    private List<AuftragAlarm> offene(Connection verbindung, MandantCode mandant) throws SQLException {
-        List<AuftragAlarm> auftraege = new ArrayList<>();
+    private List<Eintrag> offene(Connection verbindung, MandantCode mandant) throws SQLException {
+        List<Eintrag> auftraege = new ArrayList<>();
         try (PreparedStatement abfrage = verbindung.prepareStatement(
-                "select id, typ, coalesce(beendet, erstellt) as zeitpunkt, fehler from public.auftrag "
-                        + "where mandant = ? and status = 'FEHLER' and alarm_gemeldet is null order by id for update")) {
+                "select id, auftrag_id, typ, zeitpunkt, fehler_id from public.auftrag_alarm "
+                        + "where mandant = ? and gemeldet is null order by id for update")) {
             abfrage.setString(1, mandant.wert());
             try (ResultSet zeile = abfrage.executeQuery()) {
                 while (zeile.next()) {
-                    long id = zeile.getLong("id");
+                    long id = zeile.getLong("auftrag_id");
                     AuftragTyp typ;
                     try {
                         typ = new AuftragTyp(zeile.getString("typ"));
@@ -95,9 +97,9 @@ public class JdbcAuftragAlarmSpeicher implements AuftragAlarmSpeicher {
                         LOG.warnf("Auftrag %d hat einen ungültigen Typ", id);
                         typ = new AuftragTyp("UNBEKANNT");
                     }
-                    auftraege.add(new AuftragAlarm(id, typ,
+                    auftraege.add(new Eintrag(zeile.getLong("id"), new AuftragAlarm(id, typ,
                             zeile.getObject("zeitpunkt", OffsetDateTime.class).toInstant(),
-                            AuftragFehler.lesen(zeile.getString("fehler")).map(AuftragFehler::fehlerId)));
+                            Optional.ofNullable(zeile.getObject("fehler_id", UUID.class)))));
                 }
             }
         }
