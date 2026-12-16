@@ -5,7 +5,7 @@
 
 ## Kurzbefund
 
-Gate 0 belegt für `urinet` Prompt `v6-7a39224f2f5e`, Nachbearbeitung `nb-2026-11-12` und Schwelle `0.8`. Das Backend erzeugt inzwischen `v8-56069190cb30`; ein Golden-Lauf mit v8 ist nicht dokumentiert. Die v8-Kennung allein ist kein Abnahmenachweis.
+Gate 0 belegt für `urinet` Prompt `v6-7a39224f2f5e`, Nachbearbeitung `nb-2026-11-12` und Schwelle `0.8`. Das Backend erzeugt inzwischen `v8-56069190cb30`; der Gate-Lauf mit v8 vom 16.12.2026 erfüllt beide Kriterien (18/20 Belege, 0 falsche Felder ab Schwelle 0.8; `docs/spikes/golden-ergebnis.md`, «Lauf mit Prompt v8»). Die Abnahme durch Fabian steht aus.
 
 Dazwischen liegt ein Gate-Lauf mit v7: Fabian hat am 10.12.2026 Prompt `v7-34d1317f6ec5` laufen lassen (`docs/spikes/golden-ergebnis.md`, «Lauf mit Prompt v7 (10.12.2026)»): 18/20 Belege richtig, 0 falsche Felder ab Schwelle 0.8, zwei Belege ohne Vorschlag. Einschränkung: v7 und v6 liefen auf demselben Prüfteil. Der Lauf zeigt den Stand von v7 und ersetzt keinen v8-Nachweis; `GATE_KENNUNG` im Backend bleibt unverändert.
 
@@ -56,4 +56,4 @@ Das feste Kernantwortschema `MetadatenVorschlag` und die Nachbearbeitungskennung
 
 ## Ausstehend
 
-Vor dem ersten echten Beleg: Golden-Spike auf v8 bringen und den Ablauf offline proben, danach startet Fabian Abstimmungs- und Gate-Lauf. Besteht das Gate nicht, v6 vollständig wiederherstellen oder den Start mit echten Belegen verschieben. Für ein vorübergehendes Ausschalten der KI fehlt weiterhin eine reversible Betreiberfunktion.
+Vor dem ersten echten Beleg: Fabian nimmt v8 auf Grundlage des Gate-Laufs ab oder lehnt ab. Nach der Abnahme `GATE_KENNUNG` im Backend auf `v8-56069190cb30` setzen und deployen. Lehnt er ab, v6 vollständig wiederherstellen oder den Start mit echten Belegen verschieben. Für ein vorübergehendes Ausschalten der KI fehlt weiterhin eine reversible Betreiberfunktion.
