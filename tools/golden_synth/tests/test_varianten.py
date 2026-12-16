@@ -72,9 +72,14 @@ def test_arten_und_randfaelle_wie_standard(eins):
 
 
 def test_tausenderbetraege_bleiben_ueber_1000(eins, zwei):
+    """Wo der Standardbeleg ab 1000 liegt, liegt auch die Variante dort; der Randfall kann sonst andere Beträge meinen."""
+    standard = generator.belege(1)
+    betroffen = [b.nr for b in standard if b.betrag is not None and b.betrag >= 1000
+                 and any(r.startswith("tausender_") for r in b.randfaelle)]
+    assert len(betroffen) >= 10
     for liste in (eins, zwei):
         for b in liste:
-            if any(r.startswith("tausender_") for r in b.randfaelle):
+            if b.nr in betroffen:
                 assert b.betrag >= 1000, b.nr
 
 

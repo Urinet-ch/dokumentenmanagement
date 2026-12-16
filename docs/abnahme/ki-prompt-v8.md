@@ -9,7 +9,7 @@ Gate 0 belegt für `urinet` Prompt `v6-7a39224f2f5e`, Nachbearbeitung `nb-2026-1
 
 Dazwischen liegt ein Gate-Lauf mit v7: Fabian hat am 10.12.2026 Prompt `v7-34d1317f6ec5` laufen lassen (`docs/spikes/golden-ergebnis.md`, «Lauf mit Prompt v7 (10.12.2026)»): 18/20 Belege richtig, 0 falsche Felder ab Schwelle 0.8, zwei Belege ohne Vorschlag. Einschränkung: v7 und v6 liefen auf demselben Prüfteil. Der Lauf zeigt den Stand von v7 und ersetzt keinen v8-Nachweis; `GATE_KENNUNG` im Backend bleibt unverändert.
 
-Der Golden-Spike ist **nicht bereit für einen v8-Lauf**: Seine Promptvorlage und Version stehen noch auf v7. `mvn -f spikes/golden-lauf/pom.xml -Dquarkus.quinoa=false -Dquarkus.http.test-port=18943 verify` kompiliert, aber 1 von 92 Tests schlägt in `PromptParityTest` fehl, weil die Systemprompt-Vorlage des Spikes nicht mehr dem Backend entspricht. Es wurde kein Golden-Datensatz gelesen und kein KI-Aufruf ausgeführt. Vor einem Lauf müssen Spike, Schema und Nachbearbeitung mit dem aktuellen Backend abgeglichen und die Paritätstests grün sein.
+Der Golden-Spike steht seit PR #1453 auf v8; Prompt, QR-Aufbereitung und Nachrichten werden im `PromptParityTest` mit dem Backend verglichen, alle 96 Offline-Tests sind grün. Der Ablauf steht in `spikes/golden-lauf/README.md`, «Lauf mit Prompt v8».
 
 ## Änderungen seit dem Gate v6
 
