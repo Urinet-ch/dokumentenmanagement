@@ -1,6 +1,6 @@
 # Änderungen seit dem Deploy für den Wechsel am 17.12.2026
 
-Vergleich: `85b8364d9` bis `fce75eba` (`origin/main`, Stand 16.12.2026). Der offene
+Vergleich: `85b8364d9` bis `b5c866bb8` (`origin/main`, Stand 16.12.2026). Der offene
 PR #757 ist darin **nicht** enthalten.
 
 ## Betriebswirksame PRs
@@ -23,8 +23,8 @@ PR #757 ist darin **nicht** enthalten.
 | #1400 | MinIO und Mailpit für Entwicklung und lokale Probe aktualisiert; keine Produktions-Images. |
 | #1402 | Im ausgelieferten Frontend Inter 5.3.1 → 5.3.2. |
 
-Die übrigen **19 PRs** betreffen ausschliesslich Tests, Testabhängigkeiten, Specs oder Dokumentation;
-#1431 prüft den privaten Seed, #1433 den Download im Browser-Rauchtest für beide Mandanten.
+Die übrigen **20 PRs** betreffen ausschliesslich Tests, Testabhängigkeiten, Specs oder Dokumentation;
+#1431 prüft den privaten Seed, #1435 den ganzen Ablauf im privaten Mandanten, #1433 den Download im Browser-Rauchtest für beide Mandanten.
 Produktions-Compose und Keycloak-Konfiguration sind auf diesem Vergleichsstand unverändert.
 
 ## Datenbank und Rückweg
@@ -37,16 +37,29 @@ Produktions-Compose und Keycloak-Konfiguration sind auf diesem Vergleichsstand u
   Nach erneuter Migration wurde ein neuer Befund eingefügt; der Rollback wurde wie vorgesehen
   verweigert, alle elf Befunde blieben erhalten. Zeiten sind Einzelmessungen auf kleinem Bestand,
   keine Zusage für den Betrieb.
-- **Vorversions-Image:** Aus `85b8364d9` lokal mit
-  `mvn -f backend/pom.xml package -DskipTests -Dquarkus.quinoa=false` (mit isoliertem
-  HTTP-Testport) und `docker build --target archiv` gebaut; das Frontend ist dabei nicht enthalten. Eine isolierte
-  PostgreSQL-Testdatenbank wurde gestartet. Der Migrations- und Startversuch war durch eine in dieser
-  Sitzung nicht erteilbare Werkzeugfreigabe blockiert. Das Image wurde deshalb weder gegen den aktuellen
-  Datenbankstand gestartet noch mit einem gespeicherten neuen Befund geprüft.
-- **Empfehlung:** Den Rückweg bis zu dieser Prüfung nicht als freigegeben behandeln. Der alte Code
-  prüft vorhandene Changesets als Teilmenge. Ein früherer lokaler Test der kompilierten
-  Vorversions-Befundart zeigt, dass die Vorversion einen neuen Befund nicht lesen kann. Keine Befunde
-  löschen, um die Rückrollsperre zu umgehen; ein Vorgehen für vorhandene neue Befunde fehlt.
+- **Vorversions-Image:** Am 16.12.2026 lokal geprüft: Image aus `85b8364d9` gegen eine mit `main`
+  (`b5c866bb8`) migrierte Datenbank, Produktions-Compose mit synthetischen Daten, Stufe A, ein Mandant.
+  Start, Readiness, Upload, Suche, Anzeige und Download funktionieren, auch mit einem gespeicherten
+  Befund der neuen Art. Zusätzliche Changesets stören die alte Version nicht.
+- **Einschränkung:** Die alte Version liest Befunde nur, um am Ende eines Prüflaufs die Meldung zu
+  versenden (`JdbcPrueflaufRegister`, aufgerufen aus `PrueflaufHandler`). Hat ein noch offener Lauf
+  bereits einen Befund `MANIFEST_ABLAGEORT_UNGUELTIG`, entfällt diese Meldung. Der Befund bleibt
+  gespeichert. Abgeschlossene Läufe sind nicht betroffen.
+- **Vorgehen beim Rückweg:** Nur die Images zurücksetzen, die Datenbank unverändert lassen: kein
+  Liquibase-Rollback von 228, keine Befunde löschen. Vorher die API anhalten und je Mandant prüfen:
+
+  ```sql
+  select l.id, l.phase, a.s3_schluessel
+  from m_<mandant>.prueflauf l
+  join m_<mandant>.prueflauf_abweichung a on a.lauf_id = l.id
+  where a.art = 'MANIFEST_ABLAGEORT_UNGUELTIG' and l.phase <> 'ABGESCHLOSSEN';
+  ```
+
+  Ohne Treffer das alte Image starten. Mit Treffern den Lauf zuerst mit der neuen Version beenden;
+  geht das nicht, die Befunde notieren, von Hand melden und danach zurück.
+- **Nicht geprüft:** Archivieren und Zeitstempel, semantische Suche, Scan-Eingang, Rollback-Skript des
+  Servers, Stufe B und #757. Befunde und offene Läufe wurden per SQL erzeugt; die Abfrage oben ist
+  gegen das Schema abgeglichen, aber nicht ausgeführt.
 
 ## Variablen und Secrets
 
@@ -66,8 +79,5 @@ Secret-Namen im PR-Vergleich.
 
 ## Offen für Fabian
 
-Welches Vorgehen soll bei einem notwendigen Rückweg gelten, wenn bereits neue Prüflauf-Befunde
-vorliegen und weder deren Löschung noch ein Lesen durch die Vorversion möglich ist?
-
-Die Freigabe und Voraussetzungen von #757 bleiben vor dem Wechsel zu bestätigen. Die ausstehende
-Image-Prüfung ist eine technische Voraussetzung, kein bereits erbrachter Nachweis.
+- Vorgehen beim Rückweg wie oben bestätigen.
+- Freigabe und Voraussetzungen von #757 vor dem Wechsel bestätigen.
