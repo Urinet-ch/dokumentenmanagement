@@ -1,11 +1,15 @@
 # Entscheidungsblatt: Security-Abnahme 44.7
 
-**Stand: 15.12.2026 (aktualisiert; erste Fassung 13.12.). Entscheid durch Fabian bis 15.12.2026.** Dieses Blatt ist eine
+**Stand: 16.12.2026 (erste Fassung 13.12.).** Dieses Blatt ist eine
 Entscheidungsgrundlage, keine Abnahme und kein Betriebsnachweis.
+
+**Entscheid Fabian vom 16.12.2026:** Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des
+Abschlussberichts blockieren den Wechsel nicht mehr. Sie bleiben vor den ersten echten Belegen
+und dem gesonderten Go 31.8 erforderlich; die Nachweise und der Taskhaken sind offen.
 
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12.
 ohne echte Belege; echte Eingänge und Kopien echter Belege bleiben ausgeschlossen.
-44.7 bleibt vor dem Wechsel 31.7 erforderlich. Der aktive Pentest folgt nach 44.7
+Die Bedingungen für 44.7 gelten nach dem Entscheid vom 16.12. vor 31.8. Der aktive Pentest folgt nach 44.7
 und nach Behebung der Hoch-Befunde auf einer getrennten Testinstanz durch einen
 menschlichen Prüfer. Die gesonderte Freigabe 31.8 für echte Belege bleibt offen;
 die übrigen Wechselvoraussetzungen bleiben bestehen. 31.6 darf nach dem Start
@@ -126,7 +130,7 @@ Betriebsnachweis nicht.
 | SR-B12-03 – Deploy: Umfang der Geheimnisse je Umgebung – mittel – Nachprüfung gemäss Aufgabe 46.145 offen. | [Spec 13, Aufgabe 46.145](../../.kiro/specs/13-security-review/tasks.md) |
 | Prüfliste Betrieb vollständig ausführen und Abweichungen als offen behandeln. | [Prüfliste Betrieb](pruefliste-betrieb.md) |
 | Passive ZAP-Baseline für Staging im freigegebenen Verfahren ausführen und bewerten. | [ZAP-Anleitung](../betrieb/zap-baseline-staging.md) |
-| Restore-Probe mit synthetischen Daten am 16.12. ausführen und geschützt nachweisen. | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
+| Verschobene Nachweise zur Restore-Probe auf Stufe B vor 31.8 erbringen. | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | Golden-Lauf zu SR-B7-Z3 veranlassen und Ergebnis geschützt nachweisen. | [Spec 13, Aufgabe 43.7](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |
 | Bewusste Annahme der fehlenden unabhängigen Freigabe auf `main` als mittleres Restrisiko beachten: Entscheid Fabian vom 12.12.2026, bereits getroffen. | [Abschlussbericht, Restrisiken](abschlussbericht-2026-12.md#restrisiken) |
 | Pentest erst nach 44.7 und Behebung der Hoch-Befunde schriftlich freigeben; getrennte Testinstanz, autorisierten menschlichen Tester und Umfang festlegen. | [Spec 13, Aufgabe 45.4](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |

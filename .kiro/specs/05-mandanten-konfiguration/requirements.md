@@ -331,7 +331,8 @@ kennen, damit ich keine fremden Kategorien sehe.
    Fällen der Nachbearbeitung).
 4. SOLANGE die KI für einen Mandanten nicht freigegeben ist (`kiFreigegeben`, gesetzt nur über das Admin-Kommando
    mit Verweis auf die Abnahme nach 8.9), SOLL das Archiv für dessen Dokumente keinen KI-Vorschlag erzeugen und sie
-   ohne Vorschlag in den Eingangskorb legen; `urinet` ist freigegeben (Gate 0).
+   ohne Vorschlag in den Eingangskorb legen; ausgenommen ist die begrenzte Stichprobe nach 8.10–8.13
+   (Entscheid Fabian 16.12.2026). `urinet` ist freigegeben (Gate 0).
 5. Spec 05 ergänzt Spec 01, 14.1 und 14.2: Die Suche SOLL nach jedem Klassifikationswert mit «Suchfilter» filtern
    (ODER innerhalb, UND zwischen Klassifikationen), je Wert die Zahl der Treffer liefern, nur über Dokumente, die der
    Benutzer sehen darf (Spec 01, 14.5), und die Namen der Klassifikationswerte im Volltext finden.
@@ -348,16 +349,34 @@ kennen, damit ich keine fremden Kategorien sehe.
    Jahresexport: ohne Finanzfunktionen bietet das Archiv die Werkzeuge dem Agenten nicht an und beantwortet den
    Export für Rollen mit Exportrecht mit HTTP 404, für die übrigen Rollen bleibt es bei HTTP 403 nach Spec 02, 7.5.
 9. Ein Mandant ohne eigenen Golden-Datensatz (z. B. `vhf-gsk`) SOLL die KI-Freigabe nach 8.4 erst nach einer
-   Abnahme durch eine Stichprobe mit der Geschäftsstelle erhalten (Entscheid Fabian 17.11.2026, spätestens vor
-   Welle 10): Die Geschäftsstelle des Mandanten lädt 20 bis 30 echte, repräsentative Dokumente hoch (nicht nur
-   einfache Fälle) und bestätigt oder korrigiert die KI-Vorschläge im Eingangskorb. Die Kennzahl «Korrekturquote je
-   Feld» (Spec 01, 7.7 und 16.4: Zähler `archiv.ki.feld.bestaetigt` und `archiv.ki.feld.korrigiert`) entscheidet:
+   Abnahme durch eine Stichprobe erhalten (Entscheid Fabian 17.11.2026, spätestens vor Welle 10): Die Geschäftsstelle
+   des Verbands bzw. bei privaten Mandanten der Inhaber lädt 20 bis 30 echte, repräsentative Dokumente hoch (nicht
+   nur einfache Fälle) und bewertet die KI-Vorschläge im Eingangskorb (Entscheid Fabian 16.12.2026: Bei privaten
+   Mandanten bewertet der Inhaber selbst). Die Korrekturquote je Feld entscheidet:
    Der Betreiber setzt `ki_freigegeben` (Admin-Kommando `ki-freigeben`, 8.4) nur, wenn für **jedes** Feld, das die
-   KI für den Mandanten vorschlägt (8.1), mindestens 20 Stichprobendokumente bewertet sind (bestätigt plus
-   korrigiert) und der Anteil der korrigierten Bewertungen je Feld höchstens 10 % beträgt. Die Freigabe gilt je
+   KI für den Mandanten vorschlägt (8.1), mindestens 20 Stichprobendokumente bewertet sind (unverändert bestätigt plus
+   korrigiert, ohne Doppelzählung) und der Anteil der korrigierten Bewertungen je Feld höchstens 10 % beträgt. Die
+   Freigabe gilt je
    Mandant (8.4), nicht je Feld: Erreicht ein Feld die Schwelle nicht, bleibt die KI für den Mandanten aus, bis
    Prompt, Beschreibungen oder Hinweise angepasst sind und eine neue Stichprobe die Schwelle erreicht. Der
    Verweis `--abnahme` des Kommandos nennt die Auswertung der Stichprobe. Nachweis: manuell [Fabian].
+10. Für die Abnahme nach 8.9 SOLL der Betreiber bei nicht freigegebener KI über ein Admin-Kommando je Mandant einen
+    Probelauf mit Höchstzahl von 20 bis 30 verschiedenen Dokumenten und einem Ablaufzeitpunkt starten und vorzeitig
+    beenden können. Das Archiv SOLL den Lauf nach Erreichen der Höchstzahl für weitere Dokumente schliessen und
+    spätestens nach Ablauf keine neuen KI-Aufrufe für ihn beginnen. Die Freigabe `kiFreigegeben` bleibt unverändert;
+    ohne aktiven Probelauf gilt 8.4. Wiederholungen eines Dokuments erhöhen die Zahl verschiedener Dokumente nicht.
+11. Das Archiv SOLL einen Probelaufvorschlag im Eingangskorb dauerhaft als «Probe» kennzeichnen und darf ihn nie
+    automatisch in Dokumentmetadaten oder eine Bestätigung übernehmen. Auch nach Ende des Probelaufs bleibt die
+    Kennzeichnung erhalten; die bestehenden Sichtbarkeits- und Bearbeitungsrechte gelten unverändert.
+12. Das Archiv SOLL die Bewertungen eindeutig dem Probelauf, dem Dokument und dem Feld zuordnen und je Feld die
+    Anzahl unverändert bestätigter und korrigierter Vorschläge sowie die Quote nach 8.9 nachvollziehbar auswerten.
+    Ein Dokument zählt je Feld höchstens einmal; fehlende oder nicht anwendbare Bewertungen zählen nicht als richtig.
+    Für jedes nach 8.1 vorgeschlagene Feld sind mindestens 20 bewertete Dokumente erforderlich; eine unvollständige
+    Auswertung berechtigt nicht zur Freigabe.
+13. Das Archiv SOLL Beginn, Ende und vorzeitigen Abbruch eines Probelaufs sowie dessen Grenzen und Betreiber
+    nachvollziehbar protokollieren, ohne Dokumentinhalte oder vorgeschlagene Werte im Protokoll auszugeben. Der
+    Probelauf SOLL ausschliesslich den bestehenden zulässigen KI-Dienst nutzen; Mandantentrennung und Datenschutz
+    bleiben unverändert.
 
 ### Requirement 9: Bestand und Abnahme (ohne Konzept-ID, nicht funktional)
 **User Story:** Als Inhaber von Urinet möchte ich, dass sich mit dieser Spec an meinem Archiv nichts ändert,

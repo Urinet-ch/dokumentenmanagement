@@ -172,6 +172,19 @@ class NurSpecTest {
     Path tmp;
 
     @Test
+    void anleitungenVerwendenDieSecretDateienFuerMandantenkommandos() throws IOException {
+        for (String datei : List.of("README.md", "docs/betrieb/wechsel-stufe-b.md",
+                "docs/betrieb/privater-mandant-go.md", "docs/betrieb/mandantenabbau.md")) {
+            String anleitung = Files.readString(REPO.resolve(datei));
+            assertThat(anleitung).as(datei)
+                    .contains("-Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis",
+                            "-Darchiv.kommando.api-token-aktiv=false",
+                            "-v \"<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro\"",
+                            "-v \"<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro\"");
+        }
+    }
+
+    @Test
     void specUndDocsAlsMarkdownSindNurSpec() throws Exception {
         assertThat(pfade(".kiro/specs/01-archiv-kern/design.md", ".kiro/steering/tech.md", "docs/adr/adr-001.md",
                 "docs/umsetzungsplan.md")).isEqualTo("true");

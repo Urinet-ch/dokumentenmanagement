@@ -43,7 +43,7 @@ def pruefe_probe(dienste: dict) -> int:
         print(f"Probe-Budget: {PROBE_BUDGET_MIB:.0f} MiB, {PROBE_BUDGET_CPUS} CPU")
         if any(speicherwert > PROBE_BUDGET_MIB or cpuwert > PROBE_BUDGET_CPUS
                for _, speicherwert, cpuwert in phasen):
-            fehler.append("Gleichzeitig laufende Probe-Dienste überschreiten den Anteil der Produktions-api.")
+            fehler.append("Gleichzeitig laufende Probe-Dienste überschreiten das Probe-Budget.")
     for fehlertext in fehler:
         print(f"::error::{fehlertext}")
     return 1 if fehler else 0

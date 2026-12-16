@@ -1,7 +1,9 @@
 # Restore-Probe – Laufstand Dezember 2026
 
 **ERGEBNIS:** Der Systemlauf vom 15.12.2026 war im zweiten Versuch auf Stufe A erfolgreich.
-Er belegt weder die Wiederherstellung aus der Zweitkopie noch die Sperrprüfung mit Quellstufe B.
+Er genügt für den Wechsel (Entscheid Fabian 16.12.2026), belegt aber weder die Wiederherstellung aus der
+Zweitkopie noch die private Mandantenabdeckung oder die Sperrprüfung mit Quellstufe B. Zweitkopie und private
+Abdeckung sind auf B vor den ersten echten Belegen nachzuweisen; 31.9 folgt separat nach dem Echtbeleg-Probelauf.
 
 Dieses Dokument hält den begrenzten Systemnachweis und den lokalen Teststand fest. Für den freigegebenen Ablauf gilt
 [Restore-Probe: Diagnose](./restore-probe-diagnose.md).

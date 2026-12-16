@@ -152,7 +152,7 @@ Der API-Dienst startet erst nach erfolgreichem Abschluss. Für eine separate Mig
 ```bash
 sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
   run --rm --no-deps -T -l traefik.enable=false migration \
-  sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar datenbank migrieren'
+  sh -c 'exec java $JAVA_OPTS_APPEND -Darchiv.secrets.pflicht=archiv_db_app -jar /deployments/quarkus-run.jar datenbank migrieren'
 ```
 Nur Datenbankmigration, Mandantenanlage und Mandantenabbau brauchen die Eigentümerverbindung und laufen im kurzlebigen
 Dienst `migration`. Die übrigen Betreiberkommandos verwenden ausschliesslich die App-Datenbankrolle, ohne deren Rechte
@@ -174,13 +174,17 @@ sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/com
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar <kommando>'
 ```
 
-Für Mandantenanlage, Mandantenabbau und Migration:
+Für Mandantenanlage und Mandantenabbau die beiden bestehenden Secret-Dateien aus dem freigegebenen
+Secret-Verzeichnis nur für diesen Aufruf lesend einhängen. Das Kommando benötigt keinen API-Token-Pepper.
+Die Platzhalter vor dem Aufruf ersetzen:
 ```bash
-sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
-  run --rm --no-deps -T -l traefik.enable=false migration \
-  sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar <kommando>'
+sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \
+  run --rm --no-deps -T -l traefik.enable=false \
+  -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro" \
+  -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro" migration \
+  sh -c 'exec java $JAVA_OPTS_APPEND -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis -Darchiv.kommando.api-token-aktiv=false -jar /deployments/quarkus-run.jar <kommando>'
 ```
-- `<kommando>` im Dienst `migration` z. B. `mandant anlegen urinet --name "UriNet Aschwanden"` oder
+- `<kommando>` im Dienst `migration` z. B. `mandant anlegen <code> --name "<name>"` oder
   `mandant abbauen <code> --nach-export <exportId> --dry-run`; Konfiguration und andere App-Kommandos laufen im Dienst
   `api`. Der Exit-Code des Kommandos ist der von `docker compose run`. Der Name geht in den Prompt des KI-Vorschlags
   ein: Nur mit genau «UriNet Aschwanden» (und den Seed-Arten) entspricht die Prompt-Kennung der von Gate 0

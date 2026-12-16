@@ -444,9 +444,9 @@ def pruefe_probe(compose):
         umgebung = dienst.get("environment") or {}
         if isinstance(umgebung, list):
             umgebung = dict(e.split("=", 1) if "=" in e else (e, "") for e in umgebung)
-        if name == "restore" and umgebung.get("ARCHIV_RESTORE_QUELLSTUFE") != "A":
+        if name == "restore" and umgebung.get("ARCHIV_RESTORE_QUELLSTUFE") != "B":
             melde("PROBE_RESTORE_QUELLSTUFE", f"{ort}.environment.ARCHIV_RESTORE_QUELLSTUFE",
-                  "Restore-Quellstufe muss in der Probe A sein.")
+                  "Restore-Quellstufe muss in der Probe B sein.")
         if (umgebung.get("ARCHIV_DB_MIGRATION_SEPARAT") == "false"
                 and "api" in str(umgebung.get("ARCHIV_ROLLE", "")).split(",")):
             if (umgebung.get("ARCHIV_SECRETS_PFLICHT_MIGRATION") != "archiv_db_owner"

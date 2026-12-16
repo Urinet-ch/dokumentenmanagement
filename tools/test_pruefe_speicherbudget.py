@@ -181,7 +181,7 @@ class SpeicherbudgetTest(unittest.TestCase):
         ergebnis = self.pruefen(dienste, "archiv-probe", 1792, 2.0)
 
         self.assertEqual(1, ergebnis.returncode)
-        self.assertIn("überschreiten den Anteil der Produktions-api", ergebnis.stdout)
+        self.assertIn("überschreiten das Probe-Budget", ergebnis.stdout)
 
     def test_restore_probe_ungepruefter_zusatzdienst_ist_rot(self):
         dienste = {
