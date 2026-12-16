@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """Führt sichere Zusatzprüfungen zur Prüfliste Betrieb aus."""
 
+import argparse
 import subprocess
 import sys
 from pathlib import Path
+
+try:
+    from tools import pruefliste_container as pc
+except ModuleNotFoundError:
+    import pruefliste_container as pc
 
 MANUELLE_PUNKTE = (
     "A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09",
@@ -20,6 +26,11 @@ PRUEFUNGEN = (
 )
 
 
+class ArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(2, "Ungültiger Aufruf.\n")
+
+
 def status_hilfspruefung(skript: Path) -> tuple[str, str]:
     if skript.name == "ueberwachung_pruefen.py":
         befehl = [sys.executable, str(skript)]
@@ -31,30 +42,97 @@ def status_hilfspruefung(skript: Path) -> tuple[str, str]:
             befehl, capture_output=True, text=True, timeout=120, check=False
         )
     except (OSError, subprocess.TimeoutExpired):
-        return "ABWEICHUNG", "Hilfsprüfung konnte nicht abgeschlossen werden."
+        return "NICHT PRÜFBAR", "Hilfsprüfung konnte nicht abgeschlossen werden."
 
     if ergebnis.returncode == 0:
         return "OK", "Hilfsprüfung ohne Abweichung."
     if ergebnis.returncode == 1:
         return "ABWEICHUNG", "Hilfsprüfung meldet eine Abweichung."
-    return "ABWEICHUNG", "Hilfsprüfung konnte nicht vollständig ausgeführt werden."
+    return "NICHT PRÜFBAR", "Hilfsprüfung konnte nicht vollständig ausgeführt werden."
+
+
+def container_pruefen() -> list[str]:
+    meldungen = []
+    try:
+        dienste = pc.compose_lesen(ROOT / "deploy/infomaniak/compose.yml")
+    except pc.NichtPruefbar:
+        return ["A02 A04 A07 P-B11-03 P-B11-04 P-B11-05 NICHT PRÜFBAR – Compose-Soll nicht lesbar."]
+    for dienst, soll in dienste.items():
+        try:
+            ist = pc.container(dienst)
+            felder = pc.pruefe_felder(soll, ist)
+        except pc.NichtPruefbar:
+            meldungen.append(f"A02 A04 A07 P-B11-03 P-B11-04 P-B11-05 {dienst} NICHT PRÜFBAR – Laufzeitangaben fehlen.")
+            continue
+        for kennung, bestanden in felder.items():
+            meldungen.append(f"{kennung} {dienst} {'OK' if bestanden else 'ABWEICHUNG'}")
+        for name in sorted(soll.get("secrets", [])):
+            ziel = f"/run/secrets/{name}"
+            treffer = [m for m in ist["mounts"] if m.get("Destination") == ziel]
+            if len(treffer) == 1 and not all(k in treffer[0] for k in ("Type", "RW", "Source")):
+                status = "NICHT PRÜFBAR"
+            else:
+                zugewiesen = (len(treffer) == 1 and treffer[0]["Type"] == "bind"
+                              and treffer[0]["RW"] is False
+                              and Path(treffer[0]["Source"]).name == name)
+                status = "OK" if zugewiesen else "ABWEICHUNG"
+            meldungen.append(f"A07-DATEI {dienst} {name} {status}")
+        try:
+            daten = pc.secret_metadaten(soll, ist)
+        except pc.NichtPruefbar:
+            meldungen.append(f"P-B11-05 {dienst} NICHT PRÜFBAR – Dateieigenschaften fehlen.")
+        else:
+            for name, uid, gid, modus in daten:
+                meldungen.append(f"P-B11-05 {dienst} {name} VON HAND – Eigentümer {uid}, Gruppe {gid}, Rechte {modus:04o}.")
+            if not daten:
+                meldungen.append(f"P-B11-05 {dienst} OK – Keine zugewiesenen Secret-Dateien.")
+    return meldungen
 
 
 def main() -> int:
-    if len(sys.argv) != 1:
-        print("Aufruf ohne Argumente erwartet.", file=sys.stderr)
-        return 2
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--sicherungsverzeichnis", type=Path, help="Freigegebenes Sicherungsverzeichnis")
+    args = parser.parse_args()
 
     abweichung = False
+    unvollstaendig = False
     for kennung, bereich, skript in PRUEFUNGEN:
         status, begruendung = status_hilfspruefung(skript)
         print(f"{kennung} {status} – {bereich}: {begruendung}")
         abweichung |= status == "ABWEICHUNG"
+        unvollstaendig |= status == "NICHT PRÜFBAR"
+
+    for meldung in container_pruefen():
+        print(meldung)
+        abweichung |= " ABWEICHUNG" in meldung
+        unvollstaendig |= " NICHT PRÜFBAR" in meldung
+
+    if args.sicherungsverzeichnis is None:
+        print("B13-P9 NICHT PRÜFBAR – Sicherungsverzeichnis nicht angegeben.")
+        unvollstaendig = True
+    else:
+        try:
+            ordner, anzahl, alter = pc.sicherungsartefakte(args.sicherungsverzeichnis)
+            print(f"B13-P9 VON HAND – Arbeitsverzeichnisse: {ordner}, Dateien: {anzahl}, ältestes in Stunden: {alter}; Laufstatus und Frist vergleichen.")
+        except pc.NichtPruefbar:
+            print("B13-P9 NICHT PRÜFBAR – Dateieigenschaften nicht vollständig lesbar.")
+            unvollstaendig = True
 
     for kennung in MANUELLE_PUNKTE:
-        print(f"{kennung} VON HAND – Geschützte Ansicht oder Nachweis erforderlich.")
+        rest = {
+            "A02": "Netzmitglieder, Firewall, Erreichbarkeit und Einmaldienste.",
+            "A04": "Mounts, Image-Identität und Einmaldienste.",
+            "A05": "Budget, Messung und Alarmnachweis.",
+            "A07": "Vollständiger Quellpfad, Dateirechte, andere Apps, Umgebungszuordnung und Testzugänge.",
+            "P-B11-03": "Host, weitere Socket-Zuordnungen, Zugriffsrechte, Überwachung und Wartungsstand.",
+            "P-B11-04": "Netzmitglieder, Firewall und weitere Umgebungen.",
+            "P-B11-05": "Sollwerte für Eigentümer und Rechte, Verschlüsselung und Bereinigung.",
+            "P-B11-07": "Deploy-Zugang und Protokollumfang.",
+            "B13-P9": "Laufstatus, Aufbewahrungsfrist und weitere Artefakte.",
+        }.get(kennung, "Geschützte Ansicht oder Nachweis erforderlich.")
+        print(f"{kennung} VON HAND – {rest}")
 
-    return 1 if abweichung else 0
+    return 1 if abweichung else 2 if unvollstaendig else 0
 
 
 if __name__ == "__main__":

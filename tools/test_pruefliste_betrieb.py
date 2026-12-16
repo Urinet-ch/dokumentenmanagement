@@ -1,93 +1,186 @@
-"""Synthetische Tests des lesenden Hilfswerkzeugs für die Prüfliste Betrieb."""
+"""Synthetische Tests der lesenden Prüflisten-Teilprüfungen."""
 
+import copy
 import io
+import os
 import re
 import subprocess
-import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from tools import pruefliste_betrieb as pb
+from tools import pruefliste_container as pc
 
-CHECKLISTE = Path(__file__).resolve().parents[1] / "docs/sicherheit/pruefliste-betrieb.md"
+ROOT = Path(__file__).resolve().parents[1]
+CHECKLISTE = ROOT / "docs/sicherheit/pruefliste-betrieb.md"
+
+
+def fixture():
+    soll = {"user": "123:123", "read_only": "true", "cap_drop": ["ALL"],
+            "security_opt": ["no-new-privileges"], "mem_limit": "32m", "cpus": "0.5",
+            "pids_limit": "64", "networks": {"intern"}, "secrets": ["synthetisch"]}
+    ist = {"running": True, "user": "123:123", "readonly": True, "cap_drop": ["ALL"],
+           "cap_add": None, "security": ["no-new-privileges:true"], "memory": 32 * 1024 * 1024,
+           "nano": 500_000_000, "period": 0, "quota": 0, "pids": 64,
+           "networks": {"intern": {}}, "ports": None, "published": {}, "publish_all": False,
+           "privileged": False, "network_mode": "bridge",
+           "mounts": [{"Source": "/synthetisch", "Destination": "/run/secrets/synthetisch",
+                       "Type": "bind", "RW": False}]}
+    return soll, ist
 
 
 class PrueflisteBetriebTest(unittest.TestCase):
-    def ausfuehren(self, antworten):
-        with patch("sys.argv", ["pruefliste_betrieb.py"]), \
-             patch.object(pb.subprocess, "run", side_effect=antworten) as aufrufe, \
-             patch("sys.stdout", new_callable=io.StringIO) as ausgabe, \
-             patch("sys.stderr", new_callable=io.StringIO) as fehler:
-            code = pb.main()
-            return code, ausgabe.getvalue(), fehler.getvalue(), aufrufe.call_args_list
-
-    def test_jeder_checklistenpunkt_hat_eine_eindeutige_zuordnung(self):
+    def test_jeder_checklistenpunkt_ist_zugeordnet(self):
         text = CHECKLISTE.read_text(encoding="utf-8")
         for kennung in (*pb.MANUELLE_PUNKTE, *(p[0] for p in pb.PRUEFUNGEN)):
-            with self.subTest(kennung=kennung):
-                self.assertEqual(1, text.count(f"| {kennung} |"))
-
+            self.assertEqual(1, text.count(f"| {kennung} |"), kennung)
         self.assertEqual(len(pb.MANUELLE_PUNKTE), len(set(pb.MANUELLE_PUNKTE)))
         for kennung in pb.MANUELLE_PUNKTE:
             titelkennung = f"Prüfschritt {kennung}" if kennung[0] in "ASE" else kennung
-            with self.subTest(pruefschritt=kennung):
-                self.assertIn(f"**{titelkennung}", text)
-        checkbox_ids = re.findall(
-            r"^- \[[ x]\] \*\*(?:Prüfschritt )?([A-Z0-9-]+)(?: \([^)]*\))?:\*\*",
-            text,
-            flags=re.MULTILINE,
-        )
-        self.assertEqual(set(pb.MANUELLE_PUNKTE), set(checkbox_ids))
+            self.assertIn(f"**{titelkennung}", text)
+        ids = re.findall(r"^- \[[ x]\] \*\*(?:Prüfschritt )?([A-Z0-9-]+)(?: \([^)]*\))?:\*\*",
+                         text, flags=re.MULTILINE)
+        self.assertEqual(set(pb.MANUELLE_PUNKTE), set(ids))
 
-    def test_ausgabe_zeigt_nur_status_und_neutrale_begruendung(self):
-        sensibler_text = "secret host.invalid 203.0.113.8 Mailinhalt"
-        codes = iter((0, 0))
-        def fake_run(*args, **kwargs):
-            return subprocess.CompletedProcess(args[0], next(codes), sensibler_text, sensibler_text)
+    def test_compose_liest_alle_dienste_und_faellt_bei_unbekannter_form_zu(self):
+        dienste = pc.compose_lesen(ROOT / "deploy/infomaniak/compose.yml")
+        self.assertIn("api", dienste)
+        self.assertIn("archiv_intern", dienste["api"]["networks"])
+        self.assertIn("archiv_db_app", dienste["api"]["secrets"])
+        with tempfile.TemporaryDirectory() as temp:
+            pfad = Path(temp) / "compose"
+            pfad.write_text("name: archiv\nservices:\n  api:\n    secrets:\n      - source: geheim\nnetworks:\n  intern:\n", encoding="utf-8")
+            with self.assertRaises(pc.NichtPruefbar):
+                pc.compose_lesen(pfad)
 
-        code, ausgabe, fehler, aufrufe = self.ausfuehren(fake_run)
+    def test_felder_gut_und_schlecht(self):
+        soll, gut = fixture()
+        self.assertTrue(all(pc.pruefe_felder(soll, gut).values()))
+        faelle = [
+            ("A02-NETZE", "networks", {"fremd": {}}),
+            ("P-B11-04-NETZE", "networks", {"fremd": {}}),
+            ("A02-PORTS", "ports", {"synthetisch": [{}]}),
+            ("A02-PORTS", "published", {"synthetisch": [{}]}),
+            ("A02-PORTS", "publish_all", True),
+            ("A04", "user", "0:0"),
+            ("A04", "readonly", False),
+            ("A04", "cap_drop", []),
+            ("A04", "cap_add", ["NET_ADMIN"]),
+            ("A04", "security", []),
+            ("A04", "memory", 0),
+            ("A04", "nano", 0),
+            ("A04", "pids", 0),
+            ("A07-ZIELE", "mounts", []),
+            ("P-B11-03", "privileged", True),
+            ("P-B11-03", "network_mode", "host"),
+            ("P-B11-03", "mounts", [{"Source": "/var/run/docker.sock", "Destination": "/socket"}]),
+        ]
+        for kennung, feld, wert in faelle:
+            with self.subTest(kennung=kennung, feld=feld):
+                schlecht = copy.deepcopy(gut)
+                schlecht[feld] = wert
+                self.assertFalse(pc.pruefe_felder(soll, schlecht)[kennung])
+        del gut["user"]
+        with self.assertRaises(pc.NichtPruefbar):
+            pc.pruefe_felder(soll, gut)
 
-        self.assertEqual(0, code)
-        self.assertEqual("", fehler)
-        self.assertIn("A05-SERVER OK", ausgabe)
-        self.assertIn("P-B11-07-GITHUB OK", ausgabe)
-        self.assertIn("A01 VON HAND", ausgabe)
-        self.assertIn("B13-P9 VON HAND", ausgabe)
-        for geheim in ("secret", "host.invalid", "203.0.113.8", "Mailinhalt"):
-            self.assertNotIn(geheim, ausgabe + fehler)
-        self.assertEqual(2, len(aufrufe))
-        self.assertTrue(all(aufruf.kwargs["capture_output"] for aufruf in aufrufe))
-        self.assertTrue(all(aufruf.kwargs["timeout"] == 120 for aufruf in aufrufe))
-        self.assertTrue(all("compose" not in aufruf.args[0] for aufruf in aufrufe))
+    def test_secret_dateieigenschaften_und_fehler(self):
+        soll, ist = fixture()
+        with tempfile.TemporaryDirectory() as temp:
+            datei = Path(temp) / "synthetisch"
+            datei.touch()
+            datei.chmod(0o600)
+            ist["mounts"][0]["Source"] = str(datei)
+            self.assertEqual([("synthetisch", os.getuid(), os.getgid(), 0o600)],
+                             pc.secret_metadaten(soll, ist))
+            datei.chmod(0o644)
+            self.assertEqual(0o644, pc.secret_metadaten(soll, ist)[0][3])
+            datei.unlink()
+            with self.assertRaises(pc.NichtPruefbar):
+                pc.secret_metadaten(soll, ist)
 
-    def test_abweichungen_und_unvollstaendige_hilfspruefung_sind_nicht_gruen(self):
-        codes = iter((1, 2))
-        code, ausgabe, _, _ = self.ausfuehren(
-            lambda *args, **kwargs: subprocess.CompletedProcess(args[0], next(codes), "private", "")
-        )
+    def test_sicherung_zaehlt_alter_und_erkennt_unlesbare_angaben(self):
+        with tempfile.TemporaryDirectory() as temp:
+            wurzel = Path(temp)
+            self.assertEqual((0, 0, 0), pc.sicherungsartefakte(wurzel, jetzt=10000))
+            arbeit = wurzel / ".arbeit.abcdefgh"
+            arbeit.mkdir()
+            datei = arbeit / "synthetisch"
+            datei.touch()
+            os.utime(datei, (1000, 1000))
+            os.utime(arbeit, (1000, 1000))
+            self.assertEqual((1, 1, 2), pc.sicherungsartefakte(wurzel, jetzt=10000))
+            (arbeit / "link").symlink_to(datei)
+            with self.assertRaises(pc.NichtPruefbar):
+                pc.sicherungsartefakte(wurzel)
+            with self.assertRaises(pc.NichtPruefbar):
+                pc.sicherungsartefakte(wurzel / "fehlt")
 
-        self.assertEqual(1, code)
-        self.assertIn("A05-SERVER ABWEICHUNG", ausgabe)
-        self.assertIn("P-B11-07-GITHUB ABWEICHUNG", ausgabe)
-        self.assertNotIn("private", ausgabe)
+    def test_docker_verwendet_feste_felder_und_verdeckt_fehler(self):
+        geheim = "synthetischer-privater-inhalt"
+        with patch.object(pc.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, geheim, geheim)) as lauf:
+            with self.assertRaises(pc.NichtPruefbar) as fehler:
+                pc.docker("inspect", "--format", pc.FELDER, "a" * 64)
+        self.assertNotIn(geheim, str(fehler.exception))
+        self.assertNotIn(".Config.Env", pc.FELDER)
+        self.assertTrue(lauf.call_args.kwargs["capture_output"])
+        self.assertEqual(30, lauf.call_args.kwargs["timeout"])
 
-    def test_ausfuehrungsfehler_werden_neutral_ausgegeben(self):
-        code, ausgabe, _, _ = self.ausfuehren(OSError("secret host.invalid"))
+    def test_hilfspruefung_status(self):
+        for code, erwartet in [(0, "OK"), (1, "ABWEICHUNG"), (2, "NICHT PRÜFBAR")]:
+            with self.subTest(code=code), patch.object(pb.subprocess, "run",
+                    return_value=subprocess.CompletedProcess([], code, "privat", "privat")):
+                status, text = pb.status_hilfspruefung(Path("ueberwachung_pruefen.py"))
+                self.assertEqual(erwartet, status)
+                self.assertNotIn("privat", text)
+        with patch.object(pb.subprocess, "run", side_effect=PermissionError("privat")):
+            self.assertEqual("NICHT PRÜFBAR", pb.status_hilfspruefung(Path("x"))[0])
 
-        self.assertEqual(1, code)
-        self.assertIn("A05-SERVER ABWEICHUNG", ausgabe)
-        self.assertIn("P-B11-07-GITHUB ABWEICHUNG", ausgabe)
-        self.assertNotIn("secret", ausgabe)
-        self.assertNotIn("host.invalid", ausgabe)
+    def test_ausgabe_und_exit_behandeln_unvollstaendige_pruefung(self):
+        with patch("sys.argv", ["pruefliste_betrieb.py"]), \
+             patch.object(pb, "status_hilfspruefung", return_value=("OK", "synthetisch")), \
+             patch.object(pb, "container_pruefen", return_value=["A02 NICHT PRÜFBAR"]), \
+             patch("sys.stdout", new_callable=io.StringIO) as ausgabe:
+            self.assertEqual(2, pb.main())
+        self.assertIn("A02 NICHT PRÜFBAR", ausgabe.getvalue())
+        self.assertIn("A02 VON HAND", ausgabe.getvalue())
+        self.assertIn("B13-P9 NICHT PRÜFBAR", ausgabe.getvalue())
 
-    def test_argumente_werden_abgelehnt_ohne_hilfsprogramme_zu_starten(self):
-        with patch("sys.argv", ["pruefliste_betrieb.py", "--help"]), \
+    def test_ausgabe_zeigt_keine_docker_daten_und_ordnungen_pro_datei(self):
+        soll, ist = fixture()
+        with tempfile.TemporaryDirectory() as temp:
+            datei = Path(temp) / "synthetisch"
+            datei.touch()
+            ist["mounts"][0]["Source"] = str(datei)
+            ist["networks"]["intern"]["unbekannt"] = "synthetischer-privater-inhalt"
+            with patch.object(pc, "compose_lesen", return_value={"api": soll}), \
+                 patch.object(pc, "container", return_value=ist):
+                meldungen = pb.container_pruefen()
+            ausgabe = "\n".join(meldungen)
+            self.assertIn("A07-DATEI api synthetisch OK", ausgabe)
+            self.assertIn("P-B11-05 api synthetisch VON HAND", ausgabe)
+            for privat in (str(datei), "synthetischer-privater-inhalt"):
+                self.assertNotIn(privat, ausgabe)
+            ist["mounts"][0]["RW"] = True
+            with patch.object(pc, "compose_lesen", return_value={"api": soll}), \
+                 patch.object(pc, "container", return_value=ist):
+                self.assertIn("A07-DATEI api synthetisch ABWEICHUNG", pb.container_pruefen())
+            del ist["mounts"][0]["RW"]
+            with patch.object(pc, "compose_lesen", return_value={"api": soll}), \
+                 patch.object(pc, "container", return_value=ist):
+                self.assertIn("A07-DATEI api synthetisch NICHT PRÜFBAR", pb.container_pruefen())
+
+    def test_ungueltiger_aufruf_zeigt_keine_argumente_und_startet_nichts(self):
+        with patch("sys.argv", ["pruefliste_betrieb.py", "--privates-argument"]), \
              patch.object(pb.subprocess, "run") as aufruf, \
              patch("sys.stderr", new_callable=io.StringIO) as fehler:
-            self.assertEqual(2, pb.main())
+            with self.assertRaises(SystemExit) as ende:
+                pb.main()
+        self.assertEqual(2, ende.exception.code)
         aufruf.assert_not_called()
-        self.assertIn("ohne Argumente", fehler.getvalue())
+        self.assertNotIn("privates-argument", fehler.getvalue())
 
 
 if __name__ == "__main__":

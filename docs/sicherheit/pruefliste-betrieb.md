@@ -16,20 +16,28 @@ Die Tabelle ordnet jeden Prüfschritt ein. «Automatisch» bezeichnet nur die au
 genannte Zusatzprüfung; sie ersetzt keine manuellen Teile des jeweiligen Prüfpunkts und
 setzt kein Häkchen. `tools/pruefliste_betrieb.py` gibt für die Zusatzprüfungen und alle
 übrigen Prüfpunkte einen Status aus, ändert diese Liste aber nicht.
-Auf dem Server im freigegebenen Checkout mit `python3 tools/pruefliste_betrieb.py`
-ausführen. Exit-Code 0 bedeutet nur, dass die Zusatzprüfungen keine Abweichung meldeten;
-alle «VON HAND»-Punkte bleiben offen. Das Werkzeug startet keine Container, öffnet keine
-Secret-Dateien und gibt nur Statusmeldungen aus.
+Auf dem Server im freigegebenen Checkout mit
+`python3 tools/pruefliste_betrieb.py --sicherungsverzeichnis '<freigegebenes Verzeichnis>'`
+ausführen. Ohne Verzeichnis bleibt B13-P9 nicht prüfbar. Exit-Code 0 bedeutet nur, dass
+die ausführbaren Zusatzprüfungen keine Abweichung meldeten; 1 bedeutet Abweichung, 2 eine
+unvollständige Prüfung. Alle «VON HAND»-Teile bleiben offen. Das Werkzeug startet keine
+Container und öffnet keine Secret-Dateien. Es zeigt keine Container-Umgebung, Adressen oder
+Pfade, sondern Status, Dienst- und Secret-Namen, Dateieigentümer, Rechte und Zähler.
+Eigentümer und Rechte sind mit dem geschützten Sollstand von Hand zu vergleichen.
+Für B13-P9 werden Arbeitsverzeichnisse und ihre Dateien gezählt und das höchste Alter in
+ganzen Stunden angezeigt; Laufstatus, Frist und weitere Artefakte sind von Hand zu prüfen.
+Fehlende Rechte oder Angaben sind «NICHT PRÜFBAR». Der Compose-Vergleich unterstützt die
+im freigegebenen Checkout verwendeten einfachen Formen; andere Formen bleiben offen.
 
 | Kennung | Prüfpunkt | Prüfbarkeit |
 | --- | --- | --- |
 | A01 | Mail-Versand | Von Hand |
-| A02 | Netze, Ports und Erreichbarkeit | Von Hand |
+| A02 | Netze, Ports und Erreichbarkeit | Teilweise automatisch, Rest von Hand |
 | A03 | SFTP-Eingang | Von Hand |
-| A04 | Container-Härtung, Ressourcen und Images | Von Hand |
-| A05 | Budget und Alarmierung | Von Hand |
+| A04 | Container-Härtung, Ressourcen und Images | Teilweise automatisch, Rest von Hand |
+| A05 | Budget und Alarmierung | Teilweise automatisch, Rest von Hand |
 | A06 | Datenbankrollen | Von Hand |
-| A07 | Secret-Zuweisungen | Von Hand |
+| A07 | Secret-Zuweisungen | Teilweise automatisch, Rest von Hand |
 | A08 | Object-Storage-Berechtigungen | Von Hand |
 | A09 | Restore-Probe und Probe-Schlüssel | Von Hand |
 | A10 | Sicherung und Zweitkopie | Von Hand |
@@ -40,11 +48,11 @@ Secret-Dateien und gibt nur Statusmeldungen aus.
 | A15 | Realm-Ereignisse | Von Hand |
 | P-B11-01 | Proxy und Transport | Von Hand |
 | P-B11-02 | Öffentliche Pfade | Von Hand |
-| P-B11-03 | Host- und Containergrundschutz | Von Hand |
-| P-B11-04 | Netzwerkgrenzen | Von Hand |
-| P-B11-05 | Geheimnisdateien | Von Hand |
+| P-B11-03 | Host- und Containergrundschutz | Teilweise automatisch, Rest von Hand |
+| P-B11-04 | Netzwerkgrenzen | Teilweise automatisch, Rest von Hand |
+| P-B11-05 | Geheimnisdateien | Dateieigenschaften lesend, Bewertung von Hand |
 | P-B11-06 | Identitätsverwaltung | Von Hand |
-| P-B11-07 | Deploy-Zugang | Von Hand |
+| P-B11-07 | Deploy-Zugang | Teilweise automatisch, Rest von Hand |
 | P-B11-08 | Namens- und Zertifikatsverwaltung | Von Hand |
 | P-B11-09 | Speicherbelegung und Alarmweg | Von Hand |
 | B13-P1 | Zweitkopie-Zugang | Von Hand |
@@ -55,7 +63,7 @@ Secret-Dateien und gibt nur Statusmeldungen aus.
 | B13-P6 | Unabhängige Nachweise | Von Hand |
 | B13-P7 | Sicherungsüberwachung und Alarme | Von Hand |
 | B13-P8 | Löschungen und Aufbewahrung | Von Hand |
-| B13-P9 | Temporäre Sicherungsartefakte | Von Hand |
+| B13-P9 | Temporäre Sicherungsartefakte | Anzahl und Alter lesend, Bewertung von Hand |
 | S01 | Staging-Routen und passive Baseline | Von Hand |
 | E01 | Zulassungsliste | Von Hand |
 | E02 | DMARC-Kopf | Von Hand |
