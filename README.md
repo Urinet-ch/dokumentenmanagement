@@ -187,8 +187,9 @@ sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei>
 - `<kommando>` im Dienst `migration` z. B. `mandant anlegen <code> --name "<name>"` oder
   `mandant abbauen <code> --nach-export <exportId> --dry-run`; Konfiguration und andere App-Kommandos laufen im Dienst
   `api`. Der Exit-Code des Kommandos ist der von `docker compose run`. Der Name geht in den Prompt des KI-Vorschlags
-  ein: Nur mit genau «UriNet Aschwanden» (und den Seed-Arten) entspricht die Prompt-Kennung der von Gate 0
-  (`v6-7a39224f2f5e`), sonst warnt das Log bei jedem Aufruf.
+  ein. Gate 0 belegt die Kennung `v6-7a39224f2f5e`; die aktuelle Promptkennung für `urinet` ist
+  `v8-56069190cb30` und nicht durch Gate 0 abgenommen. Auch mit dem richtigen Namen und den Seed-Arten warnt das Log
+  bis zu einer neuen Abnahme. Siehe [Entscheid zur Prompt-Abnahme](docs/abnahme/ki-prompt-v8.md).
 - Riskante Einstellungsänderungen beim Einspielen mit `--bestaetigt <schluessel,…>` ausdrücklich bestätigen; ohne
   Bestätigung wird nichts geändert und das Kommando endet mit einem Fehler. Das Betreiberkommando verlangt kein
   Benutzer-Step-up.
