@@ -241,11 +241,34 @@ public class AuftragAlarmSchritte {
     @Wenn("zwei Worker gleichzeitig Auftragsalarme für «{word}» melden")
     public void paralleleWorker(String code) throws Exception {
         ausfuehren("insert into public.auftrag_alarm_takt (mandant) values (?)", code);
+        paralleleWorker(code, true);
+    }
+
+    @Wenn("zwei Worker gleichzeitig ohne Taktzeile Auftragsalarme für «{word}» melden")
+    public void paralleleWorkerOhneTakt(String code) throws Exception {
+        paralleleWorker(code, false);
+    }
+
+    private void paralleleWorker(String code, boolean taktVorhanden) throws Exception {
         CountDownLatch imVersand = new CountDownLatch(1);
         CountDownLatch freigabe = new CountDownLatch(1);
+        CountDownLatch zweiterGestartet = new CountDownLatch(1);
+        AtomicInteger ersterBackend = new AtomicInteger();
         try (var threads = Executors.newFixedThreadPool(2)) {
             var erster = threads.submit(() -> speicher.melden(new MandantCode(code), buendel -> {
                 paralleleSendungen.incrementAndGet();
+                if (!taktVorhanden) {
+                    try (Connection c = datenbank.get().getConnection();
+                         PreparedStatement q = c.prepareStatement("select pg_backend_pid()");
+                         ResultSet rs = q.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new IllegalStateException("Backend-ID fehlt");
+                        }
+                        ersterBackend.set(rs.getInt(1));
+                    } catch (SQLException e) {
+                        throw new IllegalStateException("Backend-ID nicht lesbar", e);
+                    }
+                }
                 imVersand.countDown();
                 try {
                     if (!freigabe.await(10, TimeUnit.SECONDS)) {
@@ -258,13 +281,52 @@ public class AuftragAlarmSchritte {
             }));
             try {
                 assertThat(imVersand.await(10, TimeUnit.SECONDS)).isTrue();
-                var zweiter = threads.submit(() -> speicher.melden(new MandantCode(code),
-                        buendel -> paralleleSendungen.incrementAndGet()));
-                zweiter.get(10, TimeUnit.SECONDS);
+                var zweiter = threads.submit(() -> {
+                    zweiterGestartet.countDown();
+                    speicher.melden(new MandantCode(code), buendel -> paralleleSendungen.incrementAndGet());
+                });
+                assertThat(zweiterGestartet.await(10, TimeUnit.SECONDS)).isTrue();
+                if (taktVorhanden) {
+                    zweiter.get(10, TimeUnit.SECONDS);
+                } else {
+                    assertThat(wartetAufBackend(ersterBackend.get())).isTrue();
+                    freigabe.countDown();
+                    zweiter.get(10, TimeUnit.SECONDS);
+                }
             } finally {
                 freigabe.countDown();
             }
             erster.get(10, TimeUnit.SECONDS);
+        }
+    }
+
+    private boolean wartetAufBackend(int backend) throws SQLException, InterruptedException {
+        long frist = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement q = c.prepareStatement("select exists (select 1 from pg_stat_activity "
+                     + "where query like 'insert into public.auftrag_alarm_takt%' and ? = any(pg_blocking_pids(pid)))")) {
+            q.setInt(1, backend);
+            while (System.nanoTime() < frist) {
+                try (ResultSet rs = q.executeQuery()) {
+                    if (rs.next() && rs.getBoolean(1)) {
+                        return true;
+                    }
+                }
+                Thread.sleep(25);
+            }
+        }
+        return false;
+    }
+
+    @Dann("die bereinigten Ereignisse werden nicht erneut gemeldet")
+    public void bereinigteNichtErneutGemeldet() {
+        for (String code : MANDANTEN) {
+            long bereinigt = ids.get(code).getFirst();
+            long offen = ids.get(code).getLast();
+            assertThat(mails.get(code)).singleElement().satisfies(mail -> {
+                assertThat(mail.getText()).doesNotContain("Auftrag: " + bereinigt + ",");
+                assertThat(mail.getText()).contains("Auftrag: " + offen + ",");
+            });
         }
     }
 
