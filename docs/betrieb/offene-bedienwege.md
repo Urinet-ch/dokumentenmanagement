@@ -22,7 +22,9 @@ Sicherungs-/Restore-Test, aber keinen freigegebenen Workflow-Systemtest oder
 Betriebsnachweis. Der Workflow-Patch
 [`restore-probe-testweg-workflow.diff`](restore-probe-testweg-workflow.diff)
 bleibt separat; sein aktueller Status steht im
-[Patch-Inventar](workflow-patches-stand.md).
+[Patch-Inventar](workflow-patches-stand.md). **Nachtrag 15.12.2026:** Ein
+Stufe-A-Systemlauf für `urinet` war erfolgreich; sein begrenzter Umfang und die
+weiterhin offenen Nachweise stehen im [Laufprotokoll](restore-probe-lauf-2026-12.md).
 
 | Reihenfolge / Aufgabe | Was für den Bedienweg oder Nachweis fehlt | Liefern |
 | --- | --- | --- |
@@ -36,7 +38,7 @@ bleibt separat; sein aktueller Status steht im
 | 8 · 31.14/31.5 Alarme | Der isolierte Regeltest für den 35-Tage-Alarm ist mit #1215 vorhanden: `tools/restore-alarm-test/` prüft eine übergebene Regeldatei, nicht deren Deployment oder Benachrichtigung. Tests für roten Lauf und verworfene Sammlung sowie der Betriebsnachweis für den 35-Tage-Alarm, Wartungsfenster und Wiederanlauf-Alarm bleiben offen. | maintenance und Infra |
 | 9 · 31.4 Zweitkopie | PR #1214 enthält den gemergten lokalen Testweg mit synthetischen Daten; er belegt nicht den freigegebenen Systemweg mit täglichem Schlüssel für `backup`, `check`, `restore` aus der Zweitkopie sowie Herkunft und Vollständigkeit. | maintenance und Infra |
 | 10 · 31.4 Append-only | Freigegebener Negativtest für `forget` nur auf isoliertem Testbestand mit täglichem Schlüssel; Ablehnungsgrund und unveränderten Bestand nachweisen. Kein zweiter Schlüssel und kein `prune`. Der lokale Testweg aus PR #1214 ersetzt diesen Systemnachweis nicht. | maintenance und Infra |
-| 11 · 31.4 Gesamtlauf | Freigegebener vollständiger Workflow mit synthetischer Sicherung und eigenem Test-Tag; Anmeldung, Bucket, Prüflauf und Wissenszählvergleich je Mandant belegen. Der Workflow-Patch `restore-probe-testweg-workflow.diff` ist laut [Patch-Inventar](workflow-patches-stand.md) im Zielrepo nicht nachgewiesen; `archiv-restore-probe.yml` ist keine Freigabe für einen Systemlauf. | maintenance und Infra; dieses Repo für fachlichen Zählvergleich |
+| 11 · 31.4 Gesamtlauf | Der erfolgreiche Stufe-A-Systemlauf vom 15.12. deckt nicht den vollständigen Nachweis ab. Freigegebenen vollständigen Workflow mit synthetischer Sicherung und eigenem Test-Tag sowie Anmeldung, Bucket, Prüflauf und Wissenszählvergleich je Mandant belegen. Der Workflow-Patch `restore-probe-testweg-workflow.diff` ist laut [Patch-Inventar](workflow-patches-stand.md) im Zielrepo nicht nachgewiesen. | maintenance und Infra; dieses Repo für fachlichen Zählvergleich |
 | 12 · 31.3/31.4 Ressourcen | Freigegebene Messung von Übertragung, Probe, Spitzenverbrauch, Wartungsfenster und Wiederanlauf einschliesslich `werkzeuge` und anderer Dienste; daraus Sammelfrist und Workflow-Zeitgrenze nachführen. | Infra und maintenance |
 | 13 · 31.3/31.5 Schutz und Monitoring | Freigegebene Prüfung der tatsächlichen Netze, Ports, Secret-Zuordnung, Health, Speicherabbrüche und Alarme einschliesslich anderer Apps. Lokale Compose-Tests belegen keinen VPS-Zustand. | Infra; dieses Repo für App-Kennzahlen |
 | 14 · 31.6 Leistung | Freigegebenes Messprojekt-Ziel im Deploy-Betriebsweg und vollständiger Messablauf einschliesslich Hybridsuche; [Leistungsmessung](./leistungsmessung-stufe-b.md) hält Repo-Vorbereitung und verbleibende Grenzen fest. | dieses Repo und Infra |

@@ -379,6 +379,25 @@ kontrollieren. **Nachweis:** Namen der geprüften Kategorien und Anzahl fehlende
   Probe-Schlüssel ist ausgeschlossen.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
+### Realm-Ereignisse für Zugangsdaten-Änderungen
+
+**Zuständig:** Fabian; Infra stellt den freigegebenen, lesenden Prüfweg bereit.
+**Anforderung:** Spec 13, 3.14; SR-B14-01.
+**Ansicht / Ablauf:** Im freigegebenen Keycloak-Verfahren prüfen, dass Realm-Ereignisse
+aktiv sind und die vorgesehenen Zugangsdaten-Änderungstypen aktiviert sind. Die
+lesende Vorlage `deploy/infomaniak/keycloak/ereignisse-auflisten-vorlage.sh` unterstützt
+diese Prüfung und bricht ab, wenn Ereignisse oder angeforderte Typen deaktiviert sind.
+Exit-Code `0` bedeutet, dass Ereignisse gefunden wurden; `3` bedeutet, dass keine
+gefunden wurden, obwohl Ereignisse und angeforderte Typen aktiviert sind. Exit-Code
+`1` bedeutet einen Fehler, `2` einen ungültigen Aufruf.
+Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
+**Nachweis:** Datum, Ergebnis und Anzahl geprüfter Ereignistypen; keine Ereigniszeilen.
+
+- [ ] **Prüfschritt:** Ereignisse für Zugangsdaten-Änderungen im Realm aktiv.
+- **Prüfmittel:** Freigegebener lesender Keycloak-Prüfweg; `deploy/infomaniak/keycloak/ereignisse-auflisten-vorlage.sh`.
+- **Erwartetes Ergebnis:** Realm-Ereignisse sind aktiv und die vorgesehenen Zugangsdaten-Änderungstypen sind aktiviert.
+- **Datum:** ____________________  **Ergebnis:** ____________________
+
 ### Ergänzende Prüfpunkte aus B11 und B13
 
 #### Plattform und Deploy (B11)

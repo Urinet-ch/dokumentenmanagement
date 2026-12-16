@@ -1,12 +1,32 @@
 # Entwurf: Nachweise zur Restore-Probe
 
-Stand: 12.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
-benötigt. Dieser Entwurf sammelt den derzeit sichtbaren Workflow-Stand
-für die Aufgaben 31.4 und 31.11–31.15. Er ist kein Betriebsnachweis,
-setzt keine Haken in `tasks.md` und ersetzt keine Prüfung durch Fabian auf dem
-System. Die Workflow-Abfragen erfolgten lesend im Repository
+Stand: 15.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
+benötigt. Dieser Entwurf sammelt den Nachweisstand für die Aufgaben 31.4 und
+31.11–31.15. Der Systemlauf vom 15.12. belegt nur den unten beschriebenen
+Umfang; er nimmt keine Gesamtaufgabe ab und setzt keine Haken in `tasks.md`.
+Die früheren Workflow-Abfragen erfolgten lesend im Repository
 `Urinet-ch/maintenance`; dokumentiert werden nur Lauf-IDs, Status, Zähler und
 Datum.
+
+## Systemlauf 15.12.2026
+
+Der erste Lauf von 20:00 bis 20:27 scheiterte, weil Keycloak mit dem zu kleinen
+CPU-Anteil zu langsam war. #1411 setzte den Anteil gemäss Req 16.30 auf
+0.6 CPU.
+
+Der zweite Lauf von 21:33 bis 21:52 (19 Minuten) war auf dem Betriebssystem
+erfolgreich: Stufe A, Mandant `urinet`, Sicherung aus der Nacht vom
+15.12.2026, sieben Artefakte. Die Wiederherstellung meldete 266 Versionen,
+0 fehlend, 0 überzählig und 0 abweichend. Der Prüflauf meldete 31 Dateien,
+31 Versionen, 267 Manifeste und 0 Abweichungen. Das Archiv war danach wieder
+erreichbar.
+
+Die Sperrprüfung meldete 245 Versionen ohne Sperre; die Versionen in
+Quellstufe A sind gemäss Entscheid vom 06.12.2026 ungesperrt. Die
+Sperrprüfung mit Quellstufe B, Mandant `fabian-aschwanden`, der Abruf der
+Zweitkopie und der Wiederanlauf auf einem neuen Server sind nicht
+nachgewiesen. Weitere Angaben und der lokale Stand stehen im
+[Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
 ## Vor Beginn
 
@@ -37,9 +57,10 @@ API-Wiederanlauf und Abschluss der Exporte den Schreibstopp im
 [Wechseldrehbuch](../betrieb/wechsel-stufe-b.md#vorprüfung--vor-dem-wartungsfenster)
 herstellen. Das Gate startet die API nach der Probe wieder; eine Probe nach
 dem Schreibstopp ist ohne unabhängig wirksamen Schreibschutz nicht zulässig.
-Derzeit fehlt der freigegebene isolierte Systemweg für den Gesamtlauf und
-mehrere Negativtests (siehe «Fehlt noch»). Bis zu dessen Bereitstellung kein
-Systemlauf als Ersatz und kein Wechsel-Go.
+Der Lauf vom 15.12. belegt den oben beschriebenen Teilumfang, nicht die
+vollständige Zweitkopie oder die weiteren offenen Prüfungen. Der freigegebene
+isolierte Testweg und mehrere Negativtests bleiben offen (siehe «Fehlt noch»);
+der Lauf allein ist kein Wechsel-Go.
 
 ### Lokale Vorprüfung (31.12 und 31.13)
 
@@ -54,8 +75,8 @@ Systemlauf als Ersatz und kein Wechsel-Go.
    **Erwartung:** `BUILD SUCCESS`, keine fehlgeschlagenen Tests. Diese Tests
    prüfen unter anderem Probe-Compose, Abhängigkeiten, Isolation und
    Restore-Fehlerpfade. **Abbruch:** Fehler, übersprungene oder nicht gefundene
-   relevante Tests. Der tatsächliche Deploy und der Systemlauf bleiben separat
-   nachzuweisen.
+   relevante Tests. Der Test belegt weder den tatsächlichen Deploy noch den
+   Systemlauf; dessen begrenztes Ergebnis vom 15.12. steht oben.
 3. **Ort: Mac, eigener App-Worktree. Befehl:**
    `docker compose -f deploy/probe/compose.yml config --services`.
    **Erwartung:** `db`, `restore-db`, `realm-import`, `kc`, `api`,
@@ -115,14 +136,14 @@ nicht.
 | Kriterium | Soll | Lokal geprobt | Betriebsnachweis |
 |---|---|---|---|
 | Req 16.30 – Ressourcen | Probe innerhalb 2048 MiB / 0.6 CPU, während des freigegebenen Wartungsfensters und bei angehaltener API | Compose-/Härteprüfungen grün; vollständige lokale Probe am 15.12.2026 erfolgreich, ohne Ressourcenmessung | Offen: Ist-Verbrauch und eingehaltene Limits im Wartungsfenster bestätigen |
-| Req 16.30 – API-Wiederanlauf | API startet bei jedem Probe-Ende wieder und wird anschliessend gesund | Abbruchpfade sind durch Code-/Shell-Tests teilweise geprüft; vollständiger Wiederanlauf nicht lokal gemessen | Offen: Wiederanlauf und Readiness im freigegebenen Lauf nachweisen |
+| Req 16.30 – API-Wiederanlauf | API startet bei jedem Probe-Ende wieder und wird anschliessend gesund | Abbruchpfade sind durch Code-/Shell-Tests teilweise geprüft; vollständiger Wiederanlauf nicht lokal gemessen | Am 15.12. war das Archiv nach dem erfolgreichen Lauf wieder erreichbar; Readiness und Wiederanlauf bei jedem Probe-Ende bleiben nachzuweisen |
 | Req 16.25 – fehlgeschlagene Probe | Alarm bei rotem Lauf | Kein Alarmempfang lokal geprüft | Offen: Alarmregel und Empfang einer Testbenachrichtigung bestätigen |
 | Req 16.25 – veralteter Erfolg | Alarm, wenn der letzte grüne Lauf älter als 35 Tage ist | Kein aktiver Monitoring-Regeltest ausgeführt | Offen: aktive Regel und Alarmempfang bestätigen |
 | Req 16.3 / 16.30 – Zählvergleich | Wiederhergestellte Zähler stimmen je Mandant mit dem Sicherungsmanifest überein | JUnit- und Shell-Tests prüfen Vergleichs- und Fehlerpfade; kompletter lokaler Roundtrip am 15.12.2026 erfolgreich | Offen: Zählvergleich im freigegebenen Probe-Lauf bestätigen |
 
 **Offen für Fabian**
 
-- Das Wartungsfenster für den Systemlauf festlegen und die Freigabe bestätigen.
+- Für weitere erforderliche Systemprüfungen das Wartungsfenster festlegen und die Freigabe bestätigen.
 - Den freigegebenen Bedienweg und die dafür nötigen Zugänge im Betriebsverfahren bestätigen; keine Zugangsdaten in diesem Nachweis festhalten.
 - Nachweisen, dass die Alarmbenachrichtigung bei rotem Lauf und veraltetem Erfolg tatsächlich empfangen wird.
 
@@ -168,7 +189,9 @@ weder alle manuellen Abnahmekriterien noch die negativen Fehlerfälle.
 ### 31.4 – Sicherung mit Zweitkopie und Restore-Probe (nach 31.11–31.15)
 
 **Vorhanden:** Die beiden grünen Workflow-Läufe oben weisen eine erfolgreiche
-Restore-Probe mit zehn Artefakten aus.
+Restore-Probe mit zehn Artefakten aus. Der Systemlauf vom 15.12. belegt den
+oben beschriebenen Stufe-A-Teilumfang mit sieben Artefakten; der Abruf der
+Zweitkopie ist damit nicht nachgewiesen.
 
 **Noch durch Fabian zu prüfen:** Mit synthetischen Testdaten feststellen und im
 Wechselprotokoll festhalten, dass `backup`, `check` und `restore` erfolgreich

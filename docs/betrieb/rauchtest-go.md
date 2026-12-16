@@ -14,7 +14,8 @@ python3 tools/rauchtest_go.py 'https://<adresse>'
 
 Jede Teilprüfung erscheint als `OK` oder `FEHLER`. Ein Fehler oder Exit-Code `1` bedeutet: Go/No-go nicht aus
 diesem Lauf ableiten; Ursache über den freigegebenen Betriebsweg prüfen und erst nach Klärung erneut ausführen.
-Ein ungültiger Kommandoaufruf liefert Exit-Code `2`. Exit-Code `0` bestätigt nur, dass die hier aufgeführten öffentlichen Leseprüfungen zum Prüfzeitpunkt bestanden
+Eine ungültige Basisadresse liefert ebenfalls Exit-Code `1`; ein Aufruffehler wie ein fehlendes Argument liefert
+Exit-Code `2`. Exit-Code `0` bestätigt nur, dass die hier aufgeführten öffentlichen Leseprüfungen zum Prüfzeitpunkt bestanden
 haben. Er ersetzt weder die Gates und Betriebsnachweise des [Wechseldrehbuchs](./wechsel-stufe-b.md) noch die
 Security-Abnahme oder Fabians Go/No-go-Entscheid. Der Lauf ist ausdrücklich ohne echte Belege.
 

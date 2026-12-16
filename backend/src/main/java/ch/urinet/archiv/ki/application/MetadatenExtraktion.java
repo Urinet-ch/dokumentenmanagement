@@ -206,22 +206,21 @@ public class MetadatenExtraktion {
                         .filter(kategorie::equals).isPresent())
                 .toList()
                 : List.of();
-        String grundPrompt = ErfassungPrompt.system(mandant.name(),
+        Optional<QrDaten> qr = eingabe.qr();
+        String auswahl = beispiele.fuer(eingabe.dokumentId(), eingabe.mandant(),
+                ErfassungPrompt.gekuerzt(eingabe.text()), qr.map(QrDaten::iban), mandant);
+        String systemPrompt = ErfassungPrompt.system(mandant.name(),
                 ErfassungPrompt.artListe(arten, eigeneArten, mandant.name()),
                 konfig.kiTexte().rolle(), konfig.kiTexte().feldregeln(), klassifikationen,
                 steuerKategorien.stream().map(k -> new ErfassungPrompt.SteuerKategoriePrompt(k.code(), k.name()))
-                        .toList());
-        String system = grundPrompt;
-        Optional<QrDaten> qr = eingabe.qr();
+                        .toList(), !auswahl.isEmpty());
         Optional<Seitenbild> bild = eingabe.bild();
         String text = bild.isPresent() ? "" : ErfassungPrompt.gekuerzt(eingabe.text());
-        String auswahl = beispiele.fuer(eingabe.dokumentId(), eingabe.mandant(),
-                ErfassungPrompt.gekuerzt(eingabe.text()), qr.map(QrDaten::iban), mandant);
-        KiPort.Anfrage anfrage = new KiPort.Anfrage(system, ErfassungPrompt.qr(qr), text,
+        KiPort.Anfrage anfrage = new KiPort.Anfrage(systemPrompt, ErfassungPrompt.qr(qr), text,
                 bild.map(Seitenbild::jpeg), bild.map(Seitenbild::seiten).orElse(0), Optional.empty(), auswahl, arten,
                 klassifikationen, steuerKategorien);
         String schemaKennung = ki.antwortschemaFuerKennung(anfrage);
-        String kennung = ErfassungPrompt.hash(grundPrompt, schemaKennung, ki.artCodes(anfrage),
+        String kennung = ErfassungPrompt.hash(systemPrompt, schemaKennung, ki.artCodes(anfrage),
                 ErfassungPrompt.BILDWEG);
         if (!ErfassungPrompt.GATE_KENNUNG.equals(kennung)) {
             LOG.warnf("KI-Vorschlag für Dokument %s mit Prompt %s statt %s aus Gate 0 (Mandantenname oder Arten "
