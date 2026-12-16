@@ -17,6 +17,10 @@ Richtwerte (vorgeschlagen 07.12.2026, entschieden mit dem Merge dieser Spec): We
 Aufgabe 31.8 am 18.12.2026. Verfehlt das Review einen Richtwert, entscheidet Fabian; das Review wird nicht gekürzt und
 das Go bleibt bis zur Abnahme gesperrt.
 
+**Entscheid Fabian 16.12.2026:** Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts
+blockieren den Wechsel nicht mehr; sie bleiben vor den ersten echten Belegen und dem zugehörigen Go/No-go
+nach Spec 01, 31.8 erforderlich. Das Review wird nicht gekürzt.
+
 Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (unabhängiger Claude-Agent ohne Zugriff auf
 die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Security-Review-Inhalte ablehnt),
 **[Backend]**, **[Infra]**, **[QA]**, **[Fabian]** (Prüfung im Betrieb, Annahme von Restrisiken, Abnahme).
@@ -205,6 +209,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 
 - [ ] 44.7 Abnahme Priorität 1 und Eintrag im Go/No-go [Fabian]
+  - **Entscheid Fabian 16.12.2026:** Die Bedingungen Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts sind vor den ersten echten Belegen (Spec 01, 31.8) zu erfüllen, nicht vor dem Wechsel.
   - Abnahme bis 15.12.2026; falls sie bis dahin nicht vollständig erteilt ist, bleibt das Go am 18.12. gesperrt. Das Review wird nicht gekürzt.
   - Restrisiken mit Datum und Begründung annehmen oder Behebung verlangen; Bericht freigeben; Punkt «Security Review» in
     `docs/betrieb/start-echtbelege.md` mit Verweis auf den Bericht abhaken.
