@@ -419,7 +419,9 @@ When(/^ich das Foto «(.+)» wähle$/, async function (name) {
 });
 
 When('ich ein JPEG mit grossen Metadaten und ein grosses WebP wähle', { timeout: 60_000 }, async function () {
-  const groessen = await this.seite.evaluate(async () => {
+  const eingabe = this.seite.locator('input[type=file][capture=environment]');
+  await eingabe.waitFor({ state: 'attached' });
+  const groessen = await eingabe.evaluate(async (eingabe) => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1024;
     const kontext = canvas.getContext('2d');
@@ -467,7 +469,6 @@ When('ich ein JPEG mit grossen Metadaten und ein grosses WebP wähle', { timeout
     }
     const auswahl = new DataTransfer();
     dateien.forEach((datei, i) => auswahl.items.add(new File([datei], i ? 'gross.webp' : 'metadaten.jpg', { type: datei.type })));
-    const eingabe = document.querySelector('input[type=file][capture=environment]');
     eingabe.files = auswahl.files;
     eingabe.dispatchEvent(new Event('change', { bubbles: true }));
     return dateien.map((datei) => datei.size);
