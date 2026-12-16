@@ -145,7 +145,9 @@ Then(
     const dokumentId = echteDokumente(this).get(titel);
     assert.ok(dokumentId, `kein echtes Dokument «${titel}» angelegt`);
     await bestaetigungWarten(this, dokumentId);
-    const dokument = await direktLesen('inhaber', 'urinet', dokumentId);
+    const mandant = this.keycloak?.benutzer?.mandant;
+    assert.ok(mandant, 'Mandant der aktuellen Testanmeldung fehlt');
+    const dokument = await direktLesen('inhaber', mandant, dokumentId);
     assert.equal(dokument.status, status);
   },
 );
