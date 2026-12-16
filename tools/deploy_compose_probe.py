@@ -9,12 +9,14 @@ import json
 import os
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
 import time
 import xml.etree.ElementTree as ET
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -49,6 +51,19 @@ SECRET_NAMES = (
 
 class ProbeFehler(RuntimeError):
     """Ein Schritt der lokalen Deploy-Probe ist fehlgeschlagen."""
+
+
+def abbruch(signum, _frame):
+    raise SystemExit(128 + signum)
+
+
+@contextmanager
+def sigterm_ignorieren():
+    vorher = signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, vorher)
 
 
 def ausfuehren(command, *, cwd=None, env=None, timeout=1800, ausgabe_bei_fehler=True):
@@ -661,35 +676,33 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
         logs_ausgeben(project, override, migration_log, compose_file)
         raise
     finally:
-        cleanup_error = False
-        one_off = subprocess.run(
-            compose_command(project, override, "rm", "--force", "--stop", "migration", compose_file=compose_file),
-            env=probe_env(),
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=60,
-            check=False,
-        )
-        if one_off.returncode != 0:
-            cleanup_error = True
-            print("Eigener Migrationscontainer konnte nicht entfernt werden:", file=sys.stderr)
-            print(one_off.stdout, file=sys.stderr, end="" if one_off.stdout.endswith("\n") else "\n")
-        cleanup = subprocess.run(
-            compose_command(project, override, "down", "--volumes", "--timeout", "20", compose_file=compose_file),
-            env=probe_env(),
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=60,
-            check=False,
-        )
-        if cleanup.returncode != 0:
-            cleanup_error = True
-            print("Eigene Compose-Ressourcen konnten nicht vollständig entfernt werden:", file=sys.stderr)
-            print(cleanup.stdout, file=sys.stderr, end="" if cleanup.stdout.endswith("\n") else "\n")
-        if cleanup_error and sys.exc_info()[0] is None:
-            raise ProbeFehler("Compose-Aufräumen fehlgeschlagen.")
+        with sigterm_ignorieren():
+            cleanup_error = False
+            for argumente, meldung in (
+                (("rm", "--force", "--stop", "migration"), "Eigener Migrationscontainer konnte nicht entfernt werden"),
+                (("down", "--volumes", "--timeout", "20"), "Eigene Compose-Ressourcen konnten nicht vollständig entfernt werden"),
+            ):
+                try:
+                    cleanup = subprocess.run(
+                        compose_command(project, override, *argumente, compose_file=compose_file),
+                        env=probe_env(),
+                        text=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        timeout=60,
+                        check=False,
+                    )
+                    if cleanup.returncode == 0:
+                        continue
+                    detail = cleanup.stdout
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    detail = str(exc)
+                cleanup_error = True
+                print(f"{meldung}:", file=sys.stderr)
+                if detail:
+                    print(detail, file=sys.stderr, end="" if detail.endswith("\n") else "\n")
+            if cleanup_error and sys.exc_info()[0] is None:
+                raise ProbeFehler("Compose-Aufräumen fehlgeschlagen.")
 
 
 def images_entfernen(tags):
@@ -706,6 +719,7 @@ def images_entfernen(tags):
 
 
 def main():
+    signal.signal(signal.SIGTERM, abbruch)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--head", default="HEAD", help="Zu prüfender Git-Ref (Standard: HEAD)")
     parser.add_argument("--base", default="origin/main", help="Vorversions-Ref (Standard: origin/main)")
@@ -747,8 +761,9 @@ def main():
         print("Deploy-Probe erfolgreich: leere und vorversionsmigrierte Datenbank.")
         return 0
     finally:
-        images_entfernen(tags)
-        shutil.rmtree(temp)
+        with sigterm_ignorieren():
+            images_entfernen(tags)
+            shutil.rmtree(temp)
 
 
 if __name__ == "__main__":

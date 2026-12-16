@@ -46,9 +46,9 @@ Voraussetzungen, Negativtests und Abbruch stehen in den [Restore-Nachweisen](../
 `bash tools/probe-lokal.sh` erzeugt synthetische Dumps, einen Probe-Realm, Inventare und Bucket-Teile über den
 lokalen Sicherungslauf und startet danach die unveränderte `deploy/probe/compose.yml` mit
 `tools/probe-lokal.override.yml`. Docker, Java 25, Maven, `age`, `age-keygen`, OpenSSL, Python 3, `curl` und `tar`
-müssen lokal verfügbar sein. Vor dem Lauf den Nur-Lese-Ref `pr-897` aktualisieren
-(`git fetch origin pull/897/head:pr-897`). Der Lauf baut die Images aus dem aktuellen Worktree und dem Vergleichs-Ref
-und benötigt etwa 15–30 Minuten, abhängig von Cache und Docker-Leistung.
+müssen lokal verfügbar sein. Der Lauf baut die Images aus dem aktuellen Worktree und benötigt abhängig von Cache
+und Docker-Leistung mehrere Minuten. Die synthetische Sammlung richtet sich nach der Quellstufe der Probe-Compose:
+für B verwendet sie die regulären Aufbewahrungsfristen.
 
 Die separate synthetische Sicherungs-Generalprobe läuft über
 `deploy/backup/restore-uebung-lokal.sh`; dafür muss Python 3 verfügbar sein, um
@@ -58,13 +58,11 @@ Ein fehlendes lokales Image ist eine Vorbedingungslücke: nicht automatisch
 herunterladen und nicht durch einen Betriebs- oder Serverlauf ersetzen.
 
 **Ort:** eigener lokaler App-Checkout. **Erfolg:** Exit `0` und die Schlusszeile
-`Aktueller Worktree und Vergleichs-Ref wurden mit denselben synthetischen Restore-Artefakten geprüft.`
+`Restore-Probe des aktuellen Worktrees abgeschlossen.`
 **Fehler:** Exit `2` bei fehlender Voraussetzung, sonst bei fehlgeschlagenem Lauf insbesondere `3`; Diagnose lesen,
 Ursache beheben und erst dann erneut starten. Der Lauf zeigt Exit-Codes, OOM-Status, Startdauer und die höchste
 `docker stats`-Stichprobe pro Dienst. Die
-Produktionslimits, CPU- und JVM-Optionen sowie `depends_on` bleiben für den aktuellen Stand unverändert. Im
-historischen Vergleich verwendet Keycloak das aktuelle Speicherbudget, da der damalige Metaspace-Wert beim Anmelden
-zum OOM führte; die übrigen historischen Limits bleiben erhalten. Gemessen wird insbesondere, ob die aktuelle API
+Produktionslimits, CPU- und JVM-Optionen sowie `depends_on` bleiben für den aktuellen Stand unverändert. Gemessen wird insbesondere, ob die aktuelle API
 unter dem Restore-Anmelde- und Prüflauf mit `MaxDirectMemorySize=16m` durchläuft. Der lokale Lauf belegt
 weder die Leistung noch das Egress-Verhalten der VPS, ersetzt keine Prüfung mit echten Sicherungsartefakten und
 misst Spitzen nur im Takt der `docker stats`-Abfrage. Wegwerf-Secrets werden zur Laufzeit erzeugt und nach dem Lauf

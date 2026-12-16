@@ -42,6 +42,15 @@ class DeployImagesTest {
     }
 
     @Test
+    void keycloakEchttestsLeitenImageAusDockerfileAb() throws IOException, InterruptedException {
+        Process lauf = new ProcessBuilder("bash",
+                REPO.resolve("deploy/infomaniak/keycloak/test/keycloak-test-image-test.sh").toString())
+                .redirectErrorStream(true).start();
+        String ausgabe = new String(lauf.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(lauf.waitFor()).as(ausgabe).isZero();
+    }
+
+    @Test
     void apiUndKeycloakNutzenDasGepatchteTemurin25() throws IOException {
         String temurinJre = "eclipse-temurin:25.0.5.1_2-jre-noble";
         assertThat(basisImages("backend/src/main/docker/Dockerfile.jvm")).contains(temurinJre);

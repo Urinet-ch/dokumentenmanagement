@@ -59,7 +59,9 @@ function letzteSchritte() {
 
 /** Echtes Access-Token des Testbenutzers «<rolle>-<mandant>» (z. B. inhaber-urinet), solange es noch 30 s gilt. */
 export async function echtesToken(rolle, mandant) {
-  const name = `${rolle}-${mandant}`;
+  const name = mandant === 'fabian-aschwanden' && rolle === 'inhaber'
+    ? 'inhaber-privat-archiv'
+    : `${rolle}-${mandant}`;
   const vorhanden = tokens.get(name);
   if (vorhanden && vorhanden.gueltigBis > Date.now() + 30_000) {
     return vorhanden.wert;
@@ -182,7 +184,13 @@ export function echteDokumente(welt) {
  * BrowserBackendTest setzt es auf Anfrage per SQL auf EINGANGSKORB oder FEHLER, ohne Vorschlag und ohne Titel; nur
  * für EINGANGSKORB setzt der optionale `titel` einen Titel (Chat-Quellen tragen den Titel).
  */
-export async function statusSetzen(mandant, id, status, titel = undefined, { seiten, vorschlag = false } = {}) {
+export async function statusSetzen(
+  mandant,
+  id,
+  status,
+  titel = undefined,
+  { art, pdfa, seiten, vorschlag = false } = {},
+) {
   await testhilfe({
     mandant,
     dokument: id,
@@ -190,6 +198,8 @@ export async function statusSetzen(mandant, id, status, titel = undefined, { sei
     ...(titel ? { titel } : {}),
     ...(seiten === undefined ? {} : { seiten }),
     ...(vorschlag ? { vorschlag } : {}),
+    ...(art ? { art } : {}),
+    ...(pdfa === undefined ? {} : { pdfa }),
   });
 }
 

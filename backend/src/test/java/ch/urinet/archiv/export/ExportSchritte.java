@@ -5,6 +5,7 @@ import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.export.domain.ExportDateiname;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
@@ -84,6 +85,9 @@ public class ExportSchritte {
     @Inject
     AuftragAufraeumen aufraeumen;
 
+    @Inject
+    MandantProvisionierung provisionierung;
+
     @ConfigProperty(name = "archiv.entwicklung.mailpit-port")
     Optional<Integer> mailpitPort;
 
@@ -97,6 +101,94 @@ public class ExportSchritte {
     private Map<String, byte[]> zip;
     private Integer freigegebenesJahr;
     private String downloadAdresse;
+    private final List<UUID> privatExportIds = new ArrayList<>();
+    private Integer privatFreigabe;
+    private boolean privatMandantNeu;
+
+    @Angenommen("der Privatmandant mit dem unveränderten Seed ist angelegt")
+    public void privatmandantAnlegen() throws SQLException {
+        if (!vorhanden("fabian-aschwanden")) {
+            provisionierung.anlegen("fabian-aschwanden", null, null);
+            privatMandantNeu = true;
+        }
+    }
+
+    @Angenommen("der Inhaber gibt dem privaten Testtreuhänder das Jahr {int} frei")
+    public void privateFreigabe(int jahr) {
+        given().auth().oauth2(Testanmeldung.token("inhaber-kbexport-test")).contentType("application/json")
+                .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-kbexport-test")))
+                .post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+        privatFreigabe = jahr;
+    }
+
+    @Dann("«{word}» lädt das ZIP mit «{word}» und ohne «{word}» und «{word}» herunter")
+    public void privatesZipHerunterladen(String benutzer, String enthalten, String fehlt, String fehltAuch)
+            throws Exception {
+        Response status = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .get("/api/v1/exporte/" + exportId);
+        assertThat(status.statusCode()).as(status.asString()).isEqualTo(200);
+        assertThat(status.jsonPath().getString("status")).isEqualTo("FERTIG");
+        String url = status.jsonPath().getString("url");
+        byte[] datei;
+        if (url.startsWith("/")) {
+            Response download = given().auth().oauth2(Testanmeldung.token(benutzer)).get(url);
+            assertThat(download.statusCode()).isEqualTo(200);
+            datei = download.asByteArray();
+        } else {
+            try (HttpClient http = HttpClient.newHttpClient()) {
+                HttpResponse<byte[]> download = http.send(HttpRequest.newBuilder(URI.create(url)).GET().build(),
+                        HttpResponse.BodyHandlers.ofByteArray());
+                assertThat(download.statusCode()).isEqualTo(200);
+                datei = download.body();
+            }
+        }
+        assertThat(Pruefsumme.von(datei)).isEqualTo(status.jsonPath().getString("sha256"));
+        try (ZipInputStream ein = new ZipInputStream(new ByteArrayInputStream(datei), StandardCharsets.UTF_8)) {
+            String belegliste = null;
+            for (ZipEntry e = ein.getNextEntry(); e != null; e = ein.getNextEntry()) {
+                if ("belegliste.csv".equals(e.getName())) {
+                    belegliste = new String(ein.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            }
+            assertThat(belegliste).isNotNull().contains(belege.get(enthalten).id().toString())
+                    .doesNotContain(belege.get(fehlt).id().toString(), belege.get(fehltAuch).id().toString());
+        }
+    }
+
+    @After("@infra-jahresfreigabe-privat-export")
+    public void privatExportAufraeumen() {
+        assertAll("Privaten Testexport zurücksetzen",
+                () -> {
+                    if (privatFreigabe != null) {
+                        given().auth().oauth2(Testanmeldung.token("inhaber-kbexport-test"))
+                                .post("/api/v1/steuer/jahresfreigaben/" + privatFreigabe + "/"
+                                        + Testanmeldung.sub("treuhaender-kbexport-test") + "/widerrufen")
+                                .then().statusCode(204);
+                    }
+                },
+                this::steuerMarkierungenLoeschen,
+                () -> assertAll("Archivdateien entfernen", belege.values().stream().<Executable>map(b -> () ->
+                        TestAblage.loeschen(b.mandant(), "archiv/" + b.jahr() + "/" + b.id() + "/", k -> true))),
+                () -> Testdokumente.loeschen(datenbank.get(), "fabian-aschwanden",
+                        belege.values().stream().map(Beleg::id).toList()),
+                () -> assertAll("Exporte entfernen", privatExportIds.stream().<Executable>map(id -> () ->
+                        assertAll("Export entfernen",
+                                () -> ausfuehren("delete from public.auftrag where typ = 'EXPORT_JAHR' "
+                                        + "and nutzlast ->> 'exportId' = ?", id.toString()),
+                                () -> ausfuehren("delete from m_fabian_aschwanden.export where id = ?", id),
+                                () -> TestAblage.loeschen("fabian-aschwanden", "exporte/" + id + ".zip", k -> true)))),
+                () -> {
+                    if (privatMandantNeu) {
+                        ausfuehren("drop schema m_fabian_aschwanden cascade");
+                        ausfuehren("delete from public.mandant where code = ?", "fabian-aschwanden");
+                    }
+                });
+        privatFreigabe = null;
+        privatMandantNeu = false;
+        privatExportIds.clear();
+        belege.clear();
+        steuerMarkierungen.clear();
+    }
 
     @After("@infra-export-mail-testaufraeumen")
     public void aufraeumen() {
@@ -610,6 +702,7 @@ public class ExportSchritte {
                 .body(Map.of("geschaeftsjahr", jahr)).when().post("/api/v1/exporte");
         if (antwort.statusCode() == 202) {
             exportId = UUID.fromString(antwort.jsonPath().getString("id"));
+            if (benutzer.endsWith("-kbexport-test")) privatExportIds.add(exportId);
         }
     }
 

@@ -55,6 +55,59 @@ When(/^ich die Dokumentansicht von «(.+)» öffne$/, async function (name) {
   await this.seite.getByRole('heading', { level: 1 }).waitFor();
 });
 
+Then(
+  /^lädt die PWA das Original «(.+)» herunter und vergleicht es mit dem Upload$/,
+  { timeout: 60_000 },
+  async function (name) {
+    const erwartet = this.upload?.inhalte?.get(name);
+    assert.ok(erwartet, `kein Upload-Inhalt für «${name}» vorhanden`);
+    const original = this.seite.getByRole('button', { name: 'Original herunterladen', exact: true });
+    const vorhandeneFenster = new Set(this.kontext.pages());
+    try {
+      await original.waitFor({ state: 'visible' });
+    } catch (fehler) {
+      const zustand = {
+        pfad: new URL(this.seite.url()).pathname.replace(/[0-9a-f-]{36}/gi, '<id>'),
+        titel: await this.seite.locator('h1').allInnerTexts(),
+        vorschauFehlt: await this.seite.locator('[data-test=vorschau-fehlt]').count(),
+        vorschauNeuLaden: await this.seite.locator('[data-test=vorschau-neu-laden]').count(),
+        dateiFehler: await this.seite.locator('[data-test=datei-fehler]').count(),
+        dateiAnfragen: this.weiterleitung.anfragen
+          .filter(({ methode, pfad }) => methode === 'GET' && /\/datei$/.test(pfad))
+          .map(({ pfad, status, query }) => ({
+            pfad: pfad.replace(/[0-9a-f-]{36}/gi, '<id>'),
+            status,
+            query: Object.fromEntries(query.entries()),
+          })),
+        dokumentAnfragen: this.weiterleitung.anfragen
+          .filter(({ methode, pfad }) => methode === 'GET' && /^\/api\/v1\/dokumente\/[0-9a-f-]{36}$/i.test(pfad))
+          .map(({ status }) => status),
+      };
+      throw new Error(`Original-Download nicht angeboten: ${JSON.stringify(zustand)}`, { cause: fehler });
+    }
+    await original.click();
+    const fallback = this.seite.getByRole('link', { name: 'Datei jetzt öffnen', exact: true });
+    await fallback.waitFor({ state: 'visible' });
+    let download = this.downloads[0];
+    if (!download) {
+      let fenster = this.kontext.pages().find((seite) => !vorhandeneFenster.has(seite));
+      if (!fenster) {
+        const fensterAbwarten = this.kontext.waitForEvent('page', { timeout: 30_000 });
+        await fallback.click();
+        fenster = await fensterAbwarten;
+      }
+      download = await fenster.waitForEvent('download', { timeout: 30_000 });
+    }
+    const stream = await download.createReadStream();
+    assert.ok(stream, 'der Original-Download ist fehlgeschlagen');
+    const teile = [];
+    for await (const teil of stream) {
+      teile.push(teil);
+    }
+    assert.deepEqual(Buffer.concat(teile), erwartet);
+  },
+);
+
 Then('sehe ich einen sicheren Link zur PDF-Vorschau', async function () {
   const link = this.seite.locator('a[data-test=pdf-laden]');
   await link.waitFor();

@@ -1,5 +1,6 @@
 import os
 import json
+import signal
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,23 @@ from tools import deploy_compose_probe as probe
 
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = ROOT / "tools/deploy_compose_probe.py"
+
+
+def fuehre_probe_aus(command, timeout):
+    with subprocess.Popen(command, cwd=ROOT) as process:
+        try:
+            status = process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            try:
+                process.wait(timeout=180)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+                raise RuntimeError("Die Deploy-Probe konnte nach dem Timeout nicht beendet werden.")
+            raise
+        if status != 0:
+            raise subprocess.CalledProcessError(status, command)
 
 
 class DeployComposeProbeTest(unittest.TestCase):
@@ -78,6 +96,129 @@ class DeployComposeProbeTest(unittest.TestCase):
             self.assertEqual([base, head, head], [ruf.args[-1] for ruf in start.call_args_list])
             self.assertEqual(["db", "werkzeuge", "api"], [ruf.args[2] for ruf in start.call_args_list])
 
+    def test_timeout_beim_entfernen_des_migrationscontainers_raeumt_compose_trotzdem_auf(self):
+        with tempfile.TemporaryDirectory() as verzeichnis, \
+             patch.object(probe, "pruefe_namen_frei"), \
+             patch.object(probe, "pruefe_compose_isolation"), \
+             patch.object(probe, "starte_und_warte"), \
+             patch.object(probe, "migration_ausfuehren"), \
+             patch.object(probe, "api_bereit"), \
+             patch.object(probe.subprocess, "run") as docker:
+            docker.side_effect = [
+                subprocess.TimeoutExpired("docker", 60),
+                subprocess.CompletedProcess("docker", 0, stdout=""),
+            ]
+            with self.assertRaises(probe.ProbeFehler):
+                probe.projekt_pruefen("leer", "kbdep-test", Path(verzeichnis),
+                                      ("base", "head", "db", "tenant", "tools"), Path("head.yml"), Path("base.yml"))
+            self.assertIn("down", docker.call_args_list[1].args[0])
+            self.assertIn("kbdep-test", docker.call_args_list[1].args[0])
+
+    def test_sigterm_handler_wird_nach_aufraeumen_wiederhergestellt(self):
+        vorher = signal.getsignal(signal.SIGTERM)
+        with self.assertRaises(RuntimeError):
+            with probe.sigterm_ignorieren():
+                self.assertEqual(signal.SIG_IGN, signal.getsignal(signal.SIGTERM))
+                raise RuntimeError("synthetisch")
+        self.assertEqual(vorher, signal.getsignal(signal.SIGTERM))
+
+    def test_sigterm_raeumt_das_eigene_projekt_auf(self):
+        code = """
+import subprocess, sys, time
+from unittest.mock import patch
+from tools import deploy_compose_probe as p
+def start(*args):
+    print("BEREIT", flush=True)
+    time.sleep(120)
+def docker(command, **kwargs):
+    print("BEREINIGUNG " + " ".join(command), flush=True)
+    return subprocess.CompletedProcess(command, 0, stdout="")
+with patch.object(p, "pruefe_voraussetzungen"), patch.object(p, "bereite_secrets"), \\
+     patch.object(p, "ausfuehren", return_value="commit"), \\
+     patch.object(p, "image_bauen", return_value=("base", "head", "db", "tenant", "tools")), \\
+     patch.object(p, "pruefe_namen_frei"), patch.object(p, "pruefe_compose_isolation"), \\
+     patch.object(p, "starte_und_warte", side_effect=start), \\
+     patch.object(p.subprocess, "run", side_effect=docker):
+    p.main()
+"""
+        process = subprocess.Popen([sys.executable, "-u", "-c", code], cwd=ROOT, text=True,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            self.assertEqual("BEREIT", process.stdout.readline().strip())
+            process.send_signal(signal.SIGTERM)
+            stdout, stderr = process.communicate(timeout=10)
+            self.assertEqual(143, process.returncode, stderr)
+            self.assertIn(" rm --force --stop migration", stdout)
+            self.assertIn(" down --volumes --timeout 20", stdout)
+            self.assertIn("--project-name kbdep-leer-", stdout)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.communicate()
+
+    def test_weiteres_sigterm_unterbricht_aufraeumen_nicht(self):
+        code = """
+import subprocess, sys, time
+from unittest.mock import patch
+from tools import deploy_compose_probe as p
+def start(*args):
+    print("BEREIT", flush=True)
+    time.sleep(120)
+def docker(command, **kwargs):
+    print("BEREINIGUNG " + " ".join(command), flush=True)
+    sys.stdin.readline()
+    return subprocess.CompletedProcess(command, 0, stdout="")
+def images(tags):
+    print("IMAGES", flush=True)
+    sys.stdin.readline()
+with patch.object(p, "pruefe_voraussetzungen"), patch.object(p, "bereite_secrets"), \\
+     patch.object(p, "ausfuehren", return_value="commit"), \\
+     patch.object(p, "image_bauen", return_value=("base", "head", "db", "tenant", "tools")), \\
+     patch.object(p, "pruefe_namen_frei"), patch.object(p, "pruefe_compose_isolation"), \\
+     patch.object(p, "starte_und_warte", side_effect=start), \\
+     patch.object(p, "images_entfernen", side_effect=images), \\
+     patch.object(p.subprocess, "run", side_effect=docker):
+    p.main()
+"""
+        process = subprocess.Popen([sys.executable, "-u", "-c", code], cwd=ROOT, text=True,
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            self.assertEqual("BEREIT", process.stdout.readline().strip())
+            process.send_signal(signal.SIGTERM)
+            self.assertIn(" rm --force --stop migration", process.stdout.readline())
+            process.send_signal(signal.SIGTERM)
+            process.stdin.write("weiter\n")
+            process.stdin.flush()
+            self.assertIn(" down --volumes --timeout 20", process.stdout.readline())
+            process.stdin.write("weiter\n")
+            process.stdin.flush()
+            self.assertEqual("IMAGES", process.stdout.readline().strip())
+            process.send_signal(signal.SIGTERM)
+            process.stdin.write("weiter\n")
+            process.stdin.flush()
+            _, stderr = process.communicate(timeout=10)
+            self.assertEqual(143, process.returncode, stderr)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.communicate()
+
+    def test_timeout_beendet_probe_mit_sigterm(self):
+        with tempfile.TemporaryDirectory() as verzeichnis:
+            marker = Path(verzeichnis) / "bereinigt"
+            code = """
+import signal, sys, time
+from pathlib import Path
+def beenden(signum, frame):
+    Path(sys.argv[1]).write_text("bereinigt")
+    sys.exit(143)
+signal.signal(signal.SIGTERM, beenden)
+time.sleep(120)
+"""
+            with self.assertRaises(subprocess.TimeoutExpired):
+                fuehre_probe_aus([sys.executable, "-c", code, str(marker)], timeout=1)
+            self.assertEqual("bereinigt", marker.read_text())
+
     def test_werkzeugressourcen_sind_auf_das_testprojekt_begrenzt(self):
         with tempfile.TemporaryDirectory() as verzeichnis:
             override = probe.yaml_override(Path(verzeichnis), "kbdep-test", "db", "migration", "api",
@@ -104,6 +245,23 @@ class DeployComposeProbeTest(unittest.TestCase):
         self.assertIn('docker compose --project-name "$projekt"', runner)
         self.assertIn("down --remove-orphans --volumes", runner)
 
+    def test_restore_diagnose_zeigt_nur_sperrzaehler(self):
+        runner = (ROOT / "tools/probe-lokal.sh").read_text()
+        funktion = runner.split("show_diagnostics() {", 1)[1].split("\n}\n\nrun_probe()", 1)[0]
+        with tempfile.TemporaryDirectory() as verzeichnis:
+            log = Path(verzeichnis) / "probe.log"
+            log.write_text(
+                json.dumps({"zaehler": {"ORIGINAL_ZU_KURZ": 2, "SPERRE_FEHLT": 0},
+                            "dokumentIds": ["synthetisch"], "manifestIds": []}) + "\n"
+                + json.dumps({"zaehler": {"SONSTIG": 1}}) + "\n",
+                encoding="utf-8",
+            )
+            ergebnis = subprocess.run(
+                ["bash", "-c", "show_diagnostics() {" + funktion + "\n}\nshow_diagnostics \"$1\"", "_", str(log)],
+                check=True, capture_output=True, text=True,
+            )
+            self.assertEqual("Probe-Sperrprüfung: ORIGINAL_ZU_KURZ=2, SPERRE_FEHLT=0\n", ergebnis.stdout)
+
     def test_skript_ist_aufrufbar(self):
         result = subprocess.run(
             [sys.executable, str(PROBE), "--help"],
@@ -122,7 +280,7 @@ class DeployComposeProbeTest(unittest.TestCase):
         "Explizite Docker-Deploy-Probe; im CI-Schritt ARCHIV_DEPLOY_COMPOSE_PROBE=1 setzen.",
     )
     def test_deploy_compose_mit_vorversions_upgrade(self):
-        subprocess.run([sys.executable, str(PROBE)], cwd=ROOT, check=True, timeout=9000)
+        fuehre_probe_aus([sys.executable, str(PROBE)], timeout=9000)
 
 
 if __name__ == "__main__":

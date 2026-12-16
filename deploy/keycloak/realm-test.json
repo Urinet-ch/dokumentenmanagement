@@ -406,24 +406,47 @@
   "scopeMappings": [
     {
       "client": "archiv-pwa",
-      "roles": ["inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", "default-roles-urinet-archiv", "uma_authorization", "offline_access"]
+      "roles": [
+        "inhaber",
+        "mitarbeiter",
+        "treuhaender",
+        "geschaeftsstelle",
+        "default-roles-urinet-archiv",
+        "uma_authorization",
+        "offline_access"
+      ]
     },
     {
       "client": "archiv-verwaltung",
-      "roles": ["inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", "default-roles-urinet-archiv", "uma_authorization", "offline_access"]
+      "roles": [
+        "inhaber",
+        "mitarbeiter",
+        "treuhaender",
+        "geschaeftsstelle",
+        "default-roles-urinet-archiv",
+        "uma_authorization",
+        "offline_access"
+      ]
     }
   ],
   "clientScopeMappings": {
     "account": [
       {
         "client": "account-console",
-        "roles": ["manage-account", "view-profile"]
+        "roles": [
+          "manage-account",
+          "view-profile"
+        ]
       }
     ],
     "realm-management": [
       {
         "client": "archiv-verwaltung",
-        "roles": ["query-users", "view-users", "manage-users"]
+        "roles": [
+          "query-users",
+          "view-users",
+          "manage-users"
+        ]
       }
     ]
   },
@@ -1226,6 +1249,37 @@
       "attributes": {
         "mandant": [
           "urinet"
+        ]
+      },
+      "realmRoles": [
+        "inhaber",
+        "default-roles-urinet-archiv"
+      ],
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test-Passwort-1",
+          "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Test",
+          "secretData": "{\"value\": \"urinet-archiv-test-otp-nur-lokal\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
+      "username": "inhaber-privat-archiv",
+      "enabled": true,
+      "email": "inhaber-privat-archiv@example.invalid",
+      "emailVerified": true,
+      "firstName": "Inhaber",
+      "lastName": "urinet",
+      "attributes": {
+        "mandant": [
+          "fabian-aschwanden"
         ]
       },
       "realmRoles": [

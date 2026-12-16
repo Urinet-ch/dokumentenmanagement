@@ -96,6 +96,12 @@ trap aufräumen EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+quellstufe=${ARCHIV_RESTORE_UEBUNG_QUELLSTUFE:-A}
+case "$quellstufe" in
+  A|B) ;;
+  *) printf 'FEHLER  Ungültige Quellstufe der Restore-Übung.\n' >&2; exit 2 ;;
+esac
+
 for programm in bash mvn docker age age-keygen openssl curl tar awk grep cmp jq python3; do
   voraussetzung "$programm"
 done
@@ -282,6 +288,7 @@ test_maven() {
     -Darchiv.restore.e2e=true
     "-Darchiv.restore.phase=$phase"
     "-Darchiv.restore.stufe=$stufe"
+    "-Darchiv.restore.quellstufe=$quellstufe"
     "-Darchiv.restore.bucket-praefix=$praefix"
     "-Darchiv.restore.state=$temp/zustand.properties"
     "-Darchiv.restore.verzeichnis=$temp/entschluesselt"
