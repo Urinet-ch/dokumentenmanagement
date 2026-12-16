@@ -52,7 +52,7 @@ class AuftragAlarmMigrationTest {
                             select count(*) from pg_proc p join pg_class t on t.oid = 'public.auftrag_alarm'::regclass
                             where p.oid = 'public.auftrag_alarm_neuer_fehler()'::regprocedure
                               and p.proowner = t.relowner and p.prosecdef
-                              and p.proconfig @> array['search_path=pg_catalog, public']
+                              and p.proconfig @> array['search_path=pg_catalog, public, pg_temp']
                             """)).isEqualTo(1);
                     befehl.execute("grant usage on schema public to " + rolle);
                     befehl.execute("grant select (id), update (status) on public.auftrag to " + rolle);

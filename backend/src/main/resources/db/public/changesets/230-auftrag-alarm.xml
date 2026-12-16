@@ -34,7 +34,7 @@
         </createTable>
         <sql splitStatements="false">
             create function public.auftrag_alarm_neuer_fehler() returns trigger
-            language plpgsql security definer set search_path = pg_catalog, public as $$
+            language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
             begin
                 if new.status = 'FEHLER' and (tg_op = 'INSERT' or old.status != 'FEHLER') then
                     insert into public.auftrag_alarm (mandant, auftrag_id, typ, zeitpunkt, fehler_id)
