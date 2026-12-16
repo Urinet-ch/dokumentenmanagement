@@ -23,6 +23,7 @@ indirekt auch den CI-Nachweis für einen neuen Deploy.
 | `backend/src/test/java/ch/urinet/archiv/sicherheit/ExportKeycloak.java` | `axllent/mailpit:v1.33.1` und `curlimages/curl:8.23.0`, je SHA-256-Digest | CI bei den betreffenden Tests; Deploy indirekt |
 | Testcontainers, von Quarkus-Dev-Services sowie Backend- und SFTP-Tests genutzt | Hilfsimages für Aufräumen, Startprüfung und Host-Zugriff, insbesondere `testcontainers/ryuk`, `alpine` und `alpine/socat`; Tags aus der jeweiligen Bibliotheksversion, keine Pins im Repository | CI je nach Testpfad; Deploy indirekt |
 | `docker/setup-buildx-action` in CI `backend` und `gruppen` | `moby/buildkit:buildx-stable-1`, Standard des `docker-container`-Treibers; kein Digest im Workflow | CI; Deploy indirekt. Der Action-SHA pinnt nicht das BuildKit-Image |
+| CI `wordpress`, `@wordpress/env` 12.2.0 und `.wp-env.json` | `mariadb:lts`, `wordpress:php8.2` und `wordpress:cli-php8.2`; nur Tags, von wp-env für Entwicklungs- und Testdienste verwendet | CI `wordpress` und damit Testvollständigkeit; Deploy indirekt |
 | `.github/scripts/lade-devservices-images.sh` in `backend` und `gruppen` | liest PostgreSQL, Keycloak, MinIO und Mailpit aus den genannten Konfigurationen; keine eigenen Versionen | Vorladen allein blockiert nicht: Fehler werden unterdrückt; die späteren Starts können CI blockieren |
 
 Der BuildKit-Cache `type=gha` und der Maven-Cache ersetzen weder den
@@ -30,6 +31,11 @@ BuildKit-Start noch alle Image-Pulls. Die Dev-Service- und Testcontainers-Images
 liegen im Docker-Daemon; Buildx mit `docker-container` besitzt zusätzlich eine
 eigene Registry-Konfiguration. Der `docker`-Job und der Deploy nutzen
 `docker build`, nicht die beiden Buildx-Actions.
+
+Der WordPress-Job erzeugt seine Dockerfiles über wp-env und startet zusätzlich
+MariaDB per Compose. Die Tags sind im npm-Paket vorgegeben und nicht durch
+den npm-Lockfile als Image-Digest fixiert. phpMyAdmin ist in der aktuellen
+Konfiguration nicht aktiviert und wird daher nicht bezogen.
 
 Zur Abgrenzung: Keycloak (`quay.io/keycloak/keycloak:26.8.3-0`, Dev-Service
 nur Tag, Dockerfile mit Digest), MinIO (`cgr.dev/chainguard/minio:latest`
@@ -69,7 +75,8 @@ den BuildKit-Mirror und berücksichtigt auch den separaten Ceph-Lauf. Der
 Daemon-Mirror betrifft den Bootstrap des BuildKit-Containers, die Pulls der
 Dev Services, Compose und Testcontainers sowie `docker build`; der
 BuildKit-Mirror betrifft die Basisimages der Buildx-Builds. Andere Registries
-werden nicht umgeleitet. Die Einstellung ist ausschliesslich für frische,
+werden nicht umgeleitet. Der WordPress-Job erhält denselben Daemon-Mirror.
+Die Einstellung ist ausschliesslich für frische,
 dedizierte GitHub-Runner gedacht, nicht für gemeinsam genutzte Rechner oder
 Server.
 
