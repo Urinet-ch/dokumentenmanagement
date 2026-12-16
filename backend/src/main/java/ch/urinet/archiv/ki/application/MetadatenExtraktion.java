@@ -223,7 +223,7 @@ public class MetadatenExtraktion {
         String kennung = ErfassungPrompt.hash(systemPrompt, schemaKennung, ki.artCodes(anfrage),
                 ErfassungPrompt.BILDWEG);
         if (!ErfassungPrompt.GATE_KENNUNG.equals(kennung)) {
-            LOG.warnf("KI-Vorschlag für Dokument %s mit Prompt %s statt %s aus Gate 0 (Mandantenname oder Arten "
+            LOG.warnf("KI-Vorschlag für Dokument %s mit Prompt %s statt %s aus dem Gate (Mandantenname oder Arten "
                     + "weichen ab)", eingabe.dokumentId(), kennung, ErfassungPrompt.GATE_KENNUNG);
         }
         String verbrauchszweck = eingabe.steuerNachlauf()
