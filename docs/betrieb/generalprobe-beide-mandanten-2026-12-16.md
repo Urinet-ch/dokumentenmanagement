@@ -45,3 +45,32 @@ wurden nicht geprüft. Der Steuer-CSV ist kein Jahresexport-ZIP.
   Die Zustellung im Betrieb ist separat nachzuweisen.
 - Der Rauchtest liefert bei einer ungültigen Basisadresse Exit 1, nicht Exit 2.
   Die Anleitung `rauchtest-go.md` wurde entsprechend präzisiert.
+
+## Nachtrag: Wiederholung auf Stufe B, 16.12.2026
+
+Lokal mit der Produktions-Compose, Profil `prod`, synthetischen Daten, MinIO und Keycloak 26.8.3.
+Stand `508019f7c` (#757 mit `main` `dacc53f43`), frische Datenbank. Kein Betriebsnachweis.
+
+| Prüfpunkt | Ergebnis |
+| --- | --- |
+| Migration auf leerer Datenbank | bestanden, Exit 0 |
+| Mandantenanlage nach damaliger Anleitung | Exit 3 bei beiden Mandanten, weil dem Aufruf Secret-Dateien fehlten; mit #1446 berichtigt |
+| Mandantenanlage mit ergänztem Aufruf | bestanden, Exit 0 für `urinet` und `fabian-aschwanden` |
+| `mandant pruefen` nach der Anlage, ohne laufendes Keycloak | beide Exit 0; KI-Freigabe nur bei `urinet` |
+| Start aller Dienste | gesund, keine Speicherabbrüche oder Neustarts |
+| Anmeldung mit Passwort und TOTP | bestanden, Mandant und Rolle stimmen |
+| Upload bis Archivierung | bestanden, Originale bytegleich |
+| Sperre | `urinet` mit gesetzlicher Frist; private Arten ohne gesetzliche Pflicht und darum ohne Sperre, gemäss Konzept |
+| Suche, Jahresexport | bestanden in beiden Mandanten |
+| Mandantentrennung | bestanden, je 404 in beide Richtungen |
+| `taeglich.sh` mit beiden Mandanten | bestanden, Exit 0; ohne den privaten Mandanten in der Liste bricht der Lauf wie vorgesehen ab |
+| Budget | 3040 MiB / 1.7 CPU |
+
+KBPROBELAUF-01 und KBPROBELAUF-02 sind damit lokal nicht mehr aufgetreten (#1434, #1429).
+
+**Beachten:** Läuft Keycloak mit eingerichtetem Verwaltungsclient und fehlt noch ein Inhaber, meldet
+`mandant pruefen` «FEHLT: Inhaber» und endet mit Exit 1. Zuerst die Inhaber-Konten anlegen, dann prüfen.
+
+**Nicht geprüft:** Zeitstempeldienste und vollständiges Manifest, KI-Vorschläge und Einbettungen,
+Wirkung der Bucket-Regeln im produktiven Objektspeicher, Rückspielen der Sicherung, Zweitkopie,
+Mailversand, Passkeys, Scan-Eingang, HTTPS, Oberfläche und Jahreswechsel.

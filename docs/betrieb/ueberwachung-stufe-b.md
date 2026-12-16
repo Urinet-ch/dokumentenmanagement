@@ -1,4 +1,4 @@
-# Überwachung vor dem Wechsel auf Stufe B
+# Überwachung beim Wechsel auf Stufe B
 
 Vorbereitung für Aufgabe 31.5, Stand 12.12.2026. **Nicht eingerichtet und kein Betriebsnachweis.** Fabian richtet
 Monitoring und Alarmweg über das freigegebene Infra-Verfahren ein und hält Zustellung und Ergebnisse ausserhalb des
@@ -31,6 +31,11 @@ bereits bestätigten Betrieb. «Fehlt» bezeichnet eine nicht vorhandene Funktio
 Stunde. Bei Versandfehlern bleibt die Meldung offen; nach einem Abbruch oder unklaren Versandfehler sind Wiederholungen
 möglich. Bestehende Fehler beim Einspielen werden nicht nachträglich gemeldet. Die Einrichtung und der Nachweis der
 Zustellung bleiben offen; die Überwachung der Kennzahlen und fehlender Reihen bleibt Aufgabe von Infra.
+
+**Entscheid Fabian 16.12.2026:** Alarme für fehlgeschlagene Aufträge 31.5 werden nach dem Wechsel und vor den ersten echten
+Belegen eingerichtet und geprüft. Bis dahin fehlgeschlagene Aufträge täglich manuell prüfen und das Ergebnis
+geschützt dokumentieren. Die App-Mail ersetzt keinen Alarm für fehlgeschlagene Aufträge; Einrichtung und Zustellung bleiben offen.
+Alle übrigen Nachweise der Überwachung bleiben vor dem Wechsel erforderlich.
 
 ## Messpunkte und Alarme
 
@@ -176,7 +181,7 @@ isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven D
    Ausfall und fehlende Messung getrennt simulieren und den unabhängigen Alarmweg kontrollieren.
 2. **Interne Kennzahlen und Fehleraufträge.** Zu installieren: interner Abruf, Fehlerauftragsalarm je aktivem
    Mandanten, Alarm für fehlende Reihen sowie die übrigen Kennzahlen und JVM-Schwellen. Nachweis: Regel, Schwelle,
-   Wartezeit und Zustellung. Wie prüfen: synthetischen Fehlerauftrag und fehlende Messreihe getrennt prüfen.
+   Wartezeit und Zustellung. Wie prüfen: synthetischen Fehlerauftrag und fehlende Messreihe getrennt prüfen; Alarme für fehlgeschlagene Aufträge nach dem Wechsel und vor echten Belegen nachweisen; bis dahin täglich manuell prüfen.
 3. **App-Mail und Sicherung.** Zu installieren: Empfänger und Secret-Datei über den freigegebenen Deploy-Weg;
    Sicherungsprüfung nach nachgewiesenem erstem Sicherungslauf und bei laufender täglicher Sicherung einschalten und Workflow-Fehler unabhängig melden. Nachweis:
    zugestellte Test-Mail und unabhängiger Sicherungsalarm. Wie prüfen: synthetischen App-Alarm und fehlgeschlagenen
@@ -196,4 +201,4 @@ isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven D
    geprüfter Commit, Zustellung, Ergebnisse und Verweis auf Betriebsnachweise ausserhalb des Repos. Wie prüfen:
    alle obigen Fälle sowie Rückkehr zum Normalzustand durchgehen. Erst nach allen Nachweisen darf Fabian 31.5 abhaken.
 
-Solange Einrichtung oder Nachweise fehlen, bleibt 31.5 offen und der Wechsel ist nicht freigegeben.
+Solange Einrichtung oder Nachweise fehlen, bleibt 31.5 offen. Die verschobenen Alarme für fehlgeschlagene Aufträge verhindern den Wechsel nicht, müssen aber vor den ersten echten Belegen belegt sein.

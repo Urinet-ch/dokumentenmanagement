@@ -1,6 +1,6 @@
 # Go/No-go am 18.12.2026
 
-Stand der Unterlagen: 12.12.2026, abends. Diese Seite ordnet die Entscheide für den Wechsel am 17.12. und das Go am
+Stand der Entscheide: 16.12.2026. Diese Seite ordnet die Entscheide für den Wechsel am 17.12. und das Go am
 18.12. Sie ist weder Betriebsanweisung noch Betriebsnachweis. Keine Häkchen, Betriebswerte, Zugangsdaten,
 Beleginhalte oder personenbezogenen Angaben hier eintragen. Massgeblich bleiben die freigegebenen Verfahren,
 die Aufgaben in den Specs und das geschützte Wechselprotokoll. Ein PR, Merge, Test oder diese Seite belegt
@@ -9,15 +9,14 @@ keinen erfolgreichen Betrieb.
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12. **ohne echte Belege**. Echte
 Eingänge bleiben geschlossen; auch Kopien echter Belege sind ausgeschlossen. Der aktive Penetrationstest und
 echte Belege folgen erst nach Behebung der hohen Befunde; der Test braucht eine getrennte Testinstanz und einen
-menschlichen Prüfer. Die Security-Abnahme 44.7 bleibt vor dem Wechsel 31.7 erforderlich; der externe Test 45.4
+menschlichen Prüfer. Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts folgen vor den ersten echten Belegen; der externe Test 45.4
 folgt nach 44.7. Die formelle Freigabe nach 31.8 für echte Belege bleibt offen. Ein Go für Stufe B ohne echte
 Belege ist keine solche Freigabe. Die übrigen geltenden Wechselvoraussetzungen bleiben bestehen. Aufgabe 31.6 darf
 nach dem Start erfolgen. Die vollständige Nachweisliste für echte Belege steht in
 der [Go/No-go-Checkliste](./start-echtbelege.md).
 
 Die [Checkliste](./start-echtbelege.md) und das [Wechseldrehbuch](./wechsel-stufe-b.md) unterscheiden ebenfalls
-zwischen dem Start ohne echte Belege und deren gesonderter Freigabe. Die unveränderten Spec-Abhängigkeiten
-einschliesslich 44.7 vor 31.7 bleiben verbindlich.
+zwischen dem Start ohne echte Belege und deren gesonderter Freigabe. Die verschobenen Nachweise stehen in der Checkliste und bleiben vor 31.8 erforderlich.
 Der [Notfallleitfaden](./notfall.md) ist ein öffentlicher Entwurf und ersetzt weder die versiegelten
 Notfallunterlagen noch deren Prüfung und Freigabe.
 
@@ -32,13 +31,13 @@ Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und 
 | Gate | Zuständig | Termin | Nachweis / aktueller Stand | Status | Anleitung |
 | --- | --- | --- | --- | --- | --- |
 | 31.2 – Stufenwerte und Prüfungen für Stufe B | Fabian / Infra | 17.12.2026 | [Wechseldrehbuch](./wechsel-stufe-b.md); Repo- und Deploy-Prüfung nicht als Betriebsnachweis belegt | offen | [Wechseldrehbuch](./wechsel-stufe-b.md) |
-| 31.4 – Sicherung und vollständige Restore-Probe mit synthetischen Daten | Fabian / Infra / QA | 16.12.2026 | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md): lokale Prüfungen, kein vollständiger Lauf | offen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
-| 31.5 – Überwachung und Alarmierung | Fabian / Infra | 15.12.2026 | [Überwachungsstatus](./ueberwachung-stufe-b.md): nicht eingerichtet, kein Betriebsnachweis | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
+| 31.4 – Sicherung und Restore-Probe | Fabian / Infra / QA | offene Ergänzungen vor echten Belegen | [Laufnachweis](./restore-probe-lauf-2026-12.md): A-Lauf für `urinet` genügt für den Wechsel (Entscheid 16.12.); Zweitkopie und privater Mandant auf B | Ergänzungen offen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
+| 31.5 – Überwachung und Alarmierung | Fabian / Infra | Alarme für fehlgeschlagene Aufträge nach Wechsel, vor echten Belegen | [Überwachung](./ueberwachung-stufe-b.md); Aufträge bis dahin täglich manuell prüfen | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
 | 29.10 – synthetischer Probelauf | Fabian / QA | vor Schreibstopp am 16.12.2026 | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
 | 31.7 – Wechsel und Bereinigung | Fabian / Infra | 17.12.2026 | [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md): unausgefüllt, keine Ausführung belegt | offen | [Wechseldrehbuch](./wechsel-stufe-b.md) |
-| 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | bis 15.12.2026, vor 31.7 | [Entscheidungsblatt 44.7](../sicherheit/abnahme-44-7-entscheidungsblatt.md); [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md): Entwurf, keine Abnahme | **Go von Fabian am 15.12.2026** (Abnahme 44.7 erteilt, Chat-Entscheid); die im [Entscheidungsblatt](../sicherheit/abnahme-44-7-entscheidungsblatt.md) genannten Bedingungen sind damit nicht nachgewiesen. Offen: Nachweise zu SR-B12-03, SR-B13-04 und SR-B14-01, Prüfliste Betrieb, passive ZAP-Baseline, Freigabe des Abschlussberichts | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) |
+| 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe Abschlussbericht nicht belegt; Wechsel nicht blockiert (Entscheid 16.12.) | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) |
 | Rauchtest nach dem Stufe-B-Deploy | Fabian | 18.12.2026 | [Rauchtest-Anleitung](./rauchtest-go.md): kein Laufnachweis vorhanden | offen | [Rauchtest-Anleitung](./rauchtest-go.md) |
-| 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor 44.7 am 15.12.2026 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) erstellt, Ausführung und [Staging-Baseline](./zap-baseline-staging.md) offen; [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |
+| 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor echten Belegen und vor Abschluss 44.7 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) erstellt, Ausführung und [Staging-Baseline](./zap-baseline-staging.md) offen; [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |
 | Erster Sicherungslauf auf Stufe B | Fabian / Infra | 17.12.2026 | [Sicherungsanleitung](../../deploy/backup/README.md): Lauf und Prüfung nicht belegt | offen | [Sicherungsanleitung](../../deploy/backup/README.md) |
 | Alarmzustellung für Überwachung, Probe und Sicherung | Fabian / Infra | 15.–17.12.2026 gemäss den jeweiligen Gates | [Überwachungsstatus](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md): Zustellung nicht geprüft | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | Go Stufe B ohne echte Belege | Fabian | 18.12.2026 | [Security-Berichtsentwurf](../sicherheit/abschlussbericht-2026-12.md) und diese Liste; Entscheid am Go-Termin noch ausstehend | Entscheid Fabian | [Wechseldrehbuch](./wechsel-stufe-b.md) |
@@ -51,21 +50,22 @@ Belege fest. Die [Aufgabenübersicht](../aufgabenstand-2026-12-09.md) ist eine h
 
 ### Vor dem Wechsel: Restore-Probe und Überwachung
 
-Die Sicherung samt Zweitkopie, vollständige Restore-Probe mit synthetischen Daten und Alarmprüfung aus 31.4 sowie
-die Überwachung und Alarmierung aus 31.5 sind Voraussetzungen für 31.7, nicht nachgelagerte Schritte. Auch der
-synthetische Probelauf 29.10 und die Security-Abnahme 44.7 müssen vor dem Wechsel nachgewiesen sein. Die
-Restore-Probe ist für den 16.12. geplant.
-Die Repo-Tests und die vorhandenen Workflow-Läufe sind dafür allein nicht ausreichend.
+Der erfolgreiche Stufe-A-Restore-Lauf für `urinet` vom 15.12. genügt für den Wechsel (Entscheid Fabian
+16.12.2026). Zweitkopie und private Restore-Abdeckung sind auf B vor echten Belegen nachzuweisen. Die
+Alarme für fehlgeschlagene Aufträge 31.5 folgen nach dem Wechsel vor echten Belegen; bis dahin täglich manuell prüfen. Prüfliste
+Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts aus 44.7 folgen ebenfalls vor echten Belegen.
+Die übrigen Wechselvoraussetzungen einschliesslich der übrigen Nachweise zu 31.5, 31.11–31.15 und 44.6
+bleiben bestehen. 44.6: SR-B12-03, SR-B13-04 und SR-B14-01 sind offen. Repo-Tests ersetzen keine Betriebsnachweise.
 
-**Abbruch:** Ein Systemlauf, ein erforderlicher Alarm, ein Zählvergleich oder ein Betriebsnachweis fehlt, ist rot
+**Abbruch:** Ein für den Wechsel erforderlicher Systemlauf, Alarm, Zählvergleich oder Betriebsnachweis fehlt, ist rot
 oder lässt sich nicht dem freigegebenen Stand zuordnen. In diesem Fall keinen Wechsel beginnen; Fabian entscheidet
 über Massnahmen und Termin. Bis dahin bleibt Stufe A auf Testdaten beschränkt.
 
-### 17.12: Wechsel, dann Bereinigung
+### 17.12: Bereinigung, dann Wechsel
 
-1. **Vorprüfung und letzter Stufe-A-Deploy.** Fabian/Infra gleichen freigegebene Compose-Datei, Ziel, Inventar,
-   Bereitschaft der anderen Anwendungen und alle Gates ab. Nach dem Schreibstopp am 16.12. darf der letzte
-   Stufe-A-Deploy keine neuen Schreibzugriffe eröffnen. Die Stufe-B-Netze sind gesondert zu prüfen.
+1. **Vorprüfung.** Fabian/Infra gleichen freigegebene Compose-Datei, Ziel, Inventar, Bereitschaft der anderen
+   Anwendungen und die geltenden Wechselvoraussetzungen ab. Ein letzter Stufe-A-Deploy entfällt. Die Stufe-B-Netze
+   sind gesondert zu prüfen.
 
    **Abbruch:** Ein Gate fehlt, das Ziel oder Inventar ist unvollständig, ein Eingang schreibt noch oder die
    Stufe-B-Konfiguration ist nicht freigegeben. **Rückweg:** vor der Bereinigung im Testbetrieb bleiben und den
@@ -91,15 +91,14 @@ oder lässt sich nicht dem freigegebenen Stand zuordnen. In diesem Fall keinen W
    sein.
 
    **Abbruch:** Deploy, Health, Netzprüfung, Anmeldung oder Zielabgleich schlägt fehl. Echte Belege bleiben
-   gesperrt. Der Workflow-Rollback setzt Images zurück, nicht automatisch Compose-Konfiguration, Volumes oder
-   Datenbankschema; ein gesunder Rückweg ist daher nicht vorausgesetzt. Nur nach dem freigegebenen
-   Deploy-/Rollback-Verfahren weiterarbeiten.
+   gesperrt. Eingänge geschlossen halten, Korrektur per PR und neuen Deploy durchführen; kein Rückbau auf A.
+   Ein Workflow-Rollback setzt nicht automatisch Compose-Konfiguration, Volumes oder Datenbankschema zurück.
 
 ### 18.12: Betriebsprüfung und Go/No-go
 
 Vor dem Entscheid prüft Fabian die Nachweise der Checkliste am tatsächlich ausgerollten Stand: Health und
-Überwachung nach dem Wechsel, funktionierende Alarmierung und die geltenden Wechselvoraussetzungen einschliesslich
-der vor dem Wechsel erforderlichen Security-Abnahme 44.7.
+Überwachung nach dem Wechsel und die geltenden Wechselvoraussetzungen. Die Alarme für fehlgeschlagene Aufträge folgen vor echten
+Belegen; bis dahin täglich manuell prüfen. Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts folgen ebenfalls vor echten Belegen.
 Die Stufe-A-Restore-Probe nach 31.4 ersetzt nicht die spätere Stufe-B-Probe 31.9.
 
 **Go ohne echte Belege** erteilt ausschliesslich Fabian und dokumentiert es im Wechselprotokoll, wenn die dafür
@@ -126,8 +125,7 @@ stoppen und nach dem freigegebenen Wiederherstellungsverfahren vorgehen.
 - Falls ein Pflichtnachweis fehlt oder die Wartefrist beziehungsweise Sperren am 17.12. nicht eingehalten sind,
   Wechsel und Bereinigung verschieben; Fabian entscheidet dann über den Folgetermin.
 
-Die Security-Abnahme bis 15.12., die Restore-Probe am 16.12., der synthetische Probelauf vor dem Schreibstopp und
-die übrigen offenen Nachweise bleiben Voraussetzungen, keine bereits getroffenen Freigaben. Der aktive
-Penetrationstest und echte Dokumente folgen erst nach Behebung der hohen Befunde; der Test erfolgt auf einer
-getrennten Testinstanz durch einen menschlichen Prüfer. Die Leistungsmessung 31.6 bleibt nach dem Start geschuldet,
-ist aber kein Wechsel- oder Go-Gate.
+Prüfliste Betrieb, passiver ZAP-Lauf, Freigabe des Abschlussberichts, Zweitkopie, private Restore-Abdeckung und
+Alarme für fehlgeschlagene Aufträge bleiben vor echten Belegen
+geschuldet, nicht bereits erfüllte Nachweise. Der aktive Penetrationstest folgt nach Behebung der hohen Befunde
+und 44.7. Die Leistungsmessung 31.6 bleibt nach dem Start geschuldet, ist aber kein Wechsel- oder Go-Gate.
