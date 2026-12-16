@@ -213,13 +213,21 @@ public class PrueflaufHandler implements AuftragHandler {
             case MANIFEST_VERSIONEN -> manifeste(auftrag.mandant(), lauf, s);
             case ABGESCHLOSSEN -> throw new IllegalStateException("unerreichbar");
         };
+        Zaehler gesamt = lauf.zaehler().plus(ergebnis.zaehler());
+        List<Abweichung> erste = List.of();
+        if (ergebnis.weiter().phase() == Phase.ABGESCHLOSSEN && gesamt.abweichungen() > 0 && stufe != Stufe.P) {
+            List<Abweichung> abweichungen = new ArrayList<>(speichern.abweichungen(id, ABWEICHUNGEN_IN_MAIL));
+            ergebnis.abweichungen().stream().limit(ABWEICHUNGEN_IN_MAIL - abweichungen.size())
+                    .forEach(abweichungen::add);
+            erste = List.copyOf(abweichungen);
+        }
         if (!speichern.fortschreiben(auftrag, id, teil, ergebnis.weiter(), ergebnis.zaehler(),
                 ergebnis.abweichungen())) {
             LOG.infof("Prüflauf %s Teil %d schon festgehalten", id, teil);
             return;
         }
         if (ergebnis.weiter().phase() == Phase.ABGESCHLOSSEN) {
-            abschliessen(auftrag.mandant(), id, lauf.zaehler().plus(ergebnis.zaehler()));
+            abschliessen(auftrag.mandant(), id, gesamt, erste);
         }
     }
 
@@ -637,13 +645,12 @@ public class PrueflaufHandler implements AuftragHandler {
         }
     }
 
-    private void abschliessen(MandantCode mandant, UUID id, Zaehler zaehler) {
+    private void abschliessen(MandantCode mandant, UUID id, Zaehler zaehler, List<Abweichung> erste) {
         LOG.infof("Prüflauf %s abgeschlossen (Stufe %s): dateien=%d versionen=%d manifeste=%d verlaengert=%d "
                         + "nur_gezaehlt=%d abweichungen=%d", id, stufe, zaehler.dateien(), zaehler.versionen(),
                 zaehler.manifeste(), zaehler.verlaengert(), zaehler.nurGezaehlt(), zaehler.abweichungen());
         if (zaehler.abweichungen() > 0 && stufe != Stufe.P) {
-            benachrichtigung.prueflaufAbweichungen(mandant, id, zaehler,
-                    speichern.abweichungen(id, ABWEICHUNGEN_IN_MAIL));
+            benachrichtigung.prueflaufAbweichungen(mandant, id, zaehler, erste);
         }
     }
 

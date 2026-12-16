@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.mail;
 
 import ch.urinet.archiv.ablage.domain.Versionsseite;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Abweichung;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
@@ -149,6 +150,27 @@ class MailInhaberBenachrichtigungTest {
         });
         assertThatCode(() -> scheitert.prueflaufAbgebrochen(MANDANT, LAUF, 4, STAND, BISHER, ERSTE, FEHLER))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void berichtBeiVersandfehlerProtokolliertDieLaufIdUndWiederholtNicht() {
+        List<Mail> versuche = new ArrayList<>();
+        MailInhaberBenachrichtigung benachrichtigung = benachrichtigung("inhaber@example.invalid", mails -> {
+            versuche.addAll(List.of(mails));
+            throw new IllegalStateException("synthetischer Fehler");
+        });
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            assertThatCode(() -> benachrichtigung.prueflaufAbweichungen(MANDANT, LAUF, BISHER, ERSTE))
+                    .doesNotThrowAnyException();
+            assertThat(versuche).hasSize(1);
+            assertThat(log.eintraege())
+                    .filteredOn(e -> MailInhaberBenachrichtigung.class.getName().equals(e.getLoggerName()))
+                    .singleElement().satisfies(e -> assertThat(log.nachricht(e)).isEqualTo(
+                            "Benachrichtigung zum Prüflauf " + LAUF + " nicht versandt ("
+                                    + IllegalStateException.class.getName() + ")"));
+            assertThat(log.volltext()).doesNotContain("synthetischer Fehler");
+        }
     }
 
     private static MailInhaberBenachrichtigung benachrichtigung(String empfaenger, Mailer mailer) {
