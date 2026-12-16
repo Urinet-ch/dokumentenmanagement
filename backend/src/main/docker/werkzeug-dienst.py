@@ -160,14 +160,18 @@ def valid_request(payload):
     return job, program, args, timeout
 
 
+# Durchgänge je Eintrag, wenn ihn ein laufendes Werkzeug während der Prüfung ersetzt; danach wird abgelehnt.
+WORKSPACE_VERSUCHE = 20
+
+
 def workspace_entry(entry, directory):
-    for versuch in range(2):
+    for versuch in range(WORKSPACE_VERSUCHE):
         try:
             vorher = entry.lstat()
         except (FileNotFoundError, NotADirectoryError):
             return None
         except OSError:
-            if versuch == 0:
+            if versuch < WORKSPACE_VERSUCHE - 1:
                 continue
             raise
 
@@ -206,7 +210,7 @@ def workspace_entry(entry, directory):
         except (FileNotFoundError, NotADirectoryError):
             return None
         except OSError:
-            if versuch == 0:
+            if versuch < WORKSPACE_VERSUCHE - 1:
                 continue
             raise
 
@@ -221,15 +225,15 @@ def workspace_entry(entry, directory):
             except OSError:
                 unveraendert = False
         if not unveraendert:
-            if versuch == 0:
+            if versuch < WORKSPACE_VERSUCHE - 1:
                 continue
             raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
         if grund is not None:
             raise ValueError(grund)
-        if erneut and versuch == 0:
+        if erneut and versuch < WORKSPACE_VERSUCHE - 1:
             continue
         if fehler is not None:
-            if versuch == 0:
+            if versuch < WORKSPACE_VERSUCHE - 1:
                 continue
             if isinstance(fehler, (FileNotFoundError, RuntimeError)) and stat.S_ISLNK(vorher.st_mode):
                 raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None

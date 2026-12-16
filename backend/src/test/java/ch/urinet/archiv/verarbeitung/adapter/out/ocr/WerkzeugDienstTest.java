@@ -451,6 +451,38 @@ class WerkzeugDienstTest {
                         else:
                             raise AssertionError(f'{aktion}: Link wurde angenommen')
 
+                def mehrfach_ersetzen(name, anlegen, austausche):
+                    job = root / name
+                    job.mkdir()
+                    intern = job / 'intern'
+                    intern.touch()
+                    eintrag = job / 'eintrag'
+                    anlegen(eintrag, intern)
+                    stand = {'anzahl': 0}
+                    def is_symlink_ersetzen(pfad, *args, **kwargs):
+                        ergebnis = original['is_symlink'](pfad, *args, **kwargs)
+                        if pfad == eintrag and stand['anzahl'] < austausche:
+                            stand['anzahl'] += 1
+                            neu = job / 'neu'
+                            anlegen(neu, intern)
+                            neu.replace(eintrag)
+                        return ergebnis
+                    with patch.object(pathlib.Path, 'is_symlink', is_symlink_ersetzen):
+                        dienst.workspace_entry(eintrag, job)
+                    return stand['anzahl']
+                anlagen = {
+                    'datei': lambda pfad, intern: pfad.touch(),
+                    'link': lambda pfad, intern: pfad.symlink_to(intern),
+                }
+                for name, anlegen in anlagen.items():
+                    assert mehrfach_ersetzen('mehrfach-' + name, anlegen, 2) == 2
+                    try:
+                        mehrfach_ersetzen('dauernd-' + name, anlegen, dienst.WORKSPACE_VERSUCHE)
+                    except ValueError as fehler:
+                        assert 'ungültigen Link' in str(fehler)
+                    else:
+                        raise AssertionError(f'{name}: dauernder Austausch wurde angenommen')
+
                 job = root / 'ziel-verschwindet'
                 job.mkdir()
                 ziel = job / 'ziel'
