@@ -400,6 +400,7 @@ assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=quelle' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe-buckets' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
+assert grep -q -- '-Darchiv.restore.quellstufe=A' "$MOCK_LOG"
 assert grep -q -- '-Darchiv.restore.verzeichnis=' "$MOCK_LOG"
 assert grep -q 'restore anmeldung' "$compose_file"
 assert grep -q 'restore anmeldung' "$repo_root/backend/src/main/java/ch/urinet/archiv/sicherung/adapter/in/kommando/RestoreAnmeldungKommando.java"
@@ -443,6 +444,22 @@ if grep -Eq 'docker (system )?prune|compose down -v' "$script"; then
   printf 'Der Restore-Lauf darf keine Ressourcen global oder ohne eigenes Compose-Projekt entfernen.\n' >&2
   exit 1
 fi
+
+: > "$MOCK_LOG"
+ARCHIV_RESTORE_UEBUNG_QUELLSTUFE=B "$script" >"$temp/stufe-b.stdout" 2>"$temp/stufe-b.stderr"
+assert grep -q -- '-Darchiv.restore.quellstufe=B' "$MOCK_LOG"
+assert grep -q '^OK      Vollständiger lokaler Sicherungs-Roundtrip abgeschlossen' "$temp/stufe-b.stdout"
+
+: > "$MOCK_LOG"
+if ARCHIV_RESTORE_UEBUNG_QUELLSTUFE=ungueltig "$script" >"$temp/stufe-ungueltig.stdout" \
+  2>"$temp/stufe-ungueltig.stderr"; then
+  printf 'Ungültige Quellstufe hätte abgelehnt werden müssen.\n' >&2
+  exit 1
+else
+  status=$?
+  assert test "$status" -eq 2
+fi
+assert test ! -s "$MOCK_LOG"
 
 : > "$MOCK_LOG"
 if MOCK_FAIL_MVN=1 "$script" >"$temp/fehler.stdout" 2>"$temp/fehler.stderr"; then

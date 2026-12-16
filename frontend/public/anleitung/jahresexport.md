@@ -1,5 +1,7 @@
 Unter «Jahresexport» erstellen Sie ein ZIP mit allen archivierten Belegen eines Geschäftsjahres, zum Beispiel für den Abschluss. Das Archiv erstellt den Export im Hintergrund; Sie müssen auf der Seite nicht warten.
 
+Der Jahresexport steht auch im Privatmandanten zur Verfügung. Für Treuhänder gelten dort die Regeln unter «Treuhänder im Privatmandanten».
+
 ## Export anfordern
 1. Öffnen Sie in der Seitenleiste «Jahresexport».
 2. Geben Sie unter «Geschäftsjahr» das Jahr ein. Vorgeschlagen ist das Vorjahr. Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.
