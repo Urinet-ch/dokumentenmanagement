@@ -400,8 +400,9 @@ class WerkzeugDienstTest {
                                 if aktion == 'neu_aussen':
                                     raise AssertionError(f'{punkt}: ersetzter Link wurde angenommen')
                         assert aufruf['anzahl'] == 1, (punkt, aktion, aufruf, methodenaufrufe)
-                        assert linkpruefungen['anzahl'] == (1 if aktion == 'loeschen' else 2), (
-                            punkt, aktion, linkpruefungen, aufruf, methodenaufrufe)
+                        if aktion != 'neu_aussen':
+                            assert linkpruefungen['anzahl'] == (1 if aktion == 'loeschen' else 2), (
+                                punkt, aktion, linkpruefungen, aufruf, methodenaufrufe)
                         assert (not link.exists()) if aktion == 'loeschen' else link.is_symlink()
                         if aktion == 'neu_intern':
                             assert link.resolve() == intern_neu
@@ -424,6 +425,65 @@ class WerkzeugDienstTest {
                         pass
                     else:
                         raise AssertionError(f'Dauerhaft ungültiger Link {name} wurde angenommen')
+                for aktion in ('loeschen', 'datei', 'intern'):
+                    job = root / ('aussen-' + aktion)
+                    job.mkdir()
+                    link = job / 'link'
+                    extern = root / ('aussen-ziel-' + aktion)
+                    extern.touch()
+                    intern = job / 'intern'
+                    intern.touch()
+                    link.symlink_to(extern)
+                    def resolve_aussen(pfad, *args, **kwargs):
+                        ergebnis = original['resolve'](pfad, *args, **kwargs)
+                        if pfad == link:
+                            link.unlink()
+                            if aktion == 'datei':
+                                link.touch()
+                            elif aktion == 'intern':
+                                link.symlink_to(intern)
+                        return ergebnis
+                    with patch.object(pathlib.Path, 'resolve', resolve_aussen):
+                        try:
+                            dienst.workspace_entry(link, job)
+                        except ValueError as fehler:
+                            assert 'Link ausserhalb des Auftrags' in str(fehler)
+                        else:
+                            raise AssertionError(f'{aktion}: Link wurde angenommen')
+
+                job = root / 'ziel-verschwindet'
+                job.mkdir()
+                ziel = job / 'ziel'
+                ziel.touch()
+                link = job / 'link'
+                link.symlink_to(ziel)
+                aufrufe = []
+                def ziel_is_file(pfad, *args, **kwargs):
+                    if pfad == ziel:
+                        aufrufe.append(pfad)
+                        ziel.unlink()
+                    return original['is_file'](pfad, *args, **kwargs)
+                with patch.object(pathlib.Path, 'is_file', ziel_is_file):
+                    assert dienst.workspace_entry(link, job) is None
+                assert aufrufe == [ziel]
+
+                job = root / 'schleife-ohne-runtimeerror'
+                job.mkdir()
+                link = job / 'link'
+                link.symlink_to(link)
+                def resolve_schleife(pfad, *args, **kwargs):
+                    return link if pfad == link else original['resolve'](pfad, *args, **kwargs)
+                with patch.object(pathlib.Path, 'resolve', resolve_schleife):
+                    try:
+                        dienst.workspace_entry(link, job)
+                    except ValueError:
+                        pass
+                    else:
+                        raise AssertionError('Schleife wurde angenommen')
+
+                job = root / 'kein-verzeichnis'
+                job.touch()
+                assert dienst.workspace_entry(job / 'datei', root) is None
                 """;
         Path wurzel = Files.createDirectory(arbeit.resolve("link-races"));
         Process prozess = new ProcessBuilder("python3", "-c", script,

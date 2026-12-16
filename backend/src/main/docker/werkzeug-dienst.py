@@ -164,7 +164,7 @@ def workspace_entry(entry, directory):
     for versuch in range(2):
         try:
             vorher = entry.lstat()
-        except FileNotFoundError:
+        except (FileNotFoundError, NotADirectoryError):
             return None
         except OSError:
             if versuch == 0:
@@ -174,13 +174,28 @@ def workspace_entry(entry, directory):
         groesse = None
         fehler = None
         grund = None
+        linkziel = None
+        erneut = False
         try:
+            if stat.S_ISLNK(vorher.st_mode):
+                linkziel = os.readlink(entry)
             if entry.is_symlink():
                 ziel = entry.resolve()
                 if not ziel.is_relative_to(directory):
-                    grund = "Arbeitsverzeichnis enthält einen Link ausserhalb des Auftrags"
-                elif ziel.exists() and not ziel.is_file():
-                    grund = "Arbeitsverzeichnis enthält einen ungültigen Link"
+                    raise ValueError("Arbeitsverzeichnis enthält einen Link ausserhalb des Auftrags")
+                try:
+                    ziel.stat()
+                except (FileNotFoundError, NotADirectoryError):
+                    pass
+                except OSError as error:
+                    if error.errno == errno.ELOOP:
+                        raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
+                    raise
+                if ziel.exists() and not ziel.is_file():
+                    if ziel.exists():
+                        grund = "Arbeitsverzeichnis enthält einen ungültigen Link"
+                    else:
+                        erneut = True
             if grund is None and entry.is_file():
                 groesse = entry.stat().st_size
         except (OSError, RuntimeError) as error:
@@ -188,7 +203,7 @@ def workspace_entry(entry, directory):
 
         try:
             nachher = entry.lstat()
-        except FileNotFoundError:
+        except (FileNotFoundError, NotADirectoryError):
             return None
         except OSError:
             if versuch == 0:
@@ -198,13 +213,21 @@ def workspace_entry(entry, directory):
         unveraendert = (vorher.st_dev, vorher.st_ino, stat.S_IFMT(vorher.st_mode)) == (
             nachher.st_dev, nachher.st_ino, stat.S_IFMT(nachher.st_mode))
         if unveraendert and stat.S_ISLNK(vorher.st_mode):
-            unveraendert = vorher.st_ctime_ns == nachher.st_ctime_ns
+            try:
+                unveraendert = (vorher.st_ctime_ns == nachher.st_ctime_ns
+                                 and linkziel is not None and linkziel == os.readlink(entry))
+            except (FileNotFoundError, NotADirectoryError):
+                return None
+            except OSError:
+                unveraendert = False
         if not unveraendert:
             if versuch == 0:
                 continue
             raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
         if grund is not None:
             raise ValueError(grund)
+        if erneut and versuch == 0:
+            continue
         if fehler is not None:
             if versuch == 0:
                 continue
