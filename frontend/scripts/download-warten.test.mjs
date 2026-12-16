@@ -3,20 +3,55 @@ import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import { downloadWarten } from '../e2e/hilfen/download-warten.mjs';
 
-test('nimmt einen während des Klicks bereits eingetroffenen Download', async () => {
-  const download = {};
-  const downloads = [];
+test('erfasst einen sofortigen Download ab dem Klick und ignoriert alte und fremde Downloads', async () => {
   const ereignisse = new EventEmitter();
-  ereignisse.on('download', (datei) => downloads.push(datei));
-  ereignisse.emit('download', download);
-  assert.equal(await downloadWarten(downloads, ereignisse, AbortSignal.timeout(100)), download);
+  const alt = { name: 'alt' };
+  const download = { name: 'neu' };
+  ereignisse.emit('download', alt);
+  const ergebnis = await downloadWarten(
+    ereignisse,
+    () => {
+      ereignisse.emit('download', alt);
+      ereignisse.emit('download', download);
+    },
+    (datei) => datei.name === 'neu',
+    AbortSignal.timeout(100),
+  );
+  assert.equal(ergebnis, download);
+  assert.equal(ereignisse.listenerCount('download'), 0);
 });
 
-test('wartet auf einen späteren Download und bricht ohne Ereignis ab', async () => {
-  const download = {};
+test('wartet auf einen späteren Download und räumt bei Fehlern auf', async () => {
   const ereignisse = new EventEmitter();
-  const ergebnis = downloadWarten([], ereignisse, AbortSignal.timeout(1_000));
-  ereignisse.emit('download', download);
+  const download = {};
+  const ergebnis = downloadWarten(
+    ereignisse,
+    () => {
+      setImmediate(() => ereignisse.emit('download', download));
+    },
+    () => true,
+    AbortSignal.timeout(1_000),
+  );
   assert.equal(await ergebnis, download);
-  await assert.rejects(downloadWarten([], ereignisse, AbortSignal.abort()), { name: 'AbortError' });
+  await assert.rejects(
+    downloadWarten(
+      ereignisse,
+      () => {},
+      () => true,
+      AbortSignal.abort(),
+    ),
+    { name: 'AbortError' },
+  );
+  await assert.rejects(
+    downloadWarten(
+      ereignisse,
+      () => {
+        throw new Error('Klick fehlgeschlagen');
+      },
+      () => true,
+      AbortSignal.timeout(1_000),
+    ),
+    /Klick fehlgeschlagen/,
+  );
+  assert.equal(ereignisse.listenerCount('download'), 0);
 });
