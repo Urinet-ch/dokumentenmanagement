@@ -18,7 +18,7 @@ bereits bestätigten Betrieb. «Fehlt» bezeichnet eine nicht vorhandene Funktio
 | 16.4: interne Health und schlanke öffentliche Liveness | `docs/betrieb/ueberwachung-erreichbarkeit.md:10–19`, `tools/ueberwachung_pruefen.py:37–63` | im Repo belegt: lokale Containerprüfung; nur Infra: unabhängige laufende Prüfung und Alarm |
 | 16.4: Aufträge, Eingangskorb und Dokumente | `backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/in/kennzahlen/MicrometerKennzahlen.java:18–26,47–65`, `docs/alarme.md:100–110` | im Repo belegt: Kennzahlen; nur Infra: Abruf und Überwachung |
 | 16.4: Korrekturquote und JVM-Bereiche | `backend/src/main/java/ch/urinet/archiv/ki/adapter/out/kennzahlen/MicrometerKorrekturZaehler.java:15–28`, `backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/kennzahlen/MicrometerSpeicherKennzahl.java:13–19` | im Repo belegt: Kennzahlen; nur Infra: Abruf und Überwachung |
-| 31.5: Fehleraufträge und fehlende Messung | `docs/alarme.md:38–39,108`, `.kiro/specs/01-archiv-kern/tasks.md:601,683–684` | im Repo belegt: Fehler-Gauge; nur Infra: Alarm und fehlende Reihe. Zeitpunkt der Anbindung siehe unten |
+| 31.5: Fehleraufträge und fehlende Messung | `features/verarbeitung/auftrag-alarm.feature`, `.kiro/specs/01-archiv-kern/tasks.md:601,683–684` | im Repo belegt: Fehler-Gauge und gebündelte App-Mail je Mandant; nur Infra: fehlende Reihe und Betriebsnachweis |
 | 16.5: Dokument, Manifest, Sicherung, Prüflauf und JVM-Mail | `docs/alarme.md:73–81,90–95` | im Repo belegt: App-Meldungen; nur Infra: Einrichtung und zugestellte Test-Mail. Sicherungsexport ist kein Restore-Nachweis |
 | 16.25: fehlgeschlagene Probe und letzter grüner Lauf älter als 35 Tage | `.kiro/specs/01-archiv-kern/requirements.md:472`, `docs/betrieb/restore-probe-diagnose.md:8–20` | nur Infra: Workflow-Ergebnis, Altersregel, fehlender Status und Zustellung; App kennt das Gesamtergebnis nicht |
 | 16.30: Speicherabbruch und Health anderer Apps | `.kiro/specs/01-archiv-kern/requirements.md:477`, `tools/ueberwachung_pruefen.py:60–63` | im Repo belegt: aktueller Containerzustand; nur Infra: VPS-weite Ereignisse, andere Apps und Alarm |
@@ -27,10 +27,10 @@ bereits bestätigten Betrieb. «Fehlt» bezeichnet eine nicht vorhandene Funktio
 | 31.5: externe Einzelprüfung des Anmelde-Hosts | `docs/betrieb/ueberwachung-erreichbarkeit.md:4–7,15–16`, `.kiro/specs/01-archiv-kern/tasks.md:686` | fehlt: bewusst nicht gewählt; kein eigener externer Alarm |
 | Prüfung des Werkzeugs in der CI | `tools/test_ueberwachung_pruefen.py`, `docs/betrieb/ueberwachung-ci.patch` | fehlt: Tests sind vorhanden, aber nicht an CI angebunden; Patch zur Freigabe beigelegt |
 
-**Terminwiderspruch:** Aufgabe 31.5 verlangt Fehlerauftragsalarme vor dem Wechsel, während Aufgabe 5.9 die Anbindung
-der App-Kennzahlen erst nach dem Stichtag vorsieht (`tasks.md:601,683–684`). Die App-Mail für Dokumente ersetzt keinen
-Fehlerauftragsalarm. Fabian muss den Nachweis für die Zeit vor der Kennzahlenanbindung oder eine Änderung des Termins
-entscheiden; bis dahin ist dieser Teil nicht als erfüllt auszuweisen.
+**Auftragsalarm:** Die App bündelt neue endgültige Fehler je aktivem Mandanten und versendet höchstens eine Mail pro
+Stunde. Bei Versandfehlern bleibt die Meldung offen; nach einem Abbruch oder unklaren Versandfehler sind Wiederholungen
+möglich. Bestehende Fehler beim Einspielen werden nicht nachträglich gemeldet. Die Einrichtung und der Nachweis der
+Zustellung bleiben offen; die Überwachung der Kennzahlen und fehlender Reihen bleibt Aufgabe von Infra.
 
 ## Messpunkte und Alarme
 
@@ -57,7 +57,7 @@ festzulegen; weder ein erfundener Wert noch ein fehlender Messpunkt darf als ein
 | --- | --- |
 | Öffentliche Erreichbarkeit | Unabhängig von der VPS `/q/health/live` des Anwendungs-Hosts prüfen, Fehler und fehlende Messungen alarmieren. Der Anmelde-Host wird bewusst nicht extern geprüft; ein alleiniger Ausfall bleibt dort eine bekannte Lücke. Container-Health und interne Readiness ergänzen, ersetzen aber keine externe Anmeldeprüfung. |
 | Interne Detail-Health und `/q/metrics` | Nur intern vom freigegebenen Monitoring aus abrufen; Abruffehler und fehlende Reihen je aktivem Mandanten alarmieren, niemals als null interpretieren. Öffentlich darf nur die schlanke Liveness erreichbar sein. |
-| Aufträge und Eingangskorb | `archiv_auftraege{mandant,status="FEHLER"}`, `OFFEN`, `LAEUFT`, `archiv_dokumente` und `archiv_eingangskorb` je Mandant beobachten. Fehleraufträge nach betrieblich festgelegter Schwelle und Wartezeit melden. Der Dokumentalarm nach > 1 h ist **kein** Ersatz für einen Fehlerauftragsalarm. |
+| Aufträge und Eingangskorb | `archiv_auftraege{mandant,status="FEHLER"}`, `OFFEN`, `LAEUFT`, `archiv_dokumente` und `archiv_eingangskorb` je Mandant beobachten. Die App meldet neue endgültig fehlgeschlagene Aufträge gebündelt je Mandant; die Zustellung ist betrieblich nachzuweisen. |
 | Korrekturquote | `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` und `archiv_ki_feld_korrekturquote` je Mandant/Feld erfassen; Gauge gilt seit Prozessstart, 90-Tage-Quote aus den Zählern berechnen. |
 | JVM-Speicher | `archiv_jvm_speicher_prozent` je Pool: Warnung ab 85 %, kritisch ab 95 %; Heap nach letzter GC. Die App mailt je Bereich und Stufe. Fehlendes Maximum ergibt keine Reihe und muss separat geklärt werden. |
 | SMTP-Anmeldung | `mail_versand_konfiguriert` und `mail_versand_anmeldung_ok` unabhängig vom Mailweg beobachten. Bei `0` der Anmeldung das Passwort des Postfachs prüfen, das GitHub-Secret `ARCHIV_SMTP_PASSWORT` neu setzen und über die Pipeline deployen. Fehlt die Anmeldung trotz konfiguriertem Passwort nach dem Start, ist das ein eigener Alarm, kein Erfolg. `mail_versand_letzter_erfolg_sekunden` zeigt die Unix-Zeit des letzten Erfolgs seit Prozessstart; vor einem Erfolg fehlt sie. |
@@ -176,8 +176,7 @@ isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven D
    Ausfall und fehlende Messung getrennt simulieren und den unabhängigen Alarmweg kontrollieren.
 2. **Interne Kennzahlen und Fehleraufträge.** Zu installieren: interner Abruf, Fehlerauftragsalarm je aktivem
    Mandanten, Alarm für fehlende Reihen sowie die übrigen Kennzahlen und JVM-Schwellen. Nachweis: Regel, Schwelle,
-   Wartezeit und Zustellung. Wie prüfen: synthetischen Fehlerauftrag und fehlende Messreihe getrennt prüfen; die
-   Terminfrage oben vor dem Wechsel entscheiden.
+   Wartezeit und Zustellung. Wie prüfen: synthetischen Fehlerauftrag und fehlende Messreihe getrennt prüfen.
 3. **App-Mail und Sicherung.** Zu installieren: Empfänger und Secret-Datei über den freigegebenen Deploy-Weg;
    Sicherungsprüfung nach nachgewiesenem erstem Sicherungslauf und bei laufender täglicher Sicherung einschalten und Workflow-Fehler unabhängig melden. Nachweis:
    zugestellte Test-Mail und unabhängiger Sicherungsalarm. Wie prüfen: synthetischen App-Alarm und fehlgeschlagenen

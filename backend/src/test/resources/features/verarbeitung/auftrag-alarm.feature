@@ -1,0 +1,50 @@
+# language: de
+@spec-01 @auftrag-alarm
+Funktionalität: Alarm für endgültig fehlgeschlagene Aufträge
+
+  @req-16.4 @req-16.7
+  Szenario: Beide Mandanten erhalten getrennte Bündel und höchstens eine Mail pro Stunde
+    Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
+    Und in jedem Mandanten sind 2 neue Fehleraufträge
+    Wenn der Auftragsalarm in Stufe «A» läuft
+    Dann hat jeder Mandant 1 Auftragsalarm mit 2 eigenen Aufträgen erhalten
+    Wenn in jedem Mandanten 1 neuer Fehlerauftrag entsteht
+    Und der Auftragsalarm in Stufe «A» läuft
+    Dann hat jeder Mandant 1 Auftragsalarm mit 2 eigenen Aufträgen erhalten
+    Wenn eine Stunde seit dem Auftragsalarm vergangen ist
+    Und der Auftragsalarm in Stufe «A» läuft
+    Dann hat jeder Mandant 2 Auftragsalarme mit insgesamt 3 eigenen Aufträgen erhalten
+
+  @req-16.4 @req-16.7
+  Szenariogrundriss: Ein Versandfehler wird für jeden Mandanten nachgeholt
+    Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
+    Und in jedem Mandanten sind 1 neue Fehleraufträge
+    Und der Auftragsalarm für «<mandant>» scheitert beim nächsten Versand
+    Wenn der Auftragsalarm in Stufe «A» läuft
+    Dann ist der Fehlerauftrag von «<mandant>» noch nicht gemeldet
+    Wenn der Auftragsalarm in Stufe «A» läuft
+    Und der Auftragsalarm in Stufe «A» läuft
+    Dann hat jeder Mandant 1 Auftragsalarm mit 1 eigenen Aufträgen erhalten
+
+    Beispiele:
+      | mandant |
+      | urinet  |
+      | vhf-gsk |
+
+  @req-16.24 @req-16.7
+  Szenario: In der Restore-Probe werden keine Auftragsalarme versandt
+    Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
+    Und in jedem Mandanten sind 1 neue Fehleraufträge
+    Wenn der Auftragsalarm in Stufe «P» läuft
+    Dann hat kein Mandant einen Auftragsalarm erhalten
+    Wenn der Auftragsalarm in Stufe «A» läuft
+    Dann hat jeder Mandant 1 Auftragsalarm mit 1 eigenen Aufträgen erhalten
+
+  @req-16.4 @req-16.7
+  Szenario: Vor der Migration gemeldete Fehler werden nicht nachträglich versandt
+    Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
+    Und in jedem Mandanten ist ein alter bereits markierter Fehlerauftrag
+    Und in jedem Mandanten sind 1 neue Fehleraufträge
+    Wenn der Auftragsalarm in Stufe «A» läuft
+    Dann hat jeder Mandant 1 Auftragsalarm mit 1 eigenen Aufträgen erhalten
+    Und die alten Fehleraufträge sind in keiner Auftragsalarm-Mail
