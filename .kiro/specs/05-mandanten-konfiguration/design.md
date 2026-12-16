@@ -93,15 +93,13 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
   validierte Schema. Sobald KI-Felder oder Klassifikationen das Schema erweitern, wird diese Darstellung auch für die
   Kennung verwendet.
   Ohne Abnahme nach Req 8.4 (Schalter `ki_freigegeben` in den KI-Texten, setzt nur der Betreiber mit Verweis auf die
-  Abnahme) erzeugt der Worker für den Mandanten keinen Auftrag `KI_VORSCHLAG`; `urinet` startet mit `true`.
-  Abnahme eines Mandanten ohne Golden-Datensatz (Req 8.9, Entscheid Fabian 17.11.2026): Stichprobe mit der
-  Geschäftsstelle, 20 bis 30 echte, repräsentative Dokumente. Die Auswertung liest die Zähler
-  `archiv_ki_feld_bestaetigt_total` und `archiv_ki_feld_korrigiert_total` je Feld und Mandant (Spec 01, design.md
-  «Überwachung»); je Feld gilt: bestätigt plus korrigiert mindestens 20 und korrigiert / (bestätigt plus korrigiert)
-  höchstens 10 %. Weil `ki_freigegeben` nur je Mandant besteht (Tabelle `ki_texte`), müssen alle Felder die Schwelle
-  erreichen; eine Freigabe je Feld wäre eine Erweiterung (Schalter je Feld, nicht entschieden). Hinweis: Die Gauge
-  `archiv_ki_feld_korrekturquote` teilt korrigiert durch bestätigt (Verhältnis, Stand seit Prozessstart) und ist für
-  die Schwelle nicht massgeblich; massgeblich ist der Anteil an den bewerteten Feldern über den Zeitraum der Stichprobe.
+  Abnahme) erzeugt der Worker für den Mandanten keinen Auftrag `KI_VORSCHLAG`; `urinet` startet mit `true`. Der
+  Probelauf nach 8.10–8.13 ist die eng begrenzte Ausnahme, nicht die Freigabe.
+  Abnahme eines Mandanten ohne Golden-Datensatz (Req 8.9): 20 bis 30 echte, repräsentative Dokumente; bewertet durch
+  die Geschäftsstelle des Verbands, bei privaten Mandanten durch den Inhaber selbst (Entscheid Fabian 16.12.2026).
+  Je Feld gilt: unverändert bestätigt plus korrigiert mindestens 20 und korrigiert / (unverändert bestätigt plus
+  korrigiert) höchstens 10 %. Weil `ki_freigegeben` nur je Mandant besteht, müssen alle Felder die Schwelle erreichen;
+  eine Freigabe je Feld ist nicht vorgesehen.
 - `dokument/` – `dokument_version` (Spec 01, Aufgabe 3.5) enthält zusätzlich `klassifikationen: {<code>: [<wert>…]}`
   und `konfigurationVersion`; `PATCH /dokumente/{id}` versioniert Änderungen der Klassifikationen (Req 3.7).
 - `suche/` – Filter `klassifikation.<code>=<wert>` (Req 8.5) und Facetten je Wert über `dokument_klassifikation`, im
@@ -125,6 +123,69 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
   Spec 03 ergänzt (Spec 03, Req 5.10, 10.3, 10.13, 11.1, 14.3; 13.11.2026): Das Paket heisst `integration/webseite/`,
   weil die Schnittstelle für jede Webseite gilt; die letzten sechs festen Parameter der Liste oben kommen hinzu, weil
   Änderungs-Feed, Umleitung und Erfassung sie im selben Vertrag nutzen.
+
+### Stichprobe vor der KI-Freigabe (Entscheid Fabian 16.12.2026)
+
+**Stand im Code:** `VerarbeitungSpeichern.ergebnisSpeichern` reiht `KI_VORSCHLAG` nur mit vorhandenem Handler und
+`konfiguration.aktuell().kiTexte().kiFreigegeben()` ein. `MetadatenExtraktion.vorschlagen` prüft die Freigabe
+nochmals vor dem Modellaufruf; ohne sie liefert die Methode höchstens einen regelbasierten Dateinamen-Vorschlag.
+Beide Stellen müssen die Ausnahme prüfen; ein bloss eingereihter Auftrag reicht nicht. `KiVorschlagHandler` prüft
+Dokumentversion und Status und wiederholt fehlgeschlagene Aufträge.
+
+`DokumentBestaetigen` ruft `KorrekturLernen` bei vorhandenem Lernstand auf. `Korrektur.ermitteln` zählt ein Feld als
+`bestaetigt`, sobald Vorschlag oder Ergebnis einen Wert hat; unterschiedliche Werte zählen **zusätzlich** als
+`korrigiert`. Beide leer zählen nicht; Finanzfelder nur bei bestätigter Finanzart. Partner, Beträge und Tags haben
+besondere Vergleichsregeln. `KorrekturLernen` zählt nach erfolgreichem Commit und kann ein Korrekturbeispiel
+speichern. `MicrometerKorrekturZaehler` hält die Zähler je Mandant und Feld im Prozess; seine Gauge ist
+`korrigiert / bestaetigt`. Hier enthält `bestaetigt` bereits die Korrekturen: Die Summe beider Zähler wäre ein
+falscher Nenner. Die Zähler umfassen andere Bestätigungen, sind nicht lauf- oder dokumentbezogen und gehen beim
+Prozessneustart verloren. Zudem umfasst der feste Katalog `Feld` keine dynamischen Zusatzfelder oder
+Klassifikationen. Sie reichen deshalb für die Abnahme nach 8.9 nicht aus.
+
+| Weg | Änderungen | Datenschutz und Protokoll | Rückweg | Aufwand |
+| --- | --- | --- | --- | --- |
+| **Befristeter Probelauf je Mandant (empfohlen)** | Admin-Kommando, Lauf und Dokumentzuordnung, beide Freigabeprüfungen, getrennte Bewertung und Anzeige «Probe»; `kiFreigegeben` bleibt `false`. | Nur vorhandener zulässiger KI-Dienst und bestehende Rechte; Laufgrenzen und Ereignisse ohne Inhalte protokollieren. | Lauf schliessen, ausstehende Aufrufe stoppen; Vorschläge und Bewertungen bleiben gekennzeichnet und nachvollziehbar. | Mittel bis hoch: Transaktionen, Oberfläche, Auswertung und Migration. |
+| Vorübergehend regulär freigeben | Admin-Kommando und Freigabeablauf um befristeten Rückruf erweitern, dazu Anzeige und isolierte Auswertung. | Gleicher KI-Dienst; alle Dokumente des Mandanten wären bis zum Rückruf betroffen. Freigabe und Rückruf protokollieren. | Freigabe widerrufen, ausstehende Aufträge behandeln; zwischenzeitliche reguläre Vorschläge bleiben. | Mittel bis hoch; vermischt Probe und Abnahme und widerspricht ohne weitere Änderungen 8.4. |
+| Externer manueller Test | Eigenes Werkzeug für Aufruf, Vorschläge und Bewertung sowie ein Import bzw. manuelle Abnahme. | Echter Dokumentinhalt müsste das Archiv kontrolliert verlassen; Datenstandort, Zugriff und Protokoll des Werkzeugs wären gesondert nachzuweisen. | Werkzeug stilllegen; Aufzeichnungen nach geregelter Aufbewahrung behandeln. | Hoch; anderer Ablauf als im Eingangskorb und zusätzlicher Datenschutz-Nachweis. |
+
+**Empfohlener Ablauf:** Der Betreiber startet nur bei `kiFreigegeben = false` einen mandantengebundenen Lauf mit
+Betreiber, Höchstzahl 20–30 und ausdrücklichem Ablaufzeitpunkt; Start und Abbruch nur per Admin-Kommando, nicht per
+API oder Konfigurationsdatei. Pro Mandant höchstens ein offener Lauf. Erfasst wird eine Lauf-ID, die Grenzen und der
+Status. Der Lauf ist keine Konfigurationsfreigabe und ändert weder `kiFreigegeben` noch dessen Exportwert.
+
+Geeignete Dokumente werden dem Lauf vor dem KI-Aufruf eindeutig zugeordnet; eine transaktionale Reservierung je
+Lauf und Dokument begrenzt die Anzahl unterschiedlicher Dokumente auch bei parallelen Workern. Wiederholungen
+verwenden dieselbe Reservierung. Ist die Höchstzahl reserviert, werden keine weiteren Dokumente aufgenommen, aber
+bereits reservierte dürfen bis zur Frist bearbeitet werden. Vor jedem Modellaufruf, einschliesslich Wiederholungen
+und Nachfrage, werden Lauf, Mandant, Dokumentzuordnung, Abbruch und Frist erneut geprüft. Bei Ablauf oder Abbruch
+beginnt kein neuer Aufruf; bereits laufende Aufrufe dürfen enden und bleiben als Probe gekennzeichnet.
+Nicht ausgeführte oder erfolglose Dokumente gehen ohne KI-Vorschlag in den Eingangskorb; sie zählen nicht als
+bewertet. Die bestehenden Rechte, Verarbeitungsschranken und der zulässige KI-Dienst bleiben unverändert.
+
+Der Probe-Marker und die Laufzuordnung werden mit dem Vorschlag gespeichert und über die bestehenden
+Dokumentantworten an den Eingangskorb geliefert. Der Marker bleibt auch nach Laufende und Freigabe sichtbar.
+Im Probe-Fall werden keine Vorschlagswerte automatisch vorbelegt oder bestätigt, auch nicht bei hoher Sicherheit;
+die berechtigte Person prüft jedes Feld ausdrücklich. Bestätigung und Archivierung der Dokumente bleiben getrennte
+Handlungen nach den bestehenden Regeln. Nicht-KI-Vorschläge dürfen nicht als KI-Ergebnis bewertet werden.
+
+Für den Abnahmenachweis werden Bewertungen je Lauf, Dokument und Feld dauerhaft transaktional gespeichert, ohne
+Dokumentwerte im Protokoll. Ein Feld hat pro Dokument höchstens eine wirksame Bewertung «unverändert» oder
+«korrigiert»; unbewertet und nicht anwendbar sind keine positiven Bewertungen. Die Auswertung umfasst auch
+dynamische KI-Zusatzfelder und Klassifikationen, nicht nur den bisherigen Katalog. Sie nennt für jedes im Lauf
+vorgesehene Feld beide disjunkten Anzahlen, den Nenner und die Quote nach 8.9 sowie fehlende Bewertungen.
+Ein fehlendes Ergebnis oder weniger als 20 Bewertungen je Feld verhindert den Abnahmenachweis. Änderungen am
+Prompt, an Arten oder Feldern während eines Laufs machen dessen Abnahme unzulässig; für den Vergleich ist eine neue
+Stichprobe mit festgehaltenem Konfigurationsstand erforderlich. Der Betreiber verweist bei der späteren Freigabe
+auf diese Auswertung; der Probelauf setzt die Freigabe niemals selbst.
+
+Beginn, Grenzen, Erreichen der Höchstzahl, Ablauf und Abbruch werden mit Lauf-ID und Betreiber bzw. Systemaktion
+protokolliert, ohne Dokumentinhalte oder Feldwerte. Bewertungen und Vorschläge unterliegen den bestehenden
+Mandanten- und Dokumentrechten. Die Migration ist additiv und rückwärtskompatibel; Changeset **229** ist dafür
+vorgemerkt und bei Umsetzung auf Verfügbarkeit zu prüfen. Vor einem Rollback auf eine Version ohne Probelauf zuerst
+den Lauf beenden und laufende Aufrufe und Probe-Aufträge abarbeiten bzw. sicher beenden; danach erzeugt die alte
+Version bei weiterhin `kiFreigegeben = false` keine weiteren KI-Vorschläge. Bereits gespeicherte Probedaten bleiben
+erhalten; eine alte Oberfläche darf sie nicht als normale Vorschläge zur automatischen Übernahme anbieten. Ist das
+nicht gewährleistet, ist der Rollback erst nach sicherer Sperrung dieses Anzeige- und Bestätigungswegs zulässig.
 
 ## REST-Schnittstelle (Ergänzung zu Spec 01 design.md)
 | Methode | Pfad | Zweck | Recht |
@@ -580,7 +641,7 @@ Code kommen: Fehlercodes und A11 (siehe oben) sowie die Stammdaten-Tabelle (Aufg
   im PR dieser Spec nachgetragen).
 
 ## Open Points
-- [offen: Entscheid Fabian] Weg, die KI-Vorschläge für die Stichprobe vor der Freigabe zu erzeugen und zu bewerten
-  («Probelauf»): Solange `ki_freigegeben = false` gilt, erzeugt der Worker keinen Auftrag `KI_VORSCHLAG` (Req 8.4).
+- Entschieden (Fabian, 16.12.2026): Der begrenzte Probelauf nach 8.10–8.13 gilt als Ausnahme vor der KI-Freigabe, mit
+  Admin-Kommando, 20–30 Dokumenten, Frist und getrenntem Abnahmenachweis wie oben.
 - Rechte der Geschäftsstelle für A11 bleiben der Entscheid aus Spec 03, 3.5.
 - Nachtrag Spec 06 (18.11.2026): Der Abschnitt `einstellungen` des Abbilds wächst um weitere Einstellungen je Mandant (`branding`, `chat`, `webseitenChat`, `wissen`), mit Katalog, Grenzen, Bestätigung riskanter Änderungen und `GET/PATCH /mandant/einstellungen` nach Spec 06, Requirement 1 und 2; Versionen, `If-Match`, Konfigurationsdatei und Protokoll bleiben die Mechanik dieser Spec (keine zweite). Benutzer und Rollen gehören nicht zur Konfiguration (Spec 06, Requirement 3 und 4).
