@@ -47,16 +47,17 @@ gibt es nur bei Parse- oder Schemafehlern; Timeouts und HTTP-Fehler zählen als 
 
 ## Prompt-Hash
 
-Die Konsole zeigt `Prompt v7-<12 Hex>`. Der Digest deckt den fertig gerenderten System-Prompt (Rolle, Arten-Liste,
+Die Konsole zeigt `Prompt v8-<12 Hex>`. Der Digest deckt den fertig gerenderten System-Prompt (Rolle, Arten-Liste,
 Feldregeln, Reihenfolge, Mandantenname und Markierungen aus `golden.eigene-arten`), die Benutzer-, Nachfrage- und
 K1-Vorlage, das erzeugte JSON-Schema, die Reihenfolge von `ArtCode` und den Bildweg (`fotos`, bei `--k1` `alle`) ab.
-Der System-Prompt wird gerendert und fertig an das Modell übergeben; der OCR-Text wird wie im Backend als escaped
-JSON-Zeichenkette eingesetzt. Abstimmen und `--gate` nutzen denselben synthetischen Mandanten und haben denselben Hash.
+Der System-Prompt wird gerendert und fertig an das Modell übergeben; QR-Zeile und OCR-Text werden wie im Backend als
+JSON-Zeichenketten eingesetzt. Korrekturbeispiele sind ausgeschaltet. Abstimmen und `--gate` nutzen denselben
+synthetischen Mandanten und haben denselben Hash.
 Bei `--realitaet` ist er gleich, solange `golden.mandant-name` für beide Teile gilt. Nicht abgedeckt sind QR-Format,
 Kürzung (`MAX_ZEICHEN`), Bildaufbereitung (`Seitenbild`) und Modell/Parameter; massgeblich sind deshalb auch der Commit
 (Gate-Lauf Schritt 1) und das Modell in `kennzahlen.md`.
 
-## Nachbearbeitung (nur Prototyp)
+## Nachbearbeitung
 
 - Ein Swiss QR Code mit IBAN ausserhalb `mandant.kennungen` schliesst den Mandanten als Aussteller aus.
 - Sonst ist der Mandant Aussteller, wenn der QR-Zahlungsempfänger seine IBAN trägt oder seine IBAN/UID im Kopf- oder
@@ -73,6 +74,9 @@ Kürzung (`MAX_ZEICHEN`), Bildaufbereitung (`Seitenbild`) und Modell/Parameter; 
 - E2: rohe und nachbearbeitete Art `LIEFERANTENBELEG`, kein Swiss QR Code, keine `partnerIban`, keine Fälligkeit und
   Art nicht vom Belegnummer-Muster gesetzt → `QUITTUNG` mit Art-Sicherheit 0.5.
 - R3, E1 und E2 sind Prototyp-Regeln (Fabian, 09.11.2026), auf dem Abstimmungsteil gefunden und gemessen.
+- E3 leert Belegnummern nur aus Nullen; A1 begrenzt die Sicherheit einer Nummer ohne passendes Muster des
+  ausstellenden Mandanten auf 0.7. Die Vertraulichkeit stammt aus dem Standard der endgültigen Art.
+- Ungültige QR-Beträge bleiben leer und unsicher; Modellbeträge ausserhalb `NUMERIC(12,2)` ebenso.
 
 ## Laufidentität
 
@@ -106,25 +110,111 @@ P40-2 um, die Prototyp-Regel E3 leert eine Belegnummer nur aus Nullen. Abgestimm
 
 ### Lauf mit Prompt v7
 
-Der Lauf ist mit dieser Prompt-Änderung nicht durchgeführt. Vor dem Gate-Lauf gleicht der Backend-Test die v7-Kennung
-`v7-34d1317f6ec5` für den Urinet-Mandanten ab. Den Gate-Lauf startet ausschliesslich Fabian:
-
-```sh
-cd spikes/golden-lauf
-mvn package
-java -Darchiv.ki.token-datei=$HOME/.config/urinet-archiv/infomaniak_ai_token \
-  -jar target/quarkus-app/quarkus-run.jar --gate
-```
+Der v7-Gate-Lauf und sein Ergebnis stehen in
+[`docs/spikes/golden-ergebnis.md`](../../docs/spikes/golden-ergebnis.md). Seine Laufvorgabe war:
 
 Eingefroren: Prompt `v7-34d1317f6ec5`, Modell `google/gemma-4-31B-it`, Nachbearbeitung `nb-2026-11-12`,
 Eingangsdatum `2026-11-10`, Schwelle `0.8`, Bildweg `fotos`. Weicht einer dieser Werte ab, gilt der Lauf nicht.
 Die Werte sind nur die Laufvorgabe und kein Ergebnisnachweis.
 
-Als Vergleichsbasis dient der v6-Gate-Lauf vom 12.11.2026 in
+Als Vergleichsbasis für v8 dient der v6-Gate-Lauf vom 12.11.2026 in
 [`docs/spikes/golden-ergebnis.md`](../../docs/spikes/golden-ergebnis.md): 19/20 Belege mit Art, Datum, Partner und Betrag
 richtig, 95/100 Felder richtig, 0 falsche Felder ab Schwelle 0.8, ein Fehlschlag ohne Modellantwort, mittlere KI-Zeit
-12.4 s je Beleg und Kosten von ca. CHF 0.007. Nach dem v7-Lauf werden dessen gemessene Kennzahlen dort separat ergänzt;
-die v6-Werte bleiben unverändert.
+12.4 s je Beleg und Kosten von ca. CHF 0.007.
+
+### Lauf mit Prompt v8
+
+Fabian hat am 16.12.2026 eine neue Abnahme entschieden. **v8 ist noch nicht abgenommen.** Den Prüfteil nie zum
+Abstimmen ansehen; den Gate-Lauf startet nur Fabian. Der bisherige Datensatz bleibt unverändert. Ein anderer Seed
+allein belegt noch nicht, dass die Belege fachlich neu sind: Der Vergleich der Seeds 1 und 2 steht noch aus. Vor dem
+Gate muss geklärt sein, ob der neue Prüfteil nach Req 0.9 genügend unabhängig ist.
+
+1. Im Repository auf dem für den Lauf freigegebenen, unveränderten Merge-Commit bauen und Generator einrichten:
+
+   ```sh
+   docker build -t golden-ocr:17.13.0 spikes/golden-lauf/ocr
+   python3 -m venv tools/golden_synth/.venv
+   tools/golden_synth/.venv/bin/pip install -r tools/golden_synth/requirements.txt
+   cd spikes/golden-lauf
+   mvn verify -Dquarkus.quinoa=false "-Dquarkus.http.test-port=${QUARKUS_TEST_PORT:?Testwert gemäss Auftrag setzen}"
+   cd ../..
+   ```
+
+2. Neues Verzeichnis wählen, das noch nicht existiert. Generator-Standard-Seed und bisherige Daten bleiben unberührt:
+
+   ```sh
+   export ARCHIV_GOLDEN_DIR="$HOME/urinet-archiv-golden-v8-20261216"
+   if test -e "$ARCHIV_GOLDEN_DIR"; then
+     echo "Verzeichnis existiert bereits; Lauf abbrechen."
+   else
+     tools/golden_synth/.venv/bin/python -m tools.golden_synth --seed 20261216 --out "$ARCHIV_GOLDEN_DIR/synthetisch"
+   fi
+   ```
+
+3. Datensatz maschinell prüfen, ohne Belege oder Erwartungen des Prüfteils auszugeben:
+
+   ```sh
+   tools/golden_synth/.venv/bin/python - <<'PY'
+   import json
+   import os
+   from collections import Counter
+   from pathlib import Path
+   import jsonschema
+
+   basis = Path(os.environ["ARCHIV_GOLDEN_DIR"]) / "synthetisch"
+   daten = json.loads((basis / "erwartet.json").read_text())
+   schema = json.loads(Path("tools/golden_synth/erwartet.schema.json").read_text())
+   jsonschema.validate(daten, schema)
+   belege = daten["belege"]
+   assert daten["seed"] == 20261216 and len(belege) == 50
+   assert Counter(b["teil"] for b in belege) == {"abstimmen": 30, "zurueckgehalten": 20}
+   assert len({b["datei"] for b in belege}) == 50
+   assert all((basis / b["datei"]).is_file() for b in belege)
+   print("Schema, Seed, 30/20-Teilung und 50 Dateien geprüft.")
+   PY
+   ```
+
+4. Nur den Abstimmungsteil laufen lassen, Ergebnisse prüfen und Prompt, Modell, Schwelle und Regeln vor dem Gate
+   einfrieren. Für den hier vorbereiteten Stand sind Änderungen nicht vorgesehen:
+
+   ```sh
+   cd spikes/golden-lauf
+   java -Darchiv.ki.token-datei="$HOME/.config/urinet-archiv/infomaniak_ai_token" \
+     -jar target/quarkus-app/quarkus-run.jar
+   ```
+
+5. Erst nach Klärung der Unabhängigkeit und nach dem Einfrieren startet Fabian den Gate-Lauf ohne Zusatzschalter:
+
+   ```sh
+   set -o pipefail
+   java -Darchiv.ki.token-datei="$HOME/.config/urinet-archiv/infomaniak_ai_token" \
+     -jar target/quarkus-app/quarkus-run.jar --gate | tee "$ARCHIV_GOLDEN_DIR/gate-konsole.txt"
+   ```
+
+6. Bericht anhand des ausgegebenen Pfads auswerten:
+
+   ```sh
+   GATE_BERICHT=$(sed -n 's/^Bericht: //p' "$ARCHIV_GOLDEN_DIR/gate-konsole.txt" | tail -1)
+   test -n "$GATE_BERICHT" && cat "$GATE_BERICHT/kennzahlen.md"
+   ```
+
+Eingefroren: Commit des freigegebenen Stands, Prompt `v8-56069190cb30`, Modell `google/gemma-4-31B-it`,
+Nachbearbeitung `nb-2026-11-12` einschliesslich A1, Eingangsdatum `2026-11-10`, Schwelle `0.8` (≥), Bildweg
+`fotos`, Korrekturbeispiele aus, Seed `20261216`. Temperatur 0, `json_schema` strict; Preise CHF 0.20 / 0.40 je
+Million Eingabe-/Ausgabe-Tokens. Weicht ein eingefrorener Wert ab, ist der Lauf kein gültiger Nachweis. Nach dem
+Gate-Lauf dürfen Prompt, Modell, Schwelle und Regeln für denselben Prüfteil nicht mehr geändert werden (Req 0.9).
+
+Bestanden sind **beide** Kriterien: mindestens 18/20 Belege mit Art, Datum, Partner und Betrag korrekt (Req 0.3)
+und höchstens ein falsches Feld mit Sicherheit ≥ 0.8 nach Nachbearbeitung (Req 0.9). «Keine ≤ 1.0» bedeutet nicht
+bestanden. Der v6-Gate-Lauf kostete ca. CHF 0.007 und benötigte im Mittel 12.4 s KI-Zeit je Beleg. Grob hochgerechnet
+sind für 30 Abstimmungs- und 20 Gate-Belege zusammen ca. CHF 0.018 und rund 10 Minuten reine KI-Zeit zu erwarten;
+OCR, Wartezeiten, Fehlschläge und Wiederholungen kommen hinzu.
+
+Nach dem Lauf in `docs/spikes/golden-ergebnis.md` einen eigenen v8-Abschnitt ergänzen: Datum, Commit, Seed und
+Laufidentität, Anzahl Belege und Treffer je Feld sowie insgesamt, Gate-Belege, Fehler ≥ 0.8 und kleinste Schwelle,
+Fehlschläge, Tokenzahlen, Kosten, KI-/OCR-Zeiten und ausdrückliches Ergebnis zu Req 0.3 und 0.9. Bisherige Nachweise
+bleiben unverändert. Erst nach bestandenem Gate in einer anschliessenden Änderung `GATE_KENNUNG` im Backend auf die
+gemessene Kennung setzen; die bestehende Log-Warnung bei Abweichung bleibt als Schutz bei späteren Änderungen bestehen.
 
 ## Ausgabe
 

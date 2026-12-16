@@ -52,6 +52,16 @@ class SwissQrLeserTest {
     }
 
     @Test
+    void ungueltigerBetragBleibtLeerUndWirdMarkiert() {
+        for (String text : List.of("1E300000000", "-1", "1.234", "1000000000", "abc")) {
+            QrDaten qr = SwissQrLeser.parse(PAYLOAD.replace("1543.67", text)).orElseThrow();
+            assertThat(qr.betrag()).isNull();
+            assertThat(qr.betragUngueltig()).isTrue();
+        }
+        assertThat(SwissQrLeser.parse(PAYLOAD.replace("1543.67", "")).orElseThrow().betragUngueltig()).isFalse();
+    }
+
+    @Test
     void liestQrCodeAusGerenderterSeite() throws Exception {
         BufferedImage seite = new BufferedImage(2480, 3508, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = seite.createGraphics();

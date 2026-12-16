@@ -21,14 +21,20 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /** Req 7.11, design.md «SwissQrLeser»: QR deterministisch lesen, nur Payloads mit Kopf SPC. */
 public final class SwissQrLeser {
 
     public record QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
-                          String zahlungsempfaenger) {
+                          String zahlungsempfaenger, boolean betragUngueltig) {
+        public QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
+                       String zahlungsempfaenger) {
+            this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, false);
+        }
     }
 
+    private static final Pattern BETRAG = Pattern.compile("\\d{1,9}(\\.\\d{1,2})?");
     private static final Map<DecodeHintType, Object> HINWEISE = Map.of(
             DecodeHintType.TRY_HARDER, Boolean.TRUE,
             DecodeHintType.POSSIBLE_FORMATS, List.of(BarcodeFormat.QR_CODE),
@@ -88,8 +94,10 @@ public final class SwissQrLeser {
         if (z.length < 31 || !"SPC".equals(z[0].strip())) {
             return Optional.empty();
         }
-        String betrag = z[18].strip();
-        return Optional.of(new QrDaten(z[3].strip(), betrag.isEmpty() ? null : new BigDecimal(betrag), z[19].strip(),
-                z[27].strip(), z[28].strip().isEmpty() ? null : z[28].strip(), z[5].strip()));
+        String text = z[18].strip();
+        boolean gueltig = text.isEmpty() || BETRAG.matcher(text).matches();
+        BigDecimal betrag = text.isEmpty() || !gueltig ? null : new BigDecimal(text);
+        return Optional.of(new QrDaten(z[3].strip(), betrag, z[19].strip(),
+                z[27].strip(), z[28].strip().isEmpty() ? null : z[28].strip(), z[5].strip(), !gueltig));
     }
 }

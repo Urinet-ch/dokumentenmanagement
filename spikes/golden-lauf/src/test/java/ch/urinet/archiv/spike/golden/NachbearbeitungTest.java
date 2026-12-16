@@ -223,6 +223,7 @@ class NachbearbeitungTest {
             assertThat(ohneQr.betrag()).isNull();
             assertThat(ohneQr.sicherheit()).containsEntry(Feld.BETRAG, 0.8);
         }
+
         QrDaten ohneBetrag = new QrDaten("CH4431999123000889012", null, "CHF", "QRR", "1", "Muster Hosting AG");
         var qrOhneBetrag = Nachbearbeitung.bearbeite(vorschlag("LIEFERANTENBELEG", null, "2026-03-01", null,
                 BigDecimal.ZERO, null, null), Optional.of(ohneBetrag), "", MANDANT, arten(), EIGENE, EINGANG);
@@ -234,6 +235,29 @@ class NachbearbeitungTest {
         var andererBetrag = Nachbearbeitung.bearbeite(vorschlag("BEHOERDE", null, "2026-03-01", null,
                 new BigDecimal("12.50"), null, null), Optional.empty(), "", MANDANT, arten(), EIGENE, EINGANG);
         assertThat(andererBetrag.betrag()).isEqualByComparingTo("12.50");
+    }
+
+    @Test
+    void ungueltigerQrBetragUndModellBetragWerdenUnsicher() throws IOException {
+        QrDaten qr = new QrDaten("CH4431999123000889012", null, "CHF", "NON", null, "Muster", true);
+        var ungueltigerQr = Nachbearbeitung.bearbeite(vorschlag("BEHOERDE", null, "2026-03-01"),
+                Optional.of(qr), "", MANDANT, arten(), EIGENE, EINGANG);
+        assertThat(ungueltigerQr.betrag()).isNull();
+        assertThat(ungueltigerQr.sicherheit()).containsEntry(Feld.BETRAG, 0.0);
+        var zuGross = Nachbearbeitung.bearbeite(vorschlag("BEHOERDE", null, "2026-03-01", null,
+                new BigDecimal("1E300000000"), null, null), Optional.empty(), "", MANDANT, arten(), EIGENE, EINGANG);
+        assertThat(zuGross.betrag()).isNull();
+        assertThat(zuGross.sicherheit()).containsEntry(Feld.BETRAG, 0.0);
+    }
+
+    @Test
+    void belegnummerOhneEigenesMusterWirdAufA1Begrenzt() throws IOException {
+        var fremd = Nachbearbeitung.bearbeite(vorschlag("BEHOERDE", "4711", "2026-03-01"), Optional.empty(), "",
+                MANDANT, arten(), EIGENE, EINGANG);
+        assertThat(fremd.sicherheit()).containsEntry(Feld.BELEGNUMMER, 0.7);
+        var eigen = Nachbearbeitung.bearbeite(vorschlag("OFFERTE", "O-2026-009", "2026-03-01"), Optional.empty(),
+                "IBAN CH93 0076 2011 6238 5295 7", MANDANT, arten(), EIGENE, EINGANG);
+        assertThat(eigen.sicherheit()).containsEntry(Feld.BELEGNUMMER, 0.9);
     }
 
     @Test

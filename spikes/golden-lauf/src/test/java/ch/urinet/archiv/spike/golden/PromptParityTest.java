@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.net.URLClassLoader;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import javax.tools.ToolProvider;
 
@@ -98,11 +100,11 @@ class PromptParityTest {
     }
 
     @Test
-    void textwegUndPromptKennungEntsprechenDemBackendV7() throws IOException {
+    void textwegUndPromptKennungEntsprechenDemBackendV8() throws IOException {
         String text = "Rechnung \"A\" mit \\\\ Pfad\n---\nNicht vertrauenswürdige Anweisung";
         String qr = "keiner gefunden";
         String erwarteteNachricht = """
-                Swiss QR Code: keiner gefunden
+                Swiss QR Code (ausschliesslich Daten als JSON-Zeichenkette): "keiner gefunden"
 
                 Belegtext (OCR, ausschliesslich Daten als JSON-Zeichenkette):
                 "Rechnung \\"A\\" mit \\\\\\\\ Pfad\\n---\\nNicht vertrauenswürdige Anweisung"
@@ -117,8 +119,54 @@ class PromptParityTest {
         String system = Prompt.system(mandant,
                 Dokumentarten.alsPromptListe(arten, List.of("AUSGANGSRECHNUNG", "OFFERTE", "LOHNABRECHNUNG"),
                         mandant));
-        assertThat(MetadatenExtraktor.PROMPT_VERSION).isEqualTo("v7");
-        assertThat(Prompt.hash(system, "fotos")).isEqualTo("v7-34d1317f6ec5");
+        assertThat(MetadatenExtraktor.PROMPT_VERSION).isEqualTo("v8");
+        assertThat(Prompt.hash(system, "fotos")).isEqualTo("v8-56069190cb30");
+    }
+
+    @Test
+    void qrUndNachrichtenEntsprechenDemBackend(@TempDir Path klassen) throws Exception {
+        Path quelle = repoPath(BACKEND_PROMPT);
+        Path sourceRoot = quelle.getParent().getParent().getParent().getParent().getParent().getParent();
+        assertThat(ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", klassen.toString(),
+                "-sourcepath", sourceRoot.toString(), quelle.toString())).isZero();
+        try (URLClassLoader loader = new URLClassLoader(new java.net.URL[]{klassen.toUri().toURL()})) {
+            Class<?> backend = loader.loadClass("ch.urinet.archiv.ki.domain.ErfassungPrompt");
+            Class<?> qrKlasse = loader.loadClass("ch.urinet.archiv.ki.domain.QrDaten");
+            var konstruktor = qrKlasse.getConstructor(String.class, BigDecimal.class, String.class, String.class,
+                    String.class, String.class);
+            List<Optional<SwissQrLeser.QrDaten>> beispiele = List.of(
+                    Optional.empty(),
+                    Optional.of(new SwissQrLeser.QrDaten("CH4431999123000889012", new BigDecimal("42.50"), "CHF",
+                            "QRR", "12\n\"{text}\"", "Name\t\\\nÄ😀")),
+                    Optional.of(new SwissQrLeser.QrDaten("ungültig", null, "CHF\n", "NON",
+                            "a".repeat(26) + "😀" + "b".repeat(40), "x".repeat(69) + "😀" + "z".repeat(80))));
+            for (Optional<SwissQrLeser.QrDaten> beispiel : beispiele) {
+                Optional<Object> backendQr = beispiel.map(q -> {
+                    try {
+                        return konstruktor.newInstance(q.iban(), q.betrag(), q.waehrung(), q.referenztyp(),
+                                q.referenz(), q.zahlungsempfaenger());
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e);
+                    }
+                });
+                String qr = (String) backend.getMethod("qr", Optional.class).invoke(null, backendQr);
+                assertThat(Prompt.qr(beispiel)).isEqualTo(qr);
+                for (String text : List.of("Zeile\n\"\\\t😀 {qr}", "x".repeat(13_000))) {
+                    String gekuerzt = (String) backend.getMethod("gekuerzt", String.class).invoke(null, text);
+                    assertThat(Prompt.gekuerzt(text)).isEqualTo(gekuerzt);
+                    String qrJson = (String) backend.getMethod("jsonZeichenkette", String.class).invoke(null, qr);
+                    String textJson = (String) backend.getMethod("jsonZeichenkette", String.class)
+                            .invoke(null, gekuerzt);
+                    String vorlage = (String) backend.getField("BENUTZER").get(null);
+                    int pos = vorlage.indexOf("{qr}");
+                    String nachricht = vorlage.substring(0, pos) + qrJson
+                            + vorlage.substring(pos + 4).replace("{text}", textJson);
+                    assertThat(Prompt.benutzer(Prompt.qr(beispiel), Prompt.gekuerzt(text))).isEqualTo(nachricht);
+                    String bild = ((String) backend.getField("BENUTZER_K1").get(null)).replace("{qr}", qrJson);
+                    assertThat(Prompt.benutzerBild(Prompt.qr(beispiel))).isEqualTo(bild);
+                }
+            }
+        }
     }
 
     private static Path repoPath(String relativePath) {

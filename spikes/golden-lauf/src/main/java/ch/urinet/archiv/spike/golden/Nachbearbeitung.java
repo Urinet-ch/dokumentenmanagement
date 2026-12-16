@@ -74,7 +74,10 @@ public final class Nachbearbeitung {
         if (datum == null || datumNachEingang) {
             sicherheit.put(Feld.DATUM, 0.0);
         }
-        BigDecimal betrag = v.betrag() == null ? null : v.betrag().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal betrag = betrag(v.betrag());
+        if (v.betrag() != null && betrag == null) {
+            sicherheit.put(Feld.BETRAG, 0.0);
+        }
         // E1: Betrag 0 des Modells heisst «kein Betrag»; ein QR-Betrag (auch 0.00) setzt ihn unten wieder (Req 7.11)
         if (betrag != null && betrag.signum() == 0) {
             betrag = null;
@@ -90,8 +93,11 @@ public final class Nachbearbeitung {
         if (qr.isPresent()) {
             QrDaten q = qr.get();
             waehrung = q.waehrung();
-            if (q.betrag() != null) {
-                betrag = q.betrag().setScale(2, RoundingMode.HALF_UP);
+            if (q.betragUngueltig()) {
+                betrag = null;
+                sicherheit.put(Feld.BETRAG, 0.0);
+            } else if (betrag(q.betrag()) != null) {
+                betrag = betrag(q.betrag());
                 sicherheit.put(Feld.BETRAG, 1.0);
             }
             // Zahlungsempfänger ist nur bei fremden Belegen die Gegenpartei
@@ -136,11 +142,17 @@ public final class Nachbearbeitung {
         }
         boolean umgestuft = umstufungGrund != null;
 
+        if (!musterGesetzt && sicherheit.get(Feld.BELEGNUMMER) > 0.7) {
+            sicherheit.put(Feld.BELEGNUMMER, 0.7);
+        }
         String endArt = art;
         String standard = arten.stream().filter(a -> a.code().equals(endArt)).map(Dokumentarten.Art::vertraulichkeit)
                 .findFirst().orElse(null);
-        // Bei Umstufung gehört der Modellwert zur verworfenen Art
-        String vertraulichkeit = !umgestuft && v.vertraulichkeit() != null ? v.vertraulichkeit().name() : standard;
+        if (art != null && standard == null) {
+            art = null;
+            sicherheit.put(Feld.ART, 0.0);
+        }
+        String vertraulichkeit = standard;
         return new Ergebnis(art, datum, partner, partnerIban, betrag, waehrung, belegnummer,
                 v.richtung() == null ? null : v.richtung().name(), faelligkeit, vertraulichkeit,
                 aussteller, sicherheit, artRoh, wert(s.art()), umgestuft, umstufungGrund, datumNachEingang);
@@ -175,12 +187,30 @@ public final class Nachbearbeitung {
     private static boolean enthaeltKennung(String text, Mandant m) {
         String kompakt = Normalisierung.iban(text);
         boolean iban = m.ibans().stream().map(Normalisierung::iban).anyMatch(i -> !i.isEmpty() && kompakt.contains(i));
-        boolean uid = m.uid() != null && kompakt.contains(Normalisierung.iban(m.uid()));
+        boolean uid = m.uid() != null && !m.uid().isBlank() && kompakt.contains(Normalisierung.iban(m.uid()));
         return iban || uid;
     }
 
+    private static BigDecimal betrag(BigDecimal d) {
+        if (d == null || d.signum() == 0) {
+            return d == null ? null : d.setScale(2, RoundingMode.HALF_UP);
+        }
+        long stellenVorKomma = (long) d.precision() - d.scale();
+        if (stellenVorKomma > 10) {
+            return null;
+        }
+        if (stellenVorKomma < -2) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+        BigDecimal b = d.setScale(2, RoundingMode.HALF_UP);
+        return b.precision() - b.scale() > 10 ? null : b;
+    }
+
     private static double wert(Double d) {
-        return d == null ? 0.0 : Math.max(0.0, Math.min(1.0, d));
+        if (d == null || !Double.isFinite(d) || d < 0) {
+            return 0.0;
+        }
+        return Math.min(1.0, BigDecimal.valueOf(d).setScale(4, RoundingMode.DOWN).doubleValue());
     }
 
     private static boolean leer(String s) {
