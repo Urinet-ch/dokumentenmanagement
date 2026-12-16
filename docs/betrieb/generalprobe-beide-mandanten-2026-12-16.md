@@ -45,3 +45,20 @@ wurden nicht geprüft. Der Steuer-CSV ist kein Jahresexport-ZIP.
   Die Zustellung im Betrieb ist separat nachzuweisen.
 - Der Rauchtest liefert bei einer ungültigen Basisadresse Exit 1, nicht Exit 2.
   Die Anleitung `rauchtest-go.md` wurde entsprechend präzisiert.
+
+## Nachtrag: Wiederholung KBGENERALPROBE2, 16.12.2026
+
+| Stand | Ergebnis |
+| --- | --- |
+| `origin/main` zu Beginn | `baa8fc40b888259e15a4aa723b25bb23bb5a2e40` |
+| Draft #757 | `559db117a87734ec91d3bd6da112fdc87c9ac2b0` |
+| Lokaler Merge im eigenen Worktree | Konfliktfrei, Merge-Commit `34b40d5d230dd2644a107c5afe31ed365db66bf3`; nicht gepusht |
+| Teststart | Maven-Testlauf mit Exit 1 abgebrochen, bevor Szenarien starteten |
+| Wiederholungsumfang | Nicht ausgeführt: frische Mandantenanlage und Prüfung, Upload, Archivierung, Suche, Jahresexport, Mandantentrennung und Sicherung |
+
+Die Testausgabe meldete `Could not find a valid Docker environment` sowie
+`Previous attempts to find a Docker environment failed`. Der Testlauf startete
+keine Container. Gemäss Auftrag wurden keine weiteren Startversuche
+unternommen; Mac 1 übernimmt. Damit sind die früheren Abweichungen zur
+Mandantenprüfung und zum privaten Jahresexport in dieser Wiederholung nicht
+erneut verifiziert. Dies ist kein Stufe-B-Betriebsnachweis.
