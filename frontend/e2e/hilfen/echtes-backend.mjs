@@ -208,6 +208,48 @@ export async function exportAbarbeiten(exportId) {
   await testhilfe({ aktion: 'EXPORT_ABARBEITEN', exportId });
 }
 
+/** Führt den Archivierungsauftrag eines Dokuments mit dem echten Handler im Testmodus aus. */
+export async function archivieren(mandant, dokument) {
+  await testhilfe({ aktion: 'ARCHIVIEREN_ABARBEITEN', mandant, dokument });
+}
+
+/** Legt eine synthetische manuelle Steuermarkierung an und bestätigt sie für die Browserprobe. */
+export async function steuerMarkierungAnlegen(mandant, dokument) {
+  const token = await echtesToken('inhaber', mandant);
+  const basis = `${backend().api}/api/v1/dokumente/${dokument}/steuer-markierungen`;
+  const angelegt = await fetch(basis, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      steuerjahr: 2026,
+      kategorieCode: 'LOHNAUSWEIS',
+      betrag: '123.45',
+      waehrung: 'CHF',
+      betragQuelle: 'MANUELL',
+      teilbetrag: false,
+      begruendung: 'Synthetische Browserprobe',
+    }),
+  });
+  if (angelegt.status !== 201) {
+    throw new Error(`Manuelle Steuermarkierung konnte nicht angelegt werden: ${angelegt.status}`);
+  }
+  const markierung = await angelegt.json();
+  const etag = angelegt.headers.get('etag');
+  if (!markierung.id || !etag) {
+    throw new Error('Antwort der manuellen Steuermarkierung ist unvollständig');
+  }
+  const bestaetigt = await fetch(`${basis}/${markierung.id}/bestaetigen`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'if-match': etag },
+  });
+  if (bestaetigt.status !== 200) {
+    throw new Error(`Manuelle Steuermarkierung konnte nicht bestätigt werden: ${bestaetigt.status}`);
+  }
+}
+
 async function testhilfe(anfrage) {
   mkdirSync(ANFRAGEN, { recursive: true });
   const name = randomUUID();
