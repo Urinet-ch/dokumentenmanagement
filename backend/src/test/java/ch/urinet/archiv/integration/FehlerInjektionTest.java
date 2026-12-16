@@ -730,15 +730,15 @@ class FehlerInjektionTest {
             String antwort = leser.lines().collect(java.util.stream.Collectors.joining("\n"));
             String protokoll = log.volltext();
             assertAll(
-                    () -> assertThat(antwort).as("Antwort enthält keine Eingabe").doesNotContain(MARKER),
-                    () -> assertThat(antwort).as("Antwort enthält kein Token").doesNotContain(token),
-                    () -> assertThat(antwort).as("Antwort enthält keine Ausnahme").doesNotContain("Exception"),
-                    () -> assertThat(antwort).as("Antwort enthält keinen Stacktrace").doesNotContain("\tat "),
-                    () -> assertThat(antwort).as("Antwort enthält keine Ursache").doesNotContain("Caused by:"),
-                    () -> assertThat(protokoll).as("Log enthält keine Eingabe").doesNotContain(MARKER),
-                    () -> assertThat(protokoll).as("Log enthält kein Token").doesNotContain(token),
-                    () -> assertThat(protokoll).as("Log enthält keinen Stacktrace").doesNotContain("\tat "),
-                    () -> assertThat(protokoll).as("Log enthält keine Ursache").doesNotContain("Caused by:"),
+                    () -> assertThat(antwort.contains(MARKER)).as("Antwort enthält keine Eingabe").isFalse(),
+                    () -> assertThat(antwort.contains(token)).as("Antwort enthält kein Token").isFalse(),
+                    () -> assertThat(antwort.contains("Exception")).as("Antwort enthält keine Ausnahme").isFalse(),
+                    () -> assertThat(antwort.contains("\tat ")).as("Antwort enthält keinen Stacktrace").isFalse(),
+                    () -> assertThat(antwort.contains("Caused by:")).as("Antwort enthält keine Ursache").isFalse(),
+                    () -> assertThat(protokoll.contains(MARKER)).as("Log enthält keine Eingabe").isFalse(),
+                    () -> assertThat(protokoll.contains(token)).as("Log enthält kein Token").isFalse(),
+                    () -> assertThat(protokoll.contains("\tat ")).as("Log enthält keinen Stacktrace").isFalse(),
+                    () -> assertThat(protokoll.contains("Caused by:")).as("Log enthält keine Ursache").isFalse(),
                     () -> assertThat(antwort.toLowerCase(java.util.Locale.ROOT).contains("application/problem+json"))
                             .as("Antwort ist Problem Detail").isTrue(),
                     () -> assertThat(antwort.contains("\"fehlercode\"")).as("Antwort enthält Fehlercode").isTrue());
