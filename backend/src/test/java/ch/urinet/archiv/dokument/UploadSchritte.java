@@ -164,6 +164,19 @@ public class UploadSchritte {
         senden(benutzer, dateien(tabelle), false, null);
     }
 
+    @Wenn("«{word}» eine PDF mit dem Medientyp «{}» hochlädt")
+    public void pdfMitMedientyp(String benutzer, String medientyp) {
+        String mandantCode = benutzer.substring(benutzer.indexOf('-') + 1);
+        List<Datei> dateien = List.of(new Datei("probe.pdf", Testdateien.pdf(), null));
+        stand(mandantCode, dateien);
+        gesendet = dateien;
+        tempVorher = tempDateien();
+        rohAntwort = null;
+        antwort = multipart(given().auth().oauth2(Testanmeldung.token(benutzer)), dateien, false, null, medientyp)
+                .when().post(PFAD);
+        merken(mandantCode);
+    }
+
     @Wenn("«{word}» diese Dateien als ein Dokument mit dem Hinweis {string} hochlädt:")
     public void zusammenfassen(String benutzer, String hinweis, DataTable tabelle) {
         senden(benutzer, dateien(tabelle), true, hinweis);
@@ -466,6 +479,14 @@ public class UploadSchritte {
         }
     }
 
+    @Dann("hat die gespeicherte Datei den Typ «{}»")
+    public void dateitypGespeichert(String typ) throws SQLException {
+        assertThat(neueIds()).hasSize(1);
+        assertThat(abfragen("select mime from " + schema() + ".dokument_datei where dokument_id = ?::uuid",
+                neueIds().getFirst().toString()))
+                .singleElement().satisfies(zeile -> assertThat(zeile).containsEntry("mime", typ));
+    }
+
     @Dann("ist für jedes neue Dokument genau ein Auftrag «KI_VORSCHLAG» eingereiht")
     public void kiVorschlag() throws SQLException {
         for (UUID id : neueIds()) {
@@ -713,10 +734,15 @@ public class UploadSchritte {
 
     private static RequestSpecification multipart(RequestSpecification anfrage, List<Datei> dateien,
                                                   boolean zusammenfassen, String hinweis) {
+        return multipart(anfrage, dateien, zusammenfassen, hinweis, "application/octet-stream");
+    }
+
+    private static RequestSpecification multipart(RequestSpecification anfrage, List<Datei> dateien,
+                                                  boolean zusammenfassen, String hinweis, String medientyp) {
         RequestSpecification spec = anfrage.config(UTF8).contentType("multipart/form-data; charset=UTF-8");
         for (Datei datei : dateien) {
             spec = spec.multiPart(new MultiPartSpecBuilder(datei.inhalt()).controlName("dateien")
-                    .fileName(datei.name()).mimeType("application/octet-stream")
+                    .fileName(datei.name()).mimeType(medientyp)
                     .build());
         }
         for (Datei datei : dateien) {
