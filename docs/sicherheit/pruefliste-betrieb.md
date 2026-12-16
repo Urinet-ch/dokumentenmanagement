@@ -10,6 +10,68 @@ Ein Punkt gilt erst als erledigt, wenn das erwartete Ergebnis geprüft und der N
 geschützt festgehalten ist. Abweichungen nicht als bestanden markieren, sondern im
 Security-Review-Bericht als Befund behandeln.
 
+## Prüfbarkeit
+
+Die Tabelle ordnet jeden Prüfschritt ein. «Automatisch» bezeichnet nur die ausdrücklich
+genannte Zusatzprüfung; sie ersetzt keine manuellen Teile des jeweiligen Prüfpunkts und
+setzt kein Häkchen. `tools/pruefliste_betrieb.py` gibt für die Zusatzprüfungen und alle
+übrigen Prüfpunkte einen Status aus, ändert diese Liste aber nicht.
+Auf dem Server im freigegebenen Checkout mit
+`python3 tools/pruefliste_betrieb.py --sicherungsverzeichnis '<freigegebenes Verzeichnis>'`
+ausführen. Ohne Verzeichnis bleibt B13-P9 nicht prüfbar. Exit-Code 0 bedeutet nur, dass
+die ausführbaren Zusatzprüfungen keine Abweichung meldeten; 1 bedeutet Abweichung, 2 eine
+unvollständige Prüfung. Alle «VON HAND»-Teile bleiben offen. Das Werkzeug startet keine
+Container und öffnet keine Secret-Dateien. Es zeigt keine Container-Umgebung, Adressen oder
+Pfade, sondern Status, Dienst- und Secret-Namen, Dateieigentümer, Rechte und Zähler.
+Eigentümer und Rechte sind mit dem geschützten Sollstand von Hand zu vergleichen.
+Für B13-P9 werden Arbeitsverzeichnisse und ihre Dateien gezählt und das höchste Alter in
+ganzen Stunden angezeigt; Laufstatus, Frist und weitere Artefakte sind von Hand zu prüfen.
+Fehlende Rechte oder Angaben sind «NICHT PRÜFBAR». Der Compose-Vergleich unterstützt die
+im freigegebenen Checkout verwendeten einfachen Formen; andere Formen bleiben offen.
+
+| Kennung | Prüfpunkt | Prüfbarkeit |
+| --- | --- | --- |
+| A01 | Mail-Versand | Von Hand |
+| A02 | Netze, Ports und Erreichbarkeit | Teilweise automatisch, Rest von Hand |
+| A03 | SFTP-Eingang | Von Hand |
+| A04 | Container-Härtung, Ressourcen und Images | Teilweise automatisch, Rest von Hand |
+| A05 | Budget und Alarmierung | Teilweise automatisch, Rest von Hand |
+| A06 | Datenbankrollen | Von Hand |
+| A07 | Secret-Zuweisungen | Teilweise automatisch, Rest von Hand |
+| A08 | Object-Storage-Berechtigungen | Von Hand |
+| A09 | Restore-Probe und Probe-Schlüssel | Von Hand |
+| A10 | Sicherung und Zweitkopie | Von Hand |
+| A11 | Restore-Nachweis und Alarm | Von Hand |
+| A12 | Integrität des Restore-Index | Von Hand |
+| A13 | Wiederaufbau | Von Hand |
+| A14 | Notfallunterlagen | Von Hand |
+| A15 | Realm-Ereignisse | Von Hand |
+| P-B11-01 | Proxy und Transport | Von Hand |
+| P-B11-02 | Öffentliche Pfade | Von Hand |
+| P-B11-03 | Host- und Containergrundschutz | Teilweise automatisch, Rest von Hand |
+| P-B11-04 | Netzwerkgrenzen | Teilweise automatisch, Rest von Hand |
+| P-B11-05 | Geheimnisdateien | Dateieigenschaften lesend, Bewertung von Hand |
+| P-B11-06 | Identitätsverwaltung | Von Hand |
+| P-B11-07 | Deploy-Zugang | Teilweise automatisch, Rest von Hand |
+| P-B11-08 | Namens- und Zertifikatsverwaltung | Von Hand |
+| P-B11-09 | Speicherbelegung und Alarmweg | Von Hand |
+| B13-P1 | Zweitkopie-Zugang | Von Hand |
+| B13-P2 | Sicherungsskript | Von Hand |
+| B13-P3 | Artefakt- und Prüfsummenabgleich | Von Hand |
+| B13-P4 | Abbau von Arbeitsdaten | Von Hand |
+| B13-P5 | Zugangsumfang der Probe | Von Hand |
+| B13-P6 | Unabhängige Nachweise | Von Hand |
+| B13-P7 | Sicherungsüberwachung und Alarme | Von Hand |
+| B13-P8 | Löschungen und Aufbewahrung | Von Hand |
+| B13-P9 | Temporäre Sicherungsartefakte | Anzahl und Alter lesend, Bewertung von Hand |
+| S01 | Staging-Routen und passive Baseline | Von Hand |
+| E01 | Zulassungsliste | Von Hand |
+| E02 | DMARC-Kopf | Von Hand |
+| E03 | Anbieterformat und Quarantäne | Von Hand |
+| E04 | Herkunftsnachweis | Von Hand |
+| A05-SERVER | Laufstatus, Gesundheit und Dienstlimits als Teil von A05 | Automatisch lesend auf dem Server |
+| P-B11-07-GITHUB | Vorhandensein der Deploy-Voraussetzungen als Teil von P-B11-07 | Automatisch lesend über GitHub |
+
 ## Anwendung
 
 **Fabian** führt die Prüfung aus; **Infra** stellt die freigegebenen Ansichten und den
@@ -50,7 +112,7 @@ die Steuer-Mappe auslösen. Den Empfang in der geschützten Mail-Ansicht verifiz
 keine Konfiguration oder Mailinhalte ins Repository übernehmen.
 **Nachweis:** Datum, Ergebnis und Mailweg; keine Werte, Empfänger oder Inhalte.
 
-- [ ] **Prüfschritt:** Mail-Versand konfiguriert und Testmail zugestellt.
+- [ ] **Prüfschritt A01:** Mail-Versand konfiguriert und Testmail zugestellt.
 - **Prüfmittel:** Interne `/q/metrics`-Ansicht sowie geschützte Empfangsansicht für eine
   kontrollierte Alarmmail oder Steuer-Mappe-Mail.
 - **Erwartetes Ergebnis:** Die Kennzahl meldet «konfiguriert» und die synthetische
@@ -95,7 +157,7 @@ Danach in der Portansicht veröffentlichte Bindungen mit den
 freigegebenen Eingängen vergleichen. Bei unklarer Netz- oder Portzuordnung abbrechen.
 **Nachweis:** Namen der geprüften Dienste und Anzahl Abweichungen im Ergebnisfeld.
 
-- [ ] **Prüfschritt:** Die laufenden Container, Netzzuordnungen und veröffentlichten Ports auf
+- [ ] **Prüfschritt A02:** Die laufenden Container, Netzzuordnungen und veröffentlichten Ports auf
   der VPS mit der freigegebenen Compose-Konfiguration und den Netzwerkregeln im Infra-Repo
   vergleichen. Prüfen, dass `api` und `kc` nur am internen Archivnetz und am eigenen Netz
   von Traefik und Archiv hängen; `sftp` zusätzlich am vorgesehenen Traefik-Netz, aber nie am
@@ -122,7 +184,7 @@ für genau diesen Eingang aus; kein Portscan. Ein Timeout allein beweist weder d
 noch den freigegebenen Zugang. Fehlt einer der Nachweise, bleibt der vollständige Punkt
 offen. **Nachweis:** Anzahl geprüfter Freigabestellen und Ergebnis je Versuch.
 
-- [x] **Prüfschritt:** Von einem nicht freigegebenen externen Zugang prüfen, ob der
+- [x] **Prüfschritt A03:** Von einem nicht freigegebenen externen Zugang prüfen, ob der
   SFTP-Eingang erreichbar ist. Die Prüfung auf den freigegebenen Eingang beschränken; keine
   anderen Systeme oder Ports testen.
 - **Prüfmittel:** Kontrollierter Verbindungsversuch von ausserhalb der zugelassenen
@@ -146,7 +208,7 @@ Auch den nur zeitweise laufenden Migrationsdienst anhand seines Deploy-Nachweise
 Fehlender Sollstand oder nicht vergleichbare Image-Identität: offen.
 **Nachweis:** Dienstnamen und Anzahl geprüfter Dienste und Abweichungen.
 
-- [ ] **Prüfschritt:** Die Laufzeitkonfiguration jedes Archiv-Dienstes mit der freigegebenen
+- [ ] **Prüfschritt A04:** Die Laufzeitkonfiguration jedes Archiv-Dienstes mit der freigegebenen
   Compose-Datei prüfen. Benutzerkennung, Linux-Capabilities, Privilegien, Schreibschutz,
   Mounts und Ressourcenbegrenzungen kontrollieren; für Images die freigegebene Quelle und
   den Digest vergleichen.
@@ -168,7 +230,7 @@ Compose-Konfiguration und die ihm übergebenen Grenzen aus; er misst nicht die L
 und belegt keinen Alarm. Ein veraltetes Deploy-Gate oder ein fehlender Alarmnachweis ist
 offen. **Nachweis:** Namen der beiden Alarmarten und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt:** Das Ressourcenbudget gegen die freigegebene Konfiguration und die
+- [ ] **Prüfschritt A05:** Das Ressourcenbudget gegen die freigegebene Konfiguration und die
   Überwachung nach dem letzten Deploy prüfen. Alarmregeln für einen speicherbedingten
   Container-Abbruch und eine fehlgeschlagene Health-Prüfung einer anderen App kontrollieren.
 - **Prüfmittel:** Budget-Prüfskript, Mess- und Deploy-Protokoll sowie Monitoring- und
@@ -189,7 +251,7 @@ der Secret-Dateien ansehen. Mit dem freigegebenen Rollenkonzept und
 Fehlt der Berechtigungsnachweis, bleibt dieser Teil offen.
 **Nachweis:** Rollen- und Dienstnamen, Anzahl Abweichungen.
 
-- [x] **Prüfschritt:** Die Laufzeitkonfiguration von `api` und die Datenbankberechtigungen
+- [x] **Prüfschritt A06:** Die Laufzeitkonfiguration von `api` und die Datenbankberechtigungen
   prüfen, ohne Secret-Werte auszulesen oder auszugeben.
 - **Prüfmittel:** Secret-Zuweisungen und Mounts im Infra-Repo prüfen; in der geschützten
   VPS-Administration nur Rollenname und Berechtigungsumfang ansehen.
@@ -208,7 +270,7 @@ Container-Inspektion oder Umgebungswerte ausgeben. Die Entfernung von Testzugän
 erst beim vorgesehenen Wechsel zu belegen. **Nachweis:** Dienst- und Secret-Namen sowie
 Anzahl verbliebener Testzugänge und Abweichungen.
 
-- [ ] **Prüfschritt:** Prüfen, welche Secret-Dateien an welche Dienste übergeben werden und
+- [ ] **Prüfschritt A07:** Prüfen, welche Secret-Dateien an welche Dienste übergeben werden und
   ob sie ausschliesslich den Archivdiensten gehören, die sie benötigen. Dabei nur
   Dateinamen und Zuweisungen prüfen, nie Inhalte anzeigen.
 - **Prüfmittel:** Compose- und Secret-Zuweisungen im Infra-Repo; geschützte Ansicht der
@@ -228,7 +290,7 @@ den Nachweis zum Bypass-Header ansehen; weder Schlüssel noch Objektadressen aus
 Fehlt der Nachweis der wirksamen Provider-Rechte, nicht aus einer Soll-Policy auf die
 Ist-Rechte schliessen. **Nachweis:** Anzahl geprüfter Mandanten und Abweichungen.
 
-- [ ] **Prüfschritt:** Für jeden Mandanten die Bucket-Policy und die Rechte des
+- [ ] **Prüfschritt A08:** Für jeden Mandanten die Bucket-Policy und die Rechte des
   Anwendungsschlüssels prüfen. Sicherstellen, dass die Policy das Umgehen einer
   Governance-Sperre ausdrücklich verweigert und dass die Anwendung keinen Bypass-Header
   verwendet. Schlüsselwerte nie auslesen oder dokumentieren.
@@ -250,7 +312,7 @@ einschliesslich Werkzeug-Dienst prüfen. Die Probe nicht aus dieser Prüfliste s
 `docs/betrieb/restore-probe-diagnose.md` benennt den fehlenden freigegebenen isolierten
 Systemweg und die Schranke. **Nachweis:** Dienstnamen und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt:** Probe-Compose, Netzzuordnungen und die eng begrenzte sudo-Regel mit
+- [ ] **Prüfschritt A09:** Probe-Compose, Netzzuordnungen und die eng begrenzte sudo-Regel mit
   der freigegebenen Konfiguration vergleichen. Die Verwahrung und Berechtigungen des
   privaten Probe-Schlüssels prüfen, ohne den Schlüssel zu lesen. Bei einem Probe-Lauf
   kontrollieren, dass die API während des Wartungsfensters angehalten und anschliessend
@@ -279,7 +341,7 @@ der Zweitkopie und der getrennten Rechte prüfen. Keinen Export oder `forget`/`p
 starten. In Stufe A ist dies ein Funktionstest, kein Aufbewahrungsnachweis für Stufe B.
 **Nachweis:** Artefaktarten und Anzahl geprüfter Mandanten und Abweichungen.
 
-- [ ] **Prüfschritt:** Den letzten vollständigen Sicherungslauf samt Gate-Ergebnis prüfen.
+- [ ] **Prüfschritt A10:** Den letzten vollständigen Sicherungslauf samt Gate-Ergebnis prüfen.
   Verifizieren, dass Archiv- und Keycloak-Datenbank, Realm sowie Bucket-Inhalte und
   -Zuwächse abgedeckt sind, die Prüfsummen durch ein gültiges Manifest belegt sind und die
   Verschlüsselung serverseitig erfolgt, bevor Daten den Sicherungs-Runner erreichen. Die
@@ -303,7 +365,7 @@ der Quellstufe aus `docs/wiederherstellung.md` beachten. Fehlender Lauf oder feh
 Teilnachweis bleibt offen; den bestehenden Dispatch nicht ersatzweise auslösen.
 **Nachweis:** Namen der geprüften Teilprüfungen und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt:** Status und Alter des letzten vollständigen Restore-Probelaufs,
+- [ ] **Prüfschritt A11:** Status und Alter des letzten vollständigen Restore-Probelaufs,
   Prüflauf-Ergebnis sowie die Alarmierung bei fehlgeschlagenem oder überfälligem Lauf
   prüfen. Sicherstellen, dass der Test in der isolierten Probe-Umgebung mit synthetischen
   Daten erfolgt und die Sperrprüfung Teil des Nachweises ist.
@@ -325,7 +387,7 @@ nachvollziehen; mit der Implementierung und dem freigegebenen Ablauf abgleichen.
 der Nachweis nicht für alle drei Schritte, offen lassen und als Befund behandeln.
 **Nachweis:** Namen der geprüften Schritte und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt:** Im freigegebenen Restore-Ablauf prüfen, wie der Index für die
+- [ ] **Prüfschritt A12:** Im freigegebenen Restore-Ablauf prüfen, wie der Index für die
   Wiederherstellung aus Export und Inventar aufgebaut, geschützt und vor dem Schreiben
   verwendet wird. Die Prüfung umfasst einen vollständigen Lauf in der isolierten Probe,
   nicht eine Änderung an produktiven Sicherungsdaten.
@@ -346,7 +408,7 @@ bezeichnet den vollständigen Neuaufbau derzeit ausdrücklich als offen; daher d
 nicht allein aufgrund der Datenwiederherstellung bestehen lassen.
 **Nachweis:** Namen der geprüften Schritte und Anzahl fehlender Nachweise.
 
-- [ ] **Prüfschritt:** Die Wiederherstellungsanleitung darauf prüfen, ob sie den
+- [ ] **Prüfschritt A13:** Die Wiederherstellungsanleitung darauf prüfen, ob sie den
   Wiederaufbau auf einer neuen VPS, den Deploy ausschliesslich über den freigegebenen
   Workflow und die Wiederherstellung aus Bucket und Zweitkopie beschreibt. Den
   dokumentierten Zielzeitraum und den letzten Übungsnachweis gegen die Vorgabe prüfen.
@@ -367,7 +429,7 @@ Die Anleitung ist als Entwurf gekennzeichnet; Freigabe, Verwahrung und Vollstän
 müssen gesondert nachgewiesen sein. Den ausgeschlossenen Probe-Schlüssel gesondert
 kontrollieren. **Nachweis:** Namen der geprüften Kategorien und Anzahl fehlender Kategorien.
 
-- [ ] **Prüfschritt:** Die versiegelten Notfallunterlagen ausserhalb des Systems anhand der
+- [ ] **Prüfschritt A14:** Die versiegelten Notfallunterlagen ausserhalb des Systems anhand der
   freigegebenen Liste auf Vollständigkeit und Erreichbarkeit prüfen. Keine Zugangsdaten
   öffnen, kopieren oder in ein Protokoll übernehmen. Bestätigen, dass der private
   Probe-Schlüssel nicht darin liegt.
@@ -393,7 +455,7 @@ gefunden wurden, obwohl Ereignisse und angeforderte Typen aktiviert sind. Exit-C
 Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
 **Nachweis:** Datum, Ergebnis und Anzahl geprüfter Ereignistypen; keine Ereigniszeilen.
 
-- [ ] **Prüfschritt:** Ereignisse für Zugangsdaten-Änderungen im Realm aktiv.
+- [ ] **Prüfschritt A15:** Ereignisse für Zugangsdaten-Änderungen im Realm aktiv.
 - **Prüfmittel:** Freigegebener lesender Keycloak-Prüfweg; `deploy/infomaniak/keycloak/ereignisse-auflisten-vorlage.sh`.
 - **Erwartetes Ergebnis:** Realm-Ereignisse sind aktiv und die vorgesehenen Zugangsdaten-Änderungstypen sind aktiviert.
 - **Datum:** ____________________  **Ergebnis:** ____________________
@@ -414,15 +476,15 @@ Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
 
 #### Sicherung und Wiederherstellung (B13)
 
-- [ ] **P1:** Trennung des Zweitkopie-Zugangs sowie die zugehörigen Rechte und Alarme prüfen.
-- [ ] **P2:** Herkunft, Freigabe und Ausführungsberechtigungen des Sicherungsskripts prüfen.
-- [ ] **P3:** Abgleich von Artefaktart, Mandant und Prüfsumme mit unabhängigen Nachweisen prüfen.
-- [ ] **P4:** Nach einem Prüflauf und bei Abbruch den definierten Abbau von Arbeitsdaten und Testressourcen kontrollieren.
-- [ ] **P5:** Zugangsumfang der Probe gegen den freigegebenen Sollstand prüfen.
-- [ ] **P6:** Unabhängige Nachweisquellen und Wiederherstellbarkeit bei Ausfall der primären Umgebung überprüfen.
-- [ ] **P7:** Aktivierung der Sicherungsüberwachung sowie Empfang und Vollständigkeit der Alarme prüfen.
-- [ ] **P8:** Dokumentiertes Vorgehen für Löschungen nach Wiederherstellung und Aufbewahrung prüfen.
-- [ ] **P9:** Aufbewahrung temporärer Sicherungsartefakte kontrollieren.
+- [ ] **B13-P1 (P1):** Trennung des Zweitkopie-Zugangs sowie die zugehörigen Rechte und Alarme prüfen.
+- [ ] **B13-P2 (P2):** Herkunft, Freigabe und Ausführungsberechtigungen des Sicherungsskripts prüfen.
+- [ ] **B13-P3 (P3):** Abgleich von Artefaktart, Mandant und Prüfsumme mit unabhängigen Nachweisen prüfen.
+- [ ] **B13-P4 (P4):** Nach einem Prüflauf und bei Abbruch den definierten Abbau von Arbeitsdaten und Testressourcen kontrollieren.
+- [ ] **B13-P5 (P5):** Zugangsumfang der Probe gegen den freigegebenen Sollstand prüfen.
+- [ ] **B13-P6 (P6):** Unabhängige Nachweisquellen und Wiederherstellbarkeit bei Ausfall der primären Umgebung überprüfen.
+- [ ] **B13-P7 (P7):** Aktivierung der Sicherungsüberwachung sowie Empfang und Vollständigkeit der Alarme prüfen.
+- [ ] **B13-P8 (P8):** Dokumentiertes Vorgehen für Löschungen nach Wiederherstellung und Aufbewahrung prüfen.
+- [ ] **B13-P9 (P9):** Aufbewahrung temporärer Sicherungsartefakte kontrollieren.
 
 ## Staging
 
@@ -438,7 +500,7 @@ Abbruch und Auswertung. Fehlende Freigabe, fehlender Bericht oder nicht abschlie
 bewertete Meldungen bedeuten offen. **Nachweis:** Anzahl geprüfter Routen und
 aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
 
-- [ ] **Prüfschritt:** Die freigegebenen öffentlichen Routen gegen die Konfiguration prüfen
+- [ ] **Prüfschritt S01:** Die freigegebenen öffentlichen Routen gegen die Konfiguration prüfen
   und die passive ZAP-Baseline für Staging nach
   `docs/betrieb/zap-baseline-staging.md` im genehmigten Wartungsfenster ausführen.
   Keine Zugangsdaten verwenden und keinen aktiven Scan starten.
@@ -464,7 +526,7 @@ aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
 jeweiligen Domain vergleichen. Keine Adresse kopieren. Fehlt ein Nachweis, bleibt der
 Eintrag offen. **Nachweis:** Anzahl Einträge und Anzahl ohne Nachweis.
 
-- [ ] **Prüfschritt:** Die Zulassungsliste des E-Mail-Eingangs prüfen und für jede
+- [ ] **Prüfschritt E01:** Die Zulassungsliste des E-Mail-Eingangs prüfen und für jede
   eingetragene Adresse belegen, dass ihre Domain dem eigenen Unternehmen gehört.
 - **Prüfmittel:** Geschützte Konfigurationsansicht und geeigneter Nachweis der
   Domainzugehörigkeit. Adressen und Nachweise nicht in dieses Repository übernehmen.
@@ -483,7 +545,7 @@ vergleicht ausschliesslich den obersten Kopf mit der Serverkonfiguration und pr�
 Herkunft. Bei fehlendem Herkunftsnachweis `archiv.mail.authserv-id` nicht setzen.
 **Nachweis:** Anzahl geprüfter Testmails und Abweichungen.
 
-- [ ] **Prüfschritt:** Vor dem Setzen von `archiv.mail.authserv-id` eine kontrollierte
+- [ ] **Prüfschritt E02:** Vor dem Setzen von `archiv.mail.authserv-id` eine kontrollierte
   Testmail anhand ihrer vollständigen Kopfzeilen und der Konfiguration des eigenen
   Mailservers prüfen. Keine Mailinhalte oder Kopfzeilen im Repository festhalten.
 - **Prüfmittel:** Geschützte Ansicht der Testmail und Konfigurationsansicht des eigenen
@@ -505,7 +567,7 @@ kontrolliert zustellen und danach Quarantäne und fehlende Erfassung in den gesc
 Ansichten prüfen. Existiert kein freigegebener Testweg, offen lassen; keine produktiven
 Mails verändern. **Nachweis:** Anzahl geprüfter Fälle und Abweichungen.
 
-- [ ] **Prüfschritt:** Das tatsächlich verwendete Format des obersten
+- [ ] **Prüfschritt E03:** Das tatsächlich verwendete Format des obersten
   `Authentication-Results`-Kopfs mit dem vom Archiv unterstützten Format vergleichen.
   Kontrolliert prüfen, wie der Mail-Eingang auf einen fehlenden, fremden, mehrdeutigen oder
   nicht lesbaren Kopf reagiert.
@@ -525,7 +587,7 @@ einer geschützten Nur-Lese-Ansicht vergleichen. Keine Werte oder vollständigen
 ausgeben. Ohne freigegebenen Testweg oder Vorher-Nachher-Nachweis offen lassen.
 **Nachweis:** Anzahl verglichener Felder und Abweichungen.
 
-- [ ] **Prüfschritt:** Bei einer kontrollierten Testmail prüfen, dass der Herkunftsnachweis
+- [ ] **Prüfschritt E04:** Bei einer kontrollierten Testmail prüfen, dass der Herkunftsnachweis
   in `mail_eingang` gespeichert wird und bei einer späteren Statusänderung nicht
   überschrieben wird. Nur Vorhandensein und erlaubte Ergebnis-Kategorie prüfen, keine
   Absenderadresse oder vollständigen Kopfzeilen ausgeben.
