@@ -8,6 +8,7 @@ auf den Objektspeicher. Ergebnisse gehören in den geschützten Abnahmenachweis,
 
 | Prüfmittel | Aussage und Grenze |
 | --- | --- |
+| `tools/wechsel/s3.py bestand-zaehlen` | Zählt Versionen, Löschmarken und offene Uploads je Präfix und prüft Versionierung, Object Lock und Deny-Regel. Der letzte Zeitpunkt ist bei Uploads deren Beginn. Die Auflistungen sind keine atomare Momentaufnahme. Exit 0 bestätigt weder gültige Manifeste noch effektive Rechte oder einzelne Sperren. |
 | `tools/wechsel/s3.py produktiv-pruefen` | Liest Versionierung, Object Lock und Bucket-Policy und bestätigt eine passende unbedingte Deny-Regel nur bei vollständig leerem Bucket ohne offene Multipart-Uploads. Es bricht auch bei erwarteten Tagesmanifesten unter `manifest/` ab; auf der laufenden Stufe B ist das kein Nachweis eines Konfigurationsfehlers. Das Werkzeug belegt weder die wirksamen Provider-Rechte noch eine Objektsperre. Siehe [Wechselanleitung](wechsel-stufe-b.md#reihenfolge-nach-tagen). |
 | `S3MandantBucket` | Richtet Object Lock, Versionierung und die Deny-Policy ein; der Quelltext allein bestätigt nicht deren aktuellen Zustand oder Wirkung beim Anbieter. |
 | `archiv sicherung sperren-pruefen` | Vergleicht Sperren und versucht stichprobenweise, eine bestimmte Version **ohne** Bypass-Header zu löschen. Das Kommando ist auf das Präfix der Restore-Probe beschränkt; es ist kein Test des produktiven Buckets und kein Test mit Bypass-Header. Siehe [Wiederherstellung](../wiederherstellung.md). |
@@ -28,11 +29,9 @@ erzeugen. Diese Systemobjekte unterscheiden sich von Belegdateien unter `eingang
 (jeweils Jahr, Dokument-ID und Dateiname); `archiv.manifest.*` sind Konfigurationsschlüssel und
 keine Objektschlüssel. JSON und Signatur werden vor den Zeitstempel-Anfragen abgelegt; ein
 fehlgeschlagener Versuch kann unvollständige Dateien unter `manifest/` hinterlassen. Das Präfix
-allein bestätigt deshalb kein gültiges Manifest. `produktiv-pruefen` fordert dennoch null
-Objektversionen und kann deshalb auf dem laufenden Bucket nicht als Inhaltsprüfung dienen. Der
-lesende Ablauf in diesem Dokument prüft Policy und Rechte, inventarisiert aber keine Objekte und
-ordnet sie nicht zu. Im Repository gibt es derzeit keinen freigegebenen lesenden Ersatz für diese
-Inhaltszuordnung; die Bucket-Inhaltsprüfung bleibt bis zu einem solchen Nachweis offen.
+allein bestätigt deshalb kein gültiges Manifest. `bestand-zaehlen` ordnet den Bestand lesend nach
+Präfix zu; erwartete Manifestobjekte sind separat mit dem Manifestbestand abzugleichen. Die
+Bucket-Inhaltsprüfung bleibt bis zum tatsächlichen Nachweis offen.
 
 Eine **ergänzende Testbucket-Probe** kann das Verhalten beim Anbieter mit demselben App-Zugang und
 einer entsprechend angepassten Policy praktisch zeigen. Sie hinterlässt keine langlebigen Reste im
@@ -54,8 +53,8 @@ Nachweis nicht erforderlich. **Keine Löschprobe und kein Testobjekt im produkti
    freigegebenen Sollkonfiguration vergleichen: Das unbedingte `Deny` für
    `s3:BypassGovernanceRetention` muss für alle Prinzipale und alle Objekte des betreffenden
    Buckets gelten. Zusätzlich den tatsächlichen Berechtigungsumfang des App-Zugangs prüfen. Diese
-   Prüfung ordnet keine vorhandenen Bucket-Objekte zu; `manifest/`-Objekte sind nicht mit Belegen
-   unter `eingang/` oder `archiv/` gleichzusetzen.
+   Prüfung um `bestand-zaehlen` nach [Schritt 8](wechsel-stufe-b.md#reihenfolge-nach-tagen)
+   ergänzen und den Manifestbestand separat bestätigen.
 3. Die wirksame Auswertung dieser Policy und der übrigen einschlägigen Berechtigungen für genau
    diesen Bucket und App-Zugang durch eine autoritative Anbieter-Auskunft oder eine vom Anbieter
    bereitgestellte Prüfung der **effektiven** Rechte bestätigen lassen. Die Bestätigung muss die

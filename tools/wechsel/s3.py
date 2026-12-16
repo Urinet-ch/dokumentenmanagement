@@ -6,6 +6,7 @@ import re
 import stat
 import subprocess
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -190,7 +191,20 @@ def neue_s3(args):
     return S3(args.aws_cli, endpoint, credentials, args.region)
 
 
-def objektversionen(s3, bucket):
+def zeitpunkt(eintrag, feld):
+    wert = eintrag.get(feld)
+    if not isinstance(wert, str):
+        raise WechselFehler("S3-Auflistung enthält einen fehlenden oder ungültigen Zeitpunkt.")
+    try:
+        zeit = datetime.fromisoformat(wert.replace("Z", "+00:00"))
+        if zeit.utcoffset() is None:
+            raise ValueError("Zeitzone fehlt")
+        return zeit.astimezone(timezone.utc)
+    except (ValueError, OverflowError) as exc:
+        raise WechselFehler("S3-Auflistung enthält einen fehlenden oder ungültigen Zeitpunkt.") from exc
+
+
+def objektversionen(s3, bucket, mit_metadaten=False):
     objekte = []
     key_marker = None
     version_marker = None
@@ -215,15 +229,19 @@ def objektversionen(s3, bucket):
                     or not objekt["VersionId"]
                 ):
                     raise WechselFehler("S3-Auflistung enthält eine unvollständige Version.")
-                objekte.append({"Key": objekt["Key"], "VersionId": objekt["VersionId"]})
+                eintrag = {"Key": objekt["Key"], "VersionId": objekt["VersionId"]}
+                if mit_metadaten:
+                    eintrag.update(typ=feld, zeitpunkt=zeitpunkt(objekt, "LastModified"))
+                objekte.append(eintrag)
         abgeschnitten = seite.get("IsTruncated", False)
-        if not isinstance(abgeschnitten, bool):
+        if not isinstance(abgeschnitten, bool) or (mit_metadaten and "IsTruncated" not in seite):
             raise WechselFehler("S3-Auflistung enthält einen ungültigen Seitenstatus.")
         if not abgeschnitten:
             return objekte
         neu_key = seite.get("NextKeyMarker")
         neu_version = seite.get("NextVersionIdMarker")
-        if not isinstance(neu_key, str) or (neu_version is not None and not isinstance(neu_version, str)):
+        if (not isinstance(neu_key, str) or (neu_version is not None and not isinstance(neu_version, str))
+                or (mit_metadaten and not neu_version)):
             raise WechselFehler("S3-Auflistung enthält ungültige Folgemarker.")
         marker = (neu_key, neu_version)
         if not neu_key or marker in gesehen or marker == (key_marker, version_marker):
@@ -232,7 +250,7 @@ def objektversionen(s3, bucket):
         key_marker, version_marker = marker
 
 
-def multipart_uploads(s3, bucket):
+def multipart_uploads(s3, bucket, mit_metadaten=False):
     uploads = []
     key_marker = None
     upload_marker = None
@@ -255,15 +273,20 @@ def multipart_uploads(s3, bucket):
                 or not upload["UploadId"]
             ):
                 raise WechselFehler("S3-Auflistung enthält einen unvollständigen Multipart-Upload.")
-            uploads.append({"Key": upload["Key"], "UploadId": upload["UploadId"]})
+            eintrag = {"Key": upload["Key"], "UploadId": upload["UploadId"]}
+            if mit_metadaten:
+                eintrag.update(typ="Uploads", zeitpunkt=zeitpunkt(upload, "Initiated"))
+            uploads.append(eintrag)
         abgeschnitten = seite.get("IsTruncated", False)
-        if not isinstance(abgeschnitten, bool):
+        if not isinstance(abgeschnitten, bool) or (mit_metadaten and "IsTruncated" not in seite):
             raise WechselFehler("S3-Auflistung enthält einen ungültigen Multipart-Seitenstatus.")
         if not abgeschnitten:
             return uploads
         neu_key = seite.get("NextKeyMarker")
         neu_upload = seite.get("NextUploadIdMarker")
-        if not isinstance(neu_key, str) or not isinstance(neu_upload, str):
+        if not isinstance(neu_key, str) or not isinstance(neu_upload, str) or (
+            mit_metadaten and not neu_upload
+        ):
             raise WechselFehler("S3-Auflistung enthält ungültige Multipart-Folgemarker.")
         marker = (neu_key, neu_upload)
         if not neu_key or marker in gesehen or marker == (key_marker, upload_marker):
@@ -377,7 +400,7 @@ def policy_json_objekt(paare):
     return ergebnis
 
 
-def produktiv_pruefen(s3, bucket):
+def pruefe_produktiv_schutz(s3, bucket):
     pruefe_bucket_name(bucket)
     versionierung = s3.call("get-bucket-versioning", "--bucket", bucket)
     sperre = s3.call("get-object-lock-configuration", "--bucket", bucket)
@@ -397,12 +420,62 @@ def produktiv_pruefen(s3, bucket):
         raise WechselFehler("Unerwartete Default-Retention gefunden; nicht weiter konfigurieren.")
     if not policy_schuetzt_bypass(policy, bucket):
         raise WechselFehler("Bucket-Policy nicht bestätigt: Keine passende unbedingte Deny-Regel gefunden.")
+
+
+def produktiv_pruefen(s3, bucket):
+    pruefe_produktiv_schutz(s3, bucket)
     if objektversionen(s3, bucket):
         raise WechselFehler("Produktiver Bucket enthält Objekte, Versionen oder Löschmarken; Ziel ist nicht leer.")
     if multipart_uploads(s3, bucket):
         raise WechselFehler("Produktiver Bucket enthält unvollständige Multipart-Uploads; Ziel ist nicht leer.")
     print(f"Prüfung ok: Bucket {bucket} ist leer; Versionierung, Object Lock und Deny-Regel sind bestätigt.")
     print("Hinweis: Wirksame Policy und Provider-Berechtigungen zusätzlich unabhängig bestätigen.")
+
+
+class LesendesS3:
+    ERLAUBTE_AKTIONEN = frozenset({
+        "get-bucket-versioning", "get-object-lock-configuration", "get-bucket-policy",
+        "list-object-versions", "list-multipart-uploads",
+    })
+
+    def __init__(self, s3):
+        self.s3 = s3
+
+    def call(self, operation, *arguments):
+        if operation not in self.ERLAUBTE_AKTIONEN:
+            raise WechselFehler("S3-Aktion für die lesende Bestandsprüfung nicht erlaubt.")
+        try:
+            return self.s3.call(operation, *arguments)
+        except WechselFehler as exc:
+            raise WechselFehler(f"S3-Aufruf {operation} fehlgeschlagen; Zugang und Ziel prüfen.") from exc
+
+
+def bestand_zaehlen(s3, bucket):
+    s3 = LesendesS3(s3)
+    pruefe_produktiv_schutz(s3, bucket)
+    versionen = objektversionen(s3, bucket, mit_metadaten=True)
+    uploads = multipart_uploads(s3, bucket, mit_metadaten=True)
+    kategorien = ("manifest/", "eingang/", "archiv/", "unbekannt")
+    bestand = {
+        kategorie: {"Versions": 0, "DeleteMarkers": 0, "Uploads": 0, "letzte": None}
+        for kategorie in kategorien
+    }
+    for eintrag in (*versionen, *uploads):
+        kategorie = next((p for p in kategorien[:-1] if eintrag["Key"].startswith(p)), "unbekannt")
+        zeile = bestand[kategorie]
+        zeile[eintrag["typ"]] += 1
+        if zeile["letzte"] is None or eintrag["zeitpunkt"] > zeile["letzte"]:
+            zeile["letzte"] = eintrag["zeitpunkt"]
+    for kategorie, zeile in bestand.items():
+        letzte = zeile["letzte"].isoformat().replace("+00:00", "Z") if zeile["letzte"] else "-"
+        print(
+            f"{kategorie}: Versionen={zeile['Versions']}, Löschmarken={zeile['DeleteMarkers']}, "
+            f"Uploads={zeile['Uploads']}, letzter Zeitpunkt (UTC)={letzte}"
+        )
+    return not (
+        any(bestand[k]["Versions"] for k in kategorien[1:])
+        or any(bestand[k]["DeleteMarkers"] or bestand[k]["Uploads"] for k in kategorien)
+    )
 
 
 def produktiv_anlegen(s3, bucket, anwenden, ziel_bestaetigen=None, bucket_praefix=None):
@@ -471,6 +544,9 @@ def main(argv=None):
     pruefen = unter.add_parser("produktiv-pruefen")
     basis_optionen(pruefen)
     pruefen.add_argument("--bucket", required=True)
+    bestand = unter.add_parser("bestand-zaehlen")
+    basis_optionen(bestand)
+    bestand.add_argument("--bucket", required=True)
     args = parser.parse_args(argv)
     try:
         s3 = neue_s3(args)
@@ -492,8 +568,10 @@ def main(argv=None):
             produktiv_anlegen(
                 s3, args.bucket, args.anwenden, args.ziel_bestaetigen, args.bucket_praefix,
             )
-        else:
+        elif args.aktion == "produktiv-pruefen":
             produktiv_pruefen(s3, args.bucket)
+        elif not bestand_zaehlen(s3, args.bucket):
+            parser.exit(3, "Bestand entspricht nicht dem erwarteten Zustand.\n")
     except WechselFehler as exc:
         parser.exit(2, f"Fehler: {exc}\n")
 
