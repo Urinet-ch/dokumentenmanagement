@@ -1,6 +1,10 @@
 Regel-ID	Name	Stufe der Behandlung	Begründung	Stand
 10024	Prüfung von Abfragefeldern	Befund prüfen	Einzelne API-Scan-Meldungen als Fehlalarm bewertet; Regel bleibt aktiv.	Lokal bewertet; Baseline offen
-10035	HSTS	offen	Ein Baseline-Bezug ist dokumentiert; eine allgemeine Behandlung ist nicht festgelegt.	offen
-10055	Content Security Policy	Befund	Lokales Restrisiko angenommen; Regel bleibt aktiv.	Lokal bewertet; Staging offen
+10015	Cache-Control	Befund prüfen	Betrifft öffentliche Dateien der Web-App ohne Dokumentdaten; Regel bleibt aktiv.	Staging (16.12.2026) bewertet
+10035	HSTS	Befund prüfen	Auf Staging nicht gemeldet; Header ist gesetzt. Regel bleibt aktiv.	Staging (16.12.2026) bewertet
+10049	Zwischenspeicherbare Inhalte	Befund prüfen	Betrifft öffentliche Dateien der Web-App ohne Dokumentdaten; Regel bleibt aktiv.	Staging (16.12.2026) bewertet
+10055	Content Security Policy	Befund	Lokales Restrisiko angenommen; Regel bleibt aktiv.	Lokal und Staging (16.12.2026) bewertet
+10109	Moderne Web-App	Information	Hinweis auf eine JavaScript-Anwendung, kein Befund.	Staging (16.12.2026) bewertet
+90004	Cross-Origin-Embedder-Policy	Befund prüfen	Header bewusst nicht gesetzt; siehe 03-12.3-sicherheit.md. Regel bleibt aktiv.	Staging (16.12.2026) bewertet
 100000	Prüfung von Clientantworten	Befund prüfen	Einzelne API-Scan-Meldungen als Fehlalarm bewertet; Regel bleibt aktiv.	Lokal bewertet; Baseline offen
 offen	Weitere passive Regeln	offen	Ein vollständiger Regelkatalog ist im Repository nicht festgehalten.	offen
