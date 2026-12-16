@@ -9,7 +9,9 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 1. **Seed bereitstellen:** Das freigegebene Image mit `backend/src/main/resources/seed/fabian-aschwanden/konfiguration.json`
    deployen. Der Seed führt das Kalenderjahr (`geschaeftsjahrEnde: 12-31`), aktiviert die private
    Steuerfunktion und übernimmt die Kategorien der privaten Vorlage. Krankheits- und
-   Zahnarztkosten bleiben gesperrt. Die KI-Texte sind nicht freigegeben.
+   Zahnarztkosten bleiben gesperrt. Die KI-Freigabe bleibt aus; der private Mandant startet ohne
+   KI-Metadatenvorschläge. Die Freigabe wird weder durch den Seed noch durch eine Einstellung in der
+   Inhaber-Oberfläche gesetzt. Siehe [KI-Freigabe und Stichprobe](#ki-freigabe-und-stichprobe).
 2. **Sicherung und Mandantenanlage:** Im Wartungsfenster vor oder gleichzeitig mit der
    Mandantenanlage `ARCHIV_MANDANTEN` der Sicherung um `fabian-aschwanden` ergänzen;
    diese Liste ist **leerzeichengetrennt**, zum Beispiel `urinet fabian-aschwanden`.
@@ -81,6 +83,32 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    nicht hier eintragen.
 7. **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die
    [öffentliche Probe](./go-probe.md) ausführen. Liveness ersetzt die interne Readiness-Prüfung nicht.
+
+## KI-Freigabe und Stichprobe
+
+`fabian-aschwanden` startet ohne KI-Freigabe; `urinet` startet nach Gate 0 mit Freigabe. Die Freigabe ist
+mandantenbezogen und kann nur der Betreiber mit dem Admin-Kommando
+`archiv mandant konfiguration ki-freigeben <code> --wer <name> --abnahme <verweis>` setzen. Eine spätere
+Freigabe ist erst nach der Abnahme gemäss [Spec 05, Req 8.9](../../.kiro/specs/05-mandanten-konfiguration/requirements.md)
+zulässig. Details zur Startkonfiguration und zu den separat neu zu setzenden Einstellungen stehen in der
+[Produktivgang-Matrix](./produktivgang-beide-mandanten.md#frische-anlage-auf-stufe-b).
+
+Ohne Freigabe werden bei normalen Erfassungen weiterhin Texterkennung und PDF/A-Verarbeitung ausgeführt, aber kein
+KI-Metadatenvorschlag erzeugt; Dokumente kommen ohne Modellvorschlag in den Eingangskorb. Eine regelbasierte
+Dateinamen-Vorauswahl kann davon unabhängig bestehen; Generator-Dokumente folgen ihrem eigenen KI-freien
+Verarbeitungsweg. Chat und Einbettungen sind nicht an diese Freigabe gekoppelt und unterliegen ihren eigenen
+Einstellungen und Berechtigungen. Eine spätere Freigabe verarbeitet bereits abgelegte oder verarbeitete Dokumente
+nicht automatisch erneut.
+
+Im Repository ist kein eigener Golden-Datensatz für den privaten Mandanten belegt. Falls auch ausserhalb des Repos
+kein solcher Datensatz besteht, verlangt Req 8.9 eine Stichprobe mit 20 bis 30 echten, repräsentativen Dokumenten
+und die dort festgelegten Grenzwerte je vorgeschlagenem Feld. Req 8.9 benennt die Geschäftsstelle als prüfende Rolle;
+für den privaten Mandanten ist keine Geschäftsstelle vorgesehen. Zudem ist im Design der Probelauf vor der Freigabe
+offen, weil ohne Freigabe keine KI-Vorschläge erzeugt werden.
+
+**Offen für Fabian:** bestätigen, ob ein privater Golden-Datensatz ausserhalb des Repos existiert; festlegen, wer bei
+fehlendem Datensatz die Stichprobe bewertet und welcher freigegebene Weg vor der Freigabe die Vorschläge für diese
+Stichprobe erzeugt. Bis zur Klärung keine private KI-Freigabe setzen.
 
 ## Nach dem Go prüfen
 
