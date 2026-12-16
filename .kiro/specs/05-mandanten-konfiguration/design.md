@@ -94,7 +94,7 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
   Kennung verwendet.
   Ohne Abnahme nach Req 8.4 (Schalter `ki_freigegeben` in den KI-Texten, setzt nur der Betreiber mit Verweis auf die
   Abnahme) erzeugt der Worker für den Mandanten keinen Auftrag `KI_VORSCHLAG`; `urinet` startet mit `true`. Der
-  vorgeschlagene Probelauf nach 8.10–8.13 ist die eng begrenzte Ausnahme, nicht die Freigabe.
+  Probelauf nach 8.10–8.13 ist die eng begrenzte Ausnahme, nicht die Freigabe.
   Abnahme eines Mandanten ohne Golden-Datensatz (Req 8.9): 20 bis 30 echte, repräsentative Dokumente; bewertet durch
   die Geschäftsstelle des Verbands, bei privaten Mandanten durch den Inhaber selbst (Entscheid Fabian 16.12.2026).
   Je Feld gilt: unverändert bestätigt plus korrigiert mindestens 20 und korrigiert / (unverändert bestätigt plus
@@ -124,7 +124,7 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
   weil die Schnittstelle für jede Webseite gilt; die letzten sechs festen Parameter der Liste oben kommen hinzu, weil
   Änderungs-Feed, Umleitung und Erfassung sie im selben Vertrag nutzen.
 
-### Stichprobe vor der KI-Freigabe (Vorschlag 16.12.2026)
+### Stichprobe vor der KI-Freigabe (Entscheid Fabian 16.12.2026)
 
 **Stand im Code:** `VerarbeitungSpeichern.ergebnisSpeichern` reiht `KI_VORSCHLAG` nur mit vorhandenem Handler und
 `konfiguration.aktuell().kiTexte().kiFreigegeben()` ein. `MetadatenExtraktion.vorschlagen` prüft die Freigabe
@@ -641,7 +641,7 @@ Code kommen: Fehlercodes und A11 (siehe oben) sowie die Stammdaten-Tabelle (Aufg
   im PR dieser Spec nachgetragen).
 
 ## Open Points
-- [offen: Entscheid Fabian] Soll der begrenzte Probelauf nach 8.10–8.13 als Ausnahme vor der KI-Freigabe gelten?
-  Empfehlung: ja, mit Admin-Kommando, 20–30 Dokumenten, Frist und getrenntem Abnahmenachweis wie oben.
+- Entschieden (Fabian, 16.12.2026): Der begrenzte Probelauf nach 8.10–8.13 gilt als Ausnahme vor der KI-Freigabe, mit
+  Admin-Kommando, 20–30 Dokumenten, Frist und getrenntem Abnahmenachweis wie oben.
 - Rechte der Geschäftsstelle für A11 bleiben der Entscheid aus Spec 03, 3.5.
 - Nachtrag Spec 06 (18.11.2026): Der Abschnitt `einstellungen` des Abbilds wächst um weitere Einstellungen je Mandant (`branding`, `chat`, `webseitenChat`, `wissen`), mit Katalog, Grenzen, Bestätigung riskanter Änderungen und `GET/PATCH /mandant/einstellungen` nach Spec 06, Requirement 1 und 2; Versionen, `If-Match`, Konfigurationsdatei und Protokoll bleiben die Mechanik dieser Spec (keine zweite). Benutzer und Rollen gehören nicht zur Konfiguration (Spec 06, Requirement 3 und 4).

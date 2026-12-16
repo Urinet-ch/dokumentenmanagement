@@ -332,7 +332,7 @@ kennen, damit ich keine fremden Kategorien sehe.
 4. SOLANGE die KI für einen Mandanten nicht freigegeben ist (`kiFreigegeben`, gesetzt nur über das Admin-Kommando
    mit Verweis auf die Abnahme nach 8.9), SOLL das Archiv für dessen Dokumente keinen KI-Vorschlag erzeugen und sie
    ohne Vorschlag in den Eingangskorb legen; ausgenommen ist die begrenzte Stichprobe nach 8.10–8.13
-   (vorgeschlagen 16.12.2026). `urinet` ist freigegeben (Gate 0).
+   (Entscheid Fabian 16.12.2026). `urinet` ist freigegeben (Gate 0).
 5. Spec 05 ergänzt Spec 01, 14.1 und 14.2: Die Suche SOLL nach jedem Klassifikationswert mit «Suchfilter» filtern
    (ODER innerhalb, UND zwischen Klassifikationen), je Wert die Zahl der Treffer liefern, nur über Dokumente, die der
    Benutzer sehen darf (Spec 01, 14.5), und die Namen der Klassifikationswerte im Volltext finden.
@@ -355,7 +355,8 @@ kennen, damit ich keine fremden Kategorien sehe.
    Mandanten bewertet der Inhaber selbst). Die Korrekturquote je Feld entscheidet:
    Der Betreiber setzt `ki_freigegeben` (Admin-Kommando `ki-freigeben`, 8.4) nur, wenn für **jedes** Feld, das die
    KI für den Mandanten vorschlägt (8.1), mindestens 20 Stichprobendokumente bewertet sind (unverändert bestätigt plus
-   korrigiert, ohne Doppelzählung) und der Anteil der korrigierten Bewertungen je Feld höchstens 10 % beträgt. Die Freigabe gilt je
+   korrigiert, ohne Doppelzählung) und der Anteil der korrigierten Bewertungen je Feld höchstens 10 % beträgt. Die
+   Freigabe gilt je
    Mandant (8.4), nicht je Feld: Erreicht ein Feld die Schwelle nicht, bleibt die KI für den Mandanten aus, bis
    Prompt, Beschreibungen oder Hinweise angepasst sind und eine neue Stichprobe die Schwelle erreicht. Der
    Verweis `--abnahme` des Kommandos nennt die Auswertung der Stichprobe. Nachweis: manuell [Fabian].

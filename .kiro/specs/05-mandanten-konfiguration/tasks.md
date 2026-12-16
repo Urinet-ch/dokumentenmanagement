@@ -92,8 +92,8 @@ erweitert sie A11, trägt sie das im selben PR in Spec 01 nach (design.md, «Err
     Eingabetext: gilt als «trifft nicht zu» und landet im Protokoll; 17.3 prüft nur Syntax und Länge), Schalter `ki_freigegeben` und
     Admin-Kommando `ki-freigeben`, Snapshot-Test gegen den Stand von Spec 01, Aufgabe 3.2, Quelltext-Test ohne
     Art-Codes.
-  - Probelauf-Betriebsart: neuer Vorschlag und Entscheidfrage in design.md «Stichprobe vor der KI-Freigabe»
-    (16.12.2026), Umsetzung erst nach Freigabe und Go. Auslegung der Gate-0-Darstellung der
+  - Probelauf-Betriebsart: entschieden, siehe design.md «Stichprobe vor der KI-Freigabe»
+    (Fabian, 16.12.2026), Umsetzung erst nach dem Go. Auslegung der Gate-0-Darstellung der
     Prompt-Kennung beim Basisschema und der Reihenfolge der Arten (Spec 01 design.md). Der Quelltext-Test deckt
     ganz `src/main/java` ab, ausser `DokumentErfassen.ART_KORRESPONDENZ` (Mail-Eingang, Spec 02): Ableitung aus der
     Konfiguration braucht ein neues Art-Attribut und ist offen.
@@ -128,8 +128,7 @@ erweitert sie A11, trägt sie das im selben PR in Spec 01 nach (design.md, «Err
 
 ## Nach dem Go vom 18.12.2026 — Stichprobe vor der KI-Freigabe
 
-Die folgenden Aufgaben nicht vor dem Go vom 18.12.2026 beginnen; zusätzlich müssen diese Spec und der Entscheid
-zum Probelauf freigegeben sein. Die Stichprobe mit echten Dokumenten findet erst nach Umsetzung und unter den
+Die folgenden Aufgaben nicht vor dem Go vom 18.12.2026 beginnen. Der Probelauf ist entschieden (Fabian, 16.12.2026). Die Stichprobe mit echten Dokumenten findet erst nach Umsetzung und unter den
 geltenden Betriebs- und Datenschutzvorgaben statt.
 
 - [ ] 18.6 Probelauf und Abnahmenachweis [Backend]
