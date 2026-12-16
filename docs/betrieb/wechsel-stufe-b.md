@@ -327,6 +327,16 @@ produktive Ressourcen weder neu anlegen noch löschen.
     Betriebsweg prüfen. Die Stufe-B-API bleibt in Betrieb; diesen Schritt nicht durch Stoppen oder Starten der
     API ausführen. Falls eine Prüfung einen solchen Eingriff voraussetzt, bleibt sie offen und der Go ist
     blockiert, bis ein separat freigegebener Ablauf vorliegt.
+    Die Anlage ist abgeschlossen; die folgenden Fragmente dokumentieren ausschliesslich die damalige
+    Secret-Übergabe und sind kein auszuführender Befehl:
+
+    ```text
+    -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis
+    -Darchiv.kommando.api-token-aktiv=false
+    -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro"
+    -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro"
+    ```
+
     Zuerst die [Vorlage für Verwaltungsclient und SMTP](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193)
     gemäss Keycloak-Anleitung ausführen, dann beide Inhaber mit `mandant inhaber-einladen` einladen.
     Die Konten benötigen unterschiedliche E-Mail-Adressen. Erst danach `mandant pruefen` für beide ausführen.

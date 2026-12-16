@@ -23,6 +23,15 @@ Die Anlage nicht wiederholen.
    `pruefen-gestoppt` prüfen. Falls eine weitere Migration erforderlich wird, bleibt sie offen,
    bis dafür ein separat freigegebener Ablauf vorliegt; diese Checkliste ermächtigt nicht zu
    einem Eingriff in die laufende Stufe B.
+   Die folgenden Fragmente dokumentieren ausschliesslich die Secret-Übergabe des bereits
+   abgeschlossenen Anlagekommandos; sie sind kein auszuführender Befehl:
+
+   ```text
+   -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis
+   -Darchiv.kommando.api-token-aktiv=false
+   -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro"
+   -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro"
+   ```
 3. **Geschäftsjahr nach Belegdatum:** Die Anwendungskonfiguration
    `archiv.mandant.geschaeftsjahr-folgt-belegdatum` über die GitHub-Variable
    `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` um `fabian-aschwanden` ergänzen:
