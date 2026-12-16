@@ -3,6 +3,8 @@
 // Adressen (Zugangsschlüssel auf Zeit) werden nie geloggt oder verglichen.
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { downloadWarten } from '../hilfen/download-warten.mjs';
 import { direktHochladen, echteDokumente, inhalt, statusSetzen } from '../hilfen/echtes-backend.mjs';
 
 Given(
@@ -20,9 +22,11 @@ Given(
 When(/^ich die Dokumentansicht von «(.+)» öffne$/, async function (name) {
   const id = echteDokumente(this).get(name);
   assert.ok(id, `kein Dokument «${name}» angelegt`);
+  this.dokumentAnsichtId = id;
   // Antworten der Ablage (nicht der API): nur Typ und Disposition merken, nie die Adresse
   this.ablageAntworten = [];
   this.downloads = [];
+  this.downloadEreignisse ??= new EventEmitter();
   // Die Keycloak-Attrappe blockiert fremde Hosts; die Ablage (MinIO) ist für Vorschau und Download ausdrücklich erlaubt,
   // aber nur mit vorsignierter Adresse. Spätere Routen gehen vor.
   await this.kontext.route(
@@ -30,7 +34,10 @@ When(/^ich die Dokumentansicht von «(.+)» öffne$/, async function (name) {
     (route) => route.continue(),
   );
   const anhaengen = (seite) => {
-    seite.on('download', (download) => this.downloads.push(download));
+    seite.on('download', (download) => {
+      this.downloads.push(download);
+      this.downloadEreignisse.emit('download', download);
+    });
     seite.on('response', (antwort) => {
       const url = antwort.url();
       if (url.includes('/api/v1/') || !url.includes('X-Amz-Signature')) {
@@ -44,9 +51,11 @@ When(/^ich die Dokumentansicht von «(.+)» öffne$/, async function (name) {
       });
     });
   };
-  anhaengen(this.seite);
-  // der Download öffnet einen neuen Tab (window.open), dort kommt das Download-Ereignis an
-  this.kontext.on('page', anhaengen);
+  if (!this.vorschauBeobachtet) {
+    this.kontext.pages().forEach(anhaengen);
+    this.kontext.on('page', anhaengen);
+    this.vorschauBeobachtet = true;
+  }
   // in der App navigieren: ein neues goto verlöre das Token im Speicher der Seite (Anmeldung nur im Arbeitsspeicher)
   await this.seite.evaluate((pfad) => {
     history.pushState({}, '', pfad);
@@ -62,7 +71,6 @@ Then(
     const erwartet = this.upload?.inhalte?.get(name);
     assert.ok(erwartet, `kein Upload-Inhalt für «${name}» vorhanden`);
     const original = this.seite.getByRole('button', { name: 'Original herunterladen', exact: true });
-    const vorhandeneFenster = new Set(this.kontext.pages());
     try {
       await original.waitFor({ state: 'visible' });
     } catch (fehler) {
@@ -85,19 +93,13 @@ Then(
       };
       throw new Error(`Original-Download nicht angeboten: ${JSON.stringify(zustand)}`, { cause: fehler });
     }
-    await original.click();
-    const fallback = this.seite.getByRole('link', { name: 'Datei jetzt öffnen', exact: true });
-    await fallback.waitFor({ state: 'visible' });
-    let download = this.downloads[0];
-    if (!download) {
-      let fenster = this.kontext.pages().find((seite) => !vorhandeneFenster.has(seite));
-      if (!fenster) {
-        const fensterAbwarten = this.kontext.waitForEvent('page', { timeout: 30_000 });
-        await fallback.click();
-        fenster = await fensterAbwarten;
-      }
-      download = await fenster.waitForEvent('download', { timeout: 30_000 });
-    }
+    const passt = (datei) => datei.suggestedFilename().startsWith(`${this.dokumentAnsichtId}-`);
+    const download = await downloadWarten(
+      this.downloadEreignisse,
+      () => original.click(),
+      passt,
+      AbortSignal.timeout(30_000),
+    );
     const stream = await download.createReadStream();
     assert.ok(stream, 'der Original-Download ist fehlgeschlagen');
     const teile = [];
