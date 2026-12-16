@@ -1,6 +1,6 @@
 # Aufgabenstand der Specs 01–13 (16.12.2026)
 
-**Stand:** `origin/main` bis zum gemergten PR #1434 (`2ea271879`).
+**Stand der Taskzählung:** `origin/main` bis zum gemergten PR #1434 (`2ea271879`).
 Grundlage sind die aktuellen
 Taskdateien, die Go/No-go-Unterlage und die dokumentierten Abnahme- und
 Betriebsnachweise. Gezählte Häkchen beschreiben nur den Tasklistenstand:
@@ -12,6 +12,13 @@ Der Dateiname bleibt für bestehende Verweise erhalten. Der
 [Laufnachweis vom 15.12.](betrieb/restore-probe-lauf-2026-12.md) dokumentiert
 einen erfolgreichen Systemlauf für `urinet` auf Stufe A; Aufgabe 31.4 bleibt
 insgesamt offen.
+
+**Betriebsstand 16.12.2026:** Stufe A ist seit 13:22 Uhr gestoppt; Stufe B wurde um 14:07 Uhr mit
+Deploy-Lauf `49801679314` und Commit `387024b87` vor der Bereinigung ausgerollt. Beide Mandanten
+sind angelegt und in der Sicherungsliste enthalten. Stufe-A-Buckets und Volumes bestehen noch;
+Bereinigung frühestens am 17.12. ab 13:22 Uhr, nach Prüfung von Frist, Sperren, Inventar und
+Freigabe. Ein erfolgreicher Sicherungslauf und weitere Betriebsnachweise bleiben offen; die
+Taskhaken werden dadurch nicht geändert.
 
 ## Übersicht
 
@@ -65,17 +72,17 @@ ist nicht freigegeben, die Bedingungen und der Taskhaken bleiben offen.
 | Überwachung und Alarmierung | Spec 01, 31.5 | **offen**; PR #1222 ist Vorbereitung. Auftragsalarme nach Wechsel, bis dahin täglich manuell prüfen; übrige Nachweise unverändert. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) | Auftragsalarme vor 31.8 |
 | Synthetischer Probelauf | Spec 09, 29.10 | **teilweise lokal geprobt**; kein vollständiger Scan, Stage-A-Lauf und Gate nicht bewertet. [Abnahmebericht](abnahme/09-probelauf.md), PR #1262 | vor Schreibstopp 16.12. |
 | Security-Abnahme Priorität 1 | Spec 13, 44.7 | **offen**; Prüfliste, passive Baseline und Berichtsfreigabe fehlen. [Go/No-go](betrieb/go-no-go-18-12.md), [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md) | Bedingungen vor 31.8 |
-| Wechsel, Bereinigung und Stufe-B-Start | Spec 01, 31.7 | **offen**; Werkzeuge und Drehbuch belegen keine Ausführung. [Wechselprotokoll-Vorlage](abnahme/wechsel-stufe-b-vorlage.md), [Drehbuch](betrieb/wechsel-stufe-b.md) | 17.12., nur wenn alle Voraussetzungen erfüllt sind |
+| Wechsel, Bereinigung und Stufe-B-Start | Spec 01, 31.7 | **teilweise erfolgt, insgesamt offen**; Deploy 16.12., Bereinigung und Nachweise ausstehend. [Wechselprotokoll-Vorlage](abnahme/wechsel-stufe-b-vorlage.md), [Drehbuch](betrieb/wechsel-stufe-b.md) | Bereinigung frühestens 17.12., 13:22 Uhr, nach allen Prüfungen |
 | Go/No-go Stufe B ohne echte Belege | Fabian | **Entscheid Fabian** am 18.12.; die Planung vom 12.12. ist keine erteilte Freigabe. 31.8 betrifft separat echte Belege. [Go/No-go](betrieb/go-no-go-18-12.md), [Tasks](../.kiro/specs/01-archiv-kern/tasks.md) | 18.12. |
 | Leistungsmessung | Spec 01, 31.6 | **offen**; kein Wechsel- oder Go-Gate, aber weiterhin geschuldet. [Messvorbereitung](betrieb/leistungsmessung-stufe-b.md) | nach dem Start |
 
-Der Schreibstopp am 16.12. und die Termine sind Planungen, keine Ausführungs-
-nachweise. Die Bereinigung am 17.12. setzt voraus, dass alle betroffenen
+Der Stopp von Stufe A am 16.12. um 13:22 Uhr und der B-Deploy um 14:07 Uhr
+sind erfolgt. Die Bereinigung am 17.12. setzt voraus, dass alle betroffenen
 Sperren abgelaufen sind und seit dem letzten Upload mindestens 24 Stunden
-vergangen sind; andernfalls sind Bereinigung und Wechsel zu verschieben. Ein
+vergangen sind; andernfalls ist die Bereinigung zu verschieben. Ein
 PR, Merge oder grüner Repository-Test belegt keinen erfolgreichen Betrieb.
 
-**Fabian / Infra vor dem Wechsel:** Wechselrelevante Nachweise zu Sicherung,
+**Fabian / Infra nach dem Deploy:** Wechselrelevante Nachweise zu Sicherung,
 Restore, Überwachung und synthetischem Probelauf erbringen und bewerten;
 die Mandantenprüfung für beide Mandanten und
 den Schreibschutz nachweisen. [Go/No-go](betrieb/go-no-go-18-12.md),
@@ -85,10 +92,13 @@ Zweitkopie, private Restore-Probe, Fehlerauftragsalarme und die genannten
 Bedingungen zu 44.7 bleiben vor 31.8 nachzuweisen (Entscheid Fabian 16.12.2026).
 [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md).
 
-**Am 17.12. geplant:** Nach erfolgreicher Vorprüfung und nur bei erfüllten
-Gates Bereinigung nach Ablauf der Sperren und Frist, ohne letzten Stufe-A-Deploy,
-Stufe-B-Deploy, Mandantenanlage und erste Sicherung. Bei fehlendem Nachweis
-oder nicht erfüllter Frist: Wechsel verschieben. Am 18.12. folgen Rauchtest,
+**Als Nächstes:** Verwaltungsclient und Mailversand mit der
+[Keycloak-Vorlage](../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193)
+einrichten, danach beide Inhaber mit unterschiedlichen E-Mail-Adressen einladen, erst dann
+`mandant pruefen`. Am 17.12. frühestens ab 13:22 Uhr nach erfolgreicher Vorprüfung und
+erfüllten Fristen und Sperren den Stufe-A-Bestand bereinigen; erste Sicherung separat
+nachweisen. Bei fehlendem Nachweis oder nicht erfüllter Frist: Bereinigung verschieben.
+Am 18.12. folgen Rauchtest,
 Bewertung und Fabians Go/No-go ohne echte Belege. [Go/No-go](betrieb/go-no-go-18-12.md),
 [Rückweg](betrieb/rueckweg-wechsel.md).
 
@@ -156,7 +166,7 @@ Abhängigkeiten der Specs.
 | Sicherung und Restore | Mehrmandantenfähigkeit und Restore-Werkzeuge ergänzt (#1385, #1406, #1411, #1414, #1430). Der begrenzte Systemlauf ist in [#1419](betrieb/restore-probe-lauf-2026-12.md) dokumentiert; 31.4 und 31.9 bleiben offen. |
 | Beide Mandanten | Go-Prüfung, Seed und Tests ergänzt (#1389, #1392, #1431, #1435); Ergebnis nach Anlage geklärt (#1434). Der Alarmempfänger und seine Zustellung bleiben betrieblich nachzuweisen. [Lokale Generalprobe](betrieb/generalprobe-beide-mandanten-2026-12-16.md) ist kein Betriebsnachweis; [Mandantenprüfung](betrieb/mandant-pruefen.md). |
 | Jahresregel und Export | Jahresregel zusätzlich getestet (#1387, #1391); Jahresexport für den privaten Mandanten ergänzt (#1429). Tatsächlicher Jahreswechsel und Prüfung bei der Umstellung bleiben offen. [Mandanten-Go](betrieb/privater-mandant-go.md), [Tasks](../.kiro/specs/09-produktivimport/tasks.md). |
-| Deploy und Go-Ablauf | Deploy-Konfiguration und Workflow ergänzt (#1386, #1393); Vorflug, Rückweg und Ablauf dokumentiert (#1384, #1390, #1395, #1413). [Mandantenablauf](betrieb/produktivgang-beide-mandanten.md), [Vorflug](betrieb/vorflug.md); keine Ausführung belegt. |
+| Deploy und Go-Ablauf | Deploy 16.12., 14:07 Uhr erfolgt; Bereinigung und weitere Betriebsnachweise offen. [Mandantenablauf](betrieb/produktivgang-beide-mandanten.md), [Vorflug](betrieb/vorflug.md). |
 | Prüfungen | Realm-, Rauch-, Prüflauf- und Stabilitätstests ergänzt (#1388, #1424, #1426, #1433); CI-Berichte und übrige Abhängigkeits- oder Teständerungen ändern keinen Taskhaken. [Flake-Bericht](betrieb/flake-bericht-2026-12-16.md). |
 | Verarbeitung | Ergänzungen an Verarbeitung und KI (#1408, #1416, #1417, #1422, #1428, #1432); keine betriebliche Abnahme daraus ableiten. |
 

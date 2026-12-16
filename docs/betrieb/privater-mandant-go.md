@@ -4,6 +4,10 @@ Für den geplanten Go am 18.12.2026. Platzhalter wie `<host>` und `<mandant-code
 freigegebenen Betriebsverfahren ersetzen; keine Zugangsdaten oder Betriebswerte hier eintragen.
 Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy-Wege.
 
+**Stand 16.12.2026:** Beide Mandanten sind angelegt und stehen in der Sicherungsliste.
+Der erste Sicherungslauf und die nachfolgenden Prüfungen sind damit nicht belegt.
+Die Anlage nicht wiederholen.
+
 ## Reihenfolge
 
 1. **Seed bereitstellen:** Das freigegebene Image mit `backend/src/main/resources/seed/fabian-aschwanden/konfiguration.json`
@@ -36,15 +40,13 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
      sh -c 'exec java $JAVA_OPTS_APPEND -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis -Darchiv.kommando.api-token-aktiv=false -jar /deployments/quarkus-run.jar mandant anlegen <code> --name "<name>"'
    ```
 
-   Das freigegebene Secret-Verzeichnis und die Mandantenangaben einsetzen.
+   Das freigegebene Secret-Verzeichnis einsetzen; die Mandantenangaben sind
+   `urinet` mit Name «UriNet Aschwanden» und `fabian-aschwanden` mit Name «fabianAschwanden».
    Ohne `--geschaeftsjahr-ende` verwendet die Provisionierung den Seedwert `12-31`. Exit 0
    bedeutet Erfolg; bei anderem Exit abbrechen und Ursache prüfen. Danach Migration und Readiness
    über den freigegebenen Betriebsweg prüfen und die API unter weiter wirksamem Schreibschutz
-   wieder starten. Vor dem Go zusätzlich [Mandantenbereitschaft prüfen](./mandant-pruefen.md):
-   Das Kommando läuft in einem separaten Wegwerf-Container des Dienstes `api`, nicht als zweite JVM
-   im laufenden Container. Seine Umgebung muss die Belegdatum-Liste aus Schritt 3 enthalten;
-   nicht prüfbare Punkte sind separat nachzuweisen. Den dafür benötigten zusätzlichen Speicher
-   und das Betriebsbudget vor dem Aufruf prüfen.
+   wieder starten. Die Mandantenbereitschaft erst nach Verwaltungsclient und Inhaber-Konten
+   gemäss Schritt 4 prüfen.
 3. **Geschäftsjahr nach Belegdatum:** Die Anwendungskonfiguration
    `archiv.mandant.geschaeftsjahr-folgt-belegdatum` über die GitHub-Variable
    `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` um `fabian-aschwanden` ergänzen:
@@ -55,14 +57,23 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    in der Umgebung des API-Dienstes angekommen ist (siehe
    [Start Echtbelege](./start-echtbelege.md#geschäftsjahr-nach-belegdatum)).
    Ohne diese Ergänzung ist der Jahreswechsel-Prüfpunkt unten nicht erfüllt.
-4. **Keycloak:** Fabian richtet das private Konto selbst ein (Entscheid 16.12.2026). Für denselben Menschen ein zweites Benutzerkonto mit Attribut
+4. **Keycloak und Mandantenprüfung – offen:** Zuerst
+   [`verwaltung-einrichten-vorlage.sh`](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193)
+   für Verwaltungsclient und Mailversand im freigegebenen Verfahren ausführen; Secret-Dateien
+   allein richten den frischen Realm nicht ein. Danach beide Inhaber mit `mandant inhaber-einladen`
+   einladen. Die Konten benötigen zwei unterschiedliche E-Mail-Adressen.
+   Fabian richtet das private Konto selbst ein (Entscheid 16.12.2026). Für denselben Menschen ein zweites Benutzerkonto mit Attribut
    `mandant=<mandant-code>` und Rolle `inhaber` einrichten und einen eigenen Passkey registrieren.
    Der Claim `mandant` ist einwertig; eine Google-Identität lässt sich nur an einen
    Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen und den Token-Claim
    `mandant` sowie die Rolle `inhaber` kontrollieren, ohne den Token zu speichern. Dieser Token-Test
    bestätigt nur Claim und Rolle, nicht die Zugriffstrennung; die automatisierte Gegenprobe für
    Verwaltungszugriffe liefert `VerwaltungIsolationTest`. Vor dem Go den
-   [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
+   [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären. Erst anschliessend
+   [Mandantenbereitschaft prüfen](./mandant-pruefen.md): Das Kommando läuft in einem separaten
+   Wegwerf-Container des Dienstes `api`; seine Umgebung muss die Belegdatum-Liste aus Schritt 3
+   enthalten. Nicht prüfbare Punkte separat nachweisen; zusätzlichen Speicher und Betriebsbudget
+   vor dem Aufruf prüfen.
 5. **Scan-Eingang für private Scans vorbereiten:** Vor dem Deploy die Repo-Variable
    `ARCHIV_SCAN_MANDANTEN` (Settings → Secrets and variables → Actions → Variables) auf
    `scan-urinet=urinet,scan-fabian=fabian-aschwanden` setzen. Bestehende weitere Zuordnungen
@@ -170,8 +181,8 @@ sind trotzdem gesondert nachzuweisen.
 
 ## Offen für Fabian
 
-- Sicherungsliste und Geschäftsjahr-Variable im freigegebenen Betrieb ergänzen und die
-  Wirksamkeit nachweisen.
+- Geschäftsjahr-Variable im freigegebenen Betrieb prüfen und ihre Wirksamkeit nachweisen;
+  die Sicherungsliste enthält seit 16.12. beide Mandanten.
 - Der Workflow-Patch `privater-mandant-workflow.diff` ist laut Patchübersicht übernommen;
   die Repo-Variablen vor dem Deploy setzen. Anschliessend private Alarmzustellung und die vorbereitete private Scan-
   Zuordnung samt Schlüsselliste im Betrieb prüfen.
