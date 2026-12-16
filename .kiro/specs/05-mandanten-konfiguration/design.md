@@ -641,7 +641,65 @@ Code kommen: Fehlercodes und A11 (siehe oben) sowie die Stammdaten-Tabelle (Aufg
   im PR dieser Spec nachgetragen).
 
 ## Open Points
+
 - Entschieden (Fabian, 16.12.2026): Der begrenzte Probelauf nach 8.10–8.13 gilt als Ausnahme vor der KI-Freigabe, mit
   Admin-Kommando, 20–30 Dokumenten, Frist und getrenntem Abnahmenachweis wie oben.
 - Rechte der Geschäftsstelle für A11 bleiben der Entscheid aus Spec 03, 3.5.
 - Nachtrag Spec 06 (18.11.2026): Der Abschnitt `einstellungen` des Abbilds wächst um weitere Einstellungen je Mandant (`branding`, `chat`, `webseitenChat`, `wissen`), mit Katalog, Grenzen, Bestätigung riskanter Änderungen und `GET/PATCH /mandant/einstellungen` nach Spec 06, Requirement 1 und 2; Versionen, `If-Match`, Konfigurationsdatei und Protokoll bleiben die Mechanik dieser Spec (keine zweite). Benutzer und Rollen gehören nicht zur Konfiguration (Spec 06, Requirement 3 und 4).
+
+## Vorschlag: Erfassungsfreigabe vorübergehend ausschalten (16.12.2026)
+
+**Status: vorgeschlagen; Entscheid Fabian ausstehend.** Dieser Abschnitt beschreibt keine bereits vorhandene
+Funktion. Er ergänzt bei Annahme Req 10 und ändert die geltende Ausnahme nach 8.10–8.13 nicht.
+
+**Ausgangslage:** `ki-freigeben` setzt den Live-Wert und versioniert die Änderung mit Betreiber und
+Abnahmeverweis; beim Konfigurationseinspielen bleibt der Live-Wert erhalten. `VerarbeitungSpeichern` reiht
+`KI_VORSCHLAG` nur bei Freigabe ein und legt das Dokument sonst in den Eingangskorb. Ein schon eingereihter
+Auftrag prüft in `MetadatenExtraktion` erneut: Ohne Freigabe erfolgt kein Modellaufruf, ein regelbasierter
+Dateinamen-Vorschlag ist dennoch möglich. Die Prüfung liegt heute vor dem ersten Aufruf, nicht vor jeder Nachfrage.
+Der Handler beachtet Dokumentversion und Status; bei einem Ausfall wird der Auftrag nach Spec 01 wiederholt.
+Ein bereits begonnener Aufruf wird durch den Schalter nicht rückwirkend beendet. Der Live-Wert ist über die
+KI-Texte lesbar; ein entsprechender Hinweis im Eingangskorb ist derzeit nicht vorgesehen.
+
+**Kommando:** Vorgeschlagen ist `archiv mandant konfiguration ki-sperren <code> --wer <name> --grund <text>`
+als Gegenstück zu `ki-freigeben`. Nur der Betreiber bedient es, ohne neue HTTP-Schnittstelle. Der Live-Wert,
+die Konfigurationsversion und das Protokoll werden mandantenbezogen und atomar geschrieben; Fehler werden
+ausgegeben. Wiederholtes Sperren ist zustandsidempotent und meldet das Ergebnis, ohne eine falsche neue
+Zustandsänderung zu behaupten. Die bestehenden Datei- und API-Wege dürfen den Live-Wert nicht umstellen.
+
+**Grenze und Aufträge:** Ein dauerhafter mandantenbezogener Sperrstand mit Generation unterscheidet reguläre
+Aufträge vor und nach einer Sperre. Einreihen und Freigabeprüfung vor *jedem* einzelnen Modellaufruf
+einschliesslich Nachfrage und Wiederholung müssen mit dem Sperren so koordiniert werden, dass ein konkurrierender
+Aufruf eindeutig vor der Sperre zugelassen oder danach abgewiesen wird. Das Kommando meldet Erfolg erst, wenn alle
+vorher zugelassenen Aufrufe beendet sind; es wartet begrenzt. Bei Zeitüberschreitung oder nicht feststellbarem
+Abschluss bleibt die Sperre bestehen, die Ausgabe meldet den unvollständigen Abschluss und das Kommando schlägt
+fehl. Ein erneuter Aufruf kann den Abschluss prüfen. Neustart, mehrere Worker und verwaiste Ansprüche dürfen
+keinen Erfolg vortäuschen; ein ausstehender Aufruf ist erst nach nachweislichem Ende als beendet zu behandeln.
+Bis dieser Abschluss festgestellt ist, bleibt auch das Wiedereinschalten gesperrt.
+
+Ausstehende Aufträge früherer Generationen werden auch nach erneutem Freigeben ohne Modellaufruf beendet und
+führen nicht bestätigte Dokumente unter Beachtung von Status und Version in den Eingangskorb. Ergebnisse bereits
+begonnener Aufrufe dürfen nach den bestehenden Schreib- und Versionsprüfungen gespeichert werden; vorhandene
+Vorschläge und manuelle Änderungen bleiben erhalten. Es gibt keine automatische Nachholung. Regelbasierte
+Dateinamen-Vorschläge sind keine Modellvorschläge und bleiben als solche unterscheidbar.
+
+**Wiedereinschalten:** Der Abnahmenachweis muss zu einer dauerhaften, vergleichbaren Kennung des tatsächlich
+freigegebenen Erfassungsstands gehören. Sie umfasst mindestens Prompt, Antwortschema und Bildweg, Modell,
+Eingabeaufbereitung, Nachbearbeitung, Schwelle sowie wirksame mandantenspezifische KI-Konfiguration und aktivierte
+Korrekturbeispiele. Eine blosse Prompt-Kennung genügt nicht. Bei nachweislich unverändertem Stand und weiterhin
+gültiger Abnahme darf `ki-freigeben` denselben Nachweis erneut verwenden. Fehlt bei Altbeständen eine vollständige
+Kennung oder ist sie verändert, ist eine gültige neue Abnahme nötig; insbesondere ist die bisherige Freigabe für
+den aktuellen v8-Stand kein Ersatz für die ausstehende Abnahme (`docs/abnahme/ki-prompt-v8.md`). Die Prüfung und
+das Setzen der Freigabe müssen gegen gleichzeitige Konfigurationsänderungen abgesichert sein.
+
+**Abgrenzung und Anzeige:** Die Sperre gilt für reguläre Erfassungsvorschläge, nicht für Chat, Suche oder
+Einbettungen. Ein aktiver Probelauf muss vor dem Sperrkommando beendet und dessen Aufrufe müssen abgeschlossen
+sein; danach bleibt ein ausdrücklich gestarteter Probelauf als bestehende Ausnahme zulässig. Der Probelauf ist
+noch nicht umgesetzt; bei seiner späteren Umsetzung ist diese Abstimmung zu ergänzen. Der Inhaber sieht
+den Zustand und den Kontakt zum Betreiber im Eingangskorb; bestehende Rollen und Dokumentrechte bleiben bestehen.
+Keine Aussage, dass sämtliche KI-Aufrufe ausgeschaltet seien.
+
+**Aufwand, vorläufig:** etwa 2–4 Arbeitstage Entwicklung und Tests für synchronisierte Aufrufgrenze,
+Auftragsgeneration, dauerhafte Abnahmekennung, Betreiberkommando und Anzeige einschliesslich Anleitung; zusätzlich
+Abnahme und Review. Die frühere Schätzung von 0.5–1 Tag in `docs/abnahme/ki-prompt-v8.md` beschreibt eine einfache
+reversible Betreiberfunktion und deckt diese präzisierte Aufrufgrenze und den Nachweisvergleich nicht gesichert ab.

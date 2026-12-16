@@ -151,3 +151,24 @@ geltenden Betriebs- und Datenschutzvorgaben statt.
     selbst durchführen und den Abnahmenachweis für die gesonderte Freigabe bereitstellen.
   - _Anforderungen: 8.9, 8.11, 8.12_
   - _Abhängig von: 18.4, 18.6_
+
+## Vorschlag: Erfassungsfreigabe ausschalten (16.12.2026)
+
+**Vorgeschlagen, nicht freigegeben:** Umsetzung erst nach Fabians Entscheid; Aufwand gemäss design.md
+vorläufig 2–4 Arbeitstage zuzüglich Abnahme und Review.
+
+- [ ] 18.8 Sperre und Wiederfreigabe [Backend, QA] (vorgeschlagen)
+  - Betreiberkommando, atomare Versionierung und Protokoll, dauerhafte Auftragsgeneration und koordinierte
+    Aufrufgrenze; gültigen vollständigen Abnahmenachweis gegen den wirksamen Erfassungsstand prüfen.
+  - Szenarien und Tests für zwei Mandanten, neue und wartende Aufträge, paralleles Einreihen, laufenden Aufruf,
+    Nachfrage, Wiederholung, Zeitüberschreitung, Neustart, erneutes Sperren und Freigeben, geänderte oder fehlende
+    Kennung und Protokollfehler. Unabhängigkeit von Chat und Embeddings nachweisen; bei späterer Umsetzung des
+    Probelaufs die Abstimmung mit diesem nachweisen.
+  - _Anforderungen: 10.1, 10.2, 10.3, 10.4, 10.5, 10.7, 10.8_
+  - _Abhängig von: 18.1, 18.5_
+
+- [ ] 18.9 Hinweis im Eingangskorb [Frontend, QA] (vorgeschlagen)
+  - Zustand für den Inhaber anzeigen und Benutzeranleitung nachführen; bestehende Rechte und Gestaltung beachten.
+    Browser-Szenarien für gesperrten und freigegebenen Zustand und Mandantentrennung.
+  - _Anforderungen: 10.6_
+  - _Abhängig von: 18.4, 18.8_

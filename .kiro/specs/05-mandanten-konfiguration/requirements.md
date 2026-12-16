@@ -412,3 +412,42 @@ damit Abnahme und Belege gültig bleiben.
 | D6 (Dokumentarten, Aufbewahrung) | 1, 2, 4 |
 | B1 (Unveränderbarkeit, Sperre) | 4 |
 | ohne Konzept-ID (Auftrag Fabian 11.11.2026) | 3, 5, 6, 7, 8, 9 |
+
+### Requirement 10: Erfassungsfreigabe vorübergehend ausschalten (vorgeschlagen, 16.12.2026)
+
+**Status:** Vorschlag, nicht freigegeben und nicht umgesetzt. Die folgenden Kriterien ergänzen bei Annahme
+Requirement 8; bestehende Anforderungen und die Ausnahme für den Probelauf nach 8.10–8.13 bleiben bestehen.
+
+**User Story:** Als Inhaber möchte ich die KI-Vorschläge für meinen Mandanten vorübergehend ausschalten lassen,
+damit die Erfassung bis zum erneuten Einschalten ohne reguläre KI-Vorschläge weiterläuft.
+
+#### Vorgeschlagene Akzeptanzkriterien
+1. Das Archiv SOLL dem Betreiber ein mandantenbezogenes Kommando `ki-sperren` mit Betreiber und Grund anbieten.
+   Es setzt `ki_freigegeben` auf `false`; erneutes Sperren meldet den bestehenden Zustand. Das Kommando ist kein
+   HTTP-Endpunkt und ändert keinen anderen Mandanten.
+2. Nach erfolgreicher Rückmeldung SOLL für reguläre `KI_VORSCHLAG`-Aufträge dieses Mandanten kein Modellaufruf
+   mehr laufen oder beginnen, auch keine Nachfrage und keine Wiederholung. Bereits begonnene Aufrufe dürfen
+   abschliessen, bevor das Kommando Erfolg meldet. Kann es deren Abschluss nicht feststellen, meldet es ausdrücklich
+   keinen Erfolg; die Sperre bleibt gesetzt und der Betreiber kann den Abschluss erneut prüfen.
+3. Während der Sperre SOLL das Archiv neue Dokumente ohne regulären KI-Vorschlag in den Eingangskorb legen.
+   Wartende oder wiederholte Aufträge aus der Zeit vor der Sperre SOLLEN ohne weiteren Modellaufruf enden und
+   ihre noch nicht abgeschlossenen Dokumente ohne KI-Vorschlag in den Eingangskorb weiterführen. Bereits
+   gespeicherte Vorschläge bleiben erhalten; ein regelbasierter Dateinamen-Vorschlag bleibt unterscheidbar.
+   Ein späteres Einschalten darf alte Aufträge nicht wieder wirksam machen oder solche Dokumente automatisch
+   nachbearbeiten.
+4. Sperren und erneutes Freigeben SOLLEN mit Mandant, Zeitpunkt, Betreiber, Aktion, Ergebnis und nachvollziehbarem
+   Grund bzw. Abnahmeverweis versioniert und protokolliert werden, ohne Dokumentinhalte oder Vorschlagswerte.
+   Ein fehlgeschlagenes Protokoll darf keine erfolgreiche Zustandsänderung ergeben.
+5. `ki-freigeben` SOLL eine frühere, gültige Abnahme ohne neue Abnahme wiederverwenden dürfen, wenn die für diese
+   Abnahme massgebliche Kennung vollständig nachweisbar unverändert ist. Sonst SOLL es die erneute Freigabe ohne
+   gültigen neuen Abnahmenachweis ablehnen. Der Betreiber nennt den Nachweis; eine bestehende Freigabe allein ist
+   kein Nachweis. Solange der Abschluss der Sperre nicht festgestellt ist, SOLL die Freigabe abgelehnt werden.
+   Die bisherigen Anforderungen an die jeweilige Abnahme bleiben unverändert.
+6. Der Inhaber SOLL den Zustand «KI-Vorschläge ausgeschaltet» und den Hinweis «Dokumente werden ohne KI-Vorschlag
+   verarbeitet; zum Einschalten den Betreiber kontaktieren» im Eingangskorb sehen. Dokumente bleiben nach den
+   bestehenden Rechten bearbeitbar; die Anzeige darf nicht behaupten, dass alle KI-Funktionen ausgeschaltet sind.
+7. Chat, semantische Suche und Einbettungen einschliesslich bestehender und neuer Embedding-Aufträge SOLLEN
+   unabhängig von dieser Erfassungsfreigabe nach ihren bisherigen Regeln funktionieren.
+8. Ein Probelauf nach 8.10–8.13 bleibt eine ausdrücklich gestartete, begrenzte Ausnahme. SOLANGE ein Probelauf
+   aktiv ist oder zugehörige Aufrufe noch laufen, SOLL `ki-sperren` ohne Zustandsänderung und mit Hinweis auf den
+   nötigen Abschluss abgelehnt werden. Ein später ausdrücklich gestarteter Probelauf bleibt nach 8.10–8.13 zulässig.
