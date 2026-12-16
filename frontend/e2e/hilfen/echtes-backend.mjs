@@ -59,7 +59,9 @@ function letzteSchritte() {
 
 /** Echtes Access-Token des Testbenutzers «<rolle>-<mandant>» (z. B. inhaber-urinet), solange es noch 30 s gilt. */
 export async function echtesToken(rolle, mandant) {
-  const name = `${rolle}-${mandant}`;
+  const name = mandant === 'fabian-aschwanden' && rolle === 'inhaber'
+    ? 'inhaber-privat-archiv'
+    : `${rolle}-${mandant}`;
   const vorhanden = tokens.get(name);
   if (vorhanden && vorhanden.gueltigBis > Date.now() + 30_000) {
     return vorhanden.wert;
@@ -182,7 +184,13 @@ export function echteDokumente(welt) {
  * BrowserBackendTest setzt es auf Anfrage per SQL auf EINGANGSKORB oder FEHLER, ohne Vorschlag und ohne Titel; nur
  * für EINGANGSKORB setzt der optionale `titel` einen Titel (Chat-Quellen tragen den Titel).
  */
-export async function statusSetzen(mandant, id, status, titel = undefined, { seiten, vorschlag = false } = {}) {
+export async function statusSetzen(
+  mandant,
+  id,
+  status,
+  titel = undefined,
+  { art, pdfa, seiten, vorschlag = false } = {},
+) {
   await testhilfe({
     mandant,
     dokument: id,
@@ -190,12 +198,56 @@ export async function statusSetzen(mandant, id, status, titel = undefined, { sei
     ...(titel ? { titel } : {}),
     ...(seiten === undefined ? {} : { seiten }),
     ...(vorschlag ? { vorschlag } : {}),
+    ...(art ? { art } : {}),
+    ...(pdfa === undefined ? {} : { pdfa }),
   });
 }
 
 /** Führt den angegebenen Exportauftrag mit dem echten Handler im Testmodus aus. */
 export async function exportAbarbeiten(exportId) {
   await testhilfe({ aktion: 'EXPORT_ABARBEITEN', exportId });
+}
+
+/** Führt den Archivierungsauftrag eines Dokuments mit dem echten Handler im Testmodus aus. */
+export async function archivieren(mandant, dokument) {
+  await testhilfe({ aktion: 'ARCHIVIEREN_ABARBEITEN', mandant, dokument });
+}
+
+/** Legt eine synthetische manuelle Steuermarkierung an und bestätigt sie für die Browserprobe. */
+export async function steuerMarkierungAnlegen(mandant, dokument) {
+  const token = await echtesToken('inhaber', mandant);
+  const basis = `${backend().api}/api/v1/dokumente/${dokument}/steuer-markierungen`;
+  const angelegt = await fetch(basis, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      steuerjahr: 2026,
+      kategorieCode: 'LOHNAUSWEIS',
+      betrag: '123.45',
+      waehrung: 'CHF',
+      betragQuelle: 'MANUELL',
+      teilbetrag: false,
+      begruendung: 'Synthetische Browserprobe',
+    }),
+  });
+  if (angelegt.status !== 201) {
+    throw new Error(`Manuelle Steuermarkierung konnte nicht angelegt werden: ${angelegt.status}`);
+  }
+  const markierung = await angelegt.json();
+  const etag = angelegt.headers.get('etag');
+  if (!markierung.id || !etag) {
+    throw new Error('Antwort der manuellen Steuermarkierung ist unvollständig');
+  }
+  const bestaetigt = await fetch(`${basis}/${markierung.id}/bestaetigen`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'if-match': etag },
+  });
+  if (bestaetigt.status !== 200) {
+    throw new Error(`Manuelle Steuermarkierung konnte nicht bestätigt werden: ${bestaetigt.status}`);
+  }
 }
 
 async function testhilfe(anfrage) {

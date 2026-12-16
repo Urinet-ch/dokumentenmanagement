@@ -7,6 +7,7 @@ import os
 import pathlib
 import re
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -159,6 +160,89 @@ def valid_request(payload):
     return job, program, args, timeout
 
 
+# Durchgänge je Eintrag, wenn ihn ein laufendes Werkzeug während der Prüfung ersetzt; danach wird abgelehnt.
+WORKSPACE_VERSUCHE = 20
+
+
+def workspace_entry(entry, directory):
+    for versuch in range(WORKSPACE_VERSUCHE):
+        try:
+            vorher = entry.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        except OSError:
+            if versuch < WORKSPACE_VERSUCHE - 1:
+                continue
+            raise
+
+        groesse = None
+        fehler = None
+        grund = None
+        linkziel = None
+        erneut = False
+        try:
+            if stat.S_ISLNK(vorher.st_mode):
+                linkziel = os.readlink(entry)
+            if entry.is_symlink():
+                ziel = entry.resolve()
+                if not ziel.is_relative_to(directory):
+                    raise ValueError("Arbeitsverzeichnis enthält einen Link ausserhalb des Auftrags")
+                try:
+                    ziel.stat()
+                except (FileNotFoundError, NotADirectoryError):
+                    pass
+                except OSError as error:
+                    if error.errno == errno.ELOOP:
+                        raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
+                    raise
+                if ziel.exists() and not ziel.is_file():
+                    if ziel.exists():
+                        grund = "Arbeitsverzeichnis enthält einen ungültigen Link"
+                    else:
+                        erneut = True
+            if grund is None and entry.is_file():
+                groesse = entry.stat().st_size
+        except (OSError, RuntimeError) as error:
+            fehler = error
+
+        try:
+            nachher = entry.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        except OSError:
+            if versuch < WORKSPACE_VERSUCHE - 1:
+                continue
+            raise
+
+        unveraendert = (vorher.st_dev, vorher.st_ino, stat.S_IFMT(vorher.st_mode)) == (
+            nachher.st_dev, nachher.st_ino, stat.S_IFMT(nachher.st_mode))
+        if unveraendert and stat.S_ISLNK(vorher.st_mode):
+            try:
+                unveraendert = (vorher.st_ctime_ns == nachher.st_ctime_ns
+                                 and linkziel is not None and linkziel == os.readlink(entry))
+            except (FileNotFoundError, NotADirectoryError):
+                return None
+            except OSError:
+                unveraendert = False
+        if not unveraendert:
+            if versuch < WORKSPACE_VERSUCHE - 1:
+                continue
+            raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
+        if grund is not None:
+            raise ValueError(grund)
+        if erneut and versuch < WORKSPACE_VERSUCHE - 1:
+            continue
+        if fehler is not None:
+            if versuch < WORKSPACE_VERSUCHE - 1:
+                continue
+            if isinstance(fehler, (FileNotFoundError, RuntimeError)) and stat.S_ISLNK(vorher.st_mode):
+                raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
+            raise fehler
+        return groesse
+
+    raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link")
+
+
 def workspace(job):
     candidate = ROOT / job
     if candidate.is_symlink():
@@ -172,21 +256,8 @@ def workspace(job):
         count += 1
         if count > MAX_FILES:
             raise ValueError("Arbeitsverzeichnis überschreitet die Dateianzahl")
-        if entry.is_symlink():
-            try:
-                ziel = entry.resolve()
-            except FileNotFoundError:
-                continue
-            except (OSError, RuntimeError):
-                raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
-            if not ziel.is_relative_to(directory) or (ziel.exists() and not ziel.is_file()):
-                raise ValueError("Arbeitsverzeichnis enthält einen Link ausserhalb des Auftrags")
-        if entry.is_file():
-            try:
-                file_size = entry.stat().st_size
-            except FileNotFoundError:
-                # Laufende Werkzeuge löschen Zwischendateien jederzeit.
-                continue
+        file_size = workspace_entry(entry, directory)
+        if file_size is not None:
             size += file_size
             if file_size > MAX_FILE_BYTES:
                 raise ValueError("Arbeitsverzeichnis überschreitet die Dateigrösse")

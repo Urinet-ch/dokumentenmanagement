@@ -15,6 +15,7 @@ public class VerbindungsendeRoute {
     private static final Logger LOG = Logger.getLogger(VerbindungsendeRoute.class);
 
     void einrichten(@Observes Router router) {
+        // Vor dem Standard-Handler, damit dieser weiterhin alle übrigen Fehler behandelt.
         router.route().order(Integer.MAX_VALUE - 1).failureHandler(this::behandeln);
     }
 
@@ -22,8 +23,9 @@ public class VerbindungsendeRoute {
         Throwable fehler = kontext.failure();
         if (fehler instanceof HttpClosedException || fehler instanceof ClosedChannelException
                 || kontext.response().closed()) {
-            LOG.infof("%s %s: Verbindung vorzeitig geschlossen",
-                    kontext.request().method(), kontext.request().path());
+            LOG.infof("%s %s: Verbindung vorzeitig geschlossen (%s)",
+                    kontext.request().method(), kontext.request().path(),
+                    fehler == null ? "keine Ausnahme" : fehler.getClass().getName());
             return;
         }
         kontext.next();

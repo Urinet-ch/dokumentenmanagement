@@ -71,7 +71,10 @@ async function uploadsWeiterleiten(welt) {
         || (methode === 'POST' && /^\/api\/v1\/dokumente\/[0-9a-f-]+\/bestaetigen$/i.test(pfad))
         || (methode === 'GET' && (pfad === '/api/v1/dokumente'
           || pfad === '/api/v1/eingangskorb'
-          || /^\/api\/v1\/dokumente\/[0-9a-f-]+$/i.test(pfad)));
+          || pfad === '/api/v1/dokumentarten'
+          || pfad.startsWith('/api/v1/steuer/uebersicht')
+          || pfad === '/api/v1/dubletten/beziehungen'
+          || /^\/api\/v1\/dokumente\/[0-9a-f-]+(?:\/datei)?$/i.test(pfad)));
     },
     merken: async (anfrage) => anfrage.method() === 'POST'
       ? (await welt.seite.evaluate(() => window.__archivUploads?.shift())) ?? { namen: [], zusammenfassen: false }
@@ -201,14 +204,15 @@ Then(/^hat das Archiv einen Upload mit «(.+)» (mit|ohne) «zusammenfassen» er
   const anfragen = this.weiterleitung.anfragen
     .filter(({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente')
     .map(({ namen, zusammenfassen }) => ({ namen, zusammenfassen }));
-  assert.deepEqual(anfragen, [{ namen: liste.split(', '), zusammenfassen: art === 'mit' }]);
+  assert.deepEqual(anfragen.at(-1), { namen: liste.split(', '), zusammenfassen: art === 'mit' });
 });
 
 Then(/^hat das Archiv daraus (ein Dokument|je Datei ein Dokument) angelegt$/, async function (art) {
   await ergebnisAbwarten(this);
   const uploads = this.weiterleitung.anfragen
     .filter(({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente');
-  const [{ status, antwort }] = uploads;
+  const { status, antwort } = uploads.at(-1) ?? {};
+  assert.ok(status !== undefined && antwort, 'kein Upload beantwortet');
   assert.equal(status, 202, JSON.stringify(antwort));
   assert.ok(antwort.every((e) => e.status === 'NEU' && e.id), JSON.stringify(antwort));
   const ids = new Set(antwort.map((e) => e.id));
@@ -237,31 +241,46 @@ Then(/^bietet «(.+)» keinen Link$/, async function (datei) {
 });
 
 When(/^das Archiv übernimmt «(.+)» in den Eingangskorb$/, async function (datei) {
-  const upload = this.weiterleitung.anfragen.find(
+  const upload = this.weiterleitung.anfragen.findLast(
     ({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente',
   );
   assert.ok(upload?.antwort, 'Upload-Antwort fehlt');
   const dokument = upload.antwort.find((ergebnis) => ergebnis.datei === datei);
   assert.ok(dokument?.id, `Keine Dokument-ID für «${datei}»`);
-  await statusSetzen('urinet', dokument.id, 'EINGANGSKORB');
+  const mandant = this.keycloak?.benutzer?.mandant;
+  assert.ok(mandant, 'Mandant der aktuellen Testanmeldung fehlt');
+  await statusSetzen(mandant, dokument.id, 'EINGANGSKORB');
 });
 
 When(
   /^das Archiv übernimmt «(.+)» als Eingangskorb-Dokument «(.+)» mit synthetischem Vorschlag$/,
   async function (datei, titel) {
-    const upload = this.weiterleitung.anfragen.find(
-      ({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente',
-    );
-    assert.ok(upload?.antwort, 'Upload-Antwort fehlt');
-    const dokument = upload.antwort.find((ergebnis) => ergebnis.datei === datei);
-    assert.ok(dokument?.id, `Keine Dokument-ID für «${datei}»`);
-    const echterTitel = `${titel}-${randomUUID()}`;
-    await statusSetzen('urinet', dokument.id, 'EINGANGSKORB', echterTitel, { vorschlag: true });
-    echteDokumente(this).set(titel, dokument.id);
-    this.echteTitel ??= new Map();
-    this.echteTitel.set(titel, echterTitel);
+    await eingangskorbVorschlag(this, datei, titel, 'QUITTUNG', true);
   },
 );
+
+When(
+  /^das Archiv übernimmt «(.+)» als Eingangskorb-Dokument «(.+)» mit synthetischem Vorschlag «(QUITTUNG|VERTRAG)» ohne PDF\/A$/,
+  async function (datei, titel, art) {
+    await eingangskorbVorschlag(this, datei, titel, art, false);
+  },
+);
+
+async function eingangskorbVorschlag(welt, datei, titel, art, pdfa) {
+  const upload = welt.weiterleitung.anfragen.findLast(
+    ({ methode, pfad }) => methode === 'POST' && pfad === '/api/v1/dokumente',
+  );
+  assert.ok(upload?.antwort, 'Upload-Antwort fehlt');
+  const dokument = upload.antwort.find((ergebnis) => ergebnis.datei === datei);
+  assert.ok(dokument?.id, `Keine Dokument-ID für «${datei}»`);
+  const echterTitel = `${titel}-${randomUUID()}`;
+  const mandant = welt.keycloak?.benutzer?.mandant;
+  assert.ok(mandant, 'Mandant der aktuellen Testanmeldung fehlt');
+  await statusSetzen(mandant, dokument.id, 'EINGANGSKORB', echterTitel, { art, pdfa, vorschlag: true });
+  echteDokumente(welt).set(titel, dokument.id);
+  welt.echteTitel ??= new Map();
+  welt.echteTitel.set(titel, echterTitel);
+}
 
 When('ich die PWA neu lade', async function () {
   await this.seite.reload();

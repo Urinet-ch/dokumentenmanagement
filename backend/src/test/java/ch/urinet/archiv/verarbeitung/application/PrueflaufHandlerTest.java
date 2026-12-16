@@ -76,6 +76,8 @@ class PrueflaufHandlerTest {
 
     private final List<String> verlaengert = new ArrayList<>();
     private final List<UUID> mails = new ArrayList<>();
+    private final List<Zaehler> mailZaehler = new ArrayList<>();
+    private final List<List<Abweichung>> mailAbweichungen = new ArrayList<>();
     /** Ausnahme, die {@code pruefen} für diesen Schlüssel wirft. */
     private final Map<String, RuntimeException> fehler = new HashMap<>();
     /** abweichende Sperre je Schlüssel; sonst läuft die Sperre in 2 Stunden ab */
@@ -509,6 +511,52 @@ class PrueflaufHandlerTest {
         assertThat(verlaengert).hasSize(1);
     }
 
+    @Test
+    void abschlussNachFehlgeschlagenerBefundlesungWirdEinmalGemeldet() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        PrueflaufHandler handler = handler(speicher);
+        bisLetzterTeil(handler, speicher);
+        int teil = speicher.lauf.teil() + 1;
+        speicher.befundLesefehler = true;
+
+        assertThatThrownBy(() -> handler.ausfuehren(auftrag(speicher.lauf.id(), teil)))
+                .isInstanceOf(IllegalStateException.class).hasMessage("Befunde nicht lesbar");
+        assertThat(mails).isEmpty();
+        speicher.befundLesefehler = false;
+        handler.ausfuehren(auftrag(speicher.lauf.id(), teil, 1));
+        handler.ausfuehren(auftrag(speicher.lauf.id(), teil, 1));
+        handler.nachLetztemFehlversuch(auftrag(speicher.lauf.id(), teil, 3), UUID.randomUUID());
+
+        assertThat(speicher.lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(mails).containsExactly(speicher.lauf.id());
+        assertThat(mailZaehler).containsExactly(speicher.lauf.zaehler());
+        assertThat(mailAbweichungen).containsExactly(speicher.abweichungen);
+        assertThat(abbrueche).isEmpty();
+    }
+
+    @Test
+    void nachLetztemFehlversuchKannDieAbbruchmeldungNachgeholtWerden() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        PrueflaufHandler handler = handler(speicher);
+        bisLetzterTeil(handler, speicher);
+        int teil = speicher.lauf.teil() + 1;
+        Auftrag auftrag = auftrag(speicher.lauf.id(), teil, 3);
+        UUID fehlerId = UUID.randomUUID();
+        speicher.befundLesefehler = true;
+
+        assertThatThrownBy(() -> handler.ausfuehren(auftrag)).hasMessage("Befunde nicht lesbar");
+        assertThatThrownBy(() -> handler.nachLetztemFehlversuch(auftrag, fehlerId))
+                .hasMessage("Befunde nicht lesbar");
+        speicher.befundLesefehler = false;
+        handler.nachLetztemFehlversuch(auftrag, fehlerId);
+
+        assertThat(speicher.lauf.stand().phase()).isNotEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(abbruchZaehler).containsExactly(speicher.lauf.zaehler());
+        assertThat(abbruchAbweichungen).containsExactlyElementsOf(speicher.abweichungen);
+        assertThat(abbrueche).hasSize(1);
+        assertThat(mails).isEmpty();
+    }
+
     /** Endgültig gescheiterter Teil (Req 15.5): Mail an den Inhaber nur mit IDs (Req 16.7), ohne Abweichungen keine. */
     @Test
     void nachDemLetztenFehlversuchErhaeltDerInhaberEineMeldung() throws Exception {
@@ -901,6 +949,15 @@ class PrueflaufHandlerTest {
         }
     }
 
+    private void bisLetzterTeil(PrueflaufHandler handler, Speicher speicher) throws Exception {
+        while (!speicher.lauf.stand().marke()
+                .map(m -> m.schluessel().equals("prueflauf-protokoll:")).orElse(false)) {
+            assertThat(speicher.lauf.teil()).isLessThan(20);
+            handler.ausfuehren(auftrag(speicher.lauf.id(), speicher.lauf.teil() + 1));
+        }
+        assertThat(speicher.lauf.zaehler().abweichungen()).isPositive();
+    }
+
     private PrueflaufHandler handler(Speicher speicher) {
         return handler(speicher, speicher.lauf.stufe());
     }
@@ -944,6 +1001,8 @@ class PrueflaufHandlerTest {
             public void prueflaufAbweichungen(MandantCode mandant, UUID laufId, Zaehler zaehler,
                                               List<Abweichung> erste) {
                 mails.add(laufId);
+                mailZaehler.add(zaehler);
+                mailAbweichungen.add(List.copyOf(erste));
             }
 
             @Override
@@ -1045,6 +1104,7 @@ class PrueflaufHandlerTest {
 
         private Lauf lauf;
         private final List<Abweichung> abweichungen = new ArrayList<>();
+        private boolean befundLesefehler;
         private final List<Pruefdokument> dokumente = new ArrayList<>();
         private final Map<UUID, DokumentStatus> status = new HashMap<>();
         private final Set<Bekannt> bekannt = new HashSet<>();
@@ -1149,6 +1209,9 @@ class PrueflaufHandlerTest {
 
         @Override
         public List<Abweichung> abweichungen(UUID id, int anzahl) {
+            if (befundLesefehler) {
+                throw new IllegalStateException("Befunde nicht lesbar");
+            }
             return abweichungen.stream().limit(anzahl).toList();
         }
 

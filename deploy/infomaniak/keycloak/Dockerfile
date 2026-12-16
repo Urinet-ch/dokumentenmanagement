@@ -1,7 +1,7 @@
 # Keycloak für die VPS (Aufgabe 1.9). Die Distribution stammt aus demselben gepinnten Image wie die Dev Services.
 # Gebaut und ausgeführt wird sie mit dem für CVE-2026-114938 behobenen Temurin 25.0.5.1+2 (Docker-Tag 25.0.5.1_2).
 # Der Deploy-Workflow taggt das Image als archiv:kc-<version> (Compose-Policy der VPS). Build-Kontext: deploy/.
-FROM quay.io/keycloak/keycloak:26.8.2-4@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43 AS keycloak
+FROM quay.io/keycloak/keycloak:26.8.3-0@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222 AS keycloak
 
 FROM eclipse-temurin:25.0.5.1_2-jdk-noble@sha256:e1a6ad3d4280bd8c0e501c240b51c85534caf2322a2ae9156fc64ed263f3892f AS build
 ENV KC_RUN_IN_CONTAINER=true

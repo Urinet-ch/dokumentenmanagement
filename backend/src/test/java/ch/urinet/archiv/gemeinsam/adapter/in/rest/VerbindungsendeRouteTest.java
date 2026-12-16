@@ -21,22 +21,22 @@ class VerbindungsendeRouteTest {
 
     @Test
     void geschlosseneHttpVerbindungWirdKurzProtokolliert() {
-        pruefen(new HttpClosedException("geschlossen"), false);
+        pruefen(new HttpClosedException("synthetische Meldung"), false, "io.vertx.core.http.HttpClosedException");
     }
 
     @Test
     void geschlossenerKanalWirdKurzProtokolliert() {
-        pruefen(new ClosedChannelException(), false);
+        pruefen(new ClosedChannelException(), false, "java.nio.channels.ClosedChannelException");
     }
 
     @Test
     void geschlosseneAntwortWirdKurzProtokolliert() {
-        pruefen(new IllegalStateException(), true);
+        pruefen(new IllegalStateException("synthetische Meldung"), true, "java.lang.IllegalStateException");
     }
 
     @Test
     void geschlosseneAntwortOhneAusnahmeWirdKurzProtokolliert() {
-        pruefen(null, true);
+        pruefen(null, true, "keine Ausnahme");
     }
 
     @Test
@@ -46,14 +46,15 @@ class VerbindungsendeRouteTest {
         assertThat(weiter).isTrue();
     }
 
-    private void pruefen(Throwable fehler, boolean geschlossen) {
+    private void pruefen(Throwable fehler, boolean geschlossen, String ausnahme) {
         AtomicBoolean weiter = new AtomicBoolean();
         try (LogMitschnitt log = LogMitschnitt.starten()) {
             route.behandeln(kontext(fehler, geschlossen, weiter));
             assertThat(weiter).isFalse();
             assertThat(log.eintraege()).singleElement().satisfies(eintrag -> {
                 assertThat(eintrag.getLevel()).isEqualTo(Level.INFO);
-                assertThat(log.nachricht(eintrag)).isEqualTo("POST /api/v1/kontakte: Verbindung vorzeitig geschlossen");
+                assertThat(log.nachricht(eintrag))
+                        .isEqualTo("POST /api/v1/kontakte: Verbindung vorzeitig geschlossen (" + ausnahme + ")");
                 assertThat(eintrag.getThrown()).isNull();
             });
         }
