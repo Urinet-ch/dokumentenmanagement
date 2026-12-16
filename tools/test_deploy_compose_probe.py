@@ -190,6 +190,23 @@ time.sleep(120)
         self.assertIn('docker compose --project-name "$projekt"', runner)
         self.assertIn("down --remove-orphans --volumes", runner)
 
+    def test_restore_diagnose_zeigt_nur_sperrzaehler(self):
+        runner = (ROOT / "tools/probe-lokal.sh").read_text()
+        funktion = runner.split("show_diagnostics() {", 1)[1].split("\n}\n\nrun_probe()", 1)[0]
+        with tempfile.TemporaryDirectory() as verzeichnis:
+            log = Path(verzeichnis) / "probe.log"
+            log.write_text(
+                json.dumps({"zaehler": {"ORIGINAL_ZU_KURZ": 2, "SPERRE_FEHLT": 0},
+                            "dokumentIds": ["synthetisch"], "manifestIds": []}) + "\n"
+                + json.dumps({"zaehler": {"SONSTIG": 1}}) + "\n",
+                encoding="utf-8",
+            )
+            ergebnis = subprocess.run(
+                ["bash", "-c", "show_diagnostics() {" + funktion + "\n}\nshow_diagnostics \"$1\"", "_", str(log)],
+                check=True, capture_output=True, text=True,
+            )
+            self.assertEqual("Probe-Sperrprüfung: ORIGINAL_ZU_KURZ=2, SPERRE_FEHLT=0\n", ergebnis.stdout)
+
     def test_skript_ist_aufrufbar(self):
         result = subprocess.run(
             [sys.executable, str(PROBE), "--help"],
