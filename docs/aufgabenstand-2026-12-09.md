@@ -1,6 +1,6 @@
 # Aufgabenstand der Specs 01–13 (16.12.2026)
 
-**Stand der Taskzählung:** `origin/main` bis zum gemergten PR #1434 (`2ea271879`).
+**Stand der Taskzählung:** `origin/main` bis zum gemergten PR #1459 (`5e9c85459`).
 Grundlage sind die aktuellen
 Taskdateien, die Go/No-go-Unterlage und die dokumentierten Abnahme- und
 Betriebsnachweise. Gezählte Häkchen beschreiben nur den Tasklistenstand:
@@ -15,10 +15,14 @@ insgesamt offen.
 
 **Betriebsstand 16.12.2026:** Stufe A ist seit 13:22 Uhr gestoppt; Stufe B wurde um 14:07 Uhr mit
 Deploy-Lauf `49801679314` und Commit `387024b87` vor der Bereinigung ausgerollt. Beide Mandanten
-sind angelegt und in der Sicherungsliste enthalten. Stufe-A-Buckets und Volumes bestehen noch;
+sind angelegt und in der Sicherungsliste enthalten. Verwaltungsclient und Mailversand sind eingerichtet;
+beide Inhaber sind eingeladen und angemeldet. `mandant pruefen` endete für beide Mandanten mit Exit 0
+bei leerem Startbestand vor dem ersten Manifest. Stufe-A-Buckets und Volumes bestehen noch;
 Bereinigung frühestens am 17.12. ab 13:22 Uhr, nach Prüfung von Frist, Sperren, Inventar und
 Freigabe. Ein erfolgreicher Sicherungslauf und weitere Betriebsnachweise bleiben offen; die
-Taskhaken werden dadurch nicht geändert.
+Taskhaken werden dadurch nicht geändert. Passkeys, Manifeste und Zeitstempel sowie die Alarmzustellung
+bleiben offen. Der Auftragsalarm aus #1449 ist auf `main`, aber nicht deployt; die Bedingungen von
+44.7 bleiben offen.
 
 ## Übersicht
 
@@ -28,7 +32,7 @@ Taskhaken werden dadurch nicht geändert.
 | 02 Abgleich und Chat | 14 | 11 | **offen**: 6.2 und 9.1; neun nicht abgehakte Einträge sind als entfallen markiert. [Tasks](../.kiro/specs/02-abgleich-chat/tasks.md), [Chat-Prüfliste](abnahme/chat.md) |
 | 03 Zweiter Mandant | 16 | 8 | **offen**: unter anderem Vertrag, Mandant, Isolation und Abnahmen. [Tasks](../.kiro/specs/03-zweiter-mandant/tasks.md), [Abnahmen 12.3/12.4](abnahme/03-12.3-sicherheit.md) |
 | 04 Wissensbasis | 39 | 8 | **offen**: fünf aktive Aufgaben und die optionale O.4; O.5 ist übernommen, O.6 entfällt. [Tasks](../.kiro/specs/04-wissensbasis/tasks.md), [Abnahme 25.6](abnahme/04-25.6-wissen.md) |
-| 05 Mandantenkonfiguration | 13 | 0 | **erledigt** gemäss Checkboxen der Taskdatei. [Tasks](../.kiro/specs/05-mandanten-konfiguration/tasks.md) |
+| 05 Mandantenkonfiguration | 13 | 2 | **offen**: 18.6 und 18.7 zur Stichprobe vor der KI-Freigabe, nach dem Go. [Tasks](../.kiro/specs/05-mandanten-konfiguration/tasks.md) |
 | 06 Verwaltung und Einstellungen | 36 | 2 | **offen**: Abnahmen 21.6 und 26.5. [Tasks](../.kiro/specs/06-verwaltung-einstellungen-benutzer/tasks.md), [Verwaltung](abnahme/06-21.6-verwaltung.md), [Mein Konto](abnahme/06-26.5-mein-konto.md) |
 | 07 Einführung und Hilfe | 13 | 0 | **erledigt** gemäss Checkboxen der Taskdatei. [Tasks](../.kiro/specs/07-einfuehrung-hilfe/tasks.md) |
 | 08 Löschung nach revDSG | – | – | Entwurf ohne Taskdatei und Umsetzungsaufgaben; [Design](../.kiro/specs/08-loeschung-revdsg/design.md). |
@@ -37,10 +41,14 @@ Taskhaken werden dadurch nicht geändert.
 | 11 Steuerunterlagen | 13 | 5 | **offen**: Aufbewahrung, Löschung, PDF-Mappe und Abnahmen. [Tasks](../.kiro/specs/11-steuerunterlagen/tasks.md) |
 | 12 Startseite personalisieren | 14 | 1 | **offen**: Abnahme 41.4 auf iPhone und Computer. [Tasks](../.kiro/specs/12-startseite-personalisierung/tasks.md) |
 | 13 Security Review | 49 | 20 | **offen**: Betriebsprüfung, Bericht und Nachprüfung sind nicht vollständig abgeschlossen; zu 44.7 siehe unten. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
-| **Total** | **294** | **105** | 12 Taskdateien; Spec 08 ohne Aufgabenplan. |
+| **Total** | **294** | **107** | 12 Taskdateien; Spec 08 ohne Aufgabenplan. |
 
-Die 105 nicht abgehakten Checkboxen umfassen 11 ausdrücklich entfallene und
-2 ersetzte beziehungsweise übernommene Einträge. Damit verbleiben 92 aktive
+Gezählt wurden alle Markdown-Checkboxen in den 12 verlinkten `tasks.md`, auch
+optionale Einträge; eine Checkbox zählt unabhängig von Teilnachweisen einmal.
+Die 107 nicht abgehakten Checkboxen umfassen 11 ausdrücklich entfallene und
+2 ersetzte beziehungsweise übernommene Einträge: entfallen sind 02 8.1–8.6
+und O.1–O.3, 04 O.6 und 09 28.11; ersetzt beziehungsweise übernommen sind
+01 5.11 und 04 O.5. Damit verbleiben 94 aktive
 offene Einträge; darin enthalten sind die drei optionalen Aufgaben 01 O.8,
 01 O.11 und 04 O.4 sowie die 14 später geplanten Aufgaben von Spec 10.
 Abhängigkeiten, Freigaben und manuelle Nachweise bleiben massgeblich.
@@ -69,7 +77,7 @@ ist nicht freigegeben, die Bedingungen und der Taskhaken bleiben offen.
 | Stufenwerte und Repo-Prüfungen | Spec 01, 31.2 | **offen**; der Speicherbudget-Patch im Deploy-Workflow ist übernommen, ein Betriebsnachweis fehlt. [Patchstand](betrieb/workflow-patches-stand.md), [Tasks](../.kiro/specs/01-archiv-kern/tasks.md) | 17.12. |
 | Speichermessung und Schutzmassnahmen | Spec 01, 31.3 | **erledigt** gemäss Taskdatei und [Messbericht](spikes/stufe-a-speicher.md); die gesonderte Prüfung beim Wechsel bleibt erforderlich. | 17.12. |
 | Sicherung und vollständige Restore-Probe | Spec 01, 31.4 | **teilweise nachgewiesen, insgesamt offen**; der Systemlauf vom 15.12. für `urinet` auf Stufe A genügt für den Wechsel. Zweitkopie und private Restore-Probe auf Stufe B bleiben offen. [Laufnachweis](betrieb/restore-probe-lauf-2026-12.md), [Nachweisentwurf](abnahme/restore-probe-nachweise.md) | verschobene Nachweise vor 31.8 |
-| Überwachung und Alarmierung | Spec 01, 31.5 | **offen**; PR #1222 ist Vorbereitung. Auftragsalarme nach Wechsel, bis dahin täglich manuell prüfen; übrige Nachweise unverändert. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) | Auftragsalarme vor 31.8 |
+| Überwachung und Alarmierung | Spec 01, 31.5 | **offen**; Auftragsalarm #1449 auf `main`, aber nicht deployt; Zustellung offen. Bis zum Nachweis täglich manuell prüfen; übrige Nachweise unverändert. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) | Auftragsalarme vor 31.8 |
 | Synthetischer Probelauf | Spec 09, 29.10 | **teilweise lokal geprobt**; kein vollständiger Scan, Stage-A-Lauf und Gate nicht bewertet. [Abnahmebericht](abnahme/09-probelauf.md), PR #1262 | vor Schreibstopp 16.12. |
 | Security-Abnahme Priorität 1 | Spec 13, 44.7 | **offen**; Prüfliste, passive Baseline und Berichtsfreigabe fehlen. [Go/No-go](betrieb/go-no-go-18-12.md), [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md) | Bedingungen vor 31.8 |
 | Wechsel, Bereinigung und Stufe-B-Start | Spec 01, 31.7 | **teilweise erfolgt, insgesamt offen**; Deploy 16.12., Bereinigung und Nachweise ausstehend. [Wechselprotokoll-Vorlage](abnahme/wechsel-stufe-b-vorlage.md), [Drehbuch](betrieb/wechsel-stufe-b.md) | Bereinigung frühestens 17.12., 13:22 Uhr, nach allen Prüfungen |
@@ -84,18 +92,16 @@ PR, Merge oder grüner Repository-Test belegt keinen erfolgreichen Betrieb.
 
 **Fabian / Infra nach dem Deploy:** Wechselrelevante Nachweise zu Sicherung,
 Restore, Überwachung und synthetischem Probelauf erbringen und bewerten;
-die Mandantenprüfung für beide Mandanten und
-den Schreibschutz nachweisen. [Go/No-go](betrieb/go-no-go-18-12.md),
+nicht prüfbare Punkte der erfolgten Mandantenprüfung und den Schreibschutz separat
+nachweisen. [Go/No-go](betrieb/go-no-go-18-12.md),
 [Mandantenablauf](betrieb/produktivgang-beide-mandanten.md),
 [Wechseldrehbuch](betrieb/wechsel-stufe-b.md).
 Zweitkopie, private Restore-Probe, Fehlerauftragsalarme und die genannten
 Bedingungen zu 44.7 bleiben vor 31.8 nachzuweisen (Entscheid Fabian 16.12.2026).
 [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md).
 
-**Als Nächstes:** Verwaltungsclient und Mailversand mit der
-[Keycloak-Vorlage](../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193)
-einrichten, danach beide Inhaber mit unterschiedlichen E-Mail-Adressen einladen, erst dann
-`mandant pruefen`. Am 17.12. frühestens ab 13:22 Uhr nach erfolgreicher Vorprüfung und
+**Als Nächstes:** Passkeys, Manifeste, Zeitstempel und Alarmzustellung nachweisen.
+Am 17.12. frühestens ab 13:22 Uhr nach erfolgreicher Vorprüfung, Freigabe und
 erfüllten Fristen und Sperren den Stufe-A-Bestand bereinigen; erste Sicherung separat
 nachweisen. Bei fehlendem Nachweis oder nicht erfüllter Frist: Bereinigung verschieben.
 Am 18.12. folgen Rauchtest,
@@ -151,6 +157,7 @@ Abhängigkeiten der Specs.
 | Spec 02 | **offen**: 6.2 Postfach und 9.1 Chat-Prüfliste; die Abnahme-Checkliste ist vorbereitet, nicht ausgeführt. [Tasks](../.kiro/specs/02-abgleich-chat/tasks.md), [Chat-Abnahme](abnahme/chat.md) |
 | Spec 03 | **offen**: acht Checkboxen, einschliesslich Abnahmen 12.3/12.4. [Tasks](../.kiro/specs/03-zweiter-mandant/tasks.md), [Sicherheitsabnahme](abnahme/03-12.3-sicherheit.md), [Webseitenabnahme](abnahme/03-12.4-webseite.md) |
 | Spec 04 | **offen**: 13.1, 13.7, 16.2, 19.6 und 25.6; O.4 ist optional, O.5 übernommen und O.6 entfällt. [Tasks](../.kiro/specs/04-wissensbasis/tasks.md), [Abnahme 25.6](abnahme/04-25.6-wissen.md) |
+| Spec 05 | **offen**: 18.6 und 18.7 zur Stichprobe vor der KI-Freigabe; Umsetzung erst nach dem Go. [Tasks](../.kiro/specs/05-mandanten-konfiguration/tasks.md) |
 | Spec 06 | **offen**: Abnahmen 21.6 und 26.5; Dokumente vorhanden, Abnahmen nicht abgehakt. [Tasks](../.kiro/specs/06-verwaltung-einstellungen-benutzer/tasks.md), [Verwaltung](abnahme/06-21.6-verwaltung.md), [Mein Konto](abnahme/06-26.5-mein-konto.md) |
 | Spec 09 | **offen**: 28.4, 28.6, 29.8a, 29.10 und 30.1–30.5; 29.11 ist gemäss Taskdatei abgehakt (PR #1328), der manuelle Steuerjahresabschluss bleibt bei Fabian. 28.11 ist als entfallen markiert. [Tasks](../.kiro/specs/09-produktivimport/tasks.md), [Probelaufbericht](abnahme/09-probelauf.md) |
 | Spec 10 | **offen**, alle 14 Aufgaben; Umsetzung frühestens Januar 2027 gemäss [Taskdatei](../.kiro/specs/10-bereitstellung/tasks.md). |
@@ -169,6 +176,15 @@ Abhängigkeiten der Specs.
 | Deploy und Go-Ablauf | Deploy 16.12., 14:07 Uhr erfolgt; Bereinigung und weitere Betriebsnachweise offen. [Mandantenablauf](betrieb/produktivgang-beide-mandanten.md), [Vorflug](betrieb/vorflug.md). |
 | Prüfungen | Realm-, Rauch-, Prüflauf- und Stabilitätstests ergänzt (#1388, #1424, #1426, #1433); CI-Berichte und übrige Abhängigkeits- oder Teständerungen ändern keinen Taskhaken. [Flake-Bericht](betrieb/flake-bericht-2026-12-16.md). |
 | Verarbeitung | Ergänzungen an Verarbeitung und KI (#1408, #1416, #1417, #1422, #1428, #1432); keine betriebliche Abnahme daraus ableiten. |
+
+### Merges nach #1434 bis #1459
+
+| Bereich | Einordnung |
+|---|---|
+| Go und Betrieb | #1437, #1438, #1441, #1443, #1444, #1442, #1451 und #1455 führen Planung, Generalprobe und Betriebsstand nach; #1446 ergänzt die Mandantenanlage, #757 die Stufenwerte und #1459 die lesende Bucket-Zuordnung. Kein Merge ersetzt einen Betriebsnachweis. |
+| Überwachung und Security | #1449 ergänzt den Auftragsalarm, noch ohne Deploy; #1448 und #1450 ergänzen die Betriebsprüfung. 31.5 und 44.7 bleiben offen. |
+| KI und Stichprobe | #1445 ergänzt die Aufgaben 18.6 und 18.7 für nach dem Go; #1452, #1453 und #1457 behandeln Anweisung und Golden-Lauf. Eine Freigabe folgt daraus nicht. |
+| Qualität und Abhängigkeiten | #1436, #1439, #1440, #1399, #1447, #1454, #1456 und #1460 betreffen Verarbeitung, Tests, Abhängigkeiten und CI; daraus folgt kein neuer Taskhaken. |
 
 Die vollständigen Aufgaben, Abhängigkeiten und allfälligen Teilnachweise stehen
 in den verlinkten `tasks.md`-Dateien. Für Spec 08 ist der Status im
