@@ -86,6 +86,43 @@ class DeployStufeTest {
     }
 
     @Test
+    void mandantenkommandosNutzenDieDokumentiertenSecretDateien() throws IOException {
+        Map<String, Object> compose = compose(COMPOSE);
+        Map<String, Object> migration = composeDienste(compose).get("migration");
+        Map<String, String> umgebung = new HashMap<>(strings(migration.get("environment")));
+        umgebung.put("ARCHIV_ROLLE", "kommando");
+        String pflicht = "-Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis";
+        String token = "-Darchiv.kommando.api-token-aktiv=false";
+        List<String> volumes = List.of(
+                "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro",
+                "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro");
+        assertThat(((List<?>) migration.get("secrets")).stream().map(String::valueOf).toList())
+                .doesNotContain("s3_app_zugang_id", "s3_app_zugang_geheimnis");
+        Map<?, ?> deklarierteSecrets = (Map<?, ?>) compose.get("secrets");
+        for (String name : List.of("s3_app_zugang_id", "s3_app_zugang_geheimnis")) {
+            assertThat(deklarierteSecrets.get(name)).isEqualTo(Map.of("file", "./secrets/" + name));
+        }
+
+        // «run» ersetzt den Compose-Befehl, einschliesslich dessen JVM-Optionen.
+        migration.put("command", List.of(pflicht, token));
+        assertThatThrownBy(() -> secretsPruefen(compose, "migration", umgebung, false, true, true))
+                .hasMessageContaining("s3_app_zugang_id")
+                .hasMessageContaining("s3_app_zugang_geheimnis");
+        migration.put("volumes", new ArrayList<>(volumes));
+        assertThatCode(() -> secretsPruefen(compose, "migration", umgebung, false, true, true))
+                .doesNotThrowAnyException();
+        for (String volume : volumes) {
+            migration.put("volumes", volumes.stream().filter(anderes -> !anderes.equals(volume)).toList());
+            assertThatThrownBy(() -> secretsPruefen(compose, "migration", umgebung, false, true, true))
+                    .hasMessageContaining(volume.contains("geheimnis") ? "s3_app_zugang_geheimnis" : "s3_app_zugang_id");
+        }
+        migration.put("volumes", volumes);
+        migration.put("command", List.of(pflicht));
+        assertThatThrownBy(() -> secretsPruefen(compose, "migration", umgebung, false, true, true))
+                .hasMessageContaining("archiv_api_token_pepper");
+    }
+
+    @Test
     void fehlendeDateiUndUebersteuerterZugangWerdenErkannt() throws IOException {
         Map<String, Object> compose = compose(COMPOSE);
         Map<String, Object> api = composeDienste(compose).get("api");
@@ -240,6 +277,12 @@ class DeployStufeTest {
     private void secretsPruefen(Map<String, Object> compose, String dienstName,
                                 Map<String, String> umgebung, boolean pruefeStandardPflicht,
                                 boolean pruefeStandardMigrationsPflicht) throws IOException {
+        secretsPruefen(compose, dienstName, umgebung, pruefeStandardPflicht, pruefeStandardMigrationsPflicht, false);
+    }
+
+    private void secretsPruefen(Map<String, Object> compose, String dienstName,
+                                Map<String, String> umgebung, boolean pruefeStandardPflicht,
+                                boolean pruefeStandardMigrationsPflicht, boolean eigentuemer) throws IOException {
         Map<String, Object> dienst = composeDienste(compose).get(dienstName);
         assertThat(dienst).as("Dienst %s in %s", dienstName, COMPOSE).doesNotContainKey("env_file");
         Path dateien = Files.createTempDirectory(temporaer, dienstName);
@@ -310,6 +353,9 @@ class DeployStufeTest {
                     .containsAll(standard.getValues(schluessel, String.class));
         }
         config.getOptionalValue("quarkus.datasource.password", String.class);
+        if (eigentuemer) {
+            config.getOptionalValue("quarkus.liquibase.password", String.class);
+        }
     }
 
     private static List<Map<String, String>> composeVarianten(Map<String, String> umgebung) {

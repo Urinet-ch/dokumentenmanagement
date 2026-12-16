@@ -19,6 +19,16 @@ Eigentümerverbindung braucht. Nie mit `docker exec` eine zweite JVM in der API 
 stehen im README unter «Admin-Kommandos auf der VPS». Zwischen dem Einreihen und dem fertigen Export muss der
 API-/Worker-Dienst wieder laufen.
 
+Für die Abbau-Aufrufe die Platzhalter ersetzen und diesen einmaligen Aufruf verwenden:
+
+```sh
+sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \
+  run --rm --no-deps -T -l traefik.enable=false \
+  -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro" \
+  -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro" migration \
+  sh -c 'exec java $JAVA_OPTS_APPEND -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis -Darchiv.kommando.api-token-aktiv=false -jar /deployments/quarkus-run.jar <abbau-kommando>'
+```
+
 1. Vollexport anfordern: `archiv mandant export <code>`. Warten, bis der Auftrag fertig ist, und die Export-ID
    notieren.
 2. Download-Adresse anfordern: `archiv mandant export <code> --download <exportId>`. Die ausgegebene vorsignierte

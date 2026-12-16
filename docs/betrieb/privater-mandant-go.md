@@ -30,10 +30,13 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
 
    ```sh
    sudo docker compose --project-directory <compose-verzeichnis> \
-     -f <compose-datei> run --rm --no-deps -T -l traefik.enable=false migration \
-     sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar mandant anlegen fabian-aschwanden --name "fabianAschwanden"'
+     -f <compose-datei> run --rm --no-deps -T -l traefik.enable=false \
+     -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro" \
+     -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro" migration \
+     sh -c 'exec java $JAVA_OPTS_APPEND -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis -Darchiv.kommando.api-token-aktiv=false -jar /deployments/quarkus-run.jar mandant anlegen <code> --name "<name>"'
    ```
 
+   Das freigegebene Secret-Verzeichnis und die Mandantenangaben einsetzen.
    Ohne `--geschaeftsjahr-ende` verwendet die Provisionierung den Seedwert `12-31`. Exit 0
    bedeutet Erfolg; bei anderem Exit abbrechen und Ursache prüfen. Danach Migration und Readiness
    über den freigegebenen Betriebsweg prüfen und die API unter weiter wirksamem Schreibschutz

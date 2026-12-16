@@ -400,10 +400,13 @@ Der Workflow-Erfolg belegt keine getrennten Netz- oder Sicherungsnachweise.
 
     ```sh
     sudo docker compose --project-directory <freigegebenes-compose-verzeichnis> \
-      -f <freigegebene-compose-datei> run --rm --no-deps -T -l traefik.enable=false migration \
-      sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar mandant anlegen urinet --name "UriNet Aschwanden"'
+      -f <freigegebene-compose-datei> run --rm --no-deps -T -l traefik.enable=false \
+      -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro" \
+      -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro" migration \
+      sh -c 'exec java $JAVA_OPTS_APPEND -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis -Darchiv.kommando.api-token-aktiv=false -jar /deployments/quarkus-run.jar mandant anlegen <code> --name "<name>"'
     ```
 
+    Das freigegebene Secret-Verzeichnis und die Mandantenangaben einsetzen.
     Exit `0` bedeutet angelegt, `1` fachlicher Fehler, `2` falscher Aufruf, `3` technischer Fehler; bei Fehler
     abbrechen und Ursache sowie bestehenden Bestand prüfen, nicht blind wiederholen. Danach Migration und Readiness
     gemäss freigegebenem Betriebsweg prüfen, ohne den durchgehenden Schreibschutz aufzuheben.
