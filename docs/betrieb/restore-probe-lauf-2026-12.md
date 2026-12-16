@@ -1,12 +1,28 @@
-# Restore-Probe – lokaler Stand 14.12.2026
+# Restore-Probe – Laufstand Dezember 2026
 
-**ERGEBNIS:** Prüfumfang und automatisierte Nachweise sind im Branch umgesetzt. Der vollständige lokale Docker-Lauf
-wurde nicht ausgeführt: Das versionsgebundene Build-Image war lokal nicht verfügbar; es wurde nichts nachgeladen.
-Dauer und Speicherverbrauch des vollständigen Laufs sind daher nicht gemessen. Die betriebliche Probe bleibt offen.
+**ERGEBNIS:** Der Systemlauf vom 15.12.2026 war im zweiten Versuch auf Stufe A erfolgreich.
+Er belegt weder die Wiederherstellung aus der Zweitkopie noch die Sperrprüfung mit Quellstufe B.
 
-Dieses Dokument hält den Repository- und Teststand fest, nicht einen Systemnachweis. Es enthält keine Betriebsadressen,
-Zugangsdaten, Hashwerte, Beleginhalte oder Messwerte des Produktivbetriebs. Für den freigegebenen Ablauf gilt
+Dieses Dokument hält den begrenzten Systemnachweis und den lokalen Teststand fest. Für den freigegebenen Ablauf gilt
 [Restore-Probe: Diagnose](./restore-probe-diagnose.md).
+
+## Systemlauf 15.12.2026
+
+| Lauf | Ergebnis |
+|---|---|
+| 20:00–20:27 | Gescheitert: Keycloak war mit dem zu kleinen CPU-Anteil zu langsam. #1411 setzte den Anteil gemäss Req 16.30 auf 0.6 CPU. |
+| 21:33–21:52 | Erfolgreich auf dem Betriebssystem, Stufe A, Mandant `urinet`, mit der Sicherung aus der Nacht vom 15.12.2026 und sieben Artefakten; Dauer 19 Minuten. Das Archiv war danach wieder erreichbar. |
+
+Wiederherstellung: 266 Versionen, 0 fehlend, 0 überzählig und 0 abweichend.
+Prüflauf: 31 Dateien, 31 Versionen, 267 Manifeste und 0 Abweichungen.
+Die Sperrprüfung meldete 245 Versionen ohne Sperre. In Quellstufe A sind die
+Versionen ungesperrt (Entscheid vom 06.12.2026); der Nachweis der Sperren mit
+Quellstufe B steht aus.
+
+Nicht nachgewiesen sind Quellstufe B, Mandant `fabian-aschwanden`, der Abruf
+der Zweitkopie und der Wiederanlauf auf einem neuen Server. Die offenen
+Gesamtkriterien und weiteren Prüfungen bleiben in den
+[Restore-Probe-Nachweisen](../abnahme/restore-probe-nachweise.md) erfasst.
 
 ## Prüfumfang und Tests
 
@@ -18,7 +34,7 @@ Zugangsdaten, Hashwerte, Beleginhalte oder Messwerte des Produktivbetriebs. Für
 | Keycloak-Realm und Anmeldung | `realm-import` ist vor dem Probe-Keycloak eingeordnet; `KeycloakCliExportTest` startet Keycloak mit Realm-Import und prüft den anschliessenden Export. `DeployHaertungTest` prüft zusätzlich die Compose-Abhängigkeiten; `RestoreAnmeldungKommandoTest` prüft den geschützten Anmeldeaufruf. |
 | Bereinigung | Vor dem Restore werden die Probe-Buckets bereinigt und ihre Leerheit geprüft; der Test prüft die Schrittfolge. `ProbeBucketBereinigungTest` prüft die S3-Bereinigung. Nach dem lokalen Lauf entfernt der projektgebundene Cleanup-Handler Container, Compose-Volumes und damit auch das Probe-Datenbankschema; der zugehörige Test prüft den projektgebundenen `down --volumes`-Aufruf. |
 
-Die gezielten Backend-Tests sowie Shell- und Python-Tests liefen erfolgreich. Die vollständige lokale Probe aus
+**Lokaler Stand vom 14.12.2026:** Die gezielten Backend-Tests sowie Shell- und Python-Tests liefen erfolgreich. Die vollständige lokale Probe aus
 `tools/probe-lokal.sh` mit Containerstart, Anmeldung und Wiederanlauf wurde nicht ausgeführt; dafür gibt es keine
 Dauer- oder RAM-Spitzenmessung. Es wurde weder ein Speicherplatzmangel festgestellt noch ein erforderlicher
 Zusatzbedarf ermittelt.
