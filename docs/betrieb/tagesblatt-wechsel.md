@@ -4,51 +4,65 @@ Arbeitsfolge für Fabian; Detailanleitungen, Betriebsnachweise und Entscheide bl
 Nachweise gehören ins geschützte Wechselprotokoll. Das Go am 18.12. gilt ausschliesslich für
 Stufe B ohne echte Belege; echte Eingänge bleiben bis zur gesonderten Freigabe geschlossen.
 
+## Entscheide Fabian vom 16.12.2026
+
+- **Kein letzter Stufe-A-Deploy.** Auf die laufende Stufe A folgt direkt der Stufe-B-Deploy.
+- **Security-Abnahme 44.7:** Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts
+  blockieren den Wechsel nicht mehr. Neue Frist: vor den ersten echten Belegen (31.8).
+- **Restore-Probe 31.4:** Der Lauf vom 15.12. für `urinet` auf Stufe A genügt für den Wechsel.
+  Zweitkopie und `fabian-aschwanden` werden auf Stufe B nachgewiesen, vor den ersten echten Belegen.
+- **Alarm bei fehlgeschlagenen Aufträgen (31.5):** erst nach dem Wechsel, vor den ersten echten Belegen.
+  Bis dahin täglich von Hand prüfen.
+- **Fehlgeschlagener B-Deploy:** Eingänge bleiben zu, Korrektur über PR und neuen Deploy. Kein Rückbau auf A.
+- **Privater Mandant:** Fabian richtet das Konto selbst ein. Private Scans werden vorbereitet. Chat und
+  Einbettungen dürfen ohne KI-Freigabe laufen. Die Stichprobe für Erfassungsvorschläge bewertet Fabian
+  später selbst.
+
+Diese Entscheide gehen älteren Angaben in den Detailquellen vor. Echte Belege bleiben gesperrt, bis alle
+verschobenen Nachweise vorliegen.
+
 ## Vorbedingungen: Wechselblocker
 
-Vor dem Wechsel müssen die Nachweise für 31.2–31.5, 31.10, den synthetischen Probelauf 29.10,
-die Security-Abnahme 44.7 und die vollständige Restore-Probe 31.4 vorliegen. Die Terminabweichung
-zum geplanten Ablauf muss geklärt sein. Repo-Haken, lokale Proben und grüne CI ersetzen keine
-Betriebsnachweise. Fehlt ein Pflichtnachweis oder ist er nicht prüfbar, Wechsel stoppen und
-Fabian entscheidet über Massnahmen und Termin. Details: [Wechsel-Drehbuch](./wechsel-stufe-b.md),
-[Go/No-go](./go-no-go-18-12.md).
+Vor dem Wechsel müssen Schreibstopp, abgelaufene Sperren, vollständiges Inventar, grüne CI von #757 und die
+dokumentierte Freigabe vorliegen. Ein grüner Test ersetzt keinen Betriebsnachweis. Details:
+[Wechsel-Drehbuch](./wechsel-stufe-b.md), [Go/No-go](./go-no-go-18-12.md).
 
-## 16.12. – Probe und Schreibstopp
+## 16.12. – Schreibstopp und Vorbereitung
 
-1. **Synthetischen Probelauf abschliessen.** Was/Wo: Probelauf 29.10 nach der
-   [Anleitung](./probelauf-synthetisch.md) ausführen und im geschützten Protokoll nachweisen.
-   **Gelingt:** vollständiger Sollnachweis vor dem Schreibstopp. **Abbruch:** fehlendes Gate oder
-   Abweichung; nicht mit dem Schreibstopp übergehen. Details: [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
+1. **`api` und `sftp` stoppen, unbedingt vor 03:30 Uhr der kommenden Nacht.** Was/Wo: auf der Konsole des
+   Servers nach [Wechsel-Drehbuch, Schritt 3](./wechsel-stufe-b.md#vorprüfung--vor-dem-wartungsfenster),
+   zuerst Trockenlauf, dann `--ausfuehren`, danach `pruefen-gestoppt`. Vorher alle automatischen Sender
+   pausieren. **Gelingt:** beide Dienste gestoppt, Zeitpunkt des letzten Uploads notiert. **Danach nicht
+   mehr starten.** Warum: Das Archiv schreibt täglich um 03:30 Uhr und, falls fällig, auch bei jedem Start
+   ein Manifest mit einer Sperre von einem Tag, auch ohne neue Uploads. Läuft es nachts weiter, verschiebt
+   sich die Bereinigung um einen Tag.
 
-2. **Sicherung und vollständige Restore-Probe 31.4 durchführen.** Was/Wo: den freigegebenen
-   isolierten Systemweg mit synthetischen Stufe-A-Daten verwenden; Zweitkopie, Restore,
-   Zähl- und Integritätsprüfung, Alarm, Wiederanlauf und negative Prüfung belegen. **Gelingt:**
-   gesamter Lauf einschliesslich Wiederanlauf ist grün. **Abbruch:** Systemweg fehlt, Probe oder
-   Alarm ist rot oder ein Nachweis fehlt; lokale Tests und normale Workflow-Läufe sind kein Ersatz.
-   Details: [Restore-Probe-Nachweise](../abnahme/restore-probe-nachweise.md),
-   [Go/No-go](./go-no-go-18-12.md).
+2. **SFTP-Secrets umziehen und privaten Scan ergänzen.** Was/Wo: GitHub, Settings → Environments →
+   `produktion`. `ARCHIV_SFTP_HOSTKEY` und `ARCHIV_SFTP_SCHLUESSEL` dort anlegen; in
+   `ARCHIV_SFTP_SCHLUESSEL` die bestehende Zeile behalten und eine Zeile
+   `scan-fabian <öffentlicher Schlüssel>` ergänzen. Danach die Repo-Variable `ARCHIV_SCAN_MANDANTEN` um
+   `scan-fabian=fabian-aschwanden` ergänzen. **Gelingt:** beide Secrets erscheinen im Environment; erst
+   dann die zwei Einträge auf Repo-Ebene löschen. **Abbruch:** Hostkey liegt nicht mehr vor; dann den
+   Eintrag auf Repo-Ebene behalten. Details: [Private Go-Checkliste, Schritt 5](./privater-mandant-go.md).
 
-3. **Nach dem Wiederanlauf alle Schreibwege stoppen.** Was/Wo: Sender über ihren freigegebenen
-   Weg pausieren und Eingänge sowie schreibende Verarbeitung mit dem Wechselwerkzeug stoppen; danach letzten
-   tatsächlichen Upload samt Zeitpunkt unabhängig bestätigen und geschützt protokollieren.
-   **Gelingt:** kein Eingang schreibt mehr und der letzte Upload ist eindeutig. **Abbruch:**
-   Schreibschutz oder Zeitpunkt unklar, oder es folgt noch ein Upload; Frist ab dem neuen letzten
-   Upload neu berechnen. **Ab dann keine Uploads.** Details: [Wechsel-Drehbuch](./wechsel-stufe-b.md),
-   [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md).
+3. **Geschäftsjahr-Regel für den privaten Mandanten.** Was/Wo: prüfen, dass die Repo-Variable
+   `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` `fabian-aschwanden` enthält. Details:
+   [Private Go-Checkliste, Schritt 3](./privater-mandant-go.md).
+
+4. **Inventar vorbereiten.** Was/Wo: [Wechsel-Drehbuch, Schritte 4–5](./wechsel-stufe-b.md). **Gelingt:**
+   Bucket-Liste und Schutzdatei liegen ausserhalb des Repos bereit. **Abbruch:** Herkunft einer Ressource unklar.
 
 ## 17.12. – Bereinigung, Deploy und beide Mandanten
 
-1. **Letzten Stufe-A-Deploy unter Schreibschutz ausführen.** Was/Wo: freigegebenen Stand und
-   Nachweise prüfen; in GitHub Actions den vorgesehenen Deploy-Workflow starten. Danach
-   Schreibschutz und letzten Upload erneut bestätigen. **Gelingt:** derselbe Lauf ist erfolgreich,
-   Deploy-Job nicht übersprungen, Health grün und Schreibschutz weiterhin wirksam. **Abbruch:**
-   fehlendes Gate, Fehler, Health-Abweichung, neuer Upload oder ungeklärtes Ziel; nicht bereinigen.
-   Details: [Wechsel-Drehbuch](./wechsel-stufe-b.md#wechsel-im-wartungsfenster).
+1. **Schreibstopp bestätigen.** Was/Wo: `pruefen-gestoppt` nach
+   [Wechsel-Drehbuch, Schritt 3](./wechsel-stufe-b.md#vorprüfung--vor-dem-wartungsfenster). **Gelingt:**
+   `api` und `sftp` sind seit dem 16.12. durchgehend gestoppt. **Abbruch:** ein Start oder Upload
+   dazwischen; Frist neu berechnen. Ein letzter Stufe-A-Deploy entfällt.
 
 2. **Bereinigungszeitpunkt berechnen und freigeben.** Frühestens bereinigen, wenn beides gilt:
    mindestens 24 Stunden seit dem letzten tatsächlichen Upload **und** sämtliche betroffenen
    Sperren sind abgelaufen. Rechnerisch: frühestens der spätere Zeitpunkt aus «letzter Upload +
-   24 Stunden» und «Ablauf der letzten Sperre»; zusätzlich müssen letzter A-Deploy, erneuter
+   24 Stunden» und «Ablauf der letzten Sperre»; zusätzlich müssen bestätigter
    Schreibstopp, vollständiges Inventar und dokumentierte Freigabe vorliegen. **Gelingt:**
    Zeit- und Sperrprüfung sind belegt. **Abbruch:** Frist, Sperre, Herkunft oder Inventar unklar;
    Datumseintrag allein reicht nicht. Keine Sperre umgehen oder verkürzen. Details:
@@ -95,8 +109,9 @@ Fabian entscheidet über Massnahmen und Termin. Details: [Wechsel-Drehbuch](./we
    Deploy aktivieren und ihre Wirksamkeit in API- und Bereitschaftsprüfung bestätigen; private
    Identität getrennt einrichten und Realm-Abgleich durchführen. **Gelingt:** Regel ist wirksam und
    Anmeldung/Zuordnung sind geprüft. **Abbruch:** Regel fehlt oder ist nicht wirksam; privates
-   Konto und privater Go bleiben aus. Die zuständige Person für die Kontoeinrichtung ist in den
-   Quellen nicht eindeutig festgelegt. Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
+   Konto und privater Go bleiben aus. Fabian richtet das Konto ein: `archiv mandant inhaber-einladen
+   fabian-aschwanden …` nach der [Anleitung Verwaltung](../anleitung-verwaltung.md), mit einem eigenen
+   Benutzernamen; Keycloak schickt den Einmal-Link, danach den Passkey registrieren. Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
    [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 
 8. **Beide Mandanten und Betriebsnachweise vervollständigen.** Was/Wo: tatsächliche Sicherungsliste,
@@ -104,8 +119,7 @@ Fabian entscheidet über Massnahmen und Termin. Details: [Wechsel-Drehbuch](./we
    Netz-/Secret-Prüfung und beide Zeitstempeldienste im geschützten Protokoll belegen. **Gelingt:**
    alle geforderten Betriebsnachweise liegen vor; kein prüfbarer Punkt bleibt offen. **Abbruch:**
    fehlender oder nicht prüfbarer Pflichtnachweis; nicht als bestanden markieren. Private Scan-
-   Zuordnung nur einrichten, wenn private Scans vorgesehen sind; ohne vollständige Zuordnung
-   bleiben diese geschlossen. Details: [Produktivgang-Matrix](./produktivgang-beide-mandanten.md),
+   Zuordnung nach dem Deploy prüfen; ohne vollständige Zuordnung bleiben private Scans geschlossen. Details: [Produktivgang-Matrix](./produktivgang-beide-mandanten.md),
    [Mandantenprüfung](./mandant-pruefen.md), [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge).
 
 ## 18.12. – Bereitschaft und Go/No-go
@@ -137,8 +151,7 @@ Fabian entscheidet über Massnahmen und Termin. Details: [Wechsel-Drehbuch](./we
 - Die Leistungsmessung 31.6 darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate.
 - Echte Belege, normale Eingänge, Bestandsimport und die spätere B-Restore-Probe 31.9 brauchen
   ihre jeweils gesonderten Gates und Freigaben; das Go am 18.12. erteilt sie nicht.
-- Der Zeitpunkt des privaten Vollexports und der privaten Restore-Abdeckung (vor oder nach dem
-  Go) ist in den Quellen nicht entschieden; bis zur Klärung nicht als erledigt einstufen.
+- Privater Vollexport und private Restore-Probe folgen auf Stufe B, vor den ersten echten Belegen.
 - Ein externer Penetrationstest ist laut Quellen nicht Teil des Go am 18.12.; spätere
   Voraussetzungen für echte Belege bleiben davon unberührt.
 
