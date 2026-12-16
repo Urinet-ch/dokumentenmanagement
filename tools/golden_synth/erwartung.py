@@ -87,7 +87,9 @@ def mandant(seed: int) -> dict:
     return {"name": f.name, "uid": f.uid, "ibans": [f.iban]}
 
 
-def als_json(belege: list[Beleg], seed: int) -> str:
+def als_json(belege: list[Beleg], seed: int, varianten: bool = False) -> str:
     inhalt = {"version": 1, "seed": seed, "mandant": mandant(seed),
               "belege": [eintrag(b, seed) for b in sorted(belege, key=lambda b: b.nr)]}
+    if varianten:
+        inhalt["varianten"] = True
     return json.dumps(inhalt, ensure_ascii=False, indent=2) + "\n"
