@@ -84,7 +84,7 @@ trap aufräumen EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-for programm in bash docker git mvn java age age-keygen openssl python3 curl tar; do
+for programm in bash docker mvn java age age-keygen openssl python3 curl tar; do
   voraussetzung "$programm"
 done
 docker info >/dev/null 2>&1 || {
