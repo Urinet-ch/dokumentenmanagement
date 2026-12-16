@@ -115,4 +115,5 @@
     <include file="changesets/202-chat-kontext-bestand.xml" relativeToChangelogFile="true"/>
     <include file="changesets/204-urinet-steuerfunktion.xml" relativeToChangelogFile="true"/>
     <include file="changesets/212-benutzer-vorgang-geklaert.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/228-prueflauf-manifest-ablageort.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

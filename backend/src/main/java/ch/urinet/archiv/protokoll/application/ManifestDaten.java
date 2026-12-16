@@ -40,6 +40,9 @@ public interface ManifestDaten {
     /** Dateien der Dokumente mit {@code archiviert} in {@code [von, bis)}; {@code von = null} heisst ohne untere Grenze. */
     List<ManifestEintrag> eintraege(Instant von, Instant bis);
 
+    /** Bestandsdateien des Fensters mit ihrem gespeicherten Ablageschlüssel für den Prüflauf. */
+    List<Bestandsdatei> bestandsdateien(Instant von, Instant bis);
+
     /** Fristen der Dokumente aus {@link #eintraege} für die Sperre des Manifests (Req 15.4). */
     Fristen fristen(Instant von, Instant bis);
 
@@ -70,6 +73,13 @@ public interface ManifestDaten {
             Objects.requireNonNull(bis, "bis");
             Objects.requireNonNull(sha256, "sha256");
             Objects.requireNonNull(verweis, "verweis");
+        }
+    }
+
+    record Bestandsdatei(ManifestEintrag eintrag, Optional<String> s3Schluessel) {
+        public Bestandsdatei {
+            Objects.requireNonNull(eintrag, "eintrag");
+            Objects.requireNonNull(s3Schluessel, "s3Schluessel");
         }
     }
 

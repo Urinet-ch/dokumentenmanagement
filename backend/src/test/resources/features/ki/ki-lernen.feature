@@ -30,7 +30,7 @@ Funktionalität: Lernen aus Korrekturen
     Und der Aufruf des Sprachmodells für den Beleg «A» enthält kein Korrekturbeispiel
     Angenommen der Beleg «B» als digitales PDF mit «Muster Buerobedarf AG» und «Zahlbar auf CH4431999123000889012»
     Wenn der Worker die Aufträge bearbeitet
-    Dann der Aufruf des Sprachmodells für den Beleg «B» enthält das Korrekturbeispiel "- art=KORRESPONDENZ; titel=Lernprobe Bueromaterial; vertraulichkeit=NORMAL"
+    Dann der Aufruf des Sprachmodells für den Beleg «B» enthält das Korrekturbeispiel "- art=\"KORRESPONDENZ\"; titel=\"Lernprobe Bueromaterial\"; vertraulichkeit=\"NORMAL\""
     Und der Aufruf des Sprachmodells für den Beleg «B» nennt die Beispiele «mit gleichen Merkmalen»
 
   @req-7.7
@@ -73,7 +73,7 @@ Funktionalität: Lernen aus Korrekturen
     Und der Beleg «C» wurde von «inhaber-urinet» erfasst
     Wenn der Worker die Aufträge bearbeitet
     Dann der Aufruf des Sprachmodells für den Beleg «B» enthält kein Korrekturbeispiel
-    Und der Aufruf des Sprachmodells für den Beleg «C» enthält das Korrekturbeispiel "- art=KORRESPONDENZ; titel=Interne Lernprobe"
+    Und der Aufruf des Sprachmodells für den Beleg «C» enthält das Korrekturbeispiel "- art=\"KORRESPONDENZ\"; titel=\"Interne Lernprobe\""
 
   @req-7.9
   Szenario: Ein nachträglich auf INTERN gestuftes Beispiel erreicht den Mitarbeiter nicht mehr
@@ -85,7 +85,7 @@ Funktionalität: Lernen aus Korrekturen
     Und der Beleg «B» als digitales PDF mit «Muster Buerobedarf AG» und «IBAN CH44 3199 9123 0008 8901 2»
     Und der Beleg «B» wurde von «mitarbeiter-urinet» erfasst
     Und der Worker die Aufträge bearbeitet
-    Und der Aufruf des Sprachmodells für den Beleg «B» enthält das Korrekturbeispiel "- art=KORRESPONDENZ; titel=Lernprobe Bueromaterial"
+    Und der Aufruf des Sprachmodells für den Beleg «B» enthält das Korrekturbeispiel "- art=\"KORRESPONDENZ\"; titel=\"Lernprobe Bueromaterial\""
     Wenn der Beleg «A» nachträglich auf «INTERN» gestuft wird
     Und der Beleg «C» als digitales PDF mit «Muster Buerobedarf AG» und «IBAN CH44 3199 9123 0008 8901 2»
     Und der Beleg «C» wurde von «mitarbeiter-urinet» erfasst
@@ -93,7 +93,7 @@ Funktionalität: Lernen aus Korrekturen
     Und der Beleg «D» wurde von «inhaber-urinet» erfasst
     Und der Worker die Aufträge bearbeitet
     Dann der Aufruf des Sprachmodells für den Beleg «C» enthält kein Korrekturbeispiel
-    Und der Aufruf des Sprachmodells für den Beleg «D» enthält das Korrekturbeispiel "- art=KORRESPONDENZ; titel=Lernprobe Bueromaterial"
+    Und der Aufruf des Sprachmodells für den Beleg «D» enthält das Korrekturbeispiel "- art=\"KORRESPONDENZ\"; titel=\"Lernprobe Bueromaterial\""
 
   @req-7.10
   Szenario: Das Beispiel mit gleicher IBAN schlägt 5 neuere Beispiele ohne gemeinsames Merkmal
@@ -104,7 +104,7 @@ Funktionalität: Lernen aus Korrekturen
     Und es gibt 5 neuere bestätigte Korrekturbeispiele mit der IBAN «CH9300762011623852957»
     Und der Beleg «B» als digitales PDF mit «Muster Buerobedarf AG» und «Zahlbar auf CH4431999123000889012»
     Wenn der Worker die Aufträge bearbeitet
-    Dann der Aufruf des Sprachmodells für den Beleg «B» enthält das Korrekturbeispiel "- art=KORRESPONDENZ; titel=Lernprobe Bueromaterial; vertraulichkeit=NORMAL"
+    Dann der Aufruf des Sprachmodells für den Beleg «B» enthält das Korrekturbeispiel "- art=\"KORRESPONDENZ\"; titel=\"Lernprobe Bueromaterial\"; vertraulichkeit=\"NORMAL\""
     Und der Aufruf des Sprachmodells für den Beleg «B» enthält kein Korrekturbeispiel «Probe neuer 1»
 
   @req-7.9 @req-7.10
@@ -113,7 +113,7 @@ Funktionalität: Lernen aus Korrekturen
     Und es gibt 5 neuere bestätigte Korrekturbeispiele mit der IBAN «CH9300762011623852957»
     Und der Beleg «B» als digitales PDF mit «Ohne Bankangaben AG» und «Barzahlung»
     Wenn der Worker die Aufträge bearbeitet
-    Dann der Aufruf des Sprachmodells für den Beleg «B» enthält das Korrekturbeispiel "- art=KORRESPONDENZ; titel=Probe neuer 1"
+    Dann der Aufruf des Sprachmodells für den Beleg «B» enthält das Korrekturbeispiel "- art=\"KORRESPONDENZ\"; titel=\"Probe neuer 1\""
     Und der Aufruf des Sprachmodells für den Beleg «B» nennt die Beispiele «Bei den neuesten»
 
   @req-7.9
@@ -145,7 +145,7 @@ Funktionalität: Lernen aus Korrekturen
     Und es gibt 5 neuere bestätigte Korrekturbeispiele mit der IBAN «CH9300762011623852957»
     Und der Beleg «B» als digitales PDF mit «Andere Zeile» und «<merkmal>»
     Wenn der Worker die Aufträge bearbeitet
-    Dann der Aufruf des Sprachmodells für den Beleg «B» enthält das Korrekturbeispiel "- art=KORRESPONDENZ; titel=Lernprobe Bueromaterial; vertraulichkeit=NORMAL"
+    Dann der Aufruf des Sprachmodells für den Beleg «B» enthält das Korrekturbeispiel "- art=\"KORRESPONDENZ\"; titel=\"Lernprobe Bueromaterial\"; vertraulichkeit=\"NORMAL\""
     Und der Aufruf des Sprachmodells für den Beleg «B» nennt die Beispiele «mit gleichen Merkmalen»
 
     Beispiele:

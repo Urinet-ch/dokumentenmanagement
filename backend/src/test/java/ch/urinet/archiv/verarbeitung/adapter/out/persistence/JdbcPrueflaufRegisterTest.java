@@ -116,6 +116,8 @@ class JdbcPrueflaufRegisterTest {
                         "manifest/2001-01-01", Optional.empty()),
                 new Abweichung(Art.MANIFEST_BESTAND_PRUEFSUMME, Optional.empty(),
                         "manifest/2001-01-02", Optional.empty()),
+                new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG, Optional.empty(),
+                        "eingang/2001/datei.pdf", Optional.empty()),
                 new Abweichung(Art.MANIFEST_FENSTER_UNVOLLSTAENDIG, Optional.empty(),
                         "manifest/2001-01-03", Optional.empty()),
                 new Abweichung(Art.MANIFEST_FEHLT, Optional.empty(), "manifest/2001-01-04", Optional.empty()));

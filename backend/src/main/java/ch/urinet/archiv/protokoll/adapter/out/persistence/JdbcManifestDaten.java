@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.adapter.out.persistence.KurzeAbfrage;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestDaten;
+import ch.urinet.archiv.protokoll.application.ManifestDaten.Bestandsdatei;
 import ch.urinet.archiv.protokoll.application.ManifestErzeugen;
 import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
 import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung.Spalte;
@@ -215,23 +216,31 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
 
     @Override
     public List<ManifestEintrag> eintraege(Instant von, Instant bis) {
+        return bestandsdateien(von, bis).stream().map(Bestandsdatei::eintrag).toList();
+    }
+
+    @Override
+    public List<Bestandsdatei> bestandsdateien(Instant von, Instant bis) {
         String s = schema();
-        String sql = "select d.id, lower(f.rolle), f.nr, f.sha256, f.s3_version from " + s + ".dokument d join " + s
+        String sql = "select d.id, lower(f.rolle), f.nr, f.sha256, f.s3_version, f.s3_schluessel from "
+                + s + ".dokument d join " + s
                 + ".dokument_datei f on f.dokument_id = d.id and f.status = 'AKTIV' where " + fenster("d.archiviert")
-                + " union all select d.id, 'pdfa', 1, d.sha256_pdfa, d.s3_version_pdfa from " + s + ".dokument d "
+                + " union all select d.id, 'pdfa', 1, d.sha256_pdfa, d.s3_version_pdfa, d.s3_pdfa from "
+                + s + ".dokument d "
                 + "where d.sha256_pdfa is not null and " + fenster("d.archiviert")
                 // archivierte Stapel-Originale wie andere archivierte Dateien (Spec 09, Req 5.6)
-                + " union all select t.id, 'stapel', 1, t.sha256, t.archiv_version from " + s + ".stapel t "
+                + " union all select t.id, 'stapel', 1, t.sha256, t.archiv_version, t.archiv_schluessel from "
+                + s + ".stapel t "
                 + "where t.status = 'ABGESCHLOSSEN' and " + fenster("t.abgeschlossen");
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
             int i = fensterSetzen(p, 1, von, bis);
             i = fensterSetzen(p, i, von, bis);
             fensterSetzen(p, i, von, bis);
-            List<ManifestEintrag> liste = new ArrayList<>();
+            List<Bestandsdatei> liste = new ArrayList<>();
             try (ResultSet r = p.executeQuery()) {
                 while (r.next()) {
-                    liste.add(new ManifestEintrag(r.getObject(1, UUID.class), r.getString(2), r.getInt(3),
-                            r.getString(4), r.getString(5)));
+                    liste.add(new Bestandsdatei(new ManifestEintrag(r.getObject(1, UUID.class), r.getString(2),
+                            r.getInt(3), r.getString(4), r.getString(5)), Optional.ofNullable(r.getString(6))));
                 }
             }
             return liste;

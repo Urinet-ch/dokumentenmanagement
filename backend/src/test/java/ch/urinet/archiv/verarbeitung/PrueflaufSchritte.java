@@ -193,6 +193,30 @@ public class PrueflaufSchritte {
         }
     }
 
+    @Angenommen("das Testdokument «{word}» hat kein PDF\\/A")
+    public void testdokumentOhnePdfa(String name) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select count(*) from " + schema(manifestMandant)
+                     + ".dokument where id = ? and sha256_pdfa is null and s3_pdfa is null")) {
+            abfrage.setObject(1, manifestDokument(name).id());
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                assertThat(ergebnis.getLong(1)).isEqualTo(1);
+            }
+        }
+    }
+
+    @Wenn("der Ablageort des Testdokuments «{word}» geändert wird")
+    public void testAblageortAendern(String name) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + schema(manifestMandant)
+                     + ".dokument_datei set s3_schluessel = ? where dokument_id = ?")) {
+            aendern.setString(1, "eingang/" + manifestDokument(name).id() + "/1-original.pdf");
+            aendern.setObject(2, manifestDokument(name).id());
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
     @Wenn("für den Testmandanten das Tages-Manifest bis «{word}» erzeugt wird")
     public void testManifestErzeugen(String bis) throws Exception {
         long auftrag = auftraege.rohEinreihen(manifestMandant, ManifestErzeugen.TYP,
@@ -249,6 +273,22 @@ public class PrueflaufSchritte {
         assertThat(abfragen("select art from " + schema(manifestMandant) + ".prueflauf_abweichung where lauf_id = '"
                 + manifestLaeufe.getLast() + "' and dokument_id = '" + manifestDokument(name).id()
                 + "' order by id", String.class)).containsExactly(art);
+    }
+
+    @Dann("meldet der Prüflauf im Testmandanten genau einen abweichenden Ablageort für «{word}»")
+    public void testAblageortAbweichung(String name) throws SQLException {
+        assertThat(abfragen("select s3_schluessel from " + schema(manifestMandant)
+                + ".prueflauf_abweichung where lauf_id = '" + manifestLaeufe.getLast()
+                + "' and dokument_id = '" + manifestDokument(name).id()
+                + "' and art = 'MANIFEST_ABLAGEORT_UNGUELTIG'", String.class))
+                .containsExactly("eingang/" + manifestDokument(name).id() + "/1-original.pdf");
+    }
+
+    @Dann("meldet der Prüflauf im Testmandanten für «{word}» nichts")
+    public void testKeineAbweichung(String name) throws SQLException {
+        assertThat(abfragen("select art from " + schema(manifestMandant) + ".prueflauf_abweichung where lauf_id = '"
+                + manifestLaeufe.getLast() + "' and dokument_id = '" + manifestDokument(name).id()
+                + "'", String.class)).isEmpty();
     }
 
     @Dann("meldet der Prüflauf im Testmandanten eine Protokollabweichung im festgehaltenen Fenster")

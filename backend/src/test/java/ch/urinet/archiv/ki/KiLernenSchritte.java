@@ -242,7 +242,7 @@ public class KiLernenSchritte {
 
     @Dann("der Aufruf des Sprachmodells für den Beleg «{word}» enthält das Korrekturbeispiel {string}")
     public void mitBeispiel(String name, String zeile) {
-        assertThat(aufruf(name)).contains("Korrekturbeispiele").contains(zeile);
+        assertThat(aufruf(name)).contains("Korrekturbeispiele").contains(zeile.replace("\"", "\\\""));
     }
 
     @Dann("der Aufruf des Sprachmodells für den Beleg «{word}» enthält kein Korrekturbeispiel")
