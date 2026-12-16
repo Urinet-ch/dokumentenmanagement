@@ -7,8 +7,12 @@ Stufe B ohne echte Belege; echte Eingänge bleiben bis zur gesonderten Freigabe 
 **Ist-Stand 16.12.2026:** Stufe A ist seit 13:22 Uhr gestoppt; ihre Buckets und Volumes bestehen
 noch. Stufe B wurde um 14:07 Uhr mit Deploy-Lauf `49801679314` und Commit `387024b87` ausgerollt,
 abweichend von der geplanten Reihenfolge vor der Bereinigung. Beide Mandanten sind angelegt und
-in der Sicherungsliste enthalten. Dies belegt weder eine erfolgreiche Sicherung noch die übrigen
-Betriebsnachweise. Bereinigung frühestens am 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-,
+in der Sicherungsliste enthalten. Verwaltungsclient und Mailversand sind eingerichtet; beide Inhaber
+sind eingeladen und angemeldet. `mandant pruefen` endete für beide mit Exit 0 bei leerem Startbestand
+vor dem ersten Manifest; nicht prüfbare Punkte bleiben separat nachzuweisen. Passkeys, erster
+B-Sicherungslauf, Manifeste, Zeitstempel und Alarmzustellung bleiben offen, ebenso die Bedingungen
+von 44.7. Auftragsalarm #1449 ist auf `main`, aber nicht deployt. Bereinigung frühestens am
+17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-,
 Inventar- und Freigabeprüfung; die tatsächliche letzte Schreibaktivität bleibt zu prüfen.
 
 ## Entscheide Fabian vom 16.12.2026
@@ -37,7 +41,8 @@ dokumentierte Freigabe vorliegen. Ein grüner Test ersetzt keinen Betriebsnachwe
 ## 16.12. – Schreibstopp und Vorbereitung
 
 Schritt 1 ist am 16.12. um 13:22 Uhr für Stufe A erfolgt; weitere Einzelheiten und die Schritte 2–4
-sind, soweit nicht separat belegt, offen.
+sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung sind später am
+16.12. erfolgt (siehe Schritte 5–6 unten).
 
 1. **Stufe-A-Schreibstopp – erledigt.** Stufe A wurde am 16.12. um 13:22 Uhr gestoppt. Den Zeitpunkt und
    den letzten Upload auf Stufe A im geschützten Wechselprotokoll nachweisen; vor der Bereinigung zusätzlich
@@ -91,19 +96,18 @@ sind, soweit nicht separat belegt, offen.
    Aufnahme in die Sicherungsliste sind erfolgt. Schutz, Netz, Konfiguration, erster Sicherungslauf
    und Zeitstempel bleiben separat nachzuweisen. Keine erneute Anlage ausführen.
 
-5. **Verwaltungsclient und Mailversand einrichten – offen.** Vor den Einladungen die
-   [Vorlage für Verwaltungsclient und SMTP](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193)
-   im freigegebenen Verfahren ausführen und prüfen; Secret-Dateien allein konfigurieren den Realm nicht.
+5. **Verwaltungsclient und Mailversand – am 16.12. eingerichtet.**
+   [Vorlage für Verwaltungsclient und SMTP](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193).
 
-6. **Laufzeitregel und Inhaber-Konten – offen.** Die private Geschäftsjahr-Regel wirksam prüfen;
-   danach beide Inhaber mit `mandant inhaber-einladen` einladen und getrennte Anmeldung, Zuordnung
-   und Passkeys prüfen. Die Konten benötigen zwei unterschiedliche E-Mail-Adressen. Erst danach
-   folgt `mandant pruefen` für beide. Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
+6. **Laufzeitregel und Inhaber-Konten – teilweise erfolgt.** Beide Inhaber sind eingeladen und
+   angemeldet; `mandant pruefen` endete für beide vor dem ersten Manifest mit Exit 0 und leerem
+   Startbestand. Die private Geschäftsjahr-Regel, Zuordnung und Passkeys bleiben separat zu prüfen.
+   Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
    [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 
 7. **Beide Mandanten und Betriebsnachweise vervollständigen.** Was/Wo: tatsächliche Sicherungsliste,
    erste vollständige Sicherung samt Zweitkopie, Alarmzustellung, Monitoring, interne Readiness,
-   Netz-/Secret-Prüfung und beide Zeitstempeldienste im geschützten Protokoll belegen. **Gelingt:**
+   Netz-/Secret-Prüfung, Manifeste und beide Zeitstempeldienste im geschützten Protokoll belegen. **Gelingt:**
    alle geforderten Betriebsnachweise liegen vor; kein prüfbarer Punkt bleibt offen. **Abbruch:**
    fehlender oder nicht prüfbarer Pflichtnachweis; nicht als bestanden markieren. Private Scan-
    Zuordnung nach dem Deploy prüfen; ohne vollständige Zuordnung bleiben private Scans geschlossen. Details: [Produktivgang-Matrix](./produktivgang-beide-mandanten.md),
@@ -111,9 +115,9 @@ sind, soweit nicht separat belegt, offen.
 
 ## 18.12. – Bereitschaft und Go/No-go
 
-1. **Mandantenbereitschaft prüfen.** Was/Wo: das lesende Kommando
-   `archiv mandant pruefen <mandant-code> --json` für beide Mandanten über den freigegebenen
-   Bedienweg ausführen; jeden `NICHT_PRUEFBAR`-Punkt separat belegen. **Gelingt:** prüfbare Punkte
+1. **Mandantenbereitschaft vervollständigen.** Das lesende Kommando endete am 16.12. für beide
+   Mandanten mit Exit 0 bei leerem Startbestand vor dem ersten Manifest. Jeden
+   `NICHT_PRUEFBAR`-Punkt separat belegen und die Nachweise für den Go abgleichen. **Gelingt:** prüfbare Punkte
    sind `OK` und nicht prüfbare Punkte haben unabhängige Nachweise. **Abbruch:** Exit ungleich null,
    erwartetes `FEHLT` oder unbelegtes `NICHT_PRUEFBAR`. Exit 0 allein ist kein vollständiger
    Betriebsnachweis. Details: [Mandantenprüfung](./mandant-pruefen.md),

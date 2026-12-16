@@ -5,7 +5,12 @@ freigegebenen Betriebsverfahren ersetzen; keine Zugangsdaten oder Betriebswerte 
 Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy-Wege.
 
 **Stand 16.12.2026:** Beide Mandanten sind angelegt und stehen in der Sicherungsliste.
-Der erste Sicherungslauf und die nachfolgenden Prüfungen sind damit nicht belegt.
+Verwaltungsclient und Mailversand sind eingerichtet; beide Inhaber sind eingeladen und angemeldet.
+`mandant pruefen` endete für beide mit Exit 0 bei leerem Startbestand vor dem ersten Manifest.
+Passkeys, der erste B-Sicherungslauf, Manifeste, Zeitstempel und Alarmzustellung bleiben offen;
+ebenso die Bedingungen von 44.7. Der Auftragsalarm #1449 ist auf `main`, aber nicht deployt.
+Stufe A ist frühestens am 17.12. ab 13:22 Uhr nach Frist-, Sperr-, Inventar- und Freigabeprüfung
+zu bereinigen. Exit 0 ersetzt keine unabhängigen Nachweise nicht prüfbarer Punkte.
 Die Anlage nicht wiederholen.
 
 ## Reihenfolge
@@ -42,23 +47,13 @@ Die Anlage nicht wiederholen.
    in der Umgebung des API-Dienstes angekommen ist (siehe
    [Start Echtbelege](./start-echtbelege.md#geschäftsjahr-nach-belegdatum)).
    Ohne diese Ergänzung ist der Jahreswechsel-Prüfpunkt unten nicht erfüllt.
-4. **Keycloak und Mandantenprüfung – offen:** Zuerst
-   [`verwaltung-einrichten-vorlage.sh`](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193)
-   für Verwaltungsclient und Mailversand im freigegebenen Verfahren ausführen; Secret-Dateien
-   allein richten den frischen Realm nicht ein. Danach beide Inhaber mit `mandant inhaber-einladen`
-   einladen. Die Konten benötigen zwei unterschiedliche E-Mail-Adressen.
-   Fabian richtet das private Konto selbst ein (Entscheid 16.12.2026). Für denselben Menschen ein zweites Benutzerkonto mit Attribut
-   `mandant=<mandant-code>` und Rolle `inhaber` einrichten und einen eigenen Passkey registrieren.
-   Der Claim `mandant` ist einwertig; eine Google-Identität lässt sich nur an einen
-   Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen und den Token-Claim
-   `mandant` sowie die Rolle `inhaber` kontrollieren, ohne den Token zu speichern. Dieser Token-Test
-   bestätigt nur Claim und Rolle, nicht die Zugriffstrennung; die automatisierte Gegenprobe für
-   Verwaltungszugriffe liefert `VerwaltungIsolationTest`. Vor dem Go den
-   [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären. Erst anschliessend
-   [Mandantenbereitschaft prüfen](./mandant-pruefen.md): Das Kommando läuft in einem separaten
-   Wegwerf-Container des Dienstes `api`; seine Umgebung muss die Belegdatum-Liste aus Schritt 3
-   enthalten. Nicht prüfbare Punkte separat nachweisen; zusätzlichen Speicher und Betriebsbudget
-   vor dem Aufruf prüfen.
+4. **Keycloak und Mandantenprüfung – teilweise erfolgt:** Verwaltungsclient, Mailversand,
+   Einladungen und Anmeldungen sind eingerichtet beziehungsweise erfolgt; die Mandantenprüfung
+   lieferte für beide Exit 0 vor dem ersten Manifest. Passkeys, Realm-Abgleich,
+   Zuordnung und die nicht prüfbaren Punkte bleiben separat nachzuweisen. Siehe
+   [Realm-Abgleich](./realm-abgleich.md) und [Mandantenbereitschaft](./mandant-pruefen.md).
+   Die Anmeldung allein belegt die Mandantenisolation nicht; `VerwaltungIsolationTest`
+   ist die automatisierte Gegenprobe für Verwaltungszugriffe.
 5. **Scan-Eingang für private Scans vorbereiten:** Vor dem Deploy die Repo-Variable
    `ARCHIV_SCAN_MANDANTEN` (Settings → Secrets and variables → Actions → Variables) auf
    `scan-urinet=urinet,scan-fabian=fabian-aschwanden` setzen. Bestehende weitere Zuordnungen
@@ -101,13 +96,13 @@ nicht automatisch erneut.
 
 Im Repository ist kein eigener Golden-Datensatz für den privaten Mandanten belegt. Falls auch ausserhalb des Repos
 kein solcher Datensatz besteht, verlangt Req 8.9 eine Stichprobe mit 20 bis 30 echten, repräsentativen Dokumenten
-und die dort festgelegten Grenzwerte je vorgeschlagenem Feld. Req 8.9 benennt die Geschäftsstelle als prüfende Rolle;
-für den privaten Mandanten ist keine Geschäftsstelle vorgesehen. Zudem ist im Design der Probelauf vor der Freigabe
-offen, weil ohne Freigabe keine KI-Vorschläge erzeugt werden.
+und die dort festgelegten Grenzwerte je vorgeschlagenem Feld. Für den privaten Mandanten bewertet der Inhaber
+die Stichprobe selbst. Der Probelauf vor der Freigabe ist entschieden, aber noch nicht umgesetzt.
 
 **Entscheid Fabian 16.12.2026:** Fabian bewertet die Stichprobe für Erfassungsvorschläge später selbst. Offen bleiben
-der allfällige private Golden-Datensatz und der freigegebene Weg zur Erzeugung der Stichprobenvorschläge vor der
-Freigabe. Bis zur Klärung keine private KI-Freigabe setzen; Chat und Einbettungen sind davon nicht abhängig.
+der allfällige private Golden-Datensatz und die Umsetzung des Probelaufs (18.6 und 18.7). Bis zu dessen
+Umsetzung und der geforderten Abnahme keine private KI-Freigabe setzen; Chat und Einbettungen sind davon
+nicht abhängig.
 
 ## Nach dem Go prüfen
 
