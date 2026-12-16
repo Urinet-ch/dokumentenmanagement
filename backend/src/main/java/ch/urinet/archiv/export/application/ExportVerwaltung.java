@@ -149,7 +149,7 @@ public class ExportVerwaltung {
         if (!Exportrecht.erlaubt(benutzer.rolle())) {
             berechtigung.ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.empty());
         }
-        if (!funktionen.finanzVerfuegbar()) {
+        if (!funktionen.finanzVerfuegbar() && !funktionen.steuerjahrExportVerfuegbar()) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
     }
