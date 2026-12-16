@@ -1,7 +1,7 @@
-# Entscheidvorlage: KI-Erfassungsprompt v8
+# Entscheid: KI-Erfassungsprompt v8
 
 **Stand:** 16.12.2026
-**Entscheid:** «Offen für Fabian» – v8 neu abnehmen, v6 wiederherstellen oder den Start mit echten Belegen bis zur Klärung verschieben.
+**Entscheid Fabian vom 16.12.2026:** v8 wird mit einem neuen Golden-Lauf abgenommen, vor dem ersten echten Beleg. Bis dahin gilt v8 als nicht abgenommen. Der Go für Stufe B am 18.12.2026 ohne echte Belege ist davon nicht betroffen.
 
 ## Kurzbefund
 
@@ -44,13 +44,14 @@ Das feste Kernantwortschema `MetadatenVorschlag` und die Nachbearbeitungskennung
 
 ## Schritte für Fabian
 
-1. Entscheiden: v8 neu abnehmen, v6 wiederherstellen oder den Produktivstart verschieben. Falls «KI ausschalten» gewählt wird, zuerst die fehlende Widerrufsfunktion als separate Änderung umsetzen und prüfen lassen.
+1. Erledigt am 16.12.2026: Entscheid, v8 neu abzunehmen.
 2. Für v8 eine Änderung am Golden-Spike beauftragen: Prompt, QR-Aufbereitung, Schema und Nachbearbeitung auf den Backend-Stand bringen; Prompt-Parität und alle Offline-Tests müssen grün sein. Korrekturbeispiele ausgeschaltet lassen.
 3. Vor jedem KI-Aufruf den synthetischen Generator in ein neues, separates Verzeichnis ausserhalb des Repositories ausführen und dort nur synthetische Dateien behalten. Dem Golden-Werkzeug genau dieses isolierte Verzeichnis zuweisen; sein Abstimmungslauf liest auch eine optionale Erwartungsdatei auf oberster Ebene ein. Nie das übliche Golden-Verzeichnis für den synthetischen Probelauf verwenden.
+   Für die Abnahme einen frischen Prüfteil mit neuem Seed erzeugen: Nach Spec 01, Req 0.9 dürfen Prompt und Regeln nach einem Gate-Lauf für denselben Prüfteil nicht mehr geändert werden. Die 20 Belege des v6-Gates zählen für v8 darum nicht.
 4. Nach bestandenem Offline-Test zuerst mit synthetischen Belegen und begrenztem Umfang den v8-Ablauf prüfen. Dieser Schritt benötigt einen echten KI-Aufruf; er wurde in dieser Prüfung ausdrücklich nicht ausgeführt.
 5. Für die Abnahme den v8-Prompt, das Modell `google/gemma-4-31B-it`, die Schwelle `0.8`, den Bildweg und die Nachbearbeitungsfassung vor dem Gate dokumentieren und einfrieren. Nur Fabian führt den Abstimmungslauf auf den 30 dafür vorgesehenen Fällen und anschliessend den Gate-Lauf auf den 20 zurückgehaltenen Fällen durch. Sind beide Req-0.3/0.9-Schwellen erfüllt, Kennung und aggregierte Kennzahlen dokumentieren, ohne Beleginhalte oder Zuordnungen ins Repo zu übernehmen.
 6. Erst nach dieser Entscheidung den Gate-Verweis festhalten und die Betreiberfreigabe nach Spec 05 setzen. Bei nicht bestandenem Gate bleibt v8 ungefreigegeben; dann v6 wiederherstellen oder den Produktivstart verschieben.
 
-## Offen für Fabian
+## Ausstehend
 
-Entscheid vor dem ersten echten Beleg: v8 mit neuem Golden-Lauf abnehmen (empfohlen), v6 vollständig wiederherstellen oder den Produktivstart verschieben. Für ein vorübergehendes Ausschalten der KI ist eine zusätzliche, reversible Betreiberfunktion erforderlich; sie ist heute nicht vorhanden.
+Vor dem ersten echten Beleg: Golden-Spike auf v8 bringen und den Ablauf offline proben, danach startet Fabian Abstimmungs- und Gate-Lauf. Besteht das Gate nicht, v6 vollständig wiederherstellen oder den Start mit echten Belegen verschieben. Für ein vorübergehendes Ausschalten der KI fehlt weiterhin eine reversible Betreiberfunktion.
