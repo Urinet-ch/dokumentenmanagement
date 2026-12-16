@@ -1,12 +1,13 @@
 # Änderungen seit dem Deploy für den Wechsel am 17.12.2026
 
-Vergleich: `85b8364d9` bis `2b5b4661` (`origin/main`, Stand 16.12.2026). Der offene
+Vergleich: `85b8364d9` bis `fce75eba` (`origin/main`, Stand 16.12.2026). Der offene
 PR #757 ist darin **nicht** enthalten.
 
 ## Betriebswirksame PRs
 
 | PR | Änderung |
 |---|---|
+| #1432 | Folgekorrekturen zur Behandlung beendeter Verbindungen und zum Aufräumen der lokalen Deploy-Probe. |
 | #1430 | Lokale Restore-Übung mit Quellstufe A oder B; Probe verwendet den aktuellen Stand. |
 | #1429 | Jahresexport auch im Privatmandanten mit freigeschalteter Steuerfunktion. |
 | #1421 | Lokale Deploy-Probe räumt ihre Ressourcen auch bei Abbruch auf. |
@@ -22,7 +23,8 @@ PR #757 ist darin **nicht** enthalten.
 | #1400 | MinIO und Mailpit für Entwicklung und lokale Probe aktualisiert; keine Produktions-Images. |
 | #1402 | Im ausgelieferten Frontend Inter 5.3.1 → 5.3.2. |
 
-Die übrigen **17 PRs** betreffen ausschliesslich Tests, Testabhängigkeiten, Specs oder Dokumentation.
+Die übrigen **19 PRs** betreffen ausschliesslich Tests, Testabhängigkeiten, Specs oder Dokumentation;
+#1431 prüft den privaten Seed, #1433 den Download im Browser-Rauchtest für beide Mandanten.
 Produktions-Compose und Keycloak-Konfiguration sind auf diesem Vergleichsstand unverändert.
 
 ## Datenbank und Rückweg
@@ -35,10 +37,16 @@ Produktions-Compose und Keycloak-Konfiguration sind auf diesem Vergleichsstand u
   Nach erneuter Migration wurde ein neuer Befund eingefügt; der Rollback wurde wie vorgesehen
   verweigert, alle elf Befunde blieben erhalten. Zeiten sind Einzelmessungen auf kleinem Bestand,
   keine Zusage für den Betrieb.
-- **Altes Image:** lokal nicht vorhanden und nicht gestartet; ein vollständiger Kompatibilitätsnachweis
-  fehlt. Der alte Code prüft vorhandene Changesets als Teilmenge. Ein lokaler Test der kompilierten
-  Vorversions-Befundart zeigt jedoch: Die Vorversion kann einen neuen Befund nicht lesen.
-  Ein Rückweg darf daher nicht pauschal als kompatibel gelten.
+- **Vorversions-Image:** Aus `85b8364d9` lokal mit
+  `mvn -f backend/pom.xml package -DskipTests -Dquarkus.quinoa=false -Dquarkus.http.test-port=18925`
+  und `docker build --target archiv` gebaut; das Frontend ist dabei nicht enthalten. Eine isolierte
+  PostgreSQL-Testdatenbank wurde gestartet. Der Migrations- und Startversuch war durch eine in dieser
+  Sitzung nicht erteilbare Werkzeugfreigabe blockiert. Das Image wurde deshalb weder gegen den aktuellen
+  Datenbankstand gestartet noch mit einem gespeicherten neuen Befund geprüft.
+- **Empfehlung:** Den Rückweg bis zu dieser Prüfung nicht als freigegeben behandeln. Der alte Code
+  prüft vorhandene Changesets als Teilmenge. Ein früherer lokaler Test der kompilierten
+  Vorversions-Befundart zeigt, dass die Vorversion einen neuen Befund nicht lesen kann. Keine Befunde
+  löschen, um die Rückrollsperre zu umgehen; ein Vorgehen für vorhandene neue Befunde fehlt.
 
 ## Variablen und Secrets
 
@@ -54,13 +62,12 @@ Produktiv-Bucket-Präfix und entfernt die beiden eintägigen Sperrfrist-Obergren
 Manifest-Sperrmodus bleibt `COMPLIANCE`. Er legt getrennte Daten- und Arbeitsvolumes für den
 Leerstart fest und stellt die Restore-Probe auf `ARCHIV_RESTORE_QUELLSTUFE=B`. Das Deploy-Skript
 verlangt und prüft `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE`; kein Standardwert. Keine neuen
-Secret-Namen im PR-Vergleich. Das Deploy-Gate prüft noch das frühere Speicherbudget; der Patch
-unter `docs/betrieb/speicherbudget-deploy-workflow.diff` ist separat zu übernehmen.
+Secret-Namen im PR-Vergleich.
 
 ## Offen für Fabian
 
-1. Rückweg entscheiden und mit dem tatsächlichen Vorversions-Image prüfen; insbesondere den
-   Umgang mit neuen Prüflauf-Befunden vor einem Rückrollen festlegen. Keine Befunde löschen,
-   um die Rückrollsperre zu umgehen.
-2. Vor dem Wechsel die Freigabe und Voraussetzungen von #757 sowie die Übernahme des
-   Speicherbudget-Patches bestätigen.
+Welches Vorgehen soll bei einem notwendigen Rückweg gelten, wenn bereits neue Prüflauf-Befunde
+vorliegen und weder deren Löschung noch ein Lesen durch die Vorversion möglich ist?
+
+Die Freigabe und Voraussetzungen von #757 bleiben vor dem Wechsel zu bestätigen. Die ausstehende
+Image-Prüfung ist eine technische Voraussetzung, kein bereits erbrachter Nachweis.
