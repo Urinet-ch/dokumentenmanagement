@@ -4,6 +4,10 @@ Für den geplanten Go am 18.12.2026. Platzhalter wie `<host>` und `<mandant-code
 freigegebenen Betriebsverfahren ersetzen; keine Zugangsdaten oder Betriebswerte hier eintragen.
 Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy-Wege.
 
+**Stand 16.12.2026:** Beide Mandanten sind angelegt und stehen in der Sicherungsliste.
+Der erste Sicherungslauf und die nachfolgenden Prüfungen sind damit nicht belegt.
+Die Anlage nicht wiederholen.
+
 ## Reihenfolge
 
 1. **Seed bereitstellen:** Das freigegebene Image mit `backend/src/main/resources/seed/fabian-aschwanden/konfiguration.json`
@@ -12,39 +16,22 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    Zahnarztkosten bleiben gesperrt. Die KI-Freigabe bleibt aus; der private Mandant startet ohne
    KI-Metadatenvorschläge. Die Freigabe wird weder durch den Seed noch durch eine Einstellung in der
    Inhaber-Oberfläche gesetzt. Siehe [KI-Freigabe und Stichprobe](#ki-freigabe-und-stichprobe).
-2. **Sicherung und Mandantenanlage:** Im Wartungsfenster vor oder gleichzeitig mit der
-   Mandantenanlage `ARCHIV_MANDANTEN` der Sicherung um `fabian-aschwanden` ergänzen;
-   diese Liste ist **leerzeichengetrennt**, zum Beispiel `urinet fabian-aschwanden`.
-   Bestehende Einträge erhalten. Zwischen Listenänderung und abgeschlossener Anlage darf kein
-   Sicherungslauf starten: Ein noch fehlendes Schema verhindert den Export; umgekehrt bricht
-   `deploy/backup/taeglich.sh` mit Exit 2 ab, wenn das neue Schema nicht in der Liste steht.
-   Erst nach erfolgreicher Anlage und Prüfung Sicherungsläufe wieder zulassen. Der erste Lauf
-   erstellt für den neuen Mandanten bewusst einen vollständigen Bucket-Export
-   (`deploy/backup/README.md`).
+2. **Sicherung und Mandantenanlage – erledigt.** Beide Mandanten sind angelegt und in der
+   Sicherungsliste enthalten. Anlage und Migration nicht wiederholen. Den ersten Sicherungslauf
+   und die vollständige Sicherung gemäss [Sicherungsanleitung](../../deploy/backup/README.md)
+   separat nachweisen. Die laufende Stufe-B-API nicht anhalten, starten oder mit
+   `pruefen-gestoppt` prüfen. Falls eine weitere Migration erforderlich wird, bleibt sie offen,
+   bis dafür ein separat freigegebener Ablauf vorliegt; diese Checkliste ermächtigt nicht zu
+   einem Eingriff in die laufende Stufe B.
+   Die folgenden Fragmente dokumentieren ausschliesslich die Secret-Übergabe des bereits
+   abgeschlossenen Anlagekommandos; sie sind kein auszuführender Befehl:
 
-   Im Wartungsfenster die API anhalten, die Bereitschaft der Datenbank und den durchgehenden
-   Schreibschutz bestätigen und den Admin-Befehl über den
-   kurzlebigen Dienst `migration` mit dem API-Image und Eigentümerzugang ausführen. Ein Kommando
-   im laufenden API-Container ist für die Anlage nicht der unterstützte Weg: Es braucht die
-   Eigentümerverbindung. Beispiel nach «Admin-Kommandos auf der VPS» in `README.md`:
-
-   ```sh
-   sudo docker compose --project-directory <compose-verzeichnis> \
-     -f <compose-datei> run --rm --no-deps -T -l traefik.enable=false \
-     -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro" \
-     -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro" migration \
-     sh -c 'exec java $JAVA_OPTS_APPEND -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis -Darchiv.kommando.api-token-aktiv=false -jar /deployments/quarkus-run.jar mandant anlegen <code> --name "<name>"'
+   ```text
+   -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis
+   -Darchiv.kommando.api-token-aktiv=false
+   -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro"
+   -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro"
    ```
-
-   Das freigegebene Secret-Verzeichnis und die Mandantenangaben einsetzen.
-   Ohne `--geschaeftsjahr-ende` verwendet die Provisionierung den Seedwert `12-31`. Exit 0
-   bedeutet Erfolg; bei anderem Exit abbrechen und Ursache prüfen. Danach Migration und Readiness
-   über den freigegebenen Betriebsweg prüfen und die API unter weiter wirksamem Schreibschutz
-   wieder starten. Vor dem Go zusätzlich [Mandantenbereitschaft prüfen](./mandant-pruefen.md):
-   Das Kommando läuft in einem separaten Wegwerf-Container des Dienstes `api`, nicht als zweite JVM
-   im laufenden Container. Seine Umgebung muss die Belegdatum-Liste aus Schritt 3 enthalten;
-   nicht prüfbare Punkte sind separat nachzuweisen. Den dafür benötigten zusätzlichen Speicher
-   und das Betriebsbudget vor dem Aufruf prüfen.
 3. **Geschäftsjahr nach Belegdatum:** Die Anwendungskonfiguration
    `archiv.mandant.geschaeftsjahr-folgt-belegdatum` über die GitHub-Variable
    `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` um `fabian-aschwanden` ergänzen:
@@ -55,14 +42,23 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    in der Umgebung des API-Dienstes angekommen ist (siehe
    [Start Echtbelege](./start-echtbelege.md#geschäftsjahr-nach-belegdatum)).
    Ohne diese Ergänzung ist der Jahreswechsel-Prüfpunkt unten nicht erfüllt.
-4. **Keycloak:** Fabian richtet das private Konto selbst ein (Entscheid 16.12.2026). Für denselben Menschen ein zweites Benutzerkonto mit Attribut
+4. **Keycloak und Mandantenprüfung – offen:** Zuerst
+   [`verwaltung-einrichten-vorlage.sh`](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193)
+   für Verwaltungsclient und Mailversand im freigegebenen Verfahren ausführen; Secret-Dateien
+   allein richten den frischen Realm nicht ein. Danach beide Inhaber mit `mandant inhaber-einladen`
+   einladen. Die Konten benötigen zwei unterschiedliche E-Mail-Adressen.
+   Fabian richtet das private Konto selbst ein (Entscheid 16.12.2026). Für denselben Menschen ein zweites Benutzerkonto mit Attribut
    `mandant=<mandant-code>` und Rolle `inhaber` einrichten und einen eigenen Passkey registrieren.
    Der Claim `mandant` ist einwertig; eine Google-Identität lässt sich nur an einen
    Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen und den Token-Claim
    `mandant` sowie die Rolle `inhaber` kontrollieren, ohne den Token zu speichern. Dieser Token-Test
    bestätigt nur Claim und Rolle, nicht die Zugriffstrennung; die automatisierte Gegenprobe für
    Verwaltungszugriffe liefert `VerwaltungIsolationTest`. Vor dem Go den
-   [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
+   [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären. Erst anschliessend
+   [Mandantenbereitschaft prüfen](./mandant-pruefen.md): Das Kommando läuft in einem separaten
+   Wegwerf-Container des Dienstes `api`; seine Umgebung muss die Belegdatum-Liste aus Schritt 3
+   enthalten. Nicht prüfbare Punkte separat nachweisen; zusätzlichen Speicher und Betriebsbudget
+   vor dem Aufruf prüfen.
 5. **Scan-Eingang für private Scans vorbereiten:** Vor dem Deploy die Repo-Variable
    `ARCHIV_SCAN_MANDANTEN` (Settings → Secrets and variables → Actions → Variables) auf
    `scan-urinet=urinet,scan-fabian=fabian-aschwanden` setzen. Bestehende weitere Zuordnungen
@@ -170,8 +166,8 @@ sind trotzdem gesondert nachzuweisen.
 
 ## Offen für Fabian
 
-- Sicherungsliste und Geschäftsjahr-Variable im freigegebenen Betrieb ergänzen und die
-  Wirksamkeit nachweisen.
+- Geschäftsjahr-Variable im freigegebenen Betrieb prüfen und ihre Wirksamkeit nachweisen;
+  die Sicherungsliste enthält seit 16.12. beide Mandanten.
 - Der Workflow-Patch `privater-mandant-workflow.diff` ist laut Patchübersicht übernommen;
   die Repo-Variablen vor dem Deploy setzen. Anschliessend private Alarmzustellung und die vorbereitete private Scan-
   Zuordnung samt Schlüsselliste im Betrieb prüfen.

@@ -1,7 +1,8 @@
 # Vorbereitung des Wechsels zu Stufe B
 
-Diese Änderungen werden erst beim Wechsel 31.7 gemergt und deployt. `web-archiv` wird nicht durch Compose
-angelegt. Fabian prüft in 31.10, dass nur Traefik und Archivdienste angeschlossen sind.
+Dieses Dokument beschreibt die historische Vorbereitung für Wechsel 31.7; der Stufe-B-Deploy ist am
+16.12. erfolgt. `web-archiv` wird nicht durch Compose angelegt. Fabian prüft in 31.10, dass nur Traefik
+und Archivdienste angeschlossen sind. Keine Anweisung hier darf die laufende Stufe B stoppen oder starten.
 Das Netz ist im Infra-Repo angelegt (Urinet-ch/infomaniak-vps#7; Werte nur dort, README «Netze»). Die GitHub-Variable
 `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE` erhält dessen CIDR-Bereich; Fabian vergleicht ihn vor Freigabe mit dem
 tatsächlich angelegten Netz; ein leerer Wert verhindert die Compose-Interpolation. Die Netz-Policy erlaubt `web-archiv` nur für `archiv`, nie
@@ -14,9 +15,10 @@ Die Compose-Datei verwendet neue Volumes `archiv_daten_b`, `archiv_arbeit_b` und
 Keycloak-Datenbank oder flüchtige Arbeitsdateien der Stufe A übernommen. Fabian prüft vor dem Wechsel, dass diese
 Namen nicht bereits belegt sind. Erst nach erfolgreichem Wechsel und Prüfung nach 31.7 entfernt Fabian die alten
 Volumes `archiv_daten`, `archiv_arbeit` und `archiv_ocr_arbeit` nach Inventar und Zielabgleich gezielt; das ist endgültig. Der Scan-Eingang `archiv_eingang` wird
-weiterverwendet und muss nach dem Stoppen aller Eingänge vor dem Leerstart auf verbliebene Testdaten geprüft und
-nachweislich geleert werden; bei unklarer Herkunft den Wechsel anhalten. Test-Buckets und Testschlüsselpaar separat
-in 31.7 verwerfen. `deploy/backup/taeglich.sh` verwendet die über `ARCHIV_COMPOSE_FILE` angegebene deployte
+weiterverwendet. Der Stufe-A-Stopp vom 16.12. ist im geschützten Wechselprotokoll nachzuweisen; vor dem Entfernen
+alter A-Volumes bestätigen, dass kein Container mehr daran hängt. Das Eingangs-Volume und bestehende produktive
+Ressourcen bleiben unberührt. Bei unklarer Herkunft den Schritt offenlassen. Test-Buckets und Testschlüsselpaar
+separat in 31.7 behandeln. `deploy/backup/taeglich.sh` verwendet die über `ARCHIV_COMPOSE_FILE` angegebene deployte
 Compose-Datei und sichert Archiv- und Keycloak-Datenbank über `pg_dump` im laufenden Dienst `db`. Dieser Dienst
 hängt gemäss Compose `archiv_daten_b` ein; ein Volume-Eintrag in `backup-apps` ist dafür nicht vorgesehen.
 Beim Wechsel die Anbindung des Sicherungslaufs an die deployte Compose-Datei und die Sicherung beider Datenbanken
@@ -24,7 +26,7 @@ prüfen. Das Arbeits-Volume bleibt von der Sicherung ausgenommen. Schlüssel und
 
 ## Abbruch und Rückfall
 
-Bei fehlgeschlagenem Deploy oder fehlendem Nachweis den Wechsel anhalten, keine echten Belege erfassen und den
+Bei fehlendem Nachweis den Wechsel offenlassen, keine echten Belege erfassen und den
 Stand im Wechselprotokoll festhalten. Der automatische Rollback setzt nur Images zurück; Compose-Datei, Netz,
 Volumes und Datenbank bleiben unverändert ([Deploy und Rollback](deploy-rollback.md)). Ein zurückgesetztes Image
 stellt daher weder die Stufe-A-Konfiguration noch deren Daten wieder her. Fabian und Infra prüfen Deploy-Ergebnis,
@@ -35,16 +37,14 @@ betroffenen Test-Buckets erneut. Nach dem Verwerfen der Test-Buckets in 31.7 sin
 wenn die alten Datenbank-Volumes noch vorhanden sind; sie ergeben keinen vollständigen Stufe-A-Stand. Fabian
 entscheidet über die Wiederholung des Wechsels oder eine neu eingerichtete, ausschliesslich synthetische Stufe A.
 Nach Eingang echter Belege nicht auf Stufe A mit verkürzten Sperren zurückschalten und keine produktiven Daten
-verwerfen; Eingänge stoppen und nach [Wiederherstellung](../wiederherstellung.md) vorgehen. Die ausführliche
+verwerfen; Eingänge geschlossen halten und nach [Wiederherstellung](../wiederherstellung.md) vorgehen. Die ausführliche
 Reihenfolge steht in [Wechsel von Stufe A auf Stufe B](wechsel-stufe-b.md#abbruch-und-rückweg).
 
 ## Restore-Probe
 
-Das Gate hält während der Probe die API an und startet sie bei jedem Ende wieder; der Betrieb ist währenddessen
-nicht erreichbar. Für die gleichzeitig laufenden Dienste gelten je Phase höchstens 2048 MiB und 0.2 CPU
-(Entscheid Fabian 05.12.2026). Funktion und Laufzeit sind beim synthetischen Betriebslauf 31.4 nachzuweisen.
-Die Umstellung der Quellstufe und der Kopie im Infra-Repo erfolgt nach der
-[Wechselanleitung](wechsel-stufe-b.md#wechsel-im-wartungsfenster): bis zum Wechsel `A`, für 31.9 `B`.
+Die spätere Restore-Probe 31.9 ist nicht Teil der abgeschlossenen Wechselvorbereitung. Dieses Dokument
+ermächtigt nicht dazu, die laufende Stufe-B-API anzuhalten oder neu zu starten; 31.9 bleibt bis zu einem
+separat freigegebenen Ablauf offen. Für die Probe gelten deren freigegebene Ziel- und Budgetvorgaben.
 
 ## SFTP-Eingang
 

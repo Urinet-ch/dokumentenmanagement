@@ -1,10 +1,16 @@
 # Go/No-go am 18.12.2026
 
-Stand der Entscheide: 16.12.2026. Diese Seite ordnet die Entscheide für den Wechsel am 17.12. und das Go am
+Stand der Entscheide: 16.12.2026. Diese Seite ordnet den erfolgten Deploy und das Go am
 18.12. Sie ist weder Betriebsanweisung noch Betriebsnachweis. Keine Häkchen, Betriebswerte, Zugangsdaten,
 Beleginhalte oder personenbezogenen Angaben hier eintragen. Massgeblich bleiben die freigegebenen Verfahren,
 die Aufgaben in den Specs und das geschützte Wechselprotokoll. Ein PR, Merge, Test oder diese Seite belegt
 keinen erfolgreichen Betrieb.
+
+**Ist-Stand 16.12.2026:** Stufe A ist seit 13:22 Uhr gestoppt; Stufe B wurde um 14:07 Uhr mit
+Deploy-Lauf `49801679314` und Commit `387024b87` vor der Bereinigung ausgerollt. Beide Mandanten
+sind angelegt und in der Sicherungsliste enthalten. Stufe-A-Buckets und Volumes bestehen noch;
+Bereinigung frühestens am 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-, Inventar- und
+Freigabeprüfung. Sicherungslauf und weitere Betriebsnachweise bleiben offen.
 
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12. **ohne echte Belege**. Echte
 Eingänge bleiben geschlossen; auch Kopien echter Belege sind ausgeschlossen. Der aktive Penetrationstest und
@@ -30,12 +36,12 @@ Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und 
 
 | Gate | Zuständig | Termin | Nachweis / aktueller Stand | Status | Anleitung |
 | --- | --- | --- | --- | --- | --- |
-| 31.2 – Stufenwerte und Prüfungen für Stufe B | Fabian / Infra | 17.12.2026 | [Wechseldrehbuch](./wechsel-stufe-b.md); Repo- und Deploy-Prüfung nicht als Betriebsnachweis belegt | offen | [Wechseldrehbuch](./wechsel-stufe-b.md) |
+| 31.2 – Stufenwerte und Prüfungen für Stufe B | Fabian / Infra | nach Deploy | [Wechseldrehbuch](./wechsel-stufe-b.md); Deploy 16.12. erfolgt, übrige Prüfungen separat nachzuweisen | offen | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 | 31.4 – Sicherung und Restore-Probe | Fabian / Infra / QA | offene Ergänzungen vor echten Belegen | [Laufnachweis](./restore-probe-lauf-2026-12.md): A-Lauf für `urinet` genügt für den Wechsel (Entscheid 16.12.); Zweitkopie und privater Mandant auf B | Ergänzungen offen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | 31.5 – Überwachung und Alarmierung | Fabian / Infra | Alarme für fehlgeschlagene Aufträge nach Wechsel, vor echten Belegen | [Überwachung](./ueberwachung-stufe-b.md); Aufträge bis dahin täglich manuell prüfen | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
 | 29.10 – synthetischer Probelauf | Fabian / QA | vor Schreibstopp am 16.12.2026 | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
-| 31.7 – Wechsel und Bereinigung | Fabian / Infra | 17.12.2026 | [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md): unausgefüllt, keine Ausführung belegt | offen | [Wechseldrehbuch](./wechsel-stufe-b.md) |
-| 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe Abschlussbericht nicht belegt; Wechsel nicht blockiert (Entscheid 16.12.) | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) |
+| 31.7 – Wechsel und Bereinigung | Fabian / Infra | Bereinigung frühestens 17.12.2026 | Deploy 16.12. erfolgt; A-Buckets und Volumes bestehen, [Wechselprotokoll](../abnahme/wechsel-stufe-b-vorlage.md) und Bereinigungsnachweis offen | teilweise erfolgt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
+| 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Fabian erteilte am 15.12.2026 das Go für die Security-Abnahme; Bedingungen bleiben offen: Prüfliste Betrieb, passiver ZAP-Lauf, Nachprüfung SR-B12-03, Alarmnachweis SR-B13-04, Betriebsnachweis SR-B14-01 und Freigabe des Abschlussberichts; Wechsel nicht blockiert (Entscheid 16.12.) | offen | [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) |
 | Rauchtest nach dem Stufe-B-Deploy | Fabian | 18.12.2026 | [Rauchtest-Anleitung](./rauchtest-go.md): kein Laufnachweis vorhanden | offen | [Rauchtest-Anleitung](./rauchtest-go.md) |
 | 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor echten Belegen und vor Abschluss 44.7 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) erstellt, Ausführung und [Staging-Baseline](./zap-baseline-staging.md) offen; [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |
 | Erster Sicherungslauf auf Stufe B | Fabian / Infra | 17.12.2026 | [Sicherungsanleitung](../../deploy/backup/README.md): Lauf und Prüfung nicht belegt | offen | [Sicherungsanleitung](../../deploy/backup/README.md) |
@@ -48,6 +54,11 @@ Belege fest. Die [Aufgabenübersicht](../aufgabenstand-2026-12-09.md) ist eine h
 
 ## Entscheidsfolge am 17./18.12.
 
+Vor der Mandantenprüfung zuerst den Verwaltungsclient und Mailversand mit
+[`verwaltung-einrichten-vorlage.sh`](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193)
+einrichten, danach beide Inhaber einladen; dafür sind zwei unterschiedliche E-Mail-Adressen nötig.
+Anschliessend `mandant pruefen` für beide ausführen. Die Schritte sind offen.
+
 ### Vor dem Wechsel: Restore-Probe und Überwachung
 
 Der erfolgreiche Stufe-A-Restore-Lauf für `urinet` vom 15.12. genügt für den Wechsel (Entscheid Fabian
@@ -57,11 +68,11 @@ Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts aus 44.7 folgen eb
 Die übrigen Wechselvoraussetzungen einschliesslich der übrigen Nachweise zu 31.5, 31.11–31.15 und 44.6
 bleiben bestehen. 44.6: SR-B12-03, SR-B13-04 und SR-B14-01 sind offen. Repo-Tests ersetzen keine Betriebsnachweise.
 
-**Abbruch:** Ein für den Wechsel erforderlicher Systemlauf, Alarm, Zählvergleich oder Betriebsnachweis fehlt, ist rot
-oder lässt sich nicht dem freigegebenen Stand zuordnen. In diesem Fall keinen Wechsel beginnen; Fabian entscheidet
-über Massnahmen und Termin. Bis dahin bleibt Stufe A auf Testdaten beschränkt.
+**Abbruch:** Fehlt ein erforderlicher Systemlauf, Alarm, Zählvergleich oder Betriebsnachweis, ist er rot
+oder nicht dem freigegebenen Stand zuzuordnen, bleibt das zugehörige Gate offen; Fabian entscheidet
+über Massnahmen und Termin. Der bereits erfolgte B-Deploy ersetzt keinen solchen Nachweis.
 
-### 17.12: Bereinigung, dann Wechsel
+### 17.12: Ausstehende Bereinigung und Prüfungen
 
 1. **Vorprüfung.** Fabian/Infra gleichen freigegebene Compose-Datei, Ziel, Inventar, Bereitschaft der anderen
    Anwendungen und die geltenden Wechselvoraussetzungen ab. Ein letzter Stufe-A-Deploy entfällt. Die Stufe-B-Netze
@@ -69,7 +80,7 @@ oder lässt sich nicht dem freigegebenen Stand zuordnen. In diesem Fall keinen W
 
    **Abbruch:** Ein Gate fehlt, das Ziel oder Inventar ist unvollständig, ein Eingang schreibt noch oder die
    Stufe-B-Konfiguration ist nicht freigegeben. **Rückweg:** vor der Bereinigung im Testbetrieb bleiben und den
-   Wechsel verschieben.
+   Bereinigung verschieben.
 
 2. **Testbestand bereinigen.** Erst nach dem letzten Upload mindestens 24 Stunden warten und sicherstellen, dass
    sämtliche betroffenen Sperren abgelaufen sind. Danach nur den vollständig inventarisierten Stufe-A-Testbestand
@@ -82,11 +93,11 @@ oder lässt sich nicht dem freigegebenen Stand zuordnen. In diesem Fall keinen W
    gefunden. Keine Sperre umgehen oder verkürzen.
 
    **Rückweg:** Die Bereinigung ist endgültig; ein Rollback stellt gelöschte Testdaten nicht wieder her. Bei
-   Teilfehlern weitere Löschungen und den Stufe-B-Deploy stoppen, nichts mit Bypass erzwingen und Fabian
+   Teilfehlern weitere Löschungen stoppen, nichts mit Bypass erzwingen und Fabian
    entscheiden lassen. Ein identischer Rückbau auf Stufe A ist nicht belegt.
 
-3. **Stufe B bereitstellen.** Erst nach vollständig bestätigter Bereinigung den freigegebenen Stufe-B-Stand über
-   den Deploy-Workflow ausrollen und `urinet` anlegen. Vor Nutzung müssen der produktive Bucket, seine Sperren, der leere Start,
+3. **Stufe B prüfen.** Der Deploy und die Anlage beider Mandanten erfolgten am 16.12. vor der
+   Bereinigung. Vor Nutzung müssen der produktive Bucket, seine Sperren, der leere Start,
    Anmeldung, beide Zeitstempeldienste, Netz-/Secret-Trennung und Bereitschaft der Dienste im Wechselprotokoll belegt
    sein.
 
@@ -123,7 +134,7 @@ stoppen und nach dem freigegebenen Wiederherstellungsverfahren vorgehen.
 - Fabian trifft den tatsächlichen Go/No-go-Entscheid am 18.12. ausschliesslich anhand der dann vorliegenden
   Betriebsnachweise. Das geplante Go gilt ohne echte Belege und öffnet keine Eingänge.
 - Falls ein Pflichtnachweis fehlt oder die Wartefrist beziehungsweise Sperren am 17.12. nicht eingehalten sind,
-  Wechsel und Bereinigung verschieben; Fabian entscheidet dann über den Folgetermin.
+  die Bereinigung verschieben; Fabian entscheidet dann über den Folgetermin.
 
 Prüfliste Betrieb, passiver ZAP-Lauf, Freigabe des Abschlussberichts, Zweitkopie, private Restore-Abdeckung und
 Alarme für fehlgeschlagene Aufträge bleiben vor echten Belegen

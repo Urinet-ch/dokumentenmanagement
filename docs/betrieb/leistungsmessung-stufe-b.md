@@ -37,6 +37,10 @@ diesem Foto-Messweg.
 
 ## Befehlsfolge für Fabian
 
+Alle Start-, Stopp- und Migrationsschritte in dieser Anleitung gelten ausschliesslich für das isolierte
+synthetische Messprojekt. Sie dürfen nicht auf das laufende produktive Stufe-B-Projekt angewendet werden;
+bei unklarer Projektzuordnung Messung abbrechen.
+
 Die folgenden Platzhalter vor der Ausführung ausserhalb des Repos ersetzen.
 Shell-Befehle laufen nur im jeweils freigegebenen Betriebsweg bzw. im internen
 Lastclient; sie sind **keine** Aufforderung zu einem manuellen Deploy auf der VPS.
@@ -61,9 +65,10 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
    Archivlast oder kranke andere Apps: nicht starten. Eine Prüfung der
    Compose-Summe ersetzt weder die Messung der tatsächlichen Hostreserve noch
    die Health-Prüfung.
-2. Den bisherigen API-Container im Wartungsfenster über den freigegebenen
+2. Den bisherigen API-Container des isolierten Messprojekts im Wartungsfenster über den freigegebenen
    Betriebsweg anhalten, bevor der Migrationsdienst startet; alte API und
-   Migration dürfen nicht gleichzeitig laufen. Mess-Bundle und Secrets gemäss
+   Migration dürfen nicht gleichzeitig laufen. Niemals den produktiven Stufe-B-Dienst anhalten.
+   Mess-Bundle und Secrets gemäss
    «Isoliertes Messprojekt» bereitstellen, Freigabe des Messprojekt-Ziels
    nachweisen und darüber DB, Keycloak und Speicher starten. Danach den
    kurzlebigen Migrationsdienst mit demselben
@@ -371,8 +376,9 @@ die reine KI-Stub-Konfiguration belegt diese nicht.
 Vor und während jeder Phase Limits, verfügbaren Hostspeicher, Speicherabbrüche
 auf der VPS und Health anderer Apps unabhängig prüfen. Überschreitung von
 3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026), nicht manuell verursachter OOM oder kranke andere App:
-Req 16.18, Messlast und Archiv auf Stufe A stoppen, Fabian informieren.
-Wechsel erst nach seinem Entscheid über Budget/Plattform. Manuell verursachten
+Req 16.18, Messlast abbrechen und nur das isolierte Messprojekt anhalten; Fabian informieren.
+Die laufende produktive Stufe B nicht anhalten. Weiteres Vorgehen erst nach seinem Entscheid
+über Budget/Plattform. Manuell verursachten
 OOM mit Datum dokumentieren. Ungeklärte Health/Isolation: keine weitere Last.
 
 **Verfehltes Leistungsziel allein:** Ergebnis Fabian als Entscheid vorlegen,
@@ -383,13 +389,14 @@ KI-Modus, Warm-up, Messfenster, OCR-Überlappung, p95/Grenzbuckets, Durchsatz,
 Fehler, Abbrüche und Bildweg. Rohdaten geschützt ausserhalb des Repos.
 
 Nach Messende im freigegebenen Betriebsweg nur `archiv-last` stoppen und seine
-Container entfernen. Aufräumen der eigenen Volumes `archiv_last_daten`,
+Container entfernen. Den produktiven Archiv-Stack weder stoppen noch starten;
+er bleibt während der Messung unverändert in Betrieb. Health und andere Apps
+nur lesend prüfen. Aufräumen der eigenen Volumes `archiv_last_daten`,
 `archiv_last_arbeit` und projektspezifischen Netze anhand vorher geprüfter
 Zuordnung; keine Wildcards, kein Docker-Prune. Mess-Bucket frühestens einen
 Tag nach letztem Upload von allen Versionen leeren und löschen, ohne
 Bypass-Header und ohne Verkürzen der Sperren. Mess-Secrets und Tokens sicher
-verwerfen; normalen Archiv-Stack im Betriebsweg wieder starten, Health und
-andere Apps prüfen. Rückbau im Messbericht bestätigen.
+verwerfen. Rückbau im Messbericht bestätigen.
 
 Tests ohne VPS:
 `python3 -m unittest discover -s tools/last -p 'test_*.py'`.
