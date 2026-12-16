@@ -111,15 +111,83 @@ public class AuftragAlarmSchritte {
     public void fehlerauftraege(int anzahl) throws Exception {
         for (String code : MANDANTEN) {
             for (int i = 0; i < anzahl; i++) {
-                long id = hilfe.rohEinreihen(code, new AuftragTyp("TEST_ALARM"), "{}");
-                ids.get(code).add(id);
-                try (Connection c = datenbank.get().getConnection();
-                     PreparedStatement q = c.prepareStatement(
-                             "update public.auftrag set status = 'FEHLER', beendet = clock_timestamp(), fehler = ? where id = ?")) {
-                    q.setString(1, AuftragFehler.neu("fehlgeschlagen").text());
-                    q.setLong(2, id);
-                    q.executeUpdate();
-                }
+                fehlerauftrag(code, new AuftragTyp("TEST_ALARM"));
+            }
+        }
+    }
+
+    @Angenommen("in jedem Mandanten ist ein neuer Fehlerauftrag vom Typ «{word}»")
+    public void fehlerauftragVomTyp(String typ) throws Exception {
+        for (String code : MANDANTEN) {
+            fehlerauftrag(code, new AuftragTyp(typ));
+        }
+    }
+
+    @Wenn("der Auftragsalarm-Speicher nur für «{word}» läuft")
+    public void speicherNurFuerMandant(String code) {
+        speicher.melden(new MandantCode(code), buendel -> { });
+    }
+
+    private void fehlerauftrag(String code, AuftragTyp typ) throws Exception {
+        long id = hilfe.rohEinreihen(code, typ, "{}");
+        ids.get(code).add(id);
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "update public.auftrag set status = 'FEHLER', beendet = clock_timestamp(), fehler = ? where id = ?")) {
+            q.setString(1, AuftragFehler.neu("fehlgeschlagen").text());
+            q.setLong(2, id);
+            q.executeUpdate();
+        }
+    }
+
+    @Angenommen("in jedem Mandanten gibt es gemeldete und offene Ereignisse von vor 90 Tagen")
+    public void alteAlarme() throws Exception {
+        fehlerauftraege(2);
+        for (String code : MANDANTEN) {
+            List<Long> auftraege = ids.get(code);
+            setzeAlarmzeit(auftraege.get(auftraege.size() - 2), true);
+            setzeAlarmzeit(auftraege.getLast(), false);
+        }
+    }
+
+    private void setzeAlarmzeit(long auftragId, boolean gemeldet) throws SQLException {
+        String sql = "update public.auftrag_alarm set zeitpunkt = clock_timestamp() - interval '91 days'"
+                + (gemeldet ? ", gemeldet = clock_timestamp() - interval '91 days'" : "")
+                + " where auftrag_id = ?";
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement q = c.prepareStatement(sql)) {
+            q.setLong(1, auftragId);
+            q.executeUpdate();
+        }
+    }
+
+    @Dann("gemeldete Ereignisse nach 90 Tagen sind bereinigt, offene bleiben bestehen")
+    public void alarmAufraeumen() throws SQLException {
+        for (String code : MANDANTEN) {
+            List<Long> auftraege = ids.get(code);
+            assertThat(anzahlAlarme(auftraege.get(auftraege.size() - 2))).isZero();
+            assertThat(anzahlAlarme(auftraege.getLast())).isEqualTo(1);
+        }
+    }
+
+    @Dann("nur gemeldete Ereignisse von «{word}» sind bereinigt und offene bleiben bestehen")
+    public void alarmMandantAufraeumen(String bereinigterMandant) throws SQLException {
+        for (String code : MANDANTEN) {
+            List<Long> auftraege = ids.get(code);
+            assertThat(anzahlAlarme(auftraege.get(auftraege.size() - 2)))
+                    .isEqualTo(code.equals(bereinigterMandant) ? 0 : 1);
+            assertThat(anzahlAlarme(auftraege.getLast())).isEqualTo(1);
+        }
+    }
+
+    private long anzahlAlarme(long auftragId) throws SQLException {
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement q = c.prepareStatement(
+                     "select count(*) from public.auftrag_alarm where auftrag_id = ?")) {
+            q.setLong(1, auftragId);
+            try (ResultSet rs = q.executeQuery()) {
+                assertThat(rs.next()).isTrue();
+                return rs.getLong(1);
             }
         }
     }
@@ -218,6 +286,16 @@ public class AuftragAlarmSchritte {
     public void gesamtzahl(int anzahl) {
         mails.values().forEach(liste -> assertThat(liste).singleElement()
                 .satisfies(mail -> assertThat(mail.getText()).contains("Anzahl: " + anzahl + "\n")));
+    }
+
+    @Dann("hat jeder Mandant einen Auftragsalarm für «{word}» erhalten")
+    public void alarmFuerTyp(String typ) {
+        for (String code : MANDANTEN) {
+            assertThat(mails.get(code)).singleElement().satisfies(mail -> {
+                assertThat(mail.getText()).contains("Mandant: " + code, "Typ: " + typ);
+                ids.get(code).forEach(id -> assertThat(mail.getText()).contains("Auftrag: " + id + ","));
+            });
+        }
     }
 
     @Dann("ist der Fehlerauftrag von «{word}» noch nicht gemeldet")

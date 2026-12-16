@@ -74,3 +74,19 @@ Funktionalität: Alarm für endgültig fehlgeschlagene Aufträge
     Und die Fehleraufträge werden erneut gestartet
     Wenn der Auftragsalarm in Stufe «A» läuft
     Dann hat jeder Mandant 1 Auftragsalarm mit 1 eigenen Aufträgen erhalten
+
+  @req-16.4 @req-16.7
+  Szenario: Ein gescheiterter Jahresexport löst einen Auftragsalarm aus
+    Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
+    Und in jedem Mandanten ist ein neuer Fehlerauftrag vom Typ «EXPORT_JAHR»
+    Wenn der Auftragsalarm in Stufe «A» läuft
+    Dann hat jeder Mandant einen Auftragsalarm für «EXPORT_JAHR» erhalten
+
+  @req-16.4 @req-16.7
+  Szenario: Aufräumen entfernt nur gemeldete Ereignisse nach 90 Tagen
+    Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
+    Und in jedem Mandanten gibt es gemeldete und offene Ereignisse von vor 90 Tagen
+    Wenn der Auftragsalarm-Speicher nur für «urinet» läuft
+    Dann nur gemeldete Ereignisse von «urinet» sind bereinigt und offene bleiben bestehen
+    Wenn der Auftragsalarm-Speicher nur für «vhf-gsk» läuft
+    Dann gemeldete Ereignisse nach 90 Tagen sind bereinigt, offene bleiben bestehen

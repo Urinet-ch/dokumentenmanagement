@@ -36,6 +36,7 @@ public class JdbcAuftragAlarmSpeicher implements AuftragAlarmSpeicher {
     public void melden(MandantCode mandant, Consumer<Buendel> versenden) {
         QuarkusTransaction.requiringNew().timeout(120).run(() -> {
             try (Connection verbindung = datenquelle.get().getConnection()) {
+                aufraeumen(verbindung, mandant);
                 if (!taktSperren(verbindung, mandant)) {
                     return;
                 }
@@ -73,6 +74,15 @@ public class JdbcAuftragAlarmSpeicher implements AuftragAlarmSpeicher {
                 throw JdbcAuftragSchlange.fehler("Auftragsalarme nicht gespeichert", e);
             }
         });
+    }
+
+    private void aufraeumen(Connection verbindung, MandantCode mandant) throws SQLException {
+        try (PreparedStatement loeschen = verbindung.prepareStatement(
+                "delete from public.auftrag_alarm where mandant = ? "
+                        + "and gemeldet < clock_timestamp() - interval '90 days'")) {
+            loeschen.setString(1, mandant.wert());
+            loeschen.executeUpdate();
+        }
     }
 
     private boolean taktSperren(Connection verbindung, MandantCode mandant) throws SQLException {
