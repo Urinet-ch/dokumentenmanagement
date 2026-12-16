@@ -155,7 +155,7 @@ public class ExportSchritte {
         }
     }
 
-    @After("@infra-jahresfreigabe-privat-export")
+    @After(value = "@infra-jahresfreigabe-privat-export", order = 0)
     public void privatExportAufraeumen() {
         assertAll("Privaten Testexport zurücksetzen",
                 () -> {
