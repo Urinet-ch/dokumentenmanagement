@@ -427,6 +427,14 @@ Der Workflow-Erfolg belegt keine getrennten Netz- oder Sicherungsnachweise.
     **Erwartet:** nur der explizit freigegebene Sollbestand ist vorhanden; keine Testkonten, Test-API-Tokens,
     Test-Webseiten-Schlüssel oder Testdaten. **Abbruch:** Abweichung, unvollständige Prüfung oder unklarer Eintrag.
 
+    **Startwerte nach frischer Anlage:** Die Stufe-B-Datenbank übernimmt weder Einstellungen noch Identitäten aus
+    dem verworfenen Stufe-A-Testbestand. `urinet` startet gemäss Spec 05 mit KI-Freigabe aus Gate 0;
+    `fabian-aschwanden` und andere neue Mandanten ohne Freigabe. Kennungen, Regeln, Laufzeit-Benachrichtigungen,
+    Benutzer, API-Clients und gegebenenfalls Scanzugänge sind anhand der Seeds und der freigegebenen Sollwerte neu
+    zu prüfen. Für die vollständige Liste samt Fundstellen siehe
+    [Frische Anlage auf Stufe B](./produktivgang-beide-mandanten.md#frische-anlage-auf-stufe-b). Webseiten-Schlüssel
+    sind für diese beiden Mandanten nicht vorgesehen; keine Testschlüssel übernehmen.
+
 11. **Infra – Probe-Gate für B prüfen.** Die Compose-Abweichung ist mit infomaniak-vps#46 behoben und die
     Server-Prüfsumme bestätigt; bei erneutem Drift abbrechen. Vor dem B-Probelauf Quellstufe, Images, Netze,
     Limits und Secrets der tatsächlich verwendeten Gate-Kopie gegen den freigegebenen Repo-Stand prüfen.

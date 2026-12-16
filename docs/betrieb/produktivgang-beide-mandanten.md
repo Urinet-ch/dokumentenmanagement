@@ -39,7 +39,8 @@ und ein gesonderter Entscheid erfüllt sind.
 | Testbestand vollständig inventarisieren, Freigabe prüfen und gemäss Verfahren bereinigen; Zugänge und bestehende Schlüssel nicht ändern | beide | Fabian / Infra-Repo / Betreiberkommando | [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md); [Wechseldrehbuch](./wechsel-stufe-b.md); [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md) | Vollständiges Inventar, bestätigte Freigabe und Bereinigungsnachweis ohne Inhalte oder Betriebswerte | Verfahren dokumentiert; keine Ausführung belegt | Nur nach letztem A-Deploy, bestätigtem Schreibstopp, Fristablauf und abgelaufenen Sperren |
 | Stufe B deployen und Grundkonfiguration prüfen; Eingänge bleiben geschlossen | beide | Fabian / Infra-Repo / Betreiberkommando | [Deploy-Workflow](../../.github/workflows/infomaniak-deploy.yml); [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md); [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md) | Deploy- und Health-Ergebnis, Netz-/Secret-Prüfung, Anmeldung, produktive Ablage und Zeitstempeldienste; geschütztes Protokoll | Workflow und Repo-Prüfungen vorhanden; Betriebsdeploy offen | Nach abgeschlossener Bereinigung und bestätigtem 31.2; nur über den freigegebenen Workflow |
 | Ersten B-Sicherungslauf für `urinet` samt Zweitkopie prüfen; Sicherungsüberwachung erst bei laufendem täglichen Sicherungsweg aktivieren | urinet | Fabian / Infra-Repo / Betreiberkommando | [`deploy/backup/README.md`](../../deploy/backup/README.md); [`taeglich.sh`](../../deploy/backup/taeglich.sh); [Überwachung Stufe B](./ueberwachung-stufe-b.md) | Erfolgreicher Lauf und Zweitkopie; aktive Sicherungsliste stimmt mit den zu diesem Zeitpunkt angelegten Mandanten überein | Sicherungswerkzeuge vorhanden; erster B-Lauf und betriebliche Liste offen | Nach Deploy und Anlage von `urinet`; vor Änderung der Sicherungsliste für den privaten Mandanten |
-| Seed für `fabian-aschwanden` in freigegebenem Image bereitstellen | fabian-aschwanden | Claude-Repo / Infra-Repo | [Seed-Konfiguration](../../backend/src/main/resources/seed/fabian-aschwanden/konfiguration.json); [Go-Checkliste privat](./privater-mandant-go.md) | Freigegebener Deploy-Stand enthält Seed und erwartete Konfiguration; keine KI-Texte als freigegeben annehmen | Seed in PR #1336; Image-Bereitstellung offen | Nach B-Deploy; vor Mandantenanlage |
+| Seeds für beide frischen Mandanten im freigegebenen Image bereitstellen | urinet / fabian-aschwanden | Claude-Repo / Infra-Repo | Seeds `backend/src/main/resources/seed/<code>/konfiguration.json`; [Go-Checkliste privat](./privater-mandant-go.md) | `urinet` startet mit KI-Freigabe aus Gate 0; `fabian-aschwanden` startet ohne KI-Freigabe. Die Seed-Konfiguration allein ist kein Nachweis der Freigabe. | Private Seed-Konfiguration in PR #1336; Image-Bereitstellung offen | Nach B-Deploy; vor jeweiliger Mandantenanlage |
+| KI-Verhalten und Freigabeweg je Mandant prüfen | beide | Fabian / Betreiberkommando | [Spec 05, Req 8.4 und 8.9](../../.kiro/specs/05-mandanten-konfiguration/requirements.md); [Admin-Kommando](../../.kiro/specs/05-mandanten-konfiguration/design.md#admin-kommando); [offene Punkte](../../.kiro/specs/05-mandanten-konfiguration/design.md#open-points); [Betriebsinventar unten](#frische-anlage-auf-stufe-b) | Je Mandant ist der Startstatus belegt; eine spätere Freigabe erfolgt ausschliesslich über das Admin-Kommando nach der geforderten Abnahme. Für Mandanten ohne eigenen Golden-Datensatz gelten die Kriterien aus Req 8.9. | Laufzeitverhalten im Code; Stichprobenweg vor Freigabe und private Prüfrolle noch offen | Nach Anlage; vor einer späteren KI-Freigabe |
 | Sicherungsliste um den privaten Mandanten ergänzen und Anlage über den vorgesehenen Migration-/Eigentümerweg abschliessen | fabian-aschwanden | Fabian / Infra-Repo / Betreiberkommando | [Go-Checkliste privat](./privater-mandant-go.md); [`taeglich.sh`](../../deploy/backup/taeglich.sh); [Admin-Kommandos](../../README.md#admin-kommandos-auf-der-vps) | Erfolgreiche Provisionierung, Schema/Bucket und Readiness; Sicherungsumgebung enthält beide aktiven Mandanten | `taeglich.sh` prüft Vollständigkeit; private Betriebslistenänderung und Anlage offen | Seed bereit; während der Änderung keine Sicherung starten; erst nach vollständiger Anlage Sicherungsläufe zulassen |
 | Belegdatum-Regel für den privaten Mandanten aktivieren und nach Deploy wirksam bestätigen | fabian-aschwanden | Fabian / Infra-Repo / Betreiberkommando | [Go-Checkliste privat](./privater-mandant-go.md); [Geschäftsjahr-Prüfung](./start-echtbelege.md#geschäftsjahr-nach-belegdatum); [Patchübersicht](./workflow-patches-stand.md) | Freigegebener Deploy-Stand enthält Regel; Wirksamkeit bestätigt in API- und Bereitschaftsprüfung | Funktion PR #1335; Workflow-Ergänzung als übernommen dokumentiert; Betriebsvariable und Wirksamkeit offen | Nach Mandantenanlage; vor privatem Konto und Mandantenprüfung |
 | Privates Inhaber-Konto einrichten, getrennte Anmeldung und Realm-Abgleich prüfen | fabian-aschwanden und urinet | Fabian / Betreiberkommando | [Go-Checkliste privat](./privater-mandant-go.md); [Realm-Abgleich](./realm-abgleich.md); [Anleitung Verwaltung](../anleitung-verwaltung.md) | Beide Konten melden sich getrennt mit korrekter Zuordnung an; Realm-Abweichungen sind geklärt | Repo-Werkzeuge/Anleitung vorhanden; konkretes Konto, Zuständigkeit und Betriebsprüfung offen | Nach Belegdatum-Regel; vor privater Mandantenbereitschaft und Go |
@@ -77,6 +78,74 @@ und ein gesonderter Entscheid erfüllt sind.
 | **Einmalig in der ersten Woche** |||||||
 | Leistungsmessung 31.6 terminieren und durchführen; sie ist kein Wechsel- oder Go-Gate | beide | Fabian / Infra-Repo / Betreiberkommando | [Aufgabe 31.6](../../.kiro/specs/01-archiv-kern/tasks.md); [Messanleitung](./leistungsmessung-stufe-b.md); [Hypercare](./hypercare-erste-woche.md) | Geschützter Messbericht und Abbruch-/Ergebnisstatus nach freigegebenem Verfahren | Repo-Vorbereitung #876; Messziel und vollständiger Betriebsnachweis offen | Nach Go; Archivbetrieb ruht gemäss Anleitung; Termin noch festzulegen |
 | Tagesprotokoll und offene Punkte zum Wochenabschluss abstimmen | beide | Fabian / Infra-Repo | [Hypercare](./hypercare-erste-woche.md); [Go/No-go](./go-no-go-18-12.md) | Vollständige Tageszeilen, zugeordnete Abweichungen/ungeprüfte Punkte und unveränderte Sperre echter Eingänge | Vorlage im Repo; Abschluss offen | Nach täglichen Prüfungen der ersten Woche |
+
+## Frische Anlage auf Stufe B
+
+Stufe B beginnt mit leeren Archiv- und Keycloak-Datenbanken. Stufe-A-Testbestand ist keine Quelle für produktive
+Benutzer, API-Clients oder Schlüssel. Die Mandantenkonfiguration wird aus dem zum Deploy gehörenden Seed angelegt;
+Laufzeitwerte ausserhalb dieses Seeds müssen separat geprüft und gesetzt werden. Die [Wechselanleitung](./wechsel-stufe-b.md),
+die [private Go-Checkliste](./privater-mandant-go.md) und der [Ablaufplan](./go-ablauf-18-12.md) verweisen auf diese
+Prüfpunkte, damit nicht stillschweigend vom Testbestand ausgegangen wird.
+
+| Prüfpunkt | Startwert / Handlung nach frischer Anlage | Fundstelle |
+| --- | --- | --- |
+| KI-Freigabe | `urinet` startet nach Gate 0 mit Freigabe; `fabian-aschwanden` und neu angelegte Mandanten starten ohne. Obwohl auch der `urinet`-Seed `kiFreigegeben: false` enthält, initialisiert Changeset 048 die Live-Tabelle nur für `m_urinet` mit `true`; das Einspielen des Seeds erhält diesen Live-Wert. `ki_freigegeben` wird nicht über eine Seeddatei oder Oberfläche geändert. Nur das Betreiberkommando `archiv mandant konfiguration ki-freigeben <code> --wer <name> --abnahme <verweis>` setzt später eine Freigabe. | Spec 05, Req 8.4; `backend/src/main/resources/db/mandant/changesets/048-ki-texte.xml`; `backend/src/main/java/ch/urinet/archiv/konfiguration/application/KonfigurationsdateiVerwaltung.java`; [Schritt «Seeds» und Stichprobe](./privater-mandant-go.md#ki-freigabe-und-stichprobe) |
+| Kennungen | Der private Seed beginnt mit leerer UID und IBAN-Liste; nur Werte aus einer freigegebenen Quelle ergänzen, falls benötigt. Bei `urinet` den Seed als Quelle verwenden und keine Werte aus dem verworfenen Testbestand übernehmen oder in diesem Repo wiederholen. | `backend/src/main/resources/seed/fabian-aschwanden/konfiguration.json`; `backend/src/main/resources/seed/urinet/konfiguration.json`; Spec 05, Req 1.6 und 6.1 |
+| Regeln | Der private Seed enthält keine Regeln. `urinet` erhält seine Seed-Regeln; Vollständigkeits-Startwerte aus Spec 09 sind ein eigener offener Schritt und nicht aus Testdaten abzuleiten. Regeln nur nach der freigegebenen Konfiguration ergänzen. | `backend/src/main/resources/seed/<code>/konfiguration.json`; Spec 05, Req 5.1–5.7; Spec 09, Aufgabe 29.8a |
+| Geschäftsjahr | Der private Seed setzt das Jahresende; zusätzlich muss die Laufzeitliste für «Geschäftsjahr folgt Belegdatum» nach der privaten Checkliste frisch gesetzt und nach Deploy wirksam geprüft werden. | [Private Go-Checkliste, Schritte 1 und 3](./privater-mandant-go.md#reihenfolge); `docs/betrieb/start-echtbelege.md` |
+| Benachrichtigungen | Der Empfänger ist eine Laufzeitvariable, nicht Bestandteil der Mandantendatenbank. Die gemeinsame Variable gilt gemäss Entscheid vom 15.12.2026 für beide Mandanten; nach frischem Deploy Zustellung separat nachweisen, ohne Empfängerwerte hier einzutragen. | [Private Go-Checkliste, Schritt 6](./privater-mandant-go.md#reihenfolge); [Ablaufplan, Alarmmeldungen](./go-ablauf-18-12.md) |
+| Benutzer und Rollen | Die frische Realm-Datenbank übernimmt keine Testbenutzer. Nur die freigegebenen produktiven Identitäten mit passender Mandantenzuordnung und Rolle neu einrichten; Seed-Konfigurationen enthalten keine Benutzer. | [Wechselanleitung, Schritt 10](./wechsel-stufe-b.md#wechsel-im-wartungsfenster); `backend/src/main/resources/seed/<code>/konfiguration.json` |
+| API-Tokens | Test-API-Clients werden verworfen. Nach der Anlage nur die für tatsächlich freigegebene Integrationen benötigten Clients und Scopes neu bereitstellen; Geheimnisse nicht in dieser Anleitung festhalten. | [Wechselanleitung, Inventar und Schritt 10](./wechsel-stufe-b.md#lesende-bestandsprüfung); `backend/src/main/resources/db/public/` |
+| Webseiten-Schlüssel | Die Website-Schnittstelle gehört zum Mandanten `vhf-gsk`; für `urinet` und den privaten Mandanten ist derzeit kein Webseiten-Schlüssel vorgesehen. Keine Testschlüssel übernehmen oder ohne freigegebene Integration neu erzeugen. | [Produkt-Steering, Mandanten](../../.kiro/steering/product.md#mandanten); Spec 03, Requirement 12 |
+| Private Scan-Zuordnung | Nur falls private Scans vorgesehen sind, die Zuordnung und den passenden Zugang gemäss privater Checkliste frisch ergänzen; bestehende Einträge erhalten. Das ist vom Webseiten-Schlüssel getrennt. | [Private Go-Checkliste, Schritt 5](./privater-mandant-go.md#reihenfolge); [Ablaufplan, private Scans](./go-ablauf-18-12.md) |
+
+### Verhalten ohne KI-Freigabe
+
+Bei normalen Erfassungen eines nicht freigegebenen Mandanten führt der Verarbeitungsauftrag weiterhin OCR, PDF/A-Erzeugung und
+Textextraktion aus. Der Worker reiht jedoch keinen `KI_VORSCHLAG` ein; das Dokument landet ohne Modellvorschlag im
+Eingangskorb. Eine regelbasierte Dateinamen-Vorauswahl kann davon unabhängig bestehen; Generator-Dokumente folgen ihrem
+eigenen, ebenfalls KI-freien Verarbeitungsweg. Chat ist nicht an
+`ki_freigegeben` gekoppelt; seine eigenen Einstellungen, Berechtigungen und verfügbaren Daten gelten weiterhin.
+Embeddings werden nach erfolgreicher Archivierung separat eingereiht und ebenfalls nicht durch diese Freigabe
+gesteuert.
+
+Eine spätere Freigabe reiht für bereits verarbeitete Dokumente keine Vorschläge nachträglich ein. Das Kommando ändert
+den Freigabestatus und erzeugt eine Konfigurationsversion; es gibt dabei keine automatische Rückverarbeitung.
+Ob und über welchen freigegebenen Weg solche Dokumente erneut verarbeitet werden können, ist nicht festgelegt.
+
+**Codebelege:** [MetadatenExtraktion](../../backend/src/main/java/ch/urinet/archiv/ki/application/MetadatenExtraktion.java)
+gibt ohne Freigabe höchstens eine Dateinamen-Vorauswahl zurück;
+[VerarbeitungSpeichern](../../backend/src/main/java/ch/urinet/archiv/verarbeitung/application/VerarbeitungSpeichern.java)
+reiht dann keinen `KI_VORSCHLAG` ein und setzt den Eingangskorb-Status.
+[VerarbeitenHandler](../../backend/src/main/java/ch/urinet/archiv/verarbeitung/application/VerarbeitenHandler.java)
+ruft die OCR-Verarbeitung unabhängig davon auf.
+[ArchivierungSpeichern](../../backend/src/main/java/ch/urinet/archiv/verarbeitung/application/ArchivierungSpeichern.java)
+reiht Embeddings nach erfolgreicher Archivierung ein.
+[WerkzeugAuswahl](../../backend/src/main/java/ch/urinet/archiv/ki/application/chat/WerkzeugAuswahl.java)
+steuert Chat-Werkzeuge über deren eigene Voraussetzungen, nicht über `ki_freigegeben`.
+[KonfigurationsdateiVerwaltung](../../backend/src/main/java/ch/urinet/archiv/konfiguration/application/KonfigurationsdateiVerwaltung.java)
+setzt bei der Freigabe nur den Konfigurationsstatus und protokolliert die Version; sie reiht keine Vorschläge für
+vorherige Dokumente ein.
+
+### Abnahme ohne eigenen Golden-Datensatz
+
+Spec 05, Req 8.9 verlangt bei fehlendem mandanteneigenem Golden-Datensatz vor der Freigabe eine Stichprobe mit 20 bis
+30 echten, repräsentativen Dokumenten. Für jedes vorgeschlagene Feld sind mindestens 20 Bewertungen erforderlich,
+der Korrekturanteil darf je Feld höchstens 10 Prozent betragen. Im Repository ist für `fabian-aschwanden` kein eigener
+Golden-Datensatz belegt; die externen Gate-Daten werden nicht eingesehen. Sofern Fabian keinen ausserhalb des Repos
+geführten Datensatz bestätigt, fällt der private Mandant unter Req 8.9.
+
+**Offen für Fabian:**
+
+- Bestätigen, ob ein eigener Golden-Datensatz für den privaten Mandanten ausserhalb des Repos existiert. Ohne einen
+  solchen Datensatz gilt die Stichprobenabnahme nach Req 8.9.
+- Req 8.9 benennt die Geschäftsstelle als prüfende Rolle; für den privaten Mandanten ist keine Geschäftsstelle
+  vorgesehen. Festlegen, wer die Stichprobe bewertet und wie der Nachweis geführt wird.
+- Das Design von Spec 05 hält den «Probelauf» zur Erzeugung von Vorschlägen vor Freigabe ausdrücklich offen:
+  solange `ki_freigegeben = false` ist, wird kein `KI_VORSCHLAG` erzeugt. Den freigegebenen Weg zur Stichprobe
+  klären, bevor eine Freigabe gesetzt wird.
+- Klären, ob bereits verarbeitete Dokumente nach einer späteren Freigabe erneut vorgeschlagen werden sollen und,
+  falls ja, welcher unterstützte Verarbeitungsweg dafür gilt. Die Freigabe löst keine automatische Nachbearbeitung aus.
 
 ## Lücken
 
