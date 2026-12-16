@@ -97,9 +97,15 @@ oder nicht dem freigegebenen Stand zuzuordnen, bleibt das zugehörige Gate offen
    entscheiden lassen. Ein identischer Rückbau auf Stufe A ist nicht belegt.
 
 3. **Stufe B prüfen.** Der Deploy und die Anlage beider Mandanten erfolgten am 16.12. vor der
-   Bereinigung. Vor Nutzung müssen der produktive Bucket, seine Sperren, der leere Start,
+   Bereinigung. Vor Nutzung müssen der produktive Bucket, seine Sperren, der dokumentenfreie
+   Startbestand und allfällige systemgenerierte Manifestobjekte,
    Anmeldung, beide Zeitstempeldienste, Netz-/Secret-Trennung und Bereitschaft der Dienste im Wechselprotokoll belegt
    sein.
+
+   Der Worker kann Tagesmanifeste auch ohne Beleg-Upload unter `manifest/` ablegen. Diese Objekte
+   sind von Belegdateien unter `eingang/` oder `archiv/` zu unterscheiden; die bestehende
+   Leerheitsprüfung `produktiv-pruefen` akzeptiert auch Manifestobjekte nicht und ist auf der
+   laufenden Stufe B daher kein Inhaltsnachweis.
 
    **Abbruch:** Deploy, Health, Netzprüfung, Anmeldung oder Zielabgleich schlägt fehl. Echte Belege bleiben
    gesperrt. Eingänge geschlossen halten, Korrektur per PR und neuen Deploy durchführen; kein Rückbau auf A.
