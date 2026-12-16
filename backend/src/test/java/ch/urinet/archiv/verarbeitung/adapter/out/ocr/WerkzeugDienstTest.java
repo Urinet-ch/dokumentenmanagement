@@ -331,6 +331,111 @@ class WerkzeugDienstTest {
     }
 
     @Test
+    void arbeitsbereichBehandeltAenderungenAnAllenLinkpruefungen() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                from contextlib import ExitStack
+                from unittest.mock import patch
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                root = pathlib.Path(sys.argv[2]).resolve()
+                dienst.ROOT = root
+                original = {
+                    'is_symlink': pathlib.Path.is_symlink,
+                    'resolve': pathlib.Path.resolve,
+                    'exists': pathlib.Path.exists,
+                    'is_file': pathlib.Path.is_file,
+                }
+                for punkt in original:
+                    for aktion in ('loeschen', 'neu_intern', 'neu_aussen'):
+                        job = root / (punkt + '-' + aktion)
+                        job.mkdir()
+                        intern = job / 'intern.txt'
+                        intern_neu = job / 'intern-neu.txt'
+                        extern = root / (punkt + '-' + aktion + '-extern.txt')
+                        intern.write_text('intern')
+                        intern_neu.write_text('neu')
+                        extern.write_text('extern')
+                        link = job / 'link'
+                        link.symlink_to(intern)
+                        aufruf = {'anzahl': 0}
+                        methodenaufrufe = []
+                        linkpruefungen = {'anzahl': 0}
+                        zustand = {'link': False}
+                        is_symlink = original['is_symlink']
+                        def zaehle_linkpruefung(pfad, *args, **kwargs):
+                            zustand['link'] = str(pfad) == str(link)
+                            if zustand['link']:
+                                linkpruefungen['anzahl'] += 1
+                            return is_symlink(pfad, *args, **kwargs)
+                        def umschalten(pfad, *args, **kwargs):
+                            methodenaufrufe.append(str(pfad))
+                            ergebnis = original[punkt](pfad, *args, **kwargs)
+                            if punkt == 'is_symlink' and str(pfad) == str(link):
+                                linkpruefungen['anzahl'] += 1
+                                zustand['link'] = True
+                            beobachtet = (punkt in ('is_symlink', 'resolve') and str(pfad) == str(link)
+                                          or punkt in ('exists', 'is_file') and zustand['link']
+                                          and str(pfad) == str(intern))
+                            if beobachtet and aufruf['anzahl'] == 0:
+                                aufruf['anzahl'] += 1
+                                link.unlink()
+                                if aktion == 'loeschen':
+                                    raise OSError(22, 'synthetisch')
+                                else:
+                                    link.symlink_to(intern_neu if aktion == 'neu_intern' else extern)
+                            return ergebnis
+                        with ExitStack() as patches:
+                            if punkt != 'is_symlink':
+                                patches.enter_context(patch.object(
+                                    pathlib.Path, 'is_symlink', zaehle_linkpruefung))
+                            patches.enter_context(patch.object(pathlib.Path, punkt, umschalten))
+                            try:
+                                dienst.workspace(str(job.relative_to(root)))
+                            except ValueError as fehler:
+                                if aktion != 'neu_aussen' or 'Link ausserhalb des Auftrags' not in str(fehler):
+                                    raise
+                            else:
+                                if aktion == 'neu_aussen':
+                                    raise AssertionError(f'{punkt}: ersetzter Link wurde angenommen')
+                        assert aufruf['anzahl'] == 1, (punkt, aktion, aufruf, methodenaufrufe)
+                        assert linkpruefungen['anzahl'] == (1 if aktion == 'loeschen' else 2), (
+                            punkt, aktion, linkpruefungen, aufruf, methodenaufrufe)
+                        assert (not link.exists()) if aktion == 'loeschen' else link.is_symlink()
+                        if aktion == 'neu_intern':
+                            assert link.resolve() == intern_neu
+                        if aktion == 'neu_aussen':
+                            assert link.resolve() == extern
+                for name in ('ordner', 'schleife'):
+                    job = root / ('ungueltig-' + name)
+                    job.mkdir()
+                    if name == 'schleife':
+                        link = job / 'link'
+                        link.symlink_to(link)
+                    else:
+                        ziel = job / 'zielordner'
+                        ziel.mkdir()
+                        link = job / 'link'
+                        link.symlink_to(ziel)
+                    try:
+                        dienst.workspace(str(job.relative_to(root)))
+                    except ValueError:
+                        pass
+                    else:
+                        raise AssertionError(f'Dauerhaft ungültiger Link {name} wurde angenommen')
+                """;
+        Path wurzel = Files.createDirectory(arbeit.resolve("link-races"));
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), wurzel.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
     void prozessendeWirdVollstaendigDurchgesetzt() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.name").toLowerCase().contains("linux"));
         String script = """
