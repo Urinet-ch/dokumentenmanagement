@@ -1,9 +1,8 @@
-# Offene Bedienwege bis zum Wechsel
+# Offene Bedienwege für Wechsel und Echtbelegstart
 
 Stand: 11.12.2026. Diese Liste ordnet die offenen Wege aus den
 [Restore-Probe-Nachweisen](../abnahme/restore-probe-nachweise.md) und dem
-[Wechseldrehbuch](./wechsel-stufe-b.md) nach ihrem Bedarf vor dem Wechsel am
-17.12. Sie ist weder eine Freigabe noch ein Betriebsnachweis. Ein
+[Wechseldrehbuch](./wechsel-stufe-b.md) nach ihrem Bedarf beim Wechsel und vor dem Echtbelegstart. Die verschobenen Nachweise folgen auf Stufe B. Sie ist weder eine Freigabe noch ein Betriebsnachweis. Ein
 vorhandenes Skript belegt nur einen möglichen Teilweg; Fabian und Infra
 prüfen den freigegebenen Stand und die tatsächliche Einrichtung. Ohne
 freigegebenen Weg oder Nachweis gilt der jeweilige Abbruch der Anleitung.
@@ -47,10 +46,12 @@ weiterhin offenen Nachweise stehen im [Laufprotokoll](restore-probe-lauf-2026-12
 | 17 · 31.2/31.7 Bereinigung | Der Stopp- und Bereinigungsweg mit Trockenläufen ist seit #1209 im [Wechseldrehbuch](./wechsel-stufe-b.md) beschrieben. Freigaben, Zielabgleich, Inventare und tatsächliche Bereinigung nach Ablauf aller Sperren ohne Bypass bleiben nachzuweisen. | Infra und dieses Repo |
 | 18 · 31.7 Produktiv-Bucket | #1209 ergänzt einen Provisionierungs- und Prüfweg. Zielzuordnung, Leerheit, Versionierung, Object Lock und Deny-Policy vor Nutzung am tatsächlichen Ziel belegen. | Infra |
 | 19 · 31.7 Realm und Mandant | Freigegebener Leerstart, Einrichtung des produktiven Realms mit TOTP und Mandantenanlage über den vorgesehenen Wegwerf-Container sowie vollständiger Soll-/Rechteabgleich. | dieses Repo und Infra |
-| 20 · 31.7 Sicherung und Zeitstempel | Bedienweg und Nachweis für erste tägliche Sicherung samt Zweitkopie, tatsächliche Alarmierung und beide produktiven RFC-3161-Stempel am ersten Manifest. Sicherungsüberwachung erst bei laufender Sicherung aktivieren. | Infra und maintenance; dieses Repo für Manifest-Prüfung |
+| 20 · 31.7 Sicherung und Zeitstempel | Bedienweg und Nachweis für erste tägliche Sicherung, Zweitkopie auf B vor echten Belegen, tatsächliche Alarmierung und beide produktiven RFC-3161-Stempel am ersten Manifest. Sicherungsüberwachung erst bei laufender Sicherung aktivieren. | Infra und maintenance; dieses Repo für Manifest-Prüfung |
 | 21 · 31.9 B-Probe nach Wechsel | Nach Merge und Deploy freigegebene Gate-Kopie auf B umstellen und tatsächliche Quellstufe, Images, Netze, Limits und Secrets prüfen; nach dem Probelauf mit echten Belegen, vor dem Bestandsimport, grüne Probe nachweisen. | Infra und maintenance; dieses Repo für App-Compose |
 
 Die Reihenfolge ist eine Arbeitsreihenfolge, keine Aufhebung der Abhängigkeiten:
-31.4 setzt insbesondere 31.2 und 31.11–31.15 voraus; 31.7 setzt 31.3–31.6
-und Spec 09, 29.10 voraus. Die abschliessende Freigabe und Systemprüfungen
-liegen bei Fabian. Alle Aufgaben bleiben bis zum jeweiligen Nachweis offen.
+Für den Wechsel genügt der Stufe-A-Lauf für `urinet` vom 15.12. (Entscheid Fabian 16.12.); Zweitkopie und
+private Restore-Abdeckung sind auf B vor echten Belegen zu belegen. Alarme für fehlgeschlagene Aufträge 31.5 folgen nach dem
+Wechsel vor echten Belegen; bis dahin täglich manuell prüfen. Leistungsmessung 31.6 darf nach dem Start folgen.
+Die übrigen geltenden Wechselvoraussetzungen einschliesslich Spec 09, 29.10 bleiben bestehen. Die abschliessende
+Freigabe und Systemprüfungen liegen bei Fabian. Alle Aufgaben bleiben bis zum jeweiligen Nachweis offen.

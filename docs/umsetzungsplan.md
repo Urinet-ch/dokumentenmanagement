@@ -1,5 +1,12 @@
 # UriNet Archiv — Umsetzungsplan
 
+**Entscheid Fabian 16.12.2026:** Kein letzter Stufe-A-Deploy. Der Restore-Lauf vom 15.12. für
+`urinet` auf Stufe A genügt für den Wechsel; Zweitkopie und private Restore-Probe auf Stufe B,
+Auftragsalarme sowie Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts
+folgen vor den ersten echten Belegen (31.8). Bis zur Auftragsalarmierung täglich von Hand prüfen.
+Bei fehlgeschlagenem B-Deploy bleiben die Eingänge geschlossen; Korrektur per PR und erneutem
+Deploy, kein Rückbau auf A. Die Nachweise bleiben offen, siehe [Start echte Belege](betrieb/start-echtbelege.md).
+
 **Nachtrag Fabian 12.12.2026:** Die neuere Planung sieht Stufe B am 18.12. ohne echte Belege vor; die
 Restore-Probe ist am 16.12. vorgesehen. Echte Belege und der aktive Penetrationstest folgen erst nach Behebung
 der hohen Befunde, der Test mit getrennter Testinstanz und menschlichem Prüfer. Zur gesonderten Freigabe und
@@ -140,7 +147,7 @@ Spec 04 folgt nach Spec 02 und nach Spec 03 (entschieden von Fabian am 09.11.202
 
 Spec 09 (Produktivimport, Wellen 27–30, ergänzt 28.11.2026): Richtwerte Welle 27 vom 01.12. bis 04.12.2026, Welle 28 vom 07.12. bis 15.12.2026, Welle 29 vom 15.12. bis 23.12.2026, synthetischer Probelauf vom 28.12. bis 31.12.2026, Stichtag 01.01.2027 und Bestand 2026 bis 31.01.2027. Welle 30 mit echten Belegen beginnt erst nach dem Entscheid zum Start mit Echtbelegen (PR #731) und den dann geltenden Voraussetzungen (Spec 01, 16.15 und 16.17); bis dahin gelten die Zeitpunkte nur als Richtwert. **Geändert 28.11.2026 (entschieden von Fabian am 28.11.2026, Variante B, ADR-020):** Stichtag 01.01.2027 und Bestand bis 31.01.2027 sind entschieden (Spec 09, E7); Voraussetzung für Welle 30 sind die Gates aus Spec 01, Welle 31 (Richtwerte in `docs/betrieb/start-echtbelege.md`).
 
-**Geändert 11.12.2026 (Entscheid Fabian):** Go und Stichtag 18.12.2026; bis 15.12. Abnahme Security Review,
+**Historische Planung 11.12.2026 (Entscheid Fabian; soweit abweichend ersetzt durch 16.12. oben):** Go und Stichtag 18.12.2026; bis 15.12. Abnahme Security Review,
 synthetischer Probelauf und alle übrigen Wechsel-Gates einschliesslich Restore-Probe 31.4 abschliessen.
 Schreibstopp 16.12. Am 17.12. erst letzter Stufe-A-Deploy, dann nach mindestens 24 Stunden seit dem letzten Upload
 Testbestand vollständig löschen, anschliessend Stufe-B-Deploy. Die Frist ist eine harte Voraussetzung; wenn sie am

@@ -55,7 +55,7 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    in der Umgebung des API-Dienstes angekommen ist (siehe
    [Start Echtbelege](./start-echtbelege.md#geschäftsjahr-nach-belegdatum)).
    Ohne diese Ergänzung ist der Jahreswechsel-Prüfpunkt unten nicht erfüllt.
-4. **Keycloak:** Für denselben Menschen ein zweites Benutzerkonto mit Attribut
+4. **Keycloak:** Fabian richtet das private Konto selbst ein (Entscheid 16.12.2026). Für denselben Menschen ein zweites Benutzerkonto mit Attribut
    `mandant=<mandant-code>` und Rolle `inhaber` einrichten und einen eigenen Passkey registrieren.
    Der Claim `mandant` ist einwertig; eine Google-Identität lässt sich nur an einen
    Keycloak-Benutzer binden. Die Anmeldung beider Konten getrennt prüfen und den Token-Claim
@@ -63,7 +63,7 @@ Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy
    bestätigt nur Claim und Rolle, nicht die Zugriffstrennung; die automatisierte Gegenprobe für
    Verwaltungszugriffe liefert `VerwaltungIsolationTest`. Vor dem Go den
    [Realm-Abgleich](./realm-abgleich.md) durchführen und Abweichungen klären.
-5. **Scan-Eingang, nur bei privaten Scans:** Vor dem Deploy die Repo-Variable
+5. **Scan-Eingang für private Scans vorbereiten:** Vor dem Deploy die Repo-Variable
    `ARCHIV_SCAN_MANDANTEN` (Settings → Secrets and variables → Actions → Variables) auf
    `scan-urinet=urinet,scan-fabian=fabian-aschwanden` setzen. Bestehende weitere Zuordnungen
    erhalten. Die Deploy-Workflow-Ergänzung ist auf `origin/main` enthalten; den
@@ -109,11 +109,14 @@ und die dort festgelegten Grenzwerte je vorgeschlagenem Feld. Req 8.9 benennt di
 für den privaten Mandanten ist keine Geschäftsstelle vorgesehen. Zudem ist im Design der Probelauf vor der Freigabe
 offen, weil ohne Freigabe keine KI-Vorschläge erzeugt werden.
 
-**Offen für Fabian:** bestätigen, ob ein privater Golden-Datensatz ausserhalb des Repos existiert; festlegen, wer bei
-fehlendem Datensatz die Stichprobe bewertet und welcher freigegebene Weg vor der Freigabe die Vorschläge für diese
-Stichprobe erzeugt. Bis zur Klärung keine private KI-Freigabe setzen.
+**Entscheid Fabian 16.12.2026:** Fabian bewertet die Stichprobe für Erfassungsvorschläge später selbst. Offen bleiben
+der allfällige private Golden-Datensatz und der freigegebene Weg zur Erzeugung der Stichprobenvorschläge vor der
+Freigabe. Bis zur Klärung keine private KI-Freigabe setzen; Chat und Einbettungen sind davon nicht abhängig.
 
 ## Nach dem Go prüfen
+
+Vollexport und Restore-Abdeckung des privaten Mandanten sind auf B vor den ersten echten Belegen nachzuweisen
+(Entscheid Fabian 16.12.2026). Die spätere Restore-Probe 31.9 nach dem Echtbeleg-Probelauf ist getrennt.
 
 - [ ] Mit dem privaten Konto anmelden; die Steuerseite ist sichtbar.
 - [ ] Für den Go am 18.12.2026 gilt der automatisierte Jahreswechseltest als Ersatznachweis
@@ -170,7 +173,7 @@ sind trotzdem gesondert nachzuweisen.
 - Sicherungsliste und Geschäftsjahr-Variable im freigegebenen Betrieb ergänzen und die
   Wirksamkeit nachweisen.
 - Der Workflow-Patch `privater-mandant-workflow.diff` ist laut Patchübersicht übernommen;
-  die Repo-Variablen vor dem Deploy setzen. Anschliessend private Alarmzustellung und, falls private Scans vorgesehen sind,
-  die Zuordnung samt Schlüsselliste im Betrieb prüfen.
+  die Repo-Variablen vor dem Deploy setzen. Anschliessend private Alarmzustellung und die vorbereitete private Scan-
+  Zuordnung samt Schlüsselliste im Betrieb prüfen.
 - Erfolgreiche produktive Restore-Probe mit dem privaten Mandanten und gegebenenfalls Anpassung
   der lokalen Übung veranlassen.
