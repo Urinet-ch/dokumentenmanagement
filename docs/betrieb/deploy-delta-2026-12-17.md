@@ -45,8 +45,11 @@ Produktions-Compose und Keycloak-Konfiguration sind auf diesem Vergleichsstand u
   versenden (`JdbcPrueflaufRegister`, aufgerufen aus `PrueflaufHandler`). Hat ein noch offener Lauf
   bereits einen Befund `MANIFEST_ABLAGEORT_UNGUELTIG`, entfällt diese Meldung. Der Befund bleibt
   gespeichert. Abgeschlossene Läufe sind nicht betroffen.
-- **Vorgehen beim Rückweg:** Nur die Images zurücksetzen, die Datenbank unverändert lassen: kein
-  Liquibase-Rollback von 228, keine Befunde löschen. Vorher die API anhalten und je Mandant prüfen:
+- **Lokale Rückwegprüfung:** Die Images zurücksetzen, die Datenbank unverändert lassen; kein
+  Liquibase-Rollback von 228 und keine Befunde löschen. Die folgende Prüfung gilt nur für die
+  lokale synthetische Übung. Stufe B wurde nicht geprüft; diese Beschreibung erlaubt weder das
+  Anhalten noch das Starten der produktiven API. Ein Rückweg auf Stufe B bleibt offen, bis ein
+  separat freigegebener Ablauf vorliegt.
 
   ```sql
   select l.id, l.phase, a.s3_schluessel
@@ -55,8 +58,10 @@ Produktions-Compose und Keycloak-Konfiguration sind auf diesem Vergleichsstand u
   where a.art = 'MANIFEST_ABLAGEORT_UNGUELTIG' and l.phase <> 'ABGESCHLOSSEN';
   ```
 
-  Ohne Treffer das alte Image starten. Mit Treffern den Lauf zuerst mit der neuen Version beenden;
-  geht das nicht, die Befunde notieren, von Hand melden und danach zurück.
+  In der lokalen synthetischen Übung kann ohne Treffer das alte Image gestartet werden. Auf Stufe B
+  keine Image- oder Dienstaktion aus diesem Abschnitt ausführen. Mit Treffern den Lauf zuerst mit
+  der neuen Version beenden; geht das nicht, die Befunde notieren, von Hand melden und den
+  Rückweg für Stufe B separat freigeben lassen.
 - **Nicht geprüft:** Archivieren und Zeitstempel, semantische Suche, Scan-Eingang, Rollback-Skript des
   Servers, Stufe B und #757. Befunde und offene Läufe wurden per SQL erzeugt; die Abfrage oben ist
   gegen das Schema abgeglichen, aber nicht ausgeführt.

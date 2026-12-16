@@ -39,13 +39,10 @@ dokumentierte Freigabe vorliegen. Ein grüner Test ersetzt keinen Betriebsnachwe
 Schritt 1 ist am 16.12. um 13:22 Uhr für Stufe A erfolgt; weitere Einzelheiten und die Schritte 2–4
 sind, soweit nicht separat belegt, offen.
 
-1. **`api` und `sftp` stoppen, unbedingt vor 03:30 Uhr der kommenden Nacht.** Was/Wo: auf der Konsole des
-   Servers nach [Wechsel-Drehbuch, Schritt 3](./wechsel-stufe-b.md#vorprüfung--vor-dem-wartungsfenster),
-   zuerst Trockenlauf, dann `--ausfuehren`, danach `pruefen-gestoppt`. Vorher alle automatischen Sender
-   pausieren. **Gelingt:** beide Dienste gestoppt, Zeitpunkt des letzten Uploads notiert. **Danach nicht
-   mehr starten.** Warum: Das Archiv schreibt täglich um 03:30 Uhr und, falls fällig, auch bei jedem Start
-   ein Manifest mit einer Sperre von einem Tag, auch ohne neue Uploads. Läuft es nachts weiter, verschiebt
-   sich die Bereinigung um einen Tag.
+1. **Stufe-A-Schreibstopp – erledigt.** Stufe A wurde am 16.12. um 13:22 Uhr gestoppt. Den Zeitpunkt und
+   den letzten Upload auf Stufe A im geschützten Wechselprotokoll nachweisen; vor der Bereinigung zusätzlich
+   bestätigen, dass kein Container mehr an den Stufe-A-Volumes hängt. Keine Stopp-, Start- oder
+   Statusprüfung auf die laufende Stufe B anwenden. Externe Sender bleiben pausiert.
 
 2. **SFTP-Secrets umziehen und privaten Scan ergänzen.** Was/Wo: GitHub, Settings → Environments →
    `produktion`. `ARCHIV_SFTP_HOSTKEY` und `ARCHIV_SFTP_SCHLUESSEL` dort anlegen; in
@@ -64,10 +61,12 @@ sind, soweit nicht separat belegt, offen.
 
 ## 17.12. – Bereinigung und Einrichtung
 
-1. **Schreibstopp bestätigen.** Was/Wo: `pruefen-gestoppt` nach
-   [Wechsel-Drehbuch, Schritt 3](./wechsel-stufe-b.md#vorprüfung--vor-dem-wartungsfenster). **Gelingt:**
-   `api` und `sftp` sind seit dem 16.12. durchgehend gestoppt. **Abbruch:** ein Start oder Upload
-   dazwischen; Frist neu berechnen. Dies betrifft ausschliesslich Stufe A, nicht die laufende Stufe B.
+1. **Stufe-A-Schreibstopp nachweisen.** Was/Wo: im geschützten Wechselprotokoll den Stopp vom 16.12.,
+   13:22 Uhr, und den letzten Upload auf Stufe A belegen; vor der Bereinigung bestätigen, dass kein Container
+   mehr an den Stufe-A-Volumes hängt. `pruefen-gestoppt` nicht auf die laufende Stufe B anwenden.
+   **Gelingt:** Stoppzeit und letzter Upload sind belegt, kein Container hängt an A-Volumes.
+   **Abbruch:** Nachweis oder Containerprüfung fehlt oder eine spätere Schreibaktivität ist nicht geklärt;
+   Frist neu berechnen.
 
 2. **Bereinigungszeitpunkt berechnen und freigeben.** Frühestens bereinigen, wenn beides gilt:
    mindestens 24 Stunden seit dem letzten tatsächlichen Upload **und** sämtliche betroffenen

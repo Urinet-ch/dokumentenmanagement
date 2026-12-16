@@ -16,37 +16,13 @@ Die Anlage nicht wiederholen.
    Zahnarztkosten bleiben gesperrt. Die KI-Freigabe bleibt aus; der private Mandant startet ohne
    KI-Metadatenvorschläge. Die Freigabe wird weder durch den Seed noch durch eine Einstellung in der
    Inhaber-Oberfläche gesetzt. Siehe [KI-Freigabe und Stichprobe](#ki-freigabe-und-stichprobe).
-2. **Sicherung und Mandantenanlage:** Im Wartungsfenster vor oder gleichzeitig mit der
-   Mandantenanlage `ARCHIV_MANDANTEN` der Sicherung um `fabian-aschwanden` ergänzen;
-   diese Liste ist **leerzeichengetrennt**, zum Beispiel `urinet fabian-aschwanden`.
-   Bestehende Einträge erhalten. Zwischen Listenänderung und abgeschlossener Anlage darf kein
-   Sicherungslauf starten: Ein noch fehlendes Schema verhindert den Export; umgekehrt bricht
-   `deploy/backup/taeglich.sh` mit Exit 2 ab, wenn das neue Schema nicht in der Liste steht.
-   Erst nach erfolgreicher Anlage und Prüfung Sicherungsläufe wieder zulassen. Der erste Lauf
-   erstellt für den neuen Mandanten bewusst einen vollständigen Bucket-Export
-   (`deploy/backup/README.md`).
-
-   Im Wartungsfenster die API anhalten, die Bereitschaft der Datenbank und den durchgehenden
-   Schreibschutz bestätigen und den Admin-Befehl über den
-   kurzlebigen Dienst `migration` mit dem API-Image und Eigentümerzugang ausführen. Ein Kommando
-   im laufenden API-Container ist für die Anlage nicht der unterstützte Weg: Es braucht die
-   Eigentümerverbindung. Beispiel nach «Admin-Kommandos auf der VPS» in `README.md`:
-
-   ```sh
-   sudo docker compose --project-directory <compose-verzeichnis> \
-     -f <compose-datei> run --rm --no-deps -T -l traefik.enable=false \
-     -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro" \
-     -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro" migration \
-     sh -c 'exec java $JAVA_OPTS_APPEND -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis -Darchiv.kommando.api-token-aktiv=false -jar /deployments/quarkus-run.jar mandant anlegen <code> --name "<name>"'
-   ```
-
-   Das freigegebene Secret-Verzeichnis einsetzen; die Mandantenangaben sind
-   `urinet` mit Name «UriNet Aschwanden» und `fabian-aschwanden` mit Name «fabianAschwanden».
-   Ohne `--geschaeftsjahr-ende` verwendet die Provisionierung den Seedwert `12-31`. Exit 0
-   bedeutet Erfolg; bei anderem Exit abbrechen und Ursache prüfen. Danach Migration und Readiness
-   über den freigegebenen Betriebsweg prüfen und die API unter weiter wirksamem Schreibschutz
-   wieder starten. Die Mandantenbereitschaft erst nach Verwaltungsclient und Inhaber-Konten
-   gemäss Schritt 4 prüfen.
+2. **Sicherung und Mandantenanlage – erledigt.** Beide Mandanten sind angelegt und in der
+   Sicherungsliste enthalten. Anlage und Migration nicht wiederholen. Den ersten Sicherungslauf
+   und die vollständige Sicherung gemäss [Sicherungsanleitung](../../deploy/backup/README.md)
+   separat nachweisen. Die laufende Stufe-B-API nicht anhalten, starten oder mit
+   `pruefen-gestoppt` prüfen. Falls eine weitere Migration erforderlich wird, bleibt sie offen,
+   bis dafür ein separat freigegebener Ablauf vorliegt; diese Checkliste ermächtigt nicht zu
+   einem Eingriff in die laufende Stufe B.
 3. **Geschäftsjahr nach Belegdatum:** Die Anwendungskonfiguration
    `archiv.mandant.geschaeftsjahr-folgt-belegdatum` über die GitHub-Variable
    `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` um `fabian-aschwanden` ergänzen:
