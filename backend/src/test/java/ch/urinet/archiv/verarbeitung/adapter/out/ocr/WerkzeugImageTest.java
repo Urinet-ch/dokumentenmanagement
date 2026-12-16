@@ -1,5 +1,6 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -16,70 +17,92 @@ class WerkzeugImageTest {
 
     @TempDir
     Path verzeichnis;
+    Path dockerfile;
+    Path dienst;
+    Path protokoll;
+    Path dockerfileEingabe;
 
-    @Test
-    void verwendetVorhandenesImageMitDockerfileHashOhneEsZuBauen() throws Exception {
-        Path dockerfile = verzeichnis.resolve("Dockerfile.jvm");
+    @BeforeEach
+    void vorbereiten() throws Exception {
+        dockerfile = verzeichnis.resolve("Dockerfile.jvm");
+        dienst = verzeichnis.resolve("werkzeug-dienst.py");
+        protokoll = verzeichnis.resolve("docker-aufrufe.txt");
+        dockerfileEingabe = verzeichnis.resolve("dockerfile-eingabe.txt");
         Files.writeString(dockerfile, "FROM alpine:latest\n");
-        Path protokoll = verzeichnis.resolve("docker-aufrufe.txt");
-        Path bereit = verzeichnis.resolve("image-vorhanden");
-        Files.createFile(bereit);
-        String docker = dockerSkript(protokoll, bereit);
-        String erwartet = imageName(dockerfile);
-
-        assertThat(WerkzeugImage.sicherstellen(dockerfile, docker)).isEqualTo(erwartet);
-        assertThat(Files.readAllLines(protokoll))
-                .containsExactly("image inspect --format={{.Id}} " + erwartet);
+        Files.writeString(dienst, "aktuell\n");
     }
 
     @Test
-    void bautDasImageNurWennDerHashTagFehlt() throws Exception {
-        Path dockerfile = verzeichnis.resolve("Dockerfile.jvm");
-        Files.writeString(dockerfile, "FROM alpine:latest\n");
-        Path protokoll = verzeichnis.resolve("docker-aufrufe.txt");
-        Path bereit = verzeichnis.resolve("image-vorhanden");
-        String docker = dockerSkript(protokoll, bereit);
-        String erwartet = imageName(dockerfile);
+    void nameBeruecksichtigtDockerfileUndDienst() throws Exception {
+        String basis = name(Files.readAllBytes(dockerfile));
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        digest.update(Files.readAllBytes(dockerfile));
+        String erwartet = "urinet-archiv-werkzeuge:" + HexFormat.of().formatHex(digest.digest(Files.readAllBytes(dienst)));
+        assertThat(WerkzeugImage.imageName(dockerfile, null)).isEqualTo(basis);
+        assertThat(WerkzeugImage.imageName(dockerfile, dienst)).isEqualTo(erwartet).isNotEqualTo(basis);
+        Files.writeString(dienst, "geaendert\n");
+        assertThat(WerkzeugImage.imageName(dockerfile, dienst)).isNotEqualTo(erwartet);
+    }
 
-        assertThat(WerkzeugImage.sicherstellen(dockerfile, docker)).isEqualTo(erwartet);
-        assertThat(Files.exists(bereit)).isTrue();
+    @Test
+    void verwendetVorhandenesPassendesImage() throws Exception {
+        String erwartet = WerkzeugImage.imageName(dockerfile, dienst);
+        assertThat(WerkzeugImage.sicherstellen(dockerfile, dienst, dockerSkript(erwartet))).isEqualTo(erwartet);
+        assertThat(Files.readAllLines(protokoll)).containsExactly("image inspect --format={{.Id}} " + erwartet);
+    }
+
+    @Test
+    void leitetVomVorhandenenCiImageMitAktuellemDienstAb() throws Exception {
+        String basis = WerkzeugImage.imageName(dockerfile, null);
+        String erwartet = WerkzeugImage.imageName(dockerfile, dienst);
+        assertThat(WerkzeugImage.sicherstellen(dockerfile, dienst, dockerSkript(basis))).isEqualTo(erwartet);
         assertThat(Files.readAllLines(protokoll)).containsExactly(
                 "image inspect --format={{.Id}} " + erwartet,
-                "build -q --target werkzeuge -t " + erwartet + " -");
+                "image inspect --format={{.Id}} " + basis,
+                "build -q --network=none -f - -t " + erwartet + " " + verzeichnis);
+        assertThat(Files.readString(dockerfileEingabe)).isEqualTo("FROM " + basis
+                + "\nCOPY --chmod=0555 werkzeug-dienst.py /usr/local/bin/werkzeug-dienst.py\n");
     }
 
-    private String dockerSkript(Path protokoll, Path bereit) throws Exception {
+    @Test
+    void bautVollstaendigWennBeideImagesFehlen() throws Exception {
+        String basis = WerkzeugImage.imageName(dockerfile, null);
+        String erwartet = WerkzeugImage.imageName(dockerfile, dienst);
+        assertThat(WerkzeugImage.sicherstellen(dockerfile, dienst, dockerSkript("kein-image"))).isEqualTo(erwartet);
+        assertThat(Files.readAllLines(protokoll)).containsExactly(
+                "image inspect --format={{.Id}} " + erwartet,
+                "image inspect --format={{.Id}} " + basis,
+                "build -q --target werkzeuge -t " + erwartet + " -f " + dockerfile + " " + verzeichnis);
+    }
+
+    private String dockerSkript(String vorhandenesImage) throws Exception {
         Path skript = verzeichnis.resolve("docker");
         String inhalt = """
                 #!/bin/sh
                 printf '%%s\\n' "$*" >> %s
                 if [ "$1" = image ] && [ "$2" = inspect ]; then
-                    test -f %s
+                    [ "$4" = %s ]
                     exit $?
                 fi
                 if [ "$1" = build ]; then
-                    : > %s
-                    exit 0
-                fi
-                if [ "$1" = tag ]; then
+                    cat > %s
                     exit 0
                 fi
                 exit 2
-                """.formatted(shellQuote(protokoll), shellQuote(bereit), shellQuote(bereit));
+                """.formatted(shellQuote(protokoll.toString()), shellQuote(vorhandenesImage),
+                shellQuote(dockerfileEingabe.toString()));
         Files.writeString(skript, inhalt);
-        Files.setPosixFilePermissions(skript, Set.of(
-                PosixFilePermission.OWNER_READ,
-                PosixFilePermission.OWNER_WRITE,
-                PosixFilePermission.OWNER_EXECUTE));
+        Files.setPosixFilePermissions(skript, Set.of(PosixFilePermission.OWNER_READ,
+                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
         return skript.toString();
     }
 
-    private static String shellQuote(Path path) {
-        return "'" + path.toAbsolutePath().toString().replace("'", "'\\''") + "'";
+    private static String shellQuote(String wert) {
+        return "'" + wert.replace("'", "'\\''") + "'";
     }
 
-    private static String imageName(Path dockerfile) throws Exception {
-        byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(dockerfile));
-        return "urinet-archiv-werkzeuge:" + HexFormat.of().formatHex(digest);
+    private static String name(byte[] bytes) throws Exception {
+        return "urinet-archiv-werkzeuge:"
+                + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
 }
