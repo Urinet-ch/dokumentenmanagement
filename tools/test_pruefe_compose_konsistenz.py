@@ -87,7 +87,7 @@ def probemodell():
             "kc": {"networks": {"intern": {}}},
             "restore": {
                 "networks": {"intern": {}, "ausgang": {}},
-                "environment": {"ARCHIV_RESTORE_QUELLSTUFE": "A"},
+                "environment": {"ARCHIV_RESTORE_QUELLSTUFE": "B"},
                 "secrets": [
                     {"source": "archiv_db_app"},
                     {"source": "s3_probe_zugang_id", "target": "/run/secrets/s3_app_zugang_id"},
@@ -516,8 +516,8 @@ class ComposePruefungTest(unittest.TestCase):
                 aendern(daten)
                 self.assertIn(code, {b["code"] for b in pruefung.pruefe_probe(daten)})
 
-    def test_probe_restore_quellstufe_ist_verpflichtend_und_stufe_a(self):
-        for umgebung in ({}, {"ARCHIV_RESTORE_QUELLSTUFE": "B"},
+    def test_probe_restore_quellstufe_ist_verpflichtend_und_stufe_b(self):
+        for umgebung in ({}, {"ARCHIV_RESTORE_QUELLSTUFE": "A"},
                          {"ARCHIV_RESTORE_QUELLSTUFE": "ungueltig"}):
             with self.subTest(umgebung=umgebung):
                 daten = probemodell()

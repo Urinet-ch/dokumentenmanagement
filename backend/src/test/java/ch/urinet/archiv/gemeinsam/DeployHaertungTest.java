@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -47,7 +48,6 @@ class DeployHaertungTest {
     private static final Pattern ROUTER_REGEL = Pattern.compile("traefik\\.http\\.routers\\.([^.]+)\\.rule");
     private static final Pattern HOST = Pattern.compile("Host\\(`([^`]*)`\\)");
     private static final Pattern VARIABLE = Pattern.compile("\\$\\{[A-Za-z_][A-Za-z0-9_]*:-([^}]*)}");
-    /** Schreibt in eine Datei (nicht {@code >&}, nicht {@code /dev/null}). */
     /** Schreibt eine Datei: Umleitung (auch {@code 2>}) ausser nach /dev/null, auf einen Deskriptor oder in die
      *  Dateien von Actions ({@code $GITHUB_OUTPUT} u. a.), oder ein Befehl, der Dateien anlegt. */
     private static final Pattern SCHREIBT = Pattern.compile(
@@ -143,6 +143,121 @@ class DeployHaertungTest {
     }
 
     @Test
+    void netzeUndSecretsNurAnVorgesehenenDiensten() throws IOException {
+        Map<String, Map<String, Object>> dienste = dienste();
+        assertThat(fehlerNetzeUndSecrets(dienste)).isEmpty();
+        Map<String, Object> netze = karte(yaml(COMPOSE).get("networks"));
+        assertThat(fehlerNetznamen(netze)).isEmpty();
+        dienste.get("db").put("networks", Map.of("intern", Map.of(), "web-archiv", Map.of()));
+        assertThat(fehlerNetzeUndSecrets(dienste)).contains("db: Netze");
+        dienste.get("kc").put("networks", Map.of("intern", Map.of()));
+        assertThat(fehlerNetzeUndSecrets(dienste)).contains("kc: Netze");
+        dienste.get("db").put("secrets", List.of("archiv_manifest_key"));
+        assertThat(fehlerNetzeUndSecrets(dienste)).contains("db: Secrets");
+        assertThat(fehlerNetzeUndSecrets(dienste)).doesNotContain("sftp: Netze");
+        dienste.get("sftp").put("networks", Map.of("intern", Map.of(), "web", Map.of()));
+        assertThat(fehlerNetzeUndSecrets(dienste)).contains("sftp: Netze");
+        dienste.get("sftp").put("ports", List.of("2222:22"));
+        assertThat(fehlerNetzeUndSecrets(dienste)).contains("sftp: Ports");
+    }
+
+    @Test
+    void tatsaechlicheNetznamenWerdenGeprueft() throws IOException {
+        Map<String, Object> netze = karte(yaml(COMPOSE).get("networks"));
+        netze.put("web-archiv", Map.of("external", true, "name", "web-archiv"));
+        assertThat(fehlerNetznamen(netze)).isEmpty();
+        netze.put("web-archiv", Map.of("external", true, "name", "web"));
+        assertThat(fehlerNetznamen(netze)).contains("web-archiv: Name oder external", "web-archiv: geteiltes Netz");
+        netze.put("web-archiv", Map.of("external", true, "name", "anderes-netz"));
+        assertThat(fehlerNetznamen(netze)).contains("web-archiv: Name oder external");
+        netze.put("web-archiv", Map.of("external", false, "name", "web-archiv"));
+        assertThat(fehlerNetznamen(netze)).contains("web-archiv: Name oder external");
+        netze.put("web-archiv", Map.of("external", true));
+        netze.put("intern", Map.of("internal", true, "name", "web"));
+        assertThat(fehlerNetznamen(netze)).contains("intern: geteiltes Netz");
+        netze.put("intern", Map.of("internal", true, "name", "web-archiv"));
+        assertThat(fehlerNetznamen(netze)).contains("intern: externes Netz");
+        netze.put("extern", Map.of("external", true, "name", "anderes-externes-netz"));
+        netze.put("intern", Map.of("internal", true, "name", "anderes-externes-netz"));
+        assertThat(fehlerNetznamen(netze)).contains("intern: externes Netz");
+        netze.put("intern", Map.of("internal", true, "name", "eigenes-internes-netz"));
+        assertThat(fehlerNetznamen(netze)).isEmpty();
+        netze.put("intern", Map.of("internal", false));
+        assertThat(fehlerNetznamen(netze)).contains("intern: nicht isoliert");
+        netze.put("intern", Map.of());
+        assertThat(fehlerNetznamen(netze)).contains("intern: nicht isoliert");
+    }
+
+    private static List<String> fehlerNetznamen(Map<String, Object> netze) {
+        List<String> fehler = new ArrayList<>();
+        Map<String, Object> intern = netze.get("intern") == null ? Map.of() : karte(netze.get("intern"));
+        if (!Boolean.TRUE.equals(intern.get("internal"))) {
+            fehler.add("intern: nicht isoliert");
+        }
+        Map<String, Object> archivnetz = karte(netze.get("web-archiv"));
+        if (!Boolean.TRUE.equals(archivnetz.get("external"))
+                || !"web-archiv".equals(archivnetz.getOrDefault("name", "web-archiv"))) {
+            fehler.add("web-archiv: Name oder external");
+        }
+        netze.forEach((name, wert) -> {
+            Map<String, Object> netz = wert == null ? Map.of() : karte(wert);
+            if ("web".equals(netz.getOrDefault("name", name))) {
+                fehler.add(name + ": geteiltes Netz");
+            }
+        });
+        Object internerName = intern.get("name");
+        if (internerName != null && ("web".equals(internerName) || "web-archiv".equals(internerName)
+                || netze.entrySet().stream().anyMatch(e -> {
+                    Map<String, Object> netz = e.getValue() == null ? Map.of() : karte(e.getValue());
+                    return Boolean.TRUE.equals(netz.get("external"))
+                            && internerName.equals(netz.getOrDefault("name", e.getKey()));
+                }))) {
+            fehler.add("intern: externes Netz");
+        }
+        return fehler;
+    }
+
+    private static List<String> fehlerNetzeUndSecrets(Map<String, Map<String, Object>> dienste) {
+        Map<String, Set<String>> secrets = Map.of(
+                "api", Set.of("archiv_db_app", "archiv_api_token_pepper", "s3_app_zugang_id",
+                        "s3_app_zugang_geheimnis", "infomaniak_ai_token", "archiv_manifest_key",
+                        "archiv_data_key", "archiv_data_key_vorher", "archiv_smtp_passwort", "namenssperre_salz",
+                        "keycloak_verwaltung_secret"),
+                "migration", Set.of("archiv_db_app", "archiv_db_owner", "namenssperre_salz",
+                        "archiv_data_key", "archiv_data_key_vorher"),
+                "db", Set.of("archiv_db_postgres", "archiv_db_owner_scram", "archiv_db_app_scram", "keycloak_db_scram"),
+                "kc", Set.of("keycloak_db", "keycloak_admin", "keycloak_smtp_passwort",
+                        "google_client_id", "google_client_secret"),
+                "sftp", Set.of("archiv_sftp_hostkey", "archiv_sftp_schluessel"));
+        List<String> fehler = new ArrayList<>();
+        dienste.forEach((name, dienst) -> {
+            Set<String> erwartet = switch (name) {
+                case "api" -> Set.of("intern", "web-archiv", "werkzeuge");
+                case "kc", "sftp", "migration" -> Set.of("intern", "web-archiv");
+                case "werkzeuge" -> Set.of("werkzeuge");
+                default -> Set.of("intern");
+            };
+            Object netze = dienst.get("networks");
+            Set<?> angebunden = netze instanceof Map<?, ?> map ? map.keySet()
+                    : netze instanceof List<?> liste ? Set.copyOf(liste) : Set.of();
+            if (!angebunden.equals(erwartet)) {
+                fehler.add(name + ": Netze");
+            }
+            if (dienst.containsKey("ports")) {
+                fehler.add(name + ": Ports");
+            }
+            if (Set.of("api", "kc", "sftp").contains(name)
+                    && !"web-archiv".equals(karte(dienst.get("labels")).get("traefik.docker.network"))) {
+                fehler.add(name + ": Traefik-Netz");
+            }
+            if (!Set.copyOf(secretNamen(dienst)).equals(secrets.getOrDefault(name, Set.of()))) {
+                fehler.add(name + ": Secrets");
+            }
+        });
+        return fehler;
+    }
+
+    @Test
     void restoreIstEinzigerDienstMitAusgangsnetzUndS3ProbeZugang() throws IOException {
         Map<String, Object> compose = yaml(REPO.resolve("deploy/probe/compose.yml"));
         Map<String, Map<String, Object>> services = dienste(REPO.resolve("deploy/probe/compose.yml"));
@@ -158,7 +273,7 @@ class DeployHaertungTest {
         assertThat(restoreUmgebung).containsEntry("ARCHIV_ROLLE", "kommando")
                 .containsEntry("ARCHIV_KOMMANDO_API_TOKEN_AKTIV", "false")
                 .containsEntry("ARCHIV_STUFE", "P")
-                .containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "A")
+                .containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "B")
                 .containsEntry("ARCHIV_RESTORE_VERZEICHNIS", "/run/restore/s3");
         assertThat(karte(vorbereitung.get("environment")))
                 .containsEntry("ARCHIV_ROLLE", "kommando")
@@ -293,6 +408,18 @@ class DeployHaertungTest {
     }
 
     @Test
+    void leerstartVerwendetNeueDatenUndArbeitsvolumes() throws IOException {
+        Map<String, Object> volumes = karte(yaml(COMPOSE).get("volumes"));
+        assertThat(karte(volumes.get("daten"))).containsEntry("name", "archiv_daten_b");
+        assertThat(karte(volumes.get("arbeit"))).containsEntry("name", "archiv_arbeit_b");
+        assertThat(karte(volumes.get("ocr_arbeit"))).containsEntry("name", "archiv_ocr_arbeit_b");
+        assertThat(mount(dienste().get("db"), "/var/lib/postgresql/data")).containsEntry("source", "daten");
+        assertThat(mount(dienste().get("api"), "/var/lib/archiv/arbeit")).containsEntry("source", "arbeit");
+        assertThat(mount(dienste().get("api"), "/var/lib/archiv/arbeit/ocr")).containsEntry("source", "ocr_arbeit");
+        assertThat(mount(dienste().get("werkzeuge"), "/work")).containsEntry("source", "ocr_arbeit");
+    }
+
+    @Test
     void migrationLaeuftVorApiUndIstEinzigerDienstMitEigentuemerzugang() throws IOException {
         Map<String, Map<String, Object>> alleDienste = dienste();
         Map<String, Object> migration = alleDienste.get("migration");
@@ -329,7 +456,7 @@ class DeployHaertungTest {
     }
 
     @Test
-    void aktuelleSpeichersummeDerStufeAHaeltDasBudgetEin() throws IOException {
+    void speicherbudgetDerStufeB() throws IOException {
         long budgetMib = 3040;
         BigDecimal budgetCpus = new BigDecimal("1.7");
         Map<String, Map<String, Object>> alleDienste = dienste();

@@ -135,7 +135,8 @@ class DeployBenachrichtigungTest {
         assertThat(schreibeEnv(wert, env)).isZero();
         assertThat(Files.readAllLines(env, StandardCharsets.UTF_8)).containsExactly(
                 VARIABLE_URINET + "=" + wert, SCAN_MANDANTEN + "=scan-urinet=urinet",
-                "ARCHIV_BASIS_URL=https://archiv.example.invalid", SICHERUNG + "=false");
+                "ARCHIV_BASIS_URL=https://archiv.example.invalid", SICHERUNG + "=false",
+                "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=192.0.2.0/24");
     }
 
     @Test
@@ -176,6 +177,7 @@ class DeployBenachrichtigungTest {
         ProcessBuilder pb = new ProcessBuilder("bash", SCHREIBE_ENV.toString(), env.toString())
                 .redirectErrorStream(true);
         pb.environment().put("HOST_ARCHIV", "archiv.example.invalid");
+        pb.environment().put("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", "192.0.2.0/24");
         pb.environment().remove(VARIABLE_URINET);
         pb.environment().remove(SICHERUNG);
         pb.environment().put(SCAN_MANDANTEN, mapping);
@@ -193,6 +195,7 @@ class DeployBenachrichtigungTest {
         ProcessBuilder pb = new ProcessBuilder("bash", SCHREIBE_ENV.toString(), env.toString())
                 .redirectErrorStream(true);
         pb.environment().put("HOST_ARCHIV", "archiv.example.invalid");
+        pb.environment().put("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", "192.0.2.0/24");
         pb.environment().remove(VARIABLE_URINET);
         pb.environment().remove(SICHERUNG);
         pb.environment().put(SCAN_MANDANTEN, "scan-urinet=urinet,scan-vhf-gsk=vhf-gsk");
@@ -242,6 +245,20 @@ class DeployBenachrichtigungTest {
         assertThat(env).doesNotExist();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "0.0.0.0/0", "kein-netz", "192.0.2.1/24", "192.0.2.0/24\nFREMD=x"})
+    void ungueltigesProxyNetzBrichtAb(String netz, @TempDir Path ordner) throws Exception {
+        Path env = ordner.resolve(".env");
+        ProcessBuilder pb = new ProcessBuilder("bash", SCHREIBE_ENV.toString(), env.toString())
+                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        pb.environment().put("HOST_ARCHIV", "archiv.example.invalid");
+        pb.environment().put("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", netz);
+        Process p = pb.start();
+        assertThat(p.waitFor(30, TimeUnit.SECONDS)).isTrue();
+        assertThat(p.exitValue()).isEqualTo(1);
+        assertThat(env).doesNotExist();
+    }
+
     private static int schreibeEnv(String wert, Path env) throws Exception {
         return schreibeEnv(wert, "archiv.example.invalid", env);
     }
@@ -256,6 +273,7 @@ class DeployBenachrichtigungTest {
         pb.environment().put(VARIABLE_URINET, wert);
         pb.environment().remove(SCAN_MANDANTEN);
         pb.environment().put("HOST_ARCHIV", host);
+        pb.environment().put("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", "192.0.2.0/24");
         if (sicherung == null) {
             pb.environment().remove(SICHERUNG);
         } else {
@@ -270,6 +288,7 @@ class DeployBenachrichtigungTest {
         ProcessBuilder pb = new ProcessBuilder("bash", SCHREIBE_ENV.toString(), env.toString())
                 .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
         pb.environment().put("HOST_ARCHIV", "archiv.example.invalid");
+        pb.environment().put("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", "192.0.2.0/24");
         pb.environment().remove(VARIABLE_URINET);
         pb.environment().remove(SCAN_MANDANTEN);
         pb.environment().remove(SICHERUNG);
