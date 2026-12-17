@@ -29,7 +29,13 @@ def heic_verfuegbar() -> bool:
 
 def belege(seed: int, varianten: bool = False) -> list[Beleg]:
     liste = katalog.alle(seed, heic=heic_verfuegbar(), varianten=varianten)
-    erwartung.teile_zu(liste, seed)
+    if varianten:
+        standard = len(KATEGORIEN) * 10
+        erwartung.teile_zu(liste[:standard], seed)
+        for beleg in liste[standard:]:
+            beleg.teil = "abstimmen"
+    else:
+        erwartung.teile_zu(liste, seed)
     return liste
 
 

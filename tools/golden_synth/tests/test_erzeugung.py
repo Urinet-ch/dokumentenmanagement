@@ -1,6 +1,7 @@
 """Erzeugt alle Dateien zweimal in denselben Ordner (langsamer Test, rund 20 s) und prüft Bytes, Schema,
 QR-Inhalt und dass nur eigene Dateien ersetzt werden. Die Golden-Wurzel ist ein Nachbau in tmp."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -87,6 +88,18 @@ def test_qr_inhalt_entspricht_der_erwartung(lauf):
         assert z[27] == q["referenztyp"] and (z[28] or None) == q["referenz"]
         geprueft += 1
     assert geprueft >= 15
+
+
+def test_standardbelege_und_sollwerte_bleiben_bytegleich(tmp_path):
+    ziel = tmp_path / "synthetisch"
+    generator.erzeuge(SEED, ziel, golden=tmp_path / "golden")
+    digest = hashlib.sha256()
+    dateien = sorted([*(ziel / "belege").iterdir(), ziel / "erwartet.json"])
+    for pfad in dateien:
+        digest.update(pfad.relative_to(ziel).as_posix().encode())
+        digest.update(b"\0")
+        digest.update(pfad.read_bytes())
+    assert digest.hexdigest() == "08b5a4f44d066ac54bf958c1b2fbacedb5baf49ea016a7abf036e7b8089ad854"
 
 
 def test_ausgabe_im_repository_wird_abgelehnt(tmp_path):
