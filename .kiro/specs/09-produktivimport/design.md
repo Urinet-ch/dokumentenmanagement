@@ -998,3 +998,154 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 - E13 (entschieden von Fabian am 28.11.2026): Seiten verworfener Dokumente bleiben im gesperrten Stapel-Original (ADR-018); die Alternative (Original nach der Entscheidung durch die Auszüge ersetzen) entfällt.
 - Entscheid #731: Start mit Echtbelegen (Varianten A, B, C); bestimmt, wann und wo Welle 30 laufen darf. **Entschieden von Fabian am 28.11.2026: Variante B** – Welle 30 läuft auf der bestehenden VPS (Stufe B), nach den Gates aus Spec 01, Welle 31 (ADR-020; Leistungsmessung 31.6 ist seit Entscheid Fabian vom 11.12.2026 kein Gate mehr). Für beide Stufen gilt gemäss dem Entscheid vom 12.12.2026 ein Budget von 3040 MiB / 1.7 CPU inklusive Werkzeug-Dienst; der API-Dienst erhält 1024 MiB. Für Stufe B gilt zusätzlich Spec 01, 16.30.
 - K6 feste Adresse oder DNS-Name; K7 Verfahren des Geräts (Spike 27.3); K8 `<papierbestand>`; K9 Gmail-Zugang; K11 `<startwerte-vollstaendigkeit>` und Begründungen `<erwartete-luecken>`. K10 ist mit der Bestandsaufnahme erledigt.
+
+## Lokal vorbereitete Vorschläge (17.12.2026)
+
+**Status: entschieden, noch nicht umgesetzt.** Dieser Abschnitt beschreibt keine vorhandene Funktion. Er gehört zu
+Requirement 17.
+
+**Entscheide Fabian vom 17.12.2026 (#1484):**
+
+| Frage | Entscheid |
+| --- | --- |
+| Umsetzen oder zuerst messen | Gleich umsetzen, nach dem Go für Stufe B; die Kostenmessung ist keine Voraussetzung. |
+| Lokal erzeugter Vorschlag im produktiven Archiv | Ja; ADR-012, Nachtrag 17.12.2026. |
+| «Bitte prüfen» | Nur unsichere Felder, mit derselben Schwelle wie beim Vorschlag des Archivs (17.6). |
+| Mandanten | Technisch alle; genutzt wird der Weg nur mit einem Token vom Scope `import`. |
+
+Echte Belege gehen auch auf diesem Weg erst nach dem Gate 30.1 ins Archiv. Entwicklung und Tests verwenden
+synthetische Belege und warten nicht darauf.
+
+**Ausgangslage:** Beim Upload ruft `KiVorschlagHandler` nach der Verarbeitung das Modell einmal auf, höchstens mit einer
+Nachfrage. Ohne KI-Freigabe des Mandanten reiht
+`VerarbeitungSpeichern` keinen Auftrag `KI_VORSCHLAG` ein und das Dokument kommt ohne Vorschlag in den Eingangskorb. `POST /dokumente` nimmt
+`hinweis`, `art` und `klassifikationen` an, aber keine Feldwerte. Der Weg ohne KI ist heute die Generator-Schnittstelle
+(Spec 01, Requirement 11); sie archiviert direkt und passt darum nicht für ausgelesene Belege.
+
+**Ablauf:**
+1. Der Inhaber exportiert die Konfigurationsdatei seines Mandanten und spielt sie in die lokale Instanz ein (siehe
+   «Lokale Instanz»).
+2. Ein Kommando der lokalen Instanz (Profil `lokal`, ADR-012) liest den Ordner mit OCR und LM Studio aus, mit denselben
+   Klassen für Text, Swiss QR Code, Prompt und Antwortschema wie im Betrieb. Ein eigener Extraktor wird nicht gebaut.
+   Das Kommando legt lokal keine Dokumente an.
+3. Es schreibt je Original eine Vorschlagsdatei daneben. Sie enthält den **Rohvorschlag**, also die Antwort des Modells
+   nach der Schemaprüfung und vor der Nachbearbeitung, im Format unten.
+4. Das Import-Werkzeug (`tools/drive_import`, neue Betriebsart) lädt Original und Vorschlag hoch. Auswertung und Upload
+   sind getrennt, damit Fabian das Ergebnis vorher ansehen kann.
+5. Das Archiv verarbeitet das Original vollständig selbst, bearbeitet den Rohvorschlag einmal nach und legt das Dokument
+   in den Eingangskorb.
+
+**Lokale Instanz:** Der Mandant wird lokal mit dem bestehenden Kommando angelegt. `konfiguration einspielen` lehnt heute
+eine Datei ab, deren `kiFreigegeben` (Spec 05, 6.6) oder deren Basisversion (Spec 05, 6.4) vom Stand der Instanz abweicht.
+Beides trifft auf einen neu angelegten lokalen Mandanten zu. Im Profil `lokal`, und nur dort, nimmt das Admin-Kommando
+eine Datei mit beliebiger Basisversion an, lässt die Freigabe der Instanz unverändert und nennt beides in der Ausgabe;
+eine neue lokale Version entsteht nur, wenn sich der Inhalt ändert (Rundlauf nach Spec 05, 6.5). Alle übrigen Prüfungen
+bleiben. Die API und alle
+anderen Profile lehnen wie bisher ab. Das Auswertungskommando gibt es nur im Profil `lokal`; es läuft für freigegebene und nicht freigegebene
+Mandanten gleich, weil es nur Dateien schreibt. Eine Abnahme oder ein Verweis darauf entsteht dabei nie, und
+`ki-freigeben` gehört nicht zum Ablauf. Korrekturbeispiele (Spec 01, 7.9) werden nicht exportiert; die lokale
+Auswertung läuft ohne sie.
+
+**Format:** Formularteil `vorschlag` (JSON, höchstens 64 KiB) mit `format` = `urinet-vorschlag-v1`, `sha256`, `modell`
+(nur Anzeige, begrenzte Länge) und `felder` als Zuordnung Feldname zu `wert` und `sicherheit`. Die Prüfung hat
+zwei Stufen:
+
+| Stufe | Geprüft wird | Bei einem Verstoss |
+| --- | --- | --- |
+| Festes Format beim Upload, unabhängig vom Mandanten | Eigenschaften der Hülle; feste Feldnamen des Antwortschemas sowie `zusatz.<code>` und `klassifikationen.<code>` nach Namensmuster; Datentyp der festen Felder; Sicherheit 0 bis 1; Längen und Anzahl | 422 `VORSCHLAG_UNGUELTIG`, nichts angelegt |
+| Konfiguration bei der Nachbearbeitung, mit dem Stand zu diesem Zeitpunkt | Art, Zusatzfeld, Klassifikation und Werte sind aktiv und für die KI vorgesehen, der Typ des Zusatzfelds passt | nur dieses Feld ist «kein Vorschlag» |
+
+So scheitert ein Upload nicht, wenn ein Feld zwischen Export und Import entfernt oder deaktiviert wurde. `wert` und
+`sicherheit` dürfen fehlen oder `null` sein; eine fehlende Sicherheit gilt als 0 (wie in `Rohvorschlag`). Vertraulichkeit
+übernimmt das Archiv wie heute nie vom Modell, sondern aus der Art.
+
+**Abbildung der Modellantwort auf das Format:**
+
+| Modellantwort | Vorschlagsdatei |
+| --- | --- |
+| Feld und gleichnamiger Eintrag in `sicherheit` | `wert` und `sicherheit` unter demselben Feldnamen |
+| `partnerUid`, `partnerIban`, `partnerEmail`, `qrReferenz`, `tags` | nur `wert`; eine `sicherheit` ist ein Formatfehler |
+| Zusatzfelder und Klassifikationen | `zusatz.<code>` und `klassifikationen.<code>` mit `wert` und `sicherheit` |
+| `steuerVorschlaege` | entfällt; das Kommando verwendet dieselbe Schemabildung wie das Archiv, übergibt ihr aber immer eine leere Liste von Steuerkategorien (bewusste Abweichung, 17.8), das Modell liefert sie also nicht |
+| Wert `null` | Feld mit `wert` = `null` oder weggelassen, gleichbedeutend |
+| `sicherheit` als Text, auch als leerer Text | Formatfehler |
+
+Andere Verluste gibt es nicht: Aus der Datei entsteht im Archiv derselbe `Rohvorschlag` wie aus der Modellantwort. Ein
+Test vergleicht beide, auch für einen Mandanten mit aktiven Steuerkategorien.
+
+**Verarbeitung:** Der geprüfte Vorschlag wird mit dem Dokument gespeichert (neues Changeset, Nummer bei Beginn der
+Umsetzung), nie in der Nutzlast eines Auftrags. `KiVorschlagHandler` liest Text und Swiss QR Code wie heute und übergibt
+den Rohvorschlag an `VorschlagNachbearbeitung`, statt `KiPort` aufzurufen; danach folgt der `DateinamenAbgleich`.
+`ki_verbrauch` erhält keinen Eintrag. Das gilt auch ohne KI-Freigabe des Mandanten, weil diese Freigabe den
+Modellaufruf des Archivs regelt. Dafür sind zwei Stellen anzupassen, die die Freigabe heute vorher prüfen:
+`VerarbeitungSpeichern` (reiht ohne Freigabe keinen Auftrag `KI_VORSCHLAG` ein) und `MetadatenExtraktion` (bricht ohne
+Freigabe vor der Nachbearbeitung ab). Ohne mitgelieferten Vorschlag bleibt beides wie heute.
+
+**Fehler und Wiederholung:** Status- und Versionsschutz des `KiVorschlagHandler` gelten unverändert: Hat ein Benutzer das
+Dokument inzwischen geändert oder bestätigt, trägt der Handler nichts ein. Ein Fehlversuch verwendet beim nächsten Versuch
+denselben gespeicherten Rohvorschlag. Nach dem letzten Fehlversuch geht das Dokument wie heute ohne Vorschlag in den
+Eingangskorb, auch mit `pdfa_fehlt`; der Rohvorschlag bleibt gespeichert, wird aber nicht von selbst nochmals angewendet.
+Scheitert schon die Verarbeitung davor, steht das Dokument auf `FEHLER`; nach einer erneuten Verarbeitung wird der
+gespeicherte Rohvorschlag verwendet.
+
+**Partner:** Heute behält `DateinamenAbgleich` UID, IBAN und E-Mail der KI, auch wenn der Name aus dem Dateinamen kommt,
+und `KiVorschlagSpeichern` gleicht alle vier Angaben ab. Bei einem mitgelieferten Vorschlag stammen die vier Angaben
+zusammen aus einer Quelle (17.5); Angaben der tieferen Quellen fallen weg. Ohne mitgelieferten Vorschlag bleibt es wie heute.
+
+**Herkunft:** Am Dokument steht, dass der Vorschlag lokal vorbereitet ist, samt Modellname; darauf beruhen Anzeige und
+getrennte Korrekturquote (17.6, 17.7). Je Feld trägt `herkunft` den Wert `LOKAL`, wenn der Wert aus dem Rohvorschlag
+stammt, und `DATEINAME` wie heute. Für Werte aus dem Swiss QR Code trägt `herkunft` heute nichts ein; `QR` kommt mit
+Spec 14. Wird vorher umgesetzt, bleibt das Feld ohne Angabe, nie mit `LOKAL`. Massgebend ist der tatsächlich übernommene
+Wert.
+
+**Rangfolge und Gegenbeispiele für die Tests:**
+
+| Fall | Ergebnis |
+| --- | --- |
+| Partner im Dateinamen, im QR-Code und im Vorschlag verschieden | Name aus dem Dateinamen, `herkunft` `DATEINAME`; UID, IBAN und E-Mail aus QR-Code und Vorschlag entfallen, der Abgleich verknüpft keinen anderen Kontakt |
+| Partner im QR-Code und im Vorschlag verschieden | Name und IBAN aus dem QR-Code, UID und E-Mail des Vorschlags entfallen |
+| Betrag im QR-Code und im Vorschlag verschieden | Betrag aus dem QR-Code, Sicherheit 1.0 |
+| Art seit dem Export deaktiviert | keine Art, Sicherheit 0; Zusatzfelder und Klassifikationen entfallen, übrige Felder bleiben |
+| Zusatzfeld seit dem Export entfernt | dieses Feld fehlt, Upload angenommen |
+| Unbekannte Eigenschaft in der Hülle | Upload abgelehnt, nichts angelegt |
+| Sicherheit fehlt | Feld «bitte prüfen» |
+| Datei schon vorhanden | `DUBLETTE`, Vorschlag verfällt, bestehendes Dokument unverändert |
+| PDF ohne PDF/A-Fassung | Eingangskorb mit `pdfa_fehlt` und Vorschlag, ohne QR-Werte |
+| Verarbeitung endgültig gescheitert | `FEHLER`, Vorschlag bleibt für die erneute Verarbeitung |
+| Übernahme des Vorschlags endgültig gescheitert, mit und ohne `pdfa_fehlt` | Eingangskorb ohne Vorschlag |
+| Benutzer ändert das Dokument vor der Übernahme | Änderung bleibt, Vorschlag wird nicht eingetragen |
+| Mandant mit aktiven Steuerkategorien | Vorschlag ohne Steuervorschläge, übrige Felder vollständig |
+
+**Ausgaben des Werkzeugs:** Der Bericht des bestehenden Drive-Imports nennt Pfade. Die neue Betriebsart nennt nur
+laufende Nummer, Status und Fehlercode; die Zuordnung der Nummer zur Datei steht in einer lokalen Protokolldatei mit
+Rechten 600.
+
+**Vertrauen:** Der Vorschlag ist eine Eingabe von aussen. Das Token vom Scope `import` erhält damit kein neues Recht:
+Es kann weder bestätigen noch archivieren, und die Werte erscheinen nur als Vorschlag. Texte werden wie andere
+Eingaben begrenzt und nur als Text dargestellt.
+
+**Qualität:** Auf den Macs steht Gemma 4 26B zur Verfügung, im Betrieb läuft Gemma 4 31B. Die Abnahme nach Spec 01
+gilt nur für den Betriebsstand und darf nicht auf das lokale Modell übertragen werden. Markiert werden nur Felder unter
+der Schwelle (17.6); ein falscher Wert mit hoher Sicherheit fällt darum nur durch die Herkunft «lokal vorbereitet» und
+die Durchsicht beim Bestätigen auf. Darum vergleicht Aufgabe 29.15 vor dem ersten echten Einsatz beide Modelle mit
+synthetischen Belegen aus `tools/golden_synth` und zählt dabei die falschen Werte über der Schwelle; der
+zurückgehaltene Teil des Golden-Datensatzes bleibt ausgeschlossen (ADR-012).
+
+**Was weiter Kosten verursacht:** Einbettungen für die Suche, Chat, Wissensbasis und der Steuer-Nachlauf laufen
+unverändert über Infomaniak. Steuervorschläge sind im Format v1 nicht enthalten.
+
+**Nutzen, vorläufig geschätzt:** Mit CHF 0.75 je Million Ausgabe-Tokens (Preisliste 08.11.2026, exkl. MWST) für alle
+Tokens und angenommenen 5'000 bis 10'000 Tokens je Beleg kosten 1'000 Belege CHF 3.75 bis 7.50. Gemessen ist das nicht.
+Die Tokens je Aufruf und Mandant speichert das Archiv bereits (Spec 01, 7.8); damit lässt sich der Nutzen später
+belegen.
+
+**Folgeänderungen mit der Umsetzung (29.12, 29.13):** ADR-006 (dritter Weg neben
+Vorschlag des Archivs und Generatoren), Spec 01, 2.5, 7.1 und 7.7, OpenAPI-Beschreibung, Benutzeranleitung und
+Bedrohungsmodell.
+
+**Abgelehnte Alternativen:**
+- **Generator-Schnittstelle mit ausgelesenen Werten:** archiviert ohne Bestätigung; ein Lesefehler wäre bis zum Ende
+  der Aufbewahrungsfrist gesperrt.
+- **Archiv ruft ein Modell auf dem Mac auf:** das Archiv hinge von einem privaten Gerät ab und bräuchte einen Weg ins
+  Heimnetz.
+- **PDF/A und Volltext lokal erzeugen und mitliefern:** das Archiv könnte die Fassung nicht mehr selbst verantworten.
