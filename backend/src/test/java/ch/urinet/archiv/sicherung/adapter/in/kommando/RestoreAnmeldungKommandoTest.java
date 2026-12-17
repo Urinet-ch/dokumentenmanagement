@@ -3,6 +3,7 @@ package ch.urinet.archiv.sicherung.adapter.in.kommando;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -27,6 +29,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
@@ -45,6 +48,12 @@ class RestoreAnmeldungKommandoTest {
     private static final Clock FESTE_UHR = Clock.fixed(Instant.ofEpochSecond(1_700_000_000L), ZoneOffset.UTC);
     private static final String ID_BENUTZER = "11111111-1111-1111-1111-111111111111";
     private static final String ID_CLIENT = "22222222-2222-2222-2222-222222222222";
+    private static final String ID_DOKUMENT = "44444444-4444-4444-4444-444444444444";
+    private static final String DOKUMENTE = "/api/v1/dokumente?groesse=1";
+    private static final String VERWORFENE_DOKUMENTE = "/api/v1/dokumente?status=VERWORFEN&groesse=1";
+    private static final String LEERE_DOKUMENTE = "{\"treffer\":[],\"gesamt\":0,\"facetten\":[]}";
+    private static final String EIN_DOKUMENT =
+            "{\"treffer\":[{\"id\":\"" + ID_DOKUMENT + "\"}],\"gesamt\":1,\"facetten\":[]}";
 
     private WireMockServer server;
 
@@ -98,8 +107,8 @@ class RestoreAnmeldungKommandoTest {
         server.stubFor(delete(urlEqualTo("/admin/realms/urinet-archiv/clients/" + ID_CLIENT))
                 .willReturn(aResponse().withStatus(204)));
 
-        Path restore = Files.createDirectory(temp.resolve("restore"));
-        Files.writeString(restore.resolve(RestoreProbeKommando.INDEX_DATEI), index(), StandardCharsets.UTF_8);
+        Path restore = wiederherstellungAnlegen(temp,
+                "urinet-wissenszaehler-v2\nprobe\t0\t0\t1\n", "probe");
         Path password = temp.resolve("admin-password");
         Files.writeString(password, ADMIN_PASSWORT_MARKER, StandardCharsets.UTF_8);
         AtomicInteger zufallsaufrufe = new AtomicInteger();
@@ -110,7 +119,7 @@ class RestoreAnmeldungKommandoTest {
                     case 0 -> "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
                     case 1 -> OTP_GEHEIMNIS_MARKER;
                     default -> PASSWORT_MARKER;
-                }, FESTE_UHR);
+                }, FESTE_UHR, new Wissenszaehlvergleich(null));
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
         ByteArrayOutputStream stderr = new ByteArrayOutputStream();
 
@@ -167,8 +176,8 @@ class RestoreAnmeldungKommandoTest {
                 .willReturn(aResponse().withStatus(204)));
         server.stubFor(delete(urlEqualTo("/admin/realms/urinet-archiv/clients/" + ID_CLIENT))
                 .willReturn(aResponse().withStatus(204)));
-        Path restore = Files.createDirectory(temp.resolve("restore"));
-        Files.writeString(restore.resolve(RestoreProbeKommando.INDEX_DATEI), index(), StandardCharsets.UTF_8);
+        Path restore = wiederherstellungAnlegen(temp,
+                "urinet-wissenszaehler-v2\nprobe\t0\t0\t1\n", "probe");
         Path password = temp.resolve("admin-password");
         Files.writeString(password, ADMIN_PASSWORT_MARKER, StandardCharsets.UTF_8);
         AtomicInteger zufallsaufrufe = new AtomicInteger();
@@ -178,7 +187,7 @@ class RestoreAnmeldungKommandoTest {
                     case 0 -> "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
                     case 1 -> OTP_GEHEIMNIS_MARKER;
                     default -> PASSWORT_MARKER;
-                }, FESTE_UHR);
+                }, FESTE_UHR, new Wissenszaehlvergleich(null));
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
         ByteArrayOutputStream stderr = new ByteArrayOutputStream();
 
@@ -199,13 +208,14 @@ class RestoreAnmeldungKommandoTest {
         server.stubFor(post(urlPathEqualTo("/realms/master/protocol/openid-connect/token"))
                 .willReturn(json(400, "{\"error\":\"invalid_grant\","
                         + "\"error_description\":\"secret-response-marker " + ADMIN_PASSWORT_MARKER + "\"}")));
-        Path restore = Files.createDirectory(temp.resolve("restore"));
-        Files.writeString(restore.resolve(RestoreProbeKommando.INDEX_DATEI), index(), StandardCharsets.UTF_8);
+        Path restore = wiederherstellungAnlegen(temp,
+                "urinet-wissenszaehler-v2\nprobe\t0\t0\t1\n", "probe");
         Path password = temp.resolve("admin-password");
         Files.writeString(password, ADMIN_PASSWORT_MARKER, StandardCharsets.UTF_8);
         RestoreAnmeldungKommando kommando = new RestoreAnmeldungKommando(new ObjectMapper(), HttpClient.newHttpClient(),
                 restore, "archiv-admin", password, URI.create(server.baseUrl()), URI.create(server.baseUrl()), true,
-                () -> "cccccccc-cccc-cccc-cccc-cccccccccccc", FESTE_UHR);
+                () -> "cccccccc-cccc-cccc-cccc-cccccccccccc", FESTE_UHR,
+                new Wissenszaehlvergleich(null));
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
         ByteArrayOutputStream stderr = new ByteArrayOutputStream();
 
@@ -282,6 +292,153 @@ class RestoreAnmeldungKommandoTest {
     }
 
     @Test
+    void prueftAlleMandantenAuchWennAlleDokumentenlistenLeerSind(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200, LEERE_DOKUMENTE)));
+        server.stubFor(get(urlEqualTo(VERWORFENE_DOKUMENTE)).willReturn(json(200, LEERE_DOKUMENTE)));
+        RestoreAnmeldungKommando kommando = kommandoErzeugen(temp,
+                "urinet-wissenszaehler-v2\nalpha\t0\t0\t0\nbeta\t0\t0\t0\n", "alpha", "beta");
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()),
+                stream(new ByteArrayOutputStream()));
+
+        assertThat(exit).isZero();
+        assertThat(angelegteMandanten()).containsExactly("alpha", "beta");
+        server.verify(2, getRequestedFor(urlEqualTo(DOKUMENTE)));
+        server.verify(2, getRequestedFor(urlEqualTo(VERWORFENE_DOKUMENTE)));
+        server.verify(2, deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER)));
+        server.verify(2, deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/clients/" + ID_CLIENT)));
+    }
+
+    @Test
+    void prueftLeerenUndBefuelltenMandantenInEinemLauf(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        antwortenNacheinander(DOKUMENTE, new int[] {200, 200}, LEERE_DOKUMENTE, EIN_DOKUMENT);
+        server.stubFor(get(urlEqualTo(VERWORFENE_DOKUMENTE)).willReturn(json(200, LEERE_DOKUMENTE)));
+        RestoreAnmeldungKommando kommando = kommandoErzeugen(temp,
+                "urinet-wissenszaehler-v2\nalpha\t0\t0\t0\nbeta\t0\t0\t1\n", "alpha", "beta");
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()),
+                stream(new ByteArrayOutputStream()));
+
+        assertThat(exit).isZero();
+        assertThat(angelegteMandanten()).containsExactly("alpha", "beta");
+    }
+
+    @Test
+    void prueftAlleMandantenMitDokumenten(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200, EIN_DOKUMENT)));
+        RestoreAnmeldungKommando kommando = kommandoErzeugen(temp,
+                "urinet-wissenszaehler-v2\nalpha\t0\t0\t1\nbeta\t0\t0\t2\n", "alpha", "beta");
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()),
+                stream(new ByteArrayOutputStream()));
+
+        assertThat(exit).isZero();
+        assertThat(angelegteMandanten()).containsExactly("alpha", "beta");
+        server.verify(2, getRequestedFor(urlEqualTo(DOKUMENTE)));
+    }
+
+    @Test
+    void lehntTrefferMitUngueltigerIdAb(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200,
+                "{\"treffer\":[{\"id\":\"keine-uuid\"}],\"gesamt\":1,\"facetten\":[]}")));
+        RestoreAnmeldungKommando kommando = kommandoErzeugen(temp,
+                "urinet-wissenszaehler-v2\nprobe\t0\t0\t1\n", "probe");
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(stderr));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(stderr.toString(StandardCharsets.UTF_8))
+                .contains("Phase «Geschützter Aufruf»", "HTTP-Status 200", "Exit-Code 3");
+    }
+
+    @Test
+    void akzeptiertBeiPositivemSollAuchEinNurVerworfenesDokument(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200, LEERE_DOKUMENTE)));
+        server.stubFor(get(urlEqualTo(VERWORFENE_DOKUMENTE)).willReturn(json(200, EIN_DOKUMENT)));
+        RestoreAnmeldungKommando kommando = kommandoErzeugen(temp,
+                "urinet-wissenszaehler-v2\nprobe\t0\t0\t1\n", "probe");
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()),
+                stream(new ByteArrayOutputStream()));
+
+        assertThat(exit).isZero();
+        server.verify(getRequestedFor(urlEqualTo(VERWORFENE_DOKUMENTE)));
+    }
+
+    @Test
+    void meldetLeereTrefferlistenTrotzPositivemSoll(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200, LEERE_DOKUMENTE)));
+        server.stubFor(get(urlEqualTo(VERWORFENE_DOKUMENTE)).willReturn(json(200, LEERE_DOKUMENTE)));
+        RestoreAnmeldungKommando kommando = kommandoErzeugen(temp,
+                "urinet-wissenszaehler-v2\nprobe\t0\t0\t1\n", "probe");
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(stderr));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(stderr.toString(StandardCharsets.UTF_8))
+                .contains("Phase «Geschützter Aufruf»", "HTTP-Status 200", "Exit-Code 3");
+    }
+
+    @Test
+    void meldetTrefferTrotzSollwertNullAuchWennDerTrefferVerworfenIst(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200, LEERE_DOKUMENTE)));
+        server.stubFor(get(urlEqualTo(VERWORFENE_DOKUMENTE)).willReturn(json(200, EIN_DOKUMENT)));
+        RestoreAnmeldungKommando kommando = kommandoErzeugen(temp,
+                "urinet-wissenszaehler-v2\nprobe\t0\t0\t0\n", "probe");
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(stderr));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(stderr.toString(StandardCharsets.UTF_8))
+                .contains("Phase «Geschützter Aufruf»", "HTTP-Status 200", "Exit-Code 3");
+    }
+
+    @Test
+    void fehlenderDokumentzaehlerImFormatV1VerlangtWeiterhinEinenTreffer(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200, LEERE_DOKUMENTE)));
+        RestoreAnmeldungKommando kommando = kommandoErzeugen(temp,
+                "urinet-wissenszaehler-v1\nprobe\t0\t0\n", "probe");
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(stderr));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(stderr.toString(StandardCharsets.UTF_8))
+                .contains("Phase «Geschützter Aufruf»", "HTTP-Status 200", "Exit-Code 3");
+        server.verify(0, getRequestedFor(urlEqualTo(VERWORFENE_DOKUMENTE)));
+    }
+
+    @Test
+    void raeumtNachFehlerBeimZweitenMandantenBeideWegwerfIdentitaetenAuf(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        antwortenNacheinander(DOKUMENTE, new int[] {200, 401}, EIN_DOKUMENT,
+                "{\"fehlercode\":\"OIDC_TOKEN_UNGUELTIG\"}");
+        RestoreAnmeldungKommando kommando = kommandoErzeugen(temp,
+                "urinet-wissenszaehler-v2\nalpha\t0\t0\t1\nbeta\t0\t0\t1\n", "alpha", "beta");
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(stderr));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(angelegteMandanten()).containsExactly("alpha", "beta");
+        assertThat(stderr.toString(StandardCharsets.UTF_8))
+                .contains("Phase «Geschützter Aufruf»", "HTTP-Status 401", "Exit-Code 3");
+        server.verify(2, deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER)));
+        server.verify(2, deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/clients/" + ID_CLIENT)));
+    }
+
+    @Test
     void meldetBeimNichtErreichbarenKeycloakNurDieTransportfehlerklasse(@TempDir Path temp) throws Exception {
         URI keycloakUrl = URI.create(server.baseUrl());
         server.stop();
@@ -311,31 +468,110 @@ class RestoreAnmeldungKommandoTest {
                         server.baseUrl() + "/admin/realms/urinet-archiv/clients/" + ID_CLIENT)));
     }
 
+    private void anmeldungStubben() {
+        server.stubFor(post(urlPathEqualTo("/realms/master/protocol/openid-connect/token"))
+                .willReturn(json(200, "{\"access_token\":\"" + ADMIN_TOKEN_MARKER + "\"}")));
+        server.stubFor(get(urlEqualTo("/admin/realms/urinet-archiv/roles/inhaber"))
+                .willReturn(json(200, "{\"id\":\"33333333-3333-3333-3333-333333333333\",\"name\":\"inhaber\"}")));
+        server.stubFor(post(urlEqualTo("/admin/realms/urinet-archiv/users"))
+                .willReturn(aResponse().withStatus(201).withHeader("Location",
+                        server.baseUrl() + "/admin/realms/urinet-archiv/users/" + ID_BENUTZER)));
+        server.stubFor(post(urlEqualTo("/admin/realms/urinet-archiv/clients"))
+                .willReturn(aResponse().withStatus(201).withHeader("Location",
+                        server.baseUrl() + "/admin/realms/urinet-archiv/clients/" + ID_CLIENT)));
+        server.stubFor(put(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER + "/reset-password"))
+                .willReturn(aResponse().withStatus(204)));
+        server.stubFor(put(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER))
+                .willReturn(aResponse().withStatus(204)));
+        server.stubFor(post(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER
+                + "/role-mappings/realm")).willReturn(aResponse().withStatus(204)));
+        server.stubFor(post(urlPathEqualTo("/realms/urinet-archiv/protocol/openid-connect/token"))
+                .willReturn(json(200, "{\"access_token\":\"" + BENUTZER_TOKEN_MARKER + "\"}")));
+        server.stubFor(delete(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER))
+                .willReturn(aResponse().withStatus(204)));
+        server.stubFor(delete(urlEqualTo("/admin/realms/urinet-archiv/clients/" + ID_CLIENT))
+                .willReturn(aResponse().withStatus(204)));
+    }
+
+    private void antwortenNacheinander(String url, int[] status, String... antworten) {
+        assertThat(status).hasSize(antworten.length);
+        String szenario = "Antwortfolge " + url;
+        for (int i = 0; i < antworten.length; i++) {
+            var zuordnung = get(urlEqualTo(url)).inScenario(szenario)
+                    .whenScenarioStateIs(i == 0 ? Scenario.STARTED : "Antwort " + i)
+                    .willReturn(json(status[i], antworten[i]));
+            if (i + 1 < antworten.length) {
+                zuordnung.willSetStateTo("Antwort " + (i + 1));
+            }
+            server.stubFor(zuordnung);
+        }
+    }
+
+    private List<String> angelegteMandanten() throws Exception {
+        List<String> mandanten = new ArrayList<>();
+        for (var ereignis : server.getAllServeEvents()) {
+            if (ereignis.getRequest().getUrl().equals("/admin/realms/urinet-archiv/users")) {
+                mandanten.add(new ObjectMapper().readTree(ereignis.getRequest().getBodyAsString())
+                        .path("attributes").path("mandant").path(0).asText());
+            }
+        }
+        return mandanten.stream().sorted().toList();
+    }
+
     private RestoreAnmeldungKommando kommandoErzeugen(Path temp) throws Exception {
         return kommandoErzeugen(temp, URI.create(server.baseUrl()));
     }
 
     private RestoreAnmeldungKommando kommandoErzeugen(Path temp, URI keycloakUrl) throws Exception {
-        Path restore = Files.createDirectory(temp.resolve("restore"));
-        Files.writeString(restore.resolve(RestoreProbeKommando.INDEX_DATEI), index(), StandardCharsets.UTF_8);
+        return kommandoErzeugen(temp, keycloakUrl, "urinet-wissenszaehler-v2\nprobe\t0\t0\t1\n", "probe");
+    }
+
+    private RestoreAnmeldungKommando kommandoErzeugen(Path temp, String zaehler, String... mandanten)
+            throws Exception {
+        return kommandoErzeugen(temp, URI.create(server.baseUrl()), zaehler, mandanten);
+    }
+
+    private RestoreAnmeldungKommando kommandoErzeugen(Path temp, URI keycloakUrl, String zaehler,
+                                                       String... mandanten) throws Exception {
+        Path restore = wiederherstellungAnlegen(temp, zaehler, mandanten);
         Path password = temp.resolve("admin-password");
         Files.writeString(password, ADMIN_PASSWORT_MARKER, StandardCharsets.UTF_8);
         return new RestoreAnmeldungKommando(new ObjectMapper(), HttpClient.newHttpClient(), restore,
                 "archiv-admin", password, keycloakUrl, keycloakUrl, true,
-                () -> "dddddddd-dddd-dddd-dddd-dddddddddddd", FESTE_UHR);
+                () -> "dddddddd-dddd-dddd-dddd-dddddddddddd", FESTE_UHR,
+                new Wissenszaehlvergleich(null));
     }
 
     private static com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder json(int status, String body) {
         return aResponse().withStatus(status).withHeader("Content-Type", "application/json").withBody(body);
     }
 
-    private static String index() {
-        return "db\t-\t-\t" + hash(1) + "\n"
-                + "keycloak\t-\t-\t" + hash(2) + "\n"
-                + "realm\t-\t-\t" + hash(3) + "\n"
-                + "schluessel\t-\t-\t" + hash(4) + "\n"
-                + "inventar\tprobe\t-\t" + hash(5) + "\n"
-                + "bucket\tprobe\t0\t" + hash(6) + "\n";
+    private static Path wiederherstellungAnlegen(Path temp, String wissenszaehler, String... mandanten)
+            throws Exception {
+        Path restore = Files.createDirectory(temp.resolve("restore"));
+        Files.writeString(restore.resolve(RestoreProbeKommando.INDEX_DATEI), index(mandanten),
+                StandardCharsets.UTF_8);
+        Path realmInhalt = Files.createDirectory(temp.resolve("realm-inhalt"));
+        Files.writeString(realmInhalt.resolve("wissenszaehler.tsv"), wissenszaehler, StandardCharsets.UTF_8);
+        Process tar = new ProcessBuilder("tar", "-cf", restore.resolve(hash(3)).toString(),
+                "-C", realmInhalt.toString(), "wissenszaehler.tsv").start();
+        assertThat(tar.waitFor()).isZero();
+        return restore;
+    }
+
+    private static String index(String... mandanten) {
+        StringBuilder index = new StringBuilder("db\t-\t-\t").append(hash(1)).append('\n')
+                .append("keycloak\t-\t-\t").append(hash(2)).append('\n')
+                .append("realm\t-\t-\t").append(hash(3)).append('\n')
+                .append("schluessel\t-\t-\t").append(hash(4)).append('\n');
+        int hash = 5;
+        for (String mandant : mandanten) {
+            index.append("inventar\t").append(mandant).append("\t-\t").append(hash(hash)).append('\n');
+            hash++;
+            index.append("bucket\t").append(mandant).append("\t0\t").append(hash(hash)).append('\n');
+            hash++;
+        }
+        return index.toString();
     }
 
     private static String hash(int wert) {
