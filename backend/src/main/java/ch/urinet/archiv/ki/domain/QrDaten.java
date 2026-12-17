@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  * bleibt dann leer und gilt als unsicher.
  */
 public record QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
-                      String zahlungsempfaenger, boolean betragUngueltig) {
+                      String zahlungsempfaenger, boolean betragUngueltig, QrErgebnis pruefergebnis) {
 
     /**
      * Swiss Payments Code 2.0, Betrag: höchstens 12 Zeichen, nur Ziffern mit Punkt, bis 999'999'999.99. Strenger als das
@@ -22,7 +22,16 @@ public record QrDaten(String iban, BigDecimal betrag, String waehrung, String re
 
     public QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
                    String zahlungsempfaenger) {
-        this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, false);
+        this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, false, null);
+    }
+
+    public QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
+                   String zahlungsempfaenger, boolean betragUngueltig) {
+        this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, betragUngueltig, null);
+    }
+
+    static boolean betragGueltig(String text) {
+        return BETRAG.matcher(text).matches();
     }
 
     /**
@@ -34,14 +43,28 @@ public record QrDaten(String iban, BigDecimal betrag, String waehrung, String re
         if (payload == null) {
             return Optional.empty();
         }
-        String[] z = payload.split("\\r?\\n", -1);
-        if (z.length < 31 || !"SPC".equals(z[0].strip())) {
+        QrErgebnis ergebnis = QrPruefung.pruefen(payload);
+        String[] z = new String[31];
+        int zeile = 0;
+        int start = 0;
+        for (int i = 0; i <= payload.length() && zeile < z.length; i++) {
+            if (i != payload.length() && payload.charAt(i) != '\n') {
+                continue;
+            }
+            int ende = i > start && payload.charAt(i - 1) == '\r' ? i - 1 : i;
+            if (zeile == 0 || zeile == 3 || zeile == 5 || zeile == 18 || zeile == 19 || zeile == 27 || zeile == 28) {
+                z[zeile] = payload.substring(start, ende).strip();
+            }
+            zeile++;
+            start = i + 1;
+        }
+        if (zeile < 31 || !"SPC".equals(z[0])) {
             return Optional.empty();
         }
-        String text = z[18].strip();
-        boolean gueltig = text.isEmpty() || BETRAG.matcher(text).matches();
+        String text = z[18];
+        boolean gueltig = text.isEmpty() || betragGueltig(text);
         BigDecimal betrag = text.isEmpty() || !gueltig ? null : new BigDecimal(text);
-        return Optional.of(new QrDaten(z[3].strip(), betrag, z[19].strip(), z[27].strip(),
-                z[28].strip().isEmpty() ? null : z[28].strip(), z[5].strip(), !gueltig));
+        return Optional.of(new QrDaten(z[3], betrag, z[19], z[27],
+                z[28].isEmpty() ? null : z[28], z[5], !gueltig, ergebnis));
     }
 }
