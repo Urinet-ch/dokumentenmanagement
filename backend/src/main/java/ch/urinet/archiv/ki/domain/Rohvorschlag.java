@@ -1,7 +1,9 @@
 package ch.urinet.archiv.ki.domain;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -29,9 +31,10 @@ public record Rohvorschlag(String art, String titel, String datum, String partne
             });
         }
         sicherheit = kopie;
-        dynamischeWerte = dynamischeWerte == null ? Map.of() : Map.copyOf(dynamischeWerte);
+        dynamischeWerte = dynamischeWerte == null ? Map.of()
+                : Collections.unmodifiableMap(new LinkedHashMap<>(dynamischeWerte));
         dynamischeSicherheit = dynamischeSicherheit == null ? Map.of()
-                : Map.copyOf(dynamischeSicherheit);
+                : Collections.unmodifiableMap(new LinkedHashMap<>(dynamischeSicherheit));
         steuerVorschlaege = steuerVorschlaege == null ? List.of() : List.copyOf(steuerVorschlaege);
     }
 
