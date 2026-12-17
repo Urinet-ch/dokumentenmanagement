@@ -1276,7 +1276,7 @@
       "email": "inhaber-privat-archiv@example.invalid",
       "emailVerified": true,
       "firstName": "Inhaber",
-      "lastName": "urinet",
+      "lastName": "privat",
       "attributes": {
         "mandant": [
           "fabian-aschwanden"

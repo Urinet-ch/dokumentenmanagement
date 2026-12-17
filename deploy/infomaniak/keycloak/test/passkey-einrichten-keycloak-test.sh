@@ -161,15 +161,15 @@ vorlage --ereignisse > "$temp/ereignisse-aus.log" 2>&1 || status=$?
 [[ $status == 1 ]] && grep -q '^Abbruch: Die Ereignisse des Realms sind ausgeschaltet' "$temp/ereignisse-aus.log"
 kcadm update realms/urinet-archiv -s eventsEnabled=true >/dev/null
 kcadm update realms/urinet-archiv -s 'enabledEventTypes=[]' >/dev/null
-# Verhalten von Keycloak 26.8.3 bei leerer Liste: bleibt sie leer oder füllt Keycloak Vorgaben ein? Die Vorlage bricht nur bei leerer Liste ab.
+# Verhalten von Keycloak bei leerer Liste: bleibt sie leer oder füllt Keycloak Vorgaben ein? Die Vorlage bricht nur bei leerer Liste ab.
 kcadm get realms/urinet-archiv --fields enabledEventTypes | jq -c '"Liste nach Setzen von []: \(.enabledEventTypes | length) Typ(en)"' -r
 status=0
 vorlage --ereignisse > "$temp/ereignisse-leer.log" 2>&1 || status=$?
 if kcadm get realms/urinet-archiv --fields enabledEventTypes | jq -e '(.enabledEventTypes // []) | length == 0' >/dev/null; then
   [[ $status == 1 ]] && grep -q '^Abbruch: Die Liste enabledEventTypes ist leer' "$temp/ereignisse-leer.log"
-  echo "5a. Leere Typenliste (bleibt in 26.8.3 leer): Abbruch, nichts geändert."
+  echo "5a. Leere Typenliste bleibt leer: Abbruch, nichts geändert."
 else
-  echo "5a. Keycloak 26.8.3 füllt eine leere Typenliste selbst auf; der Abbruch bei leerer Liste greift dort nicht."
+  echo "5a. Keycloak füllt eine leere Typenliste selbst auf; der Abbruch bei leerer Liste greift dort nicht."
 fi
 kcadm update realms/urinet-archiv -s "enabledEventTypes=$(jq -c '.enabledEventTypes' "$temp/typen-vorher.json")" >/dev/null
 

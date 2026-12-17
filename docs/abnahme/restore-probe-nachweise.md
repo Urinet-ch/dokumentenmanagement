@@ -14,7 +14,7 @@ Der erste Lauf von 20:00 bis 20:27 scheiterte, weil Keycloak mit dem zu kleinen
 CPU-Anteil zu langsam war. #1411 setzte den Anteil gemäss Req 16.30 auf
 0.6 CPU.
 
-Der zweite Lauf von 21:33 bis 21:52 (19 Minuten) war auf dem Betriebssystem
+Der zweite Lauf von 21:33 bis 21:52 (19 Minuten) war in der Betriebsumgebung
 erfolgreich: Stufe A, Mandant `urinet`, Sicherung aus der Nacht vom
 15.12.2026, sieben Artefakte. Die Wiederherstellung meldete 266 Versionen,
 0 fehlend, 0 überzählig und 0 abweichend. Der Prüflauf meldete 31 Dateien,
