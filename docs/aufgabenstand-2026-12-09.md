@@ -24,10 +24,16 @@ Freigabe durch Fabian; die Bereinigung ist nicht erfolgt.
 **Nach der ersten Nacht, 17.12.2026:** Die erste tägliche Sicherung mit beiden Mandanten war erfolgreich.
 Das erste Tagesmanifest vom 16.12. wurde für beide Mandanten erzeugt, signiert, mit zwei Zeitstempeln
 und Sperrfrist versehen; die Prüfläufe ergaben keine Abweichung. Laut Fabian sind die Monatsbericht-Mails
-beider Mandanten angekommen; damit sind Versandweg und Empfänger für diese Mails belegt. Der Auftragsalarm
-aus #1449 ist nicht deployt und nicht nachgewiesen; auch der Alarm bei fehlender Sicherung, Restore auf
-Stufe B, Zweitkopie und Passkeys bleiben unbelegt. Die Taskhaken und die offenen Bedingungen von 44.7
-werden dadurch nicht geändert.
+beider Mandanten angekommen; damit sind Versandweg und Empfänger für diese Mails belegt. Die Zweitkopie
+wird täglich abgeholt und von der Restore-Probe gelesen; der Lauf vom 15.12. stammt daraus.
+Restore-Probe auf Stufe B und private Mandantenabdeckung bleiben offen. Die Taskhaken und die offenen
+Bedingungen von 44.7 werden dadurch nicht geändert.
+
+**Zweiter Deploy am 17.12.2026:** Commit `de6c2f5a0` wurde mit Lauf `50005349350` erfolgreich auf Stufe B
+deployt. Die Migration mit Changeset 230 verursachte einen Unterbruch von rund vier Minuten. Bei der
+lesenden Nachprüfung waren die Dienste gesund, die App-Rechte auf beiden Alarmtabellen wie vorgesehen,
+`Cache-Control: no-cache` auf den Seiten der Web-App und keine Fehler im Log festgestellt. Die Anmeldung
+beider Inhaber nach diesem Deploy sowie die Zustellung einer Auftragsalarm-Mail sind noch offen.
 
 ## Übersicht
 
@@ -81,8 +87,8 @@ ist nicht freigegeben, die Bedingungen und der Taskhaken bleiben offen.
 |---|---|---|---|
 | Stufenwerte und Repo-Prüfungen | Spec 01, 31.2 | **offen**; der Speicherbudget-Patch im Deploy-Workflow ist übernommen, ein Betriebsnachweis fehlt. [Patchstand](betrieb/workflow-patches-stand.md), [Tasks](../.kiro/specs/01-archiv-kern/tasks.md) | 17.12. |
 | Speichermessung und Schutzmassnahmen | Spec 01, 31.3 | **erledigt** gemäss Taskdatei und [Messbericht](spikes/stufe-a-speicher.md); die gesonderte Prüfung beim Wechsel bleibt erforderlich. | 17.12. |
-| Sicherung und vollständige Restore-Probe | Spec 01, 31.4 | **teilweise nachgewiesen, insgesamt offen**; der Systemlauf vom 15.12. für `urinet` auf Stufe A genügt für den Wechsel. Zweitkopie und private Restore-Probe auf Stufe B bleiben offen. [Laufnachweis](betrieb/restore-probe-lauf-2026-12.md), [Nachweisentwurf](abnahme/restore-probe-nachweise.md) | verschobene Nachweise vor 31.8 |
-| Überwachung und Alarmierung | Spec 01, 31.5 | **offen**; Auftragsalarm #1449 auf `main`, aber nicht deployt; Zustellung offen. Bis zum Nachweis täglich manuell prüfen; übrige Nachweise unverändert. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) | Auftragsalarme vor 31.8 |
+| Sicherung und vollständige Restore-Probe | Spec 01, 31.4 | **teilweise nachgewiesen, insgesamt offen**; der Systemlauf vom 15.12. für `urinet` auf Stufe A genügt für den Wechsel und stammt aus der Zweitkopie. Restore-Probe auf Stufe B und private Mandantenabdeckung bleiben offen. [Laufnachweis](betrieb/restore-probe-lauf-2026-12.md), [Nachweisentwurf](abnahme/restore-probe-nachweise.md) | verschobene Nachweise vor 31.8 |
+| Überwachung und Alarmierung | Spec 01, 31.5 | **offen**; Auftragsalarm mit Deploy vom 17.12. ausgerollt, Zustellung und übrige Nachweise offen. Bis zum Nachweis täglich manuell prüfen. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) | Auftragsalarme vor 31.8 |
 | Synthetischer Probelauf | Spec 09, 29.10 | **teilweise lokal geprobt**; kein vollständiger Scan, Stage-A-Lauf und Gate nicht bewertet. [Abnahmebericht](abnahme/09-probelauf.md), PR #1262 | vor Schreibstopp 16.12. |
 | Security-Abnahme Priorität 1 | Spec 13, 44.7 | **offen**; die passive Staging-Baseline ist dokumentiert (#1468), Prüfliste und Berichtsfreigabe bleiben offen. [Go/No-go](betrieb/go-no-go-18-12.md), [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md) | Bedingungen vor 31.8 |
 | Wechsel, Bereinigung und Stufe-B-Start | Spec 01, 31.7 | **teilweise erfolgt, insgesamt offen**; Deploy 16.12., Bereinigung und Nachweise ausstehend. [Wechselprotokoll-Vorlage](abnahme/wechsel-stufe-b-vorlage.md), [Drehbuch](betrieb/wechsel-stufe-b.md) | Bereinigung frühestens 17.12., 13:22 Uhr, nach allen Prüfungen |
@@ -101,11 +107,11 @@ nicht prüfbare Punkte der erfolgten Mandantenprüfung und den Schreibschutz sep
 nachweisen. [Go/No-go](betrieb/go-no-go-18-12.md),
 [Mandantenablauf](betrieb/produktivgang-beide-mandanten.md),
 [Wechseldrehbuch](betrieb/wechsel-stufe-b.md).
-Zweitkopie, private Restore-Probe, Fehlerauftragsalarme und die genannten
+Private Restore-Probe, Fehlerauftragsalarme und die genannten
 Bedingungen zu 44.7 bleiben vor 31.8 nachzuweisen (Entscheid Fabian 16.12.2026).
 [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md).
 
-**Als Nächstes:** Passkeys und die noch offenen Alarmzustellungen nachweisen.
+**Als Nächstes:** Post-Deploy-Anmeldung beider Inhaber, Zustellung der Auftragsalarm-Mail und Passkeys nachweisen.
 Am 17.12. frühestens ab 13:22 Uhr nach erfolgreicher Vorprüfung, Freigabe und
 erfüllten Fristen und Sperren den Stufe-A-Bestand bereinigen. Bei fehlendem Nachweis
 oder nicht erfüllter Frist: Bereinigung verschieben.
@@ -187,7 +193,7 @@ Abhängigkeiten der Specs.
 | Bereich | Einordnung |
 |---|---|
 | Go und Betrieb | #1437, #1438, #1441, #1443, #1444, #1442, #1451 und #1455 führen Planung, Generalprobe und Betriebsstand nach; #1446 ergänzt die Mandantenanlage, #757 die Stufenwerte und #1459 die lesende Bucket-Zuordnung. Kein Merge ersetzt einen Betriebsnachweis. |
-| Überwachung und Security | #1449 ergänzt den Auftragsalarm, noch ohne Deploy; #1448 und #1450 ergänzen die Betriebsprüfung. 31.5 und 44.7 bleiben offen. |
+| Überwachung und Security | #1449 ergänzt den Auftragsalarm; mit dem Deploy vom 17.12. ausgerollt, Zustellung offen. #1448 und #1450 ergänzen die Betriebsprüfung. 31.5 und 44.7 bleiben offen. |
 | KI und Stichprobe | #1445 ergänzt die Aufgaben 18.6 und 18.7 für nach dem Go; #1452, #1453 und #1457 behandeln Anweisung und Golden-Lauf. Die private KI-Freigabe bleibt offen. |
 | Qualität und Abhängigkeiten | #1436, #1439, #1440, #1399, #1447, #1454, #1456 und #1460 betreffen Verarbeitung, Tests, Abhängigkeiten und CI; daraus folgt kein neuer Taskhaken. |
 
@@ -205,6 +211,10 @@ Seit #1463 folgten #1468 (passive Baseline), #1464 (Gate-Kennung), #1470 (PWA),
 (Geschäftsjahr und Gate-Stand), #1461 (Testabgleich) und #1466 (weitere Tests).
 Die erneute Zählung ergibt 294 erledigte und 107 offene Checkboxen; die Merges ersetzen
 keine offenen Betriebsnachweise.
+
+Am 17.12. wurden #1467, #1477, #1478, #1479, #1481 und #1483 gemergt.
+Diese Merges ändern keine der hier als offen ausgewiesenen Betriebsprüfungen;
+Taskhaken bleiben massgeblich.
 
 Die vollständigen Aufgaben, Abhängigkeiten und allfälligen Teilnachweise stehen
 in den verlinkten `tasks.md`-Dateien. Für Spec 08 ist der Status im

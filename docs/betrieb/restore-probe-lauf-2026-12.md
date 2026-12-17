@@ -1,9 +1,16 @@
 # Restore-Probe – Laufstand Dezember 2026
 
 **ERGEBNIS:** Der Systemlauf vom 15.12.2026 war im zweiten Versuch auf Stufe A erfolgreich.
-Er genügt für den Wechsel (Entscheid Fabian 16.12.2026), belegt aber weder die Wiederherstellung aus der
-Zweitkopie noch die private Mandantenabdeckung oder die Sperrprüfung mit Quellstufe B. Zweitkopie und private
-Abdeckung sind auf B vor den ersten echten Belegen nachzuweisen; 31.9 folgt separat nach dem Echtbeleg-Probelauf.
+Workflow-Lauf `49640762636` verwendete bereits die Zweitkopie. Das Restore-Probe-Skript liest die
+Sicherungsläufe und Artefakte aus diesem Sicherungsbestand. Der Lauf genügt für den Wechsel
+(Entscheid Fabian 16.12.2026), belegt aber weder eine Restore-Probe auf Stufe B noch die private
+Mandantenabdeckung oder die Sperrprüfung mit Quellstufe B.
+
+Zwei Vorprobeläufe auf unterschiedlichen Rechnern waren erfolgreich; der Bericht steht in
+[#1482](https://github.com/Urinet-ch/dokumentenmanagement/pull/1482). Die Restore-Probe auf Stufe B
+ist noch nicht gelaufen. Voraussetzungen sind ein neuer Vollexport für `urinet` nach dem Bucketwechsel
+und ein Probe-Bucket für den privaten Mandanten. Für echte Belege muss zusätzlich die Korrektur aus
+Auftrag `kbrestorekette` vorliegen. 31.9 folgt separat nach dem Echtbeleg-Probelauf.
 
 Dieses Dokument hält den begrenzten Systemnachweis und den lokalen Teststand fest. Für den freigegebenen Ablauf gilt
 [Restore-Probe: Diagnose](./restore-probe-diagnose.md).
@@ -15,14 +22,19 @@ Dieses Dokument hält den begrenzten Systemnachweis und den lokalen Teststand fe
 | 20:00–20:27 | Gescheitert: Keycloak war mit dem zu kleinen CPU-Anteil zu langsam. #1411 setzte den Anteil gemäss Req 16.30 auf 0.6 CPU. |
 | 21:33–21:52 | Erfolgreich auf dem Betriebssystem, Stufe A, Mandant `urinet`, mit der Sicherung aus der Nacht vom 15.12.2026 und sieben Artefakten; Dauer 19 Minuten. Das Archiv war danach wieder erreichbar. |
 
+Die Sicherung für beide Mandanten in der Nacht auf den 17.12.2026 verlief ohne Fehler.
+Die Zweitkopie wird täglich abgeholt; die Restore-Probe liest daraus. Der Lauf vom 15.12.
+stammt bereits aus der Zweitkopie (Workflow-Lauf `49640762636`).
+
 Wiederherstellung: 266 Versionen, 0 fehlend, 0 überzählig und 0 abweichend.
 Prüflauf: 31 Dateien, 31 Versionen, 267 Manifeste und 0 Abweichungen.
 Die Sperrprüfung meldete 245 Versionen ohne Sperre. In Quellstufe A sind die
 Versionen ungesperrt (Entscheid vom 06.12.2026); der Nachweis der Sperren mit
 Quellstufe B steht aus.
 
-Nicht nachgewiesen sind Quellstufe B, Mandant `fabian-aschwanden`, der Abruf
-der Zweitkopie und der Wiederanlauf auf einem neuen Server. Die offenen
+Nicht nachgewiesen sind Quellstufe B, der private Mandant und der Wiederanlauf
+auf einem neuen System. Eine Restore-Probe auf Stufe B hat noch nicht
+stattgefunden. Die offenen
 Gesamtkriterien und weiteren Prüfungen bleiben in den
 [Restore-Probe-Nachweisen](../abnahme/restore-probe-nachweise.md) erfasst.
 

@@ -1,6 +1,6 @@
 # Entwurf: Nachweise zur Restore-Probe
 
-Stand: 15.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
+Stand: 17.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
 benötigt. Dieser Entwurf sammelt den Nachweisstand für die Aufgaben 31.4 und
 31.11–31.15. Der Systemlauf vom 15.12. belegt nur den unten beschriebenen
 Umfang; er nimmt keine Gesamtaufgabe ab und setzt keine Haken in `tasks.md`.
@@ -22,11 +22,23 @@ erfolgreich: Stufe A, Mandant `urinet`, Sicherung aus der Nacht vom
 erreichbar.
 
 Die Sperrprüfung meldete 245 Versionen ohne Sperre; die Versionen in
-Quellstufe A sind gemäss Entscheid vom 06.12.2026 ungesperrt. Die
-Sperrprüfung mit Quellstufe B, Mandant `fabian-aschwanden`, der Abruf der
-Zweitkopie und der Wiederanlauf auf einem neuen Server sind nicht
-nachgewiesen. Weitere Angaben und der lokale Stand stehen im
+Quellstufe A sind gemäss Entscheid vom 06.12.2026 ungesperrt. Workflow-Lauf
+`49640762636` vom 15.12.2026 stammt bereits aus der Zweitkopie. Das
+Restore-Probe-Skript liest Sicherungsläufe und Artefakte aus dem
+Sicherungsbestand. Die private Mandantenabdeckung, eine Restore-Probe auf
+Stufe B und der Wiederanlauf auf einem neuen System sind nicht nachgewiesen.
+Weitere Angaben und der lokale Stand stehen im
 [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
+
+Die Sicherung für beide Mandanten in der Nacht auf den 17.12.2026 verlief
+ohne Fehler. Die Zweitkopie wird täglich abgeholt; die Restore-Probe liest
+daraus. Zwei Vorprobeläufe auf unterschiedlichen Rechnern waren erfolgreich;
+der Bericht steht in
+[#1482](https://github.com/Urinet-ch/dokumentenmanagement/pull/1482).
+Eine Restore-Probe auf Stufe B hat noch nicht stattgefunden. Voraussetzungen
+sind ein neuer Vollexport für `urinet` nach dem Bucketwechsel und ein
+Probe-Bucket für den privaten Mandanten. Für echte Belege muss zusätzlich
+die Korrektur aus Auftrag `kbrestorekette` vorliegen.
 
 ## Vor Beginn
 
@@ -52,13 +64,13 @@ die angegebenen Seiteneffekte geprüft sind.
 
 Fabian / Infra / QA: Zuerst 29.10 und die Voraussetzungen 31.11–31.15 sowie
 die Ressourcen- und Alarmprüfung freigeben, danach 31.4 mit synthetischen Daten
-und vollständiger Zweitkopie nachweisen. Erst nach dokumentiertem Probe-Ende,
+und Restore-Probe aus der Zweitkopie durchführen. Erst nach dokumentiertem Probe-Ende,
 API-Wiederanlauf und Abschluss der Exporte den Schreibstopp im
 [Wechseldrehbuch](../betrieb/wechsel-stufe-b.md#vorprüfung--vor-dem-wartungsfenster)
 herstellen. Das Gate startet die API nach der Probe wieder; eine Probe nach
 dem Schreibstopp ist ohne unabhängig wirksamen Schreibschutz nicht zulässig.
-Der Lauf vom 15.12. belegt den oben beschriebenen Teilumfang, nicht die
-vollständige Zweitkopie oder die weiteren offenen Prüfungen. Der freigegebene
+Der Lauf vom 15.12. belegt den oben beschriebenen Teilumfang aus der
+Zweitkopie, aber nicht die weiteren offenen Prüfungen. Der freigegebene
 isolierte Testweg und mehrere Negativtests bleiben offen (siehe «Fehlt noch»);
 der Lauf allein ist kein Wechsel-Go.
 
@@ -190,8 +202,10 @@ weder alle manuellen Abnahmekriterien noch die negativen Fehlerfälle.
 
 **Vorhanden:** Die beiden grünen Workflow-Läufe oben weisen eine erfolgreiche
 Restore-Probe mit zehn Artefakten aus. Der Systemlauf vom 15.12. belegt den
-oben beschriebenen Stufe-A-Teilumfang mit sieben Artefakten; der Abruf der
-Zweitkopie ist damit nicht nachgewiesen.
+oben beschriebenen Stufe-A-Teilumfang mit sieben Artefakten und stammt aus
+der Zweitkopie (Workflow-Lauf `49640762636`). Das Skript
+`archiv-restore-probe.sh` liest Sicherungsmetadaten und Artefakte aus dem
+konfigurierten Sicherungsbestand.
 
 **Noch durch Fabian zu prüfen:** Mit synthetischen Testdaten feststellen und im
 Wechselprotokoll festhalten, dass `backup`, `check` und `restore` erfolgreich
