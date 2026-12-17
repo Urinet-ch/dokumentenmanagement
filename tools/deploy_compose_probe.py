@@ -282,7 +282,8 @@ def baue_image(tag, backend, timeout=3600):
     ausfuehren(
         [
             "mvn", "-ntp", "-f", str(backend / "pom.xml"), "package", "-Dmaven.test.skip=true",
-            "-Dquarkus.oidc.health.enabled=false",
+            "-Dquarkus.oidc.health.enabled=false", "-Dquarkus.quinoa=false",
+            "-Dquarkus.http.test-port=18976",
         ],
         cwd=backend.parent,
         timeout=timeout,
@@ -459,7 +460,16 @@ def starte_und_warte(project, override, service, compose_file):
     )
 
 
+def dienst_stoppen(project, override, service, compose_file):
+    ausfuehren(
+        compose_command(project, override, "stop", service, compose_file=compose_file),
+        env=probe_env(),
+        timeout=60,
+    )
+
+
 def migration_ausfuehren(project, override, output_file, compose_file):
+    start = time.monotonic()
     result = subprocess.run(
         compose_command(project, override, "run", "--rm", "--no-deps", "migration", compose_file=compose_file),
         env=probe_env(),
@@ -473,24 +483,101 @@ def migration_ausfuehren(project, override, output_file, compose_file):
     if result.returncode != 0:
         print(result.stdout, file=sys.stderr, end="" if result.stdout.endswith("\n") else "\n")
         raise ProbeFehler(f"Migrationslauf fehlgeschlagen (Exit {result.returncode}).")
-    print("Migration erfolgreich abgeschlossen.")
+    dauer = time.monotonic() - start
+    print(f"Migration erfolgreich abgeschlossen ({dauer:.1f} Sekunden).")
+    return dauer
 
 
-def mandant_anlegen(project, override, temp, db_image, tenant_image, api_image, compose_file):
+def sql_im_db_ausfuehren(project, override, compose_file, sql):
+    result = subprocess.run(
+        compose_command(
+            project, override, "exec", "--no-TTY", "db", "psql", "--no-psqlrc",
+            "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "archiv", "-qAt", "-F", "|",
+            compose_file=compose_file,
+        ),
+        env=probe_env(),
+        input=sql,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=30,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise ProbeFehler(f"Lokale SQL-Prüfung fehlgeschlagen (Exit {result.returncode}).")
+    return result.stdout.strip()
+
+
+def alten_fehlerauftrag_anlegen(project, override, compose_file):
+    ausgabe = sql_im_db_ausfuehren(
+        project, override, compose_file,
+        """
+        insert into public.auftrag (mandant, typ, nutzlast, status, fehler, beendet)
+        values ('urinet', 'TEST_DEPLOY_PROBE_ALT', '{}'::jsonb, 'FEHLER', 'synthetisch', clock_timestamp())
+        returning id;
+        """,
+    )
+    try:
+        return int(ausgabe)
+    except ValueError as exc:
+        raise ProbeFehler("Der synthetische Vorversionsauftrag erhielt keine gültige ID.") from exc
+
+
+def alarm_migration_pruefen(project, override, compose_file, alter_auftrag):
+    ausgabe = sql_im_db_ausfuehren(
+        project, override, compose_file,
+        """
+        begin;
+        set local role archiv_app;
+        insert into public.auftrag (mandant, typ, nutzlast, status, fehler, beendet)
+        values ('urinet', 'TEST_DEPLOY_PROBE_NEU', '{}'::jsonb, 'FEHLER', 'synthetisch', clock_timestamp())
+        returning id;
+        commit;
+        """,
+    )
+    try:
+        neuer_auftrag = int(ausgabe)
+    except ValueError as exc:
+        raise ProbeFehler("Der synthetische Fehlerauftrag erhielt keine gültige ID.") from exc
+    pruefung = sql_im_db_ausfuehren(
+        project, override, compose_file,
+        f"""
+        select
+          has_table_privilege('archiv_app', 'public.auftrag_alarm', 'SELECT')::int,
+          has_table_privilege('archiv_app', 'public.auftrag_alarm', 'INSERT')::int,
+          has_table_privilege('archiv_app', 'public.auftrag_alarm', 'UPDATE')::int,
+          has_table_privilege('archiv_app', 'public.auftrag_alarm', 'DELETE')::int,
+          has_table_privilege('archiv_app', 'public.auftrag_alarm_takt', 'SELECT')::int,
+          has_table_privilege('archiv_app', 'public.auftrag_alarm_takt', 'INSERT')::int,
+          has_table_privilege('archiv_app', 'public.auftrag_alarm_takt', 'UPDATE')::int,
+          has_table_privilege('archiv_app', 'public.auftrag_alarm_takt', 'DELETE')::int,
+          (select count(*) from public.auftrag_alarm where auftrag_id = {alter_auftrag}),
+          (select count(*) from public.auftrag_alarm where auftrag_id = {neuer_auftrag});
+        """,
+    )
+    if pruefung != "1|0|1|1|1|1|1|0|0|1":
+        raise ProbeFehler("Auftragsalarm-Migration, App-Rechte oder Altbestandprüfung weicht ab.")
+    print("Auftragsalarm-Migration, App-Rechte und Abgrenzung alter/neuer Fehler geprüft.")
+
+
+def mandant_anlegen(project, override, temp, db_image, tenant_image, api_image, compose_file, mandant_code):
     tenant_override = yaml_override(
         temp, project, db_image, tenant_image, api_image, migration_dev=True, override_name="mandant"
     )
     pruefe_compose_isolation(project, tenant_override, compose_file, temp)
-    output_file = temp / "tenant-create.log"
+    output_file = temp / f"tenant-create-{mandant_code}.log"
     command = """
 set -eu
+mandant_code=$1
 log=/tmp/mandant-anlegen.log
 mvn -o -ntp -f pom.xml -Dmaven.repo.local=/opt/maven-repository \\
-  '-Dquarkus.args=mandant anlegen urinet' -Dquarkus.quinoa=false \\
+  "-Dquarkus.args=mandant anlegen $mandant_code" -Dquarkus.quinoa=false \\
+  -Dquarkus.http.test-port=18976 \\
+  -Dquarkus.s3.aws.credentials.type=anonymous \\
   -Dquarkus.test.continuous-testing=disabled quarkus:dev >"$log" 2>&1 &
 pid=$!
 while kill -0 "$pid" 2>/dev/null; do
-  if grep -Fq 'Mandant urinet angelegt:' "$log"; then
+  if grep -Fq "Mandant $mandant_code angelegt:" "$log"; then
     kill -TERM "$pid"
     wait "$pid" || true
     cat "$log"
@@ -508,7 +595,7 @@ done
 status=0
 wait "$pid" || status=$?
 cat "$log"
-grep -Fq 'Mandant urinet angelegt:' "$log" && exit 0
+grep -Fq "Mandant $mandant_code angelegt:" "$log" && exit 0
 exit "$status"
 """
     command = [
@@ -533,10 +620,6 @@ exit "$status"
             "-e",
             "SMALLRYE_CONFIG_SOURCE_FILE_LOCATIONS=/run/secrets",
             "-e",
-            "QUARKUS_S3_AWS_CREDENTIALS_STATIC_PROVIDER_ACCESS_KEY_ID=${s3_app_zugang_id}",
-            "-e",
-            "QUARKUS_S3_AWS_CREDENTIALS_STATIC_PROVIDER_SECRET_ACCESS_KEY=${s3_app_zugang_geheimnis}",
-            "-e",
             "ARCHIV_ENTWICKLUNG_MINIO_PORT=9000",
             "-e",
             "QUARKUS_OIDC_TENANT_ENABLED=false",
@@ -547,13 +630,15 @@ exit "$status"
             "-e",
             "QUARKUS_HTTP_HOST_ENABLED=false",
             "-e",
-            "MAVEN_OPTS=-Djansi.tmpdir=/var/lib/archiv/arbeit -Xmx1024m "
+            "MAVEN_OPTS=-Djansi.tmpdir=/tmp -Xmx1024m "
             "-XX:MaxMetaspaceSize=256m -XX:ReservedCodeCacheSize=32m -Xss512k -XX:+UseSerialGC",
             "--entrypoint",
             "/bin/sh",
             "migration",
             "-c",
             command,
+            "probe",
+            mandant_code,
             compose_file=compose_file,
         ),
     ]
@@ -567,10 +652,12 @@ exit "$status"
         check=False,
     )
     output_file.write_text(result.stdout, encoding="utf-8")
-    if result.returncode != 0 or "Mandant urinet angelegt:" not in result.stdout:
+    if result.returncode != 0 or f"Mandant {mandant_code} angelegt:" not in result.stdout:
         print(result.stdout, file=sys.stderr, end="" if result.stdout.endswith("\n") else "\n")
-        raise ProbeFehler(f"Mandant konnte mit der Vorversion nicht angelegt werden (Exit {result.returncode}).")
-    print("Vorversionsdatenbank mit Mandant vorbereitet.")
+        raise ProbeFehler(
+            f"Mandant «{mandant_code}» konnte mit der Vorversion nicht angelegt werden (Exit {result.returncode})."
+        )
+    print(f"Vorversionsmandant «{mandant_code}» angelegt.")
 
 
 def api_bereit(project, override, compose_file):
@@ -663,14 +750,44 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
         starte_und_warte(project, override, "db", compose_file)
         migration_ausfuehren(project, override, migration_log, compose_file)
         if upgrade:
-            mandant_anlegen(project, override, temp, db_tag, tenant_tag, base_tag, compose_file)
+            for mandant_code in ("urinet", "fabian-aschwanden"):
+                mandant_anlegen(
+                    project, override, temp, db_tag, tenant_tag, base_tag, compose_file, mandant_code
+                )
+            alter_auftrag = alten_fehlerauftrag_anlegen(project, override, compose_file)
+            starte_und_warte(project, override, "api", compose_file)
+            api_bereit(project, override, compose_file)
+            dienst_stoppen(project, override, "api", compose_file)
+            unterbruch_start = time.monotonic()
             override, compose_file = head_override, head_compose
             migration_ausfuehren(project, override, migration_log, compose_file)
         starte_und_warte(project, override, "werkzeuge", compose_file)
         starte_und_warte(project, override, "api", compose_file)
         api_bereit(project, override, compose_file)
         if upgrade:
+            alarm_migration_pruefen(project, override, compose_file, alter_auftrag)
+            print(f"Unterbruch bis Readiness nach dem Upgrade: {time.monotonic() - unterbruch_start:.1f} Sekunden.")
             sicherungskommando_pruefen(project, override, compose_file)
+            dienst_stoppen(project, override, "api", compose_file)
+            alte_version_bereit = False
+            rueckweg_fehler = None
+            try:
+                alte_override = yaml_override(
+                    temp, project, db_tag, base_tag, base_tag, override_name=f"{name}-rueckweg"
+                )
+                starte_und_warte(project, alte_override, "api", base_compose)
+                api_bereit(project, alte_override, base_compose)
+                alte_version_bereit = True
+            except ProbeFehler as exc:
+                rueckweg_fehler = str(exc)
+            finally:
+                dienst_stoppen(project, override, "api", head_compose)
+            if alte_version_bereit:
+                print("Vorversions-API nach der Migration bereit.")
+            else:
+                print(f"Vorversions-API nach der Migration nicht bereit: {rueckweg_fehler}")
+            starte_und_warte(project, head_override, "api", head_compose)
+            api_bereit(project, head_override, head_compose)
     except (ProbeFehler, subprocess.TimeoutExpired) as exc:
         print(f"Fehler im Fall «{name}»: {exc}", file=sys.stderr)
         logs_ausgeben(project, override, migration_log, compose_file)

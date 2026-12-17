@@ -34,7 +34,7 @@ def fuehre_probe_aus(command, timeout):
 
 class DeployComposeProbeTest(unittest.TestCase):
     def test_app_image_baut_mit_werkzeugdatei_im_isolierten_kontext(self):
-        with tempfile.TemporaryDirectory() as verzeichnis, patch.object(probe, "ausfuehren"):
+        with tempfile.TemporaryDirectory() as verzeichnis, patch.object(probe, "ausfuehren") as run:
             backend = Path(verzeichnis) / "backend"
             docker = backend / "src/main/docker"
             docker.mkdir(parents=True)
@@ -43,6 +43,7 @@ class DeployComposeProbeTest(unittest.TestCase):
             probe.baue_image("beispiel", backend)
             self.assertEqual("synthetisch", (backend / "werkzeug-dienst.py").read_text())
             self.assertIn("!werkzeug-dienst.py", (backend / ".dockerignore").read_text().splitlines())
+            self.assertIn("-Dquarkus.http.test-port=18976", run.call_args_list[0].args[0])
 
     def test_isolation_weist_fremde_ressourcen_und_secrets_zurueck(self):
         with tempfile.TemporaryDirectory() as verzeichnis:
@@ -83,6 +84,9 @@ class DeployComposeProbeTest(unittest.TestCase):
              patch.object(probe, "starte_und_warte") as start, \
              patch.object(probe, "migration_ausfuehren") as migration, \
              patch.object(probe, "mandant_anlegen") as anlegen, \
+             patch.object(probe, "alten_fehlerauftrag_anlegen", return_value=42) as alter_auftrag, \
+             patch.object(probe, "alarm_migration_pruefen") as alarm_pruefen, \
+             patch.object(probe, "dienst_stoppen") as stop, \
              patch.object(probe, "api_bereit"), \
              patch.object(probe.subprocess, "run") as docker:
             docker.return_value.returncode = 0
@@ -92,9 +96,73 @@ class DeployComposeProbeTest(unittest.TestCase):
                                   head, base, upgrade=True)
             self.assertEqual([base, head], [ruf.args[-1] for ruf in migration.call_args_list])
             self.assertNotEqual(migration.call_args_list[0].args[1], migration.call_args_list[1].args[1])
-            self.assertEqual(base, anlegen.call_args.args[-1])
-            self.assertEqual([base, head, head], [ruf.args[-1] for ruf in start.call_args_list])
-            self.assertEqual(["db", "werkzeuge", "api"], [ruf.args[2] for ruf in start.call_args_list])
+            self.assertEqual(
+                ["urinet", "fabian-aschwanden"],
+                [ruf.args[-1] for ruf in anlegen.call_args_list],
+            )
+            self.assertTrue(all(ruf.args[-2] == base for ruf in anlegen.call_args_list))
+            alter_auftrag.assert_called_once()
+            alarm_pruefen.assert_called_once()
+            self.assertEqual(42, alarm_pruefen.call_args.args[-1])
+            self.assertEqual(
+                [base, base, head, head, base, head],
+                [ruf.args[-1] for ruf in start.call_args_list],
+            )
+            self.assertEqual(
+                ["db", "api", "werkzeuge", "api", "api", "api"],
+                [ruf.args[2] for ruf in start.call_args_list],
+            )
+            self.assertEqual(3, stop.call_count)
+
+    def test_mandantenanlage_verwendet_anonyme_ablage_und_den_angegebenen_code(self):
+        with tempfile.TemporaryDirectory() as verzeichnis, \
+             patch.object(probe, "yaml_override", return_value=Path(verzeichnis) / "mandant.override.yml"), \
+             patch.object(probe, "pruefe_compose_isolation"), \
+             patch.object(
+                 probe.subprocess,
+                 "run",
+                 return_value=subprocess.CompletedProcess(
+                     ["docker"], 0, stdout="Mandant fabian-aschwanden angelegt:"
+                 ),
+             ) as run:
+            temp = Path(verzeichnis)
+            probe.mandant_anlegen(
+                "kbdep-test", Path("basis.override.yml"), temp, "db", "tenant", "api", Path("basis.yml"),
+                "fabian-aschwanden",
+            )
+
+        args = run.call_args.args[0]
+        self.assertTrue(any("-Dquarkus.s3.aws.credentials.type=anonymous" in arg for arg in args))
+        self.assertFalse(any("STATIC_PROVIDER_ACCESS_KEY_ID" in arg or
+                             "STATIC_PROVIDER_SECRET_ACCESS_KEY" in arg for arg in args))
+        self.assertTrue(any("-Dquarkus.http.test-port=18976" in arg for arg in args))
+        self.assertIn("probe", args)
+        self.assertEqual("fabian-aschwanden", args[args.index("probe") + 1])
+        self.assertTrue(any("mandant anlegen $mandant_code" in arg for arg in args))
+
+    def test_migration_misst_laufzeit(self):
+        with tempfile.TemporaryDirectory() as verzeichnis, \
+             patch.object(
+                 probe.subprocess,
+                 "run",
+                 return_value=subprocess.CompletedProcess(["docker"], 0, stdout="migration"),
+             ), \
+             patch.object(probe.time, "monotonic", side_effect=(10.0, 12.5)):
+            output = Path(verzeichnis) / "migration.log"
+            dauer = probe.migration_ausfuehren("kbdep-test", Path("override.yml"), output, Path("compose.yml"))
+            self.assertEqual(2.5, dauer)
+            self.assertEqual("migration", output.read_text())
+
+    def test_alarm_migration_prueft_app_rechte_und_neue_ereignisse(self):
+        with patch.object(probe, "sql_im_db_ausfuehren", side_effect=("43", "1|0|1|1|1|1|1|0|0|1")) as sql:
+            probe.alarm_migration_pruefen("kbdep-test", Path("override.yml"), Path("compose.yml"), 12)
+        self.assertIn("set local role archiv_app", sql.call_args_list[0].args[3])
+        self.assertIn("auftrag_id = 12", sql.call_args_list[1].args[3])
+
+    def test_alarm_migration_weist_unpassende_app_rechte_zurueck(self):
+        with patch.object(probe, "sql_im_db_ausfuehren", side_effect=("43", "1|1|1|1|1|1|1|0|0|1")):
+            with self.assertRaises(probe.ProbeFehler):
+                probe.alarm_migration_pruefen("kbdep-test", Path("override.yml"), Path("compose.yml"), 12)
 
     def test_timeout_beim_entfernen_des_migrationscontainers_raeumt_compose_trotzdem_auf(self):
         with tempfile.TemporaryDirectory() as verzeichnis, \
