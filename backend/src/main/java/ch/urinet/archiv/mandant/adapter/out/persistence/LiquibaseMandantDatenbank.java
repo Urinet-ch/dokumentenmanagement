@@ -233,6 +233,7 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
                             'aktiv', a.aktiv,
                             'selbstAusgestellt', a.selbst_ausgestellt,
                             'belegnummerMuster', to_jsonb(coalesce(a.belegnummer_muster, '{}'::text[])),
+                            'qrReferenzMuster', a.qr_referenz_muster,
                             'fremdbelegArt', a.fremdbeleg_art,
                             'ohneZahlungsdatenArt', a.ohne_zahlungsdaten_art,
                             'kiVorschlag', a.ki_vorschlag,
