@@ -112,6 +112,28 @@ class KorrekturLernenTest {
         assertThat(korrigiert("titel")).isEqualTo(vorher + 1);
     }
 
+    @Test
+    void lokaleKorrekturZaehltGetrenntUndErzeugtKeinBeispiel() throws SQLException {
+        UUID id = dokument();
+        KiBeispielPort.Lernstand lokal = new KiBeispielPort.Lernstand(VORHER.vorschlag(), VORHER.volltext(),
+                Optional.empty(), Optional.empty(), true);
+        double vorher = korrigiert("titel");
+        Counter lokalVorher = kennzahlen.find("archiv.ki.lokal.feld.korrigiert")
+                .tags("feld", "titel", "mandant", URINET.wert()).counter();
+        double lokalStand = lokalVorher == null ? 0 : lokalVorher.count();
+
+        assertThatThrownBy(() -> inTransaktion(() -> {
+            lernen.lernen(URINET, id, lokal, ergebnis("Lernprobe", null, null));
+            throw new IllegalStateException("Rollback");
+        })).hasMessage("Rollback");
+        inTransaktion(() -> lernen.lernen(URINET, id, lokal, ergebnis("Lernprobe", null, null)));
+
+        assertThat(beispiele(id)).isZero();
+        assertThat(korrigiert("titel")).isEqualTo(vorher);
+        assertThat(kennzahlen.get("archiv.ki.lokal.feld.korrigiert")
+                .tags("feld", "titel", "mandant", URINET.wert()).counter().count()).isEqualTo(lokalStand + 1);
+    }
+
     /** Ohne Währung im Vorschlag und in der Eingabe ist der gespeicherte Standard CHF keine Korrektur. */
     @Test
     void standardWaehrungZaehltNurGegenEineVorgeschlageneWaehrung() throws SQLException {

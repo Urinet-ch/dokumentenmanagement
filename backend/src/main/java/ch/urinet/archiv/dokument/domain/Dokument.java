@@ -21,9 +21,23 @@ public record Dokument(UUID id, String art, String titel, LocalDate datum, Insta
                        LocalDate sperreBis, boolean fristAbgelaufen, String zusatz, int version, String fehler,
                        boolean pdfaFehlt, Integer seiten, UUID partnerId, String partnerName, String kiVorschlag,
                        String kiSicherheit, String projekt, String dateiname, DokumentFinanz finanz,
-                       DokumentVertrag vertrag, UUID stapelId, Integer stapelVon, Integer stapelBis) {
+                       DokumentVertrag vertrag, UUID stapelId, Integer stapelVon, Integer stapelBis,
+                       String lokalesModell) {
 
     public static final String PERSONAL = "PERSONAL";
+
+    public Dokument(UUID id, String art, String titel, LocalDate datum, Instant eingang, String quelle,
+                    List<String> tags, String vertraulichkeit, String personBenutzer, String erstelltVon,
+                    DokumentStatus status, Instant bestaetigt, Integer geschaeftsjahr, LocalDate aufbewahrenBis,
+                    LocalDate sperreBis, boolean fristAbgelaufen, String zusatz, int version, String fehler,
+                    boolean pdfaFehlt, Integer seiten, UUID partnerId, String partnerName, String kiVorschlag,
+                    String kiSicherheit, String projekt, String dateiname, DokumentFinanz finanz,
+                    DokumentVertrag vertrag, UUID stapelId, Integer stapelVon, Integer stapelBis) {
+        this(id, art, titel, datum, eingang, quelle, tags, vertraulichkeit, personBenutzer, erstelltVon, status,
+                bestaetigt, geschaeftsjahr, aufbewahrenBis, sperreBis, fristAbgelaufen, zusatz, version, fehler,
+                pdfaFehlt, seiten, partnerId, partnerName, kiVorschlag, kiSicherheit, projekt, dateiname, finanz,
+                vertrag, stapelId, stapelVon, stapelBis, null);
+    }
 
     public Dokument {
         Objects.requireNonNull(id, "id");

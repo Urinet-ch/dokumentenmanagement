@@ -86,3 +86,8 @@ bleibt unverändert; der Vorbehalt zur Sicherheitsschwelle ist damit erfüllt.
 - P3, P10, P11; tech.md Regeln 5 und 6
 - Aufgaben 0.3, 0.5, 0.6, 3.2, 3.3, 3.4, 3.6, 4.7, 4.8
 - ADR-001, ADR-007, ADR-009, ADR-011
+
+## Nachtrag 17.12.2026 (lokal vorbereitete Vorschläge)
+Ein Import-Token kann einen lokal vorbereiteten Rohvorschlag mit einer Datei übergeben (Spec 09, Requirement 17).
+Das Archiv bearbeitet ihn ohne eigenen Modellaufruf nach. Die Bestätigung durch einen Menschen bleibt erforderlich;
+Korrekturen werden getrennt gezählt und nicht als Beispiele verwendet. Der Generator-Weg bleibt unverändert.

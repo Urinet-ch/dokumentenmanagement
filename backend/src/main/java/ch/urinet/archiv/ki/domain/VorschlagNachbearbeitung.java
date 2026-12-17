@@ -8,11 +8,13 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -51,9 +53,11 @@ public final class VorschlagNachbearbeitung {
                 Merkmale.Frist.cpu(Duration.ofMillis(100))).vorschlag();
     }
 
-    public record Ergebnis(Vorschlag vorschlag, List<Integer> abgebrochen) {
+    public record Ergebnis(Vorschlag vorschlag, List<Integer> abgebrochen, boolean artAusRohvorschlag,
+                           Set<String> qrFelder) {
         public Ergebnis {
             abgebrochen = List.copyOf(abgebrochen);
+            qrFelder = Set.copyOf(qrFelder);
         }
     }
 
@@ -61,7 +65,24 @@ public final class VorschlagNachbearbeitung {
                                                   ErfassungMandant mandant, List<ArtEintrag> arten,
                                                   List<KiKlassifikation> klassifikationen, LocalDate eingang,
                                                   Merkmale.Frist frist) {
+        return bearbeiteMitProtokoll(v, qr, text, mandant, arten, klassifikationen, eingang, frist, false);
+    }
+
+    public static Ergebnis bearbeiteMitProtokoll(Rohvorschlag v, Optional<QrDaten> qr, String text,
+                                                  ErfassungMandant mandant, List<ArtEintrag> arten,
+                                                  List<KiKlassifikation> klassifikationen, LocalDate eingang,
+                                                  Merkmale.Frist frist, boolean lokalerVorschlag) {
+        return bearbeiteMitProtokoll(v, qr, text, mandant, arten, klassifikationen, eingang, frist, lokalerVorschlag,
+                arten.stream().anyMatch(a -> a.gruppen().contains("finanz")));
+    }
+
+    public static Ergebnis bearbeiteMitProtokoll(Rohvorschlag v, Optional<QrDaten> qr, String text,
+                                                  ErfassungMandant mandant, List<ArtEintrag> arten,
+                                                  List<KiKlassifikation> klassifikationen, LocalDate eingang,
+                                                  Merkmale.Frist frist, boolean lokalerVorschlag,
+                                                  boolean finanzartAktiv) {
         Map<Feld, BigDecimal> sicherheit = new EnumMap<>(Feld.class);
+        Set<String> qrFelder = new HashSet<>();
         for (Feld f : Feld.values()) {
             if (!f.mitSicherheit()) {
                 continue;
@@ -101,18 +122,21 @@ public final class VorschlagNachbearbeitung {
             qrHinweis = new QrHinweis(false, q.pruefergebnis().grund(), 1);
             if (leer(waehrung) && ("CHF".equals(q.waehrung()) || "EUR".equals(q.waehrung()))) {
                 waehrung = q.waehrung();
+                qrFelder.add("waehrung");
             }
             if (!leer(q.waehrung())) {
                 sicherheit.put(Feld.WAEHRUNG, BigDecimal.ZERO);
             }
             if (betrag == null && betrag(q.betrag()) != null) {
                 betrag = betrag(q.betrag());
+                qrFelder.add("betrag");
             }
             if (q.betrag() != null || q.betragUngueltig()) {
                 sicherheit.put(Feld.BETRAG, BigDecimal.ZERO);
             }
             if (leer(qrReferenz) && !leer(q.referenz())) {
                 qrReferenz = q.referenz();
+                qrFelder.add("qrReferenz");
             }
             if (!leer(q.referenz())) {
                 sicherheit.put(Feld.QR_REFERENZ, BigDecimal.ZERO);
@@ -121,6 +145,11 @@ public final class VorschlagNachbearbeitung {
             if (!leer(q.zahlungsempfaenger())) {
                 if (leer(partner) && !kompakt(q.zahlungsempfaenger()).equals(kompakt(mandant.name()))) {
                     partner = q.zahlungsempfaenger();
+                    qrFelder.add("partnerName");
+                    if (lokalerVorschlag) {
+                        // Partnerangaben stammen zusammen aus einer Quelle (Spec 09, Req 17.5)
+                        partnerIban = null;
+                    }
                 }
                 sicherheit.put(Feld.PARTNER, BigDecimal.ZERO);
             }
@@ -134,20 +163,24 @@ public final class VorschlagNachbearbeitung {
         if (qrGueltig.isPresent()) {
             QrDaten q = qrGueltig.get();
             waehrung = q.waehrung();
+            qrFelder.add("waehrung");
             sicherheit.put(Feld.WAEHRUNG, BigDecimal.ONE);
             if (betrag(q.betrag()) != null) {
                 betrag = betrag(q.betrag());
                 sicherheit.put(Feld.BETRAG, BigDecimal.ONE);
+                qrFelder.add("betrag");
             }
             if (q.referenz() != null) {
                 qrReferenz = q.referenz();
                 sicherheit.put(Feld.QR_REFERENZ, BigDecimal.ONE);
+                qrFelder.add("qrReferenz");
             }
             // Zahlungsempfänger ist nur bei fremden Belegen die Gegenpartei
-            if (!qrVomMandant) {
+            if (!qrVomMandant && (!lokalerVorschlag || !leer(q.zahlungsempfaenger()))) {
                 partner = q.zahlungsempfaenger();
                 partnerIban = q.iban();
                 sicherheit.put(Feld.PARTNER, BigDecimal.ONE);
+                qrFelder.add("partnerName");
             }
         }
 
@@ -156,7 +189,8 @@ public final class VorschlagNachbearbeitung {
         boolean aussteller = !qrFremd && (qrVomMandant || kopfOderFussEnthaeltKennung(text, mandant));
         boolean musterGesetzt = false;
         List<Integer> abgebrochen = new ArrayList<>();
-        if (aussteller && belegnummer != null) {
+        if (aussteller && belegnummer != null
+                && (!lokalerVorschlag || artRoh == null || aktiv(arten, artRoh))) {
             List<ArtMuster> muster = muster(arten);
             for (int i = 0; i < muster.size(); i++) {
                 ArtMuster m = muster.get(i);
@@ -220,7 +254,7 @@ public final class VorschlagNachbearbeitung {
         // ohne Art keine Vorbelegung (das Dokument gilt bis zur Bestätigung als PERSONAL)
         String vertraulichkeit = standard.orElse(null);
         sicherheit.put(Feld.VERTRAULICHKEIT, sicherheit.get(Feld.ART));
-        if (arten.stream().noneMatch(a -> a.gruppen().contains("finanz"))) {
+        if (!finanzartAktiv) {
             finanzwerteEntfernen(sicherheit);
             partnerIban = null;
             belegnummer = null;
@@ -234,10 +268,11 @@ public final class VorschlagNachbearbeitung {
         dynamischeWerte.keySet().forEach(feld -> dynamischeSicherheit.put(feld,
                 sicherheitBegrenzen(v.dynamischeSicherheit().get(feld))));
         Vorschlag vorschlag = new Vorschlag(art, leer(v.titel()) ? null : v.titel().strip(), datum, partner,
-                v.partnerUid(), partnerIban, v.partnerEmail(), belegnummer, v.richtung(), betrag, waehrung,
+                v.partnerUid(), partnerIban, v.partnerEmail(), belegnummer,
+                lokalerVorschlag && !finanzartAktiv ? null : v.richtung(), betrag, waehrung,
                 faelligkeit, qrReferenz, vertraulichkeit, v.tags(), sicherheit, aussteller, umstufung,
                 dynamischeWerte, dynamischeSicherheit, Map.of(), List.of(), v.steuerVorschlaege(), qrHinweis);
-        return new Ergebnis(vorschlag, abgebrochen);
+        return new Ergebnis(vorschlag, abgebrochen, art != null && !musterGesetzt && umstufung == null, qrFelder);
     }
 
     private record ArtMuster(String muster, String art) {

@@ -136,6 +136,11 @@ class KiVorschlagHandlerFristTest {
                 mime);
         KiVorschlagSpeichern speichern = new KiVorschlagSpeichern(null, null, null, null) {
             @Override
+            public Optional<ch.urinet.archiv.ki.domain.Vorschlagsdatei> lokalenVorschlagLaden(UUID dokument) {
+                return Optional.empty();
+            }
+
+            @Override
             public Optional<KiStand> laden(UUID dokument) {
                 return Optional.of(stand);
             }

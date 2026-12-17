@@ -81,7 +81,8 @@ public class KiLernenSchritte {
 
     @Angenommen("die Zähler der Korrekturquote sind abgelesen")
     public void zaehlerAblesen() {
-        for (String name : List.of("archiv.ki.feld.bestaetigt", "archiv.ki.feld.korrigiert")) {
+        for (String name : List.of("archiv.ki.feld.bestaetigt", "archiv.ki.feld.korrigiert",
+                "archiv.ki.lokal.feld.bestaetigt", "archiv.ki.lokal.feld.korrigiert")) {
             for (String feld : List.of("titel", "datum", "partnerName", "vertraulichkeit", "art")) {
                 zaehlerVorher.put(name + "/" + feld, zaehler(name, feld));
             }
@@ -158,6 +159,22 @@ public class KiLernenSchritte {
         laeufe.put(name, lauf);
     }
 
+    @Angenommen("der Beleg «{word}» hat einen lokalen Vorschlag")
+    public void lokalerVorschlag(String name) throws Exception {
+        String json = "{\"format\":\"urinet-vorschlag-v1\",\"sha256\":\"" + "0".repeat(64)
+                + "\",\"modell\":\"Test\",\"felder\":{\"art\":{\"wert\":\"KORRESPONDENZ\"},"
+                + "\"titel\":{\"wert\":\"Rechnung Büromaterial\"},\"datum\":{\"wert\":\"2026-03-10\"},"
+                + "\"partnerName\":{\"wert\":\"Muster Bürobedarf AG\"},"
+                + "\"partnerIban\":{\"wert\":\"CH4431999123000889012\"}}}";
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement update = verbindung.prepareStatement(
+                     "update m_urinet.dokument set lokaler_vorschlag = ?, lokales_modell = 'Test' where id = ?")) {
+            update.setString(1, json);
+            update.setObject(2, belege.get(name));
+            assertThat(update.executeUpdate()).isEqualTo(1);
+        }
+    }
+
     @Angenommen("der Beleg «{word}» wurde von «{word}» erfasst")
     public void erfasser(String name, String benutzer) throws Exception {
         hilfe.dokumentAendern(MANDANT, belege.get(name), "erstellt_von = '" + Testanmeldung.sub(benutzer) + "'");
@@ -217,6 +234,14 @@ public class KiLernenSchritte {
                 .as("bestätigt %s", feld).isEqualTo(bestaetigt);
         assertThat(zaehler("archiv.ki.feld.korrigiert", feld) - zaehlerVorher.get("archiv.ki.feld.korrigiert/" + feld))
                 .as("korrigiert %s", feld).isEqualTo(korrigiert);
+    }
+
+    @Dann("die lokale Korrekturquote zählt für «{word}» {int} Bestätigung(en) und {int} Korrektur(en)")
+    public void lokaleQuote(String feld, int bestaetigt, int korrigiert) {
+        assertThat(zaehler("archiv.ki.lokal.feld.bestaetigt", feld)
+                - zaehlerVorher.get("archiv.ki.lokal.feld.bestaetigt/" + feld)).isEqualTo(bestaetigt);
+        assertThat(zaehler("archiv.ki.lokal.feld.korrigiert", feld)
+                - zaehlerVorher.get("archiv.ki.lokal.feld.korrigiert/" + feld)).isEqualTo(korrigiert);
     }
 
     @Dann("nennt «\\/q\\/metrics» die Korrekturquote für «{word}» zu jedem Feld des Vorschlags")
