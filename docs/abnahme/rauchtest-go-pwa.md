@@ -19,3 +19,30 @@ lesenden Betriebsrauchtest noch die Betriebsfreigaben. Die Suche prüft den Doku
 keinen Archivierungs-Worker ausführt und das Dokument im Status «ARCHIVIERUNG» bleibt. Beim Testbeleg wird die
 PDF/A-Fassung bewusst nicht erzeugt, damit die PWA das hochgeladene Original anbietet. Falls der Browser es nicht
 direkt öffnet, im Hinweis den Link «Datei jetzt öffnen» wählen.
+
+## Anmeldung mit echtem Test-Realm
+
+`frontend/test/trennungspruefung-echt.mjs` ergänzt den obigen Ablauf: Beide Inhaber melden sich im
+selben Browser mit Passwort und TOTP am Keycloak aus `deploy/keycloak/realm-test.json` an. Das
+Szenario prüft synthetische Belege, Suche und Download, Listen, Dokumentadressen, Exporte,
+Chat-Werkzeuge und den gespeicherten Uploadfortschritt beim Kontowechsel in beide Richtungen.
+Das Sprachmodell wird simuliert; die Werkzeugaufrufe und ihre Ergebnisse kommen aus dem Archiv.
+
+Die Probe läuft nur lokal mit isoliertem `BrowserBackendTest`, nicht gegen einen Betriebsbestand.
+Dieser stellt den Eingangskorb und die Auftragsausführung mit Testhilfen her; er ist kein
+Produktions-Backend. Der PWA-Build verwendet die Produktionsoptimierung und den Service Worker,
+aber die Anmeldeadresse der Entwicklungsumgebung. Damit ist er kein unveränderter
+Produktionsbuild und der Lauf kein Betriebsnachweis.
+
+Für die Wiederholung im Repository-Checkout:
+
+1. Im Frontend die Abhängigkeiten installieren und den optimierten Build mit lokaler
+   Entwicklungsumgebung erstellen: `npm run build -- --configuration production,development --optimization --source-map=false`.
+2. `BrowserBackendTest` mit `-Darchiv.browser-backend=true`, `-Dquarkus.quinoa=false` und einem
+   eigenen `-Dquarkus.http.test-port` starten. Den Keycloak-Dev-Service auf den in
+   `frontend/src/umgebung/umgebung.development.ts` angegebenen lokalen Wert konfigurieren.
+   Auf `backend/target/browser-backend.json` als Bereitschaftszeichen warten.
+3. Im Frontend `node test/trennungspruefung-echt.mjs` ausführen. Der Test startet und beendet
+   seinen eigenen lokalen PWA-Server; alle Testdaten sind synthetisch.
+4. Den Teststack über `backend/target/browser-backend.stop` beenden. Ein fehlgeschlagener Schritt
+   ist kein bestandener Trennungsnachweis.
