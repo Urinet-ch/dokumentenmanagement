@@ -362,11 +362,12 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
   - _Abhängig von: 29.12_
 - [ ] 29.14 Lokal auswerten und hochladen [Backend, QA]
   - Kommando der lokalen Instanz für die Vorschlagsdateien (nur Profil `lokal`), Einspielen der Konfiguration bei
-    abweichender KI-Freigabe nur im Profil `lokal`, neue Betriebsart des Import-Werkzeugs und Anleitung für den Mac.
+    abweichender KI-Freigabe oder Basisversion nur im Profil `lokal`, Abbildung der Modellantwort, neue Betriebsart des Import-Werkzeugs und Anleitung für den Mac.
   - Tests: Trockenlauf ohne Upload, Wiederholung nach Abbruch, Quelllauf mit aufgehenden Zählern, Token-Datei mit
     falschen Rechten, Ausgaben ohne Dateinamen und Werte, andere Modelladresse als `localhost`, Originale und
     Vorschlagsdateien bleiben, temporäre Dateien verschwinden auch nach einem Fehler, Einspielen mit abweichender
-    Freigabe ausserhalb von `lokal` weiterhin abgelehnt.
+    Freigabe oder Basisversion ausserhalb von `lokal` weiterhin abgelehnt, Datei und Modellantwort ergeben denselben
+    `Rohvorschlag`.
   - _Anforderungen: 17.8, 17.9, 17.10, 17.11_
   - _Abhängig von: 29.12_
 - [ ] 29.15 Vergleich und erster Einsatz [Fabian] [QA]

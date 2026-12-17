@@ -1017,7 +1017,8 @@ Echte Belege gehen auch auf diesem Weg erst nach dem Gate 30.1 ins Archiv. Entwi
 synthetische Belege und warten nicht darauf.
 
 **Ausgangslage:** Beim Upload ruft `KiVorschlagHandler` nach der Verarbeitung das Modell einmal auf, höchstens mit einer
-Nachfrage. Ohne KI-Freigabe des Mandanten entsteht nur ein Vorschlag aus Dateinamen-Regeln. `POST /dokumente` nimmt
+Nachfrage. Ohne KI-Freigabe des Mandanten reiht
+`VerarbeitungSpeichern` keinen Auftrag `KI_VORSCHLAG` ein und das Dokument kommt ohne Vorschlag in den Eingangskorb. `POST /dokumente` nimmt
 `hinweis`, `art` und `klassifikationen` an, aber keine Feldwerte. Der Weg ohne KI ist heute die Generator-Schnittstelle
 (Spec 01, Requirement 11); sie archiviert direkt und passt darum nicht für ausgelesene Belege.
 
@@ -1028,16 +1029,18 @@ Nachfrage. Ohne KI-Freigabe des Mandanten entsteht nur ein Vorschlag aus Dateina
    Klassen für Text, Swiss QR Code, Prompt und Antwortschema wie im Betrieb. Ein eigener Extraktor wird nicht gebaut.
    Das Kommando legt lokal keine Dokumente an.
 3. Es schreibt je Original eine Vorschlagsdatei daneben. Sie enthält den **Rohvorschlag**, also die Antwort des Modells
-   nach der Schemaprüfung und vor der Nachbearbeitung.
+   nach der Schemaprüfung und vor der Nachbearbeitung, im Format unten.
 4. Das Import-Werkzeug (`tools/drive_import`, neue Betriebsart) lädt Original und Vorschlag hoch. Auswertung und Upload
    sind getrennt, damit Fabian das Ergebnis vorher ansehen kann.
 5. Das Archiv verarbeitet das Original vollständig selbst, bearbeitet den Rohvorschlag einmal nach und legt das Dokument
    in den Eingangskorb.
 
 **Lokale Instanz:** Der Mandant wird lokal mit dem bestehenden Kommando angelegt. `konfiguration einspielen` lehnt heute
-eine Datei ab, deren `kiFreigegeben` vom Stand der Instanz abweicht (Spec 05, 6.6). Im Profil `lokal`, und nur dort,
-übernimmt das Einspielen die übrige Konfiguration, lässt die Freigabe der Instanz unverändert und nennt das in der
-Ausgabe. Das Auswertungskommando gibt es nur im Profil `lokal`; es läuft für freigegebene und nicht freigegebene
+eine Datei ab, deren `kiFreigegeben` (Spec 05, 6.6) oder deren Basisversion (Spec 05, 6.4) vom Stand der Instanz abweicht.
+Beides trifft auf einen neu angelegten lokalen Mandanten zu. Im Profil `lokal`, und nur dort, nimmt das Admin-Kommando
+eine Datei mit beliebiger Basisversion an, lässt die Freigabe der Instanz unverändert und nennt beides in der Ausgabe;
+die lokale Konfiguration wird dabei als neue lokale Version gespeichert. Alle übrigen Prüfungen bleiben. Die API und alle
+anderen Profile lehnen wie bisher ab. Das Auswertungskommando gibt es nur im Profil `lokal`; es läuft für freigegebene und nicht freigegebene
 Mandanten gleich, weil es nur Dateien schreibt. Eine Abnahme oder ein Verweis darauf entsteht dabei nie, und
 `ki-freigeben` gehört nicht zum Ablauf. Korrekturbeispiele (Spec 01, 7.9) werden nicht exportiert; die lokale
 Auswertung läuft ohne sie.
@@ -1052,8 +1055,22 @@ zwei Stufen:
 | Konfiguration bei der Nachbearbeitung, mit dem Stand zu diesem Zeitpunkt | Art, Zusatzfeld, Klassifikation und Werte sind aktiv und für die KI vorgesehen, der Typ des Zusatzfelds passt | nur dieses Feld ist «kein Vorschlag» |
 
 So scheitert ein Upload nicht, wenn ein Feld zwischen Export und Import entfernt oder deaktiviert wurde. `wert` und
-`sicherheit` dürfen fehlen oder `null` sein; eine fehlende Sicherheit gilt als 0 (wie in `Rohvorschlag`). `tags` ist eine
-Liste ohne `sicherheit`. Vertraulichkeit übernimmt das Archiv wie heute nie vom Modell, sondern aus der Art.
+`sicherheit` dürfen fehlen oder `null` sein; eine fehlende Sicherheit gilt als 0 (wie in `Rohvorschlag`). Vertraulichkeit
+übernimmt das Archiv wie heute nie vom Modell, sondern aus der Art.
+
+**Abbildung der Modellantwort auf das Format:**
+
+| Modellantwort | Vorschlagsdatei |
+| --- | --- |
+| Feld und gleichnamiger Eintrag in `sicherheit` | `wert` und `sicherheit` unter demselben Feldnamen |
+| `partnerUid`, `partnerIban`, `partnerEmail`, `qrReferenz`, `tags` | nur `wert`; eine `sicherheit` ist ein Formatfehler |
+| Zusatzfelder und Klassifikationen | `zusatz.<code>` und `klassifikationen.<code>` mit `wert` und `sicherheit` |
+| `steuerVorschlaege` | entfällt; das Kommando bildet das Antwortschema ohne aktive Steuerkategorien, das Modell liefert sie also nicht |
+| Wert `null` | Feld mit `wert` = `null` oder weggelassen, gleichbedeutend |
+| `sicherheit` als Text, auch als leerer Text | Formatfehler |
+
+Andere Verluste gibt es nicht: Aus der Datei entsteht im Archiv derselbe `Rohvorschlag` wie aus der Modellantwort. Ein
+Test vergleicht beide, auch für einen Mandanten mit aktiven Steuerkategorien.
 
 **Verarbeitung:** Der geprüfte Vorschlag wird mit dem Dokument gespeichert (neues Changeset, Nummer bei Beginn der
 Umsetzung), nie in der Nutzlast eines Auftrags. `KiVorschlagHandler` liest Text und Swiss QR Code wie heute und übergibt
@@ -1063,23 +1080,40 @@ Modellaufruf des Archivs regelt. Dafür sind zwei Stellen anzupassen, die die Fr
 `VerarbeitungSpeichern` (reiht ohne Freigabe keinen Auftrag `KI_VORSCHLAG` ein) und `MetadatenExtraktion` (bricht ohne
 Freigabe vor der Nachbearbeitung ab). Ohne mitgelieferten Vorschlag bleibt beides wie heute.
 
+**Fehler und Wiederholung:** Status- und Versionsschutz des `KiVorschlagHandler` gelten unverändert: Hat ein Benutzer das
+Dokument inzwischen geändert oder bestätigt, trägt der Handler nichts ein. Ein Fehlversuch verwendet beim nächsten Versuch
+denselben gespeicherten Rohvorschlag. Nach dem letzten Fehlversuch geht das Dokument wie heute ohne Vorschlag in den
+Eingangskorb, auch mit `pdfa_fehlt`; der Rohvorschlag bleibt gespeichert, wird aber nicht von selbst nochmals angewendet.
+Scheitert schon die Verarbeitung davor, steht das Dokument auf `FEHLER`; nach einer erneuten Verarbeitung wird der
+gespeicherte Rohvorschlag verwendet.
+
+**Partner:** Heute behält `DateinamenAbgleich` UID, IBAN und E-Mail der KI, auch wenn der Name aus dem Dateinamen kommt,
+und `KiVorschlagSpeichern` gleicht alle vier Angaben ab. Bei einem mitgelieferten Vorschlag stammen die vier Angaben
+zusammen aus einer Quelle (17.5); Angaben der tieferen Quellen fallen weg. Ohne mitgelieferten Vorschlag bleibt es wie heute.
+
 **Herkunft:** Am Dokument steht, dass der Vorschlag lokal vorbereitet ist, samt Modellname; darauf beruhen Anzeige und
 getrennte Korrekturquote (17.6, 17.7). Je Feld trägt `herkunft` den Wert `LOKAL`, wenn der Wert aus dem Rohvorschlag
-stammt. Felder aus Swiss QR Code und Dateinamen-Regel behalten ihre Angabe.
+stammt, und `DATEINAME` wie heute. Für Werte aus dem Swiss QR Code trägt `herkunft` heute nichts ein; `QR` kommt mit
+Spec 14. Wird vorher umgesetzt, bleibt das Feld ohne Angabe, nie mit `LOKAL`. Massgebend ist der tatsächlich übernommene
+Wert.
 
 **Rangfolge und Gegenbeispiele für die Tests:**
 
 | Fall | Ergebnis |
 | --- | --- |
-| Partner im Dateinamen, im QR-Code und im Vorschlag verschieden | Partner aus dem Dateinamen (heutiges Verhalten von `DateinamenAbgleich`) |
+| Partner im Dateinamen, im QR-Code und im Vorschlag verschieden | Name aus dem Dateinamen, `herkunft` `DATEINAME`; UID, IBAN und E-Mail aus QR-Code und Vorschlag entfallen, der Abgleich verknüpft keinen anderen Kontakt |
+| Partner im QR-Code und im Vorschlag verschieden | Name und IBAN aus dem QR-Code, UID und E-Mail des Vorschlags entfallen |
 | Betrag im QR-Code und im Vorschlag verschieden | Betrag aus dem QR-Code, Sicherheit 1.0 |
-| Art seit dem Export deaktiviert | keine Art, Sicherheit 0, übrige Felder bleiben |
+| Art seit dem Export deaktiviert | keine Art, Sicherheit 0; Zusatzfelder und Klassifikationen entfallen, übrige Felder bleiben |
 | Zusatzfeld seit dem Export entfernt | dieses Feld fehlt, Upload angenommen |
 | Unbekannte Eigenschaft in der Hülle | Upload abgelehnt, nichts angelegt |
 | Sicherheit fehlt | Feld «bitte prüfen» |
 | Datei schon vorhanden | `DUBLETTE`, Vorschlag verfällt, bestehendes Dokument unverändert |
 | PDF ohne PDF/A-Fassung | Eingangskorb mit `pdfa_fehlt` und Vorschlag, ohne QR-Werte |
 | Verarbeitung endgültig gescheitert | `FEHLER`, Vorschlag bleibt für die erneute Verarbeitung |
+| Übernahme des Vorschlags endgültig gescheitert, mit und ohne `pdfa_fehlt` | Eingangskorb ohne Vorschlag |
+| Benutzer ändert das Dokument vor der Übernahme | Änderung bleibt, Vorschlag wird nicht eingetragen |
+| Mandant mit aktiven Steuerkategorien | Vorschlag ohne Steuervorschläge, übrige Felder vollständig |
 
 **Ausgaben des Werkzeugs:** Der Bericht des bestehenden Drive-Imports nennt Pfade. Die neue Betriebsart nennt nur
 laufende Nummer, Status und Fehlercode; die Zuordnung der Nummer zur Datei steht in einer lokalen Protokolldatei mit

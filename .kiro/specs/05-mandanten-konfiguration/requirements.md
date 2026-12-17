@@ -262,6 +262,8 @@ ist.
 4. FALLS die Basisversion in der Datei nicht der aktuellen Konfigurationsversion des Mandanten entspricht, DANN
    SOLL das Archiv das Einspielen über die API mit HTTP 409 `KONFIGURATION_VERALTET` und über das Admin-Kommando
    mit einem Exit-Code ungleich 0 ablehnen, damit eine Änderung in der App nicht unbemerkt überschrieben wird.
+   Spec 09, 17.8 ergänzt dieses Kriterium (vorgeschlagen 17.12.2026, entschieden mit dem Merge von #1484): Nur im
+   Profil `lokal` nimmt das Admin-Kommando eine Datei mit beliebiger Basisversion an.
 5. WENN eine exportierte Datei unverändert wieder eingespielt wird, DANN SOLL das Archiv keine Änderung und keine
    neue Version erzeugen (Rundlauf); Kommentarfelder (`_…`) SOLL es beim Einspielen ignorieren und nicht
    exportieren.
