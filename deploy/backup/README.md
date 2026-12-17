@@ -217,8 +217,8 @@ TMPDIR="$HOME/tmp" deploy/backup/restore-uebung-lokal.sh
 
 Der Lauf sichert zuerst vollständig und anschliessend einen Zuwachs. Zwischen den Sicherungen werden synthetische
 Eingangsdokumente archiviert beziehungsweise verworfen und neue Eingangsdokumente erfasst. Der Wiederherstellungsbericht
-muss für die Kette zwei seither gelöschte Versionen und keine fehlenden oder überzähligen Versionen ausweisen; für den
-zweiten Mandanten sind keine gelöschten Versionen zu erwarten. Auch Sperrprüfung, Prüflauf und Dokumentzahlen werden
+muss für die Kette zwei seither gelöschte Versionen und keine fehlenden oder überzähligen Versionen ausweisen; für die
+übrigen Mandanten sind keine gelöschten Versionen zu erwarten. Auch Sperrprüfung, Prüflauf und Dokumentzahlen werden
 geprüft. Eine Abweichung beendet die Übung mit einem Fehler.
 
 Der Lauf prüft `SHA256SUMS` (`--strict`, jede Datei genau einmal),
@@ -241,8 +241,8 @@ unvollständige Inventarliste ohne Manifest wird vorher zurückgewiesen. Die
 Quarkus-Testanwendung startet anschliessend gegen die wiederhergestellte Archivdatenbank und vergleicht je Mandant die
 vor der Sicherung erfassten Zahlen für Dokumente, Wissensseiten, Seitenversionen und Quelleneinträge mit dem Restore. Sie
 prüft zusätzlich IDs, SHA-256 und Lesbarkeit der Dateien. Zudem prüft
-sie, dass weder das Dokument noch Versionen oder Löschmarken seines Originals und PDF/A aus dem anderen Mandanten
-im jeweiligen Ziel vorhanden sind. Dies wird für beide Mandanten geprüft.
+sie, dass weder das Dokument noch Versionen oder Löschmarken seines Originals und PDF/A aus einem anderen Mandanten
+im jeweiligen Ziel vorhanden sind. Dies wird für alle Mandanten geprüft.
 `archiv manifest pruefen` validiert danach das signierte
 Manifest im Ziel-Bucket anhand der Schlüssel und SHA-256, nicht anhand der alten S3-Versions-IDs, und gleicht es mit
 dem in der Datenbank festgehaltenen Hash ab; eine zusätzliche, veränderte Fassung im Ziel-Bucket lässt die Prüfung

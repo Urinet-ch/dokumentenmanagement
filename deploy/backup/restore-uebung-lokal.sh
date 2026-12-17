@@ -5,7 +5,7 @@ umask 077
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 backend="$repo_root/backend"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
-mandanten=(urinet vhf-gsk)
+mandanten=(urinet fabian-aschwanden vhf-gsk)
 temp=$(mktemp -d "${TMPDIR:-/tmp}/archiv-restore.XXXXXX")
 chmod 700 "$temp"
 suffix=$(printf '%s' "${temp##*.}" | tr '[:upper:]' '[:lower:]')
@@ -166,9 +166,20 @@ else
   exit 3
 fi
 
+freier_testport() {
+  local test_port
+  test_port=$(python3 "$repo_root/deploy/backup/test/freier-testport.py") \
+    || fehler "Freier Testport konnte nicht ermittelt werden."
+  if [[ ! $test_port =~ ^[0-9]+$ ]] || (( test_port < 1 || test_port > 65535 )); then
+    fehler "Ermittelter Testport ist ungültig."
+  fi
+  printf '%s\n' "$test_port"
+}
+
 baue_maven() {
-  local start=$SECONDS
-  if (cd "$backend" && mvn -ntp -Dquarkus.quinoa=false -Dquarkus.http.test-port=18995 \
+  local start=$SECONDS test_port
+  test_port=$(freier_testport) || exit 3
+  if (cd "$backend" && mvn -ntp -Dquarkus.quinoa=false "-Dquarkus.http.test-port=$test_port" \
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi" -DskipTests package) >"$temp/package.log" 2>&1; then
     bericht OK "Quarkus-Artefakt bauen" "$((SECONDS - start))"
   else
@@ -274,12 +285,13 @@ warte_intern() {
 
 test_maven() {
   local phase=$1 stufe=$2 praefix=$3 datenbank=$4
-  local start=$SECONDS
+  local start=$SECONDS test_port
+  test_port=$(freier_testport) || exit 3
   local args=(
     -ntp
     -Dquarkus.quinoa=false
     -Dtest=SicherungPaketRoundtripTest
-    -Dquarkus.http.test-port=18995
+    "-Dquarkus.http.test-port=$test_port"
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi"
     -Darchiv.restore.e2e=true
     "-Darchiv.restore.phase=$phase"
@@ -528,11 +540,11 @@ if ! jq -s -R -e --argjson geloescht "$erwartet_geloescht" '
   [$berichte[] | select(has("seitherGeloescht"))] as $restore |
   [$berichte[] | select(has("dokumentIds") and has("zaehler"))] as $sperren |
   [$berichte[] | select(has("laufId") and has("zaehler"))] as $prueflaeufe |
-  ($restore | length == 2) and
-  ([$restore[].seitherGeloescht] == [$geloescht, 0]) and
+  ($restore | length == 3) and
+  ([$restore[].seitherGeloescht] == [0, $geloescht, 0]) and
   (all($restore[]; .abweichend == 0 and .ueberzaehlig == 0 and .fehlendInKette == 0)) and
-  ($sperren | length == 2) and (all($sperren[]; all(.zaehler[]; . == 0))) and
-  ($prueflaeufe | length == 2) and (all($prueflaeufe[]; .zaehler.abweichungen == 0))
+  ($sperren | length == 3) and (all($sperren[]; all(.zaehler[]; . == 0))) and
+  ($prueflaeufe | length == 3) and (all($prueflaeufe[]; .zaehler.abweichungen == 0))
 ' "$temp/probe-restore.log" >/dev/null; then
   jq -s -R -c '
     [split("\n")[] | fromjson? | select(type == "object") |

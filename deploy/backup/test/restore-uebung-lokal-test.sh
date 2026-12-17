@@ -23,7 +23,10 @@ import sys
 with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
     sock.bind(("", int(sys.argv[1])))
 PY
-assert grep -Fq -- '-Dquarkus.http.test-port=18995' "$script"
+# shellcheck disable=SC2016 # Die gesuchten Ausdrücke sind wörtliche Skripttexte.
+assert grep -Fq 'python3 "$repo_root/deploy/backup/test/freier-testport.py"' "$script"
+# shellcheck disable=SC2016
+assert grep -Fq '"-Dquarkus.http.test-port=$test_port"' "$script"
 assert test -z "$(grep -n '19004' "$script" "$repo_root/tools/probe-lokal.sh" || true)"
 assert grep -Fq 'archiv_probe_restore_sammlung' "$runbook"
 assert grep -Fq 'com.docker.compose.project' "$runbook"
@@ -184,7 +187,7 @@ if [[ ${1:-} == "$MOCK_TAEGLICH_SCRIPT" ]]; then
   for datei in archiv.dump keycloak.dump; do
     printf 'synthetisch:%s:%s\n' "$nummer" "$datei" > "$lauf/$datei.age"
   done
-  for mandant in urinet vhf-gsk; do
+  for mandant in urinet fabian-aschwanden vhf-gsk; do
     for art in inventar bucket; do
       if [[ ${MOCK_FEHLENDER_BUCKET:-} == "$mandant" && $art == bucket ]]; then
         continue
@@ -223,7 +226,7 @@ if [[ ${1:-} == "$MOCK_TAEGLICH_SCRIPT" ]]; then
     fi
     printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$position" "$summe" >> "$lauf/LAUF-MANIFEST"
   done
-  if [[ ${MOCK_SUMS_LUECKE:-0} == 1 ]]; then
+  if [[ ${MOCK_SUMS_LUECKE:-0} == "$nummer" ]]; then
     sed -i.alt '$d' "$lauf/SHA256SUMS" && rm -f "$lauf/SHA256SUMS.alt"
   fi
   printf 'vollständig\n' > "$lauf/FERTIG"
@@ -278,13 +281,13 @@ if [[ ${1:-} == compose ]]; then
   case " $* " in
     *" config --images "*) awk '$1 == "image:" { print $2 }' "$datei" ;;
     *" run --rm restore "*)
-      for geloescht in 2 0; do
+      for geloescht in 0 2 0; do
         printf '{"versionen":2,"abweichend":0,"ueberzaehlig":0,"fehlendInKette":0,"seitherGeloescht":%s}\n' "$geloescht"
       done
-      for i in 1 2; do
+      for i in 1 2 3; do
         printf '{"zaehler":{"SPERRE_FEHLT":0},"dokumentIds":[],"manifestIds":[]}\n'
       done
-      for i in 1 2; do
+      for i in 1 2 3; do
         printf '{"laufId":"synthetisch","zaehler":{"abweichungen":0}}\n'
       done
       ;;
@@ -410,11 +413,10 @@ assert test -n "$api_stopp"
 assert test "$gate_pruefung" -lt "$api_stopp"
 assert grep -q "shelltest $MOCK_BACKUP_TEST" "$MOCK_LOG"
 assert grep -q "taeglich $MOCK_TAEGLICH_SCRIPT" "$MOCK_LOG"
-assert grep -Eq 'mvn cwd=.* -ntp -Dquarkus.quinoa=false -Dquarkus.http.test-port=18995 -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi -DskipTests package' "$MOCK_LOG"
-assert grep -Eq 'mvn cwd=.* -Dtest=SicherungPaketRoundtripTest -Dquarkus.http.test-port=18995 .* -Darchiv.restore.phase=quelle' "$MOCK_LOG"
-assert grep -Eq 'mvn cwd=.* -Dtest=SicherungPaketRoundtripTest -Dquarkus.http.test-port=18995 .* -Darchiv.restore.phase=zuwachs' "$MOCK_LOG"
-assert grep -Eq 'mvn cwd=.* -Dtest=SicherungPaketRoundtripTest -Dquarkus.http.test-port=18995 .* -Darchiv.restore.phase=probe-buckets' "$MOCK_LOG"
-assert grep -Eq 'mvn cwd=.* -Dtest=SicherungPaketRoundtripTest -Dquarkus.http.test-port=18995 .* -Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -ntp -Dquarkus.quinoa=false -Dquarkus.http.test-port=[1-9][0-9]{0,4} -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi -DskipTests package' "$MOCK_LOG"
+for phase in quelle zuwachs probe-buckets probe-ohne-oidc; do
+  assert grep -Eq "mvn cwd=.* -Dtest=SicherungPaketRoundtripTest -Dquarkus.http.test-port=[1-9][0-9]{0,4} .* -Darchiv.restore.phase=$phase" "$MOCK_LOG"
+done
 assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=quelle' "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=quelle' "$MOCK_LOG"
@@ -441,7 +443,7 @@ for dienst in kc kc_restore; do
     exit 1
   fi
 done
-assert grep -q '^ARCHIV_MANDANTEN=urinet vhf-gsk$' "$MOCK_LOG"
+assert grep -q '^ARCHIV_MANDANTEN=urinet fabian-aschwanden vhf-gsk$' "$MOCK_LOG"
 assert grep -q 'docker compose --project-name archiv-restore-' "$MOCK_LOG"
 assert grep -q 'run --rm restore' "$MOCK_LOG"
 assert test "$(grep -c 'run --rm restore' "$MOCK_LOG")" -eq 1
@@ -521,9 +523,12 @@ erwarte_abbruch() {
 fehlendes=$(grep '/minio:' "$MOCK_IMAGES")
 erwarte_abbruch 2 "docker pull $fehlendes" "MOCK_FEHLENDES_IMAGE=$fehlendes"
 erwarte_abbruch 3 'Prüfsummen des Vollexports sind ungültig' MOCK_SUMS_LUECKE=1
+erwarte_abbruch 3 'SHA256SUMS nennt nicht genau die verschlüsselten Dateien des Laufs' MOCK_SUMS_LUECKE=2
 erwarte_abbruch 3 'Compose-Port von minio fehlt' MOCK_PORT_NULL=1
 erwarte_abbruch 3 'Bucket-Kette für Mandant urinet enthält nicht Vollexport und Zuwachs' \
   MOCK_FEHLENDER_BUCKET=urinet
+erwarte_abbruch 3 'Bucket-Kette für Mandant fabian-aschwanden enthält nicht Vollexport und Zuwachs' \
+  MOCK_FEHLENDER_BUCKET=fabian-aschwanden
 erwarte_abbruch 3 'Bucket-Kette für Mandant vhf-gsk enthält nicht Vollexport und Zuwachs' \
   MOCK_FEHLENDER_BUCKET=vhf-gsk
 erwarte_abbruch 3 'Restore-Berichte entsprechen nicht den erwarteten Zählern' \

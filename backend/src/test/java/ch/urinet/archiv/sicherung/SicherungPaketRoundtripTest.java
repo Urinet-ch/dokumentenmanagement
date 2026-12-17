@@ -104,7 +104,7 @@ class SicherungPaketRoundtripTest {
 
     private static final String QUELL_PRAEFIX = "urinet-archiv-a-";
     private static final String ZIEL_PRAEFIX = "urinet-archiv-p-";
-    private static final List<String> MANDANTEN = List.of("urinet", "vhf-gsk");
+    private static final List<String> MANDANTEN = List.of("urinet", "fabian-aschwanden", "vhf-gsk");
     private static final String MANIFEST = "manifest/2026-01-01.json";
     private static final LocalDate MANIFEST_DATUM = LocalDate.of(2026, 1, 1);
     private static final byte[] ORIGINAL = ("%PDF-1.4\n% synthetisches Original\n"
@@ -202,12 +202,14 @@ class SicherungPaketRoundtripTest {
             String originalKey = "archiv/2026/" + id + "/original.pdf";
             String pdfaKey = "archiv/2026/" + id + "/pdfa.pdf";
             Instant archiviert = Instant.now();
-            Instant dokumentSperre =
-                    Sperrfrist.retainUntil(Sperrvorgabe.unbefristet(), archiviert, Optional.empty()).orElseThrow();
+            boolean stufeB = quellstufeB();
+            Instant dokumentSperre = stufeB
+                    ? Sperrfrist.retainUntil(Sperrvorgabe.unbefristet(), archiviert, Optional.empty()).orElseThrow()
+                    : archiviert.plus(Duration.ofDays(2));
             String originalVersion = ablegenGesperrt(mandant.bucket(), originalKey, ORIGINAL, dokumentSperre);
             String pdfaVersion = ablegenGesperrt(mandant.bucket(), pdfaKey, PDFA, dokumentSperre);
             dokumentAnlegen(mandant.schema(), id, pdfaKey, pdfaVersion, originalKey, originalVersion,
-                    archiviert, dokumentSperre);
+                    stufeB ? archiviert : null, stufeB ? dokumentSperre : null);
             wissenAnlegen(mandant.schema(), id);
             restoreNeueDatenAnlegen(mandant.schema());
             restoreNeueDatenPruefen(mandant.schema());
@@ -302,7 +304,7 @@ class SicherungPaketRoundtripTest {
             });
             return null;
         });
-        for (String code : List.of("urinet", "vhf-gsk")) {
+        for (String code : MANDANTEN) {
             UUID id = testdokumente.anlegen(code, "UPLOAD", "EINGANGSKORB", List.of(
                     new VerarbeitungTestHilfe.Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf",
                             testOriginal("zuwachs-" + code))));
@@ -403,9 +405,7 @@ class SicherungPaketRoundtripTest {
         auftraegePruefen(code, erwartet);
         assertThat(dokumenteZaehlen(schema)).isEqualTo(
                 Long.parseLong(erwartet.getProperty(prefix + "dokument.anzahl")));
-        if (code.equals("urinet") || code.equals("vhf-gsk")) {
-            probeNeuesDokumentPruefen(code, erwartet, "zuwachs", "EINGANGSKORB", Ablageort.EINGANG);
-        }
+        probeNeuesDokumentPruefen(code, erwartet, "zuwachs", "EINGANGSKORB", Ablageort.EINGANG);
         if (code.equals("urinet")) {
             probeNeuesDokumentPruefen(code, erwartet, "archivieren", "ARCHIVIERT", Ablageort.ARCHIV);
         }
@@ -603,6 +603,14 @@ class SicherungPaketRoundtripTest {
         return s3.putObject(r -> r.bucket(bucket).key(key).objectLockMode(ObjectLockMode.GOVERNANCE)
                         .objectLockRetainUntilDate(sperre),
                 RequestBody.fromBytes(bytes)).versionId();
+    }
+
+    private static boolean quellstufeB() {
+        return switch (System.getProperty("archiv.restore.quellstufe", "A")) {
+            case "A" -> false;
+            case "B" -> true;
+            default -> throw new IllegalArgumentException("Ungültige Quellstufe der Restore-Übung.");
+        };
     }
 
     private String ablegenManifestGesperrt(String bucket, String key, byte[] bytes, Instant sperre) {
