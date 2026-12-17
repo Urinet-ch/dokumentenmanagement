@@ -7,7 +7,7 @@ Vorschlag und Sicherheit je Beleg liegen in `$ARCHIV_GOLDEN_DIR/berichte/<Zeitpu
 
 ## Kurz
 
-- **Prompt v8 (Gate, Req 0.3/0.9): Gate-Lauf 2026-12-16-204902, Kriterien erfüllt, Abnahme offen.** 18/20 Belege
+- **Prompt v8 (Gate, Req 0.3/0.9): Gate-Lauf 2026-12-16-204902, Kriterien erfüllt, abgenommen von Fabian am 16.12.2026.** 18/20 Belege
   (Gate: ≥ 18), 0 falsche Felder mit Sicherheit ≥ 0.8; zwei Belege ohne Vorschlag wegen Zeitüberschreitung. Details
   unten, «Lauf mit Prompt v8».
 - **Prüfteil (Gate, Req 0.3/0.9): Gate-Lauf 2026-11-09-185812 (Fabian), Kriterien erfüllt.** 20/20 Belege mit Art, Datum,
@@ -371,8 +371,8 @@ nicht jener der Läufe mit v6 und v7.
   die beiden Zeitüberschreitungen.
 
 **Ergebnis:** Req 0.3 ist mit 18/20 Belegen genau an der Schwelle (≥ 18) erfüllt, Req 0.9 mit 0 falschen Feldern ab
-Schwelle 0.8 ebenfalls. Der Lauf wurde nicht wiederholt. Die Abnahme durch Fabian steht aus; `GATE_KENNUNG` im Backend
-bleibt bis dahin unverändert.
+Schwelle 0.8 ebenfalls. Der Lauf wurde nicht wiederholt. **Abgenommen von Fabian am 16.12.2026**; `GATE_KENNUNG` im
+Backend steht seither auf `v8-56069190cb30`.
 
 Abstimmungslauf `2026-12-16-202031` unmittelbar davor (30 Belege, Commit `1463b107f`, Spike, Generator und KI-Teil des
 Backends gleich wie beim Gate): 29/30 Belege, 149/150 Felder, 1 falsches Feld ab 0.8 (Datum,

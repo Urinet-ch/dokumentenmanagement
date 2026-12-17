@@ -105,7 +105,9 @@ Then(
     for (const breite of [375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
       const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
-      await menue.waitFor();
+      if (breite < 960) {
+        await menue.waitFor();
+      }
       if (breite < 960 && (await menue.getAttribute('aria-expanded')) === 'true') {
         await menue.click();
       }

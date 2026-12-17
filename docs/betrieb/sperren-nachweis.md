@@ -24,6 +24,10 @@ Konfigurationsnachweis: Ohne unabhängige Bestätigung der effektiven Auswertung
 Bucket und Zugang bleibt A08 offen. Auch eine solche Bestätigung ist kein tatsächlich ausgeführter
 Löschversuch und belegt weder einzelne Objektfristen noch zukünftige Konfigurationsstände.
 
+Kann der Anbieter keine Auskunft zu den effektiven Rechten geben, ist die Testbucket-Probe der
+praktikable Nachweis des beobachteten Verhaltens beim Anbieter; sie belegt weiterhin nicht die
+Berechtigungen oder den Zustand des produktiven Buckets.
+
 Auf der laufenden Stufe B kann der Worker auch ohne Beleg-Upload Tagesmanifeste unter `manifest/`
 erzeugen. Diese Systemobjekte unterscheiden sich von Belegdateien unter `eingang/` oder `archiv/`
 (jeweils Jahr, Dokument-ID und Dateiname); `archiv.manifest.*` sind Konfigurationsschlüssel und

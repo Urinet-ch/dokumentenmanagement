@@ -57,8 +57,8 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
    dann die zwei Einträge auf Repo-Ebene löschen. **Abbruch:** Hostkey liegt nicht mehr vor; dann den
    Eintrag auf Repo-Ebene behalten. Details: [Private Go-Checkliste, Schritt 5](./privater-mandant-go.md).
 
-3. **Geschäftsjahr-Regel für den privaten Mandanten.** Was/Wo: prüfen, dass die Repo-Variable
-   `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` `fabian-aschwanden` enthält. Details:
+3. **Geschäftsjahr-Regel für den privaten Mandanten – am 16.12. geprüft.** `mandant pruefen`
+   meldete `Belegdatum` mit `OK`; die Regel ist wirksam. Details:
    [Private Go-Checkliste, Schritt 3](./privater-mandant-go.md).
 
 4. **Inventar vorbereiten.** Was/Wo: [Wechsel-Drehbuch, Schritte 4–5](./wechsel-stufe-b.md). **Gelingt:**
@@ -101,7 +101,8 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
 
 6. **Laufzeitregel und Inhaber-Konten – teilweise erfolgt.** Beide Inhaber sind eingeladen und
    angemeldet; `mandant pruefen` endete für beide vor dem ersten Manifest mit Exit 0 und leerem
-   Startbestand. Die private Geschäftsjahr-Regel, Zuordnung und Passkeys bleiben separat zu prüfen.
+   Startbestand; für den privaten Mandanten meldete `Belegdatum` `OK`. Zuordnung und Passkeys bleiben
+   separat zu prüfen.
    Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
    [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 

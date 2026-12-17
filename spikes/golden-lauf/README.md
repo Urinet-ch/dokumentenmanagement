@@ -124,8 +124,8 @@ richtig, 95/100 Felder richtig, 0 falsche Felder ab Schwelle 0.8, ein Fehlschlag
 
 ### Lauf mit Prompt v8
 
-Fabian hat am 16.12.2026 eine neue Abnahme entschieden. **v8 ist noch nicht abgenommen**; der Gate-Lauf vom
-16.12.2026 erfüllt die Kriterien ([`golden-ergebnis.md`](../../docs/spikes/golden-ergebnis.md)). Den Prüfteil nie zum
+Fabian hat am 16.12.2026 eine neue Abnahme entschieden. **v8 ist seit 16.12.2026 abgenommen**, Grundlage ist der
+Gate-Lauf vom selben Tag ([`golden-ergebnis.md`](../../docs/spikes/golden-ergebnis.md)). Den Prüfteil nie zum
 Abstimmen ansehen; den Gate-Lauf startet nur Fabian. Der bisherige Datensatz bleibt unverändert. Ein anderer Seed
 allein ändert nur Datum und Nummern. Darum erzeugt Schritt 2 mit dem Schalter `--varianten`: Partner, Beträge,
 Positionen, Adressen, Formulierungen und Layout wechseln je Seed. Der Test `tools/golden_synth/tests/test_varianten.py`

@@ -20,8 +20,8 @@ import java.util.regex.Pattern;
 public final class ErfassungPrompt {
 
     public static final String VERSION = "v8";
-    /** Kennung des bestehenden Golden-Gates; bleibt bis zum neuen Lauf die Vergleichsbasis für die Warnung. */
-    public static final String GATE_KENNUNG = "v6-7a39224f2f5e";
+    /** Kennung des Gate-Laufs vom 16.12.2026 (abgenommen von Fabian); Vergleichsbasis für die Warnung. */
+    public static final String GATE_KENNUNG = "v8-56069190cb30";
     /** Kennung des Bildwegs im Gate-Lauf: Originale, die Bilder sind, gehen als Seitenbild an das Modell (Req 7.1). */
     public static final String BILDWEG = "fotos";
 

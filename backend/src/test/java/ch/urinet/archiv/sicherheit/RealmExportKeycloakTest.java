@@ -216,6 +216,22 @@ class RealmExportKeycloakTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("req-2.1")
+    void pwaAnmeldungPrueftDieRuecksprungadresse() throws Exception {
+        URI erlaubt = URI.create(ExportKeycloak.PWA_TEST_URL);
+        URI andere = new URI(erlaubt.getScheme(), null, erlaubt.getHost() + ".invalid",
+                erlaubt.getPort(), "/rueckruf", null, null);
+
+        assertThat(new PwaBrowser(erlaubt + "/rueckruf").scopeAnfordern("openid").statusCode()).isEqualTo(200);
+        HttpResponse<String> antwort = new PwaBrowser(andere.toString()).scopeAnfordern("openid");
+        assertThat(antwort.statusCode()).isEqualTo(400);
+        // Fehlerseite statt Anmeldeformular; der Parametername ist unabhängig von der Sprache der Seite
+        assertThat(antwort.body()).contains("data-page-id=\"login-error\"", "redirect_uri");
+        assertThat(antwort.headers().firstValue("location")).isEmpty();
+    }
+
+    @Test
     @Order(1)
     void positivkontrolleMitEingebautemDirectGrant() {
         String eingebaut = null;
