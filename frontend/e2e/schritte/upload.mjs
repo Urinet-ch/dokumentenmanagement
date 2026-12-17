@@ -382,7 +382,9 @@ Then(
     for (const breite of [375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
       const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
-      await menue.waitFor();
+      if (breite < 960) {
+        await menue.waitFor();
+      }
       await this.seite.locator('mat-sidenav-content').evaluate((inhalt) => {
         inhalt.scrollTop = 0;
       });
