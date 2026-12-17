@@ -19,9 +19,10 @@ public class UploadKontingent {
 
     private static final Duration AUFRAEUM_ABSTAND = Duration.ofMinutes(1);
 
-    public record Einstellung(int anfragenJeFenster, long bytesJeFenster, Duration zeitfenster) {
+    public record Einstellung(int anfragenJeFenster, int importAnfragenJeFenster,
+                              long bytesJeFenster, Duration zeitfenster) {
         public Einstellung {
-            if (anfragenJeFenster < 1 || bytesJeFenster < 1 || zeitfenster == null
+            if (anfragenJeFenster < 1 || importAnfragenJeFenster < 1 || bytesJeFenster < 1 || zeitfenster == null
                     || zeitfenster.isNegative() || zeitfenster.isZero()) {
                 throw new IllegalArgumentException("archiv.upload.grenzen.* muss positiv sein");
             }
@@ -49,15 +50,19 @@ public class UploadKontingent {
      * und ist damit eine konservative Obergrenze für die darin abgelegten Dateien.
      */
     public synchronized void pruefen(String mandant, String benutzer, long bytes) {
-        pruefen(mandant, benutzer, bytes, true);
+        pruefen(mandant, benutzer, bytes, einstellung.anfragenJeFenster());
+    }
+
+    public synchronized void pruefenImport(String mandant, String benutzer, long bytes) {
+        pruefen(mandant, benutzer, bytes, einstellung.importAnfragenJeFenster());
     }
 
     /** Begrenzt nur die Bytes, wenn ein Endpunkt bereits eine eigene Anfragegrenze anwendet. */
     public synchronized void pruefenBytes(String mandant, String benutzer, long bytes) {
-        pruefen(mandant, benutzer, bytes, false);
+        pruefen(mandant, benutzer, bytes, 0);
     }
 
-    private void pruefen(String mandant, String benutzer, long bytes, boolean anfrage) {
+    private void pruefen(String mandant, String benutzer, long bytes, int anfragegrenze) {
         if (mandant == null || mandant.isBlank() || benutzer == null || benutzer.isBlank() || bytes < 0) {
             throw new IllegalArgumentException("Identität und Upload-Grösse müssen gültig sein");
         }
@@ -76,11 +81,11 @@ public class UploadKontingent {
 
         long verbraucht = buchungen.stream().mapToLong(Aufnahme::bytes).sum();
         long anfragen = buchungen.stream().filter(Aufnahme::anfrage).count();
-        if (!passt(anfragen, verbraucht, bytes, anfrage)) {
+        if (!passt(anfragen, verbraucht, bytes, anfragegrenze)) {
             throw new ZuVieleAnfragen(ZuVieleAnfragen.Grund.UPLOADS,
-                    wartezeit(buchungen, anfragen, verbraucht, bytes, anfrage, jetzt));
+                    wartezeit(buchungen, anfragen, verbraucht, bytes, anfragegrenze, jetzt));
         }
-        buchungen.addLast(new Aufnahme(jetzt, bytes, anfrage));
+        buchungen.addLast(new Aufnahme(jetzt, bytes, anfragegrenze > 0));
         if (vorhanden == null) {
             aufnahmen.put(schluessel, buchungen);
         }
@@ -97,13 +102,13 @@ public class UploadKontingent {
         return einstellung.bytesJeFenster();
     }
 
-    private boolean passt(long anfragen, long verbraucht, long neu, boolean neueAnfrage) {
-        return (!neueAnfrage || anfragen < einstellung.anfragenJeFenster())
+    private boolean passt(long anfragen, long verbraucht, long neu, int anfragegrenze) {
+        return (anfragegrenze == 0 || anfragen < anfragegrenze)
                 && neu <= einstellung.bytesJeFenster() - verbraucht;
     }
 
     private long wartezeit(ArrayDeque<Aufnahme> buchungen, long anfragen, long verbraucht, long neu,
-                           boolean neueAnfrage, Instant jetzt) {
+                           int anfragegrenze, Instant jetzt) {
         if (neu > einstellung.bytesJeFenster()) {
             return sekundenBis(jetzt.plus(einstellung.zeitfenster()), jetzt);
         }
@@ -114,7 +119,7 @@ public class UploadKontingent {
                 verbleibendeAnfragen--;
             }
             verbleibendeBytes -= aufnahme.bytes();
-            if (passt(verbleibendeAnfragen, verbleibendeBytes, neu, neueAnfrage)) {
+            if (passt(verbleibendeAnfragen, verbleibendeBytes, neu, anfragegrenze)) {
                 return sekundenBis(aufnahme.zeitpunkt().plus(einstellung.zeitfenster()), jetzt);
             }
         }
