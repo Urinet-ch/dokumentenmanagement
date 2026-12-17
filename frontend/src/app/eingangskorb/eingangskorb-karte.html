@@ -40,6 +40,11 @@
     @if (d.seitenvermerke?.length) {
       <app-scanqualitaet [dokumentId]="d.id" [vermerke]="d.seitenvermerke" />
     }
+    @if (qrHinweis(); as hinweis) {
+      <div class="hinweis warnung" role="status" data-test="qr-hinweis">
+        <app-symbol name="warnung" /><p>{{ hinweis }}</p>
+      </div>
+    }
     @if (angaben().length > 0) {
       <dl class="vorschlag">
         @for (zeile of angaben(); track zeile.feld) {
@@ -51,6 +56,9 @@
             <dt class="beschriftung">{{ feldText(zeile.feld) }}</dt>
             <dd class="wert">
               {{ zeile.wert }}
+              @if (qrHerkunft(zeile.feld)) {
+                <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+              }
               @if (bittePruefen(zeile.feld)) {
                 <span class="pruefen" data-test="bitte-pruefen">{{ texte.bittePruefen }}</span>
               }
@@ -537,6 +545,9 @@
                   <span aria-hidden="true"> *</span>
                 }
               </label>
+              @if (qrHerkunft(f.feld)) {
+                <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+              }
               <input
                 [id]="d.id + '-' + f.feld"
                 [type]="f.typ"
