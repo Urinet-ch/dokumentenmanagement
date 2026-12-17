@@ -28,6 +28,11 @@ Für B13-P9 werden Arbeitsverzeichnisse und ihre Dateien gezählt und das höchs
 ganzen Stunden angezeigt; Laufstatus, Frist und weitere Artefakte sind von Hand zu prüfen.
 Fehlende Rechte oder Angaben sind «NICHT PRÜFBAR». Der Compose-Vergleich unterstützt die
 im freigegebenen Checkout verwendeten einfachen Formen; andere Formen bleiben offen.
+Für S01 vergleicht die Zusatzprüfung die HTTP-Routenlabels laufender Container des
+Archiv-Projekts mit `deploy/infomaniak/oeffentliche-routen.json`. Sie zeigt je Dienst nur
+Status und Anzahl der Soll- und Ist-Regeln; fehlende Container, Labels oder nicht unterstützte
+Regeln bleiben «NICHT PRÜFBAR». Der Vergleich prüft weder andere Traefik-Anbieter noch die
+Erreichbarkeit und ersetzt die geschützte Ansicht und die passive Baseline nicht.
 
 | Kennung | Prüfpunkt | Prüfbarkeit |
 | --- | --- | --- |
@@ -64,7 +69,7 @@ im freigegebenen Checkout verwendeten einfachen Formen; andere Formen bleiben of
 | B13-P7 | Sicherungsüberwachung und Alarme | Von Hand |
 | B13-P8 | Löschungen und Aufbewahrung | Von Hand |
 | B13-P9 | Temporäre Sicherungsartefakte | Anzahl und Alter lesend, Bewertung von Hand |
-| S01 | Staging-Routen und passive Baseline | Von Hand |
+| S01 | Staging-Routen und passive Baseline | Routenlabels teilweise automatisch, Rest von Hand |
 | E01 | Zulassungsliste | Von Hand |
 | E02 | DMARC-Kopf | Von Hand |
 | E03 | Anbieterformat und Quarantäne | Von Hand |
@@ -494,7 +499,8 @@ Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
 
 **Zuständig:** Fabian; Infra liefert die freigegebene Routenliste. **Anforderung:**
 Spec 13, 5.3, 6.1; Spec 01, 16.4, 16.28.
-**Ansicht / Ablauf:** Die Routenliste in der geschützten Traefik-Ansicht mit den
+**Ansicht / Ablauf:** Die Zusatzprüfung ausführen und ihren Status und die Zähler auswerten.
+Anschliessend die Routenliste in der geschützten Traefik-Ansicht mit den
 freigegebenen Routen und dem Nachweis der nicht öffentlichen Pfade vergleichen. Fabian
 führt danach im genehmigten Wartungsfenster die Schritte in
 `docs/betrieb/zap-baseline-staging.md` selbst aus; dort stehen Vorbereitung, Aufruf,
