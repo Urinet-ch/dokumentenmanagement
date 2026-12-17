@@ -172,6 +172,9 @@ Kontrolle: 7 = 1 + 2 + 3 + 1 (geht auf)
 
 Den Befehl erst nach dem Deploy von Aufgabe 29.12 verwenden.
 
+Vor dem Start im Quellenregister des Mandanten die Quelle `drive` anlegen oder mit `--quelle CODE` eine dort
+bereits vorhandene Quelle angeben. Das Werkzeug legt keine Quelle automatisch an; dies gilt auch im Trockenlauf.
+
 ```
 java -jar drive-import.jar vorschlaege [--trockenlauf] [--quelle drive] [--archiv URL] \
     [--token-datei PFAD] [--protokoll PFAD] ORDNER
@@ -201,6 +204,7 @@ das Werkzeug Grösse, `format`, Hülle (`sha256`, `modell`, `felder`) und SHA-25
 - Geht die Antwort auf einen erfolgreichen Upload verloren, kann die Wiederholung eine Dublette melden. In diesem
   Fall können die Zähler abweichen; den Quelllauf und das Dokument im Archiv prüfen.
 - Originale und Vorschlagsdateien werden nie gelöscht oder verschoben.
+- Das lokale Modell kann auch bei hoher Sicherheit falsche Werte liefern. Beim Bestätigen jedes Feld prüfen.
 - Ausgaben zeigen nur laufende Nummer, Status und Fehlercode. Die Zuordnung Nummer zu Dateiname steht nur im
   Protokoll (Standard `~/.config/urinet-archiv/vorschlaege.protokoll`, Rechte 600). Nur leere Dateien und
   Protokolle mit Kopfzeile `# Lauf` werden fortgeschrieben.

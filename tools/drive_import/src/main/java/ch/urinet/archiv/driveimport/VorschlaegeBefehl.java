@@ -228,7 +228,12 @@ final class VorschlaegeBefehl implements Callable<Integer> {
         try {
             quelllauf = client.quelllaufStarten(quelle, trockenlauf);
         } catch (ArchivClient.ArchivFehler e) {
-            fehler.println(e.getMessage());
+            if (e.httpStatus() == 404) {
+                fehler.println("Quelle «" + quelle + "» beim Start des Quelllaufs nicht gefunden (HTTP 404). "
+                        + "Bitte die Quelle im Quellenregister anlegen oder eine vorhandene Quelle mit --quelle angeben.");
+            } else {
+                fehler.println(e.getMessage());
+            }
             return DriveImport.ABGELEHNT;
         }
         aus.println((trockenlauf ? "Trockenlauf" : "Upload nach " + ziel) + ": " + eintraege.size()

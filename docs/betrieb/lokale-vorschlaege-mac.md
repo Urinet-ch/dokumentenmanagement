@@ -70,7 +70,10 @@ mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="vorschlag a
 ## 4. Hochladen und Aufräumen
 
 1. Originale und Vorschlagsdateien werden in einem getrennten Schritt hochgeladen (Spec 09, 17.8, Teil Upload). Das
-   Archiv prüft Format und Prüfsumme und markiert die Herkunft «lokal vorbereitet».
+   Archiv prüft Format und Prüfsumme und markiert die Herkunft «lokal vorbereitet». Vor dem Start die Quelle `drive`
+   im Quellenregister des Mandanten anlegen oder beim Upload mit `--quelle CODE` eine vorhandene Quelle angeben.
+   Das Werkzeug legt keine Quelle automatisch an; dies gilt auch im Trockenlauf.
+   Das lokale Modell kann auch bei hoher Sicherheit falsche Werte liefern. Beim Bestätigen jedes Feld prüfen.
 2. **Nach dem Import** (Archiv zeigt die Dokumente im Eingangskorb, Prüfsummen stimmen) werden die lokalen Kopien
    entfernt:
    - Ordner mit Originalen und `*.vorschlag.json` löschen und den Papierkorb leeren.
