@@ -5,6 +5,7 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
+import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.vertx.http.runtime.RouteConstants;
@@ -76,6 +77,8 @@ public class UploadKontingentRoute {
                     maxReservierung(kontingent.bytesJeFenster(), maxAnfrageBytes));
             if (kontext.request().path().equals("/public/v1/erfassung/dokumente")) {
                 kontingent.pruefenBytes(mandant.get(), benutzer, bytes);
+            } else if (angemeldet.getAttribute(TokenIdentitaet.SCOPE) == ApiTokenScope.IMPORT) {
+                kontingent.pruefenImport(mandant.get(), benutzer, bytes);
             } else {
                 kontingent.pruefen(mandant.get(), benutzer, bytes);
             }

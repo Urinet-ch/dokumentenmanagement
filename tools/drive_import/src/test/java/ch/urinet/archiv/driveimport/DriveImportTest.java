@@ -159,6 +159,21 @@ class DriveImportTest {
     }
 
     @Test
+    void fehlerhafteOptionenAndererBefehleNutzenDieGesetzteFehlerausgabe() {
+        for (String[] args : List.of(new String[]{"--unbekannt"}, new String[]{"eingang", "--unbekannt"},
+                new String[]{"eingang", "--unbekannt", "vorschlaege"})) {
+            aus.getBuffer().setLength(0);
+            fehler.getBuffer().setLength(0);
+            assertThat(DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(), args))
+                    .isEqualTo(DriveImport.UNGUELTIG);
+            assertThat(fehler.toString()).contains("--unbekannt").doesNotContain("Exception", "at picocli");
+            assertThat(aus.toString()).doesNotContain("Exception");
+        }
+        assertThat(anfragen).isEmpty();
+        assertThat(quellenanfragen).isEmpty();
+    }
+
+    @Test
     void ordnetEinZaehltUndSendetMitHinweisUndContentLength() throws IOException {
         datei("Kunden/FC Muster/Rechnungen/a.pdf", "%PDF-a");
         datei("Kunden/FC Muster/Rechnungen/b.pdf", "%PDF-b");
