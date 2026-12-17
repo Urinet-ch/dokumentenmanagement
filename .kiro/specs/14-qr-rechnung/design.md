@@ -3,8 +3,8 @@
 ## Status und Umfang
 
 Spec vom 17.12.2026 nach Fabians Auftrag vom selben Tag. Dieser PR ändert nur Dokumentation; er führt weder Code,
-Tabelle, Schnittstelle, Oberfläche noch Rechte ein. Die Entscheide E-QR1 bis E-QR6 (Abschnitt «Entscheide») sind
-offen; Aufgabe 47.1 hält sie fest. Freigegeben ist die Spec mit dem Merge durch Fabian.
+Tabelle, Schnittstelle, Oberfläche noch Rechte ein. Freigegeben mit dem Merge von #1491 durch Fabian am 17.12.2026.
+E-QR1 bis E-QR4 und E-QR6 sind entschieden, E-QR5 ist offen (Abschnitt «Entscheide»).
 
 Ziel: Der Swiss QR Code wird geprüft und vollständiger ausgewertet. Was der Code sicher liefert, kommt nicht mehr aus
 dem Sprachmodell; was er nicht sicher liefert, gilt nicht mehr als sicher.
@@ -106,7 +106,8 @@ ergibt Belegnummer `10201409`, Belegdatum 12.05.2019, UID `CHE-106.017.086` und 
    Kennungen im Text (1.7). Ohne diesen Zustand würde E2 eine Lieferantenrechnung ohne gelesene IBAN und Fälligkeit zur
    Quittung umstufen.
 5. Neue Schritte in der Nachbearbeitung, in dieser Reihenfolge:
-   - Rechnungsinformationen S1: Belegnummer, Belegdatum, UID, Fälligkeit (Requirement 2), danach erst die bestehenden
+   - Rechnungsinformationen S1: Belegnummer, Belegdatum, UID, Fälligkeit (Requirement 2; keine Fälligkeit bei Betrag
+     0.00), danach erst die bestehenden
      Muster-Regeln (2.7) und die Ausstellerprüfung mit der UID (2.8).
    - Eigener Beleg: Name des Zahlungspflichtigen als Partner (Requirement 3).
    - Mehrere unterschiedliche Codes: nach E-QR6 (4.2).
@@ -170,10 +171,8 @@ ein Hinweis (Baustein Hinweis) oberhalb der Felder mit dem Text aus «Gründe».
 - Der Code ist fremder Inhalt (Angreifer A5 im Bedrohungsmodell). Länge des Codes und der Felder wird vor dem Zerlegen
   geprüft (1.5); Zerlegung ohne reguläre Ausdrücke mit Rückverfolgung; Werte gehen nur einzeilig und gekürzt in den
   Prompt (bestehend).
-- Neuer Missbrauchsfall: Ein präparierter Code mit dem Konto des Mandanten auf einem fremden Beleg lässt diesen als
-  eigenen Beleg erscheinen. Das besteht schon heute; die Prüfung nach 1.1 verhindert es nicht, weil das Konto gültig
-  ist. Abhilfe bleibt die Bestätigung durch einen Menschen; der Eintrag kommt in `docs/sicherheit/bedrohungsmodell.md`
-  (Aufgabe 47.3).
+- Der zugehörige Missbrauchsfall erhält eine Nummer in `docs/sicherheit/bedrohungsmodell.md` (Aufgabe 47.3), knapp wie
+  die übrigen Einträge. Kein Wert aus einem Code gelangt ohne Bestätigung durch einen Menschen ins Archiv.
 - Keine neue Vertrauensgrenze, kein neuer Eingangskanal, kein neuer Empfänger von Daten.
 
 ## Datenschutz
@@ -217,7 +216,20 @@ Anzahl und Grund (7.1).
 
 ## Entscheide
 
-Offen bis Aufgabe 47.1. Je Entscheid Optionen und Empfehlung.
+Entscheide Fabian vom 17.12.2026: E-QR1 bis E-QR4 und E-QR6 jeweils Option A. E-QR5 bleibt offen. Optionen und
+Empfehlungen bleiben zur Begründung stehen.
+
+| Entscheid | Ergebnis | Nachgeführte Kriterien |
+| --- | --- | --- |
+| E-QR1 | A: ganzer Code unsicher | 1.3 |
+| E-QR2 | A: Sicherheit 1.0 nur mit Fundstelle im Volltext | 2.4, auch für Belegdatum und Fälligkeit |
+| E-QR3 | A: eigene Prüfungen in `ki/domain` | 7.3 |
+| E-QR4 | A: Requirement 8 umsetzen, sobald E-QR5 vorliegt | 8.1 |
+| E-QR5 | offen | 8.2 |
+| E-QR6 | A: massgebender Code, Betrag und Referenz «bitte prüfen» | 4.2 |
+
+Zusätzlich aus dem Review zu #1491 nachgeführt: 2.9 neu (Betrag 0.00), 3.1 (Name mit 70 Zeichen), 7.4 (Golden-Lauf vor
+dem Deploy, frischer Prüfteil).
 
 **E-QR1: Was gilt bei einem ungültigen Code?** (1.3)
 - A: Der ganze Code gilt als unsicher; für alle seine Felder gilt 1.3 (Wert der KI zuerst, Sicherheit 0), Hinweis mit
