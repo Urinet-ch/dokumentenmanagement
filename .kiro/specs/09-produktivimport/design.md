@@ -695,6 +695,14 @@ Korrespondenz ohne Anhang ist optional.
     in dieser Liste.
 - Bestehende Abfragen filtern `hauptfassung = true`: `kennzahl`, `offene_posten`, `fristen` (Chat), Lückenbericht (`KonfigurierteLuecken`), Regel `EINDEUTIG` (eine verknüpfte Fassung mit gleicher Belegnummer verletzt sie nicht), Jahresexport (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`), Zähler der Suche.
 
+#### Nachtrag (Spec 14, Aufgabe 47.8)
+- Regel `QR_KONTO_REFERENZ`: Zwei Dokumente derselben Art mit gleichem Konto und gleicher Referenz (QRR oder SCOR) aus
+  gültigen Codes. `SICHER` nur bei gleichem Betrag und gleicher Währung beider Codes und gleichem Belegdatum oder
+  gleicher Belegnummer; sonst `WAHRSCHEINLICH`; bei verschiedenem Belegdatum keine Dublette, ausser die Belegnummern
+  sind gleich (`WAHRSCHEINLICH`). Die Stufentabelle steht in Spec 14, design.md «Datenmodell». Die Regel verwirft
+  nie selbst. Die bisherigen Regeln und der Vergleich per SimHash bleiben unverändert; ein `SICHER`-Treffer dieser
+  Regel steht vor `PARTNER_DATUM_BETRAG`.
+
 #### Nachtrag (Aufgaben 29.5a/b)
 - Der Vergleich liest den Volltext nur bei fehlendem SimHash und verwendet sonst den gespeicherten Hash. Fehlende
   Hashes werden beim nächsten Vergleich auch für Kandidaten mit sicherem oder wahrscheinlichem Treffer nachgerüstet;

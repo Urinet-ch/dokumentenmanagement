@@ -3,6 +3,7 @@ package ch.urinet.archiv.dokument.application;
 import ch.urinet.archiv.dokument.application.DublettenRepository.BelegnummerAlias;
 import ch.urinet.archiv.dokument.application.DublettenRepository.Dokument;
 import ch.urinet.archiv.dokument.application.DublettenRepository.Dublette;
+import ch.urinet.archiv.dokument.application.DublettenRepository.QrCode;
 import ch.urinet.archiv.dokument.domain.DubletteAktion;
 import ch.urinet.archiv.dokument.domain.DubletteStufe;
 import ch.urinet.archiv.dokument.domain.DublettenVorschlag;
@@ -105,6 +106,97 @@ class DublettenPruefungTest {
         assertThat(DublettenVorschlag.ausQuellen("EMAIL", "GENERATOR")).isEqualTo(DubletteAktion.FASSUNG);
         assertThat(DublettenVorschlag.ausQuellen("DRIVE", "UPLOAD")).isEqualTo(DubletteAktion.FASSUNG);
         assertThat(DublettenVorschlag.ausQuellen("UNBEKANNT", "SCAN")).isEqualTo(DubletteAktion.FASSUNG);
+    }
+
+    private static final String QRR = "210000000003139471430009017";
+
+    @Test
+    void qrStufeSicherBeiGleichemDatumUndBetrag() {
+        assertThat(qrStufe(qr("QRR", "100.00"), qr("QRR", "100"), "2026-03-01", "2026-03-01", null, null))
+                .contains(DubletteStufe.SICHER);
+    }
+
+    @Test
+    void qrStufeSicherBeiFehlendemDatumUndGleicherBelegnummer() {
+        assertThat(qrStufe(qr("QRR", "100.00"), qr("QRR", "100.00"), null, "2026-03-01", "R-1", "R-1"))
+                .contains(DubletteStufe.SICHER);
+    }
+
+    @Test
+    void qrStufeWahrscheinlichBeiGleichemDatumOhneBetrag() {
+        assertThat(qrStufe(qr("QRR", null), qr("QRR", "100.00"), "2026-03-01", "2026-03-01", null, null))
+                .contains(DubletteStufe.WAHRSCHEINLICH);
+        assertThat(qrStufe(qr("QRR", "100.00"), qr("QRR", "100.00"), null, null, "R-1", "R-2"))
+                .contains(DubletteStufe.WAHRSCHEINLICH);
+    }
+
+    @Test
+    void qrStufeWahrscheinlichBeiVerschiedenemDatumUndGleicherBelegnummer() {
+        assertThat(qrStufe(qr("QRR", "100.00"), qr("QRR", "100.00"), "2026-03-01", "2026-04-01", "R-1", "R-1"))
+                .contains(DubletteStufe.WAHRSCHEINLICH);
+    }
+
+    @Test
+    void zweiMonatsrechnungenMitGleicherReferenzUndGleichemBetragSindKeineDublette() {
+        assertThat(qrStufe(qr("QRR", "100.00"), qr("QRR", "100.00"), "2026-03-01", "2026-04-01", null, null))
+                .isEmpty();
+        assertThat(qrStufe(qr("QRR", "100.00"), qr("QRR", "100.00"), "2026-03-01", "2026-04-01", "R-1", "R-2"))
+                .isEmpty();
+    }
+
+    @Test
+    void qrRegelIgnoriertReferenztypNonUngueltigeCodesUndVerschiedeneArt() {
+        assertThat(qrStufe(qr("NON", "100.00"), qr("NON", "100.00"), "2026-03-01", "2026-03-01", null, null))
+                .isEmpty();
+        assertThat(qrStufe(null, qr("QRR", "100.00"), "2026-03-01", "2026-03-01", null, null)).isEmpty();
+        Dokument rechnung = mitQr(dokument("LIEFERANTENRECHNUNG", null, null, LocalDate.parse("2026-03-01"), null,
+                null), qr("QRR", "100.00"));
+        Dokument mahnung = mitQr(dokument("MAHNUNG", null, null, LocalDate.parse("2026-03-01"), null, null),
+                qr("QRR", "100.00"));
+        FakeRepository repository = new FakeRepository(rechnung, mahnung);
+        new DublettenPruefung(repository).pruefen(rechnung.id());
+        assertThat(repository.treffer).isEmpty();
+    }
+
+    @Test
+    void qrRegelBrauchtGleichesKontoUndGleicheReferenz() {
+        Dokument a = mitQr(dokument("LIEFERANTENRECHNUNG", null, null, null, null, null), qr("QRR", "1.00"));
+        Dokument anderesKonto = mitQr(dokument("LIEFERANTENRECHNUNG", null, null, null, null, null),
+                new QrCode("CH0000000000000000001", "QRR", QRR, new BigDecimal("1.00"), "CHF"));
+        Dokument andereReferenz = mitQr(dokument("LIEFERANTENRECHNUNG", null, null, null, null, null),
+                new QrCode("CH0000000000000000000", "QRR", "1", new BigDecimal("1.00"), "CHF"));
+        for (Dokument b : List.of(anderesKonto, andereReferenz)) {
+            FakeRepository repository = new FakeRepository(a, b);
+            new DublettenPruefung(repository).pruefen(a.id());
+            assertThat(repository.treffer).isEmpty();
+        }
+    }
+
+    @Test
+    void qrCodeZeigtKontoUndReferenzNieInToString() {
+        assertThat(qr("QRR", "1.00").toString()).doesNotContain("CH0000").doesNotContain(QRR);
+    }
+
+    private static QrCode qr(String typ, String betrag) {
+        return new QrCode("CH0000000000000000000", typ, "NON".equals(typ) ? null : QRR,
+                betrag == null ? null : new BigDecimal(betrag), "CHF");
+    }
+
+    private static Optional<DubletteStufe> qrStufe(QrCode links, QrCode rechts, String linksDatum,
+                                                   String rechtsDatum, String linksNr, String rechtsNr) {
+        Dokument a = mitQr(dokument("LIEFERANTENRECHNUNG", linksNr, UUID.randomUUID(),
+                linksDatum == null ? null : LocalDate.parse(linksDatum), null, null), links);
+        Dokument b = mitQr(dokument("LIEFERANTENRECHNUNG", rechtsNr, UUID.randomUUID(),
+                rechtsDatum == null ? null : LocalDate.parse(rechtsDatum), null, null), rechts);
+        FakeRepository repository = new FakeRepository(a, b);
+        new DublettenPruefung(repository).pruefen(a.id());
+        assertThat(repository.treffer).allSatisfy(t -> assertThat(t.regel()).isEqualTo("QR_KONTO_REFERENZ"));
+        return repository.treffer.stream().findFirst().map(Dublette::stufe);
+    }
+
+    private static Dokument mitQr(Dokument d, QrCode qr) {
+        return new Dokument(d.id(), d.art(), d.belegnummer(), d.partnerId(), d.datum(), d.betrag(), d.waehrung(),
+                d.quelle(), d.volltext(), d.textSimhash(), d.status(), d.version(), d.hauptfassung(), qr);
     }
 
     private static Dokument dokument(String art, String belegnummer, UUID partner, LocalDate datum,

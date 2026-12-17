@@ -291,7 +291,7 @@ public class MetadatenExtraktion {
                 v.partnerEmail(), v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(),
                 v.qrReferenz(), v.vertraulichkeit(), v.tags(), v.sicherheit(), v.mandantIstAussteller(),
                 v.umstufung(), v.dynamischeWerte(), v.dynamischeSicherheit(), v.herkunft(), v.bittePruefen(), geprueft,
-                v.qr());
+                v.qr(), v.qrCode());
     }
 
     private static BigDecimal steuerbetrag(BigDecimal wert) {
