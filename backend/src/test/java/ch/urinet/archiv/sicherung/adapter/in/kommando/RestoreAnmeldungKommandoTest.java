@@ -28,6 +28,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
@@ -132,7 +133,7 @@ class RestoreAnmeldungKommandoTest {
                 () -> assertThat(ausgabe).doesNotContain(PASSWORT_MARKER, ADMIN_PASSWORT_MARKER,
                         OTP_GEHEIMNIS_MARKER, ADMIN_TOKEN_MARKER, BENUTZER_TOKEN_MARKER),
                 () -> assertThat(zufallsaufrufe.get()).isEqualTo(3),
-                () -> assertThat(server.getAllServeEvents()).hasSize(11));
+                () -> assertThat(server.getAllServeEvents()).hasSize(12));
         JsonNode benutzer = new ObjectMapper().readTree(server.getAllServeEvents().stream()
                 .filter(ereignis -> ereignis.getRequest().getUrl().equals("/admin/realms/urinet-archiv/users"))
                 .findFirst().orElseThrow().getRequest().getBodyAsString());
@@ -294,6 +295,7 @@ class RestoreAnmeldungKommandoTest {
     @Test
     void prueftAlleMandantenAuchWennAlleDokumentenlistenLeerSind(@TempDir Path temp) throws Exception {
         anmeldungStubben();
+        adminTokenAntwortenNacheinander(200, 200, 200, 200);
         server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200, LEERE_DOKUMENTE)));
         server.stubFor(get(urlEqualTo(VERWORFENE_DOKUMENTE)).willReturn(json(200, LEERE_DOKUMENTE)));
         RestoreAnmeldungKommando kommando = kommandoErzeugen(temp,
@@ -308,6 +310,17 @@ class RestoreAnmeldungKommandoTest {
         server.verify(2, getRequestedFor(urlEqualTo(VERWORFENE_DOKUMENTE)));
         server.verify(2, deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER)));
         server.verify(2, deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/clients/" + ID_CLIENT)));
+        server.verify(4, postRequestedFor(urlPathEqualTo("/realms/master/protocol/openid-connect/token")));
+        server.verify(getRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/roles/inhaber"))
+                .withHeader("Authorization", equalTo("Bearer admin-token-1")));
+        server.verify(getRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/roles/inhaber"))
+                .withHeader("Authorization", equalTo("Bearer admin-token-3")));
+        for (String token : List.of("admin-token-2", "admin-token-4")) {
+            server.verify(deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER))
+                    .withHeader("Authorization", equalTo("Bearer " + token)));
+            server.verify(deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/clients/" + ID_CLIENT))
+                    .withHeader("Authorization", equalTo("Bearer " + token)));
+        }
     }
 
     @Test
@@ -422,6 +435,7 @@ class RestoreAnmeldungKommandoTest {
     @Test
     void raeumtNachFehlerBeimZweitenMandantenBeideWegwerfIdentitaetenAuf(@TempDir Path temp) throws Exception {
         anmeldungStubben();
+        adminTokenAntwortenNacheinander(200, 200, 200, 200);
         antwortenNacheinander(DOKUMENTE, new int[] {200, 401}, EIN_DOKUMENT,
                 "{\"fehlercode\":\"OIDC_TOKEN_UNGUELTIG\"}");
         RestoreAnmeldungKommando kommando = kommandoErzeugen(temp,
@@ -436,6 +450,55 @@ class RestoreAnmeldungKommandoTest {
                 .contains("Phase «Geschützter Aufruf»", "HTTP-Status 401", "Exit-Code 3");
         server.verify(2, deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER)));
         server.verify(2, deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/clients/" + ID_CLIENT)));
+        server.verify(deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER))
+                .withHeader("Authorization", equalTo("Bearer admin-token-4")));
+        server.verify(deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/clients/" + ID_CLIENT))
+                .withHeader("Authorization", equalTo("Bearer admin-token-4")));
+    }
+
+    @Test
+    void verwendetBeiTokenfehlerBeimAufraeumenDasBisherigeTokenUndMeldetBeideFehler(@TempDir Path temp)
+            throws Exception {
+        anmeldungStubben();
+        adminTokenAntwortenNacheinander(200, 400);
+        server.stubFor(get(urlEqualTo(DOKUMENTE))
+                .willReturn(json(401, "{\"fehlercode\":\"OIDC_TOKEN_UNGUELTIG\"}")));
+        RestoreAnmeldungKommando kommando = kommandoErzeugen(temp);
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(stderr));
+
+        assertThat(exit).isEqualTo(3);
+        String diagnose = stderr.toString(StandardCharsets.UTF_8);
+        assertThat(diagnose).doesNotContain("admin-token-1");
+        assertThat(diagnose.lines().toList()).hasSize(2)
+                .satisfies(zeilen -> {
+                    assertThat(zeilen.get(0)).contains("Phase «Geschützter Aufruf», HTTP-Status 401");
+                    assertThat(zeilen.get(1)).contains("Phase «Token holen (Admin)», HTTP-Status 400");
+                });
+        server.verify(deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER))
+                .withHeader("Authorization", equalTo("Bearer admin-token-1")));
+        server.verify(deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/clients/" + ID_CLIENT))
+                .withHeader("Authorization", equalTo("Bearer admin-token-1")));
+    }
+
+    @Test
+    void meldetTokenfehlerBeimAufraeumenAuchNachErfolgreicherPruefung(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        adminTokenAntwortenNacheinander(200, 400);
+        server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200, EIN_DOKUMENT)));
+        RestoreAnmeldungKommando kommando = kommandoErzeugen(temp);
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(stderr));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(stderr.toString(StandardCharsets.UTF_8))
+                .contains("Phase «Token holen (Admin)», HTTP-Status 400");
+        server.verify(deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER))
+                .withHeader("Authorization", equalTo("Bearer admin-token-1")));
+        server.verify(deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/clients/" + ID_CLIENT))
+                .withHeader("Authorization", equalTo("Bearer admin-token-1")));
     }
 
     @Test
@@ -502,6 +565,22 @@ class RestoreAnmeldungKommandoTest {
                     .willReturn(json(status[i], antworten[i]));
             if (i + 1 < antworten.length) {
                 zuordnung.willSetStateTo("Antwort " + (i + 1));
+            }
+            server.stubFor(zuordnung);
+        }
+    }
+
+    private void adminTokenAntwortenNacheinander(int... status) {
+        String szenario = "Admin-Token";
+        for (int i = 0; i < status.length; i++) {
+            String body = status[i] == 200 ? "{\"access_token\":\"admin-token-" + (i + 1) + "\"}"
+                    : "{\"error\":\"invalid_grant\"}";
+            var zuordnung = post(urlPathEqualTo("/realms/master/protocol/openid-connect/token"))
+                    .inScenario(szenario)
+                    .whenScenarioStateIs(i == 0 ? Scenario.STARTED : "Token " + i)
+                    .willReturn(json(status[i], body));
+            if (i + 1 < status.length) {
+                zuordnung.willSetStateTo("Token " + (i + 1));
             }
             server.stubFor(zuordnung);
         }

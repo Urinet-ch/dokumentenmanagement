@@ -149,24 +149,26 @@ public class RestoreAnmeldungKommando {
             throw new RestoreFehler(Phase.VORBEREITUNG, null, null, null);
         }
 
-        String adminToken = token("master", "admin-cli", adminBenutzername, adminPasswort, null,
-                Phase.ADMIN_TOKEN);
-        JsonNode rolle = jsonAntwort(anfrage("GET", keycloak.resolve("/admin/realms/" + REALM
-                + "/roles/inhaber"), adminToken, null, Phase.ROLLE_LESEN, Dienst.KEYCLOAK),
-                200, Phase.ROLLE_LESEN, Dienst.KEYCLOAK);
-        if (!"inhaber".equals(rolle.path("name").asText())
-                || !ID.matcher(rolle.path("id").asText()).matches()) {
-            throw new RestoreFehler(Phase.ROLLE_LESEN, 200, null, Dienst.KEYCLOAK);
-        }
-
         for (var eintrag : index.mandanten().keySet().stream()
                 .sorted(Comparator.comparing(MandantCode::wert)).toList()) {
-            pruefenFürMandant(eintrag.wert(), soll.get(eintrag), rolle, adminToken);
+            String adminToken = adminTokenHolen(adminPasswort);
+            JsonNode rolle = jsonAntwort(anfrage("GET", keycloak.resolve("/admin/realms/" + REALM
+                    + "/roles/inhaber"), adminToken, null, Phase.ROLLE_LESEN, Dienst.KEYCLOAK),
+                    200, Phase.ROLLE_LESEN, Dienst.KEYCLOAK);
+            if (!"inhaber".equals(rolle.path("name").asText())
+                    || !ID.matcher(rolle.path("id").asText()).matches()) {
+                throw new RestoreFehler(Phase.ROLLE_LESEN, 200, null, Dienst.KEYCLOAK);
+            }
+            pruefenFuerMandant(eintrag.wert(), soll.get(eintrag), rolle, adminToken, adminPasswort);
         }
     }
 
-    private void pruefenFürMandant(String mandant, Wissenszaehler.Anzahl soll, JsonNode rolle, String adminToken)
-            throws RestoreFehler {
+    private String adminTokenHolen(String adminPasswort) throws RestoreFehler {
+        return token("master", "admin-cli", adminBenutzername, adminPasswort, null, Phase.ADMIN_TOKEN);
+    }
+
+    private void pruefenFuerMandant(String mandant, Wissenszaehler.Anzahl soll, JsonNode rolle, String adminToken,
+                                   String adminPasswort) throws RestoreFehler {
         String lauf = zufallswert.get();
         String benutzer = "restore-probe-" + lauf;
         String client = "restore-probe-" + lauf;
@@ -204,6 +206,13 @@ public class RestoreAnmeldungKommando {
         } catch (RestoreFehler e) {
             fehler = e;
         } finally {
+            if (benutzerId != null || clientId != null) {
+                try {
+                    adminToken = adminTokenHolen(adminPasswort);
+                } catch (RestoreFehler e) {
+                    fehler = zusammenfuegen(fehler, e);
+                }
+            }
             if (benutzerId != null) {
                 try {
                     status(anfrage("DELETE", keycloak.resolve("/admin/realms/" + REALM + "/users/" + benutzerId),
