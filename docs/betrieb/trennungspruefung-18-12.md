@@ -4,6 +4,11 @@ Nur nach Freigabe und ausschliesslich mit zwei unterschiedlich benannten synthet
 Testbelegen prüfen. Archivierte Testbelege bleiben nachvollziehbar bestehen; nicht eigenmächtig
 löschen. Die Prüfung ersetzt weder Sicherungs- und Restore-Nachweise noch den Go-Entscheid.
 
+**Vor dem ersten Schritt:** Mit dem Bestätigen wird ein Testbeleg archiviert. Er ist dann für die
+Aufbewahrungsfrist seiner Dokumentart gesperrt und in dieser Zeit nicht löschbar. Für beide
+Testbelege deshalb eine Dokumentart mit möglichst kurzer Frist wählen und den Beleg im Titel
+eindeutig als Test kennzeichnen.
+
 1. Mit dem Urinet-Inhaberkonto und zweitem Faktor anmelden. **Erwartet:** Kopfzeile und Menü
    zeigen den Urinet-Mandanten.
 2. Den ersten Testbeleg erfassen und im Eingangskorb bestätigen. In der Suche finden, öffnen und
