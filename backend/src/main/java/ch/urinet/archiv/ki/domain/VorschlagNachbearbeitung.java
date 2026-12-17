@@ -124,16 +124,18 @@ public final class VorschlagNachbearbeitung {
                 }
                 sicherheit.put(Feld.PARTNER, BigDecimal.ZERO);
             }
+            if (q.pruefergebnis().grund() == QrErgebnis.Grund.QR_LAENGE) {
+                for (Feld feld : List.of(Feld.BETRAG, Feld.WAEHRUNG, Feld.QR_REFERENZ, Feld.PARTNER)) {
+                    sicherheit.put(feld, BigDecimal.ZERO);
+                }
+            }
         }
         boolean qrVomMandant = qrGueltig.isPresent() && enthaeltIban(mandant, qrGueltig.get().iban());
         if (qrGueltig.isPresent()) {
             QrDaten q = qrGueltig.get();
             waehrung = q.waehrung();
             sicherheit.put(Feld.WAEHRUNG, BigDecimal.ONE);
-            if (q.betragUngueltig()) {
-                betrag = null;
-                sicherheit.put(Feld.BETRAG, BigDecimal.ZERO);
-            } else if (betrag(q.betrag()) != null) {
+            if (betrag(q.betrag()) != null) {
                 betrag = betrag(q.betrag());
                 sicherheit.put(Feld.BETRAG, BigDecimal.ONE);
             }

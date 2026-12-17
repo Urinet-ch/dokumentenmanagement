@@ -432,6 +432,35 @@ class VorschlagNachbearbeitungTest {
         assertThat(v.qr()).isEqualTo(new QrHinweis(false, QrErgebnis.Grund.QR_REFERENZ, 1));
     }
 
+    @Test
+    void laengenueberschreitungBehaeltModellwerteUndMarkiertSieAlsUnsicher() {
+        Map<Feld, BigDecimal> sicherheit = new EnumMap<>(Feld.class);
+        for (Feld feld : List.of(Feld.BETRAG, Feld.WAEHRUNG, Feld.QR_REFERENZ, Feld.PARTNER, Feld.TITEL)) {
+            sicherheit.put(feld, new BigDecimal("0.9"));
+        }
+        Rohvorschlag roh = new Rohvorschlag("LIEFERANTENBELEG", "Titel", "2026-11-01", "Kunde AG", null, null,
+                null, null, "AUSGABE", new BigDecimal("99.00"), "CHF", null, "Referenz", null, List.of(),
+                sicherheit);
+        String payload = QrDatenTest.gueltigerPayload("250.50");
+
+        for (String zuLang : List.of(payload.replace("Lieferant GmbH", "x".repeat(71)),
+                payload + "\n" + "x".repeat(998))) {
+            QrDaten qr = QrDaten.parse(zuLang).orElseThrow();
+            assertThat(qr.pruefergebnis().grund()).isEqualTo(QrErgebnis.Grund.QR_LAENGE);
+
+            Vorschlag v = bearbeite(roh, Optional.of(qr), FREMDER_KOPF);
+
+            assertThat(v.betrag()).isEqualByComparingTo("99.00");
+            assertThat(v.waehrung()).isEqualTo("CHF");
+            assertThat(v.qrReferenz()).isEqualTo("Referenz");
+            assertThat(v.partnerName()).isEqualTo("Kunde AG");
+            assertThat(v.sicherheit()).containsEntry(Feld.BETRAG, BigDecimal.ZERO)
+                    .containsEntry(Feld.WAEHRUNG, BigDecimal.ZERO).containsEntry(Feld.QR_REFERENZ, BigDecimal.ZERO)
+                    .containsEntry(Feld.PARTNER, BigDecimal.ZERO).containsEntry(Feld.TITEL, new BigDecimal("0.9"));
+            assertThat(v.qr()).isEqualTo(new QrHinweis(false, QrErgebnis.Grund.QR_LAENGE, 1));
+        }
+    }
+
     /** Req 1.3: IBAN mit falscher Prüfziffer; das Konto des Codes bestimmt weder Aussteller noch Partner. */
     @Test
     void ungueltigeIbanBestimmtWederAusstellerNochPartnerIban() {
