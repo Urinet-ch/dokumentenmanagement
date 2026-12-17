@@ -287,7 +287,8 @@ def _beleg_aus(nr, kategorie, stichwort, art, partner, datum, g: Gerechnet, waeh
                randfaelle, stil) -> Beleg:
     stil = _stil(stil)
     return Beleg(nr, kategorie, stichwort, art, partner, datum, g.betrag, waehrung, belegnummer, richtung,
-                 g.faelligkeit, randfaelle, lambda: render.a4(g.dokument, render.STILE[stil]), qr=g.qr)
+                 g.faelligkeit, randfaelle, lambda: render.a4(g.dokument, render.STILE[stil]), qr=g.qr,
+                 qr_weitere=g.dokument.weitere_qr)
 
 
 # ---------------------------------------------------------------- Kategorie 1: Quittungen
@@ -1114,11 +1115,108 @@ def _baue(k: Kontext, nr: int, erzeuger) -> Beleg:
     raise RuntimeError(f"Beleg {nr}: keine plausible Variante gefunden")
 
 
-def alle(seed: int, heic: bool = True, varianten: bool = False) -> list[Beleg]:
+def _qr_testrechnung(k: Kontext, nr: int, stichwort: str, nummer: str, tag: date,
+                     positionen: list[tuple[str, Decimal, Decimal]], *,
+                     absender: str = "bergnetz", rechnungsinformationen: str = "",
+                     empfaenger_adresstyp: str = "S", ungueltige_referenz: bool = False,
+                     ohne_mwst: bool = False, weitere_qr: list[QrAngaben] | None = None,
+                     randfall: str) -> Beleg:
+    rng = k.rng(nr)
+    r = Rechnung(absender, "imholz", "A", nummer, tag, "ddmmyyyy", positionen,
+                 mwst=None if ohne_mwst else "8.1", qr="qriban", faellig=None)
+    g = rechne(r, k, rng)
+    q = g.qr
+    assert q is not None
+    q.rechnungsinformationen = rechnungsinformationen
+    q.zahlungsempfaenger_adresstyp = empfaenger_adresstyp
+    q.erwartung_vollstaendig = True
+    g.dokument.weitere_qr = list(weitere_qr or [])
+    if ungueltige_referenz:
+        assert q.referenz is not None
+        q.referenz = q.referenz[:-1] + str((int(q.referenz[-1]) + 1) % 10)
+        q.referenz_pruefziffer_ungueltig = True
+    partner = k.firma(absender).name
+    return _beleg_aus(
+        nr, "LIEFERANTENRECHNUNG", stichwort, "LIEFERANTENBELEG", partner, tag, g, "CHF",
+        nummer, "AUSGABE", ["qr", randfall], "A")
+
+
+def _qr_testvarianten(k: Kontext) -> list[Beleg]:
+    uid = "".join(z for z in k.firma("bergnetz").uid if z.isdigit())
+    s1 = lambda nummer, tag, kondition: (  # noqa: E731
+        f"//S1/10/{nummer}/11/{tag:%y%m%d}/30/{uid}/40/{kondition}")
+    zweite_qr = QrAngaben(
+        konto=k.firma("wolkenwerk").iban,
+        empfaenger=k.firma("wolkenwerk"),
+        betrag=d("65.00"),
+        zahler=k.firma("imholz"),
+        mitteilung="Zweite erfundene Zahlungsoption",
+        erwartung_vollstaendig=True,
+    )
+    varianten = [
+        _qr_testrechnung(k, 51, "s1_vollstaendig", "2026-051", date(2026, 10, 17),
+                         [("Monatspauschale", d(1), d("180.00"))],
+                         rechnungsinformationen=s1("2026-051", date(2026, 10, 17), "0:30"),
+                         randfall="qr_s1"),
+        _qr_testrechnung(k, 52, "s1_maskiert", r"2026/052\A", date(2026, 10, 18),
+                         [("Monatspauschale", d(1), d("185.00"))],
+                         rechnungsinformationen=s1(r"2026\/052\\A", date(2026, 10, 18), "0:30"),
+                         randfall="qr_s1_maskierung"),
+        _qr_testrechnung(k, 53, "s1_ohne_kondition_0", "2026-053", date(2026, 10, 19),
+                         [("Monatspauschale", d(1), d("190.00"))],
+                         rechnungsinformationen=s1("2026-053", date(2026, 10, 19), "2:10;1:30"),
+                         randfall="qr_s1_ohne_kondition_0"),
+        _qr_testrechnung(k, 54, "zwei_qr_codes", "2026-054", date(2026, 10, 20),
+                         [("Pauschale", d(1), d("195.00"))], weitere_qr=[zweite_qr],
+                         randfall="qr_zwei_codes"),
+        _qr_testrechnung(k, 55, "adresstyp_k", "2026-055", date(2026, 10, 21),
+                         [("Pauschale", d(1), d("200.00"))],
+                         empfaenger_adresstyp="K", randfall="qr_adresstyp_k"),
+        _qr_testrechnung(k, 56, "referenz_pruefziffer_ungueltig", "2026-056", date(2026, 10, 22),
+                         [("Pauschale", d(1), d("205.00"))],
+                         ungueltige_referenz=True, randfall="qr_referenz_pruefziffer_ungueltig"),
+        _qr_testrechnung(k, 57, "betrag_0", "2026-057", date(2026, 10, 23),
+                         [("Mitteilung", d(1), d("0.00"))], ohne_mwst=True, randfall="qr_betrag_0"),
+    ]
+
+    zweiter = varianten[3]
+    assert zweiter.qr is not None
+    zweiter.qr.erwartung_vollstaendig = True
+    zweiter.qr.zahlungspflichtiger_adresstyp = "K"
+    zweite_qr.zahlungspflichtiger_adresstyp = "K"
+
+    nr, tag, nummer = 58, date(2026, 10, 24), "2026-058"
+    r = Rechnung("bergnetz", "imholz", "A", nummer, tag, "ddmmyyyy",
+                 [("Monatspauschale", d(1), d("210.00"))], mwst=None, ort_datum=True)
+    g = rechne(r, k, k.rng(nr))
+    eigene = _beleg_aus(nr, "EIGENE_RECHNUNG_OFFERTE", "eigene_rechnung_zahlungspflichtiger",
+                        "AUSGANGSRECHNUNG", k.firma("imholz").name, tag, g, "CHF", nummer, "EINNAHME",
+                        ["qr", "qr_zahlungspflichtiger"], "A")
+    assert eigene.qr is not None
+    eigene.qr.erwartung_vollstaendig = True
+    varianten.append(eigene)
+
+    referenz = pz.qr_referenz(random.Random(f"golden-{k.seed}-qr-monatsbeleg"))
+    for nr, tag, nummer in ((59, date(2026, 10, 1), "2026-059"), (60, date(2026, 11, 1), "2026-060")):
+        monat = _qr_testrechnung(k, nr, "monatsrechnung", nummer, tag,
+                                 [("Monatspauschale", d(1), d("220.00"))],
+                                 absender="wolkenwerk", randfall="qr_monatsrechnung")
+        assert monat.qr is not None
+        monat.qr.referenz = referenz
+        monat.qr.erwartung_vollstaendig = True
+        varianten.append(monat)
+
+    return varianten
+
+
+def alle(seed: int, heic: bool = True, varianten: bool = False, qr_varianten: bool = False) -> list[Beleg]:
     k = Kontext(seed, varianten)
     erzeuger = [q01, q02, q03, q04, q05, q06, q07, q08, q09, q10,
                 l11, l12, l13, l14, l15, l16, l17, l18, l19, l20,
                 e21, e22, e23, e24, e25, e26, e27, e28, e29, e30,
                 b31, b32, b33, b34, b35, b36, b37, b38, b39, b40,
                 f41, f42, f43, f44, lambda kk: f45(kk, heic), f46, f47, lambda kk: f48(kk, heic), f49, f50]
-    return [_baue(k, nr, e) for nr, e in enumerate(erzeuger, start=1)]
+    belege = [_baue(k, nr, e) for nr, e in enumerate(erzeuger, start=1)]
+    if qr_varianten:
+        belege.extend(_qr_testvarianten(k))
+    return belege
