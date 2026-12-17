@@ -5,7 +5,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { axeBefunde, farbschemaSetzen } from './gemeinsam.mjs';
+import { axeBefunde, farbschemaSetzen, mobilesMenue } from './gemeinsam.mjs';
 import { basisUrl, benutzer, keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
 import { dokumentAus } from '../hilfen/archiv-attrappe.mjs';
 import { direktLesen, echteDokumente } from '../hilfen/echtes-backend.mjs';
@@ -109,11 +109,8 @@ Then(/^ist die Partneranlage bei 375 und 1280 px in beiden Farbschemata bedienba
     if (bildordner) await mkdir(bildordner, { recursive: true });
     for (const breite of [375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
-      const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
-      if (breite < 960) {
-        await menue.waitFor();
-      }
-      if (breite < 960 && (await menue.getAttribute('aria-expanded')) === 'true') {
+      const menue = await mobilesMenue(this.seite, breite);
+      if (menue && (await menue.getAttribute('aria-expanded')) === 'true') {
         await menue.click();
       }
       await this.seite.waitForFunction((viewport) => {
