@@ -1,31 +1,13 @@
 # Entwurf: Nachweise zur Restore-Probe
 
-Stand: 15.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
-benötigt. Dieser Entwurf sammelt den Nachweisstand für die Aufgaben 31.4 und
-31.11–31.15. Der Systemlauf vom 15.12. belegt nur den unten beschriebenen
-Umfang; er nimmt keine Gesamtaufgabe ab und setzt keine Haken in `tasks.md`.
-Die früheren Workflow-Abfragen erfolgten lesend im Repository
-`Urinet-ch/maintenance`; dokumentiert werden nur Lauf-IDs, Status, Zähler und
-Datum.
+Stand: 17.12.2026. Dieser Entwurf sammelt den Nachweisstand für die Aufgaben
+31.4 und 31.11–31.15, ohne Taskhaken zu ändern. Die ausführlichen Systemläufe
+und deren Grenzen stehen ausschliesslich im [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
-## Systemlauf 15.12.2026
+## Laufnachweis
 
-Der erste Lauf von 20:00 bis 20:27 scheiterte, weil Keycloak mit dem zu kleinen
-CPU-Anteil zu langsam war. #1411 setzte den Anteil gemäss Req 16.30 auf
-0.6 CPU.
-
-Der zweite Lauf von 21:33 bis 21:52 (19 Minuten) war in der Betriebsumgebung
-erfolgreich: Stufe A, Mandant `urinet`, Sicherung aus der Nacht vom
-15.12.2026, sieben Artefakte. Die Wiederherstellung meldete 266 Versionen,
-0 fehlend, 0 überzählig und 0 abweichend. Der Prüflauf meldete 31 Dateien,
-31 Versionen, 267 Manifeste und 0 Abweichungen. Das Archiv war danach wieder
-erreichbar.
-
-Die Sperrprüfung meldete 245 Versionen ohne Sperre; die Versionen in
-Quellstufe A sind gemäss Entscheid vom 06.12.2026 ungesperrt. Die
-Sperrprüfung mit Quellstufe B, Mandant `fabian-aschwanden`, der Abruf der
-Zweitkopie und der Wiederanlauf auf einem neuen Server sind nicht
-nachgewiesen. Weitere Angaben und der lokale Stand stehen im
+Die Restore-Probe auf Stufe B bestand am 17.12. für beide Mandanten aus der
+Zweitkopie; ergänzende Prüfungen und Nachweisgrenzen stehen im
 [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
 ## Vor Beginn
@@ -52,13 +34,13 @@ die angegebenen Seiteneffekte geprüft sind.
 
 Fabian / Infra / QA: Zuerst 29.10 und die Voraussetzungen 31.11–31.15 sowie
 die Ressourcen- und Alarmprüfung freigeben, danach 31.4 mit synthetischen Daten
-und vollständiger Zweitkopie nachweisen. Erst nach dokumentiertem Probe-Ende,
+und Restore-Probe aus der Zweitkopie durchführen. Erst nach dokumentiertem Probe-Ende,
 API-Wiederanlauf und Abschluss der Exporte den Schreibstopp im
 [Wechseldrehbuch](../betrieb/wechsel-stufe-b.md#vorprüfung--vor-dem-wartungsfenster)
 herstellen. Das Gate startet die API nach der Probe wieder; eine Probe nach
 dem Schreibstopp ist ohne unabhängig wirksamen Schreibschutz nicht zulässig.
-Der Lauf vom 15.12. belegt den oben beschriebenen Teilumfang, nicht die
-vollständige Zweitkopie oder die weiteren offenen Prüfungen. Der freigegebene
+Der Lauf vom 15.12. belegt den oben beschriebenen Teilumfang aus der
+Zweitkopie, aber nicht die weiteren offenen Prüfungen. Der freigegebene
 isolierte Testweg und mehrere Negativtests bleiben offen (siehe «Fehlt noch»);
 der Lauf allein ist kein Wechsel-Go.
 
@@ -172,34 +154,22 @@ nachweislich eingehalten. **Abbruch:** fehlender Nachweis, Ressourcenmangel
 oder nicht gesunder Dienst; insbesondere keinen Stopp von `werkzeuge` aus
 dem blossen Anhalten der `api` ableiten.
 
-## Vorhandene Workflow-Läufe
+## Frühere Workflow-Status
 
-| Lauf-ID | Datum | Status | Artefakte | Lauf-ID der Probe | Sammlung verworfen |
-|---:|---|---|---:|---|---|
-| `47686031265` | 06.12.2026 | grün | 10 | `lauf-20261206T003000Z-1940030` | nein |
-| `47718663850` | 06.12.2026 | grün | 10 | `lauf-20261206T003000Z-1940030` | nein |
-
-Beide Statusartefakte nennen dieselbe Probe-Lauf-ID und dieselben Zähler. Die
-Läufe belegen, dass der Workflow für diese Probe ein grünes Statusartefakt mit
-zehn registrierten Artefakten ausgegeben hat. Sie belegen für sich allein
-weder alle manuellen Abnahmekriterien noch die negativen Fehlerfälle.
+Frühere grüne Workflow-Statusartefakte belegen für sich allein keine
+erfolgreiche System-Restore-Probe; der aktuelle Laufstand und seine Grenzen
+stehen im [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
 ## Nachweisstand und offene Systemprüfungen
 
 ### 31.4 – Sicherung mit Zweitkopie und Restore-Probe (nach 31.11–31.15)
 
-**Vorhanden:** Die beiden grünen Workflow-Läufe oben weisen eine erfolgreiche
-Restore-Probe mit zehn Artefakten aus. Der Systemlauf vom 15.12. belegt den
-oben beschriebenen Stufe-A-Teilumfang mit sieben Artefakten; der Abruf der
-Zweitkopie ist damit nicht nachgewiesen.
+**Vorhanden:** Siehe [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
-**Noch durch Fabian zu prüfen:** Mit synthetischen Testdaten feststellen und im
-Wechselprotokoll festhalten, dass `backup`, `check` und `restore` erfolgreich
-sind und dass `forget` mit dem täglichen, nur anfügenden Schlüssel scheitert.
-Die beiden grünen Probe-Läufe belegen diese `forget`-Sperre nicht. Laufzeit,
-Speicherverbrauch und Länge des Wartungsfensters für den ersten Lauf messen
-und nach Aufgabe 31.4 protokollieren. Keine echten Belege oder Zugangsdaten in
-den Nachweis übernehmen.
+**Noch durch Fabian zu prüfen:** Die ergänzenden Systemprüfungen für Aufgabe
+31.4, einschliesslich des Verhaltens von `forget`, Ressourcenmessung und
+Wartungsfenster, bleiben offen; keine echten Belege oder Zugangsdaten in den
+Nachweis übernehmen.
 
 1. **Ort: Mac, freigegebener maintenance-Checkout.** Lokaler Transporttest
    mit installiertem `restic` und `rclone`:

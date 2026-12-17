@@ -9,11 +9,21 @@ noch. Stufe B wurde um 14:07 Uhr mit Deploy-Lauf `49801679314` und Commit `38702
 abweichend von der geplanten Reihenfolge vor der Bereinigung. Beide Mandanten sind angelegt und
 in der Sicherungsliste enthalten. Verwaltungsclient und Mailversand sind eingerichtet; beide Inhaber
 sind eingeladen und angemeldet. `mandant pruefen` endete für beide mit Exit 0 bei leerem Startbestand
-vor dem ersten Manifest; nicht prüfbare Punkte bleiben separat nachzuweisen. Passkeys, erster
-B-Sicherungslauf, Manifeste, Zeitstempel und Alarmzustellung bleiben offen, ebenso die Bedingungen
-von 44.7. Auftragsalarm #1449 ist auf `main`, aber nicht deployt. Bereinigung frühestens am
+vor dem ersten Manifest; nicht prüfbare Punkte bleiben separat nachzuweisen. Die Bedingungen
+von 44.7 bleiben offen. Auftragsalarm #1449 ist ausgerollt; die Mailzustellung bleibt offen. Bereinigung frühestens am
 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-,
-Inventar- und Freigabeprüfung; die tatsächliche letzte Schreibaktivität bleibt zu prüfen.
+Inventar- und Freigabeprüfung durch Fabian; die tatsächliche letzte Schreibaktivität bleibt zu prüfen.
+Die drei unbenutzten Stufe-A-Volumes
+sind am 17.12. um 13:25 nach lesender Prüfung und Freigabe durch Fabian gelöscht; der Stufe-A-Test-Bucket besteht
+noch, alle erfassten Sperren darin sind abgelaufen.
+
+**Betriebsstand 17.12.2026:** Der dritte Deploy und die anschliessende Restore-Probe auf Stufe B
+bestanden; beide Inhaber haben sich nach dem zweiten Deploy angemeldet und je einen Passkey
+eingerichtet. Sicherungs- und Restore-Laufdaten sowie die Grenzen des Nachweises stehen im
+[Laufprotokoll](./restore-probe-lauf-2026-12.md).
+
+Die private KI-Freigabe wurde am 17.12. gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488
+gemergt.
 
 ## Entscheide Fabian vom 16.12.2026
 
@@ -21,7 +31,9 @@ Inventar- und Freigabeprüfung; die tatsächliche letzte Schreibaktivität bleib
 - **Security-Abnahme 44.7:** Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts
   blockieren den Wechsel nicht mehr. Neue Frist: vor den ersten echten Belegen (31.8).
 - **Restore-Probe 31.4:** Der Lauf vom 15.12. für `urinet` auf Stufe A genügt für den Wechsel.
-  Zweitkopie und `fabian-aschwanden` werden auf Stufe B nachgewiesen, vor den ersten echten Belegen.
+  Die Stufe-B-Probe bestand am 17.12. für beide Mandanten aus der Zweitkopie; ergänzende Prüfungen
+  zu 31.4 bleiben offen. Details und Nachweisgrenzen stehen im
+  [Laufprotokoll](./restore-probe-lauf-2026-12.md).
 - **Alarm bei fehlgeschlagenen Aufträgen (31.5):** erst nach dem Wechsel, vor den ersten echten Belegen.
   Bis dahin täglich von Hand prüfen.
 - **Fehlgeschlagener B-Deploy:** Eingänge bleiben zu, Korrektur über PR und neuen Deploy. Kein Rückbau auf A.
@@ -92,23 +104,25 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
    [Wechsel-Drehbuch](./wechsel-stufe-b.md#wechsel-im-wartungsfenster),
    [Rückweg](./rueckweg-wechsel.md).
 
-4. **Stufe B und Mandanten – erledigt am 16.12.** Deploy und Anlage beider Mandanten sowie
-   Aufnahme in die Sicherungsliste sind erfolgt. Schutz, Netz, Konfiguration, erster Sicherungslauf
-   und Zeitstempel bleiben separat nachzuweisen. Keine erneute Anlage ausführen.
+4. **Stufe B und Mandanten – teilweise erfolgt.** Deploy und Anlage beider Mandanten sowie
+   Aufnahme in die Sicherungsliste erfolgten am 16.12.; der dritte Deploy war am 17.12. erfolgreich.
+   Beide Inhaber haben sich nach dem zweiten Deploy angemeldet und je einen Passkey eingerichtet.
+   Die Zustellung einer Auftragsalarm-Mail und weitere Betriebsnachweise bleiben offen.
+   Keine erneute Anlage ausführen.
 
 5. **Verwaltungsclient und Mailversand – am 16.12. eingerichtet.**
    [Vorlage für Verwaltungsclient und SMTP](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193).
 
 6. **Laufzeitregel und Inhaber-Konten – teilweise erfolgt.** Beide Inhaber sind eingeladen und
-   angemeldet; `mandant pruefen` endete für beide vor dem ersten Manifest mit Exit 0 und leerem
-   Startbestand; für den privaten Mandanten meldete `Belegdatum` `OK`. Zuordnung und Passkeys bleiben
-   separat zu prüfen.
+   angemeldet; nach dem zweiten Deploy hat jeder einen Passkey eingerichtet. `mandant pruefen`
+   endete für beide vor dem ersten Manifest mit Exit 0 und leerem Startbestand; für den privaten
+   Mandanten meldete `Belegdatum` `OK`. Zuordnung bleibt separat zu prüfen.
    Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
    [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 
-7. **Beide Mandanten und Betriebsnachweise vervollständigen.** Was/Wo: tatsächliche Sicherungsliste,
-   erste vollständige Sicherung samt Zweitkopie, Alarmzustellung, Monitoring, interne Readiness,
-   Netz-/Secret-Prüfung, Manifeste und beide Zeitstempeldienste im geschützten Protokoll belegen. **Gelingt:**
+7. **Beide Mandanten und Betriebsnachweise vervollständigen.** Was/Wo:
+   verbleibende Alarmzustellung, Monitoring, interne Readiness und Netz-/Secret-Prüfung im geschützten
+   Protokoll belegen; Sicherung und Tagesmanifeste sind wie oben festgehalten erfolgt. **Gelingt:**
    alle geforderten Betriebsnachweise liegen vor; kein prüfbarer Punkt bleibt offen. **Abbruch:**
    fehlender oder nicht prüfbarer Pflichtnachweis; nicht als bestanden markieren. Private Scan-
    Zuordnung nach dem Deploy prüfen; ohne vollständige Zuordnung bleiben private Scans geschlossen. Details: [Produktivgang-Matrix](./produktivgang-beide-mandanten.md),
@@ -143,7 +157,9 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
 - Die Leistungsmessung 31.6 darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate.
 - Echte Belege, normale Eingänge, Bestandsimport und die spätere B-Restore-Probe 31.9 brauchen
   ihre jeweils gesonderten Gates und Freigaben; das Go am 18.12. erteilt sie nicht.
-- Privater Vollexport und private Restore-Probe folgen auf Stufe B, vor den ersten echten Belegen.
+- Vollexport, ergänzende Sicherung und Restore-Probe beider Mandanten sind nachgewiesen; die Probe
+  bestand. Einzelheiten und Nachweisgrenzen stehen im
+  [Laufprotokoll](./restore-probe-lauf-2026-12.md).
 - Ein externer Penetrationstest ist laut Quellen nicht Teil des Go am 18.12.; spätere
   Voraussetzungen für echte Belege bleiben davon unberührt.
 

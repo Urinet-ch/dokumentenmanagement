@@ -4,14 +4,16 @@ Für den geplanten Go am 18.12.2026. Platzhalter wie `<host>` und `<mandant-code
 freigegebenen Betriebsverfahren ersetzen; keine Zugangsdaten oder Betriebswerte hier eintragen.
 Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy-Wege.
 
-**Stand 16.12.2026:** Beide Mandanten sind angelegt und stehen in der Sicherungsliste.
-Verwaltungsclient und Mailversand sind eingerichtet; beide Inhaber sind eingeladen und angemeldet.
-`mandant pruefen` endete für beide mit Exit 0 bei leerem Startbestand vor dem ersten Manifest;
-für den privaten Mandanten meldete es `Belegdatum` `OK`, die Regel ist wirksam.
-Passkeys, der erste B-Sicherungslauf, Manifeste, Zeitstempel und Alarmzustellung bleiben offen;
-ebenso die Bedingungen von 44.7. Der Auftragsalarm #1449 ist auf `main`, aber nicht deployt.
-Stufe A ist frühestens am 17.12. ab 13:22 Uhr nach Frist-, Sperr-, Inventar- und Freigabeprüfung
-zu bereinigen. Exit 0 ersetzt keine unabhängigen Nachweise nicht prüfbarer Punkte.
+**Stand 17.12.2026:** Beide Mandanten sind angelegt und stehen in der Sicherungsliste; Sicherung,
+Manifeste, Zeitstempel und die Restore-Probe auf Stufe B sind erfolgt. Beide Inhaber haben sich
+nach dem zweiten Deploy angemeldet und je einen Passkey eingerichtet; die Zustellung einer
+Auftragsalarm-Mail, die Prüfliste Betrieb, die Bedingungen zu 44.7 und die Freigabe des
+Abschlussberichts bleiben vor echten Belegen offen. `mandant pruefen` endete für beide mit Exit 0
+bei leerem Startbestand vor dem ersten Manifest; für den privaten Mandanten meldete es
+`Belegdatum` `OK`, die Regel ist wirksam. Die Stufe-A-Bereinigung setzt bestätigte Fristen,
+Sperren, Inventar und Fabians Freigabe voraus. Exit 0 ersetzt keine unabhängigen Nachweise nicht
+prüfbarer Punkte; Details zu Sicherung und Restore-Probe stehen im
+[Laufprotokoll](./restore-probe-lauf-2026-12.md).
 Die Anlage nicht wiederholen.
 
 ## Reihenfolge
@@ -44,9 +46,10 @@ Die Anlage nicht wiederholen.
    [Start Echtbelege](./start-echtbelege.md#geschäftsjahr-nach-belegdatum).
    Der tatsächliche Jahreswechseltest unten bleibt offen.
 4. **Keycloak und Mandantenprüfung – teilweise erfolgt:** Verwaltungsclient, Mailversand,
-   Einladungen und Anmeldungen sind eingerichtet beziehungsweise erfolgt; die Mandantenprüfung
-   lieferte für beide Exit 0 vor dem ersten Manifest. Passkeys, Realm-Abgleich,
-   Zuordnung und die nicht prüfbaren Punkte bleiben separat nachzuweisen. Siehe
+   Einladungen und Anmeldungen sind eingerichtet beziehungsweise erfolgt; jeder Inhaber hat nach
+   dem zweiten Deploy einen Passkey eingerichtet. Die Mandantenprüfung lieferte für beide Exit 0
+   vor dem ersten Manifest; Realm-Abgleich, Zuordnung und nicht prüfbare Punkte bleiben separat
+   nachzuweisen. Siehe
    [Realm-Abgleich](./realm-abgleich.md) und [Mandantenbereitschaft](./mandant-pruefen.md).
    Die Anmeldung allein belegt die Mandantenisolation nicht; `VerwaltungIsolationTest`
    ist die automatisierte Gegenprobe für Verwaltungszugriffe.
