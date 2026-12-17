@@ -142,28 +142,44 @@ class PrueflisteBetriebTest(unittest.TestCase):
     def test_routenvergleich_mit_abweichungen_und_fehlenden_angaben(self):
         pfad = ROOT / "deploy/infomaniak/oeffentliche-routen.json"
         soll = pr.soll_lesen(pfad)
-        with patch.object(pr, "laufende_dienste", return_value=copy.deepcopy(soll)):
-            self.assertEqual(["S01-ROUTEN api OK Soll=5 Ist=5",
-                              "S01-ROUTEN kc OK Soll=1 Ist=1"], pr.pruefen(pfad))
-        geaendert = copy.deepcopy(soll)
-        geaendert["api"].append("Path(`/gegenprobe`)")
-        geaendert["kc"] = ["Path(`/gegenprobe`)"]
-        geaendert["weiterer"] = ["Path(`/gegenprobe`)"]
+        laufend = {dienst: (regeln, 1) for dienst, regeln in copy.deepcopy(soll).items()}
+        with patch.object(pr, "laufende_dienste", return_value=laufend):
+            self.assertEqual(["S01-ROUTEN api OK Soll=5 Ist=5 Hosts Soll=1 Ist=1",
+                              "S01-ROUTEN kc OK Soll=1 Ist=1 Hosts Soll=1 Ist=1"], pr.pruefen(pfad))
+        geaendert = {
+            "api": (soll["api"] + ["Path(`/gegenprobe`)"], 1),
+            "kc": (["Path(`/gegenprobe`)"], 1),
+            "weiterer": (["Path(`/gegenprobe`)"], 1),
+        }
         with patch.object(pr, "laufende_dienste", return_value=geaendert):
             meldungen = pr.pruefen(pfad)
-        self.assertEqual(["S01-ROUTEN api ABWEICHUNG Soll=5 Ist=6",
-                          "S01-ROUTEN kc ABWEICHUNG Soll=1 Ist=1",
-                          "S01-ROUTEN weiterer ABWEICHUNG Soll=0 Ist=1"], meldungen)
-        with patch.object(pr, "laufende_dienste", return_value={"api": None, "kc": []}):
-            self.assertEqual(["S01-ROUTEN api NICHT PRÜFBAR Soll=5 Ist=?",
-                              "S01-ROUTEN kc NICHT PRÜFBAR Soll=1 Ist=?"], pr.pruefen(pfad))
+        self.assertEqual(["S01-ROUTEN api ABWEICHUNG Soll=5 Ist=6 Hosts Soll=1 Ist=1",
+                          "S01-ROUTEN kc ABWEICHUNG Soll=1 Ist=1 Hosts Soll=1 Ist=1",
+                          "S01-ROUTEN weiterer ABWEICHUNG Soll=0 Ist=1 Hosts Soll=0 Ist=1"], meldungen)
+        mit_zwei_hosts = {
+            "api": (soll["api"], 2),
+            "kc": (soll["kc"], 1),
+        }
+        with patch.object(pr, "laufende_dienste", return_value=mit_zwei_hosts):
+            meldungen = pr.pruefen(pfad)
+        self.assertEqual("S01-ROUTEN api ABWEICHUNG Soll=5 Ist=5 Hosts Soll=1 Ist=2", meldungen[0])
+        self.assertNotIn("privat", "\n".join(meldungen))
+        with patch.object(pr, "laufende_dienste", return_value={"api": None, "kc": ([], 0)}):
+            self.assertEqual(["S01-ROUTEN api NICHT PRÜFBAR Soll=5 Ist=? Hosts Soll=1 Ist=?",
+                              "S01-ROUTEN kc NICHT PRÜFBAR Soll=1 Ist=? Hosts Soll=1 Ist=?"], pr.pruefen(pfad))
         with patch.object(pr, "laufende_dienste", side_effect=pc.NichtPruefbar):
             self.assertEqual(["S01-ROUTEN NICHT PRÜFBAR Soll=? Ist=?"], pr.pruefen(pfad))
 
     def test_routenlabels_unterstuetzte_und_unvollstaendige_regeln(self):
-        regel = "Host(`privat`) && (Path(`/x`) || !PathPrefix(`/y/`))"
-        labels = {"traefik.http.routers.test.rule": regel}
-        self.assertEqual(["(Path(`/x`)||!PathPrefix(`/y/`))"], pr.regeln_lesen(labels))
+        labels = {
+            "traefik.http.routers.test.rule": "Host(`privat`) && (Path(`/x`) || !PathPrefix(`/y/`))",
+            "traefik.http.routers.weiter.rule": "Host(`PRIVAT`) && Path(`/z`)",
+        }
+        ergebnis = pr.regeln_lesen(labels)
+        self.assertEqual((["(Path(`/x`)||!PathPrefix(`/y/`))", "Path(`/z`)"], 1), ergebnis)
+        self.assertNotIn("privat", repr(ergebnis))
+        labels["traefik.http.routers.andere.rule"] = "Host(`anderer`) && Path(`/a`)"
+        self.assertEqual(2, pr.regeln_lesen(labels)[1])
         for ungueltig in ("Host(`privat`)", "Host(`privat`) || Path(`/x`)",
                            "Host(`privat`) && Path(`/x`) || Method(`GET`)",
                            "Host(`privat`) && (Path(`/x`)",
@@ -181,7 +197,7 @@ class PrueflisteBetriebTest(unittest.TestCase):
             "traefik.http.routers.test.rule": "Host(`privat`) && Path(`/x`)",
         }}
         with patch.object(pc, "docker", side_effect=[container_id, json.dumps(daten)]) as docker:
-            self.assertEqual({"api": ["Path(`/x`)"]}, pr.laufende_dienste())
+            self.assertEqual({"api": (["Path(`/x`)"], 1)}, pr.laufende_dienste())
         self.assertEqual("ps", docker.call_args_list[0].args[0])
         self.assertEqual(("inspect", "--format", pr.FELDER, container_id),
                          docker.call_args_list[1].args)
