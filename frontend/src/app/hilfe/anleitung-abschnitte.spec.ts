@@ -78,6 +78,12 @@ const SOLL: readonly Soll[] = [
   },
   { anker: 'eingangskorb', titel: 'Eingangskorb', eine: ['A5'], pfade: ['/eingangskorb'] },
   {
+    anker: 'eingangskorb-lokal-vorbereitet',
+    titel: 'Lokal vorbereitete Vorschläge',
+    eltern: 'eingangskorb',
+    eine: ['A5'],
+  },
+  {
     anker: 'eingangskorb-scanqualitaet',
     titel: 'Scanqualität prüfen',
     eltern: 'eingangskorb',
@@ -208,6 +214,7 @@ const GRUPPEN_SOLL: readonly [HilfeGruppe, readonly string[]][] = [
     'pruefen',
     [
       'eingangskorb',
+      'eingangskorb-lokal-vorbereitet',
       'eingangskorb-scanqualitaet',
       'eingangskorb-bestaetigen',
       'eingangskorb-eigene',

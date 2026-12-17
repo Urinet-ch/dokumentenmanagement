@@ -30,6 +30,11 @@
         {{ texte.status[d.status] ?? d.status }}
       </span>
       <span class="pille"><app-symbol name="uhr" />{{ eingang() }}</span>
+      @if (d.lokalesModell) {
+        <span class="pille info lokal-vorbereitet" data-test="lokal-vorbereitet">
+          {{ texte.lokalVorbereitet(d.lokalesModell) }}
+        </span>
+      }
     </p>
     <button mat-stroked-button type="button" data-test="grossansicht-oeffnen" (click)="grossansichtOeffnen()">
       {{ texte.grossansicht.oeffnen }}

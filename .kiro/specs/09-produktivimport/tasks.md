@@ -356,7 +356,7 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
     zwei Mandanten; Nachweis, dass kein Modellaufruf erfolgt und ein Upload ohne Vorschlag sich wie bisher verhält.
   - _Anforderungen: 17.1, 17.2, 17.3, 17.4, 17.5, 17.7, 17.12_
   - _Abhängig von: 29.3_
-- [ ] 29.13 Herkunft im Eingangskorb anzeigen [Frontend, QA]
+- [x] 29.13 Herkunft im Eingangskorb anzeigen [Frontend, QA]
   - Kennzeichnung «lokal vorbereitet»; «bitte prüfen» nur bei Feldern unter der Schwelle; Benutzeranleitung nachführen.
   - _Anforderungen: 17.6_
   - _Abhängig von: 29.12_
