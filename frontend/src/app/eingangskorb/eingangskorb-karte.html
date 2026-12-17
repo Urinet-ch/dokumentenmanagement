@@ -383,6 +383,9 @@
                 <span aria-hidden="true"> *</span>
               }
             </label>
+            @if (qrHerkunft('datum')) {
+              <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+            }
             <input
               [id]="d.id + '-datum'"
               type="date"

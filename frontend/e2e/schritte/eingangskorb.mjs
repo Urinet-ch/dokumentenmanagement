@@ -385,6 +385,13 @@ Then(/^zeigt der Eingangskorb die QR-Herkunft und den QR-Prüfhinweis$/, async f
 
   await qrKarte.getByRole('button', { name: 'Angaben ändern' }).click();
   await qrKarte.locator('#d-1-qrReferenz').waitFor();
+  const datum = qrKarte.locator('#d-1-datum');
+  const datumHerkunft = qrKarte.locator('.feld:has(#d-1-datum) [data-test=qr-herkunft]');
+  await datumHerkunft.waitFor();
+  await datum.fill('2026-11-03');
+  assert.equal(await datumHerkunft.count(), 0);
+  await datum.fill('2026-11-02');
+  await datumHerkunft.waitFor();
   await qrKarte
     .locator('.feld:has(#d-1-qrReferenz) [data-test=qr-herkunft]')
     .getByText('aus QR-Rechnung')

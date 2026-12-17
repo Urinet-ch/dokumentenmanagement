@@ -318,7 +318,8 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         art: 'LIEFERANTENRECHNUNG',
         betrag: 12.5,
         belegnummer: 'R-77',
-        herkunft: { betrag: 'QR', belegnummer: 'QR_S1', faelligkeit: 'QR' },
+        datum: '2026-11-02',
+        herkunft: { betrag: 'QR', belegnummer: 'QR_S1', datum: 'QR_S1', faelligkeit: 'QR' },
       },
     }));
     const uebersicht = () => element.querySelector('[data-feld="betrag"] [data-test=qr-herkunft]');
@@ -326,8 +327,19 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await klicken(T.aendern);
     const betrag = element.querySelector<HTMLInputElement>('#d1-betrag')!;
     const pille = () => betrag.closest('.feld')?.querySelector('[data-test=qr-herkunft]');
+    const datum = element.querySelector<HTMLInputElement>('#d1-datum')!;
+    const datumPille = () => datum.closest('.feld')?.querySelector('[data-test=qr-herkunft]');
     expect(pille()).not.toBeNull();
+    expect(datumPille()).not.toBeNull();
     expect(element.querySelector('#d1-faelligkeit')?.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).toBeNull();
+    datum.value = '2026-11-03';
+    datum.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(datumPille()).toBeNull();
+    datum.value = '2026-11-02';
+    datum.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(datumPille()).not.toBeNull();
     betrag.value = '15.00';
     betrag.dispatchEvent(new Event('input'));
     await fixture.whenStable();
