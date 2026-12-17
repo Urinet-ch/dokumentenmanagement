@@ -72,7 +72,7 @@ class WiederherstellungTest {
                 .wiederherstellen(MANDANT, inventar, datei, false);
 
         assertThat(ergebnis.exitCode()).isZero();
-        assertThat(ergebnis.zaehler()).isEqualTo(new Wiederherstellung.Zaehler(3, 1, 0, 0, 0, 0));
+        assertThat(ergebnis.zaehler()).isEqualTo(new Wiederherstellung.Zaehler(3, 1, 0, 0, 0, 0, 0));
         assertThat(ziel.reihenfolge).containsExactly("v1", "v2", "v3");
         assertThat(ziel.inhalt.get("ziel-v1")).containsExactly("eins".getBytes(StandardCharsets.UTF_8));
         assertThat(ziel.inhalt.get("ziel-v2")).containsExactly("zwei".getBytes(StandardCharsets.UTF_8));
@@ -220,7 +220,7 @@ class WiederherstellungTest {
     }
 
     @Test
-    void unvollstaendigeOderUeberzaehligeKetteSchreibtNichts(@TempDir Path temp) throws Exception {
+    void unvollstaendigeKetteSchreibtNichts(@TempDir Path temp) throws Exception {
         InventarZeile vorhanden = zeile("archiv/a", "v1", false, 4, "2026-01-01T00:00:00Z", null, null);
         InventarZeile fehlt = zeile("archiv/b", "v2", false, 2, "2026-02-01T00:00:00Z", null, null);
         Path nurVorhanden = temp.resolve("vorhanden.bin");
@@ -234,11 +234,15 @@ class WiederherstellungTest {
         assertThat(fehlend.exitCode()).isEqualTo(4);
         assertThat(fehlend.zaehler().fehlendInKette()).isEqualTo(1);
         assertThat(zielFehlt.reihenfolge).isEmpty();
+    }
 
+    @Test
+    void ueberzaehligeVersionImLetztenStromSchreibtNichts(@TempDir Path temp) throws Exception {
         Path mitExtra = temp.resolve("extra.bin");
         Files.write(mitExtra, frame("archiv/c", "v3", "extra".getBytes(StandardCharsets.UTF_8),
                 Instant.parse("2026-03-01T00:00:00Z")));
         InMemoryZiel zielExtra = new InMemoryZiel("urinet-archiv-p-", true);
+
         Wiederherstellung.Ergebnis extra = new Wiederherstellung(zielExtra, UHR, KEINE_REFERENZ)
                 .wiederherstellen(MANDANT, new SicherungBucketExport.InventarPaket(
                         new SicherungBucketExport.InventarKopf(SicherungBucketExport.INVENTAR_FORMAT,
@@ -246,7 +250,53 @@ class WiederherstellungTest {
 
         assertThat(extra.exitCode()).isEqualTo(4);
         assertThat(extra.zaehler().ueberzaehlig()).isEqualTo(1);
+        assertThat(extra.zaehler().seitherGeloescht()).isZero();
         assertThat(zielExtra.reihenfolge).isEmpty();
+    }
+
+    @Test
+    void versionAusAelteremStromWirdAlsSeitherGeloeschtGezahlt(@TempDir Path temp) throws Exception {
+        Path voll = temp.resolve("voll.bin");
+        Path aktuell = temp.resolve("aktuell.bin");
+        Files.write(voll, frame(MANDANT, "lauf-alt", "archiv/c", "v3",
+                "frueher".getBytes(StandardCharsets.UTF_8), JETZT));
+        Files.write(aktuell, frame("archiv/b", "v2", "aktuell".getBytes(StandardCharsets.UTF_8), JETZT));
+        InventarZeile imInventar = zeile("archiv/b", "v2", false, 7, JETZT.toString(), null, null);
+        InMemoryZiel ziel = new InMemoryZiel("urinet-archiv-p-", true);
+
+        Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(ziel, UHR, KEINE_REFERENZ)
+                .wiederherstellen(MANDANT, new SicherungBucketExport.InventarPaket(
+                        new SicherungBucketExport.InventarKopf(SicherungBucketExport.INVENTAR_FORMAT,
+                                MANDANT.wert(), LAUF_ID), List.of(imInventar)), List.of(voll, aktuell), false);
+
+        assertThat(ergebnis.exitCode()).isZero();
+        assertThat(ergebnis.zaehler().versionen()).isEqualTo(1);
+        assertThat(ergebnis.zaehler().seitherGeloescht()).isEqualTo(1);
+        assertThat(ziel.reihenfolge).containsExactly("v2");
+        assertThat(ziel.sperren).doesNotContainKey("v3");
+    }
+
+    @Test
+    void falschePruefsummeAuchBeiSeitherGeloeschterVersionBrichtAb(@TempDir Path temp) throws Exception {
+        byte[] alt = frame(MANDANT, "lauf-alt", "archiv/c", "v3",
+                "frueher".getBytes(StandardCharsets.UTF_8), JETZT);
+        alt[alt.length - 37] ^= 1;
+        Path voll = temp.resolve("voll.bin");
+        Path aktuell = temp.resolve("aktuell.bin");
+        Files.write(voll, alt);
+        Files.write(aktuell, frame("archiv/b", "v2", "aktuell".getBytes(StandardCharsets.UTF_8), JETZT));
+        InventarZeile imInventar = zeile("archiv/b", "v2", false, 7, JETZT.toString(), null, null);
+        InMemoryZiel ziel = new InMemoryZiel("urinet-archiv-p-", true);
+
+        Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(ziel, UHR, KEINE_REFERENZ)
+                .wiederherstellen(MANDANT, new SicherungBucketExport.InventarPaket(
+                        new SicherungBucketExport.InventarKopf(SicherungBucketExport.INVENTAR_FORMAT,
+                                MANDANT.wert(), LAUF_ID), List.of(imInventar)), List.of(voll, aktuell), false);
+
+        assertThat(ergebnis.exitCode()).isEqualTo(3);
+        assertThat(ergebnis.zaehler().abweichend()).isEqualTo(1);
+        assertThat(ziel.reihenfolge).isEmpty();
+        assertThat(ziel.sperren).isEmpty();
     }
 
     @Test
