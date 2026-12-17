@@ -1,18 +1,13 @@
 # Restore-Probe – Laufstand Dezember 2026
 
-**ERGEBNIS:** Der Systemlauf vom 15.12.2026 war im zweiten Versuch auf Stufe A erfolgreich.
-Workflow-Lauf `49640762636` verwendete bereits die Zweitkopie. Der erste Restore-Probe-Lauf auf
-Stufe B am 17.12.2026 scheiterte (Workflow-Lauf `50013154544`); er gilt nicht als bestanden,
-auch nicht teilweise. Der Lauf vom 15.12. genügt gemäss Entscheid Fabian vom 16.12. für den
-Wechsel, ersetzt aber weder die Wiederholung der Stufe-B-Probe noch die Voraussetzung vor echten
-Belegen.
+**ERGEBNIS:** Die zweite Restore-Probe auf Stufe B bestand am 17.12.2026 für beide Mandanten aus
+der Zweitkopie (Workflow-Lauf `50036911529`) mit insgesamt zehn Artefakten.
+Die detaillierten Laufdaten und der belegte Umfang stehen in diesem Laufprotokoll; 31.9 folgt
+separat nach dem Probelauf mit echten Belegen.
 
-Die Deploy-Vorprobe mit synthetischen Daten war bestanden; sie ist in
-[#1482](https://github.com/Urinet-ch/dokumentenmanagement/pull/1482) dokumentiert und ist keine
-Restore-Probe. Die Restore-Probe auf Stufe B ist gescheitert und muss wiederholt werden. Die
-Korrektur der Wiederherstellung ist mit #1486 gemergt, aber noch nicht deployt. Ein Deploy und eine
-bestandene Restore-Probe beider Mandanten bleiben Voraussetzung für echte Belege. 31.9 folgt separat
-nach dem Echtbeleg-Probelauf.
+Die Deploy-Vorprobe mit synthetischen Daten war bestanden (#1482 gemergt; Folge-PR #1492);
+sie ist keine Restore-Probe. Die Vorprobe zum dritten Deploy und die Wiederherstellungskorrektur
+#1486 sind abgeschlossen; #1490 ist gemergt, aber noch nicht deployt.
 
 Dieses Dokument hält den begrenzten Systemnachweis und den lokalen Teststand fest. Für den freigegebenen Ablauf gilt
 [Restore-Probe: Diagnose](./restore-probe-diagnose.md).
@@ -24,34 +19,44 @@ Dieses Dokument hält den begrenzten Systemnachweis und den lokalen Teststand fe
 | 20:00–20:27 | Gescheitert: Keycloak war mit dem zu kleinen CPU-Anteil zu langsam. #1411 setzte den Anteil gemäss Req 16.30 auf 0.6 CPU. |
 | 21:33–21:52 | Erfolgreich auf dem Betriebssystem, Stufe A, Mandant `urinet`, mit der Sicherung aus der Nacht vom 15.12.2026 und sieben Artefakten; Dauer 19 Minuten. Das Archiv war danach wieder erreichbar. |
 
-Der Vollexport beider Mandanten auf Stufe B war am 17.12.2026 um 09:27 erfolgreich; beide
-Sicherungsketten beginnen damit neu. Die Zweitkopie wurde danach abgeholt (Workflow-Lauf
-`50012911962`). Die Probe-Buckets beider Mandanten bestehen; Versionierung und Object Lock sind
-eingeschaltet. Der Lauf vom 15.12. stammt bereits aus der Zweitkopie (Workflow-Lauf
-`49640762636`).
-
-## Erste Restore-Probe auf Stufe B, 17.12.2026
-
-Workflow-Lauf `50013154544` scheiterte. Bestanden waren Abruf der Zweitkopie, Entschlüsselung,
-Datenbank- und Realm-Wiederherstellung, API-Start und Anmeldung. Der Schritt «Geschützter Aufruf»
-scheiterte, weil der zuerst gewählte Mandant noch kein archiviertes Dokument hatte. Nicht erreicht
-wurden Bucket-Wiederherstellung, Sperrprüfung, Prüflauf und Zählvergleich. Die Probe gilt als
-gescheitert und nirgends als bestanden oder teilweise bestanden.
-
-Die Wiederherstellungskorrektur aus #1486 ist gemergt, aber noch nicht deployt. Vor echten Belegen
-sind Deploy und eine bestandene Restore-Probe beider Mandanten erforderlich. Die private
-KI-Freigabe wurde am 17.12. gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488 gemergt.
-
 Wiederherstellung: 266 Versionen, 0 fehlend, 0 überzählig und 0 abweichend.
 Prüflauf: 31 Dateien, 31 Versionen, 267 Manifeste und 0 Abweichungen.
-Die Sperrprüfung meldete 245 Versionen ohne Sperre. In Quellstufe A sind die
-Versionen ungesperrt (Entscheid vom 06.12.2026); der Nachweis der Sperren mit
-Quellstufe B steht aus.
+Die Sperrprüfung meldete 245 Versionen ohne Sperre; die Versionen der Quellstufe A sind
+gemäss Entscheid vom 06.12.2026 ungesperrt. Workflow-Lauf `49640762636` verwendete bereits die
+Zweitkopie.
 
-Die Restore-Probe auf Stufe B scheiterte wie oben beschrieben; damit sind Quellstufe B, die
-vollständige Mandantenabdeckung und der Wiederanlauf auf einem neuen System weiterhin nicht
-nachgewiesen. Die offenen Gesamtkriterien und weiteren Prüfungen bleiben in den
-[Restore-Probe-Nachweisen](../abnahme/restore-probe-nachweise.md) erfasst.
+## Dritter Deploy und Sicherung, 17.12.2026
+
+Der erste Deploy-Versuch (Workflow-Lauf `50026539776`) brach vor Änderungen am Server ab, weil der
+vollständige CI-Nachweis fehlte. Die bestandene Vorprobe (#1482, Folge-PR #1492) ging dem dritten
+Deploy voraus: Commit `c018d7366` wurde mit Lauf `50030471096` um 11:38 erfolgreich deployt und
+enthielt #1486.
+
+Der Vollexport beider Mandanten auf Stufe B war am 17.12.2026 um 09:27 erfolgreich; beide
+Sicherungsketten beginnen damit neu. Die anschliessende Sicherung beider Mandanten erweiterte den
+Vollexport vom Vormittag; die Zweitkopie wurde mit Workflow-Lauf `50036576575` abgeholt. Beide
+Probe-Buckets bestehen; Versionierung und Object Lock sind eingeschaltet.
+
+## Zweite Restore-Probe auf Stufe B, 17.12.2026
+
+Die erste Stufe-B-Restore-Probe vom 17.12. scheiterte (Workflow-Lauf
+`50013154544`) und galt nicht als bestanden.
+
+Workflow-Lauf `50036911529` lief von 11:58 bis 12:17 und bestand für beide Mandanten aus der
+Zweitkopie mit zehn Artefakten. Pro Mandant wurden zehn Versionen wiederhergestellt: 0 abweichend,
+0 fehlend, 0 überzählig und `seitherGeloescht` 0; alle Punkte der Sperrprüfung ergaben 0.
+
+Der Prüflauf umfasste 2 Dateien, 2 Versionen und 9 Manifeste mit 0 Abweichungen; das Archiv war
+anschliessend wieder erreichbar. Beide Inhaber hatten sich nach dem zweiten Deploy angemeldet und
+je einen Passkey eingerichtet (Bestätigung Fabian, 17.12.).
+
+Nicht belegt sind die Wiederherstellung von im Betrieb seither gelöschten Versionen (nur durch Tests
+geprüft), grosse Bestände, der Wiederanlauf auf einem neuen Server sowie 31.9 nach dem Probelauf mit
+echten Belegen. #1490 ist gemergt, aber noch nicht deployt.
+
+Vor echten Belegen bleiben die Zustellung einer Auftragsalarm-Mail, die Prüfliste Betrieb, die
+Bedingungen zu 44.7 und die Freigabe des Abschlussberichts offen. Die vollständigen Nachweise und
+Abgrenzungen stehen in den [Restore-Probe-Nachweisen](../abnahme/restore-probe-nachweise.md).
 
 ## Prüfumfang und Tests
 

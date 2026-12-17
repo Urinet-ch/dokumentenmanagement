@@ -10,34 +10,15 @@ abweichend von der geplanten Reihenfolge vor der Bereinigung. Beide Mandanten si
 in der Sicherungsliste enthalten. Verwaltungsclient und Mailversand sind eingerichtet; beide Inhaber
 sind eingeladen und angemeldet. `mandant pruefen` endete für beide mit Exit 0 bei leerem Startbestand
 vor dem ersten Manifest; nicht prüfbare Punkte bleiben separat nachzuweisen. Die Bedingungen
-von 44.7 bleiben offen. Auftragsalarm #1449 ist auf `main`, aber nicht deployt. Bereinigung frühestens am
+von 44.7 bleiben offen. Auftragsalarm #1449 ist ausgerollt; die Mailzustellung bleibt offen. Bereinigung frühestens am
 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-,
 Inventar- und Freigabeprüfung durch Fabian; die tatsächliche letzte Schreibaktivität bleibt zu prüfen.
 Die Bereinigung ist nicht erfolgt.
 
-**Nach der ersten Nacht, 17.12.2026:** Die erste tägliche Sicherung mit beiden Mandanten war erfolgreich.
-Das erste Tagesmanifest vom 16.12. wurde je Mandant erzeugt, signiert und mit zwei Zeitstempeln und
-Sperrfrist versehen; die Prüfläufe ergaben keine Abweichung. Laut Fabian sind die Monatsbericht-Mails
-beider Mandanten angekommen; Versandweg und Empfänger dieser Mails sind belegt. Auftragsalarm #1449
-war zu diesem Stand noch nicht deployt; der Alarm bei fehlender Sicherung, Restore auf Stufe B und
-Passkeys blieben unbelegt.
-Die Monatsbericht-Mails ersetzen keine Alarmnachweise.
-
-**Zweiter Deploy am 17.12.2026:** Commit `de6c2f5a0` wurde mit Lauf `50005349350` erfolgreich auf Stufe B
-deployt. Die Migration mit Changeset 230 verursachte einen Unterbruch von rund vier Minuten. Bei der
-lesenden Nachprüfung waren die Dienste gesund, die App-Rechte auf beiden Alarmtabellen wie vorgesehen,
-`Cache-Control: no-cache` auf den Seiten der Web-App und keine Fehler im Log festgestellt. Die Anmeldung
-beider Inhaber nach diesem Deploy sowie die Zustellung einer Auftragsalarm-Mail sind noch offen.
-
-Der Vollexport beider Mandanten auf Stufe B war am 17.12. um 09:27 erfolgreich; beide Ketten beginnen
-damit neu. Die Zweitkopie wurde danach abgeholt (Workflow-Lauf `50012911962`); beide Probe-Buckets
-bestehen mit eingeschalteter Versionierung und Object Lock. Die erste Restore-Probe auf Stufe B
-(Workflow-Lauf `50013154544`) scheiterte beim Schritt «Geschützter Aufruf», weil der zuerst gewählte
-Mandant noch kein archiviertes Dokument hatte. Abruf der Zweitkopie, Entschlüsselung, Datenbank,
-Realm, API-Start und Anmeldung bestanden; Bucket-Wiederherstellung, Sperrprüfung, Prüflauf und
-Zählvergleich wurden nicht erreicht. Die Probe ist zu wiederholen und gilt nicht als bestanden oder
-teilweise bestanden. Die Korrektur #1486 ist gemergt, aber noch nicht deployt. Deploy und bestandene
-Probe beider Mandanten bleiben Voraussetzung für echte Belege.
+**Betriebsstand 17.12.2026:** Der dritte Deploy und die anschliessende Restore-Probe auf Stufe B
+bestanden; beide Inhaber haben sich nach dem zweiten Deploy angemeldet und je einen Passkey
+eingerichtet. Sicherungs- und Restore-Laufdaten sowie die Grenzen des Nachweises stehen im
+[Laufprotokoll](./restore-probe-lauf-2026-12.md).
 
 Die private KI-Freigabe wurde am 17.12. gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488
 gemergt.
@@ -48,8 +29,9 @@ gemergt.
 - **Security-Abnahme 44.7:** Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts
   blockieren den Wechsel nicht mehr. Neue Frist: vor den ersten echten Belegen (31.8).
 - **Restore-Probe 31.4:** Der Lauf vom 15.12. für `urinet` auf Stufe A genügt für den Wechsel.
-  Der erste Stufe-B-Lauf am 17.12. scheiterte; er ist nach Deploy der Korrektur zu wiederholen.
-  Eine bestandene Probe beider Mandanten bleibt vor den ersten echten Belegen erforderlich.
+  Die Stufe-B-Probe bestand am 17.12. für beide Mandanten aus der Zweitkopie; ergänzende Prüfungen
+  zu 31.4 bleiben offen. Details und Nachweisgrenzen stehen im
+  [Laufprotokoll](./restore-probe-lauf-2026-12.md).
 - **Alarm bei fehlgeschlagenen Aufträgen (31.5):** erst nach dem Wechsel, vor den ersten echten Belegen.
   Bis dahin täglich von Hand prüfen.
 - **Fehlgeschlagener B-Deploy:** Eingänge bleiben zu, Korrektur über PR und neuen Deploy. Kein Rückbau auf A.
@@ -121,19 +103,18 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
    [Rückweg](./rueckweg-wechsel.md).
 
 4. **Stufe B und Mandanten – teilweise erfolgt.** Deploy und Anlage beider Mandanten sowie
-   Aufnahme in die Sicherungsliste erfolgten am 16.12. Der zweite Deploy erfolgte am 17.12.
-   erfolgreich; lesend geprüft wurden Health, Rechte auf beiden Alarmtabellen, Cache-Control und
-   Logs. Die Anmeldung beider Inhaber nach dem zweiten Deploy und die Zustellung einer
-   Auftragsalarm-Mail bleiben offen. Schutz, Netz und Konfiguration bleiben separat nachzuweisen.
+   Aufnahme in die Sicherungsliste erfolgten am 16.12.; der dritte Deploy war am 17.12. erfolgreich.
+   Beide Inhaber haben sich nach dem zweiten Deploy angemeldet und je einen Passkey eingerichtet.
+   Die Zustellung einer Auftragsalarm-Mail und weitere Betriebsnachweise bleiben offen.
    Keine erneute Anlage ausführen.
 
 5. **Verwaltungsclient und Mailversand – am 16.12. eingerichtet.**
    [Vorlage für Verwaltungsclient und SMTP](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193).
 
 6. **Laufzeitregel und Inhaber-Konten – teilweise erfolgt.** Beide Inhaber sind eingeladen und
-   angemeldet; `mandant pruefen` endete für beide vor dem ersten Manifest mit Exit 0 und leerem
-   Startbestand; für den privaten Mandanten meldete `Belegdatum` `OK`. Zuordnung und Passkeys bleiben
-   separat zu prüfen.
+   angemeldet; nach dem zweiten Deploy hat jeder einen Passkey eingerichtet. `mandant pruefen`
+   endete für beide vor dem ersten Manifest mit Exit 0 und leerem Startbestand; für den privaten
+   Mandanten meldete `Belegdatum` `OK`. Zuordnung bleibt separat zu prüfen.
    Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
    [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 
@@ -174,9 +155,9 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
 - Die Leistungsmessung 31.6 darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate.
 - Echte Belege, normale Eingänge, Bestandsimport und die spätere B-Restore-Probe 31.9 brauchen
   ihre jeweils gesonderten Gates und Freigaben; das Go am 18.12. erteilt sie nicht.
-- Der Vollexport beider Mandanten und die Probe-Buckets sind am 17.12. nachgewiesen. Die erste
-  Restore-Probe auf Stufe B scheiterte; Deploy und eine bestandene Probe beider Mandanten bleiben
-  Voraussetzung für echte Belege.
+- Vollexport, ergänzende Sicherung und Restore-Probe beider Mandanten sind nachgewiesen; die Probe
+  bestand. Einzelheiten und Nachweisgrenzen stehen im
+  [Laufprotokoll](./restore-probe-lauf-2026-12.md).
 - Ein externer Penetrationstest ist laut Quellen nicht Teil des Go am 18.12.; spätere
   Voraussetzungen für echte Belege bleiben davon unberührt.
 

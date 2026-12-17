@@ -1,58 +1,14 @@
 # Entwurf: Nachweise zur Restore-Probe
 
-Stand: 17.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
-benötigt. Dieser Entwurf sammelt den Nachweisstand für die Aufgaben 31.4 und
-31.11–31.15. Der Systemlauf vom 15.12. belegt nur den unten beschriebenen
-Umfang; er nimmt keine Gesamtaufgabe ab und setzt keine Haken in `tasks.md`.
-Die früheren Workflow-Abfragen erfolgten lesend im Repository
-`Urinet-ch/maintenance`; dokumentiert werden nur Lauf-IDs, Status, Zähler und
-Datum.
+Stand: 17.12.2026. Dieser Entwurf sammelt den Nachweisstand für die Aufgaben
+31.4 und 31.11–31.15, ohne Taskhaken zu ändern. Die ausführlichen Systemläufe
+und deren Grenzen stehen ausschliesslich im [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
-## Systemlauf 15.12.2026
+## Laufnachweis
 
-Der erste Lauf von 20:00 bis 20:27 scheiterte, weil Keycloak mit dem zu kleinen
-CPU-Anteil zu langsam war. #1411 setzte den Anteil gemäss Req 16.30 auf
-0.6 CPU.
-
-Der zweite Lauf von 21:33 bis 21:52 (19 Minuten) war in der Betriebsumgebung
-erfolgreich: Stufe A, Mandant `urinet`, Sicherung aus der Nacht vom
-15.12.2026, sieben Artefakte. Die Wiederherstellung meldete 266 Versionen,
-0 fehlend, 0 überzählig und 0 abweichend. Der Prüflauf meldete 31 Dateien,
-31 Versionen, 267 Manifeste und 0 Abweichungen. Das Archiv war danach wieder
-erreichbar.
-
-Die Sperrprüfung meldete 245 Versionen ohne Sperre; die Versionen in
-Quellstufe A sind gemäss Entscheid vom 06.12.2026 ungesperrt. Workflow-Lauf
-`49640762636` vom 15.12.2026 stammt bereits aus der Zweitkopie. Das
-Restore-Probe-Skript liest Sicherungsläufe und Artefakte aus dem
-Sicherungsbestand. Zum Stand dieses Laufs waren die private Mandantenabdeckung,
-eine Restore-Probe auf Stufe B und der Wiederanlauf auf einem neuen System
-nicht nachgewiesen. Weitere Angaben und der lokale Stand stehen im
+Die Restore-Probe auf Stufe B bestand am 17.12. für beide Mandanten aus der
+Zweitkopie; ergänzende Prüfungen und Nachweisgrenzen stehen im
 [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
-
-## Vollexport und erste Restore-Probe auf Stufe B, 17.12.2026
-
-Der Vollexport beider Mandanten auf Stufe B war am 17.12.2026 um 09:27
-erfolgreich; beide Sicherungsketten beginnen damit neu. Die Zweitkopie wurde
-danach abgeholt (Workflow-Lauf `50012911962`). Die Probe-Buckets beider
-Mandanten bestehen; Versionierung und Object Lock sind eingeschaltet.
-
-Die erste Restore-Probe auf Stufe B scheiterte am 17.12.2026
-(Workflow-Lauf `50013154544`). Bestanden waren Abruf der Zweitkopie,
-Entschlüsselung, Datenbank- und Realm-Wiederherstellung, API-Start und
-Anmeldung. Der Schritt «Geschützter Aufruf» scheiterte, weil der zuerst
-gewählte Mandant noch kein archiviertes Dokument hatte. Bucket-Wiederherstellung,
-Sperrprüfung, Prüflauf und Zählvergleich wurden nicht erreicht. Die Probe gilt
-damit als gescheitert, nicht als bestanden oder teilweise bestanden; sie ist
-zu wiederholen.
-
-Die Korrektur der Wiederherstellung ist mit #1486 gemergt, aber noch nicht
-deployt. Ein Deploy und eine bestandene Restore-Probe beider Mandanten bleiben
-Voraussetzung für echte Belege. Die private KI-Freigabe wurde am 17.12.
-gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488 gemergt. Die
-Deploy-Vorprobe mit synthetischen Daten war bestanden; sie ist in
-[#1482](https://github.com/Urinet-ch/dokumentenmanagement/pull/1482)
-dokumentiert und ist keine Restore-Probe.
 
 ## Vor Beginn
 
@@ -198,38 +154,22 @@ nachweislich eingehalten. **Abbruch:** fehlender Nachweis, Ressourcenmangel
 oder nicht gesunder Dienst; insbesondere keinen Stopp von `werkzeuge` aus
 dem blossen Anhalten der `api` ableiten.
 
-## Frühere Workflow-Läufe vom 06.12.2026
+## Frühere Workflow-Status
 
-| Lauf-ID | Datum | Status | Artefakte | Lauf-ID der Probe | Sammlung verworfen |
-|---:|---|---|---:|---|---|
-| `47686031265` | 06.12.2026 | grün | 10 | `lauf-20261206T003000Z-1940030` | nein |
-| `47718663850` | 06.12.2026 | grün | 10 | `lauf-20261206T003000Z-1940030` | nein |
-
-Beide Statusartefakte nennen dieselbe Probe-Lauf-ID und dieselben Zähler. Die
-Läufe belegen nur, dass der Workflow ein grünes Statusartefakt mit zehn
-registrierten Artefakten ausgegeben hat. Sie belegen keine erfolgreiche
-Restore-Probe auf Stufe B, weder alle manuellen Abnahmekriterien noch die
-negativen Fehlerfälle und ändern nicht den gescheiterten Systemlauf vom 17.12.
+Frühere grüne Workflow-Statusartefakte belegen für sich allein keine
+erfolgreiche System-Restore-Probe; der aktuelle Laufstand und seine Grenzen
+stehen im [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
 ## Nachweisstand und offene Systemprüfungen
 
 ### 31.4 – Sicherung mit Zweitkopie und Restore-Probe (nach 31.11–31.15)
 
-**Vorhanden:** Die beiden früheren grünen Workflow-Läufe oben weisen zehn
-registrierte Artefakte im Workflow-Status aus, nicht eine erfolgreiche
-System-Restore-Probe auf Stufe B. Der Systemlauf vom 15.12. belegt den oben
-beschriebenen Stufe-A-Teilumfang mit sieben Artefakten und stammt aus der
-Zweitkopie (Workflow-Lauf `49640762636`). Das Skript
-`archiv-restore-probe.sh` liest Sicherungsmetadaten und Artefakte aus dem
-konfigurierten Sicherungsbestand.
+**Vorhanden:** Siehe [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
-**Noch durch Fabian zu prüfen:** Mit synthetischen Testdaten feststellen und im
-Wechselprotokoll festhalten, dass `backup`, `check` und `restore` erfolgreich
-sind und dass `forget` mit dem täglichen, nur anfügenden Schlüssel scheitert.
-Die beiden grünen Probe-Läufe belegen diese `forget`-Sperre nicht. Laufzeit,
-Speicherverbrauch und Länge des Wartungsfensters für den ersten Lauf messen
-und nach Aufgabe 31.4 protokollieren. Keine echten Belege oder Zugangsdaten in
-den Nachweis übernehmen.
+**Noch durch Fabian zu prüfen:** Die ergänzenden Systemprüfungen für Aufgabe
+31.4, einschliesslich des Verhaltens von `forget`, Ressourcenmessung und
+Wartungsfenster, bleiben offen; keine echten Belege oder Zugangsdaten in den
+Nachweis übernehmen.
 
 1. **Ort: Mac, freigegebener maintenance-Checkout.** Lokaler Transporttest
    mit installiertem `restic` und `rclone`:
