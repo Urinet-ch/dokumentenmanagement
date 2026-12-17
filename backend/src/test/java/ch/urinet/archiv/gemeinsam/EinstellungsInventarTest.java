@@ -28,6 +28,7 @@ class EinstellungsInventarTest {
         assertThat(EinstellungsInventar.verwendeteAusnahmen())
                 .containsExactlyInAnyOrder(
                         "archiv.apps.urinet.ch",
+                        "archiv.browser-backend",
                         "archiv.dump",
                         "archiv.endpunkt-inventar.generieren",
                         "archiv.einfuehrung",

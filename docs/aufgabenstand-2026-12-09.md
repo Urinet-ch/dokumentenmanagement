@@ -1,6 +1,6 @@
-# Aufgabenstand der Specs 01–13 (16.12.2026)
+# Aufgabenstand der Specs 01–13 (17.12.2026)
 
-**Stand der Taskzählung:** `origin/main` bis zum gemergten PR #1463 (`2ed99089d`).
+**Stand der Taskzählung:** `origin/main` bis zum gemergten PR #1466 (`de6c2f5a0`).
 Grundlage sind die aktuellen
 Taskdateien, die Go/No-go-Unterlage und die dokumentierten Abnahme- und
 Betriebsnachweise. Gezählte Häkchen beschreiben nur den Tasklistenstand:
@@ -17,12 +17,23 @@ insgesamt offen.
 Deploy-Lauf `49801679314` und Commit `387024b87` vor der Bereinigung ausgerollt. Beide Mandanten
 sind angelegt und in der Sicherungsliste enthalten. Verwaltungsclient und Mailversand sind eingerichtet;
 beide Inhaber sind eingeladen und angemeldet. `mandant pruefen` endete für beide Mandanten mit Exit 0
-bei leerem Startbestand vor dem ersten Manifest. Stufe-A-Buckets und Volumes bestehen noch;
+bei leerem Startbestand vor dem ersten Manifest. Stand 16.12.: Stufe-A-Buckets und Volumes bestehen noch;
 Bereinigung frühestens am 17.12. ab 13:22 Uhr, nach Prüfung von Frist, Sperren, Inventar und
-Freigabe. Ein erfolgreicher Sicherungslauf und weitere Betriebsnachweise bleiben offen; die
-Taskhaken werden dadurch nicht geändert. Passkeys, Manifeste und Zeitstempel sowie die Alarmzustellung
-bleiben offen. Der Auftragsalarm aus #1449 ist auf `main`, aber nicht deployt; die Bedingungen von
-44.7 bleiben offen.
+Freigabe durch Fabian; die drei unbenutzten Stufe-A-Volumes
+sind am 17.12. um 13:25 nach lesender Prüfung und Freigabe durch Fabian gelöscht; der Stufe-A-Test-Bucket besteht
+noch, alle erfassten Sperren darin sind abgelaufen.
+
+**Betriebsstand 17.12.2026:** Der dritte Deploy und die anschliessende Restore-Probe auf Stufe B
+bestanden; die ausführlichen Laufdaten und Grenzen stehen im
+[Laufprotokoll](betrieb/restore-probe-lauf-2026-12.md). Beide Inhaber haben sich nach dem zweiten
+Deploy angemeldet und je einen Passkey eingerichtet; Aufgabe 31.4 bleibt ohne neue Taskhaken offen.
+
+Die Zustellung einer Auftragsalarm-Mail, die Prüfliste Betrieb, die Bedingungen zu 44.7 und die
+Freigabe des Abschlussberichts bleiben vor echten Belegen offen; #1490 ist gemergt, aber noch nicht
+deployt. Mit Deploy `de6c2f5a0` ist `GATE_KENNUNG` wirksam.
+
+Die private KI-Freigabe wurde am 17.12. gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488
+gemergt.
 
 ## Übersicht
 
@@ -32,7 +43,7 @@ bleiben offen. Der Auftragsalarm aus #1449 ist auf `main`, aber nicht deployt; d
 | 02 Abgleich und Chat | 14 | 11 | **offen**: 6.2 und 9.1; neun nicht abgehakte Einträge sind als entfallen markiert. [Tasks](../.kiro/specs/02-abgleich-chat/tasks.md), [Chat-Prüfliste](abnahme/chat.md) |
 | 03 Zweiter Mandant | 16 | 8 | **offen**: unter anderem Vertrag, Mandant, Isolation und Abnahmen. [Tasks](../.kiro/specs/03-zweiter-mandant/tasks.md), [Abnahmen 12.3/12.4](abnahme/03-12.3-sicherheit.md) |
 | 04 Wissensbasis | 39 | 8 | **offen**: fünf aktive Aufgaben und die optionale O.4; O.5 ist übernommen, O.6 entfällt. [Tasks](../.kiro/specs/04-wissensbasis/tasks.md), [Abnahme 25.6](abnahme/04-25.6-wissen.md) |
-| 05 Mandantenkonfiguration | 13 | 2 | **offen**: 18.6 und 18.7 zur Stichprobe vor der KI-Freigabe, nach dem Go. [Tasks](../.kiro/specs/05-mandanten-konfiguration/tasks.md) |
+| 05 Mandantenkonfiguration | 13 | 2 | **offen**: 18.6 und 18.7 bleiben gemäss Taskdatei offen. Die private KI-Freigabe wurde am 17.12. gesetzt; die zugehörige Ausnahme ist mit #1488 gemergt. [Tasks](../.kiro/specs/05-mandanten-konfiguration/tasks.md) |
 | 06 Verwaltung und Einstellungen | 36 | 2 | **offen**: Abnahmen 21.6 und 26.5. [Tasks](../.kiro/specs/06-verwaltung-einstellungen-benutzer/tasks.md), [Verwaltung](abnahme/06-21.6-verwaltung.md), [Mein Konto](abnahme/06-26.5-mein-konto.md) |
 | 07 Einführung und Hilfe | 13 | 0 | **erledigt** gemäss Checkboxen der Taskdatei. [Tasks](../.kiro/specs/07-einfuehrung-hilfe/tasks.md) |
 | 08 Löschung nach revDSG | – | – | Entwurf ohne Taskdatei und Umsetzungsaufgaben; [Design](../.kiro/specs/08-loeschung-revdsg/design.md). |
@@ -76,10 +87,10 @@ ist nicht freigegeben, die Bedingungen und der Taskhaken bleiben offen.
 |---|---|---|---|
 | Stufenwerte und Repo-Prüfungen | Spec 01, 31.2 | **offen**; der Speicherbudget-Patch im Deploy-Workflow ist übernommen, ein Betriebsnachweis fehlt. [Patchstand](betrieb/workflow-patches-stand.md), [Tasks](../.kiro/specs/01-archiv-kern/tasks.md) | 17.12. |
 | Speichermessung und Schutzmassnahmen | Spec 01, 31.3 | **erledigt** gemäss Taskdatei und [Messbericht](spikes/stufe-a-speicher.md); die gesonderte Prüfung beim Wechsel bleibt erforderlich. | 17.12. |
-| Sicherung und vollständige Restore-Probe | Spec 01, 31.4 | **teilweise nachgewiesen, insgesamt offen**; der Systemlauf vom 15.12. für `urinet` auf Stufe A genügt für den Wechsel. Zweitkopie und private Restore-Probe auf Stufe B bleiben offen. [Laufnachweis](betrieb/restore-probe-lauf-2026-12.md), [Nachweisentwurf](abnahme/restore-probe-nachweise.md) | verschobene Nachweise vor 31.8 |
-| Überwachung und Alarmierung | Spec 01, 31.5 | **offen**; Auftragsalarm #1449 auf `main`, aber nicht deployt; Zustellung offen. Bis zum Nachweis täglich manuell prüfen; übrige Nachweise unverändert. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) | Auftragsalarme vor 31.8 |
+| Sicherung und vollständige Restore-Probe | Spec 01, 31.4 | **offen**; die Stufe-B-Probe bestand am 17.12. für beide Mandanten. Ergänzende Prüfungen bleiben offen; Details und Nachweisgrenzen stehen im [Laufprotokoll](betrieb/restore-probe-lauf-2026-12.md). | Ergänzende Prüfungen vor echten Belegen |
+| Überwachung und Alarmierung | Spec 01, 31.5 | **offen**; Auftragsalarm mit Deploy vom 17.12. ausgerollt, Zustellung und übrige Nachweise offen. Bis zum Nachweis täglich manuell prüfen. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) | Auftragsalarme vor 31.8 |
 | Synthetischer Probelauf | Spec 09, 29.10 | **teilweise lokal geprobt**; kein vollständiger Scan, Stage-A-Lauf und Gate nicht bewertet. [Abnahmebericht](abnahme/09-probelauf.md), PR #1262 | vor Schreibstopp 16.12. |
-| Security-Abnahme Priorität 1 | Spec 13, 44.7 | **offen**; Prüfliste, passive Baseline und Berichtsfreigabe fehlen. [Go/No-go](betrieb/go-no-go-18-12.md), [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md) | Bedingungen vor 31.8 |
+| Security-Abnahme Priorität 1 | Spec 13, 44.7 | **offen**; die passive Staging-Baseline ist dokumentiert (#1468), Prüfliste und Berichtsfreigabe bleiben offen. [Go/No-go](betrieb/go-no-go-18-12.md), [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md) | Bedingungen vor 31.8 |
 | Wechsel, Bereinigung und Stufe-B-Start | Spec 01, 31.7 | **teilweise erfolgt, insgesamt offen**; Deploy 16.12., Bereinigung und Nachweise ausstehend. [Wechselprotokoll-Vorlage](abnahme/wechsel-stufe-b-vorlage.md), [Drehbuch](betrieb/wechsel-stufe-b.md) | Bereinigung frühestens 17.12., 13:22 Uhr, nach allen Prüfungen |
 | Go/No-go Stufe B ohne echte Belege | Fabian | **Entscheid Fabian** am 18.12.; die Planung vom 12.12. ist keine erteilte Freigabe. 31.8 betrifft separat echte Belege. [Go/No-go](betrieb/go-no-go-18-12.md), [Tasks](../.kiro/specs/01-archiv-kern/tasks.md) | 18.12. |
 | Leistungsmessung | Spec 01, 31.6 | **offen**; kein Wechsel- oder Go-Gate, aber weiterhin geschuldet. [Messvorbereitung](betrieb/leistungsmessung-stufe-b.md) | nach dem Start |
@@ -90,20 +101,19 @@ Sperren abgelaufen sind und seit dem letzten Upload mindestens 24 Stunden
 vergangen sind; andernfalls ist die Bereinigung zu verschieben. Ein
 PR, Merge oder grüner Repository-Test belegt keinen erfolgreichen Betrieb.
 
-**Fabian / Infra nach dem Deploy:** Wechselrelevante Nachweise zu Sicherung,
+**Fabian / Infra nach dem Deploy:** Verbleibende wechselrelevante Nachweise zu
 Restore, Überwachung und synthetischem Probelauf erbringen und bewerten;
 nicht prüfbare Punkte der erfolgten Mandantenprüfung und den Schreibschutz separat
 nachweisen. [Go/No-go](betrieb/go-no-go-18-12.md),
 [Mandantenablauf](betrieb/produktivgang-beide-mandanten.md),
 [Wechseldrehbuch](betrieb/wechsel-stufe-b.md).
-Zweitkopie, private Restore-Probe, Fehlerauftragsalarme und die genannten
+Die Zustellung der Fehlerauftragsalarme und die genannten
 Bedingungen zu 44.7 bleiben vor 31.8 nachzuweisen (Entscheid Fabian 16.12.2026).
 [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md).
 
-**Als Nächstes:** Passkeys, Manifeste, Zeitstempel und Alarmzustellung nachweisen.
-Am 17.12. frühestens ab 13:22 Uhr nach erfolgreicher Vorprüfung, Freigabe und
-erfüllten Fristen und Sperren den Stufe-A-Bestand bereinigen; erste Sicherung separat
-nachweisen. Bei fehlendem Nachweis oder nicht erfüllter Frist: Bereinigung verschieben.
+**Als Nächstes:** Zustellung der Auftragsalarm-Mail, Prüfliste Betrieb, Bedingungen zu 44.7 und
+Freigabe des Abschlussberichts vor echten Belegen nachweisen. Den verbliebenen
+Stufe-A-Test-Bucket nur nach Trockenlauf und Freigabe löschen.
 Am 18.12. folgen Rauchtest,
 Bewertung und Fabians Go/No-go ohne echte Belege. [Go/No-go](betrieb/go-no-go-18-12.md),
 [Rückweg](betrieb/rueckweg-wechsel.md).
@@ -182,22 +192,34 @@ Abhängigkeiten der Specs.
 | Bereich | Einordnung |
 |---|---|
 | Go und Betrieb | #1437, #1438, #1441, #1443, #1444, #1442, #1451 und #1455 führen Planung, Generalprobe und Betriebsstand nach; #1446 ergänzt die Mandantenanlage, #757 die Stufenwerte und #1459 die lesende Bucket-Zuordnung. Kein Merge ersetzt einen Betriebsnachweis. |
-| Überwachung und Security | #1449 ergänzt den Auftragsalarm, noch ohne Deploy; #1448 und #1450 ergänzen die Betriebsprüfung. 31.5 und 44.7 bleiben offen. |
-| KI und Stichprobe | #1445 ergänzt die Aufgaben 18.6 und 18.7 für nach dem Go; #1452, #1453 und #1457 behandeln Anweisung und Golden-Lauf. Die private KI-Freigabe bleibt offen. |
+| Überwachung und Security | #1449 ergänzt den Auftragsalarm; mit dem Deploy vom 17.12. ausgerollt, Zustellung offen. #1448 und #1450 ergänzen die Betriebsprüfung. 31.5 und 44.7 bleiben offen. |
+| KI und Stichprobe | #1445 ergänzt die Aufgaben 18.6 und 18.7 für nach dem Go; #1452, #1453 und #1457 behandeln Anweisung und Golden-Lauf. Die private KI-Freigabe wurde am 17.12. gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488 gemergt. |
 | Qualität und Abhängigkeiten | #1436, #1439, #1440, #1399, #1447, #1454, #1456 und #1460 betreffen Verarbeitung, Tests, Abhängigkeiten und CI; daraus folgt kein neuer Taskhaken. |
 
 ### Nachträge ab #1460
 
 #1460 ergänzt einen Download-Test, #1459 die lesende Bucket-Zuordnung und #1463 den
-Aufgaben- und Betriebsstand. Der Gate-Lauf mit Prompt v8 (#1462) erfüllt beide Kriterien
-mit 18/20 Belegen und keinem falschen Feld ab Schwelle 0.8. Fabian hat v8 am 16.12.
-abgenommen; die Übernahme der Gate-Kennung ist in #1464 vorgesehen, noch nicht auf diesem
-Stand von `main`. Die neue `GATE_KENNUNG` wird erst nach dem nächsten Deploy wirksam.
-Die Abnahme ersetzt weder das Go für echte Belege noch die private
-KI-Freigabe. Die Taskzählung bleibt bei 294 erledigten und 107 offenen Checkboxen.
+Aufgaben- und Betriebsstand. Fabian hat Prompt v8 nach dem Gate-Lauf (#1462) am 16.12.
+abgenommen. #1464 hat die Gate-Kennung auf `main` übernommen; `GATE_KENNUNG` ist seit dem
+Deploy `de6c2f5a0` wirksam. Die Abnahme ersetzt nicht das Go für echte Belege. Die private KI-Freigabe wurde am 17.12.
+gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488 gemergt.
+
+Seit #1463 folgten #1468 (passive Baseline), #1464 (Gate-Kennung), #1470 (PWA),
+#1471 (Umfang des Go-Rauchtests), #1472 (Überwachungstests), #1473 (Restore-Tests),
+#1474 (Prüflauftest), #1475 (Review-Punkte), #1476 (Browser-Tests), #1465
+(Geschäftsjahr und Gate-Stand), #1461 (Testabgleich) und #1466 (weitere Tests).
+Die erneute Zählung ergibt 294 erledigte und 107 offene Checkboxen; die Merges ersetzen
+keine offenen Betriebsnachweise.
+
+Am 17.12. wurden #1467, #1477, #1478, #1479, #1481, #1483, #1485, #1486,
+#1488 und #1490 gemergt. #1486 ist mit dem dritten Deploy ausgerollt; #1490
+ist noch nicht deployt.
+#1488 enthält die zugehörige Ausnahme zu Spec 05; die private KI-Freigabe
+wurde am 17.12. gesetzt. Kein Merge ersetzt einen Betriebsnachweis; Taskhaken
+bleiben unverändert.
 
 Die vollständigen Aufgaben, Abhängigkeiten und allfälligen Teilnachweise stehen
 in den verlinkten `tasks.md`-Dateien. Für Spec 08 ist der Status im
 [Design](../.kiro/specs/08-loeschung-revdsg/design.md) festgehalten.
 
-**Stand 16.12.2026.**
+**Stand 17.12.2026.**

@@ -1,9 +1,13 @@
 # Restore-Probe – Laufstand Dezember 2026
 
-**ERGEBNIS:** Der Systemlauf vom 15.12.2026 war im zweiten Versuch auf Stufe A erfolgreich.
-Er genügt für den Wechsel (Entscheid Fabian 16.12.2026), belegt aber weder die Wiederherstellung aus der
-Zweitkopie noch die private Mandantenabdeckung oder die Sperrprüfung mit Quellstufe B. Zweitkopie und private
-Abdeckung sind auf B vor den ersten echten Belegen nachzuweisen; 31.9 folgt separat nach dem Echtbeleg-Probelauf.
+**ERGEBNIS:** Die zweite Restore-Probe auf Stufe B bestand am 17.12.2026 für beide Mandanten aus
+der Zweitkopie (Workflow-Lauf `50036911529`) mit insgesamt zehn Artefakten.
+Die detaillierten Laufdaten und der belegte Umfang stehen in diesem Laufprotokoll; 31.9 folgt
+separat nach dem Probelauf mit echten Belegen.
+
+Die Deploy-Vorprobe mit synthetischen Daten war bestanden (#1482 gemergt; Folge-PR #1492);
+sie ist keine Restore-Probe. Die Vorprobe zum dritten Deploy und die Wiederherstellungskorrektur
+#1486 sind abgeschlossen; #1490 ist gemergt, aber noch nicht deployt.
 
 Dieses Dokument hält den begrenzten Systemnachweis und den lokalen Teststand fest. Für den freigegebenen Ablauf gilt
 [Restore-Probe: Diagnose](./restore-probe-diagnose.md).
@@ -17,14 +21,42 @@ Dieses Dokument hält den begrenzten Systemnachweis und den lokalen Teststand fe
 
 Wiederherstellung: 266 Versionen, 0 fehlend, 0 überzählig und 0 abweichend.
 Prüflauf: 31 Dateien, 31 Versionen, 267 Manifeste und 0 Abweichungen.
-Die Sperrprüfung meldete 245 Versionen ohne Sperre. In Quellstufe A sind die
-Versionen ungesperrt (Entscheid vom 06.12.2026); der Nachweis der Sperren mit
-Quellstufe B steht aus.
+Die Sperrprüfung meldete 245 Versionen ohne Sperre; die Versionen der Quellstufe A sind
+gemäss Entscheid vom 06.12.2026 ungesperrt. Workflow-Lauf `49640762636` verwendete bereits die
+Zweitkopie.
 
-Nicht nachgewiesen sind Quellstufe B, Mandant `fabian-aschwanden`, der Abruf
-der Zweitkopie und der Wiederanlauf auf einem neuen Server. Die offenen
-Gesamtkriterien und weiteren Prüfungen bleiben in den
-[Restore-Probe-Nachweisen](../abnahme/restore-probe-nachweise.md) erfasst.
+## Dritter Deploy und Sicherung, 17.12.2026
+
+Der erste Deploy-Versuch (Workflow-Lauf `50026539776`) brach vor Änderungen am Server ab, weil der
+vollständige CI-Nachweis fehlte. Die bestandene Vorprobe (#1482, Folge-PR #1492) ging dem dritten
+Deploy voraus: Commit `c018d7366` wurde mit Lauf `50030471096` um 11:38 erfolgreich deployt und
+enthielt #1486.
+
+Der Vollexport beider Mandanten auf Stufe B war am 17.12.2026 um 09:27 erfolgreich; beide
+Sicherungsketten beginnen damit neu. Die anschliessende Sicherung beider Mandanten erweiterte den
+Vollexport vom Vormittag; die Zweitkopie wurde mit Workflow-Lauf `50036576575` abgeholt. Beide
+Probe-Buckets bestehen; Versionierung und Object Lock sind eingeschaltet.
+
+## Zweite Restore-Probe auf Stufe B, 17.12.2026
+
+Die erste Stufe-B-Restore-Probe vom 17.12. scheiterte (Workflow-Lauf
+`50013154544`) und galt nicht als bestanden.
+
+Workflow-Lauf `50036911529` lief von 11:58 bis 12:17 und bestand für beide Mandanten aus der
+Zweitkopie mit zehn Artefakten. Pro Mandant wurden zehn Versionen wiederhergestellt: 0 abweichend,
+0 fehlend, 0 überzählig und `seitherGeloescht` 0; alle Punkte der Sperrprüfung ergaben 0.
+
+Der Prüflauf umfasste 2 Dateien, 2 Versionen und 9 Manifeste mit 0 Abweichungen; das Archiv war
+anschliessend wieder erreichbar. Beide Inhaber hatten sich nach dem zweiten Deploy angemeldet und
+je einen Passkey eingerichtet (Bestätigung Fabian, 17.12.).
+
+Nicht belegt sind die Wiederherstellung von im Betrieb seither gelöschten Versionen (nur durch Tests
+geprüft), grosse Bestände, der Wiederanlauf auf einem neuen Server sowie 31.9 nach dem Probelauf mit
+echten Belegen. #1490 ist gemergt, aber noch nicht deployt.
+
+Vor echten Belegen bleiben die Zustellung einer Auftragsalarm-Mail, die Prüfliste Betrieb, die
+Bedingungen zu 44.7 und die Freigabe des Abschlussberichts offen. Die vollständigen Nachweise und
+Abgrenzungen stehen in den [Restore-Probe-Nachweisen](../abnahme/restore-probe-nachweise.md).
 
 ## Prüfumfang und Tests
 

@@ -12,6 +12,8 @@ export interface FeldOption {
 
 export interface FeldEntwurf {
   code: string;
+  /** Bestehende Dokumentwerte sind an diesen Feldcode gebunden. */
+  bestehend?: boolean;
   name: string;
   typ: ZusatzTyp;
   pflicht: boolean;
@@ -168,6 +170,7 @@ export function schemaEditor(art: Dokumentart): SchemaEditor {
     modus: 'felder',
     felder: parsed.map((feld) => ({
       code: feld.name,
+      bestehend: true,
       name: feld.titel ?? feld.name,
       typ: feld.typ,
       pflicht: feld.pflicht,

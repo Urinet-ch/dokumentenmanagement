@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { axeBefunde, farbschemaSetzen } from './gemeinsam.mjs';
+import { axeBefunde, farbschemaSetzen, mobilesMenue } from './gemeinsam.mjs';
 import {
   direktHochladen,
   echteDokumente,
@@ -349,8 +349,7 @@ Then(/^sehe ich den Upload-Fortschritt für «(.+)» als «(.+)»$/, async funct
 
 Then('passt die Fortschrittsanzeige bei 375 px ohne horizontales Scrollen', async function () {
   await this.seite.setViewportSize({ width: 375, height: 812 });
-  const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
-  await menue.waitFor();
+  const menue = await mobilesMenue(this.seite, 375);
   if ((await menue.getAttribute('aria-expanded')) === 'true') {
     await menue.click();
   }
@@ -381,14 +380,11 @@ Then(
 
     for (const breite of [375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
-      const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
-      if (breite < 960) {
-        await menue.waitFor();
-      }
+      const menue = await mobilesMenue(this.seite, breite);
       await this.seite.locator('mat-sidenav-content').evaluate((inhalt) => {
         inhalt.scrollTop = 0;
       });
-      if (breite < 960 && (await menue.getAttribute('aria-expanded')) === 'true') {
+      if (menue && (await menue.getAttribute('aria-expanded')) === 'true') {
         await menue.click();
       }
       await this.seite.waitForFunction((viewport) => {

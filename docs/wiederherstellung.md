@@ -130,6 +130,11 @@ Die Zielzeit für den Wiederanlauf ist **ein Arbeitstag** ab dem Entscheid «neu
    werden, lösen beim ersten Sicherungslauf mit diesem Stand aber automatisch einen Vollexport «Format-Wechsel» aus;
    der folgende Lauf verwendet wieder V2-Zuwächse. V1-Inventare oder -Ströme lassen sich nicht wiederherstellen.
    Dafür einen neuen V2-Vollexport erzeugen (`ARCHIV_VOLLEXPORT=1`) und dessen Inventar sowie Bucket-Strom verwenden.
+   Massgeblich ist das Inventar des ausgewählten Laufs: Versionen aus älteren Strömen, die dort fehlen, werden nicht
+   geschrieben oder gesperrt und als `seitherGeloescht` gezählt. Überzählige Versionen im letzten Stromabschnitt
+   (dessen Lauf-ID mit der des Inventars übereinstimmt) bleiben ein Fehler: Inventar und Strom werden nacheinander
+   gelesen und können dadurch voneinander abweichen. Fehlt dagegen eine nicht gelöschte Inventarversion in der ganzen
+   Kette, ist die Kette unvollständig.
    Das Kommando `archiv sicherung wiederherstellen` läuft im kurzlebigen Dienst `api`. Die Artefakte des Sicherungslaufs
    und das Lauf-Manifest sind in der
    [Sicherungsdokumentation](../deploy/backup/README.md#lauf-manifest) beschrieben.
@@ -142,8 +147,13 @@ Die Zielzeit für den Wiederanlauf ist **ein Arbeitstag** ab dem Entscheid «neu
    Exit-Codes: `0` Erfolg. `2` Ziel ungeeignet (Bucket fehlt, Versionierung oder Object Lock aus), Ziel nicht leer,
    Kappung ausserhalb des Probe-Präfixes `urinet-archiv-p-` oder Ablage-Stub (`archiv.ablage.stub`) aktiv; in all
    diesen Fällen wurde nichts geschrieben. `3` Format-, Zuordnungs-, Prüfsummen- oder technischer
-   Schreibfehler. `4` Exportkette unvollständig oder überzählig (vor dem ersten Schreibzugriff erkannt; das Ziel
-   bleibt leer). Fehlende Zuwächse ergänzen und erneut starten.
+   Schreibfehler. `4` Eine nicht gelöschte Inventarversion fehlt in der Kette oder der letzte Stromabschnitt enthält
+   eine nicht im Inventar aufgeführte Version (vor dem ersten Schreibzugriff erkannt; das Ziel bleibt leer). Ältere
+   Stromabschnitte dürfen solche Versionen enthalten; sie werden als `seitherGeloescht` gezählt und nicht
+   wiederhergestellt. Fehlende Zuwächse ergänzen und erneut starten.
+   Das JSON-Ergebnis enthält die Zähler `versionen`, `ohneSperre`, `gekappt`, `abweichend`, `fehlendInKette`,
+   `ueberzaehlig` und `seitherGeloescht`; die Restore-Probe gibt sie in ihrem Bericht weiter. Die bestehenden Zähler,
+   insbesondere `ueberzaehlig`, bleiben für die vorhandene Diagnoseausgabe erhalten.
 
    **Abbruch und Wiederaufnahme.** Es gibt keine Fortsetzung in einem teilweise befüllten Ziel. Nach Exit 3 oder einem
    Abbruch mitten im Lauf (zum Beispiel Netzausfall) ist das Ziel nicht mehr leer, und bereits geschriebene Versionen

@@ -41,6 +41,13 @@ export async function farbschemaSetzen(seite, farbschema) {
   await seite.waitForTimeout(250);
 }
 
+export async function mobilesMenue(seite, breite) {
+  if (breite >= 960) return null;
+  const menue = seite.locator('button[aria-controls="hauptnavigation"]');
+  await menue.waitFor();
+  return menue;
+}
+
 Before(async function ({ pickle }) {
   // Der Standard (chromium-headless-shell) hat keinen PDF-Viewer und lädt ein <object type=application/pdf> nie; Szenarien
   // mit @pdf-viewer laufen im neuen Headless-Modus des vollen Chromium, der PDFs wie ein Browser einbettet.

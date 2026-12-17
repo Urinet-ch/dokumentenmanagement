@@ -529,6 +529,91 @@ describe('Verwaltung der Dokumentarten', () => {
     expect(element.textContent).toContain(TEXTE.verwaltung.dokumentarten.feldPflichtSchemaHinweis);
   });
 
+  it('sperrt gespeicherte Feldcodes und neu hinzugefügte erst nach dem Speichern', async () => {
+    const schema = {
+      type: 'object',
+      properties: { status: { type: 'string', title: 'Status' } },
+      additionalProperties: false,
+    };
+    const art = { ...ART, zusatzSchema: schema };
+    const gespeichert = {
+      ...art,
+      zusatzSchema: {
+        ...schema,
+        properties: { ...schema.properties, notiz: { type: 'string', title: 'Notiz' } },
+      },
+    };
+    await starten(of(antwort(gespeichert)), [], [art]);
+    element.querySelector<HTMLButtonElement>('.auswahl')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const felder = () => [...element.querySelectorAll<HTMLElement>('.feld-editor')];
+    const code = (feld: HTMLElement) => feld.querySelector<HTMLInputElement>('input')!;
+    const bestehendesFeld = felder()[0];
+    expect(code(bestehendesFeld).value).toBe('status');
+    expect(code(bestehendesFeld).disabled).toBe(true);
+    const hinweisId = code(bestehendesFeld).getAttribute('aria-describedby');
+    expect(hinweisId).toBeTruthy();
+    expect(element.querySelector(`#${hinweisId}`)?.textContent?.trim()).toBe(
+      TEXTE.verwaltung.dokumentarten.feldCodeBestehendHinweis,
+    );
+    expect(bestehendesFeld.querySelectorAll<HTMLInputElement>('input')[1].disabled).toBe(false);
+    expect(bestehendesFeld.querySelector<HTMLTextAreaElement>('textarea')!.disabled).toBe(false);
+    const axeErgebnis = await mitFehlendemCanvas(() =>
+      axe.run(element, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      }),
+    );
+    expect(axeErgebnis.violations).toEqual([]);
+
+    knopf(TEXTE.verwaltung.dokumentarten.feldHinzufuegen).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const neuesFeld = felder()[1];
+    expect(code(neuesFeld).disabled).toBe(false);
+    expect(code(neuesFeld).hasAttribute('aria-describedby')).toBe(false);
+    code(neuesFeld).value = 'notiz';
+    code(neuesFeld).dispatchEvent(new Event('input', { bubbles: true }));
+    const name = neuesFeld.querySelectorAll<HTMLInputElement>('input')[1];
+    name.value = 'Notiz';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    await speichernBestaetigen();
+
+    const body = dokumentartenService.apiV1DokumentartenCodePatch.mock.calls[0][2];
+    expect(body.zusatzSchema).toEqual(gespeichert.zusatzSchema);
+    expect(JSON.stringify(body)).not.toContain('bestehend');
+    expect(felder().map((feld) => code(feld).disabled)).toEqual([true, true]);
+    expect(code(felder()[1]).value).toBe('notiz');
+
+    dokumentartenService.apiV1DokumentartenGet.mockReturnValue(of(antwort([gespeichert])));
+    (fixture.componentInstance as unknown as { neuLaden(): void }).neuLaden();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(felder().map((feld) => code(feld).disabled)).toEqual([true, true]);
+  });
+
+  it('lässt beim Anlegen einer Dokumentart alle neuen Feldcodes ändern', async () => {
+    await starten();
+    knopf(TEXTE.verwaltung.dokumentarten.neu).click();
+    fixture.detectChanges();
+    knopf(TEXTE.verwaltung.dokumentarten.feldHinzufuegen).click();
+    knopf(TEXTE.verwaltung.dokumentarten.feldHinzufuegen).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const codes = [
+      ...element.querySelectorAll<HTMLInputElement>('.feld-editor > label:first-of-type input'),
+    ];
+    expect(codes).toHaveLength(2);
+    expect(codes.every((feld) => !feld.disabled)).toBe(true);
+    codes[0].value = 'neu';
+    codes[0].dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(codes[0].value).toBe('neu');
+  });
+
   it('sendet den Klassifikationscode beim Anlegen einer Zuordnung mit', async () => {
     const klassifikation: Klassifikation = {
       code: 'PROBE',
