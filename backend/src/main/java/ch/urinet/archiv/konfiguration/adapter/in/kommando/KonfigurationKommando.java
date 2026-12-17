@@ -8,6 +8,11 @@ import ch.urinet.archiv.konfiguration.application.EinstellungsAenderungsPruefung
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung.Analyse;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung.DiffEintrag;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung.Ergebnis;
+import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung.LokalErgebnis;
+import io.quarkus.runtime.LaunchMode;
+import io.quarkus.runtime.configuration.ConfigUtils;
+import jakarta.inject.Inject;
+import java.util.function.BooleanSupplier;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -51,12 +56,26 @@ public class KonfigurationKommando {
     private final KonfigurationsdateiVerwaltung verwaltung;
     private final MandantKontext kontext;
     private final ObjectMapper json;
+    private final BooleanSupplier lokalesProfil;
 
+    @Inject
     public KonfigurationKommando(KonfigurationsdateiVerwaltung verwaltung, MandantKontext kontext,
                                  ObjectMapper json) {
+        this(verwaltung, kontext, json, KonfigurationKommando::lokalAktiv);
+    }
+
+    KonfigurationKommando(KonfigurationsdateiVerwaltung verwaltung, MandantKontext kontext, ObjectMapper json,
+                          BooleanSupplier lokalesProfil) {
         this.verwaltung = verwaltung;
         this.kontext = kontext;
         this.json = json;
+        this.lokalesProfil = lokalesProfil;
+    }
+
+    /** Ein gepacktes Artefakt gilt immer als {@code prod}, auch mit gesetztem Profil {@code lokal}. */
+    private static boolean lokalAktiv() {
+        List<String> profile = ConfigUtils.getProfiles();
+        return profile.contains("lokal") && !profile.contains("prod") && LaunchMode.current() != LaunchMode.NORMAL;
     }
 
     enum Operation {
@@ -305,6 +324,9 @@ public class KonfigurationKommando {
 
     private int einspielen(Aufruf aufruf, PrintStream aus) throws IOException {
         String datei = dateiLesen(aufruf.datei().orElseThrow());
+        if (lokalesProfil.getAsBoolean()) {
+            return lokalEinspielen(aufruf, datei, aus);
+        }
         Ergebnis ergebnis = kontext.mit(aufruf.mandant(), () -> verwaltung.einspielen(datei,
                 "betreiber:" + aufruf.wer(), aufruf.grund(), aufruf.bestaetigt(),
                 EinstellungsAenderungsPruefung.Ursprung.BETREIBERKOMMANDO));
@@ -313,6 +335,28 @@ public class KonfigurationKommando {
         } else {
             aus.printf("Konfiguration eingespielt: Version %d, %d Änderung(en)%n",
                     ergebnis.version(), ergebnis.aenderungen().size());
+            ergebnis.aenderungen().forEach(aenderung -> aenderungAusgeben(aus, aenderung));
+        }
+        return 0;
+    }
+
+    private int lokalEinspielen(Aufruf aufruf, String datei, PrintStream aus) throws IOException {
+        LokalErgebnis ergebnis = kontext.mit(aufruf.mandant(), () -> verwaltung.lokalEinspielen(datei,
+                "betreiber:" + aufruf.wer(), aufruf.grund(), aufruf.bestaetigt()));
+        if (aufruf.json()) {
+            aus.println(json.writeValueAsString(ergebnis));
+        } else {
+            aus.printf("Konfiguration eingespielt (Profil lokal): %s, Version %d, %d Änderung(en)%n",
+                    ergebnis.neueVersion() ? "neue Version" : "keine neue Version", ergebnis.version(),
+                    ergebnis.aenderungen().size());
+            if (ergebnis.basisVersionAbweichend()) {
+                aus.printf("Basisversion der Datei (%d) weicht vom Stand der Instanz ab; trotzdem angenommen.%n",
+                        ergebnis.dateiBasisVersion());
+            }
+            if (ergebnis.kiFreigegebenAbweichend()) {
+                aus.println("kiFreigegeben der Datei weicht vom Stand der Instanz ab; nicht übernommen, "
+                        + "die Freigabe der Instanz bleibt unverändert.");
+            }
             ergebnis.aenderungen().forEach(aenderung -> aenderungAusgeben(aus, aenderung));
         }
         return 0;
