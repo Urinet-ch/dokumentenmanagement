@@ -119,16 +119,8 @@ Server. Der Deploy-Workflow ist bewusst nicht enthalten: Ein zusätzlicher
 Docker-Neustart dort ist nicht durch einen nachgewiesenen Nutzen gerechtfertigt;
 der Deploy bleibt deshalb beim direkten Hub-Bezug.
 
-Der getrennte Patch `golden-synth-workflow.diff` ergänzt einen eigenen CI-Job für
-`tools/golden_synth/tests`: Python 3.12, die gepinnten Anforderungen aus
-`requirements.txt` und `pytest`; generiert werden ausschliesslich
-synthetische Daten in temporären Testverzeichnissen, kein Golden-Lauf mit
-echten Belegen. Bei reinen Spec-Änderungen gilt dieselbe Auslassung wie für
-andere zusätzliche Testjobs.
-
-Vor einer Übernahme: Beide Patches einzeln und bei gemeinsamer Übernahme
-zusammen gegen den dann aktuellen Workflow und andere offene Patches prüfen;
-vollständige CI und den Golden-Job ausführen. Auf einem
+Vor einer Übernahme: den Patch gegen den dann aktuellen Workflow und andere
+offene Patches prüfen und die vollständige CI ausführen. Auf einem
 frischen Test-Runner sowohl einen Cache-Treffer als auch einen Cache-Miss
 prüfen, insbesondere BuildKit-Bootstrap, Docker-Build, Dev Services,
 Testcontainers und Browser-Tests. Einen Hub-Ausfall nur in einer isolierten
@@ -139,6 +131,8 @@ prüfen. Ein Miss oder ein nicht verfügbarer Spiegel bleibt ein
 möglicher Fehlschlag; einen erfolgreichen Test nicht als Verfügbarkeitszusage
 werten. Dieser Vorschlag führt keinen Deploy aus.
 
-## Offen für Fabian
+## Entscheid
 
-Option wählen und über die Anwendung des Patches entscheiden.
+Fabian, 17.12.2026: vorerst nichts ändern und bei einer vergleichbaren kurzen Störung die fehlgeschlagenen
+Läufe nach der Erholung wiederholen. Der Mirror-Patch bleibt ein nicht angewendeter Vorschlag. Die Tests des
+Golden-Generators kommen mit einem eigenen PR in die CI.
