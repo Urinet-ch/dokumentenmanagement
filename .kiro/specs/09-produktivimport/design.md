@@ -999,10 +999,22 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 - Entscheid #731: Start mit Echtbelegen (Varianten A, B, C); bestimmt, wann und wo Welle 30 laufen darf. **Entschieden von Fabian am 28.11.2026: Variante B** – Welle 30 läuft auf der bestehenden VPS (Stufe B), nach den Gates aus Spec 01, Welle 31 (ADR-020; Leistungsmessung 31.6 ist seit Entscheid Fabian vom 11.12.2026 kein Gate mehr). Für beide Stufen gilt gemäss dem Entscheid vom 12.12.2026 ein Budget von 3040 MiB / 1.7 CPU inklusive Werkzeug-Dienst; der API-Dienst erhält 1024 MiB. Für Stufe B gilt zusätzlich Spec 01, 16.30.
 - K6 feste Adresse oder DNS-Name; K7 Verfahren des Geräts (Spike 27.3); K8 `<papierbestand>`; K9 Gmail-Zugang; K11 `<startwerte-vollstaendigkeit>` und Begründungen `<erwartete-luecken>`. K10 ist mit der Bestandsaufnahme erledigt.
 
-## Vorschlag: Lokal vorbereitete Vorschläge (17.12.2026)
+## Lokal vorbereitete Vorschläge (17.12.2026)
 
-**Status: vorgeschlagen; Entscheid Fabian ausstehend.** Dieser Abschnitt beschreibt keine vorhandene Funktion. Er
-gehört zu Requirement 17. Umsetzung frühestens nach dem Go und nach Welle 30, Aufgabe 30.1.
+**Status: entschieden, noch nicht umgesetzt.** Dieser Abschnitt beschreibt keine vorhandene Funktion. Er gehört zu
+Requirement 17.
+
+**Entscheide Fabian vom 17.12.2026 (#1484):**
+
+| Frage | Entscheid |
+| --- | --- |
+| Umsetzen oder zuerst messen | Gleich umsetzen, nach dem Go für Stufe B; die Kostenmessung ist keine Voraussetzung. |
+| Lokal erzeugter Vorschlag im produktiven Archiv | Ja; ADR-012, Nachtrag 17.12.2026. |
+| «Bitte prüfen» | Nur unsichere Felder, mit derselben Schwelle wie beim Vorschlag des Archivs (17.6). |
+| Mandanten | Technisch alle; genutzt wird der Weg nur mit einem Token vom Scope `import`. |
+
+Echte Belege gehen auch auf diesem Weg erst nach dem Gate 30.1 ins Archiv. Entwicklung und Tests verwenden
+synthetische Belege und warten nicht darauf.
 
 **Ausgangslage:** Beim Upload ruft `KiVorschlagHandler` nach der Verarbeitung das Modell einmal auf, höchstens mit einer
 Nachfrage. Ohne KI-Freigabe des Mandanten entsteht nur ein Vorschlag aus Dateinamen-Regeln. `POST /dokumente` nimmt
@@ -1035,20 +1047,20 @@ Es kann weder bestätigen noch archivieren, und die Werte erscheinen nur als Vor
 Eingaben begrenzt und nur als Text dargestellt.
 
 **Qualität:** Auf den Macs steht Gemma 4 26B zur Verfügung, im Betrieb läuft Gemma 4 31B. Die Abnahme nach Spec 01
-gilt nur für den Betriebsstand und darf nicht auf das lokale Modell übertragen werden. Darum sind alle mitgelieferten
-Felder «bitte prüfen» (17.6). Vor dem ersten echten Einsatz vergleicht Aufgabe 29.15 beide Modelle mit synthetischen
-Belegen aus `tools/golden_synth`; der zurückgehaltene Teil des Golden-Datensatzes bleibt ausgeschlossen (ADR-012).
+gilt nur für den Betriebsstand und darf nicht auf das lokale Modell übertragen werden. Markiert werden nur Felder unter
+der Schwelle (17.6); ein falscher Wert mit hoher Sicherheit fällt darum nur durch die Herkunft «lokal vorbereitet» und
+die Durchsicht beim Bestätigen auf. Darum vergleicht Aufgabe 29.15 vor dem ersten echten Einsatz beide Modelle mit
+synthetischen Belegen aus `tools/golden_synth` und zählt dabei die falschen Werte über der Schwelle; der zurückgehaltene Teil des Golden-Datensatzes bleibt ausgeschlossen (ADR-012).
 
 **Was weiter Kosten verursacht:** Einbettungen für die Suche, Chat, Wissensbasis und der Steuer-Nachlauf laufen
 unverändert über Infomaniak. Steuervorschläge sind im Format v1 nicht enthalten.
 
 **Nutzen, vorläufig geschätzt:** Mit CHF 0.75 je Million Ausgabe-Tokens (Preisliste 08.11.2026, exkl. MWST) für alle
 Tokens und angenommenen 5'000 bis 10'000 Tokens je Beleg kosten 1'000 Belege CHF 3.75 bis 7.50. Gemessen ist das nicht.
-Die Tokens je Aufruf und Mandant speichert das Archiv bereits (Spec 01, 7.8); damit lässt sich der Nutzen nach den
-ersten rund 50 echten Belegen belegen.
+Die Tokens je Aufruf und Mandant speichert das Archiv bereits (Spec 01, 7.8); damit lässt sich der Nutzen später
+belegen.
 
-**Folgeänderungen bei Annahme:** ADR-012 (bisher nur Infomaniak für Produktion; neu darf ein lokal erzeugter Vorschlag
-ins produktive Archiv, der Aufruf im Archiv selbst bleibt auf Infomaniak beschränkt), ADR-006 (dritter Weg neben
+**Folgeänderungen mit der Umsetzung (29.12, 29.13):** ADR-006 (dritter Weg neben
 Vorschlag des Archivs und Generatoren), Spec 01, 2.5, 7.1 und 7.7, OpenAPI-Beschreibung, Benutzeranleitung und
 Bedrohungsmodell.
 

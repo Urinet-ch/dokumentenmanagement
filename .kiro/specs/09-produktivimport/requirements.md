@@ -287,22 +287,22 @@ vollständig und korrekt im Archiv ist.
 7. Der Abschluss nach 16.6 SOLL zugleich den Nachweis der Übernahme der Belege 2026 nach Spec 01, Aufgabe 5.8 liefern, damit der Bestand nicht zweimal übernommen wird. Nachweis: manuell [Fabian] (Abnahmebericht).
 8. Für den Mandanten `urinet` SOLL das Archiv das Geschäftsjahr aus dem Rechnungs- bzw. Belegdatum bestimmen, nicht aus dem Eingangsdatum oder dem Zeitpunkt des Bestandsimports. Das Steuerjahr SOLL bei der Erfassung aus dem Rechnungs- bzw. Belegdatum vorbelegt werden und für eine begründete Korrektur änderbar bleiben. Da dessen Geschäftsjahresende der 31.12. ist, gehört ein Beleg mit Datum 2026 ins Geschäftsjahr 2026, auch wenn er erst 2027 eingeht; das Steuerjahr wird entsprechend vorbelegt. Weder Geschäftsjahr noch Steuerjahr werden zum Stichtag oder Jahreswechsel vorgezogen oder verkürzt; die Jahresfreigabe OD-15 bleibt zum bisherigen Termin. Nachweis: automatisierte Tests für Bestätigung, Vorbelegung und Änderung des Steuerjahres, Vollständigkeitsbericht und Jahresexport sowie manuell [Fabian] für den Steuerjahresabschluss. (geändert 11.12.2026, Entscheid Fabian: Steuerjahr bisher aus dem Belegdatum bestimmen, neu aus dem Datum vorbelegen und änderbar lassen.)
 
-### Requirement 17: Lokal vorbereitete Vorschläge (vorgeschlagen, 17.12.2026)
+### Requirement 17: Lokal vorbereitete Vorschläge (17.12.2026)
 
-**Status:** Vorschlag, nicht freigegeben und nicht umgesetzt. Die Kriterien ergänzen bei Annahme Spec 01, 7.1, 7.2,
-7.6 und 7.7 sowie 9.2 und 10.9 dieser Spec; Spec 01, 8.2 und 12.8 (Bestätigung durch einen Menschen) bleiben
-unverändert.
+**Status:** entschieden von Fabian am 17.12.2026, noch nicht umgesetzt; Umsetzung nach dem Go für Stufe B. Der Weg steht
+allen Mandanten offen und setzt ein Token vom Scope `import` voraus. Die Kriterien ergänzen Spec 01, 7.1, 7.2, 7.6 und
+7.7 sowie 9.2 und 10.9 dieser Spec; Spec 01, 8.2 und 12.8 (Bestätigung durch einen Menschen) bleiben unverändert.
 
 **User Story:** Als Inhaber möchte ich Belege auf meinem eigenen Mac auslesen und mit fertigem Vorschlag ins Archiv
 laden, damit für die Erfassung keine Kosten beim KI-Anbieter entstehen und ich wie gewohnt im Eingangskorb bestätige.
 
-#### Vorgeschlagene Akzeptanzkriterien
+#### Akzeptanzkriterien
 1. Das Archiv SOLL beim Upload einer einzelnen Datei über ein Token vom Scope `import` einen mitgelieferten Vorschlag annehmen: je Feld nach Spec 01, 7.2 ein Wert und eine Sicherheit von 0 bis 1, dazu Formatkennung, SHA-256 der Originaldatei und Name des verwendeten Modells.
 2. FALLS der mitgelieferte Vorschlag nicht dem festen Schema entspricht, die Höchstgrösse überschreitet, zu mehr als einer Datei gehört oder seine Prüfsumme nicht zur Datei passt, DANN SOLL das Archiv den Upload mit HTTP 422 `VORSCHLAG_UNGUELTIG` ablehnen und nichts anlegen.
 3. WENN ein Dokument mit angenommenem Vorschlag verarbeitet wird, DANN SOLL das Archiv Prüfsumme, Dublettenprüfung, PDF/A, Volltext und Vorschau wie bei jedem Upload selbst erzeugen und für den Vorschlag der Metadaten das Sprachmodell nicht aufrufen, auch nicht als Nachfrage oder Wiederholung.
 4. Das Dokument SOLL immer im Eingangskorb landen und erst nach der Bestätigung durch einen Menschen mit Recht A7 archiviert werden; ein mitgelieferter Vorschlag SOLL nie als bestätigt gelten.
 5. Das Archiv SOLL die Werte in dieser Reihenfolge verwenden: Swiss QR Code (Spec 01, 7.11), Dateinamen-Regel (9.2), mitgelieferter Vorschlag. Partner-Abgleich, Belegnummer-Muster und die Behandlung von Werten, die nicht in der Konfiguration des Mandanten stehen, SOLLEN wie beim Vorschlag des Archivs gelten; `zugriff` und `veroeffentlicht` SOLL das Archiv aus einem mitgelieferten Vorschlag nie übernehmen.
-6. Der Eingangskorb SOLL die Herkunft «lokal vorbereitet» anzeigen und SOLL jedes mitgelieferte Feld als «bitte prüfen» markieren, unabhängig von der mitgelieferten Sicherheit; Felder aus Swiss QR Code oder Dateinamen-Regel behalten ihre bisherige Anzeige.
+6. Der Eingangskorb SOLL die Herkunft «lokal vorbereitet» anzeigen und SOLL ein mitgeliefertes Feld als «bitte prüfen» markieren, wenn seine Sicherheit nach der Nachbearbeitung unter der Schwelle nach Spec 01, 7.6 liegt; fehlt die Sicherheit eines Feldes, gilt sie als 0. Felder aus Swiss QR Code oder Dateinamen-Regel behalten ihre bisherige Anzeige.
 7. Das Archiv SOLL die Korrekturquote für lokal vorbereitete Vorschläge getrennt ausweisen und Korrekturen daran nicht als Beispiele nach Spec 01, 7.7 verwenden.
 8. Das Repository SOLL ein Werkzeug enthalten, das einen Ordner mit der lokalen Instanz im Profil `lokal` (Spec 01, 16.20) auswertet und danach in einem getrennten Schritt Originale und Vorschläge hochlädt; die Auswertung SOLL Prompt, Antwortschema und Nachbearbeitung des Archivs verwenden, nicht eigene.
 9. Das Werkzeug SOLL das Sprachmodell nur unter `localhost` oder `127.0.0.1` aufrufen und bei jeder anderen Adresse abbrechen; Dokumente und Vorschläge SOLL es ausschliesslich an das konfigurierte Archiv senden.
@@ -332,4 +332,4 @@ laden, damit für die Erfassung keine Kosten beim KI-Anbieter entstehen und ich 
 | B6 | 14 |
 | (ohne Konzept-ID) | 15 |
 | Ablauf der Produktivstellung | 16 |
-| ohne Konzept-ID (Auftrag Fabian 17.12.2026, vorgeschlagen) | 17 |
+| ohne Konzept-ID (Auftrag und Entscheid Fabian 17.12.2026) | 17 |

@@ -341,31 +341,32 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
   - _Anforderungen: 11.6, 12.1, 12.3, 16.5, 16.8_
   - _Abhängig von: 29.7, 29.8_
 
-## Vorschlag: Lokal vorbereitete Vorschläge (17.12.2026)
+## Lokal vorbereitete Vorschläge (17.12.2026)
 
-**Vorgeschlagen, nicht freigegeben:** Umsetzung erst nach Fabians Entscheid und nach 30.1.
+**Entschieden von Fabian am 17.12.2026 (#1484):** Umsetzung nach dem Go für Stufe B, mit synthetischen Belegen. Das Gate
+30.1 gilt für den ersten Einsatz mit echten Belegen (29.15).
 
-- [ ] 29.12 Vorschlag beim Upload annehmen und verarbeiten [Backend, QA] (vorgeschlagen)
+- [ ] 29.12 Vorschlag beim Upload annehmen und verarbeiten [Backend, QA]
   - Formularteil `vorschlag` mit Schema, Höchstgrösse und Prüfsumme; Speicherung; Verarbeitung ohne Aufruf des
-    Sprachmodells; Rangfolge der Quellen; Nachführung von ADR-006, ADR-012 und der Verweise in Spec 01.
+    Sprachmodells; Rangfolge der Quellen; Nachführung von ADR-006 und der Verweise in Spec 01.
   - Szenarien und Tests: gültig, ungültig, falsche Prüfsumme, mehrere Dateien, Dublette, veraltete Konfiguration,
     ohne KI-Freigabe, Wiederholung nach Fehlversuch, zwei Mandanten; Nachweis, dass kein Modellaufruf erfolgt.
   - _Anforderungen: 17.1, 17.2, 17.3, 17.4, 17.5, 17.7, 17.12_
-  - _Abhängig von: 29.3, 30.1_
-- [ ] 29.13 Herkunft im Eingangskorb anzeigen [Frontend, QA] (vorgeschlagen)
-  - Kennzeichnung «lokal vorbereitet» und «bitte prüfen» je Feld; Benutzeranleitung nachführen.
+  - _Abhängig von: 29.3_
+- [ ] 29.13 Herkunft im Eingangskorb anzeigen [Frontend, QA]
+  - Kennzeichnung «lokal vorbereitet»; «bitte prüfen» nur bei Feldern unter der Schwelle; Benutzeranleitung nachführen.
   - _Anforderungen: 17.6_
   - _Abhängig von: 29.12_
-- [ ] 29.14 Lokal auswerten und hochladen [Backend, QA] (vorgeschlagen)
+- [ ] 29.14 Lokal auswerten und hochladen [Backend, QA]
   - Kommando der lokalen Instanz für die Vorschlagsdateien, neue Betriebsart des Import-Werkzeugs, Trockenlauf,
     Quelllauf und Anleitung für den Betrieb auf dem Mac.
   - _Anforderungen: 17.8, 17.9, 17.10, 17.11_
   - _Abhängig von: 29.12_
-- [ ] 29.15 Vergleich und erster Einsatz [Fabian] [QA] (vorgeschlagen)
-  - Beide Modelle mit synthetischen Belegen vergleichen; danach ein kleiner echter Bestand durch Fabian mit
+- [ ] 29.15 Vergleich und erster Einsatz [Fabian] [QA]
+  - Beide Modelle mit synthetischen Belegen vergleichen, auch die falschen Werte über der Schwelle; danach ein kleiner echter Bestand durch Fabian mit
     Korrekturquote je Herkunft als Grundlage für den weiteren Einsatz.
   - _Anforderungen: 17.6, 17.7_
-  - _Abhängig von: 29.13, 29.14_
+  - _Abhängig von: 29.13, 29.14; der Einsatz mit echten Belegen von 30.1_
 
 ## Welle 30 — Stichtag und Produktivimport (Fabian, nach den Gates aus Spec 01, Welle 31)
 - [ ] 30.1 Gate Echtbelege [Fabian]
