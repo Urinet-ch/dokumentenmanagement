@@ -170,6 +170,9 @@ public class KiVorschlagSpeichern {
                 sicherheit.put(feld.schluessel(), v.sicherheit(feld));
             }
         }
+        if (werte.containsKey("partnerUid") && "QR_S1".equals(v.herkunft().get("partnerUid"))) {
+            sicherheit.put("partnerUid", BigDecimal.ONE);
+        }
         v.dynamischeWerte().keySet().forEach(feld -> sicherheit.put(feld,
                 v.dynamischeSicherheit().getOrDefault(feld, BigDecimal.ZERO)));
         if (!v.steuerVorschlaege().isEmpty()) {
