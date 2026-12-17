@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import { EventEmitter } from 'node:events';
 import { readFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createServer, request } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
@@ -39,10 +41,26 @@ for (const adresse of [pwa.href, dienste.api, dienste.modell]) {
     'Nur der lokale Teststack ist zulässig',
   );
 }
+const interneAdressen = Object.values(networkInterfaces())
+  .flat()
+  .filter((eintrag) => eintrag?.internal)
+  .map((eintrag) => eintrag.address);
+const aufgeloest = await lookup(pwa.hostname, { all: true });
+assert.ok(
+  aufgeloest.length > 0 && aufgeloest.every((eintrag) => interneAdressen.includes(eintrag.address)),
+  'Der Teststack muss auf dem eigenen Rechner laufen',
+);
 const wurzel = resolve(frontend, 'dist/frontend/browser');
 assert.ok(
   (await readFile(resolve(wurzel, 'ngsw.json'), 'utf8')).length > 0,
   'PWA-Prod-Build fehlt',
+);
+const html = await readFile(resolve(wurzel, 'index.html'), 'utf8');
+const hauptdatei = /src="([^"]*main-[^"]+\.js)"/.exec(html)?.[1];
+assert.ok(hauptdatei && !hauptdatei.includes('/'), 'PWA-Hauptdatei fehlt');
+assert.ok(
+  (await readFile(resolve(wurzel, hauptdatei), 'utf8')).includes(aussteller),
+  'Der PWA-Build verwendet nicht den lokalen Test-Realm',
 );
 const mime = {
   '.html': 'text/html',
@@ -110,13 +128,22 @@ await new Promise((fertig, fehler) =>
   server.once('error', fehler).listen(Number(pwa.port), pwa.hostname, fertig),
 );
 
-const browser = await chromium.launch();
-const kontext = await browser.newContext({
-  locale: 'de-CH',
-  serviceWorkers: 'allow',
-  acceptDownloads: true,
-});
-const seite = await kontext.newPage();
+let browser;
+let kontext;
+let seite;
+try {
+  browser = await chromium.launch();
+  kontext = await browser.newContext({
+    locale: 'de-CH',
+    serviceWorkers: 'allow',
+    acceptDownloads: true,
+  });
+  seite = await kontext.newPage();
+} catch (fehler) {
+  await browser?.close();
+  await new Promise((fertig) => server.close(fertig));
+  throw fehler;
+}
 const downloads = new EventEmitter();
 kontext.on('page', (tab) => tab.on('download', (datei) => downloads.emit('download', datei)));
 seite.on('download', (datei) => downloads.emit('download', datei));
@@ -260,6 +287,7 @@ async function exportieren(dokument) {
   );
   assert.equal(detail.status, 200);
   assert.equal(detail.body.status, 'FERTIG');
+  assert.equal(new URL(detail.body.url).hostname, pwa.hostname, 'Exportziel muss lokal sein');
   const zip = await fetch(detail.body.url);
   assert.equal(zip.status, 200);
   const daten = Buffer.from(await zip.arrayBuffer());
@@ -474,7 +502,12 @@ async function chatpruefung(eigen, fremd) {
 
 try {
   await anmelden('inhaber-urinet');
-  await seite.evaluate(() => navigator.serviceWorker.ready);
+  await Promise.race([
+    seite.evaluate(() => navigator.serviceWorker.ready),
+    new Promise((_, fehler) =>
+      setTimeout(() => fehler(new Error('Service Worker nicht bereit')), 30_000).unref(),
+    ),
+  ]);
   const urinet = await erfassen('urinet', 'QUITTUNG', 'Urinet');
   await eigeneDatei(urinet);
   const exportUrinet = await exportieren(urinet);

@@ -36,11 +36,12 @@ Produktionsbuild und der Lauf kein Betriebsnachweis.
 
 Für die Wiederholung im Repository-Checkout:
 
-1. Im Frontend die Abhängigkeiten installieren und den optimierten Build mit lokaler
-   Entwicklungsumgebung erstellen: `npm run build -- --configuration production,development --optimization --source-map=false`.
-2. `BrowserBackendTest` mit `-Darchiv.browser-backend=true`, `-Dquarkus.quinoa=false` und einem
-   eigenen `-Dquarkus.http.test-port` starten. Den Keycloak-Dev-Service auf den in
-   `frontend/src/umgebung/umgebung.development.ts` angegebenen lokalen Wert konfigurieren.
+1. Im Frontend die Abhängigkeiten installieren und den Produktionsbuild mit lokaler
+   Entwicklungsanmeldung erstellen: `npm run build -- --configuration production,browser-test`.
+2. Im Repository-Hauptverzeichnis den Teststack starten, wobei `TEST_PORT` den zugewiesenen
+   Testwert und `KEYCLOAK_PORT` den Wert aus `frontend/src/umgebung/umgebung.development.ts`
+   enthält:
+   `mvn -B -ntp -f backend/pom.xml test -Dtest=BrowserBackendTest -Darchiv.browser-backend=true -Dquarkus.quinoa=false -Dquarkus.http.test-port="$TEST_PORT" -Dquarkus.keycloak.devservices.port="$KEYCLOAK_PORT"`.
    Auf `backend/target/browser-backend.json` als Bereitschaftszeichen warten.
 3. Im Frontend `node test/trennungspruefung-echt.mjs` ausführen. Der Test startet und beendet
    seinen eigenen lokalen PWA-Server; alle Testdaten sind synthetisch.
