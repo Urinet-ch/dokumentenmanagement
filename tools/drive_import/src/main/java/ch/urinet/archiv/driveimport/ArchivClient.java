@@ -35,8 +35,19 @@ import java.util.Set;
 final class ArchivClient {
 
     static final class ArchivFehler extends RuntimeException {
+        private final int httpStatus;
+
         ArchivFehler(String meldung) {
+            this(meldung, 0);
+        }
+
+        ArchivFehler(String meldung, int httpStatus) {
             super(meldung);
+            this.httpStatus = httpStatus;
+        }
+
+        int httpStatus() {
+            return httpStatus;
         }
     }
 
@@ -356,7 +367,7 @@ final class ArchivClient {
                 }
                 if (!wiederholen || versuch == MAX_VERSUCHE
                         || antwort.statusCode() != 429 && antwort.statusCode() < 500) {
-                    throw new ArchivFehler(beschreiben(antwort));
+                    throw new ArchivFehler(beschreiben(antwort), antwort.statusCode());
                 }
                 Duration pause = wartezeit(antwort);
                 warten.warten(pause.compareTo(NETZ_PAUSE) > 0 ? NETZ_PAUSE : pause);

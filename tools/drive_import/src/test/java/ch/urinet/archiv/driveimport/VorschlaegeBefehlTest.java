@@ -52,6 +52,7 @@ class VorschlaegeBefehlTest {
     private final List<String> pruefsummenAnfragen = new ArrayList<>();
     private final List<String> abschluesse = new ArrayList<>();
     private final List<String> laeufe = new ArrayList<>();
+    private final List<String> laufPfade = new ArrayList<>();
     private final List<Duration> gewartet = new ArrayList<>();
     private final StringWriter aus = new StringWriter();
     private final StringWriter fehler = new StringWriter();
@@ -59,6 +60,7 @@ class VorschlaegeBefehlTest {
     private int dublette;
     private int abgelehnt;
     private List<String> vorhandeneSummen = List.of();
+    private Antwort startAntwort;
     private boolean netzfehler;
     private boolean abschlussAntwortVerloren;
     private Path aendernNachVorpruefung;
@@ -97,6 +99,11 @@ class VorschlaegeBefehlTest {
             senden(tausch, new Antwort(200, "{\"vorhanden\":" + JSON.writeValueAsString(vorhanden) + "}", null));
         } else if (pfad.matches("/api/v1/quellen/[^/]+/laeufe")) {
             laeufe.add(inhalt);
+            laufPfade.add(pfad);
+            if (startAntwort != null) {
+                senden(tausch, startAntwort);
+                return;
+            }
             neu = 0;
             dublette = 0;
             abgelehnt = 0;
@@ -260,6 +267,41 @@ class VorschlaegeBefehlTest {
         assertThat(abschluesse).singleElement().asString().contains("\"gefunden\":0".replace("0", "3"),
                 "\"neu\":1", "\"dublettePruefsumme\":1", "\"uebersprungen\":1", "\"fehler\":0");
         assertThat(aus.toString()).contains("WUERDE_UEBERTRAGEN: 1", "SCHON_VORHANDEN: 1", "OHNE_VORSCHLAG: 1");
+    }
+
+    @Test
+    void fehlendeStandardquelleErklaertDasVorgehenOhneUpload() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        startAntwort = fehlerAntwort(404, "NICHT_GEFUNDEN");
+
+        assertThat(lauf()).isEqualTo(DriveImport.ABGELEHNT);
+
+        assertThat(fehler.toString()).contains("Quelle «drive»", "HTTP 404", "Quellenregister anlegen", "--quelle");
+        assertThat(laufPfade).containsExactly("/api/v1/quellen/drive/laeufe");
+        assertThat(uploads).isEmpty();
+        assertThat(abschluesse).isEmpty();
+    }
+
+    @Test
+    void fehlendeAngegebeneQuelleWirdAuchImTrockenlaufGemeldet() {
+        startAntwort = fehlerAntwort(404, "NICHT_GEFUNDEN");
+
+        assertThat(lauf("--trockenlauf", "--quelle", "andere-quelle")).isEqualTo(DriveImport.ABGELEHNT);
+
+        assertThat(fehler.toString()).contains("Quelle «andere-quelle»", "Quellenregister anlegen", "--quelle");
+        assertThat(laufPfade).containsExactly("/api/v1/quellen/andere-quelle/laeufe");
+        assertThat(uploads).isEmpty();
+        assertThat(abschluesse).isEmpty();
+    }
+
+    @Test
+    void andererFehlerBeimLaufstartWirdNichtAlsFehlendeQuelleGemeldet() {
+        startAntwort = fehlerAntwort(403, "NICHT_BERECHTIGT");
+
+        assertThat(lauf()).isEqualTo(DriveImport.ABGELEHNT);
+
+        assertThat(fehler.toString()).contains("403", "NICHT_BERECHTIGT").doesNotContain("Quellenregister anlegen");
+        assertThat(uploads).isEmpty();
     }
 
     @Test
