@@ -215,6 +215,12 @@ einbindet (z. B. Colima unter macOS), muss `TMPDIR` auf ein Verzeichnis darunter
 TMPDIR="$HOME/tmp" deploy/backup/restore-uebung-lokal.sh
 ```
 
+Der Lauf sichert zuerst vollständig und anschliessend einen Zuwachs. Zwischen den Sicherungen werden synthetische
+Eingangsdokumente archiviert beziehungsweise verworfen und neue Eingangsdokumente erfasst. Der Wiederherstellungsbericht
+muss für die Kette zwei seither gelöschte Versionen und keine fehlenden oder überzähligen Versionen ausweisen; für den
+zweiten Mandanten sind keine gelöschten Versionen zu erwarten. Auch Sperrprüfung, Prüflauf und Dokumentzahlen werden
+geprüft. Eine Abweichung beendet die Übung mit einem Fehler.
+
 Der Lauf prüft `SHA256SUMS` (`--strict`, jede Datei genau einmal),
 weist einen falschen Schlüssel und eine manipulierte Prüfsumme zurück und entschlüsselt das Paket mit beiden
 Wegwerf-Schlüsseln.

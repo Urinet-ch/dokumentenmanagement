@@ -5,7 +5,7 @@ umask 077
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 backend="$repo_root/backend"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
-mandanten=(urinet fabian-aschwanden vhf-gsk)
+mandanten=(urinet vhf-gsk)
 temp=$(mktemp -d "${TMPDIR:-/tmp}/archiv-restore.XXXXXX")
 chmod 700 "$temp"
 suffix=$(printf '%s' "${temp##*.}" | tr '[:upper:]' '[:lower:]')
@@ -102,7 +102,7 @@ case "$quellstufe" in
   *) printf 'FEHLER  Ungültige Quellstufe der Restore-Übung.\n' >&2; exit 2 ;;
 esac
 
-for programm in bash mvn docker age age-keygen openssl curl tar awk grep cmp jq python3; do
+for programm in bash mvn docker age age-keygen openssl curl tar awk grep cmp comm jq python3; do
   voraussetzung "$programm"
 done
 if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
@@ -168,7 +168,7 @@ fi
 
 baue_maven() {
   local start=$SECONDS
-  if (cd "$backend" && mvn -ntp \
+  if (cd "$backend" && mvn -ntp -Dquarkus.quinoa=false -Dquarkus.http.test-port=18995 \
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi" -DskipTests package) >"$temp/package.log" 2>&1; then
     bericht OK "Quarkus-Artefakt bauen" "$((SECONDS - start))"
   else
@@ -274,16 +274,12 @@ warte_intern() {
 
 test_maven() {
   local phase=$1 stufe=$2 praefix=$3 datenbank=$4
-  local start=$SECONDS test_port
-  test_port=$(python3 "$repo_root/deploy/backup/test/freier-testport.py") \
-    || fehler "Freier Testport konnte nicht ermittelt werden."
-  if [[ ! $test_port =~ ^[0-9]+$ ]] || (( test_port < 1 || test_port > 65535 )); then
-    fehler "Ermittelter Testport ist ungültig."
-  fi
+  local start=$SECONDS
   local args=(
     -ntp
+    -Dquarkus.quinoa=false
     -Dtest=SicherungPaketRoundtripTest
-    "-Dquarkus.http.test-port=$test_port"
+    -Dquarkus.http.test-port=18995
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi"
     -Darchiv.restore.e2e=true
     "-Darchiv.restore.phase=$phase"
@@ -332,23 +328,30 @@ probe_sammlung_vollstaendig() {
 }
 
 simuliere_probe_gate() {
-  local format lauf_id hash dateiname zeilen=0 erwartete quellen
+  local format lauf_id hash dateiname zeilen=0 erwartete quellen aktuelle quelllauf
   [[ -s $lauf/LAUF-MANIFEST ]] || fehler "Lauf-Manifest fehlt."
   IFS=$'\t' read -r format lauf_id < "$lauf/LAUF-MANIFEST"
   [[ $format == urinet-probe-lauf-v1 && $lauf_id == lauf-* ]] || fehler "Lauf-Manifest hat ein ungültiges Format."
   erwartete=$(awk -F '\t' 'NR > 1 {print $4}' "$lauf/LAUF-MANIFEST" | LC_ALL=C sort)
-  quellen=$(awk '{print $1}' "$lauf/SHA256SUMS" | LC_ALL=C sort)
-  [[ -n $erwartete && $erwartete == "$quellen" ]] \
-    || fehler "Lauf-Manifest und verschlüsselte Sicherungsartefakte sind nicht vollständig deckungsgleich."
+  quellen=$(cat "$voll_lauf/SHA256SUMS" "$lauf/SHA256SUMS" | awk '{print $1}' | LC_ALL=C sort -u)
+  aktuelle=$(awk '{print $1}' "$lauf/SHA256SUMS" | LC_ALL=C sort)
+  [[ -n $erwartete && -z $(comm -23 <(printf '%s\n' "$erwartete") <(printf '%s\n' "$quellen")) \
+    && -z $(comm -23 <(printf '%s\n' "$aktuelle") <(printf '%s\n' "$erwartete")) ]] \
+    || fehler "Lauf-Manifest und verschlüsselte Sicherungsartefakte sind unvollständig."
 
   : > "$temp/entschluesselt-probe/index"
   while IFS=$'\t' read -r art mandant position hash extra; do
     [[ -n $art && -n $mandant && -n $position && -z ${extra:-} \
       && $hash =~ ^[0-9a-f]{64}$ ]] || fehler "Lauf-Manifest enthält eine ungültige Artefaktzeile."
+    quelllauf=$lauf
     dateiname=$(awk -v erwartet="$hash" '$1 == erwartet {sub(/^\*/, "", $2); print $2}' "$lauf/SHA256SUMS")
-    [[ -n $dateiname && -s $lauf/$dateiname ]] || fehler "Verschlüsseltes Artefakt aus dem Manifest fehlt."
+    if [[ -z $dateiname ]]; then
+      quelllauf=$voll_lauf
+      dateiname=$(awk -v erwartet="$hash" '$1 == erwartet {sub(/^\*/, "", $2); print $2}' "$voll_lauf/SHA256SUMS")
+    fi
+    [[ -n $dateiname && -s $quelllauf/$dateiname ]] || fehler "Verschlüsseltes Artefakt aus dem Manifest fehlt."
     age --decrypt --identity "$temp/probe.agekey" \
-      --output "$temp/entschluesselt-probe/$hash" "$lauf/$dateiname"
+      --output "$temp/entschluesselt-probe/$hash" "$quelllauf/$dateiname"
     chmod 444 "$temp/entschluesselt-probe/$hash"
     printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$position" "$hash" \
       >> "$temp/entschluesselt-probe/index"
@@ -413,23 +416,36 @@ minio_port=$(dienstport minio 9000)
 
 test_maven quelle A urinet-archiv-a- archiv
 
-start=$SECONDS
-if ARCHIV_COMPOSE_FILE="$compose_file" \
-  ARCHIV_SICHERUNGSVERZEICHNIS="$temp/backup" \
-  ARCHIV_MANDANTEN="${mandanten[*]}" \
-  ARCHIV_AGE_EMPFAENGER_SICHERUNG="$sicherung_empfaenger" \
-  ARCHIV_AGE_EMPFAENGER_PROBE="$probe_empfaenger" \
-  ARCHIV_VOLLEXPORT=1 \
-  bash "$repo_root/deploy/backup/taeglich.sh" >"$temp/taeglich.log" 2>&1; then
-  bericht OK "Echter täglicher Export mit zwei Wegwerf-age-Schlüsseln" "$((SECONDS - start))"
-else
-  status=$?
-  bericht FEHLER "Täglicher Sicherungsexport (Exit $status)" "$((SECONDS - start))"
-  tail -n 12 "$temp/taeglich.log" >&2 || true
-  exit 3
-fi
+exportieren() {
+  local voll=$1 start=$SECONDS
+  if ARCHIV_COMPOSE_FILE="$compose_file" \
+    ARCHIV_SICHERUNGSVERZEICHNIS="$temp/backup" \
+    ARCHIV_MANDANTEN="${mandanten[*]}" \
+    ARCHIV_AGE_EMPFAENGER_SICHERUNG="$sicherung_empfaenger" \
+    ARCHIV_AGE_EMPFAENGER_PROBE="$probe_empfaenger" \
+    ARCHIV_VOLLEXPORT="$voll" \
+    bash "$repo_root/deploy/backup/taeglich.sh" >"$temp/taeglich.log" 2>&1; then
+    bericht OK "Echter täglicher Export mit zwei Wegwerf-age-Schlüsseln" "$((SECONDS - start))"
+  else
+    status=$?
+    bericht FEHLER "Täglicher Sicherungsexport (Exit $status)" "$((SECONDS - start))"
+    tail -n 12 "$temp/taeglich.log" >&2 || true
+    exit 3
+  fi
+}
 
-lauf=$(find "$temp/backup/laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' -print -quit)
+exportieren 1
+voll_lauf="$temp/backup/laeufe/$(cat "$temp/backup/.zustand/aktuell")"
+test_maven zuwachs A urinet-archiv-a- archiv
+exportieren 0
+lauf="$temp/backup/laeufe/$(cat "$temp/backup/.zustand/aktuell")"
+[[ $lauf != "$voll_lauf" ]] || fehler "Zuwachslauf fehlt."
+for mandant in "${mandanten[@]}"; do
+  [[ $(awk -F '\t' -v m="$mandant" '$1 == "bucket" && $2 == m {print $3}' "$lauf/LAUF-MANIFEST") == $'0\n1' ]] \
+    || fehler "Bucket-Kette für Mandant $mandant enthält nicht Vollexport und Zuwachs."
+done
+pruefsummen_vollstaendig "$voll_lauf" && pruefsummen_pruefen "$voll_lauf" >"$temp/checksum-voll.log" 2>&1 \
+  || fehler "Prüfsummen des Vollexports sind ungültig."
 [[ -n $lauf && -s $lauf/FERTIG && -s $lauf/SHA256SUMS ]] || fehler "Vollständiger Sicherungslauf fehlt."
 pruefsummen_vollstaendig "$lauf" || fehler "SHA256SUMS nennt nicht genau die verschlüsselten Dateien des Laufs."
 if pruefsummen_pruefen "$lauf" >"$temp/checksum.log" 2>&1; then
@@ -503,6 +519,33 @@ else
   compose logs --no-color --tail 40 restore_db realm_import kc_restore api_restore restore_auth restore_vorbereitung >&2 || true
   exit 3
 fi
+
+erwartet_geloescht=${ARCHIV_RESTORE_UEBUNG_ERWARTET_GELOESCHT:-2}
+[[ $erwartet_geloescht == 2 || $erwartet_geloescht == 3 ]] \
+  || fehler "Erwartung für gelöschte Versionen ist ungültig."
+if ! jq -s -R -e --argjson geloescht "$erwartet_geloescht" '
+  [split("\n")[] | fromjson? | select(type == "object")] as $berichte |
+  [$berichte[] | select(has("seitherGeloescht"))] as $restore |
+  [$berichte[] | select(has("dokumentIds") and has("zaehler"))] as $sperren |
+  [$berichte[] | select(has("laufId") and has("zaehler"))] as $prueflaeufe |
+  ($restore | length == 2) and
+  ([$restore[].seitherGeloescht] == [$geloescht, 0]) and
+  (all($restore[]; .abweichend == 0 and .ueberzaehlig == 0 and .fehlendInKette == 0)) and
+  ($sperren | length == 2) and (all($sperren[]; all(.zaehler[]; . == 0))) and
+  ($prueflaeufe | length == 2) and (all($prueflaeufe[]; .zaehler.abweichungen == 0))
+' "$temp/probe-restore.log" >/dev/null; then
+  jq -s -R -c '
+    [split("\n")[] | fromjson? | select(type == "object") |
+      if has("seitherGeloescht") then
+        {abweichend, ueberzaehlig, fehlendInKette, seitherGeloescht}
+      elif has("dokumentIds") then {sperren: .zaehler}
+      elif has("laufId") then {prueflauf: .zaehler.abweichungen}
+      else empty end]
+  ' "$temp/probe-restore.log" >&2
+  fehler "Restore-Berichte entsprechen nicht den erwarteten Zählern."
+fi
+[[ $erwartet_geloescht == 2 ]] || fehler "Die absichtlich falsche Erwartung darf nicht erfolgreich sein."
+bericht OK "Restore-, Sperren- und Prüflaufzähler geprüft" 0
 
 test_maven probe-ohne-oidc P urinet-archiv-p- archiv_restore
 
