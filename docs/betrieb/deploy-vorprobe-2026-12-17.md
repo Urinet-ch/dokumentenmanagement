@@ -7,11 +7,11 @@ Zugriff auf Betriebssysteme oder produktive Dienste.
 ## Ergebnis
 
 **Nicht ausgeführt.** Docker antwortete, aber während der Wartezeit liefen
-fortlaufend Testcontainer anderer Sitzungen; es kamen weitere hinzu. Um diese
-Läufe nicht zu beeinträchtigen, wurden weder Images gebaut noch Migration,
-Dienste oder Maven-Tests gestartet. Docker wurde nicht angehalten oder
-bereinigt. Es gibt daher keine Messwerte zur Migrationsdauer oder zum
-Unterbruch.
+fortlaufend nicht zu dieser Vorprobe gehörende lokale Testläufe; es kamen
+weitere hinzu. Um diese Läufe nicht zu beeinträchtigen, wurden weder Images
+gebaut noch Migration, Dienste oder Maven-Tests gestartet. Docker wurde nicht
+angehalten oder bereinigt. Es gibt daher keine Messwerte zur Migrationsdauer
+oder zum Unterbruch.
 
 Der lokale Probe-Harness wurde erweitert, um beide Mandanten anzulegen, einen
 synthetischen Vorversionsfehler zu erzeugen, die Migration und Readiness zu
