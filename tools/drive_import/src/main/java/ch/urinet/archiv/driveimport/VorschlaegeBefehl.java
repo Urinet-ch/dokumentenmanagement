@@ -40,7 +40,8 @@ import java.util.stream.Stream;
         exitCodeListHeading = "%nExit-Codes:%n",
         exitCodeList = {"0:alles übertragen, schon vorhanden oder übersprungen",
                 "1:mindestens ein Vorschlag ungültig oder abgelehnt, oder Zähler weichen ab",
-                "2:Aufruf, Token-Datei oder Protokolldatei ungültig", "3:Lauf abgebrochen"})
+                "2:Aufruf, Token-Datei oder Protokolldatei ungültig", "3:Lauf abgebrochen",
+                "4:Upload-Grenze erreicht", "5:Annahme des Vorschlags nicht bestätigt"})
 final class VorschlaegeBefehl implements Callable<Integer> {
 
     static final String HINWEIS = "Lokal vorbereitet";
@@ -107,6 +108,13 @@ final class VorschlaegeBefehl implements Callable<Integer> {
             if (!attribute.isRegularFile() || benutzer != null && !benutzer.equals(attribute.owner().getName())) {
                 throw new IOException("keine gewöhnliche Datei des angemeldeten Benutzers");
             }
+            if (attribute.size() > 0) {
+                try (var leser = Files.newBufferedReader(datei, StandardCharsets.UTF_8)) {
+                    if (!leser.readLine().startsWith("# Lauf ")) {
+                        throw new IOException("keine Protokolldatei");
+                    }
+                }
+            }
             if (!attribute.permissions().equals(RECHTE_600)) {
                 Files.setPosixFilePermissions(datei, RECHTE_600);
             }
@@ -140,6 +148,10 @@ final class VorschlaegeBefehl implements Callable<Integer> {
         DriveImport werkzeug = driveImport;
         var fehler = werkzeug.fehlerausgabe();
         var aus = werkzeug.ausgabe();
+        if (werkzeug.hatHauptoptionen()) {
+            fehler.println("Optionen bitte nach «vorschlaege» angeben.");
+            return DriveImport.UNGUELTIG;
+        }
         URI ziel = DriveImport.archivAdresse(archiv, fehler);
         if (ziel == null) {
             return DriveImport.UNGUELTIG;
@@ -170,43 +182,47 @@ final class VorschlaegeBefehl implements Callable<Integer> {
         }
         Path protokollPfad = protokoll != null ? protokoll
                 : Path.of(home, ".config", "urinet-archiv", "vorschlaege.protokoll");
+        List<Eintrag> eintraege;
+        try {
+            eintraege = einlesen(wurzel, protokollPfad.toAbsolutePath().normalize());
+        } catch (IOException | java.io.UncheckedIOException | SecurityException e) {
+            fehler.println("Der Ordner konnte nicht gelesen werden. Bitte die Leserechte prüfen.");
+            return DriveImport.UNGUELTIG;
+        }
         try (Protokoll log = Protokoll.oeffnen(protokollPfad)) {
-            return lauf(werkzeug, client, wurzel, log, ziel);
+            return lauf(werkzeug, client, eintraege, log, ziel);
         } catch (IOException | UnsupportedOperationException e) {
             fehler.println("Die Protokolldatei konnte nicht angelegt oder geschrieben werden (Rechte 600 nötig).");
             return DriveImport.UNGUELTIG;
         }
     }
 
-    private Integer lauf(DriveImport werkzeug, ArchivClient client, Path wurzel, Protokoll log, URI ziel)
+    private Integer lauf(DriveImport werkzeug, ArchivClient client, List<Eintrag> eintraege, Protokoll log, URI ziel)
             throws IOException, InterruptedException {
         var aus = werkzeug.ausgabe();
         var fehler = werkzeug.fehlerausgabe();
-        List<Eintrag> eintraege = einlesen(wurzel, log.pfad);
         log.kopf(trockenlauf);
         Bericht bericht = new Bericht(trockenlauf, false, eintraege.size());
         Map<String, Integer> zaehler = new TreeMap<>();
 
         Map<Integer, Vorbereitet> vorab = new LinkedHashMap<>();
         Set<String> vorhanden = new HashSet<>();
-        if (trockenlauf) {
-            List<String> pruefsummen = new ArrayList<>();
-            for (Eintrag eintrag : eintraege) {
-                Vorbereitet v = vorbereiten(eintrag);
-                vorab.put(eintrag.nummer(), new Vorbereitet(v.status(), v.code(), v.sha256(), null));
-                if (v.bereit()) {
-                    pruefsummen.add(v.sha256());
-                }
+        List<String> pruefsummen = new ArrayList<>();
+        for (Eintrag eintrag : eintraege) {
+            Vorbereitet v = vorbereiten(eintrag);
+            vorab.put(eintrag.nummer(), new Vorbereitet(v.status(), v.code(), v.sha256(), null));
+            if (v.bereit()) {
+                pruefsummen.add(v.sha256());
             }
-            try {
-                for (int i = 0; i < pruefsummen.size(); i += 1000) {
-                    vorhanden.addAll(client.pruefsummenAbfragen(
-                            List.copyOf(pruefsummen.subList(i, Math.min(i + 1000, pruefsummen.size())))));
-                }
-            } catch (ArchivClient.ArchivFehler e) {
-                fehler.println(e.getMessage());
-                return DriveImport.ABGELEHNT;
+        }
+        try {
+            for (int i = 0; i < pruefsummen.size(); i += 1000) {
+                vorhanden.addAll(client.pruefsummenAbfragen(
+                        List.copyOf(pruefsummen.subList(i, Math.min(i + 1000, pruefsummen.size())))));
             }
+        } catch (ArchivClient.ArchivFehler e) {
+            fehler.println(e.getMessage());
+            return DriveImport.ABGELEHNT;
         }
         String quelllauf;
         try {
@@ -219,70 +235,118 @@ final class VorschlaegeBefehl implements Callable<Integer> {
                 + " Einträge (Quelle: " + quelle + ")");
 
         String abbruch = null;
+        int exitCode = DriveImport.ABGEBROCHEN;
         Set<String> lokal = new HashSet<>();
-        for (Eintrag eintrag : eintraege) {
-            String status;
-            String code = null;
-            if (abbruch != null) {
-                status = "ABGEBROCHEN";
-                code = abbruch;
-                bericht.uebersprungen(nummer(eintrag), status);
-            } else {
-                Vorbereitet v = trockenlauf ? vorab.get(eintrag.nummer()) : vorbereiten(eintrag);
-                if (!v.bereit()) {
-                    status = v.status();
-                    code = v.code();
-                    bericht.uebersprungen(nummer(eintrag), status);
-                } else if (trockenlauf) {
-                    if (vorhanden.contains(v.sha256()) || !lokal.add(v.sha256())) {
-                        status = "SCHON_VORHANDEN";
-                        bericht.schonVorhanden();
+        LaufAbschluss abschluss = new LaufAbschluss(client, quelllauf, bericht, trockenlauf, werkzeug);
+        Thread shutdown = new Thread(abschluss::beiBeenden, "vorschlaege-abschluss");
+        Runtime.getRuntime().addShutdownHook(shutdown);
+        boolean unterbrochen = false;
+        boolean fertig = false;
+        try {
+            for (Eintrag eintrag : eintraege) {
+                synchronized (abschluss) {
+                    if (abschluss.beenden) {
+                        break;
+                    }
+                    String status;
+                    String code = null;
+                    if (abbruch != null) {
+                        status = "ABGEBROCHEN";
+                        code = abbruch;
+                        bericht.uebersprungen(nummer(eintrag), status);
                     } else {
-                        status = "WUERDE_UEBERTRAGEN";
-                        bericht.uebertragen();
-                    }
-                } else {
-                    ArchivClient.Ergebnis ergebnis = client.sendenMitVorschlag(eintrag.original(),
-                            OrdnerHinweis.sauber(eintrag.name()), HINWEIS, quelllauf, v.vorschlag());
-                    code = ergebnis.fehlercode();
-                    switch (ergebnis.status()) {
-                        case UEBERTRAGEN -> {
-                            status = "UEBERTRAGEN";
-                            bericht.uebertragen();
-                        }
-                        case SCHON_VORHANDEN -> {
+                        Vorbereitet v = trockenlauf ? vorab.get(eintrag.nummer()) : vorbereiten(eintrag);
+                        if (!v.bereit()) {
+                            status = v.status();
+                            code = v.code();
+                            bericht.uebersprungen(nummer(eintrag), status);
+                        } else if (vorhanden.contains(v.sha256()) || lokal.contains(v.sha256())) {
                             status = "SCHON_VORHANDEN";
-                            bericht.schonVorhanden();
-                        }
-                        case ABGELEHNT -> {
-                            status = "ABGELEHNT";
-                            bericht.abgelehnt(nummer(eintrag), String.valueOf(code));
-                        }
-                        default -> {
-                            // 401/403 oder nach allen Versuchen weiter 429, 5xx oder Netzfehler: Lauf beenden,
-                            // der Ordner kann später unverändert erneut verarbeitet werden
-                            status = "ABGELEHNT";
-                            abbruch = code == null ? "ABBRUCH" : code;
-                            bericht.abgelehnt(nummer(eintrag), abbruch);
+                            if (trockenlauf) {
+                                bericht.schonVorhanden();
+                            } else {
+                                bericht.uebersprungen(nummer(eintrag), status);
+                            }
+                        } else if (trockenlauf) {
+                            lokal.add(v.sha256());
+                            status = "WUERDE_UEBERTRAGEN";
+                            bericht.uebertragen();
+                        } else {
+                            ArchivClient.Ergebnis ergebnis = client.sendenMitVorschlag(eintrag.original(),
+                                    OrdnerHinweis.sauber(eintrag.name()), HINWEIS, quelllauf, v.vorschlag());
+                            code = ergebnis.fehlercode();
+                            switch (ergebnis.status()) {
+                                case UEBERTRAGEN -> {
+                                    status = "UEBERTRAGEN";
+                                    bericht.uebertragen();
+                                    lokal.add(v.sha256());
+                                    if ("VORSCHLAG_NICHT_BESTAETIGT".equals(code)) {
+                                        abbruch = code;
+                                        exitCode = DriveImport.VORSCHLAG_NICHT_BESTAETIGT;
+                                    }
+                                }
+                                case SCHON_VORHANDEN -> {
+                                    status = "SCHON_VORHANDEN";
+                                    bericht.schonVorhanden();
+                                    lokal.add(v.sha256());
+                                }
+                                case ABGELEHNT -> {
+                                    if ("DATEI_NICHT_LESBAR".equals(code) || "DATEINAME_UNGUELTIG".equals(code)) {
+                                        status = "ORIGINAL_NICHT_LESBAR";
+                                        bericht.uebersprungen(nummer(eintrag), code);
+                                    } else {
+                                        status = "ABGELEHNT";
+                                        bericht.abgelehnt(nummer(eintrag), String.valueOf(code));
+                                    }
+                                }
+                                default -> {
+                                    status = "ABGEBROCHEN";
+                                    abbruch = code == null ? "ABBRUCH" : code;
+                                    bericht.uebersprungen(nummer(eintrag), abbruch);
+                                    if ("HTTP_429".equals(code)) {
+                                        exitCode = DriveImport.KONTINGENT_ERREICHT;
+                                        fehler.println(ergebnis.retryAfter() == null
+                                                ? "Upload-Grenze erreicht. Das Archiv hat keine Wartezeit angegeben."
+                                                : "Upload-Grenze erreicht. Bitte mindestens "
+                                                        + ergebnis.retryAfter().toSeconds() + " Sekunden warten.");
+                                    }
+                                }
+                            }
                         }
                     }
+                    zaehler.merge(status, 1, Integer::sum);
+                    log.zeile(eintrag, status, code);
+                    aus.println(nummer(eintrag) + " " + status + (code == null ? "" : " " + code));
                 }
             }
-            zaehler.merge(status, 1, Integer::sum);
-            log.zeile(eintrag, status, code);
-            aus.println(nummer(eintrag) + " " + status + (code == null ? "" : " " + code));
-        }
-
-        ArchivClient.QuelllaufZaehler server;
-        try {
-            server = client.quelllaufAbschliessen(quelllauf, bericht, trockenlauf, abbruch != null);
-        } catch (ArchivClient.ArchivFehler e) {
-            fehler.println(e.getMessage());
-            zusammenfassung(aus, bericht, zaehler, log.pfad);
-            return DriveImport.ABGELEHNT;
+            fertig = true;
+        } catch (InterruptedException e) {
+            unterbrochen = true;
+            abbruch = "UNTERBROCHEN";
+            exitCode = DriveImport.ABGEBROCHEN;
+        } catch (IOException e) {
+            abbruch = "PROTOKOLLFEHLER";
+            exitCode = DriveImport.ABGEBROCHEN;
+            fehler.println("Die Protokolldatei konnte nicht geschrieben werden.");
+        } finally {
+            boolean interrupt = Thread.interrupted();
+            synchronized (abschluss) {
+                abschluss.abschliessen(!fertig || abbruch != null || unterbrochen || abschluss.beenden);
+            }
+            try {
+                Runtime.getRuntime().removeShutdownHook(shutdown);
+            } catch (IllegalStateException e) {
+                // Die JVM wird bereits beendet.
+            }
+            if (interrupt || unterbrochen) {
+                Thread.currentThread().interrupt();
+            }
         }
         zusammenfassung(aus, bericht, zaehler, log.pfad);
-        aus.println("Quelllauf: " + quelllauf);
+        ArchivClient.QuelllaufZaehler server = abschluss.server;
+        if (server == null) {
+            return DriveImport.ABGEBROCHEN;
+        }
         aus.println("Serverzähler: gefunden " + server.gefunden() + ", neu " + server.neu()
                 + ", Dublette nach Prüfsumme " + server.dublettePruefsumme() + ", übersprungen "
                 + server.uebersprungen() + ", Fehler " + server.fehler());
@@ -291,13 +355,70 @@ final class VorschlaegeBefehl implements Callable<Integer> {
                 && server.uebersprungen() == bericht.uebersprungen() && server.fehler() == bericht.abgelehnt();
         if (abbruch != null) {
             fehler.println("Lauf abgebrochen (" + abbruch + "); der Ordner kann erneut verarbeitet werden.");
-            return DriveImport.ABGEBROCHEN;
+            if ("VORSCHLAG_NICHT_BESTAETIGT".equals(abbruch)) {
+                fehler.println("Annahme des Vorschlags nicht bestätigt. Erst nach Deploy von 29.12 verwenden; "
+                        + "das angelegte Dokument im Archiv prüfen.");
+            }
+            if (!serverStimmt) {
+                fehler.println("Die Zähler des Archivs weichen von den lokalen Zählern ab.");
+            }
+            return exitCode;
         }
+
         if (!serverStimmt) {
             fehler.println("Die Zähler des Archivs weichen von den lokalen Zählern ab.");
         }
         boolean ungueltig = zaehler.containsKey("VORSCHLAG_UNGUELTIG") || zaehler.containsKey("ORIGINAL_NICHT_LESBAR");
         return bericht.abgelehnt() > 0 || ungueltig || !serverStimmt ? DriveImport.ABGELEHNT : DriveImport.OK;
+    }
+
+    private static final class LaufAbschluss {
+        private final ArchivClient client;
+        private final String id;
+        private final Bericht bericht;
+        private final boolean trocken;
+        private final DriveImport werkzeug;
+        private final Thread laufThread;
+        private volatile boolean beenden;
+        private boolean abgeschlossen;
+        private ArchivClient.QuelllaufZaehler server;
+
+        LaufAbschluss(ArchivClient client, String id, Bericht bericht, boolean trocken, DriveImport werkzeug) {
+            this.client = client;
+            this.id = id;
+            this.bericht = bericht;
+            this.trocken = trocken;
+            this.werkzeug = werkzeug;
+            this.laufThread = Thread.currentThread();
+        }
+
+        void beiBeenden() {
+            beenden = true;
+            laufThread.interrupt();
+            synchronized (this) {
+                abschliessen(true);
+            }
+        }
+
+        void abschliessen(boolean abgebrochen) {
+            if (abgeschlossen) {
+                return;
+            }
+            abgeschlossen = true;
+            while (bericht.anzahlUebertragen() + bericht.anzahlSchonVorhanden()
+                    + bericht.uebersprungen() + bericht.abgelehnt() < bericht.gefunden()) {
+                bericht.uebersprungen("-", "ABGEBROCHEN");
+            }
+            werkzeug.ausgabe().println("Quelllauf: " + id);
+            werkzeug.ausgabe().flush();
+            try {
+                server = client.quelllaufAbschliessenMitWiederholung(id, bericht, trocken, abgebrochen);
+            } catch (ArchivClient.ArchivFehler e) {
+                werkzeug.fehlerausgabe().println("Quelllauf " + id + " konnte nicht abgeschlossen werden. "
+                        + "Bitte den Lauf im Archiv abschliessen, bevor erneut gestartet wird.");
+                werkzeug.fehlerausgabe().flush();
+            }
+        }
     }
 
     private static void zusammenfassung(java.io.PrintWriter aus, Bericht bericht, Map<String, Integer> zaehler,
@@ -338,7 +459,8 @@ final class VorschlaegeBefehl implements Callable<Integer> {
         try (Stream<Path> dateien = Files.list(wurzel)) {
             for (Path pfad : (Iterable<Path>) dateien::iterator) {
                 String name = pfad.getFileName().toString();
-                if (Files.isDirectory(pfad, LinkOption.NOFOLLOW_LINKS) || sameFile(pfad, protokoll)) {
+                if (Files.isDirectory(pfad, LinkOption.NOFOLLOW_LINKS) || pfad.equals(protokoll)
+                        || sameFile(pfad, protokoll)) {
                     continue;
                 }
                 if (!Files.isRegularFile(pfad, LinkOption.NOFOLLOW_LINKS)) {
@@ -373,7 +495,7 @@ final class VorschlaegeBefehl implements Callable<Integer> {
                 status = "UEBERSPRUNGEN";
                 code = "NICHT_UEBERNOMMEN";
             }
-            ergebnis.add(new Eintrag(nummer++, original == null && vorschlag != null
+            ergebnis.add(new Eintrag(nummer++, original == null && vorschlag != null && status.equals("VERWAIST")
                     ? name + VorschlagDatei.ENDUNG : name, original, vorschlag, status, code));
         }
         return ergebnis;

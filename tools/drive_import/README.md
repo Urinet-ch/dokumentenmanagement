@@ -170,6 +170,8 @@ Kontrolle: 7 = 1 + 2 + 3 + 1 (geht auf)
 
 ## Lokal vorbereitete Vorschläge (Spec 09, Req 17, Aufgabe 29.14)
 
+Den Befehl erst nach dem Deploy von Aufgabe 29.12 verwenden.
+
 ```
 java -jar drive-import.jar vorschlaege [--trockenlauf] [--quelle drive] [--archiv URL] \
     [--token-datei PFAD] [--protokoll PFAD] ORDNER
@@ -184,19 +186,29 @@ das Werkzeug Grösse, `format`, Hülle (`sha256`, `modell`, `felder`) und SHA-25
 - Originale ohne Vorschlagsdatei (`OHNE_VORSCHLAG`) und verwaiste Vorschlagsdateien (`VERWAIST`) werden
   gezählt und übersprungen, nie ohne Vorschlag hochgeladen. Lokal ungültige Vorschläge
   (`VORSCHLAG_UNGUELTIG` mit lokalem Code) werden nicht hochgeladen und führen zu Exit-Code 1.
-- `--trockenlauf`: liest und prüft alles, fragt nur Prüfsummen ab und lädt nichts hoch.
+- Optionen gehören nach `vorschlaege`. `--trockenlauf` liest und prüft alles, fragt nur Prüfsummen ab und lädt
+  nichts hoch. Auch der echte Lauf fragt vor dem Upload die Prüfsummen ab.
 - Quelllauf: Die Zähler des Archivs werden mit den lokalen verglichen (`gefunden = übertragen + schon vorhanden
   + übersprungen + abgelehnt`).
 - Wiederholbar: Dubletten gelten als `SCHON_VORHANDEN`; ein erneuter Lauf nach Abbruch überträgt nur den Rest.
-- Antwort 422 (z. B. `VORSCHLAG_UNGUELTIG`): Eintrag abgelehnt, Lauf geht weiter. Antwort 429 und 5xx:
-  Wiederholung nach `Retry-After`, nach fünf Versuchen Abbruch (Rest `ABGEBROCHEN`, Exit-Code 3). 401 und 403
-  brechen sofort ab.
+- Bereits vorhandene Prüfsummen zählen im echten Quelllauf als übersprungen. Antwort 422
+  (z. B. `VORSCHLAG_UNGUELTIG`): Eintrag abgelehnt, Lauf geht weiter. Bei 429 bricht der Lauf sofort ab,
+  nennt die Wartezeit und schliesst den Quelllauf ab (Exit-Code 4). Bei 5xx und Netzfehlern folgen höchstens fünf
+  Versuche, danach Abbruch (Exit-Code 3). 401 und 403 brechen sofort ab.
+- Fehlt bei einem neu angelegten Dokument die Annahmebestätigung für den Vorschlag, bricht der Lauf nach dieser
+  Datei ab (Exit-Code 5). Das angelegte Dokument im Archiv prüfen.
+- Geht die Antwort auf einen erfolgreichen Upload verloren, kann die Wiederholung eine Dublette melden. In diesem
+  Fall können die Zähler abweichen; den Quelllauf und das Dokument im Archiv prüfen.
 - Originale und Vorschlagsdateien werden nie gelöscht oder verschoben.
 - Ausgaben zeigen nur laufende Nummer, Status und Fehlercode. Die Zuordnung Nummer zu Dateiname steht nur im
-  Protokoll (Standard `~/.config/urinet-archiv/vorschlaege.protokoll`, Rechte 600, wird fortgeschrieben).
+  Protokoll (Standard `~/.config/urinet-archiv/vorschlaege.protokoll`, Rechte 600). Nur leere Dateien und
+  Protokolle mit Kopfzeile `# Lauf` werden fortgeschrieben.
 
 Exit-Codes: 0 in Ordnung, 1 abgelehnt/ungültig/Zähler weichen ab, 2 Aufruf, Token oder Protokoll ungültig,
-3 abgebrochen.
+3 abgebrochen oder Quelllaufabschluss fehlgeschlagen, 4 Upload-Grenze erreicht, 5 Annahme nicht bestätigt.
+Scheitert der Abschluss nach Wiederholungen, nennt das Werkzeug die Quelllauf-ID. Vor einem erneuten Start den Lauf
+mit dieser ID über `POST /api/v1/quellen/laeufe/{id}/abschliessen` und `{"abgebrochen":true}` abschliessen;
+dafür ist ein berechtigter Archivzugang nötig.
 
 ## Tests
 

@@ -45,6 +45,7 @@ class VorschlaegeBefehlTest {
     private Path tokenDatei;
     private Path protokoll;
     private final Deque<Antwort> antworten = new ArrayDeque<>();
+    private final Deque<Antwort> abschlussAntworten = new ArrayDeque<>();
     private final List<String> uploads = new ArrayList<>();
     private final List<String> pruefsummenAnfragen = new ArrayList<>();
     private final List<String> abschluesse = new ArrayList<>();
@@ -56,6 +57,8 @@ class VorschlaegeBefehlTest {
     private int dublette;
     private int abgelehnt;
     private List<String> vorhandeneSummen = List.of();
+    private boolean netzfehler;
+    private Path aendernNachVorpruefung;
 
     @BeforeEach
     void starten() throws IOException {
@@ -92,9 +95,16 @@ class VorschlaegeBefehlTest {
             neu = 0;
             dublette = 0;
             abgelehnt = 0;
+            if (aendernNachVorpruefung != null) {
+                Files.writeString(aendernNachVorpruefung, "geändert");
+            }
             senden(tausch, new Antwort(201, "{\"id\":\"" + LAUF_ID + "\"}", null));
         } else if (pfad.endsWith("/abschliessen")) {
             abschluesse.add(inhalt);
+            if (!abschlussAntworten.isEmpty()) {
+                senden(tausch, abschlussAntworten.poll());
+                return;
+            }
             JsonNode koerper = JSON.readTree(inhalt);
             JsonNode zaehler = koerper.path("zaehler");
             if (!zaehler.isObject()) {
@@ -106,6 +116,10 @@ class VorschlaegeBefehlTest {
             senden(tausch, new Antwort(200, "{\"id\":\"" + LAUF_ID + "\",\"zaehler\":" + zaehler + "}", null));
         } else {
             uploads.add(inhalt);
+            if (netzfehler) {
+                tausch.close();
+                return;
+            }
             Antwort antwort = antworten.isEmpty() ? ergebnis("NEU") : antworten.poll();
             if (antwort.inhalt().contains("\"status\":\"NEU\"")) {
                 neu++;
@@ -130,7 +144,8 @@ class VorschlaegeBefehlTest {
     }
 
     private static Antwort ergebnis(String status) {
-        return new Antwort(202, "[{\"datei\":\"x\",\"status\":\"" + status + "\"}]", null);
+        return new Antwort(202, "[{\"datei\":\"x\",\"status\":\"" + status
+                + "\",\"vorschlag\":\"ANGENOMMEN\"}]", null);
     }
 
     private static Antwort fehlerAntwort(int status, String code) {
@@ -248,14 +263,14 @@ class VorschlaegeBefehlTest {
 
     @Test
     void protokollMitWeitenRechtenWirdEingeschraenktUndFortgeschrieben() throws IOException {
-        Files.writeString(protokoll, "alt\n");
+        Files.writeString(protokoll, "# Lauf alt\n");
         Files.setPosixFilePermissions(protokoll, PosixFilePermissions.fromString("rw-r--r--"));
         original("a.pdf", "%PDF-a");
 
         lauf();
 
         assertThat(Files.getPosixFilePermissions(protokoll)).isEqualTo(PosixFilePermissions.fromString("rw-------"));
-        assertThat(Files.readString(protokoll)).startsWith("alt\n").contains("OHNE_VORSCHLAG");
+        assertThat(Files.readString(protokoll)).startsWith("# Lauf alt\n").contains("OHNE_VORSCHLAG");
     }
 
     @Test
@@ -271,14 +286,14 @@ class VorschlaegeBefehlTest {
         int erster = lauf();
 
         assertThat(erster).isEqualTo(DriveImport.ABGEBROCHEN);
-        assertThat(aus.toString()).contains("0001 UEBERTRAGEN", "0002 ABGELEHNT HTTP_503",
+        assertThat(aus.toString()).contains("0001 UEBERTRAGEN", "0002 ABGEBROCHEN HTTP_503",
                 "0003 ABGEBROCHEN HTTP_503");
         assertThat(uploads).hasSize(1 + ArchivClient.MAX_VERSUCHE);
         assertThat(gewartet).hasSize(ArchivClient.MAX_VERSUCHE - 1).allMatch(d -> d.equals(Duration.ofSeconds(1)));
         assertThat(abschluesse).singleElement().asString().contains("\"abgebrochen\":true");
 
         aus.getBuffer().setLength(0);
-        antworten.add(ergebnis("DUBLETTE"));
+        vorhandeneSummen = List.of(ArchivClient.sha256(ordner.resolve("a.pdf")));
         int zweiter = lauf();
 
         assertThat(zweiter).isEqualTo(DriveImport.OK);
@@ -287,16 +302,18 @@ class VorschlaegeBefehlTest {
     }
 
     @Test
-    void tooManyRequestsWirdNachRetryAfterWiederholt() throws IOException {
+    void tooManyRequestsBrichtSofortAb() throws IOException {
         paar("a.pdf", "%PDF-a");
         antworten.add(new Antwort(429, "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}", "7"));
 
         int code = lauf();
 
-        assertThat(code).isEqualTo(DriveImport.OK);
-        assertThat(gewartet).containsExactly(Duration.ofSeconds(7));
-        assertThat(uploads).hasSize(2);
-        assertThat(aus.toString()).contains("0001 UEBERTRAGEN");
+        assertThat(code).isEqualTo(DriveImport.KONTINGENT_ERREICHT);
+        assertThat(gewartet).isEmpty();
+        assertThat(uploads).hasSize(1);
+        assertThat(aus.toString()).contains("0001 ABGEBROCHEN HTTP_429");
+        assertThat(fehler.toString()).contains("7 Sekunden");
+        assertThat(abschluesse).singleElement().asString().contains("\"abgebrochen\":true", "\"uebersprungen\":1");
     }
 
     @Test
@@ -341,7 +358,7 @@ class VorschlaegeBefehlTest {
 
         assertThat(code).isEqualTo(DriveImport.ABGEBROCHEN);
         assertThat(uploads).hasSize(1);
-        assertThat(aus.toString()).contains("0001 ABGELEHNT HTTP_401", "0002 ABGEBROCHEN");
+        assertThat(aus.toString()).contains("0001 ABGEBROCHEN HTTP_401", "0002 ABGEBROCHEN");
         assertThat(inhalte()).isEqualTo(vorher);
     }
 
@@ -354,5 +371,197 @@ class VorschlaegeBefehlTest {
 
         assertThat(code).isEqualTo(DriveImport.OK);
         assertThat(aus.toString()).contains("Gefunden: 1");
+    }
+
+    @Test
+    void mehrAlsZehnBelegeWerdenUeberMehrereLaeufeUebertragen() throws IOException {
+        for (int i = 0; i < 15; i++) {
+            paar("%02d.pdf".formatted(i), "%PDF-" + i);
+        }
+        for (int i = 0; i < 10; i++) {
+            antworten.add(ergebnis("NEU"));
+        }
+        antworten.add(new Antwort(429, "{}", "3600"));
+
+        assertThat(lauf()).isEqualTo(DriveImport.KONTINGENT_ERREICHT);
+        assertThat(uploads).hasSize(11);
+        assertThat(fehler.toString()).contains("3600 Sekunden");
+        assertThat(abschluesse.getFirst()).contains("\"uebersprungen\":5");
+        vorhandeneSummen = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            vorhandeneSummen.add(ArchivClient.sha256(ordner.resolve("%02d.pdf".formatted(i))));
+        }
+        aus.getBuffer().setLength(0);
+        fehler.getBuffer().setLength(0);
+        assertThat(lauf()).isEqualTo(DriveImport.OK);
+        assertThat(uploads).hasSize(16);
+        assertThat(aus.toString()).contains("SCHON_VORHANDEN: 10", "UEBERTRAGEN: 5",
+                "Serverzähler: gefunden 15, neu 5, Dublette nach Prüfsumme 0, übersprungen 10");
+    }
+
+    @Test
+    void hauptoptionenVorUnterbefehlWerdenAbgelehnt() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        for (String[] option : List.of(new String[]{"--trockenlauf"}, new String[]{"--quelle", "andere"},
+                new String[]{"--archiv", "https://example.invalid"}, new String[]{"--token-datei", "test"})) {
+            List<String> args = new ArrayList<>(List.of(option));
+            args.addAll(List.of("vorschlaege", ordner.toString()));
+            assertThat(DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(),
+                    gewartet::add, args.toArray(String[]::new))).isEqualTo(DriveImport.UNGUELTIG);
+        }
+        assertThat(laeufe).isEmpty();
+        assertThat(uploads).isEmpty();
+    }
+
+    @Test
+    void unpassendeArgumenteWerdenOhneDateinamenGemeldet() {
+        int code = DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(),
+                gewartet::add, "vorschlaege", "geheim1.pdf", "geheim2.pdf");
+        assertThat(code).isEqualTo(DriveImport.UNGUELTIG);
+        assertThat(aus.toString() + fehler).doesNotContain("geheim");
+    }
+
+    @Test
+    void fehlendeAnnahmeBestaetigungBrichtNachErstemNeuenDokumentAb() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        paar("b.pdf", "%PDF-b");
+        antworten.add(new Antwort(202, "[{\"status\":\"NEU\"}]", null));
+        assertThat(lauf()).isEqualTo(DriveImport.VORSCHLAG_NICHT_BESTAETIGT);
+        assertThat(uploads).hasSize(1);
+        assertThat(abschluesse).singleElement().asString().contains("\"abgebrochen\":true", "\"uebersprungen\":1");
+        assertThat(fehler.toString()).contains("nicht bestätigt", "29.12");
+    }
+
+    @Test
+    void abschlussWirdWiederholtUndBeiFehlerMitLaufIdGemeldet() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        antworten.add(fehlerAntwort(401, "NICHT_ANGEMELDET"));
+        for (int i = 0; i < ArchivClient.MAX_VERSUCHE; i++) {
+            abschlussAntworten.add(fehlerAntwort(503, "NICHT_VERFUEGBAR"));
+        }
+        assertThat(lauf()).isEqualTo(DriveImport.ABGEBROCHEN);
+        assertThat(abschluesse).hasSize(ArchivClient.MAX_VERSUCHE);
+        assertThat(fehler.toString()).contains(LAUF_ID, "abschliessen");
+    }
+
+    @Test
+    void abschlussNachVoruebergehendemFehlerGelingt() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        abschlussAntworten.add(fehlerAntwort(503, "NICHT_VERFUEGBAR"));
+        assertThat(lauf()).isEqualTo(DriveImport.OK);
+        assertThat(abschluesse).hasSize(2);
+    }
+
+    @Test
+    void fremdeProtokolldateiUndTokenBleibenUnveraendert() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        for (Path datei : List.of(tokenDatei, ordner.resolve("a.pdf"))) {
+            protokoll = datei;
+            String vorher = Files.readString(datei);
+            var rechte = Files.getPosixFilePermissions(datei);
+            assertThat(lauf()).isEqualTo(DriveImport.UNGUELTIG);
+            assertThat(Files.readString(datei)).isEqualTo(vorher);
+            assertThat(Files.getPosixFilePermissions(datei)).isEqualTo(rechte);
+        }
+        assertThat(laeufe).isEmpty();
+    }
+
+    @Test
+    void symlinksWerdenNichtVerfolgtUndOriginalnameWirdKorrektProtokolliert() throws IOException {
+        Path ziel = Files.writeString(tmp.resolve("ziel"), "inhalt");
+        Files.createSymbolicLink(ordner.resolve("a.pdf"), ziel);
+        vorschlag("a.pdf", VorschlagDatei.FORMAT, ArchivClient.sha256(ziel));
+        paar("b.pdf", "%PDF-b");
+        Files.delete(ordner.resolve("b.pdf" + VorschlagDatei.ENDUNG));
+        Files.createSymbolicLink(ordner.resolve("b.pdf" + VorschlagDatei.ENDUNG), ziel);
+        assertThat(lauf()).isEqualTo(DriveImport.OK);
+        assertThat(uploads).isEmpty();
+        assertThat(Files.readString(protokoll)).contains("NICHT_REGULAER\ta.pdf", "NICHT_REGULAER\tb.pdf");
+    }
+
+    @Test
+    void geaendertesOriginalWirdVorUploadErneutGeprueft() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        aendernNachVorpruefung = ordner.resolve("a.pdf");
+        assertThat(lauf()).isEqualTo(DriveImport.ABGELEHNT);
+        assertThat(uploads).isEmpty();
+        assertThat(aus.toString()).contains("VORSCHLAG_UNGUELTIG");
+    }
+
+    @Test
+    void netzfehlerBeendetDenLaufUndSchliesstIhnAb() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        netzfehler = true;
+        assertThat(lauf()).isEqualTo(DriveImport.ABGEBROCHEN);
+        assertThat(aus.toString()).contains("ABGEBROCHEN NETZFEHLER");
+        assertThat(abschluesse).singleElement().asString().contains("\"abgebrochen\":true", "\"uebersprungen\":1");
+    }
+
+    @Test
+    void standardprotokollLiegtImKonfigurationsordner() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        String home = System.getProperty("user.home");
+        try {
+            System.setProperty("user.home", tmp.toString());
+            int code = DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(), gewartet::add,
+                    "vorschlaege", "--archiv", "http://127.0.0.1:" + server.getAddress().getPort(),
+                    "--token-datei", tokenDatei.toString(), ordner.toString());
+            assertThat(code).isEqualTo(DriveImport.OK);
+            Path standard = tmp.resolve(".config/urinet-archiv/vorschlaege.protokoll");
+            assertThat(standard).exists();
+            assertThat(Files.getPosixFilePermissions(standard))
+                    .isEqualTo(PosixFilePermissions.fromString("rw-------"));
+        } finally {
+            System.setProperty("user.home", home);
+        }
+    }
+
+    @Test
+    void unterbrechungSchliesstDenQuelllaufAb() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        antworten.add(fehlerAntwort(503, "NICHT_VERFUEGBAR"));
+        try {
+            int code = DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(),
+                    dauer -> { throw new InterruptedException(); },
+                    "vorschlaege", "--archiv", "http://127.0.0.1:" + server.getAddress().getPort(),
+                    "--token-datei", tokenDatei.toString(), "--protokoll", protokoll.toString(), ordner.toString());
+            assertThat(code).isEqualTo(DriveImport.ABGEBROCHEN);
+            assertThat(abschluesse).singleElement().asString()
+                    .contains("\"abgebrochen\":true", "\"uebersprungen\":1");
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    void anfrageFehlerBrichtAbUndZaehltAlsUebersprungen() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        antworten.add(fehlerAntwort(409, "KONFLIKT"));
+        assertThat(lauf()).isEqualTo(DriveImport.ABGEBROCHEN);
+        assertThat(abschluesse).singleElement().asString()
+                .contains("\"abgebrochen\":true", "\"uebersprungen\":1");
+        assertThat(fehler.toString()).doesNotContain("Zähler des Archivs weichen");
+    }
+
+    @Test
+    void fehlendeWartezeitWirdNichtErfunden() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        antworten.add(new Antwort(429, "{}", null));
+        assertThat(lauf()).isEqualTo(DriveImport.KONTINGENT_ERREICHT);
+        assertThat(fehler.toString()).contains("keine Wartezeit angegeben");
+    }
+
+    @Test
+    void nichtLesbarerOrdnerWirdAlsOrdnerfehlerGemeldet() throws IOException {
+        var rechte = Files.getPosixFilePermissions(ordner);
+        try {
+            Files.setPosixFilePermissions(ordner, PosixFilePermissions.fromString("---------"));
+            assertThat(lauf()).isEqualTo(DriveImport.UNGUELTIG);
+            assertThat(fehler.toString()).contains("Ordner").doesNotContain("Protokolldatei");
+            assertThat(laeufe).isEmpty();
+        } finally {
+            Files.setPosixFilePermissions(ordner, rechte);
+        }
     }
 }

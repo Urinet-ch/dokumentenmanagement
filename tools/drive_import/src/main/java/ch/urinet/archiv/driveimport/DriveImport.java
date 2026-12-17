@@ -4,6 +4,8 @@ import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
+import picocli.CommandLine.Spec;
+import picocli.CommandLine.Model.CommandSpec;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -45,6 +47,8 @@ public final class DriveImport implements Callable<Integer> {
     public static final int ABGELEHNT = 1;
     public static final int UNGUELTIG = 2;
     public static final int ABGEBROCHEN = 3;
+    public static final int KONTINGENT_ERREICHT = 4;
+    public static final int VORSCHLAG_NICHT_BESTAETIGT = 5;
     static final String STANDARD_ARCHIV = "https://archiv.apps.urinet.ch";
     private static final Set<String> LOKAL = Set.of("localhost", "127.0.0.1", "[::1]");
     private static final Pattern ART_CODE = Pattern.compile("^[A-Z][A-Z0-9_]{1,39}$");
@@ -94,6 +98,8 @@ public final class DriveImport implements Callable<Integer> {
     private final ArchivClient.Warten warten;
     private PrintWriter aus;
     private PrintWriter fehler;
+    @Spec
+    private CommandSpec spec;
 
     DriveImport(Map<String, String> umgebung, ArchivClient.Warten warten) {
         this.umgebung = umgebung;
@@ -119,6 +125,13 @@ public final class DriveImport implements Callable<Integer> {
         CommandLine befehl = new CommandLine(werkzeug);
         befehl.setOut(aus);
         befehl.setErr(fehler);
+        befehl.setParameterExceptionHandler((e, args1) -> {
+            if (java.util.Arrays.asList(args).contains("vorschlaege")) {
+                fehler.println("Aufruf für vorschlaege ungültig. Bitte die Hilfe zu vorschlaege beachten.");
+                return UNGUELTIG;
+            }
+            return new CommandLine.DefaultExceptionHandler<Integer>().handleParseException(e, args1);
+        });
         befehl.setExecutionExceptionHandler((e, cmd, parse) -> {
             fehler.println("Unerwarteter Fehler (" + e.getClass().getSimpleName() + "), Lauf abgebrochen.");
             return ABGEBROCHEN;
@@ -143,6 +156,11 @@ public final class DriveImport implements Callable<Integer> {
 
     PrintWriter fehlerausgabe() {
         return fehler;
+    }
+
+    boolean hatHauptoptionen() {
+        return spec.commandLine().getParseResult().matchedOptions().stream()
+                .anyMatch(option -> !option.usageHelp() && !option.versionHelp());
     }
 
     @Override

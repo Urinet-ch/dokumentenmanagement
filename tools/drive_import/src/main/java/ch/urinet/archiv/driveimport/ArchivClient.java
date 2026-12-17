@@ -52,9 +52,13 @@ final class ArchivClient {
     enum Status { UEBERTRAGEN, SCHON_VORHANDEN, ABGELEHNT, ABBRUCH, WIEDERHOLEN }
 
     /** {@code fehlercode}: Fehlercode des Archivs oder des Clients (z. B. {@code HTTP_503}); sonst {@code null}. */
-    record Ergebnis(Status status, String grund, String fehlercode) {
+    record Ergebnis(Status status, String grund, String fehlercode, Duration retryAfter) {
+        Ergebnis(Status status, String grund, String fehlercode) {
+            this(status, grund, fehlercode, null);
+        }
+
         Ergebnis(Status status, String grund) {
-            this(status, grund, null);
+            this(status, grund, null, null);
         }
     }
 
@@ -138,6 +142,10 @@ final class ArchivClient {
                 continue;
             }
             int status = antwort.statusCode();
+            if (vorschlag != null && status == 429) {
+                return new Ergebnis(Status.ABBRUCH, "Upload-Grenze erreicht", "HTTP_429",
+                        retryAfter(antwort));
+            }
             if (status == 429 || status >= 500) {
                 grund = beschreiben(antwort) + ", bitte später erneut starten";
                 code = "HTTP_" + status;
@@ -146,7 +154,15 @@ final class ArchivClient {
                 }
                 continue;
             }
+            if (vorschlag != null && status >= 400 && status < 500 && status != 422) {
+                return new Ergebnis(Status.ABBRUCH, beschreiben(antwort), "HTTP_" + status);
+            }
             Ergebnis ergebnis = auswerten(antwort);
+            if (vorschlag != null && ergebnis.status() == Status.UEBERTRAGEN
+                    && !vorschlagAngenommen(antwort)) {
+                return new Ergebnis(Status.UEBERTRAGEN, "Annahme des Vorschlags nicht bestätigt",
+                        "VORSCHLAG_NICHT_BESTAETIGT");
+            }
             if (ergebnis.status() != Status.WIEDERHOLEN) {
                 return ergebnis;
             }
@@ -185,6 +201,16 @@ final class ArchivClient {
 
     QuelllaufZaehler quelllaufAbschliessen(String laufId, Bericht bericht, boolean trockenlauf,
                                             boolean abgebrochen) {
+        return quelllaufAbschliessen(laufId, bericht, trockenlauf, abgebrochen, false);
+    }
+
+    QuelllaufZaehler quelllaufAbschliessenMitWiederholung(String laufId, Bericht bericht, boolean trockenlauf,
+                                                          boolean abgebrochen) {
+        return quelllaufAbschliessen(laufId, bericht, trockenlauf, abgebrochen, true);
+    }
+
+    private QuelllaufZaehler quelllaufAbschliessen(String laufId, Bericht bericht, boolean trockenlauf,
+                                                    boolean abgebrochen, boolean wiederholen) {
         Map<String, Object> inhalt;
         if (trockenlauf) {
             inhalt = Map.of("zaehler", Map.of(
@@ -198,7 +224,8 @@ final class ArchivClient {
             inhalt = Map.of("uebersprungen", bericht.uebersprungen(),
                     "meldungen", List.of(), "abgebrochen", abgebrochen);
         }
-        JsonNode antwort = postJson(QUELLEN_PFAD + "/laeufe/" + laufId + "/abschliessen", inhalt, 200);
+        JsonNode antwort = postJson(QUELLEN_PFAD + "/laeufe/" + laufId + "/abschliessen", inhalt, 200,
+                wiederholen);
         JsonNode zaehler = antwort == null ? null : antwort.path("zaehler");
         if (zaehler == null || !zaehler.isObject()) {
             throw new ArchivFehler("Das Archiv hat keine Laufzähler zurückgegeben.");
@@ -292,6 +319,10 @@ final class ArchivClient {
     }
 
     private JsonNode postJson(String pfad, Object koerper, int erwarteterStatus) {
+        return postJson(pfad, koerper, erwarteterStatus, false);
+    }
+
+    private JsonNode postJson(String pfad, Object koerper, int erwarteterStatus, boolean wiederholen) {
         String inhalt;
         try {
             inhalt = JSON.writeValueAsString(koerper);
@@ -305,19 +336,33 @@ final class ArchivClient {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(inhalt, StandardCharsets.UTF_8))
                 .build();
-        try {
-            HttpResponse<String> antwort = http.send(anfrage,
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            JsonNode json = json(antwort.body());
-            if (antwort.statusCode() != erwarteterStatus) {
-                throw new ArchivFehler(beschreiben(antwort));
+        for (int versuch = 1; ; versuch++) {
+            try {
+                HttpResponse<String> antwort = http.send(anfrage,
+                        HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (antwort.statusCode() == erwarteterStatus) {
+                    return json(antwort.body());
+                }
+                if (!wiederholen || versuch == MAX_VERSUCHE
+                        || antwort.statusCode() != 429 && antwort.statusCode() < 500) {
+                    throw new ArchivFehler(beschreiben(antwort));
+                }
+                Duration pause = wartezeit(antwort);
+                warten.warten(pause.compareTo(NETZ_PAUSE) > 0 ? NETZ_PAUSE : pause);
+            } catch (IOException e) {
+                if (!wiederholen || versuch == MAX_VERSUCHE) {
+                    throw new ArchivFehler("Das Archiv ist für den Quelllauf nicht erreichbar.");
+                }
+                try {
+                    warten.warten(NETZ_PAUSE);
+                } catch (InterruptedException unterbrechung) {
+                    Thread.currentThread().interrupt();
+                    throw new ArchivFehler("Der Quelllauf wurde unterbrochen.");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new ArchivFehler("Der Quelllauf wurde unterbrochen.");
             }
-            return json;
-        } catch (IOException e) {
-            throw new ArchivFehler("Das Archiv ist für den Quelllauf nicht erreichbar.");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ArchivFehler("Der Quelllauf wurde unterbrochen.");
         }
     }
 
@@ -378,6 +423,14 @@ final class ArchivClient {
                 "ANTWORT_UNGUELTIG");
     }
 
+    private static boolean vorschlagAngenommen(HttpResponse<String> antwort) {
+        JsonNode inhalt = json(antwort.body());
+        JsonNode eintraege = inhalt != null && inhalt.isArray() ? inhalt
+                : inhalt == null ? null : inhalt.path("ergebnisse");
+        return eintraege != null && eintraege.isArray() && eintraege.size() == 1
+                && "ANGENOMMEN".equals(eintraege.get(0).path("vorschlag").asText());
+    }
+
     private static String beschreiben(HttpResponse<String> antwort) {
         JsonNode inhalt = json(antwort.body());
         String code = code(inhalt, "");
@@ -408,6 +461,24 @@ final class ArchivClient {
         }
         Duration dauer = Duration.ofSeconds(sekunden);
         return dauer.compareTo(MAX_WARTEN) > 0 ? MAX_WARTEN : dauer;
+    }
+
+    private static Duration retryAfter(HttpResponse<String> antwort) {
+        return antwort.headers().firstValue("Retry-After").map(wert -> {
+            try {
+                long sekunden = Long.parseLong(wert.strip());
+                return sekunden < 0 ? null : Duration.ofSeconds(sekunden);
+            } catch (NumberFormatException e) {
+                try {
+                    var zeitpunkt = java.time.ZonedDateTime.parse(wert.strip(),
+                            java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+                    Duration dauer = Duration.between(java.time.Instant.now(), zeitpunkt);
+                    return dauer.isNegative() ? Duration.ZERO : dauer.plusNanos(999_999_999);
+                } catch (java.time.format.DateTimeParseException ungueltig) {
+                    return null;
+                }
+            }
+        }).orElse(null);
     }
 
     private static JsonNode json(String text) {
