@@ -18,7 +18,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Pflichttest Aufgabe 2.5 (Req 1.6): Ein Auftrag von Mandant B läuft nie im Schema von A, auch wenn der vorherige
+ * Pflichttest Aufgabe 2.5 (Spec 01, Req 1.6): Ein Auftrag von Mandant B läuft nie im Schema von A, auch wenn der vorherige
  * Auftrag von A auf derselben Verbindung mit einem SQL-Fehler und Rollback endete. Ein Worker-Platz und ein Pool von
  * einer Verbindung erzwingen, dass B genau die Verbindung erhält, die A zuletzt benutzt hat.
  */

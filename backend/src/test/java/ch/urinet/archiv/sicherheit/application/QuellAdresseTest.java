@@ -8,7 +8,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Quelladresse der Anfrage: X-Real-Ip zählt nur von einem Peer im konfigurierten Proxy-Netz (OWASP API4, F2). */
+/** Quelladresse der Anfrage (Spec 01, Req 16.28, Teilnachweis; OWASP API4, F2). */
 class QuellAdresseTest {
 
     private final QuellAdresse proxyNetz = new QuellAdresse(List.of("172.16.0.0/12", "::1/128"));

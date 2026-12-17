@@ -892,6 +892,7 @@ abstract class MandantenIsolationIT {
         }
     }
 
+    /** Teilnachweis für Spec 01, Req 1.2 und Spec 05, Req 9.3. */
     @Test
     void fremderMandantInHeaderQueryUndKonfigurationsdateiAendertNichtDenZielmandanten() throws Exception {
         String urinet = Testanmeldung.token("inhaber-urinet");

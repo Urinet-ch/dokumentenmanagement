@@ -45,7 +45,7 @@ import java.util.function.UnaryOperator;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Prüfwerkzeug {@code archiv manifest pruefen} (Req 15.12, Nachweis: JUnit): Signatur, Hash-Kette, Zeitstempel,
+ * Prüfwerkzeug {@code archiv manifest pruefen} (Spec 01, Req 15.12, Nachweis: JUnit): Signatur, Hash-Kette, Zeitstempel,
  * Erneuerung nach 15.2, Lücke, fehlender Zeitstempel und Verspätung, mit und ohne Datenbank. Ablage im Speicher ({@link AblageStub}),
  * Zeitstempel als Attrappe; die echte RFC-3161-Prüfung deckt {@code BcZeitstempelAdapterTest}.
  */
@@ -116,6 +116,18 @@ class ManifestPruefenTest {
     }
 
     @Test
+    void eineUngueltigeSignaturIstAuchOhneDatenbankEinFehler() {
+        kette(1, BEIDE, Duration.ofMinutes(20));
+        ersetzt.put(ManifestTeil.SIG.pfad(TAG1), ManifestSignatur.signieren(ed25519().getPrivate(),
+                ablage.lesenManifest(MANDANT, TAG1, ManifestTeil.JSON).orElseThrow().inhalt()));
+
+        Pruefbericht bericht = ohneDatenbank(TAG1, TAG1);
+
+        assertThat(bericht.ok()).isFalse();
+        assertThat(bericht.fehler()).contains("2026-01-10: Signatur ungültig");
+    }
+
+    @Test
     void einGeaendertesManifestBrichtDieKetteAuchMitGueltigerSignatur() {
         kette(2, BEIDE, Duration.ofMinutes(20));
         ManifestFenster fenster = ManifestFenster.fuer(TAG1, null);
@@ -181,6 +193,17 @@ class ManifestPruefenTest {
 
         assertThat(bericht.fehler()).containsExactly("2026-01-10: Zeitstempel von haupt passt nicht zur Datenbank",
                 "2026-01-10: Zeitstempel von haupt ungültig: Imprint passt nicht");
+    }
+
+    @Test
+    void einUngueltigerZeitstempelIstAuchOhneDatenbankEinFehler() {
+        kette(1, BEIDE, Duration.ofMinutes(20));
+        ersetzt.put(ManifestTeil.tsr("haupt").pfad(TAG1), tsr(new byte[32], TAG1, Duration.ofMinutes(20)));
+
+        Pruefbericht bericht = ohneDatenbank(TAG1, TAG1);
+
+        assertThat(bericht.ok()).isFalse();
+        assertThat(bericht.fehler()).contains("2026-01-10: Zeitstempel von haupt ungültig: Imprint passt nicht");
     }
 
     @Test
