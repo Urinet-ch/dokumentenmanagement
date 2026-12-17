@@ -11,7 +11,7 @@ public record QrErgebnis(boolean gueltig, Grund grund, String konto, BigDecimal 
                          String zahlungspflichtiger, String rechnungsinformationen, boolean betragUngueltig) {
 
     public enum Grund {
-        QR_KOPF, QR_LAENGE, QR_KONTO, QR_WAEHRUNG, QR_REFERENZTYP, QR_REFERENZ, QR_BETRAG
+        QR_KOPF, QR_LAENGE, QR_KONTO, QR_WAEHRUNG, QR_REFERENZTYP, QR_REFERENZ, QR_BETRAG, QR_MEHRERE
     }
 
     @Override

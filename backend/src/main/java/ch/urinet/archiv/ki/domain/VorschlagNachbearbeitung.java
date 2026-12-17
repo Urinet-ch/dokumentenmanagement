@@ -98,7 +98,7 @@ public final class VorschlagNachbearbeitung {
         QrHinweis qrHinweis = null;
         if (qrUngueltig) {
             QrDaten q = qr.get();
-            qrHinweis = new QrHinweis(false, q.pruefergebnis().grund(), 1);
+            qrHinweis = new QrHinweis(false, q.pruefergebnis().grund(), q.anzahl());
             if (leer(waehrung) && ("CHF".equals(q.waehrung()) || "EUR".equals(q.waehrung()))) {
                 waehrung = q.waehrung();
             }
@@ -148,6 +148,12 @@ public final class VorschlagNachbearbeitung {
                 partner = q.zahlungsempfaenger();
                 partnerIban = q.iban();
                 sicherheit.put(Feld.PARTNER, BigDecimal.ONE);
+            }
+            // Mehrere verschiedene Codes (E-QR6 = A): Werte des massgebenden Codes, Betrag und Referenz «bitte prüfen»
+            if (q.anzahl() > 1) {
+                qrHinweis = new QrHinweis(true, QrErgebnis.Grund.QR_MEHRERE, q.anzahl());
+                sicherheit.put(Feld.BETRAG, BigDecimal.ZERO);
+                sicherheit.put(Feld.QR_REFERENZ, BigDecimal.ZERO);
             }
         }
 

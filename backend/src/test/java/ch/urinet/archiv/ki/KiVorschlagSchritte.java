@@ -632,12 +632,20 @@ public class KiVorschlagSchritte {
         qrPdfMit(text, code);
     }
 
-    private void qrPdfMit(String text, String payload) throws Exception {
+    @Angenommen("ein Beleg als gescanntes PDF mit «{}» und zwei verschiedenen Swiss QR Codes über CHF {word} und CHF {word}")
+    public void qrPdfZweiCodes(String text, String erster, String zweiter) throws Exception {
+        qrPdfMit(text, spc(erster), spc(zweiter));
+    }
+
+    private void qrPdfMit(String text, String... payloads) throws Exception {
         BufferedImage seite = OcrTestdateien.seite(0, text, "Rechnung F-77", kennung());
-        var matrix = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 300, 300,
-                Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M, EncodeHintType.CHARACTER_SET, "UTF-8"));
         Graphics2D g = seite.createGraphics();
-        g.drawImage(MatrixToImageWriter.toBufferedImage(matrix), 400, 1300, null);
+        for (int i = 0; i < payloads.length; i++) {
+            var matrix = new QRCodeWriter().encode(payloads[i], BarcodeFormat.QR_CODE, 300, 300,
+                    Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M, EncodeHintType.CHARACTER_SET,
+                            "UTF-8"));
+            g.drawImage(MatrixToImageWriter.toBufferedImage(matrix), 400 + 400 * i, 1300, null);
+        }
         g.dispose();
         anlegen("UPLOAD", new Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf",
                 OcrTestdateien.bildPdf(List.of(seite))));
@@ -950,6 +958,15 @@ public class KiVorschlagSchritte {
         assertThat(vorschlag.path("partnerIban").isMissingNode() || vorschlag.path("partnerIban").isNull()).isTrue();
         assertThat(vorschlag.path("qr").path("gueltig").asBoolean(true)).isFalse();
         assertThat(vorschlag.path("qr").path("anzahl").asInt()).isEqualTo(1);
+    }
+
+    @Dann("der Vorschlag nennt {int} Swiss QR Codes und hat Betrag {word}")
+    public void qrMehrere(int anzahl, String betrag) throws Exception {
+        JsonNode vorschlag = vorschlag();
+        assertThat(vorschlag.path("qr").path("gueltig").asBoolean(false)).isTrue();
+        assertThat(vorschlag.path("qr").path("anzahl").asInt()).isEqualTo(anzahl);
+        assertThat(vorschlag.path("qr").path("grund").asText()).isEqualTo("QR_MEHRERE");
+        assertThat(vorschlag.path("betrag").decimalValue()).isEqualByComparingTo(betrag);
     }
 
     @Dann("der Aufruf enthält die IBAN «{}» aus dem Swiss QR Code")

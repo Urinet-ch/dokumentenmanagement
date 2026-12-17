@@ -9,7 +9,8 @@ import java.util.UUID;
 
 /**
  * Driven Port zum Lesen des Swiss QR Codes aus Seitenbildern (Req 7.11, design.md «SwissQrLeser»), vor dem KI-Aufruf.
- * Adapter mit ZXing; der erste gültige Code ({@code SPC}) gewinnt. Ein unlesbares Bild ergibt keinen Code, keinen
+ * Adapter mit ZXing; liest alle verschiedenen Codes ({@code SPC}) und liefert den massgebenden (der erste gültige, sonst
+ * der erste) mit der Anzahl ({@link QrDaten#anzahl()}, Spec 14, Req 4). Ein unlesbares Bild ergibt keinen Code, keinen
  * Fehler; eine Seite über {@code archiv.ki.render-pixel-max} lässt der Adapter aus (Review PR #120).
  */
 public interface QrLeserPort {

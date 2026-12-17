@@ -25,14 +25,16 @@ import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Liest den Swiss QR Code (Req 7.11, design.md «KI», {@code SwissQrLeser}) aus den mit {@code pdftoppm -r 300}
+ * Liest die Swiss QR Codes (Req 7.11, Spec 14, Req 4, design.md «KI», {@code SwissQrLeser}) aus den mit {@code pdftoppm -r 300}
  * gerenderten Seiten, wie im Golden-Lauf: je Seite das Original und, nur wenn dort keiner gefunden wird, eine Fassung
  * mit halber Grösse, je mit zwei Binarisierern; nur Payloads mit Kopf {@code SPC} zählen. Speicher (Stufe A,
  * design.md «Umsetzung 3.2»): Seite für Seite, graue Seiten ({@code pdftoppm -gray}) ohne Kopie als Helligkeit, die
@@ -60,6 +62,7 @@ public class ZxingQrLeser implements QrLeserPort {
 
     @Override
     public Optional<QrDaten> lesen(UUID dokument, List<Path> seiten) {
+        Map<String, QrDaten> codes = new LinkedHashMap<>();
         for (int i = 0; i < seiten.size(); i++) {
             try {
                 Optional<BufferedImage> bild = bild(seiten.get(i));
@@ -68,16 +71,22 @@ public class ZxingQrLeser implements QrLeserPort {
                             dokument, pixelMax);
                     continue;
                 }
-                Optional<QrDaten> qr = lesen(bild.get());
-                if (qr.isPresent()) {
-                    return qr;
-                }
+                lesen(bild.get()).forEach(codes::putIfAbsent);
             } catch (IOException | RuntimeException e) {
                 // eine unlesbare Seite verhindert den Vorschlag nicht; nur der Klassenname (Req 16.7)
                 LOG.debugf("Swiss QR Code: Seite nicht lesbar (%s)", e.getClass().getName());
             }
         }
-        return Optional.empty();
+        Optional<QrDaten> massgebend = massgebend(codes.values());
+        if (codes.size() > 1) {
+            LOG.infof("Swiss QR Code: Dokument %s trägt %d verschiedene Codes", dokument, codes.size());
+        }
+        return massgebend.map(q -> q.mitAnzahl(codes.size()));
+    }
+
+    /** Massgebend ist der erste gültige Code in Seitenreihenfolge, sonst der erste (Spec 14, design.md «Ablauf»). */
+    static Optional<QrDaten> massgebend(Collection<QrDaten> codes) {
+        return codes.stream().filter(QrDaten::gueltig).findFirst().or(() -> codes.stream().findFirst());
     }
 
     /**
@@ -113,33 +122,32 @@ public class ZxingQrLeser implements QrLeserPort {
         }
     }
 
-    static Optional<QrDaten> lesen(BufferedImage bild) {
+    /** Alle verschiedenen Codes einer Seite (Text der Nutzlast als Schlüssel) in der Reihenfolge des Fundes. */
+    static Map<String, QrDaten> lesen(BufferedImage bild) {
         int b = bild.getWidth();
         int h = bild.getHeight();
         byte[] grau = luminanz(bild);
-        Optional<QrDaten> qr = lesen(new PlanarYUVLuminanceSource(grau, b, h, 0, 0, b, h, false));
-        if (qr.isPresent() || b < 2 || h < 2) {
-            return qr;
+        Map<String, QrDaten> codes = lesen(new PlanarYUVLuminanceSource(grau, b, h, 0, 0, b, h, false));
+        if (!codes.isEmpty() || b < 2 || h < 2) {
+            return codes;
         }
         return lesen(new PlanarYUVLuminanceSource(halbiert(grau, b, h), b / 2, h / 2, 0, 0, b / 2, h / 2, false));
     }
 
-    private static Optional<QrDaten> lesen(LuminanceSource quelle) {
+    private static Map<String, QrDaten> lesen(LuminanceSource quelle) {
+        Map<String, QrDaten> codes = new LinkedHashMap<>();
         for (BinaryBitmap bitmap : List.of(new BinaryBitmap(new HybridBinarizer(quelle)),
                 new BinaryBitmap(new GlobalHistogramBinarizer(quelle)))) {
             try {
                 for (Result r : new GenericMultipleBarcodeReader(new MultiFormatReader())
                         .decodeMultiple(bitmap, HINWEISE)) {
-                    Optional<QrDaten> qr = QrDaten.parse(r.getText());
-                    if (qr.isPresent()) {
-                        return qr;
-                    }
+                    QrDaten.parse(r.getText()).ifPresent(q -> codes.putIfAbsent(r.getText(), q));
                 }
             } catch (NotFoundException e) {
                 // nächste Variante
             }
         }
-        return Optional.empty();
+        return codes;
     }
 
     /**

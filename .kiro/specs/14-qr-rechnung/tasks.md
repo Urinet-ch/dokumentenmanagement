@@ -55,7 +55,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 3.1, 3.2, 3.3_
   - _Abhängig von: 47.3_
 
-- [ ] 47.6 Mehrere Codes [Backend]
+- [x] 47.6 Mehrere Codes [Backend]
   - `ZxingQrLeser` liefert alle unterschiedlichen Payloads in Seitenreihenfolge innerhalb der Frist; massgebender Code
     nach design.md «Ablauf»; Verhalten nach E-QR6; Nachtrag in Spec 01, design.md «Umsetzung (Aufgabe 3.2)».
   - _Anforderungen: 4.1, 4.2, 4.3_

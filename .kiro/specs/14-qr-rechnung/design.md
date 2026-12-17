@@ -127,6 +127,12 @@ des ersten Mangels) und `anzahl`; ein gültiger Code lässt den Vorschlag unver�
 kommen mit 47.8 und 47.9 dazu, wo sie gebraucht werden. `QrDaten.parse` zerlegt nicht mehr selbst, sondern nutzt
 `QrPruefung` (eine Zerlegung); `betragUngueltig` gilt unabhängig vom ersten Mangel.
 
+Umsetzung 47.6: `ZxingQrLeser` liest alle Seiten und sammelt die verschiedenen Payloads in Seitenreihenfolge
+(derselbe Text zählt einmal). Massgebend ist der erste gültige Code, sonst der erste; `QrDaten.anzahl` trägt die Zahl
+der verschiedenen Codes. Bei `anzahl > 1` und gültigem Code setzt die Nachbearbeitung `qr` mit `gueltig=true`,
+`grund=QR_MEHRERE` und `anzahl` und die Sicherheit von Betrag und QR-Referenz auf 0 («bitte prüfen»). Mit genau einem
+Code bleibt der Vorschlag unverändert; Frist und Speicherverhalten des Lesers bleiben.
+
 Requirement 5 vergleicht Konto und Referenz zweier Dokumente, dazu Betrag und Währung des Codes sowie Belegdatum und
 Belegnummer des Dokuments. Gleiches Konto und gleiche Referenz allein bedeuten nicht dieselbe Rechnung (5.5). Die Stufen:
 
