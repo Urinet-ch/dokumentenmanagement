@@ -12,6 +12,7 @@ import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -233,6 +234,28 @@ class KonfigurationKommandoAusfuehrenTest {
         assertThat(json.readTree(ausgabe()).path("kiFreigegebenAbweichend").asBoolean()).isTrue();
         assertThat(anzahlVersionen()).isEqualTo(versionen + 1);
         assertThat(werte("select ki_freigegeben::text from " + SCHEMA + ".ki_texte")).containsExactly("false");
+    }
+
+    @Test
+    @Tag("spec-05")
+    @Tag("req-6.6")
+    void abweichendeFreigabeBeiAktuellerBasisWirdAbgelehnt() throws Exception {
+        Path datei = ordner.resolve("export.json");
+        assertThat(ausfuehren("exportieren", MANDANT, datei.toString())).isZero();
+        ObjectNode inhalt = (ObjectNode) json.readTree(datei.toFile());
+        ObjectNode kiTexte = (ObjectNode) inhalt.get("kiTexte");
+        boolean bisher = kiTexte.path("kiFreigegeben").asBoolean();
+        kiTexte.put("kiFreigegeben", !bisher);
+        Path geaendert = ordner.resolve("geaendert.json");
+        Files.writeString(geaendert, json.writeValueAsString(inhalt));
+        int versionen = anzahlVersionen();
+
+        assertThat(ausfuehren("einspielen", MANDANT, geaendert.toString(), "--wer", "probe",
+                "--grund", "Test", "--json")).isEqualTo(1);
+        assertThat(json.readTree(ausgabe()).path("befunde").toString()).contains("KI_FREIGABE_UNGUELTIG");
+        assertThat(anzahlVersionen()).isEqualTo(versionen);
+        assertThat(werte("select ki_freigegeben::text from " + SCHEMA + ".ki_texte"))
+                .containsExactly(Boolean.toString(bisher));
     }
 
     @Test
