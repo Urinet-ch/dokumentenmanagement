@@ -68,7 +68,12 @@
       </dl>
     }
     @if (erkannterPartner(); as name) {
-      <p class="nebentext" data-test="partner-vorschlag">{{ texte.partnerVorschlag(name) }}</p>
+      <p class="nebentext" data-test="partner-vorschlag">
+        {{ texte.partnerVorschlag(name) }}
+        @if (qrHerkunft('partnerName', name)) {
+          <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+        }
+      </p>
     }
     @if (steuerVorschlaege().length > 0) {
       <section
@@ -430,6 +435,9 @@
               @if (erkannterPartner(); as name) {
                 <p class="nebentext" [id]="d.id + '-partner-vorschlag'">
                   {{ texte.partnerVorschlag(name) }}.
+                  @if (qrHerkunft('partnerName', name)) {
+                    <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+                  }
                 </p>
               }
               @if (treffer(); as liste) {

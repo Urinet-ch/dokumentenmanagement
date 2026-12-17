@@ -67,6 +67,22 @@ class KiVorschlagHandlerVersionTest {
     }
 
     @Test
+    void bestaetigtesDokumentOhneVorschlagBleibtUnveraendert(@TempDir Path ordner) throws Exception {
+        handler(ordner, stand(DokumentStatus.EINGANGSKORB, true, true, false)).ausfuehren(auftrag(null));
+        assertThat(eingaben).isEmpty();
+        assertThat(gespeichertMit).isEmpty();
+        assertThat(ohneVorschlag).isZero();
+    }
+
+    @Test
+    void bestehenderVorschlagBleibtUnveraendert(@TempDir Path ordner) throws Exception {
+        handler(ordner, stand(DokumentStatus.EINGANGSKORB, true, false, true)).ausfuehren(auftrag(null));
+        assertThat(eingaben).isEmpty();
+        assertThat(gespeichertMit).isEmpty();
+        assertThat(ohneVorschlag).isZero();
+    }
+
+    @Test
     void zuBearbeitenNurInVerarbeitungOderOhnePdfaImEingangskorb() {
         assertThat(KiVorschlagHandler.zuBearbeiten(stand(DokumentStatus.VERARBEITUNG, false, false, false))).isTrue();
         assertThat(KiVorschlagHandler.zuBearbeiten(stand(DokumentStatus.EINGANGSKORB, true, false, false))).isTrue();

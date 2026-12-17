@@ -21,6 +21,7 @@ import ch.urinet.archiv.verarbeitung.application.DublettenPruefungHandler;
 import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
+import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -129,6 +130,8 @@ public class KiVorschlagSchritte {
     private Long nachlaufBudgetZeile;
     private long nachlaufProtokollStand;
     private long nachlaufStartProtokollId;
+    private Map<String, Object> qrAbgrenzungVorher;
+    private int qrAbgrenzungAufrufe;
 
     /** Ohne Korrekturbeispiele früherer Szenarien: Sie kämen sonst in den Prompt (Aufgabe 3.3). */
     @Angenommen("das Sprachmodell ist bereit")
@@ -697,6 +700,46 @@ public class KiVorschlagSchritte {
     @Angenommen("ein Beleg als gescanntes PDF mit «{}» und zwei verschiedenen Swiss QR Codes über CHF {word} und CHF {word}")
     public void qrPdfZweiCodes(String text, String erster, String zweiter) throws Exception {
         qrPdfMit(text, spc(erster), spc(zweiter));
+    }
+
+    @Angenommen("der QR-Vorschlag ist bereits erstellt und das Dokument ist {word}")
+    public void qrVorschlagVorhanden(String zustand) throws Exception {
+        hilfe.abarbeiten();
+        assertThat(hilfe.kiVorschlag(MANDANT, id).get("ki_vorschlag")).isNotNull();
+        if ("bestätigt".equals(zustand)) {
+            hilfe.dokumentAendern(MANDANT, id, "bestaetigt = clock_timestamp(), bestaetigt_von = 'test-benutzer', "
+                    + "ki_vorschlag = null, ki_sicherheit = null");
+        } else if (!"unbestätigt".equals(zustand)) {
+            throw new IllegalArgumentException(zustand);
+        }
+        qrAbgrenzungVorher = hilfe.kiVorschlag(MANDANT, id);
+        qrAbgrenzungAufrufe = anfragen().size();
+    }
+
+    @Wenn("ein weiterer QR-Vorschlagsauftrag für denselben Beleg läuft")
+    public void erneuterQrAuftrag() throws Exception {
+        auftraege.rohEinreihen(MANDANT, VerarbeitungSpeichern.KI_VORSCHLAG,
+                "{\"" + VerarbeitenHandler.DOKUMENT_ID + "\":\"" + id + "\"}");
+        hilfe.abarbeiten();
+    }
+
+    @Dann("bleiben Dokument und Vorschlag unverändert und der Code setzt keinen Zahlstatus")
+    public void qrAbgrenzungUnveraendert() throws Exception {
+        assertThat(hilfe.kiVorschlag(MANDANT, id)).isEqualTo(qrAbgrenzungVorher);
+        assertThat(anfragen()).hasSize(qrAbgrenzungAufrufe);
+        if (qrAbgrenzungVorher.get("ki_vorschlag") != null) {
+            assertThat(vorschlag().has("zahlstatus")).isFalse();
+        }
+        try (var verbindung = datenbank.get().getConnection();
+             var abfrage = verbindung.prepareStatement(
+                     "select zahlstatus from m_urinet.dokument_finanz where dokument_id = ?")) {
+            abfrage.setObject(1, id);
+            try (var zeilen = abfrage.executeQuery()) {
+                if (zeilen.next()) {
+                    assertThat(zeilen.getString(1)).isNull();
+                }
+            }
+        }
     }
 
     private void qrPdfMit(String text, String... payloads) throws Exception {

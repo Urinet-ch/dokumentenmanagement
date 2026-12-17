@@ -1,6 +1,12 @@
 package ch.urinet.archiv.ki.adapter.out.qr;
 
 import ch.urinet.archiv.ki.domain.QrDaten;
+import ch.urinet.archiv.ki.domain.ArtEintrag;
+import ch.urinet.archiv.ki.domain.ErfassungMandant;
+import ch.urinet.archiv.ki.domain.Feld;
+import ch.urinet.archiv.ki.domain.Rohvorschlag;
+import ch.urinet.archiv.ki.domain.Vorschlag;
+import ch.urinet.archiv.ki.domain.VorschlagNachbearbeitung;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
@@ -18,10 +24,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -108,6 +116,56 @@ class ZxingQrLeserTest {
             assertThat(q.gueltig()).isFalse();
             assertThat(q.betrag()).isEqualByComparingTo("10.00");
         });
+    }
+
+    @Test
+    void zahlungspflichtigerStammtVomMassgebendenCode(@TempDir Path ordner) throws Exception {
+        String erster = spc("10.00", "NON", "").replace("CH4431999123000889012", "CH9300762011623852957")
+                .replace("Testfirma AG", "Kunde A");
+        String zweiter = erster.replace("10.00", "20.00").replace("Kunde A", "Kunde B");
+        Vorschlag v = nachbearbeiten(lesen(ordner, erster, zweiter));
+        assertThat(v.partnerName()).isEqualTo("Kunde A");
+        assertThat(v.herkunft()).containsEntry("partnerName", "QR");
+        assertThat(v.qr().anzahl()).isEqualTo(2);
+    }
+
+    @Test
+    void s1StammtVomMassgebendenCode(@TempDir Path ordner) throws Exception {
+        String erster = spc("10.00", "QRR", "210000000003139471430009017") + "\n//S1/10/RECHNUNG-A";
+        String zweiter = erster.replace("10.00", "20.00").replace("RECHNUNG-A", "RECHNUNG-B");
+        Vorschlag v = nachbearbeiten(lesen(ordner, erster, zweiter));
+        assertThat(v.belegnummer()).isEqualTo("RECHNUNG-A");
+        assertThat(v.herkunft()).containsEntry("belegnummer", "QR_S1");
+        assertThat(v.sicherheit().get(Feld.BETRAG)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void dublettenwerteStammenVomMassgebendenCode(@TempDir Path ordner) throws Exception {
+        String erster = spc("10.00", "QRR", "210000000003139471430009017");
+        String zweiter = erster.replace("10.00", "20.00")
+                .replace("CH4431999123000889012", "CH9300762011623852957")
+                .replace("\nQRR\n210000000003139471430009017\n", "\nNON\n\n");
+        Vorschlag v = nachbearbeiten(lesen(ordner, erster, zweiter));
+        assertThat(v.qrCode().konto()).isEqualTo("CH4431999123000889012");
+        assertThat(v.qrCode().referenz()).isEqualTo("210000000003139471430009017");
+        assertThat(v.qrCode().betrag()).isEqualByComparingTo("10.00");
+    }
+
+    private QrDaten lesen(Path ordner, String erster, String zweiter) throws Exception {
+        return LESER.lesen(DOKUMENT, List.of(seite(ordner, "eins.png", erster),
+                seite(ordner, "zwei.png", zweiter)), Instant.MAX).orElseThrow();
+    }
+
+    private Vorschlag nachbearbeiten(QrDaten qr) {
+        ErfassungMandant mandant = new ErfassungMandant("Testfirma AG", null, List.of("CH9300762011623852957"),
+                Set.of("RECHNUNG"));
+        ArtEintrag art = new ArtEintrag("RECHNUNG", "Rechnung", null, "INTERN", List.of("finanz"), true, true,
+                List.of(), null, null, List.of(), null, 0,
+                "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}", Map.of(), List.of());
+        Rohvorschlag roh = new Rohvorschlag("RECHNUNG", "Titel", "2026-01-01", "Modellpartner",
+                null, null, null, null, "EINNAHME", null, "CHF", null, null, "INTERN", List.of(), Map.of());
+        return VorschlagNachbearbeitung.bearbeite(roh, Optional.of(qr), "RECHNUNG-A", mandant, List.of(art),
+                LocalDate.of(2026, 11, 12));
     }
 
     @Test

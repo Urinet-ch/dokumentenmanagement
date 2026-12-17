@@ -85,3 +85,16 @@ Funktionalität: Ungültiger Swiss QR Code im KI-Vorschlag (Aufgabe 47.3)
     Und das Sprachmodell ist bereit
     Wenn zwei Belege mit demselben Swiss QR Code über CHF 320.00 am 2026-05-04 und am 2026-06-04 verarbeitet werden
     Dann legt das Archiv für beide Belege keine Dublette mit der Regel QR_KONTO_REFERENZ an und beide lassen sich bestätigen
+
+  @req-7.2
+  Szenariogrundriss: Ein erneuter QR-Auftrag verändert keinen bestehenden Stand
+    Angenommen ein Beleg als gescanntes PDF mit «Lieferant GmbH» und einem Swiss QR Code über CHF 250.50
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «F-77» und Vertraulichkeit «INTERN» vor
+    Und der QR-Vorschlag ist bereits erstellt und das Dokument ist <zustand>
+    Wenn ein weiterer QR-Vorschlagsauftrag für denselben Beleg läuft
+    Dann bleiben Dokument und Vorschlag unverändert und der Code setzt keinen Zahlstatus
+
+    Beispiele:
+      | zustand       |
+      | bestätigt     |
+      | unbestätigt   |

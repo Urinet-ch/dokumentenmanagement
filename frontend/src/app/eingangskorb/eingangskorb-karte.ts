@@ -260,11 +260,16 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       return null;
     }
     const qr = vorschlag['qr'];
-    if (qr['gueltig'] !== false) {
+    const anzahl = qr['anzahl'];
+    const mehrere = typeof anzahl === 'number' && Number.isInteger(anzahl) && anzahl > 1
+      ? this.texte.qr.mehrere(anzahl) : '';
+    if (qr['gueltig'] !== false && !mehrere) {
       return null;
     }
     const grund = typeof qr['grund'] === 'string' ? qr['grund'] : '';
-    return `${this.texte.qr.gruende[grund] ?? this.texte.qr.unbekannt} ${this.texte.qr.bitteVergleichen}`;
+    const ungueltig = qr['gueltig'] === false
+      ? (this.texte.qr.gruende[grund] ?? this.texte.qr.unbekannt) : '';
+    return [ungueltig, mehrere, this.texte.qr.bitteVergleichen].filter(Boolean).join(' ');
   });
   private readonly steuerjahrVorbelegung = computed(() =>
     steuerjahrVorbelegung(this.entwurf().datum, this.dokument().eingang),
@@ -699,17 +704,26 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     return bittePruefen(this.dokument(), feld);
   }
 
-  protected qrHerkunft(feld: EntwurfFeld): boolean {
+  protected qrHerkunft(feld: EntwurfFeld, angezeigterWert = this.entwurf()[feld]): boolean {
     const vorschlag = this.dokument().vorschlag;
     if (!istObjekt(vorschlag) || !istObjekt(vorschlag['herkunft'])) {
       return false;
     }
     const quelle = vorschlag['herkunft'][feld];
     const wert = vorschlag[feld];
-    return (quelle === 'QR' || quelle === 'QR_S1')
-      && (typeof wert === 'string' || (typeof wert === 'number' && Number.isFinite(wert)))
-      && wert !== ''
-      && this.entwurf()[feld] === String(wert);
+    if ((quelle !== 'QR' && quelle !== 'QR_S1')
+      || !(typeof wert === 'string' || (typeof wert === 'number' && Number.isFinite(wert)))
+      || wert === '') {
+      return false;
+    }
+    if (feld === 'betrag') {
+      const normalisiert = (betrag: string) => betrag.trim().replace(/'/g, '').replace(',', '.');
+      const aktuell = normalisiert(angezeigterWert);
+      const vorgeschlagen = normalisiert(String(wert));
+      return aktuell !== '' && betragGueltig(aktuell) && betragGueltig(vorgeschlagen)
+        && Number(aktuell) === Number(vorgeschlagen);
+    }
+    return angezeigterWert === String(wert);
   }
 
   protected eingang(): string {

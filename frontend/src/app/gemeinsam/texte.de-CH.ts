@@ -1126,6 +1126,7 @@ export const TEXTE = {
       herkunft: 'aus QR-Rechnung',
       bitteVergleichen: 'Bitte die markierten Werte mit dem Beleg vergleichen.',
       unbekannt: 'Der QR-Code konnte nicht geprüft werden.',
+      mehrere: (anzahl: number) => `Der Beleg enthält ${anzahl} verschiedene QR-Codes.`,
       gruende: {
         QR_KOPF: 'Der QR-Code entspricht nicht dem Aufbau einer QR-Rechnung.',
         QR_LAENGE: 'Der QR-Code ist zu lang oder ein Feld ist zu lang.',

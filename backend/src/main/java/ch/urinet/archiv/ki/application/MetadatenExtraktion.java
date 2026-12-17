@@ -240,7 +240,7 @@ public class MetadatenExtraktion {
                         eingabe.dokumentId(), musterZeitgrenze));
                 Vorschlag vorschlag = bearbeitung.vorschlag();
                 if (vorschlag.qr() != null) {
-                    LOG.infof("Swiss QR Code von Dokument %s ungültig (Anzahl %d, Grund %s)", eingabe.dokumentId(),
+                    LOG.infof("Swiss QR Code von Dokument %s: Anzahl %d, Grund %s", eingabe.dokumentId(),
                             vorschlag.qr().anzahl(), vorschlag.qr().grund());
                 }
                 LOG.infof("KI-Vorschlag für Dokument %s (Prompt %s, Nachbearbeitung %s, QR %s, Bildweg %s)",

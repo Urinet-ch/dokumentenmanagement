@@ -171,6 +171,11 @@ public final class VorschlagNachbearbeitung {
                     herkunft.put("partnerIban", "QR");
                 }
             }
+            if (q.anzahl() > 1) {
+                qrHinweis = new QrHinweis(true, QrErgebnis.Grund.QR_MEHRERE, q.anzahl());
+                sicherheit.put(Feld.BETRAG, BigDecimal.ZERO);
+                sicherheit.put(Feld.QR_REFERENZ, BigDecimal.ZERO);
+            }
         }
 
         Rechnungsinformationen s1 = qrGueltig.map(QrDaten::pruefergebnis)
@@ -195,12 +200,6 @@ public final class VorschlagNachbearbeitung {
                     sicherheit.put(Feld.FAELLIGKEIT, datumSicherheit);
                     herkunft.put(Feld.FAELLIGKEIT.schluessel(), "QR_S1");
                 }
-            }
-            // Mehrere verschiedene Codes (E-QR6 = A): Werte des massgebenden Codes, Betrag und Referenz «bitte prüfen»
-            if (q.anzahl() > 1) {
-                qrHinweis = new QrHinweis(true, QrErgebnis.Grund.QR_MEHRERE, q.anzahl());
-                sicherheit.put(Feld.BETRAG, BigDecimal.ZERO);
-                sicherheit.put(Feld.QR_REFERENZ, BigDecimal.ZERO);
             }
         }
 

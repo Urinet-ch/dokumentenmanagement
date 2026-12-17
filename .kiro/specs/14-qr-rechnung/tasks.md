@@ -83,7 +83,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 6.1, 6.2, 6.3_
   - _Abhängig von: 47.3, 47.4_
 
-- [ ] 47.10 Abgrenzung prüfen [QA]
+- [x] 47.10 Abgrenzung prüfen [QA]
   - Szenarien: bestätigtes Dokument und bestehender Vorschlag bleiben unverändert; kein Zahlstatus aus dem Code; ZXing
     einzige Lese-Bibliothek (Abhängigkeitsliste im PR).
   - _Anforderungen: 7.2, 7.3_

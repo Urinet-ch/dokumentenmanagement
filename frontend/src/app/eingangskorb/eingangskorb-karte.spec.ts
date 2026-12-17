@@ -351,6 +351,46 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(element.querySelector('#d1-betrag')?.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).toBeNull();
   });
 
+  it('behält die QR-Herkunft bei gleichwertigen Betragsschreibweisen', async () => {
+    await zeigen(dokument({
+      vorschlag: { art: 'LIEFERANTENRECHNUNG', betrag: 12.5, herkunft: { betrag: 'QR' } },
+    }));
+    await klicken(T.aendern);
+    const betrag = element.querySelector<HTMLInputElement>('#d1-betrag')!;
+    betrag.value = '12.50';
+    betrag.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(betrag.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).not.toBeNull();
+    betrag.value = '12.51';
+    betrag.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(betrag.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).toBeNull();
+  });
+
+  it('kennzeichnet auch einen nicht zugeordneten Partner-Vorschlag aus QR', async () => {
+    await zeigen(dokument({
+      vorschlag: { art: 'LIEFERANTENRECHNUNG', partnerName: 'Testkontakt', herkunft: { partnerName: 'QR' } },
+    }));
+    expect(element.querySelector('[data-test=partner-vorschlag] [data-test=qr-herkunft]')).not.toBeNull();
+    await klicken(T.aendern);
+    expect(element.querySelector('#d1-partner-vorschlag [data-test=qr-herkunft]')).not.toBeNull();
+  });
+
+  it('nennt mehrere gültige Codes', async () => {
+    await zeigen(dokument({
+      vorschlag: { qr: { gueltig: true, grund: 'QR_MEHRERE', anzahl: 2 } },
+    }));
+    expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(T.qr.mehrere(2));
+  });
+
+  it('nennt mehrere Codes auch bei einem ungültigen massgebenden Code', async () => {
+    await zeigen(dokument({
+      vorschlag: { qr: { gueltig: false, grund: 'QR_KONTO', anzahl: 3 } },
+    }));
+    expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(T.qr.mehrere(3));
+    expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(T.qr.gruende['QR_KONTO']);
+  });
+
   it('zeigt den Vorschlag mit «bitte prüfen» und bestätigt in einem Tipp mit dem ganzen Body', async () => {
     await zeigen(MIT_VORSCHLAG);
     expect(element.textContent).toContain('Rechnung Muster AG');
