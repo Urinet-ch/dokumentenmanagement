@@ -205,7 +205,7 @@ class VorschlagKommandoTest {
         modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(vorschlag("KI_PROBE")))));
         Files.write(ordner.resolve("a.pdf"), PDF);
         Files.write(ordner.resolve("b.png"), new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
-        String spc = String.join("\n", "SPC", "0200", "1", "CH4431999123000889012", "S", "Muster AG", "Testweg",
+        String spc = String.join("\n", "SPC", "0200", "1", "CH9300762011623852957", "S", "Muster AG", "Testweg",
                 "1", "6000", "Luzern", "CH", "", "", "", "", "", "", "", "12.50", "CHF", "S",
                 "Testfirma AG", "Testweg", "2", "6460", "Altdorf", "CH", "QRR",
                 "210000000003139471430009017", "Probe", "EPD");
@@ -247,9 +247,9 @@ class VorschlagKommandoTest {
         var anfragen = modell.find(postRequestedFor(urlPathEqualTo(PFAD)));
         assertThat(anfragen).hasSize(2);
         assertThat(anfragen.stream().map(a -> a.getBodyAsString()).filter(a -> a.contains("Synthetischer Layouttext")))
-                .hasSize(1).allMatch(a -> a.contains("CH4431999123000889012"));
+                .hasSize(1).allMatch(a -> a.contains("CH9300762011623852957"));
         assertThat(anfragen.stream().map(a -> a.getBodyAsString()).filter(a -> a.contains("data:image/jpeg;base64,")))
-                .hasSize(1).allMatch(a -> a.contains("CH4431999123000889012"));
+                .hasSize(1).allMatch(a -> a.contains("CH9300762011623852957"));
     }
 
     private VorschlagKommando kommando(String basisUrl) {
