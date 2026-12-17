@@ -145,6 +145,10 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
                 befunde.add(new Befund("arten." + art.code() + ".belegnummerMuster", "MUSTER_UNGUELTIG",
                         "Ein Belegnummer-Muster ist ungültig."));
             }
+            if (art.qrReferenzMuster() != null && !QrReferenzMuster.gueltig(art.qrReferenzMuster())) {
+                befunde.add(new Befund("arten." + art.code() + ".qrReferenzMuster", "MUSTER_UNGUELTIG",
+                        "Das Muster für die QR-Referenz ist ungültig."));
+            }
             artReferenzPruefen(befunde, nachCode, art, art.fremdbelegArt(), "fremdbelegArt");
             artReferenzPruefen(befunde, nachCode, art, art.ohneZahlungsdatenArt(), "ohneZahlungsdatenArt");
             if ("FELD".equals(art.aufbewahrung().ab())
@@ -657,6 +661,7 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
             feld(aenderungen, pfad + "aktiv", alt.aktiv(), aktuell.aktiv());
             feld(aenderungen, pfad + "selbstAusgestellt", alt.selbstAusgestellt(), aktuell.selbstAusgestellt());
             feld(aenderungen, pfad + "belegnummerMuster", alt.belegnummerMuster(), aktuell.belegnummerMuster());
+            feld(aenderungen, pfad + "qrReferenzMuster", alt.qrReferenzMuster(), aktuell.qrReferenzMuster());
             feld(aenderungen, pfad + "fremdbelegArt", alt.fremdbelegArt(), aktuell.fremdbelegArt());
             feld(aenderungen, pfad + "ohneZahlungsdatenArt", alt.ohneZahlungsdatenArt(),
                     aktuell.ohneZahlungsdatenArt());
@@ -907,7 +912,20 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
                       boolean selbstAusgestellt, List<String> belegnummerMuster, String fremdbelegArt,
                       String ohneZahlungsdatenArt, boolean kiVorschlag, List<String> kiFelder,
                       String kiHinweise, int reihenfolge, List<ArtKlassifikation> klassifikationen,
-                      Map<String, String> zusatzFeldTypen) {
+                      Map<String, String> zusatzFeldTypen, String qrReferenzMuster) {
+        public Art(String code, String name, String beschreibung, List<String> gruppen,
+                   List<String> pflichtfelder, String zusatzSchema, String vertraulichkeit,
+                   Aufbewahrung aufbewahrung, boolean gesetzlichePflicht, boolean aktiv,
+                   boolean selbstAusgestellt, List<String> belegnummerMuster, String fremdbelegArt,
+                   String ohneZahlungsdatenArt, boolean kiVorschlag, List<String> kiFelder,
+                   String kiHinweise, int reihenfolge, List<ArtKlassifikation> klassifikationen,
+                   Map<String, String> zusatzFeldTypen) {
+            this(code, name, beschreibung, gruppen, pflichtfelder, zusatzSchema, vertraulichkeit, aufbewahrung,
+                    gesetzlichePflicht, aktiv, selbstAusgestellt, belegnummerMuster, fremdbelegArt,
+                    ohneZahlungsdatenArt, kiVorschlag, kiFelder, kiHinweise, reihenfolge, klassifikationen,
+                    zusatzFeldTypen, null);
+        }
+
         public Art(String code, String name, String beschreibung, List<String> gruppen,
                    List<String> pflichtfelder, String zusatzSchema, String vertraulichkeit,
                    Aufbewahrung aufbewahrung, boolean gesetzlichePflicht, boolean aktiv,
@@ -952,7 +970,8 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
         public Art mitZusatzFeldTypen(Map<String, String> typen) {
             return new Art(code, name, beschreibung, gruppen, pflichtfelder, zusatzSchema, vertraulichkeit,
                     aufbewahrung, gesetzlichePflicht, aktiv, selbstAusgestellt, belegnummerMuster, fremdbelegArt,
-                    ohneZahlungsdatenArt, kiVorschlag, kiFelder, kiHinweise, reihenfolge, klassifikationen, typen);
+                    ohneZahlungsdatenArt, kiVorschlag, kiFelder, kiHinweise, reihenfolge, klassifikationen, typen,
+                    qrReferenzMuster);
         }
     }
 

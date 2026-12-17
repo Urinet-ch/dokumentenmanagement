@@ -1649,6 +1649,12 @@ components:
         reihenfolge:
           type: integer
           format: int32
+        qrReferenzMuster:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
+          description: JDK-RegEx mit Gruppen jahr und nr
     DokumentartAenderung:
       description: "Beim Anlegen sind code, name, vertraulichkeit und gesetzlichePflicht\
         \ Pflicht; ohne aufbewahrungJahre gelten 10 Jahre, ohne aufbewahrungAb GESCHAEFTSJAHR,\
@@ -1728,6 +1734,11 @@ components:
         reihenfolge:
           type: integer
           format: int32
+        qrReferenzMuster:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
         grund:
           type:
           - string

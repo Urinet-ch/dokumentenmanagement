@@ -136,6 +136,31 @@ class JsonKonfigurationsdateiCodecTest {
     }
 
     @Test
+    void qrReferenzMusterBleibtBeimDateiRundlaufErhalten() throws Exception {
+        KonfigurationsdateiCodec codec = codec();
+        KonfigurationsdateiCodec.Datei datei = codec.lesen("""
+                {
+                  "format": 1,
+                  "einstellungen": { "geschaeftsjahrEnde": "12-31", "kennungen": { "uid": null, "ibans": [] } },
+                  "kiTexte": { "rolle": "", "feldregeln": "", "kiFreigegeben": false },
+                  "klassifikationen": [], "regeln": [],
+                  "arten": [{
+                    "code": "RECHNUNG", "name": "Rechnung", "gruppen": ["finanz"],
+                    "vertraulichkeit": "NORMAL", "aufbewahrung": { "jahre": null },
+                    "gesetzlichePflicht": false, "selbstAusgestellt": true,
+                    "qrReferenzMuster": "^0{19}(?<jahr>20\\\\d{2})(?<nr>\\\\d{3})$",
+                    "zusatzSchema": { "type": "object" }
+                  }]
+                }
+                """);
+
+        assertThat(codec.lesen(codec.schreiben(datei.inhalt())).inhalt().arten().getFirst().qrReferenzMuster())
+                .isEqualTo("^0{19}(?<jahr>20\\d{2})(?<nr>\\d{3})$");
+        assertThat(new ObjectMapper().readTree(codec.schreiben(datei.inhalt())).path("arten").get(0)
+                .path("qrReferenzMuster").asText()).isEqualTo("^0{19}(?<jahr>20\\d{2})(?<nr>\\d{3})$");
+    }
+
+    @Test
     void urinetSeedErkenntGeneratorDateinamen() throws Exception {
         try (var stream = getClass().getClassLoader().getResourceAsStream("seed/urinet/konfiguration.json")) {
             assertThat(stream).isNotNull();

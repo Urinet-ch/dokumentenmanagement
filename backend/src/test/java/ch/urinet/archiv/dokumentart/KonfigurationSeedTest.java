@@ -49,13 +49,18 @@ class KonfigurationSeedTest {
         assertThat(arten.get("AUSGANGSRECHNUNG").path("selbstAusgestellt").asBoolean()).isTrue();
         assertThat(texte(arten.get("AUSGANGSRECHNUNG").path("belegnummerMuster")))
                 .containsExactly("^(?<jahr>\\d{4})-(?<nr>\\d{3})$", "^R(?<nr>\\d{4})$");
+        assertThat(arten.get("AUSGANGSRECHNUNG").path("qrReferenzMuster").asText())
+                .isEqualTo("^0{19}(?<jahr>20\\d{2})(?<nr>\\d{3})$");
         assertThat(arten.get("AUSGANGSRECHNUNG").path("fremdbelegArt").asText()).isEqualTo("LIEFERANTENBELEG");
         assertThat(arten.get("OFFERTE").path("selbstAusgestellt").asBoolean()).isTrue();
         assertThat(texte(arten.get("OFFERTE").path("belegnummerMuster"))).containsExactly("^O-\\d{4}-\\d{3}$");
+        assertThat(arten.get("OFFERTE").has("qrReferenzMuster")).isFalse();
         assertThat(arten.get("OFFERTE").path("fremdbelegArt").asText()).isEqualTo("LIEFERANTENBELEG");
         assertThat(texte(arten.get("LIEFERANTENBELEG").path("belegnummerMuster"))).containsExactly("^F\\d{4}$");
+        assertThat(arten.get("LIEFERANTENBELEG").has("qrReferenzMuster")).isFalse();
         assertThat(arten.get("LIEFERANTENBELEG").path("ohneZahlungsdatenArt").asText()).isEqualTo("QUITTUNG");
         assertThat(arten.get("LOHNABRECHNUNG").path("selbstAusgestellt").asBoolean()).isTrue();
+        assertThat(arten.get("LOHNABRECHNUNG").has("qrReferenzMuster")).isFalse();
     }
 
     @Test

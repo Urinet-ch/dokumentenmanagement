@@ -6,12 +6,14 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,6 +39,15 @@ class VorschlagNachbearbeitungTest {
             art("LOHNABRECHNUNG", "Lohnabrechnung", "PERSONAL", List.of(), true, List.of(), null, null),
             art("VERTRAG", "Vertrag", "PERSONAL", List.of(), false, List.of(), null, null),
             art("PROJEKTDOKUMENT", "Projektdokument", "NORMAL", List.of(), false, List.of(), null, null));
+    private static final String QR_REFERENZ_MUSTER = "^0{19}(?<jahr>20\\d{2})(?<nr>\\d{3})$";
+    static final List<ArtEintrag> ARTEN_MIT_QR_REFERENZ = ARTEN.stream()
+            .map(a -> a.code().equals("AUSGANGSRECHNUNG")
+                    ? new ArtEintrag(a.code(), a.name(), a.beschreibung(), a.vertraulichkeit(), a.gruppen(),
+                    a.selbstAusgestellt(), a.kiVorschlag(), a.belegnummerMuster(), a.fremdbelegArt(),
+                    a.ohneZahlungsdatenArt(), a.kiFelder(), a.kiHinweise(), a.reihenfolge(), a.zusatzSchema(),
+                    a.zusatzFeldTypen(), a.klassifikationen(), a.zusatzFeldBeschreibungen(), QR_REFERENZ_MUSTER)
+                    : a)
+            .toList();
     static final LocalDate EINGANG = LocalDate.of(2026, 11, 12);
     static final String EIGENER_KOPF = "Testfirma AG\nMWST " + UID + "\nRechnung";
     static final String FREMDER_KOPF = "Lieferant GmbH\nRechnung an Testfirma AG";
@@ -151,6 +162,115 @@ class VorschlagNachbearbeitungTest {
         assertThat(v.mandantIstAussteller()).isTrue();
         assertThat(v.partnerName()).isEqualTo("Kunde AG");
         assertThat(v.betrag()).isEqualByComparingTo("80.00");
+    }
+
+    @Test
+    void qrrBestaetigtVorgeschlageneRechnungsnummer() {
+        Vorschlag v = VorschlagNachbearbeitung.bearbeite(
+                roh("AUSGANGSRECHNUNG", "2026-003", new BigDecimal("0.8"), "INTERN"),
+                Optional.of(qrMitReferenz(qrr("2026", "003", '0'), null)), EIGENER_KOPF,
+                eigenerQrMandant(), ARTEN_MIT_QR_REFERENZ, EINGANG);
+
+        assertThat(v.belegnummer()).isEqualTo("2026-003");
+        assertThat(v.sicherheit().get(Feld.BELEGNUMMER)).isEqualByComparingTo("1");
+    }
+
+    @Test
+    void widerspruchZwischenQrrUndS1SenktSicherheitUndErsetztKeineNummer() {
+        String s1 = "//S1/10/2026-004/11/261101";
+        Vorschlag v = VorschlagNachbearbeitung.bearbeite(
+                roh("AUSGANGSRECHNUNG", "2026-004", BigDecimal.ONE, "INTERN"),
+                Optional.of(qrMitReferenz(qrr("2026", "003", '0'), s1)), EIGENER_KOPF + "\n2026-004",
+                eigenerQrMandant(), ARTEN_MIT_QR_REFERENZ, EINGANG);
+
+        assertThat(v.belegnummer()).isEqualTo("2026-004");
+        assertThat(v.herkunft()).containsEntry("belegnummer", "QR_S1");
+        assertThat(v.sicherheit().get(Feld.BELEGNUMMER)).isEqualByComparingTo("0.7");
+    }
+
+    @Test
+    void unpassendeLaengeUndNichtNullPraefixErsetzenKeineVorgeschlageneNummer() {
+        QrDaten falscheLaenge = qrMitReferenz("0".repeat(26), null);
+        QrDaten nichtNullPraefix = qrMitReferenz(qrr("2026", "003", '1'), null);
+        assertThat(falscheLaenge.gueltig()).isFalse();
+        assertThat(falscheLaenge.referenz()).hasSize(26);
+        assertThat(nichtNullPraefix.gueltig()).isTrue();
+
+        Vorschlag laenge = VorschlagNachbearbeitung.bearbeite(
+                roh("AUSGANGSRECHNUNG", "2026-004", new BigDecimal("0.8"), "INTERN"),
+                Optional.of(falscheLaenge), EIGENER_KOPF, eigenerQrMandant(), ARTEN_MIT_QR_REFERENZ, EINGANG);
+        Vorschlag praefix = VorschlagNachbearbeitung.bearbeite(
+                roh("AUSGANGSRECHNUNG", "2026-004", new BigDecimal("0.8"), "INTERN"),
+                Optional.of(nichtNullPraefix), EIGENER_KOPF, eigenerQrMandant(), ARTEN_MIT_QR_REFERENZ, EINGANG);
+
+        assertThat(laenge.belegnummer()).isEqualTo("2026-004");
+        assertThat(praefix.belegnummer()).isEqualTo("2026-004");
+        assertThat(praefix.sicherheit().get(Feld.BELEGNUMMER)).isEqualByComparingTo("0.8");
+    }
+
+    @Test
+    void falschePruefzifferUndFremdbelegBestaetigenDieRechnungsnummerNicht() {
+        String gueltig = qrr("2026", "003", '0');
+        char falschePruefziffer = gueltig.charAt(26) == '9' ? '0' : (char) (gueltig.charAt(26) + 1);
+        QrDaten ungueltig = qrMitReferenz(gueltig.substring(0, 26) + falschePruefziffer, null);
+        Vorschlag ungueltigerVorschlag = VorschlagNachbearbeitung.bearbeite(
+                roh("AUSGANGSRECHNUNG", "2026-004", new BigDecimal("0.8"), "INTERN"),
+                Optional.of(ungueltig), EIGENER_KOPF, eigenerQrMandant(), ARTEN_MIT_QR_REFERENZ, EINGANG);
+        Vorschlag fremderVorschlag = VorschlagNachbearbeitung.bearbeite(
+                roh("AUSGANGSRECHNUNG", "2026-004", new BigDecimal("0.8"), "INTERN"),
+                Optional.of(qrMitReferenz(gueltig, null)), FREMDER_KOPF, MANDANT, ARTEN_MIT_QR_REFERENZ, EINGANG);
+
+        assertThat(ungueltig.gueltig()).isFalse();
+        assertThat(ungueltigerVorschlag.belegnummer()).isEqualTo("2026-004");
+        assertThat(fremderVorschlag.mandantIstAussteller()).isFalse();
+        assertThat(fremderVorschlag.belegnummer()).isEqualTo("2026-004");
+        assertThat(fremderVorschlag.sicherheit().get(Feld.BELEGNUMMER))
+                .isEqualByComparingTo(VorschlagNachbearbeitung.BELEGNUMMER_HOECHSTENS);
+    }
+
+    @Test
+    void zeitgrenzeUndFehlendesMusterLassenNummerUnveraendert() {
+        AtomicLong uhr = new AtomicLong();
+        Merkmale.Frist frist = new Merkmale.Frist(Duration.ofNanos(1), () -> uhr.addAndGet(100));
+        VorschlagNachbearbeitung.Ergebnis mitZeitgrenze = VorschlagNachbearbeitung.bearbeiteMitProtokoll(
+                roh("AUSGANGSRECHNUNG", "2026-003", BigDecimal.ONE, "INTERN"),
+                Optional.of(qrMitReferenz(qrr("2026", "003", '0'), null)), EIGENER_KOPF,
+                eigenerQrMandant(), ARTEN_MIT_QR_REFERENZ, List.of(), EINGANG, frist);
+        String s1 = "//S1/10/2026-004/11/261101";
+        Vorschlag ohneMuster = VorschlagNachbearbeitung.bearbeite(
+                roh("AUSGANGSRECHNUNG", "2026-004", BigDecimal.ONE, "INTERN"),
+                Optional.of(qrMitReferenz(qrr("2026", "003", '0'), s1)), EIGENER_KOPF + "\n2026-004",
+                eigenerQrMandant(), ARTEN, EINGANG);
+
+        int qrMusterNr = ARTEN_MIT_QR_REFERENZ.stream().mapToInt(a -> a.belegnummerMuster().size()).sum() + 1;
+        assertThat(mitZeitgrenze.abgebrochen()).contains(qrMusterNr);
+        assertThat(mitZeitgrenze.vorschlag().belegnummer()).isEqualTo("2026-003");
+        assertThat(ohneMuster.belegnummer()).isEqualTo("2026-004");
+        assertThat(ohneMuster.sicherheit().get(Feld.BELEGNUMMER))
+                .isEqualByComparingTo("1");
+    }
+
+    private static ErfassungMandant eigenerQrMandant() {
+        return new ErfassungMandant("Testfirma AG", UID, List.of(FREMDE_IBAN), MANDANT.eigeneArten());
+    }
+
+    private static QrDaten qrMitReferenz(String referenz, String informationen) {
+        String[] zeilen = QrDatenTest.gueltigerPayload("80.00").split("\n", -1);
+        zeilen[3] = QR_IBAN_FREMD;
+        zeilen[27] = "QRR";
+        zeilen[28] = referenz;
+        return QrDaten.parse(String.join("\n", zeilen) + (informationen == null ? "" : "\n" + informationen))
+                .orElseThrow();
+    }
+
+    private static String qrr(String jahr, String nummer, char ersteStelle) {
+        String praefix = ersteStelle + "0".repeat(18) + jahr + nummer;
+        int[] tabelle = {0, 9, 4, 6, 8, 2, 7, 1, 3, 5};
+        int uebertrag = 0;
+        for (int i = 0; i < praefix.length(); i++) {
+            uebertrag = tabelle[(uebertrag + praefix.charAt(i) - '0') % 10];
+        }
+        return praefix + (10 - uebertrag) % 10;
     }
 
     private static QrDaten qrMitZahlungspflichtigem(String name, boolean eigenerBeleg, boolean gueltig) {

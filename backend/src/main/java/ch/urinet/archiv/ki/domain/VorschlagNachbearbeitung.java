@@ -1,6 +1,7 @@
 package ch.urinet.archiv.ki.domain;
 
 import ch.urinet.archiv.gemeinsam.domain.Normalisierer;
+import ch.urinet.archiv.gemeinsam.domain.RegexZeitgrenze;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -240,6 +241,29 @@ public final class VorschlagNachbearbeitung {
                     art = m.art();
                     sicherheit.put(Feld.ART, BigDecimal.ONE);
                     musterGesetzt = true;
+                }
+            }
+        }
+        if (aussteller && qrGueltig.isPresent()) {
+            QrDaten q = qrGueltig.orElseThrow();
+            ArtEintrag artMitMuster = art(arten, art).orElse(null);
+            if ("QRR".equals(q.referenztyp()) && q.referenz() != null && q.referenz().length() == 27
+                    && artMitMuster != null && artMitMuster.selbstAusgestellt()
+                    && artMitMuster.qrReferenzMuster() != null) {
+                int qrMusterNr = muster(arten).size() + 1;
+                RegexZeitgrenze.Ergebnis ergebnis = Merkmale.musterGruppen(artMitMuster.qrReferenzMuster(),
+                        q.referenz().substring(0, 26), List.of("jahr", "nr"), frist, frist.ende());
+                if (ergebnis.abgebrochen()) {
+                    abgebrochen.add(qrMusterNr);
+                } else if (ergebnis.trifft()) {
+                    String referenzNummer = ergebnis.gruppen().get("jahr") + "-" + ergebnis.gruppen().get("nr");
+                    if (referenzNummer.equals(belegnummer)) {
+                        sicherheit.put(Feld.BELEGNUMMER, BigDecimal.ONE);
+                        musterGesetzt = true;
+                    } else {
+                        sicherheit.put(Feld.BELEGNUMMER,
+                                sicherheit.get(Feld.BELEGNUMMER).min(BELEGNUMMER_HOECHSTENS));
+                    }
                 }
             }
         }

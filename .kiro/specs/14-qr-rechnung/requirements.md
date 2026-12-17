@@ -14,7 +14,7 @@ sicher, und dieselbe Rechnung aus zwei Quellen wird über Konto, Referenz und Be
 Grundlage ist der Auftrag von Fabian vom 17.12.2026. Fachliche Grundlagen sind die Schweizer Implementation Guidelines
 QR-Rechnung (IG) Version 2.3, gültig seit 22.11.2025, und Version 2.4, gültig ab 14.11.2026, sowie die
 Syntaxdefinition der Rechnungsinformationen von Swico (S1), Version 1.2. Die Entscheide E-QR1 bis E-QR6 stehen in
-`design.md`, Abschnitt «Entscheide»; E-QR1 bis E-QR4 und E-QR6 hat Fabian am 17.12.2026 entschieden, E-QR5 ist offen.
+`design.md`, Abschnitt «Entscheide»; Fabian hat sie am 17.12.2026 entschieden.
 
 Abgrenzung: Das Archiv markiert nie eine Rechnung als bezahlt und liest keinen Zahlstatus aus dem Code. Der KI-Aufruf
 bleibt bestehen (Art, Titel, Vertraulichkeit, Tags und alle Felder ohne Code kommen weiter aus dem Modell); Prompt und
@@ -195,17 +195,23 @@ verschlechtert.
 **User Story:** Als Inhaber möchte ich, dass bei meinen eigenen Rechnungen die Rechnungsnummer aus der QR-Referenz
 bestätigt wird, damit eine eingescannte Kopie sicher der richtigen Rechnung zugeordnet ist.
 
-Dieses Requirement wird umgesetzt (E-QR4 = A), sobald die Regel aus E-QR5 vorliegt und die Rechnungsnummer eindeutig
-aus der Referenz folgt. Welle 47 hängt nicht davon ab.
+Dieses Requirement wird nach dem Entscheid E-QR5 umgesetzt (E-QR4 = A). Die geprüfte Regel gilt für Rechnungen eines
+Jahres; Welle 47 hängt nicht davon ab.
 
 #### Acceptance Criteria
 
 1. WO für eine eigene Art in der Konfiguration des Mandanten ein `qr_referenz_muster` gesetzt ist (Spec 05), SOLL das
-   Archiv bei eigenen Belegen mit gültiger QRR die Belegnummer aus der Referenz ableiten und mit der vorgeschlagenen
-   Belegnummer vergleichen: Stimmen sie überein, trägt die Belegnummer Sicherheit 1.0; sonst markiert das Archiv sie
-   als «bitte prüfen».
+   Archiv bei eigenen Belegen mit gültiger QRR die ersten 26 Referenzstellen mit dem Muster auswerten und die aus den
+   Gruppen `jahr` und `nr` gebildete Belegnummer mit dem Vorschlag vergleichen. Bei Übereinstimmung trägt die
+   vorgeschlagene Belegnummer Sicherheit 1.0; bei Abweichung wird sie als «bitte prüfen» markiert und ihre Sicherheit
+   liegt unter der Prüfschwelle. Das Archiv ersetzt die vorgeschlagene Belegnummer nie. Ein fehlendes oder nicht
+   passendes Muster ändert den Vorschlag nicht. Ein Widerspruch zwischen QRR und Belegnummer aus S1 markiert die
+   Belegnummer ebenfalls als «bitte prüfen».
 2. Der Wert von `qr_referenz_muster` für den Mandanten `urinet` SOLL der Regel entsprechen, mit der
-   `rechnung_gen.py` die QR-Referenz aus der Rechnungsnummer bildet [offen: E-QR5]. Nachweis: Dokument.
+   `rechnung_gen.py` die QR-Referenz aus der Rechnungsnummer bildet: QRR-Stellen 1 bis 19 sind `0`, Stellen 20 bis 23
+   das vierstellige Jahr, Stellen 24 bis 26 die dreistellige laufende Nummer und Stelle 27 die Prüfziffer. Das Muster
+   lautet `^0{19}(?<jahr>20\d{2})(?<nr>\d{3})$`. Die Regel ist an eigenen Rechnungen eines Jahres geprüft; eine
+   Rechnung über mehrere Jahre ist damit nicht belegt. Nachweis: Dokument.
 3. Das Archiv SOLL `qr_referenz_muster` nur mit der Zeitgrenze `archiv.dokumentart.muster-zeitgrenze` auswerten; ein
    Muster, das sie überschreitet, gilt als «trifft nicht zu» und wird protokolliert (wie Spec 01, 7.9). Nachweis:
    JUnit.

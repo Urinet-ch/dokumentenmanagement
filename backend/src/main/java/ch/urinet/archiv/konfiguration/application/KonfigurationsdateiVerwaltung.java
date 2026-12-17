@@ -348,7 +348,7 @@ public class KonfigurationsdateiVerwaltung {
                     art.zusatzSchema(), art.vertraulichkeit(), art.aufbewahrung(), art.gesetzlichePflicht(),
                     art.aktiv(), art.selbstAusgestellt(), art.belegnummerMuster(), art.fremdbelegArt(),
                     art.ohneZahlungsdatenArt(), art.kiVorschlag(), art.kiFelder(), art.kiHinweise(),
-                    art.reihenfolge(), zuordnungen, art.zusatzFeldTypen());
+                    art.reihenfolge(), zuordnungen, art.zusatzFeldTypen(), art.qrReferenzMuster());
         }).toList();
         return new Konfiguration(datei.version(), datei.einstellungen(), artenMitKlassen,
                 klassen.values().stream().toList(), datei.regeln(), datei.kiTexte(), datei.dateinamenRegeln(),
@@ -521,14 +521,14 @@ public class KonfigurationsdateiVerwaltung {
                 new Aufbewahrungsregel(art.aufbewahrung().jahre(), ab, art.aufbewahrung().feld()),
                 art.gesetzlichePflicht(), art.aktiv(), art.selbstAusgestellt(), art.belegnummerMuster(),
                 art.fremdbelegArt(), art.ohneZahlungsdatenArt(), art.kiVorschlag(), art.kiFelder(),
-                art.kiHinweise(), art.reihenfolge());
+                art.kiHinweise(), art.reihenfolge(), art.qrReferenzMuster());
     }
 
     private static Dokumentart ohneArtVerweise(Dokumentart art) {
         return new Dokumentart(art.code(), art.name(), art.beschreibung(), art.gruppen(), art.pflichtfelder(),
                 art.zusatzSchema(), art.vertraulichkeit(), art.aufbewahrung(), art.gesetzlichePflicht(), art.aktiv(),
                 art.selbstAusgestellt(), art.belegnummerMuster(), null, null, art.kiVorschlag(), art.kiFelder(),
-                art.kiHinweise(), art.reihenfolge());
+                art.kiHinweise(), art.reihenfolge(), art.qrReferenzMuster());
     }
 
     private static Art mitAktivitaet(Art art, boolean aktiv) {
@@ -536,7 +536,7 @@ public class KonfigurationsdateiVerwaltung {
                 art.zusatzSchema(), art.vertraulichkeit(), art.aufbewahrung(), art.gesetzlichePflicht(), aktiv,
                 art.selbstAusgestellt(), art.belegnummerMuster(), art.fremdbelegArt(), art.ohneZahlungsdatenArt(),
                 art.kiVorschlag(), art.kiFelder(), art.kiHinweise(), art.reihenfolge(), art.klassifikationen(),
-                art.zusatzFeldTypen());
+                art.zusatzFeldTypen(), art.qrReferenzMuster());
     }
 
     private static Klassifikation mitAktivitaet(Klassifikation klasse, boolean aktiv) {

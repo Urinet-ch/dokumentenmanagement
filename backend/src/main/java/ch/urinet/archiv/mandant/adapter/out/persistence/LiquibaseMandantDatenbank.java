@@ -139,8 +139,9 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
         String sql = "insert into " + schema + ".dokumentart (code, name, gruppen, pflichtfelder, zusatz_schema, "
                 + "vertraulichkeit, aufbewahrung_jahre, aufbewahrung_ab, gesetzliche_pflicht, aktiv, beschreibung, "
                 + "selbst_ausgestellt, belegnummer_muster, fremdbeleg_art, ohne_zahlungsdaten_art, ki_vorschlag, "
-                + "ki_felder, ki_hinweise, reihenfolge, aufbewahrung_feld) values (?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?, ?, ?, "
-                + "?, null, null, ?, ?, ?, ?, ?) on conflict (code) do nothing returning code";
+                + "ki_felder, ki_hinweise, reihenfolge, aufbewahrung_feld, qr_referenz_muster) "
+                + "values (?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?, ?, ?, ?, null, null, ?, ?, ?, ?, ?, ?) "
+                + "on conflict (code) do nothing returning code";
         String referenzenAktualisieren = "update " + schema
                 + ".dokumentart set fremdbeleg_art = ?, ohne_zahlungsdaten_art = ? where code = ?";
         try (Connection verbindung = eigentuemer.oeffnen(); PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
@@ -169,6 +170,7 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
                     einfuegen.setString(16, art.kiHinweise());
                     einfuegen.setInt(17, art.reihenfolge());
                     einfuegen.setString(18, art.aufbewahrungFeld());
+                    einfuegen.setString(19, art.qrReferenzMuster());
                     try (ResultSet eingefuegt = einfuegen.executeQuery()) {
                         if (eingefuegt.next()) {
                             referenzen.setString(1, art.fremdbelegArt());

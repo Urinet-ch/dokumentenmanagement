@@ -27,6 +27,7 @@ export interface DokumentartAenderung {
     aktiv?: boolean;
     selbstAusgestellt?: boolean;
     belegnummerMuster?: Array<string>;
+    qrReferenzMuster?: string | null;
     fremdbelegArt?: string;
     ohneZahlungsdatenArt?: string;
     kiVorschlag?: boolean;
