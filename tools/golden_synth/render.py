@@ -17,6 +17,7 @@ from reportlab.pdfgen import canvas
 from svglib.svglib import svg2rlg
 
 from .modell import QrAngaben
+from . import pruefziffern as pz
 
 _FONTS = Path(__file__).parent / "fonts"
 pdfmetrics.registerFont(TTFont("Vera", "Vera.ttf"))
@@ -125,19 +126,29 @@ class A4Dokument:
     umbruch_nach: int | None = None
     uebertrag: str | None = None
     seite: str = "Seite"
+    weitere_qr: list[QrAngaben] = field(default_factory=list)
 
 
 def qr_bill(q: QrAngaben) -> QRBill:
-    return QRBill(
+    referenz = q.referenz
+    if q.referenz_pruefziffer_ungueltig and referenz:
+        gueltige_referenz = referenz[:26] + str(pz.mod10_rekursiv(referenz[:26]))
+    else:
+        gueltige_referenz = referenz
+    bill = QRBill(
         account=q.konto,
-        creditor=q.empfaenger.qr_adresse(),
+        creditor=q.empfaenger.qr_adresse(q.zahlungsempfaenger_adresstyp),
         amount=None if q.betrag is None else f"{q.betrag:.2f}",
         currency=q.waehrung,
-        debtor=q.zahler.qr_adresse() if q.zahler else None,
-        reference_number=q.referenz,
+        debtor=q.zahler.qr_adresse(q.zahlungspflichtiger_adresstyp) if q.zahler else None,
+        reference_number=gueltige_referenz,
         additional_information=q.mitteilung,
+        billing_information=q.rechnungsinformationen,
         language=q.sprache,
     )
+    if q.referenz_pruefziffer_ungueltig:
+        bill.reference_number = referenz
+    return bill
 
 
 def _qr_zeichnen(c: canvas.Canvas, q: QrAngaben) -> None:
@@ -307,6 +318,9 @@ def a4(dok: A4Dokument, stil: Stil) -> bytes:
     if dok.qr:
         _qr_zeichnen(c, dok.qr)
     c.showPage()
+    for qr in dok.weitere_qr:
+        _qr_zeichnen(c, qr)
+        c.showPage()
     c.save()
     return puffer.getvalue()
 

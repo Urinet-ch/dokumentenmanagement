@@ -23,7 +23,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - Betrifft die Kriterien 1.3, 2.4, 4.2, 7.3, 8.1 und 8.2; deren Nachweis liefern die Umsetzungsaufgaben.
   - Erledigt am 17.12.2026 für E-QR1 bis E-QR4 und E-QR6 (jeweils A). E-QR5 bleibt offen und gehört zu 48.2.
 
-- [ ] 47.2 `QrPruefung` in der Domain [Backend]
+- [x] 47.2 `QrPruefung` in der Domain [Backend]
   - `ki/domain/QrPruefung` und `QrErgebnis` nach design.md «Prüfungen» und «Datenstruktur»; `QrDaten.parse` nutzt sie.
   - Grenzen vor dem Zerlegen: 997 Zeichen, Feldlängen nach IG; Adresstyp `S` und `K`.
   - JUnit `QrPruefungTest`: Beispiele der IG und von ISO 11649, je Grund ein Gegenbeispiel.
@@ -61,7 +61,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 4.1, 4.2, 4.3_
   - _Abhängig von: 47.3_
 
-- [ ] 47.7 Synthetische Testbelege erweitern [QA]
+- [x] 47.7 Synthetische Testbelege erweitern [QA]
   - `tools/golden_synth/`: Varianten mit Rechnungsinformationen S1, zwei Codes, Adresstyp `K`, ungültiger Prüfziffer
     der Referenz; Tests unter `tools/golden_synth/tests/`. Ausgabe nur ausserhalb des Repos.
   - _Anforderungen: 7.5_
