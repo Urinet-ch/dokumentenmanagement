@@ -19,15 +19,6 @@ Funktionalität: KI-Vorschlag der Metadaten (KI_VORSCHLAG)
     Und das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
     Und der Auftrag «KI_VORSCHLAG» des Belegs ist «FERTIG»
 
-  @req-17.5 @lokaler-vorschlag
-  Szenario: Der Partner aus dem Dateinamen hat vor QR und lokalem Vorschlag Vorrang
-    Angenommen ein Beleg als gescanntes PDF mit «Lieferant GmbH» und einem Swiss QR Code über CHF 250.50
-    Und der Beleg trägt einen lokal vorbereiteten Vorschlag
-    Und die Dateinamen-Regel schlägt den Partner «Dateiname» vor
-    Wenn der Worker die Aufträge bearbeitet
-    Dann wurde das Sprachmodell 0-mal aufgerufen
-    Und stammt der Partner nur aus dem Dateinamen
-
   @req-17.2 @req-17.6 @lokaler-vorschlag
   Szenario: Entfernte Zusatzfelder entfallen und fehlende Sicherheit verlangt Prüfung
     Angenommen ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-123»

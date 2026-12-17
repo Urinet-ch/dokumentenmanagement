@@ -280,28 +280,20 @@ public class MetadatenExtraktion {
         List<KiKlassifikation> klassifikationen = klassifikationen(konfig, kiArten);
         VorschlagNachbearbeitung.Ergebnis ergebnis = VorschlagNachbearbeitung.bearbeiteMitProtokoll(
                 roh, eingabe.qr(), eingabe.text(), mandant, kiArten, klassifikationen, eingabe.eingang(),
-                Merkmale.Frist.cpu(musterZeitgrenze), true);
+                Merkmale.Frist.cpu(musterZeitgrenze), true,
+                alleArten.stream().anyMatch(a -> a.gruppen().contains("finanz")));
         ergebnis.abgebrochen().forEach(nr -> LOG.warnf(
                 "Belegnummer-Muster %d für Dokument %s nach %s abgebrochen, gilt als nicht zutreffend", nr,
                 eingabe.dokumentId(), musterZeitgrenze));
         Vorschlag v = ergebnis.vorschlag();
-        boolean qrPartner = eingabe.qr().filter(q -> q.zahlungsempfaenger() != null
-                        && !q.zahlungsempfaenger().isBlank())
-                .filter(q -> mandant.ibans().stream().noneMatch(iban -> iban.replaceAll("\\s+", "")
-                        .equalsIgnoreCase(q.iban() == null ? "" : q.iban().replaceAll("\\s+", ""))))
-                .isPresent();
+        boolean qrPartner = ergebnis.qrFelder().contains("partnerName");
         boolean dateinamePartner = eingabe.dateinameRegel().map(t -> t.felder().get("partner"))
                 .filter(p -> !p.isBlank()).isPresent();
-        boolean partnerWiederherstellen = !qrPartner && eingabe.qr().isPresent();
-        String partner = partnerWiederherstellen ? roh.partnerName() : v.partnerName();
+        String partner = v.partnerName();
         boolean partnerVorhanden = partner != null && !partner.isBlank();
-        String iban = partnerWiederherstellen ? roh.partnerIban() : v.partnerIban();
         Map<Feld, BigDecimal> sicherheit = new EnumMap<>(Feld.class);
         sicherheit.putAll(v.sicherheit());
-        if (partnerWiederherstellen) {
-            sicherheit.put(Feld.PARTNER, roh.sicherheit().getOrDefault(Feld.PARTNER, BigDecimal.ZERO));
-        }
-        Map<String, String> herkunft = new LinkedHashMap<>();
+        Map<String, String> herkunft = new LinkedHashMap<>(v.herkunft());
         if (ergebnis.artAusRohvorschlag()) {
             setzen(herkunft, "art", v.art());
         }
@@ -312,14 +304,14 @@ public class MetadatenExtraktion {
         }
         setzen(herkunft, "belegnummer", v.belegnummer());
         setzen(herkunft, "richtung", v.richtung());
-        if (!ergebnis.betragAusQr()) {
+        if (!ergebnis.qrFelder().contains("betrag")) {
             setzen(herkunft, "betrag", v.betrag());
         }
-        if (eingabe.qr().isEmpty()) {
+        if (!ergebnis.qrFelder().contains("waehrung")) {
             setzen(herkunft, "waehrung", v.waehrung());
         }
         setzen(herkunft, "faelligkeit", v.faelligkeit());
-        if (eingabe.qr().isEmpty() || eingabe.qr().get().referenz() == null) {
+        if (!ergebnis.qrFelder().contains("qrReferenz")) {
             setzen(herkunft, "qrReferenz", v.qrReferenz());
         }
         if (!v.tags().isEmpty()) {
@@ -328,7 +320,7 @@ public class MetadatenExtraktion {
         v.dynamischeWerte().keySet().forEach(feld -> herkunft.put(feld, "LOKAL"));
         Vorschlag lokal = new Vorschlag(v.art(), v.titel(), v.datum(), partner,
                 qrPartner || dateinamePartner || !partnerVorhanden ? null : v.partnerUid(),
-                dateinamePartner || !partnerVorhanden ? null : iban,
+                dateinamePartner || !partnerVorhanden ? null : v.partnerIban(),
                 qrPartner || dateinamePartner || !partnerVorhanden ? null : v.partnerEmail(),
                 v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(), v.qrReferenz(),
                 v.vertraulichkeit(), v.tags(), sicherheit, v.mandantIstAussteller(), v.umstufung(),
@@ -338,7 +330,7 @@ public class MetadatenExtraktion {
 
     private static void setzen(Map<String, String> herkunft, String name, Object wert) {
         if (wert != null) {
-            herkunft.put(name, "LOKAL");
+            herkunft.putIfAbsent(name, "LOKAL");
         }
     }
 

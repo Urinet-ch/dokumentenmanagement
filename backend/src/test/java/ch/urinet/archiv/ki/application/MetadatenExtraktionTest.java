@@ -94,7 +94,7 @@ class MetadatenExtraktionTest {
         Rohvorschlag roh = new Rohvorschlag("ENTFERNT", "Beleg", null, "Partner", null,
                 "iban", null, "123", null, new BigDecimal("12.34"), "CHF", null, null, null, List.of(),
                 Map.of(), Map.of("zusatz.sitzung", "2026-11-17"), Map.of());
-        MetadatenExtraktion extraktion = extraktion(konfiguration(false, false), new java.util.ArrayList<>(), roh);
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, true), new java.util.ArrayList<>(), roh);
         Vorschlag v = extraktion.lokalVorschlagen(eingabe(), roh).orElseThrow();
         assertThat(v.art()).isNull();
         assertThat(v.sicherheit().get(Feld.ART)).isEqualByComparingTo("0");
@@ -102,6 +102,75 @@ class MetadatenExtraktionTest {
         assertThat(v.titel()).isEqualTo("Beleg");
         assertThat(v.betrag()).isEqualByComparingTo("12.34");
         assertThat(v.partnerIban()).isEqualTo("iban");
+    }
+
+    @Test
+    @Tag("req-17.2")
+    void lokalerVorschlagOhneFinanzartEntferntFinanzwerteAuchAusQr() {
+        Rohvorschlag roh = new Rohvorschlag("ENTFERNT", "Beleg", null, "Partner", null,
+                "iban", null, "123", "AUSGABE", new BigDecimal("12.34"), "CHF", "2026-12-01",
+                "referenz", null, List.of(), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, false), new java.util.ArrayList<>(), roh);
+        QrDaten qr = new QrDaten("qr-iban", new BigDecimal("42.00"), "EUR", "QRR", "qr-referenz", "QR");
+
+        for (Optional<QrDaten> code : List.of(Optional.<QrDaten>empty(), Optional.of(qr))) {
+            var eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(), new MandantCode("test"), "",
+                    code, Optional.empty(), LocalDate.of(2026, 11, 18), Optional.empty());
+            Vorschlag v = extraktion.lokalVorschlagen(eingabe, roh).orElseThrow();
+
+            assertThat(v.art()).isNull();
+            assertThat(v.titel()).isEqualTo("Beleg");
+            assertThat(v.partnerName()).isEqualTo(code.isPresent() ? "QR" : "Partner");
+            assertThat(v.partnerIban()).isNull();
+            assertThat(v.belegnummer()).isNull();
+            assertThat(v.richtung()).isNull();
+            assertThat(v.betrag()).isNull();
+            assertThat(v.waehrung()).isNull();
+            assertThat(v.faelligkeit()).isNull();
+            assertThat(v.qrReferenz()).isNull();
+            assertThat(v.sicherheit()).doesNotContainKeys(Feld.BELEGNUMMER, Feld.RICHTUNG, Feld.BETRAG,
+                    Feld.WAEHRUNG, Feld.FAELLIGKEIT, Feld.QR_REFERENZ);
+        }
+    }
+
+    @Test
+    @Tag("req-17.2")
+    void aktiveFinanzartOhneKiVorschlagErhaeltFinanzfelder() {
+        Konfiguration basis = konfiguration(false, false);
+        Konfiguration.Art finanzart = new Konfiguration.Art("FINANZ", "Finanz", null, List.of("finanz"),
+                List.of(), Konfiguration.OHNE_ZUSATZ, "INTERN", new Konfiguration.Aufbewahrung(null, null),
+                false, true, false, List.of(), null, null, false, List.of(), null, 0, List.of());
+        Konfiguration konfig = new Konfiguration(basis.version(), basis.einstellungen(),
+                List.of(basis.arten().getFirst(), finanzart), basis.klassifikationen(), basis.regeln(), basis.kiTexte());
+        Rohvorschlag roh = new Rohvorschlag("FINANZ", "Beleg", null, "Partner", null,
+                "iban", null, "123", null, new BigDecimal("12.34"), "CHF", null, null, null, List.of(), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfig, new java.util.ArrayList<>(), roh);
+
+        Vorschlag v = extraktion.lokalVorschlagen(eingabe(), roh).orElseThrow();
+
+        assertThat(v.art()).isNull();
+        assertThat(v.betrag()).isEqualByComparingTo("12.34");
+        assertThat(v.partnerIban()).isEqualTo("iban");
+    }
+
+    @Test
+    @Tag("req-17.5")
+    void fehlenderQrBetragBehaeltLokaleHerkunftUndQrWaehrungNicht() {
+        Rohvorschlag roh = new Rohvorschlag("PROTOKOLL", "Beleg", null, "Partner", null,
+                "iban", null, "123", null, new BigDecimal("12.34"), "CHF", null, "referenz", null,
+                List.of(), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, true), new java.util.ArrayList<>(), roh);
+        QrDaten qr = new QrDaten("qr-iban", null, "EUR", "NON", null, "QR");
+        var eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(), new MandantCode("test"), "",
+                Optional.of(qr), Optional.empty(), LocalDate.of(2026, 11, 18), Optional.empty());
+
+        Vorschlag v = extraktion.lokalVorschlagen(eingabe, roh).orElseThrow();
+
+        assertThat(v.betrag()).isEqualByComparingTo("12.34");
+        assertThat(v.waehrung()).isEqualTo("EUR");
+        assertThat(v.qrReferenz()).isEqualTo("referenz");
+        assertThat(v.herkunft()).containsEntry("betrag", "LOKAL").containsEntry("qrReferenz", "LOKAL")
+                .doesNotContainKeys("waehrung", "partnerName");
     }
 
     @Test

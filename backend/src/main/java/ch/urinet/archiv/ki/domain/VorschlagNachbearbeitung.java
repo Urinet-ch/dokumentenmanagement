@@ -8,11 +8,13 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -52,9 +54,10 @@ public final class VorschlagNachbearbeitung {
     }
 
     public record Ergebnis(Vorschlag vorschlag, List<Integer> abgebrochen, boolean artAusRohvorschlag,
-                           boolean betragAusQr) {
+                           Set<String> qrFelder) {
         public Ergebnis {
             abgebrochen = List.copyOf(abgebrochen);
+            qrFelder = Set.copyOf(qrFelder);
         }
     }
 
@@ -69,7 +72,17 @@ public final class VorschlagNachbearbeitung {
                                                   ErfassungMandant mandant, List<ArtEintrag> arten,
                                                   List<KiKlassifikation> klassifikationen, LocalDate eingang,
                                                   Merkmale.Frist frist, boolean lokalerVorschlag) {
+        return bearbeiteMitProtokoll(v, qr, text, mandant, arten, klassifikationen, eingang, frist, lokalerVorschlag,
+                arten.stream().anyMatch(a -> a.gruppen().contains("finanz")));
+    }
+
+    public static Ergebnis bearbeiteMitProtokoll(Rohvorschlag v, Optional<QrDaten> qr, String text,
+                                                  ErfassungMandant mandant, List<ArtEintrag> arten,
+                                                  List<KiKlassifikation> klassifikationen, LocalDate eingang,
+                                                  Merkmale.Frist frist, boolean lokalerVorschlag,
+                                                  boolean finanzartAktiv) {
         Map<Feld, BigDecimal> sicherheit = new EnumMap<>(Feld.class);
+        Set<String> qrFelder = new HashSet<>();
         for (Feld f : Feld.values()) {
             if (!f.mitSicherheit()) {
                 continue;
@@ -104,6 +117,7 @@ public final class VorschlagNachbearbeitung {
         if (qr.isPresent()) {
             QrDaten q = qr.get();
             waehrung = q.waehrung();
+            qrFelder.add("waehrung");
             sicherheit.put(Feld.WAEHRUNG, BigDecimal.ONE);
             if (q.betragUngueltig()) {
                 betrag = null;
@@ -111,16 +125,19 @@ public final class VorschlagNachbearbeitung {
             } else if (betrag(q.betrag()) != null) {
                 betrag = betrag(q.betrag());
                 sicherheit.put(Feld.BETRAG, BigDecimal.ONE);
+                qrFelder.add("betrag");
             }
             if (q.referenz() != null) {
                 qrReferenz = q.referenz();
                 sicherheit.put(Feld.QR_REFERENZ, BigDecimal.ONE);
+                qrFelder.add("qrReferenz");
             }
             // Zahlungsempfänger ist nur bei fremden Belegen die Gegenpartei
-            if (!qrVomMandant) {
+            if (!qrVomMandant && (!lokalerVorschlag || !leer(q.zahlungsempfaenger()))) {
                 partner = q.zahlungsempfaenger();
                 partnerIban = q.iban();
                 sicherheit.put(Feld.PARTNER, BigDecimal.ONE);
+                qrFelder.add("partnerName");
             }
         }
 
@@ -191,7 +208,7 @@ public final class VorschlagNachbearbeitung {
         // ohne Art keine Vorbelegung (das Dokument gilt bis zur Bestätigung als PERSONAL)
         String vertraulichkeit = standard.orElse(null);
         sicherheit.put(Feld.VERTRAULICHKEIT, sicherheit.get(Feld.ART));
-        if (!lokalerVorschlag && arten.stream().noneMatch(a -> a.gruppen().contains("finanz"))) {
+        if (!finanzartAktiv) {
             finanzwerteEntfernen(sicherheit);
             partnerIban = null;
             belegnummer = null;
@@ -205,11 +222,11 @@ public final class VorschlagNachbearbeitung {
         dynamischeWerte.keySet().forEach(feld -> dynamischeSicherheit.put(feld,
                 wert(v.dynamischeSicherheit().get(feld))));
         Vorschlag vorschlag = new Vorschlag(art, leer(v.titel()) ? null : v.titel().strip(), datum, partner,
-                v.partnerUid(), partnerIban, v.partnerEmail(), belegnummer, v.richtung(), betrag, waehrung,
+                v.partnerUid(), partnerIban, v.partnerEmail(), belegnummer,
+                lokalerVorschlag && !finanzartAktiv ? null : v.richtung(), betrag, waehrung,
                 faelligkeit, qrReferenz, vertraulichkeit, v.tags(), sicherheit, aussteller, umstufung,
                 dynamischeWerte, dynamischeSicherheit, Map.of(), List.of(), v.steuerVorschlaege());
-        boolean betragAusQr = qr.filter(q -> !q.betragUngueltig() && betrag(q.betrag()) != null).isPresent();
-        return new Ergebnis(vorschlag, abgebrochen, art != null && !musterGesetzt && umstufung == null, betragAusQr);
+        return new Ergebnis(vorschlag, abgebrochen, art != null && !musterGesetzt && umstufung == null, qrFelder);
     }
 
     private record ArtMuster(String muster, String art) {
