@@ -3,7 +3,9 @@ package ch.urinet.archiv.ki.adapter.out.langchain4j;
 import ch.urinet.archiv.ki.application.KiPort;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.QrDaten;
+import ch.urinet.archiv.ki.domain.QrErgebnis;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -74,6 +76,19 @@ class ErfassungQrTest {
         QrDaten daten = QrDaten.parse(payload).orElseThrow();
 
         assertThat(daten.gueltig()).isFalse();
+        assertThat(ErfassungPrompt.qr(Optional.of(daten))).isEqualTo("keiner gefunden");
+    }
+
+    @Test
+    @Tag("spec-14")
+    @Tag("req-1.5")
+    @Tag("req-1.6")
+    void ueberlangerCodeKommtNichtInDenPrompt() {
+        String text = payload("x".repeat(71), "CHF", "RF18539007547034")
+                .replace("CH4431999123000889012", "CH9300762011623852957");
+        QrDaten daten = QrDaten.parse(text).orElseThrow();
+
+        assertThat(daten.pruefergebnis().grund()).isEqualTo(QrErgebnis.Grund.QR_LAENGE);
         assertThat(ErfassungPrompt.qr(Optional.of(daten))).isEqualTo("keiner gefunden");
     }
 
