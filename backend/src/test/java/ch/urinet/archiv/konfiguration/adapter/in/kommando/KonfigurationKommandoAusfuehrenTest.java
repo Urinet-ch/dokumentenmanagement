@@ -220,7 +220,6 @@ class KonfigurationKommandoAusfuehrenTest {
         assertThat(ausfuehren("einspielen", MANDANT, abweichend.toString(), "--wer", "probe", "--grund", "x"))
                 .isEqualTo(1);
         assertThat(anzahlVersionen()).isEqualTo(versionen);
-        assertThat(anzahlVersionen()).isEqualTo(versionen);
 
         assertThat(ausfuehrenLokal("einspielen", MANDANT, abweichend.toString(), "--wer", "probe", "--grund",
                 "lokal")).isZero();

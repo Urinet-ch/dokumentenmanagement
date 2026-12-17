@@ -74,8 +74,11 @@ public class KonfigurationKommando {
 
     /** Ein gepacktes Artefakt gilt immer als {@code prod}, auch mit gesetztem Profil {@code lokal}. */
     private static boolean lokalAktiv() {
-        List<String> profile = ConfigUtils.getProfiles();
-        return profile.contains("lokal") && !profile.contains("prod") && LaunchMode.current() != LaunchMode.NORMAL;
+        return lokalAktiv(ConfigUtils.getProfiles(), LaunchMode.current());
+    }
+
+    static boolean lokalAktiv(List<String> profile, LaunchMode modus) {
+        return profile.contains("lokal") && !profile.contains("prod") && modus != LaunchMode.NORMAL;
     }
 
     enum Operation {
