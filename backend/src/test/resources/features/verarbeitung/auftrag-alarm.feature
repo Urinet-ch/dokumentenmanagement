@@ -57,6 +57,13 @@ Funktionalität: Alarm für endgültig fehlgeschlagene Aufträge
     Dann ist der Auftragsalarm für «urinet» genau einmal versandt und markiert
 
   @req-16.4 @req-16.7
+  Szenario: Parallele Worker melden ohne bestehende Taktzeile dasselbe Bündel nur einmal
+    Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
+    Und in jedem Mandanten sind 1 neue Fehleraufträge
+    Wenn zwei Worker gleichzeitig ohne Taktzeile Auftragsalarme für «urinet» melden
+    Dann ist der Auftragsalarm für «urinet» genau einmal versandt und markiert
+
+  @req-16.4 @req-16.7
   Szenario: Ein grosses Bündel wird in begrenzten Mails gemeldet
     Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
     Und in jedem Mandanten sind 201 neue Fehleraufträge
@@ -90,3 +97,13 @@ Funktionalität: Alarm für endgültig fehlgeschlagene Aufträge
     Dann nur gemeldete Ereignisse von «urinet» sind bereinigt und offene bleiben bestehen
     Wenn der Auftragsalarm-Speicher nur für «vhf-gsk» läuft
     Dann gemeldete Ereignisse nach 90 Tagen sind bereinigt, offene bleiben bestehen
+
+  @req-16.4 @req-16.7
+  Szenario: Bereinigte Ereignisse werden auch bei späteren Läufen nicht erneut gemeldet
+    Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet
+    Und in jedem Mandanten gibt es gemeldete und offene Ereignisse von vor 90 Tagen
+    Wenn der Auftragsalarm in Stufe «A» läuft
+    Und eine Stunde seit dem Auftragsalarm vergangen ist
+    Und der Auftragsalarm in Stufe «A» läuft
+    Dann gemeldete Ereignisse nach 90 Tagen sind bereinigt, offene bleiben bestehen
+    Und die bereinigten Ereignisse werden nicht erneut gemeldet
