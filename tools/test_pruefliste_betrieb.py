@@ -140,7 +140,7 @@ class PrueflisteBetriebTest(unittest.TestCase):
             self.assertEqual("NICHT PRÜFBAR", pb.status_hilfspruefung(Path("x"))[0])
 
     def test_routenvergleich_mit_abweichungen_und_fehlenden_angaben(self):
-        pfad = ROOT / "docs/sicherheit/oeffentliche-routen.json"
+        pfad = ROOT / "deploy/infomaniak/oeffentliche-routen.json"
         soll = pr.soll_lesen(pfad)
         with patch.object(pr, "laufende_dienste", return_value=copy.deepcopy(soll)):
             self.assertEqual(["S01-ROUTEN api OK Soll=5 Ist=5",

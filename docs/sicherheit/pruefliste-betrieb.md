@@ -29,7 +29,7 @@ ganzen Stunden angezeigt; Laufstatus, Frist und weitere Artefakte sind von Hand 
 Fehlende Rechte oder Angaben sind «NICHT PRÜFBAR». Der Compose-Vergleich unterstützt die
 im freigegebenen Checkout verwendeten einfachen Formen; andere Formen bleiben offen.
 Für S01 vergleicht die Zusatzprüfung die HTTP-Routenlabels laufender Container des
-Archiv-Projekts mit `docs/sicherheit/oeffentliche-routen.json`. Sie zeigt je Dienst nur
+Archiv-Projekts mit `deploy/infomaniak/oeffentliche-routen.json`. Sie zeigt je Dienst nur
 Status und Anzahl der Soll- und Ist-Regeln; fehlende Container, Labels oder nicht unterstützte
 Regeln bleiben «NICHT PRÜFBAR». Der Vergleich prüft weder andere Traefik-Anbieter noch die
 Erreichbarkeit und ersetzt die geschützte Ansicht und die passive Baseline nicht.

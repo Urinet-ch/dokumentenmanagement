@@ -604,7 +604,7 @@ class DeployHaertungTest {
 
     @Test
     void oeffentlicheRoutenEntsprechenDemSollstand() throws IOException {
-        Map<String, Object> soll = yaml(REPO.resolve("docs/sicherheit/oeffentliche-routen.json"));
+        Map<String, Object> soll = yaml(REPO.resolve("deploy/infomaniak/oeffentliche-routen.json"));
         Map<String, Map<String, String>> labels = labels();
         assertThat(pfadregeln(labels)).isEqualTo(soll);
         labels.get("api").put("traefik.http.routers.gegenprobe.rule",

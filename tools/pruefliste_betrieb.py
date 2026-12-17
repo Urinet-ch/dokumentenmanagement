@@ -109,7 +109,7 @@ def main() -> int:
         abweichung |= " ABWEICHUNG" in meldung
         unvollstaendig |= " NICHT PRÜFBAR" in meldung
 
-    for meldung in pr.pruefen(ROOT / "docs/sicherheit/oeffentliche-routen.json"):
+    for meldung in pr.pruefen(ROOT / "deploy/infomaniak/oeffentliche-routen.json"):
         print(meldung)
         abweichung |= " ABWEICHUNG" in meldung
         unvollstaendig |= " NICHT PRÜFBAR" in meldung
