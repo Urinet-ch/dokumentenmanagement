@@ -17,6 +17,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.client.j2se.MatrixToImageWriter;
+import com.google.zxing.qrcode.QRCodeWriter;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
@@ -98,7 +101,7 @@ class VorschlagKommandoTest {
         JsonNode inhalt = JSON.readTree(Files.readAllBytes(datei));
         assertThat(inhalt.path("format").asText()).isEqualTo("urinet-vorschlag-v1");
         assertThat(inhalt.path("sha256").asText()).isEqualTo(sha256(original));
-        assertThat(inhalt.path("modell").asText()).isNotBlank();
+        assertThat(inhalt.path("modell").asText()).isEqualTo("synthetisches-modell");
         assertThat(inhalt.path("felder").path("art").path("wert").asText()).isEqualTo("KI_PROBE");
         assertThat(inhalt.path("felder").has("steuerVorschlaege")).isFalse();
         assertThat(Files.readAllBytes(original)).isEqualTo(PDF);
@@ -127,6 +130,26 @@ class VorschlagKommandoTest {
     }
 
     @Test
+    void fehlendeUndNullSicherheitBleibenAufDemAuswertungswegLeer() throws Exception {
+        ObjectNode vorschlag = (ObjectNode) JSON.readTree(vorschlag("KI_PROBE"));
+        ObjectNode sicherheit = (ObjectNode) vorschlag.path("sicherheit");
+        sicherheit.putNull("titel");
+        sicherheit.putNull("datum");
+        modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(vorschlag.toString()))));
+        Files.write(ordner.resolve("beleg.pdf"), PDF);
+
+        Lauf lauf = lauf(kommando("http://localhost:1/v1"));
+
+        assertThat(lauf.exit()).isZero();
+        var roh = new VorschlagsdateiJsonAdapter().lesen(
+                Files.readAllBytes(ordner.resolve("beleg.pdf.vorschlag.json"))).rohvorschlag();
+        assertThat(roh.titel()).isEqualTo("Synthetischer Beleg");
+        assertThat(roh.datum()).isEqualTo("2026-03-10");
+        assertThat(roh.sicherheit()).doesNotContainKeys(
+                ch.urinet.archiv.ki.domain.Feld.TITEL, ch.urinet.archiv.ki.domain.Feld.DATUM);
+    }
+
+    @Test
     void antwortAusserhalbDesSchemasErgibtKeineDateiUndExit1MitEinerNachfrage() throws Exception {
         Files.write(ordner.resolve("beleg-c.pdf"), PDF);
 
@@ -149,7 +172,8 @@ class VorschlagKommandoTest {
 
         VorschlagKommando kommando = kommando("http://localhost:1/v1");
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
-        int exit = ausserhalbDerAnfrage(() -> kommando.ausfuehren(new VorschlagKommando.Aufruf(MANDANT, ordner),
+        int exit = ausserhalbDerAnfrage(() -> kommando.ausfuehren(
+                new VorschlagKommando.Aufruf(MANDANT, ordner, "synthetisches-modell"),
                 List.of("dev"), new PrintStream(aus), new PrintStream(aus)));
         assertThat(exit).isEqualTo(1);
         assertThat(modell.find(postRequestedFor(urlPathEqualTo(PFAD)))).isEmpty();
@@ -169,9 +193,62 @@ class VorschlagKommandoTest {
         assertThat(VorschlagKommando.profilErlaubt(List.of("lokal"))).isTrue();
         assertThat(VorschlagKommando.profilErlaubt(List.of("lokal", "prod"))).isFalse();
         assertThat(VorschlagKommando.profilErlaubt(List.of("dev"))).isFalse();
-        assertThat(VorschlagKommando.lesen(List.of("auswerten", "urinet", "/tmp/x"))).isPresent();
+        assertThat(VorschlagKommando.lesen(List.of("auswerten", "urinet", "/tmp/x",
+                "--modell", "modell"))).isPresent();
+        assertThat(VorschlagKommando.lesen(List.of("auswerten", "urinet", "/tmp/x"))).isEmpty();
         assertThat(VorschlagKommando.lesen(List.of("auswerten", "urinet"))).isEmpty();
         assertThat(VorschlagKommando.lesen(List.of("pruefen", "urinet", "/tmp/x"))).isEmpty();
+    }
+
+    @Test
+    void pdfUndBildNutzenLayoutQrUndBildweg() throws Exception {
+        modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(vorschlag("KI_PROBE")))));
+        Files.write(ordner.resolve("a.pdf"), PDF);
+        Files.write(ordner.resolve("b.png"), new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+        String spc = String.join("\n", "SPC", "0200", "1", "CH4431999123000889012", "S", "Muster AG", "Testweg",
+                "1", "6000", "Luzern", "CH", "", "", "", "", "", "", "", "12.50", "CHF", "S",
+                "Testfirma AG", "Testweg", "2", "6460", "Altdorf", "CH", "NON", "", "Probe", "EPD");
+        Path seite = arbeit.resolve("seite.png");
+        MatrixToImageWriter.writeToPath(new QRCodeWriter().encode(spc, BarcodeFormat.QR_CODE, 600, 600),
+                "png", seite);
+        OcrPort ocr = new OcrPort() {
+            @Override
+            public <T> T verarbeiten(OcrEingabe eingabe, Verwertung<T> verwertung) throws InterruptedException {
+                try {
+                    return verwertung.verwerten(new OcrErgebnis(Optional.of(seite), Optional.empty(),
+                            "Volltext", List.of(), false, false));
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            }
+
+            @Override
+            public String layoutText(Path pdf, Duration zeitgrenze) {
+                return "Synthetischer Layouttext";
+            }
+
+            @Override
+            public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung)
+                    throws InterruptedException {
+                try {
+                    return verwertung.verwerten(List.of(seite));
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            }
+        };
+        var auswertung = new LokaleVorschlagAuswertung(ocr, extraktion, new VorschlagsdateiJsonAdapter(),
+                3, Duration.ofSeconds(5), 10_000_000L);
+
+        Lauf lauf = lauf(new VorschlagKommando(auswertung, register, kontext, "http://localhost:1/v1"));
+
+        assertThat(lauf.exit()).isZero();
+        var anfragen = modell.find(postRequestedFor(urlPathEqualTo(PFAD)));
+        assertThat(anfragen).hasSize(2);
+        assertThat(anfragen.stream().map(a -> a.getBodyAsString()).filter(a -> a.contains("Synthetischer Layouttext")))
+                .hasSize(1).allMatch(a -> a.contains("CH4431999123000889012"));
+        assertThat(anfragen.stream().map(a -> a.getBodyAsString()).filter(a -> a.contains("data:image/jpeg;base64,")))
+                .hasSize(1).allMatch(a -> a.contains("CH4431999123000889012"));
     }
 
     private VorschlagKommando kommando(String basisUrl) {
@@ -198,14 +275,15 @@ class VorschlagKommandoTest {
             }
         };
         LokaleVorschlagAuswertung auswertung = new LokaleVorschlagAuswertung(ocr, extraktion,
-                new VorschlagsdateiJsonAdapter(), arbeit, 3, Duration.ofSeconds(5), 10_000_000L);
+                new VorschlagsdateiJsonAdapter(), 3, Duration.ofSeconds(5), 10_000_000L);
         return new VorschlagKommando(auswertung, register, kontext, basisUrl);
     }
 
     private Lauf lauf(VorschlagKommando kommando) {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
-        int exit = ausserhalbDerAnfrage(() -> kommando.ausfuehren(new VorschlagKommando.Aufruf(MANDANT, ordner),
+        int exit = ausserhalbDerAnfrage(() -> kommando.ausfuehren(
+                new VorschlagKommando.Aufruf(MANDANT, ordner, "synthetisches-modell"),
                 List.of("lokal"), new PrintStream(aus, true, StandardCharsets.UTF_8),
                 new PrintStream(fehler, true, StandardCharsets.UTF_8)));
         return new Lauf(exit, aus.toString(StandardCharsets.UTF_8) + fehler.toString(StandardCharsets.UTF_8));

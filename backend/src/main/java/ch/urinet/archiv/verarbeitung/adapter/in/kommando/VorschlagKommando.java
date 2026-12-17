@@ -5,6 +5,7 @@ import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.LokaleVorschlagAuswertung;
+import io.quarkus.runtime.LaunchMode;
 import io.smallrye.config.SmallRyeConfig;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.ConfigProvider;
@@ -34,7 +35,7 @@ import java.util.Set;
 @ApplicationScoped
 public class VorschlagKommando {
 
-    public static final String AUFRUF = "Aufruf: archiv vorschlag auswerten <code> <ordner>";
+    public static final String AUFRUF = "Aufruf: archiv vorschlag auswerten <code> <ordner> --modell <modellname>";
     static final Set<String> LOKALE_HOSTS = Set.of("localhost", "127.0.0.1");
 
     private final LokaleVorschlagAuswertung auswertung;
@@ -50,24 +51,33 @@ public class VorschlagKommando {
         this.basisUrl = basisUrl;
     }
 
-    public record Aufruf(MandantCode mandant, Path ordner) {
+    public record Aufruf(MandantCode mandant, Path ordner, String modell) {
     }
 
     /** Prüft die Argumente nach {@code vorschlag}; leer bei falschem Aufruf. */
     public static Optional<Aufruf> lesen(List<String> argumente) {
-        if (argumente.size() != 3 || !argumente.getFirst().equals("auswerten") || argumente.get(2).isBlank()) {
+        if (argumente.size() != 5 || !argumente.getFirst().equals("auswerten") || argumente.get(2).isBlank()
+                || !argumente.get(3).equals("--modell") || !modellErlaubt(argumente.get(4))) {
             return Optional.empty();
         }
         try {
-            return Optional.of(new Aufruf(new MandantCode(argumente.get(1)), Path.of(argumente.get(2))));
+            return Optional.of(new Aufruf(new MandantCode(argumente.get(1)), Path.of(argumente.get(2)),
+                    argumente.get(4).strip()));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
     }
 
-    /** Nur das Profil {@code lokal}, nie zusammen mit {@code prod} (ein gepacktes Artefakt gilt als {@code prod}). */
+    static boolean modellErlaubt(String modell) {
+        String name = modell.strip();
+        return !name.isEmpty() && name.codePointCount(0, name.length()) <= 100
+                && name.codePoints().noneMatch(cp -> Character.isISOControl(cp)
+                || cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE);
+    }
+
+    /** Nur das Profil {@code lokal}, nie zusammen mit {@code prod}. */
     static boolean profilErlaubt(List<String> profile) {
-        return profile.contains("lokal") && !profile.contains("prod");
+        return profile.contains("lokal") && !profile.contains("prod") && LaunchMode.current() != LaunchMode.NORMAL;
     }
 
     /** Nur {@code http://localhost…} oder {@code http://127.0.0.1…}. */
@@ -113,7 +123,7 @@ public class VorschlagKommando {
             }
             LokaleVorschlagAuswertung.Ergebnis ergebnis = kontext.mit(mandant, () -> {
                 try {
-                    return auswertung.auswerten(mandant, aufruf.ordner(),
+                    return auswertung.auswerten(mandant, aufruf.ordner(), aufruf.modell(),
                             (nummer, status) -> aus.printf("Nr. %d: %s%n", nummer, status.text()));
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
@@ -122,8 +132,9 @@ public class VorschlagKommando {
                     throw new IllegalStateException("unterbrochen");
                 }
             });
-            aus.printf("Fertig: %d geschrieben, %d übersprungen, %d ohne Ergebnis, %d Fehler%n",
-                    ergebnis.geschrieben(), ergebnis.uebersprungen(), ergebnis.ohneErgebnis(), ergebnis.fehler());
+            aus.printf("Fertig: %d geschrieben, %d übersprungen, %d ohne Ergebnis, %d Fehler, "
+                            + "%d nicht unterstützt%n", ergebnis.geschrieben(), ergebnis.uebersprungen(),
+                    ergebnis.ohneErgebnis(), ergebnis.fehler(), ergebnis.nichtUnterstuetzt());
             return ergebnis.vollstaendig() ? 0 : 1;
         } catch (RuntimeException e) {
             fehler.println("Technischer Fehler: " + e.getClass().getSimpleName());

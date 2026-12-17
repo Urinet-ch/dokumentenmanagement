@@ -8,6 +8,7 @@ import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.ki.domain.QrDaten;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
+import ch.urinet.archiv.ki.domain.VorschlagNachbearbeitung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
@@ -15,21 +16,17 @@ import ch.urinet.archiv.verarbeitung.domain.OcrQuelle;
 import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.channels.SeekableByteChannel;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.DigestInputStream;
@@ -41,7 +38,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.EnumMap;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -59,25 +58,23 @@ public class LokaleVorschlagAuswertung {
     public static final String ENDUNG = ".vorschlag.json";
     private static final ZoneId ZUERICH = ZoneId.of("Europe/Zurich");
     private static final int KOPF = Dateipruefung.KOPF;
+    private static final Logger LOG = Logger.getLogger(LokaleVorschlagAuswertung.class);
 
     private final OcrPort ocr;
     private final MetadatenExtraktion extraktion;
     private final VorschlagsdateiPort format;
-    private final Path arbeitsverzeichnis;
     private final int renderSeitenMax;
     private final Duration renderZeitgrenze;
     private final long renderPixelMax;
 
     public LokaleVorschlagAuswertung(OcrPort ocr, MetadatenExtraktion extraktion,
                                      VorschlagsdateiPort format,
-                                     @ConfigProperty(name = "archiv.ocr.arbeitsverzeichnis") Path arbeitsverzeichnis,
                                      @ConfigProperty(name = "archiv.ki.render-seiten-max") int renderSeitenMax,
                                      @ConfigProperty(name = "archiv.ki.render-zeitgrenze") Duration renderZeitgrenze,
                                      @ConfigProperty(name = "archiv.ki.render-pixel-max") long renderPixelMax) {
         this.ocr = ocr;
         this.extraktion = extraktion;
         this.format = format;
-        this.arbeitsverzeichnis = arbeitsverzeichnis;
         this.renderSeitenMax = renderSeitenMax;
         this.renderZeitgrenze = renderZeitgrenze;
         this.renderPixelMax = renderPixelMax;
@@ -85,9 +82,13 @@ public class LokaleVorschlagAuswertung {
 
     public enum Status {
         GESCHRIEBEN("geschrieben"),
+        GESCHRIEBEN_FRIST("geschrieben (Renderfrist erreicht)"),
         UEBERSPRUNGEN("übersprungen"),
         OHNE_ERGEBNIS("ohne Ergebnis"),
-        FEHLER("Fehler");
+        FEHLER("Fehler"),
+        FEHLER_MODELL("Fehler (Modell)"),
+        FEHLER_KEINE_ART("Fehler (keine Art)"),
+        FEHLER_KEIN_ZUGANG("Fehler (kein Zugang)");
 
         private final String text;
 
@@ -101,7 +102,7 @@ public class LokaleVorschlagAuswertung {
     }
 
     /** Zähler je Status. */
-    public record Ergebnis(int geschrieben, int uebersprungen, int ohneErgebnis, int fehler) {
+    public record Ergebnis(int geschrieben, int uebersprungen, int ohneErgebnis, int fehler, int nichtUnterstuetzt) {
         public int gesamt() {
             return geschrieben + uebersprungen + ohneErgebnis + fehler;
         }
@@ -117,7 +118,7 @@ public class LokaleVorschlagAuswertung {
      *
      * @param meldung erhält je Original die laufende Nummer und den Status
      */
-    public Ergebnis auswerten(MandantCode mandant, Path ordner, StatusMeldung meldung) throws IOException,
+    public Ergebnis auswerten(MandantCode mandant, Path ordner, String modell, StatusMeldung meldung) throws IOException,
             InterruptedException {
         List<Path> kandidaten;
         try (Stream<Path> inhalt = Files.list(ordner)) {
@@ -127,25 +128,31 @@ public class LokaleVorschlagAuswertung {
         }
         EnumMap<Status, Integer> zaehler = new EnumMap<>(Status.class);
         int nummer = 0;
+        int nichtUnterstuetzt = 0;
         for (Path original : kandidaten) {
-            Optional<Quelltyp> typ = typ(original);
-            if (typ.isEmpty()) {
-                continue;
-            }
-            nummer++;
             Status status;
             try {
-                status = einzeln(mandant, original, typ.get());
+                Optional<Quelltyp> typ = typ(original);
+                if (typ.isEmpty()) {
+                    nichtUnterstuetzt++;
+                    continue;
+                }
+                status = einzeln(mandant, original, typ.get(), modell);
             } catch (InterruptedException e) {
                 throw e;
             } catch (IOException | RuntimeException e) {
+                LOG.warnf("Lokale Auswertung fehlgeschlagen: %s", e.getClass().getSimpleName());
                 status = Status.FEHLER;
             }
             zaehler.merge(status, 1, Integer::sum);
-            meldung.melden(nummer, status);
+            meldung.melden(++nummer, status);
         }
-        return new Ergebnis(zaehler.getOrDefault(Status.GESCHRIEBEN, 0), zaehler.getOrDefault(Status.UEBERSPRUNGEN, 0),
-                zaehler.getOrDefault(Status.OHNE_ERGEBNIS, 0), zaehler.getOrDefault(Status.FEHLER, 0));
+        return new Ergebnis(zaehler.getOrDefault(Status.GESCHRIEBEN, 0)
+                + zaehler.getOrDefault(Status.GESCHRIEBEN_FRIST, 0), zaehler.getOrDefault(Status.UEBERSPRUNGEN, 0),
+                zaehler.getOrDefault(Status.OHNE_ERGEBNIS, 0), zaehler.getOrDefault(Status.FEHLER, 0)
+                + zaehler.getOrDefault(Status.FEHLER_MODELL, 0) + zaehler.getOrDefault(Status.FEHLER_KEINE_ART, 0)
+                + zaehler.getOrDefault(Status.FEHLER_KEIN_ZUGANG, 0),
+                nichtUnterstuetzt);
     }
 
     @FunctionalInterface
@@ -153,18 +160,19 @@ public class LokaleVorschlagAuswertung {
         void melden(int nummer, Status status);
     }
 
-    private Status einzeln(MandantCode mandant, Path original, Quelltyp typ) throws IOException, InterruptedException {
+    private Status einzeln(MandantCode mandant, Path original, Quelltyp typ, String modell)
+            throws IOException, InterruptedException {
         String sha256 = sha256(original);
         Path ziel = original.resolveSibling(original.getFileName() + ENDUNG);
         if (passend(ziel, sha256)) {
             return Status.UEBERSPRUNGEN;
         }
-        MetadatenExtraktion.Eingabe eingabe = eingabe(mandant, original, typ);
+        Aufbereitung aufbereitung = eingabe(mandant, original, typ);
         MetadatenExtraktion.LokaleAntwort antwort;
         try {
-            antwort = extraktion.rohvorschlag(eingabe);
+            antwort = extraktion.rohvorschlag(aufbereitung.eingabe());
         } catch (KiAusfall e) {
-            return Status.FEHLER;
+            return Status.FEHLER_MODELL;
         }
         switch (antwort.status()) {
             case GUELTIG -> {
@@ -172,18 +180,16 @@ public class LokaleVorschlagAuswertung {
             case OHNE_ERGEBNIS -> {
                 return Status.OHNE_ERGEBNIS;
             }
-            default -> {
-                return Status.FEHLER;
+            case KEINE_ART -> {
+                return Status.FEHLER_KEINE_ART;
+            }
+            case KEIN_ZUGANG -> {
+                return Status.FEHLER_KEIN_ZUGANG;
             }
         }
-        String modell = antwort.modell() == null ? "" : antwort.modell().strip();
-        modell = modell.length() > 100 ? modell.substring(0, 100) : modell;
-        byte[] inhalt = format.schreiben(Vorschlagsdatei.aus(sha256, modell, ohneSteuer(antwort.roh())));
-        if (inhalt.length > Vorschlagsdatei.MAX_BYTES) {
-            return Status.FEHLER;
-        }
+        byte[] inhalt = format.schreiben(formatgerecht(Vorschlagsdatei.aus(sha256, modell, ohneSteuer(antwort.roh()))));
         atomarSchreiben(ziel, inhalt);
-        return Status.GESCHRIEBEN;
+        return aufbereitung.fristErreicht() ? Status.GESCHRIEBEN_FRIST : Status.GESCHRIEBEN;
     }
 
     /** Ohne Steuervorschläge und ohne Sicherheit für Felder, die das Format v1 nicht trägt. */
@@ -198,51 +204,99 @@ public class LokaleVorschlagAuswertung {
                 roh.dynamischeWerte(), roh.dynamischeSicherheit());
     }
 
-    private MetadatenExtraktion.Eingabe eingabe(MandantCode mandant, Path original, Quelltyp typ)
+    Vorschlagsdatei formatgerecht(Vorschlagsdatei datei) {
+        Map<String, Vorschlagsdatei.Wert> felder = new LinkedHashMap<>();
+        datei.felder().forEach((name, feld) -> {
+            var sicherheit = feld.sicherheit();
+            if (sicherheit != null) {
+                sicherheit = VorschlagNachbearbeitung.sicherheitBegrenzen(sicherheit);
+            }
+            Object wert = bereinigen(feld.wert());
+            felder.put(name, new Vorschlagsdatei.Wert(wert, sicherheit));
+            if (!gueltig(datei, felder)) {
+                felder.put(name, new Vorschlagsdatei.Wert(null, sicherheit));
+                if (sicherheit == null || !gueltig(datei, felder)) {
+                    felder.remove(name);
+                }
+            }
+        });
+        return new Vorschlagsdatei(datei.sha256(), datei.modell(), felder);
+    }
+
+    private boolean gueltig(Vorschlagsdatei datei, Map<String, Vorschlagsdatei.Wert> felder) {
+        try {
+            return format.schreiben(new Vorschlagsdatei(datei.sha256(), datei.modell(), felder)).length
+                    <= Vorschlagsdatei.MAX_BYTES;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static Object bereinigen(Object wert) {
+        if (wert instanceof String text) {
+            StringBuilder sauber = new StringBuilder();
+            text.codePoints().forEach(cp -> sauber.appendCodePoint(Character.isISOControl(cp)
+                    || cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE ? ' ' : cp));
+            return sauber.toString();
+        }
+        if (wert instanceof List<?> liste) {
+            return liste.stream().map(LokaleVorschlagAuswertung::bereinigen).toList();
+        }
+        if (wert instanceof Map<?, ?> map) {
+            Map<Object, Object> sauber = new LinkedHashMap<>();
+            map.forEach((key, value) -> sauber.put(key, bereinigen(value)));
+            return sauber;
+        }
+        return wert;
+    }
+
+    private record Aufbereitung(MetadatenExtraktion.Eingabe eingabe, boolean fristErreicht) {
+    }
+
+    private Aufbereitung eingabe(MandantCode mandant, Path original, Quelltyp typ)
             throws IOException, InterruptedException {
         UUID id = UUID.randomUUID();
         LocalDate heute = LocalDate.now(ZUERICH);
-        Files.createDirectories(arbeitsverzeichnis);
-        Path verzeichnis = Files.createTempDirectory(arbeitsverzeichnis, "vorschlag-",
-                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
-        try {
-            OcrEingabe ocrEingabe = OcrEingabe.von(new OcrQuelle(typ, () -> Files.newInputStream(original)));
-            return ocr.verarbeiten(ocrEingabe, ergebnis -> {
-                if (ergebnis.pdfa().isEmpty()) {
-                    return new MetadatenExtraktion.Eingabe(id, mandant, ergebnis.volltext(), Optional.empty(),
-                            Optional.empty(), heute, Optional.empty());
+        OcrEingabe ocrEingabe = OcrEingabe.von(new OcrQuelle(typ, () -> Files.newInputStream(original)));
+        return ocr.verarbeiten(ocrEingabe, ergebnis -> {
+            if (ergebnis.pdfa().isEmpty()) {
+                return new Aufbereitung(new MetadatenExtraktion.Eingabe(id, mandant, ergebnis.volltext(),
+                        Optional.empty(), Optional.empty(), heute, Optional.empty()), false);
+            }
+            Path pdfa = ergebnis.pdfa().get();
+            Instant ende = Instant.now().plus(renderZeitgrenze);
+            String layout = ocr.layoutText(pdfa, rest(ende));
+            String text = layout.isBlank() ? ergebnis.volltext() : layout;
+            Optional<QrDaten> qr = Optional.empty();
+            Optional<MetadatenExtraktion.Seitenbild> bild = Optional.empty();
+            boolean fristErreicht = false;
+            try {
+                qr = ocr.seitenbilder(pdfa, new OcrPort.Render(renderSeitenMax, false, renderPixelMax,
+                        rest(ende)), seiten -> extraktion.qr(id, seiten));
+                if (typ.istBild()) {
+                    bild = ocr.seitenbilder(pdfa, new OcrPort.Render(renderSeitenMax, true, renderPixelMax,
+                            rest(ende)), seiten -> extraktion.bild(id, seiten));
                 }
-                Path pdfa = ergebnis.pdfa().get();
-                Instant ende = Instant.now().plus(renderZeitgrenze);
-                String layout = ocr.layoutText(pdfa, rest(ende));
-                String text = layout.isBlank() ? ergebnis.volltext() : layout;
-                Optional<QrDaten> qr = Optional.empty();
-                Optional<MetadatenExtraktion.Seitenbild> bild = Optional.empty();
-                try {
-                    qr = ocr.seitenbilder(pdfa, new OcrPort.Render(renderSeitenMax, false, renderPixelMax,
-                            rest(ende)), seiten -> extraktion.qr(id, seiten));
-                    if (typ.istBild()) {
-                        bild = ocr.seitenbilder(pdfa, new OcrPort.Render(renderSeitenMax, true, renderPixelMax,
-                                rest(ende)), seiten -> extraktion.bild(id, seiten));
-                    }
-                } catch (OcrFehlgeschlagen e) {
-                    if (e.art() != OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG) {
-                        throw e;
-                    }
+            } catch (OcrFehlgeschlagen e) {
+                if (e.art() != OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG) {
+                    throw e;
                 }
-                return new MetadatenExtraktion.Eingabe(id, mandant, text, qr, bild, heute, Optional.empty());
-            });
-        } finally {
-            loeschen(verzeichnis);
-        }
+                fristErreicht = true;
+            }
+            return new Aufbereitung(new MetadatenExtraktion.Eingabe(id, mandant, text, qr, bild, heute,
+                    Optional.empty()), fristErreicht);
+        });
     }
 
     private static Duration rest(Instant ende) {
         Duration rest = Duration.between(Instant.now(), ende);
-        return rest.isNegative() || rest.isZero() ? Duration.ofMillis(1) : rest;
+        if (rest.isNegative() || rest.isZero()) {
+            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG, "Renderfrist erreicht");
+        }
+        return rest;
     }
 
-    private static Optional<Quelltyp> typ(Path datei) {
+    private static Optional<Quelltyp> typ(Path datei) throws IOException {
         try (SeekableByteChannel kanal = Files.newByteChannel(datei, StandardOpenOption.READ)) {
             java.nio.ByteBuffer puffer = java.nio.ByteBuffer.allocate(KOPF);
             while (puffer.hasRemaining() && kanal.read(puffer) > 0) {
@@ -256,8 +310,6 @@ public class LokaleVorschlagAuswertung {
                 case TIFF -> Quelltyp.TIFF;
                 case HEIC, HEIF -> Quelltyp.HEIC;
             });
-        } catch (IOException e) {
-            return Optional.empty();
         }
     }
 
@@ -288,7 +340,7 @@ public class LokaleVorschlagAuswertung {
     /** Temporäre Datei im selben Ordner mit Rechten 600, dann atomar an den Zielnamen; nach Fehlern entfernt. */
     static void atomarSchreiben(Path ziel, byte[] inhalt) throws IOException {
         FileAttribute<?> rechte = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"));
-        Path temp = Files.createTempFile(ziel.getParent(), "." + ziel.getFileName() + ".", ".tmp", rechte);
+        Path temp = Files.createTempFile(ziel.getParent(), ".vorschlag-", ".tmp", rechte);
         try {
             Files.write(temp, inhalt, StandardOpenOption.TRUNCATE_EXISTING);
             try {
@@ -301,25 +353,4 @@ public class LokaleVorschlagAuswertung {
         }
     }
 
-    private static void loeschen(Path verzeichnis) {
-        try {
-            Files.walkFileTree(verzeichnis, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult visitFile(Path datei, BasicFileAttributes attribute) throws IOException {
-                    Files.deleteIfExists(datei);
-                    return FileVisitResult.CONTINUE;
-                }
-
-                @Override
-                public FileVisitResult postVisitDirectory(Path dir, IOException e) throws IOException {
-                    Files.deleteIfExists(dir);
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-        } catch (NoSuchFileException e) {
-            // schon entfernt
-        } catch (IOException e) {
-            // Aufräumen ist best effort; das Verzeichnis liegt im Arbeitsverzeichnis mit Rechten 700
-        }
-    }
 }
