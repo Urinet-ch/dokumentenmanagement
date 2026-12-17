@@ -13,9 +13,12 @@ sind die Ausgangsbasis; diese Matrix ergänzt die mandantenübergreifende Reihen
 Deploy-Lauf `49801679314` und Commit `387024b87` vor der Bereinigung ausgerollt. Beide Mandanten
 sind angelegt und in der Sicherungsliste enthalten. Verwaltungsclient und Mailversand sind eingerichtet;
 beide Inhaber sind eingeladen und angemeldet. `mandant pruefen` endete für beide mit Exit 0 bei leerem
-Startbestand vor dem ersten Manifest. Stufe-A-Buckets und Volumes bestehen noch;
+Startbestand vor dem ersten Manifest. Stand 16.12.: Stufe-A-Buckets und Volumes bestehen noch;
 Bereinigung frühestens am 17.12. ab 13:22 Uhr, nach Prüfung von Frist, Sperren, Inventar und
-Freigabe durch Fabian; die Bereinigung ist nicht erfolgt. Die Bedingungen von 44.7 bleiben offen.
+Freigabe durch Fabian; Die drei unbenutzten Stufe-A-Volumes
+sind am 17.12. um 13:25 nach lesender Prüfung und Freigabe durch Fabian gelöscht; der Stufe-A-Test-Bucket besteht
+noch, alle erfassten Sperren darin sind abgelaufen.
+Die Bedingungen von 44.7 bleiben offen.
 Auftragsalarm #1449 ist ausgerollt; die Mailzustellung bleibt offen. Exit 0
 ersetzt keine unabhängigen Nachweise nicht prüfbarer Punkte.
 
@@ -24,7 +27,7 @@ bestanden; beide Inhaber haben sich nach dem zweiten Deploy angemeldet und je ei
 eingerichtet. Sicherungs- und Restore-Laufdaten sowie die Grenzen des Nachweises stehen im
 [Laufprotokoll](./restore-probe-lauf-2026-12.md).
 
-**Stand des Deploys:** `de6c2f5a0` (17.12.2026).
+**Stand des Deploys:** `c018d7366` (17.12.2026).
 «Repo umgesetzt» bezeichnet nur Code, Anleitung oder einen gemergten PR. Es
 belegt keine Ausführung, Betriebsfreigabe oder erfolgreiche Zustellung. Alle
 Betriebsnachweise gehören ins geschützte Wechsel- beziehungsweise Tagesprotokoll,
@@ -51,7 +54,7 @@ und ein gesonderter Entscheid erfüllt sind.
 | **17.12. – Wechsel auf Stufe B** |||||||
 | Stufen-B-Konfiguration und zugehörige Prüfungen abgleichen (31.2) | beide | Claude-Repo / Infra-Repo / Fabian | [Aufgabe 31.2](../../.kiro/specs/01-archiv-kern/tasks.md); [Compose-Konfiguration](../../deploy/infomaniak/compose.yml); [Speicherbudget-Prüfung](../../.github/scripts/pruefe-speicherbudget.py) | Freigegebene Änderung, Repo-Prüfungen und Abgleich mit dem tatsächlich ausgerollten Stand | Deploy 16.12. erfolgt; 31.2 insgesamt offen | Abhängig von 31.10; verbleibende Nachweise prüfen |
 | Schreibstopp Stufe A und Inventar bestätigen; kein letzter A-Deploy | beide | Fabian / Infra-Repo | [Wechseldrehbuch](./wechsel-stufe-b.md) | Stopp und letzter Upload im geschützten Protokoll | Stopp seit 16.12., 13:22 Uhr; Bestätigung und Inventar offen | Vor Frist-/Sperrprüfung und Bereinigung |
-| Testbestand vollständig inventarisieren, Freigabe prüfen und gemäss Verfahren bereinigen; Zugänge und bestehende Schlüssel nicht ändern | beide | Fabian / Infra-Repo / Betreiberkommando | [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md); [Wechseldrehbuch](./wechsel-stufe-b.md); [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md) | Vollständiges Inventar, bestätigte Freigabe und Bereinigungsnachweis ohne Inhalte oder Betriebswerte | Verfahren dokumentiert; Bereinigung nicht erfolgt | Frühestens 17.12. ab 13:22 Uhr; nur nach bestätigtem Schreibstopp, Fristablauf, Sperrennachweis, Inventar und Freigabe durch Fabian |
+| Testbestand vollständig inventarisieren, Freigabe prüfen und gemäss Verfahren bereinigen; Zugänge und bestehende Schlüssel nicht ändern | beide | Fabian / Infra-Repo / Betreiberkommando | [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md); [Wechseldrehbuch](./wechsel-stufe-b.md); [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md) | Vollständiges Inventar, bestätigte Freigabe und Bereinigungsnachweis ohne Inhalte oder Betriebswerte | A-Volumes am 17.12. gelöscht; A-Test-Bucket offen | Frühestens 17.12. ab 13:22 Uhr; nur nach bestätigtem Schreibstopp, Fristablauf, Sperrennachweis, Inventar und Freigabe durch Fabian |
 | Stufe B deployen und Grundkonfiguration prüfen; Eingänge bleiben geschlossen | beide | Fabian / Infra-Repo / Betreiberkommando | [Deploy-Workflow](../../.github/workflows/infomaniak-deploy.yml); [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md); [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md) | Deploy- und Health-Ergebnis sowie die getrennten Betriebsprüfungen; geschütztes Protokoll | Dritter Deploy am 17.12. erfolgreich; beide Inhaber haben sich nach dem zweiten Deploy angemeldet und je einen Passkey eingerichtet. | Alarm-Mail-Zustellung und übrige Nachweise bleiben offen; Eingänge geschlossen halten. |
 | Ersten B-Sicherungslauf für beide prüfen; Zweitkopie vor echten Belegen nachweisen | beide | Fabian / Infra-Repo / Betreiberkommando | [`deploy/backup/README.md`](../../deploy/backup/README.md); [Restore-Laufstand](./restore-probe-lauf-2026-12.md) | Erfolgreicher Lauf und Zweitkopie; Restore-Probe liest aus der Zweitkopie | Vollexport und anschliessende Sicherung beider Mandanten sowie Abholung der Zweitkopie belegt; Restore-Probe für beide Mandanten bestanden. Details: [Laufprotokoll](./restore-probe-lauf-2026-12.md). | Nach Anlage beider Mandanten |
 | Seeds für beide frischen Mandanten | urinet / fabian-aschwanden | Claude-Repo / Infra-Repo | Seeds `backend/src/main/resources/seed/<code>/konfiguration.json`; [Go-Checkliste privat](./privater-mandant-go.md) | KI-Startstatus je Mandant separat prüfen | Beide Mandanten am 16.12. angelegt; Laufzeitprüfung offen | Keine erneute Anlage |
@@ -177,7 +180,7 @@ geführten Datensatz bestätigt, fällt der private Mandant unter Req 8.9.
 ## Lücken
 
 - **Abnahmebericht 30.5:** Der in Aufgabe 30.5 vorgesehene Abnahmebericht fehlt im getrackten Repo. **Vorschlag:** Abnahmevorlage vor Abschlussaufgabe anlegen oder den von Fabian freigegebenen Ergebnisort benennen.
-- **Restore-Probe 31.4:** Der A-Lauf für `urinet` genügt für den Wechsel (Entscheid 16.12.); Zweitkopie und private Restore-Abdeckung sind auf B vor echten Belegen nachzuweisen.
+- **Restore-Probe 31.4:** Der A-Lauf für `urinet` genügt für den Wechsel (Entscheid 16.12.); Zweitkopie und Restore-Abdeckung beider Mandanten sind auf B seit dem 17.12. nachgewiesen.
 - **Private Benachrichtigungen und Scans:** Monatsbericht zugestellt; Alarmzustellung und Scan-Zuordnung bleiben nachzuweisen. Private Scans vorbereiten; bis zur geprüften Zuordnung und gesonderten Freigabe echter Eingänge geschlossen halten.
 - **Privates Inhaber-Konto:** Beide Inhaber haben sich nach dem zweiten Deploy angemeldet und je einen Passkey eingerichtet; Zuordnung und weitere Kontoprüfungen bleiben separat zu prüfen.
 - **Rückweg beim Wechsel:** Bei fehlgeschlagenem B-Deploy Eingänge geschlossen halten, Korrektur per PR und neuen Deploy durchführen; kein Rückbau auf A (Entscheid 16.12.).

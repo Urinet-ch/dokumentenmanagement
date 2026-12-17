@@ -10,10 +10,12 @@ keinen erfolgreichen Betrieb.
 Deploy-Lauf `49801679314` und Commit `387024b87` vor der Bereinigung ausgerollt. Beide Mandanten
 sind angelegt und in der Sicherungsliste enthalten. Verwaltungsclient und Mailversand sind eingerichtet;
 beide Inhaber sind eingeladen und angemeldet. `mandant pruefen` endete für beide mit Exit 0 bei leerem
-Startbestand vor dem ersten Manifest. Stufe-A-Buckets und Volumes bestehen noch;
+Startbestand vor dem ersten Manifest. Stand 16.12.: Stufe-A-Buckets und Volumes bestehen noch;
 Bereinigung frühestens am 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-, Inventar- und
-Freigabeprüfung durch Fabian; die Bereinigung ist nicht erfolgt. Auftragsalarm #1449 ist mit dem dritten Deploy
-ausgerollt; die Zustellung einer Auftragsalarm-Mail und die Bedingungen von 44.7 bleiben offen.
+Freigabeprüfung durch Fabian; Die drei unbenutzten Stufe-A-Volumes
+sind am 17.12. um 13:25 nach lesender Prüfung und Freigabe durch Fabian gelöscht; der Stufe-A-Test-Bucket besteht
+noch, alle erfassten Sperren darin sind abgelaufen.
+Auftragsalarm #1449 ist mit dem zweiten Deploy ausgerollt; die Zustellung einer Auftragsalarm-Mail und die Bedingungen von 44.7 bleiben offen.
 Exit 0 ersetzt keine gesonderten Nachweise für nicht prüfbare Punkte.
 
 **Betriebsstand 17.12.2026:** Sicherungen, Manifeste und die Zustellung der Monatsberichte sind
@@ -57,7 +59,7 @@ Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und 
 | 31.4 – Sicherung und Restore-Probe | Fabian / Infra / QA | offene Ergänzungen vor echten Belegen | [Laufprotokoll](./restore-probe-lauf-2026-12.md): Stufe-B-Probe am 17.12. für beide Mandanten bestanden; ergänzende Prüfungen offen. | offen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | 31.5 – Überwachung und Alarmierung | Fabian / Infra | Alarme für fehlgeschlagene Aufträge nach Wechsel, vor echten Belegen | [Überwachung](./ueberwachung-stufe-b.md); Auftragsalarm mit Deploy vom 17.12. ausgerollt; Mailzustellung und übrige Nachweise offen | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
 | 29.10 – synthetischer Probelauf | Fabian / QA | vor Schreibstopp am 16.12.2026 | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
-| 31.7 – Wechsel und Bereinigung | Fabian / Infra | Bereinigung frühestens 17.12.2026 | Deploy 16.12. erfolgt; A-Buckets und Volumes bestehen, [Wechselprotokoll](../abnahme/wechsel-stufe-b-vorlage.md) und Bereinigungsnachweis offen | teilweise erfolgt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
+| 31.7 – Wechsel und Bereinigung | Fabian / Infra | Bereinigung frühestens 17.12.2026 | Deploy 16.12. erfolgt; A-Volumes am 17.12. gelöscht, A-Test-Bucket besteht noch, [Wechselprotokoll](../abnahme/wechsel-stufe-b-vorlage.md) und Bereinigungsnachweis offen | teilweise erfolgt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 | 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Fabian erteilte am 15.12.2026 das Go für die Security-Abnahme; Staging-Baseline dokumentiert (#1468); Prüfliste Betrieb, Nachprüfung SR-B12-03, Alarmnachweis SR-B13-04, Betriebsnachweis SR-B14-01 und Freigabe des Abschlussberichts bleiben offen; Wechsel nicht blockiert (Entscheid 16.12.) | offen | [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) |
 | Rauchtest nach dem Stufe-B-Deploy | Fabian | 18.12.2026 | [Rauchtest-Anleitung](./rauchtest-go.md): kein Laufnachweis vorhanden | offen | [Rauchtest-Anleitung](./rauchtest-go.md) |
 | 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor echten Belegen und vor Abschluss 44.7 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) erstellt, Ausführung offen; [Staging-Baseline](./zap-baseline-staging.md) am 16.12.2026 gelaufen, 0 FAIL; [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |

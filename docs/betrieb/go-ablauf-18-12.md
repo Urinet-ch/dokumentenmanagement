@@ -8,9 +8,11 @@ Personendaten oder Dokumentinhalte eintragen.
 
 **Ist-Stand 16.12.2026:** Stufe A ist seit 13:22 Uhr gestoppt. Stufe B wurde um 14:07 Uhr mit
 Deploy-Lauf `49801679314` und Commit `387024b87` vor der Bereinigung ausgerollt. Beide Mandanten
-sind angelegt und in der Sicherungsliste enthalten. Stufe-A-Buckets und Volumes bestehen noch;
+sind angelegt und in der Sicherungsliste enthalten. Stand 16.12.: Stufe-A-Buckets und Volumes bestehen noch;
 Bereinigung frühestens am 17.12. ab 13:22 Uhr, nach Prüfung von Frist, Sperren, Inventar und
-Freigabe durch Fabian; die Bereinigung ist nicht erfolgt.
+Freigabe durch Fabian; Die drei unbenutzten Stufe-A-Volumes
+sind am 17.12. um 13:25 nach lesender Prüfung und Freigabe durch Fabian gelöscht; der Stufe-A-Test-Bucket besteht
+noch, alle erfassten Sperren darin sind abgelaufen.
 
 **Betriebsstand 17.12.2026:** Sicherungen, Manifeste und die Zustellung der Monatsberichte sind
 belegt; ausführliche Sicherungs- und Restore-Laufdaten stehen im

@@ -13,7 +13,9 @@ vor dem ersten Manifest; nicht prüfbare Punkte bleiben separat nachzuweisen. Di
 von 44.7 bleiben offen. Auftragsalarm #1449 ist ausgerollt; die Mailzustellung bleibt offen. Bereinigung frühestens am
 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-,
 Inventar- und Freigabeprüfung durch Fabian; die tatsächliche letzte Schreibaktivität bleibt zu prüfen.
-Die Bereinigung ist nicht erfolgt.
+Die drei unbenutzten Stufe-A-Volumes
+sind am 17.12. um 13:25 nach lesender Prüfung und Freigabe durch Fabian gelöscht; der Stufe-A-Test-Bucket besteht
+noch, alle erfassten Sperren darin sind abgelaufen.
 
 **Betriebsstand 17.12.2026:** Der dritte Deploy und die anschliessende Restore-Probe auf Stufe B
 bestanden; beide Inhaber haben sich nach dem zweiten Deploy angemeldet und je einen Passkey
@@ -118,7 +120,7 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
    Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
    [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 
-7. **Beide Mandanten und Betriebsnachweise vervollständigen.** Was/Wo: private Restore-Abdeckung,
+7. **Beide Mandanten und Betriebsnachweise vervollständigen.** Was/Wo:
    verbleibende Alarmzustellung, Monitoring, interne Readiness und Netz-/Secret-Prüfung im geschützten
    Protokoll belegen; Sicherung und Tagesmanifeste sind wie oben festgehalten erfolgt. **Gelingt:**
    alle geforderten Betriebsnachweise liegen vor; kein prüfbarer Punkt bleibt offen. **Abbruch:**

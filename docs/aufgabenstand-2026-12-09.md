@@ -17,9 +17,11 @@ insgesamt offen.
 Deploy-Lauf `49801679314` und Commit `387024b87` vor der Bereinigung ausgerollt. Beide Mandanten
 sind angelegt und in der Sicherungsliste enthalten. Verwaltungsclient und Mailversand sind eingerichtet;
 beide Inhaber sind eingeladen und angemeldet. `mandant pruefen` endete für beide Mandanten mit Exit 0
-bei leerem Startbestand vor dem ersten Manifest. Stufe-A-Buckets und Volumes bestehen noch;
+bei leerem Startbestand vor dem ersten Manifest. Stand 16.12.: Stufe-A-Buckets und Volumes bestehen noch;
 Bereinigung frühestens am 17.12. ab 13:22 Uhr, nach Prüfung von Frist, Sperren, Inventar und
-Freigabe durch Fabian; die Bereinigung ist nicht erfolgt.
+Freigabe durch Fabian; Die drei unbenutzten Stufe-A-Volumes
+sind am 17.12. um 13:25 nach lesender Prüfung und Freigabe durch Fabian gelöscht; der Stufe-A-Test-Bucket besteht
+noch, alle erfassten Sperren darin sind abgelaufen.
 
 **Betriebsstand 17.12.2026:** Der dritte Deploy und die anschliessende Restore-Probe auf Stufe B
 bestanden; die ausführlichen Laufdaten und Grenzen stehen im
@@ -105,14 +107,13 @@ nicht prüfbare Punkte der erfolgten Mandantenprüfung und den Schreibschutz sep
 nachweisen. [Go/No-go](betrieb/go-no-go-18-12.md),
 [Mandantenablauf](betrieb/produktivgang-beide-mandanten.md),
 [Wechseldrehbuch](betrieb/wechsel-stufe-b.md).
-Private Restore-Probe, Fehlerauftragsalarme und die genannten
+Die Zustellung der Fehlerauftragsalarme und die genannten
 Bedingungen zu 44.7 bleiben vor 31.8 nachzuweisen (Entscheid Fabian 16.12.2026).
 [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md).
 
 **Als Nächstes:** Zustellung der Auftragsalarm-Mail, Prüfliste Betrieb, Bedingungen zu 44.7 und
-Freigabe des Abschlussberichts vor echten Belegen nachweisen. Den Stufe-A-Bestand nur nach
-erfolgreicher Vorprüfung, Freigabe sowie bestätigten Fristen und Sperren bereinigen; bei fehlendem
-Nachweis die Bereinigung verschieben.
+Freigabe des Abschlussberichts vor echten Belegen nachweisen. Den verbliebenen
+Stufe-A-Test-Bucket nur nach Trockenlauf und Freigabe löschen.
 Am 18.12. folgen Rauchtest,
 Bewertung und Fabians Go/No-go ohne echte Belege. [Go/No-go](betrieb/go-no-go-18-12.md),
 [Rückweg](betrieb/rueckweg-wechsel.md).
