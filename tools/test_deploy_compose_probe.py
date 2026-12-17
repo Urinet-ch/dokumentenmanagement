@@ -43,7 +43,7 @@ class DeployComposeProbeTest(unittest.TestCase):
             probe.baue_image("beispiel", backend)
             self.assertEqual("synthetisch", (backend / "werkzeug-dienst.py").read_text())
             self.assertIn("!werkzeug-dienst.py", (backend / ".dockerignore").read_text().splitlines())
-            self.assertIn("-Dquarkus.http.test-port=18998", run.call_args_list[0].args[0])
+            self.assertIn("-Dquarkus.http.test-port=18983", run.call_args_list[0].args[0])
 
     def test_isolation_weist_fremde_ressourcen_und_secrets_zurueck(self):
         with tempfile.TemporaryDirectory() as verzeichnis:
@@ -84,6 +84,7 @@ class DeployComposeProbeTest(unittest.TestCase):
              patch.object(probe, "starte_und_warte") as start, \
              patch.object(probe, "migration_ausfuehren") as migration, \
              patch.object(probe, "mandant_anlegen") as anlegen, \
+             patch.object(probe, "alarmtabelle_vorhanden", return_value=True), \
              patch.object(probe, "alten_fehlerauftrag_anlegen", side_effect=(42, 43)) as alter_auftrag, \
              patch.object(probe, "mandant_pruefen", side_effect=(
                  ({"Schema": "OK"}, False),
@@ -94,6 +95,7 @@ class DeployComposeProbeTest(unittest.TestCase):
                      as mandant_pruefen, \
              patch.object(probe, "alarm_migration_pruefen") as alarm_pruefen, \
              patch.object(probe, "alarm_zustellung_pruefen") as zustellung, \
+             patch.object(probe, "alarmtakt_vorstellen") as alarmtakt, \
              patch.object(probe.time, "sleep"), \
              patch.object(probe, "dienst_stoppen") as stop, \
              patch.object(probe, "api_bereit"), \
@@ -124,6 +126,7 @@ class DeployComposeProbeTest(unittest.TestCase):
             self.assertEqual(["urinet", "fabian-aschwanden"],
                              [ruf.args[-1] for ruf in alarm_pruefen.call_args_list])
             self.assertEqual([42, 43], [ruf.args[-2] for ruf in alarm_pruefen.call_args_list])
+            self.assertTrue(all(ruf.kwargs["vorversion_mit_alarm"] for ruf in alarm_pruefen.call_args_list))
             self.assertEqual(
                 [base, base, head, head, head, base, head],
                 [ruf.args[-1] for ruf in start.call_args_list],
@@ -134,6 +137,9 @@ class DeployComposeProbeTest(unittest.TestCase):
             )
             self.assertEqual(3, stop.call_count)
             self.assertEqual(2, zustellung.call_count)
+            self.assertTrue(all(ruf.kwargs["vorversion_mit_alarm"] for ruf in zustellung.call_args_list))
+            alarmtakt.assert_called_once()
+
     def test_upgrade_meldet_fehlgeschlagenen_rueckweg_trotz_wiederhergestellter_zielversion(self):
         with tempfile.TemporaryDirectory() as verzeichnis, \
              patch.object(probe, "pruefe_namen_frei"), \
@@ -141,10 +147,12 @@ class DeployComposeProbeTest(unittest.TestCase):
              patch.object(probe, "starte_und_warte"), \
              patch.object(probe, "migration_ausfuehren"), \
              patch.object(probe, "mandant_anlegen"), \
+             patch.object(probe, "alarmtabelle_vorhanden", return_value=True), \
              patch.object(probe, "alten_fehlerauftrag_anlegen", side_effect=(42, 43)), \
              patch.object(probe, "mandant_pruefen", return_value=({"Schema": "OK"}, False)), \
              patch.object(probe, "alarm_migration_pruefen"), \
              patch.object(probe, "alarm_zustellung_pruefen"), \
+             patch.object(probe, "alarmtakt_vorstellen"), \
              patch.object(probe.time, "sleep"), \
              patch.object(probe, "dienst_stoppen"), \
              patch.object(probe, "api_bereit", side_effect=(None, None, probe.ProbeFehler("alt"), None)) as bereit, \
@@ -184,7 +192,7 @@ class DeployComposeProbeTest(unittest.TestCase):
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", args)
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST=", args)
         self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", args)
-        self.assertTrue(any("-Dquarkus.http.test-port=18998" in arg for arg in args))
+        self.assertTrue(any("-Dquarkus.http.test-port=18983" in arg for arg in args))
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", args)
         self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", args)
         self.assertIn("probe", args)
@@ -214,6 +222,34 @@ class DeployComposeProbeTest(unittest.TestCase):
             self.assertEqual(2.5, dauer)
             self.assertEqual("migration", output.read_text())
 
+    def test_alarmpruefung_richtet_sich_nach_alarmtabelle_der_vorversion(self):
+        for mit_alarm, alter_alarm, gueltig in ((True, 1, True), (True, 0, False), (False, 1, False)):
+            with self.subTest(mit_alarm=mit_alarm, alter_alarm=alter_alarm), patch.object(
+                probe, "sql_im_db_ausfuehren", side_effect=("43", f"1|0|1|1|1|1|1|0|{alter_alarm}|1")
+            ):
+                argumente = ("kbdep-test", Path("override.yml"), Path("compose.yml"), 42, "urinet")
+                if gueltig:
+                    probe.alarm_migration_pruefen(*argumente, vorversion_mit_alarm=mit_alarm)
+                else:
+                    with self.assertRaises(probe.ProbeFehler):
+                        probe.alarm_migration_pruefen(*argumente, vorversion_mit_alarm=mit_alarm)
+
+    def test_alarmtabelle_vorhanden(self):
+        for ausgabe, erwartet in (("1", True), ("0", False)):
+            with patch.object(probe, "sql_im_db_ausfuehren", return_value=ausgabe):
+                self.assertIs(erwartet, probe.alarmtabelle_vorhanden("kbdep-test", Path("o"), Path("c")))
+        with patch.object(probe, "sql_im_db_ausfuehren", return_value=""), self.assertRaises(probe.ProbeFehler):
+            probe.alarmtabelle_vorhanden("kbdep-test", Path("o"), Path("c"))
+
+    def test_alarmtakt_vorstellen_verlangt_beide_synthetischen_mandanten(self):
+        with patch.object(probe, "sql_im_db_ausfuehren", return_value="2") as sql:
+            probe.alarmtakt_vorstellen("projekt", Path("override"), Path("compose"))
+        self.assertIn("interval '1 hour'", sql.call_args.args[3])
+        self.assertIn("zuletzt_gemeldet is not null", sql.call_args.args[3])
+        with patch.object(probe, "sql_im_db_ausfuehren", return_value="1"), \
+             self.assertRaises(probe.ProbeFehler):
+            probe.alarmtakt_vorstellen("projekt", Path("override"), Path("compose"))
+
     def test_alarm_migration_prueft_app_rechte_und_neue_ereignisse(self):
         with patch.object(probe, "sql_im_db_ausfuehren", side_effect=("43", "1|0|1|1|1|1|1|0|0|1")) as sql:
             neu = probe.alarm_migration_pruefen(
@@ -237,19 +273,47 @@ class DeployComposeProbeTest(unittest.TestCase):
              patch.object(probe.time, "sleep"):
             probe.alarm_zustellung_pruefen("projekt", Path("override"), Path("compose"),
                                            {"urinet": 12, "fabian-aschwanden": 13},
-                                           {"urinet": 43, "fabian-aschwanden": 44})
+                                           {"urinet": 43, "fabian-aschwanden": 44}, vorversion_mit_alarm=False)
+
+    def test_alarm_zustellung_erwartet_altauftraege_mit_alarmtabelle(self):
+        alt = ["Mandant: urinet\nAuftrag: 12, Typ: TEST\n",
+               "Mandant: fabian-aschwanden\nAuftrag: 13, Typ: TEST\n"]
+        alle = alt + ["Mandant: urinet\nAuftrag: 43, Typ: TEST\n",
+                      "Mandant: fabian-aschwanden\nAuftrag: 44, Typ: TEST\n"]
+        alte_auftraege = {"urinet": 12, "fabian-aschwanden": 13}
+        with patch.object(probe, "alarm_mails", side_effect=[[], alt, alt, alle, alle]), \
+             patch.object(probe.time, "sleep"):
+            probe.alarm_zustellung_pruefen("projekt", Path("override"), Path("compose"),
+                                           alte_auftraege, {}, vorversion_mit_alarm=True)
+            probe.alarm_zustellung_pruefen("projekt", Path("override"), Path("compose"),
+                                           alte_auftraege, {"urinet": 43, "fabian-aschwanden": 44},
+                                           vorversion_mit_alarm=True)
+
+    def test_alarm_zustellung_prueft_altauftraege_auf_vollstaendigkeit_und_mandant(self):
+        alte_auftraege = {"urinet": 12, "fabian-aschwanden": 13}
+        faelle = (
+            (["Mandant: urinet\nAuftrag: 12,"], "fehlen"),
+            (["Mandant: urinet\nAuftrag: 13,", "Mandant: fabian-aschwanden\nAuftrag: 12,"], "stimmen nicht"),
+            (["Mandant: urinet\nAuftrag: 12,", "Mandant: urinet\nAuftrag: 12,"], "stimmen nicht"),
+        )
+        for mails, fehler in faelle:
+            with self.subTest(fehler=fehler, mails=mails), \
+                 patch.object(probe, "alarm_mails", return_value=mails), patch.object(probe.time, "sleep"), \
+                 self.assertRaisesRegex(probe.ProbeFehler, fehler):
+                probe.alarm_zustellung_pruefen("projekt", Path("override"), Path("compose"),
+                                               alte_auftraege, {}, vorversion_mit_alarm=True, zeitgrenze=0)
 
     def test_alarm_zustellung_weist_alte_und_doppelte_auftraege_zurueck(self):
         with patch.object(probe, "alarm_mails", return_value=["Auftrag: 12,"]), \
              patch.object(probe.time, "sleep"):
             with self.assertRaisesRegex(probe.ProbeFehler, "alter Fehlerauftrag"):
                 probe.alarm_zustellung_pruefen("projekt", Path("override"), Path("compose"),
-                                               {"urinet": 12}, {"urinet": 43})
+                                               {"urinet": 12}, {"urinet": 43}, vorversion_mit_alarm=False)
         with patch.object(probe, "alarm_mails", return_value=["Auftrag: 43,", "Auftrag: 43,"]), \
              patch.object(probe.time, "sleep"):
             with self.assertRaisesRegex(probe.ProbeFehler, "Zu viele"):
                 probe.alarm_zustellung_pruefen("projekt", Path("override"), Path("compose"),
-                                               {"urinet": 12}, {"urinet": 43})
+                                               {"urinet": 12}, {"urinet": 43}, vorversion_mit_alarm=False)
 
     def test_alarm_zustellung_erkennt_verzoegerte_doppelte_mail(self):
         mail = "Mandant: urinet\nAuftrag: 43,"
@@ -257,7 +321,7 @@ class DeployComposeProbeTest(unittest.TestCase):
              patch.object(probe.time, "sleep"):
             with self.assertRaisesRegex(probe.ProbeFehler, "erneut"):
                 probe.alarm_zustellung_pruefen("projekt", Path("override"), Path("compose"),
-                                               {"urinet": 12}, {"urinet": 43})
+                                               {"urinet": 12}, {"urinet": 43}, vorversion_mit_alarm=False)
 
     def test_alarm_zustellung_weist_falsche_mandantenzuordnung_zurueck(self):
         mails = ["Mandant: urinet\nAuftrag: 44,", "Mandant: fabian-aschwanden\nAuftrag: 43,"]
@@ -265,7 +329,7 @@ class DeployComposeProbeTest(unittest.TestCase):
             with self.assertRaisesRegex(probe.ProbeFehler, "stimmen nicht"):
                 probe.alarm_zustellung_pruefen("projekt", Path("override"), Path("compose"),
                                                {"urinet": 12, "fabian-aschwanden": 13},
-                                               {"urinet": 43, "fabian-aschwanden": 44})
+                                               {"urinet": 43, "fabian-aschwanden": 44}, vorversion_mit_alarm=False)
 
     def test_alarm_zustellung_weist_auftrag_in_zwei_mails_zurueck(self):
         mails = ["Mandant: urinet\nAuftrag: 43,\nAuftrag: 44,",
@@ -274,7 +338,7 @@ class DeployComposeProbeTest(unittest.TestCase):
             with self.assertRaisesRegex(probe.ProbeFehler, "stimmen nicht"):
                 probe.alarm_zustellung_pruefen("projekt", Path("override"), Path("compose"),
                                                {"urinet": 12, "fabian-aschwanden": 13},
-                                               {"urinet": 43, "fabian-aschwanden": 44})
+                                               {"urinet": 43, "fabian-aschwanden": 44}, vorversion_mit_alarm=False)
 
     def test_alarm_mails_liest_lokalen_empfaenger_und_normalisiert_zeilen(self):
         liste = {"messages": [{"ID": "synthetisch-1", "Subject": "UriNet Archiv: Fehlgeschlagene Aufträge"}]}

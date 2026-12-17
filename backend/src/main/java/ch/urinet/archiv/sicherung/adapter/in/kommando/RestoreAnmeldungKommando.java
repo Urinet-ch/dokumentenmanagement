@@ -1,6 +1,9 @@
 package ch.urinet.archiv.sicherung.adapter.in.kommando;
 
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
+import ch.urinet.archiv.sicherung.application.Wissenszaehler;
+import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -27,8 +30,10 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -38,7 +43,7 @@ public class RestoreAnmeldungKommando {
 
     public static final String AUFRUF = "Aufruf: archiv restore anmeldung";
     private static final String REALM = "urinet-archiv";
-    private static final Pattern ID = Pattern.compile("[0-9a-fA-F-]{36}");
+    private static final Pattern ID = Pattern.compile("[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}");
     private static final Pattern FEHLERCODE = Pattern.compile("[A-Za-z0-9._-]{1,64}");
     private static final Pattern TRANSPORT_FEHLERKLASSE = Pattern.compile("[A-Za-z0-9]{1,80}");
     private static final int TOTP_STELLEN = 6;
@@ -54,6 +59,7 @@ public class RestoreAnmeldungKommando {
     private final boolean stufeP;
     private final Supplier<String> zufallswert;
     private final Clock uhr;
+    private final Wissenszaehlvergleich wissenszaehlvergleich;
 
     @Inject
     public RestoreAnmeldungKommando(ObjectMapper json,
@@ -67,15 +73,17 @@ public class RestoreAnmeldungKommando {
                                     URI keycloak,
                                     @ConfigProperty(name = "archiv.restore.api-url", defaultValue = "http://api:8080")
                                     URI api,
-                                    @ConfigProperty(name = "archiv.stufe", defaultValue = "A") String stufe) {
+                                    @ConfigProperty(name = "archiv.stufe", defaultValue = "A") String stufe,
+                                    Wissenszaehlvergleich wissenszaehlvergleich) {
         this(json, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(), verzeichnis,
                 adminBenutzername,
-                adminPasswortDatei, keycloak, api, "P".equals(stufe), zufallsquelle(), Clock.systemUTC());
+                adminPasswortDatei, keycloak, api, "P".equals(stufe), zufallsquelle(), Clock.systemUTC(),
+                wissenszaehlvergleich);
     }
 
     RestoreAnmeldungKommando(ObjectMapper json, HttpClient http, Path verzeichnis, String adminBenutzername,
                              Path adminPasswortDatei, URI keycloak, URI api, boolean stufeP,
-                             Supplier<String> zufallswert, Clock uhr) {
+                             Supplier<String> zufallswert, Clock uhr, Wissenszaehlvergleich wissenszaehlvergleich) {
         this.json = json;
         this.http = http;
         this.verzeichnis = verzeichnis;
@@ -86,6 +94,7 @@ public class RestoreAnmeldungKommando {
         this.stufeP = stufeP;
         this.zufallswert = zufallswert;
         this.uhr = uhr;
+        this.wissenszaehlvergleich = wissenszaehlvergleich;
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
@@ -123,8 +132,13 @@ public class RestoreAnmeldungKommando {
         } catch (IOException | RuntimeException e) {
             throw new RestoreFehler(Phase.VORBEREITUNG, null, null, null);
         }
-        String mandant = index.mandanten().keySet().stream().map(code -> code.wert()).sorted()
-                .findFirst().orElseThrow(() -> new IllegalArgumentException("Mandant fehlt."));
+        Map<MandantCode, Wissenszaehler.Anzahl> soll;
+        try {
+            soll = wissenszaehlvergleich.soll(verzeichnis.resolve(index.allgemein().get(SicherungsArt.REALM)),
+                    index.mandanten().keySet());
+        } catch (IOException | RuntimeException e) {
+            throw new RestoreFehler(Phase.VORBEREITUNG, null, null, null);
+        }
         String adminPasswort;
         try {
             adminPasswort = Files.readString(adminPasswortDatei, StandardCharsets.UTF_8).stripTrailing();
@@ -135,15 +149,9 @@ public class RestoreAnmeldungKommando {
             throw new RestoreFehler(Phase.VORBEREITUNG, null, null, null);
         }
 
-        String adminToken = token("master", "admin-cli", adminBenutzername, adminPasswort, null,
-                Phase.ADMIN_TOKEN);
-        String lauf = zufallswert.get();
-        String benutzer = "restore-probe-" + lauf;
-        String client = "restore-probe-" + lauf;
-        String benutzerId = null;
-        String clientId = null;
-        RestoreFehler fehler = null;
-        try {
+        for (var eintrag : index.mandanten().keySet().stream()
+                .sorted(Comparator.comparing(MandantCode::wert)).toList()) {
+            String adminToken = adminTokenHolen(adminPasswort);
             JsonNode rolle = jsonAntwort(anfrage("GET", keycloak.resolve("/admin/realms/" + REALM
                     + "/roles/inhaber"), adminToken, null, Phase.ROLLE_LESEN, Dienst.KEYCLOAK),
                     200, Phase.ROLLE_LESEN, Dienst.KEYCLOAK);
@@ -151,7 +159,23 @@ public class RestoreAnmeldungKommando {
                     || !ID.matcher(rolle.path("id").asText()).matches()) {
                 throw new RestoreFehler(Phase.ROLLE_LESEN, 200, null, Dienst.KEYCLOAK);
             }
+            pruefenFuerMandant(eintrag.wert(), soll.get(eintrag), rolle, adminToken, adminPasswort);
+        }
+    }
 
+    private String adminTokenHolen(String adminPasswort) throws RestoreFehler {
+        return token("master", "admin-cli", adminBenutzername, adminPasswort, null, Phase.ADMIN_TOKEN);
+    }
+
+    private void pruefenFuerMandant(String mandant, Wissenszaehler.Anzahl soll, JsonNode rolle, String adminToken,
+                                   String adminPasswort) throws RestoreFehler {
+        String lauf = zufallswert.get();
+        String benutzer = "restore-probe-" + lauf;
+        String client = "restore-probe-" + lauf;
+        String benutzerId = null;
+        String clientId = null;
+        RestoreFehler fehler = null;
+        try {
             String otpGeheimnis = zufallswert.get();
             benutzerId = idErzeugen(anfrage("POST", keycloak.resolve("/admin/realms/" + REALM + "/users"),
                     adminToken, benutzerJson(benutzer, mandant, otpGeheimnis),
@@ -178,19 +202,17 @@ public class RestoreAnmeldungKommando {
 
             String totp = totp(otpGeheimnis, uhr.instant().getEpochSecond());
             String accessToken = token(REALM, client, benutzer, passwort, totp, Phase.TOKEN_HOLEN);
-            URI dokumente = api.resolve("/api/v1/dokumente?groesse=1");
-            JsonNode antwort = jsonAntwort(anfrage("GET", dokumente, accessToken, null,
-                    Phase.GESCHUETZTER_AUFRUF, Dienst.API), 200,
-                    Phase.GESCHUETZTER_AUFRUF, Dienst.API);
-            JsonNode treffer = antwort.path("treffer");
-            if (!treffer.isArray() || treffer.isEmpty() || !treffer.path(0).path("id").isTextual()
-                    || !antwort.path("gesamt").canConvertToLong()
-                    || antwort.path("gesamt").asLong() < 1) {
-                throw new RestoreFehler(Phase.GESCHUETZTER_AUFRUF, 200, null, Dienst.API);
-            }
+            geschuetztenAufrufPruefen(accessToken, soll);
         } catch (RestoreFehler e) {
             fehler = e;
         } finally {
+            if (benutzerId != null || clientId != null) {
+                try {
+                    adminToken = adminTokenHolen(adminPasswort);
+                } catch (RestoreFehler e) {
+                    fehler = zusammenfuegen(fehler, e);
+                }
+            }
             if (benutzerId != null) {
                 try {
                     status(anfrage("DELETE", keycloak.resolve("/admin/realms/" + REALM + "/users/" + benutzerId),
@@ -213,6 +235,41 @@ public class RestoreAnmeldungKommando {
         if (fehler != null) {
             throw fehler;
         }
+    }
+
+    private void geschuetztenAufrufPruefen(String accessToken, Wissenszaehler.Anzahl soll)
+            throws RestoreFehler {
+        boolean hatTreffer = dokumenteAbrufen(accessToken, "/api/v1/dokumente?groesse=1");
+        if (soll.dokumente().isEmpty()) {
+            if (!hatTreffer) {
+                throw new RestoreFehler(Phase.GESCHUETZTER_AUFRUF, 200, null, Dienst.API);
+            }
+        } else if (soll.dokumente().getAsLong() == 0) {
+            if (hatTreffer || dokumenteAbrufen(accessToken, "/api/v1/dokumente?status=VERWORFEN&groesse=1")) {
+                throw new RestoreFehler(Phase.GESCHUETZTER_AUFRUF, 200, null, Dienst.API);
+            }
+        } else if (!hatTreffer
+                && !dokumenteAbrufen(accessToken, "/api/v1/dokumente?status=VERWORFEN&groesse=1")) {
+            throw new RestoreFehler(Phase.GESCHUETZTER_AUFRUF, 200, null, Dienst.API);
+        }
+    }
+
+    private boolean dokumenteAbrufen(String accessToken, String pfad) throws RestoreFehler {
+        JsonNode antwort = jsonAntwort(anfrage("GET", api.resolve(pfad), accessToken, null,
+                Phase.GESCHUETZTER_AUFRUF, Dienst.API), 200, Phase.GESCHUETZTER_AUFRUF, Dienst.API);
+        JsonNode treffer = antwort.path("treffer");
+        JsonNode gesamt = antwort.path("gesamt");
+        if (!treffer.isArray() || !gesamt.canConvertToLong() || gesamt.asLong() < 0
+                || treffer.isEmpty() && gesamt.asLong() != 0) {
+            throw new RestoreFehler(Phase.GESCHUETZTER_AUFRUF, 200, null, Dienst.API);
+        }
+        if (treffer.isEmpty()) {
+            return false;
+        }
+        if (gesamt.asLong() < 1 || !ID.matcher(treffer.path(0).path("id").asText()).matches()) {
+            throw new RestoreFehler(Phase.GESCHUETZTER_AUFRUF, 200, null, Dienst.API);
+        }
+        return true;
     }
 
     private static RestoreFehler zusammenfuegen(RestoreFehler bisher, RestoreFehler neu) {

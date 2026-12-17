@@ -495,7 +495,7 @@ fi
 
 start=$SECONDS
 if probe_gate_start >"$temp/probe-restore.log" 2>&1; then
-  bericht OK "compose run --rm restore und Prüflauf" "$((SECONDS - start))"
+  bericht OK "compose run --rm restore, Anmeldung je Mandant und Prüflauf" "$((SECONDS - start))"
 else
   status=$?
   bericht FEHLER "compose run --rm restore (Exit $status)" "$((SECONDS - start))"

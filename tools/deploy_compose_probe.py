@@ -311,7 +311,7 @@ def baue_image(tag, backend, timeout=3600):
         [
             "mvn", "-ntp", "-f", str(backend / "pom.xml"), "package", "-Dmaven.test.skip=true",
             "-Dquarkus.oidc.health.enabled=false", "-Dquarkus.quinoa=false",
-            "-Dquarkus.http.test-port=18998",
+            "-Dquarkus.http.test-port=18983",
         ],
         cwd=backend.parent,
         timeout=timeout,
@@ -553,7 +553,18 @@ def alten_fehlerauftrag_anlegen(project, override, compose_file, mandant):
         raise ProbeFehler("Der synthetische Vorversionsauftrag erhielt keine gültige ID.") from exc
 
 
-def alarm_migration_pruefen(project, override, compose_file, alter_auftrag, mandant):
+def alarmtabelle_vorhanden(project, override, compose_file) -> bool:
+    """Vor der Migration fragen: Eine Vorversion mit Alarmtabelle meldet auch den Altauftrag."""
+    ausgabe = sql_im_db_ausfuehren(
+        project, override, compose_file,
+        "select (to_regclass('public.auftrag_alarm') is not null)::int;",
+    )
+    if ausgabe not in ("0", "1"):
+        raise ProbeFehler("Der Bestand der Alarmtabelle in der Vorversion ist nicht bestimmbar.")
+    return ausgabe == "1"
+
+
+def alarm_migration_pruefen(project, override, compose_file, alter_auftrag, mandant, *, vorversion_mit_alarm=False):
     if mandant not in PROBE_MANDANTEN:
         raise ProbeFehler("Unbekannter synthetischer Mandant für die Alarmprüfung.")
     ausgabe = sql_im_db_ausfuehren(
@@ -587,10 +598,28 @@ def alarm_migration_pruefen(project, override, compose_file, alter_auftrag, mand
           (select count(*) from public.auftrag_alarm where auftrag_id = {neuer_auftrag});
         """,
     )
-    if pruefung != "1|0|1|1|1|1|1|0|0|1":
+    if pruefung != f"1|0|1|1|1|1|1|0|{int(vorversion_mit_alarm)}|1":
         raise ProbeFehler("Auftragsalarm-Migration, App-Rechte oder Altbestandprüfung weicht ab.")
     print("Auftragsalarm-Migration, App-Rechte und Fehlerabgrenzung geprüft.")
     return neuer_auftrag
+
+
+def alarmtakt_vorstellen(project, override, compose_file):
+    mandanten = ", ".join(f"'{mandant}'" for mandant in PROBE_MANDANTEN)
+    anzahl = sql_im_db_ausfuehren(
+        project, override, compose_file,
+        f"""
+        with vorgestellt as (
+          update public.auftrag_alarm_takt
+          set zuletzt_gemeldet = zuletzt_gemeldet - interval '1 hour'
+          where mandant in ({mandanten}) and zuletzt_gemeldet is not null
+          returning mandant
+        )
+        select count(*) from vorgestellt;
+        """,
+    )
+    if anzahl != str(len(PROBE_MANDANTEN)):
+        raise ProbeFehler("Der Alarmtakt der synthetischen Mandanten konnte nicht vorgestellt werden.")
 
 
 def alarm_mails(project, override, compose_file):
@@ -630,20 +659,25 @@ def alarm_mails(project, override, compose_file):
     return nachrichten
 
 
-def alarm_zustellung_pruefen(project, override, compose_file, alte_auftraege, neue_auftraege, *, zeitgrenze=90):
+def alarm_zustellung_pruefen(project, override, compose_file, alte_auftraege, neue_auftraege, *,
+                            vorversion_mit_alarm, zeitgrenze=90):
+    erwartete_auftraege = list(neue_auftraege.items())
+    if vorversion_mit_alarm:
+        erwartete_auftraege += list(alte_auftraege.items())
     ende = time.monotonic() + zeitgrenze
     while True:
         mails = alarm_mails(project, override, compose_file)
-        for alt in alte_auftraege.values():
-            if any(f"Auftrag: {alt}," in mail for mail in mails):
-                raise ProbeFehler("Ein alter Fehlerauftrag wurde per Mail gemeldet.")
-        if len(mails) > len(neue_auftraege):
+        if not vorversion_mit_alarm:
+            for alt in alte_auftraege.values():
+                if any(f"Auftrag: {alt}," in mail for mail in mails):
+                    raise ProbeFehler("Ein alter Fehlerauftrag wurde per Mail gemeldet.")
+        if len(mails) > len(erwartete_auftraege):
             raise ProbeFehler("Zu viele Auftragsalarm-Mails empfangen.")
-        if len(mails) == len(neue_auftraege):
+        if len(mails) == len(erwartete_auftraege):
             if all(
-                sum(f"Auftrag: {neu}," in mail for mail in mails) == 1
-                and sum(f"Mandant: {mandant}\n" in mail and f"Auftrag: {neu}," in mail for mail in mails) == 1
-                for mandant, neu in neue_auftraege.items()
+                sum(f"Auftrag: {auftrag}," in mail for mail in mails) == 1
+                and sum(f"Mandant: {mandant}\n" in mail and f"Auftrag: {auftrag}," in mail for mail in mails) == 1
+                for mandant, auftrag in erwartete_auftraege
             ):
                 break
             raise ProbeFehler("Auftragsalarm-Mails stimmen nicht mit den Fehleraufträgen überein.")
@@ -653,7 +687,7 @@ def alarm_zustellung_pruefen(project, override, compose_file, alte_auftraege, ne
     time.sleep(6)
     if alarm_mails(project, override, compose_file) != mails:
         raise ProbeFehler("Auftragsalarm-Mails wurden erneut oder verändert zugestellt.")
-    print(f"Auftragsalarm-Zustellung für {len(neue_auftraege)} Mandanten geprüft.")
+    print(f"Auftragsalarm-Zustellung für {len(erwartete_auftraege)} Aufträge geprüft.")
 
 
 def mandant_anlegen(project, override, temp, db_image, tenant_image, api_image, compose_file, mandant_code):
@@ -668,7 +702,7 @@ mandant_code=$1
 log=/tmp/mandant-anlegen.log
 mvn -o -ntp -f pom.xml -Dmaven.repo.local=/opt/maven-repository \\
   "-Dquarkus.args=mandant anlegen $mandant_code" -Dquarkus.quinoa=false \\
-  -Dquarkus.http.test-port=18998 \\
+  -Dquarkus.http.test-port=18983 \\
   -Dquarkus.s3.aws.credentials.type=anonymous \\
   -Dquarkus.test.continuous-testing=disabled quarkus:dev >"$log" 2>&1 &
 pid=$!
@@ -987,6 +1021,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
                 mandant_anlegen(
                     project, override, temp, db_tag, tenant_tag, base_tag, compose_file, mandant_code
                 )
+            vorversion_mit_alarm = alarmtabelle_vorhanden(project, override, compose_file)
             alte_auftraege = {
                 mandant_code: alten_fehlerauftrag_anlegen(project, override, compose_file, mandant_code)
                 for mandant_code in PROBE_MANDANTEN
@@ -1008,7 +1043,11 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
         if upgrade:
             print(f"Unterbruch bis Readiness nach dem Upgrade: {time.monotonic() - unterbruch_start:.1f} Sekunden.")
             time.sleep(6)
-            alarm_zustellung_pruefen(project, override, compose_file, alte_auftraege, {})
+            alarm_zustellung_pruefen(
+                project, override, compose_file, alte_auftraege, {}, vorversion_mit_alarm=vorversion_mit_alarm
+            )
+            if vorversion_mit_alarm:
+                alarmtakt_vorstellen(project, override, compose_file)
             neue_auftraege = {}
             for mandant_code in PROBE_MANDANTEN:
                 pruefpunkte_nach_migration, abweichend = mandant_pruefen(
@@ -1019,9 +1058,13 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
                 )
                 mandant_pruefung_abweichend |= abweichend
                 neue_auftraege[mandant_code] = alarm_migration_pruefen(
-                    project, override, compose_file, alte_auftraege[mandant_code], mandant_code
+                    project, override, compose_file, alte_auftraege[mandant_code], mandant_code,
+                    vorversion_mit_alarm=vorversion_mit_alarm,
                 )
-            alarm_zustellung_pruefen(project, override, compose_file, alte_auftraege, neue_auftraege)
+            alarm_zustellung_pruefen(
+                project, override, compose_file, alte_auftraege, neue_auftraege,
+                vorversion_mit_alarm=vorversion_mit_alarm,
+            )
             sicherungskommando_pruefen(project, override, compose_file)
             dienst_stoppen(project, override, "api", compose_file)
             alte_version_bereit = False
