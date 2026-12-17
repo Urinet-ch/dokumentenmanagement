@@ -104,3 +104,25 @@ API-Dienst.
 Anmeldung, Lesen eines vor der Migration erfassten und bestätigten Dokuments,
 Mandantentrennung auf Anwendungsebene in beide Richtungen und fachlicher Rückweg
 bleiben nicht geprüft.
+
+## Vorprobe mit Alarmtabellen: Ziel `731f8308d`
+
+Vorversion: `c018d7366`
+Ziel: `731f8308d`
+Nur synthetische Daten; keine produktiven Systeme oder Daten verwendet.
+
+**Bestanden.** Die Probe lief mit leerer und vorversionsmigrierter Datenbank
+erfolgreich durch. Die Zielmigration dauerte 97.6 Sekunden, der Unterbruch bis
+zur Readiness 186.4 Sekunden. Die Vorversions-API erreichte nach dem technischen
+Rückweg Readiness. Gesamtdauer: 918.2 Sekunden.
+
+Für beide Mandanten wurden je ein alter und ein neuer Fehlerauftrag mit genau
+einer zugeordneten Mail geprüft. Zwischen den beiden Prüfungen wurde der
+Alarmtakt in der synthetischen Datenbank um eine Stunde vorgestellt.
+`mandant pruefen` meldete keine Abweichung oder Verschlechterung; 13
+beziehungsweise 15 Punkte waren nicht prüfbar. Das Sicherungskommando lief im
+API-Dienst.
+
+Anmeldung, Lesen eines vor der Migration erfassten und bestätigten Dokuments,
+Mandantentrennung auf Anwendungsebene in beide Richtungen und fachlicher Rückweg
+bleiben nicht geprüft.
