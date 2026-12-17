@@ -148,6 +148,7 @@ Der Vorschlag bleibt auch bei bestätigten und archivierten Dokumenten erhalten,
 (die Nummer 233 bleibt frei) und keine Spalte `qr_konto`. «Massgebend» ist bis 47.6 der erste gültige Code.
 Dokumente ohne `qrCode` nehmen an der Regel nicht teil. `PanacheDublettenRepository` liest die Werte mit
 `DublettenRepository.Dokument.qr()`; Konto und Referenz erscheinen in keinem Log und in keinem `toString`.
+`qrCode` bleibt im gespeicherten Vorschlag und wird in den Vorschlagsantworten nicht ausgegeben.
 Die Regel prüft zuerst `ART_BELEGNUMMER_PARTNER`; ein `SICHER`-Treffer der QR-Regel hat Vorrang vor
 `PARTNER_DATUM_BETRAG`, ein übriger Treffer folgt danach und vor dem SimHash.
 

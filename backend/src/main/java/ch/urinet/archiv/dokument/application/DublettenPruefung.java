@@ -107,6 +107,7 @@ public class DublettenPruefung {
         }
         boolean datumGleich = datenVorhanden;
         boolean betragGleich = links.qr().betrag() != null && rechts.qr().betrag() != null
+                && links.qr().betrag().signum() > 0 && rechts.qr().betrag().signum() > 0
                 && links.qr().betrag().compareTo(rechts.qr().betrag()) == 0
                 && links.qr().waehrung() != null && links.qr().waehrung().equals(rechts.qr().waehrung());
         boolean sicher = betragGleich && (datumGleich || gleicheBelegnummer(links, rechts));

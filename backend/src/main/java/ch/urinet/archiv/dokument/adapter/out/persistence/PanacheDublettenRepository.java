@@ -37,12 +37,13 @@ public class PanacheDublettenRepository implements DublettenRepository {
                    coalesce(f.waehrung, case when d.bestaetigt is null then d.ki_vorschlag ->> 'waehrung' end), d.quelle,
                    case when d.text_simhash is null then d.volltext end,
                    d.text_simhash, d.status, d.version, d.hauptfassung,
-                   d.ki_vorschlag -> 'qrCode' ->> 'konto',
-                   d.ki_vorschlag -> 'qrCode' ->> 'referenztyp',
-                   d.ki_vorschlag -> 'qrCode' ->> 'referenz',
-                   d.ki_vorschlag -> 'qrCode' ->> 'betrag',
-                   d.ki_vorschlag -> 'qrCode' ->> 'waehrung'
+                   qr.code ->> 'konto',
+                   qr.code ->> 'referenztyp',
+                   qr.code ->> 'referenz',
+                   qr.code ->> 'betrag',
+                   qr.code ->> 'waehrung'
             from dokument d left join dokument_finanz f on f.dokument_id = d.id
+            left join lateral (select d.ki_vorschlag -> 'qrCode' as code) qr on true
             """;
 
     private final DokumentAenderungPort aenderung;

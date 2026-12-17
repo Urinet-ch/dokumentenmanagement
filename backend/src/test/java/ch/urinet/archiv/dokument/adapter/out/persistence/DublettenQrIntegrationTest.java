@@ -112,6 +112,44 @@ class DublettenQrIntegrationTest {
                 () -> repository.dokument(fremdes).orElseThrow().qr()))).isNotNull();
     }
 
+    @Test
+    void archivierterBestaetigterKandidatBleibtBeruecksichtigt() throws Exception {
+        bereit();
+        UUID aktuell = einfuegen("urinet", "2026-03-01", "120.00", urinet);
+        UUID archiviert = einfuegen("urinet", "2026-04-01", "120.00", urinet);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement update = verbindung.prepareStatement("""
+                     update m_urinet.dokument set status = 'ARCHIVIERT', bestaetigt = current_timestamp,
+                         art = 'LIEFERANTENBELEG', datum = date '2026-03-01' where id = ?
+                     """)) {
+            update.setObject(1, archiviert);
+            update.executeUpdate();
+        }
+        pruefen(aktuell);
+        assertThat(treffer(aktuell)).singleElement().satisfies(t -> {
+            assertThat(t.kandidatId()).isEqualTo(archiviert);
+            assertThat(t.stufe().name()).isEqualTo("SICHER");
+            assertThat(t.regel()).isEqualTo("QR_KONTO_REFERENZ");
+        });
+    }
+
+    @Test
+    void verworfenerKandidatWirdNichtBeruecksichtigt() throws Exception {
+        bereit();
+        UUID aktuell = einfuegen("urinet", "2026-03-01", "120.00", urinet);
+        UUID verworfen = einfuegen("urinet", "2026-03-01", "120.00", urinet);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement update = verbindung.prepareStatement(
+                     "update m_urinet.dokument set status = 'VERWORFEN' where id = ?")) {
+            update.setObject(1, verworfen);
+            update.executeUpdate();
+        }
+        assertThat(imMandanten("urinet", () -> QuarkusTransaction.requiringNew().call(
+                () -> repository.kandidaten(aktuell)))).noneMatch(d -> d.id().equals(verworfen));
+        pruefen(aktuell);
+        assertThat(treffer(aktuell)).isEmpty();
+    }
+
     private void pruefen(UUID id) throws Exception {
         imMandanten("urinet", () -> {
             QuarkusTransaction.requiringNew().run(() -> pruefung.pruefen(id));
@@ -129,7 +167,7 @@ class DublettenQrIntegrationTest {
         liste.add(id);
         String schema = "m_" + mandant.replace('-', '_');
         String code = """
-                {"art": "LIEFERANTENRECHNUNG", "datum": "%s", "qrCode": {"konto": "%s", "referenztyp": "QRR",
+                {"art": "LIEFERANTENBELEG", "datum": "%s", "qrCode": {"konto": "%s", "referenztyp": "QRR",
                  "referenz": "%s", "waehrung": "CHF"%s}}
                 """.formatted(datum, KONTO, REFERENZ, betrag == null ? "" : ", \"betrag\": \"" + betrag + "\"");
         try (Connection verbindung = datenbank.get().getConnection();

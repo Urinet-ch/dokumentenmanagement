@@ -131,6 +131,47 @@ class DublettenPruefungTest {
     }
 
     @Test
+    void nullbetragZaehltAlsFehlenderBetrag() {
+        assertThat(qrStufe(qr("QRR", "0.00"), qr("QRR", "0"), "2026-03-01", "2026-03-01", null, null))
+                .contains(DubletteStufe.WAHRSCHEINLICH);
+        assertThat(qrStufe(qr("QRR", "0.00"), qr("QRR", "0"), null, null, "R-1", "R-1"))
+                .contains(DubletteStufe.WAHRSCHEINLICH);
+    }
+
+    @Test
+    void verschiedenerBetragOderWaehrungErgibtHoechstensWahrscheinlich() {
+        assertThat(qrStufe(qr("QRR", "100"), qr("QRR", "200"), "2026-03-01", "2026-03-01", null, null))
+                .contains(DubletteStufe.WAHRSCHEINLICH);
+        QrCode eur = new QrCode("CH0000000000000000000", "QRR", QRR, new BigDecimal("100"), "EUR");
+        assertThat(qrStufe(qr("QRR", "100"), eur, "2026-03-01", "2026-03-01", null, null))
+                .contains(DubletteStufe.WAHRSCHEINLICH);
+    }
+
+    @Test
+    void scorReferenzWirdBeruecksichtigt() {
+        QrCode scor = new QrCode("CH0000000000000000000", "SCOR", "RF18539007547034",
+                new BigDecimal("100"), "CHF");
+        assertThat(qrStufe(scor, scor, "2026-03-01", "2026-03-01", null, null))
+                .contains(DubletteStufe.SICHER);
+    }
+
+    @Test
+    void sichererQrTrefferHatVorrangVorPartnerDatumBetrag() {
+        UUID partner = UUID.randomUUID();
+        LocalDate datum = LocalDate.parse("2026-03-01");
+        Dokument a = mitQr(dokument("LIEFERANTENRECHNUNG", null, partner, datum, new BigDecimal("100"), "CHF"),
+                qr("QRR", "100"));
+        Dokument b = mitQr(dokument("LIEFERANTENRECHNUNG", null, partner, datum, new BigDecimal("100"), "CHF"),
+                qr("QRR", "100"));
+        FakeRepository repository = new FakeRepository(a, b);
+        new DublettenPruefung(repository).pruefen(a.id());
+        assertThat(repository.treffer).singleElement().satisfies(t -> {
+            assertThat(t.stufe()).isEqualTo(DubletteStufe.SICHER);
+            assertThat(t.regel()).isEqualTo("QR_KONTO_REFERENZ");
+        });
+    }
+
+    @Test
     void qrStufeWahrscheinlichBeiVerschiedenemDatumUndGleicherBelegnummer() {
         assertThat(qrStufe(qr("QRR", "100.00"), qr("QRR", "100.00"), "2026-03-01", "2026-04-01", "R-1", "R-1"))
                 .contains(DubletteStufe.WAHRSCHEINLICH);
