@@ -23,6 +23,9 @@ public record Vorschlagsdatei(String sha256, String modell, Map<String, Wert> fe
         if (!roh.steuerVorschlaege().isEmpty()) {
             throw new IllegalArgumentException("Steuervorschläge sind im Format v1 nicht enthalten");
         }
+        if (roh.sicherheit().containsKey(Feld.QR_REFERENZ) || roh.sicherheit().containsKey(Feld.TAGS)) {
+            throw new IllegalArgumentException("Sicherheit für dieses Feld ist im Format v1 nicht enthalten");
+        }
         Map<String, Wert> felder = new LinkedHashMap<>();
         hinzufuegen(felder, "art", roh.art(), roh.sicherheit().get(Feld.ART));
         hinzufuegen(felder, "titel", roh.titel(), roh.sicherheit().get(Feld.TITEL));

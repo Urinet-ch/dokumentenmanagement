@@ -2,6 +2,7 @@ package ch.urinet.archiv.ki.adapter.out.langchain4j;
 
 import ch.urinet.archiv.ki.adapter.out.vorschlag.VorschlagsdateiJson;
 import ch.urinet.archiv.ki.domain.ArtEintrag;
+import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import ch.urinet.archiv.steuer.domain.SteuerBereich;
@@ -9,6 +10,7 @@ import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -58,6 +60,25 @@ class VorschlagsdateiJsonTest {
     }
 
     @Test
+    void groessengrenzeGiltFuerUtf8Bytes() {
+        String basis = DATEI.replace("\"test\"", "\"é\"");
+        byte[] inhalt = basis.getBytes(StandardCharsets.UTF_8);
+        String passend = basis + " ".repeat(Vorschlagsdatei.MAX_BYTES - inhalt.length);
+        assertThat(passend.getBytes(StandardCharsets.UTF_8)).hasSize(Vorschlagsdatei.MAX_BYTES);
+        assertThat(VorschlagsdateiJson.lesen(passend.getBytes(StandardCharsets.UTF_8)).modell()).isEqualTo("é");
+        assertThatThrownBy(() -> VorschlagsdateiJson.lesen((passend + " ").getBytes(StandardCharsets.UTF_8)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void unzulaessigeSicherheitenGehenBeimSchreibenNichtVerloren() {
+        var roh = new Rohvorschlag(null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, List.of(), Map.of(Feld.QR_REFERENZ, BigDecimal.ONE));
+        assertThatThrownBy(() -> Vorschlagsdatei.aus(HASH, "test", roh))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void fehlerhafteFormateWerdenOhneInhalteAbgelehnt() {
         List<String> ungueltig = List.of(
                 DATEI.replace("urinet-vorschlag-v1", "v2"),
@@ -72,8 +93,13 @@ class VorschlagsdateiJsonTest {
                 DATEI.replace("\"sicherheit\":0.95", "\"sicherheit\":\"\""),
                 DATEI.replace("\"sicherheit\":0.95", "\"sicherheit\":1.01"),
                 DATEI.replace("\"sicherheit\":0.95", "\"sicherheit\":-0.01"),
+                DATEI.replace("\"tags\":{\"wert\":[\"a\"]}", "\"tags\":{\"wert\":[\"a\"],\"sicherheit\":0.5}"),
                 DATEI.replace("\"tags\":{\"wert\":[\"a\"]}", "\"tags\":{\"wert\":[\"a\"],\"sicherheit\":null}"),
                 DATEI.replace("\"tags\":{\"wert\":[\"a\"]}", "\"tags\":{\"wert\":[3]}"),
+                DATEI.replace("\"tags\":{\"wert\":[\"a\"]}", "\"partnerIban\":{\"wert\":\"a\",\"sicherheit\":0}"),
+                DATEI.replace("\"tags\":{\"wert\":[\"a\"]}", "\"partnerUid\":{\"sicherheit\":0}"),
+                DATEI.replace("\"tags\":{\"wert\":[\"a\"]}", "\"partnerEmail\":{\"sicherheit\":0}"),
+                DATEI.replace("\"tags\":{\"wert\":[\"a\"]}", "\"qrReferenz\":{\"sicherheit\":0}"),
                 DATEI.replace("\"wert\":\"LIEFERANTENBELEG\"", "\"wert\":\"LIEFERANTENBELEG\",\"extra\":1"),
                 DATEI + "{}",
                 "x".repeat(Vorschlagsdatei.MAX_BYTES + 1));
