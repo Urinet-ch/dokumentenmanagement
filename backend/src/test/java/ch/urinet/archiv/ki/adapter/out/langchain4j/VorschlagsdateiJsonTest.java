@@ -41,7 +41,7 @@ class VorschlagsdateiJsonTest {
                  "partnerUid":"CHE-000.000.000","partnerIban":"CH0000000000000000000","partnerEmail":"a@example.test",
                  "belegnummer":"F0003","richtung":"AUSGABE","betrag":12.50,"waehrung":"CHF",
                  "faelligkeit":null,"qrReferenz":"123","vertraulichkeit":"NORMAL","tags":["a"],
-                 "zusatz.beispiel":5,"klassifikationen.thema":["a"],
+                 "zusatz.beispiel":5,"zusatz.zahl":0.12345678901234567,"klassifikationen.thema":["a"],
                  "sicherheit":{"art":0.95,"titel":0.8,"partnerName":0.7,"zusatz.beispiel":0.6,
                  "klassifikationen.thema":0.4}}
                 """);
@@ -68,6 +68,16 @@ class VorschlagsdateiJsonTest {
         assertThat(VorschlagsdateiJson.lesen(passend.getBytes(StandardCharsets.UTF_8)).modell()).isEqualTo("é");
         assertThatThrownBy(() -> VorschlagsdateiJson.lesen((passend + " ").getBytes(StandardCharsets.UTF_8)))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void dezimalwerteBleibenGenauUndEinZeichenAlsModellIstGueltig() {
+        String json = DATEI.replace("\"test\"", "\" \"")
+                .replace("\"sicherheit\":0.95", "\"sicherheit\":0.1234567890123456789")
+                .replace("\"art\":", "\"betrag\":{\"wert\":0.1234567890123456789},\"art\":");
+        var roh = VorschlagsdateiJson.lesen(json.getBytes(StandardCharsets.UTF_8)).rohvorschlag();
+        assertThat(roh.betrag()).isEqualByComparingTo("0.1234567890123456789");
+        assertThat(roh.sicherheit().get(Feld.ART)).isEqualByComparingTo("0.1234567890123456789");
     }
 
     @Test

@@ -24,7 +24,9 @@ import java.util.Set;
 public final class VorschlagsdateiJson {
     private static final ObjectMapper JSON = new ObjectMapper(JsonFactory.builder()
             .enable(com.fasterxml.jackson.core.StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
-            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+    private static final ObjectMapper MODELL_JSON = new ObjectMapper();
     private static final Set<String> TEXT = Set.of("art", "titel", "datum", "partnerName", "partnerUid",
             "partnerIban", "partnerEmail", "belegnummer", "richtung", "waehrung", "faelligkeit", "qrReferenz",
             "vertraulichkeit");
@@ -56,7 +58,7 @@ public final class VorschlagsdateiJson {
                 || !textIst(wurzel.path("format"), Vorschlagsdatei.FORMAT)
                 || !wurzel.path("sha256").isTextual()
                 || !wurzel.path("sha256").textValue().matches("[0-9a-f]{64}")
-                || !wurzel.path("modell").isTextual() || wurzel.path("modell").textValue().isBlank()
+                || !wurzel.path("modell").isTextual() || wurzel.path("modell").textValue().isEmpty()
                 || wurzel.path("modell").textValue().codePointCount(0, wurzel.path("modell").textValue().length()) > 100
                 || !wurzel.path("felder").isObject()) {
             throw ungueltig("Hülle");
@@ -90,7 +92,7 @@ public final class VorschlagsdateiJson {
                 }
             }
             Object objekt = wert == null || wert.isNull() ? null
-                    : name.equals("betrag") ? wert.decimalValue() : JSON.convertValue(wert, Object.class);
+                    : name.equals("betrag") ? wert.decimalValue() : modellwert(wert);
             felder.put(name, new Vorschlagsdatei.Wert(objekt,
                     sicherheit == null || sicherheit.isNull() ? null : sicherheit.decimalValue()));
         });
@@ -121,6 +123,14 @@ public final class VorschlagsdateiJson {
 
     private static boolean namenErlaubt(JsonNode objekt, Set<String> erlaubt) {
         return objekt.properties().stream().allMatch(e -> erlaubt.contains(e.getKey()));
+    }
+
+    private static Object modellwert(JsonNode wert) {
+        try {
+            return MODELL_JSON.readValue(wert.toString(), Object.class);
+        } catch (JsonProcessingException e) {
+            throw ungueltig("Feldwert");
+        }
     }
 
     private static boolean textIst(JsonNode node, String wert) {
