@@ -274,11 +274,6 @@ public final class BucketExportLeser {
                     gelesen);
         }
 
-        /** Liest für den Indexlauf den Trailer, ohne die Prüfsumme vor dem Wiederherstellen auszuwerten. */
-        public String trailerHashLesen() throws IOException {
-            return HexFormat.of().formatHex(trailerLesen());
-        }
-
         private byte[] trailerLesen() throws IOException {
             if (geprueft) {
                 throw new IllegalStateException("Die Prüfsumme wurde bereits geprüft");
