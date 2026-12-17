@@ -2,6 +2,7 @@ package ch.urinet.archiv.ki.domain;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,18 +14,24 @@ public record Vorschlagsdatei(String sha256, String modell, Map<String, Wert> fe
     public static final int MAX_BYTES = 64 * 1024;
 
     public record Wert(Object wert, BigDecimal sicherheit) {
+        @Override
+        public String toString() {
+            return "Wert[...]";
+        }
     }
 
     public Vorschlagsdatei {
-        felder = Map.copyOf(felder);
+        felder = Collections.unmodifiableMap(new LinkedHashMap<>(felder));
+    }
+
+    @Override
+    public String toString() {
+        return "Vorschlagsdatei[felder=" + felder.size() + "]";
     }
 
     public static Vorschlagsdatei aus(String sha256, String modell, Rohvorschlag roh) {
         if (!roh.steuerVorschlaege().isEmpty()) {
             throw new IllegalArgumentException("Steuervorschläge sind im Format v1 nicht enthalten");
-        }
-        if (roh.sicherheit().containsKey(Feld.QR_REFERENZ) || roh.sicherheit().containsKey(Feld.TAGS)) {
-            throw new IllegalArgumentException("Sicherheit für dieses Feld ist im Format v1 nicht enthalten");
         }
         Map<String, Wert> felder = new LinkedHashMap<>();
         hinzufuegen(felder, "art", roh.art(), roh.sicherheit().get(Feld.ART));

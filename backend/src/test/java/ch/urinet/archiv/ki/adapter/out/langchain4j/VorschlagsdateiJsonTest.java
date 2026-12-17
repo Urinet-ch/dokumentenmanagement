@@ -13,6 +13,8 @@ import java.nio.charset.StandardCharsets;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -81,11 +83,57 @@ class VorschlagsdateiJsonTest {
     }
 
     @Test
-    void unzulaessigeSicherheitenGehenBeimSchreibenNichtVerloren() {
+    void sicherheitFuerQrReferenzUndTagsWirdWeggelassen() {
         var roh = new Rohvorschlag(null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, List.of(), Map.of(Feld.QR_REFERENZ, BigDecimal.ONE));
-        assertThatThrownBy(() -> Vorschlagsdatei.aus(HASH, "test", roh))
-                .isInstanceOf(IllegalArgumentException.class);
+                "123", null, List.of("a"), Map.of(Feld.QR_REFERENZ, BigDecimal.ONE, Feld.TAGS, BigDecimal.ONE));
+        var datei = Vorschlagsdatei.aus(HASH, "test", roh);
+        assertThat(datei.felder().get("qrReferenz").sicherheit()).isNull();
+        assertThat(datei.felder().get("tags").sicherheit()).isNull();
+        assertThat(VorschlagsdateiJson.lesen(VorschlagsdateiJson.schreiben(datei)).felder()).hasSize(2);
+    }
+
+    @Test
+    void reihenfolgeDerFelderBleibtStabil() {
+        var roh = LangChain4jKiAdapter.roh("""
+                {"titel":"T","art":"LIEFERANTENBELEG","zusatz.z":1,"zusatz.a":2,"zusatz.m":3}
+                """);
+        byte[] erste = VorschlagsdateiJson.schreiben(Vorschlagsdatei.aus(HASH, "test", roh));
+        assertThat(Vorschlagsdatei.aus(HASH, "test", roh).felder().keySet())
+                .containsExactly("art", "titel", "tags", "zusatz.z", "zusatz.a", "zusatz.m");
+        assertThat(VorschlagsdateiJson.schreiben(VorschlagsdateiJson.lesen(erste))).isEqualTo(erste);
+    }
+
+    @Test
+    void toStringEnthaeltKeineWerte() {
+        var datei = VorschlagsdateiJson.lesen(DATEI.getBytes(StandardCharsets.UTF_8));
+        assertThat(datei.toString()).doesNotContain("LIEFERANTENBELEG", "test", HASH);
+        assertThat(datei.felder().get("art").toString()).doesNotContain("LIEFERANTENBELEG", "0.95");
+    }
+
+    @Test
+    void steuerzeichenGrenzenUndZahlenbereichWerdenAbgelehnt() {
+        String zusatz = "\"zusatz.beispiel\":{\"wert\":5}";
+        String zahl = "x".repeat(1001);
+        List<String> ungueltig = List.of(
+                DATEI.replace("\"test\"", "\"a\\u0000b\""),
+                DATEI.replace("\"test\"", "\"a\\nb\""),
+                DATEI.replace("\"test\"", "\"\\ud800\""),
+                DATEI.replace("\"LIEFERANTENBELEG\"", "\"A\\u0000\""),
+                DATEI.replace("\"wert\":[\"a\"]}", "\"wert\":[\"a\\u0001\"]}"),
+                DATEI.replace(zusatz, "\"zusatz.beispiel\":{\"wert\":{\"k\":[\"a\\u0000\"]}}"),
+                DATEI.replace(zusatz, "\"zusatz.beispiel\":{\"wert\":{\"k\\u0000\":1}}"),
+                DATEI.replace(zusatz, "\"zusatz.beispiel\":{\"wert\":\"" + zahl + "\"}"),
+                DATEI.replace("\"LIEFERANTENBELEG\"", "\"" + "x".repeat(256) + "\""),
+                DATEI.replace(zusatz, "\"zusatz.beispiel\":{\"wert\":1e400}"),
+                DATEI.replace(zusatz, "\"zusatz.beispiel\":{\"wert\":-1e400}"),
+                DATEI.replace(zusatz, "\"zusatz.beispiel\":{\"wert\":1e-400}"),
+                DATEI.replace(zusatz, IntStream.range(0, 101).mapToObj(i -> "\"zusatz.f" + "a".repeat(1) + "x".repeat(i % 5)
+                        + "_" + i + "\":{\"wert\":1}").collect(Collectors.joining(",")) + "," + zusatz));
+        for (String json : ungueltig) {
+            assertThatThrownBy(() -> VorschlagsdateiJson.lesen(json.getBytes(StandardCharsets.UTF_8)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageStartingWith("Vorschlagsdatei ungültig:");
+        }
     }
 
     @Test

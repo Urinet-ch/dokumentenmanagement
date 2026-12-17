@@ -33,6 +33,10 @@ public final class VorschlagsdateiJson {
     private static final Set<String> OHNE_SICHERHEIT = Set.of("partnerUid", "partnerIban", "partnerEmail",
             "qrReferenz", "tags");
 
+    private static final int MAX_FELDER = 100;
+    private static final int MAX_TEXT_FEST = 255;
+    private static final int MAX_TEXT_DYNAMISCH = 1000;
+
     private VorschlagsdateiJson() {
     }
 
@@ -63,6 +67,9 @@ public final class VorschlagsdateiJson {
                 || !wurzel.path("felder").isObject()) {
             throw ungueltig("Hülle");
         }
+        if (wurzel.path("felder").size() > MAX_FELDER || !inhaltIstZulaessig(wurzel)) {
+            throw ungueltig("Inhalt");
+        }
         Map<String, Vorschlagsdatei.Wert> felder = new LinkedHashMap<>();
         wurzel.path("felder").properties().forEach(eintrag -> {
             String name = eintrag.getKey();
@@ -87,7 +94,9 @@ public final class VorschlagsdateiJson {
                     throw ungueltig("Feldtyp");
                 }
                 if (name.equals("titel") && wert.textValue().length() > Bestaetigung.TITEL_MAX
-                        || name.equals("partnerName") && wert.textValue().length() > Bestaetigung.PARTNER_MAX) {
+                        || name.equals("partnerName") && wert.textValue().length() > Bestaetigung.PARTNER_MAX
+                        || TEXT.contains(name) && !name.equals("titel") && !name.equals("partnerName")
+                        && wert.textValue().codePointCount(0, wert.textValue().length()) > MAX_TEXT_FEST) {
                     throw ungueltig("Feldlänge");
                 }
             }
@@ -119,6 +128,35 @@ public final class VorschlagsdateiJson {
         } catch (JsonProcessingException e) {
             throw ungueltig("JSON");
         }
+    }
+
+    private static boolean inhaltIstZulaessig(JsonNode knoten) {
+        if (knoten.isTextual()) {
+            String text = knoten.textValue();
+            return text.codePointCount(0, text.length()) <= MAX_TEXT_DYNAMISCH && textIstSauber(text);
+        }
+        if (knoten.isFloatingPointNumber()) {
+            BigDecimal dezimal = knoten.decimalValue();
+            double wert = dezimal.doubleValue();
+            return !Double.isInfinite(wert) && (wert != 0.0 || dezimal.signum() == 0);
+        }
+        if (knoten.isObject()) {
+            return knoten.properties().stream()
+                    .allMatch(e -> textIstSauber(e.getKey()) && inhaltIstZulaessig(e.getValue()));
+        }
+        if (knoten.isArray()) {
+            for (JsonNode element : knoten) {
+                if (!inhaltIstZulaessig(element)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean textIstSauber(String text) {
+        return text.codePoints().noneMatch(cp -> Character.isISOControl(cp)
+                || cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE);
     }
 
     private static boolean namenErlaubt(JsonNode objekt, Set<String> erlaubt) {
