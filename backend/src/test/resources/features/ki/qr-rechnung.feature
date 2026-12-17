@@ -42,7 +42,7 @@ Funktionalität: Ungültiger Swiss QR Code im KI-Vorschlag (Aufgabe 47.3)
     Wenn der Worker die Aufträge bearbeitet
     Dann das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
 
-  @req-2.2 @req-2.7 @teilnachweis-2.8
+  @req-2.2 @req-2.7 @req-2.8
   Szenario: Ein fremder Beleg im eigenen Nummernmuster übernimmt die Rechnungsinformationen
     Angenommen ein synthetischer Kontakt ist über seine UID bekannt
     Und ein Beleg als gescanntes PDF mit synthetischen Rechnungsinformationen S1

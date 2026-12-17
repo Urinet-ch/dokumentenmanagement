@@ -570,6 +570,21 @@ class VorschlagNachbearbeitungTest {
     }
 
     @Test
+    void eigeneS1UidZaehltZumAusstellerUndWirdNichtPartnerUid() {
+        ErfassungMandant mandant = new ErfassungMandant("Testfirma AG", "CHE-000.000.017", List.of(IBAN),
+                MANDANT.eigeneArten());
+        QrDaten qr = s1Qr("10.00", "//S1/10/2026-123/30/000000017", true, true);
+        Vorschlag v = VorschlagNachbearbeitung.bearbeite(
+                roh("PROJEKTDOKUMENT", "ALT", BigDecimal.ONE, "NORMAL"), Optional.of(qr), "ohne Kennung",
+                mandant, ARTEN, EINGANG);
+
+        assertThat(v.mandantIstAussteller()).isTrue();
+        assertThat(v.art()).isEqualTo("AUSGANGSRECHNUNG");
+        assertThat(v.partnerUid()).isNull();
+        assertThat(v.herkunft()).doesNotContainKey("partnerUid");
+    }
+
+    @Test
     void ungueltigerCodeUndUnbekannterBlockUebernehmenKeineS1Werte() {
         for (QrDaten qr : List.of(s1Qr("10.00", "//S1/10/NEU/11/261101/30/000000017/40/0:30", false, false),
                 s1Qr("10.00", "//S2/10/NEU/11/261101/30/000000017/40/0:30", true, false))) {
