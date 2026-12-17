@@ -29,6 +29,20 @@ lesenden Nachprüfung waren die Dienste gesund, die App-Rechte auf beiden Alarmt
 `Cache-Control: no-cache` auf den Seiten der Web-App und keine Fehler im Log festgestellt. Die Anmeldung
 beider Inhaber nach diesem Deploy sowie die Zustellung einer Auftragsalarm-Mail sind noch offen.
 
+Am 17.12. um 09:27 war der Vollexport beider Mandanten auf Stufe B erfolgreich; beide Ketten
+beginnen damit neu. Die Zweitkopie wurde danach abgeholt (Workflow-Lauf `50012911962`); beide
+Probe-Buckets bestehen mit eingeschalteter Versionierung und Object Lock. Die erste Restore-Probe
+auf Stufe B (Workflow-Lauf `50013154544`) scheiterte. Bestanden waren Abruf der Zweitkopie,
+Entschlüsselung, Datenbank, Realm, API-Start und Anmeldung. «Geschützter Aufruf» scheiterte, weil
+der zuerst gewählte Mandant noch kein archiviertes Dokument hatte. Bucket-Wiederherstellung,
+Sperrprüfung, Prüflauf und Zählvergleich wurden nicht erreicht. Die Probe ist zu wiederholen und
+gilt nicht als bestanden oder teilweise bestanden. Die Korrektur #1486 ist gemergt, aber noch
+nicht deployt. Deploy und bestandene Restore-Probe beider Mandanten bleiben Voraussetzung für
+echte Belege.
+
+Die private KI-Freigabe wurde am 17.12. gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488
+gemergt.
+
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12. **ohne echte Belege**. Echte
 Eingänge bleiben geschlossen; auch Kopien echter Belege sind ausgeschlossen. Der aktive Penetrationstest und
 echte Belege folgen erst nach Behebung der hohen Befunde; der Test braucht eine getrennte Testinstanz und einen
@@ -55,14 +69,14 @@ Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und 
 | Gate | Zuständig | Termin | Nachweis / aktueller Stand | Status | Anleitung |
 | --- | --- | --- | --- | --- | --- |
 | 31.2 – Stufenwerte und Prüfungen für Stufe B | Fabian / Infra | nach Deploy | [Wechseldrehbuch](./wechsel-stufe-b.md); zweiter Deploy 17.12. erfolgt, übrige Prüfungen separat nachzuweisen | offen | [Wechseldrehbuch](./wechsel-stufe-b.md) |
-| 31.4 – Sicherung und Restore-Probe | Fabian / Infra / QA | offene Ergänzungen vor echten Belegen | [Laufnachweis](./restore-probe-lauf-2026-12.md): A-Lauf für `urinet` genügt für den Wechsel; Lauf vom 15.12. stammt aus der Zweitkopie. Restore-Probe auf B und private Mandantenabdeckung offen | Ergänzungen offen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
+| 31.4 – Sicherung und Restore-Probe | Fabian / Infra / QA | offene Ergänzungen vor echten Belegen | [Laufnachweis](./restore-probe-lauf-2026-12.md): A-Lauf für `urinet` genügt für den Wechsel; erster B-Lauf am 17.12. gescheitert. Export und Zweitkopie sind erfolgt; Probe beider Mandanten muss nach Deploy der Korrektur wiederholt werden. | offen; kein Teilerfolg der Probe | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | 31.5 – Überwachung und Alarmierung | Fabian / Infra | Alarme für fehlgeschlagene Aufträge nach Wechsel, vor echten Belegen | [Überwachung](./ueberwachung-stufe-b.md); Auftragsalarm mit Deploy vom 17.12. ausgerollt; Mailzustellung und übrige Nachweise offen | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
 | 29.10 – synthetischer Probelauf | Fabian / QA | vor Schreibstopp am 16.12.2026 | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
 | 31.7 – Wechsel und Bereinigung | Fabian / Infra | Bereinigung frühestens 17.12.2026 | Deploy 16.12. erfolgt; A-Buckets und Volumes bestehen, [Wechselprotokoll](../abnahme/wechsel-stufe-b-vorlage.md) und Bereinigungsnachweis offen | teilweise erfolgt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 | 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Fabian erteilte am 15.12.2026 das Go für die Security-Abnahme; Staging-Baseline dokumentiert (#1468); Prüfliste Betrieb, Nachprüfung SR-B12-03, Alarmnachweis SR-B13-04, Betriebsnachweis SR-B14-01 und Freigabe des Abschlussberichts bleiben offen; Wechsel nicht blockiert (Entscheid 16.12.) | offen | [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) |
 | Rauchtest nach dem Stufe-B-Deploy | Fabian | 18.12.2026 | [Rauchtest-Anleitung](./rauchtest-go.md): kein Laufnachweis vorhanden | offen | [Rauchtest-Anleitung](./rauchtest-go.md) |
 | 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor echten Belegen und vor Abschluss 44.7 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) erstellt, Ausführung offen; [Staging-Baseline](./zap-baseline-staging.md) am 16.12.2026 gelaufen, 0 FAIL; [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |
-| Sicherung und Zweitkopie | Fabian / Infra | 17.12.2026 | Sicherung beider Mandanten in der Nacht auf den 17.12. fehlerfrei; Zweitkopie wird täglich abgeholt und von der Restore-Probe gelesen. Der Lauf vom 15.12. stammt daraus; private Mandantenabdeckung bleibt offen | Teilschritt belegt | [Laufnachweis](./restore-probe-lauf-2026-12.md) |
+| Sicherung und Zweitkopie | Fabian / Infra | 17.12.2026 | Vollexport beider Mandanten um 09:27 erfolgreich, beide Ketten beginnen neu; Zweitkopie danach abgeholt (Lauf `50012911962`). Probe-Buckets beider Mandanten bestehen, Versionierung und Object Lock sind eingeschaltet. Die erste Restore-Probe scheiterte; dies ist kein Teilerfolg der Probe. | Export und Zweitkopie belegt; Restore-Probe gescheitert | [Laufnachweis](./restore-probe-lauf-2026-12.md) |
 | Alarmzustellung für Überwachung, Probe und Sicherung | Fabian / Infra | 15.–17.12.2026 gemäss den jeweiligen Gates | [Überwachungsstatus](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md): Zustellung nicht geprüft | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | Go Stufe B ohne echte Belege | Fabian | 18.12.2026 | [Security-Berichtsentwurf](../sicherheit/abschlussbericht-2026-12.md) und diese Liste; Entscheid am Go-Termin noch ausstehend | Entscheid Fabian | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 
@@ -79,8 +93,9 @@ belegenden Punkte der Prüfung bleiben offen.
 ### Vor dem Wechsel: Restore-Probe und Überwachung
 
 Der erfolgreiche Stufe-A-Restore-Lauf für `urinet` vom 15.12. genügt für den Wechsel (Entscheid Fabian
-16.12.2026) und stammt aus der Zweitkopie. Private Restore-Abdeckung und Restore-Probe auf B sind vor
-echten Belegen nachzuweisen. Die Alarme für fehlgeschlagene Aufträge 31.5 sind mit dem Deploy vom
+16.12.2026) und stammt aus der Zweitkopie. Der erste Stufe-B-Lauf am 17.12. scheiterte; die
+Wiederholung und bestandene Abdeckung beider Mandanten sind vor echten Belegen erforderlich.
+Die Alarme für fehlgeschlagene Aufträge 31.5 sind mit dem Deploy vom
 17.12. ausgerollt; die Zustellung einer Auftragsalarm-Mail bleibt offen. Prüfliste
 Betrieb und Freigabe des Abschlussberichts aus 44.7 folgen ebenfalls vor echten Belegen; die passive
 Staging-Baseline ist dokumentiert (#1468).
@@ -161,7 +176,7 @@ stoppen und nach dem freigegebenen Wiederherstellungsverfahren vorgehen.
 - Falls ein Pflichtnachweis fehlt oder die Wartefrist beziehungsweise Sperren am 17.12. nicht eingehalten sind,
   die Bereinigung verschieben; Fabian entscheidet dann über den Folgetermin.
 
-Prüfliste Betrieb, Freigabe des Abschlussberichts, Restore-Probe auf Stufe B, private
-Restore-Abdeckung und Zustellung der Auftragsalarm-Mail bleiben vor echten Belegen
+Prüfliste Betrieb, Freigabe des Abschlussberichts, Wiederholung der gescheiterten Restore-Probe
+auf Stufe B mit bestandener Abdeckung beider Mandanten und Zustellung der Auftragsalarm-Mail bleiben vor echten Belegen
 geschuldet, nicht bereits erfüllte Nachweise. Der aktive Penetrationstest folgt nach Behebung der hohen Befunde
 und 44.7. Die Leistungsmessung 31.6 bleibt nach dem Start geschuldet, ist aber kein Wechsel- oder Go-Gate.

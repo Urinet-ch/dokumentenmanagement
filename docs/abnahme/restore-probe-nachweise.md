@@ -25,20 +25,34 @@ Die Sperrprüfung meldete 245 Versionen ohne Sperre; die Versionen in
 Quellstufe A sind gemäss Entscheid vom 06.12.2026 ungesperrt. Workflow-Lauf
 `49640762636` vom 15.12.2026 stammt bereits aus der Zweitkopie. Das
 Restore-Probe-Skript liest Sicherungsläufe und Artefakte aus dem
-Sicherungsbestand. Die private Mandantenabdeckung, eine Restore-Probe auf
-Stufe B und der Wiederanlauf auf einem neuen System sind nicht nachgewiesen.
-Weitere Angaben und der lokale Stand stehen im
+Sicherungsbestand. Zum Stand dieses Laufs waren die private Mandantenabdeckung,
+eine Restore-Probe auf Stufe B und der Wiederanlauf auf einem neuen System
+nicht nachgewiesen. Weitere Angaben und der lokale Stand stehen im
 [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
-Die Sicherung für beide Mandanten in der Nacht auf den 17.12.2026 verlief
-ohne Fehler. Die Zweitkopie wird täglich abgeholt; die Restore-Probe liest
-daraus. Zwei Vorprobeläufe auf unterschiedlichen Rechnern waren erfolgreich;
-der Bericht steht in
-[#1482](https://github.com/Urinet-ch/dokumentenmanagement/pull/1482).
-Eine Restore-Probe auf Stufe B hat noch nicht stattgefunden. Voraussetzungen
-sind ein neuer Vollexport für `urinet` nach dem Bucketwechsel und ein
-Probe-Bucket für den privaten Mandanten. Für echte Belege muss zusätzlich
-die Korrektur aus Auftrag `kbrestorekette` vorliegen.
+## Vollexport und erste Restore-Probe auf Stufe B, 17.12.2026
+
+Der Vollexport beider Mandanten auf Stufe B war am 17.12.2026 um 09:27
+erfolgreich; beide Sicherungsketten beginnen damit neu. Die Zweitkopie wurde
+danach abgeholt (Workflow-Lauf `50012911962`). Die Probe-Buckets beider
+Mandanten bestehen; Versionierung und Object Lock sind eingeschaltet.
+
+Die erste Restore-Probe auf Stufe B scheiterte am 17.12.2026
+(Workflow-Lauf `50013154544`). Bestanden waren Abruf der Zweitkopie,
+Entschlüsselung, Datenbank- und Realm-Wiederherstellung, API-Start und
+Anmeldung. Der Schritt «Geschützter Aufruf» scheiterte, weil der zuerst
+gewählte Mandant noch kein archiviertes Dokument hatte. Bucket-Wiederherstellung,
+Sperrprüfung, Prüflauf und Zählvergleich wurden nicht erreicht. Die Probe gilt
+damit als gescheitert, nicht als bestanden oder teilweise bestanden; sie ist
+zu wiederholen.
+
+Die Korrektur der Wiederherstellung ist mit #1486 gemergt, aber noch nicht
+deployt. Ein Deploy und eine bestandene Restore-Probe beider Mandanten bleiben
+Voraussetzung für echte Belege. Die private KI-Freigabe wurde am 17.12.
+gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488 gemergt. Die
+Deploy-Vorprobe mit synthetischen Daten war bestanden; sie ist in
+[#1482](https://github.com/Urinet-ch/dokumentenmanagement/pull/1482)
+dokumentiert und ist keine Restore-Probe.
 
 ## Vor Beginn
 
@@ -184,7 +198,7 @@ nachweislich eingehalten. **Abbruch:** fehlender Nachweis, Ressourcenmangel
 oder nicht gesunder Dienst; insbesondere keinen Stopp von `werkzeuge` aus
 dem blossen Anhalten der `api` ableiten.
 
-## Vorhandene Workflow-Läufe
+## Frühere Workflow-Läufe vom 06.12.2026
 
 | Lauf-ID | Datum | Status | Artefakte | Lauf-ID der Probe | Sammlung verworfen |
 |---:|---|---|---:|---|---|
@@ -192,18 +206,20 @@ dem blossen Anhalten der `api` ableiten.
 | `47718663850` | 06.12.2026 | grün | 10 | `lauf-20261206T003000Z-1940030` | nein |
 
 Beide Statusartefakte nennen dieselbe Probe-Lauf-ID und dieselben Zähler. Die
-Läufe belegen, dass der Workflow für diese Probe ein grünes Statusartefakt mit
-zehn registrierten Artefakten ausgegeben hat. Sie belegen für sich allein
-weder alle manuellen Abnahmekriterien noch die negativen Fehlerfälle.
+Läufe belegen nur, dass der Workflow ein grünes Statusartefakt mit zehn
+registrierten Artefakten ausgegeben hat. Sie belegen keine erfolgreiche
+Restore-Probe auf Stufe B, weder alle manuellen Abnahmekriterien noch die
+negativen Fehlerfälle und ändern nicht den gescheiterten Systemlauf vom 17.12.
 
 ## Nachweisstand und offene Systemprüfungen
 
 ### 31.4 – Sicherung mit Zweitkopie und Restore-Probe (nach 31.11–31.15)
 
-**Vorhanden:** Die beiden grünen Workflow-Läufe oben weisen eine erfolgreiche
-Restore-Probe mit zehn Artefakten aus. Der Systemlauf vom 15.12. belegt den
-oben beschriebenen Stufe-A-Teilumfang mit sieben Artefakten und stammt aus
-der Zweitkopie (Workflow-Lauf `49640762636`). Das Skript
+**Vorhanden:** Die beiden früheren grünen Workflow-Läufe oben weisen zehn
+registrierte Artefakte im Workflow-Status aus, nicht eine erfolgreiche
+System-Restore-Probe auf Stufe B. Der Systemlauf vom 15.12. belegt den oben
+beschriebenen Stufe-A-Teilumfang mit sieben Artefakten und stammt aus der
+Zweitkopie (Workflow-Lauf `49640762636`). Das Skript
 `archiv-restore-probe.sh` liest Sicherungsmetadaten und Artefakte aus dem
 konfigurierten Sicherungsbestand.
 

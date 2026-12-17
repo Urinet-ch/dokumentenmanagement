@@ -29,13 +29,27 @@ lesenden Nachprüfung waren die Dienste gesund, die App-Rechte auf beiden Alarmt
 `Cache-Control: no-cache` auf den Seiten der Web-App und keine Fehler im Log festgestellt. Die Anmeldung
 beider Inhaber nach diesem Deploy sowie die Zustellung einer Auftragsalarm-Mail sind noch offen.
 
+Der Vollexport beider Mandanten auf Stufe B war am 17.12. um 09:27 erfolgreich; beide Ketten beginnen
+damit neu. Die Zweitkopie wurde danach abgeholt (Workflow-Lauf `50012911962`); beide Probe-Buckets
+bestehen mit eingeschalteter Versionierung und Object Lock. Die erste Restore-Probe auf Stufe B
+(Workflow-Lauf `50013154544`) scheiterte beim Schritt «Geschützter Aufruf», weil der zuerst gewählte
+Mandant noch kein archiviertes Dokument hatte. Abruf der Zweitkopie, Entschlüsselung, Datenbank,
+Realm, API-Start und Anmeldung bestanden; Bucket-Wiederherstellung, Sperrprüfung, Prüflauf und
+Zählvergleich wurden nicht erreicht. Die Probe ist zu wiederholen und gilt nicht als bestanden oder
+teilweise bestanden. Die Korrektur #1486 ist gemergt, aber noch nicht deployt. Deploy und bestandene
+Probe beider Mandanten bleiben Voraussetzung für echte Belege.
+
+Die private KI-Freigabe wurde am 17.12. gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488
+gemergt.
+
 ## Entscheide Fabian vom 16.12.2026
 
 - **Kein letzter Stufe-A-Deploy.** Auf die laufende Stufe A folgt direkt der Stufe-B-Deploy.
 - **Security-Abnahme 44.7:** Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts
   blockieren den Wechsel nicht mehr. Neue Frist: vor den ersten echten Belegen (31.8).
 - **Restore-Probe 31.4:** Der Lauf vom 15.12. für `urinet` auf Stufe A genügt für den Wechsel.
-  Die private Mandantenabdeckung und eine Restore-Probe auf Stufe B bleiben vor den ersten echten Belegen nachzuweisen.
+  Der erste Stufe-B-Lauf am 17.12. scheiterte; er ist nach Deploy der Korrektur zu wiederholen.
+  Eine bestandene Probe beider Mandanten bleibt vor den ersten echten Belegen erforderlich.
 - **Alarm bei fehlgeschlagenen Aufträgen (31.5):** erst nach dem Wechsel, vor den ersten echten Belegen.
   Bis dahin täglich von Hand prüfen.
 - **Fehlgeschlagener B-Deploy:** Eingänge bleiben zu, Korrektur über PR und neuen Deploy. Kein Rückbau auf A.
@@ -160,7 +174,9 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
 - Die Leistungsmessung 31.6 darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate.
 - Echte Belege, normale Eingänge, Bestandsimport und die spätere B-Restore-Probe 31.9 brauchen
   ihre jeweils gesonderten Gates und Freigaben; das Go am 18.12. erteilt sie nicht.
-- Privater Vollexport und private Restore-Probe folgen auf Stufe B, vor den ersten echten Belegen.
+- Der Vollexport beider Mandanten und die Probe-Buckets sind am 17.12. nachgewiesen. Die erste
+  Restore-Probe auf Stufe B scheiterte; Deploy und eine bestandene Probe beider Mandanten bleiben
+  Voraussetzung für echte Belege.
 - Ein externer Penetrationstest ist laut Quellen nicht Teil des Go am 18.12.; spätere
   Voraussetzungen für echte Belege bleiben davon unberührt.
 
