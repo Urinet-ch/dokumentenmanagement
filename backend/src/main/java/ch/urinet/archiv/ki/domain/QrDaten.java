@@ -6,8 +6,8 @@ import java.util.regex.Pattern;
 
 /**
  * Werte eines Swiss QR Codes (Req 7.11, design.md «SwissQrLeser»); {@code betrag} und {@code referenz} fehlen, wenn
- * der Code keine trägt. {@link #parse} übernimmt die Regeln des Golden-Laufs ({@code SwissQrLeser.parse}) und prüft
- * zusätzlich den Betrag: {@code betragUngueltig} heisst, der Code trägt einen Betrag ausserhalb des Formats; der Betrag
+ * der Code keine trägt. {@link #parse} zerlegt nicht selbst, sondern übernimmt die Werte aus {@link QrPruefung}.
+ * {@code betragUngueltig} heisst, der Code trägt einen Betrag ausserhalb des Formats; der Betrag
  * bleibt dann leer und gilt als unsicher.
  */
 public record QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
@@ -41,36 +41,22 @@ public record QrDaten(String iban, BigDecimal betrag, String waehrung, String re
     }
 
     /**
-     * Swiss Payments Code 2.0: Zeile 3 IBAN, 5 Name, 18 Betrag, 19 Währung, 27 Referenztyp, 28 Referenz. Nur Payloads
-     * mit Kopf {@code SPC} und mindestens 31 Zeilen; ein Betrag ausserhalb des Formats bleibt leer
-     * ({@code betragUngueltig}), die übrigen Werte gelten.
+     * Werte aus dem Ergebnis der einen Zerlegung in {@link QrPruefung}. Nur Payloads mit Kopf {@code SPC} und
+     * mindestens 31 Zeilen; ein ungültiger Code trägt seine Werte mit (ausser bei einer Längenüberschreitung) und ist
+     * über {@link #gueltig()} erkennbar.
      */
     public static Optional<QrDaten> parse(String payload) {
-        if (payload == null) {
+        if (payload == null || !"SPC".equals(payload.lines().findFirst().orElse("").strip())
+                || payload.chars().filter(c -> c == '\n').count() < 30) {
             return Optional.empty();
         }
-        QrErgebnis ergebnis = QrPruefung.pruefen(payload);
-        String[] z = new String[31];
-        int zeile = 0;
-        int start = 0;
-        for (int i = 0; i <= payload.length() && zeile < z.length; i++) {
-            if (i != payload.length() && payload.charAt(i) != '\n') {
-                continue;
-            }
-            int ende = i > start && payload.charAt(i - 1) == '\r' ? i - 1 : i;
-            if (zeile == 0 || zeile == 3 || zeile == 5 || zeile == 18 || zeile == 19 || zeile == 27 || zeile == 28) {
-                z[zeile] = payload.substring(start, ende).strip();
-            }
-            zeile++;
-            start = i + 1;
-        }
-        if (zeile < 31 || !"SPC".equals(z[0])) {
-            return Optional.empty();
-        }
-        String text = z[18];
-        boolean gueltig = text.isEmpty() || betragGueltig(text);
-        BigDecimal betrag = text.isEmpty() || !gueltig ? null : new BigDecimal(text);
-        return Optional.of(new QrDaten(z[3], betrag, z[19], z[27],
-                z[28].isEmpty() ? null : z[28], z[5], !gueltig, ergebnis));
+        QrErgebnis e = QrPruefung.pruefen(payload);
+        return Optional.of(new QrDaten(e.konto(), e.betrag(), e.waehrung(), e.referenztyp(), e.referenz(),
+                e.zahlungsempfaenger(), e.betragUngueltig(), e));
+    }
+
+    /** Ohne Prüfergebnis (Konstruktoren ohne Prüfung) gilt der Code als gültig. */
+    public boolean gueltig() {
+        return pruefergebnis == null || pruefergebnis.gueltig();
     }
 }

@@ -129,7 +129,7 @@ public final class ErfassungPrompt {
     }
 
     public static String qr(Optional<QrDaten> qr) {
-        if (qr.isEmpty()) {
+        if (qr.isEmpty() || !qr.get().gueltig()) {
             return "keiner gefunden";
         }
         QrDaten q = qr.get();

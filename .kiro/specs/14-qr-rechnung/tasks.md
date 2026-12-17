@@ -31,7 +31,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 1.1, 1.4, 1.5_
   - _Abhängig von: 47.1_
 
-- [ ] 47.3 Ungültiger Code in Prompt und Nachbearbeitung [Backend]
+- [x] 47.3 Ungültiger Code in Prompt und Nachbearbeitung [Backend]
   - `ErfassungPrompt.qr` nur mit gültigem Code; `VorschlagNachbearbeitung` nach E-QR1; Objekt `qr` im Vorschlag
     (design.md «Datenmodell»); Logs nur mit ID, Anzahl und Grund.
   - Eintrag des Missbrauchsfalls in `docs/sicherheit/bedrohungsmodell.md`.
