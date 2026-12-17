@@ -84,6 +84,7 @@ class DeployComposeProbeTest(unittest.TestCase):
              patch.object(probe, "starte_und_warte") as start, \
              patch.object(probe, "migration_ausfuehren") as migration, \
              patch.object(probe, "mandant_anlegen") as anlegen, \
+             patch.object(probe, "alarmtabelle_vorhanden", return_value=True), \
              patch.object(probe, "alten_fehlerauftrag_anlegen", side_effect=(42, 43)) as alter_auftrag, \
              patch.object(probe, "mandant_pruefen", side_effect=(
                  ({"Schema": "OK"}, False),
@@ -122,6 +123,7 @@ class DeployComposeProbeTest(unittest.TestCase):
             self.assertEqual(["urinet", "fabian-aschwanden"],
                              [ruf.args[-1] for ruf in alarm_pruefen.call_args_list])
             self.assertEqual([42, 43], [ruf.args[-2] for ruf in alarm_pruefen.call_args_list])
+            self.assertTrue(all(ruf.kwargs["vorversion_mit_alarm"] for ruf in alarm_pruefen.call_args_list))
             self.assertEqual(
                 [base, base, head, head, base, head],
                 [ruf.args[-1] for ruf in start.call_args_list],
@@ -138,6 +140,7 @@ class DeployComposeProbeTest(unittest.TestCase):
              patch.object(probe, "starte_und_warte"), \
              patch.object(probe, "migration_ausfuehren"), \
              patch.object(probe, "mandant_anlegen"), \
+             patch.object(probe, "alarmtabelle_vorhanden", return_value=True), \
              patch.object(probe, "alten_fehlerauftrag_anlegen", side_effect=(42, 43)), \
              patch.object(probe, "mandant_pruefen", return_value=({"Schema": "OK"}, False)), \
              patch.object(probe, "alarm_migration_pruefen"), \
@@ -208,6 +211,25 @@ class DeployComposeProbeTest(unittest.TestCase):
             dauer = probe.migration_ausfuehren("kbdep-test", Path("override.yml"), output, Path("compose.yml"))
             self.assertEqual(2.5, dauer)
             self.assertEqual("migration", output.read_text())
+
+    def test_alarmpruefung_richtet_sich_nach_alarmtabelle_der_vorversion(self):
+        for mit_alarm, alter_alarm, gueltig in ((True, 1, True), (True, 0, False), (False, 1, False)):
+            with self.subTest(mit_alarm=mit_alarm, alter_alarm=alter_alarm), patch.object(
+                probe, "sql_im_db_ausfuehren", side_effect=("43", f"1|0|1|1|1|1|1|0|{alter_alarm}|1")
+            ):
+                argumente = ("kbdep-test", Path("override.yml"), Path("compose.yml"), 42, "urinet")
+                if gueltig:
+                    probe.alarm_migration_pruefen(*argumente, vorversion_mit_alarm=mit_alarm)
+                else:
+                    with self.assertRaises(probe.ProbeFehler):
+                        probe.alarm_migration_pruefen(*argumente, vorversion_mit_alarm=mit_alarm)
+
+    def test_alarmtabelle_vorhanden(self):
+        for ausgabe, erwartet in (("1", True), ("0", False)):
+            with patch.object(probe, "sql_im_db_ausfuehren", return_value=ausgabe):
+                self.assertIs(erwartet, probe.alarmtabelle_vorhanden("kbdep-test", Path("o"), Path("c")))
+        with patch.object(probe, "sql_im_db_ausfuehren", return_value=""), self.assertRaises(probe.ProbeFehler):
+            probe.alarmtabelle_vorhanden("kbdep-test", Path("o"), Path("c"))
 
     def test_alarm_migration_prueft_app_rechte_und_neue_ereignisse(self):
         with patch.object(probe, "sql_im_db_ausfuehren", side_effect=("43", "1|0|1|1|1|1|1|0|0|1")) as sql:

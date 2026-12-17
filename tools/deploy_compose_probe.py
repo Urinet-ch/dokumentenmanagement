@@ -527,7 +527,18 @@ def alten_fehlerauftrag_anlegen(project, override, compose_file, mandant):
         raise ProbeFehler("Der synthetische Vorversionsauftrag erhielt keine gültige ID.") from exc
 
 
-def alarm_migration_pruefen(project, override, compose_file, alter_auftrag, mandant):
+def alarmtabelle_vorhanden(project, override, compose_file) -> bool:
+    """Vor der Migration fragen: Eine Vorversion mit Alarmtabelle meldet auch den Altauftrag."""
+    ausgabe = sql_im_db_ausfuehren(
+        project, override, compose_file,
+        "select (to_regclass('public.auftrag_alarm') is not null)::int;",
+    )
+    if ausgabe not in ("0", "1"):
+        raise ProbeFehler("Der Bestand der Alarmtabelle in der Vorversion ist nicht bestimmbar.")
+    return ausgabe == "1"
+
+
+def alarm_migration_pruefen(project, override, compose_file, alter_auftrag, mandant, *, vorversion_mit_alarm=False):
     if mandant not in PROBE_MANDANTEN:
         raise ProbeFehler("Unbekannter synthetischer Mandant für die Alarmprüfung.")
     ausgabe = sql_im_db_ausfuehren(
@@ -561,7 +572,7 @@ def alarm_migration_pruefen(project, override, compose_file, alter_auftrag, mand
           (select count(*) from public.auftrag_alarm where auftrag_id = {neuer_auftrag});
         """,
     )
-    if pruefung != "1|0|1|1|1|1|1|0|0|1":
+    if pruefung != f"1|0|1|1|1|1|1|0|{int(vorversion_mit_alarm)}|1":
         raise ProbeFehler("Auftragsalarm-Migration, App-Rechte oder Altbestandprüfung weicht ab.")
     print("Auftragsalarm-Migration, App-Rechte und Fehlerabgrenzung geprüft.")
 
@@ -897,6 +908,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
                 mandant_anlegen(
                     project, override, temp, db_tag, tenant_tag, base_tag, compose_file, mandant_code
                 )
+            vorversion_mit_alarm = alarmtabelle_vorhanden(project, override, compose_file)
             alte_auftraege = {
                 mandant_code: alten_fehlerauftrag_anlegen(project, override, compose_file, mandant_code)
                 for mandant_code in PROBE_MANDANTEN
@@ -925,7 +937,8 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
                 )
                 mandant_pruefung_abweichend |= abweichend
                 alarm_migration_pruefen(
-                    project, override, compose_file, alte_auftraege[mandant_code], mandant_code
+                    project, override, compose_file, alte_auftraege[mandant_code], mandant_code,
+                    vorversion_mit_alarm=vorversion_mit_alarm,
                 )
             sicherungskommando_pruefen(project, override, compose_file)
             dienst_stoppen(project, override, "api", compose_file)
