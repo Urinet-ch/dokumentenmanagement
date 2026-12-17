@@ -1,6 +1,9 @@
 package ch.urinet.archiv.ki.domain;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -132,6 +135,9 @@ class VorschlagNachbearbeitungTest {
         assertThat(v.qrReferenz()).isEqualTo("210000000003139471430009017");
         assertThat(v.sicherheit()).containsEntry(Feld.BETRAG, BigDecimal.ONE).containsEntry(Feld.WAEHRUNG, BigDecimal.ONE)
                 .containsEntry(Feld.PARTNER, BigDecimal.ONE).containsEntry(Feld.QR_REFERENZ, BigDecimal.ONE);
+        assertThat(v.herkunft()).containsEntry("betrag", "QR").containsEntry("waehrung", "QR")
+                .containsEntry("partnerName", "QR").containsEntry("partnerIban", "QR")
+                .containsEntry("qrReferenz", "QR");
     }
 
     /** Ein QR mit der IBAN des Mandanten macht ihn zum Aussteller; der Partner bleibt der des Modells. */
@@ -594,8 +600,94 @@ class VorschlagNachbearbeitungTest {
             assertThat(v.datum()).isEqualTo(LocalDate.of(2026, 11, 1));
             assertThat(v.partnerUid()).isNull();
             assertThat(v.faelligkeit()).isEqualTo(LocalDate.of(2026, 12, 1));
-            assertThat(v.herkunft()).isEmpty();
+            assertThat(v.herkunft()).doesNotContainKeys("belegnummer", "datum", "faelligkeit", "partnerUid");
+            if (!qr.gueltig()) {
+                assertThat(v.herkunft()).isEmpty();
+            }
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1. November 2026", "1.  NOVEMBER  2026", "1er novembre 2026",
+            "1 novembre 2026", "1 NOVEMBRE 2026", "1.11.26", "01.11.26",
+            "01. 11. 2026", "2026-11-01"})
+    void s1DatumInUeblichenSchreibweisen(String text) {
+        QrDaten qr = s1Qr("10.00", "//S1/11/261101/40/0:30", true, false);
+        Vorschlag v = bearbeite(roh("LIEFERANTENBELEG", null, BigDecimal.ZERO, "INTERN"),
+                Optional.of(qr), text);
+        assertThat(v.sicherheit().get(Feld.DATUM)).as(text).isEqualByComparingTo("1");
+        assertThat(v.sicherheit().get(Feld.FAELLIGKEIT)).as(text).isEqualByComparingTo("1");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.2.26", "01.2.26", "1.02.26", "01.02.26", "01. 02. 2026",
+            "1. Februar 2026", "1er février 2026", "1 febbraio 2026"})
+    void s1DatumMitEinstelligemMonat(String text) {
+        QrDaten qr = s1Qr("10.00", "//S1/11/260201/40/0:30", true, false);
+        Vorschlag v = bearbeite(roh("LIEFERANTENBELEG", null, BigDecimal.ZERO, "INTERN"),
+                Optional.of(qr), text);
+        assertThat(v.sicherheit().get(Feld.DATUM)).as(text).isEqualByComparingTo("1");
+        assertThat(v.sicherheit().get(Feld.FAELLIGKEIT)).as(text).isEqualByComparingTo("1");
+    }
+
+    @Test
+    void s1ZeileBestaetigtDatumNichtSelbst() {
+        QrDaten qr = s1Qr("10.00", "//S1/10/123/11/261101/40/0:30", true, false);
+        Vorschlag v = bearbeite(roh("LIEFERANTENBELEG", null, BigDecimal.ZERO, "INTERN"),
+                Optional.of(qr), "//S1/10/123/11/261101/40/0:30");
+        assertThat(v.sicherheit().get(Feld.DATUM)).isEqualByComparingTo("0.7");
+        assertThat(v.sicherheit().get(Feld.FAELLIGKEIT)).isEqualByComparingTo("0.7");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "5 | 5.00", "123 | 2026-123", "2026-12 | 2026-12-01",
+            "123 | 123/4", "123 | 1'123", "123 | AB-123",
+            "2026-123 | //S1/10/2026-123/11/261101"
+    })
+    void s1NummerVerlangtEigenstaendigeFundstelle(String nummer, String text) {
+        QrDaten qr = s1Qr("10.00", "//S1/10/" + nummer + "/11/261101", true, false);
+        Vorschlag v = bearbeite(roh("LIEFERANTENBELEG", null, BigDecimal.ZERO, "INTERN"),
+                Optional.of(qr), text);
+        assertThat(v.sicherheit().get(Feld.BELEGNUMMER)).isEqualByComparingTo("0.7");
+    }
+
+    @Test
+    void s1ZeileUndEigenstaendigeFundstelle() {
+        QrDaten qr = s1Qr("10.00", "//S1/10/2026-123/11/261101", true, false);
+        Vorschlag v = bearbeite(roh("LIEFERANTENBELEG", null, BigDecimal.ZERO, "INTERN"), Optional.of(qr),
+                "//S1/10/2026-123/11/261101\nRechnung 2026-123");
+        assertThat(v.sicherheit().get(Feld.BELEGNUMMER)).isEqualByComparingTo("1");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CHE-000.000.017 MWST", "CHE000000017", "che 000 000 017 TVA"})
+    void fremdesKontoUebernimmtEigeneUidNichtAlsPartner(String eigeneUid) {
+        ErfassungMandant mandant = new ErfassungMandant("Testfirma AG", eigeneUid, List.of(IBAN),
+                MANDANT.eigeneArten());
+        Rohvorschlag basis = roh("LIEFERANTENBELEG", null, BigDecimal.ZERO, "INTERN");
+        Rohvorschlag mitPartnerUid = new Rohvorschlag(basis.art(), basis.titel(), basis.datum(), basis.partnerName(),
+                "CHE-000.000.001", basis.partnerIban(), basis.partnerEmail(), basis.belegnummer(), basis.richtung(),
+                basis.betrag(), basis.waehrung(), basis.faelligkeit(), basis.qrReferenz(), basis.vertraulichkeit(),
+                basis.tags(), basis.sicherheit());
+        Vorschlag v = VorschlagNachbearbeitung.bearbeite(mitPartnerUid,
+                Optional.of(s1Qr("10.00", "//S1/30/000000017", true, false)), FREMDER_KOPF,
+                mandant, ARTEN, EINGANG);
+        assertThat(v.mandantIstAussteller()).isFalse();
+        assertThat(v.partnerUid()).isEqualTo("CHE-000.000.001");
+        assertThat(v.herkunft()).doesNotContainKey("partnerUid");
+    }
+
+    @Test
+    void s1OhneFinanzartenEntferntNurFinanzherkunft() {
+        Vorschlag v = VorschlagNachbearbeitung.bearbeite(
+                roh("PROJEKTDOKUMENT", null, BigDecimal.ZERO, "NORMAL"),
+                Optional.of(s1Qr("10.00", "//S1/10/123/11/261101/40/0:30", true, false)),
+                "123 1.11.2026", MANDANT, List.of(ARTEN.getLast()), EINGANG);
+        assertThat(v.belegnummer()).isNull();
+        assertThat(v.faelligkeit()).isNull();
+        assertThat(v.herkunft()).doesNotContainKeys("belegnummer", "faelligkeit", "betrag", "waehrung",
+                "qrReferenz", "partnerIban").containsEntry("datum", "QR_S1");
     }
 
     @Test
