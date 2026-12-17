@@ -621,6 +621,23 @@ public class KiVorschlagSchritte {
         qrPdfMit(text, spc(betrag));
     }
 
+    @Angenommen("ein Beleg als gescanntes PDF mit synthetischen Rechnungsinformationen S1")
+    public void qrPdfMitS1() throws Exception {
+        qrPdfMit("Lieferant 2026-123 01.11.2026",
+                spc("250.50") + "\n//S1/10/2026-123/11/261101/30/000000017/40/0:30");
+    }
+
+    @Angenommen("ein synthetischer Kontakt ist über seine UID bekannt")
+    public void kontaktMitS1Uid() throws Exception {
+        kontakt = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Kontakt", null);
+        try (var verbindung = datenbank.get().getConnection();
+             var update = verbindung.prepareStatement("update m_urinet.kontakt set uid = ? where id = ?")) {
+            update.setString(1, "CHE000000017");
+            update.setObject(2, kontakt);
+            assertThat(update.executeUpdate()).isEqualTo(1);
+        }
+    }
+
     @Angenommen("ein Beleg als gescanntes PDF mit «{}» und einem Swiss QR Code über CHF {word} mit falscher Prüfziffer der {word}")
     public void qrPdfUngueltig(String text, String betrag, String teil) throws Exception {
         String code = spc(betrag);
@@ -1009,6 +1026,24 @@ public class KiVorschlagSchritte {
         assertThat(vorschlag.path("waehrung").asText()).isEqualTo(waehrung);
         assertThat(vorschlag.path("partnerIban").asText()).isEqualTo(iban);
         assertThat(vorschlag.path("partnerName").asText()).isEqualTo(partner);
+    }
+
+    @Dann("der Vorschlag übernimmt Nummer, Datum, UID und Fälligkeit aus S1")
+    public void s1Werte() throws Exception {
+        JsonNode vorschlag = vorschlag();
+        assertThat(vorschlag.path("belegnummer").asText()).isEqualTo("2026-123");
+        assertThat(vorschlag.path("datum").asText()).isEqualTo("2026-11-01");
+        assertThat(vorschlag.path("partnerUid").asText()).isEqualTo("CHE-000.000.017");
+        assertThat(vorschlag.path("faelligkeit").asText()).isEqualTo("2026-12-01");
+        for (String feld : List.of("belegnummer", "datum", "partnerUid", "faelligkeit")) {
+            assertThat(vorschlag.path("herkunft").path(feld).asText()).as(feld).isEqualTo("QR_S1");
+        }
+        assertThat(sicherheit().path("partnerUid").decimalValue()).isEqualByComparingTo("1");
+    }
+
+    @Dann("der synthetische Kontakt ist über seine UID verknüpft")
+    public void kontaktUeberS1Uid() throws Exception {
+        assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("partner_id", kontakt.toString());
     }
 
     @Dann("die Sicherheit von «{word}» ist {word}")

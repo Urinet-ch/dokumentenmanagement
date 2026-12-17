@@ -42,7 +42,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 1.2, 1.3, 1.6, 1.7, 7.1_
   - _Abhängig von: 47.2_
 
-- [ ] 47.4 Rechnungsinformationen S1 [Backend]
+- [x] 47.4 Rechnungsinformationen S1 [Backend]
   - `ki/domain/Rechnungsinformationen` nach design.md «Rechnungsinformationen S1»; Übernahme in der Nachbearbeitung vor
     den Muster-Regeln; Sicherheit der Belegnummer nach E-QR2; `herkunft` `QR_S1`.
   - JUnit `RechnungsinformationenTest` mit den Beispielen der Syntaxdefinition; Szenarien mit synthetischen Belegen,
