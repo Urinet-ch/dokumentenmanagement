@@ -12,7 +12,7 @@ sind angelegt und in der Sicherungsliste enthalten. Verwaltungsclient und Mailve
 beide Inhaber sind eingeladen und angemeldet. `mandant pruefen` endete für beide mit Exit 0 bei leerem
 Startbestand vor dem ersten Manifest. Stand 16.12.: Stufe-A-Buckets und Volumes bestehen noch;
 Bereinigung frühestens am 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-, Inventar- und
-Freigabeprüfung durch Fabian; Die drei unbenutzten Stufe-A-Volumes
+Freigabeprüfung durch Fabian; die drei unbenutzten Stufe-A-Volumes
 sind am 17.12. um 13:25 nach lesender Prüfung und Freigabe durch Fabian gelöscht; der Stufe-A-Test-Bucket besteht
 noch, alle erfassten Sperren darin sind abgelaufen.
 Auftragsalarm #1449 ist mit dem zweiten Deploy ausgerollt; die Zustellung einer Auftragsalarm-Mail und die Bedingungen von 44.7 bleiben offen.
