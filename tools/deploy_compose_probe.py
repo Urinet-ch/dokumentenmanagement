@@ -622,6 +622,12 @@ exit "$status"
             "-e",
             "ARCHIV_ENTWICKLUNG_MINIO_PORT=9000",
             "-e",
+            "ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE",
+            "-e",
+            "ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST=",
+            "-e",
+            "ARCHIV_ABLAGE_MAX_SPERRFRIST=",
+            "-e",
             "QUARKUS_OIDC_TENANT_ENABLED=false",
             "-e",
             "QUARKUS_DEVSERVICES_ENABLED=false",
@@ -714,6 +720,36 @@ def sicherungskommando_pruefen(project, override, compose_file):
     print("Sicherungskommando läuft im API-Dienst.")
 
 
+def mandant_pruefen(project, override, compose_file, mandant_code):
+    """Liefert den Status je Prüfpunkt; Ablage und Anmeldedienst fehlen in der Probe und bleiben nicht prüfbar."""
+    result = subprocess.run(
+        compose_command(project, override, "run", "--rm", "--no-deps", "--no-TTY", "api", "sh", "-c",
+                        'exec java ${JAVA_OPTS_APPEND:-} -jar /deployments/quarkus-run.jar "$@"', "archiv",
+                        "mandant", "pruefen", mandant_code, "--json", compose_file=compose_file),
+        env=probe_env(),
+        text=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=180,
+        check=False,
+    )
+    for zeile in result.stdout.splitlines():
+        if zeile.startswith("{") and '"pruefpunkte"' in zeile:
+            punkte = json.loads(zeile)["pruefpunkte"]
+            return {punkt["name"]: punkt["status"] for punkt in punkte}
+    print(result.stdout[-3000:], file=sys.stderr)
+    raise ProbeFehler(f"«mandant pruefen {mandant_code}» lieferte keinen Bericht (Exit {result.returncode}).")
+
+
+def mandanten_vergleichen(mandant_code, vorher, nachher):
+    schlechter = sorted(name for name, status in vorher.items() if status == "OK" and nachher.get(name) != "OK")
+    if schlechter:
+        raise ProbeFehler(f"«mandant pruefen {mandant_code}» nach der Migration schlechter: {', '.join(schlechter)}")
+    print(f"«mandant pruefen {mandant_code}» nach der Migration nicht schlechter: "
+          + ", ".join(f"{name} {status}" for name, status in sorted(nachher.items())))
+
+
 def logs_ausgeben(project, override, migration_log, compose_file):
     if migration_log.is_file() and migration_log.stat().st_size:
         print("Log des Migrationslaufs:", file=sys.stderr)
@@ -757,6 +793,10 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
             alter_auftrag = alten_fehlerauftrag_anlegen(project, override, compose_file)
             starte_und_warte(project, override, "api", compose_file)
             api_bereit(project, override, compose_file)
+            vorher = {
+                code: mandant_pruefen(project, override, compose_file, code)
+                for code in ("urinet", "fabian-aschwanden")
+            }
             dienst_stoppen(project, override, "api", compose_file)
             unterbruch_start = time.monotonic()
             override, compose_file = head_override, head_compose
@@ -767,6 +807,8 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
         if upgrade:
             alarm_migration_pruefen(project, override, compose_file, alter_auftrag)
             print(f"Unterbruch bis Readiness nach dem Upgrade: {time.monotonic() - unterbruch_start:.1f} Sekunden.")
+            for code, stand in vorher.items():
+                mandanten_vergleichen(code, stand, mandant_pruefen(project, override, compose_file, code))
             sicherungskommando_pruefen(project, override, compose_file)
             dienst_stoppen(project, override, "api", compose_file)
             alte_version_bereit = False

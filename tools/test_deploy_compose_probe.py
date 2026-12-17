@@ -87,6 +87,7 @@ class DeployComposeProbeTest(unittest.TestCase):
              patch.object(probe, "alten_fehlerauftrag_anlegen", return_value=42) as alter_auftrag, \
              patch.object(probe, "alarm_migration_pruefen") as alarm_pruefen, \
              patch.object(probe, "dienst_stoppen") as stop, \
+             patch.object(probe, "mandant_pruefen", return_value={"Schema": "OK"}) as mandant_pruefen, \
              patch.object(probe, "api_bereit"), \
              patch.object(probe.subprocess, "run") as docker:
             docker.return_value.returncode = 0
@@ -113,6 +114,17 @@ class DeployComposeProbeTest(unittest.TestCase):
                 [ruf.args[2] for ruf in start.call_args_list],
             )
             self.assertEqual(3, stop.call_count)
+            self.assertEqual(
+                ["urinet", "fabian-aschwanden"] * 2,
+                [ruf.args[-1] for ruf in mandant_pruefen.call_args_list],
+            )
+
+    def test_mandantenpruefung_weist_verschlechterung_zurueck(self):
+        vorher = {"Schema": "OK", "Anmeldung": "NICHT_PRUEFBAR"}
+        probe.mandanten_vergleichen("urinet", vorher, {"Schema": "OK", "Anmeldung": "NICHT_PRUEFBAR"})
+        for nachher in ({"Schema": "FEHLT"}, {"Anmeldung": "OK"}):
+            with self.subTest(nachher=nachher), self.assertRaises(probe.ProbeFehler):
+                probe.mandanten_vergleichen("urinet", vorher, nachher)
 
     def test_mandantenanlage_verwendet_anonyme_ablage_und_den_angegebenen_code(self):
         with tempfile.TemporaryDirectory() as verzeichnis, \
@@ -136,6 +148,8 @@ class DeployComposeProbeTest(unittest.TestCase):
         self.assertFalse(any("STATIC_PROVIDER_ACCESS_KEY_ID" in arg or
                              "STATIC_PROVIDER_SECRET_ACCESS_KEY" in arg for arg in args))
         self.assertTrue(any("-Dquarkus.http.test-port=18976" in arg for arg in args))
+        self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", args)
+        self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", args)
         self.assertIn("probe", args)
         self.assertEqual("fabian-aschwanden", args[args.index("probe") + 1])
         self.assertTrue(any("mandant anlegen $mandant_code" in arg for arg in args))
