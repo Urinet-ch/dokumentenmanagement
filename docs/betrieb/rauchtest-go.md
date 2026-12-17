@@ -37,6 +37,11 @@ Nur die genannten festen Leseanfragen werden gesendet. Es gibt keine Erkundung w
 keine Datenänderung und keine Ausgabe von Antworttexten. Dieser manuelle Rauchtest ist nicht in die CI
 eingebunden; die Unit-Tests verwenden ausschliesslich lokale Mock-Server und synthetische Konfiguration.
 
+**PWA und Mandantentrennung:** Dieser Lauf prüft weder die Bedienung der PWA noch die Trennung angemeldeter
+Mandanten. Der [Browser-Rauchtest](../abnahme/rauchtest-go-pwa.md) beschreibt eine ergänzende automatisierte
+Prüfung mit synthetischen Daten und Testhilfen. Die Prüfung der Mandantenisolation in beide Richtungen bleibt
+gemäss [Go-Checkliste](./privater-mandant-go.md#nach-dem-go-prüfen) separat nachzuweisen.
+
 Die Tests lokal ausführen:
 
 ```sh

@@ -41,6 +41,34 @@ Gesamtkriterien und weiteren Prüfungen bleiben in den
 Dauer- oder RAM-Spitzenmessung. Es wurde weder ein Speicherplatzmangel festgestellt noch ein erforderlicher
 Zusatzbedarf ermittelt.
 
+## Lokale Restore-Übung 16.12.2026
+
+Auf `main` mit synthetischen Daten, eigenen Compose-Projekten und Wegwerf-Schlüsseln liefen zwei vollständige
+Sicherungs- und Restore-Übungen: aktueller Stand in 452 Sekunden, Altstand in 442 Sekunden. Jeweils wurden
+Archivdatenbank, Realm und Bucket wiederhergestellt, die Dienste gestartet, die Anmeldung und der Prüflauf
+ausgeführt sowie Original und PDF/A anhand ihrer Prüfsummen geprüft.
+
+| Synthetischer Mandant | Dokumente | Wissensseiten | Seitenversionen | Wissensquellen | Offene / fehlgeschlagene Aufträge |
+|---|---:|---:|---:|---:|---:|
+| `urinet` | 1 | 2 | 3 | 2 | 1 / 1 |
+| Privatmandant | 1 | 2 | 3 | 2 | 1 / 1 |
+| zusätzlicher Testmandant | 1 | 2 | 3 | 2 | 1 / 1 |
+
+Die Zähler stimmen je Mandant mit der Quelle überein. Im aktuellen Stand blieb je ein zuvor gemeldetes
+Alarmereignis erhalten; auch nach Ablauf des Takts wurde kein erneuter Versand ausgelöst. Die App-Rolle hatte nach
+dem Restore die vorgesehenen Rechte auf beiden Alarmtabellen, die Eigentümerrolle war korrekt.
+
+Für den Altstand wurde Changeset 230 im synthetischen Quellbestand unmittelbar vor der Sicherung zurückgenommen.
+Der Dump enthielt weder das Changeset noch dessen Alarmobjekte; die wiederhergestellte Anwendung migrierte ihn auf
+den aktuellen Stand. Die drei alten Fehler blieben erhalten und erzeugten keine neuen Alarmereignisse oder
+Versandaufrufe. Der Mailversand wurde dabei durch einen Test-Callback beobachtet, nicht über SMTP. Ein älteres
+Release wurde nicht gestartet.
+
+Die eigenen Compose-Projekte und ihre Volumes wurden entfernt; die projektübergreifende Suche nach verwaisten
+Export-Volumes wurde für diese lokale Übung isoliert. Nicht gemessen wurden Speicherspitze und Wiederanlaufzeit
+einzelner Dienste. Die Übung belegt weder Zweitkopie, produktive Sperren und Alarmempfang noch den freigegebenen
+Systemlauf; sie ersetzt den Betriebsnachweis durch Fabian nicht.
+
 ## Checkliste für den freigegebenen Systemlauf
 
 - [ ] Vorbedingungen, freigegebenen Bedienweg und Wartungsfenster prüfen; ausschliesslich synthetische Daten verwenden.

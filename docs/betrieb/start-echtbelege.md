@@ -52,6 +52,10 @@ Werte aus Aufgabe 31.2 sind noch nicht auf `main` und werden erst im Wechsel (31
 
 ### Geschäftsjahr nach Belegdatum
 
+**Stand 16.12.2026:** Die Regel ist für den privaten Mandanten wirksam;
+`mandant pruefen` meldete `Belegdatum` `OK`. Der tatsächliche Jahreswechseltest bleibt offen.
+Die folgenden Schritte gelten bei künftigen Konfigurationsänderungen.
+
 Standardmässig gilt die Regel nur für `urinet`. Vor dem Deploy die GitHub-Variable
 `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` auf eine kommagetrennte Liste ohne Leerzeichen setzen,
 zum Beispiel `urinet,<privat-code>`; den Platzhalter durch den tatsächlichen Mandanten-Code ersetzen.

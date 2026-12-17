@@ -1,6 +1,6 @@
 # Aufgabenstand der Specs 01–13 (16.12.2026)
 
-**Stand der Taskzählung:** `origin/main` bis zum gemergten PR #1459 (`5e9c85459`).
+**Stand der Taskzählung:** `origin/main` bis zum gemergten PR #1463 (`2ed99089d`).
 Grundlage sind die aktuellen
 Taskdateien, die Go/No-go-Unterlage und die dokumentierten Abnahme- und
 Betriebsnachweise. Gezählte Häkchen beschreiben nur den Tasklistenstand:
@@ -183,8 +183,18 @@ Abhängigkeiten der Specs.
 |---|---|
 | Go und Betrieb | #1437, #1438, #1441, #1443, #1444, #1442, #1451 und #1455 führen Planung, Generalprobe und Betriebsstand nach; #1446 ergänzt die Mandantenanlage, #757 die Stufenwerte und #1459 die lesende Bucket-Zuordnung. Kein Merge ersetzt einen Betriebsnachweis. |
 | Überwachung und Security | #1449 ergänzt den Auftragsalarm, noch ohne Deploy; #1448 und #1450 ergänzen die Betriebsprüfung. 31.5 und 44.7 bleiben offen. |
-| KI und Stichprobe | #1445 ergänzt die Aufgaben 18.6 und 18.7 für nach dem Go; #1452, #1453 und #1457 behandeln Anweisung und Golden-Lauf. Eine Freigabe folgt daraus nicht. |
+| KI und Stichprobe | #1445 ergänzt die Aufgaben 18.6 und 18.7 für nach dem Go; #1452, #1453 und #1457 behandeln Anweisung und Golden-Lauf. Die private KI-Freigabe bleibt offen. |
 | Qualität und Abhängigkeiten | #1436, #1439, #1440, #1399, #1447, #1454, #1456 und #1460 betreffen Verarbeitung, Tests, Abhängigkeiten und CI; daraus folgt kein neuer Taskhaken. |
+
+### Nachträge ab #1460
+
+#1460 ergänzt einen Download-Test, #1459 die lesende Bucket-Zuordnung und #1463 den
+Aufgaben- und Betriebsstand. Der Gate-Lauf mit Prompt v8 (#1462) erfüllt beide Kriterien
+mit 18/20 Belegen und keinem falschen Feld ab Schwelle 0.8. Fabian hat v8 am 16.12.
+abgenommen; die Übernahme der Gate-Kennung ist in #1464 vorgesehen, noch nicht auf diesem
+Stand von `main`. Die neue `GATE_KENNUNG` wird erst nach dem nächsten Deploy wirksam.
+Die Abnahme ersetzt weder das Go für echte Belege noch die private
+KI-Freigabe. Die Taskzählung bleibt bei 294 erledigten und 107 offenen Checkboxen.
 
 Die vollständigen Aufgaben, Abhängigkeiten und allfälligen Teilnachweise stehen
 in den verlinkten `tasks.md`-Dateien. Für Spec 08 ist der Status im

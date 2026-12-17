@@ -82,7 +82,7 @@ oder nicht dem freigegebenen Stand zuzuordnen, bleibt das zugehörige Gate offen
    sind gesondert zu prüfen.
 
    **Abbruch:** Ein Gate fehlt, das Ziel oder Inventar ist unvollständig, ein Eingang schreibt noch oder die
-   Stufe-B-Konfiguration ist nicht freigegeben. **Rückweg:** vor der Bereinigung im Testbetrieb bleiben und den
+   Stufe-B-Konfiguration ist nicht freigegeben. **Rückweg:** vor der Bereinigung im Testbetrieb bleiben und die
    Bereinigung verschieben.
 
 2. **Testbestand bereinigen.** Erst nach dem letzten Upload mindestens 24 Stunden warten und sicherstellen, dass
