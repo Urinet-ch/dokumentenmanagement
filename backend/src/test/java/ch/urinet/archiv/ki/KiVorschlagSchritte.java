@@ -750,8 +750,23 @@ public class KiVorschlagSchritte {
 
     @Angenommen("ein Beleg als gescanntes PDF mit «{}» und einem Swiss QR Code über CHF {word}")
     public void qrPdf(String text, String betrag) throws Exception {
+        qrPdfMit(text, spc(betrag));
+    }
+
+    @Angenommen("ein Beleg als gescanntes PDF mit «{}» und einem Swiss QR Code über CHF {word} mit falscher Prüfziffer der {word}")
+    public void qrPdfUngueltig(String text, String betrag, String teil) throws Exception {
+        String code = spc(betrag);
+        code = switch (teil) {
+            case "Referenz" -> code.replace("210000000003139471430009017", "210000000003139471430009018");
+            case "IBAN" -> code.replace("CH4431999123000889012", "CH4531999123000889012");
+            default -> throw new IllegalArgumentException(teil);
+        };
+        qrPdfMit(text, code);
+    }
+
+    private void qrPdfMit(String text, String payload) throws Exception {
         BufferedImage seite = OcrTestdateien.seite(0, text, "Rechnung F-77", kennung());
-        var matrix = new QRCodeWriter().encode(spc(betrag), BarcodeFormat.QR_CODE, 300, 300,
+        var matrix = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 300, 300,
                 Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M, EncodeHintType.CHARACTER_SET, "UTF-8"));
         Graphics2D g = seite.createGraphics();
         g.drawImage(MatrixToImageWriter.toBufferedImage(matrix), 400, 1300, null);
@@ -1053,6 +1068,20 @@ public class KiVorschlagSchritte {
     @Dann("der Aufruf enthält ein Seitenbild als JPEG")
     public void seitenbild() {
         assertThat(anfragen().getFirst().getBodyAsString()).contains("data:image/jpeg;base64,");
+    }
+
+    @Dann("der Aufruf nennt keinen Swiss QR Code und enthält die IBAN «{}» nicht")
+    public void keinQrImAufruf(String iban) {
+        String body = anfragen().getFirst().getBodyAsString();
+        assertThat(body).contains("keiner gefunden").doesNotContain(iban);
+    }
+
+    @Dann("der Vorschlag hat keine IBAN und der Swiss QR Code ist als ungültig vermerkt")
+    public void qrUngueltigVermerkt() throws Exception {
+        JsonNode vorschlag = vorschlag();
+        assertThat(vorschlag.path("partnerIban").isMissingNode() || vorschlag.path("partnerIban").isNull()).isTrue();
+        assertThat(vorschlag.path("qr").path("gueltig").asBoolean(true)).isFalse();
+        assertThat(vorschlag.path("qr").path("anzahl").asInt()).isEqualTo(1);
     }
 
     @Dann("der Aufruf enthält die IBAN «{}» aus dem Swiss QR Code")

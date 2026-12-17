@@ -152,7 +152,13 @@ Die Zielzeit für den Wiederanlauf ist **ein Arbeitstag** ab dem Entscheid «neu
    Stromabschnitte dürfen solche Versionen enthalten; sie werden als `seitherGeloescht` gezählt und nicht
    wiederhergestellt. Fehlende Zuwächse ergänzen und erneut starten.
    Das JSON-Ergebnis enthält die Zähler `versionen`, `ohneSperre`, `gekappt`, `abweichend`, `fehlendInKette`,
-   `ueberzaehlig` und `seitherGeloescht`; die Restore-Probe gibt sie in ihrem Bericht weiter. Die bestehenden Zähler,
+   `ueberzaehlig`, `seitherGeloescht` und `seitherGeloeschtArchiv`; die Restore-Probe gibt sie in ihrem Bericht weiter.
+   `seitherGeloeschtArchiv` zählt davon die Versionen unter `archiv/` und `manifest/`. Ist der Wert grösser als null,
+   gibt das Kommando eine Warnung mit Anzahl und Mandant aus; der Exit-Code bleibt unverändert. Ein Bucketwechsel oder
+   eine abgelaufene Aufbewahrung kann dies erklären. In der Restore-Probe Bestand und Sperren mit `sperren-pruefen`
+   gegen die wiederhergestellte Datenbank abgleichen; bei einer echten Wiederherstellung den Bestand und die Sperren
+   gegen die Datenbank prüfen. Abweichungen vor der Freigabe klären.
+   Die bestehenden Zähler,
    insbesondere `ueberzaehlig`, bleiben für die vorhandene Diagnoseausgabe erhalten.
 
    **Abbruch und Wiederaufnahme.** Es gibt keine Fortsetzung in einem teilweise befüllten Ziel. Nach Exit 3 oder einem

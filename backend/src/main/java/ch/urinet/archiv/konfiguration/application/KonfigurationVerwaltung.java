@@ -154,6 +154,12 @@ public class KonfigurationVerwaltung implements KonfigurationVersionsPort, Konfi
         }
     }
 
+    /** Wie {@link #dateiAenderungStarten}, aber ohne Vergleich der Basisversion (nur Profil {@code lokal}). */
+    public void dateiAenderungOhneBasisStarten() {
+        repository.sperren();
+        basisSicherstellen();
+    }
+
     /** Gespeicherte Version, ohne die abgeleiteten Feldtypen ({@link #mitFeldTypen}). */
     private KonfigurationsVersion basisSicherstellen() {
         MandantCode mandant = mandantAktuell();

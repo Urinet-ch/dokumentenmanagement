@@ -29,8 +29,11 @@ Der Test verlangt: Startseite `200`; gültiges HTTPS-Zertifikat mit ausgewiesene
 auf HTTPS; HSTS, `X-Content-Type-Options: nosniff`, Content-Security-Policy und Referrer-Policy; kein
 Versionshinweis im `Server`-Kopf; für `/api/v1/benutzer` ohne Anmeldung `401` oder `403`; eine minimale,
 nicht angemeldete Antwort von `/q/health/live`; sowie für Readiness, weitere Health-Gruppen, Kennzahlen,
-OpenAPI und Swagger UI öffentlich `401`, `403` oder `404`. Zusätzlich `404` ohne Stacktrace-Hinweis für einen
-unbekannten Pfad.
+OpenAPI und Swagger UI öffentlich `401`, `403` oder `404`. Ein unbekannter Seitenpfad muss entweder `404` oder
+`200` mit einer bytegleichen Kopie der bereits abgerufenen Startseite liefern. Ein unbekannter Pfad unter
+`/api/v1/` muss ohne Anmeldung `401`, `403` oder `404` liefern und darf nicht die Startseite enthalten. Beide
+Antworten müssen frei von Stacktrace-Hinweisen sein und dafür vollständig innerhalb der Prüflänge von 65'536 Bytes
+liegen. Für den Vergleich muss auch die Startseite innerhalb dieser Grenze vollständig vorliegen.
 Die Health-Antwort darf nur `status: UP` und optional eine leere `checks`-Liste enthalten.
 
 Nur die genannten festen Leseanfragen werden gesendet. Es gibt keine Erkundung weiterer Pfade, keine Anmeldung,

@@ -6,12 +6,12 @@ import java.util.regex.Pattern;
 
 /**
  * Werte eines Swiss QR Codes (Req 7.11, design.md «SwissQrLeser»); {@code betrag} und {@code referenz} fehlen, wenn
- * der Code keine trägt. {@link #parse} übernimmt die Regeln des Golden-Laufs ({@code SwissQrLeser.parse}) und prüft
- * zusätzlich den Betrag: {@code betragUngueltig} heisst, der Code trägt einen Betrag ausserhalb des Formats; der Betrag
+ * der Code keine trägt. {@link #parse} zerlegt nicht selbst, sondern übernimmt die Werte aus {@link QrPruefung}.
+ * {@code betragUngueltig} heisst, der Code trägt einen Betrag ausserhalb des Formats; der Betrag
  * bleibt dann leer und gilt als unsicher.
  */
 public record QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
-                      String zahlungsempfaenger, boolean betragUngueltig) {
+                      String zahlungsempfaenger, boolean betragUngueltig, QrErgebnis pruefergebnis) {
 
     /**
      * Swiss Payments Code 2.0, Betrag: höchstens 12 Zeichen, nur Ziffern mit Punkt, bis 999'999'999.99. Strenger als das
@@ -22,26 +22,41 @@ public record QrDaten(String iban, BigDecimal betrag, String waehrung, String re
 
     public QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
                    String zahlungsempfaenger) {
-        this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, false);
+        this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, false, null);
+    }
+
+    public QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
+                   String zahlungsempfaenger, boolean betragUngueltig) {
+        this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, betragUngueltig, null);
+    }
+
+    @Override
+    public String toString() {
+        return "QrDaten[gueltig=" + (pruefergebnis == null ? null : pruefergebnis.gueltig())
+                + ", grund=" + (pruefergebnis == null ? null : pruefergebnis.grund()) + "]";
+    }
+
+    static boolean betragGueltig(String text) {
+        return BETRAG.matcher(text).matches();
     }
 
     /**
-     * Swiss Payments Code 2.0: Zeile 3 IBAN, 5 Name, 18 Betrag, 19 Währung, 27 Referenztyp, 28 Referenz. Nur Payloads
-     * mit Kopf {@code SPC} und mindestens 31 Zeilen; ein Betrag ausserhalb des Formats bleibt leer
-     * ({@code betragUngueltig}), die übrigen Werte gelten.
+     * Werte aus dem Ergebnis der einen Zerlegung in {@link QrPruefung}. Nur Payloads mit Kopf {@code SPC} und
+     * mindestens 31 Zeilen; ein ungültiger Code trägt seine Werte mit (ausser bei einer Längenüberschreitung) und ist
+     * über {@link #gueltig()} erkennbar.
      */
     public static Optional<QrDaten> parse(String payload) {
-        if (payload == null) {
+        if (payload == null || !"SPC".equals(payload.lines().findFirst().orElse("").strip())
+                || payload.chars().filter(c -> c == '\n').count() < 30) {
             return Optional.empty();
         }
-        String[] z = payload.split("\\r?\\n", -1);
-        if (z.length < 31 || !"SPC".equals(z[0].strip())) {
-            return Optional.empty();
-        }
-        String text = z[18].strip();
-        boolean gueltig = text.isEmpty() || BETRAG.matcher(text).matches();
-        BigDecimal betrag = text.isEmpty() || !gueltig ? null : new BigDecimal(text);
-        return Optional.of(new QrDaten(z[3].strip(), betrag, z[19].strip(), z[27].strip(),
-                z[28].strip().isEmpty() ? null : z[28].strip(), z[5].strip(), !gueltig));
+        QrErgebnis e = QrPruefung.pruefen(payload);
+        return Optional.of(new QrDaten(e.konto(), e.betrag(), e.waehrung(), e.referenztyp(), e.referenz(),
+                e.zahlungsempfaenger(), e.betragUngueltig(), e));
+    }
+
+    /** Ohne Prüfergebnis (Konstruktoren ohne Prüfung) gilt der Code als gültig. */
+    public boolean gueltig() {
+        return pruefergebnis == null || pruefergebnis.gueltig();
     }
 }
