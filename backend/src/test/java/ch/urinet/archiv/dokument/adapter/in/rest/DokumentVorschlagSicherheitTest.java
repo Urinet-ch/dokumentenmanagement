@@ -7,6 +7,7 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -50,6 +51,23 @@ class DokumentVorschlagSicherheitTest {
                 """);
 
         assertThat(DokumentResource.unsicher(vorschlag, sicherheit, new BigDecimal("0.5"))).containsExactly("art");
+    }
+
+    @Test
+    @Tag("spec-09")
+    @Tag("req-17.6")
+    void lokaleVorschlagsfelderFolgenDerGewaehltenSchwelle() throws Exception {
+        JsonNode vorschlag = JSON.readTree("""
+                {"titel":"Beleg","art":"QUITTUNG","herkunft":{"titel":"LOKAL","art":"LOKAL"}}
+                """);
+        JsonNode sicherheit = JSON.readTree("""
+                {"titel":0.7,"art":0.8}
+                """);
+
+        assertThat(DokumentResource.unsicher(vorschlag, sicherheit, new BigDecimal("0.8")))
+                .containsExactly("titel");
+        assertThat(DokumentResource.unsicher(vorschlag, sicherheit, new BigDecimal("0.7")))
+                .isEmpty();
     }
 
     @Test
