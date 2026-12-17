@@ -88,6 +88,15 @@ Funktionalität: Upload von Dateien
       | notiz.pdf | ABGELEHNT | DATEITYP_UNBEKANNT | 415  |
 
   @req-3.3
+  Szenario: Die Inhaltsart bleibt beim Upload massgeblich
+    Wenn «inhaber-urinet» eine PDF mit dem Medientyp «application/zip» hochlädt
+    Dann antwortet der Upload mit Status 202 und diesen Ergebnissen:
+      | datei     | status |
+      | probe.pdf | NEU    |
+    Und hat die gespeicherte Datei den Typ «application/pdf»
+    Und bleiben keine temporären Dateien des Uploads zurück
+
+  @req-3.3
   Szenario: Eine einzelne Datei mit unbekanntem Inhalt wird mit 415 abgelehnt und nicht gespeichert
     Wenn «inhaber-urinet» diese Dateien hochlädt:
       | datei     | typ  |
