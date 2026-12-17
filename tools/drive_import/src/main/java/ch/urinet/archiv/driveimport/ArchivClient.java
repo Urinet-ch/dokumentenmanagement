@@ -51,7 +51,11 @@ final class ArchivClient {
 
     enum Status { UEBERTRAGEN, SCHON_VORHANDEN, ABGELEHNT, ABBRUCH, WIEDERHOLEN }
 
-    record Ergebnis(Status status, String grund) {
+    /** {@code fehlercode}: Fehlercode des Archivs oder des Clients (z. B. {@code HTTP_503}); sonst {@code null}. */
+    record Ergebnis(Status status, String grund, String fehlercode) {
+        Ergebnis(Status status, String grund) {
+            this(status, grund, null);
+        }
     }
 
     record QuelllaufZaehler(int gefunden, int neu, int dublettePruefsumme, int uebersprungen, int fehler) {
@@ -83,42 +87,51 @@ final class ArchivClient {
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, null, Map.of(), null, null);
+        return senden(datei, dateiname, hinweis, null, Map.of(), null, null, null);
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
                     Map<String, List<String>> klassifikationen) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, art, klassifikationen, null, null);
+        return senden(datei, dateiname, hinweis, art, klassifikationen, null, null, null);
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
                     Map<String, List<String>> klassifikationen, String quelllauf) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, art, klassifikationen, quelllauf, null);
+        return senden(datei, dateiname, hinweis, art, klassifikationen, quelllauf, null, null);
     }
 
     Ergebnis sendenMitQuelle(Path datei, String dateiname, String hinweis, String quelle) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, null, Map.of(), null, quelle);
+        return senden(datei, dateiname, hinweis, null, Map.of(), null, quelle, null);
+    }
+
+    /** Sendet Original und Vorschlagsdatei (Formularteil {@code vorschlag}) in einer Anfrage (Spec 09, 17.1). */
+    Ergebnis sendenMitVorschlag(Path datei, String dateiname, String hinweis, String quelllauf, byte[] vorschlag)
+            throws InterruptedException {
+        return senden(datei, dateiname, hinweis, null, Map.of(), quelllauf, null, vorschlag);
     }
 
     private Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
-                            Map<String, List<String>> klassifikationen, String quelllauf, String quelle)
+                            Map<String, List<String>> klassifikationen, String quelllauf, String quelle,
+                            byte[] vorschlag)
             throws InterruptedException {
         if (dateiname.codePoints().anyMatch(c -> Character.getType(c) == Character.CONTROL)) {
-            return lokalerFehler(quelle, "Dateiname enthält Steuerzeichen, bitte umbenennen");
+            return lokalerFehler(quelle, "Dateiname enthält Steuerzeichen, bitte umbenennen", "DATEINAME_UNGUELTIG");
         }
         if (!lesbar(datei)) {
-            return lokalerFehler(quelle, NICHT_LESBAR);
+            return lokalerFehler(quelle, NICHT_LESBAR, "DATEI_NICHT_LESBAR");
         }
         String grund = null;
+        String code = null;
         for (int versuch = 1; versuch <= MAX_VERSUCHE; versuch++) {
             HttpResponse<String> antwort;
             try {
-                antwort = http.send(anfrage(datei, dateiname, hinweis, art, klassifikationen, quelllauf, quelle),
+                antwort = http.send(anfrage(datei, dateiname, hinweis, art, klassifikationen, quelllauf, quelle, vorschlag),
                         HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             } catch (FileNotFoundException e) {
-                return lokalerFehler(quelle, NICHT_LESBAR);
+                return lokalerFehler(quelle, NICHT_LESBAR, "DATEI_NICHT_LESBAR");
             } catch (IOException e) {
                 grund = "Archiv nicht erreichbar (" + e.getClass().getSimpleName() + "), bitte später erneut starten";
+                code = "NETZFEHLER";
                 if (versuch < MAX_VERSUCHE) {
                     warten.warten(NETZ_PAUSE);
                 }
@@ -127,6 +140,7 @@ final class ArchivClient {
             int status = antwort.statusCode();
             if (status == 429 || status >= 500) {
                 grund = beschreiben(antwort) + ", bitte später erneut starten";
+                code = "HTTP_" + status;
                 if (versuch < MAX_VERSUCHE) {
                     warten.warten(wartezeit(antwort));
                 }
@@ -137,11 +151,12 @@ final class ArchivClient {
                 return ergebnis;
             }
             grund = ergebnis.grund();
+            code = ergebnis.fehlercode();
             if (versuch < MAX_VERSUCHE) {
                 warten.warten(NETZ_PAUSE);
             }
         }
-        return new Ergebnis(Status.WIEDERHOLEN, grund);
+        return new Ergebnis(Status.WIEDERHOLEN, grund, code);
     }
 
     String quelllaufStarten(String quelle, boolean trockenlauf) {
@@ -222,7 +237,8 @@ final class ArchivClient {
     }
 
     private HttpRequest anfrage(Path datei, String dateiname, String hinweis, String art,
-                                Map<String, List<String>> klassifikationen, String quelllauf, String quelle)
+                                Map<String, List<String>> klassifikationen, String quelllauf, String quelle,
+                                byte[] vorschlag)
             throws FileNotFoundException {
         String grenze = "----drive-import-" + HexFormat.of().formatHex(zufall());
         String kopf = "--" + grenze + "\r\n"
@@ -250,6 +266,12 @@ final class ArchivClient {
                     + "Content-Disposition: form-data; name=\"klassifikationen\"\r\n"
                     + "Content-Type: application/json; charset=UTF-8\r\n\r\n"
                     + json(klassifikationen) + "\r\n";
+        }
+        if (vorschlag != null) {
+            kopf += "--" + grenze + "\r\n"
+                    + "Content-Disposition: form-data; name=\"vorschlag\"\r\n"
+                    + "Content-Type: application/json\r\n\r\n"
+                    + new String(vorschlag, StandardCharsets.UTF_8) + "\r\n";
         }
         kopf += "--" + grenze + "\r\n"
                 + "Content-Disposition: form-data; name=\"dateien\"; filename=\"" + dateiname.replace("\"", "%22")
@@ -321,13 +343,13 @@ final class ArchivClient {
             String statusText = fehlercode.isBlank() ? Integer.toString(status) : status + " " + fehlercode;
             if (status == 401) {
                 return new Ergebnis(Status.ABBRUCH, "Archiv lehnt das Token ab (" + statusText
-                        + "); bitte ein gültiges Token mit Scope «import» ablegen");
+                        + "); bitte ein gültiges Token mit Scope «import» ablegen", "HTTP_401");
             }
             return new Ergebnis(Status.ABBRUCH, "Token darf nicht erfassen (" + statusText
-                    + "); bitte ein Token mit Scope «import» verwenden");
+                    + "); bitte ein Token mit Scope «import» verwenden", "HTTP_403");
         }
         if (status >= 400 && status < 500 && !fehlercode.isBlank()) {
-            return abgelehnt(beschreiben(antwort));
+            return new Ergebnis(Status.ABGELEHNT, beschreiben(antwort), fehlercode);
         }
         JsonNode ergebnis = null;
         if (status == 202 && inhalt != null && inhalt.isArray() && inhalt.size() == 1) {
@@ -344,14 +366,16 @@ final class ArchivClient {
                     return new Ergebnis(Status.SCHON_VORHANDEN, "schon vorhanden");
                 case "ABGELEHNT":
                     JsonNode fehler = ergebnis.path("fehler");
-                    return abgelehnt(fehler.path("detail").asText("vom Archiv abgelehnt") + " ("
-                            + fehler.path("status").asInt(status) + " " + fehler.path("fehlercode").asText("") + ")");
+                    return new Ergebnis(Status.ABGELEHNT, fehler.path("detail").asText("vom Archiv abgelehnt") + " ("
+                            + fehler.path("status").asInt(status) + " " + fehler.path("fehlercode").asText("") + ")",
+                            fehler.path("fehlercode").asText("ABGELEHNT"));
                 default:
                     break;
             }
         }
         return new Ergebnis(Status.WIEDERHOLEN,
-                "Archiv antwortet ohne gültiges Ergebnis (" + status + "), bitte später erneut starten");
+                "Archiv antwortet ohne gültiges Ergebnis (" + status + "), bitte später erneut starten",
+                "ANTWORT_UNGUELTIG");
     }
 
     private static String beschreiben(HttpResponse<String> antwort) {
@@ -397,11 +421,7 @@ final class ArchivClient {
         }
     }
 
-    private static Ergebnis abgelehnt(String grund) {
-        return new Ergebnis(Status.ABGELEHNT, grund);
-    }
-
-    private static Ergebnis lokalerFehler(String quelle, String grund) {
-        return quelle == null ? abgelehnt(grund) : new Ergebnis(Status.WIEDERHOLEN, grund);
+    private static Ergebnis lokalerFehler(String quelle, String grund, String fehlercode) {
+        return new Ergebnis(quelle == null ? Status.ABGELEHNT : Status.WIEDERHOLEN, grund, fehlercode);
     }
 }

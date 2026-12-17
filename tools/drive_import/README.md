@@ -168,6 +168,36 @@ Abgelehnt:       1
 Kontrolle: 7 = 1 + 2 + 3 + 1 (geht auf)
 ```
 
+## Lokal vorbereitete Vorschläge (Spec 09, Req 17, Aufgabe 29.14)
+
+```
+java -jar drive-import.jar vorschlaege [--trockenlauf] [--quelle drive] [--archiv URL] \
+    [--token-datei PFAD] [--protokoll PFAD] ORDNER
+```
+
+Lädt jedes Original im Ordner (nicht rekursiv) zusammen mit seiner Vorschlagsdatei hoch
+(`POST /api/v1/dokumente`, Formularteil `vorschlag`, genau eine Datei je Anfrage). Die Vorschlagsdatei liegt
+neben dem Original und heisst `<voller Dateiname des Originals>.vorschlag.json` (UTF-8, höchstens 64 KiB,
+`format` `urinet-vorschlag-v1`, `sha256` = SHA-256 des Originals in Kleinbuchstaben). Vor dem Upload prüft
+das Werkzeug Grösse, `format`, Hülle (`sha256`, `modell`, `felder`) und SHA-256.
+
+- Originale ohne Vorschlagsdatei (`OHNE_VORSCHLAG`) und verwaiste Vorschlagsdateien (`VERWAIST`) werden
+  gezählt und übersprungen, nie ohne Vorschlag hochgeladen. Lokal ungültige Vorschläge
+  (`VORSCHLAG_UNGUELTIG` mit lokalem Code) werden nicht hochgeladen und führen zu Exit-Code 1.
+- `--trockenlauf`: liest und prüft alles, fragt nur Prüfsummen ab und lädt nichts hoch.
+- Quelllauf: Die Zähler des Archivs werden mit den lokalen verglichen (`gefunden = übertragen + schon vorhanden
+  + übersprungen + abgelehnt`).
+- Wiederholbar: Dubletten gelten als `SCHON_VORHANDEN`; ein erneuter Lauf nach Abbruch überträgt nur den Rest.
+- Antwort 422 (z. B. `VORSCHLAG_UNGUELTIG`): Eintrag abgelehnt, Lauf geht weiter. Antwort 429 und 5xx:
+  Wiederholung nach `Retry-After`, nach fünf Versuchen Abbruch (Rest `ABGEBROCHEN`, Exit-Code 3). 401 und 403
+  brechen sofort ab.
+- Originale und Vorschlagsdateien werden nie gelöscht oder verschoben.
+- Ausgaben zeigen nur laufende Nummer, Status und Fehlercode. Die Zuordnung Nummer zu Dateiname steht nur im
+  Protokoll (Standard `~/.config/urinet-archiv/vorschlaege.protokoll`, Rechte 600, wird fortgeschrieben).
+
+Exit-Codes: 0 in Ordnung, 1 abgelehnt/ungültig/Zähler weichen ab, 2 Aufruf, Token oder Protokoll ungültig,
+3 abgebrochen.
+
 ## Tests
 
 - Unit-Tests im Werkzeug: `mvn -B -ntp -f tools/drive_import/pom.xml verify`.

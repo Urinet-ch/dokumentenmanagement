@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  * abgelehnt, 2 Aufruf oder Token-Datei ungültig, 3 Lauf abgebrochen (Token abgelehnt).
  */
 @Command(name = "drive-import", version = "drive-import 0.1.0", sortOptions = false, synopsisHeading = "Aufruf: ",
-        subcommands = {EingangBefehl.class},
+        subcommands = {EingangBefehl.class, VorschlaegeBefehl.class},
         description = {"Lädt einen lokalen Ordner (Google Drive für Desktop) rekursiv ins UriNet Archiv.",
                 "Jede Datei kommt mit ihrem Ordnerpfad als Hinweis in den Eingangskorb."},
         exitCodeListHeading = "%nExit-Codes:%n",
@@ -49,7 +49,7 @@ public final class DriveImport implements Callable<Integer> {
     private static final Set<String> LOKAL = Set.of("localhost", "127.0.0.1", "[::1]");
     private static final Pattern ART_CODE = Pattern.compile("^[A-Z][A-Z0-9_]{1,39}$");
     private static final Pattern KLASSIFIKATIONSCODE = Pattern.compile("^[a-z][a-z0-9_]{0,39}$");
-    private static final Pattern QUELLENCODE = Pattern.compile("^[a-z0-9][a-z0-9-]{0,39}$");
+    static final Pattern QUELLENCODE = Pattern.compile("^[a-z0-9][a-z0-9-]{0,39}$");
 
     @Parameters(index = "0", arity = "0..1", paramLabel = "ORDNER",
             description = "Startordner, z. B. «~/Google Drive/UriNet»")
