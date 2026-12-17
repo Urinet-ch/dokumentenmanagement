@@ -84,10 +84,10 @@ class DeployComposeProbeTest(unittest.TestCase):
              patch.object(probe, "starte_und_warte") as start, \
              patch.object(probe, "migration_ausfuehren") as migration, \
              patch.object(probe, "mandant_anlegen") as anlegen, \
-             patch.object(probe, "alten_fehlerauftrag_anlegen", return_value=42) as alter_auftrag, \
+             patch.object(probe, "alten_fehlerauftrag_anlegen", side_effect=(42, 43)) as alter_auftrag, \
+             patch.object(probe, "mandant_pruefen", return_value={"Schema": "OK"}) as mandant_pruefen, \
              patch.object(probe, "alarm_migration_pruefen") as alarm_pruefen, \
              patch.object(probe, "dienst_stoppen") as stop, \
-             patch.object(probe, "mandant_pruefen", return_value={"Schema": "OK"}) as mandant_pruefen, \
              patch.object(probe, "api_bereit"), \
              patch.object(probe.subprocess, "run") as docker:
             docker.return_value.returncode = 0
@@ -102,9 +102,13 @@ class DeployComposeProbeTest(unittest.TestCase):
                 [ruf.args[-1] for ruf in anlegen.call_args_list],
             )
             self.assertTrue(all(ruf.args[-2] == base for ruf in anlegen.call_args_list))
-            alter_auftrag.assert_called_once()
-            alarm_pruefen.assert_called_once()
-            self.assertEqual(42, alarm_pruefen.call_args.args[-1])
+            self.assertEqual(["urinet", "fabian-aschwanden"],
+                             [ruf.args[-1] for ruf in alter_auftrag.call_args_list])
+            self.assertEqual(["urinet", "fabian-aschwanden"] * 2,
+                             [ruf.args[-1] for ruf in mandant_pruefen.call_args_list])
+            self.assertEqual(["urinet", "fabian-aschwanden"],
+                             [ruf.args[-1] for ruf in alarm_pruefen.call_args_list])
+            self.assertEqual([42, 43], [ruf.args[-2] for ruf in alarm_pruefen.call_args_list])
             self.assertEqual(
                 [base, base, head, head, base, head],
                 [ruf.args[-1] for ruf in start.call_args_list],
@@ -114,17 +118,28 @@ class DeployComposeProbeTest(unittest.TestCase):
                 [ruf.args[2] for ruf in start.call_args_list],
             )
             self.assertEqual(3, stop.call_count)
-            self.assertEqual(
-                ["urinet", "fabian-aschwanden"] * 2,
-                [ruf.args[-1] for ruf in mandant_pruefen.call_args_list],
-            )
-
-    def test_mandantenpruefung_weist_verschlechterung_zurueck(self):
-        vorher = {"Schema": "OK", "Anmeldung": "NICHT_PRUEFBAR"}
-        probe.mandanten_vergleichen("urinet", vorher, {"Schema": "OK", "Anmeldung": "NICHT_PRUEFBAR"})
-        for nachher in ({"Schema": "FEHLT"}, {"Anmeldung": "OK"}):
-            with self.subTest(nachher=nachher), self.assertRaises(probe.ProbeFehler):
-                probe.mandanten_vergleichen("urinet", vorher, nachher)
+    def test_upgrade_meldet_fehlgeschlagenen_rueckweg_trotz_wiederhergestellter_zielversion(self):
+        with tempfile.TemporaryDirectory() as verzeichnis, \
+             patch.object(probe, "pruefe_namen_frei"), \
+             patch.object(probe, "pruefe_compose_isolation"), \
+             patch.object(probe, "starte_und_warte"), \
+             patch.object(probe, "migration_ausfuehren"), \
+             patch.object(probe, "mandant_anlegen"), \
+             patch.object(probe, "alten_fehlerauftrag_anlegen", side_effect=(42, 43)), \
+             patch.object(probe, "mandant_pruefen"), \
+             patch.object(probe, "alarm_migration_pruefen"), \
+             patch.object(probe, "dienst_stoppen"), \
+             patch.object(probe, "api_bereit", side_effect=(None, None, probe.ProbeFehler("alt"), None)) as bereit, \
+             patch.object(probe, "sicherungskommando_pruefen"), \
+             patch.object(probe, "logs_ausgeben"), \
+             patch.object(probe.subprocess, "run") as docker:
+            docker.return_value.returncode = 0
+            with self.assertRaisesRegex(probe.ProbeFehler, "Rückweg mit der Vorversion"):
+                probe.projekt_pruefen(
+                    "upgrade", "kbdep-test", Path(verzeichnis), ("base", "head", "db", "tenant", "tools"),
+                    Path("head.yml"), Path("base.yml"), upgrade=True,
+                )
+            self.assertEqual(4, bereit.call_count)
 
     def test_mandantenanlage_verwendet_anonyme_ablage_und_den_angegebenen_code(self):
         with tempfile.TemporaryDirectory() as verzeichnis, \
@@ -145,8 +160,12 @@ class DeployComposeProbeTest(unittest.TestCase):
 
         args = run.call_args.args[0]
         self.assertTrue(any("-Dquarkus.s3.aws.credentials.type=anonymous" in arg for arg in args))
+        self.assertIn("QUARKUS_S3_AWS_CREDENTIALS_TYPE=anonymous", args)
         self.assertFalse(any("STATIC_PROVIDER_ACCESS_KEY_ID" in arg or
                              "STATIC_PROVIDER_SECRET_ACCESS_KEY" in arg for arg in args))
+        self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", args)
+        self.assertIn("ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST=", args)
+        self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", args)
         self.assertTrue(any("-Dquarkus.http.test-port=18976" in arg for arg in args))
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", args)
         self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", args)
@@ -169,14 +188,69 @@ class DeployComposeProbeTest(unittest.TestCase):
 
     def test_alarm_migration_prueft_app_rechte_und_neue_ereignisse(self):
         with patch.object(probe, "sql_im_db_ausfuehren", side_effect=("43", "1|0|1|1|1|1|1|0|0|1")) as sql:
-            probe.alarm_migration_pruefen("kbdep-test", Path("override.yml"), Path("compose.yml"), 12)
+            probe.alarm_migration_pruefen(
+                "kbdep-test", Path("override.yml"), Path("compose.yml"), 12, "urinet"
+            )
         self.assertIn("set local role archiv_app", sql.call_args_list[0].args[3])
         self.assertIn("auftrag_id = 12", sql.call_args_list[1].args[3])
 
     def test_alarm_migration_weist_unpassende_app_rechte_zurueck(self):
         with patch.object(probe, "sql_im_db_ausfuehren", side_effect=("43", "1|1|1|1|1|1|1|0|0|1")):
             with self.assertRaises(probe.ProbeFehler):
-                probe.alarm_migration_pruefen("kbdep-test", Path("override.yml"), Path("compose.yml"), 12)
+                probe.alarm_migration_pruefen(
+                    "kbdep-test", Path("override.yml"), Path("compose.yml"), 12, "urinet"
+                )
+
+    def test_mandant_pruefen_prueft_db_ergebnis_und_kennzeichnet_nicht_pruefbare_punkte(self):
+        pflichtpunkte = (
+            "Mandant", "Registerzuordnung", "Schema", "Dokumente", "Konfiguration", "Seed",
+            "Dokumentarten", "Klassifikationen", "Regeln",
+        )
+        bericht = {"pruefpunkte": [{"name": name, "status": "OK"} for name in pflichtpunkte]
+                   + [{"name": "Bucket", "status": "NICHT_PRUEFBAR"}]}
+        with patch.object(
+            probe.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess(
+                ["docker"], 0, stdout=json.dumps(bericht) + "\n"
+            ),
+        ) as run:
+            ergebnis = probe.mandant_pruefen(
+                "kbdep-test", Path("override.yml"), Path("compose.yml"), "urinet"
+            )
+        self.assertIn("mandant", run.call_args.args[0])
+        self.assertIn("pruefen", run.call_args.args[0])
+        self.assertIn("QUARKUS_S3_AWS_CREDENTIALS_TYPE=anonymous", run.call_args.args[0])
+        self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", run.call_args.args[0])
+        self.assertIn("ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST=", run.call_args.args[0])
+        self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", run.call_args.args[0])
+        self.assertIn("--no-TTY", run.call_args.args[0])
+        self.assertEqual(
+            {name: "OK" for name in pflichtpunkte} | {"Bucket": "NICHT_PRUEFBAR"},
+            ergebnis,
+        )
+
+    def test_mandant_pruefen_weist_fehlende_db_pruefpunkte_zurueck(self):
+        bericht = {"pruefpunkte": [{"name": "Schema", "status": "FEHLT"}]}
+        with patch.object(
+            probe.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess(
+                ["docker"], 0, stdout=json.dumps(bericht) + "\n"
+            ),
+        ):
+            with self.assertRaises(probe.ProbeFehler):
+                probe.mandant_pruefen("kbdep-test", Path("override.yml"), Path("compose.yml"), "urinet")
+
+    def test_mandantenvergleich_meldet_verschlechterungen(self):
+        vorher = {"Schema": "OK", "Ablage": "NICHT_PRUEFBAR"}
+        probe.mandanten_vergleichen(
+            "urinet", vorher, {"Schema": "OK", "Ablage": "NICHT_PRUEFBAR"}
+        )
+        with self.assertRaisesRegex(probe.ProbeFehler, "Schema"):
+            probe.mandanten_vergleichen(
+                "urinet", vorher, {"Schema": "NICHT_PRUEFBAR", "Ablage": "NICHT_PRUEFBAR"}
+            )
 
     def test_timeout_beim_entfernen_des_migrationscontainers_raeumt_compose_trotzdem_auf(self):
         with tempfile.TemporaryDirectory() as verzeichnis, \
