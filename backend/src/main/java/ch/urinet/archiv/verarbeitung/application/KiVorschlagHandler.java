@@ -10,6 +10,7 @@ import ch.urinet.archiv.ki.application.KiAusfall;
 import ch.urinet.archiv.ki.application.MetadatenExtraktion;
 import ch.urinet.archiv.ki.domain.QrDaten;
 import ch.urinet.archiv.ki.domain.Vorschlag;
+import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
@@ -120,7 +121,8 @@ public class KiVorschlagHandler implements AuftragHandler {
                     stand.bestaetigt(), stand.vorschlagVorhanden());
             return;
         }
-        Optional<Vorschlag> vorschlag = vorschlagen(auftrag.mandant(), stand);
+        Optional<Vorschlagsdatei> lokal = speichern.lokalenVorschlagLaden(id);
+        Optional<Vorschlag> vorschlag = vorschlagen(auftrag.mandant(), stand, lokal);
         unterbrochen();
         if (vorschlag.isEmpty()) {
             if (speichern.ohneVorschlagWeiter(auftrag, id)) {
@@ -154,12 +156,12 @@ public class KiVorschlagHandler implements AuftragHandler {
                 || stand.status() == DokumentStatus.EINGANGSKORB && stand.pdfaFehlt();
     }
 
-    private Optional<Vorschlag> vorschlagen(MandantCode mandant, KiStand stand)
+    private Optional<Vorschlag> vorschlagen(MandantCode mandant, KiStand stand, Optional<Vorschlagsdatei> lokal)
             throws IOException, InterruptedException, TimeoutException {
         LocalDate eingang = stand.eingang().atZone(ZUERICH).toLocalDate();
         if (stand.pdfaFehlt() || stand.pdfa().isEmpty()) {
-            return extraktion.vorschlagen(new MetadatenExtraktion.Eingabe(stand.id(), mandant, stand.volltext(),
-                    Optional.empty(), Optional.empty(), eingang, stand.dateinameRegel()));
+            return vorschlagen(new MetadatenExtraktion.Eingabe(stand.id(), mandant, stand.volltext(),
+                    Optional.empty(), Optional.empty(), eingang, stand.dateinameRegel()), lokal);
         }
         boolean bildweg = Quelltyp.ausMedientyp(stand.mime()).map(Quelltyp::istBild).orElse(false);
         Datei pdfa = stand.pdfa().get();
@@ -187,7 +189,7 @@ public class KiVorschlagHandler implements AuftragHandler {
                     qr = ocr.seitenbilder(datei,
                             new OcrPort.Render(renderSeitenMax, false, renderPixelMax, rest(ende)),
                             seiten -> extraktion.qr(stand.id(), seiten));
-                    if (bildweg) {
+                    if (bildweg && lokal.isEmpty()) {
                         bild = ocr.seitenbilder(datei,
                                 new OcrPort.Render(renderSeitenMax, true, renderPixelMax, rest(ende)),
                                 seiten -> extraktion.bild(stand.id(), seiten));
@@ -209,7 +211,12 @@ public class KiVorschlagHandler implements AuftragHandler {
             loeschen(verzeichnis);
         }
         unterbrochen();
-        return extraktion.vorschlagen(eingabe);
+        return vorschlagen(eingabe, lokal);
+    }
+
+    private Optional<Vorschlag> vorschlagen(MetadatenExtraktion.Eingabe eingabe, Optional<Vorschlagsdatei> lokal) {
+        return lokal.isPresent() ? extraktion.lokalVorschlagen(eingabe, lokal.get().rohvorschlag())
+                : extraktion.vorschlagen(eingabe);
     }
 
     /**

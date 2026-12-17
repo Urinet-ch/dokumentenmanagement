@@ -51,7 +51,8 @@ public final class VorschlagNachbearbeitung {
                 Merkmale.Frist.cpu(Duration.ofMillis(100))).vorschlag();
     }
 
-    public record Ergebnis(Vorschlag vorschlag, List<Integer> abgebrochen) {
+    public record Ergebnis(Vorschlag vorschlag, List<Integer> abgebrochen, boolean artAusRohvorschlag,
+                           boolean betragAusQr) {
         public Ergebnis {
             abgebrochen = List.copyOf(abgebrochen);
         }
@@ -61,6 +62,13 @@ public final class VorschlagNachbearbeitung {
                                                   ErfassungMandant mandant, List<ArtEintrag> arten,
                                                   List<KiKlassifikation> klassifikationen, LocalDate eingang,
                                                   Merkmale.Frist frist) {
+        return bearbeiteMitProtokoll(v, qr, text, mandant, arten, klassifikationen, eingang, frist, false);
+    }
+
+    public static Ergebnis bearbeiteMitProtokoll(Rohvorschlag v, Optional<QrDaten> qr, String text,
+                                                  ErfassungMandant mandant, List<ArtEintrag> arten,
+                                                  List<KiKlassifikation> klassifikationen, LocalDate eingang,
+                                                  Merkmale.Frist frist, boolean lokalerVorschlag) {
         Map<Feld, BigDecimal> sicherheit = new EnumMap<>(Feld.class);
         for (Feld f : Feld.values()) {
             if (!f.mitSicherheit()) {
@@ -121,7 +129,8 @@ public final class VorschlagNachbearbeitung {
         boolean aussteller = !qrFremd && (qrVomMandant || kopfOderFussEnthaeltKennung(text, mandant));
         boolean musterGesetzt = false;
         List<Integer> abgebrochen = new ArrayList<>();
-        if (aussteller && belegnummer != null) {
+        if (aussteller && belegnummer != null
+                && (!lokalerVorschlag || artRoh == null || aktiv(arten, artRoh))) {
             List<ArtMuster> muster = muster(arten);
             for (int i = 0; i < muster.size(); i++) {
                 ArtMuster m = muster.get(i);
@@ -182,7 +191,7 @@ public final class VorschlagNachbearbeitung {
         // ohne Art keine Vorbelegung (das Dokument gilt bis zur Bestätigung als PERSONAL)
         String vertraulichkeit = standard.orElse(null);
         sicherheit.put(Feld.VERTRAULICHKEIT, sicherheit.get(Feld.ART));
-        if (arten.stream().noneMatch(a -> a.gruppen().contains("finanz"))) {
+        if (!lokalerVorschlag && arten.stream().noneMatch(a -> a.gruppen().contains("finanz"))) {
             finanzwerteEntfernen(sicherheit);
             partnerIban = null;
             belegnummer = null;
@@ -199,7 +208,8 @@ public final class VorschlagNachbearbeitung {
                 v.partnerUid(), partnerIban, v.partnerEmail(), belegnummer, v.richtung(), betrag, waehrung,
                 faelligkeit, qrReferenz, vertraulichkeit, v.tags(), sicherheit, aussteller, umstufung,
                 dynamischeWerte, dynamischeSicherheit, Map.of(), List.of(), v.steuerVorschlaege());
-        return new Ergebnis(vorschlag, abgebrochen);
+        boolean betragAusQr = qr.filter(q -> !q.betragUngueltig() && betrag(q.betrag()) != null).isPresent();
+        return new Ergebnis(vorschlag, abgebrochen, art != null && !musterGesetzt && umstufung == null, betragAusQr);
     }
 
     private record ArtMuster(String muster, String art) {

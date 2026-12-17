@@ -9,9 +9,11 @@ import ch.urinet.archiv.dokumentart.application.ZusatzSchemaPruefer;
 import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.ErfassungMandant;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
+import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
 import ch.urinet.archiv.ki.domain.Merkmale;
 import ch.urinet.archiv.ki.domain.QrDaten;
+import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.ki.domain.VorschlagNachbearbeitung;
@@ -30,6 +32,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -259,6 +264,82 @@ public class MetadatenExtraktion {
                 yield dateinameVorschlag;
             }
         };
+    }
+
+    /** Bearbeitet den mitgelieferten Rohvorschlag ohne Modellaufruf und ohne KI-Freigabe nach. */
+    public Optional<Vorschlag> lokalVorschlagen(Eingabe eingabe, Rohvorschlag roh) {
+        Konfiguration konfig = konfiguration.aktuell();
+        List<ArtEintrag> alleArten = arten(konfig, zusatzSchema);
+        List<ArtEintrag> kiArten = alleArten.stream().filter(ArtEintrag::kiVorschlag).toList();
+        Set<String> eigeneArten = alleArten.stream().filter(ArtEintrag::selbstAusgestellt)
+                .map(ArtEintrag::code).collect(Collectors.toUnmodifiableSet());
+        MandantEinstellungen.Werte werte = einstellungen.lesen(eingabe.mandant());
+        ErfassungMandant mandant = new ErfassungMandant(werte.name(), konfig.einstellungen().kennungen().uid(),
+                konfig.einstellungen().kennungen().ibans(), eigeneArten,
+                alleArten.stream().flatMap(art -> art.belegnummerMuster().stream()).toList());
+        List<KiKlassifikation> klassifikationen = klassifikationen(konfig, kiArten);
+        VorschlagNachbearbeitung.Ergebnis ergebnis = VorschlagNachbearbeitung.bearbeiteMitProtokoll(
+                roh, eingabe.qr(), eingabe.text(), mandant, kiArten, klassifikationen, eingabe.eingang(),
+                Merkmale.Frist.cpu(musterZeitgrenze), true);
+        ergebnis.abgebrochen().forEach(nr -> LOG.warnf(
+                "Belegnummer-Muster %d für Dokument %s nach %s abgebrochen, gilt als nicht zutreffend", nr,
+                eingabe.dokumentId(), musterZeitgrenze));
+        Vorschlag v = ergebnis.vorschlag();
+        boolean qrPartner = eingabe.qr().filter(q -> q.zahlungsempfaenger() != null
+                        && !q.zahlungsempfaenger().isBlank())
+                .filter(q -> mandant.ibans().stream().noneMatch(iban -> iban.replaceAll("\\s+", "")
+                        .equalsIgnoreCase(q.iban() == null ? "" : q.iban().replaceAll("\\s+", ""))))
+                .isPresent();
+        boolean dateinamePartner = eingabe.dateinameRegel().map(t -> t.felder().get("partner"))
+                .filter(p -> !p.isBlank()).isPresent();
+        boolean partnerWiederherstellen = !qrPartner && eingabe.qr().isPresent();
+        String partner = partnerWiederherstellen ? roh.partnerName() : v.partnerName();
+        boolean partnerVorhanden = partner != null && !partner.isBlank();
+        String iban = partnerWiederherstellen ? roh.partnerIban() : v.partnerIban();
+        Map<Feld, BigDecimal> sicherheit = new EnumMap<>(Feld.class);
+        sicherheit.putAll(v.sicherheit());
+        if (partnerWiederherstellen) {
+            sicherheit.put(Feld.PARTNER, roh.sicherheit().getOrDefault(Feld.PARTNER, BigDecimal.ZERO));
+        }
+        Map<String, String> herkunft = new LinkedHashMap<>();
+        if (ergebnis.artAusRohvorschlag()) {
+            setzen(herkunft, "art", v.art());
+        }
+        setzen(herkunft, "titel", v.titel());
+        setzen(herkunft, "datum", v.datum());
+        if (!qrPartner) {
+            setzen(herkunft, "partnerName", partner);
+        }
+        setzen(herkunft, "belegnummer", v.belegnummer());
+        setzen(herkunft, "richtung", v.richtung());
+        if (!ergebnis.betragAusQr()) {
+            setzen(herkunft, "betrag", v.betrag());
+        }
+        if (eingabe.qr().isEmpty()) {
+            setzen(herkunft, "waehrung", v.waehrung());
+        }
+        setzen(herkunft, "faelligkeit", v.faelligkeit());
+        if (eingabe.qr().isEmpty() || eingabe.qr().get().referenz() == null) {
+            setzen(herkunft, "qrReferenz", v.qrReferenz());
+        }
+        if (!v.tags().isEmpty()) {
+            herkunft.put("tags", "LOKAL");
+        }
+        v.dynamischeWerte().keySet().forEach(feld -> herkunft.put(feld, "LOKAL"));
+        Vorschlag lokal = new Vorschlag(v.art(), v.titel(), v.datum(), partner,
+                qrPartner || dateinamePartner || !partnerVorhanden ? null : v.partnerUid(),
+                dateinamePartner || !partnerVorhanden ? null : iban,
+                qrPartner || dateinamePartner || !partnerVorhanden ? null : v.partnerEmail(),
+                v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(), v.qrReferenz(),
+                v.vertraulichkeit(), v.tags(), sicherheit, v.mandantIstAussteller(), v.umstufung(),
+                v.dynamischeWerte(), v.dynamischeSicherheit(), herkunft, v.bittePruefen());
+        return DateinamenAbgleich.anwenden(Optional.of(lokal), eingabe.dateinameRegel(), eingabe.text());
+    }
+
+    private static void setzen(Map<String, String> herkunft, String name, Object wert) {
+        if (wert != null) {
+            herkunft.put(name, "LOKAL");
+        }
     }
 
     private Vorschlag steuerVorschlaege(Vorschlag v, List<SteuerVorschlag> roh,

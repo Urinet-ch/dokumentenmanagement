@@ -7,6 +7,26 @@ Funktionalität: Quellenregister, Quellläufe und Prüfsummen-Abfrage
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
 
+  @req-17.1 @req-17.2 @req-17.4 @lokaler-vorschlag
+  Szenario: Vorschläge werden je Upload angenommen oder als Fehler im Quelllauf gezählt
+    Angenommen ein Werkzeug von «urinet» hat ein Token vom Scope «import»
+    Wenn das Werkzeug einen Lauf «ECHT» der Quelle «drive» startet
+    Dann antwortet das Quellenregister mit Status 201
+    Wenn das Werkzeug die Datei «V» mit ungültigem Vorschlag in den Lauf hochlädt
+    Dann antwortet das Quellenregister mit Status 422 und Fehlercode «VORSCHLAG_UNGUELTIG»
+    Wenn das Werkzeug die Datei «V» mit unbekanntem Vorschlag in den Lauf hochlädt
+    Dann antwortet das Quellenregister mit Status 422 und Fehlercode «VORSCHLAG_UNGUELTIG»
+    Wenn das Werkzeug die Datei «V» mit gültigem Vorschlag in den Lauf hochlädt
+    Dann ist die Datei im Upload «NEU»
+    Und ist der Vorschlag im Upload angenommen
+    Wenn das Werkzeug die Datei «V» mit gültigem Vorschlag in den Lauf hochlädt
+    Dann ist die Datei im Upload «DUBLETTE»
+    Und fehlt der Vorschlag im Upload-Ergebnis
+    Und bleibt der erste Vorschlag für «V» unverändert
+    Wenn das Werkzeug den Lauf mit 0 übersprungenen Dateien abschliesst
+    Dann antwortet das Quellenregister mit Status 200
+    Und hat der Lauf die Zähler gefunden 4, neu 1, Dublette nach Prüfsumme 1, übersprungen 0, Fehler 2, und sie gehen auf
+
   @req-10.1 @req-10.2
   Szenario: urinet startet mit den allgemeinen Quellen, andere Mandanten nicht
     Wenn «inhaber-urinet» das Quellenregister abfragt

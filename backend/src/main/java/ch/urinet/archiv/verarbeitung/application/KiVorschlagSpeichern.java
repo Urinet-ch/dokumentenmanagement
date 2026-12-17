@@ -6,6 +6,8 @@ import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.ki.application.SteuerVorschlagAblage;
+import ch.urinet.archiv.ki.application.LokalerVorschlagPort;
+import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import ch.urinet.archiv.kontakt.application.KontaktRegister;
 import ch.urinet.archiv.kontakt.application.PartnerAbgleich;
 import ch.urinet.archiv.kontakt.domain.AbgleichErgebnis;
@@ -34,21 +36,29 @@ public class KiVorschlagSpeichern {
     private final PartnerAbgleich abgleich;
     private final KontaktRegister kontakte;
     private final SteuerVorschlagAblage steuerVorschlagAblage;
+    private final LokalerVorschlagPort lokaleVorschlaege;
 
     @Inject
     public KiVorschlagSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
                                 PartnerAbgleich abgleich, KontaktRegister kontakte,
-                                SteuerVorschlagAblage steuerVorschlagAblage) {
+                                SteuerVorschlagAblage steuerVorschlagAblage,
+                                LokalerVorschlagPort lokaleVorschlaege) {
         this.dokumente = dokumente;
         this.auftraege = auftraege;
         this.abgleich = abgleich;
         this.kontakte = kontakte;
         this.steuerVorschlagAblage = steuerVorschlagAblage;
+        this.lokaleVorschlaege = lokaleVorschlaege;
     }
 
     public KiVorschlagSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
                                 PartnerAbgleich abgleich, KontaktRegister kontakte) {
-        this(dokumente, auftraege, abgleich, kontakte, null);
+        this(dokumente, auftraege, abgleich, kontakte, null, null);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Optional<Vorschlagsdatei> lokalenVorschlagLaden(UUID id) {
+        return lokaleVorschlaege.lesen(id);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)

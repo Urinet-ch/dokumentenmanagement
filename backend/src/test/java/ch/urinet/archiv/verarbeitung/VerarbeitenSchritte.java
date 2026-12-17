@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung;
 
 import ch.urinet.archiv.ablage.domain.DateiRolle;
+import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.PdfaPruefung;
@@ -21,6 +22,7 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 
 import static ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien.seite;
+import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Schritte zu Req 5.1–5.4 und 5.8–5.10 (Aufgabe 2.6, Teil b), immer im Mandanten {@code urinet}. */
@@ -35,6 +37,7 @@ public class VerarbeitenSchritte {
     AuftragTestHilfe auftraege;
 
     private UUID id;
+    private String originalePruefsumme;
     private Map<String, String[]> dateienVorher;
     private List<String> eingangVorher;
     /** Schlüssel → SHA-256 des Inhalts, wie er abgelegt wurde. */
@@ -90,8 +93,39 @@ public class VerarbeitenSchritte {
 
     @Angenommen("die gespeicherte Prüfsumme des Originals passt nicht zur Datei im Object Storage")
     public void pruefsummeFalsch() throws Exception {
+        originalePruefsumme = hilfe.dateien(MANDANT, id).get("ORIGINAL-1")[0];
         hilfe.pruefsummeVerfaelschen(MANDANT, id);
         dateienVorher = hilfe.dateien(MANDANT, id);
+    }
+
+    @Angenommen("das Dokument hat einen gespeicherten lokalen Vorschlag")
+    public void lokalenVorschlagSpeichern() throws Exception {
+        String json = "{\"format\":\"urinet-vorschlag-v1\",\"sha256\":\"" + "0".repeat(64)
+                + "\",\"modell\":\"Test\",\"felder\":{}}";
+        assertThat(auftraege.ausfuehren("update m_urinet.dokument set lokaler_vorschlag = '" + json
+                + "', lokales_modell = 'Test' where id = '" + id + "'")).isEqualTo(1);
+    }
+
+    @Dann("bleibt der lokale Vorschlag gespeichert")
+    public void lokalerVorschlagBleibt() throws Exception {
+        assertThat(auftraege.wertAus("select lokales_modell from m_urinet.dokument where id = '" + id + "'"))
+                .isEqualTo("Test");
+    }
+
+    @Wenn("die Verarbeitung mit der ursprünglichen Prüfsumme wiederholt wird")
+    public void verarbeitungErneut() throws Exception {
+        auftraege.ausfuehren("update m_urinet.dokument_datei set sha256 = '" + originalePruefsumme
+                + "' where dokument_id = '" + id + "' and rolle = 'ORIGINAL'");
+        int version = ((Number) hilfe.dokument(MANDANT, id).get("version")).intValue();
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).header("If-Match", "\"" + version + "\"")
+                .when().post("/api/v1/dokumente/" + id + "/wiederholen").then().statusCode(202);
+        hilfe.abarbeiten();
+    }
+
+    @Dann("ist der lokale Vorschlag nach der Wiederholung übernommen")
+    public void lokalerVorschlagUebernommen() throws Exception {
+        assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("status", "EINGANGSKORB");
+        assertThat(hilfe.kiVorschlag(MANDANT, id).get("ki_vorschlag")).isNotNull();
     }
 
     @Wenn("der Worker die Aufträge bearbeitet")

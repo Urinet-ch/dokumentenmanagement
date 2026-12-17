@@ -10,6 +10,8 @@ import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
+import ch.urinet.archiv.ki.domain.QrDaten;
+import ch.urinet.archiv.konfiguration.application.DateinamenTreffer;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
@@ -40,6 +42,109 @@ class MetadatenExtraktionTest {
             {"type":"object","properties":{"sitzung":{"type":"string","format":"date",
             "description":"Datum der Sitzung"}},"additionalProperties":false}
             """;
+
+    @Test
+    @Tag("req-17.3")
+    void lokalerVorschlagWirdOhneFreigabeUndOhneModellaufrufBearbeitet() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        List<String> zwecke = new java.util.ArrayList<>();
+        Rohvorschlag roh = vorschlag("PROTOKOLL", Map.of("zusatz.sitzung", "2026-11-17"), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, false), gesendet, roh, List.of(), zwecke);
+
+        Vorschlag vorschlag = extraktion.lokalVorschlagen(eingabe(), roh).orElseThrow();
+
+        assertThat(vorschlag.art()).isEqualTo("PROTOKOLL");
+        assertThat(vorschlag.herkunft()).containsEntry("titel", "LOKAL")
+                .containsEntry("zusatz.sitzung", "LOKAL");
+        assertThat(gesendet).isEmpty();
+        assertThat(zwecke).isEmpty();
+    }
+
+    @Test
+    @Tag("req-17.5")
+    void lokalerPartnerKommtAusEinerQuelle() {
+        Rohvorschlag roh = new Rohvorschlag("PROTOKOLL", "Beleg", null, "Vorschlag", "uid",
+                "iban", "adresse", null, null, null, null, null, null, null, List.of(), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, true), new java.util.ArrayList<>(), roh);
+        QrDaten qr = new QrDaten("qr-iban", new BigDecimal("12.34"), "CHF", "NON", null, "QR");
+        var eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(), new MandantCode("test"), "",
+                Optional.of(qr), Optional.empty(), LocalDate.of(2026, 11, 18), Optional.empty());
+        Vorschlag v = extraktion.lokalVorschlagen(eingabe, roh).orElseThrow();
+        assertThat(v.partnerName()).isEqualTo("QR");
+        assertThat(v.partnerIban()).isEqualTo("qr-iban");
+        assertThat(v.partnerUid()).isNull();
+        assertThat(v.partnerEmail()).isNull();
+        assertThat(v.betrag()).isEqualByComparingTo("12.34");
+        assertThat(v.herkunft()).doesNotContainKeys("partnerName", "betrag");
+
+        var dateiname = new MetadatenExtraktion.Eingabe(eingabe.dokumentId(), eingabe.mandant(), "",
+                Optional.of(qr), Optional.empty(), eingabe.eingang(),
+                Optional.of(new DateinamenTreffer(1, "PROTOKOLL", Map.of("partner", "Dateiname"))));
+        v = extraktion.lokalVorschlagen(dateiname, roh).orElseThrow();
+        assertThat(v.partnerName()).isEqualTo("Dateiname");
+        assertThat(v.partnerIban()).isNull();
+        assertThat(v.partnerUid()).isNull();
+        assertThat(v.partnerEmail()).isNull();
+        assertThat(v.herkunft()).containsEntry("partnerName", "DATEINAME");
+    }
+
+    @Test
+    @Tag("req-17.2")
+    void unbekannteArtVerwirftAbhaengigeFelderAberNichtDieUebrigen() {
+        Rohvorschlag roh = new Rohvorschlag("ENTFERNT", "Beleg", null, "Partner", null,
+                "iban", null, "123", null, new BigDecimal("12.34"), "CHF", null, null, null, List.of(),
+                Map.of(), Map.of("zusatz.sitzung", "2026-11-17"), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, false), new java.util.ArrayList<>(), roh);
+        Vorschlag v = extraktion.lokalVorschlagen(eingabe(), roh).orElseThrow();
+        assertThat(v.art()).isNull();
+        assertThat(v.sicherheit().get(Feld.ART)).isEqualByComparingTo("0");
+        assertThat(v.dynamischeWerte()).isEmpty();
+        assertThat(v.titel()).isEqualTo("Beleg");
+        assertThat(v.betrag()).isEqualByComparingTo("12.34");
+        assertThat(v.partnerIban()).isEqualTo("iban");
+    }
+
+    @Test
+    @Tag("req-17.5")
+    void qrOhnePartnernamenBehaeltPartnerUndSicherheitDesVorschlags() {
+        Rohvorschlag roh = new Rohvorschlag("PROTOKOLL", "Beleg", null, "Partner", "uid",
+                "iban", "adresse", null, null, null, null, null, null, null, List.of(), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, true), new java.util.ArrayList<>(), roh);
+        QrDaten qr = new QrDaten("qr-iban", null, "CHF", "NON", null, null);
+        var eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(), new MandantCode("test"), "",
+                Optional.of(qr), Optional.empty(), LocalDate.of(2026, 11, 18), Optional.empty());
+        Vorschlag v = extraktion.lokalVorschlagen(eingabe, roh).orElseThrow();
+        assertThat(v.partnerName()).isEqualTo("Partner");
+        assertThat(v.partnerUid()).isEqualTo("uid");
+        assertThat(v.partnerIban()).isEqualTo("iban");
+        assertThat(v.sicherheit().get(Feld.PARTNER)).isEqualByComparingTo("0");
+        assertThat(v.herkunft()).containsEntry("partnerName", "LOKAL");
+    }
+
+    @Test
+    @Tag("req-17.5")
+    void partnerangabenOhnePartnernamenWerdenNichtUebernommen() {
+        Rohvorschlag roh = new Rohvorschlag("PROTOKOLL", "Beleg", null, null, "uid",
+                "iban", "adresse", null, null, null, null, null, null, null, List.of(), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, true), new java.util.ArrayList<>(), roh);
+        Vorschlag v = extraktion.lokalVorschlagen(eingabe(), roh).orElseThrow();
+        assertThat(v.partnerName()).isNull();
+        assertThat(v.partnerUid()).isNull();
+        assertThat(v.partnerIban()).isNull();
+        assertThat(v.partnerEmail()).isNull();
+    }
+
+    @Test
+    @Tag("req-17.2")
+    void entfernteDynamischeFelderEntfallenAuchBeimLokalenVorschlag() {
+        Rohvorschlag roh = vorschlag("PROTOKOLL", Map.of(
+                "zusatz.sitzung", "2026-11-17", "zusatz.entfernt", "Wert",
+                "klassifikationen.fachgebiet", "vereinsleben", "klassifikationen.entfernt", "Wert"), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, false), new java.util.ArrayList<>(), roh);
+        Vorschlag v = extraktion.lokalVorschlagen(eingabe(), roh).orElseThrow();
+        assertThat(v.dynamischeWerte()).containsOnlyKeys("zusatz.sitzung", "klassifikationen.fachgebiet");
+        assertThat(v.dynamischeSicherheit().get("zusatz.sitzung")).isEqualByComparingTo("0");
+    }
 
     @Test
     void nichtFreigegebeneKiErzeugtWederAnfrageNochVorschlag() {
