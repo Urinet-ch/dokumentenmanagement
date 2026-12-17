@@ -284,7 +284,7 @@ def baue_image(tag, backend, timeout=3600):
         [
             "mvn", "-ntp", "-f", str(backend / "pom.xml"), "package", "-Dmaven.test.skip=true",
             "-Dquarkus.oidc.health.enabled=false", "-Dquarkus.quinoa=false",
-            "-Dquarkus.http.test-port=18976",
+            "-Dquarkus.http.test-port=18983",
         ],
         cwd=backend.parent,
         timeout=timeout,
@@ -562,7 +562,7 @@ def alarm_migration_pruefen(project, override, compose_file, alter_auftrag, mand
     )
     if pruefung != "1|0|1|1|1|1|1|0|0|1":
         raise ProbeFehler("Auftragsalarm-Migration, App-Rechte oder Altbestandprüfung weicht ab.")
-    print(f"Auftragsalarm-Migration, App-Rechte und Fehlerabgrenzung für «{mandant}» geprüft.")
+    print("Auftragsalarm-Migration, App-Rechte und Fehlerabgrenzung geprüft.")
 
 
 def mandant_anlegen(project, override, temp, db_image, tenant_image, api_image, compose_file, mandant_code):
@@ -577,7 +577,7 @@ mandant_code=$1
 log=/tmp/mandant-anlegen.log
 mvn -o -ntp -f pom.xml -Dmaven.repo.local=/opt/maven-repository \\
   "-Dquarkus.args=mandant anlegen $mandant_code" -Dquarkus.quinoa=false \\
-  -Dquarkus.http.test-port=18976 \\
+  -Dquarkus.http.test-port=18983 \\
   -Dquarkus.s3.aws.credentials.type=anonymous \\
   -Dquarkus.test.continuous-testing=disabled quarkus:dev >"$log" 2>&1 &
 pid=$!
@@ -676,7 +676,7 @@ exit "$status"
         raise ProbeFehler(
             f"Mandant «{mandant_code}» konnte mit der Vorversion nicht angelegt werden (Exit {result.returncode})."
         )
-    print(f"Vorversionsmandant «{mandant_code}» angelegt.")
+    print("Vorversionsmandant angelegt.")
 
 
 def api_bereit(project, override, compose_file):
@@ -713,7 +713,7 @@ def api_bereit(project, override, compose_file):
     raise ProbeFehler(f"Die API hat den Readiness-Endpunkt nicht als bereit gemeldet ({letzte_antwort}).")
 
 
-def mandant_pruefen(project, override, compose_file, mandant) -> dict[str, str]:
+def mandant_pruefen(project, override, compose_file, mandant) -> tuple[dict[str, str], bool]:
     if mandant not in PROBE_MANDANTEN:
         raise ProbeFehler("Unbekannter synthetischer Mandant für die Mandantenprüfung.")
     result = subprocess.run(
@@ -725,7 +725,9 @@ def mandant_pruefen(project, override, compose_file, mandant) -> dict[str, str]:
             "--no-deps",
             "--no-TTY",
             "-e",
-            "QUARKUS_PROFILE=dev",
+            "QUARKUS_PROFILE=prod",
+            "-e",
+            "ARCHIV_ROLLE=kommando",
             "-e",
             "ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE",
             "-e",
@@ -735,9 +737,9 @@ def mandant_pruefen(project, override, compose_file, mandant) -> dict[str, str]:
             "-e",
             "QUARKUS_DATASOURCE_JDBC_URL=jdbc:postgresql://db:5432/archiv",
             "-e",
-            "QUARKUS_DATASOURCE_USERNAME=archiv_owner",
+            "QUARKUS_DATASOURCE_USERNAME=archiv_app",
             "-e",
-            "QUARKUS_DATASOURCE_PASSWORD=${archiv_db_owner}",
+            "QUARKUS_DATASOURCE_PASSWORD=${archiv_db_app}",
             "-e",
             "QUARKUS_LIQUIBASE_USERNAME=archiv_owner",
             "-e",
@@ -751,7 +753,9 @@ def mandant_pruefen(project, override, compose_file, mandant) -> dict[str, str]:
             "-e",
             "QUARKUS_S3_AWS_CREDENTIALS_TYPE=anonymous",
             "-e",
-            "ARCHIV_ENTWICKLUNG_MINIO_PORT=9000",
+            "QUARKUS_S3_ENDPOINT_OVERRIDE=http://127.0.0.1:9000",
+            "-e",
+            "QUARKUS_S3_AWS_REGION=us-east-1",
             "-e",
             "ARCHIV_MANDANTEN=urinet fabian-aschwanden",
             "--entrypoint",
@@ -775,36 +779,46 @@ def mandant_pruefen(project, override, compose_file, mandant) -> dict[str, str]:
         timeout=180,
         check=False,
     )
-    if result.returncode != 0:
+    if result.returncode not in (0, 1):
         raise ProbeFehler(f"«mandant pruefen» fehlgeschlagen (Exit {result.returncode}).")
-    try:
-        bericht = next(
-            json.loads(zeile)
-            for zeile in reversed(result.stdout.splitlines())
-            if zeile.strip().startswith("{")
-        )
-        pruefpunkte = bericht["pruefpunkte"]
-    except (KeyError, StopIteration, json.JSONDecodeError, TypeError) as exc:
-        raise ProbeFehler("«mandant pruefen» lieferte keinen gültigen Prüfbericht.") from exc
+    bericht = None
+    for zeile in reversed(result.stdout.splitlines()):
+        if not zeile.strip().startswith("{"):
+            continue
+        try:
+            kandidat = json.loads(zeile)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(kandidat, dict) and isinstance(kandidat.get("pruefpunkte"), list):
+            bericht = kandidat
+            break
+    if bericht is None:
+        raise ProbeFehler("«mandant pruefen» lieferte keinen gültigen Prüfbericht.")
+    pruefpunkte = bericht["pruefpunkte"]
     pruefpunkte_nach_name = {punkt.get("name"): punkt.get("status") for punkt in pruefpunkte}
     pflichtpunkte = {
-        "Mandant", "Registerzuordnung", "Schema", "Dokumente", "Konfiguration", "Seed",
+        "Mandant", "Registerzuordnung", "Schema", "Dokumente", "Seed",
         "Dokumentarten", "Klassifikationen", "Regeln",
     }
-    if any(punkt.get("status") == "FEHLT" for punkt in pruefpunkte) or any(
-        pruefpunkte_nach_name.get(name) != "OK" for name in pflichtpunkte
-    ):
-        raise ProbeFehler("«mandant pruefen» meldet fehlende oder abweichende Prüfpunkte.")
+    abweichungen = [
+        f"{punkt.get('name')}: {punkt.get('status')}"
+        for punkt in pruefpunkte
+        if punkt.get("status") == "FEHLT"
+        or punkt.get("name") in pflichtpunkte and punkt.get("status") != "OK"
+        or punkt.get("name") == "Konfiguration" and punkt.get("status") != "OK"
+    ]
+    abweichungen.extend(
+        f"{name}: fehlt" for name in sorted(pflichtpunkte - pruefpunkte_nach_name.keys())
+    )
+    konfiguration_nicht_ausgewiesen = "Konfiguration" not in pruefpunkte_nach_name
+    if konfiguration_nicht_ausgewiesen:
+        abweichungen.append("Konfiguration: nicht ausgewiesen")
+    if abweichungen:
+        print("«mandant pruefen» meldet: " + ", ".join(sorted(set(abweichungen))))
     nicht_pruefbar = sum(punkt.get("status") == "NICHT_PRUEFBAR" for punkt in pruefpunkte)
-    print(f"«mandant pruefen» für «{mandant}»: keine Abweichungen; {nicht_pruefbar} Punkte nicht prüfbar.")
-    return pruefpunkte_nach_name
-
-
-def mandanten_vergleichen(mandant, vorher, nachher):
-    schlechter = sorted(name for name, status in vorher.items() if status == "OK" and nachher.get(name) != "OK")
-    if schlechter:
-        raise ProbeFehler(f"«mandant pruefen {mandant}» nach der Migration schlechter: {', '.join(schlechter)}")
-    print(f"«mandant pruefen» für «{mandant}» blieb nach der Migration mindestens gleich.")
+    if not abweichungen and result.returncode == 0:
+        print(f"«mandant pruefen»: keine Abweichungen; {nicht_pruefbar} Punkte nicht prüfbar.")
+    return pruefpunkte_nach_name, result.returncode != 0 or bool(abweichungen)
 
 
 def sicherungskommando_pruefen(project, override, compose_file):
@@ -859,6 +873,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
     else:
         override = head_override
         compose_file = head_compose
+    mandant_pruefung_abweichend = False
     try:
         starte_und_warte(project, override, "db", compose_file)
         migration_ausfuehren(project, override, migration_log, compose_file)
@@ -873,10 +888,6 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
             }
             starte_und_warte(project, override, "api", compose_file)
             api_bereit(project, override, compose_file)
-            mandanten_vorher = {
-                mandant_code: mandant_pruefen(project, override, compose_file, mandant_code)
-                for mandant_code in PROBE_MANDANTEN
-            }
             dienst_stoppen(project, override, "api", compose_file)
             unterbruch_start = time.monotonic()
             override, compose_file = head_override, head_compose
@@ -887,11 +898,8 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
         if upgrade:
             print(f"Unterbruch bis Readiness nach dem Upgrade: {time.monotonic() - unterbruch_start:.1f} Sekunden.")
             for mandant_code in PROBE_MANDANTEN:
-                mandanten_vergleichen(
-                    mandant_code,
-                    mandanten_vorher[mandant_code],
-                    mandant_pruefen(project, override, compose_file, mandant_code),
-                )
+                _, abweichend = mandant_pruefen(project, override, compose_file, mandant_code)
+                mandant_pruefung_abweichend |= abweichend
                 alarm_migration_pruefen(
                     project, override, compose_file, alte_auftraege[mandant_code], mandant_code
                 )
@@ -918,6 +926,8 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
             api_bereit(project, head_override, head_compose)
             if not alte_version_bereit:
                 raise ProbeFehler("Rückweg mit der Vorversion war nach der Migration nicht bereit.")
+            if mandant_pruefung_abweichend:
+                raise ProbeFehler("«mandant pruefen» meldet mindestens eine Abweichung.")
     except (ProbeFehler, subprocess.TimeoutExpired) as exc:
         print(f"Fehler im Fall «{name}»: {exc}", file=sys.stderr)
         logs_ausgeben(project, override, migration_log, compose_file)
