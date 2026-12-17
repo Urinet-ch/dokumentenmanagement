@@ -406,7 +406,8 @@ diese); «Prüfliste» heisst, nur im Betrieb prüfbar (Requirement 6).
 | MF-42 | Runner oder Zweitkopie sieht Klartext; Sicherung mit dem Tagesschlüssel gelöscht; Probe-Schlüssel über die sudo-Regel missbraucht | A6, A7 | G13 | B13 | Prüfliste |
 | MF-43 | Inhalte, Beträge, Personendaten oder Fragen in Logs, CI-Ausgaben, Issues oder Alarmen; Problem Details mit Stacktrace oder SQL; fehlender Alarm | A1, A7 | G1, G15 | B14 | Test |
 | MF-44 | Lokales Werkzeug liest Token mit falschen Rechten, prüft TLS nicht oder schreibt Ausgaben ins Repo | A4 | G4 | B15 | Test |
-| MF-45 | Lokal vorbereitete Vorschläge | A5 | G4, G8 | B7, B15 | Test |
+| MF-45 | Ungültiger Swiss QR Code als Quelle von Konto, Art oder Beträgen im KI-Vorschlag (Spec 14, Aufgabe 47.3) | A5 | G7, G8 | B7 | Test |
+| MF-46 | Lokal vorbereitete Vorschläge | A5 | G4, G8 | B7, B15 | Test |
 
 ## 8 Nachführung (Requirement 1.4)
 Sobald nach der Abnahme (Requirement 8.2) eine Spec oder Aufgabe eine Vertrauensgrenze ändert, führt ihr PR dieses
@@ -426,3 +427,4 @@ zusätzlich in `.kiro/steering/tech.md`, «Definition of Done pro Aufgabe». Spe
 | Datum | Änderung | PR |
 | --- | --- | --- |
 | 07.12.2026 | Erste Fassung (Aufgabe 42.2) | dieser PR |
+| 17.12.2026 | MF-45 ergänzt (Spec 14, Aufgabe 47.3) | dieser PR |

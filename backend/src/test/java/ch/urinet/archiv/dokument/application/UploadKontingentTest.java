@@ -46,7 +46,7 @@ class UploadKontingentTest {
     @Test
     void bytesKnappUnterUndGenauAufDerGrenzeWerdenAngenommenUndDarueber429() {
         UploadKontingent kontingent = new UploadKontingent(
-                new UploadKontingent.Einstellung(5, 10, Duration.ofHours(1)), uhr);
+                new UploadKontingent.Einstellung(5, 20, 10, Duration.ofHours(1)), uhr);
         kontingent.pruefen(URINET, "benutzer-1", 9);
         kontingent.pruefen(URINET, "benutzer-1", 1);
 
@@ -61,7 +61,7 @@ class UploadKontingentTest {
     @Test
     void anfragenJeStundeSindBegrenztUndAndereBenutzerUndMandantenBleibenUnabhaengig() {
         UploadKontingent kontingent = new UploadKontingent(
-                new UploadKontingent.Einstellung(2, 100, Duration.ofHours(1)), uhr);
+                new UploadKontingent.Einstellung(2, 20, 100, Duration.ofHours(1)), uhr);
         kontingent.pruefen(URINET, "benutzer-1", 10);
         kontingent.pruefen(URINET, "benutzer-1", 10);
 
@@ -77,7 +77,7 @@ class UploadKontingentTest {
     @Test
     void bytesOhneAnfragekontingentSindGetrenntBegrenzt() {
         UploadKontingent kontingent = new UploadKontingent(
-                new UploadKontingent.Einstellung(1, 10, Duration.ofHours(1)), uhr);
+                new UploadKontingent.Einstellung(1, 20, 10, Duration.ofHours(1)), uhr);
         kontingent.pruefenBytes(URINET, "webseite", 3);
         kontingent.pruefenBytes(URINET, "webseite", 3);
         kontingent.pruefen(URINET, "webseite", 4);
@@ -93,7 +93,7 @@ class UploadKontingentTest {
     @Test
     void freigegebenesFensterkontingentKannNachAblaufWiederVerwendetWerden() {
         UploadKontingent kontingent = new UploadKontingent(
-                new UploadKontingent.Einstellung(1, 10, Duration.ofHours(1)), uhr);
+                new UploadKontingent.Einstellung(1, 20, 10, Duration.ofHours(1)), uhr);
         kontingent.pruefen(URINET, "benutzer-1", 10);
         uhr.vor(Duration.ofMinutes(59).plusSeconds(59));
 
@@ -106,11 +106,42 @@ class UploadKontingentTest {
 
     @Test
     void ungueltigeStartwerteWerdenAbgewiesen() {
-        assertThatThrownBy(() -> new UploadKontingent.Einstellung(0, 10, Duration.ofHours(1)))
+        assertThatThrownBy(() -> new UploadKontingent.Einstellung(0, 20, 10, Duration.ofHours(1)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new UploadKontingent.Einstellung(1, 0, Duration.ofHours(1)))
+        assertThatThrownBy(() -> new UploadKontingent.Einstellung(1, 0, 10, Duration.ofHours(1)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new UploadKontingent.Einstellung(1, 10, Duration.ZERO))
+        assertThatThrownBy(() -> new UploadKontingent.Einstellung(1, -1, 10, Duration.ofHours(1)))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new UploadKontingent.Einstellung(1, 20, 0, Duration.ofHours(1)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new UploadKontingent.Einstellung(1, 20, 10, Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void importGrenzeUndWartezeitGeltenGetrenntJeMandant() {
+        UploadKontingent kontingent = new UploadKontingent(
+                new UploadKontingent.Einstellung(1, 3, 100, Duration.ofHours(1)), uhr);
+        kontingent.pruefenImport(URINET, "token", 1);
+        uhr.vor(Duration.ofMinutes(10));
+        kontingent.pruefenImport(URINET, "token", 1);
+        kontingent.pruefenImport(URINET, "token", 1);
+        kontingent.pruefenImport(VHF, "token", 1);
+        assertThatThrownBy(() -> kontingent.pruefenImport(URINET, "token", 1))
+                .isInstanceOfSatisfying(ZuVieleAnfragen.class,
+                        e -> assertThat(e.wartezeitSekunden()).isEqualTo(3000));
+        uhr.vor(Duration.ofMinutes(50));
+        kontingent.pruefenImport(URINET, "token", 1);
+    }
+
+    @Test
+    void importUnterliegtDemselbenBytekontingent() {
+        UploadKontingent kontingent = new UploadKontingent(
+                new UploadKontingent.Einstellung(1, 3, 10, Duration.ofHours(1)), uhr);
+        kontingent.pruefenImport(URINET, "token", 6);
+        kontingent.pruefenImport(URINET, "token", 4);
+        assertThatThrownBy(() -> kontingent.pruefenImport(URINET, "token", 1))
+                .isInstanceOfSatisfying(ZuVieleAnfragen.class,
+                        e -> assertThat(e.wartezeitSekunden()).isEqualTo(3600));
     }
 }

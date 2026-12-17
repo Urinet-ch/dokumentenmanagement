@@ -872,7 +872,7 @@ public class DokumentResource {
         Set<String> vorgeschlagen = new HashSet<>();
         if (vorschlag != null && vorschlag.isObject()) {
             vorschlag.properties().forEach(feld -> {
-                if (!Set.of(SICHERHEIT, "herkunft", "bittePruefen").contains(feld.getKey())
+                if (!Set.of(SICHERHEIT, "herkunft", "bittePruefen", "qr").contains(feld.getKey())
                         && !feld.getValue().isNull()) {
                     vorgeschlagen.add(feld.getKey());
                 }

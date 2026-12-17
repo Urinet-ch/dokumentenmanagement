@@ -190,6 +190,31 @@ class MetadatenExtraktionTest {
         assertThat(v.herkunft()).containsEntry("partnerName", "LOKAL");
     }
 
+    /** QR-IBAN ohne Referenz ist ungültig (Spec 14, Req 1.3): Hinweis bleibt, Werte des Codes gelten nie als lokal. */
+    @Test
+    @Tag("req-17.5")
+    void ungueltigerQrCodeBleibtAlsHinweisUndGiltNichtAlsLokaleHerkunft() {
+        Rohvorschlag roh = new Rohvorschlag("PROTOKOLL", "Beleg", null, null, "uid", "iban", "adresse",
+                null, null, null, null, null, null, null, List.of(), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, true), new java.util.ArrayList<>(), roh);
+        QrDaten qr = QrDaten.parse(String.join("\n", "SPC", "0200", "1", "CH4431999123000889012", "S", "QR Partner",
+                "Testweg", "1", "6000", "Luzern", "CH", "", "", "", "", "", "", "", "12.50", "CHF", "S", "Testfirma AG",
+                "Testweg", "2", "6460", "Altdorf", "CH", "NON", "", "Probe", "EPD")).orElseThrow();
+        assertThat(qr.gueltig()).isFalse();
+        var eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(), new MandantCode("test"), "",
+                Optional.of(qr), Optional.empty(), LocalDate.of(2026, 11, 18), Optional.empty());
+        Vorschlag v = extraktion.lokalVorschlagen(eingabe, roh).orElseThrow();
+        assertThat(v.qr()).isNotNull();
+        assertThat(v.qr().gueltig()).isFalse();
+        assertThat(v.partnerName()).isEqualTo("QR Partner");
+        assertThat(v.partnerUid()).isNull();
+        assertThat(v.partnerIban()).isNull();
+        assertThat(v.partnerEmail()).isNull();
+        assertThat(v.sicherheit().get(Feld.PARTNER)).isEqualByComparingTo("0");
+        assertThat(v.herkunft()).containsEntry("titel", "LOKAL")
+                .doesNotContainKeys("partnerName", "betrag", "waehrung");
+    }
+
     @Test
     @Tag("req-17.5")
     void partnerangabenOhnePartnernamenWerdenNichtUebernommen() {
@@ -464,6 +489,42 @@ class MetadatenExtraktionTest {
                 List.of(new SteuerKategorie("AKTIV", "Aktiv", SteuerBereich.PRIVAT, "test-v1")));
 
         assertThat(extraktion.vorschlagen(eingabe()).orElseThrow().steuerVorschlaege()).isEmpty();
+    }
+
+    @Test
+    void lokalerRohvorschlagBrauchtKeineFreigabeKeineSteuerkategorienUndSchreibtKeinenVerbrauch() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        List<String> zwecke = new java.util.ArrayList<>();
+        List<SteuerKategorie> aktiv = List.of(new SteuerKategorie("AKTIV", "Aktiv", SteuerBereich.PRIVAT, "test-v1"));
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, true), gesendet,
+                vorschlag("PROTOKOLL", Map.of(), Map.of()), aktiv, zwecke, new AtomicBoolean(true), false,
+                "Korrekturbeispiel");
+
+        MetadatenExtraktion.LokaleAntwort antwort = extraktion.rohvorschlag(eingabe());
+
+        assertThat(antwort.status()).isEqualTo(MetadatenExtraktion.LokaleAntwort.Status.GUELTIG);
+        assertThat(antwort.roh().art()).isEqualTo("PROTOKOLL");
+        assertThat(antwort.modell()).isEqualTo("test");
+        assertThat(gesendet).singleElement().satisfies(anfrage -> {
+            assertThat(anfrage.steuerKategorien()).isEmpty();
+            assertThat(anfrage.beispiele()).isEmpty();
+        });
+        assertThat(zwecke).isEmpty();
+    }
+
+    @Test
+    void lokalerRohvorschlagFragtNachSchemafehlerEinmalNach() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), gesendet,
+                vorschlag("PROTOKOLL", Map.of(), Map.of()), List.of(), new java.util.ArrayList<>(),
+                new AtomicBoolean(true), true);
+
+        MetadatenExtraktion.LokaleAntwort antwort = extraktion.rohvorschlag(eingabe());
+
+        assertThat(antwort.status()).isEqualTo(MetadatenExtraktion.LokaleAntwort.Status.OHNE_ERGEBNIS);
+        assertThat(gesendet).hasSize(2);
+        assertThat(gesendet.get(0).fehler()).isEmpty();
+        assertThat(gesendet.get(1).fehler()).isPresent();
     }
 
     private static MetadatenExtraktion extraktion(Konfiguration konfiguration, List<KiPort.Anfrage> gesendet,

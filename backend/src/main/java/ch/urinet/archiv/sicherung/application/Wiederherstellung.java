@@ -119,6 +119,7 @@ public final class Wiederherstellung {
         long fehlend = 0;
         long ueberzaehlig = 0;
         long seitherGeloescht = 0;
+        long seitherGeloeschtArchiv = 0;
         for (Map.Entry<Objektschluessel, InventarZeile> eintrag : zeilen.entrySet()) {
             InventarZeile zeile = eintrag.getValue();
             if (!zeile.loeschmarke() && !index.containsKey(eintrag.getKey())) {
@@ -130,13 +131,17 @@ public final class Wiederherstellung {
             if (zeile == null || zeile.loeschmarke()) {
                 if (eintrag.getValue().stream().anyMatch(frame -> !frame.pruefsummeBestaetigt())) {
                     return new Ergebnis(3,
-                            new Zaehler(0, 0, 0, 1, fehlend, ueberzaehlig, seitherGeloescht));
+                            new Zaehler(0, 0, 0, 1, fehlend, ueberzaehlig, seitherGeloescht, seitherGeloeschtArchiv));
                 }
                 if (eintrag.getValue().stream().anyMatch(
                         frame -> inventar.kopf().laufId().equals(frame.laufId()))) {
                     ueberzaehlig += eintrag.getValue().size();
                 } else {
                     seitherGeloescht++;
+                    if (eintrag.getKey().schluessel().startsWith("archiv/")
+                            || eintrag.getKey().schluessel().startsWith("manifest/")) {
+                        seitherGeloeschtArchiv++;
+                    }
                 }
                 continue;
             }
@@ -145,12 +150,13 @@ public final class Wiederherstellung {
                         || !frame.lastModified().equals(lastModified(zeile))
                         || !zeile.sha256().isEmpty() && !zeile.sha256().equals(frame.sha256())) {
                     return new Ergebnis(3,
-                            new Zaehler(0, 0, 0, 1, fehlend, ueberzaehlig, seitherGeloescht));
+                            new Zaehler(0, 0, 0, 1, fehlend, ueberzaehlig, seitherGeloescht, seitherGeloeschtArchiv));
                 }
             }
         }
         if (fehlend != 0 || ueberzaehlig != 0) {
-            return new Ergebnis(4, new Zaehler(0, 0, 0, 0, fehlend, ueberzaehlig, seitherGeloescht));
+            return new Ergebnis(4, new Zaehler(0, 0, 0, 0, fehlend, ueberzaehlig, seitherGeloescht,
+                    seitherGeloeschtArchiv));
         }
 
         long versionen = 0;
@@ -174,7 +180,7 @@ public final class Wiederherstellung {
                             || objekt.groesse() != zeile.groesse()
                             || !objekt.lastModified().equals(lastModified(zeile))) {
                         return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0,
-                                seitherGeloescht));
+                                seitherGeloescht, seitherGeloeschtArchiv));
                     }
                     Quittung quittung = ungesperrt = ziel.schreiben(objekt.schluessel(), objekt.versionId(),
                             objekt.lastModified(), objekt.inhalt(), objekt.groesse());
@@ -184,7 +190,7 @@ public final class Wiederherstellung {
                         ziel.verwerfen(quittung);
                         ungesperrt = null;
                         return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0,
-                                seitherGeloescht));
+                                seitherGeloescht, seitherGeloeschtArchiv));
                     }
                     List<Frame> weitereKopien = index.get(new Objektschluessel(zeile.schluessel(), zeile.versionId()));
                     for (int i = 1; i < weitereKopien.size(); i++) {
@@ -199,7 +205,7 @@ public final class Wiederherstellung {
                                 ziel.verwerfen(quittung);
                                 ungesperrt = null;
                                 return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0,
-                                        seitherGeloescht));
+                                        seitherGeloescht, seitherGeloeschtArchiv));
                             }
                         }
                     }
@@ -232,9 +238,10 @@ public final class Wiederherstellung {
                 }
             }
             return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, abweichend, 0, 0,
-                    seitherGeloescht));
+                    seitherGeloescht, seitherGeloeschtArchiv));
         }
-        return new Ergebnis(0, new Zaehler(versionen, ohneSperre, gekappt, 0, 0, 0, seitherGeloescht));
+        return new Ergebnis(0, new Zaehler(versionen, ohneSperre, gekappt, 0, 0, 0, seitherGeloescht,
+                seitherGeloeschtArchiv));
     }
 
     private static Optional<SicherungsSperre> sperre(InventarZeile zeile) {
@@ -305,9 +312,10 @@ public final class Wiederherstellung {
     }
 
     public record Zaehler(long versionen, long ohneSperre, long gekappt, long abweichend,
-                          long fehlendInKette, long ueberzaehlig, long seitherGeloescht) {
+                          long fehlendInKette, long ueberzaehlig, long seitherGeloescht,
+                          long seitherGeloeschtArchiv) {
         private static Zaehler leer() {
-            return new Zaehler(0, 0, 0, 0, 0, 0, 0);
+            return new Zaehler(0, 0, 0, 0, 0, 0, 0, 0);
         }
     }
 

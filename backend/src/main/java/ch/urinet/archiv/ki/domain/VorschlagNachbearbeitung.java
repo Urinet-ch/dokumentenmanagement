@@ -87,7 +87,7 @@ public final class VorschlagNachbearbeitung {
             if (!f.mitSicherheit()) {
                 continue;
             }
-            sicherheit.put(f, wert(v.sicherheit().get(f)));
+            sicherheit.put(f, sicherheitBegrenzen(v.sicherheit().get(f)));
         }
 
         String art = v.art();
@@ -113,16 +113,59 @@ public final class VorschlagNachbearbeitung {
         String belegnummer = leer(v.belegnummer()) || v.belegnummer().strip().matches("0+") ? null
                 : v.belegnummer().strip();
 
-        boolean qrVomMandant = qr.isPresent() && enthaeltIban(mandant, qr.get().iban());
-        if (qr.isPresent()) {
+        // Ungültiger Code (Spec 14, Req 1.3, 1.7): Zahlteil vorhanden, aber nichts davon gilt als sicher
+        boolean qrUngueltig = qr.isPresent() && !qr.get().gueltig();
+        Optional<QrDaten> qrGueltig = qr.filter(QrDaten::gueltig);
+        QrHinweis qrHinweis = null;
+        if (qrUngueltig) {
             QrDaten q = qr.get();
+            qrHinweis = new QrHinweis(false, q.pruefergebnis().grund(), 1);
+            if (leer(waehrung) && ("CHF".equals(q.waehrung()) || "EUR".equals(q.waehrung()))) {
+                waehrung = q.waehrung();
+                qrFelder.add("waehrung");
+            }
+            if (!leer(q.waehrung())) {
+                sicherheit.put(Feld.WAEHRUNG, BigDecimal.ZERO);
+            }
+            if (betrag == null && betrag(q.betrag()) != null) {
+                betrag = betrag(q.betrag());
+                qrFelder.add("betrag");
+            }
+            if (q.betrag() != null || q.betragUngueltig()) {
+                sicherheit.put(Feld.BETRAG, BigDecimal.ZERO);
+            }
+            if (leer(qrReferenz) && !leer(q.referenz())) {
+                qrReferenz = q.referenz();
+                qrFelder.add("qrReferenz");
+            }
+            if (!leer(q.referenz())) {
+                sicherheit.put(Feld.QR_REFERENZ, BigDecimal.ZERO);
+            }
+            // Das Konto des ungültigen Codes bleibt aussen vor; der Name gilt nur als Partner, wenn er nicht der eigene ist
+            if (!leer(q.zahlungsempfaenger())) {
+                if (leer(partner) && !kompakt(q.zahlungsempfaenger()).equals(kompakt(mandant.name()))) {
+                    partner = q.zahlungsempfaenger();
+                    qrFelder.add("partnerName");
+                    if (lokalerVorschlag) {
+                        // Partnerangaben stammen zusammen aus einer Quelle (Spec 09, Req 17.5)
+                        partnerIban = null;
+                    }
+                }
+                sicherheit.put(Feld.PARTNER, BigDecimal.ZERO);
+            }
+            if (q.pruefergebnis().grund() == QrErgebnis.Grund.QR_LAENGE) {
+                for (Feld feld : List.of(Feld.BETRAG, Feld.WAEHRUNG, Feld.QR_REFERENZ, Feld.PARTNER)) {
+                    sicherheit.put(feld, BigDecimal.ZERO);
+                }
+            }
+        }
+        boolean qrVomMandant = qrGueltig.isPresent() && enthaeltIban(mandant, qrGueltig.get().iban());
+        if (qrGueltig.isPresent()) {
+            QrDaten q = qrGueltig.get();
             waehrung = q.waehrung();
             qrFelder.add("waehrung");
             sicherheit.put(Feld.WAEHRUNG, BigDecimal.ONE);
-            if (q.betragUngueltig()) {
-                betrag = null;
-                sicherheit.put(Feld.BETRAG, BigDecimal.ZERO);
-            } else if (betrag(q.betrag()) != null) {
+            if (betrag(q.betrag()) != null) {
                 betrag = betrag(q.betrag());
                 sicherheit.put(Feld.BETRAG, BigDecimal.ONE);
                 qrFelder.add("betrag");
@@ -142,7 +185,7 @@ public final class VorschlagNachbearbeitung {
         }
 
         // Vorrang: Ein QR-Code mit fremder IBAN schliesst den Mandanten als Aussteller aus, auch bei eigener UID im Kopf
-        boolean qrFremd = qr.isPresent() && !qrVomMandant;
+        boolean qrFremd = qrGueltig.isPresent() && !qrVomMandant;
         boolean aussteller = !qrFremd && (qrVomMandant || kopfOderFussEnthaeltKennung(text, mandant));
         boolean musterGesetzt = false;
         List<Integer> abgebrochen = new ArrayList<>();
@@ -191,6 +234,9 @@ public final class VorschlagNachbearbeitung {
             sicherheit.put(Feld.ART, UMSTUFUNG_SICHERHEIT);
             umstufung = GRUND_E2;
         }
+        if (qrUngueltig) {
+            sicherheit.put(Feld.ART, BigDecimal.ZERO);
+        }
         // A1: Belegnummern ohne Muster des ausstellenden Mandanten immer prüfen lassen
         if (!musterGesetzt && sicherheit.get(Feld.BELEGNUMMER).compareTo(BELEGNUMMER_HOECHSTENS) > 0) {
             sicherheit.put(Feld.BELEGNUMMER, BELEGNUMMER_HOECHSTENS);
@@ -220,12 +266,12 @@ public final class VorschlagNachbearbeitung {
         Map<String, Object> dynamischeWerte = dynamischeWerte(v, art(arten, art).orElse(null), klassifikationen);
         Map<String, BigDecimal> dynamischeSicherheit = new LinkedHashMap<>();
         dynamischeWerte.keySet().forEach(feld -> dynamischeSicherheit.put(feld,
-                wert(v.dynamischeSicherheit().get(feld))));
+                sicherheitBegrenzen(v.dynamischeSicherheit().get(feld))));
         Vorschlag vorschlag = new Vorschlag(art, leer(v.titel()) ? null : v.titel().strip(), datum, partner,
                 v.partnerUid(), partnerIban, v.partnerEmail(), belegnummer,
                 lokalerVorschlag && !finanzartAktiv ? null : v.richtung(), betrag, waehrung,
                 faelligkeit, qrReferenz, vertraulichkeit, v.tags(), sicherheit, aussteller, umstufung,
-                dynamischeWerte, dynamischeSicherheit, Map.of(), List.of(), v.steuerVorschlaege());
+                dynamischeWerte, dynamischeSicherheit, Map.of(), List.of(), v.steuerVorschlaege(), qrHinweis);
         return new Ergebnis(vorschlag, abgebrochen, art != null && !musterGesetzt && umstufung == null, qrFelder);
     }
 
@@ -372,7 +418,7 @@ public final class VorschlagNachbearbeitung {
     }
 
     /** Sicherheit zwischen 0 und 1, auf 4 Stellen abgeschnitten (ändert keinen Vergleich mit den Schwellen). */
-    private static BigDecimal wert(BigDecimal d) {
+    public static BigDecimal sicherheitBegrenzen(BigDecimal d) {
         if (d == null || d.signum() < 0 || (d.signum() > 0 && (long) d.precision() - d.scale() < -4)) {
             return BigDecimal.ZERO;
         }

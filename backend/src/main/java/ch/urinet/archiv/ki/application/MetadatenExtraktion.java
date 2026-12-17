@@ -192,19 +192,15 @@ public class MetadatenExtraktion {
         if (!konfig.kiTexte().kiFreigegeben()) {
             return dateinameVorschlag;
         }
-        MandantEinstellungen.Werte werte = einstellungen.lesen(eingabe.mandant());
-        List<ArtEintrag> alleArten = arten(konfig, zusatzSchema);
-        Set<String> eigeneArten = alleArten.stream().filter(ArtEintrag::selbstAusgestellt)
-                .map(ArtEintrag::code).collect(Collectors.toUnmodifiableSet());
-        List<ArtEintrag> arten = ErfassungPrompt.schemaArten(
-                alleArten.stream().filter(ArtEintrag::kiVorschlag).toList(), eigeneArten);
+        Aufbau aufbau = aufbau(konfig, eingabe.mandant());
+        List<ArtEintrag> alleArten = aufbau.alleArten();
+        List<ArtEintrag> arten = aufbau.arten();
         if (arten.isEmpty()) {
             return dateinameVorschlag;
         }
-        ErfassungMandant mandant = new ErfassungMandant(werte.name(), konfig.einstellungen().kennungen().uid(),
-                konfig.einstellungen().kennungen().ibans(), eigeneArten,
-                alleArten.stream().flatMap(art -> art.belegnummerMuster().stream()).toList());
-        List<KiKlassifikation> klassifikationen = klassifikationen(konfig, arten);
+        ErfassungMandant mandant = aufbau.mandant();
+        List<KiKlassifikation> klassifikationen = aufbau.klassifikationen();
+        Set<String> eigeneArten = mandant.eigeneArten();
         List<SteuerKategorie> steuerKategorien = steuerVorschlagAblage.steuerfunktionAktiv()
                 ? steuerVorschlagAblage.kategorien(eingabe.mandant()).stream()
                 .filter(kategorie -> steuerVorschlagAblage.aktiveKategorie(kategorie.code())
@@ -213,7 +209,7 @@ public class MetadatenExtraktion {
                 : List.of();
         Optional<QrDaten> qr = eingabe.qr();
         String auswahl = beispiele.fuer(eingabe.dokumentId(), eingabe.mandant(),
-                ErfassungPrompt.gekuerzt(eingabe.text()), qr.map(QrDaten::iban), mandant);
+                ErfassungPrompt.gekuerzt(eingabe.text()), qr.filter(QrDaten::gueltig).map(QrDaten::iban), mandant);
         String systemPrompt = ErfassungPrompt.system(mandant.name(),
                 ErfassungPrompt.artListe(arten, eigeneArten, mandant.name()),
                 konfig.kiTexte().rolle(), konfig.kiTexte().feldregeln(), klassifikationen,
@@ -246,6 +242,10 @@ public class MetadatenExtraktion {
                         "Belegnummer-Muster %d für Dokument %s nach %s abgebrochen, gilt als nicht zutreffend", nr,
                         eingabe.dokumentId(), musterZeitgrenze));
                 Vorschlag vorschlag = bearbeitung.vorschlag();
+                if (vorschlag.qr() != null) {
+                    LOG.infof("Swiss QR Code von Dokument %s ungültig (Anzahl %d, Grund %s)", eingabe.dokumentId(),
+                            vorschlag.qr().anzahl(), vorschlag.qr().grund());
+                }
                 LOG.infof("KI-Vorschlag für Dokument %s (Prompt %s, Nachbearbeitung %s, QR %s, Bildweg %s)",
                         eingabe.dokumentId(), kennung, VorschlagNachbearbeitung.FASSUNG,
                         qr.isPresent(), bild.isPresent());
@@ -324,7 +324,7 @@ public class MetadatenExtraktion {
                 qrPartner || dateinamePartner || !partnerVorhanden ? null : v.partnerEmail(),
                 v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(), v.qrReferenz(),
                 v.vertraulichkeit(), v.tags(), sicherheit, v.mandantIstAussteller(), v.umstufung(),
-                v.dynamischeWerte(), v.dynamischeSicherheit(), herkunft, v.bittePruefen());
+                v.dynamischeWerte(), v.dynamischeSicherheit(), herkunft, v.bittePruefen(), List.of(), v.qr());
         return DateinamenAbgleich.anwenden(Optional.of(lokal), eingabe.dateinameRegel(), eingabe.text());
     }
 
@@ -332,6 +332,65 @@ public class MetadatenExtraktion {
         if (wert != null) {
             herkunft.putIfAbsent(name, "LOKAL");
         }
+    }
+
+    private record Aufbau(List<ArtEintrag> alleArten, List<ArtEintrag> arten, ErfassungMandant mandant,
+                          List<KiKlassifikation> klassifikationen) {
+    }
+
+    private Aufbau aufbau(Konfiguration konfig, MandantCode code) {
+        MandantEinstellungen.Werte werte = einstellungen.lesen(code);
+        List<ArtEintrag> alleArten = arten(konfig, zusatzSchema);
+        Set<String> eigeneArten = alleArten.stream().filter(ArtEintrag::selbstAusgestellt)
+                .map(ArtEintrag::code).collect(Collectors.toUnmodifiableSet());
+        List<ArtEintrag> arten = ErfassungPrompt.schemaArten(
+                alleArten.stream().filter(ArtEintrag::kiVorschlag).toList(), eigeneArten);
+        ErfassungMandant mandant = new ErfassungMandant(werte.name(), konfig.einstellungen().kennungen().uid(),
+                konfig.einstellungen().kennungen().ibans(), eigeneArten,
+                alleArten.stream().flatMap(art -> art.belegnummerMuster().stream()).toList());
+        return new Aufbau(alleArten, arten, mandant, klassifikationen(konfig, arten));
+    }
+
+    /** Ergebnis von {@link #rohvorschlag}: der Rohvorschlag nur bei {@link Status#GUELTIG}. */
+    public record LokaleAntwort(Status status, Rohvorschlag roh, String modell) {
+        public enum Status {
+            GUELTIG, OHNE_ERGEBNIS, KEINE_ART, KEIN_ZUGANG
+        }
+    }
+
+    /**
+     * Rohvorschlag für die lokale Auswertung (Spec 09, Req 17.8): derselbe Prompt und dasselbe Antwortschema wie
+     * {@link #vorschlagen}, unabhängig von der KI-Freigabe, ohne Korrekturbeispiele, ohne Steuerkategorien, ohne
+     * Eintrag in {@code ki_verbrauch} und ohne Nachbearbeitung; ein Aufruf, bei ungültiger Antwort eine Nachfrage.
+     *
+     * @throws KiAusfall wenn das Modell nicht antwortete
+     */
+    public LokaleAntwort rohvorschlag(Eingabe eingabe) {
+        Aufbau aufbau = aufbau(konfiguration.aktuell(), eingabe.mandant());
+        if (aufbau.arten().isEmpty()) {
+            return new LokaleAntwort(LokaleAntwort.Status.KEINE_ART, null, null);
+        }
+        Optional<QrDaten> qr = eingabe.qr();
+        String systemPrompt = ErfassungPrompt.system(aufbau.mandant().name(),
+                ErfassungPrompt.artListe(aufbau.arten(), aufbau.mandant().eigeneArten(), aufbau.mandant().name()),
+                konfiguration.aktuell().kiTexte().rolle(), konfiguration.aktuell().kiTexte().feldregeln(),
+                aufbau.klassifikationen(), List.of(), false);
+        Optional<Seitenbild> bild = eingabe.bild();
+        String text = bild.isPresent() ? "" : ErfassungPrompt.gekuerzt(eingabe.text());
+        KiPort.Anfrage anfrage = new KiPort.Anfrage(systemPrompt, ErfassungPrompt.qr(qr), text,
+                bild.map(Seitenbild::jpeg), bild.map(Seitenbild::seiten).orElse(0), Optional.empty(), "",
+                aufbau.arten(), aufbau.klassifikationen(), List.of());
+        KiPort.Antwort antwort = ki.metadaten(anfrage);
+        if (antwort instanceof KiPort.Schemafehler) {
+            antwort = ki.metadaten(anfrage.nachfrage(NACHFRAGE_GRUND));
+        }
+        return switch (antwort) {
+            case KiPort.Gueltig g -> new LokaleAntwort(LokaleAntwort.Status.GUELTIG, g.vorschlag(),
+                    g.verbrauch().modell());
+            case KiPort.Schemafehler s -> new LokaleAntwort(LokaleAntwort.Status.OHNE_ERGEBNIS, null, null);
+            case KiPort.Ausfall a -> throw new KiAusfall(eingabe.dokumentId(), a.grund());
+            case KiPort.OhneZugang o -> new LokaleAntwort(LokaleAntwort.Status.KEIN_ZUGANG, null, null);
+        };
     }
 
     private Vorschlag steuerVorschlaege(Vorschlag v, List<SteuerVorschlag> roh,
@@ -359,7 +418,8 @@ public class MetadatenExtraktion {
         return new Vorschlag(v.art(), v.titel(), v.datum(), v.partnerName(), v.partnerUid(), v.partnerIban(),
                 v.partnerEmail(), v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(),
                 v.qrReferenz(), v.vertraulichkeit(), v.tags(), v.sicherheit(), v.mandantIstAussteller(),
-                v.umstufung(), v.dynamischeWerte(), v.dynamischeSicherheit(), v.herkunft(), v.bittePruefen(), geprueft);
+                v.umstufung(), v.dynamischeWerte(), v.dynamischeSicherheit(), v.herkunft(), v.bittePruefen(), geprueft,
+                v.qr());
     }
 
     private static BigDecimal steuerbetrag(BigDecimal wert) {
