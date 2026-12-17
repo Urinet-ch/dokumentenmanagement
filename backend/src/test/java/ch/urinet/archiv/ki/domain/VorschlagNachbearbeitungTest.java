@@ -147,6 +147,54 @@ class VorschlagNachbearbeitungTest {
         assertThat(v.betrag()).isEqualByComparingTo("80.00");
     }
 
+    private static QrDaten qrMitZahlungspflichtigem(String name, boolean eigenerBeleg, boolean gueltig) {
+        String[] zeilen = QrDatenTest.gueltigerPayload("80.00").split("\n", -1);
+        zeilen[20] = "S";
+        zeilen[21] = name;
+        if (!eigenerBeleg) {
+            zeilen[3] = "CH4431999123000889012";
+            zeilen[27] = "QRR";
+            zeilen[28] = "210000000003139471430009017";
+        }
+        if (!gueltig) {
+            zeilen[1] = "0100";
+        }
+        return QrDaten.parse(String.join("\n", zeilen)).orElseThrow();
+    }
+
+    @Test
+    void eigenerGueltigerQrUebernimmtZahlungspflichtigenMitPassenderSicherheit() {
+        for (String name : List.of("Synthetischer Kunde", "X".repeat(69), "X".repeat(70))) {
+            Vorschlag v = bearbeite(roh("AUSGANGSRECHNUNG", "2026-004", BigDecimal.ONE, "INTERN"),
+                    Optional.of(qrMitZahlungspflichtigem(name, true, true)), "ohne Kennung");
+            assertThat(v.partnerName()).isEqualTo(name);
+            assertThat(v.sicherheit().get(Feld.PARTNER)).isEqualByComparingTo(name.length() == 70 ? "0.7" : "1");
+            assertThat(v.herkunft()).containsEntry("partnerName", "QR");
+        }
+    }
+
+    @Test
+    void fremderOderUngueltigerQrUebernimmtDenZahlungspflichtigenNicht() {
+        Vorschlag fremd = bearbeite(roh("LIEFERANTENBELEG", null, BigDecimal.ONE, "INTERN"),
+                Optional.of(qrMitZahlungspflichtigem("Anderer Kunde", false, true)), EIGENER_KOPF);
+        assertThat(fremd.partnerName()).isEqualTo("Lieferant GmbH");
+        assertThat(fremd.herkunft()).doesNotContainKey("partnerName");
+
+        Vorschlag ungueltig = bearbeite(roh("AUSGANGSRECHNUNG", null, BigDecimal.ONE, "INTERN"),
+                Optional.of(qrMitZahlungspflichtigem("Anderer Kunde", true, false)), EIGENER_KOPF);
+        assertThat(ungueltig.partnerName()).isEqualTo("Kunde AG");
+        assertThat(ungueltig.herkunft()).doesNotContainKey("partnerName");
+    }
+
+    @Test
+    void fehlenderZahlungspflichtigerLaesstDenModellpartnerUnveraendert() {
+        Vorschlag v = bearbeite(roh("AUSGANGSRECHNUNG", null, BigDecimal.ONE, "INTERN"),
+                Optional.of(qrMitZahlungspflichtigem(" ", true, true)), EIGENER_KOPF);
+        assertThat(v.partnerName()).isEqualTo("Kunde AG");
+        assertThat(v.sicherheit().get(Feld.PARTNER)).isEqualByComparingTo("0.9");
+        assertThat(v.herkunft()).doesNotContainKey("partnerName");
+    }
+
     /** Req 7.2: Vertraulichkeit mit dem Standard der Art, nicht mit dem Wert des Modells. */
     @Test
     void vertraulichkeitAusDerArt() {

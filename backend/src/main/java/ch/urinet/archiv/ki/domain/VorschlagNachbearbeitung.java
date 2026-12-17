@@ -33,6 +33,7 @@ public final class VorschlagNachbearbeitung {
     public static final String GRUND_E2 = "E2";
     /** A1 (Auflage Gate 0): unter der Schwelle (Startwert 0.8), also immer «bitte prüfen». */
     public static final BigDecimal BELEGNUMMER_HOECHSTENS = new BigDecimal("0.7");
+    private static final BigDecimal ZAHLUNGSPFLICHTIGER_HOECHSTENS = new BigDecimal("0.7");
 
     static final int KOPF_FUSS_ZEILEN = 10;
     static final BigDecimal UMSTUFUNG_SICHERHEIT = new BigDecimal("0.5");
@@ -187,6 +188,15 @@ public final class VorschlagNachbearbeitung {
         boolean eigeneS1Uid = s1 != null && !leer(s1.uid()) && !leer(mandant.uid())
                 && kompakt(s1.uid()).equals(kompakt(mandant.uid()));
         boolean aussteller = !qrFremd && (qrVomMandant || eigeneS1Uid || kopfOderFussEnthaeltKennung(text, mandant));
+        if (aussteller && qrGueltig.isPresent() && qrGueltig.get().pruefergebnis() != null) {
+            String zahlungspflichtiger = qrGueltig.get().pruefergebnis().zahlungspflichtiger();
+            if (!leer(zahlungspflichtiger)) {
+                partner = zahlungspflichtiger;
+                sicherheit.put(Feld.PARTNER, zahlungspflichtiger.length() == 70
+                        ? ZAHLUNGSPFLICHTIGER_HOECHSTENS : BigDecimal.ONE);
+                herkunft.put(Feld.PARTNER.schluessel(), "QR");
+            }
+        }
         if (qrFremd && s1 != null && s1.uid() != null) {
             partnerUid = s1.uid();
             herkunft.put("partnerUid", "QR_S1");
