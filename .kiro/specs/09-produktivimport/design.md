@@ -1039,7 +1039,8 @@ Nachfrage. Ohne KI-Freigabe des Mandanten reiht
 eine Datei ab, deren `kiFreigegeben` (Spec 05, 6.6) oder deren Basisversion (Spec 05, 6.4) vom Stand der Instanz abweicht.
 Beides trifft auf einen neu angelegten lokalen Mandanten zu. Im Profil `lokal`, und nur dort, nimmt das Admin-Kommando
 eine Datei mit beliebiger Basisversion an, lässt die Freigabe der Instanz unverändert und nennt beides in der Ausgabe;
-die lokale Konfiguration wird dabei als neue lokale Version gespeichert. Alle übrigen Prüfungen bleiben. Die API und alle
+eine neue lokale Version entsteht nur, wenn sich der Inhalt ändert (Rundlauf nach Spec 05, 6.5). Alle übrigen Prüfungen
+bleiben. Die API und alle
 anderen Profile lehnen wie bisher ab. Das Auswertungskommando gibt es nur im Profil `lokal`; es läuft für freigegebene und nicht freigegebene
 Mandanten gleich, weil es nur Dateien schreibt. Eine Abnahme oder ein Verweis darauf entsteht dabei nie, und
 `ki-freigeben` gehört nicht zum Ablauf. Korrekturbeispiele (Spec 01, 7.9) werden nicht exportiert; die lokale
@@ -1065,7 +1066,7 @@ So scheitert ein Upload nicht, wenn ein Feld zwischen Export und Import entfernt
 | Feld und gleichnamiger Eintrag in `sicherheit` | `wert` und `sicherheit` unter demselben Feldnamen |
 | `partnerUid`, `partnerIban`, `partnerEmail`, `qrReferenz`, `tags` | nur `wert`; eine `sicherheit` ist ein Formatfehler |
 | Zusatzfelder und Klassifikationen | `zusatz.<code>` und `klassifikationen.<code>` mit `wert` und `sicherheit` |
-| `steuerVorschlaege` | entfällt; das Kommando bildet das Antwortschema ohne aktive Steuerkategorien, das Modell liefert sie also nicht |
+| `steuerVorschlaege` | entfällt; das Kommando verwendet dieselbe Schemabildung wie das Archiv, übergibt ihr aber immer eine leere Liste von Steuerkategorien (bewusste Abweichung, 17.8), das Modell liefert sie also nicht |
 | Wert `null` | Feld mit `wert` = `null` oder weggelassen, gleichbedeutend |
 | `sicherheit` als Text, auch als leerer Text | Formatfehler |
 

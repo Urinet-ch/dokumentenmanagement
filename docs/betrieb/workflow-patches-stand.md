@@ -1,6 +1,6 @@
 # Stand der Workflow-Patches
 
-Stand: 14.12.2026, `origin/main` bei `ec9c05f387f00b64701abdf630e730212f95b506`.
+Patch-Prüfstand: 14.12.2026, `origin/main` bei `ec9c05f387f00b64701abdf630e730212f95b506`.
 Die 29 Patch-Dateien auf dem genannten `origin/main`-Stand wurden einzeln mit
 `git apply --check` und `git apply --reverse --check` geprüft. «Übernommen»
 bedeutet: Rückwärtsprüfung erfolgreich; «offen anwendbar»: nur
@@ -9,6 +9,9 @@ Erfolg beider Prüfungen hat «übernommen» Vorrang. Die Prüfung ist textuell:
 Ein fehlgeschlagener Rückwärtscheck schliesst eine inhaltliche Übernahme
 nicht aus, und eine erfolgreiche Vorwärtsprüfung garantiert nicht, dass die
 Änderung noch fehlt.
+
+Der Betriebsnachweis zur Restore-Probe wurde am 17.12.2026 ergänzt; er ändert
+nicht die dokumentierten Patch-Prüfungen auf dem Stand vom 14.12.
 
 | Datei | Zweck | Status | Abhängig von |
 | --- | --- | --- | --- |
@@ -53,8 +56,10 @@ Für den anderen offenen Patch `betriebsendpunkte-workflow.diff` nennen die
 Begleitdokumente keine ausdrückliche Voraussetzung oder Empfehlung für das Go
 am 18.12.; daraus wird keine solche abgeleitet.
 
-Der Stufe-A-Restore-Lauf für `urinet` vom 15.12. genügt für den Wechsel (Entscheid Fabian 16.12.).
-Zweitkopie und private Restore-Abdeckung bleiben auf B vor echten Belegen nachzuweisen. Die
+Der Stufe-A-Restore-Lauf für `urinet` vom 15.12. genügte für den Wechsel (Entscheid Fabian 16.12.).
+Die Zweitkopie und Restore-Abdeckung beider Mandanten sind durch die Stufe-B-Probe vom 17.12. belegt;
+Umfang und Grenzen stehen im [Laufprotokoll](./restore-probe-lauf-2026-12.md). Weitere 31.4-Prüfungen
+bleiben gemäss diesem Protokoll und Spec 01 offen. Die
 [Restore-Diagnose](restore-probe-diagnose.md) beschreibt den isolierten Systemweg. Die
 beiden Restore-Patches zielen nicht auf Dateien dieses Repositories; ihr Stand
 im Zielrepo und ihre Eignung als dieser Systemweg sind hier nicht nachgewiesen.
