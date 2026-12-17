@@ -68,6 +68,8 @@ Nach dem Wechsel auf das V2-Format erkennt `taeglich.sh` ein Vorinventar ohne V2
 einen Vollexport («Format-Wechsel»); erst der nächste Lauf fährt mit V2-Zuwächsen fort. V1-Artefakte sind nicht
 wiederherstellbar. Falls der neue Zustand fehlt oder zurückgesetzt wird, vor dem nächsten Lauf vorsorglich
 `ARCHIV_VOLLEXPORT=1` setzen.
+Nach einem Bucketwechsel ebenfalls vor dem nächsten Lauf `ARCHIV_VOLLEXPORT=1` setzen. So beginnt die neue
+Sicherungskette im neuen Bucket, statt Zuwächse mit einem Inventar aus dem bisherigen Bucket zu vergleichen.
 
 ## Ablauf
 
