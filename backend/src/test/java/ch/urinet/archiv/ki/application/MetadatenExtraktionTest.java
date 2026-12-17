@@ -292,6 +292,42 @@ class MetadatenExtraktionTest {
         assertThat(extraktion.vorschlagen(eingabe()).orElseThrow().steuerVorschlaege()).isEmpty();
     }
 
+    @Test
+    void lokalerRohvorschlagBrauchtKeineFreigabeKeineSteuerkategorienUndSchreibtKeinenVerbrauch() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        List<String> zwecke = new java.util.ArrayList<>();
+        List<SteuerKategorie> aktiv = List.of(new SteuerKategorie("AKTIV", "Aktiv", SteuerBereich.PRIVAT, "test-v1"));
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, true), gesendet,
+                vorschlag("PROTOKOLL", Map.of(), Map.of()), aktiv, zwecke, new AtomicBoolean(true), false,
+                "Korrekturbeispiel");
+
+        MetadatenExtraktion.LokaleAntwort antwort = extraktion.rohvorschlag(eingabe());
+
+        assertThat(antwort.status()).isEqualTo(MetadatenExtraktion.LokaleAntwort.Status.GUELTIG);
+        assertThat(antwort.roh().art()).isEqualTo("PROTOKOLL");
+        assertThat(antwort.modell()).isEqualTo("test");
+        assertThat(gesendet).singleElement().satisfies(anfrage -> {
+            assertThat(anfrage.steuerKategorien()).isEmpty();
+            assertThat(anfrage.beispiele()).isEmpty();
+        });
+        assertThat(zwecke).isEmpty();
+    }
+
+    @Test
+    void lokalerRohvorschlagFragtNachSchemafehlerEinmalNach() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), gesendet,
+                vorschlag("PROTOKOLL", Map.of(), Map.of()), List.of(), new java.util.ArrayList<>(),
+                new AtomicBoolean(true), true);
+
+        MetadatenExtraktion.LokaleAntwort antwort = extraktion.rohvorschlag(eingabe());
+
+        assertThat(antwort.status()).isEqualTo(MetadatenExtraktion.LokaleAntwort.Status.OHNE_ERGEBNIS);
+        assertThat(gesendet).hasSize(2);
+        assertThat(gesendet.get(0).fehler()).isEmpty();
+        assertThat(gesendet.get(1).fehler()).isPresent();
+    }
+
     private static MetadatenExtraktion extraktion(Konfiguration konfiguration, List<KiPort.Anfrage> gesendet,
                                                   Rohvorschlag roh) {
         return extraktion(konfiguration, gesendet, roh, List.of());

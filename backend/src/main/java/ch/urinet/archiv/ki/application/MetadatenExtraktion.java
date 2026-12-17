@@ -10,6 +10,7 @@ import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.ErfassungMandant;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
+import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.ki.domain.Merkmale;
 import ch.urinet.archiv.ki.domain.QrDaten;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
@@ -187,19 +188,15 @@ public class MetadatenExtraktion {
         if (!konfig.kiTexte().kiFreigegeben()) {
             return dateinameVorschlag;
         }
-        MandantEinstellungen.Werte werte = einstellungen.lesen(eingabe.mandant());
-        List<ArtEintrag> alleArten = arten(konfig, zusatzSchema);
-        Set<String> eigeneArten = alleArten.stream().filter(ArtEintrag::selbstAusgestellt)
-                .map(ArtEintrag::code).collect(Collectors.toUnmodifiableSet());
-        List<ArtEintrag> arten = ErfassungPrompt.schemaArten(
-                alleArten.stream().filter(ArtEintrag::kiVorschlag).toList(), eigeneArten);
+        Aufbau aufbau = aufbau(konfig, eingabe.mandant());
+        List<ArtEintrag> alleArten = aufbau.alleArten();
+        List<ArtEintrag> arten = aufbau.arten();
         if (arten.isEmpty()) {
             return dateinameVorschlag;
         }
-        ErfassungMandant mandant = new ErfassungMandant(werte.name(), konfig.einstellungen().kennungen().uid(),
-                konfig.einstellungen().kennungen().ibans(), eigeneArten,
-                alleArten.stream().flatMap(art -> art.belegnummerMuster().stream()).toList());
-        List<KiKlassifikation> klassifikationen = klassifikationen(konfig, arten);
+        ErfassungMandant mandant = aufbau.mandant();
+        List<KiKlassifikation> klassifikationen = aufbau.klassifikationen();
+        Set<String> eigeneArten = mandant.eigeneArten();
         List<SteuerKategorie> steuerKategorien = steuerVorschlagAblage.steuerfunktionAktiv()
                 ? steuerVorschlagAblage.kategorien(eingabe.mandant()).stream()
                 .filter(kategorie -> steuerVorschlagAblage.aktiveKategorie(kategorie.code())
@@ -258,6 +255,65 @@ public class MetadatenExtraktion {
                         eingabe.dokumentId());
                 yield dateinameVorschlag;
             }
+        };
+    }
+
+    private record Aufbau(List<ArtEintrag> alleArten, List<ArtEintrag> arten, ErfassungMandant mandant,
+                          List<KiKlassifikation> klassifikationen) {
+    }
+
+    private Aufbau aufbau(Konfiguration konfig, MandantCode code) {
+        MandantEinstellungen.Werte werte = einstellungen.lesen(code);
+        List<ArtEintrag> alleArten = arten(konfig, zusatzSchema);
+        Set<String> eigeneArten = alleArten.stream().filter(ArtEintrag::selbstAusgestellt)
+                .map(ArtEintrag::code).collect(Collectors.toUnmodifiableSet());
+        List<ArtEintrag> arten = ErfassungPrompt.schemaArten(
+                alleArten.stream().filter(ArtEintrag::kiVorschlag).toList(), eigeneArten);
+        ErfassungMandant mandant = new ErfassungMandant(werte.name(), konfig.einstellungen().kennungen().uid(),
+                konfig.einstellungen().kennungen().ibans(), eigeneArten,
+                alleArten.stream().flatMap(art -> art.belegnummerMuster().stream()).toList());
+        return new Aufbau(alleArten, arten, mandant, klassifikationen(konfig, arten));
+    }
+
+    /** Ergebnis von {@link #rohvorschlag}: der Rohvorschlag nur bei {@link Status#GUELTIG}. */
+    public record LokaleAntwort(Status status, Rohvorschlag roh, String modell) {
+        public enum Status {
+            GUELTIG, OHNE_ERGEBNIS, KEINE_ART, KEIN_ZUGANG
+        }
+    }
+
+    /**
+     * Rohvorschlag für die lokale Auswertung (Spec 09, Req 17.8): derselbe Prompt und dasselbe Antwortschema wie
+     * {@link #vorschlagen}, unabhängig von der KI-Freigabe, ohne Korrekturbeispiele, ohne Steuerkategorien, ohne
+     * Eintrag in {@code ki_verbrauch} und ohne Nachbearbeitung; ein Aufruf, bei ungültiger Antwort eine Nachfrage.
+     *
+     * @throws KiAusfall wenn das Modell nicht antwortete
+     */
+    public LokaleAntwort rohvorschlag(Eingabe eingabe) {
+        Aufbau aufbau = aufbau(konfiguration.aktuell(), eingabe.mandant());
+        if (aufbau.arten().isEmpty()) {
+            return new LokaleAntwort(LokaleAntwort.Status.KEINE_ART, null, null);
+        }
+        Optional<QrDaten> qr = eingabe.qr();
+        String systemPrompt = ErfassungPrompt.system(aufbau.mandant().name(),
+                ErfassungPrompt.artListe(aufbau.arten(), aufbau.mandant().eigeneArten(), aufbau.mandant().name()),
+                konfiguration.aktuell().kiTexte().rolle(), konfiguration.aktuell().kiTexte().feldregeln(),
+                aufbau.klassifikationen(), List.of(), false);
+        Optional<Seitenbild> bild = eingabe.bild();
+        String text = bild.isPresent() ? "" : ErfassungPrompt.gekuerzt(eingabe.text());
+        KiPort.Anfrage anfrage = new KiPort.Anfrage(systemPrompt, ErfassungPrompt.qr(qr), text,
+                bild.map(Seitenbild::jpeg), bild.map(Seitenbild::seiten).orElse(0), Optional.empty(), "",
+                aufbau.arten(), aufbau.klassifikationen(), List.of());
+        KiPort.Antwort antwort = ki.metadaten(anfrage);
+        if (antwort instanceof KiPort.Schemafehler) {
+            antwort = ki.metadaten(anfrage.nachfrage(NACHFRAGE_GRUND));
+        }
+        return switch (antwort) {
+            case KiPort.Gueltig g -> new LokaleAntwort(LokaleAntwort.Status.GUELTIG, g.vorschlag(),
+                    g.verbrauch().modell());
+            case KiPort.Schemafehler s -> new LokaleAntwort(LokaleAntwort.Status.OHNE_ERGEBNIS, null, null);
+            case KiPort.Ausfall a -> throw new KiAusfall(eingabe.dokumentId(), a.grund());
+            case KiPort.OhneZugang o -> new LokaleAntwort(LokaleAntwort.Status.KEIN_ZUGANG, null, null);
         };
     }
 
