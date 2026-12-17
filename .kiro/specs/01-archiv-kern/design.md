@@ -764,7 +764,7 @@ Aufgabe 5.9 bleiben offen.
   - Produkt-Regel A1 (Auflage Gate 0, Fabian, 09.11.2026): Die Sicherheit der Belegnummer wird auf höchstens 0.7 begrenzt, damit sie unter der Schwelle (Startwert 0.8) immer «bitte prüfen» zeigt; ausgenommen, die Belegnummer entspricht einem Muster des Mandanten und der Mandant ist nach der Regel oben (`mandant.kennungen`) Aussteller (Req 7.5); bei Fremdbelegen im Muster des Mandanten (Req 7.12, `2026-123`) gilt die Begrenzung. Grund: In der Realitätsprüfung waren 7 von 20 Belegnummern falsch, alle mit hoher Sicherheit. Die Regel senkt nur Sicherheiten und kann keinen neuen Fehler ab der Schwelle erzeugen; sie gehört nicht zum gemessenen Stand `nb-2026-11-09`.
   - Fehlt die Vertraulichkeit, gilt der Standard der vorgeschlagenen Art (Req 7.2).
 - Felder unter `archiv.ki.schwelle` (Startwert 0.8, nach Req 0.9 angehoben) markiert der Eingangskorb mit «bitte prüfen» (Req 7.6). Die Schwelle wirkt auf die Sicherheit nach der Nachbearbeitung (Req 0.9, 7.6).
-- Korrektur (Req 7.7): Jede vom Vorschlag abweichende Bestätigung speichert ein `ki_beispiel` mit den Merkmalen aus Schritt 1. Die Korrekturquote je Feld (korrigierte / bestätigte Vorschläge, gleitend 90 Tage) ist Kennzahl unter `/q/metrics` (Req 16.4). Umgesetzt mit zwei Zählern, die Quote bildet das Monitoring (siehe «Umsetzung (Aufgabe 3.3)»).
+- Korrektur (Req 7.7): Jede vom Vorschlag abweichende Bestätigung speichert ein `ki_beispiel` mit den Merkmalen aus Schritt 1. Die Korrekturquote je Feld (korrigierte / bestätigte Vorschläge, gleitend 90 Tage) ist Kennzahl unter `/q/metrics` (Req 16.4). Umgesetzt mit zwei Zählern, die Quote bildet das Monitoring (siehe «Umsetzung (Aufgabe 3.3)»). Für lokal vorbereitete Vorschläge gelten die getrennte Quote und der Beispielausschluss nach Spec 09, 17.7.
 - `PartnerAbgleich`: exakte Treffer über E-Mail, UID, IBAN; sonst `similarity(name_normalisiert, :name) >= archiv.abgleich.aehnlichkeit` (Startwert 0.6, `pg_trgm`), bester Treffer; zwei Treffer mit Abstand < 0.1 → «unsicher».
 - `KiVerbrauch` speichert Tokens (Ein/Aus) je Aufruf, Mandant, Zweck.
 - Konfiguration je Mandant (Spec 05 ergänzt, Spec 05, Req 2.3, 2.5, 8.1 bis 8.4): Die festen Texte des Prompts
@@ -2030,6 +2030,7 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
 | 415 | `DATEITYP_UNBEKANNT` | Inhalt kein unterstützter Typ (Req 3.3) |
 | 415 | `MEDIENTYP_FALSCH` | `Content-Type` der Anfrage passt nicht zum Endpunkt (Framework, z. B. Text statt JSON); nicht für den Dateityp eines Uploads |
 | 422 | `DATEI_UNGUELTIG` | leere oder beschädigte Datei (Req 3.7) |
+| 422 | `VORSCHLAG_UNGUELTIG` | Vorschlag ungültig oder Prüfsumme abweichend (Spec 09, Req 17.2) |
 | 422 | `PFLICHTFELD_FEHLT` | mit Liste der Felder (Req 8.3, 11.6) |
 | 422 | `PARTNER_UNBEKANNT` | unbekannte `crmId` (Req 11.7) |
 | 422 | `ZUSATZ_UNGUELTIG` | Zusatzfelder oder Schema ungültig (Req 9.5) |

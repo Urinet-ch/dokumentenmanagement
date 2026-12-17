@@ -13,6 +13,8 @@ import ch.urinet.archiv.ki.application.QrLeserPort;
 import ch.urinet.archiv.ki.application.SeiteUngeeignet;
 import ch.urinet.archiv.ki.application.SeitenbildPort;
 import ch.urinet.archiv.ki.domain.Vorschlag;
+import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
+import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
@@ -59,6 +61,7 @@ class KiVorschlagHandlerFristTest {
     private QrLeserPort qrLeser = (dokument, seiten, ende) -> Optional.empty();
     private List<Path> testSeiten;
     private Clock uhr = Clock.systemUTC();
+    private boolean lokal;
 
     @Test
     void fristNachErsterSeiteBehaeltCode(@TempDir Path ordner) throws Exception {
@@ -89,6 +92,20 @@ class KiVorschlagHandlerFristTest {
             assertThat(e.bild()).hasValueSatisfying(b -> assertThat(b.seiten()).isEqualTo(2));
         });
         assertThat(ohneVorschlag).isEqualTo(1);
+    }
+
+    @Test
+    void lokalerBildvorschlagNutztGanzeQrFristUndKeinFarbbild(@TempDir Path ordner) throws Exception {
+        lokal = true;
+        qrSeitenMitAbgelaufenerFrist(ordner, 23);
+
+        handler(ordner, "image/jpeg", seiten -> new byte[]{1}).ausfuehren(auftrag());
+
+        assertThat(gerendert).containsExactly(false);
+        assertThat(eingaben).singleElement().satisfies(e -> {
+            assertThat(e.qr()).hasValueSatisfying(q -> assertThat(q.anzahl()).isEqualTo(2));
+            assertThat(e.bild()).isEmpty();
+        });
     }
 
     private void qrSeitenMitAbgelaufenerFrist(Path ordner, int ablaufSekunden) throws Exception {
@@ -233,6 +250,12 @@ class KiVorschlagHandlerFristTest {
                 mime);
         KiVorschlagSpeichern speichern = new KiVorschlagSpeichern(null, null, null, null) {
             @Override
+            public Optional<ch.urinet.archiv.ki.domain.Vorschlagsdatei> lokalenVorschlagLaden(UUID dokument) {
+                return lokal ? Optional.of(new Vorschlagsdatei("0".repeat(64), "Test",
+                        Map.of("titel", new Vorschlagsdatei.Wert("Beleg", null)))) : Optional.empty();
+            }
+
+            @Override
             public Optional<KiStand> laden(UUID dokument) {
                 return Optional.of(stand);
             }
@@ -247,6 +270,12 @@ class KiVorschlagHandlerFristTest {
                 seitenbild, null, null, null, null, null, null) {
             @Override
             public Optional<Vorschlag> vorschlagen(Eingabe eingabe) {
+                eingaben.add(eingabe);
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<Vorschlag> lokalVorschlagen(Eingabe eingabe, Rohvorschlag roh) {
                 eingaben.add(eingabe);
                 return Optional.empty();
             }

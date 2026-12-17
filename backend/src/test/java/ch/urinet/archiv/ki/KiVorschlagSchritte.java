@@ -614,6 +614,138 @@ public class KiVorschlagSchritte {
                 OcrTestdateien.textPdf(kopf, zeile, "Total CHF 123.40", "zahlbar innert 30 Tagen", kennung())));
     }
 
+    @Angenommen("der Beleg trägt einen lokal vorbereiteten Vorschlag")
+    public void lokalerVorschlag() throws Exception {
+        String json = "{\"format\":\"urinet-vorschlag-v1\",\"sha256\":\"" + "0".repeat(64)
+                + "\",\"modell\":\"Test\",\"felder\":{\"art\":{\"wert\":\"LIEFERANTENBELEG\","
+                + "\"sicherheit\":0.95},\"titel\":{\"wert\":\"Beleg\",\"sicherheit\":0.95},"
+                + "\"partnerName\":{\"wert\":\"Anderer Partner\",\"sicherheit\":0.8},"
+                + "\"partnerUid\":{\"wert\":\"UID-TEST\"},\"partnerIban\":{\"wert\":\"TEST-IBAN\"},"
+                + "\"partnerEmail\":{\"wert\":\"synthetisch\"},"
+                + "\"betrag\":{\"wert\":12.34,\"sicherheit\":0.8},"
+                + "\"faelligkeit\":{\"wert\":\"2026-11-30\",\"sicherheit\":0.95}}}";
+        try (var verbindung = datenbank.get().getConnection();
+             var update = verbindung.prepareStatement(
+                     "update m_urinet.dokument set lokaler_vorschlag = ?, lokales_modell = 'Test' where id = ?")) {
+            update.setString(1, json);
+            update.setObject(2, id);
+            assertThat(update.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("das Lesen des lokalen Vorschlags schlägt fehl")
+    public void lokalerVorschlagUnlesbar() throws Exception {
+        assertThat(auftraege.ausfuehren("update m_urinet.dokument set lokaler_vorschlag = '{}' where id = '" + id + "'"))
+                .isEqualTo(1);
+    }
+
+    @Angenommen("der lokale Vorschlag enthält ein entferntes Zusatzfeld und einen Titel ohne Sicherheit")
+    public void lokalerVorschlagMitEntferntemFeld() throws Exception {
+        try (var verbindung = datenbank.get().getConnection();
+             var abfrage = verbindung.prepareStatement(
+                     "select lokaler_vorschlag from m_urinet.dokument where id = ?");
+             var update = verbindung.prepareStatement(
+                     "update m_urinet.dokument set lokaler_vorschlag = ? where id = ?")) {
+            abfrage.setObject(1, id);
+            try (var result = abfrage.executeQuery()) {
+                assertThat(result.next()).isTrue();
+                ObjectNode json = (ObjectNode) JSON.readTree(result.getString(1));
+                ObjectNode felder = (ObjectNode) json.path("felder");
+                ((ObjectNode) felder.path("titel")).remove("sicherheit");
+                felder.putObject("zusatz.entfernt").put("wert", "Synthetisch");
+                update.setString(1, JSON.writeValueAsString(json));
+                update.setObject(2, id);
+                assertThat(update.executeUpdate()).isEqualTo(1);
+            }
+        }
+    }
+
+    @Dann("das entfernte Zusatzfeld fehlt im lokalen Vorschlag")
+    public void entferntesZusatzfeldFehlt() throws Exception {
+        assertThat(vorschlag().toString()).doesNotContain("entfernt");
+    }
+
+    @Angenommen("die vorgeschlagene Art ist inzwischen deaktiviert")
+    public void artDeaktivieren() throws Exception {
+        MandantCode mandant = new MandantCode(MANDANT);
+        Konfiguration vorher = aktuelleKonfiguration(mandant);
+        List<Konfiguration.Art> arten = vorher.arten().stream().map(a -> {
+            if (!a.code().equals("LIEFERANTENBELEG")) {
+                return a;
+            }
+            return new Konfiguration.Art(a.code(), a.name(), a.beschreibung(), a.gruppen(), a.pflichtfelder(),
+                    a.zusatzSchema(), a.vertraulichkeit(), a.aufbewahrung(), a.gesetzlichePflicht(), false,
+                    a.selbstAusgestellt(), a.belegnummerMuster(), a.fremdbelegArt(), a.ohneZahlungsdatenArt(),
+                    a.kiVorschlag(), a.kiFelder(), a.kiHinweise(), a.reihenfolge(), a.klassifikationen(),
+                    a.zusatzFeldTypen());
+        }).toList();
+        assertThat(arten).anyMatch(a -> a.code().equals("LIEFERANTENBELEG") && !a.aktiv());
+        kiFreigabeGeaendert = true;
+        konfigurationCache.speichern(mandant, new Konfiguration(vorher.version(), vorher.einstellungen(),
+                arten, vorher.klassifikationen(), vorher.regeln(), vorher.kiTexte()));
+    }
+
+    @Dann("der Vorschlag enthält keine Art und kein entferntes Zusatzfeld")
+    public void artUndZusatzFehlen() throws Exception {
+        assertThat(vorschlag().path("art").isMissingNode() || vorschlag().path("art").isNull()).isTrue();
+        assertThat(vorschlag().path("titel").asText()).isEqualTo("Beleg");
+        entferntesZusatzfeldFehlt();
+    }
+
+    @Angenommen("die Dateinamen-Regel schlägt den Partner «Dateiname» vor")
+    public void partnerAusDateiname() throws Exception {
+        String treffer = "{\"nr\":1,\"art\":\"LIEFERANTENBELEG\","
+                + "\"felder\":{\"partner\":\"Dateiname\"},\"herkunft\":\"DATEINAME\"}";
+        assertThat(auftraege.ausfuehren("update m_urinet.dokument set dateiname_regel = '" + treffer
+                + "'::jsonb where id = '" + id + "'")).isEqualTo(1);
+    }
+
+    @Dann("stammt der Partner nur aus dem Dateinamen")
+    public void partnerNurDateiname() throws Exception {
+        JsonNode v = vorschlag();
+        assertThat(v.path("partnerName").asText()).isEqualTo("Dateiname");
+        assertThat(v.path("herkunft").path("partnerName").asText()).isEqualTo("DATEINAME");
+        assertThat(v.has("partnerIban")).isFalse();
+        assertThat(v.has("partnerUid")).isFalse();
+        assertThat(v.has("partnerEmail")).isFalse();
+        assertThat(hilfe.kiVorschlag(MANDANT, id).get("partner_id")).isNull();
+    }
+
+    @Angenommen("ein lokaler Beleg vom Typ {word}")
+    public void lokalerBeleg(String typ) throws Exception {
+        if ("verschlüsselt".equals(typ)) {
+            verschluesselt();
+        } else if ("digital".equals(typ)) {
+            digitalesPdf("Synthetischer Beleg", "Rechnung");
+        } else {
+            throw new IllegalArgumentException("Unbekannter Belegtyp");
+        }
+    }
+
+    @Dann("bleibt der {word} Beleg ohne Vorschlag im Eingangskorb")
+    public void lokalerBelegOhneVorschlag(String typ) throws Exception {
+        Map<String, Object> dokument = hilfe.kiVorschlag(MANDANT, id);
+        assertThat(dokument).containsEntry("status", "EINGANGSKORB").containsEntry("ki_vorschlag", null)
+                .containsEntry("ki_sicherheit", null);
+        if ("verschlüsselt".equals(typ)) {
+            assertThat(dokument.get("fehler")).isNotNull();
+        } else {
+            assertThat(dokument.get("fehler")).isNull();
+        }
+    }
+
+    @Dann("enthält der lokale Vorschlag keine Steuervorschläge")
+    public void lokalOhneSteuervorschlaege() throws Exception {
+        assertThat(vorschlag().has("steuerVorschlaege")).isFalse();
+    }
+
+    @Dann("enthält der Auftrag keinen lokalen Vorschlag")
+    public void auftragOhneLokalenVorschlag() throws Exception {
+        long auftrag = hilfe.auftraege("KI_VORSCHLAG", id).getFirst();
+        assertThat((String) auftraege.wert(auftrag, "nutzlast::text"))
+                .doesNotContain("felder", "modell", "Beleg", "Anderer Partner");
+    }
+
     @Angenommen("ein Beleg als Foto mit «{}»")
     public void foto(String text) throws Exception {
         anlegen("SCAN", new Quelle(DateiRolle.ORIGINAL, 1, "jpg", "image/jpeg",

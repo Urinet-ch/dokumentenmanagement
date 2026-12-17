@@ -360,7 +360,9 @@ public class DokumentResource {
             @Schema(nullable = true, description = "Erste Seite im Stapel-Original") Integer stapelVon,
             @Schema(nullable = true, description = "Letzte Seite im Stapel-Original") Integer stapelBis,
             @Schema(required = true, description = "Scanqualitätsvermerke; nur im Eingangskorb")
-            List<SeitenvermerkDto> seitenvermerke) {
+            List<SeitenvermerkDto> seitenvermerke,
+            @Schema(nullable = true, description = "Modell eines lokal vorbereiteten Vorschlags")
+            String lokalesModell) {
     }
 
     @Schema(name = "DokumentSeitenvermerk")
@@ -842,7 +844,8 @@ public class DokumentResource {
                 FinanzDto.aus(d.finanz()), VertragDto.aus(d.vertrag()),
                 fassungen.stream().map(VersionDto::aus).toList(), klassifikationen, klassifikationenUngueltig,
                 wissensseiten, d.stapelId(), d.stapelVon(), d.stapelBis(), seitenvermerke.stream()
-                        .map(v -> new SeitenvermerkDto(v.seite(), v.grund().name(), v.wert())).toList());
+                        .map(v -> new SeitenvermerkDto(v.seite(), v.grund().name(), v.wert())).toList(),
+                d.lokalesModell());
     }
 
     static Map<String, List<String>> klassifikationen(Map<String, List<String>> eingabe) {

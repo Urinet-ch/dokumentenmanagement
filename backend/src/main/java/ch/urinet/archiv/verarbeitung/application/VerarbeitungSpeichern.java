@@ -6,6 +6,7 @@ import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Verarbeitu
 import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.ki.application.LokalerVorschlagPort;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -32,11 +33,13 @@ public class VerarbeitungSpeichern {
     private final DokumentVerarbeitungPort dokumente;
     private final AuftragService auftraege;
     private final KonfigurationLesen konfiguration;
+    private final LokalerVorschlagPort lokaleVorschlaege;
     private final int kontingentSchwelle;
     private final Duration kontingentZeitfenster;
 
     public VerarbeitungSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
                                  KonfigurationLesen konfiguration,
+                                 LokalerVorschlagPort lokaleVorschlaege,
                                  @ConfigProperty(name = "archiv.ocr.kontingent.schwelle", defaultValue = "3")
                                  int kontingentSchwelle,
                                  @ConfigProperty(name = "archiv.ocr.kontingent.zeitfenster", defaultValue = "PT15M")
@@ -49,6 +52,7 @@ public class VerarbeitungSpeichern {
         this.dokumente = dokumente;
         this.auftraege = auftraege;
         this.konfiguration = konfiguration;
+        this.lokaleVorschlaege = lokaleVorschlaege;
         this.kontingentSchwelle = kontingentSchwelle;
         this.kontingentZeitfenster = kontingentZeitfenster;
     }
@@ -122,7 +126,8 @@ public class VerarbeitungSpeichern {
             }
             return true;
         }
-        boolean ki = auftraege.hatHandler(KI_VORSCHLAG) && konfiguration.aktuell().kiTexte().kiFreigegeben();
+        boolean ki = auftraege.hatHandler(KI_VORSCHLAG)
+                && (lokaleVorschlaege.vorhanden(id) || konfiguration.aktuell().kiTexte().kiFreigegeben());
         DokumentStatus status = ergebnis.pdfaFehlt() || !ki ? DokumentStatus.EINGANGSKORB : DokumentStatus.VERARBEITUNG;
         OptionalInt version = dokumente.ergebnisSpeichern(id, ergebnis, status);
         if (version.isEmpty()) {

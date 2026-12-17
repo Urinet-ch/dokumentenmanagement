@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="232-lokaler-vorschlag" author="copilot">
+        <sql>
+            alter table dokument add column lokaler_vorschlag text;
+            alter table dokument add column lokales_modell varchar(100);
+            alter table dokument add constraint lokaler_vorschlag_groesse_ck
+                check (octet_length(lokaler_vorschlag) &lt;= 65536);
+            alter table dokument add constraint lokaler_vorschlag_modell_ck
+                check ((lokaler_vorschlag is null) = (lokales_modell is null));
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from dokument where lokaler_vorschlag is not null) then
+                        raise exception 'Rollback 232 nur ohne lokale Vorschläge erlaubt';
+                    end if;
+                end
+                $$;
+            ]]></sql>
+            <sql>alter table dokument drop column lokaler_vorschlag;</sql>
+            <sql>alter table dokument drop column lokales_modell;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

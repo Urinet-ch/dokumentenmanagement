@@ -83,6 +83,8 @@ public enum Fehlercode {
                     + "erwarteten Format."),
     DATEI_UNGUELTIG(422, "Datei ungültig",
             "Die Datei ist leer oder beschädigt. Bitte erfassen Sie sie erneut."),
+    VORSCHLAG_UNGUELTIG(422, "Vorschlag ungültig",
+            "Der Vorschlag passt nicht zur Datei oder hat ein ungültiges Format. Bitte erstellen Sie ihn erneut."),
     PFLICHTFELD_FEHLT(422, "Pflichtfeld fehlt",
             "Mindestens ein Pflichtfeld ist leer. Bitte füllen Sie die Pflichtfelder aus."),
     PARTNER_UNBEKANNT(422, "Partner unbekannt",
