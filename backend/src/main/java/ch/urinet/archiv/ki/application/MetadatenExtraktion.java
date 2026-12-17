@@ -29,6 +29,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
@@ -150,8 +151,8 @@ public class MetadatenExtraktion {
      * Erster Swiss QR Code auf den gerenderten Seiten (Req 7.11); ohne Seiten keiner. Eine Seite über
      * {@code archiv.ki.render-pixel-max} lässt der Leser aus (Review PR #120).
      */
-    public Optional<QrDaten> qr(UUID dokumentId, List<Path> seiten) {
-        return seiten.isEmpty() ? Optional.empty() : qrLeser.lesen(dokumentId, seiten);
+    public Optional<QrDaten> qr(UUID dokumentId, List<Path> seiten, Instant ende) {
+        return seiten.isEmpty() ? Optional.empty() : qrLeser.lesen(dokumentId, seiten, ende);
     }
 
     /**

@@ -16,6 +16,9 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,11 +57,19 @@ class ZxingQrLeserTest {
     }
 
     @Test
+    void abgelaufeneFristVorErsterSeiteLiefertKeinenCode(@TempDir Path ordner) throws Exception {
+        Instant ende = Instant.parse("2026-03-15T09:00:00Z");
+        ZxingQrLeser leser = new ZxingQrLeser(8_750_000, Clock.fixed(ende, ZoneOffset.UTC));
+
+        assertThat(leser.lesen(DOKUMENT, List.of(seite(ordner, "s.png", spc("1.00", "NON", ""))), ende)).isEmpty();
+    }
+
+    @Test
     void liestDenCodeAufDerZweitenSeite(@TempDir Path ordner) throws Exception {
         List<Path> seiten = List.of(seite(ordner, "s1.png", null),
                 seite(ordner, "s2.png", spc("250.50", "QRR", "210000000003139471430009017")));
 
-        Optional<QrDaten> qr = LESER.lesen(DOKUMENT, seiten);
+        Optional<QrDaten> qr = LESER.lesen(DOKUMENT, seiten, Instant.MAX);
 
         assertThat(qr).hasValueSatisfying(q -> {
             assertThat(q.iban()).isEqualTo("CH4431999123000889012");
@@ -69,9 +80,47 @@ class ZxingQrLeserTest {
         });
     }
 
+    /** Spec 14, Req 4.1: gleiche Inhalte zählen einmal, verschiedene in Seitenreihenfolge. */
+    @Test
+    void zaehltVerschiedeneCodesEinmalUndNimmtDenErstenGueltigen(@TempDir Path ordner) throws Exception {
+        String ungueltig = spc("10.00", "QRR", "210000000003139471430009018");
+        String erster = spc("250.50", "QRR", "210000000003139471430009017");
+        List<Path> seiten = List.of(seite(ordner, "s1.png", ungueltig), seite(ordner, "s2.png", erster),
+                seite(ordner, "s3.png", erster), seite(ordner, "s4.png", spc("7.00", "NON", "")));
+
+        Optional<QrDaten> qr = LESER.lesen(DOKUMENT, seiten, Instant.MAX);
+
+        assertThat(qr).hasValueSatisfying(q -> {
+            assertThat(q.anzahl()).isEqualTo(3);
+            assertThat(q.gueltig()).isTrue();
+            assertThat(q.betrag()).isEqualByComparingTo("250.50");
+        });
+    }
+
+    @Test
+    void ohneGueltigenCodeIstDerErsteMassgebend(@TempDir Path ordner) throws Exception {
+        List<Path> seiten = List.of(
+                seite(ordner, "s1.png", spc("10.00", "QRR", "210000000003139471430009018")),
+                seite(ordner, "s2.png", spc("20.00", "QRR", "210000000003139471430009018")));
+
+        assertThat(LESER.lesen(DOKUMENT, seiten, Instant.MAX)).hasValueSatisfying(q -> {
+            assertThat(q.anzahl()).isEqualTo(2);
+            assertThat(q.gueltig()).isFalse();
+            assertThat(q.betrag()).isEqualByComparingTo("10.00");
+        });
+    }
+
+    @Test
+    void gleicherCodeAufZweiSeitenIstEinCode(@TempDir Path ordner) throws Exception {
+        String code = spc("250.50", "QRR", "210000000003139471430009017");
+
+        assertThat(LESER.lesen(DOKUMENT, List.of(seite(ordner, "s1.png", code), seite(ordner, "s2.png", code)), Instant.MAX))
+                .hasValueSatisfying(q -> assertThat(q.anzahl()).isEqualTo(1));
+    }
+
     @Test
     void ohneBetragUndReferenz(@TempDir Path ordner) throws Exception {
-        Optional<QrDaten> qr = LESER.lesen(DOKUMENT, List.of(seite(ordner, "s.png", spc("", "NON", ""))));
+        Optional<QrDaten> qr = LESER.lesen(DOKUMENT, List.of(seite(ordner, "s.png", spc("", "NON", ""))), Instant.MAX);
 
         assertThat(qr).hasValueSatisfying(q -> {
             assertThat(q.betrag()).isNull();
@@ -81,14 +130,14 @@ class ZxingQrLeserTest {
 
     @Test
     void andereQrCodesZaehlenNicht(@TempDir Path ordner) throws Exception {
-        assertThat(LESER.lesen(DOKUMENT, List.of(seite(ordner, "s.png", "https://example.org/beleg")))).isEmpty();
+        assertThat(LESER.lesen(DOKUMENT, List.of(seite(ordner, "s.png", "https://example.org/beleg")), Instant.MAX)).isEmpty();
     }
 
     @Test
     void unlesbareSeiteVerhindertNichts(@TempDir Path ordner) throws Exception {
         Path kaputt = Files.writeString(ordner.resolve("kaputt.png"), "kein Bild");
 
-        assertThat(LESER.lesen(DOKUMENT, List.of(kaputt, seite(ordner, "s.png", spc("1.00", "NON", "")))))
+        assertThat(LESER.lesen(DOKUMENT, List.of(kaputt, seite(ordner, "s.png", spc("1.00", "NON", ""))), Instant.MAX))
                 .isPresent();
     }
 
@@ -96,8 +145,8 @@ class ZxingQrLeserTest {
     void seiteUeberDerPixelgrenzeWirdAusgelassen(@TempDir Path ordner) throws Exception {
         Path seite = seite(ordner, "s.png", spc("1.00", "NON", ""));
 
-        assertThat(new ZxingQrLeser(2480L * 3508 - 1).lesen(DOKUMENT, List.of(seite))).isEmpty();
-        assertThat(new ZxingQrLeser(2480L * 3508).lesen(DOKUMENT, List.of(seite))).isPresent();
+        assertThat(new ZxingQrLeser(2480L * 3508 - 1).lesen(DOKUMENT, List.of(seite), Instant.MAX)).isEmpty();
+        assertThat(new ZxingQrLeser(2480L * 3508).lesen(DOKUMENT, List.of(seite), Instant.MAX)).isPresent();
     }
 
     @Test

@@ -62,3 +62,12 @@ Funktionalität: Ungültiger Swiss QR Code im KI-Vorschlag (Aufgabe 47.3)
     Dann ist der Zahlungspflichtige als Partner vorgeschlagen und mit dem Kontakt verknüpft
     Und die Sicherheit von «partnerName» ist 1
     Und die Adresse des Zahlungspflichtigen steht weder im Vorschlag noch im Modellaufruf
+
+  @req-4.2
+  Szenario: Mehrere verschiedene Codes: Werte des ersten Codes, Betrag und Referenz zu prüfen
+    Angenommen ein Beleg als gescanntes PDF mit «Lieferant GmbH» und zwei verschiedenen Swiss QR Codes über CHF 250.50 und CHF 125.25
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «F-80» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Dann der Vorschlag nennt 2 Swiss QR Codes und hat Betrag 250.50
+    Und die Sicherheit von «betrag» ist 0
+    Und die Sicherheit von «qrReferenz» ist 0
