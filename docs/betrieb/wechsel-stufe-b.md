@@ -60,8 +60,8 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
 
 **Zeitplan (Entscheide Fabian vom 16.12.2026):** Kein letzter Stufe-A-Deploy. Dem Schreibstopp
 folgte der B-Deploy bereits am 16.12.; die Bereinigung folgt nach Ablauf der Frist und sämtlicher Sperren.
-Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts zu 44.7 sind vor echten Belegen
-nachzuweisen. Zweitkopie und private Restore-Abdeckung sind am 17.12. belegt; weitere offene 31.4-Prüfungen sowie
+Die passive Staging-Baseline ist dokumentiert (#1468); Prüfliste Betrieb und Freigabe des Abschlussberichts zu 44.7
+sind vor echten Belegen nachzuweisen. Zweitkopie und private Restore-Abdeckung sind am 17.12. belegt; weitere offene 31.4-Prüfungen sowie
 der Alarm für fehlgeschlagene Aufträge 31.5 bleiben vor den ersten echten Belegen erforderlich. Bis zum Alarm
 für fehlgeschlagene Aufträge täglich manuell prüfen. Ein Go ohne echte Belege gibt keine Eingänge frei. Der aktive
 Penetrationstest folgt nach 44.7 und Behebung der hohen Befunde; 31.6 darf nach dem Start folgen. Siehe
@@ -399,8 +399,9 @@ produktive Ressourcen weder neu anlegen noch löschen.
 
     **Erledigt:** Die Wiederherstellung aus der Zweitkopie und die Restore-Abdeckung beider Mandanten sind in der
     Stufe-B-Probe vom 17.12. belegt; Umfang und Grenzen stehen im
-    [Laufprotokoll](./restore-probe-lauf-2026-12.md). Diese Probe ersetzt weder den Nachweis der täglichen
-    Sicherungskette noch Zeitstempel, Alarmzustellung oder die übrigen offenen 31.4-Prüfungen.
+    [Laufprotokoll](./restore-probe-lauf-2026-12.md). Sicherungen und Manifeste sind gemäss
+    [Go/No-go](./go-no-go-18-12.md) belegt; die Probe ersetzt keine darüber hinaus erforderlichen Nachweise zu
+    Sicherungskette, Zeitstempeln, Alarmzustellung oder den übrigen offenen 31.4-Prüfungen.
 
     **Voraussetzung:** Der Sicherungslauf verwendet die bereits laufende Stufe-B-API. Keine API anhalten oder
     starten, um den Sicherungslauf auszuführen. Ist der freigegebene Sicherungsweg nicht verfügbar, bleibt der
