@@ -4,6 +4,8 @@ import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.KiStand;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.ki.application.MetadatenExtraktion;
 import ch.urinet.archiv.ki.domain.Vorschlag;
+import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
+import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,10 @@ class KiVorschlagHandlerVersionTest {
     private final List<MetadatenExtraktion.Eingabe> eingaben = new ArrayList<>();
     private final List<Integer> gespeichertMit = new ArrayList<>();
     private int ohneVorschlag;
+    private boolean lokal;
+    private boolean ersterLokalerVersuchFehlt;
+    private final List<Rohvorschlag> lokaleEingaben = new ArrayList<>();
+    private int nachFehlversuch;
 
     @ParameterizedTest
     @EnumSource(value = DokumentStatus.class, names = {"EINGANGSKORB", "VERARBEITUNG"})
@@ -64,6 +70,38 @@ class KiVorschlagHandlerVersionTest {
 
         assertThat(eingaben).hasSize(1);
         assertThat(gespeichertMit).containsExactly(7);
+    }
+
+    @Test
+    void lokalerVorschlagBleibtBeimFehlversuchUndErneutenVersuchGleich(@TempDir Path ordner) throws Exception {
+        lokal = true;
+        ersterLokalerVersuchFehlt = true;
+        KiVorschlagHandler handler = handler(ordner, stand(DokumentStatus.EINGANGSKORB, 4));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> handler.ausfuehren(auftrag(4L)))
+                .isInstanceOf(IllegalStateException.class);
+        handler.ausfuehren(auftrag(4L));
+        assertThat(lokaleEingaben).hasSize(2);
+        assertThat(lokaleEingaben.get(0)).isEqualTo(lokaleEingaben.get(1));
+        assertThat(eingaben).isEmpty();
+        assertThat(gespeichertMit).containsExactly(4);
+    }
+
+    @Test
+    void geaendertesDokumentWendetAuchLokalenVorschlagNichtAn(@TempDir Path ordner) throws Exception {
+        lokal = true;
+        handler(ordner, stand(DokumentStatus.EINGANGSKORB, 5)).ausfuehren(auftrag(4L));
+        assertThat(lokaleEingaben).isEmpty();
+        assertThat(gespeichertMit).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DokumentStatus.class, names = {"EINGANGSKORB", "VERARBEITUNG"})
+    void nachLetztemFehlversuchWirdOhneVorschlagFortgesetzt(DokumentStatus status, @TempDir Path ordner) {
+        lokal = true;
+        handler(ordner, stand(status, 4)).nachLetztemFehlversuch(auftrag(4L), UUID.randomUUID());
+        assertThat(nachFehlversuch).isEqualTo(1);
+        assertThat(lokaleEingaben).isEmpty();
+        assertThat(gespeichertMit).isEmpty();
     }
 
     @Test
@@ -107,6 +145,12 @@ class KiVorschlagHandlerVersionTest {
     private KiVorschlagHandler handler(Path ordner, KiStand stand) {
         KiVorschlagSpeichern speichern = new KiVorschlagSpeichern(null, null, null, null) {
             @Override
+            public Optional<ch.urinet.archiv.ki.domain.Vorschlagsdatei> lokalenVorschlagLaden(UUID dokument) {
+                return lokal ? Optional.of(new Vorschlagsdatei("0".repeat(64), "Test",
+                        Map.of("titel", new Vorschlagsdatei.Wert("Beleg", null)))) : Optional.empty();
+            }
+
+            @Override
             public Optional<KiStand> laden(UUID dokument) {
                 return Optional.of(stand);
             }
@@ -114,6 +158,12 @@ class KiVorschlagHandlerVersionTest {
             @Override
             public boolean ohneVorschlagWeiter(Auftrag auftrag, UUID dokument) {
                 ohneVorschlag++;
+                return stand.status() == DokumentStatus.VERARBEITUNG;
+            }
+
+            @Override
+            public boolean nachFehlversuchWeiter(UUID dokument) {
+                nachFehlversuch++;
                 return stand.status() == DokumentStatus.VERARBEITUNG;
             }
 
@@ -128,6 +178,17 @@ class KiVorschlagHandlerVersionTest {
             @Override
             public Optional<Vorschlag> vorschlagen(Eingabe eingabe) {
                 eingaben.add(eingabe);
+                return Optional.of(new Vorschlag("QUITTUNG", null, null, null, null, null, null, null, null, null,
+                        null, null, null, "INTERN", List.of(), Map.of(), false, null));
+            }
+
+            @Override
+            public Optional<Vorschlag> lokalVorschlagen(Eingabe eingabe, Rohvorschlag roh) {
+                lokaleEingaben.add(roh);
+                if (ersterLokalerVersuchFehlt) {
+                    ersterLokalerVersuchFehlt = false;
+                    throw new IllegalStateException("Fehlversuch");
+                }
                 return Optional.of(new Vorschlag("QUITTUNG", null, null, null, null, null, null, null, null, null,
                         null, null, null, "INTERN", List.of(), Map.of(), false, null));
             }

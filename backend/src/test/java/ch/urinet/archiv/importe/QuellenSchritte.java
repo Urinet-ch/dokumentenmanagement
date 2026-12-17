@@ -18,6 +18,7 @@ import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import io.restassured.http.ContentType;
+import io.restassured.builder.MultiPartSpecBuilder;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.mail.Flags;
@@ -544,6 +545,43 @@ public class QuellenSchritte {
     }
 
     // --- Hilfen ----------------------------------------------------------------------------------------------------
+
+    @Wenn("das Werkzeug die Datei «{word}» mit {word} Vorschlag in den Lauf hochlädt")
+    public void vorschlagHochladen(String datei, String art) {
+        byte[] original = datei(datei);
+        String hash = art.equals("ungültigem") ? "0".repeat(64) : sha256(original);
+        String json = "{\"format\":\"urinet-vorschlag-v1\",\"sha256\":\"" + hash
+                + "\",\"modell\":\"" + (dokumente.containsKey(datei) ? "Zweiter" : "Test") + "\",\"felder\":{}"
+                + (art.equals("unbekanntem") ? ",\"unbekannt\":true" : "") + "}";
+        antwort = alsWerkzeug().multiPart("dateien", datei + ".pdf", original, "application/pdf")
+                .multiPart("quelllauf", lauf.toString())
+                .multiPart(new MultiPartSpecBuilder(json).controlName("vorschlag")
+                        .mimeType("application/json").build())
+                .when().post(UPLOAD);
+        if (antwort.statusCode() == 202 && "NEU".equals(antwort.jsonPath().getString("[0].status"))) {
+            UUID id = UUID.fromString(antwort.jsonPath().getString("[0].id"));
+            dokumente.put(datei, id);
+            hochgeladen.computeIfAbsent(tokenMandant, m -> new ArrayList<>()).add(id);
+        }
+    }
+
+    @Dann("ist der Vorschlag im Upload angenommen")
+    public void vorschlagAngenommen() {
+        assertThat(antwort.jsonPath().getString("[0].vorschlag")).isEqualTo("ANGENOMMEN");
+    }
+
+    @Dann("fehlt der Vorschlag im Upload-Ergebnis")
+    public void vorschlagFehlt() {
+        assertThat(antwort.jsonPath().getMap("[0]")).doesNotContainKey("vorschlag");
+    }
+
+    @Dann("bleibt der erste Vorschlag für «{word}» unverändert")
+    public void ersterVorschlagUnveraendert(String datei) throws SQLException {
+        assertThat(text("select lokales_modell from " + schema(tokenMandant) + ".dokument where id = ?",
+                dokumente.get(datei))).isEqualTo("Test");
+        assertThat(text("select lokaler_vorschlag from " + schema(tokenMandant) + ".dokument where id = ?",
+                dokumente.get(datei))).contains("\"modell\":\"Test\"");
+    }
 
     private void hochladen(String datei, String feld, String wert) {
         RequestSpecification anfrage = alsWerkzeug().multiPart("dateien", datei + ".pdf", datei(datei),

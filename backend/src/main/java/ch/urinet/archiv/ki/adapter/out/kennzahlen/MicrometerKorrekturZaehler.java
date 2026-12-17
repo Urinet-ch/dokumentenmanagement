@@ -41,6 +41,22 @@ public class MicrometerKorrekturZaehler implements KorrekturZaehlerPort {
         korrigiert.forEach(feld -> zaehler(KORRIGIERT, feld, mandant).increment());
     }
 
+    @Override
+    public void zaehlenLokal(MandantCode mandant, Set<Feld> bestaetigt, Set<Feld> korrigiert) {
+        String bestaetigtName = "archiv.ki.lokal.feld.bestaetigt";
+        String korrigiertName = "archiv.ki.lokal.feld.korrigiert";
+        if (angelegt.add("lokal:" + mandant.wert())) {
+            for (Feld feld : Feld.values()) {
+                Counter b = zaehler(bestaetigtName, feld, mandant);
+                Counter k = zaehler(korrigiertName, feld, mandant);
+                Gauge.builder("archiv.ki.lokal.feld.korrekturquote", () -> b.count() == 0 ? 0.0 : k.count() / b.count())
+                        .tag("feld", feld.schluessel()).tag("mandant", mandant.wert()).register(registry);
+            }
+        }
+        bestaetigt.forEach(feld -> zaehler(bestaetigtName, feld, mandant).increment());
+        korrigiert.forEach(feld -> zaehler(korrigiertName, feld, mandant).increment());
+    }
+
     private void anlegen(MandantCode mandant) {
         if (!angelegt.add(mandant.wert())) {
             return;

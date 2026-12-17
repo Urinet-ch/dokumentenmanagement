@@ -75,6 +75,18 @@ class MicrometerKorrekturZaehlerTest {
     }
 
     @Test
+    void lokaleQuoteIstVonModellUndMandantGetrennt() {
+        zaehler.zaehlen(URINET, Set.of(Feld.TITEL), Set.of());
+        zaehler.zaehlenLokal(URINET, Set.of(Feld.TITEL), Set.of(Feld.TITEL));
+        zaehler.zaehlenLokal(new MandantCode("vhf-gsk"), Set.of(Feld.TITEL), Set.of());
+        assertThat(quote("titel")).isZero();
+        assertThat(registry.get("archiv.ki.lokal.feld.korrekturquote")
+                .tags("feld", "titel", "mandant", "urinet").gauge().value()).isEqualTo(1);
+        assertThat(registry.get("archiv.ki.lokal.feld.korrekturquote")
+                .tags("feld", "titel", "mandant", "vhf-gsk").gauge().value()).isZero();
+    }
+
+    @Test
     void keineAenderungOhneBestaetigtesFeldErzeugtNurDieNullReihen() {
         zaehler.zaehlen(URINET, Set.of(), Set.of());
 

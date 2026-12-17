@@ -1277,6 +1277,11 @@ components:
           items:
             $ref: "#/components/schemas/DokumentSeitenvermerk"
           description: Scanqualitätsvermerke; nur im Eingangskorb
+        lokalesModell:
+          type:
+          - string
+          - "null"
+          description: Modell eines lokal vorbereiteten Vorschlags
     DokumentAenderung:
       description: "Änderung der Metadaten (A6, Aufgabe 3.5). Nur die angegebenen\
         \ Felder ändern sich; null oder ein leerer Text leert ein Feld (tags: null\
@@ -4506,6 +4511,11 @@ components:
           description: Grund der Ablehnung (bei ABGELEHNT)
           type: object
           $ref: "#/components/schemas/UploadFehler"
+        vorschlag:
+          type: string
+          description: Mitgelieferter Vorschlag gespeichert
+          enum:
+          - ANGENOMMEN
     UploadFehler:
       type: object
       description: Fehler einer einzelnen Datei als Auszug aus Problem Details
@@ -6615,7 +6625,9 @@ paths:
         ft. Sind alle Dateien abgelehnt, folgt Problem Details mit dem Status der\
         \ ersten Ablehnung und der Erweiterung «ergebnisse». Werkzeuge mit Token vom\
         \ Scope import ordnen die Dateien mit «quelllauf» (ID) oder «quelle» (Code)\
-        \ einem Quelllauf zu (Spec 09, 10.4)."
+        \ einem Quelllauf zu (Spec 09, 10.4). Mit Token vom Scope import kann für\
+        \ genau eine Datei ein JSON-Teil «vorschlag» im Format urinet-vorschlag-v1\
+        \ mit höchstens 64 KiB und passender SHA-256-Prüfsumme mitgegeben werden."
       tags:
       - Dokumente
       requestBody:
@@ -6646,6 +6658,13 @@ paths:
                   type: string
                 quelllauf:
                   type: string
+                vorschlag:
+                  type: string
+                  format: binary
+                  description: Ein JSON-Vorschlag (application/json)
+            encoding:
+              vorschlag:
+                contentType: application/json
         required: true
       responses:
         "202":
@@ -6676,7 +6695,8 @@ paths:
         "415":
           description: "Alle Dateien abgelehnt, erste mit unbekanntem Typ"
         "422":
-          description: "Alle Dateien abgelehnt, erste leer oder beschädigt"
+          description: "Alle Dateien abgelehnt, erste leer oder beschädigt; VORSCHLAG_UNGUELTIG\
+            \ bei ungültigem Vorschlag"
         "503":
           description: Speicher nicht erreichbar; nichts wurde angelegt
           headers:

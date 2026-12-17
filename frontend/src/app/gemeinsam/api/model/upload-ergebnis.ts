@@ -35,6 +35,10 @@ export interface UploadErgebnis {
      * Grund der Ablehnung (bei ABGELEHNT)
      */
     fehler?: UploadFehler;
+    /**
+     * Mitgelieferter Vorschlag gespeichert
+     */
+    vorschlag?: UploadErgebnis.VorschlagEnum;
 }
 export namespace UploadErgebnis {
     export const StatusEnum = {
@@ -43,6 +47,10 @@ export namespace UploadErgebnis {
         Abgelehnt: 'ABGELEHNT',
     } as const;
     export type StatusEnum = typeof StatusEnum[keyof typeof StatusEnum];
+    export const VorschlagEnum = {
+        Angenommen: 'ANGENOMMEN',
+    } as const;
+    export type VorschlagEnum = typeof VorschlagEnum[keyof typeof VorschlagEnum];
 }
 
 
