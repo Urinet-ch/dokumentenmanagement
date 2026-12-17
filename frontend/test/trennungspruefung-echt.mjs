@@ -495,6 +495,11 @@ async function chatpruefung(eigen, fremd) {
     const ergebnisse = nachWerkzeugen.messages.filter((nachricht) => nachricht.role === 'tool');
     assert.ok(ergebnisse.some((ergebnis) => JSON.stringify(ergebnis).includes(eigen.id)));
     assert.ok(ergebnisse.every((ergebnis) => !JSON.stringify(ergebnis).includes(fremd.titel)));
+    const dokumentAblehnung = ergebnisse.find((ergebnis) => ergebnis.tool_call_id === 'call_2');
+    assert.ok(dokumentAblehnung, 'Ergebnis für dokument_zeigen fehlt');
+    assert.deepEqual(JSON.parse(dokumentAblehnung.content), {
+      fehler: 'nicht gefunden: ID unbekannt, zuerst dokumente_suchen verwenden',
+    });
   } finally {
     for (const id of mappings) await admin('DELETE', `/mappings/${id}`);
   }

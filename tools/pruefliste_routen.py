@@ -9,7 +9,8 @@ try:
 except ModuleNotFoundError:
     import pruefliste_container as pc
 
-HOST = re.compile(r"^\s*Host\(`[^`]+`\)\s*&&\s*")
+HOST = re.compile(r"^\s*Host\(`([^`]+)`\)\s*&&\s*")
+HOST_ANZAHL_SOLL = 1
 TOKEN = re.compile(r"Path(?:Prefix)?\(`/[^`\s]*`\)|&&|\|\||[!()]")
 ROUTER = re.compile(r"traefik\.http\.routers\.([^.]+)\.(.+)", re.IGNORECASE)
 FELDER = '{"running":{{json .State.Running}},"labels":{{json .Config.Labels}}}'
@@ -68,7 +69,7 @@ def soll_lesen(pfad: Path) -> dict[str, list[str]]:
         raise pc.NichtPruefbar from exc
 
 
-def regeln_lesen(labels: dict) -> list[str]:
+def regeln_lesen(labels: dict) -> tuple[list[str], int]:
     router = {}
     for key, wert in labels.items():
         if not isinstance(key, str) or not isinstance(wert, str):
@@ -81,6 +82,7 @@ def regeln_lesen(labels: dict) -> list[str]:
                 raise pc.NichtPruefbar
             felder[feld] = wert
     ergebnis = []
+    hosts = set()
     for felder in router.values():
         regel = felder.get("rule")
         if regel is None:
@@ -88,11 +90,12 @@ def regeln_lesen(labels: dict) -> list[str]:
         match = HOST.match(regel)
         if not match:
             raise pc.NichtPruefbar
+        hosts.add(match.group(1).casefold())
         ergebnis.append(pfadausdruck(regel[match.end():]))
-    return sorted(ergebnis)
+    return sorted(ergebnis), len(hosts)
 
 
-def laufende_dienste() -> dict[str, list[str] | None]:
+def laufende_dienste() -> dict[str, tuple[list[str], int] | None]:
     ids = pc.docker("ps", "-q", "--no-trunc", "--filter",
                     "label=com.docker.compose.project=archiv").splitlines()
     dienste = {}
@@ -126,10 +129,18 @@ def pruefen(pfad: Path) -> list[str]:
     for dienst in sorted(soll.keys() | ist.keys()):
         erwartet = soll.get(dienst, [])
         aktuell = ist.get(dienst)
-        if aktuell is None or (dienst in soll and not aktuell):
+        hosts_soll = HOST_ANZAHL_SOLL if dienst in soll else 0
+        if aktuell is None or (dienst in soll and not aktuell[0]):
             status, anzahl = "NICHT PRÜFBAR", "?"
+            hosts_ist = "?"
         else:
-            status, anzahl = ("OK" if aktuell == erwartet else "ABWEICHUNG"), str(len(aktuell))
-        if erwartet or aktuell is None or aktuell:
-            meldungen.append(f"S01-ROUTEN {dienst} {status} Soll={len(erwartet)} Ist={anzahl}")
+            regeln, hosts_ist = aktuell
+            status = "OK" if regeln == erwartet and hosts_ist == hosts_soll else "ABWEICHUNG"
+            anzahl = str(len(regeln))
+            hosts_ist = str(hosts_ist)
+        if erwartet or aktuell is None or (aktuell and aktuell[0]):
+            meldungen.append(
+                f"S01-ROUTEN {dienst} {status} Soll={len(erwartet)} Ist={anzahl} "
+                f"Hosts Soll={hosts_soll} Ist={hosts_ist}"
+            )
     return meldungen
