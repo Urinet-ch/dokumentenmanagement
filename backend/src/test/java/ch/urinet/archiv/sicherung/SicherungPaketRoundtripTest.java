@@ -24,6 +24,7 @@ import ch.urinet.archiv.protokoll.domain.ProtokollBlattAbgleich;
 import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.protokoll.domain.Stempel;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SicherungKommando;
+import ch.urinet.archiv.verarbeitung.application.AuftragAlarmSpeicher;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.InjectableInstance;
@@ -78,6 +79,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -125,6 +127,9 @@ class SicherungPaketRoundtripTest {
 
     @Inject
     FestgehalteneManifeste festgehalteneManifeste;
+
+    @Inject
+    AuftragAlarmSpeicher auftragAlarmSpeicher;
 
     @TestHTTPResource("/q/health/ready")
     URI readiness;
@@ -217,6 +222,7 @@ class SicherungPaketRoundtripTest {
                     Base64.getEncoder().encodeToString(schluessel.getPrivate().getEncoded()));
             zustand.setProperty(prefix + "manifest.public",
                     Base64.getEncoder().encodeToString(schluessel.getPublic().getEncoded()));
+            auftraegeVorbereiten(code, zustand);
         }
         zustandSpeichern(zustand);
     }
@@ -295,6 +301,7 @@ class SicherungPaketRoundtripTest {
                 Long.parseLong(erwartet.getProperty(prefix + "wissen.versionen")),
                 Long.parseLong(erwartet.getProperty(prefix + "wissen.quellen")));
         restoreNeueDatenPruefen(schema);
+        auftraegePruefen(code, erwartet);
         assertThat(dokumenteZaehlen(schema)).isEqualTo(
                 Long.parseLong(erwartet.getProperty(prefix + "dokument.anzahl")));
         UUID id = UUID.fromString(erwartet.getProperty(prefix + "dokument.id"));
@@ -307,6 +314,7 @@ class SicherungPaketRoundtripTest {
             assertThat(fremdeObjekte.versions()).as("Fremde %s-Versionen in %s", datei, zielBucket).isEmpty();
             assertThat(fremdeObjekte.deleteMarkers()).as("Fremde %s-Löschmarken in %s", datei, zielBucket).isEmpty();
         }
+
         try (Connection connection = datenquelle.getConnection()) {
             try (PreparedStatement p = connection.prepareStatement(
                     "select 1 from " + schema + ".dokument where id = ?")) {
@@ -374,6 +382,78 @@ class SicherungPaketRoundtripTest {
                 mandant.wert()), new PrintStream(negativAusgabe), new PrintStream(new ByteArrayOutputStream())));
         assertThat(negativExit).isNotZero();
         assertThat(negativAusgabe.toString(StandardCharsets.UTF_8)).doesNotContain("Ergebnis: gültig");
+    }
+
+    private void auftraegeVorbereiten(String code, Properties zustand) throws Exception {
+        try (Connection connection = datenquelle.getConnection();
+             PreparedStatement p = connection.prepareStatement(
+                     "insert into public.auftrag (mandant, typ, status) values (?, 'RESTORE_PROBE', ?) returning id")) {
+            for (String status : List.of("OFFEN", "FEHLER")) {
+                p.setString(1, code);
+                p.setString(2, status);
+                try (ResultSet r = p.executeQuery()) {
+                    assertThat(r.next()).isTrue();
+                    zustand.setProperty(code + ".auftrag." + status, Long.toString(r.getLong(1)));
+                }
+            }
+        }
+        AtomicInteger sendungen = new AtomicInteger();
+        auftragAlarmSpeicher.melden(new MandantCode(code), buendel -> sendungen.incrementAndGet());
+        assertThat(sendungen.get()).isEqualTo(1);
+    }
+
+    private void auftraegePruefen(String code, Properties erwartet) throws Exception {
+        try (Connection connection = datenquelle.getConnection()) {
+            try (PreparedStatement p = connection.prepareStatement("""
+                    select has_table_privilege(current_user, 'public.auftrag_alarm', 'SELECT')
+                       and has_table_privilege(current_user, 'public.auftrag_alarm', 'UPDATE')
+                       and has_table_privilege(current_user, 'public.auftrag_alarm', 'DELETE')
+                       and not has_table_privilege(current_user, 'public.auftrag_alarm', 'INSERT')
+                       and has_table_privilege(current_user, 'public.auftrag_alarm_takt', 'SELECT')
+                       and has_table_privilege(current_user, 'public.auftrag_alarm_takt', 'INSERT')
+                       and has_table_privilege(current_user, 'public.auftrag_alarm_takt', 'UPDATE')
+                       and not has_table_privilege(current_user, 'public.auftrag_alarm_takt', 'DELETE')
+                       and pg_get_userbyid((select relowner from pg_class
+                                            where oid = 'public.auftrag_alarm'::regclass)) = 'archiv_owner'
+                    """); ResultSet r = p.executeQuery()) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getBoolean(1)).isTrue();
+            }
+            try (PreparedStatement p = connection.prepareStatement(
+                    "select status from public.auftrag where id = ? and mandant = ?")) {
+                for (String status : List.of("OFFEN", "FEHLER")) {
+                    p.setLong(1, Long.parseLong(erwartet.getProperty(code + ".auftrag." + status)));
+                    p.setString(2, code);
+                    try (ResultSet r = p.executeQuery()) {
+                        assertThat(r.next()).isTrue();
+                        assertThat(r.getString(1)).isEqualTo(status);
+                        assertThat(r.next()).isFalse();
+                    }
+                }
+            }
+            try (PreparedStatement p = connection.prepareStatement(
+                    "select gemeldet is not null from public.auftrag_alarm where auftrag_id = ?")) {
+                p.setLong(1, Long.parseLong(erwartet.getProperty(code + ".auftrag.FEHLER")));
+                try (ResultSet r = p.executeQuery()) {
+                    if (Boolean.getBoolean("archiv.restore.altstand")) {
+                        assertThat(r.next()).isFalse();
+                    } else {
+                        assertThat(r.next()).isTrue();
+                        assertThat(r.getBoolean(1)).isTrue();
+                        assertThat(r.next()).isFalse();
+                    }
+                }
+            }
+            try (PreparedStatement p = connection.prepareStatement(
+                    "update public.auftrag_alarm_takt set zuletzt_gemeldet = clock_timestamp() - interval '2 hours' "
+                            + "where mandant = ?")) {
+                p.setString(1, code);
+                p.executeUpdate();
+            }
+        }
+        AtomicInteger sendungen = new AtomicInteger();
+        auftragAlarmSpeicher.melden(new MandantCode(code), buendel -> sendungen.incrementAndGet());
+        assertThat(sendungen.get()).isZero();
     }
 
     private static Path restoreDatei(String art, String mandant) {
