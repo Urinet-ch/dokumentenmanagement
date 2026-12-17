@@ -62,6 +62,7 @@ Funktionalität: Quellenregister, Quellläufe und Prüfsummen-Abfrage
     Und die Antwort des Quellenregisters enthält das Geheimnis nicht
 
   @req-10.3 @req-10.4 @req-10.7 @req-10.9
+  @req-17.12
   Szenario: Ein echter Lauf zählt Uploads serverseitig, und jedes neue Dokument verweist auf ihn
     Angenommen ein Werkzeug von «urinet» hat ein Token vom Scope «import»
     Wenn das Werkzeug einen Lauf «ECHT» der Quelle «drive» startet

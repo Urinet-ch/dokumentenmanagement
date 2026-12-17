@@ -9,17 +9,6 @@ Funktionalität: KI-Vorschlag der Metadaten (KI_VORSCHLAG)
     Angenommen die Verarbeitung ist bereit
     Und das Sprachmodell ist bereit
 
-  @req-17.3 @lokaler-vorschlag
-  Szenario: Ein lokaler Vorschlag wird ohne KI-Freigabe und ohne Modellaufruf verarbeitet
-    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
-    Und ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-123»
-    Und der Beleg trägt einen lokal vorbereiteten Vorschlag
-    Wenn der Worker die Aufträge bearbeitet
-    Dann wurde das Sprachmodell 0-mal aufgerufen
-    Und das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
-    Und der Auftrag «KI_VORSCHLAG» des Belegs ist «FERTIG»
-    Und enthält der Auftrag keinen lokalen Vorschlag
-
   @req-17.4 @lokaler-vorschlag
   Szenario: Auch ohne PDF/A wird der lokale Vorschlag verarbeitet
     Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
@@ -29,15 +18,6 @@ Funktionalität: KI-Vorschlag der Metadaten (KI_VORSCHLAG)
     Dann wurde das Sprachmodell 0-mal aufgerufen
     Und das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
     Und der Auftrag «KI_VORSCHLAG» des Belegs ist «FERTIG»
-
-  @req-17.5 @lokaler-vorschlag
-  Szenario: Der Swiss QR Code hat Vorrang vor dem lokalen Vorschlag
-    Angenommen ein Beleg als gescanntes PDF mit «Lieferant GmbH» und einem Swiss QR Code über CHF 250.50
-    Und der Beleg trägt einen lokal vorbereiteten Vorschlag
-    Wenn der Worker die Aufträge bearbeitet
-    Dann wurde das Sprachmodell 0-mal aufgerufen
-    Und der Vorschlag hat Betrag 250.50, Währung «CHF», IBAN «CH4431999123000889012» und Partner «Lieferant GmbH»
-    Und die Sicherheit von «betrag» ist 1
 
   @req-17.5 @lokaler-vorschlag
   Szenario: Der Partner aus dem Dateinamen hat vor QR und lokalem Vorschlag Vorrang

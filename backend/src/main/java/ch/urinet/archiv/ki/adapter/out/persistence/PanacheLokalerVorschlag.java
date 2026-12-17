@@ -4,6 +4,7 @@ import ch.urinet.archiv.ki.adapter.out.vorschlag.VorschlagsdateiJson;
 import ch.urinet.archiv.ki.application.LokalerVorschlagPort;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 
 import java.nio.charset.StandardCharsets;
@@ -16,9 +17,9 @@ import java.util.UUID;
 
 @ApplicationScoped
 public class PanacheLokalerVorschlag implements LokalerVorschlagPort {
-    private final EntityManager em;
+    private final Instance<EntityManager> em;
 
-    public PanacheLokalerVorschlag(EntityManager em) {
+    public PanacheLokalerVorschlag(Instance<EntityManager> em) {
         this.em = em;
     }
 
@@ -35,7 +36,7 @@ public class PanacheLokalerVorschlag implements LokalerVorschlagPort {
     @Override
     public void speichern(UUID dokumentId, Eingelesen vorschlag) {
         String json = new String(vorschlag.daten(), StandardCharsets.UTF_8);
-        int aktualisiert = em.createNativeQuery("update dokument set lokaler_vorschlag = :json, lokales_modell = :modell "
+        int aktualisiert = em.get().createNativeQuery("update dokument set lokaler_vorschlag = :json, lokales_modell = :modell "
                         + "where id = :id and status = 'NEU' and lokaler_vorschlag is null")
                 .setParameter("json", json).setParameter("modell", vorschlag.vorschlag().modell())
                 .setParameter("id", dokumentId).executeUpdate();
@@ -47,7 +48,7 @@ public class PanacheLokalerVorschlag implements LokalerVorschlagPort {
     @Override
     public Optional<Vorschlagsdatei> lesen(UUID dokumentId) {
         @SuppressWarnings("unchecked")
-        List<String> zeilen = em.createNativeQuery("select lokaler_vorschlag from dokument where id = :id")
+        List<String> zeilen = em.get().createNativeQuery("select lokaler_vorschlag from dokument where id = :id")
                 .setParameter("id", dokumentId).getResultList();
         if (zeilen.isEmpty() || zeilen.getFirst() == null) {
             return Optional.empty();
@@ -57,7 +58,7 @@ public class PanacheLokalerVorschlag implements LokalerVorschlagPort {
 
     @Override
     public boolean vorhanden(UUID dokumentId) {
-        Number anzahl = (Number) em.createNativeQuery(
+        Number anzahl = (Number) em.get().createNativeQuery(
                         "select count(*) from dokument where id = :id and lokaler_vorschlag is not null")
                 .setParameter("id", dokumentId).getSingleResult();
         return anzahl.longValue() != 0;
