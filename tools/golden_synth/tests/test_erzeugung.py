@@ -3,6 +3,7 @@ QR-Inhalt und dass nur eigene Dateien ersetzt werden. Die Golden-Wurzel ist ein 
 
 import hashlib
 import json
+import platform
 from pathlib import Path
 
 import cv2
@@ -16,6 +17,10 @@ from tools.golden_synth import generator
 SEED = generator.STANDARD_SEED
 SCHEMA = json.loads((Path(__file__).parents[1] / "erwartet.schema.json").read_text(encoding="utf-8"))
 FREMD = "01_fremd_von_hand.pdf"
+STANDARD_FINGERPRINTEN = {
+    ("Darwin", "arm64"): "08b5a4f44d066ac54bf958c1b2fbacedb5baf49ea016a7abf036e7b8089ad854",
+    ("Linux", "x86_64"): "4234fe9cff1388ccd63dc0ac301fa8e70a93c6bc143c7cf477acc65d48070e40",
+}
 
 
 def _golden_nachbau(wurzel: Path) -> dict[Path, bytes]:
@@ -99,7 +104,7 @@ def test_standardbelege_und_sollwerte_bleiben_bytegleich(tmp_path):
         digest.update(pfad.relative_to(ziel).as_posix().encode())
         digest.update(b"\0")
         digest.update(pfad.read_bytes())
-    assert digest.hexdigest() == "08b5a4f44d066ac54bf958c1b2fbacedb5baf49ea016a7abf036e7b8089ad854"
+    assert digest.hexdigest() == STANDARD_FINGERPRINTEN[(platform.system(), platform.machine())]
 
 
 def test_ausgabe_im_repository_wird_abgelehnt(tmp_path):
