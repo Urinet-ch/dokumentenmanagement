@@ -81,8 +81,7 @@ class VorschlagKommandoTest {
 
     @AfterEach
     void aufraeumen() {
-        modell.removeMappings();
-        modell.register(KiWireMock.standard());
+        KiWireMock.zuruecksetzen();
     }
 
     @Test
