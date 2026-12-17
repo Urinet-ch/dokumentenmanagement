@@ -15,9 +15,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--seed", type=int, default=STANDARD_SEED)
     parser.add_argument("--out", type=Path, default=standard)
     parser.add_argument("--varianten", action="store_true",
-                        help="zusätzliche QR-Testbelege sowie Partner, Beträge, Positionen und Layout variieren")
+                        help="Partner, Beträge, Positionen, Adressen, Formulierungen und Layout wechseln je Seed")
+    parser.add_argument("--qr-varianten", action="store_true", help="zehn zusätzliche QR-Testbelege erzeugen")
     args = parser.parse_args(argv)
-    liste = erzeuge(args.seed, args.out, varianten=args.varianten)
+    liste = erzeuge(args.seed, args.out, varianten=args.varianten, qr_varianten=args.qr_varianten)
     print(bericht(liste, args.out.expanduser().resolve()))
 
 

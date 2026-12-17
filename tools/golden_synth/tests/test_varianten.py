@@ -58,7 +58,7 @@ def test_schema_verteilung_und_randfaelle(eins, zwei):
         daten = json.loads(erwartung.als_json(liste, seed, True))
         jsonschema.validate(daten, SCHEMA)
         assert daten["varianten"] is True
-        assert len(liste) == 60
+        assert len(liste) == 50
         for k in KATEGORIEN:
             teile = Counter(b.teil for b in liste[:50] if b.kategorie == k)
             assert teile == {"abstimmen": 6, "zurueckgehalten": 4}, k
@@ -90,7 +90,7 @@ def test_qr_und_firmenkennungen_gueltig(eins, zwei):
                 assert pz.iban_gueltig(b.qr.konto)
                 assert pz.iban_gueltig(b.qr.empfaenger.iban)
                 if b.qr.referenz:
-                    assert pz.qr_referenz_gueltig(b.qr.referenz) == (b.nr != 56)
+                    assert pz.qr_referenz_gueltig(b.qr.referenz)
                 if b.qr.empfaenger.uid:
                     assert pz.uid_gueltig(b.qr.empfaenger.uid)
                 if b.art != "AUSGANGSRECHNUNG":

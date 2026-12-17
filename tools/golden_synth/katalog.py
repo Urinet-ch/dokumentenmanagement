@@ -1209,7 +1209,7 @@ def _qr_testvarianten(k: Kontext) -> list[Beleg]:
     return varianten
 
 
-def alle(seed: int, heic: bool = True, varianten: bool = False) -> list[Beleg]:
+def alle(seed: int, heic: bool = True, varianten: bool = False, qr_varianten: bool = False) -> list[Beleg]:
     k = Kontext(seed, varianten)
     erzeuger = [q01, q02, q03, q04, q05, q06, q07, q08, q09, q10,
                 l11, l12, l13, l14, l15, l16, l17, l18, l19, l20,
@@ -1217,6 +1217,6 @@ def alle(seed: int, heic: bool = True, varianten: bool = False) -> list[Beleg]:
                 b31, b32, b33, b34, b35, b36, b37, b38, b39, b40,
                 f41, f42, f43, f44, lambda kk: f45(kk, heic), f46, f47, lambda kk: f48(kk, heic), f49, f50]
     belege = [_baue(k, nr, e) for nr, e in enumerate(erzeuger, start=1)]
-    if varianten:
+    if qr_varianten:
         belege.extend(_qr_testvarianten(k))
     return belege

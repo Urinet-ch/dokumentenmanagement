@@ -7,12 +7,40 @@ import cv2
 import pypdfium2 as pdfium
 import pytest
 
+from tools.golden_synth import __main__ as cli
 from tools.golden_synth import erwartung, generator, pruefziffern as pz
 
 
 @pytest.fixture(scope="module")
 def qr_varianten():
-    return {b.nr: b for b in generator.belege(generator.STANDARD_SEED, varianten=True) if b.nr > 50}
+    return {b.nr: b for b in generator.belege(generator.STANDARD_SEED, qr_varianten=True) if b.nr > 50}
+
+
+@pytest.mark.parametrize("varianten", [False, True])
+def test_qr_schalter_ergaenzt_belege_ohne_die_ersten_50_zu_aendern(varianten):
+    seed = generator.STANDARD_SEED
+    standard = generator.belege(seed, varianten=varianten)
+    mit_qr = generator.belege(seed, varianten=varianten, qr_varianten=True)
+    assert len(standard) == 50
+    assert len(mit_qr) == 60
+    assert [erwartung.eintrag(b, seed) for b in mit_qr[:50]] == [
+        erwartung.eintrag(b, seed) for b in standard
+    ]
+    assert all(b.teil == "abstimmen" for b in mit_qr[50:])
+
+
+@pytest.mark.parametrize("schalter,varianten,qr_varianten", [
+    ([], False, False),
+    (["--varianten"], True, False),
+    (["--qr-varianten"], False, True),
+    (["--varianten", "--qr-varianten"], True, True),
+])
+def test_cli_gibt_unabhaengige_schalter_weiter(monkeypatch, tmp_path, schalter, varianten, qr_varianten):
+    aufrufe = []
+    monkeypatch.setattr(cli, "erzeuge", lambda seed, ziel, **optionen: aufrufe.append(optionen) or [])
+    monkeypatch.setattr(cli, "bericht", lambda liste, ziel: "")
+    cli.main(["--out", str(tmp_path), *schalter])
+    assert aufrufe == [{"varianten": varianten, "qr_varianten": qr_varianten}]
 
 
 def _payloads_lesen(pdf: bytes) -> list[list[str]]:

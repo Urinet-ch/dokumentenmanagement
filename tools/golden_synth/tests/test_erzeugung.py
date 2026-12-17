@@ -96,6 +96,10 @@ def test_qr_inhalt_entspricht_der_erwartung(lauf):
 
 
 def test_standardbelege_und_sollwerte_bleiben_bytegleich(tmp_path):
+    plattform = (platform.system(), platform.machine())
+    fingerprint = STANDARD_FINGERPRINTEN.get(plattform)
+    if fingerprint is None:
+        pytest.skip(f"Kein Standard-Fingerprint für {plattform}; erst nach Bytevergleich mit main ergänzen.")
     ziel = tmp_path / "synthetisch"
     generator.erzeuge(SEED, ziel, golden=tmp_path / "golden")
     digest = hashlib.sha256()
@@ -104,7 +108,8 @@ def test_standardbelege_und_sollwerte_bleiben_bytegleich(tmp_path):
         digest.update(pfad.relative_to(ziel).as_posix().encode())
         digest.update(b"\0")
         digest.update(pfad.read_bytes())
-    assert digest.hexdigest() == STANDARD_FINGERPRINTEN[(platform.system(), platform.machine())]
+    # Nach Änderungen an Abhängigkeiten erst main und diesen Stand vergleichen, dann den Wert neu setzen.
+    assert digest.hexdigest() == fingerprint
 
 
 def test_ausgabe_im_repository_wird_abgelehnt(tmp_path):
