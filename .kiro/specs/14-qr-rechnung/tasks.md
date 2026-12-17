@@ -16,11 +16,12 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
 
 ## Welle 47: Prüfen, Rechnungsinformationen, Dubletten
 
-- [ ] 47.1 Entscheide E-QR1 bis E-QR6 festhalten [Fabian]
+- [x] 47.1 Entscheide E-QR1 bis E-QR6 festhalten [Fabian]
   - In design.md «Entscheide» mit Datum vermerken; `[offen: E-QR…]` in requirements.md durch den Entscheid ersetzen und
     betroffene Kriterien ausdrücklich nachführen (Kriterium, alt, neu, Grund).
   - Bei E-QR4 = B entfällt Welle 48; Requirement 8 bleibt mit Vermerk stehen (keine Umnummerierung).
   - Betrifft die Kriterien 1.3, 2.4, 4.2, 7.3, 8.1 und 8.2; deren Nachweis liefern die Umsetzungsaufgaben.
+  - Erledigt am 17.12.2026 für E-QR1 bis E-QR4 und E-QR6 (jeweils A). E-QR5 bleibt offen und gehört zu 48.2.
 
 - [ ] 47.2 `QrPruefung` in der Domain [Backend]
   - `ki/domain/QrPruefung` und `QrErgebnis` nach design.md «Prüfungen» und «Datenstruktur»; `QrDaten.parse` nutzt sie.
@@ -46,13 +47,13 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
     den Muster-Regeln; Sicherheit der Belegnummer nach E-QR2; `herkunft` `QR_S1`.
   - JUnit `RechnungsinformationenTest` mit den Beispielen der Syntaxdefinition; Szenarien mit synthetischen Belegen,
     darunter ein Fremdbeleg mit Nummer im Muster des Mandanten.
-  - _Anforderungen: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8_
-  - _Abhängig von: 47.2, 47.7_
+  - _Anforderungen: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9_
+  - _Abhängig von: 47.3, 47.7_
 
 - [ ] 47.5 Zahlungspflichtiger bei eigenen Belegen [Backend]
   - Name aus Zeile 21 nur bei eigenem Beleg als Partner; Adresse nicht lesen.
   - _Anforderungen: 3.1, 3.2, 3.3_
-  - _Abhängig von: 47.2_
+  - _Abhängig von: 47.3_
 
 - [ ] 47.6 Mehrere Codes [Backend]
   - `ZxingQrLeser` liefert alle unterschiedlichen Payloads in Seitenreihenfolge innerhalb der Frist; massgebender Code
@@ -89,6 +90,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Abhängig von: 47.4, 47.5, 47.6_
 
 - [ ] 47.11 Golden-Lauf nach der Umsetzung [Fabian]
+  - Vor dem Deploy und mit frischem Prüfteil, weil die geänderte Nachbearbeitung die `GATE_KENNUNG` nicht ändert.
   - `GoldenDatensatzIT` manuell wie in Gate 0; im PR nur die Zahlen des Ergebnisses, keine Angaben zu einzelnen Belegen.
   - _Anforderungen: 7.4_
   - _Abhängig von: 47.3, 47.4, 47.5, 47.6_

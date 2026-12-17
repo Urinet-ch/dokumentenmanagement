@@ -14,7 +14,7 @@ sicher, und dieselbe Rechnung aus zwei Quellen wird über Konto, Referenz und Be
 Grundlage ist der Auftrag von Fabian vom 17.12.2026. Fachliche Grundlagen sind die Schweizer Implementation Guidelines
 QR-Rechnung (IG) Version 2.3, gültig seit 22.11.2025, und Version 2.4, gültig ab 14.11.2026, sowie die
 Syntaxdefinition der Rechnungsinformationen von Swico (S1), Version 1.2. Die Entscheide E-QR1 bis E-QR6 stehen in
-`design.md`, Abschnitt «Entscheide», und sind offen, bis Fabian sie in Aufgabe 47.1 festhält.
+`design.md`, Abschnitt «Entscheide»; E-QR1 bis E-QR4 und E-QR6 hat Fabian am 17.12.2026 entschieden, E-QR5 ist offen.
 
 Abgrenzung: Das Archiv markiert nie eine Rechnung als bezahlt und liest keinen Zahlstatus aus dem Code. Der KI-Aufruf
 bleibt bestehen (Art, Titel, Vertraulichkeit, Tags und alle Felder ohne Code kommen weiter aus dem Modell); Prompt und
@@ -59,8 +59,8 @@ gelesener oder manipulierter Code keinen Vorschlag verfälscht.
    und den Wert des Codes nur vorschlagen, wenn die KI für dieses Feld keinen Wert hat. In beiden Fällen SOLL das Feld
    Sicherheit 0 tragen und im Eingangskorb als «bitte prüfen» mit Grund markiert sein. Das Konto des Codes SOLL das
    Archiv weder für die Bestimmung des Ausstellers (Spec 01, 7.5 und 7.12), den Partnerabgleich (Spec 01, 7.4), die
-   Auswahl der Korrekturbeispiele (Spec 01, 7.9) noch für Requirement 5 verwenden. Ob das für den ganzen Code oder je
-   Feld gilt, legt E-QR1 fest [offen: E-QR1].
+   Auswahl der Korrekturbeispiele (Spec 01, 7.9) noch für Requirement 5 verwenden. Das gilt für alle Felder des Codes,
+   nicht nur für das fehlerhafte (E-QR1 = A).
 4. Das Archiv SOLL Codes mit Adresstyp `S` und `K` lesen; der Adresstyp `K` allein macht einen Code nicht ungültig,
    weil der Bestand Rechnungen von vor dem 22.11.2025 enthält. Nachweis: JUnit.
 5. FALLS ein Code mehr als 997 Zeichen hat oder ein verwendetes Feld die Länge nach IG überschreitet, DANN SOLL das
@@ -89,8 +89,10 @@ Fälligkeit haben.
    eCH-0097) und als Fälligkeit das Belegdatum aus `/11/` plus die Tage der Kondition mit 0 % Skonto aus `/40/`.
 3. FALLS `/11/` fehlt oder kein gültiges Datum ist oder `/40/` keine Kondition mit 0 % Skonto enthält, DANN SOLL das
    Archiv keine Fälligkeit aus den Rechnungsinformationen ableiten; der Wert der KI bleibt. Nachweis: JUnit.
-4. Die Sicherheit der Belegnummer aus `/10/` SOLL E-QR2 folgen [offen: E-QR2]; Belegdatum, UID und Fälligkeit aus den
-   Rechnungsinformationen tragen Sicherheit 1.0.
+4. Belegnummer aus `/10/` und Belegdatum aus `/11/` SOLLEN Sicherheit 1.0 tragen, wenn der Wert auch im Volltext steht
+   (beim Datum in einer der üblichen Schreibweisen), sonst höchstens 0.7 (E-QR2 = A). Die Fälligkeit SOLL die
+   Sicherheit des Belegdatums tragen, aus dem sie berechnet ist. Die UID SOLL bei gültiger Prüfziffer Sicherheit 1.0
+   tragen. Nachweis: JUnit.
 5. Das Archiv SOLL die Tags `/20/`, `/31/`, `/32/` und `/33/` nicht übernehmen und nicht speichern. Nachweis: JUnit.
 6. FALLS die Rechnungsinformationen nicht mit `//S1/` beginnen oder ein Tag ungültig ist, DANN SOLL das Archiv nur
    dieses Tag beziehungsweise den ganzen Block übergehen, ohne Fehlversuch und ohne den Code ungültig zu machen.
@@ -99,6 +101,9 @@ Fälligkeit haben.
    ein Fremdbeleg mit einer Nummer im Muster des Mandanten wird nicht umgestuft.
 8. WENN die UID aus `/30/` zu den Kennungen des Mandanten gehört, DANN SOLL sie wie eine eigene UID im Briefkopf zählen
    (Spec 01, 7.5); bei fremden Belegen SOLL sie in den Partnerabgleich (Spec 01, 7.4) eingehen.
+9. FALLS ein gültiger Code den Betrag 0.00 trägt (Mitteilung, nicht zur Zahlung bestimmt), DANN SOLL das Archiv den
+   Betrag wie bisher übernehmen, aber keine Fälligkeit aus den Rechnungsinformationen ableiten; für Requirement 5 gilt
+   der Code als Code ohne Betrag. Nachweis: JUnit.
 
 ### Requirement 3: Zahlungspflichtiger bei eigenen Rechnungen
 
@@ -108,7 +113,8 @@ vorgeschlagen wird, damit Einnahmen sicher dem richtigen Kunden zugeordnet sind.
 #### Acceptance Criteria
 
 1. WENN ein gültiger Code zu einem eigenen Beleg gehört und einen Zahlungspflichtigen trägt, DANN SOLL das Archiv
-   dessen Namen mit Sicherheit 1.0 als Partner vorschlagen und nach Spec 01, 7.4 mit den Kontakten abgleichen.
+   dessen Namen mit Sicherheit 1.0 als Partner vorschlagen und nach Spec 01, 7.4 mit den Kontakten abgleichen. Hat der
+   Name genau 70 Zeichen, kann er abgeschnitten sein und SOLL höchstens Sicherheit 0.7 tragen.
 2. Bei fremden Belegen SOLL das Archiv den Zahlungspflichtigen nicht als Partner verwenden. Nachweis: JUnit.
 3. Das Archiv SOLL die Adresse des Zahlungspflichtigen weder speichern noch protokollieren; ausser dem Namen nach 3.1
    verlässt sie den Lesevorgang nicht. Nachweis: JUnit.
@@ -122,8 +128,9 @@ als sicher übernommen wird.
 
 1. Das Archiv SOLL alle Swiss QR Codes auf den gerenderten Seiten lesen; Codes mit gleichem Inhalt zählen einmal.
    Nachweis: JUnit.
-2. FALLS ein Beleg mehrere unterschiedliche Codes trägt, DANN SOLL das Archiv nach E-QR6 vorgehen [offen: E-QR6] und
-   im Eingangskorb die Anzahl der Codes nennen.
+2. FALLS ein Beleg mehrere unterschiedliche Codes trägt, DANN SOLL das Archiv die Werte des massgebenden Codes
+   (design.md «Ablauf») vorschlagen, Betrag und Referenz als «bitte prüfen» markieren und im Eingangskorb die Anzahl
+   der Codes nennen (E-QR6 = A).
 3. Die bestehende Frist für Rendern und Lesen (Spec 01, design.md «KI») SOLL weiter gelten; reicht sie nicht für alle
    Seiten, gilt, was bis dahin gelesen ist, ohne Fehlversuch. Nachweis: JUnit (`KiVorschlagHandlerFristTest`).
 
@@ -175,9 +182,9 @@ verschlechtert.
    Betrag, Referenz, Namen oder Rechnungsinformationen. Nachweis: JUnit.
 2. Werte aus dem Code SOLLEN nur in neue KI-Vorschläge eingehen; ein bestätigtes Dokument und ein bestehender
    Vorschlag bleiben unverändert, und das Archiv setzt aus dem Code nie einen Zahlstatus.
-3. Die Prüfungen SOLLEN nach E-QR3 umgesetzt werden [offen: E-QR3]; ZXing bleibt die einzige Bibliothek zum Lesen der
+3. Die Prüfungen SOLLEN als eigene Funktionen in `ki/domain` umgesetzt sein (E-QR3 = A); ZXing bleibt die einzige Bibliothek zum Lesen der
    Codes. Nachweis: Dokument.
-4. Nach der Umsetzung SOLL ein Golden-Lauf zeigen, dass Gate 0 weiter erfüllt ist (mindestens 18 von 20
+4. Nach der Umsetzung und vor dem Deploy SOLL ein Golden-Lauf mit frischem Prüfteil zeigen, dass Gate 0 weiter erfüllt ist (mindestens 18 von 20
    zurückgehaltenen Belegen richtig, höchstens 1 Fehler unter den sicheren Feldern). Nachweis: manuell [Fabian].
 5. Der Generator für synthetische Golden-Belege (`tools/golden_synth/`) SOLL Belege mit Rechnungsinformationen S1,
    mit zwei Codes, mit Adresstyp `K` und mit ungültiger Prüfziffer erzeugen können. Nachweis: Dokument (Tests unter
@@ -188,7 +195,8 @@ verschlechtert.
 **User Story:** Als Inhaber möchte ich, dass bei meinen eigenen Rechnungen die Rechnungsnummer aus der QR-Referenz
 bestätigt wird, damit eine eingescannte Kopie sicher der richtigen Rechnung zugeordnet ist.
 
-Dieses Requirement setzt E-QR4 = A voraus [offen: E-QR4].
+Dieses Requirement wird umgesetzt (E-QR4 = A), sobald die Regel aus E-QR5 vorliegt und die Rechnungsnummer eindeutig
+aus der Referenz folgt. Welle 47 hängt nicht davon ab.
 
 #### Acceptance Criteria
 
