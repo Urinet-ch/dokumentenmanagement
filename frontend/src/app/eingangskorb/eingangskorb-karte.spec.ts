@@ -345,6 +345,37 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(erledigt).toEqual([T.erfolgBestaetigt('Rechnung Muster AG')]);
   });
 
+  it('zeigt die lokale Herkunft samt Modell und markiert nur unsichere Vorschlagsfelder', async () => {
+    const modell = 'synthetisches-lokalmodell';
+    await zeigen(
+      dokument({
+        ...MIT_VORSCHLAG,
+        lokalesModell: modell,
+        unsicher: ['betrag'],
+      }),
+    );
+
+    expect(element.querySelector('[data-test=lokal-vorbereitet]')?.textContent).toContain(
+      T.lokalVorbereitet(modell),
+    );
+    expect(element.querySelectorAll('[data-test=bitte-pruefen]')).toHaveLength(1);
+    expect(element.querySelector('[data-feld=betrag] [data-test=bitte-pruefen]')).not.toBeNull();
+    expect(element.querySelector('[data-feld=art] [data-test=bitte-pruefen]')).toBeNull();
+  });
+
+  it.each([undefined, null, {}])(
+    'zeigt ohne Vorschlag trotz lokalem Modell keine lokale Herkunft (%s)',
+    async (vorschlag) => {
+      await zeigen(dokument({ lokalesModell: 'synthetisches-lokalmodell', vorschlag }));
+      expect(element.querySelector('[data-test=lokal-vorbereitet]')).toBeNull();
+    },
+  );
+
+  it('zeigt ohne lokales Modell trotz Vorschlag keine lokale Herkunft', async () => {
+    await zeigen(MIT_VORSCHLAG);
+    expect(element.querySelector('[data-test=lokal-vorbereitet]')).toBeNull();
+  });
+
   it('@req-2.4 zeigt Steuerwerte ausdrücklich als Vorschläge und nicht als bestätigte Markierung', async () => {
     await zeigen(
       dokument({

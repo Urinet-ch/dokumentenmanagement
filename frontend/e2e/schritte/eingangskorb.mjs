@@ -60,6 +60,49 @@ Then(
   },
 );
 
+Then(
+  /^ist die Herkunftskennzeichnung von «([^»]+)» bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
+  { timeout: 120_000 },
+  async function (titel) {
+    const bildordner = process.env.EINGANGSKORB_BILDER;
+    if (bildordner) await mkdir(bildordner, { recursive: true });
+    await eintrag(this, titel).locator('[data-test=lokal-vorbereitet]').waitFor();
+
+    for (const breite of [375, 1280]) {
+      await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+      await this.seite.waitForFunction((viewport) => {
+        const navigation = document.querySelector('mat-sidenav');
+        return (
+          navigation &&
+          !navigation.classList.contains('mat-drawer-animating') &&
+          (viewport < 960 || navigation.classList.contains('mat-drawer-opened'))
+        );
+      }, breite);
+      for (const [schema, farbschema] of [
+        ['hell', 'light'],
+        ['dunkel', 'dark'],
+      ]) {
+        await farbschemaSetzen(this.seite, farbschema);
+        const ueberlauf = await this.seite.evaluate(() =>
+          [document.documentElement, document.querySelector('mat-sidenav-content')].some(
+            (element) => element.scrollWidth > element.clientWidth,
+          ),
+        );
+        const befunde = await axeBefunde(this.seite, null);
+        assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+        assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
+        if (bildordner) {
+          await this.seite.screenshot({
+            path: join(bildordner, `eingangskorb-lokal-vorbereitet-${breite}-${schema}.png`),
+            fullPage: true,
+            animations: 'disabled',
+          });
+        }
+      }
+    }
+  },
+);
+
 // Karten der Dokumente, die das Szenario im echten Archiv angelegt hat (über ihre ID, damit ein weiterer Lauf gegen
 // dasselbe Archiv nicht die Karten früherer Läufe mit demselben Namen trifft); sonst alle Karten.
 const karten = (welt) => {
@@ -80,6 +123,15 @@ Then('ist der Eingangskorb leer', async function () {
   assert.equal((await leer.innerText()).trim(), 'Der Eingangskorb ist leer.');
   assert.equal(await this.seite.locator('[data-test=eintrag]').count(), 0);
 });
+
+Then(
+  /^zeigt der Eintrag «([^»]+)» die Herkunft «lokal vorbereitet» samt Modell «([^»]+)»$/,
+  async function (titel, modell) {
+    const kennzeichnung = eintrag(this, titel).locator('[data-test=lokal-vorbereitet]');
+    await kennzeichnung.waitFor();
+    assert.equal((await kennzeichnung.innerText()).trim(), `lokal vorbereitet · ${modell}`);
+  },
+);
 
 Then(/^sehe ich den echten Eingangskorb-Eintrag «(.+)»$/, async function (titel) {
   await eintrag(this, titel).waitFor({ state: 'visible' });

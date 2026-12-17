@@ -580,10 +580,13 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       (!this.dokument().titel && this.entwurf().titel && this.bittePruefen('titel') ? 1 : 0) +
       this.angaben().filter((z) => this.bittePruefen(z.feld)).length,
   );
+  protected readonly hatVorschlag = computed(
+    () => Object.keys(this.dokument().vorschlag ?? {}).length > 0,
+  );
   /** «Vorschlag vollständig» nur mit Vorschlag, ohne unsichere Felder und ohne fehlende Pflichtangaben der Art. */
   protected readonly vorschlagVollstaendig = computed(
     () =>
-      Object.keys(this.dokument().vorschlag ?? {}).length > 0 &&
+      this.hatVorschlag() &&
       this.unsichereFelder() === 0 &&
       !this.steuerVorschlaege().some(
         (v) => v.bittePruefen || !v.steuerjahr || !v.kategorieCode || v.betrag === null,

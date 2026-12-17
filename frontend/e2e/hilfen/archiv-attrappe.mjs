@@ -273,5 +273,6 @@ export function dokumentAus(zeile, index) {
     seiten: zeile.seiten ? Number(zeile.seiten) : 1,
     vorschlag: status === 'EINGANGSKORB' && Object.keys(vorschlag).length > 0 ? vorschlag : null,
     unsicher: zeile.unsicher ? zeile.unsicher.split(', ') : [],
+    lokalesModell: zeile.lokalesModell || null,
   };
 }
