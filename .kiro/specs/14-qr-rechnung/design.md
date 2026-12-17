@@ -100,13 +100,18 @@ ergibt Belegnummer `10201409`, Belegdatum 12.05.2019, UID `CHE-106.017.086` und 
 2. `QrPruefung` je Payload. Der erste gültige Code ist der **massgebende Code**; gibt es keinen gültigen, ist der erste
    ungültige massgebend und nur Hinweis (1.3).
 3. Prompt: Werte des massgebenden Codes nur, wenn er gültig ist (1.6); sonst «keiner gefunden» wie ohne Code.
-4. Antwort des Modells, danach `VorschlagNachbearbeitung` wie heute mit dem massgebenden gültigen Code.
+4. Antwort des Modells, danach `VorschlagNachbearbeitung` wie heute mit dem massgebenden gültigen Code. Ist der
+   massgebende Code ungültig, erhält sie ihn als eigenen Zustand «Zahlteil vorhanden, Werte nicht verwendbar», nicht als
+   «kein Code»: Die Umstufungen E2 und `QR` unterbleiben, die Art ist «bitte prüfen», den Aussteller bestimmen nur die
+   Kennungen im Text (1.7). Ohne diesen Zustand würde E2 eine Lieferantenrechnung ohne gelesene IBAN und Fälligkeit zur
+   Quittung umstufen.
 5. Neue Schritte in der Nachbearbeitung, in dieser Reihenfolge:
    - Rechnungsinformationen S1: Belegnummer, Belegdatum, UID, Fälligkeit (Requirement 2), danach erst die bestehenden
      Muster-Regeln (2.7) und die Ausstellerprüfung mit der UID (2.8).
    - Eigener Beleg: Name des Zahlungspflichtigen als Partner (Requirement 3).
    - Mehrere unterschiedliche Codes: nach E-QR6 (4.2).
-   - Ungültiger Code: Werte nach E-QR1 (1.3).
+   - Ungültiger Code: Der Wert der KI bleibt; nur wo sie keinen hat, erscheint der Wert des Codes; beides mit
+     Sicherheit 0. Umfang nach E-QR1 (1.3).
    - `herkunft` je übernommenem Feld `QR` (Werte des Codes) oder `QR_S1` (Rechnungsinformationen).
 6. Partnerabgleich (Spec 01, 7.4) mit Name, UID und Konto wie heute.
 
@@ -116,7 +121,18 @@ Kein neues Changeset für die Requirements 1 bis 4 und 6: Der Vorschlag (`dokume
 Objekt `qr` mit `gueltig`, `grund`, `anzahl`, `konto`, `referenztyp` und `referenz` des massgebenden Codes. Name und
 Adresse des Zahlungspflichtigen gehören nicht dazu (3.3).
 
-Requirement 5 vergleicht Konto und Referenz zweier Dokumente. Aufgabe 47.8 prüft, ob dafür `ki_vorschlag.qr` genügt
+Requirement 5 vergleicht Konto und Referenz zweier Dokumente, dazu Betrag und Währung des Codes sowie Belegdatum und
+Belegnummer des Dokuments. Gleiches Konto und gleiche Referenz allein bedeuten nicht dieselbe Rechnung (5.5). Die Stufen:
+
+| Belegdatum | Belegnummer | Betrag und Währung | Stufe |
+| --- | --- | --- | --- |
+| gleich | beliebig | in beiden Codes vorhanden und gleich | `SICHER` |
+| auf einer Seite leer | vorhanden und gleich | in beiden Codes vorhanden und gleich | `SICHER` |
+| gleich oder auf einer Seite leer | alle übrigen Fälle | alle übrigen Fälle | `WAHRSCHEINLICH` |
+| verschieden | vorhanden und gleich | beliebig | `WAHRSCHEINLICH` |
+| verschieden | alle übrigen Fälle | beliebig | keine Dublette über diese Regel |
+
+Die übrigen Regeln aus Spec 09 gelten unverändert. Aufgabe 47.8 prüft, ob dafür `ki_vorschlag.qr` genügt
 (auch bei archivierten Dokumenten vorhanden) oder ob eine Spalte nötig ist; dann kommt ein neues Changeset
 `db/mandant/changesets/<nnn>-qr-konto.xml` mit `dokument_finanz.qr_konto text null` und Index auf
 `(qr_konto, qr_referenz)`, rückwärtskompatibel und ohne Änderung bestehender Changesets (tech.md, Regel 11).
@@ -171,8 +187,9 @@ Anzahl und Grund (7.1).
 - JUnit ohne Quarkus: `QrPruefungTest` (Prüfziffern mit Beispielen der IG, ISO 11649 und eCH-0097; je Grund ein
   Gegenbeispiel; Adresstyp `K`; Länge), `RechnungsinformationenTest` (Beispiele der Syntaxdefinition, Maskierung,
   unbekanntes Tag, fehlende Kondition 0 %), `VorschlagNachbearbeitungTest` (Reihenfolge der Schritte, Muster-Regeln
-  mit `/10/`, Zahlungspflichtiger nur bei eigenen Belegen, E-QR1, E-QR2, E-QR6), `DublettenPruefungTest` (neue Regel,
-  `NON`, verschiedene Art).
+  mit `/10/`, Zahlungspflichtiger nur bei eigenen Belegen, E-QR1, E-QR2, E-QR6; ungültiger Code: Wert der KI vorhanden
+  und leer, Lieferantenbeleg ohne IBAN und Fälligkeit bleibt, eigene Kennung im Text), `DublettenPruefungTest` (jede
+  Zeile der Stufentabelle, zwei Monatsrechnungen mit gleicher Referenz und gleichem Betrag, `NON`, verschiedene Art).
 - Cucumber `features/ki/qr-rechnung.feature` (`@spec-14`) gegen WireMock mit synthetischen Belegen aus
   `tools/golden_synth/`: gültiger Code mit S1, ungültige Prüfziffer, zwei Codes, eigene Rechnung mit Zahlungspflichtigem,
   Fremdbeleg mit Nummer im Muster des Mandanten; `features/ki/qr-dubletten.feature` für Requirement 5.
@@ -203,7 +220,8 @@ Anzahl und Grund (7.1).
 Offen bis Aufgabe 47.1. Je Entscheid Optionen und Empfehlung.
 
 **E-QR1: Was gilt bei einem ungültigen Code?** (1.3)
-- A: Der ganze Code gilt als unsicher; alle seine Werte höchstens als Vorschlag mit Sicherheit 0, Hinweis mit Grund.
+- A: Der ganze Code gilt als unsicher; für alle seine Felder gilt 1.3 (Wert der KI zuerst, Sicherheit 0), Hinweis mit
+  Grund.
 - B: Nur die betroffenen Felder sind unsicher (zum Beispiel falsche Prüfziffer der Referenz: Betrag bleibt sicher).
 - **Empfehlung: A.** Ein Code mit falscher Prüfziffer ist entweder falsch gelesen oder präpariert; beides spricht gegen
   jeden seiner Werte. A ist einfacher zu prüfen und zu erklären.

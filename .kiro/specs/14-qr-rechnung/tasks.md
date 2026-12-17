@@ -34,8 +34,11 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - `ErfassungPrompt.qr` nur mit gültigem Code; `VorschlagNachbearbeitung` nach E-QR1; Objekt `qr` im Vorschlag
     (design.md «Datenmodell»); Logs nur mit ID, Anzahl und Grund.
   - Eintrag des Missbrauchsfalls in `docs/sicherheit/bedrohungsmodell.md`.
-  - Szenarien: gültiger Code wie bisher, ungültige Prüfziffer der Referenz, IBAN mit falscher Prüfziffer.
-  - _Anforderungen: 1.2, 1.3, 1.6, 7.1_
+  - Ungültiger Code als eigener Zustand: keine Umstufung nach E2 oder `QR`, Art «bitte prüfen»; der Wert der KI geht dem
+    Wert des ungültigen Codes vor.
+  - Szenarien: gültiger Code wie bisher, ungültige Prüfziffer der Referenz, IBAN mit falscher Prüfziffer,
+    Lieferantenrechnung mit ungültigem Code ohne gelesene IBAN und Fälligkeit (bleibt Lieferantenbeleg).
+  - _Anforderungen: 1.2, 1.3, 1.6, 1.7, 7.1_
   - _Abhängig von: 47.2_
 
 - [ ] 47.4 Rechnungsinformationen S1 [Backend]
@@ -66,8 +69,10 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
 - [ ] 47.8 Dublettenregel `QR_KONTO_REFERENZ` [Backend]
   - Quelle von Konto und Referenz je Dokument klären (design.md «Datenmodell»); bei Bedarf Changeset `<nnn>` gegen
     `origin/main` zum Zeitpunkt des PR. Regel in `DublettenPruefung`; Repository-Test mit zwei Mandanten.
+  - Stufen nach der Tabelle in design.md «Datenmodell»; Szenario mit zwei Monatsrechnungen gleicher Referenz und gleichen
+    Betrags: keine Dublette, beide lassen sich bestätigen.
   - Nachtrag in Spec 09, design.md «Fachliche Dubletten».
-  - _Anforderungen: 5.1, 5.2, 5.3, 5.4_
+  - _Anforderungen: 5.1, 5.2, 5.3, 5.4, 5.5_
   - _Abhängig von: 47.3_
 
 - [ ] 47.9 Herkunft und Hinweise im Eingangskorb [Frontend]

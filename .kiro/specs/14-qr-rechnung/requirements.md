@@ -9,7 +9,7 @@ den Werten der KI. Ob die Werte gültig sind, prüft es nicht; die Rechnungsinfo
 
 Ziel: Mehr Felder eines Belegs kommen deterministisch aus dem Code statt aus dem Sprachmodell (Belegnummer,
 Belegdatum, Fälligkeit, UID, Partner bei eigenen Rechnungen), ungültige oder manipulierte Codes gelten nicht mehr als
-sicher, und dieselbe Rechnung aus zwei Quellen wird über Konto und Referenz als Dublette erkannt.
+sicher, und dieselbe Rechnung aus zwei Quellen wird über Konto, Referenz und Belegdatum als Dublette erkannt.
 
 Grundlage ist der Auftrag von Fabian vom 17.12.2026. Fachliche Grundlagen sind die Schweizer Implementation Guidelines
 QR-Rechnung (IG) Version 2.3, gültig seit 22.11.2025, und Version 2.4, gültig ab 14.11.2026, sowie die
@@ -55,17 +55,23 @@ gelesener oder manipulierter Code keinen Vorschlag verfälscht.
    (`QrPruefungTest` mit gültigen und je einem verletzten Merkmal).
 2. WENN ein Code alle Prüfungen besteht, DANN SOLL das Archiv seine Werte wie bisher mit Sicherheit 1.0 vor den Werten
    der KI verwenden (Spec 01, 7.11).
-3. FALLS ein Code eine Prüfung nicht besteht, DANN SOLL das Archiv seine Werte höchstens als Vorschlag mit Sicherheit
-   0 übernehmen, die betroffenen Felder im Eingangskorb als «bitte prüfen» mit Grund markieren und das Konto des Codes
-   weder für die Bestimmung des Ausstellers (Spec 01, 7.5 und 7.12), den Partnerabgleich (Spec 01, 7.4), die Auswahl
-   der Korrekturbeispiele (Spec 01, 7.9) noch für Requirement 5 verwenden. Ob das für den ganzen Code oder je Feld
-   gilt, legt E-QR1 fest [offen: E-QR1].
+3. FALLS ein Code eine Prüfung nicht besteht, DANN SOLL das Archiv für jedes betroffene Feld den Wert der KI behalten
+   und den Wert des Codes nur vorschlagen, wenn die KI für dieses Feld keinen Wert hat. In beiden Fällen SOLL das Feld
+   Sicherheit 0 tragen und im Eingangskorb als «bitte prüfen» mit Grund markiert sein. Das Konto des Codes SOLL das
+   Archiv weder für die Bestimmung des Ausstellers (Spec 01, 7.5 und 7.12), den Partnerabgleich (Spec 01, 7.4), die
+   Auswahl der Korrekturbeispiele (Spec 01, 7.9) noch für Requirement 5 verwenden. Ob das für den ganzen Code oder je
+   Feld gilt, legt E-QR1 fest [offen: E-QR1].
 4. Das Archiv SOLL Codes mit Adresstyp `S` und `K` lesen; der Adresstyp `K` allein macht einen Code nicht ungültig,
    weil der Bestand Rechnungen von vor dem 22.11.2025 enthält. Nachweis: JUnit.
 5. FALLS ein Code mehr als 997 Zeichen hat oder ein verwendetes Feld die Länge nach IG überschreitet, DANN SOLL das
    Archiv ihn als ungültig behandeln, ohne ihn weiter zu zerlegen. Nachweis: JUnit.
 6. FALLS ein Code ungültig ist, DANN SOLL das Archiv seine Werte nicht in den Prompt geben; ein gültiger Code geht
    unverändert wie bisher in den Prompt (Spec 01, 7.1). Nachweis: JUnit (`ErfassungPromptTest`).
+7. FALLS ein Beleg nur ungültige Codes trägt, DANN SOLL das Archiv den Zahlteil trotzdem als vorhanden behandeln: Die
+   Umstufung einer Art ohne Zahlungsdaten (Regel E2, Spec 01, design.md «KI»; `ohne_zahlungsdaten_art`) und die
+   Umstufung wegen eines fremden Kontos (Spec 01, 7.12) SOLLEN unterbleiben, und die vorgeschlagene Art SOLL als
+   «bitte prüfen» markiert sein. Den Aussteller SOLLEN in diesem Fall nur die Kennungen des Mandanten im Text
+   bestimmen. Nachweis: JUnit (`VorschlagNachbearbeitungTest`).
 
 ### Requirement 2: Rechnungsinformationen nach Swico S1
 
@@ -131,13 +137,18 @@ Dieses Requirement ergänzt Spec 09, 11.2 um eine Regel; Spec 09, 11.4 bis 11.10
 #### Acceptance Criteria
 
 1. WENN zwei Dokumente desselben Mandanten dieselbe Art haben und gültige Codes mit gleichem Konto und gleicher
-   Referenz vom Typ QRR oder SCOR tragen, DANN SOLL das Archiv eine Dublette mit der Regel `QR_KONTO_REFERENZ` anlegen:
-   Stufe `SICHER`, wenn auch Betrag und Währung gleich sind oder beide Codes keinen Betrag tragen, sonst
-   `WAHRSCHEINLICH`.
+   Referenz vom Typ QRR oder SCOR tragen und 5.5 nicht zutrifft, DANN SOLL das Archiv eine Dublette mit der Regel
+   `QR_KONTO_REFERENZ` anlegen: Stufe `SICHER`, wenn beide Codes einen Betrag tragen, Betrag und Währung gleich sind
+   und zusätzlich das Belegdatum oder die Belegnummer beider Dokumente vorhanden und gleich ist; sonst höchstens
+   `WAHRSCHEINLICH`, insbesondere wenn ein Code keinen Betrag trägt.
 2. Das Archiv SOLL Codes mit Referenztyp `NON` und ungültige Codes für diese Regel nie verwenden. Nachweis: JUnit.
 3. Dokumente verschiedener Art mit gleichem Konto und gleicher Referenz (zum Beispiel Rechnung und Mahnung) SOLLEN über
    diese Regel nicht als Dublette gelten. Nachweis: JUnit.
 4. Das Archiv SOLL auch über diese Regel nie selbst ein Dokument verwerfen (tech.md, Regel 13). Nachweis: Dokument.
+5. FALLS beide Dokumente ein Belegdatum tragen und diese verschieden sind, DANN SOLL das Archiv über diese Regel keine
+   Dublette anlegen, ausser die Belegnummern sind vorhanden und gleich (dann `WAHRSCHEINLICH`). Wiederkehrende
+   Rechnungen (Miete, Abonnement, Akonto, Einzahlungsschein ohne Betrag) verwenden oft jedes Mal dieselbe Referenz;
+   eine Dublette der Stufe `SICHER` würde ihre Bestätigung blockieren (Spec 09, 11.10).
 
 ### Requirement 6: Herkunft im Eingangskorb
 
