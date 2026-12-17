@@ -200,6 +200,28 @@ class ManifestZustaendigTest {
 
     @Test
     @org.junit.jupiter.api.Tag("req-15.5")
+    void bestandOhnePdfaEnthaeltNurDasOriginal() {
+        UUID id = UUID.randomUUID();
+        String originalSha = sha();
+        String originalSchluessel = "archiv/2001/" + id + "/1-original.pdf";
+        List<ManifestDaten.Bestandsdatei> zeilen = zurueckgerollt(() -> {
+            dokument(id, T1);
+            datei(id, 1, "ORIGINAL", "AKTIV", originalSha, originalSchluessel);
+            ausfuehren("update " + MANDANT.schema()
+                    + ".dokument set pdfa_fehlt = true, s3_pdfa = null, s3_version_pdfa = null,"
+                    + " sha256_pdfa = null where id = ?", p -> p.setObject(1, id));
+            return daten.bestandsdateien(T1, T2);
+        });
+
+        assertThat(zeilen).filteredOn(z -> z.eintrag().dokument().equals(id))
+                .singleElement().satisfies(z -> {
+                    assertThat(z.eintrag()).isEqualTo(new ManifestEintrag(id, "original", 1, originalSha, "v1"));
+                    assertThat(z.s3Schluessel()).contains(originalSchluessel);
+                });
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
     void bestandEnthaeltStatuswechselUndErkenntFehlendesDokument() {
         UUID geaendert = UUID.randomUUID();
         UUID geloescht = UUID.randomUUID();
