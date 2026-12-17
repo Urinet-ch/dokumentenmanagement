@@ -40,7 +40,8 @@ eingebunden; die Unit-Tests verwenden ausschliesslich lokale Mock-Server und syn
 **PWA und Mandantentrennung:** Dieser Lauf prüft weder die Bedienung der PWA noch die Trennung angemeldeter
 Mandanten. Der [Browser-Rauchtest](../abnahme/rauchtest-go-pwa.md) beschreibt eine ergänzende automatisierte
 Prüfung mit synthetischen Daten und Testhilfen. Die Prüfung der Mandantenisolation in beide Richtungen bleibt
-gemäss [Go-Checkliste](./privater-mandant-go.md#nach-dem-go-prüfen) separat nachzuweisen.
+gemäss [Go-Checkliste](./privater-mandant-go.md#nach-dem-go-prüfen) separat nachzuweisen;
+der [Ablauf für den 18.12.](./trennungspruefung-18-12.md) beschreibt die Bedienprüfung.
 
 Die Tests lokal ausführen:
 

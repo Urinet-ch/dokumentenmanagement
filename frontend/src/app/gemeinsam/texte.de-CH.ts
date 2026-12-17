@@ -2233,6 +2233,7 @@ export const TEXTE = {
         'Dieses Schema enthält Eigenschaften, die der Feld-Editor nicht darstellen kann. Prüfen und ändern Sie es als JSON.',
       schemaJsonUngueltig: 'Das Zusatz-Schema muss ein gültiges JSON-Objekt sein.',
       feldCode: 'Feldcode',
+      feldCodeBestehendHinweis: 'Der Feldcode kann nach dem Speichern nicht geändert werden.',
       feldName: 'Name',
       feldTyp: 'Typ',
       feldPflicht: 'Pflicht',

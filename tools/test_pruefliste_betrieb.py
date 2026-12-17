@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from tools import pruefliste_betrieb as pb
 from tools import pruefliste_container as pc
+from tools import pruefliste_routen as pr
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKLISTE = ROOT / "docs/sicherheit/pruefliste-betrieb.md"
@@ -137,6 +138,74 @@ class PrueflisteBetriebTest(unittest.TestCase):
                 self.assertNotIn("privat", text)
         with patch.object(pb.subprocess, "run", side_effect=PermissionError("privat")):
             self.assertEqual("NICHT PRÜFBAR", pb.status_hilfspruefung(Path("x"))[0])
+
+    def test_routenvergleich_mit_abweichungen_und_fehlenden_angaben(self):
+        pfad = ROOT / "deploy/infomaniak/oeffentliche-routen.json"
+        soll = pr.soll_lesen(pfad)
+        laufend = {dienst: (regeln, 1) for dienst, regeln in copy.deepcopy(soll).items()}
+        with patch.object(pr, "laufende_dienste", return_value=laufend):
+            self.assertEqual(["S01-ROUTEN api OK Soll=5 Ist=5 Hosts Soll=1 Ist=1",
+                              "S01-ROUTEN kc OK Soll=1 Ist=1 Hosts Soll=1 Ist=1"], pr.pruefen(pfad))
+        geaendert = {
+            "api": (soll["api"] + ["Path(`/gegenprobe`)"], 1),
+            "kc": (["Path(`/gegenprobe`)"], 1),
+            "weiterer": (["Path(`/gegenprobe`)"], 1),
+        }
+        with patch.object(pr, "laufende_dienste", return_value=geaendert):
+            meldungen = pr.pruefen(pfad)
+        self.assertEqual(["S01-ROUTEN api ABWEICHUNG Soll=5 Ist=6 Hosts Soll=1 Ist=1",
+                          "S01-ROUTEN kc ABWEICHUNG Soll=1 Ist=1 Hosts Soll=1 Ist=1",
+                          "S01-ROUTEN weiterer ABWEICHUNG Soll=0 Ist=1 Hosts Soll=0 Ist=1"], meldungen)
+        mit_zwei_hosts = {
+            "api": (soll["api"], 2),
+            "kc": (soll["kc"], 1),
+        }
+        with patch.object(pr, "laufende_dienste", return_value=mit_zwei_hosts):
+            meldungen = pr.pruefen(pfad)
+        self.assertEqual("S01-ROUTEN api ABWEICHUNG Soll=5 Ist=5 Hosts Soll=1 Ist=2", meldungen[0])
+        self.assertNotIn("privat", "\n".join(meldungen))
+        with patch.object(pr, "laufende_dienste", return_value={"api": None, "kc": ([], 0)}):
+            self.assertEqual(["S01-ROUTEN api NICHT PRÜFBAR Soll=5 Ist=? Hosts Soll=1 Ist=?",
+                              "S01-ROUTEN kc NICHT PRÜFBAR Soll=1 Ist=? Hosts Soll=1 Ist=?"], pr.pruefen(pfad))
+        with patch.object(pr, "laufende_dienste", side_effect=pc.NichtPruefbar):
+            self.assertEqual(["S01-ROUTEN NICHT PRÜFBAR Soll=? Ist=?"], pr.pruefen(pfad))
+
+    def test_routenlabels_unterstuetzte_und_unvollstaendige_regeln(self):
+        labels = {
+            "traefik.http.routers.test.rule": "Host(`privat`) && (Path(`/x`) || !PathPrefix(`/y/`))",
+            "traefik.http.routers.weiter.rule": "Host(`PRIVAT`) && Path(`/z`)",
+        }
+        ergebnis = pr.regeln_lesen(labels)
+        self.assertEqual((["(Path(`/x`)||!PathPrefix(`/y/`))", "Path(`/z`)"], 1), ergebnis)
+        self.assertNotIn("privat", repr(ergebnis))
+        labels["traefik.http.routers.andere.rule"] = "Host(`anderer`) && Path(`/a`)"
+        self.assertEqual(2, pr.regeln_lesen(labels)[1])
+        for ungueltig in ("Host(`privat`)", "Host(`privat`) || Path(`/x`)",
+                           "Host(`privat`) && Path(`/x`) || Method(`GET`)",
+                           "Host(`privat`) && (Path(`/x`)",
+                           "Host(`privat`) && Path(`/x`) &&"):
+            with self.subTest(regel=ungueltig), self.assertRaises(pc.NichtPruefbar):
+                pr.regeln_lesen({"traefik.http.routers.test.rule": ungueltig})
+        with self.assertRaises(pc.NichtPruefbar):
+            pr.regeln_lesen({"traefik.http.routers.test.service": "privat"})
+
+    def test_routen_docker_liest_nur_labels_und_unterdrueckt_daten(self):
+        import json
+        container_id = "a" * 64
+        daten = {"running": True, "labels": {
+            "com.docker.compose.service": "api",
+            "traefik.http.routers.test.rule": "Host(`privat`) && Path(`/x`)",
+        }}
+        with patch.object(pc, "docker", side_effect=[container_id, json.dumps(daten)]) as docker:
+            self.assertEqual({"api": (["Path(`/x`)"], 1)}, pr.laufende_dienste())
+        self.assertEqual("ps", docker.call_args_list[0].args[0])
+        self.assertEqual(("inspect", "--format", pr.FELDER, container_id),
+                         docker.call_args_list[1].args)
+        self.assertNotIn(".Config.Env", pr.FELDER)
+        with patch.object(pc, "docker", side_effect=[container_id, "privat"]):
+            with self.assertRaises(pc.NichtPruefbar) as fehler:
+                pr.laufende_dienste()
+        self.assertNotIn("privat", str(fehler.exception))
 
     def test_ausgabe_und_exit_behandeln_unvollstaendige_pruefung(self):
         with patch("sys.argv", ["pruefliste_betrieb.py"]), \

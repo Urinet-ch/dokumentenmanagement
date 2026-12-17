@@ -477,6 +477,24 @@ jobs:
       - name: Regressionstest-Zuordnung prüfen
         run: python3 tools/pruefe_regressionstest_zuordnung.py
 
+  golden-synth:
+    name: Golden-Synthesizer (pytest)
+    if: needs.art.outputs.nur-spec != 'true'
+    needs: art
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Abhängigkeiten installieren
+        run: |
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 12)'
+          python3 -m venv "$RUNNER_TEMP/golden-venv"
+          "$RUNNER_TEMP/golden-venv/bin/python" -m pip install -r tools/golden_synth/requirements.txt
+      - name: Synthetische Tests
+        working-directory: tools/golden_synth
+        run: '"$RUNNER_TEMP/golden-venv/bin/python" -m pytest -q'
+
   frontend:
     name: Frontend (ng test)
     if: needs.art.outputs.nur-spec != 'true'

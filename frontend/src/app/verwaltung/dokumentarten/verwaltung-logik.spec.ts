@@ -59,6 +59,7 @@ describe('Verwaltung: Zusatz-Schema-Editor', () => {
     }
     expect(editor.felder[0]).toMatchObject({
       code: 'status',
+      bestehend: true,
       name: 'Status',
       beschreibung: 'Öffentlichkeitsstufe',
       pflicht: true,
@@ -67,8 +68,9 @@ describe('Verwaltung: Zusatz-Schema-Editor', () => {
         { wert: 'oeffentlich', beschriftung: 'Öffentlich' },
       ],
     });
+    expect(editor.felder.every((feld) => feld.bestehend)).toBe(true);
     const erzeugt = schemaAusFeldern(editor.felder, schema);
-    expect(erzeugt).toMatchObject({
+    expect(erzeugt).toEqual({
       type: 'object',
       required: ['status'],
       additionalProperties: false,
