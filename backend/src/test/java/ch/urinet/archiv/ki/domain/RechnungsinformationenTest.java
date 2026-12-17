@@ -44,8 +44,7 @@ class RechnungsinformationenTest {
         assertThat(anderes.uid()).isNull();
         assertThat(anderes.faelligkeit()).isEqualTo(LocalDate.of(2025, 1, 1));
         assertThat(Rechnungsinformationen.parse("//S1/30/000000030").orElseThrow().uid()).isNull();
-        assertThat(Rechnungsinformationen.parse("//S1/30/000000000").orElseThrow().uid())
-                .isEqualTo("CHE-000.000.000");
+        assertThat(Rechnungsinformationen.parse("//S1/30/000000000").orElseThrow().uid()).isNull();
     }
 
     @Test
@@ -59,6 +58,40 @@ class RechnungsinformationenTest {
                 .orElseThrow().faelligkeit()).isNull();
         assertThat(Rechnungsinformationen.parse("//S1/11/240101/40/0:3x;0:5")
                 .orElseThrow().faelligkeit()).isEqualTo(LocalDate.of(2024, 1, 6));
+    }
+
+    @Test
+    void zahlungsfristIstAufZehnJahreBegrenzt() {
+        assertThat(Rechnungsinformationen.parse("//S1/11/240101/40/0:3650")
+                .orElseThrow().faelligkeit()).isEqualTo(LocalDate.of(2024, 1, 1).plusDays(3650));
+        assertThat(Rechnungsinformationen.parse("//S1/11/240101/40/0:3651")
+                .orElseThrow().faelligkeit()).isNull();
+        assertThat(Rechnungsinformationen.parse("//S1/11/240101/40/0:2147483646")
+                .orElseThrow().faelligkeit()).isNull();
+        assertThat(Rechnungsinformationen.parse("//S1/11/240101/40/0:3651;0:30")
+                .orElseThrow().faelligkeit()).isEqualTo(LocalDate.of(2024, 1, 31));
+    }
+
+    @Test
+    void werteWerdenAmRandBereinigtUndLeereWerteUebergangen() {
+        var daten = Rechnungsinformationen.parse("//S1/10/ 42 /11/ 240101 /30/ 106017086 /40/ 0:30 ")
+                .orElseThrow();
+        assertThat(daten.belegnummer()).isEqualTo("42");
+        assertThat(daten.belegdatum()).isEqualTo(LocalDate.of(2024, 1, 1));
+        assertThat(daten.uid()).isEqualTo("CHE-106.017.086");
+        assertThat(daten.faelligkeit()).isEqualTo(LocalDate.of(2024, 1, 31));
+        assertThat(Rechnungsinformationen.parse("//S1/10/ \t /11/240101").orElseThrow().belegnummer()).isNull();
+    }
+
+    @Test
+    void textdarstellungEnthaeltNurAngabenZurAnwesenheit() {
+        var daten = new Rechnungsinformationen("synthetische-belegnummer", LocalDate.of(2024, 1, 1),
+                "CHE-106.017.086", null);
+        assertThat(daten.toString()).isEqualTo("Rechnungsinformationen[belegnummerVorhanden=true"
+                + ", belegdatumVorhanden=true, uidVorhanden=true, faelligkeitVorhanden=false]");
+        assertThat(new Rechnungsinformationen(null, null, null, null).toString())
+                .isEqualTo("Rechnungsinformationen[belegnummerVorhanden=false"
+                        + ", belegdatumVorhanden=false, uidVorhanden=false, faelligkeitVorhanden=false]");
     }
 
     @Test

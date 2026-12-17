@@ -10,6 +10,17 @@ import java.util.Optional;
  */
 public record Rechnungsinformationen(String belegnummer, LocalDate belegdatum, String uid, LocalDate faelligkeit) {
 
+    // Zehn Jahre begrenzen Zahlungsfristen auf einen plausiblen Zeitraum.
+    private static final int MAX_TAGE = 3650;
+
+    @Override
+    public String toString() {
+        return "Rechnungsinformationen[belegnummerVorhanden=" + (belegnummer != null)
+                + ", belegdatumVorhanden=" + (belegdatum != null)
+                + ", uidVorhanden=" + (uid != null)
+                + ", faelligkeitVorhanden=" + (faelligkeit != null) + "]";
+    }
+
     /**
      * Zerlegt die Tags in einem Durchlauf. Ein wiederholtes ausgewertetes Tag ist nicht eindeutig und bleibt leer.
      * Die Prüfung des Rechnungsbetrags und die Übernahme in den Vorschlag erfolgen ausserhalb dieser Funktion.
@@ -61,7 +72,8 @@ public record Rechnungsinformationen(String belegnummer, LocalDate belegdatum, S
                     werte[index] = null;
                 } else {
                     gesehen[index] = true;
-                    werte[index] = gueltig && !wert.isEmpty() ? wert.toString() : null;
+                    String bereinigt = wert.toString().strip();
+                    werte[index] = gueltig && !bereinigt.isEmpty() ? bereinigt : null;
                 }
             }
         }
@@ -106,7 +118,7 @@ public record Rechnungsinformationen(String belegnummer, LocalDate belegdatum, S
     }
 
     private static String uid(String wert) {
-        if (wert == null || wert.length() != 9) {
+        if (wert == null || wert.length() != 9 || wert.equals("000000000")) {
             return null;
         }
         int[] gewichte = {5, 4, 3, 2, 7, 6, 5, 4};
@@ -148,7 +160,7 @@ public record Rechnungsinformationen(String belegnummer, LocalDate belegdatum, S
                 boolean gueltig = doppelpunkt + 1 < ende;
                 for (int i = doppelpunkt + 1; i < ende; i++) {
                     char zeichen = wert.charAt(i);
-                    if (!ziffer(zeichen) || tage > (Integer.MAX_VALUE - (zeichen - '0')) / 10) {
+                    if (!ziffer(zeichen) || tage > (MAX_TAGE - (zeichen - '0')) / 10) {
                         gueltig = false;
                         break;
                     }
