@@ -1016,6 +1016,10 @@ Requirement 17.
 Echte Belege gehen auch auf diesem Weg erst nach dem Gate 30.1 ins Archiv. Entwicklung und Tests verwenden
 synthetische Belege und warten nicht darauf.
 
+**Upload-Kontingent (Entscheid Fabian 17.12.2026):** Für geprüfte Tokens mit Scope `import` gelten
+standardmässig 200 Upload-Anfragen je Stunde statt 10. Das Bytekontingent von 1024 MB je Stunde,
+die Mandantentrennung und die Webseiten-Sonderregel bleiben unverändert.
+
 **Ausgangslage:** Beim Upload ruft `KiVorschlagHandler` nach der Verarbeitung das Modell einmal auf, höchstens mit einer
 Nachfrage. Ohne KI-Freigabe des Mandanten reiht
 `VerarbeitungSpeichern` keinen Auftrag `KI_VORSCHLAG` ein und das Dokument kommt ohne Vorschlag in den Eingangskorb. `POST /dokumente` nimmt

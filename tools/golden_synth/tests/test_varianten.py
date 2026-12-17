@@ -41,8 +41,8 @@ def test_ohne_schalter_unveraendert():
 
 
 def test_zwei_seeds_unterscheiden_sich_in_partner_und_betrag(eins, zwei):
-    partner = sum(a.partner != b.partner for a, b in zip(eins, zwei))
-    mit_betrag = [(a, b) for a, b in zip(eins, zwei) if a.betrag is not None]
+    partner = sum(a.partner != b.partner for a, b in zip(eins[:50], zwei[:50]))
+    mit_betrag = [(a, b) for a, b in zip(eins[:50], zwei[:50]) if a.betrag is not None]
     betrag = sum(a.betrag != b.betrag for a, b in mit_betrag)
     assert partner >= 45
     assert betrag >= 0.9 * len(mit_betrag)
@@ -60,14 +60,14 @@ def test_schema_verteilung_und_randfaelle(eins, zwei):
         assert daten["varianten"] is True
         assert len(liste) == 50
         for k in KATEGORIEN:
-            teile = Counter(b.teil for b in liste if b.kategorie == k)
+            teile = Counter(b.teil for b in liste[:50] if b.kategorie == k)
             assert teile == {"abstimmen": 6, "zurueckgehalten": 4}, k
         assert PFLICHT_RANDFAELLE <= {r for b in liste for r in b.randfaelle}
 
 
 def test_arten_und_randfaelle_wie_standard(eins):
     standard = generator.belege(1)
-    assert [(b.nr, b.art, b.kategorie, sorted(set(b.randfaelle))) for b in eins] == \
+    assert [(b.nr, b.art, b.kategorie, sorted(set(b.randfaelle))) for b in eins[:50]] == \
            [(b.nr, b.art, b.kategorie, sorted(set(b.randfaelle))) for b in standard]
 
 

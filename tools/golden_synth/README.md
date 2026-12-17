@@ -22,9 +22,15 @@ tools/golden_synth/.venv/bin/pip install -r tools/golden_synth/requirements.txt
 tools/golden_synth/.venv/bin/python -m tools.golden_synth --seed 20261108 --out "$ARCHIV_GOLDEN_DIR/synthetisch"
 ```
 
-Mit `--varianten` wechseln Partner, Beträge, Positionen, Adressen, Formulierungen und Layout je Seed (alles
-erfunden, Prüfziffern und QR-Daten gültig). `erwartet.json` trägt dann `"varianten": true`. Ohne den Schalter bleibt
-die Ausgabe wie bisher. Art-Verteilung, Randfälle und die Teilung 6/4 je Kategorie bleiben gleich.
+Mit `--varianten` wechseln Partner, Beträge, Positionen, Adressen, Formulierungen und Layout je Seed.
+`erwartet.json` trägt dann `"varianten": true`. Die 50 Belege und ihre Sollwerte entsprechen der bisherigen Ausgabe.
+Unabhängig davon ergänzt `--qr-varianten` zehn synthetische QR-Testbelege: S1-Rechnungsinformationen mit
+Maskierungen und ohne 0-%-Kondition,
+zwei Codes auf einem Beleg, Adresstyp `K`, ungültige Referenz-Prüfziffer, Betrag `0.00`, Zahlungspflichtiger bei einer
+eigenen Rechnung und zwei Monatsrechnungen mit gemeinsamem Konto, Referenz und Betrag. Die Namen, Nummern und Konten
+sind erfunden; die Konten verwenden die Institutsnummern des Generators. Die Schalter lassen sich kombinieren.
+Die ursprüngliche Verteilung und Teilung 6/4 je Kategorie beziehen sich weiterhin auf die 50 Standardbelege.
+Für verschiedene Schalterkombinationen separate Ausgabeverzeichnisse verwenden.
 
 Ohne `--out` gilt `$ARCHIV_GOLDEN_DIR/synthetisch`, sonst `~/urinet-archiv-golden/synthetisch`. Ausgabe:
 `belege/<nr>_<kategorie>_<stichwort>.(pdf|jpg|heic)` und `erwartet.json` (Schema: `erwartet.schema.json`).
@@ -75,6 +81,7 @@ QR-Abgleich. Er ist weder eine Gate-Messung noch eine Korrekturquote oder Freiga
 | 21–30 | `EIGENE_RECHNUNG_OFFERTE` | 6 `AUSGANGSRECHNUNG` (`2026-0xx`, QR), 4 `OFFERTE` (`O-2026-0xx`, «gültig bis») |
 | 31–40 | `BEHOERDE_VERSICHERUNG` | `BEHOERDE`, `VERSICHERUNG` (nur Policen), `LIEFERANTENBELEG` (UVG-Prämienrechnung, Mahnung mit Mahngebühr): Akonto, Steuer, Verfügung, UVG, Policen, Mahnung, Brief, Frist, Rückerstattung |
 | 41–50 | `HANDY_FOTO` | gemischt; JPEG, 2 als HEIC (falls `pillow-heif` installiert, sonst JPEG) |
+| 51–60 | QR-Testbelege | zusätzlich und nur mit `--qr-varianten`; nicht Teil der Standardausgabe |
 
 Die Randfälle stehen je Beleg in `randfaelle` (z. B. `datum_franzoesisch`, `rundung_5rp`,
 `gleiche_nummer_1001`, `zwei_belege_nur_vorderer`).

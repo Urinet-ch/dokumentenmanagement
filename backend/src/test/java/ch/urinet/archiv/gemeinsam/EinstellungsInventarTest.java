@@ -109,9 +109,12 @@ class EinstellungsInventarTest {
         assertThat(properties.getProperty("archiv.stapel.seitenanalyse.seitenzeitgrenze")).isEqualTo("30s");
         assertThat(properties.getProperty("archiv.stapel.seitenanalyse.gesamtzeitgrenze")).isEqualTo("10m");
         assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.anfragen-je-fenster")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.import-anfragen-je-fenster"))
+                .isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.bytes-je-fenster")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.zeitfenster")).isEqualTo('b');
         assertThat(properties.getProperty("archiv.upload.grenzen.anfragen-je-fenster")).isEqualTo("10");
+        assertThat(properties.getProperty("archiv.upload.grenzen.import-anfragen-je-fenster")).isEqualTo("200");
         assertThat(properties.getProperty("archiv.upload.grenzen.bytes-je-fenster")).isEqualTo("1024M");
         assertThat(properties.getProperty("archiv.upload.grenzen.zeitfenster")).isEqualTo("1h");
     }

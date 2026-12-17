@@ -429,6 +429,12 @@ public class KonfigurationsVersionSchritte {
         ((ObjectNode) datei.path("einstellungen")).put("geschaeftsjahrEnde", datum);
     }
 
+    @Wenn("in der Datei die Freigabe der KI-Texte umgekehrt ist")
+    public void kiFreigabeUmkehren() {
+        ObjectNode texte = (ObjectNode) datei.path("kiTexte");
+        texte.put("kiFreigegeben", !texte.path("kiFreigegeben").asBoolean());
+    }
+
     @Wenn("in der Datei die Basisversion veraltet ist")
     public void basisversionVeraltet() {
         datei.put("basisVersion", versionVorher + 1);
