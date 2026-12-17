@@ -705,7 +705,11 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       return false;
     }
     const quelle = vorschlag['herkunft'][feld];
-    return quelle === 'QR' || quelle === 'QR_S1';
+    const wert = vorschlag[feld];
+    return (quelle === 'QR' || quelle === 'QR_S1')
+      && (typeof wert === 'string' || (typeof wert === 'number' && Number.isFinite(wert)))
+      && wert !== ''
+      && this.entwurf()[feld] === String(wert);
   }
 
   protected eingang(): string {

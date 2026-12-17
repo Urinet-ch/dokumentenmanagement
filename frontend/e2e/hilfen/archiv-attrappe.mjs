@@ -256,10 +256,10 @@ export function dokumentAus(zeile, index) {
   if (zeile.betrag) vorschlag.waehrung = 'CHF';
   if (zeile.partner) vorschlag.partnerName = zeile.partner;
   if (zeile.belegnummer) vorschlag.belegnummer = zeile.belegnummer;
+  if (zeile.qrReferenz) vorschlag.qrReferenz = zeile.qrReferenz;
   return {
     id: `d-${index + 1}`,
     titel: zeile.titel || null,
-    qrReferenz: zeile.qrReferenz || null,
     dateiname: zeile.dateiname || null,
     eingang: zeile.eingang ? `${zeile.eingang}T08:00:00Z` : '2026-11-08T08:00:00Z',
     quelle: 'UPLOAD',

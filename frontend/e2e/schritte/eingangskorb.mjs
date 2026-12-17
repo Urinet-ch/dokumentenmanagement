@@ -389,6 +389,13 @@ Then(/^zeigt der Eingangskorb die QR-Herkunft und den QR-Prüfhinweis$/, async f
     .locator('.feld:has(#d-1-qrReferenz) [data-test=qr-herkunft]')
     .getByText('aus QR-Rechnung')
     .waitFor();
+  const betrag = qrKarte.locator('#d-1-betrag');
+  await betrag.fill('15.00');
+  assert.equal(await qrKarte.locator('[data-feld="betrag"] [data-test=qr-herkunft]').count(), 0);
+  assert.equal(await qrKarte.locator('.feld:has(#d-1-betrag) [data-test=qr-herkunft]').count(), 0);
+  await betrag.fill('12.5');
+  await qrKarte.locator('[data-feld="betrag"] [data-test=qr-herkunft]').waitFor();
+  await qrKarte.locator('.feld:has(#d-1-betrag) [data-test=qr-herkunft]').waitFor();
 });
 
 Then(/^sind die fehlenden Steuerwerte bei 375 und 1280 px in beiden Farbschemata sichtbar und ohne Layoutfehler$/,

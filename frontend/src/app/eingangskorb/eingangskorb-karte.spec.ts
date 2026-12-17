@@ -312,6 +312,45 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(element.querySelector('app-dubletten-vergleich select')).toBeNull();
   });
 
+  it('zeigt die QR-Herkunft nur beim unveränderten Vorschlagswert', async () => {
+    await zeigen(dokument({
+      vorschlag: {
+        art: 'LIEFERANTENRECHNUNG',
+        betrag: 12.5,
+        belegnummer: 'R-77',
+        herkunft: { betrag: 'QR', belegnummer: 'QR_S1', faelligkeit: 'QR' },
+      },
+    }));
+    const uebersicht = () => element.querySelector('[data-feld="betrag"] [data-test=qr-herkunft]');
+    expect(uebersicht()).not.toBeNull();
+    await klicken(T.aendern);
+    const betrag = element.querySelector<HTMLInputElement>('#d1-betrag')!;
+    const pille = () => betrag.closest('.feld')?.querySelector('[data-test=qr-herkunft]');
+    expect(pille()).not.toBeNull();
+    expect(element.querySelector('#d1-faelligkeit')?.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).toBeNull();
+    betrag.value = '15.00';
+    betrag.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(pille()).toBeNull();
+    expect(uebersicht()).toBeNull();
+    expect(element.querySelector('[data-feld="belegnummer"] [data-test=qr-herkunft]')).not.toBeNull();
+    betrag.value = '12.5';
+    betrag.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(pille()).not.toBeNull();
+    expect(uebersicht()).not.toBeNull();
+  });
+
+  it('zeigt keine QR-Herkunft für einen abweichenden gespeicherten Wert', async () => {
+    await zeigen(dokument({
+      finanz: { betrag: 20, waehrung: 'CHF' },
+      vorschlag: { art: 'LIEFERANTENRECHNUNG', betrag: 12.5, herkunft: { betrag: 'QR' } },
+    }));
+    expect(element.querySelector('[data-feld="betrag"] [data-test=qr-herkunft]')).toBeNull();
+    await klicken(T.aendern);
+    expect(element.querySelector('#d1-betrag')?.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).toBeNull();
+  });
+
   it('zeigt den Vorschlag mit «bitte prüfen» und bestätigt in einem Tipp mit dem ganzen Body', async () => {
     await zeigen(MIT_VORSCHLAG);
     expect(element.textContent).toContain('Rechnung Muster AG');
