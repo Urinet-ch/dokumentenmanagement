@@ -30,6 +30,12 @@ public record QrDaten(String iban, BigDecimal betrag, String waehrung, String re
         this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, betragUngueltig, null);
     }
 
+    @Override
+    public String toString() {
+        return "QrDaten[gueltig=" + (pruefergebnis == null ? null : pruefergebnis.gueltig())
+                + ", grund=" + (pruefergebnis == null ? null : pruefergebnis.grund()) + "]";
+    }
+
     static boolean betragGueltig(String text) {
         return BETRAG.matcher(text).matches();
     }

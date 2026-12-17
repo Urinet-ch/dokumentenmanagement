@@ -10,4 +10,9 @@ public record QrErgebnis(boolean gueltig, Grund grund, String konto, BigDecimal 
     public enum Grund {
         QR_KOPF, QR_LAENGE, QR_KONTO, QR_WAEHRUNG, QR_REFERENZTYP, QR_REFERENZ, QR_BETRAG
     }
+
+    @Override
+    public String toString() {
+        return "QrErgebnis[gueltig=" + gueltig + ", grund=" + grund + "]";
+    }
 }

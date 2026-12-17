@@ -60,6 +60,48 @@ class QrPruefungTest {
     }
 
     @Test
+    void kontoInVierergruppen() {
+        List<String> z = zeilen("CH93 0076 2011 6238 5295 7", "NON", "");
+        assertThat(QrPruefung.pruefen(payload(z)).konto()).isEqualTo(IBAN);
+        assertThat(QrPruefung.pruefen(payload(z)).gueltig()).isTrue();
+        z.set(3, "CH93 0076 2011 6238 5295 70");
+        assertThat(QrPruefung.pruefen(payload(z)).grund()).isEqualTo(QR_LAENGE);
+    }
+
+    @Test
+    void verwendeteFelderMitLeerraum() {
+        List<String> z = zeilen(IBAN, "SCOR", SCOR);
+        for (int i : List.of(0, 1, 2, 4, 5, 18, 19, 20, 21, 27, 28, 29, 30)) {
+            z.set(i, " " + z.get(i) + " ");
+        }
+        z.add(" //S1/10/42 ");
+        QrErgebnis ergebnis = QrPruefung.pruefen(payload(z));
+        assertThat(ergebnis.gueltig()).isTrue();
+        assertThat(ergebnis.waehrung()).isEqualTo("CHF");
+        assertThat(ergebnis.referenztyp()).isEqualTo("SCOR");
+        assertThat(ergebnis.zahlungsempfaenger()).isEqualTo("Lieferant GmbH");
+        assertThat(ergebnis.rechnungsinformationen()).isEqualTo("//S1/10/42");
+    }
+
+    @Test
+    void abschliessendesCr() {
+        assertThat(QrPruefung.pruefen(payload(zeilen(IBAN, "NON", "")) + "\r").gueltig()).isTrue();
+    }
+
+    @Test
+    void textausgabeEnthaeltNurPruefstatus() {
+        QrDaten gueltig = QrDaten.parse(payload(zeilen(IBAN, "SCOR", SCOR))).orElseThrow();
+        assertThat(gueltig.pruefergebnis().toString()).isEqualTo("QrErgebnis[gueltig=true, grund=null]");
+        assertThat(gueltig.toString()).isEqualTo("QrDaten[gueltig=true, grund=null]");
+        QrDaten ungueltig = QrDaten.parse(payload(zeilen(IBAN, "NON", "123"))).orElseThrow();
+        assertThat(ungueltig.pruefergebnis().toString())
+                .isEqualTo("QrErgebnis[gueltig=false, grund=QR_REFERENZ]");
+        assertThat(ungueltig.toString()).isEqualTo("QrDaten[gueltig=false, grund=QR_REFERENZ]");
+        QrDaten ungeprueft = new QrDaten(IBAN, null, "CHF", "SCOR", SCOR, "Lieferant GmbH");
+        assertThat(ungeprueft.toString()).isEqualTo("QrDaten[gueltig=null, grund=null]");
+    }
+
+    @Test
     void fehlergruende() {
         assertThat(QrPruefung.pruefen(null).grund()).isEqualTo(QR_KOPF);
         assertThat(QrPruefung.pruefen("SPC\n0200").grund()).isEqualTo(QR_KOPF);

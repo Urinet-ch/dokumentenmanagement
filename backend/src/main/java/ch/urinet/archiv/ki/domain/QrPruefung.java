@@ -32,9 +32,14 @@ public final class QrPruefung {
         if (z.length < 31) {
             return leer(Grund.QR_KOPF);
         }
+        for (int i = 0; i < z.length && i < MAX_FELD.length; i++) {
+            if (MAX_FELD[i] >= 0) {
+                z[i] = z[i].strip();
+            }
+        }
         String konto = z[3].replace(" ", "").toUpperCase(Locale.ROOT);
-        String referenz = z[28].strip();
-        String betragText = z[18].strip();
+        String referenz = z[28];
+        String betragText = z[18];
         boolean betragGueltig = betragText.isEmpty() || QrDaten.betragGueltig(betragText);
         BigDecimal betrag = betragText.isEmpty() || !betragGueltig ? null : new BigDecimal(betragText);
         Grund grund = null;
@@ -78,15 +83,17 @@ public final class QrPruefung {
             if (i != payload.length() && payload.charAt(i) != '\n') {
                 continue;
             }
-            int ende = i < payload.length() && i > start && payload.charAt(i - 1) == '\r' ? i - 1 : i;
-            int laenge = ende - start;
-            if (zeile < MAX_FELD.length && MAX_FELD[zeile] >= 0 && laenge > MAX_FELD[zeile]) {
-                return true;
-            }
-            if (zeile == 29 || zeile == 31) {
-                mitteilung += laenge;
-                if (mitteilung > 140) {
+            if (zeile < MAX_FELD.length && MAX_FELD[zeile] >= 0) {
+                String feld = payload.substring(start, i).strip();
+                int laenge = zeile == 3 ? feld.replace(" ", "").length() : feld.length();
+                if (laenge > MAX_FELD[zeile]) {
                     return true;
+                }
+                if (zeile == 29 || zeile == 31) {
+                    mitteilung += laenge;
+                    if (mitteilung > 140) {
+                        return true;
+                    }
                 }
             }
             zeile++;
