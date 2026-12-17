@@ -1,6 +1,6 @@
-# Aufgabenstand der Specs 01–13 (16.12.2026)
+# Aufgabenstand der Specs 01–13 (17.12.2026)
 
-**Stand der Taskzählung:** `origin/main` bis zum gemergten PR #1463 (`2ed99089d`).
+**Stand der Taskzählung:** `origin/main` bis zum gemergten PR #1466 (`de6c2f5a0`).
 Grundlage sind die aktuellen
 Taskdateien, die Go/No-go-Unterlage und die dokumentierten Abnahme- und
 Betriebsnachweise. Gezählte Häkchen beschreiben nur den Tasklistenstand:
@@ -19,10 +19,15 @@ sind angelegt und in der Sicherungsliste enthalten. Verwaltungsclient und Mailve
 beide Inhaber sind eingeladen und angemeldet. `mandant pruefen` endete für beide Mandanten mit Exit 0
 bei leerem Startbestand vor dem ersten Manifest. Stufe-A-Buckets und Volumes bestehen noch;
 Bereinigung frühestens am 17.12. ab 13:22 Uhr, nach Prüfung von Frist, Sperren, Inventar und
-Freigabe. Ein erfolgreicher Sicherungslauf und weitere Betriebsnachweise bleiben offen; die
-Taskhaken werden dadurch nicht geändert. Passkeys, Manifeste und Zeitstempel sowie die Alarmzustellung
-bleiben offen. Der Auftragsalarm aus #1449 ist auf `main`, aber nicht deployt; die Bedingungen von
-44.7 bleiben offen.
+Freigabe durch Fabian; die Bereinigung ist nicht erfolgt.
+
+**Nach der ersten Nacht, 17.12.2026:** Die erste tägliche Sicherung mit beiden Mandanten war erfolgreich.
+Das erste Tagesmanifest vom 16.12. wurde für beide Mandanten erzeugt, signiert, mit zwei Zeitstempeln
+und Sperrfrist versehen; die Prüfläufe ergaben keine Abweichung. Laut Fabian sind die Monatsbericht-Mails
+beider Mandanten angekommen; damit sind Versandweg und Empfänger für diese Mails belegt. Der Auftragsalarm
+aus #1449 ist nicht deployt und nicht nachgewiesen; auch der Alarm bei fehlender Sicherung, Restore auf
+Stufe B, Zweitkopie und Passkeys bleiben unbelegt. Die Taskhaken und die offenen Bedingungen von 44.7
+werden dadurch nicht geändert.
 
 ## Übersicht
 
@@ -79,7 +84,7 @@ ist nicht freigegeben, die Bedingungen und der Taskhaken bleiben offen.
 | Sicherung und vollständige Restore-Probe | Spec 01, 31.4 | **teilweise nachgewiesen, insgesamt offen**; der Systemlauf vom 15.12. für `urinet` auf Stufe A genügt für den Wechsel. Zweitkopie und private Restore-Probe auf Stufe B bleiben offen. [Laufnachweis](betrieb/restore-probe-lauf-2026-12.md), [Nachweisentwurf](abnahme/restore-probe-nachweise.md) | verschobene Nachweise vor 31.8 |
 | Überwachung und Alarmierung | Spec 01, 31.5 | **offen**; Auftragsalarm #1449 auf `main`, aber nicht deployt; Zustellung offen. Bis zum Nachweis täglich manuell prüfen; übrige Nachweise unverändert. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) | Auftragsalarme vor 31.8 |
 | Synthetischer Probelauf | Spec 09, 29.10 | **teilweise lokal geprobt**; kein vollständiger Scan, Stage-A-Lauf und Gate nicht bewertet. [Abnahmebericht](abnahme/09-probelauf.md), PR #1262 | vor Schreibstopp 16.12. |
-| Security-Abnahme Priorität 1 | Spec 13, 44.7 | **offen**; Prüfliste, passive Baseline und Berichtsfreigabe fehlen. [Go/No-go](betrieb/go-no-go-18-12.md), [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md) | Bedingungen vor 31.8 |
+| Security-Abnahme Priorität 1 | Spec 13, 44.7 | **offen**; die passive Staging-Baseline ist dokumentiert (#1468), Prüfliste und Berichtsfreigabe bleiben offen. [Go/No-go](betrieb/go-no-go-18-12.md), [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md) | Bedingungen vor 31.8 |
 | Wechsel, Bereinigung und Stufe-B-Start | Spec 01, 31.7 | **teilweise erfolgt, insgesamt offen**; Deploy 16.12., Bereinigung und Nachweise ausstehend. [Wechselprotokoll-Vorlage](abnahme/wechsel-stufe-b-vorlage.md), [Drehbuch](betrieb/wechsel-stufe-b.md) | Bereinigung frühestens 17.12., 13:22 Uhr, nach allen Prüfungen |
 | Go/No-go Stufe B ohne echte Belege | Fabian | **Entscheid Fabian** am 18.12.; die Planung vom 12.12. ist keine erteilte Freigabe. 31.8 betrifft separat echte Belege. [Go/No-go](betrieb/go-no-go-18-12.md), [Tasks](../.kiro/specs/01-archiv-kern/tasks.md) | 18.12. |
 | Leistungsmessung | Spec 01, 31.6 | **offen**; kein Wechsel- oder Go-Gate, aber weiterhin geschuldet. [Messvorbereitung](betrieb/leistungsmessung-stufe-b.md) | nach dem Start |
@@ -90,7 +95,7 @@ Sperren abgelaufen sind und seit dem letzten Upload mindestens 24 Stunden
 vergangen sind; andernfalls ist die Bereinigung zu verschieben. Ein
 PR, Merge oder grüner Repository-Test belegt keinen erfolgreichen Betrieb.
 
-**Fabian / Infra nach dem Deploy:** Wechselrelevante Nachweise zu Sicherung,
+**Fabian / Infra nach dem Deploy:** Verbleibende wechselrelevante Nachweise zu
 Restore, Überwachung und synthetischem Probelauf erbringen und bewerten;
 nicht prüfbare Punkte der erfolgten Mandantenprüfung und den Schreibschutz separat
 nachweisen. [Go/No-go](betrieb/go-no-go-18-12.md),
@@ -100,10 +105,10 @@ Zweitkopie, private Restore-Probe, Fehlerauftragsalarme und die genannten
 Bedingungen zu 44.7 bleiben vor 31.8 nachzuweisen (Entscheid Fabian 16.12.2026).
 [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md).
 
-**Als Nächstes:** Passkeys, Manifeste, Zeitstempel und Alarmzustellung nachweisen.
+**Als Nächstes:** Passkeys und die noch offenen Alarmzustellungen nachweisen.
 Am 17.12. frühestens ab 13:22 Uhr nach erfolgreicher Vorprüfung, Freigabe und
-erfüllten Fristen und Sperren den Stufe-A-Bestand bereinigen; erste Sicherung separat
-nachweisen. Bei fehlendem Nachweis oder nicht erfüllter Frist: Bereinigung verschieben.
+erfüllten Fristen und Sperren den Stufe-A-Bestand bereinigen. Bei fehlendem Nachweis
+oder nicht erfüllter Frist: Bereinigung verschieben.
 Am 18.12. folgen Rauchtest,
 Bewertung und Fabians Go/No-go ohne echte Belege. [Go/No-go](betrieb/go-no-go-18-12.md),
 [Rückweg](betrieb/rueckweg-wechsel.md).
@@ -189,15 +194,20 @@ Abhängigkeiten der Specs.
 ### Nachträge ab #1460
 
 #1460 ergänzt einen Download-Test, #1459 die lesende Bucket-Zuordnung und #1463 den
-Aufgaben- und Betriebsstand. Der Gate-Lauf mit Prompt v8 (#1462) erfüllt beide Kriterien
-mit 18/20 Belegen und keinem falschen Feld ab Schwelle 0.8. Fabian hat v8 am 16.12.
-abgenommen; die Übernahme der Gate-Kennung ist in #1464 vorgesehen, noch nicht auf diesem
-Stand von `main`. Die neue `GATE_KENNUNG` wird erst nach dem nächsten Deploy wirksam.
-Die Abnahme ersetzt weder das Go für echte Belege noch die private
-KI-Freigabe. Die Taskzählung bleibt bei 294 erledigten und 107 offenen Checkboxen.
+Aufgaben- und Betriebsstand. Fabian hat Prompt v8 nach dem Gate-Lauf (#1462) am 16.12.
+abgenommen. #1464 hat die Gate-Kennung auf `main` übernommen; die neue `GATE_KENNUNG`
+wird erst nach dem nächsten Deploy wirksam. Die Abnahme ersetzt weder das Go für echte
+Belege noch die private KI-Freigabe.
+
+Seit #1463 folgten #1468 (passive Baseline), #1464 (Gate-Kennung), #1470 (PWA),
+#1471 (Umfang des Go-Rauchtests), #1472 (Überwachungstests), #1473 (Restore-Tests),
+#1474 (Prüflauftest), #1475 (Review-Punkte), #1476 (Browser-Tests), #1465
+(Geschäftsjahr und Gate-Stand), #1461 (Testabgleich) und #1466 (weitere Tests).
+Die erneute Zählung ergibt 294 erledigte und 107 offene Checkboxen; die Merges ersetzen
+keine offenen Betriebsnachweise.
 
 Die vollständigen Aufgaben, Abhängigkeiten und allfälligen Teilnachweise stehen
 in den verlinkten `tasks.md`-Dateien. Für Spec 08 ist der Status im
 [Design](../.kiro/specs/08-loeschung-revdsg/design.md) festgehalten.
 
-**Stand 16.12.2026.**
+**Stand 17.12.2026.**

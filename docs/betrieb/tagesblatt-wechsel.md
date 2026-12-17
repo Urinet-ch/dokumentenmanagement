@@ -9,11 +9,18 @@ noch. Stufe B wurde um 14:07 Uhr mit Deploy-Lauf `49801679314` und Commit `38702
 abweichend von der geplanten Reihenfolge vor der Bereinigung. Beide Mandanten sind angelegt und
 in der Sicherungsliste enthalten. Verwaltungsclient und Mailversand sind eingerichtet; beide Inhaber
 sind eingeladen und angemeldet. `mandant pruefen` endete für beide mit Exit 0 bei leerem Startbestand
-vor dem ersten Manifest; nicht prüfbare Punkte bleiben separat nachzuweisen. Passkeys, erster
-B-Sicherungslauf, Manifeste, Zeitstempel und Alarmzustellung bleiben offen, ebenso die Bedingungen
-von 44.7. Auftragsalarm #1449 ist auf `main`, aber nicht deployt. Bereinigung frühestens am
+vor dem ersten Manifest; nicht prüfbare Punkte bleiben separat nachzuweisen. Die Bedingungen
+von 44.7 bleiben offen. Auftragsalarm #1449 ist auf `main`, aber nicht deployt. Bereinigung frühestens am
 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-,
-Inventar- und Freigabeprüfung; die tatsächliche letzte Schreibaktivität bleibt zu prüfen.
+Inventar- und Freigabeprüfung durch Fabian; die tatsächliche letzte Schreibaktivität bleibt zu prüfen.
+Die Bereinigung ist nicht erfolgt.
+
+**Nach der ersten Nacht, 17.12.2026:** Die erste tägliche Sicherung mit beiden Mandanten war erfolgreich.
+Das erste Tagesmanifest vom 16.12. wurde je Mandant erzeugt, signiert und mit zwei Zeitstempeln und
+Sperrfrist versehen; die Prüfläufe ergaben keine Abweichung. Laut Fabian sind die Monatsbericht-Mails
+beider Mandanten angekommen; Versandweg und Empfänger dieser Mails sind belegt. Der Auftragsalarm #1449,
+der Alarm bei fehlender Sicherung, Restore auf Stufe B, Zweitkopie und Passkeys bleiben unbelegt.
+Die Monatsbericht-Mails ersetzen keine Alarmnachweise.
 
 ## Entscheide Fabian vom 16.12.2026
 
@@ -93,8 +100,8 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
    [Rückweg](./rueckweg-wechsel.md).
 
 4. **Stufe B und Mandanten – erledigt am 16.12.** Deploy und Anlage beider Mandanten sowie
-   Aufnahme in die Sicherungsliste sind erfolgt. Schutz, Netz, Konfiguration, erster Sicherungslauf
-   und Zeitstempel bleiben separat nachzuweisen. Keine erneute Anlage ausführen.
+   Aufnahme in die Sicherungsliste sind erfolgt. Erste tägliche Sicherung und Tagesmanifeste sind
+   belegt; Schutz, Netz und Konfiguration bleiben separat nachzuweisen. Keine erneute Anlage ausführen.
 
 5. **Verwaltungsclient und Mailversand – am 16.12. eingerichtet.**
    [Vorlage für Verwaltungsclient und SMTP](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193).
@@ -106,9 +113,9 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
    Details: [Private Go-Checkliste](./privater-mandant-go.md#reihenfolge),
    [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 
-7. **Beide Mandanten und Betriebsnachweise vervollständigen.** Was/Wo: tatsächliche Sicherungsliste,
-   erste vollständige Sicherung samt Zweitkopie, Alarmzustellung, Monitoring, interne Readiness,
-   Netz-/Secret-Prüfung, Manifeste und beide Zeitstempeldienste im geschützten Protokoll belegen. **Gelingt:**
+7. **Beide Mandanten und Betriebsnachweise vervollständigen.** Was/Wo: Zweitkopie,
+   verbleibende Alarmzustellung, Monitoring, interne Readiness und Netz-/Secret-Prüfung im geschützten
+   Protokoll belegen; Sicherung und Tagesmanifeste sind wie oben festgehalten erfolgt. **Gelingt:**
    alle geforderten Betriebsnachweise liegen vor; kein prüfbarer Punkt bleibt offen. **Abbruch:**
    fehlender oder nicht prüfbarer Pflichtnachweis; nicht als bestanden markieren. Private Scan-
    Zuordnung nach dem Deploy prüfen; ohne vollständige Zuordnung bleiben private Scans geschlossen. Details: [Produktivgang-Matrix](./produktivgang-beide-mandanten.md),
