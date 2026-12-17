@@ -76,6 +76,7 @@ public class KiVorschlagSchritte {
 
     private static final String MANDANT = "urinet";
     private static final String PFAD = "/v1/chat/completions";
+    private static final String TEST_UID = "CHE000000001";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Inject
@@ -649,7 +650,7 @@ public class KiVorschlagSchritte {
         Konfiguration vorher = aktuelleKonfiguration(code);
         Konfiguration.Einstellungen einstellungen = new Konfiguration.Einstellungen(
                 vorher.einstellungen().geschaeftsjahrEnde(),
-                new Konfiguration.Kennungen(vorher.einstellungen().kennungen().uid(), List.of("CH9300762011623852957")));
+                new Konfiguration.Kennungen(TEST_UID, List.of("CH9300762011623852957")));
         konfigurationCache.speichern(code, new Konfiguration(vorher.version(), einstellungen, vorher.arten(),
                 vorher.klassifikationen(), vorher.regeln(), vorher.kiTexte(), vorher.dateinamenRegeln(),
                 vorher.steuer()));
@@ -662,6 +663,24 @@ public class KiVorschlagSchritte {
         zeilen[27] = "NON";
         zeilen[28] = "";
         qrPdfMit("Synthetischer Beleg", String.join("\n", zeilen));
+    }
+
+    @Angenommen("der Mandant ist als Kontakt mit seiner UID erfasst")
+    public void mandantAlsKontakt() throws Exception {
+        andererKontakt = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Mandant", null);
+        try (var verbindung = datenbank.get().getConnection();
+             var update = verbindung.prepareStatement("update m_urinet.kontakt set uid = ? where id = ?")) {
+            update.setString(1, TEST_UID);
+            update.setObject(2, andererKontakt);
+            assertThat(update.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("das Sprachmodell schlägt die UID des Mandanten als Partner vor")
+    public void modellMitMandantenUid() throws Exception {
+        ObjectNode vorschlag = (ObjectNode) JSON.readTree(modellVorschlag("AUSGANGSRECHNUNG", "2026-004", "INTERN"));
+        vorschlag.put("partnerUid", TEST_UID);
+        modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(JSON.writeValueAsString(vorschlag)))));
     }
 
     @Angenommen("ein Beleg als gescanntes PDF mit «{}» und einem Swiss QR Code über CHF {word} mit falscher Prüfziffer der {word}")

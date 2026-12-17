@@ -1,5 +1,7 @@
 package ch.urinet.archiv.ki.domain;
 
+import ch.urinet.archiv.gemeinsam.domain.Normalisierer;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -144,34 +146,45 @@ public final class VorschlagNachbearbeitung {
             QrDaten q = qrGueltig.get();
             waehrung = q.waehrung();
             sicherheit.put(Feld.WAEHRUNG, BigDecimal.ONE);
+            herkunft.put(Feld.WAEHRUNG.schluessel(), "QR");
             if (betrag(q.betrag()) != null) {
                 betrag = betrag(q.betrag());
                 sicherheit.put(Feld.BETRAG, BigDecimal.ONE);
+                herkunft.put(Feld.BETRAG.schluessel(), "QR");
             }
             if (q.referenz() != null) {
                 qrReferenz = q.referenz();
                 sicherheit.put(Feld.QR_REFERENZ, BigDecimal.ONE);
+                herkunft.put(Feld.QR_REFERENZ.schluessel(), "QR");
             }
             // Zahlungsempfänger ist nur bei fremden Belegen die Gegenpartei
             if (!qrVomMandant) {
                 partner = q.zahlungsempfaenger();
                 partnerIban = q.iban();
                 sicherheit.put(Feld.PARTNER, BigDecimal.ONE);
+                if (!leer(partner)) {
+                    herkunft.put(Feld.PARTNER.schluessel(), "QR");
+                }
+                if (!leer(partnerIban)) {
+                    herkunft.put("partnerIban", "QR");
+                }
             }
         }
 
         Rechnungsinformationen s1 = qrGueltig.map(QrDaten::pruefergebnis)
                 .flatMap(e -> Rechnungsinformationen.parse(e.rechnungsinformationen())).orElse(null);
         if (s1 != null) {
+            String textOhneS1 = text == null ? null : text.replaceAll("(?m)//S1/[^\\r\\n\\f]*", "");
             if (!leer(s1.belegnummer()) && !s1.belegnummer().matches("0+")) {
                 belegnummer = s1.belegnummer();
-                sicherheit.put(Feld.BELEGNUMMER, imText(text, belegnummer) ? BigDecimal.ONE : BELEGNUMMER_HOECHSTENS);
+                sicherheit.put(Feld.BELEGNUMMER, imText(textOhneS1, Pattern.quote(belegnummer))
+                        ? BigDecimal.ONE : BELEGNUMMER_HOECHSTENS);
                 herkunft.put(Feld.BELEGNUMMER.schluessel(), "QR_S1");
             }
             if (s1.belegdatum() != null) {
                 datum = s1.belegdatum();
                 BigDecimal datumSicherheit = datum.isAfter(eingang) ? BigDecimal.ZERO
-                        : datumImText(text, datum) ? BigDecimal.ONE : BELEGNUMMER_HOECHSTENS;
+                        : datumImText(textOhneS1, datum) ? BigDecimal.ONE : BELEGNUMMER_HOECHSTENS;
                 sicherheit.put(Feld.DATUM, datumSicherheit);
                 herkunft.put(Feld.DATUM.schluessel(), "QR_S1");
                 if (s1.faelligkeit() != null && (qrGueltig.orElseThrow().betrag() == null
@@ -186,18 +199,26 @@ public final class VorschlagNachbearbeitung {
         // Vorrang: Ein QR-Code mit fremder IBAN schliesst den Mandanten als Aussteller aus, auch bei eigener UID im Kopf
         boolean qrFremd = qrGueltig.isPresent() && !qrVomMandant;
         boolean eigeneS1Uid = s1 != null && !leer(s1.uid()) && !leer(mandant.uid())
-                && kompakt(s1.uid()).equals(kompakt(mandant.uid()));
-        boolean aussteller = !qrFremd && (qrVomMandant || eigeneS1Uid || kopfOderFussEnthaeltKennung(text, mandant));
+                && Normalisierer.uid(s1.uid()).equals(Normalisierer.uid(mandant.uid()));
+        boolean aussteller = !qrFremd && (qrVomMandant || kopfOderFussEnthaeltKennung(text, mandant));
         if (aussteller && qrGueltig.isPresent() && qrGueltig.get().pruefergebnis() != null) {
             String zahlungspflichtiger = qrGueltig.get().pruefergebnis().zahlungspflichtiger();
             if (!leer(zahlungspflichtiger)) {
                 partner = zahlungspflichtiger;
+                if (!leer(partnerUid) && !leer(mandant.uid())
+                        && !Normalisierer.uid(mandant.uid()).isEmpty()
+                        && Normalisierer.uid(partnerUid).equals(Normalisierer.uid(mandant.uid()))) {
+                    partnerUid = null;
+                }
+                if (!leer(partnerIban) && enthaeltIban(mandant, partnerIban)) {
+                    partnerIban = null;
+                }
                 sicherheit.put(Feld.PARTNER, zahlungspflichtiger.length() == 70
                         ? ZAHLUNGSPFLICHTIGER_HOECHSTENS : BigDecimal.ONE);
                 herkunft.put(Feld.PARTNER.schluessel(), "QR");
             }
         }
-        if (qrFremd && s1 != null && s1.uid() != null) {
+        if (qrFremd && s1 != null && s1.uid() != null && !eigeneS1Uid) {
             partnerUid = s1.uid();
             herkunft.put("partnerUid", "QR_S1");
         }
@@ -274,6 +295,10 @@ public final class VorschlagNachbearbeitung {
             faelligkeit = null;
             herkunft.remove(Feld.BELEGNUMMER.schluessel());
             herkunft.remove(Feld.FAELLIGKEIT.schluessel());
+            herkunft.remove(Feld.BETRAG.schluessel());
+            herkunft.remove(Feld.WAEHRUNG.schluessel());
+            herkunft.remove(Feld.QR_REFERENZ.schluessel());
+            herkunft.remove("partnerIban");
         }
         Map<String, Object> dynamischeWerte = dynamischeWerte(v, art(arten, art).orElse(null), klassifikationen);
         Map<String, BigDecimal> dynamischeSicherheit = new LinkedHashMap<>();
@@ -443,16 +468,30 @@ public final class VorschlagNachbearbeitung {
         return s == null || s.isBlank() || "null".equalsIgnoreCase(s.strip());
     }
 
-    private static boolean imText(String text, String wert) {
-        return text != null && Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(wert)
-                + "(?![\\p{L}\\p{N}])").matcher(text).find();
+    private static boolean imText(String text, String muster) {
+        return text != null && Pattern.compile("(?<![\\p{L}\\p{N}])(?<![\\p{L}\\p{N}][./'\\-])"
+                + muster + "(?![\\p{L}\\p{N}])(?![./'\\-][\\p{L}\\p{N}])",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text).find();
     }
 
     private static boolean datumImText(String text, LocalDate datum) {
-        return Stream.of("d.M.uuuu", "dd.M.uuuu", "d.MM.uuuu", "dd.MM.uuuu", "d. M. uuuu",
-                        "d.M.uu", "dd.MM.uu", "d/M/uuuu", "dd/MM/uuuu", "uuuu-MM-dd")
+        boolean numerisch = Stream.of("d.M.uuuu", "dd.M.uuuu", "d.MM.uuuu", "dd.MM.uuuu",
+                        "d.M.uu", "dd.M.uu", "d.MM.uu", "dd.MM.uu",
+                        "d/M/uuuu", "dd/MM/uuuu", "uuuu-MM-dd")
                 .map(muster -> datum.format(DateTimeFormatter.ofPattern(muster, Locale.ROOT)))
-                .anyMatch(wert -> imText(text, wert));
+                .map(wert -> Pattern.quote(wert).replace(".", "\\E\\.\\h*\\Q"))
+                .anyMatch(muster -> imText(text, muster));
+        if (numerisch) {
+            return true;
+        }
+        return Stream.of(Locale.GERMAN, Locale.FRENCH, Locale.ITALIAN).anyMatch(sprache -> {
+            String monat = datum.format(DateTimeFormatter.ofPattern("MMMM", sprache));
+            String tag = Integer.toString(datum.getDayOfMonth());
+            String zusatz = sprache.equals(Locale.GERMAN) ? "\\." : sprache.equals(Locale.FRENCH)
+                    && datum.getDayOfMonth() == 1 ? "(?:er)?" : "";
+            return imText(text, Pattern.quote(tag) + zusatz + "\\h+" + Pattern.quote(monat)
+                    + "\\h+" + datum.getYear());
+        });
     }
 
     private static LocalDate datum(String s) {
