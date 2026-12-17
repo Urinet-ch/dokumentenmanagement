@@ -226,7 +226,8 @@ class RealmExportKeycloakTest {
         assertThat(new PwaBrowser(erlaubt + "/rueckruf").scopeAnfordern("openid").statusCode()).isEqualTo(200);
         HttpResponse<String> antwort = new PwaBrowser(andere.toString()).scopeAnfordern("openid");
         assertThat(antwort.statusCode()).isEqualTo(400);
-        assertThat(antwort.body()).contains("Invalid parameter: redirect_uri");
+        // Fehlerseite statt Anmeldeformular; der Parametername ist unabhängig von der Sprache der Seite
+        assertThat(antwort.body()).contains("data-page-id=\"login-error\"", "redirect_uri");
         assertThat(antwort.headers().firstValue("location")).isEmpty();
     }
 
