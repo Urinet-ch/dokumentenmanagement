@@ -167,6 +167,7 @@ def yaml_override(temp, project, db_image, migration_image, api_image, *, migrat
         f"    image: {api_image}",
         "    environment:",
         "      ARCHIV_ROLLE: api",
+        '      ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: "urinet,fabian-aschwanden"',
         '      ARCHIV_KEYCLOAK_ADMIN_URL: ""',
         '      QUARKUS_OIDC_TENANT_ENABLED: "false"',
         "    depends_on: !reset []",
@@ -310,7 +311,7 @@ def baue_image(tag, backend, timeout=3600):
         [
             "mvn", "-ntp", "-f", str(backend / "pom.xml"), "package", "-Dmaven.test.skip=true",
             "-Dquarkus.oidc.health.enabled=false", "-Dquarkus.quinoa=false",
-            "-Dquarkus.http.test-port=18989",
+            "-Dquarkus.http.test-port=18998",
         ],
         cwd=backend.parent,
         timeout=timeout,
@@ -667,7 +668,7 @@ mandant_code=$1
 log=/tmp/mandant-anlegen.log
 mvn -o -ntp -f pom.xml -Dmaven.repo.local=/opt/maven-repository \\
   "-Dquarkus.args=mandant anlegen $mandant_code" -Dquarkus.quinoa=false \\
-  -Dquarkus.http.test-port=18989 \\
+  -Dquarkus.http.test-port=18998 \\
   -Dquarkus.s3.aws.credentials.type=anonymous \\
   -Dquarkus.test.continuous-testing=disabled quarkus:dev >"$log" 2>&1 &
 pid=$!
@@ -900,15 +901,28 @@ def mandant_pruefen(project, override, compose_file, mandant) -> tuple[dict[str,
     abweichungen.extend(
         f"{name}: fehlt" for name in sorted(pflichtpunkte - pruefpunkte_nach_name.keys())
     )
-    konfiguration_nicht_ausgewiesen = "Konfiguration" not in pruefpunkte_nach_name
-    if konfiguration_nicht_ausgewiesen:
-        abweichungen.append("Konfiguration: nicht ausgewiesen")
     if abweichungen:
         print("«mandant pruefen» meldet: " + ", ".join(sorted(set(abweichungen))))
     nicht_pruefbar = sum(punkt.get("status") == "NICHT_PRUEFBAR" for punkt in pruefpunkte)
     if not abweichungen and result.returncode == 0:
         print(f"«mandant pruefen»: keine Abweichungen; {nicht_pruefbar} Punkte nicht prüfbar.")
     return pruefpunkte_nach_name, result.returncode != 0 or bool(abweichungen)
+
+
+def mandanten_vergleichen(mandant_code, vorher, nachher) -> bool:
+    schlechter = sorted(
+        name for name, status in vorher.items() if status == "OK" and nachher.get(name) != "OK"
+    )
+    if schlechter:
+        print(
+            f"«mandant pruefen {mandant_code}» nach der Migration schlechter: {', '.join(schlechter)}"
+        )
+        return True
+    print(
+        f"«mandant pruefen {mandant_code}» nach der Migration nicht schlechter: "
+        + ", ".join(f"{name} {status}" for name, status in sorted(nachher.items()))
+    )
+    return False
 
 
 def sicherungskommando_pruefen(project, override, compose_file):
@@ -964,6 +978,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
         override = head_override
         compose_file = head_compose
     mandant_pruefung_abweichend = False
+    pruefpunkte_vor_migration = {}
     try:
         starte_und_warte(project, override, "db", compose_file)
         migration_ausfuehren(project, override, migration_log, compose_file)
@@ -978,6 +993,10 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
             }
             starte_und_warte(project, override, "api", compose_file)
             api_bereit(project, override, compose_file)
+            pruefpunkte_vor_migration = {
+                mandant_code: mandant_pruefen(project, override, compose_file, mandant_code)[0]
+                for mandant_code in PROBE_MANDANTEN
+            }
             dienst_stoppen(project, override, "api", compose_file)
             unterbruch_start = time.monotonic()
             override, compose_file = head_override, head_compose
@@ -992,7 +1011,12 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
             alarm_zustellung_pruefen(project, override, compose_file, alte_auftraege, {})
             neue_auftraege = {}
             for mandant_code in PROBE_MANDANTEN:
-                _, abweichend = mandant_pruefen(project, override, compose_file, mandant_code)
+                pruefpunkte_nach_migration, abweichend = mandant_pruefen(
+                    project, override, compose_file, mandant_code
+                )
+                mandant_pruefung_abweichend |= mandanten_vergleichen(
+                    mandant_code, pruefpunkte_vor_migration[mandant_code], pruefpunkte_nach_migration
+                )
                 mandant_pruefung_abweichend |= abweichend
                 neue_auftraege[mandant_code] = alarm_migration_pruefen(
                     project, override, compose_file, alte_auftraege[mandant_code], mandant_code

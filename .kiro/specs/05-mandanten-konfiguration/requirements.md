@@ -360,6 +360,10 @@ kennen, damit ich keine fremden Kategorien sehe.
    Mandant (8.4), nicht je Feld: Erreicht ein Feld die Schwelle nicht, bleibt die KI für den Mandanten aus, bis
    Prompt, Beschreibungen oder Hinweise angepasst sind und eine neue Stichprobe die Schwelle erreicht. Der
    Verweis `--abnahme` des Kommandos nennt die Auswertung der Stichprobe. Nachweis: manuell [Fabian].
+   **Ausnahme (Entscheid Fabian 17.12.2026):** Der private Mandant `fabian-aschwanden` ist ohne Stichprobe
+   freigegeben. Grundlage ist der Gate-Lauf für `urinet` mit Prompt v8 vom 16.12.2026; für die eigenen Dokumentarten
+   dieses Mandanten ist die Qualität damit nicht nachgewiesen. Der Inhaber bestätigt weiterhin jedes Dokument selbst
+   (Spec 01, 8.2). Die Ausnahme gilt nur für diesen Mandanten und ist kein Muster für weitere Mandanten.
 10. Für die Abnahme nach 8.9 SOLL der Betreiber bei nicht freigegebener KI über ein Admin-Kommando je Mandant einen
     Probelauf mit Höchstzahl von 20 bis 30 verschiedenen Dokumenten und einem Ablaufzeitpunkt starten und vorzeitig
     beenden können. Das Archiv SOLL den Lauf nach Erreichen der Höchstzahl für weitere Dokumente schliessen und

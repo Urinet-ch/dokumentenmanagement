@@ -159,9 +159,9 @@ public class ApiTokenSchritte {
     @Wenn("das Token «{word}» an «{}» sendet")
     public void senden(String name, String pfad) {
         antwort = posten(mitToken(tokens.get(name)), pfad);
-        if (antwort.statusCode() == 202 && (UPLOAD.equals(pfad) || pfad.startsWith(GENERATOR))) {
+        if (antwort.statusCode() == 202 && (uploadPfad(pfad) || pfad.startsWith(GENERATOR))) {
             hochgeladen.computeIfAbsent(tokenMandant.get(name), m -> new ArrayList<>())
-                    .add(UUID.fromString(antwort.path(UPLOAD.equals(pfad) ? "[0].id" : "id")));
+                    .add(UUID.fromString(antwort.path(uploadPfad(pfad) ? "[0].id" : "id")));
         }
     }
 
@@ -505,7 +505,7 @@ public class ApiTokenSchritte {
      * aus {@code ?art=} (sonst {@code PROJEKTDOKUMENT}); die anderen Pfade eine leere Anfrage.
      */
     private static Response posten(RequestSpecification anfrage, String pfad) {
-        if (UPLOAD.equals(pfad)) {
+        if (uploadPfad(pfad)) {
             return anfrage.multiPart("dateien", "probe.pdf", Testdateien.pdf(), "application/pdf").when().post(pfad);
         }
         if (pfad.startsWith(GENERATOR)) {
@@ -515,6 +515,10 @@ public class ApiTokenSchritte {
                     .when().post(GENERATOR);
         }
         return anfrage.when().post(pfad);
+    }
+
+    private static boolean uploadPfad(String pfad) {
+        return UPLOAD.equals(pfad) || pfad.startsWith(UPLOAD + "?");
     }
 
     private RequestSpecification gesendet(String wert) {

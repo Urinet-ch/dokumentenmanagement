@@ -214,6 +214,9 @@ class SicherungExportS3Test {
     private record Referenz(String schluessel, String alteVersion, String neueVersion) {
     }
 
+    private record Sicherungslauf(SicherungBucketExport.InventarPaket inventar, byte[] strom) {
+    }
+
     /** Liest einen oder mehrere hintereinander gehängte Ströme. */
     private static List<Eintrag> lesen(byte[] strom) {
         ByteBuffer puffer = ByteBuffer.wrap(strom);
@@ -253,6 +256,163 @@ class SicherungExportS3Test {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
         export.zuwachs(mandant, "lauf-test", neu, aus);
         return aus.toByteArray();
+    }
+
+    private Sicherungslauf sicherungslauf(SicherungBucketExport export, String laufId, Set<String> vorher) {
+        List<InventarZeile> zeilen = new ArrayList<>();
+        export.inventar(mandant, laufId, zeilen::add);
+        ByteArrayOutputStream strom = new ByteArrayOutputStream();
+        export.zuwachs(mandant, laufId, version -> !vorher.contains(
+                version.schluessel() + "@" + version.versionId()), strom);
+        return new Sicherungslauf(new SicherungBucketExport.InventarPaket(
+                new SicherungBucketExport.InventarKopf(SicherungBucketExport.INVENTAR_FORMAT,
+                        mandant.wert(), laufId), zeilen), strom.toByteArray());
+    }
+
+    private Set<String> versionen(SicherungBucketExport.InventarPaket inventar) {
+        return inventar.zeilen().stream().filter(zeile -> !zeile.loeschmarke())
+                .map(zeile -> zeile.schluessel() + "@" + zeile.versionId()).collect(Collectors.toSet());
+    }
+
+    private Path stromDatei(String name, byte[] strom) throws IOException {
+        Path datei = Files.createTempFile(name, ".bin");
+        datei.toFile().deleteOnExit();
+        Files.write(datei, strom);
+        return datei;
+    }
+
+    @Test
+    void stelltNachArchivierungGeloeschteEingangsversionNichtWiederHer() throws IOException {
+        String eingang = "eingang/2026/" + UUID.randomUUID() + "/original.pdf";
+        String archiv = "archiv/2026/" + UUID.randomUUID() + "/original.pdf";
+        String eingangVersion = put(eingang, "synthetischer Beleg");
+        SicherungBucketExport export = new SicherungBucketExport(ablage());
+        Sicherungslauf voll = sicherungslauf(export, "lauf-voll", Set.of());
+
+        put(archiv, "synthetischer Beleg");
+        verwaltung.deleteObject(r -> r.bucket(bucket).key(eingang).versionId(eingangVersion));
+        Sicherungslauf aktuell = sicherungslauf(export, "lauf-zwei", versionen(voll.inventar()));
+        Path vollDatei = stromDatei("bucket-voll", voll.strom());
+        Path zuwachsDatei = stromDatei("bucket-zuwachs", aktuell.strom());
+        String zielBucket = zielBucketAnlegen(ZIEL_PRAEFIX);
+
+        Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(wiederherstellungsZiel(ZIEL_PRAEFIX),
+                Clock.systemUTC(), KEINE_REFERENZ).wiederherstellen(mandant, aktuell.inventar(),
+                List.of(vollDatei, zuwachsDatei), false);
+
+        assertThat(ergebnis.exitCode()).isZero();
+        assertThat(ergebnis.zaehler().seitherGeloescht()).isEqualTo(1);
+        assertThat(inhalte(zielBucket)).containsExactly(Map.entry(archiv, List.of("synthetischer Beleg")));
+    }
+
+    @Test
+    void stelltVerworfeneEingangsversionNichtWiederHer() throws IOException {
+        String eingang = "eingang/2026/" + UUID.randomUUID() + "/original.pdf";
+        String eingangVersion = put(eingang, "synthetisch verworfener Beleg");
+        SicherungBucketExport export = new SicherungBucketExport(ablage());
+        Sicherungslauf voll = sicherungslauf(export, "lauf-voll", Set.of());
+
+        verwaltung.deleteObject(r -> r.bucket(bucket).key(eingang).versionId(eingangVersion));
+        Sicherungslauf aktuell = sicherungslauf(export, "lauf-zwei", versionen(voll.inventar()));
+        Path vollDatei = stromDatei("bucket-voll", voll.strom());
+        Path zuwachsDatei = stromDatei("bucket-zuwachs", aktuell.strom());
+        String zielBucket = zielBucketAnlegen(ZIEL_PRAEFIX);
+
+        Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(wiederherstellungsZiel(ZIEL_PRAEFIX),
+                Clock.systemUTC(), KEINE_REFERENZ).wiederherstellen(mandant, aktuell.inventar(),
+                List.of(vollDatei, zuwachsDatei), false);
+
+        assertThat(ergebnis.exitCode()).isZero();
+        assertThat(ergebnis.zaehler().seitherGeloescht()).isEqualTo(1);
+        assertThat(inhalte(zielBucket)).isEmpty();
+    }
+
+    @Test
+    void stelltNachBucketwechselNurVersionenDesAusgewaehltenBucketsWiederHer() throws IOException {
+        String alterSchluessel = "archiv/2026/" + UUID.randomUUID() + "/original.pdf";
+        put(alterSchluessel, "alter Bucket");
+        SicherungBucketExport alterExport = new SicherungBucketExport(ablage());
+        Sicherungslauf voll = sicherungslauf(alterExport, "lauf-voll", Set.of());
+
+        String neuerPraefix = "restore-neu-" + UUID.randomUUID().toString().substring(0, 8) + "-";
+        String neuerBucket = mandant.bucket(neuerPraefix);
+        verwaltung.createBucket(r -> r.bucket(neuerBucket).objectLockEnabledForBucket(true));
+        verwaltung.putBucketVersioning(r -> r.bucket(neuerBucket)
+                .versioningConfiguration(v -> v.status(BucketVersioningStatus.ENABLED)));
+        buckets.add(neuerBucket);
+        String neuerSchluessel = "archiv/2026/" + UUID.randomUUID() + "/original.pdf";
+        put(neuerBucket, neuerSchluessel, "neuer Bucket");
+        SicherungBucketExport neuerExport = new SicherungBucketExport(ablage(s3, neuerPraefix, 2));
+        Sicherungslauf aktuell = sicherungslauf(neuerExport, "lauf-neu", versionen(voll.inventar()));
+        Path vollDatei = stromDatei("bucket-voll", voll.strom());
+        Path zuwachsDatei = stromDatei("bucket-zuwachs", aktuell.strom());
+        String zielBucket = zielBucketAnlegen(ZIEL_PRAEFIX);
+
+        Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(wiederherstellungsZiel(ZIEL_PRAEFIX),
+                Clock.systemUTC(), KEINE_REFERENZ).wiederherstellen(mandant, aktuell.inventar(),
+                List.of(vollDatei, zuwachsDatei), false);
+
+        assertThat(ergebnis.exitCode()).isZero();
+        assertThat(ergebnis.zaehler().seitherGeloescht()).isEqualTo(1);
+        assertThat(inhalte(zielBucket)).containsExactly(Map.entry(neuerSchluessel, List.of("neuer Bucket")));
+    }
+
+    @Test
+    void bleibtStrengBeiUeberzaehligerVersionImStromDesAusgewaehltenLaufs() throws IOException {
+        String vorhandenerSchluessel = "archiv/2026/" + UUID.randomUUID() + "/original.pdf";
+        put(vorhandenerSchluessel, "älterer Stand");
+        SicherungBucketExport export = new SicherungBucketExport(ablage());
+        Sicherungslauf voll = sicherungslauf(export, "lauf-voll", Set.of());
+        List<InventarZeile> inventarZeilen = new ArrayList<>();
+        export.inventar(mandant, "lauf-letzter", inventarZeilen::add);
+        var inventar = new SicherungBucketExport.InventarPaket(
+                new SicherungBucketExport.InventarKopf(SicherungBucketExport.INVENTAR_FORMAT,
+                        mandant.wert(), "lauf-letzter"), inventarZeilen);
+        String spaetererSchluessel = "archiv/2026/" + UUID.randomUUID() + "/original.pdf";
+        put(spaetererSchluessel, "nach dem Inventar");
+        ByteArrayOutputStream letzterStrom = new ByteArrayOutputStream();
+        export.zuwachs(mandant, "lauf-letzter", version -> !versionen(voll.inventar()).contains(
+                version.schluessel() + "@" + version.versionId()), letzterStrom);
+        Path vollDatei = stromDatei("bucket-voll", voll.strom());
+        Path letzterDatei = stromDatei("bucket-letzter", letzterStrom.toByteArray());
+        String zielBucket = zielBucketAnlegen(ZIEL_PRAEFIX);
+
+        Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(wiederherstellungsZiel(ZIEL_PRAEFIX),
+                Clock.systemUTC(), KEINE_REFERENZ).wiederherstellen(mandant, inventar,
+                List.of(vollDatei, letzterDatei), false);
+
+        assertThat(ergebnis.exitCode()).isEqualTo(4);
+        assertThat(ergebnis.zaehler().ueberzaehlig()).isEqualTo(1);
+        assertThat(ergebnis.zaehler().seitherGeloescht()).isZero();
+        assertThat(inhalte(zielBucket)).isEmpty();
+    }
+
+    @Test
+    void bleibtStrengWennEineInventarversionVorDemLetztenStromVerschwindet() throws IOException {
+        SicherungBucketExport export = new SicherungBucketExport(ablage());
+        Sicherungslauf voll = sicherungslauf(export, "lauf-voll", Set.of());
+        String schluessel = "archiv/2026/" + UUID.randomUUID() + "/original.pdf";
+        String version = put(schluessel, "zwischenzeitlich entfernt");
+        List<InventarZeile> inventarZeilen = new ArrayList<>();
+        export.inventar(mandant, "lauf-letzter", inventarZeilen::add);
+        var inventar = new SicherungBucketExport.InventarPaket(
+                new SicherungBucketExport.InventarKopf(SicherungBucketExport.INVENTAR_FORMAT,
+                        mandant.wert(), "lauf-letzter"), inventarZeilen);
+        verwaltung.deleteObject(r -> r.bucket(bucket).key(schluessel).versionId(version));
+        ByteArrayOutputStream letzterStrom = new ByteArrayOutputStream();
+        export.zuwachs(mandant, "lauf-letzter", ignoriert -> true, letzterStrom);
+        Path vollDatei = stromDatei("bucket-voll", voll.strom());
+        Path letzterDatei = stromDatei("bucket-letzter", letzterStrom.toByteArray());
+        String zielBucket = zielBucketAnlegen(ZIEL_PRAEFIX);
+
+        Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(wiederherstellungsZiel(ZIEL_PRAEFIX),
+                Clock.systemUTC(), KEINE_REFERENZ).wiederherstellen(mandant, inventar,
+                List.of(vollDatei, letzterDatei), false);
+
+        assertThat(ergebnis.exitCode()).isEqualTo(4);
+        assertThat(ergebnis.zaehler().fehlendInKette()).isEqualTo(1);
+        assertThat(ergebnis.zaehler().seitherGeloescht()).isZero();
+        assertThat(inhalte(zielBucket)).isEmpty();
     }
 
     @Test

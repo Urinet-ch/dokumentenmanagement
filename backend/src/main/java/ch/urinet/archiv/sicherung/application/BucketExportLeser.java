@@ -56,6 +56,10 @@ public final class BucketExportLeser {
         return List.copyOf(koepfe);
     }
 
+    StromKopf letzterKopf() {
+        return koepfe.getLast();
+    }
+
     public Optional<Objekt> naechstes() throws IOException {
         if (offen != null) {
             throw new IllegalStateException("Vor dem nächsten Objekt muss der Hash geprüft werden");

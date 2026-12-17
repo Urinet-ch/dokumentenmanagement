@@ -30,6 +30,7 @@ public final class EinstellungsInventar {
                     + "(archiv\\.[a-z0-9_-]+(?:\\.[a-z0-9_-]+)*)(?![A-Za-z0-9_.-])");
     private static final Map<String, String> AUSNAHMEN = Map.of(
             "archiv.apps.urinet.ch", "Öffentlicher Hostname, kein Konfigurationsschlüssel.",
+            "archiv.browser-backend", "Nur JUnit-Flag zum Starten des lokalen Browser-Teststacks.",
             "archiv.dump", "Dateiname eines Datenbank-Dumps.",
             "archiv.endpunkt-inventar.generieren", "Nur JUnit-Flag zum Erzeugen des Endpunktinventars.",
             "archiv.einfuehrung", "Schlüssel im Browser-localStorage, keine Backend-Einstellung.",

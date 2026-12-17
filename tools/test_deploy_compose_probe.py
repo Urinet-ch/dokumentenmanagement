@@ -43,7 +43,7 @@ class DeployComposeProbeTest(unittest.TestCase):
             probe.baue_image("beispiel", backend)
             self.assertEqual("synthetisch", (backend / "werkzeug-dienst.py").read_text())
             self.assertIn("!werkzeug-dienst.py", (backend / ".dockerignore").read_text().splitlines())
-            self.assertIn("-Dquarkus.http.test-port=18989", run.call_args_list[0].args[0])
+            self.assertIn("-Dquarkus.http.test-port=18998", run.call_args_list[0].args[0])
 
     def test_isolation_weist_fremde_ressourcen_und_secrets_zurueck(self):
         with tempfile.TemporaryDirectory() as verzeichnis:
@@ -77,7 +77,7 @@ class DeployComposeProbeTest(unittest.TestCase):
                                       Path("head.yml"), Path("base.yml"))
             docker.assert_not_called()
 
-    def test_upgrade_blockiert_nicht_ausgewiesene_konfiguration_nach_rueckweg(self):
+    def test_upgrade_blockiert_pruefpunktabweichung_nach_rueckweg(self):
         with tempfile.TemporaryDirectory() as verzeichnis, \
              patch.object(probe, "pruefe_namen_frei"), \
              patch.object(probe, "pruefe_compose_isolation"), \
@@ -85,7 +85,12 @@ class DeployComposeProbeTest(unittest.TestCase):
              patch.object(probe, "migration_ausfuehren") as migration, \
              patch.object(probe, "mandant_anlegen") as anlegen, \
              patch.object(probe, "alten_fehlerauftrag_anlegen", side_effect=(42, 43)) as alter_auftrag, \
-             patch.object(probe, "mandant_pruefen", return_value=({"Schema": "OK"}, True)) \
+             patch.object(probe, "mandant_pruefen", side_effect=(
+                 ({"Schema": "OK"}, False),
+                 ({"Schema": "OK"}, False),
+                 ({"Schema": "OK"}, True),
+                 ({"Schema": "OK"}, False),
+             )) \
                      as mandant_pruefen, \
              patch.object(probe, "alarm_migration_pruefen") as alarm_pruefen, \
              patch.object(probe, "alarm_zustellung_pruefen") as zustellung, \
@@ -110,8 +115,12 @@ class DeployComposeProbeTest(unittest.TestCase):
             self.assertTrue(all(ruf.args[-2] == base for ruf in anlegen.call_args_list))
             self.assertEqual(["urinet", "fabian-aschwanden"],
                              [ruf.args[-1] for ruf in alter_auftrag.call_args_list])
-            self.assertEqual(["urinet", "fabian-aschwanden"],
-                             [ruf.args[-1] for ruf in mandant_pruefen.call_args_list])
+            self.assertEqual(
+                ["urinet", "fabian-aschwanden", "urinet", "fabian-aschwanden"],
+                [ruf.args[-1] for ruf in mandant_pruefen.call_args_list],
+            )
+            self.assertEqual([base, base, head, head],
+                             [ruf.args[-2] for ruf in mandant_pruefen.call_args_list])
             self.assertEqual(["urinet", "fabian-aschwanden"],
                              [ruf.args[-1] for ruf in alarm_pruefen.call_args_list])
             self.assertEqual([42, 43], [ruf.args[-2] for ruf in alarm_pruefen.call_args_list])
@@ -175,12 +184,22 @@ class DeployComposeProbeTest(unittest.TestCase):
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", args)
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST=", args)
         self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", args)
-        self.assertTrue(any("-Dquarkus.http.test-port=18989" in arg for arg in args))
+        self.assertTrue(any("-Dquarkus.http.test-port=18998" in arg for arg in args))
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", args)
         self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", args)
         self.assertIn("probe", args)
         self.assertEqual("fabian-aschwanden", args[args.index("probe") + 1])
         self.assertTrue(any("mandant anlegen $mandant_code" in arg for arg in args))
+
+    def test_yaml_override_setzt_geschaeftsjahr_regel_fuer_beide_mandanten(self):
+        with tempfile.TemporaryDirectory() as verzeichnis:
+            override = probe.yaml_override(
+                Path(verzeichnis), "kbdep-test", "db", "migration", "api"
+            )
+            self.assertIn(
+                '      ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: "urinet,fabian-aschwanden"',
+                override.read_text(encoding="utf-8"),
+            )
 
     def test_migration_misst_laufzeit(self):
         with tempfile.TemporaryDirectory() as verzeichnis, \
@@ -332,25 +351,14 @@ class DeployComposeProbeTest(unittest.TestCase):
             )
         self.assertTrue(abweichend)
 
-    def test_mandant_pruefen_merkt_fehlenden_konfigurationspunkt_fuer_probe_blocker(self):
-        pflichtpunkte = (
-            "Mandant", "Registerzuordnung", "Schema", "Dokumente", "Seed",
-            "Dokumentarten", "Klassifikationen", "Regeln",
-        )
-        bericht = {"pruefpunkte": [{"name": name, "status": "OK"} for name in pflichtpunkte]}
-        with patch.object(
-            probe.subprocess,
-            "run",
-            return_value=subprocess.CompletedProcess(
-                ["docker"], 0, stdout=json.dumps(bericht) + "\n"
-            ),
-        ):
-            ergebnis, abweichend = probe.mandant_pruefen(
-                "kbdep-test", Path("override.yml"), Path("compose.yml"), "urinet"
+    def test_mandanten_vergleichen_weist_verschlechterung_zurueck(self):
+        vorher = {"Schema": "OK", "Bucket": "NICHT_PRUEFBAR"}
+        self.assertFalse(
+            probe.mandanten_vergleichen(
+                "urinet", vorher, {"Schema": "OK", "Bucket": "NICHT_PRUEFBAR"}
             )
-        self.assertNotIn("Konfiguration", ergebnis)
-        self.assertTrue(abweichend)
-
+        )
+        self.assertTrue(probe.mandanten_vergleichen("urinet", vorher, {"Schema": "FEHLT"}))
 
 
     def test_timeout_beim_entfernen_des_migrationscontainers_raeumt_compose_trotzdem_auf(self):

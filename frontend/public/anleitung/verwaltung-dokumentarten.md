@@ -17,7 +17,7 @@ Im Teil «Zusatzfelder» legen Sie die Felder fest, die eine Art zusätzlich hat
 2. Geben Sie Feldcode, Name und Typ an: «Text», «Ganzzahl», «Dezimalzahl», «Datum», «Ja/Nein», «Auswahl», «Mehrfachauswahl» oder «Liste von Texten». Für eine Auswahl ergänzen Sie die «Werteliste» mit «Wert hinzufügen».
 3. Markieren Sie bei Bedarf «Pflicht» und ergänzen Sie eine Beschreibung.
 
-Feldcodes müssen eindeutig sein und mit einem Kleinbuchstaben beginnen. Enthält das Schema einer Art Eigenschaften, die der Feld-Editor nicht darstellen kann, zeigt die App es als «Zusatz-Schema (JSON)»; dann ändern Sie es nur dort.
+Feldcodes müssen eindeutig sein und mit einem Kleinbuchstaben beginnen. Im Feld-Editor können Sie den Code eines Zusatzfelds bis zum Speichern ändern, danach nicht mehr. Name, Beschreibung und weitere Angaben bleiben änderbar. Enthält das Schema einer Art Eigenschaften, die der Feld-Editor nicht darstellen kann, zeigt die App es als «Zusatz-Schema (JSON)»; dann ändern Sie es nur dort.
 
 ## Löschen oder deaktivieren
 - Wählen Sie «Löschen» und bestätigen Sie «Wirklich löschen?» mit «Löschen».
