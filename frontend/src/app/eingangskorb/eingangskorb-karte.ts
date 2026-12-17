@@ -136,6 +136,10 @@ function steuerVorschlaegeAus(vorschlag: object | null | undefined): SteuerVorsc
   });
 }
 
+function istObjekt(wert: unknown): wert is Record<string, unknown> {
+  return typeof wert === 'object' && wert !== null && !Array.isArray(wert);
+}
+
 const NEU_LADEN = new Set(['STATUS_KONFLIKT', 'VERSION_KONFLIKT', 'NICHT_GEFUNDEN']);
 const IM_FORMULAR: Record<string, string> = {
   BELEGNUMMER_VERGEBEN: 'belegnummer',
@@ -250,6 +254,18 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     });
   }
   protected readonly steuerVorschlaege = computed(() => steuerVorschlaegeAus(this.dokument().vorschlag));
+  protected readonly qrHinweis = computed(() => {
+    const vorschlag = this.dokument().vorschlag;
+    if (!istObjekt(vorschlag) || !istObjekt(vorschlag['qr'])) {
+      return null;
+    }
+    const qr = vorschlag['qr'];
+    if (qr['gueltig'] !== false) {
+      return null;
+    }
+    const grund = typeof qr['grund'] === 'string' ? qr['grund'] : '';
+    return `${this.texte.qr.gruende[grund] ?? this.texte.qr.unbekannt} ${this.texte.qr.bitteVergleichen}`;
+  });
   private readonly steuerjahrVorbelegung = computed(() =>
     steuerjahrVorbelegung(this.entwurf().datum, this.dokument().eingang),
   );
@@ -681,6 +697,15 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
 
   protected bittePruefen(feld: EntwurfFeld): boolean {
     return bittePruefen(this.dokument(), feld);
+  }
+
+  protected qrHerkunft(feld: EntwurfFeld): boolean {
+    const vorschlag = this.dokument().vorschlag;
+    if (!istObjekt(vorschlag) || !istObjekt(vorschlag['herkunft'])) {
+      return false;
+    }
+    const quelle = vorschlag['herkunft'][feld];
+    return quelle === 'QR' || quelle === 'QR_S1';
   }
 
   protected eingang(): string {

@@ -299,6 +299,22 @@ Given(/^der Eingangskorb enthält:$/, function (tabelle) {
   this.archiv.eintraege = tabelle.hashes().map(dokumentAus);
 });
 
+Given(/^der Vorschlag «([^»]+)» hat QR-Herkunftsfelder:$/, function (titel, tabelle) {
+  const dokument = this.archiv.eintraege.find((eintrag) => eintrag.titel === titel);
+  assert.ok(dokument, `Dokument «${titel}» fehlt in der Attrappe.`);
+  dokument.vorschlag ??= {};
+  dokument.vorschlag.herkunft = Object.fromEntries(
+    tabelle.hashes().map(({ feld, herkunft }) => [feld, herkunft]),
+  );
+});
+
+Given(/^der Vorschlag «([^»]+)» enthält einen ungültigen QR-Code «([^»]+)»$/, function (titel, grund) {
+  const dokument = this.archiv.eintraege.find((eintrag) => eintrag.titel === titel);
+  assert.ok(dokument, `Dokument «${titel}» fehlt in der Attrappe.`);
+  dokument.vorschlag ??= {};
+  dokument.vorschlag.qr = { gueltig: false, grund, anzahl: 1 };
+});
+
 Given(/^der Eingangskorb enthält (\d+) Dokumente$/, function (anzahl) {
   this.archiv.eintraege = Array.from({ length: Number(anzahl) }, (_, i) =>
     dokumentAus({ titel: `Beleg ${i + 1}` }, i),
@@ -324,6 +340,55 @@ Then(/^zeigt der Eingangskorb den unbestätigten Steuer-Vorschlag mit Jahr, Kate
   for (const wert of ['2026', 'AUFWAND', '12.35', 'nicht automatisch bestätigt']) {
     assert.ok(text.includes(wert), `Fehlender Vorschlagswert: ${wert}`);
   }
+});
+
+Then(/^zeigt der Eingangskorb die QR-Herkunft und den QR-Prüfhinweis$/, async function () {
+  const qrKarte = eintrag(this, 'QR-Rechnung');
+  for (const feld of ['datum', 'belegnummer', 'betrag']) {
+    await qrKarte.locator(`[data-feld="${feld}"] [data-test=qr-herkunft]`).getByText('aus QR-Rechnung').waitFor();
+  }
+  const unbekannteKarte = eintrag(this, 'Weitere Herkunft');
+  assert.equal(await unbekannteKarte.locator('[data-test=qr-herkunft]').count(), 0);
+
+  const fehlerKarte = eintrag(this, 'QR-Code prüfen');
+  const hinweis = fehlerKarte.locator('[data-test=qr-hinweis]');
+  await hinweis.waitFor();
+  const text = await hinweis.innerText();
+  assert.ok(text.includes('Die Prüfziffer der Referenz im QR-Code stimmt nicht.'));
+  assert.ok(text.includes('Bitte die markierten Werte mit dem Beleg vergleichen.'));
+  assert.equal(text.includes('CH4431999123000889012'), false);
+
+  const bildordner = process.env.EINGANGSKORB_BILDER;
+  if (bildordner) await mkdir(bildordner, { recursive: true });
+  for (const breite of [375, 1280]) {
+    await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+    await this.seite.waitForFunction((viewport) => {
+      const navigation = document.querySelector('mat-sidenav');
+      return navigation && !navigation.classList.contains('mat-drawer-animating')
+        && (viewport < 960 || navigation.classList.contains('mat-drawer-opened'));
+    }, breite);
+    for (const [schema, farbschema] of [['hell', 'light'], ['dunkel', 'dark']]) {
+      await this.seite.emulateMedia({ colorScheme: farbschema });
+      const ueberlauf = await this.seite.evaluate(() =>
+        document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+      assert.deepEqual(await axeBefunde(this.seite, null), [], `${schema}, ${breite}px: axe-Befund`);
+      if (bildordner) {
+        await this.seite.screenshot({
+          path: join(bildordner, `qr-herkunft-${breite}-${schema}.png`),
+          fullPage: true,
+        });
+      }
+    }
+  }
+
+  await qrKarte.getByRole('button', { name: 'Angaben ändern' }).click();
+  await qrKarte.locator('#d-1-qrReferenz').waitFor();
+  await qrKarte
+    .locator('.feld:has(#d-1-qrReferenz) [data-test=qr-herkunft]')
+    .getByText('aus QR-Rechnung')
+    .waitFor();
 });
 
 Then(/^sind die fehlenden Steuerwerte bei 375 und 1280 px in beiden Farbschemata sichtbar und ohne Layoutfehler$/,

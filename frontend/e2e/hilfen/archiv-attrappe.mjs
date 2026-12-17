@@ -259,6 +259,7 @@ export function dokumentAus(zeile, index) {
   return {
     id: `d-${index + 1}`,
     titel: zeile.titel || null,
+    qrReferenz: zeile.qrReferenz || null,
     dateiname: zeile.dateiname || null,
     eingang: zeile.eingang ? `${zeile.eingang}T08:00:00Z` : '2026-11-08T08:00:00Z',
     quelle: 'UPLOAD',

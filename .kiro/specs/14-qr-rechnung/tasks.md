@@ -76,7 +76,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 5.1, 5.2, 5.3, 5.4, 5.5_
   - _Abhängig von: 47.3_
 
-- [ ] 47.9 Herkunft und Hinweise im Eingangskorb [Frontend]
+- [x] 47.9 Herkunft und Hinweise im Eingangskorb [Frontend]
   - Pille «aus QR-Rechnung» und Hinweis nach design.md «Oberfläche» und «Gründe»; Texte in `texte.de-CH.ts`.
   - Anleitung `frontend/public/anleitung/eingangskorb.md` und Hilfe-Katalog nachführen.
   - Browser-Szenarien; Bildschirmfotos 375 und 1280 px hell und dunkel; axe ohne neuen Befund.
