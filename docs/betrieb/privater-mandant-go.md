@@ -83,6 +83,10 @@ Freigabe ist erst nach der Abnahme gemäss [Spec 05, Req 8.9](../../.kiro/specs/
 zulässig. Details zur Startkonfiguration und zu den separat neu zu setzenden Einstellungen stehen in der
 [Produktivgang-Matrix](./produktivgang-beide-mandanten.md#frische-anlage-auf-stufe-b).
 
+**Stand 17.12.2026:** `fabian-aschwanden` ist als Ausnahme von Req 8.9 ohne Stichprobe freigegeben (Entscheid Fabian,
+gesetzt mit dem Admin-Kommando). Dokumente aus der Zeit davor bleiben ohne Vorschlag. Ein Kommando zum Zurücknehmen
+gibt es noch nicht.
+
 Ohne Freigabe werden bei normalen Erfassungen weiterhin Texterkennung und PDF/A-Verarbeitung ausgeführt, aber kein
 KI-Metadatenvorschlag erzeugt; Dokumente kommen ohne Modellvorschlag in den Eingangskorb. Eine regelbasierte
 Dateinamen-Vorauswahl kann davon unabhängig bestehen; Generator-Dokumente folgen ihrem eigenen KI-freien
