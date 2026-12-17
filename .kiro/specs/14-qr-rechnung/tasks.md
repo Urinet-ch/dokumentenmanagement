@@ -67,7 +67,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 7.5_
   - _Abhängig von: 47.1_
 
-- [ ] 47.8 Dublettenregel `QR_KONTO_REFERENZ` [Backend]
+- [x] 47.8 Dublettenregel `QR_KONTO_REFERENZ` [Backend]
   - Quelle von Konto und Referenz je Dokument klären (design.md «Datenmodell»); bei Bedarf Changeset `<nnn>` gegen
     `origin/main` zum Zeitpunkt des PR. Regel in `DublettenPruefung`; Repository-Test mit zwei Mandanten.
   - Stufen nach der Tabelle in design.md «Datenmodell»; Szenario mit zwei Monatsrechnungen gleicher Referenz und gleichen

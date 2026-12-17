@@ -800,6 +800,71 @@ public class KiVorschlagSchritte {
         assertThat(antwort.jsonPath().getList("stufe", String.class)).containsOnly("WAHRSCHEINLICH");
     }
 
+    @Wenn("zwei Belege mit demselben Swiss QR Code über CHF {word} am {word} und am {word} verarbeitet werden")
+    public void qrBelegeVerarbeiten(String betrag, String erstesDatum, String zweitesDatum) throws Exception {
+        String eindeutig = new BigDecimal(betrag).add(new BigDecimal(Math.floorMod(UUID.randomUUID().hashCode(), 9000))
+                .movePointLeft(2)).toPlainString();
+        int nr = 0;
+        for (String datum : List.of(erstesDatum, zweitesDatum)) {
+            nr++;
+            modell = KiWireMock.zuruecksetzen();
+            ObjectNode vorschlag = (ObjectNode) JSON.readTree(
+                    modellVorschlag("LIEFERANTENBELEG", "SYN-" + UUID.randomUUID(), "INTERN"));
+            vorschlag.put("datum", datum);
+            modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(JSON.writeValueAsString(vorschlag)))));
+            qrPdfMit("Lieferant GmbH Beleg " + nr, spc(eindeutig));
+            if (nr == 1) {
+                dublettenErster = id;
+            } else {
+                dublettenZweiter = id;
+            }
+            hilfe.abarbeiten();
+            assertThat(hilfe.kiVorschlag(MANDANT, id).get("ki_vorschlag")).isNotNull();
+        }
+    }
+
+    @Dann("legt das Archiv für beide Belege eine sichere Dublette mit der Regel QR_KONTO_REFERENZ an")
+    public void qrSichereDublette() {
+        assertThat(dubletten(dublettenZweiter)).anySatisfy(d -> {
+            assertThat(d.getString("kandidatId")).isEqualTo(dublettenErster.toString());
+            assertThat(d.getString("regel")).isEqualTo("QR_KONTO_REFERENZ");
+            assertThat(d.getString("stufe")).isEqualTo("SICHER");
+        });
+    }
+
+    @Dann("legt das Archiv für beide Belege keine Dublette mit der Regel QR_KONTO_REFERENZ an und beide lassen sich bestätigen")
+    public void qrKeineDubletteUndBestaetigbar() throws Exception {
+        UUID partner = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Partner " + UUID.randomUUID(), null);
+        List<String> daten = List.of("2026-05-04", "2026-06-04");
+        int stelle = 0;
+        for (UUID beleg : List.of(dublettenErster, dublettenZweiter)) {
+            assertThat(dubletten(beleg)).noneMatch(d -> "QR_KONTO_REFERENZ".equals(d.getString("regel")));
+            var token = Testanmeldung.token("inhaber-" + MANDANT);
+            int version = ((Number) hilfe.kiVorschlag(MANDANT, beleg).get("version")).intValue();
+            var antwort = given().auth().oauth2(token).header("If-Match", "\"" + version + "\"")
+                    .contentType(ContentType.JSON).body(Map.of("art", "LIEFERANTENBELEG", "titel", "Monatsrechnung", "datum", daten.get(stelle++),
+                            "partnerId", partner.toString(), "richtung", "AUSGABE", "betrag", "320.00",
+                            "waehrung", "CHF")).when()
+                    .post("/api/v1/dokumente/" + beleg + "/bestaetigen");
+            assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+        }
+    }
+
+    private List<io.restassured.path.json.JsonPath> dubletten(UUID dokument) {
+        var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + MANDANT))
+                .queryParam("dokumentId", dokument).when().get("/api/v1/dubletten");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        return antwort.jsonPath().getList("$").stream()
+                .map(e -> {
+                    try {
+                        return io.restassured.path.json.JsonPath.from(JSON.writeValueAsString(e));
+                    } catch (Exception ex) {
+                        throw new IllegalStateException(ex);
+                    }
+                })
+                .toList();
+    }
+
     private void bisVorschlag() throws Exception {
         for (int runde = 0; runde < 20; runde++) {
             if (hilfe.kiVorschlag(MANDANT, id).get("ki_vorschlag") != null) {

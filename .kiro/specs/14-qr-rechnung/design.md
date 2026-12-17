@@ -147,10 +147,19 @@ Belegnummer des Dokuments. Gleiches Konto und gleiche Referenz allein bedeuten n
 | verschieden | vorhanden und gleich | beliebig | `WAHRSCHEINLICH` |
 | verschieden | alle übrigen Fälle | beliebig | keine Dublette über diese Regel |
 
-Die übrigen Regeln aus Spec 09 gelten unverändert. Aufgabe 47.8 prüft, ob dafür `ki_vorschlag.qr` genügt
-(auch bei archivierten Dokumenten vorhanden) oder ob eine Spalte nötig ist; dann kommt ein neues Changeset
-`db/mandant/changesets/<nnn>-qr-konto.xml` mit `dokument_finanz.qr_konto text null` und Index auf
-`(qr_konto, qr_referenz)`, rückwärtskompatibel und ohne Änderung bestehender Changesets (tech.md, Regel 11).
+Die übrigen Regeln aus Spec 09 gelten unverändert.
+
+Umsetzung 47.8: Konto und Referenz kommen aus dem gültigen, massgebenden Code im Vorschlag (`ki_vorschlag.qrCode`), nie
+aus `dokument_finanz.konto` oder `qr_referenz`; diese Felder stammen aus der Eingabe und sind an keinen geprüften Code
+gebunden. Das Objekt `qrCode` entsteht nur bei einem gültigen Code und trägt `konto`, `referenztyp`, `referenz` (bei
+`NON` nicht vorhanden), `betrag` (Zeichenkette) und `waehrung`; `qr` bleibt wie in 47.3 ungültigen Codes vorbehalten.
+Der Vorschlag bleibt auch bei bestätigten und archivierten Dokumenten erhalten, deshalb genügt er: kein Changeset
+(die Nummer 233 bleibt frei) und keine Spalte `qr_konto`. «Massgebend» ist bis 47.6 der erste gültige Code.
+Dokumente ohne `qrCode` nehmen an der Regel nicht teil. `PanacheDublettenRepository` liest die Werte mit
+`DublettenRepository.Dokument.qr()`; Konto und Referenz erscheinen in keinem Log und in keinem `toString`.
+`qrCode` bleibt im gespeicherten Vorschlag und wird in den Vorschlagsantworten nicht ausgegeben.
+Die Regel prüft zuerst `ART_BELEGNUMMER_PARTNER`; ein `SICHER`-Treffer der QR-Regel hat Vorrang vor
+`PARTNER_DATUM_BETRAG`, ein übriger Treffer folgt danach und vor dem SimHash.
 
 Requirement 8 ergänzt die Konfiguration einer Art (Spec 05) um `qr_referenz_muster`: regulärer Ausdruck über die 26
 Ziffern der QRR ohne Prüfziffer, mit den benannten Gruppen `jahr` und `nr` wie `belegnummer_muster` (structure.md,

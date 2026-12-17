@@ -107,6 +107,7 @@ public final class VorschlagNachbearbeitung {
         boolean qrUngueltig = qr.isPresent() && !qr.get().gueltig();
         Optional<QrDaten> qrGueltig = qr.filter(QrDaten::gueltig);
         QrHinweis qrHinweis = null;
+        QrCodeWerte qrCode = null;
         if (qrUngueltig) {
             QrDaten q = qr.get();
             qrHinweis = new QrHinweis(false, q.pruefergebnis().grund(), q.anzahl());
@@ -144,6 +145,7 @@ public final class VorschlagNachbearbeitung {
         boolean qrVomMandant = qrGueltig.isPresent() && enthaeltIban(mandant, qrGueltig.get().iban());
         if (qrGueltig.isPresent()) {
             QrDaten q = qrGueltig.get();
+            qrCode = new QrCodeWerte(q.iban(), q.referenztyp(), q.referenz(), q.betrag(), q.waehrung());
             waehrung = q.waehrung();
             sicherheit.put(Feld.WAEHRUNG, BigDecimal.ONE);
             herkunft.put(Feld.WAEHRUNG.schluessel(), "QR");
@@ -313,7 +315,7 @@ public final class VorschlagNachbearbeitung {
         Vorschlag vorschlag = new Vorschlag(art, leer(v.titel()) ? null : v.titel().strip(), datum, partner,
                 partnerUid, partnerIban, v.partnerEmail(), belegnummer, v.richtung(), betrag, waehrung,
                 faelligkeit, qrReferenz, vertraulichkeit, v.tags(), sicherheit, aussteller, umstufung,
-                dynamischeWerte, dynamischeSicherheit, herkunft, List.of(), v.steuerVorschlaege(), qrHinweis);
+                dynamischeWerte, dynamischeSicherheit, herkunft, List.of(), v.steuerVorschlaege(), qrHinweis, qrCode);
         return new Ergebnis(vorschlag, abgebrochen);
     }
 

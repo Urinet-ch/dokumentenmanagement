@@ -71,3 +71,17 @@ Funktionalität: Ungültiger Swiss QR Code im KI-Vorschlag (Aufgabe 47.3)
     Dann der Vorschlag nennt 2 Swiss QR Codes und hat Betrag 250.50
     Und die Sicherheit von «betrag» ist 0
     Und die Sicherheit von «qrReferenz» ist 0
+
+  @req-5.1
+  Szenario: Zwei Belege mit gleichem Code und gleichem Belegdatum sind eine sichere Dublette
+    Angenommen die Verarbeitung ist bereit
+    Und das Sprachmodell ist bereit
+    Wenn zwei Belege mit demselben Swiss QR Code über CHF 310.00 am 2026-05-04 und am 2026-05-04 verarbeitet werden
+    Dann legt das Archiv für beide Belege eine sichere Dublette mit der Regel QR_KONTO_REFERENZ an
+
+  @req-5.5
+  Szenario: Zwei Monatsrechnungen mit gleicher Referenz und gleichem Betrag sind keine Dublette
+    Angenommen die Verarbeitung ist bereit
+    Und das Sprachmodell ist bereit
+    Wenn zwei Belege mit demselben Swiss QR Code über CHF 320.00 am 2026-05-04 und am 2026-06-04 verarbeitet werden
+    Dann legt das Archiv für beide Belege keine Dublette mit der Regel QR_KONTO_REFERENZ an und beide lassen sich bestätigen

@@ -158,6 +158,19 @@ public class KiVorschlagSpeichern {
             qr.put("anzahl", v.qr().anzahl());
             werte.put("qr", qr);
         }
+        if (v.qrCode() != null) {
+            Map<String, Object> code = new LinkedHashMap<>();
+            code.put("konto", v.qrCode().konto());
+            code.put("referenztyp", v.qrCode().referenztyp());
+            if (v.qrCode().referenz() != null) {
+                code.put("referenz", v.qrCode().referenz());
+            }
+            if (v.qrCode().betrag() != null) {
+                code.put("betrag", v.qrCode().betrag().toPlainString());
+            }
+            code.put("waehrung", v.qrCode().waehrung());
+            werte.put("qrCode", code);
+        }
         return werte;
     }
 
