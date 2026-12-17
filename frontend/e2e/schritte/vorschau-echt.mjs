@@ -8,14 +8,17 @@ import { downloadWarten } from '../hilfen/download-warten.mjs';
 import { direktHochladen, echteDokumente, inhalt, statusSetzen } from '../hilfen/echtes-backend.mjs';
 
 Given(
-  /^«(.+)» im Mandanten «(.+)» hat das PDF «(.+)» im Eingangskorb mit dem Titel «(.+)»$/,
-  async function (rolle, mandant, name, titel) {
+  /^«([^»]+)» im Mandanten «([^»]+)» hat das PDF «([^»]+)» im Eingangskorb mit dem Titel «([^»]+)»( ohne PDF\/A)?$/,
+  async function (rolle, mandant, name, titel, ohnePdfa) {
+    const datei = inhalt(name);
     const [ergebnis] = await direktHochladen(rolle, mandant, [
-      { name, mimeType: 'application/pdf', buffer: inhalt(name) },
+      { name, mimeType: 'application/pdf', buffer: datei },
     ]);
     assert.equal(ergebnis.status, 'NEU', JSON.stringify(ergebnis));
-    await statusSetzen(mandant, ergebnis.id, 'EINGANGSKORB', titel);
+    await statusSetzen(mandant, ergebnis.id, 'EINGANGSKORB', titel, ohnePdfa ? { pdfa: false } : {});
     echteDokumente(this).set(name, ergebnis.id);
+    this.vorschauInhalte ??= new Map();
+    this.vorschauInhalte.set(name, datei);
   },
 );
 
@@ -100,6 +103,43 @@ Then(
       passt,
       AbortSignal.timeout(30_000),
     );
+    const stream = await download.createReadStream();
+    assert.ok(stream, 'der Original-Download ist fehlgeschlagen');
+    const teile = [];
+    for await (const teil of stream) {
+      teile.push(teil);
+    }
+    assert.deepEqual(Buffer.concat(teile), erwartet);
+  },
+);
+
+When('der Browser neue Fenster blockiert und ich das Original herunterlade', { timeout: 60_000 }, async function () {
+  await this.seite.evaluate(() => {
+    window.__blockierteFenster = 0;
+    window.open = () => {
+      window.__blockierteFenster++;
+      return null;
+    };
+  });
+  await this.seite.getByRole('button', { name: 'Original herunterladen', exact: true }).click();
+  await this.seite.getByRole('link', { name: 'Datei jetzt öffnen', exact: true }).waitFor();
+  assert.equal(await this.seite.evaluate(() => window.__blockierteFenster), 1);
+});
+
+Then(
+  /^lädt der Ersatzlink das Original «(.+)» mit dem richtigen Dateinamen herunter$/,
+  { timeout: 60_000 },
+  async function (name) {
+    const erwartet = this.vorschauInhalte?.get(name);
+    assert.ok(erwartet, `kein Upload-Inhalt für «${name}» vorhanden`);
+    const link = this.seite.getByRole('link', { name: 'Datei jetzt öffnen', exact: true });
+    const download = await downloadWarten(
+      this.downloadEreignisse,
+      () => link.click(),
+      () => true,
+      AbortSignal.timeout(30_000),
+    );
+    assert.equal(download.suggestedFilename(), `${echteDokumente(this).get(name)}-1-original.pdf`);
     const stream = await download.createReadStream();
     assert.ok(stream, 'der Original-Download ist fehlgeschlagen');
     const teile = [];

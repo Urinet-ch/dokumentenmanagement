@@ -8,9 +8,13 @@ keinen erfolgreichen Betrieb.
 
 **Ist-Stand 16.12.2026:** Stufe A ist seit 13:22 Uhr gestoppt; Stufe B wurde um 14:07 Uhr mit
 Deploy-Lauf `49801679314` und Commit `387024b87` vor der Bereinigung ausgerollt. Beide Mandanten
-sind angelegt und in der Sicherungsliste enthalten. Stufe-A-Buckets und Volumes bestehen noch;
+sind angelegt und in der Sicherungsliste enthalten. Verwaltungsclient und Mailversand sind eingerichtet;
+beide Inhaber sind eingeladen und angemeldet. `mandant pruefen` endete für beide mit Exit 0 bei leerem
+Startbestand vor dem ersten Manifest. Stufe-A-Buckets und Volumes bestehen noch;
 Bereinigung frühestens am 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-, Inventar- und
-Freigabeprüfung. Sicherungslauf und weitere Betriebsnachweise bleiben offen.
+Freigabeprüfung. Passkeys, erster B-Sicherungslauf, Manifeste, Zeitstempel und Alarmzustellung
+bleiben offen; ebenso die Bedingungen von 44.7. Auftragsalarm #1449 ist auf `main`, aber nicht deployt.
+Exit 0 ersetzt keine gesonderten Nachweise für nicht prüfbare Punkte.
 
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12. **ohne echte Belege**. Echte
 Eingänge bleiben geschlossen; auch Kopien echter Belege sind ausgeschlossen. Der aktive Penetrationstest und
@@ -38,26 +42,25 @@ Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und 
 | --- | --- | --- | --- | --- | --- |
 | 31.2 – Stufenwerte und Prüfungen für Stufe B | Fabian / Infra | nach Deploy | [Wechseldrehbuch](./wechsel-stufe-b.md); Deploy 16.12. erfolgt, übrige Prüfungen separat nachzuweisen | offen | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 | 31.4 – Sicherung und Restore-Probe | Fabian / Infra / QA | offene Ergänzungen vor echten Belegen | [Laufnachweis](./restore-probe-lauf-2026-12.md): A-Lauf für `urinet` genügt für den Wechsel (Entscheid 16.12.); Zweitkopie und privater Mandant auf B | Ergänzungen offen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
-| 31.5 – Überwachung und Alarmierung | Fabian / Infra | Alarme für fehlgeschlagene Aufträge nach Wechsel, vor echten Belegen | [Überwachung](./ueberwachung-stufe-b.md); Aufträge bis dahin täglich manuell prüfen | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
+| 31.5 – Überwachung und Alarmierung | Fabian / Infra | Alarme für fehlgeschlagene Aufträge nach Wechsel, vor echten Belegen | [Überwachung](./ueberwachung-stufe-b.md); #1449 auf `main`, nicht deployt; Aufträge bis zum Nachweis täglich manuell prüfen | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
 | 29.10 – synthetischer Probelauf | Fabian / QA | vor Schreibstopp am 16.12.2026 | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
 | 31.7 – Wechsel und Bereinigung | Fabian / Infra | Bereinigung frühestens 17.12.2026 | Deploy 16.12. erfolgt; A-Buckets und Volumes bestehen, [Wechselprotokoll](../abnahme/wechsel-stufe-b-vorlage.md) und Bereinigungsnachweis offen | teilweise erfolgt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 | 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Fabian erteilte am 15.12.2026 das Go für die Security-Abnahme; Bedingungen bleiben offen: Prüfliste Betrieb, passiver ZAP-Lauf, Nachprüfung SR-B12-03, Alarmnachweis SR-B13-04, Betriebsnachweis SR-B14-01 und Freigabe des Abschlussberichts; Wechsel nicht blockiert (Entscheid 16.12.) | offen | [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) |
 | Rauchtest nach dem Stufe-B-Deploy | Fabian | 18.12.2026 | [Rauchtest-Anleitung](./rauchtest-go.md): kein Laufnachweis vorhanden | offen | [Rauchtest-Anleitung](./rauchtest-go.md) |
-| 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor echten Belegen und vor Abschluss 44.7 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) erstellt, Ausführung und [Staging-Baseline](./zap-baseline-staging.md) offen; [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |
+| 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor echten Belegen und vor Abschluss 44.7 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) erstellt, Ausführung offen; [Staging-Baseline](./zap-baseline-staging.md) am 16.12.2026 gelaufen, 0 FAIL; [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |
 | Erster Sicherungslauf auf Stufe B | Fabian / Infra | 17.12.2026 | [Sicherungsanleitung](../../deploy/backup/README.md): Lauf und Prüfung nicht belegt | offen | [Sicherungsanleitung](../../deploy/backup/README.md) |
 | Alarmzustellung für Überwachung, Probe und Sicherung | Fabian / Infra | 15.–17.12.2026 gemäss den jeweiligen Gates | [Überwachungsstatus](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md): Zustellung nicht geprüft | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | Go Stufe B ohne echte Belege | Fabian | 18.12.2026 | [Security-Berichtsentwurf](../sicherheit/abschlussbericht-2026-12.md) und diese Liste; Entscheid am Go-Termin noch ausstehend | Entscheid Fabian | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 
 «Lokal geprobt» bezeichnet ausschliesslich lokale Prüfungen und ist keine Gate-Abnahme. «Entscheid Fabian» bezeichnet
 den noch ausstehenden Go/No-go-Entscheid am 18.12.; der Entscheid vom 12.12. legt nur den geplanten Start ohne echte
-Belege fest. Die [Aufgabenübersicht](../aufgabenstand-2026-12-09.md) ist eine historische Momentaufnahme.
+Belege fest. Die [Aufgabenübersicht](../aufgabenstand-2026-12-09.md) nennt ihren jeweiligen Zählstand.
 
 ## Entscheidsfolge am 17./18.12.
 
-Vor der Mandantenprüfung zuerst den Verwaltungsclient und Mailversand mit
-[`verwaltung-einrichten-vorlage.sh`](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193)
-einrichten, danach beide Inhaber einladen; dafür sind zwei unterschiedliche E-Mail-Adressen nötig.
-Anschliessend `mandant pruefen` für beide ausführen. Die Schritte sind offen.
+Verwaltungsclient, Mailversand, Einladungen und Anmeldung sind erfolgt; die Mandantenprüfung
+belegt den leeren Startbestand vor dem ersten Manifest. Passkeys und die unabhängig zu
+belegenden Punkte der Prüfung bleiben offen.
 
 ### Vor dem Wechsel: Restore-Probe und Überwachung
 

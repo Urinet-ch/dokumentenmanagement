@@ -66,8 +66,7 @@ class ErfassungPromptTest {
         AUSGANGSRECHNUNG, OFFERTE, LOHNABRECHNUNG
     }
 
-    private static final String GATE_KENNUNG = "v6-7a39224f2f5e";
-    private static final String PROMPT_KENNUNG = "v8-56069190cb30";
+    private static final String GATE_KENNUNG = "v8-56069190cb30";
     private static final String MANDANT = "UriNet Aschwanden";
     private static final Set<String> EIGENE_ARTEN = Set.of("AUSGANGSRECHNUNG", "OFFERTE", "LOHNABRECHNUNG");
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -203,10 +202,9 @@ class ErfassungPromptTest {
         assertThat(ErfassungPrompt.VERSION).isEqualTo("v8");
         assertThat(ErfassungPrompt.hash(system, schemaKennung, arten.stream().map(ArtEintrag::code).toList(),
                 ErfassungPrompt.BILDWEG))
-                .isEqualTo(PROMPT_KENNUNG)
-                .isNotEqualTo(GATE_KENNUNG)
-                .isNotEqualTo(ErfassungPrompt.GATE_KENNUNG);
-        assertThat(ErfassungPrompt.GATE_KENNUNG).isEqualTo(GATE_KENNUNG);
+                .as("geänderter Prompt braucht einen neuen Golden-Lauf (Spec 01, Req 0.9)")
+                .isEqualTo(GATE_KENNUNG)
+                .isEqualTo(ErfassungPrompt.GATE_KENNUNG);
     }
 
     private static String gateSchema() {

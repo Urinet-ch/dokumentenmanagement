@@ -124,10 +124,14 @@ richtig, 95/100 Felder richtig, 0 falsche Felder ab Schwelle 0.8, ein Fehlschlag
 
 ### Lauf mit Prompt v8
 
-Fabian hat am 16.12.2026 eine neue Abnahme entschieden. **v8 ist noch nicht abgenommen.** Den Prüfteil nie zum
+Fabian hat am 16.12.2026 eine neue Abnahme entschieden. **v8 ist seit 16.12.2026 abgenommen**, Grundlage ist der
+Gate-Lauf vom selben Tag ([`golden-ergebnis.md`](../../docs/spikes/golden-ergebnis.md)). Den Prüfteil nie zum
 Abstimmen ansehen; den Gate-Lauf startet nur Fabian. Der bisherige Datensatz bleibt unverändert. Ein anderer Seed
-allein belegt noch nicht, dass die Belege fachlich neu sind: Der Vergleich der Seeds 1 und 2 steht noch aus. Vor dem
-Gate muss geklärt sein, ob der neue Prüfteil nach Req 0.9 genügend unabhängig ist.
+allein ändert nur Datum und Nummern. Darum erzeugt Schritt 2 mit dem Schalter `--varianten`: Partner, Beträge,
+Positionen, Adressen, Formulierungen und Layout wechseln je Seed. Der Test `tools/golden_synth/tests/test_varianten.py`
+misst am Vergleich der Seeds 1 und 2, dass sich mindestens 90 % der Belege in Partner und Betrag unterscheiden; Art-
+Verteilung, Randfälle und die Teilung 30/20 bleiben wie im Standardlauf. Der Prüfteil ist damit bei Partnern und
+Beträgen neu und nicht mehr derselbe wie bei v6 und v7.
 
 1. Im Repository auf dem für den Lauf freigegebenen, unveränderten Merge-Commit bauen und Generator einrichten:
 
@@ -136,18 +140,18 @@ Gate muss geklärt sein, ob der neue Prüfteil nach Req 0.9 genügend unabhängi
    python3 -m venv tools/golden_synth/.venv
    tools/golden_synth/.venv/bin/pip install -r tools/golden_synth/requirements.txt
    cd spikes/golden-lauf
-   mvn verify -Dquarkus.quinoa=false "-Dquarkus.http.test-port=${QUARKUS_TEST_PORT:?Testwert gemäss Auftrag setzen}"
+   mvn verify -Dquarkus.quinoa=false
    cd ../..
    ```
 
-2. Neues Verzeichnis wählen, das noch nicht existiert. Generator-Standard-Seed und bisherige Daten bleiben unberührt:
+2. Neues Verzeichnis wählen, das noch nicht existiert. Bisherige Daten bleiben unberührt:
 
    ```sh
    export ARCHIV_GOLDEN_DIR="$HOME/urinet-archiv-golden-v8-20261216"
    if test -e "$ARCHIV_GOLDEN_DIR"; then
      echo "Verzeichnis existiert bereits; Lauf abbrechen."
    else
-     tools/golden_synth/.venv/bin/python -m tools.golden_synth --seed 20261216 --out "$ARCHIV_GOLDEN_DIR/synthetisch"
+     tools/golden_synth/.venv/bin/python -m tools.golden_synth --seed 20261216 --varianten --out "$ARCHIV_GOLDEN_DIR/synthetisch"
    fi
    ```
 
@@ -166,11 +170,11 @@ Gate muss geklärt sein, ob der neue Prüfteil nach Req 0.9 genügend unabhängi
    schema = json.loads(Path("tools/golden_synth/erwartet.schema.json").read_text())
    jsonschema.validate(daten, schema)
    belege = daten["belege"]
-   assert daten["seed"] == 20261216 and len(belege) == 50
+   assert daten["seed"] == 20261216 and daten.get("varianten") is True and len(belege) == 50
    assert Counter(b["teil"] for b in belege) == {"abstimmen": 30, "zurueckgehalten": 20}
    assert len({b["datei"] for b in belege}) == 50
    assert all((basis / b["datei"]).is_file() for b in belege)
-   print("Schema, Seed, 30/20-Teilung und 50 Dateien geprüft.")
+   print("Schema, Seed, Schalter, 30/20-Teilung und 50 Dateien geprüft.")
    PY
    ```
 
@@ -183,7 +187,7 @@ Gate muss geklärt sein, ob der neue Prüfteil nach Req 0.9 genügend unabhängi
      -jar target/quarkus-app/quarkus-run.jar
    ```
 
-5. Erst nach Klärung der Unabhängigkeit und nach dem Einfrieren startet Fabian den Gate-Lauf ohne Zusatzschalter:
+5. Erst nach dem Einfrieren startet Fabian den Gate-Lauf ohne Zusatzschalter:
 
    ```sh
    set -o pipefail

@@ -239,8 +239,9 @@ vorgesehenen Anbieter nötig. Laut öffentlichem Arbeitsbericht sind elf Missbra
 ohne eigenen Angriffs-Test; der Abgleich der neuen Tests ist offen (44.2). Fehlgeschlagene Tests
 werden als Befunde behandelt, nicht abgeschwächt.
 
-Die lokale dynamische Prüfung ist auf einem älteren Stand dokumentiert (44.1). Eine passive
-Staging-Baseline und die übrige Betriebsprüfung sind durch Fabian noch auszuführen (44.4);
+Die lokale dynamische Prüfung ist auf einem älteren Stand dokumentiert (44.1). Die passive
+Staging-Baseline lief am 16.12.2026 ohne FAIL und ohne neuen Sicherheitsbefund
+([Review-Bericht](review-2026-12.md#dynamische-prüfung)); die übrige Betriebsprüfung ist noch auszuführen (44.4);
 eine erneute Prüfung auf dem Basis-Commit ist nicht belegt.
 
 Der aktive externe Penetrationstest (45.4) ist **offen**. Er erfolgt erst nach Behebung der
@@ -258,7 +259,7 @@ Pentest ist vor dem Gate Phase 3 vorgesehen.
 | SR-B9-05 | Fabian hat das Restrisiko am 08.12.2026 angenommen; Überprüfung am 08.12.2027 vorgesehen. |
 | SR-B11-01, SR-B11-02, SR-B13-03 | Fabian hat diese mittleren Restrisiken am 15.12.2026 angenommen; Frist: vor Freigabe echter Belege, spätestens Aufgabe 31.8. |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste; mittel; angenommen (Fabian, 15.12.2026). |
-| Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; die Staging-Prüfung bleibt unabhängig offen. |
+| Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; auf Staging am 16.12.2026 unverändert gemeldet, keine neue Stufe. |
 
 Die befristeten Annahmen zu SR-B13-02 und SR-B13-05 sind mit den Nachprüfungen vom
 15.12.2026 entfallen. SR-B12-03 und SR-B13-04 sind behoben, ihre Nachweise bleiben offen;

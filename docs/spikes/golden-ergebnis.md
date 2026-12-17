@@ -7,6 +7,9 @@ Vorschlag und Sicherheit je Beleg liegen in `$ARCHIV_GOLDEN_DIR/berichte/<Zeitpu
 
 ## Kurz
 
+- **Prompt v8 (Gate, Req 0.3/0.9): Gate-Lauf 2026-12-16-204902, Kriterien erfüllt, abgenommen von Fabian am 16.12.2026.** 18/20 Belege
+  (Gate: ≥ 18), 0 falsche Felder mit Sicherheit ≥ 0.8; zwei Belege ohne Vorschlag wegen Zeitüberschreitung. Details
+  unten, «Lauf mit Prompt v8».
 - **Prüfteil (Gate, Req 0.3/0.9): Gate-Lauf 2026-11-09-185812 (Fabian), Kriterien erfüllt.** 20/20 Belege mit Art, Datum,
   Partner, Betrag richtig (Gate: ≥ 18), 1 falsches Feld mit Sicherheit ≥ 0.8 (Gate: ≤ 1), kleinste Schwelle 0.00,
   Schwelle 0.8. Abnahme: `docs/umsetzungsplan.md`, Abschnitt 6.
@@ -347,6 +350,34 @@ Eingangsdatum `2026-11-10`, Schwelle 0.8:
 
 **Ergebnis:** Req 0.3 ist mit 18/20 Belegen mit Art, Datum, Partner und Betrag richtig (Schwelle ≥ 18) erfüllt;
 ab der Schwelle 0.8 gibt es 0 falsche Felder.
+
+## Lauf mit Prompt v8 (16.12.2026)
+
+Gate-Lauf `2026-12-16-204902`, im ausdrücklichen Auftrag von Fabian durch Claude gestartet. Prompt `v8-56069190cb30`,
+Modell `google/gemma-4-31B-it`, Nachbearbeitung `nb-2026-11-12`, Eingangsdatum `2026-11-10`, Schwelle 0.8, Commit
+`e903894005a998c720b798f9b3679ceb3f7124e2`. Neuer Datensatz mit Seed `20261216` und `--varianten`; der Prüfteil ist
+nicht jener der Läufe mit v6 und v7.
+
+| Art | Datum | Partner | Betrag | Beleg-Nr. | Felder | Gate-Belege | Fehler ≥ 0.8 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 18/20 | 18/20 | 18/20 | 18/20 | 18/20 | 90/100 | 18/20 | 0 |
+
+- Belege 20, ohne Vorschlag 2, Nachfragen 0, Swiss QR gelesen 10; Eingabe Bild 4, Text 16. Kleinste Schwelle mit
+  höchstens einem Fehler: 0.00.
+- Ohne Vorschlag: `29_eigene_rechnung_offerte_offerte_franzoesisch.pdf` und
+  `30_eigene_rechnung_offerte_offerte_shop.pdf`, beide Zeitüberschreitung des KI-Dienstes, direkt nacheinander (je rund
+  3 Minuten). Bei den übrigen 18 Belegen sind alle 90 Felder richtig.
+- Tokens 27'749 ein / 4'469 aus (unvollständig bei 2 Belegen); Kosten ca. CHF 0.0073. KI im Mittel 21.4 s je Beleg, darin
+  die beiden Zeitüberschreitungen.
+
+**Ergebnis:** Req 0.3 ist mit 18/20 Belegen genau an der Schwelle (≥ 18) erfüllt, Req 0.9 mit 0 falschen Feldern ab
+Schwelle 0.8 ebenfalls. Der Lauf wurde nicht wiederholt. **Abgenommen von Fabian am 16.12.2026**; `GATE_KENNUNG` im
+Backend steht seither auf `v8-56069190cb30`.
+
+Abstimmungslauf `2026-12-16-202031` unmittelbar davor (30 Belege, Commit `1463b107f`, Spike, Generator und KI-Teil des
+Backends gleich wie beim Gate): 29/30 Belege, 149/150 Felder, 1 falsches Feld ab 0.8 (Datum,
+`48_handy_foto_ahv_schatten.heic`), kein Beleg ohne Vorschlag, KI im Mittel 4.2 s je Beleg, ca. CHF 0.0123. Danach wurde
+nichts angepasst.
 
 ## Realitätsprüfung (echte Belege, 09.11.2026)
 
