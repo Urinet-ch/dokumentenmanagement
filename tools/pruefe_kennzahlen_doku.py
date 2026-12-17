@@ -23,6 +23,7 @@ GAUGE_EINHEITEN = {
     "archiv.jvm.speicher.prozent": "Prozent",
     "archiv.ki.beispiele": "Anzahl",
     "archiv.ki.feld.korrekturquote": "Verhältnis",
+    "archiv.ki.lokal.feld.korrekturquote": "Verhältnis",
     "archiv.oeffentliche.fragen.ohne.beleg": "Anzahl",
     "mail_versand_konfiguriert": "Binärwert",
     "mail_versand_anmeldung_ok": "Binärwert",

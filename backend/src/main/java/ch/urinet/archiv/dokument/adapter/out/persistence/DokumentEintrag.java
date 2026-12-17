@@ -124,6 +124,9 @@ public class DokumentEintrag extends PanacheEntityBase {
     @Column(name = "ki_sicherheit", columnDefinition = "jsonb")
     public String kiSicherheit;
 
+    @Column(name = "lokales_modell")
+    public String lokalesModell;
+
     @Column(name = "hinweis")
     public String hinweis;
 

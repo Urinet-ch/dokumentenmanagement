@@ -346,7 +346,7 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
 **Entschieden von Fabian am 17.12.2026 (#1484):** Umsetzung nach dem Go für Stufe B, mit synthetischen Belegen. Das Gate
 30.1 gilt für den ersten Einsatz mit echten Belegen (29.15).
 
-- [ ] 29.12 Vorschlag beim Upload annehmen und verarbeiten [Backend, QA]
+- [x] 29.12 Vorschlag beim Upload annehmen und verarbeiten [Backend, QA]
   - Formularteil `vorschlag` mit zweistufiger Prüfung, Höchstgrösse und Prüfsumme; Speicherung des Rohvorschlags;
     Verarbeitung ohne Aufruf des Sprachmodells, auch ohne KI-Freigabe (`VerarbeitungSpeichern`, `MetadatenExtraktion`);
     Rangfolge der Quellen; Nachführung von ADR-006 und der Verweise in Spec 01.
