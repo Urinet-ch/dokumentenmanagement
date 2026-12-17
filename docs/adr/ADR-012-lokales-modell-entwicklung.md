@@ -157,7 +157,10 @@ Eingangskorb; archiviert wird erst nach der Bestätigung durch einen Menschen.
   bricht ab, und Abnahmen messen nur gegen Infomaniak.
 - Punkt 8 («Kein Nachweis») gilt weiter: Die Abnahme der Erfassung gilt nicht für das lokale Modell. Vor dem ersten Einsatz
   mit echten Belegen werden beide Modelle mit synthetischen Belegen verglichen (Spec 09, Aufgabe 29.15).
-- Echte Belege bleiben bei der Auswertung auf dem eigenen Rechner und gehen danach nur an das Archiv.
+- Echte Belege bleiben bei der Auswertung auf dem eigenen Rechner und gehen danach nur an das eigene Archiv. Punkt 3
+  («den Rechner nicht verlassen») gilt damit mit dieser einen Ausnahme; Spec 01, 16.7 und 16.20 sowie tech.md, Regel 6,
+  sind nachgeführt.
+- Die Auswertung läuft auch für Mandanten ohne KI-Freigabe und setzt nie eine Freigabe oder Abnahme (Spec 09, 17.8).
 
 ## Verweise
 - Req 0.2, 0.3, 0.8, 7.3, 16.7, 16.14, 16.20–16.22; P19

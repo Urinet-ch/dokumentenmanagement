@@ -347,10 +347,13 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
 30.1 gilt für den ersten Einsatz mit echten Belegen (29.15).
 
 - [ ] 29.12 Vorschlag beim Upload annehmen und verarbeiten [Backend, QA]
-  - Formularteil `vorschlag` mit Schema, Höchstgrösse und Prüfsumme; Speicherung; Verarbeitung ohne Aufruf des
-    Sprachmodells; Rangfolge der Quellen; Nachführung von ADR-006 und der Verweise in Spec 01.
-  - Szenarien und Tests: gültig, ungültig, falsche Prüfsumme, mehrere Dateien, Dublette, veraltete Konfiguration,
-    ohne KI-Freigabe, Wiederholung nach Fehlversuch, zwei Mandanten; Nachweis, dass kein Modellaufruf erfolgt.
+  - Formularteil `vorschlag` mit zweistufiger Prüfung, Höchstgrösse und Prüfsumme; Speicherung des Rohvorschlags;
+    Verarbeitung ohne Aufruf des Sprachmodells, auch ohne KI-Freigabe (`VerarbeitungSpeichern`, `MetadatenExtraktion`);
+    Rangfolge der Quellen; Nachführung von ADR-006 und der Verweise in Spec 01.
+  - Korrekturquote je Herkunft; Korrekturen an lokal vorbereiteten Vorschlägen nicht als Beispiele speichern (17.7).
+  - Szenarien und Tests: alle Fälle der Tabelle «Rangfolge und Gegenbeispiele» in design.md, dazu falsche Prüfsumme,
+    mehrere Dateien, ohne KI-Freigabe, Wiederholung nach Fehlversuch, getrennte Quote, Ausschluss aus den Beispielen und
+    zwei Mandanten; Nachweis, dass kein Modellaufruf erfolgt und ein Upload ohne Vorschlag sich wie bisher verhält.
   - _Anforderungen: 17.1, 17.2, 17.3, 17.4, 17.5, 17.7, 17.12_
   - _Abhängig von: 29.3_
 - [ ] 29.13 Herkunft im Eingangskorb anzeigen [Frontend, QA]
@@ -358,13 +361,17 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
   - _Anforderungen: 17.6_
   - _Abhängig von: 29.12_
 - [ ] 29.14 Lokal auswerten und hochladen [Backend, QA]
-  - Kommando der lokalen Instanz für die Vorschlagsdateien, neue Betriebsart des Import-Werkzeugs, Trockenlauf,
-    Quelllauf und Anleitung für den Betrieb auf dem Mac.
+  - Kommando der lokalen Instanz für die Vorschlagsdateien (nur Profil `lokal`), Einspielen der Konfiguration bei
+    abweichender KI-Freigabe nur im Profil `lokal`, neue Betriebsart des Import-Werkzeugs und Anleitung für den Mac.
+  - Tests: Trockenlauf ohne Upload, Wiederholung nach Abbruch, Quelllauf mit aufgehenden Zählern, Token-Datei mit
+    falschen Rechten, Ausgaben ohne Dateinamen und Werte, andere Modelladresse als `localhost`, Originale und
+    Vorschlagsdateien bleiben, temporäre Dateien verschwinden auch nach einem Fehler, Einspielen mit abweichender
+    Freigabe ausserhalb von `lokal` weiterhin abgelehnt.
   - _Anforderungen: 17.8, 17.9, 17.10, 17.11_
   - _Abhängig von: 29.12_
 - [ ] 29.15 Vergleich und erster Einsatz [Fabian] [QA]
-  - Beide Modelle mit synthetischen Belegen vergleichen, auch die falschen Werte über der Schwelle; danach ein kleiner echter Bestand durch Fabian mit
-    Korrekturquote je Herkunft als Grundlage für den weiteren Einsatz.
+  - Beide Modelle mit synthetischen Belegen vergleichen, auch die falschen Werte über der Schwelle; danach ein kleiner
+    echter Bestand durch Fabian mit Korrekturquote je Herkunft als Grundlage für den weiteren Einsatz.
   - _Anforderungen: 17.6, 17.7_
   - _Abhängig von: 29.13, 29.14; der Einsatz mit echten Belegen von 30.1_
 

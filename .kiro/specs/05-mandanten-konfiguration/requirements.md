@@ -270,6 +270,8 @@ ist.
    Archiv sie mit HTTP 422 `KONFIGURATION_UNGUELTIG` ablehnen; der Mandant ergibt sich beim Einspielen nur aus dem
    Aufruf (`<code>` bzw. Anmeldung), nie aus der Datei. FALLS eine eingespielte Datei `kiFreigegeben` anders setzt als
    der aktuelle Stand, DANN SOLL das Archiv sie ebenso ablehnen; die Freigabe setzt nur das Admin-Kommando (8.4).
+ Spec 09, 17.8 ergänzt dieses Kriterium (vorgeschlagen 17.12.2026, entschieden mit dem Merge von #1484): Nur im
+ Profil `lokal` übernimmt das Einspielen die übrige Konfiguration und lässt die Freigabe der Instanz unverändert.
  Spec 09, 9.1 ergänzt dieses Kriterium (entschieden von Fabian am 28.11.2026, E12): `konfiguration.schema.json` erhält
  den Abschnitt `dateinamenRegeln` (geordnete Liste mit Nummer, Muster, Art und Feldern; Spec 09 design.md, Abschnitt
  8), eingeführt mit der Umsetzung von Spec 09, Requirement 9.
@@ -332,7 +334,9 @@ kennen, damit ich keine fremden Kategorien sehe.
 4. SOLANGE die KI für einen Mandanten nicht freigegeben ist (`kiFreigegeben`, gesetzt nur über das Admin-Kommando
    mit Verweis auf die Abnahme nach 8.9), SOLL das Archiv für dessen Dokumente keinen KI-Vorschlag erzeugen und sie
    ohne Vorschlag in den Eingangskorb legen; ausgenommen ist die begrenzte Stichprobe nach 8.10–8.13
-   (Entscheid Fabian 16.12.2026). `urinet` ist freigegeben (Gate 0).
+   (Entscheid Fabian 16.12.2026). `urinet` ist freigegeben (Gate 0). Spec 09, 17.3 ergänzt dieses Kriterium
+   (vorgeschlagen 17.12.2026, entschieden mit dem Merge von #1484): Einen mitgelieferten Vorschlag verarbeitet das
+   Archiv auch ohne Freigabe, weil es dafür kein Sprachmodell aufruft.
 5. Spec 05 ergänzt Spec 01, 14.1 und 14.2: Die Suche SOLL nach jedem Klassifikationswert mit «Suchfilter» filtern
    (ODER innerhalb, UND zwischen Klassifikationen), je Wert die Zahl der Treffer liefern, nur über Dokumente, die der
    Benutzer sehen darf (Spec 01, 14.5), und die Namen der Klassifikationswerte im Volltext finden.
