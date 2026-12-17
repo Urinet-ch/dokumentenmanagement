@@ -36,6 +36,36 @@ Tests (rund 20 s, erzeugen zweimal in temporäre Verzeichnisse):
 cd tools/golden_synth && .venv/bin/python -m pytest -q
 ```
 
+## Lokale Vorschläge vergleichen
+
+Für die Vorbereitung von 29.15 ausschliesslich synthetische Belege verwenden. Auf dem Mac:
+
+1. Wie oben einen Datensatz ausserhalb des Repositorys erzeugen und den gesamten Ordner einschliesslich
+   `.golden-synth`, `erwartet.json` und `belege/` in einen zweiten Ordner kopieren.
+2. Für beide Modelle getrennt Vorschlagsdateien im Format `urinet-vorschlag-v1` erzeugen lassen. Jede Datei
+   liegt neben dem zugehörigen Beleg und heisst wie dessen voller Dateiname mit dem Zusatz `.vorschlag.json`.
+3. Im Repository den Vergleich starten:
+
+   ```sh
+   tools/golden_synth/.venv/bin/python -m tools.golden_synth.vergleichen /pfad/modell1 /pfad/modell2 --schwelle 0.8
+   ```
+
+Auch ein einzelner Ordner ist zulässig; die Schwelle ist optional und beträgt standardmässig 0.8 wie
+`archiv.ki.schwelle`. Der Vergleich liest nur Dateien und ruft weder Netzwerk noch Modell auf. Bei zwei Ordnern
+müssen Sollwerte und Prüfsummen der Belege des Abstimmungsteils übereinstimmen. Der zurückgehaltene Teil wird
+nicht gelesen oder ausgewertet. Fehlende und ungültige Vorschläge, auch solche mit falscher Prüfsumme, werden
+gezählt und von den Feldzahlen ausgeschlossen. Ein ungültiger oder nicht vergleichbarer Datensatz bricht ab.
+
+Die Spalten für beide Modelle stehen nebeneinander. Je Feld zählen `richtig` und `falsch` alle gültigen
+Vorschläge; `leer` ist eine zusätzliche Teilmenge davon. Ein leeres Feld ist richtig, wenn der Sollwert
+ebenfalls leer ist. `falsch_ab_Schwelle` zählt falsche Werte mit Sicherheit **ab** der Schwelle; fehlende oder
+`null`-Sicherheit gilt als 0. Verglichen werden Art, Datum, Partner, Betrag, Währung, Belegnummer, Richtung und
+Fälligkeit, für die der Generator Sollwerte liefert. Der Partner wird gemäss Spec 01 normalisiert, der Betrag
+auf Rappen gerundet, bei der Belegnummer wird Leerraum entfernt; die übrigen Werte werden exakt verglichen.
+
+Dies ist ein Vergleich der **Rohvorschläge** und ihrer angegebenen Sicherheiten, vor Nachbearbeitung und
+QR-Abgleich. Er ist weder eine Gate-Messung noch eine Korrekturquote oder Freigabe für echte Belege.
+
 ## Inhalt
 
 | Nr. | Kategorie | Arten |
