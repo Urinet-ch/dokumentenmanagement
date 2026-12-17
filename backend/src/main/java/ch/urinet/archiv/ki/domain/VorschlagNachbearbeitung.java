@@ -66,7 +66,7 @@ public final class VorschlagNachbearbeitung {
             if (!f.mitSicherheit()) {
                 continue;
             }
-            sicherheit.put(f, wert(v.sicherheit().get(f)));
+            sicherheit.put(f, sicherheitBegrenzen(v.sicherheit().get(f)));
         }
 
         String art = v.art();
@@ -194,7 +194,7 @@ public final class VorschlagNachbearbeitung {
         Map<String, Object> dynamischeWerte = dynamischeWerte(v, art(arten, art).orElse(null), klassifikationen);
         Map<String, BigDecimal> dynamischeSicherheit = new LinkedHashMap<>();
         dynamischeWerte.keySet().forEach(feld -> dynamischeSicherheit.put(feld,
-                wert(v.dynamischeSicherheit().get(feld))));
+                sicherheitBegrenzen(v.dynamischeSicherheit().get(feld))));
         Vorschlag vorschlag = new Vorschlag(art, leer(v.titel()) ? null : v.titel().strip(), datum, partner,
                 v.partnerUid(), partnerIban, v.partnerEmail(), belegnummer, v.richtung(), betrag, waehrung,
                 faelligkeit, qrReferenz, vertraulichkeit, v.tags(), sicherheit, aussteller, umstufung,
@@ -345,7 +345,7 @@ public final class VorschlagNachbearbeitung {
     }
 
     /** Sicherheit zwischen 0 und 1, auf 4 Stellen abgeschnitten (ändert keinen Vergleich mit den Schwellen). */
-    private static BigDecimal wert(BigDecimal d) {
+    public static BigDecimal sicherheitBegrenzen(BigDecimal d) {
         if (d == null || d.signum() < 0 || (d.signum() > 0 && (long) d.precision() - d.scale() < -4)) {
             return BigDecimal.ZERO;
         }
