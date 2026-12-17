@@ -213,5 +213,5 @@ Jahres; Welle 47 hängt nicht davon ab.
    lautet `^0{19}(?<jahr>20\d{2})(?<nr>\d{3})$`. Die Regel ist an eigenen Rechnungen eines Jahres geprüft; eine
    Rechnung über mehrere Jahre ist damit nicht belegt. Nachweis: Dokument.
 3. Das Archiv SOLL `qr_referenz_muster` nur mit der Zeitgrenze `archiv.dokumentart.muster-zeitgrenze` auswerten; ein
-   Muster, das sie überschreitet, gilt als «trifft nicht zu» und wird protokolliert (wie Spec 01, 7.9). Nachweis:
-   JUnit.
+   Muster, das sie überschreitet, gilt als «trifft nicht zu» und wird protokolliert (wie Spec 01, 7.9). Nachweis: JUnit
+   (`VorschlagNachbearbeitungTest`).

@@ -10,7 +10,7 @@ Funktionalität: Rechnungsnummer anhand der QRR prüfen (Aufgabe 48.1)
 
   @req-8.1
   Szenario: Eine passende QRR bestätigt die vorgeschlagene Rechnungsnummer
-    Angenommen ein eigener Rechnungsbeleg mit QRR «2026-003»
+    Angenommen ein eigener Rechnungsbeleg nur mit QRR «2026-003»
     Und das Sprachmodell schlägt «AUSGANGSRECHNUNG» mit Belegnummer «2026-003» und Vertraulichkeit «INTERN» vor
     Wenn der Worker die Aufträge bearbeitet
     Dann die Belegnummer bleibt «2026-003» und wird nicht ersetzt

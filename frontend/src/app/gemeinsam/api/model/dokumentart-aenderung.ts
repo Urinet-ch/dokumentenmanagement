@@ -27,13 +27,13 @@ export interface DokumentartAenderung {
     aktiv?: boolean;
     selbstAusgestellt?: boolean;
     belegnummerMuster?: Array<string>;
-    qrReferenzMuster?: string | null;
     fremdbelegArt?: string;
     ohneZahlungsdatenArt?: string;
     kiVorschlag?: boolean;
     kiFelder?: Array<string>;
     kiHinweise?: string | null;
     reihenfolge?: number;
+    qrReferenzMuster?: string | null;
     /**
      * Änderungsgrund für das Zugriffsprotokoll
      */

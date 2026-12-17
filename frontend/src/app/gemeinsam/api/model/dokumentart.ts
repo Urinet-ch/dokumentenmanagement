@@ -45,16 +45,16 @@ export interface Dokumentart {
      * JDK-reguläre Ausdrücke; höchstens 20 Muster mit je 1\'000 Zeichen
      */
     belegnummerMuster: Array<string>;
-    /**
-     * JDK-RegEx mit Gruppen jahr und nr
-     */
-    qrReferenzMuster?: string | null;
     fremdbelegArt?: string | null;
     ohneZahlungsdatenArt?: string | null;
     kiVorschlag: boolean;
     kiFelder: Array<string>;
     kiHinweise?: string | null;
     reihenfolge: number;
+    /**
+     * JDK-RegEx mit Gruppen jahr und nr
+     */
+    qrReferenzMuster?: string | null;
 }
 export namespace Dokumentart {
     export const VertraulichkeitEnum = {

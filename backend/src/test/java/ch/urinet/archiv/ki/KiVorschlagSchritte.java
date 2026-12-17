@@ -628,7 +628,7 @@ public class KiVorschlagSchritte {
                 spc("250.50") + "\n//S1/10/2026-123/11/261101/30/000000017/40/0:30");
     }
 
-    @Angenommen("ein eigener Rechnungsbeleg mit QRR «{}»")
+    @Angenommen("ein eigener Rechnungsbeleg nur mit QRR «{}»")
     public void eigenerRechnungsbelegMitQrr(String belegnummer) throws Exception {
         eigenerRechnungsbelegMitQrrUndS1(belegnummer, null);
     }
