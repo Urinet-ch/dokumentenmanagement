@@ -61,7 +61,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 4.1, 4.2, 4.3_
   - _Abhängig von: 47.3_
 
-- [ ] 47.7 Synthetische Testbelege erweitern [QA]
+- [x] 47.7 Synthetische Testbelege erweitern [QA]
   - `tools/golden_synth/`: Varianten mit Rechnungsinformationen S1, zwei Codes, Adresstyp `K`, ungültiger Prüfziffer
     der Referenz; Tests unter `tools/golden_synth/tests/`. Ausgabe nur ausserhalb des Repos.
   - _Anforderungen: 7.5_
