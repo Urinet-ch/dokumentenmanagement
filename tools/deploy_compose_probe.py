@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -15,6 +16,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import urllib.parse
 import xml.etree.ElementTree as ET
 from contextlib import contextmanager
 from pathlib import Path
@@ -151,7 +153,7 @@ def bereite_secrets(temp):
 
 
 def yaml_override(temp, project, db_image, migration_image, api_image, *, migration_dev=False, override_name="compose",
-                  werkzeuge_image=None):
+                  werkzeuge_image=None, mail_pruefung=False):
     secrets_dir = temp / "secrets"
     lines = [
         "services:",
@@ -189,6 +191,30 @@ def yaml_override(temp, project, db_image, migration_image, api_image, *, migrat
     if werkzeuge_image:
         index = lines.index("networks:")
         lines[index:index] = ["  werkzeuge:", f"    image: {werkzeuge_image}"]
+    if mail_pruefung:
+        index = lines.index("      ARCHIV_ROLLE: api")
+        lines[index:index + 1] = [
+            "      ARCHIV_ROLLE: api,worker",
+            '      ARCHIV_WORKER_INTERVALL: "off"',
+            '      ARCHIV_UEBERWACHUNG_INTERVALL: 2s',
+            '      ARCHIV_VERWALTUNG_ABGLEICH_BEIM_START: "false"',
+            "      ARCHIV_ALARM_EMPFAENGER_URINET: probe@example.invalid",
+            "      QUARKUS_MAILER_HOST: mailpit",
+            '      QUARKUS_MAILER_PORT: "1025"',
+            '      QUARKUS_MAILER_MOCK: "false"',
+            "      QUARKUS_MAILER_START_TLS: DISABLED",
+            "      QUARKUS_MAILER_LOGIN: DISABLED",
+            "      QUARKUS_MAILER_FROM: probe@example.invalid",
+        ]
+        index = lines.index("  api:")
+        netz = lines.index("    networks: !override [intern]", index)
+        lines[netz] = "    networks: !override [intern, werkzeuge]"
+        index = lines.index("networks:")
+        lines[index:index] = [
+            "  mailpit:",
+            "    image: axllent/mailpit:v1.35.0@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec",
+            "    networks: [werkzeuge]",
+        ]
     for name in ("daten", "arbeit", "eingang"):
         lines.extend((f"  {name}:", f"    name: {project}-{name}"))
     lines.extend(("  ocr_arbeit:", f"    name: {project}-ocr-arbeit"))
@@ -575,6 +601,93 @@ def alarm_migration_pruefen(project, override, compose_file, alter_auftrag, mand
     if pruefung != f"1|0|1|1|1|1|1|0|{int(vorversion_mit_alarm)}|1":
         raise ProbeFehler("Auftragsalarm-Migration, App-Rechte oder Altbestandprüfung weicht ab.")
     print("Auftragsalarm-Migration, App-Rechte und Fehlerabgrenzung geprüft.")
+    return neuer_auftrag
+
+
+def alarmtakt_vorstellen(project, override, compose_file):
+    mandanten = ", ".join(f"'{mandant}'" for mandant in PROBE_MANDANTEN)
+    anzahl = sql_im_db_ausfuehren(
+        project, override, compose_file,
+        f"""
+        with vorgestellt as (
+          update public.auftrag_alarm_takt
+          set zuletzt_gemeldet = zuletzt_gemeldet - interval '1 hour'
+          where mandant in ({mandanten}) and zuletzt_gemeldet is not null
+          returning mandant
+        )
+        select count(*) from vorgestellt;
+        """,
+    )
+    if anzahl != str(len(PROBE_MANDANTEN)):
+        raise ProbeFehler("Der Alarmtakt der synthetischen Mandanten konnte nicht vorgestellt werden.")
+
+
+def alarm_mails(project, override, compose_file):
+    def lesen(pfad):
+        try:
+            antwort = ausfuehren(
+                compose_command(
+                    project, override, "exec", "--no-TTY", "werkzeuge", "python3", "-c",
+                    "import sys, urllib.request; "
+                    "o = urllib.request.build_opener(urllib.request.ProxyHandler({})); "
+                    "print(o.open('http://mailpit:8025' + sys.argv[1], timeout=5).read().decode())",
+                    pfad, compose_file=compose_file,
+                ),
+                env=probe_env(), timeout=15, ausgabe_bei_fehler=False,
+            )
+            return json.loads(antwort)
+        except (ProbeFehler, ValueError) as exc:
+            raise ProbeFehler("Der lokale Mailempfänger konnte nicht gelesen werden.") from exc
+
+    liste = lesen("/api/v1/messages")
+    if not isinstance(liste, dict) or not isinstance(liste.get("messages"), list):
+        raise ProbeFehler("Der lokale Mailempfänger lieferte eine ungültige Nachrichtenliste.")
+    nachrichten = []
+    for eintrag in liste["messages"]:
+        if eintrag.get("Subject") == "UriNet Archiv: Fehlgeschlagene Aufträge":
+            identitaet = eintrag.get("ID")
+            if (not isinstance(identitaet, str) or len(identitaet) > 256
+                    or not re.fullmatch(r"[A-Za-z0-9_-]+", identitaet)):
+                raise ProbeFehler("Der lokale Mailempfänger lieferte eine ungültige Nachrichten-ID.")
+            nachricht = lesen("/api/v1/message/" + urllib.parse.quote(identitaet, safe=""))
+            if not isinstance(nachricht, dict) or not isinstance(nachricht.get("Text"), str):
+                raise ProbeFehler("Der lokale Mailempfänger lieferte eine ungültige Nachricht.")
+            if not any(empfaenger.get("Address") == "probe@example.invalid"
+                       for empfaenger in nachricht.get("To", []) if isinstance(empfaenger, dict)):
+                raise ProbeFehler("Der Auftragsalarm hat nicht den lokalen Testempfänger erreicht.")
+            nachrichten.append(nachricht["Text"].replace("\r\n", "\n"))
+    return nachrichten
+
+
+def alarm_zustellung_pruefen(project, override, compose_file, alte_auftraege, neue_auftraege, *,
+                            vorversion_mit_alarm, zeitgrenze=90):
+    erwartete_auftraege = list(neue_auftraege.items())
+    if vorversion_mit_alarm:
+        erwartete_auftraege += list(alte_auftraege.items())
+    ende = time.monotonic() + zeitgrenze
+    while True:
+        mails = alarm_mails(project, override, compose_file)
+        if not vorversion_mit_alarm:
+            for alt in alte_auftraege.values():
+                if any(f"Auftrag: {alt}," in mail for mail in mails):
+                    raise ProbeFehler("Ein alter Fehlerauftrag wurde per Mail gemeldet.")
+        if len(mails) > len(erwartete_auftraege):
+            raise ProbeFehler("Zu viele Auftragsalarm-Mails empfangen.")
+        if len(mails) == len(erwartete_auftraege):
+            if all(
+                sum(f"Auftrag: {auftrag}," in mail for mail in mails) == 1
+                and sum(f"Mandant: {mandant}\n" in mail and f"Auftrag: {auftrag}," in mail for mail in mails) == 1
+                for mandant, auftrag in erwartete_auftraege
+            ):
+                break
+            raise ProbeFehler("Auftragsalarm-Mails stimmen nicht mit den Fehleraufträgen überein.")
+        if time.monotonic() >= ende:
+            raise ProbeFehler("Auftragsalarm-Mails fehlen oder stimmen nicht mit den Fehleraufträgen überein.")
+        time.sleep(2)
+    time.sleep(6)
+    if alarm_mails(project, override, compose_file) != mails:
+        raise ProbeFehler("Auftragsalarm-Mails wurden erneut oder verändert zugestellt.")
+    print(f"Auftragsalarm-Zustellung für {len(erwartete_auftraege)} Aufträge geprüft.")
 
 
 def mandant_anlegen(project, override, temp, db_image, tenant_image, api_image, compose_file, mandant_code):
@@ -889,7 +1002,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
     migration_log = temp / f"{name}.migration.log"
     pruefe_namen_frei(project)
     head_override = yaml_override(temp, project, db_tag, head_tag, head_tag, override_name=f"{name}-head",
-                                  werkzeuge_image=werkzeuge_tag)
+                                  werkzeuge_image=werkzeuge_tag, mail_pruefung=upgrade)
     pruefe_compose_isolation(project, head_override, head_compose, temp, pruefe_frei=True)
     if upgrade:
         override = yaml_override(temp, project, db_tag, base_tag, base_tag, override_name=f"{name}-basis")
@@ -923,11 +1036,19 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
             unterbruch_start = time.monotonic()
             override, compose_file = head_override, head_compose
             migration_ausfuehren(project, override, migration_log, compose_file)
+            starte_und_warte(project, override, "mailpit", compose_file)
         starte_und_warte(project, override, "werkzeuge", compose_file)
         starte_und_warte(project, override, "api", compose_file)
         api_bereit(project, override, compose_file)
         if upgrade:
             print(f"Unterbruch bis Readiness nach dem Upgrade: {time.monotonic() - unterbruch_start:.1f} Sekunden.")
+            time.sleep(6)
+            alarm_zustellung_pruefen(
+                project, override, compose_file, alte_auftraege, {}, vorversion_mit_alarm=vorversion_mit_alarm
+            )
+            if vorversion_mit_alarm:
+                alarmtakt_vorstellen(project, override, compose_file)
+            neue_auftraege = {}
             for mandant_code in PROBE_MANDANTEN:
                 pruefpunkte_nach_migration, abweichend = mandant_pruefen(
                     project, override, compose_file, mandant_code
@@ -936,10 +1057,14 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
                     mandant_code, pruefpunkte_vor_migration[mandant_code], pruefpunkte_nach_migration
                 )
                 mandant_pruefung_abweichend |= abweichend
-                alarm_migration_pruefen(
+                neue_auftraege[mandant_code] = alarm_migration_pruefen(
                     project, override, compose_file, alte_auftraege[mandant_code], mandant_code,
                     vorversion_mit_alarm=vorversion_mit_alarm,
                 )
+            alarm_zustellung_pruefen(
+                project, override, compose_file, alte_auftraege, neue_auftraege,
+                vorversion_mit_alarm=vorversion_mit_alarm,
+            )
             sicherungskommando_pruefen(project, override, compose_file)
             dienst_stoppen(project, override, "api", compose_file)
             alte_version_bereit = False
@@ -1013,6 +1138,7 @@ def images_entfernen(tags):
 
 
 def main():
+    start = time.monotonic()
     signal.signal(signal.SIGTERM, abbruch)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--head", default="HEAD", help="Zu prüfender Git-Ref (Standard: HEAD)")
@@ -1058,6 +1184,7 @@ def main():
         with sigterm_ignorieren():
             images_entfernen(tags)
             shutil.rmtree(temp)
+        print(f"Gesamtdauer der Deploy-Probe: {time.monotonic() - start:.1f} Sekunden.")
 
 
 if __name__ == "__main__":
