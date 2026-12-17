@@ -7,33 +7,36 @@ Nur synthetische Daten; keine produktiven Systeme oder Daten verwendet.
 
 ## Ergebnis
 
-**Gescheitert; Blocker: ja.** Die Zielmigration lief durch. Die API wurde nach
-82.9 Sekunden wieder als bereit gemeldet, und die API der Vorversion erreichte
-nach dem Rückweg ebenfalls Readiness. Die Mandantenprüfung meldete jedoch bei
-einem Prüflauf `Belegdatum: FEHLT`; bei beiden Prüfläufen fehlte ein expliziter
-Prüfpunkt «Konfiguration». Diese Abweichungen wurden nicht übergangen.
+**Bestanden; Blocker: nein.** Die Probe lief mit leerer und vorversionsmigrierter
+Datenbank erfolgreich durch. Die Zielmigration dauerte 69.6 Sekunden; die API
+meldete sich nach 117.7 Sekunden wieder bereit. Die API der Vorversion erreichte
+nach dem Rückweg ebenfalls Readiness.
 
-Die Zielmigration dauerte 40.3 Sekunden. Die beiden Alarmtabellen, die
-App-Rechte und das Verhalten bei alten und neuen Fehleraufträgen wurden für
-beide synthetischen Mandanten geprüft. Das Sicherungskommando lief im
-API-Dienst. Der Harness wurde nach diesem Ergebnis mit Status 1 beendet.
+`mandant pruefen` meldete für beide Mandanten keine Abweichungen. Der Vergleich
+vor und nach der Migration zeigte keine Verschlechterung; die Pflichtpunkte
+wurden weiterhin geprüft. App-Rechte, Alarmtabellen sowie die Abgrenzung alter
+und neuer Fehleraufträge waren ebenfalls erfolgreich. Das Sicherungskommando
+lief im API-Dienst. Der Harness wurde erfolgreich beendet.
+
+Der Deploy dieses Stands wurde am 17.12.2026 erfolgreich durchgeführt. Das ist
+eine separate Tatsache und nicht Bestandteil der Vorprobe.
 
 ## Geprüft / nicht geprüft
 
 | Prüfung | Ergebnis |
 | --- | --- |
-| Migration Vorversion → Ziel | Bestanden, 40.3 Sekunden |
-| Unterbruch bis Readiness der Ziel-API | 82.9 Sekunden |
+| Leere Datenbank und Migration Vorversion → Ziel | Bestanden |
+| Zielmigration | Bestanden, 69.6 Sekunden |
+| Unterbruch bis Readiness der Ziel-API | 117.7 Sekunden |
 | Rückweg mit der Vorversion | Bestanden; Readiness erreicht |
-| `mandant pruefen` für beide Mandanten | Nicht bestanden: ein Prüflauf meldete `Belegdatum: FEHLT`; beiden Berichten fehlte «Konfiguration» |
+| `mandant pruefen` vor und nach der Migration | Bestanden für beide Mandanten; keine Verschlechterung, keine Abweichungen |
 | Alarmtabellen und App-Rechte | Bestanden für beide Mandanten |
 | Alter Fehlerauftrag / neuer Fehlerauftrag | Bestanden: alter Auftrag ohne Alarm, neuer Auftrag mit genau einem Alarm |
 | Sicherungskommando im API-Dienst | Bestanden |
 | Anmeldung | Nicht geprüft |
 | Lesen eines vor der Migration angelegten Dokuments | Nicht geprüft |
-| Mandantentrennung | Nicht geprüft |
+| Mandantentrennung auf Anwendungsebene | Nicht geprüft |
 | Tatsächliche Alarmzustellung per E-Mail | Nicht geprüft; geprüft wurden Datenbankeinträge |
 
 Die gezielten Harness-Tests bestanden: 22 bestanden, ein expliziter Docker-
-Integrationstest übersprungen. Der vollständige Probe-Lauf wurde separat
-ausgeführt; sein Ergebnis ist oben ausgewiesen.
+Integrationstest übersprungen.
