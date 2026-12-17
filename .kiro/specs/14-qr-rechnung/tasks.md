@@ -50,7 +50,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9_
   - _Abhängig von: 47.3, 47.7_
 
-- [ ] 47.5 Zahlungspflichtiger bei eigenen Belegen [Backend]
+- [x] 47.5 Zahlungspflichtiger bei eigenen Belegen [Backend]
   - Name aus Zeile 21 nur bei eigenem Beleg als Partner; Adresse nicht lesen.
   - _Anforderungen: 3.1, 3.2, 3.3_
   - _Abhängig von: 47.3_

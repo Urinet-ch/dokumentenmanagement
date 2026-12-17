@@ -1,6 +1,7 @@
 package ch.urinet.archiv.ki.domain;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -28,14 +29,22 @@ public final class QrPruefung {
         if (payload.length() > MAX_LAENGE || feldZuLang(payload)) {
             return leer(Grund.QR_LAENGE);
         }
-        String[] z = payload.split("\\r?\\n", -1);
-        if (z.length < 31) {
-            return leer(Grund.QR_KOPF);
-        }
-        for (int i = 0; i < z.length && i < MAX_FELD.length; i++) {
-            if (MAX_FELD[i] >= 0) {
-                z[i] = z[i].strip();
+        String[] z = new String[MAX_FELD.length];
+        Arrays.fill(z, "");
+        int zeile = 0;
+        int start = 0;
+        for (int i = 0; i <= payload.length(); i++) {
+            if (i != payload.length() && payload.charAt(i) != '\n') {
+                continue;
             }
+            if (zeile < MAX_FELD.length && MAX_FELD[zeile] >= 0) {
+                z[zeile] = payload.substring(start, i).strip();
+            }
+            zeile++;
+            start = i + 1;
+        }
+        if (zeile < 31) {
+            return leer(Grund.QR_KOPF);
         }
         String konto = z[3].replace(" ", "").toUpperCase(Locale.ROOT);
         String referenz = z[28];
@@ -64,7 +73,7 @@ public final class QrPruefung {
             }
         }
         return new QrErgebnis(grund == null, grund, konto, betrag, z[19], z[27],
-                referenz.isEmpty() ? null : referenz, z[5], z[21], z.length > 31 ? z[31] : null, !betragGueltig);
+                referenz.isEmpty() ? null : referenz, z[5], z[21], zeile > 31 ? z[31] : null, !betragGueltig);
     }
 
     private static QrErgebnis leer(Grund grund) {

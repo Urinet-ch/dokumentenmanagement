@@ -76,6 +76,7 @@ public class KiVorschlagSchritte {
 
     private static final String MANDANT = "urinet";
     private static final String PFAD = "/v1/chat/completions";
+    private static final String TEST_UID = "CHE000000001";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Inject
@@ -638,6 +639,50 @@ public class KiVorschlagSchritte {
         }
     }
 
+    @Angenommen("ein synthetischer Kunde ist als Kontakt erfasst")
+    public void synthetischerKunde() throws Exception {
+        kontakt = hilfe.kontaktAnlegen(MANDANT, "Kundenverein Nord AG", null);
+    }
+
+    @Angenommen("ein eigener Beleg mit einem Zahlungspflichtigen im Swiss QR Code")
+    public void eigenerQrMitZahlungspflichtigem() throws Exception {
+        MandantCode code = new MandantCode(MANDANT);
+        Konfiguration vorher = aktuelleKonfiguration(code);
+        Konfiguration.Einstellungen einstellungen = new Konfiguration.Einstellungen(
+                vorher.einstellungen().geschaeftsjahrEnde(),
+                new Konfiguration.Kennungen(TEST_UID, List.of("CH9300762011623852957")));
+        konfigurationCache.speichern(code, new Konfiguration(vorher.version(), einstellungen, vorher.arten(),
+                vorher.klassifikationen(), vorher.regeln(), vorher.kiTexte(), vorher.dateinamenRegeln(),
+                vorher.steuer()));
+        kennungenMandant = code;
+        kennungenGeaendert = true;
+        String[] zeilen = spc("80.00").split("\n", -1);
+        zeilen[3] = "CH9300762011623852957";
+        zeilen[21] = "Kundenverein Nord AG";
+        zeilen[22] = "SynthetischerAdresswert";
+        zeilen[27] = "NON";
+        zeilen[28] = "";
+        qrPdfMit("Synthetischer Beleg", String.join("\n", zeilen));
+    }
+
+    @Angenommen("der Mandant ist als Kontakt mit seiner UID erfasst")
+    public void mandantAlsKontakt() throws Exception {
+        andererKontakt = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Mandant", null);
+        try (var verbindung = datenbank.get().getConnection();
+             var update = verbindung.prepareStatement("update m_urinet.kontakt set uid = ? where id = ?")) {
+            update.setString(1, TEST_UID);
+            update.setObject(2, andererKontakt);
+            assertThat(update.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("das Sprachmodell schlägt die UID des Mandanten als Partner vor")
+    public void modellMitMandantenUid() throws Exception {
+        ObjectNode vorschlag = (ObjectNode) JSON.readTree(modellVorschlag("AUSGANGSRECHNUNG", "2026-004", "INTERN"));
+        vorschlag.put("partnerUid", TEST_UID);
+        modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(JSON.writeValueAsString(vorschlag)))));
+    }
+
     @Angenommen("ein Beleg als gescanntes PDF mit «{}» und einem Swiss QR Code über CHF {word} mit falscher Prüfziffer der {word}")
     public void qrPdfUngueltig(String text, String betrag, String teil) throws Exception {
         String code = spc(betrag);
@@ -1044,6 +1089,20 @@ public class KiVorschlagSchritte {
     @Dann("der synthetische Kontakt ist über seine UID verknüpft")
     public void kontaktUeberS1Uid() throws Exception {
         assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("partner_id", kontakt.toString());
+    }
+
+    @Dann("ist der Zahlungspflichtige als Partner vorgeschlagen und mit dem Kontakt verknüpft")
+    public void zahlungspflichtigerAlsPartner() throws Exception {
+        assertThat(vorschlag().path("partnerName").asText()).isEqualTo("Kundenverein Nord AG");
+        assertThat(vorschlag().path("herkunft").path("partnerName").asText()).isEqualTo("QR");
+        assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("partner_id", kontakt.toString());
+    }
+
+    @Dann("die Adresse des Zahlungspflichtigen steht weder im Vorschlag noch im Modellaufruf")
+    public void adresseNichtGespeichert() throws Exception {
+        assertThat(vorschlag().toString()).doesNotContain("SynthetischerAdresswert");
+        assertThat(anfragen()).isNotEmpty().allSatisfy(a ->
+                assertThat(a.getBodyAsString()).doesNotContain("SynthetischerAdresswert"));
     }
 
     @Dann("die Sicherheit von «{word}» ist {word}")

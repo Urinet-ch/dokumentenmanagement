@@ -51,3 +51,14 @@ Funktionalität: Ungültiger Swiss QR Code im KI-Vorschlag (Aufgabe 47.3)
     Dann das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
     Und der Vorschlag übernimmt Nummer, Datum, UID und Fälligkeit aus S1
     Und der synthetische Kontakt ist über seine UID verknüpft
+
+  @req-3.1
+  Szenario: Ein eigener Beleg übernimmt den Zahlungspflichtigen und gleicht ihn mit Kontakten ab
+    Angenommen ein synthetischer Kunde ist als Kontakt erfasst
+    Und ein eigener Beleg mit einem Zahlungspflichtigen im Swiss QR Code
+    Und der Mandant ist als Kontakt mit seiner UID erfasst
+    Und das Sprachmodell schlägt die UID des Mandanten als Partner vor
+    Wenn der Worker die Aufträge bearbeitet
+    Dann ist der Zahlungspflichtige als Partner vorgeschlagen und mit dem Kontakt verknüpft
+    Und die Sicherheit von «partnerName» ist 1
+    Und die Adresse des Zahlungspflichtigen steht weder im Vorschlag noch im Modellaufruf
