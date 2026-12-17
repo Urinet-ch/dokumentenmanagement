@@ -131,7 +131,10 @@ Umsetzung 47.6: `ZxingQrLeser` liest alle Seiten und sammelt die verschiedenen P
 (derselbe Text zählt einmal). Massgebend ist der erste gültige Code, sonst der erste; `QrDaten.anzahl` trägt die Zahl
 der verschiedenen Codes. Bei `anzahl > 1` und gültigem Code setzt die Nachbearbeitung `qr` mit `gueltig=true`,
 `grund=QR_MEHRERE` und `anzahl` und die Sicherheit von Betrag und QR-Referenz auf 0 («bitte prüfen»). Mit genau einem
-Code bleibt der Vorschlag unverändert; Frist und Speicherverhalten des Lesers bleiben.
+Code bleibt der Vorschlag unverändert. Der Leser prüft die Restfrist zwischen den Seiten; bei Abbruch ist die Anzahl
+eine Untergrenze. Im Bildweg mit mehreren Seiten steht ihm höchstens die Hälfte der nach dem grauen Rendern
+verbleibenden Zeit zur Verfügung, damit Zeit für das Seitenbild bleibt. Eine laufende Seite wird jeweils fertig
+gelesen; das Speicherverhalten bleibt.
 
 Requirement 5 vergleicht Konto und Referenz zweier Dokumente, dazu Betrag und Währung des Codes sowie Belegdatum und
 Belegnummer des Dokuments. Gleiches Konto und gleiche Referenz allein bedeuten nicht dieselbe Rechnung (5.5). Die Stufen:

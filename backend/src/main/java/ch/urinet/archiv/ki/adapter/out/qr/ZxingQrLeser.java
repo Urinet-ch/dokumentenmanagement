@@ -25,6 +25,8 @@ import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -54,16 +56,28 @@ public class ZxingQrLeser implements QrLeserPort {
             DecodeHintType.CHARACTER_SET, "UTF-8");
 
     private final long pixelMax;
+    private final Clock uhr;
 
     @Inject
     public ZxingQrLeser(@ConfigProperty(name = "archiv.ki.render-pixel-max") long pixelMax) {
+        this(pixelMax, Clock.systemUTC());
+    }
+
+    public ZxingQrLeser(long pixelMax, Clock uhr) {
         this.pixelMax = pixelMax;
+        this.uhr = uhr;
     }
 
     @Override
-    public Optional<QrDaten> lesen(UUID dokument, List<Path> seiten) {
+    public Optional<QrDaten> lesen(UUID dokument, List<Path> seiten, Instant ende) {
         Map<String, QrDaten> codes = new LinkedHashMap<>();
+        int gelesen = 0;
         for (int i = 0; i < seiten.size(); i++) {
+            if (!uhr.instant().isBefore(ende)) {
+                LOG.infof("Swiss QR Code: Dokument %s, %d Seiten gelesen; Anzahl ist eine Untergrenze",
+                        dokument, gelesen);
+                break;
+            }
             try {
                 Optional<BufferedImage> bild = bild(seiten.get(i));
                 if (bild.isEmpty()) {
@@ -72,6 +86,7 @@ public class ZxingQrLeser implements QrLeserPort {
                     continue;
                 }
                 lesen(bild.get()).forEach(codes::putIfAbsent);
+                gelesen++;
             } catch (IOException | RuntimeException e) {
                 // eine unlesbare Seite verhindert den Vorschlag nicht; nur der Klassenname (Req 16.7)
                 LOG.debugf("Swiss QR Code: Seite nicht lesbar (%s)", e.getClass().getName());
