@@ -24,6 +24,8 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,7 +60,10 @@ class VorschlaegeBefehlTest {
     private int abgelehnt;
     private List<String> vorhandeneSummen = List.of();
     private boolean netzfehler;
+    private boolean abschlussAntwortVerloren;
     private Path aendernNachVorpruefung;
+    private CountDownLatch abschlussAngekommen;
+    private CountDownLatch abschlussFreigeben;
 
     @BeforeEach
     void starten() throws IOException {
@@ -101,6 +106,21 @@ class VorschlaegeBefehlTest {
             senden(tausch, new Antwort(201, "{\"id\":\"" + LAUF_ID + "\"}", null));
         } else if (pfad.endsWith("/abschliessen")) {
             abschluesse.add(inhalt);
+            if (abschlussAntwortVerloren && abschluesse.size() == 1) {
+                tausch.close();
+                return;
+            }
+            if (abschlussAngekommen != null && abschluesse.size() == 1) {
+                abschlussAngekommen.countDown();
+                try {
+                    if (!abschlussFreigeben.await(15, TimeUnit.SECONDS)) {
+                        throw new IOException("Abschluss wurde nicht freigegeben");
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException(e);
+                }
+            }
             if (!abschlussAntworten.isEmpty()) {
                 senden(tausch, abschlussAntworten.poll());
                 return;
@@ -125,7 +145,7 @@ class VorschlaegeBefehlTest {
                 neu++;
             } else if (antwort.inhalt().contains("\"status\":\"DUBLETTE\"")) {
                 dublette++;
-            } else if (antwort.status() == 422) {
+            } else if (antwort.status() == 422 || antwort.inhalt().contains("\"status\":\"ABGELEHNT\"")) {
                 abgelehnt++;
             }
             senden(tausch, antwort);
@@ -334,6 +354,28 @@ class VorschlaegeBefehlTest {
     }
 
     @Test
+    void abgelehnteEinzeldateienBeendenDenLaufNicht() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        paar("b.gif", "synthetisch-b");
+        paar("c.txt", "synthetisch-c");
+        paar("d.pdf", "%PDF-d");
+        antworten.add(ergebnis("NEU"));
+        for (int status : List.of(413, 415)) {
+            String code = status == 413 ? "DATEI_ZU_GROSS" : "DATEITYP_UNBEKANNT";
+            antworten.add(new Antwort(status, "{\"ergebnisse\":[{\"status\":\"ABGELEHNT\","
+                    + "\"fehler\":{\"fehlercode\":\"" + code + "\"}}]}", null));
+        }
+        antworten.add(ergebnis("NEU"));
+
+        assertThat(lauf()).isEqualTo(DriveImport.ABGELEHNT);
+        assertThat(uploads).hasSize(4);
+        assertThat(aus.toString()).contains("0002 ABGELEHNT DATEI_ZU_GROSS",
+                "0003 ABGELEHNT DATEITYP_UNBEKANNT", "0004 UEBERTRAGEN",
+                "Serverzähler: gefunden 4, neu 2, Dublette nach Prüfsumme 0, übersprungen 0, Fehler 2");
+        assertThat(fehler.toString()).doesNotContain("weichen");
+    }
+
+    @Test
     void ungueltigeTokenDateiBrichtVorDemZugriffAb() throws IOException {
         Files.setPosixFilePermissions(tokenDatei, PosixFilePermissions.fromString("rw-r--r--"));
         paar("a.pdf", "%PDF-a");
@@ -414,6 +456,16 @@ class VorschlaegeBefehlTest {
     }
 
     @Test
+    void hauptordnerVorUnterbefehlWirdAbgelehnt() {
+        int code = DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(),
+                gewartet::add, tmp.toString(), "vorschlaege", ordner.toString());
+        assertThat(code).isEqualTo(DriveImport.UNGUELTIG);
+        assertThat(fehler.toString()).contains("nach «vorschlaege»");
+        assertThat(laeufe).isEmpty();
+        assertThat(uploads).isEmpty();
+    }
+
+    @Test
     void unpassendeArgumenteWerdenOhneDateinamenGemeldet() {
         int code = DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(),
                 gewartet::add, "vorschlaege", "geheim1.pdf", "geheim2.pdf");
@@ -430,6 +482,17 @@ class VorschlaegeBefehlTest {
         assertThat(uploads).hasSize(1);
         assertThat(abschluesse).singleElement().asString().contains("\"abgebrochen\":true", "\"uebersprungen\":1");
         assertThat(fehler.toString()).contains("nicht bestätigt", "29.12");
+    }
+
+    @Test
+    void fehlendeAnnahmeWirdAuchBeiFehlgeschlagenemAbschlussGemeldet() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        antworten.add(new Antwort(202, "[{\"status\":\"NEU\"}]", null));
+        for (int i = 0; i < ArchivClient.MAX_VERSUCHE; i++) {
+            abschlussAntworten.add(fehlerAntwort(503, "NICHT_VERFUEGBAR"));
+        }
+        assertThat(lauf()).isEqualTo(DriveImport.ABGEBROCHEN);
+        assertThat(fehler.toString()).contains("Annahme des Vorschlags nicht bestätigt", LAUF_ID);
     }
 
     @Test
@@ -450,6 +513,82 @@ class VorschlaegeBefehlTest {
         abschlussAntworten.add(fehlerAntwort(503, "NICHT_VERFUEGBAR"));
         assertThat(lauf()).isEqualTo(DriveImport.OK);
         assertThat(abschluesse).hasSize(2);
+    }
+
+    @Test
+    void statusKonfliktNachWiederholungMeldetFehlendenZaehlerabgleich() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        abschlussAntworten.add(fehlerAntwort(503, "NICHT_VERFUEGBAR"));
+        abschlussAntworten.add(fehlerAntwort(409, "STATUS_KONFLIKT"));
+        assertThat(lauf()).isEqualTo(DriveImport.ABGELEHNT);
+        assertThat(abschluesse).hasSize(2);
+        assertThat(fehler.toString()).contains("bereits abgeschlossen", "Zählerabgleich")
+                .doesNotContain("konnte nicht abgeschlossen");
+    }
+
+    @Test
+    void verloreneAbschlussantwortUndStatusKonfliktMeldenFehlendenZaehlerabgleich() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        abschlussAntwortVerloren = true;
+        abschlussAntworten.add(fehlerAntwort(409, "STATUS_KONFLIKT"));
+        assertThat(lauf()).isEqualTo(DriveImport.ABGELEHNT);
+        assertThat(abschluesse).hasSize(2);
+        assertThat(fehler.toString()).contains("bereits abgeschlossen", "Zählerabgleich");
+    }
+
+    @Test
+    void statusKonfliktBeimErstenAbschlussBleibtEinFehler() throws IOException {
+        paar("a.pdf", "%PDF-a");
+        abschlussAntworten.add(fehlerAntwort(409, "STATUS_KONFLIKT"));
+        assertThat(lauf()).isEqualTo(DriveImport.ABGEBROCHEN);
+        assertThat(abschluesse).hasSize(1);
+        assertThat(fehler.toString()).contains("konnte nicht abgeschlossen").doesNotContain("bereits abgeschlossen");
+    }
+
+    @Test
+    void beendenWaehrendAbschlussLaesstWiederholungZu() throws Exception {
+        paar("a.pdf", "%PDF-a");
+        abschlussAngekommen = new CountDownLatch(1);
+        abschlussFreigeben = new CountDownLatch(1);
+        abschlussAntworten.add(fehlerAntwort(503, "NICHT_VERFUEGBAR"));
+        Process prozess = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp", System.getProperty("java.class.path"), DriveImport.class.getName(),
+                "vorschlaege", "--archiv", "http://127.0.0.1:" + server.getAddress().getPort(),
+                "--token-datei", tokenDatei.toString(), "--protokoll", protokoll.toString(), ordner.toString())
+                .redirectErrorStream(true).redirectOutput(tmp.resolve("prozess.log").toFile()).start();
+        try {
+            assertThat(abschlussAngekommen.await(15, TimeUnit.SECONDS)).isTrue();
+            prozess.destroy();
+            abschlussFreigeben.countDown();
+            assertThat(prozess.waitFor(20, TimeUnit.SECONDS)).isTrue();
+            assertThat(abschluesse).hasSize(2);
+            assertThat(Files.readString(tmp.resolve("prozess.log")))
+                    .doesNotContain("konnte nicht abgeschlossen");
+        } finally {
+            abschlussFreigeben.countDown();
+            if (prozess.isAlive()) {
+                prozess.destroyForcibly();
+                prozess.waitFor();
+            }
+        }
+    }
+
+    @Test
+    void anleitungEnthaeltAufgehendeTrockenlaufzaehler() throws IOException {
+        Path readme = Path.of("README.md");
+        if (!Files.isRegularFile(Path.of("pom.xml")) || !Files.isDirectory(Path.of("src/main/java/ch/urinet/archiv/driveimport"))) {
+            readme = Path.of("../tools/drive_import/README.md");
+        }
+        String text = Files.readString(readme);
+        String marker = "`{\"zaehler\":";
+        int start = text.indexOf(marker);
+        assertThat(start).isNotNegative();
+        int ende = text.indexOf('`', start + 1);
+        JsonNode zaehler = JSON.readTree(text.substring(start + 1, ende)).path("zaehler");
+        assertThat(zaehler.path("gefunden").asInt(-1)).isEqualTo(
+                zaehler.path("neu").asInt(-1) + zaehler.path("dublettePruefsumme").asInt(-1)
+                        + zaehler.path("uebersprungen").asInt(-1) + zaehler.path("fehler").asInt(-1));
+        assertThat(zaehler.path("dubletteFachlich").asInt(-1)).isZero();
     }
 
     @Test

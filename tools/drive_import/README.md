@@ -195,6 +195,7 @@ das Werkzeug Grösse, `format`, Hülle (`sha256`, `modell`, `felder`) und SHA-25
   (z. B. `VORSCHLAG_UNGUELTIG`): Eintrag abgelehnt, Lauf geht weiter. Bei 429 bricht der Lauf sofort ab,
   nennt die Wartezeit und schliesst den Quelllauf ab (Exit-Code 4). Bei 5xx und Netzfehlern folgen höchstens fünf
   Versuche, danach Abbruch (Exit-Code 3). 401 und 403 brechen sofort ab.
+- Abgelehnte Dateien vor dem nächsten Lauf korrigieren oder entfernen.
 - Fehlt bei einem neu angelegten Dokument die Annahmebestätigung für den Vorschlag, bricht der Lauf nach dieser
   Datei ab (Exit-Code 5). Das angelegte Dokument im Archiv prüfen.
 - Geht die Antwort auf einen erfolgreichen Upload verloren, kann die Wiederholung eine Dublette melden. In diesem
@@ -207,8 +208,12 @@ das Werkzeug Grösse, `format`, Hülle (`sha256`, `modell`, `felder`) und SHA-25
 Exit-Codes: 0 in Ordnung, 1 abgelehnt/ungültig/Zähler weichen ab, 2 Aufruf, Token oder Protokoll ungültig,
 3 abgebrochen oder Quelllaufabschluss fehlgeschlagen, 4 Upload-Grenze erreicht, 5 Annahme nicht bestätigt.
 Scheitert der Abschluss nach Wiederholungen, nennt das Werkzeug die Quelllauf-ID. Vor einem erneuten Start den Lauf
-mit dieser ID über `POST /api/v1/quellen/laeufe/{id}/abschliessen` und `{"abgebrochen":true}` abschliessen;
-dafür ist ein berechtigter Archivzugang nötig.
+mit dieser ID über `POST /api/v1/quellen/laeufe/{id}/abschliessen` abschliessen; dafür ist ein berechtigter
+Archivzugang nötig. Für einen echten Lauf lautet der Inhalt `{"abgebrochen":true}`. Für einen Trockenlauf
+werden aufgehende Zähler angegeben, zum Beispiel
+`{"zaehler":{"gefunden":0,"neu":0,"dublettePruefsumme":0,"dubletteFachlich":0,"uebersprungen":0,"fehler":0}}`.
+Ist der Abschluss bereits erfolgt, wird ein fehlender Zählerabgleich gemeldet (Exit-Code 1, sofern kein anderer
+Abbruch vorliegt).
 
 ## Tests
 

@@ -149,7 +149,7 @@ final class VorschlaegeBefehl implements Callable<Integer> {
         var fehler = werkzeug.fehlerausgabe();
         var aus = werkzeug.ausgabe();
         if (werkzeug.hatHauptoptionen()) {
-            fehler.println("Optionen bitte nach «vorschlaege» angeben.");
+            fehler.println("Optionen und Ordner bitte nach «vorschlaege» angeben.");
             return DriveImport.UNGUELTIG;
         }
         URI ziel = DriveImport.archivAdresse(archiv, fehler);
@@ -343,8 +343,16 @@ final class VorschlaegeBefehl implements Callable<Integer> {
             }
         }
         zusammenfassung(aus, bericht, zaehler, log.pfad);
+        if ("VORSCHLAG_NICHT_BESTAETIGT".equals(abbruch)) {
+            fehler.println("Annahme des Vorschlags nicht bestätigt. Erst nach Deploy von 29.12 verwenden; "
+                    + "das angelegte Dokument im Archiv prüfen.");
+        }
         ArchivClient.QuelllaufZaehler server = abschluss.server;
         if (server == null) {
+            if (abschluss.bereitsAbgeschlossen) {
+                fehler.println("Der Quelllauf ist bereits abgeschlossen; ein Zählerabgleich ist nicht möglich.");
+                return abbruch == null ? DriveImport.ABGELEHNT : exitCode;
+            }
             return DriveImport.ABGEBROCHEN;
         }
         aus.println("Serverzähler: gefunden " + server.gefunden() + ", neu " + server.neu()
@@ -355,10 +363,6 @@ final class VorschlaegeBefehl implements Callable<Integer> {
                 && server.uebersprungen() == bericht.uebersprungen() && server.fehler() == bericht.abgelehnt();
         if (abbruch != null) {
             fehler.println("Lauf abgebrochen (" + abbruch + "); der Ordner kann erneut verarbeitet werden.");
-            if ("VORSCHLAG_NICHT_BESTAETIGT".equals(abbruch)) {
-                fehler.println("Annahme des Vorschlags nicht bestätigt. Erst nach Deploy von 29.12 verwenden; "
-                        + "das angelegte Dokument im Archiv prüfen.");
-            }
             if (!serverStimmt) {
                 fehler.println("Die Zähler des Archivs weichen von den lokalen Zählern ab.");
             }
@@ -379,8 +383,11 @@ final class VorschlaegeBefehl implements Callable<Integer> {
         private final boolean trocken;
         private final DriveImport werkzeug;
         private final Thread laufThread;
+        private final Object steuerung = new Object();
         private volatile boolean beenden;
+        private boolean abschlussLaeuft;
         private boolean abgeschlossen;
+        private boolean bereitsAbgeschlossen;
         private ArchivClient.QuelllaufZaehler server;
 
         LaufAbschluss(ArchivClient client, String id, Bericht bericht, boolean trocken, DriveImport werkzeug) {
@@ -393,8 +400,12 @@ final class VorschlaegeBefehl implements Callable<Integer> {
         }
 
         void beiBeenden() {
-            beenden = true;
-            laufThread.interrupt();
+            synchronized (steuerung) {
+                beenden = true;
+                if (!abschlussLaeuft) {
+                    laufThread.interrupt();
+                }
+            }
             synchronized (this) {
                 abschliessen(true);
             }
@@ -405,6 +416,11 @@ final class VorschlaegeBefehl implements Callable<Integer> {
                 return;
             }
             abgeschlossen = true;
+            boolean unterbrochen;
+            synchronized (steuerung) {
+                abschlussLaeuft = true;
+                unterbrochen = Thread.interrupted();
+            }
             while (bericht.anzahlUebertragen() + bericht.anzahlSchonVorhanden()
                     + bericht.uebersprungen() + bericht.abgelehnt() < bericht.gefunden()) {
                 bericht.uebersprungen("-", "ABGEBROCHEN");
@@ -413,10 +429,16 @@ final class VorschlaegeBefehl implements Callable<Integer> {
             werkzeug.ausgabe().flush();
             try {
                 server = client.quelllaufAbschliessenMitWiederholung(id, bericht, trocken, abgebrochen);
+            } catch (ArchivClient.LaufBereitsAbgeschlossen e) {
+                bereitsAbgeschlossen = true;
             } catch (ArchivClient.ArchivFehler e) {
                 werkzeug.fehlerausgabe().println("Quelllauf " + id + " konnte nicht abgeschlossen werden. "
                         + "Bitte den Lauf im Archiv abschliessen, bevor erneut gestartet wird.");
                 werkzeug.fehlerausgabe().flush();
+            } finally {
+                if (unterbrochen) {
+                    Thread.currentThread().interrupt();
+                }
             }
         }
     }

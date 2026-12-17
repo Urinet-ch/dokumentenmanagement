@@ -40,6 +40,9 @@ final class ArchivClient {
         }
     }
 
+    static final class LaufBereitsAbgeschlossen extends RuntimeException {
+    }
+
     static final String PFAD = "/api/v1/dokumente";
     private static final String QUELLEN_PFAD = "/api/v1/quellen";
     private static final String PRUEFSUMMEN_PFAD = "/api/v1/dokumente/pruefsummen";
@@ -155,6 +158,10 @@ final class ArchivClient {
                 continue;
             }
             if (vorschlag != null && status >= 400 && status < 500 && status != 422) {
+                Ergebnis abgelehnt = abgelehntesEinzelergebnis(antwort);
+                if (status != 401 && status != 403 && abgelehnt != null) {
+                    return abgelehnt;
+                }
                 return new Ergebnis(Status.ABBRUCH, beschreiben(antwort), "HTTP_" + status);
             }
             Ergebnis ergebnis = auswerten(antwort);
@@ -343,6 +350,10 @@ final class ArchivClient {
                 if (antwort.statusCode() == erwarteterStatus) {
                     return json(antwort.body());
                 }
+                if (wiederholen && versuch > 1 && antwort.statusCode() == 409
+                        && "STATUS_KONFLIKT".equals(code(json(antwort.body()), ""))) {
+                    throw new LaufBereitsAbgeschlossen();
+                }
                 if (!wiederholen || versuch == MAX_VERSUCHE
                         || antwort.statusCode() != 429 && antwort.statusCode() < 500) {
                     throw new ArchivFehler(beschreiben(antwort));
@@ -421,6 +432,18 @@ final class ArchivClient {
         return new Ergebnis(Status.WIEDERHOLEN,
                 "Archiv antwortet ohne gültiges Ergebnis (" + status + "), bitte später erneut starten",
                 "ANTWORT_UNGUELTIG");
+    }
+
+    private static Ergebnis abgelehntesEinzelergebnis(HttpResponse<String> antwort) {
+        JsonNode inhalt = json(antwort.body());
+        JsonNode ergebnisse = inhalt == null ? null : inhalt.path("ergebnisse");
+        if (ergebnisse == null || !ergebnisse.isArray() || ergebnisse.size() != 1
+                || !"ABGELEHNT".equals(ergebnisse.get(0).path("status").asText())) {
+            return null;
+        }
+        JsonNode fehler = ergebnisse.get(0).path("fehler");
+        return new Ergebnis(Status.ABGELEHNT, beschreiben(antwort),
+                fehler.path("fehlercode").asText("ABGELEHNT"));
     }
 
     private static boolean vorschlagAngenommen(HttpResponse<String> antwort) {

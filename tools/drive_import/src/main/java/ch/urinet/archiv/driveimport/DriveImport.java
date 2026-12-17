@@ -125,12 +125,13 @@ public final class DriveImport implements Callable<Integer> {
         CommandLine befehl = new CommandLine(werkzeug);
         befehl.setOut(aus);
         befehl.setErr(fehler);
+        CommandLine.IParameterExceptionHandler bisherigerHandler = befehl.getParameterExceptionHandler();
         befehl.setParameterExceptionHandler((e, args1) -> {
-            if (java.util.Arrays.asList(args).contains("vorschlaege")) {
+            if ("vorschlaege".equals(e.getCommandLine().getCommandName())) {
                 fehler.println("Aufruf für vorschlaege ungültig. Bitte die Hilfe zu vorschlaege beachten.");
                 return UNGUELTIG;
             }
-            return new CommandLine.DefaultExceptionHandler<Integer>().handleParseException(e, args1);
+            return bisherigerHandler.handleParseException(e, args1);
         });
         befehl.setExecutionExceptionHandler((e, cmd, parse) -> {
             fehler.println("Unerwarteter Fehler (" + e.getClass().getSimpleName() + "), Lauf abgebrochen.");
@@ -159,7 +160,7 @@ public final class DriveImport implements Callable<Integer> {
     }
 
     boolean hatHauptoptionen() {
-        return spec.commandLine().getParseResult().matchedOptions().stream()
+        return ordner != null || spec.commandLine().getParseResult().matchedOptions().stream()
                 .anyMatch(option -> !option.usageHelp() && !option.versionHelp());
     }
 
