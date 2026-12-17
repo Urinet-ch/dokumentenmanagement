@@ -64,11 +64,11 @@ public final class QrPruefung {
             }
         }
         return new QrErgebnis(grund == null, grund, konto, betrag, z[19], z[27],
-                referenz.isEmpty() ? null : referenz, z[5], z[21], z.length > 31 ? z[31] : null);
+                referenz.isEmpty() ? null : referenz, z[5], z[21], z.length > 31 ? z[31] : null, !betragGueltig);
     }
 
     private static QrErgebnis leer(Grund grund) {
-        return new QrErgebnis(false, grund, null, null, null, null, null, null, null, null);
+        return new QrErgebnis(false, grund, null, null, null, null, null, null, null, null, false);
     }
 
     private static boolean adresse(String typ, boolean optional) {

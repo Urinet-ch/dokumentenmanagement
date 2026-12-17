@@ -41,6 +41,18 @@ class DokumentVorschlagSicherheitTest {
     }
 
     @Test
+    void qrHinweisIstKeinVorgeschlagenesFeld() throws Exception {
+        JsonNode vorschlag = JSON.readTree("""
+                {"art": "LIEFERANTENBELEG", "qr": {"gueltig": false, "grund": "QR_REFERENZ", "anzahl": 1}}
+                """);
+        JsonNode sicherheit = JSON.readTree("""
+                {"art": 0}
+                """);
+
+        assertThat(DokumentResource.unsicher(vorschlag, sicherheit, new BigDecimal("0.5"))).containsExactly("art");
+    }
+
+    @Test
     void steuerVorschlaegeNurMitSteuerrechtInDokumentUndEingangskorb() {
         Dokument dokument = new Dokument(UUID.randomUUID(), null, null, null, Instant.now(), "UPLOAD",
                 List.of(), "NORMAL", null, "probe", DokumentStatus.EINGANGSKORB, null, null, null, null,

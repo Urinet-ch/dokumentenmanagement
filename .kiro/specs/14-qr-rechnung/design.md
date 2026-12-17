@@ -122,6 +122,11 @@ Kein neues Changeset für die Requirements 1 bis 4 und 6: Der Vorschlag (`dokume
 Objekt `qr` mit `gueltig`, `grund`, `anzahl`, `konto`, `referenztyp` und `referenz` des massgebenden Codes. Name und
 Adresse des Zahlungspflichtigen gehören nicht dazu (3.3).
 
+Umsetzung 47.3: Das Objekt `qr` entsteht nur bei einem ungültigen massgebenden Code und trägt `gueltig`, `grund` (Name
+des ersten Mangels) und `anzahl`; ein gültiger Code lässt den Vorschlag unverändert. Konto, Referenztyp und Referenz
+kommen mit 47.8 und 47.9 dazu, wo sie gebraucht werden. `QrDaten.parse` zerlegt nicht mehr selbst, sondern nutzt
+`QrPruefung` (eine Zerlegung); `betragUngueltig` gilt unabhängig vom ersten Mangel.
+
 Requirement 5 vergleicht Konto und Referenz zweier Dokumente, dazu Betrag und Währung des Codes sowie Belegdatum und
 Belegnummer des Dokuments. Gleiches Konto und gleiche Referenz allein bedeuten nicht dieselbe Rechnung (5.5). Die Stufen:
 
