@@ -151,6 +151,13 @@ public class KiVorschlagSpeichern {
         if (!v.bittePruefen().isEmpty()) {
             werte.put("bittePruefen", v.bittePruefen());
         }
+        if (v.qr() != null) {
+            Map<String, Object> qr = new LinkedHashMap<>();
+            qr.put("gueltig", v.qr().gueltig());
+            qr.put("grund", v.qr().grund().name());
+            qr.put("anzahl", v.qr().anzahl());
+            werte.put("qr", qr);
+        }
         return werte;
     }
 

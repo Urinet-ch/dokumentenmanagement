@@ -393,18 +393,97 @@ class VorschlagNachbearbeitungTest {
         assertThat(v.sicherheit().get(Feld.DATUM)).isEqualByComparingTo("0.8999");
     }
 
-    /** Ein QR-Betrag ausserhalb des Formats macht den Betrag leer und unsicher, die übrigen QR-Werte gelten. */
+    /** E-QR1 = A: Ein Betrag ausserhalb des Formats macht den ganzen Code unsicher; der Wert der KI geht vor. */
     @Test
-    void ungueltigerQrBetragWirdLeerUndUnsicher() {
-        QrDaten qr = QrDaten.parse(QrDatenTest.payload("1E300000000")).orElseThrow();
+    void ungueltigerQrBetragLaesstDenWertDerKiStehenUndIstUnsicher() {
+        QrDaten qr = QrDaten.parse(QrDatenTest.gueltigerPayload("1E300000000")).orElseThrow();
 
         Vorschlag v = bearbeite(mitBetrag("LIEFERANTENBELEG", null, new BigDecimal("12.50"), null, null),
                 Optional.of(qr), FREMDER_KOPF);
 
-        assertThat(v.betrag()).isNull();
+        assertThat(v.betrag()).isEqualByComparingTo("12.50");
         assertThat(v.sicherheit().get(Feld.BETRAG)).isEqualByComparingTo("0");
-        assertThat(v.partnerIban()).isEqualTo(qr.iban());
-        assertThat(v.sicherheit().get(Feld.PARTNER)).isEqualByComparingTo("1");
+        assertThat(v.partnerIban()).isNull();
+        assertThat(v.sicherheit().get(Feld.PARTNER)).isEqualByComparingTo("0");
+        assertThat(v.qr().grund()).isEqualTo(QrErgebnis.Grund.QR_BETRAG);
+    }
+
+    private static final String QR_IBAN_FREMD = "CH4431999123000889012";
+
+    /** Req 1.3: Ungültige Prüfziffer der Referenz; Werte der KI bleiben, fehlende füllt der Code mit Sicherheit 0. */
+    @Test
+    void ungueltigeReferenzPruefzifferMachtDenGanzenCodeUnsicher() {
+        String[] zeilen = QrDatenTest.payload("250.50").split("\n", -1);
+        zeilen[27] = "QRR";
+        zeilen[28] = "210000000003139471430009018";
+        QrDaten qr = QrDaten.parse(String.join("\n", zeilen)).orElseThrow();
+        assertThat(qr.pruefergebnis().grund()).isEqualTo(QrErgebnis.Grund.QR_REFERENZ);
+
+        Vorschlag v = bearbeite(mitBetrag("LIEFERANTENBELEG", null, new BigDecimal("99.00"), null, null),
+                Optional.of(qr), FREMDER_KOPF);
+
+        assertThat(v.betrag()).isEqualByComparingTo("99.00");
+        assertThat(v.qrReferenz()).isEqualTo("210000000003139471430009018");
+        assertThat(v.waehrung()).isEqualTo("CHF");
+        assertThat(v.partnerIban()).isNull();
+        assertThat(v.sicherheit()).containsEntry(Feld.BETRAG, BigDecimal.ZERO)
+                .containsEntry(Feld.QR_REFERENZ, BigDecimal.ZERO).containsEntry(Feld.WAEHRUNG, BigDecimal.ZERO)
+                .containsEntry(Feld.PARTNER, BigDecimal.ZERO);
+        assertThat(v.qr()).isEqualTo(new QrHinweis(false, QrErgebnis.Grund.QR_REFERENZ, 1));
+    }
+
+    /** Req 1.3: IBAN mit falscher Prüfziffer; das Konto des Codes bestimmt weder Aussteller noch Partner. */
+    @Test
+    void ungueltigeIbanBestimmtWederAusstellerNochPartnerIban() {
+        QrDaten qr = QrDaten.parse(QrDatenTest.payload("80.00").replace(QR_IBAN_FREMD, IBAN.replace(" ", "")
+                .replace("57", "58"))).orElseThrow();
+        assertThat(qr.pruefergebnis().grund()).isEqualTo(QrErgebnis.Grund.QR_KONTO);
+
+        Vorschlag v = bearbeite(roh("AUSGANGSRECHNUNG", "2026-123", new BigDecimal("0.95"), "INTERN"),
+                Optional.of(qr), FREMDER_KOPF);
+
+        assertThat(v.mandantIstAussteller()).isFalse();
+        assertThat(v.partnerIban()).isNull();
+        assertThat(v.umstufung()).isNull();
+    }
+
+    /** Req 1.7: Nur ungültige Codes; E2 und Umstufung wegen fremden Kontos unterbleiben, die Art ist «bitte prüfen». */
+    @Test
+    void lieferantenbelegMitUngueltigemCodeOhneIbanUndFaelligkeitBleibtLieferantenbeleg() {
+        QrDaten qr = QrDaten.parse(QrDatenTest.payload("10.00")).orElseThrow();
+        assertThat(qr.gueltig()).isFalse();
+
+        Vorschlag v = bearbeite(mitBetrag("LIEFERANTENBELEG", null, BigDecimal.TEN, null, null), Optional.of(qr),
+                "Bon");
+
+        assertThat(v.art()).isEqualTo("LIEFERANTENBELEG");
+        assertThat(v.umstufung()).isNull();
+        assertThat(v.sicherheit().get(Feld.ART)).isEqualByComparingTo("0");
+        assertThat(v.sicherheit().get(Feld.VERTRAULICHKEIT)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void ungueltigerCodeStuftEineEigeneArtNichtUm() {
+        QrDaten qr = QrDaten.parse(QrDatenTest.payload("10.00")).orElseThrow();
+
+        Vorschlag v = bearbeite(roh("AUSGANGSRECHNUNG", "2026-123", new BigDecimal("0.95"), "INTERN"),
+                Optional.of(qr), FREMDER_KOPF + "\n" + UID);
+
+        assertThat(v.umstufung()).isNull();
+        assertThat(v.sicherheit().get(Feld.ART)).isEqualByComparingTo("0");
+    }
+
+    /** Req 1.2: Ein gültiger Code hinterlässt keinen Hinweis im Vorschlag. */
+    @Test
+    void gueltigerCodeHinterlaesstKeinenQrHinweis() {
+        QrDaten qr = QrDaten.parse(QrDatenTest.gueltigerPayload("250.50")).orElseThrow();
+
+        Vorschlag v = bearbeite(roh("LIEFERANTENBELEG", null, BigDecimal.ZERO, "INTERN"), Optional.of(qr),
+                FREMDER_KOPF);
+
+        assertThat(v.qr()).isNull();
+        assertThat(v.betrag()).isEqualByComparingTo("250.50");
+        assertThat(v.sicherheit().get(Feld.BETRAG)).isEqualByComparingTo("1");
     }
 
     @Test

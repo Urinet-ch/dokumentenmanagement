@@ -208,7 +208,7 @@ public class MetadatenExtraktion {
                 : List.of();
         Optional<QrDaten> qr = eingabe.qr();
         String auswahl = beispiele.fuer(eingabe.dokumentId(), eingabe.mandant(),
-                ErfassungPrompt.gekuerzt(eingabe.text()), qr.map(QrDaten::iban), mandant);
+                ErfassungPrompt.gekuerzt(eingabe.text()), qr.filter(QrDaten::gueltig).map(QrDaten::iban), mandant);
         String systemPrompt = ErfassungPrompt.system(mandant.name(),
                 ErfassungPrompt.artListe(arten, eigeneArten, mandant.name()),
                 konfig.kiTexte().rolle(), konfig.kiTexte().feldregeln(), klassifikationen,
@@ -241,6 +241,10 @@ public class MetadatenExtraktion {
                         "Belegnummer-Muster %d für Dokument %s nach %s abgebrochen, gilt als nicht zutreffend", nr,
                         eingabe.dokumentId(), musterZeitgrenze));
                 Vorschlag vorschlag = bearbeitung.vorschlag();
+                if (vorschlag.qr() != null) {
+                    LOG.infof("Swiss QR Code von Dokument %s ungültig (Anzahl %d, Grund %s)", eingabe.dokumentId(),
+                            vorschlag.qr().anzahl(), vorschlag.qr().grund());
+                }
                 LOG.infof("KI-Vorschlag für Dokument %s (Prompt %s, Nachbearbeitung %s, QR %s, Bildweg %s)",
                         eingabe.dokumentId(), kennung, VorschlagNachbearbeitung.FASSUNG,
                         qr.isPresent(), bild.isPresent());
@@ -286,7 +290,8 @@ public class MetadatenExtraktion {
         return new Vorschlag(v.art(), v.titel(), v.datum(), v.partnerName(), v.partnerUid(), v.partnerIban(),
                 v.partnerEmail(), v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(),
                 v.qrReferenz(), v.vertraulichkeit(), v.tags(), v.sicherheit(), v.mandantIstAussteller(),
-                v.umstufung(), v.dynamischeWerte(), v.dynamischeSicherheit(), v.herkunft(), v.bittePruefen(), geprueft);
+                v.umstufung(), v.dynamischeWerte(), v.dynamischeSicherheit(), v.herkunft(), v.bittePruefen(), geprueft,
+                v.qr());
     }
 
     private static BigDecimal steuerbetrag(BigDecimal wert) {

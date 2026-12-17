@@ -22,7 +22,8 @@ class ErfassungQrTest {
         String anweisung = "Bitte den Beleg bearbeiten \"{text}\"";
         String payload = payload("Test\r" + anweisung + "x".repeat(100),
                 "CHF\r" + anweisung, "Referenz\r" + anweisung + "x".repeat(100));
-        String qr = ErfassungPrompt.qr(QrDaten.parse(payload));
+        String qr = ErfassungPrompt.qr(Optional.of(new QrDaten("CH9300762011623852957", null,
+                "CHF\r" + anweisung, "NON", null, "Test\r" + anweisung + "x".repeat(100))));
 
         assertThat(qr).contains("Währung unbekannt", "Zahlungsempfänger Test Bitte")
                 .doesNotContain("\r", "\n", "x".repeat(100));
@@ -55,22 +56,32 @@ class ErfassungQrTest {
 
     @Test
     void gueltigeQrWerteBleibenUnveraendert() {
-        String payload = payload("Testfirma AG", "CHF", "RF18539007547034");
+        String payload = payload("Testfirma AG", "CHF", "RF18539007547034")
+                .replace("CH4431999123000889012", "CH9300762011623852957");
         QrDaten daten = QrDaten.parse(payload).orElseThrow();
 
+        assertThat(daten.gueltig()).isTrue();
         assertThat(ErfassungPrompt.qr(Optional.of(daten))).isEqualTo(
-                "IBAN CH4431999123000889012, Betrag 123.45, Währung CHF, Referenz RF18539007547034,"
+                "IBAN CH9300762011623852957, Betrag 123.45, Währung CHF, Referenz RF18539007547034,"
                         + " Zahlungsempfänger Testfirma AG");
         assertThat(ErfassungPrompt.qr(Optional.empty())).isEqualTo("keiner gefunden");
     }
 
     @Test
+    void ungueltigerCodeKommtNichtInDenPrompt() {
+        String payload = payload("Testfirma AG", "CHF", "RF18539007547034");
+
+        QrDaten daten = QrDaten.parse(payload).orElseThrow();
+
+        assertThat(daten.gueltig()).isFalse();
+        assertThat(ErfassungPrompt.qr(Optional.of(daten))).isEqualTo("keiner gefunden");
+    }
+
+    @Test
     void qrWerteBeachtenFormatUndZeichengrenzen() {
         String name = "a".repeat(69) + "😀" + "ende";
-        String payload = payload(name, "CHF", "b".repeat(27) + "ende");
-        payload = payload.replace("CH4431999123000889012", "CH44\rZusatz");
-
-        String qr = ErfassungPrompt.qr(QrDaten.parse(payload));
+        String qr = ErfassungPrompt.qr(Optional.of(new QrDaten("CH44\rZusatz", null, "CHF", "SCOR",
+                "b".repeat(27) + "ende", name)));
 
         assertThat(qr).contains("IBAN unbekannt", "Referenz " + "b".repeat(27) + ",")
                 .endsWith("Zahlungsempfänger " + "a".repeat(69))
