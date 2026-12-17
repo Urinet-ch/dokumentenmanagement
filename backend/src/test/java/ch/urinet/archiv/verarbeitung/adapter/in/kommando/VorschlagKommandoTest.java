@@ -207,7 +207,8 @@ class VorschlagKommandoTest {
         Files.write(ordner.resolve("b.png"), new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
         String spc = String.join("\n", "SPC", "0200", "1", "CH4431999123000889012", "S", "Muster AG", "Testweg",
                 "1", "6000", "Luzern", "CH", "", "", "", "", "", "", "", "12.50", "CHF", "S",
-                "Testfirma AG", "Testweg", "2", "6460", "Altdorf", "CH", "NON", "", "Probe", "EPD");
+                "Testfirma AG", "Testweg", "2", "6460", "Altdorf", "CH", "QRR",
+                "210000000003139471430009017", "Probe", "EPD");
         Path seite = arbeit.resolve("seite.png");
         MatrixToImageWriter.writeToPath(new QRCodeWriter().encode(spc, BarcodeFormat.QR_CODE, 600, 600),
                 "png", seite);
