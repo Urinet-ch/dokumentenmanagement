@@ -8,8 +8,10 @@ from pathlib import Path
 
 try:
     from tools import pruefliste_container as pc
+    from tools import pruefliste_routen as pr
 except ModuleNotFoundError:
     import pruefliste_container as pc
+    import pruefliste_routen as pr
 
 MANUELLE_PUNKTE = (
     "A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A09",
@@ -107,6 +109,11 @@ def main() -> int:
         abweichung |= " ABWEICHUNG" in meldung
         unvollstaendig |= " NICHT PRÜFBAR" in meldung
 
+    for meldung in pr.pruefen(ROOT / "docs/sicherheit/oeffentliche-routen.json"):
+        print(meldung)
+        abweichung |= " ABWEICHUNG" in meldung
+        unvollstaendig |= " NICHT PRÜFBAR" in meldung
+
     if args.sicherungsverzeichnis is None:
         print("B13-P9 NICHT PRÜFBAR – Sicherungsverzeichnis nicht angegeben.")
         unvollstaendig = True
@@ -129,6 +136,7 @@ def main() -> int:
             "P-B11-05": "Sollwerte für Eigentümer und Rechte, Verschlüsselung und Bereinigung.",
             "P-B11-07": "Deploy-Zugang und Protokollumfang.",
             "B13-P9": "Laufstatus, Aufbewahrungsfrist und weitere Artefakte.",
+            "S01": "Geschützte Traefik-Ansicht und passive Baseline.",
         }.get(kennung, "Geschützte Ansicht oder Nachweis erforderlich.")
         print(f"{kennung} VON HAND – {rest}")
 

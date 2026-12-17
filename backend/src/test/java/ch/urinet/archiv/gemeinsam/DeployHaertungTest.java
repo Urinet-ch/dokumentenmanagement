@@ -47,6 +47,7 @@ class DeployHaertungTest {
     private static final Pattern MEM = Pattern.compile("(\\d+)([kmg]?)b?");
     private static final Pattern ROUTER_REGEL = Pattern.compile("traefik\\.http\\.routers\\.([^.]+)\\.rule");
     private static final Pattern HOST = Pattern.compile("Host\\(`([^`]*)`\\)");
+    private static final Pattern ROUTEN_HOST = Pattern.compile("^\\s*Host\\(`[^`]+`\\)\\s*&&\\s*");
     private static final Pattern VARIABLE = Pattern.compile("\\$\\{[A-Za-z_][A-Za-z0-9_]*:-([^}]*)}");
     /** Schreibt eine Datei: Umleitung (auch {@code 2>}) ausser nach /dev/null, auf einen Deskriptor oder in die
      *  Dateien von Actions ({@code $GITHUB_OUTPUT} u. a.), oder ein Befehl, der Dateien anlegt. */
@@ -599,6 +600,35 @@ class DeployHaertungTest {
             }
         });
         assertThat(hosts).containsExactly("archiv-auth.apps.urinet.ch", "archiv.apps.urinet.ch");
+    }
+
+    @Test
+    void oeffentlicheRoutenEntsprechenDemSollstand() throws IOException {
+        Map<String, Object> soll = yaml(REPO.resolve("docs/sicherheit/oeffentliche-routen.json"));
+        Map<String, Map<String, String>> labels = labels();
+        assertThat(pfadregeln(labels)).isEqualTo(soll);
+        labels.get("api").put("traefik.http.routers.gegenprobe.rule",
+                "Host(`beispiel`) && PathPrefix(`/gegenprobe/`)");
+        assertThat(pfadregeln(labels)).isNotEqualTo(soll);
+        labels.get("api").remove("traefik.http.routers.gegenprobe.rule");
+        labels.get("kc").replaceAll((key, value) -> key.endsWith(".rule")
+                ? value.replace("/resources/", "/weitere/") : value);
+        assertThat(pfadregeln(labels)).isNotEqualTo(soll);
+    }
+
+    private static Map<String, List<String>> pfadregeln(Map<String, Map<String, String>> dienste) {
+        Map<String, List<String>> ergebnis = new TreeMap<>();
+        dienste.forEach((dienst, labels) -> labels.forEach((key, regel) -> {
+            if (ROUTER_REGEL.matcher(key).matches()) {
+                Matcher host = ROUTEN_HOST.matcher(regel);
+                assertThat(host.find()).as("%s: unterstützte Routenregel", dienst).isTrue();
+                String pfad = regel.substring(host.end()).replaceAll("\\s+", "");
+                new Regel(pfad, "", "/").auswerten();
+                ergebnis.computeIfAbsent(dienst, k -> new ArrayList<>()).add(pfad);
+            }
+        }));
+        ergebnis.values().forEach(java.util.Collections::sort);
+        return ergebnis;
     }
 
     /** Ohne {@code priority} entschiede bei Überschneidung die Regellänge: Jede Anfrage trifft genau den erwarteten
