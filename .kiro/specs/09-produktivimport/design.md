@@ -998,3 +998,63 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 - E13 (entschieden von Fabian am 28.11.2026): Seiten verworfener Dokumente bleiben im gesperrten Stapel-Original (ADR-018); die Alternative (Original nach der Entscheidung durch die Auszüge ersetzen) entfällt.
 - Entscheid #731: Start mit Echtbelegen (Varianten A, B, C); bestimmt, wann und wo Welle 30 laufen darf. **Entschieden von Fabian am 28.11.2026: Variante B** – Welle 30 läuft auf der bestehenden VPS (Stufe B), nach den Gates aus Spec 01, Welle 31 (ADR-020; Leistungsmessung 31.6 ist seit Entscheid Fabian vom 11.12.2026 kein Gate mehr). Für beide Stufen gilt gemäss dem Entscheid vom 12.12.2026 ein Budget von 3040 MiB / 1.7 CPU inklusive Werkzeug-Dienst; der API-Dienst erhält 1024 MiB. Für Stufe B gilt zusätzlich Spec 01, 16.30.
 - K6 feste Adresse oder DNS-Name; K7 Verfahren des Geräts (Spike 27.3); K8 `<papierbestand>`; K9 Gmail-Zugang; K11 `<startwerte-vollstaendigkeit>` und Begründungen `<erwartete-luecken>`. K10 ist mit der Bestandsaufnahme erledigt.
+
+## Vorschlag: Lokal vorbereitete Vorschläge (17.12.2026)
+
+**Status: vorgeschlagen; Entscheid Fabian ausstehend.** Dieser Abschnitt beschreibt keine vorhandene Funktion. Er
+gehört zu Requirement 17. Umsetzung frühestens nach dem Go und nach Welle 30, Aufgabe 30.1.
+
+**Ausgangslage:** Beim Upload ruft `KiVorschlagHandler` nach der Verarbeitung das Modell einmal auf, höchstens mit einer
+Nachfrage. Ohne KI-Freigabe des Mandanten entsteht nur ein Vorschlag aus Dateinamen-Regeln. `POST /dokumente` nimmt
+`hinweis`, `art` und `klassifikationen` an, aber keine Feldwerte. Der Weg ohne KI ist heute die Generator-Schnittstelle
+(Spec 01, Requirement 11); sie archiviert direkt und passt darum nicht für ausgelesene Belege.
+
+**Ablauf:**
+1. Der Inhaber exportiert die Konfigurationsdatei seines Mandanten und spielt sie in die lokale Instanz ein.
+2. Die lokale Instanz (Profil `lokal`, ADR-012) verarbeitet den Ordner mit OCR und LM Studio. Prompt, Antwortschema und
+   Nachbearbeitung sind dieselben Klassen wie im Betrieb. Ein eigener Extraktor wird nicht gebaut.
+3. Ein lokales Kommando schreibt je Dokument eine Vorschlagsdatei neben das Original.
+4. Das Import-Werkzeug (`tools/drive_import`, neue Betriebsart) lädt Original und Vorschlag hoch. Auswertung und Upload
+   sind getrennt, damit Fabian das Ergebnis vorher ansehen kann.
+5. Das Archiv verarbeitet das Original vollständig selbst und legt es mit dem Vorschlag in den Eingangskorb.
+
+**Format:** Formularteil `vorschlag` (JSON, höchstens 64 KiB) mit `format` = `urinet-vorschlag-v1`, `sha256`, `modell`
+(nur Anzeige, begrenzte Länge) und `felder` als Zuordnung Feldname zu `wert` und `sicherheit`. Die Feldnamen sind die
+des Antwortschemas. Unbekannte Eigenschaften lehnt das Archiv ab. Ein Wert, der nicht zur Konfiguration des Mandanten
+passt, gilt wie bisher als «kein Vorschlag» für dieses Feld und lehnt den Upload nicht ab, weil sich die Konfiguration
+zwischen Export und Import geändert haben kann.
+
+**Verarbeitung:** Der geprüfte Vorschlag wird mit dem Dokument gespeichert (neues Changeset, Nummer bei Beginn der
+Umsetzung). `KiVorschlagHandler` liest Text und Swiss QR Code wie heute und übergibt den mitgelieferten Vorschlag an die
+Nachbearbeitung, statt `KiPort` aufzurufen. Das gilt auch ohne KI-Freigabe des Mandanten, weil diese Freigabe den
+Modellaufruf des Archivs regelt. `ki_verbrauch` erhält keinen Eintrag. Wird die Datei als `DUBLETTE` erkannt, verfällt
+der mitgelieferte Vorschlag.
+
+**Vertrauen:** Der Vorschlag ist eine Eingabe von aussen. Das Token vom Scope `import` erhält damit kein neues Recht:
+Es kann weder bestätigen noch archivieren, und die Werte erscheinen nur als Vorschlag. Texte werden wie andere
+Eingaben begrenzt und nur als Text dargestellt.
+
+**Qualität:** Auf den Macs steht Gemma 4 26B zur Verfügung, im Betrieb läuft Gemma 4 31B. Die Abnahme nach Spec 01
+gilt nur für den Betriebsstand und darf nicht auf das lokale Modell übertragen werden. Darum sind alle mitgelieferten
+Felder «bitte prüfen» (17.6). Vor dem ersten echten Einsatz vergleicht Aufgabe 29.15 beide Modelle mit synthetischen
+Belegen aus `tools/golden_synth`; der zurückgehaltene Teil des Golden-Datensatzes bleibt ausgeschlossen (ADR-012).
+
+**Was weiter Kosten verursacht:** Einbettungen für die Suche, Chat, Wissensbasis und der Steuer-Nachlauf laufen
+unverändert über Infomaniak. Steuervorschläge sind im Format v1 nicht enthalten.
+
+**Nutzen, vorläufig geschätzt:** Mit CHF 0.75 je Million Ausgabe-Tokens (Preisliste 08.11.2026, exkl. MWST) für alle
+Tokens und angenommenen 5'000 bis 10'000 Tokens je Beleg kosten 1'000 Belege CHF 3.75 bis 7.50. Gemessen ist das nicht.
+Die Tokens je Aufruf und Mandant speichert das Archiv bereits (Spec 01, 7.8); damit lässt sich der Nutzen nach den
+ersten rund 50 echten Belegen belegen.
+
+**Folgeänderungen bei Annahme:** ADR-012 (bisher nur Infomaniak für Produktion; neu darf ein lokal erzeugter Vorschlag
+ins produktive Archiv, der Aufruf im Archiv selbst bleibt auf Infomaniak beschränkt), ADR-006 (dritter Weg neben
+Vorschlag des Archivs und Generatoren), Spec 01, 2.5, 7.1 und 7.7, OpenAPI-Beschreibung, Benutzeranleitung und
+Bedrohungsmodell.
+
+**Abgelehnte Alternativen:**
+- **Generator-Schnittstelle mit ausgelesenen Werten:** archiviert ohne Bestätigung; ein Lesefehler wäre bis zum Ende
+  der Aufbewahrungsfrist gesperrt.
+- **Archiv ruft ein Modell auf dem Mac auf:** das Archiv hinge von einem privaten Gerät ab und bräuchte einen Weg ins
+  Heimnetz.
+- **PDF/A und Volltext lokal erzeugen und mitliefern:** das Archiv könnte die Fassung nicht mehr selbst verantworten.
