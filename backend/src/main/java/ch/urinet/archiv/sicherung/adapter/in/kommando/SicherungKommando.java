@@ -323,17 +323,17 @@ public class SicherungKommando {
                                  Optional<OriginalSperren> originalSperren) {
         Ergebnis ergebnis;
         if (ablageStub) {
-            ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0));
+            ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0, 0));
             fehler.printf("Wiederherstellung im Ablage-Stub nicht möglich (Mandant %s).%n",
                     aufruf.mandant().orElseThrow().wert());
         } else {
             try {
                 Optional<WiederherstellungsZiel> ziel = wiederherstellungsZiel.get();
                 if (ziel.isEmpty()) {
-                    ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0));
+                    ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0, 0));
                     fehler.println("Wiederherstellungsziel ist nicht angebunden.");
                 } else if (!ziel.get().leer(aufruf.mandant().orElseThrow())) {
-                    ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0));
+                    ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0, 0));
                     fehler.println(schlechteWiederherstellung(2));
                 } else {
                     InventarPaket inventar = inventarLesen(Path.of(aufruf.inventar().orElseThrow()));
@@ -345,17 +345,17 @@ public class SicherungKommando {
                     }
                 }
             } catch (WiederherstellungsZielNichtGeeignet e) {
-                ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0));
+                ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0, 0));
                 fehler.println(e.getMessage());
             } catch (InventarFormatNichtUnterstuetzt e) {
-                ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0));
+                ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0, 0));
                 fehler.println("Inventarformat V1 wird nicht unterstützt; neuen Vollexport mit ARCHIV_VOLLEXPORT=1 "
                         + "erzeugen und dessen V2-Inventar sowie V2-Strom wiederherstellen.");
             } catch (IOException | IllegalArgumentException | SicherungExportFehler e) {
-                ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0));
+                ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0, 0));
                 fehler.println("Wiederherstellung fehlgeschlagen.");
             } catch (RuntimeException e) {
-                ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0));
+                ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0, 0));
                 fehler.println("Wiederherstellung fehlgeschlagen: " + e.getClass().getSimpleName());
             }
         }
