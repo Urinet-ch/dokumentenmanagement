@@ -5,6 +5,13 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ArchivMainDatenbankKommandoTest {
+    @Test
+    void testalarmAufrufPruefen() {
+        assertThat(ArchivMain.aufrufPruefen("alarm", "testen", "urinet")).isEmpty();
+        assertThat(ArchivMain.aufrufPruefen("alarm", "testen", "../ungueltig")).isPresent();
+        assertThat(ArchivMain.aufrufPruefen("alarm", "testen")).isPresent();
+        assertThat(ArchivMain.brauchtEigentuemer("alarm", "testen", "urinet")).isFalse();
+    }
 
     @Test
     void datenschluesselKommandoErfordertExpliziteAusfuehrung() {

@@ -13,8 +13,8 @@ beide Inhaber sind eingeladen und angemeldet. `mandant pruefen` endete für beid
 Startbestand vor dem ersten Manifest. Stand 16.12.: Stufe-A-Buckets und Volumes bestehen noch;
 Bereinigung frühestens am 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-, Inventar- und
 Freigabeprüfung durch Fabian; die drei unbenutzten Stufe-A-Volumes
-sind am 17.12. um 13:25 nach lesender Prüfung und Freigabe durch Fabian gelöscht; der Stufe-A-Test-Bucket besteht
-noch, alle erfassten Sperren darin sind abgelaufen.
+sind am 17.12. um 13:25 nach lesender Prüfung und Freigabe durch Fabian gelöscht; die restliche Bereinigung der
+Stufe A erfolgt nach Plan im geschützten Wechselprotokoll, vor den ersten echten Belegen.
 Auftragsalarm #1449 ist mit dem zweiten Deploy ausgerollt; die Zustellung einer Auftragsalarm-Mail und die Bedingungen von 44.7 bleiben offen.
 Exit 0 ersetzt keine gesonderten Nachweise für nicht prüfbare Punkte.
 
@@ -49,8 +49,7 @@ Nach einem erteilten Go begleitet die [Checkliste für die erste Woche](./hyperc
 Sie ersetzt weder den Go-Entscheid noch die gesonderte Freigabe echter Belege.
 
 **Entscheid Fabian vom 18.12.2026: Go für Stufe B ohne echte Belege.** Grundlage: Rauchtest und Trennungsprüfung
-vom 17.12. am Live-Stand `c018d7366`, Restore-Probe auf Stufe B, Wechselprotokoll mit angenommenen Abweichungen
-(u. a. Schreibschutz ohne Nachweis, Test-Bucket erst nach dem Go-live gelöscht). Echte Belege bleiben bis zum
+vom 17.12. am Live-Stand `c018d7366`, Restore-Probe auf Stufe B und geschütztes Wechselprotokoll. Echte Belege bleiben bis zum
 gesonderten Go nach 31.8 gesperrt.
 
 ## Stand der Voraussetzungen
@@ -64,7 +63,7 @@ Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und 
 | 31.4 – Sicherung und Restore-Probe | Fabian / Infra / QA | offene Ergänzungen vor echten Belegen | [Laufprotokoll](./restore-probe-lauf-2026-12.md): Stufe-B-Probe am 17.12. für beide Mandanten bestanden; ergänzende Prüfungen offen. | offen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | 31.5 – Überwachung und Alarmierung | Fabian / Infra | Alarme für fehlgeschlagene Aufträge nach Wechsel, vor echten Belegen | [Überwachung](./ueberwachung-stufe-b.md); Auftragsalarm mit Deploy vom 17.12. ausgerollt; Mailzustellung und übrige Nachweise offen | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
 | 29.10 – synthetischer Probelauf | Fabian / QA | vor Schreibstopp am 16.12.2026 | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
-| 31.7 – Wechsel und Bereinigung | Fabian / Infra | Bereinigung frühestens 17.12.2026 | Deploy 16.12. erfolgt; A-Volumes am 17.12. gelöscht, A-Test-Bucket besteht noch und wird erst nach dem Go-live gelöscht (Entscheid Fabian 17.12.), [Wechselprotokoll](../abnahme/wechsel-stufe-b-vorlage.md) und Bereinigungsnachweis offen | teilweise erfolgt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
+| 31.7 – Wechsel und Bereinigung | Fabian / Infra | Bereinigung frühestens 17.12.2026 | Deploy 16.12. erfolgt; A-Volumes am 17.12. gelöscht, restliche Bereinigung nach Plan im geschützten Wechselprotokoll (vor echten Belegen), [Wechselprotokoll](../abnahme/wechsel-stufe-b-vorlage.md) und Bereinigungsnachweis offen | teilweise erfolgt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 | 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Fabian erteilte am 15.12.2026 das Go für die Security-Abnahme; Staging-Baseline dokumentiert (#1468); Prüfliste Betrieb, Nachprüfung SR-B12-03, Alarmnachweis SR-B13-04, Betriebsnachweis SR-B14-01 und Freigabe des Abschlussberichts bleiben offen; Wechsel nicht blockiert (Entscheid 16.12.) | offen | [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) |
 | Rauchtest nach dem Stufe-B-Deploy | Fabian | vor dem Go; nach jedem weiteren Deploy wiederholen | Am 17.12. durch Fabian am Live-Stand `c018d7366`: `tools/go-probe.sh` mit 21 von 21 Prüfungen bestanden; `tools/rauchtest_go.py` mit 21 von 22. Die abweichende Prüfung «Unbekannter Pfad» war ein Fehler im Werkzeug, behoben mit #1501 | durchgeführt, Würdigung beim Go | [Rauchtest-Anleitung](./rauchtest-go.md) |
 | Trennung der beiden Mandanten im Browser | Fabian | vor dem Go | Am 17.12. durch Fabian am Live-Stand `c018d7366` mit je einem Testbeleg geprüft und als bestanden gemeldet: Eingangskorb, Suche, direkte Adresse und Jahresexport, in beide Richtungen; Chat, soweit verfügbar | bestanden, Würdigung beim Go | Meldung Fabian vom 17.12.2026 |
@@ -73,9 +72,8 @@ Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und 
 | Alarmzustellung für Überwachung, Probe und Sicherung | Fabian / Infra | 15.–17.12.2026 gemäss den jeweiligen Gates | [Überwachungsstatus](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md): Zustellung nicht geprüft | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | Go Stufe B ohne echte Belege | Fabian | 18.12.2026 | [Security-Berichtsentwurf](../sicherheit/abschlussbericht-2026-12.md) und diese Liste; **Go erteilt von Fabian am 18.12.2026** (Stufe B ohne echte Belege); Abweichungen und vor 31.8 nachzuholende Nachweise im geschützten Wechselprotokoll | Go erteilt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 
-«Lokal geprobt» bezeichnet ausschliesslich lokale Prüfungen und ist keine Gate-Abnahme. «Entscheid Fabian» bezeichnet
-den noch ausstehenden Go/No-go-Entscheid am 18.12.; der Entscheid vom 12.12. legt nur den geplanten Start ohne echte
-Belege fest. Die [Aufgabenübersicht](../aufgabenstand-2026-12-09.md) nennt ihren jeweiligen Zählstand.
+«Lokal geprobt» bezeichnet ausschliesslich lokale Prüfungen und ist keine Gate-Abnahme. Der Go/No-go-Entscheid für Stufe B ohne echte Belege
+ist am 18.12.2026 gefallen (Go); der Entscheid vom 12.12. hatte den Start ohne echte Belege geplant. Die [Aufgabenübersicht](../aufgabenstand-2026-12-09.md) nennt ihren jeweiligen Zählstand.
 
 ## Entscheidsfolge am 17./18.12.
 
@@ -164,10 +162,8 @@ stoppen und nach dem freigegebenen Wiederherstellungsverfahren vorgehen.
 
 ## Offen für Fabian
 
-- Fabian trifft den tatsächlichen Go/No-go-Entscheid am 18.12. ausschliesslich anhand der dann vorliegenden
-  Betriebsnachweise. Das geplante Go gilt ohne echte Belege und öffnet keine Eingänge.
-- Falls ein Pflichtnachweis fehlt oder die Wartefrist beziehungsweise Sperren am 17.12. nicht eingehalten sind,
-  die Bereinigung verschieben; Fabian entscheidet dann über den Folgetermin.
+- Erledigt 18.12.2026: Go für Stufe B ohne echte Belege erteilt; es öffnet keine Eingänge für echte Belege.
+- Das gesonderte Go nach 31.8 entscheidet Fabian anhand der dann vorliegenden Betriebsnachweise.
 
 Prüfliste Betrieb, Freigabe des Abschlussberichts und Zustellung der Auftragsalarm-Mail bleiben vor echten
 Belegen geschuldet. Die Stufe-B-Restore-Probe bestand für beide Mandanten; ergänzende Nachweise stehen im

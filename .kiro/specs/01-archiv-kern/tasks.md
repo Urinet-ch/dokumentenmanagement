@@ -682,6 +682,7 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
   - _Abhängig von: 31.2 (Probe-Compose), 5.5 (Teile im Repo), 31.11, 31.12, 31.13, 31.14, 31.15_
 
 - [ ] 31.5 Überwachung auf der VPS [Infra] [Fabian]
+  - Testweg: `archiv alarm testen`
   - **Entscheid Fabian 16.12.2026:** Der Alarm für fehlgeschlagene Aufträge folgt nach dem Wechsel und vor den ersten echten Belegen (31.8); bis dahin die Aufträge täglich von Hand prüfen. Die übrigen Nachweise bleiben unverändert.
   - Richtwert bis 15.12.2026, zwingend vor 31.7. Rest von 5.9: interne Kennzahlen und Detail-Health an das Monitoring der VPS, Alarme für Erreichbarkeit, Health, Fehleraufträge und Restore-Probe (16.25); Alarm bei Speicherabbruch auf der VPS oder kranker anderer App (16.30); Mail-Alarme aus 5.6 mit gesetzten Werten
   - Wartungsfenster der Restore-Probe (16.30): Ausfallalarme von Erreichbarkeit und Health des Archivs im Fenster gelten als erwartet (im Monitoring als Fenster hinterlegt); Alarm, wenn `api` nach dem Ende des Fensters nicht wieder gesund ist oder die Probe scheitert (16.25)
