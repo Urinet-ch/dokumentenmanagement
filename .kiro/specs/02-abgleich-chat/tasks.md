@@ -154,22 +154,25 @@ Alle Aufgaben dieser Welle bleiben stehen, damit die Nummern stabil sind und der
 
 ## Welle 38 — Sammelpostfach mit Zuordnung über den Betreff (Requirement 16)
 - [ ] 38.1 Sammelpostfach und Zuordnung [Backend] [QA]
-  - Herkunft: Auftrag Fabian 18.12.2026; Requirement 16.1–16.4, 16.6, 16.7
-  - Konfiguration des Sammelpostfachs im Schema `public` (verschlüsseltes Passwort wie `integration_mail`), Admin-Kommando
-    `archiv mail sammelpostfach einrichten|abschalten`; Zulassungsliste je Mandant als eigene Tabelle; additives Changeset
-    **235** vormerken, Nummer bei Umsetzung erneut prüfen. Abruf, Zuordnung über den Betreff, Quarantäne-Gründe, Übergabe an
-    die bestehende Verarbeitung im Zielmandanten, Message-ID über alle Mandanten eindeutig.
-  - GreenMail-Szenarien nach 16.7 mit `@spec-02 @req-16.x`; Mandantentrennung im Tag-Verbund `MandantenIsolationIT`.
-  - _Anforderungen: 16.1, 16.2, 16.3, 16.4, 16.6, 16.7_
+  - Herkunft: Auftrag Fabian 18.12.2026; geändert 18.12.2026 (Entscheid Fabian: Absender bestimmt den Mandanten, Betreff
+    nur Gegenprobe); Requirement 16.1–16.5, 16.7, 16.8 (Teil Backend)
+  - Konfiguration des Sammelpostfachs und globale Zulassung `public.mail_absender` im Schema `public` (verschlüsseltes
+    Passwort wie `integration_mail`), Admin-Kommando `archiv mail sammelpostfach einrichten|abschalten`; additives
+    Changeset **235** vormerken, Nummer bei Umsetzung erneut prüfen. Abruf, Zuordnung über den bestätigten Absender,
+    Gegenprobe Betreff, Quarantäne-Gründe, Übergabe an die bestehende Verarbeitung im Zielmandanten, Message-ID über alle
+    Mandanten eindeutig. Die vorbereitete `BetreffZuordnung` aus PR #1531 dient nur noch der Gegenprobe.
+  - GreenMail-Szenarien nach 16.8 (Teil Backend) mit `@spec-02 @req-16.x`; Mandantentrennung im Tag-Verbund
+    `MandantenIsolationIT`.
+  - _Anforderungen: 16.1, 16.2, 16.3, 16.4, 16.5, 16.7, 16.8_
   - _Abhängig von: Requirement 1 (umgesetzt)_
 
 - [ ] 38.2 Zulassungsliste in den Mandanten-Einstellungen [Backend] [Frontend] [QA]
-  - Herkunft: Auftrag Fabian 18.12.2026; Requirement 16.5
+  - Herkunft: Auftrag Fabian 18.12.2026; Requirement 16.6, 16.8 (Teil Einstellungen)
   - REST-Endpunkte für Lesen, Hinzufügen und Entfernen (nur Rolle Inhaber), Protokolleintrag; Bereich «E-Mail-Eingang» in
     den Mandanten-Einstellungen nach den Gestaltungsregeln; Benutzeranleitung nachführen.
-  - Browser-Szenarien für Inhaber und Geschäftsstelle (403), Validierung der Adresse, Höchstzahl; UI-Abnahme 375/1280 px,
-    hell/dunkel, axe.
-  - _Anforderungen: 16.5_
+  - Browser-Szenarien für Inhaber und Geschäftsstelle (403), Validierung der Adresse, Höchstzahl, Ablehnung einer
+    fremd zugeordneten Adresse ohne Nennung des Mandanten; UI-Abnahme 375/1280 px, hell/dunkel, axe.
+  - _Anforderungen: 16.6, 16.8_
   - _Abhängig von: 38.1_
 
 - [ ] 38.3 Sammelpostfach einrichten und umstellen [Fabian] [Infra]
