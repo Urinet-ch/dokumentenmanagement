@@ -132,6 +132,8 @@ export * from './letzte-aktion';
 export * from './lint-zeitplan';
 export * from './loeschvorschau';
 export * from './luecke';
+export * from './mail-absender-eingabe';
+export * from './mail-absender-stand';
 export * from './mandantenfunktionen';
 export * from './mehrfach-dto';
 export * from './oeffentliches-chat-budget';

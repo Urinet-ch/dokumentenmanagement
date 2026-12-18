@@ -15,6 +15,7 @@ import { EinstellungenEingabeFehler, einstellungenPatch } from './einstellungen-
 import { EinstellungenBestaetigung } from './einstellungen-bestaetigung';
 import { EinstellungenFortsetzen, EinstellungsFortsetzungFehler } from './einstellungen-fortsetzung';
 import { SteuerkategorienEditor } from './steuerkategorien-editor';
+import { MailAbsender } from './mail-absender';
 
 interface Einstellungsgruppe {
   code: string;
@@ -62,7 +63,7 @@ function eingabenAusVersion(antwort: unknown, katalog: readonly Einstellungskata
 
 @Component({
   selector: 'app-einstellungen',
-  imports: [MatButtonModule, MatDialogModule, EinstellungenVerlauf, Info, SteuerkategorienEditor],
+  imports: [MatButtonModule, MatDialogModule, EinstellungenVerlauf, Info, SteuerkategorienEditor, MailAbsender],
   templateUrl: './einstellungen.html',
   styleUrl: './einstellungen.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,10 +81,12 @@ export class EinstellungenSeite implements OnInit {
   private fortsetzungGeprueft = false;
 
   protected readonly texte = TEXTE.einstellungen;
+  protected readonly mailTexte = TEXTE.mailAbsender;
   protected readonly steuerTexte = TEXTE.steuerkategorien;
   protected readonly bereich = TEXTE.menueGruppen.verwaltung;
   protected readonly darfSteuerkonfiguration = computed(() => this.anmeldung.darf('A11'));
-  protected readonly ansicht = signal<'einstellungen' | 'verlauf' | 'steuerkategorien'>('einstellungen');
+  protected readonly darfMailAbsender = computed(() => this.anmeldung.benutzer()?.rolle === 'inhaber');
+  protected readonly ansicht = signal<'einstellungen' | 'verlauf' | 'steuerkategorien' | 'mail'>('einstellungen');
   protected readonly gruppen = signal<Einstellungsgruppe[] | null>(null);
   /** Die Gruppe der Wissensbasis nur bei freigeschaltetem Wissen (Spec 04, Req 22.5; Spec 06); bis geladen verborgen. */
   protected readonly sichtbareGruppen = computed(() => {

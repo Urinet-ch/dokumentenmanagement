@@ -66,6 +66,7 @@ Funktionalität: Aufbewahrungsfrist der Dokumente
       | /api/v1/dokumentarten/{art}/klassifikationen/{code} |
       | /api/v1/dokumente/belegnummer-aliase/{art}/{alias} |
       | /api/v1/dokumente/{id}/wissensquelle |
+      | /api/v1/einstellungen/mail-absender                          |
       | /api/v1/ich/startseite |
       | /api/v1/klassifikationen/{code} |
       | /api/v1/klassifikationen/{code}/werte/{wert} |

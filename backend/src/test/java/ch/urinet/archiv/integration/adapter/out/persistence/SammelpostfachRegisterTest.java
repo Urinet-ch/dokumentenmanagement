@@ -1,5 +1,6 @@
 package ch.urinet.archiv.integration.adapter.out.persistence;
 
+import ch.urinet.archiv.integration.application.mail.MailAbsenderVerwaltung;
 import ch.urinet.archiv.integration.application.mail.MailEinrichten;
 import ch.urinet.archiv.integration.application.mail.SammelpostfachEinrichten;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
@@ -90,6 +91,21 @@ class SammelpostfachRegisterTest {
         }
         var zulassung = konfiguration.laden(new MandantCode("probe-mail")).orElseThrow().zulassung();
         assertThat(zulassung.adressen()).containsExactly("neu@example.invalid");
+    }
+
+    @Test
+    @TestTransaction
+    void einstellungenZeigenNurDieAnmeldeadresseDesAktivenSammelpostfachs() throws Exception {
+        vorbereiten();
+        var mandant = new MandantCode("probe-mail");
+        var verwaltung = new MailAbsenderVerwaltung(register, register);
+        register.abschalten();
+        assertThat(verwaltung.lesen(mandant).sammeladresse()).isNull();
+        var postfach = konfiguration.laden(mandant).orElseThrow().postfach();
+        register.speichern(postfach, new byte[] {1});
+        assertThat(verwaltung.lesen(mandant).sammeladresse()).isEqualTo(postfach.benutzer());
+        register.abschalten();
+        assertThat(verwaltung.lesen(mandant).sammeladresse()).isNull();
     }
 
     private void vorbereiten() throws Exception {

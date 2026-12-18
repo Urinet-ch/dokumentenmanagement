@@ -1,6 +1,7 @@
 package ch.urinet.archiv.integration.adapter.out.persistence;
 
 import ch.urinet.archiv.integration.application.mail.PostfachPort;
+import ch.urinet.archiv.integration.application.mail.MailAbsenderRegister;
 import ch.urinet.archiv.integration.application.mail.SammelpostfachRegister;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
@@ -13,12 +14,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 /** JDBC-Zugriff auf die globale Sammelpostfach-Konfiguration. */
 @ApplicationScoped
-public class JdbcSammelpostfachRegister implements SammelpostfachRegister {
+public class JdbcSammelpostfachRegister implements SammelpostfachRegister, MailAbsenderRegister {
 
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
 
@@ -121,6 +124,7 @@ public class JdbcSammelpostfachRegister implements SammelpostfachRegister {
 
     @Override
     public boolean absenderSpeichern(MandantCode mandant, Zulassungsliste zulassung) {
+        sperren(mandant);
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement sperre = verbindung.prepareStatement(
                      "select pg_advisory_xact_lock(hashtextextended('mail-absender:' || ?, 0))");
@@ -135,6 +139,7 @@ public class JdbcSammelpostfachRegister implements SammelpostfachRegister {
                 sperre.setString(1, adresse);
                 sperre.execute();
             }
+
             for (String adresse : zulassung.adressen()) {
                 vorhanden.setString(1, adresse);
                 vorhanden.setString(2, mandant.wert());
@@ -155,6 +160,62 @@ public class JdbcSammelpostfachRegister implements SammelpostfachRegister {
             return true;
         } catch (SQLException e) {
             throw fehler("Mandanten-Absender nicht gespeichert", e);
+        }
+    }
+
+    @Override
+    public void sperren(MandantCode mandant) {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement sperre = verbindung.prepareStatement(
+                     "select pg_advisory_xact_lock(hashtextextended(?, 0))")) {
+            sperre.setString(1, mandant.wert());
+            sperre.execute();
+        } catch (SQLException e) {
+            throw fehler("Zulassungsliste nicht gesperrt", e);
+        }
+    }
+
+    @Override
+    public List<String> lesen(MandantCode mandant) {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select adresse from public.mail_absender where mandant_code = ? order by adresse")) {
+            abfrage.setString(1, mandant.wert());
+            try (ResultSet zeilen = abfrage.executeQuery()) {
+                List<String> adressen = new ArrayList<>();
+                while (zeilen.next()) {
+                    adressen.add(zeilen.getString(1));
+                }
+                return List.copyOf(adressen);
+            }
+        } catch (SQLException e) {
+            throw fehler("Zulassungsliste nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public boolean hinzufuegen(MandantCode mandant, String adresse) {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into public.mail_absender (adresse, mandant_code) values (?, ?) on conflict do nothing")) {
+            einfuegen.setString(1, adresse);
+            einfuegen.setString(2, mandant.wert());
+            return einfuegen.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw fehler("Absender nicht gespeichert", e);
+        }
+    }
+
+    @Override
+    public void entfernen(MandantCode mandant, String adresse) {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement(
+                     "delete from public.mail_absender where mandant_code = ? and adresse = ?")) {
+            loeschen.setString(1, mandant.wert());
+            loeschen.setString(2, adresse);
+            loeschen.executeUpdate();
+        } catch (SQLException e) {
+            throw fehler("Absender nicht entfernt", e);
         }
     }
 
