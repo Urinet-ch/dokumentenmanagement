@@ -153,6 +153,14 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     bedingung: { eine: ['A7'] },
   },
   {
+    anker: 'eingangskorb-probe',
+    titel: TEXTE.hilfe.abschnitte['eingangskorb-probe'],
+    datei: '/anleitung/eingangskorb-probe.md',
+    gruppe: 'pruefen',
+    eltern: 'eingangskorb',
+    bedingung: { eine: ['A7'] },
+  },
+  {
     anker: 'eingangskorb-eigene',
     titel: TEXTE.hilfe.abschnitte['eingangskorb-eigene'],
     datei: '/anleitung/eingangskorb-eigene.md',

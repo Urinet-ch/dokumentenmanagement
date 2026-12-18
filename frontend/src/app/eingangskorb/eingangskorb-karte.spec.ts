@@ -232,9 +232,11 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
 
   afterEach(() => {
     try {
-      http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
-        if (!anfrage.cancelled) anfrage.flush([]);
-      });
+      http
+        .match((anfrage) => anfrage.url === '/api/v1/dubletten')
+        .forEach((anfrage) => {
+          if (!anfrage.cancelled) anfrage.flush([]);
+        });
       http.verify();
     } finally {
       vi.restoreAllMocks();
@@ -290,9 +292,9 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
 
   it('zeigt einen sichtbaren Dublettentreffer direkt auf der Eingangskorbkarte', async () => {
     await zeigen(MIT_VORSCHLAG);
-    http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([
-      { id: 't1', dokumentId: 'd1', kandidatId: 'd2', stufe: 'SICHER' },
-    ]);
+    http
+      .expectOne('/api/v1/dubletten?dokumentId=d1')
+      .flush([{ id: 't1', dokumentId: 'd1', kandidatId: 'd2', stufe: 'SICHER' }]);
     http.expectOne('/api/v1/dokumente/d2').flush(dokument({ id: 'd2', titel: 'Testkopie' }));
     await fixture.whenStable();
     expect(element.querySelector('app-dubletten-vergleich')?.textContent).toContain('Testkopie');
@@ -301,10 +303,15 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
 
   it('bietet während der Bearbeitung keinen Dublettenentscheid an, der den Entwurf verlieren würde', async () => {
     await zeigen(MIT_VORSCHLAG);
-    http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([{
-      id: 't1', dokumentId: 'd1', kandidatId: 'd2',
-      entscheidDokumentId: 'd1', entscheidKandidatId: 'd2',
-    }]);
+    http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([
+      {
+        id: 't1',
+        dokumentId: 'd1',
+        kandidatId: 'd2',
+        entscheidDokumentId: 'd1',
+        entscheidKandidatId: 'd2',
+      },
+    ]);
     http.expectOne('/api/v1/dokumente/d2').flush(dokument({ id: 'd2', titel: 'Testkopie' }));
     await fixture.whenStable();
     expect(element.querySelector('app-dubletten-vergleich select')).not.toBeNull();
@@ -313,15 +320,17 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   });
 
   it('zeigt die QR-Herkunft nur beim unveränderten Vorschlagswert', async () => {
-    await zeigen(dokument({
-      vorschlag: {
-        art: 'LIEFERANTENRECHNUNG',
-        betrag: 12.5,
-        belegnummer: 'R-77',
-        datum: '2026-11-02',
-        herkunft: { betrag: 'QR', belegnummer: 'QR_S1', datum: 'QR_S1', faelligkeit: 'QR' },
-      },
-    }));
+    await zeigen(
+      dokument({
+        vorschlag: {
+          art: 'LIEFERANTENRECHNUNG',
+          betrag: 12.5,
+          belegnummer: 'R-77',
+          datum: '2026-11-02',
+          herkunft: { betrag: 'QR', belegnummer: 'QR_S1', datum: 'QR_S1', faelligkeit: 'QR' },
+        },
+      }),
+    );
     const uebersicht = () => element.querySelector('[data-feld="betrag"] [data-test=qr-herkunft]');
     expect(uebersicht()).not.toBeNull();
     await klicken(T.aendern);
@@ -331,7 +340,12 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     const datumPille = () => datum.closest('.feld')?.querySelector('[data-test=qr-herkunft]');
     expect(pille()).not.toBeNull();
     expect(datumPille()).not.toBeNull();
-    expect(element.querySelector('#d1-faelligkeit')?.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).toBeNull();
+    expect(
+      element
+        .querySelector('#d1-faelligkeit')
+        ?.closest('.feld')
+        ?.querySelector('[data-test=qr-herkunft]'),
+    ).toBeNull();
     datum.value = '2026-11-03';
     datum.dispatchEvent(new Event('input'));
     await fixture.whenStable();
@@ -345,7 +359,9 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await fixture.whenStable();
     expect(pille()).toBeNull();
     expect(uebersicht()).toBeNull();
-    expect(element.querySelector('[data-feld="belegnummer"] [data-test=qr-herkunft]')).not.toBeNull();
+    expect(
+      element.querySelector('[data-feld="belegnummer"] [data-test=qr-herkunft]'),
+    ).not.toBeNull();
     betrag.value = '12.5';
     betrag.dispatchEvent(new Event('input'));
     await fixture.whenStable();
@@ -354,19 +370,28 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   });
 
   it('zeigt keine QR-Herkunft für einen abweichenden gespeicherten Wert', async () => {
-    await zeigen(dokument({
-      finanz: { betrag: 20, waehrung: 'CHF' },
-      vorschlag: { art: 'LIEFERANTENRECHNUNG', betrag: 12.5, herkunft: { betrag: 'QR' } },
-    }));
+    await zeigen(
+      dokument({
+        finanz: { betrag: 20, waehrung: 'CHF' },
+        vorschlag: { art: 'LIEFERANTENRECHNUNG', betrag: 12.5, herkunft: { betrag: 'QR' } },
+      }),
+    );
     expect(element.querySelector('[data-feld="betrag"] [data-test=qr-herkunft]')).toBeNull();
     await klicken(T.aendern);
-    expect(element.querySelector('#d1-betrag')?.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).toBeNull();
+    expect(
+      element
+        .querySelector('#d1-betrag')
+        ?.closest('.feld')
+        ?.querySelector('[data-test=qr-herkunft]'),
+    ).toBeNull();
   });
 
   it('behält die QR-Herkunft bei gleichwertigen Betragsschreibweisen', async () => {
-    await zeigen(dokument({
-      vorschlag: { art: 'LIEFERANTENRECHNUNG', betrag: 12.5, herkunft: { betrag: 'QR' } },
-    }));
+    await zeigen(
+      dokument({
+        vorschlag: { art: 'LIEFERANTENRECHNUNG', betrag: 12.5, herkunft: { betrag: 'QR' } },
+      }),
+    );
     await klicken(T.aendern);
     const betrag = element.querySelector<HTMLInputElement>('#d1-betrag')!;
     betrag.value = '12.50';
@@ -380,27 +405,87 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   });
 
   it('kennzeichnet auch einen nicht zugeordneten Partner-Vorschlag aus QR', async () => {
-    await zeigen(dokument({
-      vorschlag: { art: 'LIEFERANTENRECHNUNG', partnerName: 'Testkontakt', herkunft: { partnerName: 'QR' } },
-    }));
-    expect(element.querySelector('[data-test=partner-vorschlag] [data-test=qr-herkunft]')).not.toBeNull();
+    await zeigen(
+      dokument({
+        vorschlag: {
+          art: 'LIEFERANTENRECHNUNG',
+          partnerName: 'Testkontakt',
+          herkunft: { partnerName: 'QR' },
+        },
+      }),
+    );
+    expect(
+      element.querySelector('[data-test=partner-vorschlag] [data-test=qr-herkunft]'),
+    ).not.toBeNull();
     await klicken(T.aendern);
     expect(element.querySelector('#d1-partner-vorschlag [data-test=qr-herkunft]')).not.toBeNull();
   });
 
   it('nennt mehrere gültige Codes', async () => {
-    await zeigen(dokument({
-      vorschlag: { qr: { gueltig: true, grund: 'QR_MEHRERE', anzahl: 2 } },
-    }));
+    await zeigen(
+      dokument({
+        vorschlag: { qr: { gueltig: true, grund: 'QR_MEHRERE', anzahl: 2 } },
+      }),
+    );
     expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(T.qr.mehrere(2));
   });
 
   it('nennt mehrere Codes auch bei einem ungültigen massgebenden Code', async () => {
-    await zeigen(dokument({
-      vorschlag: { qr: { gueltig: false, grund: 'QR_KONTO', anzahl: 3 } },
-    }));
+    await zeigen(
+      dokument({
+        vorschlag: { qr: { gueltig: false, grund: 'QR_KONTO', anzahl: 3 } },
+      }),
+    );
     expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(T.qr.mehrere(3));
-    expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(T.qr.gruende['QR_KONTO']);
+    expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(
+      T.qr.gruende['QR_KONTO'],
+    );
+  });
+
+  it('kennzeichnet Proben dauerhaft, verlangt alle Feldbewertungen und sendet sie mit der Bestätigung', async () => {
+    const probe = dokument({
+      vorschlag: {
+        probe: true,
+        probeLauf: 'lauf-1',
+        art: 'LIST',
+        titel: 'Vorgeschlagener Titel',
+      },
+    });
+    await zeigen(probe, 'inhaber', [...ARTEN, LIST_ART]);
+
+    expect(element.querySelector('[data-test=probe-marker]')?.textContent).toContain(
+      T.probe.marker,
+    );
+    await klicken(T.probe.pruefen);
+    expect(element.querySelector<HTMLInputElement>('#d1-titel')?.value).toBe('');
+    expect(element.querySelector<HTMLSelectElement>('#d1-art')?.value).toBe('');
+    expect(element.querySelectorAll('[data-probe-feld]')).toHaveLength(12);
+
+    await klicken(T.bestaetigen);
+    expect(element.querySelector('[data-test=probe-unvollstaendig]')?.textContent).toContain(
+      T.probe.unvollstaendig,
+    );
+    http.expectNone('/api/v1/dokumente/d1/bestaetigen');
+
+    const felder = [...element.querySelectorAll<HTMLElement>('[data-probe-feld]')];
+    for (const feld of felder) {
+      feld.querySelector<HTMLInputElement>('input[type=radio]')!.click();
+      await fixture.whenStable();
+    }
+    const art = element.querySelector<HTMLSelectElement>('#d1-art')!;
+    art.value = 'LIST';
+    art.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    await klicken(T.bestaetigen);
+    const anfrage = await antworten('/api/v1/dokumente/d1/bestaetigen', null, 202, 'Accepted');
+    expect(anfrage.body.probeBewertungen).toMatchObject({
+      art: 'UNVERAENDERT',
+      titel: 'UNVERAENDERT',
+      datum: 'NICHT_ANWENDBAR',
+      partnerName: 'NICHT_ANWENDBAR',
+    });
+    expect(Object.keys(anfrage.body.probeBewertungen)).toHaveLength(12);
   });
 
   it('zeigt den Vorschlag mit «bitte prüfen» und bestätigt in einem Tipp mit dem ganzen Body', async () => {
@@ -487,8 +572,12 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
 
     expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain('2026');
-    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain('BANKZINS');
-    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain('CHF 12.35');
+    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain(
+      'BANKZINS',
+    );
+    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain(
+      'CHF 12.35',
+    );
     expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain(
       T.steuerVorschlagNichtBestaetigt,
     );
@@ -500,7 +589,13 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       dokument({
         vorschlag: {
           steuerVorschlaege: [
-            { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+            {
+              steuerjahr: null,
+              kategorieCode: null,
+              betrag: null,
+              bittePruefen: true,
+              waehrung: null,
+            },
           ],
         },
       }),
@@ -515,32 +610,50 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   });
 
   it('zeigt eine fehlende Währung auch bei älteren sicheren Vorschlägen zur Korrektur', async () => {
-    await zeigen(dokument({
-      vorschlag: {
-        steuerVorschlaege: [
-          { steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35, bittePruefen: false, waehrung: null },
-        ],
-      },
-    }));
+    await zeigen(
+      dokument({
+        vorschlag: {
+          steuerVorschlaege: [
+            {
+              steuerjahr: '2025',
+              kategorieCode: 'BANKZINS',
+              betrag: 12.35,
+              bittePruefen: false,
+              waehrung: null,
+            },
+          ],
+        },
+      }),
+    );
     http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
     const text = element.querySelector('[data-test=steuer-vorschlaege]')?.textContent;
     expect(text).toContain(T.steuerwaehrungFehlt);
     expect(text).toContain(T.bittePruefen);
     expect(text).not.toContain('CHF');
-    const waehrung = element.querySelectorAll<HTMLInputElement>('[data-test=steuer-korrektur-0] input')[3];
+    const waehrung = element.querySelectorAll<HTMLInputElement>(
+      '[data-test=steuer-korrektur-0] input',
+    )[3];
     expect(waehrung.value).toBe('');
   });
 
   it('belegt das Steuerjahr mit dem Belegdatum vor und lässt die manuelle Änderung zu', async () => {
-    await zeigen(dokument({
-      datum: null,
-      vorschlag: {
-        datum: '2024-12-31',
-        steuerVorschlaege: [
-          { steuerjahr: '2025', kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
-        ],
-      },
-    }));
+    await zeigen(
+      dokument({
+        datum: null,
+        vorschlag: {
+          datum: '2024-12-31',
+          steuerVorschlaege: [
+            {
+              steuerjahr: '2025',
+              kategorieCode: null,
+              betrag: null,
+              bittePruefen: true,
+              waehrung: null,
+            },
+          ],
+        },
+      }),
+    );
     http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
 
     const jahr = element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!;
@@ -552,14 +665,22 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   });
 
   it('nimmt ohne Belegdatum das Jahr des Eingangszeitpunkts in Zürich', async () => {
-    await zeigen(dokument({
-      eingang: '2026-12-31T23:30:00Z',
-      vorschlag: {
-        steuerVorschlaege: [
-          { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
-        ],
-      },
-    }));
+    await zeigen(
+      dokument({
+        eingang: '2026-12-31T23:30:00Z',
+        vorschlag: {
+          steuerVorschlaege: [
+            {
+              steuerjahr: null,
+              kategorieCode: null,
+              betrag: null,
+              bittePruefen: true,
+              waehrung: null,
+            },
+          ],
+        },
+      }),
+    );
     http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
 
     const jahr = element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!;
@@ -568,14 +689,22 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   });
 
   it('nimmt am Jahreswechsel ohne Belegdatum vor Mitternacht in Zürich noch das bisherige Jahr', async () => {
-    await zeigen(dokument({
-      eingang: '2026-12-31T22:30:00Z',
-      vorschlag: {
-        steuerVorschlaege: [
-          { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
-        ],
-      },
-    }));
+    await zeigen(
+      dokument({
+        eingang: '2026-12-31T22:30:00Z',
+        vorschlag: {
+          steuerVorschlaege: [
+            {
+              steuerjahr: null,
+              kategorieCode: null,
+              betrag: null,
+              bittePruefen: true,
+              waehrung: null,
+            },
+          ],
+        },
+      }),
+    );
     http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
 
     const jahr = element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!;
@@ -583,16 +712,24 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   });
 
   it('speichert einen Beleg von 2026 mit Eingang 2027 im vorbelegten Steuerjahr 2026', async () => {
-    await zeigen(dokument({
-      eingang: '2027-01-02T08:30:00Z',
-      datum: null,
-      vorschlag: {
-        datum: '2026-12-31',
-        steuerVorschlaege: [
-          { steuerjahr: '2027', kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
-        ],
-      },
-    }));
+    await zeigen(
+      dokument({
+        eingang: '2027-01-02T08:30:00Z',
+        datum: null,
+        vorschlag: {
+          datum: '2026-12-31',
+          steuerVorschlaege: [
+            {
+              steuerjahr: '2027',
+              kategorieCode: null,
+              betrag: null,
+              bittePruefen: true,
+              waehrung: null,
+            },
+          ],
+        },
+      }),
+    );
     http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
 
     const form = element.querySelector<HTMLElement>('[data-test=steuer-korrektur-0]')!;
@@ -605,49 +742,73 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await fixture.whenStable();
     await klicken(T.steuerKorrekturSpeichern);
 
-    const anfrage = await antworten('/api/v1/dokumente/d1/steuer-markierungen', {
-      id: 'm1',
-      version: 1,
-      status: 'VORGESCHLAGEN',
-      betragQuelle: 'MANUELL',
-      steuerjahr: 2026,
-      kategorieCode: 'BANKZINS',
-      betrag: 12.35,
-      waehrung: 'CHF',
-    }, 201, 'Created');
+    const anfrage = await antworten(
+      '/api/v1/dokumente/d1/steuer-markierungen',
+      {
+        id: 'm1',
+        version: 1,
+        status: 'VORGESCHLAGEN',
+        betragQuelle: 'MANUELL',
+        steuerjahr: 2026,
+        kategorieCode: 'BANKZINS',
+        betrag: 12.35,
+        waehrung: 'CHF',
+      },
+      201,
+      'Created',
+    );
     expect(anfrage.body.steuerjahr).toBe(2026);
   });
 
   it('speichert eine berechtigte Korrektur als manuellen Vorschlag', async () => {
-    await zeigen(dokument({
-      ...MIT_VORSCHLAG,
-      vorschlag: {
-        ...MIT_VORSCHLAG.vorschlag,
-        steuerVorschlaege: [
-          { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
-        ],
-      },
-    }));
+    await zeigen(
+      dokument({
+        ...MIT_VORSCHLAG,
+        vorschlag: {
+          ...MIT_VORSCHLAG.vorschlag,
+          steuerVorschlaege: [
+            {
+              steuerjahr: null,
+              kategorieCode: null,
+              betrag: null,
+              bittePruefen: true,
+              waehrung: null,
+            },
+          ],
+        },
+      }),
+    );
     http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
     const form = element.querySelector<HTMLElement>('[data-test=steuer-korrektur-0]')!;
     const eingaben = form.querySelectorAll<HTMLInputElement>('input');
-    for (const [index, wert] of ['2026', 'BANKZINS', '12.35', 'CHF', 'Korrektur geprüft'].entries()) {
+    for (const [index, wert] of [
+      '2026',
+      'BANKZINS',
+      '12.35',
+      'CHF',
+      'Korrektur geprüft',
+    ].entries()) {
       eingaben[index].value = wert;
       eingaben[index].dispatchEvent(new Event('input'));
     }
     await fixture.whenStable();
     await klicken(T.steuerKorrekturSpeichern);
 
-    const anfrage = await antworten('/api/v1/dokumente/d1/steuer-markierungen', {
-      id: 'm1',
-      version: 1,
-      status: 'VORGESCHLAGEN',
-      betragQuelle: 'MANUELL',
-      steuerjahr: 2026,
-      kategorieCode: 'BANKZINS',
-      betrag: 12.35,
-      waehrung: 'CHF',
-    }, 201, 'Created');
+    const anfrage = await antworten(
+      '/api/v1/dokumente/d1/steuer-markierungen',
+      {
+        id: 'm1',
+        version: 1,
+        status: 'VORGESCHLAGEN',
+        betragQuelle: 'MANUELL',
+        steuerjahr: 2026,
+        kategorieCode: 'BANKZINS',
+        betrag: 12.35,
+        waehrung: 'CHF',
+      },
+      201,
+      'Created',
+    );
     expect(anfrage.method).toBe('POST');
     expect(anfrage.body).toEqual({
       steuerjahr: 2026,
@@ -658,9 +819,13 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       teilbetrag: false,
       begruendung: 'Korrektur geprüft',
     });
-    expect(element.querySelectorAll('[data-test=steuer-vorschlaege] input[type=checkbox]')).toHaveLength(1);
+    expect(
+      element.querySelectorAll('[data-test=steuer-vorschlaege] input[type=checkbox]'),
+    ).toHaveLength(1);
     expect(erledigt).toEqual([T.steuerKorrekturGespeichert]);
-    element.querySelector<HTMLInputElement>('[data-test=steuer-vorschlaege] input[type=checkbox]')!.click();
+    element
+      .querySelector<HTMLInputElement>('[data-test=steuer-vorschlaege] input[type=checkbox]')!
+      .click();
     await fixture.whenStable();
     await klicken(T.bestaetigen);
     const bestaetigung = await antworten('/api/v1/dokumente/d1/bestaetigen', null, 202, 'Accepted');
@@ -668,45 +833,92 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   });
 
   it.each(['0', '-12.35'])('erlaubt die Korrektur mit Betrag %s', async (betrag) => {
-    await zeigen(dokument({
-      vorschlag: {
-        steuerVorschlaege: [
-          { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
-        ],
-      },
-    }));
+    await zeigen(
+      dokument({
+        vorschlag: {
+          steuerVorschlaege: [
+            {
+              steuerjahr: null,
+              kategorieCode: null,
+              betrag: null,
+              bittePruefen: true,
+              waehrung: null,
+            },
+          ],
+        },
+      }),
+    );
     http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
     const form = element.querySelector<HTMLElement>('[data-test=steuer-korrektur-0]')!;
     const eingaben = form.querySelectorAll<HTMLInputElement>('input');
-    for (const [index, wert] of ['2026', 'BANKZINS', betrag, 'CHF', 'Korrektur geprüft'].entries()) {
+    for (const [index, wert] of [
+      '2026',
+      'BANKZINS',
+      betrag,
+      'CHF',
+      'Korrektur geprüft',
+    ].entries()) {
       eingaben[index].value = wert;
       eingaben[index].dispatchEvent(new Event('input'));
     }
     await fixture.whenStable();
     await klicken(T.steuerKorrekturSpeichern);
-    const anfrage = await antworten('/api/v1/dokumente/d1/steuer-markierungen', {
-      id: 'm1', version: 1, status: 'VORGESCHLAGEN', betragQuelle: 'MANUELL',
-      steuerjahr: 2026, kategorieCode: 'BANKZINS', betrag: Number(betrag), waehrung: 'CHF',
-    }, 201, 'Created');
+    const anfrage = await antworten(
+      '/api/v1/dokumente/d1/steuer-markierungen',
+      {
+        id: 'm1',
+        version: 1,
+        status: 'VORGESCHLAGEN',
+        betragQuelle: 'MANUELL',
+        steuerjahr: 2026,
+        kategorieCode: 'BANKZINS',
+        betrag: Number(betrag),
+        waehrung: 'CHF',
+      },
+      201,
+      'Created',
+    );
     expect(anfrage.body.betrag).toBe(Number(betrag));
   });
 
   it('bestätigt nur ausdrücklich ausgewählte Steuerpositionen mit ihrer Version', async () => {
-    await zeigen(dokument({
-      ...MIT_VORSCHLAG,
-      vorschlag: {
-        ...MIT_VORSCHLAG.vorschlag,
-        steuerVorschlaege: [{ steuerjahr: '2026', kategorieCode: 'TEST', betrag: 12.35, bittePruefen: true }],
-      },
-    }));
+    await zeigen(
+      dokument({
+        ...MIT_VORSCHLAG,
+        vorschlag: {
+          ...MIT_VORSCHLAG.vorschlag,
+          steuerVorschlaege: [
+            { steuerjahr: '2026', kategorieCode: 'TEST', betrag: 12.35, bittePruefen: true },
+          ],
+        },
+      }),
+    );
     http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([
-      { id: 'm1', version: 2, status: 'VORGESCHLAGEN', betragQuelle: 'KI_VORSCHLAG',
-        steuerjahr: 2026, kategorieCode: 'TEST', betrag: 12.35, waehrung: 'CHF' },
-      { id: 'm2', version: 1, status: 'VORGESCHLAGEN', betragQuelle: 'KI_VORSCHLAG',
-        steuerjahr: 2026, kategorieCode: 'TEST', betrag: 8, waehrung: 'CHF' },
+      {
+        id: 'm1',
+        version: 2,
+        status: 'VORGESCHLAGEN',
+        betragQuelle: 'KI_VORSCHLAG',
+        steuerjahr: 2026,
+        kategorieCode: 'TEST',
+        betrag: 12.35,
+        waehrung: 'CHF',
+      },
+      {
+        id: 'm2',
+        version: 1,
+        status: 'VORGESCHLAGEN',
+        betragQuelle: 'KI_VORSCHLAG',
+        steuerjahr: 2026,
+        kategorieCode: 'TEST',
+        betrag: 8,
+        waehrung: 'CHF',
+      },
     ]);
     await fixture.whenStable();
-    const auswahl = element.querySelectorAll<HTMLInputElement>('[data-test=steuer-vorschlaege] input[type=checkbox]');
+    const auswahl = element.querySelectorAll<HTMLInputElement>(
+      '[data-test=steuer-vorschlaege] input[type=checkbox]',
+    );
     expect(auswahl).toHaveLength(2);
     expect(auswahl[0].checked).toBe(false);
     auswahl[0].click();
@@ -1009,7 +1221,9 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       await fixture.whenStable();
       await klicken(T.bestaetigen);
       await antworten('/api/v1/dokumente/d1/bestaetigen', { fehlercode: code }, 409, 'Conflict');
-      expect(element.querySelector('[data-test=fehler]')?.textContent).toContain(T.fehlercode[code]);
+      expect(element.querySelector('[data-test=fehler]')?.textContent).toContain(
+        T.fehlercode[code],
+      );
       if (code === 'DUBLETTE_OFFEN') {
         expect(element.querySelector('[data-test=fehler]')?.textContent).toContain(
           'ziehen Sie den Inhaber bei',
@@ -1282,7 +1496,9 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         await zeigen(MIT_VORSCHLAG);
         await klicken(T.aendern);
         await klicken(T.partnerNeuOeffnen);
-        expect(element.querySelector<HTMLInputElement>('[data-test=partner-neu-name]')!.value).toBe('Muster AG');
+        expect(element.querySelector<HTMLInputElement>('[data-test=partner-neu-name]')!.value).toBe(
+          'Muster AG',
+        );
         const typ = element.querySelector<HTMLSelectElement>('[data-test=partner-neu-typ]')!;
         typ.value = 'ORGANISATION';
         typ.dispatchEvent(new Event('change'));
@@ -1309,7 +1525,10 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         await fixture.whenStable();
         expect(element.querySelector('[data-test=partner-gewaehlt]')).not.toBeNull();
         await klicken(T.bestaetigen);
-        const bestaetigung = http.expectOne({ method: 'POST', url: '/api/v1/dokumente/d1/bestaetigen' });
+        const bestaetigung = http.expectOne({
+          method: 'POST',
+          url: '/api/v1/dokumente/d1/bestaetigen',
+        });
         expect(bestaetigung.request.body.partnerId).toBe('k-neu');
         bestaetigung.flush(dokument());
         await fixture.whenStable();
@@ -1335,23 +1554,29 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         expect(element.querySelector('[data-test=partner-neu-pruefen]')).not.toBeNull();
       });
 
-      it.each([0, 409])('meldet Fehler %s und legt keinen Partner am Dokument fest', async (status) => {
-        await starten();
-        await pruefen();
-        await klicken(T.partnerNeuSpeichern);
-        http.expectOne({ method: 'POST', url: '/api/v1/kontakte' })
-          .flush({}, { status, statusText: 'Fehler' });
-        await fixture.whenStable();
-        expect(element.querySelector('[data-test=partner-neu] [role=alert]')?.textContent?.trim())
-          .toBe(status === 409 ? T.partnerNeuKonflikt : T.partnerNeuVerbindung);
-        expect(element.querySelector('[data-test=partner-gewaehlt]')).toBeNull();
-        expect(element.querySelector('[data-test=partner-neu-speichern]')).toBeNull();
-      });
+      it.each([0, 409])(
+        'meldet Fehler %s und legt keinen Partner am Dokument fest',
+        async (status) => {
+          await starten();
+          await pruefen();
+          await klicken(T.partnerNeuSpeichern);
+          http
+            .expectOne({ method: 'POST', url: '/api/v1/kontakte' })
+            .flush({}, { status, statusText: 'Fehler' });
+          await fixture.whenStable();
+          expect(
+            element.querySelector('[data-test=partner-neu] [role=alert]')?.textContent?.trim(),
+          ).toBe(status === 409 ? T.partnerNeuKonflikt : T.partnerNeuVerbindung);
+          expect(element.querySelector('[data-test=partner-gewaehlt]')).toBeNull();
+          expect(element.querySelector('[data-test=partner-neu-speichern]')).toBeNull();
+        },
+      );
 
       it('zeigt einen Suchfehler und verhindert die Neuanlage', async () => {
         await starten();
         await klicken(T.partnerNeuPruefen);
-        http.expectOne((r) => r.method === 'GET' && r.url === '/api/v1/kontakte')
+        http
+          .expectOne((r) => r.method === 'GET' && r.url === '/api/v1/kontakte')
           .flush({}, { status: 500, statusText: 'Fehler' });
         await fixture.whenStable();
         expect(element.querySelector('[data-test=partner-neu] [role=alert]')).not.toBeNull();
@@ -1368,7 +1593,8 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         await starten();
         await pruefen();
         await klicken(T.partnerNeuSpeichern);
-        http.expectOne({ method: 'POST', url: '/api/v1/kontakte' })
+        http
+          .expectOne({ method: 'POST', url: '/api/v1/kontakte' })
           .flush({ id: 'k-neu', name: 'Muster AG' });
         await fixture.whenStable();
         await klicken(T.aendernSchliessen);
