@@ -2,6 +2,21 @@
 @spec-01 @auftrag-alarm
 Funktionalität: Alarm für endgültig fehlgeschlagene Aufträge
 
+  @req-16.4
+  Szenariogrundriss: Ein Testalarm verändert keine Aufträge oder Alarmereignisse
+    Angenommen ein Testalarm ist für den Fall «<fall>» vorbereitet
+    Wenn das Testalarm-Kommando ausgeführt wird
+    Dann endet das Testalarm-Kommando mit Code <code>
+    Und Aufträge und Alarmspeicher sind unverändert
+
+    Beispiele:
+      | fall                | code |
+      | Erfolg              | 0    |
+      | Empfänger fehlt     | 1    |
+      | Passwort fehlt      | 1    |
+      | Mandant inaktiv     | 1    |
+      | Versandfehler       | 3    |
+
   @req-16.4 @req-16.7
   Szenario: Beide Mandanten erhalten getrennte Bündel und höchstens eine Mail pro Stunde
     Angenommen die Auftragsalarme sind für beide Mandanten vorbereitet

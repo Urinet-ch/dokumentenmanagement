@@ -14,6 +14,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.time.Instant;
 
 @ApplicationScoped
 public class MailAuftragAlarm implements AuftragAlarmVersand {
@@ -27,12 +28,6 @@ public class MailAuftragAlarm implements AuftragAlarmVersand {
 
     @Override
     public void senden(MandantCode mandant, AuftragAlarmSpeicher.Buendel buendel) {
-        if (config.getOptionalValue("quarkus.mailer.mock", Boolean.class).orElse(false)) {
-            throw new IllegalStateException("Auftragsalarm benötigt einen Mailversand");
-        }
-        String empfaenger = config.getOptionalValue(MailInhaberBenachrichtigung.EMPFAENGER + mandant.wert(), String.class)
-                .map(String::strip).filter(s -> !s.isEmpty())
-                .orElseThrow(() -> new IllegalStateException("Kein Alarmempfänger konfiguriert"));
         StringBuilder text = new StringBuilder("Mandant: ").append(mandant.wert())
                 .append("\nAnzahl: ").append(buendel.gesamtzahl()).append('\n');
         for (AuftragAlarm auftrag : buendel.auftraege()) {
@@ -40,7 +35,22 @@ public class MailAuftragAlarm implements AuftragAlarmVersand {
                     .append(", Zeitpunkt: ").append(auftrag.zeitpunkt()).append(", Fehler-ID: ")
                     .append(auftrag.fehlerId().map(Object::toString).orElse("-")).append('\n');
         }
-        Mail mail = Mail.withText(empfaenger, "UriNet Archiv: Fehlgeschlagene Aufträge", text.toString());
+        senden(mandant, "UriNet Archiv: Fehlgeschlagene Aufträge", text.toString());
+    }
+
+    public void testSenden(MandantCode mandant, Instant zeitpunkt) {
+        senden(mandant, "Testalarm Auftragsüberwachung",
+                "Testalarm Auftragsüberwachung\nZeitpunkt: " + zeitpunkt + "\nMandant: " + mandant.wert() + "\n");
+    }
+
+    private void senden(MandantCode mandant, String betreff, String text) {
+        if (config.getOptionalValue("quarkus.mailer.mock", Boolean.class).orElse(false)) {
+            throw new IllegalStateException("Auftragsalarm benötigt einen Mailversand");
+        }
+        String empfaenger = config.getOptionalValue(MailInhaberBenachrichtigung.EMPFAENGER + mandant.wert(), String.class)
+                .map(String::strip).filter(s -> !s.isEmpty())
+                .orElseThrow(() -> new IllegalStateException("Kein Alarmempfänger konfiguriert"));
+        Mail mail = Mail.withText(empfaenger, betreff, text);
         FutureTask<Void> versand = new FutureTask<>(() -> {
             mailer.send(mail);
             return null;
