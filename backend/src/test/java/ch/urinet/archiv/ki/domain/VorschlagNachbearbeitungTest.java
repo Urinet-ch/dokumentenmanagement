@@ -175,6 +175,28 @@ class VorschlagNachbearbeitungTest {
         assertThat(v.sicherheit().get(Feld.BELEGNUMMER)).isEqualByComparingTo("1");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "RE-2026/003, 1",
+            "RE-2026/004, 0.7",
+            "2026-003, 0.7"
+    })
+    void qrrVergleichtGruppenImFormatDerDokumentart(String nummer, String erwartet) {
+        List<ArtEintrag> arten = ARTEN_MIT_QR_REFERENZ.stream().map(a -> a.code().equals("AUSGANGSRECHNUNG")
+                ? new ArtEintrag(a.code(), a.name(), a.beschreibung(), a.vertraulichkeit(), a.gruppen(),
+                a.selbstAusgestellt(), a.kiVorschlag(), List.of("^R\\d{4}$", "^RE-(?<jahr>\\d{4})/(?<nr>\\d{3})$"),
+                a.fremdbelegArt(), a.ohneZahlungsdatenArt(), a.kiFelder(), a.kiHinweise(), a.reihenfolge(),
+                a.zusatzSchema(), a.zusatzFeldTypen(), a.klassifikationen(), a.zusatzFeldBeschreibungen(),
+                a.qrReferenzMuster()) : a).toList();
+        Vorschlag v = VorschlagNachbearbeitung.bearbeite(
+                roh("AUSGANGSRECHNUNG", nummer, new BigDecimal("0.8"), "INTERN"),
+                Optional.of(qrMitReferenz(qrr("2026", "003", '0'), null)), EIGENER_KOPF,
+                eigenerQrMandant(), arten, EINGANG);
+
+        assertThat(v.belegnummer()).isEqualTo(nummer);
+        assertThat(v.sicherheit().get(Feld.BELEGNUMMER)).isEqualByComparingTo(erwartet);
+    }
+
     @Test
     void widerspruchZwischenQrrUndS1SenktSicherheitUndErsetztKeineNummer() {
         String s1 = "//S1/10/2026-004/11/261101";

@@ -8,6 +8,15 @@
             <column name="qr_referenz_muster" type="text"/>
         </addColumn>
         <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from dokumentart where qr_referenz_muster is not null) then
+                        raise exception 'Rollback 234 nur ohne QR-Referenzmuster erlaubt';
+                    end if;
+                end
+                $$;
+            ]]></sql>
             <dropColumn tableName="dokumentart" columnName="qr_referenz_muster"/>
         </rollback>
     </changeSet>

@@ -173,7 +173,8 @@ Stufe B wird nach dem Deploy über die Konfigurationsdatei eingespielt.
 `VorschlagNachbearbeitung` prüft das Muster nur für eine als selbst ausgestellt erkannte Art, einen eigenen Beleg und
 einen gültigen QRR-Code. Die Auswertung gilt der QRR ohne Prüfziffer und verwendet dieselbe CPU-Zeitgrenze wie
 Belegnummer-Muster. Der Vergleich folgt auf die S1-Übernahme: Die vorgeschlagene Nummer bleibt unverändert; eine
-Übereinstimmung setzt die Sicherheit auf 1.0, ein Widerspruch senkt sie unter die Prüfschwelle, auch wenn S1 dieselbe
+Übereinstimmung der Gruppen `jahr` und `nr` mit einem Belegnummer-Muster der Art setzt die Sicherheit auf 1.0.
+Ein Widerspruch senkt sie unter die Prüfschwelle, auch wenn S1 dieselbe
 abweichende Nummer geliefert hat. Fehlendes oder nicht passendes Muster ändert den Vorschlag nicht. Das neue Feld
 geht weder in den Prompt noch ins Antwortschema ein; Req 8.3 prüft, dass beide Zeichen für Zeichen unverändert
 bleiben.

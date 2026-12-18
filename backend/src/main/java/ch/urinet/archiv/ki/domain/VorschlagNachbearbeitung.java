@@ -299,11 +299,29 @@ public final class VorschlagNachbearbeitung {
                 if (ergebnis.abgebrochen()) {
                     abgebrochen.add(qrMusterNr);
                 } else if (ergebnis.trifft()) {
-                    String referenzNummer = ergebnis.gruppen().get("jahr") + "-" + ergebnis.gruppen().get("nr");
-                    if (referenzNummer.equals(belegnummer)) {
+                    boolean passend = false;
+                    boolean abbruch = false;
+                    List<ArtMuster> alleMuster = muster(arten);
+                    for (int i = 0; belegnummer != null && i < alleMuster.size(); i++) {
+                        ArtMuster m = alleMuster.get(i);
+                        if (!m.art().equals(artMitMuster.code())) {
+                            continue;
+                        }
+                        RegexZeitgrenze.Ergebnis nummer = Merkmale.musterGruppen(m.muster(), belegnummer,
+                                List.of("jahr", "nr"), frist, frist.ende());
+                        if (nummer.abgebrochen()) {
+                            abgebrochen.add(i + 1);
+                            abbruch = true;
+                        } else if (nummer.trifft() && nummer.gruppen().size() == 2
+                                && nummer.gruppen().equals(ergebnis.gruppen())) {
+                            passend = true;
+                            break;
+                        }
+                    }
+                    if (passend) {
                         sicherheit.put(Feld.BELEGNUMMER, BigDecimal.ONE);
                         musterGesetzt = true;
-                    } else {
+                    } else if (!abbruch) {
                         sicherheit.put(Feld.BELEGNUMMER,
                                 sicherheit.get(Feld.BELEGNUMMER).min(BELEGNUMMER_HOECHSTENS));
                     }

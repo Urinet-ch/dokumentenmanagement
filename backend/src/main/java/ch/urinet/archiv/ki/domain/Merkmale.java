@@ -139,6 +139,9 @@ public record Merkmale(Set<String> ibans, Set<String> uids, Set<String> emails, 
         if (frist.uhr().getAsLong() > ende) {
             return new RegexZeitgrenze.Ergebnis(false, true, Map.of());
         }
+        if (!kompiliert.namedGroups().keySet().containsAll(gruppen)) {
+            return new RegexZeitgrenze.Ergebnis(false, false, Map.of());
+        }
         return RegexZeitgrenze.pruefen(kompiliert, text, gruppen, frist.uhr(), ende);
     }
 
