@@ -5,6 +5,7 @@ import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
 import ch.urinet.archiv.verarbeitung.adapter.out.mail.MailAuftragAlarm;
+import ch.urinet.archiv.verarbeitung.adapter.in.kommando.AlarmTestKommando;
 import ch.urinet.archiv.verarbeitung.application.AuftragAlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.application.AuftragAlarmUeberwachung;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
@@ -23,6 +24,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -54,6 +57,75 @@ public class AuftragAlarmSchritte {
     private String fehlerBei;
     private AuftragAlarmUeberwachung ueberwachung;
     private final AtomicInteger paralleleSendungen = new AtomicInteger();
+    private AlarmTestKommando testKommando;
+    private String testMandant;
+    private int testErgebnis;
+    private List<Long> testBestaende;
+    private final List<Mail> testMails = new ArrayList<>();
+    private final ByteArrayOutputStream testAusgabe = new ByteArrayOutputStream();
+    private final ByteArrayOutputStream testFehler = new ByteArrayOutputStream();
+
+    @Angenommen("^ein Testalarm ist für den Fall «(.+)» vorbereitet$")
+    public void testalarmVorbereiten(String fall) throws Exception {
+        hilfe.vorbereiten();
+        testMandant = fall.equals("Mandant inaktiv") ? "unbekannt" : "urinet";
+        SmallRyeConfigBuilder config = new SmallRyeConfigBuilder();
+        if (!fall.equals("Empfänger fehlt")) {
+            config.withDefaultValue("archiv.benachrichtigung.empfaenger." + testMandant, "test@example.invalid");
+        }
+        if (!fall.equals("Passwort fehlt")) {
+            config.withDefaultValue("quarkus.mailer.password", "synthetisch");
+        }
+        var einstellungen = config.build();
+        MailAuftragAlarm mail = new MailAuftragAlarm(nachrichten -> {
+            if (fall.equals("Versandfehler")) {
+                throw new IllegalStateException("test@example.invalid synthetisch");
+            }
+            testMails.addAll(List.of(nachrichten));
+        }, einstellungen);
+        testKommando = new AlarmTestKommando(register, mail, einstellungen);
+        testBestaende = bestaende();
+    }
+
+    @Wenn("das Testalarm-Kommando ausgeführt wird")
+    public void testalarmAusfuehren() {
+        testErgebnis = testKommando.ausfuehren(List.of("testen", testMandant),
+                new PrintStream(testAusgabe), new PrintStream(testFehler));
+    }
+
+    @Dann("endet das Testalarm-Kommando mit Code {int}")
+    public void testalarmErgebnis(int code) {
+        assertThat(testErgebnis).isEqualTo(code);
+        assertThat(testAusgabe.toString() + testFehler).doesNotContain("test@example.invalid", "synthetisch");
+        if (code == 0) {
+            assertThat(testMails).singleElement().satisfies(mail -> {
+                assertThat(mail.getSubject()).isEqualTo("Testalarm Auftragsüberwachung");
+                assertThat(mail.getText()).contains("Zeitpunkt:", "Mandant: urinet").doesNotContain("Auftrag:");
+                assertThat(mail.getTo()).containsExactly("test@example.invalid");
+            });
+        } else {
+            assertThat(testMails).isEmpty();
+        }
+    }
+
+    @Dann("Aufträge und Alarmspeicher sind unverändert")
+    public void testalarmOhneNebenwirkungen() throws SQLException {
+        assertThat(bestaende()).isEqualTo(testBestaende);
+    }
+
+    private List<Long> bestaende() throws SQLException {
+        List<Long> zahlen = new ArrayList<>();
+        try (Connection c = datenbank.get().getConnection()) {
+            for (String tabelle : List.of("auftrag", "auftrag_alarm", "auftrag_alarm_takt")) {
+                try (PreparedStatement q = c.prepareStatement("select count(*) from public." + tabelle);
+                     ResultSet rs = q.executeQuery()) {
+                    rs.next();
+                    zahlen.add(rs.getLong(1));
+                }
+            }
+        }
+        return zahlen;
+    }
 
     @Angenommen("die Auftragsalarme sind für beide Mandanten vorbereitet")
     public void vorbereiten() throws Exception {

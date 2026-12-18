@@ -202,3 +202,21 @@ isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven D
    alle obigen Fälle sowie Rückkehr zum Normalzustand durchgehen. Erst nach allen Nachweisen darf Fabian 31.5 abhaken.
 
 Solange Einrichtung oder Nachweise fehlen, bleibt 31.5 offen. Die verschobenen Alarme für fehlgeschlagene Aufträge verhindern den Wechsel nicht, müssen aber vor den ersten echten Belegen belegt sein.
+
+## Testmail für die Auftragsüberwachung
+
+Im freigegebenen Wegwerf-Container des Dienstes `api` wie bei
+[`mandant pruefen`](./mandant-pruefen.md) ausführen; die Platzhalter ersetzen und vorher ausreichend
+Speicher für den zweiten API-Container sicherstellen:
+
+```sh
+sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \
+  run --rm --no-deps -T -l traefik.enable=false api \
+  sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar alarm testen <mandant-code>'
+```
+
+Exit 0 bestätigt die Annahme durch SMTP, nicht die Zustellung. Exit 1 bedeutet: aktiven Mandanten,
+Alarmempfänger und SMTP-Passwort prüfen; Exit 2 bezeichnet einen falschen Aufruf, Exit 3 einen technischen
+Fehler. Die als Test gekennzeichnete Mail enthält nur Zeitpunkt und Mandantencode. Empfang unabhängig
+bestätigen und den Nachweis geschützt ausserhalb des Repos festhalten. Es entstehen keine Aufträge oder
+Alarmeinträge. Der Test ersetzt weder die Prüfung der Fehlerauftrags-Regel noch des unabhängigen Alarmwegs.
