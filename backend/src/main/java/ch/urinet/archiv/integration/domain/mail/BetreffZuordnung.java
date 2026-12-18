@@ -8,9 +8,14 @@ import java.util.regex.Pattern;
 /** Ermittelt den möglichen Mandanten-Code aus dem Betreff (Spec 02, Req 16.2). */
 public final class BetreffZuordnung {
 
-    private static final Pattern BETREFF = Pattern.compile(
-            "^\\s*(?>(?:(?:re|aw|fwd|fw|wg):\\s*)*)([a-z0-9]+(?:-[a-z0-9]+)*)(?=\\s|:|$)",
+    private static final Pattern LEERRAUM = Pattern.compile("\\s*", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern PRAEFIX = Pattern.compile(
+            "(?:re|aw|fwd|fw|wg):\\s*",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern WORT = Pattern.compile("[a-z0-9-]+(?=\\s|:|$)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern CODE = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
+    private static final int MAX_CODE_LAENGE = 40;
 
     private BetreffZuordnung() {
     }
@@ -20,7 +25,18 @@ public final class BetreffZuordnung {
         if (betreff == null) {
             return Optional.empty();
         }
-        Matcher treffer = BETREFF.matcher(betreff);
-        return treffer.find() ? Optional.of(treffer.group(1).toLowerCase(Locale.ROOT)) : Optional.empty();
+        Matcher leerraum = LEERRAUM.matcher(betreff);
+        leerraum.lookingAt();
+        int position = leerraum.end();
+        Matcher praefix = PRAEFIX.matcher(betreff);
+        while (praefix.region(position, betreff.length()).lookingAt()) {
+            position = praefix.end();
+        }
+        Matcher wort = WORT.matcher(betreff).region(position, betreff.length());
+        if (!wort.lookingAt() || wort.end() - position > MAX_CODE_LAENGE) {
+            return Optional.empty();
+        }
+        String code = wort.group().toLowerCase(Locale.ROOT);
+        return CODE.matcher(code).matches() ? Optional.of(code) : Optional.empty();
     }
 }

@@ -14,13 +14,21 @@ class MailDomainTest {
 
     @Test
     void betreffOrdnetDasErsteWortNachAntwortUndWeiterleitungsPraefixenZu() {
-        assertThat(BetreffZuordnung.mandant("fabian-aschwanden")).contains("fabian-aschwanden");
+        assertThat(BetreffZuordnung.mandant("muster-mandant")).contains("muster-mandant");
         assertThat(BetreffZuordnung.mandant("  Re: AW: fWd: FW: wg: URIneT: Rechnung")).contains("urinet");
         assertThat(BetreffZuordnung.mandant("urinet Rechnung")).contains("urinet");
         assertThat(BetreffZuordnung.mandant("urinet.andere")).isEmpty();
         assertThat(BetreffZuordnung.mandant("urinet-")).isEmpty();
         assertThat(BetreffZuordnung.mandant("Re:")).isEmpty();
         assertThat(BetreffZuordnung.mandant(null)).isEmpty();
+    }
+
+    @Test
+    void vielePraefixeUndUngueltigeLangeCodesWerdenOhneRekursionGeprueft() {
+        assertThat(BetreffZuordnung.mandant("Re:".repeat(5000) + "urinet")).contains("urinet");
+        assertThat(BetreffZuordnung.mandant("a-".repeat(5000) + "a")).isEmpty();
+        assertThat(BetreffZuordnung.mandant("a".repeat(41))).isEmpty();
+        assertThat(BetreffZuordnung.mandant("a".repeat(40))).contains("a".repeat(40));
     }
 
     @Test
