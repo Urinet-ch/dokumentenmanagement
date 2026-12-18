@@ -152,8 +152,8 @@ Alle Aufgaben dieser Welle bleiben stehen, damit die Nummern stabil sind und der
   - OD-13 ist mit `jahresexport.feature` und `JdbcExportBelegeTest` belegt. `chat-freischaltung-pwa.feature` belegt 6.1 und 15.9 gegen das echte Archiv mit simuliertem Sprachmodell; Gesprächsliste und Analysevorschläge prüfen ergänzend `chat-schnittstelle.feature` und `wissen/chat-echt.feature`.
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
 
-## Welle 38 — Sammelpostfach mit Zuordnung über den Betreff (Requirement 16)
-- [ ] 38.1 Sammelpostfach und Zuordnung [Backend] [QA]
+## Welle 38 — Sammelpostfach, Mandant aus dem bestätigten Absender (Requirement 16)
+- [x] 38.1 Sammelpostfach und Zuordnung nach bestätigtem Absender [Backend] [QA]
   - Herkunft: Auftrag Fabian 18.12.2026; geändert 18.12.2026 (Entscheid Fabian: Absender bestimmt den Mandanten, Betreff
     nur Gegenprobe); Requirement 16.1–16.5, 16.7, 16.8 (Teil Backend)
   - Konfiguration des Sammelpostfachs und globale Zulassung `public.mail_absender` im Schema `public` (verschlüsseltes
@@ -165,6 +165,7 @@ Alle Aufgaben dieser Welle bleiben stehen, damit die Nummern stabil sind und der
     `MandantenIsolationIT`.
   - _Anforderungen: 16.1, 16.2, 16.3, 16.4, 16.5, 16.7, 16.8_
   - _Abhängig von: Requirement 1 (umgesetzt)_
+  - Umsetzung und Backend-Nachweis abgeschlossen; keine Oberflächen- oder REST-Endpunkte (38.2).
 
 - [ ] 38.2 Zulassungsliste in den Mandanten-Einstellungen [Backend] [Frontend] [QA]
   - Herkunft: Auftrag Fabian 18.12.2026; Requirement 16.6, 16.8 (Teil Einstellungen)

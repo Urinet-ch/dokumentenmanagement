@@ -51,11 +51,12 @@ public class SchemaSchritte {
                 .contains(a, b, c);
     }
 
-    @Und("das Schema «{word}» enthält nur die Tabellen «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}» und «{word}»")
+    @Und("das Schema «{word}» enthält nur die Tabellen «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}» und «{word}»")
     public void nurTabellen(String schema, String a, String b, String c, String d, String e, String f, String g,
-                            String h, String i, String j, String k, String l, String m) throws SQLException {
+                            String h, String i, String j, String k, String l, String m, String n, String o, String p)
+            throws SQLException {
         assertThat(abfragen("select table_name from information_schema.tables where table_schema = ?", schema))
-                .containsExactlyInAnyOrder(a, b, c, d, e, f, g, h, i, j, k, l, m);
+                .containsExactlyInAnyOrder(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p);
     }
 
     @Und("das Schema «{word}» enthält nur die Sequenzen «{word}» und «{word}»")

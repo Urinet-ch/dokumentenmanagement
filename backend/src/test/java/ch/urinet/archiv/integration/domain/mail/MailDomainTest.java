@@ -13,12 +13,34 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MailDomainTest {
 
     @Test
+    void betreffOrdnetDasErsteWortNachAntwortUndWeiterleitungsPraefixenZu() {
+        assertThat(BetreffZuordnung.mandant("muster-mandant")).contains("muster-mandant");
+        assertThat(BetreffZuordnung.mandant("  Re: AW: fWd: FW: wg: URIneT: Rechnung")).contains("urinet");
+        assertThat(BetreffZuordnung.mandant("urinet Rechnung")).contains("urinet");
+        assertThat(BetreffZuordnung.mandant("urinet.andere")).isEmpty();
+        assertThat(BetreffZuordnung.mandant("urinet-")).isEmpty();
+        assertThat(BetreffZuordnung.mandant("Re:")).isEmpty();
+        assertThat(BetreffZuordnung.mandant(null)).isEmpty();
+        assertThat(BetreffZuordnung.mandant("urinet\u00a0Rechnung")).isEmpty();
+        assertThat(BetreffZuordnung.mandant("urinet: Beleg \u00e4")).isEmpty();
+    }
+
+    @Test
+    void vielePraefixeUndUngueltigeLangeCodesWerdenOhneRekursionGeprueft() {
+        assertThat(BetreffZuordnung.mandant("Re:".repeat(5000) + "urinet")).contains("urinet");
+        assertThat(BetreffZuordnung.mandant("a-".repeat(5000) + "a")).isEmpty();
+        assertThat(BetreffZuordnung.mandant("a".repeat(41))).isEmpty();
+        assertThat(BetreffZuordnung.mandant("a".repeat(40))).contains("a".repeat(40));
+    }
+
+    @Test
     void zulassungslisteVergleichtOhneGrossKleinUndLaesstOhneAdresseNiemandenZu() {
         Zulassungsliste liste = Zulassungsliste.aus(List.of(" Inhaber@Example.invalid ", "buero@example.invalid"));
         assertThat(liste.adressen()).containsExactlyInAnyOrder("inhaber@example.invalid", "buero@example.invalid");
         assertThat(liste.zugelassen(Optional.of("INHABER@example.INVALID"))).isTrue();
         assertThat(liste.zugelassen(Optional.of("fremd@example.invalid"))).isFalse();
         assertThat(liste.zugelassen(Optional.empty())).isFalse();
+        assertThat(liste.zugelassen(Optional.of("\u0130nhaber@example.invalid"))).isFalse();
         assertThat(Zulassungsliste.aus(List.of()).zugelassen(Optional.of("inhaber@example.invalid"))).isFalse();
     }
 
@@ -26,6 +48,8 @@ class MailDomainTest {
     void ungueltigeAdresseNenntNurIhreNummer() {
         assertThatThrownBy(() -> Zulassungsliste.aus(List.of("a@example.invalid", "Name <b@example.invalid>")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Ungültige Absenderadresse Nr. 2");
+        assertThatThrownBy(() -> Zulassungsliste.aus(List.of("\u0130nhaber@example.invalid")))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

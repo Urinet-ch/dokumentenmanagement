@@ -6,6 +6,8 @@ import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -21,12 +23,20 @@ public class MailEinrichten {
     private final MandantRegister register;
     private final MailKonfigurationPort konfiguration;
     private final Verschluesselung verschluesselung;
+    private final SammelpostfachRegister sammelpostfach;
 
+    @Inject
     public MailEinrichten(MandantRegister register, MailKonfigurationPort konfiguration,
-                          Verschluesselung verschluesselung) {
+                          Verschluesselung verschluesselung, SammelpostfachRegister sammelpostfach) {
         this.register = register;
         this.konfiguration = konfiguration;
         this.verschluesselung = verschluesselung;
+        this.sammelpostfach = sammelpostfach;
+    }
+
+    public MailEinrichten(MandantRegister register, MailKonfigurationPort konfiguration,
+                          Verschluesselung verschluesselung) {
+        this(register, konfiguration, verschluesselung, null);
     }
 
     /** Fachlicher Fehler beim Einrichten; die Meldung nennt nie Passwort oder Adressen. */
@@ -36,6 +46,7 @@ public class MailEinrichten {
         }
     }
 
+    @Transactional
     public void einrichten(String code, String host, int port, String benutzer, String passwort,
                            List<String> absender) {
         MandantCode mandant = aktiverMandant(code);
@@ -55,6 +66,18 @@ public class MailEinrichten {
         }
         if (zulassung.adressen().isEmpty()) {
             throw new Fehler("Zulassungsliste ist leer");
+        }
+        if (zulassung.adressen().size() > 20) {
+            throw new Fehler("Höchstens 20 Absenderadressen je Mandant");
+        }
+        if (sammelpostfach != null) {
+            sammelpostfach.kontoSperren(postfach);
+            if (sammelpostfach.alsSammelpostfachEingerichtet(postfach)) {
+                throw new Fehler("Das IMAP-Konto ist bereits als Sammelpostfach eingerichtet");
+            }
+            if (!sammelpostfach.absenderSpeichern(mandant, zulassung)) {
+                throw new Fehler("Eine Zulassungsadresse ist bereits einem Mandanten zugeordnet");
+            }
         }
         konfiguration.speichern(mandant, postfach, verschluesselung.verschluesseln(
                 passwort.getBytes(StandardCharsets.UTF_8), MailEingang.bezug(mandant)), zulassung);
