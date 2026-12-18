@@ -189,10 +189,15 @@ Nachweis übernehmen.
    fehlende 403-Ablehnung oder veränderter Snapshot. Restic 0.18 kann trotz
    verweigerter Löschung Exit 0 liefern; ein Exit-Code allein genügt nicht.
    Dies belegt weder den täglichen Schlüssel noch das echte Zweitkopieziel.
-2. Der Test mit dem tatsächlichen täglichen Schlüssel, die Messung und der
-   sichere Gesamtlauf mit eigenem Test-Tag benötigen die unten genannten
-   fehlenden Systemwege. Kein `forget` gegen den echten Bestand und kein
-   `prune` als Ersatz.
+2. **Nachtrag 18.12.2026, teilweise erledigt:** Der Workflow «Archiv
+   Negativtest forget» (maintenance) hat mit dem tatsächlichen täglichen
+   Schlüssel auf dem echten Zweitkopieziel einen eigenen synthetischen Snapshot
+   ohne Archiv-Tags angelegt und nur diesen zu löschen versucht: Löschen
+   verweigert, Snapshot-Zahl vorher und nachher gleich. Produktive Snapshots
+   waren nicht Ziel des Löschversuchs. **Weiter offen:** `check` und Restore
+   aus einem isolierten synthetischen Bestand, die Messung und der sichere
+   Gesamtlauf mit eigenem Test-Tag (siehe fehlende Systemwege unten). Kein
+   `forget` gegen den echten Bestand und kein `prune` als Ersatz.
 
 ### 31.11 – Gate für mehrere Artefakte und `probe starten`
 
@@ -403,9 +408,10 @@ Aufwände sind grobe Schätzungen für Umsetzung und isolierte Prüfung, keine
 Freigabe oder Zusage:
 
 - **maintenance und infomaniak-vps, 1–2 Tage:** isolierter Systemtest mit
-  täglichem Schlüssel und synthetischem eigenem Bestand für `backup`, `check`,
-  Restore aus der tatsächlichen Zweitkopie und abgelehntes `forget` samt
-  unverändertem Bestand; keine Prüfung gegen bestehende produktive Snapshots.
+  täglichem Schlüssel und synthetischem eigenem Bestand für `backup`, `check`
+  und Restore aus der tatsächlichen Zweitkopie. Das abgelehnte `forget` samt
+  unverändertem Bestand ist seit 18.12.2026 belegt (Workflow «Archiv
+  Negativtest forget»); keine Prüfung gegen bestehende produktive Snapshots.
 - **maintenance und infomaniak-vps, 1–2 Tage:** wählbarer isolierter
   synthetischer Sicherungs- und Workflowlauf mit eigenem Test-Tag, eindeutiger
   Zielprüfung und Nachweis aller Phasen und Wissenszähler. Der vorhandene

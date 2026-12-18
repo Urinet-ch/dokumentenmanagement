@@ -82,7 +82,7 @@ Go/No-go folgt erst nach dem Wechsel. Die ausgefüllte
 [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md) und geschützte Einzelprotokolle tragen die
 Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betriebsnachweise.
 
-### Stand am 17.12.2026: Nachweise, Zuständigkeit und Termin
+### Stand am 17.12.2026 (Nachtrag 18.12.2026): Nachweise, Zuständigkeit und Termin
 
 Der Stand zu 31.4, 31.5, 31.6, 44.7 und 31.8 steht bei den
 [Einzelvoraussetzungen](#einzelvoraussetzungen-status-zuständigkeit-und-nachweis).
@@ -109,7 +109,7 @@ Verweis.
 | Req 16.7–16.10 – Datenstandort, Schlüssel und Deploy | Offen: Die dafür nötigen Gesamtnachweise sind nicht im [Laufprotokoll](./restore-probe-lauf-2026-12.md) enthalten. | Fabian/Infra; freigegebene Konfiguration, Deploy- und Gate-Nachweise nach [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und Wechselprotokoll belegen. |
 | Req 16.11–16.14 – Migrationen, Architektur, CI und Abdeckung | Offen: Der Wiederherstellungslauf ist kein vollständiger CI-Nachweis für den deployten Commit. | Backend/QA; vollständigen CI-Nachweis des deployten Commits und die erforderlichen Prüfergebnisse zuordnen. |
 | Req 16.18, 16.28–16.31 – Ressourcen, Schutz und Wiederaufbau | Offen: Der Laufbericht belegt keine vollständige Stufe-B-Ressourcenmessung, Schutzprüfung oder Wiederaufbauübung auf einem neuen Server. | Fabian/Infra; Messung, Betriebsprüfungen und Wiederaufbau gemäss [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) nachweisen. |
-| Req 16.2, 16.8 – Sicherung und Zweitkopie | Teilweise: Restore aus der Zweitkopie und Abdeckung beider Mandanten sind am 17.12. belegt ([Laufprotokoll](./restore-probe-lauf-2026-12.md)). Die vollständige Sicherungskette, Aufbewahrung und der negative `forget`-Test sind damit nicht erledigt. | Fabian/Infra; offene Sicherungsprüfungen nach [Offene Bedienwege](./offene-bedienwege.md) und Spec 01 im Betriebsnachweis festhalten. |
+| Req 16.2, 16.8 – Sicherung und Zweitkopie | Teilweise: Restore aus der Zweitkopie und Abdeckung beider Mandanten sind am 17.12. belegt ([Laufprotokoll](./restore-probe-lauf-2026-12.md)). Der negative `forget`-Test ist am 18.12.2026 bestanden (siehe Checkliste unten). Die vollständige Sicherungskette und die Aufbewahrung sind damit nicht erledigt. | Fabian/Infra; offene Sicherungsprüfungen nach [Offene Bedienwege](./offene-bedienwege.md) und Spec 01 im Betriebsnachweis festhalten. |
 | Req 16.3, 16.23–16.25, 16.27 – Restore-Probe und Alarm | Teilweise: Die B-Probe aus der Zweitkopie deckt beide Mandanten ab. Grenzen und nicht belegte Fälle stehen im [Laufprotokoll](./restore-probe-lauf-2026-12.md). | Fabian/Infra/QA; ergänzende erforderliche Prüfungen und Alarmierung nach Spec 01 nachweisen; 31.9 bleibt ein späteres Gate. |
 | Req 16.4–16.5, 31.5 – Überwachung und Alarmierung | Teilweise: Der Auftragsalarm ist ausgerollt; die Zustellung der Auftragsalarm-Mail und übrige noch nicht belegte Betriebsprüfungen sind offen ([Go/No-go](./go-no-go-18-12.md)). | Fabian/Infra; Zustellung und Betriebsalarmierung im [Überwachungsnachweis](./ueberwachung-stufe-b.md) belegen; bis dahin täglich manuell prüfen. |
 | Öffentliche Go-Probe | Erfolgt für den Live-Stand `c018d7366`: am 17.12. mit 21 von 21 Prüfungen bestanden ([Go/No-go](./go-no-go-18-12.md)); gilt nur bis zum nächsten Deploy. | Fabian/QA; Probe nach [Go-Probe](./go-probe.md) nach jedem weiteren Deploy wiederholen und protokollieren. Für den 18.12. siehe auch [Rauchtest-Anleitung](./rauchtest-go.md). |
@@ -236,8 +236,9 @@ nach dem Echtbeleg-Probelauf und vor dem Bestandsimport ist davon getrennt.
   [Aufgabe 31.4](../../.kiro/specs/01-archiv-kern/tasks.md),
   [ADR-008](../adr/ADR-008-sicherung-zweitkopie.md). **Erledigt:** Die Wiederherstellung aus der Zweitkopie
   einschliesslich der privaten Restore-Abdeckung ist für die Probe vom 17.12. im
-  [Laufprotokoll](./restore-probe-lauf-2026-12.md) belegt. **Offen:** der negative `forget`-Test und weitere
-  nicht durch diesen Lauf belegte Sicherungsprüfungen; siehe [Offene Bedienwege](./offene-bedienwege.md).
+  [Laufprotokoll](./restore-probe-lauf-2026-12.md) belegt. **Nachtrag 18.12.2026:** negativer `forget`-Test mit dem täglichen Zugang auf
+  einem synthetischen Snapshot bestanden (Löschen verweigert, Bestand unverändert; Workflow «Archiv Negativtest forget»
+  im maintenance-Repo). **Offen:** weitere nicht durch diese Läufe belegte Sicherungsprüfungen; siehe [Offene Bedienwege](./offene-bedienwege.md).
 - [ ] **Req 16.3, 16.23–16.25, 16.27 – Restore-Probe:** Die Wiederherstellung ist in einer Testumgebung vollständig
   durchgespielt, einschliesslich Zählvergleich nach Spec 04, 13.7 und Alarm bei rotem oder zu altem Lauf.
   Der Stufe-A-Lauf für `urinet` genügte für den Wechsel (Entscheid 16.12.). **Erledigt:** Die Stufe-B-Probe vom
