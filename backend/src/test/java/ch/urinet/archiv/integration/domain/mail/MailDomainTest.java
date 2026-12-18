@@ -13,6 +13,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MailDomainTest {
 
     @Test
+    void betreffOrdnetDasErsteWortNachAntwortUndWeiterleitungsPraefixenZu() {
+        assertThat(BetreffZuordnung.mandant("fabian-aschwanden")).contains("fabian-aschwanden");
+        assertThat(BetreffZuordnung.mandant("  Re: AW: fWd: FW: wg: URIneT: Rechnung")).contains("urinet");
+        assertThat(BetreffZuordnung.mandant("urinet Rechnung")).contains("urinet");
+        assertThat(BetreffZuordnung.mandant("urinet.andere")).isEmpty();
+        assertThat(BetreffZuordnung.mandant("urinet-")).isEmpty();
+        assertThat(BetreffZuordnung.mandant("Re:")).isEmpty();
+        assertThat(BetreffZuordnung.mandant(null)).isEmpty();
+    }
+
+    @Test
     void zulassungslisteVergleichtOhneGrossKleinUndLaesstOhneAdresseNiemandenZu() {
         Zulassungsliste liste = Zulassungsliste.aus(List.of(" Inhaber@Example.invalid ", "buero@example.invalid"));
         assertThat(liste.adressen()).containsExactlyInAnyOrder("inhaber@example.invalid", "buero@example.invalid");
