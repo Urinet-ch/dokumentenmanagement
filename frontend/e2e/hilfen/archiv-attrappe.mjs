@@ -256,6 +256,7 @@ export function dokumentAus(zeile, index) {
   if (zeile.betrag) vorschlag.waehrung = 'CHF';
   if (zeile.partner) vorschlag.partnerName = zeile.partner;
   if (zeile.belegnummer) vorschlag.belegnummer = zeile.belegnummer;
+  if (zeile.qrReferenz) vorschlag.qrReferenz = zeile.qrReferenz;
   return {
     id: `d-${index + 1}`,
     titel: zeile.titel || null,
@@ -273,5 +274,6 @@ export function dokumentAus(zeile, index) {
     seiten: zeile.seiten ? Number(zeile.seiten) : 1,
     vorschlag: status === 'EINGANGSKORB' && Object.keys(vorschlag).length > 0 ? vorschlag : null,
     unsicher: zeile.unsicher ? zeile.unsicher.split(', ') : [],
+    lokalesModell: zeile.lokalesModell || null,
   };
 }

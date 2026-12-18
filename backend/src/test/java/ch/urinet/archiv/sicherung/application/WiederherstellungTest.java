@@ -72,7 +72,7 @@ class WiederherstellungTest {
                 .wiederherstellen(MANDANT, inventar, datei, false);
 
         assertThat(ergebnis.exitCode()).isZero();
-        assertThat(ergebnis.zaehler()).isEqualTo(new Wiederherstellung.Zaehler(3, 1, 0, 0, 0, 0, 0));
+        assertThat(ergebnis.zaehler()).isEqualTo(new Wiederherstellung.Zaehler(3, 1, 0, 0, 0, 0, 0, 0));
         assertThat(ziel.reihenfolge).containsExactly("v1", "v2", "v3");
         assertThat(ziel.inhalt.get("ziel-v1")).containsExactly("eins".getBytes(StandardCharsets.UTF_8));
         assertThat(ziel.inhalt.get("ziel-v2")).containsExactly("zwei".getBytes(StandardCharsets.UTF_8));
@@ -272,6 +272,7 @@ class WiederherstellungTest {
         assertThat(ergebnis.exitCode()).isZero();
         assertThat(ergebnis.zaehler().versionen()).isEqualTo(1);
         assertThat(ergebnis.zaehler().seitherGeloescht()).isEqualTo(1);
+        assertThat(ergebnis.zaehler().seitherGeloeschtArchiv()).isEqualTo(1);
         assertThat(ziel.reihenfolge).containsExactly("v2");
         assertThat(ziel.sperren).doesNotContainKey("v3");
     }

@@ -1439,6 +1439,10 @@
               "$ref" : "#/components/schemas/DokumentSeitenvermerk"
             },
             "description" : "Scanqualitätsvermerke; nur im Eingangskorb"
+          },
+          "lokalesModell" : {
+            "type" : [ "string", "null" ],
+            "description" : "Modell eines lokal vorbereiteten Vorschlags"
           }
         }
       },
@@ -5026,6 +5030,11 @@
             "description" : "Grund der Ablehnung (bei ABGELEHNT)",
             "type" : "object",
             "$ref" : "#/components/schemas/UploadFehler"
+          },
+          "vorschlag" : {
+            "type" : "string",
+            "description" : "Mitgelieferter Vorschlag gespeichert",
+            "enum" : [ "ANGENOMMEN" ]
           }
         }
       },
@@ -7853,7 +7862,7 @@
     "/api/v1/dokumente" : {
       "post" : {
         "summary" : "Dateien hochladen",
-        "description" : "PDF, JPEG, PNG, HEIC/HEIF und TIFF bis 50 MB je Datei; je Datei ein Ergebnis (Req 3). Für unbestätigte Importe können «art» und «klassifikationen» als JSON-Objekt mit Codes übergeben werden; Werte werden nach Req 3.5 geprüft. Sind alle Dateien abgelehnt, folgt Problem Details mit dem Status der ersten Ablehnung und der Erweiterung «ergebnisse». Werkzeuge mit Token vom Scope import ordnen die Dateien mit «quelllauf» (ID) oder «quelle» (Code) einem Quelllauf zu (Spec 09, 10.4).",
+        "description" : "PDF, JPEG, PNG, HEIC/HEIF und TIFF bis 50 MB je Datei; je Datei ein Ergebnis (Req 3). Für unbestätigte Importe können «art» und «klassifikationen» als JSON-Objekt mit Codes übergeben werden; Werte werden nach Req 3.5 geprüft. Sind alle Dateien abgelehnt, folgt Problem Details mit dem Status der ersten Ablehnung und der Erweiterung «ergebnisse». Werkzeuge mit Token vom Scope import ordnen die Dateien mit «quelllauf» (ID) oder «quelle» (Code) einem Quelllauf zu (Spec 09, 10.4). Mit Token vom Scope import kann für genau eine Datei ein JSON-Teil «vorschlag» im Format urinet-vorschlag-v1 mit höchstens 64 KiB und passender SHA-256-Prüfsumme mitgegeben werden.",
         "tags" : [ "Dokumente" ],
         "requestBody" : {
           "content" : {
@@ -7892,7 +7901,17 @@
                   },
                   "quelllauf" : {
                     "type" : "string"
+                  },
+                  "vorschlag" : {
+                    "type" : "string",
+                    "format" : "binary",
+                    "description" : "Ein JSON-Vorschlag (application/json)"
                   }
+                }
+              },
+              "encoding" : {
+                "vorschlag" : {
+                  "contentType" : "application/json"
                 }
               }
             }
@@ -7937,7 +7956,7 @@
             "description" : "Alle Dateien abgelehnt, erste mit unbekanntem Typ"
           },
           "422" : {
-            "description" : "Alle Dateien abgelehnt, erste leer oder beschädigt"
+            "description" : "Alle Dateien abgelehnt, erste leer oder beschädigt; VORSCHLAG_UNGUELTIG bei ungültigem Vorschlag"
           },
           "503" : {
             "description" : "Speicher nicht erreichbar; nichts wurde angelegt",

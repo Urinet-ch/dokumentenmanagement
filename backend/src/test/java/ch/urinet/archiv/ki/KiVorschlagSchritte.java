@@ -21,6 +21,7 @@ import ch.urinet.archiv.verarbeitung.application.DublettenPruefungHandler;
 import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
+import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -129,6 +130,8 @@ public class KiVorschlagSchritte {
     private Long nachlaufBudgetZeile;
     private long nachlaufProtokollStand;
     private long nachlaufStartProtokollId;
+    private Map<String, Object> qrAbgrenzungVorher;
+    private int qrAbgrenzungAufrufe;
 
     /** Ohne Korrekturbeispiele früherer Szenarien: Sie kämen sonst in den Prompt (Aufgabe 3.3). */
     @Angenommen("das Sprachmodell ist bereit")
@@ -611,6 +614,138 @@ public class KiVorschlagSchritte {
                 OcrTestdateien.textPdf(kopf, zeile, "Total CHF 123.40", "zahlbar innert 30 Tagen", kennung())));
     }
 
+    @Angenommen("der Beleg trägt einen lokal vorbereiteten Vorschlag")
+    public void lokalerVorschlag() throws Exception {
+        String json = "{\"format\":\"urinet-vorschlag-v1\",\"sha256\":\"" + "0".repeat(64)
+                + "\",\"modell\":\"Test\",\"felder\":{\"art\":{\"wert\":\"LIEFERANTENBELEG\","
+                + "\"sicherheit\":0.95},\"titel\":{\"wert\":\"Beleg\",\"sicherheit\":0.95},"
+                + "\"partnerName\":{\"wert\":\"Anderer Partner\",\"sicherheit\":0.8},"
+                + "\"partnerUid\":{\"wert\":\"UID-TEST\"},\"partnerIban\":{\"wert\":\"TEST-IBAN\"},"
+                + "\"partnerEmail\":{\"wert\":\"synthetisch\"},"
+                + "\"betrag\":{\"wert\":12.34,\"sicherheit\":0.8},"
+                + "\"faelligkeit\":{\"wert\":\"2026-11-30\",\"sicherheit\":0.95}}}";
+        try (var verbindung = datenbank.get().getConnection();
+             var update = verbindung.prepareStatement(
+                     "update m_urinet.dokument set lokaler_vorschlag = ?, lokales_modell = 'Test' where id = ?")) {
+            update.setString(1, json);
+            update.setObject(2, id);
+            assertThat(update.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("das Lesen des lokalen Vorschlags schlägt fehl")
+    public void lokalerVorschlagUnlesbar() throws Exception {
+        assertThat(auftraege.ausfuehren("update m_urinet.dokument set lokaler_vorschlag = '{}' where id = '" + id + "'"))
+                .isEqualTo(1);
+    }
+
+    @Angenommen("der lokale Vorschlag enthält ein entferntes Zusatzfeld und einen Titel ohne Sicherheit")
+    public void lokalerVorschlagMitEntferntemFeld() throws Exception {
+        try (var verbindung = datenbank.get().getConnection();
+             var abfrage = verbindung.prepareStatement(
+                     "select lokaler_vorschlag from m_urinet.dokument where id = ?");
+             var update = verbindung.prepareStatement(
+                     "update m_urinet.dokument set lokaler_vorschlag = ? where id = ?")) {
+            abfrage.setObject(1, id);
+            try (var result = abfrage.executeQuery()) {
+                assertThat(result.next()).isTrue();
+                ObjectNode json = (ObjectNode) JSON.readTree(result.getString(1));
+                ObjectNode felder = (ObjectNode) json.path("felder");
+                ((ObjectNode) felder.path("titel")).remove("sicherheit");
+                felder.putObject("zusatz.entfernt").put("wert", "Synthetisch");
+                update.setString(1, JSON.writeValueAsString(json));
+                update.setObject(2, id);
+                assertThat(update.executeUpdate()).isEqualTo(1);
+            }
+        }
+    }
+
+    @Dann("das entfernte Zusatzfeld fehlt im lokalen Vorschlag")
+    public void entferntesZusatzfeldFehlt() throws Exception {
+        assertThat(vorschlag().toString()).doesNotContain("entfernt");
+    }
+
+    @Angenommen("die vorgeschlagene Art ist inzwischen deaktiviert")
+    public void artDeaktivieren() throws Exception {
+        MandantCode mandant = new MandantCode(MANDANT);
+        Konfiguration vorher = aktuelleKonfiguration(mandant);
+        List<Konfiguration.Art> arten = vorher.arten().stream().map(a -> {
+            if (!a.code().equals("LIEFERANTENBELEG")) {
+                return a;
+            }
+            return new Konfiguration.Art(a.code(), a.name(), a.beschreibung(), a.gruppen(), a.pflichtfelder(),
+                    a.zusatzSchema(), a.vertraulichkeit(), a.aufbewahrung(), a.gesetzlichePflicht(), false,
+                    a.selbstAusgestellt(), a.belegnummerMuster(), a.fremdbelegArt(), a.ohneZahlungsdatenArt(),
+                    a.kiVorschlag(), a.kiFelder(), a.kiHinweise(), a.reihenfolge(), a.klassifikationen(),
+                    a.zusatzFeldTypen());
+        }).toList();
+        assertThat(arten).anyMatch(a -> a.code().equals("LIEFERANTENBELEG") && !a.aktiv());
+        kiFreigabeGeaendert = true;
+        konfigurationCache.speichern(mandant, new Konfiguration(vorher.version(), vorher.einstellungen(),
+                arten, vorher.klassifikationen(), vorher.regeln(), vorher.kiTexte()));
+    }
+
+    @Dann("der Vorschlag enthält keine Art und kein entferntes Zusatzfeld")
+    public void artUndZusatzFehlen() throws Exception {
+        assertThat(vorschlag().path("art").isMissingNode() || vorschlag().path("art").isNull()).isTrue();
+        assertThat(vorschlag().path("titel").asText()).isEqualTo("Beleg");
+        entferntesZusatzfeldFehlt();
+    }
+
+    @Angenommen("die Dateinamen-Regel schlägt den Partner «Dateiname» vor")
+    public void partnerAusDateiname() throws Exception {
+        String treffer = "{\"nr\":1,\"art\":\"LIEFERANTENBELEG\","
+                + "\"felder\":{\"partner\":\"Dateiname\"},\"herkunft\":\"DATEINAME\"}";
+        assertThat(auftraege.ausfuehren("update m_urinet.dokument set dateiname_regel = '" + treffer
+                + "'::jsonb where id = '" + id + "'")).isEqualTo(1);
+    }
+
+    @Dann("stammt der Partner nur aus dem Dateinamen")
+    public void partnerNurDateiname() throws Exception {
+        JsonNode v = vorschlag();
+        assertThat(v.path("partnerName").asText()).isEqualTo("Dateiname");
+        assertThat(v.path("herkunft").path("partnerName").asText()).isEqualTo("DATEINAME");
+        assertThat(v.has("partnerIban")).isFalse();
+        assertThat(v.has("partnerUid")).isFalse();
+        assertThat(v.has("partnerEmail")).isFalse();
+        assertThat(hilfe.kiVorschlag(MANDANT, id).get("partner_id")).isNull();
+    }
+
+    @Angenommen("ein lokaler Beleg vom Typ {word}")
+    public void lokalerBeleg(String typ) throws Exception {
+        if ("verschlüsselt".equals(typ)) {
+            verschluesselt();
+        } else if ("digital".equals(typ)) {
+            digitalesPdf("Synthetischer Beleg", "Rechnung");
+        } else {
+            throw new IllegalArgumentException("Unbekannter Belegtyp");
+        }
+    }
+
+    @Dann("bleibt der {word} Beleg ohne Vorschlag im Eingangskorb")
+    public void lokalerBelegOhneVorschlag(String typ) throws Exception {
+        Map<String, Object> dokument = hilfe.kiVorschlag(MANDANT, id);
+        assertThat(dokument).containsEntry("status", "EINGANGSKORB").containsEntry("ki_vorschlag", null)
+                .containsEntry("ki_sicherheit", null);
+        if ("verschlüsselt".equals(typ)) {
+            assertThat(dokument.get("fehler")).isNotNull();
+        } else {
+            assertThat(dokument.get("fehler")).isNull();
+        }
+    }
+
+    @Dann("enthält der lokale Vorschlag keine Steuervorschläge")
+    public void lokalOhneSteuervorschlaege() throws Exception {
+        assertThat(vorschlag().has("steuerVorschlaege")).isFalse();
+    }
+
+    @Dann("enthält der Auftrag keinen lokalen Vorschlag")
+    public void auftragOhneLokalenVorschlag() throws Exception {
+        long auftrag = hilfe.auftraege("KI_VORSCHLAG", id).getFirst();
+        assertThat((String) auftraege.wert(auftrag, "nutzlast::text"))
+                .doesNotContain("felder", "modell", "Beleg", "Anderer Partner");
+    }
+
     @Angenommen("ein Beleg als Foto mit «{}»")
     public void foto(String text) throws Exception {
         anlegen("SCAN", new Quelle(DateiRolle.ORIGINAL, 1, "jpg", "image/jpeg",
@@ -725,12 +860,60 @@ public class KiVorschlagSchritte {
         qrPdfMit(text, code);
     }
 
-    private void qrPdfMit(String text, String payload) throws Exception {
+    @Angenommen("ein Beleg als gescanntes PDF mit «{}» und zwei verschiedenen Swiss QR Codes über CHF {word} und CHF {word}")
+    public void qrPdfZweiCodes(String text, String erster, String zweiter) throws Exception {
+        qrPdfMit(text, spc(erster), spc(zweiter));
+    }
+
+    @Angenommen("der QR-Vorschlag ist bereits erstellt und das Dokument ist {word}")
+    public void qrVorschlagVorhanden(String zustand) throws Exception {
+        hilfe.abarbeiten();
+        assertThat(hilfe.kiVorschlag(MANDANT, id).get("ki_vorschlag")).isNotNull();
+        if ("bestätigt".equals(zustand)) {
+            hilfe.dokumentAendern(MANDANT, id, "bestaetigt = clock_timestamp(), bestaetigt_von = 'test-benutzer', "
+                    + "ki_vorschlag = null, ki_sicherheit = null");
+        } else if (!"unbestätigt".equals(zustand)) {
+            throw new IllegalArgumentException(zustand);
+        }
+        qrAbgrenzungVorher = hilfe.kiVorschlag(MANDANT, id);
+        qrAbgrenzungAufrufe = anfragen().size();
+    }
+
+    @Wenn("ein weiterer QR-Vorschlagsauftrag für denselben Beleg läuft")
+    public void erneuterQrAuftrag() throws Exception {
+        auftraege.rohEinreihen(MANDANT, VerarbeitungSpeichern.KI_VORSCHLAG,
+                "{\"" + VerarbeitenHandler.DOKUMENT_ID + "\":\"" + id + "\"}");
+        hilfe.abarbeiten();
+    }
+
+    @Dann("bleiben Dokument und Vorschlag unverändert und der Code setzt keinen Zahlstatus")
+    public void qrAbgrenzungUnveraendert() throws Exception {
+        assertThat(hilfe.kiVorschlag(MANDANT, id)).isEqualTo(qrAbgrenzungVorher);
+        assertThat(anfragen()).hasSize(qrAbgrenzungAufrufe);
+        if (qrAbgrenzungVorher.get("ki_vorschlag") != null) {
+            assertThat(vorschlag().has("zahlstatus")).isFalse();
+        }
+        try (var verbindung = datenbank.get().getConnection();
+             var abfrage = verbindung.prepareStatement(
+                     "select zahlstatus from m_urinet.dokument_finanz where dokument_id = ?")) {
+            abfrage.setObject(1, id);
+            try (var zeilen = abfrage.executeQuery()) {
+                if (zeilen.next()) {
+                    assertThat(zeilen.getString(1)).isNull();
+                }
+            }
+        }
+    }
+
+    private void qrPdfMit(String text, String... payloads) throws Exception {
         BufferedImage seite = OcrTestdateien.seite(0, text, "Rechnung F-77", kennung());
-        var matrix = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 300, 300,
-                Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M, EncodeHintType.CHARACTER_SET, "UTF-8"));
         Graphics2D g = seite.createGraphics();
-        g.drawImage(MatrixToImageWriter.toBufferedImage(matrix), 400, 1300, null);
+        for (int i = 0; i < payloads.length; i++) {
+            var matrix = new QRCodeWriter().encode(payloads[i], BarcodeFormat.QR_CODE, 300, 300,
+                    Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M, EncodeHintType.CHARACTER_SET,
+                            "UTF-8"));
+            g.drawImage(MatrixToImageWriter.toBufferedImage(matrix), 400 + 400 * i, 1300, null);
+        }
         g.dispose();
         anlegen("UPLOAD", new Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf",
                 OcrTestdateien.bildPdf(List.of(seite))));
@@ -821,6 +1004,71 @@ public class KiVorschlagSchritte {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
         assertThat(antwort.jsonPath().getList("kandidatId", String.class)).contains(dublettenErster.toString());
         assertThat(antwort.jsonPath().getList("stufe", String.class)).containsOnly("WAHRSCHEINLICH");
+    }
+
+    @Wenn("zwei Belege mit demselben Swiss QR Code über CHF {word} am {word} und am {word} verarbeitet werden")
+    public void qrBelegeVerarbeiten(String betrag, String erstesDatum, String zweitesDatum) throws Exception {
+        String eindeutig = new BigDecimal(betrag).add(new BigDecimal(Math.floorMod(UUID.randomUUID().hashCode(), 9000))
+                .movePointLeft(2)).toPlainString();
+        int nr = 0;
+        for (String datum : List.of(erstesDatum, zweitesDatum)) {
+            nr++;
+            modell = KiWireMock.zuruecksetzen();
+            ObjectNode vorschlag = (ObjectNode) JSON.readTree(
+                    modellVorschlag("LIEFERANTENBELEG", "SYN-" + UUID.randomUUID(), "INTERN"));
+            vorschlag.put("datum", datum);
+            modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(JSON.writeValueAsString(vorschlag)))));
+            qrPdfMit("Lieferant GmbH Beleg " + nr, spc(eindeutig));
+            if (nr == 1) {
+                dublettenErster = id;
+            } else {
+                dublettenZweiter = id;
+            }
+            hilfe.abarbeiten();
+            assertThat(hilfe.kiVorschlag(MANDANT, id).get("ki_vorschlag")).isNotNull();
+        }
+    }
+
+    @Dann("legt das Archiv für beide Belege eine sichere Dublette mit der Regel QR_KONTO_REFERENZ an")
+    public void qrSichereDublette() {
+        assertThat(dubletten(dublettenZweiter)).anySatisfy(d -> {
+            assertThat(d.getString("kandidatId")).isEqualTo(dublettenErster.toString());
+            assertThat(d.getString("regel")).isEqualTo("QR_KONTO_REFERENZ");
+            assertThat(d.getString("stufe")).isEqualTo("SICHER");
+        });
+    }
+
+    @Dann("legt das Archiv für beide Belege keine Dublette mit der Regel QR_KONTO_REFERENZ an und beide lassen sich bestätigen")
+    public void qrKeineDubletteUndBestaetigbar() throws Exception {
+        UUID partner = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Partner " + UUID.randomUUID(), null);
+        List<String> daten = List.of("2026-05-04", "2026-06-04");
+        int stelle = 0;
+        for (UUID beleg : List.of(dublettenErster, dublettenZweiter)) {
+            assertThat(dubletten(beleg)).noneMatch(d -> "QR_KONTO_REFERENZ".equals(d.getString("regel")));
+            var token = Testanmeldung.token("inhaber-" + MANDANT);
+            int version = ((Number) hilfe.kiVorschlag(MANDANT, beleg).get("version")).intValue();
+            var antwort = given().auth().oauth2(token).header("If-Match", "\"" + version + "\"")
+                    .contentType(ContentType.JSON).body(Map.of("art", "LIEFERANTENBELEG", "titel", "Monatsrechnung", "datum", daten.get(stelle++),
+                            "partnerId", partner.toString(), "richtung", "AUSGABE", "betrag", "320.00",
+                            "waehrung", "CHF")).when()
+                    .post("/api/v1/dokumente/" + beleg + "/bestaetigen");
+            assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+        }
+    }
+
+    private List<io.restassured.path.json.JsonPath> dubletten(UUID dokument) {
+        var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + MANDANT))
+                .queryParam("dokumentId", dokument).when().get("/api/v1/dubletten");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        return antwort.jsonPath().getList("$").stream()
+                .map(e -> {
+                    try {
+                        return io.restassured.path.json.JsonPath.from(JSON.writeValueAsString(e));
+                    } catch (Exception ex) {
+                        throw new IllegalStateException(ex);
+                    }
+                })
+                .toList();
     }
 
     private void bisVorschlag() throws Exception {
@@ -1043,6 +1291,15 @@ public class KiVorschlagSchritte {
         assertThat(vorschlag.path("partnerIban").isMissingNode() || vorschlag.path("partnerIban").isNull()).isTrue();
         assertThat(vorschlag.path("qr").path("gueltig").asBoolean(true)).isFalse();
         assertThat(vorschlag.path("qr").path("anzahl").asInt()).isEqualTo(1);
+    }
+
+    @Dann("der Vorschlag nennt {int} Swiss QR Codes und hat Betrag {word}")
+    public void qrMehrere(int anzahl, String betrag) throws Exception {
+        JsonNode vorschlag = vorschlag();
+        assertThat(vorschlag.path("qr").path("gueltig").asBoolean(false)).isTrue();
+        assertThat(vorschlag.path("qr").path("anzahl").asInt()).isEqualTo(anzahl);
+        assertThat(vorschlag.path("qr").path("grund").asText()).isEqualTo("QR_MEHRERE");
+        assertThat(vorschlag.path("betrag").decimalValue()).isEqualByComparingTo(betrag);
     }
 
     @Dann("der Aufruf enthält die IBAN «{}» aus dem Swiss QR Code")

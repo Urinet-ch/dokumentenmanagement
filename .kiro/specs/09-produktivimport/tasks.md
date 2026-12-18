@@ -341,6 +341,43 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
   - _Anforderungen: 11.6, 12.1, 12.3, 16.5, 16.8_
   - _Abhängig von: 29.7, 29.8_
 
+## Lokal vorbereitete Vorschläge (17.12.2026)
+
+**Entschieden von Fabian am 17.12.2026 (#1484):** Umsetzung nach dem Go für Stufe B, mit synthetischen Belegen. Das Gate
+30.1 gilt für den ersten Einsatz mit echten Belegen (29.15).
+
+- [x] 29.12 Vorschlag beim Upload annehmen und verarbeiten [Backend, QA]
+  - Formularteil `vorschlag` mit zweistufiger Prüfung, Höchstgrösse und Prüfsumme; Speicherung des Rohvorschlags;
+    Verarbeitung ohne Aufruf des Sprachmodells, auch ohne KI-Freigabe (`VerarbeitungSpeichern`, `MetadatenExtraktion`);
+    Rangfolge der Quellen; Nachführung von ADR-006 und der Verweise in Spec 01.
+  - Korrekturquote je Herkunft; Korrekturen an lokal vorbereiteten Vorschlägen nicht als Beispiele speichern (17.7).
+  - Szenarien und Tests: alle Fälle der Tabelle «Rangfolge und Gegenbeispiele» in design.md, dazu falsche Prüfsumme,
+    mehrere Dateien, ohne KI-Freigabe, Wiederholung nach Fehlversuch, getrennte Quote, Ausschluss aus den Beispielen und
+    zwei Mandanten; Nachweis, dass kein Modellaufruf erfolgt und ein Upload ohne Vorschlag sich wie bisher verhält.
+  - _Anforderungen: 17.1, 17.2, 17.3, 17.4, 17.5, 17.7, 17.12_
+  - _Abhängig von: 29.3_
+- [x] 29.13 Herkunft im Eingangskorb anzeigen [Frontend, QA]
+  - Kennzeichnung «lokal vorbereitet»; «bitte prüfen» nur bei Feldern unter der Schwelle; Benutzeranleitung nachführen.
+  - _Anforderungen: 17.6_
+  - _Abhängig von: 29.12_
+- [ ] 29.14 Lokal auswerten und hochladen [Backend, QA]
+  - Kommando der lokalen Instanz für die Vorschlagsdateien (nur Profil `lokal`), Einspielen der Konfiguration bei
+    abweichender KI-Freigabe oder Basisversion nur im Profil `lokal`, Abbildung der Modellantwort,
+    neue Betriebsart des Import-Werkzeugs und Anleitung für den Mac.
+  - Tests: Trockenlauf ohne Upload, Wiederholung nach Abbruch, Quelllauf mit aufgehenden Zählern, Token-Datei mit
+    falschen Rechten, Ausgaben ohne Dateinamen und Werte, andere Modelladresse als `localhost`, Originale und
+    Vorschlagsdateien bleiben, temporäre Dateien verschwinden auch nach einem Fehler, Einspielen mit abweichender
+    Freigabe oder Basisversion ausserhalb von `lokal` weiterhin abgelehnt, Datei und Modellantwort ergeben denselben
+    `Rohvorschlag`; dabei fehlende und `null`-Sicherheit, Sicherheit als Text, Partnerangaben ohne eigene Sicherheit
+    und ein Mandant mit aktiven Steuerkategorien.
+  - _Anforderungen: 17.8, 17.9, 17.10, 17.11_
+  - _Abhängig von: 29.12_
+- [ ] 29.15 Vergleich und erster Einsatz [Fabian] [QA]
+  - Beide Modelle mit synthetischen Belegen vergleichen, auch die falschen Werte über der Schwelle; danach ein kleiner
+    echter Bestand durch Fabian mit Korrekturquote je Herkunft als Grundlage für den weiteren Einsatz.
+  - _Anforderungen: 17.6, 17.7_
+  - _Abhängig von: 29.13, 29.14; der Einsatz mit echten Belegen von 30.1_
+
 ## Welle 30 — Stichtag und Produktivimport (Fabian, nach den Gates aus Spec 01, Welle 31)
 - [ ] 30.1 Gate Echtbelege [Fabian]
   - Geändert 28.11.2026 (entschieden von Fabian am 28.11.2026, Variante B; bisher «Entscheid #731 (Variante A, B

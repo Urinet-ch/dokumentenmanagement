@@ -62,3 +62,39 @@ Funktionalität: Ungültiger Swiss QR Code im KI-Vorschlag (Aufgabe 47.3)
     Dann ist der Zahlungspflichtige als Partner vorgeschlagen und mit dem Kontakt verknüpft
     Und die Sicherheit von «partnerName» ist 1
     Und die Adresse des Zahlungspflichtigen steht weder im Vorschlag noch im Modellaufruf
+
+  @req-4.2
+  Szenario: Mehrere verschiedene Codes: Werte des ersten Codes, Betrag und Referenz zu prüfen
+    Angenommen ein Beleg als gescanntes PDF mit «Lieferant GmbH» und zwei verschiedenen Swiss QR Codes über CHF 250.50 und CHF 125.25
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «F-80» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Dann der Vorschlag nennt 2 Swiss QR Codes und hat Betrag 250.50
+    Und die Sicherheit von «betrag» ist 0
+    Und die Sicherheit von «qrReferenz» ist 0
+
+  @req-5.1
+  Szenario: Zwei Belege mit gleichem Code und gleichem Belegdatum sind eine sichere Dublette
+    Angenommen die Verarbeitung ist bereit
+    Und das Sprachmodell ist bereit
+    Wenn zwei Belege mit demselben Swiss QR Code über CHF 310.00 am 2026-05-04 und am 2026-05-04 verarbeitet werden
+    Dann legt das Archiv für beide Belege eine sichere Dublette mit der Regel QR_KONTO_REFERENZ an
+
+  @req-5.5
+  Szenario: Zwei Monatsrechnungen mit gleicher Referenz und gleichem Betrag sind keine Dublette
+    Angenommen die Verarbeitung ist bereit
+    Und das Sprachmodell ist bereit
+    Wenn zwei Belege mit demselben Swiss QR Code über CHF 320.00 am 2026-05-04 und am 2026-06-04 verarbeitet werden
+    Dann legt das Archiv für beide Belege keine Dublette mit der Regel QR_KONTO_REFERENZ an und beide lassen sich bestätigen
+
+  @req-7.2
+  Szenariogrundriss: Ein erneuter QR-Auftrag verändert keinen bestehenden Stand
+    Angenommen ein Beleg als gescanntes PDF mit «Lieferant GmbH» und einem Swiss QR Code über CHF 250.50
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «F-77» und Vertraulichkeit «INTERN» vor
+    Und der QR-Vorschlag ist bereits erstellt und das Dokument ist <zustand>
+    Wenn ein weiterer QR-Vorschlagsauftrag für denselben Beleg läuft
+    Dann bleiben Dokument und Vorschlag unverändert und der Code setzt keinen Zahlstatus
+
+    Beispiele:
+      | zustand       |
+      | bestätigt     |
+      | unbestätigt   |

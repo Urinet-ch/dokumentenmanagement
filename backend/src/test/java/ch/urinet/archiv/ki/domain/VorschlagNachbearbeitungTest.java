@@ -912,6 +912,30 @@ class VorschlagNachbearbeitungTest {
         assertThat(v.sicherheit().get(Feld.FAELLIGKEIT)).isEqualByComparingTo("0");
     }
 
+    /** Spec 14, Req 4.2 (E-QR6 = A): Werte des massgebenden Codes, Betrag und Referenz unsicher, Anzahl im Hinweis. */
+    @Test
+    void mehrereCodesSchlagenDieWerteDesMassgebendenVorUndMarkierenBetragUndReferenz() {
+        QrDaten qr = QrDaten.parse(QrDatenTest.gueltigerPayload("250.50")).orElseThrow().mitAnzahl(2);
+
+        Vorschlag v = bearbeite(roh("LIEFERANTENBELEG", null, BigDecimal.ZERO, "INTERN"), Optional.of(qr),
+                FREMDER_KOPF);
+
+        assertThat(v.betrag()).isEqualByComparingTo("250.50");
+        assertThat(v.sicherheit()).containsEntry(Feld.BETRAG, BigDecimal.ZERO)
+                .containsEntry(Feld.QR_REFERENZ, BigDecimal.ZERO).containsEntry(Feld.WAEHRUNG, BigDecimal.ONE);
+        assertThat(v.qr()).isEqualTo(new QrHinweis(true, QrErgebnis.Grund.QR_MEHRERE, 2));
+    }
+
+    @Test
+    void ungueltigerMassgebenderCodeNenntDieAnzahlDerCodes() {
+        QrDaten qr = QrDaten.parse(QrDatenTest.gueltigerPayload("1E300000000")).orElseThrow().mitAnzahl(3);
+
+        Vorschlag v = bearbeite(mitBetrag("LIEFERANTENBELEG", null, new BigDecimal("12.50"), null, null),
+                Optional.of(qr), FREMDER_KOPF);
+
+        assertThat(v.qr()).isEqualTo(new QrHinweis(false, QrErgebnis.Grund.QR_BETRAG, 3));
+    }
+
     @Test
     void dynamischeWerteMuessenZurAktivenArtUndZumSchemaDerKlassifikationPassen() {
         ArtEintrag art = new ArtEintrag("TESTART", "Testart", null, "NORMAL", List.of(), false, true, List.of(),

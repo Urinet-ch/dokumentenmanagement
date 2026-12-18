@@ -116,6 +116,10 @@ export interface Dokument {
      * Scanqualitätsvermerke; nur im Eingangskorb
      */
     seitenvermerke: Array<DokumentSeitenvermerk>;
+    /**
+     * Modell eines lokal vorbereiteten Vorschlags
+     */
+    lokalesModell?: string | null;
 }
 export namespace Dokument {
     export const QuelleEnum = {

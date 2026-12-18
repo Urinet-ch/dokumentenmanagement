@@ -188,11 +188,14 @@ class SicherungWiederherstellungKommandoTest {
 
         assertThat(exit).isZero();
         JsonNode status = new ObjectMapper().readTree(stdout.toByteArray());
-        assertThat(status.size()).isEqualTo(7);
+        assertThat(status.size()).isEqualTo(8);
         assertThat(status.path("versionen").asLong()).isEqualTo(1);
         assertThat(status.path("fehlendInKette").asLong()).isZero();
         assertThat(status.path("ueberzaehlig").asLong()).isZero();
         assertThat(status.path("seitherGeloescht").asLong()).isZero();
+        assertThat(status.path("seitherGeloeschtArchiv").asLong()).isZero();
+        assertThat(stdout.toString(StandardCharsets.UTF_8))
+                .contains("\"seitherGeloescht\":0,\"seitherGeloeschtArchiv\":0}");
         assertThat(stdout.toString(StandardCharsets.UTF_8)).doesNotContain("archiv/a", strom.toString(),
                 inventar.toString());
         assertThat(stderr.toString(StandardCharsets.UTF_8)).isEmpty();
@@ -206,7 +209,12 @@ class SicherungWiederherstellungKommandoTest {
         byte[] aktuell = "aktuell".getBytes(StandardCharsets.UTF_8);
         Path voll = temp.resolve("voll.bin");
         Path zuwachs = temp.resolve("zuwachs.bin");
-        Files.write(voll, frame(CODE, "lauf-alt", "archiv/alt", "v1", alt));
+        ByteArrayOutputStream alteFrames = new ByteArrayOutputStream();
+        alteFrames.writeBytes(frame(CODE, "lauf-alt", "archiv/alt", "v1", alt));
+        alteFrames.writeBytes(frame(CODE, "lauf-alt", "archiv/alt", "v1", alt));
+        alteFrames.writeBytes(frame(CODE, "lauf-alt", "manifest/alt", "v3", alt));
+        alteFrames.writeBytes(frame(CODE, "lauf-alt", "eingang/alt", "v4", alt));
+        Files.write(voll, alteFrames.toByteArray());
         Files.write(zuwachs, frame(CODE, LAUF_ID, "archiv/aktuell", "v2", aktuell));
         Path inventar = temp.resolve("inventar.jsonl");
         ObjectMapper json = new ObjectMapper();
@@ -229,9 +237,60 @@ class SicherungWiederherstellungKommandoTest {
         assertThat(exit).isZero();
         assertThat(status.path("versionen").asLong()).isEqualTo(1);
         assertThat(status.path("ueberzaehlig").asLong()).isZero();
-        assertThat(status.path("seitherGeloescht").asLong()).isEqualTo(1);
-        assertThat(stderr.toString(StandardCharsets.UTF_8)).isEmpty();
+        assertThat(status.path("seitherGeloescht").asLong()).isEqualTo(3);
+        assertThat(status.path("seitherGeloeschtArchiv").asLong()).isEqualTo(2);
+        assertThat(stderr.toString(StandardCharsets.UTF_8))
+                .isEqualTo("Warnung: 2 seither gelöschte Archiv- oder Manifestversionen (Mandant probe)."
+                        + System.lineSeparator())
+                .doesNotContain("archiv/alt", "manifest/alt", "eingang/alt");
         assertThat(ziel.geschriebene).containsExactly("archiv/aktuell@v2");
+
+        var fehlt = new SicherungBucketExport.InventarZeile(SicherungBucketExport.INVENTAR_FORMAT,
+                "archiv/fehlt", "v5", false, aktuell.length, LAST_MODIFIED.toString(), "", null, null,
+                CODE.wert(), LAUF_ID);
+        Files.writeString(inventar, json.writeValueAsString(fehlt) + "\n", StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.APPEND);
+        stdout.reset();
+        stderr.reset();
+        int fehlerExit = kommando(new InMemoryZiel()).ausfuehren(List.of("wiederherstellen", "--mandant", CODE.wert(),
+                        "--inventar", inventar.toString(), "--strom", voll.toString(), "--strom", zuwachs.toString()),
+                new PrintStream(stdout, true, StandardCharsets.UTF_8),
+                new PrintStream(stderr, true, StandardCharsets.UTF_8));
+
+        assertThat(fehlerExit).isEqualTo(4);
+        assertThat(json.readTree(stdout.toByteArray()).path("seitherGeloeschtArchiv").asLong()).isEqualTo(2);
+        assertThat(stderr.toString(StandardCharsets.UTF_8)).contains("Warnung: 2", "Mandant probe")
+                .doesNotContain("archiv/alt", "manifest/alt", "eingang/alt");
+    }
+
+    @Test
+    void geloeschterEingangErzeugtKeineArchivwarnung(@org.junit.jupiter.api.io.TempDir Path temp) throws Exception {
+        byte[] inhalt = "synthetisch".getBytes(StandardCharsets.UTF_8);
+        Path voll = temp.resolve("voll.bin");
+        Path aktuell = temp.resolve("aktuell.bin");
+        Path inventar = temp.resolve("inventar.jsonl");
+        Files.write(voll, frame(CODE, "lauf-alt", "eingang/alt", "v1", inhalt));
+        Files.write(aktuell, frame(CODE, LAUF_ID, "archiv/aktuell", "v2", inhalt));
+        ObjectMapper json = new ObjectMapper();
+        var zeile = new SicherungBucketExport.InventarZeile(SicherungBucketExport.INVENTAR_FORMAT,
+                "archiv/aktuell", "v2", false, inhalt.length, LAST_MODIFIED.toString(), "", null, null,
+                CODE.wert(), LAUF_ID);
+        Files.writeString(inventar, json.writeValueAsString(new SicherungBucketExport.InventarKopf(
+                SicherungBucketExport.INVENTAR_FORMAT, CODE.wert(), LAUF_ID)) + "\n"
+                + json.writeValueAsString(zeile) + "\n", StandardCharsets.UTF_8);
+        ByteArrayOutputStream stdout = new ByteArrayOutputStream();
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando(new InMemoryZiel()).ausfuehren(List.of("wiederherstellen", "--mandant", CODE.wert(),
+                        "--inventar", inventar.toString(), "--strom", voll.toString(), "--strom", aktuell.toString()),
+                new PrintStream(stdout, true, StandardCharsets.UTF_8),
+                new PrintStream(stderr, true, StandardCharsets.UTF_8));
+
+        JsonNode status = json.readTree(stdout.toByteArray());
+        assertThat(exit).isZero();
+        assertThat(status.path("seitherGeloescht").asLong()).isEqualTo(1);
+        assertThat(status.path("seitherGeloeschtArchiv").asLong()).isZero();
+        assertThat(stderr.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 
     @Test

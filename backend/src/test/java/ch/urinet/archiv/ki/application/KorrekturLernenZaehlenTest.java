@@ -39,8 +39,17 @@ class KorrekturLernenZaehlenTest {
                         default -> throw new UnsupportedOperationException(methode.getName());
                     });
 
-    private final KorrekturLernen lernen = new KorrekturLernen(null, (mandant, bestaetigt, korrigiert) ->
-            gezaehlt.add(bestaetigt), null, registry, Duration.ofSeconds(1));
+    private final KorrekturLernen lernen = new KorrekturLernen(null, new KorrekturZaehlerPort() {
+        @Override
+        public void zaehlen(MandantCode mandant, Set<Feld> bestaetigt, Set<Feld> korrigiert) {
+            gezaehlt.add(bestaetigt);
+        }
+
+        @Override
+        public void zaehlenLokal(MandantCode mandant, Set<Feld> bestaetigt, Set<Feld> korrigiert) {
+            throw new AssertionError("Kein lokaler Vorschlag erwartet");
+        }
+    }, null, registry, Duration.ofSeconds(1));
 
     /** Vorschlag und Ergebnis stimmen überein: nichts zu korrigieren, also weder Beispiel noch Datenbankzugriff. */
     private void lernen() {

@@ -98,7 +98,8 @@ class RestoreProbeKommandoTest {
                 schritte.add("restore");
                 assertThat(argumente).contains("wiederherstellen", "--mandant", "probe", "--kappen");
                 assertThat(argumente).containsSubsequence("--inventar", "--strom");
-                aus.println("{\"versionen\":2,\"ueberzaehlig\":0,\"seitherGeloescht\":1}");
+                aus.println("{\"versionen\":2,\"ueberzaehlig\":0,\"seitherGeloescht\":1,"
+                        + "\"seitherGeloeschtArchiv\":1}");
                 return 0;
             }
         };
@@ -154,7 +155,7 @@ class RestoreProbeKommandoTest {
         assertThat(schritte).containsExactly("bucket-bereinigen", "bucket-leer", "restore", "sperren", "prueflauf");
         assertThat(ausgabe.toString(StandardCharsets.UTF_8))
                 .contains("\"laufId\"", "\"zaehler\"", "\"abweichungen\":0",
-                        "\"ueberzaehlig\":0,\"seitherGeloescht\":1");
+                        "\"ueberzaehlig\":0,\"seitherGeloescht\":1,\"seitherGeloeschtArchiv\":1");
         assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 

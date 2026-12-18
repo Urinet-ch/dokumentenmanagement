@@ -292,6 +292,15 @@ Funktionalität: Konfigurationsdatei
     Und nennt die Antwort den Befund "kiTexte" mit dem Code «TEXTE_ZU_LANG»
     Und ist die Konfigurationsversion unverändert
 
+  @req-6.6
+  Szenario: Die API lehnt eine abweichende Freigabe der KI-Texte ab und setzt sie nie
+    Wenn «inhaber-urinet» die Konfigurationsdatei exportiert
+    Und in der Datei die Freigabe der KI-Texte umgekehrt ist
+    Und «inhaber-urinet» die geänderte Konfigurationsdatei einspielt
+    Dann antwortet die Konfigurationsverwaltung mit Status 422 und Fehlercode «KONFIGURATION_UNGUELTIG»
+    Und nennt die Antwort den Befund "kiTexte.kiFreigegeben" mit dem Code «KI_FREIGABE_UNGUELTIG»
+    Und ist die Konfigurationsversion unverändert
+
   @req-6.2 @req-6.6
   Szenario: Ein unbekanntes Feld wird mit Pfad gemeldet und abgelehnt
     Wenn «inhaber-urinet» die Konfigurationsdatei exportiert

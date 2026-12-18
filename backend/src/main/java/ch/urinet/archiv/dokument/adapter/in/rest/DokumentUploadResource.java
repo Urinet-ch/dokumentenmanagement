@@ -2,6 +2,8 @@ package ch.urinet.archiv.dokument.adapter.in.rest;
 
 import ch.urinet.archiv.dokument.application.DokumentErfassen;
 import ch.urinet.archiv.importe.application.quelle.QuellLaufZuordnung;
+import ch.urinet.archiv.ki.application.LokalerVorschlagPort;
+import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import ch.urinet.archiv.dokument.application.UploadAnfrage;
 import ch.urinet.archiv.dokument.domain.DateiName;
 import ch.urinet.archiv.dokument.domain.UploadErgebnis;
@@ -35,8 +37,10 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Encoding;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.jboss.logging.Logger;
@@ -73,14 +77,16 @@ public class DokumentUploadResource {
     private final QuellLaufZuordnung quellLaeufe;
     private final SecurityIdentity identitaet;
     private final ObjectMapper json;
+    private final LokalerVorschlagPort lokaleVorschlaege;
 
     @Inject
     public DokumentUploadResource(DokumentErfassen erfassen, QuellLaufZuordnung quellLaeufe,
-                                  SecurityIdentity identitaet, ObjectMapper json) {
+                                  SecurityIdentity identitaet, ObjectMapper json, LokalerVorschlagPort lokaleVorschlaege) {
         this.erfassen = erfassen;
         this.quellLaeufe = quellLaeufe;
         this.identitaet = identitaet;
         this.json = json;
+        this.lokaleVorschlaege = lokaleVorschlaege;
     }
 
     @Schema(name = "UploadFehler", description = "Fehler einer einzelnen Datei als Auszug aus Problem Details")
@@ -98,7 +104,9 @@ public class DokumentUploadResource {
             @Schema(description = "Vorhandenes Dokument (bei DUBLETTE); fehlt ohne Leserecht (Req 2.3)")
             UUID vorhandenId,
             @Schema(description = "«bereits vorhanden», wenn vorhandenId fehlt") String meldung,
-            @Schema(description = "Grund der Ablehnung (bei ABGELEHNT)") UploadFehlerDto fehler) {
+            @Schema(description = "Grund der Ablehnung (bei ABGELEHNT)") UploadFehlerDto fehler,
+            @Schema(description = "Mitgelieferter Vorschlag gespeichert", enumeration = {"ANGENOMMEN"})
+            String vorschlag) {
     }
 
     @POST
@@ -116,7 +124,9 @@ public class DokumentUploadResource {
                     + "übergeben werden; Werte werden nach Req 3.5 geprüft. "
                     + "Sind alle Dateien abgelehnt, folgt Problem Details mit dem Status der ersten Ablehnung und "
                     + "der Erweiterung «ergebnisse». Werkzeuge mit Token vom Scope import ordnen die Dateien mit "
-                    + "«quelllauf» (ID) oder «quelle» (Code) einem Quelllauf zu (Spec 09, 10.4).")
+                    + "«quelllauf» (ID) oder «quelle» (Code) einem Quelllauf zu (Spec 09, 10.4). "
+                    + "Mit Token vom Scope import kann für genau eine Datei ein JSON-Teil «vorschlag» im Format "
+                    + "urinet-vorschlag-v1 mit höchstens 64 KiB und passender SHA-256-Prüfsumme mitgegeben werden.")
     @APIResponse(responseCode = "202", description = "Mindestens eine Datei angenommen oder als Dublette erkannt",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(type = SchemaType.ARRAY, implementation = UploadErgebnisDto.class)))
@@ -130,9 +140,12 @@ public class DokumentUploadResource {
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Quelllauf beendet oder Trockenlauf; "
             + "QUELLE_LAEUFT: Quelle im Trockenlauf; nichts wurde angelegt")
     @APIResponse(responseCode = "415", description = "Alle Dateien abgelehnt, erste mit unbekanntem Typ")
-    @APIResponse(responseCode = "422", description = "Alle Dateien abgelehnt, erste leer oder beschädigt")
+    @APIResponse(responseCode = "422", description = "Alle Dateien abgelehnt, erste leer oder beschädigt; "
+            + "VORSCHLAG_UNGUELTIG bei ungültigem Vorschlag")
     @APIResponse(responseCode = "503", description = "Speicher nicht erreichbar; nichts wurde angelegt",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
+    @RequestBody(content = @Content(mediaType = MediaType.MULTIPART_FORM_DATA,
+            encoding = @Encoding(name = "vorschlag", contentType = MediaType.APPLICATION_JSON)))
     public Response hochladen(@RestForm("dateien") List<FileUpload> dateien,
                               @RestForm("arbeitsfassungen") List<FileUpload> arbeitsfassungen,
                               @RestForm("zusammenfassen") boolean zusammenfassen,
@@ -141,13 +154,60 @@ public class DokumentUploadResource {
                               @RestForm("klassifikationen") String klassifikationen,
                               @RestForm("quelle") String quelle,
                               @RestForm("quelllauf") String quelllauf,
+                              @Schema(type = SchemaType.STRING, format = "binary",
+                                      description = "Ein JSON-Vorschlag (application/json)")
+                              @RestForm("vorschlag") FileUpload vorschlag,
                               @Parameter(hidden = true) MultipartFormDataInput formular) {
         Optional<QuellLaufZuordnung.Ziel> ziel = quellLauf(quelle, quelllauf);
-        List<UploadErgebnis> ergebnisse = new ArrayList<>(erfassen(dateien, arbeitsfassungen, zusammenfassen,
-                hinweis, art, klassifikationen, formular));
+        boolean mitVorschlag = formular != null && formular.getValues().containsKey("vorschlag");
+        if (mitVorschlag && identitaet.getAttribute(TokenIdentitaet.SCOPE) != ApiTokenScope.IMPORT) {
+            throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
+        }
+        Optional<LokalerVorschlagPort.Eingelesen> lokal = Optional.empty();
+        boolean fehler = false;
+        if (mitVorschlag) {
+            try {
+                if (dateien == null || dateien.size() != 1
+                        || dateiTeile(formular, "dateien", dateien.size()).size() != 1
+                        || vorschlag == null
+                        || formular.getValues().get("vorschlag").size() != 1
+                        || vorschlag.contentType() == null
+                        || !MediaType.APPLICATION_JSON.equalsIgnoreCase(
+                                vorschlag.contentType().split(";", 2)[0].strip())
+                        || vorschlag.size() > Vorschlagsdatei.MAX_BYTES) {
+                    throw new IllegalArgumentException("Vorschlag ungültig");
+                }
+                LokalerVorschlagPort.Eingelesen datei = lokaleVorschlaege.einlesen(vorschlag.uploadedFile());
+                if (!datei.vorschlag().sha256().equals(erfassen.pruefsumme(dateien.getFirst().uploadedFile()).sha256())) {
+                    throw new IllegalArgumentException("Prüfsumme ungültig");
+                }
+                lokal = Optional.of(datei);
+            } catch (IllegalArgumentException e) {
+                fehler = true;
+            }
+        }
+        List<UploadErgebnis> ergebnisse;
+        if (fehler) {
+            List<FileUpload> originale = dateien == null ? List.of() : dateien;
+            ergebnisse = originale.isEmpty() ? List.of(new UploadErgebnis.Abgelehnt(DateiName.ERSATZ,
+                    Fehlercode.VORSCHLAG_UNGUELTIG)) : originale.stream().map(f -> new UploadErgebnis.Abgelehnt(
+                    DateiName.aus(f.fileName()).anzeige(), Fehlercode.VORSCHLAG_UNGUELTIG))
+                    .map(UploadErgebnis.class::cast).toList();
+        } else {
+            ergebnisse = new ArrayList<>(erfassen(dateien, arbeitsfassungen, zusammenfassen,
+                    hinweis, art, klassifikationen, formular));
+        }
+        if (lokal.isPresent()) {
+            for (UploadErgebnis ergebnis : ergebnisse) {
+                if (ergebnis instanceof UploadErgebnis.Angenommen angenommen) {
+                    lokaleVorschlaege.speichern(angenommen.id(), lokal.get());
+                }
+            }
+        }
         ziel.ifPresent(z -> quellLaeufe.verbuchen(z, ergebnisse.stream().map(DokumentUploadResource::eintrag)
                 .toList()));
-        List<UploadErgebnisDto> antwort = ergebnisse.stream().map(DokumentUploadResource::dto).toList();
+        boolean gespeichert = lokal.isPresent();
+        List<UploadErgebnisDto> antwort = ergebnisse.stream().map(e -> dto(e, gespeichert)).toList();
         if (ergebnisse.stream().allMatch(UploadErgebnis.Abgelehnt.class::isInstance)) {
             Fehlercode erster = ((UploadErgebnis.Abgelehnt) ergebnisse.getFirst()).fehler();
             return ProblemAbbildung.antwort(ProblemAntwort.mitErweiterung(erster, "ergebnisse", antwort));
@@ -269,12 +329,17 @@ public class DokumentUploadResource {
     }
 
     static UploadErgebnisDto dto(UploadErgebnis ergebnis) {
+        return dto(ergebnis, false);
+    }
+
+    static UploadErgebnisDto dto(UploadErgebnis ergebnis, boolean vorschlag) {
         return switch (ergebnis) {
-            case UploadErgebnis.Angenommen a -> new UploadErgebnisDto(a.datei(), "NEU", a.id(), null, null, null);
+            case UploadErgebnis.Angenommen a -> new UploadErgebnisDto(a.datei(), "NEU", a.id(), null, null, null,
+                    vorschlag ? "ANGENOMMEN" : null);
             case UploadErgebnis.Dublette d -> new UploadErgebnisDto(d.datei(), "DUBLETTE", null,
-                    d.vorhandenId().orElse(null), d.vorhandenId().isPresent() ? null : "bereits vorhanden", null);
+                    d.vorhandenId().orElse(null), d.vorhandenId().isPresent() ? null : "bereits vorhanden", null, null);
             case UploadErgebnis.Abgelehnt a -> new UploadErgebnisDto(a.datei(), "ABGELEHNT", null, null, null,
-                    new UploadFehlerDto(a.fehler().status(), a.fehler().name(), a.fehler().detail()));
+                    new UploadFehlerDto(a.fehler().status(), a.fehler().name(), a.fehler().detail()), null);
         };
     }
 }

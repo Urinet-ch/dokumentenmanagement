@@ -99,7 +99,7 @@ public class KorrekturLernen {
             werte.put(Feld.WAEHRUNG, STANDARD_WAEHRUNG);
         }
         Korrektur korrektur = Korrektur.ermitteln(vorher.vorschlag(), werte, ergebnis.finanz(), partnerUebernommen);
-        if (korrektur.beispiel()) {
+        if (korrektur.beispiel() && !vorher.lokal()) {
             var aktuell = konfiguration.aktuell();
             var kennungen = aktuell.einstellungen().kennungen();
             List<String> muster = aktuell.arten().stream().filter(art -> art.aktiv())
@@ -115,8 +115,14 @@ public class KorrekturLernen {
                     merkmale.merkmale(), Optional.ofNullable(ergebnis.partnerId())));
         }
         LOG.infof("Korrektur für Dokument %s: %d von %d Feldern korrigiert, Beispiel %s", dokumentId,
-                korrektur.korrigiert().size(), korrektur.bestaetigt().size(), korrektur.beispiel());
-        Runnable zaehlen = () -> zaehler.zaehlen(mandant, korrektur.bestaetigt(), korrektur.korrigiert().keySet());
+                korrektur.korrigiert().size(), korrektur.bestaetigt().size(), korrektur.beispiel() && !vorher.lokal());
+        Runnable zaehlen = () -> {
+            if (vorher.lokal()) {
+                zaehler.zaehlenLokal(mandant, korrektur.bestaetigt(), korrektur.korrigiert().keySet());
+            } else {
+                zaehler.zaehlen(mandant, korrektur.bestaetigt(), korrektur.korrigiert().keySet());
+            }
+        };
         int status = transaktion.getTransactionStatus();
         if (status == Status.STATUS_ACTIVE) {
             transaktion.registerInterposedSynchronization(new NachCommit(zaehlen));

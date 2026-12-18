@@ -129,6 +129,14 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     pfade: ['/eingangskorb'],
   },
   {
+    anker: 'eingangskorb-lokal-vorbereitet',
+    titel: TEXTE.hilfe.abschnitte['eingangskorb-lokal-vorbereitet'],
+    datei: '/anleitung/eingangskorb-lokal-vorbereitet.md',
+    gruppe: 'pruefen',
+    eltern: 'eingangskorb',
+    bedingung: { eine: ['A5'] },
+  },
+  {
     anker: 'eingangskorb-scanqualitaet',
     titel: TEXTE.hilfe.abschnitte['eingangskorb-scanqualitaet'],
     datei: '/anleitung/eingangskorb-scanqualitaet.md',

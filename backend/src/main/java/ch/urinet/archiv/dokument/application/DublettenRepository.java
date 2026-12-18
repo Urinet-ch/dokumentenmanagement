@@ -17,9 +17,28 @@ public interface DublettenRepository {
     record BelegnummerAlias(String art, String alias, String belegnummer, String erstelltVon, Instant zeit) {
     }
 
+    /**
+     * Werte des gültigen, massgebenden Swiss QR Codes aus {@code ki_vorschlag.qrCode} (Spec 14, Req 5); Konto und Referenz
+     * erscheinen nie in {@link #toString()}.
+     */
+    record QrCode(String konto, String referenztyp, String referenz, BigDecimal betrag, String waehrung) {
+
+        @Override
+        public String toString() {
+            return "QrCode[referenztyp=" + referenztyp + "]";
+        }
+    }
+
     record Dokument(UUID id, String art, String belegnummer, UUID partnerId, LocalDate datum, BigDecimal betrag,
                     String waehrung, String quelle, String volltext, Long textSimhash, DokumentStatus status,
-                    int version, boolean hauptfassung) {
+                    int version, boolean hauptfassung, QrCode qr) {
+
+        public Dokument(UUID id, String art, String belegnummer, UUID partnerId, LocalDate datum, BigDecimal betrag,
+                        String waehrung, String quelle, String volltext, Long textSimhash, DokumentStatus status,
+                        int version, boolean hauptfassung) {
+            this(id, art, belegnummer, partnerId, datum, betrag, waehrung, quelle, volltext, textSimhash, status,
+                    version, hauptfassung, null);
+        }
     }
 
     record Dublette(UUID id, UUID dokumentId, UUID kandidatId, DubletteStufe stufe, String regel, String status,

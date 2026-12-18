@@ -78,6 +78,12 @@ const SOLL: readonly Soll[] = [
   },
   { anker: 'eingangskorb', titel: 'Eingangskorb', eine: ['A5'], pfade: ['/eingangskorb'] },
   {
+    anker: 'eingangskorb-lokal-vorbereitet',
+    titel: 'Lokal vorbereitete Vorschläge',
+    eltern: 'eingangskorb',
+    eine: ['A5'],
+  },
+  {
     anker: 'eingangskorb-scanqualitaet',
     titel: 'Scanqualität prüfen',
     eltern: 'eingangskorb',
@@ -208,6 +214,7 @@ const GRUPPEN_SOLL: readonly [HilfeGruppe, readonly string[]][] = [
     'pruefen',
     [
       'eingangskorb',
+      'eingangskorb-lokal-vorbereitet',
       'eingangskorb-scanqualitaet',
       'eingangskorb-bestaetigen',
       'eingangskorb-eigene',
@@ -381,6 +388,7 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(lesen('public/anleitung/eingangskorb-bestaetigen.md')).toContain(
       'nicht aus dem Eingangsdatum',
     );
+    expect(lesen('public/anleitung/eingangskorb.md')).toContain('«aus QR-Rechnung» gekennzeichnet');
     expect(lesen('public/anleitung/steuer.md')).toContain('mit einer «Begründung» ändern');
     expect(lesen('public/anleitung/stapel.md')).toContain('höchstens 24 MiB');
   });

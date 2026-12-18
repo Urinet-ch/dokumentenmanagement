@@ -12,4 +12,6 @@ import java.util.Set;
 public interface KorrekturZaehlerPort {
 
     void zaehlen(MandantCode mandant, Set<Feld> bestaetigt, Set<Feld> korrigiert);
+
+    void zaehlenLokal(MandantCode mandant, Set<Feld> bestaetigt, Set<Feld> korrigiert);
 }

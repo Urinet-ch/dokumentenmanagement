@@ -72,7 +72,8 @@ public class JdbcKiBeispiel implements KiBeispielPort, KiBeispielZaehler {
 
     @Override
     public Optional<Lernstand> lernstand(UUID dokumentId) {
-        String sql = "select ki_vorschlag::text, volltext, ki_partner_id from " + schema() + ".dokument where id = ?";
+        String sql = "select ki_vorschlag::text, volltext, ki_partner_id, lokales_modell is not null from "
+                + schema() + ".dokument where id = ?";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
             abfrage.setObject(1, dokumentId);
@@ -88,7 +89,7 @@ public class JdbcKiBeispiel implements KiBeispielPort, KiBeispielZaehler {
                     wert.ifPresent(w -> werte.put(feld, w));
                 }
                 return Optional.of(new Lernstand(werte, zeile.getString(2), text(vorschlag.get("partnerIban")),
-                        Optional.ofNullable(zeile.getObject(3, UUID.class))));
+                        Optional.ofNullable(zeile.getObject(3, UUID.class)), zeile.getBoolean(4)));
             }
         } catch (SQLException | JsonProcessingException e) {
             throw new IllegalStateException("KI-Vorschlag nicht gelesen", e);
