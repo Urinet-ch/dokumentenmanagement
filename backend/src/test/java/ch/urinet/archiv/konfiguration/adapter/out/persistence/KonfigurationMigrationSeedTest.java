@@ -42,8 +42,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Spec 05, Req 9.2 (Aufgabe 17.7, Review PR #325, M4): Ein Schema {@code m_urinet} im Stand vor Spec 05 (Changesets bis
  * 036, Arten des alten Seeds ohne die Spalten ab 040) ergibt nach allen Changesets denselben Export wie
- * {@code seed/urinet/konfiguration.json} samt {@code _alle}. Läuft in einer eigenen, kurzlebigen Datenbank, damit das
- * Schema {@code m_urinet} die echten Testdaten nicht berührt.
+ * {@code seed/urinet/konfiguration.json} samt {@code _alle}, ausser dass Changeset 234 neue QRR-Muster nicht in
+ * bestehende Mandanten übernimmt. Läuft in einer eigenen, kurzlebigen Datenbank, damit das Schema {@code m_urinet}
+ * die echten Testdaten nicht berührt.
  *
  * <p>Ausgenommen sind {@code version}/{@code basisVersion} und {@code kiTexte.kiFreigegeben}: Changeset 048 übernimmt
  * für den bestehenden Mandanten {@code urinet} die Freigabe des Gate-0-Prompts ({@code true}); ein neuer Mandant
@@ -111,6 +112,9 @@ class KonfigurationMigrationSeedTest {
                     migriert.einstellungen(), migriert.arten(), migriert.klassifikationen(), migriert.regeln(), live,
                     migriert.dateinamenRegeln(), migriert.steuer())));
             JsonNode erwartet = vergleichbar(codec.schreiben(seed.lesen(new MandantCode("urinet"))));
+            for (JsonNode art : erwartet.path("arten")) {
+                ((ObjectNode) art).putNull("qrReferenzMuster");
+            }
             Konfiguration vorSteuermigration = new PanacheKonfigurationVersionsRepository(json).lesen(
                     wert(befehl, "select inhalt::text from konfiguration_version order by version desc offset 1 limit 1"));
             Konfiguration vorDateinamenkorrektur = new PanacheKonfigurationVersionsRepository(json).lesen(

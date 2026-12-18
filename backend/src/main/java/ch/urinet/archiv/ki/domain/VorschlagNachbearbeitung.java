@@ -1,6 +1,7 @@
 package ch.urinet.archiv.ki.domain;
 
 import ch.urinet.archiv.gemeinsam.domain.Normalisierer;
+import ch.urinet.archiv.gemeinsam.domain.RegexZeitgrenze;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -283,6 +284,47 @@ public final class VorschlagNachbearbeitung {
                     art = m.art();
                     sicherheit.put(Feld.ART, BigDecimal.ONE);
                     musterGesetzt = true;
+                }
+            }
+        }
+        if (aussteller && qrGueltig.isPresent()) {
+            QrDaten q = qrGueltig.orElseThrow();
+            ArtEintrag artMitMuster = art(arten, art).orElse(null);
+            if ("QRR".equals(q.referenztyp()) && q.referenz() != null && q.referenz().length() == 27
+                    && artMitMuster != null && artMitMuster.selbstAusgestellt()
+                    && artMitMuster.qrReferenzMuster() != null) {
+                int qrMusterNr = muster(arten).size() + 1;
+                RegexZeitgrenze.Ergebnis ergebnis = Merkmale.musterGruppen(artMitMuster.qrReferenzMuster(),
+                        q.referenz().substring(0, 26), List.of("jahr", "nr"), frist, frist.ende());
+                if (ergebnis.abgebrochen()) {
+                    abgebrochen.add(qrMusterNr);
+                } else if (ergebnis.trifft()) {
+                    boolean passend = false;
+                    boolean abbruch = false;
+                    List<ArtMuster> alleMuster = muster(arten);
+                    for (int i = 0; belegnummer != null && i < alleMuster.size(); i++) {
+                        ArtMuster m = alleMuster.get(i);
+                        if (!m.art().equals(artMitMuster.code())) {
+                            continue;
+                        }
+                        RegexZeitgrenze.Ergebnis nummer = Merkmale.musterGruppen(m.muster(), belegnummer,
+                                List.of("jahr", "nr"), frist, frist.ende());
+                        if (nummer.abgebrochen()) {
+                            abgebrochen.add(i + 1);
+                            abbruch = true;
+                        } else if (nummer.trifft() && nummer.gruppen().size() == 2
+                                && nummer.gruppen().equals(ergebnis.gruppen())) {
+                            passend = true;
+                            break;
+                        }
+                    }
+                    if (passend) {
+                        sicherheit.put(Feld.BELEGNUMMER, BigDecimal.ONE);
+                        musterGesetzt = true;
+                    } else if (!abbruch) {
+                        sicherheit.put(Feld.BELEGNUMMER,
+                                sicherheit.get(Feld.BELEGNUMMER).min(BELEGNUMMER_HOECHSTENS));
+                    }
                 }
             }
         }

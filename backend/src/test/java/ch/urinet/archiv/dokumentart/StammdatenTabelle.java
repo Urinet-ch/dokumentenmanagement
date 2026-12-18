@@ -35,8 +35,8 @@ final class StammdatenTabelle {
             "arten", "regeln", "dateinamenRegeln", "steuer");
     private static final Set<String> SEED_FELDER = Set.of("code", "name", "beschreibung", "gruppen", "pflichtfelder",
             "zusatzSchema", "vertraulichkeit", "aufbewahrung", "gesetzlichePflicht", "aktiv", "selbstAusgestellt",
-            "belegnummerMuster", "fremdbelegArt", "ohneZahlungsdatenArt", "kiVorschlag", "kiFelder", "kiHinweise",
-            "reihenfolge", "klassifikationen");
+            "belegnummerMuster", "qrReferenzMuster", "fremdbelegArt", "ohneZahlungsdatenArt", "kiVorschlag",
+            "kiFelder", "kiHinweise", "reihenfolge", "klassifikationen");
 
     /**
      * Eine Zeile der Tabelle; optionale Werte entsprechen «–».

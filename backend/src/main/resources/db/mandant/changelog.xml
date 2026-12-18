@@ -117,4 +117,5 @@
     <include file="changesets/212-benutzer-vorgang-geklaert.xml" relativeToChangelogFile="true"/>
     <include file="changesets/228-prueflauf-manifest-ablageort.xml" relativeToChangelogFile="true"/>
     <include file="changesets/232-lokaler-vorschlag.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/234-qr-referenz-muster.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

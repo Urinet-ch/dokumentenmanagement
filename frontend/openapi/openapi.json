@@ -1801,6 +1801,11 @@
           "reihenfolge" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "qrReferenzMuster" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 1000,
+            "description" : "JDK-RegEx mit Gruppen jahr und nr"
           }
         }
       },
@@ -1886,6 +1891,10 @@
           "reihenfolge" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "qrReferenzMuster" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 1000
           },
           "grund" : {
             "type" : [ "string", "null" ],

@@ -62,7 +62,8 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
   `DokumentartEintrag`).
 
 ### Erweiterungen bestehender Module
-- `dokumentart/domain/Dokumentart` erhält die Attribute nach Req 2.1. `AufbewahrungAb` erhält `BELEGDATUM` und
+- `dokumentart/domain/Dokumentart` erhält die Attribute nach Req 2.1, darunter nullable `qr_referenz_muster`
+  (Changeset 234); bestehende Mandanten behalten zunächst `null`. `AufbewahrungAb` erhält `BELEGDATUM` und
   `FELD`; `Aufbewahrungsregel` erhält `feld` (nur bei `FELD`). `Aufbewahrung.berechne` bekommt das Bezugsdatum über
   eine kleine Schnittstelle `Fristbezug.datum(dokument)` statt fester Parameter je Fall; Req 4.4 (leeres Feld) ergibt
   «unbefristet».
@@ -83,9 +84,12 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
   | Belegnummer-Muster aus structure.md, Regel A1 (Sicherheit ≤ 0.7) | `belegnummer_muster`, `selbst_ausgestellt`, `kennungen` |
   | Fremder QR-Zahlungsempfänger: `AUSGANGSRECHNUNG`/`OFFERTE` → `LIEFERANTENBELEG`, `LOHNABRECHNUNG` nie | `fremdbeleg_art` (bei `LOHNABRECHNUNG` leer) |
   | Regel E2: `LIEFERANTENBELEG` → `QUITTUNG` ohne Zahlungsdaten | `ohne_zahlungsdaten_art` bei `LIEFERANTENBELEG` |
+  | Rechnungsnummer aus der QRR einer eigenen Rechnung | `qr_referenz_muster` der Art; Vergleich nach S1, ohne Ersetzen der vorgeschlagenen Nummer |
   | Feldregeln im Prompt (Sozialversicherungen, Policen, Mahnungen, Perioden …) | KI-Text `feldregeln` des Mandanten |
 
-  Der Snapshot-Test (Req 8.3) vergleicht Prompt, Schema und eine Liste von Nachbearbeitungsfällen vor und nach dem
+  `qr_referenz_muster` wird weder in den Prompt noch ins Antwortschema aufgenommen. Der Snapshot-Test (Req 8.3)
+  vergleicht die Prompt- und Antwortschema-Zeichenketten Zeichen für Zeichen sowie eine Liste von
+  Nachbearbeitungsfällen vor und nach dem
   Umstellen. Grenzen gegen zu lange Prompts: KI-Texte je höchstens 8'000 Zeichen, `ki_hinweise` je Art 1'000,
   Summe aller Texte und Beschreibungen im Prompt höchstens 24'000 Zeichen (Prüfung in `Konfiguration.pruefen`).
   Für das Basisschema ohne dynamische KI-Felder oder Klassifikationen bleibt die Gate-0-Darstellung für die
@@ -273,6 +277,8 @@ Felder sind ungültig. Beim Export setzt das Archiv `basisVersion` auf die aktue
 bewahrt beim Speichern den Live-Wert (Req 6.6). Nur der Seed und `ki-freigeben` setzen ihn. Der Seed eines Mandanten enthält
 `WISSENSQUELLE` nicht; sie kommt aus dem Seed-Teil `_alle`, und Prüfung und Vergleich laufen über beide zusammen
 (Req 6.7, 9.2). Der Export enthält `WISSENSQUELLE` mit den Ergänzungen des Mandanten.
+Die optionale Art-Eigenschaft `qr_referenz_muster` heisst in der Konfigurationsdatei `qrReferenzMuster`; sie wird wie
+`belegnummer_muster` importiert, exportiert und geprüft. Sie ist kein Prompt- oder Antwortschemafeld (Spec 14, Req 8.3).
 
 Beispiel (nur das Format; die Werte für `vhf-gsk` legt Spec 03 fest):
 ```json
@@ -329,7 +335,8 @@ Beispiel (nur das Format; die Werte für `vhf-gsk` legt Spec 03 fest):
   Zahl der betroffenen Dokumente (Felder lassen sich ergänzen, optional machen oder über eine neue Art ablösen).
   Fristregel und `gesetzliche_pflicht` bleiben nach Spec 01, 9.10 änderbar.
 - Grenzen (für Datei und jeden App-Aufruf gleich): höchstens 200 Arten, 50 Klassifikationen, 500 Werte je
-  Klassifikation, 200 Regeln, 20 Belegnummer-Muster je Art, Datei 1 MiB; `name` ≤ 100, `beschreibung` ≤ 1'000,
+  Klassifikation, 200 Regeln, 20 Belegnummer-Muster je Art, ein `qr_referenz_muster` je Art, Datei 1 MiB;
+  `name` ≤ 100, `beschreibung` ≤ 1'000,
   `meldung` ≤ 300 Zeichen; KI-Texte nach «Erweiterungen» (`ki/`).
 
 Umsetzung 17.7a (Review PR #310): `PUT /konfiguration` wertet kein `If-Match` aus; massgeblich ist nur die
@@ -422,6 +429,7 @@ alter table dokumentart add selbst_ausgestellt boolean not null default false,
                         add ki_hinweise text null,
                         add reihenfolge int not null default 0,
                         add aufbewahrung_feld text null;
+-- Changeset 234: add qr_referenz_muster text null; bestehende Mandanten und Arten bleiben unverändert.
 -- neuer Check für aufbewahrung_ab mit BELEGDATUM und FELD (alter Check entfernt);
 -- (aufbewahrung_ab = 'FELD') = (aufbewahrung_feld is not null)
 ki_texte(id int pk check (id = 1), rolle text not null, feldregeln text not null, ki_freigegeben boolean not null)
@@ -577,8 +585,9 @@ Ebenso trägt die Aufgabe, die das Recht A11 erweitert, das in Spec 01, 2.6 und 
 ## Testing Strategy
 - JUnit: `Konfiguration.pruefen` (jede Prüfung ein Fall), `RegelPruefung` je Typ, `Lueckenbericht`,
   `KonfigurationsVergleich`, `Aufbewahrung` mit `BELEGDATUM` und `FELD`, `KonfigurationSeedTest` (Req 6.7),
-  Rundlauf Export → Einspielen ergibt keine Version (Req 6.5), Snapshot-Test von Prompt, Antwortschema und
-  Nachbearbeitung für `urinet` (Req 8.3), Append-only der Versionen (Req 1.5), Quelltext-Test ohne Art-Codes von
+  Rundlauf Export → Einspielen ergibt keine Version (Req 6.5), Zeichenvergleich von Prompt und Antwortschema mit und
+  ohne `qr_referenz_muster` sowie Snapshot-Test der Nachbearbeitung für `urinet` (Req 8.3), Append-only der Versionen
+  (Req 1.5), Quelltext-Test ohne Art-Codes von
   `urinet` (Req 2.9), Zeitgrenze der Muster zur Laufzeit (Req 2.4).
 - Cucumber unter `features/konfiguration/` (`@spec-05`) mit einem synthetischen Test-Mandanten `probe-verband`
   (`src/test/resources/seed/probe-verband/konfiguration.json`, ohne Art von `urinet`), Req 9.4. Test-Seeds unter

@@ -763,6 +763,37 @@ public class KiVorschlagSchritte {
                 spc("250.50") + "\n//S1/10/2026-123/11/261101/30/000000017/40/0:30");
     }
 
+    @Angenommen("ein eigener Rechnungsbeleg nur mit QRR «{}»")
+    public void eigenerRechnungsbelegMitQrr(String belegnummer) throws Exception {
+        eigenerRechnungsbelegMitQrrUndS1(belegnummer, null);
+    }
+
+    @Angenommen("ein eigener Rechnungsbeleg mit QRR «{}» und S1-Nummer «{}»")
+    public void eigenerRechnungsbelegMitQrrUndS1(String qrrBelegnummer, String s1Belegnummer) throws Exception {
+        MandantCode code = new MandantCode(MANDANT);
+        Konfiguration vorher = aktuelleKonfiguration(code);
+        Konfiguration.Einstellungen einstellungen = new Konfiguration.Einstellungen(
+                vorher.einstellungen().geschaeftsjahrEnde(),
+                new Konfiguration.Kennungen(TEST_UID, List.of("CH4431999123000889012")));
+        konfigurationCache.speichern(code, new Konfiguration(vorher.version(), einstellungen, vorher.arten(),
+                vorher.klassifikationen(), vorher.regeln(), vorher.kiTexte(), vorher.dateinamenRegeln(),
+                vorher.steuer()));
+        kennungenMandant = code;
+        kennungenGeaendert = true;
+
+        String[] zeilen = spc("80.00").split("\n", -1);
+        zeilen[28] = qrrReferenz(qrrBelegnummer);
+        String payload = String.join("\n", zeilen);
+        if (s1Belegnummer != null) {
+            payload += "\n//S1/10/" + s1Belegnummer + "/11/261101/40/0:30";
+        }
+        String text = "Testfirma AG " + TEST_UID + " Rechnung " + qrrBelegnummer;
+        if (s1Belegnummer != null) {
+            text += " " + s1Belegnummer;
+        }
+        qrPdfMit(text, payload);
+    }
+
     @Angenommen("ein synthetischer Kontakt ist über seine UID bekannt")
     public void kontaktMitS1Uid() throws Exception {
         kontakt = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Kontakt", null);
@@ -1343,6 +1374,11 @@ public class KiVorschlagSchritte {
         assertThat(sicherheit().path("partnerUid").decimalValue()).isEqualByComparingTo("1");
     }
 
+    @Dann("die Belegnummer bleibt «{}» und wird nicht ersetzt")
+    public void belegnummerBleibt(String nummer) throws Exception {
+        assertThat(vorschlag().path("belegnummer").asText()).isEqualTo(nummer);
+    }
+
     @Dann("der synthetische Kontakt ist über seine UID verknüpft")
     public void kontaktUeberS1Uid() throws Exception {
         assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("partner_id", kontakt.toString());
@@ -1455,6 +1491,20 @@ public class KiVorschlagSchritte {
         return String.join("\n", "SPC", "0200", "1", "CH4431999123000889012", "S", "Lieferant GmbH", "Teststrasse",
                 "1", "6000", "Luzern", "CH", "", "", "", "", "", "", "", betrag, "CHF", "S", "Testfirma AG",
                 "Testweg", "2", "6460", "Altdorf", "CH", "QRR", "210000000003139471430009017", "Rechnung", "EPD");
+    }
+
+    private static String qrrReferenz(String belegnummer) {
+        String[] teile = belegnummer.split("-", -1);
+        if (teile.length != 2 || teile[0].length() != 4 || teile[1].length() != 3) {
+            throw new IllegalArgumentException("Erwartet wird eine synthetische Rechnungsnummer JJJJ-NNN");
+        }
+        String praefix = "0".repeat(19) + teile[0] + teile[1];
+        int[] tabelle = {0, 9, 4, 6, 8, 2, 7, 1, 3, 5};
+        int uebertrag = 0;
+        for (int i = 0; i < praefix.length(); i++) {
+            uebertrag = tabelle[(uebertrag + praefix.charAt(i) - '0') % 10];
+        }
+        return praefix + (10 - uebertrag) % 10;
     }
 
     private static String kennung() {

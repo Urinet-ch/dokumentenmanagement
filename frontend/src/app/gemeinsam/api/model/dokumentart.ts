@@ -51,6 +51,10 @@ export interface Dokumentart {
     kiFelder: Array<string>;
     kiHinweise?: string | null;
     reihenfolge: number;
+    /**
+     * JDK-RegEx mit Gruppen jahr und nr
+     */
+    qrReferenzMuster?: string | null;
 }
 export namespace Dokumentart {
     export const VertraulichkeitEnum = {

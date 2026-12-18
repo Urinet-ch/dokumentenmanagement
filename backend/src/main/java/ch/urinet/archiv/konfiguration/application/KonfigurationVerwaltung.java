@@ -232,7 +232,7 @@ public class KonfigurationVerwaltung implements KonfigurationVersionsPort, Konfi
                 art.gesetzlichePflicht(), art.aktiv(), art.selbstAusgestellt(), art.belegnummerMuster(),
                 art.fremdbelegArt(), art.ohneZahlungsdatenArt(), art.kiVorschlag(), art.kiFelder(),
                 art.kiHinweise(), art.reihenfolge(), klassifikationen.zuordnungen(art.code()),
-                zusatzSchema.feldTypen(art.zusatzSchema()));
+                zusatzSchema.feldTypen(art.zusatzSchema()), art.qrReferenzMuster());
     }
 
     private MandantCode mandantAktuell() {
