@@ -45,6 +45,9 @@ public class KiProbelaufVerwaltung {
             }
             Set<String> felder = new TreeSet<>();
             for (Feld feld : Feld.values()) {
+                if (!art.gruppen().contains("finanz") && feld.finanzfeld()) {
+                    continue;
+                }
                 felder.add(feld.schluessel());
             }
             art.kiFelder().forEach(feld -> felder.add("zusatz." + feld));

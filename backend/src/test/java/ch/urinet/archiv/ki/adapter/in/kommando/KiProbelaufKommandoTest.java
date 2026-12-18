@@ -35,9 +35,12 @@ class KiProbelaufKommandoTest {
     @Test
     void warntVorBetriebsstartBisDerProbeMarkerImEingangskorbSichtbarIst() {
         UUID laufId = UUID.randomUUID();
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        String warnung = "Bis Aufgabe 18.7 keinen Probelauf im Betrieb starten";
         KiProbelaufVerwaltung verwaltung = new KiProbelaufVerwaltung(null, null) {
             @Override
             public UUID starten(int maxDokumente, Instant ablauf, String wer, Instant jetzt) {
+                assertThat(ausgabe.toString()).contains(warnung);
                 return laufId;
             }
         };
@@ -48,14 +51,12 @@ class KiProbelaufKommandoTest {
             }
         };
         KiProbelaufKommando kommando = new KiProbelaufKommando(verwaltung, kontext, new ObjectMapper());
-        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
 
         int exitCode = kommando.ausfuehren(List.of("starten", "urinet", "--wer", "test-betreiber",
                 "--max", "20", "--bis", "2026-12-19T00:00:00Z"), new PrintStream(ausgabe),
                 new PrintStream(new ByteArrayOutputStream()));
 
         assertThat(exitCode).isZero();
-        assertThat(ausgabe.toString()).contains("WARNUNG", "Bis Aufgabe 18.7 keinen Probelauf im Betrieb starten",
-                laufId.toString());
+        assertThat(ausgabe.toString()).contains("WARNUNG", warnung, laufId.toString());
     }
 }

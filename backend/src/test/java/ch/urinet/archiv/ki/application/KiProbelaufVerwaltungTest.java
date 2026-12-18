@@ -77,7 +77,34 @@ class KiProbelaufVerwaltungTest {
         @SuppressWarnings("unchecked")
         var felderJeArt = (java.util.Map<String, java.util.Set<String>>) gespeichert.getFirst()[4];
         assertThat(felderJeArt.get("RECHNUNG")).contains("zusatz.referenz", "klassifikationen.fachgebiet")
+                .contains("belegnummer", "richtung", "betrag", "waehrung", "faelligkeit", "qrReferenz")
                 .doesNotContain("klassifikationen.intern");
+    }
+
+    @Test
+    void privaterMandantOhneFinanzartenKannMitNichtFinanzfeldernAbgenommenWerden() {
+        List<Object[]> gespeichert = new ArrayList<>();
+        KiProbelaufPort port = (KiProbelaufPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> {
+                    if (methode.getName().equals("starten")) {
+                        gespeichert.add(args);
+                        return UUID.randomUUID();
+                    }
+                    throw new AssertionError("Unerwarteter Aufruf: " + methode.getName());
+                });
+        var art = new Konfiguration.Art("VERTRAG", "Vertrag", null, List.of("frei"), List.of("titel"),
+                null, "PERSONAL", null, false, true, false, List.of(), null, null, true, List.of(), null, 1,
+                List.of());
+        Konfiguration abbild = new Konfiguration(1, null, List.of(art), List.of(), List.of(),
+                new Konfiguration.KiTexte("", "", false));
+
+        new KiProbelaufVerwaltung(port, () -> abbild)
+                .starten(20, Instant.parse("2026-12-18T12:30:00Z"), "test", Instant.parse("2026-12-18T12:00:00Z"));
+
+        @SuppressWarnings("unchecked")
+        var felderJeArt = (java.util.Map<String, java.util.Set<String>>) gespeichert.getFirst()[4];
+        assertThat(felderJeArt.get("VERTRAG")).contains("art", "titel", "datum", "vertraulichkeit")
+                .doesNotContain("belegnummer", "richtung", "betrag", "waehrung", "faelligkeit", "qrReferenz");
     }
 
     private static KonfigurationLesen konfiguration(boolean kiFreigegeben) {
