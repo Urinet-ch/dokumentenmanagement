@@ -1123,6 +1123,21 @@ export const TEXTE = {
     } as Record<string, string>,
     bittePruefen: 'bitte prüfen',
     vorgeschlagen: 'Vorschlag',
+    qr: {
+      herkunft: 'aus QR-Rechnung',
+      bitteVergleichen: 'Bitte die markierten Werte mit dem Beleg vergleichen.',
+      unbekannt: 'Der QR-Code konnte nicht geprüft werden.',
+      mehrere: (anzahl: number) => `Der Beleg enthält ${anzahl} verschiedene QR-Codes.`,
+      gruende: {
+        QR_KOPF: 'Der QR-Code entspricht nicht dem Aufbau einer QR-Rechnung.',
+        QR_LAENGE: 'Der QR-Code ist zu lang oder ein Feld ist zu lang.',
+        QR_KONTO: 'Die IBAN im QR-Code ist ungültig.',
+        QR_WAEHRUNG: 'Die Währung im QR-Code ist weder CHF noch EUR.',
+        QR_REFERENZTYP: 'Referenzart und Konto im QR-Code passen nicht zusammen.',
+        QR_REFERENZ: 'Die Prüfziffer der Referenz im QR-Code stimmt nicht.',
+        QR_BETRAG: 'Der Betrag im QR-Code hat ein ungültiges Format.',
+      } as Record<string, string>,
+    },
     partnerVorschlag: (name: string) => `erkannt: «${name}», noch keinem Kontakt zugeordnet`,
     hinweisPdfa:
       'Keine PDF/A-Fassung möglich: Es werden nur Original und Arbeitsfassung archiviert.',

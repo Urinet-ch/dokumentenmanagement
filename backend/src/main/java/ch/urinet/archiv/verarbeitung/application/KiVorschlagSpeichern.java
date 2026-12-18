@@ -168,6 +168,19 @@ public class KiVorschlagSpeichern {
             qr.put("anzahl", v.qr().anzahl());
             werte.put("qr", qr);
         }
+        if (v.qrCode() != null) {
+            Map<String, Object> code = new LinkedHashMap<>();
+            code.put("konto", v.qrCode().konto());
+            code.put("referenztyp", v.qrCode().referenztyp());
+            if (v.qrCode().referenz() != null) {
+                code.put("referenz", v.qrCode().referenz());
+            }
+            if (v.qrCode().betrag() != null) {
+                code.put("betrag", v.qrCode().betrag().toPlainString());
+            }
+            code.put("waehrung", v.qrCode().waehrung());
+            werte.put("qrCode", code);
+        }
         return werte;
     }
 
@@ -179,6 +192,9 @@ public class KiVorschlagSpeichern {
             if (feld.mitSicherheit() && werte.containsKey(feld.schluessel())) {
                 sicherheit.put(feld.schluessel(), v.sicherheit(feld));
             }
+        }
+        if (werte.containsKey("partnerUid") && "QR_S1".equals(v.herkunft().get("partnerUid"))) {
+            sicherheit.put("partnerUid", BigDecimal.ONE);
         }
         v.dynamischeWerte().keySet().forEach(feld -> sicherheit.put(feld,
                 v.dynamischeSicherheit().getOrDefault(feld, BigDecimal.ZERO)));

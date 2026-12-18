@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -161,7 +162,7 @@ class LokaleVorschlagAuswertungTest {
         }
 
         @Override
-        public Optional<QrDaten> qr(UUID id, List<Path> seiten) {
+        public Optional<QrDaten> qr(UUID id, List<Path> seiten, Instant ende) {
             return Optional.of(new QrDaten("synthetisch", null, null, null, null, null));
         }
 

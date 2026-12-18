@@ -42,7 +42,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 1.2, 1.3, 1.6, 1.7, 7.1_
   - _Abhängig von: 47.2_
 
-- [ ] 47.4 Rechnungsinformationen S1 [Backend]
+- [x] 47.4 Rechnungsinformationen S1 [Backend]
   - `ki/domain/Rechnungsinformationen` nach design.md «Rechnungsinformationen S1»; Übernahme in der Nachbearbeitung vor
     den Muster-Regeln; Sicherheit der Belegnummer nach E-QR2; `herkunft` `QR_S1`.
   - JUnit `RechnungsinformationenTest` mit den Beispielen der Syntaxdefinition; Szenarien mit synthetischen Belegen,
@@ -50,12 +50,12 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9_
   - _Abhängig von: 47.3, 47.7_
 
-- [ ] 47.5 Zahlungspflichtiger bei eigenen Belegen [Backend]
+- [x] 47.5 Zahlungspflichtiger bei eigenen Belegen [Backend]
   - Name aus Zeile 21 nur bei eigenem Beleg als Partner; Adresse nicht lesen.
   - _Anforderungen: 3.1, 3.2, 3.3_
   - _Abhängig von: 47.3_
 
-- [ ] 47.6 Mehrere Codes [Backend]
+- [x] 47.6 Mehrere Codes [Backend]
   - `ZxingQrLeser` liefert alle unterschiedlichen Payloads in Seitenreihenfolge innerhalb der Frist; massgebender Code
     nach design.md «Ablauf»; Verhalten nach E-QR6; Nachtrag in Spec 01, design.md «Umsetzung (Aufgabe 3.2)».
   - _Anforderungen: 4.1, 4.2, 4.3_
@@ -67,7 +67,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 7.5_
   - _Abhängig von: 47.1_
 
-- [ ] 47.8 Dublettenregel `QR_KONTO_REFERENZ` [Backend]
+- [x] 47.8 Dublettenregel `QR_KONTO_REFERENZ` [Backend]
   - Quelle von Konto und Referenz je Dokument klären (design.md «Datenmodell»); bei Bedarf Changeset `<nnn>` gegen
     `origin/main` zum Zeitpunkt des PR. Regel in `DublettenPruefung`; Repository-Test mit zwei Mandanten.
   - Stufen nach der Tabelle in design.md «Datenmodell»; Szenario mit zwei Monatsrechnungen gleicher Referenz und gleichen
@@ -76,14 +76,14 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 5.1, 5.2, 5.3, 5.4, 5.5_
   - _Abhängig von: 47.3_
 
-- [ ] 47.9 Herkunft und Hinweise im Eingangskorb [Frontend]
+- [x] 47.9 Herkunft und Hinweise im Eingangskorb [Frontend]
   - Pille «aus QR-Rechnung» und Hinweis nach design.md «Oberfläche» und «Gründe»; Texte in `texte.de-CH.ts`.
   - Anleitung `frontend/public/anleitung/eingangskorb.md` und Hilfe-Katalog nachführen.
   - Browser-Szenarien; Bildschirmfotos 375 und 1280 px hell und dunkel; axe ohne neuen Befund.
   - _Anforderungen: 6.1, 6.2, 6.3_
   - _Abhängig von: 47.3, 47.4_
 
-- [ ] 47.10 Abgrenzung prüfen [QA]
+- [x] 47.10 Abgrenzung prüfen [QA]
   - Szenarien: bestätigtes Dokument und bestehender Vorschlag bleiben unverändert; kein Zahlstatus aus dem Code; ZXing
     einzige Lese-Bibliothek (Abhängigkeitsliste im PR).
   - _Anforderungen: 7.2, 7.3_

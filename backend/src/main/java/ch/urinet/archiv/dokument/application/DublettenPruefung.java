@@ -22,6 +22,7 @@ public class DublettenPruefung {
     private static final Set<DokumentStatus> PRUEFBARE_STATUS = EnumSet.of(DokumentStatus.EINGANGSKORB,
             DokumentStatus.ARCHIVIERUNG, DokumentStatus.ARCHIVIERUNG_FEHLER, DokumentStatus.ARCHIVIERT);
     private static final int SIMHASH_MAX_ABSTAND = 3;
+    private static final String REGEL_QR = "QR_KONTO_REFERENZ";
 
     private final DublettenRepository repository;
 
@@ -64,8 +65,15 @@ public class DublettenPruefung {
         if (gleicheArtUndNummer(aktuell, kandidat)) {
             return new DublettenTreffer(DubletteStufe.SICHER, "ART_BELEGNUMMER_PARTNER");
         }
+        DublettenTreffer qrTreffer = qrKontoReferenz(aktuell, kandidat);
+        if (qrTreffer != null && qrTreffer.stufe() == DubletteStufe.SICHER) {
+            return qrTreffer;
+        }
         if (gleicherFinanzbeleg(aktuell, kandidat)) {
             return new DublettenTreffer(DubletteStufe.WAHRSCHEINLICH, "PARTNER_DATUM_BETRAG");
+        }
+        if (qrTreffer != null) {
+            return qrTreffer;
         }
         if (gleicheArtOderPartner(aktuell, kandidat) && aktuellerHash.isPresent() && kandidatHash.isPresent()
                 && SimHash64.abstand(aktuellerHash.getAsLong(), kandidatHash.getAsLong()) <= SIMHASH_MAX_ABSTAND) {
@@ -83,6 +91,42 @@ public class DublettenPruefung {
         String rechtsNr = repository.belegnummerAufloesen(rechts.art(), rechts.belegnummer());
         return linksNr.equals(rechtsNr) && (links.partnerId() == null || rechts.partnerId() == null
                 || links.partnerId().equals(rechts.partnerId()));
+    }
+
+    /** Stufen nach Spec 14, design.md «Datenmodell»; nur Codes mit Referenztyp QRR oder SCOR zählen (Req 5.1, 5.2). */
+    private DublettenTreffer qrKontoReferenz(Dokument links, Dokument rechts) {
+        if (links.art() == null || !links.art().equals(rechts.art()) || !qrVerwendbar(links.qr())
+                || !qrVerwendbar(rechts.qr()) || !kompakt(links.qr().konto()).equals(kompakt(rechts.qr().konto()))
+                || !kompakt(links.qr().referenz()).equals(kompakt(rechts.qr().referenz()))) {
+            return null;
+        }
+        boolean datenVorhanden = links.datum() != null && rechts.datum() != null;
+        if (datenVorhanden && !links.datum().equals(rechts.datum())) {
+            return gleicheBelegnummer(links, rechts)
+                    ? new DublettenTreffer(DubletteStufe.WAHRSCHEINLICH, REGEL_QR) : null;
+        }
+        boolean datumGleich = datenVorhanden;
+        boolean betragGleich = links.qr().betrag() != null && rechts.qr().betrag() != null
+                && links.qr().betrag().signum() > 0 && rechts.qr().betrag().signum() > 0
+                && links.qr().betrag().compareTo(rechts.qr().betrag()) == 0
+                && links.qr().waehrung() != null && links.qr().waehrung().equals(rechts.qr().waehrung());
+        boolean sicher = betragGleich && (datumGleich || gleicheBelegnummer(links, rechts));
+        return new DublettenTreffer(sicher ? DubletteStufe.SICHER : DubletteStufe.WAHRSCHEINLICH, REGEL_QR);
+    }
+
+    private boolean gleicheBelegnummer(Dokument links, Dokument rechts) {
+        return !leer(links.belegnummer()) && !leer(rechts.belegnummer())
+                && repository.belegnummerAufloesen(links.art(), links.belegnummer())
+                .equals(repository.belegnummerAufloesen(rechts.art(), rechts.belegnummer()));
+    }
+
+    private static boolean qrVerwendbar(DublettenRepository.QrCode qr) {
+        return qr != null && !leer(qr.konto()) && !leer(qr.referenz())
+                && ("QRR".equals(qr.referenztyp()) || "SCOR".equals(qr.referenztyp()));
+    }
+
+    private static String kompakt(String text) {
+        return text.replaceAll("\\s+", "").toUpperCase(java.util.Locale.ROOT);
     }
 
     private static boolean gleicherFinanzbeleg(Dokument links, Dokument rechts) {

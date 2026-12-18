@@ -3,6 +3,7 @@ package ch.urinet.archiv.verarbeitung.adapter.in.kommando;
 import ch.urinet.archiv.ki.KiWireMock;
 import ch.urinet.archiv.ki.adapter.out.vorschlag.VorschlagsdateiJsonAdapter;
 import ch.urinet.archiv.ki.application.MetadatenExtraktion;
+import ch.urinet.archiv.ki.domain.QrDaten;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantRegister;
@@ -208,6 +209,7 @@ class VorschlagKommandoTest {
         String spc = String.join("\n", "SPC", "0200", "1", "CH9300762011623852957", "S", "Muster AG", "Testweg",
                 "1", "6000", "Luzern", "CH", "", "", "", "", "", "", "", "12.50", "CHF", "S",
                 "Testfirma AG", "Testweg", "2", "6460", "Altdorf", "CH", "NON", "", "Probe", "EPD");
+        assertThat(QrDaten.parse(spc)).hasValueSatisfying(qr -> assertThat(qr.gueltig()).isTrue());
         Path seite = arbeit.resolve("seite.png");
         MatrixToImageWriter.writeToPath(new QRCodeWriter().encode(spc, BarcodeFormat.QR_CODE, 600, 600),
                 "png", seite);

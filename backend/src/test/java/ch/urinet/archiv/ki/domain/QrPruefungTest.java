@@ -60,6 +60,28 @@ class QrPruefungTest {
     }
 
     @Test
+    void adresseDesZahlungspflichtigenVerlaesstDenLesevorgangNicht() {
+        List<String> z = zeilen(IBAN, "NON", "");
+        z.set(20, "S");
+        z.set(21, "Synthetischer Kunde");
+        for (int i = 22; i <= 26; i++) {
+            z.set(i, "SynthetischeAdresse" + i);
+        }
+        QrErgebnis ergebnis = QrPruefung.pruefen(payload(z));
+        assertThat(ergebnis.gueltig()).isTrue();
+        assertThat(ergebnis.zahlungspflichtiger()).isEqualTo("Synthetischer Kunde");
+        assertThat(Arrays.stream(QrErgebnis.class.getRecordComponents())
+                .map(komponente -> {
+                    try {
+                        return komponente.getAccessor().invoke(ergebnis);
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError(e);
+                    }
+                })).noneMatch(wert -> wert instanceof String text && text.contains("SynthetischeAdresse"));
+        assertThat(ergebnis.toString()).doesNotContain("Synthetischer Kunde", "SynthetischeAdresse");
+    }
+
+    @Test
     void kontoInVierergruppen() {
         List<String> z = zeilen("CH93 0076 2011 6238 5295 7", "NON", "");
         assertThat(QrPruefung.pruefen(payload(z)).konto()).isEqualTo(IBAN);

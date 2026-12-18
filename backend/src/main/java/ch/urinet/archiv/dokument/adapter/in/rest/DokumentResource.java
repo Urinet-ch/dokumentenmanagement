@@ -24,6 +24,7 @@ import ch.urinet.archiv.dokument.domain.KiSicherheit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.SteuerVorschlagFilter;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.VorschlagAntwortFilter;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
@@ -824,7 +825,8 @@ public class DokumentResource {
                            List<String> klassifikationenUngueltig, List<WissensseitenVerweisDto> wissensseiten,
                            List<Scanqualitaet.Vermerk> seitenvermerke) {
         boolean eingangskorb = DokumentStatus.EINGANGSKORB_STATUS.contains(d.status());
-        JsonNode vorschlag = eingangskorb ? lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json) : null;
+        JsonNode vorschlag = eingangskorb
+                ? VorschlagAntwortFilter.ohneQrCode(lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json)) : null;
         JsonNode sicherheit = eingangskorb ? lesenJson(d, d.kiSicherheit(), "ki_sicherheit", json) : null;
         if (!Rechtematrix.ergebnis(benutzer.rolle(), Aktion.A31).zugaenglich()
                 || !Rechtematrix.ergebnis(benutzer.rolle(), Aktion.A7).zugaenglich()) {
@@ -872,7 +874,7 @@ public class DokumentResource {
         Set<String> vorgeschlagen = new HashSet<>();
         if (vorschlag != null && vorschlag.isObject()) {
             vorschlag.properties().forEach(feld -> {
-                if (!Set.of(SICHERHEIT, "herkunft", "bittePruefen", "qr").contains(feld.getKey())
+                if (!Set.of(SICHERHEIT, "herkunft", "bittePruefen", "qr", "qrCode").contains(feld.getKey())
                         && !feld.getValue().isNull()) {
                     vorgeschlagen.add(feld.getKey());
                 }

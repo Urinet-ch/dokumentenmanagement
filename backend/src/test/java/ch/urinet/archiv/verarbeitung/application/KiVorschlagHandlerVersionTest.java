@@ -73,6 +73,22 @@ class KiVorschlagHandlerVersionTest {
     }
 
     @Test
+    void bestaetigtesDokumentOhneVorschlagBleibtUnveraendert(@TempDir Path ordner) throws Exception {
+        handler(ordner, stand(DokumentStatus.EINGANGSKORB, true, true, false)).ausfuehren(auftrag(null));
+        assertThat(eingaben).isEmpty();
+        assertThat(gespeichertMit).isEmpty();
+        assertThat(ohneVorschlag).isZero();
+    }
+
+    @Test
+    void bestehenderVorschlagBleibtUnveraendert(@TempDir Path ordner) throws Exception {
+        handler(ordner, stand(DokumentStatus.EINGANGSKORB, true, false, true)).ausfuehren(auftrag(null));
+        assertThat(eingaben).isEmpty();
+        assertThat(gespeichertMit).isEmpty();
+        assertThat(ohneVorschlag).isZero();
+    }
+
+    @Test
     void lokalerVorschlagBleibtBeimFehlversuchUndErneutenVersuchGleich(@TempDir Path ordner) throws Exception {
         lokal = true;
         ersterLokalerVersuchFehlt = true;

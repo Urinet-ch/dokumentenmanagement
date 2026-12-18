@@ -312,6 +312,97 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(element.querySelector('app-dubletten-vergleich select')).toBeNull();
   });
 
+  it('zeigt die QR-Herkunft nur beim unveränderten Vorschlagswert', async () => {
+    await zeigen(dokument({
+      vorschlag: {
+        art: 'LIEFERANTENRECHNUNG',
+        betrag: 12.5,
+        belegnummer: 'R-77',
+        datum: '2026-11-02',
+        herkunft: { betrag: 'QR', belegnummer: 'QR_S1', datum: 'QR_S1', faelligkeit: 'QR' },
+      },
+    }));
+    const uebersicht = () => element.querySelector('[data-feld="betrag"] [data-test=qr-herkunft]');
+    expect(uebersicht()).not.toBeNull();
+    await klicken(T.aendern);
+    const betrag = element.querySelector<HTMLInputElement>('#d1-betrag')!;
+    const pille = () => betrag.closest('.feld')?.querySelector('[data-test=qr-herkunft]');
+    const datum = element.querySelector<HTMLInputElement>('#d1-datum')!;
+    const datumPille = () => datum.closest('.feld')?.querySelector('[data-test=qr-herkunft]');
+    expect(pille()).not.toBeNull();
+    expect(datumPille()).not.toBeNull();
+    expect(element.querySelector('#d1-faelligkeit')?.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).toBeNull();
+    datum.value = '2026-11-03';
+    datum.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(datumPille()).toBeNull();
+    datum.value = '2026-11-02';
+    datum.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(datumPille()).not.toBeNull();
+    betrag.value = '15.00';
+    betrag.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(pille()).toBeNull();
+    expect(uebersicht()).toBeNull();
+    expect(element.querySelector('[data-feld="belegnummer"] [data-test=qr-herkunft]')).not.toBeNull();
+    betrag.value = '12.5';
+    betrag.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(pille()).not.toBeNull();
+    expect(uebersicht()).not.toBeNull();
+  });
+
+  it('zeigt keine QR-Herkunft für einen abweichenden gespeicherten Wert', async () => {
+    await zeigen(dokument({
+      finanz: { betrag: 20, waehrung: 'CHF' },
+      vorschlag: { art: 'LIEFERANTENRECHNUNG', betrag: 12.5, herkunft: { betrag: 'QR' } },
+    }));
+    expect(element.querySelector('[data-feld="betrag"] [data-test=qr-herkunft]')).toBeNull();
+    await klicken(T.aendern);
+    expect(element.querySelector('#d1-betrag')?.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).toBeNull();
+  });
+
+  it('behält die QR-Herkunft bei gleichwertigen Betragsschreibweisen', async () => {
+    await zeigen(dokument({
+      vorschlag: { art: 'LIEFERANTENRECHNUNG', betrag: 12.5, herkunft: { betrag: 'QR' } },
+    }));
+    await klicken(T.aendern);
+    const betrag = element.querySelector<HTMLInputElement>('#d1-betrag')!;
+    betrag.value = '12.50';
+    betrag.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(betrag.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).not.toBeNull();
+    betrag.value = '12.51';
+    betrag.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(betrag.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).toBeNull();
+  });
+
+  it('kennzeichnet auch einen nicht zugeordneten Partner-Vorschlag aus QR', async () => {
+    await zeigen(dokument({
+      vorschlag: { art: 'LIEFERANTENRECHNUNG', partnerName: 'Testkontakt', herkunft: { partnerName: 'QR' } },
+    }));
+    expect(element.querySelector('[data-test=partner-vorschlag] [data-test=qr-herkunft]')).not.toBeNull();
+    await klicken(T.aendern);
+    expect(element.querySelector('#d1-partner-vorschlag [data-test=qr-herkunft]')).not.toBeNull();
+  });
+
+  it('nennt mehrere gültige Codes', async () => {
+    await zeigen(dokument({
+      vorschlag: { qr: { gueltig: true, grund: 'QR_MEHRERE', anzahl: 2 } },
+    }));
+    expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(T.qr.mehrere(2));
+  });
+
+  it('nennt mehrere Codes auch bei einem ungültigen massgebenden Code', async () => {
+    await zeigen(dokument({
+      vorschlag: { qr: { gueltig: false, grund: 'QR_KONTO', anzahl: 3 } },
+    }));
+    expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(T.qr.mehrere(3));
+    expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(T.qr.gruende['QR_KONTO']);
+  });
+
   it('zeigt den Vorschlag mit «bitte prüfen» und bestätigt in einem Tipp mit dem ganzen Body', async () => {
     await zeigen(MIT_VORSCHLAG);
     expect(element.textContent).toContain('Rechnung Muster AG');

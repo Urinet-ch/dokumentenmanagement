@@ -21,6 +21,7 @@ import ch.urinet.archiv.verarbeitung.application.DublettenPruefungHandler;
 import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
+import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -76,6 +77,7 @@ public class KiVorschlagSchritte {
 
     private static final String MANDANT = "urinet";
     private static final String PFAD = "/v1/chat/completions";
+    private static final String TEST_UID = "CHE000000001";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Inject
@@ -128,6 +130,8 @@ public class KiVorschlagSchritte {
     private Long nachlaufBudgetZeile;
     private long nachlaufProtokollStand;
     private long nachlaufStartProtokollId;
+    private Map<String, Object> qrAbgrenzungVorher;
+    private int qrAbgrenzungAufrufe;
 
     /** Ohne Korrekturbeispiele früherer Szenarien: Sie kämen sonst in den Prompt (Aufgabe 3.3). */
     @Angenommen("das Sprachmodell ist bereit")
@@ -753,6 +757,67 @@ public class KiVorschlagSchritte {
         qrPdfMit(text, spc(betrag));
     }
 
+    @Angenommen("ein Beleg als gescanntes PDF mit synthetischen Rechnungsinformationen S1")
+    public void qrPdfMitS1() throws Exception {
+        qrPdfMit("Lieferant 2026-123 01.11.2026",
+                spc("250.50") + "\n//S1/10/2026-123/11/261101/30/000000017/40/0:30");
+    }
+
+    @Angenommen("ein synthetischer Kontakt ist über seine UID bekannt")
+    public void kontaktMitS1Uid() throws Exception {
+        kontakt = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Kontakt", null);
+        try (var verbindung = datenbank.get().getConnection();
+             var update = verbindung.prepareStatement("update m_urinet.kontakt set uid = ? where id = ?")) {
+            update.setString(1, "CHE000000017");
+            update.setObject(2, kontakt);
+            assertThat(update.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("ein synthetischer Kunde ist als Kontakt erfasst")
+    public void synthetischerKunde() throws Exception {
+        kontakt = hilfe.kontaktAnlegen(MANDANT, "Kundenverein Nord AG", null);
+    }
+
+    @Angenommen("ein eigener Beleg mit einem Zahlungspflichtigen im Swiss QR Code")
+    public void eigenerQrMitZahlungspflichtigem() throws Exception {
+        MandantCode code = new MandantCode(MANDANT);
+        Konfiguration vorher = aktuelleKonfiguration(code);
+        Konfiguration.Einstellungen einstellungen = new Konfiguration.Einstellungen(
+                vorher.einstellungen().geschaeftsjahrEnde(),
+                new Konfiguration.Kennungen(TEST_UID, List.of("CH9300762011623852957")));
+        konfigurationCache.speichern(code, new Konfiguration(vorher.version(), einstellungen, vorher.arten(),
+                vorher.klassifikationen(), vorher.regeln(), vorher.kiTexte(), vorher.dateinamenRegeln(),
+                vorher.steuer()));
+        kennungenMandant = code;
+        kennungenGeaendert = true;
+        String[] zeilen = spc("80.00").split("\n", -1);
+        zeilen[3] = "CH9300762011623852957";
+        zeilen[21] = "Kundenverein Nord AG";
+        zeilen[22] = "SynthetischerAdresswert";
+        zeilen[27] = "NON";
+        zeilen[28] = "";
+        qrPdfMit("Synthetischer Beleg", String.join("\n", zeilen));
+    }
+
+    @Angenommen("der Mandant ist als Kontakt mit seiner UID erfasst")
+    public void mandantAlsKontakt() throws Exception {
+        andererKontakt = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Mandant", null);
+        try (var verbindung = datenbank.get().getConnection();
+             var update = verbindung.prepareStatement("update m_urinet.kontakt set uid = ? where id = ?")) {
+            update.setString(1, TEST_UID);
+            update.setObject(2, andererKontakt);
+            assertThat(update.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("das Sprachmodell schlägt die UID des Mandanten als Partner vor")
+    public void modellMitMandantenUid() throws Exception {
+        ObjectNode vorschlag = (ObjectNode) JSON.readTree(modellVorschlag("AUSGANGSRECHNUNG", "2026-004", "INTERN"));
+        vorschlag.put("partnerUid", TEST_UID);
+        modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(JSON.writeValueAsString(vorschlag)))));
+    }
+
     @Angenommen("ein Beleg als gescanntes PDF mit «{}» und einem Swiss QR Code über CHF {word} mit falscher Prüfziffer der {word}")
     public void qrPdfUngueltig(String text, String betrag, String teil) throws Exception {
         String code = spc(betrag);
@@ -764,12 +829,60 @@ public class KiVorschlagSchritte {
         qrPdfMit(text, code);
     }
 
-    private void qrPdfMit(String text, String payload) throws Exception {
+    @Angenommen("ein Beleg als gescanntes PDF mit «{}» und zwei verschiedenen Swiss QR Codes über CHF {word} und CHF {word}")
+    public void qrPdfZweiCodes(String text, String erster, String zweiter) throws Exception {
+        qrPdfMit(text, spc(erster), spc(zweiter));
+    }
+
+    @Angenommen("der QR-Vorschlag ist bereits erstellt und das Dokument ist {word}")
+    public void qrVorschlagVorhanden(String zustand) throws Exception {
+        hilfe.abarbeiten();
+        assertThat(hilfe.kiVorschlag(MANDANT, id).get("ki_vorschlag")).isNotNull();
+        if ("bestätigt".equals(zustand)) {
+            hilfe.dokumentAendern(MANDANT, id, "bestaetigt = clock_timestamp(), bestaetigt_von = 'test-benutzer', "
+                    + "ki_vorschlag = null, ki_sicherheit = null");
+        } else if (!"unbestätigt".equals(zustand)) {
+            throw new IllegalArgumentException(zustand);
+        }
+        qrAbgrenzungVorher = hilfe.kiVorschlag(MANDANT, id);
+        qrAbgrenzungAufrufe = anfragen().size();
+    }
+
+    @Wenn("ein weiterer QR-Vorschlagsauftrag für denselben Beleg läuft")
+    public void erneuterQrAuftrag() throws Exception {
+        auftraege.rohEinreihen(MANDANT, VerarbeitungSpeichern.KI_VORSCHLAG,
+                "{\"" + VerarbeitenHandler.DOKUMENT_ID + "\":\"" + id + "\"}");
+        hilfe.abarbeiten();
+    }
+
+    @Dann("bleiben Dokument und Vorschlag unverändert und der Code setzt keinen Zahlstatus")
+    public void qrAbgrenzungUnveraendert() throws Exception {
+        assertThat(hilfe.kiVorschlag(MANDANT, id)).isEqualTo(qrAbgrenzungVorher);
+        assertThat(anfragen()).hasSize(qrAbgrenzungAufrufe);
+        if (qrAbgrenzungVorher.get("ki_vorschlag") != null) {
+            assertThat(vorschlag().has("zahlstatus")).isFalse();
+        }
+        try (var verbindung = datenbank.get().getConnection();
+             var abfrage = verbindung.prepareStatement(
+                     "select zahlstatus from m_urinet.dokument_finanz where dokument_id = ?")) {
+            abfrage.setObject(1, id);
+            try (var zeilen = abfrage.executeQuery()) {
+                if (zeilen.next()) {
+                    assertThat(zeilen.getString(1)).isNull();
+                }
+            }
+        }
+    }
+
+    private void qrPdfMit(String text, String... payloads) throws Exception {
         BufferedImage seite = OcrTestdateien.seite(0, text, "Rechnung F-77", kennung());
-        var matrix = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 300, 300,
-                Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M, EncodeHintType.CHARACTER_SET, "UTF-8"));
         Graphics2D g = seite.createGraphics();
-        g.drawImage(MatrixToImageWriter.toBufferedImage(matrix), 400, 1300, null);
+        for (int i = 0; i < payloads.length; i++) {
+            var matrix = new QRCodeWriter().encode(payloads[i], BarcodeFormat.QR_CODE, 300, 300,
+                    Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M, EncodeHintType.CHARACTER_SET,
+                            "UTF-8"));
+            g.drawImage(MatrixToImageWriter.toBufferedImage(matrix), 400 + 400 * i, 1300, null);
+        }
         g.dispose();
         anlegen("UPLOAD", new Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf",
                 OcrTestdateien.bildPdf(List.of(seite))));
@@ -860,6 +973,71 @@ public class KiVorschlagSchritte {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
         assertThat(antwort.jsonPath().getList("kandidatId", String.class)).contains(dublettenErster.toString());
         assertThat(antwort.jsonPath().getList("stufe", String.class)).containsOnly("WAHRSCHEINLICH");
+    }
+
+    @Wenn("zwei Belege mit demselben Swiss QR Code über CHF {word} am {word} und am {word} verarbeitet werden")
+    public void qrBelegeVerarbeiten(String betrag, String erstesDatum, String zweitesDatum) throws Exception {
+        String eindeutig = new BigDecimal(betrag).add(new BigDecimal(Math.floorMod(UUID.randomUUID().hashCode(), 9000))
+                .movePointLeft(2)).toPlainString();
+        int nr = 0;
+        for (String datum : List.of(erstesDatum, zweitesDatum)) {
+            nr++;
+            modell = KiWireMock.zuruecksetzen();
+            ObjectNode vorschlag = (ObjectNode) JSON.readTree(
+                    modellVorschlag("LIEFERANTENBELEG", "SYN-" + UUID.randomUUID(), "INTERN"));
+            vorschlag.put("datum", datum);
+            modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(JSON.writeValueAsString(vorschlag)))));
+            qrPdfMit("Lieferant GmbH Beleg " + nr, spc(eindeutig));
+            if (nr == 1) {
+                dublettenErster = id;
+            } else {
+                dublettenZweiter = id;
+            }
+            hilfe.abarbeiten();
+            assertThat(hilfe.kiVorschlag(MANDANT, id).get("ki_vorschlag")).isNotNull();
+        }
+    }
+
+    @Dann("legt das Archiv für beide Belege eine sichere Dublette mit der Regel QR_KONTO_REFERENZ an")
+    public void qrSichereDublette() {
+        assertThat(dubletten(dublettenZweiter)).anySatisfy(d -> {
+            assertThat(d.getString("kandidatId")).isEqualTo(dublettenErster.toString());
+            assertThat(d.getString("regel")).isEqualTo("QR_KONTO_REFERENZ");
+            assertThat(d.getString("stufe")).isEqualTo("SICHER");
+        });
+    }
+
+    @Dann("legt das Archiv für beide Belege keine Dublette mit der Regel QR_KONTO_REFERENZ an und beide lassen sich bestätigen")
+    public void qrKeineDubletteUndBestaetigbar() throws Exception {
+        UUID partner = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Partner " + UUID.randomUUID(), null);
+        List<String> daten = List.of("2026-05-04", "2026-06-04");
+        int stelle = 0;
+        for (UUID beleg : List.of(dublettenErster, dublettenZweiter)) {
+            assertThat(dubletten(beleg)).noneMatch(d -> "QR_KONTO_REFERENZ".equals(d.getString("regel")));
+            var token = Testanmeldung.token("inhaber-" + MANDANT);
+            int version = ((Number) hilfe.kiVorschlag(MANDANT, beleg).get("version")).intValue();
+            var antwort = given().auth().oauth2(token).header("If-Match", "\"" + version + "\"")
+                    .contentType(ContentType.JSON).body(Map.of("art", "LIEFERANTENBELEG", "titel", "Monatsrechnung", "datum", daten.get(stelle++),
+                            "partnerId", partner.toString(), "richtung", "AUSGABE", "betrag", "320.00",
+                            "waehrung", "CHF")).when()
+                    .post("/api/v1/dokumente/" + beleg + "/bestaetigen");
+            assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+        }
+    }
+
+    private List<io.restassured.path.json.JsonPath> dubletten(UUID dokument) {
+        var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + MANDANT))
+                .queryParam("dokumentId", dokument).when().get("/api/v1/dubletten");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        return antwort.jsonPath().getList("$").stream()
+                .map(e -> {
+                    try {
+                        return io.restassured.path.json.JsonPath.from(JSON.writeValueAsString(e));
+                    } catch (Exception ex) {
+                        throw new IllegalStateException(ex);
+                    }
+                })
+                .toList();
     }
 
     private void bisVorschlag() throws Exception {
@@ -1084,6 +1262,15 @@ public class KiVorschlagSchritte {
         assertThat(vorschlag.path("qr").path("anzahl").asInt()).isEqualTo(1);
     }
 
+    @Dann("der Vorschlag nennt {int} Swiss QR Codes und hat Betrag {word}")
+    public void qrMehrere(int anzahl, String betrag) throws Exception {
+        JsonNode vorschlag = vorschlag();
+        assertThat(vorschlag.path("qr").path("gueltig").asBoolean(false)).isTrue();
+        assertThat(vorschlag.path("qr").path("anzahl").asInt()).isEqualTo(anzahl);
+        assertThat(vorschlag.path("qr").path("grund").asText()).isEqualTo("QR_MEHRERE");
+        assertThat(vorschlag.path("betrag").decimalValue()).isEqualByComparingTo(betrag);
+    }
+
     @Dann("der Aufruf enthält die IBAN «{}» aus dem Swiss QR Code")
     public void qrImAufruf(String iban) {
         assertThat(anfragen().getFirst().getBodyAsString()).contains(iban);
@@ -1141,6 +1328,38 @@ public class KiVorschlagSchritte {
         assertThat(vorschlag.path("waehrung").asText()).isEqualTo(waehrung);
         assertThat(vorschlag.path("partnerIban").asText()).isEqualTo(iban);
         assertThat(vorschlag.path("partnerName").asText()).isEqualTo(partner);
+    }
+
+    @Dann("der Vorschlag übernimmt Nummer, Datum, UID und Fälligkeit aus S1")
+    public void s1Werte() throws Exception {
+        JsonNode vorschlag = vorschlag();
+        assertThat(vorschlag.path("belegnummer").asText()).isEqualTo("2026-123");
+        assertThat(vorschlag.path("datum").asText()).isEqualTo("2026-11-01");
+        assertThat(vorschlag.path("partnerUid").asText()).isEqualTo("CHE-000.000.017");
+        assertThat(vorschlag.path("faelligkeit").asText()).isEqualTo("2026-12-01");
+        for (String feld : List.of("belegnummer", "datum", "partnerUid", "faelligkeit")) {
+            assertThat(vorschlag.path("herkunft").path(feld).asText()).as(feld).isEqualTo("QR_S1");
+        }
+        assertThat(sicherheit().path("partnerUid").decimalValue()).isEqualByComparingTo("1");
+    }
+
+    @Dann("der synthetische Kontakt ist über seine UID verknüpft")
+    public void kontaktUeberS1Uid() throws Exception {
+        assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("partner_id", kontakt.toString());
+    }
+
+    @Dann("ist der Zahlungspflichtige als Partner vorgeschlagen und mit dem Kontakt verknüpft")
+    public void zahlungspflichtigerAlsPartner() throws Exception {
+        assertThat(vorschlag().path("partnerName").asText()).isEqualTo("Kundenverein Nord AG");
+        assertThat(vorschlag().path("herkunft").path("partnerName").asText()).isEqualTo("QR");
+        assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("partner_id", kontakt.toString());
+    }
+
+    @Dann("die Adresse des Zahlungspflichtigen steht weder im Vorschlag noch im Modellaufruf")
+    public void adresseNichtGespeichert() throws Exception {
+        assertThat(vorschlag().toString()).doesNotContain("SynthetischerAdresswert");
+        assertThat(anfragen()).isNotEmpty().allSatisfy(a ->
+                assertThat(a.getBodyAsString()).doesNotContain("SynthetischerAdresswert"));
     }
 
     @Dann("die Sicherheit von «{word}» ist {word}")

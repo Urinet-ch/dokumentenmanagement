@@ -17,6 +17,7 @@ import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
 import ch.urinet.archiv.verarbeitung.domain.Wiederholung;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -28,6 +29,7 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -78,15 +80,24 @@ public class KiVorschlagHandler implements AuftragHandler {
     private final int renderSeitenMax;
     private final Duration renderZeitgrenze;
     private final long renderPixelMax;
+    private final Clock uhr;
     /** Ein Platz: Rendern und Decodieren der Seiten nie gleichzeitig in dieser JVM (Speicherbudget Stufe A). */
     private final Semaphore sperre = new Semaphore(1, true);
 
+    @Inject
     public KiVorschlagHandler(KiVorschlagSpeichern speichern, MetadatenExtraktion extraktion, AblagePort ablage,
                               OcrPort ocr,
                               @ConfigProperty(name = "archiv.ocr.arbeitsverzeichnis") Path arbeitsverzeichnis,
                               @ConfigProperty(name = "archiv.ki.render-seiten-max") int renderSeitenMax,
                               @ConfigProperty(name = "archiv.ki.render-zeitgrenze") Duration renderZeitgrenze,
                               @ConfigProperty(name = "archiv.ki.render-pixel-max") long renderPixelMax) {
+        this(speichern, extraktion, ablage, ocr, arbeitsverzeichnis, renderSeitenMax, renderZeitgrenze, renderPixelMax,
+                Clock.systemUTC());
+    }
+
+    KiVorschlagHandler(KiVorschlagSpeichern speichern, MetadatenExtraktion extraktion, AblagePort ablage, OcrPort ocr,
+                       Path arbeitsverzeichnis, int renderSeitenMax, Duration renderZeitgrenze, long renderPixelMax,
+                       Clock uhr) {
         this.speichern = speichern;
         this.extraktion = extraktion;
         this.ablage = ablage;
@@ -95,6 +106,7 @@ public class KiVorschlagHandler implements AuftragHandler {
         this.renderSeitenMax = renderSeitenMax;
         this.renderZeitgrenze = renderZeitgrenze;
         this.renderPixelMax = renderPixelMax;
+        this.uhr = uhr;
     }
 
     @Override
@@ -176,7 +188,7 @@ public class KiVorschlagHandler implements AuftragHandler {
             Path datei = verzeichnis.resolve("pdfa.pdf");
             ablage.lesenEingang(mandant, schluessel, pdfa.s3Version(), pdfa.sha256(), datei);
             unterbrochen();
-            Instant ende = Instant.now().plus(renderZeitgrenze);
+            Instant ende = uhr.instant().plus(renderZeitgrenze);
             String layout = ocr.layoutText(datei, rest(ende));
             String text = layout.isBlank() ? stand.volltext() : layout;
             Optional<QrDaten> qr = Optional.empty();
@@ -188,7 +200,13 @@ public class KiVorschlagHandler implements AuftragHandler {
                 try {
                     qr = ocr.seitenbilder(datei,
                             new OcrPort.Render(renderSeitenMax, false, renderPixelMax, rest(ende)),
-                            seiten -> extraktion.qr(stand.id(), seiten));
+                            seiten -> {
+                                Instant jetzt = uhr.instant();
+                                Duration verbleibend = Duration.between(jetzt, ende);
+                                Instant qrEnde = bildweg && lokal.isEmpty() && seiten.size() > 1 && !verbleibend.isNegative()
+                                        ? jetzt.plus(verbleibend.dividedBy(2)) : ende;
+                                return extraktion.qr(stand.id(), seiten, qrEnde);
+                            });
                     if (bildweg && lokal.isEmpty()) {
                         bild = ocr.seitenbilder(datei,
                                 new OcrPort.Render(renderSeitenMax, true, renderPixelMax, rest(ende)),
@@ -231,7 +249,7 @@ public class KiVorschlagHandler implements AuftragHandler {
 
     /** Restzeit bis {@code ende}; abgelaufen ist ein Fehlversuch (Frist des Renderns, nicht die des Auftrags). */
     private Duration rest(Instant ende) throws TimeoutException {
-        Duration rest = Duration.between(Instant.now(), ende);
+        Duration rest = Duration.between(uhr.instant(), ende);
         if (rest.isNegative() || rest.isZero()) {
             throw new TimeoutException("Frist für Text und Seitenbilder abgelaufen");
         }
