@@ -131,23 +131,40 @@ class MandantPruefenKommandoTest {
                     }
                     ObjectNode seedVor234 = inhalt.deepCopy();
                     seedVor234.path("arten").forEach(art -> ((ObjectNode) art).remove("qrReferenzMuster"));
+                    ((ObjectNode) seedVor234.path("kiTexte")).remove("kiFreigegeben");
                     ObjectNode seedMitMuster = inhalt.deepCopy();
                     ((ObjectNode) seedMitMuster.path("arten").get(0)).put("qrReferenzMuster", "^TEST$");
+                    ((ObjectNode) seedMitMuster.path("kiTexte")).put("kiFreigegeben", true);
                     Konfiguration erwarteterMitMuster = json.treeToValue(seedMitMuster, Konfiguration.class);
                     var kommandoMitMuster = new MandantPruefenKommando(db, s3, praefix, json,
                             c -> erwarteterMitMuster, c -> true, identitaet, Optional.of("gesetzt"),
                             Optional.of("gesetzt"), true, kennzahlen, () -> voll.wert());
+                    ObjectNode seedMitNull = seedVor234.deepCopy();
+                    ((ObjectNode) seedMitNull.path("arten").get(0)).putNull("qrReferenzMuster");
+                    ((ObjectNode) seedMitNull.path("kiTexte")).putNull("kiFreigegeben");
+                    ObjectNode pflichtfeldFehlt = inhalt.deepCopy();
+                    ((ObjectNode) pflichtfeldFehlt.path("arten").get(0)).remove("code");
+                    ObjectNode pflichtfeldNull = inhalt.deepCopy();
+                    ((ObjectNode) pflichtfeldNull.path("arten").get(0)).putNull("code");
+                    ObjectNode wertGeaendert = inhalt.deepCopy();
+                    ((ObjectNode) wertGeaendert.path("arten").get(0)).put("code", "ANDERS");
+                    ObjectNode anderesNullFeld = inhalt.deepCopy();
+                    ((ObjectNode) anderesNullFeld.path("arten").get(0)).putNull("anderesFeld");
                     try (var update = verbindung.prepareStatement("update " + voll.schema()
                             + ".konfiguration_version set inhalt = cast(? as jsonb) where quelle = 'SEED'")) {
-                        update.setString(1, json.writeValueAsString(seedVor234));
-                        update.executeUpdate();
-                    }
-                    for (var pruefer : List.of(kommando, kommandoMitMuster)) {
-                        var altAusgabe = new ByteArrayOutputStream();
-                        pruefer.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
-                                new PrintStream(altAusgabe), new PrintStream(fehler));
-                        assertThat(status(json.readTree(altAusgabe.toString(StandardCharsets.UTF_8)), "Seed"))
-                                .isEqualTo("OK");
+                        for (var testSeed : List.of(seedVor234, seedMitNull, seedMitMuster,
+                                pflichtfeldFehlt, pflichtfeldNull, wertGeaendert, anderesNullFeld)) {
+                            update.setString(1, json.writeValueAsString(testSeed));
+                            update.executeUpdate();
+                            for (var pruefer : List.of(kommando, kommandoMitMuster)) {
+                                var altAusgabe = new ByteArrayOutputStream();
+                                pruefer.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                                        new PrintStream(altAusgabe), new PrintStream(fehler));
+                                assertThat(status(json.readTree(altAusgabe.toString(StandardCharsets.UTF_8)), "Seed"))
+                                        .isEqualTo(List.of(seedVor234, seedMitNull, seedMitMuster).contains(testSeed)
+                                                ? "OK" : "FEHLT");
+                            }
+                        }
                     }
                     try (var update = verbindung.prepareStatement("update " + voll.schema()
                             + ".konfiguration_version set inhalt = cast(? as jsonb) where quelle = 'SEED'")) {

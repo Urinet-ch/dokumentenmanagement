@@ -484,8 +484,6 @@ public class MandantPruefenKommando {
         }
     }
 
-    // Spaeter ergaenzte optionale Felder (fehlend oder null) zaehlen nicht als Abweichung zum gespeicherten Seed;
-    // das QR-Referenzmuster prueft die Konfiguration, nicht der Seed-Punkt.
     private static JsonNode fuerSeedVergleich(String feld, JsonNode knoten) {
         JsonNode kopie = knoten.deepCopy();
         if ("kiTexte".equals(feld) && kopie.isObject()) {
@@ -498,18 +496,7 @@ public class MandantPruefenKommando {
                 }
             });
         }
-        return ohneNullFelder(kopie);
-    }
-
-    private static JsonNode ohneNullFelder(JsonNode knoten) {
-        if (knoten.isObject()) {
-            ObjectNode objekt = (ObjectNode) knoten;
-            objekt.properties().removeIf(e -> e.getValue().isNull());
-            objekt.forEach(MandantPruefenKommando::ohneNullFelder);
-        } else if (knoten.isArray()) {
-            knoten.forEach(MandantPruefenKommando::ohneNullFelder);
-        }
-        return knoten;
+        return kopie;
     }
 
     private static Set<String> codes(JsonNode knoten) {

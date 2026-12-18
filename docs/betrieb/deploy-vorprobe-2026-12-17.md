@@ -127,22 +127,12 @@ Anmeldung, Lesen eines vor der Migration erfassten und bestätigten Dokuments,
 Mandantentrennung auf Anwendungsebene in beide Richtungen und fachlicher Rückweg
 bleiben nicht geprüft.
 
-## Vorprobe nach Korrektur der Seed-Prüfung: Ziel `cd8c304e7`
+## Vorprobe nach Korrektur der Seed-Prüfung
 
-Vorversion: `c018d7366`
-Ziel: `cd8c304e7` (Branch `lokal/kbseedpruefen`, auf `main` `5306f1f8a`)
-Nur synthetische Daten; keine produktiven Systeme oder Daten verwendet.
+Stand von `main`: `5306f1f8a`. Die Vorprobe bezieht sich auf den vorherigen
+Stand der Korrektur.
 
-Anlass: Im Fall «upgrade» meldete `mandant pruefen` nach der Migration für
-beide Mandanten «Seed: FEHLT». Der Vergleich mit dem bei der Anlage
-gespeicherten Seed berücksichtigte später ergänzte optionale Felder
-(`qrReferenzMuster`, Changeset 234) als Abweichung. Der Seed-Punkt ignoriert
-jetzt fehlende und `null`-Felder sowie das Muster; ob das Muster eingespielt
-ist, prüft die Konfiguration. Echte Abweichungen werden weiter erkannt
-(Gegentest in `MandantPruefenKommandoTest`). Kein neues Changeset.
-
-**Bestanden.** Leere und vorversionsmigrierte Datenbank liefen durch.
-Unterbruch bis zur Readiness nach dem Upgrade: 87.8 Sekunden, Gesamtdauer
-523.2 Sekunden. `mandant pruefen` meldete für `urinet` und `fabian-aschwanden`
-nach der Migration «Seed: OK» und keine Abweichung; 13 beziehungsweise 15
-Punkte waren nicht prüfbar.
+| Prüfung | Ergebnis |
+| --- | --- |
+| Leere und vorversionsmigrierte Datenbank | Bestanden |
+| Seed-Prüfung nach der Migration | Bestanden |
