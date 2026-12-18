@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { Dokument, Dokumentart, provideApi } from '../gemeinsam/api';
 import {
   AnmeldungService,
@@ -14,6 +14,7 @@ import {
 import { Rolle, Aktion, darf } from '../gemeinsam/anmeldung/rechte';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import {
+  DokumentKlassifikationen,
   DokumentKlassifikationenService,
   LEERE_DOKUMENT_KLASSIFIKATIONEN,
 } from '../dokument/klassifikationen';
@@ -182,7 +183,12 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   let zustand: ReturnType<typeof signal<Sitzungszustand>>;
   let speicher: SpeicherAttrappe;
 
-  async function zeigen(d: Dokument, rolle: Rolle = 'inhaber', arten: Dokumentart[] = ARTEN) {
+  async function zeigen(
+    d: Dokument,
+    rolle: Rolle = 'inhaber',
+    arten: Dokumentart[] = ARTEN,
+    klassifikationen: Record<string, DokumentKlassifikationen | null> = {},
+  ) {
     benutzer = signal<Benutzer | null>({ id: 'u-1', name: 'Test', mandant: 'urinet', rolle });
     zustand = signal<Sitzungszustand>('angemeldet');
     speicher = new SpeicherAttrappe();
@@ -210,7 +216,12 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         },
         {
           provide: DokumentKlassifikationenService,
-          useValue: { fuerArt: () => of(LEERE_DOKUMENT_KLASSIFIKATIONEN) },
+          useValue: {
+            fuerArt: (code: string) =>
+              klassifikationen[code] === null
+                ? throwError(() => new Error('Nicht verfügbar'))
+                : of(klassifikationen[code] ?? LEERE_DOKUMENT_KLASSIFIKATIONEN),
+          },
         },
       ],
     });
@@ -486,6 +497,76 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       partnerName: 'NICHT_ANWENDBAR',
     });
     expect(Object.keys(anfrage.body.probeBewertungen)).toHaveLength(12);
+  });
+
+  it('bewertet nach einer Artkorrektur weiterhin die Felder der ursprünglichen Probe-Art', async () => {
+    const probeArt = { ...LIST_ART, kiFelder: ['probeFeld'] };
+    const andereArt = { ...LIST_ART, code: 'ANDERE', name: 'Andere', kiFelder: ['anderesFeld'] };
+    const klassifikation = (code: string) => ({
+      code,
+      name: code,
+      aktiv: true,
+      kiVorschlag: true,
+      mehrfach: false,
+      pflicht: false,
+      standardWert: null,
+      werte: [],
+    });
+    await zeigen(
+      dokument({
+        vorschlag: {
+          probe: true,
+          probeLauf: 'lauf-1',
+          art: 'LIST',
+          'zusatz.probeFeld': 'Wert',
+          'klassifikationen.probeKlasse': 'Wert',
+        },
+      }),
+      'inhaber',
+      [probeArt, andereArt],
+      {
+        LIST: { alle: [], art: [klassifikation('probeKlasse')] },
+        ANDERE: { alle: [], art: [klassifikation('andereKlasse')] },
+      },
+    );
+    await klicken(T.probe.pruefen);
+    const art = element.querySelector<HTMLSelectElement>('#d1-art')!;
+    art.value = 'ANDERE';
+    art.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    const felder = [...element.querySelectorAll<HTMLElement>('[data-probe-feld]')];
+    const schluessel = felder.map((feld) => feld.dataset['probeFeld']);
+    expect(schluessel).toContain('zusatz.probeFeld');
+    expect(schluessel).toContain('klassifikationen.probeKlasse');
+    expect(schluessel).not.toContain('zusatz.anderesFeld');
+    expect(schluessel).not.toContain('klassifikationen.andereKlasse');
+    for (const feld of felder) {
+      feld.querySelector<HTMLInputElement>('input[type=radio]')!.click();
+      await fixture.whenStable();
+    }
+
+    await klicken(T.bestaetigen);
+    const anfrage = await antworten('/api/v1/dokumente/d1/bestaetigen', null, 202, 'Accepted');
+    expect(anfrage.body.art).toBe('ANDERE');
+    expect(Object.keys(anfrage.body.probeBewertungen).sort()).toEqual(schluessel.sort());
+  });
+
+  it('bestätigt keine Probe, wenn ihre Klassifikationen nicht geladen werden konnten', async () => {
+    await zeigen(
+      dokument({ vorschlag: { probe: true, probeLauf: 'lauf-1', art: 'LIST' } }),
+      'inhaber',
+      [LIST_ART, { ...LIST_ART, code: 'ANDERE', name: 'Andere' }],
+      { LIST: null },
+    );
+    await klicken(T.probe.pruefen);
+    const art = element.querySelector<HTMLSelectElement>('#d1-art')!;
+    art.value = 'ANDERE';
+    art.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    await klicken(T.bestaetigen);
+    expect(element.textContent).toContain(T.klassifikationenFehler);
+    http.expectNone('/api/v1/dokumente/d1/bestaetigen');
   });
 
   it('zeigt den Vorschlag mit «bitte prüfen» und bestätigt in einem Tipp mit dem ganzen Body', async () => {

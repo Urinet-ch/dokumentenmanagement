@@ -67,6 +67,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     eintraegeJeMandant: null,
     arten: ARTEN,
     klassifikationen: [],
+    klassifikationenJeArt: {},
     kontakte: [],
     aktionen: [],
     ablehnung: null,
@@ -179,7 +180,8 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       return json(route, 200, archiv.klassifikationen);
     }
     if (/^\/api\/v1\/dokumentarten\/[^/]+\/klassifikationen$/.test(url.pathname)) {
-      return json(route, 200, []);
+      const code = decodeURIComponent(url.pathname.split('/')[4]);
+      return json(route, 200, archiv.klassifikationenJeArt[code] ?? []);
     }
     if (url.pathname === '/api/v1/kontakte') {
       if (anfrage.method() === 'POST') {

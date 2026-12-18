@@ -40,6 +40,22 @@ Funktionalität: Felder je Dokumentart im Eingangskorb
     Dann hat das Archiv «Probe-Beleg» bestätigt
     Und hat die Attrappe die Probenbewertungen je Feld erhalten
 
+  @req-8.11 @req-8.12
+  Szenario: Artkorrektur mit abweichenden Feldern, Bestätigung gelingt, Bewertungen gehören zur Probe-Art
+    Angenommen der Eingangskorb enthält:
+      | titel          | art                 | datum      |
+      | Korrigierte Probe | LIEFERANTENRECHNUNG | 2026-11-02 |
+    Und der Vorschlag «Korrigierte Probe» ist eine Probe aus Lauf «lauf-beendet»
+    Und die Probe-Art und die korrigierte Art haben unterschiedliche KI-Felder
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Und ich beim Eintrag «Korrigierte Probe» auf «Probe bewerten und erfassen» tippe
+    Und ich beim Eintrag «Korrigierte Probe» die Art «Quittung» wähle
+    Und ich alle Felder der Probe bewerte
+    Und ich beim Eintrag «Korrigierte Probe» in «Belegdatum» «2026-11-02» eingebe
+    Und ich beim Eintrag «Korrigierte Probe» auf «Bestätigen» tippe
+    Dann hat das Archiv «Korrigierte Probe» bestätigt
+    Und gehören die gesendeten Bewertungen zur ursprünglichen Probe-Art
+
   @req-8.11
   Szenario: Reguläre Bestätigung sendet keine Probenbewertungen
     Angenommen der Eingangskorb enthält:

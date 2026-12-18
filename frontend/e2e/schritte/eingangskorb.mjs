@@ -422,6 +422,30 @@ Given(/^der Vorschlag «([^»]+)» ist eine Probe aus Lauf «([^»]+)»$/, funct
   dokument.vorschlag.probeLauf = laufId;
 });
 
+Given('die Probe-Art und die korrigierte Art haben unterschiedliche KI-Felder', function () {
+  this.archiv.arten = this.archiv.arten.map((art) => ({
+    ...art,
+    kiFelder:
+      art.code === 'LIEFERANTENRECHNUNG'
+        ? ['probeFeld']
+        : art.code === 'QUITTUNG'
+          ? ['anderesFeld']
+          : (art.kiFelder ?? []),
+  }));
+  this.archiv.klassifikationen = ['probeKlasse', 'andereKlasse'].map((code) => ({
+    code,
+    name: code,
+    aktiv: true,
+    kiVorschlag: true,
+    mehrfach: false,
+    werte: [],
+  }));
+  this.archiv.klassifikationenJeArt = {
+    LIEFERANTENRECHNUNG: [{ klassifikation: 'probeKlasse', pflicht: false, standardWert: null }],
+    QUITTUNG: [{ klassifikation: 'andereKlasse', pflicht: false, standardWert: null }],
+  };
+});
+
 Given('das Archiv hat getrennte Probelauf-Einträge je Mandant', function () {
   const eintrag = (titel) => {
     const dokument = dokumentAus({ titel, art: 'QUITTUNG', datum: '2026-11-02' }, 0);
@@ -850,6 +874,15 @@ Then('hat die Attrappe die Probenbewertungen je Feld erhalten', function () {
   assert.equal(bewertungen.art, 'UNVERAENDERT');
   assert.equal(bewertungen.datum, 'UNVERAENDERT');
   assert.equal(bewertungen.partnerName, 'NICHT_ANWENDBAR');
+});
+
+Then('gehören die gesendeten Bewertungen zur ursprünglichen Probe-Art', function () {
+  const body = this.archiv.aktionen.at(-1)?.body;
+  assert.equal(body.art, 'QUITTUNG');
+  assert.ok(Object.hasOwn(body.probeBewertungen, 'zusatz.probeFeld'));
+  assert.ok(Object.hasOwn(body.probeBewertungen, 'klassifikationen.probeKlasse'));
+  assert.ok(!Object.hasOwn(body.probeBewertungen, 'zusatz.anderesFeld'));
+  assert.ok(!Object.hasOwn(body.probeBewertungen, 'klassifikationen.andereKlasse'));
 });
 
 Then('hat die Bestätigung keine Probenbewertungen', function () {

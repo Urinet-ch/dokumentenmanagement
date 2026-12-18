@@ -7,6 +7,7 @@ import {
   Injector,
   OnDestroy,
   OnInit,
+  Signal,
   afterNextRender,
   computed,
   inject,
@@ -470,22 +471,31 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly art = computed(() =>
     this.arten().get(this.entwurf().art || this.probeArtCode()),
   );
-  protected readonly klassifikationenStatus = toSignal(
-    toObservable(this.art).pipe(
-      map((art) => art?.code ?? ''),
-      distinctUntilChanged(),
-      switchMap((code): Observable<KlassifikationenLadezustand> =>
-        code
-          ? this.klassifikationenService.fuerArt(code).pipe(
-              map((daten) => ({ status: 'ok', daten }) as const),
-              catchError(() => of({ status: 'fehler' }) as Observable<KlassifikationenLadezustand>),
-              startWith({ status: 'laedt' } as const),
-            )
-          : of({ status: 'ok', daten: LEERE_DOKUMENT_KLASSIFIKATIONEN } as const),
-      ),
-    ),
-    { initialValue: { status: 'laedt' } as const },
+  private readonly probeArt = computed(() => this.arten().get(this.probeArtCode()));
+  protected readonly klassifikationenStatus = this.klassifikationenLaden(
+    computed(() => this.art()?.code ?? ''),
   );
+  private readonly probeKlassifikationenStatus = this.klassifikationenLaden(this.probeArtCode);
+
+  private klassifikationenLaden(code: Signal<string>) {
+    return toSignal(
+      toObservable(code).pipe(
+        distinctUntilChanged(),
+        switchMap((code): Observable<KlassifikationenLadezustand> =>
+          code
+            ? this.klassifikationenService.fuerArt(code).pipe(
+                map((daten) => ({ status: 'ok', daten }) as const),
+                catchError(
+                  () => of({ status: 'fehler' }) as Observable<KlassifikationenLadezustand>,
+                ),
+                startWith({ status: 'laedt' } as const),
+              )
+            : of({ status: 'ok', daten: LEERE_DOKUMENT_KLASSIFIKATIONEN } as const),
+        ),
+      ),
+      { initialValue: { status: 'laedt' } as const },
+    );
+  }
   protected readonly klassifikationenWerte = computed(() => {
     const werte = { ...this.klassifikationEingaben() };
     const status = this.klassifikationenStatus();
@@ -538,8 +548,8 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly probeFelder = computed(() => {
     if (!this.probe()) return [];
     const felder = new Set<string>(PROBE_GRUNDFELDER);
-    this.art()?.kiFelder.forEach((feld) => felder.add(`zusatz.${feld}`));
-    const klassifikationen = this.klassifikationenStatus();
+    this.probeArt()?.kiFelder.forEach((feld) => felder.add(`zusatz.${feld}`));
+    const klassifikationen = this.probeKlassifikationenStatus();
     if (klassifikationen.status === 'ok') {
       klassifikationen.daten.art
         .filter((feld) => feld.kiVorschlag)
@@ -819,10 +829,18 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   private probeFeldName(feld: string): string {
-    if (feld.startsWith('klassifikationen.')) return this.klassifikationNamen([feld]);
+    if (feld.startsWith('klassifikationen.')) {
+      const code = feld.substring('klassifikationen.'.length);
+      const status = this.probeKlassifikationenStatus();
+      return status.status === 'ok'
+        ? (status.daten.art.find((klassifikation) => klassifikation.code === code)?.name ?? code)
+        : code;
+    }
     if (feld.startsWith('zusatz.')) {
       const name = feld.substring('zusatz.'.length);
-      const schemaFeld = schemaZusatzFelder(this.art()).find((eintrag) => eintrag.name === name);
+      const schemaFeld = schemaZusatzFelder(this.probeArt()).find(
+        (eintrag) => eintrag.name === name,
+      );
       return schemaFeld ? this.zusatzBeschriftung(schemaFeld) : feldName(feld);
     }
     return this.feldText(feld);
@@ -1139,6 +1157,10 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
 
   protected bestaetigen(zusatz: Zusatz = {}): void {
     if (this.partnerNeuOffen()) return;
+    if (this.probe() && this.probeKlassifikationenStatus().status !== 'ok') {
+      this.imFormular(this.texte.klassifikationenFehler, []);
+      return;
+    }
     if (this.probeBewertungsfortschritt().unvollstaendig && this.probe()) {
       this.imFormular(this.texte.probe.unvollstaendig, []);
       return;
