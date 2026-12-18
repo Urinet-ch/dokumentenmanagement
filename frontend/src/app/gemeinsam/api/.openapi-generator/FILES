@@ -60,6 +60,7 @@ model/benutzer-anlage.ts
 model/benutzer-ansicht.ts
 model/benutzer-status.ts
 model/bestaetigung.ts
+model/bewertung.ts
 model/beziehung.ts
 model/branding-dto.ts
 model/chat-auswertung.ts

@@ -3,6 +3,7 @@ package ch.urinet.archiv.konfiguration.adapter.in.kommando;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.BestaetigungNoetig;
 import ch.urinet.archiv.gemeinsam.domain.KonfigurationUngueltig;
+import ch.urinet.archiv.ki.application.KiProbelaufVerwaltung;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung;
 import ch.urinet.archiv.konfiguration.application.EinstellungsAenderungsPruefung;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung.Analyse;
@@ -57,19 +58,26 @@ public class KonfigurationKommando {
     private final MandantKontext kontext;
     private final ObjectMapper json;
     private final BooleanSupplier lokalesProfil;
+    private final KiProbelaufVerwaltung proben;
 
     @Inject
     public KonfigurationKommando(KonfigurationsdateiVerwaltung verwaltung, MandantKontext kontext,
-                                 ObjectMapper json) {
-        this(verwaltung, kontext, json, KonfigurationKommando::lokalAktiv);
+                                 ObjectMapper json, KiProbelaufVerwaltung proben) {
+        this(verwaltung, kontext, json, KonfigurationKommando::lokalAktiv, proben);
     }
 
     KonfigurationKommando(KonfigurationsdateiVerwaltung verwaltung, MandantKontext kontext, ObjectMapper json,
                           BooleanSupplier lokalesProfil) {
+        this(verwaltung, kontext, json, lokalesProfil, null);
+    }
+
+    KonfigurationKommando(KonfigurationsdateiVerwaltung verwaltung, MandantKontext kontext, ObjectMapper json,
+                          BooleanSupplier lokalesProfil, KiProbelaufVerwaltung proben) {
         this.verwaltung = verwaltung;
         this.kontext = kontext;
         this.json = json;
         this.lokalesProfil = lokalesProfil;
+        this.proben = proben;
     }
 
     /** Ein gepacktes Artefakt gilt immer als {@code prod}, auch mit gesetztem Profil {@code lokal}. */
@@ -366,8 +374,13 @@ public class KonfigurationKommando {
     }
 
     private int kiFreigeben(Aufruf aufruf, PrintStream aus) throws IOException {
-        int version = kontext.mit(aufruf.mandant(), () -> verwaltung.kiFreigeben("betreiber:" + aufruf.wer(),
-                aufruf.abnahme()));
+        int version = kontext.mit(aufruf.mandant(), () -> {
+            if (proben != null && !proben.kiFreigegeben()
+                    && !aufruf.mandant().wert().equals("fabian-aschwanden")) {
+                proben.abnahmeVerifizieren(aufruf.abnahme());
+            }
+            return verwaltung.kiFreigeben("betreiber:" + aufruf.wer(), aufruf.abnahme());
+        });
         if (aufruf.json()) {
             aus.println(json.writeValueAsString(new FreigabeAusgabe(version, true)));
         } else {

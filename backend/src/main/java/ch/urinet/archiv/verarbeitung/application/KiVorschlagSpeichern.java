@@ -77,6 +77,12 @@ public class KiVorschlagSpeichern {
      */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public boolean vorschlagSpeichern(Auftrag auftrag, KiStand stand, int erwarteteVersion, Vorschlag vorschlag) {
+        return vorschlagSpeichern(auftrag, stand, erwarteteVersion, vorschlag, Optional.empty());
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public boolean vorschlagSpeichern(Auftrag auftrag, KiStand stand, int erwarteteVersion, Vorschlag vorschlag,
+                                      Optional<UUID> probeLauf) {
         auftraege.anspruchSichern(auftrag);
         AbgleichErgebnis ergebnis = abgleich.abgleichen(new PartnerAngaben(vorschlag.partnerName(),
                 vorschlag.partnerEmail(), vorschlag.partnerUid(), vorschlag.partnerIban()));
@@ -89,7 +95,8 @@ public class KiVorschlagSpeichern {
                 partnerName = kontakt.get().name();
             }
         }
-        if (dokumente.vorschlagSpeichern(stand.id(), erwarteteVersion, werte(vorschlag), sicherheit(vorschlag),
+        if (dokumente.vorschlagSpeichern(stand.id(), erwarteteVersion, werte(vorschlag, probeLauf),
+                sicherheit(vorschlag),
                 partnerId, partnerName)) {
             if (!vorschlag.steuerVorschlaege().isEmpty()) {
                 steuerVorschlagAblage.vorschlaegeSpeichern(stand.id(), vorschlag.steuerVorschlaege());
@@ -120,6 +127,10 @@ public class KiVorschlagSpeichern {
 
     /** Inhalt von {@code ki_vorschlag}: die Felder mit Wert, Namen wie im Antwortschema (liest der Eingangskorb). */
     static Map<String, Object> werte(Vorschlag v) {
+        return werte(v, Optional.empty());
+    }
+
+    static Map<String, Object> werte(Vorschlag v, Optional<UUID> probeLauf) {
         Map<String, Object> werte = new LinkedHashMap<>();
         setzen(werte, Feld.ART.schluessel(), v.art());
         setzen(werte, Feld.TITEL.schluessel(), v.titel());
@@ -181,6 +192,10 @@ public class KiVorschlagSpeichern {
             code.put("waehrung", v.qrCode().waehrung());
             werte.put("qrCode", code);
         }
+        probeLauf.ifPresent(lauf -> {
+            werte.put("probe", true);
+            werte.put("probeLauf", lauf.toString());
+        });
         return werte;
     }
 

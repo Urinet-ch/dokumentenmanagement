@@ -1,0 +1,115 @@
+package ch.urinet.archiv.ki.application;
+
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.konfiguration.domain.ArtKlassifikation;
+import ch.urinet.archiv.konfiguration.domain.Klassifikation;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Proxy;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class KiProbelaufVerwaltungTest {
+
+    @Test
+    void erlaubtNurDieDokumentgrenzenUndEineZukuenftigeFristWennKiNichtFreigegebenIst() {
+        Instant jetzt = Instant.parse("2026-12-18T12:00:00Z");
+        UUID laufId = UUID.randomUUID();
+        List<Object[]> gespeichert = new ArrayList<>();
+        KiProbelaufPort port = (KiProbelaufPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> {
+                    if (methode.getName().equals("starten")) {
+                        gespeichert.add(args);
+                        return laufId;
+                    }
+                    throw new AssertionError("Unerwarteter Aufruf: " + methode.getName());
+                });
+        KiProbelaufVerwaltung verwaltung = new KiProbelaufVerwaltung(port, konfiguration(false));
+
+        assertThat(verwaltung.starten(20, jetzt.plusSeconds(60), "test", jetzt)).isEqualTo(laufId);
+        assertThat(verwaltung.starten(30, jetzt.plusSeconds(60), "test", jetzt)).isEqualTo(laufId);
+        assertThat(gespeichert).hasSize(2);
+        assertThat(gespeichert.get(0)[0]).isEqualTo(20);
+        assertThat(gespeichert.get(1)[0]).isEqualTo(30);
+
+        assertThatThrownBy(() -> verwaltung.starten(19, jetzt.plusSeconds(60), "test", jetzt))
+                .isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> verwaltung.starten(31, jetzt.plusSeconds(60), "test", jetzt))
+                .isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> verwaltung.starten(20, jetzt, "test", jetzt))
+                .isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> new KiProbelaufVerwaltung(port, konfiguration(true))
+                .starten(20, jetzt.plusSeconds(60), "test", jetzt)).isInstanceOf(FachFehler.class);
+    }
+
+    @Test
+    void haeltDynamischeKIZusatzfelderUndKlassifikationenImLaufFest() {
+        List<Object[]> gespeichert = new ArrayList<>();
+        KiProbelaufPort port = (KiProbelaufPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> {
+                    if (methode.getName().equals("starten")) {
+                        gespeichert.add(args);
+                        return UUID.randomUUID();
+                    }
+                    throw new AssertionError("Unerwarteter Aufruf: " + methode.getName());
+                });
+        var art = new Konfiguration.Art("RECHNUNG", "Rechnung", null, List.of("finanz"), List.of(),
+                null, "INTERN", null, false, true, false, List.of(), null, null, true,
+                List.of("referenz"), null, 1, List.of(new ArtKlassifikation("fachgebiet", false, null),
+                new ArtKlassifikation("intern", false, null)));
+        var fachgebiet = new Klassifikation("fachgebiet", "Fachgebiet", null, List.of(), false,
+                true, false, false, true);
+        var intern = new Klassifikation("intern", "Intern", null, List.of(), false,
+                false, false, false, true);
+        Konfiguration abbild = new Konfiguration(1, null, List.of(art), List.of(fachgebiet, intern), List.of(),
+                new Konfiguration.KiTexte("", "", false));
+
+        new KiProbelaufVerwaltung(port, () -> abbild)
+                .starten(20, Instant.parse("2026-12-18T12:30:00Z"), "test", Instant.parse("2026-12-18T12:00:00Z"));
+
+        @SuppressWarnings("unchecked")
+        var felderJeArt = (java.util.Map<String, java.util.Set<String>>) gespeichert.getFirst()[4];
+        assertThat(felderJeArt.get("RECHNUNG")).contains("zusatz.referenz", "klassifikationen.fachgebiet")
+                .contains("belegnummer", "richtung", "betrag", "waehrung", "faelligkeit", "qrReferenz")
+                .doesNotContain("klassifikationen.intern");
+    }
+
+    @Test
+    void privaterMandantOhneFinanzartenKannMitNichtFinanzfeldernAbgenommenWerden() {
+        List<Object[]> gespeichert = new ArrayList<>();
+        KiProbelaufPort port = (KiProbelaufPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> {
+                    if (methode.getName().equals("starten")) {
+                        gespeichert.add(args);
+                        return UUID.randomUUID();
+                    }
+                    throw new AssertionError("Unerwarteter Aufruf: " + methode.getName());
+                });
+        var art = new Konfiguration.Art("VERTRAG", "Vertrag", null, List.of("frei"), List.of("titel"),
+                null, "PERSONAL", null, false, true, false, List.of(), null, null, true, List.of(), null, 1,
+                List.of());
+        Konfiguration abbild = new Konfiguration(1, null, List.of(art), List.of(), List.of(),
+                new Konfiguration.KiTexte("", "", false));
+
+        new KiProbelaufVerwaltung(port, () -> abbild)
+                .starten(20, Instant.parse("2026-12-18T12:30:00Z"), "test", Instant.parse("2026-12-18T12:00:00Z"));
+
+        @SuppressWarnings("unchecked")
+        var felderJeArt = (java.util.Map<String, java.util.Set<String>>) gespeichert.getFirst()[4];
+        assertThat(felderJeArt.get("VERTRAG")).contains("art", "titel", "datum", "vertraulichkeit")
+                .doesNotContain("belegnummer", "richtung", "betrag", "waehrung", "faelligkeit", "qrReferenz");
+    }
+
+    private static KonfigurationLesen konfiguration(boolean kiFreigegeben) {
+        Konfiguration abbild = new Konfiguration(1, null, List.of(), List.of(), List.of(),
+                new Konfiguration.KiTexte("", "", kiFreigegeben));
+        return () -> abbild;
+    }
+}

@@ -595,6 +595,14 @@ components:
             items:
               type: string
           description: Werte nach Klassifikations-Code
+        probeBewertungen:
+          type:
+          - object
+          - "null"
+          additionalProperties:
+            $ref: "#/components/schemas/Bewertung"
+          description: "Ausdrückliche Probe-Bewertung je vorgeschlagenem Feld: UNVERAENDERT,\
+            \ KORRIGIERT oder NICHT_ANWENDBAR"
         vertraulichkeit:
           type:
           - string
@@ -690,6 +698,12 @@ components:
           description: Ausdrücklich geprüfte KI-Steuervorschläge mit aktueller Version;
             nur mit A31 und A7
           maxItems: 100
+    Bewertung:
+      type: string
+      enum:
+      - UNVERAENDERT
+      - KORRIGIERT
+      - NICHT_ANWENDBAR
     Beziehung:
       type: object
       properties:

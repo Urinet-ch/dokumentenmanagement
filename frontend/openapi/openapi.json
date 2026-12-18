@@ -745,6 +745,13 @@
             },
             "description" : "Werte nach Klassifikations-Code"
           },
+          "probeBewertungen" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/Bewertung"
+            },
+            "description" : "Ausdrückliche Probe-Bewertung je vorgeschlagenem Feld: UNVERAENDERT, KORRIGIERT oder NICHT_ANWENDBAR"
+          },
           "vertraulichkeit" : {
             "type" : [ "string", "null" ],
             "description" : "Fehlt sie, gilt die Standardvertraulichkeit der Art",
@@ -830,6 +837,10 @@
             "maxItems" : 100
           }
         }
+      },
+      "Bewertung" : {
+        "type" : "string",
+        "enum" : [ "UNVERAENDERT", "KORRIGIERT", "NICHT_ANWENDBAR" ]
       },
       "Beziehung" : {
         "type" : "object",

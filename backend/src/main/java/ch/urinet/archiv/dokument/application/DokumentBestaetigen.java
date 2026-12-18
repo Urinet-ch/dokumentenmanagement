@@ -16,6 +16,7 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.PflichtfelderFehlen;
 import ch.urinet.archiv.ki.application.KiBeispielPort;
 import ch.urinet.archiv.ki.application.KorrekturLernen;
+import ch.urinet.archiv.ki.application.KiProbelaufPort;
 import ch.urinet.archiv.kontakt.application.KontaktRegister;
 import ch.urinet.archiv.kontakt.domain.Kontakt;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
@@ -80,6 +81,7 @@ public class DokumentBestaetigen {
     private final RegelPruefung regelPruefung;
     private final DokumentEreignisse ereignisse;
     private final GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie;
+    private final KiProbelaufPort proben;
     private final Clock uhr;
 
     @Inject
@@ -89,9 +91,22 @@ public class DokumentBestaetigen {
                                MandantEinstellungen einstellungen, AuftragService auftraege,
                                KorrekturLernen lernen, KlassifikationVerwaltung klassifikationen,
                                RegelPruefung regelPruefung, DokumentEreignisse ereignisse,
+                               GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie, KiProbelaufPort proben) {
+        this(repository, dubletten, status, frist, arten, kontakte, aufloesung, einstellungen, auftraege, lernen,
+                klassifikationen, regelPruefung, ereignisse, geschaeftsjahrRichtlinie, proben,
+                Clock.system(Aufbewahrung.ZUERICH));
+    }
+
+    public DokumentBestaetigen(DokumentRepository repository, DublettenRepository dubletten,
+                               DokumentStatusPort status, FristKennzeichen frist,
+                               DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
+                               MandantEinstellungen einstellungen, AuftragService auftraege,
+                               KorrekturLernen lernen, KlassifikationVerwaltung klassifikationen,
+                               RegelPruefung regelPruefung, DokumentEreignisse ereignisse,
                                GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie) {
         this(repository, dubletten, status, frist, arten, kontakte, aufloesung, einstellungen, auftraege, lernen,
-                klassifikationen, regelPruefung, ereignisse, geschaeftsjahrRichtlinie, Clock.system(Aufbewahrung.ZUERICH));
+                klassifikationen, regelPruefung, ereignisse, geschaeftsjahrRichtlinie, null,
+                Clock.system(Aufbewahrung.ZUERICH));
     }
 
     DokumentBestaetigen(DokumentRepository repository, DublettenRepository dubletten,
@@ -101,6 +116,17 @@ public class DokumentBestaetigen {
                         KorrekturLernen lernen, KlassifikationVerwaltung klassifikationen,
                         RegelPruefung regelPruefung, DokumentEreignisse ereignisse,
                         GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie, Clock uhr) {
+        this(repository, dubletten, status, frist, arten, kontakte, aufloesung, einstellungen, auftraege, lernen,
+                klassifikationen, regelPruefung, ereignisse, geschaeftsjahrRichtlinie, null, uhr);
+    }
+
+    private DokumentBestaetigen(DokumentRepository repository, DublettenRepository dubletten,
+                                DokumentStatusPort status, FristKennzeichen frist,
+                                DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
+                                MandantEinstellungen einstellungen, AuftragService auftraege,
+                                KorrekturLernen lernen, KlassifikationVerwaltung klassifikationen,
+                                RegelPruefung regelPruefung, DokumentEreignisse ereignisse,
+                                GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie, KiProbelaufPort proben, Clock uhr) {
         this.repository = repository;
         this.dubletten = dubletten;
         this.status = status;
@@ -115,6 +141,7 @@ public class DokumentBestaetigen {
         this.regelPruefung = regelPruefung;
         this.ereignisse = ereignisse;
         this.geschaeftsjahrRichtlinie = geschaeftsjahrRichtlinie;
+        this.proben = proben;
         this.uhr = uhr.withZone(Aufbewahrung.ZUERICH);
     }
 
@@ -187,6 +214,7 @@ public class DokumentBestaetigen {
             throw new FachFehler(jetzt.version() != erwarteteVersion ? Fehlercode.VERSION_KONFLIKT
                     : Fehlercode.STATUS_KONFLIKT);
         }
+        boolean probeDokument = proben != null && proben.bewerten(mandantCode, id, b.probeBewertungen());
         ereignisse.geaendert(id, Set.of("status", "metadaten"));
         if (eigeneArt && finanz && b.belegnummer() != null) {
             if (!status.belegnummerReservieren(art.code(), b.belegnummer(), id)) {
@@ -195,9 +223,11 @@ public class DokumentBestaetigen {
         } else {
             status.belegnummerFreigeben(id);
         }
-        vorher.ifPresent(v -> lernen.lernen(mandantCode, id, v, new KorrekturLernen.Ergebnis(art.code(), b.titel(),
-                b.datum(), b.partnerId(), partnerName, finanz, b.belegnummer(), b.richtung(), b.betrag(),
-                b.waehrung(), b.faelligkeit(), b.qrReferenz(), vertraulichkeit, b.tags())));
+        if (!probeDokument) {
+            vorher.ifPresent(v -> lernen.lernen(mandantCode, id, v, new KorrekturLernen.Ergebnis(art.code(), b.titel(),
+                    b.datum(), b.partnerId(), partnerName, finanz, b.belegnummer(), b.richtung(), b.betrag(),
+                    b.waehrung(), b.faelligkeit(), b.qrReferenz(), vertraulichkeit, b.tags())));
+        }
         auftraege.einreihen(ARCHIVIEREN, new Nutzlast(Map.of(NUTZLAST_DOKUMENT, id)));
         return erwarteteVersion + 1;
     }

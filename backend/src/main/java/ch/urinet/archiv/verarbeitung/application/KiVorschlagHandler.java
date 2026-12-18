@@ -133,8 +133,10 @@ public class KiVorschlagHandler implements AuftragHandler {
                     stand.bestaetigt(), stand.vorschlagVorhanden());
             return;
         }
-        Optional<Vorschlagsdatei> lokal = speichern.lokalenVorschlagLaden(id);
-        Optional<Vorschlag> vorschlag = vorschlagen(auftrag.mandant(), stand, lokal);
+        Optional<UUID> probeLauf = auftrag.nutzlast().uuid(VerarbeitungSpeichern.PROBE_LAUF);
+        Optional<Vorschlagsdatei> lokal = probeLauf.isPresent()
+                ? Optional.empty() : speichern.lokalenVorschlagLaden(id);
+        Optional<Vorschlag> vorschlag = vorschlagen(auftrag.mandant(), stand, lokal, probeLauf);
         unterbrochen();
         if (vorschlag.isEmpty()) {
             if (speichern.ohneVorschlagWeiter(auftrag, id)) {
@@ -143,7 +145,10 @@ public class KiVorschlagHandler implements AuftragHandler {
             return;
         }
         int version = erwartet.isPresent() ? (int) erwartet.getAsLong() : stand.version();
-        if (speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get())) {
+        boolean gespeichert = probeLauf.isPresent()
+                ? speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get(), probeLauf)
+                : speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get());
+        if (gespeichert) {
             LOG.infof("KI-Vorschlag für Dokument %s gespeichert", id);
         } else {
             LOG.infof("KI-Vorschlag für Dokument %s nicht gespeichert: Dokument inzwischen geändert", id);
@@ -168,12 +173,13 @@ public class KiVorschlagHandler implements AuftragHandler {
                 || stand.status() == DokumentStatus.EINGANGSKORB && stand.pdfaFehlt();
     }
 
-    private Optional<Vorschlag> vorschlagen(MandantCode mandant, KiStand stand, Optional<Vorschlagsdatei> lokal)
+    private Optional<Vorschlag> vorschlagen(MandantCode mandant, KiStand stand, Optional<Vorschlagsdatei> lokal,
+                                             Optional<UUID> probeLauf)
             throws IOException, InterruptedException, TimeoutException {
         LocalDate eingang = stand.eingang().atZone(ZUERICH).toLocalDate();
         if (stand.pdfaFehlt() || stand.pdfa().isEmpty()) {
             return vorschlagen(new MetadatenExtraktion.Eingabe(stand.id(), mandant, stand.volltext(),
-                    Optional.empty(), Optional.empty(), eingang, stand.dateinameRegel()), lokal);
+                    Optional.empty(), Optional.empty(), eingang, stand.dateinameRegel(), false, probeLauf), lokal);
         }
         boolean bildweg = Quelltyp.ausMedientyp(stand.mime()).map(Quelltyp::istBild).orElse(false);
         Datei pdfa = stand.pdfa().get();
@@ -224,7 +230,7 @@ public class KiVorschlagHandler implements AuftragHandler {
                 fristAbgelaufen(stand.id(), qr.isPresent(), bildweg);
             }
             eingabe = new MetadatenExtraktion.Eingabe(stand.id(), mandant, text, qr, bild, eingang,
-                    stand.dateinameRegel());
+                    stand.dateinameRegel(), false, probeLauf);
         } finally {
             loeschen(verzeichnis);
         }
