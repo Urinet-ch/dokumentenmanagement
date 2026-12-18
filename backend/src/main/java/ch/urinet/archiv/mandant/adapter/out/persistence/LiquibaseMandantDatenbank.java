@@ -369,6 +369,9 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
         befehl.execute("grant select, update, delete on public.auftrag_alarm to " + appRolle);
         befehl.execute("grant select, insert, update on public.auftrag_alarm_takt to " + appRolle);
         befehl.execute("grant select, insert, update on public.mandant_budget to " + appRolle);
+        befehl.execute("grant select, insert, update on public.sammelpostfach to " + appRolle);
+        befehl.execute("grant select, insert, delete on public.mail_absender to " + appRolle);
+        befehl.execute("grant select, insert on public.mail_message_id to " + appRolle);
         for (String tabelle : NUR_EINFUEGEN_PUBLIC) {
             befehl.execute("grant select, insert on public." + tabelle + " to " + appRolle);
         }

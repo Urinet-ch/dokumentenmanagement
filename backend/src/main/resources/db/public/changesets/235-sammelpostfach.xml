@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="235-sammelpostfach" author="copilot">
+        <sql>
+            create table public.sammelpostfach (
+                id int not null default 1 constraint sammelpostfach_pk primary key
+                    constraint sammelpostfach_id_ck check (id = 1),
+                host text not null constraint sammelpostfach_host_ck check (char_length(host) between 1 and 253),
+                port int not null constraint sammelpostfach_port_ck check (port between 1 and 65535),
+                benutzer text not null constraint sammelpostfach_benutzer_ck
+                    check (char_length(benutzer) between 1 and 320),
+                passwort_verschluesselt bytea not null,
+                aktiv boolean not null default true,
+                geaendert timestamptz not null default clock_timestamp()
+            );
+            create table public.mail_absender (
+                adresse text not null constraint mail_absender_pk primary key,
+                mandant_code text not null constraint mail_absender_mandant_fk references public.mandant(code),
+                erstellt timestamptz not null default clock_timestamp(),
+                constraint mail_absender_normalisiert_ck check (adresse = lower(btrim(adresse)))
+            );
+            create index mail_absender_mandant_ix on public.mail_absender (mandant_code);
+            create table public.mail_message_id (
+                message_id_sha256 char(64) not null constraint mail_message_id_pk primary key,
+                zeit timestamptz not null default clock_timestamp(),
+                constraint mail_message_id_sha256_ck check (message_id_sha256 ~ '^[0-9a-f]{64}$')
+            );
+        </sql>
+        <sql splitStatements="false"><![CDATA[
+            create function public.mail_absender_hoechstens_20() returns trigger language plpgsql as $$
+            declare
+                vorhandene integer;
+            begin
+                perform pg_advisory_xact_lock(hashtextextended(new.mandant_code, 0));
+                select count(*) into vorhandene from public.mail_absender
+                    where mandant_code = new.mandant_code and adresse <> new.adresse;
+                if vorhandene >= 20 then
+                    raise exception 'Höchstens 20 Absenderadressen je Mandant';
+                end if;
+                return new;
+            end
+            $$;
+        ]]></sql>
+        <sql>
+            create trigger mail_absender_hoechstens_20_trg
+                before insert or update on public.mail_absender
+                for each row execute function public.mail_absender_hoechstens_20();
+        </sql>
+        <sql splitStatements="false"><![CDATA[
+            do $$
+            declare
+                mandant record;
+                kollidiert boolean;
+                zu_viele boolean;
+            begin
+                create temporary table mail_absender_235_import (
+                    adresse text not null,
+                    mandant_code text not null
+                ) on commit drop;
+
+                for mandant in select code, schema_name from public.mandant order by code loop
+                    if mandant.schema_name !~ '^m_[a-z0-9_]+$' then
+                        raise exception 'Changeset 235: ungültiges Mandantenschema';
+                    end if;
+                    if to_regclass(format('%I.integration_mail', mandant.schema_name)) is not null then
+                        execute format(
+                            'insert into pg_temp.mail_absender_235_import (adresse, mandant_code) '
+                            || 'select lower(btrim(a.adresse)), %L from %I.integration_mail '
+                            || 'cross join lateral unnest(zugelassene_absender) as a(adresse) where id = 1',
+                            mandant.code, mandant.schema_name
+                        );
+                    end if;
+                end loop;
+
+                select exists (
+                    select 1 from pg_temp.mail_absender_235_import
+                    group by adresse having count(*) > 1
+                ) into kollidiert;
+                if kollidiert then
+                    raise exception 'Changeset 235 abgebrochen: Zulassungsadressen sind nicht global eindeutig';
+                end if;
+
+                select exists (
+                    select 1 from pg_temp.mail_absender_235_import
+                    group by mandant_code having count(*) > 20
+                ) into zu_viele;
+                if zu_viele then
+                    raise exception 'Changeset 235 abgebrochen: mehr als 20 Zulassungsadressen je Mandant';
+                end if;
+
+                if exists (select 1 from pg_temp.mail_absender_235_import where adresse = '') then
+                    raise exception 'Changeset 235 abgebrochen: leere Zulassungsadresse';
+                end if;
+
+                insert into public.mail_absender (adresse, mandant_code)
+                    select adresse, mandant_code from pg_temp.mail_absender_235_import;
+            end
+            $$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                declare
+                    mandant record;
+                    vorhanden boolean;
+                    zu_viele boolean;
+                begin
+                    if exists (select 1 from public.sammelpostfach) then
+                        raise exception 'Rollback 235 nur ohne Sammelpostfach-Konfiguration erlaubt';
+                    end if;
+                    if exists (select 1 from public.mail_message_id) then
+                        raise exception 'Rollback 235 nur ohne gespeicherte Message-IDs erlaubt';
+                    end if;
+
+                    create temporary table mail_absender_235_rollback (
+                        adresse text not null,
+                        mandant_code text not null
+                    ) on commit drop;
+
+                    for mandant in select code, schema_name from public.mandant order by code loop
+                        if exists (select 1 from public.mail_absender where mandant_code = mandant.code) then
+                            if to_regclass(format('%I.integration_mail', mandant.schema_name)) is null then
+                                raise exception 'Rollback 235 abgebrochen: Mandanten-Zulassungsliste fehlt';
+                            end if;
+                            execute format(
+                                'select exists (select 1 from %I.integration_mail where id = 1)',
+                                mandant.schema_name
+                            ) into vorhanden;
+                            if not vorhanden then
+                                raise exception 'Rollback 235 abgebrochen: Mandanten-Postfach fehlt';
+                            end if;
+                            execute format(
+                                'insert into pg_temp.mail_absender_235_rollback (adresse, mandant_code) '
+                                || 'select lower(btrim(a.adresse)), %L from %I.integration_mail '
+                                || 'cross join lateral unnest(zugelassene_absender) as a(adresse) where id = 1 '
+                                || 'union select adresse, mandant_code from public.mail_absender where mandant_code = %L',
+                                mandant.code, mandant.schema_name, mandant.code
+                            );
+                        end if;
+                    end loop;
+
+                    if exists (
+                        select 1 from public.mail_absender a
+                        left join pg_temp.mail_absender_235_rollback r
+                            on r.adresse = a.adresse and r.mandant_code = a.mandant_code
+                        where r.adresse is null
+                    ) then
+                        raise exception 'Rollback 235 abgebrochen: Zulassungsadresse kann nicht wiederhergestellt werden';
+                    end if;
+
+                    select exists (
+                        select 1 from pg_temp.mail_absender_235_rollback
+                        group by mandant_code having count(*) > 20
+                    ) into zu_viele;
+                    if zu_viele then
+                        raise exception 'Rollback 235 abgebrochen: mehr als 20 Zulassungsadressen je Mandant';
+                    end if;
+
+                    for mandant in select code, schema_name from public.mandant order by code loop
+                        if exists (select 1 from pg_temp.mail_absender_235_rollback where mandant_code = mandant.code) then
+                            execute format(
+                                'update %I.integration_mail set zugelassene_absender = '
+                                || '(select array_agg(adresse order by adresse) from pg_temp.mail_absender_235_rollback '
+                                || 'where mandant_code = %L) where id = 1',
+                                mandant.schema_name, mandant.code
+                            );
+                        end if;
+                    end loop;
+                end
+                $$;
+            ]]></sql>
+            <sql>
+                drop trigger mail_absender_hoechstens_20_trg on public.mail_absender;
+                drop function public.mail_absender_hoechstens_20();
+                drop table public.mail_message_id;
+                drop table public.mail_absender;
+                drop table public.sammelpostfach;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
