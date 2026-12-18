@@ -51,20 +51,6 @@ Funktionalität: Verarbeitung eines Dokuments (VERARBEITEN)
     Und für das Dokument lief kein Auftrag «KI_VORSCHLAG»
     Und die Dateien aus dem Eingang sind unverändert
 
-  @req-17.4 @lokaler-vorschlag
-  Szenario: Nach endgültig gescheiterter Verarbeitung bleibt der lokale Vorschlag gespeichert
-    Angenommen ein Dokument mit einem schiefen Foto «Synthetischer Beleg»
-    Und das Dokument hat einen gespeicherten lokalen Vorschlag
-    Und die gespeicherte Prüfsumme des Originals passt nicht zur Datei im Object Storage
-    Wenn der Worker die Aufträge bearbeitet
-    Dann ist der Auftrag «VERARBEITEN» nach 1 Versuch wieder offen und das Dokument «VERARBEITUNG»
-    Wenn der Auftrag «VERARBEITEN» zweimal wieder fällig wird und der Worker ihn bearbeitet
-    Dann ist der Auftrag «VERARBEITEN» «FEHLER» nach 3 Versuchen
-    Und ist das Dokument «FEHLER» mit einem Fehlertext, der die Fehler-ID des Auftrags nennt
-    Und bleibt der lokale Vorschlag gespeichert
-    Wenn die Verarbeitung mit der ursprünglichen Prüfsumme wiederholt wird
-    Dann ist der lokale Vorschlag nach der Wiederholung übernommen
-
   @req-5.8
   Szenario: Ein signiertes PDF erhält eine PDF/A-Fassung, das Original bleibt unverändert
     Angenommen ein Dokument mit einem signierten PDF

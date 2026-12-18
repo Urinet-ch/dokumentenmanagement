@@ -272,7 +272,7 @@ public class LokaleVorschlagAuswertung {
             boolean fristErreicht = false;
             try {
                 qr = ocr.seitenbilder(pdfa, new OcrPort.Render(renderSeitenMax, false, renderPixelMax,
-                        rest(ende)), seiten -> extraktion.qr(id, seiten));
+                        rest(ende)), seiten -> extraktion.qr(id, seiten, ende));
                 if (typ.istBild()) {
                     bild = ocr.seitenbilder(pdfa, new OcrPort.Render(renderSeitenMax, true, renderPixelMax,
                             rest(ende)), seiten -> extraktion.bild(id, seiten));

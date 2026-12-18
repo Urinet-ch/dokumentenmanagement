@@ -8,6 +8,40 @@ Ergänzung F1 am 17.11.2026 (Aufgabe 12.3 Teil 2, aufbauend auf #253 und #263; e
 
 «Lücke» bezeichnet hier eine fehlende Sicherheitsabdeckung oder eine nicht umgesetzte Funktion. Sie ist nicht gleichbedeutend mit einer bestätigten ausnutzbaren Schwachstelle. In den vorhandenen Lese-, Datei-, Feed- und Chat-Endpunkten wurde kein hoch oder kritisch eingestufter, bestätigter Befund festgestellt.
 
+## Nachtrag: Import, QR-Rechnung und Korrekturquote (18.12.2026)
+
+Abgleich von Endpunktinventar, Code und vorhandenen Tests auf `origin/main` bei `0b40e7347`.
+Die folgenden Belege ergänzen die Webseiten-Prüfung; sie sind keine neue ZAP-Baseline.
+Szenario-Tags gelten jeweils innerhalb der angegebenen Spec.
+
+| Weg | Vertrag und Grenzen |
+|---|---|
+| Upload | `POST /api/v1/dokumente`: A1 oder Scope `import`; der Multipart-Teil `vorschlag` ist ausschliesslich mit `import`, für genau eine Datei und mit passender SHA-256-Prüfsumme zulässig. Format `urinet-vorschlag-v1`, höchstens 64 KiB; ungültig: 422 `VORSCHLAG_UNGUELTIG`. Standardgrenzen: 50 MB je Datei und 500 MB je Anfrage. |
+| Quellen und Läufe | `GET /api/v1/quellen` und `GET /api/v1/quellen/{code}/laeufe`: A27; Start `POST /api/v1/quellen/{code}/laeufe` und Abschluss `POST /api/v1/quellen/laeufe/{laufId}/abschliessen`: A28 oder Scope `import`. Registerpflege benötigt A28. `POST /api/v1/dokumente/pruefsummen`: A1 oder Scope `import`, höchstens 1000 Prüfsummen. |
+| QR-Rechnung | Prüfung und Dublettenregel laufen bei der Verarbeitung, nicht über einen eigenen QR-Endpunkt. Hinweise erscheinen im Dokumentvorschlag; Dubletten über `GET /api/v1/dubletten`. Die Regel `QR_KONTO_REFERENZ` ist inzwischen umgesetzt. |
+| Korrekturquote | Die lokale Quote wird intern getrennt nach Mandant und Feld gezählt; es gibt dafür keinen mandantenbezogenen REST-Endpunkt. |
+
+Das Inventar weist für Upload, Start und Abschluss den allgemeinen Authentifizierungsnachweis aus;
+dieser allein belegt weder Scope noch Mandantentrennung. Die nachfolgenden Nachweise sind ergänzend
+und nach ihrem jeweiligen Prüfgegenstand benannt.
+
+| Risiko | Vorhandener Nachweis für die neuen Wege |
+|---|---|
+| API1 | `sicherheit/mandanten-neue-wege.feature` (Spec 03, `@req-1.4 @req-9.1`): Importvorschlag, Quelllauf und lokale Quote je Mandant; `DublettenQrIntegrationTest.codeEinesAnderenMandantenErzeugtKeineDubletteUndKeinenKandidaten`. |
+| API2 | `ApiTokenPruefungTest.importTokenIstBisZumAblaufzeitpunktGueltigAberNichtDanach` und `.falschesGeheimnisOderWiderrufenErgibtLeer` prüfen die gemeinsame Tokenprüfung. |
+| API3 | `LokalerVorschlagUploadTest.formatGroesseUndMehrfacheVorschlaegeWerdenAbgelehnt`; `DokumentVorschlagSicherheitTest.steuerVorschlaegeNurMitSteuerrechtInDokumentUndEingangskorb` und `WebseitenErfassungSteuerVorschlagTest.detailsGebenKeineSteuerVorschlaegeOderSicherheitenAus` prüfen auch den QR-Filter der Antworten. |
+| API4 | `LokalerVorschlagUploadTest.vorschlagAnDerGrenzeBleibtAuchMitFehlendemWertGueltig` und `.formatGroesseUndMehrfacheVorschlaegeWerdenAbgelehnt`; `QrPruefungTest.grenzenVorDemZerlegen`; `quellen.feature` (Spec 09, `@req-10.6 @req-10.9`, Prüfsummen-Abfrage). |
+| API5 | `LokalerVorschlagUploadTest.vorschlagNurMitImportTokenUndUploadOhneVorschlagUnveraendert`; `quellen.feature` (Spec 09, `@req-10.9`, Registerzugriff; `@req-10.8 @req-15.2`, A27/A28 je Rolle). |
+| API6 | `quellen.feature` (Spec 09, `@req-10.3 @req-10.4 @req-10.7 @req-10.9`, echter Lauf; `@req-10.5 @req-10.9`, Trockenlauf); `qr-rechnung.feature` (Spec 14, `@req-5.1 @req-5.5`, Dublettenregel). |
+| API7 | `VorschlagsdateiJsonTest.fehlerhafteFormateWerdenOhneInhalteAbgelehnt` prüft das Vorschlagsformat; der Beleg betrifft die Eingabeprüfung. |
+| API8 | `MicrometerKorrekturZaehlerTest.nurFeldUndMandantAlsTags` und `.lokaleQuoteIstVonModellUndMandantGetrennt` prüfen die Kennzahlen im Registry-Test. |
+| API9 | `EndpunktWaechterTest.jederEndpunktFragtDieRegelAb` und `.openApiOperationenSindDurchDieRechtematrixAbgedeckt` prüfen die statischen Deklarationen; das Inventar nennt die konkreten Operationen. |
+| API10 | `lokaler-vorschlag.feature` (Spec 09, `@req-17.3`, Verarbeitung ohne Modellaufruf); `ErfassungQrTest.ungueltigerCodeKommtNichtInDenPrompt`; `qr-rechnung.feature` (Spec 14, `@req-1.3 @req-1.6`, Prüfhinweis). |
+
+Für die Anzeige der QR-Herkunft und Prüfhinweise ergänzt `qr-eingangskorb-pwa.feature`
+(Spec 14, `@req-6.1 @req-6.2`) den Nachweis. Die Szenarien und Tests sind vorhandene
+Belege, keine Aussage über einen erneuten Testlauf.
+
 ## Abdeckung der Punkte aus Req 9.2
 
 | Punkt | Befund | Beleg oder Folgeaufgabe |

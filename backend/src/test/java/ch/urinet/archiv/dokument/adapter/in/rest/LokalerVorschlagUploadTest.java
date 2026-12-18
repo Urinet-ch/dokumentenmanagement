@@ -15,6 +15,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -175,6 +176,46 @@ class LokalerVorschlagUploadTest {
         assertThat(ohne.statusCode()).as(ohne.asString()).isEqualTo(202);
         assertThat(ohne.jsonPath().getMap("[0]")).doesNotContainKey("vorschlag");
         zweiter.add(UUID.fromString(ohne.jsonPath().getString("[0].id")));
+    }
+
+    @Test
+    @Tag("spec-09")
+    @Tag("req-17.2")
+    void vorschlagMitMandantenangabeWirdNichtAngenommen() throws Exception {
+        byte[] pdf = Testdateien.pdf();
+        String token = tokens.erstellen("urinet", "Vorschlagstest", "import").token().text();
+        String json = json(pdf);
+        for (String vorschlag : List.of(
+                json.replace("\"felder\":{}", "\"mandant\":\"vhf-gsk\",\"felder\":{}"),
+                json.replace("\"felder\":{}", "\"felder\":{\"mandant\":{\"wert\":\"vhf-gsk\"}}"))) {
+            var antwort = given().auth().oauth2(token)
+                    .multiPart("dateien", "beleg.pdf", pdf, "application/pdf")
+                    .multiPart(new MultiPartSpecBuilder(vorschlag).controlName("vorschlag")
+                            .mimeType("application/json").build())
+                    .when().post("/api/v1/dokumente");
+            if (antwort.statusCode() == 202 && "NEU".equals(antwort.jsonPath().getString("[0].status"))) {
+                urinet.add(UUID.fromString(antwort.jsonPath().getString("[0].id")));
+            }
+            assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(422);
+            assertThat(antwort.jsonPath().getString("fehlercode")).isEqualTo("VORSCHLAG_UNGUELTIG");
+        }
+    }
+
+    @Test
+    @Tag("spec-09")
+    @Tag("req-17.1")
+    void vorschlagMitGeneratorTokenWirdNichtAngenommen() throws Exception {
+        byte[] pdf = Testdateien.pdf();
+        String token = tokens.erstellen("urinet", "Vorschlagstest", "generator").token().text();
+        var antwort = given().auth().oauth2(token)
+                .multiPart("dateien", "beleg.pdf", pdf, "application/pdf")
+                .multiPart(new MultiPartSpecBuilder(json(pdf)).controlName("vorschlag")
+                        .mimeType("application/json").build())
+                .when().post("/api/v1/dokumente");
+        if (antwort.statusCode() == 202 && "NEU".equals(antwort.jsonPath().getString("[0].status"))) {
+            urinet.add(UUID.fromString(antwort.jsonPath().getString("[0].id")));
+        }
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(403);
     }
 
     @Test

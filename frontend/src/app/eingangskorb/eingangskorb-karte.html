@@ -45,6 +45,11 @@
     @if (d.seitenvermerke?.length) {
       <app-scanqualitaet [dokumentId]="d.id" [vermerke]="d.seitenvermerke" />
     }
+    @if (qrHinweis(); as hinweis) {
+      <div class="hinweis warnung" role="status" data-test="qr-hinweis">
+        <app-symbol name="warnung" /><p>{{ hinweis }}</p>
+      </div>
+    }
     @if (angaben().length > 0) {
       <dl class="vorschlag">
         @for (zeile of angaben(); track zeile.feld) {
@@ -56,6 +61,9 @@
             <dt class="beschriftung">{{ feldText(zeile.feld) }}</dt>
             <dd class="wert">
               {{ zeile.wert }}
+              @if (qrHerkunft(zeile.feld)) {
+                <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+              }
               @if (bittePruefen(zeile.feld)) {
                 <span class="pruefen" data-test="bitte-pruefen">{{ texte.bittePruefen }}</span>
               }
@@ -65,7 +73,12 @@
       </dl>
     }
     @if (erkannterPartner(); as name) {
-      <p class="nebentext" data-test="partner-vorschlag">{{ texte.partnerVorschlag(name) }}</p>
+      <p class="nebentext" data-test="partner-vorschlag">
+        {{ texte.partnerVorschlag(name) }}
+        @if (qrHerkunft('partnerName', name)) {
+          <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+        }
+      </p>
     }
     @if (steuerVorschlaege().length > 0) {
       <section
@@ -375,6 +388,9 @@
                 <span aria-hidden="true"> *</span>
               }
             </label>
+            @if (qrHerkunft('datum')) {
+              <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+            }
             <input
               [id]="d.id + '-datum'"
               type="date"
@@ -427,6 +443,9 @@
               @if (erkannterPartner(); as name) {
                 <p class="nebentext" [id]="d.id + '-partner-vorschlag'">
                   {{ texte.partnerVorschlag(name) }}.
+                  @if (qrHerkunft('partnerName', name)) {
+                    <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+                  }
                 </p>
               }
               @if (treffer(); as liste) {
@@ -542,6 +561,9 @@
                   <span aria-hidden="true"> *</span>
                 }
               </label>
+              @if (qrHerkunft(f.feld)) {
+                <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+              }
               <input
                 [id]="d.id + '-' + f.feld"
                 [type]="f.typ"

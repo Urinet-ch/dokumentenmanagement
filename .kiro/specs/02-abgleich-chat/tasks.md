@@ -152,6 +152,33 @@ Alle Aufgaben dieser Welle bleiben stehen, damit die Nummern stabil sind und der
   - OD-13 ist mit `jahresexport.feature` und `JdbcExportBelegeTest` belegt. `chat-freischaltung-pwa.feature` belegt 6.1 und 15.9 gegen das echte Archiv mit simuliertem Sprachmodell; Gesprächsliste und Analysevorschläge prüfen ergänzend `chat-schnittstelle.feature` und `wissen/chat-echt.feature`.
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
 
+## Welle 38 — Sammelpostfach mit Zuordnung über den Betreff (Requirement 16)
+- [ ] 38.1 Sammelpostfach und Zuordnung [Backend] [QA]
+  - Herkunft: Auftrag Fabian 18.12.2026; Requirement 16.1–16.4, 16.6, 16.7
+  - Konfiguration des Sammelpostfachs im Schema `public` (verschlüsseltes Passwort wie `integration_mail`), Admin-Kommando
+    `archiv mail sammelpostfach einrichten|abschalten`; Zulassungsliste je Mandant als eigene Tabelle; additives Changeset
+    **235** vormerken, Nummer bei Umsetzung erneut prüfen. Abruf, Zuordnung über den Betreff, Quarantäne-Gründe, Übergabe an
+    die bestehende Verarbeitung im Zielmandanten, Message-ID über alle Mandanten eindeutig.
+  - GreenMail-Szenarien nach 16.7 mit `@spec-02 @req-16.x`; Mandantentrennung im Tag-Verbund `MandantenIsolationIT`.
+  - _Anforderungen: 16.1, 16.2, 16.3, 16.4, 16.6, 16.7_
+  - _Abhängig von: Requirement 1 (umgesetzt)_
+
+- [ ] 38.2 Zulassungsliste in den Mandanten-Einstellungen [Backend] [Frontend] [QA]
+  - Herkunft: Auftrag Fabian 18.12.2026; Requirement 16.5
+  - REST-Endpunkte für Lesen, Hinzufügen und Entfernen (nur Rolle Inhaber), Protokolleintrag; Bereich «E-Mail-Eingang» in
+    den Mandanten-Einstellungen nach den Gestaltungsregeln; Benutzeranleitung nachführen.
+  - Browser-Szenarien für Inhaber und Geschäftsstelle (403), Validierung der Adresse, Höchstzahl; UI-Abnahme 375/1280 px,
+    hell/dunkel, axe.
+  - _Anforderungen: 16.5_
+  - _Abhängig von: 38.1_
+
+- [ ] 38.3 Sammelpostfach einrichten und umstellen [Fabian] [Infra]
+  - Nach Deploy von 38.1/38.2: Postfach des Mandanten `urinet` abschalten, Sammelpostfach mit derselben Adresse einrichten,
+    Zulassungslisten beider Mandanten in den Einstellungen pflegen. DMARC-Eintrag für `urinet.ch` anlegen, falls Absender
+    dieser Domain zugelassen werden. Je Mandant eine synthetische Testmail; Ergebnis ohne Inhalte festhalten.
+  - _Anforderungen: 16.1, 16.3_
+  - _Abhängig von: 38.1, 38.2_
+
 ## Optionen
 Optionale Aufgaben tragen die Nummern `O.<n>` (ohne Welle), damit sie nicht mit den Aufgaben 10.x von Spec 03 kollidieren. Spec 04 belegt die Nummern O.4–O.6.
 
