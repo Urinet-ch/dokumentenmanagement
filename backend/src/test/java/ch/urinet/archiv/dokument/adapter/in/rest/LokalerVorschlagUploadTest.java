@@ -4,10 +4,13 @@ import ch.urinet.archiv.ablage.TestAblage;
 import ch.urinet.archiv.dokument.Testdateien;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.ki.application.KorrekturZaehlerPort;
+import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
+import com.github.tomakehurst.wiremock.WireMockServer;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.builder.MultiPartSpecBuilder;
@@ -18,13 +21,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,6 +39,7 @@ class LokalerVorschlagUploadTest {
     @Inject MandantProvisionierung provisionierung;
     @Inject MandantRegister register;
     @Inject ApiTokenVerwaltung tokens;
+    @Inject KorrekturZaehlerPort zaehler;
     @Inject Instance<AgroalDataSource> datenbank;
 
     private final List<UUID> urinet = new ArrayList<>();
@@ -216,6 +223,71 @@ class LokalerVorschlagUploadTest {
             urinet.add(UUID.fromString(antwort.jsonPath().getString("[0].id")));
         }
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(403);
+    }
+
+    @Test
+    void vorschlagMitAdresseBeimUpload() throws Exception {
+        WireMockServer ziel = new WireMockServer(options().dynamicPort()
+                .bindAddress(InetAddress.getLoopbackAddress().getHostAddress()));
+        ziel.start();
+        try {
+            byte[] pdf = Testdateien.pdf();
+            String token = tokens.erstellen("urinet", "Vorschlagstest", "import").token().text();
+            String adresse = ziel.baseUrl() + "/probe";
+            String grundlage = json(pdf);
+            String ungueltig = grundlage.replace("\"felder\":{}",
+                    "\"url\":\"" + adresse + "\",\"felder\":{}");
+            var abgelehnt = given().auth().oauth2(token)
+                    .multiPart("dateien", "beleg.pdf", pdf, "application/pdf")
+                    .multiPart(new MultiPartSpecBuilder(ungueltig).controlName("vorschlag")
+                            .mimeType("application/json").build())
+                    .when().post("/api/v1/dokumente");
+            if (abgelehnt.statusCode() == 202 && "NEU".equals(abgelehnt.jsonPath().getString("[0].status"))) {
+                urinet.add(UUID.fromString(abgelehnt.jsonPath().getString("[0].id")));
+            }
+            assertThat(abgelehnt.statusCode()).isEqualTo(422);
+            assertThat(abgelehnt.jsonPath().getString("fehlercode")).isEqualTo("VORSCHLAG_UNGUELTIG");
+
+            String text = grundlage.replace("\"felder\":{}",
+                    "\"felder\":{\"titel\":{\"wert\":\"" + adresse + "\"}}");
+            var angenommen = given().auth().oauth2(token)
+                    .multiPart("dateien", "beleg.pdf", pdf, "application/pdf")
+                    .multiPart(new MultiPartSpecBuilder(text).controlName("vorschlag")
+                            .mimeType("application/json").build())
+                    .when().post("/api/v1/dokumente");
+            if (angenommen.statusCode() == 202 && "NEU".equals(angenommen.jsonPath().getString("[0].status"))) {
+                urinet.add(UUID.fromString(angenommen.jsonPath().getString("[0].id")));
+            }
+            assertThat(angenommen.statusCode()).isEqualTo(202);
+            assertThat(angenommen.jsonPath().getString("[0].vorschlag")).isEqualTo("ANGENOMMEN");
+            assertThat(ziel.getAllServeEvents()).isEmpty();
+        } finally {
+            ziel.stop();
+        }
+    }
+
+    @Test
+    void lokaleKorrekturquoteImInternenMonitoring() {
+        zaehler.zaehlenLokal(new MandantCode("urinet"), Set.of(Feld.TITEL), Set.of(Feld.TITEL));
+        zaehler.zaehlenLokal(new MandantCode("vhf-gsk"), Set.of(Feld.TITEL), Set.of());
+        List<String> anmeldungen = new ArrayList<>();
+        for (String benutzer : List.of("inhaber-urinet", "mitarbeiter-urinet", "treuhaender-urinet",
+                "inhaber-vhf-gsk", "geschaeftsstelle-vhf-gsk")) {
+            anmeldungen.add(Testanmeldung.token(benutzer));
+        }
+        for (String mandant : List.of("urinet", "vhf-gsk")) {
+            for (String scope : List.of("import", "generator")) {
+                anmeldungen.add(tokens.erstellen(mandant, "Kennzahlentest", scope).token().text());
+            }
+        }
+        for (String anmeldung : anmeldungen) {
+            String metriken = given().auth().oauth2(anmeldung).when().get("/q/metrics")
+                    .then().statusCode(200).extract().asString();
+            for (String mandant : List.of("urinet", "vhf-gsk")) {
+                assertThat(metriken).containsPattern("(?m)^archiv_ki_lokal_feld_korrekturquote\\{"
+                        + "(?=[^}]*feld=\"titel\")(?=[^}]*mandant=\"" + mandant + "\")[^}]*}");
+            }
+        }
     }
 
     @Test
