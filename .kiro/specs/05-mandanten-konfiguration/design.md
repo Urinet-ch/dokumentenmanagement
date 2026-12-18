@@ -154,8 +154,11 @@ Klassifikationen. Sie reichen deshalb für die Abnahme nach 8.9 nicht aus.
 
 **Empfohlener Ablauf:** Der Betreiber startet nur bei `kiFreigegeben = false` einen mandantengebundenen Lauf mit
 Betreiber, Höchstzahl 20–30 und ausdrücklichem Ablaufzeitpunkt; Start und Abbruch nur per Admin-Kommando, nicht per
-API oder Konfigurationsdatei. Pro Mandant höchstens ein offener Lauf. Erfasst wird eine Lauf-ID, die Grenzen und der
-Status. Der Lauf ist keine Konfigurationsfreigabe und ändert weder `kiFreigegeben` noch dessen Exportwert.
+API oder Konfigurationsdatei. Pro Mandant höchstens ein aktiver Lauf (`OFFEN` oder `GRENZE_ERREICHT`); ein partieller
+Unique-Index schützt diese Invariante auch bei parallelen Starts. Beim Start werden abgelaufene Läufe als
+`ABGELAUFEN` und Läufe mit erreichter Dokumentgrenze als `ABGESCHLOSSEN` protokolliert. Erfasst wird eine Lauf-ID,
+die Grenzen und der Status. Der Lauf ist keine Konfigurationsfreigabe und ändert weder `kiFreigegeben` noch dessen
+Exportwert.
 
 Geeignete Dokumente werden dem Lauf vor dem KI-Aufruf eindeutig zugeordnet; eine transaktionale Reservierung je
 Lauf und Dokument begrenzt die Anzahl unterschiedlicher Dokumente auch bei parallelen Workern. Wiederholungen
@@ -165,6 +168,8 @@ und Nachfrage, werden Lauf, Mandant, Dokumentzuordnung, Abbruch und Frist erneut
 beginnt kein neuer Aufruf; bereits laufende Aufrufe dürfen enden und bleiben als Probe gekennzeichnet.
 Nicht ausgeführte oder erfolglose Dokumente gehen ohne KI-Vorschlag in den Eingangskorb; sie zählen nicht als
 bewertet. Die bestehenden Rechte, Verarbeitungsschranken und der zulässige KI-Dienst bleiben unverändert.
+Bis Aufgabe 18.7 Marker und Feldbewertungen im Eingangskorb anzeigt, darf der Betreiber keinen Probelauf im Betrieb
+starten; das Admin-Kommando gibt beim Start eine deutliche Warnung aus.
 
 Der Probe-Marker und die Laufzuordnung werden mit dem Vorschlag gespeichert und über die bestehenden
 Dokumentantworten an den Eingangskorb geliefert. Der Marker bleibt auch nach Laufende und Freigabe sichtbar.

@@ -28,6 +28,12 @@ Funktionalität: KI-Probelauf und Abnahmenachweis
     Wenn beide Dokumente parallel im Probelauf reserviert werden
     Dann sind beide Dokumente je einmal im Probelauf reserviert
 
+  @req-8.10
+  Szenario: Zwei parallele Starts öffnen genau einen Probelauf
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Wenn der Betreiber zwei Probeläufe gleichzeitig startet
+    Dann ist genau ein Probelauf offen
+
   @req-8.4 @req-8.10
   Szenario: Ohne Freigabe und ohne aktiven Probelauf wird kein KI-Aufruf gestartet
     Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
@@ -46,6 +52,25 @@ Funktionalität: KI-Probelauf und Abnahmenachweis
     Dann sind genau 20 Dokumente im Probelauf reserviert
     Und der Betreiber den Probelauf beendet
     Und der Probelauf ist als abgebrochen gespeichert
+
+  @req-8.10 @req-8.13
+  Szenario: Ein abgelaufener Lauf wird beim nächsten Start abgeschlossen
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Und der Betreiber startet einen Probelauf für den Mandanten
+    Und der Probelauf ist abgelaufen
+    Wenn der Betreiber einen neuen Probelauf startet
+    Dann ist der frühere Probelauf abgelaufen und der neue offen
+
+  @req-8.10 @req-8.13
+  Szenario: Nach der Dokumentgrenze wird kein weiterer KI-Aufruf zugelassen und ein neuer Lauf startet
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Und der Betreiber startet einen Probelauf für den Mandanten
+    Und 21 synthetische Dokumente werden für den Probelauf vorbereitet
+    Wenn die 21 Dokumente reserviert werden
+    Dann sind genau 20 Dokumente im Probelauf reserviert
+    Und wird für das Dokument ausserhalb der Grenze kein weiterer KI-Aufruf erlaubt
+    Wenn der Betreiber einen neuen Probelauf startet
+    Dann ist der frühere Probelauf abgeschlossen und für weitere KI-Aufrufe gesperrt
 
   @req-8.10 @req-8.11 @req-8.12 @req-8.13
   Szenario: Ein freizugebender Mandant erhält einen markierten und nicht übernommenen Probelauf-Vorschlag
