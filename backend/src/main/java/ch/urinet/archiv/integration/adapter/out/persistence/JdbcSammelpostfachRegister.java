@@ -106,7 +106,7 @@ public class JdbcSammelpostfachRegister implements SammelpostfachRegister {
     public boolean alsSammelpostfachEingerichtet(Postfach postfach) {
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
-                     "select exists (select 1 from public.sammelpostfach where lower(host) = lower(?) "
+                     "select exists (select 1 from public.sammelpostfach where aktiv and lower(host) = lower(?) "
                              + "and port = ? and lower(benutzer) = lower(?))")) {
             abfrage.setString(1, postfach.host());
             abfrage.setInt(2, postfach.port());
