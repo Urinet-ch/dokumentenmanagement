@@ -403,7 +403,7 @@ public class ImapPostfach implements PostfachPort {
                 } catch (MailTeile.GrenzeUeberschritten e) {
                     LOG.warn("Mail-Eingang: Nachricht wegen Grenze der Zerlegung abgelehnt");
                     verarbeiter.zerlegungAbgelehnt(messageId(kopie, eml),
-                            MailTeile.absenderpruefung(kopie, authservId));
+                            MailTeile.absenderpruefung(kopie, authservId), MailTeile.absender(kopie));
                     return Ziel.QUARANTAENE;
                 }
                 Optional<Date> datum = Optional.ofNullable(kopie.getSentDate())

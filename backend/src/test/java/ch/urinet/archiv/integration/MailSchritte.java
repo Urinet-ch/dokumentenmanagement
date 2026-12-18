@@ -117,6 +117,7 @@ public class MailSchritte {
     private final Map<String, Long> vorher = new HashMap<>();
     private final Map<String, Set<UUID>> vorhandeneDokumente = new HashMap<>();
     private final Map<String, String> sammelpostfachErwartung = new HashMap<>();
+    private final Set<String> sammelpostfachWeitereQuarantaene = new HashSet<>();
     private final Map<String, List<String>> vorherigeGlobaleAbsender = new HashMap<>();
     private final List<String> sammelpostfachMessageIds = new ArrayList<>();
     private final List<String> sammelpostfachAbsender = new ArrayList<>();
@@ -225,6 +226,7 @@ public class MailSchritte {
                 }
             }
             sammelpostfachErwartung.clear();
+            sammelpostfachWeitereQuarantaene.clear();
             vorherigeGlobaleAbsender.clear();
             sammelpostfachMessageIds.clear();
             sammelpostfachAbsender.clear();
@@ -255,17 +257,10 @@ public class MailSchritte {
         sammelpostfachEinrichten.einrichten(TestPostfach.HOST, TestPostfach.port(), sammelpostfach.login(),
                 sammelpostfach.passwort());
         sammelpostfachAbsender.addAll(List.of("privat-sammel@example.invalid", "firma-sammel@example.invalid"));
-        try (Connection verbindung = datenbank.get().getConnection();
-             PreparedStatement einfuegen = verbindung.prepareStatement(
-                     "insert into public.mail_absender (adresse, mandant_code) values (?, ?)")) {
-            einfuegen.setString(1, sammelpostfachAbsender.get(0));
-            einfuegen.setString(2, "urinet");
-            einfuegen.addBatch();
-            einfuegen.setString(1, sammelpostfachAbsender.get(1));
-            einfuegen.setString(2, "vhf-gsk");
-            einfuegen.addBatch();
-            einfuegen.executeBatch();
-        }
+        assertThat(sammelpostfachRegister.absenderSpeichern(new MandantCode("urinet"),
+                Zulassungsliste.aus(List.of(sammelpostfachAbsender.get(0))))).isTrue();
+        assertThat(sammelpostfachRegister.absenderSpeichern(new MandantCode("vhf-gsk"),
+                Zulassungsliste.aus(List.of(sammelpostfachAbsender.get(1))))).isTrue();
     }
 
     @Angenommen("das Sammelpostfach-Log wird mitgeschnitten")
@@ -306,7 +301,10 @@ public class MailSchritte {
             MimeMessage mail = nachricht(absender, betreff, null, "Synthetischer Beleg.",
                     List.of(new Teil("sammelpostfach.pdf", Testdateien.pdf(), "application/pdf")));
             zustellenSammelpostfach(mail, id, bestaetigt);
-            sammelpostfachErwartung.putIfAbsent(id, ziel);
+            String vorher = sammelpostfachErwartung.putIfAbsent(id, ziel);
+            if (vorher != null && !vorher.equals(ziel) && ziel.equals("QUARANTAENE")) {
+                sammelpostfachWeitereQuarantaene.add(id);
+            }
         }
     }
 
@@ -321,7 +319,8 @@ public class MailSchritte {
             String id = fall.getKey();
             String ziel = fall.getValue();
             assertThat(wert("select count(*) from public.mail_message_id where message_id_sha256 = ?",
-                    MailKopf.sha256(MailKopf.messageId(id).orElseThrow()))).isEqualTo(1);
+                    MailKopf.sha256(MailKopf.messageId(id).orElseThrow())))
+                    .isEqualTo(ziel.equals("QUARANTAENE") ? 0 : 1);
             if (ziel.equals("QUARANTAENE")) {
                 assertThat(sammelpostfach.ordner("Quarantaene")).contains(id);
                 assertThat(dokumentIds("urinet", id)).isEmpty();
@@ -337,6 +336,7 @@ public class MailSchritte {
                 assertThat(dokumentIds(andererMandant, id)).isEmpty();
             }
         }
+        assertThat(sammelpostfach.ordner("Quarantaene")).containsAll(sammelpostfachWeitereQuarantaene);
         assertThat(sammelpostfach.ordner("INBOX")).isEmpty();
         List<String> quaranteneProtokolle = mailEintraege().stream()
                 .filter(e -> e.getLoggerName().endsWith("SammelpostfachNachricht"))

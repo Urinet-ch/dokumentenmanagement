@@ -83,11 +83,21 @@ public class SammelpostfachAbruf {
                         }
 
                         @Override
-                        public void zerlegungAbgelehnt(String messageId, Absenderpruefung pruefung) {
-                            SammelpostfachQuarantaeneGrund grund = pruefung.bestaetigt()
-                                    ? SammelpostfachQuarantaeneGrund.ABSENDER
-                                    : SammelpostfachQuarantaeneGrund.NICHT_BESTAETIGT;
-                            nachricht.ablehnen(messageId, grund);
+                        public void zerlegungAbgelehnt(String messageId, Absenderpruefung pruefung,
+                                                       Optional<String> absender) {
+                            Optional<MandantCode> ziel = pruefung.bestaetigt()
+                                    ? absenderZuordnung.mandant(absender) : Optional.empty();
+                            if (ziel.isPresent() && mandanten.aktive().stream()
+                                    .anyMatch(m -> m.code().equals(ziel.get()))) {
+                                kontext.mit(ziel.get(), () -> {
+                                    nachricht.zerlegungAbgelehnt(ziel.get(), messageId, pruefung);
+                                    return null;
+                                });
+                            } else {
+                                nachricht.ablehnen(messageId, pruefung.bestaetigt()
+                                        ? SammelpostfachQuarantaeneGrund.ABSENDER
+                                        : SammelpostfachQuarantaeneGrund.NICHT_BESTAETIGT);
+                            }
                         }
                     });
             if (abruf.verarbeitet() + abruf.gescheitert() > 0) {
@@ -108,6 +118,9 @@ public class SammelpostfachAbruf {
             return nachricht.ablehnen(mail, SammelpostfachQuarantaeneGrund.ABSENDER);
         }
         Optional<MandantCode> zugeordnet = absenderZuordnung.mandant(adresse);
+        if (nachricht.abweichendeZuordnung(mail, adresse.get(), zugeordnet)) {
+            return nachricht.ablehnen(mail, SammelpostfachQuarantaeneGrund.MESSAGE_ID_ABSENDER_ABWEICHEND);
+        }
         if (zugeordnet.isEmpty()) {
             return nachricht.ablehnen(mail, SammelpostfachQuarantaeneGrund.ABSENDER);
         }

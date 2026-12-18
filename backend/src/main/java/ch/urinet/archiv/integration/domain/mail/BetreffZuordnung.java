@@ -22,7 +22,7 @@ public final class BetreffZuordnung {
 
     /** Der Aufrufer prüft, ob der ermittelte Mandant aktiv ist. */
     public static Optional<String> mandant(String betreff) {
-        if (betreff == null) {
+        if (betreff == null || !betreff.chars().allMatch(c -> c < 128)) {
             return Optional.empty();
         }
         Matcher leerraum = LEERRAUM.matcher(betreff);

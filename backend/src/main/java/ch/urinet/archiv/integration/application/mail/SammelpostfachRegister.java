@@ -22,11 +22,16 @@ public interface SammelpostfachRegister {
 
     Optional<MandantCode> mandantFuerAbsender(String adresse);
 
-    Optional<PostfachPort.Ziel> mailZiel(String messageIdSha256);
+    record MailEintrag(String absender, MandantCode mandant, PostfachPort.Ziel ziel) {
+    }
 
-    boolean mailMessageEintragen(String messageIdSha256);
+    Optional<MailEintrag> mailEintrag(String messageIdSha256);
+
+    boolean mailMessageEintragen(String messageIdSha256, String absender, MandantCode mandant);
 
     void mailZielSetzen(String messageIdSha256, PostfachPort.Ziel ziel);
+
+    void mailMessageLoeschen(String messageIdSha256);
 
     void speichern(Postfach postfach, byte[] passwortVerschluesselt);
 

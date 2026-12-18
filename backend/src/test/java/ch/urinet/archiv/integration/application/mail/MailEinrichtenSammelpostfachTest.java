@@ -1,6 +1,7 @@
 package ch.urinet.archiv.integration.application.mail;
 
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
+import ch.urinet.archiv.integration.adapter.in.kommando.MailKommando;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import ch.urinet.archiv.mandant.application.MandantRegister;
@@ -18,6 +19,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MailEinrichtenSammelpostfachTest {
+
+    @Test
+    void mehrAlsZwanzigAbsenderWerdenFachlichAbgelehnt() {
+        Konfiguration konfiguration = new Konfiguration();
+        SammelpostfachPort sammelpostfach = new SammelpostfachPort();
+        sammelpostfach.sammelpostfachEingerichtet = false;
+        MailEinrichten einrichten = new MailEinrichten(new Register(), konfiguration, schluessel(), sammelpostfach);
+        List<String> adressen = java.util.stream.IntStream.range(0, 21)
+                .mapToObj(i -> "a" + i + "@example.invalid").toList();
+
+        assertThatThrownBy(() -> einrichten.einrichten("probe", "imap.example.invalid", 993,
+                "archiv@example.invalid", "synthetisch", adressen))
+                .isInstanceOf(MailEinrichten.Fehler.class).hasMessageContaining("20");
+        assertThat(konfiguration.gespeichert).isFalse();
+        List<String> argumente = new java.util.ArrayList<>(List.of("einrichten", "probe", "imap.example.invalid",
+                Integer.toString(Postfach.STANDARD_PORT), "archiv@example.invalid"));
+        argumente.addAll(adressen);
+        try (var ausgabe = new java.io.PrintStream(new java.io.ByteArrayOutputStream())) {
+            assertThat(new MailKommando(einrichten).ausfuehren(argumente, () -> "test".toCharArray(), ausgabe))
+                    .isEqualTo(1);
+        }
+    }
 
     @Test
     void einMandantenpostfachDarfNichtDasselbeSammelpostfachkontoVerwenden() {
@@ -159,17 +182,21 @@ class MailEinrichtenSammelpostfachTest {
         }
 
         @Override
-        public Optional<Ziel> mailZiel(String messageIdSha256) {
+        public Optional<MailEintrag> mailEintrag(String messageIdSha256) {
             return Optional.empty();
         }
 
         @Override
-        public boolean mailMessageEintragen(String messageIdSha256) {
+        public boolean mailMessageEintragen(String messageIdSha256, String absender, MandantCode mandant) {
             return true;
         }
 
         @Override
         public void mailZielSetzen(String messageIdSha256, Ziel ziel) {
+        }
+
+        @Override
+        public void mailMessageLoeschen(String messageIdSha256) {
         }
 
         @Override

@@ -20,11 +20,15 @@
                 adresse text not null constraint mail_absender_pk primary key,
                 mandant_code text not null constraint mail_absender_mandant_fk references public.mandant(code),
                 erstellt timestamptz not null default clock_timestamp(),
-                constraint mail_absender_normalisiert_ck check (adresse = lower(btrim(adresse)))
+                constraint mail_absender_normalisiert_ck check (adresse = lower(btrim(adresse))
+                    and octet_length(adresse) = char_length(adresse))
             );
             create index mail_absender_mandant_ix on public.mail_absender (mandant_code);
             create table public.mail_message_id (
                 message_id_sha256 char(64) not null constraint mail_message_id_pk primary key,
+                absender text not null,
+                mandant_code text not null references public.mandant(code),
+                ziel text constraint mail_message_id_ziel_ck check (ziel is null or ziel = 'ARCHIVIERT'),
                 zeit timestamptz not null default clock_timestamp(),
                 constraint mail_message_id_sha256_ck check (message_id_sha256 ~ '^[0-9a-f]{64}$')
             );
@@ -93,6 +97,10 @@
 
                 if exists (select 1 from pg_temp.mail_absender_235_import where adresse = '') then
                     raise exception 'Changeset 235 abgebrochen: leere Zulassungsadresse';
+                end if;
+                if exists (select 1 from pg_temp.mail_absender_235_import
+                           where octet_length(adresse) != char_length(adresse)) then
+                    raise exception 'Changeset 235 abgebrochen: Zulassungsadresse ist nicht ASCII';
                 end if;
 
                 insert into public.mail_absender (adresse, mandant_code)

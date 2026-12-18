@@ -3,6 +3,7 @@ package ch.urinet.archiv.integration.application.mail;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Nachricht;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
 import ch.urinet.archiv.integration.domain.mail.MailKopf;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.SammelpostfachQuarantaeneGrund;
 import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -27,21 +28,37 @@ public class SammelpostfachNachricht {
         this.erfassen = erfassen;
     }
 
+    public boolean abweichendeZuordnung(Nachricht nachricht, String absender, Optional<MandantCode> mandant) {
+        String id = MailKopf.messageId(nachricht.messageId())
+                .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
+        return register.mailEintrag(MailKopf.sha256(id))
+                .filter(e -> !e.absender().equals(absender)
+                        || mandant.filter(m -> !m.equals(e.mandant())).isPresent())
+                .isPresent();
+    }
+
     @Transactional
     public Ziel erfassen(MandantCode mandant, Nachricht nachricht, String absender) {
         String id = MailKopf.messageId(nachricht.messageId())
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
         String hash = MailKopf.sha256(id);
-        Optional<Ziel> vorhanden = register.mailZiel(hash);
-        if (vorhanden.isPresent()) {
-            return vorhanden.get();
-        }
-        if (!register.mailMessageEintragen(hash)) {
-            return register.mailZiel(hash).orElseThrow(
+        if (!register.mailMessageEintragen(hash, absender, mandant)) {
+            SammelpostfachRegister.MailEintrag vorhanden = register.mailEintrag(hash).orElseThrow(
                     () -> new IllegalStateException("Sammelpostfach-Nachricht wird gleichzeitig verarbeitet"));
+            if (!vorhanden.absender().equals(absender) || !vorhanden.mandant().equals(mandant)) {
+                return ablehnen(id, SammelpostfachQuarantaeneGrund.MESSAGE_ID_ABSENDER_ABWEICHEND);
+            }
+            if (vorhanden.ziel() == null) {
+                throw new IllegalStateException("Sammelpostfach-Nachricht wird gleichzeitig verarbeitet");
+            }
+            return vorhanden.ziel();
         }
         Ziel ziel = erfassen.erfassen(mandant, nachricht, Zulassungsliste.aus(List.of(absender)));
-        register.mailZielSetzen(hash, ziel);
+        if (ziel == Ziel.QUARANTAENE) {
+            register.mailMessageLoeschen(hash);
+        } else {
+            register.mailZielSetzen(hash, ziel);
+        }
         return ziel;
     }
 
@@ -51,19 +68,16 @@ public class SammelpostfachNachricht {
     }
 
     @Transactional
+    public void zerlegungAbgelehnt(MandantCode mandant, String messageId, Absenderpruefung pruefung) {
+        erfassen.zerlegungAbgelehnt(mandant, messageId, pruefung);
+        ablehnen(messageId, SammelpostfachQuarantaeneGrund.ZERLEGUNG);
+    }
+
+    @Transactional
     public Ziel ablehnen(String messageId, SammelpostfachQuarantaeneGrund grund) {
         String id = MailKopf.messageId(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
         String hash = MailKopf.sha256(id);
-        Optional<Ziel> vorhanden = register.mailZiel(hash);
-        if (vorhanden.isPresent()) {
-            return vorhanden.get();
-        }
-        if (!register.mailMessageEintragen(hash)) {
-            return register.mailZiel(hash).orElseThrow(
-                    () -> new IllegalStateException("Sammelpostfach-Nachricht wird gleichzeitig verarbeitet"));
-        }
-        register.mailZielSetzen(hash, Ziel.QUARANTAENE);
         LOG.infof("Sammelpostfach in Quarantäne: nachricht=%s grund=%s", hash.substring(0, 12), grund.name());
         return Ziel.QUARANTAENE;
     }
