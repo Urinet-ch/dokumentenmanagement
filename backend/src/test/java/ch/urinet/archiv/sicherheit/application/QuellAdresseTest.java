@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.application;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -8,7 +9,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Quelladresse der Anfrage: X-Real-Ip zählt nur von einem Peer im konfigurierten Proxy-Netz (OWASP API4, F2). */
+/** Quelladresse der Anfrage (Spec 01, Req 16.28, Teilnachweis; OWASP API4, F2). */
 class QuellAdresseTest {
 
     private final QuellAdresse proxyNetz = new QuellAdresse(List.of("172.16.0.0/12", "::1/128"));
@@ -20,6 +21,8 @@ class QuellAdresseTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-16.28")
     void gefaelschterHeaderEinesFremdenPeersIstWirkungslos() {
         assertThat(proxyNetz.aufloesen("198.51.100.9", "203.0.113.17")).contains("198.51.100.9");
         assertThat(proxyNetz.aufloesen("172.32.0.1", "203.0.113.17")).as("knapp ausserhalb des Netzes")
