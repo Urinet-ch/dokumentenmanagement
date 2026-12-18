@@ -41,7 +41,7 @@ public record Zulassungsliste(Set<String> adressen) {
     public static String vollstaendigeAdresse(String adresse) {
         String sauber = normalisieren(adresse);
         int at = sauber.indexOf('@');
-        if (adresse == null || !adresse.chars().allMatch(c -> c < 128) || at < 1 || at > 64
+        if (adresse == null || !adresse.chars().allMatch(c -> c < 128) || sauber.length() > 254 || at < 1 || at > 64
                 || sauber.length() - at - 1 > 253 || !VOLLSTAENDIGE_ADRESSE.matcher(sauber).matches()) {
             throw new IllegalArgumentException("Ungültige Absenderadresse");
         }

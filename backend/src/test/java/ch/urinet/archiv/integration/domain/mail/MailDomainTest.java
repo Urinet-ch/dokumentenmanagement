@@ -55,12 +55,20 @@ class MailDomainTest {
     @Test
     void zulassungVerlangtVollstaendigeAdressenOhnePlatzhalter() {
         for (String adresse : List.of("example.invalid", "*@example.invalid", "?@example.invalid", "a@*.invalid",
-                "a..b@example.invalid", "a@example..invalid", "a@-example.invalid", "a@example.invalid-")) {
+                "a..b@example.invalid", "a@example..invalid", "a@-example.invalid", "a@example.invalid-",
+                "a b@example.invalid", "ä@example.invalid", "a".repeat(65) + "@example.invalid",
+                "a".repeat(64) + "@" + ("b".repeat(63) + ".").repeat(3) + "c")) {
             assertThatThrownBy(() -> Zulassungsliste.vollstaendigeAdresse(adresse))
                     .isInstanceOf(IllegalArgumentException.class);
         }
+        assertThatThrownBy(() -> Zulassungsliste.vollstaendigeAdresse(null))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThat(Zulassungsliste.vollstaendigeAdresse(" A+B@Example.invalid "))
                 .isEqualTo("a+b@example.invalid");
+        String grenze = "a".repeat(60) + "@" + ("b".repeat(63) + ".").repeat(3) + "c";
+        assertThat(Zulassungsliste.vollstaendigeAdresse(grenze)).isEqualTo(grenze);
+        assertThatThrownBy(() -> Zulassungsliste.vollstaendigeAdresse("a" + grenze))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
