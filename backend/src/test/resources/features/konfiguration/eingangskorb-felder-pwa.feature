@@ -51,6 +51,15 @@ Funktionalität: Felder je Dokumentart im Eingangskorb
     Und hat die Bestätigung keine Probenbewertungen
 
   @req-8.11
+  Szenario: Laufende Probelaufvorschläge sind bereits als Probe gekennzeichnet
+    Angenommen der Eingangskorb enthält:
+      | titel       | art      | datum      |
+      | Laufende Probe | QUITTUNG | 2026-11-02 |
+    Und der Vorschlag «Laufende Probe» ist eine Probe aus Lauf «lauf-aktiv»
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Dann zeigt der Eintrag «Laufende Probe» den Probelaufvorschlag dauerhaft als «Probe»
+
+  @req-8.11
   Szenario: Probelauf-Einträge bleiben nach Mandanten getrennt
     Angenommen das Archiv hat getrennte Probelauf-Einträge je Mandant
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
