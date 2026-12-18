@@ -80,6 +80,39 @@ class SammelpostfachAbrufTest {
     }
 
     @Test
+    void messageIdGiltUeberBeidePostfaecherInBeidenRichtungen() {
+        Register register = new Register();
+        Erfassung erfassung = new Erfassung();
+        SammelpostfachNachricht verarbeitung = new SammelpostfachNachricht(register, erfassung);
+        Zulassungsliste zulassung = Zulassungsliste.aus(List.of("privat@example.invalid"));
+        Nachricht zuerstMandant = mail("id-mandant", "privat@example.invalid", "Beleg", true);
+        Nachricht zuerstSammel = mail("id-sammel", "privat@example.invalid", "Beleg", true);
+
+        assertThat(verarbeitung.mandantenpostfachErfassen(URINET, zuerstMandant, zulassung))
+                .isEqualTo(Ziel.ARCHIVIERT);
+        assertThat(verarbeitung.erfassen(VHF_GSK, zuerstMandant, "privat@example.invalid"))
+                .isEqualTo(Ziel.QUARANTAENE);
+        assertThat(verarbeitung.erfassen(URINET, zuerstSammel, "privat@example.invalid"))
+                .isEqualTo(Ziel.ARCHIVIERT);
+        assertThat(verarbeitung.mandantenpostfachErfassen(VHF_GSK, zuerstSammel, zulassung))
+                .isEqualTo(Ziel.QUARANTAENE);
+        assertThat(erfassung.anzahl).isEqualTo(2);
+    }
+
+    @Test
+    void mandantenpostfachQuarantaeneReserviertKeineMessageId() {
+        Register register = new Register();
+        Erfassung erfassung = new Erfassung();
+        erfassung.ziel = Ziel.QUARANTAENE;
+        SammelpostfachNachricht verarbeitung = new SammelpostfachNachricht(register, erfassung);
+        Nachricht mail = mail("id-q", "privat@example.invalid", "Beleg", false);
+
+        assertThat(verarbeitung.mandantenpostfachErfassen(URINET, mail,
+                Zulassungsliste.aus(List.of("privat@example.invalid")))).isEqualTo(Ziel.QUARANTAENE);
+        assertThat(register.eintraege).isEmpty();
+    }
+
+    @Test
     void quarantaeneReserviertNichtUndKannErneutGeprueftWerden() {
         Register register = new Register();
         Erfassung erfassung = new Erfassung();

@@ -138,6 +138,17 @@ public class MailSchritte {
                         log = null;
                     }
                 },
+                () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement loeschen = verbindung.prepareStatement(
+                                 "delete from public.mail_message_id where message_id_sha256 = ?")) {
+                        for (String id : nachrichten) {
+                            loeschen.setString(1, MailKopf.sha256(gespeichert(id)));
+                            loeschen.addBatch();
+                        }
+                        loeschen.executeBatch();
+                    }
+                },
                 () -> assertAll("Mandanten zurücksetzen", vorhandeneDokumente.entrySet().stream()
                         .<Executable>map(eintrag -> () -> {
                             String mandant = eintrag.getKey();
@@ -311,6 +322,39 @@ public class MailSchritte {
     @Wenn("das Sammelpostfach abgerufen wird")
     public void sammelpostfachAbrufen() throws Exception {
         CompletableFuture.runAsync(sammelpostfachAbruf::abrufen).get(2, TimeUnit.MINUTES);
+    }
+
+    @Wenn("beide Postfächer dieselben Message-IDs in wechselnder Reihenfolge empfangen")
+    public void postfaecherKanaluebergreifend() throws Exception {
+        absender.put("urinet", List.of("privat-sammel@example.invalid"));
+        postfachEinrichten("urinet", true);
+        String ersteId = neueId();
+        zustellen(nachricht("privat-sammel@example.invalid", "Erste Nachricht", null, "Erste Nachricht", List.of()),
+                ersteId);
+        abrufen("urinet");
+        assertThat(statusOptional("urinet", ersteId)).contains("ERFASST");
+        assertThat(dokumentIds("urinet", ersteId)).hasSize(1);
+        zustellenSammelpostfach(nachricht("firma-sammel@example.invalid", "Erste Nachricht", null,
+                "Erste Nachricht", List.of()), ersteId, true);
+        sammelpostfachAbrufen();
+        assertThat(sammelpostfach.ordner("Quarantaene")).contains(ersteId);
+        assertThat(statusOptional("vhf-gsk", ersteId)).isEmpty();
+
+        String zweiteId = neueId();
+        zustellenSammelpostfach(nachricht("firma-sammel@example.invalid", "Zweite Nachricht", null,
+                "Zweite Nachricht", List.of()), zweiteId, true);
+        sammelpostfachAbrufen();
+        assertThat(statusOptional("vhf-gsk", zweiteId)).contains("ERFASST");
+        assertThat(dokumentIds("vhf-gsk", zweiteId)).hasSize(1);
+        zustellen(nachricht("privat-sammel@example.invalid", "Zweite Nachricht", null,
+                "Zweite Nachricht", List.of()), zweiteId);
+        abrufen("urinet");
+        assertThat(postfaecher.get("urinet").ordner("Quarantaene")).contains(zweiteId);
+        assertThat(statusOptional("urinet", zweiteId)).isEmpty();
+        for (String id : List.of(ersteId, zweiteId)) {
+            assertThat(wert("select count(*) from public.mail_message_id where message_id_sha256 = ?",
+                    MailKopf.sha256(gespeichert(id)))).isEqualTo(1);
+        }
     }
 
     @Dann("werden die Sammelpostfach-Nachrichten in Absender-Mandanten verarbeitet oder neutral quarantänisiert")

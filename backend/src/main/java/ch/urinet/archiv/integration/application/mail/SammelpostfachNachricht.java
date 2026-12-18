@@ -12,6 +12,7 @@ import jakarta.transaction.Transactional;
 import org.jboss.logging.Logger;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /** Verbucht die globale Message-ID und den Zielordner zusammen mit der Mandantenerfassung. */
@@ -39,6 +40,20 @@ public class SammelpostfachNachricht {
 
     @Transactional
     public Ziel erfassen(MandantCode mandant, Nachricht nachricht, String absender) {
+        return gemeinsamErfassen(mandant, nachricht, absender, Zulassungsliste.aus(List.of(absender)));
+    }
+
+    @Transactional
+    public Ziel mandantenpostfachErfassen(MandantCode mandant, Nachricht nachricht, Zulassungsliste zulassung) {
+        if (!nachricht.absenderBestaetigt() || !zulassung.zugelassen(nachricht.absender())) {
+            return erfassen.erfassen(mandant, nachricht, zulassung);
+        }
+        String absender = nachricht.absender().orElseThrow().strip().toLowerCase(Locale.ROOT);
+        return gemeinsamErfassen(mandant, nachricht, absender, zulassung);
+    }
+
+    private Ziel gemeinsamErfassen(MandantCode mandant, Nachricht nachricht, String absender,
+                                   Zulassungsliste zulassung) {
         String id = MailKopf.messageId(nachricht.messageId())
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
         String hash = MailKopf.sha256(id);
@@ -53,7 +68,7 @@ public class SammelpostfachNachricht {
             }
             return vorhanden.ziel();
         }
-        Ziel ziel = erfassen.erfassen(mandant, nachricht, Zulassungsliste.aus(List.of(absender)));
+        Ziel ziel = erfassen.erfassen(mandant, nachricht, zulassung);
         if (ziel == Ziel.QUARANTAENE) {
             register.mailMessageLoeschen(hash);
         } else {

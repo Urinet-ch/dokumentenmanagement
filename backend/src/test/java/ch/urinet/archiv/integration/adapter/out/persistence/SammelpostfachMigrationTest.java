@@ -55,6 +55,24 @@ class SammelpostfachMigrationTest {
     }
 
     @Test
+    void uebernahmeErfassterMailIdsIstGlobalUndRollbackErhaeltMandanteneintraege() throws Exception {
+        mitDatenbank((sql, migration) -> {
+            sql.execute("insert into m_alpha.mail_eingang values ('id-alt', 'A@EXAMPLE.INVALID', 'ERFASST'),"
+                    + " ('id-quarantaene', 'a@example.invalid', 'QUARANTAENE')");
+            sql.execute("insert into m_beta.mail_eingang values ('id-alt', 'b@example.invalid', 'ERFASST')");
+            migration.update();
+            assertThat(anzahl(sql, "select count(*) from public.mail_message_id")).isEqualTo(1);
+            assertThat(anzahl(sql, "select count(*) from public.mail_message_id where message_id_sha256 = "
+                    + "encode(sha256(convert_to('id-alt', 'UTF8')), 'hex') and mandant_code = 'alpha'"
+                    + " and absender = 'a@example.invalid' and ziel = 'ARCHIVIERT'")).isEqualTo(1);
+            sql.getConnection().commit();
+            migration.rollback(1, null);
+            assertThat(anzahl(sql, "select count(*) from m_alpha.mail_eingang")).isEqualTo(2);
+            assertThat(anzahl(sql, "select count(*) from m_beta.mail_eingang")).isEqualTo(1);
+        });
+    }
+
+    @Test
     void uebernahmeBrichtBeiMehrAlsZwanzigAb() throws Exception {
         mitDatenbank((sql, migration) -> {
             sql.execute("insert into m_alpha.integration_mail select 1, "
@@ -79,6 +97,8 @@ class SammelpostfachMigrationTest {
                 sql.execute("create schema m_beta");
                 sql.execute("create table m_alpha.integration_mail (id integer primary key, zugelassene_absender text[])");
                 sql.execute("create table m_beta.integration_mail (id integer primary key, zugelassene_absender text[])");
+                sql.execute("create table m_alpha.mail_eingang (message_id text, absender text, status text)");
+                sql.execute("create table m_beta.mail_eingang (message_id text, absender text, status text)");
                 var db = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(probe));
                 var migration = new Liquibase("db/public/changesets/235-sammelpostfach.xml",
                         new ClassLoaderResourceAccessor(getClass().getClassLoader()), db);

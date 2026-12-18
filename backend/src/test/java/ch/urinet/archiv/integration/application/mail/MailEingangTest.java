@@ -53,7 +53,7 @@ class MailEingangTest {
             }
         };
         MailEingang mitSammelpostfach = new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
-                null, sammelpostfach, post, 50);
+                null, null, sammelpostfach, post, 50);
 
         mitSammelpostfach.abrufen();
 

@@ -33,3 +33,9 @@ Funktionalität: Sammelpostfach und Mandantentrennung
       | privat-sammel@example.invalid | VHF-GSK Beleg | true       | urinet      |
     Wenn das Sammelpostfach abgerufen wird
     Dann werden die Sammelpostfach-Nachrichten in Absender-Mandanten verarbeitet oder neutral quarantänisiert
+
+  @req-16.8 @infra-export-mail-testaufraeumen @infra-sammelpostfach-testaufraeumen
+  Szenario: Eine Message-ID wird über beide Postfacharten nur einmal erfasst
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und das Sammelpostfach ist für beide Mandanten eingerichtet
+    Wenn beide Postfächer dieselben Message-IDs in wechselnder Reihenfolge empfangen
