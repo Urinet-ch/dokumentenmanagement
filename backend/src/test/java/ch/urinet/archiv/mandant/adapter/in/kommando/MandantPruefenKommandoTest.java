@@ -129,6 +129,31 @@ class MandantPruefenKommandoTest {
                         update.setString(1, seedVorher);
                         update.executeUpdate();
                     }
+                    ObjectNode seedVor234 = inhalt.deepCopy();
+                    seedVor234.path("arten").forEach(art -> ((ObjectNode) art).remove("qrReferenzMuster"));
+                    ObjectNode seedMitMuster = inhalt.deepCopy();
+                    ((ObjectNode) seedMitMuster.path("arten").get(0)).put("qrReferenzMuster", "^TEST$");
+                    Konfiguration erwarteterMitMuster = json.treeToValue(seedMitMuster, Konfiguration.class);
+                    var kommandoMitMuster = new MandantPruefenKommando(db, s3, praefix, json,
+                            c -> erwarteterMitMuster, c -> true, identitaet, Optional.of("gesetzt"),
+                            Optional.of("gesetzt"), true, kennzahlen, () -> voll.wert());
+                    try (var update = verbindung.prepareStatement("update " + voll.schema()
+                            + ".konfiguration_version set inhalt = cast(? as jsonb) where quelle = 'SEED'")) {
+                        update.setString(1, json.writeValueAsString(seedVor234));
+                        update.executeUpdate();
+                    }
+                    for (var pruefer : List.of(kommando, kommandoMitMuster)) {
+                        var altAusgabe = new ByteArrayOutputStream();
+                        pruefer.ausfuehren(List.of("pruefen", voll.wert(), "--json"),
+                                new PrintStream(altAusgabe), new PrintStream(fehler));
+                        assertThat(status(json.readTree(altAusgabe.toString(StandardCharsets.UTF_8)), "Seed"))
+                                .isEqualTo("OK");
+                    }
+                    try (var update = verbindung.prepareStatement("update " + voll.schema()
+                            + ".konfiguration_version set inhalt = cast(? as jsonb) where quelle = 'SEED'")) {
+                        update.setString(1, seedVorher);
+                        update.executeUpdate();
+                    }
                     s3.putObject(b -> b.bucket(voll.bucket(praefix)).key("synthetic"), RequestBody.fromString("test"));
                     var inhaltAusgabe = new ByteArrayOutputStream();
                     assertThat(kommando.ausfuehren(List.of("pruefen", voll.wert(), "--json"),

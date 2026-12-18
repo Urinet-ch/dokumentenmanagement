@@ -248,8 +248,8 @@ public class MandantPruefenKommando {
             JsonNode seedImRegister = gespeicherterSeed;
             boolean seedGeladen = seedImRegister != null
                     && List.of("arten", "klassifikationen", "regeln", "kiTexte", "dateinamenRegeln", "steuer")
-                            .stream().allMatch(feld -> ohneKiFreigabe(feld, seedErwartet.path(feld))
-                                    .equals(ohneKiFreigabe(feld, seedImRegister.path(feld))));
+                            .stream().allMatch(feld -> fuerSeedVergleich(feld, seedErwartet.path(feld))
+                                    .equals(fuerSeedVergleich(feld, seedImRegister.path(feld))));
             punkt(punkte, "Seed", seedGeladen, "Eingespielte Seed-Konfiguration prüfen.");
             for (String feld : List.of("arten", "klassifikationen", "regeln")) {
                 JsonNode erwartet = erwarteterSeed.path(feld);
@@ -484,11 +484,32 @@ public class MandantPruefenKommando {
         }
     }
 
-    private static JsonNode ohneKiFreigabe(String feld, JsonNode knoten) {
-        if (!"kiTexte".equals(feld) || !knoten.isObject()) {
-            return knoten;
+    // Spaeter ergaenzte optionale Felder (fehlend oder null) zaehlen nicht als Abweichung zum gespeicherten Seed;
+    // das QR-Referenzmuster prueft die Konfiguration, nicht der Seed-Punkt.
+    private static JsonNode fuerSeedVergleich(String feld, JsonNode knoten) {
+        JsonNode kopie = knoten.deepCopy();
+        if ("kiTexte".equals(feld) && kopie.isObject()) {
+            ((ObjectNode) kopie).remove("kiFreigegeben");
         }
-        return ((ObjectNode) knoten.deepCopy()).without("kiFreigegeben");
+        if ("arten".equals(feld) && kopie.isArray()) {
+            kopie.forEach(art -> {
+                if (art.isObject()) {
+                    ((ObjectNode) art).remove("qrReferenzMuster");
+                }
+            });
+        }
+        return ohneNullFelder(kopie);
+    }
+
+    private static JsonNode ohneNullFelder(JsonNode knoten) {
+        if (knoten.isObject()) {
+            ObjectNode objekt = (ObjectNode) knoten;
+            objekt.properties().removeIf(e -> e.getValue().isNull());
+            objekt.forEach(MandantPruefenKommando::ohneNullFelder);
+        } else if (knoten.isArray()) {
+            knoten.forEach(MandantPruefenKommando::ohneNullFelder);
+        }
+        return knoten;
     }
 
     private static Set<String> codes(JsonNode knoten) {
