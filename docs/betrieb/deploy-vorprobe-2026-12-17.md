@@ -126,3 +126,11 @@ API-Dienst.
 Anmeldung, Lesen eines vor der Migration erfassten und bestätigten Dokuments,
 Mandantentrennung auf Anwendungsebene in beide Richtungen und fachlicher Rückweg
 bleiben nicht geprüft.
+
+## Vorprobe 18.12.2026, Ziel `eacfc4d50`
+
+Vorversion: `c018d7366`
+Ziel: `eacfc4d50`
+
+**Gescheitert.** Die synthetischen Mandanten der Vorversion konnten nicht
+angelegt werden; die Folgeprüfungen wurden nicht erreicht.
