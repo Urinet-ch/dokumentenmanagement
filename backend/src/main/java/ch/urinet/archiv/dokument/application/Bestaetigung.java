@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import ch.urinet.archiv.ki.domain.KiProbelauf.Bewertung;
 
 /**
  * Bestätigte Metadaten aus {@code POST /dokumente/{id}/bestaetigen} (Req 8.2). Was fehlt, ist leer ({@code null});
@@ -21,7 +22,8 @@ public record Bestaetigung(String art, String titel, LocalDate datum, UUID partn
                            String belegnummer, String richtung, BigDecimal betrag, String waehrung,
                            LocalDate faelligkeit, String qrReferenz, String konto, LocalDate gueltigAb,
                            LocalDate gueltigBis, String kuendigungsfrist, LocalDate naechsteFrist, boolean ohnePdfa,
-                           boolean fristAbgelaufenAkzeptiert, Map<String, List<String>> klassifikationen) {
+                           boolean fristAbgelaufenAkzeptiert, Map<String, List<String>> klassifikationen,
+                           Map<String, Bewertung> probeBewertungen) {
 
     public static final int TITEL_MAX = 500;
     public static final int PARTNER_MAX = 200;
@@ -36,7 +38,18 @@ public record Bestaetigung(String art, String titel, LocalDate datum, UUID partn
                         boolean fristAbgelaufenAkzeptiert) {
         this(art, titel, datum, partnerId, projekt, tags, vertraulichkeit, personBenutzer, geschaeftsjahr,
                 belegnummer, richtung, betrag, waehrung, faelligkeit, qrReferenz, konto, gueltigAb, gueltigBis,
-                kuendigungsfrist, naechsteFrist, ohnePdfa, fristAbgelaufenAkzeptiert, Map.of());
+                kuendigungsfrist, naechsteFrist, ohnePdfa, fristAbgelaufenAkzeptiert, Map.of(), Map.of());
+    }
+
+    public Bestaetigung(String art, String titel, LocalDate datum, UUID partnerId, String projekt,
+                        List<String> tags, String vertraulichkeit, String personBenutzer, Integer geschaeftsjahr,
+                        String belegnummer, String richtung, BigDecimal betrag, String waehrung,
+                        LocalDate faelligkeit, String qrReferenz, String konto, LocalDate gueltigAb,
+                        LocalDate gueltigBis, String kuendigungsfrist, LocalDate naechsteFrist, boolean ohnePdfa,
+                        boolean fristAbgelaufenAkzeptiert, Map<String, List<String>> klassifikationen) {
+        this(art, titel, datum, partnerId, projekt, tags, vertraulichkeit, personBenutzer, geschaeftsjahr,
+                belegnummer, richtung, betrag, waehrung, faelligkeit, qrReferenz, konto, gueltigAb, gueltigBis,
+                kuendigungsfrist, naechsteFrist, ohnePdfa, fristAbgelaufenAkzeptiert, klassifikationen, Map.of());
     }
 
     public Bestaetigung {
@@ -54,6 +67,12 @@ public record Bestaetigung(String art, String titel, LocalDate datum, UUID partn
         konto = leer(konto);
         kuendigungsfrist = leer(kuendigungsfrist);
         klassifikationen = kopieren(klassifikationen);
+        probeBewertungen = probeBewertungen == null ? Map.of() : Map.copyOf(probeBewertungen);
+        if (probeBewertungen.size() > 100 || probeBewertungen.keySet().stream()
+                .anyMatch(feld -> feld == null || feld.isBlank() || feld.length() > 100)
+                || probeBewertungen.values().stream().anyMatch(java.util.Objects::isNull)) {
+            throw new IllegalArgumentException("Ungültige Probelaufbewertungen");
+        }
     }
 
     private static Map<String, List<String>> kopieren(Map<String, List<String>> klassifikationen) {

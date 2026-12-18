@@ -9,6 +9,7 @@ import ch.urinet.archiv.integration.adapter.in.kommando.AlteLinksKommando;
 import ch.urinet.archiv.integration.adapter.in.kommando.MailKommando;
 import ch.urinet.archiv.integration.adapter.in.kommando.MailPasswortEingabe;
 import ch.urinet.archiv.konfiguration.adapter.in.kommando.KonfigurationKommando;
+import ch.urinet.archiv.ki.adapter.in.kommando.KiProbelaufKommando;
 import ch.urinet.archiv.mandant.adapter.in.kommando.MandantKommando;
 import ch.urinet.archiv.mandant.adapter.in.kommando.MandantPruefenKommando;
 import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestKommando;
@@ -114,6 +115,9 @@ public class ArchivMain implements QuarkusApplication {
 
     @Inject
     KonfigurationKommando konfiguration;
+
+    @Inject
+    KiProbelaufKommando kiProbelauf;
 
     @Inject
     TokenKommando token;
@@ -280,7 +284,10 @@ public class ArchivMain implements QuarkusApplication {
             case "verwaltung" -> !rest.isEmpty() && rest.getFirst().equals("vorgang")
                     && VerwaltungVorgangKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(VerwaltungVorgangKommando.AUFRUF);
-            case "mandant" -> !rest.isEmpty() && rest.getFirst().equals("benutzer-sperren")
+            case "mandant" -> !rest.isEmpty() && rest.getFirst().equals("ki-probelauf")
+                    ? KiProbelaufKommando.gueltig(rest.subList(1, rest.size())) ? Optional.empty()
+                            : Optional.of(KiProbelaufKommando.AUFRUF)
+                    : !rest.isEmpty() && rest.getFirst().equals("benutzer-sperren")
                     ? BenutzerMandantSperrenKommando.lesen(rest).isPresent()
                             ? Optional.empty() : Optional.of(BenutzerMandantSperrenKommando.AUFRUF)
                     : !rest.isEmpty() && rest.getFirst().equals("konfiguration")
@@ -393,7 +400,9 @@ public class ArchivMain implements QuarkusApplication {
             case "alte-links" -> alteLinks.ausfuehren(rest, ergebnis, System.err);
             case "embedding" -> embedding.ausfuehren(rest, ergebnis, System.err);
             case "vorschlag" -> vorschlag.ausfuehren(rest, ergebnis, System.err);
-            case "mandant" -> !rest.isEmpty() && rest.getFirst().equals("konfiguration")
+            case "mandant" -> !rest.isEmpty() && rest.getFirst().equals("ki-probelauf")
+                    ? kiProbelauf.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err)
+                    : !rest.isEmpty() && rest.getFirst().equals("konfiguration")
                     ? konfiguration.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err)
                     : !rest.isEmpty() && rest.getFirst().equals("pruefen")
                             ? mandantPruefen.ausfuehren(rest, ergebnis, System.err)

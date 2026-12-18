@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="229-ki-probelauf" author="copilot">
+        <sql>
+            create table ki_probelauf (
+                id uuid primary key default gen_random_uuid(),
+                status text not null check (status in ('OFFEN', 'GRENZE_ERREICHT', 'ABGELAUFEN', 'ABGEBROCHEN')),
+                max_dokumente integer not null check (max_dokumente between 20 and 30),
+                ablauf_zeitpunkt timestamptz not null,
+                konfiguration_version integer not null check (konfiguration_version &gt; 0),
+                gestartet_von text not null check (length(gestartet_von) between 1 and 80),
+                gestartet_am timestamptz not null default now(),
+                beendet_am timestamptz
+            );
+            create unique index ki_probelauf_offen_uq on ki_probelauf ((status))
+                where status = 'OFFEN';
+
+            create table ki_probelauf_feld (
+                lauf_id uuid not null references ki_probelauf(id),
+                art text not null,
+                feld text not null check (length(feld) between 1 and 100),
+                primary key (lauf_id, art, feld)
+            );
+
+            create table ki_probelauf_dokument (
+                lauf_id uuid not null references ki_probelauf(id),
+                dokument_id uuid not null references dokument(id),
+                reserviert_am timestamptz not null default now(),
+                primary key (lauf_id, dokument_id)
+            );
+            create index ki_probelauf_dokument_dokument_idx on ki_probelauf_dokument (dokument_id);
+
+            create table ki_probelauf_bewertung (
+                lauf_id uuid not null,
+                dokument_id uuid not null,
+                feld text not null check (length(feld) between 1 and 100),
+                bewertung text not null check (bewertung in ('UNVERAENDERT', 'KORRIGIERT', 'NICHT_ANWENDBAR')),
+                bewertet_am timestamptz not null default now(),
+                primary key (lauf_id, dokument_id, feld),
+                foreign key (lauf_id, dokument_id) references ki_probelauf_dokument(lauf_id, dokument_id)
+            );
+
+            create table ki_probelauf_ereignis (
+                id bigint generated always as identity primary key,
+                lauf_id uuid not null references ki_probelauf(id),
+                aktion text not null check (aktion in ('GESTARTET', 'GRENZE_GESPEICHERT', 'GRENZE_ERREICHT',
+                    'ABGELAUFEN', 'ABGEBROCHEN')),
+                wer text not null,
+                zeit timestamptz not null default now()
+            );
+        </sql>
+        <rollback>
+            <sql>
+                -- Absichtlich bestehen lassen: Probelaufzuordnungen und Bewertungen bleiben bei einem Rollback lesbar.
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

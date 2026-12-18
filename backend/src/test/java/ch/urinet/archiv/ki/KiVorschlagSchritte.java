@@ -5,6 +5,9 @@ import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.ki.adapter.out.langchain4j.AntwortSchema;
+import ch.urinet.archiv.ki.application.KiProbelaufPort;
+import ch.urinet.archiv.ki.application.KiProbelaufVerwaltung;
+import ch.urinet.archiv.ki.domain.KiProbelauf;
 import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
 import ch.urinet.archiv.konfiguration.application.KonfigurationVerwaltung;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration;
@@ -47,6 +50,7 @@ import org.junit.jupiter.api.function.Executable;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -93,6 +97,12 @@ public class KiVorschlagSchritte {
     KonfigurationVerwaltung konfiguration;
 
     @Inject
+    KiProbelaufVerwaltung probeVerwaltung;
+
+    @Inject
+    KiProbelaufPort proben;
+
+    @Inject
     MandantKontext mandantKontext;
 
     @Inject
@@ -113,6 +123,10 @@ public class KiVorschlagSchritte {
     private boolean kennungenGeaendert;
     private MandantCode kennungenMandant;
     private boolean kiFreigabeGeaendert;
+    private UUID probeLauf;
+    private UUID andererProbeLauf;
+    private KiProbelauf.Auswertung neuGeladeneAuswertung;
+    private final List<UUID> paralleleDokumente = new ArrayList<>();
     /** Kontakt aus dem Szenario, wird danach gelöscht. */
     private UUID kontakt;
     /** {@code version} des Dokuments direkt nach der Änderung durch den Benutzer. */
@@ -178,6 +192,253 @@ public class KiVorschlagSchritte {
             konfigurationCache.invalidieren(new MandantCode(MANDANT));
             kiFreigabeGeaendert = false;
         }
+    }
+
+    @After
+    public void probeZuruecksetzen() throws Exception {
+        if (probeLauf != null) {
+            probeLoeschen(new MandantCode(MANDANT), probeLauf);
+            probeLauf = null;
+        }
+        if (andererProbeLauf != null) {
+            probeLoeschen(new MandantCode("vhf-gsk"), andererProbeLauf);
+            andererProbeLauf = null;
+        }
+    }
+
+    @Angenommen("der Betreiber startet einen Probelauf für den Mandanten")
+    public void probeStarten() throws Exception {
+        Instant jetzt = Instant.now();
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            probeLauf = worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
+                    () -> probeVerwaltung.starten(20, jetzt.plusSeconds(1800), "test-betreiber", jetzt))).get();
+        }
+    }
+
+    @Wenn("ein neuer Verwaltungsdienst den gespeicherten Probelauf liest")
+    public void probeNeustart() throws Exception {
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            neuGeladeneAuswertung = worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
+                    () -> new KiProbelaufVerwaltung(proben, konfiguration).auswerten(probeLauf))).get();
+        }
+    }
+
+    @Dann("ist der gespeicherte Probelauf weiterhin offen und unbenutzt")
+    public void probeNachNeustart() {
+        assertThat(neuGeladeneAuswertung.id()).isEqualTo(probeLauf);
+        assertThat(neuGeladeneAuswertung.status()).isEqualTo(KiProbelauf.Status.OFFEN);
+        assertThat(neuGeladeneAuswertung.maxDokumente()).isEqualTo(20);
+        assertThat(neuGeladeneAuswertung.reserviert()).isZero();
+    }
+
+    @Dann("der gespeicherte KI-Vorschlag trägt den Probe-Marker des gestarteten Laufs")
+    public void probeMarker() throws Exception {
+        Map<String, Object> dokument = hilfe.kiVorschlag(MANDANT, id);
+        assertThat(vorschlag().path("probe").asBoolean()).isTrue();
+        assertThat(vorschlag().path("probeLauf").asText()).isEqualTo(probeLauf.toString());
+        assertThat(dokument).containsEntry("bestaetigt", null);
+    }
+
+    @Dann("eine Wiederholung reserviert dasselbe Dokument im selben Probelauf")
+    public void probeWiederholung() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        int version = Integer.parseInt(String.valueOf(auftraege.wertAus("select konfiguration_version from " + schema
+                + ".ki_probelauf where id = '" + probeLauf + "'")));
+        UUID wiederholung;
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            wiederholung = worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
+                    () -> proben.reservieren(id, version).orElseThrow())).get();
+        }
+        assertThat(wiederholung).isEqualTo(probeLauf);
+    }
+
+    @Wenn("der Betreiber den Probelauf beendet")
+    public void probeBeenden() throws Exception {
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            assertThat(worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
+                    () -> probeVerwaltung.beenden(probeLauf, "test-betreiber"))).get()).isTrue();
+        }
+    }
+
+    @Wenn("der Worker nur den aktuellen Auftrag bearbeitet")
+    public void aktuellenAuftragBearbeiten() throws Exception {
+        List<CompletableFuture<Void>> laeufe = arbeiter.abholen();
+        assertThat(laeufe).isNotEmpty();
+        for (CompletableFuture<Void> lauf : laeufe) {
+            lauf.get(5, TimeUnit.MINUTES);
+        }
+    }
+
+    @Angenommen("der Probelauf ist abgelaufen")
+    public void probeFristAbgelaufen() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(auftraege.ausfuehren("update " + schema + ".ki_probelauf set ablauf_zeitpunkt = now() - interval "
+                + "'1 second' where id = '" + probeLauf + "'")).isEqualTo(1);
+    }
+
+    @Angenommen("die Konfigurationsversion des Probelaufs ändert sich nach der Reservierung")
+    public void probeKonfigurationAendern() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(auftraege.ausfuehren("update " + schema
+                + ".ki_probelauf set konfiguration_version = konfiguration_version + 1 where id = '"
+                + probeLauf + "'")).isEqualTo(1);
+    }
+
+    @Dann("der Probelauf ist als abgelaufen gespeichert")
+    public void probeAbgelaufenGespeichert() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(auftraege.wertAus("select status from " + schema + ".ki_probelauf where id = '" + probeLauf + "'"))
+                .isEqualTo("ABGELAUFEN");
+        assertThat(auftraege.wertAus("select count(*) from " + schema
+                + ".ki_probelauf_ereignis where lauf_id = '" + probeLauf + "' and aktion = 'ABGELAUFEN'"))
+                .isEqualTo(1L);
+    }
+
+    @Dann("der Probelauf ist als abgebrochen gespeichert")
+    public void probeAbgebrochenGespeichert() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(auftraege.wertAus("select status from " + schema + ".ki_probelauf where id = '" + probeLauf + "'"))
+                .isEqualTo("ABGEBROCHEN");
+        assertThat(auftraege.wertAus("select count(*) from " + schema
+                + ".ki_probelauf_ereignis where lauf_id = '" + probeLauf + "' and aktion = 'ABGEBROCHEN'"))
+                .isEqualTo(1L);
+    }
+
+    @Angenommen("der Betreiber startet gleichzeitig je einen Probelauf in zwei Mandanten")
+    public void zweiMandantenProbelauf() throws Exception {
+        probeLauf = probeFuer(new MandantCode("urinet"));
+        andererProbeLauf = probeFuer(new MandantCode("vhf-gsk"));
+    }
+
+    @Dann("liegen die Probeläufe ausschliesslich in ihren jeweiligen Mandantenschemas")
+    public void mandantenGetrennteProbelaufe() throws Exception {
+        assertThat(probeLauf).isNotEqualTo(andererProbeLauf);
+        String urinet = new MandantCode("urinet").schema();
+        String vhf = new MandantCode("vhf-gsk").schema();
+        assertThat(anzahl("select count(*) from " + urinet + ".ki_probelauf where id = '" + probeLauf + "'")).isEqualTo(1);
+        assertThat(anzahl("select count(*) from " + vhf + ".ki_probelauf where id = '" + andererProbeLauf + "'")).isEqualTo(1);
+        assertThat(anzahl("select count(*) from " + urinet + ".ki_probelauf where id = '" + andererProbeLauf + "'")).isZero();
+        assertThat(anzahl("select count(*) from " + vhf + ".ki_probelauf where id = '" + probeLauf + "'")).isZero();
+    }
+
+    @Dann("die Auswertung zählt {int} Dokument ohne KI-Ergebnis")
+    public void probeAuswertung(int ohneErgebnis) throws Exception {
+        KiProbelauf.Auswertung auswertung;
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            auswertung = worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
+                    () -> probeVerwaltung.auswerten(probeLauf))).get();
+        }
+        assertThat(auswertung.ohneErgebnis()).isEqualTo(ohneErgebnis);
+        assertThat(auswertung.abnahmeFaehig()).isFalse();
+        if (ohneErgebnis == 0 && auswertung.reserviert() > 0) {
+            assertThat(auswertung.felder()).isNotEmpty().allMatch(feld -> feld.fehlend() > 0);
+        }
+    }
+
+    @Angenommen("zwei Dokumente werden für parallele Reservierungen vorbereitet")
+    public void zweiProbeDokumente() throws Exception {
+        paralleleDokumente.clear();
+        digitalesPdf("Muster Buerobedarf AG", "Rechnung parallel A");
+        paralleleDokumente.add(id);
+        digitalesPdf("Muster Buerobedarf AG", "Rechnung parallel B");
+        paralleleDokumente.add(id);
+    }
+
+    @Wenn("beide Dokumente parallel im Probelauf reserviert werden")
+    public void paralleleReservierungen() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        int version = Integer.parseInt(String.valueOf(auftraege.wertAus("select konfiguration_version from " + schema
+                + ".ki_probelauf where id = '" + probeLauf + "'")));
+        var aufgaben = paralleleDokumente.stream().<java.util.concurrent.Callable<UUID>>map(dokument ->
+                () -> mandantKontext.mit(new MandantCode(MANDANT),
+                        () -> proben.reservieren(dokument, version).orElseThrow())).toList();
+        try (var worker = Executors.newFixedThreadPool(2)) {
+            for (var ergebnis : worker.invokeAll(aufgaben)) {
+                assertThat(ergebnis.get()).isEqualTo(probeLauf);
+            }
+        }
+    }
+
+    @Dann("sind beide Dokumente je einmal im Probelauf reserviert")
+    public void zweiProbeDokumenteReserviert() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(anzahl("select count(*) from " + schema + ".ki_probelauf_dokument where lauf_id = '"
+                + probeLauf + "' and dokument_id in ('" + paralleleDokumente.get(0) + "','"
+                + paralleleDokumente.get(1) + "')")).isEqualTo(2);
+    }
+
+    @Angenommen("21 synthetische Dokumente werden für den Probelauf vorbereitet")
+    public void einundzwanzigProbeDokumente() throws Exception {
+        paralleleDokumente.clear();
+        for (int nummer = 1; nummer <= 21; nummer++) {
+            digitalesPdf("Muster Buerobedarf AG", "Rechnung Laufgrenze " + nummer);
+            paralleleDokumente.add(id);
+        }
+    }
+
+    @Wenn("die 21 Dokumente reserviert werden")
+    public void einundzwanzigProbeReservierungen() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        int version = Integer.parseInt(String.valueOf(auftraege.wertAus("select konfiguration_version from " + schema
+                + ".ki_probelauf where id = '" + probeLauf + "'")));
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            for (UUID dokument : paralleleDokumente.subList(0, 20)) {
+                assertThat(worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
+                        () -> proben.reservieren(dokument, version))).get()).contains(probeLauf);
+            }
+            assertThat(worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
+                    () -> proben.reservieren(paralleleDokumente.get(20), version))).get()).isEmpty();
+        }
+    }
+
+    @Dann("sind genau 20 Dokumente im Probelauf reserviert")
+    public void genauZwanzigProbeDokumenteReserviert() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(anzahl("select count(*) from " + schema + ".ki_probelauf_dokument where lauf_id = '"
+                + probeLauf + "'")).isEqualTo(20);
+        assertThat(auftraege.wertAus("select status from " + schema + ".ki_probelauf where id = '" + probeLauf + "'"))
+                .isEqualTo("GRENZE_ERREICHT");
+    }
+
+    @Wenn("die berechtigte Person den Probelaufvorschlag ausdrücklich bestätigt")
+    public void probeVorschlagBestaetigen() throws Exception {
+        int version = ((Number) hilfe.kiVorschlag(MANDANT, id).get("version")).intValue();
+        UUID partner = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Partner " + UUID.randomUUID(), null);
+        var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + MANDANT))
+                .header("If-Match", "\"" + version + "\"")
+                .contentType(ContentType.JSON)
+                .body(Map.of("art", "LIEFERANTENBELEG", "titel", "Explizit geprüft",
+                        "partnerId", partner.toString(),
+                        "datum", "2026-12-18", "richtung", "AUSGABE", "betrag", "123.40", "waehrung", "CHF"))
+                .post("/api/v1/dokumente/" + id + "/bestaetigen");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+    }
+
+    @Dann("wird für den bestätigten Probelaufvorschlag kein KI-Lernbeispiel erstellt")
+    public void keinProbeLernbeispiel() throws Exception {
+        assertThat(anzahl("select count(*) from " + new MandantCode(MANDANT).schema()
+                + ".ki_beispiel where dokument_id = '" + id + "'")).isZero();
+    }
+
+    private UUID probeFuer(MandantCode mandant) throws Exception {
+        Instant jetzt = Instant.now();
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            return worker.submit(() -> mandantKontext.mit(mandant, () -> proben.starten(20, jetzt.plusSeconds(1800),
+                    konfiguration.aktuell().version(), "test-betreiber", Map.of()))).get();
+        }
+    }
+
+    private int anzahl(String sql) throws Exception {
+        return Integer.parseInt(String.valueOf(auftraege.wertAus(sql)));
+    }
+
+    private void probeLoeschen(MandantCode mandant, UUID lauf) throws Exception {
+        String schema = mandant.schema();
+        auftraege.ausfuehren("delete from " + schema + ".ki_probelauf_bewertung where lauf_id = '" + lauf + "'");
+        auftraege.ausfuehren("delete from " + schema + ".ki_probelauf_dokument where lauf_id = '" + lauf + "'");
+        auftraege.ausfuehren("delete from " + schema + ".ki_probelauf_feld where lauf_id = '" + lauf + "'");
+        auftraege.ausfuehren("delete from " + schema + ".ki_probelauf_ereignis where lauf_id = '" + lauf + "'");
+        auftraege.ausfuehren("delete from " + schema + ".ki_probelauf where id = '" + lauf + "'");
     }
 
     @Angenommen("die KI-Freigabe des Mandanten ist ausgeschaltet")

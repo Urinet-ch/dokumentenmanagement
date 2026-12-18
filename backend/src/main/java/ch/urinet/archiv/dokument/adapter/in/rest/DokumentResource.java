@@ -179,6 +179,9 @@ public class DokumentResource {
             List<String> tags,
             @Schema(nullable = true, type = SchemaType.OBJECT, description = "Werte nach Klassifikations-Code")
             Map<String, List<String>> klassifikationen,
+            @Schema(nullable = true, type = SchemaType.OBJECT, description = "Ausdrückliche Probe-Bewertung je "
+                    + "vorgeschlagenem Feld: UNVERAENDERT, KORRIGIERT oder NICHT_ANWENDBAR")
+            Map<String, ch.urinet.archiv.ki.domain.KiProbelauf.Bewertung> probeBewertungen,
             @Schema(nullable = true, enumeration = {"NORMAL", "INTERN", "PERSONAL"},
                     description = "Fehlt sie, gilt die Standardvertraulichkeit der Art") String vertraulichkeit,
             @Schema(nullable = true) String personBenutzer,
@@ -209,7 +212,7 @@ public class DokumentResource {
             return new Bestaetigung(art, titel, datum, partnerId, projekt, tags, vertraulichkeit, personBenutzer,
                     geschaeftsjahr, belegnummer, richtung, betrag, waehrung, faelligkeit, qrReferenz, konto, gueltigAb,
                     gueltigBis, kuendigungsfrist, naechsteFrist, ohnePdfa, fristAbgelaufenAkzeptiert,
-                    DokumentResource.klassifikationen(klassifikationen));
+                    DokumentResource.klassifikationen(klassifikationen), probeBewertungen);
         }
     }
 

@@ -6,10 +6,12 @@ import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Verarbeitu
 import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.ki.application.KiProbelaufPort;
 import ch.urinet.archiv.ki.application.LokalerVorschlagPort;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -29,17 +31,20 @@ import java.util.UUID;
 public class VerarbeitungSpeichern {
 
     public static final AuftragTyp KI_VORSCHLAG = new AuftragTyp("KI_VORSCHLAG");
+    public static final String PROBE_LAUF = "probeLauf";
 
     private final DokumentVerarbeitungPort dokumente;
     private final AuftragService auftraege;
     private final KonfigurationLesen konfiguration;
     private final LokalerVorschlagPort lokaleVorschlaege;
+    private final KiProbelaufPort proben;
     private final int kontingentSchwelle;
     private final Duration kontingentZeitfenster;
 
+    @Inject
     public VerarbeitungSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
-                                 KonfigurationLesen konfiguration,
-                                 LokalerVorschlagPort lokaleVorschlaege,
+                                 KonfigurationLesen konfiguration, LokalerVorschlagPort lokaleVorschlaege,
+                                 KiProbelaufPort proben,
                                  @ConfigProperty(name = "archiv.ocr.kontingent.schwelle", defaultValue = "3")
                                  int kontingentSchwelle,
                                  @ConfigProperty(name = "archiv.ocr.kontingent.zeitfenster", defaultValue = "PT15M")
@@ -53,8 +58,16 @@ public class VerarbeitungSpeichern {
         this.auftraege = auftraege;
         this.konfiguration = konfiguration;
         this.lokaleVorschlaege = lokaleVorschlaege;
+        this.proben = proben;
         this.kontingentSchwelle = kontingentSchwelle;
         this.kontingentZeitfenster = kontingentZeitfenster;
+    }
+
+    VerarbeitungSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
+                          KonfigurationLesen konfiguration, LokalerVorschlagPort lokaleVorschlaege,
+                          int kontingentSchwelle, Duration kontingentZeitfenster) {
+        this(dokumente, auftraege, konfiguration, lokaleVorschlaege, null, kontingentSchwelle,
+                kontingentZeitfenster);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -126,16 +139,26 @@ public class VerarbeitungSpeichern {
             }
             return true;
         }
+        Optional<UUID> probeLauf = Optional.empty();
+        boolean lokalerVorschlag = lokaleVorschlaege.vorhanden(id);
+        boolean kiFreigegeben = konfiguration.aktuell().kiTexte().kiFreigegeben();
         boolean ki = auftraege.hatHandler(KI_VORSCHLAG)
-                && (lokaleVorschlaege.vorhanden(id) || konfiguration.aktuell().kiTexte().kiFreigegeben());
+                && (lokalerVorschlag || kiFreigegeben);
+        if (!ki && auftraege.hatHandler(KI_VORSCHLAG) && proben != null) {
+            probeLauf = proben.reservieren(id, konfiguration.aktuell().version());
+            ki = probeLauf.isPresent();
+        }
         DokumentStatus status = ergebnis.pdfaFehlt() || !ki ? DokumentStatus.EINGANGSKORB : DokumentStatus.VERARBEITUNG;
         OptionalInt version = dokumente.ergebnisSpeichern(id, ergebnis, status);
         if (version.isEmpty()) {
             return false;
         }
         if (ki) {
-            auftraege.einreihen(KI_VORSCHLAG, new Nutzlast(Map.of(VerarbeitenHandler.DOKUMENT_ID, id,
-                    VerarbeitenHandler.DOKUMENT_VERSION, version.getAsInt())));
+            Map<String, Object> nutzlast = new java.util.LinkedHashMap<>();
+            nutzlast.put(VerarbeitenHandler.DOKUMENT_ID, id);
+            nutzlast.put(VerarbeitenHandler.DOKUMENT_VERSION, version.getAsInt());
+            probeLauf.ifPresent(lauf -> nutzlast.put(PROBE_LAUF, lauf));
+            auftraege.einreihen(KI_VORSCHLAG, new Nutzlast(nutzlast));
         }
         return true;
     }

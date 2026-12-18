@@ -131,7 +131,7 @@ erweitert sie A11, trägt sie das im selben PR in Spec 01 nach (design.md, «Err
 Die folgenden Aufgaben nicht vor dem Go vom 18.12.2026 beginnen. Der Probelauf ist entschieden (Fabian, 16.12.2026). Die Stichprobe mit echten Dokumenten findet erst nach Umsetzung und unter den
 geltenden Betriebs- und Datenschutzvorgaben statt.
 
-- [ ] 18.6 Probelauf und Abnahmenachweis [Backend]
+- [x] 18.6 Probelauf und Abnahmenachweis [Backend]
   - Admin-Kommando, mandantengetrennter Lauf mit Frist und atomarer Dokumentbegrenzung, Prüfung an beiden Stellen
     des KI-Wegs, vorzeitiges Beenden und Behandlung laufender und ausstehender Aufträge nach design.md.
     Additives Changeset **229** vormerken, Nummer bei Umsetzung erneut prüfen; Rollback-Vorgehen nach design.md.

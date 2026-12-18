@@ -67,6 +67,7 @@ public class MetadatenExtraktion {
     private final BeispielAuswahl beispiele;
     private final SteuerVorschlagAblage steuerVorschlagAblage;
     private final SteuerNachlaufBudget steuerNachlaufBudget;
+    private final KiProbelaufVerwaltung proben;
     private final Duration musterZeitgrenze;
     private final BigDecimal schwelle;
 
@@ -76,6 +77,7 @@ public class MetadatenExtraktion {
                                MandantEinstellungen einstellungen, BeispielAuswahl beispiele,
                                SteuerVorschlagAblage steuerVorschlagAblage,
                                SteuerNachlaufBudget steuerNachlaufBudget,
+                               KiProbelaufVerwaltung proben,
                                @ConfigProperty(name = "archiv.dokumentart.muster-zeitgrenze") Duration musterZeitgrenze,
                                @ConfigProperty(name = "archiv.ki.schwelle") BigDecimal schwelle) {
         this.ki = ki;
@@ -88,6 +90,7 @@ public class MetadatenExtraktion {
         this.beispiele = beispiele;
         this.steuerVorschlagAblage = steuerVorschlagAblage;
         this.steuerNachlaufBudget = steuerNachlaufBudget;
+        this.proben = proben;
         this.musterZeitgrenze = musterZeitgrenze;
         this.schwelle = schwelle;
     }
@@ -98,7 +101,16 @@ public class MetadatenExtraktion {
                                SteuerVorschlagAblage steuerVorschlagAblage, Duration musterZeitgrenze,
                                BigDecimal schwelle) {
         this(ki, qrLeser, seitenbild, verbrauch, konfiguration, zusatzSchema, einstellungen, beispiele,
-                steuerVorschlagAblage, null, musterZeitgrenze, schwelle);
+                steuerVorschlagAblage, null, null, musterZeitgrenze, schwelle);
+    }
+
+    public MetadatenExtraktion(KiPort ki, QrLeserPort qrLeser, SeitenbildPort seitenbild, KiVerbrauchPort verbrauch,
+                               KonfigurationLesen konfiguration, ZusatzSchemaPruefer zusatzSchema,
+                               MandantEinstellungen einstellungen, BeispielAuswahl beispiele,
+                               SteuerVorschlagAblage steuerVorschlagAblage, SteuerNachlaufBudget steuerNachlaufBudget,
+                               Duration musterZeitgrenze, BigDecimal schwelle) {
+        this(ki, qrLeser, seitenbild, verbrauch, konfiguration, zusatzSchema, einstellungen, beispiele,
+                steuerVorschlagAblage, steuerNachlaufBudget, null, musterZeitgrenze, schwelle);
     }
 
     public MetadatenExtraktion(KiPort ki, QrLeserPort qrLeser, SeitenbildPort seitenbild, KiVerbrauchPort verbrauch,
@@ -119,16 +131,22 @@ public class MetadatenExtraktion {
      */
     public record Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
                           Optional<Seitenbild> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel,
-                          boolean steuerNachlauf) {
+                          boolean steuerNachlauf, Optional<UUID> probeLauf) {
         public Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
                        Optional<byte[]> bild, LocalDate eingang) {
             this(dokumentId, mandant, text, qr, bild.map(bytes -> new Seitenbild(bytes, 1)), eingang,
-                    Optional.empty(), false);
+                    Optional.empty(), false, Optional.empty());
         }
 
         public Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
                        Optional<Seitenbild> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel) {
             this(dokumentId, mandant, text, qr, bild, eingang, dateinameRegel, false);
+        }
+
+        public Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
+                       Optional<Seitenbild> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel,
+                       boolean steuerNachlauf) {
+            this(dokumentId, mandant, text, qr, bild, eingang, dateinameRegel, steuerNachlauf, Optional.empty());
         }
 
         public Eingabe {
@@ -139,6 +157,7 @@ public class MetadatenExtraktion {
             Objects.requireNonNull(bild, "bild");
             Objects.requireNonNull(eingang, "eingang");
             Objects.requireNonNull(dateinameRegel, "dateinameRegel");
+            Objects.requireNonNull(probeLauf, "probeLauf");
         }
     }
 
@@ -190,14 +209,18 @@ public class MetadatenExtraktion {
         Konfiguration konfig = konfiguration.aktuell();
         Optional<Vorschlag> dateinameVorschlag = DateinamenAbgleich.anwenden(Optional.empty(),
                 eingabe.dateinameRegel(), eingabe.text());
-        if (!konfig.kiTexte().kiFreigegeben()) {
+        Optional<Vorschlag> rueckfall = eingabe.probeLauf().isPresent() ? Optional.empty() : dateinameVorschlag;
+        if (!konfig.kiTexte().kiFreigegeben() && eingabe.probeLauf().isEmpty()) {
             return dateinameVorschlag;
+        }
+        if (!darfAufrufen(eingabe)) {
+            return rueckfall;
         }
         Aufbau aufbau = aufbau(konfig, eingabe.mandant());
         List<ArtEintrag> alleArten = aufbau.alleArten();
         List<ArtEintrag> arten = aufbau.arten();
         if (arten.isEmpty()) {
-            return dateinameVorschlag;
+            return rueckfall;
         }
         ErfassungMandant mandant = aufbau.mandant();
         List<KiKlassifikation> klassifikationen = aufbau.klassifikationen();
@@ -230,8 +253,14 @@ public class MetadatenExtraktion {
         }
         String verbrauchszweck = eingabe.steuerNachlauf()
                 ? KiVerbrauchPort.STEUER_NACHLAUF : KiVerbrauchPort.ERFASSUNG;
+        if (!darfAufrufen(eingabe)) {
+            return rueckfall;
+        }
         KiPort.Antwort antwort = aufrufen(anfrage, verbrauchszweck, eingabe.steuerNachlauf());
         if (antwort instanceof KiPort.Schemafehler) {
+            if (!darfAufrufen(eingabe)) {
+                return rueckfall;
+            }
             antwort = aufrufen(anfrage.nachfrage(NACHFRAGE_GRUND), verbrauchszweck, eingabe.steuerNachlauf());
         }
         return switch (antwort) {
@@ -256,15 +285,21 @@ public class MetadatenExtraktion {
             case KiPort.Schemafehler s -> {
                 LOG.warnf("KI-Vorschlag für Dokument %s ohne Ergebnis: auch die Nachfrage ausserhalb des Schemas (%s)",
                         eingabe.dokumentId(), s.grund());
-                yield dateinameVorschlag;
+                yield rueckfall;
             }
             case KiPort.Ausfall a -> throw new KiAusfall(eingabe.dokumentId(), a.grund());
             case KiPort.OhneZugang o -> {
                 LOG.warnf("KI-Vorschlag für Dokument %s ohne Ergebnis: kein Token für das Sprachmodell",
                         eingabe.dokumentId());
-                yield dateinameVorschlag;
+                yield rueckfall;
             }
         };
+    }
+
+    private boolean darfAufrufen(Eingabe eingabe) {
+        return eingabe.probeLauf().map(lauf -> proben != null
+                        && proben.darfAufrufen(eingabe.mandant(), lauf, eingabe.dokumentId()))
+                .orElseGet(() -> konfiguration.aktuell().kiTexte().kiFreigegeben());
     }
 
     /** Bearbeitet den mitgelieferten Rohvorschlag ohne Modellaufruf und ohne KI-Freigabe nach. */
