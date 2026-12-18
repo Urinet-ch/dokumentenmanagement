@@ -81,4 +81,29 @@ class SwissQrLeserTest {
         assertThat(q.get().iban()).isEqualTo("CH4431999123000889012");
         assertThat(q.get().betrag()).isEqualByComparingTo(new BigDecimal("1543.67"));
     }
+
+    @Test
+    void mehrereSeitenZaehlenVerschiedeneCodesUndBevorzugenGueltigen() throws Exception {
+        String ungueltig = PAYLOAD.replace("210000000003139471430009017", "210000000003139471430009018");
+        Path erste = qrSeite(ungueltig, "erste.png");
+        Path zweite = qrSeite(PAYLOAD, "zweite.png");
+        QrDaten q = SwissQrLeser.lies(List.of(erste, zweite, zweite)).orElseThrow();
+        assertThat(q.gueltig()).isTrue();
+        assertThat(q.anzahl()).isEqualTo(2);
+        var e = Nachbearbeitung.bearbeite(NachbearbeitungTest.vorschlag("LIEFERANTENBELEG", null, "2026-03-01"),
+                Optional.of(q), "", NachbearbeitungTest.MANDANT, NachbearbeitungTest.arten(),
+                NachbearbeitungTest.EIGENE, NachbearbeitungTest.EINGANG);
+        assertThat(e.qr().anzahl()).isEqualTo(2);
+        assertThat(e.sicherheit()).containsEntry(Vergleich.Feld.BETRAG, 0.0);
+        assertThat(e.backendVorschlag().sicherheit(ch.urinet.archiv.ki.domain.Feld.QR_REFERENZ))
+                .isEqualByComparingTo("0");
+    }
+
+    private Path qrSeite(String payload, String name) throws Exception {
+        BufferedImage bild = MatrixToImageWriter.toBufferedImage(new QRCodeWriter().encode(payload,
+                BarcodeFormat.QR_CODE, 600, 600, Map.of(EncodeHintType.CHARACTER_SET, "UTF-8")));
+        Path datei = tmp.resolve(name);
+        ImageIO.write(bild, "png", datei.toFile());
+        return datei;
+    }
 }
