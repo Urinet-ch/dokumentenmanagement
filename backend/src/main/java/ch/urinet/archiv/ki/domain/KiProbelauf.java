@@ -18,7 +18,7 @@ public final class KiProbelauf {
     }
 
     public enum Status {
-        OFFEN, GRENZE_ERREICHT, ABGELAUFEN, ABGEBROCHEN
+        OFFEN, GRENZE_ERREICHT, ABGESCHLOSSEN, ABGELAUFEN, ABGEBROCHEN
     }
 
     public enum Bewertung {

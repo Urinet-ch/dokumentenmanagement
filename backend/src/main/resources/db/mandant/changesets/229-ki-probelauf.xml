@@ -8,7 +8,8 @@
         <sql>
             create table ki_probelauf (
                 id uuid primary key default gen_random_uuid(),
-                status text not null check (status in ('OFFEN', 'GRENZE_ERREICHT', 'ABGELAUFEN', 'ABGEBROCHEN')),
+                status text not null check (status in
+                    ('OFFEN', 'GRENZE_ERREICHT', 'ABGESCHLOSSEN', 'ABGELAUFEN', 'ABGEBROCHEN')),
                 max_dokumente integer not null check (max_dokumente between 20 and 30),
                 ablauf_zeitpunkt timestamptz not null,
                 konfiguration_version integer not null check (konfiguration_version &gt; 0),
@@ -16,8 +17,8 @@
                 gestartet_am timestamptz not null default now(),
                 beendet_am timestamptz
             );
-            create unique index ki_probelauf_offen_uq on ki_probelauf ((status))
-                where status = 'OFFEN';
+            create unique index ki_probelauf_aktiv_uq on ki_probelauf ((true))
+                where status in ('OFFEN', 'GRENZE_ERREICHT');
 
             create table ki_probelauf_feld (
                 lauf_id uuid not null references ki_probelauf(id),
@@ -48,7 +49,7 @@
                 id bigint generated always as identity primary key,
                 lauf_id uuid not null references ki_probelauf(id),
                 aktion text not null check (aktion in ('GESTARTET', 'GRENZE_GESPEICHERT', 'GRENZE_ERREICHT',
-                    'ABGELAUFEN', 'ABGEBROCHEN')),
+                    'ABGESCHLOSSEN', 'ABGELAUFEN', 'ABGEBROCHEN')),
                 wer text not null,
                 zeit timestamptz not null default now()
             );

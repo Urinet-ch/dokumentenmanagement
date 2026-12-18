@@ -57,6 +57,10 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                 + "konfiguration_version, gestartet_von) values ('OFFEN', ?, ?, ?, ?) returning id";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
+            abschliessen(verbindung, schema, "ABGELAUFEN",
+                    "status in ('OFFEN', 'GRENZE_ERREICHT') and ablauf_zeitpunkt <= now()");
+            abschliessen(verbindung, schema, "ABGESCHLOSSEN",
+                    "status = 'GRENZE_ERREICHT' and ablauf_zeitpunkt > now()");
             einfuegen.setInt(1, maxDokumente);
             einfuegen.setObject(2, OffsetDateTime.ofInstant(ablauf, ZoneOffset.UTC));
             einfuegen.setInt(3, konfigurationVersion);
@@ -448,6 +452,19 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
             aendern.setObject(2, laufId);
             if (aendern.executeUpdate() > 0) {
                 ereignis(verbindung, schema, laufId, status, "system");
+            }
+        }
+    }
+
+    private void abschliessen(Connection verbindung, String schema, String status, String bedingung)
+            throws SQLException {
+        try (PreparedStatement aendern = verbindung.prepareStatement("update " + schema
+                + ".ki_probelauf set status = ?, beendet_am = now() where " + bedingung + " returning id")) {
+            aendern.setString(1, status);
+            try (ResultSet zeilen = aendern.executeQuery()) {
+                while (zeilen.next()) {
+                    ereignis(verbindung, schema, zeilen.getObject(1, UUID.class), status, "system");
+                }
             }
         }
     }

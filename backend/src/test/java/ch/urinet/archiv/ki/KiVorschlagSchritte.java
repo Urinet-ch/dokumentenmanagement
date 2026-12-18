@@ -124,6 +124,7 @@ public class KiVorschlagSchritte {
     private MandantCode kennungenMandant;
     private boolean kiFreigabeGeaendert;
     private UUID probeLauf;
+    private UUID vorherigerProbeLauf;
     private UUID andererProbeLauf;
     private KiProbelauf.Auswertung neuGeladeneAuswertung;
     private final List<UUID> paralleleDokumente = new ArrayList<>();
@@ -196,6 +197,10 @@ public class KiVorschlagSchritte {
 
     @After
     public void probeZuruecksetzen() throws Exception {
+        if (vorherigerProbeLauf != null) {
+            probeLoeschen(new MandantCode(MANDANT), vorherigerProbeLauf);
+            vorherigerProbeLauf = null;
+        }
         if (probeLauf != null) {
             probeLoeschen(new MandantCode(MANDANT), probeLauf);
             probeLauf = null;
@@ -213,6 +218,91 @@ public class KiVorschlagSchritte {
             probeLauf = worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
                     () -> probeVerwaltung.starten(20, jetzt.plusSeconds(1800), "test-betreiber", jetzt))).get();
         }
+    }
+
+    @Wenn("der Betreiber einen neuen Probelauf startet")
+    public void neuenProbeStarten() throws Exception {
+        vorherigerProbeLauf = probeLauf;
+        Instant jetzt = Instant.now();
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            probeLauf = worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
+                    () -> probeVerwaltung.starten(20, jetzt.plusSeconds(1800), "test-betreiber", jetzt))).get();
+        }
+    }
+
+    @Wenn("der Betreiber zwei Probeläufe gleichzeitig startet")
+    public void zweiProbelaufeGleichzeitigStarten() throws Exception {
+        Instant jetzt = Instant.now();
+        try (var worker = Executors.newFixedThreadPool(2)) {
+            var starts = List.of(
+                    (java.util.concurrent.Callable<UUID>) () -> mandantKontext.mit(new MandantCode(MANDANT),
+                            () -> probeVerwaltung.starten(20, jetzt.plusSeconds(1800), "test-betreiber", jetzt)),
+                    () -> mandantKontext.mit(new MandantCode(MANDANT),
+                            () -> probeVerwaltung.starten(20, jetzt.plusSeconds(1800), "test-betreiber", jetzt)));
+            var ergebnisse = worker.invokeAll(starts);
+            int erfolgreicheStarts = 0;
+            for (var ergebnis : ergebnisse) {
+                try {
+                    probeLauf = ergebnis.get();
+                    erfolgreicheStarts++;
+                } catch (java.util.concurrent.ExecutionException e) {
+                    assertThat(e.getCause()).isInstanceOf(IllegalStateException.class);
+                }
+            }
+            assertThat(erfolgreicheStarts).isEqualTo(1);
+        }
+    }
+
+    @Dann("ist genau ein Probelauf offen")
+    public void genauEinProbelaufOffen() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(anzahl("select count(*) from " + schema
+                + ".ki_probelauf where status in ('OFFEN', 'GRENZE_ERREICHT')")).isEqualTo(1);
+    }
+
+    @Dann("ist der frühere Probelauf abgelaufen und der neue offen")
+    public void fruehererLaufAbgelaufenUndNeuerOffen() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(auftraege.wertAus("select status from " + schema + ".ki_probelauf where id = '"
+                + vorherigerProbeLauf + "'")).isEqualTo("ABGELAUFEN");
+        assertThat(auftraege.wertAus("select count(*) from " + schema
+                + ".ki_probelauf_ereignis where lauf_id = '" + vorherigerProbeLauf
+                + "' and aktion = 'ABGELAUFEN'")).isEqualTo(1L);
+        assertThat(auftraege.wertAus("select status from " + schema + ".ki_probelauf where id = '"
+                + probeLauf + "'")).isEqualTo("OFFEN");
+    }
+
+    @Dann("ist der frühere Probelauf abgeschlossen und für weitere KI-Aufrufe gesperrt")
+    public void fruehererLaufAbgeschlossen() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(auftraege.wertAus("select status from " + schema + ".ki_probelauf where id = '"
+                + vorherigerProbeLauf + "'")).isEqualTo("ABGESCHLOSSEN");
+        assertThat(auftraege.wertAus("select count(*) from " + schema
+                + ".ki_probelauf_ereignis where lauf_id = '" + vorherigerProbeLauf
+                + "' and aktion = 'ABGESCHLOSSEN'")).isEqualTo(1L);
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            assertThat(worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
+                    () -> proben.darfAufrufen(new MandantCode(MANDANT), vorherigerProbeLauf,
+                            paralleleDokumente.getFirst(), konfiguration.aktuell().version()))).get()).isFalse();
+        }
+        assertThat(auftraege.wertAus("select status from " + schema + ".ki_probelauf where id = '"
+                + probeLauf + "'")).isEqualTo("OFFEN");
+        assertThat(anfragen()).isEmpty();
+    }
+
+    @Dann("wird für das Dokument ausserhalb der Grenze kein weiterer KI-Aufruf erlaubt")
+    public void keinAufrufAusserhalbDerGrenze() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        int version = Integer.parseInt(String.valueOf(auftraege.wertAus("select konfiguration_version from " + schema
+                + ".ki_probelauf where id = '" + probeLauf + "'")));
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            assertThat(worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
+                    () -> proben.reservieren(paralleleDokumente.get(20), version))).get()).isEmpty();
+            assertThat(worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT),
+                    () -> proben.darfAufrufen(new MandantCode(MANDANT), probeLauf,
+                            paralleleDokumente.get(20), version))).get()).isFalse();
+        }
+        assertThat(anfragen()).isEmpty();
     }
 
     @Wenn("ein neuer Verwaltungsdienst den gespeicherten Probelauf liest")
