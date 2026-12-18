@@ -56,6 +56,7 @@ Funktionalität: Bestätigen und Pflegen über die Webseiten-Schnittstelle
       <inhalt>
       """
     Dann ist die letzte Antwort HTTP 400 mit «ANFRAGE_UNGUELTIG»
+    Und ist das Pflegedokument des Schlüssels «A» nach der Ablehnung unverändert
     Beispiele:
       | aktion      | inhalt                                         |
       | PATCH       | {"dateiname":null}                              |
@@ -107,6 +108,7 @@ Funktionalität: Bestätigen und Pflegen über die Webseiten-Schnittstelle
     Angenommen für den Schlüssel «A» liegt ein Pflegedokument im Status «<status>» vor
     Wenn der Schlüssel «A» am Pflegedokument «<aktion>» mit ETag «aktuell» ausführt
     Dann ist die letzte Antwort HTTP 409 mit «STATUS_KONFLIKT»
+    Und ist das Pflegedokument des Schlüssels «A» nach der Ablehnung unverändert
     Beispiele:
       | status              | aktion           |
       | EINGANGSKORB        | veroeffentlichen |
