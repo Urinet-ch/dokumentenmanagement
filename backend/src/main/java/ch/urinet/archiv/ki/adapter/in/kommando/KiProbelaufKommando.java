@@ -163,9 +163,9 @@ public class KiProbelaufKommando {
     }
 
     private int starten(Aufruf aufruf, PrintStream aus) {
-        UUID laufId = verwaltung.starten(aufruf.maxDokumente(), aufruf.ablauf(), aufruf.wer(), Instant.now());
         aus.println("WARNUNG: Der Probe-Marker und Feldbewertungen sind im Eingangskorb noch nicht sichtbar. "
                 + "Bis Aufgabe 18.7 keinen Probelauf im Betrieb starten.");
+        UUID laufId = verwaltung.starten(aufruf.maxDokumente(), aufruf.ablauf(), aufruf.wer(), Instant.now());
         aus.printf("Probelauf gestartet: %s, höchstens %d Dokumente bis %s%n",
                 laufId, aufruf.maxDokumente(), aufruf.ablauf());
         return 0;

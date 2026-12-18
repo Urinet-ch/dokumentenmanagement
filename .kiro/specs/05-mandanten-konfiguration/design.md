@@ -182,7 +182,8 @@ Dokumentwerte im Protokoll. Ein Feld hat pro Dokument höchstens eine wirksame B
 «korrigiert»; unbewertet und nicht anwendbar sind keine positiven Bewertungen. Die Auswertung umfasst auch
 dynamische KI-Zusatzfelder und Klassifikationen, nicht nur den bisherigen Katalog. Sie nennt für jedes im Lauf
 vorgesehene Feld beide disjunkten Anzahlen, den Nenner und die Quote nach 8.9 sowie fehlende Bewertungen.
-Ein fehlendes Ergebnis oder weniger als 20 Bewertungen je Feld verhindert den Abnahmenachweis. Änderungen am
+Finanzfelder werden nur für Arten der Gruppe `finanz` erwartet und ausgewertet. Ein fehlendes Ergebnis oder weniger
+als 20 Bewertungen je Feld verhindert den Abnahmenachweis. Änderungen am
 Prompt, an Arten oder Feldern während eines Laufs machen dessen Abnahme unzulässig; für den Vergleich ist eine neue
 Stichprobe mit festgehaltenem Konfigurationsstand erforderlich. Der Betreiber verweist bei der späteren Freigabe
 auf diese Auswertung; der Probelauf setzt die Freigabe niemals selbst.
