@@ -17,6 +17,7 @@ import ch.urinet.archiv.protokoll.domain.Sha256;
 import ch.urinet.archiv.protokoll.domain.Stempel;
 import ch.urinet.archiv.protokoll.domain.Vorher;
 import ch.urinet.archiv.protokoll.domain.ZeitstempelVerweis;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.InvocationTargetException;
@@ -104,6 +105,8 @@ class ManifestPruefenTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-15.12")
     void eineUngueltigeSignaturIstEinFehlerUndBrichtDieErneuerung() {
         kette(2, BEIDE, Duration.ofMinutes(20));
         ersetzt.put(ManifestTeil.SIG.pfad(TAG1), ManifestSignatur.signieren(ed25519().getPrivate(),
@@ -116,6 +119,8 @@ class ManifestPruefenTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-15.12")
     void eineUngueltigeSignaturIstAuchOhneDatenbankEinFehler() {
         kette(1, BEIDE, Duration.ofMinutes(20));
         ersetzt.put(ManifestTeil.SIG.pfad(TAG1), ManifestSignatur.signieren(ed25519().getPrivate(),
@@ -185,6 +190,8 @@ class ManifestPruefenTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-15.12")
     void einZeitstempelMitFalschemImprintIstUngueltig() {
         kette(1, BEIDE, Duration.ofMinutes(20));
         ersetzt.put(ManifestTeil.tsr("haupt").pfad(TAG1), tsr(new byte[32], TAG1, Duration.ofMinutes(20)));
@@ -196,6 +203,8 @@ class ManifestPruefenTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-15.12")
     void einUngueltigerZeitstempelIstAuchOhneDatenbankEinFehler() {
         kette(1, BEIDE, Duration.ofMinutes(20));
         ersetzt.put(ManifestTeil.tsr("haupt").pfad(TAG1), tsr(new byte[32], TAG1, Duration.ofMinutes(20)));

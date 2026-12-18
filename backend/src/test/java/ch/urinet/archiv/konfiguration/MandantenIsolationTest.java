@@ -27,6 +27,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -894,6 +895,10 @@ abstract class MandantenIsolationIT {
 
     /** Teilnachweis für Spec 01, Req 1.2 und Spec 05, Req 9.3. */
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-1.2")
+    @Tag("spec-05")
+    @Tag("teilnachweis-9.3")
     void fremderMandantInHeaderQueryUndKonfigurationsdateiAendertNichtDenZielmandanten() throws Exception {
         String urinet = Testanmeldung.token("inhaber-urinet");
         String vhf = Testanmeldung.token("inhaber-vhf-gsk");

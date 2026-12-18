@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.application;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -20,6 +21,8 @@ class QuellAdresseTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-16.28")
     void gefaelschterHeaderEinesFremdenPeersIstWirkungslos() {
         assertThat(proxyNetz.aufloesen("198.51.100.9", "203.0.113.17")).contains("198.51.100.9");
         assertThat(proxyNetz.aufloesen("172.32.0.1", "203.0.113.17")).as("knapp ausserhalb des Netzes")

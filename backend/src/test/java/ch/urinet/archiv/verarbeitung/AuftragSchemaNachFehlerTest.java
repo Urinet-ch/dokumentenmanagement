@@ -59,6 +59,8 @@ class AuftragSchemaNachFehlerTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-1.6")
     void nieImSchemaVonANachSqlFehlerUndRollback() throws Exception {
         long a = hilfe.einreihen("urinet", TestHandler.SQL_FEHLER);
         auftragsIds.add(a);
