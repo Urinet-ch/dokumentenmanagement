@@ -28,7 +28,7 @@ Funktionalität: KI-Probelauf und Abnahmenachweis
     Wenn beide Dokumente parallel im Probelauf reserviert werden
     Dann sind beide Dokumente je einmal im Probelauf reserviert
 
-  @req-8.10
+  @req-8.4 @req-8.10
   Szenario: Ohne Freigabe und ohne aktiven Probelauf wird kein KI-Aufruf gestartet
     Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
     Und ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung ohne Probelauf»
@@ -47,7 +47,7 @@ Funktionalität: KI-Probelauf und Abnahmenachweis
     Und der Betreiber den Probelauf beendet
     Und der Probelauf ist als abgebrochen gespeichert
 
-  @req-8.10 @req-8.11 @req-8.13
+  @req-8.10 @req-8.11 @req-8.12 @req-8.13
   Szenario: Ein freizugebender Mandant erhält einen markierten und nicht übernommenen Probelauf-Vorschlag
     Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
     Und der Betreiber startet einen Probelauf für den Mandanten

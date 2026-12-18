@@ -7,6 +7,7 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { Bewertung } from './bewertung';
 import { SteuerAuswahl } from './steuer-auswahl';
 
 
@@ -33,6 +34,10 @@ export interface Bestaetigung {
      * Werte nach Klassifikations-Code
      */
     klassifikationen?: { [key: string]: Array<string>; } | null;
+    /**
+     * Ausdrückliche Probe-Bewertung je vorgeschlagenem Feld: UNVERAENDERT, KORRIGIERT oder NICHT_ANWENDBAR
+     */
+    probeBewertungen?: { [key: string]: Bewertung; } | null;
     /**
      * Fehlt sie, gilt die Standardvertraulichkeit der Art
      */
