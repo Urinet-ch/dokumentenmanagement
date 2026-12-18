@@ -171,7 +171,8 @@ public class ArchivMain implements QuarkusApplication {
             beenden.accept(FALSCHER_AUFRUF, null);
             return;
         }
-        if (argumente[0].equals("mail") && argumente[1].equals("einrichten")) {
+        if (argumente[0].equals("mail") && (argumente[1].equals("einrichten")
+                || argumente[1].equals("sammelpostfach") && argumente[2].equals("einrichten"))) {
             int code = mailPasswortVorabLesen(System.in);
             if (code != 0) {
                 beenden.accept(code, null);

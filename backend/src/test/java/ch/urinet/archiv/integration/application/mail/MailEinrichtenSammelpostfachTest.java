@@ -1,0 +1,141 @@
+package ch.urinet.archiv.integration.application.mail;
+
+import ch.urinet.archiv.integration.domain.mail.Postfach;
+import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
+import ch.urinet.archiv.mandant.application.MandantRegister;
+import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
+import ch.urinet.archiv.mandant.domain.Mandant;
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.application.Verschluesselung;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class MailEinrichtenSammelpostfachTest {
+
+    @Test
+    void einMandantenpostfachDarfNichtDasselbeSammelpostfachkontoVerwenden() {
+        Register register = new Register();
+        Konfiguration konfiguration = new Konfiguration();
+        SammelpostfachPort sammelpostfach = new SammelpostfachPort();
+        MailEinrichten einrichten = new MailEinrichten(register, konfiguration, schluessel(), sammelpostfach);
+
+        assertThatThrownBy(() -> einrichten.einrichten("probe", "imap.example.invalid", 993,
+                "archiv@example.invalid", "synthetisch", List.of("absender@example.invalid")))
+                .isInstanceOf(MailEinrichten.Fehler.class)
+                .hasMessage("Das IMAP-Konto ist bereits als Sammelpostfach eingerichtet");
+
+        assertThat(sammelpostfach.gesperrt).isTrue();
+        assertThat(konfiguration.gespeichert).isFalse();
+    }
+
+    private static Verschluesselung schluessel() {
+        return new Verschluesselung() {
+            @Override
+            public boolean verfuegbar() {
+                return true;
+            }
+
+            @Override
+            public byte[] verschluesseln(byte[] klartext, String bezug) {
+                return klartext.clone();
+            }
+
+            @Override
+            public byte[] entschluesseln(byte[] chiffrat, String bezug) {
+                throw new UnsupportedOperationException();
+            }
+        };
+    }
+
+    private static final class Register implements MandantRegister {
+        @Override
+        public boolean existiert(MandantCode code) {
+            return code.equals(new MandantCode("probe"));
+        }
+
+        @Override
+        public void eintragen(Mandant mandant) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Mandant> aktive() {
+            MandantCode code = new MandantCode("probe");
+            return List.of(new Mandant(code, "Probe", code.schema(), "bucket", Geschaeftsjahresende.STANDARD, true));
+        }
+
+        @Override
+        public Optional<Instant> erstellt(MandantCode code) {
+            return Optional.empty();
+        }
+    }
+
+    private static final class Konfiguration implements MailKonfigurationPort {
+        private boolean gespeichert;
+
+        @Override
+        public Optional<Einstellung> laden(MandantCode mandant) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void speichern(MandantCode mandant, Postfach postfach, byte[] passwortVerschluesselt,
+                              Zulassungsliste zulassung) {
+            gespeichert = true;
+        }
+
+        @Override
+        public boolean abschalten(MandantCode mandant) {
+            return false;
+        }
+
+        @Override
+        public int fehlschlagZaehlen(MandantCode mandant) {
+            return 0;
+        }
+
+        @Override
+        public void erfolgreich(MandantCode mandant) {
+        }
+    }
+
+    private static final class SammelpostfachPort implements SammelpostfachRegister {
+        private boolean gesperrt;
+
+        @Override
+        public Optional<Einstellung> laden() {
+            return Optional.empty();
+        }
+
+        @Override
+        public void kontoSperren(Postfach postfach) {
+            gesperrt = true;
+        }
+
+        @Override
+        public boolean alsMandantenpostfachEingerichtet(Postfach postfach) {
+            return false;
+        }
+
+        @Override
+        public boolean alsSammelpostfachEingerichtet(Postfach postfach) {
+            return true;
+        }
+
+        @Override
+        public void speichern(Postfach postfach, byte[] passwortVerschluesselt) {
+            throw new AssertionError("Konto darf nicht gespeichert werden");
+        }
+
+        @Override
+        public boolean abschalten() {
+            return false;
+        }
+    }
+}
