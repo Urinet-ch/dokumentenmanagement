@@ -53,6 +53,17 @@ class MailDomainTest {
     }
 
     @Test
+    void zulassungVerlangtVollstaendigeAdressenOhnePlatzhalter() {
+        for (String adresse : List.of("example.invalid", "*@example.invalid", "?@example.invalid", "a@*.invalid",
+                "a..b@example.invalid", "a@example..invalid", "a@-example.invalid", "a@example.invalid-")) {
+            assertThatThrownBy(() -> Zulassungsliste.vollstaendigeAdresse(adresse))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThat(Zulassungsliste.vollstaendigeAdresse(" A+B@Example.invalid "))
+                .isEqualTo("a+b@example.invalid");
+    }
+
+    @Test
     void hinweisNenntAbsenderDatumUndBetreffOhneSteuerzeichenUndHoechstens1000Zeichen() {
         Instant datum = Instant.parse("2026-11-13T09:15:00Z");
         assertThat(MailHinweis.text(Optional.of("inhaber@example.invalid"), Optional.of("Rechnung\r\n\tNovember‮"),
