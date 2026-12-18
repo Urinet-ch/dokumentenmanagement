@@ -1,6 +1,9 @@
 package ch.urinet.archiv.integration.application.mail;
 
+import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
+import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
 import org.junit.jupiter.api.Test;
 
@@ -108,6 +111,30 @@ class SammelpostfachEinrichtenTest {
         @Override
         public boolean alsSammelpostfachEingerichtet(Postfach postfach) {
             return false;
+        }
+
+        @Override
+        public boolean absenderSpeichern(MandantCode mandant, Zulassungsliste zulassung) {
+            return true;
+        }
+
+        @Override
+        public Optional<MandantCode> mandantFuerAbsender(String adresse) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<Ziel> mailZiel(String messageIdSha256) {
+            return Optional.empty();
+        }
+
+        @Override
+        public boolean mailMessageEintragen(String messageIdSha256) {
+            return true;
+        }
+
+        @Override
+        public void mailZielSetzen(String messageIdSha256, Ziel ziel) {
         }
 
         @Override

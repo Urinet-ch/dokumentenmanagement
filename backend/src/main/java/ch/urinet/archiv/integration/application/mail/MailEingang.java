@@ -10,6 +10,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
 import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -40,14 +41,16 @@ public class MailEingang {
     private final Verschluesselung verschluesselung;
     private final PostfachPort postfach;
     private final MailErfassen erfassen;
+    private final SammelpostfachAbruf sammelpostfach;
     private final InhaberBenachrichtigung benachrichtigung;
     private final int maxJeAbruf;
     /** Je Mandant der zuletzt gemeldete Grund, warum nichts abgerufen wird. */
     private final Map<MandantCode, String> gemeldet = new ConcurrentHashMap<>();
 
+    @Inject
     public MailEingang(MandantRegister register, MandantKontext kontext, MailKonfigurationPort konfiguration,
                        Verschluesselung verschluesselung, PostfachPort postfach, MailErfassen erfassen,
-                       InhaberBenachrichtigung benachrichtigung,
+                       SammelpostfachAbruf sammelpostfach, InhaberBenachrichtigung benachrichtigung,
                        @ConfigProperty(name = "archiv.mail.max-je-abruf") int maxJeAbruf) {
         if (maxJeAbruf < 1 || maxJeAbruf > MAX_NACHRICHTEN_PRO_ABRUF) {
             throw new IllegalArgumentException("archiv.mail.max-je-abruf muss zwischen 1 und "
@@ -59,8 +62,16 @@ public class MailEingang {
         this.verschluesselung = verschluesselung;
         this.postfach = postfach;
         this.erfassen = erfassen;
+        this.sammelpostfach = sammelpostfach;
         this.benachrichtigung = benachrichtigung;
         this.maxJeAbruf = maxJeAbruf;
+    }
+
+    public MailEingang(MandantRegister register, MandantKontext kontext, MailKonfigurationPort konfiguration,
+                       Verschluesselung verschluesselung, PostfachPort postfach, MailErfassen erfassen,
+                       InhaberBenachrichtigung benachrichtigung, int maxJeAbruf) {
+        this(register, kontext, konfiguration, verschluesselung, postfach, erfassen, null, benachrichtigung,
+                maxJeAbruf);
     }
 
     /** Bezug des Chiffrats in {@code integration_mail.passwort_verschluesselt} (bindet es an den Mandanten). */
@@ -77,6 +88,9 @@ public class MailEingang {
                 LOG.warnf("Mail-Eingang für Mandant %s fehlgeschlagen, ursache=%s", mandant.code().wert(),
                         Ursachen.ketteMitMeldung(e));
             }
+        }
+        if (sammelpostfach != null) {
+            sammelpostfach.abrufen();
         }
     }
 

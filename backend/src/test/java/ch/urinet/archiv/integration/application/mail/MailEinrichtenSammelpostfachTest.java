@@ -1,5 +1,6 @@
 package ch.urinet.archiv.integration.application.mail;
 
+import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import ch.urinet.archiv.mandant.application.MandantRegister;
@@ -31,6 +32,23 @@ class MailEinrichtenSammelpostfachTest {
                 .hasMessage("Das IMAP-Konto ist bereits als Sammelpostfach eingerichtet");
 
         assertThat(sammelpostfach.gesperrt).isTrue();
+        assertThat(konfiguration.gespeichert).isFalse();
+    }
+
+    @Test
+    void globaleAbsenderadresseDarfKeinemAnderenMandantenGehoeren() {
+        Register register = new Register();
+        Konfiguration konfiguration = new Konfiguration();
+        SammelpostfachPort sammelpostfach = new SammelpostfachPort();
+        sammelpostfach.absenderBelegt = true;
+        sammelpostfach.sammelpostfachEingerichtet = false;
+        MailEinrichten einrichten = new MailEinrichten(register, konfiguration, schluessel(), sammelpostfach);
+
+        assertThatThrownBy(() -> einrichten.einrichten("probe", "imap.example.invalid", 993,
+                "archiv@example.invalid", "synthetisch", List.of("absender@example.invalid")))
+                .isInstanceOf(MailEinrichten.Fehler.class)
+                .hasMessage("Eine Zulassungsadresse ist bereits einem Mandanten zugeordnet");
+
         assertThat(konfiguration.gespeichert).isFalse();
     }
 
@@ -107,6 +125,8 @@ class MailEinrichtenSammelpostfachTest {
 
     private static final class SammelpostfachPort implements SammelpostfachRegister {
         private boolean gesperrt;
+        private boolean sammelpostfachEingerichtet = true;
+        private boolean absenderBelegt;
 
         @Override
         public Optional<Einstellung> laden() {
@@ -125,7 +145,31 @@ class MailEinrichtenSammelpostfachTest {
 
         @Override
         public boolean alsSammelpostfachEingerichtet(Postfach postfach) {
+            return sammelpostfachEingerichtet;
+        }
+
+        @Override
+        public boolean absenderSpeichern(MandantCode mandant, Zulassungsliste zulassung) {
+            return !absenderBelegt;
+        }
+
+        @Override
+        public Optional<MandantCode> mandantFuerAbsender(String adresse) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<Ziel> mailZiel(String messageIdSha256) {
+            return Optional.empty();
+        }
+
+        @Override
+        public boolean mailMessageEintragen(String messageIdSha256) {
             return true;
+        }
+
+        @Override
+        public void mailZielSetzen(String messageIdSha256, Ziel ziel) {
         }
 
         @Override

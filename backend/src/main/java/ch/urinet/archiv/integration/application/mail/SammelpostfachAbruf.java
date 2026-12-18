@@ -1,0 +1,127 @@
+package ch.urinet.archiv.integration.application.mail;
+
+import ch.urinet.archiv.gemeinsam.domain.Ursachen;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.Nachricht;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
+import ch.urinet.archiv.integration.domain.mail.BetreffZuordnung;
+import ch.urinet.archiv.integration.domain.mail.Postfach;
+import ch.urinet.archiv.integration.domain.mail.SammelpostfachQuarantaeneGrund;
+import ch.urinet.archiv.mandant.application.MandantKontext;
+import ch.urinet.archiv.mandant.application.MandantRegister;
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.application.Verschluesselung;
+import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Optional;
+import java.util.Set;
+
+/** Pollt das globale Postfach und routet nur bestätigte Absender in ihren aktiven Zielmandanten. */
+@ApplicationScoped
+public class SammelpostfachAbruf {
+
+    private static final int MAX_NACHRICHTEN_PRO_ABRUF = 50;
+    private static final Logger LOG = Logger.getLogger(SammelpostfachAbruf.class);
+
+    private final SammelpostfachRegister register;
+    private final AbsenderZuordnung absenderZuordnung;
+    private final MandantRegister mandanten;
+    private final MandantKontext kontext;
+    private final Verschluesselung verschluesselung;
+    private final PostfachPort postfach;
+    private final SammelpostfachNachricht nachricht;
+    private final int maxJeAbruf;
+
+    public SammelpostfachAbruf(SammelpostfachRegister register, AbsenderZuordnung absenderZuordnung,
+                               MandantRegister mandanten, MandantKontext kontext, Verschluesselung verschluesselung,
+                               PostfachPort postfach, SammelpostfachNachricht nachricht,
+                               @ConfigProperty(name = "archiv.mail.max-je-abruf") int maxJeAbruf) {
+        if (maxJeAbruf < 1 || maxJeAbruf > MAX_NACHRICHTEN_PRO_ABRUF) {
+            throw new IllegalArgumentException("archiv.mail.max-je-abruf muss zwischen 1 und "
+                    + MAX_NACHRICHTEN_PRO_ABRUF + " liegen");
+        }
+        this.register = register;
+        this.absenderZuordnung = absenderZuordnung;
+        this.mandanten = mandanten;
+        this.kontext = kontext;
+        this.verschluesselung = verschluesselung;
+        this.postfach = postfach;
+        this.nachricht = nachricht;
+        this.maxJeAbruf = maxJeAbruf;
+    }
+
+    public void abrufen() {
+        Optional<SammelpostfachRegister.Einstellung> einstellung = register.laden()
+                .filter(SammelpostfachRegister.Einstellung::aktiv);
+        if (einstellung.isEmpty()) {
+            return;
+        }
+        if (!verschluesselung.verfuegbar()) {
+            LOG.info("Sammelpostfach ruht: Datenschlüssel archiv_data_key fehlt");
+            return;
+        }
+        byte[] passwortKlar;
+        try {
+            passwortKlar = verschluesselung.entschluesseln(einstellung.get().passwortVerschluesselt(),
+                    SammelpostfachEinrichten.BEZUG);
+        } catch (IllegalArgumentException e) {
+            LOG.warn("Sammelpostfach-Abruf fehlgeschlagen: Passwort passt nicht zum Datenschlüssel");
+            return;
+        }
+        String passwort = new String(passwortKlar, StandardCharsets.UTF_8);
+        Arrays.fill(passwortKlar, (byte) 0);
+        try {
+            PostfachPort.Abruf abruf = postfach.abrufen(einstellung.get().postfach(), passwort, maxJeAbruf,
+                    new PostfachPort.Verarbeiter() {
+                        @Override
+                        public Ziel verarbeiten(Nachricht mail) {
+                            return weiterleiten(mail);
+                        }
+
+                        @Override
+                        public void zerlegungAbgelehnt(String messageId, Absenderpruefung pruefung) {
+                            SammelpostfachQuarantaeneGrund grund = pruefung.bestaetigt()
+                                    ? SammelpostfachQuarantaeneGrund.ABSENDER
+                                    : SammelpostfachQuarantaeneGrund.NICHT_BESTAETIGT;
+                            nachricht.ablehnen(messageId, grund);
+                        }
+                    });
+            if (abruf.verarbeitet() + abruf.gescheitert() > 0) {
+                LOG.infof("Sammelpostfach-Abruf: verarbeitet=%d gescheitert=%d",
+                        abruf.verarbeitet(), abruf.gescheitert());
+            }
+        } catch (RuntimeException e) {
+            LOG.warnf("Sammelpostfach-Abruf fehlgeschlagen: ursache=%s", Ursachen.ketteMitMeldung(e));
+        }
+    }
+
+    private Ziel weiterleiten(Nachricht mail) {
+        if (!mail.absenderBestaetigt()) {
+            return nachricht.ablehnen(mail, SammelpostfachQuarantaeneGrund.NICHT_BESTAETIGT);
+        }
+        Optional<String> adresse = absenderZuordnung.normalisieren(mail.absender());
+        if (adresse.isEmpty()) {
+            return nachricht.ablehnen(mail, SammelpostfachQuarantaeneGrund.ABSENDER);
+        }
+        Optional<MandantCode> zugeordnet = absenderZuordnung.mandant(adresse);
+        if (zugeordnet.isEmpty()) {
+            return nachricht.ablehnen(mail, SammelpostfachQuarantaeneGrund.ABSENDER);
+        }
+        MandantCode zielmandant = zugeordnet.get();
+        Set<String> aktiveCodes = mandanten.aktive().stream().map(m -> m.code().wert())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        if (!aktiveCodes.contains(zielmandant.wert())) {
+            return nachricht.ablehnen(mail, SammelpostfachQuarantaeneGrund.ABSENDER);
+        }
+        Optional<String> betreffcode = BetreffZuordnung.mandant(mail.betreff().orElse(null));
+        if (betreffcode.filter(aktiveCodes::contains).filter(code -> !code.equals(zielmandant.wert())).isPresent()) {
+            return nachricht.ablehnen(mail, SammelpostfachQuarantaeneGrund.BETREFF_ABWEICHEND);
+        }
+        String absender = adresse.get();
+        return kontext.mit(zielmandant, () -> nachricht.erfassen(zielmandant, mail, absender));
+    }
+}

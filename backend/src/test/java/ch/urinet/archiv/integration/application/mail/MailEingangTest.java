@@ -44,6 +44,23 @@ class MailEingangTest {
     }
 
     @Test
+    void einTaktRuftNachDenMandantenAuchDasSammelpostfachAb() {
+        int[] aufrufe = {0};
+        SammelpostfachAbruf sammelpostfach = new SammelpostfachAbruf(null, null, null, null, null, null, null, 50) {
+            @Override
+            public void abrufen() {
+                aufrufe[0]++;
+            }
+        };
+        MailEingang mitSammelpostfach = new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, sammelpostfach, post, 50);
+
+        mitSammelpostfach.abrufen();
+
+        assertThat(aufrufe[0]).isEqualTo(1);
+    }
+
+    @Test
     void ohnePostfachOderInaktivRuftDasArchivNichtsAb() {
         assertThat(eingang.abrufen(URINET)).isEmpty();
         einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",

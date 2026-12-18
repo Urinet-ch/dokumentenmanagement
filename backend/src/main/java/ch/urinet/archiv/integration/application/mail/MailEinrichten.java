@@ -72,6 +72,9 @@ public class MailEinrichten {
             if (sammelpostfach.alsSammelpostfachEingerichtet(postfach)) {
                 throw new Fehler("Das IMAP-Konto ist bereits als Sammelpostfach eingerichtet");
             }
+            if (!sammelpostfach.absenderSpeichern(mandant, zulassung)) {
+                throw new Fehler("Eine Zulassungsadresse ist bereits einem Mandanten zugeordnet");
+            }
         }
         konfiguration.speichern(mandant, postfach, verschluesselung.verschluesseln(
                 passwort.getBytes(StandardCharsets.UTF_8), MailEingang.bezug(mandant)), zulassung);

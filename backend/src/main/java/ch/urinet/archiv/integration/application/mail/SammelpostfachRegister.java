@@ -1,6 +1,8 @@
 package ch.urinet.archiv.integration.application.mail;
 
 import ch.urinet.archiv.integration.domain.mail.Postfach;
+import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -15,6 +17,16 @@ public interface SammelpostfachRegister {
     boolean alsMandantenpostfachEingerichtet(Postfach postfach);
 
     boolean alsSammelpostfachEingerichtet(Postfach postfach);
+
+    boolean absenderSpeichern(MandantCode mandant, Zulassungsliste zulassung);
+
+    Optional<MandantCode> mandantFuerAbsender(String adresse);
+
+    Optional<PostfachPort.Ziel> mailZiel(String messageIdSha256);
+
+    boolean mailMessageEintragen(String messageIdSha256);
+
+    void mailZielSetzen(String messageIdSha256, PostfachPort.Ziel ziel);
 
     void speichern(Postfach postfach, byte[] passwortVerschluesselt);
 

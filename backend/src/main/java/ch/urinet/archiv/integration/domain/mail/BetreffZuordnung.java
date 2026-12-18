@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Ermittelt den möglichen Mandanten-Code aus dem Betreff (Spec 02, Req 16.2). */
+/** Erkennt für die Gegenprobe einen möglichen Mandanten-Code im Betreff (Spec 02, Req 16.3). */
 public final class BetreffZuordnung {
 
     private static final Pattern LEERRAUM = Pattern.compile("\\s*", Pattern.UNICODE_CHARACTER_CLASS);

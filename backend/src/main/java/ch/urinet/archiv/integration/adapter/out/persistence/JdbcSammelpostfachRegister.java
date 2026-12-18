@@ -1,7 +1,10 @@
 package ch.urinet.archiv.integration.adapter.out.persistence;
 
+import ch.urinet.archiv.integration.application.mail.PostfachPort;
 import ch.urinet.archiv.integration.application.mail.SammelpostfachRegister;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
+import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -113,6 +116,108 @@ public class JdbcSammelpostfachRegister implements SammelpostfachRegister {
             }
         } catch (SQLException e) {
             throw fehler("Sammelpostfach-Konto nicht geprüft", e);
+        }
+    }
+
+    @Override
+    public boolean absenderSpeichern(MandantCode mandant, Zulassungsliste zulassung) {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement sperre = verbindung.prepareStatement(
+                     "select pg_advisory_xact_lock(hashtextextended('mail-absender:' || ?, 0))");
+             PreparedStatement vorhanden = verbindung.prepareStatement(
+                     "select exists (select 1 from public.mail_absender "
+                             + "where adresse = ? and mandant_code <> ?)");
+             PreparedStatement loeschen = verbindung.prepareStatement(
+                     "delete from public.mail_absender where mandant_code = ?");
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into public.mail_absender (adresse, mandant_code) values (?, ?)")) {
+            for (String adresse : zulassung.adressen().stream().sorted().toList()) {
+                sperre.setString(1, adresse);
+                sperre.execute();
+            }
+            for (String adresse : zulassung.adressen()) {
+                vorhanden.setString(1, adresse);
+                vorhanden.setString(2, mandant.wert());
+                try (ResultSet zeile = vorhanden.executeQuery()) {
+                    if (zeile.next() && zeile.getBoolean(1)) {
+                        return false;
+                    }
+                }
+            }
+            loeschen.setString(1, mandant.wert());
+            loeschen.executeUpdate();
+            for (String adresse : zulassung.adressen()) {
+                einfuegen.setString(1, adresse);
+                einfuegen.setString(2, mandant.wert());
+                einfuegen.addBatch();
+            }
+            einfuegen.executeBatch();
+            return true;
+        } catch (SQLException e) {
+            throw fehler("Mandanten-Absender nicht gespeichert", e);
+        }
+    }
+
+    @Override
+    public Optional<MandantCode> mandantFuerAbsender(String adresse) {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select a.mandant_code from public.mail_absender a "
+                             + "join public.mandant m on m.code = a.mandant_code "
+                             + "where a.adresse = lower(btrim(?)) and m.aktiv")) {
+            abfrage.setString(1, adresse);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                return zeile.next() ? Optional.of(new MandantCode(zeile.getString(1))) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw fehler("Absenderzuordnung nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public Optional<PostfachPort.Ziel> mailZiel(String messageIdSha256) {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select ziel from public.mail_message_id where message_id_sha256 = ?")) {
+            abfrage.setString(1, messageIdSha256);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                if (!zeile.next() || zeile.getString(1) == null) {
+                    return Optional.empty();
+                }
+                return Optional.of(PostfachPort.Ziel.valueOf(zeile.getString(1)));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalStateException("Ungültiges Sammelpostfach-Verarbeitungsziel");
+            }
+        } catch (SQLException e) {
+            throw fehler("Message-ID nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public boolean mailMessageEintragen(String messageIdSha256) {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into public.mail_message_id (message_id_sha256) values (?) on conflict do nothing")) {
+            einfuegen.setString(1, messageIdSha256);
+            return einfuegen.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw fehler("Message-ID nicht eingetragen", e);
+        }
+    }
+
+    @Override
+    public void mailZielSetzen(String messageIdSha256, PostfachPort.Ziel ziel) {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update public.mail_message_id set ziel = ? "
+                             + "where message_id_sha256 = ? and ziel is null")) {
+            aendern.setString(1, ziel.name());
+            aendern.setString(2, messageIdSha256);
+            if (aendern.executeUpdate() != 1) {
+                throw new IllegalStateException("Message-ID-Verarbeitungsziel nicht gesetzt");
+            }
+        } catch (SQLException e) {
+            throw fehler("Message-ID-Verarbeitungsziel nicht gespeichert", e);
         }
     }
 
