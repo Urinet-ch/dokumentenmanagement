@@ -24,7 +24,13 @@ Betreff ohne Mandantencode wird verarbeitet. Antworten werden nicht versendet.
 Nicht bestätigte Nachrichten, nicht zugeordnete Absender und widersprüchliche Betreffcodes werden in `Quarantaene`
 verschoben. Das Protokoll enthält dafür nur den neutralen Grund und eine gekürzte Nachrichtenkennung, keine
 Mandantennamen. Eine Nachricht wird pro Message-ID höchstens einmal erfasst; nach einem fehlgeschlagenen Verschieben
-wird die gespeicherte Zielentscheidung beim nächsten Abruf wiederverwendet.
+wird die gespeicherte Zielentscheidung beim nächsten Abruf für denselben Absender und Mandanten wiederverwendet.
+Quarantänefälle werden bei erneutem Abruf neu geprüft. Die globale Message-ID-Prüfung gilt für das Sammelpostfach;
+bei Postfächern einzelner Mandanten gilt die jeweilige mandanteninterne Prüfung.
+
+Ein Rollback von Changeset 235 ist nur ohne Sammelpostfach-Konfiguration und ohne gespeicherte Message-IDs möglich.
+Vor einem Rollback nach einem Abruf müssen diese Voraussetzungen geprüft und die Auswirkungen auf die erneute
+Verarbeitung berücksichtigt werden; gespeicherte Kennungen dürfen nicht unbedacht entfernt werden.
 
 Die Pflege der Zulassungslisten über die Mandanten-Einstellungen ist Aufgabe 38.2 und nicht Bestandteil dieses
 Backend-Schritts. Bis dahin gelten die vorhandenen Zulassungslisten und die dafür verfügbaren Admin-Abläufe.

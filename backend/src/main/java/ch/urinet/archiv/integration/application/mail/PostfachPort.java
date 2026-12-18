@@ -56,6 +56,11 @@ public interface PostfachPort {
         default void zerlegungAbgelehnt(String messageId, Absenderpruefung absenderpruefung) throws Exception {
             zerlegungAbgelehnt(messageId);
         }
+
+        default void zerlegungAbgelehnt(String messageId, Absenderpruefung absenderpruefung,
+                                        Optional<String> absender) throws Exception {
+            zerlegungAbgelehnt(messageId, absenderpruefung);
+        }
     }
 
     /** IMAP-Ordner nach der Verarbeitung (Req 1.4, 1.5). */

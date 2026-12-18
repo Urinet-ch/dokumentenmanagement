@@ -91,7 +91,7 @@ public class JdbcSammelpostfachRegister implements SammelpostfachRegister {
             }
         }
         try (PreparedStatement abfrage = verbindung.prepareStatement(
-                "select exists (select 1 from " + schema + ".integration_mail where lower(host) = lower(?) "
+                "select exists (select 1 from " + schema + ".integration_mail where aktiv and lower(host) = lower(?) "
                         + "and port = ? and lower(benutzer) = lower(?))")) {
             abfrage.setString(1, postfach.host());
             abfrage.setInt(2, postfach.port());
@@ -175,16 +175,18 @@ public class JdbcSammelpostfachRegister implements SammelpostfachRegister {
     }
 
     @Override
-    public Optional<PostfachPort.Ziel> mailZiel(String messageIdSha256) {
+    public Optional<MailEintrag> mailEintrag(String messageIdSha256) {
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
-                     "select ziel from public.mail_message_id where message_id_sha256 = ?")) {
+                     "select absender, mandant_code, ziel from public.mail_message_id where message_id_sha256 = ?")) {
             abfrage.setString(1, messageIdSha256);
             try (ResultSet zeile = abfrage.executeQuery()) {
-                if (!zeile.next() || zeile.getString(1) == null) {
+                if (!zeile.next()) {
                     return Optional.empty();
                 }
-                return Optional.of(PostfachPort.Ziel.valueOf(zeile.getString(1)));
+                String ziel = zeile.getString(3);
+                return Optional.of(new MailEintrag(zeile.getString(1), new MandantCode(zeile.getString(2)),
+                        ziel == null ? null : PostfachPort.Ziel.valueOf(ziel)));
             } catch (IllegalArgumentException e) {
                 throw new IllegalStateException("Ungültiges Sammelpostfach-Verarbeitungsziel");
             }
@@ -194,11 +196,14 @@ public class JdbcSammelpostfachRegister implements SammelpostfachRegister {
     }
 
     @Override
-    public boolean mailMessageEintragen(String messageIdSha256) {
+    public boolean mailMessageEintragen(String messageIdSha256, String absender, MandantCode mandant) {
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement(
-                     "insert into public.mail_message_id (message_id_sha256) values (?) on conflict do nothing")) {
+                     "insert into public.mail_message_id (message_id_sha256, absender, mandant_code) "
+                             + "values (?, ?, ?) on conflict do nothing")) {
             einfuegen.setString(1, messageIdSha256);
+            einfuegen.setString(2, absender);
+            einfuegen.setString(3, mandant.wert());
             return einfuegen.executeUpdate() == 1;
         } catch (SQLException e) {
             throw fehler("Message-ID nicht eingetragen", e);
@@ -216,8 +221,23 @@ public class JdbcSammelpostfachRegister implements SammelpostfachRegister {
             if (aendern.executeUpdate() != 1) {
                 throw new IllegalStateException("Message-ID-Verarbeitungsziel nicht gesetzt");
             }
+
         } catch (SQLException e) {
             throw fehler("Message-ID-Verarbeitungsziel nicht gespeichert", e);
+        }
+    }
+
+    @Override
+    public void mailMessageLoeschen(String messageIdSha256) {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement(
+                     "delete from public.mail_message_id where message_id_sha256 = ? and ziel is null")) {
+            loeschen.setString(1, messageIdSha256);
+            if (loeschen.executeUpdate() != 1) {
+                throw new IllegalStateException("Message-ID-Reservierung nicht entfernt");
+            }
+        } catch (SQLException e) {
+            throw fehler("Message-ID-Reservierung nicht entfernt", e);
         }
     }
 

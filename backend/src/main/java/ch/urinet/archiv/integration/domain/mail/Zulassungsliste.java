@@ -26,7 +26,7 @@ public record Zulassungsliste(Set<String> adressen) {
         for (String adresse : adressen) {
             nr++;
             String a = normalisieren(adresse);
-            if (!ADRESSE.matcher(a).matches()) {
+            if ((adresse != null && !adresse.chars().allMatch(c -> c < 128)) || !ADRESSE.matcher(a).matches()) {
                 throw new IllegalArgumentException("Ungültige Absenderadresse Nr. " + nr);
             }
             sauber.add(a);
@@ -35,7 +35,8 @@ public record Zulassungsliste(Set<String> adressen) {
     }
 
     public boolean zugelassen(Optional<String> absender) {
-        return absender.map(Zulassungsliste::normalisieren).filter(adressen::contains).isPresent();
+        return absender.filter(a -> a.chars().allMatch(c -> c < 128))
+                .map(Zulassungsliste::normalisieren).filter(adressen::contains).isPresent();
     }
 
     private static String normalisieren(String adresse) {

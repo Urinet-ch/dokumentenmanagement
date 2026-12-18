@@ -4,5 +4,7 @@ package ch.urinet.archiv.integration.domain.mail;
 public enum SammelpostfachQuarantaeneGrund {
     NICHT_BESTAETIGT,
     ABSENDER,
-    BETREFF_ABWEICHEND
+    BETREFF_ABWEICHEND,
+    MESSAGE_ID_ABSENDER_ABWEICHEND,
+    ZERLEGUNG
 }

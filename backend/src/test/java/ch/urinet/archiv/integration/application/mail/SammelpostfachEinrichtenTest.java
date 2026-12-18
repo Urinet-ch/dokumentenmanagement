@@ -124,17 +124,21 @@ class SammelpostfachEinrichtenTest {
         }
 
         @Override
-        public Optional<Ziel> mailZiel(String messageIdSha256) {
+        public Optional<MailEintrag> mailEintrag(String messageIdSha256) {
             return Optional.empty();
         }
 
         @Override
-        public boolean mailMessageEintragen(String messageIdSha256) {
+        public boolean mailMessageEintragen(String messageIdSha256, String absender, MandantCode mandant) {
             return true;
         }
 
         @Override
         public void mailZielSetzen(String messageIdSha256, Ziel ziel) {
+        }
+
+        @Override
+        public void mailMessageLoeschen(String messageIdSha256) {
         }
 
         @Override

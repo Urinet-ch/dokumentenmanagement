@@ -3,6 +3,7 @@ package ch.urinet.archiv.integration.application.mail;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Nachricht;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.SammelpostfachQuarantaeneGrund;
 import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -16,11 +17,9 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,14 +48,15 @@ class SammelpostfachAbrufTest {
         postfach.nachrichten.add(mail("id-5", "privat@example.invalid", "Re: urinet Rechnung", false));
         postfach.nachrichten.add(mail("id-6", "unbekannt@example.invalid", "Rechnung", true));
         postfach.nachrichten.add(mail("id-7", "inaktiv@example.invalid", "Rechnung", true));
+        postfach.nachrichten.add(mail("id-8", "privat@example.invalid", "inaktiv Rechnung", true));
 
         abruf.abrufen();
 
-        assertThat(verarbeitung.erfasst).containsExactly("urinet:id-1", "vhf-gsk:id-2", "urinet:id-3");
+        assertThat(verarbeitung.erfasst).containsExactly("urinet:id-1", "vhf-gsk:id-2", "urinet:id-3", "urinet:id-8");
         assertThat(verarbeitung.abgelehnt).containsExactly(
                 "id-4:BETREFF_ABWEICHEND", "id-5:NICHT_BESTAETIGT",
                 "id-6:ABSENDER", "id-7:ABSENDER");
-        assertThat(kontext.mandanten).containsExactly(URINET, VHF_GSK, URINET);
+        assertThat(kontext.mandanten).containsExactly(URINET, VHF_GSK, URINET, URINET);
     }
 
     @Test
@@ -67,10 +67,61 @@ class SammelpostfachAbrufTest {
         Nachricht mail = mail("<duplicate@example.invalid>", "privat@example.invalid", "Beleg", true);
 
         assertThat(nachricht.erfassen(URINET, mail, "privat@example.invalid")).isEqualTo(Ziel.ARCHIVIERT);
-        assertThat(nachricht.erfassen(VHF_GSK, mail, "privat@example.invalid")).isEqualTo(Ziel.ARCHIVIERT);
+        assertThat(nachricht.abweichendeZuordnung(mail, "privat@example.invalid", Optional.of(URINET))).isFalse();
+        assertThat(nachricht.abweichendeZuordnung(mail, "andere@example.invalid", Optional.empty())).isTrue();
+        assertThat(nachricht.abweichendeZuordnung(mail, "privat@example.invalid", Optional.of(VHF_GSK))).isTrue();
+        assertThat(nachricht.erfassen(URINET, mail, "privat@example.invalid")).isEqualTo(Ziel.ARCHIVIERT);
+        assertThat(nachricht.erfassen(URINET, mail, "andere@example.invalid")).isEqualTo(Ziel.QUARANTAENE);
+        assertThat(nachricht.erfassen(VHF_GSK, mail, "privat@example.invalid")).isEqualTo(Ziel.QUARANTAENE);
+        assertThat(nachricht.erfassen(VHF_GSK, mail, "firma@example.invalid")).isEqualTo(Ziel.QUARANTAENE);
 
         assertThat(erfassung.anzahl).isEqualTo(1);
-        assertThat(register.ziele).hasSize(1);
+        assertThat(register.eintraege).hasSize(1);
+    }
+
+    @Test
+    void quarantaeneReserviertNichtUndKannErneutGeprueftWerden() {
+        Register register = new Register();
+        Erfassung erfassung = new Erfassung();
+        SammelpostfachNachricht nachricht = new SammelpostfachNachricht(register, erfassung);
+        Nachricht mail = mail("id-q", "privat@example.invalid", "Beleg", true);
+
+        assertThat(nachricht.ablehnen(mail, SammelpostfachQuarantaeneGrund.ABSENDER)).isEqualTo(Ziel.QUARANTAENE);
+        assertThat(register.eintraege).isEmpty();
+        assertThat(nachricht.erfassen(URINET, mail, "privat@example.invalid")).isEqualTo(Ziel.ARCHIVIERT);
+        assertThat(erfassung.anzahl).isEqualTo(1);
+    }
+
+    @Test
+    void auchBeiQuarantaeneDurchErfassungBleibtKeineReservierung() {
+        Register register = new Register();
+        Erfassung erfassung = new Erfassung();
+        erfassung.ziel = Ziel.QUARANTAENE;
+        SammelpostfachNachricht nachricht = new SammelpostfachNachricht(register, erfassung);
+        Nachricht mail = mail("id-q", "privat@example.invalid", "Beleg", true);
+
+        assertThat(nachricht.erfassen(URINET, mail, "privat@example.invalid")).isEqualTo(Ziel.QUARANTAENE);
+        assertThat(register.eintraege).isEmpty();
+        erfassung.ziel = Ziel.ARCHIVIERT;
+        assertThat(nachricht.erfassen(URINET, mail, "privat@example.invalid")).isEqualTo(Ziel.ARCHIVIERT);
+        assertThat(erfassung.anzahl).isEqualTo(2);
+    }
+
+    @Test
+    void abgelehnteZerlegungWirdBeimZugeordnetenMandantenVerbucht() {
+        Register register = new Register();
+        register.absender.put("privat@example.invalid", URINET);
+        PostfachTest postfach = new PostfachTest();
+        RecordingNachricht verarbeitung = new RecordingNachricht();
+        Kontext kontext = new Kontext();
+        postfach.zerlegung = true;
+        SammelpostfachAbruf abruf = new SammelpostfachAbruf(register, new AbsenderZuordnung(register),
+                new Mandanten(), kontext, new Schluessel(), postfach, verarbeitung, 50);
+
+        abruf.abrufen();
+
+        assertThat(verarbeitung.zerlegung).containsExactly("urinet:id-zerlegung");
+        assertThat(kontext.mandanten).containsExactly(URINET);
     }
 
     private static Nachricht mail(String id, String absender, String betreff, boolean bestaetigt) {
@@ -80,8 +131,7 @@ class SammelpostfachAbrufTest {
 
     private static final class Register implements SammelpostfachRegister {
         final Map<String, MandantCode> absender = new HashMap<>();
-        final Set<String> messageIds = new HashSet<>();
-        final Map<String, Ziel> ziele = new HashMap<>();
+        final Map<String, MailEintrag> eintraege = new HashMap<>();
 
         @Override
         public Optional<Einstellung> laden() {
@@ -114,18 +164,24 @@ class SammelpostfachAbrufTest {
         }
 
         @Override
-        public Optional<Ziel> mailZiel(String messageIdSha256) {
-            return Optional.ofNullable(ziele.get(messageIdSha256));
+        public Optional<MailEintrag> mailEintrag(String messageIdSha256) {
+            return Optional.ofNullable(eintraege.get(messageIdSha256));
         }
 
         @Override
-        public boolean mailMessageEintragen(String messageIdSha256) {
-            return messageIds.add(messageIdSha256);
+        public boolean mailMessageEintragen(String messageIdSha256, String adresse, MandantCode mandant) {
+            return eintraege.putIfAbsent(messageIdSha256, new MailEintrag(adresse, mandant, null)) == null;
         }
 
         @Override
         public void mailZielSetzen(String messageIdSha256, Ziel ziel) {
-            ziele.put(messageIdSha256, ziel);
+            MailEintrag eintrag = eintraege.get(messageIdSha256);
+            eintraege.put(messageIdSha256, new MailEintrag(eintrag.absender(), eintrag.mandant(), ziel));
+        }
+
+        @Override
+        public void mailMessageLoeschen(String messageIdSha256) {
+            eintraege.remove(messageIdSha256);
         }
 
         @Override
@@ -140,9 +196,18 @@ class SammelpostfachAbrufTest {
 
     private static final class PostfachTest implements PostfachPort {
         final List<Nachricht> nachrichten = new ArrayList<>();
+        boolean zerlegung;
 
         @Override
         public Abruf abrufen(Postfach postfach, String passwort, int max, Verarbeiter verarbeiter) {
+            if (zerlegung) {
+                try {
+                    verarbeiter.zerlegungAbgelehnt("id-zerlegung", Absenderpruefung.ausBestaetigung(true),
+                            Optional.of("privat@example.invalid"));
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }
             for (Nachricht mail : nachrichten) {
                 try {
                     verarbeiter.verarbeiten(mail);
@@ -157,9 +222,15 @@ class SammelpostfachAbrufTest {
     private static final class RecordingNachricht extends SammelpostfachNachricht {
         final List<String> erfasst = new ArrayList<>();
         final List<String> abgelehnt = new ArrayList<>();
+        final List<String> zerlegung = new ArrayList<>();
 
         RecordingNachricht() {
             super(null, null);
+        }
+
+        @Override
+        public boolean abweichendeZuordnung(Nachricht mail, String absender, Optional<MandantCode> mandant) {
+            return false;
         }
 
         @Override
@@ -179,10 +250,16 @@ class SammelpostfachAbrufTest {
             abgelehnt.add(messageId + ":" + grund.name());
             return Ziel.QUARANTAENE;
         }
+
+        @Override
+        public void zerlegungAbgelehnt(MandantCode mandant, String messageId, Absenderpruefung pruefung) {
+            zerlegung.add(mandant.wert() + ":" + messageId);
+        }
     }
 
     private static final class Erfassung extends MailErfassen {
         int anzahl;
+        Ziel ziel = Ziel.ARCHIVIERT;
 
         Erfassung() {
             super(null, null, null, null);
@@ -192,7 +269,7 @@ class SammelpostfachAbrufTest {
         public Ziel erfassen(MandantCode mandant, Nachricht mail,
                              ch.urinet.archiv.integration.domain.mail.Zulassungsliste zulassung) {
             anzahl++;
-            return Ziel.ARCHIVIERT;
+            return ziel;
         }
     }
 

@@ -67,6 +67,9 @@ public class MailEinrichten {
         if (zulassung.adressen().isEmpty()) {
             throw new Fehler("Zulassungsliste ist leer");
         }
+        if (zulassung.adressen().size() > 20) {
+            throw new Fehler("Höchstens 20 Absenderadressen je Mandant");
+        }
         if (sammelpostfach != null) {
             sammelpostfach.kontoSperren(postfach);
             if (sammelpostfach.alsSammelpostfachEingerichtet(postfach)) {

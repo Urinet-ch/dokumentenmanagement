@@ -17,7 +17,7 @@ Funktionalität: Sammelpostfach und Mandantentrennung
       | privat-sammel@example.invalid | WG: vhf-gsk: falscher Code | true       | QUARANTAENE |        |
       | unbekannt@example.invalid     | Rechnung                   | true       | QUARANTAENE |        |
       | privat-sammel@example.invalid | Rechnung                   | false      | QUARANTAENE |        |
-      | privat-sammel@example.invalid | Re: Urinet: gleiche ID     | true       | urinet      | doppel |
+      | privat-sammel@example.invalid | Re: Urinet: gleiche ID     | true       | QUARANTAENE | doppel |
     Wenn das Sammelpostfach abgerufen wird
     Dann werden die Sammelpostfach-Nachrichten in Absender-Mandanten verarbeitet oder neutral quarantänisiert
 
@@ -30,5 +30,6 @@ Funktionalität: Sammelpostfach und Mandantentrennung
     Und im Sammelpostfach liegen diese synthetischen Nachrichten:
       | absender                      | betreff       | bestaetigt | ziel        |
       | firma-sammel@example.invalid | VHF-GSK Beleg | true       | QUARANTAENE |
+      | privat-sammel@example.invalid | VHF-GSK Beleg | true       | urinet      |
     Wenn das Sammelpostfach abgerufen wird
     Dann werden die Sammelpostfach-Nachrichten in Absender-Mandanten verarbeitet oder neutral quarantänisiert
