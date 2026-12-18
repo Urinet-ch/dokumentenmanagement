@@ -66,3 +66,18 @@ Lauf 4 umfasst zusätzlich 14 Heap-Tests und die Verify-Schritte.
 Die Herkunft von `EINVAL` und die abweichende Werkzeugmeldung sind weiter zu
 untersuchen. Produktcode wurde auftragsgemäss nicht geändert; eine Ursache in
 Tests oder Testhilfen konnte nicht belegt und daher nicht korrigiert werden.
+
+## Nachtrag vom 18.12.2026: Histogrammtest
+
+Im CI-Lauf 50218462905 fehlte beim Abruf des Histogramms die HTTP-Anfragemetrik;
+gleichzeitig meldete die Metrik zwei aktive Anfragen. Der Test fragte die Metrik
+unmittelbar nach der Antwort ab (`LastHistogrammeHttpTest`, bisher Zeilen 48–52).
+Quarkus 3.40.2 erfasst die abgeschlossene Anfrage erst beim Rückruf
+`VertxHttpServerMetrics.responseEnd`. Das belegt eine mögliche zeitliche Lücke;
+der konkrete Ablauf wurde lokal nicht reproduziert.
+
+Zwei isolierte Läufe und zwei Läufe der CI-Gruppe 3 waren vor der Änderung grün.
+Der Test wartet nun begrenzt auf den Anstieg des passenden Anfragezählers und
+prüft anschliessend weiterhin das Histogramm mit denselben Tags und derselben
+Grenze. Ein isolierter Lauf und ein Lauf der Gruppe 3 waren danach ebenfalls
+grün. Produktcode bleibt unverändert.

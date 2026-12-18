@@ -63,17 +63,19 @@ flowchart LR
   - Feste Meldungen im Log (ergänzt 13.11.2026, gleicher Befund: die Ursachen-Klasse allein liess die Stelle offen): Die Log-Zeilen des Mail-Eingangs und der Takte oben nennen über `Ursachen.ketteMitMeldung` zu eigenen Ausnahmen zusätzlich die Meldung, sofern sie sicher keine Werte enthält. Bei `FachFehler` Fehlercode und Meldung (nach seinem Vertrag ein fester Text ohne Werte); bei `IllegalStateException` und `IllegalArgumentException` (genau diese Klassen, erzeugt in Code unter `ch.urinet.archiv`, erstes Element des Stacktrace) nur, wenn die Meldung als String-Konstante im Konstantenpool der erzeugenden Klasse steht (`Konstanten`, je Klasse einmal gelesen; nicht lesbar heisst: keine Meldung). Zusammengesetzte Meldungen mit Werten wie Adresse, Betreff, Dateiname oder Schlüssel stehen dort nie und bleiben draussen, ebenso Meldungen fremder Ausnahmen und ihrer Unterklassen (z. B. `ContextNotActiveException`). Beispiel: `ursache=java.lang.IllegalStateException[meldung="Mandanten-Kontext widerspricht der Anmeldung"]`. `Ursachen.kette` (u. a. Problem Details, Spec 01) bleibt bei Klassen und SQLState. Nachweis `UrsachenTest`.
 
 ### Sammelpostfach (`integration/mail`, Requirement 16)
-- `SammelpostfachAbruf` nutzt `ImapPostfach` und `MailTeile` unverändert (auch die Absenderbestätigung nach 1.4) und
-  ergänzt nur die Zuordnung: `BetreffZuordnung.mandant(betreff)` liefert den Code nach 16.2 oder leer. Erst danach wird
-  die Zulassungsliste des Zielmandanten geprüft; die Verarbeitung läuft im Kontext des Zielmandanten (Schema
-  `m_<code>`) über dieselbe Anwendungsschicht wie beim Postfach je Mandant.
-- Reihenfolge der Prüfungen: Bestätigung → Zuordnung → Zulassung. Jeder Fehlschlag führt in die Quarantäne mit Grund
-  (`ABSENDER`, `BETREFF`, `NICHT_BESTAETIGT`); der Grund nennt nie den Mandanten.
-- Konfiguration im Schema `public`: eine Zeile (`sammelpostfach`, Host, Port, Benutzer, Passwort verschlüsselt mit dem
-  Datenschlüssel), Zulassungsliste je Mandant in `m_<code>.mail_absender` (Adresse normalisiert, eindeutig, höchstens 20).
-  Eine Tabelle `public.mail_message_id` (gehashte Message-ID, Zeitpunkt) verhindert die Doppelerfassung über Mandanten.
+- `SammelpostfachAbruf` nutzt `ImapPostfach` und `MailTeile` unverändert (auch die Absenderbestätigung nach 1.4). Danach
+  `AbsenderZuordnung.mandant(adresse)` über die globale Zuordnung; erst dann die Gegenprobe `BetreffZuordnung` (16.3), die
+  nur zurückweisen kann. Die Verarbeitung läuft im Kontext des Zielmandanten (Schema `m_<code>`) über dieselbe
+  Anwendungsschicht wie beim Postfach je Mandant.
+- Reihenfolge: Bestätigung → Absender-Zuordnung → Gegenprobe Betreff. Jeder Fehlschlag führt in die Quarantäne mit Grund
+  (`NICHT_BESTAETIGT`, `ABSENDER`, `BETREFF_ABWEICHEND`); der Grund nennt nie einen Mandanten.
+- Konfiguration im Schema `public`: eine Zeile Sammelpostfach (Host, Port, Benutzer, Passwort verschlüsselt mit dem
+  Datenschlüssel); `public.mail_absender` (Adresse normalisiert, **global eindeutig**, Mandantencode, erstellt) als
+  einzige Quelle der Zulassung, höchstens 20 je Mandant; `public.mail_message_id` (gehashte Message-ID, Zeitpunkt) gegen
+  Doppelerfassung über Mandanten. Bestehende Zulassungslisten der Postfächer je Mandant werden übernommen; kollidiert eine
+  Adresse, bricht die Migration mit klarer Meldung ab (keine stille Zuordnung).
 - Einstellungen: `GET/POST/DELETE /api/v1/einstellungen/mail-absender` (Rolle Inhaber); Antwort enthält Sammeladresse
-  (nur Adresse) und Betreff des Mandanten.
+  (nur Adresse) und den Code des Mandanten für die Gegenprobe.
 
 ### Embeddings und Hybridsuche (`ki`, `suche`)
 - Tabelle `chunk(id bigserial, dokument_id uuid, nr int, text text, embedding halfvec(<dim>))`, HNSW-Index `halfvec_cosine_ops`.

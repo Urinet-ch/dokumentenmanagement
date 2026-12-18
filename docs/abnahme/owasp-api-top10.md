@@ -33,8 +33,8 @@ und nach ihrem jeweiligen Prüfgegenstand benannt.
 | API4 | `LokalerVorschlagUploadTest.vorschlagAnDerGrenzeBleibtAuchMitFehlendemWertGueltig` und `.formatGroesseUndMehrfacheVorschlaegeWerdenAbgelehnt`; `QrPruefungTest.grenzenVorDemZerlegen`; `quellen.feature` (Spec 09, `@req-10.6 @req-10.9`, Prüfsummen-Abfrage). |
 | API5 | `LokalerVorschlagUploadTest.vorschlagNurMitImportTokenUndUploadOhneVorschlagUnveraendert`; `quellen.feature` (Spec 09, `@req-10.9`, Registerzugriff; `@req-10.8 @req-15.2`, A27/A28 je Rolle). |
 | API6 | `quellen.feature` (Spec 09, `@req-10.3 @req-10.4 @req-10.7 @req-10.9`, echter Lauf; `@req-10.5 @req-10.9`, Trockenlauf); `qr-rechnung.feature` (Spec 14, `@req-5.1 @req-5.5`, Dublettenregel). |
-| API7 | `VorschlagsdateiJsonTest.fehlerhafteFormateWerdenOhneInhalteAbgelehnt` prüft das Vorschlagsformat; der Beleg betrifft die Eingabeprüfung. |
-| API8 | `MicrometerKorrekturZaehlerTest.nurFeldUndMandantAlsTags` und `.lokaleQuoteIstVonModellUndMandantGetrennt` prüfen die Kennzahlen im Registry-Test. |
+| API7 | `VorschlagsdateiJsonTest.fehlerhafteFormateWerdenOhneInhalteAbgelehnt`; `LokalerVorschlagUploadTest.vorschlagMitAdresseBeimUpload`. |
+| API8 | `MicrometerKorrekturZaehlerTest.nurFeldUndMandantAlsTags` und `.lokaleQuoteIstVonModellUndMandantGetrennt`; `LokalerVorschlagUploadTest.lokaleKorrekturquoteImInternenMonitoring` prüft HTTP intern für Rollen, Tokens und beide Mandanten. `DeployHaertungTest.jedeAnfrageTrifftHoechstensEinenRouter` prüft ergänzend die öffentliche Routing-Konfiguration. |
 | API9 | `EndpunktWaechterTest.jederEndpunktFragtDieRegelAb` und `.openApiOperationenSindDurchDieRechtematrixAbgedeckt` prüfen die statischen Deklarationen; das Inventar nennt die konkreten Operationen. |
 | API10 | `lokaler-vorschlag.feature` (Spec 09, `@req-17.3`, Verarbeitung ohne Modellaufruf); `ErfassungQrTest.ungueltigerCodeKommtNichtInDenPrompt`; `qr-rechnung.feature` (Spec 14, `@req-1.3 @req-1.6`, Prüfhinweis). |
 

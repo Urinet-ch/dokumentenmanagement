@@ -17,6 +17,7 @@ import ch.urinet.archiv.protokoll.domain.Sha256;
 import ch.urinet.archiv.protokoll.domain.Stempel;
 import ch.urinet.archiv.protokoll.domain.Vorher;
 import ch.urinet.archiv.protokoll.domain.ZeitstempelVerweis;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.InvocationTargetException;
@@ -45,7 +46,7 @@ import java.util.function.UnaryOperator;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Prüfwerkzeug {@code archiv manifest pruefen} (Req 15.12, Nachweis: JUnit): Signatur, Hash-Kette, Zeitstempel,
+ * Prüfwerkzeug {@code archiv manifest pruefen} (Spec 01, Req 15.12, Nachweis: JUnit): Signatur, Hash-Kette, Zeitstempel,
  * Erneuerung nach 15.2, Lücke, fehlender Zeitstempel und Verspätung, mit und ohne Datenbank. Ablage im Speicher ({@link AblageStub}),
  * Zeitstempel als Attrappe; die echte RFC-3161-Prüfung deckt {@code BcZeitstempelAdapterTest}.
  */
@@ -104,6 +105,8 @@ class ManifestPruefenTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-15.12")
     void eineUngueltigeSignaturIstEinFehlerUndBrichtDieErneuerung() {
         kette(2, BEIDE, Duration.ofMinutes(20));
         ersetzt.put(ManifestTeil.SIG.pfad(TAG1), ManifestSignatur.signieren(ed25519().getPrivate(),
@@ -113,6 +116,20 @@ class ManifestPruefenTest {
 
         assertThat(bericht.fehler()).contains("2026-01-10: Signatur ungültig",
                 "2026-01-11: Erneuerung: Signatur von 2026-01-10 passt nicht");
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-15.12")
+    void eineUngueltigeSignaturIstAuchOhneDatenbankEinFehler() {
+        kette(1, BEIDE, Duration.ofMinutes(20));
+        ersetzt.put(ManifestTeil.SIG.pfad(TAG1), ManifestSignatur.signieren(ed25519().getPrivate(),
+                ablage.lesenManifest(MANDANT, TAG1, ManifestTeil.JSON).orElseThrow().inhalt()));
+
+        Pruefbericht bericht = ohneDatenbank(TAG1, TAG1);
+
+        assertThat(bericht.ok()).isFalse();
+        assertThat(bericht.fehler()).contains("2026-01-10: Signatur ungültig");
     }
 
     @Test
@@ -173,6 +190,8 @@ class ManifestPruefenTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-15.12")
     void einZeitstempelMitFalschemImprintIstUngueltig() {
         kette(1, BEIDE, Duration.ofMinutes(20));
         ersetzt.put(ManifestTeil.tsr("haupt").pfad(TAG1), tsr(new byte[32], TAG1, Duration.ofMinutes(20)));
@@ -181,6 +200,19 @@ class ManifestPruefenTest {
 
         assertThat(bericht.fehler()).containsExactly("2026-01-10: Zeitstempel von haupt passt nicht zur Datenbank",
                 "2026-01-10: Zeitstempel von haupt ungültig: Imprint passt nicht");
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-15.12")
+    void einUngueltigerZeitstempelIstAuchOhneDatenbankEinFehler() {
+        kette(1, BEIDE, Duration.ofMinutes(20));
+        ersetzt.put(ManifestTeil.tsr("haupt").pfad(TAG1), tsr(new byte[32], TAG1, Duration.ofMinutes(20)));
+
+        Pruefbericht bericht = ohneDatenbank(TAG1, TAG1);
+
+        assertThat(bericht.ok()).isFalse();
+        assertThat(bericht.fehler()).contains("2026-01-10: Zeitstempel von haupt ungültig: Imprint passt nicht");
     }
 
     @Test

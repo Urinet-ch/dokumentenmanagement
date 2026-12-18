@@ -6,6 +6,7 @@ Funktionalität: Chat-Agent und Systemprompt (Aufgabe 7.2)
   Chunks, «usage» am Ende); die Werkzeuge laufen echt gegen die Datenbank. Geprüft wird, was beim simulierten Modell
   ankommt (Request-Journal) und was der Client im Stream sieht. Beide Mandanten haben ähnliche Daten, alle Daten sind
   synthetisch, die Jahre 2070/2071 trennen sie von den Dokumenten anderer Szenarien.
+  Der Teilnachweis zu 5.2 prüft die Suche im Agenten; weitere Werkzeuge und Kennzahlen belegt werkzeuge.feature.
 
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
@@ -251,6 +252,7 @@ Funktionalität: Chat-Agent und Systemprompt (Aufgabe 7.2)
     Wenn «inhaber-urinet» dem Agenten die Frage «Suche etwas zur Gondelrevision» stellt und den Stream nach dem ersten «text» schliesst
     Dann hat das simulierte Sprachmodell auch nach 5 Sekunden nur 1 Anfrage erhalten
 
+  @teilnachweis-5.2
   Szenariogrundriss: Der Agent liefert jeder Rolle nur, was sie sehen darf
     Angenommen das simulierte Sprachmodell antwortet nacheinander:
       | antwort | art      | inhalt           | argumente                                    | tokens |

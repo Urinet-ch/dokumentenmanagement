@@ -183,6 +183,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     der Angriffs-Tests ist noch offen (siehe `docs/sicherheit/review-2026-12.md`, «Liste der Angriffs-Tests»).
   - Teil Import und QR: vorhandene Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
   - Teil lokal vorbereitete Vorschläge: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
+  - Teil ohne Tags: Nachweise zugeordnet und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
