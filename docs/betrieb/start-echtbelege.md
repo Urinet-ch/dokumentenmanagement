@@ -236,8 +236,9 @@ nach dem Echtbeleg-Probelauf und vor dem Bestandsimport ist davon getrennt.
   [Aufgabe 31.4](../../.kiro/specs/01-archiv-kern/tasks.md),
   [ADR-008](../adr/ADR-008-sicherung-zweitkopie.md). **Erledigt:** Die Wiederherstellung aus der Zweitkopie
   einschliesslich der privaten Restore-Abdeckung ist für die Probe vom 17.12. im
-  [Laufprotokoll](./restore-probe-lauf-2026-12.md) belegt. **Offen:** der negative `forget`-Test und weitere
-  nicht durch diesen Lauf belegte Sicherungsprüfungen; siehe [Offene Bedienwege](./offene-bedienwege.md).
+  [Laufprotokoll](./restore-probe-lauf-2026-12.md) belegt. **Erledigt 18.12.2026:** negativer `forget`-Test mit dem täglichen Zugang auf
+  einem synthetischen Snapshot bestanden (Löschen verweigert, Bestand unverändert; Workflow «Archiv Negativtest forget»
+  im maintenance-Repo). **Offen:** weitere nicht durch diese Läufe belegte Sicherungsprüfungen; siehe [Offene Bedienwege](./offene-bedienwege.md).
 - [ ] **Req 16.3, 16.23–16.25, 16.27 – Restore-Probe:** Die Wiederherstellung ist in einer Testumgebung vollständig
   durchgespielt, einschliesslich Zählvergleich nach Spec 04, 13.7 und Alarm bei rotem oder zu altem Lauf.
   Der Stufe-A-Lauf für `urinet` genügte für den Wechsel (Entscheid 16.12.). **Erledigt:** Die Stufe-B-Probe vom
