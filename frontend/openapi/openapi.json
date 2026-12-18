@@ -3698,6 +3698,31 @@
           }
         }
       },
+      "MailAbsenderEingabe" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MailAbsenderStand" : {
+        "type" : "object",
+        "properties" : {
+          "mandant" : {
+            "type" : "string"
+          },
+          "sammeladresse" : {
+            "type" : [ "string", "null" ]
+          },
+          "adressen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "Mandantenfunktionen" : {
         "type" : "object",
         "required" : [ "finanzVerfuegbar", "wissenVerfuegbar", "steuerVerfuegbar", "steuerjahrExportVerfuegbar" ],
@@ -9545,6 +9570,100 @@
         },
         "security" : [ {
           "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/einstellungen/mail-absender" : {
+      "get" : {
+        "summary" : "Zugelassene Absender lesen",
+        "tags" : [ "Einstellungen" ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MailAbsenderStand"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      },
+      "post" : {
+        "summary" : "Absender zulassen",
+        "tags" : [ "Einstellungen" ],
+        "requestBody" : {
+          "description" : "Vollständige Absenderadresse",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MailAbsenderEingabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Absender zugelassen"
+          },
+          "422" : {
+            "description" : "Adresse ungültig oder nicht zulassbar"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      },
+      "delete" : {
+        "summary" : "Absender entfernen",
+        "tags" : [ "Einstellungen" ],
+        "requestBody" : {
+          "description" : "Vollständige Absenderadresse",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MailAbsenderEingabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Absender entfernt"
+          },
+          "422" : {
+            "description" : "Adresse ungültig"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
         } ]
       }
     },

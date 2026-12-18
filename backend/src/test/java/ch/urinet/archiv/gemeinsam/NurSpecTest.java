@@ -45,7 +45,7 @@ class NurSpecTest {
             "WissensquelleResource", "WissensquellenResource", "WissensseiteResource", "BelegnummerAliasResource");
     private static final Set<String> RESSOURCEN_OHNE_DOKUMENTDATEN = Set.of(
             "ApiTokenResource", "ArtKlassifikationResource", "BrandingResource", "FunktionenResource", "ImportResource",
-            "KonfigurationVersionResource", "MandantEinstellungenResource", "RollenResource",
+            "KonfigurationVersionResource", "MailAbsenderResource", "MandantEinstellungenResource", "RollenResource",
             "StartseiteResource", "TrennblattResource", "WissenEinstellungenResource");
     private static final Set<String> RESSOURCEN_GEMISCHT = Set.of(
             "BenutzerResource", "DokumentartResource", "KlassifikationResource", "KontaktResource",

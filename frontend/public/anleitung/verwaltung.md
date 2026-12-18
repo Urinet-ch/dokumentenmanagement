@@ -11,6 +11,8 @@ und gegebenenfalls eine erneute Anmeldung. Wechseln Sie zu «Verlauf der Einstel
 Kennungen werden dabei ohne Werte angezeigt. Mit «Frühere Version vormerken» übernehmen Sie deren Einstellungen
 als Entwurf. Prüfen und bestätigen Sie die Auswirkungen, bevor Sie sie speichern.
 
+Im Bereich «E-Mail-Eingang» pflegen Inhaberinnen und Inhaber die zugelassenen Absender für das Sammelpostfach.
+
 Im Reiter «Steuerkategorien» pflegen Sie als Inhaberin oder Inhaber den Kategorienkatalog und den separaten
 Steuerschalter dieses Mandanten. Jede Änderung wird als neue Konfigurationsversion gespeichert. Vergeben Sie je
 Kategorie einen stabilen Code, Namen, Geltungsbereich, Status, Reihenfolge und die Mindest-Vertraulichkeit.
