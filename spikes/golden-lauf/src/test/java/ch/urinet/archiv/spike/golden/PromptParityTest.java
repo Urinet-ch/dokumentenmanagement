@@ -131,24 +131,17 @@ class PromptParityTest {
                 "-sourcepath", sourceRoot.toString(), quelle.toString())).isZero();
         try (URLClassLoader loader = new URLClassLoader(new java.net.URL[]{klassen.toUri().toURL()})) {
             Class<?> backend = loader.loadClass("ch.urinet.archiv.ki.domain.ErfassungPrompt");
-            Class<?> qrKlasse = loader.loadClass("ch.urinet.archiv.ki.domain.QrDaten");
-            var konstruktor = qrKlasse.getConstructor(String.class, BigDecimal.class, String.class, String.class,
-                    String.class, String.class);
             List<Optional<SwissQrLeser.QrDaten>> beispiele = List.of(
                     Optional.empty(),
                     Optional.of(new SwissQrLeser.QrDaten("CH4431999123000889012", new BigDecimal("42.50"), "CHF",
                             "QRR", "12\n\"{text}\"", "Name\t\\\nÄ😀")),
                     Optional.of(new SwissQrLeser.QrDaten("ungültig", null, "CHF\n", "NON",
-                            "a".repeat(26) + "😀" + "b".repeat(40), "x".repeat(69) + "😀" + "z".repeat(80))));
+                            "a".repeat(26) + "😀" + "b".repeat(40), "x".repeat(69) + "😀" + "z".repeat(80))),
+                    SwissQrLeser.parse(SwissQrLeserTest.PAYLOAD),
+                    SwissQrLeser.parse(SwissQrLeserTest.PAYLOAD.replace("210000000003139471430009017",
+                            "210000000003139471430009018")));
             for (Optional<SwissQrLeser.QrDaten> beispiel : beispiele) {
-                Optional<Object> backendQr = beispiel.map(q -> {
-                    try {
-                        return konstruktor.newInstance(q.iban(), q.betrag(), q.waehrung(), q.referenztyp(),
-                                q.referenz(), q.zahlungsempfaenger());
-                    } catch (ReflectiveOperationException e) {
-                        throw new IllegalStateException(e);
-                    }
-                });
+                Optional<?> backendQr = beispiel.map(SwissQrLeser.QrDaten::backend);
                 String qr = (String) backend.getMethod("qr", Optional.class).invoke(null, backendQr);
                 assertThat(Prompt.qr(beispiel)).isEqualTo(qr);
                 for (String text : List.of("Zeile\n\"\\\t😀 {qr}", "x".repeat(13_000))) {
