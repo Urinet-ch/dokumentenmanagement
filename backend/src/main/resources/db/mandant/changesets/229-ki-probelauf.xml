@@ -56,7 +56,13 @@
         </sql>
         <rollback>
             <sql>
-                -- Absichtlich bestehen lassen: Probelaufzuordnungen und Bewertungen bleiben bei einem Rollback lesbar.
+                drop table ki_probelauf_ereignis;
+                drop table ki_probelauf_bewertung;
+                drop index ki_probelauf_dokument_dokument_idx;
+                drop table ki_probelauf_dokument;
+                drop table ki_probelauf_feld;
+                drop index ki_probelauf_aktiv_uq;
+                drop table ki_probelauf;
             </sql>
         </rollback>
     </changeSet>
