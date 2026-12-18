@@ -246,3 +246,47 @@ Die Bewertung ändert Suche und Chat **nicht selbst**; Verbesserungen entstehen 
 | Gate Phase 2 | 13 |
 | C3 | 14 |
 | Entscheid Fabian 21.11.2026 (Chat-Bewertung) | 15 |
+
+### Requirement 16: Sammelpostfach mit Zuordnung über den Betreff (vorgeschlagen 18.12.2026, Auftrag Fabian)
+**User Story:** Als Inhaber möchte ich Belege für verschiedene Mandanten an **eine** gemeinsame Adresse senden und mit
+dem Betreff bestimmen, in welchem Mandanten sie landen, damit ich nicht je Mandant ein eigenes Postfach brauche. Die
+zugelassenen Absender meines Mandanten möchte ich selbst in den Einstellungen pflegen.
+
+Beispiel (Auftrag Fabian 18.12.2026): Eine Mail von der privaten Adresse des Inhabers mit Betreff `fabian-aschwanden` an die
+Sammeladresse landet im Mandanten `fabian-aschwanden`; eine Mail von einer Adresse der Firma mit Betreff `urinet` im Mandanten
+`urinet`.
+
+#### Acceptance Criteria
+1. Das Archiv SOLL höchstens ein Sammelpostfach führen, das ein Betreiber per Admin-Kommando einrichtet (Host, Port,
+   Benutzer, Passwort über die Standardeingabe wie bei Requirement 1); es wird wie die Postfächer nach Requirement 1 alle
+   10 Minuten per IMAP über TLS abgerufen. Dasselbe IMAP-Konto SOLL nicht zugleich als Postfach eines Mandanten nach
+   Requirement 1 eingerichtet sein (das Kommando lehnt das ab).
+2. Das Archiv SOLL den Zielmandanten ausschliesslich aus dem Betreff bestimmen: Antwort- und Weiterleitungspräfixe
+   (`Re:`, `AW:`, `Fwd:`, `FW:`, `WG:`, mehrfach, Gross-/Kleinschreibung egal) und Leerraum am Anfang entfernen; das erste
+   Wort SOLL ohne Beachtung der Gross-/Kleinschreibung genau dem Code eines aktiven Mandanten entsprechen und SOLL von
+   Leerraum, `:` oder dem Ende des Betreffs gefolgt sein. Der übrige Betreff geht wie bei 1.2 als Hinweis an die KI.
+3. WENN der Betreff keinem aktiven Mandanten zugeordnet werden kann, der Absender nicht auf der Zulassungsliste **des
+   Zielmandanten** steht oder die Nachricht nicht nach 1.4 durch den konfigurierten Empfangsserver bestätigt ist, DANN
+   SOLL das Archiv die Nachricht nach `Quarantaene` verschieben und nichts erfassen. Ein Absender, der nur bei einem
+   anderen Mandanten zugelassen ist, SOLL nichts in diesen Mandanten bringen. Das Archiv SOLL keine Antwort an den
+   Absender senden und im Protokoll nur den Grund und eine gekürzte Message-ID festhalten, nicht ob ein genannter Mandant
+   existiert.
+4. Nach der Zuordnung SOLL das Archiv die Nachricht im Zielmandanten genau wie eine Nachricht nach 1.2, 1.3, 1.5 und 1.6
+   verarbeiten (Quelle `EMAIL`, Eingangskorb, Herkunftsnachweis in `mail_eingang` des Zielmandanten). Die Doppelerfassung
+   derselben Message-ID SOLL über alle Mandanten ausgeschlossen sein.
+5. Die Mandanten-Einstellungen SOLLEN für Benutzer mit der Rolle Inhaber einen Bereich «E-Mail-Eingang» zeigen: die
+   Sammeladresse (nur lesend, keine Zugangsdaten), den Betreff, der diesen Mandanten wählt (seinen Code), und die
+   Zulassungsliste. Der Inhaber SOLL Absender hinzufügen und entfernen können: nur vollständige Adressen (keine Domains,
+   keine Platzhalter), höchstens 20 je Mandant, Vergleich ohne Beachtung der Gross-/Kleinschreibung. Jede Änderung SOLL im
+   Zugriffsprotokoll des Mandanten stehen. Andere Rollen, API-Tokens und Webseiten-Schlüssel SOLLEN die Liste weder lesen
+   noch ändern (HTTP 403).
+6. Die Zulassungsliste nach 16.5 SOLL je Mandant gespeichert sein und auch für ein Postfach nach Requirement 1 gelten;
+   das Admin-Kommando nach Requirement 1 SOLL die Liste weiterhin setzen können.
+7. Der Nachweis SOLL mit synthetischen Nachrichten (GreenMail) belegen: richtige Zuordnung beider Beispiele, Präfixe und
+   Schreibweisen, unbekannter und inaktiver Mandant, Absender nur im anderen Mandanten zugelassen, fehlende Bestätigung,
+   doppelte Message-ID, Rechte auf die Einstellungen und Mandantentrennung (Tag-Verbund `MandantenIsolationIT`).
+
+Hinweis Betrieb: Absender einer eigenen Domain (z. B. eine Adresse unter `urinet.ch`) gelten nach 1.4 nur als bestätigt, wenn der
+Empfangsserver für sie `dmarc=pass` meldet; dafür braucht die Domain einen DMARC-Eintrag. Am 18.12.2026 meldete der
+Empfangsserver für `urinet.ch` `dmarc=none`.
+
