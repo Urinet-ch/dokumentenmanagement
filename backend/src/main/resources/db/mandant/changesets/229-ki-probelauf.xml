@@ -56,6 +56,7 @@
         </sql>
         <rollback>
             <sql>
+                update dokument set ki_vorschlag = null where jsonb_exists(ki_vorschlag, 'probeLauf');
                 drop table ki_probelauf_ereignis;
                 drop table ki_probelauf_bewertung;
                 drop index ki_probelauf_dokument_dokument_idx;

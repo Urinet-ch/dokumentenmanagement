@@ -87,15 +87,35 @@ Funktionalität: KI-Probelauf und Abnahmenachweis
     Und der gespeicherte KI-Vorschlag trägt den Probe-Marker des gestarteten Laufs
     Und die Auswertung zählt 0 Dokument ohne KI-Ergebnis
 
-  @req-8.11 @req-8.13
-  Szenario: Die ausdrückliche Bestätigung eines Probevorschlags erzeugt keinen Lernstand
+  @req-8.11 @req-8.12
+  Szenario: Eine Probe-Bestätigung ohne Bewertungen wird abgelehnt
     Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
     Und der Betreiber startet einen Probelauf für den Mandanten
     Und ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-189»
     Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-189» und Vertraulichkeit «INTERN» vor
     Wenn der Worker die Aufträge bearbeitet
-    Und die berechtigte Person den Probelaufvorschlag ausdrücklich bestätigt
-    Dann wird für den bestätigten Probelaufvorschlag kein KI-Lernbeispiel erstellt
+    Und die berechtigte Person den Probelaufvorschlag ausdrücklich ohne Bewertungen bestätigt
+    Dann bleibt der Probelaufvorschlag unbestätigt
+
+  @req-8.11 @req-8.12
+  Szenario: Eine Probe-Bestätigung mit unvollständigen Bewertungen wird abgelehnt
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Und der Betreiber startet einen Probelauf für den Mandanten
+    Und ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-189»
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-189» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Und die berechtigte Person den Probelaufvorschlag ausdrücklich mit unvollständigen Bewertungen bestätigt
+    Dann bleibt der Probelaufvorschlag unbestätigt
+
+  @req-8.11 @req-8.12
+  Szenario: Eine Probe-Bestätigung mit vollständigen Bewertungen gelingt
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Und der Betreiber startet einen Probelauf für den Mandanten
+    Und ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-189»
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-189» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Und die berechtigte Person den Probelaufvorschlag mit vollständigen Bewertungen bestätigt
+    Dann ist der Probelaufvorschlag bestätigt
 
   @req-8.10 @req-8.13
   Szenario: Eine abgelaufene Frist verhindert eine neue Reservierung und einen Modellaufruf

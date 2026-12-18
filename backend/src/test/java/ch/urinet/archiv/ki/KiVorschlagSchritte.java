@@ -52,6 +52,7 @@ import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -490,24 +491,72 @@ public class KiVorschlagSchritte {
                 .isEqualTo("GRENZE_ERREICHT");
     }
 
-    @Wenn("die berechtigte Person den Probelaufvorschlag ausdrücklich bestätigt")
-    public void probeVorschlagBestaetigen() throws Exception {
+    @Wenn("die berechtigte Person den Probelaufvorschlag ausdrücklich ohne Bewertungen bestätigt")
+    public void probeVorschlagOhneBewertungenBestaetigen() throws Exception {
+        probeVorschlagBestaetigen(Map.of(), 400);
+    }
+
+    @Wenn("die berechtigte Person den Probelaufvorschlag ausdrücklich mit unvollständigen Bewertungen bestätigt")
+    public void probeVorschlagUnvollstaendigBestaetigen() throws Exception {
+        probeVorschlagBestaetigen(Map.of("probeBewertungen", Map.of("art", "UNVERAENDERT")), 400);
+    }
+
+    @Wenn("die berechtigte Person den Probelaufvorschlag mit vollständigen Bewertungen bestätigt")
+    public void probeVorschlagVollstaendigBestaetigen() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        Map<String, String> bewertungen = new HashMap<>();
+        try (var verbindung = datenbank.get().getConnection();
+             var abfrage = verbindung.prepareStatement("select feld from " + schema
+                     + ".ki_probelauf_feld where lauf_id = ? and art = ?")) {
+            abfrage.setObject(1, probeLauf);
+            abfrage.setString(2, "LIEFERANTENBELEG");
+            try (var felder = abfrage.executeQuery()) {
+                while (felder.next()) {
+                    bewertungen.put(felder.getString(1), "NICHT_ANWENDBAR");
+                }
+            }
+        }
+        assertThat(bewertungen).isNotEmpty();
+        probeVorschlagBestaetigen(Map.of("probeBewertungen", bewertungen), 202);
+    }
+
+    private void probeVorschlagBestaetigen(Map<String, Object> zusaetzlich, int erwarteterStatus) throws Exception {
         int version = ((Number) hilfe.kiVorschlag(MANDANT, id).get("version")).intValue();
         UUID partner = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Partner " + UUID.randomUUID(), null);
+        Map<String, Object> body = new HashMap<>(Map.of("art", "LIEFERANTENBELEG", "titel", "Explizit geprüft",
+                "partnerId", partner.toString(), "datum", "2026-12-18", "richtung", "AUSGABE", "betrag", "123.40",
+                "waehrung", "CHF"));
+        body.putAll(zusaetzlich);
         var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + MANDANT))
                 .header("If-Match", "\"" + version + "\"")
                 .contentType(ContentType.JSON)
-                .body(Map.of("art", "LIEFERANTENBELEG", "titel", "Explizit geprüft",
-                        "partnerId", partner.toString(),
-                        "datum", "2026-12-18", "richtung", "AUSGABE", "betrag", "123.40", "waehrung", "CHF"))
+                .body(body)
                 .post("/api/v1/dokumente/" + id + "/bestaetigen");
-        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(erwarteterStatus);
     }
 
-    @Dann("wird für den bestätigten Probelaufvorschlag kein KI-Lernbeispiel erstellt")
-    public void keinProbeLernbeispiel() throws Exception {
+    @Dann("bleibt der Probelaufvorschlag unbestätigt")
+    public void probeVorschlagUnbestaetigt() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(auftraege.wertAus("select status from " + schema + ".dokument where id = '" + id + "'"))
+                .isEqualTo("EINGANGSKORB");
+        assertThat(anzahl("select count(*) from " + schema + ".ki_probelauf_bewertung where lauf_id = '"
+                + probeLauf + "' and dokument_id = '" + id + "'")).isZero();
         assertThat(anzahl("select count(*) from " + new MandantCode(MANDANT).schema()
                 + ".ki_beispiel where dokument_id = '" + id + "'")).isZero();
+    }
+
+    @Dann("ist der Probelaufvorschlag bestätigt")
+    public void probeVorschlagBestaetigt() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(auftraege.wertAus("select status from " + schema + ".dokument where id = '" + id + "'"))
+                .isEqualTo("ARCHIVIERUNG");
+        assertThat(anzahl("select count(*) from " + schema + ".ki_probelauf_bewertung where lauf_id = '"
+                + probeLauf + "' and dokument_id = '" + id + "'"))
+                .isEqualTo(anzahl("select count(*) from " + schema
+                        + ".ki_probelauf_feld where lauf_id = '" + probeLauf + "' and art = 'LIEFERANTENBELEG'"));
+        assertThat(anzahl("select count(*) from " + schema + ".ki_beispiel where dokument_id = '" + id + "'"))
+                .isZero();
     }
 
     private UUID probeFuer(MandantCode mandant) throws Exception {

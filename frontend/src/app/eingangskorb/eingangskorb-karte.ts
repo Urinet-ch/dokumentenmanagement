@@ -162,6 +162,15 @@ const PROBE_GRUNDFELDER = [
   'tags',
 ] as const;
 
+const PROBE_FINANZFELDER = new Set([
+  'belegnummer',
+  'richtung',
+  'betrag',
+  'waehrung',
+  'faelligkeit',
+  'qrReferenz',
+]);
+
 const PROBE_TECHNISCHE_FELDER = new Set([
   'herkunft',
   'qr',
@@ -547,7 +556,10 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly mitFinanz = computed(() => this.art()?.gruppen.includes('finanz') ?? false);
   protected readonly probeFelder = computed(() => {
     if (!this.probe()) return [];
-    const felder = new Set<string>(PROBE_GRUNDFELDER);
+    const finanzart = this.probeArt()?.gruppen.includes('finanz') ?? false;
+    const felder = new Set<string>(
+      PROBE_GRUNDFELDER.filter((feld) => finanzart || !PROBE_FINANZFELDER.has(feld)),
+    );
     this.probeArt()?.kiFelder.forEach((feld) => felder.add(`zusatz.${feld}`));
     const klassifikationen = this.probeKlassifikationenStatus();
     if (klassifikationen.status === 'ok') {

@@ -27,6 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class KiProbelaufMigrationTest {
 
     private static final String CHANGELOG = "db/mandant/changesets/229-ki-probelauf.xml";
+    private static final UUID PROBE_DOKUMENT = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID NORMALES_DOKUMENT = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final List<String> OBJEKTE = List.of(
             "ki_probelauf", "ki_probelauf_feld", "ki_probelauf_dokument", "ki_probelauf_bewertung",
             "ki_probelauf_ereignis", "ki_probelauf_aktiv_uq", "ki_probelauf_dokument_dokument_idx");
@@ -39,7 +41,7 @@ class KiProbelaufMigrationTest {
             try (Statement sql = verbindung.createStatement()) {
                 sql.execute("create schema " + schema);
                 sql.execute("set search_path to " + schema);
-                sql.execute("create table dokument (id uuid primary key)");
+                sql.execute("create table dokument (id uuid primary key, ki_vorschlag jsonb)");
             }
             verbindung.commit();
             try {
@@ -54,6 +56,8 @@ class KiProbelaufMigrationTest {
                 verbindung.commit();
                 assertThat(OBJEKTE).allSatisfy(objekt -> assertThat(vorhanden(verbindung, schema, objekt)).isFalse());
                 assertThat(vorhanden(verbindung, schema, "dokument")).isTrue();
+                assertThat(vorschlagIstNull(verbindung, schema, PROBE_DOKUMENT)).isTrue();
+                assertThat(vorschlagIstNull(verbindung, schema, NORMALES_DOKUMENT)).isFalse();
 
                 aendern(verbindung, schema, "updateCount");
                 verbindung.commit();
@@ -70,19 +74,21 @@ class KiProbelaufMigrationTest {
 
     private static void befuellen(Connection verbindung, String schema) throws SQLException {
         UUID lauf = UUID.randomUUID();
-        UUID dokument = UUID.randomUUID();
         try (Statement sql = verbindung.createStatement()) {
             sql.executeUpdate("insert into " + schema + ".ki_probelauf "
                     + "(id, status, max_dokumente, ablauf_zeitpunkt, konfiguration_version, gestartet_von) "
                     + "values ('" + lauf + "', 'ABGEBROCHEN', 20, now() + interval '1 day', 1, 'test')");
-            sql.executeUpdate("insert into " + schema + ".dokument (id) values ('" + dokument + "')");
+            sql.executeUpdate("insert into " + schema + ".dokument (id, ki_vorschlag) values ('" + PROBE_DOKUMENT
+                    + "', '{\"probe\":true,\"probeLauf\":\"" + lauf + "\",\"art\":\"TESTART\"}')");
+            sql.executeUpdate("insert into " + schema + ".dokument (id, ki_vorschlag) values ('" + NORMALES_DOKUMENT
+                    + "', '{\"art\":\"TESTART\",\"titel\":\"normal\"}')");
             sql.executeUpdate("insert into " + schema + ".ki_probelauf_feld (lauf_id, art, feld) values ('"
                     + lauf + "', 'TESTART', 'titel')");
             sql.executeUpdate("insert into " + schema + ".ki_probelauf_dokument (lauf_id, dokument_id) values ('"
-                    + lauf + "', '" + dokument + "')");
+                    + lauf + "', '" + PROBE_DOKUMENT + "')");
             sql.executeUpdate("insert into " + schema
                     + ".ki_probelauf_bewertung (lauf_id, dokument_id, feld, bewertung) values ('"
-                    + lauf + "', '" + dokument + "', 'titel', 'UNVERAENDERT')");
+                    + lauf + "', '" + PROBE_DOKUMENT + "', 'titel', 'UNVERAENDERT')");
             sql.executeUpdate("insert into " + schema
                     + ".ki_probelauf_ereignis (lauf_id, aktion, wer) values ('"
                     + lauf + "', 'GESTARTET', 'test')");
@@ -107,6 +113,17 @@ class KiProbelaufMigrationTest {
     private static boolean vorhanden(Connection verbindung, String schema, String objekt) throws SQLException {
         try (var abfrage = verbindung.prepareStatement("select to_regclass(?) is not null")) {
             abfrage.setString(1, schema + "." + objekt);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                return zeile.getBoolean(1);
+            }
+        }
+    }
+
+    private static boolean vorschlagIstNull(Connection verbindung, String schema, UUID dokument) throws SQLException {
+        try (var abfrage = verbindung.prepareStatement(
+                "select ki_vorschlag is null from " + schema + ".dokument where id = ?")) {
+            abfrage.setObject(1, dokument);
             try (ResultSet zeile = abfrage.executeQuery()) {
                 assertThat(zeile.next()).isTrue();
                 return zeile.getBoolean(1);

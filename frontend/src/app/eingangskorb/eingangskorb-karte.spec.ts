@@ -453,7 +453,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     );
   });
 
-  it('kennzeichnet Proben dauerhaft, verlangt alle Feldbewertungen und sendet sie mit der Bestätigung', async () => {
+  it('bewertet bei nicht-finanzieller Probe-Art nur passende Felder und bestätigt vollständig', async () => {
     const probe = dokument({
       vorschlag: {
         probe: true,
@@ -470,7 +470,16 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await klicken(T.probe.pruefen);
     expect(element.querySelector<HTMLInputElement>('#d1-titel')?.value).toBe('');
     expect(element.querySelector<HTMLSelectElement>('#d1-art')?.value).toBe('');
-    expect(element.querySelectorAll('[data-probe-feld]')).toHaveLength(12);
+    const probeFelder = [...element.querySelectorAll<HTMLElement>('[data-probe-feld]')].map(
+      (feld) => feld.dataset['probeFeld'],
+    );
+    expect(probeFelder).toHaveLength(6);
+    expect(probeFelder).not.toContain('belegnummer');
+    expect(probeFelder).not.toContain('richtung');
+    expect(probeFelder).not.toContain('betrag');
+    expect(probeFelder).not.toContain('waehrung');
+    expect(probeFelder).not.toContain('faelligkeit');
+    expect(probeFelder).not.toContain('qrReferenz');
 
     await klicken(T.bestaetigen);
     expect(element.querySelector('[data-test=probe-unvollstaendig]')?.textContent).toContain(
@@ -496,7 +505,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       datum: 'NICHT_ANWENDBAR',
       partnerName: 'NICHT_ANWENDBAR',
     });
-    expect(Object.keys(anfrage.body.probeBewertungen)).toHaveLength(12);
+    expect(Object.keys(anfrage.body.probeBewertungen)).toHaveLength(6);
   });
 
   it('bewertet nach einer Artkorrektur weiterhin die Felder der ursprünglichen Probe-Art', async () => {
