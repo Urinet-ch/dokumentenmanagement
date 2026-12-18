@@ -74,6 +74,8 @@ flowchart LR
   einzige Quelle der Zulassung, höchstens 20 je Mandant; `public.mail_message_id` (gehashte Message-ID, Zeitpunkt) gegen
   Doppelerfassung über Mandanten. Bestehende Zulassungslisten der Postfächer je Mandant werden übernommen; kollidiert eine
   Adresse, bricht die Migration mit klarer Meldung ab (keine stille Zuordnung).
+- Sammelpostfach und Mandantenpostfächer reservieren die Message-ID gemeinsam in der Transaktion der Erfassung.
+  Changeset 235 übernimmt bereits erfasste Message-IDs aus den Mandantenschemas; Quarantäne-Einträge reservieren keine ID.
 - Einstellungen: `GET/POST/DELETE /api/v1/einstellungen/mail-absender` (Rolle Inhaber); Antwort enthält Sammeladresse
   (nur Adresse) und den Code des Mandanten für die Gegenprobe.
 

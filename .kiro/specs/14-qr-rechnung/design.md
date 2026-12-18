@@ -2,9 +2,9 @@
 
 ## Status und Umfang
 
-Spec vom 17.12.2026 nach Fabians Auftrag vom selben Tag. Dieser PR ändert nur Dokumentation; er führt weder Code,
-Tabelle, Schnittstelle, Oberfläche noch Rechte ein. Freigegeben mit dem Merge von #1491 durch Fabian am 17.12.2026.
-E-QR1 bis E-QR4 und E-QR6 sind entschieden, E-QR5 ist offen (Abschnitt «Entscheide»).
+Spec vom 17.12.2026 nach Fabians Auftrag vom selben Tag. Freigegeben mit dem Merge von #1491 durch Fabian am
+17.12.2026. Die Wellen 47 und 48 setzen die Anforderungen um; E-QR1 bis E-QR6 sind entschieden (Abschnitt
+«Entscheide»).
 
 Ziel: Der Swiss QR Code wird geprüft und vollständiger ausgewertet. Was der Code sicher liefert, kommt nicht mehr aus
 dem Sprachmodell; was er nicht sicher liefert, gilt nicht mehr als sicher.
@@ -165,6 +165,20 @@ Requirement 8 ergänzt die Konfiguration einer Art (Spec 05) um `qr_referenz_mus
 Ziffern der QRR ohne Prüfziffer, mit den benannten Gruppen `jahr` und `nr` wie `belegnummer_muster` (structure.md,
 Belegnummern). Die Belegnummer wird aus `jahr` und `nr` im Format der Art gebildet.
 
+Umsetzung 48.1 ergänzt `dokumentart.qr_referenz_muster` mit Changeset 234 (nullable, rückwärtskompatibel); bestehende
+Mandanten behalten den Wert `null`. Die Konfigurationsdatei, das Seed-Schema und der Import/Export führen das Feld mit.
+Nur die Art `AUSGANGSRECHNUNG` im Seed von `urinet` erhält das Muster. Der Wert für einen bestehenden Mandanten der
+Stufe B wird nach dem Deploy über die Konfigurationsdatei eingespielt.
+
+`VorschlagNachbearbeitung` prüft das Muster nur für eine als selbst ausgestellt erkannte Art, einen eigenen Beleg und
+einen gültigen QRR-Code. Die Auswertung gilt der QRR ohne Prüfziffer und verwendet dieselbe CPU-Zeitgrenze wie
+Belegnummer-Muster. Der Vergleich folgt auf die S1-Übernahme: Die vorgeschlagene Nummer bleibt unverändert; eine
+Übereinstimmung der Gruppen `jahr` und `nr` mit einem Belegnummer-Muster der Art setzt die Sicherheit auf 1.0.
+Ein Widerspruch senkt sie unter die Prüfschwelle, auch wenn S1 dieselbe
+abweichende Nummer geliefert hat. Fehlendes oder nicht passendes Muster ändert den Vorschlag nicht. Das neue Feld
+geht weder in den Prompt noch ins Antwortschema ein; Req 8.3 prüft, dass beide Zeichen für Zeichen unverändert
+bleiben.
+
 ## Gründe
 
 Code, Bedeutung und Text im Eingangskorb (6.2). Der Text nennt nie Konto oder Referenz.
@@ -239,16 +253,16 @@ Anzahl und Grund (7.1).
 
 ## Entscheide
 
-Entscheide Fabian vom 17.12.2026: E-QR1 bis E-QR4 und E-QR6 jeweils Option A. E-QR5 bleibt offen. Optionen und
-Empfehlungen bleiben zur Begründung stehen.
+Entscheide Fabian vom 17.12.2026: E-QR1 bis E-QR4 und E-QR6 jeweils Option A; E-QR5 ist nachstehend dokumentiert.
+Optionen und Empfehlungen bleiben zur Begründung stehen.
 
 | Entscheid | Ergebnis | Nachgeführte Kriterien |
 | --- | --- | --- |
 | E-QR1 | A: ganzer Code unsicher | 1.3 |
 | E-QR2 | A: Sicherheit 1.0 nur mit Fundstelle im Volltext | 2.4, auch für Belegdatum und Fälligkeit |
 | E-QR3 | A: eigene Prüfungen in `ki/domain` | 7.3 |
-| E-QR4 | A: Requirement 8 umsetzen, sobald E-QR5 vorliegt | 8.1 |
-| E-QR5 | offen | 8.2 |
+| E-QR4 | A: Requirement 8 umsetzen; die Regel aus E-QR5 liegt vor | 8.1 |
+| E-QR5 | Fabian, 17.12.2026: QRR-Stellen 1–19 immer `0`, Stellen 20–23 vierstelliges Jahr, 24–26 dreistellige laufende Nummer, 27 Prüfziffer; für `urinet` `^0{19}(?<jahr>20\d{2})(?<nr>\d{3})$`. An eigenen Rechnungen eines Jahres geprüft; daraus folgt keine Aussage über Rechnungen über mehrere Jahre. | 8.1–8.3 |
 | E-QR6 | A: massgebender Code, Betrag und Referenz «bitte prüfen» | 4.2 |
 
 Zusätzlich aus dem Review zu #1491 nachgeführt: 2.9 neu (Betrag 0.00), 3.1 (Name mit 70 Zeichen), 7.4 (Golden-Lauf vor
@@ -280,8 +294,11 @@ dem Deploy, frischer Prüfteil).
 - **Empfehlung: A**, sofern `rechnung_gen.py` die Rechnungsnummer eindeutig in der QRR ablegt; sonst B.
 
 **E-QR5: Regel für `urinet`** (8.2)
-- Offen: Wie bildet `rechnung_gen.py` (Repo `Urinet-ch/fakturierung`) die QR-Referenz aus der Rechnungsnummer
-  (Stellen, Füllzeichen, weitere Bestandteile)? Fabian liefert die Regel oder gibt der Sitzung Lesezugriff auf das Repo.
+- Fabian, 17.12.2026, an eigenen Rechnungen geprüft: Stellen 1 bis 19 sind immer `0`, Stellen 20 bis 23 das
+  vierstellige Jahr, Stellen 24 bis 26 die dreistellige laufende Nummer, Stelle 27 die Prüfziffer. Das Muster über die
+  ersten 26 Stellen ist `^0{19}(?<jahr>20\d{2})(?<nr>\d{3})$`.
+- Einschränkung: geprüft sind Rechnungen eines Jahres; die Regel ist nicht für Rechnungen über mehrere Jahre
+  nachgewiesen.
 
 **E-QR6: Was gilt bei mehreren unterschiedlichen Codes?** (4.2)
 - A: Werte des massgebenden Codes vorschlagen; Betrag und Referenz «bitte prüfen», Hinweis mit Anzahl.

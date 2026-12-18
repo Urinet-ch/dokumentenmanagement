@@ -25,7 +25,8 @@ public class KlassenpfadDokumentartSeed implements DokumentartSeed {
     private static final Set<String> FELDER = Set.of("code", "name", "beschreibung", "gruppen", "pflichtfelder",
             "zusatz_schema", "vertraulichkeit", "aufbewahrung_jahre", "aufbewahrung_ab", "gesetzliche_pflicht",
             "aktiv", "selbst_ausgestellt", "belegnummer_muster", "fremdbeleg_art", "ohne_zahlungsdaten_art",
-            "ki_vorschlag", "ki_felder", "ki_hinweise", "reihenfolge", "aufbewahrung_feld");
+            "ki_vorschlag", "ki_felder", "ki_hinweise", "reihenfolge", "aufbewahrung_feld",
+            "qr_referenz_muster");
 
     private final ObjectMapper json;
 
@@ -59,7 +60,8 @@ public class KlassenpfadDokumentartSeed implements DokumentartSeed {
                         konfigOptionalText(art, "ohneZahlungsdatenArt", pfad),
                         konfigBoolesch(art, "kiVorschlag", true, pfad), konfigListe(art, "kiFelder", pfad),
                         kiHinweise(art, pfad), konfigGanzzahl(art, "reihenfolge", 0, pfad),
-                        konfigOptionalText(aufbewahrung, "feld", pfad)));
+                        konfigOptionalText(aufbewahrung, "feld", pfad),
+                        konfigOptionalText(art, "qrReferenzMuster", pfad)));
             }
             return List.copyOf(ergebnis);
         } catch (IOException e) {
@@ -189,7 +191,8 @@ public class KlassenpfadDokumentartSeed implements DokumentartSeed {
                     liste(art, "ki_felder", pfad),
                     optionalText(art, "ki_hinweise", pfad),
                     ganzzahl(art, "reihenfolge", 0, pfad),
-                    optionalText(art, "aufbewahrung_feld", pfad)));
+                    optionalText(art, "aufbewahrung_feld", pfad),
+                    optionalText(art, "qr_referenz_muster", pfad)));
         }
         return ergebnis;
     }

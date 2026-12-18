@@ -126,3 +126,13 @@ API-Dienst.
 Anmeldung, Lesen eines vor der Migration erfassten und bestätigten Dokuments,
 Mandantentrennung auf Anwendungsebene in beide Richtungen und fachlicher Rückweg
 bleiben nicht geprüft.
+
+## Vorprobe nach Korrektur der Seed-Prüfung
+
+Stand von `main`: `5306f1f8a`. Die Vorprobe bezieht sich auf den vorherigen
+Stand der Korrektur.
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| Leere und vorversionsmigrierte Datenbank | Bestanden |
+| Seed-Prüfung nach der Migration | Bestanden |

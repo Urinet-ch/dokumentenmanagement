@@ -56,6 +56,7 @@ Das feste Kernantwortschema `MetadatenVorschlag` und die Nachbearbeitungskennung
 
 ## Ausstehend
 
+- Der Golden-Spike ist für 47.11 an den Backend-Stand angeglichen.
 - `GATE_KENNUNG` steht im Backend auf `v8-56069190cb30`; wirksam nach dem nächsten Deploy. Bis dahin warnt das Log weiter.
 - Auflage A2 aus Gate 0 bleibt: Realitätsprüfung mit echten Belegen vor der Übernahme (Spec 01, Req 0.10).
 - Zeitüberschreitungen des KI-Dienstes im Betrieb beobachten: Im Gate-Lauf blieben deswegen zwei Belege ohne Vorschlag.

@@ -100,7 +100,9 @@ im Code stehen.
 
 #### Acceptance Criteria
 1. Spec 05 ergänzt Spec 01, 9.1: Jede Dokumentart SOLL zusätzlich die Attribute `selbst_ausgestellt` (ja/nein),
-   `belegnummer_muster` (Liste regulärer Ausdrücke, optional mit der benannten Gruppe `nr`), `fremdbeleg_art`
+   `belegnummer_muster` (Liste regulärer Ausdrücke, optional mit der benannten Gruppe `nr`),
+   `qr_referenz_muster` (optional: JDK-RegEx über die ersten 26 Stellen einer QRR, mit den benannten Gruppen `jahr`
+   und `nr`), `fremdbeleg_art`
    (optional: Art, auf die die KI einen Vorschlag dieser Art umstuft, wenn der Swiss QR Code einen fremden
    Zahlungsempfänger nennt; Spec 01 design.md, Abschnitt «KI (`ki`)», Nachbearbeitung), `ohne_zahlungsdaten_art` (optional: Art, auf die
    die KI umstuft, wenn kein Swiss QR Code, keine IBAN und keine Fälligkeit vorliegen; heute Regel E2),
@@ -112,12 +114,13 @@ im Code stehen.
    und 7.12); Spec 05 ergänzt steering/structure.md: Die dort genannten Muster sind die Werte des Mandanten
    `urinet`, wo eine Regel `FOLGE` sie braucht mit benannten Gruppen (gleiche Treffer, z. B.
    `^(?<jahr>\d{4})-(?<nr>\d{3})$`).
-4. FALLS ein Belegnummer-Muster kein gültiger Ausdruck nach den Regeln für Zusatz-Schemas ist (JDK-Syntax,
-   höchstens 1'000 Zeichen, Spec 01 design.md), DANN SOLL das Archiv die Änderung mit HTTP 422
-   `KONFIGURATION_UNGUELTIG` ablehnen. Das Archiv SOLL jedes Muster auch zur Laufzeit (Vorauswahl der Beispiele,
-   KI-Nachbearbeitung, Lückenbericht) nur mit der Zeitgrenze `archiv.dokumentart.muster-zeitgrenze` auswerten und
-   ein Muster, das sie überschreitet, als «trifft nicht zu» behandeln und protokollieren. Nachweis zur Laufzeit: JUnit
-   (`MerkmaleTest`, `VorschlagNachbearbeitungTest`: Zeitgrenze je Muster, die übrigen Muster laufen weiter).
+4. FALLS ein Belegnummer-Muster oder `qr_referenz_muster` kein gültiger JDK-Ausdruck mit höchstens 1'000 Zeichen ist
+   (Spec 01 design.md), oder `qr_referenz_muster` die Gruppen `jahr` und `nr` nicht enthält, DANN SOLL das Archiv die
+   Änderung mit HTTP 422 `KONFIGURATION_UNGUELTIG` ablehnen. Das Archiv SOLL jedes Muster auch zur Laufzeit
+   (Vorauswahl der Beispiele, KI-Nachbearbeitung, Lückenbericht und QR-Referenzvergleich) nur mit der Zeitgrenze
+   `archiv.dokumentart.muster-zeitgrenze` auswerten und ein Muster, das sie überschreitet, als «trifft nicht zu»
+   behandeln und protokollieren. Nachweis zur Laufzeit: JUnit (`MerkmaleTest`, `VorschlagNachbearbeitungTest`:
+   Zeitgrenze je Muster, die übrigen Muster laufen weiter).
 5. Das Archiv SOLL Arten mit `ki_vorschlag = nein` nie in die Liste der Dokumentarten für den KI-Vorschlag
    aufnehmen (Spec 01, 7.1). Nachweis: JUnit (`ErfassungPromptTest`).
 6. Spec 05 ergänzt Spec 04, 1.1 und 1.5: WO die Art `WISSENSQUELLE` besteht (ab Spec 04, Aufgabe 13.2), SOLL sie
@@ -331,8 +334,9 @@ kennen, damit ich keine fremden Kategorien sehe.
    nur über die Art-Attribute nach 2.1 und `kennungen` steuern.
 3. Für den Mandanten `urinet` SOLLEN Prompt, Antwortschema und Nachbearbeitung nach dem Umstellen auf die
    Konfiguration Zeichen für Zeichen bzw. Fall für Fall gleich bleiben wie vorher, damit Gate 0 und der Golden-Lauf
-   gültig bleiben (Spec 01, 0.3 und 0.9). Nachweis: JUnit (Vergleich mit gespeichertem Prompt, Schema und den
-   Fällen der Nachbearbeitung).
+   gültig bleiben (Spec 01, 0.3 und 0.9). `qr_referenz_muster` SOLL weder im Prompt noch im Antwortschema erscheinen.
+   Nachweis: JUnit (Vergleich der Prompt- und Antwortschema-Zeichenketten sowie der Fälle der Nachbearbeitung vor und
+   nach Ergänzung des Felds).
 4. SOLANGE die KI für einen Mandanten nicht freigegeben ist (`kiFreigegeben`, gesetzt nur über das Admin-Kommando
    mit Verweis auf die Abnahme nach 8.9), SOLL das Archiv für dessen Dokumente keinen KI-Vorschlag erzeugen und sie
    ohne Vorschlag in den Eingangskorb legen; ausgenommen ist die begrenzte Stichprobe nach 8.10–8.13

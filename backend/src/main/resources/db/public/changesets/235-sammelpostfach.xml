@@ -77,6 +77,15 @@
                             mandant.code, mandant.schema_name
                         );
                     end if;
+                    if to_regclass(format('%I.mail_eingang', mandant.schema_name)) is not null then
+                        execute format(
+                            'insert into public.mail_message_id (message_id_sha256, absender, mandant_code, ziel) '
+                            || 'select encode(sha256(convert_to(message_id, ''UTF8'')), ''hex''), '
+                            || 'lower(btrim(coalesce(absender, ''''))), %L, ''ARCHIVIERT'' '
+                            || 'from %I.mail_eingang where status = ''ERFASST'' on conflict do nothing',
+                            mandant.code, mandant.schema_name
+                        );
+                    end if;
                 end loop;
 
                 select exists (
@@ -119,16 +128,28 @@
                     if exists (select 1 from public.sammelpostfach) then
                         raise exception 'Rollback 235 nur ohne Sammelpostfach-Konfiguration erlaubt';
                     end if;
-                    if exists (select 1 from public.mail_message_id) then
-                        raise exception 'Rollback 235 nur ohne gespeicherte Message-IDs erlaubt';
-                    end if;
-
                     create temporary table mail_absender_235_rollback (
                         adresse text not null,
                         mandant_code text not null
                     ) on commit drop;
+                    create temporary table mail_message_id_235_rollback (
+                        message_id_sha256 char(64) not null,
+                        mandant_code text not null,
+                        primary key (message_id_sha256, mandant_code)
+                    ) on commit drop;
 
                     for mandant in select code, schema_name from public.mandant order by code loop
+                        if mandant.schema_name !~ '^m_[a-z0-9_]+$' then
+                            raise exception 'Rollback 235: ungültiges Mandantenschema';
+                        end if;
+                        if to_regclass(format('%I.mail_eingang', mandant.schema_name)) is not null then
+                            execute format(
+                                'insert into pg_temp.mail_message_id_235_rollback '
+                                || 'select encode(sha256(convert_to(message_id, ''UTF8'')), ''hex''), %L '
+                                || 'from %I.mail_eingang where status = ''ERFASST'' on conflict do nothing',
+                                mandant.code, mandant.schema_name
+                            );
+                        end if;
                         if exists (select 1 from public.mail_absender where mandant_code = mandant.code) then
                             if to_regclass(format('%I.integration_mail', mandant.schema_name)) is null then
                                 raise exception 'Rollback 235 abgebrochen: Mandanten-Zulassungsliste fehlt';
@@ -149,6 +170,12 @@
                             );
                         end if;
                     end loop;
+
+                    if exists (select 1 from public.mail_message_id m
+                               left join pg_temp.mail_message_id_235_rollback r using (message_id_sha256, mandant_code)
+                               where r.message_id_sha256 is null) then
+                        raise exception 'Rollback 235 nur mit gespeicherten Mandanten-Einträgen erlaubt';
+                    end if;
 
                     if exists (
                         select 1 from public.mail_absender a

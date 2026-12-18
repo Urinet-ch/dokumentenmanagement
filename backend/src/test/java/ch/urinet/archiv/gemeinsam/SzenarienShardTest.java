@@ -53,7 +53,7 @@ class SzenarienShardTest {
         assertThat(shard1 + shard2 + shard3)
                 .as("Summe der Shards = Gesamtzahl der Backend-Szenarien (%s)", gesamt)
                 .isEqualTo(gesamt);
-        assertThat(isolationTests).as("Szenarien im Tag-Verbund MandantenIsolationIT").isEqualTo(2);
+        assertThat(isolationTests).as("Szenarien im Tag-Verbund MandantenIsolationIT").isEqualTo(3);
         assertThat(szenarien.stream().filter(mandantenIsolation::evaluate)
                 .filter(tags -> TagExpressionParser.parse(SzenarienShards.SHARD_1).evaluate(tags)
                         || TagExpressionParser.parse(SzenarienShards.SHARD_2).evaluate(tags)

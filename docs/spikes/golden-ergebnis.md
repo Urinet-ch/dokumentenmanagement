@@ -379,6 +379,27 @@ Backends gleich wie beim Gate): 29/30 Belege, 149/150 Felder, 1 falsches Feld ab
 `48_handy_foto_ahv_schatten.heic`), kein Beleg ohne Vorschlag, KI im Mittel 4.2 s je Beleg, ca. CHF 0.0123. Danach wurde
 nichts angepasst.
 
+## Lauf 47.11 nach QR-Rechnung (18.12.2026)
+Gate-Lauf `2026-12-18-110525`, im ausdrücklichen Auftrag von Fabian durch Claude gestartet (Spec 14, Aufgabe 47.11). Prompt
+`v8-56069190cb30` (unverändert), Modell `google/gemma-4-31B-it`, Nachbearbeitung `nb-2026-12-18` (Backend-Stand mit QR-Prüfung,
+S1, Zahlungspflichtigem, mehreren Codes; Spike nach #1540), Eingangsdatum `2026-11-10`, Schwelle 0.8, Commit
+`5db3d7b5fcad6e07849149246deb36112cc90a45`. Ohne `qr_referenz_muster` (Entscheid Fabian 18.12.2026; das Muster folgt erst nach
+dem Deploy). Neuer Datensatz mit Seed `20261218` und `--varianten`; der Prüfteil ist nicht jener der Läufe mit v6, v7 und v8.
+
+| Art | Datum | Partner | Betrag | Beleg-Nr. | Felder | Gate-Belege | Fehler ≥ 0.8 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 100/100 | 20/20 | 0 |
+
+- Belege 20, ohne Vorschlag 0, Nachfragen 0, Swiss QR gelesen 10; Eingabe Bild 4, Text 16; Felder unter der Schwelle 15,
+  davon richtig 15.
+- Tokens 30'729 ein / 4'936 aus; Kosten ca. CHF 0.0081. KI im Mittel 4.0 s je Beleg.
+
+Abstimmungslauf `2026-12-18-105245` unmittelbar davor (30 Belege, gleicher Commit): 27/30 Belege, 135/150 Felder, 0 falsche Felder
+ab 0.8; die 3 Fehlschläge sind Belege ohne Vorschlag (KI-Dienst ohne Antwort, Zeitüberschreitung), keine falschen Werte. Danach
+wurde nichts angepasst.
+
+**Ergebnis:** Req 0.3 (20/20 ≥ 18) und Req 0.9 (0 falsche Felder ab 0.8) erfüllt. Abnahme durch Fabian ausstehend.
+
 ## Realitätsprüfung (echte Belege, 09.11.2026)
 
 Lauf `2026-11-09-191327-realitaet`, gestartet von Fabian auf demselben Stand wie der Gate-Lauf (Prompt

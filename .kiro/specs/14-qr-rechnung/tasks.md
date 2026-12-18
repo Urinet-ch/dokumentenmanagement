@@ -21,7 +21,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
     betroffene Kriterien ausdrücklich nachführen (Kriterium, alt, neu, Grund).
   - Bei E-QR4 = B entfällt Welle 48; Requirement 8 bleibt mit Vermerk stehen (keine Umnummerierung).
   - Betrifft die Kriterien 1.3, 2.4, 4.2, 7.3, 8.1 und 8.2; deren Nachweis liefern die Umsetzungsaufgaben.
-  - Erledigt am 17.12.2026 für E-QR1 bis E-QR4 und E-QR6 (jeweils A). E-QR5 bleibt offen und gehört zu 48.2.
+  - Erledigt am 17.12.2026 für E-QR1 bis E-QR6 (E-QR1 bis E-QR4 und E-QR6 jeweils A; E-QR5 dokumentiert in 48.2).
 
 - [x] 47.2 `QrPruefung` in der Domain [Backend]
   - `ki/domain/QrPruefung` und `QrErgebnis` nach design.md «Prüfungen» und «Datenstruktur»; `QrDaten.parse` nutzt sie.
@@ -97,13 +97,17 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
 
 ## Welle 48: Rechnungsnummer in der QR-Referenz (nur bei E-QR4 = A)
 
-- [ ] 48.1 Konfiguration `qr_referenz_muster` und Vergleich [Backend]
-  - Feld in der Konfiguration der Art (Spec 05, Schema und design.md); Auswertung mit Zeitgrenze; Vergleich mit der
-    vorgeschlagenen Belegnummer in der Nachbearbeitung.
+- [x] 48.1 Konfiguration `qr_referenz_muster` und Vergleich [Backend]
+  - Feld in der Konfiguration der Art (Spec 05, Schema, Datei-Export und -Import); Auswertung mit Zeitgrenze und
+    Vergleich mit der vorgeschlagenen Belegnummer nach S1, ohne die vorgeschlagene Nummer zu ersetzen. Bei
+    Widerspruch mit S1 wird «bitte prüfen» gesetzt.
+  - Changeset 234 ist nullable und rückwärtskompatibel; bestehende Mandanten bleiben unverändert. Der Wert für
+    `urinet` auf Stufe B wird nach dem Deploy über die Konfigurationsdatei eingespielt.
   - _Anforderungen: 8.1, 8.3_
   - _Abhängig von: 47.3, 48.2_
 
-- [ ] 48.2 Wert für `urinet` festlegen [Fabian]
-  - Regel aus `rechnung_gen.py` (E-QR5) in `seed/urinet/konfiguration.json` übernehmen.
+- [x] 48.2 Wert für `urinet` festlegen [Fabian]
+  - E-QR5 beantwortet am 17.12.2026: 19 Nullen, vierstelliges Jahr, dreistellige laufende Nummer, Prüfziffer. Für
+    `urinet` gilt `^0{19}(?<jahr>20\d{2})(?<nr>\d{3})$`; geprüft sind Rechnungen eines Jahres.
   - _Anforderungen: 8.2_
   - _Abhängig von: 47.1_

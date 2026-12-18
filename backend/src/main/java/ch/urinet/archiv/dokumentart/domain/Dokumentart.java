@@ -22,7 +22,7 @@ public record Dokumentart(String code, String name, String beschreibung, List<St
                           Aufbewahrungsregel aufbewahrung, boolean gesetzlichePflicht, boolean aktiv,
                           boolean selbstAusgestellt, List<String> belegnummerMuster, String fremdbelegArt,
                           String ohneZahlungsdatenArt, boolean kiVorschlag, List<String> kiFelder,
-                          String kiHinweise, int reihenfolge) {
+                          String kiHinweise, int reihenfolge, String qrReferenzMuster) {
 
     public static final int NAME_MAX = 100;
     public static final int BESCHREIBUNG_MAX = 1000;
@@ -45,7 +45,18 @@ public record Dokumentart(String code, String name, String beschreibung, List<St
                        List<String> pflichtfelder, String zusatzSchema, Vertraulichkeit vertraulichkeit,
                        Aufbewahrungsregel aufbewahrung, boolean gesetzlichePflicht, boolean aktiv) {
         this(code, name, beschreibung, gruppen, pflichtfelder, zusatzSchema, vertraulichkeit, aufbewahrung,
-                gesetzlichePflicht, aktiv, false, List.of(), null, null, true, List.of(), null, 0);
+                gesetzlichePflicht, aktiv, false, List.of(), null, null, true, List.of(), null, 0, null);
+    }
+
+    public Dokumentart(String code, String name, String beschreibung, List<String> gruppen,
+                       List<String> pflichtfelder, String zusatzSchema, Vertraulichkeit vertraulichkeit,
+                       Aufbewahrungsregel aufbewahrung, boolean gesetzlichePflicht, boolean aktiv,
+                       boolean selbstAusgestellt, List<String> belegnummerMuster, String fremdbelegArt,
+                       String ohneZahlungsdatenArt, boolean kiVorschlag, List<String> kiFelder,
+                       String kiHinweise, int reihenfolge) {
+        this(code, name, beschreibung, gruppen, pflichtfelder, zusatzSchema, vertraulichkeit, aufbewahrung,
+                gesetzlichePflicht, aktiv, selbstAusgestellt, belegnummerMuster, fremdbelegArt,
+                ohneZahlungsdatenArt, kiVorschlag, kiFelder, kiHinweise, reihenfolge, null);
     }
 
     public Dokumentart {

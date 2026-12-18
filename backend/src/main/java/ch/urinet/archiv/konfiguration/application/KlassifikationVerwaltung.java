@@ -284,7 +284,7 @@ public class KlassifikationVerwaltung {
                 art.zusatzSchema(), art.vertraulichkeit(), art.aufbewahrung(), art.gesetzlichePflicht(), art.aktiv(),
                 art.selbstAusgestellt(), art.belegnummerMuster(), art.fremdbelegArt(), art.ohneZahlungsdatenArt(),
                 art.kiVorschlag(), art.kiFelder(), art.kiHinweise(), art.reihenfolge(), zuordnungen,
-                art.zusatzFeldTypen());
+                art.zusatzFeldTypen(), art.qrReferenzMuster());
     }
 
     private static List<Klassifikation> ergaenzen(List<Klassifikation> klassifikationen, Klassifikation neu) {

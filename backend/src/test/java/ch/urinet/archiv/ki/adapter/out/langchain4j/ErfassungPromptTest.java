@@ -167,7 +167,7 @@ class ErfassungPromptTest {
                         art.fremdbelegArt(), art.ohneZahlungsdatenArt(), art.kiFelder(), art.kiHinweise(),
                         art.reihenfolge(), art.zusatzSchema(), art.zusatzFeldTypen(),
                         art.klassifikationen().stream().map(ArtKlassifikation::klassifikation).toList(),
-                        ZUSATZ_SCHEMA.feldBeschreibungen(art.zusatzSchema())))
+                        ZUSATZ_SCHEMA.feldBeschreibungen(art.zusatzSchema()), art.qrReferenzMuster()))
                 .toList();
         Set<String> eigene = alleArten.stream().filter(ArtEintrag::selbstAusgestellt)
                 .map(ArtEintrag::code).collect(Collectors.toSet());
@@ -190,6 +190,20 @@ class ErfassungPromptTest {
                 konfiguration.kiTexte().rolle(), konfiguration.kiTexte().feldregeln(), klassifikationen);
         assertThat(eigene).isEqualTo(EIGENE_ARTEN);
         String schema = AntwortSchema.json(arten, klassifikationen);
+        List<ArtEintrag> artenOhneQrMuster = arten.stream().map(art -> new ArtEintrag(art.code(), art.name(),
+                art.beschreibung(), art.vertraulichkeit(), art.gruppen(), art.selbstAusgestellt(), art.kiVorschlag(),
+                art.belegnummerMuster(), art.fremdbelegArt(), art.ohneZahlungsdatenArt(), art.kiFelder(),
+                art.kiHinweise(), art.reihenfolge(), art.zusatzSchema(), art.zusatzFeldTypen(), art.klassifikationen(),
+                art.zusatzFeldBeschreibungen(), null)).toList();
+        String promptOhneQrMuster = ErfassungPrompt.system(MANDANT,
+                ErfassungPrompt.artListe(artenOhneQrMuster, eigene, MANDANT), konfiguration.kiTexte().rolle(),
+                konfiguration.kiTexte().feldregeln(), klassifikationen);
+        assertThat(system).isEqualTo(promptOhneQrMuster);
+        assertThat(schema).isEqualTo(AntwortSchema.json(artenOhneQrMuster, klassifikationen));
+        assertThat(system).doesNotContain("qrReferenzMuster", "qr_referenz_muster");
+        assertThat(schema).doesNotContain("qrReferenzMuster", "qr_referenz_muster");
+        assertThat(arten).filteredOn(art -> art.qrReferenzMuster() != null)
+                .extracting(ArtEintrag::code).containsExactly("AUSGANGSRECHNUNG");
         JsonNode schemaJson = JSON.readTree(schema);
         assertThat(schemaJson.path("properties").path("titel").path("maxLength").asInt())
                 .isEqualTo(Bestaetigung.TITEL_MAX);

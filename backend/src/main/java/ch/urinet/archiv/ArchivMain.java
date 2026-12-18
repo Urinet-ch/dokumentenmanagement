@@ -22,6 +22,7 @@ import ch.urinet.archiv.sicherung.adapter.in.kommando.SperrpruefungKommando;
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.EmbeddingKommando;
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.VorschlagKommando;
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.PrueflaufKommando;
+import ch.urinet.archiv.verarbeitung.adapter.in.kommando.AlarmTestKommando;
 import ch.urinet.archiv.wissen.adapter.in.kommando.WissenFreischaltungKommando;
 import io.quarkus.runtime.ApplicationLifecycleManager;
 import io.quarkus.runtime.Quarkus;
@@ -142,6 +143,9 @@ public class ArchivMain implements QuarkusApplication {
     PrueflaufKommando probePrueflauf;
 
     @Inject
+    AlarmTestKommando alarmTest;
+
+    @Inject
     MailKommando mail;
 
     @Inject
@@ -182,7 +186,7 @@ public class ArchivMain implements QuarkusApplication {
         (argumente[0].equals("datenbank") ? MIGRATION : KOMMANDO).forEach(System::setProperty);
         eigentuemerZugangSetzen(argumente);
         Map<String, String> vorher = new HashMap<>();
-        if (argumente[0].equals("mandant") && argumente[1].equals("pruefen")) {
+        if (argumente[0].equals("alarm") || argumente[0].equals("mandant") && argumente[1].equals("pruefen")) {
             Map.of("quarkus.liquibase.migrate-at-start", "false",
                     "quarkus.scheduler.enabled", "false",
                     "archiv.kommando.nur-lesen", "true",
@@ -214,7 +218,8 @@ public class ArchivMain implements QuarkusApplication {
             });
             if (ursache != null) {
                 // mit eigenem Handler meldet Quarkus den Startfehler nicht selbst; nur die Meldung, kein Stacktrace
-                System.err.println("Start fehlgeschlagen: " + grundursache(ursache).getMessage());
+                System.err.println("Start fehlgeschlagen: " + (argumente[0].equals("alarm")
+                        ? grundursache(ursache).getClass().getSimpleName() : grundursache(ursache).getMessage()));
             }
             beenden.accept(ursache != null ? TECHNISCHER_FEHLER : code, ursache);
         }, argumente);
@@ -310,6 +315,8 @@ public class ArchivMain implements QuarkusApplication {
                     : Optional.of(SicherungKommando.AUFRUF + System.lineSeparator() + PrueflaufKommando.AUFRUF);
             case "mail" -> MailKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(MailKommando.AUFRUF);
+            case "alarm" -> AlarmTestKommando.lesen(rest).isPresent() ? Optional.empty()
+                    : Optional.of(AlarmTestKommando.AUFRUF);
             case "alte-links" -> AlteLinksKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(AlteLinksKommando.AUFRUF);
             case "embedding" -> EmbeddingKommando.lesen(rest).isPresent() ? Optional.empty()
@@ -382,6 +389,7 @@ public class ArchivMain implements QuarkusApplication {
                     ? probePrueflauf.ausfuehren(rest, ergebnis, System.err)
                     : sicherung.ausfuehren(rest, ergebnis, System.err);
             case "mail" -> mail.ausfuehren(rest, MailPasswortEingabe::nehmen, System.err);
+            case "alarm" -> alarmTest.ausfuehren(rest, ergebnis, System.err);
             case "alte-links" -> alteLinks.ausfuehren(rest, ergebnis, System.err);
             case "embedding" -> embedding.ausfuehren(rest, ergebnis, System.err);
             case "vorschlag" -> vorschlag.ausfuehren(rest, ergebnis, System.err);

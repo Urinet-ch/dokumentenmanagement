@@ -240,7 +240,7 @@ public class MetadatenExtraktion {
                         g.vorschlag(), qr, eingabe.text(), mandant, alleArten, klassifikationen, eingabe.eingang(),
                         Merkmale.Frist.cpu(musterZeitgrenze));
                 bearbeitung.abgebrochen().forEach(nr -> LOG.warnf(
-                        "Belegnummer-Muster %d für Dokument %s nach %s abgebrochen, gilt als nicht zutreffend", nr,
+                        "Dokumentart-Muster %d für Dokument %s nach %s abgebrochen, gilt als nicht zutreffend", nr,
                         eingabe.dokumentId(), musterZeitgrenze));
                 Vorschlag vorschlag = bearbeitung.vorschlag();
                 if (vorschlag.qr() != null) {
@@ -452,7 +452,7 @@ public class MetadatenExtraktion {
                         art.fremdbelegArt(), art.ohneZahlungsdatenArt(), art.kiFelder(), art.kiHinweise(),
                         art.reihenfolge(), art.zusatzSchema(), art.zusatzFeldTypen(),
                         art.klassifikationen().stream().map(k -> k.klassifikation()).toList(),
-                        zusatzSchema.feldBeschreibungen(art.zusatzSchema())))
+                        zusatzSchema.feldBeschreibungen(art.zusatzSchema()), art.qrReferenzMuster()))
                 .toList();
     }
 

@@ -63,6 +63,9 @@ public class DokumentartEintrag extends PanacheEntityBase {
     @Column(name = "belegnummer_muster", nullable = false, columnDefinition = "text[]")
     public String[] belegnummerMuster;
 
+    @Column(name = "qr_referenz_muster")
+    public String qrReferenzMuster;
+
     @Column(name = "fremdbeleg_art")
     public String fremdbelegArt;
 
