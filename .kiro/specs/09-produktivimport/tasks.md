@@ -370,9 +370,10 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
     Freigabe oder Basisversion ausserhalb von `lokal` weiterhin abgelehnt, Datei und Modellantwort ergeben denselben
     `Rohvorschlag`; dabei fehlende und `null`-Sicherheit, Sicherheit als Text, Partnerangaben ohne eigene Sicherheit
     und ein Mandant mit aktiven Steuerkategorien.
-  - Nachweis: `VorschlagKommandoTest`, `KonfigurationKommandoAusfuehrenTest`, `MetadatenExtraktionTest`,
-    `VorschlagsdateiJsonTest`, `LokaleVorschlagAuswertungTest`, `VorschlaegeBefehlTest` und
-    `docs/betrieb/lokale-vorschlaege-mac.md`.
+  - Nachweis: Szenarien `@req-17.9` und `@req-17.10` in `features/produktivimport/lokaler-vorschlag.feature` und
+    `features/produktivimport/quellen.feature`; Tests: `VorschlagKommandoTest`,
+    `KonfigurationKommandoAusfuehrenTest`, `MetadatenExtraktionTest`, `VorschlagsdateiJsonTest`,
+    `LokaleVorschlagAuswertungTest`, `VorschlaegeBefehlTest` und `docs/betrieb/lokale-vorschlaege-mac.md`.
   - _Anforderungen: 17.8, 17.9, 17.10, 17.11_
   - _Abhängig von: 29.12_
 - [ ] 29.15 Vergleich und erster Einsatz [Fabian] [QA]

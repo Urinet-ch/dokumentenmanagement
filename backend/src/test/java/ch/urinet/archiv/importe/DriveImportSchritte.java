@@ -66,6 +66,7 @@ public class DriveImportSchritte {
     private Path verzeichnis;
     /** Pfad relativ zum Startordner → SHA-256 der Datei. */
     private final Map<String, String> pruefsummen = new LinkedHashMap<>();
+    private final Set<Path> vorschlagsdateien = new LinkedHashSet<>();
     private String mandant;
     private String token;
     private Path tokenDatei;
@@ -181,6 +182,30 @@ public class DriveImportSchritte {
         starten(argumente.toArray(String[]::new));
     }
 
+    @Angenommen("die Originale im Ordner «{}» haben gültige Vorschlagsdateien")
+    public void vorschlagsdateien(String name) throws IOException {
+        Path ordner = verzeichnis.resolve(name);
+        try (var dateien = Files.list(ordner)) {
+            for (Path original : dateien.filter(Files::isRegularFile).toList()) {
+                String sha256 = sha256(Files.readAllBytes(original));
+                Path vorschlag = original.resolveSibling(original.getFileName() + ".vorschlag.json");
+                Files.writeString(vorschlag, "{\"format\":\"urinet-vorschlag-v1\",\"sha256\":\"" + sha256
+                        + "\",\"modell\":\"synthetisch\",\"felder\":{}}");
+                vorschlagsdateien.add(vorschlag);
+            }
+        }
+        assertThat(vorschlagsdateien).isNotEmpty();
+    }
+
+    @Wenn("der Vorschlagsimport den Ordner «{}» im Trockenlauf durchgeht")
+    public void vorschlagsTrockenlauf(String name) throws SQLException {
+        assertThat(tokenDatei).as("Der Trockenlauf benötigt ein Import-Token").isNotNull();
+        List<String> argumente = new ArrayList<>(List.of("vorschlaege"));
+        argumente.addAll(importArgumente());
+        argumente.addAll(List.of("--quelle", "drive", "--trockenlauf", verzeichnis.resolve(name).toString()));
+        starten(argumente.toArray(String[]::new));
+    }
+
     @Dann("endet der Drive-Import mit Exit-Code {int}")
     public void exitCode(int erwartet) {
         assertThat(exitCode).as(ausgabe + fehlerausgabe).isEqualTo(erwartet);
@@ -265,6 +290,18 @@ public class DriveImportSchritte {
         assertThat(ausgabe).contains("Schlussbericht (Trockenlauf: nichts übertragen)",
                 "Kontrolle: " + gefunden + " = " + wuerde + " + " + dublette + " + " + uebersprungen + " + " + fehler
                         + " (geht auf)");
+    }
+
+    @Dann("hat der Vorschlags-Trockenlauf nichts hochgeladen und alle Quelldateien bleiben erhalten")
+    public void vorschlagsTrockenlaufUnveraendert() throws IOException {
+        assertThat(exitCode).as(ausgabe + fehlerausgabe).isZero();
+        assertThat(importiert).isEmpty();
+        assertThat(ausgabe).doesNotContain("beleg.pdf").doesNotContain("synthetisch");
+        for (Path vorschlag : vorschlagsdateien) {
+            assertThat(Files.exists(vorschlag)).isTrue();
+            assertThat(Files.exists(vorschlag.resolveSibling(
+                    vorschlag.getFileName().toString().replace(".vorschlag.json", "")))).isTrue();
+        }
     }
 
     @Dann("ist im Mandanten «{word}» keine Datei des Ordners gespeichert")

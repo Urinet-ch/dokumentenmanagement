@@ -5,6 +5,12 @@ Funktionalität: Verarbeitung lokal vorbereiteter Vorschläge
     Angenommen die Verarbeitung ist bereit
     Und das Sprachmodell ist bereit
 
+  @req-17.9 @lokaler-vorschlag
+  Szenario: Ohne lokale Modelladresse wird das Original nicht ausgewertet
+    Angenommen ein lokales Vorschlagskommando und ein synthetisches Original
+    Wenn das Vorschlagskommando ohne lokale Modelladresse ausgeführt wird
+    Dann wird die lokale Auswertung abgelehnt, bevor das Original verändert oder das Modell aufgerufen wird
+
   @req-17.3 @lokaler-vorschlag
   Szenario: Ein lokaler Vorschlag wird ohne KI-Freigabe und ohne Modellaufruf verarbeitet
     Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
