@@ -53,11 +53,22 @@ class DokumentVorschlagSicherheitTest {
     }
 
     @Test
+    void qrCodeIstKeinVorgeschlagenesFeld() throws Exception {
+        JsonNode vorschlag = JSON.readTree("""
+                {"art": "LIEFERANTENBELEG", "qrCode": {"referenztyp": "QRR"}}
+                """);
+        JsonNode sicherheit = JSON.readTree("{\"art\": 1}");
+
+        assertThat(DokumentResource.unsicher(vorschlag, sicherheit, new BigDecimal("0.5"))).isEmpty();
+    }
+
+    @Test
     void steuerVorschlaegeNurMitSteuerrechtInDokumentUndEingangskorb() {
         Dokument dokument = new Dokument(UUID.randomUUID(), null, null, null, Instant.now(), "UPLOAD",
                 List.of(), "NORMAL", null, "probe", DokumentStatus.EINGANGSKORB, null, null, null, null,
                 false, null, 0, null, false, null, null, null,
-                "{\"titel\":\"Beleg\",\"steuerVorschlaege\":[{\"kategorieCode\":\"TEST\",\"betrag\":42}]}",
+                "{\"titel\":\"Beleg\",\"qrCode\":{\"referenztyp\":\"QRR\"},"
+                        + "\"steuerVorschlaege\":[{\"kategorieCode\":\"TEST\",\"betrag\":42}]}",
                 "{\"titel\":1,\"steuerVorschlaege\":0}", null, null, null, null, null, null, null);
         for (Rolle rolle : Rolle.values()) {
             Benutzer benutzer = new Benutzer("probe", rolle);
@@ -67,9 +78,12 @@ class DokumentVorschlagSicherheitTest {
                     new BigDecimal("0.5"), Map.of(), List.of(), List.of());
             for (var antwort : List.of(detail, korb)) {
                 assertThat(antwort.vorschlag().path("titel").asText()).isEqualTo("Beleg");
+                assertThat(antwort.vorschlag().has("qrCode")).isFalse();
+                assertThat(antwort.unsicher()).doesNotContain("qrCode");
                 assertThat(antwort.vorschlag().has("steuerVorschlaege")).isEqualTo(rolle == Rolle.INHABER);
                 assertThat(antwort.unsicher().contains("steuerVorschlaege")).isEqualTo(rolle == Rolle.INHABER);
             }
+            assertThat(dokument.kiVorschlag()).contains("\"qrCode\"");
         }
     }
 

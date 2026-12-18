@@ -30,6 +30,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +70,7 @@ class SeitenKnapperHeapTest {
                 seite(ordner, "s2.tif", BufferedImage.TYPE_BYTE_GRAY, null),
                 seite(ordner, "s3.tif", BufferedImage.TYPE_BYTE_GRAY, spc));
 
-        Optional<QrDaten> qr = new ZxingQrLeser(PIXEL_MAX).lesen(UUID.randomUUID(), seiten);
+        Optional<QrDaten> qr = new ZxingQrLeser(PIXEL_MAX).lesen(UUID.randomUUID(), seiten, Instant.MAX);
 
         assertThat(qr).hasValueSatisfying(q -> assertThat(q.iban()).isEqualTo("CH4431999123000889012"));
     }
@@ -85,7 +86,7 @@ class SeitenKnapperHeapTest {
                 "Testfirma AG", "Testweg", "2", "6460", "Altdorf", "CH", "NON", "", "Rechnung", "EPD");
         List<Path> seiten = List.of(riesigesTiff(ordner), seite(ordner, "s2.tif", BufferedImage.TYPE_BYTE_GRAY, spc));
 
-        Optional<QrDaten> qr = new ZxingQrLeser(PIXEL_MAX).lesen(UUID.randomUUID(), seiten);
+        Optional<QrDaten> qr = new ZxingQrLeser(PIXEL_MAX).lesen(UUID.randomUUID(), seiten, Instant.MAX);
 
         assertThat(qr).hasValueSatisfying(q -> assertThat(q.iban()).isEqualTo("CH4431999123000889012"));
     }

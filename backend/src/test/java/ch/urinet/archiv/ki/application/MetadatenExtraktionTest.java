@@ -11,6 +11,7 @@ import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.ki.domain.QrDaten;
+import ch.urinet.archiv.ki.domain.QrErgebnis;
 import ch.urinet.archiv.konfiguration.application.DateinamenTreffer;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlag;
@@ -75,7 +76,7 @@ class MetadatenExtraktionTest {
         assertThat(v.partnerUid()).isNull();
         assertThat(v.partnerEmail()).isNull();
         assertThat(v.betrag()).isEqualByComparingTo("12.34");
-        assertThat(v.herkunft()).doesNotContainKeys("partnerName", "betrag");
+        assertThat(v.herkunft()).containsEntry("partnerName", "QR").containsEntry("betrag", "QR");
 
         var dateiname = new MetadatenExtraktion.Eingabe(eingabe.dokumentId(), eingabe.mandant(), "",
                 Optional.of(qr), Optional.empty(), eingabe.eingang(),
@@ -85,7 +86,78 @@ class MetadatenExtraktionTest {
         assertThat(v.partnerIban()).isNull();
         assertThat(v.partnerUid()).isNull();
         assertThat(v.partnerEmail()).isNull();
-        assertThat(v.herkunft()).containsEntry("partnerName", "DATEINAME");
+        assertThat(v.herkunft()).containsEntry("partnerName", "DATEINAME")
+                .doesNotContainKeys("partnerUid", "partnerIban", "partnerEmail");
+    }
+
+    @Test
+    @Tag("req-17.5")
+    void s1UndMehrereCodesBleibenImLokalenVorschlagErhalten() {
+        Rohvorschlag roh = new Rohvorschlag("PROTOKOLL", "Beleg", "2026-10-01", "Lokal", "lokal-uid",
+                "lokal-iban", "lokal-mail", "ALT", null, BigDecimal.ONE, "EUR", "2026-10-02",
+                "alt", null, List.of(), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfiguration(false, true), new java.util.ArrayList<>(), roh);
+        QrErgebnis ergebnis = new QrErgebnis(true, null, "qr-iban", new BigDecimal("12.34"), "CHF", "QRR",
+                "qr-referenz", "QR Partner", "Zahler", "//S1/10/NEU/11/261101/30/000000017/40/0:30", false);
+        QrDaten qr = new QrDaten(ergebnis.konto(), ergebnis.betrag(), ergebnis.waehrung(), ergebnis.referenztyp(),
+                ergebnis.referenz(), ergebnis.zahlungsempfaenger(), false, ergebnis, 2);
+        var eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(), new MandantCode("test"), "",
+                Optional.of(qr), Optional.empty(), LocalDate.of(2026, 11, 18), Optional.empty());
+
+        Vorschlag v = extraktion.lokalVorschlagen(eingabe, roh).orElseThrow();
+
+        assertThat(v.belegnummer()).isEqualTo("NEU");
+        assertThat(v.datum()).isEqualTo(LocalDate.of(2026, 11, 1));
+        assertThat(v.faelligkeit()).isEqualTo(LocalDate.of(2026, 12, 1));
+        assertThat(v.partnerName()).isEqualTo("QR Partner");
+        assertThat(v.partnerUid()).isEqualTo("CHE-000.000.017");
+        assertThat(v.partnerIban()).isEqualTo("qr-iban");
+        assertThat(v.partnerEmail()).isNull();
+        assertThat(v.herkunft()).containsEntry("datum", "QR_S1").containsEntry("belegnummer", "QR_S1")
+                .containsEntry("faelligkeit", "QR_S1").containsEntry("partnerUid", "QR_S1")
+                .containsEntry("partnerName", "QR").containsEntry("partnerIban", "QR")
+                .containsEntry("betrag", "QR").containsEntry("titel", "LOKAL");
+        assertThat(v.qr().grund()).isEqualTo(QrErgebnis.Grund.QR_MEHRERE);
+        assertThat(v.qr().anzahl()).isEqualTo(2);
+        assertThat(v.qrCode().referenz()).isEqualTo("qr-referenz");
+        assertThat(v.sicherheit().get(Feld.BETRAG)).isEqualByComparingTo("0");
+
+        var dateiname = new MetadatenExtraktion.Eingabe(eingabe.dokumentId(), eingabe.mandant(), "",
+                Optional.of(qr), Optional.empty(), eingabe.eingang(),
+                Optional.of(new DateinamenTreffer(1, "PROTOKOLL", Map.of("partner", "Dateiname"))));
+        Vorschlag mitDateiname = extraktion.lokalVorschlagen(dateiname, roh).orElseThrow();
+        assertThat(mitDateiname.partnerName()).isEqualTo("Dateiname");
+        assertThat(mitDateiname.partnerUid()).isNull();
+        assertThat(mitDateiname.partnerIban()).isNull();
+        assertThat(mitDateiname.herkunft()).containsEntry("partnerName", "DATEINAME")
+                .doesNotContainKeys("partnerUid", "partnerIban", "partnerEmail");
+        assertThat(mitDateiname.qrCode()).isEqualTo(v.qrCode());
+    }
+
+    @Test
+    @Tag("req-17.5")
+    void zahlungspflichtigerErsetztAlleLokalenPartnerangaben() {
+        Konfiguration basis = konfiguration(false, true);
+        Konfiguration konfig = new Konfiguration(basis.version(),
+                new Konfiguration.Einstellungen("12-31", new Konfiguration.Kennungen(null, List.of("eigene-iban"))),
+                basis.arten(), basis.klassifikationen(), basis.regeln(), basis.kiTexte());
+        Rohvorschlag roh = new Rohvorschlag("PROTOKOLL", "Beleg", null, "Lokal", "lokal-uid",
+                "lokal-iban", "lokal-mail", null, null, null, null, null, null, null, List.of(), Map.of());
+        QrErgebnis ergebnis = new QrErgebnis(true, null, "eigene-iban", BigDecimal.TEN, "CHF", "NON",
+                null, "Empfaenger", "Zahler", null, false);
+        QrDaten qr = new QrDaten(ergebnis.konto(), ergebnis.betrag(), ergebnis.waehrung(), ergebnis.referenztyp(),
+                null, ergebnis.zahlungsempfaenger(), false, ergebnis);
+        var eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(), new MandantCode("test"), "",
+                Optional.of(qr), Optional.empty(), LocalDate.of(2026, 11, 18), Optional.empty());
+
+        Vorschlag v = extraktion(konfig, new java.util.ArrayList<>(), roh).lokalVorschlagen(eingabe, roh).orElseThrow();
+
+        assertThat(v.partnerName()).isEqualTo("Zahler");
+        assertThat(v.partnerUid()).isNull();
+        assertThat(v.partnerIban()).isNull();
+        assertThat(v.partnerEmail()).isNull();
+        assertThat(v.herkunft()).containsEntry("partnerName", "QR")
+                .doesNotContainKeys("partnerUid", "partnerIban", "partnerEmail");
     }
 
     @Test
@@ -170,7 +242,7 @@ class MetadatenExtraktionTest {
         assertThat(v.waehrung()).isEqualTo("EUR");
         assertThat(v.qrReferenz()).isEqualTo("referenz");
         assertThat(v.herkunft()).containsEntry("betrag", "LOKAL").containsEntry("qrReferenz", "LOKAL")
-                .doesNotContainKeys("waehrung", "partnerName");
+                .containsEntry("waehrung", "QR").containsEntry("partnerName", "QR");
     }
 
     @Test
@@ -199,20 +271,22 @@ class MetadatenExtraktionTest {
         MetadatenExtraktion extraktion = extraktion(konfiguration(false, true), new java.util.ArrayList<>(), roh);
         QrDaten qr = QrDaten.parse(String.join("\n", "SPC", "0200", "1", "CH4431999123000889012", "S", "QR Partner",
                 "Testweg", "1", "6000", "Luzern", "CH", "", "", "", "", "", "", "", "12.50", "CHF", "S", "Testfirma AG",
-                "Testweg", "2", "6460", "Altdorf", "CH", "NON", "", "Probe", "EPD")).orElseThrow();
+                "Testweg", "2", "6460", "Altdorf", "CH", "NON", "", "Probe", "EPD")).orElseThrow().mitAnzahl(2);
         assertThat(qr.gueltig()).isFalse();
         var eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(), new MandantCode("test"), "",
                 Optional.of(qr), Optional.empty(), LocalDate.of(2026, 11, 18), Optional.empty());
         Vorschlag v = extraktion.lokalVorschlagen(eingabe, roh).orElseThrow();
         assertThat(v.qr()).isNotNull();
         assertThat(v.qr().gueltig()).isFalse();
+        assertThat(v.qr().anzahl()).isEqualTo(2);
+        assertThat(v.qrCode()).isNull();
         assertThat(v.partnerName()).isEqualTo("QR Partner");
         assertThat(v.partnerUid()).isNull();
         assertThat(v.partnerIban()).isNull();
         assertThat(v.partnerEmail()).isNull();
         assertThat(v.sicherheit().get(Feld.PARTNER)).isEqualByComparingTo("0");
         assertThat(v.herkunft()).containsEntry("titel", "LOKAL")
-                .doesNotContainKeys("partnerName", "betrag", "waehrung");
+                .containsEntry("partnerName", "QR").containsEntry("betrag", "QR").containsEntry("waehrung", "QR");
     }
 
     @Test

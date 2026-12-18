@@ -78,6 +78,7 @@ import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.SteuerVorschlagFilter;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.VorschlagAntwortFilter;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.vertx.core.http.HttpServerRequest;
 import jakarta.ws.rs.core.StreamingOutput;
@@ -687,7 +688,7 @@ public class WebseitenErfassungResource {
                 d.wirksameVertraulichkeit(), d.personBenutzer(), d.erstelltVon(), d.status().name(), d.bestaetigt(),
                 d.geschaeftsjahr(), d.aufbewahrenBis(), d.sperreBis(), d.fristAbgelaufen(), zusatz, d.version(),
                 fehlercode(d), d.pdfaFehlt(), d.seiten(), d.partnerId(), d.partnerName(),
-                SteuerVorschlagFilter.ohneSteuerdaten(json(d.kiVorschlag())),
+                SteuerVorschlagFilter.ohneSteuerdaten(VorschlagAntwortFilter.ohneQrCode(json(d.kiVorschlag()))),
                 SteuerVorschlagFilter.ohneSteuerdaten(json(d.kiSicherheit())), d.projekt(), text(zusatz, "zugriff"),
                 bool(zusatz, "veroeffentlicht"), d.finanz(), d.vertrag());
     }

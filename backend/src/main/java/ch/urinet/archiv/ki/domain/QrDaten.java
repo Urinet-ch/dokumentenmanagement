@@ -8,10 +8,11 @@ import java.util.regex.Pattern;
  * Werte eines Swiss QR Codes (Req 7.11, design.md «SwissQrLeser»); {@code betrag} und {@code referenz} fehlen, wenn
  * der Code keine trägt. {@link #parse} zerlegt nicht selbst, sondern übernimmt die Werte aus {@link QrPruefung}.
  * {@code betragUngueltig} heisst, der Code trägt einen Betrag ausserhalb des Formats; der Betrag
- * bleibt dann leer und gilt als unsicher.
+ * bleibt dann leer und gilt als unsicher. {@code anzahl} nennt, wie viele verschiedene Codes der Beleg trägt; dieser
+ * Code ist der massgebende (Spec 14, Req 4).
  */
 public record QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
-                      String zahlungsempfaenger, boolean betragUngueltig, QrErgebnis pruefergebnis) {
+                      String zahlungsempfaenger, boolean betragUngueltig, QrErgebnis pruefergebnis, int anzahl) {
 
     /**
      * Swiss Payments Code 2.0, Betrag: höchstens 12 Zeichen, nur Ziffern mit Punkt, bis 999'999'999.99. Strenger als das
@@ -20,20 +21,37 @@ public record QrDaten(String iban, BigDecimal betrag, String waehrung, String re
      */
     private static final Pattern BETRAG = Pattern.compile("\\d{1,9}(\\.\\d{1,2})?");
 
+    public QrDaten {
+        if (anzahl < 1) {
+            throw new IllegalArgumentException("Ein Code zählt mindestens einmal");
+        }
+    }
+
+    public QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
+                   String zahlungsempfaenger, boolean betragUngueltig, QrErgebnis pruefergebnis) {
+        this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, betragUngueltig, pruefergebnis, 1);
+    }
+
     public QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
                    String zahlungsempfaenger) {
-        this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, false, null);
+        this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, false, null, 1);
     }
 
     public QrDaten(String iban, BigDecimal betrag, String waehrung, String referenztyp, String referenz,
                    String zahlungsempfaenger, boolean betragUngueltig) {
-        this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, betragUngueltig, null);
+        this(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, betragUngueltig, null, 1);
     }
 
     @Override
     public String toString() {
         return "QrDaten[gueltig=" + (pruefergebnis == null ? null : pruefergebnis.gueltig())
                 + ", grund=" + (pruefergebnis == null ? null : pruefergebnis.grund()) + "]";
+    }
+
+    /** Derselbe Code als massgebender unter {@code anzahl} verschiedenen Codes eines Belegs (Spec 14, Req 4). */
+    public QrDaten mitAnzahl(int anzahl) {
+        return new QrDaten(iban, betrag, waehrung, referenztyp, referenz, zahlungsempfaenger, betragUngueltig,
+                pruefergebnis, anzahl);
     }
 
     static boolean betragGueltig(String text) {

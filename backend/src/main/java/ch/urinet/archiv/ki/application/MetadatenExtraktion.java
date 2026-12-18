@@ -30,6 +30,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.EnumMap;
@@ -154,8 +155,8 @@ public class MetadatenExtraktion {
      * Erster Swiss QR Code auf den gerenderten Seiten (Req 7.11); ohne Seiten keiner. Eine Seite über
      * {@code archiv.ki.render-pixel-max} lässt der Leser aus (Review PR #120).
      */
-    public Optional<QrDaten> qr(UUID dokumentId, List<Path> seiten) {
-        return seiten.isEmpty() ? Optional.empty() : qrLeser.lesen(dokumentId, seiten);
+    public Optional<QrDaten> qr(UUID dokumentId, List<Path> seiten, Instant ende) {
+        return seiten.isEmpty() ? Optional.empty() : qrLeser.lesen(dokumentId, seiten, ende);
     }
 
     /**
@@ -243,7 +244,7 @@ public class MetadatenExtraktion {
                         eingabe.dokumentId(), musterZeitgrenze));
                 Vorschlag vorschlag = bearbeitung.vorschlag();
                 if (vorschlag.qr() != null) {
-                    LOG.infof("Swiss QR Code von Dokument %s ungültig (Anzahl %d, Grund %s)", eingabe.dokumentId(),
+                    LOG.infof("Swiss QR Code von Dokument %s: Anzahl %d, Grund %s", eingabe.dokumentId(),
                             vorschlag.qr().anzahl(), vorschlag.qr().grund());
                 }
                 LOG.infof("KI-Vorschlag für Dokument %s (Prompt %s, Nachbearbeitung %s, QR %s, Bildweg %s)",
@@ -286,9 +287,9 @@ public class MetadatenExtraktion {
                 "Belegnummer-Muster %d für Dokument %s nach %s abgebrochen, gilt als nicht zutreffend", nr,
                 eingabe.dokumentId(), musterZeitgrenze));
         Vorschlag v = ergebnis.vorschlag();
-        boolean qrPartner = ergebnis.qrFelder().contains("partnerName");
+        boolean qrPartner = "QR".equals(v.herkunft().get("partnerName"));
         boolean dateinamePartner = eingabe.dateinameRegel().map(t -> t.felder().get("partner"))
-                .filter(p -> !p.isBlank()).isPresent();
+                .isPresent();
         String partner = v.partnerName();
         boolean partnerVorhanden = partner != null && !partner.isBlank();
         Map<Feld, BigDecimal> sicherheit = new EnumMap<>(Feld.class);
@@ -299,32 +300,35 @@ public class MetadatenExtraktion {
         }
         setzen(herkunft, "titel", v.titel());
         setzen(herkunft, "datum", v.datum());
-        if (!qrPartner) {
-            setzen(herkunft, "partnerName", partner);
-        }
+        setzen(herkunft, "partnerName", partner);
         setzen(herkunft, "belegnummer", v.belegnummer());
         setzen(herkunft, "richtung", v.richtung());
-        if (!ergebnis.qrFelder().contains("betrag")) {
-            setzen(herkunft, "betrag", v.betrag());
-        }
-        if (!ergebnis.qrFelder().contains("waehrung")) {
-            setzen(herkunft, "waehrung", v.waehrung());
-        }
+        setzen(herkunft, "betrag", v.betrag());
+        setzen(herkunft, "waehrung", v.waehrung());
         setzen(herkunft, "faelligkeit", v.faelligkeit());
-        if (!ergebnis.qrFelder().contains("qrReferenz")) {
-            setzen(herkunft, "qrReferenz", v.qrReferenz());
+        setzen(herkunft, "qrReferenz", v.qrReferenz());
+        if (dateinamePartner || !partnerVorhanden) {
+            herkunft.remove("partnerUid");
+            herkunft.remove("partnerIban");
+            herkunft.remove("partnerEmail");
+        } else if (!qrPartner) {
+            setzen(herkunft, "partnerUid", v.partnerUid());
+            setzen(herkunft, "partnerIban", v.partnerIban());
+            setzen(herkunft, "partnerEmail", v.partnerEmail());
         }
         if (!v.tags().isEmpty()) {
             herkunft.put("tags", "LOKAL");
         }
         v.dynamischeWerte().keySet().forEach(feld -> herkunft.put(feld, "LOKAL"));
         Vorschlag lokal = new Vorschlag(v.art(), v.titel(), v.datum(), partner,
-                qrPartner || dateinamePartner || !partnerVorhanden ? null : v.partnerUid(),
+                dateinamePartner || !partnerVorhanden || qrPartner && !v.herkunft().containsKey("partnerUid")
+                        ? null : v.partnerUid(),
                 dateinamePartner || !partnerVorhanden ? null : v.partnerIban(),
                 qrPartner || dateinamePartner || !partnerVorhanden ? null : v.partnerEmail(),
                 v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(), v.qrReferenz(),
                 v.vertraulichkeit(), v.tags(), sicherheit, v.mandantIstAussteller(), v.umstufung(),
-                v.dynamischeWerte(), v.dynamischeSicherheit(), herkunft, v.bittePruefen(), List.of(), v.qr());
+                v.dynamischeWerte(), v.dynamischeSicherheit(), herkunft, v.bittePruefen(), List.of(), v.qr(),
+                v.qrCode());
         return DateinamenAbgleich.anwenden(Optional.of(lokal), eingabe.dateinameRegel(), eingabe.text());
     }
 
@@ -419,7 +423,7 @@ public class MetadatenExtraktion {
                 v.partnerEmail(), v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(),
                 v.qrReferenz(), v.vertraulichkeit(), v.tags(), v.sicherheit(), v.mandantIstAussteller(),
                 v.umstufung(), v.dynamischeWerte(), v.dynamischeSicherheit(), v.herkunft(), v.bittePruefen(), geprueft,
-                v.qr());
+                v.qr(), v.qrCode());
     }
 
     private static BigDecimal steuerbetrag(BigDecimal wert) {
