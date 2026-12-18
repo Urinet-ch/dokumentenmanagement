@@ -83,6 +83,8 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     steuerAktiv: false,
   };
   welt.archiv = archiv;
+  welt.archivZiele ??= new WeakSet();
+  if (welt.archivZiele.has(ziel)) return archiv;
   const origin = new URL(basisUrl).origin;
   const zustaendig = (url) =>
     url.origin === origin &&
@@ -274,6 +276,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     }
     return json(route, aktion === 'verwerfen' ? 204 : 202);
   });
+  welt.archivZiele.add(ziel);
   return archiv;
 }
 
