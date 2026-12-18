@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Tag;
 
 /** GreenMail-Nachweise zur Mandantentrennung des Sammelpostfachs (Requirement 16.8). */
 @QuarkusTest
+@Tag("start-3")
 @Tag("MandantenIsolationIT")
 @QuarkusTestResource(TsaTestRessource.class)
 @QuarkusTestResource(KiWireMock.class)
