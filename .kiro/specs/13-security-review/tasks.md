@@ -401,7 +401,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.14_
 
 - [ ] 46.124 SR-B3-06 Einheitliche Antworten bei ID-Abfragen (`tief`) [Backend]
-  - Entscheid Fabian 11.12.2026: Umsetzung frühestens ab 19.12.2026; Status bleibt offen.
+  - Status: behoben; Nachprüfung offen.
   - Betroffen: Spec 11, Req 6.5; Spec 02, Req 7.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.3_

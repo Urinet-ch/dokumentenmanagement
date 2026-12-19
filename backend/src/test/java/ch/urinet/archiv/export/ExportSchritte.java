@@ -696,6 +696,40 @@ public class ExportSchritte {
                 .when().get("/api/v1/exporte/" + exportId + "/datei");
     }
 
+    @Und("«{word}» erhält für einen unbekannten Export dieselbe Antwort beim «{word}»")
+    public void unbekannterExportGleicheAntwort(String benutzer, String abruf) {
+        String suffix = switch (abruf) {
+            case "Status" -> "";
+            case "Download" -> "/datei";
+            default -> throw new IllegalArgumentException("Unbekannte Abrufart");
+        };
+        Response unbekannt = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .when().get("/api/v1/exporte/" + UUID.randomUUID() + suffix);
+        assertThat(ProblemDetails.pruefen(unbekannt, antwort.statusCode()))
+                .isEqualTo(ProblemDetails.pruefen(antwort, antwort.statusCode()));
+        for (String feld : List.of("type", "title", "detail")) {
+            assertThat(unbekannt.jsonPath().getString(feld)).isEqualTo(antwort.jsonPath().getString(feld));
+        }
+    }
+
+    @Und("Mitarbeiter und Geschäftsstelle erhalten beim Exportabruf dieselbe Rollenverweigerung")
+    public void exportAbrufRollenverweigerung() {
+        for (String benutzer : List.of("mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
+            for (String suffix : List.of("", "/datei")) {
+                String token = Testanmeldung.token(benutzer);
+                Response vorhanden = given().auth().oauth2(token)
+                        .when().get("/api/v1/exporte/" + exportId + suffix);
+                Response unbekannt = given().auth().oauth2(token)
+                        .when().get("/api/v1/exporte/" + UUID.randomUUID() + suffix);
+                assertThat(ProblemDetails.pruefen(vorhanden, 403)).isEqualTo("NICHT_ERLAUBT");
+                assertThat(ProblemDetails.pruefen(unbekannt, 403)).isEqualTo("NICHT_ERLAUBT");
+                for (String feld : List.of("type", "title", "detail")) {
+                    assertThat(unbekannt.jsonPath().getString(feld)).isEqualTo(vorhanden.jsonPath().getString(feld));
+                }
+            }
+        }
+    }
+
     @Wenn("«{word}» den Jahresexport {int} anfordert")
     public void anfordern(String benutzer, int jahr) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType("application/json")

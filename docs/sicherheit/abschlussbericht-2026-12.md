@@ -102,7 +102,7 @@ Gesamtaufgabe.
 | SR-B3-03 | Sichtregeln des Chat-Verlaufs | mittel | nachgeprüft |
 | SR-B3-04 | Sichtregeln im Eingangskorb | Hinweis | in Arbeit |
 | SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | in Arbeit |
-| SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | offen |
+| SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | behoben; Nachprüfung offen |
 | SR-B3-07 | Protokollierung des Tabellenexports | tief | angenommen |
 | SR-B3-08 | Zuordnung der Laufzeittests | tief | in Arbeit |
 | SR-B3-09 | Prüfung beim Bestätigen | Hinweis | offen |

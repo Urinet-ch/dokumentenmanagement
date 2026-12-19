@@ -2,7 +2,11 @@ package ch.urinet.archiv.steuer.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.sicherheit.application.Berechtigung;
+import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Ergebnis;
+import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.steuer.domain.SteuerMappe;
 import ch.urinet.archiv.steuer.domain.SteuerMappeStatus;
 import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
@@ -15,6 +19,7 @@ import jakarta.transaction.Transactional;
 import java.time.Clock;
 import java.util.Map;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @ApplicationScoped
@@ -23,20 +28,23 @@ public class SteuerMappeVerwaltung {
     private final SteuerSichtfilter sichtfilter;
     private final SteuerkategorienAbfrage kategorien;
     private final AuftragService auftraege;
+    private final Berechtigung berechtigung;
     private final Clock uhr;
 
     @Inject
     public SteuerMappeVerwaltung(SteuerMappeRepository repository, SteuerSichtfilter sichtfilter,
-                                 SteuerkategorienAbfrage kategorien, AuftragService auftraege) {
-        this(repository, sichtfilter, kategorien, auftraege, Clock.systemUTC());
+                                 SteuerkategorienAbfrage kategorien, AuftragService auftraege,
+                                 Berechtigung berechtigung) {
+        this(repository, sichtfilter, kategorien, auftraege, berechtigung, Clock.systemUTC());
     }
 
     SteuerMappeVerwaltung(SteuerMappeRepository repository, SteuerSichtfilter sichtfilter, SteuerkategorienAbfrage kategorien,
-                          AuftragService auftraege, Clock uhr) {
+                          AuftragService auftraege, Berechtigung berechtigung, Clock uhr) {
         this.repository = repository;
         this.sichtfilter = sichtfilter;
         this.kategorien = kategorien;
         this.auftraege = auftraege;
+        this.berechtigung = berechtigung;
         this.uhr = uhr;
     }
 
@@ -64,11 +72,22 @@ public class SteuerMappeVerwaltung {
 
     @Transactional
     public SteuerMappe status(Benutzer benutzer, UUID id) {
+        Ergebnis recht = Rechtematrix.ergebnis(benutzer.rolle(), Aktion.A34);
+        if (recht == Ergebnis.VERBOTEN || recht == Ergebnis.NICHT_SICHTBAR) {
+            berechtigung.ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.of(Aktion.A34));
+        }
         SteuerMappe mappe = repository.laden(id)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
-        pruefen(benutzer, mappe.steuerjahr());
-        if (mappe.status() == SteuerMappeStatus.FERTIG) {
-            quellenPruefen(mappe);
+        try {
+            pruefen(benutzer, mappe.steuerjahr());
+            if (mappe.status() == SteuerMappeStatus.FERTIG) {
+                quellenPruefen(mappe);
+            }
+        } catch (FachFehler fehler) {
+            if (fehler.code() == Fehlercode.NICHT_ERLAUBT) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+            }
+            throw fehler;
         }
         return mappe;
     }
