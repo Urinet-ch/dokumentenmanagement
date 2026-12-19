@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+trap 'printf "NICHT BESTANDEN: Der Schritt wurde unerwartet abgebrochen.\n" >&2' ERR
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 projekt=archiv-restore-uebung
@@ -16,6 +17,7 @@ fehler() {
 aufruf() {
   printf 'Aufruf: bash tools/restore_uebung.sh vorbereiten <neues Arbeitsverzeichnis> <Sammlung> <A|B>\n'
   printf '        bash tools/restore_uebung.sh einspielen <Arbeitsverzeichnis>\n'
+  printf '        bash tools/restore_uebung.sh pruefen <Arbeitsverzeichnis>\n'
   printf '        bash tools/restore_uebung.sh aufraeumen <Arbeitsverzeichnis>\n'
 }
 
@@ -34,9 +36,12 @@ kontext_pruefen() {
 
 projekt_frei() {
   local container volumen netz
-  container=$(env -i HOME="$HOME" PATH="$PATH" docker ps -aq --filter "label=com.docker.compose.project=$projekt")
-  volumen=$(env -i HOME="$HOME" PATH="$PATH" docker volume ls -q --filter "label=com.docker.compose.project=$projekt")
-  netz=$(env -i HOME="$HOME" PATH="$PATH" docker network ls -q --filter "label=com.docker.compose.project=$projekt")
+  container=$(env -i HOME="$HOME" PATH="$PATH" docker ps -aq --filter "label=com.docker.compose.project=$projekt") \
+    || fehler 'Docker-Container konnten nicht geprüft werden.'
+  volumen=$(env -i HOME="$HOME" PATH="$PATH" docker volume ls -q --filter "label=com.docker.compose.project=$projekt") \
+    || fehler 'Docker-Volumes konnten nicht geprüft werden.'
+  netz=$(env -i HOME="$HOME" PATH="$PATH" docker network ls -q --filter "label=com.docker.compose.project=$projekt") \
+    || fehler 'Docker-Netze konnten nicht geprüft werden.'
   [[ -z $container && -z $volumen && -z $netz ]] \
     || fehler 'Das Übungsprojekt ist bereits belegt; keine Ressourcen wurden verändert.'
 }
@@ -63,7 +68,7 @@ for name, service in c["services"].items():
         assert env["ARCHIV_ABLAGE_BUCKET_PRAEFIX"] == "urinet-archiv-p-", name
     if "ARCHIV_STUFE" in env:
         assert env["ARCHIV_STUFE"] == "P", name
-' "$markierung" || fehler 'Die Zielkonfiguration ist nicht vollständig abgeschottet.'
+' "$markierung" 2>/dev/null || fehler 'Die Zielkonfiguration ist nicht vollständig abgeschottet.'
 }
 
 ressourcen_pruefen() {
@@ -99,7 +104,8 @@ dateien_entfernen() {
     "$arbeit/secrets/infomaniak_ai_token" "$arbeit/secrets/archiv_manifest_public_key" \
     "$arbeit/secrets/archiv_manifest_key"
   rmdir -- "$arbeit/secrets"
-  rm -f -- "$arbeit/entschluesselt-probe" "$arbeit/.restore-uebung" "$arbeit/.gestartet" "$arbeit/.quellstufe"
+  rm -f -- "$arbeit/entschluesselt-probe" "$arbeit/.restore-uebung" "$arbeit/.gestartet" \
+    "$arbeit/.eingespielt" "$arbeit/.quellstufe"
   rmdir -- "$arbeit"
 }
 
@@ -120,6 +126,35 @@ markierung_laden() {
   [[ -f $arbeit/.quellstufe && ! -L $arbeit/.quellstufe ]] || fehler 'Die Quellstufe fehlt.'
   quellstufe=$(< "$arbeit/.quellstufe")
   [[ $quellstufe == A || $quellstufe == B ]] || fehler 'Die Quellstufe ist ungültig.'
+}
+
+mandanten_lesen() {
+  python3 - "$arbeit/entschluesselt-probe/index" <<'PY'
+import re
+import sys
+
+codes = set()
+with open(sys.argv[1], encoding="utf-8") as index:
+    for zeile in index:
+        felder = zeile.rstrip("\n").split("\t")
+        if len(felder) != 4:
+            raise SystemExit("Ungültiger Restore-Index.")
+        if felder[0] == "inventar":
+            code = felder[1]
+            if (len(code) > 40 or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", code)
+                    or code.startswith(("a-", "p-")) or code in codes):
+                raise SystemExit("Ungültiger Mandant im Restore-Index.")
+            codes.add(code)
+if not codes:
+    raise SystemExit("Keine Mandanten im Restore-Index.")
+print("\n".join(sorted(codes)))
+PY
+}
+
+kommando() {
+  # shellcheck disable=SC2016
+  compose run --rm --no-deps --pull never restore sh -c \
+    'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar "$@"' _ "$@" < /dev/null
 }
 
 [[ $# -ge 2 ]] || { aufruf >&2; exit 2; }
@@ -174,27 +209,7 @@ case "$aktion" in
     kontext_pruefen
     konfiguration_pruefen
     projekt_frei
-    mandanten=$(python3 - "$arbeit/entschluesselt-probe/index" <<'PY'
-import re
-import sys
-
-codes = set()
-with open(sys.argv[1], encoding="utf-8") as index:
-    for zeile in index:
-        felder = zeile.rstrip("\n").split("\t")
-        if len(felder) != 4:
-            raise SystemExit("Ungültiger Restore-Index.")
-        if felder[0] == "inventar":
-            code = felder[1]
-            if (len(code) > 40 or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", code)
-                    or code.startswith(("a-", "p-")) or code in codes):
-                raise SystemExit("Ungültiger Mandant im Restore-Index.")
-            codes.add(code)
-if not codes:
-    raise SystemExit("Keine Mandanten im Restore-Index.")
-print("\n".join(sorted(codes)))
-PY
-    ) || fehler 'Die Mandanten im Restore-Index konnten nicht gelesen werden.'
+    mandanten=$(mandanten_lesen) || fehler 'Die Mandanten im Restore-Index konnten nicht gelesen werden.'
     konfig=$(compose config --format json)
     endpoint=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["restore"]["environment"]["QUARKUS_S3_ENDPOINT_OVERRIDE"])' <<< "$konfig")
     praefix=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["restore"]["environment"]["ARCHIV_ABLAGE_BUCKET_PRAEFIX"])' <<< "$konfig")
@@ -214,10 +229,45 @@ PY
     [[ $bereit == 1 ]] || fehler 'Der lokale Objektspeicher wurde nicht bereit.'
     while IFS= read -r mandant; do
       compose exec -T minio mc --config-dir /tmp/restore-mc mb --with-lock "ziel/$praefix$mandant" \
-        || fehler 'Ein lokaler Übungsbucket konnte nicht angelegt werden.'
+        < /dev/null || fehler 'Ein lokaler Übungsbucket konnte nicht angelegt werden.'
     done <<< "$mandanten"
     compose run --rm --pull never restore || fehler 'Das Einspielen ist fehlgeschlagen; bitte aufräumen.'
+    : > "$arbeit/.eingespielt"
     printf 'Einspielen abgeschlossen; die gesonderte Prüfung steht noch aus.\n'
+    ;;
+  pruefen)
+    [[ $# == 2 ]] || { aufruf >&2; exit 2; }
+    markierung_laden
+    [[ -f $arbeit/.eingespielt && ! -L $arbeit/.eingespielt ]] \
+      || fehler 'Die Sicherung wurde noch nicht vollständig eingespielt.'
+    kontext_pruefen
+    konfiguration_pruefen
+    ressourcen_pruefen
+    mandanten=$(mandanten_lesen) || fehler 'Die Mandanten im Restore-Index konnten nicht gelesen werden.'
+    while IFS= read -r mandant; do
+      kommando sicherung prueflauf --mandant "$mandant" \
+        || fehler "Der Prüflauf für Mandant $mandant ist fehlgeschlagen."
+      schema="m_${mandant//-/_}"
+      zeitraum=$(compose exec -T db psql --no-password -U postgres -d archiv_restore -At \
+        -c "select min(datum), max(datum) from \"$schema\".manifest" < /dev/null) \
+        || fehler "Die Manifeste für Mandant $mandant konnten nicht ermittelt werden."
+      IFS='|' read -r von bis <<< "$zeitraum"
+      if [[ -n $von || -n $bis ]]; then
+        [[ $von =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && $bis =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
+          || fehler 'Der Manifestzeitraum ist ungültig.'
+        kommando manifest pruefen "$von" "$bis" --mandant "$mandant" \
+          || fehler "Die Manifeste für Mandant $mandant sind ungültig."
+      else
+        printf 'Mandant %s: Keine Manifeste vorhanden.\n' "$mandant"
+      fi
+    done <<< "$mandanten"
+    konfig=$(compose config --format json)
+    endpoint=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["restore"]["environment"]["QUARKUS_S3_ENDPOINT_OVERRIDE"])' <<< "$konfig")
+    # shellcheck disable=SC2016
+    compose run --rm --no-deps --pull never -e "QUARKUS_S3_ENDPOINT_OVERRIDE=$endpoint" restore_auth sh -c \
+      'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar restore anmeldung datei' \
+      || fehler 'Die Anmeldung oder das Öffnen eines Dokuments ist fehlgeschlagen.'
+    printf 'BESTANDEN: Die Wiederherstellung wurde geprüft.\n'
     ;;
   aufraeumen)
     [[ $# == 2 ]] || { aufruf >&2; exit 2; }

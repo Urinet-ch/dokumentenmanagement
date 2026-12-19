@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherung.adapter.in.kommando;
 
+import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -22,6 +23,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -51,6 +54,7 @@ class RestoreAnmeldungKommandoTest {
     private static final String ID_CLIENT = "22222222-2222-2222-2222-222222222222";
     private static final String ID_DOKUMENT = "44444444-4444-4444-4444-444444444444";
     private static final String DOKUMENTE = "/api/v1/dokumente?groesse=1";
+    private static final String ARCHIVIERTE_DOKUMENTE = "/api/v1/dokumente?status=ARCHIVIERT&groesse=1";
     private static final String VERWORFENE_DOKUMENTE = "/api/v1/dokumente?status=VERWORFEN&groesse=1";
     private static final String LEERE_DOKUMENTE = "{\"treffer\":[],\"gesamt\":0,\"facetten\":[]}";
     private static final String EIN_DOKUMENT =
@@ -354,6 +358,76 @@ class RestoreAnmeldungKommandoTest {
     }
 
     @Test
+    void dateipruefungVerweigertAbweichendeDokumentzahl(@TempDir Path temp) throws Exception {
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+        int exit = kommandoErzeugen(temp, "urinet-wissenszaehler-v2\nprobe\t0\t0\t2\n", "probe")
+                .ausfuehren(List.of("datei"), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Dokumentzahlen vergleichen");
+    }
+
+    @Test
+    void dateipruefungVerweigertSammlungOhneDokumentzaehler(@TempDir Path temp) throws Exception {
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+        int exit = kommandoErzeugen(temp, "urinet-wissenszaehler-v1\nprobe\t0\t0\n", "probe")
+                .ausfuehren(List.of("datei"), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Dokumentzahlen vergleichen");
+    }
+
+    @Test
+    void oeffnetDateiUeberDieGeschuetzteSchnittstelle(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200, EIN_DOKUMENT)));
+        server.stubFor(get(urlEqualTo(ARCHIVIERTE_DOKUMENTE)).willReturn(json(200, EIN_DOKUMENT)));
+        server.stubFor(get(urlEqualTo("/api/v1/dokumente/" + ID_DOKUMENT + "/datei?variante=original"))
+                .willReturn(json(200, "{\"url\":\"" + server.baseUrl() + "/urinet-archiv-p-probe/beleg\"}")));
+        server.stubFor(get(urlEqualTo("/urinet-archiv-p-probe/beleg"))
+                .willReturn(aResponse().withStatus(200).withBody("synthetische Datei")));
+
+        int exit = kommandoErzeugen(temp).ausfuehren(List.of("datei"),
+                stream(new ByteArrayOutputStream()), stream(new ByteArrayOutputStream()));
+
+        assertThat(exit).isZero();
+        server.verify(getRequestedFor(urlEqualTo("/urinet-archiv-p-probe/beleg")));
+    }
+
+    @Test
+    void meldetFehlendeDateiUndRaeumtIdentitaetAuf(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200, EIN_DOKUMENT)));
+        server.stubFor(get(urlEqualTo(ARCHIVIERTE_DOKUMENTE)).willReturn(json(200, EIN_DOKUMENT)));
+        server.stubFor(get(urlEqualTo("/api/v1/dokumente/" + ID_DOKUMENT + "/datei?variante=original"))
+                .willReturn(json(200, "{\"url\":\"" + server.baseUrl() + "/urinet-archiv-p-probe/beleg\"}")));
+        server.stubFor(get(urlEqualTo("/urinet-archiv-p-probe/beleg")).willReturn(aResponse().withStatus(404)));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = kommandoErzeugen(temp).ausfuehren(List.of("datei"), stream(new ByteArrayOutputStream()),
+                stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Datei lesen");
+        server.verify(deleteRequestedFor(urlEqualTo("/admin/realms/urinet-archiv/users/" + ID_BENUTZER)));
+    }
+
+    @Test
+    void verweigertDateiadresseAusFremdemBucket(@TempDir Path temp) throws Exception {
+        anmeldungStubben();
+        server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200, EIN_DOKUMENT)));
+        server.stubFor(get(urlEqualTo(ARCHIVIERTE_DOKUMENTE)).willReturn(json(200, EIN_DOKUMENT)));
+        server.stubFor(get(urlEqualTo("/api/v1/dokumente/" + ID_DOKUMENT + "/datei?variante=original"))
+                .willReturn(json(200, "{\"url\":\"" + server.baseUrl() + "/fremd/beleg\"}")));
+
+        int exit = kommandoErzeugen(temp).ausfuehren(List.of("datei"),
+                stream(new ByteArrayOutputStream()), stream(new ByteArrayOutputStream()));
+
+        assertThat(exit).isEqualTo(3);
+        server.verify(0, getRequestedFor(urlEqualTo("/fremd/beleg")));
+    }
+
+    @Test
     void lehntTrefferMitUngueltigerIdAb(@TempDir Path temp) throws Exception {
         anmeldungStubben();
         server.stubFor(get(urlEqualTo(DOKUMENTE)).willReturn(json(200,
@@ -618,7 +692,8 @@ class RestoreAnmeldungKommandoTest {
         return new RestoreAnmeldungKommando(new ObjectMapper(), HttpClient.newHttpClient(), restore,
                 "archiv-admin", password, keycloakUrl, keycloakUrl, true,
                 () -> "dddddddd-dddd-dddd-dddd-dddddddddddd", FESTE_UHR,
-                new Wissenszaehlvergleich(null));
+                new Wissenszaehlvergleich(mandant -> new Wissenszaehler.Anzahl(0, 0, OptionalLong.of(1))),
+                Optional.of(keycloakUrl));
     }
 
     private static com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder json(int status, String body) {

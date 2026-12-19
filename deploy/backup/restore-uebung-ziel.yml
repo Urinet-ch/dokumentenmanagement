@@ -23,8 +23,13 @@ services:
       ARCHIV_MAIL_INTERVALL: "off"
   restore_auth:
     labels: *uebungsmarkierung
+    mem_limit: 512m
     environment:
       ARCHIV_RESTORE_KEYCLOAK_ADMIN_BENUTZER: probe-admin
+      JAVA_OPTS_APPEND: >-
+        -Djava.util.logging.manager=org.jboss.logmanager.LogManager
+        -Xmx192m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m
+        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
       QUARKUS_SCHEDULER_ENABLED: "false"
       QUARKUS_MAILER_MOCK: "true"
       ARCHIV_KI_STUB: "true"
@@ -51,6 +56,8 @@ services:
     labels: *uebungsmarkierung
   realm_import:
     labels: *uebungsmarkierung
+    secrets:
+      - keycloak_admin
     command: !override
       - |
         set -euo pipefail
@@ -60,10 +67,13 @@ services:
         mkdir -p /tmp/realm-import
         tar -xOf "/run/restore/$$realm_dump" realm/urinet-archiv-realm.json > /tmp/realm-import/urinet-archiv-realm.json
         test -s /tmp/realm-import/urinet-archiv-realm.json
-        export KC_DB_PASSWORD="$$(cat /run/secrets/keycloak_db)"
+        KC_DB_PASSWORD=$$(cat /run/secrets/keycloak_db)
+        export KC_DB_PASSWORD
         /opt/keycloak/bin/kc.sh import --optimized --file /tmp/realm-import/urinet-archiv-realm.json --override true
         export PROBE_ADMIN_USERNAME=probe-admin
-        export PROBE_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin)"
+        PROBE_ADMIN_PASSWORD=$$(cat /run/secrets/keycloak_admin)
+        test -n "$$PROBE_ADMIN_PASSWORD"
+        export PROBE_ADMIN_PASSWORD
         /opt/keycloak/bin/kc.sh bootstrap-admin user --optimized --no-prompt \
           --username:env PROBE_ADMIN_USERNAME --password:env PROBE_ADMIN_PASSWORD
         unset PROBE_ADMIN_PASSWORD KC_DB_PASSWORD

@@ -310,6 +310,11 @@ test_maven() {
     "-Dquarkus.s3.endpoint-override=http://127.0.0.1:$minio_port"
     "-Dquarkus.s3.aws.region=us-east-1"
   )
+  if [[ -n ${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-} ]]; then
+    args+=("-Darchiv.restore.manifest.key-file=$temp/secrets/archiv_manifest_key"
+      "-Darchiv.restore.manifest.public-file=$temp/secrets/archiv_manifest_public_key"
+      "-Darchiv.restore.test-ca-file=$temp/tsa-test-ca.pem")
+  fi
   if (cd "$backend" && mvn "${args[@]}" test) >"$temp/$phase-test.log" 2>&1; then
     if [[ $phase == probe-ohne-oidc ]]; then
       bericht OK "Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen" "$((SECONDS - start))"
@@ -386,6 +391,7 @@ probe_sammlung_exportieren() {
   mkdir -p "$ziel/sammlung" "$ziel/secrets"
   cp -R "$temp/entschluesselt-probe/." "$ziel/sammlung/"
   cp "$temp/secrets/keycloak_admin" "$ziel/secrets/keycloak_admin"
+  cp "$temp/tsa-test-ca.pem" "$ziel/tsa-test-ca.pem"
   chmod 700 "$ziel" "$ziel/sammlung" "$ziel/secrets"
   chmod 444 "$ziel/sammlung/"* "$ziel/secrets/keycloak_admin"
   [[ -n ${ARCHIV_RESTORE_PROBE_API_IMAGE:-} && -n ${ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE:-} ]] \

@@ -70,6 +70,17 @@ class RestoreUebungTest(unittest.TestCase):
             ergebnis = self.aufruf("aufraeumen", self.arbeit)
             self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
 
+    def test_pruefen_verweigert_nicht_eingespielte_sicherung(self):
+        ergebnis = self.aufruf("vorbereiten", self.arbeit, self.sammlung, "A")
+        self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+        try:
+            ergebnis = self.aufruf("pruefen", self.arbeit)
+            self.assertEqual(ergebnis.returncode, 1)
+            self.assertIn("NICHT BESTANDEN", ergebnis.stderr)
+        finally:
+            ergebnis = self.aufruf("aufraeumen", self.arbeit)
+            self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
