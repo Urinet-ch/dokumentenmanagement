@@ -12,6 +12,7 @@ class KiProbelaufTest {
         FeldAuswertung auswertung = FeldAuswertung.auswerten("betrag", 18, 2, 4, 0);
 
         assertThat(auswertung.nenner()).isEqualTo(20);
+        assertThat(auswertung.bewertbar()).isTrue();
         assertThat(auswertung.korrekturquote()).isEqualByComparingTo("0.1000");
         assertThat(auswertung.bestanden()).isTrue();
     }
@@ -25,5 +26,8 @@ class KiProbelaufTest {
         assertThat(zuVieleKorrekturen.bestanden()).isFalse();
         assertThat(unvollstaendig.bestanden()).isFalse();
         assertThat(zuWenigBewertungen.bestanden()).isFalse();
+        FeldAuswertung ohneBewertungen = FeldAuswertung.auswerten("zusatz.feld", 0, 0, 0, 0);
+        assertThat(ohneBewertungen.bewertbar()).isFalse();
+        assertThat(ohneBewertungen.bestanden()).isFalse();
     }
 }

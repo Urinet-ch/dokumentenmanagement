@@ -76,6 +76,10 @@ public class KiProbelaufVerwaltung {
         return proben.auswerten(laufId, konfiguration.aktuell().version());
     }
 
+    public int probeVorschlaegeBereinigen(boolean ausfuehren) {
+        return proben.probeVorschlaegeBereinigen(ausfuehren);
+    }
+
     public boolean kiFreigegeben() {
         return konfiguration.aktuell().kiTexte().kiFreigegeben();
     }

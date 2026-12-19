@@ -107,12 +107,33 @@ Zwischenzeit bleiben ohne Quelllauf.
 
 ### Rückfall vor den Probelauf-Eingangskorb
 
-Vor dem Image-Rollback zuerst alle Probeläufe beenden und ausstehende Aufträge
-abarbeiten. Die benötigten Probelauf-Nachweise geschützt ausserhalb des Repos
-sichern. Danach Changeset `235-ki-probelauf-rueckwaerts` je betroffenem
-Mandanten mit Liquibase zurückrollen und erst anschliessend das Image wechseln.
-Das Zurückrollen entfernt die markierten Vorschläge; die Nachweise müssen zuvor
-gesichert sein. Ein Image-Rollback allein führt den Liquibase-Rollback nicht aus.
+Vor dem Image-Rollback alle Probeläufe beenden und laufende Aufrufe und
+ausstehende Aufträge abarbeiten oder sicher beenden. Sicherstellen, dass keine
+neuen Probevorschläge entstehen. Die benötigten Nachweise geschützt ausserhalb
+des Repos sichern.
+
+Mit dem aktuellen Image das folgende Betreiberkommando **für jeden betroffenen
+Mandanten** ausführen. `<code>` durch dessen Mandantencode ersetzen; das
+Kommando zeigt zur Kontrolle auch das zugehörige Schema `m_<code>` mit
+Unterstrichen statt Bindestrichen an. Der Betriebsweg für den kurzlebigen
+Dienst `api` steht im [README](../../README.md) unter «Admin-Kommandos auf der
+VPS». Ohne Option zählt das Kommando nur:
+
+```sh
+archiv mandant ki-probelauf bereinigen <code>
+archiv mandant ki-probelauf bereinigen <code> --ausfuehren
+archiv mandant ki-probelauf bereinigen <code>
+```
+
+Die erste Ausgabe und das Schema prüfen, dann erst `--ausfuehren` aufrufen.
+Die letzte Ausgabe muss für jeden Mandanten `Trockenlauf, gefunden 0
+Probevorschläge` melden. Bei Fehler oder einer anderen Anzahl den Rückfall
+nicht fortsetzen. Das Kommando entfernt nur `ki_vorschlag` mit dem Schlüssel
+`probeLauf`; reguläre Vorschläge, Bewertungen, Laufdaten und Ereignisse bleiben.
+Danach kann das Image über den Deploy-Rückfall gewechselt werden. Das Schema
+bleibt dabei unverändert; ein Image-Rollback führt keinen Liquibase-Rollback aus.
+Ein zusätzlicher Rollback von Changeset `229` würde Laufdaten und Bewertungen
+entfernen und gehört nicht zu diesem Ablauf.
 
 ## Prüfung danach
 

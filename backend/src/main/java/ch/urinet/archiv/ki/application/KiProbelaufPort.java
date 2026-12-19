@@ -28,4 +28,6 @@ public interface KiProbelaufPort {
     boolean bewerten(MandantCode mandant, UUID dokumentId, Map<String, Bewertung> bewertungen);
 
     Auswertung auswerten(UUID laufId, int aktuelleKonfigurationVersion);
+
+    int probeVorschlaegeBereinigen(boolean ausfuehren);
 }
