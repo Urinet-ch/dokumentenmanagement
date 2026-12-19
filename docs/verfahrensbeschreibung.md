@@ -86,7 +86,7 @@ möglich, entscheidet der Inhaber über Archivierung des Originals oder Verwerfe
 bestätigte Metadaten erhalten und ein erneuter Versuch ist möglich.
 
 Bei Ausfall informiert der Treuhänder den Notfallkontakt aus dem privaten Notfallformular. Dieser übernimmt
-den Ablauf, auch wenn Fabian nicht erreichbar ist. Kontaktweg und Aufbewahrungsort stehen ausschliesslich im
+den Ablauf, auch wenn der Inhaber nicht erreichbar ist. Kontaktweg und Aufbewahrungsort stehen ausschliesslich im
 Formular. Der Notfallkontakt prüft Sicherung und Manifest und lässt zunächst in einer getrennten Umgebung
 wiederherstellen. Dateien, Anmeldung, Bestand und Sperren werden kontrolliert; erst nach erfolgreichem
 Prüflauf und vollständigen Betriebsnachweisen gibt er den Betrieb frei. Die derzeit offenen Grenzen des

@@ -2,7 +2,7 @@
 
 > **Entwurf; nicht freigegeben.** Dies ist eine leere Vorlage. Personendaten, Kontaktweg, Verwahrungsort und
 > Zugangswerte ausschliesslich in den geschützten Notfallunterlagen eintragen. Der Notfallkontakt übernimmt den
-> Wiederaufbau ohne Verfügbarkeit von Fabian. Diese Prüfliste belegt weder vorhandene Zugänge noch
+> Wiederaufbau ohne Verfügbarkeit des Inhabers. Diese Prüfliste belegt weder vorhandene Zugänge noch
 > Betriebsbereitschaft. Sicherung mit Zweitkopie, Restore-Probe und Hash-Spiegel sind separat zu belegen.
 
 ## Zweck und erste Schritte
@@ -10,7 +10,7 @@
 Diese Anleitung unterstützt den im Formular bezeichneten Notfallkontakt bei Ausfall, Datenverlust oder Verdacht
 auf kompromittierte Zugänge. Der Treuhänder meldet den Vorfall an diesen Kontakt; Kontaktweg und Stellvertretung
 stehen ausschliesslich im geschützten Formular. Der Notfallkontakt übernimmt Schlüsselverwaltung, Koordination
-und Betriebsfreigabe. Der Ablauf darf nicht von Fabian oder dessen Geräten, Konten oder Erreichbarkeit abhängen.
+und Betriebsfreigabe. Der Ablauf darf nicht vom Inhaber oder dessen Geräten, Konten oder Erreichbarkeit abhängen.
 Vor jedem Restore werden Sicherungsdateien und ihre Prüfsummen anhand eines gültigen Manifests geprüft.
 Wiederherstellungen erfolgen zuerst in einer getrennten Umgebung, Sperren werden anhand des Inventars gesetzt
 und geprüft; die Freigabe folgt erst nach erfolgreichem Prüflauf und vollständigen Betriebsnachweisen. Übungen
@@ -28,7 +28,7 @@ Protokoll und Übungsnachweis enthalten nur IDs und Zähler (Req 16.7).
 | --- | --- | --- |
 | **Archiv/VPS nicht erreichbar:** Health-Prüfung schlägt fehl oder zuständige Person meldet Ausfall. | Vorfall dem Notfallkontakt über den privaten Kontaktweg melden; keine zweite VPS oder Instanz eigenmächtig starten. | Den Wiederaufbau nach [Wiederherstellungsanleitung](../wiederherstellung.md) eröffnen. Die Anleitung benennt offene technische Schritte; bis zu deren Klärung keine Freigabe. (Req 16.1–16.3) |
 | **Datenbank verloren oder beschädigt:** Datenbank nicht verfügbar, Sicherungsalarm oder Restore-Prüfung findet Abweichungen. | Neue Schreibvorgänge nach dem freigegebenen Stilllegungsverfahren unterbinden; keine beschädigte Datenbank überschreiben. | Nur einen Snapshot verwenden, dessen SHA-256 in einem gültigen Manifest belegt ist. Der Import ist nur im dokumentierten, abgeschotteten Ziel zulässig. Fehlt dieses Ziel oder der Nachweis, stoppen. (Req 15.5, 16.2–16.3; `docs/wiederherstellung.md`) |
-| **Bucket beschädigt oder unvollständig:** Prüflauf oder Manifestprüfung meldet fehlende/abweichende Dateien. | Weitere Änderungen und Löschungen am betroffenen Bestand unterlassen; Abweichung und betroffene IDs dem Notfallkontakt melden. | Inventar und vollständige Exportkette in einem neuen, leeren Ziel verwenden; Sperren nach Inventar unverändert setzen. Keine produktive Wiederherstellung, solange der dokumentierte Zweitkopie-Abruf fehlt. (Req 6.5, 15.5, 16.3, 16.27) |
+| **Bucket beschädigt oder unvollständig:** Prüflauf oder Manifestprüfung meldet fehlende/abweichende Dateien. | Weitere Änderungen und Löschungen am betroffenen Bestand unterlassen; Abweichung und betroffene IDs dem Notfallkontakt melden. | Inventar und vollständige Exportkette in einem neuen, leeren Ziel verwenden; Sperren nach Inventar unverändert setzen. Der dokumentierte Zweitkopie-Abruf ist mit echten Daten noch nicht geprobt; der Produktionsrestore erfordert ein freigegebenes Ziel. (Req 6.5, 15.5, 16.3, 16.27) |
 | **Schlüssel verloren oder kompromittiert:** Schlüssel fehlt, wurde offengelegt oder ein Zugriff ist nicht erklärbar. | Schlüssel nicht weiterverwenden und keine Schlüsselwerte in Meldungen kopieren. Notfallkontakt veranlasst Sperrung oder Ersatz über das im privaten Formular bezeichnete Anbieter- und Ersatzverfahren. | Privaten Sicherungsschlüssel aus dem versiegelten Satz beziehen. Ohne den passenden Schlüssel keine Entschlüsselung versuchen. Ein Wechsel des Probe-Schlüssels erfordert einen neuen Vollexport; der Probe-Schlüssel gehört nicht in die Notfallunterlagen (Req 16.8, 16.12, 16.23). |
 | **Zweitkopie nicht lesbar:** Sicherungs-Workflow oder Integritätsprüfung schlägt fehl oder benötigte Stände sind nicht abrufbar. | Lauf nicht ausdünnen; den Notfallkontakt informieren und keinen ungeprüften Stand verwenden. | Das lokale Sicherungsskript exportiert und verschlüsselt, implementiert aber keinen Download der Zweitkopie. Ohne den freigegebenen Restore-Abruf stoppen; ein grüner Workflow-Status allein belegt keinen erfolgreichen Restore. (Req 16.2–16.3; `deploy/backup/README.md`) |
 | **Hash-Spiegel fehlt oder weicht ab:** Lauf-Manifest oder Prüfsumme ist nicht verfügbar oder stimmt nicht überein. | Probe oder Wiederherstellung mit ungeprüftem Material nicht fortsetzen; Befund dem Notfallkontakt melden und Nachweise erhalten. | Notfallkontakt stoppt bei fehlendem Herkunfts-, Manifest- oder Prüfsummennachweis. Getrennte Rechte, Fehlerfälle und Betriebsnachweis bleiben gemäss Aufgabe 31.15 zu prüfen. |
@@ -55,8 +55,12 @@ eintragen. Die Tabelle ist eine Inventarliste, kein Nachweis vorhandener Zugäng
 | --- | --- |
 | Verantwortlich / Stellvertretung | |
 | Notfallkontakt / unabhängige Stellvertretung / Kontaktweg | |
-| Fachkundige Infrastrukturhilfe / Erreichbarkeit ohne Fabian | |
+| Fachkundige Infrastrukturhilfe / Erreichbarkeit ohne Inhaber | |
 | Ort des versiegelten Satzes | |
+| Lokaler Arbeitsordner / privater Datenträger / Dateipfade für Sicherung | |
+| Zweitkopie-Repository / Zugriffsziel / Lauf- und Bucket-Tags | |
+| Stand des letzten vollständigen Betriebsnachweises / Dokumentzahlen je Mandant | |
+| Administrationszugang / Hostidentität / Compose-Verzeichnis und -Datei der Zielumgebung | |
 | Siegel geprüft am / durch | |
 | Letzte Vollständigkeitsprüfung / nächste Prüfung | |
 
@@ -80,6 +84,9 @@ eintragen. Die Tabelle ist eine Inventarliste, kein Nachweis vorhandener Zugäng
 | Datenschlüssel | Geschützte Daten der Anwendung entschlüsseln | Mit diesem Schlüssel geschützte Daten sind nicht lesbar | |
 | Verwaltungszugang der Benutzerverwaltung | App verwaltet Benutzer über den Anmeldedienst | Benutzerverwaltung über die App nicht möglich | |
 | Mail-Zugänge und Versandzugang | Mail-Eingänge sowie Einladungen und Benachrichtigungen | Betroffener Eingang beziehungsweise Versand nicht möglich | |
+| Keycloak-Mailpasswort | Identitätsdienst versendet eigene Benachrichtigungen | Versand über den Identitätsdienst nicht möglich | |
+| API-Token-Pepper | Prüfung ausgegebener API-Tokens | Bestehende Tokens können nicht verlässlich geprüft werden | |
+| Google-Anmeldung: Client-ID und Client-Secret | Externe Anmeldung über den Identitätsdienst | Anmeldung über diesen Anbieter nicht möglich | |
 | Salz für Namenssperren | Bestehende Namenssperren der Benutzerverwaltung prüfen | Zuordnung bestehender Namenssperren nicht zuverlässig fortführbar | |
 | Zugang zum KI-Dienst | Vorschläge und weitere vorgesehene KI-Funktionen | Betroffene KI-Verarbeitung nicht möglich | |
 | SFTP-Host-Identität | Scanner prüft die Identität des Scan-Eingangs | Bisherige Identität nicht nachweisbar; kontrollierter Ersatz am Scanner erforderlich | |
@@ -107,7 +114,8 @@ Berichtsablage: `<…>`. Ausschliesslich synthetische Daten und für den Test vo
 
 - [ ] Notfallunterlagen vollständig, versiegelt und erreichbar; tatsächliche Geheimnisse nicht in den Bericht kopieren.
 - [ ] Szenario und Zuständigkeiten bestimmen; Kontakt- und Entscheidwege mit Platzhaltern prüfen.
-- [ ] Geeigneten Snapshot wählen und SHA-256 mit `archiv manifest pruefen <datum> [<bis-datum>]` verifizieren.
+- [ ] Geeigneten Snapshot wählen, Prüfsummen kontrollieren und Herkunft sowie Sicherungsregister gemäss
+  Wiederherstellungsanleitung nachweisen; die Manifestprüfung ersetzt diesen Abgleich nicht.
 - [ ] In einem getrennten, leeren Ziel Datenbanken, Realm und Bucket wiederherstellen; Sperren nach Inventar prüfen.
 - [ ] Anmeldung, Dokumentliste und Prüfsummen vergleichen; abschliessend einen grünen Prüflauf nachweisen.
 - [ ] Ergebnis mit Datum, Szenario, Lauf-/Dokument-IDs, Zählern, Abweichungen und Freigabe unter `<…>` ablegen.
@@ -119,7 +127,7 @@ Dokuments erhält «gültig ab» und wird als PDF/A im Archiv abgelegt (Req 16.6
 
 ## Noch auszuführen
 
-- Private Felder ausfüllen, Satz versiegeln und Erreichbarkeit ohne Mitwirkung von Fabian prüfen.
+- Private Felder ausfüllen, Satz versiegeln und Erreichbarkeit ohne Mitwirkung des Inhabers prüfen.
 - Wiederherstellungsablauf gegenlesen, mit synthetischen Daten üben und über die im Formular bezeichnete
   Freigaberolle bestätigen.
 
