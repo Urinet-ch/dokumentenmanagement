@@ -5,7 +5,24 @@ umask 077
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 backend="$repo_root/backend"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
-mandanten=(urinet fabian-aschwanden vhf-gsk)
+read -r -a mandanten <<< "${ARCHIV_RESTORE_MANDANTEN:-urinet fabian-aschwanden vhf-gsk}"
+(( ${#mandanten[@]} >= 2 )) || {
+  printf 'FEHLER  Für die Restore-Übung sind mindestens zwei Mandanten nötig.\n' >&2
+  exit 2
+}
+for ((i = 0; i < ${#mandanten[@]}; i++)); do
+  case "${mandanten[i]}" in
+    urinet|fabian-aschwanden|vhf-gsk) ;;
+    *) printf 'FEHLER  Unbekannter synthetischer Restore-Mandant.\n' >&2; exit 2 ;;
+  esac
+  for ((j = 0; j < i; j++)); do
+    [[ ${mandanten[i]} != "${mandanten[j]}" ]] || {
+      printf 'FEHLER  Ein Restore-Mandant wurde mehrfach angegeben.\n' >&2
+      exit 2
+    }
+  done
+done
+mandanten_parameter=$(IFS=,; printf '%s' "${mandanten[*]}")
 temp=$(mktemp -d "${TMPDIR:-/tmp}/archiv-restore.XXXXXX")
 chmod 700 "$temp"
 suffix=$(printf '%s' "${temp##*.}" | tr '[:upper:]' '[:lower:]')
@@ -168,9 +185,13 @@ fi
 
 freier_testport() {
   local test_port
-  test_port=$(python3 "$repo_root/deploy/backup/test/freier-testport.py") \
-    || fehler "Freier Testport konnte nicht ermittelt werden."
-  if [[ ! $test_port =~ ^[0-9]+$ ]] || (( test_port < 1 || test_port > 65535 )); then
+  if [[ -n ${ARCHIV_RESTORE_TEST_PORT:-} ]]; then
+    test_port=$ARCHIV_RESTORE_TEST_PORT
+  else
+    test_port=$(python3 "$repo_root/deploy/backup/test/freier-testport.py") \
+      || fehler "Freier Testport konnte nicht ermittelt werden."
+  fi
+  if [[ ! $test_port =~ ^[1-9][0-9]{0,4}$ ]] || (( test_port > 65535 )); then
     fehler "Ermittelter Testport ist ungültig."
   fi
   printf '%s\n' "$test_port"
@@ -294,6 +315,7 @@ test_maven() {
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi"
     -Darchiv.restore.e2e=true
     "-Darchiv.restore.phase=$phase"
+    "-Darchiv.restore.mandanten=$mandanten_parameter"
     "-Darchiv.restore.stufe=$stufe"
     "-Darchiv.restore.quellstufe=$quellstufe"
     "-Darchiv.restore.bucket-praefix=$praefix"
@@ -306,6 +328,11 @@ test_maven() {
     "-Dquarkus.s3.endpoint-override=http://127.0.0.1:$minio_port"
     "-Dquarkus.s3.aws.region=us-east-1"
   )
+  if [[ -n ${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-} ]]; then
+    args+=("-Darchiv.restore.manifest.key-file=$temp/secrets/archiv_manifest_key"
+      "-Darchiv.restore.manifest.public-file=$temp/secrets/archiv_manifest_public_key"
+      "-Darchiv.restore.test-ca-file=$temp/tsa-test-ca.pem")
+  fi
   if (cd "$backend" && mvn "${args[@]}" test) >"$temp/$phase-test.log" 2>&1; then
     if [[ $phase == probe-ohne-oidc ]]; then
       bericht OK "Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen" "$((SECONDS - start))"
@@ -382,6 +409,7 @@ probe_sammlung_exportieren() {
   mkdir -p "$ziel/sammlung" "$ziel/secrets"
   cp -R "$temp/entschluesselt-probe/." "$ziel/sammlung/"
   cp "$temp/secrets/keycloak_admin" "$ziel/secrets/keycloak_admin"
+  cp "$temp/tsa-test-ca.pem" "$ziel/tsa-test-ca.pem"
   chmod 700 "$ziel" "$ziel/sammlung" "$ziel/secrets"
   chmod 444 "$ziel/sammlung/"* "$ziel/secrets/keycloak_admin"
   [[ -n ${ARCHIV_RESTORE_PROBE_API_IMAGE:-} && -n ${ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE:-} ]] \
