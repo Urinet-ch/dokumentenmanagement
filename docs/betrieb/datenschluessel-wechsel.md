@@ -34,7 +34,8 @@ fehlend; ein nicht leerer, nur aus Leerraum bestehender Deploy-Wert wird hingege
 ## Durchführung
 
 1. Den bisherigen Wert aus dem Passwort-Manager als GitHub-Secret `ARCHIV_DATA_KEY_VORHER` und den neuen Wert als
-   `ARCHIV_DATA_KEY` setzen. Der Deploy stellt sie als Secret-Dateien `archiv_data_key_vorher` und `archiv_data_key`
+   `ARCHIV_DATA_KEY` in der GitHub-Umgebung `produktion` setzen. Der Deploy stellt sie als Secret-Dateien
+   `archiv_data_key_vorher` und `archiv_data_key`
    bereit. Konfiguration und Anwendung gemäss freigegebenem Deploy-Verfahren bereitstellen, bevor Zugänge geschrieben
    werden.
 2. Im Wartungsfenster den Trockenlauf im kurzlebigen Dienst `api` über das freigegebene Admin-Verfahren ausführen.
@@ -61,11 +62,11 @@ fehlend; ein nicht leerer, nur aus Leerraum bestehender Deploy-Wert wird hingege
 ## Nach einer Wiederherstellung
 
 Die Schlüsselversion der Sicherung anhand der Notfallunterlagen bestimmen und den zugehörigen Schlüssel aus dem
-Passwort-Manager bereitstellen. Eine Sicherung mit älterem Schlüssel zuerst mit diesem als aktuellem Schlüssel und
-ohne unpassenden vorherigen Schlüssel starten; Eingänge währenddessen geschlossen halten. Enthält eine Sicherung nach
-einem unterbrochenen Wechsel zwei Versionen, zunächst beide zugehörigen Schlüssel bereitstellen und alle Zugänge wie
-oben auf den einen aktuellen Schlüssel vereinheitlichen. Anschliessend den gewünschten aktuellen Schlüssel und den
-zuletzt verwendeten Schlüssel als vorherigen Schlüssel bereitstellen, Trockenlauf, Ausführung und abschliessenden
+Passwort-Manager bereitstellen. Eingänge währenddessen geschlossen halten. Enthält die Sicherung nur eine ältere
+Version, den zugehörigen Schlüssel als vorherigen und den gewünschten als aktuellen Schlüssel bereitstellen.
+Enthält sie nach einem unterbrochenen Wechsel zwei Versionen, zuerst beide zugehörigen Schlüssel bereitstellen und
+alle Zugänge wie oben auf einen dieser Schlüssel vereinheitlichen. Danach bei Bedarf den zuletzt verwendeten Schlüssel
+als vorherigen und den gewünschten als aktuellen Schlüssel bereitstellen. Trockenlauf, Ausführung und abschliessenden
 Trockenlauf durchführen. Erst nach erfolgreicher Prüfung den vorherigen Schlüssel aus der laufenden Konfiguration
 entfernen und Eingänge wieder öffnen. Passwörter bei Bedarf beim Anbieter und im Archiv erneuern; ältere Schlüssel für
 weitere Sicherungen aufbewahren.
