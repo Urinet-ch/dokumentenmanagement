@@ -21,7 +21,6 @@ nicht die dokumentierten Patch-Prüfungen auf dem Stand vom 14.12.
 | `ci-pr-ready-draft-race.diff` | CI-Ereignisbehandlung anpassen | übernommen | Keine erkannte |
 | `ci-pruefwerkzeuge-workflow.diff` | CI-Prüfwerkzeuge ergänzen | übernommen; beide Prüfungen erfolgreich, nicht erneut anwenden | CI-Workflow |
 | `compose-konsistenz-ci.diff` | Compose-Prüfung in CI | überholt: Die CI-Gruppe ergänzte den Prüfteil und änderte seinen Kontext (#1305). | CI-Workflow |
-| `datenschluessel-wechsel-workflow.diff` | Workflow für Datenschlüsselwechsel ergänzen | überholt: Die spätere Umsetzung änderte die Prüfung und übernahm den Zweck (#1365). | Separater Schlüsselwechsel, nicht der Stufenwechsel |
 | `deploy-environment-workflow.diff` | Deploy-Umgebung ergänzen | überholt: Die Umgebung wurde nach der Deploy-Gruppe eingefügt (#1322). | Deploy-Workflow |
 | `deploy-log-maskierung-workflow.diff` | Deploy-Log-Maskierung | überholt: Die Deploy-Gruppe und nachfolgende Anpassungen änderten den Kontext; die Übernahme ist dokumentiert (#1306). | Deploy-Workflow |
 | `deploy-netzpruefung-workflow.diff` | Deploy-Netzprüfung | übernommen | Deploy-Prüfwerkzeug |
