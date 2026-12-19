@@ -26,6 +26,7 @@ Aufgaben mit `[Fabian]`, `[Infra]` oder `[Review]` unverändert.
 |---|---|
 | [01: 0.7, 0.8, 1.10](../.kiro/specs/01-archiv-kern/tasks.md) | Frühere Betriebs- und Gate-Nachweise sind nicht vollständig nachvollzogen; Messungen und Teilnachweise stehen in den Aufgaben und im [Messbericht](spikes/stufe-a-speicher.md). |
 | [01: 2.6, 3.7](../.kiro/specs/01-archiv-kern/tasks.md) | Umsetzung und Tests vorhanden; Leistungsnachweis beziehungsweise Geräteabnahme fehlen. 2.6: #46, #54, #57, #93; 3.7: #123 und #472. |
+| [02: 6.2](../.kiro/specs/02-abgleich-chat/tasks.md) | Mit dem Sammelpostfach umgesetzt und im Betrieb getestet (18./19.12.2026); Abhaken durch Fabian offen. #1533, #1547 |
 | [02: 9.1](../.kiro/specs/02-abgleich-chat/tasks.md) | [Chat-Prüfliste](abnahme/chat.md) vorbereitet, nicht ausgeführt. |
 | [03: 10.5, 11.11, 12.3](../.kiro/specs/03-zweiter-mandant/tasks.md) | Repo-Teile und Tests vorhanden; tatsächliche Übernahme, Live-Messung beziehungsweise vollständige Abnahme fehlen. Nachweise #624 und #1532 sowie [Abnahme 12.3](abnahme/03-12.3-sicherheit.md). |
 | [04: 13.7, 16.2, 19.6, 25.6](../.kiro/specs/04-wissensbasis/tasks.md) | Restore-Zählvergleich, Gate, Ingest-Wiederholung und Betriebsabnahme benötigen die jeweils genannten manuellen Nachweise; Repo-Zählvergleich mit `WissenszaehlvergleichTest` belegt. |
@@ -55,7 +56,7 @@ ein Teilnachweis schliesst nicht zwingend die gesamte Aufgabe ab.
 | [01: 31.8](../.kiro/specs/01-archiv-kern/tasks.md) | Gesonderter Go/No-go-Entscheid nach Prüfung der Pflichtnachweise. |
 | [01: 31.11, 31.14, 31.15](../.kiro/specs/01-archiv-kern/tasks.md) | Offene Abhängigkeiten und Betriebsnachweise der Restore-Probe 31.4. |
 | [09: 30.2a](../.kiro/specs/09-produktivimport/tasks.md) | Jahresregel gemäss Aufgabe vor 31.8 prüfen. |
-| [14: 47.11](../.kiro/specs/14-qr-rechnung/tasks.md) | Lauf in [#1541](spikes/golden-ergebnis.md) dokumentiert; Abnahme durch Fabian ausstehend. |
+| [14: 47.11](../.kiro/specs/14-qr-rechnung/tasks.md) | Der [Lauf](spikes/golden-ergebnis.md#lauf-4711-nach-qr-rechnung-18122026) erfüllt Req 0.3 und 0.9 (20/20 Belege, keine falschen sicheren Felder); Abnahme dieses Ergebnisses durch Fabian ausstehend. |
 
 | Kennung | Neutraler Titel | Stufe | Status |
 |---|---|---|---|
@@ -66,7 +67,7 @@ ein Teilnachweis schliesst nicht zwingend die gesamte Aufgabe ab.
 | 13-44.5 | Abschlussbericht | – | Offen; Freigabe ausstehend. |
 | 13-44.6 | Nachprüfung | – | Teilweise nachgewiesen; Gesamtaufgabe offen. |
 | 13-44.7 | Abnahme Priorität 1 | – | Vor 31.8 offen. |
-| 13-46.44 / SR-B8-05 | Befund B8-05 | tief | Umsetzung vor Go entschieden; Nachprüfung offen. |
+| 13-46.44 / SR-B8-05 | Befund B8-05 | tief | Umsetzung in #1346; Nachprüfung offen. |
 | 13-46.60 / SR-B2-01 | Befund B2-01 | hoch | Nachprüfung bestanden; Gesamtaufgabe offen. |
 | 13-46.100 / SR-B6-01 | Befund B6-01 | hoch | Teilnachweise vorhanden; Betriebsprüfung offen. |
 
@@ -80,7 +81,6 @@ Quelle für diese Aufgaben: [Spec 13](../.kiro/specs/13-security-review/tasks.md
 | [01: 5.8, 31.9](../.kiro/specs/01-archiv-kern/tasks.md) | Bestandsübernahme und spätere Restore-Probe folgen dem Echtbeleg-Go; 31.9 vor dem Bestandsimport. |
 | [01: 31.6](../.kiro/specs/01-archiv-kern/tasks.md) | Leistungsmessung darf nach dem Start erfolgen; kein Go-Gate (Entscheid 11.12.2026). |
 | [01: O.8, O.11](../.kiro/specs/01-archiv-kern/tasks.md) | Optionen; Voraussetzungen und Entscheide stehen in den Aufgaben. |
-| [02: 6.2](../.kiro/specs/02-abgleich-chat/tasks.md) | Einrichtung des Mail-Eingangs unvollständig; vor dessen Nutzung abschliessen. |
 | [03: 10.1, 10.2, 10.3, 10.6, 12.4](../.kiro/specs/03-zweiter-mandant/tasks.md) | Vertrags- und Einführungsarbeiten, Seed-Reste und Betriebsarbeiten für VHF/GSK; 10.2 weist konkrete Seed- und Nachweislücken aus (#868). |
 | [04: 13.1, O.4](../.kiro/specs/04-wissensbasis/tasks.md) | Entscheid zur Löschung beziehungsweise spätere Beurteilung der Option offen. |
 | [09: 28.4, 28.6, 29.10](../.kiro/specs/09-produktivimport/tasks.md) | Vor Nutzung des Scan-Eingangs; der [Probelauf](abnahme/09-probelauf.md) ist lokal vorbereitet, nicht abgenommen. |
