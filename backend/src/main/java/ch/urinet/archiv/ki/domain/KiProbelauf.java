@@ -26,7 +26,7 @@ public final class KiProbelauf {
     }
 
     public record FeldAuswertung(String feld, int unveraendert, int korrigiert, int nichtAnwendbar,
-                                 int fehlend, BigDecimal korrekturquote, boolean ausreichend) {
+                                 int fehlend, BigDecimal korrekturquote, boolean bewertbar, boolean ausreichend) {
         public FeldAuswertung {
             Objects.requireNonNull(feld, "feld");
             Objects.requireNonNull(korrekturquote, "korrekturquote");
@@ -40,7 +40,7 @@ public final class KiProbelauf {
             int nenner = unveraendert + korrigiert;
             BigDecimal quote = nenner == 0 ? BigDecimal.ZERO
                     : BigDecimal.valueOf(korrigiert).divide(BigDecimal.valueOf(nenner), 4, RoundingMode.HALF_UP);
-            return new FeldAuswertung(feld, unveraendert, korrigiert, nichtAnwendbar, fehlend, quote,
+            return new FeldAuswertung(feld, unveraendert, korrigiert, nichtAnwendbar, fehlend, quote, nenner > 0,
                     fehlend == 0 && nenner >= MIN_BESTAETIGUNGEN);
         }
 
