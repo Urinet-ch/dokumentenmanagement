@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.adapter.out.persistence;
 
+import ch.urinet.archiv.ki.adapter.in.kommando.KiProbelaufKommando;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.quarkus.test.junit.QuarkusTest;
@@ -15,6 +16,8 @@ import liquibase.ui.LoggerUIService;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -36,6 +39,9 @@ class KiProbelaufMigrationTest {
 
     @Inject
     MandantKontext kontext;
+
+    @Inject
+    KiProbelaufKommando kommando;
 
     private static final String CHANGELOG = "db/mandant/changesets/229-ki-probelauf.xml";
     private static final String RUECKWAERTS = "db/mandant/changesets/235-ki-probelauf-rueckwaerts.xml";
@@ -150,7 +156,7 @@ class KiProbelaufMigrationTest {
                 assertThat(auswertung.abnahmeFaehig()).isFalse();
                 assertThat(imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(false))).isEqualTo(20);
                 assertThat(vorschlagIstNull(verbindung, erster.schema(), PROBE_DOKUMENT)).isFalse();
-                assertThat(imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(true))).isEqualTo(20);
+                assertThat(bereinigung(erster, true)).contains(erster.schema(), "entfernt 20 Probevorschläge");
                 assertThat(imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(false))).isZero();
                 assertThat(imMandanten(zweiter, () -> proben.probeVorschlaegeBereinigen(false))).isEqualTo(1);
                 assertThat(vorschlagIstNull(verbindung, erster.schema(), NORMALES_DOKUMENT)).isFalse();
@@ -161,8 +167,8 @@ class KiProbelaufMigrationTest {
                     assertThat(zeile.next()).isTrue();
                     assertThat(zeile.getInt(1)).isEqualTo(20);
                 }
-                assertThat(imMandanten(zweiter, () -> proben.probeVorschlaegeBereinigen(true))).isEqualTo(1);
-                assertThat(imMandanten(zweiter, () -> proben.probeVorschlaegeBereinigen(false))).isZero();
+                assertThat(bereinigung(zweiter, true)).contains(zweiter.schema(), "entfernt 1 Probevorschläge");
+                assertThat(bereinigung(zweiter, false)).contains(zweiter.schema(), "gefunden 0 Probevorschläge");
             } finally {
                 verbindung.rollback();
                 try (Statement sql = verbindung.createStatement()) {
@@ -179,6 +185,16 @@ class KiProbelaufMigrationTest {
         try (var worker = Executors.newSingleThreadExecutor()) {
             return worker.submit(() -> kontext.mit(code, arbeit)).get();
         }
+    }
+
+    private String bereinigung(MandantCode code, boolean ausfuehren) throws Exception {
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        List<String> argumente = ausfuehren ? List.of("bereinigen", code.wert(), "--ausfuehren")
+                : List.of("bereinigen", code.wert());
+        try (var worker = Executors.newSingleThreadExecutor(); PrintStream aus = new PrintStream(ausgabe)) {
+            assertThat(worker.submit(() -> kommando.ausfuehren(argumente, aus, aus)).get()).isZero();
+        }
+        return ausgabe.toString();
     }
 
     private static void befuellen(Connection verbindung, String schema) throws SQLException {

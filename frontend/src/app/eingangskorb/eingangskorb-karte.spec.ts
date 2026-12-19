@@ -838,6 +838,23 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     eingaben[0].dispatchEvent(new Event('input'));
     await fixture.whenStable();
     expect(eingaben[0].value).toBe('2024');
+
+    fixture.componentRef.setInput('dokument', dokument({
+      id: 'd2',
+      vorschlag: {
+        probe: true,
+        probeLauf: 'lauf-2',
+        steuerVorschlaege: [{
+          steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35,
+          bittePruefen: true, waehrung: 'CHF',
+        }],
+      },
+    }));
+    await fixture.whenStable();
+    http.expectOne('/api/v1/dokumente/d2/steuer-markierungen').flush([]);
+    await fixture.whenStable();
+    const neueEingaben = element.querySelectorAll<HTMLInputElement>('[data-test=steuer-korrektur-0] input');
+    expect(Array.from(neueEingaben, (eingabe) => eingabe.value)).toEqual(['', '', '', '', '']);
   });
 
   it('belegt das Steuerjahr mit dem Belegdatum vor und lässt die manuelle Änderung zu', async () => {

@@ -317,7 +317,10 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     () => this.imKorb() && this.anmeldung.darf('A30') && this.anmeldung.darf('A6'),
   );
   protected readonly steuerKorrekturLaeuft = signal<number | null>(null);
-  private readonly steuerKorrekturen = signal<Record<number, SteuerKorrektur>>({});
+  private readonly steuerKorrekturen = linkedSignal<Record<number, SteuerKorrektur>>(() => {
+    this.dokument();
+    return {};
+  });
   private readonly steuerKorrekturenLokal = linkedSignal(() => {
     this.dokument();
     return [] as SteuerMarkierung[];
