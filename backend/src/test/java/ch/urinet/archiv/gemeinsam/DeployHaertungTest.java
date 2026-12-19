@@ -156,7 +156,7 @@ class DeployHaertungTest {
         dienste.get("db").put("secrets", List.of("archiv_manifest_key"));
         assertThat(fehlerNetzeUndSecrets(dienste)).contains("db: Secrets");
         assertThat(fehlerNetzeUndSecrets(dienste)).doesNotContain("sftp: Netze");
-        dienste.get("sftp").put("networks", Map.of("intern", Map.of(), "web", Map.of()));
+        dienste.get("sftp").put("networks", Map.of("intern", Map.of(), "web-archiv", Map.of()));
         assertThat(fehlerNetzeUndSecrets(dienste)).contains("sftp: Netze");
         dienste.get("sftp").put("ports", List.of("2222:22"));
         assertThat(fehlerNetzeUndSecrets(dienste)).contains("sftp: Ports");
@@ -234,7 +234,8 @@ class DeployHaertungTest {
         dienste.forEach((name, dienst) -> {
             Set<String> erwartet = switch (name) {
                 case "api" -> Set.of("intern", "web-archiv", "werkzeuge");
-                case "kc", "sftp" -> Set.of("intern", "web-archiv");
+                case "kc" -> Set.of("intern", "web-archiv");
+                case "sftp" -> Set.of("web-archiv");
                 case "migration" -> Set.of("intern", "migration-ausgang");
                 case "werkzeuge" -> Set.of("werkzeuge");
                 default -> Set.of("intern");
@@ -363,7 +364,7 @@ class DeployHaertungTest {
         Map<String, Object> apiEingang = mount(alleDienste.get("api"), "/srv/eingang");
         Map<String, Object> sftpEingang = mount(sftp, "/srv/eingang");
 
-        assertThat(karte(sftp.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "web-archiv");
+        assertThat(karte(sftp.get("networks")).keySet()).containsExactly("web-archiv");
         assertThat(karte(composeNetze.get("web-archiv")).get("external")).isEqualTo(true);
         assertThat(karte(sftp.get("labels")))
                 .containsEntry("traefik.enable", "true")

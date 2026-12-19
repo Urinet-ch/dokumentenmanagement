@@ -292,7 +292,6 @@ services:
         source: eingang
         target: /srv/eingang
     networks:
-      intern: {}
       web-archiv: {}
     labels:
       traefik.enable: "true"

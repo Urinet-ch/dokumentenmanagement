@@ -5,7 +5,7 @@
 #
 #   vorlage-ausfuehren.sh <vorlage.sh> [Argumente der Vorlage …]
 #
-# Umgebung (alle mit Vorgabe): KC_SERVER (http://kc:8080), KC_ADMIN_BENUTZER (archiv-admin),
+# Umgebung (alle mit Vorgabe): KC_SERVER (http://kc-intern:8080), KC_ADMIN_BENUTZER (archiv-admin),
 # KC_ADMIN_PASSWORT_DATEI (/run/secrets/keycloak_admin), KCADM (/opt/keycloak/bin/kcadm.sh). Fehlt ARCHIV_PASSKEY_RP_ID,
 # wird sie wie in start.sh aus ARCHIV_BASIS_URL abgeleitet (Host ohne Port).
 set -euo pipefail
@@ -16,7 +16,7 @@ if [[ $# -lt 1 || ! -f $1 ]]; then
 fi
 vorlage=$1
 shift
-server=${KC_SERVER:-http://kc:8080}
+server=${KC_SERVER:-http://kc-intern:8080}
 benutzer=${KC_ADMIN_BENUTZER:-archiv-admin}
 datei=${KC_ADMIN_PASSWORT_DATEI:-/run/secrets/keycloak_admin}
 kcadm=${KCADM:-/opt/keycloak/bin/kcadm.sh}

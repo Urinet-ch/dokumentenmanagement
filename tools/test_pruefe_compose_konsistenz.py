@@ -40,7 +40,7 @@ def modell():
     werkzeuge["networks"] = {"werkzeuge": {}}
     api["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "198.51.100.0/28"
     sftp["image"] = "archiv:sftp-current"
-    sftp["networks"] = {"intern": {}, "web-archiv": {}}
+    sftp["networks"] = {"web-archiv": {}}
     sftp["labels"] = {
         "traefik.enable": "true",
         "traefik.docker.network": "web-archiv",
@@ -261,6 +261,10 @@ class ComposePruefungTest(unittest.TestCase):
         self.assertIn("WEB_ZUGRIFF", codes)
         self.assertIn("SFTP_VOLUME", codes)
         self.assertIn("SFTP_SECRETS", codes)
+
+        daten = modell()
+        daten["services"]["sftp"]["networks"]["intern"] = {}
+        self.assertIn("SFTP_NETZ", {befund["code"] for befund in pruefung.pruefe_compose(daten)})
 
     def test_sftp_router_und_pflichtvariable_sind_notwendig(self):
         labels = modell()["services"]["sftp"]["labels"]

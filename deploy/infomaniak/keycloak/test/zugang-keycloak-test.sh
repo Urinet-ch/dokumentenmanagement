@@ -77,6 +77,22 @@ http_status() {
   ' _ "$2" "$3" "${4:-GET}"
 }
 
+http_erwarten() {
+  local beschreibung=$1 netz=$2 ziel=$3 pfad=$4 methode=$5 status erwartet
+  shift 5
+  if ! status=$(http_status "$netz" "$ziel" "$pfad" "$methode"); then
+    echo "HTTP-Prüfung fehlgeschlagen: $beschreibung" >&2
+    return 1
+  fi
+  for erwartet in "$@"; do
+    if [[ $status == "$erwartet" ]]; then
+      return 0
+    fi
+  done
+  echo "Unerwarteter Status für $beschreibung: $status" >&2
+  return 1
+}
+
 bereit=false
 for ((versuch=0; versuch<90; versuch++)); do
   if [[ $(http_status "$intern" kc-intern /realms/master/.well-known/openid-configuration 2>/dev/null) == 200 ]]; then
@@ -85,29 +101,40 @@ for ((versuch=0; versuch<90; versuch++)); do
   fi
   sleep 2
 done
+if [[ $bereit != true ]]; then
+  echo "Keycloak-Testserver nicht bereit." >&2
+  exit 1
+fi
+
+if ! http_erwarten "Admin-Schreibaufruf" "$proxy" kc-web /admin/realms POST 403 404 405; then
+  exit 1
+fi
 for pfad in /%61dmin/master/console/ /realms/%6daster/.well-known/openid-configuration \
   /realms/urinet-archiv/../master/.well-known/openid-configuration; do
-  status=$(http_status "$proxy" kc-web "$pfad")
-  [[ $status == 400 || $status == 403 || $status == 404 ]] || { echo "Unerwarteter Status für $pfad: $status" >&2; ergebnis=1; }
+  if ! http_erwarten "$pfad" "$proxy" kc-web "$pfad" GET 400 403 404; then
+    exit 1
+  fi
 done
-status=$(http_status "$proxy" kc-web /admin/realms POST)
-[[ $status == 403 || $status == 404 || $status == 405 ]] || { echo "Unerwarteter Status für POST: $status" >&2; ergebnis=1; }
-$bereit || { echo "Keycloak-Testserver nicht bereit." >&2; exit 1; }
-
-ergebnis=0
 for pfad in /admin/master/console/ /admin/realms /realms/master/.well-known/openid-configuration \
   /.well-known/openid-configuration/realms/master; do
-  status=$(http_status "$proxy" kc-web "$pfad")
-  [[ $status == 403 || $status == 404 ]] || { echo "Unerwarteter Status für $pfad: $status" >&2; ergebnis=1; }
+  if ! http_erwarten "$pfad" "$proxy" kc-web "$pfad" GET 403 404; then
+    exit 1
+  fi
 done
-if (( ergebnis != 0 )); then exit 1; fi
-[[ $(http_status "$proxy" kc-web /realms/urinet-archiv/.well-known/openid-configuration) == 200 ]]
-[[ $(http_status "$intern" kc-intern /admin/master/console/) == 200 ]]
+if ! http_erwarten "Realm-Discovery" "$proxy" kc-web /realms/urinet-archiv/.well-known/openid-configuration GET 200; then
+  exit 1
+fi
+if ! http_erwarten "interne Admin-Konsole" "$intern" kc-intern /admin/master/console/ GET 200; then
+  exit 1
+fi
 if [[ -n "${KEYCLOAK_ZUGANG_TEST_PROXY:-}" ]]; then
-  [[ $(http_status "$proxy" api /q/health/live) == 200 ]]
+  if ! http_erwarten "öffentliche Liveness" "$proxy" api /q/health/live GET 200; then
+    exit 1
+  fi
   for pfad in /q/health/ready /q/metrics; do
-    status=$(http_status "$proxy" api "$pfad")
-    [[ $status == 403 || $status == 404 ]] || { echo "Unerwarteter API-Status für $pfad: $status" >&2; exit 1; }
+    if ! http_erwarten "$pfad" "$proxy" api "$pfad" GET 403 404; then
+      exit 1
+    fi
   done
   docker run --rm --network "$proxy" --entrypoint bash "$image" -c '
     if timeout 3 bash -c "exec 3<>/dev/tcp/api/9000" 2>/dev/null; then

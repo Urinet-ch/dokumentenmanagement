@@ -53,7 +53,7 @@ printf '%s\n' 'synthetisch-test' > "$temp/admin-passwort"
 printf '%s' 'synthetisch-verwaltung' > "$temp/verwaltung"
 printf '%s' 'synthetisch-smtp' > "$temp/smtp"
 chmod 644 "$temp/admin-passwort" "$temp/verwaltung" "$temp/smtp"
-docker run -d --name "$server" --network "$netz" --network-alias kc \
+docker run -d --name "$server" --network "$netz" --network-alias kc --network-alias kc-intern \
   -e KC_BOOTSTRAP_ADMIN_USERNAME=archiv-admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=synthetisch-test \
   -p "127.0.0.1:$port:8080" -e KC_HOSTNAME="http://localhost:$port" -e KC_HTTP_ENABLED=true -e KC_PROXY_HEADERS=xforwarded \
   -e ARCHIV_BASIS_URL="https://$rp_id" -e GOOGLE_CLIENT_ID= -e GOOGLE_CLIENT_SECRET= \
