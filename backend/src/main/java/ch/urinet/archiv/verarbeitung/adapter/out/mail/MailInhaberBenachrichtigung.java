@@ -8,6 +8,7 @@ import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.quarkus.mailer.Mail;
 import io.quarkus.mailer.Mailer;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.config.Config;
 import org.jboss.logging.Logger;
 
@@ -23,16 +24,18 @@ import java.util.UUID;
 public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     static final String EMPFAENGER = "archiv.benachrichtigung.empfaenger.";
-    private static final MandantCode SAMMELPOSTFACH_ALARM_MANDANT = new MandantCode("urinet");
 
     private static final Logger LOG = Logger.getLogger(MailInhaberBenachrichtigung.class);
 
     private final Mailer mailer;
     private final Config config;
+    private final MandantCode betrieb;
 
-    public MailInhaberBenachrichtigung(@Ueberwacht Mailer mailer, Config config) {
+    public MailInhaberBenachrichtigung(@Ueberwacht Mailer mailer, Config config,
+                                       @ConfigProperty(name = "archiv.ueberwachung.betrieb-mandant") String betrieb) {
         this.mailer = mailer;
         this.config = config;
+        this.betrieb = new MandantCode(betrieb);
     }
 
     @Override
@@ -219,33 +222,31 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     @Override
     public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
-        return mailStoerung(mandant, "Nachrichtenverarbeitung gestört",
+        return mailStoerung(mandant, "Mail-Eingang für " + mandant.wert() + ": Nachrichtenverarbeitung gestört",
                 "Im Mail-Eingang des Mandanten " + mandant.wert() + " konnten Nachrichten wiederholt "
                         + "nicht verarbeitet werden. Nicht verarbeitete Nachrichten bleiben im Postfach.\n",
-                mandant.wert(), fehlschlaege);
+                mandant.wert());
     }
 
     @Override
     public boolean sammelpostfachGestoert(int fehlschlaege) {
-        return mailStoerung(SAMMELPOSTFACH_ALARM_MANDANT, "Sammelpostfach gestört",
+        return mailStoerung(betrieb, "Sammelpostfach gestört",
                 "Das Sammelpostfach konnte wiederholt nicht abgerufen werden. Der Abruf wird fortgesetzt.\n",
-                "Sammelpostfach", fehlschlaege);
+                "Sammelpostfach");
     }
 
     @Override
     public boolean sammelpostfachNachrichtenGestoert(int fehlschlaege) {
-        return mailStoerung(SAMMELPOSTFACH_ALARM_MANDANT, "Sammelpostfach: Nachrichtenverarbeitung gestört",
+        return mailStoerung(betrieb, "Sammelpostfach: Nachrichtenverarbeitung gestört",
                 "Nachrichten des Sammelpostfachs konnten wiederholt nicht verarbeitet werden. "
                         + "Nicht verarbeitete Nachrichten bleiben im Postfach.\n",
-                "Sammelpostfach", fehlschlaege);
+                "Sammelpostfach");
     }
 
-    private boolean mailStoerung(MandantCode alarmMandant, String betreff, String text, String bezug,
-                                 int fehlschlaege) {
+    private boolean mailStoerung(MandantCode alarmMandant, String betreff, String text, String bezug) {
         Optional<String> empfaenger = empfaenger(alarmMandant);
         if (empfaenger.isEmpty()) {
-            LOG.warnf("%s: Benachrichtigung nötig nach %d aufeinanderfolgenden Abrufen; kein Empfänger konfiguriert",
-                    bezug, fehlschlaege);
+            LOG.warnf("%s: Benachrichtigung nötig; kein Empfänger konfiguriert", bezug);
             return false;
         }
         try {
@@ -264,8 +265,8 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     static String mailAbrufText(MandantCode mandant, int fehlschlaege) {
         return "Das Archiv konnte das Postfach des Mail-Eingangs für den Mandanten " + mandant.wert() + " "
-                + fehlschlaege + "-mal in Folge nicht vollständig abrufen. Es versucht es weiter alle 10 Minuten; "
-                + "nicht verarbeitete Mails bleiben im Postfach.\n\nZugang und Erreichbarkeit des Postfachs prüfen; das Log nennt "
+                + fehlschlaege + "-mal in Folge nicht abrufen. Es versucht es weiter alle 10 Minuten; neue Mails "
+                + "bleiben bis dahin im Postfach.\n\nZugang und Erreichbarkeit des Postfachs prüfen; das Log nennt "
                 + "die Ursache unter «Mail-Eingang».\n";
     }
 

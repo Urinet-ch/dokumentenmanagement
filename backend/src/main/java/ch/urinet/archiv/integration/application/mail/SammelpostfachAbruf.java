@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Pollt das globale Postfach und routet nur bestätigte Absender in ihren aktiven Zielmandanten. */
@@ -38,7 +39,7 @@ public class SammelpostfachAbruf {
     private final SammelpostfachNachricht nachricht;
     private final InhaberBenachrichtigung benachrichtigung;
     private final AtomicInteger abrufFehler = new AtomicInteger();
-    private final AtomicInteger nachrichtenFehler = new AtomicInteger();
+    private final AtomicBoolean nachrichtenGestoert = new AtomicBoolean();
     private final int maxJeAbruf;
 
     public SammelpostfachAbruf(SammelpostfachRegister register, AbsenderZuordnung absenderZuordnung,
@@ -66,6 +67,7 @@ public class SammelpostfachAbruf {
             Optional<SammelpostfachRegister.Einstellung> einstellung = register.laden()
                     .filter(SammelpostfachRegister.Einstellung::aktiv);
             if (einstellung.isEmpty()) {
+                nachrichtenGestoert.set(false);
                 return;
             }
             if (!verschluesselung.verfuegbar()) {
@@ -108,7 +110,7 @@ public class SammelpostfachAbruf {
                         }
                     });
             abrufFehler.set(0);
-            nachrichtenFehler(abruf.gescheitert() + abruf.zurueckgestellt());
+            nachrichtenFehler(abruf);
             if (abruf.verarbeitet() + abruf.gescheitert() > 0) {
                 LOG.infof("Sammelpostfach-Abruf: verarbeitet=%d gescheitert=%d",
                         abruf.verarbeitet(), abruf.gescheitert());
@@ -127,15 +129,14 @@ public class SammelpostfachAbruf {
         }
     }
 
-    private void nachrichtenFehler(int anzahl) {
-        if (anzahl == 0) {
-            nachrichtenFehler.set(0);
-            return;
-        }
-        int folge = nachrichtenFehler.incrementAndGet();
-        LOG.warnf("Sammelpostfach hat wiederholt nicht verarbeitete Nachrichten (%d in Folge)", folge);
-        if (folge == MailEingang.MELDEN_NACH) {
-            benachrichtigung.sammelpostfachNachrichtenGestoert(folge);
+    private void nachrichtenFehler(PostfachPort.Abruf abruf) {
+        if (abruf.wiederholtGescheitert() > 0) {
+            LOG.warn("Sammelpostfach hat erneut nicht verarbeitete Nachrichten");
+            if (nachrichtenGestoert.compareAndSet(false, true)) {
+                benachrichtigung.sammelpostfachNachrichtenGestoert(abruf.wiederholtGescheitert());
+            }
+        } else if (abruf.gescheitert() == 0 && abruf.zurueckgestellt() == 0) {
+            nachrichtenGestoert.set(false);
         }
     }
 

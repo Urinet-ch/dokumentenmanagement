@@ -90,6 +90,13 @@ erst, nachdem der Wert wieder unter die Schwelle gefallen ist; der Zustand liegt
 kann dieselbe Stufe also noch einmal gemeldet werden. Springt der Wert gleich auf `kritisch`, entfällt die Mail für
 `warn`.
 
+Die Mail-Eingangs-Meldungen verwenden je eine einmalige Meldung pro Störungsphase. Bei Nachrichten zählt nur ein
+erneuter tatsächlicher Verarbeitungsfehler derselben Nachricht; reine Wartetakte zählen nicht. Nach erfolgreicher
+Verarbeitung bzw. Wiederherstellung beginnt eine neue Phase. Die Phaseninformation liegt im Arbeitsspeicher: Nach einem
+Neustart darf eine anhaltende Störung einmal erneut gemeldet werden, wie beim Speicher-Alarm. Die beiden Meldungen des
+Sammelpostfachs gehen an den Empfänger des Betriebs-Mandanten aus `archiv.ueberwachung.betrieb-mandant`; fehlt dieser
+Empfänger, wird nur protokolliert und der Takt läuft weiter.
+
 ### Weitere Mails (keine Alarme der Überwachung)
 
 | Mail | Wann |
@@ -97,6 +104,8 @@ kann dieselbe Stufe also noch einmal gemeldet werden. Springt der Wert gleich au
 | `Archivierung von Dokument <id> gescheitert` | Archivierung scheitert endgültig; Dokument steht in `ARCHIVIERUNG_FEHLER` |
 | `Prüflauf <id> mit <n> Abweichungen` bzw. `abgebrochen` | Ergebnis des Prüflaufs; je Lauf eine Mail, ohne Eintrag in `alarm` (ob der Prüflauf eine Quelle des Alarmmodells wird, lässt `design.md` offen) |
 | `Mail-Eingang für <mandant> gestört` | Abruf des Postfachs scheitert mehrfach in Folge |
+| `Mail-Eingang für <mandant>: Nachrichtenverarbeitung gestört` | Dieselbe Nachricht scheitert bei zwei tatsächlichen Verarbeitungsversuchen; ein Takt, in dem sie nur wartet, zählt nicht |
+| `Sammelpostfach gestört` oder `Sammelpostfach: Nachrichtenverarbeitung gestört` | Abruf des Sammelpostfachs scheitert mehrfach in Folge bzw. dieselbe Nachricht scheitert bei zwei tatsächlichen Verarbeitungsversuchen |
 | `Jahresexport <id> bereit` | Export fertig (nicht in Stufe P) |
 | `Steuer-Mappe <id> bereit` | Steuermappe fertig (nicht in Stufe P); enthält Export-ID und Link zur Anmeldung und Statusansicht, keine Belegdaten. Fehlt der Empfänger oder scheitert der Versand, steht eine Warnung im Log; die fertige Mappe bleibt in der Steuerübersicht abrufbar, die Mail wird nicht erneut versucht. |
 

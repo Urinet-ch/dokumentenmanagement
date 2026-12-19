@@ -184,6 +184,19 @@ class MailTeileTest {
 
     @Test
     void srA42601() throws Exception {
+        AtomicReference<Throwable> fehler = new AtomicReference<>();
+        Thread analyse = Thread.ofPlatform().stackSize(128 * 1024).start(() -> {
+            try {
+                pruefeSrA42601();
+            } catch (Throwable e) {
+                fehler.set(e);
+            }
+        });
+        analyse.join();
+        assertThat(fehler.get()).isNull();
+    }
+
+    private void pruefeSrA42601() throws Exception {
         MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
         String beginn = "mail-auth; smtp=pass smtp.mailfrom=a=";
         String ende = "@example.invalid; dmarc=pass header.from=example.invalid";

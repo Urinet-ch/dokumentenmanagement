@@ -184,12 +184,13 @@ class SammelpostfachAbrufTest {
         Alarm alarm = new Alarm();
         SammelpostfachAbruf abruf = new SammelpostfachAbruf(register, new AbsenderZuordnung(register),
                 new Mandanten(), new Kontext(), new Schluessel(), postfach, verarbeitung, alarm, 50);
+        postfach.abruf = new Abruf(0, 1);
+        abruf.abrufen();
         postfach.abruf = new Abruf(0, 0, 1);
-
-        for (int i = 0; i < MailEingang.MELDEN_NACH + 1; i++) {
-            abruf.abrufen();
-        }
-        assertThat(alarm.nachrichten).containsExactly(6);
+        abruf.abrufen();
+        postfach.abruf = new Abruf(0, 0);
+        abruf.abrufen();
+        assertThat(alarm.nachrichten).isEmpty();
         assertThat(alarm.abrufe).isEmpty();
 
         postfach.scheitern = true;
@@ -201,17 +202,17 @@ class SammelpostfachAbrufTest {
         postfach.scheitern = false;
         postfach.abruf = new Abruf(0, 0);
         abruf.abrufen();
-        postfach.abruf = new Abruf(0, 0, 1);
-        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
-            abruf.abrufen();
-        }
-        assertThat(alarm.nachrichten).containsExactly(6, 6);
+        postfach.abruf = new Abruf(0, 1, 0, 1);
+        abruf.abrufen();
+        abruf.abrufen();
+        assertThat(alarm.nachrichten).containsExactly(1);
 
-        postfach.scheitern = true;
-        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
-            abruf.abrufen();
-        }
-        assertThat(alarm.abrufe).containsExactly(6, 6);
+        postfach.abruf = new Abruf(0, 0);
+        abruf.abrufen();
+        postfach.abruf = new Abruf(0, 1, 0, 1);
+        abruf.abrufen();
+        assertThat(alarm.nachrichten).containsExactly(1, 1);
+        assertThat(alarm.abrufe).containsExactly(6);
     }
 
     private static Nachricht mail(String id, String absender, String betreff, boolean bestaetigt) {
