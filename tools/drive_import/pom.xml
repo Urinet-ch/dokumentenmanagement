@@ -8,7 +8,7 @@
          Die Cucumber-Szenarien im Backend binden die Quellen per build-helper als Testquellen ein. -->
     <groupId>ch.urinet.archiv</groupId>
     <artifactId>drive-import</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>UriNet Archiv – Drive-Import</name>
 
     <properties>
