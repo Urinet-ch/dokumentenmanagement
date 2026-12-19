@@ -69,6 +69,7 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
 - [ ] 42.6 Erste Auswertung der automatischen Analyse [Review]
   - Jede Meldung des ersten Laufs aus 42.5 im Bericht als Befund oder als begründeter Fehlalarm; Ausnahmen datiert in
     der Ausnahmedatei.
+  - Entscheid Fabian 19.12.2026: Den geplanten Sicherheits-Workflow (#1009) nach erledigter Auswertung 42.6 aktivieren.
   - _Anforderungen: 4.1_
   - _Abhängig von: 42.4, 42.5_
 
@@ -197,24 +198,28 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 - [ ] 44.4 Prüfliste Betrieb ausführen, ZAP-Baseline gegen Staging [Fabian]
   - Auf der VPS, im Infra-Repo und gegen Staging; passive ZAP-Baseline im Wartungsfenster nach
     `docs/betrieb/zap-baseline-staging.md`; Resultate in der Prüfliste, Abweichungen als Befunde im Bericht.
+  - Teilnachweise bis 19.12.2026 in `docs/sicherheit/pruefliste-betrieb.md`; passive Baseline am 16.12. dokumentiert.
+    Vollständige Prüfung und Abnahme bleiben offen.
   - _Anforderungen: 5.3, 6.1_
   - _Abhängig von: 44.3_
 
 - [ ] 44.5 Bericht fertigstellen [Review]
   - Zusammenfassung, Quellstand, Befundliste mit Status, ASVS-Zuordnung, Liste der Angriffs-Tests, Restrisiken,
     Empfehlung für das Go/No-go.
+  - Stand 19.12.2026 nachgeführt; ausstehende Voraussetzungen und Fabians Freigabe bleiben offen.
   - _Anforderungen: 1.2, 8.1_
   - _Abhängig von: 42.6, 43.1 bis 43.14, 44.1, 44.2, 44.4_
 
 - [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
-  - Weiter offen: SR-B12-03 (Nachprüfung offen), SR-B13-04 (Alarmnachweis offen) und SR-B14-01 (Betriebsnachweis offen).
+  - Nachprüfung 19.12.2026: SR-B12-03 bestanden, SR-B14-01 mit Betriebsnachweis belegt.
+    SR-B13-04: Alarmnachweis nicht erbracht und weiterhin offen. SR-B11-01 und SR-B11-02 vor echten Belegen beheben und nachprüfen.
   - _Anforderungen: 7.3, 7.5_
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 
 - [ ] 44.7 Abnahme Priorität 1 und Eintrag im Go/No-go [Fabian]
   - **Entscheid Fabian 16.12.2026:** Die Bedingungen Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts sind vor den ersten echten Belegen (Spec 01, 31.8) zu erfüllen, nicht vor dem Wechsel.
-  - Abnahme bis 15.12.2026; falls sie bis dahin nicht vollständig erteilt ist, bleibt das Go am 18.12. gesperrt. Das Review wird nicht gekürzt.
+  - Das Go vom 18.12.2026 gilt ohne echte Belege; Abnahme und gesondertes Go 31.8 bleiben offen. Das Review wird nicht gekürzt.
   - Restrisiken mit Datum und Begründung annehmen oder Behebung verlangen; Bericht freigeben; Punkt «Security Review» in
     `docs/betrieb/start-echtbelege.md` mit Verweis auf den Bericht abhaken.
   - _Anforderungen: 7.6, 8.2, 8.3_
@@ -238,6 +243,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 - [ ] 45.4 Externer Penetrationstest [Fabian]
   - Anbieter, Umfang, Zielumgebung und Kosten wählen (`[offen: …]` in 9.1 ersetzen); Befunde nach Requirement 7 in den
     Bericht.
+  - Entscheid Fabian 19.12.2026: nach dem Start, bis Ende März 2027, auf getrennter Testinstanz mit externem Prüfer.
   - _Anforderungen: 9.1, 9.2_
   - _Abhängig von: 44.7_
 
@@ -417,7 +423,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.11_
 
 - [x] 46.145 SR-B12-03 Deploy: Umfang der Geheimnisse je Umgebung (`mittel`) [Infra]
-  - Umgesetzt 15.12.2026: Umgebung `produktion` nur für `main` und `v*`, Geheimnisse dorthin verschoben, SHA-Pinning aktiv; Nachprüfung ausstehend.
+  - Auflagen vom 15.12.2026 erfüllt: Umgebungsregel `main` und `v*`, keine doppelten Secrets, SHA-Pinning aktiv; Nachprüfung am 19.12.2026 bestanden.
   - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V13.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.11_
@@ -429,7 +435,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.11_
 
 - [x] 46.147 SR-B14-01 Keycloak-Ereignisse für Zugangsdaten-Änderungen (`mittel`) [Infra]
-  - Umgesetzt in PR #1260; im Code nachgeprüft, Betriebsnachweis offen.
+  - Umgesetzt in PR #1260; im Code nachgeprüft, Betriebsnachweis am 19.12.2026 erbracht.
   - Betroffen: Spec 13, Req 3.14. Prüfbereich B14, ASVS V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.13_
@@ -447,7 +453,9 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.7_
 
 - [ ] 46.150 SR-B11-01 Netzwerkzugriff und Dienstgrenzen (Stufe `mittel`)
+  - Entscheid Fabian 19.12.2026: Annahme entfällt, Behebung vor echten Belegen; in Arbeit.
 - [ ] 46.151 SR-B11-02 Zugangskontrollen für Verwaltungsfunktionen (Stufe `mittel`)
+  - Entscheid Fabian 19.12.2026: Annahme entfällt, Behebung vor echten Belegen; in Arbeit.
 - [x] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
   - Umgesetzt in PR #1286, nachgeprüft am 15.12.2026.
 - [x] 46.153 SR-B13-02 Prüfumfang der Restore-Probe (Stufe `mittel`)
@@ -457,7 +465,9 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Testnachweise und Status des lokalen Laufs: `docs/betrieb/restore-probe-lauf-2026-12.md`. Der vollständige
     Systemlauf bleibt ein separates Gate aus Spec 01, Aufgabe 31.4.
 - [ ] 46.154 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
+  - Entscheid Fabian 19.12.2026: angenommen bis zur ersten Löschung echter Daten. Bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten.
 - [ ] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
+  - Alarmnachweis am 19.12.2026 nicht erbracht; bleibt offen.
 - [x] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
   - Umgesetzt in PR #1293, nachgeprüft am 15.12.2026.
 - [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
