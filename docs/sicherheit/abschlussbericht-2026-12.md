@@ -187,7 +187,7 @@ Gesamtaufgabe.
 | SR-B13-01 | Rollen im Wiederherstellungsverfahren | mittel | nachgeprüft (15.12.2026; PR #1286) |
 | SR-B13-02 | Prüfumfang der Restore-Probe | mittel | nachgeprüft (15.12.2026; PR #1352, #1406) |
 | SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | angenommen bis zur ersten Löschung echter Daten (Fabian, 19.12.2026); Verfahren vorher erforderlich |
-| SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | angenommen (Fabian, 19.12.2026) |
+| SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026) |
 | SR-B13-05 | Zuordnung von Sicherungsdaten | mittel | nachgeprüft (15.12.2026; PR #1293) |
 | SR-B13-06 | Bereinigung temporärer Sicherungsdaten | tief | in Arbeit |
 | SR-B13-07 | Umfang des Wiederherstellungsabgleichs | tief | in Arbeit |
@@ -271,8 +271,8 @@ Der Pentest ist vor dem Gate Phase 3 vorgesehen.
 | SR-B11-01 | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026). |
 | SR-B11-02 | Umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. |
 | SR-B13-03 | Angenommen bis zur ersten Löschung echter Daten; vorher Verfahren erstellen und keine Dokumente oder Mandanten löschen (Fabian, 19.12.2026). |
-| P-B11-06 | Identitätsverwaltung; Stufe nicht festgelegt; angenommen (Fabian, 19.12.2026), befristet bis 31.03.2027. |
-| SR-B13-04 | Konfiguration der Sicherungsüberwachung; mittel; angenommen (Fabian, 19.12.2026). |
+| P-B11-06 | Identitätsverwaltung; Stufe nicht festgelegt; Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen. |
+| SR-B13-04 | Konfiguration der Sicherungsüberwachung; mittel; behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026). |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste; mittel; angenommen (Fabian, 15.12.2026). |
 | Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; auf Staging am 16.12.2026 unverändert gemeldet, keine neue Stufe. |
 
