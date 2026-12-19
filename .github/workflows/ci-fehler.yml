@@ -5,7 +5,7 @@ name: CI-Fehler
 
 on:
   workflow_run:
-    workflows: [Secret-Scan, CI, Ceph RGW]
+    workflows: [Secret-Scan, CI, Ceph RGW, Sicherheit]
     types: [completed]
     branches: [main]
   workflow_dispatch:

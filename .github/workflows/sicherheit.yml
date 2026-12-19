@@ -1,0 +1,242 @@
+# Sicherheits-Lauf (Spec 13, Aufgabe 42.5, Req 4.1 bis 4.6; Entscheid Fabian 07.12.2026, E4): täglich und bei
+# Änderungen an Abhängigkeiten oder Dockerfiles, nicht in jedem PR. Gehört nicht zum Deploy-Nachweis
+# (pruefe-ci-nachweis.py) und ändert mvn verify der PR-CI nicht (Maven-Profil «sicherheit» nur hier).
+#
+# Das Repo ist öffentlich, also auch Logs, Zusammenfassung, Artefakte und das Issue aus ci-fehler.yml: Ausgegeben
+# werden nur Zählungen je Stufe (tools/sicherheit/auswerten.py), nie Pakete, Kennungen, Dateien oder Zeilen. Als
+# Artefakt bleibt nur die SBOM ohne Befunde. Einzelheiten nur lokal, Befunde nur im privaten Befundordner.
+# Werkzeuge: feste Version mit Prüfsumme bzw. Digest in tools/sicherheit/werkzeuge.env; ohne Upload von Code oder
+# Befunden (OSV-Scanner mit Offline-Datenbank, Semgrep ohne Netz und ohne Metriken). Rot nur bei Abhängigkeiten der
+# Stufe «hoch» oder «kritisch», bei Images nur bei «hoch» oder «kritisch» mit Korrektur (Req 4.5, geändert 07.12.2026),
+# einem Treffer einer eigenen ERROR-Regel, SpotBugs-Rang 1–4 oder ungültigen Ausnahmen.
+name: Sicherheit
+
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '**/pom.xml'
+      - 'frontend/package-lock.json'
+      - 'wordpress/urinet-archiv-plugin/composer.lock'
+      - 'tools/**/requirements*.txt'
+      - 'backend/src/main/docker/**'
+      - 'deploy/infomaniak/*/Dockerfile'
+      - 'tools/sicherheit/**'
+      - '.github/workflows/sicherheit.yml'
+  # Nur Änderungen am Lauf selbst prüfen ihn im PR; Abhängigkeits-PRs (Dependabot) bleiben bei der CI.
+  pull_request:
+    paths:
+      - 'tools/sicherheit/**'
+      - '.github/workflows/sicherheit.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sicherheit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regeln:
+    name: Regeln und Ausnahmen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Werkzeugversionen
+        run: grep -E '^[A-Z0-9_]+=' tools/sicherheit/werkzeuge.env >> "$GITHUB_ENV"
+      - name: Auswertung (unittest)
+        run: python3 -m unittest tools/sicherheit/test_auswerten.py
+      - name: Ausnahmen datiert und begründet
+        run: python3 tools/sicherheit/auswerten.py ausnahmen tools/sicherheit/osv-scanner.toml
+      - name: Eigene Semgrep-Regeln (semgrep --test, ohne Netz)
+        run: |
+          docker run --rm --network none -v "$PWD/tools/sicherheit/semgrep:/src:ro" -w /src "$SEMGREP_IMAGE" \
+            semgrep --test --metrics=off --disable-version-check .
+
+  abhaengigkeiten:
+    name: Abhängigkeiten (SBOM, OSV-Scanner)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Werkzeugversionen
+        run: grep -E '^[A-Z0-9_]+=' tools/sicherheit/werkzeuge.env >> "$GITHUB_ENV"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
+      # SBOM aus Maven selbst: Quarkus benennt die JARs im Image um, daraus liest OSV-Scanner falsche Koordinaten
+      # (Probe 07.12.2026). Die SBOM nennt die aufgelösten Abhängigkeiten mit Koordinaten.
+      - name: SBOM der Maven-Projekte (CycloneDX)
+        run: |
+          mkdir -p sbom
+          for projekt in backend deploy/infomaniak/sftp tools/drive_import tools/wissen_paket; do
+            mvn -B -ntp -q -f "$projekt/pom.xml" "org.cyclonedx:cyclonedx-maven-plugin:${CYCLONEDX_MAVEN_VERSION}:makeBom" \
+              -DoutputFormat=json -DoutputName=bom -DincludeTestScope=false -Dquarkus.quinoa=false
+            cp "$projekt/target/bom.json" "sbom/$(basename "$projekt").cdx.json"
+          done
+      - name: SBOM ablegen (ohne Befunde)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ github.run_id }}
+          path: sbom/
+          retention-days: 30
+      - name: OSV-Scanner laden und prüfen
+        run: |
+          curl -sSfL -o osv-scanner \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  osv-scanner" | sha256sum -c -
+          chmod +x osv-scanner
+      - name: Abhängigkeiten prüfen (Offline-Datenbank)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ergebnis"
+          set +e
+          ./osv-scanner scan source --offline-vulnerabilities --download-offline-databases --no-resolve \
+            --config tools/sicherheit/osv-scanner.toml --format json \
+            -L sbom/backend.cdx.json -L sbom/sftp.cdx.json -L sbom/drive_import.cdx.json -L sbom/wissen_paket.cdx.json \
+            -L frontend/package-lock.json -L wordpress/urinet-archiv-plugin/composer.lock \
+            -L requirements.txt:tools/golden_synth/requirements.txt -L requirements.txt:tools/probelauf/requirements.txt \
+            > "$RUNNER_TEMP/ergebnis/abhaengigkeiten.json" 2> "$RUNNER_TEMP/osv.log"
+          code=$?
+          set -e
+          # 0: keine Lücke, 1: Lücken gefunden (Auswertung folgt); alles andere ist ein Fehler des Werkzeugs.
+          if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
+            echo "::error::OSV-Scanner endete mit $code."
+            grep -iE 'error|fehl' "$RUNNER_TEMP/osv.log" | tail -n 5 | cut -c1-200 || true
+            exit "$code"
+          fi
+      - name: Auswerten (nur Zählungen)
+        run: python3 tools/sicherheit/auswerten.py abhaengigkeiten "$RUNNER_TEMP/ergebnis/abhaengigkeiten.json"
+
+  images:
+    name: Images (OSV-Scanner)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Werkzeugversionen
+        run: grep -E '^[A-Z0-9_]+=' tools/sicherheit/werkzeuge.env >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      # Betriebssystem und Werkzeuge des API-Images (Stufe «werkzeuge» mit OCR; die Java-Abhängigkeiten deckt die SBOM),
+      # dazu PostgreSQL und Keycloak wie im Deploy. Den Dienst sftp deckt dieselbe Basis wie die API ab.
+      # Ohne Cache, wie der Deploy: Die Dockerfiles spielen beim Bau die Sicherheitsupdates des Betriebssystems ein;
+      # aus dem Cache der CI käme der Paketstand des Tages, an dem sich das Dockerfile zuletzt geändert hat.
+      - name: Werkzeug-Image der API (ohne Cache, wie der Deploy)
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: backend/src/main/docker
+          file: backend/src/main/docker/Dockerfile.jvm
+          target: werkzeuge
+          tags: sicherheit:api-werkzeuge
+          no-cache: true
+          load: true
+          push: false
+      - name: PostgreSQL- und Keycloak-Image
+        run: |
+          docker build -q -t sicherheit:db deploy/infomaniak/db
+          docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t sicherheit:kc deploy
+      - name: OSV-Scanner laden und prüfen
+        run: |
+          curl -sSfL -o osv-scanner \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  osv-scanner" | sha256sum -c -
+          chmod +x osv-scanner
+      - name: Images prüfen (Offline-Datenbank)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ergebnis"
+          for image in api-werkzeuge db kc; do
+            docker save -o "$RUNNER_TEMP/$image.tar" "sicherheit:$image"
+            set +e
+            ./osv-scanner scan image --archive --offline-vulnerabilities --download-offline-databases \
+              --config tools/sicherheit/osv-scanner.toml --format json "$RUNNER_TEMP/$image.tar" \
+              > "$RUNNER_TEMP/ergebnis/image-$image.json" 2> "$RUNNER_TEMP/osv-$image.log"
+            code=$?
+            set -e
+            rm -f "$RUNNER_TEMP/$image.tar"
+            if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
+              echo "::error::OSV-Scanner endete beim Image $image mit $code."
+              grep -iE 'error|fehl' "$RUNNER_TEMP/osv-$image.log" | tail -n 5 | cut -c1-200 || true
+              exit "$code"
+            fi
+          done
+      # Rot nur bei «hoch» oder «kritisch» mit Korrektur in derselben Version des Betriebssystems (Req 4.5, geändert
+      # 07.12.2026, Entscheid Fabian); Lücken ohne Korrektur werden gezählt und im Befundprozess bewertet.
+      - name: Auswerten (nur Zählungen)
+        run: python3 tools/sicherheit/auswerten.py images "$RUNNER_TEMP"/ergebnis/image-*.json
+
+  statische-analyse:
+    name: Statische Analyse (SpotBugs mit FindSecBugs, Semgrep)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Werkzeugversionen
+        run: grep -E '^[A-Z0-9_]+=' tools/sicherheit/werkzeuge.env >> "$GITHUB_ENV"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
+      - name: FindSecBugs laden und prüfen
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/findsecbugs.jar" \
+            "https://repo1.maven.org/maven2/com/h3xstream/findsecbugs/findsecbugs-plugin/${FINDSECBUGS_VERSION}/findsecbugs-plugin-${FINDSECBUGS_VERSION}.jar"
+          echo "${FINDSECBUGS_SHA256}  $RUNNER_TEMP/findsecbugs.jar" | sha256sum -c -
+      - name: SpotBugs mit FindSecBugs (Profil sicherheit)
+        run: |
+          for projekt in backend deploy/infomaniak/sftp; do
+            mvn -B -ntp -q -f "$projekt/pom.xml" -Psicherheit compile com.github.spotbugs:spotbugs-maven-plugin:spotbugs \
+              -Dquarkus.quinoa=false -Dsicherheit.findsecbugs="$RUNNER_TEMP/findsecbugs.jar"
+          done
+      - name: Semgrep-Regeln auf festem Commit
+        run: |
+          git init -q "$RUNNER_TEMP/regeln"
+          git -C "$RUNNER_TEMP/regeln" fetch -q --depth 1 https://github.com/semgrep/semgrep-rules "$SEMGREP_REGELN_COMMIT"
+          git -C "$RUNNER_TEMP/regeln" checkout -q FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/regeln" rev-parse HEAD)" = "$SEMGREP_REGELN_COMMIT"
+      - name: Semgrep (ohne Netz, ohne Metriken)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ergebnis"
+          # Das Semgrep-Image läuft womöglich nicht unter der uid des Runners.
+          chmod 777 "$RUNNER_TEMP/ergebnis"
+          docker run --rm --network none -v "$PWD:/src:ro" -v "$RUNNER_TEMP/regeln:/regeln:ro" \
+            -v "$RUNNER_TEMP/ergebnis:/aus" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --metrics=off --disable-version-check --quiet --json --output /aus/semgrep.json \
+              --config tools/sicherheit/semgrep/archiv.yml \
+              --config /regeln/java --config /regeln/typescript --config /regeln/javascript \
+              --config /regeln/php --config /regeln/python \
+              --exclude 'backend/src/test' --exclude '*.spec.ts' --exclude 'node_modules' --exclude 'target' \
+              --exclude 'dist' --exclude '.angular' --exclude 'vendor' --exclude 'tools/sicherheit/semgrep' \
+              backend/src/main deploy/infomaniak/sftp/src/main frontend/src wordpress/urinet-archiv-plugin tools
+      - name: Auswerten (nur Zählungen)
+        run: |
+          rot=0
+          python3 tools/sicherheit/auswerten.py spotbugs backend/target/spotbugsXml.xml \
+            deploy/infomaniak/sftp/target/spotbugsXml.xml || rot=1
+          python3 tools/sicherheit/auswerten.py semgrep "$RUNNER_TEMP/ergebnis/semgrep.json" || rot=1
+          exit "$rot"
