@@ -1,0 +1,37 @@
+# Änderungen
+
+## 1.0.0
+
+Version 1.0.0 ist vorbereitet; die Freigabe und der Einsatz im Betrieb stehen noch aus.
+Der verfügbare Umfang hängt von den eingerichteten Funktionen und Berechtigungen ab.
+
+### Dokumente erfassen und archivieren
+
+- Dateien hochladen oder mit dem Handy erfassen, bei Bedarf auch offline vormerken.
+- Scans als Stapel mit Trennblättern verarbeiten; Eingangskorb und Vorschläge für
+  Dokumentart und Metadaten prüfen und bestätigen.
+- Dokumente mit Metadaten, Prüfsummen und Versionen ablegen; mögliche Dubletten
+  erkennen und von einer berechtigten Person beurteilen lassen.
+
+### Finden und auswerten
+
+- Dokumente suchen, filtern und ansehen; Fragen im internen Chat mit Quellen stellen.
+- Kontakte aus CSV importieren und im Archiv verwenden.
+- Quellen und Importläufe verwalten, Vollständigkeit prüfen und Jahres- und
+  Steuerunterlagen exportieren.
+
+### Wissen und Verwaltung
+
+- Wissensquellen und Wissensseiten bearbeiten, Entwürfe prüfen und freigeben;
+  Wissenspakete importieren und die Wissensbasis exportieren, sofern Wissen
+  freigeschaltet ist.
+- Benutzer, Rollen, Dokumentarten und Einstellungen verwalten sowie das
+  Zugriffsprotokoll einsehen, abhängig von den eigenen Rechten.
+- Einführung und Hilfe direkt in der Anwendung aufrufen.
+
+### Nicht enthalten
+
+- Ein zweiter Firmenmandant ist noch nicht im Betrieb freigegeben.
+- Der öffentliche Chat ist noch nicht für den Betrieb freigegeben.
+- Kundeninstanzen sind noch nicht bereitgestellt.
+- Buchhaltung und Zahlungsabgleich sind nicht Bestandteil des Archivs.

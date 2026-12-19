@@ -4,9 +4,9 @@ Java 25 und Maven sind zum Bauen nötig:
 
 ```sh
 mvn -B -ntp -f tools/wissen_paket/pom.xml verify
-java -jar tools/wissen_paket/target/wissen-paket-0.1.0-SNAPSHOT.jar validate paket.zip --json
-java -jar tools/wissen_paket/target/wissen-paket-0.1.0-SNAPSHOT.jar validate okf-ordner --quellen originale
-java -jar tools/wissen_paket/target/wissen-paket-0.1.0-SNAPSHOT.jar bauen okf-ordner -o paket.zip \
+java -jar tools/wissen_paket/target/wissen-paket-1.0.0.jar validate paket.zip --json
+java -jar tools/wissen_paket/target/wissen-paket-1.0.0.jar validate okf-ordner --quellen originale
+java -jar tools/wissen_paket/target/wissen-paket-1.0.0.jar bauen okf-ordner -o paket.zip \
   --mandant urinet --erzeugt-von lokales-werkzeug --erzeugt-mit lokal --kontext-stufe NORMAL
 ```
 
