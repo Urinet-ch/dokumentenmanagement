@@ -319,7 +319,6 @@ def baue_image(tag, backend, timeout=3600):
         [
             "mvn", "-ntp", "-f", str(backend / "pom.xml"), "package", "-Dmaven.test.skip=true",
             "-Dquarkus.oidc.health.enabled=false", "-Dquarkus.quinoa=false",
-            "-Dquarkus.http.test-port=19134",
         ],
         cwd=backend.parent,
         timeout=timeout,
@@ -710,7 +709,6 @@ mandant_code=$1
 log=/tmp/mandant-anlegen.log
 mvn -o -ntp -f pom.xml -Dmaven.repo.local=/opt/maven-repository \\
   "-Dquarkus.args=mandant anlegen $mandant_code" -Dquarkus.quinoa=false \\
-  -Dquarkus.http.test-port=19134 \\
   -Dquarkus.s3.aws.credentials.type=anonymous \\
   -Dquarkus.test.continuous-testing=disabled quarkus:dev >"$log" 2>&1 &
 pid=$!
