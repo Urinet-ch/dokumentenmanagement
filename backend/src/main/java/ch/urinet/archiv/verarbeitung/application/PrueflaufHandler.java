@@ -105,6 +105,7 @@ public class PrueflaufHandler implements AuftragHandler {
     private final AblagePort ablage;
     private final ManifestVergleich manifest;
     private final InhaberBenachrichtigung benachrichtigung;
+    private final PrueflaufSperre sperre;
     private final Clock uhr;
     private final Stufe stufe;
     private final Optional<Duration> archivHoechstfrist;
@@ -115,7 +116,7 @@ public class PrueflaufHandler implements AuftragHandler {
 
     @Inject
     public PrueflaufHandler(PrueflaufSpeichern speichern, AblagePort ablage, ManifestVergleich manifest,
-                            InhaberBenachrichtigung benachrichtigung,
+                            InhaberBenachrichtigung benachrichtigung, PrueflaufSperre sperre,
                             @ConfigProperty(name = "archiv.stufe") Optional<String> stufe,
                             @ConfigProperty(name = "archiv.ablage.max-sperrfrist") Optional<Duration> archivHoechstfrist,
                             @ConfigProperty(name = "archiv.ablage.manifest-max-sperrfrist")
@@ -126,12 +127,12 @@ public class PrueflaufHandler implements AuftragHandler {
                             int versionenJeTeil,
                             @ConfigProperty(name = "archiv.prueflauf.abbruch-nach-fehlern", defaultValue = "5")
                             int abbruchNachFehlern) {
-        this(speichern, ablage, manifest, benachrichtigung, Clock.systemUTC(), Stufe.aus(stufe), archivHoechstfrist,
+        this(speichern, ablage, manifest, benachrichtigung, sperre, Clock.systemUTC(), Stufe.aus(stufe), archivHoechstfrist,
                 manifestHoechstfrist, dokumenteJeTeil, versionenJeTeil, abbruchNachFehlern);
     }
 
     PrueflaufHandler(PrueflaufSpeichern speichern, AblagePort ablage, ManifestVergleich manifest,
-                     InhaberBenachrichtigung benachrichtigung, Clock uhr, Stufe stufe,
+                     InhaberBenachrichtigung benachrichtigung, PrueflaufSperre sperre, Clock uhr, Stufe stufe,
                      Optional<Duration> archivHoechstfrist,
                      Optional<Duration> manifestHoechstfrist,
                      int dokumenteJeTeil, int versionenJeTeil, int abbruchNachFehlern) {
@@ -144,6 +145,7 @@ public class PrueflaufHandler implements AuftragHandler {
         this.ablage = ablage;
         this.manifest = manifest;
         this.benachrichtigung = benachrichtigung;
+        this.sperre = sperre;
         this.uhr = uhr;
         this.stufe = stufe;
         this.archivHoechstfrist = archivHoechstfrist;
@@ -163,14 +165,29 @@ public class PrueflaufHandler implements AuftragHandler {
         if (stufe != Stufe.P) {
             throw new IllegalStateException("Der direkte Prüflauf ist nur in Stufe P zulässig.");
         }
-        UUID id = UUID.randomUUID();
+        return direkt(mandant, false);
+    }
+
+    /** Direkter Produktivlauf; der Aufrufer hält die mandantenbezogene Sperre. */
+    public ErgebnisProbe manuell(MandantCode mandant) throws InterruptedException {
+        if (stufe == Stufe.P) {
+            throw new IllegalStateException("In Stufe P ist der Probe-Prüflauf zu verwenden.");
+        }
+        return direkt(mandant, true);
+    }
+
+    private ErgebnisProbe direkt(MandantCode mandant, boolean festhalten) throws InterruptedException {
+        UUID id = festhalten ? speichern.direktAnlegen(stufe) : UUID.randomUUID();
+        if (festhalten) {
+            LOG.infof("Manueller Prüflauf %s für Mandant %s gestartet", id, mandant.wert());
+        }
         Fortsetzung stand = Fortsetzung.beginn(Phase.DATEIEN);
         Zaehler zaehler = Zaehler.NULL;
         boolean prueffehler = false;
         int teil = 0;
         while (stand.phase() != Phase.ABGESCHLOSSEN) {
             unterbrochen();
-            Sammler sammler = new Sammler(id, ++teil, true, true);
+            Sammler sammler = new Sammler(id, ++teil, true, !festhalten);
             Lauf lauf = new Lauf(id, stufe, teil - 1, stand, zaehler);
             Ergebnis ergebnis = switch (stand.phase()) {
                 case DATEIEN -> dateien(mandant, lauf, sammler);
@@ -179,8 +196,16 @@ public class PrueflaufHandler implements AuftragHandler {
                 case ABGESCHLOSSEN -> throw new IllegalStateException("Prüflauf bereits abgeschlossen");
             };
             prueffehler |= ergebnis.abweichungen().stream().anyMatch(a -> a.art() == Art.PRUEFFEHLER);
+            if (festhalten && !speichern.direktFortschreiben(id, teil, ergebnis.weiter(), ergebnis.zaehler(),
+                    ergebnis.abweichungen())) {
+                throw new IllegalStateException("Prüflauf nicht fortgeschrieben");
+            }
             zaehler = zaehler.plus(ergebnis.zaehler());
             stand = ergebnis.weiter();
+        }
+        if (festhalten) {
+            abschliessen(mandant, id, zaehler, zaehler.abweichungen() > 0
+                    ? speichern.abweichungen(id, ABWEICHUNGEN_IN_MAIL) : List.of());
         }
         return new ErgebnisProbe(id, zaehler, prueffehler);
     }
@@ -190,6 +215,13 @@ public class PrueflaufHandler implements AuftragHandler {
 
     @Override
     public void ausfuehren(Auftrag auftrag) throws Exception {
+        try (PrueflaufSperre.Sperre gehalten = sperre.versuchen(auftrag.mandant())
+                .orElseThrow(PrueflaufSperre.Belegt::new)) {
+            ausfuehrenGesperrt(auftrag);
+        }
+    }
+
+    private void ausfuehrenGesperrt(Auftrag auftrag) throws Exception {
         UUID id = auftrag.nutzlast().uuid(LAUF_ID)
                 .orElseThrow(() -> new IllegalArgumentException("Nutzlast ohne " + LAUF_ID));
         int teil = Math.toIntExact(auftrag.nutzlast().zahl(TEIL)

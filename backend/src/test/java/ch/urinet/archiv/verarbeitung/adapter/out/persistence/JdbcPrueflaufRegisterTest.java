@@ -11,6 +11,7 @@ import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Fortsetzung;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Lauf;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Phase;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Zaehler;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufManuell;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -50,6 +51,9 @@ class JdbcPrueflaufRegisterTest {
 
     @Inject
     JdbcPrueflaufRegister register;
+
+    @Inject
+    PrueflaufManuell manuell;
 
     @Inject
     MandantKontext kontext;
@@ -127,6 +131,34 @@ class JdbcPrueflaufRegisterTest {
                 new Zaehler(0, 0, 0, 0, 0, abweichungen.size()), abweichungen))).isTrue();
         assertThat(im(URINET, () -> register.abweichungen(id, abweichungen.size())))
                 .containsExactlyElementsOf(abweichungen);
+    }
+
+    @Test
+    void manuellerLaufAendertDenZweitenMandantenNicht() throws Exception {
+        for (MandantCode code : List.of(URINET, ZWEITER)) {
+            if (!vorhanden(code)) {
+                provisionierung.anlegen(code.wert(), null, null);
+            }
+        }
+        String vorher = prueflaufStand(ZWEITER);
+        var ergebnis = worker.submit(() -> manuell.ausfuehren(URINET)).get(1, TimeUnit.MINUTES);
+        laeufe.add(ergebnis.laufId());
+
+        assertThat(im(URINET, () -> register.laden(ergebnis.laufId())))
+                .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(im(ZWEITER, () -> register.laden(ergebnis.laufId()))).isEmpty();
+        assertThat(prueflaufStand(ZWEITER)).isEqualTo(vorher);
+    }
+
+    private String prueflaufStand(MandantCode code) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select "
+                     + "(select coalesce(json_agg(p order by p.id)::text, '[]') from " + code.schema()
+                     + ".prueflauf p), (select coalesce(json_agg(a order by a.id)::text, '[]') from "
+                     + code.schema() + ".prueflauf_abweichung a)"); ResultSet zeile = abfrage.executeQuery()) {
+            zeile.next();
+            return zeile.getString(1) + zeile.getString(2);
+        }
     }
 
     private <T> T im(MandantCode code, Supplier<T> arbeit) {
