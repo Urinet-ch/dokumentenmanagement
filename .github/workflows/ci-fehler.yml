@@ -20,7 +20,12 @@ permissions:
 
 jobs:
   issue:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'
+    # Nur gescheiterte Läufe dieses Repos auf main: Push, Nachtlauf (Ceph RGW) oder von Hand (SR-B12-06)
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+      && contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event.workflow_run.event))
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -31,11 +36,12 @@ jobs:
         run: |
           name=$(gh run view "$RUN_ID" --json workflowName -q .workflowName)
           url=$(gh run view "$RUN_ID" --json url -q .url)
+          # Der Auszug bleibt ein einziger Codeblock (Test: tools/tests/test_ci_fehler.py)
           {
             echo "Lauf: $url"
             echo
             echo '```'
-            gh run view "$RUN_ID" --log-failed | cut -f3- | tail -n 60 | cut -c1-300 || echo "(keine Logs)"
+            gh run view "$RUN_ID" --log-failed | cut -f3- | tail -n 60 | cut -c1-300 | tr '`' "'" || echo "(keine Logs)"
             echo '```'
           } > body.md
           titel="CI rot auf main: $name"
