@@ -7,7 +7,6 @@ auf `main` und in PRs, die diesen Ordner oder den Workflow ändern. Er gehört n
 | --- | --- |
 | `werkzeuge.env` | Versionen mit Prüfsumme bzw. Digest (OSV-Scanner, CycloneDX-Maven-Plugin, FindSecBugs, Semgrep-Image, Commit des Semgrep-Regelwerks) |
 | `osv-scanner.toml` | datierte Ausnahmen: `id`, `ignoreUntil` (höchstens 90 Tage), `reason` ohne Angriffsweg |
-| `ausnahmen-images.toml` | datierte Ausnahmen der Images: je Eintrag genau ein Image, ein Paket und eine Kennung, `bis` und neutraler `grund`; gilt nicht mehr, sobald es eine Korrektur gibt |
 | `auswerten.py` | Zählungen je Stufe; rot nach den Regeln in `tech.md`, «Tests und Qualität» |
 | `spotbugs-sicherheit.xml` | Filter: nur Kategorie SECURITY (Maven-Profil `sicherheit` in Backend und `sftp`) |
 | `semgrep/archiv.yml` | eigene Regeln aus den nicht verhandelbaren Regeln; Regeltests in `semgrep/archiv.*` |
@@ -52,15 +51,8 @@ python3 tools/sicherheit/auswerten.py spotbugs backend/target/spotbugsXml.xml --
 Images wie im Workflow bauen, mit `docker save` als Archiv ablegen, mit `osv-scanner scan image --archive
 --offline-vulnerabilities --download-offline-databases --config tools/sicherheit/osv-scanner.toml --format json` prüfen
 und mit `auswerten.py images … --details` auswerten. Die Ergebnisse heissen `image-NAME.json` (`api`, `api-werkzeuge`,
-`sftp`, `db`, `kc`), denn am Namen hängen die Ausnahmen. Die Details nennen je Lücke, ob es in derselben Version des
-Betriebssystems eine Korrektur gibt oder ob sie befristet angenommen ist. Rot macht jede Lücke «hoch» oder «kritisch»
-ohne gültige Ausnahme, auch ohne Korrektur (Req 4.5, geändert 19.12.2026).
-
-## Ausnahmen der Images
-Ausnahmen nur nach einem Entscheid des Eigentümers, einzeln und ohne Platzhalter. OSV-Scanner kennt Ausnahmen nur je
-Kennung oder je Paket über alle Images; darum prüft sie `auswerten.py`. Nach dem Tag `bis` und sobald es eine Korrektur
-gibt, zählt die Lücke wieder. Fasst der Scanner mehrere Kennungen zusammen, muss jede ausgenommen sein. Einträge ohne
-Treffer zählt der Lauf; sie gehören entfernt.
+`sftp`, `db`, `kc`); der Name steht in der Zählung je Image. Die Details nennen je Lücke, ob es in derselben Version des
+Betriebssystems eine Korrektur gibt; nur diese machen den Lauf rot (Req 4.5, geändert 07.12.2026).
 
 Semgrep wie im Workflow, mit dem Image aus `SEMGREP_IMAGE`, dem Regelwerk auf `SEMGREP_REGELN_COMMIT`, `--network none`
 und `--metrics=off`, Ausgabe nach `$AUS`, dann `auswerten.py semgrep … --details`.

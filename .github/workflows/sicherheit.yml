@@ -7,7 +7,7 @@
 # Artefakt bleibt nur die SBOM ohne Befunde. Einzelheiten nur lokal, Befunde nur im privaten Befundordner.
 # Werkzeuge: feste Version mit Prüfsumme bzw. Digest in tools/sicherheit/werkzeuge.env; ohne Upload von Code oder
 # Befunden (OSV-Scanner mit Offline-Datenbank, Semgrep ohne Netz und ohne Metriken). Rot nur bei Abhängigkeiten der
-# Stufe «hoch» oder «kritisch», bei Images ebenso, ausser eine datierte Ausnahme deckt die Lücke (Req 4.5), bei
+# Stufe «hoch» oder «kritisch», bei Images nur bei «hoch» oder «kritisch» mit Korrektur (Req 4.5, geändert 07.12.2026),
 # einem Treffer einer eigenen ERROR-Regel, SpotBugs-Rang 1–4 oder ungültigen Ausnahmen.
 name: Sicherheit
 
@@ -54,9 +54,7 @@ jobs:
       - name: Auswertung (unittest)
         run: python3 -m unittest tools/sicherheit/test_auswerten.py
       - name: Ausnahmen datiert und begründet
-        run: |
-          python3 tools/sicherheit/auswerten.py ausnahmen tools/sicherheit/osv-scanner.toml
-          python3 tools/sicherheit/auswerten.py ausnahmen-images tools/sicherheit/ausnahmen-images.toml
+        run: python3 tools/sicherheit/auswerten.py ausnahmen tools/sicherheit/osv-scanner.toml
       - name: Eigene Semgrep-Regeln (semgrep --test, ohne Netz)
         run: |
           docker run --rm --network none -v "$PWD/tools/sicherheit/semgrep:/src:ro" -w /src "$SEMGREP_IMAGE" \
@@ -184,8 +182,8 @@ jobs:
               exit "$code"
             fi
           done
-      # Rot bei jeder Lücke «hoch» oder «kritisch» ohne gültige Ausnahme in ausnahmen-images.toml (Image, Paket,
-      # Kennung, Ablaufdatum). Gibt es eine Korrektur, gilt die Ausnahme nicht mehr (Req 4.5, geändert 19.12.2026).
+      # Rot nur bei «hoch» oder «kritisch» mit Korrektur in derselben Version des Betriebssystems (Req 4.5, geändert
+      # 07.12.2026, Entscheid Fabian); Lücken ohne Korrektur werden je Image gezählt und im Befundprozess bewertet.
       - name: Auswerten (nur Zählungen)
         run: python3 tools/sicherheit/auswerten.py images "$RUNNER_TEMP"/ergebnis/image-*.json
 

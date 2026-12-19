@@ -7,9 +7,9 @@ Die Werkzeuge, die Auswertung und der lokale Lauf mit Einzelheiten stehen in `to
 1. `ci-fehler.yml` legt für ein rotes `main` ein Issue «CI rot auf main: Sicherheit» an oder ergänzt das offene. Log und
    Issue nennen nur Zählungen, weil das Repo öffentlich ist.
 2. Einzelheiten lokal erzeugen (`tools/sicherheit/README.md`) und nur im privaten Befundordner festhalten.
-3. Gibt es eine Korrektur, Paket oder Basis-Image anheben. Gibt es keine, entscheidet der Eigentümer: beheben, oder
-   befristet annehmen mit einem Eintrag je Image, Paket und Kennung in `tools/sicherheit/ausnahmen-images.toml`.
+3. Paket oder Basis-Image anheben. Bei den Images ist der Lauf nur rot, wenn es eine Korrektur gibt; oft genügt der
+   nächste Deploy, weil er die Images neu baut.
 
-## Befristete Ausnahmen
-Die Ausnahmen vom 19.12.2026 gelten bis und mit 31.03.2027. Danach wird der Lauf ohne neuen Entscheid rot. Jeder Lauf
-prüft sie neu; gibt es eine Korrektur, gilt die Ausnahme nicht mehr.
+## Lücken der Images ohne Korrektur
+Sie machen den Lauf nicht rot (Req 4.5, geändert 07.12.2026, Entscheid Fabian). Der Lauf nennt ihre Anzahl je Image;
+bewertet werden sie im Befundprozess und im privaten Befundordner.

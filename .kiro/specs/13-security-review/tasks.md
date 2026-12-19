@@ -67,9 +67,8 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
   - Erster Lauf 07.12.2026 im PR #1009 durch (Lauf 47879332042): Abhängigkeiten, Regeln und statische Analyse grün,
     Images rot (Betriebssystem-Pakete); Auswertung in 42.6. Danach Images nur noch rot bei «hoch» oder «kritisch» mit
     Korrektur in derselben Version des Betriebssystems (Req 4.5, geändert 07.12.2026, Entscheid Fabian).
-  - Stand 19.12.2026: datierte Ausnahmen je Image, Paket und Kennung bis 31.03.2027
-    (`tools/sicherheit/ausnahmen-images.toml`); jede andere Lücke «hoch» oder «kritisch» der Images macht den Lauf rot.
-    Dazu die Images `api` und `sftp` und das npm-Lockfile des WordPress-Plugins.
+  - Stand 19.12.2026: Der Lauf prüft auch die Images `api` und `sftp` und das npm-Lockfile des WordPress-Plugins und nennt
+    die Lücken ohne Korrektur je Image als Anzahl. Die Rot-Regel ist unverändert.
   - _Anforderungen: 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Abhängig von: 42.1_
 

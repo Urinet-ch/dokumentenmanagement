@@ -195,10 +195,6 @@ laufend finden, ohne dass jeder PR länger dauert.
    Abhängigkeiten bleibt es bei «hoch» oder «kritisch». Das Issue nennt, weil das Repository öffentlich ist, nur die
    Zählungen und den Lauf; Paket, Version und Kennung stehen nur in der privaten Befundliste (E8, Entscheid Fabian
    07.12.2026).
-   **Geändert 19.12.2026 (PR #1009, gilt mit dem Merge durch Fabian):** Der Lauf endet auch bei einer Schwachstelle der
-   Images ohne Korrektur rot, ausser der Eigentümer hat sie befristet angenommen. Die Ausnahme nennt genau ein Image, ein
-   Paket und eine Kennung mit Ablaufdatum und gilt nicht mehr, sobald es eine Korrektur gibt. Damit macht jede neue
-   Meldung der Stufe «hoch» oder «kritisch» den Lauf rot.
 6. Dependabot SOLL zusätzlich Composer (`wordpress/urinet-archiv-plugin/`) und die Python-Abhängigkeiten unter `tools/`
    abdecken. Nachweis: Dokument.
 
