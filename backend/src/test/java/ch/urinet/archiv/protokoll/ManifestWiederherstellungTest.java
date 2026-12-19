@@ -61,6 +61,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @TestProfile(ManifestWiederherstellungTest.MitAlarmempfaenger.class)
 class ManifestWiederherstellungTest {
 
+    private static final LocalDate TEST_STAND_BASIS = LocalDate.now(ZoneId.of("Europe/Zurich"))
+            .minusDays(100L + Math.floorMod(UUID.randomUUID().hashCode(), 300));
+
     public static class MitAlarmempfaenger implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
@@ -427,7 +430,7 @@ class ManifestWiederherstellungTest {
 
     @Test
     void normalFestgehaltenerTagZwischenTeilaufrufen() throws Exception {
-        LocalDate stand = testStand();
+        LocalDate stand = testStand(100);
         MandantCode mandant = mandant("mf-restore-b", stand);
         manifestieren(mandant, stand);
         protokollzeile(mandant, stand.plusDays(1));
@@ -455,7 +458,7 @@ class ManifestWiederherstellungTest {
 
     @Test
     void normalFestgehaltenerTagVorErsterUebernahme() throws Exception {
-        LocalDate stand = testStand();
+        LocalDate stand = testStand(130);
         MandantCode mandant = mandant("mf-restore-a", stand);
         manifestieren(mandant, stand);
         manifestieren(mandant, stand.plusDays(1));
@@ -472,7 +475,7 @@ class ManifestWiederherstellungTest {
 
     @Test
     void ersterVorfallLehntAelterenStandInnerhalbDerMandantenlaufzeitAb() throws Exception {
-        LocalDate stand = testStand();
+        LocalDate stand = testStand(160);
         LocalDate falscherStand = stand.minusDays(4);
         MandantCode mandant = mandant("mf-restore-a", falscherStand.minusDays(5));
         manifestieren(mandant, falscherStand);
@@ -491,7 +494,7 @@ class ManifestWiederherstellungTest {
 
     @Test
     void standVorMandantenanlageWirdAbgelehntWennManifesteVorhandenSind() throws Exception {
-        LocalDate ersterTag = testStand();
+        LocalDate ersterTag = testStand(190);
         LocalDate stand = ersterTag.minusDays(1);
         MandantCode mandant = mandant("mf-restore-b", ersterTag);
         manifestieren(mandant, ersterTag);
@@ -507,7 +510,7 @@ class ManifestWiederherstellungTest {
 
     @Test
     void zweiterVorfallLehntStandDesErstenNachNormalenManifestlaeufenAb() throws Exception {
-        LocalDate stand = testStand();
+        LocalDate stand = testStand(220);
         MandantCode mandant = mandant("mf-restore-a", stand);
         manifestieren(mandant, stand);
         protokollzeile(mandant, stand.plusDays(1));
@@ -528,7 +531,7 @@ class ManifestWiederherstellungTest {
 
     @Test
     void dritterVorfallLehntAltenStandAusFruehererNeuerWiederherstellungAb() throws Exception {
-        LocalDate stand = testStand();
+        LocalDate stand = testStand(250);
         MandantCode mandant = mandant("mf-restore-b", stand);
         manifestieren(mandant, stand);
         protokollzeile(mandant, stand.plusDays(1));
@@ -557,6 +560,42 @@ class ManifestWiederherstellungTest {
         assertThat(falsch.exitCode()).isEqualTo(1);
         assertThat(falsch.stderr()).contains("frühere Übernahmen sind nicht lückenlos belegt");
         assertThat(wiederherstellungsprotokoll(mandant)).hasSize(2);
+    }
+
+    @Test
+    void ruhigeTageZwischenTeilaufrufenMitUrspruenglichemStandUebernehmen() throws Exception {
+        LocalDate stand = testStand(280);
+        MandantCode mandant = mandant("mf-restore-a", stand);
+        manifestieren(mandant, stand);
+        protokollzeile(mandant, stand.plusDays(1));
+        manifestieren(mandant, stand.plusDays(1));
+        for (int tag = 2; tag <= 8; tag++) {
+            manifestieren(mandant, stand.plusDays(tag));
+        }
+        protokollzeile(mandant, stand.plusDays(9));
+        manifestieren(mandant, stand.plusDays(9));
+        dumpStandWiederherstellen(mandant, stand, true);
+
+        Pruefung ersterTag = manifestWiederherstellen(mandant, stand.plusDays(1), stand.plusDays(1), stand, true);
+        assertThat(ersterTag.exitCode()).as(ersterTag.stdout() + ersterTag.stderr()).isZero();
+        Pruefung ruhigeTage = manifestWiederherstellen(mandant, stand.plusDays(2), stand.plusDays(8), stand, true);
+        assertThat(ruhigeTage.exitCode()).as(ruhigeTage.stdout() + ruhigeTage.stderr()).isZero();
+        assertThat(ruhigeTage.stdout()).contains("Keine Abweichung festgestellt",
+                "Teilaufruf mit demselben Stand", "Wiederherstellung auf Stand " + stand);
+        Pruefung letzterVerlust = manifestWiederherstellen(mandant, stand.plusDays(9), stand.plusDays(9), stand, true);
+        assertThat(letzterVerlust.exitCode()).as(letzterVerlust.stdout() + letzterVerlust.stderr()).isZero();
+        assertThat(letzterVerlust.stdout()).contains("Datenverlust seit " + stand.plusDays(9),
+                "Wiederherstellung auf Stand " + stand);
+        assertThat(manifestdaten(mandant)).containsExactly(stand, stand.plusDays(1), stand.plusDays(2),
+                stand.plusDays(3), stand.plusDays(4), stand.plusDays(5), stand.plusDays(6), stand.plusDays(7),
+                stand.plusDays(8), stand.plusDays(9));
+        assertThat(wiederherstellungsprotokoll(mandant)).hasSize(3)
+                .allSatisfy(text -> assertThat(text).contains("Wiederherstellung auf Stand " + stand));
+        assertThat(wiederherstellungsprotokoll(mandant).get(1))
+                .contains(stand.plusDays(2) + ":", stand.plusDays(8) + ":",
+                        "Keine Abweichung festgestellt; Teilaufruf mit demselben Stand");
+        Pruefung ganzeKette = manifestPruefen(mandant, stand, stand.plusDays(9), false);
+        assertThat(ganzeKette.exitCode()).as(ganzeKette.stdout() + ganzeKette.stderr()).isZero();
     }
 
     @Test
@@ -643,9 +682,8 @@ class ManifestWiederherstellungTest {
         return mandant;
     }
 
-    private LocalDate testStand() {
-        return LocalDate.now(ZoneId.of("Europe/Zurich"))
-                .minusDays(100L + Math.floorMod(UUID.randomUUID().hashCode(), 300));
+    private LocalDate testStand(long tageZurueck) {
+        return TEST_STAND_BASIS.minusDays(tageZurueck);
     }
 
     private void manifestieren(MandantCode mandant, LocalDate bis) throws Exception {
