@@ -35,6 +35,7 @@ if [[ -z "${KEYCLOAK_ZUGANG_TEST_PROXY:-}" ]]; then
 fi
 docker run -d --name "$server" --network "$intern" --network-alias kc-intern \
   -e ARCHIV_KC_INTERN_NAME=kc-intern \
+  -e KC_PROXY_HEADERS=xforwarded \
   -e KC_BOOTSTRAP_ADMIN_USERNAME=synthetisch \
   -e KC_BOOTSTRAP_ADMIN_PASSWORD=synthetischer-testwert \
   -v "$root/deploy/keycloak/realm-test.json:/opt/keycloak/data/import/realm-export.json:ro" \
