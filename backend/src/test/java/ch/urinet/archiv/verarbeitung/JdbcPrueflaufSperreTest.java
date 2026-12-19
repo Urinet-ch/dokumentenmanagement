@@ -4,12 +4,16 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.AuftragSchlange;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufSperre;
+import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -31,6 +35,9 @@ class JdbcPrueflaufSperreTest {
 
     @Inject
     AuftragSchlange schlange;
+
+    @Inject
+    AgroalDataSource datenquelle;
 
     private final ExecutorService threads = Executors.newSingleThreadExecutor();
 
@@ -84,5 +91,36 @@ class JdbcPrueflaufSperreTest {
             weiter.countDown();
         }
         planung.get(10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void verloreneSperrverbindungMeldetFehlerUndGibtSperreFrei() throws Exception {
+        PrueflaufSperre.Sperre gehalten = sperre.versuchen(ERSTER).orElseThrow();
+        String schluessel = AuftragSchlange.typSperrschluessel(ERSTER, PrueflaufHandler.TYP);
+        try (Connection steuerung = datenquelle.getConnection();
+             PreparedStatement suchen = steuerung.prepareStatement(
+                     "select pid from pg_locks where locktype = 'advisory' and granted "
+                             + "and database = (select oid from pg_database where datname = current_database()) "
+                             + "and classid = ((hashtextextended(?, 0) >> 32) & 4294967295)::oid "
+                             + "and objid = (hashtextextended(?, 0) & 4294967295)::oid and objsubid = 1")) {
+            suchen.setString(1, schluessel);
+            suchen.setString(2, schluessel);
+            int pid;
+            try (ResultSet zeile = suchen.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                pid = zeile.getInt(1);
+                assertThat(zeile.next()).isFalse();
+            }
+            try (PreparedStatement beenden = steuerung.prepareStatement("select pg_terminate_backend(?)")) {
+                beenden.setInt(1, pid);
+                try (ResultSet zeile = beenden.executeQuery()) {
+                    assertThat(zeile.next() && zeile.getBoolean(1)).isTrue();
+                }
+            }
+        }
+        assertThatThrownBy(gehalten::close).isInstanceOf(IllegalStateException.class);
+        try (PrueflaufSperre.Sperre erneut = sperre.versuchen(ERSTER).orElseThrow()) {
+            assertThat(erneut).isNotNull();
+        }
     }
 }
