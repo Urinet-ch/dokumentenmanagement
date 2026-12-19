@@ -5,6 +5,9 @@
 | Gültig ab |  | Freigabe durch / am |  |
 | Gegenlesen Treuhänder / am |  | Status | Entwurf; kein Betriebsnachweis |
 
+Entscheid Fabian 19.12.2026: Der Inhaber gibt die aktuelle Fassung vor dem Go für echte Belege frei.
+Der Treuhänder liest sie nach dem Go bis spätestens 31.01.2027 gegen. Beides ist noch offen.
+
 ## Inhaltsverzeichnis
 
 1. [Zweck und Geltungsbereich](#1-zweck-und-geltungsbereich)
@@ -96,8 +99,8 @@ Geheimnisse gehören nicht in diese Beschreibung, Meldungen oder Protokolle. Det
 
 ## Noch auszuführen
 
-- Den Entwurf durch den Treuhänder gegenlesen lassen und über die im privaten Formular bezeichnete
-  Freigaberolle freigeben.
+- Die aktuelle Fassung vor dem Go durch den Inhaber freigeben lassen.
+- Den Entwurf nach dem Go bis spätestens 31.01.2027 durch den Treuhänder gegenlesen lassen.
 
 Nach Freigabe wird jede Fassung mit «gültig ab» als PDF/A im Archiv abgelegt. Betriebsnachweise und die
 Befüllung, Versiegelung und Übung der Notfallunterlagen sind auszuführende Aufgaben, keine offenen

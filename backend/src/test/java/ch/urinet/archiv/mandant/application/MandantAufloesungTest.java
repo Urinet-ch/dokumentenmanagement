@@ -5,11 +5,13 @@ import jakarta.enterprise.context.control.RequestContextController;
 import jakarta.enterprise.inject.Instance;
 import jakarta.transaction.Status;
 import jakarta.transaction.TransactionManager;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,6 +50,22 @@ class MandantAufloesungTest {
 
         assertThat(aufloesung.schema()).isEqualTo("m_urinet");
         assertThat(aufloesung.pruefen()).isEqualTo(new MandantCode("urinet"));
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-1.3")
+    void fremdesRegistriertesSchemaWirdInBeidenRichtungenVerweigert() {
+        MandantCode urinet = new MandantCode("urinet");
+        MandantCode vhf = new MandantCode("vhf-gsk");
+        for (MandantCode[] paar : new MandantCode[][] {{urinet, vhf}, {vhf, urinet}}) {
+            MandantAusAnmeldung anmeldung = () -> new MandantAusAnmeldung.Gueltig(paar[0]);
+            MandantAufloesung aufloesung = new MandantAufloesung(new MandantKontext(null, anmeldung, null),
+                    anmeldung, code -> Optional.of(paar[1].schema()));
+
+            assertThatThrownBy(aufloesung::schema).isInstanceOf(MandantVerweigert.class);
+            assertThatThrownBy(aufloesung::pruefen).isInstanceOf(MandantVerweigert.class);
+        }
     }
 
     @Test
@@ -113,6 +131,32 @@ class MandantAufloesungTest {
 
         kontext.mit(new MandantCode("urinet"), () ->
                 assertThat(aufloesung.ausKontext()).isEqualTo(new MandantCode("urinet")));
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-1.6")
+    void kontextUndAnmeldungMuessenBeiJedemMandantenUebereinstimmen() {
+        MandantCode urinet = new MandantCode("urinet");
+        MandantCode vhf = new MandantCode("vhf-gsk");
+        AtomicReference<MandantAusAnmeldung.Ergebnis> ergebnis =
+                new AtomicReference<>(new MandantAusAnmeldung.Anonym());
+        MandantAusAnmeldung anmeldung = ergebnis::get;
+        MandantKontext kontext = kontext(anmeldung);
+        MandantAufloesung aufloesung = new MandantAufloesung(kontext, anmeldung,
+                code -> Optional.of(code.schema()));
+
+        for (MandantCode[] paar : new MandantCode[][] {{urinet, vhf}, {vhf, urinet}}) {
+            kontext.mit(paar[0], () -> {
+                assertThat(aufloesung.schema()).isEqualTo(paar[0].schema());
+                ergebnis.set(new MandantAusAnmeldung.Gueltig(paar[1]));
+                assertThatThrownBy(aufloesung::schema).isInstanceOf(MandantVerweigert.class);
+                assertThatThrownBy(aufloesung::ausKontext).isInstanceOf(MandantVerweigert.class);
+                ergebnis.set(new MandantAusAnmeldung.Anonym());
+                assertThat(aufloesung.ausKontext()).isEqualTo(paar[0]);
+            });
+            assertThat(kontext.aktuell()).isEmpty();
+        }
     }
 
     @Test
