@@ -10,6 +10,7 @@ import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import jakarta.annotation.security.RolesAllowed;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -39,6 +40,19 @@ class RealmExportTest {
             "saml.signing.private.key", "saml.encryption.private.key");
     private static final String LOKAL = "http://localhost:8080";
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-2.1")
+    void realmKonfiguriertBegrenzteAnmeldeversuche() throws IOException {
+        JsonNode export = JSON.readTree(KEYCLOAK.resolve("realm-export.json").toFile());
+        assertThat(export.path("bruteForceProtected").isBoolean()).isTrue();
+        assertThat(export.path("bruteForceProtected").asBoolean()).isTrue();
+        assertThat(export.path("permanentLockout").isBoolean()).isTrue();
+        assertThat(export.path("permanentLockout").asBoolean()).isFalse();
+        assertThat(export.path("failureFactor").isIntegralNumber()).isTrue();
+        assertThat(export.path("failureFactor").asInt()).isPositive();
+    }
 
     @Test
     void scopeMappingsEnthaltenAlleVerwendetenRealmRollen() throws IOException {

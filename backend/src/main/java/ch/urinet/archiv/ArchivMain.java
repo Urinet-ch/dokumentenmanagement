@@ -13,6 +13,7 @@ import ch.urinet.archiv.ki.adapter.in.kommando.KiProbelaufKommando;
 import ch.urinet.archiv.mandant.adapter.in.kommando.MandantKommando;
 import ch.urinet.archiv.mandant.adapter.in.kommando.MandantPruefenKommando;
 import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestKommando;
+import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestWiederherstellenKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.DatenschluesselKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.TokenKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.WebseitenSchluesselKommando;
@@ -130,6 +131,9 @@ public class ArchivMain implements QuarkusApplication {
 
     @Inject
     ManifestKommando manifest;
+
+    @Inject
+    ManifestWiederherstellenKommando manifestWiederherstellen;
 
     @Inject
     SicherungKommando sicherung;
@@ -310,8 +314,10 @@ public class ArchivMain implements QuarkusApplication {
             case "webseite" -> rest.size() >= 1 && rest.getFirst().equals("schluessel")
                     && WebseitenSchluesselKommando.lesen(rest.subList(1, rest.size())).isPresent()
                             ? Optional.empty() : Optional.of(WebseitenSchluesselKommando.AUFRUF);
-            case "manifest" -> ManifestKommando.lesen(rest).isPresent() ? Optional.empty()
-                    : Optional.of(ManifestKommando.AUFRUF);
+            case "manifest" -> ManifestKommando.lesen(rest).isPresent()
+                    || ManifestWiederherstellenKommando.lesen(rest).isPresent() ? Optional.empty()
+                    : Optional.of(ManifestKommando.AUFRUF + System.lineSeparator()
+                            + ManifestWiederherstellenKommando.AUFRUF);
             case "restore" -> rest.isEmpty() || rest.equals(List.of("anmeldung"))
                     || rest.equals(List.of("anmeldung", "datei"))
                     || rest.equals(List.of("vorbereiten")) ? Optional.empty()
@@ -335,6 +341,7 @@ public class ArchivMain implements QuarkusApplication {
                     + TokenKommando.AUFRUF + System.lineSeparator() + WebseitenSchluesselKommando.AUFRUF
                     + System.lineSeparator() + DatenschluesselKommando.AUFRUF
                     + System.lineSeparator() + ManifestKommando.AUFRUF
+                    + System.lineSeparator() + ManifestWiederherstellenKommando.AUFRUF
                     + System.lineSeparator() + SicherungKommando.AUFRUF
                     + System.lineSeparator() + RestoreProbeKommando.AUFRUF
                     + System.lineSeparator() + MailKommando.AUFRUF
@@ -387,7 +394,9 @@ public class ArchivMain implements QuarkusApplication {
             case "token" -> token.ausfuehren(rest, ergebnis, System.err);
             case "datenschluessel" -> datenschluessel.ausfuehren(rest, ergebnis, System.err);
             case "webseite" -> webseitenSchluessel.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err);
-            case "manifest" -> manifest.ausfuehren(rest, ergebnis, System.err);
+            case "manifest" -> !rest.isEmpty() && rest.getFirst().equals("wiederherstellen")
+                    ? manifestWiederherstellen.ausfuehren(rest, ergebnis, System.err)
+                    : manifest.ausfuehren(rest, ergebnis, System.err);
             case "restore" -> rest.isEmpty() || rest.getFirst().equals("vorbereiten")
                     ? restoreProbe.ausfuehren(rest, ergebnis, System.err)
                     : restoreAnmeldung.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err);

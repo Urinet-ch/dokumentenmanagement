@@ -313,6 +313,7 @@ Ist-Rechte schliessen. Ablauf, Abbruchregeln und Grenzen der ergänzenden Testbu
   Anwendungsschlüssels prüfen. Sicherstellen, dass die Policy das Umgehen einer
   Governance-Sperre ausdrücklich verweigert und dass die Anwendung keinen Bypass-Header
   verwendet. Schlüsselwerte nie auslesen oder dokumentieren.
+  Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start.
 - **Prüfmittel:** Geschützte Object-Storage-Konfigurationsansicht und freigegebene
   Anwendungskonfiguration; nur Policy und Berechtigungsumfang ansehen.
 - **Erwartetes Ergebnis:** Die Policy schützt vor dem Umgehen von Governance-Sperren; der
@@ -507,6 +508,7 @@ Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
 - [ ] **B13-P3 (P3):** Abgleich von Artefaktart, Mandant und Prüfsumme mit unabhängigen Nachweisen prüfen.
 - [ ] **B13-P4 (P4):** Nach einem Prüflauf und bei Abbruch den definierten Abbau von Arbeitsdaten und Testressourcen kontrollieren.
 - [ ] **B13-P5 (P5):** Zugangsumfang der Probe gegen den freigegebenen Sollstand prüfen.
+  Entscheid vom 03.12.2026, siehe ADR-008.
 - [ ] **B13-P6 (P6):** Unabhängige Nachweisquellen und Wiederherstellbarkeit bei Ausfall der primären Umgebung überprüfen.
 - [ ] **B13-P7 (P7):** Aktivierung der Sicherungsüberwachung sowie Empfang und Vollständigkeit der Alarme prüfen.
 - [ ] **B13-P8 (P8):** Dokumentiertes Vorgehen für Löschungen nach Wiederherstellung und Aufbewahrung prüfen.

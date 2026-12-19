@@ -56,6 +56,7 @@ export const ProtokollAktion = {
     SchluesselWiderruf: 'SCHLUESSEL_WIDERRUF',
     SchluesselRotation: 'SCHLUESSEL_ROTATION',
     SchluesselPruefungFehlgeschlagen: 'SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN',
+    Wiederherstellung: 'WIEDERHERSTELLUNG',
 } as const;
 export type ProtokollAktion = typeof ProtokollAktion[keyof typeof ProtokollAktion];
 
