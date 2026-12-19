@@ -16,6 +16,12 @@ Funktionalität: WordPress-Grundgerüst
     Dann bleibt der Rollenname Text und der Schlüssel verborgen
 
   @req-7.1
+  Szenario: Die Dateiansicht prüft den dokumentbezogenen Nonce
+    Angenommen ein WordPress mit dem Archiv-Plugin
+    Wenn die Dateiansicht mit verschiedenen Nonces aufgerufen wird
+    Dann prüft das Plugin den Nonce für das angeforderte Dokument
+
+  @req-7.1
   Szenario: Die Einstellungsanfrage ohne Content-Length bleibt begrenzt
     Angenommen ein WordPress mit dem Archiv-Plugin
     Wenn die Einstellungsdaten ohne Längenangabe als Eingabestrom eintreffen
