@@ -188,6 +188,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teil ohne Tags: Nachweise zugeordnet und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
   - Teil Webseiten-Schnittstelle und Chat: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
   - Teil Mandantenkontext: zusätzliche Teilnachweise für MF-01 und MF-03; die Aufgabe bleibt offen.
+  - Teil MF-02 und MF-04 bis MF-16: Zuordnungen abgeglichen, Teilnachweise für MF-06, MF-13 und MF-16 ergänzt;
+    die Aufgabe bleibt offen.
   - Abgleich 19.12.2026: Von 46 Fällen sind 40 für automatische Tests vorgesehen und jeweils mit mindestens einem
     Teilnachweis zugeordnet; sechs sind anders nachzustellen. Eine vollständige Abdeckung ist damit nicht belegt.
   - _Anforderungen: 5.2, 5.4_
