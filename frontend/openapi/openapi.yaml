@@ -1207,6 +1207,13 @@ components:
           anyOf:
           - $ref: "#/components/schemas/JsonObjekt"
           - type: "null"
+        probeFelder:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+          description: Zu bewertende Felder eines Probelaufvorschlags
         unsicher:
           type: array
           items:

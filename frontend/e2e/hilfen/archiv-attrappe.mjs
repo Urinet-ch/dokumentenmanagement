@@ -23,6 +23,7 @@ const ARTEN = [
     vertraulichkeit: 'NORMAL',
     gesetzlichePflicht: true,
     aktiv: true,
+    kiFelder: [],
   },
   {
     code: 'QUITTUNG',
@@ -33,6 +34,7 @@ const ARTEN = [
     vertraulichkeit: 'NORMAL',
     gesetzlichePflicht: true,
     aktiv: true,
+    kiFelder: [],
   },
 ];
 
@@ -48,7 +50,11 @@ const json = (route, status, body) =>
 /** Mandant aus dem (unsignierten) Token der Keycloak-Attrappe; ohne lesbares Token keiner. */
 function mandantAusToken(kopf) {
   try {
-    return JSON.parse(Buffer.from(kopf.slice('Bearer '.length).split('.')[1], 'base64url').toString('utf8')).mandant ?? null;
+    return (
+      JSON.parse(
+        Buffer.from(kopf.slice('Bearer '.length).split('.')[1], 'base64url').toString('utf8'),
+      ).mandant ?? null
+    );
   } catch {
     return null;
   }
@@ -56,13 +62,12 @@ function mandantAusToken(kopf) {
 
 /** Bei aktivem Service Worker den Browser-Kontext als Ziel übergeben. */
 export async function archivAttrappe(welt, ziel = welt.seite) {
-  if (welt.archiv) {
-    return welt.archiv;
-  }
-  const archiv = {
+  const archiv = welt.archiv ?? {
     eintraege: [],
+    eintraegeJeMandant: null,
     arten: ARTEN,
     klassifikationen: [],
+    klassifikationenJeArt: {},
     kontakte: [],
     aktionen: [],
     ablehnung: null,
@@ -78,6 +83,8 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     steuerAktiv: false,
   };
   welt.archiv = archiv;
+  welt.archivZiele ??= new WeakSet();
+  if (welt.archivZiele.has(ziel)) return archiv;
   const origin = new URL(basisUrl).origin;
   const zustaendig = (url) =>
     url.origin === origin &&
@@ -133,14 +140,19 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
         return json(route, archiv.funktionenStatus, { fehlercode: 'INTERNER_FEHLER' });
       }
       const mandant = mandantAusToken(await anfrage.headerValue('authorization'));
-      return json(route, 200, { finanzVerfuegbar: true, wissenVerfuegbar: !archiv.wissenAus.has(mandant) });
+      return json(route, 200, {
+        finanzVerfuegbar: true,
+        wissenVerfuegbar: !archiv.wissenAus.has(mandant),
+      });
     }
     if (url.pathname === '/api/v1/eingangskorb') {
       archiv.abfragen.push(url.search);
       const groesse = Number(url.searchParams.get('groesse') ?? 50);
       const seite = Number(url.searchParams.get('seite') ?? 0);
-      const eintraege = archiv.eintraege.slice(seite * groesse, (seite + 1) * groesse);
-      return json(route, 200, { eintraege, gesamt: archiv.eintraege.length, seite, groesse });
+      const mandant = mandantAusToken(await anfrage.headerValue('authorization'));
+      const alleEintraege = archiv.eintraegeJeMandant?.get(mandant) ?? archiv.eintraege;
+      const eintraege = alleEintraege.slice(seite * groesse, (seite + 1) * groesse);
+      return json(route, 200, { eintraege, gesamt: alleEintraege.length, seite, groesse });
     }
     if (url.pathname === '/api/v1/stapel') {
       return json(route, 200, []);
@@ -170,7 +182,8 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       return json(route, 200, archiv.klassifikationen);
     }
     if (/^\/api\/v1\/dokumentarten\/[^/]+\/klassifikationen$/.test(url.pathname)) {
-      return json(route, 200, []);
+      const code = decodeURIComponent(url.pathname.split('/')[4]);
+      return json(route, 200, archiv.klassifikationenJeArt[code] ?? []);
     }
     if (url.pathname === '/api/v1/kontakte') {
       if (anfrage.method() === 'POST') {
@@ -186,7 +199,9 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       );
     }
     const [, , , , id, aktion] = url.pathname.split('/');
-    const dokument = archiv.eintraege.find((d) => d.id === id);
+    const mandant = mandantAusToken(await anfrage.headerValue('authorization'));
+    const mandantenEintraege = archiv.eintraegeJeMandant?.get(mandant) ?? archiv.eintraege;
+    const dokument = mandantenEintraege.find((d) => d.id === id);
     if (!dokument) {
       return json(route, 404, { fehlercode: 'NICHT_GEFUNDEN' });
     }
@@ -213,14 +228,25 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     }
     if (aktion === 'datei') {
-      archiv.dateiAufrufe.push({ id, variante: url.searchParams.get('variante'), ansicht: url.searchParams.get('ansicht'), nr: url.searchParams.get('nr') });
+      archiv.dateiAufrufe.push({
+        id,
+        variante: url.searchParams.get('variante'),
+        ansicht: url.searchParams.get('ansicht'),
+        nr: url.searchParams.get('nr'),
+      });
       if (dokument.status === 'FEHLER' && url.searchParams.get('variante') === 'pdfa') {
         return json(route, 404, { fehlercode: 'NICHT_GEFUNDEN' });
       }
-      if (url.searchParams.get('variante') === 'original' && Number(url.searchParams.get('nr')) > 2) {
+      if (
+        url.searchParams.get('variante') === 'original' &&
+        Number(url.searchParams.get('nr')) > 2
+      ) {
         return json(route, 404, { fehlercode: 'NICHT_GEFUNDEN' });
       }
-      return json(route, 200, { url: 'https://example.invalid/test.pdf', gueltigBis: '2099-01-01T00:00:00Z' });
+      return json(route, 200, {
+        url: 'https://example.invalid/test.pdf',
+        gueltigBis: '2099-01-01T00:00:00Z',
+      });
     }
     archiv.aktionen.push({
       aktion,
@@ -240,9 +266,17 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
         body: JSON.stringify(body),
       });
     }
-    archiv.eintraege = archiv.eintraege.filter((d) => d.id !== id);
+    if (archiv.eintraegeJeMandant?.has(mandant)) {
+      archiv.eintraegeJeMandant.set(
+        mandant,
+        mandantenEintraege.filter((d) => d.id !== id),
+      );
+    } else {
+      archiv.eintraege = archiv.eintraege.filter((d) => d.id !== id);
+    }
     return json(route, aktion === 'verwerfen' ? 204 : 202);
   });
+  welt.archivZiele.add(ziel);
   return archiv;
 }
 

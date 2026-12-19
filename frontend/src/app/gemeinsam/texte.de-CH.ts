@@ -1103,6 +1103,23 @@ export const TEXTE = {
       FEHLER: 'Fehler bei der Verarbeitung',
       ARCHIVIERUNG_FEHLER: 'Archivierung fehlgeschlagen',
     } as Record<string, string>,
+    probe: {
+      marker: 'Probe',
+      titel: 'KI-Probe bewerten',
+      hinweis:
+        'Die angezeigten KI-Vorschläge werden nicht übernommen. Erfassen Sie die Dokumentangaben unten selbst und bewerten Sie jedes vorgeschlagene Feld.',
+      fortschritt: (bewertet: number, gesamt: number) =>
+        `${bewertet} von ${gesamt} Feldern bewertet.`,
+      unvollstaendig: 'Bitte bewerten Sie jedes Feld, bevor Sie das Dokument bestätigen.',
+      keinVorschlag: 'Kein Wert vorgeschlagen',
+      pruefen: 'Probe bewerten und erfassen',
+      bewertungLabel: 'Bewertung des Vorschlags',
+      bewertung: {
+        UNVERAENDERT: 'Unverändert richtig',
+        KORRIGIERT: 'Korrigiert',
+        NICHT_ANWENDBAR: 'Nicht anwendbar',
+      } as Record<string, string>,
+    },
     feld: {
       art: 'Art',
       titel: 'Titel',
@@ -2821,6 +2838,7 @@ export const TEXTE = {
       'eingangskorb-lokal-vorbereitet': 'Lokal vorbereitete Vorschläge',
       'eingangskorb-scanqualitaet': 'Scanqualität prüfen',
       'eingangskorb-bestaetigen': 'Prüfen, korrigieren und bestätigen',
+      'eingangskorb-probe': 'KI-Probe bewerten',
       'eingangskorb-eigene': 'Ihre erfassten Dokumente verfolgen',
       stapel: 'Stapel',
       suche: 'Suche',

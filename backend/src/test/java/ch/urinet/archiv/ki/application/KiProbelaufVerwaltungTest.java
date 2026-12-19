@@ -63,12 +63,15 @@ class KiProbelaufVerwaltungTest {
         var art = new Konfiguration.Art("RECHNUNG", "Rechnung", null, List.of("finanz"), List.of(),
                 null, "INTERN", null, false, true, false, List.of(), null, null, true,
                 List.of("referenz"), null, 1, List.of(new ArtKlassifikation("fachgebiet", false, null),
-                new ArtKlassifikation("intern", false, null)));
+                new ArtKlassifikation("intern", false, null),
+                new ArtKlassifikation("inaktiv", false, null)));
         var fachgebiet = new Klassifikation("fachgebiet", "Fachgebiet", null, List.of(), false,
                 true, false, false, true);
         var intern = new Klassifikation("intern", "Intern", null, List.of(), false,
                 false, false, false, true);
-        Konfiguration abbild = new Konfiguration(1, null, List.of(art), List.of(fachgebiet, intern), List.of(),
+        var inaktiv = new Klassifikation("inaktiv", "Inaktiv", null, List.of(), false,
+                true, false, false, false);
+        Konfiguration abbild = new Konfiguration(1, null, List.of(art), List.of(fachgebiet, intern, inaktiv), List.of(),
                 new Konfiguration.KiTexte("", "", false));
 
         new KiProbelaufVerwaltung(port, () -> abbild)
@@ -78,7 +81,7 @@ class KiProbelaufVerwaltungTest {
         var felderJeArt = (java.util.Map<String, java.util.Set<String>>) gespeichert.getFirst()[4];
         assertThat(felderJeArt.get("RECHNUNG")).contains("zusatz.referenz", "klassifikationen.fachgebiet")
                 .contains("belegnummer", "richtung", "betrag", "waehrung", "faelligkeit", "qrReferenz")
-                .doesNotContain("klassifikationen.intern");
+                .doesNotContain("klassifikationen.intern", "klassifikationen.inaktiv");
     }
 
     @Test

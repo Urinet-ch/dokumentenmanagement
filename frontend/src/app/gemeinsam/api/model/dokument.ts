@@ -70,6 +70,10 @@ export interface Dokument {
      */
     vorschlag?: object | null;
     /**
+     * Zu bewertende Felder eines Probelaufvorschlags
+     */
+    probeFelder?: Array<string> | null;
+    /**
      * Felder des Vorschlags unter der Schwelle archiv.ki.schwelle («bitte prüfen»); nur im Eingangskorb, sonst leer (Req 7.6)
      */
     unsicher: Array<string>;

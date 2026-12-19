@@ -196,7 +196,10 @@ describe('DokumentAnsicht (Req 14.6)', () => {
         { provide: DokumentPort, useValue: port },
         { provide: WissensbasisService, useValue: wissensbasis },
         { provide: SteuerNachlaufResourceService, useValue: steuerNachlauf },
-        { provide: SteuerunterlagenService, useValue: { apiV1DokumenteIdSteuerMarkierungenGet: () => of([]) } },
+        {
+          provide: SteuerunterlagenService,
+          useValue: { apiV1DokumenteIdSteuerMarkierungenGet: () => of([]) },
+        },
         { provide: SteuerFunktion, useValue: { verfuegbar: steuerAktiv } },
         {
           provide: DokumentKlassifikationenService,
@@ -308,7 +311,11 @@ describe('DokumentAnsicht (Req 14.6)', () => {
 
   it('zeigt einen wegen deaktivierter Steuerfunktion beendeten Nachlauf an', async () => {
     nachlaufStatusAntwort = of({
-      auftragId: 42, status: 'DEAKTIVIERT', abgeschlossen: 0, gesamt: 1, fortsetzbar: false,
+      auftragId: 42,
+      status: 'DEAKTIVIERT',
+      abgeschlossen: 0,
+      gesamt: 1,
+      fortsetzbar: false,
     });
     await oeffnen();
     knopf(TEXTE.dokument.steuerNachlaufStarten).click();
@@ -322,7 +329,11 @@ describe('DokumentAnsicht (Req 14.6)', () => {
 
   it('bietet bei deaktivierter Steuerfunktion keine Fortsetzung an', async () => {
     nachlaufStatusAntwort = of({
-      auftragId: 42, status: 'BUDGET_ERSCHOEPFT', abgeschlossen: 0, gesamt: 1, fortsetzbar: true,
+      auftragId: 42,
+      status: 'BUDGET_ERSCHOEPFT',
+      abgeschlossen: 0,
+      gesamt: 1,
+      fortsetzbar: true,
     });
     await oeffnen();
     knopf(TEXTE.dokument.steuerNachlaufStarten).click();
@@ -335,10 +346,14 @@ describe('DokumentAnsicht (Req 14.6)', () => {
 
   it('erklärt eine verweigerte Fortsetzung bei geänderter Freischaltung', async () => {
     nachlaufStatusAntwort = of({
-      auftragId: 42, status: 'BUDGET_ERSCHOEPFT', abgeschlossen: 0, gesamt: 1, fortsetzbar: true,
+      auftragId: 42,
+      status: 'BUDGET_ERSCHOEPFT',
+      abgeschlossen: 0,
+      gesamt: 1,
+      fortsetzbar: true,
     });
-    steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost = vi.fn(
-      () => throwError(() => new HttpErrorResponse({ status: 403 })),
+    steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost = vi.fn(() =>
+      throwError(() => new HttpErrorResponse({ status: 403 })),
     );
     await oeffnen();
     knopf(TEXTE.dokument.steuerNachlaufStarten).click();
@@ -406,6 +421,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
           name: 'Fachgebiet',
           aktiv: true,
           mehrfach: false,
+          kiVorschlag: false,
           werte: [{ code: 'technik', name: 'Technik', aktiv: true }],
         },
       ],
@@ -415,6 +431,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
           name: 'Fachgebiet',
           aktiv: true,
           mehrfach: false,
+          kiVorschlag: false,
           pflicht: false,
           standardWert: null,
           werte: [{ code: 'technik', name: 'Technik', aktiv: true }],

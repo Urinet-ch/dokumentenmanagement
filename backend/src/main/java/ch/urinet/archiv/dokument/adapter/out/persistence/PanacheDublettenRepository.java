@@ -29,12 +29,12 @@ public class PanacheDublettenRepository implements DublettenRepository {
 
     private static final String DOKUMENT_SQL = """
             select d.id,
-                   coalesce(d.art, case when d.bestaetigt is null then d.ki_vorschlag ->> 'art' end),
-                   coalesce(f.belegnummer, case when d.bestaetigt is null then d.ki_vorschlag ->> 'belegnummer' end),
+                   coalesce(d.art, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'art' end),
+                   coalesce(f.belegnummer, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'belegnummer' end),
                    d.partner_id,
-                   coalesce(d.datum, case when d.bestaetigt is null then (d.ki_vorschlag ->> 'datum')::date end),
-                   coalesce(f.betrag, case when d.bestaetigt is null then (d.ki_vorschlag ->> 'betrag')::numeric end),
-                   coalesce(f.waehrung, case when d.bestaetigt is null then d.ki_vorschlag ->> 'waehrung' end), d.quelle,
+                   coalesce(d.datum, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then (d.ki_vorschlag ->> 'datum')::date end),
+                   coalesce(f.betrag, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then (d.ki_vorschlag ->> 'betrag')::numeric end),
+                   coalesce(f.waehrung, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'waehrung' end), d.quelle,
                    case when d.text_simhash is null then d.volltext end,
                    d.text_simhash, d.status, d.version, d.hauptfassung,
                    qr.code ->> 'konto',
@@ -76,7 +76,7 @@ public class PanacheDublettenRepository implements DublettenRepository {
         List<Object[]> zeilen = em().createNativeQuery(DOKUMENT_SQL + """
                 where d.id <> :id and d.status in ('EINGANGSKORB','ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT')
                   and ((cast(:art as text) is not null
-                        and coalesce(d.art, case when d.bestaetigt is null then d.ki_vorschlag ->> 'art' end) = cast(:art as text))
+                        and coalesce(d.art, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'art' end) = cast(:art as text))
                     or (cast(:partner as uuid) is not null and d.partner_id = cast(:partner as uuid)))
                 """)
                 .setParameter("id", dokumentId).setParameter("art", d.art()).setParameter("partner", d.partnerId())
