@@ -192,6 +192,10 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     die Aufgabe bleibt offen.
   - Abgleich 19.12.2026: Von 46 Fällen sind 40 für automatische Tests vorgesehen und jeweils mit mindestens einem
     Teilnachweis zugeordnet; sechs sind anders nachzustellen. Eine vollständige Abdeckung ist damit nicht belegt.
+  - Offen: MF-01, MF-02, MF-03, MF-04, MF-05, MF-06, MF-07, MF-08, MF-09, MF-10, MF-11,
+    MF-13, MF-14, MF-15, MF-16, MF-17, MF-18, MF-19, MF-20, MF-21, MF-22, MF-23, MF-24,
+    MF-25, MF-26, MF-27, MF-29, MF-30, MF-31, MF-32, MF-33, MF-34, MF-35, MF-36,
+    MF-37, MF-38, MF-39, MF-40, MF-41, MF-42, MF-43, MF-44, MF-45, MF-46.
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
