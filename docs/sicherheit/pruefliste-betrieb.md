@@ -126,6 +126,9 @@ keine Konfiguration oder Mailinhalte ins Repository übernehmen.
   Testmail ist zugestellt. Zugangsdaten, Empfänger und Mailinhalte bleiben geschützt.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
+**Teilnachweis 18.12.2026:** Auftragsalarm-Testmails für beide Mandanten zugestellt und von
+Fabian bestätigt. Die übrigen Teile von A01 bleiben offen.
+
 ### Lesende Docker-Ansichten
 
 Nur Fabian oder Infra auf der VPS: `<container-name>` und `<netz-name>` aus der
@@ -227,6 +230,9 @@ Fehlender Sollstand oder nicht vergleichbare Image-Identität: offen.
   Eingesetzte Images entsprechen den freigegebenen Digests oder dem freigegebenen Build.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
+**Teilnachweis 19.12.2026:** Claude prüfte lesend Laufzeithärtung und Grenzen aller fünf
+Dienste am Live-Stand `d83711989`. Die vollständige Prüfung von A04 bleibt offen.
+
 **Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.18, 16.30.
 **Ansicht / Ablauf für Budget und Alarm:** Im freigegebenen Deploy-Lauf den Schritt zur
 Budgetprüfung und sein Ergebnis öffnen; Sollgrenzen aus der gültigen Spec 01, nicht aus
@@ -247,6 +253,10 @@ offen. **Nachweis:** Namen der beiden Alarmarten und Anzahl Abweichungen.
   einer kranken anderen App wird Fabian alarmiert; bis zu seinem Entscheid wird nicht
   weiter deployt.
 - **Datum:** ____________________  **Ergebnis:** ____________________
+
+**Teilnachweis 19.12.2026:** Das Budget wurde eingehalten. Ein Speicherabbruch im
+SFTP-Dienst trat dennoch auf; #1550 behebt ihn, das Ausrollen steht aus. Req 16.18 und
+die übrigen Teile von A05 bleiben offen.
 
 ### Datenbankrollen und Secrets
 
@@ -364,6 +374,9 @@ starten. In Stufe A ist dies ein Funktionstest, kein Aufbewahrungsnachweis für 
   ausgenommen.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
+**Teilnachweis 18.12.2026:** `forget` wurde mit dem täglichen Zugang abgelehnt; der
+Trockenlauf des Ausdünnens bestand. Die übrigen Teile von A10 bleiben offen.
+
 ### Restore-Nachweis und Alarm
 
 **Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.3, 16.23, 16.25, 16.27.
@@ -468,6 +481,9 @@ Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
 - **Prüfmittel:** Freigegebener lesender Keycloak-Prüfweg; `deploy/infomaniak/keycloak/ereignisse-auflisten-vorlage.sh`.
 - **Erwartetes Ergebnis:** Realm-Ereignisse sind aktiv und die vorgesehenen Zugangsdaten-Änderungstypen sind aktiviert.
 - **Datum:** ____________________  **Ergebnis:** ____________________
+
+**Betriebsnachweis 19.12.2026:** Claude prüfte lesend: Realm-Ereignisse einschliesslich
+Änderung und Entfernung von Zugangsdaten sind aktiv. Fabians Abnahme bleibt offen.
 
 ### Ergänzende Prüfpunkte aus B11 und B13
 
@@ -574,6 +590,10 @@ Herkunft. Bei fehlendem Herkunftsnachweis `archiv.mail.authserv-id` nicht setzen
   `authserv-id` gesetzt.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
+**Teilnachweis 18.12.2026:** Spec 02, Aufgabe 38.3, wurde von Fabian abgenommen;
+DMARC ist aktiv. Die dortige Abnahme belegt nicht die hier geforderte Kopf- und
+Herkunftsprüfung; E02 bleibt offen.
+
 ### Anbieterformat und Quarantäne
 
 **Zuständig:** Fabian, Infra. **Anforderung:** Spec 02, 1.4.
@@ -615,3 +635,7 @@ ausgeben. Ohne freigegebenen Testweg oder Vorher-Nachher-Nachweis offen lassen.
   und `dmarc_ergebnis` sind vorhanden und diese Prüfdaten bleiben unverändert. Logs und
   Nachweise enthalten keine Absender, Betreffzeilen oder Inhalte.
 - **Datum:** ____________________  **Ergebnis:** ____________________
+
+**Teilnachweis 18.12.2026:** Nach Spec 02, Aufgabe 38.3, wurde je Mandant eine
+synthetische Testmail archiviert. Ein Vorher-Nachher-Vergleich der hier geforderten
+Prüfdaten ist dadurch nicht belegt; E04 bleibt offen.

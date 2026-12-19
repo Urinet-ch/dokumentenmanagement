@@ -317,7 +317,11 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     () => this.imKorb() && this.anmeldung.darf('A30') && this.anmeldung.darf('A6'),
   );
   protected readonly steuerKorrekturLaeuft = signal<number | null>(null);
-  private readonly steuerKorrekturen = signal<Record<number, SteuerKorrektur>>({});
+  private readonly steuerKorrekturen = linkedSignal<Record<number, SteuerKorrektur>>(() => {
+    this.id();
+    this.probe();
+    return {};
+  });
   private readonly steuerKorrekturenLokal = linkedSignal(() => {
     this.dokument();
     return [] as SteuerMarkierung[];
@@ -367,10 +371,10 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     return (
       this.steuerKorrekturen()[index] ?? {
         steuerjahr:
-          this.steuerjahrVorbelegung() || this.steuerVorschlaege()[index]?.steuerjahr || '',
-        kategorieCode: this.steuerVorschlaege()[index]?.kategorieCode ?? '',
-        betrag: this.steuerVorschlaege()[index]?.betrag?.toString() ?? '',
-        waehrung: this.steuerVorschlaege()[index]?.waehrung ?? '',
+          this.probe() ? '' : this.steuerjahrVorbelegung() || this.steuerVorschlaege()[index]?.steuerjahr || '',
+        kategorieCode: this.probe() ? '' : this.steuerVorschlaege()[index]?.kategorieCode ?? '',
+        betrag: this.probe() ? '' : this.steuerVorschlaege()[index]?.betrag?.toString() ?? '',
+        waehrung: this.probe() ? '' : this.steuerVorschlaege()[index]?.waehrung ?? '',
         begruendung: '',
       }
     );
