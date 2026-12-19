@@ -148,7 +148,8 @@ class ComposePruefungTest(unittest.TestCase):
         migration = copy.deepcopy(daten["services"]["db"])
         migration["image"] = "archiv:current"
         migration.pop("healthcheck")
-        migration["networks"]["web-archiv"] = {}
+        daten["networks"]["migration-ausgang"] = {}
+        migration["networks"]["migration-ausgang"] = {}
         migration["command"] = ["java", "-Darchiv.secrets.pflicht=archiv_db_app"]
         migration["secrets"] = ["archiv_db_app", "archiv_db_owner", "namenssperre_salz",
                                 "archiv_data_key", "archiv_data_key_vorher"]
@@ -167,9 +168,18 @@ class ComposePruefungTest(unittest.TestCase):
         fall = copy.deepcopy(daten)
         fall["services"]["migration"]["command"].remove("-Darchiv.secrets.pflicht=archiv_db_app")
         self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(fall)})
-        del migration["networks"]["web-archiv"]
-        self.assertIn("WEB_ZUGRIFF", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        del migration["networks"]["migration-ausgang"]
+        self.assertIn("DIENST_NETZ", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        migration["networks"]["migration-ausgang"] = {}
         migration["networks"]["web-archiv"] = {}
+        self.assertIn("WEB_ZUGRIFF", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        del migration["networks"]["web-archiv"]
+        fall = copy.deepcopy(daten)
+        fall["services"]["db"]["networks"]["migration-ausgang"] = {}
+        self.assertIn("DIENST_NETZ", {b["code"] for b in pruefung.pruefe_compose(fall)})
+        fall = copy.deepcopy(daten)
+        fall["networks"]["migration-ausgang"]["internal"] = True
+        self.assertIn("DIENST_NETZ", {b["code"] for b in pruefung.pruefe_compose(fall)})
         migration["labels"]["traefik.enable"] = "true"
         self.assertIn("MIGRATION_TRAEFIK", {b["code"] for b in pruefung.pruefe_compose(daten)})
 

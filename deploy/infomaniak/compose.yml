@@ -65,7 +65,7 @@ services:
       - namenssperre_salz
     networks:
       intern: {}
-      web-archiv: {}
+      migration-ausgang: {}
     depends_on:
       db:
         condition: service_healthy
@@ -473,6 +473,8 @@ networks:
     name: archiv_intern
     driver: bridge
     internal: true
+  migration-ausgang:
+    driver: bridge
   werkzeuge:
     name: archiv_werkzeuge
     driver: bridge

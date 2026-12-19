@@ -161,8 +161,9 @@ zu erweitern, und laufen im kurzlebigen Dienst `api`. Dazu gehören `token erste
 `manifest pruefen`. Für den Go-Ablauf siehe [Mandantenbereitschaft prüfen](docs/betrieb/mandant-pruefen.md).
 `manifest pruefen` mit
 `--ohne-datenbank` braucht keine Datenbankverbindung. Beide Dienste laufen ohne abhängige Dienste und ohne Anmeldung
-bei Traefik; `migration` erreicht
-auch den Objektspeicher und verwendet dieselbe Ablagestufe wie die API. Der Datenbankdienst muss bereit sein. Für ein
+bei Traefik; `migration` erreicht für Mandantenanlage und -abbau den Objektspeicher über ein eigenes Ausgangsnetz und
+verwendet dieselbe Ablagestufe wie die API. `sftp` bleibt für die Weiterleitung durch Traefik im Proxy-Netz.
+Der Datenbankdienst muss bereit sein. Für ein
 Eigentümerkommando die API zuvor im Wartungsfenster anhalten und nach erfolgreichem Exit-Code die Migration-/Readiness-
 Prüfung erneut abwarten.
 

@@ -255,10 +255,19 @@ def pruefe_compose(compose):
             )
         else:
             netz_gueltig = "intern" in dienstnetze and dienstnetze <= set(netze)
+        if name == "migration":
+            ausgang = netze.get("migration-ausgang") or {}
+            netz_gueltig = (dienstnetze == {"intern", "migration-ausgang"}
+                            and "migration-ausgang" in netze
+                            and not ausgang.get("internal")
+                            and not ausgang.get("external")
+                            and not dienst.get("network_mode"))
+        elif "migration-ausgang" in dienstnetze:
+            netz_gueltig = False
         if not netz_gueltig:
             melde("DIENST_NETZ", ort, "Internes oder deklariertes Netz fehlt.")
-        if ("web-archiv" in dienstnetze) != (name in {"api", "kc", "sftp", "migration"}) or "web" in dienstnetze:
-            melde("WEB_ZUGRIFF", ort, "Nur API, Keycloak, SFTP und Migration müssen mit web-archiv verbunden sein.")
+        if ("web-archiv" in dienstnetze) != (name in {"api", "kc", "sftp"}) or "web" in dienstnetze:
+            melde("WEB_ZUGRIFF", ort, "Nur API, Keycloak und SFTP müssen mit web-archiv verbunden sein.")
         if dienst.get("ports"):
             melde("PORTS", ort, "Direkt veröffentlichte Ports sind nicht vorgesehen.")
         image = str(dienst.get("image", ""))
