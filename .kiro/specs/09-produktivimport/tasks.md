@@ -406,7 +406,8 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
   - _Abhängig von: Spec 01: 31.8; für Scan zusätzlich 29.10_
 
 - [ ] 30.2 Umstellung zum Stichtag [Fabian]
-  - Stichtag 18.12.2026; ab diesem Tag Web-/Handy-Upload, Generatoren, E-Mail, Mac-Eingangsordner und Scan-Eingang ohne Datumssperre für Belege jedes Datums aktivieren, auch für ältere Nachzügler nach dem Bestandsimport.
+  - Stichtag 18.12.2026; die normalen Eingänge ohne Datumssperre für Belege jedes Datums aktivieren, auch für ältere
+    Nachzügler nach dem Bestandsimport. Für den zeitlich gestaffelten Start gilt der Entscheid vom 19.12.2026 unten.
   - Die Prüfsummen- und fachliche Dublettenprüfung für Web-/Handy-Upload und Scan beibehalten; gleiche SHA-256 als `DUBLETTE`, fachliche Treffer als Warnung melden, nie automatisch verwerfen.
   - Geschäftsjahr nach Rechnungs- bzw. Belegdatum zuordnen und Steuerjahr daraus änderbar vorbelegen, nicht aus dem Eingangs- oder Importdatum; OD-15 bleibt zum bisherigen Termin.
   - Generatoren auf Archiv-Versand, Mac-Eingang einrichten, Weiterleitung an `<archiv-postfach>`, Scanprofile auf den
