@@ -77,6 +77,7 @@ public final class ScanServer {
         server.setKeyPairProvider(KeyPairProvider.wrap(hostSchluessel));
         CoreModuleProperties.IDLE_TIMEOUT.set(server, konfiguration.sitzungsLeerlauf());
         CoreModuleProperties.MAX_CONCURRENT_SESSIONS.set(server, konfiguration.maxSitzungen());
+        CoreModuleProperties.WINDOW_SIZE.set(server, 512L * 1024);
 
         // Anmeldung nur mit Schlüssel: keine Passwort-, Keyboard-Interactive-, GSS- oder Host-basierte Anmeldung
         server.setUserAuthFactories(List.of(UserAuthPublicKeyFactory.INSTANCE));
