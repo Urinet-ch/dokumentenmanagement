@@ -1,0 +1,38 @@
+services:
+  db:
+    networks: !override [intern]
+    ports: !reset []
+  minio:
+    networks: !override [intern]
+    ports: !reset []
+  kc:
+    profiles: [quelle-deaktiviert]
+  api:
+    profiles: [quelle-deaktiviert]
+  api_restore:
+    environment:
+      QUARKUS_SCHEDULER_ENABLED: "false"
+      QUARKUS_MAILER_MOCK: "true"
+      ARCHIV_KI_STUB: "true"
+      ARCHIV_MAIL_INTERVALL: "off"
+  restore_auth:
+    environment:
+      QUARKUS_SCHEDULER_ENABLED: "false"
+      QUARKUS_MAILER_MOCK: "true"
+      ARCHIV_KI_STUB: "true"
+      ARCHIV_MAIL_INTERVALL: "off"
+  restore_vorbereitung:
+    environment:
+      QUARKUS_SCHEDULER_ENABLED: "false"
+      QUARKUS_MAILER_MOCK: "true"
+      ARCHIV_KI_STUB: "true"
+      ARCHIV_MAIL_INTERVALL: "off"
+  restore:
+    environment:
+      QUARKUS_SCHEDULER_ENABLED: "false"
+      QUARKUS_MAILER_MOCK: "true"
+      ARCHIV_KI_STUB: "true"
+      ARCHIV_MAIL_INTERVALL: "off"
+
+networks:
+  hostzugang: !reset null
