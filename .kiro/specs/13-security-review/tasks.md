@@ -57,8 +57,9 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
 
 - [x] 42.5 Geplanter Workflow: Abhängigkeiten, Images, SBOM, statische Analyse [Infra] [Backend]
   - `.github/workflows/sicherheit.yml` nach design.md «Geplanter Workflow»; Wahl zwischen OSV-Scanner und Trivy nach
-    einer Probe, im PR begründet; FindSecBugs und Semgrep mit lokal abgelegten Regeln; Werkzeuge mit fester Version und
-    Prüfsumme bzw. Digest; Datei für datierte Ausnahmen.
+    einer Probe, im PR begründet; FindSecBugs und Semgrep mit eigenen Regeln im Repo und dem
+    Semgrep-Regelwerk, das der Lauf auf festem Commit holt; Werkzeuge mit fester Version und Prüfsumme bzw. Digest
+    (Maven-Plugins nur mit fester Version); Datei für datierte Ausnahmen.
   - `ci-fehler.yml` um den Workflow ergänzen; `.github/dependabot.yml` um Composer und pip; `tech.md`, «Tests und
     Qualität», um einen Absatz zum geplanten Lauf (Entscheid Fabian 07.12.2026, E4).
   - Der Workflow gehört nicht zum Deploy-Nachweis (`pruefe-ci-nachweis.py` unverändert); `mvn verify` der PR-CI bleibt

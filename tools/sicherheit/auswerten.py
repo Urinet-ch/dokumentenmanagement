@@ -6,11 +6,15 @@ darum nur Zählungen je Stufe, nie Pakete, Versionen, Kennungen, Dateien oder Ze
 lokale Aufruf mit --details; sie gehören in den privaten Befundordner, nie ins Repo (Entscheid Fabian 07.12.2026).
 
 Aufrufe:
-  auswerten.py abhaengigkeiten <osv.json> ...   rot bei Stufe «hoch» oder «kritisch»
+  auswerten.py abhaengigkeiten <osv.json> ...   rot bei Stufe «hoch» oder «kritisch» oder weniger Quellen als --quellen
   auswerten.py images <osv.json> ...            rot bei Stufe «hoch» oder «kritisch» mit verfügbarer Korrektur
   auswerten.py semgrep <semgrep.json>           rot bei einem Treffer einer eigenen Regel mit Schweregrad ERROR
   auswerten.py spotbugs <spotbugsXml.xml> ...   rot bei einer Meldung mit Rang 1 bis 4
-  auswerten.py ausnahmen <osv-scanner.toml>     rot, wenn eine Ausnahme ohne Ablaufdatum oder Grund ist
+  auswerten.py ausnahmen <osv-scanner.toml>     rot, wenn die Datei etwas anderes als vollständige, befristete
+                                                Ausnahmen (IgnoredVulns) enthält
+
+Leere Ergebnisse sind rot: OSV-Scanner läuft mit --all-packages und nennt darum auch Pakete ohne Lücke, Semgrep die
+gelesenen Dateien, SpotBugs das Plugin und die Anzahl Klassen.
 """
 
 import argparse
@@ -20,12 +24,15 @@ import sys
 import tomllib
 import xml.etree.ElementTree as ET
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 STUFEN = ("kritisch", "hoch", "mittel", "tief", "ohne Bewertung")
 RAENGE = (("Rang 1–4", 1, 4), ("Rang 5–9", 5, 9), ("Rang 10–14", 10, 14), ("Rang 15–20", 15, 20))
 EIGENE_REGEL = "archiv-"
+FINDSECBUGS = "com.h3xstream.findsecbugs"
+AUSNAHME_FELDER = {"id", "ignoreUntil", "reason"}
+HOECHSTENS = timedelta(days=90)
 
 
 def stufe(cvss):
@@ -45,13 +52,17 @@ def stufe(cvss):
     return "ohne Bewertung"
 
 
-def abhaengigkeiten(dateien):
-    """Lücken je Stufe; eine Gruppe von OSV-Scanner (Kennung mit Aliasen) zählt einmal je Paket."""
-    zaehler, details = Counter(), []
+def abhaengigkeiten(dateien, quellen=1):
+    """Lücken je Stufe; eine Gruppe von OSV-Scanner (Kennung mit Aliasen) zählt einmal je Paket.
+
+    Rot auch, wenn weniger Quellen mit Paketen vorliegen als erwartet: OSV-Scanner lässt leere Quellen weg.
+    """
+    zaehler, details, gelesen = Counter(), [], 0
     for datei in dateien:
         with open(datei, encoding="utf-8") as f:
             daten = json.load(f)
         for ergebnis in daten.get("results") or []:
+            gelesen += bool(ergebnis.get("packages"))
             for paket in ergebnis.get("packages") or []:
                 for gruppe in paket.get("groups") or []:
                     s = stufe(gruppe.get("max_severity"))
@@ -59,8 +70,11 @@ def abhaengigkeiten(dateien):
                     p = paket.get("package", {})
                     details.append((s, p.get("name"), p.get("version"), ",".join(gruppe.get("ids") or []),
                                     (ergebnis.get("source") or {}).get("path")))
-    rot = zaehler["kritisch"] + zaehler["hoch"] > 0
-    return {s: zaehler[s] for s in STUFEN}, rot, details
+    rot = zaehler["kritisch"] + zaehler["hoch"] > 0 or gelesen < quellen
+    zahlen = {s: zaehler[s] for s in STUFEN}
+    zahlen["Quellen mit Paketen"] = gelesen
+    zahlen["Quellen erwartet"] = quellen
+    return zahlen, rot, details
 
 
 # Sprachpakete, die das Betriebssystem installiert (z. B. python3-pil aus apt): Die Distribution bessert sie nach, ohne
@@ -108,15 +122,17 @@ def images(dateien):
     niemand beheben; sie werden gezählt und im Befundprozess bewertet, machen den Lauf aber nicht rot. Ihre Anzahl steht
     je Image in der Ausgabe; der Name stammt aus dem Dateinamen (image-NAME.json).
     """
-    zaehler, art, offen, details = Counter(), Counter(), {}, []
+    zaehler, art, offen, unbewertet, system, details = Counter(), Counter(), {}, {}, Counter(), []
     for datei in dateien:
         image = Path(datei).stem.removeprefix("image-")
         offen.setdefault(image, 0)
+        unbewertet.setdefault(image, 0)
         with open(datei, encoding="utf-8") as f:
             daten = json.load(f)
         for ergebnis in daten.get("results") or []:
             quelle = (ergebnis.get("source") or {}).get("path") or ""
             for paket in ergebnis.get("packages") or []:
+                system[image] += (paket.get("package") or {}).get("ecosystem", "").startswith(("Debian:", "Ubuntu:"))
                 for gruppe in paket.get("groups") or []:
                     s = stufe(gruppe.get("max_severity"))
                     zaehler[s] += 1
@@ -124,6 +140,7 @@ def images(dateien):
                     if s in ("kritisch", "hoch"):
                         art[k] += 1
                         offen[image] += k == "ohne Korrektur"
+                    unbewertet[image] += s == "ohne Bewertung" and k == "Korrektur"
                     p = paket.get("package", {})
                     details.append((s, k, p.get("ecosystem"), p.get("name"), p.get("version"),
                                     ",".join(gruppe.get("ids") or [])))
@@ -132,7 +149,10 @@ def images(dateien):
     zahlen["hoch/kritisch ohne Korrektur"] = art["ohne Korrektur"]
     zahlen.update({f"hoch/kritisch ohne Korrektur, Image {image}": anzahl for image, anzahl in offen.items()})
     zahlen["hoch/kritisch in Sprachpaketen des Betriebssystems"] = art["über Betriebssystem"]
-    return zahlen, art["Korrektur"] > 0, details
+    zahlen.update({f"ohne Bewertung mit Korrektur, Image {image}": anzahl for image, anzahl in unbewertet.items()})
+    leer = sum(not system[image] for image in offen)
+    zahlen["Images ohne gelesene Systempakete"] = leer
+    return zahlen, art["Korrektur"] > 0 or leer > 0, details
 
 
 def semgrep(datei):
@@ -155,42 +175,55 @@ def semgrep(datei):
     zahlen = {f"eigene Regeln {g}": eigene[g] for g in ("ERROR", "WARNING", "INFO")}
     zahlen.update({f"Regelwerk {g}": fremde[g] for g in ("ERROR", "WARNING", "INFO")})
     zahlen["Ladefehler"] = fehler
-    return zahlen, eigene["ERROR"] > 0 or fehler > 0, details
+    gelesen = len((daten.get("paths") or {}).get("scanned") or [])
+    zahlen["gelesene Dateien"] = gelesen
+    return zahlen, eigene["ERROR"] > 0 or fehler > 0 or gelesen == 0, details
 
 
 def spotbugs(dateien):
     """Meldungen der Kategorie SECURITY je Ranggruppe (SpotBugs: 1 = am gefährlichsten)."""
-    zaehler, details = Counter(), []
+    zaehler, details, unvollstaendig = Counter(), [], 0
     for datei in dateien:
-        for bug in ET.parse(datei).getroot().iter("BugInstance"):
+        wurzel = ET.parse(datei).getroot()
+        plugin = any(p.get("id") == FINDSECBUGS and p.get("enabled") == "true" for p in wurzel.iter("Plugin"))
+        klassen = sum(int(z.get("total_classes", "0")) for z in wurzel.iter("FindBugsSummary"))
+        unvollstaendig += not plugin or klassen == 0
+        for bug in wurzel.iter("BugInstance"):
             rang = int(bug.get("rank", "20"))
             for name, von, bis in RAENGE:
                 if von <= rang <= bis:
                     zaehler[name] += 1
             klasse = bug.find("Class")
             details.append((rang, bug.get("type"), klasse.get("classname") if klasse is not None else None))
-    return {name: zaehler[name] for name, _, _ in RAENGE}, zaehler["Rang 1–4"] > 0, details
+    zahlen = {name: zaehler[name] for name, _, _ in RAENGE}
+    zahlen["Berichte ohne FindSecBugs oder ohne Klassen"] = unvollstaendig
+    return zahlen, zaehler["Rang 1–4"] > 0 or unvollstaendig > 0, details
 
 
 def ausnahmen(datei, heute=None):
-    """Jede Ausnahme braucht Kennung, Ablaufdatum (ignoreUntil) und Grund (reason)."""
+    """Nur IgnoredVulns, je mit Kennung, Ablaufdatum (ignoreUntil, höchstens 90 Tage voraus) und Grund (reason)."""
     with open(datei, "rb") as f:
         daten = tomllib.load(f)
     eintraege = daten.get("IgnoredVulns") or []
     heute = heute or datetime.now().astimezone()
+    fremd = len(set(daten) - {"IgnoredVulns"})
     fehlerhaft, abgelaufen = 0, 0
     for e in eintraege:
         bis = e.get("ignoreUntil")
-        if not e.get("id") or not str(e.get("reason", "")).strip() or bis is None:
+        if type(bis) is date:
+            bis = datetime(bis.year, bis.month, bis.day)
+        if set(e) != AUSNAHME_FELDER or not e["id"] or not str(e["reason"]).strip() or not isinstance(bis, datetime):
             fehlerhaft += 1
             continue
-        if isinstance(bis, datetime):
-            if bis.tzinfo is None:
-                bis = bis.astimezone()
-            if bis < heute:
-                abgelaufen += 1
-    zahlen = {"Ausnahmen": len(eintraege), "ohne Ablaufdatum oder Grund": fehlerhaft, "abgelaufen": abgelaufen}
-    return zahlen, fehlerhaft > 0, []
+        if bis.tzinfo is None:
+            bis = bis.astimezone()
+        if bis > heute + HOECHSTENS:
+            fehlerhaft += 1
+        elif bis < heute:
+            abgelaufen += 1
+    zahlen = {"Ausnahmen": len(eintraege), "unvollständig oder über 90 Tage": fehlerhaft, "abgelaufen": abgelaufen,
+              "andere Schlüssel": fremd}
+    return zahlen, fehlerhaft + fremd > 0, []
 
 
 def ausgeben(titel, zahlen, rot, details, mit_details):
@@ -214,9 +247,10 @@ def main(argv=None):
     parser.add_argument("art", choices=("abhaengigkeiten", "images", "semgrep", "spotbugs", "ausnahmen"))
     parser.add_argument("dateien", nargs="+")
     parser.add_argument("--details", action="store_true", help="nur lokal: Einzelheiten ausgeben")
+    parser.add_argument("--quellen", type=int, default=1, help="abhaengigkeiten: erwartete Anzahl Quellen mit Paketen")
     args = parser.parse_args(argv)
     if args.art == "abhaengigkeiten":
-        titel, ergebnis = "Abhängigkeiten", abhaengigkeiten(args.dateien)
+        titel, ergebnis = "Abhängigkeiten", abhaengigkeiten(args.dateien, args.quellen)
     elif args.art == "images":
         titel, ergebnis = "Images", images(args.dateien)
     elif args.art == "semgrep":

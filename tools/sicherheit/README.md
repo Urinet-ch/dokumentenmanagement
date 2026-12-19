@@ -5,8 +5,8 @@ auf `main` und in PRs, die diesen Ordner oder den Workflow ändern. Er gehört n
 
 | Datei | Zweck |
 | --- | --- |
-| `werkzeuge.env` | Versionen mit Prüfsumme bzw. Digest (OSV-Scanner, CycloneDX-Maven-Plugin, FindSecBugs, Semgrep-Image, Commit des Semgrep-Regelwerks) |
-| `osv-scanner.toml` | datierte Ausnahmen: `id`, `ignoreUntil` (höchstens 90 Tage), `reason` ohne Angriffsweg |
+| `werkzeuge.env` | Versionen: OSV-Scanner und FindSecBugs mit Prüfsumme, Semgrep-Image mit Digest, Semgrep-Regelwerk mit Commit, CycloneDX-Maven-Plugin nur mit Version (wie SpotBugs in den `pom.xml`) |
+| `osv-scanner.toml` | datierte Ausnahmen: `id`, `ignoreUntil` (höchstens 90 Tage), `reason` ohne Angriffsweg; andere Schlüssel sind ungültig |
 | `auswerten.py` | Zählungen je Stufe; rot nach den Regeln in `tech.md`, «Tests und Qualität» |
 | `spotbugs-sicherheit.xml` | Filter: nur Kategorie SECURITY (Maven-Profil `sicherheit` in Backend und `sftp`) |
 | `semgrep/archiv.yml` | eigene Regeln aus den nicht verhandelbaren Regeln; Regeltests in `semgrep/archiv.*` |
@@ -33,14 +33,14 @@ for p in backend deploy/infomaniak/sftp tools/drive_import tools/wissen_paket; d
     -DoutputFormat=json -DoutputName=bom -DincludeTestScope=false -Dquarkus.quinoa=false
   cp "$p/target/bom.json" "$AUS/$(basename "$p").cdx.json"
 done
-osv-scanner scan source --offline-vulnerabilities --download-offline-databases --no-resolve \
+osv-scanner scan source --offline-vulnerabilities --download-offline-databases --no-resolve --all-packages \
   --config tools/sicherheit/osv-scanner.toml --format json \
   -L "$AUS/backend.cdx.json" -L "$AUS/sftp.cdx.json" -L "$AUS/drive_import.cdx.json" -L "$AUS/wissen_paket.cdx.json" \
   -L frontend/package-lock.json -L wordpress/urinet-archiv-plugin/composer.lock \
   -L wordpress/urinet-archiv-plugin/package-lock.json \
   -L requirements.txt:tools/golden_synth/requirements.txt -L requirements.txt:tools/probelauf/requirements.txt \
   > "$AUS/abhaengigkeiten.json"
-python3 tools/sicherheit/auswerten.py abhaengigkeiten "$AUS/abhaengigkeiten.json" --details
+python3 tools/sicherheit/auswerten.py abhaengigkeiten --quellen 9 "$AUS/abhaengigkeiten.json" --details
 
 # SpotBugs mit FindSecBugs (JAR mit FINDSECBUGS_SHA256 prüfen)
 mvn -B -ntp -q -f backend/pom.xml -Psicherheit compile com.github.spotbugs:spotbugs-maven-plugin:spotbugs \
@@ -49,7 +49,7 @@ python3 tools/sicherheit/auswerten.py spotbugs backend/target/spotbugsXml.xml --
 ```
 
 Images wie im Workflow bauen, mit `docker save` als Archiv ablegen, mit `osv-scanner scan image --archive
---offline-vulnerabilities --download-offline-databases --config tools/sicherheit/osv-scanner.toml --format json` prüfen
+--offline-vulnerabilities --download-offline-databases --all-packages --config tools/sicherheit/osv-scanner.toml --format json` prüfen
 und mit `auswerten.py images … --details` auswerten. Die Ergebnisse heissen `image-NAME.json` (`api`, `api-werkzeuge`,
 `sftp`, `db`, `kc`); der Name steht in der Zählung je Image. Die Details nennen je Lücke, ob es in derselben Version des
 Betriebssystems eine Korrektur gibt; nur diese machen den Lauf rot (Req 4.5, geändert 07.12.2026).

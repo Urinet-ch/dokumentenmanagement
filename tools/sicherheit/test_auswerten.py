@@ -22,8 +22,11 @@ def osv(*gruppen):
 
 
 class Temp:
-    def __init__(self):
+    """Temporärer Ordner, den der Test am Ende aufräumt."""
+
+    def __init__(self, test):
         self.dir = tempfile.TemporaryDirectory()
+        test.addCleanup(self.dir.cleanup)
 
     def datei(self, name, inhalt):
         pfad = Path(self.dir.name) / name
@@ -43,7 +46,7 @@ class StufeTest(unittest.TestCase):
 
 class AbhaengigkeitenTest(unittest.TestCase):
     def setUp(self):
-        self.t = Temp()
+        self.t = Temp(self)
 
     def test_mittel_und_tief_bleiben_gruen(self):
         zahlen, rot, _ = auswerten.abhaengigkeiten([self.t.datei("a.json", osv("6.3", "3.7", ""))])
@@ -59,6 +62,14 @@ class AbhaengigkeitenTest(unittest.TestCase):
             [self.t.datei("a.json", osv("9.8")), self.t.datei("b.json", {"results": []})])
         self.assertTrue(rot)
         self.assertEqual(zahlen["kritisch"], 1)
+
+    def test_fehlende_quelle_oder_leeres_ergebnis_ist_rot(self):
+        datei = self.t.datei("a.json", osv("5.0"))
+        self.assertFalse(auswerten.abhaengigkeiten([datei], quellen=1)[1])
+        self.assertTrue(auswerten.abhaengigkeiten([datei], quellen=2)[1])
+        for leer in ({}, {"results": []}, {"results": [{"source": {"path": "x"}, "packages": []}]}):
+            with self.subTest(leer):
+                self.assertTrue(auswerten.abhaengigkeiten([self.t.datei("leer.json", leer)])[1])
 
 
 def image(*luecken, oekosystem="Debian:13", quelle="/x/image.tar"):
@@ -78,7 +89,7 @@ def image(*luecken, oekosystem="Debian:13", quelle="/x/image.tar"):
 
 class ImagesTest(unittest.TestCase):
     def setUp(self):
-        self.t = Temp()
+        self.t = Temp(self)
 
     def test_hoch_ohne_korrektur_bleibt_gruen(self):
         zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(("9.8", {"Debian:13": None})))])
@@ -124,21 +135,39 @@ class ImagesTest(unittest.TestCase):
         self.assertFalse(rot)
 
     def test_python_paket_des_betriebssystems_zaehlt_getrennt(self):
-        zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(
-            ("9.1", {"PyPI": "2.0"}), oekosystem="PyPI",
-            quelle="/usr/lib/python3/dist-packages/beispiel-1.0.dist-info/METADATA"))])
+        daten = image(("9.1", {"PyPI": "2.0"}), oekosystem="PyPI",
+                      quelle="/usr/lib/python3/dist-packages/beispiel-1.0.dist-info/METADATA")
+        daten["results"] += image(oekosystem="Ubuntu:24.04")["results"]
+        zahlen, rot, _ = auswerten.images([self.t.datei("i.json", daten)])
         self.assertFalse(rot)
         self.assertEqual(zahlen["hoch/kritisch in Sprachpaketen des Betriebssystems"], 1)
 
     def test_python_paket_ausserhalb_des_betriebssystems_ist_rot(self):
-        _, rot, _ = auswerten.images([self.t.datei("i.json", image(
-            ("9.1", {"PyPI": "2.0"}), oekosystem="PyPI", quelle="/opt/app/lib/beispiel-1.0.dist-info/METADATA"))])
-        self.assertTrue(rot)
+        daten = image(("9.1", {"PyPI": "2.0"}), oekosystem="PyPI", quelle="/opt/app/lib/beispiel-1.0.dist-info/METADATA")
+        daten["results"] += image(oekosystem="Ubuntu:24.04")["results"]
+        self.assertTrue(auswerten.images([self.t.datei("i.json", daten)])[1])
 
     def test_mittel_mit_korrektur_bleibt_gruen(self):
         zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(("5.0", {"Debian:13": "1.0-2"})))])
         self.assertFalse(rot)
         self.assertEqual(zahlen["mittel"], 1)
+
+    def test_ohne_bewertung_mit_korrektur_je_image_bleibt_gruen(self):
+        zahlen, rot, _ = auswerten.images([
+            self.t.datei("image-db.json", image(("", {"Debian:13": "1.0-2"}), ("", {"Debian:13": None}))),
+            self.t.datei("image-kc.json", image(("5.0", {"Debian:13": "1.0-2"})))])
+        self.assertFalse(rot)
+        self.assertEqual(zahlen["ohne Bewertung mit Korrektur, Image db"], 1)
+        self.assertEqual(zahlen["ohne Bewertung mit Korrektur, Image kc"], 0)
+
+    def test_image_ohne_gelesene_systempakete_ist_rot(self):
+        gut = self.t.datei("image-db.json", image(("5.0", {"Debian:13": None})))
+        self.assertFalse(auswerten.images([gut])[1])
+        for leer in ({"results": []}, image(("5.0", {"Go": None}), oekosystem="Go")):
+            with self.subTest(leer):
+                zahlen, rot, _ = auswerten.images([gut, self.t.datei("image-kc.json", leer)])
+                self.assertTrue(rot)
+                self.assertEqual(zahlen["Images ohne gelesene Systempakete"], 1)
 
     def test_ausgabe_nennt_keine_einzelheiten(self):
         ausgabe = io.StringIO()
@@ -151,12 +180,12 @@ class ImagesTest(unittest.TestCase):
 
 class SemgrepTest(unittest.TestCase):
     def setUp(self):
-        self.t = Temp()
+        self.t = Temp(self)
 
-    def daten(self, *treffer, errors=()):
+    def daten(self, *treffer, errors=(), gelesen=("p",)):
         return self.t.datei("s.json", {"results": [
             {"check_id": c, "path": "p", "start": {"line": 1}, "extra": {"severity": g, "metadata": m}}
-            for c, g, m in treffer], "errors": list(errors)})
+            for c, g, m in treffer], "errors": list(errors), "paths": {"scanned": list(gelesen)}})
 
     def test_eigene_error_regel_ist_rot(self):
         zahlen, rot, _ = auswerten.semgrep(self.daten(("tools.sicherheit.semgrep.archiv-shell-aufruf", "ERROR", {})))
@@ -174,15 +203,20 @@ class SemgrepTest(unittest.TestCase):
         _, rot, _ = auswerten.semgrep(self.daten(errors=[{"type": "Rule parse error"}]))
         self.assertTrue(rot)
 
+    def test_ohne_gelesene_dateien_ist_rot(self):
+        self.assertFalse(auswerten.semgrep(self.daten())[1])
+        self.assertTrue(auswerten.semgrep(self.daten(gelesen=()))[1])
+
 
 class SpotbugsTest(unittest.TestCase):
     def setUp(self):
-        self.t = Temp()
+        self.t = Temp(self)
 
-    def xml(self, *raenge):
+    def xml(self, *raenge, plugin="com.h3xstream.findsecbugs", aktiv="true", klassen=1):
         bugs = "".join(f'<BugInstance type="T" rank="{r}" priority="2"><Class classname="a.B"/></BugInstance>'
                        for r in raenge)
-        return self.t.datei("s.xml", f"<BugCollection>{bugs}</BugCollection>")
+        return self.t.datei("s.xml", f'<BugCollection><Project><Plugin id="{plugin}" enabled="{aktiv}"/></Project>'
+                                       f'{bugs}<FindBugsSummary total_classes="{klassen}"/></BugCollection>')
 
     def test_rang_fuenf_bleibt_gruen(self):
         zahlen, rot, _ = auswerten.spotbugs([self.xml(5, 12, 20)])
@@ -193,10 +227,16 @@ class SpotbugsTest(unittest.TestCase):
         _, rot, _ = auswerten.spotbugs([self.xml(4)])
         self.assertTrue(rot)
 
+    def test_ohne_findsecbugs_oder_ohne_klassen_ist_rot(self):
+        self.assertFalse(auswerten.spotbugs([self.xml()])[1])
+        for felder in ({"plugin": "anderes"}, {"aktiv": "false"}, {"klassen": 0}):
+            with self.subTest(felder):
+                self.assertTrue(auswerten.spotbugs([self.xml(**felder)])[1])
+
 
 class AusnahmenTest(unittest.TestCase):
     def setUp(self):
-        self.t = Temp()
+        self.t = Temp(self)
 
     def test_vollstaendige_und_abgelaufene_ausnahme(self):
         datei = self.t.datei("o.toml", '[[IgnoredVulns]]\nid = "GHSA-test"\nignoreUntil = 2026-01-31T00:00:00Z\n'
@@ -210,6 +250,29 @@ class AusnahmenTest(unittest.TestCase):
         _, rot, _ = auswerten.ausnahmen(datei)
         self.assertTrue(rot)
 
+    def ausnahme(self, bis="2027-03-01T00:00:00Z", davor="", zusatz=""):
+        datei = self.t.datei("o.toml", f'{davor}\n[[IgnoredVulns]]\nid = "GHSA-test"\nignoreUntil = {bis}\n'
+                                       f'reason = "Grund"\n{zusatz}\n')
+        return auswerten.ausnahmen(datei, heute=datetime(2026, 12, 19, tzinfo=timezone.utc))[1]
+
+    def test_andere_schluessel_sind_rot(self):
+        self.assertFalse(self.ausnahme())
+        for davor in ('[[PackageOverrides]]\nname = "beispiel"\nignore = true', 'ignoredvulns = []', 'GoVersionOverride = "1"'):
+            with self.subTest(davor):
+                self.assertTrue(self.ausnahme(davor=davor))
+        self.assertTrue(self.ausnahme(zusatz='IgnoreUntil = 2099-01-01'))
+
+    def test_ablaufdatum_hoechstens_90_tage_voraus(self):
+        self.assertFalse(self.ausnahme("2027-03-19T00:00:00Z"))
+        self.assertTrue(self.ausnahme("2027-03-19T00:00:01Z"))
+        self.assertTrue(self.ausnahme("2027-04-01"))
+
+    def test_ablaufdatum_muss_ein_datum_sein(self):
+        self.assertFalse(self.ausnahme("2027-03-01"))
+        for bis in ('"2027-03-01"', "20270301", "true", "07:30:00"):
+            with self.subTest(bis):
+                self.assertTrue(self.ausnahme(bis))
+
     def test_ablage_im_repo_ist_gueltig(self):
         _, rot, _ = auswerten.ausnahmen(str(Path(__file__).resolve().parent / "osv-scanner.toml"))
         self.assertFalse(rot)
@@ -217,7 +280,7 @@ class AusnahmenTest(unittest.TestCase):
 
 class AusgabeTest(unittest.TestCase):
     def test_ausgabe_nennt_keine_einzelheiten(self):
-        t = Temp()
+        t = Temp(self)
         ausgabe = io.StringIO()
         with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}), contextlib.redirect_stdout(ausgabe):
             code = auswerten.main(["abhaengigkeiten", t.datei("a.json", osv("7.5"))])
@@ -226,7 +289,7 @@ class AusgabeTest(unittest.TestCase):
         self.assertNotIn("GHSA-test", ausgabe.getvalue())
 
     def test_details_in_actions_gesperrt(self):
-        t = Temp()
+        t = Temp(self)
         with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_STEP_SUMMARY": ""}), \
                 contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
             auswerten.main(["abhaengigkeiten", t.datei("a.json", osv("1.0")), "--details"])
