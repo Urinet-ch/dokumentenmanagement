@@ -285,7 +285,7 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    snapshots_abrufen() {
      art="$1"
      mkdir -m 700 "$ARBEIT/$art" || return 1
-     python3 -c 'import datetime,json,re,sys; a=json.load(open(sys.argv[1])); assert a and all(re.fullmatch(r"[0-9a-f]{64}", x["id"]) for x in a); a=sorted(a,key=lambda x:datetime.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+(?=Z|[+-]\d{2}:\d{2}$)",r"\1",x["time"]).replace("Z","+00:00")),reverse=True)[:2] if sys.argv[2]=="lauf-snapshots" else a; [print(x["id"]) for x in a]' \
+     python3 -c 'import datetime,json,re,sys; a=json.load(open(sys.argv[1])); assert a and all(re.fullmatch(r"[0-9a-f]{64}", x["id"]) for x in a); a=sorted(a,key=lambda x:datetime.datetime.fromisoformat(re.sub(r"\.\d+","",x["time"]).replace("Z","+00:00")),reverse=True)[:2] if sys.argv[2]=="lauf-snapshots" else a; [print(x["id"]) for x in a]' \
        "$ARBEIT/$art.json" "$art" > "$ARBEIT/$art.ids" || return 1
      test -s "$ARBEIT/$art.ids" || return 1
      while IFS= read -r id; do
@@ -301,7 +301,7 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    snapshots = json.loads(pathlib.Path(sys.argv[1]).read_text())
    geladen = set(pathlib.Path(sys.argv[2]).read_text().splitlines())
    assert all(re.fullmatch(r"[0-9a-f]{64}", s["id"]) for s in snapshots)
-   snapshots.sort(key=lambda s: datetime.datetime.fromisoformat(re.sub(r"(\.\d{6})\d+(?=Z|[+-]\d{2}:\d{2}$)", r"\1", s["time"]).replace("Z", "+00:00")), reverse=True)
+   snapshots.sort(key=lambda s: datetime.datetime.fromisoformat(re.sub(r"\.\d+", "", s["time"]).replace("Z", "+00:00")), reverse=True)
    naechster = next((s["id"] for s in snapshots if s["id"] not in geladen), None)
    if naechster is None:
        sys.exit("Kein älterer Lauf-Snapshot vorhanden.")
