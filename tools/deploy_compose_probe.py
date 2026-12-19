@@ -804,7 +804,7 @@ exit "$status"
     print("Vorversionsmandant angelegt.")
 
 
-def api_bereit(project, override, compose_file):
+def api_bereit(project, override, compose_file, *, management=False):
     ende = time.monotonic() + 30
     while time.monotonic() < ende:
         result = subprocess.run(
@@ -816,7 +816,7 @@ def api_bereit(project, override, compose_file):
                 "api",
                 "bash",
                 "-c",
-                "exec 3<>/dev/tcp/127.0.0.1/8080 && "
+                f"exec 3<>/dev/tcp/127.0.0.1/{9000 if management else 8080} && "
                 "printf 'GET /q/health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3",
                 compose_file=compose_file,
             ),
@@ -1039,7 +1039,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
             starte_und_warte(project, override, "mailpit", compose_file)
         starte_und_warte(project, override, "werkzeuge", compose_file)
         starte_und_warte(project, override, "api", compose_file)
-        api_bereit(project, override, compose_file)
+        api_bereit(project, override, compose_file, management=True)
         if upgrade:
             print(f"Unterbruch bis Readiness nach dem Upgrade: {time.monotonic() - unterbruch_start:.1f} Sekunden.")
             time.sleep(6)
@@ -1085,7 +1085,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
             else:
                 print(f"Vorversions-API nach der Migration nicht bereit: {rueckweg_fehler}")
             starte_und_warte(project, head_override, "api", head_compose)
-            api_bereit(project, head_override, head_compose)
+            api_bereit(project, head_override, head_compose, management=True)
             if not alte_version_bereit:
                 raise ProbeFehler("Rückweg mit der Vorversion war nach der Migration nicht bereit.")
             if mandant_pruefung_abweichend:

@@ -107,10 +107,10 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
    export ARCHIV_TOKEN_DATEI='<token-datei-der-rolle>'
    python3 tools/last/suche.py --url '<interne-api-url>' --modus volltext \
      --anzahl 20 --parallel 4 --json
-   curl -fsS '<interne-api-url>/q/metrics' > '<neues-vorher.prom>'
+   docker compose -p archiv-last -f '<mess-compose>' exec -T api bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r status <&3; [[ $status == *" 200 "* ]] || exit 1; while IFS= read -r zeile <&3 && [[ $zeile != $'\''\r'\'' ]]; do :; done; cat <&3' > '<neues-vorher.prom>'
    python3 tools/last/suche.py --url '<interne-api-url>' --modus volltext \
      --anzahl 500 --parallel 4 --ohne-bestandsabfrage --json
-   curl -fsS '<interne-api-url>/q/metrics' > '<neues-nachher.prom>'
+   docker compose -p archiv-last -f '<mess-compose>' exec -T api bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r status <&3; [[ $status == *" 200 "* ]] || exit 1; while IFS= read -r zeile <&3 && [[ $zeile != $'\''\r'\'' ]]; do :; done; cat <&3' > '<neues-nachher.prom>'
    python3 tools/last/serverauswertung.py suche '<neues-vorher.prom>' \
      '<neues-nachher.prom>' --fenster-s '<gemessene-sekunden>'
    ```
@@ -255,8 +255,8 @@ Standard ausserhalb des Messprojekts bleibt aus.
 Das URI-Tag ist relativ zu `quarkus.rest.path=/api/v1`, nicht die vollständige
 HTTP-Adresse. Vor dem Messblock prüfen, ob der Timer mit den Grenzen erscheint.
 
-Nach dem Aufwärmen und unmittelbar nach jedem einzelnen Lastblock intern
-`GET http://api:8080/q/metrics` speichern (neue Dateien, Rechte 600).
+Nach dem Aufwärmen und unmittelbar nach jedem einzelnen Lastblock Kennzahlen wie oben
+im API-Container speichern (neue Dateien, Rechte 600).
 Zwischen den beiden Abrufen keine fremden Uploads oder Suchen. Methoden und
 HTTP-Status trennt die Auswertung. Der Timer kann auch Empfang/Framework-Anteile
 enthalten: Eine erfolgreiche Grenzprüfung ist konservativ; ein verfehlter Wert

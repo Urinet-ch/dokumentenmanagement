@@ -33,6 +33,15 @@ def fuehre_probe_aus(command, timeout):
 
 
 class DeployComposeProbeTest(unittest.TestCase):
+    def test_api_bereit_prueft_je_version_die_passende_schnittstelle(self):
+        for management, port in ((False, 8080), (True, 9000)):
+            with self.subTest(management=management), patch.object(
+                probe.subprocess, "run",
+                return_value=subprocess.CompletedProcess(["docker"], 0, stdout="HTTP/1.0 200 OK"),
+            ) as run:
+                probe.api_bereit("kbdep-test", Path("override"), Path("compose"), management=management)
+                self.assertIn(f"/dev/tcp/127.0.0.1/{port}", " ".join(run.call_args.args[0]))
+
     def test_app_image_baut_mit_werkzeugdatei_im_isolierten_kontext(self):
         with tempfile.TemporaryDirectory() as verzeichnis, patch.object(probe, "ausfuehren") as run:
             backend = Path(verzeichnis) / "backend"

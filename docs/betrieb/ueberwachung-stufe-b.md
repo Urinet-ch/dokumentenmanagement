@@ -144,14 +144,14 @@ richten keine Alarme ein und ersetzen keine unabhängige Prüfung der laufenden 
 3. Interne Readiness und Kennzahlen direkt innerhalb des API-Containers lesen:
 
    ```sh
-   docker exec "$(docker ps -q --filter label=com.docker.compose.project=archiv --filter label=com.docker.compose.service=api)" bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /q/health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; cat <&3'
+   docker exec "$(docker ps -q --filter label=com.docker.compose.project=archiv --filter label=com.docker.compose.service=api)" bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; cat <&3'
    ```
 
    Erwartet: HTTP 200 und JSON mit Status `UP`; bei Fehler, fehlendem Container oder mehreren Treffern ist die
    Prüfung fehlgeschlagen. Die Antwort kann interne Details enthalten und gehört nicht ins Repo.
 
    ```sh
-   docker exec "$(docker ps -q --filter label=com.docker.compose.project=archiv --filter label=com.docker.compose.service=api)" bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; cat <&3' | grep -E '^HTTP/|^archiv_(auftraege|dokumente|eingangskorb|jvm_speicher_prozent|ki_feld_)|^mail_versand_(konfiguriert|anmeldung_ok|letzter_erfolg_sekunden)'
+   docker exec "$(docker ps -q --filter label=com.docker.compose.project=archiv --filter label=com.docker.compose.service=api)" bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; cat <&3' | grep -E '^HTTP/|^archiv_(auftraege|dokumente|eingangskorb|jvm_speicher_prozent|ki_feld_)|^mail_versand_(konfiguriert|anmeldung_ok|letzter_erfolg_sekunden)'
    ```
 
    Erwartet: HTTP 200 und nach dem Erhebungstakt Reihen für jeden aktiven Mandanten und die JVM-Pools mit Maximum.
