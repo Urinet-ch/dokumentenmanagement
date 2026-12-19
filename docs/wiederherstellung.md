@@ -16,72 +16,154 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
 
 ## Wiederaufbau auf einer neuen VPS
 
-**Anlass und Verantwortung:** Fabian entscheidet über den Neuaufbau, koordiniert Betreiber und Inhaber-Zugänge
-und gibt den Betrieb nach den Prüfungen frei. Die Zielzeit beträgt **einen Arbeitstag** ab Entscheid bis Health UP
-mit den Daten der letzten Sicherung (Spec 01, Req 16.31); sie ist ein Ziel, kein gemessener Nachweis. Die neue VPS
-ist ein Ersatz im Notfall, keine Änderung des regulären Plattformentscheids
+**Anlass und Verantwortung:** Der im privaten Notfallformular bezeichnete Notfallkontakt übernimmt den Ablauf,
+verwendet den dort verwahrten Notfallsatz und entscheidet über die Betriebsfreigabe. Fabian ist keine Voraussetzung.
+Die Zielzeit beträgt **einen Arbeitstag** ab Entscheid bis Health UP mit den Daten der letzten Sicherung
+(Spec 01, Req 16.31); sie ist ein Ziel, kein gemessener Nachweis. Die neue VPS ist ein Ersatz im Notfall, keine
+Änderung des regulären Plattformentscheids
 ([ADR-020](adr/ADR-020-produktiv-auf-bestehender-vps.md)).
 
-Die folgenden Schritte sind in Reihenfolge auszuführen. «Infra» bezeichnet das private Repository
-`infomaniak-vps`; seine Einzelheiten und Betriebswerte bleiben dort. Fehlen Zugänge, ein belegter Arbeitsschritt
-oder ein Prüfnachweis, nicht improvisieren: Vorgang offen halten und Fabian informieren. Bis zur Freigabe keine
-Nutzerzugriffe oder neuen Eingänge zulassen.
+Die Schritte sind für den Notfallkontakt geschrieben. Bezeichnungen, Adressen, Konten und Zugangswerte kommen
+ausschliesslich aus den Feldern des privaten [Notfallformulars](notfall/notfallunterlagen.md) und den dort
+bezeichneten Anbieteroberflächen; sie werden nicht in dieses Repository übertragen. Befehle mit `<…>` sind
+Vorlagen: vor dem Ausführen die Platzhalter durch Werte aus diesen privaten Unterlagen ersetzen. Ausgabe,
+Exit-Code und Ergebnis mit Datum und Lauf-ID protokollieren, nie mit Werten oder Dokumentinhalten.
 
-1. **Ausfall und Grundlage – Fabian/Betreiber.** Ausfall und Entscheid festhalten; Notfallunterlagen und letzte
-   geeignete Sicherung verfügbar machen. Neue VPS beim vorgesehenen Anbieter bereitstellen und die Infrastruktur
-   nach Infra-README «Einrichten», `bootstrap.sh` und `einrichten.sh` aufbauen: Grundsystem, Containerplattform,
-   Firewall, Deploy-Zugang, Proxy, Archivnetz und Plattformregeln. Ressourcen und Schutzmassnahmen der gewählten
-   Plattform vor dem Einsatz abgleichen. Quellen: Infra-README «Einrichten» und «Netze»;
-   [Notfallunterlagen](notfall/notfallunterlagen.md), [ADR-020](adr/ADR-020-produktiv-auf-bestehender-vps.md).
-2. **Namensdienst und Zertifikate – Betreiber.** DNS auf das Ersatzsystem umstellen und Auflösung prüfen;
-   Proxy und automatische Zertifikatsausstellung einrichten und gültige Zertifikate für App und Anmeldung prüfen.
-   Änderungen koordiniert vor Freigabe vornehmen. Quelle: Infra-README «Einrichten» und Proxy-Einrichtung.
-3. **Zugänge und Einstellungen – Fabian/Betreiber.** Deploy-Ziel und dessen vertrauenswürdige Identität im
-   vorgesehenen GitHub-Environment einstellen; benötigte Secrets aus geschützter Quelle dort bereitstellen,
-   Einstellungen anhand des Deploy-Workflows und des Vorflugs prüfen. Geheimnisse bleiben aus Repository und
-   Protokoll heraus und werden der Anwendung als Secret-Dateien zugeführt. Manifest- und Datenschlüssel sowie
-   alle für den bisherigen Bestand erforderlichen Zugänge unverändert bereitstellen; nicht ersatzweise neue
-   Schlüssel für bestehende Daten verwenden. Quellen: [Deploy-Environment](betrieb/deploy-environment.md),
-   [Vorflug](betrieb/vorflug.md), [Notfallunterlagen](notfall/notfallunterlagen.md) und
-   [Schlüsselwechsel](geheimnisse-rotieren.md).
-4. **Zielumgebung und Deploy – Betreiber.** Den passenden freigegebenen Anwendungsstand ausschliesslich über
-   den Deploy-Workflow bereitstellen; Datenbankinitialisierung, Dienste und Werkzeug-Dienst prüfen. Für den
-   Datenimport Anwendungsschreibzugriffe und Eingänge gesperrt halten; Keycloak für den Realm-Import anhalten.
-   Schema und Versionen müssen zum gewählten Sicherungsstand passen. Quellen: Deploy-Workflow
-   `.github/workflows/infomaniak-deploy.yml`, `deploy/infomaniak/compose.yml` und
-   [Deploy-Rückweg](betrieb/deploy-rollback.md). **Offen:** Ein vollständig belegter Ablauf, der einen
-   frischen Deploy bis zum abgeschotteten Restore-Zustand führt, ist hier nicht nachgewiesen.
-5. **Sicherung und Datenbanken – Betreiber.** Vollständigen, zusammengehörigen Sicherungsstand aus der
-   Zweitkopie bereitstellen, Herkunft und Prüfsummen nach «Reihenfolge» unten prüfen und geschützt entschlüsseln.
-   Archiv- und Keycloak-Datenbank sowie Realm nach dieser Reihenfolge in vorbereitete Ziele einspielen;
-   Rollen, Rechte und Anmeldestand prüfen. Ein bestehender intakter Bestand wird nicht überschrieben.
-   Quellen: [Sicherung](../deploy/backup/README.md), Infra-README «Tägliche Archiv-Sicherung und Abholung»
-   und «Reihenfolge» unten. **Offen:** Der vollständige Abruf aus der Zweitkopie und die unabhängige
-   Manifestprüfung bei noch nicht verfügbarer Datenbank sind für den Notfall nicht durchgängig belegt.
-   Ohne ausreichenden Nachweis keine Freigabe.
-6. **Bucket – Betreiber/Inhaber.** Den bestehenden Bucket und den vorgesehenen App-Zugang prüfen. Nur falls der
-   Bestand nicht verfügbar ist, einen neuen leeren Bucket vorbereiten und die vollständige Exportkette nach
-   «Reihenfolge» unten wiederherstellen. Versionierung, Object Lock, Bestand und Sperren prüfen; produktive
-   Sperren nie verkürzen. Einen intakten Bucket nicht überschreiben. Quellen:
-   [ADR-008](adr/ADR-008-sicherung-zweitkopie.md), [Sicherung](../deploy/backup/README.md) und «Reihenfolge» unten.
-7. **Eingänge und Dienste – Betreiber.** Anmeldung und Rechte, Postfach- und Scanner-Zuordnung sowie den
-   SFTP-Eingang anhand der freigegebenen Einstellungen wiederherstellen und mit synthetischen Daten prüfen.
-   SFTP-Freigaben und vertrauenswürdige Identität nach Infra-README «SFTP von aussen» prüfen; Scanner-Identität
-   bei Ersatz kontrolliert aktualisieren. Quellen: [Scan-Eingang](verfahren/scan-eingang.md),
-   [Sammelpostfach](betrieb/sammelpostfach.md), Infra-README «SFTP von aussen».
-8. **Zweitkopie und Überwachung – Betreiber.** Sicherung und geschützte Abholung nach Infrastruktur-Vorgaben
-   wieder einrichten, vollständigen Sicherungslauf und Lesbarkeit der Zweitkopie nachweisen; anschliessend
-   Restore-Probe, Hash-Spiegel, Alarmierung und Überwachung einschliesslich Werkzeug-Dienst prüfen. Den
-   täglichen Zugang und den zweiten Schlüssel zum manuellen Ausdünnen getrennt halten; Bucket-Zuwächse nicht
-   ausdünnen. Quellen: Infra-README «Tägliche Archiv-Sicherung und Abholung», «Restore-Probe» und «Monitoring»;
-   [Alarme](alarme.md), [ADR-008](adr/ADR-008-sicherung-zweitkopie.md).
-   **Offen:** Wiederkehrender vollständiger Betriebsnachweis von Zweitkopie und Restore-Probe.
-9. **Abschluss – Fabian/Betreiber.** Health und Zertifikate, Anmeldung je Rolle und Mandant, Eingänge,
-   Dokumentbestand und Stichproben, Prüfsummen, Sperren, Manifestkette und Zeitstempel prüfen. Prüflauf und
-   Sicherungs- sowie Alarmnachweise dokumentieren; spätere Löschfolgen vor Nutzerzugriff abgleichen. Erst nach
-   geklärten Abweichungen und dokumentierter Freigabe Eingänge und Nutzerzugriff öffnen. Quellen:
-   [Mandant prüfen](betrieb/mandant-pruefen.md), [Alarme](alarme.md), «Reihenfolge» unten und
-   [Löschfolgen nach Restore](betrieb/loeschfolgen-nach-restore.md).
+**Wichtige Grenze:** Das App-Repository enthält weder einen geprüften Schritt-für-Schritt-Abruf der
+Produktionssicherung aus dem restic-Zweitstand noch einen freigegebenen Weg, damit ein Laie auf einer leeren
+VPS den abgeschotteten Restore-Stack erzeugt und Datenbanken, Realm und Bucket produktiv einspielt. Die
+Restore-Probe und lokale Restore-Übung sind keine Produktionswiederherstellung. Darum sind die folgenden
+Prüfschritte keine Behauptung, dass ein Nicht-Techniker heute den kompletten Wiederaufbau selbständig
+abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvisieren und nicht freigeben.
+
+1. **Notfall eröffnen und Zugang prüfen – Notfallkontakt.** Nichts am Bestand ändern und neue Eingänge
+   anhalten lassen. Das Formular mit der Inventarliste öffnen und sicherstellen, dass der versiegelte Satz,
+   ein benannter Ersatzkontakt und die Zugänge für Infrastruktur, Deploy, Speicher und Zweitkopie verfügbar
+   sind. **Befehl:** keiner; das ist eine physische Übergabe. **Danach:** alle benötigten Felder sind auffindbar
+   und die Identität des Notfallkontakts ist geklärt. **Abweichung:** Bei fehlendem oder nur über eine nicht
+   erreichbare Person erhältlichem Zugang stoppen; über den im privaten Formular bezeichneten Ersatzkontakt
+   eskalieren. Keine Schlüssel oder Zugangswerte in ein Ticket kopieren.
+2. **VPS und Grundsystem – Notfallkontakt mit Infrastrukturhilfe.** Im vorgesehenen Anbieterportal eine
+   Ersatz-VPS bereitstellen und das private Infra-Repository gemäss dessen README «Einrichten» verwenden.
+   Die dort dokumentierten `bootstrap.sh` und `einrichten.sh` sind Infrastrukturwerkzeuge, keine
+   App-Repository-Befehle. **Befehl:** exakt nach der freigegebenen privaten Infrastruktur-Anleitung; hier
+   bewusst nicht wiederholt, weil sie Zugangswerte und Serverbetrieb betrifft. **Danach:** Infrastruktur-
+   Anleitung meldet Erfolg; deren dokumentierte Prüfungen zu Grundsystem, Proxy, Firewall, Deploy-Zugang,
+   Netz und Ressourcen bestehen. **Abweichung:** Nicht auf gut Glück nochmals ausführen und keine eigenen
+   Serverbefehle ableiten; am letzten dokumentierten Prüfschritt stoppen und die bezeichnete
+   Infrastrukturhilfe beiziehen. Ein vollständiger Laienablauf ist hier nicht belegt.
+3. **DNS und Zertifikate – Notfallkontakt mit Infrastrukturhilfe.** DNS-Einträge im geschützten
+   Anbieterportal gemäss privater Infrastruktur-Anleitung auf den Ersatz richten. **Befehl:** keiner für das
+   Anbieterportal; es ist keine repo-eigene DNS- oder Zertifikats-CLI dokumentiert. **Danach:** die
+   dokumentierte Infra-Prüfung bestätigt die vorgesehenen DNS-Ziele und der Proxy weist gültige Zertifikate
+   für App und Anmeldung aus. **Abweichung:** Einträge nicht raten oder weitere Namen hinzufügen; DNS- und
+   Zertifikatsfreigabe zurückstellen und Infrastrukturhilfe einschalten. Quelle: Infra-README,
+   «Einrichten» und Proxy-Einrichtung.
+4. **Deploy-Voraussetzungen – Notfallkontakt.** Deploy-Ziel und vertrauenswürdige Identität anhand der
+   privaten Notfallunterlagen in der vorgesehenen GitHub-Umgebung eintragen; bestehende Schlüssel nicht
+   rotieren und keine neuen Ersatzschlüssel für vorhandene verschlüsselte Daten verwenden.
+   **Befehl:** `tools/wechsel/vorflug.sh --repo Urinet-ch/dokumentenmanagement`
+   **Danach:** Exit `0`; alle Pflichtfelder sind `OK`, optionale Hinweise sind verstanden.
+   **Abweichung:** Bei Exit `1` oder `2`, einem `FEHLT` oder nicht verstandenen Hinweis nicht deployen;
+   zuerst den bezeichneten Zugang beziehungsweise das Feld korrigieren. Geheimnisse bleiben in der
+   vorgesehenen Secret-Verwaltung. Quellen: [Vorflug](betrieb/vorflug.md),
+   [Deploy-Environment](betrieb/deploy-environment.md) und
+   [Schlüsselrotation](geheimnisse-rotieren.md).
+5. **Abgeschotteten Zielstand bereitstellen – ausdrücklich offen.** Der einzige dokumentierte
+   App-Deploy ist `.github/workflows/infomaniak-deploy.yml`; er ist ein regulärer Produktionsdeploy, kein
+   Restore-Modus. Es gibt hier weder einen Workflow-Eingang, der eine leere neue VPS sicher bis zu einem
+   abgeschotteten Restore-Ziel vorbereitet, noch einen belegten Befehl zum Anhalten der neuen Eingänge bis
+   zum Restore. **Befehl:** keinen ausführen. **Danach:** noch kein Ziel für Produktivdaten.
+   **Abweichung:** An dieser Stelle zwingend stoppen und den fehlenden, fachkundig geprüften
+   Wiederaufbauweg herstellen lassen. Nicht den regulären Deploy-Workflow als Ersatz auslösen und kein
+   `docker compose up` auf einer VPS ausführen. Quelle: `.github/workflows/infomaniak-deploy.yml`,
+   `deploy/infomaniak/compose.yml`, [Deploy-Rückweg](betrieb/deploy-rollback.md).
+6. **Sicherungsstand beziehen – Notfallkontakt, abhängig vom Ausfallort.** Ist die ursprüngliche VPS noch
+   verfügbar, kann der archivierte VPS-Abrufweg die dort vollständigen Läufe auflisten und ein Laufarchiv
+   ausgeben. **Befehle** (privaten Abholschlüssel, Ziel und Lauf-ID ausschliesslich aus dem privaten
+   Formular einsetzen):
+
+   ```sh
+   ssh -i <privater-Abholschluessel> deploy@<bisheriges-Ziel> archiv liste
+   ssh -i <privater-Abholschluessel> deploy@<bisheriges-Ziel> archiv <lauf-id> > <geschuetztes-laufarchiv>
+   ```
+
+   **Danach:** `archiv liste` enthält den vollständigen Lauf; der Abruf endet mit Exit `0` und liefert das
+   Laufarchiv. **Abweichung:** leere Liste, nicht vollständiger Lauf oder anderer Exit-Code bedeutet
+   abbrechen. Das ist ein Abruf vom ursprünglichen VPS, keine Zweitkopie. Falls diese VPS ausgefallen ist,
+   endet der im App-Repository dokumentierte Abruf hier: `deploy/backup/taeglich.sh` erzeugt nur den
+   verschlüsselten Export und implementiert keinen Transport oder Zweitkopie-Download. **Befehl für den
+   Abruf aus restic:** im App-Repository nicht vorhanden; nicht selbst ableiten. Ohne bestätigten,
+   dokumentierten Zweitkopie-Abruf keine Wiederherstellung.
+7. **Lauf nachweisen und Chiffrate prüfen – nur bei vorhandenem Laufarchiv.** Im geschützten
+   Arbeitsverzeichnis das vollständige Archiv entpacken; das Ziel darf nicht öffentlich zugänglich sein.
+   **Befehle:**
+
+   ```sh
+   mkdir -m 700 <geschuetztes-laufverzeichnis>
+   tar -tzf <geschuetztes-laufarchiv>
+   tar -xzf <geschuetztes-laufarchiv> -C <geschuetztes-laufverzeichnis> --no-same-owner
+   cd <geschuetztes-laufverzeichnis>
+   sha256sum --strict --check SHA256SUMS
+   ```
+
+   Vor dem Entpacken die Dateiliste prüfen; bei unerwarteten Pfaden oder Dateien stoppen. Danach das Archiv
+   ausschliesslich in das neu erstellte geschützte Verzeichnis entpacken. Falls `sha256sum` fehlt, lautet
+   die im Restore-Skript unterstützte Alternative `shasum -a 256 --strict -c SHA256SUMS`. **Danach:**
+   Archiv enthält `FERTIG`, `LAUF-MANIFEST` und `SHA256SUMS`; alle Summen enden mit `OK`. Das
+   Lauf-Manifest ordnet jede benötigte Chiffrat-Summe
+   eindeutig zu. **Abweichung:** bei fehlender Datei, fehlendem `FERTIG`, unklarer Zuordnung oder einer
+   falschen Prüfsumme sofort stoppen; nicht entschlüsseln und keine Sicherung freigeben. Die in dieser
+   Anleitung beschriebenen Prüfsummen belegen noch nicht unabhängig die Signatur der Manifeste.
+8. **Manifest ohne Datenbank prüfen – nur bei bereitgestellter Ablage.** Das App-Kommando unterstützt
+   ausdrücklich den Betrieb ohne Datenbank und benötigt dann einen Mandantencode. Auf einem freigegebenen,
+   abgeschotteten Kommando-Container mit dem gewählten Compose-Stand und den geschützten Schlüsseln:
+
+   ```sh
+   docker compose --file <bereitgestellte-compose-datei> run --rm --no-deps -T \
+     -l traefik.enable=false api sh -c \
+     'exec java ${JAVA_OPTS_APPEND:-} -jar /deployments/quarkus-run.jar "$@"' \
+     archiv manifest pruefen <datum-JJJJ-MM-TT> --mandant <code> --ohne-datenbank
+   ```
+
+   Für einen Zeitraum kann unmittelbar nach dem Startdatum ein Enddatum ergänzt werden. **Danach:** Exit
+   `0`, `Ergebnis: gültig` und für jeden geprüften Tag ein Manifest ohne Fehler. **Abweichung:** Exit `1`,
+   `2` oder `3`, fehlende Tage oder ein nicht verstandener Befund sperren die Wiederherstellung.
+   `--ohne-datenbank` prüft Signatur und Zeitstempel aus der Ablage, nicht gegen die im Dump
+   festgehaltenen Datenbankmanifeste. Der Befehl ist im App-Quelltext und in
+   [Manifest-Schlüssel](manifest-schluessel.md) belegt; seine Ausführung mit einer aus der Zweitkopie
+   bereitgestellten Ablage ist nicht als produktiver Ablauf getestet.
+9. **Datenbank, Realm und Bucket wiederherstellen – nur nach Schliessung der offenen Schritte 5 und 6.**
+   Die vorhandene Reihenfolge «Snapshots auswählen und prüfen», «Prüfsummen prüfen und Artefakte
+   entschlüsseln», «Datenbanken und Realm wiederherstellen» und «Bucket und Sperren wiederherstellen»
+   unten enthält die konkreten App-Befehle. Sie setzen ein korrekt abgeschottetes, frisch initialisiertes
+   Ziel und vollständig bereitgestellte, zusammengehörige Artefakte voraus. **Befehl:** die dort
+   angegebenen `age`, `pg_restore`, `kc.sh import` und `archiv sicherung wiederherstellen`-Befehle;
+   niemals `--kappen`. **Danach:** alle Schritte beenden sich erfolgreich; Datenbank, Realm und Bucket
+   stammen aus demselben geprüften Lauf; Sperren entsprechen dem Inventar. **Abweichung:** Ziel nicht
+   nochmals befüllen oder überschreiben. Ein Teilrestore ist kein fortsetzbarer Restore; neuen leeren
+   Ziel-Bucket und Unterstützung gemäss privatem Notfallformular organisieren.
+10. **Abschluss und Freigabe – Notfallkontakt.** Nach erfolgreichem Restore die vorhandene Prüffolge
+    ausführen:
+
+   ```sh
+   docker compose --file <bereitgestellte-compose-datei> run --rm --no-deps -T \
+     -l traefik.enable=false api sh -c \
+     'exec java ${JAVA_OPTS_APPEND:-} -jar /deployments/quarkus-run.jar "$@"' \
+     archiv sicherung prueflauf --mandant <code>
+   ```
+
+   **Danach:** Exit `0`, keine Abweichung im Prüflauf; Anmeldung, Dokumentbestand und Erreichbarkeit sind
+   separat nach dem [Mandanten-Prüfablauf](betrieb/mandant-pruefen.md) nachgewiesen. **Abweichung:** bei
+   einem Fehler oder fehlendem Nachweis keine Nutzerzugriffe oder Eingänge öffnen. Der Notfallkontakt hält
+   die Nichtfreigabe fest und lässt die Ursache über die im privaten Formular bezeichnete Unterstützung
+   klären; Freigabe erst nach vollständiger Prüfung. Health-UP allein reicht nicht.
+
+Die folgenden Zusatzdienste bleiben ebenfalls Voraussetzung für die Betriebsfreigabe: SFTP- und
+Mail-Eingänge sowie Alarmierung, Sicherung und Überwachung anhand der privaten Infrastruktur-Anleitung
+wieder einrichten und prüfen. Für diese VPS-Neueinrichtung sind in diesem App-Repository keine
+selbständigen Shell-Befehle samt erwarteter Ausgabe dokumentiert. Kein Ersatzkommando raten; bis diese
+Lücke durch ein geprüftes Verfahren geschlossen und der Nachweis erbracht ist, bleibt der Betrieb gesperrt.
 
 ## Reihenfolge
 

@@ -12,7 +12,7 @@
 3. [Bestätigen und Archivieren](#3-bestätigen-und-archivieren)
 4. [Zugriffe und Kontrollen](#4-zugriffe-und-kontrollen)
 5. [Ausnahmen und Notfall](#5-ausnahmen-und-notfall)
-6. [Offen für Fabian](#offen-für-fabian)
+6. [Noch auszuführen](#noch-auszuführen)
 
 ## 1. Zweck und Geltungsbereich
 
@@ -85,17 +85,20 @@ Nach gescheiterter Verarbeitung bleibt die Datei erhalten; der Fehler erscheint 
 möglich, entscheidet der Inhaber über Archivierung des Originals oder Verwerfen. Bei Archivierungsfehler bleiben
 bestätigte Metadaten erhalten und ein erneuter Versuch ist möglich.
 
-Bei Ausfall informiert der Treuhänder den in den Notfallunterlagen bezeichneten Kontakt. Die zuständige Person
-prüft Sicherung und Manifest und stellt zunächst in einer getrennten Umgebung wieder her. Dateien, Anmeldung,
-Bestand und Sperren werden kontrolliert; erst nach erfolgreichem Prüflauf wird freigegeben. Der Aufbewahrungsort
-des versiegelten Satzes ausserhalb des Systems ist noch festzulegen: __________. Geheimnisse gehören nicht in
-diese Beschreibung, Meldungen oder Protokolle. Details: [Wiederherstellung](wiederherstellung.md) und
+Bei Ausfall informiert der Treuhänder den Notfallkontakt aus dem privaten Notfallformular. Dieser übernimmt
+den Ablauf, auch wenn Fabian nicht erreichbar ist. Kontaktweg und Aufbewahrungsort stehen ausschliesslich im
+Formular. Der Notfallkontakt prüft Sicherung und Manifest und lässt zunächst in einer getrennten Umgebung
+wiederherstellen. Dateien, Anmeldung, Bestand und Sperren werden kontrolliert; erst nach erfolgreichem
+Prüflauf und vollständigen Betriebsnachweisen gibt er den Betrieb frei. Die derzeit offenen Grenzen des
+Wiederaufbauverfahrens sind in der [Wiederherstellungsanleitung](wiederherstellung.md) ausdrücklich benannt.
+Geheimnisse gehören nicht in diese Beschreibung, Meldungen oder Protokolle. Details:
 [Notfallunterlagen](notfall/notfallunterlagen.md).
 
-## Offen für Fabian
+## Noch auszuführen
 
-- Notfallkontakt, zuständige Rollen und Verwahrungsort festlegen.
-- Diese Fassung nach Gegenlesen durch den Treuhänder freigeben.
+- Den Entwurf durch den Treuhänder gegenlesen lassen und über die im privaten Formular bezeichnete
+  Freigaberolle freigeben.
 
-Nach Freigabe wird jede Fassung mit «gültig ab» als PDF/A im Archiv abgelegt. Die offenen Betriebsnachweise
-und die Befüllung der Notfallunterlagen sind Aufgaben, keine Freigabeentscheide über dieses Verfahren.
+Nach Freigabe wird jede Fassung mit «gültig ab» als PDF/A im Archiv abgelegt. Betriebsnachweise und die
+Befüllung, Versiegelung und Übung der Notfallunterlagen sind auszuführende Aufgaben, keine offenen
+Entscheide über dieses Verfahren.

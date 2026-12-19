@@ -1,39 +1,39 @@
 # Notfallunterlagen
 
-> **Entwurf, Stand 11.12.2026; nicht freigegeben.** Platzhalter, Verwahrung und Übung stehen aus. Notfallkontakt:
-> `<Name/Rolle, Kontaktweg; Fabian festlegen>`. Ort des versiegelten Satzes ausserhalb des Systems:
-> `<Fabian festlegen>`, wie in der [Verfahrensbeschreibung](../verfahrensbeschreibung.md). Diese Prüfliste belegt
-> keine vorhandenen Zugänge oder Betriebsbereitschaft. Stufe B ist nach dem Wechsel auf derselben VPS vorgesehen;
-> der Auftrag nennt den 17.12.2026 für den Wechsel und den 18.12.2026 als Ziel für Go und Stichtag. Beides ist
-> noch kein Betriebsnachweis. Sicherung mit Zweitkopie, Restore-Probe und Hash-Spiegel sind separat zu belegen.
+> **Entwurf; nicht freigegeben.** Dies ist eine leere Vorlage. Personendaten, Kontaktweg, Verwahrungsort und
+> Zugangswerte ausschliesslich in den geschützten Notfallunterlagen eintragen. Der Notfallkontakt übernimmt den
+> Wiederaufbau ohne Verfügbarkeit von Fabian. Diese Prüfliste belegt weder vorhandene Zugänge noch
+> Betriebsbereitschaft. Sicherung mit Zweitkopie, Restore-Probe und Hash-Spiegel sind separat zu belegen.
 
 ## Zweck und erste Schritte
 
-Diese Anleitung unterstützt die zuständige Person bei Ausfall, Datenverlust oder Verdacht auf kompromittierte
-Zugänge. Der Treuhänder meldet den Vorfall an `<Kontakt/Kontaktweg>`; Wiederherstellung und Schlüsselverwaltung
-übernimmt `<beauftragte Rolle; Fabian festlegen>`. Vor jedem Restore werden Sicherungsdateien und ihre Prüfsummen
-anhand eines gültigen Manifests geprüft. Wiederherstellungen erfolgen zuerst in einer getrennten Testumgebung,
-Sperren werden anhand des Inventars gesetzt und geprüft; die Freigabe folgt nach erfolgreichem Prüflauf.
-Übungen verwenden ausschliesslich synthetische Daten. (Spec 01, Req 16.2–16.3, 16.7;
+Diese Anleitung unterstützt den im Formular bezeichneten Notfallkontakt bei Ausfall, Datenverlust oder Verdacht
+auf kompromittierte Zugänge. Der Treuhänder meldet den Vorfall an diesen Kontakt; Kontaktweg und Stellvertretung
+stehen ausschliesslich im geschützten Formular. Der Notfallkontakt übernimmt Schlüsselverwaltung, Koordination
+und Betriebsfreigabe. Der Ablauf darf nicht von Fabian oder dessen Geräten, Konten oder Erreichbarkeit abhängen.
+Vor jedem Restore werden Sicherungsdateien und ihre Prüfsummen anhand eines gültigen Manifests geprüft.
+Wiederherstellungen erfolgen zuerst in einer getrennten Umgebung, Sperren werden anhand des Inventars gesetzt
+und geprüft; die Freigabe folgt erst nach erfolgreichem Prüflauf und vollständigen Betriebsnachweisen. Übungen
+verwenden ausschliesslich synthetische Daten. (Spec 01, Req 16.2–16.3, 16.7;
 [Wiederherstellungsanleitung](../wiederherstellung.md))
 
-Bei jedem Vorfall: Datum/Zeit und betroffene Systemkomponente festhalten, Vorgang an `<Entscheidende Rolle>` melden
-und keine Schlüssel, Dokumentinhalte oder Personendaten in Notizen oder Meldungen aufnehmen. Keine Sicherung
-ausdünnen und keine Daten überschreiben, bis `<Entscheidende Rolle>` das weitere Vorgehen freigibt. Protokoll und
-Übungsnachweis enthalten nur IDs und Zähler (Req 16.7).
+Bei jedem Vorfall: Datum/Zeit und betroffene Systemkomponente festhalten, den Ersatzkontakt aus dem privaten
+Formular verwenden, falls der Notfallkontakt nicht erreichbar ist, und keine Schlüssel, Dokumentinhalte oder
+Personendaten in Notizen oder Meldungen aufnehmen. Keine Sicherung ausdünnen und keine Daten überschreiben.
+Protokoll und Übungsnachweis enthalten nur IDs und Zähler (Req 16.7).
 
 ## Szenarien
 
 | Szenario und Erkennung | Sofortmassnahme | Wiederherstellung und Nachweis |
 | --- | --- | --- |
-| **Archiv/VPS nicht erreichbar:** Health-Prüfung schlägt fehl oder zuständige Person meldet Ausfall. | Vorfall an `<Kontakt/Kontaktweg>` melden; keine zweite VPS oder Instanz eigenmächtig starten. | Verifizierte Sicherung auswählen und nach [Wiederherstellungsanleitung](../wiederherstellung.md) Datenbanken, Realm und Bucket in einer getrennten Umgebung wiederherstellen. Anmeldung, Dokumentliste, Prüfsummen und Prüflauf prüfen; Protokoll unter `<…>` ablegen. (Req 16.1–16.3) |
-| **Datenbank verloren oder beschädigt:** Datenbank nicht verfügbar, Sicherungsalarm oder Restore-Prüfung findet Abweichungen. | Schreibvorgänge nach `<freigegebenem Verfahren>` anhalten; keine beschädigte Datenbank überschreiben. | Nur einen Snapshot verwenden, dessen SHA-256 im gültigen Manifest belegt ist. Archiv- und Keycloak-Datenbank mit `pg_restore`, Realm mit `kc.sh import` wiederherstellen; Objektbestand, Anmeldung und Prüflauf kontrollieren. (Req 15.5, 16.2–16.3; `docs/wiederherstellung.md`) |
-| **Bucket beschädigt oder unvollständig:** monatlicher Prüflauf oder Manifestprüfung meldet fehlende/abweichende Dateien. | Weitere Änderungen und Löschungen am betroffenen Bestand unterlassen; Abweichung und betroffene IDs melden. | Inventar und vollständige Exportkette mit der wiederhergestellten Datenbank abgleichen; Vollexport und sämtliche Zuwächse nach der [Wiederherstellungsanleitung](../wiederherstellung.md) in ein neues, leeres Ziel einspielen. Sperren aus dem Inventar neu setzen, ohne sie zu verkürzen; danach Prüflauf ausführen. (Req 6.5, 15.5, 16.3, 16.27) |
-| **Schlüssel verloren oder kompromittiert:** Schlüssel fehlt, wurde offengelegt oder ein Zugriff ist nicht erklärbar. | Schlüssel als nicht vertrauenswürdig melden; nicht in Meldungen kopieren oder weiterverwenden. `<Entscheidende Rolle>` veranlasst Sperrung/Ersatz gemäss `<freigegebenem Schlüsselverfahren>`. | Betroffene Sicherungen und verbleibende Entschlüsselungswege durch `<beauftragte Rolle>` prüfen lassen. Privaten Sicherungsschlüssel aus dem versiegelten Satz (`<Verweis/Ablageort>`) beziehen; fehlt er, Wiederherstellbarkeit und weiteres Vorgehen durch `<Entscheidende Rolle>` klären lassen. Ein Wechsel des Probe-Schlüssels erfordert einen neuen Vollexport; der Probe-Schlüssel gehört nicht in die Notfallunterlagen (Req 16.8, 16.12, 16.23). |
-| **Zweitkopie nicht lesbar:** Sicherungs-Workflow oder Integritätsprüfung schlägt fehl, oder benötigte Sicherungsdaten sind nicht abrufbar. | Lauf nicht ausdünnen; Fehler an `<Kontakt/Kontaktweg>` melden und den letzten nachweislich gültigen Stand erhalten. | Ursache und Lesbarkeit durch `<beauftragte Rolle>` prüfen lassen. Das lokale Sicherungsskript erstellt verschlüsselte Läufe; Transport und Zweitkopie erfolgen über den freigegebenen Sicherungsablauf. Ein grüner Workflow-Status allein belegt nicht den erfolgreichen Restore aus der Zweitkopie. Nach erfolgreicher Bereitstellung Restore in der getrennten Umgebung und Prüflauf nachweisen. (Req 16.2–16.3; `deploy/backup/README.md`) |
-| **Hash-Spiegel fehlt oder weicht ab:** Lauf-Manifest oder Prüfsumme ist nicht verfügbar oder stimmt nicht überein. | Probe bzw. Wiederherstellung nicht mit ungeprüftem Material fortsetzen; `<Kontakt/Kontaktweg>` informieren und Nachweise erhalten. | `<beauftragte Rolle>` prüft Herkunft, Lauf-Manifest, Spiegel und Sicherung nach `<freigegebenem Verfahren>`; bei fehlendem Nachweis keine Freigabe. Getrennte Rechte, Fehlerfälle und Betriebsnachweis bleiben gemäss Aufgabe 31.15 zu prüfen. |
-| **Scan-Eingang gestört oder Schlüssel kompromittiert:** Übertragung an den SFTP-Eingang scheitert oder Zugang ist nicht vertrauenswürdig. | `<Kontakt/Kontaktweg>` informieren; Zugang bei Verdacht durch `<beauftragte Rolle>` sperren lassen. Papieroriginale behalten und Eingänge nach `<freigegebenem Ersatzverfahren>` erfassen. | Scanner-Zugang und Übertragungsweg nach dem freigegebenen Verfahren prüfen oder ersetzen; danach Übertragung und Stapelbilanz kontrollieren. Einrichtung und produktive Aktivierung sind separat nachzuweisen. |
-| **Konto gesperrt:** `<betroffenes Konto/Anbieter>` ist nicht mehr erreichbar oder eine Anmeldung wird abgewiesen. | Keine Zugangsdaten umgehen oder an andere Personen weitergeben; `<Inhaber/Entscheidende Rolle>` über `<Kontaktweg>` informieren. | Kontozugriff über den freigegebenen Anbieterweg klären. Erst nach Freigabe und Prüfung der verfügbaren, manifestbestätigten Sicherung wiederherstellen; Anbieterwechsel nur nach `<Entscheid>` und dokumentierter Prüfung (Req 16.2–16.3). |
+| **Archiv/VPS nicht erreichbar:** Health-Prüfung schlägt fehl oder zuständige Person meldet Ausfall. | Vorfall dem Notfallkontakt über den privaten Kontaktweg melden; keine zweite VPS oder Instanz eigenmächtig starten. | Den Wiederaufbau nach [Wiederherstellungsanleitung](../wiederherstellung.md) eröffnen. Die Anleitung benennt offene technische Schritte; bis zu deren Klärung keine Freigabe. (Req 16.1–16.3) |
+| **Datenbank verloren oder beschädigt:** Datenbank nicht verfügbar, Sicherungsalarm oder Restore-Prüfung findet Abweichungen. | Neue Schreibvorgänge nach dem freigegebenen Stilllegungsverfahren unterbinden; keine beschädigte Datenbank überschreiben. | Nur einen Snapshot verwenden, dessen SHA-256 in einem gültigen Manifest belegt ist. Der Import ist nur im dokumentierten, abgeschotteten Ziel zulässig. Fehlt dieses Ziel oder der Nachweis, stoppen. (Req 15.5, 16.2–16.3; `docs/wiederherstellung.md`) |
+| **Bucket beschädigt oder unvollständig:** Prüflauf oder Manifestprüfung meldet fehlende/abweichende Dateien. | Weitere Änderungen und Löschungen am betroffenen Bestand unterlassen; Abweichung und betroffene IDs dem Notfallkontakt melden. | Inventar und vollständige Exportkette in einem neuen, leeren Ziel verwenden; Sperren nach Inventar unverändert setzen. Keine produktive Wiederherstellung, solange der dokumentierte Zweitkopie-Abruf fehlt. (Req 6.5, 15.5, 16.3, 16.27) |
+| **Schlüssel verloren oder kompromittiert:** Schlüssel fehlt, wurde offengelegt oder ein Zugriff ist nicht erklärbar. | Schlüssel nicht weiterverwenden und keine Schlüsselwerte in Meldungen kopieren. Notfallkontakt veranlasst Sperrung oder Ersatz über das im privaten Formular bezeichnete Anbieter- und Ersatzverfahren. | Privaten Sicherungsschlüssel aus dem versiegelten Satz beziehen. Ohne den passenden Schlüssel keine Entschlüsselung versuchen. Ein Wechsel des Probe-Schlüssels erfordert einen neuen Vollexport; der Probe-Schlüssel gehört nicht in die Notfallunterlagen (Req 16.8, 16.12, 16.23). |
+| **Zweitkopie nicht lesbar:** Sicherungs-Workflow oder Integritätsprüfung schlägt fehl oder benötigte Stände sind nicht abrufbar. | Lauf nicht ausdünnen; den Notfallkontakt informieren und keinen ungeprüften Stand verwenden. | Das lokale Sicherungsskript exportiert und verschlüsselt, implementiert aber keinen Download der Zweitkopie. Ohne den freigegebenen Restore-Abruf stoppen; ein grüner Workflow-Status allein belegt keinen erfolgreichen Restore. (Req 16.2–16.3; `deploy/backup/README.md`) |
+| **Hash-Spiegel fehlt oder weicht ab:** Lauf-Manifest oder Prüfsumme ist nicht verfügbar oder stimmt nicht überein. | Probe oder Wiederherstellung mit ungeprüftem Material nicht fortsetzen; Befund dem Notfallkontakt melden und Nachweise erhalten. | Notfallkontakt stoppt bei fehlendem Herkunfts-, Manifest- oder Prüfsummennachweis. Getrennte Rechte, Fehlerfälle und Betriebsnachweis bleiben gemäss Aufgabe 31.15 zu prüfen. |
+| **Scan-Eingang gestört oder Zugang nicht vertrauenswürdig:** Übertragung an den SFTP-Eingang scheitert oder Zugang ist nicht vertrauenswürdig. | Notfallkontakt informieren; bei Verdacht den betroffenen Zugang über den vorgesehenen Anbieterweg sperren lassen. Papieroriginale behalten und keine Ersatzübertragung improvisieren. | Zugang und Übertragungsweg nach dem freigegebenen Verfahren prüfen oder ersetzen; danach Übertragung und Stapelbilanz kontrollieren. Einrichtung und produktive Aktivierung sind separat nachzuweisen. |
+| **Konto gesperrt:** Ein im Formular verzeichnetes Konto ist nicht erreichbar oder die Anmeldung wird abgewiesen. | Zugangsdaten nicht umgehen oder an andere Personen weitergeben; Notfallkontakt verwendet den im privaten Formular genannten Wiederherstellungs- oder Ersatzkontakt. | Kontozugriff über den freigegebenen Anbieterweg klären. Erst nach Freigabe und Prüfung einer manifestbestätigten Sicherung fortfahren; Anbieterwechsel nicht eigenmächtig vornehmen. (Req 16.2–16.3) |
 
 Die lokale Übung `deploy/backup/restore-uebung-lokal.sh` ist ein synthetischer Test im Entwicklungsumfeld. Sie ist
 kein Nachweis des Sicherungstransports, der Zweitkopie oder der wiederkehrenden Restore-Probe auf der VPS
@@ -54,7 +54,8 @@ eintragen. Die Tabelle ist eine Inventarliste, kein Nachweis vorhandener Zugäng
 | Feld | Eintrag im getrennten Satz |
 | --- | --- |
 | Verantwortlich / Stellvertretung | |
-| Notfallkontakt / Kontaktweg | |
+| Notfallkontakt / unabhängige Stellvertretung / Kontaktweg | |
+| Fachkundige Infrastrukturhilfe / Erreichbarkeit ohne Fabian | |
 | Ort des versiegelten Satzes | |
 | Siegel geprüft am / durch | |
 | Letzte Vollständigkeitsprüfung / nächste Prüfung | |
@@ -116,10 +117,11 @@ Bis der erste vollständige Systemlauf mit Zweitkopie und Restore-Probe durchgef
 lokale Tests und Workflow-Status nicht als vollständiger Betriebsnachweis. Jede freigegebene Fassung dieses
 Dokuments erhält «gültig ab» und wird als PDF/A im Archiv abgelegt (Req 16.6).
 
-## Offen für Fabian
+## Noch auszuführen
 
-- Notfallkontakt, zuständige Rollen und Verwahrungsort bestimmen.
-- Den ausgefüllten und geübten Satz prüfen und freigeben.
+- Private Felder ausfüllen, Satz versiegeln und Erreichbarkeit ohne Mitwirkung von Fabian prüfen.
+- Wiederherstellungsablauf gegenlesen, mit synthetischen Daten üben und über die im Formular bezeichnete
+  Freigaberolle bestätigen.
 
 Vervollständigung, Versiegelung, Erreichbarkeitsprüfung und Betriebsnachweise bleiben auszuführen; diese Vorlage
 behauptet nicht, dass sie bereits vorliegen.
