@@ -56,6 +56,37 @@ class PrueflisteBetriebTest(unittest.TestCase):
             with self.assertRaises(pc.NichtPruefbar):
                 pc.compose_lesen(pfad)
 
+    def test_compose_netzoptionen_und_ungueltige_optionen(self):
+        vorlage = ("name: archiv\nservices:\n  api:\n    networks:\n"
+                   "      intern:\n{optionen}      extern: {{}}\n"
+                   "networks:\n  intern:\n  extern:\n    name: anderes_netz\n")
+        gueltig = (
+            "        aliases: [erster, zweiter.example]\n        gw_priority: -1\n",
+            "        gw_priority: +1\n        aliases:\n          - 'erster'\n          - \"zweiter\"\n",
+            "        aliases: []\n",
+        )
+        ungueltig = (
+            "        unbekannt: wert\n",
+            "        aliases: [erster]\n        unbekannt: wert\n",
+            "        aliases:\n",
+            "        aliases: [erster]\n          - zweiter\n",
+            "        aliases: [erster]\n        aliases: [zweiter]\n",
+            "        gw_priority: falsch\n",
+            "        aliases: [erster, ]\n",
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            pfad = Path(temp) / "compose"
+            for optionen in gueltig:
+                with self.subTest(optionen=optionen):
+                    pfad.write_text(vorlage.format(optionen=optionen), encoding="utf-8")
+                    self.assertEqual({"archiv_intern", "anderes_netz"},
+                                     pc.compose_lesen(pfad)["api"]["networks"])
+            for optionen in ungueltig:
+                with self.subTest(optionen=optionen):
+                    pfad.write_text(vorlage.format(optionen=optionen), encoding="utf-8")
+                    with self.assertRaises(pc.NichtPruefbar):
+                        pc.compose_lesen(pfad)
+
     def test_felder_gut_und_schlecht(self):
         soll, gut = fixture()
         self.assertTrue(all(pc.pruefe_felder(soll, gut).values()))
