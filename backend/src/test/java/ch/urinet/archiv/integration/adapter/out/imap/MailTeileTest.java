@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -214,6 +215,22 @@ class MailTeileTest {
         assertThatThrownBy(() -> MailTeile.lesen(neuGelesen(nachricht(verschachtelt(4))), verzeichnis,
                 SCHWELLE, true, 3, Duration.ofSeconds(5)))
                 .isInstanceOf(MailTeile.GrenzeUeberschritten.class);
+    }
+
+    @Test
+    void mimeTiefeLaeuftMitBegrenztemStack() throws Exception {
+        AtomicReference<Throwable> fehler = new AtomicReference<>();
+        Thread analyse = Thread.ofPlatform().stackSize(256 * 1024).start(() -> {
+            try {
+                MimeMessage nachricht = neuGelesen(nachricht(verschachtelt(MailTeile.MAX_TIEFE)));
+                assertThat(MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false).text())
+                        .isEqualTo("Synthetischer Text");
+            } catch (Throwable e) {
+                fehler.set(e);
+            }
+        });
+        analyse.join();
+        assertThat(fehler.get()).isNull();
     }
 
     @Test

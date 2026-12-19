@@ -11,6 +11,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
+import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
@@ -19,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Pollt das globale Postfach und routet nur bestätigte Absender in ihren aktiven Zielmandanten. */
 @ApplicationScoped
@@ -34,11 +36,15 @@ public class SammelpostfachAbruf {
     private final Verschluesselung verschluesselung;
     private final PostfachPort postfach;
     private final SammelpostfachNachricht nachricht;
+    private final InhaberBenachrichtigung benachrichtigung;
+    private final AtomicInteger abrufFehler = new AtomicInteger();
+    private final AtomicInteger nachrichtenFehler = new AtomicInteger();
     private final int maxJeAbruf;
 
     public SammelpostfachAbruf(SammelpostfachRegister register, AbsenderZuordnung absenderZuordnung,
                                MandantRegister mandanten, MandantKontext kontext, Verschluesselung verschluesselung,
                                PostfachPort postfach, SammelpostfachNachricht nachricht,
+                               InhaberBenachrichtigung benachrichtigung,
                                @ConfigProperty(name = "archiv.mail.max-je-abruf") int maxJeAbruf) {
         if (maxJeAbruf < 1 || maxJeAbruf > MAX_NACHRICHTEN_PRO_ABRUF) {
             throw new IllegalArgumentException("archiv.mail.max-je-abruf muss zwischen 1 und "
@@ -51,30 +57,31 @@ public class SammelpostfachAbruf {
         this.verschluesselung = verschluesselung;
         this.postfach = postfach;
         this.nachricht = nachricht;
+        this.benachrichtigung = benachrichtigung;
         this.maxJeAbruf = maxJeAbruf;
     }
 
     public void abrufen() {
-        Optional<SammelpostfachRegister.Einstellung> einstellung = register.laden()
-                .filter(SammelpostfachRegister.Einstellung::aktiv);
-        if (einstellung.isEmpty()) {
-            return;
-        }
-        if (!verschluesselung.verfuegbar()) {
-            LOG.info("Sammelpostfach ruht: Datenschlüssel archiv_data_key fehlt");
-            return;
-        }
-        byte[] passwortKlar;
         try {
-            passwortKlar = verschluesselung.entschluesseln(einstellung.get().passwortVerschluesselt(),
-                    SammelpostfachEinrichten.BEZUG);
-        } catch (IllegalArgumentException e) {
-            LOG.warn("Sammelpostfach-Abruf fehlgeschlagen: Passwort passt nicht zum Datenschlüssel");
-            return;
-        }
-        String passwort = new String(passwortKlar, StandardCharsets.UTF_8);
-        Arrays.fill(passwortKlar, (byte) 0);
-        try {
+            Optional<SammelpostfachRegister.Einstellung> einstellung = register.laden()
+                    .filter(SammelpostfachRegister.Einstellung::aktiv);
+            if (einstellung.isEmpty()) {
+                return;
+            }
+            if (!verschluesselung.verfuegbar()) {
+                LOG.info("Sammelpostfach ruht: Datenschlüssel archiv_data_key fehlt");
+                return;
+            }
+            byte[] passwortKlar;
+            try {
+                passwortKlar = verschluesselung.entschluesseln(einstellung.get().passwortVerschluesselt(),
+                        SammelpostfachEinrichten.BEZUG);
+            } catch (IllegalArgumentException e) {
+                abrufFehlgeschlagen(e);
+                return;
+            }
+            String passwort = new String(passwortKlar, StandardCharsets.UTF_8);
+            Arrays.fill(passwortKlar, (byte) 0);
             PostfachPort.Abruf abruf = postfach.abrufen(einstellung.get().postfach(), passwort, maxJeAbruf,
                     new PostfachPort.Verarbeiter() {
                         @Override
@@ -100,12 +107,35 @@ public class SammelpostfachAbruf {
                             }
                         }
                     });
+            abrufFehler.set(0);
+            nachrichtenFehler(abruf.gescheitert() + abruf.zurueckgestellt());
             if (abruf.verarbeitet() + abruf.gescheitert() > 0) {
                 LOG.infof("Sammelpostfach-Abruf: verarbeitet=%d gescheitert=%d",
                         abruf.verarbeitet(), abruf.gescheitert());
             }
         } catch (RuntimeException e) {
-            LOG.warnf("Sammelpostfach-Abruf fehlgeschlagen: ursache=%s", Ursachen.ketteMitMeldung(e));
+            abrufFehlgeschlagen(e);
+        }
+    }
+
+    private void abrufFehlgeschlagen(RuntimeException ursache) {
+        int folge = abrufFehler.incrementAndGet();
+        LOG.warnf("Sammelpostfach-Abruf fehlgeschlagen (%d in Folge), ursache=%s",
+                folge, Ursachen.ketteMitMeldung(ursache));
+        if (folge == MailEingang.MELDEN_NACH) {
+            benachrichtigung.sammelpostfachGestoert(folge);
+        }
+    }
+
+    private void nachrichtenFehler(int anzahl) {
+        if (anzahl == 0) {
+            nachrichtenFehler.set(0);
+            return;
+        }
+        int folge = nachrichtenFehler.incrementAndGet();
+        LOG.warnf("Sammelpostfach hat wiederholt nicht verarbeitete Nachrichten (%d in Folge)", folge);
+        if (folge == MailEingang.MELDEN_NACH) {
+            benachrichtigung.sammelpostfachNachrichtenGestoert(folge);
         }
     }
 

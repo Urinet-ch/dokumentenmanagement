@@ -46,7 +46,8 @@ class MailEingangTest {
     @Test
     void einTaktRuftNachDenMandantenAuchDasSammelpostfachAb() {
         int[] aufrufe = {0};
-        SammelpostfachAbruf sammelpostfach = new SammelpostfachAbruf(null, null, null, null, null, null, null, 50) {
+        SammelpostfachAbruf sammelpostfach = new SammelpostfachAbruf(
+                null, null, null, null, null, null, null, null, 50) {
             @Override
             public void abrufen() {
                 aufrufe[0]++;
@@ -112,19 +113,40 @@ class MailEingangTest {
     }
 
     @Test
-    void srA42601() {
+    void srA42601NachrichtenUndAbrufPhasen() {
         einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
                 List.of("inhaber@example.invalid"));
-        postfach.abruf = new PostfachPort.Abruf(1, 1);
-        eingang.abrufen(URINET);
-        postfach.abruf = new PostfachPort.Abruf(1, 0, 1);
-        for (int i = 0; i < MailEingang.MELDEN_NACH - 1; i++) {
+        postfach.abruf = new PostfachPort.Abruf(0, 0, 1);
+        for (int i = 0; i < MailEingang.MELDEN_NACH + 1; i++) {
+            eingang.abrufen(URINET);
+        }
+        assertThat(post.nachrichtenMeldungen).containsExactly("urinet:6");
+        assertThat(post.meldungen).isEmpty();
+        assertThat(konfiguration.fehler).isZero();
+
+        postfach.scheitern = true;
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
             eingang.abrufen(URINET);
         }
         assertThat(post.meldungen).containsExactly("urinet:6");
+        assertThat(post.nachrichtenMeldungen).containsExactly("urinet:6");
+
+        postfach.scheitern = false;
         postfach.abruf = new PostfachPort.Abruf(1, 0);
         eingang.abrufen(URINET);
         assertThat(konfiguration.fehler).isZero();
+
+        postfach.abruf = new PostfachPort.Abruf(0, 0, 1);
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            eingang.abrufen(URINET);
+        }
+        assertThat(post.nachrichtenMeldungen).containsExactly("urinet:6", "urinet:6");
+
+        postfach.scheitern = true;
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            eingang.abrufen(URINET);
+        }
+        assertThat(post.meldungen).containsExactly("urinet:6", "urinet:6");
     }
 
     @Test
@@ -252,6 +274,7 @@ class MailEingangTest {
 
     private static final class Post implements InhaberBenachrichtigung {
         final List<String> meldungen = new ArrayList<>();
+        final List<String> nachrichtenMeldungen = new ArrayList<>();
 
         @Override
         public void archivierungGescheitert(MandantCode mandant, UUID dokumentId, UUID fehlerId) {
@@ -280,6 +303,20 @@ class MailEingangTest {
         public boolean mailAbrufGestoert(MandantCode mandant, int fehlschlaege) {
             meldungen.add(mandant.wert() + ":" + fehlschlaege);
             return true;
+        }
+
+        @Override
+        public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
+            nachrichtenMeldungen.add(mandant.wert() + ":" + fehlschlaege);
+            return true;
+        }
+
+        @Override public boolean sammelpostfachGestoert(int fehlschlaege) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override public boolean sammelpostfachNachrichtenGestoert(int fehlschlaege) {
+            throw new UnsupportedOperationException();
         }
     }
 }

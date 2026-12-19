@@ -48,4 +48,13 @@ public interface InhaberBenachrichtigung {
      * {@code true} nur, wenn die Mail zugestellt wurde. Nur Mandant und Anzahl, keine Zugangsdaten (Req 16.7).
      */
     boolean mailAbrufGestoert(MandantCode mandant, int fehlschlaege);
+
+    /** Nachrichten im Mail-Eingang konnten wiederholt nicht verarbeitet werden. */
+    boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege);
+
+    /** Ausfall des globalen Sammelpostfachs; verwendet dessen bestehende Alarmroute. */
+    boolean sammelpostfachGestoert(int fehlschlaege);
+
+    /** Nachrichten des globalen Sammelpostfachs konnten wiederholt nicht verarbeitet werden. */
+    boolean sammelpostfachNachrichtenGestoert(int fehlschlaege);
 }

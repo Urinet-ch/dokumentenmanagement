@@ -118,6 +118,7 @@ class ImapPostfachTest {
         TestPostfach test = TestPostfach.neu();
         String erste = zustellenVerschachtelt(test, "INBOX");
         String zweite = zustellen(test, "Synthetische Nachricht");
+        String dritte = zustellen(test, "Weitere synthetische Nachricht");
         Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
         PostfachPort.Verarbeiter verarbeiter = new PostfachPort.Verarbeiter() {
             @Override
@@ -131,9 +132,9 @@ class ImapPostfachTest {
             }
         };
         assertThat(postfachMitGrenze().abrufen(zugang, test.passwort(), 10, verarbeiter))
-                .isEqualTo(new Abruf(1, 1));
+                .isEqualTo(new Abruf(2, 1));
         assertThat(test.ordner("INBOX")).containsExactly(erste);
-        assertThat(test.ordner("Archiviert")).containsExactly(zweite);
+        assertThat(test.ordner("Archiviert")).containsExactly(zweite, dritte);
         assertThat(test.ordner("Quarantaene")).isEmpty();
     }
 

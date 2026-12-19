@@ -140,6 +140,32 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void sammelpostfachStoerungenNutzenDieBestehendeMandantenAlarmroute() {
+        MailInhaberBenachrichtigung benachrichtigung =
+                benachrichtigung("inhaber@example.invalid", mails -> gesendet.addAll(List.of(mails)));
+
+        assertThat(benachrichtigung.sammelpostfachGestoert(6)).isTrue();
+        assertThat(benachrichtigung.sammelpostfachNachrichtenGestoert(6)).isTrue();
+
+        assertThat(gesendet).hasSize(2).allSatisfy(mail -> {
+            assertThat(mail.getTo()).containsExactly("inhaber@example.invalid");
+            assertThat(mail.getSubject()).contains("Sammelpostfach");
+            assertThat(mail.getText()).contains("Sammelpostfach")
+                    .doesNotContain("example.invalid", "Betreff", "Host", "Benutzer", "Absender");
+        });
+    }
+
+    @Test
+    void sammelpostfachOhneEmpfaengerWirdNurProtokolliert() {
+        MailInhaberBenachrichtigung benachrichtigung =
+                benachrichtigung(null, mails -> gesendet.addAll(List.of(mails)));
+
+        assertThat(benachrichtigung.sammelpostfachGestoert(6)).isFalse();
+        assertThat(benachrichtigung.sammelpostfachNachrichtenGestoert(6)).isFalse();
+        assertThat(gesendet).isEmpty();
+    }
+
+    @Test
     void ohneEmpfaengerKeineMailUndEinFehlerBeimVersandBrichtNichtAb() {
         benachrichtigung(null, mails -> gesendet.addAll(List.of(mails)))
                 .prueflaufAbgebrochen(MANDANT, LAUF, 4, STAND, BISHER, ERSTE, FEHLER);

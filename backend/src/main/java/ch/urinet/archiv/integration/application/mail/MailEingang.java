@@ -47,6 +47,7 @@ public class MailEingang {
     private final int maxJeAbruf;
     /** Je Mandant der zuletzt gemeldete Grund, warum nichts abgerufen wird. */
     private final Map<MandantCode, String> gemeldet = new ConcurrentHashMap<>();
+    private final Map<MandantCode, Integer> nachrichtenFehler = new ConcurrentHashMap<>();
 
     @Inject
     public MailEingang(MandantRegister register, MandantKontext kontext, MailKonfigurationPort konfiguration,
@@ -135,11 +136,8 @@ public class MailEingang {
                             });
                         }
                     });
-            if (abruf.gescheitert() > 0 || abruf.zurueckgestellt() > 0) {
-                fehlschlag(mandant, "Nachricht nicht verarbeitet", null);
-            } else {
-                konfiguration.erfolgreich(mandant);
-            }
+            konfiguration.erfolgreich(mandant);
+            nachrichtenFehler(mandant, abruf.gescheitert() + abruf.zurueckgestellt());
             if (abruf.verarbeitet() + abruf.gescheitert() > 0) {
                 LOG.infof("Mail-Eingang: mandant=%s verarbeitet=%d gescheitert=%d", mandant.wert(),
                         abruf.verarbeitet(), abruf.gescheitert());
@@ -157,6 +155,19 @@ public class MailEingang {
                 mandant.wert(), folge, stelle, Ursachen.ketteMitMeldung(ursache));
         if (folge == MELDEN_NACH) {
             benachrichtigung.mailAbrufGestoert(mandant, folge);
+        }
+    }
+
+    private void nachrichtenFehler(MandantCode mandant, int anzahl) {
+        if (anzahl == 0) {
+            nachrichtenFehler.remove(mandant);
+            return;
+        }
+        int folge = nachrichtenFehler.merge(mandant, 1, Integer::sum);
+        LOG.warnf("Mail-Eingang: Mandant %s hat wiederholt nicht verarbeitete Nachrichten (%d in Folge)",
+                mandant.wert(), folge);
+        if (folge == MELDEN_NACH) {
+            benachrichtigung.mailNachrichtenGestoert(mandant, folge);
         }
     }
 

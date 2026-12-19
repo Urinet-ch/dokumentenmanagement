@@ -23,6 +23,7 @@ import java.util.UUID;
 public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     static final String EMPFAENGER = "archiv.benachrichtigung.empfaenger.";
+    private static final MandantCode SAMMELPOSTFACH_ALARM_MANDANT = new MandantCode("urinet");
 
     private static final Logger LOG = Logger.getLogger(MailInhaberBenachrichtigung.class);
 
@@ -212,6 +213,47 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
         } catch (RuntimeException e) {
             LOG.warnf("Benachrichtigung zum Mail-Eingang von Mandant %s nicht versandt (%s)", mandant.wert(),
                     e.getClass().getName());
+            return false;
+        }
+    }
+
+    @Override
+    public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
+        return mailStoerung(mandant, "Nachrichtenverarbeitung gestört",
+                "Im Mail-Eingang des Mandanten " + mandant.wert() + " konnten Nachrichten wiederholt "
+                        + "nicht verarbeitet werden. Nicht verarbeitete Nachrichten bleiben im Postfach.\n",
+                mandant.wert(), fehlschlaege);
+    }
+
+    @Override
+    public boolean sammelpostfachGestoert(int fehlschlaege) {
+        return mailStoerung(SAMMELPOSTFACH_ALARM_MANDANT, "Sammelpostfach gestört",
+                "Das Sammelpostfach konnte wiederholt nicht abgerufen werden. Der Abruf wird fortgesetzt.\n",
+                "Sammelpostfach", fehlschlaege);
+    }
+
+    @Override
+    public boolean sammelpostfachNachrichtenGestoert(int fehlschlaege) {
+        return mailStoerung(SAMMELPOSTFACH_ALARM_MANDANT, "Sammelpostfach: Nachrichtenverarbeitung gestört",
+                "Nachrichten des Sammelpostfachs konnten wiederholt nicht verarbeitet werden. "
+                        + "Nicht verarbeitete Nachrichten bleiben im Postfach.\n",
+                "Sammelpostfach", fehlschlaege);
+    }
+
+    private boolean mailStoerung(MandantCode alarmMandant, String betreff, String text, String bezug,
+                                 int fehlschlaege) {
+        Optional<String> empfaenger = empfaenger(alarmMandant);
+        if (empfaenger.isEmpty()) {
+            LOG.warnf("%s: Benachrichtigung nötig nach %d aufeinanderfolgenden Abrufen; kein Empfänger konfiguriert",
+                    bezug, fehlschlaege);
+            return false;
+        }
+        try {
+            mailer.send(Mail.withText(empfaenger.get(), "UriNet Archiv: " + betreff, text));
+            LOG.infof("Alarm für %s versandt", bezug);
+            return true;
+        } catch (RuntimeException e) {
+            LOG.warnf("Benachrichtigung für %s nicht versandt (%s)", bezug, e.getClass().getName());
             return false;
         }
     }
