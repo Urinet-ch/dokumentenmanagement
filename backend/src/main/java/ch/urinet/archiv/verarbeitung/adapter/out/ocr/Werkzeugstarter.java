@@ -28,28 +28,26 @@ class Werkzeugstarter {
     private static final Duration BEENDEN_FRIST = Duration.ofSeconds(10);
     private static final long MAX_DIENST_SEKUNDEN = Duration.ofMinutes(25).toSeconds();
     private static final int MAX_AUSGABE = 1024 * 1024;
-    private static final String PRUEFE_BILD = """
+    private static final long IMG2PDF_MAX_SPEICHER = 256L * 1024 * 1024;
+    private static final long OCRMYPDF_MAX_SPEICHER = 768L * 1024 * 1024;
+    static final String PRUEFE_BILD = """
             import sys
             from PIL import Image
             Image.MAX_IMAGE_PIXELS = None
             with Image.open(sys.argv[1]) as image:
                 limit, frames = int(sys.argv[2]), int(sys.argv[3])
                 def check():
+                    image.getexif()
                     if image.width < 1 or image.height < 1 or image.width * image.height > limit:
                         sys.exit(42)
-                if image.format == "PNG":
-                    if image.n_frames > frames:
+                for index in range(frames + 1):
+                    try:
+                        image.seek(index)
+                    except EOFError:
+                        break
+                    if index >= frames:
                         sys.exit(43)
                     check()
-                else:
-                    for index in range(frames + 1):
-                        try:
-                            image.seek(index)
-                        except EOFError:
-                            break
-                        if index >= frames:
-                            sys.exit(43)
-                        check()
             """;
     private static final class JsonMapper {
         private static final ObjectMapper INSTANCE = new ObjectMapper();
@@ -233,7 +231,8 @@ class Werkzeugstarter {
     private List<String> befehlszeile(Befehl befehl) {
         List<String> zeile = new ArrayList<>();
         if (System.getProperty("os.name").startsWith("Linux")) {
-            String grenze = Long.toString(einstellungen.maxSpeicherBytes());
+            long maxSpeicher = speichergrenze(befehl.programm(), einstellungen.maxSpeicherBytes());
+            String grenze = Long.toString(maxSpeicher);
             zeile.addAll(List.of("/usr/bin/prlimit", "--as=" + grenze, "--data=" + grenze, "--"));
         }
         if (befehl.programm().equals("pruefe-bild")) {
@@ -244,6 +243,14 @@ class Werkzeugstarter {
         zeile.add(befehl.programm());
         zeile.addAll(befehl.argumente());
         return zeile;
+    }
+
+    static long speichergrenze(String programm, long standard) {
+        return switch (programm) {
+            case "img2pdf" -> IMG2PDF_MAX_SPEICHER;
+            case "ocrmypdf" -> OCRMYPDF_MAX_SPEICHER;
+            default -> standard;
+        };
     }
 
     private void beenden(Process prozess) {

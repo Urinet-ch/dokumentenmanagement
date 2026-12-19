@@ -23,6 +23,8 @@ MAX_FILE_BYTES = 1024 * 1024 * 1024
 MAX_OUTPUT = 1024 * 1024
 MAX_SECONDS = 1500
 BILD_MAX_SPEICHER = 768 * 1024 * 1024
+IMG2PDF_MAX_SPEICHER = 256 * 1024 * 1024
+OCRMYPDF_MAX_SPEICHER = 768 * 1024 * 1024
 PROGRAMS = {
     "ocrmypdf", "img2pdf", "heif-convert", "heif-info", "pdfinfo",
     "pdfimages", "pdftotext", "pdftoppm", "pruefe-bild",
@@ -107,7 +109,9 @@ def abbruch_diagnose(program, code, output, truncated):
     if code == 0:
         return
     text = output.lower()
-    if code == 124:
+    if code in (-9, 137):
+        grund = "speichergrenze"
+    elif code == 124:
         grund = "zeit"
     elif any(hinweis in text for hinweis in (
             "cannot allocate memory", "can not allocate memory", "failed to allocate",
@@ -388,21 +392,17 @@ Image.MAX_IMAGE_PIXELS = None
 with Image.open(sys.argv[1]) as image:
     limit, frames = int(sys.argv[2]), int(sys.argv[3])
     def check():
+        image.getexif()
         if image.width < 1 or image.height < 1 or image.width * image.height > limit:
             sys.exit(42)
-    if image.format == "PNG":
-        if image.n_frames > frames:
+    for index in range(frames + 1):
+        try:
+            image.seek(index)
+        except EOFError:
+            break
+        if index >= frames:
             sys.exit(43)
         check()
-    else:
-        for index in range(frames + 1):
-            try:
-                image.seek(index)
-            except EOFError:
-                break
-            if index >= frames:
-                sys.exit(43)
-            check()
 """
         return ["/usr/bin/python3", "-c", script, image, pixels, frames]
     return ["/usr/bin/" + program] + result
@@ -421,7 +421,11 @@ def run(payload):
             temporaer = pathlib.Path(temporaer)
             with tempfile.TemporaryFile(dir=temporaer) as output:
                 # Die PID-Grenze gilt pro Container; RLIMIT_NPROC zählt auch fremde Threads derselben Host-UID.
-                speicher = BILD_MAX_SPEICHER if program == "pruefe-bild" else 1073741824
+                speicher = {
+                    "pruefe-bild": BILD_MAX_SPEICHER,
+                    "img2pdf": IMG2PDF_MAX_SPEICHER,
+                    "ocrmypdf": OCRMYPDF_MAX_SPEICHER,
+                }.get(program, 1073741824)
                 command = ["/usr/bin/prlimit", f"--as={speicher}", "--cpu=750", f"--fsize={MAX_FILE_BYTES}",
                            "--nofile=64", "--"] + command
                 subreaper()

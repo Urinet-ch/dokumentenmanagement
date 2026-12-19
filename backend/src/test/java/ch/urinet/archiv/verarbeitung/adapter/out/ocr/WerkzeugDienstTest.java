@@ -106,6 +106,7 @@ class WerkzeugDienstTest {
                 dienst.abbruch_diagnose('ocrmypdf', 1, 'MemoryError vertraulicher-inhalt', True)
                 dienst.abbruch_diagnose('ocrmypdf', 1, 'pixCreate: pixd not made', False)
                 dienst.abbruch_diagnose('ocrmypdf', -9, 'vertraulicher-inhalt', False)
+                dienst.abbruch_diagnose('ocrmypdf', 137, 'vertraulicher-inhalt', False)
                 """;
         Process prozess = new ProcessBuilder("python3", "-c", script,
                 Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString())
@@ -117,7 +118,8 @@ class WerkzeugDienstTest {
                 "werkzeug-abbruch programm=ocrmypdf exit=124 grund=zeit ausgabe-gekuerzt=false",
                 "werkzeug-abbruch programm=ocrmypdf exit=1 grund=speicher-hinweis ausgabe-gekuerzt=true",
                 "werkzeug-abbruch programm=ocrmypdf exit=1 grund=speicher-hinweis ausgabe-gekuerzt=false",
-                "werkzeug-abbruch programm=ocrmypdf exit=-9 grund=unbekannt ausgabe-gekuerzt=false");
+                "werkzeug-abbruch programm=ocrmypdf exit=-9 grund=speichergrenze ausgabe-gekuerzt=false",
+                "werkzeug-abbruch programm=ocrmypdf exit=137 grund=speichergrenze ausgabe-gekuerzt=false");
     }
 
     @Test
@@ -130,6 +132,8 @@ class WerkzeugDienstTest {
                 spec.loader.exec_module(dienst)
                 verzeichnis = pathlib.Path(sys.argv[2]).resolve()
                 dienst.ROOT = verzeichnis.parent
+                from unittest.mock import patch
+                from PIL import Image
                 assert dienst.MAX_SECONDS == 1500
                 assert dienst.PIXEL_LIMIT == 36
                 assert dienst.valid_request({
@@ -142,6 +146,28 @@ class WerkzeugDienstTest {
                           '--max-image-mpixels', '36', '-l', 'deu+eng', '--jobs', '1']
                 assert dienst.checked_args('ocrmypdf', prefix + ['quelle-1.pdf', 'pdfa.pdf'],
                                            verzeichnis)[0] == '/usr/bin/ocrmypdf'
+                (verzeichnis / 'quelle-1.jpg').write_bytes(b'synthetisch')
+                bildpruefung = dienst.checked_args('pruefe-bild',
+                    ['quelle-1.jpg', '36000000', '500'], verzeichnis)
+                assert 'image.getexif()' in bildpruefung[2]
+                class Bild:
+                    width, height = 100, 100
+                    exif_aufrufe = 0
+                    def __enter__(self): return self
+                    def __exit__(self, *args): pass
+                    def seek(self, index):
+                        if index == 3: raise EOFError
+                    def getexif(self):
+                        self.exif_aufrufe += 1
+                bild = Bild()
+                argv = sys.argv
+                sys.argv = ['pruefe-bild', 'quelle-1.jpg', '36000000', '500']
+                try:
+                    with patch.object(Image, 'open', return_value=bild):
+                        exec(compile(bildpruefung[2], '<pruefe-bild>', 'exec'), {})
+                finally:
+                    sys.argv = argv
+                assert bild.exif_aufrufe == 3
                 try:
                     dienst.checked_args('ocrmypdf', prefix[:5] + ['36.1'] + prefix[6:]
                                         + ['quelle-1.pdf', 'pdfa.pdf'], verzeichnis)
@@ -178,7 +204,11 @@ class WerkzeugDienstTest {
                         assert dienst.run({'job': 'lauf-test', 'programm': programm,
                                            'argumente': [], 'timeout': 10}) == (0, '', False)
                         befehl = starten.call_args.args[0]
-                        grenze = '805306368' if programm == 'pruefe-bild' else '1073741824'
+                        grenze = {
+                            'pruefe-bild': '805306368',
+                            'img2pdf': '268435456',
+                            'ocrmypdf': '805306368',
+                        }.get(programm, '1073741824')
                         assert befehl == ['/usr/bin/prlimit', '--as=' + grenze, '--cpu=750',
                                           '--fsize=1073741824', '--nofile=64', '--', 'werkzeug']
                 """;

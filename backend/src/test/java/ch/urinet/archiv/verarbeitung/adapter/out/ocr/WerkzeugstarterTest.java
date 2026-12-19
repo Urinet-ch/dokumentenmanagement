@@ -137,6 +137,20 @@ class WerkzeugstarterTest {
     }
 
     @Test
+    void bildpruefungLiestExifMetadaten() {
+        assertThat(Werkzeugstarter.PRUEFE_BILD).contains("image.getexif()");
+    }
+
+    @Test
+    void bildPdfWerkzeugeHabenEigeneSpeichergrenzen() {
+        long standard = 1024L * 1024 * 1024;
+
+        assertThat(Werkzeugstarter.speichergrenze("img2pdf", standard)).isEqualTo(256L * 1024 * 1024);
+        assertThat(Werkzeugstarter.speichergrenze("ocrmypdf", standard)).isEqualTo(768L * 1024 * 1024);
+        assertThat(Werkzeugstarter.speichergrenze("pdftotext", standard)).isEqualTo(standard);
+    }
+
+    @Test
     void dienstFehlerdiagnoseGibtNurFreigegebeneKategorienAus() {
         assertThat(Werkzeugstarter.dienstFehlerkategorie("Werkzeugeingabe fehlt")).isEqualTo("EINGABE_FEHLT");
         assertThat(Werkzeugstarter.dienstFehlerkategorie("Nicht freigegebener Werkzeugaufruf")).isEqualTo("AUFRUF");
