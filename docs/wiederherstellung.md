@@ -175,10 +175,11 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
    Ziel und vollständig bereitgestellte, zusammengehörige Artefakte voraus. **Befehl:** die dort
    angegebenen `age`, `pg_restore` und `kc.sh import`-Befehle; nur bei verlorenem Bucket zusätzlich
    `archiv sicherung wiederherstellen` in einen neuen, leeren Bucket. Einen intakten Bucket unverändert lassen;
-   niemals `--kappen`. **Danach:** alle Schritte beenden sich erfolgreich; Datenbank, Realm und Bucket
-   stammen aus demselben geprüften Lauf; Sperren entsprechen dem Inventar. **Abweichung:** Ziel nicht
-   nochmals befüllen oder überschreiben. Ein Teilrestore ist kein fortsetzbarer Restore; neuen leeren
-   Ziel-Bucket und Unterstützung gemäss privatem Notfallformular organisieren.
+   niemals `--kappen`. **Danach:** Bei verlorenem Bucket stammen Datenbank, Realm und Bucket aus demselben
+   geprüften Lauf; Sperren entsprechen dem Inventar. Bei intaktem Bucket stammen Datenbank und Realm aus
+   demselben geprüften Lauf. Der Bucket kann neuere Dateien enthalten: diese auflisten, nicht löschen oder
+   überschreiben. **Abweichung:** Ziel nicht nochmals befüllen oder überschreiben. Ein Teilrestore ist kein
+   fortsetzbarer Restore; neuen leeren Ziel-Bucket und Unterstützung gemäss privatem Notfallformular organisieren.
 10. **Abschluss und Freigabe – Notfallkontakt.** Die Anmeldung für jede benötigte Rolle und jeden Mandanten
     mit den im privaten Formular bezeichneten Testzugängen im Browser prüfen. Dokumentzahl mit dem gesicherten
     Nachweis vergleichen und je Mandant ausgewählte Dokumente öffnen und auf Lesbarkeit prüfen. Fehlende
@@ -206,34 +207,53 @@ Lücke durch ein geprüftes Verfahren geschlossen und der Nachweis erbracht ist,
 `origin/main` aus dem Verzeichnis `scripts` und den Dateien `lib.sh`, `archiv-backup.sh` und
 `archiv-restore-probe.sh` ab. Sie laden Lauf- und Bucket-Snapshots getrennt; die Probe selbst und ihre
 Probe-Schlüssel sind hierfür nicht erforderlich. Dieser Abruf ist kein Einspielen in eine VPS.
-Nur auf einem vertrauenswürdigen Mac mit `age`, `restic`, `rclone`, `ssh` und `python3` ausführen.
+Nur auf einem vertrauenswürdigen Mac mit `age`, `restic`, `ssh`, `python3` und `nano` ausführen.
 Der Mac benötigt genug freien, verschlüsselten Speicher für die heruntergeladenen Snapshots und Klartexte.
 Die privaten Unterlagen enthalten die Werte für Repository, Zugriffsziel, Tags und Dateipfade;
 sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlermeldung stoppen.
 
 1. **Schlüsseldateien kopieren.** Den verschlüsselten Datenträger entsperren. In einem Terminal einen
-   neuen lokalen Ordner ohne Leerzeichen im Pfad anlegen; Platzhalter durch die jeweiligen Felder im
-   privaten Formular ersetzen. Die Quelldateien auf dem Datenträger bleiben unverändert.
+   neuen lokalen Ordner ohne Leerzeichen anlegen; für `<absoluter-pfad-ohne-leerzeichen>` den vollständigen
+   Pfad ab dem Wurzelverzeichnis einsetzen, nicht `~`. Die Platzhalter zu Schlüsseln und Hostidentität
+   bezeichnen einzelne Dateien im privaten Formular. Die Quelldateien auf dem Datenträger bleiben unverändert.
 
    ```sh
    umask 077
-   ARBEIT="<neuer-lokaler-ordner-ohne-leerzeichen>"
+   ARBEIT="<absoluter-pfad-ohne-leerzeichen>"
    mkdir -m 700 "$ARBEIT" &&
    cp "<Datentraeger-Feld-SSH-Schluessel>" "$ARBEIT/ssh-key" &&
    cp "<Datentraeger-Feld-Hostidentitaet>" "$ARBEIT/known-hosts" &&
    cp "<Datentraeger-Feld-restic-Passwortdatei>" "$ARBEIT/restic-passwort" &&
    cp "<Datentraeger-Feld-age-Schluessel>" "$ARBEIT/age-key" &&
-   cp "<Datentraeger-Feld-restic-Repository>" "$ARBEIT/repository" &&
-   cp "<Datentraeger-Feld-restic-Zugriffsziel>" "$ARBEIT/ziel" &&
-   cp "<Datentraeger-Feld-Lauf-Tag>" "$ARBEIT/lauf-tag" &&
-   cp "<Datentraeger-Feld-Bucket-Tag>" "$ARBEIT/bucket-tag" &&
-   chmod 600 "$ARBEIT/ssh-key" "$ARBEIT/known-hosts" "$ARBEIT/restic-passwort" \
-     "$ARBEIT/age-key" "$ARBEIT/repository" "$ARBEIT/ziel" "$ARBEIT/lauf-tag" "$ARBEIT/bucket-tag"
+   chmod 600 "$ARBEIT/ssh-key" "$ARBEIT/known-hosts" "$ARBEIT/restic-passwort" "$ARBEIT/age-key"
    ```
 
    **Danach:** Jeder Befehl endet erfolgreich; Ordner und Dateien sind nur für das eigene Konto zugänglich.
    **Abweichung:** Bei fehlender Datei, bestehendem Ordner, Kopierfehler oder ungeklärten Rechten anhalten.
    Einen anderen Ordner nur nach Klärung verwenden; keine Werte in Meldungen kopieren.
+
+   Die folgenden vier Formularfelder sind einzelne Werte, keine Dateien: Repository → `repository`,
+   Zugriffsziel → `ziel`, Lauf-Tag → `lauf-tag`, Bucket-Tag → `bucket-tag`. Leere Dateien mit eingeschränkten
+   Rechten anlegen und jede einzeln im macOS-Editor öffnen. Den Wert aus dem jeweiligen privaten Formularfeld
+   eintragen und speichern; weder Werte in Befehle einsetzen noch in die Terminalausgabe kopieren.
+
+   ```sh
+   umask 077
+   : > "$ARBEIT/repository" && chmod 600 "$ARBEIT/repository" &&
+   : > "$ARBEIT/ziel" && chmod 600 "$ARBEIT/ziel" &&
+   : > "$ARBEIT/lauf-tag" && chmod 600 "$ARBEIT/lauf-tag" &&
+   : > "$ARBEIT/bucket-tag" && chmod 600 "$ARBEIT/bucket-tag" &&
+   nano "$ARBEIT/repository"
+   nano "$ARBEIT/ziel"
+   nano "$ARBEIT/lauf-tag"
+   nano "$ARBEIT/bucket-tag"
+   chmod 600 "$ARBEIT/repository" "$ARBEIT/ziel" "$ARBEIT/lauf-tag" "$ARBEIT/bucket-tag" &&
+   test -s "$ARBEIT/repository" && test -s "$ARBEIT/ziel" &&
+     test -s "$ARBEIT/lauf-tag" && test -s "$ARBEIT/bucket-tag"
+   ```
+
+   **Danach:** Alle vier Dateien sind nicht leer und nur für das eigene Konto zugänglich. **Abweichung:**
+   Bei einem Fehler anhalten, keine Werte ausgeben und die Dateien im Editor korrigieren.
 2. **Lesezugriff vorbereiten.** In demselben Terminal ausführen; `set +x` verhindert die Ausgabe von
    Befehlsauswertungen. Die folgenden Variablen bleiben nur in diesem Terminal.
 
@@ -257,15 +277,16 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    fehlendem Zugang, unbekannter Hostidentität, leerer Liste oder anderem Exit stoppen; unbekannte
    Hostidentität nicht bestätigen. Der Transport entspricht `lib.sh` im Maintenance-Repo; Zugriffsziel und
    Repository stammen aus den privaten Unterlagen, nicht aus dieser Vorlage.
-3. **Snapshots herunterladen.** Alle Snapshots beider Tags werden einzeln in getrennte Ordner geladen,
-   damit gleichnamige Bucket-Dateien aus verschiedenen Läufen nicht überschrieben werden:
+3. **Snapshots herunterladen.** Zuerst nur die zwei jüngsten Lauf-Snapshots, aber alle Bucket-Snapshots
+   laden. Die Zeitstempel ordnen die Snapshots; die Laufmarker und Manifeste werden im nächsten Schritt
+   geprüft. Ältere Lauf-Snapshots werden nur bei Bedarf einzeln nachgeladen.
 
    ```sh
    snapshots_abrufen() {
      art="$1"
      mkdir -m 700 "$ARBEIT/$art" || return 1
-     python3 -c 'import json,re,sys; a=json.load(open(sys.argv[1])); assert a and all(re.fullmatch(r"[0-9a-f]{64}", x["id"]) for x in a); [print(x["id"]) for x in a]' \
-       "$ARBEIT/$art.json" > "$ARBEIT/$art.ids" || return 1
+     python3 -c 'import datetime,json,re,sys; a=json.load(open(sys.argv[1])); assert a and all(re.fullmatch(r"[0-9a-f]{64}", x["id"]) for x in a); a=sorted(a,key=lambda x:datetime.datetime.fromisoformat(x["time"].replace("Z","+00:00")),reverse=True)[:2] if sys.argv[2]=="lauf-snapshots" else a; [print(x["id"]) for x in a]' \
+       "$ARBEIT/$art.json" "$art" > "$ARBEIT/$art.ids" || return 1
      test -s "$ARBEIT/$art.ids" || return 1
      while IFS= read -r id; do
        restic_archiv restore "$id" --target "$ARBEIT/$art/$id" || return 1
@@ -273,11 +294,29 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    }
    snapshots_abrufen lauf-snapshots &&
    snapshots_abrufen bucket-snapshots
+
+   naechsten_lauf_snapshot_abrufen() {
+     id="$(python3 - "$ARBEIT/lauf-snapshots.json" "$ARBEIT/lauf-snapshots.ids" <<'PY'
+   import datetime, json, pathlib, re, sys
+   snapshots = json.loads(pathlib.Path(sys.argv[1]).read_text())
+   geladen = set(pathlib.Path(sys.argv[2]).read_text().splitlines())
+   assert all(re.fullmatch(r"[0-9a-f]{64}", s["id"]) for s in snapshots)
+   snapshots.sort(key=lambda s: datetime.datetime.fromisoformat(s["time"].replace("Z", "+00:00")), reverse=True)
+   naechster = next((s["id"] for s in snapshots if s["id"] not in geladen), None)
+   if naechster is None:
+       sys.exit("Kein älterer Lauf-Snapshot vorhanden.")
+   print(naechster)
+   PY
+     )" || return 1
+     restic_archiv restore "$id" --target "$ARBEIT/lauf-snapshots/$id" || return 1
+     printf '%s\n' "$id" >> "$ARBEIT/lauf-snapshots.ids"
+   }
    ```
 
-   **Danach:** Beide Aufrufe enden mit Exit `0`; unter beiden Ordnern liegt für jede Snapshot-ID ein
-   eigener Unterordner. **Abweichung:** Bei leerer Liste, Platzmangel oder Exit ungleich `0` abbrechen;
-   nicht mit einer Teilmenge fortfahren. Das vollständige Laden kann lange dauern.
+   **Danach:** Beide Aufrufe enden mit Exit `0`; für die zwei jüngsten Lauf-Snapshots und alle Bucket-Snapshots
+   liegt je ein eigener Unterordner vor. **Abweichung:** Bei leerer Liste, Platzmangel oder Exit ungleich `0`
+   abbrechen; nicht mit einer Teilmenge fortfahren. `rclone` wird nicht lokal benötigt; es wird über den
+   SSH-Transport auf der Gegenseite aufgerufen.
 4. **Lauf auswählen und Prüfsummen kontrollieren.** Die vollständigen Läufe anzeigen und anhand ihrer
    Lauf-IDs zeitlich ordnen:
 
@@ -285,12 +324,13 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    find "$ARBEIT/lauf-snapshots" -type f -name LAUF-MANIFEST -print
    ```
 
-   Den **zweitjüngsten unterschiedlichen vollständigen Lauf** auswählen, nicht bloss den zweitjüngsten
-   Snapshot. Der jüngste Lauf ist nach seinem eigenen Dump noch nicht in dessen Sicherungsregister
-   eingetragen und wird erst durch ein späteres Tagesmanifest belegt. Es gibt keine Ausnahme: einen Lauf
-   zurückgehen und den Datenverlust seit diesem Lauf im Vorfallprotokoll festhalten. Fehlt ein älterer
-   vollständig belegter Lauf, stoppen. Der Wert von `AUSWAHL` ist der lokale Ordner mit dessen
-   `LAUF-MANIFEST`:
+   Mindestens einen vollständigen Lauf zurückgehen. Der jüngste Lauf ist nach seinem eigenen Dump noch nicht
+   in dessen Sicherungsregister eingetragen und wird erst durch ein späteres Tagesmanifest belegt. Wenn der
+   nächste ältere Lauf noch nicht unabhängig durch Manifest und Register belegt ist, mit
+   `naechsten_lauf_snapshot_abrufen` genau einen älteren Snapshot laden und erneut prüfen. So weit
+   zurückgehen, bis ein vollständiger, belegter Lauf vorliegt; fehlt ein solcher, stoppen. Den Datenverlust
+   seit dem ausgewählten Lauf im Vorfallprotokoll festhalten. Keine Ausnahme für den jüngsten Lauf. Der Wert
+   von `AUSWAHL` ist der lokale Ordner mit dessen `LAUF-MANIFEST`:
 
    ```sh
    AUSWAHL="<lokaler-ordner-des-ausgewaehlten-laufs>"
@@ -300,6 +340,10 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
 
    **Danach:** Exit `0`, alle aufgeführten Dateien `OK`. **Abweichung:** Bei fehlendem Marker,
    Manifest, Artefakt oder Prüfsummenfehler stoppen. Dies ist noch keine Signaturprüfung.
+
+   Bei intaktem Bucket ist der Abgleich der dort vorhandenen Tagesmanifeste mit einem älteren
+   wiederhergestellten Datenbankstand **offen**. Das Verfahren ist nicht beschrieben. Bis diese Abweichung
+   geklärt und geprüft ist, keine Freigabe erteilen.
 5. **Bucket-Kette zusammenstellen.** Der folgende Abgleich verwendet für jeden Eintrag im ausgewählten
    Lauf-Manifest einen Bucket-Snapshot mit passender Chiffrat-SHA-256, eigenem vollständigem Laufmarker
    und passendem Eintrag in dessen `SHA256SUMS`. Er prüft auch die Zuordnung der Pflichtartefakte des
