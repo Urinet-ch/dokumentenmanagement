@@ -23,7 +23,7 @@
 2. **Das Archiv ruft die Admin-REST-API mit einem eigenen Dienstkonto** auf: Client `archiv-verwaltung` im Realm
    `urinet-archiv`, Client-Credentials, Rollen `query-users`, `view-users`, `manage-users`, nie `realm-admin`, `manage-realm`,
    `manage-clients` oder `manage-identity-providers`, kein Zugang zum Realm `master`. Die Adresse ist intern
-   (`http://kc:8080`); der öffentliche Router bleibt bei `/realms/` und `/resources/`. Das Secret liegt als Datei
+   über einen Alias im internen Netz; der öffentliche Router bleibt bei `/realms/` und `/resources/`. Das Secret liegt als Datei
    `keycloak_verwaltung_secret` (Regel 7). Härtung mit feingranularen Admin-Rechten (Rollenzuweisung nur auf die vier Rollen),
    sobald Aufgabe 19.1 sie für Keycloak 26.8.2 bestätigt.
 3. **Die Mandantentrennung erzwingt das Archiv:** Der Mandant stammt nur aus dem Token des Akteurs; jeder Zielbenutzer wird

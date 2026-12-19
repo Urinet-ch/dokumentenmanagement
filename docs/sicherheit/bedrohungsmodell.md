@@ -235,9 +235,9 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **R** Herkunft eines Stapels nicht nachvollziehbar (MF-22).
 - **I** Ausbruch aus dem Volume (MF-24).
 - **D** Volume oder Worker mit grossen oder vielen Dateien füllen (MF-17).
-- **E** Übernommener `sftp` erreicht über das Netz `intern` Datenbank oder API (MF-24).
+- **E** Dienst- und Netzzuordnung des Scan-Eingangs (MF-24).
 - Vorhanden laut tech.md: nur SFTP, nur Schlüssel, ohne Root und ohne Secrets der API, IP-Freigabe in Traefik, ufw und
-  Cloud-Firewall (Infra-Repo). Laut Compose hängt `sftp` an `web-archiv` und an `intern`.
+  Cloud-Firewall (Infra-Repo). Laut Compose hängt `sftp` nur an `web-archiv`.
 
 ### G6 Postfach → Worker
 - **S** Gefälschter Absender, fremde Mail mit Gmail-Label (MF-22).
@@ -385,7 +385,7 @@ diese); «Prüfliste» heisst, nur im Betrieb prüfbar (Requirement 6).
 | MF-21 | Ausgelieferte Datei (Original, Vorschau, `/public/v1/…/datei`) wird im Browser als HTML oder SVG ausgeführt | A5 | G1, G3 | B5, B9 | Test |
 | MF-22 | Fremder schickt Mail ans Eingangspostfach oder an ein Gmail-Label, Stapel ohne Herkunft: Wer kann einem Mandanten Dokumente unterschieben, und wird das protokolliert? | A5 | G5, G6 | B6 | Test |
 | MF-23 | QR-Code `URINET-TRENN` oder `URINET-ORDNER` auf einer Belegseite trennt den Stapel falsch oder setzt Art oder Titel | A5 | G5 | B5, B6 | Test |
-| MF-24 | `sftp`: Anmeldung ohne Schlüssel oder von anderer Adresse, Ausbruch aus dem Volume, als übernommener Dienst über das Netz `intern` zur Datenbank | A1, A6 | G5, G12 | B6, B11 | Test, Prüfliste |
+| MF-24 | `sftp`: Anmeldung, Volume sowie Dienst- und Netzzuordnung | A1, A6 | G5, G12 | B6, B11 | Test, Prüfliste |
 | MF-25 | Dokumenttext mit Anweisungen an das Modell steuert Metadaten-Vorschlag (Vertraulichkeit, Art, Betrag), Chat-Antwort oder Wissensseite | A5 | G8 | B7 | Test |
 | MF-26 | Chat-Werkzeug gibt Inhalte über Rechte oder Vertraulichkeit des Fragenden hinaus, weil das Modell Parameter wählt | A2, A5 | G8 | B3, B7 | Test |
 | MF-27 | Modellausgabe mit Markdown-Bild oder Link auf eine fremde Adresse fliesst beim Darstellen ab | A5 | G8 | B7, B9 | Test |
