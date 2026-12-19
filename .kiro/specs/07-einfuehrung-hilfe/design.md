@@ -716,3 +716,9 @@ ist nur, was die Seiten auf `main` zeigen (Requirement 6.4), mit den Namen aus `
 - Requirement 4.1 («neben dem Knopf für das Farbschema») bleibt unverändert; angemeldet gilt Spec 06, 11.2 (Auslegung im PR).
 - Nachweis: `anleitung-abschnitte.spec.ts`, `hilfe-katalog.spec.ts`, `anleitung-inhalt.spec.ts`; Szenarien in
   `features/verwaltung/mein-konto-pwa.feature`.
+
+## Umsetzung (Spec 02, Aufgabe 38.2, 18.12.2026)
+
+- Der Hilfe-Katalog ergänzt unter `verwaltung` nach `verwaltung-dokumentarten` den Abschnitt `verwaltung-mail`
+  («E-Mail-Eingang», A20, `/verwaltung/einstellungen`). Die Anleitung beschreibt die Zulassungsliste und die
+  lesend angezeigte Sammeladresse.

@@ -353,6 +353,15 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     pfade: ['/verwaltung/dokumentarten'],
   },
   {
+    anker: 'verwaltung-mail',
+    titel: TEXTE.hilfe.abschnitte['verwaltung-mail'],
+    datei: '/anleitung/verwaltung-mail.md',
+    gruppe: 'verwaltung',
+    eltern: 'verwaltung',
+    bedingung: { eine: ['A20'] },
+    pfade: ['/verwaltung/einstellungen'],
+  },
+  {
     anker: 'verwaltung-steuerkategorien',
     titel: TEXTE.hilfe.abschnitte['verwaltung-steuerkategorien'],
     datei: '/anleitung/verwaltung-steuerkategorien.md',

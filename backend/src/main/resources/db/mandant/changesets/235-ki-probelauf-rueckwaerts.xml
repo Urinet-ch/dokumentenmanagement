@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="235-ki-probelauf-rueckwaerts" author="urinet">
+        <sql>SELECT 1;</sql>
+        <rollback>
+            <sql>update dokument set ki_vorschlag = null where jsonb_exists(ki_vorschlag, 'probeLauf');</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

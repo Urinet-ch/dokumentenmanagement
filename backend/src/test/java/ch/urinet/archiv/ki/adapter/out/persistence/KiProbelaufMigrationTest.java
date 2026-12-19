@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class KiProbelaufMigrationTest {
 
     private static final String CHANGELOG = "db/mandant/changesets/229-ki-probelauf.xml";
+    private static final String RUECKWAERTS = "db/mandant/changesets/235-ki-probelauf-rueckwaerts.xml";
     private static final UUID PROBE_DOKUMENT = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID NORMALES_DOKUMENT = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final List<String> OBJEKTE = List.of(
@@ -45,21 +46,28 @@ class KiProbelaufMigrationTest {
             }
             verbindung.commit();
             try {
-                aendern(verbindung, schema, "updateCount");
+                aendern(verbindung, schema, "updateCount", CHANGELOG);
+                aendern(verbindung, schema, "updateCount", RUECKWAERTS);
                 verbindung.commit();
                 assertThat(OBJEKTE).allSatisfy(objekt -> assertThat(vorhanden(verbindung, schema, objekt)).isTrue());
                 assertThat(vorhanden(verbindung, schema, "dokument")).isTrue();
                 befuellen(verbindung, schema);
                 verbindung.commit();
 
-                aendern(verbindung, schema, "rollbackCount");
+                aendern(verbindung, schema, "rollbackCount", RUECKWAERTS);
+                verbindung.commit();
+                assertThat(OBJEKTE).allSatisfy(objekt -> assertThat(vorhanden(verbindung, schema, objekt)).isTrue());
+                assertThat(vorschlagIstNull(verbindung, schema, PROBE_DOKUMENT)).isTrue();
+                assertThat(vorschlagIstNull(verbindung, schema, NORMALES_DOKUMENT)).isFalse();
+                aendern(verbindung, schema, "rollbackCount", CHANGELOG);
                 verbindung.commit();
                 assertThat(OBJEKTE).allSatisfy(objekt -> assertThat(vorhanden(verbindung, schema, objekt)).isFalse());
                 assertThat(vorhanden(verbindung, schema, "dokument")).isTrue();
                 assertThat(vorschlagIstNull(verbindung, schema, PROBE_DOKUMENT)).isTrue();
                 assertThat(vorschlagIstNull(verbindung, schema, NORMALES_DOKUMENT)).isFalse();
 
-                aendern(verbindung, schema, "updateCount");
+                aendern(verbindung, schema, "updateCount", CHANGELOG);
+                aendern(verbindung, schema, "updateCount", RUECKWAERTS);
                 verbindung.commit();
                 assertThat(OBJEKTE).allSatisfy(objekt -> assertThat(vorhanden(verbindung, schema, objekt)).isTrue());
             } finally {
@@ -95,7 +103,7 @@ class KiProbelaufMigrationTest {
         }
     }
 
-    private static void aendern(Connection verbindung, String schema, String kommando) throws Exception {
+    private static void aendern(Connection verbindung, String schema, String kommando, String changelog) throws Exception {
         var datenbank = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(verbindung));
         datenbank.setDefaultSchemaName(schema);
         datenbank.setLiquibaseSchemaName(schema);
@@ -106,7 +114,7 @@ class KiProbelaufMigrationTest {
                 new CommandScope(kommando)
                         .addArgumentValue("count", 1)
                         .addArgumentValue(DbUrlConnectionArgumentsCommandStep.DATABASE_ARG, datenbank)
-                        .addArgumentValue(UpdateCommandStep.CHANGELOG_FILE_ARG, CHANGELOG)
+                        .addArgumentValue(UpdateCommandStep.CHANGELOG_FILE_ARG, changelog)
                         .execute());
     }
 

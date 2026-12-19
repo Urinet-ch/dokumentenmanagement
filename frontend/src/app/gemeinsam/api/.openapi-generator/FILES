@@ -162,6 +162,8 @@ model/letzte-aktion.ts
 model/lint-zeitplan.ts
 model/loeschvorschau.ts
 model/luecke.ts
+model/mail-absender-eingabe.ts
+model/mail-absender-stand.ts
 model/mandantenfunktionen.ts
 model/mehrfach-dto.ts
 model/models.ts

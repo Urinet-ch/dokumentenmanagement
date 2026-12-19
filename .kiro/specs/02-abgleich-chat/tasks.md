@@ -167,7 +167,7 @@ Alle Aufgaben dieser Welle bleiben stehen, damit die Nummern stabil sind und der
   - _Abhängig von: Requirement 1 (umgesetzt)_
   - Umsetzung und Backend-Nachweis abgeschlossen; keine Oberflächen- oder REST-Endpunkte (38.2).
 
-- [ ] 38.2 Zulassungsliste in den Mandanten-Einstellungen [Backend] [Frontend] [QA]
+- [x] 38.2 Zulassungsliste in den Mandanten-Einstellungen [Backend] [Frontend] [QA]
   - Herkunft: Auftrag Fabian 18.12.2026; Requirement 16.6, 16.8 (Teil Einstellungen)
   - REST-Endpunkte für Lesen, Hinzufügen und Entfernen (nur Rolle Inhaber), Protokolleintrag; Bereich «E-Mail-Eingang» in
     den Mandanten-Einstellungen nach den Gestaltungsregeln; Benutzeranleitung nachführen.

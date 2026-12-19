@@ -107,7 +107,7 @@ Funktionalität: KI-Probelauf und Abnahmenachweis
     Und die berechtigte Person den Probelaufvorschlag ausdrücklich mit unvollständigen Bewertungen bestätigt
     Dann bleibt der Probelaufvorschlag unbestätigt
 
-  @req-8.11 @req-8.12
+  @req-8.11 @req-8.12 @req-8.13
   Szenario: Eine Probe-Bestätigung mit vollständigen Bewertungen gelingt
     Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
     Und der Betreiber startet einen Probelauf für den Mandanten
