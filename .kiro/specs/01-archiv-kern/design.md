@@ -71,6 +71,10 @@ serverseitige Messpunkt bleibt massgeblich. Tests: `tools/last/test_last.py`; 5.
 Fragen. Der Entwurf ersetzt weder die Freigabe durch Fabian und das Gegenlesen noch den Betriebsnachweis nach
 Requirement 16.6; Aufgabe 5.7 bleibt offen. — 01 Archiv-Kern
 
+Entscheid Fabian 19.12.2026: Der Inhaber gibt die aktuelle Fassung vor dem Go für echte Belege frei; das
+Gegenlesen durch den Treuhänder folgt nach dem Go bis 31.01.2027. Aufgabe 5.7 bleibt bis zu ihren übrigen
+Nachweisen offen.
+
 ### Umsetzung (QA-Aufgabe 4, 26.11.2026)
 
 `LiquibaseChangelogIndexTest` prüft eindeutige Changeset-IDs und Nummernpräfixe über die letzten 20 Changesets je

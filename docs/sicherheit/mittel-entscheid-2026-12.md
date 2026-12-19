@@ -21,5 +21,5 @@ Stand: `origin/main` `7d90ea7d6`; spätere Nachprüfungen und Entscheide sind na
 Weitere Nachprüfungen: SR-B12-01 (12.12.2026). Am 15.12.2026 wurden SR-B12-04,
 SR-B13-01, SR-B13-02 und SR-B13-05 nachgeprüft. Die befristeten Annahmen zu
 SR-B13-02 und SR-B13-05 entfallen. SR-B12-02 ist seit 15.12.2026 angenommen.
-Für SR-B12-03 und SR-B13-04 bleibt der Nachweis offen.
-SR-B14-01 ist im Code nachgeprüft, der Betriebsnachweis ist offen.
+SR-B12-03 ist nachgeprüft; SR-B14-01 ist nachgeprüft und betrieblich nachgewiesen (19.12.2026).
+SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026).
