@@ -3,6 +3,11 @@
 # Der Realm urinet-archiv wird nur importiert, solange es ihn in der Datenbank noch nicht gibt.
 set -euo pipefail
 
+if [[ -z "${ARCHIV_KC_INTERN_NAME:-}" ]]; then
+  echo "ARCHIV_KC_INTERN_NAME fehlt; Keycloak-Konfiguration prüfen." >&2
+  exit 1
+fi
+
 if [[ ! "${ARCHIV_BASIS_URL:-}" =~ ^https://[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*(:[0-9]{1,5})?$ ]]; then
   echo "ARCHIV_BASIS_URL fehlt oder ist keine HTTPS-Basisadresse; Deploy-Konfiguration prüfen." >&2
   exit 1
