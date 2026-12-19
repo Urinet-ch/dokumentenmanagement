@@ -120,4 +120,6 @@
     <include file="changesets/232-lokaler-vorschlag.xml" relativeToChangelogFile="true"/>
     <include file="changesets/234-qr-referenz-muster.xml" relativeToChangelogFile="true"/>
     <include file="changesets/235-ki-probelauf-rueckwaerts.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/240-ki-probelauf-annahme.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/241-ki-probelauf-annahme-schutz.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

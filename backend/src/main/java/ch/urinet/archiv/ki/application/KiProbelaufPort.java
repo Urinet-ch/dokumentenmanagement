@@ -2,6 +2,7 @@ package ch.urinet.archiv.ki.application;
 
 import ch.urinet.archiv.ki.domain.KiProbelauf.Auswertung;
 import ch.urinet.archiv.ki.domain.KiProbelauf.Bewertung;
+import ch.urinet.archiv.ki.domain.KiProbelauf.Bereinigung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 
 import java.time.Instant;
@@ -29,5 +30,7 @@ public interface KiProbelaufPort {
 
     Auswertung auswerten(UUID laufId, int aktuelleKonfigurationVersion);
 
-    int probeVorschlaegeBereinigen(boolean ausfuehren);
+    Bereinigung probeVorschlaegeBereinigen(boolean ausfuehren);
+
+    void annahmeProtokollieren(UUID laufId, String wer, List<String> felder);
 }

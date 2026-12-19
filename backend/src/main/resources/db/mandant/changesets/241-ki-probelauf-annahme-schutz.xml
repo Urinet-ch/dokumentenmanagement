@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="241-ki-probelauf-annahme-schutz" author="copilot">
+        <sql splitStatements="false">
+            create or replace function ki_probelauf_annahme_nur_einfuegen() returns trigger language plpgsql as $$
+            begin
+                raise exception 'ki_probelauf_annahme: nur Einfügen erlaubt (% verweigert)', tg_op
+                    using errcode = 'insufficient_privilege';
+            end
+            $$
+        </sql>
+        <sql>
+            create or replace trigger ki_probelauf_annahme_nur_einfuegen
+                before update or delete on ki_probelauf_annahme
+                for each row execute function ki_probelauf_annahme_nur_einfuegen();
+            create or replace trigger ki_probelauf_annahme_kein_truncate
+                before truncate on ki_probelauf_annahme
+                for each statement execute function ki_probelauf_annahme_nur_einfuegen();
+        </sql>
+        <rollback><sql>select 1;</sql></rollback>
+    </changeSet>
+</databaseChangeLog>
