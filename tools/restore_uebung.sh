@@ -4,7 +4,9 @@ umask 077
 trap 'printf "NICHT BESTANDEN: Der Schritt wurde unerwartet abgebrochen.\n" >&2' ERR
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-projekt=${ARCHIV_RESTORE_UEBUNG_PROJEKT:-archiv-restore-uebung}
+source "$root/tools/restore_uebung_rechte.sh"
+projekt_angabe=${ARCHIV_RESTORE_UEBUNG_PROJEKT:-}
+projekt=${projekt_angabe:-archiv-restore-uebung}
 sperre="$root/.restore-uebung.lock"
 basis="$root/deploy/backup/test/restore-compose.yml"
 zusatz="$root/deploy/backup/restore-uebung-ziel.yml"
@@ -74,6 +76,16 @@ for name, service in c["services"].items():
 ' "$projekt" "$markierung" || fehler 'Die Zielkonfiguration ist nicht vollständig abgeschottet.'
 }
 
+docker_pfad_pruefen() {
+  local image
+  image=$(compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["db"]["image"])') \
+    || fehler 'Das Image für die Docker-Pfadprüfung konnte nicht bestimmt werden.'
+  env -i HOME="$HOME" PATH="$PATH" docker run --rm --pull never --network none \
+    --user 10001:10001 --mount "type=bind,source=$arbeit,target=/uebung,readonly" \
+    "$image" /bin/true >/dev/null 2>&1 \
+    || fehler 'Docker kann das Arbeitsverzeichnis nicht einbinden. Gib den Ordner in Docker frei und starte erneut.'
+}
+
 ressourcen_pruefen() {
   local art id ids wert
   for art in container volume network; do
@@ -98,8 +110,27 @@ ressourcen_pruefen() {
   done
 }
 
+markierte_ressourcen_pruefen() {
+  local art ids
+  for art in container volume network; do
+    case "$art" in
+      container) ids=$(env -i HOME="$HOME" PATH="$PATH" docker ps -aq \
+        --filter "label=ch.urinet.restore-uebung=$markierung") \
+        || fehler 'Übungscontainer konnten nach dem Aufräumen nicht geprüft werden.' ;;
+      volume) ids=$(env -i HOME="$HOME" PATH="$PATH" docker volume ls -q \
+        --filter "label=ch.urinet.restore-uebung=$markierung") \
+        || fehler 'Übungsvolumes konnten nach dem Aufräumen nicht geprüft werden.' ;;
+      network) ids=$(env -i HOME="$HOME" PATH="$PATH" docker network ls -q \
+        --filter "label=ch.urinet.restore-uebung=$markierung") \
+        || fehler 'Übungsnetze konnten nach dem Aufräumen nicht geprüft werden.' ;;
+    esac
+    [[ -z $ids ]] || fehler "Aufräumen unvollständig: Markierte $art sind übrig; erneut aufräumen."
+  done
+}
+
 dateien_entfernen() {
   if [[ -d $arbeit/secrets && ! -L $arbeit/secrets ]]; then
+    restore_verzeichnisse_schreibbar "$arbeit/secrets" || fehler 'Schreibrechte im Übungsverzeichnis konnten nicht wiederhergestellt werden.'
     rm -f -- "$arbeit/secrets/postgres_password" "$arbeit/secrets/archiv_db_owner" \
       "$arbeit/secrets/archiv_db_app" "$arbeit/secrets/archiv_api_token_pepper" \
       "$arbeit/secrets/keycloak_db" "$arbeit/secrets/keycloak_admin" \
@@ -110,9 +141,11 @@ dateien_entfernen() {
     rmdir -- "$arbeit/secrets"
   fi
   if [[ -d $arbeit/entschluesselt-probe && ! -L $arbeit/entschluesselt-probe ]]; then
+    restore_verzeichnisse_schreibbar "$arbeit/entschluesselt-probe" || fehler 'Schreibrechte im Übungsverzeichnis konnten nicht wiederhergestellt werden.'
     rm -rf -- "$arbeit/entschluesselt-probe"
   fi
   rm -f -- "$arbeit/.restore-uebung" "$arbeit/.gestartet" \
+    "$arbeit/.projekt" \
     "$arbeit/.vorbereitung-abgeschlossen" "$arbeit/.datenumfang" \
     "$arbeit/.eingespielt" "$arbeit/.quellstufe" "$arbeit/.manifest-pruefung" "$arbeit/.restore-test-tsa" \
     "$arbeit/.einspielen.log" "$arbeit/.prueflauf-pruefung" "$arbeit/.anmeldung-pruefung"
@@ -124,17 +157,29 @@ abbruch_vorbereitung() {
     [[ ! -d $arbeit ]] || rmdir -- "$arbeit"
     rm -f -- "$sperre/markierung"
     rm -f -- "$sperre/arbeitsverzeichnis"
+    rm -f -- "$sperre/projekt"
     rmdir -- "$sperre"
   fi
 }
 
 markierung_laden() {
   [[ -f $sperre/markierung && ! -L $sperre/markierung \
-    && -f $sperre/arbeitsverzeichnis && ! -L $sperre/arbeitsverzeichnis ]] \
+    && -f $sperre/arbeitsverzeichnis && ! -L $sperre/arbeitsverzeichnis \
+    && -f $sperre/projekt && ! -L $sperre/projekt \
+    && -f $arbeit/.projekt && ! -L $arbeit/.projekt ]] \
     || fehler 'Das Arbeitsverzeichnis gehört nicht zu dieser Übung.'
   markierung=$(< "$sperre/markierung")
   [[ $markierung =~ ^[0-9a-f]{64}$ && $(< "$sperre/arbeitsverzeichnis") == "$arbeit" ]] \
     || fehler 'Die Übungsmarkierung ist ungültig.'
+  local sperrprojekt arbeitsprojekt
+  sperrprojekt=$(< "$sperre/projekt")
+  arbeitsprojekt=$(< "$arbeit/.projekt")
+  [[ $sperrprojekt =~ ^[a-z0-9][a-z0-9_-]{0,62}$ \
+    && $sperrprojekt == "$arbeitsprojekt" ]] \
+    || fehler 'Der gespeicherte Projektname ist ungültig oder stimmt nicht überein.'
+  [[ -z $projekt_angabe || $projekt_angabe == "$sperrprojekt" ]] \
+    || fehler 'Der angegebene Projektname weicht von der Vorbereitung ab.'
+  projekt=$sperrprojekt
   if [[ -f $arbeit/.restore-uebung && ! -L $arbeit/.restore-uebung ]]; then
     [[ $(< "$arbeit/.restore-uebung") == "$markierung" ]] || fehler 'Die Übungsmarkierung ist ungültig.'
   elif [[ -e $arbeit/.restore-uebung || -L $arbeit/.restore-uebung ]]; then
@@ -212,9 +257,9 @@ restore_fehlergrund() {
 }
 
 [[ $# -ge 2 ]] || { aufruf >&2; exit 2; }
-[[ $projekt =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]] || fehler 'Der Name des Restore-Projekts ist ungültig.'
 aktion=$1
 arbeit=$2
+while [[ $arbeit != / && $arbeit == */ ]]; do arbeit=${arbeit%/}; done
 [[ $arbeit == /* && $arbeit != / && ! -L $arbeit ]] || fehler 'Ein absoluter Arbeitsverzeichnispfad ohne Symlink ist nötig.'
 eltern=$(cd -- "$(dirname -- "$arbeit")" && pwd -P) || fehler 'Das Elternverzeichnis ist nicht verfügbar.'
 arbeitsname=${arbeit##*/}
@@ -227,10 +272,13 @@ case "$aktion" in
       || fehler 'Ein ausgewählter Lauf, ein Klartextordner und eine Quellstufe sind nötig.'
     quellstufe=$5
     [[ $quellstufe == A || $quellstufe == B ]] || fehler 'Die Quellstufe muss A oder B sein.'
+    [[ $projekt =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]] || fehler 'Der Name des Restore-Projekts ist ungültig.'
     [[ ! -e $arbeit ]] || fehler 'Das Arbeitsverzeichnis existiert bereits.'
     for programm in docker python3 openssl; do
       command -v "$programm" >/dev/null || fehler "Voraussetzung fehlt: $programm."
     done
+    openssl genpkey -algorithm Ed25519 -out /dev/null >/dev/null 2>&1 \
+      || fehler 'Das lokale OpenSSL unterstützt Ed25519 nicht. Installiere oder aktualisiere OpenSSL 3 und stelle es im PATH vor LibreSSL; danach erneut starten.'
     [[ $(uname -s) == Darwin ]] || fehler 'Die lokale Restore-Übung muss auf macOS ausgeführt werden.'
     kontext_pruefen
     mkdir -m 700 -- "$sperre" || fehler 'Eine andere Restore-Übung ist bereits reserviert.'
@@ -239,8 +287,10 @@ case "$aktion" in
     markierung=$(openssl rand -hex 32)
     printf '%s\n' "$markierung" > "$sperre/markierung"
     printf '%s\n' "$arbeit" > "$sperre/arbeitsverzeichnis"
+    printf '%s\n' "$projekt" > "$sperre/projekt"
     mkdir -m 700 -- "$arbeit"
     printf '%s\n' "$markierung" > "$arbeit/.restore-uebung"
+    printf '%s\n' "$projekt" > "$arbeit/.projekt"
     mkdir -m 700 -- "$arbeit/secrets" "$arbeit/entschluesselt-probe"
     projekt_frei
     bytes=$(python3 "$root/tools/restore_uebung_sammlung.py" "$3" "$4" \
@@ -270,6 +320,7 @@ case "$aktion" in
     cp -- "$arbeit/entschluesselt-probe/$schluessel" "$arbeit/secrets/archiv_manifest_key"
     chmod 444 "$arbeit"/secrets/*
     konfiguration_pruefen
+    docker_pfad_pruefen
     printf '%s\n' "$quellstufe" > "$arbeit/.quellstufe"
     printf '%s\n' "$bytes" > "$arbeit/.datenumfang"
     : > "$arbeit/.vorbereitung-abgeschlossen"
@@ -409,13 +460,17 @@ PY
       kontext_pruefen
       konfiguration_pruefen
       ressourcen_pruefen
+    else
+      kontext_pruefen
     fi
     if [[ -e $arbeit/.gestartet ]]; then
       compose down --volumes --remove-orphans || fehler 'Das Übungsprojekt konnte nicht entfernt werden.'
     fi
+    markierte_ressourcen_pruefen
     dateien_entfernen
     [[ ! -e $sperre/markierung ]] || rm -- "$sperre/markierung"
     [[ ! -e $sperre/arbeitsverzeichnis ]] || rm -- "$sperre/arbeitsverzeichnis"
+    [[ ! -e $sperre/projekt ]] || rm -- "$sperre/projekt"
     rmdir -- "$sperre"
     [[ ! -d $arbeit ]] || rmdir -- "$arbeit"
     printf 'Übungsdaten entfernt.\n'

@@ -81,8 +81,38 @@ case "$aktion" in
   laden)
     [[ $# == 2 ]] || fehler 'Aufruf: laden <Verzeichnis>'
     command -v docker >/dev/null || fehler 'Voraussetzung fehlt: docker.'
+    command -v python3 >/dev/null || fehler 'Voraussetzung fehlt: python3.'
     kontext_pruefen
     pruefsummen_pruefen "$ordner"
+    architektur=$(docker info --format '{{.Architecture}}') \
+      || fehler 'Die Architektur von Docker konnte nicht ermittelt werden.'
+    python3 - "$ordner" "$architektur" <<'PY' \
+      || fehler 'Image-Dateien passen nicht zur Architektur von Docker oder sind ungültig.'
+import json
+import sys
+import tarfile
+from pathlib import Path
+
+ordner = Path(sys.argv[1])
+architektur = {"aarch64": "arm64", "x86_64": "amd64"}.get(sys.argv[2], sys.argv[2])
+try:
+    for name in ("archiv-api.tar", "archiv-keycloak.tar"):
+        with tarfile.open(ordner / name) as archiv:
+            manifest_datei = archiv.getmember("manifest.json")
+            if not manifest_datei.isfile() or manifest_datei.size > 1024 * 1024:
+                raise ValueError("Manifest zu gross")
+            manifest = json.load(archiv.extractfile(manifest_datei))
+            if len(manifest) != 1:
+                raise ValueError("Unerwartetes Manifest")
+            konfig_datei = archiv.getmember(manifest[0]["Config"])
+            if not konfig_datei.isfile() or konfig_datei.size > 1024 * 1024:
+                raise ValueError("Konfiguration zu gross")
+            konfig = json.load(archiv.extractfile(konfig_datei))
+            if konfig.get("architecture") != architektur or konfig.get("os") != "linux":
+                raise ValueError("Falsche Plattform")
+except (OSError, KeyError, ValueError, TypeError, AttributeError, tarfile.TarError):
+    sys.exit(1)
+PY
     docker image load --input "$ordner/archiv-api.tar"
     docker image load --input "$ordner/archiv-keycloak.tar"
     ;;

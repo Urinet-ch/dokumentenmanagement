@@ -132,6 +132,20 @@ if ! docker info >/dev/null 2>&1; then
   exit 2
 fi
 
+if [[ -n ${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-} ]]; then
+  zielprojekt=${ARCHIV_RESTORE_UEBUNG_PROJEKT:-archiv-restore-uebung}
+  [[ $zielprojekt =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]] || fehler "Name des Restore-Projekts ist ungültig."
+  [[ -n ${ARCHIV_RESTORE_PROBE_API_IMAGE:-} && -n ${ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE:-} \
+    && $ARCHIV_RESTORE_PROBE_API_IMAGE != "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE" ]] \
+    || fehler "Zwei verschiedene Image-Tags für den Probe-Export angeben."
+  for image in "$ARCHIV_RESTORE_PROBE_API_IMAGE" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE" \
+    "archiv:restore-roundtrip-$zielprojekt" "archiv:restore-roundtrip-kc-$zielprojekt"; do
+    if docker image inspect "$image" >/dev/null 2>&1; then
+      fehler "Image-Tag ist bereits belegt: $image. Ein neues Projekt und neue Image-Tags wählen."
+    fi
+  done
+fi
+
 compose config --quiet || fehler "Restore-Compose-Konfiguration ist ungültig."
 images=$(erwartete_images | LC_ALL=C sort -u) || fehler "Test-Images konnten nicht ermittelt werden."
 [[ -n $images ]] || fehler "Test-Images konnten nicht ermittelt werden."
@@ -421,15 +435,16 @@ probe_sammlung_exportieren() {
   local ziel=${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-}
   [[ -n $ziel ]] || return 0
   [[ $ziel != / && ! -L $ziel ]] || fehler "Exportverzeichnis der Restore-Probe ist ungültig."
-  [[ ! -e $ziel/lauf && ! -e $ziel/klartext && ! -e $ziel/images ]] \
+  [[ ! -e $ziel/lauf && ! -e $ziel/klartext && ! -e $ziel/sammlung && ! -e $ziel/images ]] \
     || fehler "Das Exportverzeichnis enthält bereits Restore-Dateien."
-  mkdir -p "$ziel/lauf" "$ziel/klartext" "$ziel/secrets"
+  mkdir -p "$ziel/lauf" "$ziel/klartext" "$ziel/sammlung" "$ziel/secrets"
   cp -R "$lauf/." "$ziel/lauf/"
   cp -R "$temp/klartext/." "$ziel/klartext/"
+  cp -R "$temp/entschluesselt-probe/." "$ziel/sammlung/"
   cp "$temp/secrets/keycloak_admin" "$ziel/secrets/keycloak_admin"
   cp "$temp/tsa-test-ca.pem" "$ziel/tsa-test-ca.pem"
-  chmod 700 "$ziel" "$ziel/lauf" "$ziel/klartext" "$ziel/secrets"
-  chmod -R a-w "$ziel/lauf" "$ziel/klartext"
+  chmod 700 "$ziel" "$ziel/lauf" "$ziel/klartext" "$ziel/sammlung" "$ziel/secrets"
+  chmod -R a-w "$ziel/lauf" "$ziel/klartext" "$ziel/sammlung"
   chmod 444 "$ziel/secrets/keycloak_admin"
   [[ -n ${ARCHIV_RESTORE_PROBE_API_IMAGE:-} && -n ${ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE:-} ]] \
     || fehler "Eigene Image-Tags für den Probe-Export fehlen."
@@ -446,7 +461,7 @@ probe_sammlung_exportieren() {
   docker image tag "$keycloak_image" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"
   bash "$repo_root/tools/restore_uebung_images.sh" export "$ziel/images" "$zielprojekt" \
     "$ARCHIV_RESTORE_PROBE_API_IMAGE" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"
-  bericht OK "Synthetischer Lauf, Klartexte und geprüfte Image-Dateien exportiert" "$((SECONDS))"
+  bericht OK "Lauf, Klartexte, sammlung/ mit index und geprüfte Image-Dateien exportiert" "$((SECONDS))"
 }
 
 probe_gate_start() {

@@ -27,6 +27,8 @@ PY
 assert grep -Fq 'python3 "$repo_root/deploy/backup/test/freier-testport.py"' "$script"
 # shellcheck disable=SC2016
 assert grep -Fq '"-Dquarkus.http.test-port=$test_port"' "$script"
+assert grep -Fq 'cp -R "$temp/entschluesselt-probe/." "$ziel/sammlung/"' "$script"
+assert grep -Fq 'mkdir -p "$ziel/lauf" "$ziel/klartext" "$ziel/sammlung" "$ziel/secrets"' "$script"
 assert test -z "$(grep -n '19004' "$script" "$repo_root/tools/probe-lokal.sh" || true)"
 assert grep -Fq 'archiv_probe_restore_sammlung' "$runbook"
 assert grep -Fq 'com.docker.compose.project' "$runbook"
@@ -555,6 +557,13 @@ erwarte_abbruch() {
 
 fehlendes=$(grep '/minio:' "$MOCK_IMAGES")
 erwarte_abbruch 2 "docker pull $fehlendes" "MOCK_FEHLENDES_IMAGE=$fehlendes"
+printf '%s\n' 'archiv:restore-roundtrip-reserviert' >> "$MOCK_IMAGES"
+erwarte_abbruch 3 'Image-Tag ist bereits belegt' \
+  "ARCHIV_RESTORE_PROBE_EXPORT_DIR=$temp/export" \
+  ARCHIV_RESTORE_UEBUNG_PROJEKT=reserviert \
+  ARCHIV_RESTORE_PROBE_API_IMAGE=archiv:restore-roundtrip-reserviert \
+  ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE=archiv:restore-roundtrip-kc-reserviert
+assert test -z "$(grep -E '^(mvn |docker build )' "$MOCK_LOG" || true)"
 erwarte_abbruch 3 'Prüfsummen des Vollexports sind ungültig' MOCK_SUMS_LUECKE=1
 erwarte_abbruch 3 'SHA256SUMS nennt nicht genau die verschlüsselten Dateien des Laufs' MOCK_SUMS_LUECKE=2
 erwarte_abbruch 3 'Compose-Port von minio fehlt' MOCK_PORT_NULL=1

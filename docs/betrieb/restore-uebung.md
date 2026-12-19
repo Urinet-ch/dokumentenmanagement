@@ -1,13 +1,13 @@
 # Lokale Wiederherstellungsübung
 
-Diese Übung zeigt mit künstlichen Daten, ob eine Sicherung in ein neues, lokales Ziel
-wiederhergestellt werden kann. Sie ist nur ein Test am eigenen Rechner und ersetzt keine
-Wiederherstellung im Betrieb. Verwende niemals echte Dokumente oder Zugangsdaten.
+Diese lokale Übung ersetzt keine Wiederherstellung im Betrieb. Der erste Teil verwendet
+ausschliesslich künstliche Daten. Für eine freigegebene echte Sicherung gilt der separate
+Abschnitt «Mit entschlüsselter Sicherung üben (Stufe B)».
 
-## Das brauchst du
+## Das brauchst du für die künstliche Übung
 
 - Dieses Repository und ein Terminal im Repository-Ordner.
-- Docker mit Compose, Maven, Java, Python 3, OpenSSL und `age`.
+- Docker mit Compose, Maven, Java, Python 3, OpenSSL mit Ed25519-Unterstützung und `age`.
 - Die in `deploy/backup/test/restore-compose.yml` genannten Images sind bereits lokal
   vorhanden. Die Übung lädt keine Images herunter.
 - Mindestens 4 GiB Arbeitsspeicher für Docker sowie genügend Speicher für Sicherung,
@@ -16,6 +16,10 @@ Wiederherstellung im Betrieb. Verwende niemals echte Dokumente oder Zugangsdaten
 Die Übung erstellt zwei künstliche Mandanten (`urinet` und `vhf-gsk`) und Wegwerf-Zugangsdaten.
 Sie startet nur ein eigenes Docker-Projekt ohne öffentlich erreichbare Netzwerkzugänge. Andere laufende
 Container und deren Daten werden nicht verwendet oder entfernt.
+
+Vor der Vorbereitung prüft das Werkzeug, ob das lokale OpenSSL Ed25519-Schlüssel verarbeiten kann.
+Fehlt die Unterstützung, installiere oder aktualisiere OpenSSL 3 und stelle es im `PATH` vor LibreSSL;
+starte die Vorbereitung danach erneut.
 
 ## Künstliche Sicherung erstellen
 
@@ -29,8 +33,8 @@ mkdir -p "$DATEN/tmp"
 ```
 
 Erstelle danach die künstliche Sicherung. Der Befehl baut die dafür benötigten Images und legt den
-ausgewählten Lauf, die Klartexte und die Image-Dateien unter `$DATEN/quelle` ab. Die Images werden
-als TAR-Dateien mit Prüfsummen exportiert.
+ausgewählten Lauf, die Klartexte, `sammlung/` mit `index` und die Image-Dateien unter `$DATEN/quelle`
+ab. Die Images werden als TAR-Dateien mit Prüfsummen exportiert.
 
 ```sh
 ARCHIV_RESTORE_MANDANTEN='urinet vhf-gsk' \
@@ -68,7 +72,8 @@ ARCHIV_RESTORE_UEBUNG_PROJEKT="$PROJEKT" bash tools/restore_uebung.sh aufraeumen
 wieder her. `pruefen` kontrolliert beide Mandanten, den Prüflauf, die Manifeste und das Öffnen
 eines Dokuments. Nur die Meldung `BESTANDEN` bedeutet, dass alle Prüfungen erfolgreich waren.
 Bei `NICHT BESTANDEN` steht dahinter, welcher Schritt fehlgeschlagen ist. Nicht weiterarbeiten,
-bis die Ursache geklärt ist.
+bis die Ursache geklärt ist. Führe `pruefen` am selben Tag wie `einspielen` aus. Nach einem
+Neustart von Docker oder des Macs aufräumen und die Übung neu beginnen.
 
 ## Fehlerfälle kontrollieren
 
@@ -88,7 +93,8 @@ Nach einer erfolgreichen Prüfung oder einem Fehlerfall den zugehörigen Arbeits
 `aufraeumen` entfernen. Das löscht nur Ressourcen, die zu dieser Übung gehören, sowie deren
 Wegwerf-Zugangsdaten. Die künstliche Sammlung und lokale Images bleiben erhalten. Entferne sie
 erst, wenn du sie nicht mehr brauchst, und lösche ausschliesslich die eigens dafür angelegten
-Ordner beziehungsweise Images.
+Ordner beziehungsweise Images. Die Ordner `lauf/` und `klartext/` sind schreibgeschützt;
+vor ihrem Löschen die Schreibrechte für die eigenen Ordner wiederherstellen.
 
 ## Mit entschlüsselter Sicherung üben (Stufe B)
 
@@ -99,22 +105,31 @@ das eigene lokale Docker-Übungsprojekt. Sie führen keinen Deploy und keine Wie
 Die Übung vergleicht den Manifest-Schlüssel mit `docs/manifest-schluessel.pub.pem`; eine Abweichung
 stoppt die Vorbereitung.
 
+Für diesen Teil brauchst du Docker mit Compose, Python 3 und OpenSSL 3 oder neuer mit
+Ed25519-Unterstützung sowie den ausgewählten Lauf, den Klartextordner und die unten
+beschriebenen Image-Dateien. Maven und Java sind nur auf dem Mac zum Erstellen der Images nötig.
+
 ### Images bereitstellen
 
-Die Anwendungs-Images werden auf einem dafür vorgesehenen Build-Rechner bereitgestellt. Auf dem
-Mac der Übung werden sie **nicht gebaut**. Wenn die API- und Keycloak-Images dort bereits verfügbar
-sind, exportiere sie als Dateien mit Prüfsummen:
+Baue das API- und das Keycloak-Anwendungs-Image auf einem Apple-Mac mit derselben Architektur
+wie der Übungsrechner und dem gewünschten Repository-Stand. Lege die
+exportierten TAR-Dateien und `SHA256SUMS` danach auf dem Notfall-Datenträger ab. Erneuere die Dateien
+bei jeder verwendeten Version; Images auf dem Rechner der Übung werden nicht gebaut.
 
-Lege dafür einen neuen, absoluten Ordner und einen eindeutigen Projekt-Namen fest. Ersetze die
-Image-Namen durch die bereits verfügbaren API- und Keycloak-Images. Werte in spitzen Klammern sind
-Platzhalter und dürfen nicht wörtlich eingegeben werden.
+Baue zuerst das API-Artefakt und beide Anwendungs-Images. Ersetze `<API-Version>` und
+`<Keycloak-Version>` jeweils durch denselben freigegebenen Versionsstand. Werte in spitzen Klammern
+sind Platzhalter und dürfen nicht wörtlich eingegeben werden.
 
 ```sh
-bash tools/restore_uebung_images.sh export '<neuer absoluter Ordner>' '<Projektname>' '<API-Image>' '<Keycloak-Image>'
+mvn -f backend/pom.xml -ntp -Dquarkus.quinoa=false -DskipTests package
+docker build --target archiv --tag 'archiv:restore-api-<API-Version>' --file backend/src/main/docker/Dockerfile.jvm backend
+docker build --tag 'archiv:restore-keycloak-<Keycloak-Version>' --file deploy/infomaniak/keycloak/Dockerfile deploy
+bash tools/restore_uebung_images.sh export '<neuer absoluter Ordner>' '<Projektname>' 'archiv:restore-api-<API-Version>' 'archiv:restore-keycloak-<Keycloak-Version>'
 ```
 
-Übertrage nur diese Image-Dateien nach dem freigegebenen Verfahren. Auf dem Übungsrechner zuerst die
-Grundlagen-Images laden; die Versionen und Prüfsummen entsprechen der Restore-Compose-Datei:
+Übertrage nur diese Image-Dateien und `SHA256SUMS` nach dem freigegebenen Verfahren auf den
+Notfall-Datenträger. Auf dem Übungsrechner zuerst die Grundlagen-Images laden; die Versionen und
+Prüfsummen entsprechen der Restore-Compose-Datei:
 
 ```sh
 docker pull pgvector/pgvector:0.8.7-pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7
@@ -122,7 +137,7 @@ docker pull cgr.dev/chainguard/minio:latest@sha256:e4d7e793dd1057d6b5c1157100022
 bash tools/restore_uebung_images.sh laden '<Image-Ordner>'
 ```
 
-`laden` prüft `SHA256SUMS` vor `docker load`. Bei einer Prüfsummenabweichung nicht fortfahren.
+`laden` prüft `SHA256SUMS` und die Architektur vor `docker load`. Bei einer Abweichung nicht fortfahren.
 Der Projektname ist ein neuer, eindeutiger Name aus Kleinbuchstaben, Zahlen, Bindestrich oder
 Unterstrich; verwende denselben Namen beim Export und in jedem `restore_uebung.sh`-Befehl. Docker
 muss mindestens 4 GiB Arbeitsspeicher haben. Für die Arbeitsdateien wird freier Speicher
@@ -138,15 +153,22 @@ Nimm den bereits ausgewählten und geprüften Lauf sowie genau den Klartextordne
 bereits erfolgreich geprüft sein. Lege für die Übung ein neues, separates Arbeitsverzeichnis an:
 
 ```sh
-ARCHIV_RESTORE_UEBUNG_PROJEKT='<Projektname>' bash tools/restore_uebung.sh vorbereiten '<neues absolutes Arbeitsverzeichnis>' '<ausgewählter Lauf>' '<absoluter Pfad zu klartext/>' B
-ARCHIV_RESTORE_UEBUNG_PROJEKT='<Projektname>' bash tools/restore_uebung.sh einspielen '<Arbeitsverzeichnis>'
-ARCHIV_RESTORE_UEBUNG_PROJEKT='<Projektname>' bash tools/restore_uebung.sh pruefen '<Arbeitsverzeichnis>'
-ARCHIV_RESTORE_UEBUNG_PROJEKT='<Projektname>' bash tools/restore_uebung.sh aufraeumen '<Arbeitsverzeichnis>'
+PROJEKT='<Projektname>'
+ARBEIT='<neues absolutes Arbeitsverzeichnis>'
+AUSWAHL='<ausgewählter Lauf>'
+KLARTEXT='<absoluter Pfad zu klartext/>'
+
+ARCHIV_RESTORE_UEBUNG_PROJEKT="$PROJEKT" bash tools/restore_uebung.sh vorbereiten "$ARBEIT" "$AUSWAHL" "$KLARTEXT" B
+ARCHIV_RESTORE_UEBUNG_PROJEKT="$PROJEKT" bash tools/restore_uebung.sh einspielen "$ARBEIT"
+ARCHIV_RESTORE_UEBUNG_PROJEKT="$PROJEKT" bash tools/restore_uebung.sh pruefen "$ARBEIT"
+ARCHIV_RESTORE_UEBUNG_PROJEKT="$PROJEKT" bash tools/restore_uebung.sh aufraeumen "$ARBEIT"
 ```
 
 Jeder Befehl ist einzeln auszuführen und sein Ergebnis abzuwarten. Nur `BESTANDEN` bedeutet,
 dass die Übung vollständig war. Bei einem Fehler `aufraeumen` ausführen und den nächsten Versuch
 mit einem neuen Arbeitsverzeichnis starten. Nach einem unterbrochenen Schritt kann `aufraeumen`
-auch eine unvollständige Vorbereitung entfernen. Wenn Dateien im Klartextordner nicht mehr gebraucht
+auch eine unvollständige Vorbereitung entfernen. Nach einem Neustart von Docker oder des Macs
+aufräumen und neu beginnen; `pruefen` am selben Tag wie `einspielen` ausführen.
+Wenn Dateien im Klartextordner nicht mehr gebraucht
 werden, müssen sie separat und kontrolliert nach dem dafür geltenden Verfahren entfernt werden;
 `aufraeumen` löscht diese Eingabedateien nicht.
