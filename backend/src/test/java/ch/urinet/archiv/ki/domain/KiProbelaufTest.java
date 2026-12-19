@@ -37,5 +37,10 @@ class KiProbelaufTest {
         FeldAuswertung nichtAnwendbar = FeldAuswertung.auswerten("titel", 0, 0, 20, 0);
         assertThat(nichtAnwendbar.grundNichtBeurteilt()).isEqualTo("ausschliesslich nicht anwendbar");
         assertThat(nichtAnwendbar.bestanden()).isFalse();
+        assertThat(nichtAnwendbar.annehmbar()).isTrue();
+        FeldAuswertung vorschlag = FeldAuswertung.auswerten("titel", 0, 0, 20, 0, 20);
+        assertThat(vorschlag.grundNichtBeurteilt()).contains("Vorschlag vorhanden");
+        assertThat(vorschlag.nichtAnwendbarMitVorschlag()).isEqualTo(20);
+        assertThat(vorschlag.annehmbar()).isFalse();
     }
 }

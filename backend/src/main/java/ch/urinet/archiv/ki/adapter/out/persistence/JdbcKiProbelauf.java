@@ -57,7 +57,7 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                         Map<String, Set<String>> felderJeArt) {
         String schema = schema();
         String sql = "insert into " + schema + ".ki_probelauf (status, max_dokumente, ablauf_zeitpunkt, "
-                + "konfiguration_version, gestartet_von) values ('OFFEN', ?, ?, ?, ?) returning id";
+                + "konfiguration_version, gestartet_von, gestartet_am) values ('OFFEN', ?, ?, ?, ?, clock_timestamp()) returning id";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
             sperreStartUndBereinigung(verbindung, schema);
@@ -250,7 +250,7 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
         String schema = mandant.schema();
         String lesenSql = "select d.ki_vorschlag::text, p.lauf_id from " + schema
                 + ".dokument d join " + schema + ".ki_probelauf_dokument p on p.dokument_id = d.id "
-                + "where d.id = ? and d.ki_vorschlag->>'probeLauf' = p.lauf_id::text";
+                + "where d.id = ? and d.ki_vorschlag->>'probeLauf' = p.lauf_id::text for update of d";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement lesen = verbindung.prepareStatement(lesenSql)) {
             lesen.setObject(1, dokumentId);
@@ -263,7 +263,6 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                 }
                 JsonNode vorschlag = JSON.readTree(zeile.getString(1));
                 UUID laufId = zeile.getObject(2, UUID.class);
-                laufSperren(verbindung, schema, laufId);
                 Set<String> felder = bewertbareFelder(verbindung, schema, laufId, vorschlag);
                 if (!bewertungen.keySet().equals(felder)) {
                     throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
@@ -301,6 +300,7 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                 + ".ki_probelauf where id = ? for update";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement laufAbfrage = verbindung.prepareStatement(laufSql)) {
+            sperreStartUndBereinigung(verbindung, schema);
             laufAbfrage.setObject(1, laufId);
             try (ResultSet lauf = laufAbfrage.executeQuery()) {
                 if (!lauf.next()) {
@@ -317,8 +317,10 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                 List<FeldAuswertung> felder = new ArrayList<>();
                 for (Map.Entry<String, int[]> eintrag : feldZaehler.entrySet()) {
                     int[] werte = eintrag.getValue();
-                    felder.add(FeldAuswertung.auswerten(eintrag.getKey(), werte[0], werte[1], werte[2], werte[3]));
+                    felder.add(FeldAuswertung.auswerten(eintrag.getKey(), werte[0], werte[1], werte[2], werte[3],
+                            werte[4]));
                 }
+                boolean neuesterLauf = neuesterLauf(verbindung, schema, laufId);
                 boolean konfigurationUnveraendert = configVersion == aktuelleKonfigurationVersion;
                 boolean vollstaendig = ohneErgebnis == 0 && !felder.isEmpty()
                         && felder.stream().allMatch(FeldAuswertung::bestanden);
@@ -326,7 +328,7 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                         || status == Status.GRENZE_ERREICHT && reserviert == max;
                 return new Auswertung(laufId, status, max, reserviert, ohneErgebnis, configVersion,
                         konfigurationUnveraendert, vollstaendig,
-                        abgeschlossen && konfigurationUnveraendert && vollstaendig, felder);
+                        abgeschlossen && neuesterLauf && konfigurationUnveraendert && vollstaendig, neuesterLauf, felder);
             }
         } catch (SQLException | JsonProcessingException e) {
             throw new IllegalStateException("Probelauf nicht ausgewertet", e);
@@ -338,7 +340,7 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
             throws SQLException, JsonProcessingException {
         Map<String, int[]> werte = new LinkedHashMap<>();
         erwarteteFelder.values().forEach(felder ->
-                felder.forEach(feld -> werte.putIfAbsent(feld, new int[4])));
+                felder.forEach(feld -> werte.putIfAbsent(feld, new int[5])));
         String vorschlaege = "select d.ki_vorschlag::text, p.lauf_id from " + schema + ".ki_probelauf_dokument p join "
                 + schema + ".dokument d on d.id = p.dokument_id where p.lauf_id = ? "
                 + "and d.ki_vorschlag->>'probeLauf' = p.lauf_id::text";
@@ -351,7 +353,7 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                     if (felder != null) {
                         for (String feld : felder) {
                             if (istKIFeld(vorschlag, feld)) {
-                                werte.computeIfAbsent(feld, ignoriert -> new int[4])[3]++;
+                                werte.computeIfAbsent(feld, ignoriert -> new int[5])[3]++;
                             }
                         }
                     }
@@ -364,12 +366,27 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
             abfrage.setObject(1, laufId);
             try (ResultSet zeilen = abfrage.executeQuery()) {
                 while (zeilen.next()) {
-                    int[] zaehler = werte.computeIfAbsent(zeilen.getString(1), ignoriert -> new int[4]);
+                    int[] zaehler = werte.computeIfAbsent(zeilen.getString(1), ignoriert -> new int[5]);
                     int anzahl = Math.toIntExact(zeilen.getLong(3));
                     switch (Bewertung.valueOf(zeilen.getString(2))) {
                         case UNVERAENDERT -> zaehler[0] = anzahl;
                         case KORRIGIERT -> zaehler[1] = anzahl;
                         case NICHT_ANWENDBAR -> zaehler[2] = anzahl;
+                    }
+                }
+            }
+        }
+        String nichtAnwendbar = "select b.feld, d.ki_vorschlag::text from " + schema
+                + ".ki_probelauf_bewertung b join " + schema + ".dokument d on d.id = b.dokument_id "
+                + "where b.lauf_id = ? and b.bewertung = 'NICHT_ANWENDBAR'";
+        try (PreparedStatement abfrage = verbindung.prepareStatement(nichtAnwendbar)) {
+            abfrage.setObject(1, laufId);
+            try (ResultSet zeilen = abfrage.executeQuery()) {
+                while (zeilen.next()) {
+                    String feld = zeilen.getString(1);
+                    String json = zeilen.getString(2);
+                    if (json != null && kiFeldVorhanden(JSON.readTree(json), feld)) {
+                        werte.computeIfAbsent(feld, ignoriert -> new int[5])[4]++;
                     }
                 }
             }
@@ -449,11 +466,12 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
         }
     }
 
-    private static void laufSperren(Connection verbindung, String schema, UUID laufId) throws SQLException {
-        try (PreparedStatement sperre = verbindung.prepareStatement(
-                "select id from " + schema + ".ki_probelauf where id = ? for update")) {
-            sperre.setObject(1, laufId);
-            sperre.execute();
+    private static boolean neuesterLauf(Connection verbindung, String schema, UUID laufId) throws SQLException {
+        try (PreparedStatement abfrage = verbindung.prepareStatement(
+                "select id, count(*) over (partition by gestartet_am) from " + schema
+                        + ".ki_probelauf order by gestartet_am desc, id desc limit 1");
+             ResultSet zeile = abfrage.executeQuery()) {
+            return zeile.next() && zeile.getLong(2) == 1 && laufId.equals(zeile.getObject(1, UUID.class));
         }
     }
 

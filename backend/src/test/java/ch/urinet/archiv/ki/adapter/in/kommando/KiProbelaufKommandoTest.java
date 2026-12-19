@@ -65,8 +65,9 @@ class KiProbelaufKommandoTest {
     void kennzeichnetNichtBewertbareFelderInTextUndJson() {
         UUID lauf = UUID.randomUUID();
         var feld = KiProbelauf.FeldAuswertung.auswerten("zusatz.feld", 0, 0, 0, 0);
+        var mitVorschlag = KiProbelauf.FeldAuswertung.auswerten("faelligkeit", 0, 0, 20, 0, 20);
         var ergebnis = new KiProbelauf.Auswertung(lauf, KiProbelauf.Status.ABGEBROCHEN,
-                20, 0, 0, 1, true, false, false, List.of(feld));
+                20, 0, 0, 1, true, false, false, true, List.of(feld, mitVorschlag));
         KiProbelaufVerwaltung verwaltung = new KiProbelaufVerwaltung(null, null) {
             @Override
             public KiProbelauf.Auswertung auswerten(UUID id) {
@@ -84,12 +85,13 @@ class KiProbelaufKommandoTest {
         PrintStream aus = new PrintStream(ausgabe);
         assertThat(kommando.ausfuehren(List.of("auswerten", "urinet", "--lauf", lauf.toString()), aus, aus)).isZero();
         assertThat(ausgabe.toString()).contains("zusatz.feld", "nicht beurteilt", "kein Dokument beurteilbar",
-                "abnahmefähig: false");
+                "faelligkeit", "mit Vorschlag 20", "Vorschlag vorhanden", "abnahmefähig: false");
         ausgabe.reset();
         assertThat(kommando.ausfuehren(List.of("auswerten", "urinet", "--lauf", lauf.toString(), "--json"),
                 aus, aus)).isZero();
         assertThat(ausgabe.toString()).contains("\"bewertbar\":false", "\"abnahmeFaehig\":false",
                 "\"grundNichtBeurteilt\":\"kein Dokument beurteilbar\"",
+                "\"nichtAnwendbarMitVorschlag\":20",
                 "\"nichtBeurteilteFelder\":[\"zusatz.feld\"]");
     }
 

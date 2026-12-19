@@ -208,14 +208,15 @@ public class KiProbelaufKommando {
             aus.printf("Probelauf %s: %s, %d von %d Dokumenten, ohne Ergebnis %d%n", ergebnis.id(), ergebnis.status(),
                     ergebnis.reserviert(), ergebnis.maxDokumente(), ergebnis.ohneErgebnis());
             for (var feld : ergebnis.felder()) {
-                aus.printf("%s: unverändert %d, korrigiert %d, Nenner %d, Quote %s, fehlend %d%n",
-                        feld.feld(), feld.unveraendert(), feld.korrigiert(), feld.nenner(),
+                aus.printf("%s: unverändert %d, korrigiert %d, nicht anwendbar %d (mit Vorschlag %d), Nenner %d, Quote %s, fehlend %d%n",
+                        feld.feld(), feld.unveraendert(), feld.korrigiert(), feld.nichtAnwendbar(),
+                        feld.nichtAnwendbarMitVorschlag(), feld.nenner(),
                         feld.nichtBeurteilt() ? "nicht beurteilt (" + feld.grundNichtBeurteilt() + ")"
                                 : feld.nenner() == 0 ? "Bewertungen fehlen" : feld.korrekturquote().toPlainString(),
                         feld.fehlend());
             }
-            aus.printf("Konfiguration unverändert: %s; abnahmefähig: %s%n",
-                    ergebnis.konfigurationUnveraendert(), ergebnis.abnahmeFaehig());
+            aus.printf("Konfiguration unverändert: %s; neuester Lauf: %s; abnahmefähig: %s%n",
+                    ergebnis.konfigurationUnveraendert(), ergebnis.neuesterLauf(), ergebnis.abnahmeFaehig());
             aus.printf("Mit ausdrücklicher Annahme abnahmefähig: %s%n", ergebnis.mitAnnahmeAbnahmeFaehig());
         }
         return 0;

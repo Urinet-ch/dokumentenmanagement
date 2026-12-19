@@ -122,7 +122,7 @@ class KiProbelaufVerwaltungTest {
                 new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> switch (methode.getName()) {
                     case "auswerten" -> new ch.urinet.archiv.ki.domain.KiProbelauf.Auswertung(lauf,
                             ch.urinet.archiv.ki.domain.KiProbelauf.Status.ABGEBROCHEN,
-                            20, 20, 0, 1, true, false, false, felder);
+                            20, 20, 0, 1, true, false, false, true, felder);
                     case "annahmeProtokollieren" -> {
                         protokoll.add(args);
                         yield null;
@@ -146,6 +146,15 @@ class KiProbelaufVerwaltungTest {
         felder.set(1, ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung
                 .auswerten("zusatz.feld", 0, 0, 20, 0));
         verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test");
+        assertThat(protokoll).hasSize(2);
+        felder.set(1, ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung
+                .auswerten("zusatz.feld", 0, 0, 20, 0, 20));
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test"))
+                .isInstanceOf(FachFehler.class);
+        felder.removeFirst();
+        felder.set(0, nichtBeurteilt);
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test"))
+                .isInstanceOf(FachFehler.class);
         assertThat(protokoll).hasSize(2);
     }
 

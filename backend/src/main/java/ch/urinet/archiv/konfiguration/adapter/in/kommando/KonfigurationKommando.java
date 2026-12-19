@@ -387,8 +387,13 @@ public class KonfigurationKommando {
     }
 
     private int kiFreigeben(Aufruf aufruf, PrintStream aus) throws IOException {
+        if (aufruf.angenommen() != null && aufruf.mandant().wert().equals("fabian-aschwanden")) {
+            throw new KonfigurationUngueltig(List.of(new KonfigurationUngueltig.Befund("angenommen",
+                    "ANNAHME_UNGUELTIG", "Für diesen Mandanten ist keine Annahme vorgesehen.")));
+        }
         int version = kontext.mit(aufruf.mandant(), () -> {
-            return verwaltung.kiFreigeben("betreiber:" + aufruf.wer(), aufruf.abnahme(), () -> {
+            return verwaltung.kiFreigeben("betreiber:" + aufruf.wer(), aufruf.abnahme(),
+                    aufruf.angenommen() != null, () -> {
                 if (proben != null && !aufruf.mandant().wert().equals("fabian-aschwanden")) {
                     List<String> angenommen = aufruf.angenommen() == null ? List.of()
                             : List.of(aufruf.angenommen().split(",", -1));

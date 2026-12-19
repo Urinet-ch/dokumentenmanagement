@@ -26,25 +26,34 @@ public final class KiProbelauf {
     }
 
     public record FeldAuswertung(String feld, int unveraendert, int korrigiert, int nichtAnwendbar,
+                                 int nichtAnwendbarMitVorschlag,
                                  int fehlend, BigDecimal korrekturquote, boolean bewertbar, boolean ausreichend,
                                  String grundNichtBeurteilt) {
         public FeldAuswertung {
             Objects.requireNonNull(feld, "feld");
             Objects.requireNonNull(korrekturquote, "korrekturquote");
-            if (unveraendert < 0 || korrigiert < 0 || nichtAnwendbar < 0 || fehlend < 0) {
+            if (unveraendert < 0 || korrigiert < 0 || nichtAnwendbar < 0 || fehlend < 0
+                    || nichtAnwendbarMitVorschlag < 0 || nichtAnwendbarMitVorschlag > nichtAnwendbar) {
                 throw new IllegalArgumentException("Auswertungszahlen dürfen nicht negativ sein");
             }
         }
 
         public static FeldAuswertung auswerten(String feld, int unveraendert, int korrigiert, int nichtAnwendbar,
                                                 int fehlend) {
+            return auswerten(feld, unveraendert, korrigiert, nichtAnwendbar, fehlend, 0);
+        }
+
+        public static FeldAuswertung auswerten(String feld, int unveraendert, int korrigiert, int nichtAnwendbar,
+                                                int fehlend, int nichtAnwendbarMitVorschlag) {
             int nenner = unveraendert + korrigiert;
             BigDecimal quote = nenner == 0 ? BigDecimal.ZERO
                     : BigDecimal.valueOf(korrigiert).divide(BigDecimal.valueOf(nenner), 4, RoundingMode.HALF_UP);
             String grund = nenner == 0 && fehlend == 0
-                    ? (nichtAnwendbar > 0 ? "ausschliesslich nicht anwendbar" : "kein Dokument beurteilbar")
+                    ? (nichtAnwendbarMitVorschlag > 0 ? "ausschliesslich nicht anwendbar, Vorschlag vorhanden"
+                    : nichtAnwendbar > 0 ? "ausschliesslich nicht anwendbar" : "kein Dokument beurteilbar")
                     : null;
-            return new FeldAuswertung(feld, unveraendert, korrigiert, nichtAnwendbar, fehlend, quote,
+            return new FeldAuswertung(feld, unveraendert, korrigiert, nichtAnwendbar, nichtAnwendbarMitVorschlag,
+                    fehlend, quote,
                     nenner + fehlend > 0, fehlend == 0 && nenner >= MIN_BESTAETIGUNGEN, grund);
         }
 
@@ -60,11 +69,16 @@ public final class KiProbelauf {
         public boolean nichtBeurteilt() {
             return grundNichtBeurteilt != null;
         }
+
+        public boolean annehmbar() {
+            return nichtBeurteilt() && nichtAnwendbarMitVorschlag == 0;
+        }
     }
 
     public record Auswertung(UUID id, Status status, int maxDokumente, int reserviert, int ohneErgebnis,
                              int konfigurationVersion, boolean konfigurationUnveraendert,
-                             boolean vollstaendig, boolean abnahmeFaehig, List<FeldAuswertung> felder) {
+                             boolean vollstaendig, boolean abnahmeFaehig, boolean neuesterLauf,
+                             List<FeldAuswertung> felder) {
         public Auswertung {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(status, "status");
@@ -72,15 +86,16 @@ public final class KiProbelauf {
         }
 
         public List<String> nichtBeurteilteFelder() {
-            return felder.stream().filter(FeldAuswertung::nichtBeurteilt).map(FeldAuswertung::feld).sorted().toList();
+            return felder.stream().filter(FeldAuswertung::annehmbar).map(FeldAuswertung::feld).sorted().toList();
         }
 
         public boolean mitAnnahmeAbnahmeFaehig() {
             boolean abgeschlossen = status != Status.OFFEN && status != Status.GRENZE_ERREICHT
                     || status == Status.GRENZE_ERREICHT && reserviert == maxDokumente;
-            return abgeschlossen && konfigurationUnveraendert && reserviert >= MIN_DOKUMENTE
+            return abgeschlossen && neuesterLauf && konfigurationUnveraendert && reserviert >= MIN_DOKUMENTE
                     && ohneErgebnis == 0 && !felder.isEmpty()
-                    && felder.stream().allMatch(f -> f.bestanden() || f.nichtBeurteilt());
+                    && felder.stream().anyMatch(FeldAuswertung::bestanden)
+                    && felder.stream().allMatch(f -> f.bestanden() || f.annehmbar());
         }
     }
 

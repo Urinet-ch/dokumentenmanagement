@@ -183,12 +183,15 @@ vorgesehene Feld beide disjunkten Anzahlen, den Nenner und die Quote nach 8.9 so
 Finanzfelder werden nur für Arten der Gruppe `finanz` erwartet und ausgewertet. Ein fehlendes Ergebnis, eine
 fehlende Bewertung oder weniger als 20 Bewertungen eines beurteilten Feldes verhindert den Abnahmenachweis.
 Felder ohne Beurteilung und ohne fehlende Bewertungen erscheinen als «nicht beurteilt», mit dem Grund
-«kein Dokument beurteilbar» oder «ausschliesslich nicht anwendbar». Letzteres belegt keine Qualität und erfordert
-deshalb ebenfalls eine ausdrückliche Annahme (Entscheid Fabian 19.12.2026). Der Betreiber übergibt bei der
+«kein Dokument beurteilbar» oder «ausschliesslich nicht anwendbar». Annehmbar sind sie nur, wenn die KI im
+ganzen Lauf keinen Wert für das Feld vorgeschlagen hat. Die Auswertung nennt die Zahl der als nicht anwendbar
+bewerteten Felder mit Vorschlag und ihren Grund. Mindestens ein beurteiltes Feld muss bestanden sein; für die
+Freigabe zählt nur der neueste Lauf. Bei gleichem Startzeitpunkt mehrerer neuester Läufe ist keiner davon
+abnahmefähig (enge Auslegung des Entscheids Fabian vom 19.12.2026). Der Betreiber übergibt bei der
 Freigabe die vollständige aktuelle Feldliste mit `--angenommen`; Prüfung und Protokollierung mit Person und
 Zeitpunkt erfolgen in derselben Transaktion wie die Freigabe. Eine abweichende Liste wird abgelehnt. Mindestens
-20 Dokumente müssen dem Lauf zugeordnet sein. Changeset 240 bewahrt die Annahmen auch beim Rückfall; ein erneutes
-Anwenden übernimmt die bestehende Tabelle. Änderungen am
+20 Dokumente müssen dem Lauf zugeordnet sein. Changesets 240 und 241 bewahren die Annahmen und ihren Schutz auch
+beim Rückfall; ein erneutes Anwenden übernimmt die bestehende Tabelle. Änderungen am
 Prompt, an Arten oder Feldern während eines Laufs machen dessen Abnahme unzulässig; für den Vergleich ist eine neue
 Stichprobe mit festgehaltenem Konfigurationsstand erforderlich. Der Betreiber verweist bei der späteren Freigabe
 auf diese Auswertung; der Probelauf setzt die Freigabe niemals selbst.
@@ -278,11 +281,13 @@ archiv mandant konfiguration exportieren <code> [<datei>]
 archiv mandant konfiguration pruefen     <code> <datei>
 archiv mandant konfiguration vergleichen <code> <datei>
 archiv mandant konfiguration einspielen  <code> <datei> --wer <name> --grund <text>
-archiv mandant konfiguration ki-freigeben <code> --wer <name> --abnahme <verweis>
+archiv mandant konfiguration ki-freigeben <code> --wer <name> --abnahme <verweis> [--angenommen <feld,...>]
 ```
 Nur für den Betreiber (Weg wie `archiv mandant anlegen`, kein HTTP). Exit-Code 0 nur bei Erfolg; `pruefen` und
 `vergleichen` ändern nie etwas. Ausgabe als Text, mit `--json` maschinenlesbar. Der Mandant kommt nur aus `<code>`.
 Version und Protokoll tragen `wer = 'betreiber:<name>'` und den Grund.
+Gespeicherte Annahmen werden derzeit von keinem Kommando ausgegeben. Bei bereits freigegebener KI oder für den
+von der Stichprobe ausgenommenen privaten Mandanten wird `--angenommen` abgelehnt.
 
 ## Konfigurationsdatei
 Schema `backend/src/main/resources/konfiguration/konfiguration.schema.json` (JSON Schema 2020-12). Felder mit `_`

@@ -369,9 +369,11 @@ kennen, damit ich keine fremden Kategorien sehe.
    höchstens 10 % beträgt. **Änderung (Entscheid Fabian 19.12.2026):** Felder ohne eine solche Beurteilung und
    ohne fehlende Bewertungen weist die Auswertung einzeln als «nicht beurteilt» mit Grund aus. Sie verhindern die
    Freigabe nur dann nicht, wenn der Betreiber genau diese Feldliste ausdrücklich annimmt; das Archiv protokolliert
-   die Liste, die Person und den Zeitpunkt. Eine abweichende Liste wird abgelehnt. Ausschliesslich als «nicht
-   anwendbar» bewertete Felder sind ebenfalls «nicht beurteilt», da sie keinen Qualitätsnachweis liefern; fehlende
-   Bewertungen dürfen nicht angenommen werden. Die
+   die Liste, die Person und den Zeitpunkt. Eine abweichende Liste wird abgelehnt. Annehmbar sind nur Felder,
+   für die die KI im gesamten Lauf keinen Wert vorgeschlagen hat. Ausschliesslich als «nicht anwendbar» bewertete
+   Felder mit Vorschlag sind nicht annehmbar; die Auswertung nennt deren Anzahl und Grund. Fehlende Bewertungen
+   dürfen nicht angenommen werden. Mindestens ein beurteiltes Feld muss bestanden sein und nur der neueste Lauf
+   zählt (enge Auslegung des Entscheids vom 19.12.2026). Die
    Freigabe gilt je
    Mandant (8.4), nicht je Feld: Erreicht ein Feld die Schwelle nicht, bleibt die KI für den Mandanten aus, bis
    Prompt, Beschreibungen oder Hinweise angepasst sind und eine neue Stichprobe die Schwelle erreicht. Der

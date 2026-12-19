@@ -47,7 +47,7 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
     static final List<String> NUR_EINFUEGEN = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
             "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version", "wissensseite_version",
             "wissensseite_version_dokument", "wissens_log", "steuer_nachlauf_vorschlag",
-            "steuer_nachlauf_korrektur", "dokument_beziehung");
+            "steuer_nachlauf_korrektur", "dokument_beziehung", "ki_probelauf_annahme");
     /** Steuer-Tabellen mit Sperren behalten UPDATE, erlauben der App-Rolle aber weder DELETE noch TRUNCATE. */
     static final List<String> KEIN_DELETE_TRUNCATE = List.of("steuer_jahresfreigabe", "steuer_markierung",
             "steuer_markierung_version");
