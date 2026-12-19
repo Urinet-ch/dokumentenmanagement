@@ -16,8 +16,9 @@ die übrigen Wechselvoraussetzungen bleiben bestehen. 31.6 darf nach dem Start
 erfolgen. Massgeblich ist die [Go/No-go-Liste](../betrieb/go-no-go-18-12.md).
 
 **Entscheide Fabian vom 19.12.2026:** Version 1.0 gilt erst mit der Freigabe 31.8.
-SR-B11-01 und SR-B11-02 werden vor echten Belegen behoben; ihre Annahme entfällt.
-SR-B11-02 ist umgesetzt, Deploy und betriebliche Nachprüfung stehen aus.
+SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
+Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen.
+SR-B11-02: umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
 SR-B13-03 bleibt bis zur ersten Löschung echter Daten angenommen; vorher muss das Verfahren
 stehen und es werden weder Dokumente noch Mandanten gelöscht. Der aktive Pentest folgt nach
 dem Start bis Ende März 2027 auf einer getrennten Testinstanz mit externem Prüfer. Der
@@ -35,7 +36,7 @@ alle Befunde.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| mittel | 26 | 21 | 0 | 1 | 0 | 2 | 0 | 2 |
+| mittel | 26 | 22 | 0 | 1 | 0 | 1 | 0 | 2 |
 | tief | 47 | 1 | 0 | 2 | 25 | 16 | 1 | 2 |
 | Hinweis | 46 | 3 | 0 | 0 | 39 | 2 | 1 | 1 |
 
@@ -52,7 +53,7 @@ einen nachgeprüften Teilnachweis geschlossen.
 Die Statusverteilung wurde nach den Nachprüfungen vom 19.12.2026 aktualisiert. Der
 Review-Bericht enthält die Einzelstände; SR-B13-02 und SR-B13-05 sind nachgeprüft,
 die befristeten Annahmen dazu entfallen. SR-B8-03 ist nachgeprüft; SR-B12-02 ist
-angenommen.
+angenommen. SR-B11-01 wird während der Beobachtung unter «In Arbeit» gezählt.
 
 ## Befunde ab Stufe hoch
 
@@ -95,8 +96,8 @@ werden nicht zusätzlich gezählt:
 
 | Kennung | Neutraler Titel | Stufe | Status |
 | --- | --- | --- | --- |
-| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | in Arbeit; vor echten Belegen beheben (Fabian, 19.12.2026) |
-| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt, Deploy ausstehend; betriebliche Nachprüfung vor echten Belegen |
+| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen |
+| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste | mittel | angenommen (Fabian, 15.12.2026) |
 | SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | angenommen bis zur ersten Löschung echter Daten (Fabian, 19.12.2026) |
 | SR-B12-03 | Deploy: Umfang der Geheimnisse je Umgebung | mittel | nachgeprüft (19.12.2026) |
@@ -120,7 +121,7 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
   Auflagen erfüllt und Nachprüfung am 19.12.2026 bestanden.
 
 ## Restrisiken und Fristen
-- SR-B11-01, SR-B11-02: Behebung vor Freigabe echter Belege (31.8), Annahme entfällt (Fabian, 19.12.2026).
+- SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026).
 - SR-B13-03: angenommen bis zur ersten Löschung echter Daten; bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten (Fabian, 19.12.2026; Verfahrensentwurf PR #1291).
 - SR-B13-02 und SR-B13-05: am 15.12.2026 nachgeprüft; die befristeten Annahmen sind damit entfallen.
 - SR-B13-04: behoben; der Alarmnachweis ist offen.

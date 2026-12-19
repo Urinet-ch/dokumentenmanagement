@@ -9,8 +9,8 @@ die automatische Analyse, Teile der Angriffs-Tests und die Betriebsprüfung sind
 
 Die öffentliche Kurzformenliste enthält 126 Einträge: keine kritisch, 7 hoch, 26 mittel,
 47 tief und 46 Hinweise. Hoch: alle 7 nachgeprüft (bei einigen bleibt die Gesamtaufgabe
-oder ein Teilpunkt offen). Mittel: 21 nachgeprüft, 1 behoben mit offenem Alarmnachweis, 2 angenommen und
-2 in Arbeit. Die zwei Hoch-Befunde des
+oder ein Teilpunkt offen). Mittel: 22 nachgeprüft, 1 behoben mit offenem Alarmnachweis, 2 angenommen und
+1 in Beobachtung. Die zwei Hoch-Befunde des
 Infrastruktur-Reviews sind separat im privaten Register geführt und in diesen Zahlen nicht enthalten;
 beide wurden am 15.12.2026 nachgeprüft. Die Zahlen sind eine Momentaufnahme der öffentlichen
 Kurzformen und keine Aussage über noch ausstehende Prüfungen.
@@ -28,8 +28,9 @@ Freigabe dieses Berichts. Die passive Staging-Baseline ist dokumentiert; SR-B12-
 SR-B14-01 sind am 19.12. nachgeprüft.
 
 **Entscheide Fabian vom 19.12.2026:** Version 1.0 gilt erst mit der Freigabe für echte
-Belege nach 31.8. SR-B11-01 und SR-B11-02 werden vorher behoben; ihre Annahme entfällt.
-SR-B11-02 ist umgesetzt, Deploy und betriebliche Nachprüfung stehen aus.
+Belege nach 31.8. SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
+Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen.
+SR-B11-02: umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
 SR-B13-03 bleibt bis zur ersten Löschung echter Daten angenommen: Bis das Verfahren steht,
 werden weder Dokumente noch Mandanten gelöscht. Der aktive externe Penetrationstest folgt
 nach dem Start bis Ende März 2027 auf einer getrennten Testinstanz. Der geplante
@@ -159,8 +160,8 @@ Gesamtaufgabe.
 | SR-B9-05 | Skript-Richtlinie | Hinweis | angenommen |
 | SR-B9-06 | Richtlinie für eingebettete Inhalte | Hinweis | offen |
 | SR-B9-07 | Vorgehen bei Geräteverlust | Hinweis | offen |
-| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | in Arbeit; Behebung vor echten Belegen (Fabian, 19.12.2026) |
-| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt, Deploy ausstehend; betriebliche Nachprüfung vor echten Belegen |
+| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen |
+| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt |
 | SR-B11-03 | Prozess- und Protokollgrenzen | tief | offen |
 | SR-B11-04 | Begrenzung von Laufzeitdaten | tief | offen |
 | SR-B11-05 | Prüfung von Netzwerkkonfigurationen | tief | offen |
@@ -266,8 +267,8 @@ Der Pentest ist vor dem Gate Phase 3 vorgesehen.
 | Unabhängige Freigabe auf `main` | Bleibt unverändert. Bewusster Entscheid Fabian, 12.12.2026; mittleres Restrisiko. |
 | SR-B3-07 und SR-B5-04 | Fabian hat diese tiefen Restrisiken am 11.12.2026 angenommen. |
 | SR-B9-05 | Fabian hat das Restrisiko am 08.12.2026 angenommen; Überprüfung am 08.12.2027 vorgesehen. |
-| SR-B11-01 | Annahme entfällt; Behebung vor echten Belegen in Arbeit (Fabian, 19.12.2026). |
-| SR-B11-02 | Umgesetzt, Deploy ausstehend; betriebliche Nachprüfung vor echten Belegen. |
+| SR-B11-01 | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026). |
+| SR-B11-02 | Umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. |
 | SR-B13-03 | Angenommen bis zur ersten Löschung echter Daten; vorher Verfahren erstellen und keine Dokumente oder Mandanten löschen (Fabian, 19.12.2026). |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste; mittel; angenommen (Fabian, 15.12.2026). |
 | Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; auf Staging am 16.12.2026 unverändert gemeldet, keine neue Stufe. |
@@ -286,7 +287,8 @@ bleibt separat gesperrt, bis die Hoch-Befunde behoben und die Voraussetzungen de
 Abnahme nach Spec 13, Requirement 8.2, erfüllt sind. Der aktive Pentest folgt nach dem Start
 bis Ende März 2027 auf einer getrennten Testinstanz durch einen externen Prüfer.
 Offene mittlere Befunde müssen vor einer Freigabe für echte Dokumente nach Requirement 8.2
-nachgeprüft oder von Fabian angenommen sein. Dieser Abschnitt ist ein Entwurf, kein Go für
+nachgeprüft oder von Fabian angenommen sein; für SR-B11-01 gilt der Entscheid vom 19.12.2026 zur Beobachtung.
+Dieser Abschnitt ist ein Entwurf, kein Go für
 echte Dokumente; Fabian entscheidet über Abnahme und spätere Freigaben.
 
 Die Gesamtaufgaben von SR-B2-01, SR-B6-01, SR-B6-02 und SR-B8-04 sind noch offen und gelten
@@ -295,7 +297,7 @@ stehen aus.
 
 ## Vor der Freigabe noch offen
 
-- SR-B11-01 beheben und nachprüfen; SR-B11-02 deployen und betrieblich nachprüfen; Alarmnachweis SR-B13-04 erbringen.
+- Alarmnachweis SR-B13-04 erbringen. SR-B11-01 bleibt während der Beobachtung offen.
 - Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 nach Ausrollen von #1550 abschliessen.
 - Offene Review- und Registerabgleiche, Auswertung 42.6 sowie Bericht und Abnahme 44.7 abschliessen.
 - Übrige Voraussetzungen und Fabians gesonderten Entscheid 31.8 nach der [Checkliste](../betrieb/start-echtbelege.md) erfüllen.

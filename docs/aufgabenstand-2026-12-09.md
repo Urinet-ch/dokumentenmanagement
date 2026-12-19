@@ -1,7 +1,7 @@
 # Aufgabenstand der Specs 01–13 (19.12.2026)
 
-**Stand der Taskzählung:** `origin/main` bei `00b2d9193` (19.12.2026), einschliesslich
-der unveränderten Checkboxen dieses Nachtrags.
+**Stand der Taskzählung:** `origin/main` bei `59d63d4f4` (19.12.2026), einschliesslich
+der nachgeführten Checkbox zu SR-B11-02.
 Grundlage sind die aktuellen
 Taskdateien, die Go/No-go-Unterlage und die dokumentierten Abnahme- und
 Betriebsnachweise. Gezählte Häkchen beschreiben nur den Tasklistenstand:
@@ -39,13 +39,14 @@ täglichen Zugang abgelehnt; der Trockenlauf des Ausdünnens bestand. Teile der 
 die Bedingungen zu 44.7 und die Freigabe des Abschlussberichts bleiben offen.
 
 **Entscheide Fabian 19.12.2026:** Version 1.0 gilt erst mit dem Go für echte Belege (31.8).
-SR-B11-01 und SR-B11-02 werden vorher behoben; ihre Annahme entfällt. SR-B13-03 bleibt bis
+SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
+Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen. SR-B13-03 bleibt bis
 zur ersten Löschung echter Daten angenommen; bis das Verfahren steht, werden weder Dokumente
 noch Mandanten gelöscht. Der externe Penetrationstest folgt nach dem Start bis Ende März 2027
 auf getrennter Testinstanz. Der Sicherheits-Workflow (#1009) wird nach erledigter Auswertung
 42.6 aktiviert.
 
-SR-B11-02 ist umgesetzt, Deploy und betriebliche Nachprüfung stehen aus.
+SR-B11-02 ist umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
 
 Die private KI-Freigabe wurde am 17.12. gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488
 gemergt.
@@ -58,7 +59,7 @@ gemergt.
 | 02 Abgleich und Chat | 17 | 11 | **offen**: 6.2 und 9.1; neun nicht abgehakte Einträge sind als entfallen markiert. [Tasks](../.kiro/specs/02-abgleich-chat/tasks.md), [Chat-Prüfliste](abnahme/chat.md) |
 | 03 Zweiter Mandant | 16 | 8 | **offen**: unter anderem Vertrag, Mandant, Isolation und Abnahmen. [Tasks](../.kiro/specs/03-zweiter-mandant/tasks.md), [Abnahmen 12.3/12.4](abnahme/03-12.3-sicherheit.md) |
 | 04 Wissensbasis | 39 | 8 | **offen**: fünf aktive Aufgaben und die optionale O.4; O.5 ist übernommen, O.6 entfällt. [Tasks](../.kiro/specs/04-wissensbasis/tasks.md), [Abnahme 25.6](abnahme/04-25.6-wissen.md) |
-| 05 Mandantenkonfiguration | 14 | 1 | **offen**: Abnahme 18.7. [Tasks](../.kiro/specs/05-mandanten-konfiguration/tasks.md) |
+| 05 Mandantenkonfiguration | 15 | 1 | **offen**: Abnahme 18.7. [Tasks](../.kiro/specs/05-mandanten-konfiguration/tasks.md) |
 | 06 Verwaltung und Einstellungen | 36 | 2 | **offen**: Abnahmen 21.6 und 26.5. [Tasks](../.kiro/specs/06-verwaltung-einstellungen-benutzer/tasks.md), [Verwaltung](abnahme/06-21.6-verwaltung.md), [Mein Konto](abnahme/06-26.5-mein-konto.md) |
 | 07 Einführung und Hilfe | 13 | 0 | **erledigt** gemäss Checkboxen der Taskdatei. [Tasks](../.kiro/specs/07-einfuehrung-hilfe/tasks.md) |
 | 08 Löschung nach revDSG | – | – | Entwurf ohne Taskdatei und Umsetzungsaufgaben; [Design](../.kiro/specs/08-loeschung-revdsg/design.md). |
@@ -66,8 +67,8 @@ gemergt.
 | 10 Bereitstellung | 0 | 14 | **offen**, spätere Planung ab Januar 2027 gemäss Taskdatei. [Tasks](../.kiro/specs/10-bereitstellung/tasks.md) |
 | 11 Steuerunterlagen | 13 | 5 | **offen**: Aufbewahrung, Löschung, PDF-Mappe und Abnahmen. [Tasks](../.kiro/specs/11-steuerunterlagen/tasks.md) |
 | 12 Startseite personalisieren | 14 | 1 | **offen**: Abnahme 41.4 auf iPhone und Computer. [Tasks](../.kiro/specs/12-startseite-personalisierung/tasks.md) |
-| 13 Security Review | 49 | 20 | **offen**: Betriebsprüfung, Bericht und Nachprüfung sind nicht vollständig abgeschlossen; zu 44.7 siehe unten. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
-| **Total** | **301** | **107** | 12 Taskdateien der Specs 01–13; Spec 08 ohne Aufgabenplan. |
+| 13 Security Review | 50 | 19 | **offen**: Betriebsprüfung, Bericht und Nachprüfung sind nicht vollständig abgeschlossen; zu 44.7 siehe unten. [Tasks](../.kiro/specs/13-security-review/tasks.md), [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) |
+| **Total** | **303** | **106** | 12 Taskdateien der Specs 01–13; Spec 08 ohne Aufgabenplan. |
 
 Gezählt wurden alle Markdown-Checkboxen in den 12 verlinkten `tasks.md`, auch
 optionale Einträge; eine Checkbox zählt unabhängig von Teilnachweisen einmal.
@@ -152,8 +153,8 @@ Registerabgleich und Restpunkte bleiben gemäss
 
 | Kennung | Neutraler Titel | Stufe | Status |
 |---|---|---|---|
-| SR-B11-01 | Befund B11-01 | mittel | in Arbeit; Behebung vor echten Belegen |
-| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt, Deploy ausstehend; betriebliche Nachprüfung vor echten Belegen |
+| SR-B11-01 | Befund B11-01 | mittel | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen |
+| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt |
 | SR-B12-03 | Befund B12-03 | mittel | nachgeprüft |
 | SR-B13-04 | Befund B13-04 | mittel | Alarmnachweis offen |
 | SR-B14-01 | Befund B14-01 | mittel | nachgeprüft; Betriebsnachweis erbracht |
