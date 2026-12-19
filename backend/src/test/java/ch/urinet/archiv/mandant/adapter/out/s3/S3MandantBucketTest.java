@@ -1,5 +1,7 @@
 package ch.urinet.archiv.mandant.adapter.out.s3;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.s3.S3Client;
 
@@ -27,5 +29,18 @@ class S3MandantBucketTest {
             assertThatThrownBy(() -> bucket.entfernenWennLeer(name)).isInstanceOf(IllegalArgumentException.class);
         }
         assertThat(aufrufe.get()).isZero();
+    }
+
+    @Test
+    void bucketPolicyVerweigertDenBypassFuerAlleObjekteUndErlaubtNichts() throws Exception {
+        JsonNode anweisungen = new ObjectMapper().readTree(S3MandantBucket.policy("archiv-probe")).path("Statement");
+
+        assertThat(anweisungen).hasSize(1);
+        JsonNode anweisung = anweisungen.get(0);
+        assertThat(anweisung.path("Effect").asText()).isEqualTo("Deny");
+        assertThat(anweisung.path("Principal").asText()).isEqualTo("*");
+        assertThat(anweisung.path("Action").asText()).isEqualTo("s3:BypassGovernanceRetention");
+        assertThat(anweisung.path("Resource").asText()).isEqualTo("arn:aws:s3:::archiv-probe/*");
+        assertThat(anweisung.has("Condition")).isFalse();
     }
 }

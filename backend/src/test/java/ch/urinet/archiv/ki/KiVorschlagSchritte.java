@@ -22,6 +22,7 @@ import ch.urinet.archiv.verarbeitung.application.AuftragArbeiter;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.DublettenPruefungHandler;
 import ch.urinet.archiv.dokument.application.DublettenPruefung;
+import ch.urinet.archiv.dokument.application.DublettenRepository;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
@@ -42,6 +43,7 @@ import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import io.agroal.api.AgroalDataSource;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.restassured.http.ContentType;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -113,6 +115,12 @@ public class KiVorschlagSchritte {
     DublettenPruefungHandler dublettenHandler;
 
     @Inject
+    DublettenPruefung dublettenPruefung;
+
+    @Inject
+    DublettenRepository dublettenRepository;
+
+    @Inject
     Instance<AgroalDataSource> datenbank;
 
     @Inject
@@ -140,6 +148,7 @@ public class KiVorschlagSchritte {
     private UUID dublettenArchiv;
     private UUID dublettenErster;
     private UUID dublettenZweiter;
+    private UUID fremdesQrDokument;
     private UUID nachlaufAuswahl;
     private UUID nachlaufNichtAusgewaehlt;
     private Long nachlaufAuftrag;
@@ -171,6 +180,7 @@ public class KiVorschlagSchritte {
         if (dublettenArchiv == null && dublettenErster == null && dublettenZweiter == null) {
             return;
         }
+
         List<UUID> ids = new ArrayList<>();
         if (dublettenArchiv != null) {
             ids.add(dublettenArchiv);
@@ -187,6 +197,15 @@ public class KiVorschlagSchritte {
                                 () -> auftraege.ausfuehren("delete from public.auftrag where mandant = 'urinet' "
                                         + "and nutzlast ->> 'dokumentId' = '" + dokument + "'")))),
                 () -> Testdokumente.loeschen(datenbank.get(), MANDANT, ids));
+    }
+
+    @After("@qr-mandanten-isolation")
+    public void fremdesQrDokumentAufraeumen() throws Exception {
+        if (fremdesQrDokument != null) {
+            auftraege.ausfuehren("delete from m_vhf_gsk.dublette where dokument_id = '" + fremdesQrDokument
+                    + "' or kandidat_id = '" + fremdesQrDokument + "'");
+            Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(fremdesQrDokument));
+        }
     }
 
     @After
@@ -1499,6 +1518,43 @@ public class KiVorschlagSchritte {
             assertThat(d.getString("regel")).isEqualTo("QR_KONTO_REFERENZ");
             assertThat(d.getString("stufe")).isEqualTo("SICHER");
         });
+    }
+
+    @Dann("derselbe QR-Code im anderen Mandanten erzeugt keine mandantenübergreifende Dublette")
+    public void qrMandantenIsolation() throws Exception {
+        fremdesQrDokument = UUID.randomUUID();
+        try (var verbindung = datenbank.get().getConnection();
+             var einfuegen = verbindung.prepareStatement("""
+                     insert into m_vhf_gsk.dokument (id, titel, quelle, erstellt_von, status, ki_vorschlag)
+                     select ?, 'Synthetischer Beleg', 'UPLOAD', 'probe', 'EINGANGSKORB', ki_vorschlag
+                     from m_urinet.dokument where id = ?
+                     """)) {
+            einfuegen.setObject(1, fremdesQrDokument);
+            einfuegen.setObject(2, dublettenErster);
+            assertThat(einfuegen.executeUpdate()).isEqualTo(1);
+        }
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            for (String mandant : List.of("urinet", "vhf-gsk")) {
+                UUID dokument = mandant.equals("urinet") ? dublettenErster : fremdesQrDokument;
+                UUID fremd = mandant.equals("urinet") ? fremdesQrDokument : dublettenErster;
+                var treffer = worker.submit(() -> mandantKontext.mit(new MandantCode(mandant),
+                        () -> QuarkusTransaction.requiringNew().call(() -> {
+                            dublettenPruefung.pruefen(dokument);
+                            assertThat(dublettenRepository.kandidaten(dokument))
+                                    .noneMatch(kandidat -> kandidat.id().equals(fremd));
+                            return dublettenRepository.offeneFuerDokument(dokument);
+                        }))).get(90, TimeUnit.SECONDS);
+                assertThat(treffer).noneMatch(t -> t.dokumentId().equals(fremd) || t.kandidatId().equals(fremd));
+                if (mandant.equals("urinet")) {
+                    assertThat(treffer).anySatisfy(t -> {
+                        assertThat(List.of(t.dokumentId(), t.kandidatId()))
+                                .containsExactlyInAnyOrder(dublettenErster, dublettenZweiter);
+                        assertThat(t.regel()).isEqualTo("QR_KONTO_REFERENZ");
+                        assertThat(t.stufe().name()).isEqualTo("SICHER");
+                    });
+                }
+            }
+        }
     }
 
     @Dann("legt das Archiv für beide Belege keine Dublette mit der Regel QR_KONTO_REFERENZ an und beide lassen sich bestätigen")
