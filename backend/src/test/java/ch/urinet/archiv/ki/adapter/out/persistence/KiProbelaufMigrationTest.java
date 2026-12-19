@@ -1,9 +1,12 @@
 package ch.urinet.archiv.ki.adapter.out.persistence;
 
 import ch.urinet.archiv.ki.adapter.in.kommando.KiProbelaufKommando;
+import ch.urinet.archiv.ki.application.KiProbelaufVerwaltung;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.inject.Inject;
 import liquibase.Scope;
 import liquibase.command.CommandScope;
@@ -30,6 +33,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
 class KiProbelaufMigrationTest {
@@ -45,6 +49,7 @@ class KiProbelaufMigrationTest {
 
     private static final String CHANGELOG = "db/mandant/changesets/229-ki-probelauf.xml";
     private static final String RUECKWAERTS = "db/mandant/changesets/235-ki-probelauf-rueckwaerts.xml";
+    private static final String ANNAHME = "db/mandant/changesets/240-ki-probelauf-annahme.xml";
     private static final UUID PROBE_DOKUMENT = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID NORMALES_DOKUMENT = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final List<String> OBJEKTE = List.of(
@@ -113,6 +118,7 @@ class KiProbelaufMigrationTest {
                     }
                     verbindung.commit();
                     aendern(verbindung, mandant.schema(), "updateCount", CHANGELOG);
+                    aendern(verbindung, mandant.schema(), "updateCount", ANNAHME);
                     befuellen(verbindung, mandant.schema());
                     verbindung.commit();
                 }
@@ -154,11 +160,81 @@ class KiProbelaufMigrationTest {
                     assertThat(feld.bestanden()).isFalse();
                 });
                 assertThat(auswertung.abnahmeFaehig()).isFalse();
-                assertThat(imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(false))).isEqualTo(20);
+                assertThat(auswertung.mitAnnahmeAbnahmeFaehig()).isTrue();
+                var config = new Konfiguration(1, null, List.of(), List.of(), List.of(),
+                        new Konfiguration.KiTexte("", "", false));
+                var verwaltung = new KiProbelaufVerwaltung(proben, () -> config);
+                assertThatThrownBy(() -> imMandanten(erster, () -> QuarkusTransaction.requiringNew().call(() -> {
+                    verwaltung.abnahmeVerifizieren(lauf.toString(), List.of(), "test");
+                    return null;
+                }))).hasRootCauseInstanceOf(ch.urinet.archiv.gemeinsam.domain.FachFehler.class);
+                assertThatThrownBy(() -> imMandanten(zweiter, () -> QuarkusTransaction.requiringNew().call(() -> {
+                    verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.unbenutzt"), "test");
+                    return null;
+                }))).hasRootCauseInstanceOf(ch.urinet.archiv.gemeinsam.domain.FachFehler.class);
+                assertThatThrownBy(() -> imMandanten(erster, () -> QuarkusTransaction.requiringNew().call(() -> {
+                    verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.unbenutzt"), "test");
+                    throw new IllegalStateException("Testabbruch");
+                }))).hasRootCauseInstanceOf(IllegalStateException.class);
+                try (Statement sql = verbindung.createStatement();
+                     ResultSet zeile = sql.executeQuery("select count(*) from " + erster.schema()
+                             + ".ki_probelauf_annahme")) {
+                    assertThat(zeile.next()).isTrue();
+                    assertThat(zeile.getInt(1)).isZero();
+                }
+                imMandanten(erster, () -> QuarkusTransaction.requiringNew().call(() -> {
+                    verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.unbenutzt"), "test");
+                    return null;
+                }));
+                try (Statement sql = verbindung.createStatement();
+                     ResultSet zeile = sql.executeQuery("select wer, felder::text, zeit is not null from "
+                             + erster.schema() + ".ki_probelauf_annahme")) {
+                    assertThat(zeile.next()).isTrue();
+                    assertThat(zeile.getString(1)).isEqualTo("test");
+                    assertThat(zeile.getString(2)).contains("zusatz.unbenutzt");
+                    assertThat(zeile.getBoolean(3)).isTrue();
+                }
+                try (Statement sql = verbindung.createStatement();
+                     ResultSet zeile = sql.executeQuery("select count(*) from " + zweiter.schema()
+                             + ".ki_probelauf_annahme")) {
+                    assertThat(zeile.next()).isTrue();
+                    assertThat(zeile.getInt(1)).isZero();
+                }
+                verbindung.commit();
+                aendern(verbindung, erster.schema(), "rollbackCount", ANNAHME);
+                verbindung.commit();
+                aendern(verbindung, erster.schema(), "updateCount", ANNAHME);
+                verbindung.commit();
+                try (Statement sql = verbindung.createStatement();
+                     ResultSet zeile = sql.executeQuery("select count(*) from " + erster.schema()
+                             + ".ki_probelauf_annahme")) {
+                    assertThat(zeile.next()).isTrue();
+                    assertThat(zeile.getInt(1)).isEqualTo(1);
+                }
+                try (Statement sql = verbindung.createStatement()) {
+                    sql.executeUpdate("update " + erster.schema() + ".ki_probelauf set status = 'OFFEN'");
+                }
+                verbindung.commit();
+                assertThat(imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(false)).offeneLaeufe())
+                        .isEqualTo(1);
+                assertThatThrownBy(() -> imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(true)))
+                        .hasRootCauseInstanceOf(ch.urinet.archiv.gemeinsam.domain.FachFehler.class);
+                assertThat(vorschlagIstNull(verbindung, erster.schema(), PROBE_DOKUMENT)).isFalse();
+                try (Statement sql = verbindung.createStatement()) {
+                    sql.executeUpdate("update " + erster.schema() + ".ki_probelauf set status = 'GRENZE_ERREICHT'");
+                }
+                verbindung.commit();
+                assertThatThrownBy(() -> imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(true)))
+                        .hasRootCauseInstanceOf(ch.urinet.archiv.gemeinsam.domain.FachFehler.class);
+                try (Statement sql = verbindung.createStatement()) {
+                    sql.executeUpdate("update " + erster.schema() + ".ki_probelauf set status = 'ABGEBROCHEN'");
+                }
+                verbindung.commit();
+                assertThat(imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(false)).vorschlaege()).isEqualTo(20);
                 assertThat(vorschlagIstNull(verbindung, erster.schema(), PROBE_DOKUMENT)).isFalse();
                 assertThat(bereinigung(erster, true)).contains(erster.schema(), "entfernt 20 Probevorschläge");
-                assertThat(imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(false))).isZero();
-                assertThat(imMandanten(zweiter, () -> proben.probeVorschlaegeBereinigen(false))).isEqualTo(1);
+                assertThat(imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(false)).vorschlaege()).isZero();
+                assertThat(imMandanten(zweiter, () -> proben.probeVorschlaegeBereinigen(false)).vorschlaege()).isEqualTo(1);
                 assertThat(vorschlagIstNull(verbindung, erster.schema(), NORMALES_DOKUMENT)).isFalse();
                 assertThat(vorschlagIstNull(verbindung, zweiter.schema(), PROBE_DOKUMENT)).isFalse();
                 try (Statement sql = verbindung.createStatement();

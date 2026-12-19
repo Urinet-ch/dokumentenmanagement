@@ -6,6 +6,7 @@ import ch.urinet.archiv.ki.application.KiProbelaufPort;
 import ch.urinet.archiv.ki.domain.KiProbelauf;
 import ch.urinet.archiv.ki.domain.KiProbelauf.Auswertung;
 import ch.urinet.archiv.ki.domain.KiProbelauf.Bewertung;
+import ch.urinet.archiv.ki.domain.KiProbelauf.Bereinigung;
 import ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung;
 import ch.urinet.archiv.ki.domain.KiProbelauf.Status;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -59,6 +60,7 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                 + "konfiguration_version, gestartet_von) values ('OFFEN', ?, ?, ?, ?) returning id";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
+            sperreStartUndBereinigung(verbindung, schema);
             abschliessen(verbindung, schema, "ABGELAUFEN",
                     "status in ('OFFEN', 'GRENZE_ERREICHT') and ablauf_zeitpunkt <= now()");
             abschliessen(verbindung, schema, "ABGESCHLOSSEN",
@@ -261,6 +263,7 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                 }
                 JsonNode vorschlag = JSON.readTree(zeile.getString(1));
                 UUID laufId = zeile.getObject(2, UUID.class);
+                laufSperren(verbindung, schema, laufId);
                 Set<String> felder = bewertbareFelder(verbindung, schema, laufId, vorschlag);
                 if (!bewertungen.keySet().equals(felder)) {
                     throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
@@ -295,17 +298,18 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
     public Auswertung auswerten(UUID laufId, int aktuelleKonfigurationVersion) {
         String schema = schema();
         String laufSql = "select status, max_dokumente, konfiguration_version from " + schema
-                + ".ki_probelauf where id = ?";
+                + ".ki_probelauf where id = ? for update";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement laufAbfrage = verbindung.prepareStatement(laufSql)) {
             laufAbfrage.setObject(1, laufId);
             try (ResultSet lauf = laufAbfrage.executeQuery()) {
                 if (!lauf.next()) {
-                    throw new IllegalArgumentException("Probelauf nicht gefunden");
+                    throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
                 }
                 Status status = Status.valueOf(lauf.getString(1));
                 int max = lauf.getInt(2);
                 int configVersion = lauf.getInt(3);
+                dokumenteSperren(verbindung, schema, laufId);
                 int reserviert = anzahl(verbindung, schema, laufId);
                 Map<String, Set<String>> erwarteteFelder = erwarteteFelder(verbindung, schema, laufId);
                 int ohneErgebnis = ohneErgebnis(verbindung, schema, laufId, erwarteteFelder);
@@ -378,29 +382,85 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
 
     @Override
     @Transactional
-    public int probeVorschlaegeBereinigen(boolean ausfuehren) {
+    public Bereinigung probeVorschlaegeBereinigen(boolean ausfuehren) {
         try (Connection verbindung = datenquelle.get().getConnection()) {
+            sperreStartUndBereinigung(verbindung, schema());
             return probeVorschlaegeBereinigen(verbindung, schema(), ausfuehren);
         } catch (SQLException e) {
             throw new IllegalStateException("Probevorschläge nicht bereinigt", e);
         }
     }
 
-    static int probeVorschlaegeBereinigen(Connection verbindung, String schema, boolean ausfuehren)
+    static Bereinigung probeVorschlaegeBereinigen(Connection verbindung, String schema, boolean ausfuehren)
             throws SQLException {
+        int offeneLaeufe = 0;
+        try (PreparedStatement sperren = verbindung.prepareStatement(
+                "select status from " + schema + ".ki_probelauf for update");
+             ResultSet laeufe = sperren.executeQuery()) {
+            while (laeufe.next()) {
+                if (List.of("OFFEN", "GRENZE_ERREICHT").contains(laeufe.getString(1))) {
+                    offeneLaeufe++;
+                }
+            }
+        }
+        if (ausfuehren && offeneLaeufe > 0) {
+            throw new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG);
+        }
         String sql = ausfuehren ? "update " + schema + ".dokument set ki_vorschlag = null"
                 : "select count(*) from " + schema + ".dokument";
         sql += " where jsonb_exists(ki_vorschlag, 'probeLauf')";
         try (PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
             if (ausfuehren) {
-                return abfrage.executeUpdate();
+                return new Bereinigung(abfrage.executeUpdate(), offeneLaeufe);
             }
             try (ResultSet zeile = abfrage.executeQuery()) {
                 if (!zeile.next()) {
                     throw new IllegalStateException("Probevorschläge nicht gezählt");
                 }
-                return Math.toIntExact(zeile.getLong(1));
+                return new Bereinigung(Math.toIntExact(zeile.getLong(1)), offeneLaeufe);
             }
+        }
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void annahmeProtokollieren(UUID laufId, String wer, List<String> felder) {
+        String sql = "insert into " + schema()
+                + ".ki_probelauf_annahme (lauf_id, wer, felder) values (?, ?, cast(? as jsonb))";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement speichern = verbindung.prepareStatement(sql)) {
+            speichern.setObject(1, laufId);
+            speichern.setString(2, wer);
+            speichern.setString(3, JSON.writeValueAsString(felder));
+            speichern.executeUpdate();
+        } catch (SQLException | JsonProcessingException e) {
+            throw new IllegalStateException("Annahme nicht protokolliert", e);
+        }
+    }
+
+    private static void sperreStartUndBereinigung(Connection verbindung, String schema) throws SQLException {
+        try (PreparedStatement sperre = verbindung.prepareStatement(
+                "select pg_advisory_xact_lock(hashtext('ki_probelauf'), hashtext(?))")) {
+            sperre.setString(1, schema);
+            sperre.execute();
+        }
+    }
+
+    private static void laufSperren(Connection verbindung, String schema, UUID laufId) throws SQLException {
+        try (PreparedStatement sperre = verbindung.prepareStatement(
+                "select id from " + schema + ".ki_probelauf where id = ? for update")) {
+            sperre.setObject(1, laufId);
+            sperre.execute();
+        }
+    }
+
+    private static void dokumenteSperren(Connection verbindung, String schema, UUID laufId) throws SQLException {
+        try (PreparedStatement sperre = verbindung.prepareStatement(
+                "select d.id from " + schema + ".dokument d join " + schema
+                        + ".ki_probelauf_dokument p on p.dokument_id = d.id "
+                        + "where p.lauf_id = ? order by d.id for update of d")) {
+            sperre.setObject(1, laufId);
+            sperre.execute();
         }
     }
 

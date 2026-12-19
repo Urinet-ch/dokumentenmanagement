@@ -248,6 +248,10 @@ public class KonfigurationsdateiVerwaltung {
     }
 
     public int kiFreigeben(String wer, String abnahme) {
+        return kiFreigeben(wer, abnahme, () -> { });
+    }
+
+    public int kiFreigeben(String wer, String abnahme, Runnable pruefung) {
         List<KonfigurationUngueltig.Befund> befunde = new ArrayList<>();
         if (wer == null || wer.isBlank() || codepunkte(wer) > 80 || steuerzeichen(wer)) {
             befunde.add(new KonfigurationUngueltig.Befund("wer", "WER_UNGUELTIG",
@@ -265,6 +269,7 @@ public class KonfigurationsdateiVerwaltung {
         if (texte.kiFreigegeben()) {
             return konfiguration.aktuelleVersion();
         }
+        pruefung.run();
         kiTexte.speichern(new KiTexte(texte.rolle(), texte.feldregeln(), true));
         return konfiguration.aenderungSpeichern(wer, abnahme, KonfigurationQuelle.APP);
     }

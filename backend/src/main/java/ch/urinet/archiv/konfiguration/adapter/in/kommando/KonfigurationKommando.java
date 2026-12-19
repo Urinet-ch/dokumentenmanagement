@@ -49,7 +49,7 @@ public class KonfigurationKommando {
                    archiv mandant konfiguration pruefen     <code> <datei> [--json]
                    archiv mandant konfiguration vergleichen <code> <datei> [--json]
                    archiv mandant konfiguration einspielen  <code> <datei> --wer <name> --grund <text> [--bestaetigt <schluessel,…>] [--json]
-                   archiv mandant konfiguration ki-freigeben <code> --wer <name> --abnahme <verweis> [--json]""";
+                   archiv mandant konfiguration ki-freigeben <code> --wer <name> --abnahme <verweis> [--angenommen <feld,...>] [--json]""";
     private static final int DATEI_MAX = 1024 * 1024;
     private static final int TECHNISCHER_FEHLER = 3;
     private static final Logger LOG = Logger.getLogger(KonfigurationKommando.class);
@@ -94,7 +94,7 @@ public class KonfigurationKommando {
     }
 
     record Aufruf(Operation operation, MandantCode mandant, Optional<Path> datei, String wer, String grund,
-                  String abnahme, String bestaetigt, boolean json) {
+                  String abnahme, String bestaetigt, String angenommen, boolean json) {
     }
 
     record FreigabeAusgabe(int version, boolean kiFreigegeben) {
@@ -161,6 +161,7 @@ public class KonfigurationKommando {
         String grund = null;
         String abnahme = null;
         String bestaetigt = null;
+        String angenommen = null;
         boolean maschinenlesbar = false;
         while (index < argumente.size()) {
             String option = argumente.get(index++);
@@ -220,6 +221,17 @@ public class KonfigurationKommando {
                     }
                     bestaetigt = wert;
                 }
+                case "--angenommen" -> {
+                    if (operation != Operation.KI_FREIGEBEN || index >= argumente.size() || angenommen != null) {
+                        return Optional.empty();
+                    }
+                    String wert = argumente.get(index++);
+                    if (wert.isBlank() || wert.startsWith("--") || wert.length() > DATEI_MAX
+                            || java.util.Arrays.stream(wert.split(",", -1)).anyMatch(String::isBlank)) {
+                        return Optional.empty();
+                    }
+                    angenommen = wert;
+                }
                 default -> {
                     return Optional.empty();
                 }
@@ -231,7 +243,8 @@ public class KonfigurationKommando {
         if (operation == Operation.KI_FREIGEBEN && (wer == null || abnahme == null)) {
             return Optional.empty();
         }
-        return Optional.of(new Aufruf(operation, mandant, datei, wer, grund, abnahme, bestaetigt, maschinenlesbar));
+        return Optional.of(new Aufruf(operation, mandant, datei, wer, grund, abnahme, bestaetigt, angenommen,
+                maschinenlesbar));
     }
 
     public static boolean gueltig(List<String> argumente) {
@@ -375,11 +388,13 @@ public class KonfigurationKommando {
 
     private int kiFreigeben(Aufruf aufruf, PrintStream aus) throws IOException {
         int version = kontext.mit(aufruf.mandant(), () -> {
-            if (proben != null && !proben.kiFreigegeben()
-                    && !aufruf.mandant().wert().equals("fabian-aschwanden")) {
-                proben.abnahmeVerifizieren(aufruf.abnahme());
-            }
-            return verwaltung.kiFreigeben("betreiber:" + aufruf.wer(), aufruf.abnahme());
+            return verwaltung.kiFreigeben("betreiber:" + aufruf.wer(), aufruf.abnahme(), () -> {
+                if (proben != null && !aufruf.mandant().wert().equals("fabian-aschwanden")) {
+                    List<String> angenommen = aufruf.angenommen() == null ? List.of()
+                            : List.of(aufruf.angenommen().split(",", -1));
+                    proben.abnahmeVerifizieren(aufruf.abnahme(), angenommen, "betreiber:" + aufruf.wer());
+                }
+            });
         });
         if (aufruf.json()) {
             aus.println(json.writeValueAsString(new FreigabeAusgabe(version, true)));

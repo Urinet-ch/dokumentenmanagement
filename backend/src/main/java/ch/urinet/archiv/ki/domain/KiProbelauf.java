@@ -26,7 +26,8 @@ public final class KiProbelauf {
     }
 
     public record FeldAuswertung(String feld, int unveraendert, int korrigiert, int nichtAnwendbar,
-                                 int fehlend, BigDecimal korrekturquote, boolean bewertbar, boolean ausreichend) {
+                                 int fehlend, BigDecimal korrekturquote, boolean bewertbar, boolean ausreichend,
+                                 String grundNichtBeurteilt) {
         public FeldAuswertung {
             Objects.requireNonNull(feld, "feld");
             Objects.requireNonNull(korrekturquote, "korrekturquote");
@@ -40,8 +41,11 @@ public final class KiProbelauf {
             int nenner = unveraendert + korrigiert;
             BigDecimal quote = nenner == 0 ? BigDecimal.ZERO
                     : BigDecimal.valueOf(korrigiert).divide(BigDecimal.valueOf(nenner), 4, RoundingMode.HALF_UP);
-            return new FeldAuswertung(feld, unveraendert, korrigiert, nichtAnwendbar, fehlend, quote, nenner > 0,
-                    fehlend == 0 && nenner >= MIN_BESTAETIGUNGEN);
+            String grund = nenner == 0 && fehlend == 0
+                    ? (nichtAnwendbar > 0 ? "ausschliesslich nicht anwendbar" : "kein Dokument beurteilbar")
+                    : null;
+            return new FeldAuswertung(feld, unveraendert, korrigiert, nichtAnwendbar, fehlend, quote,
+                    nenner + fehlend > 0, fehlend == 0 && nenner >= MIN_BESTAETIGUNGEN, grund);
         }
 
         public int nenner() {
@@ -51,6 +55,10 @@ public final class KiProbelauf {
         public boolean bestanden() {
             return ausreichend && nenner() >= MIN_BESTAETIGUNGEN
                     && korrekturquote.compareTo(MAX_KORREKTURQUOTE) <= 0;
+        }
+
+        public boolean nichtBeurteilt() {
+            return grundNichtBeurteilt != null;
         }
     }
 
@@ -62,5 +70,20 @@ public final class KiProbelauf {
             Objects.requireNonNull(status, "status");
             felder = List.copyOf(felder);
         }
+
+        public List<String> nichtBeurteilteFelder() {
+            return felder.stream().filter(FeldAuswertung::nichtBeurteilt).map(FeldAuswertung::feld).sorted().toList();
+        }
+
+        public boolean mitAnnahmeAbnahmeFaehig() {
+            boolean abgeschlossen = status != Status.OFFEN && status != Status.GRENZE_ERREICHT
+                    || status == Status.GRENZE_ERREICHT && reserviert == maxDokumente;
+            return abgeschlossen && konfigurationUnveraendert && reserviert >= MIN_DOKUMENTE
+                    && ohneErgebnis == 0 && !felder.isEmpty()
+                    && felder.stream().allMatch(f -> f.bestanden() || f.nichtBeurteilt());
+        }
+    }
+
+    public record Bereinigung(int vorschlaege, int offeneLaeufe) {
     }
 }

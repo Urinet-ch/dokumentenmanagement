@@ -111,6 +111,8 @@ Vor dem Image-Rollback alle Probeläufe beenden und laufende Aufrufe und
 ausstehende Aufträge abarbeiten oder sicher beenden. Sicherstellen, dass keine
 neuen Probevorschläge entstehen. Die benötigten Nachweise geschützt ausserhalb
 des Repos sichern.
+Die Ausgabe von `auswerten --json` vor dem Bereinigen sichern, da sie danach keinen gültigen Abnahmenachweis mehr liefert.
+Die Bereinigung in einem Wartungsfenster ohne gleichzeitige Bestätigungen ausführen.
 
 Mit dem aktuellen Image das folgende Betreiberkommando **für jeden betroffenen
 Mandanten** ausführen. `<code>` durch dessen Mandantencode ersetzen; das
@@ -132,8 +134,8 @@ nicht fortsetzen. Das Kommando entfernt nur `ki_vorschlag` mit dem Schlüssel
 `probeLauf`; reguläre Vorschläge, Bewertungen, Laufdaten und Ereignisse bleiben.
 Danach kann das Image über den Deploy-Rückfall gewechselt werden. Das Schema
 bleibt dabei unverändert; ein Image-Rollback führt keinen Liquibase-Rollback aus.
-Ein zusätzlicher Rollback von Changeset `229` würde Laufdaten und Bewertungen
-entfernen und gehört nicht zu diesem Ablauf.
+Ein zusätzlicher Rollback von Changeset `229` gehört nicht zu diesem Ablauf;
+die erhaltene Annahmetabelle aus Changeset `240` verweist auf die Laufdaten.
 
 ## Prüfung danach
 
