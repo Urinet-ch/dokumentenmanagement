@@ -213,7 +213,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 - [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
   - Nachprüfung 19.12.2026: SR-B12-03 bestanden, SR-B14-01 mit Betriebsnachweis belegt.
-    SR-B13-04: Alarmnachweis nicht erbracht und weiterhin offen. SR-B11-01 und SR-B11-02 vor echten Belegen beheben und nachprüfen.
+    SR-B13-04: Alarmnachweis nicht erbracht und weiterhin offen. SR-B11-01 vor echten Belegen beheben und nachprüfen;
+    SR-B11-02 ist umgesetzt, Deploy und betriebliche Nachprüfung stehen aus.
   - _Anforderungen: 7.3, 7.5_
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 
@@ -455,7 +456,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 - [ ] 46.150 SR-B11-01 Netzwerkzugriff und Dienstgrenzen (Stufe `mittel`)
   - Entscheid Fabian 19.12.2026: Annahme entfällt, Behebung vor echten Belegen; in Arbeit.
 - [ ] 46.151 SR-B11-02 Zugangskontrollen für Verwaltungsfunktionen (Stufe `mittel`)
-  - Entscheid Fabian 19.12.2026: Annahme entfällt, Behebung vor echten Belegen; in Arbeit.
+  - Entscheid Fabian 19.12.2026: Annahme entfällt, Behebung vor echten Belegen. Umgesetzt in #1551, Deploy und betriebliche Nachprüfung ausstehend.
 - [x] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
   - Umgesetzt in PR #1286, nachgeprüft am 15.12.2026.
 - [x] 46.153 SR-B13-02 Prüfumfang der Restore-Probe (Stufe `mittel`)

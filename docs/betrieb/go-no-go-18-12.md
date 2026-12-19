@@ -45,6 +45,8 @@ weder Dokumente noch Mandanten gelöscht. Der externe Penetrationstest folgt nac
 bis Ende März 2027 auf einer getrennten Testinstanz. Der Sicherheits-Workflow (#1009) wird
 nach erledigter Auswertung 42.6 aktiviert.
 
+SR-B11-02 ist umgesetzt, Deploy und betriebliche Nachprüfung stehen aus.
+
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12. **ohne echte Belege**. Echte
 Eingänge bleiben geschlossen; auch Kopien echter Belege sind ausgeschlossen. Der aktive Penetrationstest und
 echte Belege folgen erst nach Behebung der hohen Befunde; der Test braucht eine getrennte Testinstanz und einen

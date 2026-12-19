@@ -29,6 +29,7 @@ SR-B14-01 sind am 19.12. nachgeprüft.
 
 **Entscheide Fabian vom 19.12.2026:** Version 1.0 gilt erst mit der Freigabe für echte
 Belege nach 31.8. SR-B11-01 und SR-B11-02 werden vorher behoben; ihre Annahme entfällt.
+SR-B11-02 ist umgesetzt, Deploy und betriebliche Nachprüfung stehen aus.
 SR-B13-03 bleibt bis zur ersten Löschung echter Daten angenommen: Bis das Verfahren steht,
 werden weder Dokumente noch Mandanten gelöscht. Der aktive externe Penetrationstest folgt
 nach dem Start bis Ende März 2027 auf einer getrennten Testinstanz. Der geplante
@@ -159,7 +160,7 @@ Gesamtaufgabe.
 | SR-B9-06 | Richtlinie für eingebettete Inhalte | Hinweis | offen |
 | SR-B9-07 | Vorgehen bei Geräteverlust | Hinweis | offen |
 | SR-B11-01 | Netzwerkzugriff der Dienste | mittel | in Arbeit; Behebung vor echten Belegen (Fabian, 19.12.2026) |
-| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | in Arbeit; Behebung vor echten Belegen (Fabian, 19.12.2026) |
+| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt, Deploy ausstehend; betriebliche Nachprüfung vor echten Belegen |
 | SR-B11-03 | Prozess- und Protokollgrenzen | tief | offen |
 | SR-B11-04 | Begrenzung von Laufzeitdaten | tief | offen |
 | SR-B11-05 | Prüfung von Netzwerkkonfigurationen | tief | offen |
@@ -265,7 +266,8 @@ Der Pentest ist vor dem Gate Phase 3 vorgesehen.
 | Unabhängige Freigabe auf `main` | Bleibt unverändert. Bewusster Entscheid Fabian, 12.12.2026; mittleres Restrisiko. |
 | SR-B3-07 und SR-B5-04 | Fabian hat diese tiefen Restrisiken am 11.12.2026 angenommen. |
 | SR-B9-05 | Fabian hat das Restrisiko am 08.12.2026 angenommen; Überprüfung am 08.12.2027 vorgesehen. |
-| SR-B11-01, SR-B11-02 | Annahme entfällt; Behebung vor echten Belegen in Arbeit (Fabian, 19.12.2026). |
+| SR-B11-01 | Annahme entfällt; Behebung vor echten Belegen in Arbeit (Fabian, 19.12.2026). |
+| SR-B11-02 | Umgesetzt, Deploy ausstehend; betriebliche Nachprüfung vor echten Belegen. |
 | SR-B13-03 | Angenommen bis zur ersten Löschung echter Daten; vorher Verfahren erstellen und keine Dokumente oder Mandanten löschen (Fabian, 19.12.2026). |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste; mittel; angenommen (Fabian, 15.12.2026). |
 | Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; auf Staging am 16.12.2026 unverändert gemeldet, keine neue Stufe. |
@@ -293,7 +295,7 @@ stehen aus.
 
 ## Vor der Freigabe noch offen
 
-- SR-B11-01 und SR-B11-02 beheben und nachprüfen; Alarmnachweis SR-B13-04 erbringen.
+- SR-B11-01 beheben und nachprüfen; SR-B11-02 deployen und betrieblich nachprüfen; Alarmnachweis SR-B13-04 erbringen.
 - Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 nach Ausrollen von #1550 abschliessen.
 - Offene Review- und Registerabgleiche, Auswertung 42.6 sowie Bericht und Abnahme 44.7 abschliessen.
 - Übrige Voraussetzungen und Fabians gesonderten Entscheid 31.8 nach der [Checkliste](../betrieb/start-echtbelege.md) erfüllen.

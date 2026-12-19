@@ -192,8 +192,8 @@ nach dem Echtbeleg-Probelauf und vor dem Bestandsimport ist davon getrennt.
 
 - [ ] **Req 16.28 – Netze und Ports:** Auf Stufe A hängen am Netz «web» nur `api` und `kc`; in den internen Netzen des Archivs
   hängen nur Container des Archivs; kein veröffentlichter Port ausser dem nach Spec 09, 1.6 freigegebenen Eingang;
-  ab Stufe B hängen `api` und `kc` nur am internen Netz und am eigenen Netz von Traefik und Archiv (Aufgabe 31.10), an dem
-  keine andere App hängt; `sftp` (Spec 09) hängt am internen Netz und am eigenen Netz von Traefik und Archiv, nie
+  ab Stufe B hängen `api` und `kc` am internen Netz und am eigenen Netz von Traefik und Archiv (Aufgabe 31.10), an dem
+  keine andere App hängt; `sftp` (Spec 09) hängt nur am eigenen Netz von Traefik und Archiv, nie
   am Netz «web»; kein Container einer anderen App erreicht einen Dienst des Archivs an Traefik vorbei. Beleg:
   Netzprüfung auf der VPS im Wechselprotokoll; [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
   [Wechseldrehbuch, Schritt 10](./wechsel-stufe-b.md) und

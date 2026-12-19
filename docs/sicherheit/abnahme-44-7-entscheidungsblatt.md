@@ -17,6 +17,7 @@ erfolgen. Massgeblich ist die [Go/No-go-Liste](../betrieb/go-no-go-18-12.md).
 
 **Entscheide Fabian vom 19.12.2026:** Version 1.0 gilt erst mit der Freigabe 31.8.
 SR-B11-01 und SR-B11-02 werden vor echten Belegen behoben; ihre Annahme entfällt.
+SR-B11-02 ist umgesetzt, Deploy und betriebliche Nachprüfung stehen aus.
 SR-B13-03 bleibt bis zur ersten Löschung echter Daten angenommen; vorher muss das Verfahren
 stehen und es werden weder Dokumente noch Mandanten gelöscht. Der aktive Pentest folgt nach
 dem Start bis Ende März 2027 auf einer getrennten Testinstanz mit externem Prüfer. Der
@@ -95,7 +96,7 @@ werden nicht zusätzlich gezählt:
 | Kennung | Neutraler Titel | Stufe | Status |
 | --- | --- | --- | --- |
 | SR-B11-01 | Netzwerkzugriff der Dienste | mittel | in Arbeit; vor echten Belegen beheben (Fabian, 19.12.2026) |
-| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | in Arbeit; vor echten Belegen beheben (Fabian, 19.12.2026) |
+| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt, Deploy ausstehend; betriebliche Nachprüfung vor echten Belegen |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste | mittel | angenommen (Fabian, 15.12.2026) |
 | SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | angenommen bis zur ersten Löschung echter Daten (Fabian, 19.12.2026) |
 | SR-B12-03 | Deploy: Umfang der Geheimnisse je Umgebung | mittel | nachgeprüft (19.12.2026) |

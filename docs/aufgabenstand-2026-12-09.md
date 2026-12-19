@@ -45,6 +45,8 @@ noch Mandanten gelöscht. Der externe Penetrationstest folgt nach dem Start bis 
 auf getrennter Testinstanz. Der Sicherheits-Workflow (#1009) wird nach erledigter Auswertung
 42.6 aktiviert.
 
+SR-B11-02 ist umgesetzt, Deploy und betriebliche Nachprüfung stehen aus.
+
 Die private KI-Freigabe wurde am 17.12. gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488
 gemergt.
 
@@ -151,7 +153,7 @@ Registerabgleich und Restpunkte bleiben gemäss
 | Kennung | Neutraler Titel | Stufe | Status |
 |---|---|---|---|
 | SR-B11-01 | Befund B11-01 | mittel | in Arbeit; Behebung vor echten Belegen |
-| SR-B11-02 | Befund B11-02 | mittel | in Arbeit; Behebung vor echten Belegen |
+| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt, Deploy ausstehend; betriebliche Nachprüfung vor echten Belegen |
 | SR-B12-03 | Befund B12-03 | mittel | nachgeprüft |
 | SR-B13-04 | Befund B13-04 | mittel | Alarmnachweis offen |
 | SR-B14-01 | Befund B14-01 | mittel | nachgeprüft; Betriebsnachweis erbracht |
