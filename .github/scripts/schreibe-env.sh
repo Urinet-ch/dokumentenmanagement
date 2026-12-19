@@ -14,7 +14,7 @@ adresse_muster='^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'
 pruefe_empfaenger() {
   local name=$1 adresse=$2
   if [[ -n "$adresse" && ! "$adresse" =~ $adresse_muster ]]; then
-    echo "::error::Variable ARCHIV_ALARM_EMPFAENGER_${name} ist keine einzelne E-Mail-Adresse; kein Deploy."
+    echo "::error::ARCHIV_ALARM_EMPFAENGER_${name} ist keine einzelne E-Mail-Adresse; kein Deploy."
     exit 1
   fi
 }
