@@ -19,7 +19,7 @@ auf Server oder Secrets aus der Sitzung.
   - Die vier Entscheide aus design.md «Open Points» (vhf-gsk, Löschfrist, Wissens-Einstellungen, Alarm-Empfänger und
     Budget) sind mit dem Merge dieses PR gefallen oder stehen als Notiz im PR.
   - Spike gegen den Dev Service mit Keycloak 26.8.2 (Ergebnis als «Umsetzung 19.1» in design.md): feingranulare Admin-Rechte
-    (`map-roles` nur auf die vier Archiv-Rollen) für das Dienstkonto; interne Adresse `http://kc:8080` und Aussteller des
+    (`map-roles` nur auf die vier Archiv-Rollen) für das Dienstkonto; interner Zugang und Aussteller des
     Tokens (`KC_HOSTNAME_BACKCHANNEL_DYNAMIC`); Rotation des Client-Secrets mit Überlappung; `auth_time` im Access-Token;
     `prompt=login` gegen den Cookie-Zweig von `browser-totp-pflicht`; `execute-actions-email` für einen Benutzer ohne Passwort
     mit den drei Aktionen; Suche `q=mandant:<m>`; Rollenmitglieder (`/roles/{rolle}/users`).

@@ -39,11 +39,14 @@ am 19.12. ist mit #1550 behoben; das Ausrollen und Req 16.18 bleiben offen.
 `forget` wurde mit dem täglichen Zugang abgelehnt; der Trockenlauf des Ausdünnens bestand.
 
 **Entscheide Fabian 19.12.2026:** Version 1.0 gilt erst mit der Freigabe echter Belege
-(31.8). SR-B11-01 und SR-B11-02 werden vorher behoben; die Annahme entfällt. SR-B13-03
+(31.8). SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
+Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen. SR-B13-03
 ist bis zur ersten Löschung echter Daten angenommen; bis das Verfahren steht, werden
 weder Dokumente noch Mandanten gelöscht. Der externe Penetrationstest folgt nach dem Start
 bis Ende März 2027 auf einer getrennten Testinstanz. Der Sicherheits-Workflow (#1009) wird
 nach erledigter Auswertung 42.6 aktiviert.
+
+SR-B11-02 ist umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
 
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12. **ohne echte Belege**. Echte
 Eingänge bleiben geschlossen; auch Kopien echter Belege sind ausgeschlossen. Der aktive Penetrationstest und
@@ -79,7 +82,7 @@ Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und 
 | 31.5 – Überwachung und Alarmierung | Fabian / Infra | vor echten Belegen | Auftragsalarm-Testmails für beide Mandanten am 18.12. zugestellt und bestätigt; übrige Nachweise offen | teilweise | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
 | 29.10 – synthetischer Probelauf | Fabian / QA | vor Schreibstopp am 16.12.2026 | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
 | 31.7 – Wechsel und Bereinigung | Fabian / Infra | Bereinigung frühestens 17.12.2026 | Deploy 16.12. erfolgt; A-Volumes am 17.12. gelöscht, restliche Bereinigung nach Plan im geschützten Wechselprotokoll (vor echten Belegen), [Wechselprotokoll](../abnahme/wechsel-stufe-b-vorlage.md) und Bereinigungsnachweis offen | teilweise erfolgt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
-| 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Baseline dokumentiert; SR-B12-03 nachgeprüft, SR-B14-01 betrieblich nachgewiesen. Teile der Prüfliste, SR-B11-01/02, Alarmnachweis SR-B13-04 und Berichtsfreigabe offen | offen | [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) |
+| 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Baseline dokumentiert; SR-B12-03 nachgeprüft, SR-B14-01 betrieblich nachgewiesen. SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. SR-B11-02 umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. Teile der Prüfliste, Alarmnachweis SR-B13-04 und Berichtsfreigabe offen | offen | [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) |
 | Rauchtest nach dem Stufe-B-Deploy | Fabian | nach jedem weiteren Deploy wiederholen | Öffentliche Go-Probe und Rauchtest am 19.12. am Live-Stand `d83711989` vollständig bestanden | bestanden | [Rauchtest-Anleitung](./rauchtest-go.md) |
 | Trennung der beiden Mandanten im Browser | Fabian | vor dem Go | Am 17.12. durch Fabian am Live-Stand `c018d7366` mit je einem Testbeleg geprüft und als bestanden gemeldet: Eingangskorb, Suche, direkte Adresse und Jahresexport, in beide Richtungen; Chat, soweit verfügbar | bestanden, Würdigung beim Go | Meldung Fabian vom 17.12.2026 |
 | 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor echten Belegen und vor Abschluss 44.7 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) teilweise nachgewiesen; [Staging-Baseline](./zap-baseline-staging.md) am 16.12.2026 gelaufen, 0 FAIL | teilweise | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |
