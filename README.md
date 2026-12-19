@@ -257,7 +257,7 @@ Datenschlüssel `archiv_data_key` (AES-256-GCM). Ohne Postfach oder Schlüssel r
 im Log.
 
 1. Datenschlüssel erzeugen (32 Byte, Base64, z. B. `openssl rand -base64 32`), im Passwort-Manager ablegen und als
-   GitHub-Secret `ARCHIV_DATA_KEY` des Repos setzen (Einstellungen → Secrets and variables → Actions); der nächste
+   GitHub-Secret `ARCHIV_DATA_KEY` der Umgebung `produktion` setzen; der nächste
    Deploy legt ihn als Secret-Datei `archiv_data_key` ab (tech.md Regel 7). Ein späterer Wechsel erfolgt nach dem
    [Wechselverfahren](docs/betrieb/datenschluessel-wechsel.md); frühere Schlüssel und ihre Versionen bleiben für
    Sicherungen im Passwort-Manager.
