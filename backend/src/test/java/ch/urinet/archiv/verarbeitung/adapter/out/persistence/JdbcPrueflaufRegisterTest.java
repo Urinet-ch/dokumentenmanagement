@@ -12,6 +12,8 @@ import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Lauf;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Phase;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Zaehler;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufManuell;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufStarten;
+import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -24,6 +26,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -54,6 +57,12 @@ class JdbcPrueflaufRegisterTest {
 
     @Inject
     PrueflaufManuell manuell;
+
+    @Inject
+    PrueflaufStarten starten;
+
+    @Inject
+    AuftragTestHilfe hilfe;
 
     @Inject
     MandantKontext kontext;
@@ -148,6 +157,36 @@ class JdbcPrueflaufRegisterTest {
                 .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
         assertThat(im(ZWEITER, () -> register.laden(ergebnis.laufId()))).isEmpty();
         assertThat(prueflaufStand(ZWEITER)).isEqualTo(vorher);
+    }
+
+    @Test
+    void liegengebliebenerHandlaufBlockiertWederHandlaufNochGeplantenLauf() throws Exception {
+        hilfe.vorbereiten();
+        UUID alt = im(URINET, () -> register.anlegen(Optional.empty(), Stufe.A)).orElseThrow();
+        laeufe.add(alt);
+        Lauf stand = im(URINET, () -> register.laden(alt)).orElseThrow();
+
+        var manuellesErgebnis = worker.submit(() -> manuell.ausfuehren(URINET)).get(1, TimeUnit.MINUTES);
+        laeufe.add(manuellesErgebnis.laufId());
+        assertThat(im(URINET, () -> register.laden(manuellesErgebnis.laufId())))
+                .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+
+        UUID geplant = worker.submit(() -> starten.starten(URINET, Optional.of(YearMonth.of(2098, 1))))
+                .get(1, TimeUnit.MINUTES).orElseThrow();
+        laeufe.add(geplant);
+        try {
+            hilfe.abarbeiten();
+            assertThat(im(URINET, () -> register.laden(geplant)))
+                    .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+            assertThat(im(URINET, () -> register.laden(alt))).contains(stand);
+        } finally {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement loeschen = verbindung.prepareStatement(
+                         "delete from public.auftrag where typ = 'PRUEFLAUF' and nutzlast->>'laufId' = ?")) {
+                loeschen.setString(1, geplant.toString());
+                loeschen.executeUpdate();
+            }
+        }
     }
 
     private String prueflaufStand(MandantCode code) throws SQLException {
