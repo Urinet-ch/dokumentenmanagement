@@ -63,12 +63,13 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
     Qualität», um einen Absatz zum geplanten Lauf (Entscheid Fabian 07.12.2026, E4).
   - Der Workflow gehört nicht zum Deploy-Nachweis (`pruefe-ci-nachweis.py` unverändert); `mvn verify` der PR-CI bleibt
     unverändert.
-  - Stand 07.12.2026: Wahl OSV-Scanner mit SBOM aus Maven (CycloneDX) statt Trivy, Begründung im PR. Workflow und
-    Eintrag in `ci-fehler.yml` als Patch `docs/betrieb/sicherheit-workflow.diff` (geschützter Pfad, Fabian wendet an);
-    Ausgabe nur als Zählungen, weil das Repo öffentlich ist (Entscheid Fabian 07.12.2026). Haken nach dem ersten Lauf.
+  - Stand 07.12.2026: Wahl OSV-Scanner mit SBOM aus Maven (CycloneDX) statt Trivy, Begründung im PR. Ausgabe nur als Zählungen, weil das Repo öffentlich ist (Entscheid Fabian 07.12.2026). Haken nach dem ersten Lauf.
   - Erster Lauf 07.12.2026 im PR #1009 durch (Lauf 47879332042): Abhängigkeiten, Regeln und statische Analyse grün,
     Images rot (Betriebssystem-Pakete); Auswertung in 42.6. Danach Images nur noch rot bei «hoch» oder «kritisch» mit
     Korrektur in derselben Version des Betriebssystems (Req 4.5, geändert 07.12.2026, Entscheid Fabian).
+  - Stand 19.12.2026: datierte Ausnahmen je Image, Paket und Kennung bis 31.03.2027
+    (`tools/sicherheit/ausnahmen-images.toml`); jede andere Lücke «hoch» oder «kritisch» der Images macht den Lauf rot.
+    Dazu die Images `api` und `sftp` und das npm-Lockfile des WordPress-Plugins.
   - _Anforderungen: 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Abhängig von: 42.1_
 

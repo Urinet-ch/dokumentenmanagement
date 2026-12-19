@@ -90,6 +90,8 @@ updates:
     directory: /wordpress/urinet-archiv-plugin
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build(deps)"
@@ -99,6 +101,8 @@ updates:
       - /tools/probelauf
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build(deps)"

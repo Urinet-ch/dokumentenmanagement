@@ -7,24 +7,32 @@ lokale Aufruf mit --details; sie gehören in den privaten Befundordner, nie ins 
 
 Aufrufe:
   auswerten.py abhaengigkeiten <osv.json> ...   rot bei Stufe «hoch» oder «kritisch»
-  auswerten.py images <osv.json> ...            rot bei Stufe «hoch» oder «kritisch» mit verfügbarer Korrektur
+  auswerten.py images <image-NAME.json> ...     rot bei Stufe «hoch» oder «kritisch», ausser eine gültige Ausnahme in
+                                                ausnahmen-images.toml deckt die Meldung und es gibt keine Korrektur
   auswerten.py semgrep <semgrep.json>           rot bei einem Treffer einer eigenen Regel mit Schweregrad ERROR
   auswerten.py spotbugs <spotbugsXml.xml> ...   rot bei einer Meldung mit Rang 1 bis 4
   auswerten.py ausnahmen <osv-scanner.toml>     rot, wenn eine Ausnahme ohne Ablaufdatum oder Grund ist
+  auswerten.py ausnahmen-images <datei.toml>    rot, wenn eine Ausnahme unvollständig, doppelt oder zu weit gefasst ist
 """
 
 import argparse
 import json
 import os
+import re
 import sys
 import tomllib
 import xml.etree.ElementTree as ET
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime
+from pathlib import Path
 
 STUFEN = ("kritisch", "hoch", "mittel", "tief", "ohne Bewertung")
 RAENGE = (("Rang 1–4", 1, 4), ("Rang 5–9", 5, 9), ("Rang 10–14", 10, 14), ("Rang 15–20", 15, 20))
 EIGENE_REGEL = "archiv-"
+IMAGES = ("api", "api-werkzeuge", "sftp", "db", "kc")
+AUSNAHMEN_IMAGES = Path(__file__).resolve().parent / "ausnahmen-images.toml"
+AUSNAHME_FELDER = {"image", "paket", "id", "bis", "grund"}
+KENNUNG = re.compile(r"[A-Z][A-Za-z0-9]*(-[A-Za-z0-9]+)+")
 
 
 def stufe(cvss):
@@ -100,33 +108,69 @@ def korrektur(paket, gruppe, lueckenliste, quelle=""):
     return "ohne Korrektur" if andere_version else "Korrektur"
 
 
-def images(dateien):
-    """Lücken der Images je Stufe; rot nur bei «hoch» oder «kritisch» mit verfügbarer Korrektur.
+def lade_ausnahmen_images(datei):
+    """Ausnahmen als {(Image, Paket, Kennung): Ablaufdatum}; ValueError bei einem unvollständigen oder weiten Eintrag."""
+    with open(datei, "rb") as f:
+        daten = tomllib.load(f)
+    if set(daten) != {"ausnahmen"}:
+        raise ValueError("erwartet wird nur die Liste «ausnahmen»")
+    ergebnis = {}
+    for nr, e in enumerate(daten["ausnahmen"], 1):
+        if set(e) != AUSNAHME_FELDER:
+            raise ValueError(f"Ausnahme {nr}: genau die Felder {', '.join(sorted(AUSNAHME_FELDER))}")
+        if e["image"] not in IMAGES:
+            raise ValueError(f"Ausnahme {nr}: unbekanntes Image")
+        if type(e["bis"]) is not date:
+            raise ValueError(f"Ausnahme {nr}: «bis» ist kein Datum")
+        if not KENNUNG.fullmatch(e["id"]) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+:/_-]*", e["paket"]):
+            raise ValueError(f"Ausnahme {nr}: Kennung und Paket einzeln und ohne Platzhalter")
+        if not e["grund"].strip():
+            raise ValueError(f"Ausnahme {nr}: Grund fehlt")
+        schluessel = (e["image"], e["paket"], e["id"])
+        if schluessel in ergebnis:
+            raise ValueError(f"Ausnahme {nr}: doppelt")
+        ergebnis[schluessel] = e["bis"]
+    return ergebnis
 
-    Req 4.5, geändert 07.12.2026 (Entscheid Fabian): Lücken im Betriebssystem eines Basis-Images ohne Korrektur kann
-    niemand beheben; sie werden gezählt und im Befundprozess bewertet, machen den Lauf aber nicht rot.
+
+def images(dateien, ausnahmen_datei=AUSNAHMEN_IMAGES, heute=None):
+    """Lücken der Images je Stufe; rot bei jeder Lücke «hoch» oder «kritisch», die keine Ausnahme deckt.
+
+    Eine Ausnahme gilt für genau ein Image, ein Paket und eine Kennung, bis und mit Ablaufdatum und nur, solange es keine
+    Korrektur gibt. Fasst OSV-Scanner mehrere Kennungen zu einer Lücke zusammen, muss jede davon ausgenommen sein. Der
+    Name des Images stammt aus dem Dateinamen (image-NAME.json); ohne bekannten Namen gilt keine Ausnahme.
     """
-    zaehler, art, details = Counter(), Counter(), []
+    heute = heute or date.today()
+    gueltig = {k for k, bis in lade_ausnahmen_images(ausnahmen_datei).items() if heute <= bis}
+    zaehler, art, details, getroffen, geprueft = Counter(), Counter(), [], set(), set()
     for datei in dateien:
+        image = Path(datei).stem.removeprefix("image-")
+        geprueft.add(image)
         with open(datei, encoding="utf-8") as f:
             daten = json.load(f)
         for ergebnis in daten.get("results") or []:
             quelle = (ergebnis.get("source") or {}).get("path") or ""
             for paket in ergebnis.get("packages") or []:
+                p = paket.get("package", {})
                 for gruppe in paket.get("groups") or []:
                     s = stufe(gruppe.get("max_severity"))
                     zaehler[s] += 1
                     k = korrektur(paket, gruppe, paket.get("vulnerabilities") or [], quelle)
+                    schluessel = {(image, p.get("name"), i) for i in gruppe.get("ids") or []}
+                    getroffen |= schluessel & gueltig
+                    if k == "ohne Korrektur" and schluessel and schluessel <= gueltig:
+                        k = "angenommen"
                     if s in ("kritisch", "hoch"):
                         art[k] += 1
-                    p = paket.get("package", {})
-                    details.append((s, k, p.get("ecosystem"), p.get("name"), p.get("version"),
+                    details.append((s, k, image, p.get("ecosystem"), p.get("name"), p.get("version"),
                                     ",".join(gruppe.get("ids") or [])))
     zahlen = {s: zaehler[s] for s in STUFEN}
     zahlen["hoch/kritisch mit Korrektur"] = art["Korrektur"]
-    zahlen["hoch/kritisch ohne Korrektur"] = art["ohne Korrektur"]
+    zahlen["hoch/kritisch ohne Korrektur, nicht angenommen"] = art["ohne Korrektur"]
+    zahlen["hoch/kritisch ohne Korrektur, befristet angenommen"] = art["angenommen"]
     zahlen["hoch/kritisch in Sprachpaketen des Betriebssystems"] = art["über Betriebssystem"]
-    return zahlen, art["Korrektur"] > 0, details
+    zahlen["Ausnahmen ohne Treffer (entfernen)"] = len({k for k in gueltig if k[0] in geprueft} - getroffen)
+    return zahlen, art["Korrektur"] + art["ohne Korrektur"] > 0, details
 
 
 def semgrep(datei):
@@ -187,6 +231,15 @@ def ausnahmen(datei, heute=None):
     return zahlen, fehlerhaft > 0, []
 
 
+def ausnahmen_images(datei, heute=None):
+    """Zählt die Ausnahmen der Images; ein ungültiger Eintrag ist rot (Platzhalter gibt es nicht)."""
+    eintraege = lade_ausnahmen_images(datei)
+    je_image = Counter(image for image, _, _ in eintraege)
+    zahlen = {f"Ausnahmen {image}": je_image[image] for image in IMAGES}
+    zahlen["abgelaufen"] = sum(bis < (heute or date.today()) for bis in eintraege.values())
+    return zahlen, False, []
+
+
 def ausgeben(titel, zahlen, rot, details, mit_details):
     zeilen = [f"### {titel}: {'rot' if rot else 'grün'}", "", "| Zählung | Anzahl |", "| --- | --- |"]
     zeilen += [f"| {k} | {v} |" for k, v in zahlen.items()]
@@ -205,7 +258,7 @@ def ausgeben(titel, zahlen, rot, details, mit_details):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("art", choices=("abhaengigkeiten", "images", "semgrep", "spotbugs", "ausnahmen"))
+    parser.add_argument("art", choices=("abhaengigkeiten", "images", "semgrep", "spotbugs", "ausnahmen", "ausnahmen-images"))
     parser.add_argument("dateien", nargs="+")
     parser.add_argument("--details", action="store_true", help="nur lokal: Einzelheiten ausgeben")
     args = parser.parse_args(argv)
@@ -217,6 +270,8 @@ def main(argv=None):
         titel, ergebnis = "Semgrep", semgrep(args.dateien[0])
     elif args.art == "spotbugs":
         titel, ergebnis = "SpotBugs mit FindSecBugs", spotbugs(args.dateien)
+    elif args.art == "ausnahmen-images":
+        titel, ergebnis = "Ausnahmen der Images", ausnahmen_images(args.dateien[0])
     else:
         titel, ergebnis = "Ausnahmen", ausnahmen(args.dateien[0])
     zahlen, rot, details = ergebnis

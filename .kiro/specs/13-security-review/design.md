@@ -144,6 +144,10 @@ gezählt (Req 4.5, geändert 07.12.2026, Entscheid Fabian). Die Dockerfiles spie
 Betriebssystems beim Bau ein (PR #1022), der Image-Job baut darum wie der Deploy ohne Cache.
 Erkenntnis aus dem ersten Lauf: Ohne diese Regel war der Lauf allein wegen Paketen des Betriebssystems ohne Korrektur
 rot; mit ihr zeigt er, wo ein neueres Basis-Image oder ein Paket-Update hilft.
+**Geändert 19.12.2026 (PR #1009):** Nach der Auswertung 42.6 macht auch eine Lücke ohne Korrektur den Lauf rot, ausser eine
+datierte Ausnahme in `tools/sicherheit/ausnahmen-images.toml` deckt genau dieses Image, Paket und diese Kennung. OSV-Scanner
+kennt Ausnahmen nur je Kennung oder Paket über alle Images, darum prüft sie `auswerten.py`. Geprüft werden alle Images des
+Deploys (`api`, `api-werkzeuge`, `sftp`, `db`, `kc`).
 Ausnahmen (begründete Fehlalarme, nicht betroffene Pfade) stehen mit Datum und Grund in einer Datei im Repo, nie als
 stiller Filter.
 

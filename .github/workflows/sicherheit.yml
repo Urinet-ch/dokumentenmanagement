@@ -7,7 +7,7 @@
 # Artefakt bleibt nur die SBOM ohne Befunde. Einzelheiten nur lokal, Befunde nur im privaten Befundordner.
 # Werkzeuge: feste Version mit Prüfsumme bzw. Digest in tools/sicherheit/werkzeuge.env; ohne Upload von Code oder
 # Befunden (OSV-Scanner mit Offline-Datenbank, Semgrep ohne Netz und ohne Metriken). Rot nur bei Abhängigkeiten der
-# Stufe «hoch» oder «kritisch», bei Images nur bei «hoch» oder «kritisch» mit Korrektur (Req 4.5, geändert 07.12.2026),
+# Stufe «hoch» oder «kritisch», bei Images ebenso, ausser eine datierte Ausnahme deckt die Lücke (Req 4.5), bei
 # einem Treffer einer eigenen ERROR-Regel, SpotBugs-Rang 1–4 oder ungültigen Ausnahmen.
 name: Sicherheit
 
@@ -21,6 +21,7 @@ on:
       - '**/pom.xml'
       - 'frontend/package-lock.json'
       - 'wordpress/urinet-archiv-plugin/composer.lock'
+      - 'wordpress/urinet-archiv-plugin/package-lock.json'
       - 'tools/**/requirements*.txt'
       - 'backend/src/main/docker/**'
       - 'deploy/infomaniak/*/Dockerfile'
@@ -53,7 +54,9 @@ jobs:
       - name: Auswertung (unittest)
         run: python3 -m unittest tools/sicherheit/test_auswerten.py
       - name: Ausnahmen datiert und begründet
-        run: python3 tools/sicherheit/auswerten.py ausnahmen tools/sicherheit/osv-scanner.toml
+        run: |
+          python3 tools/sicherheit/auswerten.py ausnahmen tools/sicherheit/osv-scanner.toml
+          python3 tools/sicherheit/auswerten.py ausnahmen-images tools/sicherheit/ausnahmen-images.toml
       - name: Eigene Semgrep-Regeln (semgrep --test, ohne Netz)
         run: |
           docker run --rm --network none -v "$PWD/tools/sicherheit/semgrep:/src:ro" -w /src "$SEMGREP_IMAGE" \
@@ -110,6 +113,7 @@ jobs:
             --config tools/sicherheit/osv-scanner.toml --format json \
             -L sbom/backend.cdx.json -L sbom/sftp.cdx.json -L sbom/drive_import.cdx.json -L sbom/wissen_paket.cdx.json \
             -L frontend/package-lock.json -L wordpress/urinet-archiv-plugin/composer.lock \
+            -L wordpress/urinet-archiv-plugin/package-lock.json \
             -L requirements.txt:tools/golden_synth/requirements.txt -L requirements.txt:tools/probelauf/requirements.txt \
             > "$RUNNER_TEMP/ergebnis/abhaengigkeiten.json" 2> "$RUNNER_TEMP/osv.log"
           code=$?
@@ -133,25 +137,29 @@ jobs:
           persist-credentials: false
       - name: Werkzeugversionen
         run: grep -E '^[A-Z0-9_]+=' tools/sicherheit/werkzeuge.env >> "$GITHUB_ENV"
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
-      # Betriebssystem und Werkzeuge des API-Images (Stufe «werkzeuge» mit OCR; die Java-Abhängigkeiten deckt die SBOM),
-      # dazu PostgreSQL und Keycloak wie im Deploy. Den Dienst sftp deckt dieselbe Basis wie die API ab.
+      # Alle Images des Deploys. Beim Image der API genügt das Betriebssystem (Stufe «basis»), «api-werkzeuge» ist die
+      # Stufe mit OCR; die Java-Abhängigkeiten von API und sftp deckt die SBOM, darum steht beim sftp eine leere Datei
+      # an der Stelle des JAR.
       # Ohne Cache, wie der Deploy: Die Dockerfiles spielen beim Bau die Sicherheitsupdates des Betriebssystems ein;
       # aus dem Cache der CI käme der Paketstand des Tages, an dem sich das Dockerfile zuletzt geändert hat.
-      - name: Werkzeug-Image der API (ohne Cache, wie der Deploy)
-        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
-        with:
-          context: backend/src/main/docker
-          file: backend/src/main/docker/Dockerfile.jvm
-          target: werkzeuge
-          tags: sicherheit:api-werkzeuge
-          no-cache: true
-          load: true
-          push: false
-      - name: PostgreSQL- und Keycloak-Image
+      # Ausgabe in eine Datei, weil das Bau-Log die Paketliste nennt.
+      - name: Images bauen (ohne Cache, wie der Deploy)
         run: |
-          docker build -q -t sicherheit:db deploy/infomaniak/db
-          docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t sicherheit:kc deploy
+          mkdir -p deploy/infomaniak/sftp/target
+          touch deploy/infomaniak/sftp/target/scan-eingang-sftp.jar
+          bauen() {
+            name=$1
+            shift
+            if ! docker build --no-cache -t "sicherheit:$name" "$@" > "$RUNNER_TEMP/bau-$name.log" 2>&1; then
+              echo "::error::Image $name liess sich nicht bauen."
+              exit 1
+            fi
+          }
+          bauen api --target basis -f backend/src/main/docker/Dockerfile.jvm backend/src/main/docker
+          bauen api-werkzeuge --target werkzeuge -f backend/src/main/docker/Dockerfile.jvm backend/src/main/docker
+          bauen sftp deploy/infomaniak/sftp
+          bauen db deploy/infomaniak/db
+          bauen kc -f deploy/infomaniak/keycloak/Dockerfile deploy
       - name: OSV-Scanner laden und prüfen
         run: |
           curl -sSfL -o osv-scanner \
@@ -161,7 +169,7 @@ jobs:
       - name: Images prüfen (Offline-Datenbank)
         run: |
           mkdir -p "$RUNNER_TEMP/ergebnis"
-          for image in api-werkzeuge db kc; do
+          for image in api api-werkzeuge sftp db kc; do
             docker save -o "$RUNNER_TEMP/$image.tar" "sicherheit:$image"
             set +e
             ./osv-scanner scan image --archive --offline-vulnerabilities --download-offline-databases \
@@ -176,8 +184,8 @@ jobs:
               exit "$code"
             fi
           done
-      # Rot nur bei «hoch» oder «kritisch» mit Korrektur in derselben Version des Betriebssystems (Req 4.5, geändert
-      # 07.12.2026, Entscheid Fabian); Lücken ohne Korrektur werden gezählt und im Befundprozess bewertet.
+      # Rot bei jeder Lücke «hoch» oder «kritisch» ohne gültige Ausnahme in ausnahmen-images.toml (Image, Paket,
+      # Kennung, Ablaufdatum). Gibt es eine Korrektur, gilt die Ausnahme nicht mehr (Req 4.5, geändert 19.12.2026).
       - name: Auswerten (nur Zählungen)
         run: python3 tools/sicherheit/auswerten.py images "$RUNNER_TEMP"/ergebnis/image-*.json
 

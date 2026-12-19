@@ -7,7 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -80,11 +80,11 @@ class ImagesTest(unittest.TestCase):
     def setUp(self):
         self.t = Temp()
 
-    def test_hoch_ohne_korrektur_bleibt_gruen(self):
+    def test_hoch_ohne_korrektur_und_ohne_ausnahme_ist_rot(self):
         zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(("9.8", {"Debian:13": None})))])
-        self.assertFalse(rot)
+        self.assertTrue(rot)
         self.assertEqual(zahlen["kritisch"], 1)
-        self.assertEqual(zahlen["hoch/kritisch ohne Korrektur"], 1)
+        self.assertEqual(zahlen["hoch/kritisch ohne Korrektur, nicht angenommen"], 1)
 
     def test_hoch_mit_korrektur_ist_rot(self):
         zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(("7.5", {"Debian:13": "1.0-2"})))])
@@ -94,26 +94,26 @@ class ImagesTest(unittest.TestCase):
     def test_korrektur_einer_anderen_debian_version_zaehlt_nicht(self):
         zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(
             ("8.1", {"Debian:12": "0.9-1+deb12u1", "Debian:13": None, "Debian:14": "1.1-1"})))])
-        self.assertFalse(rot)
-        self.assertEqual(zahlen["hoch/kritisch ohne Korrektur"], 1)
+        self.assertTrue(rot)
+        self.assertEqual(zahlen["hoch/kritisch mit Korrektur"], 0)
+        self.assertEqual(zahlen["hoch/kritisch ohne Korrektur, nicht angenommen"], 1)
 
     def test_nur_andere_versionen_der_distribution_heisst_ohne_korrektur(self):
         zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(
             ("7.0", {"Ubuntu:26.04:LTS": "2.0-1", "Ubuntu:Pro:24.04:LTS": "1.0-1+esm1"}), oekosystem="Ubuntu:24.04"))])
-        self.assertFalse(rot)
-        self.assertEqual(zahlen["hoch/kritisch ohne Korrektur"], 1)
+        self.assertTrue(rot)
+        self.assertEqual(zahlen["hoch/kritisch mit Korrektur"], 0)
+        self.assertEqual(zahlen["hoch/kritisch ohne Korrektur, nicht angenommen"], 1)
 
     def test_ohne_eintrag_der_distribution_gilt_als_korrigierbar(self):
         _, rot, _ = auswerten.images([self.t.datei("i.json", image(("7.0", {"GIT": None})))])
         self.assertTrue(rot)
 
     def test_ubuntu_lts_im_datensatz_passt_zum_installierten_paket(self):
-        _, rot, _ = auswerten.images([self.t.datei("i.json", image(
-            ("8.8", {"Ubuntu:24.04:LTS": "1.0-1ubuntu0.1"}), oekosystem="Ubuntu:24.04"))])
-        self.assertTrue(rot)
-        _, rot, _ = auswerten.images([self.t.datei("i.json", image(
-            ("8.8", {"Ubuntu:24.04:LTS": None}), oekosystem="Ubuntu:24.04"))])
-        self.assertFalse(rot)
+        for version, erwartet in (("1.0-1ubuntu0.1", 1), (None, 0)):
+            zahlen, _, _ = auswerten.images([self.t.datei("i.json", image(
+                ("8.8", {"Ubuntu:24.04:LTS": version}), oekosystem="Ubuntu:24.04"))])
+            self.assertEqual(zahlen["hoch/kritisch mit Korrektur"], erwartet)
 
     def test_python_paket_des_betriebssystems_zaehlt_getrennt(self):
         zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(
@@ -139,6 +139,71 @@ class ImagesTest(unittest.TestCase):
         self.assertEqual(code, 1)
         for geheim in ("beispiel", "DEBIAN-CVE-test", "1.0-2", "Debian:13"):
             self.assertNotIn(geheim, ausgabe.getvalue())
+
+
+def ausnahme(**felder):
+    e = {"image": "db", "paket": "beispiel", "id": "DEBIAN-CVE-test-0", "bis": "2027-03-31", "grund": "Grund"} | felder
+    return "{ " + ", ".join(f"{k} = {v}" if k == "bis" else f'{k} = "{v}"' for k, v in e.items()) + " }"
+
+
+class AusnahmenImagesTest(unittest.TestCase):
+    """Eine Ausnahme deckt genau ein Image, ein Paket und eine Kennung; alles Übrige bleibt rot."""
+
+    def setUp(self):
+        self.t = Temp()
+
+    def toml(self, *eintraege):
+        return self.t.datei("a.toml", "ausnahmen = [\n" + "".join(f"  {e},\n" for e in eintraege) + "]\n")
+
+    def lauf(self, *eintraege, daten=None, name="image-db.json", heute=date(2026, 12, 19)):
+        datei = self.t.datei(name, daten or image(("9.8", {"Debian:13": None})))
+        return auswerten.images([datei], self.toml(*eintraege), heute)
+
+    def test_passende_ausnahme_ist_gruen(self):
+        zahlen, rot, _ = self.lauf(ausnahme())
+        self.assertFalse(rot)
+        self.assertEqual(zahlen["hoch/kritisch ohne Korrektur, befristet angenommen"], 1)
+        self.assertEqual(zahlen["Ausnahmen ohne Treffer (entfernen)"], 0)
+
+    def test_anderes_image_paket_oder_andere_kennung_ist_rot(self):
+        for felder in ({"image": "kc"}, {"paket": "anderes"}, {"id": "DEBIAN-CVE-test-01"}):
+            with self.subTest(felder):
+                self.assertTrue(self.lauf(ausnahme(**felder))[1])
+        self.assertTrue(self.lauf(ausnahme(), name="image-unbekannt.json")[1])
+
+    def test_neue_meldung_neben_einer_angenommenen_ist_rot(self):
+        zahlen, rot, _ = self.lauf(ausnahme(), daten=image(("9.8", {"Debian:13": None}), ("7.0", {"Debian:13": None})))
+        self.assertTrue(rot)
+        self.assertEqual(zahlen["hoch/kritisch ohne Korrektur, nicht angenommen"], 1)
+
+    def test_neue_kennung_in_derselben_gruppe_ist_rot(self):
+        daten = image(("9.8", {"Debian:13": None}))
+        daten["results"][0]["packages"][0]["groups"][0]["ids"].append("DEBIAN-CVE-test-9")
+        self.assertTrue(self.lauf(ausnahme(), daten=daten)[1])
+        self.assertFalse(self.lauf(ausnahme(), ausnahme(id="DEBIAN-CVE-test-9"), daten=daten)[1])
+
+    def test_ausnahme_gilt_nicht_mehr_wenn_es_eine_korrektur_gibt(self):
+        self.assertTrue(self.lauf(ausnahme(), daten=image(("9.8", {"Debian:13": "1.0-2"})))[1])
+
+    def test_ablaufdatum_gilt_bis_und_mit_dem_letzten_tag(self):
+        self.assertFalse(self.lauf(ausnahme(), heute=date(2027, 3, 31))[1])
+        self.assertTrue(self.lauf(ausnahme(), heute=date(2027, 4, 1))[1])
+
+    def test_ausnahme_ohne_treffer_wird_gezaehlt(self):
+        zahlen, _, _ = self.lauf(ausnahme(), ausnahme(id="DEBIAN-CVE-test-5"), ausnahme(image="kc"))
+        self.assertEqual(zahlen["Ausnahmen ohne Treffer (entfernen)"], 1)
+
+    def test_weite_unvollstaendige_oder_doppelte_eintraege_sind_ungueltig(self):
+        for eintraege in ([ausnahme(id="*")], [ausnahme(id="DEBIAN-CVE-*")], [ausnahme(paket="*")], [ausnahme(paket="")],
+                          [ausnahme(image="*")], [ausnahme(grund=" ")], [ausnahme(bis='"2027-03-31"')],
+                          [ausnahme(), ausnahme()], [ausnahme().replace(", bis = 2027-03-31", "")],
+                          [ausnahme(zusatz="x")]):
+            with self.subTest(eintraege), self.assertRaises(ValueError):
+                self.lauf(*eintraege)
+
+    def test_ablage_im_repo_ist_gueltig_und_befristet(self):
+        eintraege = auswerten.lade_ausnahmen_images(auswerten.AUSNAHMEN_IMAGES)
+        self.assertTrue(all(bis <= date(2027, 3, 31) for bis in eintraege.values()))
 
 
 class SemgrepTest(unittest.TestCase):

@@ -1,22 +1,15 @@
-# Sicherheits-Workflow anwenden (Spec 13, Aufgabe 42.5)
+# Sicherheits-Workflow (Spec 13, Aufgabe 42.5)
+`.github/workflows/sicherheit.yml` läuft täglich um 03:41 UTC, von Hand, bei Änderungen an Abhängigkeitsdateien oder
+Dockerfiles auf `main` und in PRs, die `tools/sicherheit/` oder den Workflow ändern. Aktiv wird der Zeitplan mit dem Merge.
+Die Werkzeuge, die Auswertung und der lokale Lauf mit Einzelheiten stehen in `tools/sicherheit/README.md`.
 
-`.github/workflows/` ist für Agenten gesperrt. Der neue Workflow `sicherheit.yml` und der Eintrag in `ci-fehler.yml`
-liegen darum als [sicherheit-workflow.diff](./sicherheit-workflow.diff) bei; alles Übrige (Auswertung, Regeln,
-Ausnahmen, Maven-Profile, Dependabot, `tech.md`) ist im selben PR schon im Repo. Der Patch wurde mit `git apply --check`
-gegen den Stand des PR und mit actionlint 1.7.12 geprüft.
+## Wenn der Lauf rot ist
+1. `ci-fehler.yml` legt für ein rotes `main` ein Issue «CI rot auf main: Sicherheit» an oder ergänzt das offene. Log und
+   Issue nennen nur Zählungen, weil das Repo öffentlich ist.
+2. Einzelheiten lokal erzeugen (`tools/sicherheit/README.md`) und nur im privaten Befundordner festhalten.
+3. Gibt es eine Korrektur, Paket oder Basis-Image anheben. Gibt es keine, entscheidet der Eigentümer: beheben, oder
+   befristet annehmen mit einem Eintrag je Image, Paket und Kennung in `tools/sicherheit/ausnahmen-images.toml`.
 
-## Schritte für Fabian
-
-1. Auf dem Branch des PR: `git apply docs/betrieb/sicherheit-workflow.diff`
-2. Die beiden Workflow-Dateien committen und pushen. Der Auslöser `pull_request` für `tools/sicherheit/**` und den
-   Workflow startet den ersten Lauf im PR.
-3. Ist der Lauf durch (grün oder rot), ist 42.5 fertig; 42.6 übernimmt die Auswertung. Den Haken in `tasks.md` setzt der
-   PR danach.
-
-## Erster Lauf
-
-Der erste Lauf (07.12.2026) war rot, weil die Images Pakete des Betriebssystems mit Lücken der Stufe «hoch» oder
-«kritisch» enthalten. Seither werden die Images nur rot bei Lücken, für die es in derselben Version des Betriebssystems
-eine Korrektur gibt; die übrigen werden gezählt (Req 4.5, geändert 07.12.2026, Entscheid Fabian). Über jede Meldung
-entscheidet 42.6, als Befund oder als datierte Ausnahme in `tools/sicherheit/osv-scanner.toml`. Die Logs zeigen nur
-Zählungen je Stufe.
+## Befristete Ausnahmen
+Die Ausnahmen vom 19.12.2026 gelten bis und mit 31.03.2027. Danach wird der Lauf ohne neuen Entscheid rot. Jeder Lauf
+prüft sie neu; gibt es eine Korrektur, gilt die Ausnahme nicht mehr.
