@@ -343,24 +343,34 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
 
    **Manifest-Abgleich bei intaktem Bucket:** Erst Datenbank und Realm wie unten wiederherstellen; den
    intakten Bucket unverändert lassen. Danach je Mandant den letzten in der Datenbank festgehaltenen
-   Manifesttag und den ursprünglichen Stand der Wiederherstellung ermitteln. Die ausführende Person und
-   diesen Stand im Vorfallprotokoll notieren. Zuerst für die fehlenden Tage direkt nach dem letzten
+   Manifesttag ermitteln. `--stand` ist genau dieser Manifesttag unmittelbar nach dem Restore, nicht das
+   Datum des Datenbank-Dumps: Ein Dump vom Tag D kann als letztes Manifest den Vortag D−1 enthalten.
+   Die ausführende Person und diesen Manifesttag im Vorfallprotokoll notieren. Zuerst für die fehlenden Tage direkt nach dem letzten
    Datenbankmanifest einen Trockenlauf ausführen (höchstens sieben Tage je Aufruf):
 
    ```sh
    archiv manifest wiederherstellen <erster-tag> <letzter-tag> --mandant <code> \
-     --stand <urspruenglicher-stand> --wer <name> --trockenlauf
+     --stand <letzter-manifesttag> --wer <name> --trockenlauf
    ```
 
-   Bei Fehlbestand nennt die Ausgabe «Datenverlust seit …», je Tag fehlende Dateieinträge und Soll/Ist der
-   Protokolltabellen sowie betroffene Dokument-IDs. Diese Angaben im Vorfallprotokoll festhalten. Bei
+   Bei fehlenden Einträgen nennt die Ausgabe «Datenverlust seit …»; bei ausschliesslich überzähligen
+   Einträgen «Datenabweichung seit …». Je Tag erscheinen fehlende und überzählige Dateieinträge sowie
+   Soll/Ist der Protokolltabellen. Betroffene Dokument-IDs und Varianten werden ausgegeben; ein
+   Zusatz in der Datenbank, der im Manifest fehlt, ist ebenfalls eine Abweichung. Wenn Anzahl oder Hash
+   einer Protokolltabelle abweichen, zeigen Soll/Ist nicht, welche einzelnen Zeilen fehlen oder zusätzlich
+   sind; eine kleinere Ist-Anzahl beweist nicht, dass alle Ist-Zeilen im Soll enthalten sind. Fehlende
+   Zeitstempeldienste nennt die Ausgabe ebenfalls. Mindestens ein gültiger Zeitstempel genügt; ein Tag
+   ohne gültigen Zeitstempel wird abgelehnt. Diese Angaben im Vorfallprotokoll festhalten. Bei
    «Kein Datenverlust» den normalen Manifestlauf verwenden. Bei einer anderen Ablehnung oder einem
    technischen Fehler stoppen und klären. Nur nach Prüfung des Trockenlaufs denselben Aufruf mit
    `--uebernehmen` statt `--trockenlauf` ausführen; für weitere Tage wieder mit Trockenlauf beginnen und
-   denselben ursprünglichen `--stand` angeben. Der Bucket wird dabei nicht überschrieben.
+   denselben Manifesttag nach dem Restore als `--stand` angeben. Der Bucket wird dabei nicht überschrieben.
 
-   Ist der jüngste Tag nur teilweise mit Zeitstempeln versehen und wird die Übernahme abgelehnt, auf den
-   Vortag zurückgehen bzw. den nächsten Lauf abwarten. Unmittelbar nach der Übernahme den regulären
+   Ein Folgetag ausserhalb des angeforderten Bereichs wird nur auf kanonische Form, Mandant, Datum,
+   Signatur und den Verweis auf den Vortag geprüft; seine Zeitstempel müssen dafür nicht vollständig sein.
+   Ist ein Tag im angeforderten Bereich unvollständig oder fehlt ihm jeder gültige Zeitstempel, stoppen
+   und klären. Nicht auf den Vortag zurückgehen oder den nächsten Lauf abwarten: Das löst einen fehlenden
+   Zeitstempel oder eine ungültige Signatur nicht. Unmittelbar nach der Übernahme den regulären
    Prüflauf veranlassen und seine Abweichungen prüfen; der manuelle Startweg im Produktivbetrieb ist
    weiterhin offen (siehe oben), bis zum Nachweis keine Freigabe erteilen. Eine ältere App-Version kennt
    die Protokollaktion `WIEDERHERSTELLUNG` möglicherweise nicht; vor einem Rückwechsel berücksichtigen.

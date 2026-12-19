@@ -50,6 +50,17 @@ public final class TestAblage {
         }
     }
 
+    /** Blendet gesperrte Versionen über Löschmarken aus, ohne sie zu entfernen. */
+    public static void ausblenden(String mandant, String praefix, Predicate<String> schluessel) {
+        try (S3Client s3 = TestBucket.verwaltung()) {
+            for (var seite : s3.listObjectVersionsPaginator(b -> b.bucket(bucket(mandant)).prefix(praefix))) {
+                seite.versions().stream().filter(v -> schluessel.test(v.key()))
+                        .map(software.amazon.awssdk.services.s3.model.ObjectVersion::key).distinct()
+                        .forEach(key -> s3.deleteObject(b -> b.bucket(bucket(mandant)).key(key)));
+            }
+        }
+    }
+
     /** Legt unter dem Schlüssel eine neue Version ab; die bisherigen Versionen bleiben erhalten. */
     public static void neueVersion(String mandant, String schluessel, String inhalt) {
         try (S3Client s3 = TestBucket.verwaltung()) {

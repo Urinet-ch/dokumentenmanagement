@@ -78,8 +78,8 @@ public class ManifestWiederherstellenKommando {
             }
             LocalDate von = LocalDate.parse(daten.getFirst());
             LocalDate bis = daten.size() == 2 ? LocalDate.parse(daten.get(1)) : von;
-            return bis.isBefore(von) || !stand.isBefore(von) ? Optional.empty()
-                    : Optional.of(new Aufruf(von, bis, mandant, stand, wer, uebernehmen));
+            return bis.isBefore(von) ? Optional.empty() : Optional.of(new Aufruf(von, bis, mandant, stand, wer,
+                    uebernehmen));
         } catch (DateTimeParseException | IllegalArgumentException e) {
             return Optional.empty();
         }
@@ -103,7 +103,8 @@ public class ManifestWiederherstellenKommando {
                         ergebnis.tage().size(), ergebnis.von(), ergebnis.bis());
             }
             aus.println(ergebnis.beschreibung());
-            ergebnis.tage().forEach(tag -> tag.dokumente().forEach(id -> aus.println("  Dokument-ID: " + id)));
+            ergebnis.tage().forEach(tag -> tag.dokumente().forEach(dokument -> aus.printf(
+                    "  Dokument-ID: %s, Variante: %s%n", dokument.dokument(), dokument.variante())));
             return 0;
         } catch (ManifestWiederherstellen.Abgelehnt e) {
             fehler.println("Wiederherstellung abgebrochen: " + e.getMessage());

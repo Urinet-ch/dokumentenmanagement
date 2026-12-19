@@ -13,9 +13,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 
 /**
@@ -30,7 +33,8 @@ public class TsaTestRessource implements QuarkusTestResourceLifecycleManager {
     public static final String POLICY = "1.3.6.1.4.1.99999.1.1";
     static final String TRANSFORMER = "tsa-test";
 
-    private WireMockServer server;
+    private static volatile WireMockServer server;
+    private static UUID zweitAusfall;
 
     @Override
     public Map<String, String> start() {
@@ -59,6 +63,25 @@ public class TsaTestRessource implements QuarkusTestResourceLifecycleManager {
         Map<String, String> test = new HashMap<>();
         werte.forEach((k, v) -> test.put("%test." + k, v));
         return test;
+    }
+
+    static void zweitDienstStoeren() {
+        WireMockServer aktiv = server;
+        if (aktiv == null) {
+            throw new IllegalStateException("TSA-Testdienst ist nicht gestartet");
+        }
+        if (zweitAusfall == null) {
+            zweitAusfall = aktiv.stubFor(any(urlPathEqualTo("/zweit/tsr")).atPriority(1)
+                    .willReturn(aResponse().withStatus(503))).getId();
+        }
+    }
+
+    static void zweitDienstWiederherstellen() {
+        WireMockServer aktiv = server;
+        if (aktiv != null && zweitAusfall != null) {
+            aktiv.removeStub(zweitAusfall);
+            zweitAusfall = null;
+        }
     }
 
     private static String datei(String name, String pem) {

@@ -20,6 +20,7 @@ import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.protokoll.domain.Pruefdaten;
 import ch.urinet.archiv.protokoll.domain.Pruefbericht;
 import ch.urinet.archiv.protokoll.domain.Vorher;
+import ch.urinet.archiv.protokoll.domain.ZeitstempelVerweis;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.time.Instant;
@@ -72,9 +73,13 @@ public class ManifestWiederherstellen {
         if (bis.isBefore(von) || bis.toEpochDay() - von.toEpochDay() >= MAX_TAGE) {
             throw new Abgelehnt("Der Bereich muss ein bis sieben Tage umfassen");
         }
-        if (!stand.isBefore(von) || wer.isBlank() || wer.codePointCount(0, wer.length()) > 80
+        if (!stand.isBefore(von)) {
+            throw new Abgelehnt("--stand muss der letzte in der Datenbank festgehaltene Manifesttag nach dem Restore "
+                    + "sein und vor dem ersten fehlenden Tag " + von + " liegen");
+        }
+        if (wer.isBlank() || wer.codePointCount(0, wer.length()) > 80
                 || wer.codePoints().anyMatch(Character::isISOControl)) {
-            throw new Abgelehnt("Wiederherstellungsstand oder ausführende Person ist ungültig");
+            throw new Abgelehnt("Die ausführende Person ist ungültig");
         }
         return kontext.mit(mandant, () -> ausfuehrenImKontext(mandant, von, bis, stand, wer, uebernehmen));
     }
@@ -84,7 +89,7 @@ public class ManifestWiederherstellen {
         ManifestDaten.Sperre sperre = daten.sperren()
                 .orElseThrow(() -> new Abgelehnt("Ein anderer Manifestlauf ist aktiv"));
         try (sperre) {
-            List<Plan> plaene = planen(mandant, von, bis);
+            List<Plan> plaene = planen(mandant, von, bis, stand);
             List<Tag> tage = plaene.stream().map(Plan::tag).toList();
             if (uebernehmen && tage.stream().noneMatch(Tag::abweichung)) {
                 throw new Abgelehnt("Kein Datenverlust festgestellt; den normalen Manifestlauf verwenden");
@@ -98,9 +103,17 @@ public class ManifestWiederherstellen {
         }
     }
 
-    private List<Plan> planen(MandantCode mandant, LocalDate von, LocalDate bis) {
+    private List<Plan> planen(MandantCode mandant, LocalDate von, LocalDate bis, LocalDate stand) {
         Optional<ManifestStand> letzter = speichern.letztes();
-        LocalDate erwartet = letzter.map(stand -> stand.datum().plusDays(1))
+        if (letzter.isEmpty()) {
+            throw new Abgelehnt("--stand kann nicht geprüft werden, weil nach dem Restore kein Datenbankmanifest "
+                    + "festgehalten ist");
+        }
+        if (!letzter.get().datum().equals(stand)) {
+            throw new Abgelehnt("--stand muss dem letzten Datenbankmanifest nach dem Restore entsprechen ("
+                    + letzter.get().datum() + ")");
+        }
+        LocalDate erwartet = letzter.map(letzterStand -> letzterStand.datum().plusDays(1))
                 .orElseGet(() -> ManifestErzeugen.naechstes(Optional.empty(), () -> register.erstellt(mandant)));
         if (!erwartet.equals(von)) {
             throw new Abgelehnt("Der Bereich muss beim nächsten fehlenden Datenbank-Manifest beginnen (" + erwartet + ")");
@@ -108,19 +121,20 @@ public class ManifestWiederherstellen {
         if (bis.isAfter(ManifestErzeugen.zielTag(ch.urinet.archiv.verarbeitung.domain.Nutzlast.leer(), Instant.now()))) {
             throw new Abgelehnt("Der Bereich enthält noch nicht fällige Manifeste");
         }
-        letzter.ifPresent(stand -> vorgaengerPruefen(mandant, stand));
-        boolean folgeVorhanden = ablage.lesenManifest(mandant, bis.plusDays(1), ManifestTeil.JSON).isPresent();
-        LocalDate pruefBis = folgeVorhanden ? bis.plusDays(1) : bis;
-        Pruefbericht bericht = pruefen.pruefen(mandant, von, pruefBis, false);
-        if (!bericht.ok() || bericht.anzahlGeprueft() != pruefBis.toEpochDay() - von.toEpochDay() + 1) {
-            throw new Abgelehnt("Die Manifeste oder ihre Signaturen und Verkettung bestehen die Prüfung nicht");
+        letzter.ifPresent(letzterStand -> vorgaengerPruefen(mandant, letzterStand));
+        Pruefbericht bericht = pruefen.pruefen(mandant, von, bis, false);
+        if (!bericht.ok() || bericht.anzahlGeprueft() != bis.toEpochDay() - von.toEpochDay() + 1) {
+            String details = bericht.fehler().isEmpty() ? "" : ": " + String.join("; ", bericht.fehler());
+            throw new Abgelehnt("Die Manifeste oder ihre Signaturen und Verkettung bestehen die Prüfung nicht"
+                    + details);
         }
         List<Plan> manifeste = new ArrayList<>();
         for (LocalDate datum = von; !datum.isAfter(bis); datum = datum.plusDays(1)) {
             if (speichern.stand(datum).isPresent()) {
                 throw new Abgelehnt("Ein Manifest im Bereich ist bereits in der Datenbank festgehalten");
             }
-            NeuesManifest manifest = manifest(mandant, datum);
+            AbgelegtesManifest abgelegt = manifest(mandant, datum);
+            NeuesManifest manifest = abgelegt.manifest();
             ManifestInhalt inhalt = manifest.inhalt();
             ManifestSpeichern.Sammlung sammlung = speichern.sammeln(mandant,
                     new ManifestFenster(datum, inhalt.von(), inhalt.bis()));
@@ -147,10 +161,18 @@ public class ManifestWiederherstellen {
             }
             Set<DateiIdentitaet> bestand = sammlung.eintraege().stream()
                     .map(DateiIdentitaet::aus).collect(Collectors.toSet());
+            Set<DateiIdentitaet> manifestBestand = inhalt.eintraege().stream()
+                    .map(DateiIdentitaet::aus).collect(Collectors.toSet());
             List<ManifestEintrag> fehlende = inhalt.eintraege().stream()
                     .filter(e -> !bestand.contains(DateiIdentitaet.aus(e))).toList();
-            List<UUID> dokumente = fehlende.stream().map(ManifestEintrag::dokument).distinct().sorted().toList();
-            Tag tag = new Tag(datum, fehlende.size(), dokumente, tabellen);
+            List<ManifestEintrag> ueberzaehlige = sammlung.eintraege().stream()
+                    .filter(e -> !manifestBestand.contains(DateiIdentitaet.aus(e))).toList();
+            List<DateiReferenz> dokumente = java.util.stream.Stream.concat(fehlende.stream(), ueberzaehlige.stream())
+                    .map(e -> new DateiReferenz(e.dokument(), e.variante())).distinct()
+                    .sorted(java.util.Comparator.comparing((DateiReferenz e) -> e.dokument().toString())
+                            .thenComparing(DateiReferenz::variante)).toList();
+            Tag tag = new Tag(datum, fehlende.size(), ueberzaehlige.size(), dokumente, tabellen,
+                    abgelegt.fehlendeDienste());
             manifeste.add(new Plan(new NeuesManifest(inhalt, manifest.json(), manifest.sig(),
                     manifest.zeitstempel(), gesicherteBlaetter), tag));
         }
@@ -168,7 +190,7 @@ public class ManifestWiederherstellen {
         }
     }
 
-    private NeuesManifest manifest(MandantCode mandant, LocalDate datum) {
+    private AbgelegtesManifest manifest(MandantCode mandant, LocalDate datum) {
         ManifestDatei json = teil(mandant, datum, ManifestTeil.JSON);
         ManifestDatei sig = teil(mandant, datum, ManifestTeil.SIG);
         Map<String, Object> baum;
@@ -186,18 +208,92 @@ public class ManifestWiederherstellen {
                 || !ManifestSignatur.pruefen(schluessel.oeffentlich(), json.inhalt(), sig.inhalt())) {
             throw new Abgelehnt("Mandant, Datum oder Signatur des Manifests " + datum + " ist ungültig");
         }
-        Optional<Vorher> folge = ablage.lesenManifest(mandant, datum.plusDays(1), ManifestTeil.JSON)
-                .map(datei -> ManifestInhalt.aus(leser.objekt(datei.inhalt())).vorher());
-        List<String> dienste = folge.map(v -> v.zeitstempel().stream().map(z -> z.dienst()).toList())
+        Optional<Vorher> folge = folgemanifest(mandant, datum.plusDays(1));
+        List<String> dienste = folge.map(f -> f.zeitstempel().stream()
+                .map(z -> z.dienst()).toList())
                 .orElseGet(zeitstempel::dienste);
         List<Zeitstempel> stempel = stempel(mandant, datum, json.inhalt(), sig.inhalt(), dienste);
         if (stempel.isEmpty()) {
-            throw new Abgelehnt("Das Manifest " + datum + " hat keinen übernehmbaren Zeitstempel");
+            throw new Abgelehnt("Das Manifest " + datum + " hat keinen gültigen Zeitstempel; fehlende Dienste: "
+                    + String.join(", ", dienste));
         }
         if (folge.isPresent() && !folge.get().equals(ManifestErzeugen.verweis(sig.datei().sha256(), stempel))) {
             throw new Abgelehnt("Die Nachweise des Manifests " + datum + " stimmen nicht mit dem Folgemanifest überein");
         }
-        return new NeuesManifest(inhalt, json.datei(), sig.datei(), stempel, Map.<String, List<Blatt>>of());
+        List<String> erwarteteDienste = java.util.stream.Stream.concat(zeitstempel.dienste().stream(),
+                dienste.stream()).distinct().toList();
+        List<String> fehlendeDienste = erwarteteDienste.stream()
+                .filter(dienst -> stempel.stream().noneMatch(s -> s.dienst().equals(dienst))).toList();
+        return new AbgelegtesManifest(new NeuesManifest(inhalt, json.datei(), sig.datei(), stempel,
+                Map.<String, List<Blatt>>of()), fehlendeDienste);
+    }
+
+    private Optional<Vorher> folgemanifest(MandantCode mandant, LocalDate datum) {
+        Optional<ManifestDatei> datei = ablage.lesenManifest(mandant, datum, ManifestTeil.JSON);
+        if (datei.isEmpty()) {
+            return Optional.empty();
+        }
+        ManifestDatei signatur = teil(mandant, datum, ManifestTeil.SIG);
+        try {
+            Map<String, Object> baum = leser.objekt(datei.get().inhalt());
+            if (!Arrays.equals(Jcs.utf8(baum), datei.get().inhalt())) {
+                throw new Abgelehnt("Das Folgemanifest " + datum + " ist nicht kanonisch");
+            }
+            if (!text(baum, "mandant").equals(mandant.wert())
+                    || !LocalDate.parse(text(baum, "datum")).equals(datum)
+                    || !ManifestSignatur.pruefen(schluessel.oeffentlich(), datei.get().inhalt(), signatur.inhalt())) {
+                throw new Abgelehnt("Mandant, Datum oder Signatur des Folgemanifests " + datum + " ist ungültig");
+            }
+            Map<String, Object> erneuerung = objekt(baum.get("vorher"), "vorher");
+            List<ZeitstempelVerweis> stempel = liste(erneuerung, "zeitstempel").stream()
+                    .map(eintrag -> objekt(eintrag, "zeitstempel[]"))
+                    .map(eintrag -> new ZeitstempelVerweis(text(eintrag, "dienst"), text(eintrag, "tsr_sha256"),
+                            texte(eintrag.get("pruefdaten_sha256"), "pruefdaten_sha256")))
+                    .toList();
+            return Optional.of(new Vorher(text(erneuerung, "sig_sha256"), stempel));
+        } catch (IllegalArgumentException e) {
+            throw new Abgelehnt("Das Folgemanifest " + datum + " ist ungültig");
+        }
+    }
+
+    private static String text(Map<String, Object> objekt, String feld) {
+        if (!(objekt.get(feld) instanceof String text)) {
+            throw new IllegalArgumentException("Feld " + feld + " fehlt oder ist ungültig");
+        }
+        return text;
+    }
+
+    private static Map<String, Object> objekt(Object wert, String feld) {
+        if (!(wert instanceof Map<?, ?> map)) {
+            throw new IllegalArgumentException("Feld " + feld + " fehlt oder ist ungültig");
+        }
+        Map<String, Object> objekt = new LinkedHashMap<>();
+        map.forEach((schluessel, inhalt) -> {
+            if (!(schluessel instanceof String text)) {
+                throw new IllegalArgumentException("Feld " + feld + " enthält einen ungültigen Schlüssel");
+            }
+            objekt.put(text, inhalt);
+        });
+        return objekt;
+    }
+
+    private static List<?> liste(Map<String, Object> objekt, String feld) {
+        if (!(objekt.get(feld) instanceof List<?> liste)) {
+            throw new IllegalArgumentException("Feld " + feld + " fehlt oder ist ungültig");
+        }
+        return liste;
+    }
+
+    private static List<String> texte(Object wert, String feld) {
+        if (!(wert instanceof List<?> liste)) {
+            throw new IllegalArgumentException("Feld " + feld + " fehlt oder ist ungültig");
+        }
+        return liste.stream().map(eintrag -> {
+            if (!(eintrag instanceof String text)) {
+                throw new IllegalArgumentException("Feld " + feld + " enthält einen ungültigen Eintrag");
+            }
+            return text;
+        }).toList();
     }
 
     private List<Zeitstempel> stempel(MandantCode mandant, LocalDate datum, byte[] json, byte[] sig,
@@ -244,28 +340,46 @@ public class ManifestWiederherstellen {
     private record Plan(NeuesManifest manifest, Tag tag) {
     }
 
+    private record AbgelegtesManifest(NeuesManifest manifest, List<String> fehlendeDienste) {
+    }
+
     public record Anzahl(long soll, long ist, boolean gleich) {
     }
 
-    public record Tag(LocalDate datum, int fehlendeDateien, List<UUID> dokumente, Map<String, Anzahl> tabellen) {
+    public record DateiReferenz(UUID dokument, String variante) {
+    }
+
+    public record Tag(LocalDate datum, int fehlendeDateien, int ueberzaehligeDateien, List<DateiReferenz> dokumente,
+                      Map<String, Anzahl> tabellen, List<String> fehlendeDienste) {
         public boolean abweichung() {
-            return fehlendeDateien > 0 || tabellen.values().stream().anyMatch(a -> !a.gleich());
+            return fehlendeDateien > 0 || ueberzaehligeDateien > 0
+                    || tabellen.values().stream().anyMatch(a -> !a.gleich());
+        }
+
+        public boolean datenverlust() {
+            return fehlendeDateien > 0 || tabellen.values().stream().anyMatch(a -> a.ist() < a.soll());
         }
 
         public String beschreibung() {
-            StringBuilder text = new StringBuilder(datum + ": fehlende Dateieinträge " + fehlendeDateien);
+            StringBuilder text = new StringBuilder(datum + ": fehlende Dateieinträge " + fehlendeDateien
+                    + "; überzählige Dateieinträge " + ueberzaehligeDateien);
             tabellen.forEach((name, anzahl) -> text.append("; ").append(name).append(" Soll ")
                     .append(anzahl.soll()).append(" Ist ").append(anzahl.ist())
                     .append(anzahl.gleich() ? "" : " (abweichend)"));
+            if (!fehlendeDienste.isEmpty()) {
+                text.append("; fehlende Zeitstempeldienste ").append(String.join(", ", fehlendeDienste));
+            }
             return text.toString();
         }
     }
 
     public record Ergebnis(LocalDate von, LocalDate bis, LocalDate stand, List<Tag> tage, boolean uebernommen) {
         public String beschreibung() {
-            String befund = tage.stream().anyMatch(Tag::abweichung)
-                    ? "Datenverlust seit " + stand.plusDays(1)
-                    : "Kein Datenverlust festgestellt; den normalen Manifestlauf verwenden";
+            Optional<Tag> ersteAbweichung = tage.stream().filter(Tag::abweichung).findFirst();
+            Optional<Tag> ersterVerlust = tage.stream().filter(Tag::datenverlust).findFirst();
+            String befund = ersterVerlust.map(tag -> "Datenverlust seit " + tag.datum())
+                    .orElseGet(() -> ersteAbweichung.map(tag -> "Datenabweichung seit " + tag.datum())
+                            .orElse("Kein Datenverlust festgestellt; den normalen Manifestlauf verwenden"));
             return "Wiederherstellung auf Stand " + stand + "; " + befund + "; "
                     + String.join("; ", tage.stream().map(Tag::beschreibung).toList());
         }
