@@ -2,6 +2,8 @@ Ein Probelaufvorschlag ist auf der Karte dauerhaft mit «Probe» gekennzeichnet,
 
 Wählen Sie «Probe bewerten und erfassen». Die KI-Vorschläge werden nicht vorab in die Dokumentangaben übernommen. Erfassen Sie die Angaben selbst und bewerten Sie jedes angezeigte Feld:
 
+Auch das Formular «Vorschlag korrigieren» bei Steuervorschlägen ist zunächst leer. Erfassen Sie die Angaben dort selbst.
+
 - «Unverändert richtig», wenn der Vorschlag stimmt.
 - «Korrigiert», wenn Sie den Vorschlag ändern.
 - «Nicht anwendbar», wenn kein brauchbarer Vorschlag vorliegt.

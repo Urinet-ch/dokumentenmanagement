@@ -816,6 +816,30 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(waehrung.value).toBe('');
   });
 
+  it('zeigt die Steuerkorrektur bei Probevorschlägen leer und erlaubt manuelle Eingaben', async () => {
+    await zeigen(
+      dokument({
+        vorschlag: {
+          probe: true,
+          probeLauf: 'lauf-1',
+          steuerVorschlaege: [{
+            steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35,
+            bittePruefen: true, waehrung: 'CHF',
+          }],
+        },
+      }),
+    );
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+    const form = element.querySelector<HTMLElement>('[data-test=steuer-korrektur-0]')!;
+    const eingaben = form.querySelectorAll<HTMLInputElement>('input');
+    expect(Array.from(eingaben, (eingabe) => eingabe.value)).toEqual(['', '', '', '', '']);
+    expect(form.textContent).not.toContain(T.steuerjahrEingangHinweis);
+    eingaben[0].value = '2024';
+    eingaben[0].dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(eingaben[0].value).toBe('2024');
+  });
+
   it('belegt das Steuerjahr mit dem Belegdatum vor und lässt die manuelle Änderung zu', async () => {
     await zeigen(
       dokument({

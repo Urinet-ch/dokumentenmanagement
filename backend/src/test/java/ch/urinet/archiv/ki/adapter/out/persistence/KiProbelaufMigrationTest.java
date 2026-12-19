@@ -1,6 +1,9 @@
 package ch.urinet.archiv.ki.adapter.out.persistence;
 
+import ch.urinet.archiv.mandant.application.MandantKontext;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
 import liquibase.Scope;
 import liquibase.command.CommandScope;
 import liquibase.command.core.UpdateCommandStep;
@@ -20,11 +23,19 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @QuarkusTest
 class KiProbelaufMigrationTest {
+
+    @Inject
+    JdbcKiProbelauf proben;
+
+    @Inject
+    MandantKontext kontext;
 
     private static final String CHANGELOG = "db/mandant/changesets/229-ki-probelauf.xml";
     private static final String RUECKWAERTS = "db/mandant/changesets/235-ki-probelauf-rueckwaerts.xml";
@@ -77,6 +88,96 @@ class KiProbelaufMigrationTest {
                 }
                 verbindung.commit();
             }
+        }
+    }
+
+    @Test
+    void auswertungUndBereinigungSindMandantengetrenntUndErhaltenBewertungen() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        MandantCode erster = new MandantCode("test-" + suffix + "-eins");
+        MandantCode zweiter = new MandantCode("test-" + suffix + "-zwei");
+        try (Connection verbindung = verbinden()) {
+            verbindung.setAutoCommit(false);
+            try {
+                for (MandantCode mandant : List.of(erster, zweiter)) {
+                    try (Statement sql = verbindung.createStatement()) {
+                        sql.execute("create schema " + mandant.schema());
+                        sql.execute("create table " + mandant.schema()
+                                + ".dokument (id uuid primary key, ki_vorschlag jsonb)");
+                    }
+                    verbindung.commit();
+                    aendern(verbindung, mandant.schema(), "updateCount", CHANGELOG);
+                    befuellen(verbindung, mandant.schema());
+                    verbindung.commit();
+                }
+                UUID lauf;
+                try (Statement sql = verbindung.createStatement();
+                     ResultSet zeile = sql.executeQuery("select id from " + erster.schema() + ".ki_probelauf")) {
+                    assertThat(zeile.next()).isTrue();
+                    lauf = zeile.getObject(1, UUID.class);
+                }
+                try (Statement sql = verbindung.createStatement()) {
+                    sql.executeUpdate("insert into " + erster.schema() + ".ki_probelauf_feld (lauf_id, art, feld)"
+                            + " values ('" + lauf + "', 'ANDERE', 'zusatz.unbenutzt')");
+                    sql.executeUpdate("update " + erster.schema() + ".dokument set ki_vorschlag = "
+                            + "ki_vorschlag || '{\"titel\":\"synthetisch\"}'::jsonb where id = '" + PROBE_DOKUMENT + "'");
+                    for (int i = 0; i < 19; i++) {
+                        UUID dokument = UUID.randomUUID();
+                        sql.executeUpdate("insert into " + erster.schema() + ".dokument (id, ki_vorschlag) values ('"
+                                + dokument + "', '{\"probe\":true,\"probeLauf\":\"" + lauf
+                                + "\",\"art\":\"TESTART\",\"titel\":\"synthetisch\"}')");
+                        sql.executeUpdate("insert into " + erster.schema()
+                                + ".ki_probelauf_dokument (lauf_id, dokument_id) values ('"
+                                + lauf + "', '" + dokument + "')");
+                        sql.executeUpdate("insert into " + erster.schema()
+                                + ".ki_probelauf_bewertung (lauf_id, dokument_id, feld, bewertung) values ('"
+                                + lauf + "', '" + dokument + "', 'titel', 'UNVERAENDERT')");
+                    }
+                }
+                verbindung.commit();
+
+                var auswertung = imMandanten(erster, () -> proben.auswerten(lauf, 1));
+                assertThat(auswertung.ohneErgebnis()).isZero();
+                assertThat(auswertung.felder()).anySatisfy(feld -> {
+                    assertThat(feld.feld()).isEqualTo("titel");
+                    assertThat(feld.bestanden()).isTrue();
+                });
+                assertThat(auswertung.felder()).anySatisfy(feld -> {
+                    assertThat(feld.feld()).isEqualTo("zusatz.unbenutzt");
+                    assertThat(feld.bewertbar()).isFalse();
+                    assertThat(feld.bestanden()).isFalse();
+                });
+                assertThat(auswertung.abnahmeFaehig()).isFalse();
+                assertThat(imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(false))).isEqualTo(20);
+                assertThat(vorschlagIstNull(verbindung, erster.schema(), PROBE_DOKUMENT)).isFalse();
+                assertThat(imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(true))).isEqualTo(20);
+                assertThat(imMandanten(erster, () -> proben.probeVorschlaegeBereinigen(false))).isZero();
+                assertThat(imMandanten(zweiter, () -> proben.probeVorschlaegeBereinigen(false))).isEqualTo(1);
+                assertThat(vorschlagIstNull(verbindung, erster.schema(), NORMALES_DOKUMENT)).isFalse();
+                assertThat(vorschlagIstNull(verbindung, zweiter.schema(), PROBE_DOKUMENT)).isFalse();
+                try (Statement sql = verbindung.createStatement();
+                     ResultSet zeile = sql.executeQuery("select count(*) from " + erster.schema()
+                             + ".ki_probelauf_bewertung")) {
+                    assertThat(zeile.next()).isTrue();
+                    assertThat(zeile.getInt(1)).isEqualTo(20);
+                }
+                assertThat(imMandanten(zweiter, () -> proben.probeVorschlaegeBereinigen(true))).isEqualTo(1);
+                assertThat(imMandanten(zweiter, () -> proben.probeVorschlaegeBereinigen(false))).isZero();
+            } finally {
+                verbindung.rollback();
+                try (Statement sql = verbindung.createStatement()) {
+                    sql.execute("drop schema if exists " + erster.schema() + " cascade");
+                    sql.execute("drop schema if exists " + zweiter.schema() + " cascade");
+                }
+
+                verbindung.commit();
+            }
+        }
+    }
+
+    private <T> T imMandanten(MandantCode code, Supplier<T> arbeit) throws Exception {
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            return worker.submit(() -> kontext.mit(code, arbeit)).get();
         }
     }
 

@@ -423,7 +423,8 @@ public class KiVorschlagSchritte {
         assertThat(auswertung.ohneErgebnis()).isEqualTo(ohneErgebnis);
         assertThat(auswertung.abnahmeFaehig()).isFalse();
         if (ohneErgebnis == 0 && auswertung.reserviert() > 0) {
-            assertThat(auswertung.felder()).isNotEmpty().allMatch(feld -> feld.fehlend() > 0);
+            assertThat(auswertung.felder()).anyMatch(feld -> feld.fehlend() > 0)
+                    .allMatch(feld -> feld.fehlend() > 0 || !feld.bewertbar());
         }
     }
 

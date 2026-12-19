@@ -821,9 +821,14 @@ paths:
   /public/v1/erfassung/dokumente/{id}/bestaetigen:
     post:
       summary: "Dokument mit denselben Pflichtfeldern wie die Web-App bestätigen"
-      description: "Felder der Bestätigung der Web-App ohne dateiname,\
-        \ zusätzlich zusatz. zusatz.veroeffentlicht und unbekannte Felder sind 400.\
-        \ Zusatz wird atomar mitbestätigt."
+      description: >
+        Felder der Bestätigung der Web-App ohne dateiname, zusätzlich zusatz.
+        zusatz.veroeffentlicht und unbekannte Felder sind 400. Zusatz wird atomar
+        mitbestätigt. Probe-Bewertungen können über diese Schnittstelle nicht
+        übermittelt werden; probeBewertungen wird als unbekanntes Feld mit 400
+        abgelehnt. Sind für einen Probevorschlag Bewertungsfelder vorgesehen,
+        ist seine Bestätigung hier nicht möglich; die Bewertung und Bestätigung
+        erfolgen im Eingangskorb des Archivs.
       tags:
       - "Webseite Erfassung"
       parameters:
@@ -1930,7 +1935,10 @@ components:
           type: integer
           format: int32
     WebseiteErfassungDetails:
-      description: Metadaten eines Dokuments ohne Dateinamen oder interne Fehlerdetails
+      description: >
+        Metadaten eines Dokuments ohne Dateinamen oder interne Fehlerdetails.
+        Ein Probelaufvorschlag ist in vorschlag durch probe und probeLauf gekennzeichnet.
+        Die Schnittstelle liefert keine Liste der Probe-Bewertungsfelder.
       type: object
       properties:
         vertrag:
@@ -1999,6 +2007,9 @@ components:
           type: string
         vorschlag:
           type: object
+          description: >
+            KI-Vorschlag; bei einem Probelauf ist probe true und probeLauf die Lauf-ID.
+            Die Werte sind Vorschläge und werden nicht automatisch bestätigt.
         kiSicherheit:
           type: object
         projekt:

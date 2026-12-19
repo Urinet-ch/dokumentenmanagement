@@ -333,6 +333,8 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                                            Map<String, Set<String>> erwarteteFelder)
             throws SQLException, JsonProcessingException {
         Map<String, int[]> werte = new LinkedHashMap<>();
+        erwarteteFelder.values().forEach(felder ->
+                felder.forEach(feld -> werte.putIfAbsent(feld, new int[4])));
         String vorschlaege = "select d.ki_vorschlag::text, p.lauf_id from " + schema + ".ki_probelauf_dokument p join "
                 + schema + ".dokument d on d.id = p.dokument_id where p.lauf_id = ? "
                 + "and d.ki_vorschlag->>'probeLauf' = p.lauf_id::text";
@@ -372,6 +374,34 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
             zaehler[3] = Math.max(0, zaehler[3] - zaehler[0] - zaehler[1] - zaehler[2]);
         }
         return werte;
+    }
+
+    @Override
+    @Transactional
+    public int probeVorschlaegeBereinigen(boolean ausfuehren) {
+        try (Connection verbindung = datenquelle.get().getConnection()) {
+            return probeVorschlaegeBereinigen(verbindung, schema(), ausfuehren);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Probevorschläge nicht bereinigt", e);
+        }
+    }
+
+    static int probeVorschlaegeBereinigen(Connection verbindung, String schema, boolean ausfuehren)
+            throws SQLException {
+        String sql = ausfuehren ? "update " + schema + ".dokument set ki_vorschlag = null"
+                : "select count(*) from " + schema + ".dokument";
+        sql += " where jsonb_exists(ki_vorschlag, 'probeLauf')";
+        try (PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            if (ausfuehren) {
+                return abfrage.executeUpdate();
+            }
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                if (!zeile.next()) {
+                    throw new IllegalStateException("Probevorschläge nicht gezählt");
+                }
+                return Math.toIntExact(zeile.getLong(1));
+            }
+        }
     }
 
     private static boolean kiFeldVorhanden(JsonNode vorschlag, String feld) {
