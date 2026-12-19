@@ -273,6 +273,8 @@ Der Pentest ist vor dem Gate Phase 3 vorgesehen.
 | SR-B13-03 | Angenommen bis zur ersten Löschung echter Daten; vorher Verfahren erstellen und keine Dokumente oder Mandanten löschen (Fabian, 19.12.2026). |
 | P-B11-06 | Identitätsverwaltung; Stufe nicht festgelegt; Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen. |
 | SR-B13-04 | Konfiguration der Sicherungsüberwachung; mittel; behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026). |
+| A08 | Object-Storage-Berechtigungen; Stufe nicht festgelegt; Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start; Prüfung offen. |
+| B13-P5 | Zugangsumfang der Probe; Stufe nicht festgelegt; Entscheid vom 03.12.2026, siehe ADR-008; Prüfung offen. |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste; mittel; angenommen (Fabian, 15.12.2026). |
 | Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; auf Staging am 16.12.2026 unverändert gemeldet, keine neue Stufe. |
 
