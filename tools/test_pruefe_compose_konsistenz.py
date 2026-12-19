@@ -40,7 +40,7 @@ def modell():
     werkzeuge["networks"] = {"werkzeuge": {}}
     api["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "198.51.100.0/28"
     sftp["image"] = "archiv:sftp-current"
-    sftp["networks"] = {"intern": {}, "web-archiv": {}}
+    sftp["networks"] = {"web-archiv": {}}
     sftp["labels"] = {
         "traefik.enable": "true",
         "traefik.docker.network": "web-archiv",
@@ -148,7 +148,8 @@ class ComposePruefungTest(unittest.TestCase):
         migration = copy.deepcopy(daten["services"]["db"])
         migration["image"] = "archiv:current"
         migration.pop("healthcheck")
-        migration["networks"]["web-archiv"] = {}
+        daten["networks"]["migration-ausgang"] = {}
+        migration["networks"]["migration-ausgang"] = {}
         migration["command"] = ["java", "-Darchiv.secrets.pflicht=archiv_db_app"]
         migration["secrets"] = ["archiv_db_app", "archiv_db_owner", "namenssperre_salz",
                                 "archiv_data_key", "archiv_data_key_vorher"]
@@ -167,9 +168,18 @@ class ComposePruefungTest(unittest.TestCase):
         fall = copy.deepcopy(daten)
         fall["services"]["migration"]["command"].remove("-Darchiv.secrets.pflicht=archiv_db_app")
         self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(fall)})
-        del migration["networks"]["web-archiv"]
-        self.assertIn("WEB_ZUGRIFF", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        del migration["networks"]["migration-ausgang"]
+        self.assertIn("DIENST_NETZ", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        migration["networks"]["migration-ausgang"] = {}
         migration["networks"]["web-archiv"] = {}
+        self.assertIn("WEB_ZUGRIFF", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        del migration["networks"]["web-archiv"]
+        fall = copy.deepcopy(daten)
+        fall["services"]["db"]["networks"]["migration-ausgang"] = {}
+        self.assertIn("DIENST_NETZ", {b["code"] for b in pruefung.pruefe_compose(fall)})
+        fall = copy.deepcopy(daten)
+        fall["networks"]["migration-ausgang"]["internal"] = True
+        self.assertIn("DIENST_NETZ", {b["code"] for b in pruefung.pruefe_compose(fall)})
         migration["labels"]["traefik.enable"] = "true"
         self.assertIn("MIGRATION_TRAEFIK", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
@@ -251,6 +261,10 @@ class ComposePruefungTest(unittest.TestCase):
         self.assertIn("WEB_ZUGRIFF", codes)
         self.assertIn("SFTP_VOLUME", codes)
         self.assertIn("SFTP_SECRETS", codes)
+
+        daten = modell()
+        daten["services"]["sftp"]["networks"]["intern"] = {}
+        self.assertIn("SFTP_NETZ", {befund["code"] for befund in pruefung.pruefe_compose(daten)})
 
     def test_sftp_router_und_pflichtvariable_sind_notwendig(self):
         labels = modell()["services"]["sftp"]["labels"]
