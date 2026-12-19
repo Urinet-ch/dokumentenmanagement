@@ -399,7 +399,7 @@ class DeployComposeProbeTest(unittest.TestCase):
         self.assertIn("QUARKUS_DATASOURCE_USERNAME=archiv_app", run.call_args.args[0])
         self.assertIn("QUARKUS_DATASOURCE_PASSWORD=${archiv_db_app}", run.call_args.args[0])
         self.assertIn("QUARKUS_S3_AWS_CREDENTIALS_TYPE=anonymous", run.call_args.args[0])
-        self.assertIn("QUARKUS_S3_ENDPOINT_OVERRIDE=http://127.0.0.1:9000", run.call_args.args[0])
+        self.assertIn("QUARKUS_S3_ENDPOINT_OVERRIDE=http://127.0.0.1:1", run.call_args.args[0])
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", run.call_args.args[0])
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST=", run.call_args.args[0])
         self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", run.call_args.args[0])
