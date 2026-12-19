@@ -1,11 +1,17 @@
 package ch.urinet.archiv.ki.domain;
 
+import ch.urinet.archiv.gemeinsam.domain.RegexZeitgrenze;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -86,6 +92,54 @@ class MerkmaleTest {
 
         assertThat(ergebnis.abgebrochen()).containsExactly(1);
         assertThat(ergebnis.merkmale().muster()).containsExactly("^a+!$");
+    }
+
+    @Test
+    void musterauswertungMitKleinemStackLaeuftNachAbbruchWeiter(@TempDir Path ordner) throws Exception {
+        Path ausgabe = ordner.resolve("ausgabe.txt");
+        Process prozess = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Xss256k", "-cp", System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")),
+                KleinerStack.class.getName()).redirectErrorStream(true).redirectOutput(ausgabe.toFile()).start();
+        try {
+            assertThat(prozess.waitFor(20, TimeUnit.SECONDS)).isTrue();
+            assertThat(prozess.exitValue()).as(Files.readString(ausgabe)).isZero();
+        } finally {
+            if (prozess.isAlive()) {
+                prozess.destroyForcibly();
+                prozess.waitFor();
+            }
+        }
+    }
+
+    public static final class KleinerStack {
+        public static void main(String[] args) {
+            String text = "a".repeat(20_000);
+            String muster = "^(?<nr>(?:a|b)+)$";
+            Pattern kompiliert = Pattern.compile(muster);
+            boolean ueberlauf = false;
+            try {
+                kompiliert.matcher(text).matches();
+            } catch (StackOverflowError e) {
+                ueberlauf = true;
+            }
+            if (!ueberlauf) {
+                throw new AssertionError("Muster löste keinen Stacküberlauf aus");
+            }
+            var frist = new Merkmale.Frist(Duration.ofSeconds(1), () -> 0);
+            var auswertung = RegexZeitgrenze.pruefen(kompiliert, text, List.of("nr"), frist.uhr(), frist.ende());
+            if (!auswertung.abgebrochen() || auswertung.trifft() || !auswertung.gruppen().isEmpty()) {
+                throw new AssertionError("Musterauswertung nicht abgebrochen");
+            }
+            if (!Merkmale.musterTrifft(muster, text, frist, frist.ende()).abgebrochen()
+                    || !Merkmale.musterGruppen(muster, text, List.of("nr"), frist, frist.ende()).abgebrochen()) {
+                throw new AssertionError("Musterprüfung nicht abgebrochen");
+            }
+            var ergebnis = Merkmale.erkennen(text, Optional.empty(), null, List.of(), List.of(muster, "^a+$"), frist);
+            if (!ergebnis.abgebrochen().equals(List.of(1))
+                    || !ergebnis.merkmale().muster().equals(java.util.Set.of("^a+$"))) {
+                throw new AssertionError("Weitere Muster nicht geprüft");
+            }
+        }
     }
 
     @Test
