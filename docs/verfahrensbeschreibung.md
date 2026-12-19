@@ -1,8 +1,9 @@
 # Verfahrensbeschreibung «Erfassen und Archivieren»
 
-| Version | Entwurf vom 11.12.2026 | Stand | 11.12.2026 |
+| Version | Entwurf | Stand | 19.12.2026 |
 | --- | --- | --- | --- |
-| Gültig ab | nach Freigabe durch Fabian | Status | Prüfung durch Fabian und Treuhänder; kein Betriebsnachweis |
+| Gültig ab |  | Freigabe durch / am |  |
+| Gegenlesen Treuhänder / am |  | Status | Entwurf; kein Betriebsnachweis |
 
 ## Inhaltsverzeichnis
 
@@ -11,7 +12,7 @@
 3. [Bestätigen und Archivieren](#3-bestätigen-und-archivieren)
 4. [Zugriffe und Kontrollen](#4-zugriffe-und-kontrollen)
 5. [Ausnahmen und Notfall](#5-ausnahmen-und-notfall)
-6. [Offen für Fabian](#offen-für-fabian)
+6. [Noch auszuführen](#noch-auszuführen)
 
 ## 1. Zweck und Geltungsbereich
 
@@ -21,21 +22,27 @@ der Digitalisierung vernichtet. Unterschriebene Verträge, Policen und die Jahre
 Wissensquellen und Wissensseiten sind keine Buchungsbelege oder Geschäftsbücher nach GeBüV und nicht
 aufbewahrungspflichtig.
 
-Stufe B bezeichnet den Produktivbetrieb auf derselben VPS wie Stufe A; eine zweite VPS ist nicht vorgesehen.
-Der Auftrag vom 11.12.2026 sieht den Wechsel am 17.12. und Go sowie Stichtag am 18.12.2026 vor. Das sind
-Zieltermine, kein Nachweis eines erfolgten Wechsels oder Go. Vor dokumentiertem Go werden keine echten Belege
-produktiv erfasst.
+Der vorgesehene Produktivbetrieb und frühere Zieltermine sind kein Nachweis eines erfolgten Go. Vor
+dokumentiertem Go werden keine echten Belege produktiv erfasst.
 
 ## 2. Erfassen und Prüfen
 
-Berechtigte Personen laden Dateien hoch, fotografieren Belege oder erfassen Papier über den Scan-Eingang. Scans
-zeigen die ganze Seite, sind lesbar und haben mindestens 300 dpi. Profile, Trennblätter, Seitenbilanz und
-Stapelprotokoll beschreibt der [Anhang zum Scan-Eingang](verfahren/scan-eingang.md); Scanner und Übertragungsweg
-sind vor dem produktiven Einsatz einzurichten und nachzuweisen.
+Berechtigte Personen laden Dateien hoch, fotografieren Belege oder erfassen Papier über den SFTP-Scan-Eingang.
+Scans zeigen die ganze Seite, sind lesbar und haben mindestens 300 dpi. Trennblätter, Seitenbilanz und
+Stapelprotokoll beschreibt der [Anhang zum Scan-Eingang](verfahren/scan-eingang.md); die produktive Einrichtung
+ist separat nachzuweisen.
+
+E-Mails können über ein Mandantenpostfach oder ein optionales Sammelpostfach eingehen. Im Sammelpostfach bestimmt
+die vom Empfangsserver bestätigte und genau einem aktiven Mandanten zugeordnete Absenderadresse den Mandanten;
+der Betreff ist nur eine Gegenprobe. Unbestätigte oder nicht zugeordnete Absender und widersprüchliche
+Mandantenangaben im Betreff kommen in Quarantäne. Die Inhaberin oder der Inhaber pflegt die zugelassenen
+Absenderadressen; die Liste gilt auch für das separate Mandantenpostfach. Einrichtung und Betrieb des
+Mail-Eingangs sind separat nachzuweisen.
 
 Aufnahmen ohne Anmeldung bleiben lokal, bis eine angemeldete Person sie ausdrücklich übernimmt oder ablehnt.
-Ohne Entscheid gibt es weder Zuordnung noch Upload. Das Archiv prüft empfangene Dateien, erzeugt OCR-Volltext und
-PDF/A; Metadatenvorschläge ersetzen keine Prüfung.
+Ohne Entscheid gibt es weder Zuordnung noch Upload. Das Archiv prüft empfangene Dateien, erzeugt bei Bedarf
+Texterkennung und eine durchsuchbare PDF/A-Fassung. KI-Vorschläge für Angaben wie Art, Datum und Partner
+ersetzen keine Prüfung; auch lokal vorbereitete Vorschläge müssen geprüft und bestätigt werden.
 
 Im Eingangskorb prüft eine berechtigte Person Datei, Lesbarkeit, Vorschläge, Art, Vertraulichkeit, Pflichtfelder
 und Hinweise. Das Geschäftsjahr leitet sich aus dem Belegdatum und dem mandantenspezifischen Geschäftsjahresende
@@ -65,11 +72,12 @@ ausgeführt. Das Protokoll dient dem GeBüV-Nachweis und der Datensicherheit, ni
 Einträge bleiben mindestens bis zum Ende des Geschäftsjahres ihres Eintrags plus zehn Jahre erhalten und bei
 pflichtigen oder gesperrten Dokumenten gegebenenfalls länger.
 
-Tägliche Manifeste enthalten Prüfsummen, Verkettung, Signatur und Zeitstempel; monatliche Prüfläufe gleichen
-Dateien, Datenbank und Manifest ab. Die vorgesehene tägliche Sicherung schreibt eine verschlüsselte Zweitkopie;
-eine monatliche Restore-Probe prüft die Wiederherstellbarkeit. Einrichtung und Betrieb sind separat nachzuweisen.
-Die produktive API hängt vom Werkzeug-Dienst ab, den die Probe nicht enthält; während der Probe wird die API im
-Wartungsfenster unterbrochen. Gesundheit und Wiederanlauf der Dienste sind zu prüfen.
+Tägliche Manifeste enthalten Prüfsummen, Verkettung und Signatur. Ein unabhängiger Zeitstempel ist Pflicht; ein
+zweiter Dienst stempelt denselben Prüfwert. Ohne Zeitstempel gilt das Manifest als fehlend und löst einen Alarm aus.
+Monatliche Prüfläufe gleichen Dateien, Datenbank und Manifeste ab. Die vorgesehene tägliche Sicherung umfasst
+Datenbanken, Anmeldung, Dateien und Manifest-Schlüssel und schreibt eine verschlüsselte Zweitkopie. Eine monatliche
+Restore-Probe prüft die Wiederherstellbarkeit. Einrichtung, regelmässiger Betrieb und vollständige
+Wiederherstellung aus der Zweitkopie sind separat nachzuweisen.
 
 ## 5. Ausnahmen und Notfall
 
@@ -77,18 +85,20 @@ Nach gescheiterter Verarbeitung bleibt die Datei erhalten; der Fehler erscheint 
 möglich, entscheidet der Inhaber über Archivierung des Originals oder Verwerfen. Bei Archivierungsfehler bleiben
 bestätigte Metadaten erhalten und ein erneuter Versuch ist möglich.
 
-Bei Ausfall wird der Notfallkontakt informiert. Die Wiederherstellung beginnt mit der Prüfung von Sicherung und
-Manifest in einer getrennten Umgebung. Dateien, Anmeldung, Objektbestand und Sperren werden kontrolliert; erst
-nach erfolgreichem Prüflauf wird freigegeben. Versiegelte Notfallunterlagen liegen ausserhalb des Systems.
-Geheimnisse gehören nicht in diese Beschreibung, Meldungen oder Protokolle. Details: [Wiederherstellung](wiederherstellung.md)
-und [Notfallunterlagen](notfall/notfallunterlagen.md).
+Bei Ausfall informiert der Treuhänder den Notfallkontakt aus dem privaten Notfallformular. Dieser übernimmt
+den Ablauf, auch wenn der Inhaber nicht erreichbar ist. Kontaktweg und Aufbewahrungsort stehen ausschliesslich im
+Formular. Der Notfallkontakt prüft Sicherung und Manifest und lässt zunächst in einer getrennten Umgebung
+wiederherstellen. Dateien, Anmeldung, Bestand und Sperren werden kontrolliert; erst nach erfolgreichem
+Prüflauf und vollständigen Betriebsnachweisen gibt er den Betrieb frei. Die derzeit offenen Grenzen des
+Wiederaufbauverfahrens sind in der [Wiederherstellungsanleitung](wiederherstellung.md) ausdrücklich benannt.
+Geheimnisse gehören nicht in diese Beschreibung, Meldungen oder Protokolle. Details:
+[Notfallunterlagen](notfall/notfallunterlagen.md).
 
-## Offen für Fabian
+## Noch auszuführen
 
-- Wechsel, Go/No-go und tatsächlichen Stichtag mit Betriebsnachweisen dokumentieren; die abweichenden Termine in
-  Spec 01 und Spec 09 separat nachführen.
-- Notfallkontakt, zuständige Rollen und Verwahrungsort festlegen; Notfallunterlagen ausfüllen, versiegeln und
-  ihre Erreichbarkeit prüfen.
-- Scannerprofile und produktiven Übertragungsweg einrichten und nachweisen.
-- Zweitkopie, vollständige Restore-Probe, Überwachung und Wiederanlauf einschliesslich Werkzeug-Dienst belegen.
-- Diese Fassung prüfen und freigeben, mit dem Treuhänder gegenlesen und danach mit «gültig ab» als PDF/A ablegen.
+- Den Entwurf durch den Treuhänder gegenlesen lassen und über die im privaten Formular bezeichnete
+  Freigaberolle freigeben.
+
+Nach Freigabe wird jede Fassung mit «gültig ab» als PDF/A im Archiv abgelegt. Betriebsnachweise und die
+Befüllung, Versiegelung und Übung der Notfallunterlagen sind auszuführende Aufgaben, keine offenen
+Entscheide über dieses Verfahren.

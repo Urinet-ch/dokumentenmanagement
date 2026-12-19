@@ -70,6 +70,7 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
   - Jede Meldung des ersten Laufs aus 42.5 im Bericht als Befund oder als begründeter Fehlalarm; Ausnahmen datiert in
     der Ausnahmedatei.
   - Entscheid Fabian 19.12.2026: Den geplanten Sicherheits-Workflow (#1009) nach erledigter Auswertung 42.6 aktivieren.
+  - Härtung W1/W2 (19.12.2026, freigegeben von Fabian): Deploy-Workflow in `bauen` und `deploy` getrennt, Betriebswerte als Secrets der Umgebung `produktion`. Nachweis `WorkflowDeploySicherheitTest`; offen ist der erste Deploy mit dem neuen Ablauf.
   - _Anforderungen: 4.1_
   - _Abhängig von: 42.4, 42.5_
 

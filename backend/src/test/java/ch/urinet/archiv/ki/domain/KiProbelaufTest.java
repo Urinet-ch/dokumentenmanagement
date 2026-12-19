@@ -29,5 +29,18 @@ class KiProbelaufTest {
         FeldAuswertung ohneBewertungen = FeldAuswertung.auswerten("zusatz.feld", 0, 0, 0, 0);
         assertThat(ohneBewertungen.bewertbar()).isFalse();
         assertThat(ohneBewertungen.bestanden()).isFalse();
+        assertThat(ohneBewertungen.grundNichtBeurteilt()).isEqualTo("kein Dokument beurteilbar");
+        FeldAuswertung nurFehlend = FeldAuswertung.auswerten("titel", 0, 0, 0, 20);
+        assertThat(nurFehlend.bewertbar()).isTrue();
+        assertThat(nurFehlend.nichtBeurteilt()).isFalse();
+        assertThat(nurFehlend.bestanden()).isFalse();
+        FeldAuswertung nichtAnwendbar = FeldAuswertung.auswerten("titel", 0, 0, 20, 0);
+        assertThat(nichtAnwendbar.grundNichtBeurteilt()).isEqualTo("ausschliesslich nicht anwendbar");
+        assertThat(nichtAnwendbar.bestanden()).isFalse();
+        assertThat(nichtAnwendbar.annehmbar()).isTrue();
+        FeldAuswertung vorschlag = FeldAuswertung.auswerten("titel", 0, 0, 20, 0, 20);
+        assertThat(vorschlag.grundNichtBeurteilt()).contains("Vorschlag vorhanden");
+        assertThat(vorschlag.nichtAnwendbarMitVorschlag()).isEqualTo(20);
+        assertThat(vorschlag.annehmbar()).isFalse();
     }
 }

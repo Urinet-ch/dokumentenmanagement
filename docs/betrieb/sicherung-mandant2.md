@@ -42,20 +42,19 @@ Lauf eines neuen Mandanten beginnt automatisch mit einem Vollexport.
 
 ## Alarm-Empfänger
 
-Die API liest optionale Empfänger mandantenspezifisch aus:
+Die API liest die Empfänger mandantenspezifisch aus:
 
-| GitHub-Variable | API-Eigenschaft |
+| Secret der Umgebung `produktion` | API-Eigenschaft |
 | --- | --- |
 | `ARCHIV_ALARM_EMPFAENGER_URINET` | `archiv.benachrichtigung.empfaenger.urinet` |
 | `ARCHIV_ALARM_EMPFAENGER_URINET` (auch für `fabian-aschwanden`) | `archiv.benachrichtigung.empfaenger.fabian-aschwanden` |
 
-Empfängeradressen werden als GitHub-Variablen gepflegt, nicht als Secret. Ein
-leerer Wert bedeutet, dass der Alarm nur protokolliert und keine Mail versandt
-wird. Das Deploy-Skript akzeptiert pro Mandant nur eine einzelne
-E-Mail-Adresse und schreibt die Variable in die Bundle-Umgebung; die
+Empfängeradressen werden als Secrets der Umgebung `produktion` gepflegt (Spec 13, 42.6). Fehlt
+der Wert, bricht der Deploy ab. Das Deploy-Skript akzeptiert pro Mandant nur eine einzelne
+E-Mail-Adresse und schreibt sie in die Bundle-Umgebung; die
 Ausgabe enthält die Adressen nicht.
 
-Der private Mandant nutzt denselben Empfänger wie `urinet` (Entscheid Fabian 15.12.2026); eine eigene Variable und ein Workflow-Patch dafür entfallen.
+Der private Mandant nutzt denselben Empfänger wie `urinet` (Entscheid Fabian 15.12.2026); ein eigenes Secret und ein Workflow-Patch dafür entfallen.
 
 Die bestehende Überwachungsvariable `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV`
 bleibt davon unabhängig. Sie schaltet die Sicherungsüberwachung für die

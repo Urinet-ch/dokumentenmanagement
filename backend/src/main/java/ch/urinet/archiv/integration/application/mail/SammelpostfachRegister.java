@@ -4,6 +4,7 @@ import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -37,10 +38,15 @@ public interface SammelpostfachRegister {
 
     boolean abschalten();
 
-    record Einstellung(Postfach postfach, byte[] passwortVerschluesselt, boolean aktiv) {
+    record Einstellung(Postfach postfach, byte[] passwortVerschluesselt, boolean aktiv, Instant geaendert) {
         public Einstellung {
             Objects.requireNonNull(postfach, "postfach");
             Objects.requireNonNull(passwortVerschluesselt, "passwortVerschluesselt");
+            Objects.requireNonNull(geaendert, "geaendert");
+        }
+
+        public Einstellung(Postfach postfach, byte[] passwortVerschluesselt, boolean aktiv) {
+            this(postfach, passwortVerschluesselt, aktiv, Instant.EPOCH);
         }
 
         @Override

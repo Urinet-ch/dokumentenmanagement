@@ -69,10 +69,10 @@ Die Anlage nicht wiederholen.
    `scan-<mandant>` ab, warnt der Deploy ohne Werte. Einen Alias nur bewusst setzen und die
    Zuordnung prüfen; eine Warnung verhindert den Deploy nicht.
 6. **Benachrichtigungen:** Es gibt einen gemeinsamen Alarm-Empfänger für alle Mandanten
-   (Entscheid Fabian 15.12.2026): Die Repo-Variable `ARCHIV_ALARM_EMPFAENGER_URINET` gilt auch für
+   (Entscheid Fabian 15.12.2026): Das Secret `ARCHIV_ALARM_EMPFAENGER_URINET` der Umgebung `produktion` gilt auch für
    `fabian-aschwanden` (Prod-Konfiguration `archiv.benachrichtigung.empfaenger.fabian-aschwanden`
-   liest dieselbe Variable). Eine eigene Variable und ein eigener Workflow-Patch entfallen. Leer
-   heisst weiter nur Log. Zustellung separat prüfen und Empfängerwerte
+   liest denselben Wert). Ein eigenes Secret und ein eigener Workflow-Patch entfallen. Das Secret
+   ist Pflicht: Fehlt es, bricht der Deploy ab. Zustellung separat prüfen und Empfängerwerte
    nicht hier eintragen.
 7. **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die
    [öffentliche Probe](./go-probe.md) ausführen. Liveness ersetzt die interne Readiness-Prüfung nicht.
@@ -85,6 +85,15 @@ mandantenbezogen und kann nur der Betreiber mit dem Admin-Kommando
 Freigabe ist erst nach der Abnahme gemäss [Spec 05, Req 8.9](../../.kiro/specs/05-mandanten-konfiguration/requirements.md)
 zulässig. Details zur Startkonfiguration und zu den separat neu zu setzenden Einstellungen stehen in der
 [Produktivgang-Matrix](./produktivgang-beide-mandanten.md#frische-anlage-auf-stufe-b).
+
+Die Auswertung nennt nicht beurteilte Felder und ihren Grund. Für deren Annahme bei der Freigabe
+`--angenommen <feld,...>` mit genau dieser Feldliste angeben; bei Abweichungen wird die Freigabe abgelehnt.
+Annehmbar sind nur Felder ohne KI-Vorschlag im gesamten Lauf. Fehlende Bewertungen müssen nachgeholt werden;
+ausschliesslich als nicht anwendbar bewertete Felder mit Vorschlag sind nicht annehmbar. Die Auswertung nennt
+deren Anzahl und Grund. Mindestens ein beurteiltes Feld muss bestanden sein; nur der neueste Lauf zählt.
+Die Annahme wird mit Person und Zeitpunkt protokolliert, aber derzeit von keinem Kommando ausgegeben.
+Für `fabian-aschwanden` ist keine Stichprobe und damit kein `--angenommen` vorgesehen; auch bei bereits
+freigegebener KI wird die Option abgelehnt.
 
 **Stand 17.12.2026:** `fabian-aschwanden` ist als Ausnahme von Req 8.9 ohne Stichprobe freigegeben (Entscheid Fabian,
 gesetzt mit dem Admin-Kommando). Dokumente aus der Zeit davor bleiben ohne Vorschlag. Ein Kommando zum Zurücknehmen

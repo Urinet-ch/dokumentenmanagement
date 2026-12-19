@@ -19,12 +19,16 @@ def namen(muster):
 SECRETS = namen(r"secrets\.([A-Z0-9_]+)")
 VARS = namen(r"vars\.([A-Z0-9_]+)")
 WERTE = {
-    "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "172.31.254.0/28",
+    "DEPLOY_AKTIV": "true",
     "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV": "true",
     "ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM": "urinet,fabian-aschwanden",
     "ARCHIV_SCAN_MANDANTEN": "scan-urinet=urinet,scan-fabian=fabian-aschwanden",
-    "ARCHIV_ALARM_EMPFAENGER_URINET": "alarm@example.invalid",
 }
+
+# Betriebswerte, die nur noch als Secrets der Umgebung «produktion» gelesen werden (42.6, W1)
+BETRIEBSWERTE = ("INFOMANIAK_HOST", "INFOMANIAK_KNOWN_HOSTS", "INFOMANIAK_ANDERE_APPS_HEALTH",
+                 "ARCHIV_ALARM_EMPFAENGER_URINET", "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE",
+                 "ARCHIV_SFTP_ALLOWED_CIDRS")
 
 
 class VorflugTest(unittest.TestCase):
@@ -35,11 +39,14 @@ class VorflugTest(unittest.TestCase):
         self.compose = self.root / "compose.yml"
         self.compose.write_text("services:\n  api:\n    environment:\n      ARCHIV_STUFE: B\n", encoding="utf-8")
 
-    def gh(self, secrets, variablen, werte):
+    def gh(self, secrets, variablen, werte, umgebungsvariablen=()):
         stub = self.root / "gh"
         zeilen = ["#!/usr/bin/env bash"]
         zeilen.append('case "$1 $2" in')
         zeilen.append("  'secret list') " + ("printf '%s\\t2026-12-15T00:00:00Z\\n' " + " ".join(f"'{s}'" for s in secrets) if secrets else ":") + " ;;")
+        if umgebungsvariablen:
+            zeilen.append("  'variable list') if [[ $* == *--env* ]]; then printf '%s\\tx\\n' "
+                          + " ".join(umgebungsvariablen) + "; else printf '%s\\tx\\n' " + " ".join(variablen) + "; fi ;;")
         zeilen.append("  'variable list') " + ("printf '%s\\t\\t2026-12-15T00:00:00Z\\n' " + " ".join(f"'{v}'" for v in variablen) if variablen else ":") + " ;;")
         zeilen.append("  'variable get') case \"$3\" in")
         for name, wert in werte.items():
@@ -50,9 +57,9 @@ class VorflugTest(unittest.TestCase):
         stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
         return stub
 
-    def laufen(self, secrets=None, variablen=None, werte=None, compose=None):
+    def laufen(self, secrets=None, variablen=None, werte=None, compose=None, umgebungsvariablen=()):
         stub = self.gh(SECRETS if secrets is None else secrets, VARS if variablen is None else variablen,
-                       WERTE if werte is None else werte)
+                       WERTE if werte is None else werte, umgebungsvariablen)
         env = dict(os.environ, VORFLUG_GH=str(stub), VORFLUG_COMPOSE=str(compose or self.compose))
         return subprocess.run(["bash", str(SKRIPT)], env=env, capture_output=True, text=True)
 
@@ -60,7 +67,7 @@ class VorflugTest(unittest.TestCase):
         erg = self.laufen()
         self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
         self.assertIn("Vorflug bestanden", erg.stdout)
-        for wert in WERTE.values():
+        for wert in set(WERTE.values()) - {"true"}:
             self.assertNotIn(wert, erg.stdout + erg.stderr)
 
     def test_fehlendes_pflichtsecret_faellt_durch(self):
@@ -74,24 +81,40 @@ class VorflugTest(unittest.TestCase):
         self.assertIn("HINWEIS: Secret ARCHIV_DATA_KEY_VORHER", erg.stdout)
 
     def test_fehlende_pflichtvariable_faellt_durch(self):
-        erg = self.laufen(variablen=[v for v in VARS if v != "INFOMANIAK_HOST"])
+        erg = self.laufen(variablen=[v for v in VARS if v != "DEPLOY_AKTIV"])
         self.assertEqual(erg.returncode, 1)
-        self.assertIn("FEHLT: Variable INFOMANIAK_HOST", erg.stdout)
+        self.assertIn("FEHLT: Variable DEPLOY_AKTIV", erg.stdout)
+
+    def test_schalter_nur_in_der_umgebung_faellt_durch(self):
+        ohne = {name: wert for name, wert in WERTE.items() if name != "DEPLOY_AKTIV"}
+        erg = self.laufen(variablen=[v for v in VARS if v != "DEPLOY_AKTIV"], werte=ohne,
+                          umgebungsvariablen=["DEPLOY_AKTIV"])
+        self.assertEqual(erg.returncode, 1)
+        self.assertIn("FEHLT: Variable DEPLOY_AKTIV – fehlt als Repo-Variable", erg.stdout)
+        erg = self.laufen(umgebungsvariablen=["ARCHIV_SCAN_MANDANTEN"])
+        self.assertEqual(erg.returncode, 0, erg.stdout)
+
+    def test_betriebswerte_sind_pflichtsecrets_und_keine_variablen(self):
+        for name in BETRIEBSWERTE:
+            with self.subTest(name=name):
+                self.assertNotIn(name, VARS)
+                erg = self.laufen(secrets=[s for s in SECRETS if s != name], variablen=VARS + [name])
+                self.assertEqual(erg.returncode, 1)
+                self.assertIn(f"FEHLT: Secret {name}", erg.stdout)
 
     def test_ungueltige_werte_fallen_durch(self):
-        for name, wert in (("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", "8.8.8.8/24"),
+        for name, wert in (("DEPLOY_AKTIV", "nein"),
                            ("ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV", "ja"),
                            ("ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM", "urinet, fabian-aschwanden"),
-                           ("ARCHIV_SCAN_MANDANTEN", "scan-urinet=urinet,scan-urinet"),
-                           ("ARCHIV_ALARM_EMPFAENGER_URINET", "a@b.invalid,c@d.invalid")):
+                           ("ARCHIV_SCAN_MANDANTEN", "scan-urinet=urinet,scan-urinet")):
             with self.subTest(name=name):
                 erg = self.laufen(werte=dict(WERTE, **{name: wert}))
                 self.assertEqual(erg.returncode, 1, erg.stdout)
                 self.assertIn(f"FEHLT: Wert {name}", erg.stdout)
                 self.assertNotIn(wert, erg.stdout)
 
-    def test_leerer_alarm_empfaenger_ist_hinweis(self):
-        erg = self.laufen(werte=dict(WERTE, ARCHIV_ALARM_EMPFAENGER_URINET=""))
+    def test_wert_des_alarm_empfaengers_ist_nur_hinweis(self):
+        erg = self.laufen()
         self.assertEqual(erg.returncode, 0, erg.stdout)
         self.assertIn("HINWEIS: Wert ARCHIV_ALARM_EMPFAENGER_URINET", erg.stdout)
 

@@ -68,6 +68,11 @@ GitHub erlaubt die Wiederholung nur bis 30 Tage nach dem ursprünglichen Lauf
 ([GitHub-Dokumentation](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)).
 Ist diese Frist abgelaufen, kann dieser Lauf nicht mehr erneut ausgeführt werden.
 
+Immer den ganzen Lauf wiederholen, nicht nur den Job «Deploy Stufe A»: Das Artefakt mit den Images gilt nur einen Tag.
+Ein Lauf wiederholt die Workflow-Datei seines Commits. Läufe vor der Trennung von Bauen und Ausliefern
+(Spec 13, 42.6) lesen die Betriebswerte noch als Repo-Variablen und laufen ohne diese nicht mehr; für einen solchen
+Stand stattdessen einen Revert-PR auf `main` mergen und neu deployen.
+
 Das ist kein Datenbank-Rollback. Hat der fehlgeschlagene Lauf die Datenbank
 bereits verändert oder eine Migration teilweise ausgeführt, zuerst den
 tatsächlichen Datenbankstand und die Rückwärtskompatibilität der alten
@@ -111,6 +116,8 @@ Vor dem Image-Rollback alle Probeläufe beenden und laufende Aufrufe und
 ausstehende Aufträge abarbeiten oder sicher beenden. Sicherstellen, dass keine
 neuen Probevorschläge entstehen. Die benötigten Nachweise geschützt ausserhalb
 des Repos sichern.
+Die Ausgabe von `auswerten --json` vor dem Bereinigen sichern, da sie danach keinen gültigen Abnahmenachweis mehr liefert.
+Die Bereinigung in einem Wartungsfenster ohne gleichzeitige Bestätigungen ausführen.
 
 Mit dem aktuellen Image das folgende Betreiberkommando **für jeden betroffenen
 Mandanten** ausführen. `<code>` durch dessen Mandantencode ersetzen; das
@@ -132,8 +139,8 @@ nicht fortsetzen. Das Kommando entfernt nur `ki_vorschlag` mit dem Schlüssel
 `probeLauf`; reguläre Vorschläge, Bewertungen, Laufdaten und Ereignisse bleiben.
 Danach kann das Image über den Deploy-Rückfall gewechselt werden. Das Schema
 bleibt dabei unverändert; ein Image-Rollback führt keinen Liquibase-Rollback aus.
-Ein zusätzlicher Rollback von Changeset `229` würde Laufdaten und Bewertungen
-entfernen und gehört nicht zu diesem Ablauf.
+Ein zusätzlicher Rollback von Changeset `229` entfernt Laufdaten und Bewertungen und gehört nicht zu diesem Ablauf;
+die Annahmen aus Changeset `240` bleiben erhalten.
 
 ## Prüfung danach
 
