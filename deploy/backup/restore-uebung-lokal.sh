@@ -5,7 +5,24 @@ umask 077
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 backend="$repo_root/backend"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
-mandanten=(urinet fabian-aschwanden vhf-gsk)
+read -r -a mandanten <<< "${ARCHIV_RESTORE_MANDANTEN:-urinet fabian-aschwanden vhf-gsk}"
+(( ${#mandanten[@]} >= 2 )) || {
+  printf 'FEHLER  Für die Restore-Übung sind mindestens zwei Mandanten nötig.\n' >&2
+  exit 2
+}
+for ((i = 0; i < ${#mandanten[@]}; i++)); do
+  case "${mandanten[i]}" in
+    urinet|fabian-aschwanden|vhf-gsk) ;;
+    *) printf 'FEHLER  Unbekannter synthetischer Restore-Mandant.\n' >&2; exit 2 ;;
+  esac
+  for ((j = 0; j < i; j++)); do
+    [[ ${mandanten[i]} != "${mandanten[j]}" ]] || {
+      printf 'FEHLER  Ein Restore-Mandant wurde mehrfach angegeben.\n' >&2
+      exit 2
+    }
+  done
+done
+mandanten_parameter=$(IFS=,; printf '%s' "${mandanten[*]}")
 temp=$(mktemp -d "${TMPDIR:-/tmp}/archiv-restore.XXXXXX")
 chmod 700 "$temp"
 suffix=$(printf '%s' "${temp##*.}" | tr '[:upper:]' '[:lower:]')
@@ -298,6 +315,7 @@ test_maven() {
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi"
     -Darchiv.restore.e2e=true
     "-Darchiv.restore.phase=$phase"
+    "-Darchiv.restore.mandanten=$mandanten_parameter"
     "-Darchiv.restore.stufe=$stufe"
     "-Darchiv.restore.quellstufe=$quellstufe"
     "-Darchiv.restore.bucket-praefix=$praefix"

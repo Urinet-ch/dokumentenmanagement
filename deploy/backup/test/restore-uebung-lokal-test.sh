@@ -187,7 +187,8 @@ if [[ ${1:-} == "$MOCK_TAEGLICH_SCRIPT" ]]; then
   for datei in archiv.dump keycloak.dump; do
     printf 'synthetisch:%s:%s\n' "$nummer" "$datei" > "$lauf/$datei.age"
   done
-  for mandant in urinet fabian-aschwanden vhf-gsk; do
+  read -r -a mock_mandanten <<< "$ARCHIV_MANDANTEN"
+  for mandant in "${mock_mandanten[@]}"; do
     for art in inventar bucket; do
       if [[ ${MOCK_FEHLENDER_BUCKET:-} == "$mandant" && $art == bucket ]]; then
         continue
@@ -394,7 +395,7 @@ export ARCHIV_RESTORE_TEST_PORT="$test_port"
 
 SHELLTEST_RELEVANT_STDOUT="$temp/erfolg.stdout"
 SHELLTEST_RELEVANT_STDERR="$temp/erfolg.stderr"
-if ! "$script" >"$temp/erfolg.stdout" 2>"$temp/erfolg.stderr"; then
+if ! ARCHIV_RESTORE_MANDANTEN='urinet vhf-gsk' "$script" >"$temp/erfolg.stdout" 2>"$temp/erfolg.stderr"; then
   shelltest_abbruch 'Restore-Übung mit synthetischer Sicherung' \
     'Vollständiger lokaler Restore-Roundtrip mit Exit-Code 0' \
     "$temp/erfolg.stdout" "$temp/erfolg.stderr"
@@ -435,6 +436,7 @@ assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=quelle' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe-buckets' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -q -- '-Darchiv.restore.quellstufe=A' "$MOCK_LOG"
+assert grep -q -- '-Darchiv.restore.mandanten=urinet,vhf-gsk' "$MOCK_LOG"
 assert grep -q -- '-Darchiv.restore.verzeichnis=' "$MOCK_LOG"
 assert grep -q 'restore anmeldung' "$compose_file"
 assert grep -q 'restore anmeldung' "$repo_root/backend/src/main/java/ch/urinet/archiv/sicherung/adapter/in/kommando/RestoreAnmeldungKommando.java"
@@ -455,7 +457,7 @@ for dienst in kc kc_restore; do
     exit 1
   fi
 done
-assert grep -q '^ARCHIV_MANDANTEN=urinet fabian-aschwanden vhf-gsk$' "$MOCK_LOG"
+assert grep -q '^ARCHIV_MANDANTEN=urinet vhf-gsk$' "$MOCK_LOG"
 assert grep -q 'docker compose --project-name archiv-restore-' "$MOCK_LOG"
 assert grep -q 'run --rm restore' "$MOCK_LOG"
 assert test "$(grep -c 'run --rm restore' "$MOCK_LOG")" -eq 1

@@ -1,36 +1,56 @@
 # Lokale Wiederherstellungsübung
 
-Die Übung liest eine bereits entschlüsselte Sammlung und stellt sie in einem eigenen lokalen Compose-Projekt wieder
-her. Sie ersetzt keine Wiederherstellung im Betrieb. Das Projekt verwendet einen lokalen Objektspeicher und ein
-internes Netz; es veröffentlicht keine Netzwerkzugänge. Geplante Arbeiten, Mail und KI sind ausgeschaltet.
+Diese Übung zeigt mit künstlichen Daten, ob eine Sicherung in ein neues, lokales Ziel
+wiederhergestellt werden kann. Sie ist nur ein Test am eigenen Rechner und ersetzt keine
+Wiederherstellung im Betrieb. Verwende niemals echte Dokumente oder Zugangsdaten.
 
-## Voraussetzungen
+## Das brauchst du
 
-- Docker mit Compose, Python und OpenSSL auf dem eigenen Rechner.
-- Eine vollständige entschlüsselte Sammlung mit `index` und allen dort genannten Dateien, einschliesslich der
-  vollständigen Bucket-Ketten. Für den Vergleich der Dokumentzahlen muss sie Zähler im Format `v2` enthalten.
-  Die Sammlung bleibt beim Aufräumen unverändert.
-- Die zum Stand der Sicherung passenden lokalen API- und Keycloak-Images. Das API-Artefakt wird zuvor nach den
-  Projektvorgaben gebaut. Die Images erhalten für die Übung diese lokalen Namen:
+- Dieses Repository und ein Terminal im Repository-Ordner.
+- Docker mit Compose, Maven, Java, Python 3, OpenSSL und `age`.
+- Die in `deploy/backup/test/restore-compose.yml` genannten Images sind bereits lokal
+  vorhanden. Die Übung lädt keine Images herunter.
+- Genügend freien Speicher für die Sicherung, Container und temporären Dateien.
 
-  ```sh
-  mvn -f backend/pom.xml verify
-  docker build --target archiv -t archiv:restore-roundtrip-archiv-restore-uebung -f backend/src/main/docker/Dockerfile.jvm backend
-  docker build -t archiv:restore-roundtrip-kc-archiv-restore-uebung -f deploy/infomaniak/keycloak/Dockerfile deploy
-  ```
+Die Übung erstellt zwei künstliche Mandanten (`urinet` und `vhf-gsk`) und Wegwerf-Zugangsdaten.
+Sie startet nur ein eigenes Docker-Projekt ohne öffentlich erreichbare Netzwerkzugänge. Andere laufende
+Container und deren Daten werden nicht verwendet oder entfernt.
 
-- Die übrigen Images aus `deploy/backup/test/restore-compose.yml` müssen lokal vorhanden sein. Die Übung lädt
-  keine Images nach.
+## Künstliche Sicherung erstellen
 
-## Ablauf
-
-Die Befehle im Repository ausführen. `ARBEIT` ist ein **neuer absoluter Pfad**, `SAMMLUNG` der absolute Pfad zur
-entschlüsselten Sammlung. Für `QUELLSTUFE` die Stufe der Sicherung einsetzen: `A` oder `B`.
+Lege einen neuen Ordner an und setze `DATEN` auf seinen vollständigen absoluten Pfad. Der Ordner
+muss neu sein und genügend Platz für die Sicherung haben.
 
 ```sh
-ARBEIT='<absoluter Pfad zum neuen Arbeitsverzeichnis>'
-SAMMLUNG='<absoluter Pfad zur entschlüsselten Sammlung>'
-QUELLSTUFE='<A oder B>'
+DATEN='<absoluter Pfad zu einem neuen Ordner>'
+mkdir -p "$DATEN/tmp"
+```
+
+Erstelle danach die künstliche Sicherung. Der Befehl baut die dafür benötigten lokalen Images und
+legt die Sammlung unter `$DATEN/quelle/sammlung` ab. Verwende die beiden unten gezeigten Image-Namen
+nicht für eigene Images.
+
+```sh
+ARCHIV_RESTORE_MANDANTEN='urinet vhf-gsk' \
+TMPDIR="$DATEN/tmp" \
+ARCHIV_RESTORE_PROBE_EXPORT_DIR="$DATEN/quelle" \
+ARCHIV_RESTORE_PROBE_API_IMAGE='archiv:restore-roundtrip-archiv-restore-uebung' \
+ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE='archiv:restore-roundtrip-kc-archiv-restore-uebung' \
+bash deploy/backup/restore-uebung-lokal.sh
+```
+
+Warte, bis der Befehl erfolgreich endet. Bei einer Fehlermeldung nicht mit der Wiederherstellung
+fortfahren. Die Sicherung ist künstlich; trotzdem darfst du sie nicht veröffentlichen.
+
+## Wiederherstellung ausführen
+
+`ARBEIT` muss auf einen neuen absoluten Pfad zeigen. `SAMMLUNG` ist der Pfad zur eben erstellten
+Sammlung. Für eine Sicherung aus Stufe A verwendest du `A`, für Stufe B `B`.
+
+```sh
+ARBEIT="$DATEN/arbeit"
+SAMMLUNG="$DATEN/quelle/sammlung"
+QUELLSTUFE='A'
 
 bash tools/restore_uebung.sh vorbereiten "$ARBEIT" "$SAMMLUNG" "$QUELLSTUFE"
 bash tools/restore_uebung.sh einspielen "$ARBEIT"
@@ -38,14 +58,27 @@ bash tools/restore_uebung.sh pruefen "$ARBEIT"
 bash tools/restore_uebung.sh aufraeumen "$ARBEIT"
 ```
 
-`vorbereiten` reserviert das feste Übungsprojekt und legt ausschliesslich lokale Wegwerf-Zugangsdaten an.
-`einspielen` lädt Datenbank und Objektketten ins Ziel und führt die bestehenden Restore-Prüfungen aus.
-`pruefen` wiederholt den Prüflauf je Mandant, prüft vorhandene Manifeste und öffnet ein Dokument über die
-geschützte Schnittstelle. Nur ein vollständig erfolgreicher Prüflauf meldet `BESTANDEN`. Bei
-`NICHT BESTANDEN` nennt die Ausgabe den fehlgeschlagenen Schritt; die Wiederherstellung gilt dann nicht als
-nachgewiesen.
+`vorbereiten` prüft die Sammlung und richtet das leere Ziel ein. `einspielen` stellt die Daten
+wieder her. `pruefen` kontrolliert beide Mandanten, den Prüflauf, die Manifeste und das Öffnen
+eines Dokuments. Nur die Meldung `BESTANDEN` bedeutet, dass alle Prüfungen erfolgreich waren.
+Bei `NICHT BESTANDEN` steht dahinter, welcher Schritt fehlgeschlagen ist. Nicht weiterarbeiten,
+bis die Ursache geklärt ist.
 
-Nach einem fehlgeschlagenen oder unterbrochenen Einspielen zuerst `aufraeumen` ausführen und die Übung mit einem
-neuen Arbeitsverzeichnis beginnen. Das Aufräumen entfernt nur Ressourcen mit der Markierung dieser Übung und die
-eigens angelegten Arbeitsdateien. Es löscht weder die Sammlung noch die lokalen Images. Falls das Aufräumen eine
-abweichende Markierung oder einen Fehler meldet, keine fremden Docker-Ressourcen entfernen.
+## Fehlerfälle kontrollieren
+
+Führe jeden Fehlerfall mit einer eigenen Kopie der Sammlung und einem neuen Arbeitsordner aus.
+Entferne für den ersten Fall eine in `index` aufgeführte Datei; verändere für den zweiten Fall
+den Inhalt einer anderen aufgeführten Datei. Die originale Sammlung bleibt dadurch unverändert.
+
+Starte für jede Kopie die Befehle `vorbereiten` und `einspielen` wie oben. Beide Fälle müssen mit
+`NICHT BESTANDEN` enden und einen verständlichen Grund nennen. Führe danach für den jeweiligen
+Arbeitsordner `aufraeumen` aus, bevor du den nächsten Fall startest. Eine fehlerhafte Probe gilt
+nicht als bestandene Wiederherstellung.
+
+## Aufräumen
+
+Nach einer erfolgreichen Prüfung oder einem Fehlerfall den zugehörigen Arbeitsordner mit
+`aufraeumen` entfernen. Das löscht nur Ressourcen, die zu dieser Übung gehören, sowie deren
+Wegwerf-Zugangsdaten. Die künstliche Sammlung und lokale Images bleiben erhalten. Entferne sie
+erst, wenn du sie nicht mehr brauchst, und lösche ausschliesslich die eigens dafür angelegten
+Ordner beziehungsweise Images.

@@ -108,7 +108,7 @@ class SicherungPaketRoundtripTest {
 
     private static final String QUELL_PRAEFIX = "urinet-archiv-a-";
     private static final String ZIEL_PRAEFIX = "urinet-archiv-p-";
-    private static final List<String> MANDANTEN = List.of("urinet", "fabian-aschwanden", "vhf-gsk");
+    private static final List<String> MANDANTEN = restoreMandanten();
     private static final String MANIFEST = "manifest/2026-01-01.json";
     private static final LocalDate MANIFEST_DATUM = LocalDate.of(2026, 1, 1);
     private static final byte[] ORIGINAL = ("%PDF-1.4\n% synthetisches Original\n"
@@ -178,6 +178,20 @@ class SicherungPaketRoundtripTest {
         KeyFactory factory = KeyFactory.getInstance("Ed25519");
         return new KeyPair(factory.generatePublic(new X509EncodedKeySpec(oeffentlichDer)),
                 factory.generatePrivate(new PKCS8EncodedKeySpec(privatDer)));
+    }
+
+    private static List<String> restoreMandanten() {
+        String auswahl = System.getProperty("archiv.restore.mandanten");
+        if (auswahl == null || auswahl.isBlank()) {
+            return List.of("urinet", "fabian-aschwanden", "vhf-gsk");
+        }
+        List<String> mandanten = Arrays.stream(auswahl.split(",", -1)).map(String::strip).toList();
+        if (mandanten.size() < 2 || mandanten.stream().anyMatch(String::isEmpty)
+                || mandanten.stream().distinct().count() != mandanten.size()) {
+            throw new IllegalArgumentException("Mindestens zwei verschiedene Restore-Mandanten sind nötig.");
+        }
+        mandanten.forEach(code -> new MandantCode(code));
+        return mandanten;
     }
 
     private static String pemInhalt(String pem, String typ) {

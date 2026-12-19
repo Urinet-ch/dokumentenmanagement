@@ -5,7 +5,7 @@ trap 'printf "NICHT BESTANDEN: Der Schritt wurde unerwartet abgebrochen.\n" >&2'
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 projekt=archiv-restore-uebung
-sperre=/tmp/archiv-restore-uebung.lock
+sperre="$root/.restore-uebung.lock"
 basis="$root/deploy/backup/test/restore-compose.yml"
 zusatz="$root/deploy/backup/restore-uebung-ziel.yml"
 
