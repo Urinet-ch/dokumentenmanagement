@@ -253,12 +253,23 @@ def pruefe_compose(compose):
                 and bool((netze.get("werkzeuge") or {}).get("internal"))
                 and not dienst.get("network_mode")
             )
+        elif name == "sftp":
+            netz_gueltig = dienstnetze == {"web-archiv"} and not dienst.get("network_mode")
         else:
             netz_gueltig = "intern" in dienstnetze and dienstnetze <= set(netze)
+        if name == "migration":
+            ausgang = netze.get("migration-ausgang") or {}
+            netz_gueltig = (dienstnetze == {"intern", "migration-ausgang"}
+                            and "migration-ausgang" in netze
+                            and not ausgang.get("internal")
+                            and not ausgang.get("external")
+                            and not dienst.get("network_mode"))
+        elif "migration-ausgang" in dienstnetze:
+            netz_gueltig = False
         if not netz_gueltig:
             melde("DIENST_NETZ", ort, "Internes oder deklariertes Netz fehlt.")
-        if ("web-archiv" in dienstnetze) != (name in {"api", "kc", "sftp", "migration"}) or "web" in dienstnetze:
-            melde("WEB_ZUGRIFF", ort, "Nur API, Keycloak, SFTP und Migration müssen mit web-archiv verbunden sein.")
+        if ("web-archiv" in dienstnetze) != (name in {"api", "kc", "sftp"}) or "web" in dienstnetze:
+            melde("WEB_ZUGRIFF", ort, "Nur API, Keycloak und SFTP müssen mit web-archiv verbunden sein.")
         if dienst.get("ports"):
             melde("PORTS", ort, "Direkt veröffentlichte Ports sind nicht vorgesehen.")
         image = str(dienst.get("image", ""))
@@ -305,9 +316,9 @@ def pruefe_compose(compose):
 
     sftp = dienste.get("sftp", {})
     sftp_netze = set(sftp.get("networks") or [])
-    if sftp_netze != {"intern", "web-archiv"}:
+    if sftp_netze != {"web-archiv"}:
         melde("SFTP_NETZ", "services.sftp.networks",
-              "SFTP darf nur am internen Netz und am eigenen Traefik-Archiv-Netz hängen.")
+              "SFTP darf nur am eigenen Traefik-Archiv-Netz hängen.")
 
     sftp_labels = sftp.get("labels") or {}
     if isinstance(sftp_labels, list):
