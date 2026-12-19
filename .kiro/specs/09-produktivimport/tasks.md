@@ -15,7 +15,7 @@ Jede Aufgabe liefert für ihre Anforderungen Cucumber-Szenarien mit `@req-<x.y>`
 Aufgabe einen Fehlercode, einen Auftragstyp, ein Protokoll-Ereignis oder einen Konfigurationsschlüssel ein, trägt sie
 das im selben PR in Spec 01, design.md bzw. im Inventar von Spec 06, design.md nach, sonst werden
 `FehlercodeSpecTest` bzw. `EinstellungsInventarTest` rot. Alle Testdaten sind synthetisch; echte Belege erst nach
-Aufgabe 30.1.
+dem gesonderten Go nach Spec 01, 31.8.
 
 Kein Agent greift auf die VPS, das Infra-Repo der VPS, Secrets oder `.github/workflows/` zu und deployt nicht;
 solche Schritte sind Aufgaben **[Fabian]**, vorbereitet als Patch oder Anleitung im Repo.
@@ -42,6 +42,10 @@ Das Geschäftsjahr folgt dem Rechnungs- bzw. Belegdatum; das Steuerjahr wird dar
 **Entscheid Fabian 16.12.2026:** Der letzte Stufe-A-Deploy entfällt. Die in Spec 01,
 31.4 und 31.5 sowie Spec 13, 44.7 ausdrücklich verschobenen Nachweise folgen vor
 dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
+
+**Entscheid Fabian 19.12.2026:** Abweichend von der früheren Zeitplanung ist 29.10 kein Gate für Upload und Mail
+nach dem gesonderten Go für echte Belege. Der Scan-Eingang folgt erst nach erfolgreich ausgewertetem Probestapel;
+SFTP läuft weiter. Dies ist eine organisatorische Regel.
 
 ## Welle 27 — Entscheide, Grundlagen und Spike
 - [x] 27.1 Entscheide und Bestandsaufnahme [Fabian]
@@ -168,6 +172,8 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
   - Profile «Archiv Stapel» (`/stapel`, beidseitig lange Kante, Farbe 300 dpi, PDF mehrseitig), «Archiv Einzeln»
     (`/einzeln`), «Archiv Glas» (`/glas`, Vorlagenglas, einseitig); Dateiname ohne Inhaltsbezug (0.3).
   - Trennblätter je Art aus 27.5 auf farbiges Papier drucken.
+  - Entscheid Fabian 19.12.2026: Für den Start mit Upload und Mail nach dem Go nicht vorausgesetzt; für den
+    Probestapel 29.10 und den späteren Scan-Eingang weiterhin erforderlich.
   - _Anforderungen: 2.4, 6.3_
   - _Abhängig von: 27.5, 28.4_
 
@@ -317,6 +323,9 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
   - Probestapel nach 16.1 (synthetische Seiten, Trennblätter aus 27.5) in einem Testmandanten scannen; erwartete
     Dokumente und Seiten mit dem Stapelprotokoll vergleichen; Speichermessung nach 2.9.
   - Ergebnis in `docs/abnahme/09-probelauf.md`. **Gate Probelauf:** alle Dokumente korrekt, Bilanz stimmt.
+  - Entscheid Fabian 19.12.2026: Kein Gate für das Go zu echten Belegen über Upload und Mail. Der Scan-Eingang
+    wird erst nach erfolgreich ausgewertetem Probestapel genutzt; der SFTP-Dienst läuft weiter. Dies ist eine
+    organisatorische Regel, keine technische Sperre.
   - Vorbereitung: PR #843 (Generator, Erwartungsdatei, Vergleichswerkzeug und Abnahmevorlage).
   - _Anforderungen: 2.9, 16.1_
   - _Abhängig von: 28.6, 28.10, 29.1_
@@ -389,24 +398,29 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
     Produktivbetrieb, 5.5 Sicherung, oder die Änderung von 16.15 und 16.17 durch den Entscheid)»): Das Archiv läuft
     auf Stufe B auf der bestehenden VPS (Spec 01, 16.17); die Gates aus Spec 01, Welle 31 sind mit Betriebsnachweis
     erfüllt und das Go/No-go (Spec 01, 31.8) ist «Go». Ausnahme seit Entscheid Fabian 11.12.2026: 31.6 ist kein Gate.
-  - Probelauf mit wenigen echten Belegen auf Stufe B nach Go am 18.12.2026; Messung nach 3.10 bleibt erforderlich.
+  - Probelauf mit wenigen echten Belegen auf Stufe B nach dem gesonderten Go für echte Belege; Messung nach 3.10 bleibt erforderlich.
+  - Entscheid Fabian 19.12.2026: Upload und Mail sind ab diesem Go zulässig; Scan erst nach dem erfolgreich
+    ausgewerteten Probestapel 29.10. Der SFTP-Dienst läuft weiter; die Einschränkung ist organisatorisch.
   - Ergebnis in `docs/abnahme/09-echtbelege.md` (ohne Inhalte und Nummern echter Belege).
   - _Anforderungen: 3.10, 16.2_
-  - _Abhängig von: 29.10, Spec 01: 31.8_
+  - _Abhängig von: Spec 01: 31.8; für Scan zusätzlich 29.10_
 
 - [ ] 30.2 Umstellung zum Stichtag [Fabian]
-  - Stichtag 18.12.2026; ab diesem Tag Web-/Handy-Upload, Generatoren, E-Mail, Mac-Eingangsordner und Scan-Eingang ohne Datumssperre für Belege jedes Datums aktivieren, auch für ältere Nachzügler nach dem Bestandsimport.
+  - Stichtag 18.12.2026; die normalen Eingänge ohne Datumssperre für Belege jedes Datums aktivieren, auch für ältere
+    Nachzügler nach dem Bestandsimport. Für den zeitlich gestaffelten Start gilt der Entscheid vom 19.12.2026 unten.
   - Die Prüfsummen- und fachliche Dublettenprüfung für Web-/Handy-Upload und Scan beibehalten; gleiche SHA-256 als `DUBLETTE`, fachliche Treffer als Warnung melden, nie automatisch verwerfen.
   - Geschäftsjahr nach Rechnungs- bzw. Belegdatum zuordnen und Steuerjahr daraus änderbar vorbelegen, nicht aus dem Eingangs- oder Importdatum; OD-15 bleibt zum bisherigen Termin.
   - Generatoren auf Archiv-Versand, Mac-Eingang einrichten, Weiterleitung an `<archiv-postfach>`, Scanprofile auf den
     Mandanten `urinet`.
+  - Entscheid Fabian 19.12.2026: Upload und Mail sind ab dem gesonderten Go 31.8 zulässig; Scan erst nach dem
+    erfolgreich ausgewerteten Probestapel 29.10. Der SFTP-Dienst läuft weiter; die Einschränkung ist organisatorisch.
   - _Anforderungen: 16.5, 16.8_
-  - _Abhängig von: 30.1, 30.2a_
+  - _Abhängig von: Spec 01: 31.8, 30.2a; für übrige Eingänge 30.1, für Scan zusätzlich 29.10_
 
 - [ ] 30.2a Jahresregel bei der Umstellung prüfen [Fabian] [QA]
   - Vor Aktivierung der normalen Eingänge den vor dem Go erbrachten Nachweis aus 29.11 prüfen: Geschäftsjahr nach Rechnungs- bzw. Belegdatum, Steuerjahr daraus vorbelegt und für begründete Korrekturen änderbar.
   - _Anforderungen: 16.8_
-  - _Abhängig von: 29.11, 30.1_
+  - _Abhängig von: 29.11; Prüfung vor dem gesonderten Go 31.8_
 
 - [ ] 30.3 Import des digitalen Bestands 2026 [Fabian] [QA]
   - Reihenfolge nach 16.3; je Quelle Trockenlauf, dann echter Lauf; Aliasse `<alias-startwerte>` vorher anlegen.

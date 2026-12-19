@@ -188,6 +188,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teil ohne Tags: Nachweise zugeordnet und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
   - Teil Webseiten-Schnittstelle und Chat: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
   - Teil Mandantenkontext: zusätzliche Teilnachweise für MF-01 und MF-03; die Aufgabe bleibt offen.
+  - Abgleich 19.12.2026: Von 46 Fällen sind 40 für automatische Tests vorgesehen und jeweils mit mindestens einem
+    Teilnachweis zugeordnet; sechs sind anders nachzustellen. Eine vollständige Abdeckung ist damit nicht belegt.
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
@@ -215,7 +217,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 - [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
   - Nachprüfung 19.12.2026: SR-B12-03 bestanden, SR-B14-01 mit Betriebsnachweis belegt.
-    SR-B13-04: Alarmnachweis nicht erbracht und weiterhin offen. SR-B11-01: Beobachtung seit 19.12.2026 aktiv;
+    SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026).
+    SR-B11-01: Beobachtung seit 19.12.2026 aktiv;
     Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Entscheid Fabian
     19.12.2026); die übrigen Voraussetzungen bleiben bestehen. SR-B11-02: umgesetzt und ausgeliefert (19.12.2026),
     betriebliche Nachprüfung erfolgt.
@@ -473,7 +476,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 - [ ] 46.154 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
   - Entscheid Fabian 19.12.2026: angenommen bis zur ersten Löschung echter Daten. Bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten.
 - [ ] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
-  - Alarmnachweis am 19.12.2026 nicht erbracht; bleibt offen.
+  - angenommen (Fabian, 19.12.2026).
 - [x] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
   - Umgesetzt in PR #1293, nachgeprüft am 15.12.2026.
 - [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]

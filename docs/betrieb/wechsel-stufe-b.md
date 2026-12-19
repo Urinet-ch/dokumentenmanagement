@@ -34,7 +34,7 @@ Policy, Image-Übergabe und Netzkonfiguration des Werkzeug-Dienstes sowie den De
 Die tatsächlich verwendete Compose-Kopie des Probe-Gates und ihre Quellstufe bleiben vor der
 jeweiligen Probe separat zu prüfen.
 
-Vor dem Wechsel müssen die geltenden Nachweise und Freigaben zu 31.2–31.5, 31.10 und Spec 09, 29.10 vorliegen, ausgenommen die ausdrücklich auf vor den ersten echten Belegen verschobenen Nachweise. Auf dem
+Vor dem Wechsel müssen die geltenden Nachweise und Freigaben zu 31.2–31.5 und 31.10 vorliegen, ausgenommen die ausdrücklich auf vor den ersten echten Belegen verschobenen Nachweise. Entscheid Fabian 19.12.2026: 29.10 ist erst vor der Scan-Nutzung erforderlich; Upload und Mail sind ab dem gesonderten Go zulässig. SFTP läuft weiter; die Scan-Regel ist organisatorisch. Auf dem
 hier geprüften Repo-Stand sind 31.3, 31.12 und 31.13 in `tasks.md` abgehakt; 31.2, 31.4–31.6, 31.11, 31.14 und
 31.15 sind offen. Ein Aufgabenhaken ersetzt nicht den für diesen Wechsel nötigen Betriebsnachweis. Die lokale
 Vorbereitungsarbeit, ein CI-Lauf, eine gelesene Compose-Datei oder ein PR-Text gelten
@@ -76,7 +76,7 @@ hält Ist-Dauer, Ergebnis und Rollback-Entscheid je Schritt fest.
 
 | Termin / Schritt | Zuständig | Dauer | Abbruchkriterium | Rückweg / Rollback-Entscheid |
 | --- | --- | --- | --- | --- |
-| 16.12. Probelauf 29.10 und Wechselvoraussetzungen prüfen | Fabian / Infra / QA | offen; messen | Geltender Pflichtnachweis fehlt oder ist rot | Kein Wechsel; A nur mit Testdaten. Der A-Lauf für `urinet` genügte für den Wechsel; Zweitkopie und Restore-Abdeckung beider Mandanten auf B sind am 17.12. belegt, ergänzende Prüfungen bleiben offen. |
+| Wechselvoraussetzungen prüfen; Probelauf 29.10 vor Scan-Nutzung | Fabian / Infra / QA | offen; messen | Geltender Pflichtnachweis fehlt oder ist rot | Fehlender Probelauf sperrt Scan, nicht Upload und Mail nach Go. |
 | 16.12. Stufe A gestoppt | Fabian / Infra | 13:22 Uhr | Letzter A-Upload nicht belegt | Keine Bereinigung; Frist und Inventar prüfen. |
 | 17.12. Vorprüfung und Inventar; kein letzter A-Deploy nach Schritten 4–5 | Fabian / Infra / QA | offen; messen | Nachweis des A-Stopps, des letzten Uploads oder der freien A-Volumes fehlt | Vor Bereinigung abbrechen; bei neuer Schreibaktivität Frist neu bestimmen. |
 | 17.12. Frist und Freigabe nach Schritt 6 | Fabian / Infra | mindestens 24 Stunden seit letztem Upload und bis alle Sperren abgelaufen sind; tatsächliche Dauer belegen | Frist, Sperre oder Herkunft unklar; Freigabe fehlt | Keine Löschung; Eingänge geschlossen halten und Bereinigung verschieben. |
