@@ -472,6 +472,8 @@ jobs:
           persist-credentials: false
       - name: Prüfwerkzeuge (unittest)
         run: python3 -m unittest tools/test_pruefe_betriebsverweise.py tools/test_pruefe_regressionstest_zuordnung.py
+      - name: Workflow- und Betriebsskripte (tools/tests, unittest)
+        run: python3 -m unittest tools/tests/test_*.py
       - name: Betriebsverweise prüfen
         run: python3 tools/pruefe_betriebsverweise.py
       - name: Regressionstest-Zuordnung prüfen
