@@ -147,45 +147,6 @@ function istObjekt(wert: unknown): wert is Record<string, unknown> {
   return typeof wert === 'object' && wert !== null && !Array.isArray(wert);
 }
 
-const PROBE_GRUNDFELDER = [
-  'art',
-  'titel',
-  'datum',
-  'partnerName',
-  'belegnummer',
-  'richtung',
-  'betrag',
-  'waehrung',
-  'faelligkeit',
-  'vertraulichkeit',
-  'qrReferenz',
-  'tags',
-] as const;
-
-const PROBE_FINANZFELDER = new Set([
-  'belegnummer',
-  'richtung',
-  'betrag',
-  'waehrung',
-  'faelligkeit',
-  'qrReferenz',
-]);
-
-const PROBE_TECHNISCHE_FELDER = new Set([
-  'herkunft',
-  'qr',
-  'qrCode',
-  'partnerUid',
-  'partnerIban',
-  'partnerEmail',
-  'bittePruefen',
-  'steuerVorschlaege',
-  'probe',
-  'probeLauf',
-]);
-
-const PROBE_HERKUNFT_AUSSERHALB_KI = new Set(['DATEINAME', 'QR', 'QR_S1', 'LOKAL']);
-
 function probeWertVorhanden(wert: unknown): boolean {
   return (
     wert !== null &&
@@ -556,38 +517,22 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly mitFinanz = computed(() => this.art()?.gruppen.includes('finanz') ?? false);
   protected readonly probeFelder = computed(() => {
     if (!this.probe()) return [];
-    const finanzart = this.probeArt()?.gruppen.includes('finanz') ?? false;
-    const felder = new Set<string>(
-      PROBE_GRUNDFELDER.filter((feld) => finanzart || !PROBE_FINANZFELDER.has(feld)),
-    );
-    this.probeArt()?.kiFelder.forEach((feld) => felder.add(`zusatz.${feld}`));
-    const klassifikationen = this.probeKlassifikationenStatus();
-    if (klassifikationen.status === 'ok') {
-      klassifikationen.daten.art
-        .filter((feld) => feld.kiVorschlag)
-        .forEach((feld) => felder.add(`klassifikationen.${feld.code}`));
-    }
-    const herkunft = this.probeVorschlag()['herkunft'];
-    return [...felder]
-      .filter((feld) => {
-        const quelle = istObjekt(herkunft) ? herkunft[feld] : undefined;
-        return (
-          !PROBE_TECHNISCHE_FELDER.has(feld) &&
-          !(typeof quelle === 'string' && PROBE_HERKUNFT_AUSSERHALB_KI.has(quelle))
-        );
-      })
-      .map((feld) => ({
-        feld,
-        name: this.probeFeldName(feld),
-        wert: this.probeFeldWert(feld),
-        vorhanden: probeWertVorhanden(this.probeVorschlag()[feld]),
-      }));
+    return (this.dokument().probeFelder ?? []).map((feld) => ({
+      feld,
+      name: this.probeFeldName(feld),
+      wert: this.probeFeldWert(feld),
+      vorhanden: probeWertVorhanden(this.probeVorschlag()[feld]),
+    }));
   });
   protected readonly probeBewertungsfortschritt = computed(() => {
     const felder = this.probeFelder();
     const bewertungen = this.probeBewertungen();
     const bewertet = felder.filter((feld) => Object.hasOwn(bewertungen, feld.feld)).length;
-    return { bewertet, gesamt: felder.length, unvollstaendig: bewertet < felder.length };
+    return {
+      bewertet,
+      gesamt: felder.length,
+      unvollstaendig: this.dokument().probeFelder == null || bewertet < felder.length,
+    };
   });
   protected readonly zusatzFelder = computed(() =>
     schemaZusatzFelder(this.art()).filter((feld) => feld.name !== 'veroeffentlicht'),
@@ -1169,10 +1114,6 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
 
   protected bestaetigen(zusatz: Zusatz = {}): void {
     if (this.partnerNeuOffen()) return;
-    if (this.probe() && this.probeKlassifikationenStatus().status !== 'ok') {
-      this.imFormular(this.texte.klassifikationenFehler, []);
-      return;
-    }
     if (this.probeBewertungsfortschritt().unvollstaendig && this.probe()) {
       this.imFormular(this.texte.probe.unvollstaendig, []);
       return;

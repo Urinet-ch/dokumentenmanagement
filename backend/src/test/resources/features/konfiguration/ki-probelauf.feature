@@ -117,6 +117,52 @@ Funktionalität: KI-Probelauf und Abnahmenachweis
     Und die berechtigte Person den Probelaufvorschlag mit vollständigen Bewertungen bestätigt
     Dann ist der Probelaufvorschlag bestätigt
 
+  @req-8.11 @req-8.12
+  Szenario: QR-Rechnung als Probe: bewerten und bestätigen
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Und der Betreiber startet einen Probelauf für den Mandanten
+    Und ein synthetischer Kontakt ist über seine UID bekannt
+    Und ein Beleg als gescanntes PDF mit synthetischen Rechnungsinformationen S1
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «ALT» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Dann die Probe-Feldliste schliesst die QR-Währung aus
+    Und der eindeutige Kontakt ist bei der Probe nicht verknüpft
+    Wenn die berechtigte Person den Probelaufvorschlag mit vollständigen Bewertungen bestätigt
+    Dann die Probe ist bestätigt und nur die gelieferten Felder sind bewertet
+
+  @req-8.11 @req-8.12
+  Szenario: Eine Probe mit Dateinamen-Regel wird mit den gelieferten Feldern bestätigt
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Und der Betreiber startet einen Probelauf für den Mandanten
+    Und ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-191»
+    Und die Dateinamen-Regel schlägt den Partner «Dateiname» vor
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-191» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Dann die Probe-Feldliste schliesst den Dateinamen-Partner aus
+    Wenn die berechtigte Person den Probelaufvorschlag mit vollständigen Bewertungen bestätigt
+    Dann die Probe ist bestätigt und nur die gelieferten Felder sind bewertet
+
+  @req-8.11 @req-8.12
+  Szenario: Eine Probe-Art ausserhalb des Laufs benötigt keine Feldbewertungen
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Und der Betreiber startet einen Probelauf für den Mandanten
+    Und ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-192»
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-192» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Und die Probe-Art liegt ausserhalb der gespeicherten Laufarten
+    Und die berechtigte Person den Probelaufvorschlag mit vollständigen Bewertungen bestätigt
+    Dann die Probe ist bestätigt und nur die gelieferten Felder sind bewertet
+
+  @req-8.11 @req-8.12
+  Szenario: Eine unzulässige Einzelbewertung wird abgelehnt
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Und der Betreiber startet einen Probelauf für den Mandanten
+    Und ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-193»
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-193» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Und die berechtigte Person ein fehlendes Probe-Feld als unverändert bewertet
+    Dann bleibt der Probelaufvorschlag unbestätigt
+
   @req-8.10 @req-8.13
   Szenario: Eine abgelaufene Frist verhindert eine neue Reservierung und einen Modellaufruf
     Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet

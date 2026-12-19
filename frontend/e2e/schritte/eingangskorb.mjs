@@ -412,6 +412,21 @@ Given(/^der Eingangskorb enthält:$/, function (tabelle) {
   this.archiv.eintraege = tabelle.hashes().map(dokumentAus);
 });
 
+const PROBE_FELDER = [
+  'art',
+  'titel',
+  'datum',
+  'partnerName',
+  'belegnummer',
+  'richtung',
+  'betrag',
+  'waehrung',
+  'faelligkeit',
+  'vertraulichkeit',
+  'qrReferenz',
+  'tags',
+];
+
 Given(/^der Vorschlag «([^»]+)» ist eine Probe aus Lauf «([^»]+)»$/, function (titel, laufId) {
   const dokument = this.archiv.eintraege.find(
     (eintrag) => eintrag.titel === titel || eintrag.dateiname === titel,
@@ -420,6 +435,7 @@ Given(/^der Vorschlag «([^»]+)» ist eine Probe aus Lauf «([^»]+)»$/, funct
   dokument.vorschlag ??= {};
   dokument.vorschlag.probe = true;
   dokument.vorschlag.probeLauf = laufId;
+  dokument.probeFelder = [...PROBE_FELDER];
 });
 
 Given('die Probe-Art und die korrigierte Art haben unterschiedliche KI-Felder', function () {
@@ -444,6 +460,11 @@ Given('die Probe-Art und die korrigierte Art haben unterschiedliche KI-Felder', 
     LIEFERANTENRECHNUNG: [{ klassifikation: 'probeKlasse', pflicht: false, standardWert: null }],
     QUITTUNG: [{ klassifikation: 'andereKlasse', pflicht: false, standardWert: null }],
   };
+  for (const dokument of this.archiv.eintraege) {
+    if (dokument.vorschlag?.probe && dokument.vorschlag.art === 'LIEFERANTENRECHNUNG') {
+      dokument.probeFelder.push('zusatz.probeFeld', 'klassifikationen.probeKlasse');
+    }
+  }
 });
 
 Given('das Archiv hat getrennte Probelauf-Einträge je Mandant', function () {
@@ -451,6 +472,7 @@ Given('das Archiv hat getrennte Probelauf-Einträge je Mandant', function () {
     const dokument = dokumentAus({ titel, art: 'QUITTUNG', datum: '2026-11-02' }, 0);
     dokument.vorschlag.probe = true;
     dokument.vorschlag.probeLauf = 'lauf-synthetisch';
+    dokument.probeFelder = [...PROBE_FELDER];
     return [dokument];
   };
   this.archiv.eintraegeJeMandant = new Map([

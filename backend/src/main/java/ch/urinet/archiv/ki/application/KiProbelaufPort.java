@@ -6,6 +6,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -21,6 +22,8 @@ public interface KiProbelaufPort {
     Optional<UUID> reservieren(UUID dokumentId, int konfigurationVersion);
 
     boolean darfAufrufen(MandantCode mandant, UUID laufId, UUID dokumentId, int konfigurationVersion);
+
+    List<String> bewertbareFelder(MandantCode mandant, UUID dokumentId);
 
     boolean bewerten(MandantCode mandant, UUID dokumentId, Map<String, Bewertung> bewertungen);
 

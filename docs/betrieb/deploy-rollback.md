@@ -105,6 +105,15 @@ das nach der ersten Nutzung:
 Kehrt das neuere Image zurück, übernimmt es den Stand wieder; Uploads aus der
 Zwischenzeit bleiben ohne Quelllauf.
 
+### Rückfall vor den Probelauf-Eingangskorb
+
+Vor dem Image-Rollback zuerst alle Probeläufe beenden und ausstehende Aufträge
+abarbeiten. Die benötigten Probelauf-Nachweise geschützt ausserhalb des Repos
+sichern. Danach Changeset `235-ki-probelauf-rueckwaerts` je betroffenem
+Mandanten mit Liquibase zurückrollen und erst anschliessend das Image wechseln.
+Das Zurückrollen entfernt die markierten Vorschläge; die Nachweise müssen zuvor
+gesichert sein. Ein Image-Rollback allein führt den Liquibase-Rollback nicht aus.
+
 ## Prüfung danach
 
 Rollback-Ergebnis und Containerzustand im Deploy-Protokoll prüfen, auch

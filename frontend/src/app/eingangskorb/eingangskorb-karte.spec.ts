@@ -455,6 +455,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
 
   it('bewertet bei nicht-finanzieller Probe-Art nur passende Felder und bestätigt vollständig', async () => {
     const probe = dokument({
+      probeFelder: ['art', 'titel', 'datum', 'partnerName', 'vertraulichkeit', 'tags'],
       vorschlag: {
         probe: true,
         probeLauf: 'lauf-1',
@@ -523,6 +524,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     });
     await zeigen(
       dokument({
+        probeFelder: ['art', 'zusatz.probeFeld', 'klassifikationen.probeKlasse'],
         vorschlag: {
           probe: true,
           probeLauf: 'lauf-1',
@@ -561,9 +563,46 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(Object.keys(anfrage.body.probeBewertungen).sort()).toEqual(schluessel.sort());
   });
 
-  it('bestätigt keine Probe, wenn ihre Klassifikationen nicht geladen werden konnten', async () => {
+  it('verwendet die Backend-Feldliste auch bei geänderter Konfiguration', async () => {
+    const art = { ...LIST_ART, kiFelder: ['neu'] };
     await zeigen(
-      dokument({ vorschlag: { probe: true, probeLauf: 'lauf-1', art: 'LIST' } }),
+      dokument({
+        probeFelder: ['art', 'zusatz.alt', 'klassifikationen.frueher'],
+        vorschlag: { probe: true, probeLauf: 'lauf-1', art: 'LIST' },
+      }),
+      'inhaber',
+      [art],
+      {
+        LIST: {
+          alle: [],
+          art: [
+            {
+              code: 'inaktiv',
+              name: 'Inaktiv',
+              aktiv: false,
+              kiVorschlag: true,
+              mehrfach: false,
+              pflicht: false,
+              standardWert: null,
+              werte: [],
+            },
+          ],
+        },
+      },
+    );
+    await klicken(T.probe.pruefen);
+    const felder = [...element.querySelectorAll<HTMLElement>('[data-probe-feld]')].map(
+      (feld) => feld.dataset['probeFeld'],
+    );
+    expect(felder).toEqual(['art', 'zusatz.alt', 'klassifikationen.frueher']);
+  });
+
+  it('bestätigt mit der Backend-Feldliste, wenn die Klassifikationen der Probe-Art nicht laden', async () => {
+    await zeigen(
+      dokument({
+        probeFelder: ['art'],
+        vorschlag: { probe: true, probeLauf: 'lauf-1', art: 'LIST' },
+      }),
       'inhaber',
       [LIST_ART, { ...LIST_ART, code: 'ANDERE', name: 'Andere' }],
       { LIST: null },
@@ -573,9 +612,60 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     art.value = 'ANDERE';
     art.dispatchEvent(new Event('change'));
     await fixture.whenStable();
+    element.querySelector<HTMLInputElement>('[data-probe-feld="art"] input[type=radio]')!.click();
+    await fixture.whenStable();
+    await klicken(T.bestaetigen);
+    const anfrage = await antworten('/api/v1/dokumente/d1/bestaetigen', null, 202, 'Accepted');
+    expect(anfrage.body.probeBewertungen).toEqual({ art: 'UNVERAENDERT' });
+  });
+
+  it('bestätigt keine Probe, wenn die Klassifikationen der gewählten Art nicht laden', async () => {
+    await zeigen(
+      dokument({ probeFelder: [], vorschlag: { probe: true, probeLauf: 'lauf-1', art: 'LIST' } }),
+      'inhaber',
+      [LIST_ART],
+      { LIST: null },
+    );
+    await klicken(T.probe.pruefen);
+    const art = element.querySelector<HTMLSelectElement>('#d1-art')!;
+    art.value = 'LIST';
+    art.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
     await klicken(T.bestaetigen);
     expect(element.textContent).toContain(T.klassifikationenFehler);
     http.expectNone('/api/v1/dokumente/d1/bestaetigen');
+  });
+
+  it('bestätigt keine Probe, wenn ihre Feldliste fehlt', async () => {
+    await zeigen(
+      dokument({ vorschlag: { probe: true, probeLauf: 'lauf-1', art: 'LIST' } }),
+      'inhaber',
+      [LIST_ART],
+    );
+    await klicken(T.probe.pruefen);
+    await klicken(T.bestaetigen);
+    expect(element.textContent).toContain(T.probe.unvollstaendig);
+    http.expectNone('/api/v1/dokumente/d1/bestaetigen');
+  });
+
+  it('bestätigt eine Probe mit leerer Backend-Feldliste ohne Bewertungen', async () => {
+    await zeigen(
+      dokument({
+        probeFelder: [],
+        vorschlag: { probe: true, probeLauf: 'lauf-1', art: 'ENTFERNT' },
+      }),
+      'inhaber',
+      [LIST_ART],
+      { ENTFERNT: null },
+    );
+    await klicken(T.probe.pruefen);
+    const art = element.querySelector<HTMLSelectElement>('#d1-art')!;
+    art.value = 'LIST';
+    art.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    await klicken(T.bestaetigen);
+    const anfrage = await antworten('/api/v1/dokumente/d1/bestaetigen', null, 202, 'Accepted');
+    expect(anfrage.body.probeBewertungen).toEqual({});
   });
 
   it('zeigt den Vorschlag mit «bitte prüfen» und bestätigt in einem Tipp mit dem ganzen Body', async () => {
