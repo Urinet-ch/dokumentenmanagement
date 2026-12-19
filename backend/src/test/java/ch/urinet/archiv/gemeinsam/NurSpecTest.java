@@ -355,7 +355,6 @@ class NurSpecTest {
 
     /** Hilfsklassen, die Specs lesen: Nutzer ohne Eintrag in SPEC_TESTS nur mit Grund. */
     private static final java.util.Map<String, String> NUTZER_AUSSERHALB = java.util.Map.of(
-            "EinstellungsInventarTest", "ReqAbdeckungTest",
             // Cucumber-Schritt und KonfigurationSeedTest nutzen die Tabelle; der alte Name bleibt als CI-Kompatibilität
             // in SPEC_TESTS und erbt die Prüfungen aus KonfigurationSeedTest.
             "DokumentartSchritte", "DokumentartSeedTest",
@@ -376,6 +375,7 @@ class NurSpecTest {
     /**
      * Jede Testklasse mit einem Pfad nach .kiro/ oder docs/ steht in SPEC_TESTS; ist sie keine Testklasse (Hilfstyp wie
      * StammdatenTabelle, ReqAbdeckung), dann jeder ihrer Nutzer, ausser er steht mit Gegenstück in NUTZER_AUSSERHALB.
+     * Für eine Testklasse zählt nur ein Gegenstück, das alle ihre Prüfungen erbt: Ein Teil davon genügt nicht.
      * Sonst liefe ein neuer Spec-Test bei reinen Spec-Anpassungen nie (Review 13.11.2026).
      */
     @Test
@@ -413,7 +413,22 @@ class NurSpecTest {
             assertThat(nutzer).as("Nutzer von " + klasse).isNotEmpty().allSatisfy(n -> assertThat(
                     specTests.contains(n) || specTests.contains(NUTZER_AUSSERHALB.get(n)))
                     .as(n + " nutzt " + klasse + ", ist aber nicht in SPEC_TESTS").isTrue());
+            assertThat(nutzer.stream().filter(n -> n.endsWith("Test") && !specTests.contains(n)).toList())
+                    .as("Testklassen mit " + klasse + " ausserhalb von SPEC_TESTS").allSatisfy(n ->
+                            assertThat(quellen.get(NUTZER_AUSSERHALB.get(n))).contains("extends " + n + " "));
         }
+    }
+
+    /** Auch die Prüfskripte, die docs/ gegen den Code halten, laufen bei reinen Dokument-PRs. */
+    @Test
+    void dokumentPruefskripteLaufenImmer() throws IOException {
+        String ci = Files.readString(REPO.resolve(".github/workflows/ci.yml"), StandardCharsets.UTF_8);
+        Matcher job = Pattern.compile("\n  pruefwerkzeuge:\n(.*?)\n  [a-z-]+:\n", Pattern.DOTALL).matcher(ci);
+        assertThat(job.find()).isTrue();
+        assertThat(job.group(1)).contains("python3 tools/pruefe_betriebsverweise.py",
+                        "python3 tools/pruefe_regressionstest_zuordnung.py", "python3 tools/pruefe_kennzahlen_doku.py",
+                        "bash deploy/backup/test/restore-uebung-lokal-test.sh")
+                .doesNotContain("outputs.nur-spec", "    if:", "continue-on-error");
     }
 
     @Test
