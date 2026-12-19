@@ -30,6 +30,7 @@ class EinstellungsInventarTest {
                         "archiv.apps.urinet.ch",
                         "archiv.browser-backend",
                         "archiv.dump",
+                        "archiv.dump.age",
                         "archiv.endpunkt-inventar.generieren",
                         "archiv.einfuehrung",
                         "archiv.example.invalid",
