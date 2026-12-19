@@ -1,7 +1,6 @@
 package ch.urinet.archiv.protokoll.application;
 
 import ch.urinet.archiv.ablage.application.AblagePort;
-import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.ablage.domain.ManifestDatei;
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -13,19 +12,27 @@ import ch.urinet.archiv.protokoll.application.ManifestDaten.NeuesManifest;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Pruefdatei;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Zeitstempel;
 import ch.urinet.archiv.protokoll.domain.Jcs;
+import ch.urinet.archiv.protokoll.domain.ManifestEintrag;
+import ch.urinet.archiv.protokoll.domain.ManifestFenster;
 import ch.urinet.archiv.protokoll.domain.ManifestInhalt;
 import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
+import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.protokoll.domain.Pruefdaten;
 import ch.urinet.archiv.protokoll.domain.Pruefbericht;
+import ch.urinet.archiv.protokoll.domain.Vorher;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Übernimmt nach ausdrücklichem Auftrag nur fehlende DB-Einträge aus einer vollständig geprüften Manifestkette.
@@ -60,26 +67,38 @@ public class ManifestWiederherstellen {
         this.kontext = kontext;
     }
 
-    public Ergebnis ausfuehren(MandantCode mandant, LocalDate von, LocalDate bis, boolean uebernehmen) {
+    public Ergebnis ausfuehren(MandantCode mandant, LocalDate von, LocalDate bis, LocalDate stand, String wer,
+                              boolean uebernehmen) {
         if (bis.isBefore(von) || bis.toEpochDay() - von.toEpochDay() >= MAX_TAGE) {
             throw new Abgelehnt("Der Bereich muss ein bis sieben Tage umfassen");
         }
-        return kontext.mit(mandant, () -> ausfuehrenImKontext(mandant, von, bis, uebernehmen));
+        if (!stand.isBefore(von) || wer.isBlank() || wer.codePointCount(0, wer.length()) > 80
+                || wer.codePoints().anyMatch(Character::isISOControl)) {
+            throw new Abgelehnt("Wiederherstellungsstand oder ausführende Person ist ungültig");
+        }
+        return kontext.mit(mandant, () -> ausfuehrenImKontext(mandant, von, bis, stand, wer, uebernehmen));
     }
 
-    private Ergebnis ausfuehrenImKontext(MandantCode mandant, LocalDate von, LocalDate bis, boolean uebernehmen) {
+    private Ergebnis ausfuehrenImKontext(MandantCode mandant, LocalDate von, LocalDate bis, LocalDate stand,
+                                        String wer, boolean uebernehmen) {
         ManifestDaten.Sperre sperre = daten.sperren()
                 .orElseThrow(() -> new Abgelehnt("Ein anderer Manifestlauf ist aktiv"));
         try (sperre) {
-            List<NeuesManifest> manifeste = planen(mandant, von, bis);
-            if (uebernehmen) {
-                speichern.wiederherstellen(mandant, manifeste, von.minusDays(1), bis);
+            List<Plan> plaene = planen(mandant, von, bis);
+            List<Tag> tage = plaene.stream().map(Plan::tag).toList();
+            if (uebernehmen && tage.stream().noneMatch(Tag::abweichung)) {
+                throw new Abgelehnt("Kein Datenverlust festgestellt; den normalen Manifestlauf verwenden");
             }
-            return new Ergebnis(von, bis, manifeste.size(), uebernehmen);
+            Ergebnis ergebnis = new Ergebnis(von, bis, stand, tage, uebernehmen);
+            if (uebernehmen) {
+                speichern.wiederherstellen(mandant, plaene.stream().map(Plan::manifest).toList(), wer,
+                        ergebnis.beschreibung());
+            }
+            return ergebnis;
         }
     }
 
-    private List<NeuesManifest> planen(MandantCode mandant, LocalDate von, LocalDate bis) {
+    private List<Plan> planen(MandantCode mandant, LocalDate von, LocalDate bis) {
         Optional<ManifestStand> letzter = speichern.letztes();
         LocalDate erwartet = letzter.map(stand -> stand.datum().plusDays(1))
                 .orElseGet(() -> ManifestErzeugen.naechstes(Optional.empty(), () -> register.erstellt(mandant)));
@@ -90,16 +109,50 @@ public class ManifestWiederherstellen {
             throw new Abgelehnt("Der Bereich enthält noch nicht fällige Manifeste");
         }
         letzter.ifPresent(stand -> vorgaengerPruefen(mandant, stand));
-        Pruefbericht bericht = pruefen.pruefen(mandant, von, bis, false);
-        if (!bericht.ok() || bericht.anzahlGeprueft() != bis.toEpochDay() - von.toEpochDay() + 1) {
+        boolean folgeVorhanden = ablage.lesenManifest(mandant, bis.plusDays(1), ManifestTeil.JSON).isPresent();
+        LocalDate pruefBis = folgeVorhanden ? bis.plusDays(1) : bis;
+        Pruefbericht bericht = pruefen.pruefen(mandant, von, pruefBis, false);
+        if (!bericht.ok() || bericht.anzahlGeprueft() != pruefBis.toEpochDay() - von.toEpochDay() + 1) {
             throw new Abgelehnt("Die Manifeste oder ihre Signaturen und Verkettung bestehen die Prüfung nicht");
         }
-        List<NeuesManifest> manifeste = new ArrayList<>();
+        List<Plan> manifeste = new ArrayList<>();
         for (LocalDate datum = von; !datum.isAfter(bis); datum = datum.plusDays(1)) {
             if (speichern.stand(datum).isPresent()) {
                 throw new Abgelehnt("Ein Manifest im Bereich ist bereits in der Datenbank festgehalten");
             }
-            manifeste.add(manifest(mandant, datum));
+            NeuesManifest manifest = manifest(mandant, datum);
+            ManifestInhalt inhalt = manifest.inhalt();
+            ManifestSpeichern.Sammlung sammlung = speichern.sammeln(mandant,
+                    new ManifestFenster(datum, inhalt.von(), inhalt.bis()));
+            Map<String, ProtokollHash> aktuell = ManifestErzeugen.protokolle(sammlung.blaetter());
+            if (!ManifestSpeichern.PROTOKOLLE.containsAll(inhalt.protokolle().keySet())) {
+                throw new Abgelehnt("Unbekannte Protokolltabelle im Manifest " + datum);
+            }
+            Map<String, Anzahl> tabellen = new LinkedHashMap<>();
+            Map<String, List<Blatt>> gesicherteBlaetter = new LinkedHashMap<>();
+            for (String tabelle : ManifestSpeichern.PROTOKOLLE) {
+                ProtokollHash soll = inhalt.protokolle().get(tabelle);
+                ProtokollHash ist = aktuell.get(tabelle);
+                long sollAnzahl = soll == null ? 0 : soll.anzahl();
+                long istAnzahl = ist == null ? 0 : ist.anzahl();
+                boolean gleich = java.util.Objects.equals(soll, ist);
+                if (!gleich && istAnzahl >= sollAnzahl) {
+                    throw new Abgelehnt(datum + ": " + tabelle + " weicht ab (Soll " + sollAnzahl
+                            + ", Ist " + istAnzahl + "); manuelle Klärung erforderlich");
+                }
+                tabellen.put(tabelle, new Anzahl(sollAnzahl, istAnzahl, gleich));
+                if (gleich) {
+                    gesicherteBlaetter.put(tabelle, sammlung.blaetter().get(tabelle));
+                }
+            }
+            Set<DateiIdentitaet> bestand = sammlung.eintraege().stream()
+                    .map(DateiIdentitaet::aus).collect(Collectors.toSet());
+            List<ManifestEintrag> fehlende = inhalt.eintraege().stream()
+                    .filter(e -> !bestand.contains(DateiIdentitaet.aus(e))).toList();
+            List<UUID> dokumente = fehlende.stream().map(ManifestEintrag::dokument).distinct().sorted().toList();
+            Tag tag = new Tag(datum, fehlende.size(), dokumente, tabellen);
+            manifeste.add(new Plan(new NeuesManifest(inhalt, manifest.json(), manifest.sig(),
+                    manifest.zeitstempel(), gesicherteBlaetter), tag));
         }
         return List.copyOf(manifeste);
     }
@@ -108,6 +161,10 @@ public class ManifestWiederherstellen {
         ManifestDatei abgelegt = teil(mandant, stand.datum(), ManifestTeil.JSON);
         if (!abgelegt.datei().sha256().equals(stand.sha256())) {
             throw new Abgelehnt("Das gespeicherte Vorgänger-Manifest stimmt nicht mit der Ablage überein");
+        }
+        Pruefbericht bericht = pruefen.pruefen(mandant, stand.datum(), stand.datum(), true);
+        if (!bericht.ok() || bericht.anzahlGeprueft() != 1) {
+            throw new Abgelehnt("Der Vorgänger stimmt nicht mit seinen festgehaltenen Nachweisen überein");
         }
     }
 
@@ -129,17 +186,25 @@ public class ManifestWiederherstellen {
                 || !ManifestSignatur.pruefen(schluessel.oeffentlich(), json.inhalt(), sig.inhalt())) {
             throw new Abgelehnt("Mandant, Datum oder Signatur des Manifests " + datum + " ist ungültig");
         }
-        List<Zeitstempel> stempel = stempel(mandant, datum, json.inhalt(), sig.inhalt());
+        Optional<Vorher> folge = ablage.lesenManifest(mandant, datum.plusDays(1), ManifestTeil.JSON)
+                .map(datei -> ManifestInhalt.aus(leser.objekt(datei.inhalt())).vorher());
+        List<String> dienste = folge.map(v -> v.zeitstempel().stream().map(z -> z.dienst()).toList())
+                .orElseGet(zeitstempel::dienste);
+        List<Zeitstempel> stempel = stempel(mandant, datum, json.inhalt(), sig.inhalt(), dienste);
         if (stempel.isEmpty()) {
             throw new Abgelehnt("Das Manifest " + datum + " hat keinen übernehmbaren Zeitstempel");
+        }
+        if (folge.isPresent() && !folge.get().equals(ManifestErzeugen.verweis(sig.datei().sha256(), stempel))) {
+            throw new Abgelehnt("Die Nachweise des Manifests " + datum + " stimmen nicht mit dem Folgemanifest überein");
         }
         return new NeuesManifest(inhalt, json.datei(), sig.datei(), stempel, Map.<String, List<Blatt>>of());
     }
 
-    private List<Zeitstempel> stempel(MandantCode mandant, LocalDate datum, byte[] json, byte[] sig) {
+    private List<Zeitstempel> stempel(MandantCode mandant, LocalDate datum, byte[] json, byte[] sig,
+                                     List<String> dienste) {
         List<Zeitstempel> stempel = new ArrayList<>();
         byte[] imprint = ManifestSignatur.imprint(json, sig);
-        for (String dienst : zeitstempel.dienste()) {
+        for (String dienst : dienste) {
             Optional<ManifestDatei> token = ablage.lesenManifest(mandant, datum, ManifestTeil.tsr(dienst));
             Optional<ManifestDatei> kette = ablage.lesenManifest(mandant, datum, ManifestTeil.kette(dienst));
             Optional<ManifestDatei> pruefdatei = pruefdatei(mandant, datum, dienst);
@@ -170,7 +235,40 @@ public class ManifestWiederherstellen {
                 .orElseThrow(() -> new Abgelehnt("Manifestteil " + teil.pfad(datum) + " fehlt"));
     }
 
-    public record Ergebnis(LocalDate von, LocalDate bis, int manifeste, boolean uebernommen) {
+    private record DateiIdentitaet(UUID dokument, String variante, int nr, String sha256) {
+        private static DateiIdentitaet aus(ManifestEintrag eintrag) {
+            return new DateiIdentitaet(eintrag.dokument(), eintrag.variante(), eintrag.nr(), eintrag.sha256());
+        }
+    }
+
+    private record Plan(NeuesManifest manifest, Tag tag) {
+    }
+
+    public record Anzahl(long soll, long ist, boolean gleich) {
+    }
+
+    public record Tag(LocalDate datum, int fehlendeDateien, List<UUID> dokumente, Map<String, Anzahl> tabellen) {
+        public boolean abweichung() {
+            return fehlendeDateien > 0 || tabellen.values().stream().anyMatch(a -> !a.gleich());
+        }
+
+        public String beschreibung() {
+            StringBuilder text = new StringBuilder(datum + ": fehlende Dateieinträge " + fehlendeDateien);
+            tabellen.forEach((name, anzahl) -> text.append("; ").append(name).append(" Soll ")
+                    .append(anzahl.soll()).append(" Ist ").append(anzahl.ist())
+                    .append(anzahl.gleich() ? "" : " (abweichend)"));
+            return text.toString();
+        }
+    }
+
+    public record Ergebnis(LocalDate von, LocalDate bis, LocalDate stand, List<Tag> tage, boolean uebernommen) {
+        public String beschreibung() {
+            String befund = tage.stream().anyMatch(Tag::abweichung)
+                    ? "Datenverlust seit " + stand.plusDays(1)
+                    : "Kein Datenverlust festgestellt; den normalen Manifestlauf verwenden";
+            return "Wiederherstellung auf Stand " + stand + "; " + befund + "; "
+                    + String.join("; ", tage.stream().map(Tag::beschreibung).toList());
+        }
     }
 
     public static final class Abgelehnt extends RuntimeException {

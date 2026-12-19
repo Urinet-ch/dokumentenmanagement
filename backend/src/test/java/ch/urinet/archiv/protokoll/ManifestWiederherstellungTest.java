@@ -127,12 +127,29 @@ class ManifestWiederherstellungTest {
         manifestieren(unveraendert, tagN);
         protokollzeile(wiederhergestellt, tagNPlusEins);
         protokollzeile(unveraendert, tagNPlusEins);
+        UUID dokument = archiviertesDokument(wiederhergestellt, tagNPlusEins);
         manifestieren(wiederhergestellt, tagNPlusEins);
         manifestieren(unveraendert, tagNPlusEins);
+        protokollzeile(wiederhergestellt, tagNPlusEins.plusDays(1));
+        manifestieren(wiederhergestellt, tagNPlusEins.plusDays(1));
         List<String> objekteVorher = TestAblage.versionen(wiederhergestellt.wert(), "manifest/");
         List<String> andererMandantVorher = TestAblage.versionen(unveraendert.wert(), "manifest/");
 
-        dumpStandWiederherstellen(wiederhergestellt, tagN);
+        dumpStandWiederherstellen(wiederhergestellt, tagN, false);
+        Pruefung ohneVerlustTrocken = manifestWiederherstellen(wiederhergestellt, tagNPlusEins,
+                tagNPlusEins.plusDays(1), tagN, false);
+        assertThat(ohneVerlustTrocken.exitCode()).as(ohneVerlustTrocken.stderr()).isZero();
+        assertThat(ohneVerlustTrocken.stdout()).contains("Kein Datenverlust", "normalen Manifestlauf",
+                tagNPlusEins + ": fehlende Dateieinträge 0", "zugriff_protokoll Soll 1 Ist 1")
+                .doesNotContain("Datenverlust seit");
+        Pruefung ohneVerlust = manifestWiederherstellen(wiederhergestellt, tagNPlusEins,
+                tagNPlusEins.plusDays(1), tagN, true);
+        assertThat(ohneVerlust.exitCode()).isEqualTo(1);
+        assertThat(ohneVerlust.stderr()).contains("Kein Datenverlust", "normalen Manifestlauf");
+        assertThat(manifestdaten(wiederhergestellt)).containsExactly(tagN);
+        assertThat(wiederherstellungsprotokoll(wiederhergestellt)).isEmpty();
+        dumpStandWiederherstellen(wiederhergestellt, tagN, true);
+        dokumentEntfernen(wiederhergestellt, dokument);
 
         assertThat(manifestdaten(wiederhergestellt)).containsExactly(tagN);
         assertThat(manifestdaten(unveraendert)).containsExactly(tagN, tagNPlusEins);
@@ -140,12 +157,12 @@ class ManifestWiederherstellungTest {
                 objekteVorher);
 
         Pruefung datenbankPruefung = manifestPruefen(wiederhergestellt, tagN, tagNPlusEins, false);
-        assertThat(datenbankPruefung.exitCode()).as(datenbankPruefung.stdout() + datenbankPruefung.stderr()).isZero();
-        assertThat(datenbankPruefung.stdout()).contains("Ergebnis: gültig")
+        assertThat(datenbankPruefung.exitCode()).as(datenbankPruefung.stdout() + datenbankPruefung.stderr()).isEqualTo(1);
+        assertThat(datenbankPruefung.stdout()).contains("Ergebnis: Fehler gefunden")
                 .contains("Manifest ist in der Datenbank nicht festgehalten");
         assertThat(datenbankPruefung.stderr()).isEmpty();
 
-        Pruefung ablagePruefung = manifestPruefen(wiederhergestellt, tagN, tagNPlusEins, true);
+        Pruefung ablagePruefung = manifestPruefen(wiederhergestellt, tagN, tagNPlusEins.plusDays(1), true);
         assertThat(ablagePruefung.exitCode()).as(ablagePruefung.stdout() + ablagePruefung.stderr()).isZero();
         assertThat(ablagePruefung.stdout()).contains("Ergebnis: gültig")
                 .contains("festgehaltene Zeitstempel ohne Datenbank nicht bestimmbar (kein Folgemanifest)");
@@ -166,39 +183,91 @@ class ManifestWiederherstellungTest {
         assertThat(MandantProvisionierungTestadapter.aufFrischemThread(ueberwachung::pruefen)).isPositive();
         assertThat(alarmOffen(wiederhergestellt, tagNPlusEins)).isTrue();
 
+        assertThat(wiederherstellenKommando(List.of("wiederherstellen", "kein-datum", "--mandant",
+                wiederhergestellt.wert(), "--stand", tagN.toString(), "--wer", "Probe", "--trockenlauf")).exitCode())
+                .isEqualTo(2);
+        assertThat(wiederherstellenKommando(List.of("wiederherstellen", tagNPlusEins.toString(), "--mandant",
+                wiederhergestellt.wert(), "--stand", tagN.toString(), "--trockenlauf")).exitCode()).isEqualTo(2);
+        assertThat(manifestWiederherstellen(wiederhergestellt, tagNPlusEins, tagNPlusEins.plusDays(7), tagN, false)
+                .stderr()).contains("ein bis sieben Tage");
+        try (Connection verbindung = datenbank.getConnection();
+                PreparedStatement sperre = verbindung.prepareStatement(
+                        "select pg_advisory_xact_lock(hashtextextended(?, 0))")) {
+            verbindung.setAutoCommit(false);
+            sperre.setString(1, "manifest:" + wiederhergestellt.schema());
+            sperre.execute();
+            Pruefung belegt = manifestWiederherstellen(wiederhergestellt, tagNPlusEins, tagNPlusEins, tagN, true);
+            assertThat(belegt.exitCode()).isEqualTo(1);
+            assertThat(belegt.stderr()).contains("anderer Manifestlauf ist aktiv");
+            verbindung.rollback();
+        }
+
         List<String> objekteVorTrockenlauf = TestAblage.versionen(wiederhergestellt.wert(), "manifest/");
-        Pruefung trockenlauf = manifestWiederherstellen(wiederhergestellt, tagNPlusEins, false);
+        Pruefung trockenlauf = manifestWiederherstellen(wiederhergestellt, tagNPlusEins,
+                tagNPlusEins.plusDays(1), tagN, false);
         assertThat(trockenlauf.exitCode()).as(trockenlauf.stdout() + trockenlauf.stderr()).isZero();
-        assertThat(trockenlauf.stdout()).contains("Trockenlauf gültig").contains("keine Änderung");
+        assertThat(trockenlauf.stdout()).contains("Trockenlauf", "keine Änderung", "Datenverlust seit " + tagNPlusEins,
+                tagNPlusEins + ": fehlende Dateieinträge 1", "zugriff_protokoll Soll 1 Ist 0",
+                tagNPlusEins.plusDays(1) + ": fehlende Dateieinträge 0", dokument.toString());
         assertThat(manifestdaten(wiederhergestellt)).containsExactly(tagN);
         assertThat(TestAblage.versionen(wiederhergestellt.wert(), "manifest/"))
                 .containsExactlyInAnyOrderElementsOf(objekteVorTrockenlauf);
         assertThat(wiederherstellungsprotokoll(wiederhergestellt))
                 .isEmpty();
 
-        Pruefung uebernahme = manifestWiederherstellen(wiederhergestellt, tagNPlusEins, true);
+        Pruefung uebernahme = manifestWiederherstellen(wiederhergestellt, tagNPlusEins, tagNPlusEins, tagN, true);
         assertThat(uebernahme.exitCode()).as(uebernahme.stdout() + uebernahme.stderr()).isZero();
         assertThat(uebernahme.stdout()).contains("Wiederherstellung auf Stand " + tagN);
-        assertThat(manifestdaten(wiederhergestellt)).containsExactly(tagN, tagNPlusEins);
+        Pruefung zweiteUebernahme = manifestWiederherstellen(wiederhergestellt, tagNPlusEins.plusDays(1),
+                tagNPlusEins.plusDays(1), tagN, true);
+        assertThat(zweiteUebernahme.exitCode()).as(zweiteUebernahme.stdout() + zweiteUebernahme.stderr()).isZero();
+        assertThat(zweiteUebernahme.stdout()).contains("Wiederherstellung auf Stand " + tagN,
+                "Datenverlust seit " + tagNPlusEins);
+        assertThat(manifestdaten(wiederhergestellt)).containsExactly(tagN, tagNPlusEins, tagNPlusEins.plusDays(1));
         assertThat(TestAblage.versionen(wiederhergestellt.wert(), "manifest/"))
                 .containsExactlyInAnyOrderElementsOf(objekteVorTrockenlauf);
-        assertThat(wiederherstellungsprotokoll(wiederhergestellt))
-                .containsExactly("Wiederherstellung auf Stand " + tagN + "; Manifeste bis " + tagNPlusEins
-                        + " aus der Ablage übernommen");
-        Pruefung nachUebernahme = manifestPruefen(wiederhergestellt, tagN, tagNPlusEins, false);
+        List<String> protokoll = wiederherstellungsprotokoll(wiederhergestellt);
+        assertThat(protokoll).hasSize(2).allSatisfy(eintrag -> assertThat(eintrag)
+                .contains("Wiederherstellung auf Stand " + tagN, "Datenverlust seit " + tagNPlusEins,
+                        "zugriff_protokoll Soll 1 Ist 0", "dokument_version Soll 0 Ist 0",
+                        "wissensseite_version Soll 0 Ist 0", "wissens_log Soll 0 Ist 0"));
+        assertThat(protokoll.getFirst()).contains(tagNPlusEins + ": fehlende Dateieinträge 1");
+        assertThat(protokoll.getLast()).contains(tagNPlusEins.plusDays(1) + ": fehlende Dateieinträge 0");
+        assertThat(wiederherstellungWer(wiederhergestellt)).containsExactly("betreiber:Probe", "betreiber:Probe");
+        Pruefung nachUebernahme = manifestPruefen(wiederhergestellt, tagN, tagNPlusEins.plusDays(1), false);
         assertThat(nachUebernahme.exitCode()).as(nachUebernahme.stdout() + nachUebernahme.stderr()).isZero();
         assertThat(nachUebernahme.stdout()).contains("Ergebnis: gültig")
                 .doesNotContain("Manifest ist in der Datenbank nicht festgehalten");
 
-        protokollzeile(wiederhergestellt, tagNPlusEins.plusDays(1));
-        manifestieren(wiederhergestellt, tagNPlusEins.plusDays(1));
-        assertThat(manifestdaten(wiederhergestellt)).containsExactly(tagN, tagNPlusEins, tagNPlusEins.plusDays(1));
-        assertThat(prueflaufAbweichungen(wiederhergestellt, laufId)).contains("MANIFEST_EINTRAG_FEHLT");
-        assertThat(alarmOffen(wiederhergestellt, tagNPlusEins)).isTrue();
+        assertThat(manifestWiederherstellen(wiederhergestellt, tagNPlusEins, tagNPlusEins.plusDays(1), tagN, true)
+                .exitCode()).isEqualTo(1);
+        UUID neuerLauf = MandantProvisionierungTestadapter.aufFrischemThread(
+                () -> prueflaufStarten.starten(wiederhergestellt, Optional.empty()).orElseThrow());
+        auftraege.abarbeiten();
+        assertThat(neuerLauf).isNotEqualTo(laufId);
+        assertThat(prueflaufPhase(wiederhergestellt, neuerLauf)).isEqualTo("ABGESCHLOSSEN");
+        assertThat(prueflaufAbweichungen(wiederhergestellt, neuerLauf))
+                .contains("MANIFEST_PRUEFSUMME", "MANIFEST_EINTRAG_OHNE_BESTAND");
+        MandantProvisionierungTestadapter.aufFrischemThread(ueberwachung::pruefen);
+        assertThat(alarmOffen(wiederhergestellt, tagNPlusEins)).isFalse();
+        protokollzeile(wiederhergestellt, tagNPlusEins.plusDays(2));
+        manifestieren(wiederhergestellt, tagNPlusEins.plusDays(2));
+        assertThat(manifestdaten(wiederhergestellt))
+                .containsExactly(tagN, tagNPlusEins, tagNPlusEins.plusDays(1), tagNPlusEins.plusDays(2));
 
         assertThat(manifestdaten(unveraendert)).containsExactly(tagN, tagNPlusEins);
         assertThat(TestAblage.versionen(unveraendert.wert(), "manifest/"))
                 .containsExactlyInAnyOrderElementsOf(andererMandantVorher);
+        protokollzeile(unveraendert, tagNPlusEins.plusDays(1));
+        manifestieren(unveraendert, tagNPlusEins.plusDays(1));
+        dumpStandWiederherstellen(unveraendert, tagN, true);
+        Pruefung mehrtaegig = manifestWiederherstellen(unveraendert, tagNPlusEins,
+                tagNPlusEins.plusDays(1), tagN, true);
+        assertThat(mehrtaegig.exitCode()).as(mehrtaegig.stdout() + mehrtaegig.stderr()).isZero();
+        assertThat(manifestdaten(unveraendert)).containsExactly(tagN, tagNPlusEins, tagNPlusEins.plusDays(1));
+        assertThat(wiederherstellungsprotokoll(unveraendert)).singleElement().asString()
+                .contains(tagNPlusEins + ": fehlende Dateieinträge 0",
+                        tagNPlusEins.plusDays(1) + ": fehlende Dateieinträge 0");
     }
 
     private MandantCode mandant(String code, LocalDate tagN) throws Exception {
@@ -267,7 +336,54 @@ class ManifestWiederherstellungTest {
         }
     }
 
-    private void dumpStandWiederherstellen(MandantCode mandant, LocalDate stand) throws Exception {
+    private UUID archiviertesDokument(MandantCode mandant, LocalDate datum) throws Exception {
+        UUID id = UUID.randomUUID();
+        try (Connection v = datenbank.getConnection();
+                PreparedStatement p = v.prepareStatement("insert into " + mandant.schema()
+                        + ".dokument (id, quelle, erstellt_von, status, archiviert) "
+                        + "values (?, 'UPLOAD', 'synthetisch', 'ARCHIVIERT', ?)");
+                PreparedStatement d = v.prepareStatement("insert into " + mandant.schema()
+                        + ".dokument_datei (dokument_id, nr, rolle, sha256, s3_schluessel, s3_version) "
+                        + "values (?, 1, 'ORIGINAL', ?, ?, 'v1')")) {
+            p.setObject(1, id);
+            p.setTimestamp(2, Timestamp.from(datum.atTime(12, 0).atZone(ZoneId.of("Europe/Zurich")).toInstant()));
+            p.executeUpdate();
+            d.setObject(1, id);
+            d.setString(2, "ab".repeat(32));
+            d.setString(3, "archiv/probe/" + id);
+            d.executeUpdate();
+        }
+        return id;
+    }
+
+    private void dokumentEntfernen(MandantCode mandant, UUID dokument) throws Exception {
+        try (Connection v = datenbank.getConnection()) {
+            v.setAutoCommit(false);
+            try (Statement s = v.createStatement()) {
+                s.execute("alter table " + mandant.schema() + ".dokument disable trigger user");
+                s.execute("alter table " + mandant.schema() + ".dokument_datei disable trigger user");
+                try (PreparedStatement p = v.prepareStatement(
+                        "delete from " + mandant.schema() + ".dokument_datei where dokument_id = ?")) {
+                    p.setObject(1, dokument);
+                    p.executeUpdate();
+                }
+                try (PreparedStatement p = v.prepareStatement(
+                        "delete from " + mandant.schema() + ".dokument where id = ?")) {
+                    p.setObject(1, dokument);
+                    p.executeUpdate();
+                }
+                s.execute("alter table " + mandant.schema() + ".dokument enable trigger user");
+                s.execute("alter table " + mandant.schema() + ".dokument_datei enable trigger user");
+                v.commit();
+            } catch (Exception e) {
+                v.rollback();
+                throw e;
+            }
+        }
+    }
+
+    private void dumpStandWiederherstellen(MandantCode mandant, LocalDate stand, boolean protokollEntfernen)
+            throws Exception {
         String schema = mandant.schema();
         try (Connection verbindung = datenbank.getConnection()) {
             verbindung.setAutoCommit(false);
@@ -291,11 +407,13 @@ class ManifestWiederherstellungTest {
                     p.setObject(1, stand);
                     p.executeUpdate();
                 }
-                try (PreparedStatement p = verbindung.prepareStatement(
-                        "delete from " + schema + ".zugriff_protokoll where zeit >= ?")) {
-                    p.setTimestamp(1, Timestamp.from(stand.plusDays(1).atStartOfDay(ZoneId.of("Europe/Zurich"))
-                            .toInstant()));
-                    p.executeUpdate();
+                if (protokollEntfernen) {
+                    try (PreparedStatement p = verbindung.prepareStatement(
+                            "delete from " + schema + ".zugriff_protokoll where zeit >= ?")) {
+                        p.setTimestamp(1, Timestamp.from(stand.plusDays(1).atStartOfDay(ZoneId.of("Europe/Zurich"))
+                                .toInstant()));
+                        p.executeUpdate();
+                    }
                 }
                 for (String tabelle : List.of("protokoll_blatt", "manifest_zeitstempel", "manifest",
                         "zugriff_protokoll")) {
@@ -380,12 +498,17 @@ class ManifestWiederherstellungTest {
         return new Pruefung(exitCode, ausgabe.toString(StandardCharsets.UTF_8), fehler.toString(StandardCharsets.UTF_8));
     }
 
-    private Pruefung manifestWiederherstellen(MandantCode mandant, LocalDate datum, boolean uebernehmen)
+    private Pruefung manifestWiederherstellen(MandantCode mandant, LocalDate von, LocalDate bis, LocalDate stand,
+                                             boolean uebernehmen)
             throws Exception {
+        return wiederherstellenKommando(List.of("wiederherstellen", von.toString(), bis.toString(), "--mandant",
+                mandant.wert(), "--stand", stand.toString(), "--wer", "Probe",
+                uebernehmen ? "--uebernehmen" : "--trockenlauf"));
+    }
+
+    private Pruefung wiederherstellenKommando(List<String> argumente) throws Exception {
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
-        List<String> argumente = List.of("wiederherstellen", datum.toString(), "--mandant", mandant.wert(),
-                uebernehmen ? "--uebernehmen" : "--trockenlauf");
         ExecutorService thread = Executors.newSingleThreadExecutor();
         int exitCode;
         try {
@@ -396,6 +519,18 @@ class ManifestWiederherstellungTest {
             thread.shutdownNow();
         }
         return new Pruefung(exitCode, ausgabe.toString(StandardCharsets.UTF_8), fehler.toString(StandardCharsets.UTF_8));
+    }
+
+    private List<String> wiederherstellungWer(MandantCode mandant) throws Exception {
+        try (Connection v = datenbank.getConnection(); Statement s = v.createStatement();
+                ResultSet r = s.executeQuery("select benutzer from " + mandant.schema()
+                        + ".zugriff_protokoll where aktion = 'WIEDERHERSTELLUNG' order by id")) {
+            List<String> personen = new ArrayList<>();
+            while (r.next()) {
+                personen.add(r.getString(1));
+            }
+            return personen;
+        }
     }
 
     private List<String> wiederherstellungsprotokoll(MandantCode mandant) throws Exception {

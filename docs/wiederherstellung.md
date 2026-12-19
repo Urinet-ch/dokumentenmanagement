@@ -341,9 +341,29 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    **Danach:** Exit `0`, alle aufgeführten Dateien `OK`. **Abweichung:** Bei fehlendem Marker,
    Manifest, Artefakt oder Prüfsummenfehler stoppen. Dies ist noch keine Signaturprüfung.
 
-   Bei intaktem Bucket ist der Abgleich der dort vorhandenen Tagesmanifeste mit einem älteren
-   wiederhergestellten Datenbankstand **offen**. Das Verfahren ist nicht beschrieben. Bis diese Abweichung
-   geklärt und geprüft ist, keine Freigabe erteilen.
+   **Manifest-Abgleich bei intaktem Bucket:** Erst Datenbank und Realm wie unten wiederherstellen; den
+   intakten Bucket unverändert lassen. Danach je Mandant den letzten in der Datenbank festgehaltenen
+   Manifesttag und den ursprünglichen Stand der Wiederherstellung ermitteln. Die ausführende Person und
+   diesen Stand im Vorfallprotokoll notieren. Zuerst für die fehlenden Tage direkt nach dem letzten
+   Datenbankmanifest einen Trockenlauf ausführen (höchstens sieben Tage je Aufruf):
+
+   ```sh
+   archiv manifest wiederherstellen <erster-tag> <letzter-tag> --mandant <code> \
+     --stand <urspruenglicher-stand> --wer <name> --trockenlauf
+   ```
+
+   Bei Fehlbestand nennt die Ausgabe «Datenverlust seit …», je Tag fehlende Dateieinträge und Soll/Ist der
+   Protokolltabellen sowie betroffene Dokument-IDs. Diese Angaben im Vorfallprotokoll festhalten. Bei
+   «Kein Datenverlust» den normalen Manifestlauf verwenden. Bei einer anderen Ablehnung oder einem
+   technischen Fehler stoppen und klären. Nur nach Prüfung des Trockenlaufs denselben Aufruf mit
+   `--uebernehmen` statt `--trockenlauf` ausführen; für weitere Tage wieder mit Trockenlauf beginnen und
+   denselben ursprünglichen `--stand` angeben. Der Bucket wird dabei nicht überschrieben.
+
+   Ist der jüngste Tag nur teilweise mit Zeitstempeln versehen und wird die Übernahme abgelehnt, auf den
+   Vortag zurückgehen bzw. den nächsten Lauf abwarten. Unmittelbar nach der Übernahme den regulären
+   Prüflauf veranlassen und seine Abweichungen prüfen; der manuelle Startweg im Produktivbetrieb ist
+   weiterhin offen (siehe oben), bis zum Nachweis keine Freigabe erteilen. Eine ältere App-Version kennt
+   die Protokollaktion `WIEDERHERSTELLUNG` möglicherweise nicht; vor einem Rückwechsel berücksichtigen.
 5. **Bucket-Kette zusammenstellen.** Der folgende Abgleich verwendet für jeden Eintrag im ausgewählten
    Lauf-Manifest einen Bucket-Snapshot mit passender Chiffrat-SHA-256, eigenem vollständigem Laufmarker
    und passendem Eintrag in dessen `SHA256SUMS`. Er prüft auch die Zuordnung der Pflichtartefakte des

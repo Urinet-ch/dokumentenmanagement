@@ -102,12 +102,11 @@ public class ManifestSpeichern {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void wiederherstellen(MandantCode mandant, List<NeuesManifest> manifeste, LocalDate stand, LocalDate bis) {
+    public void wiederherstellen(MandantCode mandant, List<NeuesManifest> manifeste, String wer, String beschreibung) {
         manifeste.forEach(daten::festhalten);
-        protokoll.schreiben(mandant, new ZugriffEintrag(Optional.empty(), Optional.empty(),
+        protokoll.schreiben(mandant, new ZugriffEintrag(Optional.of("betreiber:" + wer), Optional.empty(),
                 ProtokollAktion.WIEDERHERSTELLUNG, Optional.empty(), Optional.empty(),
-                new ProtokollDetails("Wiederherstellung auf Stand " + stand + "; Manifeste bis " + bis
-                        + " aus der Ablage übernommen", null, null)));
+                new ProtokollDetails(beschreibung, null, null)));
     }
 
     /** Reiht die übrigen Tage als neuen Auftrag ein, wenn ein Lauf seine Höchstzahl erreicht hat. */
