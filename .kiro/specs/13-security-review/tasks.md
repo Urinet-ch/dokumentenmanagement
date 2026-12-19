@@ -187,6 +187,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teil lokal vorbereitete Vorschläge: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
   - Teil ohne Tags: Nachweise zugeordnet und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
   - Teil Webseiten-Schnittstelle und Chat: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
+  - Teil Mandantenkontext: zusätzliche Teilnachweise für MF-01 und MF-03; die Aufgabe bleibt offen.
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
