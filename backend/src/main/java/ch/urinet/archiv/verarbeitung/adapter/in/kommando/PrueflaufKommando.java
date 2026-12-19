@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.kommando;
 
 import ch.urinet.archiv.ablage.domain.Stufe;
+import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
@@ -81,7 +82,7 @@ public class PrueflaufKommando {
             fehler.println(e.getMessage());
             return 3;
         } catch (JsonProcessingException | RuntimeException e) {
-            LOG.errorf("Prüflauf nicht abgeschlossen (ursache=%s)", e.getClass().getName());
+            LOG.errorf("Prüflauf nicht abgeschlossen (ursache=%s)", Ursachen.kette(e));
             fehler.println("Prüflauf fehlgeschlagen. Betriebsprotokoll prüfen und erneut versuchen.");
             return 3;
         }

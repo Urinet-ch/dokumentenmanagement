@@ -3,7 +3,19 @@
 Nach der Wiederherstellung für jeden betroffenen Mandanten einzeln den freigegebenen
 Bedienweg für Betreiberkommandos ohne Eigentümerzugriff verwenden (siehe
 [Admin-Kommandos](../../README.md#admin-kommandos-auf-der-vps)). Der kurzlebige Dienst
-`api` benötigt ausreichend freie Ressourcen; keine zweite JVM im laufenden Dienst starten.
+`api` benötigt zusätzlich bis zu 1024 MiB Speicher und 0.2 CPU. Zusammen mit den laufenden
+Diensten sind das 4064 MiB deklarierte Speicherlimits und damit mehr als das Budget von
+3040 MiB für den gleichzeitigen Betrieb. Vor dem Start den verfügbaren Speicher prüfen und
+sicherstellen, dass für den zusätzlichen Dienst und die übrigen Dienste genügend Reserve
+vorhanden ist; sonst nicht starten. Keine zweite JVM im laufenden Dienst starten.
+
+Der Lauf liest jede Datei; seine Dauer hängt vom Bestand ab und kann deutlich länger als
+bei anderen Betreiberkommandos sein. Die Mandanten nacheinander prüfen, nicht während eines
+Deploys, hoher OCR-Last oder einer Speichermessung. In einer wiederaufnehmbaren
+Terminal-Sitzung, z. B. mit `tmux`, starten; nach einer Unterbrechung die Sitzung wieder
+aufnehmen und den Abschluss sowie den Exit-Code kontrollieren. Läuft der manuelle Prüflauf
+zum geplanten Startzeitpunkt, versucht der Zeitplan den Start am nächsten Tag erneut;
+am letzten Tag des Monats kann der Monatslauf dadurch ausfallen.
 
 ```sh
 docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \

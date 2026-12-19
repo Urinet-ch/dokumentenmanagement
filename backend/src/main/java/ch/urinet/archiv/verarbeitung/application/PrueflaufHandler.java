@@ -187,7 +187,7 @@ public class PrueflaufHandler implements AuftragHandler {
         int teil = 0;
         while (stand.phase() != Phase.ABGESCHLOSSEN) {
             unterbrochen();
-            Sammler sammler = new Sammler(id, ++teil, true, true);
+            Sammler sammler = new Sammler(id, ++teil, true, !festhalten);
             Lauf lauf = new Lauf(id, stufe, teil - 1, stand, zaehler);
             Ergebnis ergebnis = switch (stand.phase()) {
                 case DATEIEN -> dateien(mandant, lauf, sammler);

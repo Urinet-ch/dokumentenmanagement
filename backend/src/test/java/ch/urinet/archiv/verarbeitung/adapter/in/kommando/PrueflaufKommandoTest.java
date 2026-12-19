@@ -1,5 +1,6 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.kommando;
 
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -66,7 +67,24 @@ class PrueflaufKommandoTest {
         assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Prüflauf").contains("bereits");
     }
 
+    @Test
+    void abbruchProtokolliertDieUrsachenketteOhneMeldungen() {
+        var kommando = kommando("B", null,
+                new IllegalStateException("Testwert", new IllegalArgumentException("weiterer Testwert")));
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            assertThat(kommando.ausfuehren(AUFRUF, stream(new ByteArrayOutputStream()),
+                    stream(new ByteArrayOutputStream()))).isEqualTo(3);
+            assertThat(log.volltext()).contains("java.lang.IllegalStateException <- java.lang.IllegalArgumentException")
+                    .doesNotContain("Testwert");
+        }
+    }
+
     private PrueflaufKommando kommando(String stufe, PrueflaufHandler.ErgebnisProbe ergebnis) {
+        return kommando(stufe, ergebnis, null);
+    }
+
+    private PrueflaufKommando kommando(String stufe, PrueflaufHandler.ErgebnisProbe ergebnis,
+                                       RuntimeException fehler) {
         PrueflaufProbe prueflauf = new PrueflaufProbe(null, null) {
             @Override
             public PrueflaufHandler.ErgebnisProbe ausfuehren(MandantCode mandant) {
@@ -78,6 +96,9 @@ class PrueflaufKommandoTest {
             @Override
             public PrueflaufHandler.ErgebnisProbe ausfuehren(MandantCode mandant) {
                 assertThat(mandant).isEqualTo(CODE);
+                if (fehler != null) {
+                    throw fehler;
+                }
                 if (ergebnis == null) {
                     throw new PrueflaufSperre.Belegt();
                 }

@@ -13,6 +13,7 @@ import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Bekannt;
 import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Datei;
 import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Pruefdokument;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Bestand;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintraege;
@@ -149,6 +150,37 @@ class PrueflaufHandlerTest {
         assertThat(speicher.abweichungen).extracting(Abweichung::art).contains(Art.FREMDE_VERSION);
         assertThat(mails).containsExactly(ergebnis.laufId());
         assertThat(verlaengert).isNotEmpty();
+    }
+
+    @Test
+    void manuellerLaufProtokolliertPrueffehlerUndUnbrauchbaresManifest() throws Exception {
+        Speicher speicher = new Speicher(Stufe.B, 2);
+        fehler.put(SCHLUESSEL, new IllegalStateException("geheimer Testwert",
+                new IllegalArgumentException("weiterer Testwert")));
+        manifestInhalt.put(MANIFEST_DATUM, new Unbrauchbar(MANIFEST_DATUM, "synthetisch unbrauchbar"));
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            var ergebnis = handler(speicher).manuell(MANDANT);
+
+            assertThat(ergebnis.prueffehler()).isTrue();
+            assertThat(log.volltext()).contains(ergebnis.laufId().toString(), SCHLUESSEL,
+                    "java.lang.IllegalStateException <- java.lang.IllegalArgumentException",
+                    "synthetisch unbrauchbar");
+            assertThat(log.volltext()).doesNotContain("geheimer Testwert", "weiterer Testwert");
+        }
+    }
+
+    @Test
+    void probeProtokolliertWeiterhinNurKennungenBeiPrueffehlern() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        fehler.put(SCHLUESSEL, new IllegalStateException("synthetisch"));
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            var ergebnis = handler(speicher).probe(MANDANT);
+            assertThat(ergebnis.prueffehler()).isTrue();
+            assertThat(log.volltext()).contains("Prüfung fehlgeschlagen")
+                    .doesNotContain(SCHLUESSEL, "java.lang.IllegalStateException", "synthetisch");
+        }
     }
 
     @Test
