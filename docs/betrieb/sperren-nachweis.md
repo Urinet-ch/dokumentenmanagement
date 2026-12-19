@@ -1,8 +1,9 @@
 # A08: Nachweis der Object-Storage-Sperren
 
-**Status:** Anleitung; der Betriebsnachweis für jeden produktiven Mandanten steht aus. Die Prüfung
+**Status:** Anleitung; der Betriebsnachweis für jeden produktiven Mandanten steht aus. Die übrige Prüfung
 erfolgt vor den ersten echten Belegen durch Fabian und Infra. Dieser Text veranlasst keinen Zugriff
 auf den Objektspeicher. Ergebnisse gehören in den geschützten Abnahmenachweis, nicht ins Repository.
+Für A08 ist das Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; die Anbieter-Auskunft folgt nach dem Start.
 
 ## Vorhandene Nachweise
 
