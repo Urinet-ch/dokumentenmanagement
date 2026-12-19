@@ -426,13 +426,16 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
     @Transactional(Transactional.TxType.MANDATORY)
     public void annahmeProtokollieren(UUID laufId, String wer, List<String> felder) {
         String sql = "insert into " + schema()
-                + ".ki_probelauf_annahme (lauf_id, wer, felder) values (?, ?, cast(? as jsonb))";
+                + ".ki_probelauf_annahme (lauf_id, wer, felder) "
+                + "select id, ?, cast(? as jsonb) from " + schema() + ".ki_probelauf where id = ?";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement speichern = verbindung.prepareStatement(sql)) {
-            speichern.setObject(1, laufId);
-            speichern.setString(2, wer);
-            speichern.setString(3, JSON.writeValueAsString(felder));
-            speichern.executeUpdate();
+            speichern.setString(1, wer);
+            speichern.setString(2, JSON.writeValueAsString(felder));
+            speichern.setObject(3, laufId);
+            if (speichern.executeUpdate() != 1) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+            }
         } catch (SQLException | JsonProcessingException e) {
             throw new IllegalStateException("Annahme nicht protokolliert", e);
         }

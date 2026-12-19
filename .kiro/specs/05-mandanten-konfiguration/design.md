@@ -202,8 +202,8 @@ Version bei weiterhin `kiFreigegeben = false` keine weiteren KI-Vorschläge. Das
 `archiv mandant ki-probelauf bereinigen <code>` zählt markierte Vorschläge je Mandant und setzt sie nur mit
 `--ausfuehren` auf `null`; Zuordnungen, Bewertungen und Ereignisse bleiben erhalten. Bei offenen Läufen bricht die
 Ausführung ab; der Trockenlauf meldet deren Zahl. Der vollständige Ablauf mit Kontrolle steht in
-`docs/betrieb/deploy-rollback.md`. Changeset 240 bewahrt die Annahmen beim Liquibase-Rollback; seine Verknüpfung
-verhindert einen anschliessenden Rollback von Changeset 229, solange die Annahmetabelle besteht.
+`docs/betrieb/deploy-rollback.md`. Changeset 240 bewahrt die Annahmen beim Liquibase-Rollback auch dann, wenn
+Changeset 229 anschliessend zurückgerollt wird. Die Zuordnung zum Lauf wird beim Protokollieren geprüft.
 Eine alte Oberfläche darf Probevorschläge nicht als normale Vorschläge zur automatischen
 Übernahme anbieten.
 

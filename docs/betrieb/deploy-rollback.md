@@ -134,8 +134,8 @@ nicht fortsetzen. Das Kommando entfernt nur `ki_vorschlag` mit dem Schlüssel
 `probeLauf`; reguläre Vorschläge, Bewertungen, Laufdaten und Ereignisse bleiben.
 Danach kann das Image über den Deploy-Rückfall gewechselt werden. Das Schema
 bleibt dabei unverändert; ein Image-Rollback führt keinen Liquibase-Rollback aus.
-Ein zusätzlicher Rollback von Changeset `229` gehört nicht zu diesem Ablauf;
-die erhaltene Annahmetabelle aus Changeset `240` verweist auf die Laufdaten.
+Ein zusätzlicher Rollback von Changeset `229` entfernt Laufdaten und Bewertungen und gehört nicht zu diesem Ablauf;
+die Annahmen aus Changeset `240` bleiben erhalten.
 
 ## Prüfung danach
 

@@ -70,12 +70,19 @@ class KiProbelaufMigrationTest {
             try {
                 aendern(verbindung, schema, "updateCount", CHANGELOG);
                 aendern(verbindung, schema, "updateCount", RUECKWAERTS);
+                aendern(verbindung, schema, "updateCount", ANNAHME);
                 verbindung.commit();
                 assertThat(OBJEKTE).allSatisfy(objekt -> assertThat(vorhanden(verbindung, schema, objekt)).isTrue());
                 assertThat(vorhanden(verbindung, schema, "dokument")).isTrue();
                 befuellen(verbindung, schema);
+                try (Statement sql = verbindung.createStatement()) {
+                    sql.executeUpdate("insert into " + schema
+                            + ".ki_probelauf_annahme (lauf_id, wer, felder) "
+                            + "select id, 'test', '[\"titel\"]'::jsonb from " + schema + ".ki_probelauf");
+                }
                 verbindung.commit();
 
+                aendern(verbindung, schema, "rollbackCount", ANNAHME);
                 aendern(verbindung, schema, "rollbackCount", RUECKWAERTS);
                 verbindung.commit();
                 assertThat(OBJEKTE).allSatisfy(objekt -> assertThat(vorhanden(verbindung, schema, objekt)).isTrue());
@@ -87,9 +94,15 @@ class KiProbelaufMigrationTest {
                 assertThat(vorhanden(verbindung, schema, "dokument")).isTrue();
                 assertThat(vorschlagIstNull(verbindung, schema, PROBE_DOKUMENT)).isTrue();
                 assertThat(vorschlagIstNull(verbindung, schema, NORMALES_DOKUMENT)).isFalse();
+                try (Statement sql = verbindung.createStatement();
+                     ResultSet zeile = sql.executeQuery("select count(*) from " + schema + ".ki_probelauf_annahme")) {
+                    assertThat(zeile.next()).isTrue();
+                    assertThat(zeile.getInt(1)).isEqualTo(1);
+                }
 
                 aendern(verbindung, schema, "updateCount", CHANGELOG);
                 aendern(verbindung, schema, "updateCount", RUECKWAERTS);
+                aendern(verbindung, schema, "updateCount", ANNAHME);
                 verbindung.commit();
                 assertThat(OBJEKTE).allSatisfy(objekt -> assertThat(vorhanden(verbindung, schema, objekt)).isTrue());
             } finally {

@@ -7,7 +7,7 @@
         <sql>
             create table if not exists ki_probelauf_annahme (
                 id bigint generated always as identity primary key,
-                lauf_id uuid not null references ki_probelauf(id),
+                lauf_id uuid not null,
                 wer text not null,
                 zeit timestamptz not null default now(),
                 felder jsonb not null check (jsonb_typeof(felder) = 'array')
