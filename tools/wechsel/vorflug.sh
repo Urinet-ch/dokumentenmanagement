@@ -42,6 +42,7 @@ benoetigte_vars=$(grep -o 'vars\.[A-Z0-9_]*' "$workflow" | sed 's/vars\.//' | so
 
 lesen() { "$gh_bin" "$@" 2>/dev/null; }
 hat_secrets=$( { lesen secret list ${repo_args[@]+"${repo_args[@]}"}; lesen secret list --env "$umgebung" ${repo_args[@]+"${repo_args[@]}"}; } | namen_aus)
+hat_repo_vars=$(lesen variable list ${repo_args[@]+"${repo_args[@]}"} | namen_aus)
 hat_vars=$( { lesen variable list ${repo_args[@]+"${repo_args[@]}"}; lesen variable list --env "$umgebung" ${repo_args[@]+"${repo_args[@]}"}; } | namen_aus)
 [[ -n $hat_secrets ]] || { echo "FEHLT: GitHub-Secrets nicht lesbar (gh angemeldet? Rechte?)." >&2; exit 2; }
 
@@ -51,7 +52,10 @@ for name in $benoetigte_secrets; do
   else melden FEHLT "Secret $name" "fehlt; der Deploy bricht ab."; fi
 done
 for name in $benoetigte_vars; do
-  if grep -qx "$name" <<< "$hat_vars"; then melden OK "Variable $name" "vorhanden."
+  # Den Schalter liest die Job-Bedingung, sie kennt nur Variablen des Repos, nicht die der Umgebung
+  if [[ $name == DEPLOY_AKTIV ]] && ! grep -qx "$name" <<< "$hat_repo_vars"; then
+    melden FEHLT "Variable $name" "fehlt als Repo-Variable; GitHub überspringt den Deploy."
+  elif grep -qx "$name" <<< "$hat_vars"; then melden OK "Variable $name" "vorhanden."
   elif [[ $OPTIONAL_VARS == *" $name "* ]]; then melden HINWEIS "Variable $name" "nicht gesetzt (optional; Standardwert gilt)."
   else melden FEHLT "Variable $name" "fehlt; der Deploy bricht ab."; fi
 done

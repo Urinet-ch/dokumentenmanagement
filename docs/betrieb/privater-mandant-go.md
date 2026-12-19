@@ -71,8 +71,8 @@ Die Anlage nicht wiederholen.
 6. **Benachrichtigungen:** Es gibt einen gemeinsamen Alarm-Empfänger für alle Mandanten
    (Entscheid Fabian 15.12.2026): Das Secret `ARCHIV_ALARM_EMPFAENGER_URINET` der Umgebung `produktion` gilt auch für
    `fabian-aschwanden` (Prod-Konfiguration `archiv.benachrichtigung.empfaenger.fabian-aschwanden`
-   liest dieselbe Variable). Eine eigene Variable und ein eigener Workflow-Patch entfallen. Leer
-   heisst weiter nur Log. Zustellung separat prüfen und Empfängerwerte
+   liest denselben Wert). Ein eigenes Secret und ein eigener Workflow-Patch entfallen. Das Secret
+   ist Pflicht: Fehlt es, bricht der Deploy ab. Zustellung separat prüfen und Empfängerwerte
    nicht hier eintragen.
 7. **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die
    [öffentliche Probe](./go-probe.md) ausführen. Liveness ersetzt die interne Readiness-Prüfung nicht.

@@ -39,11 +39,14 @@ class VorflugTest(unittest.TestCase):
         self.compose = self.root / "compose.yml"
         self.compose.write_text("services:\n  api:\n    environment:\n      ARCHIV_STUFE: B\n", encoding="utf-8")
 
-    def gh(self, secrets, variablen, werte):
+    def gh(self, secrets, variablen, werte, umgebungsvariablen=()):
         stub = self.root / "gh"
         zeilen = ["#!/usr/bin/env bash"]
         zeilen.append('case "$1 $2" in')
         zeilen.append("  'secret list') " + ("printf '%s\\t2026-12-15T00:00:00Z\\n' " + " ".join(f"'{s}'" for s in secrets) if secrets else ":") + " ;;")
+        if umgebungsvariablen:
+            zeilen.append("  'variable list') if [[ $* == *--env* ]]; then printf '%s\\tx\\n' "
+                          + " ".join(umgebungsvariablen) + "; else printf '%s\\tx\\n' " + " ".join(variablen) + "; fi ;;")
         zeilen.append("  'variable list') " + ("printf '%s\\t\\t2026-12-15T00:00:00Z\\n' " + " ".join(f"'{v}'" for v in variablen) if variablen else ":") + " ;;")
         zeilen.append("  'variable get') case \"$3\" in")
         for name, wert in werte.items():
@@ -54,9 +57,9 @@ class VorflugTest(unittest.TestCase):
         stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
         return stub
 
-    def laufen(self, secrets=None, variablen=None, werte=None, compose=None):
+    def laufen(self, secrets=None, variablen=None, werte=None, compose=None, umgebungsvariablen=()):
         stub = self.gh(SECRETS if secrets is None else secrets, VARS if variablen is None else variablen,
-                       WERTE if werte is None else werte)
+                       WERTE if werte is None else werte, umgebungsvariablen)
         env = dict(os.environ, VORFLUG_GH=str(stub), VORFLUG_COMPOSE=str(compose or self.compose))
         return subprocess.run(["bash", str(SKRIPT)], env=env, capture_output=True, text=True)
 
@@ -81,6 +84,15 @@ class VorflugTest(unittest.TestCase):
         erg = self.laufen(variablen=[v for v in VARS if v != "DEPLOY_AKTIV"])
         self.assertEqual(erg.returncode, 1)
         self.assertIn("FEHLT: Variable DEPLOY_AKTIV", erg.stdout)
+
+    def test_schalter_nur_in_der_umgebung_faellt_durch(self):
+        ohne = {name: wert for name, wert in WERTE.items() if name != "DEPLOY_AKTIV"}
+        erg = self.laufen(variablen=[v for v in VARS if v != "DEPLOY_AKTIV"], werte=ohne,
+                          umgebungsvariablen=["DEPLOY_AKTIV"])
+        self.assertEqual(erg.returncode, 1)
+        self.assertIn("FEHLT: Variable DEPLOY_AKTIV – fehlt als Repo-Variable", erg.stdout)
+        erg = self.laufen(umgebungsvariablen=["ARCHIV_SCAN_MANDANTEN"])
+        self.assertEqual(erg.returncode, 0, erg.stdout)
 
     def test_betriebswerte_sind_pflichtsecrets_und_keine_variablen(self):
         for name in BETRIEBSWERTE:

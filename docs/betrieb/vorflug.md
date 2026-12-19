@@ -17,7 +17,7 @@ Die Liste der benötigten Secrets und Variablen liest das Skript aus
 | `ARCHIV_DATA_KEY_VORHER` nicht gesetzt | `HINWEIS` (nur bei Datenschlüssel-Rotation nötig) |
 | Pflicht-Variable fehlt | `FEHLT`, Exit 1 |
 | Optionale Variable fehlt (Scan-Zuordnung, Geschäftsjahr-Liste, Sicherungsüberwachung) | `HINWEIS` |
-| `DEPLOY_AKTIV` nicht `true` | `FEHLT` (GitHub überspringt den Deploy sonst) |
+| `DEPLOY_AKTIV` fehlt als Repo-Variable oder ist nicht `true` | `FEHLT` (GitHub überspringt den Deploy sonst) |
 | `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` weder `true` noch `false` | `FEHLT` |
 | `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` keine gültige kommagetrennte Mandantenliste | `FEHLT` |
 | `ARCHIV_SCAN_MANDANTEN` ungültige Zuordnung | `FEHLT` (die Schlüsselzeilen je Benutzer prüft der Deploy selbst, das Secret ist nicht lesbar) |

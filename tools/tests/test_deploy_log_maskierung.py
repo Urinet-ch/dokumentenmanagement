@@ -84,6 +84,26 @@ class DeployLogMaskierungTest(unittest.TestCase):
         self.assertIn('scan_mandanten="${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}"', workflow)
         self.assertIn('if ($1 in benutzer) schluessel[$1] = 1', workflow)
 
+    def test_fehlende_und_leere_betriebswerte_brechen_mit_namen_ab(self):
+        schritt = self.workflow.split("      - name: Betriebswerte vorhanden\n", 1)[1].split("\n\n", 1)[0]
+        skript = textwrap.dedent(schritt.split("        run: |\n", 1)[1])
+        namen = re.findall(r"^          ([A-Z_]+): \$\{\{ secrets\.\1 \}\}$", schritt, re.MULTILINE)
+        self.assertEqual(6, len(namen))
+        werte = {name: f"beispielwert {name.lower()}" for name in namen}
+
+        def lauf(env):
+            return subprocess.run(["bash", "-e", "-c", skript], env={"PATH": os.environ["PATH"], **env},
+                                  text=True, capture_output=True)
+        self.assertEqual(0, lauf(werte).returncode)
+        for name in namen:
+            for leer in ("", "   ", " \t\n "):
+                with self.subTest(name=name, leer=leer):
+                    ergebnis = lauf({**werte, name: leer})
+                    self.assertEqual(1, ergebnis.returncode)
+                    self.assertEqual(1, len(ergebnis.stdout.splitlines()))
+                    self.assertIn(f"::error::{name} fehlt", ergebnis.stdout)
+                    self.assertNotIn("beispielwert", ergebnis.stdout)
+
     def test_maskierungsstep_steht_vor_ausgaben_und_bundle_listing_ist_gezaehlt(self):
         deploy = self.workflow[self.workflow.index("\n  deploy:\n"):]
         self.assertLess(

@@ -262,7 +262,9 @@ jobs:
           fehlt=0
           for name in INFOMANIAK_HOST INFOMANIAK_KNOWN_HOSTS INFOMANIAK_ANDERE_APPS_HEALTH \
             ARCHIV_ALARM_EMPFAENGER_URINET ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE ARCHIV_SFTP_ALLOWED_CIDRS; do
-            if [ -z "${!name}" ]; then
+            wert="${!name}"
+            # nur Leerraum zählt als fehlend
+            if [ -z "${wert//[[:space:]]/}" ]; then
               echo "::error::$name fehlt (Secret der Umgebung «produktion» setzen); kein Deploy."; fehlt=1
             fi
           done
