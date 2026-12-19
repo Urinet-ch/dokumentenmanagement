@@ -840,6 +840,19 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(eingaben[0].value).toBe('2024');
 
     fixture.componentRef.setInput('dokument', dokument({
+      vorschlag: {
+        probe: true,
+        probeLauf: 'lauf-1',
+        steuerVorschlaege: [{
+          steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35,
+          bittePruefen: true, waehrung: 'CHF',
+        }],
+      },
+    }));
+    await fixture.whenStable();
+    expect(element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!.value).toBe('2024');
+
+    fixture.componentRef.setInput('dokument', dokument({
       id: 'd2',
       vorschlag: {
         probe: true,
