@@ -23,7 +23,7 @@ nimmt keine darüber hinausgehende Freigabe vorweg.
 Entscheid Fabian vom 15.12.2026: **Go für die Security-Abnahme 44.7**, im
 [Go/No-go](../betrieb/go-no-go-18-12.md) vermerkt. Die Bedingungen des
 [Entscheidungsblatts](abnahme-44-7-entscheidungsblatt.md) sind damit nicht nachgewiesen; offen sind
-insbesondere Teile der Prüfliste Betrieb, der Alarmnachweis zu SR-B13-04 und die
+insbesondere Teile der Prüfliste Betrieb und die
 Freigabe dieses Berichts. Die passive Staging-Baseline ist dokumentiert; SR-B12-03 und
 SR-B14-01 sind am 19.12. nachgeprüft.
 
@@ -187,7 +187,7 @@ Gesamtaufgabe.
 | SR-B13-01 | Rollen im Wiederherstellungsverfahren | mittel | nachgeprüft (15.12.2026; PR #1286) |
 | SR-B13-02 | Prüfumfang der Restore-Probe | mittel | nachgeprüft (15.12.2026; PR #1352, #1406) |
 | SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | angenommen bis zur ersten Löschung echter Daten (Fabian, 19.12.2026); Verfahren vorher erforderlich |
-| SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Alarmnachweis offen |
+| SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026) |
 | SR-B13-05 | Zuordnung von Sicherungsdaten | mittel | nachgeprüft (15.12.2026; PR #1293) |
 | SR-B13-06 | Bereinigung temporärer Sicherungsdaten | tief | in Arbeit |
 | SR-B13-07 | Umfang des Wiederherstellungsabgleichs | tief | in Arbeit |
@@ -244,8 +244,9 @@ dieses Entwurfs. Die Zuordnung der Regressionstests steht separat in
 Geplant sind die vollständigen automatisierten Tests zu den Missbrauchsfällen, einschliesslich
 Mandanten- und Rollenabgrenzung, Dateiverarbeitung und KI-Fällen. KI-Tests verwenden WireMock;
 wo das echte Modell massgeblich ist, sind manuelle Prüfungen mit synthetischen Daten beim
-vorgesehenen Anbieter nötig. Laut öffentlichem Arbeitsbericht sind elf Missbrauchsfälle noch
-ohne eigenen Angriffs-Test; der Abgleich der neuen Tests ist offen (44.2). Fehlgeschlagene Tests
+vorgesehenen Anbieter nötig. Das Bedrohungsmodell umfasst 46 Fälle: 40 sind für automatische Tests vorgesehen und
+haben laut Arbeitsbericht jeweils mindestens einen Teilnachweis; sechs sind anders nachzustellen. Die Teilnachweise
+belegen keine vollständige Abdeckung; der Abgleich bleibt offen (44.2). Fehlgeschlagene Tests
 werden als Befunde behandelt, nicht abgeschwächt.
 
 Die lokale dynamische Prüfung ist auf einem älteren Stand dokumentiert (44.1). Die passive
@@ -270,12 +271,13 @@ Der Pentest ist vor dem Gate Phase 3 vorgesehen.
 | SR-B11-01 | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026). |
 | SR-B11-02 | Umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. |
 | SR-B13-03 | Angenommen bis zur ersten Löschung echter Daten; vorher Verfahren erstellen und keine Dokumente oder Mandanten löschen (Fabian, 19.12.2026). |
+| P-B11-06 | Identitätsverwaltung; Stufe nicht festgelegt; Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen. |
+| SR-B13-04 | Konfiguration der Sicherungsüberwachung; mittel; behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026). |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste; mittel; angenommen (Fabian, 15.12.2026). |
 | Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; auf Staging am 16.12.2026 unverändert gemeldet, keine neue Stufe. |
 
 Die befristeten Annahmen zu SR-B13-02 und SR-B13-05 sind mit den Nachprüfungen vom
-15.12.2026 entfallen. SR-B12-03 und SR-B14-01 sind am 19.12. nachgeprüft;
-der Alarmnachweis zu SR-B13-04 bleibt offen.
+15.12.2026 entfallen. SR-B12-03 und SR-B14-01 sind am 19.12. nachgeprüft.
 
 Weitere offene Befunde sind nicht allein durch diesen Entwurf als Restrisiko angenommen.
 Die Annahme eines Befunds erfordert Fabians Entscheid mit Datum und Begründung.
@@ -297,7 +299,7 @@ stehen aus.
 
 ## Vor der Freigabe noch offen
 
-- Alarmnachweis SR-B13-04 erbringen. SR-B11-01 bleibt während der Beobachtung offen.
+- SR-B11-01 bleibt während der Beobachtung offen.
 - Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 nach Ausrollen von #1550 abschliessen.
 - Offene Review- und Registerabgleiche, Auswertung 42.6 sowie Bericht und Abnahme 44.7 abschliessen.
 - Übrige Voraussetzungen und Fabians gesonderten Entscheid 31.8 nach der [Checkliste](../betrieb/start-echtbelege.md) erfüllen.

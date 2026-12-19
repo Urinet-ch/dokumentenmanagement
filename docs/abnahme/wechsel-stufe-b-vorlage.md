@@ -9,7 +9,8 @@ freigegebene Nachweise verwenden.
 | Datum / Wartungsfenster | [offen] |
 | Verantwortlich Fabian / Infra / QA | [offen] |
 | Freigegebener Deploy-Stand und CI-Nachweis | [offen] |
-| Probelauf Spec 09, 29.10 / letzter Upload Stufe A | [offen] |
+| Letzter Upload Stufe A | [offen] |
+| Probelauf Spec 09, 29.10 vor Scan-Nutzung; kein Gate für Upload und Mail nach Go | [offen] |
 | Bestätigung, dass Stufe A ausschliesslich synthetische oder anonymisierte Daten enthielt (ja/nein) | [offen] |
 | Wechselrelevante Nachweise 31.2–31.5, 31.10 und 1.10; verschobene Nachweise separat vor 31.8 | [offen] |
 | 31.6 Leistungsmessung: späterer Termin / Nachweis (kein Wechsel-Gate) | [offen] |

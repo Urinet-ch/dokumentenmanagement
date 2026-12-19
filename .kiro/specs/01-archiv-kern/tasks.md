@@ -560,6 +560,7 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Abhängig von: 4.9, 5.3; für die Restore-Probe auf Stufe B die neue VPS aus 5.11_
 
 - [ ] 5.6 Überwachung und Benachrichtigung [Backend] [Infra]
+  - Der Inhaber bestätigte am 19.12.2026 den Empfang der Ausfall- und Restore-Meldungen; übrige Nachweise bleiben offen.
   - Health: öffentlich nur ein schlanker Pfad über Traefik; Detail-Health und Micrometer-Kennzahlen (offene Aufträge, Fehler, Eingangskorb, Korrekturquote je Feld) nur intern
   - E-Mail an den Inhaber bei einem Dokument > 1 h in `VERARBEITUNG`, `FEHLER` oder `ARCHIVIERUNG_FEHLER`, bei fehlgeschlagener Sicherung und fehlendem Manifest; Inhalte nur IDs
   - Teil Backend umgesetzt (PR #91): Überwachung mit Tabelle `alarm`, Alarm-Mail, Kennzahlen; Anbindung Manifest (5.2) mit PR #114, Folge zu den Reviews #113/#114: ein neuer Auftrag nach einem Fehlschlag hebt den Befund nicht auf (`AuftragStand.letzterFehler`), genau eine Mail (design.md «Überwachung»); Korrekturquoten-Zähler je Feld (`archiv.ki.feld.bestaetigt` und `archiv.ki.feld.korrigiert`) ergänzt mit 3.3 (PR #109), dazu die Gauge `archiv_ki_feld_korrekturquote` und feste Reihen je Feld (15.11.2026, design.md «Überwachung»); Anbindung Sicherung umgesetzt mit PR #191; offen: Einschalten in prod nach Aktivierung des Sicherungs-Workflows auf Stufe B (Deploy-Teil 5.5) und Teil Infra
@@ -572,8 +573,11 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Anforderungen: 16.4, 16.5, 16.7, 16.25_
 
 - [ ] 5.7 Verfahrensbeschreibung «Erfassen und Archivieren» [Fabian]
+  - Entscheid Fabian 19.12.2026: Der Inhaber gibt die aktuelle Fassung vor dem Go für echte Belege frei;
+    der Treuhänder liest sie nach dem Go bis spätestens 31.01.2027 gegen. Freigabe und Gegenlesen sind offen.
   - Entwurf nachgeführt 02.12.2026 (PR #874); Prüfung, Freigabe und Gegenlesen bleiben offen.
-  - Freigegeben durch Fabian am 03.12.2026 (gültig ab 03.12.2026). Offen: Gegenlesen durch den Treuhänder, Ablage als PDF/A im Archiv; der Haken folgt danach.
+  - Eine frühere Fassung wurde am 03.12.2026 freigegeben; die aktuelle Fassung ist erneut freizugeben.
+    Gegenlesen durch den Treuhänder und Ablage als PDF/A im Archiv bleiben offen.
   - `docs/verfahrensbeschreibung.md` (≤ 2 Seiten, neu anzulegen): Eingänge, Scan-Regeln (ganze Seite, lesbar, ≥ 300 dpi), Prüfung im Eingangskorb, Sperre, Manifest, Zugriffe (Frist nach Req 10.9, Zweck Nachweis nach GeBüV und Datensicherheit, keine Auswertung des Verhaltens, Einsicht nur Inhaber nach A13; vorgemerkt mit 4.9-E6), Umgang mit Papier (Konzept-Entscheid E5, entschieden 15.11.2026: Papieroriginale werden nach dem Scan nicht vernichtet, sondern aufbewahrt, das Archiv ist eine Kopie; darum keine Vernichtungskontrolle und kein Vernichtungsprotokoll im Verfahren), Notfallablauf für den Treuhänder und Ort der Notfallunterlagen (ohne Zugangsdaten); vom Treuhänder gegenlesen lassen (K3)
   - Die früheren Entwürfe unter `docs/verfahren/erfassen-und-archivieren.md` und `docs/verfahrensbeschreibung-erfassen-archivieren.md` verweisen auf den ungeprüften Entwurf am Zielpfad. Prüfung und Freigabe durch Fabian sowie Gegenlesen durch den Treuhänder bleiben offen; der Haken 5.7 bleibt offen.
   - jede freigegebene Fassung mit «gültig ab» als PDF/A im Archiv ablegen
@@ -590,6 +594,7 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Abhängig von: 2.9, 5.1–5.7, 5.9, 5.10, 5.11_
 
 - [ ] 5.9 Anbindung an das Monitoring der VPS [Infra]
+  - Der Inhaber bestätigte am 19.12.2026 den Empfang der Ausfall- und Restore-Meldungen; übrige Nachweise bleiben offen.
   - interne Kennzahlen und Detail-Health an das Monitoring der VPS (Stufe B aus 5.11) anbinden; Alarme für Erreichbarkeit, Health und Fehleraufträge; Eintrag im Infra-Repo der VPS
   - Regel «Restore-Probe archiv rot oder letzter grüner Lauf älter als 35 Tage» (Req 16.25) im Monitoring; das Status-Artefakt der Probe enthält nur Zähler und IDs
   - Messpunkt `JdbcKiBeispiel.kandidaten`: Zeilenzahl `ki_beispiel` je Mandant überwachen; ab 1'000 Zeilen auch die Abfragedauer messen (Details in design.md, «Offen»)
@@ -682,6 +687,7 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
   - _Abhängig von: 31.2 (Probe-Compose), 5.5 (Teile im Repo), 31.11, 31.12, 31.13, 31.14, 31.15_
 
 - [ ] 31.5 Überwachung auf der VPS [Infra] [Fabian]
+  - Der Inhaber bestätigte am 19.12.2026 den Empfang der Ausfall- und Restore-Meldungen; übrige Nachweise bleiben offen.
   - Testweg: `archiv alarm testen`
   - **Entscheid Fabian 16.12.2026:** Der Alarm für fehlgeschlagene Aufträge folgt nach dem Wechsel und vor den ersten echten Belegen (31.8); bis dahin die Aufträge täglich von Hand prüfen. Die übrigen Nachweise bleiben unverändert.
   - Richtwert bis 15.12.2026, zwingend vor 31.7. Rest von 5.9: interne Kennzahlen und Detail-Health an das Monitoring der VPS, Alarme für Erreichbarkeit, Health, Fehleraufträge und Restore-Probe (16.25); Alarm bei Speicherabbruch auf der VPS oder kranker anderer App (16.30); Mail-Alarme aus 5.6 mit gesetzten Werten
@@ -701,6 +707,8 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
   - _Abhängig von: 2.4, 2.6, 4.5_
 
 - [ ] 31.7 Wechsel: Testdaten bereinigen und Stufe B starten [Fabian] [Infra]
+  - Entscheid Fabian 19.12.2026: Der Probestapel 29.10 ist nicht Voraussetzung des Starts mit Upload und Mail,
+    sondern des späteren Scan-Eingangs.
   - **Entscheid Fabian 16.12.2026:** Ein letzter Stufe-A-Deploy entfällt. Auf die laufende Stufe A folgt nach Schreibstopp und Bereinigung direkt der Stufe-B-Deploy. Bei dessen Fehlschlag bleiben die Eingänge geschlossen; Korrektur per PR und erneutem Deploy, kein Rückbau auf A. Die in 31.4 und 31.5 ausdrücklich verschobenen Nachweise sowie die Bedingungen der Abnahme 44.7 sind erst vor den ersten echten Belegen (31.8) erforderlich; die übrigen Wechselvoraussetzungen bleiben bestehen.
   - Geplant 17.12.2026, nach dem synthetischen Probelauf auf Stufe A (Spec 09, 29.10); Schreibstopp am 16.12.2026. Am 17.12. zuerst den letzten Stufe-A-Deploy ausführen, ohne Schreibzugriff wieder zu öffnen; Testbestand erst nach Ablauf sämtlicher Objektsperren und frühestens 24 Stunden seit dem letzten Upload vollständig löschen, danach am selben Tag den Stufe-B-Deploy ausführen. Die Datumsangaben allein belegen die 24 Stunden nicht; falls Frist oder Sperren noch nicht abgelaufen sind, Löschung und Stufe-B-Deploy verschieben. Kein Bypass und keine verkürzte Sperre.
   - Sämtliche Testdaten verwerfen: Test-Buckets `urinet-archiv-a-<code>` (auch `manifest/` mit Sperre P1D) mit dem App-Schlüssel ohne Bypass-Header vollständig leeren und löschen (ohne Inhaber-Zugang, entschieden von Fabian am 09.11.2026); Archiv- und Keycloak-Datenbank leer neu nach dem Weg aus 31.2 (damit sind auch die Testbenutzer in Keycloak weg); Testschlüsselpaar nach 16.19 verwerfen; Zugangsdaten, Daten- und Manifest-Schlüssel bleiben (entschieden von Fabian am 28.11.2026); prüfen und im Wechselprotokoll festhalten, dass keine Testbenutzer, Test-API-Tokens und Test-Webseiten-Schlüssel übrig sind (16.29). Das Ressourceninventar bleibt für Zielabgleich und sichere Bereinigung; keine Testdatensätze müssen erhalten, übernommen oder einzeln dokumentiert werden. Bestätigen, dass Stufe A nur synthetische oder anonymisierte Daten enthielt (16.15).
@@ -708,9 +716,12 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
   - Produktiv einrichten (Rest von 5.4): Bucket `urinet-archiv-urinet` mit Versionierung, Object Lock und Bucket Policy (Deny auf `s3:BypassGovernanceRetention`); PR aus 31.2 mergen und über den Workflow deployen; Realm mit TOTP; Mandant `urinet` im Wegwerf-Container anlegen; Zeitstempeldienst angebunden (15.3); `archiv.ueberwachung.sicherung-aktiv` einschalten, sobald die tägliche Sicherung läuft
   - [Fabian] [Infra], geplant 17.12.2026: den durchgehenden Schreibschutz für sämtliche Eingänge und schreibenden Worker über Deploy, Probe-Wiederanlauf und API-Start zum Sicherungsexport freigeben und nachweisen; ohne Nachweis No-go. Vollständiges Inventar und freigegebene Bedienwege für Sender, Scan-Eingang, frische Datenbanken, Realm/TOTP, Testschlüsselpaar und tatsächliche Rollenzuweisungen sowie S3-Zuordnung und Berechtigungen prüfen. Erste B-Sicherung mit Zweitkopie, Überwachung und beide produktiven Zeitstempel sowie tatsächliche Gate-Quellstufe B für 31.9 belegen. Quelle: PR #1251, «Offene Lücken»; Termin und Zuständigkeit: `docs/betrieb/wechsel-stufe-b.md`, Reihenfolge nach Tagen.
   - _Anforderungen: 6.11, 15.3, 15.4, 16.15, 16.17, 16.19_
-  - _Abhängig von: 31.2, 31.3, 31.4, 31.5, Spec 09: 29.10, Spec 13: 44.7 (Req 16.17)_
+  - _Abhängig von: 31.2, 31.3, 31.4, 31.5, Spec 13: 44.7 (Req 16.17); für Scan Spec 09: 29.10_
 
 - [ ] 31.8 Go/No-go vor dem ersten echten Beleg [Fabian] [QA]
+  - Entscheid Fabian 19.12.2026: Der Inhaber gibt die aktuelle Verfahrensbeschreibung vor dem Go frei;
+    das Gegenlesen des Treuhänders folgt nach dem Go bis 31.01.2027. Upload und Mail sind ab dem Go zulässig,
+    Scan erst nach erfolgreich ausgewertetem Probestapel 29.10; SFTP läuft weiter (organisatorische Regel).
   - **Entscheid Fabian 16.12.2026:** Die verschobenen Nachweise aus 31.4, 31.5 und 44.7 sind vor diesem Go zu erbringen, nicht erlassen.
   - Geplant 18.12.2026, vor Spec 09, 30.1: Checkliste in `docs/betrieb/start-echtbelege.md` mit Betriebsnachweisen abgehakt, Ergebnis im Wechselprotokoll; bei No-go kommt kein echter Beleg ins Archiv, Fabian entscheidet über Stichtag und Massnahmen
   - _Anforderungen: 16.17_
