@@ -577,6 +577,40 @@ public class WissenImportSchritte {
         for (var beispiel : WissensPaketBeispiele.alle()) {
             regelgleichheit(beispiel);
         }
+        String lang = "a-".repeat(5000) + "a";
+        regelgleichheit(new WissensPaketBeispiele.Beispiel("sr-a426-02-1",
+                srA42602("konzepte/" + lang + ".md", "synthetisch"), "PFAD", List.of()));
+        regelgleichheit(new WissensPaketBeispiele.Beispiel("sr-a426-02-2",
+                srA42602("konzepte/test.md", """
+                        ---
+                        type: Konzept
+                        title: Test
+                        description: Test
+                        tags: []
+                        stale_after: null
+                        sources:
+                          - id: q
+                            resource: /quellen/%s.md
+                        ---
+                        Test
+                        """.formatted(lang)), "FORMAT", List.of()));
+    }
+
+    private static byte[] srA42602(String pfad, String seite) throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        try (var zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
+            zip.setLevel(0);
+            eintrag(zip, "paket.yaml", """
+                    paket_format: 1
+                    mandant: urinet
+                    erzeugt_von: probe
+                    erzeugt_mit: lokal
+                    kontext_stufe: NORMAL
+                    erzeugt_am: '2026-11-20T12:00:00Z'
+                    """);
+            eintrag(zip, pfad, seite);
+        }
+        return bytes.toByteArray();
     }
 
     @Wenn("der Inhaber ein Paket mit synthetischen Anweisungen und verbotenen Freigabefeldern importiert")
