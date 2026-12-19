@@ -44,32 +44,60 @@ Produktionsbetrieb, ist aber nicht Teil der Probe; die produktive API hängt von
 dem Fenster ist der Dienststatus gemäss freigegebenem Ablauf zu prüfen. Aus dem Anhalten der API nicht ableiten,
 dass der Werkzeug-Dienst ebenfalls angehalten wurde oder automatisch wieder anläuft.
 
-## Versiegelter Satz und Verwahrung
+## Formular für den versiegelten Satz
 
-Der Satz wird ausserhalb des Systems am Ort `<…>` versiegelt verwahrt. Die tatsächlichen Schlüssel, Codes und
-Kontozugänge stehen weder hier noch im Repository. Verwahrung bzw. Bezug: `<…>`.
+**Leere Vorlage:** Keine Werte, Kontonamen, Adressen, Codes oder Schlüssel in dieses Repository eintragen.
+Den ausgefüllten Satz geschützt ausserhalb des Systems aufbewahren. Für jede Zeile im getrennten Satz den
+geschützten Verwahrungsort oder sicheren Bezugsweg, die zuständige Person, Ersatzverfahren und Prüfdatum
+eintragen. Die Tabelle ist eine Inventarliste, kein Nachweis vorhandener Zugänge.
 
-- Keycloak-Admin-Zugang und TOTP-Backup-Codes: `<Verweis/Ablageort>`.
-- Privater Sicherungsschlüssel für die Exportentschlüsselung und restic-Schlüssel: `<Verweis/Ablageort>`.
-- S3-Zugang des Inhabers (Req 6.10): `<Verweis/Ablageort>`.
-- Zweiter SSH-Schlüssel für das Ausdünnen der Zweitkopie (Req 16.2): `<Verweis/Ablageort>`.
-- Öffentlicher Manifest-Schlüssel: `<Verweis/Ablageort>`.
-- Privater Manifest-Signaturschlüssel und Datenschlüssel: `<Verweis/Ablageort im Passwort-Manager>`.
-- SFTP-Host-Schlüssel, einschliesslich vertrauenswürdiger öffentlicher Identität: `<Verweis/Ablageort>`.
-- Scanner-Schlüssel für den SFTP-Zugang, sofern sicherbar, sonst Ersatzverfahren: `<Verweis/Ablageort oder Ersatzverfahren>`.
-- Hash-Spiegel: `<Verweis/Ablageort und zuständige Rolle für Prüfung und Wiederaufbau>`. Der Spiegel enthält
-  Prüfsummen und Lauf-Manifeste, keinen eigenen geheimen Schlüssel; seine getrennte Vertrauensstellung bleibt
-  bei der Wiederherstellung zu prüfen.
-- Geheimnisse der Benutzerverwaltung: Verwaltungszugang, Mail-Zugang und Salz für Namenssperren
-  (nicht ungeplant wechseln): `<Verweis/Ablageort>`. Die Offline-Verwahrung ist noch nicht bestätigt (Spec 06,
-  Aufgabe 21.6); zur Wiederherstellung siehe [Geheimnisse rotieren](../geheimnisse-rotieren.md).
-- Probe-Schlüssel: **nicht aufnehmen**; er ist ersetzbar und sein privater Teil gehört nicht in diesen Satz (Req 16.12, 16.23).
+| Feld | Eintrag im getrennten Satz |
+| --- | --- |
+| Verantwortlich / Stellvertretung | |
+| Notfallkontakt / Kontaktweg | |
+| Ort des versiegelten Satzes | |
+| Siegel geprüft am / durch | |
+| Letzte Vollständigkeitsprüfung / nächste Prüfung | |
 
-**Stand 11.12.2026:** Die Repo-Aufgabenliste hält die Netzprüfung und den zweiten Messlauf fest; der Wechsel auf
-Stufe B, die Sicherung mit Zweitkopie und der Go-Nachweis sind weiterhin offen. Ein dokumentierter grüner
-Workflow-Lauf ersetzt weder den Systemnachweis der Zweitkopie noch die vollständige Restore-Probe. Nach dem
-geplanten Wechsel am 17.12. ist vor dem ersten echten Beleg ein dokumentiertes Go erforderlich. Der Zeitplan dieses
-Auftrags (Go/Stichtag 18.12.) weicht von den bisherigen Terminen in Spec 01 und Spec 09 ab und ist abzugleichen.
+| Schlüssel oder Zugang | Zweck und Verwendung | Ohne ihn | Bezug / zuständig / geprüft |
+| --- | --- | --- | --- |
+| Anbieter- und DNS-Verwaltung | Ersatzsystem und Namensdienst bereitstellen | Ersatzsystem und Namensänderung nicht über den vorgesehenen Weg möglich | |
+| GitHub- und Deploy-Zugang einschliesslich Freigaben | Deploy-Environment, geschützte Einstellungen und freigegebenen Deploy verwalten | Bereitstellung über die vorgesehene Pipeline nicht möglich | |
+| Infrastruktur- und Einrichtungszugang | Grundsystem und Plattform gemäss Infra-Repository einrichten | Plattform nicht nach dem vorgesehenen Verfahren einrichtbar | |
+| App- und Keycloak-Datenbankzugänge | Datenbanken und ihre Rollen bei Betrieb und Wiederherstellung verwenden | Datenbankzugriff beziehungsweise Wiederherstellung nicht möglich | |
+| Keycloak-Admin-Zugang | Anmeldung und Benutzerverwaltung administrieren | Verwaltung der Anmeldung über diesen Zugang nicht möglich | |
+| TOTP-Backup-Codes | Zweiten Anmeldefaktor bei Verlust ersetzen | Anmeldung mit betroffenem Konto gegebenenfalls nicht möglich | |
+| Inhaber-Zugang zum Objektspeicher | Speicherzugänge ausstellen und vorgesehene Korrekturen verwalten | Speicherzugänge und Korrekturen nicht über diesen Inhaber-Zugang verwaltbar | |
+| App-Zugang zum Objektspeicher | Dokumente, Fassungen und Manifeste im Bucket lesen und ablegen | Archivablage und Zugriff über die App nicht möglich | |
+| Privater Sicherungsschlüssel | Verschlüsselte Exporte für die Wiederherstellung entschlüsseln | Diese Sicherungen sind nicht für den Notfall lesbar | |
+| restic-Repository-Passwort | Zweitkopie öffnen und Sicherungsstände lesen | Zugriff auf den Inhalt der Zweitkopie nicht möglich | |
+| Täglicher Zugang zur Zweitkopie | Sicherungsworkflow schreibt die verschlüsselten Stände | Geplante tägliche Zweitkopie nicht möglich | |
+| Zweiter Schlüssel zum Ausdünnen | Manuelles Ausdünnen der Zweitkopie nach Aufbewahrungsregeln | Ausdünnen über den vorgesehenen getrennten Zugang nicht möglich | |
+| Verwaltungszugang beim Anbieter der Zweitkopie | Konto und Berechtigung der Zweitkopie verwalten | Kontoverwaltung und Wiederherstellung des Anbieterzugangs nicht möglich | |
+| Privater Manifest-Signaturschlüssel | Neue Manifeste signieren; auch verschlüsselt gesichert | Bisherige Signaturidentität kann nicht für neue Manifeste verwendet werden | |
+| Öffentlicher Manifest-Schlüssel | Signaturen bestehender Manifeste prüfen | Prüfung mit dem vorgesehenen öffentlichen Schlüssel nicht möglich | |
+| Datenschlüssel | Geschützte Daten der Anwendung entschlüsseln | Mit diesem Schlüssel geschützte Daten sind nicht lesbar | |
+| Verwaltungszugang der Benutzerverwaltung | App verwaltet Benutzer über den Anmeldedienst | Benutzerverwaltung über die App nicht möglich | |
+| Mail-Zugänge und Versandzugang | Mail-Eingänge sowie Einladungen und Benachrichtigungen | Betroffener Eingang beziehungsweise Versand nicht möglich | |
+| Salz für Namenssperren | Bestehende Namenssperren der Benutzerverwaltung prüfen | Zuordnung bestehender Namenssperren nicht zuverlässig fortführbar | |
+| Zugang zum KI-Dienst | Vorschläge und weitere vorgesehene KI-Funktionen | Betroffene KI-Verarbeitung nicht möglich | |
+| SFTP-Host-Identität | Scanner prüft die Identität des Scan-Eingangs | Bisherige Identität nicht nachweisbar; kontrollierter Ersatz am Scanner erforderlich | |
+| Scanner-Zugang | Scanner überträgt Stapel an den SFTP-Eingang | Übertragung mit diesem Zugang nicht möglich; Ersatzverfahren erforderlich | |
+| Zugänge für Sicherungs- und Restore-Probe | Sicherungstransport, Probe und deren Überwachung gemäss Infrastruktur | Betroffener automatisierter Lauf nicht möglich | |
+| Zugang zur Überwachung und Alarmzustellung | Zustand und Alarme kontrollieren | Kontrolle beziehungsweise Alarmzustellung über den betroffenen Weg nicht möglich | |
+
+Weitere im Deploy-Workflow und in der Infrastruktur benötigte Zugänge anhand der freigegebenen Konfiguration
+inventarisieren; für jeden Zweck, Verwendung, Ausfallfolge und geschützten Bezugsweg ergänzen. Der Hash-Spiegel
+enthält Prüfsummen und Lauf-Manifeste, keinen eigenen geheimen Schlüssel; sein Wiederaufbau und seine
+Vertrauensstellung sind gesondert zu prüfen. Der private **Probe-Schlüssel gehört nicht in den Satz**; er ist
+ersetzbar. Ein Wechsel erfordert einen neuen Vollexport.
+
+Quellen: [Wiederherstellung](../wiederherstellung.md), [Schlüsselrotation](../geheimnisse-rotieren.md),
+[ADR-008](../adr/ADR-008-sicherung-zweitkopie.md), `deploy/backup/README.md` und der Deploy-Workflow
+`.github/workflows/infomaniak-deploy.yml`. Die tatsächliche Vollständigkeit und Offline-Verwahrung sind zu prüfen.
+
+Ein dokumentierter grüner Workflow-Lauf ersetzt weder den Systemnachweis der Zweitkopie noch die vollständige
+Restore-Probe. Vor dem ersten echten Beleg ist ein dokumentiertes Go erforderlich.
 
 ## Jährliche Übung und Nachweis
 
@@ -90,11 +118,11 @@ Dokuments erhält «gültig ab» und wird als PDF/A im Archiv abgelegt (Req 16.6
 
 ## Offen für Fabian
 
-- Notfallkontakt, zuständige Rollen und Verwahrungsort bestimmen; Satz vervollständigen, versiegeln und Erreichbarkeit prüfen.
-- Sicherung mit Zweitkopie, `backup`/`check`/`restore`, Negativtest des Ausdünnens, vollständige Restore-Probe und Alarme im freigegebenen Betrieb belegen.
-- Stufe-B-Wechsel am 17.12., Go/No-go und Stichtag am 18.12. mit den Nachweisen dokumentieren; die abweichenden Termine in Spec 01/09 klären.
-- Hash-Spiegel, Werkzeug-Dienst, Wiederanlauf und produktiven Scan-Übertragungsweg im Betriebsablauf nachweisen.
-- Notfallunterlagen anhand des freigegebenen Ablaufs üben; bis dahin keine Freigabe als vollständig.
+- Notfallkontakt, zuständige Rollen und Verwahrungsort bestimmen.
+- Den ausgefüllten und geübten Satz prüfen und freigeben.
+
+Vervollständigung, Versiegelung, Erreichbarkeitsprüfung und Betriebsnachweise bleiben auszuführen; diese Vorlage
+behauptet nicht, dass sie bereits vorliegen.
 
 ## Quellen
 

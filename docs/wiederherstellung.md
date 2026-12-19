@@ -1,9 +1,9 @@
 # Wiederherstellung
 
 Stufe B ist der Produktivbetrieb auf derselben VPS wie Stufe A; die Restore-Probe läuft getrennt auf dieser VPS.
-Der Auftrag vom 11.12.2026 nennt den Wechsel am 17.12. und Go sowie Stichtag am 18.12. Diese Zieltermine sind
-kein Nachweis des erfolgten Wechsels oder Go. Diese Anleitung beschreibt die Datenwiederherstellung in einer
-vorbereiteten Umgebung, nicht den vollständigen Neuaufbau einer VPS; dieser bleibt gemäss Req 16.31 offen.
+Ein früher geplanter Wechsel und Go sind kein Nachweis des erfolgten Betriebs. Diese Anleitung ergänzt die
+Datenwiederherstellung um den Wiederaufbau einer VPS; ein vollständiger durchgespielter Wiederaufbau ist damit
+nicht belegt.
 
 ## Voraussetzungen
 
@@ -16,20 +16,72 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
 
 ## Wiederaufbau auf einer neuen VPS
 
-Bei Ausfall der produktiven VPS richtet Fabian eine neue Infomaniak-VPS nach ADR-010 und ADR-020 ein: Docker,
-Traefik, Firewall, Deploy-Forced-Command, Überwachung und das externe Netz `web-archiv` aus dem Infra-Repo. Nur
-Traefik und Archivdienste dürfen diesem Netz angehören. Den tatsächlichen CIDR-Bereich des Netzes als
-`ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE` im Deploy hinterlegen und vor Freigabe mit dem Netz vergleichen; keine
-Adressen oder Zugangsdaten ins Repo schreiben. Deploy-Ziel und DNS durch Fabian umstellen, Deploy ausschliesslich
-über den GitHub-Actions-Workflow. Zugangsdaten und Schlüssel geschützt aus den Notfallunterlagen bereitstellen.
+**Anlass und Verantwortung:** Fabian entscheidet über den Neuaufbau, koordiniert Betreiber und Inhaber-Zugänge
+und gibt den Betrieb nach den Prüfungen frei. Die Zielzeit beträgt **einen Arbeitstag** ab Entscheid bis Health UP
+mit den Daten der letzten Sicherung (Spec 01, Req 16.31); sie ist ein Ziel, kein gemessener Nachweis. Die neue VPS
+ist ein Ersatz im Notfall, keine Änderung des regulären Plattformentscheids
+([ADR-020](adr/ADR-020-produktiv-auf-bestehender-vps.md)).
 
-Den freigegebenen Stand über die Pipeline deployen und Datenbanken und Realm sowie, falls der ursprüngliche Bucket
-nicht verfügbar ist, die Dateien aus der Zweitkopie nach der Reihenfolge unten wiederherstellen. Einen intakten Bucket
-nicht überschreiben. Bei Wiederaufbau aus der Zweitkopie Sperren unverändert nach Inventar neu setzen, nie `--kappen`.
-Anmeldung, Datenbestand, Sperren, Manifestkette und Prüflauf prüfen; Sicherung, Restore-Probe und Alarme wieder
-einrichten und prüfen, bevor Fabian den Betrieb freigibt. Abweichungen verhindern die Freigabe.
+Die folgenden Schritte sind in Reihenfolge auszuführen. «Infra» bezeichnet das private Repository
+`infomaniak-vps`; seine Einzelheiten und Betriebswerte bleiben dort. Fehlen Zugänge, ein belegter Arbeitsschritt
+oder ein Prüfnachweis, nicht improvisieren: Vorgang offen halten und Fabian informieren. Bis zur Freigabe keine
+Nutzerzugriffe oder neuen Eingänge zulassen.
 
-Die Zielzeit für den Wiederanlauf ist **ein Arbeitstag** ab dem Entscheid «neu aufbauen» bis Health UP mit den Daten der letzten Sicherung (Req 16.31, entschieden von Fabian am 30.11.2026).
+1. **Ausfall und Grundlage – Fabian/Betreiber.** Ausfall und Entscheid festhalten; Notfallunterlagen und letzte
+   geeignete Sicherung verfügbar machen. Neue VPS beim vorgesehenen Anbieter bereitstellen und die Infrastruktur
+   nach Infra-README «Einrichten», `bootstrap.sh` und `einrichten.sh` aufbauen: Grundsystem, Containerplattform,
+   Firewall, Deploy-Zugang, Proxy, Archivnetz und Plattformregeln. Ressourcen und Schutzmassnahmen der gewählten
+   Plattform vor dem Einsatz abgleichen. Quellen: Infra-README «Einrichten» und «Netze»;
+   [Notfallunterlagen](notfall/notfallunterlagen.md), [ADR-020](adr/ADR-020-produktiv-auf-bestehender-vps.md).
+2. **Namensdienst und Zertifikate – Betreiber.** DNS auf das Ersatzsystem umstellen und Auflösung prüfen;
+   Proxy und automatische Zertifikatsausstellung einrichten und gültige Zertifikate für App und Anmeldung prüfen.
+   Änderungen koordiniert vor Freigabe vornehmen. Quelle: Infra-README «Einrichten» und Proxy-Einrichtung.
+3. **Zugänge und Einstellungen – Fabian/Betreiber.** Deploy-Ziel und dessen vertrauenswürdige Identität im
+   vorgesehenen GitHub-Environment einstellen; benötigte Secrets aus geschützter Quelle dort bereitstellen,
+   Einstellungen anhand des Deploy-Workflows und des Vorflugs prüfen. Geheimnisse bleiben aus Repository und
+   Protokoll heraus und werden der Anwendung als Secret-Dateien zugeführt. Manifest- und Datenschlüssel sowie
+   alle für den bisherigen Bestand erforderlichen Zugänge unverändert bereitstellen; nicht ersatzweise neue
+   Schlüssel für bestehende Daten verwenden. Quellen: [Deploy-Environment](betrieb/deploy-environment.md),
+   [Vorflug](betrieb/vorflug.md), [Notfallunterlagen](notfall/notfallunterlagen.md) und
+   [Schlüsselwechsel](geheimnisse-rotieren.md).
+4. **Zielumgebung und Deploy – Betreiber.** Den passenden freigegebenen Anwendungsstand ausschliesslich über
+   den Deploy-Workflow bereitstellen; Datenbankinitialisierung, Dienste und Werkzeug-Dienst prüfen. Für den
+   Datenimport Anwendungsschreibzugriffe und Eingänge gesperrt halten; Keycloak für den Realm-Import anhalten.
+   Schema und Versionen müssen zum gewählten Sicherungsstand passen. Quellen: Deploy-Workflow
+   `.github/workflows/infomaniak-deploy.yml`, `deploy/infomaniak/compose.yml` und
+   [Deploy-Rückweg](betrieb/deploy-rollback.md). **Offen:** Ein vollständig belegter Ablauf, der einen
+   frischen Deploy bis zum abgeschotteten Restore-Zustand führt, ist hier nicht nachgewiesen.
+5. **Sicherung und Datenbanken – Betreiber.** Vollständigen, zusammengehörigen Sicherungsstand aus der
+   Zweitkopie bereitstellen, Herkunft und Prüfsummen nach «Reihenfolge» unten prüfen und geschützt entschlüsseln.
+   Archiv- und Keycloak-Datenbank sowie Realm nach dieser Reihenfolge in vorbereitete Ziele einspielen;
+   Rollen, Rechte und Anmeldestand prüfen. Ein bestehender intakter Bestand wird nicht überschrieben.
+   Quellen: [Sicherung](../deploy/backup/README.md), Infra-README «Tägliche Archiv-Sicherung und Abholung»
+   und «Reihenfolge» unten. **Offen:** Der vollständige Abruf aus der Zweitkopie und die unabhängige
+   Manifestprüfung bei noch nicht verfügbarer Datenbank sind für den Notfall nicht durchgängig belegt.
+   Ohne ausreichenden Nachweis keine Freigabe.
+6. **Bucket – Betreiber/Inhaber.** Den bestehenden Bucket und den vorgesehenen App-Zugang prüfen. Nur falls der
+   Bestand nicht verfügbar ist, einen neuen leeren Bucket vorbereiten und die vollständige Exportkette nach
+   «Reihenfolge» unten wiederherstellen. Versionierung, Object Lock, Bestand und Sperren prüfen; produktive
+   Sperren nie verkürzen. Einen intakten Bucket nicht überschreiben. Quellen:
+   [ADR-008](adr/ADR-008-sicherung-zweitkopie.md), [Sicherung](../deploy/backup/README.md) und «Reihenfolge» unten.
+7. **Eingänge und Dienste – Betreiber.** Anmeldung und Rechte, Postfach- und Scanner-Zuordnung sowie den
+   SFTP-Eingang anhand der freigegebenen Einstellungen wiederherstellen und mit synthetischen Daten prüfen.
+   SFTP-Freigaben und vertrauenswürdige Identität nach Infra-README «SFTP von aussen» prüfen; Scanner-Identität
+   bei Ersatz kontrolliert aktualisieren. Quellen: [Scan-Eingang](verfahren/scan-eingang.md),
+   [Sammelpostfach](betrieb/sammelpostfach.md), Infra-README «SFTP von aussen».
+8. **Zweitkopie und Überwachung – Betreiber.** Sicherung und geschützte Abholung nach Infrastruktur-Vorgaben
+   wieder einrichten, vollständigen Sicherungslauf und Lesbarkeit der Zweitkopie nachweisen; anschliessend
+   Restore-Probe, Hash-Spiegel, Alarmierung und Überwachung einschliesslich Werkzeug-Dienst prüfen. Den
+   täglichen Zugang und den zweiten Schlüssel zum manuellen Ausdünnen getrennt halten; Bucket-Zuwächse nicht
+   ausdünnen. Quellen: Infra-README «Tägliche Archiv-Sicherung und Abholung», «Restore-Probe» und «Monitoring»;
+   [Alarme](alarme.md), [ADR-008](adr/ADR-008-sicherung-zweitkopie.md).
+   **Offen:** Wiederkehrender vollständiger Betriebsnachweis von Zweitkopie und Restore-Probe.
+9. **Abschluss – Fabian/Betreiber.** Health und Zertifikate, Anmeldung je Rolle und Mandant, Eingänge,
+   Dokumentbestand und Stichproben, Prüfsummen, Sperren, Manifestkette und Zeitstempel prüfen. Prüflauf und
+   Sicherungs- sowie Alarmnachweise dokumentieren; spätere Löschfolgen vor Nutzerzugriff abgleichen. Erst nach
+   geklärten Abweichungen und dokumentierter Freigabe Eingänge und Nutzerzugriff öffnen. Quellen:
+   [Mandant prüfen](betrieb/mandant-pruefen.md), [Alarme](alarme.md), «Reihenfolge» unten und
+   [Löschfolgen nach Restore](betrieb/loeschfolgen-nach-restore.md).
 
 ## Reihenfolge
 
