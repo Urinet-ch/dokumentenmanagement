@@ -126,6 +126,8 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
 - SR-B13-02 und SR-B13-05: am 15.12.2026 nachgeprüft; die befristeten Annahmen sind damit entfallen.
 - P-B11-06 | Identitätsverwaltung | Stufe nicht festgelegt | Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen.
 - SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026).
+- A08 | Object-Storage-Berechtigungen | Stufe nicht festgelegt | Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start; Prüfung offen.
+- B13-P5 | Zugangsumfang der Probe | Stufe nicht festgelegt | Entscheid vom 03.12.2026, siehe ADR-008; Prüfung offen.
 
 SR-B12-03 ist nachgeprüft, der Betriebsnachweis zu SR-B14-01 erbracht (19.12.2026).
 
