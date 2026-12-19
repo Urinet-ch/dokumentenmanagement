@@ -104,6 +104,8 @@ public class ImapPostfach implements PostfachPort {
     private final Clock uhr;
     /** Gescheiterte Nachrichten (Postfach, UIDVALIDITY, UID) → frühester nächster Versuch. */
     private final Map<String, Instant> zurueckgestellt = new ConcurrentHashMap<>();
+    /** Tatsächliche Verarbeitungsfehler je Nachricht; Wartetakte ändern diesen Stand nicht. */
+    private final Map<String, Integer> nachrichtenFehler = new ConcurrentHashMap<>();
 
     @Inject
     public ImapPostfach(@ConfigProperty(name = "archiv.mail.zeitgrenze") Duration zeitgrenze,
@@ -175,7 +177,7 @@ public class ImapPostfach implements PostfachPort {
         try {
             store = session.getStore("imaps");
             store.connect(postfach.host(), postfach.port(), postfach.benutzer(), passwort);
-        } catch (MessagingException e) {
+        } catch (MessagingException | RuntimeException | StackOverflowError e) {
             throw new PostfachNichtErreichbar("Anmeldung", e);
         }
         try {
@@ -197,13 +199,16 @@ public class ImapPostfach implements PostfachPort {
             Instant jetzt = uhr.instant();
             int verarbeitet = 0;
             int gescheitert = 0;
-            int wartend = 0;
             Set<String> vorhanden = new HashSet<>();
             for (Message nachricht : nachrichten) {
                 vorhanden.add(ort + ((UIDFolder) eingang).getUID(nachricht));
             }
             // Einträge zu Nachrichten, die nicht mehr im Posteingang liegen, fallen weg
             zurueckgestellt.keySet().removeIf(k -> k.startsWith(ort) && !vorhanden.contains(k));
+            nachrichtenFehler.keySet().removeIf(k -> k.startsWith(ort) && !vorhanden.contains(k));
+            int wartend = (int) vorhanden.stream().map(zurueckgestellt::get)
+                    .filter(naechster -> naechster != null && jetzt.isBefore(naechster)).count();
+            int wiederholtGescheitert = 0;
             for (Message nachricht : nachrichten) {
                 if (verarbeitet + gescheitert >= max) {
                     break;
@@ -212,7 +217,6 @@ public class ImapPostfach implements PostfachPort {
                 Instant naechster = zurueckgestellt.get(schluessel);
                 if (naechster != null && jetzt.isBefore(naechster)) {
                     // eine Nachricht, die zuletzt scheiterte, belegt das Fenster nicht; nach der Wartezeit wieder
-                    wartend++;
                     continue;
                 }
                 Ziel ziel;
@@ -221,8 +225,11 @@ public class ImapPostfach implements PostfachPort {
                     zurueckgestellt.remove(schluessel);
                 } catch (FolderClosedException | StoreClosedException e) {
                     throw new PostfachNichtErreichbar("Verbindung", e);
-                } catch (Exception e) {
+                } catch (Exception | StackOverflowError e) {
                     // bleibt im Posteingang; der nächste Versuch nach archiv.mail.zurueckstellen
+                    if (nachrichtenFehler.merge(schluessel, 1, Integer::sum) >= 2) {
+                        wiederholtGescheitert++;
+                    }
                     gescheitert++;
                     zurueckgestellt.put(schluessel, jetzt.plus(zurueckstellen));
                     LOG.warnf("Mail-Eingang: Nachricht nicht verarbeitet, bleibt im Posteingang und wird zurückgestellt, "
@@ -233,10 +240,14 @@ public class ImapPostfach implements PostfachPort {
                     // erfasst und festgehalten; scheitert nur das Verschieben, holt es der nächste Takt nach, ohne
                     // erneut zu erfassen (mail_eingang, Req 1.5)
                     verschieben(store, eingang, nachricht, ziel == Ziel.QUARANTAENE ? zielQuarantaene : zielArchiviert);
+                    nachrichtenFehler.remove(schluessel);
                     verarbeitet++;
                 } catch (FolderClosedException | StoreClosedException e) {
                     throw new PostfachNichtErreichbar("Verbindung", e);
-                } catch (MessagingException e) {
+                } catch (MessagingException | RuntimeException | StackOverflowError e) {
+                    if (nachrichtenFehler.merge(schluessel, 1, Integer::sum) >= 2) {
+                        wiederholtGescheitert++;
+                    }
                     gescheitert++;
                     LOG.warnf("Mail-Eingang: Nachricht erfasst, aber nicht verschoben, der nächste Takt holt es nach, "
                             + "ursache=%s", Ursachen.ketteMitMeldung(e));
@@ -246,7 +257,7 @@ public class ImapPostfach implements PostfachPort {
                 LOG.infof("Mail-Eingang: %d zurückgestellte Nachricht(en) im Posteingang", wartend);
             }
             eingang.close(true);
-            return new Abruf(verarbeitet, gescheitert);
+            return new Abruf(verarbeitet, gescheitert, wartend, wiederholtGescheitert);
         } catch (MessagingException e) {
             throw new PostfachNichtErreichbar("Ordner", e);
         } finally {
@@ -348,7 +359,7 @@ public class ImapPostfach implements PostfachPort {
                     verarbeitet++;
                 } catch (FolderClosedException | StoreClosedException e) {
                     throw new PostfachNichtErreichbar("Verbindung", e);
-                } catch (Exception e) {
+                } catch (Exception | StackOverflowError e) {
                     gescheitert++;
                     LOG.warnf("Gmail-Import: Nachricht nicht verarbeitet, ursache=%s", e.getClass().getName());
                     break;
@@ -486,7 +497,7 @@ public class ImapPostfach implements PostfachPort {
         return MailKopf.PRAEFIX_HASH + HexFormat.of().formatHex(digest.digest());
     }
 
-    private void verschieben(Store store, Folder eingang, Message nachricht, Folder ziel) throws MessagingException {
+    void verschieben(Store store, Folder eingang, Message nachricht, Folder ziel) throws MessagingException {
         Message[] eine = {nachricht};
         if (eingang instanceof IMAPFolder imap && store instanceof IMAPStore imapStore
                 && imapStore.hasCapability("MOVE")) {

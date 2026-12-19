@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -182,6 +183,41 @@ class MailTeileTest {
     }
 
     @Test
+    void srA42601() throws Exception {
+        AtomicReference<Throwable> fehler = new AtomicReference<>();
+        Thread analyse = Thread.ofPlatform().stackSize(128 * 1024).start(() -> {
+            try {
+                pruefeSrA42601();
+            } catch (Throwable e) {
+                fehler.set(e);
+            }
+        });
+        analyse.join();
+        assertThat(fehler.get()).isNull();
+    }
+
+    private void pruefeSrA42601() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        String beginn = "mail-auth; smtp=pass smtp.mailfrom=a=";
+        String ende = "@example.invalid; dmarc=pass header.from=example.invalid";
+        String normal = beginn + "a.".repeat(3000) + "a" + ende;
+        nachricht.setHeader("Authentication-Results", normal);
+        assertThat(MailTeile.absenderBestaetigt(nachricht, "mail-auth")).isTrue();
+        nachricht.setHeader("Authentication-Results", beginn + "a.".repeat(30000) + "a" + ende);
+        assertThat(MailTeile.absenderpruefung(nachricht, "mail-auth").grund())
+                .isEqualTo(Absenderpruefung.Grund.ERGEBNIS_UNGUELTIG);
+        String prefix = "mail-auth; dmarc=pass header.from=example.invalid (";
+        String suffix = ")";
+        nachricht.setHeader("Authentication-Results",
+                prefix + "x".repeat(MailTeile.MAX_AUTH_RESULTS - prefix.length() - suffix.length()) + suffix);
+        assertThat(MailTeile.absenderBestaetigt(nachricht, "mail-auth")).isTrue();
+        nachricht.setHeader("Authentication-Results",
+                prefix + "x".repeat(MailTeile.MAX_AUTH_RESULTS - prefix.length() - suffix.length() + 1) + suffix);
+        assertThat(MailTeile.absenderpruefung(nachricht, "mail-auth").grund())
+                .isEqualTo(Absenderpruefung.Grund.ERGEBNIS_UNGUELTIG);
+    }
+
+    @Test
     void mimeTiefeAnDerGrenzeUndDarueber() throws Exception {
         MimeMessage nachricht = neuGelesen(nachricht(verschachtelt(3)));
         assertThat(MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false, 3, Duration.ofSeconds(5)).text())
@@ -192,6 +228,22 @@ class MailTeileTest {
         assertThatThrownBy(() -> MailTeile.lesen(neuGelesen(nachricht(verschachtelt(4))), verzeichnis,
                 SCHWELLE, true, 3, Duration.ofSeconds(5)))
                 .isInstanceOf(MailTeile.GrenzeUeberschritten.class);
+    }
+
+    @Test
+    void mimeTiefeLaeuftMitBegrenztemStack() throws Exception {
+        AtomicReference<Throwable> fehler = new AtomicReference<>();
+        Thread analyse = Thread.ofPlatform().stackSize(256 * 1024).start(() -> {
+            try {
+                MimeMessage nachricht = neuGelesen(nachricht(verschachtelt(MailTeile.MAX_TIEFE)));
+                assertThat(MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false).text())
+                        .isEqualTo("Synthetischer Text");
+            } catch (Throwable e) {
+                fehler.set(e);
+            }
+        });
+        analyse.join();
+        assertThat(fehler.get()).isNull();
     }
 
     @Test

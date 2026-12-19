@@ -110,6 +110,54 @@ class KiProbelaufVerwaltungTest {
                 .doesNotContain("belegnummer", "richtung", "betrag", "waehrung", "faelligkeit", "qrReferenz");
     }
 
+    @Test
+    void verlangtGenauDieAktuelleListeUndAkzeptiertKeineFehlendenBewertungen() {
+        UUID lauf = UUID.randomUUID();
+        var bestanden = ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung.auswerten("titel", 20, 0, 0, 0);
+        var nichtBeurteilt = ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung.auswerten("zusatz.feld", 0, 0, 0, 0);
+        var fehlend = ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung.auswerten("zusatz.feld", 0, 0, 0, 20);
+        var felder = new ArrayList<>(List.of(bestanden, nichtBeurteilt));
+        var protokoll = new ArrayList<Object[]>();
+        KiProbelaufPort port = (KiProbelaufPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> switch (methode.getName()) {
+                    case "auswerten" -> new ch.urinet.archiv.ki.domain.KiProbelauf.Auswertung(lauf,
+                            ch.urinet.archiv.ki.domain.KiProbelauf.Status.ABGEBROCHEN,
+                            20, 20, 0, 1, true, false, false, true, felder);
+                    case "annahmeProtokollieren" -> {
+                        protokoll.add(args);
+                        yield null;
+                    }
+                    default -> throw new AssertionError(methode.getName());
+                });
+        var verwaltung = new KiProbelaufVerwaltung(port, konfiguration(false));
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of(), "test"))
+                .isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("falsch"), "test"))
+                .isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(),
+                List.of("zusatz.feld", "zusatz.feld"), "test")).isInstanceOf(FachFehler.class);
+        verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test");
+        assertThat(protokoll).hasSize(1);
+        assertThat(protokoll.getFirst()[2]).isEqualTo(List.of("zusatz.feld"));
+        felder.set(1, fehlend);
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test"))
+                .isInstanceOf(FachFehler.class);
+        assertThat(protokoll).hasSize(1);
+        felder.set(1, ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung
+                .auswerten("zusatz.feld", 0, 0, 20, 0));
+        verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test");
+        assertThat(protokoll).hasSize(2);
+        felder.set(1, ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung
+                .auswerten("zusatz.feld", 0, 0, 20, 0, 20));
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test"))
+                .isInstanceOf(FachFehler.class);
+        felder.removeFirst();
+        felder.set(0, nichtBeurteilt);
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test"))
+                .isInstanceOf(FachFehler.class);
+        assertThat(protokoll).hasSize(2);
+    }
+
     private static KonfigurationLesen konfiguration(boolean kiFreigegeben) {
         Konfiguration abbild = new Konfiguration(1, null, List.of(), List.of(), List.of(),
                 new Konfiguration.KiTexte("", "", kiFreigegeben));

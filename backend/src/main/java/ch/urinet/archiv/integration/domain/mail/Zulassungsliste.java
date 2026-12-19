@@ -15,9 +15,9 @@ public record Zulassungsliste(Set<String> adressen) {
 
     private static final Pattern ADRESSE = Pattern.compile("^[^\\s@<>\"]{1,64}@[^\\s@<>\"]{1,253}$");
     private static final Pattern VOLLSTAENDIGE_ADRESSE = Pattern.compile(
-            "^[a-z0-9!#$%&'+/=^_`{|}~-]+(?:\\.[a-z0-9!#$%&'+/=^_`{|}~-]+)*@"
+            "^[a-z0-9!#$%&'+/=^_`{|}~-]+(?:\\.[a-z0-9!#$%&'+/=^_`{|}~-]+)*+@"
                     + "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-                    + "(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$");
+                    + "(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*+$");
 
     public Zulassungsliste {
         adressen = Set.copyOf(adressen);

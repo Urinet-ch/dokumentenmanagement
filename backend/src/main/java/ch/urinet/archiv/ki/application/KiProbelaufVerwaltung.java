@@ -2,8 +2,10 @@ package ch.urinet.archiv.ki.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.gemeinsam.domain.KonfigurationUngueltig;
 import ch.urinet.archiv.ki.domain.KiProbelauf;
 import ch.urinet.archiv.ki.domain.KiProbelauf.Auswertung;
+import ch.urinet.archiv.ki.domain.KiProbelauf.Bereinigung;
 import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -15,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.List;
 
 /** Fachliche Prüfungen für den nur über ein Admin-Kommando steuerbaren Probelauf. */
 @ApplicationScoped
@@ -76,7 +79,7 @@ public class KiProbelaufVerwaltung {
         return proben.auswerten(laufId, konfiguration.aktuell().version());
     }
 
-    public int probeVorschlaegeBereinigen(boolean ausfuehren) {
+    public Bereinigung probeVorschlaegeBereinigen(boolean ausfuehren) {
         return proben.probeVorschlaegeBereinigen(ausfuehren);
     }
 
@@ -84,15 +87,24 @@ public class KiProbelaufVerwaltung {
         return konfiguration.aktuell().kiTexte().kiFreigegeben();
     }
 
-    public void abnahmeVerifizieren(String verweis) {
+    public void abnahmeVerifizieren(String verweis, List<String> angenommen, String wer) {
         UUID laufId;
         try {
             laufId = UUID.fromString(verweis);
         } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG);
         }
-        if (!auswerten(laufId).abnahmeFaehig()) {
-            throw new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG);
+        Auswertung auswertung = auswerten(laufId);
+        if (!auswertung.mitAnnahmeAbnahmeFaehig()) {
+            throw new KonfigurationUngueltig(List.of(new KonfigurationUngueltig.Befund("abnahme",
+                    "ABNAHME_UNGUELTIG", "Der Probelauf ist nicht abnahmefähig. Bitte prüfen Sie die Auswertung.")));
+        }
+        if (!auswertung.nichtBeurteilteFelder().equals(angenommen.stream().sorted().toList())) {
+            throw new KonfigurationUngueltig(List.of(new KonfigurationUngueltig.Befund("angenommen",
+                    "FELDLISTE_ABWEICHEND", "Die Feldliste weicht ab. Bitte werten Sie den Probelauf erneut aus.")));
+        }
+        if (!angenommen.isEmpty()) {
+            proben.annahmeProtokollieren(laufId, wer, auswertung.nichtBeurteilteFelder());
         }
     }
 
