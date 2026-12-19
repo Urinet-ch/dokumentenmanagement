@@ -19,12 +19,16 @@ def namen(muster):
 SECRETS = namen(r"secrets\.([A-Z0-9_]+)")
 VARS = namen(r"vars\.([A-Z0-9_]+)")
 WERTE = {
-    "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "172.31.254.0/28",
+    "DEPLOY_AKTIV": "true",
     "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV": "true",
     "ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM": "urinet,fabian-aschwanden",
     "ARCHIV_SCAN_MANDANTEN": "scan-urinet=urinet,scan-fabian=fabian-aschwanden",
-    "ARCHIV_ALARM_EMPFAENGER_URINET": "alarm@example.invalid",
 }
+
+# Betriebswerte, die nur noch als Secrets der Umgebung «produktion» gelesen werden (42.6, W1)
+BETRIEBSWERTE = ("INFOMANIAK_HOST", "INFOMANIAK_KNOWN_HOSTS", "INFOMANIAK_ANDERE_APPS_HEALTH",
+                 "ARCHIV_ALARM_EMPFAENGER_URINET", "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE",
+                 "ARCHIV_SFTP_ALLOWED_CIDRS")
 
 
 class VorflugTest(unittest.TestCase):
@@ -60,7 +64,7 @@ class VorflugTest(unittest.TestCase):
         erg = self.laufen()
         self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
         self.assertIn("Vorflug bestanden", erg.stdout)
-        for wert in WERTE.values():
+        for wert in set(WERTE.values()) - {"true"}:
             self.assertNotIn(wert, erg.stdout + erg.stderr)
 
     def test_fehlendes_pflichtsecret_faellt_durch(self):
@@ -74,24 +78,31 @@ class VorflugTest(unittest.TestCase):
         self.assertIn("HINWEIS: Secret ARCHIV_DATA_KEY_VORHER", erg.stdout)
 
     def test_fehlende_pflichtvariable_faellt_durch(self):
-        erg = self.laufen(variablen=[v for v in VARS if v != "INFOMANIAK_HOST"])
+        erg = self.laufen(variablen=[v for v in VARS if v != "DEPLOY_AKTIV"])
         self.assertEqual(erg.returncode, 1)
-        self.assertIn("FEHLT: Variable INFOMANIAK_HOST", erg.stdout)
+        self.assertIn("FEHLT: Variable DEPLOY_AKTIV", erg.stdout)
+
+    def test_betriebswerte_sind_pflichtsecrets_und_keine_variablen(self):
+        for name in BETRIEBSWERTE:
+            with self.subTest(name=name):
+                self.assertNotIn(name, VARS)
+                erg = self.laufen(secrets=[s for s in SECRETS if s != name], variablen=VARS + [name])
+                self.assertEqual(erg.returncode, 1)
+                self.assertIn(f"FEHLT: Secret {name}", erg.stdout)
 
     def test_ungueltige_werte_fallen_durch(self):
-        for name, wert in (("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", "8.8.8.8/24"),
+        for name, wert in (("DEPLOY_AKTIV", "nein"),
                            ("ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV", "ja"),
                            ("ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM", "urinet, fabian-aschwanden"),
-                           ("ARCHIV_SCAN_MANDANTEN", "scan-urinet=urinet,scan-urinet"),
-                           ("ARCHIV_ALARM_EMPFAENGER_URINET", "a@b.invalid,c@d.invalid")):
+                           ("ARCHIV_SCAN_MANDANTEN", "scan-urinet=urinet,scan-urinet")):
             with self.subTest(name=name):
                 erg = self.laufen(werte=dict(WERTE, **{name: wert}))
                 self.assertEqual(erg.returncode, 1, erg.stdout)
                 self.assertIn(f"FEHLT: Wert {name}", erg.stdout)
                 self.assertNotIn(wert, erg.stdout)
 
-    def test_leerer_alarm_empfaenger_ist_hinweis(self):
-        erg = self.laufen(werte=dict(WERTE, ARCHIV_ALARM_EMPFAENGER_URINET=""))
+    def test_wert_des_alarm_empfaengers_ist_nur_hinweis(self):
+        erg = self.laufen()
         self.assertEqual(erg.returncode, 0, erg.stdout)
         self.assertIn("HINWEIS: Wert ARCHIV_ALARM_EMPFAENGER_URINET", erg.stdout)
 

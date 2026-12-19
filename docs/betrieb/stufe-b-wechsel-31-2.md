@@ -3,7 +3,7 @@
 Dieses Dokument beschreibt die historische Vorbereitung für Wechsel 31.7; der Stufe-B-Deploy ist am
 16.12. erfolgt. `web-archiv` wird nicht durch Compose angelegt. Fabian prüft in 31.10, dass nur Traefik
 und Archivdienste angeschlossen sind. Keine Anweisung hier darf die laufende Stufe B stoppen oder starten.
-Das Netz ist im Infra-Repo angelegt (Urinet-ch/infomaniak-vps#7; Werte nur dort, README «Netze»). Die GitHub-Variable
+Das Netz ist im Infra-Repo angelegt (Urinet-ch/infomaniak-vps#7; Werte nur dort, README «Netze»). Das Secret der Umgebung `produktion`
 `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE` erhält dessen CIDR-Bereich; Fabian vergleicht ihn vor Freigabe mit dem
 tatsächlich angelegten Netz; ein leerer Wert verhindert die Compose-Interpolation. Die Netz-Policy erlaubt `web-archiv` nur für `archiv`, nie
 zugleich mit `web`; Compose setzt bei `api` und `kc` das Label `traefik.docker.network: web-archiv`.

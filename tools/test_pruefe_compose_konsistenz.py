@@ -295,7 +295,7 @@ class ComposePruefungTest(unittest.TestCase):
             ziel.parent.mkdir(parents=True)
             ziel.write_text((root / workflow).read_text())
             text = ziel.read_text()
-            self.assertEqual(3, text.count("ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}"))
+            self.assertEqual(4, text.count("ARCHIV_SFTP_ALLOWED_CIDRS: ${{ secrets.ARCHIV_SFTP_ALLOWED_CIDRS }}"))
             start = text.index("          python3 tools/pruefe_deploy_netze.py")
             ende = text.index("          # Die Datenbank sieht", start)
             befehle = text[start:ende].replace("          bash .github/scripts/schreibe-env.sh bundle/.env",
@@ -363,7 +363,7 @@ class ComposePruefungTest(unittest.TestCase):
                    "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "192.0.2.0/28",
                    "ARCHIV_WERKZEUGE_IMAGE": "archiv:werkzeuge-current"}
             self.assertIn("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: "
-                          "${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}",
+                          "${{ secrets.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}",
                           text[text.index("      - name: Bundle schnüren"):start])
             befehle = text[start:ende]
             subprocess.run(["bash", "-e", "-c", befehle], cwd=ordner, env=env, check=True, capture_output=True)

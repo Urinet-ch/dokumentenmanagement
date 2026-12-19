@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Mail-Versand und Alarm-Empfänger in prod (Aufgabe 5.6, Req 6.4, 16.5; Entscheid Fabian 14.11.2026): Versand über
  * Hostpoint mit dem Postfach {@code archiv@urinet.ch}, Passwort nur als Secret-Datei {@code archiv_smtp_passwort},
- * Empfänger aus den mandantenspezifischen GitHub-Variablen, die der Deploy als {@code .env} neben {@code compose.yml}
+ * Empfänger aus den Secrets der Umgebung «produktion», die der Deploy als {@code .env} neben {@code compose.yml}
  * legt. Geprüft wird der Weg {@code .env} → Interpolation in {@code compose.yml} → Umgebung der API → jeweilige
  * {@code archiv.benachrichtigung.empfaenger.<mandant>}-Eigenschaft; ohne Wert bleibt es beim Log
  * (MailInhaberBenachrichtigung). Der private Mandant nutzt denselben Empfänger (Entscheid Fabian 15.12.2026); ein eigener Workflow-Patch entfällt
@@ -122,7 +122,7 @@ class DeployBenachrichtigungTest {
         assertThat(workflow)
                 .contains("ARCHIV_SMTP_PASSWORT: ${{ secrets.ARCHIV_SMTP_PASSWORT }}")
                 .contains("schreibe archiv_smtp_passwort \"$ARCHIV_SMTP_PASSWORT\"")
-                .contains(VARIABLE_URINET + ": ${{ vars." + VARIABLE_URINET + " }}")
+                .contains(VARIABLE_URINET + ": ${{ secrets." + VARIABLE_URINET + " }}")
                 .contains("bash .github/scripts/schreibe-env.sh bundle/.env");
     }
 

@@ -77,29 +77,18 @@ class DeployLogMaskierungTest(unittest.TestCase):
         self.assertNotIn("GITHUB_API_URL", self.script)
         self.assertNotIn("urllib", self.script)
 
-    def patch_anwenden(self, patch):
-        """Wendet den Patch an; ist er bereits im Workflow übernommen, gilt der Workflow-Stand selbst."""
-        vorwaerts = subprocess.run(["git", "apply", "--check", str(patch)], cwd=self.root,
-                                   capture_output=True)
-        if vorwaerts.returncode == 0:
-            subprocess.run(["git", "apply", str(patch)], cwd=self.root, check=True)
-        else:
-            subprocess.run(["git", "apply", "--reverse", "--check", str(patch)], cwd=self.root, check=True)
-
-    def test_patch_uebergibt_scan_mapping_und_prueft_schluesselbenutzer(self):
-        for name in ("privater-mandant-workflow.diff",):
-            patch = ROOT / "docs/betrieb" / name
-            self.patch_anwenden(patch)
-        workflow = (self.root / WORKFLOW).read_text(encoding="utf-8")
+    def test_workflow_uebergibt_scan_mapping_und_prueft_schluesselbenutzer(self):
+        workflow = self.workflow
         self.assertIn("ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}", workflow)
         self.assertNotIn("ARCHIV_ALARM_EMPFAENGER_FABIAN_ASCHWANDEN", workflow)
         self.assertIn('scan_mandanten="${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}"', workflow)
         self.assertIn('if ($1 in benutzer) schluessel[$1] = 1', workflow)
 
     def test_maskierungsstep_steht_vor_ausgaben_und_bundle_listing_ist_gezaehlt(self):
+        deploy = self.workflow[self.workflow.index("\n  deploy:\n"):]
         self.assertLess(
-            self.workflow.index("- name: Deploy-Log-Maskierung"),
-            self.workflow.index("- uses: actions/checkout"),
+            deploy.index("- name: Deploy-Log-Maskierung"),
+            deploy.index("- uses: actions/checkout"),
         )
         anzahl = len(re.findall(r"^          schreibe [a-z0-9_]+ ", self.workflow, re.MULTILINE)) + 3
         self.assertIn(f'echo "{anzahl} Secret-Dateien geschrieben"', self.workflow)

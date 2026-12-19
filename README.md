@@ -295,12 +295,12 @@ Fabian setzt das Postfachpasswort und die Empfänger als Repo-Einstellungen (Sec
 # Passwort des Postfachs archiv@urinet.ch (dasselbe wie bei der Anmeldung am Postfach); gh fragt verdeckt danach
 gh secret set ARCHIV_SMTP_PASSWORT -R Urinet-ch/dokumentenmanagement
 # Empfänger der Benachrichtigungen für den Mandanten urinet: genau eine Adresse
-gh variable set ARCHIV_ALARM_EMPFAENGER_URINET -R Urinet-ch/dokumentenmanagement --body '<adresse>'
+gh secret set ARCHIV_ALARM_EMPFAENGER_URINET --env produktion -R Urinet-ch/dokumentenmanagement
 ```
-- Der private Mandant `fabian-aschwanden` nutzt denselben Empfänger (`ARCHIV_ALARM_EMPFAENGER_URINET`); eine eigene Variable gibt es nicht.
+- Der private Mandant `fabian-aschwanden` nutzt denselben Empfänger (`ARCHIV_ALARM_EMPFAENGER_URINET`); ein eigenes Secret gibt es nicht.
 - Der nächste Deploy legt das Passwort als Secret-Datei `archiv_smtp_passwort` ab (tech.md Regel 7) und den Empfänger
   in die `.env` neben `compose.yml`; `compose.yml` reicht ihn als `ARCHIV_ALARM_EMPFAENGER_URINET` an die API weiter.
-  Ist die Variable keine einzelne Adresse, bricht der Deploy vor dem Bundle ab (`.github/scripts/schreibe-env.sh`).
+  Fehlt das Secret, bricht der Deploy gleich zu Beginn ab; ist es keine einzelne Adresse, bricht der Deploy vor dem Bundle ab (`.github/scripts/schreibe-env.sh`).
 - Das Passwort kommt nur aus der Datei: Steht `ARCHIV_SMTP_PASSWORT` oder `QUARKUS_MAILER_PASSWORD` in der Umgebung
   der API (auch leer), bricht der Start ab (`SmtpPasswortPruefung`, wie beim Datenschlüssel).
 - Fehlt einer der Werte, startet das Archiv trotzdem: Ohne Passwort steht beim Start einmal «Mail-Versand:
