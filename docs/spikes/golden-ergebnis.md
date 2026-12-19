@@ -398,7 +398,7 @@ Abstimmungslauf `2026-12-18-105245` unmittelbar davor (30 Belege, gleicher Commi
 ab 0.8; die 3 Fehlschläge sind Belege ohne Vorschlag (KI-Dienst ohne Antwort, Zeitüberschreitung), keine falschen Werte. Danach
 wurde nichts angepasst.
 
-**Ergebnis:** Req 0.3 (20/20 ≥ 18) und Req 0.9 (0 falsche Felder ab 0.8) erfüllt. Abnahme durch Fabian ausstehend.
+**Ergebnis:** Req 0.3 (20/20 ≥ 18) und Req 0.9 (0 falsche Felder ab 0.8) erfüllt. Abgenommen durch Fabian am 19.12.2026.
 
 ## Realitätsprüfung (echte Belege, 09.11.2026)
 
