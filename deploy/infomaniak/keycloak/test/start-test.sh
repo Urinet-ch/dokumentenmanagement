@@ -32,6 +32,13 @@ STUB
 chmod +x "$temp/bin/keycloak-stub"
 mkdir "$temp/out"
 
+if meldung=$(env -u ARCHIV_KC_INTERN_NAME ARCHIV_BASIS_URL="https://pwa.example.invalid" \
+    bash "$start" 2>&1); then
+  echo "Fehlender interner Name wurde angenommen." >&2
+  exit 1
+fi
+[[ "$meldung" == *"ARCHIV_KC_INTERN_NAME"* ]] || { echo "Unerwartete Fehlermeldung: $meldung" >&2; exit 1; }
+
 pruefen() {
   local id=$1 secret=$2 erwartet_id=$3 erwartet_secret=$4
   : > "$temp/secrets/google_client_id"
@@ -44,6 +51,7 @@ pruefen() {
   fi
   ARCHIV_SECRETS_DIR="$temp/secrets" \
   ARCHIV_BASIS_URL="https://pwa.example.invalid" \
+  ARCHIV_KC_INTERN_NAME=kc \
   KEYCLOAK_BIN="$temp/bin/keycloak-stub" \
   KEYCLOAK_VERWALTUNG_SECRET="synthetischer-testwert" \
   START_TEST_AUSGABE="$temp/out" \
@@ -65,7 +73,7 @@ pruefen "synthetische-id\n" "synthetisches-secret\n" "synthetische-id" "syntheti
 # Ungültige Basisadresse: gleiche Umgebung wie pruefen() (gültige Secrets, Stub), damit der Abbruch von der URL-Prüfung kommt
 # und nicht von fehlenden Secrets; Meldung prüfen.
 basis_pruefen() {
-  ARCHIV_SECRETS_DIR="$temp/secrets" ARCHIV_BASIS_URL="$1" KEYCLOAK_BIN="$temp/bin/keycloak-stub" \
+  ARCHIV_SECRETS_DIR="$temp/secrets" ARCHIV_BASIS_URL="$1" ARCHIV_KC_INTERN_NAME=kc KEYCLOAK_BIN="$temp/bin/keycloak-stub" \
     START_TEST_AUSGABE="$temp/out" bash "$start" 2>&1 >/dev/null
 }
 printf 'synthetische-id\n' > "$temp/secrets/google_client_id"

@@ -172,7 +172,7 @@ class DeployStufeTest {
                 .contains("keycloak_verwaltung_secret").doesNotContain("keycloak_smtp_passwort");
         assertThat((List<?>) dienste.get("kc").get("secrets")).extracting(Object::toString)
                 .contains("keycloak_smtp_passwort").doesNotContain("keycloak_verwaltung_secret");
-        assertThat(apiUmgebung()).containsEntry("ARCHIV_KEYCLOAK_ADMIN_URL", "http://kc:8080");
+        assertThat(apiUmgebung()).containsEntry("ARCHIV_KEYCLOAK_ADMIN_URL", "http://kc-intern:8080");
     }
 
     @Test

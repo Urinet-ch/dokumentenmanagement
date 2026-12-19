@@ -156,7 +156,7 @@ class DeployHaertungTest {
         dienste.get("db").put("secrets", List.of("archiv_manifest_key"));
         assertThat(fehlerNetzeUndSecrets(dienste)).contains("db: Secrets");
         assertThat(fehlerNetzeUndSecrets(dienste)).doesNotContain("sftp: Netze");
-        dienste.get("sftp").put("networks", Map.of("intern", Map.of(), "web", Map.of()));
+        dienste.get("sftp").put("networks", Map.of("intern", Map.of(), "web-archiv", Map.of()));
         assertThat(fehlerNetzeUndSecrets(dienste)).contains("sftp: Netze");
         dienste.get("sftp").put("ports", List.of("2222:22"));
         assertThat(fehlerNetzeUndSecrets(dienste)).contains("sftp: Ports");
@@ -234,7 +234,9 @@ class DeployHaertungTest {
         dienste.forEach((name, dienst) -> {
             Set<String> erwartet = switch (name) {
                 case "api" -> Set.of("intern", "web-archiv", "werkzeuge");
-                case "kc", "sftp", "migration" -> Set.of("intern", "web-archiv");
+                case "kc" -> Set.of("intern", "web-archiv");
+                case "sftp" -> Set.of("web-archiv");
+                case "migration" -> Set.of("intern", "migration-ausgang");
                 case "werkzeuge" -> Set.of("werkzeuge");
                 default -> Set.of("intern");
             };
@@ -322,7 +324,7 @@ class DeployHaertungTest {
     }
 
     @Test
-    void amArchivnetzNurApiKeycloakSftpUndKurzlebigeMigration() throws IOException {
+    void amArchivnetzNurApiKeycloakUndSftp() throws IOException {
         List<String> amWeb = new ArrayList<>();
         dienste().forEach((name, dienst) -> {
             if (dienst.get("networks") instanceof Map<?, ?> netze && netze.containsKey("web-archiv")
@@ -330,7 +332,7 @@ class DeployHaertungTest {
                 amWeb.add(name);
             }
         });
-        assertThat(amWeb).containsExactlyInAnyOrder("api", "kc", "sftp", "migration");
+        assertThat(amWeb).containsExactlyInAnyOrder("api", "kc", "sftp");
         Map<String, Object> netze = karte(yaml(COMPOSE).get("networks"));
         assertThat(netze).doesNotContainKeys("web", "traefik_archiv");
         assertThat(karte(netze.get("intern")).get("internal")).isEqualTo(true);
@@ -362,7 +364,7 @@ class DeployHaertungTest {
         Map<String, Object> apiEingang = mount(alleDienste.get("api"), "/srv/eingang");
         Map<String, Object> sftpEingang = mount(sftp, "/srv/eingang");
 
-        assertThat(karte(sftp.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "web-archiv");
+        assertThat(karte(sftp.get("networks")).keySet()).containsExactly("web-archiv");
         assertThat(karte(composeNetze.get("web-archiv")).get("external")).isEqualTo(true);
         assertThat(karte(sftp.get("labels")))
                 .containsEntry("traefik.enable", "true")
@@ -442,7 +444,7 @@ class DeployHaertungTest {
         assertThat(secretNamen(migration)).containsExactlyInAnyOrder(
                 "archiv_db_app", "archiv_db_owner", "namenssperre_salz",
                 "archiv_data_key", "archiv_data_key_vorher");
-        assertThat(karte(migration.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "web-archiv");
+        assertThat(karte(migration.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "migration-ausgang");
         Map<String, Object> apiUmgebung = karte(api.get("environment"));
         for (String schluessel : List.of("ARCHIV_STUFE", "ARCHIV_ABLAGE_BUCKET_PRAEFIX",
                 "ARCHIV_ABLAGE_MAX_SPERRFRIST", "ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST", "JAVA_OPTS_APPEND")) {
