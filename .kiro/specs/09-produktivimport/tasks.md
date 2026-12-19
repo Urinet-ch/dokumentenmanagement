@@ -419,6 +419,7 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
 
 - [ ] 30.2a Jahresregel bei der Umstellung prüfen [Fabian] [QA]
   - Vor Aktivierung der normalen Eingänge den vor dem Go erbrachten Nachweis aus 29.11 prüfen: Geschäftsjahr nach Rechnungs- bzw. Belegdatum, Steuerjahr daraus vorbelegt und für begründete Korrekturen änderbar.
+  - Automatisierter Nachweis: `docs/abnahme/09-jahresregel.md`; die Prüfung durch Fabian bleibt offen.
   - _Anforderungen: 16.8_
   - _Abhängig von: 29.11; Prüfung vor dem gesonderten Go 31.8_
 

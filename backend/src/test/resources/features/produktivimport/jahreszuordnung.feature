@@ -167,6 +167,25 @@ Funktionalität: Jahreszuordnung nach Belegdatum
       | geschaeftsjahr | 2026       |
 
   @req-16.8
+  Szenariogrundriss: Der Generator ordnet Belege am Jahreswechsel zu
+    Angenommen der Generator ist bereit
+    Und der Generator von «urinet» hat ein API-Token
+    Wenn der Generator die PDF «GEN_JAHRESWECHSEL» mit diesen Metadaten sendet:
+      """
+      { "art": "QUITTUNG", "titel": "Probe", "datum": "<datum>",
+        "finanz": {"richtung": "AUSGABE", "betrag": "12.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «GEN_JAHRESWECHSEL»
+    Und hat das Generator-Dokument «GEN_JAHRESWECHSEL» diese Werte:
+      | datum          | <datum> |
+      | geschaeftsjahr | <jahr>  |
+
+    Beispiele:
+      | datum      | jahr |
+      | 2026-12-31 | 2026 |
+      | 2027-01-01 | 2027 |
+
+  @req-16.8
   Szenariogrundriss: Bestätigung am und nach einem abweichenden Geschäftsjahresende
     Angenommen das Geschäftsjahresende von «urinet» ist für das Szenario "06-30"
     Und im Mandanten «urinet» liegt das Dokument «GRENZE» im Status «EINGANGSKORB», erfasst von «mitarbeiter-urinet»
