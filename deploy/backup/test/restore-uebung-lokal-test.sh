@@ -306,6 +306,9 @@ if [[ ${1:-} == compose ]]; then
         exit 1
       fi
       ;;
+    *" exec -T kc timeout "*" bash -c "*|*" exec -T api timeout "*" bash -c "*)
+      printf 'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n'
+      ;;
     *" exec -T kc "*)
       if [[ $* == *" get clients/"*"/service-account-user "* ]]; then
         printf '{"id":"synthetic-service-account-id","username":"service-account-%s"}\n' "$ARCHIV_RESTORE_OIDC_CLIENT"
@@ -465,8 +468,9 @@ assert grep -q '^OK      SHA256SUMS des Sicherungspakets prüfen' "$temp/erfolg.
 assert grep -q '^OK      Falschen age-Schlüssel zurückweisen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Manipulierte SHA256SUMS zurückweisen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Restore-, Sperren- und Prüflaufzähler geprüft' "$temp/erfolg.stdout"
-for ziel in 'kc 9000 /health/ready' 'api 8080 /q/health/ready'; do
-  assert grep -q "exec -T db timeout 3 bash -c .* _ $ziel\$" "$MOCK_LOG"
+for dienst in kc api; do
+  if [[ $dienst == kc ]]; then pfad=/health/ready; else pfad=/q/health/ready; fi
+  assert grep -q "exec -T $dienst timeout 3 bash -c .* _ 127.0.0.1 9000 $pfad\$" "$MOCK_LOG"
 done
 if grep -Eq ' port (kc|api) ' "$MOCK_LOG"; then
   printf 'Quell-Keycloak und API dürfen keinen Host-Port brauchen.\n' >&2

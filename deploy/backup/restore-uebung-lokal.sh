@@ -260,13 +260,12 @@ warte_url() {
   fehler "$beschreibung nicht bereit."
 }
 
-# Keycloak und die API hängen nur am internen Netz; geprüft wird über den Datenbank-Container (bash, /dev/tcp).
 http_intern() {
   local dienst=$1 port=$2 pfad=$3
   # shellcheck disable=SC2016 # Der Container-Shellprozess wertet die Platzhalter aus.
-  compose exec -T db timeout 3 bash -c \
+  compose exec -T "$dienst" timeout 3 bash -c \
     'exec 3<>"/dev/tcp/$1/$2" && printf "GET %s HTTP/1.0\r\nHost: %s:%s\r\n\r\n" "$3" "$1" "$2" >&3 && cat <&3' \
-    _ "$dienst" "$port" "$pfad" 2>/dev/null
+    _ 127.0.0.1 "$port" "$pfad" 2>/dev/null
 }
 
 http_ok() {
@@ -425,7 +424,7 @@ warte_url minio 9000 /minio/health/ready "MinIO bereit"
 warte_intern kc 9000 /health/ready "Keycloak bereit"
 
 start_dienste api
-warte_intern api 8080 /q/health/ready "Quell-Anwendung bereit"
+warte_intern api 9000 /q/health/ready "Quell-Anwendung bereit"
 
 db_port=$(dienstport db 5432)
 minio_port=$(dienstport minio 9000)

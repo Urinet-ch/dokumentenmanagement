@@ -65,7 +65,7 @@ services:
       - namenssperre_salz
     networks:
       intern: {}
-      web-archiv: {}
+      migration-ausgang: {}
     depends_on:
       db:
         condition: service_healthy
@@ -112,7 +112,7 @@ services:
       ARCHIV_STUFE: B
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-
       # Interner Admin-Zugang (Spec 06, 19.3); das Dienstkonto-Secret wird nur als Datei eingehängt.
-      ARCHIV_KEYCLOAK_ADMIN_URL: http://kc:8080
+      ARCHIV_KEYCLOAK_ADMIN_URL: http://kc-intern:8080
       # Zeitstempeldienste des Manifests (Req 15.3, 15.11; 4.9-E1): zuerst der Hauptdienst (TSA der Swiss Government
       # PKI), dann der zweite Dienst; Endpunkte, Policy-OIDs und CAs stehen in application.properties. Ohne Dienst
       # startet prod nicht, mit nur einem warnt der Start (TsaStartpruefung); DeployStufeTest prüft die zwei Dienste.
@@ -179,7 +179,7 @@ services:
         - bash
         - -c
         - >-
-          exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /q/health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && head -n1 <&3 | grep -q ' 200 '
+          exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /q/health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && head -n1 <&3 | grep -q ' 200 '
       interval: 15s
       timeout: 5s
       retries: 4
@@ -292,7 +292,6 @@ services:
         source: eingang
         target: /srv/eingang
     networks:
-      intern: {}
       web-archiv: {}
     labels:
       traefik.enable: "true"
@@ -380,6 +379,8 @@ services:
       ARCHIV_BASIS_URL: ${ARCHIV_BASIS_URL:-}
       KC_DB_USERNAME: keycloak
       KC_DB_POOL_MAX_SIZE: "8"
+      ARCHIV_KC_INTERN_NAME: kc-intern
+      KC_SERVER: http://kc-intern:8080
       KC_HOSTNAME: https://archiv-auth.apps.urinet.ch
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
@@ -401,7 +402,8 @@ services:
       - google_client_id
       - google_client_secret
     networks:
-      intern: {}
+      intern:
+        aliases: [kc-intern]
       web-archiv: {}
     depends_on:
       db:
@@ -470,6 +472,8 @@ networks:
     name: archiv_intern
     driver: bridge
     internal: true
+  migration-ausgang:
+    driver: bridge
   werkzeuge:
     name: archiv_werkzeuge
     driver: bridge
