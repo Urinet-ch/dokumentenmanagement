@@ -156,7 +156,7 @@ Registerabgleich und Restpunkte bleiben gemäss
 | SR-B11-01 | Befund B11-01 | mittel | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen |
 | SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt |
 | SR-B12-03 | Befund B12-03 | mittel | nachgeprüft |
-| SR-B13-04 | Befund B13-04 | mittel | Alarmnachweis offen |
+| SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | angenommen (Fabian, 19.12.2026) |
 | SR-B14-01 | Befund B14-01 | mittel | nachgeprüft; Betriebsnachweis erbracht |
 
 ### B. Vor echten Belegen und vor dem Import des Bestands

@@ -939,6 +939,10 @@ Zu viele Prüfsummen (über 1'000) → bestehender Code `ANFRAGE_UNGUELTIG`.
 | Mac-Eingang | Temp-Ordner und WireMock: wachsende Datei wartet erneut, Änderung während der Kopie verwirft die Kopie und wartet erneut, stabile Datei wird kopiert/hochgeladen und erst danach verschoben; `ABGELEHNT` und 4xx nach `fehler/`, 429 und 5xx bleiben liegen, Token nie im Log |
 | Abnahme | Probestapel nach 16.1 (synthetisch, mit generierten Trennblättern; als Fixture im Repo) und Probelauf am Gerät mit synthetischen Seiten |
 
+Entscheid Fabian 19.12.2026: Upload und Mail dürfen nach dem gesonderten Go für echte Belege beginnen; der
+Scan-Eingang erst nach dem erfolgreich ausgewerteten Probestapel 29.10. Der SFTP-Dienst läuft weiter; die
+Einschränkung ist organisatorisch und keine technische Sperre.
+
 Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, Namen oder Nummern.
 
 ## Folgeänderungen (in diesem PR nur als Verweise, Umsetzung in den Aufgaben)
