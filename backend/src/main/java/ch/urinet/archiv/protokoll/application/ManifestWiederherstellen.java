@@ -197,9 +197,8 @@ public class ManifestWiederherstellen {
                     + standHinweis(letzter, ersterTag));
         }
         Set<LocalDate> belegt = new HashSet<>();
-        Set<LocalDate> uebernommen = new HashSet<>();
         boolean neuerVorgangBelegt = false;
-        boolean standFrueherUebernommen = false;
+        Optional<String> fruehererStand = Optional.empty();
         int seite = 0;
         ProtokollZeile.Seite ergebnis;
         do {
@@ -228,19 +227,16 @@ public class ManifestWiederherstellen {
                 while (tage.find()) {
                     LocalDate tag = LocalDate.parse(tage.group(1));
                     if (tag.equals(stand) && !protokollStand.equals(stand.toString())) {
-                        standFrueherUebernommen = true;
+                        fruehererStand = Optional.of(protokollStand);
                     }
-                    uebernommen.add(tag);
                     if (protokollStand.equals(stand.toString())) {
                         belegt.add(tag);
                     }
                 }
             }
         } while ((long) seite * ProtokollFilter.MAX_GROESSE < ergebnis.gesamt());
-        if (standFrueherUebernommen && !neueWiederherstellung) {
-            throw new Abgelehnt("--stand muss dem letzten Datenbankmanifest nach dem Restore entsprechen; "
-                    + "bei einer neuen Wiederherstellung --neue-wiederherstellung angeben"
-                    + standHinweis(letzter, ersterTag));
+        if (fruehererStand.isPresent() && !neueWiederherstellung) {
+            throw neueWiederherstellungNoetig(stand, fruehererStand.get(), letzter, ersterTag);
         }
         if (neueWiederherstellung && (letzter.isEmpty() || (!stand.equals(letzter.get().datum())
                 && !neuerVorgangBelegt))) {
@@ -253,16 +249,20 @@ public class ManifestWiederherstellen {
                         + standHinweis(letzter, ersterTag));
             }
             for (LocalDate tag = stand.plusDays(1); !tag.isAfter(letzter.get().datum()); tag = tag.plusDays(1)) {
-                Optional<ManifestStand> festgehalten = speichern.stand(tag);
-                if (festgehalten.isEmpty() || (!belegt.contains(tag) && uebernommen.contains(tag))) {
+                if (!belegt.contains(tag) || speichern.stand(tag).isEmpty()) {
                     throw new Abgelehnt("--stand muss dem letzten Datenbankmanifest nach dem Restore entsprechen; "
                             + "frühere Übernahmen sind nicht lückenlos belegt" + standHinweis(letzter, ersterTag));
                 }
-                if (!belegt.contains(tag)) {
-                    vorgaengerPruefen(mandant, festgehalten.orElseThrow());
-                }
             }
         }
+    }
+
+    private Abgelehnt neueWiederherstellungNoetig(LocalDate stand, String bisherigerStand,
+                                                   Optional<ManifestStand> letzter, LocalDate ersterTag) {
+        return new Abgelehnt("--stand " + stand + " wurde bereits mit Stand " + bisherigerStand
+                + " übernommen. Für Teilaufrufe denselben Stand wie beim ersten Aufruf verwenden; "
+                + "--neue-wiederherstellung gilt nur nach einem neuen Restore."
+                + standHinweis(letzter, ersterTag));
     }
 
     private static String standHinweis(Optional<ManifestStand> letzter, LocalDate ersterTag) {

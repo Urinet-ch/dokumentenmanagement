@@ -223,9 +223,10 @@ class ManifestWiederherstellungTest {
         assertThat(falscherStand.stderr()).contains("--stand muss der letzte", "vor dem ersten fehlenden Tag",
                 "der Tag vor der Mandantenanlage", "letztes Datenbankmanifest: " + tagN);
         Pruefung nichtLetzterStand = manifestWiederherstellen(wiederhergestellt, tagNPlusEins, tagNPlusEins,
-                tagN.minusDays(2), false);
+                tagN.minusDays(1), false);
         assertThat(nichtLetzterStand.exitCode()).isEqualTo(1);
-        assertThat(nichtLetzterStand.stderr()).contains("--stand entspricht nicht", "letztes Datenbankmanifest: " + tagN);
+        assertThat(nichtLetzterStand.stderr()).contains("frühere Übernahmen sind nicht lückenlos belegt",
+                "letztes Datenbankmanifest: " + tagN);
         assertThat(manifestWiederherstellen(wiederhergestellt, tagNPlusEins, tagNPlusEins.plusDays(7), tagN, false)
                 .stderr()).contains("ein bis sieben Tage");
         try (Connection verbindung = datenbank.getConnection();
@@ -292,7 +293,7 @@ class ManifestWiederherstellungTest {
         Pruefung nichtBelegterFolgetag = manifestWiederherstellen(wiederhergestellt, tagNPlusEins.plusDays(3),
                 tagNPlusEins.plusDays(3), tagN, false);
         assertThat(nichtBelegterFolgetag.exitCode()).isEqualTo(1);
-        assertThat(nichtBelegterFolgetag.stderr()).contains("Manifest fehlt");
+        assertThat(nichtBelegterFolgetag.stderr()).contains("frühere Übernahmen sind nicht lückenlos belegt");
         assertThat(manifestdaten(unveraendert)).containsExactly(tagN, tagNPlusEins);
         assertThat(TestAblage.versionen(unveraendert.wert(), "manifest/"))
                 .containsExactlyInAnyOrderElementsOf(andererMandantVorher);
@@ -426,7 +427,7 @@ class ManifestWiederherstellungTest {
 
     @Test
     void normalFestgehaltenerTagZwischenTeilaufrufen() throws Exception {
-        LocalDate stand = LocalDate.now(ZoneId.of("Europe/Zurich")).minusDays(35);
+        LocalDate stand = testStand();
         MandantCode mandant = mandant("mf-restore-b", stand);
         manifestieren(mandant, stand);
         protokollzeile(mandant, stand.plusDays(1));
@@ -437,26 +438,24 @@ class ManifestWiederherstellungTest {
         dumpStandWiederherstellen(mandant, stand, true);
         Pruefung erster = manifestWiederherstellen(mandant, stand.plusDays(1), stand.plusDays(1), stand, true);
         assertThat(erster.exitCode()).as(erster.stderr()).isZero();
+        Pruefung falscherFolgeStand = wiederherstellenKommando(List.of("wiederherstellen",
+                stand.plusDays(2).toString(), "--mandant", mandant.wert(), "--stand", stand.plusDays(1).toString(),
+                "--wer", "Probe", "--trockenlauf"));
+        assertThat(falscherFolgeStand.exitCode()).isEqualTo(1);
+        assertThat(falscherFolgeStand.stderr()).contains("bereits mit Stand " + stand + " übernommen",
+                "Teilaufrufe denselben Stand", "nur nach einem neuen Restore");
         manifestieren(mandant, stand.plusDays(2));
-        String originalHash = manifestHashAendern(mandant, stand.plusDays(2), "ab".repeat(32));
-        try {
-            Pruefung falsch = manifestWiederherstellen(mandant, stand.plusDays(3), stand.plusDays(3), stand, true);
-            assertThat(falsch.exitCode()).isEqualTo(1);
-            assertThat(falsch.stderr()).contains("stimmt nicht mit der Ablage überein");
-        } finally {
-            manifestHashAendern(mandant, stand.plusDays(2), originalHash);
-        }
         Pruefung folge = manifestWiederherstellen(mandant, stand.plusDays(3), stand.plusDays(3), stand, true);
-        assertThat(folge.exitCode()).as(folge.stderr()).isZero();
-        assertThat(wiederherstellungsprotokoll(mandant)).hasSize(2)
-                .allSatisfy(text -> assertThat(text).contains("Wiederherstellung auf Stand " + stand));
-        assertThat(manifestdaten(mandant)).containsExactly(stand, stand.plusDays(1), stand.plusDays(2),
-                stand.plusDays(3));
+        assertThat(folge.exitCode()).isEqualTo(1);
+        assertThat(folge.stderr()).contains("frühere Übernahmen sind nicht lückenlos belegt");
+        assertThat(wiederherstellungsprotokoll(mandant)).singleElement()
+                .asString().contains("Wiederherstellung auf Stand " + stand);
+        assertThat(manifestdaten(mandant)).containsExactly(stand, stand.plusDays(1), stand.plusDays(2));
     }
 
     @Test
     void normalFestgehaltenerTagVorErsterUebernahme() throws Exception {
-        LocalDate stand = LocalDate.now(ZoneId.of("Europe/Zurich")).minusDays(45);
+        LocalDate stand = testStand();
         MandantCode mandant = mandant("mf-restore-a", stand);
         manifestieren(mandant, stand);
         manifestieren(mandant, stand.plusDays(1));
@@ -464,10 +463,100 @@ class ManifestWiederherstellungTest {
         manifestieren(mandant, stand.plusDays(2));
         dumpStandWiederherstellen(mandant, stand, true);
         manifestieren(mandant, stand.plusDays(1));
-        Pruefung uebernahme = manifestWiederherstellen(mandant, stand.plusDays(2), stand.plusDays(2), stand, true);
+        Pruefung uebernahme = manifestWiederherstellen(mandant, stand.plusDays(2), stand.plusDays(2),
+                stand.plusDays(1), true);
         assertThat(uebernahme.exitCode()).as(uebernahme.stderr()).isZero();
         assertThat(wiederherstellungsprotokoll(mandant)).singleElement()
-                .asString().contains("Wiederherstellung auf Stand " + stand);
+                .asString().contains("Wiederherstellung auf Stand " + stand.plusDays(1));
+    }
+
+    @Test
+    void ersterVorfallLehntAelterenStandInnerhalbDerMandantenlaufzeitAb() throws Exception {
+        LocalDate stand = testStand();
+        LocalDate falscherStand = stand.minusDays(4);
+        MandantCode mandant = mandant("mf-restore-a", falscherStand.minusDays(5));
+        manifestieren(mandant, falscherStand);
+        for (LocalDate tag = falscherStand.plusDays(1); !tag.isAfter(stand); tag = tag.plusDays(1)) {
+            manifestieren(mandant, tag);
+        }
+        protokollzeile(mandant, stand.plusDays(1));
+        manifestieren(mandant, stand.plusDays(1));
+        dumpStandWiederherstellen(mandant, stand, true);
+        Pruefung falsch = manifestWiederherstellen(mandant, stand.plusDays(1), stand.plusDays(1), falscherStand,
+                true);
+        assertThat(falsch.exitCode()).isEqualTo(1);
+        assertThat(falsch.stderr()).contains("frühere Übernahmen sind nicht lückenlos belegt");
+        assertThat(wiederherstellungsprotokoll(mandant)).isEmpty();
+    }
+
+    @Test
+    void standVorMandantenanlageWirdAbgelehntWennManifesteVorhandenSind() throws Exception {
+        LocalDate ersterTag = testStand();
+        LocalDate stand = ersterTag.minusDays(1);
+        MandantCode mandant = mandant("mf-restore-b", ersterTag);
+        manifestieren(mandant, ersterTag);
+        protokollzeile(mandant, ersterTag.plusDays(1));
+        manifestieren(mandant, ersterTag.plusDays(1));
+        dumpStandWiederherstellen(mandant, ersterTag, true);
+        Pruefung falsch = manifestWiederherstellen(mandant, ersterTag.plusDays(1), ersterTag.plusDays(1), stand,
+                true);
+        assertThat(falsch.exitCode()).isEqualTo(1);
+        assertThat(falsch.stderr()).contains("frühere Übernahmen sind nicht lückenlos belegt");
+        assertThat(wiederherstellungsprotokoll(mandant)).isEmpty();
+    }
+
+    @Test
+    void zweiterVorfallLehntStandDesErstenNachNormalenManifestlaeufenAb() throws Exception {
+        LocalDate stand = testStand();
+        MandantCode mandant = mandant("mf-restore-a", stand);
+        manifestieren(mandant, stand);
+        protokollzeile(mandant, stand.plusDays(1));
+        manifestieren(mandant, stand.plusDays(1));
+        dumpStandWiederherstellen(mandant, stand, true);
+        assertThat(manifestWiederherstellen(mandant, stand.plusDays(1), stand.plusDays(1), stand, true).exitCode())
+                .isZero();
+        protokollzeile(mandant, stand.plusDays(2));
+        manifestieren(mandant, stand.plusDays(2));
+        protokollzeile(mandant, stand.plusDays(3));
+        manifestieren(mandant, stand.plusDays(3));
+        dumpStandWiederherstellen(mandant, stand.plusDays(2), false);
+        Pruefung falsch = manifestWiederherstellen(mandant, stand.plusDays(3), stand.plusDays(3), stand, true);
+        assertThat(falsch.exitCode()).isEqualTo(1);
+        assertThat(falsch.stderr()).contains("frühere Übernahmen sind nicht lückenlos belegt");
+        assertThat(wiederherstellungsprotokoll(mandant)).hasSize(1);
+    }
+
+    @Test
+    void dritterVorfallLehntAltenStandAusFruehererNeuerWiederherstellungAb() throws Exception {
+        LocalDate stand = testStand();
+        MandantCode mandant = mandant("mf-restore-b", stand);
+        manifestieren(mandant, stand);
+        protokollzeile(mandant, stand.plusDays(1));
+        manifestieren(mandant, stand.plusDays(1));
+        dumpStandWiederherstellen(mandant, stand, true);
+        assertThat(manifestWiederherstellen(mandant, stand.plusDays(1), stand.plusDays(1), stand, true).exitCode())
+                .isZero();
+
+        protokollzeile(mandant, stand.plusDays(2));
+        manifestieren(mandant, stand.plusDays(2));
+        protokollzeilenEntfernen(mandant, stand.plusDays(2));
+        dumpStandWiederherstellen(mandant, stand.plusDays(1), false);
+        assertThat(wiederherstellenKommando(List.of("wiederherstellen", stand.plusDays(2).toString(),
+                "--mandant", mandant.wert(), "--stand", stand.plusDays(1).toString(), "--wer", "Probe",
+                "--neue-wiederherstellung", "--uebernehmen")).exitCode()).isZero();
+
+        protokollzeile(mandant, stand.plusDays(3));
+        protokollzeile(mandant, stand.plusDays(4));
+        manifestieren(mandant, stand.plusDays(4));
+        protokollzeile(mandant, stand.plusDays(5));
+        manifestieren(mandant, stand.plusDays(5));
+        dumpStandWiederherstellen(mandant, stand.plusDays(4), false);
+        Pruefung falsch = wiederherstellenKommando(List.of("wiederherstellen", stand.plusDays(5).toString(),
+                "--mandant", mandant.wert(), "--stand", stand.plusDays(1).toString(), "--wer", "Probe",
+                "--neue-wiederherstellung", "--uebernehmen"));
+        assertThat(falsch.exitCode()).isEqualTo(1);
+        assertThat(falsch.stderr()).contains("frühere Übernahmen sind nicht lückenlos belegt");
+        assertThat(wiederherstellungsprotokoll(mandant)).hasSize(2);
     }
 
     @Test
@@ -554,11 +643,14 @@ class ManifestWiederherstellungTest {
         return mandant;
     }
 
+    private LocalDate testStand() {
+        return LocalDate.now(ZoneId.of("Europe/Zurich"))
+                .minusDays(100L + Math.floorMod(UUID.randomUUID().hashCode(), 300));
+    }
+
     private void manifestieren(MandantCode mandant, LocalDate bis) throws Exception {
-        long id = auftraege.rohEinreihen(mandant.wert(), ManifestErzeugen.TYP,
-                "{\"" + ManifestErzeugen.BIS_TAG + "\": " + bis.toEpochDay() + "}");
-        auftraege.abarbeiten();
-        assertThat(auftraege.zeile(id).status()).isEqualTo("FERTIG");
+        long id = manifestAuftrag(mandant, bis);
+        assertThat(auftraege.zeile(id).status()).as(auftraege.zeile(id).fehler()).isEqualTo("FERTIG");
     }
 
     private long manifestAuftrag(MandantCode mandant, LocalDate bis) throws Exception {
@@ -713,36 +805,6 @@ class ManifestWiederherstellungTest {
                 }
                 sql.execute("alter table " + mandant.schema() + ".zugriff_protokoll enable trigger user");
                 verbindung.commit();
-            } catch (Exception e) {
-                verbindung.rollback();
-                throw e;
-            }
-        }
-    }
-
-    private String manifestHashAendern(MandantCode mandant, LocalDate datum, String hash) throws Exception {
-        try (Connection verbindung = datenbank.getConnection(); Statement sql = verbindung.createStatement()) {
-            verbindung.setAutoCommit(false);
-            try {
-                String original;
-                try (PreparedStatement p = verbindung.prepareStatement(
-                        "select sha256 from " + mandant.schema() + ".manifest where datum = ?")) {
-                    p.setObject(1, datum);
-                    try (ResultSet r = p.executeQuery()) {
-                        assertThat(r.next()).isTrue();
-                        original = r.getString(1);
-                    }
-                }
-                sql.execute("alter table " + mandant.schema() + ".manifest disable trigger user");
-                try (PreparedStatement p = verbindung.prepareStatement(
-                        "update " + mandant.schema() + ".manifest set sha256 = ? where datum = ?")) {
-                    p.setString(1, hash);
-                    p.setObject(2, datum);
-                    assertThat(p.executeUpdate()).isEqualTo(1);
-                }
-                sql.execute("alter table " + mandant.schema() + ".manifest enable trigger user");
-                verbindung.commit();
-                return original;
             } catch (Exception e) {
                 verbindung.rollback();
                 throw e;

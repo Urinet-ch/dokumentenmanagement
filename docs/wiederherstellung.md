@@ -342,8 +342,9 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    Manifest, Artefakt oder Prüfsummenfehler stoppen. Dies ist noch keine Signaturprüfung.
 
    **Manifest-Abgleich bei intaktem Bucket:** Erst Datenbank und Realm wie unten wiederherstellen; den
-   intakten Bucket unverändert lassen. Bis alle Teilaufrufe abgeschlossen sind, darf kein Manifestlauf
-   starten; die App erst danach wieder laufen lassen. Nach dem Restore je Mandant den letzten in der Datenbank festgehaltenen
+   intakten Bucket unverändert lassen. Den regulären App-Dienst angehalten lassen und die folgenden
+   Kommandos als kurzlebigen `api`-Lauf nach dem oben gezeigten Muster ausführen. Nach dem Restore je
+   Mandant den letzten in der Datenbank festgehaltenen
    Manifesttag ermitteln. `--stand` ist genau dieser Manifesttag unmittelbar nach dem Restore, nicht das
    Datum des Datenbank-Dumps: Ein Dump vom Tag D kann als letztes Manifest den Vortag D−1 enthalten.
    Ist noch kein Manifest in der Datenbank, gilt als `--stand` der Tag vor der Anlage des Mandanten.
@@ -373,29 +374,39 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    sind; eine kleinere Ist-Anzahl beweist nicht, dass alle Ist-Zeilen im Soll enthalten sind. Fehlende
    Zeitstempeldienste nennt die Ausgabe ebenfalls. Mindestens ein gültiger Zeitstempel genügt; ein Tag
    ohne gültigen Zeitstempel wird abgelehnt. Diese Angaben im Vorfallprotokoll festhalten. Bei
-   «Kein Datenverlust» stoppen und klären; ein normaler Manifestlauf darf erst nach Abschluss aller
-   Teilaufrufe starten und muss bei einem Fehler ebenfalls geklärt werden.
+   «Kein Datenverlust» und wurde in diesem Wiederherstellungsfall noch kein Manifest übernommen,
+   den normalen Manifestlauf für diese Tage ausführen. Dazu die App beziehungsweise den Worker
+   vorübergehend starten, den Lauf abschliessen lassen und danach wieder anhalten. Den letzten
+   Datenbankmanifesttag neu ermitteln und diesen aktualisierten Stand für die erste Übernahme verwenden.
+   Sobald die erste Übernahme erfolgt ist, bis zum Abschluss aller Teilaufrufe keinen Manifestlauf
+   starten; App und Worker bleiben angehalten.
+   Ein Fehler des normalen Laufs ist zu klären.
    Bei einer anderen Ablehnung oder einem
    technischen Fehler stoppen und klären. Nur nach Prüfung des Trockenlaufs denselben Aufruf mit
    `--uebernehmen` statt `--trockenlauf` ausführen. Für weitere Tage wieder mit dem unmittelbar
    nächsten Tag und einem Trockenlauf beginnen; je Aufruf höchstens sieben Tage und immer denselben
-   ursprünglichen `--stand` angeben. Bereits normal festgehaltene Zwischentage müssen mit der Ablage
-   übereinstimmen; frühere Übernahmen müssen im Protokoll belegt sein.
+   ursprünglichen `--stand` angeben. Jeder Tag danach muss durch einen Protokolleintrag
+   `WIEDERHERSTELLUNG` desselben Stands belegt sein. Ein normaler Manifestlauf zwischen Teilaufrufen
+   ist nicht zulässig; der alte Stand wird dann abgelehnt und ein neuer Stand wäre kein Teilaufruf
+   desselben Wiederherstellungsfalls. Bereits normal festgehaltene, abweichungsfreie Tage sind darum
+   vor der ersten Übernahme mit dem normalen Manifestlauf festzuhalten; danach den Stand neu ermitteln.
    Der Bucket wird dabei nicht überschrieben.
 
    Stammt ein neuer Restore aus einem Dump, der nach einer früheren Übernahme erstellt wurde, kann der
    neue Stand selbst ein früher übernommener Tag sein. Dann bei jedem Trockenlauf und jeder Übernahme
    dieses neuen Vorfalls zusätzlich `--neue-wiederherstellung` angeben und den neuen Stand im
    Vorfallprotokoll festhalten. Beim ersten Aufruf muss dieser Stand der aktuelle letzte
-   Datenbankmanifesttag sein; für alle Folgeaufrufe bleibt er unverändert.
+   Datenbankmanifesttag sein; für alle Folgeaufrufe bleibt er unverändert. Die Ablehnung ohne Schalter
+   nennt den Stand, unter dem der Tag bereits übernommen wurde, und weist darauf hin, dass der Schalter
+   nur nach einem neuen Restore gilt, nie für Folgeaufrufe desselben Vorfalls.
 
    Ein Folgetag ausserhalb des angeforderten Bereichs wird nur auf kanonische Form, Mandant, Datum,
    Signatur und die Verweise auf den Vortag geprüft; seine Zeitstempel müssen dafür nicht vollständig sein.
    Fehlt dem Folgemanifest die Signatur, wird auch der Vortag abgelehnt: stoppen und klären. Bei einem
    unvollständigen letzten Tag können gültige Tage bis zu dessen Vortag übernommen werden. Für den
    unvollständigen Tag selbst stoppen und klären; er darf nicht übersprungen werden.
-   Unmittelbar nach jeder Übernahme den regulären
-   Prüflauf veranlassen und seine Abweichungen prüfen; der manuelle Startweg im Produktivbetrieb ist
+   Nach Abschluss aller Teilaufrufe die App wieder starten und den regulären Prüflauf veranlassen;
+   seine Abweichungen prüfen. Der manuelle Startweg im Produktivbetrieb ist
    weiterhin offen (siehe oben), bis zum Nachweis keine Freigabe erteilen. Eine ältere App-Version kennt
    die Protokollaktion `WIEDERHERSTELLUNG` möglicherweise nicht; vor einem Rückwechsel berücksichtigen.
 5. **Bucket-Kette zusammenstellen.** Der folgende Abgleich verwendet für jeden Eintrag im ausgewählten
