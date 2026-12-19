@@ -41,7 +41,7 @@ jobs:
             echo "Lauf: $url"
             echo
             echo '```'
-            gh run view "$RUN_ID" --log-failed | cut -f3- | tail -n 60 | cut -c1-300 | tr '`' "'" || echo "(keine Logs)"
+            (set -o pipefail; gh run view "$RUN_ID" --log-failed | cut -f3- | tail -n 60 | cut -c1-300 | tr '`' "'") || echo "(keine Logs)"
             echo '```'
           } > body.md
           titel="CI rot auf main: $name"
