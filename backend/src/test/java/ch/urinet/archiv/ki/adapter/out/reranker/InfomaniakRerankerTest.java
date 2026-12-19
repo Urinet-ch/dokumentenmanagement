@@ -17,10 +17,12 @@ import java.util.List;
 import java.util.Optional;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -116,6 +118,23 @@ class InfomaniakRerankerTest {
             assertThat(a.verbrauch().tokensEin()).isZero();
         });
         assertThat(log.volltext()).doesNotContain("Zebrafink", "Frage");
+    }
+
+    @Test
+    void weiterleitungErgibtAusfallOhneWeiterenAufruf() {
+        WireMockServer anderesZiel = new WireMockServer(options().dynamicPort());
+        anderesZiel.start();
+        try {
+            server.stubFor(post(urlPathEqualTo(PFAD)).willReturn(aResponse().withStatus(307)
+                    .withHeader("Location", anderesZiel.baseUrl() + PFAD)));
+
+            assertThat(reranker(Optional.of("synthetisch"), Duration.ofSeconds(2))
+                    .sortieren("Frage", TEXTE, 2)).isInstanceOf(RerankerPort.Ausfall.class);
+            server.verify(1, postRequestedFor(urlPathEqualTo(PFAD)));
+            anderesZiel.verify(0, anyRequestedFor(urlPathMatching(".*")));
+        } finally {
+            anderesZiel.stop();
+        }
     }
 
     @Test
