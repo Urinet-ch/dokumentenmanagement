@@ -56,6 +56,52 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_dateiansicht_prueft_den_dokumentbezogenen_nonce(): void {
+		$werte                           = Urinet_Archiv_Einstellungen::werte();
+		$werte['erfassung_schluessel']   = Urinet_Archiv_Einstellungen::verschluesseln( 'synthetisch-erfassung' );
+		$werte['rolle_geschaeftsstelle'] = 'editor';
+		update_option( Urinet_Archiv_Einstellungen::OPTION, $werte );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+
+		$id       = '00000000-0000-4000-8000-000000000001';
+		$andere   = '00000000-0000-4000-8000-000000000002';
+		$handler  = static function () {
+			return static function ( $meldung, $titel, $argumente ) {
+				throw new RuntimeException( 'Seitenantwort', $argumente['response'] );
+			};
+		};
+		$mock     = static function () {
+			return new WP_Error( 'test', 'Synthetischer Ausfall' );
+		};
+		add_filter( 'wp_die_handler', $handler );
+		add_filter( 'pre_http_request', $mock );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Direkter Seitentest.
+		$vorher = $_GET;
+		try {
+			foreach ( array(
+				array( '', 403 ),
+				array( wp_create_nonce( 'urinet_archiv_datei_' . $andere ), 403 ),
+				array( wp_create_nonce( 'urinet_archiv_datei_' . $id ), 503 ),
+			) as $fall ) {
+				$_GET = array(
+					'dokument' => $id,
+					'aktion'   => 'datei',
+					'_wpnonce' => $fall[0],
+				);
+				try {
+					Urinet_Archiv_Erfassung::seite();
+					$this->fail( 'Eine Seitenantwort wurde erwartet.' );
+				} catch ( RuntimeException $fehler ) {
+					$this->assertSame( $fall[1], $fehler->getCode() );
+				}
+			}
+		} finally {
+			$_GET = $vorher;
+			remove_filter( 'wp_die_handler', $handler );
+			remove_filter( 'pre_http_request', $mock );
+		}
+	}
+
 	public function test_erste_speicherung_verschluesselt_den_schluessel_einmal(): void {
 		delete_option( Urinet_Archiv_Einstellungen::OPTION );
 		Urinet_Archiv_Einstellungen::registrieren();

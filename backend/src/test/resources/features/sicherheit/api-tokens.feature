@@ -184,6 +184,20 @@ Funktionalität: API-Tokens für Skripte
     Und kein Logeintrag enthält das Geheimnis eines Tokens
 
   @req-2.5
+  Szenario: Ein widerrufenes Import-Token ist nicht mehr verwendbar
+    Angenommen für «urinet» gibt es das Token «import» mit Scope «import»
+    Und für «urinet» gibt es das Token «generator» mit Scope «generator»
+    Wenn das Token «import» an «/api/v1/dokumente» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 202
+    Wenn «inhaber-urinet» das Token «import» widerruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+    Wenn das Token «import» an «/api/v1/dokumente» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 401
+    Wenn das Token «generator» an «/api/v1/dokumente/generator» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 202
+    Und kein Logeintrag enthält das Geheimnis eines Tokens
+
+  @req-2.5
   Szenario: Ein Token eines anderen Mandanten ist für den Inhaber nicht sichtbar und nicht widerrufbar
     Angenommen für «vhf-gsk» gibt es das Token «vhf» mit Scope «import»
     Wenn «inhaber-urinet» die Tokens auflistet
