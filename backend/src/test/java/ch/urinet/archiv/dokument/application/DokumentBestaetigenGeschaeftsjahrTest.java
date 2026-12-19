@@ -75,6 +75,20 @@ class DokumentBestaetigenGeschaeftsjahrTest {
         assertThat(gespeichert.fristAbgelaufen()).isTrue();
     }
 
+    @ParameterizedTest
+    @MethodSource("eingangswegeAmJahreswechsel")
+    void bestaetigtBelegjahrUnabhaengigVomEingangsweg(String quelle, LocalDate datum, int jahr) {
+        Bestaetigt gespeichert = bestaetigen("urinet", "12-31", datum, null, JAHRESWECHSEL, quelle);
+
+        assertThat(gespeichert.geschaeftsjahr()).isEqualTo(jahr);
+    }
+
+    private static Stream<Arguments> eingangswegeAmJahreswechsel() {
+        return Stream.of("UPLOAD", "EMAIL", "SCAN").flatMap(quelle -> Stream.of(
+                arguments(quelle, LocalDate.of(2026, 12, 31), 2026),
+                arguments(quelle, LocalDate.of(2027, 1, 1), 2027)));
+    }
+
     private static Stream<Arguments> faelle() {
         LocalDate ende2026 = LocalDate.of(2026, 12, 31);
         return Stream.of(
@@ -89,9 +103,14 @@ class DokumentBestaetigenGeschaeftsjahrTest {
     }
 
     private static Bestaetigt bestaetigen(String code, String gjEnde, LocalDate datum, Integer angegeben, Clock uhr) {
+        return bestaetigen(code, gjEnde, datum, angegeben, uhr, "UPLOAD");
+    }
+
+    private static Bestaetigt bestaetigen(String code, String gjEnde, LocalDate datum, Integer angegeben, Clock uhr,
+                                          String quelle) {
         UUID id = UUID.randomUUID();
         Instant eingang = JAHRESWECHSEL.instant();
-        Dokument dokument = new Dokument(id, null, null, null, eingang, "UPLOAD", null, null, null, null,
+        Dokument dokument = new Dokument(id, null, null, null, eingang, quelle, null, null, null, null,
                 DokumentStatus.EINGANGSKORB, null, null, null, null, false, "{}", 1, null, false, null, null,
                 null, null, null, null, null, null, null, null, null, null);
         var repository = proxy(DokumentRepository.class, (p, methode, args) -> switch (methode.getName()) {

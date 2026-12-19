@@ -105,7 +105,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     static String prueflaufText(UUID laufId, PrueflaufRegister.Zaehler zaehler,
                                 List<PrueflaufRegister.Abweichung> erste) {
-        StringBuilder text = new StringBuilder("Der monatliche Prüflauf ").append(laufId)
+        StringBuilder text = new StringBuilder("Der Prüflauf ").append(laufId)
                 .append(" hat Abweichungen festgestellt.\n\n");
         zaehlerUndAbweichungen(text, laufId, zaehler, erste);
         return text.append("\nDie betroffenen Dateien nicht ändern oder löschen und die Abweichungen klären; "

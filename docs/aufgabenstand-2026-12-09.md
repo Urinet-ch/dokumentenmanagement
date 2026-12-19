@@ -1,8 +1,9 @@
 # Aufgabenstand vor Version 1.0 (19.12.2026)
 
 **Abgleichbasis:** `origin/main` bei `1ef13fe77`. Der Dateiname bleibt für bestehende Links
-erhalten. Die 13 Taskdateien der Specs 01–14 enthalten 315 erledigte und 107 offene Checkboxen;
-Spec 08 hat keine Taskdatei. Ein Repository-Test ersetzt keinen Betriebsnachweis und diese
+erhalten. Einschliesslich der nachträglich abgenommenen Aufgabe 47.11 enthalten die 13 Taskdateien
+der Specs 01–14 auf dieser Basis 316 erledigte und 106 offene Checkboxen; Spec 08 hat keine
+Taskdatei. Ein Repository-Test ersetzt keinen Betriebsnachweis und diese
 Übersicht keine Abnahme. Massgeblich bleiben die verlinkten Aufgaben und ihre Abhängigkeiten.
 
 Version 1.0 beginnt mit dem separaten Go für echte Belege (01, 31.8). Das Go für Stufe B
@@ -17,8 +18,9 @@ und Abhängigkeiten gelten weiter.
 
 ## a) Erledigt und belegt
 
-Keine der bei diesem Abgleich offenen Checkboxen wird neu abgehakt. Insbesondere bleiben
-Aufgaben mit `[Fabian]`, `[Infra]` oder `[Review]` unverändert.
+| Aufgabe | Stand und Beleg |
+|---|---|
+| [14: 47.11](../.kiro/specs/14-qr-rechnung/tasks.md) | [Lauf](spikes/golden-ergebnis.md#lauf-4711-nach-qr-rechnung-18122026) erfüllt Req 0.3 und 0.9; abgenommen durch Fabian am 19.12.2026. |
 
 ## b) Umsetzung vorhanden, Nachweis oder Abnahme offen
 
@@ -56,7 +58,6 @@ ein Teilnachweis schliesst nicht zwingend die gesamte Aufgabe ab.
 | [01: 31.8](../.kiro/specs/01-archiv-kern/tasks.md) | Gesonderter Go/No-go-Entscheid nach Prüfung der Pflichtnachweise. |
 | [01: 31.11, 31.14, 31.15](../.kiro/specs/01-archiv-kern/tasks.md) | Offene Abhängigkeiten und Betriebsnachweise der Restore-Probe 31.4. |
 | [09: 30.2a](../.kiro/specs/09-produktivimport/tasks.md) | Jahresregel gemäss Aufgabe vor 31.8 prüfen. |
-| [14: 47.11](../.kiro/specs/14-qr-rechnung/tasks.md) | Der [Lauf](spikes/golden-ergebnis.md#lauf-4711-nach-qr-rechnung-18122026) erfüllt Req 0.3 und 0.9 (20/20 Belege, keine falschen sicheren Felder); Abnahme dieses Ergebnisses durch Fabian ausstehend. |
 
 | Kennung | Neutraler Titel | Stufe | Status |
 |---|---|---|---|

@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 @ApplicationScoped
 public class SammelpostfachEinrichten {
 
-    static final String BEZUG = "sammelpostfach.passwort:global";
+    public static final String BEZUG = "sammelpostfach.passwort:global";
 
     private final SammelpostfachRegister register;
     private final Verschluesselung verschluesselung;

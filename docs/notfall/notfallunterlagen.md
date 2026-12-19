@@ -81,7 +81,7 @@ eintragen. Die Tabelle ist eine Inventarliste, kein Nachweis vorhandener Zugäng
 | Verwaltungszugang beim Anbieter der Zweitkopie | Konto und Berechtigung der Zweitkopie verwalten | Kontoverwaltung und Wiederherstellung des Anbieterzugangs nicht möglich | |
 | Privater Manifest-Signaturschlüssel | Neue Manifeste signieren; auch verschlüsselt gesichert | Bisherige Signaturidentität kann nicht für neue Manifeste verwendet werden | |
 | Öffentlicher Manifest-Schlüssel | Signaturen bestehender Manifeste prüfen | Prüfung mit dem vorgesehenen öffentlichen Schlüssel nicht möglich | |
-| Datenschlüssel | Geschützte Daten der Anwendung entschlüsseln | Mit diesem Schlüssel geschützte Daten sind nicht lesbar | |
+| Datenschlüssel mit Version und frühere Schlüssel mit Versionen | Geschützte Daten der Anwendung und ältere Sicherungen entschlüsseln | Ohne den zur Sicherung passenden Schlüssel sind die betroffenen Daten nicht lesbar | |
 | Verwaltungszugang der Benutzerverwaltung | App verwaltet Benutzer über den Anmeldedienst | Benutzerverwaltung über die App nicht möglich | |
 | Mail-Zugänge und Versandzugang | Mail-Eingänge sowie Einladungen und Benachrichtigungen | Betroffener Eingang beziehungsweise Versand nicht möglich | |
 | Keycloak-Mailpasswort | Identitätsdienst versendet eigene Benachrichtigungen | Versand über den Identitätsdienst nicht möglich | |

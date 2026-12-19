@@ -84,7 +84,7 @@ class MailInhaberBenachrichtigungTest {
                 new Abweichung(Art.MANIFEST_PRUEFSUMME, Optional.of(DOKUMENT), SCHLUESSEL, Optional.of("v1"))));
 
         assertThat(text).isEqualTo("""
-                Der monatliche Prüflauf %1$s hat Abweichungen festgestellt.
+                Der Prüflauf %1$s hat Abweichungen festgestellt.
 
                 Geprüfte Dateien: 2
                 Geprüfte Versionen unter archiv/: 1

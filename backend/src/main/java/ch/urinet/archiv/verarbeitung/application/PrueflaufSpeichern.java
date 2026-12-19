@@ -48,9 +48,26 @@ public class PrueflaufSpeichern {
     /** Legt den Lauf an und reiht Teil 1 ein; leer, wenn für den Monat schon ein Lauf besteht. */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public Optional<UUID> anlegen(Optional<String> monat, Stufe stufe) {
+        auftraege.offen(PrueflaufHandler.TYP, Optional.empty(), true);
         Optional<UUID> id = register.anlegen(monat, stufe);
         id.ifPresent(lauf -> auftraege.einreihen(PrueflaufHandler.TYP, nutzlast(lauf, 1)));
         return id;
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public boolean prueflaufOffen() {
+        return auftraege.offen(PrueflaufHandler.TYP, Optional.empty(), false).isPresent();
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public UUID direktAnlegen(Stufe stufe) {
+        return register.anlegen(Optional.empty(), stufe).orElseThrow();
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public boolean direktFortschreiben(UUID id, int teil, Fortsetzung weiter, Zaehler zuwachs,
+                                      List<Abweichung> abweichungen) {
+        return register.fortschreiben(id, teil, weiter, zuwachs, abweichungen);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)

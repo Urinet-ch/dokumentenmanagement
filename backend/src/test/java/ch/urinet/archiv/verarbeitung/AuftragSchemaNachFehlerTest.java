@@ -82,4 +82,30 @@ class AuftragSchemaNachFehlerTest {
         assertThat(sichtB.tenant()).hasToString("m_vhf_gsk");
         assertThat(hilfe.zeile(b).status()).isEqualTo("FERTIG");
     }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-1.6")
+    void mandantenwechselNachRollbackInBeidenRichtungen() throws Exception {
+        for (String[] paar : List.of(
+                new String[] {"urinet", "vhf-gsk"},
+                new String[] {"vhf-gsk", "urinet"})) {
+            long erster = hilfe.einreihen(paar[0], TestHandler.SQL_FEHLER);
+            long zweiter = hilfe.einreihen(paar[1], TestHandler.OK);
+            auftragsIds.add(erster);
+            auftragsIds.add(zweiter);
+
+            hilfe.einenStarten().get();
+            assertThat(hilfe.zeile(erster).fehler()).startsWith("fehlgeschlagen fehler-id=");
+            hilfe.einenStarten().get();
+
+            TestHandler.Sicht ersteSicht = TestHandler.SICHTEN.get(erster);
+            TestHandler.Sicht zweiteSicht = TestHandler.SICHTEN.get(zweiter);
+            assertThat(ersteSicht.schema()).isEqualTo("m_" + paar[0].replace('-', '_'));
+            assertThat(zweiteSicht.schema()).isEqualTo("m_" + paar[1].replace('-', '_'));
+            assertThat(zweiteSicht.tenant()).hasToString(zweiteSicht.schema());
+            assertThat(zweiteSicht.pid()).isEqualTo(ersteSicht.pid());
+            assertThat(hilfe.zeile(zweiter).status()).isEqualTo("FERTIG");
+        }
+    }
 }

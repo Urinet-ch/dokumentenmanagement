@@ -16,6 +16,7 @@ import ch.urinet.archiv.verarbeitung.application.AuftragSchlange;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.application.Fehlgeschlagen;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufSperre;
 import ch.urinet.archiv.verarbeitung.application.Verwaist;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
@@ -83,6 +84,9 @@ class AuftragArbeiterTest {
     AuftragService service;
 
     @Inject
+    PrueflaufSperre prueflaufSperre;
+
+    @Inject
     AgroalDataSource datenquelle;
 
     @Inject
@@ -127,6 +131,42 @@ class AuftragArbeiterTest {
         AuftragRestPruefung.loeschen(datenquelle, List.of(neu));
         AuftragRestPruefung.keineNeuen(datenquelle, vorher);
         assertThat(AuftragRestPruefung.bestand(datenquelle)).contains(vorhanden).doesNotContain(neu);
+    }
+
+    @Test
+    void belegtePrueflaufsperreKostetAuchNachMehrerenTaktenKeinenVersuch() throws Exception {
+        AuftragArbeiter worker = arbeiter(schlange, 1);
+        long id = rohEinreihen("urinet", PrueflaufHandler.TYP,
+                "{\"laufId\":\"" + UUID.randomUUID() + "\",\"teil\":1}");
+        try (PrueflaufSperre.Sperre gehalten =
+                     prueflaufSperre.versuchen(new MandantCode("urinet")).orElseThrow()) {
+            for (int i = 0; i < 4; i++) {
+                starten(worker, 1);
+                warten();
+                var zeile = hilfe.zeile(id);
+                assertThat(zeile.status()).isEqualTo("OFFEN");
+                assertThat(zeile.versuche()).isZero();
+                assertThat(zeile.fehler()).isNull();
+                assertThat(zeile.nachbearbeitet()).isFalse();
+            }
+        }
+        starten(worker, 1);
+        warten();
+        assertThat(hilfe.zeile(id).versuche()).isEqualTo(1);
+        assertThat(hilfe.zeile(id).fehler()).startsWith("fehlgeschlagen ");
+    }
+
+    @Test
+    void belegtePrueflaufsperreInProbeZaehltWeiterhinAlsFehlversuch() throws Exception {
+        AuftragArbeiter worker = arbeiter(schlange, 1, "P");
+        long id = rohEinreihen("urinet", PrueflaufHandler.TYP,
+                "{\"laufId\":\"" + UUID.randomUUID() + "\",\"teil\":1}");
+        try (PrueflaufSperre.Sperre gehalten =
+                     prueflaufSperre.versuchen(new MandantCode("urinet")).orElseThrow()) {
+            starten(worker, 1);
+            warten();
+        }
+        assertThat(hilfe.zeile(id).versuche()).isEqualTo(1);
     }
 
     // Soll 1: ein Handler, der den Interrupt ignoriert, läuft nie doppelt

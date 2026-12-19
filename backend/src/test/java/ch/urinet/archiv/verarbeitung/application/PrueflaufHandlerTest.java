@@ -13,6 +13,7 @@ import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Bekannt;
 import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Datei;
 import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Pruefdokument;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Bestand;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintraege;
@@ -137,6 +138,49 @@ class PrueflaufHandlerTest {
         assertThat(verlaengert).isEmpty();
         assertThat(mails).isEmpty();
         assertThat(speicher.lauf.teil()).isZero();
+    }
+
+    @Test
+    void manuellerProduktivlaufSpeichertErgebnisUndBenachrichtigt() throws Exception {
+        Speicher speicher = new Speicher(Stufe.B);
+        var ergebnis = handler(speicher).manuell(MANDANT);
+
+        assertThat(speicher.lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(speicher.lauf.zaehler()).isEqualTo(ergebnis.zaehler());
+        assertThat(speicher.abweichungen).extracting(Abweichung::art).contains(Art.FREMDE_VERSION);
+        assertThat(mails).containsExactly(ergebnis.laufId());
+        assertThat(verlaengert).isNotEmpty();
+    }
+
+    @Test
+    void manuellerLaufProtokolliertPrueffehlerUndUnbrauchbaresManifest() throws Exception {
+        Speicher speicher = new Speicher(Stufe.B, 2);
+        fehler.put(SCHLUESSEL, new IllegalStateException("geheimer Testwert",
+                new IllegalArgumentException("weiterer Testwert")));
+        manifestInhalt.put(MANIFEST_DATUM, new Unbrauchbar(MANIFEST_DATUM, "synthetisch unbrauchbar"));
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            var ergebnis = handler(speicher).manuell(MANDANT);
+
+            assertThat(ergebnis.prueffehler()).isTrue();
+            assertThat(log.volltext()).contains(ergebnis.laufId().toString(), SCHLUESSEL,
+                    "java.lang.IllegalStateException <- java.lang.IllegalArgumentException",
+                    "synthetisch unbrauchbar");
+            assertThat(log.volltext()).doesNotContain("geheimer Testwert", "weiterer Testwert");
+        }
+    }
+
+    @Test
+    void probeProtokolliertWeiterhinNurKennungenBeiPrueffehlern() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        fehler.put(SCHLUESSEL, new IllegalStateException("synthetisch"));
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            var ergebnis = handler(speicher).probe(MANDANT);
+            assertThat(ergebnis.prueffehler()).isTrue();
+            assertThat(log.volltext()).contains("Prüfung fehlgeschlagen")
+                    .doesNotContain(SCHLUESSEL, "java.lang.IllegalStateException", "synthetisch");
+        }
     }
 
     @Test
@@ -1081,7 +1125,8 @@ class PrueflaufHandlerTest {
             }
         };
         Optional<Duration> frist = Optional.of(EIN_TAG);
-        return new PrueflaufHandler(speicher, ablage, vergleich, benachrichtigung, Clock.fixed(JETZT, ZoneOffset.UTC),
+        return new PrueflaufHandler(speicher, ablage, vergleich, benachrichtigung,
+                mandant -> Optional.of(() -> { }), Clock.fixed(JETZT, ZoneOffset.UTC),
                 stufe, frist, frist, dokumenteJeTeil, versionenJeTeil, abbruchNachFehlern);
     }
 
@@ -1239,6 +1284,17 @@ class PrueflaufHandlerTest {
             lauf = new Lauf(id, lauf.stufe(), teil, weiter, lauf.zaehler().plus(zuwachs));
             abweichungen.addAll(neue);
             return true;
+        }
+
+        @Override
+        public UUID direktAnlegen(Stufe stufe) {
+            return lauf.id();
+        }
+
+        @Override
+        public boolean direktFortschreiben(UUID id, int teil, Fortsetzung weiter, Zaehler zuwachs,
+                                          List<Abweichung> neue) {
+            return fortschreiben(null, id, teil, weiter, zuwachs, neue);
         }
     }
 }

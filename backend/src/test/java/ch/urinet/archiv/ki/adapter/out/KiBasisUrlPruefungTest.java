@@ -46,6 +46,14 @@ class KiBasisUrlPruefungTest {
     }
 
     @Test
+    void unverschluesselteAdresseBrichtInJedemProfilAb() {
+        for (List<String> profile : List.of(PROD, TEST, LOKAL)) {
+            assertAbgelehnt(profile, "http://api.infomaniak.com/2/ai/1/openai/v1", WIREMOCK, "api.infomaniak.com",
+                    String.join(",", profile));
+        }
+    }
+
+    @Test
     void suffixTrickBrichtAb() {
         assertAbgelehnt(PROD, "https://api.infomaniak.com.example.org/v1", OHNE_WIREMOCK,
                 "api.infomaniak.com.example.org", "prod");

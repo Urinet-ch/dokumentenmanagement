@@ -157,8 +157,10 @@ sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/com
 Nur Datenbankmigration, Mandantenanlage und Mandantenabbau brauchen die Eigentümerverbindung und laufen im kurzlebigen
 Dienst `migration`. Die übrigen Betreiberkommandos verwenden ausschliesslich die App-Datenbankrolle, ohne deren Rechte
 zu erweitern, und laufen im kurzlebigen Dienst `api`. Dazu gehören `token erstellen`, `mail einrichten`/`mail abschalten`,
-`embedding nachberechnen`, `mandant wissen`, `mandant pruefen`, Benutzerverwaltung, Konfiguration, `mandant export` und
-`manifest pruefen`. Für den Go-Ablauf siehe [Mandantenbereitschaft prüfen](docs/betrieb/mandant-pruefen.md).
+`embedding nachberechnen`, `mandant wissen`, `mandant pruefen`, Benutzerverwaltung, Konfiguration, `mandant export`,
+`manifest pruefen` und `sicherung prueflauf`. Für den manuellen Prüflauf gelten die Hinweise zu Ressourcen und Dauer
+in der [Anleitung](docs/betrieb/prueflauf-von-hand.md); für den Go-Ablauf siehe
+[Mandantenbereitschaft prüfen](docs/betrieb/mandant-pruefen.md).
 `manifest pruefen` mit
 `--ohne-datenbank` braucht keine Datenbankverbindung. Beide Dienste laufen ohne abhängige Dienste und ohne Anmeldung
 bei Traefik; `migration` erreicht für Mandantenanlage und -abbau den Objektspeicher über ein eigenes Ausgangsnetz und
@@ -200,8 +202,8 @@ sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei>
   `vergleichen` und `einspielen` die Datei nur lesend einbinden, z. B. `run … -v "$PWD/konfiguration.json:/arbeit/konfiguration.json:ro" …`
   und `/arbeit/konfiguration.json` als `<datei>` angeben. Gelesen wird höchstens 1 MiB; ein Export in eine Datei
   überschreibt nie und legt sie mit Rechten 600 an.
-- Der Wegwerf-Container belegt für einige Sekunden Ressourcen zusätzlich zu den laufenden Diensten; nicht während einer
-  Messung des Speicherbudgets (Aufgabe 1.10) starten.
+- Der Wegwerf-Container belegt zusätzlich zu den laufenden Diensten Ressourcen, meist für einige Sekunden; der Prüflauf
+  kann deutlich länger dauern. Nicht während einer Messung des Speicherbudgets (Aufgabe 1.10) starten.
 - Keycloak-Vorlagen mit `kcadm.sh` (Passkey-Realm 24.3, Verwaltungsclient und SMTP 19.3) laufen im selben Muster, aber mit dem
   Dienst `kc` und `--entrypoint bash` (kopierbare Aufrufe, `jq` und die Anmeldung ohne Passwort im Terminal:
   `deploy/infomaniak/keycloak/README.md`, «Passkey-Realm nachrüsten»).
@@ -256,9 +258,9 @@ im Log.
 
 1. Datenschlüssel erzeugen (32 Byte, Base64, z. B. `openssl rand -base64 32`), im Passwort-Manager ablegen und als
    GitHub-Secret `ARCHIV_DATA_KEY` des Repos setzen (Einstellungen → Secrets and variables → Actions); der nächste
-   Deploy legt ihn als Secret-Datei `archiv_data_key` ab (tech.md Regel 7). Den Schlüssel nicht wechseln, solange ein
-   Postfach eingerichtet ist: Mit einem anderen Schlüssel lässt sich das Passwort nicht mehr entschlüsseln, das
-   Postfach muss dann neu eingerichtet werden.
+   Deploy legt ihn als Secret-Datei `archiv_data_key` ab (tech.md Regel 7). Ein späterer Wechsel erfolgt nach dem
+   [Wechselverfahren](docs/betrieb/datenschluessel-wechsel.md); frühere Schlüssel und ihre Versionen bleiben für
+   Sicherungen im Passwort-Manager.
 2. Nach dem Deploy das Postfach im Wegwerf-Container des Dienstes `api` ohne Eigentümerzugriff einrichten (siehe
    «Admin-Kommandos auf der VPS»). Das Passwort
    kommt als erste Zeile über die Standardeingabe, nie als Argument; IMAP-Server und Port aus den Angaben des
