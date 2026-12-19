@@ -17,6 +17,9 @@ import ch.urinet.archiv.protokoll.domain.ManifestFenster;
 import ch.urinet.archiv.protokoll.domain.ManifestInhalt;
 import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
 import ch.urinet.archiv.protokoll.domain.ProtokollHash;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ProtokollFilter;
+import ch.urinet.archiv.protokoll.domain.ProtokollZeile;
 import ch.urinet.archiv.protokoll.domain.Pruefdaten;
 import ch.urinet.archiv.protokoll.domain.Pruefbericht;
 import ch.urinet.archiv.protokoll.domain.Vorher;
@@ -27,12 +30,15 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -43,6 +49,8 @@ import java.util.stream.Collectors;
 public class ManifestWiederherstellen {
 
     private static final int MAX_TAGE = 7;
+    private static final Pattern PROTOKOLL_STAND = Pattern.compile("^Wiederherstellung auf Stand (\\d{4}-\\d{2}-\\d{2}); ");
+    private static final Pattern PROTOKOLL_TAG = Pattern.compile("(?:^|; )(\\d{4}-\\d{2}-\\d{2}): fehlende Dateieinträge ");
 
     private final ManifestDaten daten;
     private final ManifestSpeichern speichern;
@@ -53,10 +61,12 @@ public class ManifestWiederherstellen {
     private final ManifestSchluessel schluessel;
     private final MandantRegister register;
     private final MandantKontext kontext;
+    private final ProtokollAbfrage protokoll;
 
     public ManifestWiederherstellen(ManifestDaten daten, ManifestSpeichern speichern, ManifestPruefen pruefen,
                                    AblagePort ablage, ZeitstempelPort zeitstempel, JsonLeser leser,
-                                   ManifestSchluessel schluessel, MandantRegister register, MandantKontext kontext) {
+                                   ManifestSchluessel schluessel, MandantRegister register, MandantKontext kontext,
+                                   ProtokollAbfrage protokoll) {
         this.daten = daten;
         this.speichern = speichern;
         this.pruefen = pruefen;
@@ -66,6 +76,7 @@ public class ManifestWiederherstellen {
         this.schluessel = schluessel;
         this.register = register;
         this.kontext = kontext;
+        this.protokoll = protokoll;
     }
 
     public Ergebnis ausfuehren(MandantCode mandant, LocalDate von, LocalDate bis, LocalDate stand, String wer,
@@ -74,8 +85,9 @@ public class ManifestWiederherstellen {
             throw new Abgelehnt("Der Bereich muss ein bis sieben Tage umfassen");
         }
         if (!stand.isBefore(von)) {
-            throw new Abgelehnt("--stand muss der letzte in der Datenbank festgehaltene Manifesttag nach dem Restore "
-                    + "sein und vor dem ersten fehlenden Tag " + von + " liegen");
+            throw new Abgelehnt("--stand muss der letzte Datenbank-Manifesttag nach dem Restore sein "
+                    + "(ohne Manifest: der Tag vor der Mandantenanlage) und vor dem ersten fehlenden Tag "
+                    + von + " liegen");
         }
         if (wer.isBlank() || wer.codePointCount(0, wer.length()) > 80
                 || wer.codePoints().anyMatch(Character::isISOControl)) {
@@ -105,14 +117,7 @@ public class ManifestWiederherstellen {
 
     private List<Plan> planen(MandantCode mandant, LocalDate von, LocalDate bis, LocalDate stand) {
         Optional<ManifestStand> letzter = speichern.letztes();
-        if (letzter.isEmpty()) {
-            throw new Abgelehnt("--stand kann nicht geprüft werden, weil nach dem Restore kein Datenbankmanifest "
-                    + "festgehalten ist");
-        }
-        if (!letzter.get().datum().equals(stand)) {
-            throw new Abgelehnt("--stand muss dem letzten Datenbankmanifest nach dem Restore entsprechen ("
-                    + letzter.get().datum() + ")");
-        }
+        standPruefen(mandant, stand, letzter);
         LocalDate erwartet = letzter.map(letzterStand -> letzterStand.datum().plusDays(1))
                 .orElseGet(() -> ManifestErzeugen.naechstes(Optional.empty(), () -> register.erstellt(mandant)));
         if (!erwartet.equals(von)) {
@@ -179,6 +184,59 @@ public class ManifestWiederherstellen {
         return List.copyOf(manifeste);
     }
 
+    private void standPruefen(MandantCode mandant, LocalDate stand, Optional<ManifestStand> letzter) {
+        LocalDate ersterTag = ManifestErzeugen.naechstes(Optional.empty(), () -> register.erstellt(mandant));
+        if (stand.isBefore(ersterTag.minusDays(1))
+                || (letzter.isEmpty() && !stand.equals(ersterTag.minusDays(1)))
+                || (letzter.isPresent() && stand.isAfter(letzter.get().datum()))) {
+            throw new Abgelehnt("--stand entspricht nicht dem letzten Datenbankmanifest nach dem Restore");
+        }
+        Set<LocalDate> belegt = new HashSet<>();
+        int seite = 0;
+        ProtokollZeile.Seite ergebnis;
+        do {
+            ergebnis = protokoll.suchen(new ProtokollFilter(Optional.empty(), Optional.empty(), Optional.empty(),
+                    Optional.empty(), Optional.of(ProtokollAktion.WIEDERHERSTELLUNG), seite++,
+                    ProtokollFilter.MAX_GROESSE));
+            for (ProtokollZeile zeile : ergebnis.eintraege()) {
+                if (zeile.details().isEmpty()) {
+                    continue;
+                }
+                Object grund = leser.objekt(zeile.details().get().getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                        .get("grund");
+                if (!(grund instanceof String text)) {
+                    continue;
+                }
+                Matcher ursprung = PROTOKOLL_STAND.matcher(text);
+                if (!ursprung.find()) {
+                    continue;
+                }
+                String protokollStand = ursprung.group(1);
+                Matcher tage = PROTOKOLL_TAG.matcher(text);
+                while (tage.find()) {
+                    LocalDate tag = LocalDate.parse(tage.group(1));
+                    if (tag.equals(stand) && !protokollStand.equals(stand.toString())) {
+                        throw new Abgelehnt("--stand muss dem letzten Datenbankmanifest nach dem Restore entsprechen");
+                    }
+                    if (protokollStand.equals(stand.toString())) {
+                        belegt.add(tag);
+                    }
+                }
+            }
+        } while ((long) seite * ProtokollFilter.MAX_GROESSE < ergebnis.gesamt());
+        if (letzter.isPresent()) {
+            if (!stand.equals(ersterTag.minusDays(1)) && speichern.stand(stand).isEmpty()) {
+                throw new Abgelehnt("--stand ist nicht in der Datenbank festgehalten");
+            }
+            for (LocalDate tag = stand.plusDays(1); !tag.isAfter(letzter.get().datum()); tag = tag.plusDays(1)) {
+                if (!belegt.contains(tag) || speichern.stand(tag).isEmpty()) {
+                    throw new Abgelehnt("--stand muss dem letzten Datenbankmanifest nach dem Restore entsprechen; "
+                            + "frühere Übernahmen sind nicht lückenlos belegt");
+                }
+            }
+        }
+    }
+
     private void vorgaengerPruefen(MandantCode mandant, ManifestStand stand) {
         ManifestDatei abgelegt = teil(mandant, stand.datum(), ManifestTeil.JSON);
         if (!abgelegt.datei().sha256().equals(stand.sha256())) {
@@ -208,7 +266,7 @@ public class ManifestWiederherstellen {
                 || !ManifestSignatur.pruefen(schluessel.oeffentlich(), json.inhalt(), sig.inhalt())) {
             throw new Abgelehnt("Mandant, Datum oder Signatur des Manifests " + datum + " ist ungültig");
         }
-        Optional<Vorher> folge = folgemanifest(mandant, datum.plusDays(1));
+        Optional<Vorher> folge = folgemanifest(mandant, datum.plusDays(1), json.datei().sha256());
         List<String> dienste = folge.map(f -> f.zeitstempel().stream()
                 .map(z -> z.dienst()).toList())
                 .orElseGet(zeitstempel::dienste);
@@ -228,7 +286,7 @@ public class ManifestWiederherstellen {
                 Map.<String, List<Blatt>>of()), fehlendeDienste);
     }
 
-    private Optional<Vorher> folgemanifest(MandantCode mandant, LocalDate datum) {
+    private Optional<Vorher> folgemanifest(MandantCode mandant, LocalDate datum, String vorgaengerSha256) {
         Optional<ManifestDatei> datei = ablage.lesenManifest(mandant, datum, ManifestTeil.JSON);
         if (datei.isEmpty()) {
             return Optional.empty();
@@ -244,6 +302,9 @@ public class ManifestWiederherstellen {
                     || !ManifestSignatur.pruefen(schluessel.oeffentlich(), datei.get().inhalt(), signatur.inhalt())) {
                 throw new Abgelehnt("Mandant, Datum oder Signatur des Folgemanifests " + datum + " ist ungültig");
             }
+            if (!text(baum, "vorher_sha256").equals(vorgaengerSha256)) {
+                throw new Abgelehnt("Der Vorgängerverweis des Folgemanifests " + datum + " stimmt nicht");
+            }
             Map<String, Object> erneuerung = objekt(baum.get("vorher"), "vorher");
             List<ZeitstempelVerweis> stempel = liste(erneuerung, "zeitstempel").stream()
                     .map(eintrag -> objekt(eintrag, "zeitstempel[]"))
@@ -251,7 +312,7 @@ public class ManifestWiederherstellen {
                             texte(eintrag.get("pruefdaten_sha256"), "pruefdaten_sha256")))
                     .toList();
             return Optional.of(new Vorher(text(erneuerung, "sig_sha256"), stempel));
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | java.time.format.DateTimeParseException e) {
             throw new Abgelehnt("Das Folgemanifest " + datum + " ist ungültig");
         }
     }

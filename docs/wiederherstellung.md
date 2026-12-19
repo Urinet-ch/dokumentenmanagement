@@ -345,8 +345,9 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    intakten Bucket unverändert lassen. Danach je Mandant den letzten in der Datenbank festgehaltenen
    Manifesttag ermitteln. `--stand` ist genau dieser Manifesttag unmittelbar nach dem Restore, nicht das
    Datum des Datenbank-Dumps: Ein Dump vom Tag D kann als letztes Manifest den Vortag D−1 enthalten.
-   Die ausführende Person und diesen Manifesttag im Vorfallprotokoll notieren. Zuerst für die fehlenden Tage direkt nach dem letzten
-   Datenbankmanifest einen Trockenlauf ausführen (höchstens sieben Tage je Aufruf):
+   Ist noch kein Manifest in der Datenbank, gilt als `--stand` der Tag vor der Anlage des Mandanten.
+   Die ausführende Person und den Stand im Vorfallprotokoll notieren. Zuerst für die fehlenden Tage
+   direkt nach dem letzten Datenbankmanifest einen Trockenlauf ausführen (höchstens sieben Tage je Aufruf):
 
    ```sh
    archiv manifest wiederherstellen <erster-tag> <letzter-tag> --mandant <code> \
@@ -361,16 +362,20 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    sind; eine kleinere Ist-Anzahl beweist nicht, dass alle Ist-Zeilen im Soll enthalten sind. Fehlende
    Zeitstempeldienste nennt die Ausgabe ebenfalls. Mindestens ein gültiger Zeitstempel genügt; ein Tag
    ohne gültigen Zeitstempel wird abgelehnt. Diese Angaben im Vorfallprotokoll festhalten. Bei
-   «Kein Datenverlust» den normalen Manifestlauf verwenden. Bei einer anderen Ablehnung oder einem
+   «Kein Datenverlust» den normalen Manifestlauf verwenden; scheitert dieser, stoppen und klären.
+   Bei einer anderen Ablehnung oder einem
    technischen Fehler stoppen und klären. Nur nach Prüfung des Trockenlaufs denselben Aufruf mit
-   `--uebernehmen` statt `--trockenlauf` ausführen; für weitere Tage wieder mit Trockenlauf beginnen und
-   denselben Manifesttag nach dem Restore als `--stand` angeben. Der Bucket wird dabei nicht überschrieben.
+   `--uebernehmen` statt `--trockenlauf` ausführen. Für weitere Tage wieder mit dem unmittelbar
+   nächsten Tag und einem Trockenlauf beginnen; je Aufruf höchstens sieben Tage und immer denselben
+   ursprünglichen `--stand` angeben. Das Kommando prüft die lückenlose Folge der Protokolleinträge.
+   Der Bucket wird dabei nicht überschrieben.
 
    Ein Folgetag ausserhalb des angeforderten Bereichs wird nur auf kanonische Form, Mandant, Datum,
-   Signatur und den Verweis auf den Vortag geprüft; seine Zeitstempel müssen dafür nicht vollständig sein.
-   Ist ein Tag im angeforderten Bereich unvollständig oder fehlt ihm jeder gültige Zeitstempel, stoppen
-   und klären. Nicht auf den Vortag zurückgehen oder den nächsten Lauf abwarten: Das löst einen fehlenden
-   Zeitstempel oder eine ungültige Signatur nicht. Unmittelbar nach der Übernahme den regulären
+   Signatur und die Verweise auf den Vortag geprüft; seine Zeitstempel müssen dafür nicht vollständig sein.
+   Fehlt dem Folgemanifest die Signatur, wird auch der Vortag abgelehnt: stoppen und klären. Bei einem
+   unvollständigen letzten Tag können gültige Tage bis zu dessen Vortag übernommen werden. Für den
+   unvollständigen Tag selbst stoppen und klären; er darf nicht übersprungen werden.
+   Unmittelbar nach jeder Übernahme den regulären
    Prüflauf veranlassen und seine Abweichungen prüfen; der manuelle Startweg im Produktivbetrieb ist
    weiterhin offen (siehe oben), bis zum Nachweis keine Freigabe erteilen. Eine ältere App-Version kennt
    die Protokollaktion `WIEDERHERSTELLUNG` möglicherweise nicht; vor einem Rückwechsel berücksichtigen.

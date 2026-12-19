@@ -1,12 +1,21 @@
 package ch.urinet.archiv.protokoll;
 
 import ch.urinet.archiv.ablage.TestAblage;
+import ch.urinet.archiv.ablage.application.AblagePort;
+import ch.urinet.archiv.ablage.domain.ManifestTeil;
+import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.MandantProvisionierungTestadapter;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestKommando;
 import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestWiederherstellenKommando;
 import ch.urinet.archiv.protokoll.application.ManifestErzeugen;
+import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
+import ch.urinet.archiv.protokoll.application.ManifestSpeichern;
+import ch.urinet.archiv.protokoll.domain.ManifestFenster;
+import ch.urinet.archiv.protokoll.domain.ManifestInhalt;
+import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
+import ch.urinet.archiv.protokoll.domain.Jcs;
 import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufStarten;
 import ch.urinet.archiv.verarbeitung.application.Ueberwachung;
@@ -35,6 +44,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -79,6 +89,18 @@ class ManifestWiederherstellungTest {
 
     @Inject
     Ueberwachung ueberwachung;
+
+    @Inject
+    AblagePort ablage;
+
+    @Inject
+    ManifestSchluessel schluessel;
+
+    @Inject
+    ManifestSpeichern speichern;
+
+    @Inject
+    MandantKontext kontext;
 
     private final Map<MandantCode, MandantStand> mandanten = new LinkedHashMap<>();
 
@@ -130,33 +152,37 @@ class ManifestWiederherstellungTest {
         UUID dokument = archiviertesDokument(wiederhergestellt, tagNPlusEins);
         manifestieren(wiederhergestellt, tagNPlusEins);
         manifestieren(unveraendert, tagNPlusEins);
-        protokollzeile(wiederhergestellt, tagNPlusEins.plusDays(1));
-        manifestieren(wiederhergestellt, tagNPlusEins.plusDays(1));
+        TsaTestRessource.alleDiensteStoeren();
+        try {
+            assertThat(auftraege.zeile(manifestAuftrag(wiederhergestellt, tagNPlusEins.plusDays(1))).status())
+                    .isEqualTo("FEHLER");
+        } finally {
+            TsaTestRessource.alleDiensteWiederherstellen();
+        }
+        assertThat(TestAblage.versionen(wiederhergestellt.wert(), "manifest/" + tagNPlusEins.plusDays(1) + "."))
+                .hasSize(2).anyMatch(key -> key.contains(".json@")).anyMatch(key -> key.contains(".sig@"));
         List<String> objekteVorher = TestAblage.versionen(wiederhergestellt.wert(), "manifest/");
         List<String> andererMandantVorher = TestAblage.versionen(unveraendert.wert(), "manifest/");
 
         dumpStandWiederherstellen(wiederhergestellt, tagN, false);
         Pruefung ohneVerlustTrocken = manifestWiederherstellen(wiederhergestellt, tagNPlusEins,
-                tagNPlusEins.plusDays(1), tagN, false);
+                tagNPlusEins, tagN, false);
         assertThat(ohneVerlustTrocken.exitCode()).as(ohneVerlustTrocken.stderr()).isZero();
         assertThat(ohneVerlustTrocken.stdout()).contains("Kein Datenverlust", "normalen Manifestlauf",
                 tagNPlusEins + ": fehlende Dateieinträge 0", "zugriff_protokoll Soll 1 Ist 1")
                 .doesNotContain("Datenverlust seit");
         Pruefung ohneVerlust = manifestWiederherstellen(wiederhergestellt, tagNPlusEins,
-                tagNPlusEins.plusDays(1), tagN, true);
+                tagNPlusEins, tagN, true);
         assertThat(ohneVerlust.exitCode()).isEqualTo(1);
         assertThat(ohneVerlust.stderr()).contains("Kein Datenverlust", "normalen Manifestlauf");
         assertThat(manifestdaten(wiederhergestellt)).containsExactly(tagN);
         assertThat(wiederherstellungsprotokoll(wiederhergestellt)).isEmpty();
         dumpStandWiederherstellen(wiederhergestellt, tagN, true);
-        Pruefung ablagePruefung = manifestPruefen(wiederhergestellt, tagN, tagNPlusEins.plusDays(1), true);
+        Pruefung ablagePruefung = manifestPruefen(wiederhergestellt, tagN, tagNPlusEins, true);
         assertThat(ablagePruefung.exitCode()).as(ablagePruefung.stdout() + ablagePruefung.stderr()).isZero();
-        assertThat(ablagePruefung.stdout()).contains("Ergebnis: gültig")
-                .contains("festgehaltene Zeitstempel ohne Datenbank nicht bestimmbar (kein Folgemanifest)");
+        assertThat(ablagePruefung.stdout()).contains("Ergebnis: gültig");
         assertThat(ablagePruefung.stderr()).isEmpty();
         dokumentEntfernen(wiederhergestellt, dokument);
-        manifestteileAusblenden(wiederhergestellt, tagNPlusEins.plusDays(1), key ->
-                !key.endsWith(".json") && !key.endsWith(".sig"));
 
         assertThat(manifestdaten(wiederhergestellt)).containsExactly(tagN);
         assertThat(manifestdaten(unveraendert)).containsExactly(tagN, tagNPlusEins);
@@ -194,7 +220,8 @@ class ManifestWiederherstellungTest {
                 "--mandant", wiederhergestellt.wert(), "--stand", tagNPlusEins.toString(), "--wer", "Probe",
                 "--trockenlauf"));
         assertThat(falscherStand.exitCode()).isEqualTo(1);
-        assertThat(falscherStand.stderr()).contains("--stand muss der letzte", "vor dem ersten fehlenden Tag");
+        assertThat(falscherStand.stderr()).contains("--stand muss der letzte", "vor dem ersten fehlenden Tag",
+                "der Tag vor der Mandantenanlage");
         Pruefung nichtLetzterStand = manifestWiederherstellen(wiederhergestellt, tagNPlusEins, tagNPlusEins, tagN.minusDays(1), false);
         assertThat(nichtLetzterStand.exitCode()).isEqualTo(1);
         assertThat(nichtLetzterStand.stderr()).contains("--stand muss dem letzten Datenbankmanifest");
@@ -229,9 +256,9 @@ class ManifestWiederherstellungTest {
         assertThat(uebernahme.exitCode()).as(uebernahme.stdout() + uebernahme.stderr()).isZero();
         assertThat(uebernahme.stdout()).contains("Wiederherstellung auf Stand " + tagN);
         Pruefung unvollstaendigerTag = manifestWiederherstellen(wiederhergestellt, tagNPlusEins.plusDays(1),
-                tagNPlusEins.plusDays(1), tagNPlusEins, true);
+                tagNPlusEins.plusDays(1), tagN, true);
         assertThat(unvollstaendigerTag.exitCode()).isEqualTo(1);
-        assertThat(unvollstaendigerTag.stderr()).contains("bestehen die Prüfung nicht");
+        assertThat(unvollstaendigerTag.stderr()).contains("kein gültiger Zeitstempel");
         assertThat(manifestdaten(wiederhergestellt)).containsExactly(tagN, tagNPlusEins);
         assertThat(TestAblage.versionen(wiederhergestellt.wert(), "manifest/"))
                 .containsExactlyInAnyOrderElementsOf(objekteVorTrockenlauf);
@@ -258,6 +285,13 @@ class ManifestWiederherstellungTest {
                 .contains("MANIFEST_PRUEFSUMME", "MANIFEST_EINTRAG_OHNE_BESTAND");
         MandantProvisionierungTestadapter.aufFrischemThread(ueberwachung::pruefen);
         assertThat(alarmOffen(wiederhergestellt, tagNPlusEins)).isFalse();
+        manifestieren(wiederhergestellt, tagNPlusEins.plusDays(2));
+        Pruefung ganzeKette = manifestPruefen(wiederhergestellt, tagN, tagNPlusEins.plusDays(2), false);
+        assertThat(ganzeKette.exitCode()).as(ganzeKette.stdout() + ganzeKette.stderr()).isZero();
+        Pruefung nichtBelegterFolgetag = manifestWiederherstellen(wiederhergestellt, tagNPlusEins.plusDays(3),
+                tagNPlusEins.plusDays(3), tagN, false);
+        assertThat(nichtBelegterFolgetag.exitCode()).isEqualTo(1);
+        assertThat(nichtBelegterFolgetag.stderr()).contains("nicht lückenlos belegt");
         assertThat(manifestdaten(unveraendert)).containsExactly(tagN, tagNPlusEins);
         assertThat(TestAblage.versionen(unveraendert.wert(), "manifest/"))
                 .containsExactlyInAnyOrderElementsOf(andererMandantVorher);
@@ -278,19 +312,114 @@ class ManifestWiederherstellungTest {
         assertThat(mehrtaegigerTrockenlauf.stdout()).contains(tagNPlusEins.plusDays(1)
                         + ": fehlende Dateieinträge 0; überzählige Dateieinträge 1",
                 "fehlende Zeitstempeldienste zweit", ueberzaehlig.toString(), "Variante: original");
-        Pruefung mehrtaegig = manifestWiederherstellen(unveraendert, tagNPlusEins,
+        Pruefung ersterTeil = manifestWiederherstellen(unveraendert, tagNPlusEins, tagNPlusEins, tagN, true);
+        assertThat(ersterTeil.exitCode()).as(ersterTeil.stdout() + ersterTeil.stderr()).isZero();
+        Pruefung falscherFolgeStand = manifestWiederherstellen(unveraendert, tagNPlusEins.plusDays(1),
+                tagNPlusEins.plusDays(1), tagNPlusEins, false);
+        assertThat(falscherFolgeStand.exitCode()).isEqualTo(1);
+        Pruefung zweiterTeil = manifestWiederherstellen(unveraendert, tagNPlusEins.plusDays(1),
                 tagNPlusEins.plusDays(1), tagN, true);
-        assertThat(mehrtaegig.exitCode()).as(mehrtaegig.stdout() + mehrtaegig.stderr()).isZero();
+        assertThat(zweiterTeil.exitCode()).as(zweiterTeil.stdout() + zweiterTeil.stderr()).isZero();
         assertThat(manifestdaten(unveraendert)).containsExactly(tagN, tagNPlusEins, tagNPlusEins.plusDays(1));
-        assertThat(wiederherstellungsprotokoll(unveraendert)).singleElement().asString()
-                .contains(tagNPlusEins + ": fehlende Dateieinträge 0",
-                        tagNPlusEins.plusDays(1) + ": fehlende Dateieinträge 0; überzählige Dateieinträge 1");
+        assertThat(wiederherstellungsprotokoll(unveraendert)).hasSize(2)
+                .allSatisfy(text -> assertThat(text).contains("Wiederherstellung auf Stand " + tagN));
+        assertThat(wiederherstellungsprotokoll(unveraendert).getLast())
+                .contains(tagNPlusEins.plusDays(1) + ": fehlende Dateieinträge 0; überzählige Dateieinträge 1");
         dokumentEntfernen(unveraendert, ueberzaehlig);
     }
 
-    private void manifestteileAusblenden(MandantCode mandant, LocalDate datum,
-                                         java.util.function.Predicate<String> schluessel) {
-        TestAblage.ausblenden(mandant.wert(), "manifest/" + datum + ".", schluessel);
+    @Test
+    void restoreVorErstemManifestUndFortsetzungMitGleichemStand() throws Exception {
+        LocalDate ersterTag = LocalDate.now(ZoneId.of("Europe/Zurich")).minusDays(14);
+        LocalDate stand = ersterTag.minusDays(1);
+        MandantCode mandant = mandant("mf-restore-a", ersterTag);
+        protokollzeile(mandant, ersterTag);
+        manifestieren(mandant, ersterTag);
+        protokollzeile(mandant, ersterTag.plusDays(1));
+        manifestieren(mandant, ersterTag.plusDays(1));
+        dumpStandWiederherstellen(mandant, stand, true);
+        assertThat(manifestdaten(mandant)).isEmpty();
+        Pruefung falsch = manifestWiederherstellen(mandant, ersterTag, ersterTag, stand.minusDays(1), false);
+        assertThat(falsch.exitCode()).isEqualTo(1);
+        Pruefung erster = manifestWiederherstellen(mandant, ersterTag, ersterTag, stand, true);
+        assertThat(erster.exitCode()).as(erster.stderr()).isZero();
+        Pruefung zweiter = manifestWiederherstellen(mandant, ersterTag.plusDays(1), ersterTag.plusDays(1),
+                stand, true);
+        assertThat(zweiter.exitCode()).as(zweiter.stderr()).isZero();
+        assertThat(manifestdaten(mandant)).containsExactly(ersterTag, ersterTag.plusDays(1));
+        assertThat(wiederherstellungsprotokoll(mandant)).hasSize(2)
+                .allSatisfy(text -> assertThat(text).contains("Wiederherstellung auf Stand " + stand));
+    }
+
+    @Test
+    void mehrAlsSiebenTageMitUrspruenglichemStandFortsetzen() throws Exception {
+        LocalDate stand = LocalDate.now(ZoneId.of("Europe/Zurich")).minusDays(40);
+        MandantCode mandant = mandant("mf-restore-a", stand);
+        manifestieren(mandant, stand);
+        for (int tag = 1; tag <= 8; tag++) {
+            protokollzeile(mandant, stand.plusDays(tag));
+            manifestieren(mandant, stand.plusDays(tag));
+        }
+        dumpStandWiederherstellen(mandant, stand, true);
+        Pruefung zuLang = manifestWiederherstellen(mandant, stand.plusDays(1), stand.plusDays(8), stand, false);
+        assertThat(zuLang.exitCode()).isEqualTo(1);
+        assertThat(zuLang.stderr()).contains("ein bis sieben Tage");
+        Pruefung erster = manifestWiederherstellen(mandant, stand.plusDays(1), stand.plusDays(7), stand, true);
+        assertThat(erster.exitCode()).as(erster.stderr()).isZero();
+        Pruefung zweiter = manifestWiederherstellen(mandant, stand.plusDays(8), stand.plusDays(8), stand, true);
+        assertThat(zweiter.exitCode()).as(zweiter.stderr()).isZero();
+        assertThat(wiederherstellungsprotokoll(mandant)).hasSize(2)
+                .allSatisfy(text -> assertThat(text).contains("Wiederherstellung auf Stand " + stand));
+        assertThat(manifestdaten(mandant)).hasSize(9).last().isEqualTo(stand.plusDays(8));
+    }
+
+    @Test
+    void folgemanifestMitFalschemVorgaengerhashWirdAbgelehnt() throws Exception {
+        LocalDate stand = LocalDate.now(ZoneId.of("Europe/Zurich")).minusDays(25);
+        LocalDate uebernehmen = stand.plusDays(1);
+        LocalDate folgetag = stand.plusDays(2);
+        MandantCode mandant = mandant("mf-restore-b", stand);
+        manifestieren(mandant, stand);
+        protokollzeile(mandant, uebernehmen);
+        manifestieren(mandant, uebernehmen);
+        var letzter = MandantProvisionierungTestadapter.aufFrischemThread(
+                () -> kontext.mit(mandant, () -> speichern.letztes().orElseThrow()));
+        ManifestInhalt folge = new ManifestInhalt(mandant.wert(), folgetag, letzter.bis(),
+                ManifestFenster.bis(folgetag), "ab".repeat(32), letzter.verweis(), List.of(), new TreeMap<>(), List.of());
+        byte[] json = folge.kanonisch();
+        ablage.ablegenManifest(mandant, folgetag, ManifestTeil.JSON, json, Optional.empty());
+        ablage.ablegenManifest(mandant, folgetag, ManifestTeil.SIG, ManifestSignatur.signieren(schluessel.privat(), json),
+                Optional.empty());
+        dumpStandWiederherstellen(mandant, stand, true);
+        Pruefung pruefung = manifestWiederherstellen(mandant, uebernehmen, uebernehmen, stand, true);
+        assertThat(pruefung.exitCode()).as(pruefung.stderr()).isEqualTo(1);
+        assertThat(pruefung.stderr()).contains("Vorgängerverweis des Folgemanifests");
+        assertThat(manifestdaten(mandant)).containsExactly(stand);
+    }
+
+    @Test
+    void folgemanifestMitUngueltigemDatumWirdVerstaendlichAbgelehnt() throws Exception {
+        LocalDate stand = LocalDate.now(ZoneId.of("Europe/Zurich")).minusDays(30);
+        LocalDate uebernehmen = stand.plusDays(1);
+        LocalDate folgetag = stand.plusDays(2);
+        MandantCode mandant = mandant("mf-restore-b", stand);
+        manifestieren(mandant, stand);
+        protokollzeile(mandant, uebernehmen);
+        manifestieren(mandant, uebernehmen);
+        var letzter = MandantProvisionierungTestadapter.aufFrischemThread(
+                () -> kontext.mit(mandant, () -> speichern.letztes().orElseThrow()));
+        ManifestInhalt folge = new ManifestInhalt(mandant.wert(), folgetag, letzter.bis(),
+                ManifestFenster.bis(folgetag), letzter.sha256(), letzter.verweis(), List.of(), new TreeMap<>(), List.of());
+        Map<String, Object> baum = folge.alsBaum();
+        baum.put("datum", "kein-datum");
+        byte[] json = Jcs.utf8(baum);
+        ablage.ablegenManifest(mandant, folgetag, ManifestTeil.JSON, json, Optional.empty());
+        ablage.ablegenManifest(mandant, folgetag, ManifestTeil.SIG, ManifestSignatur.signieren(schluessel.privat(), json),
+                Optional.empty());
+        dumpStandWiederherstellen(mandant, stand, true);
+        Pruefung pruefung = manifestWiederherstellen(mandant, uebernehmen, uebernehmen, stand, true);
+        assertThat(pruefung.exitCode()).as(pruefung.stderr()).isEqualTo(1);
+        assertThat(pruefung.stderr()).contains("Folgemanifest", "ungültig");
     }
 
     private MandantCode mandant(String code, LocalDate tagN) throws Exception {

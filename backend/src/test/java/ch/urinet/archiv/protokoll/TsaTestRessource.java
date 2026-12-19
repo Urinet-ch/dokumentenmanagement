@@ -35,6 +35,7 @@ public class TsaTestRessource implements QuarkusTestResourceLifecycleManager {
 
     private static volatile WireMockServer server;
     private static UUID zweitAusfall;
+    private static UUID hauptAusfall;
 
     @Override
     public Map<String, String> start() {
@@ -82,6 +83,20 @@ public class TsaTestRessource implements QuarkusTestResourceLifecycleManager {
             aktiv.removeStub(zweitAusfall);
             zweitAusfall = null;
         }
+    }
+
+    static void alleDiensteStoeren() {
+        zweitDienstStoeren();
+        hauptAusfall = server.stubFor(any(urlPathEqualTo("/haupt/tsr")).atPriority(1)
+                .willReturn(aResponse().withStatus(503))).getId();
+    }
+
+    static void alleDiensteWiederherstellen() {
+        if (hauptAusfall != null) {
+            server.removeStub(hauptAusfall);
+            hauptAusfall = null;
+        }
+        zweitDienstWiederherstellen();
     }
 
     private static String datei(String name, String pem) {
