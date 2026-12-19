@@ -1,6 +1,6 @@
 # Entscheidungsblatt: Security-Abnahme 44.7
 
-**Stand: 16.12.2026 (erste Fassung 13.12.).** Dieses Blatt ist eine
+**Stand: 19.12.2026 (erste Fassung 13.12.).** Dieses Blatt ist eine
 Entscheidungsgrundlage, keine Abnahme und kein Betriebsnachweis.
 
 **Entscheid Fabian vom 16.12.2026:** Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des
@@ -15,6 +15,13 @@ menschlichen Prüfer. Die gesonderte Freigabe 31.8 für echte Belege bleibt offe
 die übrigen Wechselvoraussetzungen bleiben bestehen. 31.6 darf nach dem Start
 erfolgen. Massgeblich ist die [Go/No-go-Liste](../betrieb/go-no-go-18-12.md).
 
+**Entscheide Fabian vom 19.12.2026:** Version 1.0 gilt erst mit der Freigabe 31.8.
+SR-B11-01 und SR-B11-02 werden vor echten Belegen behoben; ihre Annahme entfällt.
+SR-B13-03 bleibt bis zur ersten Löschung echter Daten angenommen; vorher muss das Verfahren
+stehen und es werden weder Dokumente noch Mandanten gelöscht. Der aktive Pentest folgt nach
+dem Start bis Ende März 2027 auf einer getrennten Testinstanz mit externem Prüfer. Der
+Sicherheits-Workflow (#1009) wird nach erledigter Auswertung 42.6 aktiviert.
+
 ## Befundübersicht
 
 Gezählt sind die Befundzeilen mit Stufe und Status in der Befundliste des
@@ -27,7 +34,7 @@ alle Befunde.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| mittel | 26 | 19 | 1 | 2 | 0 | 0 | 0 | 4 |
+| mittel | 26 | 21 | 0 | 1 | 0 | 2 | 0 | 2 |
 | tief | 47 | 1 | 0 | 2 | 25 | 16 | 1 | 2 |
 | Hinweis | 46 | 3 | 0 | 0 | 39 | 2 | 1 | 1 |
 
@@ -37,11 +44,11 @@ geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Reg
 `teilweise behoben` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
 der jeweilige Rest bleibt offen. `behoben` belegt keine Nachprüfung. Der Bericht
 führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 (11.12.2026), SR-B9-05
-(08.12.2026) sowie SR-B11-01, SR-B11-02, SR-B12-02 und SR-B13-03 (15.12.2026).
+(08.12.2026), SR-B12-02 (15.12.2026) und SR-B13-03 (19.12.2026).
 Offene Aufgaben oder Restpunkte werden nicht allein durch
 einen nachgeprüften Teilnachweis geschlossen.
 
-Die Statusverteilung wurde nach den Nachprüfungen vom 15.12.2026 aktualisiert. Der
+Die Statusverteilung wurde nach den Nachprüfungen vom 19.12.2026 aktualisiert. Der
 Review-Bericht enthält die Einzelstände; SR-B13-02 und SR-B13-05 sind nachgeprüft,
 die befristeten Annahmen dazu entfallen. SR-B8-03 ist nachgeprüft; SR-B12-02 ist
 angenommen.
@@ -87,11 +94,11 @@ werden nicht zusätzlich gezählt:
 
 | Kennung | Neutraler Titel | Stufe | Status |
 | --- | --- | --- | --- |
-| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | angenommen (Fabian, 15.12.2026) |
-| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | angenommen (Fabian, 15.12.2026) |
+| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | in Arbeit; vor echten Belegen beheben (Fabian, 19.12.2026) |
+| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | in Arbeit; vor echten Belegen beheben (Fabian, 19.12.2026) |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste | mittel | angenommen (Fabian, 15.12.2026) |
-| SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | angenommen (Fabian, 15.12.2026) |
-| SR-B12-03 | Deploy: Umfang der Geheimnisse je Umgebung | mittel | behoben (15.12.2026; Nachprüfung offen) |
+| SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | angenommen bis zur ersten Löschung echter Daten (Fabian, 19.12.2026) |
+| SR-B12-03 | Deploy: Umfang der Geheimnisse je Umgebung | mittel | nachgeprüft (19.12.2026) |
 
 ## Nachprüfung Infra-Hoch 1 und 2 (15.12.2026)
 Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
@@ -104,22 +111,21 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
 - Nicht geprüft: installierte Policy und Skripte auf der VPS (Rollout-Stand), der
   pytest-Teil `test_archiv_sicherung.py` (pytest lokal nicht installiert).
 
-## Entscheide Fabian vom 15.12.2026
-- SR-B11-01 | Netzwerkzugriff der Dienste | mittel | angenommen (15.12.2026).
-- SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | angenommen (15.12.2026).
+## Entscheide Fabian vom 15.12.2026 und Nachprüfung
+- SR-B11-01 und SR-B11-02: Annahmen vom 15.12. durch den Entscheid vom 19.12. ersetzt.
 - SR-B12-02 | Merge-Gate: Umfang der Schutzliste | mittel | angenommen (15.12.2026).
 - SR-B12-03: Einstufung `mittel` mit Auflage: Branch-Regel `main` und `v*` auf dem
   Environment `produktion`, doppelte Repo-Secrets löschen, SHA-Pinning aktivieren.
+  Auflagen erfüllt und Nachprüfung am 19.12.2026 bestanden.
 
-## Restrisiken und Fristen (Entscheid Fabian, 15.12.2026)
-- SR-B11-01, SR-B11-02: als Restrisiko angenommen bis zu den Egress-Filtern im Infra-Repo; Frist: vor Freigabe echter Belege (31.8).
-- SR-B13-03: angenommen bis zur ersten Löschung echter Daten; Entscheid und Umsetzung vor 31.8 (Verfahrensentwurf PR #1291).
+## Restrisiken und Fristen
+- SR-B11-01, SR-B11-02: Behebung vor Freigabe echter Belege (31.8), Annahme entfällt (Fabian, 19.12.2026).
+- SR-B13-03: angenommen bis zur ersten Löschung echter Daten; bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten (Fabian, 19.12.2026; Verfahrensentwurf PR #1291).
 - SR-B13-02 und SR-B13-05: am 15.12.2026 nachgeprüft; die befristeten Annahmen sind damit entfallen.
-- SR-B13-04: behoben; der Alarm wird beim B-Deploy am 17.12.2026 nachgewiesen.
+- SR-B13-04: behoben; der Alarmnachweis ist offen.
 
-Offen sind die Nachprüfung von SR-B12-03, der Alarmnachweis zu SR-B13-04 sowie
-der Betriebsnachweis zu SR-B14-01. Die Nachprüfung im Code zu SR-B14-01 ersetzt den
-Betriebsnachweis nicht.
+SR-B12-03 ist nachgeprüft, der Betriebsnachweis zu SR-B14-01 erbracht (19.12.2026).
+Der Alarmnachweis zu SR-B13-04 ist nicht erbracht.
 
 ## Entscheide und Handlungen für Fabian
 
@@ -127,13 +133,12 @@ Betriebsnachweis nicht.
 | --- | --- |
 | Ein zulässiges Restrisiko mit Datum und Begründung annehmen. | [Spec 13, Requirement 7.6](../../.kiro/specs/13-security-review/requirements.md); [Review, Abschnitt «Weg eines Befunds»](review-2026-12.md) |
 | Über die Anwendung verbleibender Workflow-Patches entscheiden; Workflow-Dateien bleiben in diesem PR unverändert. | [Workflow-Patches](../betrieb/workflow-patches.md) und die dort verlinkten Patch-Dateien |
-| SR-B12-03 – Deploy: Umfang der Geheimnisse je Umgebung – mittel – Nachprüfung gemäss Aufgabe 46.145 offen. | [Spec 13, Aufgabe 46.145](../../.kiro/specs/13-security-review/tasks.md) |
 | Prüfliste Betrieb vollständig ausführen und Abweichungen als offen behandeln. | [Prüfliste Betrieb](pruefliste-betrieb.md) |
-| Passive ZAP-Baseline für Staging im freigegebenen Verfahren ausführen und bewerten. | [ZAP-Anleitung](../betrieb/zap-baseline-staging.md) |
+| Passive ZAP-Baseline: am 16.12.2026 ausgeführt; verbleibende Betriebsprüfung abschliessen. | [ZAP-Anleitung](../betrieb/zap-baseline-staging.md) |
 | Verschobene Nachweise zur Restore-Probe auf Stufe B vor 31.8 erbringen. | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | Golden-Lauf zu SR-B7-Z3 veranlassen und Ergebnis geschützt nachweisen. | [Spec 13, Aufgabe 43.7](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |
 | Bewusste Annahme der fehlenden unabhängigen Freigabe auf `main` als mittleres Restrisiko beachten: Entscheid Fabian vom 12.12.2026, bereits getroffen. | [Abschlussbericht, Restrisiken](abschlussbericht-2026-12.md#restrisiken) |
-| Pentest erst nach 44.7 und Behebung der Hoch-Befunde schriftlich freigeben; getrennte Testinstanz, autorisierten menschlichen Tester und Umfang festlegen. | [Spec 13, Aufgabe 45.4](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |
+| Pentest nach dem Start bis Ende März 2027 durchführen; getrennte Testinstanz, externen Prüfer und Umfang festlegen. | [Spec 13, Aufgabe 45.4](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |
 | Bericht freigeben und 44.7 im Go/No-go festhalten; echte Belege bleiben bis zur gesonderten Freigabe ausgeschlossen. | [Spec 13, Requirement 8.2–8.3](../../.kiro/specs/13-security-review/requirements.md); [Go/No-go 18.12.](../betrieb/go-no-go-18-12.md); [Checkliste echte Belege](../betrieb/start-echtbelege.md) |
 
 ## Abnahme erteilt, wenn …
