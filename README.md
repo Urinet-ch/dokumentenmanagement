@@ -258,9 +258,9 @@ im Log.
 
 1. Datenschlüssel erzeugen (32 Byte, Base64, z. B. `openssl rand -base64 32`), im Passwort-Manager ablegen und als
    GitHub-Secret `ARCHIV_DATA_KEY` des Repos setzen (Einstellungen → Secrets and variables → Actions); der nächste
-   Deploy legt ihn als Secret-Datei `archiv_data_key` ab (tech.md Regel 7). Den Schlüssel nicht wechseln, solange ein
-   Postfach eingerichtet ist: Mit einem anderen Schlüssel lässt sich das Passwort nicht mehr entschlüsseln, das
-   Postfach muss dann neu eingerichtet werden.
+   Deploy legt ihn als Secret-Datei `archiv_data_key` ab (tech.md Regel 7). Ein späterer Wechsel erfolgt nach dem
+   [Wechselverfahren](docs/betrieb/datenschluessel-wechsel.md); frühere Schlüssel und ihre Versionen bleiben für
+   Sicherungen im Passwort-Manager.
 2. Nach dem Deploy das Postfach im Wegwerf-Container des Dienstes `api` ohne Eigentümerzugriff einrichten (siehe
    «Admin-Kommandos auf der VPS»). Das Passwort
    kommt als erste Zeile über die Standardeingabe, nie als Argument; IMAP-Server und Port aus den Angaben des
