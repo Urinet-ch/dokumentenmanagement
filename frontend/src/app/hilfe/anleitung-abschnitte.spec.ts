@@ -96,6 +96,12 @@ const SOLL: readonly Soll[] = [
     eine: ['A7'],
   },
   {
+    anker: 'eingangskorb-probe',
+    titel: 'KI-Probe bewerten',
+    eltern: 'eingangskorb',
+    eine: ['A7'],
+  },
+  {
     anker: 'eingangskorb-eigene',
     titel: 'Ihre erfassten Dokumente verfolgen',
     eltern: 'eingangskorb',
@@ -224,6 +230,7 @@ const GRUPPEN_SOLL: readonly [HilfeGruppe, readonly string[]][] = [
       'eingangskorb-lokal-vorbereitet',
       'eingangskorb-scanqualitaet',
       'eingangskorb-bestaetigen',
+      'eingangskorb-probe',
       'eingangskorb-eigene',
       'stapel',
     ],
@@ -270,6 +277,7 @@ const AUFGABE_22_5 = [
   'erfassen-offline',
   'eingangskorb',
   'eingangskorb-bestaetigen',
+  'eingangskorb-probe',
   'eingangskorb-eigene',
   'dokument',
   'dokument-aendern',

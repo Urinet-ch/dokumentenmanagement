@@ -84,21 +84,23 @@ public class KiVorschlagSpeichern {
     public boolean vorschlagSpeichern(Auftrag auftrag, KiStand stand, int erwarteteVersion, Vorschlag vorschlag,
                                       Optional<UUID> probeLauf) {
         auftraege.anspruchSichern(auftrag);
-        AbgleichErgebnis ergebnis = abgleich.abgleichen(new PartnerAngaben(vorschlag.partnerName(),
-                vorschlag.partnerEmail(), vorschlag.partnerUid(), vorschlag.partnerIban()));
         UUID partnerId = null;
         String partnerName = null;
-        if (ergebnis instanceof AbgleichErgebnis.Verknuepft v) {
-            Optional<Kontakt> kontakt = kontakte.finden(v.kontaktId());
-            if (kontakt.isPresent()) {
-                partnerId = kontakt.get().id();
-                partnerName = kontakt.get().name();
+        if (probeLauf.isEmpty()) {
+            AbgleichErgebnis ergebnis = abgleich.abgleichen(new PartnerAngaben(vorschlag.partnerName(),
+                    vorschlag.partnerEmail(), vorschlag.partnerUid(), vorschlag.partnerIban()));
+            if (ergebnis instanceof AbgleichErgebnis.Verknuepft v) {
+                Optional<Kontakt> kontakt = kontakte.finden(v.kontaktId());
+                if (kontakt.isPresent()) {
+                    partnerId = kontakt.get().id();
+                    partnerName = kontakt.get().name();
+                }
             }
         }
         if (dokumente.vorschlagSpeichern(stand.id(), erwarteteVersion, werte(vorschlag, probeLauf),
                 sicherheit(vorschlag),
                 partnerId, partnerName)) {
-            if (!vorschlag.steuerVorschlaege().isEmpty()) {
+            if (probeLauf.isEmpty() && !vorschlag.steuerVorschlaege().isEmpty()) {
                 steuerVorschlagAblage.vorschlaegeSpeichern(stand.id(), vorschlag.steuerVorschlaege());
             }
             if (auftraege.hatHandler(DublettenPruefung.TYP)) {

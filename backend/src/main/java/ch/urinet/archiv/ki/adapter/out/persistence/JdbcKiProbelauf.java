@@ -1,5 +1,7 @@
 package ch.urinet.archiv.ki.adapter.out.persistence;
 
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.ki.application.KiProbelaufPort;
 import ch.urinet.archiv.ki.domain.KiProbelauf;
 import ch.urinet.archiv.ki.domain.KiProbelauf.Auswertung;
@@ -217,9 +219,31 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
 
     @Override
     @Transactional
+    public List<String> bewertbareFelder(MandantCode mandant, UUID dokumentId) {
+        String schema = mandant.schema();
+        String sql = "select d.ki_vorschlag::text, p.lauf_id from " + schema
+                + ".dokument d join " + schema + ".ki_probelauf_dokument p on p.dokument_id = d.id "
+                + "where d.id = ? and d.ki_vorschlag->>'probeLauf' = p.lauf_id::text";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setObject(1, dokumentId);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                if (!zeile.next()) {
+                    throw new IllegalStateException("Probelaufvorschlag nicht gefunden");
+                }
+                return bewertbareFelder(verbindung, schema, zeile.getObject(2, UUID.class),
+                        JSON.readTree(zeile.getString(1))).stream().sorted().toList();
+            }
+        } catch (SQLException | JsonProcessingException e) {
+            throw new IllegalStateException("Probelauffelder nicht gelesen", e);
+        }
+    }
+
+    @Override
+    @Transactional
     public boolean bewerten(MandantCode mandant, UUID dokumentId, Map<String, Bewertung> bewertungen) {
         if (bewertungen == null || bewertungen.values().stream().anyMatch(java.util.Objects::isNull)) {
-            throw new IllegalArgumentException("Ungültige Probelaufbewertungen");
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         String schema = mandant.schema();
         String lesenSql = "select d.ki_vorschlag::text, p.lauf_id from " + schema
@@ -233,17 +257,20 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                     if (bewertungen.isEmpty()) {
                         return false;
                     }
-                    throw new IllegalArgumentException("Dokument hat keinen Probelaufvorschlag");
+                    throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
                 }
                 JsonNode vorschlag = JSON.readTree(zeile.getString(1));
                 UUID laufId = zeile.getObject(2, UUID.class);
+                Set<String> felder = bewertbareFelder(verbindung, schema, laufId, vorschlag);
+                if (!bewertungen.keySet().equals(felder)) {
+                    throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+                }
                 for (Map.Entry<String, Bewertung> bewertung : bewertungen.entrySet()) {
                     String feld = bewertung.getKey();
-                    if (!erwartetesFeld(verbindung, schema, laufId, vorschlag.path("art").asText(), feld)
-                            || !istKIFeld(vorschlag, feld)
+                    if (!istKIFeld(vorschlag, feld)
                             || bewertung.getValue() != Bewertung.NICHT_ANWENDBAR
                             && !kiFeldVorhanden(vorschlag, feld)) {
-                        throw new IllegalArgumentException("Bewertetes Feld gehört nicht zum Vorschlag");
+                        throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
                     }
                 }
                 for (Map.Entry<String, Bewertung> bewertung : bewertungen.entrySet()) {
@@ -306,6 +333,8 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
                                            Map<String, Set<String>> erwarteteFelder)
             throws SQLException, JsonProcessingException {
         Map<String, int[]> werte = new LinkedHashMap<>();
+        erwarteteFelder.values().forEach(felder ->
+                felder.forEach(feld -> werte.putIfAbsent(feld, new int[4])));
         String vorschlaege = "select d.ki_vorschlag::text, p.lauf_id from " + schema + ".ki_probelauf_dokument p join "
                 + schema + ".dokument d on d.id = p.dokument_id where p.lauf_id = ? "
                 + "and d.ki_vorschlag->>'probeLauf' = p.lauf_id::text";
@@ -347,6 +376,34 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
         return werte;
     }
 
+    @Override
+    @Transactional
+    public int probeVorschlaegeBereinigen(boolean ausfuehren) {
+        try (Connection verbindung = datenquelle.get().getConnection()) {
+            return probeVorschlaegeBereinigen(verbindung, schema(), ausfuehren);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Probevorschläge nicht bereinigt", e);
+        }
+    }
+
+    static int probeVorschlaegeBereinigen(Connection verbindung, String schema, boolean ausfuehren)
+            throws SQLException {
+        String sql = ausfuehren ? "update " + schema + ".dokument set ki_vorschlag = null"
+                : "select count(*) from " + schema + ".dokument";
+        sql += " where jsonb_exists(ki_vorschlag, 'probeLauf')";
+        try (PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            if (ausfuehren) {
+                return abfrage.executeUpdate();
+            }
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                if (!zeile.next()) {
+                    throw new IllegalStateException("Probevorschläge nicht gezählt");
+                }
+                return Math.toIntExact(zeile.getLong(1));
+            }
+        }
+    }
+
     private static boolean kiFeldVorhanden(JsonNode vorschlag, String feld) {
         JsonNode wert = vorschlag.get(feld);
         return istKIFeld(vorschlag, feld)
@@ -358,6 +415,14 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
         String herkunft = vorschlag.path("herkunft").path(feld).asText();
         return !TECHNISCHE_FELDER.contains(feld)
                 && !List.of("DATEINAME", "QR", "QR_S1", "LOKAL").contains(herkunft);
+    }
+
+    private Set<String> bewertbareFelder(Connection verbindung, String schema, UUID laufId, JsonNode vorschlag)
+            throws SQLException {
+        return erwarteteFelder(verbindung, schema, laufId)
+                .getOrDefault(vorschlag.path("art").asText(), Set.of()).stream()
+                .filter(feld -> istKIFeld(vorschlag, feld))
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     private Map<String, Set<String>> erwarteteFelder(Connection verbindung, String schema, UUID laufId)
@@ -374,23 +439,6 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
             }
         }
         return felder;
-    }
-
-    private boolean erwartetesFeld(Connection verbindung, String schema, UUID laufId, String art, String feld)
-            throws SQLException {
-        String sql = "select exists (select 1 from " + schema
-                + ".ki_probelauf_feld where lauf_id = ? and art = ? and feld = ?)";
-        try (PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
-            abfrage.setObject(1, laufId);
-            abfrage.setString(2, art);
-            abfrage.setString(3, feld);
-            try (ResultSet zeile = abfrage.executeQuery()) {
-                if (!zeile.next()) {
-                    throw new IllegalStateException("Probelauffeld nicht geprüft");
-                }
-                return zeile.getBoolean(1);
-            }
-        }
     }
 
     private int ohneErgebnis(Connection verbindung, String schema, UUID laufId,

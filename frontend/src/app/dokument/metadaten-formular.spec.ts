@@ -192,6 +192,7 @@ describe('MetadatenFormular (Req 10.1)', () => {
           name: 'Fachgebiet',
           aktiv: true,
           mehrfach: false,
+          kiVorschlag: false,
           werte: [
             { code: 'technik', name: 'Technik', aktiv: true },
             { code: 'recht', name: 'Recht', aktiv: true },
@@ -204,6 +205,7 @@ describe('MetadatenFormular (Req 10.1)', () => {
           name: 'Fachgebiet',
           aktiv: true,
           mehrfach: false,
+          kiVorschlag: false,
           pflicht: true,
           standardWert: null,
           werte: [

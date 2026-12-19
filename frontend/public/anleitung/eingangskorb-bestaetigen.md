@@ -9,6 +9,16 @@ Stimmt der Vorschlag, geht es schnell:
 
 Die Meldung nennt den Titel mit dem Zusatz «bestätigt, wird archiviert.» Das Dokument verlässt den Eingangskorb. In der [Dokumentansicht](#dokument) steht zuerst «Wird archiviert», nach der Ablage «Archiviert».
 
+## KI-Probe bewerten
+
+Ein Probelaufvorschlag ist auf der Karte dauerhaft mit «Probe» gekennzeichnet. Die Vorschläge werden nicht in die Dokumentangaben übernommen. Wählen Sie «Probe bewerten und erfassen», erfassen Sie die Angaben selbst und bewerten Sie jedes angezeigte Feld:
+
+- «Unverändert richtig», wenn der Vorschlag stimmt.
+- «Korrigiert», wenn Sie den Vorschlag ändern.
+- «Nicht anwendbar», wenn kein brauchbarer Vorschlag vorliegt.
+
+Die Bestätigung bleibt gesperrt, bis jedes Feld bewertet ist. Die Bewertungen werden zusammen mit der Bestätigung übermittelt; bei einem normalen Dokument werden keine Probe-Bewertungen gesendet.
+
 ## Angaben korrigieren
 
 1. Wählen Sie «Angaben ändern». Das Formular zeigt die Felder, die zur gewählten Art gehören, zum Beispiel Finanzangaben, Zusatzfelder und Klassifikationen. Pflichtfelder sind markiert.

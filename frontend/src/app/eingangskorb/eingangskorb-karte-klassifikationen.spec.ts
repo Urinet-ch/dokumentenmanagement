@@ -67,6 +67,7 @@ function klassifikationen(code: string, werte: readonly string[] = []): Dokument
     name: code,
     aktiv: true,
     mehrfach: false,
+    kiVorschlag: false,
     werte: werte.map((wert) => ({ code: wert, name: wert, aktiv: true })),
   };
   return {
@@ -147,9 +148,11 @@ describe('EingangskorbKarte Klassifikationen (Req 18.4)', () => {
   }
 
   afterEach(() => {
-    http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
-      if (!anfrage.cancelled) anfrage.flush([]);
-    });
+    http
+      .match((anfrage) => anfrage.url === '/api/v1/dubletten')
+      .forEach((anfrage) => {
+        if (!anfrage.cancelled) anfrage.flush([]);
+      });
     http.verify();
   });
 

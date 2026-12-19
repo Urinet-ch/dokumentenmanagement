@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import ch.urinet.archiv.ki.domain.KiProbelauf.Bewertung;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 
 /**
  * Bestätigte Metadaten aus {@code POST /dokumente/{id}/bestaetigen} (Req 8.2). Was fehlt, ist leer ({@code null});
@@ -67,12 +69,12 @@ public record Bestaetigung(String art, String titel, LocalDate datum, UUID partn
         konto = leer(konto);
         kuendigungsfrist = leer(kuendigungsfrist);
         klassifikationen = kopieren(klassifikationen);
-        probeBewertungen = probeBewertungen == null ? Map.of() : Map.copyOf(probeBewertungen);
-        if (probeBewertungen.size() > 100 || probeBewertungen.keySet().stream()
+        if (probeBewertungen != null && (probeBewertungen.size() > 100 || probeBewertungen.keySet().stream()
                 .anyMatch(feld -> feld == null || feld.isBlank() || feld.length() > 100)
-                || probeBewertungen.values().stream().anyMatch(java.util.Objects::isNull)) {
-            throw new IllegalArgumentException("Ungültige Probelaufbewertungen");
+                || probeBewertungen.values().stream().anyMatch(java.util.Objects::isNull))) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
+        probeBewertungen = probeBewertungen == null ? Map.of() : Map.copyOf(probeBewertungen);
     }
 
     private static Map<String, List<String>> kopieren(Map<String, List<String>> klassifikationen) {

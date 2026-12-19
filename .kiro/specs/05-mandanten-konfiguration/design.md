@@ -193,9 +193,12 @@ protokolliert, ohne Dokumentinhalte oder Feldwerte. Bewertungen und Vorschläge 
 Mandanten- und Dokumentrechten. Die Migration ist additiv und rückwärtskompatibel; Changeset **229** ist dafür
 vorgemerkt und bei Umsetzung auf Verfügbarkeit zu prüfen. Vor einem Rollback auf eine Version ohne Probelauf zuerst
 den Lauf beenden und laufende Aufrufe und Probe-Aufträge abarbeiten bzw. sicher beenden; danach erzeugt die alte
-Version bei weiterhin `kiFreigegeben = false` keine weiteren KI-Vorschläge. Ein Liquibase-Rollback von Changeset 229
-entfernt die Probelauf-Tabellen samt Zuordnungen, Bewertungen und Ereignissen; benötigte Nachweise müssen deshalb
-vorher gesichert werden. Eine alte Oberfläche darf Probevorschläge nicht als normale Vorschläge zur automatischen
+Version bei weiterhin `kiFreigegeben = false` keine weiteren KI-Vorschläge. Das Betreiberkommando
+`archiv mandant ki-probelauf bereinigen <code>` zählt markierte Vorschläge je Mandant und setzt sie nur mit
+`--ausfuehren` auf `null`; Zuordnungen, Bewertungen und Ereignisse bleiben erhalten. Der vollständige Ablauf mit
+Kontrolle steht in `docs/betrieb/deploy-rollback.md`. Ein zusätzlicher Liquibase-Rollback von Changeset 229 würde
+Zuordnungen, Bewertungen und Ereignisse entfernen. Benötigte Nachweise müssen vorher gesichert werden.
+Eine alte Oberfläche darf Probevorschläge nicht als normale Vorschläge zur automatischen
 Übernahme anbieten.
 
 ## REST-Schnittstelle (Ergänzung zu Spec 01 design.md)

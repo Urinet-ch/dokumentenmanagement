@@ -56,6 +56,45 @@ class DublettenVergleichIntegrationTest {
     private final List<UUID> fremd = new ArrayList<>();
 
     @Test
+    void probeVorschlagswerteWerdenNichtFuerDublettenVerwendet() throws Exception {
+        UUID probe = UUID.randomUUID();
+        UUID regulaer = UUID.randomUUID();
+        for (String mandant : List.of("urinet", "vhf-gsk")) {
+            mandantBereit(mandant);
+            List<UUID> ids = mandant.equals("urinet") ? urinet : fremd;
+            ids.add(probe);
+            ids.add(regulaer);
+            String schema = new MandantCode(mandant).schema();
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement einfuegen = verbindung.prepareStatement("insert into " + schema
+                         + ".dokument (id, quelle, erstellt_von, status, ki_vorschlag) "
+                         + "values (?, 'UPLOAD', 'probe', 'EINGANGSKORB', cast(? as jsonb))")) {
+                einfuegen.setObject(1, probe);
+                einfuegen.setString(2, """
+                        {"probe":true,"art":"OFFERTE","belegnummer":"SYN-1","datum":"2026-01-01",
+                         "betrag":12.34,"waehrung":"CHF"}""");
+                einfuegen.executeUpdate();
+                einfuegen.setObject(1, regulaer);
+                einfuegen.setString(2, """
+                        {"art":"OFFERTE","belegnummer":"SYN-1","datum":"2026-01-01",
+                         "betrag":12.34,"waehrung":"CHF"}""");
+                einfuegen.executeUpdate();
+            }
+            imMandanten(mandant, () -> QuarkusTransaction.requiringNew().call(() -> {
+                var p = repository.dokument(probe).orElseThrow();
+                assertThat(p.art()).isNull();
+                assertThat(p.belegnummer()).isNull();
+                assertThat(p.datum()).isNull();
+                assertThat(p.betrag()).isNull();
+                assertThat(p.waehrung()).isNull();
+                assertThat(repository.dokument(regulaer).orElseThrow().art()).isEqualTo("OFFERTE");
+                assertThat(repository.kandidaten(regulaer)).noneMatch(d -> d.id().equals(probe));
+                return null;
+            }));
+        }
+    }
+
+    @Test
     void paralleleVergleicheMitGesperrtenDokumentenErzeugenKeinenDeadlock() throws Exception {
         mandantBereit("urinet");
         UUID erstes = UUID.randomUUID();

@@ -69,6 +69,33 @@ describe('Entwurf', () => {
     });
   });
 
+  it('übernimmt Probelaufvorschläge nicht und hängt Feldbewertungen ausdrücklich an die Bestätigung', () => {
+    const probe = dokument({
+      vorschlag: {
+        probe: true,
+        probeLauf: 'lauf-1',
+        art: 'QUITTUNG',
+        titel: 'Vorgeschlagener Titel',
+        datum: '2026-01-02',
+        vertraulichkeit: 'INTERN',
+        tags: ['Vorschlag'],
+      },
+    });
+
+    expect(entwurfAus(probe)).toMatchObject({
+      art: '',
+      titel: '',
+      datum: '',
+      vertraulichkeit: '',
+      tags: [],
+    });
+    expect(
+      bestaetigungAus(entwurfAus(probe), probe, {
+        probeBewertungen: { titel: 'KORRIGIERT' },
+      }).probeBewertungen,
+    ).toEqual({ titel: 'KORRIGIERT' });
+  });
+
   it('erkennt einen unzugeordneten Partner und markiert nur unsichere Vorschlagswerte', () => {
     const d = dokument({
       vorschlag: { partnerName: '  Muster AG  ', betrag: 25, titel: 'Vorschlag' },
