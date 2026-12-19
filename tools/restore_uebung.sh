@@ -4,6 +4,7 @@ umask 077
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 projekt=archiv-restore-uebung
+sperre=/tmp/archiv-restore-uebung.lock
 basis="$root/deploy/backup/test/restore-compose.yml"
 zusatz="$root/deploy/backup/restore-uebung-ziel.yml"
 
@@ -13,12 +14,14 @@ fehler() {
 }
 
 aufruf() {
-  printf 'Aufruf: bash tools/restore_uebung.sh vorbereiten <neues Arbeitsverzeichnis> <Sammlung>\n'
+  printf 'Aufruf: bash tools/restore_uebung.sh vorbereiten <neues Arbeitsverzeichnis> <Sammlung> <A|B>\n'
+  printf '        bash tools/restore_uebung.sh einspielen <Arbeitsverzeichnis>\n'
   printf '        bash tools/restore_uebung.sh aufraeumen <Arbeitsverzeichnis>\n'
 }
 
 compose() {
   env -i HOME="$HOME" PATH="$PATH" ARCHIV_RESTORE_TMP="$arbeit" COMPOSE_PROJECT_NAME="$projekt" \
+    ARCHIV_RESTORE_MARKIERUNG="$markierung" ARCHIV_RESTORE_QUELLSTUFE="$quellstufe" \
     docker compose --env-file /dev/null --project-name "$projekt" --file "$basis" --file "$zusatz" "$@"
 }
 
@@ -47,6 +50,7 @@ assert c["name"] == "archiv-restore-uebung"
 networks = c["networks"]
 assert networks and all(n.get("internal") is True for n in networks.values())
 for name, service in c["services"].items():
+    assert service.get("labels", {}).get("ch.urinet.restore-uebung") == sys.argv[1], name
     assert not service.get("ports"), name
     assert not service.get("privileged", False), name
     assert set(service.get("networks", {})) <= set(networks), name
@@ -57,7 +61,33 @@ for name, service in c["services"].items():
         assert not url.path and not url.query and not url.fragment, name
     if "ARCHIV_ABLAGE_BUCKET_PRAEFIX" in env:
         assert env["ARCHIV_ABLAGE_BUCKET_PRAEFIX"] == "urinet-archiv-p-", name
-' || fehler 'Die Zielkonfiguration ist nicht vollständig abgeschottet.'
+    if "ARCHIV_STUFE" in env:
+        assert env["ARCHIV_STUFE"] == "P", name
+' "$markierung" || fehler 'Die Zielkonfiguration ist nicht vollständig abgeschottet.'
+}
+
+ressourcen_pruefen() {
+  local art id ids wert
+  for art in container volume network; do
+    case "$art" in
+      container) ids=$(env -i HOME="$HOME" PATH="$PATH" docker ps -aq --filter "label=com.docker.compose.project=$projekt") ;;
+      volume) ids=$(env -i HOME="$HOME" PATH="$PATH" docker volume ls -q --filter "label=com.docker.compose.project=$projekt") ;;
+      network) ids=$(env -i HOME="$HOME" PATH="$PATH" docker network ls -q --filter "label=com.docker.compose.project=$projekt") ;;
+    esac
+    while IFS= read -r id; do
+      [[ -n $id ]] || continue
+      if [[ $art == container ]]; then
+        wert=$(env -i HOME="$HOME" PATH="$PATH" docker inspect \
+          --format '{{ index .Config.Labels "ch.urinet.restore-uebung" }}' "$id") \
+          || fehler 'Übungscontainer konnten nicht geprüft werden.'
+      else
+        wert=$(env -i HOME="$HOME" PATH="$PATH" docker "$art" inspect \
+          --format '{{ index .Labels "ch.urinet.restore-uebung" }}' "$id") \
+          || fehler 'Übungsressourcen konnten nicht geprüft werden.'
+      fi
+      [[ $wert == "$markierung" ]] || fehler 'Eine Ressource gehört nicht zu dieser Übung.'
+    done <<< "$ids"
+  done
 }
 
 dateien_entfernen() {
@@ -69,8 +99,27 @@ dateien_entfernen() {
     "$arbeit/secrets/infomaniak_ai_token" "$arbeit/secrets/archiv_manifest_public_key" \
     "$arbeit/secrets/archiv_manifest_key"
   rmdir -- "$arbeit/secrets"
-  rm -f -- "$arbeit/entschluesselt-probe" "$arbeit/.restore-uebung"
+  rm -f -- "$arbeit/entschluesselt-probe" "$arbeit/.restore-uebung" "$arbeit/.gestartet" "$arbeit/.quellstufe"
   rmdir -- "$arbeit"
+}
+
+abbruch_vorbereitung() {
+  dateien_entfernen
+  if [[ ${sperre_eigen:-0} == 1 ]]; then
+    rm -f -- "$sperre/markierung"
+    rmdir -- "$sperre"
+  fi
+}
+
+markierung_laden() {
+  [[ -f $arbeit/.restore-uebung && ! -L $arbeit/.restore-uebung && -f $sperre/markierung ]] \
+    || fehler 'Das Arbeitsverzeichnis gehört nicht zu dieser Übung.'
+  markierung=$(< "$arbeit/.restore-uebung")
+  [[ $markierung =~ ^[0-9a-f]{64}$ && $(< "$sperre/markierung") == "$markierung" ]] \
+    || fehler 'Die Übungsmarkierung ist ungültig.'
+  [[ -f $arbeit/.quellstufe && ! -L $arbeit/.quellstufe ]] || fehler 'Die Quellstufe fehlt.'
+  quellstufe=$(< "$arbeit/.quellstufe")
+  [[ $quellstufe == A || $quellstufe == B ]] || fehler 'Die Quellstufe ist ungültig.'
 }
 
 [[ $# -ge 2 ]] || { aufruf >&2; exit 2; }
@@ -80,16 +129,23 @@ arbeit=$2
 
 case "$aktion" in
   vorbereiten)
-    [[ $# == 3 && -d $3 && ! -L $3 && -f $3/index ]] || fehler 'Eine lesbare Sammlung mit Index ist nötig.'
+    [[ $# == 4 && -d $3 && ! -L $3 && -f $3/index && ! -L $3/index ]] \
+      || fehler 'Eine lesbare Sammlung mit Index und Quellstufe ist nötig.'
+    quellstufe=$4
+    [[ $quellstufe == A || $quellstufe == B ]] || fehler 'Die Quellstufe muss A oder B sein.'
     [[ ! -e $arbeit ]] || fehler 'Das Arbeitsverzeichnis existiert bereits.'
     for programm in docker python3 openssl; do
       command -v "$programm" >/dev/null || fehler "Voraussetzung fehlt: $programm."
     done
     kontext_pruefen
-    projekt_frei
     mkdir -m 700 -- "$arbeit"
     mkdir -m 700 -- "$arbeit/secrets"
-    trap 'dateien_entfernen' EXIT
+    trap 'abbruch_vorbereitung' EXIT
+    mkdir -m 700 -- "$sperre" || fehler 'Eine andere Restore-Übung ist bereits reserviert.'
+    sperre_eigen=1
+    markierung=$(openssl rand -hex 32)
+    printf '%s\n' "$markierung" > "$sperre/markierung"
+    projekt_frei
     ln -s -- "$(cd -- "$3" && pwd -P)" "$arbeit/entschluesselt-probe"
     for name in postgres_password archiv_db_owner archiv_db_app archiv_api_token_pepper keycloak_db keycloak_admin \
         keycloak_verwaltung_secret namenssperre_salz; do
@@ -106,17 +162,75 @@ case "$aktion" in
     cp -- "$3/$schluessel" "$arbeit/secrets/archiv_manifest_key"
     chmod 444 "$arbeit"/secrets/*
     konfiguration_pruefen
-    printf '%s\n' "$projekt" > "$arbeit/.restore-uebung"
+    printf '%s\n' "$markierung" > "$arbeit/.restore-uebung"
+    printf '%s\n' "$quellstufe" > "$arbeit/.quellstufe"
     trap - EXIT
     printf 'Vorbereitung abgeschlossen.\n'
     ;;
-  aufraeumen)
-    [[ $# == 2 && -f $arbeit/.restore-uebung && ! -L $arbeit/.restore-uebung ]] \
-      || fehler 'Das Arbeitsverzeichnis gehört nicht zu dieser Übung.'
-    [[ $(< "$arbeit/.restore-uebung") == "$projekt" ]] || fehler 'Die Übungsmarkierung ist ungültig.'
+  einspielen)
+    [[ $# == 2 ]] || { aufruf >&2; exit 2; }
+    markierung_laden
+    [[ ! -e $arbeit/.gestartet ]] || fehler 'Übung bereits gestartet; zuerst aufräumen.'
     kontext_pruefen
+    konfiguration_pruefen
     projekt_frei
+    mandanten=$(python3 - "$arbeit/entschluesselt-probe/index" <<'PY'
+import re
+import sys
+
+codes = set()
+with open(sys.argv[1], encoding="utf-8") as index:
+    for zeile in index:
+        felder = zeile.rstrip("\n").split("\t")
+        if len(felder) != 4:
+            raise SystemExit("Ungültiger Restore-Index.")
+        if felder[0] == "inventar":
+            code = felder[1]
+            if (len(code) > 40 or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", code)
+                    or code.startswith(("a-", "p-")) or code in codes):
+                raise SystemExit("Ungültiger Mandant im Restore-Index.")
+            codes.add(code)
+if not codes:
+    raise SystemExit("Keine Mandanten im Restore-Index.")
+print("\n".join(sorted(codes)))
+PY
+    ) || fehler 'Die Mandanten im Restore-Index konnten nicht gelesen werden.'
+    konfig=$(compose config --format json)
+    endpoint=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["restore"]["environment"]["QUARKUS_S3_ENDPOINT_OVERRIDE"])' <<< "$konfig")
+    praefix=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["restore"]["environment"]["ARCHIV_ABLAGE_BUCKET_PRAEFIX"])' <<< "$konfig")
+    : > "$arbeit/.gestartet"
+    compose up -d --no-build --pull never minio || fehler 'Der lokale Objektspeicher konnte nicht gestartet werden.'
+    bereit=0
+    for ((versuch = 0; versuch < 60; versuch++)); do
+      # shellcheck disable=SC2016
+      if compose exec -T minio sh -c \
+        'mc --config-dir /tmp/restore-mc alias set ziel "$1" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1' \
+        _ "$endpoint"; then
+        bereit=1
+        break
+      fi
+      sleep 2
+    done
+    [[ $bereit == 1 ]] || fehler 'Der lokale Objektspeicher wurde nicht bereit.'
+    while IFS= read -r mandant; do
+      compose exec -T minio mc --config-dir /tmp/restore-mc mb --with-lock "ziel/$praefix$mandant" \
+        || fehler 'Ein lokaler Übungsbucket konnte nicht angelegt werden.'
+    done <<< "$mandanten"
+    compose run --rm --pull never restore || fehler 'Das Einspielen ist fehlgeschlagen; bitte aufräumen.'
+    printf 'Einspielen abgeschlossen; die gesonderte Prüfung steht noch aus.\n'
+    ;;
+  aufraeumen)
+    [[ $# == 2 ]] || { aufruf >&2; exit 2; }
+    markierung_laden
+    kontext_pruefen
+    konfiguration_pruefen
+    ressourcen_pruefen
+    if [[ -e $arbeit/.gestartet ]]; then
+      compose down --volumes --remove-orphans || fehler 'Das Übungsprojekt konnte nicht entfernt werden.'
+    fi
     dateien_entfernen
+    rm -- "$sperre/markierung"
+    rmdir -- "$sperre"
     printf 'Übungsdaten entfernt.\n'
     ;;
   *) aufruf >&2; exit 2 ;;
