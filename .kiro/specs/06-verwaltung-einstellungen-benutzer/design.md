@@ -19,7 +19,7 @@ nachgebaut. Spec 05 erhält dafür Verweise (Folgeänderungen), keinen Umbau.
 flowchart LR
   PWA[Web-App /verwaltung/…] -->|Bearer, Mandant aus Token| API[Archiv-API\nbenutzer/ + konfiguration/]
   API -->|Abschnitt einstellungen,\nVersionen, Protokoll| DB[(PostgreSQL\nSchema m_code)]
-  API -->|Client-Credentials,\nintern http://kc:8080\nZeitgrenze 5 s| KC[Keycloak\nRealm urinet-archiv]
+  API -->|Client-Credentials,\ninterner Alias\nZeitgrenze 5 s| KC[Keycloak\nRealm urinet-archiv]
   KC -->|Einmal-Link per E-Mail| MAIL[(SMTP)]
   BET[Betreiber\nAdmin-Kommando] -->|dasselbe Dienstkonto| KC
   USER[Eingeladene Person] -->|Link, Passwort, TOTP| KC
