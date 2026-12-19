@@ -360,7 +360,7 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
   - Kennzeichnung «lokal vorbereitet»; «bitte prüfen» nur bei Feldern unter der Schwelle; Benutzeranleitung nachführen.
   - _Anforderungen: 17.6_
   - _Abhängig von: 29.12_
-- [ ] 29.14 Lokal auswerten und hochladen [Backend, QA]
+- [x] 29.14 Lokal auswerten und hochladen [Backend, QA]
   - Kommando der lokalen Instanz für die Vorschlagsdateien (nur Profil `lokal`), Einspielen der Konfiguration bei
     abweichender KI-Freigabe oder Basisversion nur im Profil `lokal`, Abbildung der Modellantwort,
     neue Betriebsart des Import-Werkzeugs und Anleitung für den Mac.
@@ -370,6 +370,10 @@ dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
     Freigabe oder Basisversion ausserhalb von `lokal` weiterhin abgelehnt, Datei und Modellantwort ergeben denselben
     `Rohvorschlag`; dabei fehlende und `null`-Sicherheit, Sicherheit als Text, Partnerangaben ohne eigene Sicherheit
     und ein Mandant mit aktiven Steuerkategorien.
+  - Nachweis: Szenarien `@req-17.9` und `@req-17.10` in `features/produktivimport/lokaler-vorschlag.feature` und
+    `features/produktivimport/quellen.feature`; Tests: `VorschlagKommandoTest`,
+    `KonfigurationKommandoAusfuehrenTest`, `MetadatenExtraktionTest`, `VorschlagsdateiJsonTest`,
+    `LokaleVorschlagAuswertungTest`, `VorschlaegeBefehlTest` und `docs/betrieb/lokale-vorschlaege-mac.md`.
   - _Anforderungen: 17.8, 17.9, 17.10, 17.11_
   - _Abhängig von: 29.12_
 - [ ] 29.15 Vergleich und erster Einsatz [Fabian] [QA]

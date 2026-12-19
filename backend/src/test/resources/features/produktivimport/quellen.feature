@@ -7,6 +7,16 @@ Funktionalität: Quellenregister, Quellläufe und Prüfsummen-Abfrage
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
 
+  @req-17.10 @lokaler-vorschlag
+  Szenario: Der lokale Vorschlagsimport lässt sich ohne Upload trocken ausführen
+    Angenommen ein Ordner «vorschlaege» mit diesen synthetischen Dateien:
+      | pfad      | typ |
+      | beleg.pdf | pdf |
+    Und die Originale im Ordner «vorschlaege» haben gültige Vorschlagsdateien
+    Und ein Token vom Scope «import» für «urinet» liegt in einer Datei mit Rechten 600
+    Wenn der Vorschlagsimport den Ordner «vorschlaege» im Trockenlauf durchgeht
+    Dann hat der Vorschlags-Trockenlauf nichts hochgeladen und alle Quelldateien bleiben erhalten
+
   @req-17.1 @req-17.2 @req-17.4 @lokaler-vorschlag
   Szenario: Vorschläge werden je Upload angenommen oder als Fehler im Quelllauf gezählt
     Angenommen ein Werkzeug von «urinet» hat ein Token vom Scope «import»
