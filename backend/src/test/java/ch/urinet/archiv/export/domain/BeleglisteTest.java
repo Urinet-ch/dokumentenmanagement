@@ -48,6 +48,19 @@ class BeleglisteTest {
     }
 
     @Test
+    void exportzeileSchuetztJedesTextfeldUndBehaeltDenBetragAlsZahl() {
+        for (String praefix : new String[]{"=", "+", "-", "@"}) {
+            String wert = praefix + "Test";
+            var eintrag = new Belegliste.Zeile(ID, wert, LocalDate.of(2026, 1, 2), wert, wert, wert,
+                    new BigDecimal("-12.50"), wert, SHA, wert);
+
+            assertThat(new String(Belegliste.zeile(eintrag), StandardCharsets.UTF_8))
+                    .isEqualTo(ID + ";'" + wert + ";2026-01-02;'" + wert + ";'" + wert + ";'" + wert
+                            + ";-12.50;'" + wert + ";" + SHA + ";'" + wert + "\r\n");
+        }
+    }
+
+    @Test
     void pruefsummenImFormatVonSha256sum() {
         assertThat(new String(Pruefsummen.zeile(SHA, "belege/x.pdf"), StandardCharsets.US_ASCII))
                 .isEqualTo(SHA + "  belege/x.pdf\n");
