@@ -47,6 +47,7 @@ public class SteuerMappeStatusResource {
         aufloesung.pruefen();
         Benutzer benutzer = new Benutzer(identitaet.getPrincipal().getName(),
                 Rolle.ausRealmRollen(identitaet.getRoles()).orElseThrow());
+        verwaltung.rollePruefen(benutzer);
         return Response.ok(SteuerMappeResource.dto(verwaltung.status(benutzer, SteuerMappeResource.uuid(id))))
                 .header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }

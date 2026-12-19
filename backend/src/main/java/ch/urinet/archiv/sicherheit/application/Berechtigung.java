@@ -125,6 +125,7 @@ public class Berechtigung {
         verweigern(benutzerId, rolle, aktion, Optional.empty(), Verweigerung.Grund.NICHT_ERLAUBT);
     }
 
+    /** Das Protokoll hält den fachlichen Grund fest; die Antwort verwendet den einheitlichen Fehlercode für ID-Abfragen. */
     public void nichtGefunden(Benutzer benutzer) {
         melder.verweigert(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.empty(), Optional.empty(),
                 Verweigerung.Grund.NICHT_ERLAUBT);

@@ -72,10 +72,7 @@ public class SteuerMappeVerwaltung {
 
     @Transactional
     public SteuerMappe status(Benutzer benutzer, UUID id) {
-        Ergebnis recht = Rechtematrix.ergebnis(benutzer.rolle(), Aktion.A34);
-        if (recht == Ergebnis.VERBOTEN || recht == Ergebnis.NICHT_SICHTBAR) {
-            berechtigung.ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.of(Aktion.A34));
-        }
+        rollePruefen(benutzer);
         SteuerMappe mappe = repository.laden(id)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         try {
@@ -90,6 +87,13 @@ public class SteuerMappeVerwaltung {
             throw fehler;
         }
         return mappe;
+    }
+
+    public void rollePruefen(Benutzer benutzer) {
+        Ergebnis recht = Rechtematrix.ergebnis(benutzer.rolle(), Aktion.A34);
+        if (recht == Ergebnis.VERBOTEN || recht == Ergebnis.NICHT_SICHTBAR) {
+            berechtigung.ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.of(Aktion.A34));
+        }
     }
 
     @Transactional

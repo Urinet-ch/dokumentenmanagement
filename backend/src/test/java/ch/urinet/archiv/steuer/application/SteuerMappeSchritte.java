@@ -237,12 +237,16 @@ public class SteuerMappeSchritte {
     }
 
     private long a34Verweigerungen() throws SQLException {
-        String schema = new MandantCode(MANDANT).schema();
+        return a34Verweigerungen(MANDANT, "treuhaender-urinet");
+    }
+
+    private long a34Verweigerungen(String mandant, String benutzer) throws SQLException {
+        String schema = new MandantCode(mandant).schema();
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
                      "select count(*) from " + schema + ".zugriff_protokoll "
                              + "where benutzer = ? and aktion = 'VERWEIGERT' and details->>'grund' = 'A34'")) {
-            abfrage.setString(1, Testanmeldung.sub("treuhaender-urinet"));
+            abfrage.setString(1, Testanmeldung.sub(benutzer));
             try (var ergebnis = abfrage.executeQuery()) {
                 assertThat(ergebnis.next()).isTrue();
                 return ergebnis.getLong(1);
@@ -789,7 +793,7 @@ public class SteuerMappeSchritte {
     }
 
     @Dann("sind Anforderung, Status und Download für die anderen Rollen verboten")
-    public void andereRollenVerboten() {
+    public void andereRollenVerboten() throws SQLException {
         String pfad = "/api/v1/steuerjahre/" + steuerjahr + "/mappen";
         for (String rolle : List.of("mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
             var status = given().auth().oauth2(Testanmeldung.token(rolle))
@@ -801,6 +805,14 @@ public class SteuerMappeSchritte {
                     .when().get("/api/v1/steuer-mappen/" + UUID.randomUUID());
             assertThat(unbekannt.statusCode()).isEqualTo(403);
             assertThat(problem(status)).isEqualTo(problem(unbekannt));
+            String mandant = rolle.equals("mitarbeiter-urinet") ? "urinet" : "vhf-gsk";
+            for (String ungueltigerPfad : List.of("/api/v1/steuer-mappen/ungueltig",
+                    pfad + "/ungueltig", pfad + "/ungueltig/download")) {
+                long vorher = a34Verweigerungen(mandant, rolle);
+                Response ungueltig = given().auth().oauth2(token).when().get(ungueltigerPfad);
+                assertThat(ungueltig.statusCode()).isEqualTo(403);
+                assertThat(a34Verweigerungen(mandant, rolle) - vorher).isEqualTo(1);
+            }
             given().auth().oauth2(token).when().post(pfad).then().statusCode(403);
             given().auth().oauth2(token).when().get(pfad + "/" + mappeId).then().statusCode(403);
             given().auth().oauth2(token).when().get(downloadPfad(mappeId, steuerjahr)).then().statusCode(403);
