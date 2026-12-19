@@ -44,21 +44,32 @@ public class DatenschluesselKommando {
         }
         try {
             boolean ausfuehren = aufruf.orElseThrow();
-            DatenschluesselWechsel.Ergebnis gesamt = new DatenschluesselWechsel.Ergebnis(0, 0);
+            DatenschluesselWechsel.Ergebnis sammelpostfach = wechsel.sammelpostfach(ausfuehren);
+            DatenschluesselWechsel.Ergebnis postfach = new DatenschluesselWechsel.Ergebnis(0, 0);
+            DatenschluesselWechsel.Ergebnis quellen = new DatenschluesselWechsel.Ergebnis(0, 0);
             var mandanten = wechsel.mandanten();
             for (var mandant : mandanten) {
-                gesamt = gesamt.plus(wechsel.rotieren(mandant, ausfuehren));
+                var ergebnis = wechsel.rotieren(mandant, ausfuehren);
+                postfach = postfach.plus(ergebnis.postfach());
+                quellen = quellen.plus(ergebnis.quellen());
             }
-            aus.printf("%s: Mandanten=%d, geprüft=%d, %s=%d, unverändert=%d%n",
-                    ausfuehren ? "Ausführung" : "Trockenlauf", mandanten.size(), gesamt.geprueft(),
-                    ausfuehren ? "neu verschlüsselt" : "zu ändern", gesamt.zuAendern(),
-                    gesamt.geprueft() - gesamt.zuAendern());
+            aus.printf("%s: Mandanten=%d%n", ausfuehren ? "Ausführung" : "Trockenlauf", mandanten.size());
+            ausgabe(aus, "Postfächer", postfach, ausfuehren);
+            ausgabe(aus, "Quellen", quellen, ausfuehren);
+            ausgabe(aus, "Sammelpostfach", sammelpostfach, ausfuehren);
             return 0;
         } catch (RuntimeException e) {
-            fehler.println("Schlüsselwechsel abgebrochen; bereits abgeschlossene Mandanten bleiben gespeichert. "
+            fehler.println("Schlüsselwechsel abgebrochen; bereits abgeschlossene Bereiche bleiben gespeichert. "
                     + "Schlüssel und Datenbank prüfen, danach erneut ausführen. Technischer Fehler: "
                     + e.getClass().getSimpleName());
             return 3;
         }
+    }
+
+    private static void ausgabe(PrintStream aus, String bereich, DatenschluesselWechsel.Ergebnis ergebnis,
+                                boolean ausfuehren) {
+        aus.printf("%s: geprüft=%d, %s=%d, unverändert=%d%n", bereich, ergebnis.geprueft(),
+                ausfuehren ? "neu verschlüsselt" : "zu ändern", ergebnis.zuAendern(),
+                ergebnis.geprueft() - ergebnis.zuAendern());
     }
 }

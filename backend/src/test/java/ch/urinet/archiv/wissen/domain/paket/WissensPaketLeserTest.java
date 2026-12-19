@@ -107,6 +107,27 @@ class WissensPaketLeserTest {
     static List<WissensPaketBeispiele.Beispiel> beispiele() { return WissensPaketBeispiele.alle(); }
 
     @ParameterizedTest
+    @ValueSource(strings = {"index.md", "konzepte/test.md"})
+    void symbolischeEintraegeImSonstGueltigenPaketWerdenAbgelehnt(String pfad) {
+        Map<String, String> dateien = Map.of("paket.yaml", KOPF, pfad, SEITE);
+        assertThat(leser.lesen(zip(dateien)).kopf()).isNotNull();
+
+        byte[] paket = zip(dateien);
+        int zentral = signatur(paket, 0x02014b50);
+        paket[zentral + 5] = 3;
+        paket[zentral + 40] = (byte) 0xff;
+        paket[zentral + 41] = (byte) 0xa1;
+        assertCode(paket, WissensPaketException.Code.SYMLINK);
+    }
+
+    @Test
+    void konfigurationsdateiImWissenspaketWirdAbgelehnt() {
+        assertThat(leser.lesen(zip(Map.of("paket.yaml", KOPF, "konzepte/test.md", SEITE))).seiten()).hasSize(1);
+        assertCode(zip(Map.of("paket.yaml", KOPF, "konzepte/test.md", SEITE,
+                "konfiguration.json", "{}")), WissensPaketException.Code.PFAD);
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"extra: !!str text\n", "extra: &a text\n", "extra: [*a]\n",
             "<<: {x: 1}\n", "---\nx: 1\n", "extra: [[[[[x]]]]]\n", "mandant: fremd\n"})
     void yamlStrikteTeilmenge(String zusatz) throws Exception {

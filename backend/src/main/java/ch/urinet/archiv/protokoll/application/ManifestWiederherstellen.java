@@ -80,33 +80,31 @@ public class ManifestWiederherstellen {
     }
 
     public Ergebnis ausfuehren(MandantCode mandant, LocalDate von, LocalDate bis, LocalDate stand, String wer,
-                              boolean uebernehmen) {
+                              boolean neueWiederherstellung, boolean uebernehmen) {
         if (bis.isBefore(von) || bis.toEpochDay() - von.toEpochDay() >= MAX_TAGE) {
             throw new Abgelehnt("Der Bereich muss ein bis sieben Tage umfassen");
-        }
-        if (!stand.isBefore(von)) {
-            throw new Abgelehnt("--stand muss der letzte Datenbank-Manifesttag nach dem Restore sein "
-                    + "(ohne Manifest: der Tag vor der Mandantenanlage) und vor dem ersten fehlenden Tag "
-                    + von + " liegen");
         }
         if (wer.isBlank() || wer.codePointCount(0, wer.length()) > 80
                 || wer.codePoints().anyMatch(Character::isISOControl)) {
             throw new Abgelehnt("Die ausführende Person ist ungültig");
         }
-        return kontext.mit(mandant, () -> ausfuehrenImKontext(mandant, von, bis, stand, wer, uebernehmen));
+        return kontext.mit(mandant, () -> ausfuehrenImKontext(mandant, von, bis, stand, wer,
+                neueWiederherstellung, uebernehmen));
     }
 
     private Ergebnis ausfuehrenImKontext(MandantCode mandant, LocalDate von, LocalDate bis, LocalDate stand,
-                                        String wer, boolean uebernehmen) {
+                                        String wer, boolean neueWiederherstellung, boolean uebernehmen) {
         ManifestDaten.Sperre sperre = daten.sperren()
                 .orElseThrow(() -> new Abgelehnt("Ein anderer Manifestlauf ist aktiv"));
         try (sperre) {
-            List<Plan> plaene = planen(mandant, von, bis, stand);
+            Planung planung = planen(mandant, von, bis, stand, neueWiederherstellung);
+            List<Plan> plaene = planung.plaene();
             List<Tag> tage = plaene.stream().map(Plan::tag).toList();
-            if (uebernehmen && tage.stream().noneMatch(Tag::abweichung)) {
+            if (uebernehmen && tage.stream().noneMatch(Tag::abweichung) && !planung.fruehereUebernahme()) {
                 throw new Abgelehnt("Kein Datenverlust festgestellt; den normalen Manifestlauf verwenden");
             }
-            Ergebnis ergebnis = new Ergebnis(von, bis, stand, tage, uebernehmen);
+            Ergebnis ergebnis = new Ergebnis(von, bis, stand, tage, neueWiederherstellung, uebernehmen,
+                    planung.fruehereUebernahme());
             if (uebernehmen) {
                 speichern.wiederherstellen(mandant, plaene.stream().map(Plan::manifest).toList(), wer,
                         ergebnis.beschreibung());
@@ -115,9 +113,16 @@ public class ManifestWiederherstellen {
         }
     }
 
-    private List<Plan> planen(MandantCode mandant, LocalDate von, LocalDate bis, LocalDate stand) {
+    private Planung planen(MandantCode mandant, LocalDate von, LocalDate bis, LocalDate stand,
+                           boolean neueWiederherstellung) {
         Optional<ManifestStand> letzter = speichern.letztes();
-        standPruefen(mandant, stand, letzter);
+        if (!stand.isBefore(von)) {
+            LocalDate ersterTag = ManifestErzeugen.naechstes(Optional.empty(), () -> register.erstellt(mandant));
+            throw new Abgelehnt("--stand muss der letzte Datenbank-Manifesttag nach dem Restore sein "
+                    + "(ohne Manifest: der Tag vor der Mandantenanlage) und vor dem ersten fehlenden Tag "
+                    + von + " liegen" + standHinweis(letzter, ersterTag));
+        }
+        boolean fruehereUebernahme = standPruefen(mandant, stand, letzter, neueWiederherstellung);
         LocalDate erwartet = letzter.map(letzterStand -> letzterStand.datum().plusDays(1))
                 .orElseGet(() -> ManifestErzeugen.naechstes(Optional.empty(), () -> register.erstellt(mandant)));
         if (!erwartet.equals(von)) {
@@ -181,17 +186,21 @@ public class ManifestWiederherstellen {
             manifeste.add(new Plan(new NeuesManifest(inhalt, manifest.json(), manifest.sig(),
                     manifest.zeitstempel(), gesicherteBlaetter), tag));
         }
-        return List.copyOf(manifeste);
+        return new Planung(List.copyOf(manifeste), fruehereUebernahme);
     }
 
-    private void standPruefen(MandantCode mandant, LocalDate stand, Optional<ManifestStand> letzter) {
+    private boolean standPruefen(MandantCode mandant, LocalDate stand, Optional<ManifestStand> letzter,
+                                 boolean neueWiederherstellung) {
         LocalDate ersterTag = ManifestErzeugen.naechstes(Optional.empty(), () -> register.erstellt(mandant));
         if (stand.isBefore(ersterTag.minusDays(1))
                 || (letzter.isEmpty() && !stand.equals(ersterTag.minusDays(1)))
                 || (letzter.isPresent() && stand.isAfter(letzter.get().datum()))) {
-            throw new Abgelehnt("--stand entspricht nicht dem letzten Datenbankmanifest nach dem Restore");
+            throw new Abgelehnt("--stand entspricht nicht dem letzten Datenbankmanifest nach dem Restore"
+                    + standHinweis(letzter, ersterTag));
         }
         Set<LocalDate> belegt = new HashSet<>();
+        boolean neuerVorgangBelegt = false;
+        Optional<String> fruehererStand = Optional.empty();
         int seite = 0;
         ProtokollZeile.Seite ergebnis;
         do {
@@ -212,11 +221,15 @@ public class ManifestWiederherstellen {
                     continue;
                 }
                 String protokollStand = ursprung.group(1);
+                if (protokollStand.equals(stand.toString())
+                        && text.startsWith("Wiederherstellung auf Stand " + stand + "; neue Wiederherstellung; ")) {
+                    neuerVorgangBelegt = true;
+                }
                 Matcher tage = PROTOKOLL_TAG.matcher(text);
                 while (tage.find()) {
                     LocalDate tag = LocalDate.parse(tage.group(1));
                     if (tag.equals(stand) && !protokollStand.equals(stand.toString())) {
-                        throw new Abgelehnt("--stand muss dem letzten Datenbankmanifest nach dem Restore entsprechen");
+                        fruehererStand = Optional.of(protokollStand);
                     }
                     if (protokollStand.equals(stand.toString())) {
                         belegt.add(tag);
@@ -224,17 +237,40 @@ public class ManifestWiederherstellen {
                 }
             }
         } while ((long) seite * ProtokollFilter.MAX_GROESSE < ergebnis.gesamt());
+        if (fruehererStand.isPresent() && !neueWiederherstellung) {
+            throw neueWiederherstellungNoetig(stand, fruehererStand.get(), letzter, ersterTag);
+        }
+        if (neueWiederherstellung && (letzter.isEmpty() || (!stand.equals(letzter.get().datum())
+                && !neuerVorgangBelegt))) {
+            throw new Abgelehnt("Eine neue Wiederherstellung muss mit dem letzten Datenbankmanifest beginnen"
+                    + standHinweis(letzter, ersterTag));
+        }
         if (letzter.isPresent()) {
             if (!stand.equals(ersterTag.minusDays(1)) && speichern.stand(stand).isEmpty()) {
-                throw new Abgelehnt("--stand ist nicht in der Datenbank festgehalten");
+                throw new Abgelehnt("--stand ist nicht in der Datenbank festgehalten"
+                        + standHinweis(letzter, ersterTag));
             }
             for (LocalDate tag = stand.plusDays(1); !tag.isAfter(letzter.get().datum()); tag = tag.plusDays(1)) {
                 if (!belegt.contains(tag) || speichern.stand(tag).isEmpty()) {
                     throw new Abgelehnt("--stand muss dem letzten Datenbankmanifest nach dem Restore entsprechen; "
-                            + "frühere Übernahmen sind nicht lückenlos belegt");
+                            + "frühere Übernahmen sind nicht lückenlos belegt" + standHinweis(letzter, ersterTag));
                 }
             }
         }
+        return belegt.stream().anyMatch(tag -> tag.isAfter(stand));
+    }
+
+    private Abgelehnt neueWiederherstellungNoetig(LocalDate stand, String bisherigerStand,
+                                                   Optional<ManifestStand> letzter, LocalDate ersterTag) {
+        return new Abgelehnt("--stand " + stand + " wurde bereits mit Stand " + bisherigerStand
+                + " übernommen. Für Teilaufrufe denselben Stand wie beim ersten Aufruf verwenden; "
+                + "--neue-wiederherstellung gilt nur nach einem neuen Restore."
+                + standHinweis(letzter, ersterTag));
+    }
+
+    private static String standHinweis(Optional<ManifestStand> letzter, LocalDate ersterTag) {
+        return letzter.map(s -> " (letztes Datenbankmanifest: " + s.datum() + ")")
+                .orElse(" (kein Datenbankmanifest; Tag vor Mandantenanlage: " + ersterTag.minusDays(1) + ")");
     }
 
     private void vorgaengerPruefen(MandantCode mandant, ManifestStand stand) {
@@ -401,6 +437,9 @@ public class ManifestWiederherstellen {
     private record Plan(NeuesManifest manifest, Tag tag) {
     }
 
+    private record Planung(List<Plan> plaene, boolean fruehereUebernahme) {
+    }
+
     private record AbgelegtesManifest(NeuesManifest manifest, List<String> fehlendeDienste) {
     }
 
@@ -434,14 +473,19 @@ public class ManifestWiederherstellen {
         }
     }
 
-    public record Ergebnis(LocalDate von, LocalDate bis, LocalDate stand, List<Tag> tage, boolean uebernommen) {
+    public record Ergebnis(LocalDate von, LocalDate bis, LocalDate stand, List<Tag> tage,
+                           boolean neueWiederherstellung, boolean uebernommen, boolean fruehereUebernahme) {
+        // Frühere Teilaufrufe lesen Stand und Tagesangaben aus diesem Protokollformat.
         public String beschreibung() {
             Optional<Tag> ersteAbweichung = tage.stream().filter(Tag::abweichung).findFirst();
             Optional<Tag> ersterVerlust = tage.stream().filter(Tag::datenverlust).findFirst();
             String befund = ersterVerlust.map(tag -> "Datenverlust seit " + tag.datum())
                     .orElseGet(() -> ersteAbweichung.map(tag -> "Datenabweichung seit " + tag.datum())
-                            .orElse("Kein Datenverlust festgestellt; den normalen Manifestlauf verwenden"));
-            return "Wiederherstellung auf Stand " + stand + "; " + befund + "; "
+                            .orElseGet(() -> fruehereUebernahme
+                                    ? "Keine Abweichung festgestellt; Teilaufruf mit demselben Stand"
+                                    : "Kein Datenverlust festgestellt; den normalen Manifestlauf verwenden"));
+            return "Wiederherstellung auf Stand " + stand + "; "
+                    + (neueWiederherstellung ? "neue Wiederherstellung; " : "") + befund + "; "
                     + String.join("; ", tage.stream().map(Tag::beschreibung).toList());
         }
     }

@@ -29,11 +29,15 @@ class DatenschluesselKommandoTest {
              var err = new PrintStream(fehler, true, StandardCharsets.UTF_8)) {
             assertThat(kommando.ausfuehren(List.of("neu-verschluesseln"), aus, err)).isZero();
             assertThat(wechsel.aufrufe).containsExactly(false, false);
-            assertThat(ausgabe.toString(StandardCharsets.UTF_8)).contains("geprüft=4", "zu ändern=2");
+            assertThat(ausgabe.toString(StandardCharsets.UTF_8)).contains(
+                    "Postfächer: geprüft=2, zu ändern=2", "Quellen: geprüft=2, zu ändern=0",
+                    "Sammelpostfach: geprüft=1, zu ändern=1");
             wechsel.aufrufe.clear();
             assertThat(kommando.ausfuehren(List.of("neu-verschluesseln", "--ausfuehren"), aus, err)).isZero();
             assertThat(wechsel.aufrufe).containsExactly(true, true);
-            assertThat(ausgabe.toString(StandardCharsets.UTF_8)).contains("neu verschlüsselt=2");
+            assertThat(ausgabe.toString(StandardCharsets.UTF_8)).contains(
+                    "Postfächer: geprüft=2, neu verschlüsselt=2",
+                    "Sammelpostfach: geprüft=1, neu verschlüsselt=1");
             assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
         }
     }
@@ -74,12 +78,17 @@ class DatenschluesselKommandoTest {
         }
 
         @Override
-        public Ergebnis rotieren(MandantCode mandant, boolean ausfuehren) {
+        public MandantenErgebnis rotieren(MandantCode mandant, boolean ausfuehren) {
             if (fehlschlagen) {
                 throw new IllegalStateException("synthetische Ausnahme");
             }
             aufrufe.add(ausfuehren);
-            return new Ergebnis(2, 1);
+            return new MandantenErgebnis(new Ergebnis(1, 1), new Ergebnis(1, 0));
+        }
+
+        @Override
+        public Ergebnis sammelpostfach(boolean ausfuehren) {
+            return new Ergebnis(1, 1);
         }
     }
 }
