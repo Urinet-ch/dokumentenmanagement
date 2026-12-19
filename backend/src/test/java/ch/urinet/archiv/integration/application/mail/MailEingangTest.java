@@ -214,6 +214,25 @@ class MailEingangTest {
     }
 
     @Test
+    void nachrichtenmeldungNachUnterbrochenemAbrufNurEinmal() {
+        einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
+                List.of("inhaber@example.invalid"));
+        postfach.abruf = new PostfachPort.Abruf(0, 1);
+        eingang.abrufen(URINET);
+        postfach.scheitern = true;
+        assertThat(eingang.abrufen(URINET)).isEmpty();
+
+        postfach.scheitern = false;
+        postfach.abruf = new PostfachPort.Abruf(0, 1, 0, 1);
+        eingang.abrufen(URINET);
+        eingang.abrufen(URINET);
+        eingang.abrufen(URINET);
+
+        assertThat(post.nachrichtenMeldungen).containsExactly("urinet:1");
+        assertThat(post.meldungen).isEmpty();
+    }
+
+    @Test
     void einPasswortDasNichtZumSchluesselPasstZaehltAlsAusfallUndWirdGemeldet() {
         einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
                 List.of("inhaber@example.invalid"));
