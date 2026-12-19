@@ -341,9 +341,44 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    **Danach:** Exit `0`, alle aufgeführten Dateien `OK`. **Abweichung:** Bei fehlendem Marker,
    Manifest, Artefakt oder Prüfsummenfehler stoppen. Dies ist noch keine Signaturprüfung.
 
-   Bei intaktem Bucket ist der Abgleich der dort vorhandenen Tagesmanifeste mit einem älteren
-   wiederhergestellten Datenbankstand **offen**. Das Verfahren ist nicht beschrieben. Bis diese Abweichung
-   geklärt und geprüft ist, keine Freigabe erteilen.
+   **Manifest-Abgleich bei intaktem Bucket:** Erst Datenbank und Realm wie unten wiederherstellen; den
+   intakten Bucket unverändert lassen. Danach je Mandant den letzten in der Datenbank festgehaltenen
+   Manifesttag ermitteln. `--stand` ist genau dieser Manifesttag unmittelbar nach dem Restore, nicht das
+   Datum des Datenbank-Dumps: Ein Dump vom Tag D kann als letztes Manifest den Vortag D−1 enthalten.
+   Ist noch kein Manifest in der Datenbank, gilt als `--stand` der Tag vor der Anlage des Mandanten.
+   Die ausführende Person und den Stand im Vorfallprotokoll notieren. Zuerst für die fehlenden Tage
+   direkt nach dem letzten Datenbankmanifest einen Trockenlauf ausführen (höchstens sieben Tage je Aufruf):
+
+   ```sh
+   archiv manifest wiederherstellen <erster-tag> <letzter-tag> --mandant <code> \
+     --stand <letzter-manifesttag> --wer <name> --trockenlauf
+   ```
+
+   Bei fehlenden Einträgen nennt die Ausgabe «Datenverlust seit …»; bei ausschliesslich überzähligen
+   Einträgen «Datenabweichung seit …». Je Tag erscheinen fehlende und überzählige Dateieinträge sowie
+   Soll/Ist der Protokolltabellen. Betroffene Dokument-IDs und Varianten werden ausgegeben; ein
+   Zusatz in der Datenbank, der im Manifest fehlt, ist ebenfalls eine Abweichung. Wenn Anzahl oder Hash
+   einer Protokolltabelle abweichen, zeigen Soll/Ist nicht, welche einzelnen Zeilen fehlen oder zusätzlich
+   sind; eine kleinere Ist-Anzahl beweist nicht, dass alle Ist-Zeilen im Soll enthalten sind. Fehlende
+   Zeitstempeldienste nennt die Ausgabe ebenfalls. Mindestens ein gültiger Zeitstempel genügt; ein Tag
+   ohne gültigen Zeitstempel wird abgelehnt. Diese Angaben im Vorfallprotokoll festhalten. Bei
+   «Kein Datenverlust» den normalen Manifestlauf verwenden; scheitert dieser, stoppen und klären.
+   Bei einer anderen Ablehnung oder einem
+   technischen Fehler stoppen und klären. Nur nach Prüfung des Trockenlaufs denselben Aufruf mit
+   `--uebernehmen` statt `--trockenlauf` ausführen. Für weitere Tage wieder mit dem unmittelbar
+   nächsten Tag und einem Trockenlauf beginnen; je Aufruf höchstens sieben Tage und immer denselben
+   ursprünglichen `--stand` angeben. Das Kommando prüft die lückenlose Folge der Protokolleinträge.
+   Der Bucket wird dabei nicht überschrieben.
+
+   Ein Folgetag ausserhalb des angeforderten Bereichs wird nur auf kanonische Form, Mandant, Datum,
+   Signatur und die Verweise auf den Vortag geprüft; seine Zeitstempel müssen dafür nicht vollständig sein.
+   Fehlt dem Folgemanifest die Signatur, wird auch der Vortag abgelehnt: stoppen und klären. Bei einem
+   unvollständigen letzten Tag können gültige Tage bis zu dessen Vortag übernommen werden. Für den
+   unvollständigen Tag selbst stoppen und klären; er darf nicht übersprungen werden.
+   Unmittelbar nach jeder Übernahme den regulären
+   Prüflauf veranlassen und seine Abweichungen prüfen; der manuelle Startweg im Produktivbetrieb ist
+   weiterhin offen (siehe oben), bis zum Nachweis keine Freigabe erteilen. Eine ältere App-Version kennt
+   die Protokollaktion `WIEDERHERSTELLUNG` möglicherweise nicht; vor einem Rückwechsel berücksichtigen.
 5. **Bucket-Kette zusammenstellen.** Der folgende Abgleich verwendet für jeden Eintrag im ausgewählten
    Lauf-Manifest einen Bucket-Snapshot mit passender Chiffrat-SHA-256, eigenem vollständigem Laufmarker
    und passendem Eintrag in dessen `SHA256SUMS`. Er prüft auch die Zuordnung der Pflichtartefakte des
