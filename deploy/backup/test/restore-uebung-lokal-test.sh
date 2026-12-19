@@ -387,6 +387,7 @@ MOCK
 
 chmod +x "$bin"/*
 export PATH="$bin:$PATH"
+export ARCHIV_RESTORE_TEST_PORT="$test_port"
 
 SHELLTEST_RELEVANT_STDOUT="$temp/erfolg.stdout"
 SHELLTEST_RELEVANT_STDERR="$temp/erfolg.stderr"
@@ -406,6 +407,7 @@ assert grep -q '^OK      compose run --rm restore, Anmeldung je Mandant und Prü
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase probe-buckets' "$temp/erfolg.stdout"
 assert grep -q '^OK      Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Vollständiger lokaler Sicherungs-Roundtrip abgeschlossen' "$temp/erfolg.stdout"
+assert grep -Fq -- "-Dquarkus.http.test-port=$test_port" "$MOCK_LOG"
 gate_pruefung=$(grep -nF 'probe-fehlt.log' "$script" | cut -d: -f1)
 api_stopp=$(grep -nF 'compose stop api kc >/dev/null' "$script" | cut -d: -f1)
 assert test -n "$gate_pruefung"

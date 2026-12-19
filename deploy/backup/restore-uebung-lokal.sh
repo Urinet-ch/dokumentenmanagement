@@ -168,8 +168,12 @@ fi
 
 freier_testport() {
   local test_port
-  test_port=$(python3 "$repo_root/deploy/backup/test/freier-testport.py") \
-    || fehler "Freier Testport konnte nicht ermittelt werden."
+  if [[ -n ${ARCHIV_RESTORE_TEST_PORT:-} ]]; then
+    test_port=$ARCHIV_RESTORE_TEST_PORT
+  else
+    test_port=$(python3 "$repo_root/deploy/backup/test/freier-testport.py") \
+      || fehler "Freier Testport konnte nicht ermittelt werden."
+  fi
   if [[ ! $test_port =~ ^[0-9]+$ ]] || (( test_port < 1 || test_port > 65535 )); then
     fehler "Ermittelter Testport ist ungültig."
   fi
