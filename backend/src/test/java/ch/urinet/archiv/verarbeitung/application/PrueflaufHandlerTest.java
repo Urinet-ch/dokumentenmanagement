@@ -1022,6 +1022,21 @@ class PrueflaufHandlerTest {
             public boolean mailAbrufGestoert(MandantCode mandant, int fehlschlaege) {
                 throw new UnsupportedOperationException();
             }
+
+            @Override
+            public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public boolean sammelpostfachGestoert(int fehlschlaege) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public boolean sammelpostfachNachrichtenGestoert(int fehlschlaege) {
+                throw new UnsupportedOperationException();
+            }
         };
         ManifestVergleich vergleich = new ManifestVergleich() {
             @Override

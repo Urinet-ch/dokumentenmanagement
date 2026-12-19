@@ -29,9 +29,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 
@@ -51,6 +53,7 @@ final class MailTeile {
 
     static final int MAX_TIEFE = 5;
     static final int MAX_TEXT = 1_000_000;
+    static final int MAX_AUTH_RESULTS = 8 * 1024;
     static final int STANDARD_MIME_TIEFE = 32;
     static final Duration STANDARD_ZEITGRENZE = Duration.ofSeconds(5);
     static final Duration STANDARD_HTML_ZEITGRENZE = Duration.ofMillis(500);
@@ -61,9 +64,9 @@ final class MailTeile {
     private static final Pattern TAG = Pattern.compile("(?s)<[^>]*>");
     private static final Pattern AUTH_KEYWORD = Pattern.compile("[A-Za-z0-9_-]+");
     private static final Pattern AUTH_ADRESSE_MIT_GLEICH = Pattern.compile(
-            "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+            "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*+"
                     + "@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
-                    + "(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*");
+                    + "(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*+");
 
     private final Path verzeichnis;
     private final long eingebettetAb;
@@ -161,6 +164,9 @@ final class MailTeile {
             String[] ergebnisse = nachricht.getHeader("Authentication-Results");
             if (ergebnisse == null || ergebnisse.length == 0) {
                 return pruefung(Grund.ERGEBNIS_FEHLT, beobachtet, DmarcErgebnis.FEHLT);
+            }
+            if (ergebnisse[0].length() > MAX_AUTH_RESULTS) {
+                return pruefung(Grund.ERGEBNIS_UNGUELTIG, beobachtet, DmarcErgebnis.UNGUELTIG);
             }
             Optional<List<String>> teile = authResultsTeile(ergebnisse[0]);
             if (teile.isEmpty() || teile.get().size() < 2) {
@@ -322,7 +328,7 @@ final class MailTeile {
         String headerFrom = null;
         boolean eigenschaftGesehen = false;
         boolean grundGesehen = false;
-        List<String> eigenschaften = new ArrayList<>();
+        Set<String> eigenschaften = new HashSet<>();
         for (int i = methodGleich + 2; i < tokens.size();) {
             if (tokens.get(i).zitat() || !authKeyword(tokens.get(i).wert())) {
                 return Optional.empty();
@@ -351,10 +357,9 @@ final class MailTeile {
                 return Optional.empty();
             }
             String normalisiert = name.toLowerCase(Locale.ROOT);
-            if (eigenschaften.contains(normalisiert)) {
+            if (!eigenschaften.add(normalisiert)) {
                 return Optional.empty();
             }
-            eigenschaften.add(normalisiert);
             Optional<AuthWert> wert = authWert(tokens, gleich + 1);
             if (wert.isEmpty()) {
                 return Optional.empty();

@@ -17,6 +17,7 @@ import org.jboss.logging.Logger;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -47,6 +48,7 @@ public class MailEingang {
     private final int maxJeAbruf;
     /** Je Mandant der zuletzt gemeldete Grund, warum nichts abgerufen wird. */
     private final Map<MandantCode, String> gemeldet = new ConcurrentHashMap<>();
+    private final Set<MandantCode> nachrichtenGestoert = ConcurrentHashMap.newKeySet();
 
     @Inject
     public MailEingang(MandantRegister register, MandantKontext kontext, MailKonfigurationPort konfiguration,
@@ -101,6 +103,7 @@ public class MailEingang {
     public Optional<PostfachPort.Abruf> abrufen(MandantCode mandant) {
         Optional<Einstellung> einstellung = konfiguration.laden(mandant).filter(Einstellung::aktiv);
         if (einstellung.isEmpty()) {
+            nachrichtenGestoert.remove(mandant);
             einmalMelden(mandant, "kein aktives Postfach eingerichtet");
             return Optional.empty();
         }
@@ -136,6 +139,7 @@ public class MailEingang {
                         }
                     });
             konfiguration.erfolgreich(mandant);
+            nachrichtenFehler(mandant, abruf);
             if (abruf.verarbeitet() + abruf.gescheitert() > 0) {
                 LOG.infof("Mail-Eingang: mandant=%s verarbeitet=%d gescheitert=%d", mandant.wert(),
                         abruf.verarbeitet(), abruf.gescheitert());
@@ -153,6 +157,17 @@ public class MailEingang {
                 mandant.wert(), folge, stelle, Ursachen.ketteMitMeldung(ursache));
         if (folge == MELDEN_NACH) {
             benachrichtigung.mailAbrufGestoert(mandant, folge);
+        }
+    }
+
+    private void nachrichtenFehler(MandantCode mandant, PostfachPort.Abruf abruf) {
+        if (abruf.wiederholtGescheitert() > 0) {
+            LOG.warnf("Mail-Eingang: Mandant %s hat erneut nicht verarbeitete Nachrichten", mandant.wert());
+            if (nachrichtenGestoert.add(mandant)) {
+                benachrichtigung.mailNachrichtenGestoert(mandant, abruf.wiederholtGescheitert());
+            }
+        } else if (abruf.gescheitert() == 0 && abruf.zurueckgestellt() == 0) {
+            nachrichtenGestoert.remove(mandant);
         }
     }
 
