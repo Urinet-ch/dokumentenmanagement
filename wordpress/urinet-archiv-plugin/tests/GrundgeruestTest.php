@@ -63,14 +63,14 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		update_option( Urinet_Archiv_Einstellungen::OPTION, $werte );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 
-		$id       = '00000000-0000-4000-8000-000000000001';
-		$andere   = '00000000-0000-4000-8000-000000000002';
-		$handler  = static function () {
+		$id      = '00000000-0000-4000-8000-000000000001';
+		$andere  = '00000000-0000-4000-8000-000000000002';
+		$handler = static function () {
 			return static function ( $meldung, $titel, $argumente ) {
-				throw new RuntimeException( 'Seitenantwort', $argumente['response'] );
+				throw new RuntimeException( 'Seitenantwort', (int) $argumente['response'] );
 			};
 		};
-		$mock     = static function () {
+		$mock    = static function () {
 			return new WP_Error( 'test', 'Synthetischer Ausfall' );
 		};
 		add_filter( 'wp_die_handler', $handler );
