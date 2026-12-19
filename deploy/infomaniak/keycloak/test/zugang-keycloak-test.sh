@@ -60,7 +60,8 @@ for ((versuch=0; versuch<90; versuch++)); do
   fi
   sleep 2
 done
-for pfad in /%61dmin/master/console/ /realms/%6daster/.well-known/openid-configuration; do
+for pfad in /%61dmin/master/console/ /realms/%6daster/.well-known/openid-configuration \
+  /realms/urinet-archiv/../master/.well-known/openid-configuration; do
   status=$(http_status "$proxy" kc-web "$pfad")
   [[ $status == 400 || $status == 403 || $status == 404 ]] || { echo "Unerwarteter Status für $pfad: $status" >&2; ergebnis=1; }
 done
@@ -69,7 +70,8 @@ status=$(http_status "$proxy" kc-web /admin/realms POST)
 $bereit || { echo "Keycloak-Testserver nicht bereit." >&2; exit 1; }
 
 ergebnis=0
-for pfad in /admin/master/console/ /admin/realms /realms/master/.well-known/openid-configuration; do
+for pfad in /admin/master/console/ /admin/realms /realms/master/.well-known/openid-configuration \
+  /.well-known/openid-configuration/realms/master; do
   status=$(http_status "$proxy" kc-web "$pfad")
   [[ $status == 403 || $status == 404 ]] || { echo "Unerwarteter Status für $pfad: $status" >&2; ergebnis=1; }
 done

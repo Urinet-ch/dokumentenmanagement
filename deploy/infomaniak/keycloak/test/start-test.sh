@@ -32,6 +32,13 @@ STUB
 chmod +x "$temp/bin/keycloak-stub"
 mkdir "$temp/out"
 
+if meldung=$(env -u ARCHIV_KC_INTERN_NAME ARCHIV_BASIS_URL="https://pwa.example.invalid" \
+    bash "$start" 2>&1); then
+  echo "Fehlender interner Name wurde angenommen." >&2
+  exit 1
+fi
+[[ "$meldung" == *"ARCHIV_KC_INTERN_NAME"* ]] || { echo "Unerwartete Fehlermeldung: $meldung" >&2; exit 1; }
+
 pruefen() {
   local id=$1 secret=$2 erwartet_id=$3 erwartet_secret=$4
   : > "$temp/secrets/google_client_id"

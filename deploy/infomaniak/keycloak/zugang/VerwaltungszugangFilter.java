@@ -13,11 +13,15 @@ import jakarta.ws.rs.ext.Provider;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Arrays;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 @Provider
 @PreMatching
 @Priority(Priorities.AUTHENTICATION)
 public class VerwaltungszugangFilter implements ContainerRequestFilter {
+
+    private static final Logger LOG = Logger.getLogger(VerwaltungszugangFilter.class.getName());
 
     @Context
     HttpServerRequest request;
@@ -25,11 +29,10 @@ public class VerwaltungszugangFilter implements ContainerRequestFilter {
     @Override
     public void filter(ContainerRequestContext context) {
         String path = context.getUriInfo().getPath();
-        if (path.equals("/admin") || path.startsWith("/admin/")
-                || path.equals("/realms/master") || path.startsWith("/realms/master/")) {
-            if (!intern()) {
-                context.abortWith(Response.status(Response.Status.NOT_FOUND).build());
-            }
+        boolean freigegeben = (path.startsWith("/realms/urinet-archiv/") || path.startsWith("/resources/"))
+                && Arrays.stream(path.split("/")).noneMatch(segment -> segment.equals(".") || segment.equals(".."));
+        if (!freigegeben && !intern()) {
+            context.abortWith(Response.status(Response.Status.NOT_FOUND).build());
         }
     }
 
@@ -46,6 +49,7 @@ public class VerwaltungszugangFilter implements ContainerRequestFilter {
             return name != null && !name.isBlank()
                     && Arrays.asList(InetAddress.getAllByName(name)).contains(lokal);
         } catch (UnknownHostException e) {
+            LOG.log(Level.WARNING, "Interne Keycloak-Adresse konnte nicht aufgelöst werden.", e);
             return false;
         }
     }
