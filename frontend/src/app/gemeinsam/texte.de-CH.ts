@@ -2672,6 +2672,7 @@ export const TEXTE = {
       SCHLUESSEL_WIDERRUF: 'Schlüssel widerrufen',
       SCHLUESSEL_ROTATION: 'Schlüssel rotiert',
       SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN: 'Schlüsselprüfung fehlgeschlagen',
+      WIEDERHERSTELLUNG: 'Manifest-Wiederherstellung protokolliert',
     } as Record<string, string>,
     rollen: {
       INHABER: 'Inhaber',
