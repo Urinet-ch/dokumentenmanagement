@@ -140,6 +140,36 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void sammelpostfachStoerungenNutzenDieBestehendeMandantenAlarmroute() {
+        MandantCode betrieb = new MandantCode("vhf-gsk");
+        SmallRyeConfigBuilder config = new SmallRyeConfigBuilder()
+                .withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + MANDANT.wert(), "anderer@example.invalid")
+                .withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + betrieb.wert(), "inhaber@example.invalid");
+        MailInhaberBenachrichtigung benachrichtigung = new MailInhaberBenachrichtigung(
+                mails -> gesendet.addAll(List.of(mails)), config.build(), betrieb.wert());
+
+        assertThat(benachrichtigung.sammelpostfachGestoert(6)).isTrue();
+        assertThat(benachrichtigung.sammelpostfachNachrichtenGestoert(6)).isTrue();
+
+        assertThat(gesendet).hasSize(2).allSatisfy(mail -> {
+            assertThat(mail.getTo()).containsExactly("inhaber@example.invalid");
+            assertThat(mail.getSubject()).contains("Sammelpostfach");
+            assertThat(mail.getText()).contains("Sammelpostfach")
+                    .doesNotContain("example.invalid", "Betreff", "Host", "Benutzer", "Absender");
+        });
+    }
+
+    @Test
+    void sammelpostfachOhneEmpfaengerWirdNurProtokolliert() {
+        MailInhaberBenachrichtigung benachrichtigung =
+                benachrichtigung(null, mails -> gesendet.addAll(List.of(mails)));
+
+        assertThat(benachrichtigung.sammelpostfachGestoert(6)).isFalse();
+        assertThat(benachrichtigung.sammelpostfachNachrichtenGestoert(6)).isFalse();
+        assertThat(gesendet).isEmpty();
+    }
+
+    @Test
     void ohneEmpfaengerKeineMailUndEinFehlerBeimVersandBrichtNichtAb() {
         benachrichtigung(null, mails -> gesendet.addAll(List.of(mails)))
                 .prueflaufAbgebrochen(MANDANT, LAUF, 4, STAND, BISHER, ERSTE, FEHLER);
@@ -178,7 +208,7 @@ class MailInhaberBenachrichtigungTest {
         if (empfaenger != null) {
             config.withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + MANDANT.wert(), empfaenger);
         }
-        return new MailInhaberBenachrichtigung(mailer, config.build());
+        return new MailInhaberBenachrichtigung(mailer, config.build(), MANDANT.wert());
     }
 
     @Test
@@ -254,7 +284,7 @@ class MailInhaberBenachrichtigungTest {
                 .withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + MANDANT.wert(), "urinet@example.invalid")
                 .withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + privat.wert(), "privat@example.invalid");
         var benachrichtigung = new MailInhaberBenachrichtigung(mails -> gesendet.addAll(List.of(mails)),
-                config.build());
+                config.build(), MANDANT.wert());
         var befund = new Befund(Befund.Quelle.SICHERUNG, "db", "ZU_ALT");
 
         assertThat(benachrichtigung.alarm(MANDANT, befund)).isTrue();

@@ -23,6 +23,7 @@ FELDER = (
     '"network_mode":{{json .HostConfig.NetworkMode}},"mounts":{{json .Mounts}}}'
 )
 NAME = re.compile(r"^[a-zA-Z0-9_-]+$")
+ALIAS = r"""(?:[a-zA-Z0-9_.-]+|'[a-zA-Z0-9_.-]+'|"[a-zA-Z0-9_.-]+")"""
 RELEVANT = {"user", "read_only", "cap_drop", "cap_add", "security_opt", "mem_limit",
             "cpus", "pids_limit", "secrets", "networks", "ports"}
 
@@ -36,6 +37,9 @@ def compose_lesen(pfad: Path) -> dict:
     dienste = {}
     netze = {}
     bereich = dienst = feld = netz = None
+    netzoptionen = set()
+    alias_liste = False
+    alias_block = False
     projekt = False
     try:
         zeilen = pfad.read_text(encoding="utf-8").splitlines()
@@ -48,6 +52,10 @@ def compose_lesen(pfad: Path) -> dict:
             raise NichtPruefbar
         tiefe = len(zeile) - len(zeile.lstrip())
         text = zeile.strip()
+        if alias_liste and tiefe <= 8:
+            raise NichtPruefbar("Aliasliste ist leer.")
+        if tiefe <= 8:
+            alias_block = False
         if tiefe == 0:
             if text == "name: archiv":
                 projekt = True
@@ -59,6 +67,7 @@ def compose_lesen(pfad: Path) -> dict:
             dienst = text[:-1]
             dienste[dienst] = {}
         elif bereich == "services" and dienst and tiefe == 4:
+            netz = None
             schluessel, trenn, wert = text.partition(":")
             feld = schluessel if trenn and schluessel in RELEVANT else None
             if feld:
@@ -76,15 +85,43 @@ def compose_lesen(pfad: Path) -> dict:
                 else:
                     dienste[dienst][feld] = wert.strip("\"'")
         elif bereich == "services" and dienst and feld in {"secrets", "networks", "ports"}:
-            if tiefe != 6:
-                raise NichtPruefbar
             if feld == "networks":
-                match = re.fullmatch(r"([a-zA-Z0-9_-]+):\s*\{\}", text)
+                if tiefe == 6:
+                    match = re.fullmatch(r"([a-zA-Z0-9_-]+):\s*(\{\})?", text)
+                    if not match or match.group(1) in dienste[dienst][feld]:
+                        raise NichtPruefbar
+                    netz = match.group(1) if not match.group(2) else None
+                    netzoptionen = set()
+                    dienste[dienst][feld].append(match.group(1))
+                elif tiefe == 8 and netz:
+                    key, trenn, wert = text.partition(":")
+                    if not trenn or key not in {"aliases", "gw_priority"}:
+                        raise NichtPruefbar("Unbekannte Netzoption.")
+                    if key in netzoptionen:
+                        raise NichtPruefbar("Netzoption mehrfach angegeben.")
+                    netzoptionen.add(key)
+                    wert = wert.strip()
+                    if key == "gw_priority":
+                        if not re.fullmatch(r"[+-]?[0-9]+", wert):
+                            raise NichtPruefbar("Ungültige Netzoption.")
+                    elif not wert:
+                        alias_liste = True
+                        alias_block = True
+                    elif not re.fullmatch(rf"\[\s*(?:{ALIAS}(?:\s*,\s*{ALIAS})*)?\s*\]", wert):
+                        raise NichtPruefbar("Ungültige Aliasliste.")
+                elif tiefe == 10 and netz and alias_block:
+                    if not re.fullmatch(rf"-\s+{ALIAS}", text):
+                        raise NichtPruefbar("Ungültige Aliasliste.")
+                    alias_liste = False
+                else:
+                    raise NichtPruefbar
             else:
+                if tiefe != 6:
+                    raise NichtPruefbar
                 match = re.fullmatch(r"-\s+([a-zA-Z0-9_-]+)", text)
-            if not match:
-                raise NichtPruefbar
-            dienste[dienst][feld].append(match.group(1))
+                if not match:
+                    raise NichtPruefbar
+                dienste[dienst][feld].append(match.group(1))
         elif bereich == "networks" and tiefe == 2:
             if not text.endswith(":") or not NAME.fullmatch(text[:-1]):
                 raise NichtPruefbar
@@ -102,7 +139,7 @@ def compose_lesen(pfad: Path) -> dict:
                 if wert.strip() not in ("true", "false"):
                     raise NichtPruefbar
                 netze[netz]["external"] = wert.strip() == "true"
-    if not projekt or not dienste or not netze or any("networks" not in d for d in dienste.values()):
+    if alias_liste or not projekt or not dienste or not netze or any("networks" not in d for d in dienste.values()):
         raise NichtPruefbar
     for soll in dienste.values():
         try:

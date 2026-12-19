@@ -86,6 +86,15 @@ Freigabe ist erst nach der Abnahme gemäss [Spec 05, Req 8.9](../../.kiro/specs/
 zulässig. Details zur Startkonfiguration und zu den separat neu zu setzenden Einstellungen stehen in der
 [Produktivgang-Matrix](./produktivgang-beide-mandanten.md#frische-anlage-auf-stufe-b).
 
+Die Auswertung nennt nicht beurteilte Felder und ihren Grund. Für deren Annahme bei der Freigabe
+`--angenommen <feld,...>` mit genau dieser Feldliste angeben; bei Abweichungen wird die Freigabe abgelehnt.
+Annehmbar sind nur Felder ohne KI-Vorschlag im gesamten Lauf. Fehlende Bewertungen müssen nachgeholt werden;
+ausschliesslich als nicht anwendbar bewertete Felder mit Vorschlag sind nicht annehmbar. Die Auswertung nennt
+deren Anzahl und Grund. Mindestens ein beurteiltes Feld muss bestanden sein; nur der neueste Lauf zählt.
+Die Annahme wird mit Person und Zeitpunkt protokolliert, aber derzeit von keinem Kommando ausgegeben.
+Für `fabian-aschwanden` ist keine Stichprobe und damit kein `--angenommen` vorgesehen; auch bei bereits
+freigegebener KI wird die Option abgelehnt.
+
 **Stand 17.12.2026:** `fabian-aschwanden` ist als Ausnahme von Req 8.9 ohne Stichprobe freigegeben (Entscheid Fabian,
 gesetzt mit dem Admin-Kommando). Dokumente aus der Zeit davor bleiben ohne Vorschlag. Ein Kommando zum Zurücknehmen
 gibt es noch nicht.

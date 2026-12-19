@@ -151,3 +151,8 @@ geltenden Betriebs- und Datenschutzvorgaben statt.
     selbst durchführen und den Abnahmenachweis für die gesonderte Freigabe bereitstellen.
   - _Anforderungen: 8.9, 8.11, 8.12_
   - _Abhängig von: 18.4, 18.6_
+
+- [x] 18.8 Nicht beurteilte Felder ausdrücklich annehmen [Backend]
+  - Auswertung und Freigabe nach Entscheid Fabian vom 19.12.2026; Annahme mit Feldliste, Person und Zeitpunkt.
+    Bereinigung bei offenem Lauf verhindern; Anleitung und Tests für zwei Mandanten nachführen.
+  - _Anforderungen: 8.9, 8.12_

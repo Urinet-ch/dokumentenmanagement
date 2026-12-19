@@ -8,6 +8,7 @@ import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.quarkus.mailer.Mail;
 import io.quarkus.mailer.Mailer;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.config.Config;
 import org.jboss.logging.Logger;
 
@@ -28,10 +29,13 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     private final Mailer mailer;
     private final Config config;
+    private final MandantCode betrieb;
 
-    public MailInhaberBenachrichtigung(@Ueberwacht Mailer mailer, Config config) {
+    public MailInhaberBenachrichtigung(@Ueberwacht Mailer mailer, Config config,
+                                       @ConfigProperty(name = "archiv.ueberwachung.betrieb-mandant") String betrieb) {
         this.mailer = mailer;
         this.config = config;
+        this.betrieb = new MandantCode(betrieb);
     }
 
     @Override
@@ -212,6 +216,45 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
         } catch (RuntimeException e) {
             LOG.warnf("Benachrichtigung zum Mail-Eingang von Mandant %s nicht versandt (%s)", mandant.wert(),
                     e.getClass().getName());
+            return false;
+        }
+    }
+
+    @Override
+    public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
+        return mailStoerung(mandant, "Mail-Eingang für " + mandant.wert() + ": Nachrichtenverarbeitung gestört",
+                "Im Mail-Eingang des Mandanten " + mandant.wert() + " konnten Nachrichten wiederholt "
+                        + "nicht verarbeitet werden. Nicht verarbeitete Nachrichten bleiben im Postfach.\n",
+                mandant.wert());
+    }
+
+    @Override
+    public boolean sammelpostfachGestoert(int fehlschlaege) {
+        return mailStoerung(betrieb, "Sammelpostfach gestört",
+                "Das Sammelpostfach konnte wiederholt nicht abgerufen werden. Der Abruf wird fortgesetzt.\n",
+                "Sammelpostfach");
+    }
+
+    @Override
+    public boolean sammelpostfachNachrichtenGestoert(int fehlschlaege) {
+        return mailStoerung(betrieb, "Sammelpostfach: Nachrichtenverarbeitung gestört",
+                "Nachrichten des Sammelpostfachs konnten wiederholt nicht verarbeitet werden. "
+                        + "Nicht verarbeitete Nachrichten bleiben im Postfach.\n",
+                "Sammelpostfach");
+    }
+
+    private boolean mailStoerung(MandantCode alarmMandant, String betreff, String text, String bezug) {
+        Optional<String> empfaenger = empfaenger(alarmMandant);
+        if (empfaenger.isEmpty()) {
+            LOG.warnf("%s: Benachrichtigung nötig; kein Empfänger konfiguriert", bezug);
+            return false;
+        }
+        try {
+            mailer.send(Mail.withText(empfaenger.get(), "UriNet Archiv: " + betreff, text));
+            LOG.infof("Alarm für %s versandt", bezug);
+            return true;
+        } catch (RuntimeException e) {
+            LOG.warnf("Benachrichtigung für %s nicht versandt (%s)", bezug, e.getClass().getName());
             return false;
         }
     }

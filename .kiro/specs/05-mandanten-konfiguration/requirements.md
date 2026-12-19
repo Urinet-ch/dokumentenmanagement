@@ -364,8 +364,16 @@ kennen, damit ich keine fremden Kategorien sehe.
    nur einfache Fälle) und bewertet die KI-Vorschläge im Eingangskorb (Entscheid Fabian 16.12.2026: Bei privaten
    Mandanten bewertet der Inhaber selbst). Die Korrekturquote je Feld entscheidet:
    Der Betreiber setzt `ki_freigegeben` (Admin-Kommando `ki-freigeben`, 8.4) nur, wenn für **jedes** Feld, das die
-   KI für den Mandanten vorschlägt (8.1), mindestens 20 Stichprobendokumente bewertet sind (unverändert bestätigt plus
-   korrigiert, ohne Doppelzählung) und der Anteil der korrigierten Bewertungen je Feld höchstens 10 % beträgt. Die
+   KI für den Mandanten vorschlägt (8.1) und das beurteilt wurde, mindestens 20 Stichprobendokumente bewertet sind
+   (unverändert bestätigt plus korrigiert, ohne Doppelzählung) und der Anteil der korrigierten Bewertungen je Feld
+   höchstens 10 % beträgt. **Änderung (Entscheid Fabian 19.12.2026):** Felder ohne eine solche Beurteilung und
+   ohne fehlende Bewertungen weist die Auswertung einzeln als «nicht beurteilt» mit Grund aus. Sie verhindern die
+   Freigabe nur dann nicht, wenn der Betreiber genau diese Feldliste ausdrücklich annimmt; das Archiv protokolliert
+   die Liste, die Person und den Zeitpunkt. Eine abweichende Liste wird abgelehnt. Annehmbar sind nur Felder,
+   für die die KI im gesamten Lauf keinen Wert vorgeschlagen hat. Ausschliesslich als «nicht anwendbar» bewertete
+   Felder mit Vorschlag sind nicht annehmbar; die Auswertung nennt deren Anzahl und Grund. Fehlende Bewertungen
+   dürfen nicht angenommen werden. Mindestens ein beurteiltes Feld muss bestanden sein und nur der neueste Lauf
+   zählt (enge Auslegung des Entscheids vom 19.12.2026). Die
    Freigabe gilt je
    Mandant (8.4), nicht je Feld: Erreicht ein Feld die Schwelle nicht, bleibt die KI für den Mandanten aus, bis
    Prompt, Beschreibungen oder Hinweise angepasst sind und eine neue Stichprobe die Schwelle erreicht. Der
@@ -385,8 +393,9 @@ kennen, damit ich keine fremden Kategorien sehe.
 12. Das Archiv SOLL die Bewertungen eindeutig dem Probelauf, dem Dokument und dem Feld zuordnen und je Feld die
     Anzahl unverändert bestätigter und korrigierter Vorschläge sowie die Quote nach 8.9 nachvollziehbar auswerten.
     Ein Dokument zählt je Feld höchstens einmal; fehlende oder nicht anwendbare Bewertungen zählen nicht als richtig.
-    Für jedes nach 8.1 vorgeschlagene Feld sind mindestens 20 bewertete Dokumente erforderlich; eine unvollständige
-    Auswertung berechtigt nicht zur Freigabe.
+    Für jedes beurteilte Feld nach 8.1 sind mindestens 20 bewertete Dokumente erforderlich; fehlende Bewertungen
+    verhindern die Freigabe. Für nicht beurteilte Felder gilt die ausdrückliche Annahme nach 8.9 (Entscheid Fabian
+    19.12.2026).
 13. Das Archiv SOLL Beginn, Ende und vorzeitigen Abbruch eines Probelaufs sowie dessen Grenzen und Betreiber
     nachvollziehbar protokollieren, ohne Dokumentinhalte oder vorgeschlagene Werte im Protokoll auszugeben. Der
     Probelauf SOLL ausschliesslich den bestehenden zulässigen KI-Dienst nutzen; Mandantentrennung und Datenschutz

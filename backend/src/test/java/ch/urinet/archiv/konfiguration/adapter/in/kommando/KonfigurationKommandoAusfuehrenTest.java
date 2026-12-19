@@ -28,6 +28,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.FutureTask;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -185,6 +186,69 @@ class KonfigurationKommandoAusfuehrenTest {
         assertThat(werte("select aktiv::text from public.mandant where code = ?", code)).containsExactly("false");
         assertThat(werte("select version::text from " + new MandantCode(code).schema()
                 + ".konfiguration_version where quelle = ?", "SEED")).isEmpty();
+    }
+
+    @Test
+    void kiFreigebenPrueftDenNeuestenLaufUndProtokolliertDieAnnahme() throws Exception {
+        String mandant = "probe-ki-annahme";
+        String schema = new MandantCode(mandant).schema();
+        provisionierung.anlegen(mandant, null, null);
+        UUID alt = UUID.randomUUID();
+        UUID neu = UUID.randomUUID();
+        try (Connection verbindung = datenbank.getConnection(); var sql = verbindung.createStatement()) {
+            sql.executeUpdate("insert into " + schema + ".ki_probelauf "
+                    + "(id, status, max_dokumente, ablauf_zeitpunkt, konfiguration_version, gestartet_von, gestartet_am) "
+                    + "select '" + alt + "', 'ABGEBROCHEN', 20, now() + interval '1 day', max(version), 'test', "
+                    + "now() - interval '1 minute' from " + schema + ".konfiguration_version");
+            sql.executeUpdate("insert into " + schema + ".ki_probelauf "
+                    + "(id, status, max_dokumente, ablauf_zeitpunkt, konfiguration_version, gestartet_von) "
+                    + "select '" + neu + "', 'ABGEBROCHEN', 20, now() + interval '1 day', max(version), 'test' "
+                    + "from " + schema + ".konfiguration_version");
+            for (UUID lauf : List.of(alt, neu)) {
+                sql.executeUpdate("insert into " + schema + ".ki_probelauf_feld (lauf_id, art, feld) values "
+                        + "('" + lauf + "', 'PROBE_BELEG', 'titel'), ('" + lauf + "', 'ANDERE', 'zusatz.feld')");
+                for (int i = 0; i < 20; i++) {
+                    UUID dokument = UUID.randomUUID();
+                    sql.executeUpdate("insert into " + schema
+                            + ".dokument (id, quelle, erstellt_von, status, ki_vorschlag) values ('" + dokument
+                            + "', 'UPLOAD', 'test', 'EINGANGSKORB', '{\"probeLauf\":\"" + lauf
+                            + "\",\"art\":\"PROBE_BELEG\",\"titel\":\"synthetisch\"}')");
+                    sql.executeUpdate("insert into " + schema + ".ki_probelauf_dokument (lauf_id, dokument_id) values ('"
+                            + lauf + "', '" + dokument + "')");
+                    sql.executeUpdate("insert into " + schema
+                            + ".ki_probelauf_bewertung (lauf_id, dokument_id, feld, bewertung) values ('"
+                            + lauf + "', '" + dokument + "', 'titel', 'UNVERAENDERT')");
+                }
+            }
+        }
+        assertThat(ausfuehren("ki-freigeben", mandant, "--wer", "test", "--abnahme", alt.toString(),
+                "--angenommen", "zusatz.feld")).isEqualTo(1);
+        assertThat(werte("select ki_freigegeben::text from " + schema + ".ki_texte")).containsExactly("false");
+        assertThat(werte("select count(*) from " + schema + ".ki_probelauf_annahme")).containsExactly("0");
+
+        try (Connection verbindung = datenbank.getConnection(); var sql = verbindung.createStatement()) {
+            sql.executeUpdate("update " + schema + ".ki_probelauf set gestartet_am = "
+                    + "(select gestartet_am from " + schema + ".ki_probelauf where id = '" + neu + "') "
+                    + "where id = '" + alt + "'");
+        }
+        assertThat(ausfuehren("ki-freigeben", mandant, "--wer", "test", "--abnahme", alt.toString(),
+                "--angenommen", "zusatz.feld")).isEqualTo(1);
+        assertThat(ausfuehren("ki-freigeben", mandant, "--wer", "test", "--abnahme", neu.toString(),
+                "--angenommen", "zusatz.feld")).isEqualTo(1);
+        try (Connection verbindung = datenbank.getConnection(); var sql = verbindung.createStatement()) {
+            sql.executeUpdate("update " + schema + ".ki_probelauf set gestartet_am = clock_timestamp() "
+                    + "where id = '" + neu + "'");
+        }
+        assertThat(ausfuehren("ki-freigeben", mandant, "--wer", "test", "--abnahme", neu.toString(),
+                "--angenommen", "zusatz.feld")).isZero();
+        assertThat(werte("select ki_freigegeben::text from " + schema + ".ki_texte")).containsExactly("true");
+        assertThat(werte("select lauf_id::text || '|' || wer || '|' || felder::text from "
+                + schema + ".ki_probelauf_annahme")).containsExactly(neu + "|betreiber:test|[\"zusatz.feld\"]");
+        assertThat(ausfuehren("ki-freigeben", mandant, "--wer", "test", "--abnahme", neu.toString(),
+                "--angenommen", "zusatz.feld")).isEqualTo(1);
+        assertThat(werte("select count(*) from " + schema + ".ki_probelauf_annahme")).containsExactly("1");
+        assertThat(ausfuehren("ki-freigeben", "fabian-aschwanden", "--wer", "test", "--abnahme", "test",
+                "--angenommen", "zusatz.feld")).isEqualTo(1);
     }
 
     /** S3: Die Grenze von 1 MiB gilt auch ohne bekannte Dateigrösse; gelesen werden höchstens 1 MiB + 1 Byte. */
