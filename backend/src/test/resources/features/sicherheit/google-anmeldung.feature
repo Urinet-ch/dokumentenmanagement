@@ -1,5 +1,5 @@
 # language: de
-@spec-01 @google-oidc
+@spec-01 @google-oidc @infra-google-oidc-testaufraeumen
 Funktionalität: Anmeldung über den OIDC-Test-IdP
 
   @req-2.26

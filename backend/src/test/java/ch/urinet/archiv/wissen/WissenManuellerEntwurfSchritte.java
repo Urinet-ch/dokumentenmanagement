@@ -8,18 +8,23 @@ import io.cucumber.java.de.Wenn;
 import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class WissenManuellerEntwurfSchritte {
     @Inject
@@ -340,73 +345,101 @@ public class WissenManuellerEntwurfSchritte {
         }
     }
 
-    @After("@wissen-manuell")
-    public void aufraeumen() throws Exception {
+    @After("@infra-wissen-manuell-testaufraeumen")
+    public void aufraeumen() {
         if (entwurf == null) {
             return;
         }
+        assertAll("Manuelle Wissensentwürfe entfernen",
+                () -> assertAll("Weitere Entwürfe entfernen",
+                        Stream.of(zweiterEntwurf, dritterEntwurf).filter(Objects::nonNull).<Executable>map(id -> () ->
+                                inTransaktion(verbindung -> weiterenEntwurfLoeschen(verbindung, id)))),
+                () -> inTransaktion(this::hauptentwurfLoeschen),
+                () -> {
+                    if (zitierteSeite != null) {
+                        inTransaktion(verbindung -> {
+                            try (PreparedStatement befehl = verbindung.prepareStatement(
+                                    "delete from m_urinet.wissensseite where id = ?")) {
+                                befehl.setObject(1, zitierteSeite);
+                                befehl.executeUpdate();
+                            }
+                        });
+                    }
+                });
+    }
+
+    @FunctionalInterface
+    private interface SqlArbeit {
+        void ausfuehren(Connection verbindung) throws SQLException;
+    }
+
+    private void inTransaktion(SqlArbeit arbeit) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection()) {
             verbindung.setAutoCommit(false);
-            try (var befehl = verbindung.createStatement()) {
-                befehl.execute("set local session_replication_role = replica");
+            try {
+                try (var befehl = verbindung.createStatement()) {
+                    befehl.execute("set local session_replication_role = replica");
+                }
+                arbeit.ausfuehren(verbindung);
+                verbindung.commit();
+            } catch (SQLException | RuntimeException | Error e) {
+                try {
+                    verbindung.rollback();
+                } catch (SQLException rollbackFehler) {
+                    e.addSuppressed(rollbackFehler);
+                }
+                throw e;
             }
-            for (UUID weiterer : new UUID[]{zweiterEntwurf, dritterEntwurf}) {
-                if (weiterer == null) {
-                    continue;
-                }
-                try (PreparedStatement befehl = verbindung.prepareStatement(
-                        "delete from public.auftrag where typ = 'WISSEN_INGEST' and nutzlast->>'entwurfId' = ?")) {
-                    befehl.setString(1, weiterer.toString());
-                    befehl.executeUpdate();
-                }
-                for (String tabelle : List.of("wissensseite_version", "wissens_log", "zugriff_protokoll")) {
-                    try (PreparedStatement befehl = verbindung.prepareStatement("delete from m_urinet." + tabelle
-                            + (tabelle.equals("zugriff_protokoll") ? " where dokument_id = ?" : " where entwurf_id = ?"))) {
-                        befehl.setObject(1, weiterer);
-                        befehl.executeUpdate();
-                    }
-                }
-                for (String tabelle : List.of("wissens_aenderung", "wissens_entwurf")) {
-                    try (PreparedStatement befehl = verbindung.prepareStatement("delete from m_urinet." + tabelle
-                            + (tabelle.equals("wissens_aenderung") ? " where entwurf_id = ?" : " where id = ?"))) {
-                        befehl.setObject(1, weiterer);
-                        befehl.executeUpdate();
-                    }
-                }
+        }
+    }
+
+    private void weiterenEntwurfLoeschen(Connection verbindung, UUID weiterer) throws SQLException {
+        try (PreparedStatement befehl = verbindung.prepareStatement(
+                "delete from public.auftrag where typ = 'WISSEN_INGEST' and nutzlast->>'entwurfId' = ?")) {
+            befehl.setString(1, weiterer.toString());
+            befehl.executeUpdate();
+        }
+        for (String tabelle : List.of("wissensseite_version", "wissens_log", "zugriff_protokoll")) {
+            try (PreparedStatement befehl = verbindung.prepareStatement("delete from m_urinet." + tabelle
+                    + (tabelle.equals("zugriff_protokoll") ? " where dokument_id = ?" : " where entwurf_id = ?"))) {
+                befehl.setObject(1, weiterer);
+                befehl.executeUpdate();
             }
-            String seiten = "(select seite_id from m_urinet.wissens_aenderung "
-                    + "where entwurf_id = ? and aktion = 'NEU' and seite_id is not null)";
-            for (String sql : List.of(
-                    "delete from public.auftrag where typ = 'WISSEN_EMBEDDING' and nutzlast->>'seiteId' in "
-                            + "(select seite_id::text from m_urinet.wissens_aenderung where entwurf_id = ?)",
-                    "delete from m_urinet.wissensseite_version_dokument where seite_id in " + seiten,
-                    "delete from m_urinet.wissensseite_version where entwurf_id = ?",
-                    "delete from m_urinet.wissens_log where entwurf_id = ?",
-                    "delete from m_urinet.zugriff_protokoll where dokument_id = ?",
-                    "delete from m_urinet.wissensseite_quelle where seite_id in " + seiten,
-                    "delete from m_urinet.wissensseite_dokument where seite_id in " + seiten,
-                    "delete from m_urinet.wissensseite_link where von_seite_id in " + seiten,
-                    "delete from m_urinet.wissensseite where id in " + seiten)) {
-                try (PreparedStatement befehl = verbindung.prepareStatement(sql)) {
-                    befehl.setObject(1, entwurf);
-                    befehl.executeUpdate();
-                }
+        }
+        for (String tabelle : List.of("wissens_aenderung", "wissens_entwurf")) {
+            try (PreparedStatement befehl = verbindung.prepareStatement("delete from m_urinet." + tabelle
+                    + (tabelle.equals("wissens_aenderung") ? " where entwurf_id = ?" : " where id = ?"))) {
+                befehl.setObject(1, weiterer);
+                befehl.executeUpdate();
             }
-            for (String tabelle : new String[]{"wissens_aenderung", "wissens_entwurf"}) {
-                try (PreparedStatement befehl = verbindung.prepareStatement("delete from m_urinet." + tabelle
-                        + (tabelle.equals("wissens_aenderung") ? " where entwurf_id = ?" : " where id = ?"))) {
-                    befehl.setObject(1, entwurf);
-                    befehl.executeUpdate();
-                }
+        }
+    }
+
+    private void hauptentwurfLoeschen(Connection verbindung) throws SQLException {
+        String seiten = "(select seite_id from m_urinet.wissens_aenderung "
+                + "where entwurf_id = ? and aktion = 'NEU' and seite_id is not null)";
+        for (String sql : List.of(
+                "delete from public.auftrag where typ = 'WISSEN_EMBEDDING' and nutzlast->>'seiteId' in "
+                        + "(select seite_id::text from m_urinet.wissens_aenderung where entwurf_id = ?)",
+                "delete from m_urinet.wissensseite_version_dokument where seite_id in " + seiten,
+                "delete from m_urinet.wissensseite_version where entwurf_id = ?",
+                "delete from m_urinet.wissens_log where entwurf_id = ?",
+                "delete from m_urinet.zugriff_protokoll where dokument_id = ?",
+                "delete from m_urinet.wissensseite_quelle where seite_id in " + seiten,
+                "delete from m_urinet.wissensseite_dokument where seite_id in " + seiten,
+                "delete from m_urinet.wissensseite_link where von_seite_id in " + seiten,
+                "delete from m_urinet.wissensseite where id in " + seiten)) {
+            try (PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+                befehl.setObject(1, entwurf);
+                befehl.executeUpdate();
             }
-            if (zitierteSeite != null) {
-                try (PreparedStatement befehl = verbindung.prepareStatement(
-                        "delete from m_urinet.wissensseite where id = ?")) {
-                    befehl.setObject(1, zitierteSeite);
-                    befehl.executeUpdate();
-                }
+        }
+        for (String tabelle : List.of("wissens_aenderung", "wissens_entwurf")) {
+            try (PreparedStatement befehl = verbindung.prepareStatement("delete from m_urinet." + tabelle
+                    + (tabelle.equals("wissens_aenderung") ? " where entwurf_id = ?" : " where id = ?"))) {
+                befehl.setObject(1, entwurf);
+                befehl.executeUpdate();
             }
-            verbindung.commit();
         }
     }
 

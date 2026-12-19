@@ -9,7 +9,7 @@ Funktionalität: Dokument bestätigen und archivieren
   Hintergrund:
     Angenommen die Archivierung ist bereit
 
-  @req-8.2 @req-6.3 @req-10.2
+  @req-8.2 @req-6.3 @req-10.2 @infra-ablage-testaufraeumen
   Szenario: Eine bestätigte Quittung wird archiviert und gesperrt
     Angenommen im Mandanten «urinet» liegt das Dokument «Q» im Status «EINGANGSKORB», erfasst von «mitarbeiter-urinet»
     Wenn «inhaber-urinet» das Dokument «Q» so bestätigt:
@@ -49,6 +49,22 @@ Funktionalität: Dokument bestätigen und archivieren
     Dann meldet das Archiv Status 202
     Und hat das Dokument «Q» diese Werte:
       | vertraulichkeit | INTERN |
+
+  @req-8.2
+  Szenario: Ein bestehender Kontakt mit langem Namen lässt sich zuordnen
+    Angenommen im Mandanten «urinet» gibt es den Kontakt «Bestand» mit einem Namen von 250 Zeichen
+    Und im Mandanten «urinet» liegt das Dokument «Q» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
+    Wenn «inhaber-urinet» das Dokument «Q» so bestätigt:
+      | art      | QUITTUNG   |
+      | titel    | Quittung   |
+      | datum    | 2026-03-10 |
+      | partner  | Bestand    |
+      | richtung | AUSGABE    |
+      | betrag   | 12.00      |
+      | waehrung | CHF        |
+    Dann meldet das Archiv Status 202
+    Und ist das Dokument «Q» im Status «ARCHIVIERUNG»
+    Und hat das Dokument «Q» den Kontakt «Bestand» mit einem Namen von 250 Zeichen
 
   @req-2.22
   Szenario: Die bestätigte Vertraulichkeit ersetzt die der Art
@@ -208,7 +224,7 @@ Funktionalität: Dokument bestätigen und archivieren
     Dann ist das Dokument «Q» im Status «ARCHIVIERT»
     Und liegen die Dateien von «Q» unter archiv/ ohne Sperre
 
-  @req-6.3 @req-6.12
+  @req-6.3 @req-6.12 @infra-ablage-testaufraeumen
   Szenario: Eine Art ohne gesetzliche Pflicht wird ohne Sperre archiviert
     Angenommen im Mandanten «urinet» gibt es den Kontakt «Partner_Probe»
     Und im Mandanten «urinet» liegt das Dokument «K» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»

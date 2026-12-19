@@ -2,13 +2,24 @@ package ch.urinet.archiv.sicherung;
 
 import ch.urinet.archiv.ablage.adapter.out.AblageEinstellungen;
 import ch.urinet.archiv.ablage.adapter.out.s3.S3Ablage;
+import ch.urinet.archiv.ablage.application.AblageService;
+import ch.urinet.archiv.ablage.domain.Ablageort;
+import ch.urinet.archiv.ablage.domain.DateiRolle;
+import ch.urinet.archiv.ablage.domain.DateiSchluessel;
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
+import ch.urinet.archiv.ablage.domain.Sperrfrist;
+import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
+import ch.urinet.archiv.ablage.domain.ZuArchivieren;
+import ch.urinet.archiv.dokument.application.DokumentVerwerfen;
+import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestKommando;
 import ch.urinet.archiv.protokoll.adapter.out.json.JacksonJsonLeser;
 import ch.urinet.archiv.protokoll.application.FestgehalteneManifeste;
+import ch.urinet.archiv.protokoll.application.ManifestDaten;
+import ch.urinet.archiv.protokoll.application.ManifestErzeugen;
 import ch.urinet.archiv.protokoll.application.ManifestPruefen;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.protokoll.application.ZeitstempelPort;
@@ -16,10 +27,19 @@ import ch.urinet.archiv.protokoll.domain.ManifestFenster;
 import ch.urinet.archiv.protokoll.domain.ManifestInhalt;
 import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
 import ch.urinet.archiv.protokoll.domain.Pruefdaten;
+import ch.urinet.archiv.protokoll.domain.ProtokollBlattAbgleich;
+import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.protokoll.domain.Stempel;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SicherungKommando;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.verarbeitung.application.AuftragAlarmSpeicher;
+import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.InjectableInstance;
+import io.quarkus.security.identity.CurrentIdentityAssociation;
+import io.quarkus.security.runtime.QuarkusSecurityIdentity;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -65,11 +85,13 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -82,7 +104,7 @@ class SicherungPaketRoundtripTest {
 
     private static final String QUELL_PRAEFIX = "urinet-archiv-a-";
     private static final String ZIEL_PRAEFIX = "urinet-archiv-p-";
-    private static final List<String> MANDANTEN = List.of("urinet", "vhf-gsk");
+    private static final List<String> MANDANTEN = List.of("urinet", "fabian-aschwanden", "vhf-gsk");
     private static final String MANIFEST = "manifest/2026-01-01.json";
     private static final LocalDate MANIFEST_DATUM = LocalDate.of(2026, 1, 1);
     private static final byte[] ORIGINAL = ("%PDF-1.4\n% synthetisches Original\n"
@@ -117,6 +139,24 @@ class SicherungPaketRoundtripTest {
 
     @Inject
     FestgehalteneManifeste festgehalteneManifeste;
+
+    @Inject
+    AuftragAlarmSpeicher auftragAlarmSpeicher;
+
+    @Inject
+    VerarbeitungTestHilfe testdokumente;
+
+    @Inject
+    AblageService ablageService;
+
+    @Inject
+    DokumentVerwerfen verwerfen;
+
+    @Inject
+    MandantKontext kontext;
+
+    @Inject
+    CurrentIdentityAssociation identitaeten;
 
     @TestHTTPResource("/q/health/ready")
     URI readiness;
@@ -161,9 +201,15 @@ class SicherungPaketRoundtripTest {
             UUID id = UUID.randomUUID();
             String originalKey = "archiv/2026/" + id + "/original.pdf";
             String pdfaKey = "archiv/2026/" + id + "/pdfa.pdf";
-            String originalVersion = ablegenGesperrt(mandant.bucket(), originalKey, ORIGINAL);
-            String pdfaVersion = ablegenGesperrt(mandant.bucket(), pdfaKey, PDFA);
-            dokumentAnlegen(mandant.schema(), id, pdfaKey, pdfaVersion, originalKey, originalVersion);
+            Instant archiviert = Instant.now();
+            boolean stufeB = quellstufeB();
+            Instant dokumentSperre = stufeB
+                    ? Sperrfrist.retainUntil(Sperrvorgabe.unbefristet(), archiviert, Optional.empty()).orElseThrow()
+                    : archiviert.plus(Duration.ofDays(2));
+            String originalVersion = ablegenGesperrt(mandant.bucket(), originalKey, ORIGINAL, dokumentSperre);
+            String pdfaVersion = ablegenGesperrt(mandant.bucket(), pdfaKey, PDFA, dokumentSperre);
+            dokumentAnlegen(mandant.schema(), id, pdfaKey, pdfaVersion, originalKey, originalVersion,
+                    stufeB ? archiviert : null, stufeB ? dokumentSperre : null);
             wissenAnlegen(mandant.schema(), id);
             restoreNeueDatenAnlegen(mandant.schema());
             restoreNeueDatenPruefen(mandant.schema());
@@ -171,10 +217,16 @@ class SicherungPaketRoundtripTest {
             assertThat(wissen).containsExactly(2, 3, 2);
 
             ManifestTestdaten manifest = manifestErzeugen(schluessel, code);
+            assertThat(ProtokollBlattAbgleich.pruefen(manifest.protokolle(), Map.of(), Map.of(), java.util.Set.of()))
+                    .isEmpty();
             Map<String, String> versionen = new HashMap<>();
+            Instant manifestSperre =
+                    Sperrfrist.tagesende(ManifestErzeugen.sperre(new ManifestDaten.Fristen(0, false, Optional.empty()),
+                    ManifestFenster.tag(ManifestFenster.bis(MANIFEST_DATUM)), MANIFEST_DATUM,
+                    mandant.geschaeftsjahresende().monatTag()).orElseThrow());
             for (var teil : manifest.teile().entrySet()) {
                 versionen.put(teil.getKey(),
-                        ablegenManifestGesperrt(mandant.bucket(), teil.getKey(), teil.getValue()));
+                        ablegenManifestGesperrt(mandant.bucket(), teil.getKey(), teil.getValue(), manifestSperre));
             }
             manifestFesthalten(mandant.schema(), manifest, versionen);
             String prefix = code + ".";
@@ -196,8 +248,84 @@ class SicherungPaketRoundtripTest {
                     Base64.getEncoder().encodeToString(schluessel.getPrivate().getEncoded()));
             zustand.setProperty(prefix + "manifest.public",
                     Base64.getEncoder().encodeToString(schluessel.getPublic().getEncoded()));
+            auftraegeVorbereiten(code, zustand);
+        }
+        for (String aktion : List.of("archivieren", "verwerfen")) {
+            UUID id = testdokumente.anlegen("urinet", "UPLOAD", "EINGANGSKORB", List.of(
+                    new VerarbeitungTestHilfe.Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf",
+                            testOriginal(aktion))));
+            assertThat(s3.listObjectVersions(r -> r.bucket(new MandantCode("urinet").bucket(QUELL_PRAEFIX))
+                    .prefix(DateiSchluessel.ordner(Ablageort.EINGANG, VerarbeitungTestHilfe.JAHR, id))).versions())
+                    .hasSize(1);
+            zustand.setProperty("urinet." + aktion, id.toString());
         }
         zustandSpeichern(zustand);
+    }
+
+    @Test
+    void quelleNachVollexportAendern() throws Exception {
+        Assumptions.assumeTrue("zuwachs".equals(System.getProperty("archiv.restore.phase")));
+        Properties zustand = zustandLaden();
+        MandantCode mandant = new MandantCode("urinet");
+        UUID archivId = UUID.fromString(zustand.getProperty("urinet.archivieren"));
+        DateiSchluessel schluessel = DateiSchluessel.original(VerarbeitungTestHilfe.JAHR, archivId, 1, "pdf");
+        String version = testdokumente.dateien("urinet", archivId).get("ORIGINAL-1")[2];
+        ablageService.archivieren(mandant,
+                List.of(new ZuArchivieren(schluessel, version, Pruefsumme.von(testOriginal("archivieren")))),
+                Sperrvorgabe.unbefristet(), archiviert -> {
+                    try (Connection c = datenquelle.getConnection();
+                         PreparedStatement p = c.prepareStatement("update m_urinet.dokument_datei "
+                                 + "set s3_schluessel = ?, s3_version = ? where dokument_id = ?")) {
+                        p.setString(1, archiviert.dateien().getFirst().schluessel());
+                        p.setString(2, archiviert.dateien().getFirst().versionId());
+                        p.setObject(3, archivId);
+                        assertThat(p.executeUpdate()).isEqualTo(1);
+                        try (PreparedStatement d = c.prepareStatement("update m_urinet.dokument "
+                                + "set status = 'ARCHIVIERT', archiviert = clock_timestamp(), "
+                                + "sperre_bis = ?, pdfa_fehlt = true where id = ?")) {
+                            d.setObject(1, archiviert.sperreBis().orElseThrow().minusNanos(1)
+                                    .atZone(Sperrfrist.ZUERICH).toLocalDate());
+                            d.setObject(2, archivId);
+                            assertThat(d.executeUpdate()).isEqualTo(1);
+                        }
+                    } catch (java.sql.SQLException e) {
+                        throw new IllegalStateException(e);
+                    }
+                });
+        UUID verwerfenId = UUID.fromString(zustand.getProperty("urinet.verwerfen"));
+        int versionNummer = ((Number) testdokumente.dokument("urinet", verwerfenId).get("version")).intValue();
+        ohneAnfrage(() -> {
+            kontext.mit(mandant, () -> {
+                identitaeten.setIdentity(QuarkusSecurityIdentity.builder()
+                        .setPrincipal(() -> "test-verarbeiten").addRole("inhaber")
+                        .addAttribute("mandant", mandant.wert()).build());
+                verwerfen.verwerfen(new Benutzer("test-verarbeiten", Rolle.INHABER),
+                        verwerfenId, versionNummer, "Synthetische Restore-Übung");
+            });
+            return null;
+        });
+        for (String code : MANDANTEN) {
+            UUID id = testdokumente.anlegen(code, "UPLOAD", "EINGANGSKORB", List.of(
+                    new VerarbeitungTestHilfe.Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf",
+                            testOriginal("zuwachs-" + code))));
+            zustand.setProperty(code + ".zuwachs", id.toString());
+        }
+        for (String aktion : List.of("archivieren", "verwerfen")) {
+            UUID id = UUID.fromString(zustand.getProperty("urinet." + aktion));
+            assertThat(s3.listObjectVersions(r -> r.bucket(mandant.bucket(QUELL_PRAEFIX))
+                    .prefix(DateiSchluessel.ordner(Ablageort.EINGANG, VerarbeitungTestHilfe.JAHR, id))).versions())
+                    .isEmpty();
+        }
+        for (String code : MANDANTEN) {
+            zustand.setProperty(code + ".dokument.anzahl",
+                    Long.toString(dokumenteZaehlen(new MandantCode(code).schema())));
+        }
+        zustandSpeichern(zustand);
+    }
+
+    private static byte[] testOriginal(String merkmal) {
+        return (new String(ORIGINAL, StandardCharsets.US_ASCII) + "\n% " + merkmal + "\n")
+                .getBytes(StandardCharsets.US_ASCII);
     }
 
     @Test
@@ -274,8 +402,13 @@ class SicherungPaketRoundtripTest {
                 Long.parseLong(erwartet.getProperty(prefix + "wissen.versionen")),
                 Long.parseLong(erwartet.getProperty(prefix + "wissen.quellen")));
         restoreNeueDatenPruefen(schema);
+        auftraegePruefen(code, erwartet);
         assertThat(dokumenteZaehlen(schema)).isEqualTo(
                 Long.parseLong(erwartet.getProperty(prefix + "dokument.anzahl")));
+        probeNeuesDokumentPruefen(code, erwartet, "zuwachs", "EINGANGSKORB", Ablageort.EINGANG);
+        if (code.equals("urinet")) {
+            probeNeuesDokumentPruefen(code, erwartet, "archivieren", "ARCHIVIERT", Ablageort.ARCHIV);
+        }
         UUID id = UUID.fromString(erwartet.getProperty(prefix + "dokument.id"));
         String fremderMandant = MANDANTEN.stream().filter(anderer -> !anderer.equals(code)).findFirst().orElseThrow();
         UUID fremdeId = UUID.fromString(erwartet.getProperty(fremderMandant + ".dokument.id"));
@@ -286,6 +419,7 @@ class SicherungPaketRoundtripTest {
             assertThat(fremdeObjekte.versions()).as("Fremde %s-Versionen in %s", datei, zielBucket).isEmpty();
             assertThat(fremdeObjekte.deleteMarkers()).as("Fremde %s-Löschmarken in %s", datei, zielBucket).isEmpty();
         }
+
         try (Connection connection = datenquelle.getConnection()) {
             try (PreparedStatement p = connection.prepareStatement(
                     "select 1 from " + schema + ".dokument where id = ?")) {
@@ -355,6 +489,100 @@ class SicherungPaketRoundtripTest {
         assertThat(negativAusgabe.toString(StandardCharsets.UTF_8)).doesNotContain("Ergebnis: gültig");
     }
 
+    private void probeNeuesDokumentPruefen(String code, Properties erwartet, String aktion, String status,
+                                            Ablageort ort) throws Exception {
+        UUID id = UUID.fromString(erwartet.getProperty(code + "." + aktion));
+        String schema = new MandantCode(code).schema();
+        try (Connection c = datenquelle.getConnection();
+             PreparedStatement p = c.prepareStatement("select d.status, f.s3_schluessel, f.s3_version from "
+                     + schema + ".dokument d join " + schema + ".dokument_datei f on f.dokument_id = d.id "
+                     + "where d.id = ? and f.rolle = 'ORIGINAL'")) {
+            p.setObject(1, id);
+            try (ResultSet r = p.executeQuery()) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getString(1)).isEqualTo(status);
+                assertThat(r.getString(2)).isEqualTo(
+                        DateiSchluessel.original(VerarbeitungTestHilfe.JAHR, id, 1, "pdf").pfad(ort));
+                String merkmal = aktion.equals("zuwachs") ? "zuwachs-" + code : aktion;
+                pruefeDatei(code, r.getString(2), r.getString(3),
+                        Base64.getEncoder().encodeToString(testOriginal(merkmal)));
+                assertThat(r.next()).isFalse();
+            }
+        }
+    }
+
+    private void auftraegeVorbereiten(String code, Properties zustand) throws Exception {
+        try (Connection connection = datenquelle.getConnection();
+             PreparedStatement p = connection.prepareStatement(
+                     "insert into public.auftrag (mandant, typ, status) values (?, 'RESTORE_PROBE', ?) returning id")) {
+            for (String status : List.of("OFFEN", "FEHLER")) {
+                p.setString(1, code);
+                p.setString(2, status);
+                try (ResultSet r = p.executeQuery()) {
+                    assertThat(r.next()).isTrue();
+                    zustand.setProperty(code + ".auftrag." + status, Long.toString(r.getLong(1)));
+                }
+            }
+        }
+        AtomicInteger sendungen = new AtomicInteger();
+        auftragAlarmSpeicher.melden(new MandantCode(code), buendel -> sendungen.incrementAndGet());
+        assertThat(sendungen.get()).isEqualTo(1);
+    }
+
+    private void auftraegePruefen(String code, Properties erwartet) throws Exception {
+        try (Connection connection = datenquelle.getConnection()) {
+            try (PreparedStatement p = connection.prepareStatement("""
+                    select has_table_privilege(current_user, 'public.auftrag_alarm', 'SELECT')
+                       and has_table_privilege(current_user, 'public.auftrag_alarm', 'UPDATE')
+                       and has_table_privilege(current_user, 'public.auftrag_alarm', 'DELETE')
+                       and not has_table_privilege(current_user, 'public.auftrag_alarm', 'INSERT')
+                       and has_table_privilege(current_user, 'public.auftrag_alarm_takt', 'SELECT')
+                       and has_table_privilege(current_user, 'public.auftrag_alarm_takt', 'INSERT')
+                       and has_table_privilege(current_user, 'public.auftrag_alarm_takt', 'UPDATE')
+                       and not has_table_privilege(current_user, 'public.auftrag_alarm_takt', 'DELETE')
+                       and pg_get_userbyid((select relowner from pg_class
+                                            where oid = 'public.auftrag_alarm'::regclass)) = 'archiv_owner'
+                    """); ResultSet r = p.executeQuery()) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getBoolean(1)).isTrue();
+            }
+            try (PreparedStatement p = connection.prepareStatement(
+                    "select status from public.auftrag where id = ? and mandant = ?")) {
+                for (String status : List.of("OFFEN", "FEHLER")) {
+                    p.setLong(1, Long.parseLong(erwartet.getProperty(code + ".auftrag." + status)));
+                    p.setString(2, code);
+                    try (ResultSet r = p.executeQuery()) {
+                        assertThat(r.next()).isTrue();
+                        assertThat(r.getString(1)).isEqualTo(status);
+                        assertThat(r.next()).isFalse();
+                    }
+                }
+            }
+            try (PreparedStatement p = connection.prepareStatement(
+                    "select gemeldet is not null from public.auftrag_alarm where auftrag_id = ?")) {
+                p.setLong(1, Long.parseLong(erwartet.getProperty(code + ".auftrag.FEHLER")));
+                try (ResultSet r = p.executeQuery()) {
+                    if (Boolean.getBoolean("archiv.restore.altstand")) {
+                        assertThat(r.next()).isFalse();
+                    } else {
+                        assertThat(r.next()).isTrue();
+                        assertThat(r.getBoolean(1)).isTrue();
+                        assertThat(r.next()).isFalse();
+                    }
+                }
+            }
+            try (PreparedStatement p = connection.prepareStatement(
+                    "update public.auftrag_alarm_takt set zuletzt_gemeldet = clock_timestamp() - interval '2 hours' "
+                            + "where mandant = ?")) {
+                p.setString(1, code);
+                p.executeUpdate();
+            }
+        }
+        AtomicInteger sendungen = new AtomicInteger();
+        auftragAlarmSpeicher.melden(new MandantCode(code), buendel -> sendungen.incrementAndGet());
+        assertThat(sendungen.get()).isZero();
+    }
+
     private static Path restoreDatei(String art, String mandant) {
         String endung = art.equals("inventar") ? ".jsonl" : ".bin";
         return Path.of(System.getProperty("archiv.restore.verzeichnis"), art + "-" + mandant + endung);
@@ -371,28 +599,40 @@ class SicherungPaketRoundtripTest {
         return s3.putObject(r -> r.bucket(bucket).key(key), RequestBody.fromBytes(bytes)).versionId();
     }
 
-    private String ablegenGesperrt(String bucket, String key, byte[] bytes) {
+    private String ablegenGesperrt(String bucket, String key, byte[] bytes, Instant sperre) {
         return s3.putObject(r -> r.bucket(bucket).key(key).objectLockMode(ObjectLockMode.GOVERNANCE)
-                        .objectLockRetainUntilDate(Instant.now().plus(Duration.ofDays(2))),
+                        .objectLockRetainUntilDate(sperre),
                 RequestBody.fromBytes(bytes)).versionId();
     }
 
-    private String ablegenManifestGesperrt(String bucket, String key, byte[] bytes) {
+    private static boolean quellstufeB() {
+        return switch (System.getProperty("archiv.restore.quellstufe", "A")) {
+            case "A" -> false;
+            case "B" -> true;
+            default -> throw new IllegalArgumentException("Ungültige Quellstufe der Restore-Übung.");
+        };
+    }
+
+    private String ablegenManifestGesperrt(String bucket, String key, byte[] bytes, Instant sperre) {
         return s3.putObject(r -> r.bucket(bucket).key(key).objectLockMode(ObjectLockMode.COMPLIANCE)
-                        .objectLockRetainUntilDate(Instant.now().plus(Duration.ofDays(2))),
+                        .objectLockRetainUntilDate(sperre),
                 RequestBody.fromBytes(bytes)).versionId();
     }
 
     private void dokumentAnlegen(String schema, UUID id, String pdfaKey, String pdfaVersion,
-                                 String originalKey, String originalVersion) throws Exception {
+                                 String originalKey, String originalVersion, Instant archiviert, Instant sperre)
+            throws Exception {
         try (Connection connection = datenquelle.getConnection()) {
             try (PreparedStatement p = connection.prepareStatement("insert into " + schema
-                    + ".dokument (id, quelle, erstellt_von, status, s3_pdfa, s3_version_pdfa, sha256_pdfa) "
-                    + "values (?, 'UPLOAD', 'restore-roundtrip-test', 'ARCHIVIERT', ?, ?, ?)")) {
+                    + ".dokument (id, quelle, erstellt_von, status, s3_pdfa, s3_version_pdfa, sha256_pdfa, "
+                    + "archiviert, sperre_bis) "
+                    + "values (?, 'UPLOAD', 'restore-roundtrip-test', 'ARCHIVIERT', ?, ?, ?, ?, ?)")) {
                 p.setObject(1, id);
                 p.setString(2, pdfaKey);
                 p.setString(3, pdfaVersion);
                 p.setString(4, Pruefsumme.von(PDFA));
+                p.setObject(5, archiviert == null ? null : archiviert.atOffset(ZoneOffset.UTC));
+                p.setObject(6, sperre == null ? null : sperre.minusNanos(1).atZone(Sperrfrist.ZUERICH).toLocalDate());
                 p.executeUpdate();
             }
             try (PreparedStatement p = connection.prepareStatement("insert into " + schema
@@ -544,14 +784,15 @@ class SicherungPaketRoundtripTest {
         try (Connection connection = datenquelle.getConnection()) {
             try (PreparedStatement p = connection.prepareStatement("insert into " + schema + ".manifest (datum, von, "
                     + "bis, sha256, vorher_sha256, anzahl, protokolle, s3_schluessel, s3_version, sig_sha256, "
-                    + "sig_s3_version, sperre_bis) values (?, null, ?, ?, null, 0, '{}'::jsonb, ?, ?, ?, ?, null)")) {
+                    + "sig_s3_version, sperre_bis) values (?, null, ?, ?, null, 0, cast(? as jsonb), ?, ?, ?, ?, null)")) {
                 p.setObject(1, MANIFEST_DATUM);
                 p.setObject(2, bis);
                 p.setString(3, Pruefsumme.von(manifest.inhalt()));
-                p.setString(4, MANIFEST);
-                p.setString(5, versionen.get(MANIFEST));
-                p.setString(6, Pruefsumme.von(manifest.teile().get(sig)));
-                p.setString(7, versionen.get(sig));
+                p.setString(4, new ObjectMapper().writeValueAsString(manifest.protokolle()));
+                p.setString(5, MANIFEST);
+                p.setString(6, versionen.get(MANIFEST));
+                p.setString(7, Pruefsumme.von(manifest.teile().get(sig)));
+                p.setString(8, versionen.get(sig));
                 p.executeUpdate();
             }
             String pruefdaten = "[{\"art\":\"kette\",\"sha256\":\"" + Pruefsumme.von(manifest.teile().get(kette))
@@ -582,8 +823,11 @@ class SicherungPaketRoundtripTest {
     }
 
     private static ManifestTestdaten manifestErzeugen(KeyPair schluessel, String code) {
+        var protokolle = new TreeMap<String, ProtokollHash>();
+        protokolle.put(ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.aus(new byte[0]));
+        protokolle.put(ProtokollHash.DOKUMENT_VERSION, ProtokollHash.aus(new byte[0]));
         byte[] inhalt = new ManifestInhalt(code, MANIFEST_DATUM, null, ManifestFenster.bis(MANIFEST_DATUM),
-                null, null, List.of(), new TreeMap<>(), List.of()).kanonisch();
+                null, null, List.of(), protokolle, List.of()).kanonisch();
         byte[] signatur = ManifestSignatur.signieren(schluessel.getPrivate(), inhalt);
         byte[] imprint = ManifestSignatur.imprint(inhalt, signatur);
         byte[] tsr = ByteBuffer.allocate(40).put(imprint)
@@ -596,10 +840,10 @@ class SicherungPaketRoundtripTest {
                 "kette haupt".getBytes(StandardCharsets.UTF_8),
                 ManifestTeil.crl("haupt").pfad(MANIFEST_DATUM),
                 "crl haupt".getBytes(StandardCharsets.UTF_8));
-        return new ManifestTestdaten(inhalt, teile);
+        return new ManifestTestdaten(inhalt, teile, protokolle);
     }
 
-    private record ManifestTestdaten(byte[] inhalt, Map<String, byte[]> teile) {
+    private record ManifestTestdaten(byte[] inhalt, Map<String, byte[]> teile, Map<String, ProtokollHash> protokolle) {
     }
 
     private void zustandSpeichern(Properties zustand) throws Exception {
@@ -652,7 +896,7 @@ class SicherungPaketRoundtripTest {
                     Map.entry("archiv.ablage.bucket-praefix",
                             System.getProperty("archiv.restore.bucket-praefix", QUELL_PRAEFIX)),
                     Map.entry("archiv.ablage.manifest-sperrmodus", probe ? "COMPLIANCE" : "GOVERNANCE"),
-                    Map.entry("archiv.ablage.max-sperrfrist", "P1D"),
+                    Map.entry("archiv.ablage.max-sperrfrist", probe ? "P1D" : "P36500D"),
                     Map.entry("archiv.ablage.manifest-max-sperrfrist", "P1D"),
                     Map.entry("quarkus.datasource.devservices.enabled", "false"),
                     Map.entry("quarkus.compose.devservices.enabled", "false"),

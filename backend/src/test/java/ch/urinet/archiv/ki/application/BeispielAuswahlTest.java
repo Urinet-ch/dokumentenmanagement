@@ -104,7 +104,7 @@ class BeispielAuswahlTest {
 
         assertThat(auswahl(port, "MITARBEITER", true).fuer(UUID.randomUUID(), URINET, TEXT, Optional.empty(), EIGENE))
                 .startsWith("Bei früheren Belegen mit gleichen Merkmalen")
-                .endsWith("passt.\n- art=KORRESPONDENZ; titel=Lernprobe");
+                .endsWith("passt.\n- art=\"KORRESPONDENZ\"; titel=\"Lernprobe\"");
         assertThat(port.sicht).isEqualTo(new BeispielSicht("joel", true, false));
     }
 
@@ -130,7 +130,7 @@ class BeispielAuswahlTest {
 
         assertThat(auswahl(port, "MITARBEITER", true).fuer(UUID.randomUUID(), URINET, TEXT, Optional.empty(), EIGENE))
                 .startsWith("Bei den neuesten früheren Belegen, ohne gleiche Merkmale")
-                .endsWith("\n- art=KORRESPONDENZ; titel=Neueste");
+                .endsWith("\n- art=\"KORRESPONDENZ\"; titel=\"Neueste\"");
     }
 
     @Test

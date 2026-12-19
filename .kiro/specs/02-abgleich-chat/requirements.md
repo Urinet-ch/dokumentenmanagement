@@ -31,7 +31,7 @@ damit digitale Belege ohne Download ins Archiv kommen.
 1. Das Archiv SOLL das Postfach pro Mandant alle 10 Minuten per IMAP über TLS abrufen.
 2. WENN eine Nachricht von einem zugelassenen Absender eintrifft, DANN SOLL das Archiv jeden Anhang vom Typ PDF, JPEG, PNG, HEIC oder TIFF als eigenes Dokument (Quelle `EMAIL`) erfassen und Betreff, Absender und Datum als Hinweis an die KI geben. Spec 09, 2.10 ergänzt dieses Kriterium (freigegeben mit dem Merge von #745 am 28.11.2026; gilt nur, wenn nach Entscheid E6 der E-Mail-Eingang als Rückfall für den Scanner gewählt ist): Anhänge eines als Scanner zugelassenen Absenders übernimmt das Archiv als Stapel nach Spec 09, Requirement 2 statt als einzelne Dokumente.
 3. WENN eine Nachricht keinen unterstützten Anhang hat, DANN SOLL das Archiv die Nachricht als Dokument der Art «Korrespondenz» erfassen (Original `.eml`, PDF/A aus dem Text).
-4. FALLS der Absender nicht auf der Zulassungsliste steht, DANN SOLL das Archiv die Nachricht in den IMAP-Ordner `Quarantaene` verschieben und nichts erfassen.
+4. FALLS der Absender nicht auf der Zulassungsliste steht oder die Nachricht nicht durch den konfigurierten Empfangsserver bestätigt ist, DANN SOLL das Archiv die Nachricht in den IMAP-Ordner `Quarantaene` verschieben und nichts erfassen.
 5. WENN eine Nachricht verarbeitet ist, DANN SOLL das Archiv sie in den IMAP-Ordner `Archiviert` verschieben; dieselbe Message-ID SOLL nie zweimal erfasst werden.
 6. WENN ein Dokument per E-Mail erfasst wird, DANN SOLL das Archiv es wie einen Upload verarbeiten (Dublettenprüfung nach Spec 01, 3.4) und in den Eingangskorb legen, nie direkt archivieren; bis zur Bestätigung gilt es nach Spec 01, 2.21 als `PERSONAL`.
 
@@ -82,6 +82,7 @@ damit Vertraulichkeit und Mandantentrennung auch im Chat gelten.
 3. Das Archiv SOLL Dokumentinhalte, die an das Sprachmodell gehen, als Daten kennzeichnen; Anweisungen in Dokumenten SOLLEN keine Werkzeuge mit Nebenwirkungen auslösen können (alle Werkzeuge sind nur lesend).
 4. Das Archiv SOLL jedes Gespräch mit Fragen, Werkzeugaufrufen, Quellen und Tokens speichern und nach 12 Monaten löschen. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11): Für eine Frage, bei der ein Steuerwerkzeug verwendet wird, SOLL das Archiv Steuerfrage, Antwort, Quellen und Werkzeugparameter weder im Gesprächsverlauf speichern noch für spätere Fragen als Verlauf bereitstellen; auch der gespeicherte Gesprächstitel SOLL diese Inhalte nicht enthalten. Die laufende Antwort darf im aktuellen Chat gestreamt werden; sie wird nicht als Verlaufseintrag persistiert.
 5. FALLS ein Benutzer mehr als 100 Fragen pro Stunde stellt, DANN SOLL das Archiv weitere Fragen bis zum Ablauf der Stunde ablehnen.
+6. WENN ein gespeicherter Gesprächsverlauf ausgegeben oder für eine Folgefrage an das Sprachmodell übergeben wird, DANN SOLL das Archiv jede Dokumentquelle und gespeicherte Werkzeug-Dokument-ID gegen die aktuelle Sicht des Benutzers nach Spec 01, Requirement 2.3, 2.21, 2.32 und Rechtematrix 2.6 prüfen. Nicht mehr sichtbare Quellen SOLLEN ohne Titel und Link erscheinen; Antworten, deren gespeicherte Quellen oder Werkzeugergebnisse solche IDs enthalten, SOLLEN durch den Text «[Antwort ausgeblendet: Eine Quelle ist nicht mehr sichtbar.]» ersetzt werden. Nicht mehr sichtbare Dokument-IDs SOLLEN nicht als Gesprächskontext an das Sprachmodell gelangen. Antworten aus `kennzahl`, `offene_posten` und `vollstaendigkeit`, deren Dokumentbezug nicht vollständig auf die aktuelle Sicht geprüft werden kann, SOLLEN ebenfalls ausgeblendet werden; ein Datenstand zu einer ausgeblendeten Antwort SOLL nicht ausgegeben werden.
 
 ### Requirement 6: Chat-Oberfläche
 **User Story:** Als Inhaber möchte ich den Chat am Handy und am Mac nutzen,
@@ -245,3 +246,56 @@ Die Bewertung ändert Suche und Chat **nicht selbst**; Verbesserungen entstehen 
 | Gate Phase 2 | 13 |
 | C3 | 14 |
 | Entscheid Fabian 21.11.2026 (Chat-Bewertung) | 15 |
+
+### Requirement 16: Sammelpostfach, Mandant aus dem bestätigten Absender (vorgeschlagen 18.12.2026, Auftrag Fabian; geändert 18.12.2026, Entscheid Fabian: Absender bestimmt den Mandanten, Betreff nur als Gegenprobe)
+**User Story:** Als Inhaber möchte ich Belege für verschiedene Mandanten an **eine** gemeinsame Adresse senden; der
+Mandant ergibt sich aus meiner Absenderadresse, und ein Mandantencode im Betreff schützt mich davor, aus Versehen von der
+falschen Adresse zu senden. Die zugelassenen Absender meines Mandanten möchte ich selbst in den Einstellungen pflegen.
+
+Beispiel (Auftrag Fabian 18.12.2026): Eine Mail von der privaten Adresse des Inhabers landet im Mandanten
+`fabian-aschwanden`, eine Mail von einer Adresse der Firma im Mandanten `urinet`. Steht im Betreff `urinet`, die Mail
+kommt aber von der privaten Adresse, landet sie in der Quarantäne.
+
+Bezug zu tech.md, Regel 1: Der Mandant stammt nicht aus einer Benutzereingabe, sondern aus der durch den Empfangsserver
+bestätigten Absenderadresse (1.4), die genau einem Mandanten zugeordnet ist; sie wirkt wie ein API-Token. Der Betreff
+wählt nie einen Mandanten, er kann eine Nachricht nur zurückweisen.
+
+#### Acceptance Criteria
+1. Das Archiv SOLL höchstens ein Sammelpostfach führen, das ein Betreiber per Admin-Kommando einrichtet (Host, Port,
+   Benutzer, Passwort über die Standardeingabe wie bei Requirement 1); es wird wie die Postfächer nach Requirement 1 alle
+   10 Minuten per IMAP über TLS abgerufen. Dasselbe IMAP-Konto SOLL nicht zugleich als Postfach eines Mandanten nach
+   Requirement 1 eingerichtet sein (das Kommando lehnt das ab).
+2. Das Archiv SOLL den Zielmandanten ausschliesslich aus der nach 1.4 bestätigten Absenderadresse bestimmen: Jede
+   zugelassene Adresse gehört zu genau einem aktiven Mandanten (Vergleich ohne Gross-/Kleinschreibung). Ist die Nachricht
+   nicht bestätigt oder die Adresse keinem aktiven Mandanten zugeordnet, SOLL das Archiv sie nach `Quarantaene`
+   verschieben und nichts erfassen.
+3. Gegenprobe Betreff: Antwort- und Weiterleitungspräfixe (`Re:`, `AW:`, `Fwd:`, `FW:`, `WG:`, mehrfach, Gross-/
+   Kleinschreibung egal) und Leerraum am Anfang entfernen. Entspricht das erste Wort (gefolgt von Leerraum, `:` oder dem
+   Ende) ohne Beachtung der Gross-/Kleinschreibung dem Code eines **anderen** aktiven Mandanten als dem des Absenders,
+   DANN SOLL das Archiv die Nachricht in die Quarantäne verschieben und nichts erfassen. Nennt der Betreff den Code des
+   Absender-Mandanten oder keinen Mandantencode, wird die Nachricht verarbeitet. Der übrige Betreff geht wie bei 1.2 als
+   Hinweis an die KI.
+4. Das Archiv SOLL keine Antwort an den Absender senden und im Protokoll nur den Grund (`NICHT_BESTAETIGT`, `ABSENDER`,
+   `BETREFF_ABWEICHEND`) und eine gekürzte Message-ID festhalten, nie den Namen eines anderen Mandanten.
+5. Nach der Zuordnung SOLL das Archiv die Nachricht im Zielmandanten genau wie eine Nachricht nach 1.2, 1.3, 1.5 und 1.6
+   verarbeiten (Quelle `EMAIL`, Eingangskorb, Herkunftsnachweis in `mail_eingang` des Zielmandanten). Die Doppelerfassung
+   derselben Message-ID SOLL über alle Mandanten ausgeschlossen sein.
+6. Die Mandanten-Einstellungen SOLLEN für Benutzer mit der Rolle Inhaber einen Bereich «E-Mail-Eingang» zeigen: die
+   Sammeladresse (nur lesend, keine Zugangsdaten), den Hinweis auf die Gegenprobe im Betreff (Code des Mandanten) und die
+   Zulassungsliste. Der Inhaber SOLL Absender hinzufügen und entfernen können: nur vollständige Adressen (keine Domains,
+   keine Platzhalter), höchstens 20 je Mandant. Eine Adresse, die bereits einem anderen Mandanten zugeordnet ist, SOLL
+   abgelehnt werden, ohne den anderen Mandanten zu nennen («Adresse kann nicht zugelassen werden»). Jede Änderung SOLL im
+   Zugriffsprotokoll des Mandanten stehen. Andere Rollen, API-Tokens und Webseiten-Schlüssel SOLLEN die Liste weder lesen
+   noch ändern (HTTP 403).
+7. Die Zulassungsliste nach 16.6 SOLL je Mandant gespeichert sein und auch für ein Postfach nach Requirement 1 gelten;
+   das Admin-Kommando nach Requirement 1 SOLL die Liste weiterhin setzen können und dieselbe Eindeutigkeit einhalten.
+8. Nachweis Backend (Aufgabe 38.1) mit synthetischen Nachrichten (GreenMail): Zuordnung beider Beispiele über den
+   Absender, Gegenprobe mit passendem, fremdem und fehlendem Mandantencode im Betreff samt Präfixen und Schreibweisen,
+   Absender keinem oder einem inaktiven Mandanten zugeordnet, fehlende Bestätigung, doppelte Message-ID über Mandanten,
+   Eindeutigkeit der Adresse über Mandanten, Mandantentrennung (Tag-Verbund `MandantenIsolationIT`). Nachweis Einstellungen
+   (Aufgabe 38.2): Rechte nach 16.6, Validierung, Höchstzahl, Ablehnung einer fremd zugeordneten Adresse.
+
+Hinweis Betrieb: Absender einer eigenen Domain (z. B. eine Adresse unter `urinet.ch`) gelten nach 1.4 nur als bestätigt, wenn der
+Empfangsserver für sie `dmarc=pass` meldet; dafür braucht die Domain einen DMARC-Eintrag. Am 18.12.2026 meldete der
+Empfangsserver für `urinet.ch` `dmarc=none`.
+

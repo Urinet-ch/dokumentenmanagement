@@ -155,7 +155,9 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
   protected vorschauNavigationMoeglich(richtung: number): boolean {
     const status = this.vorschauStatus();
     const nummer = this.vorschauSeite() + richtung;
-    return (status === 'ok' || status === 'fehler') && nummer >= 1 && nummer <= this.seiten().length;
+    return (
+      (status === 'ok' || status === 'fehler') && nummer >= 1 && nummer <= this.seiten().length
+    );
   }
 
   protected vorschauNavigieren(richtung: number): void {
@@ -195,6 +197,23 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
 
   protected dokumentTitel(id: string | undefined): string {
     return id ? this.texte.dokumentOeffnen(id) : this.texte.dokument;
+  }
+
+  protected protokollHerunterladen(): void {
+    const protokoll = this.protokoll();
+    if (!protokoll) return;
+    const blob = new Blob([`${JSON.stringify(protokoll, null, 2)}\n`], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'stapelprotokoll.json';
+    link.hidden = true;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   private ladenListe(): void {

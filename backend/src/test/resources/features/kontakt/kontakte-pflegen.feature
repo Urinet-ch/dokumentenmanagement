@@ -215,13 +215,13 @@ Funktionalität: Kontakte ansehen und pflegen (Aufgabe 4.11)
     Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A6    | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | 127.0.0.1 | A6    | NICHT_ERLAUBT |
     Angenommen der Stand des Zugriffsprotokolls von «urinet» ist gemerkt
     Wenn «<benutzer>» den Kontakt K1 ansieht
     Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A6    | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | 127.0.0.1 | A6    | NICHT_ERLAUBT |
 
     Beispiele:
       | benutzer           | rolle       |
@@ -248,31 +248,31 @@ Funktionalität: Kontakte ansehen und pflegen (Aufgabe 4.11)
     Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «<mandant>» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A12   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | 127.0.0.1 | A12   | NICHT_ERLAUBT |
     Angenommen der Stand des Zugriffsprotokolls von «<mandant>» ist gemerkt
     Wenn «<benutzer>» den Kontakt <quelle> als inaktiv markiert
     Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «<mandant>» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A12   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | 127.0.0.1 | A12   | NICHT_ERLAUBT |
     Angenommen der Stand des Zugriffsprotokolls von «<mandant>» ist gemerkt
     Wenn «<benutzer>» den Kontakt <inaktiv> wieder aktiviert
     Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «<mandant>» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A12   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | 127.0.0.1 | A12   | NICHT_ERLAUBT |
     Angenommen der Stand des Zugriffsprotokolls von «<mandant>» ist gemerkt
     Wenn «<benutzer>» den Kontakt <quelle> in «Geändert Probe» umbenennt
     Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «<mandant>» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A12   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | 127.0.0.1 | A12   | NICHT_ERLAUBT |
     Angenommen der Stand des Zugriffsprotokolls von «<mandant>» ist gemerkt
     Wenn «<benutzer>» die Verweise auf den Kontakt <quelle> abfragt
     Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «<mandant>» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A12   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | 127.0.0.1 | A12   | NICHT_ERLAUBT |
     Und sind Kontakte und Dokumente unverändert
 
     Beispiele:
@@ -280,6 +280,29 @@ Funktionalität: Kontakte ansehen und pflegen (Aufgabe 4.11)
       | mitarbeiter-urinet       | MITARBEITER      | urinet  | K1     | K2   | K4      |
       | treuhaender-urinet       | TREUHAENDER      | urinet  | K1     | K2   | K4      |
       | geschaeftsstelle-vhf-gsk | GESCHAEFTSSTELLE | vhf-gsk | F1     | F2   | F2      |
+
+  @req-17.5 @req-17.6 @req-2.18 @kbinventar-kontakte
+  Szenario: Ohne Archivrolle sind alle Kontaktoperationen gesperrt
+    Angenommen der Stand der Kontakte und Dokumente ist gemerkt
+    Wenn «ohne-rolle-urinet» in der Partnerauswahl nach «Probe» sucht
+    Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn «ohne-rolle-urinet» die Kontaktliste abfragt
+    Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn «ohne-rolle-urinet» den Kontakt K1 ansieht
+    Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn «ohne-rolle-urinet» die Verweise auf den Kontakt K1 abfragt
+    Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn «ohne-rolle-urinet» den Kontakt «Synthetischer Kontakt» anlegt
+    Dann antwortet die Kontakt-Schnittstelle mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn «ohne-rolle-urinet» den Kontakt K1 in «Geändert Probe» umbenennt
+    Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn «ohne-rolle-urinet» den Kontakt K1 als inaktiv markiert
+    Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn «ohne-rolle-urinet» den Kontakt K4 wieder aktiviert
+    Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn «ohne-rolle-urinet» den Kontakt K1 in den Kontakt K2 zusammenführt
+    Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Und sind Kontakte und Dokumente unverändert
 
   @req-17.7 @req-17.8 @req-17.9
   Szenario: Zusammenführen hängt alle Verweise an das Ziel und macht die Quelle inaktiv

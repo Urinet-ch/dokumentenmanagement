@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -96,6 +97,11 @@ public final class Ursachen {
     /** {@code true}, wenn {@code fehler} oder eine seiner Ursachen ein Exemplar von {@code typ} ist. */
     public static boolean enthaelt(Throwable fehler, Class<?> typ) {
         return liste(fehler).stream().anyMatch(typ::isInstance);
+    }
+
+    /** Liefert die erste Ursache des angegebenen Typs. */
+    public static <T extends Throwable> Optional<T> ursache(Throwable fehler, Class<T> typ) {
+        return liste(fehler).stream().filter(typ::isInstance).map(typ::cast).findFirst();
     }
 
     /** {@code true}, wenn eine {@link SQLException} in der Kette den angegebenen SQLState trägt. */

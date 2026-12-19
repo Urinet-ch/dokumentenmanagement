@@ -22,6 +22,7 @@ import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ObjectLockMode;
@@ -55,6 +56,7 @@ import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zum monatlichen Prüflauf (Aufgabe 5.3; Req 6.9, 15.5, 15.9, 15.10). Legt archivierte Dokumente direkt in
@@ -119,14 +121,18 @@ public class PrueflaufSchritte {
     private Instant manifestSperre;
 
     @After
-    public void aufraeumen() throws SQLException {
-        Testdokumente.loeschen(datenbank.get(), MANDANT, dokumente.values().stream().map(Archiviert::id).toList());
-        for (UUID lauf : laeufe) {
-            auftraege.ausfuehren("delete from " + schema() + ".prueflauf_abweichung where lauf_id = '" + lauf + "'");
-            auftraege.ausfuehren("delete from " + schema() + ".prueflauf where id = '" + lauf + "'");
-        }
-        auftraege.ausfuehren("delete from public.auftrag where typ = 'PRUEFLAUF'");
-        threads.shutdownNow();
+    public void aufraeumen() {
+        assertAll("Prüflauf zurücksetzen",
+                () -> Testdokumente.loeschen(datenbank.get(), MANDANT,
+                        dokumente.values().stream().map(Archiviert::id).toList()),
+                () -> assertAll("Läufe entfernen", laeufe.stream().<Executable>map(lauf -> () ->
+                        assertAll("Lauf zurücksetzen",
+                                () -> auftraege.ausfuehren("delete from " + schema()
+                                        + ".prueflauf_abweichung where lauf_id = '" + lauf + "'"),
+                                () -> auftraege.ausfuehren("delete from " + schema()
+                                        + ".prueflauf where id = '" + lauf + "'")))),
+                () -> auftraege.ausfuehren("delete from public.auftrag where typ = 'PRUEFLAUF'"),
+                () -> threads.shutdownNow());
     }
 
     @Angenommen("der Prüflauf ist bereit")
@@ -187,12 +193,47 @@ public class PrueflaufSchritte {
         }
     }
 
+    @Angenommen("das Testdokument «{word}» hat kein PDF\\/A")
+    public void testdokumentOhnePdfa(String name) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select count(*) from " + schema(manifestMandant)
+                     + ".dokument where id = ? and sha256_pdfa is null and s3_pdfa is null")) {
+            abfrage.setObject(1, manifestDokument(name).id());
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                assertThat(ergebnis.getLong(1)).isEqualTo(1);
+            }
+        }
+    }
+
+    @Wenn("der Ablageort des Testdokuments «{word}» geändert wird")
+    public void testAblageortAendern(String name) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + schema(manifestMandant)
+                     + ".dokument_datei set s3_schluessel = ? where dokument_id = ?")) {
+            aendern.setString(1, "eingang/" + manifestDokument(name).id() + "/1-original.pdf");
+            aendern.setObject(2, manifestDokument(name).id());
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
     @Wenn("für den Testmandanten das Tages-Manifest bis «{word}» erzeugt wird")
     public void testManifestErzeugen(String bis) throws Exception {
         long auftrag = auftraege.rohEinreihen(manifestMandant, ManifestErzeugen.TYP,
                 "{\"" + ManifestErzeugen.BIS_TAG + "\": " + LocalDate.parse(bis, DATUM).toEpochDay() + "}");
         auftraege.abarbeiten();
         assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FERTIG");
+    }
+
+    @Angenommen("im Testmandanten wird nach der Manifest-Erstellung eine Protokollzeile im Fenster festgeschrieben")
+    public void protokollNachManifest() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into " + schema(manifestMandant)
+                             + ".zugriff_protokoll (zeit, benutzer, rolle, aktion) values (?, 'test', 'INHABER', 'ANZEIGEN')")) {
+            einfuegen.setTimestamp(1, java.sql.Timestamp.from(zeit("10.01.2026", "12:00")));
+            assertThat(einfuegen.executeUpdate()).isEqualTo(1);
+        }
     }
 
     @Wenn("der Prüflauf für den Testmandanten läuft")
@@ -232,6 +273,37 @@ public class PrueflaufSchritte {
         assertThat(abfragen("select art from " + schema(manifestMandant) + ".prueflauf_abweichung where lauf_id = '"
                 + manifestLaeufe.getLast() + "' and dokument_id = '" + manifestDokument(name).id()
                 + "' order by id", String.class)).containsExactly(art);
+    }
+
+    @Dann("meldet der Prüflauf im Testmandanten genau einen abweichenden Ablageort für «{word}»")
+    public void testAblageortAbweichung(String name) throws SQLException {
+        assertThat(abfragen("select s3_schluessel from " + schema(manifestMandant)
+                + ".prueflauf_abweichung where lauf_id = '" + manifestLaeufe.getLast()
+                + "' and dokument_id = '" + manifestDokument(name).id()
+                + "' and art = 'MANIFEST_ABLAGEORT_UNGUELTIG'", String.class))
+                .containsExactly("eingang/" + manifestDokument(name).id() + "/1-original.pdf");
+    }
+
+    @Dann("meldet der Prüflauf im Testmandanten für «{word}» nichts")
+    public void testKeineAbweichung(String name) throws SQLException {
+        assertThat(abfragen("select art from " + schema(manifestMandant) + ".prueflauf_abweichung where lauf_id = '"
+                + manifestLaeufe.getLast() + "' and dokument_id = '" + manifestDokument(name).id()
+                + "'", String.class)).isEmpty();
+    }
+
+    @Dann("meldet der Prüflauf im Testmandanten eine Protokollabweichung im festgehaltenen Fenster")
+    public void testProtokollAbweichung() throws SQLException {
+        assertThat(abfragen("select art from " + schema(manifestMandant)
+                + ".prueflauf_abweichung where lauf_id = '" + manifestLaeufe.getLast()
+                + "' and s3_schluessel like 'protokoll/zugriff_protokoll/%' order by art", String.class))
+                .containsExactly("MANIFEST_EINTRAG_FEHLT");
+    }
+
+    @Dann("meldet der Prüflauf im Testmandanten keine Protokollabweichung im festgehaltenen Fenster")
+    public void testKeineProtokollAbweichung() throws SQLException {
+        assertThat(abfragen("select art from " + schema(manifestMandant)
+                + ".prueflauf_abweichung where lauf_id = '" + manifestLaeufe.getLast()
+                + "' and s3_schluessel like 'protokoll/zugriff_protokoll/%' order by art", String.class)).isEmpty();
     }
 
     @Dann("hat der Inhaber eine Mail zum Test-Prüflauf erhalten, die nur IDs nennt")

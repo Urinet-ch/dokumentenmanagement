@@ -9,9 +9,11 @@ import ch.urinet.archiv.dokumentart.application.ZusatzSchemaPruefer;
 import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.ErfassungMandant;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
+import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
 import ch.urinet.archiv.ki.domain.Merkmale;
 import ch.urinet.archiv.ki.domain.QrDaten;
+import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.ki.domain.VorschlagNachbearbeitung;
@@ -28,8 +30,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -61,6 +67,7 @@ public class MetadatenExtraktion {
     private final BeispielAuswahl beispiele;
     private final SteuerVorschlagAblage steuerVorschlagAblage;
     private final SteuerNachlaufBudget steuerNachlaufBudget;
+    private final KiProbelaufVerwaltung proben;
     private final Duration musterZeitgrenze;
     private final BigDecimal schwelle;
 
@@ -70,6 +77,7 @@ public class MetadatenExtraktion {
                                MandantEinstellungen einstellungen, BeispielAuswahl beispiele,
                                SteuerVorschlagAblage steuerVorschlagAblage,
                                SteuerNachlaufBudget steuerNachlaufBudget,
+                               KiProbelaufVerwaltung proben,
                                @ConfigProperty(name = "archiv.dokumentart.muster-zeitgrenze") Duration musterZeitgrenze,
                                @ConfigProperty(name = "archiv.ki.schwelle") BigDecimal schwelle) {
         this.ki = ki;
@@ -82,6 +90,7 @@ public class MetadatenExtraktion {
         this.beispiele = beispiele;
         this.steuerVorschlagAblage = steuerVorschlagAblage;
         this.steuerNachlaufBudget = steuerNachlaufBudget;
+        this.proben = proben;
         this.musterZeitgrenze = musterZeitgrenze;
         this.schwelle = schwelle;
     }
@@ -92,7 +101,16 @@ public class MetadatenExtraktion {
                                SteuerVorschlagAblage steuerVorschlagAblage, Duration musterZeitgrenze,
                                BigDecimal schwelle) {
         this(ki, qrLeser, seitenbild, verbrauch, konfiguration, zusatzSchema, einstellungen, beispiele,
-                steuerVorschlagAblage, null, musterZeitgrenze, schwelle);
+                steuerVorschlagAblage, null, null, musterZeitgrenze, schwelle);
+    }
+
+    public MetadatenExtraktion(KiPort ki, QrLeserPort qrLeser, SeitenbildPort seitenbild, KiVerbrauchPort verbrauch,
+                               KonfigurationLesen konfiguration, ZusatzSchemaPruefer zusatzSchema,
+                               MandantEinstellungen einstellungen, BeispielAuswahl beispiele,
+                               SteuerVorschlagAblage steuerVorschlagAblage, SteuerNachlaufBudget steuerNachlaufBudget,
+                               Duration musterZeitgrenze, BigDecimal schwelle) {
+        this(ki, qrLeser, seitenbild, verbrauch, konfiguration, zusatzSchema, einstellungen, beispiele,
+                steuerVorschlagAblage, steuerNachlaufBudget, null, musterZeitgrenze, schwelle);
     }
 
     public MetadatenExtraktion(KiPort ki, QrLeserPort qrLeser, SeitenbildPort seitenbild, KiVerbrauchPort verbrauch,
@@ -113,16 +131,22 @@ public class MetadatenExtraktion {
      */
     public record Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
                           Optional<Seitenbild> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel,
-                          boolean steuerNachlauf) {
+                          boolean steuerNachlauf, Optional<UUID> probeLauf) {
         public Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
                        Optional<byte[]> bild, LocalDate eingang) {
             this(dokumentId, mandant, text, qr, bild.map(bytes -> new Seitenbild(bytes, 1)), eingang,
-                    Optional.empty(), false);
+                    Optional.empty(), false, Optional.empty());
         }
 
         public Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
                        Optional<Seitenbild> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel) {
             this(dokumentId, mandant, text, qr, bild, eingang, dateinameRegel, false);
+        }
+
+        public Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
+                       Optional<Seitenbild> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel,
+                       boolean steuerNachlauf) {
+            this(dokumentId, mandant, text, qr, bild, eingang, dateinameRegel, steuerNachlauf, Optional.empty());
         }
 
         public Eingabe {
@@ -133,6 +157,7 @@ public class MetadatenExtraktion {
             Objects.requireNonNull(bild, "bild");
             Objects.requireNonNull(eingang, "eingang");
             Objects.requireNonNull(dateinameRegel, "dateinameRegel");
+            Objects.requireNonNull(probeLauf, "probeLauf");
         }
     }
 
@@ -149,8 +174,8 @@ public class MetadatenExtraktion {
      * Erster Swiss QR Code auf den gerenderten Seiten (Req 7.11); ohne Seiten keiner. Eine Seite über
      * {@code archiv.ki.render-pixel-max} lässt der Leser aus (Review PR #120).
      */
-    public Optional<QrDaten> qr(UUID dokumentId, List<Path> seiten) {
-        return seiten.isEmpty() ? Optional.empty() : qrLeser.lesen(dokumentId, seiten);
+    public Optional<QrDaten> qr(UUID dokumentId, List<Path> seiten, Instant ende) {
+        return seiten.isEmpty() ? Optional.empty() : qrLeser.lesen(dokumentId, seiten, ende);
     }
 
     /**
@@ -184,53 +209,58 @@ public class MetadatenExtraktion {
         Konfiguration konfig = konfiguration.aktuell();
         Optional<Vorschlag> dateinameVorschlag = DateinamenAbgleich.anwenden(Optional.empty(),
                 eingabe.dateinameRegel(), eingabe.text());
-        if (!konfig.kiTexte().kiFreigegeben()) {
+        Optional<Vorschlag> rueckfall = eingabe.probeLauf().isPresent() ? Optional.empty() : dateinameVorschlag;
+        if (!konfig.kiTexte().kiFreigegeben() && eingabe.probeLauf().isEmpty()) {
             return dateinameVorschlag;
         }
-        MandantEinstellungen.Werte werte = einstellungen.lesen(eingabe.mandant());
-        List<ArtEintrag> alleArten = arten(konfig, zusatzSchema);
-        Set<String> eigeneArten = alleArten.stream().filter(ArtEintrag::selbstAusgestellt)
-                .map(ArtEintrag::code).collect(Collectors.toUnmodifiableSet());
-        List<ArtEintrag> arten = ErfassungPrompt.schemaArten(
-                alleArten.stream().filter(ArtEintrag::kiVorschlag).toList(), eigeneArten);
+        if (!darfAufrufen(eingabe)) {
+            return rueckfall;
+        }
+        Aufbau aufbau = aufbau(konfig, eingabe.mandant());
+        List<ArtEintrag> alleArten = aufbau.alleArten();
+        List<ArtEintrag> arten = aufbau.arten();
         if (arten.isEmpty()) {
-            return dateinameVorschlag;
+            return rueckfall;
         }
-        ErfassungMandant mandant = new ErfassungMandant(werte.name(), konfig.einstellungen().kennungen().uid(),
-                konfig.einstellungen().kennungen().ibans(), eigeneArten,
-                alleArten.stream().flatMap(art -> art.belegnummerMuster().stream()).toList());
-        List<KiKlassifikation> klassifikationen = klassifikationen(konfig, arten);
+        ErfassungMandant mandant = aufbau.mandant();
+        List<KiKlassifikation> klassifikationen = aufbau.klassifikationen();
+        Set<String> eigeneArten = mandant.eigeneArten();
         List<SteuerKategorie> steuerKategorien = steuerVorschlagAblage.steuerfunktionAktiv()
                 ? steuerVorschlagAblage.kategorien(eingabe.mandant()).stream()
                 .filter(kategorie -> steuerVorschlagAblage.aktiveKategorie(kategorie.code())
                         .filter(kategorie::equals).isPresent())
                 .toList()
                 : List.of();
-        String grundPrompt = ErfassungPrompt.system(mandant.name(),
+        Optional<QrDaten> qr = eingabe.qr();
+        String auswahl = beispiele.fuer(eingabe.dokumentId(), eingabe.mandant(),
+                ErfassungPrompt.gekuerzt(eingabe.text()), qr.filter(QrDaten::gueltig).map(QrDaten::iban), mandant);
+        String systemPrompt = ErfassungPrompt.system(mandant.name(),
                 ErfassungPrompt.artListe(arten, eigeneArten, mandant.name()),
                 konfig.kiTexte().rolle(), konfig.kiTexte().feldregeln(), klassifikationen,
                 steuerKategorien.stream().map(k -> new ErfassungPrompt.SteuerKategoriePrompt(k.code(), k.name()))
-                        .toList());
-        String system = grundPrompt;
-        Optional<QrDaten> qr = eingabe.qr();
+                        .toList(), !auswahl.isEmpty());
         Optional<Seitenbild> bild = eingabe.bild();
         String text = bild.isPresent() ? "" : ErfassungPrompt.gekuerzt(eingabe.text());
-        String auswahl = beispiele.fuer(eingabe.dokumentId(), eingabe.mandant(),
-                ErfassungPrompt.gekuerzt(eingabe.text()), qr.map(QrDaten::iban), mandant);
-        KiPort.Anfrage anfrage = new KiPort.Anfrage(system, ErfassungPrompt.qr(qr), text,
+        KiPort.Anfrage anfrage = new KiPort.Anfrage(systemPrompt, ErfassungPrompt.qr(qr), text,
                 bild.map(Seitenbild::jpeg), bild.map(Seitenbild::seiten).orElse(0), Optional.empty(), auswahl, arten,
                 klassifikationen, steuerKategorien);
         String schemaKennung = ki.antwortschemaFuerKennung(anfrage);
-        String kennung = ErfassungPrompt.hash(grundPrompt, schemaKennung, ki.artCodes(anfrage),
+        String kennung = ErfassungPrompt.hash(systemPrompt, schemaKennung, ki.artCodes(anfrage),
                 ErfassungPrompt.BILDWEG);
         if (!ErfassungPrompt.GATE_KENNUNG.equals(kennung)) {
-            LOG.warnf("KI-Vorschlag für Dokument %s mit Prompt %s statt %s aus Gate 0 (Mandantenname oder Arten "
+            LOG.warnf("KI-Vorschlag für Dokument %s mit Prompt %s statt %s aus dem Gate (Mandantenname oder Arten "
                     + "weichen ab)", eingabe.dokumentId(), kennung, ErfassungPrompt.GATE_KENNUNG);
         }
         String verbrauchszweck = eingabe.steuerNachlauf()
                 ? KiVerbrauchPort.STEUER_NACHLAUF : KiVerbrauchPort.ERFASSUNG;
+        if (!darfAufrufen(eingabe)) {
+            return rueckfall;
+        }
         KiPort.Antwort antwort = aufrufen(anfrage, verbrauchszweck, eingabe.steuerNachlauf());
         if (antwort instanceof KiPort.Schemafehler) {
+            if (!darfAufrufen(eingabe)) {
+                return rueckfall;
+            }
             antwort = aufrufen(anfrage.nachfrage(NACHFRAGE_GRUND), verbrauchszweck, eingabe.steuerNachlauf());
         }
         return switch (antwort) {
@@ -239,9 +269,13 @@ public class MetadatenExtraktion {
                         g.vorschlag(), qr, eingabe.text(), mandant, alleArten, klassifikationen, eingabe.eingang(),
                         Merkmale.Frist.cpu(musterZeitgrenze));
                 bearbeitung.abgebrochen().forEach(nr -> LOG.warnf(
-                        "Belegnummer-Muster %d für Dokument %s nach %s abgebrochen, gilt als nicht zutreffend", nr,
+                        "Dokumentart-Muster %d für Dokument %s nach %s abgebrochen, gilt als nicht zutreffend", nr,
                         eingabe.dokumentId(), musterZeitgrenze));
                 Vorschlag vorschlag = bearbeitung.vorschlag();
+                if (vorschlag.qr() != null) {
+                    LOG.infof("Swiss QR Code von Dokument %s: Anzahl %d, Grund %s", eingabe.dokumentId(),
+                            vorschlag.qr().anzahl(), vorschlag.qr().grund());
+                }
                 LOG.infof("KI-Vorschlag für Dokument %s (Prompt %s, Nachbearbeitung %s, QR %s, Bildweg %s)",
                         eingabe.dokumentId(), kennung, VorschlagNachbearbeitung.FASSUNG,
                         qr.isPresent(), bild.isPresent());
@@ -251,14 +285,150 @@ public class MetadatenExtraktion {
             case KiPort.Schemafehler s -> {
                 LOG.warnf("KI-Vorschlag für Dokument %s ohne Ergebnis: auch die Nachfrage ausserhalb des Schemas (%s)",
                         eingabe.dokumentId(), s.grund());
-                yield dateinameVorschlag;
+                yield rueckfall;
             }
             case KiPort.Ausfall a -> throw new KiAusfall(eingabe.dokumentId(), a.grund());
             case KiPort.OhneZugang o -> {
                 LOG.warnf("KI-Vorschlag für Dokument %s ohne Ergebnis: kein Token für das Sprachmodell",
                         eingabe.dokumentId());
-                yield dateinameVorschlag;
+                yield rueckfall;
             }
+        };
+    }
+
+    private boolean darfAufrufen(Eingabe eingabe) {
+        return eingabe.probeLauf().map(lauf -> proben != null
+                        && proben.darfAufrufen(eingabe.mandant(), lauf, eingabe.dokumentId()))
+                .orElseGet(() -> konfiguration.aktuell().kiTexte().kiFreigegeben());
+    }
+
+    /** Bearbeitet den mitgelieferten Rohvorschlag ohne Modellaufruf und ohne KI-Freigabe nach. */
+    public Optional<Vorschlag> lokalVorschlagen(Eingabe eingabe, Rohvorschlag roh) {
+        Konfiguration konfig = konfiguration.aktuell();
+        List<ArtEintrag> alleArten = arten(konfig, zusatzSchema);
+        List<ArtEintrag> kiArten = alleArten.stream().filter(ArtEintrag::kiVorschlag).toList();
+        Set<String> eigeneArten = alleArten.stream().filter(ArtEintrag::selbstAusgestellt)
+                .map(ArtEintrag::code).collect(Collectors.toUnmodifiableSet());
+        MandantEinstellungen.Werte werte = einstellungen.lesen(eingabe.mandant());
+        ErfassungMandant mandant = new ErfassungMandant(werte.name(), konfig.einstellungen().kennungen().uid(),
+                konfig.einstellungen().kennungen().ibans(), eigeneArten,
+                alleArten.stream().flatMap(art -> art.belegnummerMuster().stream()).toList());
+        List<KiKlassifikation> klassifikationen = klassifikationen(konfig, kiArten);
+        VorschlagNachbearbeitung.Ergebnis ergebnis = VorschlagNachbearbeitung.bearbeiteMitProtokoll(
+                roh, eingabe.qr(), eingabe.text(), mandant, kiArten, klassifikationen, eingabe.eingang(),
+                Merkmale.Frist.cpu(musterZeitgrenze), true,
+                alleArten.stream().anyMatch(a -> a.gruppen().contains("finanz")));
+        ergebnis.abgebrochen().forEach(nr -> LOG.warnf(
+                "Belegnummer-Muster %d für Dokument %s nach %s abgebrochen, gilt als nicht zutreffend", nr,
+                eingabe.dokumentId(), musterZeitgrenze));
+        Vorschlag v = ergebnis.vorschlag();
+        boolean qrPartner = "QR".equals(v.herkunft().get("partnerName"));
+        boolean dateinamePartner = eingabe.dateinameRegel().map(t -> t.felder().get("partner"))
+                .isPresent();
+        String partner = v.partnerName();
+        boolean partnerVorhanden = partner != null && !partner.isBlank();
+        Map<Feld, BigDecimal> sicherheit = new EnumMap<>(Feld.class);
+        sicherheit.putAll(v.sicherheit());
+        Map<String, String> herkunft = new LinkedHashMap<>(v.herkunft());
+        if (ergebnis.artAusRohvorschlag()) {
+            setzen(herkunft, "art", v.art());
+        }
+        setzen(herkunft, "titel", v.titel());
+        setzen(herkunft, "datum", v.datum());
+        setzen(herkunft, "partnerName", partner);
+        setzen(herkunft, "belegnummer", v.belegnummer());
+        setzen(herkunft, "richtung", v.richtung());
+        setzen(herkunft, "betrag", v.betrag());
+        setzen(herkunft, "waehrung", v.waehrung());
+        setzen(herkunft, "faelligkeit", v.faelligkeit());
+        setzen(herkunft, "qrReferenz", v.qrReferenz());
+        if (dateinamePartner || !partnerVorhanden) {
+            herkunft.remove("partnerUid");
+            herkunft.remove("partnerIban");
+            herkunft.remove("partnerEmail");
+        } else if (!qrPartner) {
+            setzen(herkunft, "partnerUid", v.partnerUid());
+            setzen(herkunft, "partnerIban", v.partnerIban());
+            setzen(herkunft, "partnerEmail", v.partnerEmail());
+        }
+        if (!v.tags().isEmpty()) {
+            herkunft.put("tags", "LOKAL");
+        }
+        v.dynamischeWerte().keySet().forEach(feld -> herkunft.put(feld, "LOKAL"));
+        Vorschlag lokal = new Vorschlag(v.art(), v.titel(), v.datum(), partner,
+                dateinamePartner || !partnerVorhanden || qrPartner && !v.herkunft().containsKey("partnerUid")
+                        ? null : v.partnerUid(),
+                dateinamePartner || !partnerVorhanden ? null : v.partnerIban(),
+                qrPartner || dateinamePartner || !partnerVorhanden ? null : v.partnerEmail(),
+                v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(), v.qrReferenz(),
+                v.vertraulichkeit(), v.tags(), sicherheit, v.mandantIstAussteller(), v.umstufung(),
+                v.dynamischeWerte(), v.dynamischeSicherheit(), herkunft, v.bittePruefen(), List.of(), v.qr(),
+                v.qrCode());
+        return DateinamenAbgleich.anwenden(Optional.of(lokal), eingabe.dateinameRegel(), eingabe.text());
+    }
+
+    private static void setzen(Map<String, String> herkunft, String name, Object wert) {
+        if (wert != null) {
+            herkunft.putIfAbsent(name, "LOKAL");
+        }
+    }
+
+    private record Aufbau(List<ArtEintrag> alleArten, List<ArtEintrag> arten, ErfassungMandant mandant,
+                          List<KiKlassifikation> klassifikationen) {
+    }
+
+    private Aufbau aufbau(Konfiguration konfig, MandantCode code) {
+        MandantEinstellungen.Werte werte = einstellungen.lesen(code);
+        List<ArtEintrag> alleArten = arten(konfig, zusatzSchema);
+        Set<String> eigeneArten = alleArten.stream().filter(ArtEintrag::selbstAusgestellt)
+                .map(ArtEintrag::code).collect(Collectors.toUnmodifiableSet());
+        List<ArtEintrag> arten = ErfassungPrompt.schemaArten(
+                alleArten.stream().filter(ArtEintrag::kiVorschlag).toList(), eigeneArten);
+        ErfassungMandant mandant = new ErfassungMandant(werte.name(), konfig.einstellungen().kennungen().uid(),
+                konfig.einstellungen().kennungen().ibans(), eigeneArten,
+                alleArten.stream().flatMap(art -> art.belegnummerMuster().stream()).toList());
+        return new Aufbau(alleArten, arten, mandant, klassifikationen(konfig, arten));
+    }
+
+    /** Ergebnis von {@link #rohvorschlag}: der Rohvorschlag nur bei {@link Status#GUELTIG}. */
+    public record LokaleAntwort(Status status, Rohvorschlag roh, String modell) {
+        public enum Status {
+            GUELTIG, OHNE_ERGEBNIS, KEINE_ART, KEIN_ZUGANG
+        }
+    }
+
+    /**
+     * Rohvorschlag für die lokale Auswertung (Spec 09, Req 17.8): derselbe Prompt und dasselbe Antwortschema wie
+     * {@link #vorschlagen}, unabhängig von der KI-Freigabe, ohne Korrekturbeispiele, ohne Steuerkategorien, ohne
+     * Eintrag in {@code ki_verbrauch} und ohne Nachbearbeitung; ein Aufruf, bei ungültiger Antwort eine Nachfrage.
+     *
+     * @throws KiAusfall wenn das Modell nicht antwortete
+     */
+    public LokaleAntwort rohvorschlag(Eingabe eingabe) {
+        Aufbau aufbau = aufbau(konfiguration.aktuell(), eingabe.mandant());
+        if (aufbau.arten().isEmpty()) {
+            return new LokaleAntwort(LokaleAntwort.Status.KEINE_ART, null, null);
+        }
+        Optional<QrDaten> qr = eingabe.qr();
+        String systemPrompt = ErfassungPrompt.system(aufbau.mandant().name(),
+                ErfassungPrompt.artListe(aufbau.arten(), aufbau.mandant().eigeneArten(), aufbau.mandant().name()),
+                konfiguration.aktuell().kiTexte().rolle(), konfiguration.aktuell().kiTexte().feldregeln(),
+                aufbau.klassifikationen(), List.of(), false);
+        Optional<Seitenbild> bild = eingabe.bild();
+        String text = bild.isPresent() ? "" : ErfassungPrompt.gekuerzt(eingabe.text());
+        KiPort.Anfrage anfrage = new KiPort.Anfrage(systemPrompt, ErfassungPrompt.qr(qr), text,
+                bild.map(Seitenbild::jpeg), bild.map(Seitenbild::seiten).orElse(0), Optional.empty(), "",
+                aufbau.arten(), aufbau.klassifikationen(), List.of());
+        KiPort.Antwort antwort = ki.metadaten(anfrage);
+        if (antwort instanceof KiPort.Schemafehler) {
+            antwort = ki.metadaten(anfrage.nachfrage(NACHFRAGE_GRUND));
+        }
+        return switch (antwort) {
+            case KiPort.Gueltig g -> new LokaleAntwort(LokaleAntwort.Status.GUELTIG, g.vorschlag(),
+                    g.verbrauch().modell());
+            case KiPort.Schemafehler s -> new LokaleAntwort(LokaleAntwort.Status.OHNE_ERGEBNIS, null, null);
+            case KiPort.Ausfall a -> throw new KiAusfall(eingabe.dokumentId(), a.grund());
+            case KiPort.OhneZugang o -> new LokaleAntwort(LokaleAntwort.Status.KEIN_ZUGANG, null, null);
         };
     }
 
@@ -287,7 +457,8 @@ public class MetadatenExtraktion {
         return new Vorschlag(v.art(), v.titel(), v.datum(), v.partnerName(), v.partnerUid(), v.partnerIban(),
                 v.partnerEmail(), v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(),
                 v.qrReferenz(), v.vertraulichkeit(), v.tags(), v.sicherheit(), v.mandantIstAussteller(),
-                v.umstufung(), v.dynamischeWerte(), v.dynamischeSicherheit(), v.herkunft(), v.bittePruefen(), geprueft);
+                v.umstufung(), v.dynamischeWerte(), v.dynamischeSicherheit(), v.herkunft(), v.bittePruefen(), geprueft,
+                v.qr(), v.qrCode());
     }
 
     private static BigDecimal steuerbetrag(BigDecimal wert) {
@@ -316,7 +487,7 @@ public class MetadatenExtraktion {
                         art.fremdbelegArt(), art.ohneZahlungsdatenArt(), art.kiFelder(), art.kiHinweise(),
                         art.reihenfolge(), art.zusatzSchema(), art.zusatzFeldTypen(),
                         art.klassifikationen().stream().map(k -> k.klassifikation()).toList(),
-                        zusatzSchema.feldBeschreibungen(art.zusatzSchema())))
+                        zusatzSchema.feldBeschreibungen(art.zusatzSchema()), art.qrReferenzMuster()))
                 .toList();
     }
 

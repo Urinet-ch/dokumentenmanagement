@@ -24,28 +24,251 @@ env:
   APP: archiv
   HOST_ARCHIV: archiv.apps.urinet.ch
   HOST_AUTH: archiv-auth.apps.urinet.ch
-  # Speicherbudget Stufe A aus tech.md (1150 MiB, geändert 21.11.2026, Entscheid Fabian: Keycloak 550m; davor 1000 MiB seit 13.11.2026, 900 MiB); liegt compose.yml darüber,
-  # gilt Req 16.18 (kein Deploy auf Stufe A)
-  BUDGET_MEM_MIB: '2144'
-  BUDGET_CPUS: '1.6'
+  # Speicherbudget Stufe A aus tech.md (3040 MiB / 1.7 CPU, Entscheid Fabian 12.12.2026); Compose-Spitze entspricht dem Budget,
+  # gilt Req 16.18 (kein Deploy bei Budgetüberschreitung)
+  BUDGET_MEM_MIB: '3040'
+  BUDGET_CPUS: '1.7'
   # Eingeführt, als Push auf main ohne CI lief (Entscheid Fabian 11.11.2026, PR #50; seit PR #58 läuft ci.yml wieder auf
   # Push nach main, und Regel 3 des Nachweises braucht diesen Lauf): Bis zum Vortag dieses Datums gilt auch die grüne
   # PR-CI des Squash-Merges mit gleichem Stand; ab dann nur noch ein Lauf auf dem Commit (Review PR #42, S1)
   PR_CI_BIS: '2026-12-01'
 
+# Zwei Jobs (42.6, W2): «bauen» baut die Images ohne Umgebung und ohne Geheimnisse, «deploy» prüft die Summe, schnürt das
+# Bundle und liefert aus. «deploy» baut nichts: kein npm, kein Maven, kein docker build, keine Caches.
 jobs:
+  bauen:
+    name: Images bauen
+    # Nur main oder ein Release-Tag; ohne die Variable DEPLOY_AKTIV=true läuft nichts
+    # (Schalter statt Betriebswert: 42.6, W1)
+    if: vars.DEPLOY_AKTIV == 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      artefakt: ${{ steps.packen.outputs.artefakt }}
+      summe: ${{ steps.packen.outputs.summe }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Bewusst ohne Caches, auch nicht lesend: Was ausgeliefert wird, entsteht nur aus dem Stand des Commits und frisch
+      # geladenen Abhängigkeiten (42.6, W2). Kostet wenige Minuten je Deploy. setup-node schaltet den
+      # Cache sonst wegen «packageManager» in package.json selbst ein.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Archiv bauen (Quarkus mit PWA über Quinoa)
+        run: |
+          (cd frontend && npm ci)
+          # Tests liefen in der CI für diesen Stand (den Nachweis prüft der Job «deploy»)
+          # Maven Central weist Downloads sporadisch mit HTTP 429 ab: bis zu 3 Versuche mit Pause
+          for versuch in 1 2 3; do
+            mvn -B -ntp -f backend/pom.xml package -DskipTests && break
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
+            sleep $((versuch * 45))
+          done
+
+      - name: Scan-Eingang SFTP bauen
+        run: |
+          for versuch in 1 2 3; do
+            mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package -DskipTests && break
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
+            sleep $((versuch * 45))
+          done
+
+      - name: Images bauen
+        id: images
+        run: |
+          kurz=${GITHUB_SHA::7}
+          version() { sed -n 's/^FROM [^:]*:\([^@ ]*\)@sha256:.*/\1/p' "$1" | head -n1; }
+          db_tag="db-$(version deploy/infomaniak/db/Dockerfile)-$kurz"
+          kc_tag="kc-$(version deploy/infomaniak/keycloak/Dockerfile)-$kurz"
+          sftp_tag="sftp-$(version deploy/infomaniak/sftp/Dockerfile)-$kurz"
+          werkzeuge_tag="werkzeuge-$kurz"
+          docker build -q -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$kurz" backend
+          docker build -q --target werkzeuge -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$werkzeuge_tag" backend/src/main/docker
+          docker build -q -t "$APP:$db_tag" deploy/infomaniak/db
+          docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t "$APP:$kc_tag" deploy
+          docker build -q -t "$APP:$sftp_tag" deploy/infomaniak/sftp
+          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag $APP:$werkzeuge_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Images packen
+        id: packen
+        env:
+          TAGS: ${{ steps.images.outputs.tags }}
+          # Versuch im Namen: «Re-run all jobs» lädt sonst unter einem schon vergebenen Namen hoch
+          ARTEFAKT: deploy-images-${{ github.run_attempt }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/images"
+          # read -a statt Wortaufteilung ohne Anführungszeichen (die Tags enthalten keine Leerzeichen)
+          read -r -a tags <<< "$TAGS"
+          docker save "${tags[@]}" -o "$RUNNER_TEMP/images/image.tar"
+          summe=$(sha256sum "$RUNNER_TEMP/images/image.tar" | cut -d ' ' -f 1)
+          echo "image.tar: $(du -m "$RUNNER_TEMP/images/image.tar" | cut -f 1) MiB, SHA-256 $summe"
+          echo "artefakt=$ARTEFAKT" >> "$GITHUB_OUTPUT"
+          echo "summe=$summe" >> "$GITHUB_OUTPUT"
+
+      # Das Repo ist öffentlich, das Artefakt ist es für angemeldete Personen auch: Es enthält nur Images aus öffentlichem
+      # Code, keine Betriebswerte (die kommen erst im Job «deploy» ins Bundle). 1 Tag ist die kürzeste Aufbewahrung.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.packen.outputs.artefakt }}
+          path: ${{ runner.temp }}/images/image.tar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+
   deploy:
     name: Deploy Stufe A
-    # Nur main oder ein Release-Tag; ohne Server-Variable läuft nichts
-    if: vars.INFOMANIAK_HOST != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    # Läuft nur nach erfolgreichem «bauen»; dessen Bedingung (Schalter, main oder Release-Tag) gilt damit auch hier
+    needs: bauen
     runs-on: ubuntu-24.04
+    environment: produktion
     timeout-minutes: 45
     steps:
+      - name: Deploy-Log-Maskierung
+        env:
+          HOST_ARCHIV: ${{ env.HOST_ARCHIV }}
+          HOST_AUTH: ${{ env.HOST_AUTH }}
+          # Betriebswerte nur als Geheimnisse der Umgebung «produktion», nie als GitHub-Variable (42.6, W1); dieser
+          # Schritt maskiert zusätzlich ihre Teile (einzelne Adressen, Netze, Zeilen)
+          INFOMANIAK_HOST: ${{ secrets.INFOMANIAK_HOST }}
+          KNOWN_HOSTS: ${{ secrets.INFOMANIAK_KNOWN_HOSTS }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ARCHIV_ALARM_EMPFAENGER_URINET: ${{ secrets.ARCHIV_ALARM_EMPFAENGER_URINET }}
+          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ secrets.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ secrets.ARCHIV_SFTP_ALLOWED_CIDRS }}
+          SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
+          ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
+          ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
+          ARCHIV_DB_APP: ${{ secrets.ARCHIV_DB_APP }}
+          KEYCLOAK_DB: ${{ secrets.KEYCLOAK_DB }}
+          KEYCLOAK_ADMIN: ${{ secrets.KEYCLOAK_ADMIN }}
+          S3_APP_ZUGANG_ID: ${{ secrets.S3_APP_ZUGANG_ID }}
+          S3_APP_ZUGANG_GEHEIMNIS: ${{ secrets.S3_APP_ZUGANG_GEHEIMNIS }}
+          INFOMANIAK_AI_TOKEN: ${{ secrets.INFOMANIAK_AI_TOKEN }}
+          ARCHIV_MANIFEST_KEY: ${{ secrets.ARCHIV_MANIFEST_KEY }}
+          ARCHIV_API_TOKEN_PEPPER: ${{ secrets.ARCHIV_API_TOKEN_PEPPER }}
+          ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
+          ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
+          ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
+          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
+          ARCHIV_SMTP_PASSWORT: ${{ secrets.ARCHIV_SMTP_PASSWORT }}
+          NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
+          KEYCLOAK_VERWALTUNG_SECRET: ${{ secrets.KEYCLOAK_VERWALTUNG_SECRET }}
+          KEYCLOAK_SMTP_PASSWORT: ${{ secrets.KEYCLOAK_SMTP_PASSWORT }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          SECRET_DATEINAMEN: |
+            archiv_db_postgres
+            archiv_db_owner
+            archiv_db_app
+            keycloak_db
+            keycloak_admin
+            s3_app_zugang_id
+            s3_app_zugang_geheimnis
+            infomaniak_ai_token
+            archiv_manifest_key
+            archiv_api_token_pepper
+            archiv_sftp_hostkey
+            archiv_sftp_schluessel
+            archiv_data_key
+            archiv_data_key_vorher
+            archiv_smtp_passwort
+            namenssperre_salz
+            keycloak_verwaltung_secret
+            keycloak_smtp_passwort
+            google_client_id
+            google_client_secret
+            archiv_db_owner_scram
+            archiv_db_app_scram
+            keycloak_db_scram
+        run: |
+          maskiere() {
+            local wert="$1" zeile teil
+            while IFS= read -r zeile || [ -n "$zeile" ]; do
+              [ -n "$zeile" ] || continue
+              zeile=${zeile//'%'/'%25'}
+              zeile=${zeile//$'\r'/'%0D'}
+              echo "::add-mask::$zeile"
+              local -a teile=()
+              IFS=$' \t,' read -r -a teile <<< "$zeile"
+              for teil in "${teile[@]}"; do
+                [ -n "$teil" ] || continue
+                echo "::add-mask::$teil"
+              done
+            done <<< "$wert"
+          }
+          for wert in \
+            "$HOST_ARCHIV" \
+            "$HOST_AUTH" \
+            "$INFOMANIAK_HOST" \
+            "$KNOWN_HOSTS" \
+            "$ANDERE_APPS" \
+            "$ARCHIV_ALARM_EMPFAENGER_URINET" \
+            "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" \
+            "$ARCHIV_SFTP_ALLOWED_CIDRS" \
+            "$SSH_KEY" \
+            "$ARCHIV_DB_POSTGRES" \
+            "$ARCHIV_DB_OWNER" \
+            "$ARCHIV_DB_APP" \
+            "$KEYCLOAK_DB" \
+            "$KEYCLOAK_ADMIN" \
+            "$S3_APP_ZUGANG_ID" \
+            "$S3_APP_ZUGANG_GEHEIMNIS" \
+            "$INFOMANIAK_AI_TOKEN" \
+            "$ARCHIV_MANIFEST_KEY" \
+            "$ARCHIV_API_TOKEN_PEPPER" \
+            "$ARCHIV_SFTP_HOSTKEY" \
+            "$ARCHIV_SFTP_SCHLUESSEL" \
+            "$ARCHIV_DATA_KEY" \
+            "$ARCHIV_DATA_KEY_VORHER" \
+            "$ARCHIV_SMTP_PASSWORT" \
+            "$NAMENSSPERRE_SALZ" \
+            "$KEYCLOAK_VERWALTUNG_SECRET" \
+            "$KEYCLOAK_SMTP_PASSWORT" \
+            "$GOOGLE_CLIENT_ID" \
+            "$GOOGLE_CLIENT_SECRET"; do
+            maskiere "$wert"
+          done
+          maskiere "$SECRET_DATEINAMEN"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # ganze Historie für die Prüfung «Commit liegt auf main»
           fetch-depth: 0
+
+      - name: Betriebswerte vorhanden
+        env:
+          INFOMANIAK_HOST: ${{ secrets.INFOMANIAK_HOST }}
+          INFOMANIAK_KNOWN_HOSTS: ${{ secrets.INFOMANIAK_KNOWN_HOSTS }}
+          INFOMANIAK_ANDERE_APPS_HEALTH: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ARCHIV_ALARM_EMPFAENGER_URINET: ${{ secrets.ARCHIV_ALARM_EMPFAENGER_URINET }}
+          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ secrets.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ secrets.ARCHIV_SFTP_ALLOWED_CIDRS }}
+        run: |
+          # Vor allen anderen Prüfungen und vor jedem Zugriff auf den Server; die Meldung nennt nur den Namen
+          fehlt=0
+          for name in INFOMANIAK_HOST INFOMANIAK_KNOWN_HOSTS INFOMANIAK_ANDERE_APPS_HEALTH \
+            ARCHIV_ALARM_EMPFAENGER_URINET ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE ARCHIV_SFTP_ALLOWED_CIDRS; do
+            wert="${!name}"
+            # nur Leerraum zählt als fehlend
+            if [ -z "${wert//[[:space:]]/}" ]; then
+              echo "::error::$name fehlt (Secret der Umgebung «produktion» setzen); kein Deploy."; fehlt=1
+            fi
+          done
+          exit "$fehlt"
 
       - name: Commit liegt auf main
         run: |
@@ -57,7 +280,9 @@ jobs:
 
       - name: Speicherbudget Stufe A (Req 16.18)
         env:
-          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
+          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ secrets.ARCHIV_SFTP_ALLOWED_CIDRS }}
+          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ secrets.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+          ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
         run: |
           docker compose -p "$APP" -f deploy/infomaniak/compose.yml config --format json \
             | python3 .github/scripts/pruefe-speicherbudget.py "$BUDGET_MEM_MIB" "$BUDGET_CPUS"
@@ -74,25 +299,74 @@ jobs:
       - name: Geheimnisse und Variablen vorhanden
         env:
           SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          KNOWN_HOSTS: ${{ secrets.INFOMANIAK_KNOWN_HOSTS }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
           ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
           ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
           ARCHIV_DB_APP: ${{ secrets.ARCHIV_DB_APP }}
+          ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}
           KEYCLOAK_DB: ${{ secrets.KEYCLOAK_DB }}
           KEYCLOAK_ADMIN: ${{ secrets.KEYCLOAK_ADMIN }}
           S3_APP_ZUGANG_ID: ${{ secrets.S3_APP_ZUGANG_ID }}
           S3_APP_ZUGANG_GEHEIMNIS: ${{ secrets.S3_APP_ZUGANG_GEHEIMNIS }}
           INFOMANIAK_AI_TOKEN: ${{ secrets.INFOMANIAK_AI_TOKEN }}
           ARCHIV_MANIFEST_KEY: ${{ secrets.ARCHIV_MANIFEST_KEY }}
+          ARCHIV_API_TOKEN_PEPPER: ${{ secrets.ARCHIV_API_TOKEN_PEPPER }}
           ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
+          ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
+          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
           NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
           KEYCLOAK_VERWALTUNG_SECRET: ${{ secrets.KEYCLOAK_VERWALTUNG_SECRET }}
           KEYCLOAK_SMTP_PASSWORT: ${{ secrets.KEYCLOAK_SMTP_PASSWORT }}
         run: |
           fehlt=0
           pruefe() { if [ -z "$2" ]; then echo "::error::$1 fehlt (Secret bzw. Variable im Repo setzen)"; fehlt=1; fi; }
+          # Mehrzeilige Schlüsseldateien: Ein auf eine Zeile geschrumpfter oder abgeschnittener
+          # Wert liess am 13.12.2026 den SFTP-Dienst in einer Neustartschleife laufen. Darum die
+          # Struktur prüfen (der Inhalt wird nie ausgegeben): jeder Block steht auf eigenen
+          # Zeilen (BEGIN, Base64, END), und das Base64 beginnt mit «openssh-key-v1».
+          pruefe_pem() {
+            local name="$1" wert="$2" bloecke
+            bloecke="$(printf '%s\n' "$wert" | awk '
+              /^-----BEGIN OPENSSH PRIVAT[E] KEY-----[[:space:]]*$/ { if (innen) bad = 1; innen = 1; zeilen = 0; next }
+              /^-----END OPENSSH PRIVAT[E] KEY-----[[:space:]]*$/ { if (!innen || zeilen < 2) bad = 1; innen = 0; n++; next }
+              innen { if ($0 !~ /^[A-Za-z0-9+\/=]+[[:space:]]*$/) bad = 1; zeilen++; next }
+              $0 !~ /^[[:space:]]*$/ { bad = 1 }
+              END { if (innen || n < 1) bad = 1; print bad ? "BAD" : n }')"
+            if [ "$bloecke" = "BAD" ] ||
+               [ "$(printf '%s\n' "$wert" | awk '/^-----BEGIN/ {i=1; next} /^-----END/ {exit} i {printf "%s", $0}' | head -c 24 | base64 -d 2>/dev/null | head -c 14)" != "openssh-key-v1" ]; then
+              echo "::error::$name ist kein vollständiger OpenSSH-Schlüssel (BEGIN, Base64-Zeilen, END je auf eigener Zeile, nichts abgeschnitten)"; fehlt=1
+            fi
+          }
+          if [ -n "$SSH_KEY" ]; then pruefe_pem INFOMANIAK_SSH_KEY "$SSH_KEY"; fi
+          if [ -n "$ARCHIV_SFTP_HOSTKEY" ]; then pruefe_pem ARCHIV_SFTP_HOSTKEY "$ARCHIV_SFTP_HOSTKEY"; fi
+          # ARCHIV_SFTP_SCHLUESSEL ist der öffentliche Schlüssel des Scanners (je Zeile «name ssh-… base64»), kein privater.
+          if [ -n "$ARCHIV_SFTP_SCHLUESSEL" ] &&
+             ! printf '%s\n' "$ARCHIV_SFTP_SCHLUESSEL" | awk 'NF { n++; if ($0 !~ /^[A-Za-z0-9._-]+ (ssh-[a-z0-9-]+|ecdsa-sha2-nistp[0-9]+) [A-Za-z0-9+\/=]+( .*)?$/) bad = 1 } END { exit (bad || n < 1) }'; then
+            echo "::error::ARCHIV_SFTP_SCHLUESSEL muss mindestens eine Zeile «name ssh-… base64» (öffentlicher Schlüssel) enthalten"; fehlt=1
+          fi
+          scan_mandanten="${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}"
+          if ! printf '%s\n' "$ARCHIV_SFTP_SCHLUESSEL" | awk -v mapping="$scan_mandanten" '
+            BEGIN {
+              anzahl = split(mapping, eintraege, ",")
+              for (i = 1; i <= anzahl; i++) {
+                if (split(eintraege[i], paar, "=") != 2 ||
+                    paar[1] !~ /^scan-[a-z0-9]+(-[a-z0-9]+)*$/ ||
+                    paar[2] !~ /^[a-z0-9]+(-[a-z0-9]+)*$/) {
+                  bad = 1
+                  continue
+                }
+                if (benutzer[paar[1]]++) bad = 1
+              }
+            }
+            NF { if ($1 in benutzer) schluessel[$1] = 1 }
+            END {
+              for (name in benutzer) if (!(name in schluessel)) bad = 1
+              exit bad
+            }'; then
+            echo "::error::ARCHIV_SCAN_MANDANTEN muss gültige Zuordnungen mit einem Schlüssel je Benutzer enthalten"; fehlt=1
+          fi
           pruefe INFOMANIAK_SSH_KEY "$SSH_KEY"
           pruefe INFOMANIAK_KNOWN_HOSTS "$KNOWN_HOSTS"
           pruefe INFOMANIAK_ANDERE_APPS_HEALTH "$ANDERE_APPS"
@@ -105,54 +379,89 @@ jobs:
           pruefe S3_APP_ZUGANG_GEHEIMNIS "$S3_APP_ZUGANG_GEHEIMNIS"
           pruefe INFOMANIAK_AI_TOKEN "$INFOMANIAK_AI_TOKEN"
           pruefe ARCHIV_MANIFEST_KEY "$ARCHIV_MANIFEST_KEY"
+          pruefe ARCHIV_API_TOKEN_PEPPER "$ARCHIV_API_TOKEN_PEPPER"
           pruefe ARCHIV_SFTP_HOSTKEY "$ARCHIV_SFTP_HOSTKEY"
           pruefe ARCHIV_SFTP_SCHLUESSEL "$ARCHIV_SFTP_SCHLUESSEL"
           pruefe NAMENSSPERRE_SALZ "$NAMENSSPERRE_SALZ"
           pruefe KEYCLOAK_VERWALTUNG_SECRET "$KEYCLOAK_VERWALTUNG_SECRET"
           pruefe KEYCLOAK_SMTP_PASSWORT "$KEYCLOAK_SMTP_PASSWORT"
-          # Format: Die Migration der Namenssperre und der Start der API brechen sonst erst nach Minuten ab (Deploy 22./23.11.2026)
-          if [ -n "$NAMENSSPERRE_SALZ" ] && [ "$(printf '%s' "$NAMENSSPERRE_SALZ" | tr -d '[:space:]' | base64 -d 2>/dev/null | wc -c | tr -d ' ')" != 32 ]; then
-            echo "::error::NAMENSSPERRE_SALZ muss Standard-Base64 für genau 32 Bytes sein (openssl rand -base64 32)"; fehlt=1
+          pruefe_32() {
+            local wert="$2"
+            wert="${wert#"${wert%%[![:space:]]*}"}"
+            wert="${wert%"${wert##*[![:space:]]}"}"
+            if [[ ! "$wert" =~ ^[A-Za-z0-9+/]{43}=$ ]] ||
+               ! groesse="$(set -o pipefail; printf '%s' "$wert" | base64 -d 2>/dev/null | wc -c)" ||
+               [ "$groesse" -ne 32 ]; then
+              echo "::error::$1 muss Standard-Base64 für genau 32 Bytes sein (openssl rand -base64 32)"; fehlt=1
+            fi
+          }
+          if [ -n "$NAMENSSPERRE_SALZ" ]; then
+            pruefe_32 NAMENSSPERRE_SALZ "$NAMENSSPERRE_SALZ"
+          fi
+          # Ohne Präfix gilt Version 1; nur der Base64-Teil wird auf 32 Bytes geprüft.
+          pruefe_datenschluessel() {
+            local name="$1" wert="$2" version=1
+            wert="${wert#"${wert%%[![:space:]]*}"}"
+            wert="${wert%"${wert##*[![:space:]]}"}"
+            if [[ "$wert" == *:* ]]; then
+              version="${wert%%:*}"
+              wert="${wert#*:}"
+              if [[ ! "$version" =~ ^[0-9]{1,10}$ ]] ||
+                 [ "$((10#$version))" -lt 1 ] || [ "$((10#$version))" -gt 2147483647 ]; then
+                echo "::error::$name hat eine ungültige Version"; fehlt=1; return
+              fi
+              version=$((10#$version))
+            fi
+            pruefe_32 "$name" "$wert"
+            if [ "$name" = ARCHIV_DATA_KEY ]; then aktuelle_version="$version"
+            else vorherige_version="$version"; fi
+          }
+          aktuelle_version= vorherige_version=
+          if [ -n "$ARCHIV_DATA_KEY" ]; then
+            pruefe_datenschluessel ARCHIV_DATA_KEY "$ARCHIV_DATA_KEY"
+          fi
+          if [ -n "$ARCHIV_DATA_KEY_VORHER" ]; then
+            pruefe_datenschluessel ARCHIV_DATA_KEY_VORHER "$ARCHIV_DATA_KEY_VORHER"
+            if [ -z "$aktuelle_version" ] || [ "$aktuelle_version" = "$vorherige_version" ]; then
+              echo "::error::Datenschlüssel benötigen unterschiedliche Versionen und einen aktuellen Schlüssel"; fehlt=1
+            fi
+          fi
+          if [ -n "$ARCHIV_MANIFEST_KEY" ] &&
+             ! (set -o pipefail; printf '%s' "$ARCHIV_MANIFEST_KEY" | openssl pkey -pubout -outform DER 2>/dev/null |
+               openssl asn1parse -inform DER 2>/dev/null | grep 'OBJECT *:ED25519' >/dev/null); then
+            echo "::error::ARCHIV_MANIFEST_KEY muss ein privater Ed25519-Schlüssel im PKCS#8-PEM-Format sein"; fehlt=1
           fi
           exit "$fehlt"
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          name: ${{ needs.bauen.outputs.artefakt }}
+          # ausserhalb des Checkouts: Dateien aus dem Artefakt liegen nie neben den Skripten des Repos
+          path: ${{ runner.temp }}/images
 
-      - name: Archiv bauen (Quarkus mit PWA über Quinoa)
+      - name: Prüfsumme der Images
+        env:
+          # aus dem Ergebnis des Jobs «bauen», nicht aus dem Artefakt
+          SUMME: ${{ needs.bauen.outputs.summe }}
         run: |
-          (cd frontend && npm ci)
-          # Tests liefen in der CI für diesen Stand (Schritt oben)
-          mvn -B -ntp -f backend/pom.xml package -DskipTests
-
-      - name: Scan-Eingang SFTP bauen
-        run: mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package -DskipTests
-
-      - name: Images bauen
-        id: images
-        run: |
-          kurz=${GITHUB_SHA::7}
-          version() { sed -n 's/^FROM [^:]*:\([^@ ]*\)@sha256:.*/\1/p' "$1" | head -n1; }
-          db_tag="db-$(version deploy/infomaniak/db/Dockerfile)-$kurz"
-          kc_tag="kc-$(version deploy/infomaniak/keycloak/Dockerfile)-$kurz"
-          sftp_tag="sftp-$(version deploy/infomaniak/sftp/Dockerfile)-$kurz"
-          docker build -q -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$kurz" backend
-          docker build -q -t "$APP:$db_tag" deploy/infomaniak/db
-          docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t "$APP:$kc_tag" deploy
-          docker build -q -t "$APP:$sftp_tag" deploy/infomaniak/sftp
-          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag" >> "$GITHUB_OUTPUT"
+          umask 077
+          datei="$RUNNER_TEMP/images/image.tar"
+          if [[ ! "$SUMME" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Der Job «bauen» hat keine gültige SHA-256-Summe geliefert; kein Deploy."
+            exit 1
+          fi
+          if [ ! -f "$datei" ] || [ -L "$datei" ] || ! sha256sum --check --strict --status <<< "$SUMME  $datei"; then
+            echo "::error::image.tar fehlt oder stimmt nicht mit der Summe aus dem Job «bauen» überein; kein Deploy."
+            exit 1
+          fi
+          mkdir -p bundle
+          mv "$datei" bundle/image.tar
+          chmod 600 bundle/image.tar
+          echo "SHA-256 von image.tar stimmt: $SUMME"
 
       - name: Bundle schnüren
         env:
-          TAGS: ${{ steps.images.outputs.tags }}
+          ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
           ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
           ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
           ARCHIV_DB_APP: ${{ secrets.ARCHIV_DB_APP }}
@@ -162,10 +471,12 @@ jobs:
           S3_APP_ZUGANG_GEHEIMNIS: ${{ secrets.S3_APP_ZUGANG_GEHEIMNIS }}
           INFOMANIAK_AI_TOKEN: ${{ secrets.INFOMANIAK_AI_TOKEN }}
           ARCHIV_MANIFEST_KEY: ${{ secrets.ARCHIV_MANIFEST_KEY }}
+          ARCHIV_API_TOKEN_PEPPER: ${{ secrets.ARCHIV_API_TOKEN_PEPPER }}
           ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
           # Datenschlüssel für Zugangsdaten in der DB (Spec 02, Mail-Eingang); optional: ohne ihn ist die Datei leer
           # und der Mail-Eingang ruht
+          ARCHIV_DATA_KEY_VORHER: ${{ secrets.ARCHIV_DATA_KEY_VORHER }}
           ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
           # Passwort des Postfachs archiv@urinet.ch für Benachrichtigungen (Aufgabe 5.6, Entscheid Fabian 14.11.2026);
           # optional: ohne es ist die Datei leer, das Archiv startet, und jede Benachrichtigung bleibt beim Log
@@ -178,16 +489,16 @@ jobs:
           # startet, und der Google-Provider bleibt deaktiviert
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          # Empfänger der Benachrichtigungen je Mandant (kein Geheimnis, GitHub-Variable); optional, leer heisst nur Log
-          ARCHIV_ALARM_EMPFAENGER_URINET: ${{ vars.ARCHIV_ALARM_EMPFAENGER_URINET }}
-          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
-          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
+          # Empfänger der Benachrichtigungen, für beide Mandanten; Pflicht (Schritt «Betriebswerte vorhanden»)
+          ARCHIV_ALARM_EMPFAENGER_URINET: ${{ secrets.ARCHIV_ALARM_EMPFAENGER_URINET }}
+          ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV: ${{ vars.ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV }}
+          ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: ${{ vars.ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM }}
+          ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}
+          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ secrets.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ secrets.ARCHIV_SFTP_ALLOWED_CIDRS }}
         run: |
           umask 077
           mkdir -p bundle/secrets
-          # read -a statt Wortaufteilung ohne Anführungszeichen (die Tags enthalten keine Leerzeichen)
-          read -r -a tags <<< "$TAGS"
-          docker save "${tags[@]}" -o bundle/image.tar
           cp deploy/infomaniak/compose.yml bundle/compose.yml
           # Eine Datei je Secret, nur der Wert (deploy-app.sh liest bundle/secrets/<name>)
           schreibe() { printf '%s' "$2" > "bundle/secrets/$1"; }
@@ -200,9 +511,11 @@ jobs:
           schreibe s3_app_zugang_geheimnis "$S3_APP_ZUGANG_GEHEIMNIS"
           schreibe infomaniak_ai_token "$INFOMANIAK_AI_TOKEN"
           schreibe archiv_manifest_key "$ARCHIV_MANIFEST_KEY"
+          schreibe archiv_api_token_pepper "$ARCHIV_API_TOKEN_PEPPER"
           schreibe archiv_sftp_hostkey "$ARCHIV_SFTP_HOSTKEY"
           schreibe archiv_sftp_schluessel "$ARCHIV_SFTP_SCHLUESSEL"
           schreibe archiv_data_key "$ARCHIV_DATA_KEY"
+          schreibe archiv_data_key_vorher "$ARCHIV_DATA_KEY_VORHER"
           schreibe archiv_smtp_passwort "$ARCHIV_SMTP_PASSWORT"
           schreibe namenssperre_salz "$NAMENSSPERRE_SALZ"
           schreibe keycloak_verwaltung_secret "$KEYCLOAK_VERWALTUNG_SECRET"
@@ -211,21 +524,34 @@ jobs:
           schreibe google_client_secret "$GOOGLE_CLIENT_SECRET"
           # .env für die Interpolation in compose.yml (deploy-app.sh übernimmt sie): nur eine einzelne Adresse, sonst
           # bricht das Skript ab (kein Deploy)
-          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS" =~ ^[0-9a-fA-F:.,/]+$ ]]; then
-            echo "::error::ARCHIV_SFTP_ALLOWED_CIDRS fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
-          fi
+          python3 tools/pruefe_deploy_netze.py
           bash .github/scripts/schreibe-env.sh bundle/.env
+          codes="${ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM:-urinet}"
+          if [[ ! "$codes" =~ ^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$ ]]; then
+            echo "::error::Ungültige Mandantenliste für die Geschäftsjahr-Regel; kein Deploy."
+            exit 1
+          fi
+          IFS=',' read -r -a mandanten <<< "$codes"
+          for code in "${mandanten[@]}"; do
+            if [[ ${#code} -gt 40 || "$code" == a-* || "$code" == p-* ]]; then
+              echo "::error::Ungültiger Mandant-Code für die Geschäftsjahr-Regel; kein Deploy."
+              exit 1
+            fi
+          done
+          printf 'ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM=%s\n' "$codes" >> bundle/.env
+          printf 'ARCHIV_WERKZEUGE_IMAGE=%s\n' "$ARCHIV_WERKZEUGE_IMAGE" >> bundle/.env
+          printf 'ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=%s\n' "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" >> bundle/.env
           printf 'ARCHIV_SFTP_ALLOWED_CIDRS=%s\n' "$ARCHIV_SFTP_ALLOWED_CIDRS" >> bundle/.env
           # Die Datenbank sieht nur SCRAM-Verifier, nie die Passwörter der Rollen
           for rolle in archiv_db_owner archiv_db_app keycloak_db; do
             python3 .github/scripts/scram-verifier.py "$rolle" < "bundle/secrets/$rolle" > "bundle/secrets/${rolle}_scram"
           done
-          ls bundle bundle/secrets
+          echo "23 Secret-Dateien geschrieben"
 
       - name: SSH vorbereiten
         env:
           SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
+          KNOWN_HOSTS: ${{ secrets.INFOMANIAK_KNOWN_HOSTS }}
         run: |
           umask 077
           install -d -m 700 ~/.ssh
@@ -234,11 +560,11 @@ jobs:
 
       - name: Andere Apps der VPS vor dem Deploy (Req 16.18)
         env:
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
           fehler=0
           for url in $ANDERE_APPS; do
-            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: $url"; else echo "::error::nicht gesund: $url"; fehler=1; fi
+            if curl -fs -o /dev/null --max-time 15 "$url"; then echo "Prüfung erfolgreich."; else echo "::error::Eine Prüfung ist fehlgeschlagen."; fehler=1; fi
           done
           if [ "$fehler" -ne 0 ]; then
             echo "::error::Eine andere App ist schon vor dem Deploy nicht gesund; kein Deploy, Fabian prüft die VPS."
@@ -248,19 +574,19 @@ jobs:
       - name: Deployen
         id: deploy
         env:
-          HOST: ${{ vars.INFOMANIAK_HOST }}
+          HOST: ${{ secrets.INFOMANIAK_HOST }}
         run: |
           umask 077
           set -o pipefail
           tar -C bundle -cf - . \
             | ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "deploy@$HOST" "deploy $APP" 2>&1 \
-            | tee deploy.log
+            | tee deploy.log > /dev/null
           # Geheimnisse und Images verlassen den Runner nicht weiter
           rm -rf bundle
 
       - name: Container gesund
         env:
-          HOST: ${{ vars.INFOMANIAK_HOST }}
+          HOST: ${{ secrets.INFOMANIAK_HOST }}
         run: |
           umask 077
           # status liefert «compose ps» und Logs; pruefe-container.py wertet nur die Zeilen der Container aus und
@@ -295,8 +621,7 @@ jobs:
           echo "Ausnahmeklassen im Log (Anzahl Klasse):"
           grep -oE '[A-Za-z_][A-Za-z0-9_.]*(Exception|Error)\b' status.txt | sort | uniq -c | sort -rn | head -8 || true
           # Liquibase: nur Changeset-Kennung und SQL-State der gescheiterten Migration (ohne Meldungstext, der Werte enthalten kann)
-          echo "Gescheiterte Changesets im Log:"
-          grep -oE 'Migration failed for changeset [^ ]+' status.txt | sort | uniq -c | head -4 || true
+          echo "Gescheiterte Changesets im Log: $(grep -c 'Migration failed for changeset ' status.txt || true)"
           grep -oE 'SQL State *: *[0-9A-Z]{5}|SQLState[ :=]+[0-9A-Z]{5}' status.txt | sort | uniq -c | head -4 || true
           grep -oE 'Validation Failed|checksum|ValidationFailedException|Unexpected error running Liquibase' status.txt | sort | uniq -c | head -4 || true
           echo "Startversuche der API im Log: $(grep -c 'archiv-api.*started in\|Quarkus .* starting\|Installed features' status.txt || true)"
@@ -315,14 +640,14 @@ jobs:
           code() { curl -s -o /dev/null --max-time 15 -w '%{http_code}' "$1"; }
           warte() {
             for _ in $(seq 1 30); do [ "$(code "$1")" = 200 ] && return 0; sleep 10; done
-            echo "::error::$1 liefert nach 5 Minuten nicht 200"; return 1
+            echo "::error::Öffentliche Prüfung liefert nach 5 Minuten nicht 200"; return 1
           }
           warte "https://$HOST_ARCHIV/q/health/live"
           warte "https://$HOST_AUTH/realms/urinet-archiv/.well-known/openid-configuration"
           fehler=0
           erwarte() {
             ist=$(code "$2")
-            if [ "$ist" = "$1" ]; then echo "ok: $2 → $ist"; else echo "::error::$2 → $ist, erwartet $1"; fehler=1; fi
+            if [ "$ist" = "$1" ]; then echo "Prüfung erfolgreich: $ist"; else echo "::error::Prüfung: $ist, erwartet $1"; fehler=1; fi
           }
           # API ohne Anmeldung, interne Health- und Admin-Pfade nicht öffentlich
           erwarte 401 "https://$HOST_ARCHIV/api/v1/api-tokens"
@@ -335,7 +660,7 @@ jobs:
       - name: Speicherabbrüche des Archivs (Req 16.18)
         id: speicher
         env:
-          HOST: ${{ vars.INFOMANIAK_HOST }}
+          HOST: ${{ secrets.INFOMANIAK_HOST }}
         run: |
           # Nach einer Minute Betrieb: alle Container wieder healthy und seit «Container gesund» nicht neu gestartet
           # (Laufzeit aus «compose ps»; ein cgroup-OOM mit restart: unless-stopped zeigt sich nur so), keine
@@ -360,11 +685,11 @@ jobs:
         id: andere
         if: always() && steps.deploy.outcome != 'skipped'
         env:
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
           fehler=0
           for url in $ANDERE_APPS; do
-            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: $url"; else echo "::error::nicht gesund: $url"; fehler=1; fi
+            if curl -fs -o /dev/null --max-time 15 "$url"; then echo "Prüfung erfolgreich."; else echo "::error::Eine Prüfung ist fehlgeschlagen."; fehler=1; fi
           done
           if [ "$fehler" -ne 0 ]; then
             echo "::error::Req 16.18 eingetreten: Abbruchkriterium 1.10. Fabian informieren; er stoppt die Archiv-Dienste auf der VPS (der Deploy-Befehl kennt kein Stoppen), K5 und Wechsel (5.11) vorziehen."
@@ -372,6 +697,7 @@ jobs:
           exit "$fehler"
 
       - name: Rollback
+        id: rollback
         # Nur wenn der Server den neuen Stand übernommen hat: entweder lief der Deploy durch, oder compose hat
         # schon Container neu erstellt. Ein abgelehnter Deploy hat nichts geändert und braucht keinen Rollback.
         # Tritt 16.18 ein (Speicherabbruch, andere App krank), gilt das Abbruchkriterium aus 1.10 (stoppen), kein
@@ -380,7 +706,7 @@ jobs:
           failure() && steps.deploy.outcome != 'skipped'
           && steps.speicher.outcome != 'failure' && steps.andere.outcome != 'failure'
         env:
-          HOST: ${{ vars.INFOMANIAK_HOST }}
+          HOST: ${{ secrets.INFOMANIAK_HOST }}
           DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
         run: |
           umask 077
@@ -390,16 +716,40 @@ jobs:
           fi
           rc=0
           ssh -i ~/.ssh/deploy -o BatchMode=yes "deploy@$HOST" "rollback $APP" > rollback.log 2>&1 || rc=$?
-          grep -E '^(rollback|  Dienst|kein )' rollback.log || true
+          echo "Rollback-Ausgabe erfasst."
           if grep -q "^kein $APP:previous vorhanden" rollback.log; then
             echo "::error::Deploy fehlgeschlagen; erster Deploy: kein Rollback möglich (kein Vorgänger-Stand). Fabian informieren; er prüft oder stoppt die Archiv-Dienste auf der VPS."
+            exit 1
           elif [ "$rc" -ne 0 ]; then
             echo "::error::Deploy fehlgeschlagen, und der Rollback ist ebenfalls fehlgeschlagen (Exit $rc). Fabian informieren, Zustand auf der VPS prüfen."
+            exit 1
           else
             echo "::error::Deploy fehlgeschlagen, Rollback auf den Vorgänger-Stand ausgeführt."
+            printf 'ausgefuehrt=true\n' >> "$GITHUB_OUTPUT"
           fi
           rm -f rollback.log
 
+      - name: Zustand nach Rollback prüfen
+        if: always() && steps.rollback.outputs.ausgefuehrt == 'true'
+        env:
+          HOST: ${{ secrets.INFOMANIAK_HOST }}
+        run: |
+          umask 077
+          for _ in $(seq 1 40); do
+            ssh -i ~/.ssh/deploy -o BatchMode=yes "deploy@$HOST" "status $APP" 2>/dev/null > rollback-status.txt || true
+            if python3 .github/scripts/pruefe-container.py gesund "$RUNNER_TEMP/rollback-container.json" \
+                < rollback-status.txt > rollback-stand.txt; then
+              cat rollback-stand.txt
+              rm -f rollback-status.txt rollback-stand.txt "$RUNNER_TEMP/rollback-container.json"
+              exit 0
+            fi
+            sleep 15
+          done
+          cat rollback-stand.txt
+          echo "::error::Rollback ausgeführt, aber api, db und kc sind danach nicht alle healthy. Fabian muss den Zustand prüfen."
+          rm -f rollback-status.txt rollback-stand.txt "$RUNNER_TEMP/rollback-container.json"
+          exit 1
+
       - name: Aufräumen
         if: always()
-        run: rm -rf ~/.ssh/deploy bundle deploy.log rollback.log status.txt stand.txt "$RUNNER_TEMP/container.json"
+        run: rm -rf ~/.ssh/deploy bundle deploy.log rollback.log status.txt stand.txt rollback-status.txt rollback-stand.txt "$RUNNER_TEMP/container.json" "$RUNNER_TEMP/rollback-container.json" "$RUNNER_TEMP/images"

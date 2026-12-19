@@ -7,7 +7,7 @@ macht später der Worker des Archivs (Spec 09, Welle 28).
 Der Dienst ist für den produktiven Scan-Eingang ausgelegt. Compose bindet ihn mit Aufgabe 28.3 als `sftp` ein; der
 Deploy-Workflow und die Einrichtung des TCP-Eingangs von Traefik folgen in Aufgabe 28.4.
 Compose verwendet für API, Keycloak und SFTP das externe Netz `web-archiv`; die Infra-Policy verbietet zugleich
-`web`. Der SFTP-TCP-Router verlangt `ARCHIV_SFTP_ALLOWED_CIDRS` als GitHub-Betriebsvariable ohne Standardwert.
+`web`. Der SFTP-TCP-Router verlangt `ARCHIV_SFTP_ALLOWED_CIDRS` als Secret der Umgebung `produktion` ohne Standardwert.
 Fabian richtet Netz, EntryPoint und Firewall ein und übernimmt den Workflow-Patch gemäss Aufgabe 28.4.
 
 ## Funktionen
@@ -15,7 +15,7 @@ Fabian richtet Netz, EntryPoint und Firewall ein und übernimmt den Workflow-Pat
   (Requirement 1.2).
 - Nur das Subsystem SFTP: keine Shell, kein Befehl (`exec`), keine Weiterleitung von Ports, kein Agent, kein X11
   (Requirement 1.3).
-- Je Benutzer `scan-<mandant>` eine eigene Wurzel `<wurzel>/scan-<mandant>` mit den Unterordnern `stapel`,
+- Je konfiguriertem Benutzer `scan-<kennung>` eine eigene Wurzel `<wurzel>/scan-<kennung>` mit den Unterordnern `stapel`,
   `einzeln`, `glas`, beim Start angelegt; ein Pfad ausserhalb der Wurzel ist nicht erreichbar.
 - Erlaubt sind nur Verzeichnislisten sowie neue Dateien direkt in diesen drei Unterordnern. Lesen, Überschreiben,
   Löschen, Umbenennen, Verzeichnisse, Links und Pfade mit `..` sind gesperrt.
@@ -66,7 +66,7 @@ Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
 | `ARCHIV_SFTP_PORT` | `2222` | Port im Container, muss über 1024 liegen |
 | `ARCHIV_SFTP_WURZEL` | `/srv/eingang` | Wurzel des Eingangs (später Volume `archiv_eingang`) |
 | `ARCHIV_SFTP_HOSTSCHLUESSEL` | `/run/secrets/archiv_sftp_hostkey` | privater Host-Schlüssel; mehrere Schlüssel (z. B. Ed25519 und RSA) hintereinander in einer Datei |
-| `ARCHIV_SFTP_SCHLUESSEL` | `/run/secrets/archiv_sftp_schluessel` | autorisierte Schlüssel, je Zeile `scan-<mandant> <typ> <schlüssel> [kommentar]` |
+| `ARCHIV_SFTP_SCHLUESSEL` | `/run/secrets/archiv_sftp_schluessel` | autorisierte Schlüssel, je Zeile `scan-<kennung> <typ> <schlüssel> [kommentar]` |
 | `ARCHIV_SFTP_AELTERE_VERFAHREN` | leer; im Betrieb `ssh-rsa` | einzige zugelassene ältere Signatur; jeder andere Name bricht den Start ab |
 | `ARCHIV_SFTP_MAX_FEHLANMELDUNGEN` | `5` | Fehlversuche je Quelladresse und Benutzer |
 | `ARCHIV_SFTP_FEHLANMELDE_FENSTER` | `PT10M` | Zeitfenster für Fehlversuche |
@@ -78,6 +78,7 @@ Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
 | `ARCHIV_SFTP_MAX_DATEIEN_PRO_SITZUNG` | `1` | maximale Anzahl Uploads je Sitzung |
 | `ARCHIV_SFTP_MAX_GESAMTGROESSE_PRO_SITZUNG_BYTES` | `209715200` | maximale übertragene Datenmenge je Sitzung (200 MiB) |
 
+Datei- und Sitzungsgrenze dürfen je höchstens 200 MiB betragen; grössere konfigurierte Werte verhindern den Start.
 Die Schlüsseldateien werden ausschliesslich als schreibgeschützte Datei-Mounts unter `/run/secrets/` bereitgestellt.
 Umgebungsvariablen enthalten nur Dateipfade und Konfigurationswerte, nie Schlüssel oder deren Inhalte; Schlüssel
 liegen weder im Image noch im Repository. Die absolute Sitzungsdauer ist in design.md nicht festgelegt; 30 Minuten
@@ -98,6 +99,21 @@ ausgeführt und übersprungen, wenn Docker nicht verfügbar ist.
 Die Szenarien `features/produktivimport/scan-eingang.feature` des Backends starten denselben Code in-process
 (Quellen über `build-helper` wie beim Drive-Import); `ScanEingangVersionTest` hält die Version von MINA SSHD in
 beiden Maven-Projekten gleich.
+
+### Speicherlast lokal
+Nach dem Bauen des Images lässt sich der längere Lasttest ausdrücklich starten:
+
+```sh
+mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml -Dquarkus.quinoa=false \
+  -Dquarkus.http.test-port=19131 -Dtest=SpeicherLast -Dsftp.test.image=archiv-sftp:lokal test
+```
+
+Der Test verwendet ausschliesslich synthetische Daten und temporäre Testschlüssel. Er misst Leerlauf, kurze und
+abgebrochene Verbindungen sowie vier gleichzeitige Uploads zu je 200 MiB mit 96 MiB / 0.1 CPU und dem Healthcheck.
+`docker stats` liefert den Container-Arbeitssatz (ohne inaktiven Dateicache), etwa einmal pro Sekunde; er darf
+81 MiB nicht übersteigen. Der Test prüft ausserdem die abgeschlossenen Dateien und den Containerzustand.
+Heap, Metaspace, Code-Cache, Direct Memory und Thread-Stacks sind begrenzt; der übrige native Speicher unterliegt
+dem Containerlimit. Das kleinere Übertragungsfenster begrenzt die gepufferten Daten je Kanal.
 
 ## Lokal auf dem Mac im Heimnetz starten (Spike 27.4)
 Nur mit Testseiten, nie mit echten Belegen (Requirement 0.4). Schlüssel und Eingang liegen in einem Ordner ausserhalb

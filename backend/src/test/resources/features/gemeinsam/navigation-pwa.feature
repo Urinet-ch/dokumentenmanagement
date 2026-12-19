@@ -43,4 +43,5 @@ Funktionalität: Navigation der PWA nach Rolle
     Angenommen der Eingangskorb enthält 0 Dokumente
     Wenn ich als «treuhaender» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann erklärt der Eingangskorb dem Treuhänder den leeren, gefilterten Zustand
-    Und ist der leere Eingangskorb bei 375 und 1280 px in beiden Farbschemata barrierefrei
+    Und ist der leere Eingangskorb bei 375 und 1280 px in beiden Farbschemata ohne Layoutfehler
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde

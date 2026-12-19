@@ -9,11 +9,24 @@ Bedienung wird nur in der App gepflegt (Spec 07, Requirement 7.7).
 | Thema | In der App |
 | --- | --- |
 | Anmelden, Navigation, Farbschema, Abmelden | `/hilfe#erste-schritte` |
-| Dokumente hochladen, am Computer und am Handy, auch ohne Verbindung | `/hilfe#erfassen` |
+| Dokumente hochladen oder am Handy auch ohne Verbindung aufnehmen | `/hilfe#erfassen` |
 | Eingangskorb prüfen, Angaben ergänzen und bestätigen | `/hilfe#eingangskorb` |
+| Herkunft «lokal vorbereitet» und Prüfung solcher Vorschläge | `/hilfe#eingangskorb-lokal-vorbereitet` |
 | Dokument suchen, öffnen und Angaben ändern | `/hilfe#suche`, `/hilfe#dokument` |
 | Meldungen beim Hochladen («bereits vorhanden», Dateityp, Grösse) | `/hilfe#erfassen` |
+| Mit der Tastatur direkt zum Hauptinhalt springen | «Zum Inhalt springen» am Seitenanfang |
+| Stapel nach dem Scan prüfen und angehaltene Stapel bearbeiten | `/hilfe#stapel` |
+| Quellenläufe und Vollständigkeit prüfen | `/hilfe#quellen`, `/hilfe#vollstaendigkeit` |
+| Wissen nachschlagen, Wissensentwürfe und Quellen bearbeiten (wenn Wissen freigeschaltet ist) | `/hilfe#wissen`, `/hilfe#wissen-entwuerfe`, `/hilfe#wissen-quellen` |
+| Eigenes Konto, Darstellung und Passkeys | `/hilfe#erste-schritte-konto`, `/hilfe#erste-schritte-passkey` |
 | Sitzung abgelaufen, fehlendes Recht, kein Mandant oder keine Rolle | `/hilfe#probleme` |
+
+Die Anleitung blendet Abschnitte nach Rolle aus. Benutzerverwaltung und Einstellungen sowie «Chat-Auswertung» und
+«Steuerübersicht» sind Inhaberinnen und Inhabern vorbehalten und erscheinen deshalb nicht für die Geschäftsstelle.
+
+Für Betreibende: Der Ablauf zum lokalen Auswerten eines Ordners steht in der
+[Mac-Anleitung](betrieb/lokale-vorschlaege-mac.md), das anschliessende Hochladen in der
+[Anleitung zum Drive-Import](../tools/drive_import/README.md#lokal-vorbereitete-vorschläge-spec-09-req-17-aufgabe-2914).
 
 ## Zugang und Kontaktstelle
 - Das Archiv öffnen Sie über den bereitgestellten Link: [Link zum Archiv eintragen].

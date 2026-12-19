@@ -1,5 +1,5 @@
 # language: de
-@spec-11
+@spec-11 @infra-steuermappe-testsetup
 Funktionalität: Steuerrechte, Jahresfreigabe und Sichtfilter
 
   @req-8.3
@@ -45,19 +45,19 @@ Funktionalität: Steuerrechte, Jahresfreigabe und Sichtfilter
     Wenn der Mitarbeiter versucht, eine Jahresfreigabe für das Jahr 2025 zu erteilen
     Dann wird die Anfrage mit HTTP 403 verweigert
 
-  @req-8.1 @req-8.6
+  @req-8.1 @req-8.6 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Steuerdaten eines nicht sichtbaren Quelldokuments bleiben verborgen
     Angenommen ein Inhaber mit einer Markierung auf ein nicht sichtbares Dokument
     Wenn der Inhaber die Sichtbarkeit der Markierung prüft
     Dann ist die Steuerkategorie nicht sichtbar
 
-  @req-8.1
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Eine Jahresfreigabe erweitert nicht die Dokumentrechte des Treuhänders
     Angenommen der Treuhänder hat eine Jahresfreigabe für das Jahr 2025 und ein nicht sichtbares Quelldokument
     Wenn der Treuhänder die Sichtbarkeit der Markierung prüft
     Dann ist die Steuerkategorie nicht sichtbar
 
-  @req-8.1 @req-8.5
+  @req-8.1 @req-8.5 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Die Geschäftsstelle erhält im UriNet-Mandanten keine Steuerrechte
     Angenommen eine Geschäftsstelle ohne Steuerrechte
     Wenn die Geschäftsstelle A32 für das Jahr 2025 anfordert

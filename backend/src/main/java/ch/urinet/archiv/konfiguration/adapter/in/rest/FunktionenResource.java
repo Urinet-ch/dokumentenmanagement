@@ -39,7 +39,10 @@ public class FunktionenResource {
                                   boolean wissenVerfuegbar,
                                   @Schema(required = true,
             description = "Die Steuerfunktion ist für den Mandanten freigeschaltet und hat aktive Kategorien (Spec 11)")
-                                  boolean steuerVerfuegbar) {
+                                  boolean steuerVerfuegbar,
+                                  @Schema(required = true,
+            description = "Der Treuhänder-Jahresexport im Privatmandanten verwendet das Kalenderjahr (OD-13)")
+                                  boolean steuerjahrExportVerfuegbar) {
     }
 
     @GET
@@ -50,6 +53,6 @@ public class FunktionenResource {
     public FunktionenDto lesen() {
         MandantCode mandant = aufloesung.pruefen();
         return new FunktionenDto(funktionen.finanzVerfuegbar(), freischaltung.freigeschaltet(mandant),
-                funktionen.steuerVerfuegbar());
+                funktionen.steuerVerfuegbar(), funktionen.steuerjahrExportVerfuegbar());
     }
 }

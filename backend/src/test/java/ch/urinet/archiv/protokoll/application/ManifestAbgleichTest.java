@@ -7,11 +7,14 @@ import ch.urinet.archiv.ablage.domain.ManifestDatei;
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.ablage.domain.MehrdeutigeVersion;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ManifestFortschritt.Stand;
 import ch.urinet.archiv.protokoll.adapter.out.json.JacksonJsonLeser;
 import ch.urinet.archiv.protokoll.domain.ManifestEintrag;
 import ch.urinet.archiv.protokoll.domain.ManifestFenster;
 import ch.urinet.archiv.protokoll.domain.ManifestInhalt;
+import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.protokoll.domain.Sha256;
+import ch.urinet.archiv.verarbeitung.application.ManifestVergleich;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintraege;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintrag;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Fenster;
@@ -21,6 +24,8 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +62,24 @@ class ManifestAbgleichTest {
     }
 
     @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void liefertProtokollwurzelnAusDemGelesenenManifest() {
+        var wurzel = new ProtokollHash(1, "a".repeat(64));
+        var protokolle = new TreeMap<String, ProtokollHash>();
+        protokolle.put(ProtokollHash.ZUGRIFF_PROTOKOLL, wurzel);
+        byte[] json = new ManifestInhalt(MANDANT.wert(), DATUM, FENSTER.von(), FENSTER.bis(), "d".repeat(64),
+                new ch.urinet.archiv.protokoll.domain.Vorher("e".repeat(64), List.of()), List.of(), protokolle,
+                List.of()).kanonisch();
+
+        Manifest ergebnis = ManifestAbgleich.auswerten(LESER, MANDANT, fenster(json), json);
+
+        assertThat(ergebnis).isInstanceOf(Eintraege.class);
+        assertThat(((Eintraege) ergebnis).protokollWurzeln())
+                .containsEntry(ProtokollHash.ZUGRIFF_PROTOKOLL,
+                        new ManifestVergleich.ProtokollWurzel(1, "a".repeat(64)));
+    }
+
+    @Test
     void fehlendeOderMehrdeutigeJsonIstUnbrauchbar() {
         byte[] json = manifest(List.of());
         assertThat(abgleich(Optional::empty).lesen(MANDANT, fenster(json)))
@@ -77,7 +100,8 @@ class ManifestAbgleichTest {
         assertThat(ManifestAbgleich.auswerten(LESER, MANDANT, fenster(ungueltig), ungueltig))
                 .isInstanceOf(Unbrauchbar.class).extracting(m -> ((Unbrauchbar) m).grund()).asString()
                 .contains("ungültig");
-        Fenster andereSha = new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis(), "c".repeat(64));
+        Fenster andereSha = new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis(), "c".repeat(64),
+                Optional.of("d".repeat(64)));
         assertThat(ManifestAbgleich.auswerten(LESER, MANDANT, andereSha, json))
                 .isEqualTo(new Unbrauchbar(DATUM, "SHA-256 passt nicht zur Tabelle manifest"));
     }
@@ -86,17 +110,32 @@ class ManifestAbgleichTest {
     void anderesDatumFensterOderAndererMandantIstUnbrauchbar() {
         byte[] json = manifest(List.of());
         String sha = Sha256.hexVon(json);
-        Unbrauchbar erwartet = new Unbrauchbar(DATUM, "Mandant, Datum oder Fenster passt nicht zur Tabelle manifest");
+        Unbrauchbar erwartet = new Unbrauchbar(DATUM,
+                "Mandant, Datum, Fenster oder Hash-Verweis passt nicht zur Tabelle manifest");
         assertThat(ManifestAbgleich.auswerten(LESER, MANDANT,
-                new Fenster(DATUM, Optional.empty(), FENSTER.bis(), sha), json)).isEqualTo(erwartet);
+                new Fenster(DATUM, Optional.empty(), FENSTER.bis(), sha, Optional.of("d".repeat(64))), json))
+                .isEqualTo(erwartet);
         assertThat(ManifestAbgleich.auswerten(LESER, MANDANT,
-                new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis().plusSeconds(1), sha), json))
+                new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis().plusSeconds(1), sha,
+                        Optional.of("d".repeat(64))), json))
                 .isEqualTo(erwartet);
         assertThat(ManifestAbgleich.auswerten(LESER, new MandantCode("andere"), fenster(json), json))
                 .isEqualTo(erwartet);
         assertThat(ManifestAbgleich.auswerten(LESER, MANDANT,
-                new Fenster(DATUM.plusDays(1), Optional.of(FENSTER.von()), FENSTER.bis(), sha), json))
+                new Fenster(DATUM.plusDays(1), Optional.of(FENSTER.von()), FENSTER.bis(), sha,
+                        Optional.of("d".repeat(64))), json))
                 .isEqualTo(new Unbrauchbar(DATUM.plusDays(1), erwartet.grund()));
+    }
+
+    @Test
+    void andererHashverweisIstUnbrauchbar() {
+        byte[] json = manifest(List.of());
+        Fenster anderesVorher = new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis(),
+                Sha256.hexVon(json), Optional.of("e".repeat(64)));
+
+        assertThat(ManifestAbgleich.auswerten(LESER, MANDANT, anderesVorher, json))
+                .isEqualTo(new Unbrauchbar(DATUM,
+                        "Mandant, Datum, Fenster oder Hash-Verweis passt nicht zur Tabelle manifest"));
     }
 
     @Test
@@ -116,6 +155,18 @@ class ManifestAbgleichTest {
         }).lesen(MANDANT, fenster(json))).isSameAs(gestoert);
     }
 
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void erkenntDasFaelligeFensterNachDemLetztenManifest() {
+        ManifestFortschritt fortschritt = mandant -> Optional.of(new Stand(DATUM.minusDays(1),
+                Instant.parse("2026-11-29T23:00:00Z")));
+        ManifestAbgleich abgleich = new ManifestAbgleich(null, null, null, null, fortschritt, null,
+                Duration.ofHours(1));
+
+        assertThat(abgleich.fehlendesNeuestes(MANDANT, Instant.parse("2026-12-03T03:00:00Z")))
+                .contains(DATUM);
+    }
+
     private static byte[] manifest(List<ManifestEintrag> eintraege) {
         return new ManifestInhalt(MANDANT.wert(), DATUM, FENSTER.von(), FENSTER.bis(), "d".repeat(64),
                 new ch.urinet.archiv.protokoll.domain.Vorher("e".repeat(64), List.of()), eintraege, new TreeMap<>(),
@@ -123,7 +174,8 @@ class ManifestAbgleichTest {
     }
 
     private static Fenster fenster(byte[] json) {
-        return new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis(), Sha256.hexVon(json));
+        return new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis(), Sha256.hexVon(json),
+                Optional.of("d".repeat(64)));
     }
 
     private static ManifestDatei datei(byte[] json) {

@@ -3,7 +3,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 import { DOKUMENTE, S3_PFAD, sucheAttrappe } from '../hilfen/suche-attrappe.mjs';
 import { platzhalterPruefen } from '../hilfen/platzhalter.mjs';
 
@@ -31,6 +31,15 @@ const dokumentId = (welt, titel) => {
   assert.ok(d, `kein synthetisches Dokument «${titel}»`);
   return d.id;
 };
+
+async function sucheBereit(welt) {
+  const suchen = welt.seite.locator('form.suche button[type=submit]');
+  await suchen.waitFor({ state: 'visible' });
+  await welt.seite.waitForFunction(() => {
+    const button = document.querySelector('form.suche button[type=submit]');
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+}
 
 // Treffer-Link eines Dokuments: Hat das Szenario es im echten Archiv angelegt, über seine ID (wie karten() in
 // eingangskorb.mjs), damit ein weiterer Lauf gegen dasselbe Archiv nicht gleichnamige Treffer früherer Läufe trifft.
@@ -62,6 +71,18 @@ export const suchanfragen = (welt) =>
     .filter((a) => a.methode === 'GET' && a.pfad === '/api/v1/dokumente' && a.status !== undefined)
     .map((a) => a.query);
 
+async function suchantwortAbwarten(welt, erwarteteParameter = {}) {
+  const antwort = await welt.seite.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === 'GET'
+      && url.pathname === '/api/v1/dokumente'
+      && Object.entries(erwarteteParameter).every(([parameter, werte]) =>
+        werte.every((wert) => url.searchParams.getAll(parameter).includes(wert)));
+  });
+  assert.equal(antwort.status(), 200, 'Die Suche wurde nicht erfolgreich beantwortet');
+  await antwort.json();
+}
+
 export async function letzteAnfrage(welt, anzahl) {
   for (let versuch = 0; versuch < 100 && suchanfragen(welt).length < anzahl; versuch++) {
     await welt.seite.waitForTimeout(50);
@@ -85,16 +106,21 @@ When('ich die Suche über das Menü öffne', async function () {
   await this.seite.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Suche' }).click();
   await this.seite.getByRole('heading', { name: 'Suche', level: 1 }).waitFor();
   await this.seite.locator('[data-test=anzahl]').waitFor();
+  await sucheBereit(this);
 });
 
 When(/^ich nach «(.+)» suche$/, async function (begriff) {
-  const vorher = suchanfragen(this).length;
-  await this.seite.getByRole('searchbox', { name: 'Suchbegriff' }).fill(begriff);
-  await this.seite.getByRole('searchbox', { name: 'Suchbegriff' }).press('Enter');
-  await letzteAnfrage(this, vorher + 1);
+  await sucheBereit(this);
+  const suchbegriff = this.echteTitel?.get(begriff) ?? begriff;
+  const feld = this.seite.getByRole('searchbox', { name: 'Suchbegriff' });
+  await feld.fill(suchbegriff);
+  const antwort = suchantwortAbwarten(this, { q: [suchbegriff] });
+  await feld.press('Enter');
+  await antwort;
 });
 
 When('ich die Filter setze und suche:', async function (tabelle) {
+  await sucheBereit(this);
   await filterOeffnen(this.seite);
   const vorher = this.suche.anfragen.length;
   for (const { filter, wert } of tabelle.hashes()) {
@@ -124,8 +150,21 @@ Then('hat die PWA die Suche mit diesen Parametern angefragt:', function (tabelle
   const p = suchanfragen(this).at(-1);
   assert.ok(p, 'keine Suchanfrage');
   for (const { parameter, wert } of tabelle.hashes()) {
-    assert.deepEqual(p.getAll(parameter), wert.split('|'), `${parameter} in ${p}`);
+    const werte = wert.split('|').map((einzelner) => this.echteTitel?.get(einzelner) ?? einzelner);
+    assert.deepEqual(p.getAll(parameter), werte, `${parameter} in ${p}`);
   }
+});
+
+Then(/^die echte Suche findet «(.+)»$/, async function (titel) {
+  const echterTitel = this.echteTitel?.get(titel) ?? titel;
+  const anfrage = this.weiterleitung.anfragen.findLast(
+    ({ methode, pfad }) => methode === 'GET' && pfad === '/api/v1/dokumente',
+  );
+  assert.ok(anfrage, 'keine echte Suchanfrage');
+  assert.equal(anfrage.status, 200);
+  assert.equal(anfrage.antwort?.gesamt, 1);
+  assert.ok(anfrage.antwort.treffer.some(({ titel: gefunden }) => gefunden === echterTitel));
+  await this.seite.locator('[data-test=treffer] a.titel', { hasText: echterTitel }).waitFor({ state: 'visible' });
 });
 
 Then(/^sendet die PWA keinen Parameter «(.+)»$/, function (liste) {
@@ -221,13 +260,10 @@ Then('lässt sich die Seite nicht waagrecht scrollen', async function () {
   assert.ok(breiten.inhalt <= breiten.fenster, JSON.stringify(breiten));
 });
 
-Then('ist der Partnerfilter zugänglich und ohne axe-Befund bedienbar', async function () {
+Then('ist der Partnerfilter zugänglich und ohne Sichtbefund bedienbar', async function () {
   const knopf = this.seite.getByRole('button', { name: /Nach Partner filtern.*Nur Dokumente von/ }).first();
   await knopf.waitFor();
-  await this.seite.evaluate(axe.source);
-  const befunde = await this.seite.evaluate(async () => (await window.axe.run(document, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-  })).violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })));
+  const befunde = await axeBefunde(this.seite);
   assert.deepEqual(befunde, []);
   if (process.env.SUCHE_BILDER) {
     const breite = this.seite.viewportSize().width;

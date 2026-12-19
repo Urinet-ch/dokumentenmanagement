@@ -1,2 +1,9 @@
 *
 !target/quarkus-app/
+!src/
+src/*
+!src/main/
+src/main/*
+!src/main/docker/
+src/main/docker/*
+!src/main/docker/werkzeug-dienst.py

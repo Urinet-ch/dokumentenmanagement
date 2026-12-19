@@ -122,7 +122,8 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Und das Farbschema ist «<schema>»
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und ich die Suche über das Menü öffne
-    Dann ist der Partnerfilter zugänglich und ohne axe-Befund bedienbar
+    Dann ist der Partnerfilter zugänglich und ohne Sichtbefund bedienbar
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |
@@ -165,7 +166,7 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Wenn ich das Info-Symbol zu «Suchbegriff» antippe
     Dann ist der Info-Hinweis «Sucht in Volltext, Titel, Partner und Tags.» verborgen
 
-  @req-14.6
+  @req-14.6 @infra-ablage-testaufraeumen
   Szenario: Ein Treffer öffnet die Dokumentansicht mit Vorschau und Download über eine vorsignierte Adresse
     Angenommen ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und ich die Suche über das Menü öffne

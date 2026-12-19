@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherung.adapter.in.kommando;
 
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.SicherungExportSpeicher;
@@ -23,6 +24,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.Executors;
 import java.util.UUID;
 
@@ -37,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SicherungKommandoDbTest {
 
     private static final String AKTIV = "urinet";
-    private static final String INAKTIV = "vhf-gsk";
+    private static final String INAKTIV = "fabian-aschwanden";
 
     @Inject
     SicherungKommando kommando;
@@ -80,18 +82,26 @@ class SicherungKommandoDbTest {
                 Wissenszaehler.Anzahl zaehler;
                 try (Connection v = datenbank.get().getConnection();
                      PreparedStatement p = v.prepareStatement("select (select count(*) from " + mandant.schema()
-                             + ".wissensseite), (select count(*) from " + mandant.schema() + ".wissensseite_version)");
+                             + ".wissensseite), (select count(*) from " + mandant.schema()
+                             + ".wissensseite_version), (select count(*) from " + mandant.schema() + ".dokument)");
                      ResultSet r = p.executeQuery()) {
                     assertThat(r.next()).isTrue();
-                    zaehler = new Wissenszaehler.Anzahl(r.getLong(1), r.getLong(2));
+                    zaehler = new Wissenszaehler.Anzahl(r.getLong(1), r.getLong(2),
+                            OptionalLong.of(r.getLong(3)));
                 }
                 try (var thread = Executors.newSingleThreadExecutor()) {
                     assertThat(thread.submit(() -> wissenszaehlvergleich.stimmt(mandant, zaehler)).get()).isTrue();
                     assertThat(thread.submit(() -> wissenszaehlvergleich.stimmt(mandant,
-                            new Wissenszaehler.Anzahl(zaehler.seiten() + 1, zaehler.versionen())))
+                            new Wissenszaehler.Anzahl(zaehler.seiten() + 1, zaehler.versionen(),
+                                    zaehler.dokumente())))
                             .get()).isFalse();
                     assertThat(thread.submit(() -> wissenszaehlvergleich.stimmt(mandant,
-                            new Wissenszaehler.Anzahl(zaehler.seiten(), zaehler.versionen() + 1)))
+                            new Wissenszaehler.Anzahl(zaehler.seiten(), zaehler.versionen() + 1,
+                                    zaehler.dokumente())))
+                            .get()).isFalse();
+                    assertThat(thread.submit(() -> wissenszaehlvergleich.stimmt(mandant,
+                            new Wissenszaehler.Anzahl(zaehler.seiten(), zaehler.versionen(),
+                                    OptionalLong.of(zaehler.dokumente().orElseThrow() + 1))))
                             .get()).isFalse();
                 }
             }
@@ -235,16 +245,7 @@ class SicherungKommandoDbTest {
             assertThat(dateiVersion(id, eingangSchluessel)).isEqualTo(neueEingangVersion);
             assertThat(pdfaVersion(id)).isEqualTo(neuePdfaVersion);
         } finally {
-            try (Connection v = datenbank.get().getConnection()) {
-                try (PreparedStatement p = v.prepareStatement("delete from m_urinet.dokument_datei where dokument_id = ?")) {
-                    p.setObject(1, id);
-                    p.executeUpdate();
-                }
-                try (PreparedStatement p = v.prepareStatement("delete from m_urinet.dokument where id = ?")) {
-                    p.setObject(1, id);
-                    p.executeUpdate();
-                }
-            }
+            Testdokumente.loeschen(datenbank.get(), AKTIV, List.of(id));
         }
     }
 

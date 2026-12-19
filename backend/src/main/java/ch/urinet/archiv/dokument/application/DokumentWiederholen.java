@@ -39,7 +39,12 @@ public class DokumentWiederholen {
 
     /** @return die neue Version des Dokuments (für das ETag) */
     public int wiederholen(Benutzer benutzer, UUID id, int erwarteteVersion) {
-        Dokument dokument = repository.finden(id, Sichtregel.fuer(benutzer))
+        return wiederholen(benutzer, Sichtregel.fuer(benutzer), id, erwarteteVersion);
+    }
+
+    /** Wiederholen überträgt zusätzlich die engere Sicht der aufrufenden Webseiten-Erfassung. */
+    public int wiederholen(Benutzer benutzer, Sichtregel sichtregel, UUID id, int erwarteteVersion) {
+        Dokument dokument = repository.finden(id, sichtregel)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         if (dokument.version() != erwarteteVersion) {
             throw new FachFehler(Fehlercode.VERSION_KONFLIKT);

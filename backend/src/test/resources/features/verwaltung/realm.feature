@@ -19,3 +19,13 @@ Funktionalität: Realm-Konfiguration für die Benutzerverwaltung
     Dann verweigert der Google-Erstlogin unbekannte Konten
     Und ist die Google-Verknüpfung nur administrativ möglich
     Und verlangt die Google-Anmeldung weiterhin TOTP
+
+  @req-9.5
+  Szenariogrundriss: Inhaber-Tokens tragen nur den zugewiesenen Mandanten
+    Wenn sich «<benutzer>» mit Passwort und TOTP anmeldet
+    Dann enthält das Token die Rolle «inhaber» und den Mandanten «<mandant>»
+
+    Beispiele:
+      | benutzer             | mandant           |
+      | inhaber-urinet       | urinet            |
+      | inhaber-privat-test  | verwaltung-isolation |

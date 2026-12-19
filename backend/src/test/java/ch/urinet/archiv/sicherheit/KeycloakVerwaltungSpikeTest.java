@@ -60,7 +60,7 @@ class KeycloakVerwaltungSpikeTest {
         // Die Version wird am laufenden Server gemessen, nicht nur an der Konfiguration.
         String serverVersion = given().auth().oauth2(adminToken).get(basisUrl + "/admin/serverinfo")
                 .then().statusCode(200).extract().path("systemInfo.version");
-        assertThat(serverVersion).isEqualTo("26.8.2");
+        assertThat(serverVersion).isEqualTo("26.8.3");
         // Sicherheits-Neubauten wie 26.8.2-3 hängen die Build-Revision an den Image-Tag an.
         String imageTagVersion = imageTag.substring(imageTag.lastIndexOf(':') + 1).replaceFirst("-\\d+$", "");
         assertThat(imageTagVersion).isEqualTo(serverVersion);

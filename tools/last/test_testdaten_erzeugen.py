@@ -66,6 +66,23 @@ class TestdatenErzeugenTest(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 testdaten_erzeugen.erzeugen(zielordner)
 
+    def test_seitenzahl_und_jpeg_qualitaet_sind_einstellbar(self):
+        with tempfile.TemporaryDirectory() as temporaer:
+            scan, _ = testdaten_erzeugen.erzeugen(Path(temporaer) / "messbelege",
+                                                 seiten=2, jpeg_qualitaet=85)
+            self.assertEqual(scan.name, "scan-2-seiten.pdf")
+            pdf = scan.read_bytes()
+            self.assertEqual(len(re.findall(rb"/Type\s*/Page\b", pdf)), 2)
+            self.assertEqual(pdf.count(b"/Subtype /Image"), 2)
+
+    def test_ungueltige_parameter_hinterlassen_keinen_zielordner(self):
+        with tempfile.TemporaryDirectory() as temporaer:
+            ziel = Path(temporaer) / "messbelege"
+            for seiten, qualitaet in ((0, 85), (2, 0), (2, 96)):
+                with self.assertRaises(ValueError):
+                    testdaten_erzeugen.erzeugen(ziel, seiten=seiten, jpeg_qualitaet=qualitaet)
+                self.assertFalse(ziel.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

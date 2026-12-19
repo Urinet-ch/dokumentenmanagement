@@ -48,7 +48,10 @@ describe('Stapel', () => {
         { nummer: 1, typ: 'INHALT', knappLeer: true },
         { nummer: 2, typ: 'LEER', knappLeer: false },
       ],
-      meldungen: [{ code: 'SEITE_KNAPP_LEER', seite: 1 }],
+      meldungen: [
+        { code: 'SEITE_KNAPP_LEER', seite: 1 },
+        { code: 'SEITENINHALT_MIT_CODE', seite: 2 },
+      ],
       dokumente: [{ id: 'dokument-1', von: 1, bis: 2 }],
     });
     const urlApi = URL as typeof URL & { createObjectURL: (obj: Blob) => string };
@@ -61,12 +64,44 @@ describe('Stapel', () => {
   it('markiert knapp leere Seiten und zeigt die Vorschau, ohne Bearbeitungsaktionen für Treuhänder', async () => {
     await detailLaden();
     expect(element.querySelector('[data-test=stapel-meldungen]')?.textContent).toContain('Seite 1');
+    expect(element.querySelector('[data-test=stapel-meldungen]')?.textContent).toContain(
+      'Die Seite mit Trennblatt-Code enthält weiteren Inhalt und wurde als Inhaltsseite übernommen. (Seite 2)',
+    );
     expect(element.querySelectorAll('.pille.warnung').length).toBeGreaterThan(0);
     expect(element.querySelector('[data-test=seitenvorschau]')?.getAttribute('src')).toBe(
       'blob:stapel-vorschau',
     );
     expect(element.querySelector('[data-test=neu-analysieren]')).toBeNull();
     expect(element.querySelector('[data-test=als-ein-dokument]')).toBeNull();
+  });
+
+  it('lädt das bereits angemeldet geladene Stapelprotokoll als JSON herunter', async () => {
+    await detailLaden();
+    const createObjectURL = vi.mocked(URL.createObjectURL);
+    createObjectURL.mockClear();
+    let dateiname = '';
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      dateiname = this.download;
+    });
+
+    element.querySelector<HTMLButtonElement>('[data-test=protokoll-herunterladen]')!.click();
+
+    expect(dateiname).toBe('stapelprotokoll.json');
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    const heruntergeladen = createObjectURL.mock.calls[0][0];
+    expect(heruntergeladen).toBeInstanceOf(Blob);
+    if (!(heruntergeladen instanceof Blob))
+      throw new Error('Der Download muss eine JSON-Datei sein.');
+    const json = await heruntergeladen.text();
+    expect(JSON.parse(json)).toMatchObject({
+      stapel: { id: 'stapel-1', status: 'ANGEHALTEN' },
+      meldungen: [
+        { code: 'SEITE_KNAPP_LEER', seite: 1 },
+        { code: 'SEITENINHALT_MIT_CODE', seite: 2 },
+      ],
+    });
   });
 
   it('lädt Protokoll und Vorschau neu, wenn sich die Stapel-ID ändert', async () => {
@@ -92,9 +127,7 @@ describe('Stapel', () => {
   it('erlaubt das Überspringen einer fehlerhaften Vorschauseite', async () => {
     await detailLaden();
     element.querySelector<HTMLButtonElement>('.seitensteuerung button:last-child')!.click();
-    http
-      .expectOne('/api/v1/stapel/stapel-1/seiten/2/vorschau')
-      .error(new ProgressEvent('error'));
+    http.expectOne('/api/v1/stapel/stapel-1/seiten/2/vorschau').error(new ProgressEvent('error'));
     await fixture.whenStable();
     fixture.detectChanges();
 

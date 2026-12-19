@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Archivierte Dokumente bleiben nach Spec 01, Req 9.9 bis zur späteren Lösch-Spec unverändert. -->
+    <changeSet id="193-dokument-archiviert-loeschschutz" author="copilot">
+        <sql splitStatements="false">
+            create function dokument_archiviert_nicht_loeschen() returns trigger language plpgsql as $$
+            begin
+                if tg_op = 'DELETE' then
+                    if old.status = 'ARCHIVIERT' then
+                        raise exception 'dokument: archivierte Zeilen dürfen nicht gelöscht werden'
+                            using errcode = 'insufficient_privilege';
+                    end if;
+                    return old;
+                end if;
+                if exists (select 1 from dokument where status = 'ARCHIVIERT') then
+                    raise exception 'dokument: archivierte Zeilen dürfen nicht gelöscht werden'
+                        using errcode = 'insufficient_privilege';
+                end if;
+                return null;
+            end
+            $$
+        </sql>
+        <sql>
+            create trigger dokument_archiviert_nicht_loeschen
+                before delete on dokument for each row execute function dokument_archiviert_nicht_loeschen();
+            create trigger dokument_archiviert_kein_truncate
+                before truncate on dokument for each statement execute function dokument_archiviert_nicht_loeschen();
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+                do $$
+                begin
+                    if exists (select 1 from dokument where status = 'ARCHIVIERT') then
+                        raise exception 'Rollback nur ohne archivierte Dokumentzeilen erlaubt';
+                    end if;
+                end
+                $$
+            </sql>
+            <sql>
+                drop trigger if exists dokument_archiviert_kein_truncate on dokument;
+                drop trigger if exists dokument_archiviert_nicht_loeschen on dokument;
+                drop function if exists dokument_archiviert_nicht_loeschen();
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

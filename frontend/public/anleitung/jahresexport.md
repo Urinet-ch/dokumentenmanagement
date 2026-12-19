@@ -1,5 +1,7 @@
 Unter «Jahresexport» erstellen Sie ein ZIP mit allen archivierten Belegen eines Geschäftsjahres, zum Beispiel für den Abschluss. Das Archiv erstellt den Export im Hintergrund; Sie müssen auf der Seite nicht warten.
 
+Der Jahresexport steht auch im Privatmandanten zur Verfügung. Für Treuhänder gelten dort die Regeln unter «Treuhänder im Privatmandanten».
+
 ## Export anfordern
 1. Öffnen Sie in der Seitenleiste «Jahresexport».
 2. Geben Sie unter «Geschäftsjahr» das Jahr ein. Vorgeschlagen ist das Vorjahr. Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.
@@ -26,11 +28,13 @@ Auf der Seite klappen Sie die Übersicht unter «Inhalt des ZIP» auf. Das ZIP e
 - `pruefsummen.sha256`: die SHA-256 jeder Datei im ZIP.
 - `manifeste/`: die Tages-Manifeste des Jahres mit Signatur und Zeitstempel.
 
+Der Vollständigkeitsbericht bezieht sich immer auf das Geschäftsjahr des Mandanten. Im Privatmandanten kann das vom Steuerjahr-Export abweichen: Endet das Geschäftsjahr zum Beispiel am 30.06., umfasst der Bericht für das Geschäftsjahr 2025 den Zeitraum vom 01.07.2024 bis 30.06.2025, während der Treuhänder Belege mit bestätigter Steuermarkierung vom 01.01. bis 31.12.2025 exportiert.
+
 Der Export enthält nur Belege, die bereits archiviert sind. Noch nicht bestätigte Dokumente und Wissensquellen gehören nicht dazu.
 
 ## Treuhänder im Privatmandanten
 
-Im Privatmandanten kann ein Treuhänder nur eigene Jahresexporte für ein Jahr mit aktiver Jahresfreigabe sehen und herunterladen. Das ZIP enthält nur Dokumente, die der Treuhänder auch sonst sehen darf. Das Archiv prüft die Freigabe beim Anfordern, bei jeder Statusabfrage und beim Download erneut. Wird sie widerrufen, ist auch ein bereits erstellter Export nicht mehr zugänglich.
+Im Privatmandanten wählt ein Treuhänder beim Jahresexport das Steuerjahr (01.01. bis 31.12.). Das ZIP enthält nur Dokumente, die der Treuhänder auch sonst sehen darf, die archiviert sind und eine bestätigte Steuermarkierung für dieses Jahr tragen, unabhängig vom Geschäftsjahr des Belegs. Sind mehrere Steuerjahre bestätigt, müssen alle freigegeben sein. Der Treuhänder kann nur eigene Jahresexporte mit aktiver Jahresfreigabe sehen und herunterladen. Das Archiv prüft die Freigabe beim Anfordern, bei jeder Statusabfrage und beim Download erneut. Wird sie widerrufen, ist auch ein bereits erstellter Export nicht mehr zugänglich. Für Inhaber und Firmenmandanten gilt weiterhin das Geschäftsjahr.
 
 Die Liste enthält für Treuhänder keine Exporte anderer Personen. Eine Jahresfreigabe können nur Inhaberinnen und Inhaber erteilen oder widerrufen; eine Bedienfläche dafür gibt es derzeit nicht. Mehr zum Steuerzugriff steht unter «Steuerzugriff für Treuhänder».
 

@@ -34,6 +34,7 @@ public final class Testanmeldung {
     }
 
     private static final Map<String, Token> TOKENS = new ConcurrentHashMap<>();
+    private static final Map<String, Object> ANMELDE_SPERREN = new ConcurrentHashMap<>();
     // Keycloak nimmt denselben TOTP-Code je Benutzer nur einmal an.
     private static final Map<String, Long> LETZTER_SCHRITT = new ConcurrentHashMap<>();
 
@@ -57,17 +58,20 @@ public final class Testanmeldung {
 
     public static String token(String client, String benutzer) {
         String schluessel = client + "/" + benutzer;
-        Token token = TOKENS.get(schluessel);
-        if (token == null || token.gueltigBis() < sekunden() + 30) {
-            Response antwort = anmelden(server(), client, benutzer, PASSWORT, OTP_SECRET);
-            if (antwort.statusCode() != 200) {
-                throw new IllegalStateException("Anmeldung fehlgeschlagen für " + benutzer + ": "
-                        + antwort.statusCode() + " (" + fehlergrund(antwort) + ")");
+        String realmUrl = server();
+        synchronized (anmeldeSperre(realmUrl, benutzer)) {
+            Token token = TOKENS.get(schluessel);
+            if (token == null || token.gueltigBis() < sekunden() + 30) {
+                Response antwort = anmelden(realmUrl, client, benutzer, PASSWORT, OTP_SECRET);
+                if (antwort.statusCode() != 200) {
+                    throw new IllegalStateException("Anmeldung fehlgeschlagen für " + benutzer + ": "
+                            + antwort.statusCode() + " (" + fehlergrund(antwort) + ")");
+                }
+                token = new Token(antwort.path("access_token"), sekunden() + antwort.<Integer>path("expires_in"));
+                TOKENS.put(schluessel, token);
             }
-            token = new Token(antwort.path("access_token"), sekunden() + antwort.<Integer>path("expires_in"));
-            TOKENS.put(schluessel, token);
+            return token.wert();
         }
-        return token.wert();
     }
 
     static String fehlergrund(Response antwort) {
@@ -95,10 +99,13 @@ public final class Testanmeldung {
                 .formParam("client_id", client)
                 .formParam("username", benutzer)
                 .formParam("password", passwort);
-        if (otpSecret != null) {
-            anfrage = anfrage.formParam("totp", totp(otpSecret, freierSchritt(realmUrl + "/" + benutzer) * 30));
+        if (otpSecret == null) {
+            return anfrage.when().post(realmUrl + "/protocol/openid-connect/token");
         }
-        return anfrage.when().post(realmUrl + "/protocol/openid-connect/token");
+        synchronized (anmeldeSperre(realmUrl, benutzer)) {
+            anfrage = anfrage.formParam("totp", totp(otpSecret, freierSchritt(realmUrl + "/" + benutzer) * 30));
+            return anfrage.when().post(realmUrl + "/protocol/openid-connect/token");
+        }
     }
 
     /** RFC 6238 mit HmacSHA1, 30 s, 6 Stellen; Keycloak verwendet die UTF-8-Bytes des Secrets als Schlüssel. */
@@ -115,7 +122,7 @@ public final class Testanmeldung {
         }
     }
 
-    private static synchronized long freierSchritt(String benutzer) {
+    private static long freierSchritt(String benutzer) {
         while (true) {
             long jetztMillis = System.currentTimeMillis();
             long schritt = Math.floorDiv(jetztMillis, TOTP_SCHRITT_MILLIS);
@@ -135,6 +142,10 @@ public final class Testanmeldung {
                 throw new IllegalStateException(e);
             }
         }
+    }
+
+    private static Object anmeldeSperre(String realmUrl, String benutzer) {
+        return ANMELDE_SPERREN.computeIfAbsent(realmUrl + "/" + benutzer, ignoriert -> new Object());
     }
 
     static long wartezeitBisSicheremSchritt(long jetztMillis) {

@@ -129,6 +129,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   const steuerAktiv = signal(true);
   let klassifikationen: DokumentKlassifikationen;
   let quellen: Quelle[];
+  let urspruenglichesMatchMedia: PropertyDescriptor | undefined;
   let markierungAntwort: Observable<unknown>;
   let nachlaufStartAntwort: Observable<{ auftraege?: number[] }>;
   let nachlaufStatusAntwort: Observable<FortschrittAntwort>;
@@ -145,6 +146,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   };
 
   beforeEach(() => {
+    urspruenglichesMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     port = new DokumentAttrappe();
     klassifikationen = LEERE_DOKUMENT_KLASSIFIKATIONEN;
     quellen = [];
@@ -194,7 +196,10 @@ describe('DokumentAnsicht (Req 14.6)', () => {
         { provide: DokumentPort, useValue: port },
         { provide: WissensbasisService, useValue: wissensbasis },
         { provide: SteuerNachlaufResourceService, useValue: steuerNachlauf },
-        { provide: SteuerunterlagenService, useValue: { apiV1DokumenteIdSteuerMarkierungenGet: () => of([]) } },
+        {
+          provide: SteuerunterlagenService,
+          useValue: { apiV1DokumenteIdSteuerMarkierungenGet: () => of([]) },
+        },
         { provide: SteuerFunktion, useValue: { verfuegbar: steuerAktiv } },
         {
           provide: DokumentKlassifikationenService,
@@ -216,7 +221,14 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (urspruenglichesMatchMedia) {
+      Object.defineProperty(window, 'matchMedia', urspruenglichesMatchMedia);
+    } else {
+      Reflect.deleteProperty(window, 'matchMedia');
+    }
+  });
 
   async function oeffnen(art?: string) {
     fixture = TestBed.createComponent(DokumentAnsicht);
@@ -226,6 +238,22 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     }
     element = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
+  }
+
+  function schmaleAnsicht() {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn((media: string): MediaQueryList => ({
+        matches: false,
+        media,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      })),
+    });
   }
 
   const knopf = (text: string) =>
@@ -283,7 +311,11 @@ describe('DokumentAnsicht (Req 14.6)', () => {
 
   it('zeigt einen wegen deaktivierter Steuerfunktion beendeten Nachlauf an', async () => {
     nachlaufStatusAntwort = of({
-      auftragId: 42, status: 'DEAKTIVIERT', abgeschlossen: 0, gesamt: 1, fortsetzbar: false,
+      auftragId: 42,
+      status: 'DEAKTIVIERT',
+      abgeschlossen: 0,
+      gesamt: 1,
+      fortsetzbar: false,
     });
     await oeffnen();
     knopf(TEXTE.dokument.steuerNachlaufStarten).click();
@@ -297,7 +329,11 @@ describe('DokumentAnsicht (Req 14.6)', () => {
 
   it('bietet bei deaktivierter Steuerfunktion keine Fortsetzung an', async () => {
     nachlaufStatusAntwort = of({
-      auftragId: 42, status: 'BUDGET_ERSCHOEPFT', abgeschlossen: 0, gesamt: 1, fortsetzbar: true,
+      auftragId: 42,
+      status: 'BUDGET_ERSCHOEPFT',
+      abgeschlossen: 0,
+      gesamt: 1,
+      fortsetzbar: true,
     });
     await oeffnen();
     knopf(TEXTE.dokument.steuerNachlaufStarten).click();
@@ -310,10 +346,14 @@ describe('DokumentAnsicht (Req 14.6)', () => {
 
   it('erklärt eine verweigerte Fortsetzung bei geänderter Freischaltung', async () => {
     nachlaufStatusAntwort = of({
-      auftragId: 42, status: 'BUDGET_ERSCHOEPFT', abgeschlossen: 0, gesamt: 1, fortsetzbar: true,
+      auftragId: 42,
+      status: 'BUDGET_ERSCHOEPFT',
+      abgeschlossen: 0,
+      gesamt: 1,
+      fortsetzbar: true,
     });
-    steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost = vi.fn(
-      () => throwError(() => new HttpErrorResponse({ status: 403 })),
+    steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost = vi.fn(() =>
+      throwError(() => new HttpErrorResponse({ status: 403 })),
     );
     await oeffnen();
     knopf(TEXTE.dokument.steuerNachlaufStarten).click();
@@ -381,6 +421,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
           name: 'Fachgebiet',
           aktiv: true,
           mehrfach: false,
+          kiVorschlag: false,
           werte: [{ code: 'technik', name: 'Technik', aktiv: true }],
         },
       ],
@@ -390,6 +431,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
           name: 'Fachgebiet',
           aktiv: true,
           mehrfach: false,
+          kiVorschlag: false,
           pflicht: false,
           standardWert: null,
           werte: [{ code: 'technik', name: 'Technik', aktiv: true }],
@@ -736,6 +778,22 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     expect(link.rel).toBe('noopener noreferrer');
     expect(link.target).toBe('_blank');
     expect(port.aufrufe).toEqual(['pdfa', 'original']);
+  });
+
+  it('übernimmt beim Ersatz-Link für eine geschützte Datei den Dateinamen aus der Antwort', async () => {
+    port.pdfa = throwError(() => new HttpErrorResponse({ status: 404 }));
+    port.original = () => ({
+      url: `blob:${location.origin}/datei`,
+      gueltigBis: zukunft(),
+      dateiname: 'rechnung-ä.pdf',
+    });
+    await oeffnen();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    knopf(TEXTE.dokument.originalHerunterladen).click();
+    await fixture.whenStable();
+    const link = element.querySelector<HTMLAnchorElement>('[data-test=datei-bereit] a')!;
+    expect(link.download).toBe('rechnung-ä.pdf');
+    expect(link.href).toBe(`blob:${location.origin}/datei`);
   });
 
   it('holt beim Klick auf den Ersatz-Link eine abgelaufene Adresse neu', async () => {
@@ -1102,6 +1160,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   it('zeigt auf schmalen Bildschirmen das Vorschaubild der ersten Seite und gibt es wieder frei', async () => {
     const erstellen = vi.fn(() => 'blob:bild-1');
     const freigeben = vi.fn();
+    schmaleAnsicht();
     Object.assign(URL, { createObjectURL: erstellen, revokeObjectURL: freigeben });
     port.dokument = of({ ...DOKUMENT, seiten: 2 });
     await oeffnen();
@@ -1115,6 +1174,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   });
 
   it('öffnet die angeforderte PDF-Seite auch in der mobilen Vorschau', async () => {
+    schmaleAnsicht();
     Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:bild'), revokeObjectURL: vi.fn() });
     port.dokument = of({ ...DOKUMENT, seiten: 3 });
     fixture = TestBed.createComponent(DokumentAnsicht);
@@ -1144,6 +1204,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
 
   it('bestellt den Abruf des Vorschaubilds beim Verlassen ab und legt keine Object-URL mehr an', async () => {
     const erstellen = vi.fn(() => 'blob:spaet');
+    schmaleAnsicht();
     Object.assign(URL, { createObjectURL: erstellen, revokeObjectURL: vi.fn() });
     const blob = new Subject<Blob>();
     port.bild = blob;

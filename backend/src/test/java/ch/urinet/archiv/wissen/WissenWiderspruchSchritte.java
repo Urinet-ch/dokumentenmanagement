@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class WissenWiderspruchSchritte {
     @Inject
@@ -280,8 +281,14 @@ public class WissenWiderspruchSchritte {
         return Testanmeldung.token("inhaber-urinet");
     }
 
-    @After("@wissen-widerspruch")
-    public void aufraeumen() throws Exception {
+    @After("@infra-wissen-widerspruch-testaufraeumen")
+    public void aufraeumen() {
+        assertAll("Wissenswiderspruch zurücksetzen",
+                this::wissensdatenAufraeumen,
+                () -> Testdokumente.loeschen(datenbank.get(), "urinet", dokumente));
+    }
+
+    private void wissensdatenAufraeumen() throws Exception {
         try (Connection c = datenbank.get().getConnection()) {
             c.setAutoCommit(false);
             sql(c, "set local session_replication_role = replica");
@@ -303,7 +310,6 @@ public class WissenWiderspruchSchritte {
             }
             c.commit();
         }
-        Testdokumente.loeschen(datenbank.get(), "urinet", dokumente);
     }
 
     private static void sql(Connection c, String sql, Object... parameter) throws Exception {

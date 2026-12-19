@@ -13,7 +13,8 @@ Funktionalität: Quellenregister in der PWA
     Wenn ich im Menü «Quellen» wähle
     Dann sehe ich die synthetische Quelle mit Quelllauf-Zählern
     Und kann ich Quellen pflegen
-    Und ist die Seite «Quellen» ohne Überlauf und axe-Befund
+    Und ist die Seite «Quellen» ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |

@@ -303,29 +303,6 @@ public class BenutzerResource {
         }
     }
 
-    /** Optionen von «Zugang zurücksetzen»; {@code passkeys}: zusätzlich alle Passkeys des Benutzers löschen. */
-    public record ZugangOptionen(Boolean passkeys) {
-    }
-
-    /** Leerer Körper oder {@code {}} wie bisher; sonst nur das Feld {@code passkeys} (Wahrheitswert). */
-    private boolean zugangOptionen(String contentType, InputStream body) throws IOException {
-        jsonPruefen(contentType);
-        byte[] eingabe = begrenztLesen(body);
-        if (eingabe.length == 0) {
-            return false;
-        }
-        try {
-            var wert = json.readTree(eingabe);
-            if (wert == null || !wert.isObject() || wert.size() > 1
-                    || (wert.size() == 1 && !wert.path("passkeys").isBoolean())) {
-                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-            }
-            return wert.path("passkeys").asBoolean(false);
-        } catch (JsonProcessingException e) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-        }
-    }
-
     @POST
     @Path("/{benutzerId}/zugang-zuruecksetzen")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -333,7 +310,7 @@ public class BenutzerResource {
     @RolesAllowed("inhaber")
     @Operation(summary = "Zugang zurücksetzen")
     @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON,
-            schema = @Schema(implementation = ZugangOptionen.class)))
+            schema = @Schema(type = SchemaType.OBJECT)))
     @APIResponse(responseCode = "204", description = "Zugang zurückgesetzt und Einladung gesendet")
     public Response zugangZuruecksetzen(@PathParam("benutzerId") String benutzerId,
                                        @HeaderParam("X-Real-Ip") String ip,
@@ -343,7 +320,8 @@ public class BenutzerResource {
         Benutzer akteur = akteur();
         berechtigung.aktion(akteur, Aktion.A22);
         stepUp.pruefen();
-        zugang.ausfuehren(code, akteur, benutzerId, zugangOptionen(contentType, body), IpAdresse.aus(ip));
+        leerenKoerperPruefen(contentType, body);
+        zugang.ausfuehren(code, akteur, benutzerId, IpAdresse.aus(ip));
         return Response.noContent().build();
     }
 

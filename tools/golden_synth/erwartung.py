@@ -7,7 +7,8 @@ import random
 from collections import Counter
 
 from .formate import json_betrag
-from .modell import KATEGORIEN, Beleg
+from . import pruefziffern as pz
+from .modell import KATEGORIEN, Beleg, Firma, QrAngaben
 
 ZURUECKGEHALTEN_JE_KATEGORIE = 4
 NEUSTARTS = 30
@@ -51,16 +52,33 @@ def teile_zu(belege: list[Beleg], seed: int) -> None:
         b.teil = "zurueckgehalten" if b.nr in beste else "abstimmen"
 
 
-def _qr(b: Beleg) -> dict | None:
-    if not b.qr:
+def _qr(q: QrAngaben | None) -> dict | None:
+    if not q:
         return None
-    q = b.qr
-    return {"konto": q.konto, "betrag": json_betrag(q.betrag), "waehrung": q.waehrung, "referenztyp": q.referenztyp,
-            "referenz": q.referenz, "zahlungsempfaenger": q.empfaenger.name}
+    qr = {"konto": q.konto, "betrag": json_betrag(q.betrag), "waehrung": q.waehrung, "referenztyp": q.referenztyp,
+          "referenz": q.referenz, "zahlungsempfaenger": q.empfaenger.name}
+    if q.erwartung_vollstaendig:
+        qr.update({
+            "zahlungsempfaenger_adresstyp": q.zahlungsempfaenger_adresstyp,
+            "zahlungsempfaenger_adresse": _adresse(q.empfaenger, q.zahlungsempfaenger_adresstyp),
+            "zahlungspflichtiger_adresstyp": q.zahlungspflichtiger_adresstyp if q.zahler else None,
+            "zahlungspflichtiger_adresse": _adresse(q.zahler, q.zahlungspflichtiger_adresstyp) if q.zahler else None,
+            "mitteilung": q.mitteilung,
+            "rechnungsinformationen": q.rechnungsinformationen or None,
+            "referenz_pruefziffer_gueltig": (
+                pz.qr_referenz_gueltig(q.referenz) if q.referenztyp == "QRR" else None
+            ),
+        })
+    return qr
+
+
+def _adresse(firma: Firma, adresstyp: str) -> dict:
+    return {"adresstyp": adresstyp, "name": firma.name, "strasse": firma.strasse, "hausnr": firma.hausnr,
+            "plz": firma.plz, "ort": firma.ort, "land": "CH"}
 
 
 def eintrag(b: Beleg, seed: int) -> dict:
-    return {
+    eintrag = {
         "datei": b.datei,
         "art": b.art,
         "kategorie": b.kategorie,
@@ -72,11 +90,14 @@ def eintrag(b: Beleg, seed: int) -> dict:
         "richtung": b.richtung,
         "faelligkeit": b.faelligkeit.isoformat() if b.faelligkeit else None,
         "foto": b.foto is not None,
-        "qr": _qr(b),
+        "qr": _qr(b.qr),
         "teil": b.teil,
         "randfaelle": sorted(set(b.randfaelle)),
         "seed": seed,
     }
+    if b.qr_weitere:
+        eintrag["qr_weitere"] = [_qr(q) for q in b.qr_weitere]
+    return eintrag
 
 
 def mandant(seed: int) -> dict:
@@ -87,7 +108,9 @@ def mandant(seed: int) -> dict:
     return {"name": f.name, "uid": f.uid, "ibans": [f.iban]}
 
 
-def als_json(belege: list[Beleg], seed: int) -> str:
+def als_json(belege: list[Beleg], seed: int, varianten: bool = False) -> str:
     inhalt = {"version": 1, "seed": seed, "mandant": mandant(seed),
               "belege": [eintrag(b, seed) for b in sorted(belege, key=lambda b: b.nr)]}
+    if varianten:
+        inhalt["varianten"] = True
     return json.dumps(inhalt, ensure_ascii=False, indent=2) + "\n"

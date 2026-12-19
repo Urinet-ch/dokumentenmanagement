@@ -1,7 +1,10 @@
 package ch.urinet.archiv.protokoll.adapter.out.persistence;
 
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.mandant.application.MandantVerzeichnis;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnisPflege;
+import ch.urinet.archiv.protokoll.application.ProtokollFehlerMelder;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.Benutzerangaben;
 import ch.urinet.archiv.protokoll.domain.IpAdresse;
@@ -16,6 +19,7 @@ import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -43,15 +47,21 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
+    private final MandantVerzeichnis mandanten;
     private final BenutzerVerzeichnisPflege verzeichnis;
     private final NameAusAnmeldung namen;
+    private final ProtokollFehlerMelder fehlerMelder;
 
+    @Inject
     public JdbcZugriffProtokoll(Instance<AgroalDataSource> datenquelle, MandantAufloesung aufloesung,
-                                BenutzerVerzeichnisPflege verzeichnis, NameAusAnmeldung namen) {
+                                MandantVerzeichnis mandanten, BenutzerVerzeichnisPflege verzeichnis,
+                                NameAusAnmeldung namen, ProtokollFehlerMelder fehlerMelder) {
         this.datenquelle = datenquelle;
         this.aufloesung = aufloesung;
+        this.mandanten = mandanten;
         this.verzeichnis = verzeichnis;
         this.namen = namen;
+        this.fehlerMelder = fehlerMelder;
     }
 
     @Override
@@ -62,10 +72,27 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
     /** Alle Einträge per Batch in der laufenden Transaktion (Req 10.8); scheitert einer, wirft er für alle. */
     @Override
     public void schreiben(List<ZugriffEintrag> eintraege) {
+        schreiben(aufloesung.schema(), eintraege);
+    }
+
+    @Override
+    public void schreiben(MandantCode mandant, ZugriffEintrag eintrag) {
+        String schema = mandanten.aktivesSchema(mandant)
+                .filter(mandant.schema()::equals)
+                .orElseThrow(() -> new IllegalStateException("Zugriffsprotokoll ohne aktives Mandantenschema"));
+        schreiben(schema, List.of(eintrag));
+    }
+
+    @Override
+    public void nichtProtokolliert(UUID fehlerId, Optional<String> benutzerId, Optional<UUID> dokumentId,
+                                   Optional<String> aktion, RuntimeException ursache) {
+        fehlerMelder.nichtProtokolliert(fehlerId, benutzerId, dokumentId, aktion, ursache);
+    }
+
+    private void schreiben(String schema, List<ZugriffEintrag> eintraege) {
         if (!QuarkusTransaction.isActive()) {
             throw new IllegalStateException("Zugriffsprotokoll nur in einer Transaktion");
         }
-        String schema = aufloesung.schema();
         if (!SCHEMA.matcher(schema).matches()) {
             throw new IllegalStateException("Zugriffsprotokoll ohne Mandanten-Schema");
         }
@@ -150,6 +177,9 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         }
         if (details.steuerMarkierungId() != null) {
             knoten.put("steuerMarkierungId", details.steuerMarkierungId().toString());
+        }
+        if (details.stapelId() != null) {
+            knoten.put("stapelId", details.stapelId().toString());
         }
         if (details.wissensImportSeiten() != null) {
             knoten.put("seiten", details.wissensImportSeiten());

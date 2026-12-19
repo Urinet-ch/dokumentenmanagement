@@ -75,6 +75,20 @@ public class JdbcApiClientRegister implements ApiClientRegister {
     }
 
     @Override
+    public boolean hashErsetzen(String id, String erwarteterHash, String neuerHash) {
+        try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("update public.api_client set geheimnis_hash = ? "
+                        + "where id = ? and geheimnis_hash = ?")) {
+            aendern.setString(1, neuerHash);
+            aendern.setString(2, id);
+            aendern.setString(3, erwarteterHash);
+            return aendern.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException("API-Token-Prüfwert nicht erneuert", e);
+        }
+    }
+
+    @Override
     public List<ApiClient> liste(String mandant) {
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement abfrage =
                 verbindung.prepareStatement("select " + SPALTEN + " from public.api_client where mandant = ? "

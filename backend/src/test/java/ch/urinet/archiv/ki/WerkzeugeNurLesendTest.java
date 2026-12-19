@@ -27,7 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * nur über eine Liste lesender Ports und nur über die dort genannten lesenden Methoden. Die Wissenswerkzeuge dürfen
  * zusätzlich die Hüllensperre zur Serialisierung von Freigabe und Quellenprüfung anfordern. Die einzige fachliche
  * Schreibausnahme ist das Zugriffsprotokoll (E4, entschieden von Fabian am 14.11.2026: {@code dokument_zeigen} schreibt
- * {@code ANZEIGEN} und {@code VERWEIGERT} mit Kanal Chat). Dazu kein Zugriff auf Persistenz-Technik (JPA, Hibernate,
+ * {@code ANZEIGEN} und {@code VERWEIGERT} mit Kanal Chat). Ein fehlgeschlagener Eintrag darf nur gemeldet, nicht in der
+ * Antwort verändert werden. Dazu kein Zugriff auf Persistenz-Technik (JPA, Hibernate,
  * JDBC) und auf keinen {@code adapter} eines anderen Fachbereichs. Das Modell kann also kein Werkzeug mit Nebenwirkung
  * aufrufen; was ein Dokumenttext verlangt, bleibt wirkungslos.
  */
@@ -39,6 +40,7 @@ class WerkzeugeNurLesendTest {
     /** Lesende Ports anderer Fachbereiche und die Methoden, die die Werkzeuge aufrufen dürfen. */
     static final Map<String, Set<String>> LESENDE_PORTS = Map.ofEntries(
             Map.entry("ch.urinet.archiv.dokument.application.DokumentRepository", Set.of("finden")),
+            Map.entry("ch.urinet.archiv.sicherheit.application.Sichtbarkeit", Set.of("sichtbar", "sichtbareDokumentIds")),
             Map.entry("ch.urinet.archiv.suche.application.SuchePort", Set.of("suchen")),
             // Hybridsuche der Wortsuche vorgeschaltet (7.1d); liest nur
             Map.entry("ch.urinet.archiv.suche.application.HybridSuche", Set.of("suchen")),
@@ -59,8 +61,9 @@ class WerkzeugeNurLesendTest {
             Map.entry("ch.urinet.archiv.steuer.application.SteuerSichtfilter", Set.of("pruefen")),
             Map.entry("ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage", Set.of("steuerfunktionAktiv")),
             Map.entry("ch.urinet.archiv.steuer.application.SteuerChatAbfrage", Set.of("laden")),
-            // E4: das Zugriffsprotokoll ist der einzige schreibende Port (Anzeige und Verweigerung mit Kanal Chat)
-            Map.entry("ch.urinet.archiv.protokoll.application.ZugriffProtokoll", Set.of("schreiben")));
+            // E4: schreibt Anzeige/Verweigerung mit Kanal Chat und meldet fehlgeschlagene Einträge
+            Map.entry("ch.urinet.archiv.protokoll.application.ZugriffProtokoll",
+                    Set.of("schreiben", "nichtProtokolliert")));
 
     /** Synchronisationsdienste ohne fachliche Schreibwirkung. */
     static final Map<String, Set<String>> SYNCHRONISATIONSDIENSTE = Map.of(

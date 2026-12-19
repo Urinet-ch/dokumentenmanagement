@@ -14,22 +14,24 @@ Funktionalität: Seite «Hilfe» mit Inhaltsverzeichnis und Sprungmarken
     Wenn ich in der App «/hilfe» aufrufe
     Dann sehe ich die Seite «Hilfe» mit dem Namen aus dem Branding
     Und sehe ich das Inhaltsverzeichnis «Inhalt der Anleitung» von «Erste Schritte» bis «Wenn etwas nicht klappt»
+    Und sehe ich die Navigationsgruppen «<gruppen>»
     Und folgen die Abschnitte dem Inhaltsverzeichnis
     Und zeigt die Anleitung keinen der Abschnitte «<verborgen>»
     Und sehe ich die Meldung «Sie sind als ‹<bezeichnung>› angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.»
 
     Beispiele:
-      | rolle            | mandant | bezeichnung     | verborgen                                                                                                                                                                                                  |
-      | inhaber          | urinet  | Inhaber         | eingangskorb-eigene                                                                                                                                                                                        |
-      | mitarbeiter      | urinet  | Mitarbeiter     | eingangskorb-bestaetigen, dokument-aendern, kontakte, wissen-entwuerfe, importe, jahresexport, verwaltung, verwaltung-dokumentarten, verwaltung-protokoll, verwaltung-api-tokens                          |
-      | treuhaender      | urinet  | Treuhänder      | erfassen, erfassen-handy, erfassen-dateien, erfassen-offline, eingangskorb-bestaetigen, eingangskorb-eigene, dokument-aendern, kontakte, wissen-entwuerfe, importe, verwaltung, verwaltung-dokumentarten, verwaltung-protokoll, verwaltung-api-tokens |
-      | geschaeftsstelle | vhf-gsk | Geschäftsstelle | eingangskorb-eigene, importe, jahresexport, verwaltung, verwaltung-dokumentarten, verwaltung-protokoll, verwaltung-api-tokens                                                                              |
+      | rolle            | mandant | bezeichnung     | verborgen                                                                                                                                                                                                  | gruppen                                                                                                                                                                               |
+      | inhaber          | urinet  | Inhaber         | eingangskorb-eigene                                                                                                                                                                                        | Einstieg und Konto ; Erfassen und Scannen ; Prüfen und Eingangskorb ; Suchen und Chat ; Dokumente und Wissen ; Importe, Quellen und Vollständigkeit ; Steuern ; Verwaltung und Betrieb ; Hilfe bei Problemen |
+      | mitarbeiter      | urinet  | Mitarbeiter     | eingangskorb-bestaetigen, dokument-aendern, kontakte, wissen-entwuerfe, importe, jahresexport, verwaltung, verwaltung-dokumentarten, verwaltung-protokoll, verwaltung-api-tokens                          | Einstieg und Konto ; Erfassen und Scannen ; Prüfen und Eingangskorb ; Suchen und Chat ; Dokumente und Wissen ; Hilfe bei Problemen |
+      | treuhaender      | urinet  | Treuhänder      | erfassen, erfassen-handy, erfassen-dateien, erfassen-offline, eingangskorb-bestaetigen, eingangskorb-eigene, dokument-aendern, kontakte, wissen-entwuerfe, importe, verwaltung, verwaltung-dokumentarten, verwaltung-protokoll, verwaltung-api-tokens | Einstieg und Konto ; Prüfen und Eingangskorb ; Suchen und Chat ; Dokumente und Wissen ; Importe, Quellen und Vollständigkeit ; Steuern ; Hilfe bei Problemen |
+      | geschaeftsstelle | vhf-gsk | Geschäftsstelle | eingangskorb-eigene, importe, jahresexport, verwaltung, verwaltung-dokumentarten, verwaltung-protokoll, verwaltung-api-tokens                                                                              | Einstieg und Konto ; Erfassen und Scannen ; Prüfen und Eingangskorb ; Suchen und Chat ; Dokumente und Wissen ; Importe, Quellen und Vollständigkeit ; Hilfe bei Problemen |
 
   @req-5.1 @req-6.3
   Szenario: Ohne Anmeldung zeigt die Anleitung nur die allgemeinen Abschnitte und den Hinweis
     Wenn ich die Seite «/hilfe» öffne
     Dann sehe ich die Seite «Hilfe» mit dem Namen aus dem Branding
     Und sehe ich das Inhaltsverzeichnis «Inhalt der Anleitung» von «Erste Schritte» bis «Wenn etwas nicht klappt»
+    Und sehe ich die Navigationsgruppen «Einstieg und Konto ; Erfassen und Scannen ; Hilfe bei Problemen»
     Und folgen die Abschnitte dem Inhaltsverzeichnis
     Und zeigt die Anleitung keinen der Abschnitte «erfassen, erfassen-handy, erfassen-dateien, eingangskorb, eingangskorb-bestaetigen, eingangskorb-eigene, suche, chat, dokument, dokument-aendern, kontakte, wissen, wissen-entwuerfe, importe, jahresexport, verwaltung, verwaltung-dokumentarten, verwaltung-protokoll, verwaltung-api-tokens»
     Und sehe ich die Meldung «Nach der Anmeldung sehen Sie die Anleitung für alle Bereiche Ihrer Rolle.»
@@ -41,6 +43,7 @@ Funktionalität: Seite «Hilfe» mit Inhaltsverzeichnis und Sprungmarken
     Und ich mich anmelde
     Und ich in der App «/hilfe» aufrufe
     Dann sehe ich das Inhaltsverzeichnis «Inhalt der Anleitung» von «Erste Schritte» bis «Wenn etwas nicht klappt»
+    Und sehe ich die Navigationsgruppen «Einstieg und Konto ; Erfassen und Scannen ; Hilfe bei Problemen»
     Und zeigt die Anleitung keinen der Abschnitte «erfassen, eingangskorb, suche, chat, dokument, kontakte, wissen, importe, jahresexport, verwaltung»
     Und sehe ich die Meldung «Nach der Anmeldung sehen Sie die Anleitung für alle Bereiche Ihrer Rolle.»
 

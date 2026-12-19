@@ -33,7 +33,7 @@ public final class Testdokumente {
             "dokument_finanz", "dokument_vertrag", "belegnummer_eigen", "ki_beispiel", "alte_url",
             "webseite_referenz", "webseite_aenderung", "dokument_klassifikation", "wissens_entwurf",
             "steuer_nachlauf_korrektur", "steuer_markierung_version", "steuer_markierung", "steuer_nachlauf_vorschlag",
-            "wissensquelle_markierung", "dokument");
+            "wissensquelle_markierung", "verarbeitung_grenzereignis", "dokument");
 
     /** Angaben eines Testdokuments; {@code bestaetigt = false} heisst Art unbestätigt. */
     public record Angaben(String mandant, String art, String vertraulichkeit, boolean bestaetigt, String erstelltVon,

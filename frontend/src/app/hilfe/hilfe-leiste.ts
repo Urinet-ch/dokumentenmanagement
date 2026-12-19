@@ -14,7 +14,7 @@ import { RouterLink } from '@angular/router';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { AnleitungText } from './anleitung-text';
 import { MandantFunktionen } from '../gemeinsam/mandant-funktionen';
-import { HILFE_EINTRAEGE, sichtbareAbschnitte } from './hilfe-sichtbar';
+import { HILFE_EINTRAEGE, gruppierteHilfeEintraege, sichtbareAbschnitte } from './hilfe-sichtbar';
 import { HilfeLeiste } from './hilfe-leiste.service';
 
 @Component({
@@ -37,10 +37,19 @@ export class HilfeLeisteAnsicht {
    * bekommt; ohne Abschnitt ist es aufgeklappt, weil es dann der einzige Inhalt ist (Req 4.7).
    */
   private readonly verzeichnisWunsch = signal<boolean | null>(null);
-  protected readonly verzeichnisOffen = computed(() => this.verzeichnisWunsch() ?? !this.ausgewaehlt());
+  protected readonly verzeichnisOffen = computed(
+    () => this.verzeichnisWunsch() ?? !this.ausgewaehlt(),
+  );
 
   protected readonly eintraege = computed(() =>
-    sichtbareAbschnitte(this.katalog, this.hilfe.rolle(), this.funktionen.wissenVerfuegbar()).flatMap(({ eintrag, unter }) => [eintrag, ...unter]),
+    sichtbareAbschnitte(
+      this.katalog,
+      this.hilfe.rolle(),
+      this.funktionen.wissenVerfuegbar(),
+    ).flatMap(({ eintrag, unter }) => [eintrag, ...unter]),
+  );
+  protected readonly navigationsgruppen = computed(() =>
+    gruppierteHilfeEintraege(this.eintraege()),
   );
 
   protected readonly ausgewaehlt = computed(
@@ -53,7 +62,8 @@ export class HilfeLeisteAnsicht {
     });
 
     afterRenderEffect(() => {
-      if (this.hilfe.offen()) this.host.nativeElement.querySelector<HTMLElement>('#hilfe-leiste-titel')?.focus();
+      if (this.hilfe.offen())
+        this.host.nativeElement.querySelector<HTMLElement>('#hilfe-leiste-titel')?.focus();
     });
   }
 

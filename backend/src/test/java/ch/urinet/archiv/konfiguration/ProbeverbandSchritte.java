@@ -21,6 +21,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 
 import java.net.URI;
 import java.sql.Connection;
@@ -33,6 +34,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class ProbeverbandSchritte {
 
@@ -228,17 +230,23 @@ public class ProbeverbandSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        for (UUID id : java.util.stream.Stream.of(dokument, duplikat).filter(java.util.Objects::nonNull).toList()) {
-            auftraege.ausfuehren("delete from public.auftrag where nutzlast ->> 'dokumentId' = '" + id + "'");
-            Testdokumente.loeschen(datenbank.get(), MANDANT, List.of(id));
-            for (String praefix : List.of("eingang/", "archiv/", "vorschau/")) {
-                TestAblage.loeschen(MANDANT, praefix, schluessel -> schluessel.contains("/" + id + "/"));
-            }
-        }
-        if (benutzerId != null) {
-            given().auth().oauth2(admin).when().delete(adminPfad + "/users/" + benutzerId)
-                    .then().statusCode(204);
-        }
+    public void aufraeumen() {
+        assertAll("Probeverband zurücksetzen",
+                () -> assertAll("Dokumente entfernen",
+                        java.util.stream.Stream.of(dokument, duplikat).filter(java.util.Objects::nonNull)
+                                .<Executable>map(id -> () -> assertAll("Dokument zurücksetzen",
+                                        () -> auftraege.ausfuehren(
+                                                "delete from public.auftrag where nutzlast ->> 'dokumentId' = '" + id + "'"),
+                                        () -> Testdokumente.loeschen(datenbank.get(), MANDANT, List.of(id)),
+                                        () -> assertAll("Dateien entfernen", List.of("eingang/", "archiv/", "vorschau/")
+                                                .stream().<Executable>map(praefix -> () ->
+                                                        TestAblage.loeschen(MANDANT, praefix,
+                                                                schluessel -> schluessel.contains("/" + id + "/"))))))),
+                () -> {
+                    if (benutzerId != null) {
+                        given().auth().oauth2(admin).when().delete(adminPfad + "/users/" + benutzerId)
+                                .then().statusCode(204);
+                    }
+                });
     }
 }

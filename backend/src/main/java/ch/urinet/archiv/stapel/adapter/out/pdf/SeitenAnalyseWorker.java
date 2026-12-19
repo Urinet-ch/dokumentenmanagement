@@ -45,17 +45,18 @@ public final class SeitenAnalyseWorker {
     }
 
     private static void analysieren(String[] args) throws Exception {
-        if (args.length != 4) {
+        if (args.length != 5) {
             throw new IllegalArgumentException("Ungültiger Seitenanalyse-Aufruf");
         }
         Path datei = Path.of(args[0]);
         int nummer = Integer.parseInt(args[1]);
         BigDecimal schwelle = new BigDecimal(args[2]);
+        int maxSeiten = Integer.parseInt(args[4]);
         var cache = MemoryUsageSetting.setupTempFileOnly(MAX_ZWISCHENABLAGE)
                 .setTempDir(Path.of(args[3]).toFile());
         try (PDDocument dokument = Loader.loadPDF(datei.toFile(), cache.streamCache)) {
             int anzahl = dokument.getNumberOfPages();
-            if (anzahl < 1 || anzahl > 300 || nummer < 1 || nummer > anzahl) {
+            if (anzahl < 1 || anzahl > maxSeiten || nummer < 1 || nummer > anzahl) {
                 throw new IllegalArgumentException("Ungültige Seitenzahl");
             }
             var seite = dokument.getPage(nummer - 1);

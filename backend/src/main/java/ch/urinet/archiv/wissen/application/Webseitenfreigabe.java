@@ -38,6 +38,8 @@ public class Webseitenfreigabe {
     public void setzen(Benutzer benutzer, UUID seiteId, boolean freigeben,
                        Supplier<QuellenPruefungPort.SeitenStand> ifMatch) {
         huelle.sperren();
+        berechtigung.wissensseitenAktion(benutzer, Aktion.A16,
+                sichtbarkeit.aktuelleSeiteSichtbar(benutzer, seiteId));
         var seite = port.lesen(seiteId, true);
         berechtigung.wissensseitenAktion(benutzer, Aktion.A16,
                 seite.isPresent() && sichtbarkeit.aktuelleSeiteSichtbar(benutzer, seiteId));

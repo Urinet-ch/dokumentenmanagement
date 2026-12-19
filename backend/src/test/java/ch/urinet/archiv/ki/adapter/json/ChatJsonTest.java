@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Serialisierung der Ereignisse des Streams und der Spalten (design.md «Vertrag Welle 7»). */
 class ChatJsonTest {
@@ -22,6 +23,19 @@ class ChatJsonTest {
     private static final UUID GESPRAECH = UUID.fromString("11111111-2222-3333-4444-555555555555");
     private static final ChatEreignis.Datenstand STAND =
             new ChatEreignis.Datenstand(Instant.parse("2026-11-14T08:00:00Z"), 3);
+
+    @Test
+    void kontextdatenSindEineListeVonDokumentIds() {
+        assertThat(ChatJson.dokumentIdsLesen(ChatJson.dokumentIds(List.of(ID)))).containsExactly(ID);
+        for (String json : List.of("null", "{}", "[null]", "[\"ungültig\"]")) {
+            assertThatThrownBy(() -> ChatJson.dokumentIdsLesen(json))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Chat-Kontextdaten nicht lesbar");
+        }
+        assertThatThrownBy(() -> ChatJson.dokumentIdsLesen(null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Chat-Kontextdaten nicht lesbar");
+    }
 
     @Test
     void ereignisseDesStreams() {

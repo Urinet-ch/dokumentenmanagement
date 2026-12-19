@@ -140,38 +140,31 @@ describe('Benutzerstatusaktionen', () => {
     }
   });
 
-  it('sendet «Zugang zurücksetzen» mit Option Passkeys nur, wenn sie gewählt wurde, und zeigt die Anzahl im Dialog (Req 10.5)', () => {
-    const { fixture, element } = starten({ id: 'ziel', benutzername: 'alex', status: 'AKTIV', passkeyAnzahl: 2 } as never);
+  it('setzt beim Zugang zurücksetzen alle Anmeldemittel zurück und sendet einen leeren Körper (Req 10.5)', () => {
+    const { fixture, element } = starten();
     klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
     expect(oeffnen).toHaveBeenLastCalledWith(expect.anything(),
-      expect.objectContaining({ data: { aktion: 'zugangZuruecksetzen', benutzername: 'alex', passkeys: 2 } }));
-    geschlossen.next({ passkeys: true });
-    fixture.detectChanges();
-    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', { passkeys: true });
-  });
-
-  it('sendet ohne die Option einen leeren Körper wie bisher', () => {
-    const { element } = starten();
-    klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
+      expect.objectContaining({ data: { aktion: 'zugangZuruecksetzen', benutzername: 'alex' } }));
     geschlossen.next({});
+    fixture.detectChanges();
     expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {});
   });
 
-  it('merkt bei STEP_UP_NOETIG die Option Passkeys nur als Code und setzt sie nach der Anmeldung einmal fort (Req 10.5)', () => {
+  it('setzt den Zugang nach STEP_UP_NOETIG genau einmal mit leerem Körper fort (Req 10.5)', () => {
     api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost.mockReturnValueOnce(throwError(stepUpFehler));
     const { element } = starten();
     klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
-    geschlossen.next({ passkeys: true });
+    geschlossen.next({});
     expect(stepUp.starten).toHaveBeenCalledExactlyOnceWith(
-      { aktion: 'zugangZuruecksetzen', ziel: 'ziel', grund: undefined, passkeys: true }, expect.any(Function));
+      { aktion: 'zugangZuruecksetzen', ziel: 'ziel', grund: undefined }, expect.any(Function));
 
     api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost.mockClear();
     const fixture = TestBed.createComponent(BenutzerStatusaktionen);
     fixture.componentRef.setInput('person', { id: 'ziel', benutzername: 'alex', status: 'AKTIV' });
     fixture.componentRef.setInput('akteurId', 'akteur');
-    fixture.componentRef.setInput('fortsetzung', { ...fortsetzung('zugangZuruecksetzen'), passkeys: true });
+    fixture.componentRef.setInput('fortsetzung', fortsetzung('zugangZuruecksetzen'));
     fixture.detectChanges();
-    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', { passkeys: true });
+    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {});
   });
 
   it('zeigt BESTAETIGUNG_NOETIG als eigene Meldung ohne Wiederholung', () => {

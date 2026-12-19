@@ -5,10 +5,15 @@ import ch.urinet.archiv.ablage.domain.Versionsseite;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Abweichung;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Art;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Fortsetzung;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Lauf;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Phase;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Zaehler;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufManuell;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufStarten;
+import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -21,6 +26,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -50,6 +56,15 @@ class JdbcPrueflaufRegisterTest {
     JdbcPrueflaufRegister register;
 
     @Inject
+    PrueflaufManuell manuell;
+
+    @Inject
+    PrueflaufStarten starten;
+
+    @Inject
+    AuftragTestHilfe hilfe;
+
+    @Inject
     MandantKontext kontext;
 
     @Inject
@@ -65,9 +80,13 @@ class JdbcPrueflaufRegisterTest {
     void aufraeumen() throws SQLException {
         worker.shutdown();
         try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abweichungen = verbindung.prepareStatement("delete from " + URINET.schema()
+                     + ".prueflauf_abweichung where lauf_id = ?");
              PreparedStatement loeschen = verbindung.prepareStatement("delete from " + URINET.schema()
                      + ".prueflauf where id = ?")) {
             for (UUID lauf : laeufe) {
+                abweichungen.setObject(1, lauf);
+                abweichungen.executeUpdate();
                 loeschen.setObject(1, lauf);
                 loeschen.executeUpdate();
             }
@@ -95,6 +114,90 @@ class JdbcPrueflaufRegisterTest {
         assertThat(im(URINET, () -> register.laden(id)).map(Lauf::stand).flatMap(Fortsetzung::marke)).contains(mit);
 
         assertThat(im(ZWEITER, () -> register.laden(id))).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void speichertNeueManifestabweichungen() throws SQLException {
+        if (!vorhanden(URINET)) {
+            provisionierung.anlegen(URINET.wert(), null, null);
+        }
+        UUID id = im(URINET, () -> register.anlegen(Optional.empty(), Stufe.A)).orElseThrow();
+        laeufe.add(id);
+        List<Abweichung> abweichungen = List.of(
+                new Abweichung(Art.MANIFEST_EINTRAG_OHNE_BESTAND, Optional.empty(),
+                        "manifest/2001-01-01", Optional.empty()),
+                new Abweichung(Art.MANIFEST_BESTAND_PRUEFSUMME, Optional.empty(),
+                        "manifest/2001-01-02", Optional.empty()),
+                new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG, Optional.empty(),
+                        "eingang/2001/datei.pdf", Optional.empty()),
+                new Abweichung(Art.MANIFEST_FENSTER_UNVOLLSTAENDIG, Optional.empty(),
+                        "manifest/2001-01-03", Optional.empty()),
+                new Abweichung(Art.MANIFEST_FEHLT, Optional.empty(), "manifest/2001-01-04", Optional.empty()));
+
+        assertThat(im(URINET, () -> register.fortschreiben(id, 1,
+                Fortsetzung.beginn(Phase.MANIFEST_VERSIONEN),
+                new Zaehler(0, 0, 0, 0, 0, abweichungen.size()), abweichungen))).isTrue();
+        assertThat(im(URINET, () -> register.abweichungen(id, abweichungen.size())))
+                .containsExactlyElementsOf(abweichungen);
+    }
+
+    @Test
+    void manuellerLaufAendertDenZweitenMandantenNicht() throws Exception {
+        for (MandantCode code : List.of(URINET, ZWEITER)) {
+            if (!vorhanden(code)) {
+                provisionierung.anlegen(code.wert(), null, null);
+            }
+        }
+        String vorher = prueflaufStand(ZWEITER);
+        var ergebnis = worker.submit(() -> manuell.ausfuehren(URINET)).get(1, TimeUnit.MINUTES);
+        laeufe.add(ergebnis.laufId());
+
+        assertThat(im(URINET, () -> register.laden(ergebnis.laufId())))
+                .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(im(ZWEITER, () -> register.laden(ergebnis.laufId()))).isEmpty();
+        assertThat(prueflaufStand(ZWEITER)).isEqualTo(vorher);
+    }
+
+    @Test
+    void liegengebliebenerHandlaufBlockiertWederHandlaufNochGeplantenLauf() throws Exception {
+        hilfe.vorbereiten();
+        UUID alt = im(URINET, () -> register.anlegen(Optional.empty(), Stufe.A)).orElseThrow();
+        laeufe.add(alt);
+        Lauf stand = im(URINET, () -> register.laden(alt)).orElseThrow();
+
+        var manuellesErgebnis = worker.submit(() -> manuell.ausfuehren(URINET)).get(1, TimeUnit.MINUTES);
+        laeufe.add(manuellesErgebnis.laufId());
+        assertThat(im(URINET, () -> register.laden(manuellesErgebnis.laufId())))
+                .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+
+        UUID geplant = worker.submit(() -> starten.starten(URINET, Optional.of(YearMonth.of(2098, 1))))
+                .get(1, TimeUnit.MINUTES).orElseThrow();
+        laeufe.add(geplant);
+        try {
+            hilfe.abarbeiten();
+            assertThat(im(URINET, () -> register.laden(geplant)))
+                    .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+            assertThat(im(URINET, () -> register.laden(alt))).contains(stand);
+        } finally {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement loeschen = verbindung.prepareStatement(
+                         "delete from public.auftrag where typ = 'PRUEFLAUF' and nutzlast->>'laufId' = ?")) {
+                loeschen.setString(1, geplant.toString());
+                loeschen.executeUpdate();
+            }
+        }
+    }
+
+    private String prueflaufStand(MandantCode code) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select "
+                     + "(select coalesce(json_agg(p order by p.id)::text, '[]') from " + code.schema()
+                     + ".prueflauf p), (select coalesce(json_agg(a order by a.id)::text, '[]') from "
+                     + code.schema() + ".prueflauf_abweichung a)"); ResultSet zeile = abfrage.executeQuery()) {
+            zeile.next();
+            return zeile.getString(1) + zeile.getString(2);
+        }
     }
 
     private <T> T im(MandantCode code, Supplier<T> arbeit) {

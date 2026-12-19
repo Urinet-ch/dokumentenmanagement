@@ -4,6 +4,7 @@ import ch.urinet.archiv.dokumentart.domain.Dokumentart;
 import ch.urinet.archiv.dokumentart.domain.AufbewahrungAb;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.konfiguration.domain.QrReferenzMuster;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.HashSet;
@@ -34,6 +35,7 @@ public class DokumentartPruefung {
 
     /** Prüft zusätzlich die KI-Felder und reservierten Felddefinitionen (Spec 05, Req 2.7). */
     public void pruefen(Dokumentart art, List<String> kiFelder) {
+        qrReferenzMusterPruefen(art);
         Set<String> schemaFelder = schemaPruefer.schemaPruefen(art.zusatzSchema());
         fristfeldPruefen(art);
         pflichtfelderPruefen(art, schemaFelder);
@@ -42,6 +44,7 @@ public class DokumentartPruefung {
 
     /** Wie {@link #pruefen}, für den Seed eines Mandanten mit der Seed-Frist ({@code archiv.dokumentart.seed-zeitgrenze}). */
     public void seedPruefen(Dokumentart art) {
+        qrReferenzMusterPruefen(art);
         Set<String> schemaFelder = schemaPruefer.seedSchemaPruefen(art.zusatzSchema());
         fristfeldPruefen(art);
         pflichtfelderPruefen(art, schemaFelder);
@@ -50,6 +53,7 @@ public class DokumentartPruefung {
 
     /** Prüft die KI-Felder des Seeds wie beim Ändern über die API. */
     public void seedPruefen(Dokumentart art, List<String> kiFelder) {
+        qrReferenzMusterPruefen(art);
         Set<String> schemaFelder = schemaPruefer.seedSchemaPruefen(art.zusatzSchema());
         fristfeldPruefen(art);
         pflichtfelderPruefen(art, schemaFelder);
@@ -70,6 +74,12 @@ public class DokumentartPruefung {
         if (art.aufbewahrung().ab() == AufbewahrungAb.FELD
                 && (!art.zusatzPflichtfelder().contains(art.aufbewahrung().feld())
                 || !schemaPruefer.datumsfeldGueltig(art.zusatzSchema(), art.aufbewahrung().feld()))) {
+            throw new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG);
+        }
+    }
+
+    private static void qrReferenzMusterPruefen(Dokumentart art) {
+        if (art.qrReferenzMuster() != null && !QrReferenzMuster.gueltig(art.qrReferenzMuster())) {
             throw new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG);
         }
     }

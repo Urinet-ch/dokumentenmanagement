@@ -40,6 +40,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -53,6 +54,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class KeycloakAdminAdapterTest {
 
     private static final String TOKEN = "/realms/urinet-archiv/protocol/openid-connect/token";
+    private static final String REALM = "/admin/realms/urinet-archiv";
     private static final String USERS = "/admin/realms/urinet-archiv/users";
 
     private WireMockServer server;
@@ -133,14 +135,89 @@ class KeycloakAdminAdapterTest {
     @Test
     void abgelehntesDienstkontoWirdAls502Abgebildet() {
         server.stubFor(post(urlPathEqualTo(TOKEN)).willReturn(aResponse().withStatus(401)
-                .withBody("{\"error\":\"synthetic private detail\"}")));
+                .withBody("{\"error_description\":\"Client not found: synthetic private detail\"}")));
 
         assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).verbindungPruefen())
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER));
-        assertThat(log.volltext()).doesNotContain("synthetic private detail");
+        assertThat(log.volltext()).contains("Kategorie CLIENT_UNBEKANNT")
+                .contains("Operation POST /protocol/openid-connect/token")
+                .doesNotContain("Client not found", "synthetic private detail");
         assertThat(dienstkontoAlarme).containsExactly(401);
         server.verify(1, postRequestedFor(urlPathEqualTo(TOKEN)));
+    }
+
+    @Test
+    void einladungsfehlerLoggenNurEineFesteKategorie() {
+        tokenAntwort();
+        String id = "9a735b70-5648-42db-8391-1abe070391cb";
+        benutzerStub(id, "urinet");
+        KeycloakAdminAdapter adapter = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1));
+        String[][] faelle = {
+                {"{\"errorMessage\":\"Invalid redirect uri: private@example.invalid\"}", "REDIRECT_URI_UNGUELTIG"},
+                {"{\"error\":\"invalid_request\",\"error_description\":\"Invalid parameter: redirect_uri\"}",
+                        "REDIRECT_URI_UNGUELTIG"},
+                {"{\"error\":\"Client not found: private-client\"}", "CLIENT_UNBEKANNT"},
+                {"{\"errorMessage\":\"User email missing: private@example.invalid\"}", "EMAIL_FEHLT"},
+                {"{\"errorMessage\":\"Failed to send execute actions email: private SMTP detail\"}",
+                        "MAILVERSAND_FEHLGESCHLAGEN"},
+                {"{\"errorMessage\":\"unknown private detail\"}", "SONSTIGE"},
+                {"kein JSON mit private detail", "SONSTIGE"},
+                {"{\"errorMessage\":{\"text\":\"Invalid redirect uri\"}}", "SONSTIGE"}
+        };
+        for (String[] fall : faelle) {
+            server.stubFor(put(urlPathEqualTo(USERS + "/" + id + "/execute-actions-email"))
+                    .willReturn(aResponse().withStatus(400).withBody(fall[0])));
+            int vorher = log.eintraege().size();
+            assertThatThrownBy(() -> adapter.einladen("urinet", id,
+                    Set.of(ErforderlicheAktion.VERIFY_EMAIL), Duration.ofHours(1)))
+                    .isInstanceOfSatisfying(FachFehler.class, fehler -> {
+                        assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER);
+                        assertThat(fehler.getMessage()).isEqualTo("IDENTITAETSDIENST_FEHLER");
+                    });
+            assertThat(log.eintraege().subList(vorher, log.eintraege().size()))
+                    .anySatisfy(eintrag -> assertThat(log.nachricht(eintrag))
+                            .contains("Operation PUT /users/{id}/execute-actions-email", "Kategorie " + fall[1])
+                            .doesNotContain(id));
+        }
+        assertThat(log.volltext()).doesNotContain(
+                "Invalid redirect uri", "Invalid parameter", "redirect_uri", "Client not found",
+                "User email missing", "Failed to send execute actions email", "private@example.invalid",
+                "private-client", "private SMTP detail", "unknown private detail", "kein JSON mit private detail");
+    }
+
+    @Test
+    void abgelehnteAnlageLoggtNurDiePfadschablone() {
+        tokenAntwort();
+        server.stubFor(post(urlPathEqualTo(USERS)).willReturn(aResponse().withStatus(400)
+                .withBody("{\"errorMessage\":\"private@example.invalid\"}")));
+        String email = "private@example.invalid";
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).anlegen("urinet",
+                new Neuanlage("synthetic-user", email, "Ada", "Muster"), Rolle.MITARBEITER))
+                .isInstanceOf(FachFehler.class);
+
+        assertThat(log.volltext()).contains("Operation POST /users", "Kategorie SONSTIGE")
+                .doesNotContain(email, "synthetic-user");
+    }
+
+    @Test
+    void abgelehnteRollenzuweisungLoggtNurDiePfadschablone() {
+        tokenAntwort();
+        String id = "9a735b70-5648-42db-8391-1abe070391cb";
+        benutzerStub(id, "urinet");
+        server.stubFor(get(urlPathEqualTo(USERS + "/" + id + "/role-mappings/realm")).willReturn(okJson("[]")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/" + id + "/role-mappings/realm/available"))
+                .willReturn(okJson("[{\"id\":\"role-1\",\"name\":\"mitarbeiter\"}]")));
+        server.stubFor(post(urlPathEqualTo(USERS + "/" + id + "/role-mappings/realm"))
+                .willReturn(aResponse().withStatus(400).withBody("{\"error\":\"private detail\"}")));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1))
+                .rolleSetzen("urinet", id, Rolle.MITARBEITER))
+                .isInstanceOf(FachFehler.class);
+
+        assertThat(log.volltext()).contains("Operation POST /users/{id}/role-mappings/realm", "Kategorie SONSTIGE")
+                .doesNotContain(id, "private detail");
     }
 
     @Test
@@ -407,6 +484,107 @@ class KeycloakAdminAdapterTest {
     }
 
     @Test
+    void zielzustandUnterscheidetFehlendenEigenenUndFremdenBenutzer() {
+        tokenAntwort();
+        realmAntwort();
+        server.stubFor(get(urlPathEqualTo(USERS + "/eigen"))
+                .willReturn(okJson("{\"attributes\":{\"mandant\":[\"urinet\"]}}")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/fremd"))
+                .willReturn(okJson("{\"attributes\":{\"mandant\":[\"vhf-gsk\"]}}")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/unklar")).willReturn(okJson("{\"attributes\":{}}")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/mehrdeutig"))
+                .willReturn(okJson("{\"attributes\":{\"mandant\":[\"urinet\",\"vhf-gsk\"]}}")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/fehlt")).willReturn(aResponse().withStatus(404)));
+
+        var adapter = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1));
+
+        assertThat(adapter.zielzustandLesen("urinet", "eigen")).isEqualTo(IdentitaetsDienst.Zielzustand.VORHANDEN);
+        assertThat(adapter.zielzustandLesen("urinet", "fremd"))
+                .isEqualTo(IdentitaetsDienst.Zielzustand.ANDERER_MANDANT);
+        assertThat(adapter.zielzustandLesen("urinet", "unklar"))
+                .isEqualTo(IdentitaetsDienst.Zielzustand.NICHT_EINDEUTIG);
+        assertThat(adapter.zielzustandLesen("urinet", "mehrdeutig"))
+                .isEqualTo(IdentitaetsDienst.Zielzustand.NICHT_EINDEUTIG);
+        assertThat(adapter.zielzustandLesen("urinet", "fehlt"))
+                .isEqualTo(IdentitaetsDienst.Zielzustand.NICHT_VORHANDEN);
+        server.verify(5, getRequestedFor(urlPathEqualTo(REALM)));
+        server.verify(0, putRequestedFor(urlPathMatching(USERS + "/.*")));
+        server.verify(0, deleteRequestedFor(urlPathMatching(USERS + "/.*")));
+    }
+
+    @Test
+    void realm404WirdNichtAlsFehlenderBenutzerGewertet() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(REALM)).willReturn(aResponse().withStatus(404)));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1))
+                .zielzustandLesen("urinet", "fehlt"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER));
+
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/fehlt")));
+    }
+
+    @Test
+    void realmAntwortMussDemKonfiguriertenRealmEntsprechen() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(REALM)).willReturn(okJson("{\"realm\":\"anderer-realm\"}")));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1))
+                .zielzustandLesen("urinet", "fehlt"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER));
+
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/fehlt")));
+    }
+
+    @Test
+    void realmAntwortMussDieErwarteteFormHaben() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(REALM)).willReturn(okJson("{\"realm\":42}")));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1))
+                .zielzustandLesen("urinet", "fehlt"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER));
+
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/fehlt")));
+    }
+
+    @Test
+    void realm5xxVerhindertDieZielabfrage() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(REALM)).willReturn(aResponse().withStatus(503)));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1))
+                .zielzustandLesen("urinet", "fehlt"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code())
+                                .isEqualTo(Fehlercode.IDENTITAETSDIENST_NICHT_ERREICHBAR));
+
+        server.verify(2, getRequestedFor(urlPathEqualTo(REALM)));
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/fehlt")));
+    }
+
+    @Test
+    void realmTimeoutVerhindertDieZielabfrage() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(REALM))
+                .willReturn(aResponse().withStatus(200)
+                        .withBody("{\"realm\":\"urinet-archiv\"}")
+                        .withFixedDelay(500)));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(1), Duration.ofMillis(100))
+                .zielzustandLesen("urinet", "fehlt"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code())
+                                .isEqualTo(Fehlercode.IDENTITAETSDIENST_NICHT_ERREICHBAR));
+
+        server.verify(2, getRequestedFor(urlPathEqualTo(REALM)));
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/fehlt")));
+    }
+
+    @Test
     void benutzerSuchePrueftGrenzenUndFiltertVorDerPaginierung() throws Exception {
         tokenAntwort();
         server.stubFor(get(urlPathEqualTo(USERS)).willReturn(okJson("[]")));
@@ -492,6 +670,9 @@ class KeycloakAdminAdapterTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> adapter.pruefePositivliste("GET", "/admin/realms/urinet-archiv/clients"))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> adapter.pruefePositivliste("DELETE",
+                USERS + "/benutzer-1/consents/anderer-client"))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> adapter.pruefePositivliste("POST", "/admin/realms/master/users"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> adapter.pruefePositivliste("DELETE", USERS + "/benutzer-1/credentials"))
@@ -502,6 +683,7 @@ class KeycloakAdminAdapterTest {
                 "/admin/realms/urinet-archiv/roles/inhaber")).isInstanceOf(IllegalArgumentException.class);
         adapter.pruefePositivliste("GET", USERS + "/benutzer-1/credentials");
         adapter.pruefePositivliste("DELETE", USERS + "/benutzer-1/credentials/credential-1");
+        adapter.pruefePositivliste("DELETE", USERS + "/benutzer-1/consents/archiv-pwa");
         adapter.pruefePositivliste("GET", USERS + "/benutzer-1/role-mappings/realm/available");
     }
 
@@ -989,6 +1171,10 @@ class KeycloakAdminAdapterTest {
         benutzerStub("benutzer-1", "urinet");
         server.stubFor(put(urlPathEqualTo(USERS + "/benutzer-1")).willReturn(aResponse().withStatus(202)));
         server.stubFor(post(urlPathEqualTo(USERS + "/benutzer-1/logout")).willReturn(aResponse().withStatus(202)));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/consents"))
+                .willReturn(okJson("[{\"clientId\":\"archiv-pwa\"}]")));
+        server.stubFor(delete(urlPathEqualTo(USERS + "/benutzer-1/consents/archiv-pwa"))
+                .willReturn(aResponse().withStatus(202)));
         server.stubFor(delete(urlPathEqualTo(USERS + "/benutzer-1/federated-identity/google"))
                 .willReturn(aResponse().withStatus(202)));
         server.stubFor(delete(urlPathEqualTo("/admin/realms/urinet-archiv/attack-detection/brute-force/users/benutzer-1"))
@@ -1015,6 +1201,92 @@ class KeycloakAdminAdapterTest {
             assertThatThrownBy(aktion::run).isInstanceOfSatisfying(FachFehler.class,
                     fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_NICHT_ERREICHBAR));
         }
+    }
+
+    @Test
+    void zugangErneuernEntferntAlleCredentialsUndAktiviertNurFuerNeueEinladung() {
+        tokenAntwort();
+        benutzerStubFuerZugangserneuerung("benutzer-1", "urinet");
+        server.stubFor(post(urlPathEqualTo(USERS + "/benutzer-1/logout")).willReturn(aResponse().withStatus(204)));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/consents")).willReturn(okJson("[]")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/credentials")).willReturn(okJson("""
+                [{"id":"password-1","type":"password"},{"id":"otp-1","type":"otp"},
+                 {"id":"pk-1","type":"webauthn-passwordless"}]
+                """)));
+        server.stubFor(delete(urlPathMatching(USERS + "/benutzer-1/credentials/.*"))
+                .willReturn(aResponse().withStatus(204)));
+        server.stubFor(put(urlPathEqualTo(USERS + "/benutzer-1/execute-actions-email"))
+                .inScenario("Zugangserneuerung benutzer-1").whenScenarioStateIs("AKTIV")
+                .willReturn(aResponse().withStatus(204)));
+        Instant vorEinladung = Instant.now();
+
+        var erneuerung = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).zugangErneuern("urinet", "benutzer-1",
+                Set.of(ErforderlicheAktion.UPDATE_PASSWORD, ErforderlicheAktion.CONFIGURE_TOTP), Duration.ofHours(1));
+
+        assertThat(erneuerung.entferntePasskeys()).isEqualTo(1);
+        assertThat(erneuerung.einladungSeit()).isAfterOrEqualTo(vorEinladung);
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/federated-identity/google")));
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/credentials/password-1")));
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/credentials/otp-1")));
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/credentials/pk-1")));
+        server.verify(2, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1"))
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("false"))));
+        server.verify(1, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1"))
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("true"))));
+        server.verify(1, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/execute-actions-email")));
+    }
+
+    @Test
+    void zugangErneuernLaesstBenutzerBeiFehlgeschlagenerEinladungGesperrt() {
+        tokenAntwort();
+        benutzerStubFuerZugangserneuerung("benutzer-1", "urinet");
+        server.stubFor(post(urlPathEqualTo(USERS + "/benutzer-1/logout")).willReturn(aResponse().withStatus(204)));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/consents")).willReturn(okJson("[]")));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/credentials")).willReturn(okJson("""
+                [{"id":"password-1","type":"password"},{"id":"otp-1","type":"otp"}]
+                """)));
+        server.stubFor(delete(urlPathMatching(USERS + "/benutzer-1/credentials/.*"))
+                .willReturn(aResponse().withStatus(204)));
+        server.stubFor(put(urlPathEqualTo(USERS + "/benutzer-1/execute-actions-email"))
+                .willReturn(aResponse().withStatus(503)));
+
+        assertThatThrownBy(() -> adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).zugangErneuern("urinet",
+                "benutzer-1", Set.of(ErforderlicheAktion.UPDATE_PASSWORD), Duration.ofHours(1)))
+                .isInstanceOf(FachFehler.class);
+
+        server.verify(3, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1"))
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("false"))));
+        server.verify(1, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1"))
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("true"))));
+    }
+
+    @Test
+    void sitzungenBeendenWiderruftPwaEinwilligung() {
+        tokenAntwort();
+        benutzerStub("benutzer-1", "urinet");
+        server.stubFor(post(urlPathEqualTo(USERS + "/benutzer-1/logout")).willReturn(aResponse().withStatus(204)));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/consents"))
+                .willReturn(okJson("[{\"clientId\":\"archiv-pwa\"}]")));
+        server.stubFor(delete(urlPathEqualTo(USERS + "/benutzer-1/consents/archiv-pwa"))
+                .willReturn(aResponse().withStatus(204)));
+
+        adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).sitzungenBeenden("urinet", "benutzer-1");
+
+        server.verify(1, postRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/logout")));
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/consents/archiv-pwa")));
+    }
+
+    @Test
+    void sitzungenBeendenLaesstAndereEinwilligungenUnberuehrt() {
+        tokenAntwort();
+        benutzerStub("benutzer-1", "urinet");
+        server.stubFor(post(urlPathEqualTo(USERS + "/benutzer-1/logout")).willReturn(aResponse().withStatus(204)));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/consents"))
+                .willReturn(okJson("[{\"clientId\":\"anderer-client\"}]")));
+
+        adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).sitzungenBeenden("urinet", "benutzer-1");
+
+        server.verify(0, deleteRequestedFor(urlPathMatching(".*")));
     }
 
     @Test
@@ -1135,6 +1407,32 @@ class KeycloakAdminAdapterTest {
         }
         server.stubFor(stub.willReturn(okJson("{\"id\":\"" + id + "\",\"username\":\"u\",\"enabled\":true,"
                 + "\"attributes\":{\"mandant\":[\"" + mandant + "\"]},\"requiredActions\":[]}")));
+    }
+
+    private void benutzerStubFuerZugangserneuerung(String id, String mandant) {
+        String szenario = "Zugangserneuerung " + id;
+        String userPfad = USERS + "/" + id;
+        server.stubFor(get(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs(STARTED)
+                .willReturn(okJson("{\"id\":\"" + id + "\",\"enabled\":true,\"attributes\":{\"mandant\":[\""
+                        + mandant + "\"]},\"requiredActions\":[]}")));
+        server.stubFor(get(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs("GESPERRT")
+                .willReturn(okJson("{\"id\":\"" + id + "\",\"enabled\":false,\"attributes\":{\"mandant\":[\""
+                        + mandant + "\"]},\"requiredActions\":[]}")));
+        server.stubFor(get(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs("AKTIV")
+                .willReturn(okJson("{\"id\":\"" + id + "\",\"enabled\":true,\"attributes\":{\"mandant\":[\""
+                        + mandant + "\"]},\"requiredActions\":[]}")));
+        server.stubFor(put(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs(STARTED)
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("false")))
+                .willSetStateTo("GESPERRT").willReturn(aResponse().withStatus(204)));
+        server.stubFor(put(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs("GESPERRT")
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("false")))
+                .willReturn(aResponse().withStatus(204)));
+        server.stubFor(put(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs("GESPERRT")
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("true")))
+                .willSetStateTo("AKTIV").willReturn(aResponse().withStatus(204)));
+        server.stubFor(put(urlPathEqualTo(userPfad)).inScenario(szenario).whenScenarioStateIs("AKTIV")
+                .withRequestBody(matchingJsonPath("$.enabled", equalTo("false")))
+                .willSetStateTo("GESPERRT").willReturn(aResponse().withStatus(204)));
     }
 
     private static final class SteuerbareUhr extends Clock {
@@ -1308,6 +1606,11 @@ class KeycloakAdminAdapterTest {
         server.stubFor(post(urlPathEqualTo(TOKEN)).willReturn(okJson("""
                 {"access_token":"synthetic-token","expires_in":300}
                 """)));
+    }
+
+    private void realmAntwort() {
+        server.stubFor(get(urlPathEqualTo(REALM))
+                .willReturn(okJson("{\"realm\":\"urinet-archiv\"}")));
     }
 
     private KeycloakAdminAdapter adapter(Duration verbindung, Duration anfrage) {

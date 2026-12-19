@@ -5,17 +5,21 @@ import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.WerkzeugImageTestRessource;
 import ch.urinet.archiv.verarbeitung.application.KiVorschlagHandler;
+import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien.seite;
@@ -41,12 +45,31 @@ class VerarbeitenOhneKiHandlerTest {
     @Inject
     VerarbeitungTestHilfe hilfe;
 
+    @Inject
+    AgroalDataSource datenbank;
+
+    private Long auftragId;
+    private Set<Long> auftraegeVorher = Set.of();
+
+    @BeforeEach
+    void vorbereiten() throws Exception {
+        hilfe.vorbereiten();
+        auftraegeVorher = AuftragRestPruefung.bestand(datenbank);
+    }
+
+    @AfterEach
+    void aufraeumen() throws Exception {
+        if (auftragId != null) {
+            AuftragRestPruefung.loeschen(datenbank, List.of(auftragId));
+        }
+        AuftragRestPruefung.keineNeuen(datenbank, auftraegeVorher);
+    }
+
     @Test
     void ohneKiHandlerDirektInDenEingangskorb() throws Exception {
-        hilfe.vorbereiten();
         UUID id = hilfe.anlegen("urinet", "SCAN", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "jpg", "image/jpeg",
                 OcrTestdateien.jpeg(seite(0, "Beleg ohne KI", HexFormat.of().formatHex(VerarbeitungTestHilfe.zufall(4)))))));
-        hilfe.einreihen("urinet", id);
+        auftragId = hilfe.einreihen("urinet", id);
 
         hilfe.abarbeiten();
 

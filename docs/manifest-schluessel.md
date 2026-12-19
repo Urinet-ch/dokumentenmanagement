@@ -27,7 +27,9 @@ endet das Werkzeug mit Exit 3, statt still auf die schwächere Prüfung auszuwei
 
 Gestartet wird das Werkzeug mit derselben Konfiguration wie das Archiv. Im Profil `prod` verlangt die Startprüfung
 weiterhin die Secret-Dateien aus `archiv.secrets.pflicht`. Ausserhalb des Servers braucht es darum eine eigene
-Konfiguration mit Lesezugriff auf den Bucket; eine solche Revisions-Konfiguration ist noch nicht vorbereitet.
+Konfiguration mit Lesezugriff auf den Bucket; eine solche Revisions-Konfiguration ist noch nicht vorbereitet. Auf der
+VPS kann `manifest pruefen` als kurzlebiges Kommando im Dienst `api` laufen; es benötigt keine Eigentümerverbindung.
+Mit Datenbank liest es über die App-Rolle, mit `--ohne-datenbank` startet es ohne Datenbankzugriff.
 
 ## Erzeugen (einmalig, Inhaber)
 

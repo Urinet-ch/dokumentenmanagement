@@ -23,6 +23,7 @@ import java.sql.Statement;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Spec 03: Verwaltungsrollen werden beim Anlegen aus der Mandantenkonfiguration übernommen. */
 public class MandantVerwaltungsrollenSchritte {
@@ -70,26 +71,30 @@ public class MandantVerwaltungsrollenSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
+    public void aufraeumen() {
         if (!neuAngelegt) {
             return;
         }
         MandantCode mandant = new MandantCode("vhf-gsk");
-        try {
-            s3.deleteBucket(r -> r.bucket(mandant.bucket(bucketPraefix)));
-        } catch (S3Exception e) {
-            if (e.statusCode() != 404) {
-                throw e;
-            }
-        }
-        try (Connection verbindung = datenbank.get().getConnection(); Statement befehl = verbindung.createStatement()) {
-            befehl.execute("drop schema if exists " + mandant.schema() + " cascade");
-            try (PreparedStatement loeschen = verbindung.prepareStatement(
-                    "delete from public.mandant where code = ?")) {
-                loeschen.setString(1, mandant.wert());
-                loeschen.executeUpdate();
-            }
-        }
+        assertAll("Verwaltungsrollen-Testmandant entfernen",
+                () -> {
+                    try {
+                        s3.deleteBucket(r -> r.bucket(mandant.bucket(bucketPraefix)));
+                    } catch (S3Exception e) {
+                        if (e.statusCode() != 404) throw e;
+                    }
+                },
+                () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         Statement befehl = verbindung.createStatement()) {
+                        befehl.execute("drop schema if exists " + mandant.schema() + " cascade");
+                        try (PreparedStatement loeschen = verbindung.prepareStatement(
+                                "delete from public.mandant where code = ?")) {
+                            loeschen.setString(1, mandant.wert());
+                            loeschen.executeUpdate();
+                        }
+                    }
+                });
     }
 
     private boolean imRegister(String code) throws SQLException {

@@ -76,7 +76,7 @@ public interface ExportBelege {
     /** Höchstens {@code anzahl} archivierte Dokumente des Geschäftsjahres nach ID geordnet, nach {@code nach}. */
     List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl);
 
-    /** Wie {@link #seite(int, Optional, int)}, zusätzlich auf die Sicht des anfordernden Treuhänders begrenzt. */
+    /** Mit Treuhänder-Sicht im Privatmandanten nach bestätigtem Steuerjahr und Sichtregel statt Geschäftsjahr. */
     default List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl, Optional<Sichtregel> sicht) {
         if (sicht.isPresent()) {
             throw new UnsupportedOperationException("Dokumentensicht im Jahresexport nicht angebunden");

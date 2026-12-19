@@ -11,7 +11,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Export as ExportEintrag, ExporteService } from '../gemeinsam/api';
+import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Info } from '../gemeinsam/info';
+import { MandantFunktionen } from '../gemeinsam/mandant-funktionen';
 import { Symbol, SymbolName } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { groesse, zahl, zeit } from '../importe/import-logik';
@@ -41,6 +43,8 @@ import {
 })
 export class Export implements OnInit {
   private readonly exporte = inject(ExporteService);
+  private readonly anmeldung = inject(AnmeldungService);
+  private readonly mandantFunktionen = inject(MandantFunktionen);
   private abfrage?: ReturnType<typeof setTimeout>;
   private beendet = false;
 
@@ -63,6 +67,11 @@ export class Export implements OnInit {
   /** Der Export in Arbeit (Status `OFFEN`); ohne Fortschritt in Prozent, den liefert die API nicht. */
   protected readonly offen = computed(
     () => this.liste()?.find((e) => e.status === 'OFFEN') ?? null,
+  );
+  protected readonly steuerjahrHinweisAnzeigen = computed(
+    () =>
+      this.anmeldung.benutzer()?.rolle === 'treuhaender'
+      && this.mandantFunktionen.steuerjahrExportVerfuegbar(),
   );
 
   /** Aufbau des ZIP nach Req 7.1 (Spec 02, design.md «ZIP-Aufbau»), ohne Zahlen. */

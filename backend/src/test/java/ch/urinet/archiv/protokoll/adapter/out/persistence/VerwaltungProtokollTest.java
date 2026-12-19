@@ -52,4 +52,12 @@ class VerwaltungProtokollTest {
                 ProtokollDetails.Verwaltungsvorgang.ANLEGEN, null, null, List.of(), null,
                 ProtokollDetails.Verwaltungsabweichung.MEHRERE_ROLLEN)).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void serialisiertStapelkennungAlsDetail() throws Exception {
+        UUID stapelId = UUID.randomUUID();
+        String text = JdbcZugriffProtokoll.json(ProtokollDetails.stapel(stapelId));
+        var json = new ObjectMapper().readTree(text);
+        assertThat(json.path("stapelId").asText()).isEqualTo(stapelId.toString());
+    }
 }

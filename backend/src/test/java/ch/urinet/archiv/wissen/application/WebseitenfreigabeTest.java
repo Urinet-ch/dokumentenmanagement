@@ -33,6 +33,26 @@ class WebseitenfreigabeTest {
     }
 
     @Test
+    void unsichtbareSeiteWirdVorDemLadenAbgelehnt() {
+        Speicher speicher = new Speicher();
+        assertThatThrownBy(() -> dienst(speicher, false).setzen(INHABER, SEITE, true, () -> ETAG))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+        assertThat(speicher.lesevorgaenge).isZero();
+        assertThat(speicher.schreibvorgaenge).isZero();
+    }
+
+    @Test
+    void nichtBerechtigteRolleWirdVorDemLadenAbgelehnt() {
+        Speicher speicher = new Speicher();
+        assertThatThrownBy(() -> dienst(speicher, true).setzen(MITARBEITER, SEITE, true, () -> ETAG))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
+        assertThat(speicher.lesevorgaenge).isZero();
+        assertThat(speicher.schreibvorgaenge).isZero();
+    }
+
+    @Test
     void alteVersionUndUngeeigneteQuellenVerhindernFreigabe() {
         Speicher speicher = new Speicher();
         Webseitenfreigabe dienst = dienst(speicher, true);
@@ -74,11 +94,13 @@ class WebseitenfreigabeTest {
 
     private static class Speicher implements WebseitenfreigabePort {
         Stand stand = new Stand(1, 0, false, true, "oeffentlich");
+        int lesevorgaenge;
         int schreibvorgaenge;
         boolean freigeben;
 
         @Override
         public Optional<Stand> lesen(UUID seiteId, boolean sperren) {
+            lesevorgaenge++;
             return Optional.of(stand);
         }
 

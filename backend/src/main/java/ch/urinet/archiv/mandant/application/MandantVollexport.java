@@ -51,9 +51,9 @@ public class MandantVollexport {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public boolean fertig(Auftrag auftrag, UUID id, AbgelegteDatei zip, int anzahlDokumente) {
+    public boolean fertig(Auftrag auftrag, UUID id, Instant exportzeit, AbgelegteDatei zip, int anzahlDokumente) {
         auftraege.anspruchSichern(auftrag);
-        return repository.fertig(id, zip, anzahlDokumente);
+        return repository.fertig(id, exportzeit, zip, anzahlDokumente);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)

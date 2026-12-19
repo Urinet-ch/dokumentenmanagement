@@ -67,12 +67,20 @@ public class DokumentLesen {
     }
 
     public Dokument lesen(Benutzer benutzer, UUID id) {
-        return sichtbar(benutzer, id)
+        return lesen(Sichtregel.fuer(benutzer), id);
+    }
+
+    public Dokument lesen(Sichtregel sichtregel, UUID id) {
+        return sichtbar(sichtregel, id)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
     }
 
     public Optional<Dokument> sichtbar(Benutzer benutzer, UUID id) {
-        return repository.finden(id, Sichtregel.fuer(benutzer));
+        return sichtbar(Sichtregel.fuer(benutzer), id);
+    }
+
+    public Optional<Dokument> sichtbar(Sichtregel sichtregel, UUID id) {
+        return repository.finden(id, sichtregel);
     }
 
     /**
@@ -114,10 +122,14 @@ public class DokumentLesen {
 
     /** Eingangskorb, neueste zuerst; {@code seite} ab 0, {@code groesse} 1–{@value #GROESSE_MAX}, sonst 400. */
     public Seite<Dokument> eingangskorb(Benutzer benutzer, int seite, int groesse) {
+        return eingangskorb(Sichtregel.fuer(benutzer), seite, groesse);
+    }
+
+    public Seite<Dokument> eingangskorb(Sichtregel sichtregel, int seite, int groesse) {
         if (seite < 0 || groesse < 1 || groesse > GROESSE_MAX) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        return repository.eingangskorb(Sichtregel.fuer(benutzer), seite, groesse);
+        return repository.eingangskorb(sichtregel, seite, groesse);
     }
 
     /**

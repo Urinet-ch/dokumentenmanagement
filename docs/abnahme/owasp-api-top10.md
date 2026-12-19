@@ -8,6 +8,40 @@ Ergänzung F1 am 17.11.2026 (Aufgabe 12.3 Teil 2, aufbauend auf #253 und #263; e
 
 «Lücke» bezeichnet hier eine fehlende Sicherheitsabdeckung oder eine nicht umgesetzte Funktion. Sie ist nicht gleichbedeutend mit einer bestätigten ausnutzbaren Schwachstelle. In den vorhandenen Lese-, Datei-, Feed- und Chat-Endpunkten wurde kein hoch oder kritisch eingestufter, bestätigter Befund festgestellt.
 
+## Nachtrag: Import, QR-Rechnung und Korrekturquote (18.12.2026)
+
+Abgleich von Endpunktinventar, Code und vorhandenen Tests auf `origin/main` bei `0b40e7347`.
+Die folgenden Belege ergänzen die Webseiten-Prüfung; sie sind keine neue ZAP-Baseline.
+Szenario-Tags gelten jeweils innerhalb der angegebenen Spec.
+
+| Weg | Vertrag und Grenzen |
+|---|---|
+| Upload | `POST /api/v1/dokumente`: A1 oder Scope `import`; der Multipart-Teil `vorschlag` ist ausschliesslich mit `import`, für genau eine Datei und mit passender SHA-256-Prüfsumme zulässig. Format `urinet-vorschlag-v1`, höchstens 64 KiB; ungültig: 422 `VORSCHLAG_UNGUELTIG`. Standardgrenzen: 50 MB je Datei und 500 MB je Anfrage. |
+| Quellen und Läufe | `GET /api/v1/quellen` und `GET /api/v1/quellen/{code}/laeufe`: A27; Start `POST /api/v1/quellen/{code}/laeufe` und Abschluss `POST /api/v1/quellen/laeufe/{laufId}/abschliessen`: A28 oder Scope `import`. Registerpflege benötigt A28. `POST /api/v1/dokumente/pruefsummen`: A1 oder Scope `import`, höchstens 1000 Prüfsummen. |
+| QR-Rechnung | Prüfung und Dublettenregel laufen bei der Verarbeitung, nicht über einen eigenen QR-Endpunkt. Hinweise erscheinen im Dokumentvorschlag; Dubletten über `GET /api/v1/dubletten`. Die Regel `QR_KONTO_REFERENZ` ist inzwischen umgesetzt. |
+| Korrekturquote | Die lokale Quote wird intern getrennt nach Mandant und Feld gezählt; es gibt dafür keinen mandantenbezogenen REST-Endpunkt. |
+
+Das Inventar weist für Upload, Start und Abschluss den allgemeinen Authentifizierungsnachweis aus;
+dieser allein belegt weder Scope noch Mandantentrennung. Die nachfolgenden Nachweise sind ergänzend
+und nach ihrem jeweiligen Prüfgegenstand benannt.
+
+| Risiko | Vorhandener Nachweis für die neuen Wege |
+|---|---|
+| API1 | `sicherheit/mandanten-neue-wege.feature` (Spec 03, `@req-1.4 @req-9.1`): Importvorschlag, Quelllauf und lokale Quote je Mandant; `DublettenQrIntegrationTest.codeEinesAnderenMandantenErzeugtKeineDubletteUndKeinenKandidaten`. |
+| API2 | `ApiTokenPruefungTest.importTokenIstBisZumAblaufzeitpunktGueltigAberNichtDanach` und `.falschesGeheimnisOderWiderrufenErgibtLeer` prüfen die gemeinsame Tokenprüfung. |
+| API3 | `LokalerVorschlagUploadTest.formatGroesseUndMehrfacheVorschlaegeWerdenAbgelehnt`; `DokumentVorschlagSicherheitTest.steuerVorschlaegeNurMitSteuerrechtInDokumentUndEingangskorb` und `WebseitenErfassungSteuerVorschlagTest.detailsGebenKeineSteuerVorschlaegeOderSicherheitenAus` prüfen auch den QR-Filter der Antworten. |
+| API4 | `LokalerVorschlagUploadTest.vorschlagAnDerGrenzeBleibtAuchMitFehlendemWertGueltig` und `.formatGroesseUndMehrfacheVorschlaegeWerdenAbgelehnt`; `QrPruefungTest.grenzenVorDemZerlegen`; `quellen.feature` (Spec 09, `@req-10.6 @req-10.9`, Prüfsummen-Abfrage). |
+| API5 | `LokalerVorschlagUploadTest.vorschlagNurMitImportTokenUndUploadOhneVorschlagUnveraendert`; `quellen.feature` (Spec 09, `@req-10.9`, Registerzugriff; `@req-10.8 @req-15.2`, A27/A28 je Rolle). |
+| API6 | `quellen.feature` (Spec 09, `@req-10.3 @req-10.4 @req-10.7 @req-10.9`, echter Lauf; `@req-10.5 @req-10.9`, Trockenlauf); `qr-rechnung.feature` (Spec 14, `@req-5.1 @req-5.5`, Dublettenregel). |
+| API7 | `VorschlagsdateiJsonTest.fehlerhafteFormateWerdenOhneInhalteAbgelehnt`; `LokalerVorschlagUploadTest.vorschlagMitAdresseBeimUpload`. |
+| API8 | `MicrometerKorrekturZaehlerTest.nurFeldUndMandantAlsTags` und `.lokaleQuoteIstVonModellUndMandantGetrennt`; `LokalerVorschlagUploadTest.lokaleKorrekturquoteImInternenMonitoring` prüft HTTP intern für Rollen, Tokens und beide Mandanten. `DeployHaertungTest.jedeAnfrageTrifftHoechstensEinenRouter` prüft ergänzend die öffentliche Routing-Konfiguration. |
+| API9 | `EndpunktWaechterTest.jederEndpunktFragtDieRegelAb` und `.openApiOperationenSindDurchDieRechtematrixAbgedeckt` prüfen die statischen Deklarationen; das Inventar nennt die konkreten Operationen. |
+| API10 | `lokaler-vorschlag.feature` (Spec 09, `@req-17.3`, Verarbeitung ohne Modellaufruf); `ErfassungQrTest.ungueltigerCodeKommtNichtInDenPrompt`; `qr-rechnung.feature` (Spec 14, `@req-1.3 @req-1.6`, Prüfhinweis). |
+
+Für die Anzeige der QR-Herkunft und Prüfhinweise ergänzt `qr-eingangskorb-pwa.feature`
+(Spec 14, `@req-6.1 @req-6.2`) den Nachweis. Die Szenarien und Tests sind vorhandene
+Belege, keine Aussage über einen erneuten Testlauf.
+
 ## Abdeckung der Punkte aus Req 9.2
 
 | Punkt | Befund | Beleg oder Folgeaufgabe |
@@ -18,12 +52,12 @@ Ergänzung F1 am 17.11.2026 (Aufgabe 12.3 Teil 2, aufbauend auf #253 und #263; e
 | Chat fremder Mandanten und Stufen | ok | `oeffentlicher-chat.feature:363` |
 | Stufe `vorstand` und zwei Schlüssel desselben Mandanten mit verschiedenen Stufen (Req 9.4) | ok | API1; `webseiten-lesen.feature:344`, `:363`; `zugriffsstufen.feature:47`; `webseiten-datei.feature:26`, `:40` |
 | Erfassung | ok, Code- und Szenariennachweis | Aufgabe 11.10; F1 unten; `mandanten-isolation.feature` |
-| Erschöpfung der Schlüsselprüfung durch fremde Anfragen | F2 umgesetzt, mit Betriebseinstellung; Restrisiko verteilt über viele Quellen | API2; `webseiten-schluessel.feature` (`@req-9.2`, `@req-12.8`) |
+| Verfügbarkeit der Schlüsselprüfung unter paralleler Last | SR-B4-01 umgesetzt; Gegenprobe für gültige Prüfungen ohne Cache-Treffer | API2; `webseiten-schluessel.feature` (`@req-9.2`, `@req-12.8`), `WebseitenSchluesselPruefungLastTest` |
 
 **Folgeaufgaben** (stehen als Vermerk in `tasks.md` unter 12.3; keine Haken gesetzt):
 
 - **F1 – erledigt (Code-/Testnachweis):** Erfassung (Aufgabe 11.10) mit Grenzen für Requestgrösse, Dateigrösse und Rate (API4), Feld-Allowlist und Schutz vor Massenänderungen (API3), automatischer Scope-Matrix für beide Schlüsselarten und Mandanten (API5), Vertrag und Endpunktinventar (API9) sowie ausschliesslich Datei-Bytes ohne URL-Abruf (API7). Der manuelle ZAP-Nachweis bleibt getrennt offen.
-- **F2 (erledigt, mit Betriebseinstellung):** Token-Bucket je Quelladresse vor der `HashSperre`, Test für kalte Lese- und Erfassungs-Schlüssel anderer Quellen sowie geprüfte Vertrauensgrenze für `X-Real-Ip` (`QuellAdresse`). Das Archiv wertet `X-Real-Ip` selbst aus, nur von einem Peer im Netz `archiv.api-token.vertrauenswuerdige-proxies`; Quarkus’ `quarkus.http.proxy.*` kennt `X-Real-Ip` nicht und wird nicht genutzt. `deploy/infomaniak/compose.yml` setzt die Netze (Standard: Adressbereich der Docker-Bridge-Netze, engeres Netz über `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE`). Die zusätzliche Traefik-Drosselung aus Aufgabe 11.6 (#241) bleibt ausserhalb dieses Auftrags und ist nicht ausgerollt.
+- **F2 (erledigt):** Fehlgeschlagene Prüfungen nehmen nach dem Vergleich je Quellpräfix eine Marke; gültige Prüfungen ohne Cache-Treffer bleiben davon unberührt. Ein voller Quellzähler verwirft keine bestehende Quelle und weist neuen Fehlversuchen keine gemeinsame Grenze zu. Die Vertrauensgrenze für `X-Real-Ip` bleibt bei `QuellAdresse`; vorgelagerte Eingangsgrenzen bleiben unabhängig davon.
 - **F3 (erledigt):** Atomare Reservierung einer Chatfrage je Mandant und Monat verhindert parallele Überschreitungen; eine bereits angenommene letzte Frage darf das Restbudget einmal überschreiten. Die Reservierung ist ein Lease (`laufend_seit`, `archiv.webseite.chat.reservierung-ablauf`, 3 Minuten): eine verwaiste Reservierung nach Absturz, Deploy oder Freigabefehler wird von der nächsten Frage übernommen. Fehler beim Schreiben der Nutzung bleiben bewusst fail-open, erhöhen aber `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` und haben einen Alarmvorschlag in `docs/alarme.md`.
 - **F4 (erledigt):** Test zum Fehlerpfad des Pro-Schlüssel-Limiters belegt fail-open und genau einen Anstieg der Kennzahl `archiv_webseite_grenze_ausgefallen_total`; der Alarmvorschlag steht in `docs/alarme.md`.
 
@@ -43,23 +77,23 @@ Ergänzung F1 am 17.11.2026 (Aufgabe 12.3 Teil 2, aufbauend auf #253 und #263; e
 
 **Bedeutung:** Schlüssel müssen sicher geprüft, widerrufen und abgelaufen behandelt werden; ungültige Schlüssel dürfen die Prüfung nicht unbegrenzt auslasten.
 
-**Belege:** Bearer-Authentifizierung und Argon2id-Prüfung mit Attrappenvergleich für unbekannte IDs (`backend/src/main/java/ch/urinet/archiv/sicherheit/adapter/in/auth/ApiTokenAuthMechanism.java:32-45`, `backend/src/main/java/ch/urinet/archiv/sicherheit/application/ApiTokenPruefung.java:86-110`). Webseiten-Schlüssel sind an Scope, Webseite und Zugriffsstufe gebunden; Rotationsüberlappung höchstens 30 Tage (`backend/src/main/java/ch/urinet/archiv/sicherheit/application/WebseitenSchluesselVerwaltung.java:24-25,76-94`).
+**Belege:** Bearer-Authentifizierung und HMAC-SHA-256-Prüfung mit Attrappenvergleich für unbekannte IDs (`backend/src/main/java/ch/urinet/archiv/sicherheit/adapter/in/auth/ApiTokenAuthMechanism.java`, `backend/src/main/java/ch/urinet/archiv/sicherheit/application/ApiTokenPruefung.java`). Bestehende Prüfwerte werden nach erfolgreichem Vergleich bedingt erneuert. Webseiten-Schlüssel sind an Scope, Webseite und Zugriffsstufe gebunden; Rotationsüberlappung höchstens 30 Tage (`backend/src/main/java/ch/urinet/archiv/sicherheit/application/WebseitenSchluesselVerwaltung.java`).
 
 - **Widerruf:** `webseiten-vertrag.feature:12` (widerrufener Schlüssel ergibt 401) und `ApiTokenPruefungTest.widerrufUndAblaufWirkenTrotzPruefCacheSofort`.
-- **Ablauf:** `ApiTokenPruefungTest.widerrufUndAblaufWirkenTrotzPruefCacheSofort` und `.abgelaufenerPruefCacheRechnetArgon2Erneut` (Ablauf des Prüf-Caches); Ablauf nach Rotation über `webseiten-schluessel.feature:44` und `:50`.
+- **Ablauf:** `ApiTokenPruefungTest.widerrufUndAblaufWirkenTrotzPruefCacheSofort` und `.abgelaufenerPruefCacheFuehrtNeuePruefungAus` (Ablauf des Prüf-Caches); Ablauf nach Rotation über `webseiten-schluessel.feature:44` und `:50`.
 - **Rotation:** `webseiten-schluessel.feature:44` (Überlappung, beide Schlüssel gültig) und `:50` (ohne Überlappung wird der alte Schlüssel sofort 401).
-- **Attrappe und Überlast:** `ApiTokenPruefungTest.unbekannteIdVergleichtTrotzdemEinmalGegenDieAttrappe`, `.ohnePlatzInDerSperreUeberlastetOhneArgon2`.
+- **Attrappe und Überlast:** `ApiTokenPruefungTest.unbekannteIdVergleichtTrotzdemEinmalGegenDieAttrappe`, `ApiTokenUeberlastTest.ohneFreienPlatzSofort503MitRetryAfterUndOhnePruefwert`.
 
 **Schutzschichten gegen Erschöpfung der Schlüsselprüfung (Req 9.2):**
 
-1. `HashSperre`: Semaphor mit 2 Plätzen und 200 ms Wartezeit, geteilt von allen Schlüsselprüfungen und dem Anlegen von Tokens, auch für unbekannte IDs (Attrappe, `ApiTokenPruefung.java:86-91`; `application.properties:149-154`). Sie begrenzt die Argon2id-Arbeit, liefert bei Auslastung aber 503 `UEBERLASTET` auch an legitime Schlüssel.
+1. `HashSperre`: begrenzt das Anlegen von Tokens und die während der Übergangszeit nötigen Prüfungen bestehender Werte. Aktuelle HMAC-Prüfungen benötigen keinen Platz; historische Prüfwerte werden nach erfolgreicher Prüfung erneuert.
 2. Prüf-Cache (Req 12.8, `ApiTokenPruefung.java:94-108`, Standard 5 Minuten, höchstens 1000 Einträge, nur für `webseite-*`): Ein warmer Webseiten-Schlüssel braucht keinen Platz. Belege: Szenario «Ein warmer Schlüssel bleibt erreichbar, wenn die HashSperre ausgelastet ist» (`webseiten-schluessel.feature:72`) und `ApiTokenPruefungTest.gueltigerWebseitenSchluesselWartetBeiAusgelasteterHashSperreNicht`.
 3. Drosselung je Quell-IP in Traefik: Middleware `archiv-drossel` (10/s, Spitze 50) auf allen Pfaden des Archivs (Spec 01 design.md, Aufgabe 1.9, Restrisiko ebenda; `deploy/infomaniak/compose.yml:108-110`), solange `/public/` über den Router der App läuft (Spec 03 design.md, «Grenzen»). Eine eigene Drosselung für `/public/` (`archiv-public-drossel`, 50/s) ist nur vorgeschlagen (17.11.2026, #241, Aufgabe 11.6) und nicht ausgerollt. Diese Schicht liegt ausserhalb der Anwendung; im Repository belegt sie kein Test, sie ist Konfiguration und je IP wirksam, mehrere Quellen umgehen sie.
-4. Anwendungsdrosselung je Quelladresse (`ApiTokenPruefGrenzen`): 5 Prüfungen/s, Spitze 10, bis 1000 Quell-Buckets, vor der `HashSperre`; IPv6 zählt je /64; warme Webseiten-Schlüssel aus dem Prüf-Cache werden nicht gezählt. Bei voller Tabelle werden höchstens alle 5 Sekunden vollständig aufgefüllte Buckets bereinigt, sonst teilen neue Quellen einen Sammel-Bucket. Tests: `ApiTokenPruefGrenzenTest` (Auffüllen, Wartezeit, Obergrenze, Sammel-Bucket, IPv6), `ApiTokenPruefungTest` (kalte Schlüssel, Speicherlimit), `QuellAdresseTest` und `ApiTokenAuthMechanismTest` (gefälschter `X-Real-Ip`-Header eines fremden Peers bleibt wirkungslos) und Szenario `webseiten-schluessel.feature` (`@req-9.2`, `@req-12.8`). `ProblemFehlerRouteTest` belegt 429 mit `Retry-After` und `grund=SCHLUESSELPRUEFUNG`.
+4. Anwendungsgrenze je Quellpräfix (`ApiTokenPruefGrenzen`): nur fehlgeschlagene Vergleiche nehmen eine Marke; IPv6 zählt je `/48`. Die Quellentabelle bleibt begrenzt, vollständig aufgefüllte Einträge werden bereinigt, und neue Quellen teilen keinen gemeinsamen Bucket. Tests: `ApiTokenPruefGrenzenTest` (Auffüllen, Wartezeit, Tabellenlimit, isolierte neue Quellen, IPv6), `ApiTokenPruefungTest` und `WebseitenSchluesselPruefungLastTest` (gültige Prüfung ohne Cache-Treffer bei voller Tabelle und parallelen Fehlversuchen), `QuellAdresseTest`, `ApiTokenAuthMechanismTest` und Szenario `webseiten-schluessel.feature` (`@req-9.2`, `@req-12.8`). `ProblemFehlerRouteTest` belegt 429 mit `Retry-After` und `grund=SCHLUESSELPRUEFUNG`.
 
-**Befund:** Die F2-Lücke ist auf Anwendungsebene behoben: Viele falsche Schlüsselversuche von einer Quelle erschöpfen nur deren begrenzten Bucket; ein kalter Lese-Schlüssel oder ein Erfassungs-Schlüssel einer anderen Quelle bleibt nutzbar. Die Quelladresse löst `QuellAdresse` auf: `X-Real-Ip` (genau eine IPv4- oder IPv6-Adresse) gilt nur, wenn der unmittelbare Peer in `archiv.api-token.vertrauenswuerdige-proxies` liegt, sonst die Verbindungsadresse. Prüfgrenze und Absenderprüfung der Webseiten-Schlüssel nutzen diese eine Auflösung. Produktiv setzt `deploy/infomaniak/compose.yml` das Netz über `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE`; ohne Netze wertet das Archiv den Header nie aus und warnt beim Start.
+**Befund:** SR-B4-01 ist auf Anwendungsebene behoben: Gültige Schlüssel bleiben auch ohne Cache-Treffer bei parallelen fehlgeschlagenen Prüfungen und voller Quellentabelle prüfbar. Die Grenze wird erst nach einem fehlgeschlagenen Vergleich belastet; überzählige Fehlerquellen erhalten keinen gemeinsamen Zähler. Die Quelladresse löst `QuellAdresse` auf; Prüfgrenze und Absenderprüfung der Webseiten-Schlüssel nutzen dieselbe Auflösung.
 
-**Restrisiko:** Mehrere Quelladressen können die gemeinsame `HashSperre` weiterhin auslasten; dadurch können kalte Schlüssel und die internen Tokens `generator` und `import` weiterhin 503 `UEBERLASTET` erhalten. Wer mehr als 1000 Quellen (je /64) innerhalb weniger Sekunden einsetzt, füllt die Tabelle; neue Quellen teilen dann den Sammel-Bucket, und ihre kalten Schlüssel (nach Neustart oder Rotation) erhalten 429, warme nicht. Buckets gelten je Prozess und starten nach Neustart voll. Die Protokolle (Zugriffsprotokoll, Interceptor) lesen `X-Real-Ip` weiter unverändert und sind nicht auf `QuellAdresse` umgestellt (Folgeaufgabe). Die zusätzliche Drosselung in Traefik (#241) bleibt vor dem Livegang ein separater Betriebsbedarf. Es gibt keinen Authentifizierungsbypass oder Datenabfluss.
+**Restrisiko:** Prüf- und Zählerzustände liegen im Prozessspeicher; eine Mehrinstanz-Ausführung benötigt gemeinsame Zähler. Während bestehende Prüfwerte erneuert werden, bleibt deren Prüfung durch die `HashSperre` begrenzt. Die vorgelagerte Traefik-Drosselung bleibt unabhängig von der Anwendungsgrenze.
 
 ## API3: Broken Object Property Level Authorization (BOPLA)
 

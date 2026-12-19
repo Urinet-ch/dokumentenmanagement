@@ -1,5 +1,10 @@
 # Wiederherstellung
 
+Stufe B ist der Produktivbetrieb auf derselben VPS wie Stufe A; die Restore-Probe läuft getrennt auf dieser VPS.
+Ein früher geplanter Wechsel und Go sind kein Nachweis des erfolgten Betriebs. Diese Anleitung ergänzt die
+Datenwiederherstellung um den Wiederaufbau einer VPS; ein vollständiger durchgespielter Wiederaufbau ist damit
+nicht belegt.
+
 ## Voraussetzungen
 
 Wiederherstellungen erfolgen zuerst in einer getrennten Testumgebung. Die benötigten Schlüssel werden aus den
@@ -9,14 +14,477 @@ Das Sicherungsmaterial wird nur über den freigegebenen Sicherungsweg bereitgest
 In Stufe A sind ausschliesslich synthetische oder anonymisierte Testdaten zulässig. Die Sicherung dient dort nur als
 Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
 
+## Wiederaufbau auf einer neuen VPS
+
+**Anlass und Verantwortung:** Der im privaten Notfallformular bezeichnete Notfallkontakt übernimmt den Ablauf,
+verwendet den dort verwahrten Notfallsatz und entscheidet über die Betriebsfreigabe. Der Inhaber ist keine Voraussetzung.
+Die Zielzeit beträgt **einen Arbeitstag** ab Entscheid bis Health UP mit den Daten der letzten Sicherung
+(Spec 01, Req 16.31); sie ist ein Ziel, kein gemessener Nachweis. Die neue VPS ist ein Ersatz im Notfall, keine
+Änderung des regulären Plattformentscheids
+([ADR-020](adr/ADR-020-produktiv-auf-bestehender-vps.md)).
+
+Die Schritte sind für den Notfallkontakt geschrieben. Bezeichnungen, Adressen, Konten und Zugangswerte kommen
+ausschliesslich aus den Feldern des privaten [Notfallformulars](notfall/notfallunterlagen.md) und den dort
+bezeichneten Anbieteroberflächen; sie werden nicht in dieses Repository übertragen. Befehle mit `<…>` sind
+Vorlagen: vor dem Ausführen die Platzhalter durch Werte aus diesen privaten Unterlagen ersetzen. Ausgabe,
+Exit-Code und Ergebnis mit Datum und Lauf-ID protokollieren, nie mit Werten oder Dokumentinhalten.
+
+**Wichtige Grenze:** Der nachfolgende Abruf aus der restic-Zweitkopie ist mit echten Daten **noch nicht
+geprobt**. Es gibt keinen freigegebenen Weg, damit ein Laie auf einer leeren VPS den abgeschotteten
+Restore-Stack erzeugt und Datenbanken, Realm und Bucket produktiv einspielt. Die
+Restore-Probe und lokale Restore-Übung sind keine Produktionswiederherstellung. Darum sind die folgenden
+Prüfschritte keine Behauptung, dass ein Nicht-Techniker heute den kompletten Wiederaufbau selbständig
+abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvisieren und nicht freigeben.
+
+1. **Notfall eröffnen und Zugang prüfen – Notfallkontakt.** Nichts am Bestand ändern und neue Eingänge
+   anhalten lassen. Das Formular mit der Inventarliste öffnen und sicherstellen, dass der versiegelte Satz,
+   ein benannter Ersatzkontakt und die Zugänge für Infrastruktur, Deploy, Speicher und Zweitkopie verfügbar
+   sind. **Befehl:** keiner; das ist eine physische Übergabe. **Danach:** alle benötigten Felder sind auffindbar
+   und die Identität des Notfallkontakts ist geklärt. **Abweichung:** Bei fehlendem oder nur über eine nicht
+   erreichbare Person erhältlichem Zugang stoppen; über den im privaten Formular bezeichneten Ersatzkontakt
+   eskalieren. Keine Schlüssel oder Zugangswerte in ein Ticket kopieren.
+2. **VPS und Grundsystem – Notfallkontakt mit Infrastrukturhilfe.** Im vorgesehenen Anbieterportal eine
+   Ersatz-VPS bereitstellen und das private Infra-Repository gemäss dessen README «Einrichten» verwenden.
+   Die dort dokumentierten `bootstrap.sh` und `einrichten.sh` sind Infrastrukturwerkzeuge, keine
+   App-Repository-Befehle. **Befehl:** exakt nach der freigegebenen privaten Infrastruktur-Anleitung; hier
+   bewusst nicht wiederholt, weil sie Zugangswerte und Serverbetrieb betrifft. **Danach:** Infrastruktur-
+   Anleitung meldet Erfolg; deren dokumentierte Prüfungen zu Grundsystem, Proxy, Firewall, Deploy-Zugang,
+   Netz und Ressourcen bestehen. **Abweichung:** Nicht auf gut Glück nochmals ausführen und keine eigenen
+   Serverbefehle ableiten; am letzten dokumentierten Prüfschritt stoppen und die bezeichnete
+   Infrastrukturhilfe beiziehen. Ein vollständiger Laienablauf ist hier nicht belegt.
+3. **DNS und Zertifikate – Notfallkontakt mit Infrastrukturhilfe.** DNS-Einträge im geschützten
+   Anbieterportal gemäss privater Infrastruktur-Anleitung auf den Ersatz richten. **Befehl:** keiner für das
+   Anbieterportal; es ist keine repo-eigene DNS- oder Zertifikats-CLI dokumentiert. **Danach:** die
+   dokumentierte Infra-Prüfung bestätigt die vorgesehenen DNS-Ziele und der Proxy weist gültige Zertifikate
+   für App und Anmeldung aus. **Abweichung:** Einträge nicht raten oder weitere Namen hinzufügen; DNS- und
+   Zertifikatsfreigabe zurückstellen und Infrastrukturhilfe einschalten. Das tatsächlich eingerichtete
+   Archiv-Proxy-Netz vor Freigabe mit `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE` im Deploy vergleichen. Auf
+   der Ziel-VPS nach Anmeldung über den im privaten Formular festgehaltenen Admin-Zugang:
+
+   ```sh
+   sudo docker network inspect --format '{{range .IPAM.Config}}{{println .Subnet}}{{end}}' web-archiv
+   ```
+
+   **Danach:** Exit `0` und das angezeigte Netz entspricht exakt der Deploy-Einstellung.
+   **Abweichung:** Bei fehlendem Netz, mehreren nicht erklärten Netzen oder Abweichung stoppen; Netzwerte
+   nur im privaten Formular und der Deploy-Einstellung führen. Quelle: `deploy/infomaniak/compose.yml`,
+   [Vorflug](betrieb/vorflug.md).
+4. **Deploy-Voraussetzungen – Notfallkontakt.** Deploy-Ziel und vertrauenswürdige Identität anhand der
+   privaten Notfallunterlagen in der vorgesehenen GitHub-Umgebung eintragen; bestehende Schlüssel nicht
+   rotieren und keine neuen Ersatzschlüssel für vorhandene verschlüsselte Daten verwenden.
+   Voraussetzung auf dem Mac: ein lokaler Klon dieses Repos mit freigegebenem Stand, `git`, `python3` und
+   `gh`, angemeldet mit Rechten zum Lesen der Secret-Namen und Variablen des Repos und seiner Deploy-Umgebung.
+   Im Klon ausführen:
+
+   ```sh
+   tools/wechsel/vorflug.sh --repo Urinet-ch/dokumentenmanagement
+   ```
+
+   **Danach:** Exit `0`; alle Pflichtfelder sind `OK`, optionale Hinweise sind verstanden.
+   **Abweichung:** Bei Exit `1` oder `2`, einem `FEHLT` oder nicht verstandenen Hinweis nicht deployen;
+   zuerst den bezeichneten Zugang beziehungsweise das Feld korrigieren. Geheimnisse bleiben in der
+   vorgesehenen Secret-Verwaltung. Der Vorflug prüft weder die Richtigkeit des neuen Deploy-Ziels noch der
+   Host-Identität und kann auch bei alten Werten Exit `0` liefern. Diese sowie das tatsächlich eingerichtete
+   Proxy-Netz separat mit den privaten Angaben und der neuen VPS vergleichen. Quellen: [Vorflug](betrieb/vorflug.md),
+   [Deploy-Environment](betrieb/deploy-environment.md) und
+   [Schlüsselrotation](geheimnisse-rotieren.md).
+5. **Abgeschotteten Zielstand bereitstellen – ausdrücklich offen.** Der einzige dokumentierte
+   App-Deploy ist `.github/workflows/infomaniak-deploy.yml`; er ist ein regulärer Produktionsdeploy, kein
+   Restore-Modus. Es gibt hier weder einen Workflow-Eingang, der eine leere neue VPS sicher bis zu einem
+   abgeschotteten Restore-Ziel vorbereitet, noch einen belegten Befehl zum Anhalten der neuen Eingänge bis
+   zum Restore. **Befehl:** keinen ausführen. **Danach:** noch kein Ziel für Produktivdaten.
+   **Abweichung:** An dieser Stelle zwingend stoppen und den fehlenden, fachkundig geprüften
+   Wiederaufbauweg herstellen lassen. Nicht den regulären Deploy-Workflow als Ersatz auslösen und kein
+   `docker compose up` auf einer VPS ausführen. Quelle: `.github/workflows/infomaniak-deploy.yml`,
+   `deploy/infomaniak/compose.yml`, [Deploy-Rückweg](betrieb/deploy-rollback.md).
+6. **Sicherungsstand beziehen – Notfallkontakt, abhängig vom Ausfallort.** Ist die ursprüngliche VPS noch
+   verfügbar, kann der archivierte VPS-Abrufweg die dort vollständigen Läufe auflisten und ein Laufarchiv
+   ausgeben. **Befehle** (privaten Abholschlüssel, Ziel und Lauf-ID ausschliesslich aus dem privaten
+   Formular einsetzen):
+
+   ```sh
+   ssh -i <privater-Abholschluessel> -o StrictHostKeyChecking=yes \
+     -o UserKnownHostsFile=<Datei-mit-vertrauter-Hostidentitaet> <Abhol-Ziel> archiv liste
+   ssh -i <privater-Abholschluessel> -o StrictHostKeyChecking=yes \
+     -o UserKnownHostsFile=<Datei-mit-vertrauter-Hostidentitaet> <Abhol-Ziel> archiv <lauf-id> > <geschuetztes-laufarchiv>
+   ```
+
+   **Danach:** `archiv liste` enthält den vollständigen Lauf; der Abruf endet mit Exit `0` und liefert das
+   Laufarchiv. **Abweichung:** leere Liste, nicht vollständiger Lauf oder anderer Exit-Code bedeutet
+   abbrechen. Vor dem Abholfenster verweigert das Gate die Abfrage. Ist der jüngste vollständige Lauf
+   nicht vom aktuellen Tag, liefert die Liste auch bei älteren vorhandenen Läufen leer und Exit `0`; ein
+   Abruf älterer Läufe wird dann ebenfalls abgelehnt. Das ist ein Abruf vom ursprünglichen VPS, keine
+   Zweitkopie. Falls er nicht möglich ist, den unten beschriebenen Zweitkopie-Abruf verwenden. Die
+   Host-Identität stammt aus dem Feld im privaten Formular; unbekannte Identitäten nicht bestätigen.
+   Quelle: Infra-Sicherungsgate und Maintenance-Repository, Verzeichnis `scripts`, Datei `lib.sh`.
+7. **Lauf nachweisen und Chiffrate prüfen – nur bei vorhandenem Laufarchiv.** Im geschützten
+   Arbeitsverzeichnis das vollständige Archiv entpacken; das Ziel darf nicht öffentlich zugänglich sein.
+   **Befehle:**
+
+   ```sh
+   mkdir -m 700 <geschuetztes-laufverzeichnis>
+   tar -tzf <geschuetztes-laufarchiv>
+   tar -xzf <geschuetztes-laufarchiv> -C <geschuetztes-laufverzeichnis> --no-same-owner
+   cd <geschuetztes-laufverzeichnis>/<lauf-id>
+   sha256sum --strict --check SHA256SUMS
+   ```
+
+   Vor dem Entpacken die Dateiliste prüfen; bei unerwarteten Pfaden oder Dateien stoppen. Danach das Archiv
+   ausschliesslich in das neu erstellte geschützte Verzeichnis entpacken. Der `cd`-Pfad ist das extrahierte
+   Unterverzeichnis mit der Lauf-ID. Falls `sha256sum` fehlt, lautet
+   die im Restore-Skript unterstützte Alternative `shasum -a 256 --strict -c SHA256SUMS`. **Danach:**
+   Archiv enthält `FERTIG`, `LAUF-MANIFEST` und `SHA256SUMS`; alle Summen enden mit `OK`. Das
+   Lauf-Manifest nennt alle benötigten Chiffrat-Summen. Frühere Bucket-Zuwächse sind im aktuellen
+   Laufverzeichnis normalerweise nicht enthalten: Sie müssen aus ihren eigenen Läufen oder aus der Zweitkopie
+   geholt und nach «Prüfsummen prüfen und Artefakte entschlüsseln» unten zugeordnet werden. Die lokale
+   Aufbewahrung der VPS ist konfigurierbar und beträgt standardmässig drei Tage; die vollständige Kette
+   kann darum nur in der Zweitkopie vorliegen. **Abweichung:** bei fehlender Datei des aktuellen Laufs,
+   fehlendem `FERTIG`, unklarer Zuordnung oder einer
+   falschen Prüfsumme sofort stoppen; nicht entschlüsseln und keine Sicherung freigeben. Die in dieser
+   Anleitung beschriebenen Prüfsummen belegen noch nicht unabhängig die Signatur der Manifeste.
+8. **Bucket-Zustand feststellen und Manifest prüfen.** Bei intaktem, erreichbarem Bucket diesen unverändert
+   lassen und das Manifest vor dem Einspielen der Datenbank wie unten prüfen. Bei verlorenem Bucket ist
+   die Manifestprüfung aus der Ablage erst möglich, nachdem dessen Inhalt in ein neues, leeres Ziel
+   eingespielt wurde; vor dem Einspielen Chiffrate und Sicherungsnachweise prüfen, danach Manifestprüfung
+   und Datenbankabgleich durchführen. Fehlt vorab ein unabhängiger Nachweis für das ausgewählte Material,
+   stoppen: Der fehlende Produktionsweg ist nicht durch eine Prüfsumme allein ersetzt.
+
+   Das App-Kommando unterstützt
+   ausdrücklich den Betrieb ohne Datenbank und benötigt dann einen Mandantencode. Auf einem freigegebenen,
+   abgeschotteten Ziel, per Admin-SSH auf der Ziel-VPS, mit dem gewählten Compose-Stand und den geschützten
+   Schlüsseln aus dem privaten Formular ([Admin-Kommandos](../README.md#admin-kommandos-auf-der-vps)):
+
+   ```sh
+   sudo docker compose --project-directory <compose-verzeichnis> -f <bereitgestellte-compose-datei> run --rm --no-deps -T \
+     -l traefik.enable=false api sh -c \
+     'exec java ${JAVA_OPTS_APPEND:-} -jar /deployments/quarkus-run.jar "$@"' \
+     archiv manifest pruefen <datum-JJJJ-MM-TT> --mandant <code> --ohne-datenbank
+   ```
+
+   Für einen Zeitraum kann unmittelbar nach dem Startdatum ein Enddatum ergänzt werden. **Danach:** Exit
+   `0`, `Ergebnis: gültig` und für jeden geprüften Tag ein Manifest ohne Fehler. **Abweichung:** Exit `1`,
+   `2` oder `3`, fehlende Tage oder ein nicht verstandener Befund sperren die Wiederherstellung.
+   `--ohne-datenbank` prüft Signatur und Zeitstempel aus der Ablage, nicht gegen die im Dump
+   festgehaltenen Datenbankmanifeste. Der Befehl ist im App-Quelltext und in
+   [Manifest-Schlüssel](manifest-schluessel.md) belegt; seine Ausführung mit einer aus der Zweitkopie
+   bereitgestellten Ablage ist nicht als produktiver Ablauf getestet.
+9. **Datenbank und Realm wiederherstellen – nur nach Schliessung der offenen Schritte.**
+   Die vorhandene Reihenfolge «Snapshots auswählen und prüfen», «Prüfsummen prüfen und Artefakte
+   entschlüsseln», «Datenbanken und Realm wiederherstellen» und «Bucket und Sperren wiederherstellen»
+   unten enthält die konkreten App-Befehle. Sie setzen ein korrekt abgeschottetes, frisch initialisiertes
+   Ziel und vollständig bereitgestellte, zusammengehörige Artefakte voraus. **Befehl:** die dort
+   angegebenen `age`, `pg_restore` und `kc.sh import`-Befehle; nur bei verlorenem Bucket zusätzlich
+   `archiv sicherung wiederherstellen` in einen neuen, leeren Bucket. Einen intakten Bucket unverändert lassen;
+   niemals `--kappen`. **Danach:** Bei verlorenem Bucket stammen Datenbank, Realm und Bucket aus demselben
+   geprüften Lauf; Sperren entsprechen dem Inventar. Bei intaktem Bucket stammen Datenbank und Realm aus
+   demselben geprüften Lauf. Der Bucket kann neuere Dateien enthalten: diese auflisten, nicht löschen oder
+   überschreiben. **Abweichung:** Ziel nicht nochmals befüllen oder überschreiben. Ein Teilrestore ist kein
+   fortsetzbarer Restore; neuen leeren Ziel-Bucket und Unterstützung gemäss privatem Notfallformular organisieren.
+10. **Abschluss und Freigabe – Notfallkontakt.** Die Anmeldung für jede benötigte Rolle und jeden Mandanten
+    mit den im privaten Formular bezeichneten Testzugängen im Browser prüfen. Dokumentzahl mit dem gesicherten
+    Nachweis vergleichen und je Mandant ausgewählte Dokumente öffnen und auf Lesbarkeit prüfen. Fehlende
+    Vergleichswerte sind kein Nullbestand. **Befehl:** keiner für diese Handprüfung. **Danach:** Anmeldung
+    gelingt, die Anzahl stimmt und alle ausgewählten Dokumente sind lesbar. Den regulären produktiven
+    Prüflauf der Anwendung und dessen Ergebnis gesondert nachweisen; ein konkreter manueller Startweg für
+    diesen Produktionsnachweis ist hier **offen**. Das Kommando `archiv sicherung prueflauf` gilt nur für
+    die isolierte Probe der Stufe P, nicht für den Produktivbetrieb; Stufe B nicht auf P ändern.
+    `archiv mandant pruefen` ist eine Go-Prüfung für leere Mandanten und kein Restore-Nachweis: Bei
+    vorhandenem Bestand melden `Dokumente` und `Bucket-Inhalt` erwartungsgemäss `FEHLT`,
+    `Keycloak-Anmeldung` bleibt `NICHT_PRUEFBAR`. **Abweichung:** bei
+   einem Fehler oder fehlendem Nachweis keine Nutzerzugriffe oder Eingänge öffnen. Der Notfallkontakt hält
+   die Nichtfreigabe fest und lässt die Ursache über die im privaten Formular bezeichnete Unterstützung
+   klären; Freigabe erst nach vollständiger Prüfung. Health-UP allein reicht nicht.
+
+Die folgenden Zusatzdienste bleiben ebenfalls Voraussetzung für die Betriebsfreigabe: SFTP- und
+Mail-Eingänge sowie Alarmierung, Sicherung und Überwachung anhand der privaten Infrastruktur-Anleitung
+wieder einrichten und prüfen. Für diese VPS-Neueinrichtung sind in diesem App-Repository keine
+selbständigen Shell-Befehle samt erwarteter Ausgabe dokumentiert. Kein Ersatzkommando raten; bis diese
+Lücke durch ein geprüftes Verfahren geschlossen und der Nachweis erbracht ist, bleibt der Betrieb gesperrt.
+
+## Zweitkopie auf einem Mac abrufen
+
+**Mit echten Daten noch nicht geprobt.** Die Befehle leiten sich im privaten Maintenance-Repo auf
+`origin/main` aus dem Verzeichnis `scripts` und den Dateien `lib.sh`, `archiv-backup.sh` und
+`archiv-restore-probe.sh` ab. Sie laden Lauf- und Bucket-Snapshots getrennt; die Probe selbst und ihre
+Probe-Schlüssel sind hierfür nicht erforderlich. Dieser Abruf ist kein Einspielen in eine VPS.
+Nur auf einem vertrauenswürdigen Mac mit `age`, `restic`, `ssh`, `python3` und `nano` ausführen.
+Der Mac benötigt genug freien, verschlüsselten Speicher für die heruntergeladenen Snapshots und Klartexte.
+Die privaten Unterlagen enthalten die Werte für Repository, Zugriffsziel, Tags und Dateipfade;
+sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlermeldung stoppen.
+
+1. **Schlüsseldateien kopieren.** Den verschlüsselten Datenträger entsperren. In einem Terminal einen
+   neuen lokalen Ordner ohne Leerzeichen anlegen; für `<absoluter-pfad-ohne-leerzeichen>` den vollständigen
+   Pfad ab dem Wurzelverzeichnis einsetzen, nicht `~`. Die Platzhalter zu Schlüsseln und Hostidentität
+   bezeichnen einzelne Dateien im privaten Formular. Die Quelldateien auf dem Datenträger bleiben unverändert.
+
+   ```sh
+   umask 077
+   ARBEIT="<absoluter-pfad-ohne-leerzeichen>"
+   mkdir -m 700 "$ARBEIT" &&
+   cp "<Datentraeger-Feld-SSH-Schluessel>" "$ARBEIT/ssh-key" &&
+   cp "<Datentraeger-Feld-Hostidentitaet>" "$ARBEIT/known-hosts" &&
+   cp "<Datentraeger-Feld-restic-Passwortdatei>" "$ARBEIT/restic-passwort" &&
+   cp "<Datentraeger-Feld-age-Schluessel>" "$ARBEIT/age-key" &&
+   chmod 600 "$ARBEIT/ssh-key" "$ARBEIT/known-hosts" "$ARBEIT/restic-passwort" "$ARBEIT/age-key"
+   ```
+
+   **Danach:** Jeder Befehl endet erfolgreich; Ordner und Dateien sind nur für das eigene Konto zugänglich.
+   **Abweichung:** Bei fehlender Datei, bestehendem Ordner, Kopierfehler oder ungeklärten Rechten anhalten.
+   Einen anderen Ordner nur nach Klärung verwenden; keine Werte in Meldungen kopieren.
+
+   Die folgenden vier Formularfelder sind einzelne Werte, keine Dateien: Repository → `repository`,
+   Zugriffsziel → `ziel`, Lauf-Tag → `lauf-tag`, Bucket-Tag → `bucket-tag`. Leere Dateien mit eingeschränkten
+   Rechten anlegen und jede einzeln im macOS-Editor öffnen. Den Wert aus dem jeweiligen privaten Formularfeld
+   eintragen und speichern; weder Werte in Befehle einsetzen noch in die Terminalausgabe kopieren.
+
+   ```sh
+   umask 077
+   : > "$ARBEIT/repository" && chmod 600 "$ARBEIT/repository" &&
+   : > "$ARBEIT/ziel" && chmod 600 "$ARBEIT/ziel" &&
+   : > "$ARBEIT/lauf-tag" && chmod 600 "$ARBEIT/lauf-tag" &&
+   : > "$ARBEIT/bucket-tag" && chmod 600 "$ARBEIT/bucket-tag" &&
+   nano "$ARBEIT/repository"
+   nano "$ARBEIT/ziel"
+   nano "$ARBEIT/lauf-tag"
+   nano "$ARBEIT/bucket-tag"
+   chmod 600 "$ARBEIT/repository" "$ARBEIT/ziel" "$ARBEIT/lauf-tag" "$ARBEIT/bucket-tag" &&
+   test -s "$ARBEIT/repository" && test -s "$ARBEIT/ziel" &&
+     test -s "$ARBEIT/lauf-tag" && test -s "$ARBEIT/bucket-tag"
+   ```
+
+   **Danach:** Alle vier Dateien sind nicht leer und nur für das eigene Konto zugänglich. **Abweichung:**
+   Bei einem Fehler anhalten, keine Werte ausgeben und die Dateien im Editor korrigieren.
+2. **Lesezugriff vorbereiten.** In demselben Terminal ausführen; `set +x` verhindert die Ausgabe von
+   Befehlsauswertungen. Die folgenden Variablen bleiben nur in diesem Terminal.
+
+   ```sh
+   set +x
+   unset RESTIC_REPOSITORY RESTIC_PASSWORD RESTIC_PASSWORD_COMMAND
+   export RESTIC_PASSWORD_FILE="$ARBEIT/restic-passwort"
+   export RESTIC_REPOSITORY_FILE="$ARBEIT/repository"
+   ZIEL="$(cat "$ARBEIT/ziel")"
+   LAUF_TAG="$(cat "$ARBEIT/lauf-tag")"
+   BUCKET_TAG="$(cat "$ARBEIT/bucket-tag")"
+   restic_archiv() {
+     command restic -o "rclone.program=ssh -i $ARBEIT/ssh-key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$ARBEIT/known-hosts -o ConnectTimeout=20 $ZIEL rclone" \
+       -o "rclone.args=serve restic --stdio --append-only" "$@"
+   }
+   restic_archiv snapshots --json --tag "$LAUF_TAG" > "$ARBEIT/lauf-snapshots.json" &&
+   restic_archiv snapshots --json --tag "$BUCKET_TAG" > "$ARBEIT/bucket-snapshots.json"
+   ```
+
+   **Danach:** Beide Befehle enden mit Exit `0` und erzeugen je eine JSON-Datei. **Abweichung:** Bei
+   fehlendem Zugang, unbekannter Hostidentität, leerer Liste oder anderem Exit stoppen; unbekannte
+   Hostidentität nicht bestätigen. Der Transport entspricht `lib.sh` im Maintenance-Repo; Zugriffsziel und
+   Repository stammen aus den privaten Unterlagen, nicht aus dieser Vorlage.
+3. **Snapshots herunterladen.** Zuerst nur die zwei jüngsten Lauf-Snapshots, aber alle Bucket-Snapshots
+   laden. Die Zeitstempel ordnen die Snapshots; die Laufmarker und Manifeste werden im nächsten Schritt
+   geprüft. Ältere Lauf-Snapshots werden nur bei Bedarf einzeln nachgeladen.
+
+   ```sh
+   snapshots_abrufen() {
+     art="$1"
+     mkdir -m 700 "$ARBEIT/$art" || return 1
+     python3 -c 'import datetime,json,re,sys; a=json.load(open(sys.argv[1])); assert a and all(re.fullmatch(r"[0-9a-f]{64}", x["id"]) for x in a); a=sorted(a,key=lambda x:datetime.datetime.fromisoformat(re.sub(r"\.\d+","",x["time"]).replace("Z","+00:00")),reverse=True)[:2] if sys.argv[2]=="lauf-snapshots" else a; [print(x["id"]) for x in a]' \
+       "$ARBEIT/$art.json" "$art" > "$ARBEIT/$art.ids" || return 1
+     test -s "$ARBEIT/$art.ids" || return 1
+     while IFS= read -r id; do
+       restic_archiv restore "$id" --target "$ARBEIT/$art/$id" || return 1
+     done < "$ARBEIT/$art.ids"
+   }
+   snapshots_abrufen lauf-snapshots &&
+   snapshots_abrufen bucket-snapshots
+
+   naechsten_lauf_snapshot_abrufen() {
+     id="$(python3 - "$ARBEIT/lauf-snapshots.json" "$ARBEIT/lauf-snapshots.ids" <<'PY'
+   import datetime, json, pathlib, re, sys
+   snapshots = json.loads(pathlib.Path(sys.argv[1]).read_text())
+   geladen = set(pathlib.Path(sys.argv[2]).read_text().splitlines())
+   assert all(re.fullmatch(r"[0-9a-f]{64}", s["id"]) for s in snapshots)
+   snapshots.sort(key=lambda s: datetime.datetime.fromisoformat(re.sub(r"\.\d+", "", s["time"]).replace("Z", "+00:00")), reverse=True)
+   naechster = next((s["id"] for s in snapshots if s["id"] not in geladen), None)
+   if naechster is None:
+       sys.exit("Kein älterer Lauf-Snapshot vorhanden.")
+   print(naechster)
+   PY
+     )" || return 1
+     restic_archiv restore "$id" --target "$ARBEIT/lauf-snapshots/$id" || return 1
+     printf '%s\n' "$id" >> "$ARBEIT/lauf-snapshots.ids"
+   }
+   ```
+
+   **Danach:** Beide Aufrufe enden mit Exit `0`; für die zwei jüngsten Lauf-Snapshots und alle Bucket-Snapshots
+   liegt je ein eigener Unterordner vor. **Abweichung:** Bei leerer Liste, Platzmangel oder Exit ungleich `0`
+   abbrechen; nicht mit einer Teilmenge fortfahren. `rclone` wird nicht lokal benötigt; es wird über den
+   SSH-Transport auf der Gegenseite aufgerufen.
+4. **Lauf auswählen und Prüfsummen kontrollieren.** Die vollständigen Läufe anzeigen und anhand ihrer
+   Lauf-IDs zeitlich ordnen:
+
+   ```sh
+   find "$ARBEIT/lauf-snapshots" -type f -name LAUF-MANIFEST -print
+   ```
+
+   Mindestens einen vollständigen Lauf zurückgehen. Der jüngste Lauf ist nach seinem eigenen Dump noch nicht
+   in dessen Sicherungsregister eingetragen und wird erst durch ein späteres Tagesmanifest belegt. Wenn der
+   nächste ältere Lauf noch nicht unabhängig durch Manifest und Register belegt ist, mit
+   `naechsten_lauf_snapshot_abrufen` genau einen älteren Snapshot laden und erneut prüfen. So weit
+   zurückgehen, bis ein vollständiger, belegter Lauf vorliegt; fehlt ein solcher, stoppen. Den Datenverlust
+   seit dem ausgewählten Lauf im Vorfallprotokoll festhalten. Keine Ausnahme für den jüngsten Lauf. Der Wert
+   von `AUSWAHL` ist der lokale Ordner mit dessen `LAUF-MANIFEST`:
+
+   ```sh
+   AUSWAHL="<lokaler-ordner-des-ausgewaehlten-laufs>"
+   test -s "$AUSWAHL/FERTIG" && test -f "$AUSWAHL/LAUF-MANIFEST" && \
+     (cd "$AUSWAHL" && shasum -a 256 --strict -c SHA256SUMS)
+   ```
+
+   **Danach:** Exit `0`, alle aufgeführten Dateien `OK`. **Abweichung:** Bei fehlendem Marker,
+   Manifest, Artefakt oder Prüfsummenfehler stoppen. Dies ist noch keine Signaturprüfung.
+
+   **Manifest-Abgleich bei intaktem Bucket:** Erst Datenbank und Realm wie unten wiederherstellen; den
+   intakten Bucket unverändert lassen. Danach je Mandant den letzten in der Datenbank festgehaltenen
+   Manifesttag ermitteln. `--stand` ist genau dieser Manifesttag unmittelbar nach dem Restore, nicht das
+   Datum des Datenbank-Dumps: Ein Dump vom Tag D kann als letztes Manifest den Vortag D−1 enthalten.
+   Ist noch kein Manifest in der Datenbank, gilt als `--stand` der Tag vor der Anlage des Mandanten.
+   Die ausführende Person und den Stand im Vorfallprotokoll notieren. Zuerst für die fehlenden Tage
+   direkt nach dem letzten Datenbankmanifest einen Trockenlauf ausführen (höchstens sieben Tage je Aufruf):
+
+   ```sh
+   archiv manifest wiederherstellen <erster-tag> <letzter-tag> --mandant <code> \
+     --stand <letzter-manifesttag> --wer <name> --trockenlauf
+   ```
+
+   Bei fehlenden Einträgen nennt die Ausgabe «Datenverlust seit …»; bei ausschliesslich überzähligen
+   Einträgen «Datenabweichung seit …». Je Tag erscheinen fehlende und überzählige Dateieinträge sowie
+   Soll/Ist der Protokolltabellen. Betroffene Dokument-IDs und Varianten werden ausgegeben; ein
+   Zusatz in der Datenbank, der im Manifest fehlt, ist ebenfalls eine Abweichung. Wenn Anzahl oder Hash
+   einer Protokolltabelle abweichen, zeigen Soll/Ist nicht, welche einzelnen Zeilen fehlen oder zusätzlich
+   sind; eine kleinere Ist-Anzahl beweist nicht, dass alle Ist-Zeilen im Soll enthalten sind. Fehlende
+   Zeitstempeldienste nennt die Ausgabe ebenfalls. Mindestens ein gültiger Zeitstempel genügt; ein Tag
+   ohne gültigen Zeitstempel wird abgelehnt. Diese Angaben im Vorfallprotokoll festhalten. Bei
+   «Kein Datenverlust» den normalen Manifestlauf verwenden; scheitert dieser, stoppen und klären.
+   Bei einer anderen Ablehnung oder einem
+   technischen Fehler stoppen und klären. Nur nach Prüfung des Trockenlaufs denselben Aufruf mit
+   `--uebernehmen` statt `--trockenlauf` ausführen. Für weitere Tage wieder mit dem unmittelbar
+   nächsten Tag und einem Trockenlauf beginnen; je Aufruf höchstens sieben Tage und immer denselben
+   ursprünglichen `--stand` angeben. Das Kommando prüft die lückenlose Folge der Protokolleinträge.
+   Der Bucket wird dabei nicht überschrieben.
+
+   Ein Folgetag ausserhalb des angeforderten Bereichs wird nur auf kanonische Form, Mandant, Datum,
+   Signatur und die Verweise auf den Vortag geprüft; seine Zeitstempel müssen dafür nicht vollständig sein.
+   Fehlt dem Folgemanifest die Signatur, wird auch der Vortag abgelehnt: stoppen und klären. Bei einem
+   unvollständigen letzten Tag können gültige Tage bis zu dessen Vortag übernommen werden. Für den
+   unvollständigen Tag selbst stoppen und klären; er darf nicht übersprungen werden.
+   Unmittelbar nach jeder Übernahme den regulären
+   Prüflauf veranlassen und seine Abweichungen prüfen; der manuelle Startweg im Produktivbetrieb ist
+   weiterhin offen (siehe oben), bis zum Nachweis keine Freigabe erteilen. Eine ältere App-Version kennt
+   die Protokollaktion `WIEDERHERSTELLUNG` möglicherweise nicht; vor einem Rückwechsel berücksichtigen.
+5. **Bucket-Kette zusammenstellen.** Der folgende Abgleich verwendet für jeden Eintrag im ausgewählten
+   Lauf-Manifest einen Bucket-Snapshot mit passender Chiffrat-SHA-256, eigenem vollständigem Laufmarker
+   und passendem Eintrag in dessen `SHA256SUMS`. Er prüft auch die Zuordnung der Pflichtartefakte des
+   ausgewählten Laufs und schreibt nur einen geschützten Index, keine Klartexte:
+
+   ```sh
+   python3 - "$AUSWAHL" "$ARBEIT/bucket-snapshots" "$ARBEIT/kette.tsv" <<'PY'
+   import hashlib, pathlib, re, sys
+   lauf, quelle, index = map(pathlib.Path, sys.argv[1:])
+   zeilen = (lauf / "LAUF-MANIFEST").read_text().splitlines()
+   if not zeilen or zeilen[0].split("\t") != ["urinet-probe-lauf-v1", lauf.name]:
+       sys.exit("STOP: Lauf-Manifest-Kopf ungültig.")
+   summen = (lauf / "SHA256SUMS").read_text().splitlines()
+   gefunden, positionen, pflicht, inventare, aktuell = [], {}, {}, set(), {}
+   namen = {"db": "archiv.dump.age", "keycloak": "keycloak.dump.age",
+            "realm": "keycloak-realm.tar.age", "schluessel": "manifest.key.age"}
+   for zeile in zeilen[1:]:
+       art, mandant, pos, soll = zeile.split("\t")
+       if not re.fullmatch(r"[0-9a-f]{64}", soll):
+           sys.exit("STOP: Ungültiger Manifest-Hash.")
+       if art in namen:
+           if art in pflicht or soll + "  " + namen[art] not in summen:
+               sys.exit("STOP: Pflichtartefakt fehlt oder ist doppelt.")
+           pflicht[art] = soll
+           continue
+       if art == "inventar":
+           if not re.fullmatch(r"[a-z][a-z0-9-]*", mandant) or mandant in inventare:
+               sys.exit("STOP: Inventar-Zuordnung ungültig.")
+           if soll + "  inventar-" + mandant + ".jsonl.age" not in summen:
+               sys.exit("STOP: Inventar fehlt.")
+           inventare.add(mandant)
+           continue
+       if art != "bucket":
+           sys.exit("STOP: Unbekannte Artefaktart.")
+       if not re.fullmatch(r"[a-z][a-z0-9-]*", mandant) or not re.fullmatch(r"0|[1-9][0-9]*", pos):
+           sys.exit("STOP: Ungültiger Manifest-Eintrag.")
+       positionen.setdefault(mandant, []).append(int(pos))
+       if mandant not in aktuell or int(pos) > aktuell[mandant][0]:
+           aktuell[mandant] = (int(pos), soll)
+       kandidaten = quelle.rglob("bucket-" + mandant + ".bin.age")
+       for datei in kandidaten:
+           ordner = datei.parent
+           marker, manifest, referenz_summen = (ordner / n for n in ("FERTIG", "LAUF-MANIFEST", "SHA256SUMS"))
+           if not (marker.is_file() and marker.stat().st_size and manifest.is_file() and referenz_summen.is_file()):
+               continue
+           if soll + "  " + datei.name not in referenz_summen.read_text().splitlines():
+               continue
+           digest = hashlib.sha256()
+           with datei.open("rb") as f:
+               for block in iter(lambda: f.read(65536), b""):
+                   digest.update(block)
+           if digest.hexdigest() == soll:
+               gefunden.append((mandant, int(pos), str(datei)))
+               break
+       else:
+           sys.exit("STOP: Bucket-Kette unvollständig oder Prüfsumme falsch.")
+   if set(pflicht) != set(namen) or inventare != set(positionen):
+       sys.exit("STOP: Pflichtartefakte oder Inventare fehlen.")
+   if not positionen or any(sorted(p) != list(range(len(p))) for p in positionen.values()):
+       sys.exit("STOP: Bucket-Positionen fehlen oder sind doppelt.")
+   if any(h + "  bucket-" + m + ".bin.age" not in summen for m, (_, h) in aktuell.items()):
+       sys.exit("STOP: Aktueller Bucket-Zuwachs fehlt im ausgewählten Lauf.")
+   index.write_text("".join(f"{m}\t{p}\t{d}\n" for m, p, d in sorted(gefunden)))
+   print("Bucket-Kette vollständig geprüft.")
+   PY
+   ```
+
+   **Danach:** Exit `0` und `Bucket-Kette vollständig geprüft.`; `kette.tsv` enthält je Mandant die
+   Positionen ab null. **Abweichung:** Bei `STOP`, Python-Fehler, fehlendem Snapshot oder
+   Prüfsummenabweichung abbrechen; keine fehlenden Teile überspringen.
+6. **Entschlüsseln.** Nur nach erfolgreicher Prüfung ausführen; der private Sicherungsschlüssel ist
+   ausschliesslich die lokale Kopie aus dem Formular, nicht der Probe-Schlüssel.
+
+   ```sh
+   entschluesseln() {
+     mkdir -m 700 "$ARBEIT/klartext" "$ARBEIT/klartext/kette" || return 1
+     for datei in "$AUSWAHL"/*.age; do
+       age --decrypt --identity "$ARBEIT/age-key" \
+         --output "$ARBEIT/klartext/$(basename "$datei" .age)" "$datei" || return 1
+     done
+     while IFS="$(printf '\t')" read -r mandant position datei; do
+       age --decrypt --identity "$ARBEIT/age-key" \
+         --output "$ARBEIT/klartext/kette/$mandant-$position.bin" "$datei" || return 1
+     done < "$ARBEIT/kette.tsv"
+   }
+   entschluesseln
+   ```
+
+   **Danach:** Exit `0`; Klartexte liegen geschützt im Arbeitsordner, Bucket-Ströme mit Position je
+   Mandant getrennt. **Abweichung:** Bei falschem Schlüssel, fehlender Datei oder anderem Fehler stoppen;
+   vorhandene Teil-Klartexte nicht als vollständigen Restore verwenden. Den Arbeitsordner nach dem Vorfall
+   nach dem privaten Verfahren sicher verwahren oder entfernen. Die Manifestprüfung und der
+   Sicherungsregister-Abgleich bleiben Voraussetzung für die Freigabe.
+
 ## Reihenfolge
 
 1. **Schlüssel bereitstellen.** Den privaten Entschlüsselungsschlüssel und den Manifest-Schlüssel aus den
    Notfallunterlagen beziehen. Den öffentlichen Manifest-Schlüssel aus dem Repository zur Prüfung verwenden.
-2. **Snapshots auswählen und prüfen.** Nur Snapshots verwenden, deren SHA-256 in einem gültigen Manifest im Feld
+2. **Snapshots auswählen und prüfen.** Einen vollständigen Lauf vor dem jüngsten Lauf auswählen und den
+   Datenverlust seit diesem Lauf protokollieren; eine Ausnahme für den jüngsten Lauf ist nicht vorgesehen.
+   Seine Summen können im eigenen Datenbank-Dump noch fehlen und das spätere Tagesmanifest steht nicht
+   unmittelbar bereit. Nur Snapshots verwenden, deren SHA-256 in einem gültigen Manifest im Feld
    `sicherung` belegt ist. `archiv manifest pruefen <datum> [<bis-datum>]` prüft die Manifeste; mit aktiver Datenbank
-   vergleicht das Kommando sie zusätzlich mit den festgehaltenen Exporten. Die zugehörigen Einträge lassen sich so
-   nachsehen:
+   vergleicht das Kommando sie zusätzlich mit den dort gespeicherten Manifesten. Es gleicht die Export-Hashes nicht
+   automatisch mit `sicherung_export` ab. Das Kommando läuft im Dienst `api` und benötigt keine
+   Eigentümerverbindung. Die Export-Einträge müssen separat nachgesehen und verglichen werden:
 
    ```sql
    SELECT art, mandant, sha256, erstellt
@@ -26,37 +494,119 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    ```
 
    Die SHA-256 muss exakt einem Hash im Feld `sicherung` eines geprüften Manifests und dem passenden `sha256`-Eintrag
-   in `public.sicherung_export` entsprechen. Ein «neuester» Snapshot ohne Manifestnachweis wird nicht eingespielt.
-3. **Datenbanken und Realm wiederherstellen.** Die Zielrollen und leeren Datenbanken mit den vorgesehenen
-   Berechtigungen bereitstellen. Dumps nicht als Superuser einspielen, zum Beispiel:
+   in `public.sicherung_export` entsprechen. Da der eigene Dump vor der Registrierung seiner Chiffrate erstellt
+   wird, kann er den eigenen Eintrag nicht enthalten. Die Einträge des gewählten Laufs müssen deshalb in einem
+   späteren, unabhängig und getrennt bereitgestellten Datenbankstand nachgewiesen werden; ein geprüfter
+   Schritt-für-Schritt-Weg dafür ist **offen**. Keinen ungeprüften Stand freigeben. Ein «neuester» Snapshot ohne
+   Manifestnachweis wird nicht eingespielt.
+3. **Läufe aus der Zweitkopie abrufen.** Den Ablauf «Zweitkopie auf einem Mac abrufen» oben verwenden;
+   der echte Abruf ist noch nicht geprobt. Die Bucket-Zuwächse liegen in eigenen Snapshots und umfassen
+   auch Chiffrate aus früheren Läufen. Bei fehlendem oder nicht eindeutig nachgewiesenem Artefakt abbrechen.
+4. **Prüfsummen prüfen und Artefakte entschlüsseln.** Das Laufverzeichnis des ausgewählten Laufs muss `FERTIG`,
+   `LAUF-MANIFEST` und `SHA256SUMS` enthalten. Das `LAUF-MANIFEST` nennt keine Dateinamen und steht selbst nicht in
+   `SHA256SUMS`; deshalb wird jede dort aufgeführte SHA-256 über die `SHA256SUMS`-Datei des Laufs, der das
+   Chiffrat enthält, eindeutig der passenden Datei zugeordnet. Jede dieser SHA-256 muss ausserdem im Feld
+   `sicherung` eines geprüften Manifests und im passenden Eintrag in `public.sicherung_export` stehen. Dazu
+   gegebenenfalls auch die Manifeste und Registereinträge früherer Läufe prüfen. Fehlt ein Nachweis oder stimmt
+   ein Hash nicht überein, wird abgebrochen. Für jedes verwendete Laufverzeichnis werden zuerst
+   `FERTIG` und dann dessen Prüfsummen geprüft. Das Arbeitsverzeichnis des folgenden Prüfsummenbefehls ist jeweils das
+   Laufverzeichnis, das die dazugehörige `SHA256SUMS` enthält:
 
    ```sh
-   pg_restore --no-owner --role=archiv_app --dbname=archiv archiv.dump
-   pg_restore --no-owner --role=keycloak_app --dbname=keycloak keycloak.dump
+   sha256sum --strict --check SHA256SUMS
    ```
 
-   Den Realm-Export bei gestopptem Keycloak einspielen:
+   Auf Systemen ohne `sha256sum` verwendet die lokale Restore-Übung `shasum -a 256 --strict -c SHA256SUMS`.
+   Erst wenn alle Manifest-Hashes eindeutig zugeordnet und nachgewiesen sowie die Prüfsummen aller verwendeten
+   Läufe gültig sind, werden die benötigten Artefakte mit dem geschützten privaten Schlüssel entschlüsselt.
+   Für jeden Lauf einen eigenen geschützten Ausgabeordner verwenden: Bucket-Ströme desselben Mandanten heissen
+   in jedem Lauf gleich. Für relative Eingabepfade ist das Arbeitsverzeichnis jeweils das Laufverzeichnis der
+   Chiffratdatei. Die Werte sind Platzhalter:
 
    ```sh
-   kc.sh import --file realm-export.json
+   age --decrypt --identity <private-schluessel-datei> \
+     --output <geschuetzter-ordner-des-laufs>/<entschluesseltes-artefakt> <verschluesseltes-artefakt>
    ```
-4. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
+
+   Das Kommando ist aus `deploy/backup/restore-uebung-lokal.sh` belegt; es ist kein Abruf aus der Zweitkopie.
+   Schlüsselinhalt und entschlüsselte Dateien bleiben geschützt.
+5. **Datenbanken und Realm wiederherstellen. Rollen prüfen:** Die Initialisierung legt `archiv_owner`,
+   `archiv_app` und `keycloak` an. Die leere Archivdatenbank und ihr Schema `public` gehören `archiv_owner`;
+   die leere Keycloak-Datenbank gehört `keycloak`. Vor dem Einspielen Rollen, Eigentümerschaft und
+   Berechtigungen der Zielumgebung prüfen. `vector` und `pg_trgm` werden in der Archivdatenbank bei der
+   Initialisierung privilegiert angelegt; Dumps nicht als Superuser einspielen.
+
+   Wie in der Probe zuerst die Inhaltslisten erzeugen und Erweiterungen samt ihren Kommentaren daraus entfernen.
+   Die folgenden Befehle setzen bereitgestellte, entschlüsselte Dumps und eine geschützte Passwortdatei voraus:
+
+   ```sh
+   pg_restore --list archiv.dump > datenbank.list
+   sed -E '/ (EXTENSION -|COMMENT - EXTENSION )/d' datenbank.list > archiv-gefiltert.list
+   pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+     --username=archiv_owner --role=archiv_owner --dbname=archiv \
+     --use-list=archiv-gefiltert.list < archiv.dump
+
+   pg_restore --list keycloak.dump > keycloak.list
+   sed -E '/ (EXTENSION -|COMMENT - EXTENSION )/d' keycloak.list > keycloak-gefiltert.list
+   pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+     --username=keycloak --role=keycloak --dbname=keycloak \
+     --use-list=keycloak-gefiltert.list < keycloak.dump
+   ```
+
+   Die Rollen besitzen die von ihnen wiederhergestellten Objekte; `archiv_app` ist nicht Eigentümerin.
+   `--no-acl` übernimmt keine Berechtigungen aus dem Dump. Die Anwendung vergibt die vorgesehenen App-Rechte
+   beim Start mit Eigentümerverbindung erneut; anschliessend Rollen und Rechte prüfen. Wie die Probe die
+   Eigentümerschaft und den freien Liquibase-Lock prüft, steht in `deploy/probe/compose.yml` bei `restore-db`.
+
+   Den Realm aus dem entschlüsselten Realm-Archiv bei gestopptem Keycloak entnehmen und in der für Keycloak
+   vorbereiteten Umgebung einspielen. Der Import überschreibt den vorhandenen Realm:
+
+   ```sh
+   tar -xOf keycloak-realm.tar realm/urinet-archiv-realm.json > realm-export.json
+   kc.sh import --optimized --file realm-export.json --override true
+   ```
+6. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
    aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche
-   Zuwächse mit wiederholtem `--strom` in zeitlicher Reihenfolge aufführen; als `--inventar` das jüngste Inventar
-   verwenden. Ein Zusammenkopieren ist nicht nötig; eine bereits zusammengefügte Datei ist weiterhin zulässig:
-   Die Artefakte des Sicherungslaufs und das Lauf-Manifest sind in der
+   Zuwächse mit wiederholtem `--strom` in aufsteigender Reihenfolge der Spalte `position` im `LAUF-MANIFEST`
+   aufführen (Position 0 zuerst); als `--inventar` das Inventar des ausgewählten Laufs
+   verwenden. Inventar und jeder Stromabschnitt müssen V2 sein und denselben Mandantenbezug tragen; die Lauf-ID des
+   letzten Stromabschnitts muss der Lauf-ID des Inventars entsprechen. So werden unpassende Kombinationen vor dem
+   Schreiben abgewiesen. V1-Sicherungen lassen sich weiterhin als Vorinventar für einen neuen Export verwenden, aber
+   nicht wiederherstellen, da ihnen dieser Bezug fehlt; Restore endet dafür mit Exit 3. Ein Zusammenkopieren ist nicht
+   nötig; eine bereits zusammengefügte Datei ist weiterhin zulässig. V1-Inventare können als Vorinventar gelesen
+   werden, lösen beim ersten Sicherungslauf mit diesem Stand aber automatisch einen Vollexport «Format-Wechsel» aus;
+   der folgende Lauf verwendet wieder V2-Zuwächse. V1-Inventare oder -Ströme lassen sich nicht wiederherstellen.
+   Dafür einen neuen V2-Vollexport erzeugen (`ARCHIV_VOLLEXPORT=1`) und dessen Inventar sowie Bucket-Strom verwenden.
+   Massgeblich ist das Inventar des ausgewählten Laufs: Versionen aus älteren Strömen, die dort fehlen, werden nicht
+   geschrieben oder gesperrt und als `seitherGeloescht` gezählt. Überzählige Versionen im letzten Stromabschnitt
+   (dessen Lauf-ID mit der des Inventars übereinstimmt) bleiben ein Fehler: Inventar und Strom werden nacheinander
+   gelesen und können dadurch voneinander abweichen. Fehlt dagegen eine nicht gelöschte Inventarversion in der ganzen
+   Kette, ist die Kette unvollständig.
+   Das Kommando `archiv sicherung wiederherstellen` läuft im kurzlebigen Dienst `api`. Die Artefakte des Sicherungslaufs
+   und das Lauf-Manifest sind in der
    [Sicherungsdokumentation](../deploy/backup/README.md#lauf-manifest) beschrieben.
 
    ```sh
-   archiv sicherung wiederherstellen --mandant <code> --inventar inventar.jsonl \
-     --strom voll.bin --strom zuwachs-1.bin --strom zuwachs-2.bin
+   archiv sicherung wiederherstellen --mandant <code> --inventar <ausgewaehlter-lauf>/inventar-<code>.jsonl \
+     --strom <lauf-position-0>/bucket-<code>.bin --strom <lauf-position-1>/bucket-<code>.bin
    ```
 
    Exit-Codes: `0` Erfolg. `2` Ziel ungeeignet (Bucket fehlt, Versionierung oder Object Lock aus), Ziel nicht leer,
    Kappung ausserhalb des Probe-Präfixes `urinet-archiv-p-` oder Ablage-Stub (`archiv.ablage.stub`) aktiv; in all
-   diesen Fällen wurde nichts geschrieben. `3` Format-, Prüfsummen- oder technischer Schreibfehler. `4` Exportkette
-   unvollständig oder überzählig (vor dem ersten Schreibzugriff erkannt, das Ziel bleibt leer; fehlende Zuwächse
-   ergänzen und erneut starten).
+   diesen Fällen wurde nichts geschrieben. `3` Format-, Zuordnungs-, Prüfsummen- oder technischer
+   Schreibfehler. `4` Eine nicht gelöschte Inventarversion fehlt in der Kette oder der letzte Stromabschnitt enthält
+   eine nicht im Inventar aufgeführte Version (vor dem ersten Schreibzugriff erkannt; das Ziel bleibt leer). Ältere
+   Stromabschnitte dürfen solche Versionen enthalten; sie werden als `seitherGeloescht` gezählt und nicht
+   wiederhergestellt. Fehlende Zuwächse ergänzen und erneut starten.
+   Das JSON-Ergebnis enthält die Zähler `versionen`, `ohneSperre`, `gekappt`, `abweichend`, `fehlendInKette`,
+   `ueberzaehlig`, `seitherGeloescht` und `seitherGeloeschtArchiv`; die Restore-Probe gibt sie in ihrem Bericht weiter.
+   `seitherGeloeschtArchiv` zählt davon die Versionen unter `archiv/` und `manifest/`. Ist der Wert grösser als null,
+   gibt das Kommando eine Warnung mit Anzahl und Mandant aus; der Exit-Code bleibt unverändert. Ein Bucketwechsel oder
+   eine abgelaufene Aufbewahrung kann dies erklären. In der Restore-Probe Bestand und Sperren mit `sperren-pruefen`
+   gegen die wiederhergestellte Datenbank abgleichen; bei einer echten Wiederherstellung den Bestand und die Sperren
+   gegen die Datenbank prüfen. Abweichungen vor der Freigabe klären.
+   Die bestehenden Zähler,
+   insbesondere `ueberzaehlig`, bleiben für die vorhandene Diagnoseausgabe erhalten.
 
    **Abbruch und Wiederaufnahme.** Es gibt keine Fortsetzung in einem teilweise befüllten Ziel. Nach Exit 3 oder einem
    Abbruch mitten im Lauf (zum Beispiel Netzausfall) ist das Ziel nicht mehr leer, und bereits geschriebene Versionen
@@ -70,14 +620,22 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
 
    S3 vergibt beim Schreiben neue Versions-IDs. Das Wiederherstellungskommando aktualisiert deshalb nach erfolgreichem
    Schreiben und Sperren die passenden Referenzen der Dokumentdateien unter `archiv/` und `eingang/` in der
-   wiederhergestellten Datenbank. Die unveränderlichen Manifest-Dateien unter `manifest/` werden nicht umgeschrieben. Die Datenbankzeilen `manifest.s3_version`, `manifest.sig_s3_version` und `manifest_zeitstempel.s3_version` bleiben ebenfalls unverändert: Die Tabellen sind per Trigger nur einfügbar (Req 15), ein Umschreiben würde die Beweiskette verletzen. Nach einer Wiederherstellung zeigen diese drei Spalten deshalb auf Versions-IDs der alten Quelle, die im neuen Bucket nicht existieren. Bei der Prüfung (Schritt 5) Manifeste über Schlüssel und SHA-256 auflösen, nicht über die gespeicherte Versions-ID; Code, der Manifeste über diese Versions-ID liest (Export, Prüfwerkzeug), kann im Ziel scheitern, bis Aufgabe 5.12 die Auflösung festlegt.
-5. **Prüfen.** Die Anzahl wiederhergestellter Objekte mit den Datenbankeinträgen abgleichen, Manifeste prüfen und den
-   vorgesehenen Prüflauf erfolgreich abschliessen. Abweichungen sind vor der Freigabe zu klären.
+   wiederhergestellten Datenbank. Die unveränderlichen Manifest-Dateien unter `manifest/` werden nicht umgeschrieben.
+   Die Datenbankzeilen `manifest.s3_version`, `manifest.sig_s3_version` und `manifest_zeitstempel.s3_version` bleiben
+   ebenfalls unverändert: Die Tabellen sind per Trigger nur einfügbar (Req 15), ein Umschreiben würde die Beweiskette
+   verletzen. Nach einer Wiederherstellung zeigen diese drei Spalten deshalb auf Versions-IDs der alten Quelle, die
+   im neuen Bucket nicht existieren. Manifestdateien werden für Prüfung und Export über Schlüssel und SHA-256
+   aufgelöst (Aufgabe 5.12); die alten Versions-IDs sind dafür nicht massgeblich.
+7. **Prüfen und Löschfolgen abgleichen.** Die Anzahl wiederhergestellter Objekte mit den Datenbankeinträgen
+   abgleichen, Manifeste prüfen und den vorgesehenen Prüflauf erfolgreich abschliessen. Vor erneutem Nutzerzugriff
+   müssen auch spätere Löschungen und Mandantenabbauten berücksichtigt werden. Der
+   [Verfahrensentwurf zu Löschfolgen](betrieb/loeschfolgen-nach-restore.md) ist noch nicht freigegeben; fehlende
+   Nachweise oder ein ungeklärter Ablauf verhindern die Freigabe. Abweichungen sind vor der Freigabe zu klären.
 
 ## Sperrprüfung der Restore-Probe
 
 Nach der Wiederherstellung von Datenbank und Bucket prüft dieses Kommando die Objektversionen unabhängig vom
-Dokument-Prüflauf:
+Dokument-Prüflauf. `archiv sicherung sperren-pruefen` läuft im kurzlebigen Dienst `api`:
 
 ```sh
 archiv sicherung sperren-pruefen --mandant <code> [--stichprobe <0..50>]
@@ -103,7 +661,7 @@ Fehler.
 
 ## Prüflauf der Restore-Probe
 
-Nach der Sperrprüfung führt die Probe je Mandant den Prüflauf ohne Worker aus:
+Nach der Sperrprüfung führt die Probe je Mandant den Prüflauf ohne Worker im kurzlebigen Dienst `api` aus:
 
 ```sh
 archiv sicherung prueflauf --mandant <code>
@@ -111,7 +669,14 @@ archiv sicherung prueflauf --mandant <code>
 
 Das Kommando ist nur in Stufe P zulässig und verlängert keine Sperren. Es gibt eine Lauf-ID und Zähler als JSON aus.
 Exit `0` bedeutet keine Abweichung, `1` eine Abweichung und `3` einen technischen Fehler; ein ungültiger Aufruf
-endet mit `2`. Die wiederkehrende Probe und ihr automatischer Einstieg sind noch nicht umgesetzt.
+endet mit `2`. Der Repo-Stand enthält inzwischen einen maintenance-Workflow und dokumentierte grüne Workflow-Statusläufe. Diese
+Läufe belegen für sich weder den geplanten Rhythmus noch Backup, `check` und Restore aus der Zweitkopie oder alle
+Fehlerfälle. Der vollständige Betriebsnachweis und die regelmässige Ausführung bleiben offen.
+
+Der Produktions-Compose enthält zusätzlich den Werkzeug-Dienst; die Restore-Probe hat keinen entsprechenden
+Probe-Dienst. Die produktive API hängt von der Gesundheit des Werkzeug-Dienstes ab. Vor und nach einem
+Probe-Wartungsfenster ist deshalb der freigegebene Dienststatus zu prüfen; aus dem Anhalten der API darf nicht
+abgeleitet werden, dass der Werkzeug-Dienst ebenfalls angehalten oder wieder gestartet wurde.
 
 ## Aufbewahrung und Rückfall
 
@@ -140,7 +705,7 @@ Realm-Export lag während des Containerlaufs in einem eigenen, zugriffsbeschrän
 in Fehlerfällen geprüft. Die wiederkehrende betriebliche Probe bleibt offen. Ihr Ablauf mit mehreren Artefakten je
 Sicherungslauf (`probe archiv <sha256>` je Artefakt, danach `probe starten <lauf-id>`) und die Netze der Probe stehen in
 `.kiro/specs/01-archiv-kern/design.md` («Sicherung und Wiederherstellung»), die Umsetzung in den Aufgaben 31.11 bis
-31.15 (Entscheid Fabian vom 29.11.2026).
+31.15 (Entscheid vom 29.11.2026).
 
 | Lauf | Dauer (s) | Exit-Code |
 | --- | ---: | ---: |

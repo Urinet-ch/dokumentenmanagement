@@ -70,7 +70,7 @@ Then('zeigt die Steuerübersicht beide Werte, Summen und Quellen', async functio
     links.map((link) => new URL(link.href).pathname)), ['/dokument/d1', '/dokument/d2']);
 });
 
-Then('ist die Steuerübersicht ohne Überlauf und axe-Befund', async function () {
+Then('ist die Steuerübersicht ohne Überlauf und Sichtbefund', async function () {
   await ohneUeberlaufUndAxe(this, 'steuer', process.env.STEUER_BILDER);
 });
 

@@ -1,8 +1,11 @@
 package ch.urinet.archiv.protokoll.application;
 
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Driven Port: schreibt einen Eintrag ins Zugriffsprotokoll des Mandanten der Anfrage, in der laufenden Transaktion
@@ -11,6 +14,13 @@ import java.util.List;
 public interface ZugriffProtokoll {
 
     void schreiben(ZugriffEintrag eintrag);
+
+    /** Schreibt in das angegebene aktive Mandantenschema, auch ausserhalb einer Mandanten-Anfrage. */
+    void schreiben(MandantCode mandant, ZugriffEintrag eintrag);
+
+    /** Meldet einen fehlgeschlagenen Eintrag, ohne den Archivinhalt oder die Antwort zu verändern. */
+    void nichtProtokolliert(UUID fehlerId, Optional<String> benutzerId, Optional<UUID> dokumentId,
+                            Optional<String> aktion, RuntimeException ursache);
 
     /**
      * Schreibt mehrere Einträge in der laufenden Transaktion (z. B. ein Lauf und je Dokument ein Eintrag beim

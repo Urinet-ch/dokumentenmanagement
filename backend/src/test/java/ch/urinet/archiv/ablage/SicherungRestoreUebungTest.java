@@ -8,6 +8,7 @@ import ch.urinet.archiv.ablage.domain.Kopie;
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.domain.Sperrmodus;
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -160,9 +161,9 @@ class SicherungRestoreUebungTest {
                     Clock.systemUTC());
             SicherungBucketExport export = new SicherungBucketExport(quellAblage);
             List<SicherungBucketExport.InventarZeile> inventar = new ArrayList<>();
-            export.inventar(mandant, inventar::add);
+            export.inventar(mandant, "lauf-test", inventar::add);
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            export.zuwachs(mandant, ignoriert -> true, bytes);
+            export.zuwachs(mandant, "lauf-test", ignoriert -> true, bytes);
             Path strom = temp.resolve("bucket.bin");
             java.nio.file.Files.write(strom, bytes.toByteArray());
 
@@ -172,7 +173,9 @@ class SicherungRestoreUebungTest {
             Wiederherstellung.Ergebnis ergebnis;
             try (var thread = java.util.concurrent.Executors.newSingleThreadExecutor()) {
                 ergebnis = thread.submit(() -> new Wiederherstellung(wiederherstellungsZiel, Clock.systemUTC(), referenz)
-                        .wiederherstellen(mandant, inventar, strom, false)).get();
+                        .wiederherstellen(mandant, new SicherungBucketExport.InventarPaket(
+                                new SicherungBucketExport.InventarKopf(SicherungBucketExport.INVENTAR_FORMAT,
+                                        mandant.wert(), "lauf-test"), inventar), strom, false)).get();
             }
 
             assertThat(ergebnis.exitCode()).isZero();
@@ -260,7 +263,7 @@ class SicherungRestoreUebungTest {
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("weitere Versionen oder Löschmarken");
         } finally {
-            datenLoeschen(mandant.schema(), dokumente);
+            Testdokumente.loeschen(datenquelle, mandant.wert(), dokumente);
             if (zielAngelegt) {
                 TestBucket.aufraeumen(verwaltung, zielBucket);
             }
@@ -369,22 +372,4 @@ class SicherungRestoreUebungTest {
         }
     }
 
-    private void datenLoeschen(String schema, List<UUID> ids) {
-        try (Connection v = datenquelle.getConnection()) {
-            try (PreparedStatement p = v.prepareStatement("delete from " + schema
-                    + ".dokument_datei where dokument_id in (?, ?)")) {
-                p.setObject(1, ids.getFirst());
-                p.setObject(2, ids.getLast());
-                p.executeUpdate();
-            }
-            try (PreparedStatement p = v.prepareStatement("delete from " + schema
-                    + ".dokument where id in (?, ?)")) {
-                p.setObject(1, ids.getFirst());
-                p.setObject(2, ids.getLast());
-                p.executeUpdate();
-            }
-        } catch (SQLException e) {
-            throw new IllegalStateException("Synthetische Testdokumente konnten nicht entfernt werden", e);
-        }
-    }
 }

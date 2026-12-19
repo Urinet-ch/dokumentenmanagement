@@ -3,6 +3,7 @@ package ch.urinet.archiv.protokoll;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import io.agroal.api.AgroalDataSource;
@@ -209,7 +210,14 @@ public class ProtokollEinsichtSchritte {
             assertThat(ist.get("aktion")).as("aktion %d", i).isEqualTo(soll.get("aktion"));
             assertThat(ist.get("dokumentId")).as("dokument %d", i).isEqualTo(soll.get("dokument") == null ? null
                     : Testdokumente.NAMEN.get(soll.get("dokument")).toString());
-            assertThat(ist.get("ip")).as("ip %d", i).isEqualTo(soll.get("ip"));
+            String ip = soll.get("ip");
+            if ("QUELLADRESSE".equals(ip)) {
+                assertThat(IpAdresse.aus((String) ist.get("ip"))).as("gültige Quelladresse %d", i).isPresent();
+            } else if ("-".equals(ip) || ip == null || ip.isBlank()) {
+                assertThat(ist.get("ip")).as("ip %d", i).isNull();
+            } else {
+                assertThat(ist.get("ip")).as("ip %d", i).isEqualTo(ip);
+            }
         }
     }
 

@@ -30,7 +30,7 @@ Funktionalität: Upload von Dateien
       | fax.tif    | NEU    |
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer       | rolle   | aktion   | dokument | ip | grund | fehlercode |
-      | inhaber-urinet | INHABER | ERFASSEN |          |    |       |            |
+      | inhaber-urinet | INHABER | ERFASSEN |          | 127.0.0.1 |       |            |
     Und steht jedes neue Dokument im Status «NEU» als «PERSONAL» mit Quelle «UPLOAD» und Erfasser «inhaber-urinet»
     Und hält das Archiv zu jeder neuen Datei die SHA-256 der gesendeten Bytes mit Empfangszeitpunkt fest
     Und liegt jede neue Datei unverändert unter «eingang/» im Bucket von «urinet»
@@ -86,6 +86,15 @@ Funktionalität: Upload von Dateien
       | foto.pdf  | NEU       |                    |      |
       | rechnung  | NEU       |                    |      |
       | notiz.pdf | ABGELEHNT | DATEITYP_UNBEKANNT | 415  |
+
+  @req-3.3
+  Szenario: Die Inhaltsart bleibt beim Upload massgeblich
+    Wenn «inhaber-urinet» eine PDF mit dem Medientyp «application/zip» hochlädt
+    Dann antwortet der Upload mit Status 202 und diesen Ergebnissen:
+      | datei     | status |
+      | probe.pdf | NEU    |
+    Und hat die gespeicherte Datei den Typ «application/pdf»
+    Und bleiben keine temporären Dateien des Uploads zurück
 
   @req-3.3
   Szenario: Eine einzelne Datei mit unbekanntem Inhalt wird mit 415 abgelehnt und nicht gespeichert
@@ -405,7 +414,7 @@ Funktionalität: Upload von Dateien
       | Team {U+1F468}{U+200D}{U+1F469}.pdf | NEU    |
     Und hat jedes neue Dokument den Dateinamen «Team {U+1F468}{U+200D}{U+1F469}.pdf» und keinen Titel
 
-  @req-3.12 @req-16.7
+  @req-3.12 @req-16.7 @infra-manifest-testaufraeumen
   Szenario: Der Dateiname erscheint nicht in Log, Zugriffsprotokoll, Aufträgen, S3-Schlüsseln, KI-Aufruf und Download
     Angenommen die Verarbeitung ist bereit
     Und das Sprachmodell ist bereit

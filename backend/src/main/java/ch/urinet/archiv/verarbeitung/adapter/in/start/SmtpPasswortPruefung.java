@@ -1,5 +1,6 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.start;
 
+import ch.urinet.archiv.verarbeitung.adapter.in.kennzahlen.MicrometerMailVersandKennzahl;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.config.ConfigValue;
 import io.smallrye.config.SmallRyeConfig;
@@ -9,6 +10,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
+import java.util.Objects;
 import java.util.function.Function;
 
 /**
@@ -28,11 +30,25 @@ public class SmtpPasswortPruefung {
     private static final String DATEI_QUELLE = "FileSystemConfigSource[";
     private static final Logger LOG = Logger.getLogger(SmtpPasswortPruefung.class);
 
+    private final MicrometerMailVersandKennzahl mailVersandKennzahl;
+
+    public SmtpPasswortPruefung(MicrometerMailVersandKennzahl mailVersandKennzahl) {
+        this.mailVersandKennzahl = Objects.requireNonNull(mailVersandKennzahl);
+    }
+
     void beimStart(@Observes StartupEvent ereignis,
                    @ConfigProperty(name = "archiv.secrets.smtp-passwort-nur-datei", defaultValue = "false")
                    boolean nurDatei) {
-        if (nurDatei && !pruefen(ConfigProvider.getConfig().unwrap(SmallRyeConfig.class)::getConfigValue)) {
-            LOG.infof("Mail-Versand: Secret-Datei %s leer oder nicht vorhanden; Benachrichtigungen bleiben im Log",
+        if (nurDatei) {
+            aktualisieren(ConfigProvider.getConfig().unwrap(SmallRyeConfig.class)::getConfigValue);
+        }
+    }
+
+    void aktualisieren(Function<String, ConfigValue> lesen) {
+        boolean gesetzt = pruefen(lesen);
+        mailVersandKennzahl.setzen(gesetzt);
+        if (!gesetzt) {
+            LOG.warnf("Mail-Versand: Secret-Datei %s leer oder nicht vorhanden; Benachrichtigungen bleiben im Log",
                     DATEI);
         }
     }

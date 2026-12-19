@@ -34,4 +34,11 @@ public enum Feld {
     public boolean mitSicherheit() {
         return this != TAGS;
     }
+
+    public boolean finanzfeld() {
+        return switch (this) {
+            case BELEGNUMMER, RICHTUNG, BETRAG, WAEHRUNG, FAELLIGKEIT, QR_REFERENZ -> true;
+            default -> false;
+        };
+    }
 }

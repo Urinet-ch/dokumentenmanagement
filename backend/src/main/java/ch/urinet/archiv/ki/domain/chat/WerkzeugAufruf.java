@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 public record WerkzeugAufruf(String name, Map<String, Object> parameter, List<UUID> dokumentIds,
                              Optional<ChatEreignis.Datenstand> datenstand,
                              Optional<ChatEreignis.Kontextstufe> kontextstufe, String suchweg,
-                             Map<UUID, Double> aehnlichkeiten) {
+                             Map<UUID, Double> aehnlichkeiten, boolean sichtVollstaendig) {
 
     public WerkzeugAufruf {
         Objects.requireNonNull(name, "name");
@@ -25,6 +25,13 @@ public record WerkzeugAufruf(String name, Map<String, Object> parameter, List<UU
         Objects.requireNonNull(datenstand, "datenstand");
         Objects.requireNonNull(kontextstufe, "kontextstufe");
         aehnlichkeiten = Collections.unmodifiableMap(new LinkedHashMap<>(aehnlichkeiten));
+    }
+
+    public WerkzeugAufruf(String name, Map<String, Object> parameter, List<UUID> dokumentIds,
+                          Optional<ChatEreignis.Datenstand> datenstand,
+                          Optional<ChatEreignis.Kontextstufe> kontextstufe, String suchweg,
+                          Map<UUID, Double> aehnlichkeiten) {
+        this(name, parameter, dokumentIds, datenstand, kontextstufe, suchweg, aehnlichkeiten, false);
     }
 
     public WerkzeugAufruf(String name, Map<String, Object> parameter, List<UUID> dokumentIds,
@@ -47,6 +54,7 @@ public record WerkzeugAufruf(String name, Map<String, Object> parameter, List<UU
                 .collect(Collectors.toMap(ChatEreignis.QuellDokument::id, ChatEreignis.QuellDokument::aehnlichkeit,
                         (erste, ignoriert) -> erste));
         return new WerkzeugAufruf(ergebnis.name(), ergebnis.parameter(),
-                dokumentIds, ergebnis.datenstand(), ergebnis.kontextstufe(), ergebnis.suchweg(), aehnlichkeiten);
+                dokumentIds, ergebnis.datenstand(), ergebnis.kontextstufe(), ergebnis.suchweg(), aehnlichkeiten,
+                ergebnis.sichtVollstaendig());
     }
 }

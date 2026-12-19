@@ -1092,7 +1092,7 @@ export class DokumenteService extends BaseService {
 
     /**
      * Dateien hochladen
-     * PDF, JPEG, PNG, HEIC/HEIF und TIFF bis 50 MB je Datei; je Datei ein Ergebnis (Req 3). Für unbestätigte Importe können «art» und «klassifikationen» als JSON-Objekt mit Codes übergeben werden; Werte werden nach Req 3.5 geprüft. Sind alle Dateien abgelehnt, folgt Problem Details mit dem Status der ersten Ablehnung und der Erweiterung «ergebnisse». Werkzeuge mit Token vom Scope import ordnen die Dateien mit «quelllauf» (ID) oder «quelle» (Code) einem Quelllauf zu (Spec 09, 10.4).
+     * PDF, JPEG, PNG, HEIC/HEIF und TIFF bis 50 MB je Datei; je Datei ein Ergebnis (Req 3). Für unbestätigte Importe können «art» und «klassifikationen» als JSON-Objekt mit Codes übergeben werden; Werte werden nach Req 3.5 geprüft. Sind alle Dateien abgelehnt, folgt Problem Details mit dem Status der ersten Ablehnung und der Erweiterung «ergebnisse». Werkzeuge mit Token vom Scope import ordnen die Dateien mit «quelllauf» (ID) oder «quelle» (Code) einem Quelllauf zu (Spec 09, 10.4). Mit Token vom Scope import kann für genau eine Datei ein JSON-Teil «vorschlag» im Format urinet-vorschlag-v1 mit höchstens 64 KiB und passender SHA-256-Prüfsumme mitgegeben werden.
      * @endpoint post /api/v1/dokumente
      * @param dateien 
      * @param arbeitsfassungen 
@@ -1102,14 +1102,15 @@ export class DokumenteService extends BaseService {
      * @param klassifikationen 
      * @param quelle 
      * @param quelllauf 
+     * @param vorschlag Ein JSON-Vorschlag (application/json)
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<UploadErgebnis>>;
-    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<UploadErgebnis>>>;
-    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<UploadErgebnis>>>;
-    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, vorschlag?: Blob, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<Array<UploadErgebnis>>;
+    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, vorschlag?: Blob, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<UploadErgebnis>>>;
+    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, vorschlag?: Blob, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<UploadErgebnis>>>;
+    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, vorschlag?: Blob, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -1117,7 +1118,8 @@ export class DokumenteService extends BaseService {
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/json'
+            'application/json',
+            'application/problem+json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -1137,6 +1139,9 @@ export class DokumenteService extends BaseService {
         let localVarFormParams: { append(param: string, value: any): any; };
         let localVarUseForm = false;
         let localVarConvertFormParamsToString = false;
+        // use FormData to transmit files using content-type "multipart/form-data"
+        // see https://stackoverflow.com/questions/4007969/application-x-www-form-urlencoded-or-multipart-form-data
+        localVarUseForm = canConsumeForm;
         // use FormData to transmit files using content-type "multipart/form-data"
         // see https://stackoverflow.com/questions/4007969/application-x-www-form-urlencoded-or-multipart-form-data
         localVarUseForm = canConsumeForm;
@@ -1184,6 +1189,9 @@ export class DokumenteService extends BaseService {
         }
         if (quelllauf !== undefined) {
             localVarFormParams = localVarFormParams.append('quelllauf', <any>quelllauf) as any || localVarFormParams;
+        }
+        if (vorschlag !== undefined) {
+            localVarFormParams = localVarFormParams.append('vorschlag', <any>vorschlag) as any || localVarFormParams;
         }
 
         let responseType_: 'text' | 'json' | 'blob' = 'json';

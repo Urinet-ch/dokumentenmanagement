@@ -1,5 +1,5 @@
 # language: de
-@spec-11
+@spec-11 @infra-steuermappe-testsetup
 Funktionalität: Steuerkategorien je Mandant konfigurieren
   Steuerkategorien und der Steuerschalter werden ausschliesslich im versionierten Stand des Mandanten gepflegt.
 

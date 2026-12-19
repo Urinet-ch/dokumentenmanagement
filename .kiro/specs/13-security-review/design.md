@@ -28,7 +28,7 @@ Stand `origin/main` am 07.12.2026 (`f2d0a5a3`).
 | Webseiten-Schnittstelle | `docs/abnahme/owasp-api-top10.md` (OWASP API Top 10, Quellstand 17.11.2026, Folgeaufgaben F1 bis F4 erledigt), `docs/abnahme/03-12.3-sicherheit.md`. | B10 führt nach, statt neu zu beginnen. |
 | ZAP | Lokal: `tools/sicherheit/zap-baseline-lokal.sh`, `zap-ausnahmen.conf`, `docs/betrieb/zap-baseline-lokal.md`. Staging: `docs/betrieb/zap-baseline-staging.md`, Lauf offen. | 5.1 erweitert das lokale Skript um den angemeldeten Scan; 5.3 holt Staging nach. |
 | KI | Offener PR #953 «Erfassungsprompt: Belegtext als Daten abgrenzen (Golden-Lauf nötig)». | B7 berücksichtigt den Stand von #953 und bewertet ihn, ohne ihn vorwegzunehmen. |
-| Go/No-go | `docs/betrieb/start-echtbelege.md`, Spec 01, Requirement 16.17 und Aufgabe 31.8 (Richtwert 31.12.2026). | E2: neuer Punkt der Checkliste, Nachtrag an 16.17 und 31.8 (dieser PR). |
+| Go/No-go | `docs/betrieb/start-echtbelege.md`, Spec 01, Requirement 16.17 und Aufgabe 31.8 (Go am 18.12.2026; Security-Abnahme bis 15.12.2026). | E2: neuer Punkt der Checkliste, Nachtrag an 16.17 und 31.8 (dieser PR). |
 | Spec-Prüfungen | `ReqAbdeckung` (Aufgabenformat, `_Anforderungen: …_`, Nachweis-Vermerke), `NurSpecTest`. | Alle Kriterien tragen einen Nachweis-Vermerk; keine Feature-Datei mit `@spec-13`. |
 
 **Lücken, die das Review schliesst:** kein Bedrohungsmodell; kein Inventar «Endpunkt × Recht × Vertraulichkeit × Test»
@@ -153,10 +153,16 @@ damit kein PR an einer neuen Regel scheitert, bevor der Bestand bewertet ist.
 ## Inventar der Endpunkte
 Ein JUnit-Test liest die Ressourcen (Pfad, Methode, Rechte-Markierung, Scope) und schreibt bzw. vergleicht
 `docs/sicherheit/endpunkt-inventar.md`. Spalten: Pfad, Methode, Ressource, Rechteprüfung (Zeile A-Nummer, Markierung
-oder Scope), Vertraulichkeit (`geprüft in <Klasse>` oder `keine Dokumentinhalte`), Test. Die Spalten «Vertraulichkeit»
-und «Test» stammen aus einer gepflegten Zuordnung im Testcode; fehlt ein Eintrag, bricht der Test ab (2.2). Der Test
-erweitert `EndpunktWaechterTest` bzw. nutzt dessen Ermittlung der Endpunkte. Weil der Test eine Datei unter `docs/`
-liest, kommt er in die Liste von `NurSpecTest`.
+oder Scope), Vertraulichkeit je Operation (`geprüft in <Laufzeittest>`, `keine Dokumentinhalte` oder
+`Lücke: kein Laufzeittest`), Test (Laufzeittest der konkreten Operation oder `Lücke`). Ein Laufzeittest steht nur bei
+der Methode und dem Pfad, die er tatsächlich aufruft; statische Filter- und Wächtertests zählen nicht. Wo eine
+Operation Dokumentinhalte, Metadaten, Gespräche, Auswertungen oder Exporte betrifft, aber kein solcher Test zugeordnet
+ist, weisen beide Spalten die Lücke aus. Ein fehlender Zuordnungsschlüssel oder eine im Inventar fehlende/abweichende
+Endpunktzeile bricht den Test ab (2.2); eine ausdrücklich als `Lücke` bezeichnete Zuordnung bleibt sichtbar und wird
+in 43.3 geprüft. Endpunkte ohne HTTP-Verb oder Umsetzung sowie öffentliche Pfade ausserhalb `/public/v<n>` führen
+ebenfalls zum Abbruch, statt stillschweigend ausgelassen zu werden. Die Ermittlung nutzt dieselben
+Methoden-Erkennungshilfen wie `EndpunktWaechterTest`, dessen Prüfung die Ressourcen unabhängig validiert. Weil der Test
+eine Datei unter `docs/` liest, kommt er in die Liste von `NurSpecTest`.
 
 ## Befunde
 ### Stufen
@@ -204,8 +210,10 @@ mit dem Klartext der Befunde.
 ## Rollen
 - **Claude Code** führt das Review, schreibt Bedrohungsmodell und Bericht, liest die Bereiche in erster Lesung und
   entscheidet technische Auslegungen.
-- **Copilot** richtet Inventar und Werkzeuge ein, schreibt Angriffs-Tests und macht die Zweitlesung von B1, B3, B5 und
-  B8. Den Auftrag zur Zweitlesung erhält er ohne die Befunde der ersten Lesung.
+- **Copilot** richtet Inventar und Werkzeuge ein und schreibt Angriffs-Tests.
+- **Ein unabhängiger Claude-Agent ohne Zugriff auf die erste Lesung** macht die Zweitlesung von B1, B3, B5 und B8. Er
+  erhält den Auftrag ohne die Befunde der ersten Lesung und liest weder deren Abschnitte im Bericht noch die private
+  Befundliste. Grund (Entscheid Fabian 08.12.2026): Der Anbieter von Copilot lehnt Inhalte von Security-Reviews ab.
 - **Fabian** führt die Prüfliste Betrieb und die ZAP-Baseline gegen Staging aus, nimmt Restrisiken an, wählt den
   externen Anbieter und gibt den Bericht frei.
 - Wo erkennbar ist, welcher Agent einen Teil geschrieben hat, liest ihn zuerst der andere.
@@ -223,7 +231,7 @@ In den Aufgaben, nicht in diesem PR: `structure.md` (Ordner `docs/sicherheit/`, 
 ## Risiken des Vorgehens
 | Risiko | Gegenmassnahme |
 | --- | --- |
-| Der Richtwert 31.12.2026 für 31.8 wird knapp. | Reihenfolge B1, B3, B5, B8 zuerst; Wellen 42 und 43 parallel; verfehlt das Review den Richtwert, entscheidet Fabian über Stichtag oder Annahme, das Review wird nicht gekürzt (8.2). |
+| Die Abnahme 44.7 bis 15.12.2026 ist knapp vor dem Go am 18.12. | Reihenfolge B1, B3, B5, B8 zuerst; Wellen 42 und 43 parallel; verfehlt das Review den Richtwert, bleibt das Go gesperrt, bis Fabian die Abnahme erteilt; das Review wird nicht gekürzt (8.2). |
 | Agenten prüfen eigenen Code. | Zweitlesung (3.17), Gegenlesen nach Urheber, externer Test (E7). |
 | Viele Meldungen der neuen Werkzeuge. | Einmalige Bewertung im Bericht (4.1); Ausnahmen datiert im Repo; PR-CI unverändert. |
 | Angriffs-Tests verlängern die CI. | Tests in bestehende Runner und Startgruppen einordnen (`StartGruppenTest`), keine neuen Quarkus-Starts ohne Grund. |

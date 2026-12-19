@@ -9,6 +9,7 @@ import ch.urinet.archiv.integration.domain.webseite.Lesezugriff;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -85,9 +86,9 @@ public class DateiAuslieferung {
                 () -> datei.protokollieren(id, benutzer, ip), verbindungSchliessen);
     }
 
-    public Strom erfassung(MandantCode mandant, Benutzer benutzer, UUID id,
+    public Strom erfassung(MandantCode mandant, Benutzer benutzer, Sichtregel sichtregel, UUID id,
                             Optional<IpAdresse> ip, String bearbeiter, Runnable verbindungSchliessen) {
-        var ort = datei.erfassungVorbereiten(benutzer, id);
+        var ort = datei.erfassungVorbereiten(sichtregel, id);
         String typ = Ansicht.anzeigbarerTyp(ort.schluessel()).orElse("application/octet-stream");
         return stream(mandant, ort, benutzer.id(), typ,
                 () -> datei.erfassungProtokollieren(id, benutzer, ip, bearbeiter), verbindungSchliessen);

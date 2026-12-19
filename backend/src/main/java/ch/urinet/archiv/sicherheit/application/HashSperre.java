@@ -12,16 +12,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
- * Begrenzt die gleichzeitigen Argon2id-Rechnungen (je rund 19 MiB Heap) auf {@code archiv.api-token.parallele-pruefungen}:
- * Prüfen und Anlegen eines API-Tokens teilen sich dieselben Plätze, damit das Speicherbudget der Stufe A
- * (tech.md, 2 × 19 MiB) für jede Rechnung gilt. Wer innerhalb von {@code archiv.api-token.wartezeit} keinen Platz
- * erhält, bekommt ohne Argon2 den Fehler {@code UEBERLASTET} (503). Wartezeit 0 heisst: nicht warten.
- * Ungültige Werte (weniger als ein oder mehr als {@value #MAX_PLAETZE} Plätze, negative Wartezeit) brechen den Start ab.
+ * Begrenzt gleichzeitige Prüfungen und das Anlegen von API-Tokens. Wer innerhalb von
+ * {@code archiv.api-token.wartezeit} keinen Platz erhält, bekommt {@code UEBERLASTET} (503).
+ * Wartezeit 0 heisst: nicht warten. Ungültige Werte brechen den Start ab.
  */
 @ApplicationScoped
 public class HashSperre {
 
-    /** Obergrenze, damit ein Tippfehler nicht {@code n} × 19 MiB Heap freigibt (Review PR #40 Nacht, K2). */
+    /** Obergrenze für die Zahl gleichzeitiger Prüfungen. */
     public static final int MAX_PLAETZE = 16;
 
     private final Semaphore plaetze;

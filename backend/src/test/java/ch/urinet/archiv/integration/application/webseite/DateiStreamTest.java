@@ -491,13 +491,15 @@ class DateiStreamTest {
         UUID id = UUID.randomUUID();
         var benutzer = new ch.urinet.archiv.sicherheit.domain.Benutzer("token:probe",
                 ch.urinet.archiv.sicherheit.domain.Rolle.GESCHAEFTSSTELLE);
+        var sichtregel = ch.urinet.archiv.sicherheit.domain.Sichtregel.fuerWebseitenErfassung("web-probe");
         var ort = new DokumentDatei.Dateiort(Ablageort.values()[0],
                 new DateiSchluessel(2026, id, DateiRolle.ORIGINAL, 1, "pdf"), "v-original");
         WebseiteDatei datei = new WebseiteDatei(null, null, null) {
             @Override
-            public DokumentDatei.Dateiort erfassungVorbereiten(ch.urinet.archiv.sicherheit.domain.Benutzer wer,
+            public DokumentDatei.Dateiort erfassungVorbereiten(
+                                                               ch.urinet.archiv.sicherheit.domain.Sichtregel sicht,
                                                                UUID dokument) {
-                assertThat(wer).isEqualTo(benutzer);
+                assertThat(sicht).isEqualTo(sichtregel);
                 assertThat(dokument).isEqualTo(id);
                 return ort;
             }
@@ -525,7 +527,7 @@ class DateiStreamTest {
         DateiAuslieferung auslieferung = new DateiAuslieferung(datei, ablage, plaetze, waechter, LANG, LANG);
         var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
         long vorher = threads.getThreadAllocatedBytes(Thread.currentThread().threadId());
-        var strom = auslieferung.erfassung(new MandantCode("urinet"), benutzer, id, Optional.empty(),
+        var strom = auslieferung.erfassung(new MandantCode("urinet"), benutzer, sichtregel, id, Optional.empty(),
                 "probe/wp:1", () -> {});
         strom.lauf().senden(new OutputStream() {
             @Override

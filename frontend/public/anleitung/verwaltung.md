@@ -11,6 +11,8 @@ und gegebenenfalls eine erneute Anmeldung. Wechseln Sie zu «Verlauf der Einstel
 Kennungen werden dabei ohne Werte angezeigt. Mit «Frühere Version vormerken» übernehmen Sie deren Einstellungen
 als Entwurf. Prüfen und bestätigen Sie die Auswirkungen, bevor Sie sie speichern.
 
+Im Bereich «E-Mail-Eingang» pflegen Inhaberinnen und Inhaber die zugelassenen Absender für das Sammelpostfach.
+
 Im Reiter «Steuerkategorien» pflegen Sie als Inhaberin oder Inhaber den Kategorienkatalog und den separaten
 Steuerschalter dieses Mandanten. Jede Änderung wird als neue Konfigurationsversion gespeichert. Vergeben Sie je
 Kategorie einen stabilen Code, Namen, Geltungsbereich, Status, Reihenfolge und die Mindest-Vertraulichkeit.
@@ -42,19 +44,24 @@ Als Inhaberin oder Inhaber können Sie Benutzer einladen und auf der Detailseite
 Rollen ändern und Benutzer löschen. Eine Einladung verschickt Keycloak per E-Mail; das Archiv zeigt weder Passwort noch
 Einladungslink. Falls Ihre Sitzung für eine Änderung nicht mehr frisch genug ist, fragt das Archiv erneut nach Ihrer
 Anmeldung. Sperren, Entsperren, Deaktivieren, Reaktivieren, Zugang zurücksetzen und Rollenänderungen sendet das Archiv
-danach genau einmal selbst, sofern sich der Benutzer in der Zwischenzeit nicht geändert hat. Beim Löschen, bei Änderungen
-der Benutzerangaben und beim Einladen müssen Sie Ihre Eingaben nach der Anmeldung neu erfassen: Namen, Adressen und
-der bestätigende Benutzername werden aus Datenschutzgründen nie im Browser zwischengespeichert. Verlangt eine Aktion
+danach genau einmal selbst, sofern sich der Benutzer in der Zwischenzeit nicht geändert hat. Beim Löschen und bei
+Änderungen der Benutzerangaben müssen Sie Ihre Eingaben nach der Anmeldung neu erfassen. Beim Einladen bleiben
+Benutzername, E-Mail, Vorname, Nachname und Rolle ausnahmsweise höchstens zehn Minuten im Tab-Speicher erhalten, damit
+Sie die Angaben nach der erneuten Anmeldung prüfen und die Einladung nochmals senden können. Die Angaben werden beim
+Abmelden, bei abgelaufener Sitzung oder abgebrochenem Anmelderückruf gelöscht. Verlangt eine Aktion
 eine ausdrückliche Bestätigung, die die Benutzerverwaltung nicht vorsieht, führt das Archiv sie nicht aus und nennt die
 Auswirkung. Nach einer Änderung sehen Sie eine Bestätigung oder bei Vorgängen mit
 Vier-Augen-Freigabe einen offenen Antrag.
 
 Auf der Benutzerseite und in der Liste sehen Sie, ob ein Benutzer einen Passkey eingerichtet hat, und wie viele; Gerätenamen oder
-andere Gerätedaten sehen Sie nicht. In der Liste filtern Sie nach «Mit Passkey» und «Ohne Passkey». Beim «Zugang zurücksetzen»
-erscheint bei einem Benutzer mit Passkeys die Option «Passkeys löschen». Wählen Sie sie, wenn der Benutzer ein Gerät verloren hat:
-Das Archiv löscht dann zusätzlich zum Zurücksetzen alle seine Passkeys. Wie sonst beim Zurücksetzen richtet der Benutzer
-Passwort und Authenticator-App neu ein und kann danach bei Bedarf einen neuen Passkey einrichten. Das Zugriffsprotokoll
-nennt nur die Zahl der gelöschten Passkeys.
+andere Gerätedaten sehen Sie nicht. In der Liste filtern Sie nach «Mit Passkey» und «Ohne Passkey». «Zugang zurücksetzen» und
+«Reaktivieren» beenden alle Sitzungen, widerrufen die PWA-Einwilligung und entfernen alle bisherigen Anmeldewege: Passwort,
+Einmalcode, Passkeys und die Google-Verknüpfung. Danach erhält die Person eine neue Einladung und richtet den Zugang neu ein. Das Zugriffsprotokoll
+nennt nur die Zahl der entfernten Passkeys.
+Schlägt ein Teilschritt von «Zugang zurücksetzen» fehl, bleibt das Konto gesperrt. Entsperren Sie das Konto und führen Sie
+unmittelbar danach «Zugang zurücksetzen» erneut aus. Wiederholen Sie das Vorgehen bis zum erfolgreichen Abschluss; erst dann gilt
+der Zugang als erneuert. Bereits versandte, noch gültige Einladungslinks werden dabei nicht widerrufen und bleiben bis zu ihrem
+Ablauf gültig.
 
 Sperren, Deaktivieren und Rollenänderungen verlangen eine Bestätigung vor dem Ausführen. Beim Löschen zeigt das Archiv
 zuerst die Zahl der zugehörigen Dokumente und Protokolleinträge. Sie müssen den Benutzernamen exakt eingeben und einen

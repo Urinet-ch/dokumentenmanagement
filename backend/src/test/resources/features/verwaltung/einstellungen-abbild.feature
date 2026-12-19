@@ -1,6 +1,6 @@
 # language: de
 @spec-06
-@20-1-abbild
+@20-1-abbild @infra-konfigurationsgrenzen-testsetup
 Funktionalität: Erweitertes Konfigurationsabbild
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt

@@ -1,5 +1,9 @@
 # Leistungsmessung Stufe B (31.6)
 
+Entscheid Fabian 11.12.2026: Die Messung bleibt geschuldet, darf aber nach dem Start am 18.12.2026 erfolgen und
+ist kein Wechsel- oder Go-Gate. Bei einer Messung nach dem Start ruht der Archiv-Stack; nur synthetische Daten im
+getrennten Messprojekt verwenden. Verfehlte Ziele bleiben Fabian vorzulegen, ohne automatischen Stopp.
+
 Vorbereitung für Fabian bis 22.12.2026, **kein Betriebsnachweis**. Die Checkbox
 31.6 bleibt offen. Grundlage: Spec 01, 3.2, 5.5, 14.3, 16.16, 16.26 und 16.30,
 ADR-020 sowie die weiterhin gültigen Messbedingungen von Aufgabe 5.11.
@@ -33,6 +37,10 @@ diesem Foto-Messweg.
 
 ## Befehlsfolge für Fabian
 
+Alle Start-, Stopp- und Migrationsschritte in dieser Anleitung gelten ausschliesslich für das isolierte
+synthetische Messprojekt. Sie dürfen nicht auf das laufende produktive Stufe-B-Projekt angewendet werden;
+bei unklarer Projektzuordnung Messung abbrechen.
+
 Die folgenden Platzhalter vor der Ausführung ausserhalb des Repos ersetzen.
 Shell-Befehle laufen nur im jeweils freigegebenen Betriebsweg bzw. im internen
 Lastclient; sie sind **keine** Aufforderung zu einem manuellen Deploy auf der VPS.
@@ -41,26 +49,39 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
 
 1. Ausgangszustand und Budget prüfen, bevor irgendein Messdienst gestartet wird.
    Archiv-Stack und alle eigenen Hilfsprozesse einrechnen, Health der anderen
-   Apps und `MemTotal` festhalten. Die Vorlage ohne SFTP lässt dessen Anteil frei:
+   Apps und `MemTotal` festhalten. Den einmaligen Migrationsdienst in Compose und dessen Speicherlimit prüfen; er
+   erhält 1024 MiB / 0.2 CPU und läuft nicht gleichzeitig mit der API. Das Budget umfasst alle aktiven Dienste
+   einschliesslich `sftp` und Werkzeug-Dienst; der Deckel beträgt 3040 MiB / 1.7 CPU:
 
    ```sh
    docker compose -p archiv-last -f '<mess-compose>' config --quiet
    docker compose -p archiv-last -f '<mess-compose>' config --format json \
-     | python3 .github/scripts/pruefe-speicherbudget.py 2048 1.5
+     | python3 .github/scripts/pruefe-speicherbudget.py 3040 1.7
    ```
 
-   Ist SFTP Teil der tatsächlich gemessenen Konfiguration, stattdessen die
-   vollständige Konfiguration einschliesslich SFTP gegen 2144 MiB und 1.6 CPU
-   prüfen. Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
-   kranke andere Apps: nicht starten. Eine Prüfung der Compose-Summe ersetzt
-   weder die Messung der tatsächlichen Hostreserve noch die Health-Prüfung.
-2. Archiv-Stack im Wartungsfenster über den freigegebenen Betriebsweg anhalten.
-   Mess-Bundle und Secrets gemäss «Isoliertes Messprojekt» bereitstellen,
-   Freigabe des Messprojekt-Ziels nachweisen und darüber DB, Keycloak und
-   Speicher starten. Eine leere API zunächst ohne Benutzerverkehr starten,
-   damit die öffentlichen DB-Rechte eingerichtet werden, und wieder stoppen.
-   Im API-Anteil das Kommando `archiv mandant anlegen last` ausführen; erst
-   nach dessen Ende API und Worker starten. Keine zweite JVM im API-Container.
+   Die Compose-Konfiguration muss alle aktiven Dienste einschliesslich
+   `werkzeuge` und `sftp` enthalten. Fehlt ein Dienst, ist die Messung kein
+   Nachweis des Budgets. Unbekannte Limits, fehlende Reserve, konkurrierende
+   Archivlast oder kranke andere Apps: nicht starten. Eine Prüfung der
+   Compose-Summe ersetzt weder die Messung der tatsächlichen Hostreserve noch
+   die Health-Prüfung.
+2. Den bisherigen API-Container des isolierten Messprojekts im Wartungsfenster über den freigegebenen
+   Betriebsweg anhalten, bevor der Migrationsdienst startet; alte API und
+   Migration dürfen nicht gleichzeitig laufen. Niemals den produktiven Stufe-B-Dienst anhalten.
+   Mess-Bundle und Secrets gemäss
+   «Isoliertes Messprojekt» bereitstellen, Freigabe des Messprojekt-Ziels
+   nachweisen und darüber DB, Keycloak und Speicher starten. Danach den
+   kurzlebigen Migrationsdienst mit demselben
+   Artefakt ausführen und dessen erfolgreichen Abschluss abwarten; er benötigt
+   `archiv_db_owner` und `archiv_db_app`. Erst danach API und Worker starten;
+   beide erhalten nur `archiv_db_app` und müssen ihre vollständige
+   Changeset-Prüfung vor Readiness bestehen. `archiv mandant anlegen` und
+   `archiv mandant abbauen` ebenfalls im kurzlebigen Prozess mit
+   Eigentümerzugang ausführen. Im laufenden API-Container prüfen,
+   dass `/run/secrets/archiv_db_owner` nicht existiert; den gespeicherten
+   Changeset-Stand mit dem Laufzeit-Changelog des Images abgleichen. Das Kommando
+   `archiv mandant anlegen last` läuft ebenfalls als kurzlebiger Prozess mit
+   Eigentümerzugang, nie als zweite JVM im API-Container.
    Nur den leeren Messmandanten und den zugehörigen separaten
    Bucket akzeptieren; sonst abbrechen. Synthetische Rollen und Token-Dateien
    bereitstellen. Details und Einschränkungen stehen im nächsten Abschnitt.
@@ -86,10 +107,10 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
    export ARCHIV_TOKEN_DATEI='<token-datei-der-rolle>'
    python3 tools/last/suche.py --url '<interne-api-url>' --modus volltext \
      --anzahl 20 --parallel 4 --json
-   curl -fsS '<interne-api-url>/q/metrics' > '<neues-vorher.prom>'
+   docker compose -p archiv-last -f '<mess-compose>' exec -T api bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r status <&3; [[ $status == *" 200 "* ]] || exit 1; while IFS= read -r zeile <&3 && [[ $zeile != $'\''\r'\'' ]]; do :; done; cat <&3' > '<neues-vorher.prom>'
    python3 tools/last/suche.py --url '<interne-api-url>' --modus volltext \
      --anzahl 500 --parallel 4 --ohne-bestandsabfrage --json
-   curl -fsS '<interne-api-url>/q/metrics' > '<neues-nachher.prom>'
+   docker compose -p archiv-last -f '<mess-compose>' exec -T api bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r status <&3; [[ $status == *" 200 "* ]] || exit 1; while IFS= read -r zeile <&3 && [[ $zeile != $'\''\r'\'' ]]; do :; done; cat <&3' > '<neues-nachher.prom>'
    python3 tools/last/serverauswertung.py suche '<neues-vorher.prom>' \
      '<neues-nachher.prom>' --fenster-s '<gemessene-sekunden>'
    ```
@@ -128,11 +149,14 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
 ohne Traefik und ohne externe oder produktive Volumes. `db` und `kc` bleiben
 im projektspezifischen internen Netz, nur `api` besitzt einen eigenen Ausgang
 zu Infomaniak. API und Worker teilen einen Container, Parallelität 1.
-Limits: API 1024 MiB/0.6 CPU, Keycloak 768 MiB/0.6 CPU, DB 256 MiB/0.3 CPU.
-Zusammen 2048 MiB/1.5 CPU; 96 MiB/0.1 CPU sind für `sftp` reserviert.
-Der aktuelle SFTP-Prototyp wird hier nicht gestartet: Nach Aufgabe 28.3 muss
-Fabian dessen freigegebene Konfiguration im selben Budget ergänzen, wenn er
-zur gemessenen Stufe-B-Konfiguration gehört. Kein Zusatzbudget für Hilfscontainer.
+Limits nach Req 16.30: API 1024 MiB/0.2 CPU, Keycloak 640 MiB/0.6 CPU,
+DB 256 MiB/0.3 CPU, `werkzeuge` 1024 MiB/0.5 CPU und `sftp` 96 MiB/0.1 CPU;
+zusammen höchstens 3040 MiB/1.7 CPU (Entscheid Fabian 12.12.2026). Die Migration
+erhält separat 1024 MiB/0.2 CPU und läuft nacheinander statt gleichzeitig mit
+der API. Die Vorlage enthält derzeit `werkzeuge` mit 384 MiB und keinen `sftp`;
+vor dem Messlauf muss der Aufbau auf die geltenden Limits und alle aktiven
+Dienste einschliesslich `werkzeuge` und `sftp` ergänzt werden. Kein Zusatzbudget
+für Hilfscontainer.
 
 Mandant `last` wird aus `seed/last/konfiguration.json` provisioniert, Bucket
 `urinet-archiv-a-last` aus `LAST_BUCKET_PRAEFIX=urinet-archiv-a-` plus Mandant
@@ -160,13 +184,15 @@ Vorbereitung durch Fabian im freigegebenen Betriebsweg:
    Der bestehende Archiv-Workflow hat noch kein Messprojekt-Ziel; dessen
    Freigabe/Einbindung ist ein Schritt für Fabian im Infra-/Pipeline-Betriebsweg,
    nicht durch diese Vorlage erledigt. Keine Produktionsroute auf das Projekt legen.
-4. Bei einer neuen Datenbank die API zuerst ohne Benutzerverkehr starten:
-   Sie migriert `public` und vergibt die App-Rollenrechte. Dann API stoppen.
-   Im Anteil der API einen kurzlebigen Kommando-Container mit derselben
-   Messkonfiguration und `archiv mandant anlegen last` ausführen, danach
-   entfernen und erst dann den API-Dienst wieder starten. Ohne den ersten
-   API-Start fehlen dem Kommando die Rechte auf `public.mandant`. Kein
-   `docker exec` einer zweiten JVM in der API.
+4. Bei einer neuen oder wiederhergestellten Datenbank vor der API den
+   Migrationsdienst ausführen. Er migriert `public` und bestehende aktive
+   Mandantenschemas; die App-Rollenrechte werden dabei eingerichtet. Danach
+   `archiv mandant anlegen last` als kurzlebiges Kommando mit Eigentümerzugang
+   ausführen. Erst nach erfolgreichem Ende API und Worker starten. Kein
+   `docker exec` einer zweiten JVM in einem Laufzeitdienst. In der Restore-Probe
+   muss der Migrationsdienst vom erfolgreich abgeschlossenen Restore abhängen;
+   `api_restore` startet erst nach erfolgreicher Migration. Für Last- und Probe-
+   Stacks gelten dieselben Eigentümer- und Laufzeitrollen wie im Haupt-Compose.
    Bucket und aktive Mandanten unabhängig prüfen: ausschliesslich `last` und
    `urinet-archiv-a-last`. Das Init des leeren DB-Volumes legt nur Messdatenbanken an.
 5. Im eigenen Keycloak ausschliesslich synthetische Benutzer anlegen:
@@ -229,8 +255,8 @@ Standard ausserhalb des Messprojekts bleibt aus.
 Das URI-Tag ist relativ zu `quarkus.rest.path=/api/v1`, nicht die vollständige
 HTTP-Adresse. Vor dem Messblock prüfen, ob der Timer mit den Grenzen erscheint.
 
-Nach dem Aufwärmen und unmittelbar nach jedem einzelnen Lastblock intern
-`GET http://api:8080/q/metrics` speichern (neue Dateien, Rechte 600).
+Nach dem Aufwärmen und unmittelbar nach jedem einzelnen Lastblock Kennzahlen wie oben
+im API-Container speichern (neue Dateien, Rechte 600).
 Zwischen den beiden Abrufen keine fremden Uploads oder Suchen. Methoden und
 HTTP-Status trennt die Auswertung. Der Timer kann auch Empfang/Framework-Anteile
 enthalten: Eine erfolgreiche Grenzprüfung ist konservativ; ein verfehlter Wert
@@ -349,9 +375,10 @@ die reine KI-Stub-Konfiguration belegt diese nicht.
 
 Vor und während jeder Phase Limits, verfügbaren Hostspeicher, Speicherabbrüche
 auf der VPS und Health anderer Apps unabhängig prüfen. Überschreitung von
-2144 MiB/1.6 CPU, nicht manuell verursachter OOM oder kranke andere App:
-Req 16.18, Messlast und Archiv auf Stufe A stoppen, Fabian informieren.
-Wechsel erst nach seinem Entscheid über Budget/Plattform. Manuell verursachten
+3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026), nicht manuell verursachter OOM oder kranke andere App:
+Req 16.18, Messlast abbrechen und nur das isolierte Messprojekt anhalten; Fabian informieren.
+Die laufende produktive Stufe B nicht anhalten. Weiteres Vorgehen erst nach seinem Entscheid
+über Budget/Plattform. Manuell verursachten
 OOM mit Datum dokumentieren. Ungeklärte Health/Isolation: keine weitere Last.
 
 **Verfehltes Leistungsziel allein:** Ergebnis Fabian als Entscheid vorlegen,
@@ -362,13 +389,14 @@ KI-Modus, Warm-up, Messfenster, OCR-Überlappung, p95/Grenzbuckets, Durchsatz,
 Fehler, Abbrüche und Bildweg. Rohdaten geschützt ausserhalb des Repos.
 
 Nach Messende im freigegebenen Betriebsweg nur `archiv-last` stoppen und seine
-Container entfernen. Aufräumen der eigenen Volumes `archiv_last_daten`,
+Container entfernen. Den produktiven Archiv-Stack weder stoppen noch starten;
+er bleibt während der Messung unverändert in Betrieb. Health und andere Apps
+nur lesend prüfen. Aufräumen der eigenen Volumes `archiv_last_daten`,
 `archiv_last_arbeit` und projektspezifischen Netze anhand vorher geprüfter
 Zuordnung; keine Wildcards, kein Docker-Prune. Mess-Bucket frühestens einen
 Tag nach letztem Upload von allen Versionen leeren und löschen, ohne
 Bypass-Header und ohne Verkürzen der Sperren. Mess-Secrets und Tokens sicher
-verwerfen; normalen Archiv-Stack im Betriebsweg wieder starten, Health und
-andere Apps prüfen. Rückbau im Messbericht bestätigen.
+verwerfen. Rückbau im Messbericht bestätigen.
 
 Tests ohne VPS:
 `python3 -m unittest discover -s tools/last -p 'test_*.py'`.

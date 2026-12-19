@@ -121,6 +121,18 @@ function ablauf(frage, gespraechId) {
           fertig(),
         ],
       };
+    case 'Wie wird die Antwort angezeigt?':
+      return {
+        id,
+        teile: zerteilt(
+          sse('text', {
+            delta:
+              '![Abbildung](https://example.invalid/bild.png) [Weitere Informationen](https://example.invalid/ziel)',
+          }) +
+            sse('quellen', []) +
+            fertig(),
+        ),
+      };
     case 'Frage 101':
       return { status: 429, grund: 'STUNDENLIMIT', retryAfter: '1200' };
     case 'Noch eine Frage':

@@ -39,6 +39,14 @@ public final class RestoreIndex {
     }
 
     public static Inhalt lesen(Reader quelle) throws IOException {
+        return lesen(quelle, false);
+    }
+
+    public static Map<MandantCode, MandantArtefakte> lesenBucket(Reader quelle) throws IOException {
+        return lesen(quelle, true).mandanten();
+    }
+
+    private static Inhalt lesen(Reader quelle, boolean nurBucket) throws IOException {
         Map<SicherungsArt, String> allgemein = new EnumMap<>(SicherungsArt.class);
         Map<MandantCode, String> inventare = new LinkedHashMap<>();
         Map<MandantCode, TreeMap<Integer, String>> ketten = new LinkedHashMap<>();
@@ -54,7 +62,7 @@ public final class RestoreIndex {
                 }
                 SicherungsArt art = SicherungsArt.aus(felder[0]).orElseThrow(() -> ungueltig(aktuelleZeile));
                 if (!art.mandantPflicht()) {
-                    if (!felder[1].equals("-") || !felder[2].equals("-")
+                    if (nurBucket || !felder[1].equals("-") || !felder[2].equals("-")
                             || allgemein.putIfAbsent(art, felder[3]) != null) {
                         throw ungueltig(aktuelleZeile);
                     }
@@ -87,8 +95,10 @@ public final class RestoreIndex {
                 }
             }
         }
-        if (!allgemein.keySet().containsAll(List.of(SicherungsArt.DB, SicherungsArt.KEYCLOAK, SicherungsArt.REALM,
-                SicherungsArt.SCHLUESSEL)) || inventare.isEmpty() || !inventare.keySet().equals(ketten.keySet())) {
+        boolean unvollstaendigeAllgemeine = !nurBucket
+                && !allgemein.keySet().containsAll(List.of(SicherungsArt.DB, SicherungsArt.KEYCLOAK,
+                SicherungsArt.REALM, SicherungsArt.SCHLUESSEL));
+        if (unvollstaendigeAllgemeine || inventare.isEmpty() || !inventare.keySet().equals(ketten.keySet())) {
             throw ungueltig();
         }
         Map<MandantCode, MandantArtefakte> mandanten = new LinkedHashMap<>();

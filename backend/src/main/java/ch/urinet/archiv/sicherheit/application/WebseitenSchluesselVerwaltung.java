@@ -4,10 +4,12 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantVerzeichnis;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.jboss.logging.Logger;
 
@@ -30,20 +32,25 @@ public class WebseitenSchluesselVerwaltung {
     private final GeheimnisHasher hasher;
     private final MandantVerzeichnis mandanten;
     private final HashSperre sperre;
+    private final SchluesselEreignisProtokoll ereignisse;
     private final SecureRandom zufall = new SecureRandom();
 
+    @Inject
     public WebseitenSchluesselVerwaltung(ApiClientRegister register, ApiTokenVerwaltung tokenVerwaltung,
-            GeheimnisHasher hasher, MandantVerzeichnis mandanten, HashSperre sperre) {
+            GeheimnisHasher hasher, MandantVerzeichnis mandanten, HashSperre sperre,
+            SchluesselEreignisProtokoll ereignisse) {
         this.register = register;
         this.tokenVerwaltung = tokenVerwaltung;
         this.hasher = hasher;
         this.mandanten = mandanten;
         this.sperre = sperre;
+        this.ereignisse = ereignisse;
     }
 
     public record Erstellt(ApiClient client, ApiToken token) {
     }
 
+    @Transactional
     public Erstellt erstellen(String mandant, String webseite, String art, String stufe, boolean absenderPruefen) {
         MandantCode code = aktiverMandant(mandant);
         String kennung = webseite == null ? "" : webseite.strip();
@@ -89,6 +96,7 @@ public class WebseitenSchluesselVerwaltung {
         Erstellt erstellt = anlegen(alt.mandant(), alt.webseite().orElseThrow(), alt.scope(),
                 alt.hoechsteStufe().orElseThrow(), alt.absenderPruefen());
         ApiClient neu = erstellt.client();
+        ereignisse.erfassen(alt, ProtokollAktion.SCHLUESSEL_ROTATION, Optional.empty());
         LOG.infof("Webseiten-Schlüssel rotiert: id=%s mandant=%s webseite=%s scope=%s", neu.id(), neu.mandant(),
                 neu.webseite().orElseThrow(), neu.scope().code());
         return erstellt;
@@ -114,6 +122,7 @@ public class WebseitenSchluesselVerwaltung {
                 Optional.empty(), Optional.of(webseite), Optional.of(stufe), Optional.empty(), absenderPruefen);
         String hash = sperre.ausfuehren(() -> hasher.hashen(token.geheimnis()));
         register.anlegen(client, hash);
+        ereignisse.erfassen(client, ProtokollAktion.SCHLUESSEL_ANLEGEN, Optional.empty());
         return new Erstellt(client, token);
     }
 

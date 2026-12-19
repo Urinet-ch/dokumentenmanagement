@@ -12,6 +12,7 @@ export interface KlassifikationFeld {
   code: string;
   name: string;
   aktiv: boolean;
+  kiVorschlag: boolean;
   mehrfach: boolean;
   pflicht: boolean;
   standardWert: string | null;
@@ -102,6 +103,7 @@ function klassifikationenAus(wert: unknown): KlassifikationDefinition[] {
       code: text(daten['code'], 'Klassifikationscode'),
       name: text(daten['name'], 'Klassifikationsname'),
       aktiv: boolean(daten['aktiv'], 'Aktivstatus der Klassifikation'),
+      kiVorschlag: boolean(daten['kiVorschlag'], 'KI-Vorschlagsstatus der Klassifikation'),
       mehrfach: boolean(daten['mehrfach'], 'Mehrfachstatus der Klassifikation'),
       werte,
     };

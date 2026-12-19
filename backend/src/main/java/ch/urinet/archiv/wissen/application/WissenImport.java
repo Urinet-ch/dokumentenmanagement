@@ -156,6 +156,7 @@ public class WissenImport {
 
     @Transactional
     public void neuPruefen(Benutzer benutzer, UUID id) {
+        berechtigung.aktion(benutzer, Aktion.A17);
         huelle.sperren();
         var gefunden = repository.kopfLaden(id);
         berechtigung.wissensseitenAktion(benutzer, Aktion.A17, gefunden.isPresent());

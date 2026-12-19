@@ -17,12 +17,12 @@ import java.util.regex.Pattern;
 
 /**
  * Autorisierte Schlüssel je Scan-Benutzer aus der Secret-Datei {@code archiv_sftp_schluessel} (Requirement 1.2).
- * Eine Zeile {@code scan-<mandant> <typ> <schlüssel> [kommentar]}; leere Zeilen und Zeilen mit {@code #} zählen nicht.
- * Eine ungültige Zeile bricht den Start ab: lieber kein Eingang als ein falsch verstandener Schlüssel.
+ * Eine Zeile {@code scan-<kennung> <typ> <schlüssel> [kommentar]}; leere Zeilen und Zeilen mit {@code #} zählen
+ * nicht. Eine ungültige Zeile bricht den Start ab: lieber kein Eingang als ein falsch verstandener Schlüssel.
  */
 final class SchluesselDatei {
 
-    /** Benutzername {@code scan-<mandant>}; der Mandantencode in Kleinbuchstaben, Ziffern und Bindestrichen. */
+    /** Benutzername mit Präfix {@code scan-}, danach Kleinbuchstaben, Ziffern und Bindestriche. */
     static final Pattern BENUTZER = Pattern.compile("scan-[a-z0-9][a-z0-9-]{0,62}");
 
     private SchluesselDatei() {
@@ -43,7 +43,7 @@ final class SchluesselDatei {
             }
             if (!BENUTZER.matcher(teile[0]).matches()) {
                 throw new IllegalArgumentException("Schlüsseldatei, Zeile " + (i + 1)
-                        + ": Benutzer muss «scan-<mandant>» heissen");
+                        + ": Benutzer muss mit «scan-» beginnen und danach Kleinbuchstaben, Ziffern oder Bindestriche enthalten");
             }
             PublicKey key;
             try {

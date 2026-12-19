@@ -49,6 +49,20 @@ describe('HttpDokumentService (Req 14.6)', () => {
     anfrage.flush({ url: 'https://s3.example/x', gueltigBis: '2026-11-08T10:05:00Z' });
   });
 
+  it.each(['inhaber', 'treuhaender'] as const)('holt für %s eine gewählte Originaldatei', (rolle) => {
+    anmeldung.benutzer.mockReturnValue({ rolle });
+    dienst.adresse('d1', 'original', 'vorschau', 2).subscribe();
+    const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei');
+    expect(anfrage.request.params.get('nr')).toBe('2');
+    expect(anfrage.request.params.get('ansicht')).toBe('vorschau');
+    if (rolle === 'treuhaender') {
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');
+      anfrage.flush(new Blob(['synthetisch'], { type: 'application/pdf' }));
+    } else {
+      anfrage.flush({ url: 'https://s3.example/x', gueltigBis: '2026-11-08T10:05:00Z' });
+    }
+  });
+
   it('holt Treuhänderdateien als geschützten API-Stream statt als Object-Storage-Link', () => {
     anmeldung.benutzer.mockReturnValue({ rolle: 'treuhaender' });
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');

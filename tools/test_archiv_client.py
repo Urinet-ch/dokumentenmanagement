@@ -18,6 +18,7 @@ from email.policy import HTTP
 from io import StringIO
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -448,6 +449,57 @@ class ArchivClientTest(unittest.TestCase):
             archiv_client.archivieren(self.pdf("r.pdf"), self.metadaten("2026-901"), url=self.url)
 
         self.assertEqual([], _Archiv.empfangen)
+
+    def test_token_datei_muss_eine_ascii_zeile_sein_ohne_inhalt_in_fehlermeldung(self):
+        geheim = "datei-geheimwert"
+        Path(os.environ["ARCHIV_TOKEN_DATEI"]).write_text(f"{geheim}\nzweite-zeile\n", encoding="utf-8")
+
+        with self.assertRaises(archiv_client.ArchivFehler) as fehler:
+            archiv_client.archivieren(self.pdf("r.pdf"), self.metadaten("2026-901"), url=self.url)
+
+        self.assertIn("genau eine Zeile druckbares ASCII ohne Leerzeichen", str(fehler.exception))
+        self.assertNotIn(geheim, str(fehler.exception))
+        self.assertNotIn("zweite-zeile", str(fehler.exception))
+        self.assertEqual([], _Archiv.empfangen)
+
+    def test_token_datei_akzeptiert_genau_ein_abschliessendes_crlf(self):
+        token_datei = Path(os.environ["ARCHIV_TOKEN_DATEI"])
+        token_datei.write_bytes(TOKEN.encode("ascii") + b"\r\n")
+        self.assertEqual(TOKEN, archiv_client.token_lesen())
+
+        for inhalt in (b"token\r\n\r\n", b"token\r\nzweite-zeile", b"token\r"):
+            with self.subTest(inhalt=inhalt):
+                token_datei.write_bytes(inhalt)
+                with self.assertRaises(archiv_client.ArchivFehler):
+                    archiv_client.token_lesen()
+
+    def test_fehlermeldung_gibt_token_oder_authorization_header_nicht_aus(self):
+        _Archiv.antworten = [(401, {"detail": f"Authorization: Bearer {TOKEN}"})]
+
+        with self.assertRaises(archiv_client.ArchivFehler) as fehler:
+            archiv_client.archivieren(self.pdf("r.pdf"), self.metadaten("2026-901"), url=self.url)
+
+        self.assertNotIn(TOKEN, str(fehler.exception))
+        self.assertNotIn("Authorization: Bearer", str(fehler.exception))
+
+    def test_lokaler_host_ignoriert_proxy_umgebung(self):
+        _Archiv.antworten = [(201, {"id": "d-1", "status": "NEU"})]
+
+        class FalscherOeffner:
+            def open(self, *_argumente, **_benannt):
+                raise AssertionError("Der globale Proxy-Öffner darf für lokale Adressen nicht verwendet werden.")
+
+        with patch.object(archiv_client, "_OEFFNER", FalscherOeffner()), patch.dict(os.environ, {
+            "http_proxy": "http://127.0.0.1:1",
+            "HTTP_PROXY": "http://127.0.0.1:1",
+            "no_proxy": "",
+            "NO_PROXY": "",
+        }):
+            ergebnis = archiv_client.archivieren(
+                self.pdf("r.pdf"), self.metadaten("2026-901"), url=self.url)
+
+        self.assertEqual("ANGENOMMEN", ergebnis.zustand)
+        self.assertEqual(1, len(_Archiv.empfangen))
 
 
 if __name__ == "__main__":

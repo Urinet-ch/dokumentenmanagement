@@ -211,7 +211,7 @@ async function entfernen(welt) {
   await welt.seite.getByText(welt.passkey.label, { exact: true }).waitFor({ state: 'hidden' });
 }
 
-After({ tags: '@passkey' }, async function () {
+After({ tags: '@infra-passkey-testaufraeumen' }, async function () {
   try {
     if (this.passkey?.id) {
       const header = await adminHeader(

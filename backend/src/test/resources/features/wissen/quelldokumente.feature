@@ -1,5 +1,5 @@
 # language: de
-@spec-04 @quellen-aenderung
+@spec-04 @quellen-aenderung @infra-wissen-quellen-aenderung-testaufraeumen
 Funktionalität: Änderungen an Quelldokumenten
 
   @req-11.3 @req-15.1

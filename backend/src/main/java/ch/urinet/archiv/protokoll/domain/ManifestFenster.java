@@ -6,10 +6,10 @@ import java.time.ZoneId;
 import java.util.Objects;
 
 /**
- * Fenster {@code [von, bis)} des Manifests für das Datum {@code datum} (design.md «Manifest», Req 15.7): {@code bis} ist
- * der Beginn von {@code datum + 1} in Europe/Zurich, {@code von} das {@code bis} des Vorgängers; das erste Manifest
- * eines Mandanten hat {@code von = null}. Die Tagesgrenzen kommen aus {@code ZonedDateTime}, Umstellungstage haben
- * darum 23 bzw. 25 Stunden.
+ * Fenster {@code [von, bis)} des Manifests für das Datum {@code datum} (design.md «Manifest», Req 15.7):
+ * Tagesmanifeste enden am Beginn von {@code datum + 1} in Europe/Zurich; ein Schlussmanifest darf früher enden.
+ * {@code von} ist das {@code bis} des Vorgängers; das erste Manifest eines Mandanten hat {@code von = null}. Die
+ * Tagesgrenzen kommen aus {@code ZonedDateTime}, Umstellungstage haben darum 23 bzw. 25 Stunden.
  */
 public record ManifestFenster(LocalDate datum, Instant von, Instant bis) {
 
@@ -18,8 +18,9 @@ public record ManifestFenster(LocalDate datum, Instant von, Instant bis) {
     public ManifestFenster {
         Objects.requireNonNull(datum, "datum");
         Objects.requireNonNull(bis, "bis");
-        if (!bis.equals(bis(datum))) {
-            throw new IllegalArgumentException("bis ist nicht der Beginn des Folgetags in Europe/Zurich");
+        Instant tagesbeginn = datum.atStartOfDay(ZUERICH).toInstant();
+        if (bis.isAfter(bis(datum)) || !bis.isAfter(tagesbeginn)) {
+            throw new IllegalArgumentException("bis liegt nicht im Manifesttag in Europe/Zurich");
         }
         if (von != null && !von.isBefore(bis)) {
             throw new IllegalArgumentException("von liegt nicht vor bis");

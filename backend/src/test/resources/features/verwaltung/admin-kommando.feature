@@ -1,5 +1,5 @@
 # language: de
-@spec-06 @admin-kommando
+@spec-06 @admin-kommando @infra-admin-kommando-testsetup
 Funktionalität: Betreiberkommandos für Benutzer und Mandanten
 
   @req-9.1 @admin-kommando
@@ -9,7 +9,7 @@ Funktionalität: Betreiberkommandos für Benutzer und Mandanten
     Dann wird die erste Inhabereinladung über das Betreiberkommando ausgelöst
     Und enthält die Terminalausgabe nur die Benutzerkennung
 
-  @req-9.4 @verwaltung-abgleich
+  @req-9.4 @verwaltung-abgleich @infra-verwaltung-abgleich-testdaten
   Szenario: Der Abgleich meldet unbekannte Realm-Rollen
     Angenommen ein synthetischer Realm-Benutzer hat eine unbekannte Realm-Rolle
     Wenn der Worker die Benutzerverwaltung abgleicht
@@ -29,3 +29,9 @@ Funktionalität: Betreiberkommandos für Benutzer und Mandanten
     Dann ist der Benutzer deaktiviert und seine Sitzung beendet
     Wenn der Betreiber den Sperrbefehl am 30. Tag ausführt
     Dann ist der Keycloak-Benutzer gelöscht
+
+  @req-6.10 @infra-admin-kommando-testsetup
+  Szenario: Ein vorhandener Zielbenutzer kann nicht als verworfen geklärt werden
+    Angenommen ein unklarer Verwaltungsvorgang mit vorhandenem Zielbenutzer
+    Wenn der Betreiber ihn als verworfen klären will
+    Dann bleibt die Sperre bestehen und die Ausgabe enthält keine Personendaten

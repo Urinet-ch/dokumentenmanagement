@@ -3,6 +3,7 @@ package ch.urinet.archiv.steuer.adapter.out.mail;
 import ch.urinet.archiv.steuer.application.SteuerMappeBenachrichtigung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.quarkus.mailer.Mail;
+import ch.urinet.archiv.gemeinsam.adapter.out.mail.Ueberwacht;
 import io.quarkus.mailer.Mailer;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.Config;
@@ -20,7 +21,7 @@ public class MailSteuerMappeBenachrichtigung implements SteuerMappeBenachrichtig
     private final Config config;
     private final String adresse;
 
-    public MailSteuerMappeBenachrichtigung(Mailer mailer, Config config,
+    public MailSteuerMappeBenachrichtigung(@Ueberwacht Mailer mailer, Config config,
                                            @ConfigProperty(name = "archiv.adresse") String adresse) {
         this.mailer = mailer;
         this.config = config;

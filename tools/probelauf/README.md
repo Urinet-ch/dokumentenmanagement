@@ -83,32 +83,19 @@ danach ist der Stapelstatus nicht mehr `GETRENNT`.
 ```sh
 ~/urinet-archiv-probelauf-venv/bin/python -m tools.probelauf.vergleichen \
   ~/urinet-archiv-probelauf/erwartung.json \
-  stapelprotokoll.json
+  ~/urinet-archiv-probelauf/stapelprotokoll.json
 ```
 
-Das Protokoll gibt es nicht als Export-Knopf. Es wird vor einer Entscheidung im
-Eingangskorb mit `GET <API-BASIS-URL>/api/v1/stapel/<STAPEL-ID>` abgerufen und
-als `stapelprotokoll.json` gespeichert. Das API-Token steht als einzelner Wert
-in einer Datei mit Rechten 600 unter
-`~/.config/urinet-archiv/token`; `ARCHIV_TOKEN_DATEI` darf nur den Pfad zur
-Datei enthalten. Der folgende Aufruf liest das Token direkt aus dieser Datei
-und überträgt die Antwort ohne Ausgabe des Tokens:
+Vor einer Entscheidung im Eingangskorb die Seite «Stapel» in der angemeldeten
+Web-App öffnen und den Stapel auswählen. «Stapelprotokoll als JSON
+herunterladen» speichert die angezeigten Daten als `stapelprotokoll.json`.
+Diesen Download unter `~/urinet-archiv-probelauf/stapelprotokoll.json`
+ausserhalb des Repositorys und der Golden-Wurzel ablegen. Der Abruf nutzt die
+bereits angemeldete Sitzung; ein API-Token oder kopiertes Sitzungstoken ist
+nicht erforderlich.
 
-```sh
-python3 - <<'PY'
-from pathlib import Path
-from urllib.request import Request
-
-from tools.archiv_client import _OEFFNER, _adresse, token_lesen
-
-request = Request(
-    _adresse("<API-BASIS-URL>") + "/api/v1/stapel/<STAPEL-ID>",
-    headers={"Authorization": f"Bearer {token_lesen()}"},
-)
-with _OEFFNER.open(request, timeout=120) as antwort:
-    Path("stapelprotokoll.json").write_bytes(antwort.read())
-PY
-```
+Für den Probelauf keine Anmeldedaten oder Sitzungstoken in Argumente,
+Umgebungsvariablen, Logs oder Berichte übernehmen.
 
 Exit-Code 0 bedeutet «Gate Probelauf erfüllt», 1 bedeutet Abweichungen oder ein
 unvollständiges Protokoll; 2 weist auf eine unlesbare Eingabe/Erwartungsdatei

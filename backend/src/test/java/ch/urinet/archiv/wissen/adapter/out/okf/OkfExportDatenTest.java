@@ -370,6 +370,21 @@ class OkfExportDatenTest {
             public List<Manifestdatei> manifeste() {
                 return List.of();
             }
+
+            @Override
+            public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+                return List.of();
+            }
+
+            @Override
+            public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+                return List.of();
+            }
+
+            @Override
+            public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
+                return List.of();
+            }
         };
         AblagePort ablage = (AblagePort) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{AblagePort.class}, (proxy, methode, args) -> {

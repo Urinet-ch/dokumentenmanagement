@@ -27,6 +27,7 @@ import io.restassured.http.ContentType;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
@@ -62,6 +63,7 @@ import java.util.concurrent.TimeUnit;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zum Lebenszyklus des Stapel-Originals (Spec 09, Aufgabe 28.9; Req 5.3 bis 5.6 und 5.8). Legt Stapel und
@@ -119,19 +121,19 @@ public class StapelAbschlussSchritte {
     private final List<Long> fremdeAuftraege = new ArrayList<>();
 
     @After
-    public void aufraeumen() throws SQLException {
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.forEach((name, id) -> jeMandant.computeIfAbsent(dokumentMandant.get(name), m -> new ArrayList<>())
                 .add(id));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        for (Stapel s : stapel.values()) {
-            ausfuehren("delete from " + schema(s.mandant()) + ".stapel where id = ?", s.id());
-            ablage.loeschenStapelEingang(new MandantCode(s.mandant()), s.id());
-            ausfuehren("delete from public.auftrag where typ = 'STAPEL_ABSCHLUSS' and nutzlast ->> 'stapelId' = ?",
-                    s.id().toString());
-        }
+        assertAll("Stapelabschluss zurücksetzen",
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
+                () -> assertAll("Stapel entfernen", stapel.values().stream().<Executable>map(s -> () ->
+                        assertAll("Stapel zurücksetzen",
+                                () -> ausfuehren("delete from " + schema(s.mandant()) + ".stapel where id = ?", s.id()),
+                                () -> ablage.loeschenStapelEingang(new MandantCode(s.mandant()), s.id()),
+                                () -> ausfuehren("delete from public.auftrag where typ = 'STAPEL_ABSCHLUSS' "
+                                        + "and nutzlast ->> 'stapelId' = ?", s.id().toString())))));
         stapel.clear();
         dokumente.clear();
         gemerkteSperren.clear();

@@ -1,7 +1,10 @@
+import { HttpContextToken } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 // Schnittstelle nach design.md «Upload» (POST /api/v1/dokumente, Req 3); HttpUploadService setzt sie mit dem
 // generierten OpenAPI-Client um (Aufgabe 2.4).
+
+export const MIT_UPLOAD_FORTSCHRITT = new HttpContextToken(() => false);
 
 export interface UploadFehler {
   status: number;

@@ -1,13 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { EingangskorbEntwurfSpeicher } from '../eingangskorb/entwurf-speicher';
 import { Entwurf } from '../eingangskorb/entwurf';
-import { anmeldungGuard } from '../gemeinsam/anmeldung/anmeldung.guard';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
-import { Abmeldung } from './abmeldung';
+import { Abmeldung, WarteschlangeAbmeldung } from './abmeldung';
 
-describe('Abmeldung und Zugang zu «Mein Konto» (Spec 06, Req 11.10, 11.11)', () => {
-  const anmeldung = { angemeldet: vi.fn(() => true), abmelden: vi.fn() };
+describe('Abmeldung', () => {
+  const anmeldung = { abmelden: vi.fn() };
 
   beforeEach(() => {
     sessionStorage.clear();
@@ -17,21 +16,59 @@ describe('Abmeldung und Zugang zu «Mein Konto» (Spec 06, Req 11.10, 11.11)', (
     });
   });
 
-  it('verwirft die Entwürfe des Eingangskorbs und meldet bei Keycloak ab', () => {
+  function warteschlange(ids: string[]): WarteschlangeAbmeldung {
+    return {
+      eigeneIds: vi.fn(() => ids),
+      eigeneLoeschen: vi.fn(async () => undefined),
+      bereinigungAbwarten: vi.fn(async () => undefined),
+    };
+  }
+
+  it('meldet ohne eigene Aufnahmen direkt ab und entfernt die Entwürfe des Eingangskorbs', async () => {
     TestBed.inject(EingangskorbEntwurfSpeicher).speichern('u', 'd1', { tags: [] } as unknown as Entwurf, {});
     expect(sessionStorage.getItem('archiv.eingangskorb.entwurf.v1:u:d1')).not.toBeNull();
-    TestBed.inject(Abmeldung).abmelden();
+
+    await TestBed.inject(Abmeldung).anfragen(warteschlange([]));
+
     expect(sessionStorage.getItem('archiv.eingangskorb.entwurf.v1:u:d1')).toBeNull();
     expect(anmeldung.abmelden).toHaveBeenCalledOnce();
   });
 
-  it('lässt angemeldete Benutzer auf /konto, ohne Recht der Rechtematrix', () => {
-    expect(TestBed.runInInjectionContext(() => anmeldungGuard({} as never, { url: '/konto' } as never))).toBe(true);
+  it('lässt die eigenen Aufnahmen bewusst stehen, wenn beim Abmelden «Behalten» gewählt wird', async () => {
+    const abmeldung = TestBed.inject(Abmeldung);
+    const schlange = warteschlange(['aufnahme-1']);
+    await abmeldung.anfragen(schlange);
+
+    expect(abmeldung.frage()).toEqual({ anzahl: 1 });
+    abmeldung.behalten();
+
+    expect(schlange.eigeneLoeschen).not.toHaveBeenCalled();
+    expect(anmeldung.abmelden).toHaveBeenCalledOnce();
+    expect(abmeldung.frage()).toBeNull();
   });
 
-  it('führt ohne Anmeldung zur Startseite und merkt sich /konto als Ziel', () => {
-    anmeldung.angemeldet.mockReturnValueOnce(false);
-    const ziel = TestBed.runInInjectionContext(() => anmeldungGuard({} as never, { url: '/konto' } as never));
-    expect(TestBed.inject(Router).serializeUrl(ziel as never)).toBe('/?ziel=%2Fkonto');
+  it('löscht vor der Abmeldung nur die zuvor angezeigten eigenen Aufnahmen', async () => {
+    const abmeldung = TestBed.inject(Abmeldung);
+    const schlange = warteschlange(['aufnahme-1', 'aufnahme-2']);
+    await abmeldung.anfragen(schlange);
+
+    await abmeldung.loeschen();
+
+    expect(schlange.eigeneLoeschen).toHaveBeenCalledExactlyOnceWith(['aufnahme-1', 'aufnahme-2']);
+    expect(anmeldung.abmelden).toHaveBeenCalledOnce();
+    expect(abmeldung.frage()).toBeNull();
+  });
+
+  it('bleibt angemeldet und zeigt einen Fehler, wenn die Aufnahmen nicht gelöscht werden können', async () => {
+    const abmeldung = TestBed.inject(Abmeldung);
+    const schlange = warteschlange(['aufnahme-1']);
+    vi.mocked(schlange.eigeneLoeschen).mockRejectedValueOnce(new Error('Speicher nicht verfügbar'));
+    await abmeldung.anfragen(schlange);
+
+    await abmeldung.loeschen();
+
+    expect(abmeldung.fehler()).toBe(true);
+    expect(abmeldung.frage()).toEqual({ anzahl: 1 });
+    expect(anmeldung.abmelden).not.toHaveBeenCalled();
   });
 });

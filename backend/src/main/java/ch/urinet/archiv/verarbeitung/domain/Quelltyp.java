@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Typ einer Quelle der Verarbeitung (Req 5.1), am Inhalt erkannt (Tika-Detektor, Req 3.3), nie an der Endung oder am
+ * Typ einer Quelle der Verarbeitung (Req 5.1), am Inhalt erkannt (Req 3.3), nie an der Endung oder am
  * Dateinamen. Die Endung bestimmt nur den Namen der Kopie im Arbeitsverzeichnis.
  */
 public enum Quelltyp {
@@ -28,7 +28,7 @@ public enum Quelltyp {
         return this != PDF;
     }
 
-    /** Medientyp aus dem Tika-Detektor, z. B. {@code image/heic}; Parameter nach {@code ;} zählen nicht. */
+    /** Medientyp aus der Inhaltserkennung, z. B. {@code image/heic}; Parameter nach {@code ;} zählen nicht. */
     public static Optional<Quelltyp> ausMedientyp(String medientyp) {
         if (medientyp == null) {
             return Optional.empty();

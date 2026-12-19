@@ -111,7 +111,7 @@ Funktionalität: Sichtbarkeit und Rechte der Wissensbasis
     Wenn der Mitarbeiter die Wissenswerkzeuge mit den Leseproben aufruft
     Dann liefern die Wissenswerkzeuge nur sichtbare freigegebene Seiten und verdecken unsichtbare Links
 
-  @req-8.1 @req-8.4 @req-8.5 @req-8.7 @wissen-chat-probe
+  @req-8.1 @req-8.4 @req-8.5 @req-8.7 @wissen-chat-probe @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Wissensquellen gelangen über den Agenten in Stream und Verlauf
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
     Und synthetische Wissensleseproben sind angelegt

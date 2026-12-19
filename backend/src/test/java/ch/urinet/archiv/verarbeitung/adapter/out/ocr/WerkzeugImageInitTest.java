@@ -28,14 +28,18 @@ class WerkzeugImageInitTest {
                 .doesNotEndWith("zombies=0");
     }
 
-    /** Die Stufe des Archivs setzt nur CMD und erbt damit den ENTRYPOINT mit tini aus der Stufe «werkzeuge». */
+    /** App und Werkzeug-Dienst erben den Init-ENTRYPOINT aus der gemeinsamen JVM-Basis. */
     @Test
-    void archivStufeErbtDenInitDerWerkzeugStufe() throws Exception {
+    void archivUndWerkzeugDienstErbenDenInitAusDerBasis() throws Exception {
         String datei = Files.readString(DOCKERFILE);
-        String werkzeuge = datei.substring(0, datei.indexOf("FROM werkzeuge"));
-        String archiv = datei.substring(datei.indexOf("FROM werkzeuge"));
+        int werkzeugeStart = datei.indexOf("FROM basis AS werkzeuge");
+        int archivStart = datei.indexOf("FROM basis AS archiv");
+        String basis = datei.substring(0, werkzeugeStart);
+        String werkzeuge = datei.substring(werkzeugeStart, archivStart);
+        String archiv = datei.substring(archivStart);
 
-        assertThat(werkzeuge).contains("ENTRYPOINT [\"tini\", \"-s\", \"--\"]");
+        assertThat(basis).contains("ENTRYPOINT [\"tini\", \"-s\", \"--\"]");
+        assertThat(werkzeuge).contains("COPY werkzeug-dienst.py /usr/local/bin/werkzeug-dienst.py");
         assertThat(archiv).doesNotContain("ENTRYPOINT").contains("CMD [\"sh\", \"-c\", \"exec java ");
     }
 

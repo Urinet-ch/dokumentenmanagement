@@ -3,7 +3,7 @@
 @spec-06 @browser @attrappe
 Funktionalität: Benutzer und Rechte in der PWA lesen
 
-  @req-8.1 @req-8.2 @req-8.3 @req-8.7
+  @req-8.1 @req-8.2 @req-8.3 @req-8.7 @infra-mandant-bericht-planung-testaufraeumen
   Szenariogrundriss: Der Inhaber liest Benutzer, Anträge und Rechte barrierefrei
     Angenommen die Benutzerverwaltung liefert synthetische Daten
     Und das Browserfenster ist <breite> Pixel breit
@@ -14,9 +14,11 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Und ich das Info-Symbol zu «Benutzer suchen» antippe
     Dann zeigt das Info-Symbol den Hinweis «Name, Benutzername oder E-Mail; höchstens 40 Zeichen.»
     Und beschreibt der Info-Hinweis «Name, Benutzername oder E-Mail; höchstens 40 Zeichen.» das Feld «Benutzer suchen»
-    Und zeigt die Benutzerverwaltung Liste, Anträge und Rollen ohne Überlauf und axe-Befund
+    Und zeigt die Benutzerverwaltung Liste, Anträge und Rollen ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich den synthetischen Benutzer öffne
-    Dann zeigt das Benutzerdetail Status, Rechte und Token-Hinweis ohne Überlauf und axe-Befund
+    Dann zeigt das Benutzerdetail Status, Rechte und Token-Hinweis ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |
@@ -33,7 +35,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Benutzer» wähle
     Und ich den synthetischen Benutzer öffne
-    Dann zeigt die Rechte-Übersicht Gruppentabellen mit Spalten, Ergebnissen und Fussnoten ohne Überlauf und axe-Befund
+    Dann zeigt die Rechte-Übersicht Gruppentabellen mit Spalten, Ergebnissen und Fussnoten ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |
@@ -42,7 +45,7 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
       | 1280   | hell   |
       | 1280   | dunkel |
 
-  @req-8.1
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenariogrundriss: Ohne A21 sind Liste und Detail nicht sichtbar
     Angenommen die Benutzerverwaltung liefert synthetische Daten
     Und Keycloak kennt mich als «<rolle>» im Mandanten «urinet»
@@ -66,9 +69,11 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Und das Farbschema ist «<schema>»
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Benutzer» wähle
-    Dann zeigt die Liste die offene Einladung mit unbekanntem Ablauf ohne Überlauf und axe-Befund
+    Dann zeigt die Liste die offene Einladung mit unbekanntem Ablauf ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich den synthetischen Benutzer öffne
-    Dann zeigt die Detailseite die offene Einladung mit unbekanntem Ablauf ohne Überlauf und axe-Befund
+    Dann zeigt die Detailseite die offene Einladung mit unbekanntem Ablauf ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |
@@ -85,9 +90,11 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Und das Farbschema ist «<schema>»
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Benutzer» wähle
-    Dann zeigt die Liste die offene Einladung mit Ablauf «<ablauf>» ohne Überlauf und axe-Befund
+    Dann zeigt die Liste die offene Einladung mit Ablauf «<ablauf>» ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich den synthetischen Benutzer öffne
-    Dann zeigt die Detailseite die offene Einladung mit Ablauf «<ablauf>» ohne Überlauf und axe-Befund
+    Dann zeigt die Detailseite die offene Einladung mit Ablauf «<ablauf>» ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | ablauf          | breite | schema |
@@ -148,7 +155,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Wenn ich im Menü «Benutzer» wähle
     Und ich den synthetischen Benutzer öffne
     Und ich das Profil, den Rollendialog und den Löschdialog prüfe
-    Dann sind Profil, Rollendialog und Löschdialog ohne Überlauf und axe-Befund bedienbar
+    Dann sind Profil, Rollendialog und Löschdialog ohne Überlauf und Sichtbefund bedienbar
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |
@@ -263,11 +271,13 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Und das Farbschema ist «<schema>»
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Benutzer» wähle
-    Dann zeigt die Benutzerliste «Passkey eingerichtet: Ja, 2 Passkeys» ohne Überlauf und axe-Befund
+    Dann zeigt die Benutzerliste «Passkey eingerichtet: Ja, 2 Passkeys» ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich die Benutzerliste nach «Mit Passkey» filtere
     Dann wurde die Benutzerliste mit dem Filter «ja» abgefragt
     Wenn ich den synthetischen Benutzer öffne
-    Dann zeigt das Benutzerdetail «Passkey eingerichtet» «Ja, 2 Passkeys» ohne Gerätedaten, Überlauf und axe-Befund
+    Dann zeigt das Benutzerdetail «Passkey eingerichtet» «Ja, 2 Passkeys» ohne Gerätedaten, Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |
@@ -277,7 +287,7 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
       | 1280 | dunkel |
 
   @req-10.5
-  Szenariogrundriss: Beim Zugang zurücksetzen wählt der Inhaber die Option Passkeys löschen
+  Szenariogrundriss: Beim Zugang zurücksetzen werden alle Anmeldemittel entfernt
     Angenommen die Benutzerverwaltung liefert synthetische Daten
     Und der synthetische Benutzer hat 2 Passkeys
     Und das Browserfenster ist <breite> Pixel breit
@@ -286,9 +296,10 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Wenn ich im Menü «Benutzer» wähle
     Und ich den synthetischen Benutzer öffne
     Und ich öffne den Dialog zum Zugang zurücksetzen
-    Dann zeigt der Dialog die Option Passkeys löschen mit der Zahl 2, nicht gewählt, ohne Überlauf und axe-Befund
-    Wenn ich die Option Passkeys wähle und bestätige
-    Dann wird der Zugang genau einmal mit der Option Passkeys zurückgesetzt
+    Dann erklärt der Dialog das Entfernen aller bisherigen Anmeldemittel ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
+    Wenn ich bestätige das vollständige Zurücksetzen
+    Dann wird der Zugang genau einmal vollständig zurückgesetzt
 
     Beispiele:
       | breite | schema |
@@ -298,20 +309,7 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
       | 1280 | dunkel |
 
   @req-10.5
-  Szenario: Ohne gewählte Option wird der Zugang wie bisher ohne Passkeys zurückgesetzt
-    Angenommen die Benutzerverwaltung liefert synthetische Daten
-    Und der synthetische Benutzer hat 2 Passkeys
-    Und das Browserfenster ist 375 Pixel breit
-    Und das Farbschema ist «hell»
-    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
-    Wenn ich im Menü «Benutzer» wähle
-    Und ich den synthetischen Benutzer öffne
-    Und ich öffne den Dialog zum Zugang zurücksetzen
-    Und ich ohne die Option Passkeys bestätige
-    Dann wird der Zugang genau einmal ohne die Option Passkeys zurückgesetzt
-
-  @req-10.5
-  Szenariogrundriss: Das Zurücksetzen mit Passkeys wird nach frischer Anmeldung genau einmal ausgeführt
+  Szenariogrundriss: Das vollständige Zurücksetzen wird nach frischer Anmeldung genau einmal ausgeführt
     Angenommen die Benutzerverwaltung liefert synthetische Daten
     Und der synthetische Benutzer hat 2 Passkeys
     Und die Benutzerverwaltung verlangt vor «zugang» ein Step-up
@@ -321,8 +319,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Wenn ich die Seite «/verwaltung/benutzer/probe» öffne
     Und ich mich anmelde
     Und ich öffne den Dialog zum Zugang zurücksetzen
-    Und ich die Option Passkeys wähle und bestätige
-    Dann wird der Zugang nach Step-up genau einmal mit der Option Passkeys zurückgesetzt
+    Und ich bestätige das vollständige Zurücksetzen
+    Dann wird der Zugang nach Step-up genau einmal vollständig zurückgesetzt
     Und liegt nichts Persönliches im Browser-Speicher
 
     Beispiele:
@@ -341,5 +339,6 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Wenn ich im Menü «Benutzer» wähle
     Und ich den synthetischen Benutzer öffne
     Und ich öffne den Dialog zum Zugang zurücksetzen
-    Und ich die Option Passkeys wähle und bestätige
-    Dann zeigt das Benutzerdetail die Fehlermeldung des Identitätsdienstes ohne Überlauf und axe-Befund
+    Und ich bestätige das vollständige Zurücksetzen
+    Dann zeigt das Benutzerdetail die Fehlermeldung des Identitätsdienstes ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde

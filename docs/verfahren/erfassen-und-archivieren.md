@@ -1,4 +1,5 @@
-# Verfahrensbeschreibung «Erfassen und Archivieren»
+# Frühere Fassung «Erfassen und Archivieren»
 
-Die beiden früheren Entwürfe wurden in den ungeprüften
-[Entwurf am Zielpfad](../verfahrensbeschreibung.md) zusammengeführt. Prüfung und Freigabe stehen aus.
+Diese frühere Entwurfsdatei ist durch die aktuelle
+[Verfahrensbeschreibung «Erfassen und Archivieren»](../verfahrensbeschreibung.md) ersetzt.
+Für den Scan-Eingang gilt der separate [Anhang](scan-eingang.md).

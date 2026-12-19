@@ -7,11 +7,14 @@ import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
 import { rmSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { archivAttrappe } from '../hilfen/archiv-attrappe.mjs';
 import { anfrageWeiterleiten, direktLesen } from '../hilfen/echtes-backend.mjs';
 import { basisUrl } from '../hilfen/keycloak-attrappe.mjs';
 import { BREITE, HOEHE, kameraVideo, png } from '../hilfen/testbild.mjs';
+import { axeBefunde, farbschemaSetzen } from './gemeinsam.mjs';
 
 const LANGE_KANTE = 2480;
 const MOTIV_DATEI = { 'blatt.png': 'ein Blatt', 'leer.png': 'eine leere Fläche' };
@@ -53,6 +56,7 @@ async function handy(welt, { motiv, serviceWorker = false, zeitzone = 'Europe/Zu
     fehler: null,
     ersteAufnahme: null,
     kamera: [],
+    serviceWorker,
     uploads: [],
   };
   // Über eine Funktion des Kontexts, damit nichts verloren geht, wenn die Seite neu lädt (Anmeldung)
@@ -120,9 +124,9 @@ function mitschreiben() {
  * Schritt, der auf den Status wartet, darf keinen Eintrag ohne Antwort sehen. Zugeordnet wird über die Anfrage, nicht
  * über den letzten Eintrag.
  */
-async function uploadsBeantworten(welt) {
+async function uploadsBeantworten(welt, ziel = welt.seite) {
   const weitergeleitet = new Map();
-  await welt.seite.route(`${basisUrl}/api/v1/dokumente`, async (route) => {
+  await ziel.route(`${basisUrl}/api/v1/dokumente`, async (route) => {
     const anfrage = route.request();
     if (anfrage.method() !== 'POST') {
       return route.fallback();
@@ -375,6 +379,11 @@ When('ich schalte das Handy nach der PWA-Installation offline', async function (
 
 When('das Handy wieder online ist', async function () {
   await this.kontext.setOffline(false);
+  if (this.handy?.serviceWorker) {
+    // Nach dem Offline-Teil übernimmt die Kontext-Attrappe die API-Anfragen des Service Workers.
+    await archivAttrappe(this, this.kontext);
+    await uploadsBeantworten(this, this.kontext);
+  }
 });
 
 When('ich die Seite neu lade', async function () {
@@ -410,7 +419,9 @@ When(/^ich das Foto «(.+)» wähle$/, async function (name) {
 });
 
 When('ich ein JPEG mit grossen Metadaten und ein grosses WebP wähle', { timeout: 60_000 }, async function () {
-  const groessen = await this.seite.evaluate(async () => {
+  const eingabe = this.seite.locator('input[type=file][capture=environment]');
+  await eingabe.waitFor({ state: 'attached' });
+  const groessen = await eingabe.evaluate(async (eingabe) => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1024;
     const kontext = canvas.getContext('2d');
@@ -458,7 +469,6 @@ When('ich ein JPEG mit grossen Metadaten und ein grosses WebP wähle', { timeout
     }
     const auswahl = new DataTransfer();
     dateien.forEach((datei, i) => auswahl.items.add(new File([datei], i ? 'gross.webp' : 'metadaten.jpg', { type: datei.type })));
-    const eingabe = document.querySelector('input[type=file][capture=environment]');
     eingabe.files = auswahl.files;
     eingabe.dispatchEvent(new Event('change', { bubbles: true }));
     return dateien.map((datei) => datei.size);
@@ -673,6 +683,93 @@ Then(/^fragt die App nach den Aufnahmen anderer Benutzer: «(.+)»$/, async func
   assert.match(await frage.locator('[data-test=fremde-zeitpunkte]').innerText(), /\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/);
 });
 
+Then(/^fragt die App nach Aufnahmen ohne Zuordnung: «(.+)»$/, async function (text) {
+  const frage = this.seite.locator('[data-test=unzugeordnet-frage]');
+  await frage.waitFor({ timeout: 30_000 });
+  assert.ok((await frage.innerText()).includes(text), await frage.innerText());
+  assert.equal(await frage.locator('img').count(), 0);
+  assert.match(
+    await frage.locator('[data-test=unzugeordnet-zeitpunkte]').innerText(),
+    /\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/,
+  );
+});
+
+Then(
+  /^ist die Frage nach Aufnahmen ohne Zuordnung bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
+  { timeout: 120_000 },
+  async function () {
+    const bildordner = process.env.KBQANEU_BILDER;
+    if (bildordner) await mkdir(bildordner, { recursive: true });
+    const frage = this.seite.locator('[data-test=unzugeordnet-frage]');
+    assert.equal(await frage.getAttribute('aria-live'), 'polite');
+    assert.equal(await frage.getAttribute('aria-atomic'), 'true');
+
+    for (const breite of [375, 1280]) {
+      await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+      await this.seite.waitForFunction((viewport) => {
+        const navigation = document.querySelector('mat-sidenav');
+        return (
+          navigation &&
+          !navigation.classList.contains('mat-drawer-animating') &&
+          (viewport < 960 || navigation.classList.contains('mat-drawer-opened'))
+        );
+      }, breite);
+
+      for (const [schema, farbschema] of [
+        ['hell', 'light'],
+        ['dunkel', 'dark'],
+      ]) {
+        await farbschemaSetzen(this.seite, farbschema);
+        const ueberlauf = await this.seite.evaluate(() =>
+          [document.documentElement, document.querySelector('mat-sidenav-content')].some(
+            (element) => element.scrollWidth > element.clientWidth,
+          ),
+        );
+        const befunde = await axeBefunde(this.seite, null);
+        assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+        assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
+        if (bildordner) {
+          await this.seite.screenshot({
+            path: join(bildordner, `aufnahmen-ohne-zuordnung-${breite}-${schema}.png`),
+            fullPage: true,
+            animations: 'disabled',
+          });
+        }
+      }
+
+      await this.seite.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      const knoepfe = ['[data-test=unzugeordnet-uebernehmen]', '[data-test=unzugeordnet-ablehnen]'];
+      const fokussiert = new Set();
+      for (let i = 0; i < 80 && fokussiert.size < knoepfe.length; i++) {
+        await this.seite.keyboard.press('Tab');
+        for (const selector of knoepfe) {
+          if (fokussiert.has(selector)) continue;
+          const knopf = this.seite.locator(selector);
+          if (await knopf.evaluate((element) => element === document.activeElement)) {
+            const fokusSichtbar = await knopf.evaluate((element) => {
+              const stil = getComputedStyle(element);
+              return element.matches(':focus-visible') && stil.outlineStyle !== 'none'
+                && Number.parseFloat(stil.outlineWidth) >= 2;
+            });
+            assert.equal(fokusSichtbar, true, `${selector}: Tastaturfokus ist nicht sichtbar`);
+            fokussiert.add(selector);
+          }
+        }
+      }
+      assert.equal(fokussiert.size, knoepfe.length, 'Aktionen sind nicht mit der Tabulatortaste erreichbar');
+    }
+  },
+);
+When('ich die Aufnahmen übernehme', async function () {
+  await this.seite.locator('[data-test=unzugeordnet-uebernehmen]').click();
+});
+
+When('ich die Aufnahmen ablehne', async function () {
+  await this.seite.locator('[data-test=unzugeordnet-ablehnen]').click();
+});
+
 Then('fragt die App nicht nach Aufnahmen anderer Benutzer', async function () {
   await this.seite.locator('[data-test=wartet]').waitFor();
   // Nach «Behalten» oder «Endgültig löschen» verschwindet die Karte erst nach dem nächsten Rendern
@@ -712,4 +809,51 @@ Then(/^liegen (\d+) Erfassung(?:en)? im lokalen Speicher$/, { timeout: 60_000 },
         }),
     );
   await warten(this, async () => (await zaehlen()) === Number(anzahl), `${anzahl} Erfassungen im Speicher`, 30_000);
+});
+
+async function warteschlangenInhalt(seite) {
+  return seite.evaluate(async () => {
+    const eintraege = await new Promise((resolve, reject) => {
+      const offen = indexedDB.open('urinet-archiv');
+      offen.onerror = () => reject(offen.error);
+      offen.onsuccess = () => {
+        const db = offen.result;
+        const anfrage = db.transaction('warteschlange').objectStore('warteschlange').getAll();
+        anfrage.onerror = () => { db.close(); reject(anfrage.error); };
+        anfrage.onsuccess = () => { db.close(); resolve(anfrage.result); };
+      };
+    });
+    const hash = async (blob) => {
+      if (!(blob instanceof Blob) || blob.size === 0) throw new Error('Aufnahme-Blob fehlt');
+      return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())));
+    };
+    return Promise.all(eintraege.map(async (e) => ({
+      id: e.id, benutzer: e.benutzer, mandant: e.mandant, zustand: e.zustand,
+      seiten: await Promise.all(e.seiten.map(async (s) => ({
+        original: await hash(s.original), arbeitsfassung: await hash(s.arbeitsfassung),
+      }))),
+    })));
+  });
+}
+
+Then(/^enthält der lokale Speicher (\d+) wartende und (\d+) fehlerhafte eigene Aufnahmen sowie (\d+) fremde Aufnahmen$/, async function (wartend, fehlerhaft, fremd) {
+  const inhalt = await warteschlangenInhalt(this.seite);
+  const benutzer = this.keycloak.benutzer;
+  const eigene = inhalt.filter((e) => e.benutzer === benutzer.id && e.mandant === benutzer.mandant);
+  const andere = inhalt.filter((e) => e.benutzer !== benutzer.id || e.mandant !== benutzer.mandant);
+  assert.equal(eigene.filter((e) => e.zustand === 'wartet').length, Number(wartend));
+  assert.equal(eigene.filter((e) => e.zustand === 'fehlerhaft').length, Number(fehlerhaft));
+  assert.equal(andere.length, Number(fremd));
+  assert.ok(inhalt.every((e) => e.seiten.length > 0));
+  this.gemerkteAufnahmen = { eigene, andere };
+});
+
+Then('sind die gemerkten eigenen und fremden Aufnahmen mit ihren Blobs unverändert', async function () {
+  const inhalt = await warteschlangenInhalt(this.seite);
+  assert.deepEqual(inhalt, [...this.gemerkteAufnahmen.eigene, ...this.gemerkteAufnahmen.andere]);
+});
+
+Then('sind die gemerkten eigenen Aufnahmen samt Blobs gelöscht und die fremden unverändert', async function () {
+  const inhalt = await warteschlangenInhalt(this.seite);
+  assert.deepEqual(inhalt, this.gemerkteAufnahmen.andere);
 });

@@ -21,6 +21,7 @@ import io.restassured.config.HttpClientConfig;
 import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -35,6 +36,7 @@ import java.util.concurrent.Executors;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Schritte zu Req 1.2, 1.3, 1.4 (Teilnachweis), 1.6, 2.2, 2.3, 2.4 und 2.6 über die Probe-Endpunkte unter src/test. */
 public class MandantenkontextSchritte {
@@ -224,14 +226,14 @@ public class MandantenkontextSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        for (String code : eingetragen) {
+    public void aufraeumen() {
+        assertAll("Testmandanten entfernen", eingetragen.stream().<Executable>map(code -> () -> {
             try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement loeschen =
                     verbindung.prepareStatement("delete from public.mandant where code = ?")) {
                 loeschen.setString(1, code);
                 loeschen.executeUpdate();
             }
-        }
+        }));
         eingetragen.clear();
     }
 

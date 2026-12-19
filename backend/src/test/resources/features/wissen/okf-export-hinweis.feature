@@ -8,5 +8,6 @@ Funktionalität: Hinweis zu Cloud-Modellen beim OKF-Export
     Und Keycloak kennt mich als «inhaber» im Mandanten «urinet»
     Wenn ich die Seite «/wissensbasis/einstellungen» öffne
     Und ich mich anmelde
-    Dann sind die Wissenseinstellungen ohne Überlauf und axe-Befund sichtbar
+    Dann sind die Wissenseinstellungen ohne Überlauf und Sichtbefund sichtbar
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Und sehe ich den Cloud-Modell-Hinweis vor dem OKF-Export

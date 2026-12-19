@@ -558,6 +558,7 @@ components:
           type:
           - string
           - "null"
+          maxLength: 500
         datum:
           type:
           - string
@@ -583,6 +584,8 @@ components:
           - "null"
           items:
             type: string
+          description: "Höchstens 100 Tags, je höchstens 100 Zeichen"
+          maxItems: 100
         klassifikationen:
           type:
           - object
@@ -592,6 +595,14 @@ components:
             items:
               type: string
           description: Werte nach Klassifikations-Code
+        probeBewertungen:
+          type:
+          - object
+          - "null"
+          additionalProperties:
+            $ref: "#/components/schemas/Bewertung"
+          description: "Ausdrückliche Probe-Bewertung je vorgeschlagenem Feld: UNVERAENDERT,\
+            \ KORRIGIERT oder NICHT_ANWENDBAR"
         vertraulichkeit:
           type:
           - string
@@ -687,6 +698,12 @@ components:
           description: Ausdrücklich geprüfte KI-Steuervorschläge mit aktueller Version;
             nur mit A31 und A7
           maxItems: 100
+    Bewertung:
+      type: string
+      enum:
+      - UNVERAENDERT
+      - KORRIGIERT
+      - NICHT_ANWENDBAR
     Beziehung:
       type: object
       properties:
@@ -1190,6 +1207,13 @@ components:
           anyOf:
           - $ref: "#/components/schemas/JsonObjekt"
           - type: "null"
+        probeFelder:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+          description: Zu bewertende Felder eines Probelaufvorschlags
         unsicher:
           type: array
           items:
@@ -1274,6 +1298,11 @@ components:
           items:
             $ref: "#/components/schemas/DokumentSeitenvermerk"
           description: Scanqualitätsvermerke; nur im Eingangskorb
+        lokalesModell:
+          type:
+          - string
+          - "null"
+          description: Modell eines lokal vorbereiteten Vorschlags
     DokumentAenderung:
       description: "Änderung der Metadaten (A6, Aufgabe 3.5). Nur die angegebenen\
         \ Felder ändern sich; null oder ein leerer Text leert ein Feld (tags: null\
@@ -1646,6 +1675,12 @@ components:
         reihenfolge:
           type: integer
           format: int32
+        qrReferenzMuster:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
+          description: JDK-RegEx mit Gruppen jahr und nr
     DokumentartAenderung:
       description: "Beim Anlegen sind code, name, vertraulichkeit und gesetzlichePflicht\
         \ Pflicht; ohne aufbewahrungJahre gelten 10 Jahre, ohne aufbewahrungAb GESCHAEFTSJAHR,\
@@ -1725,6 +1760,11 @@ components:
         reihenfolge:
           type: integer
           format: int32
+        qrReferenzMuster:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
         grund:
           type:
           - string
@@ -3260,12 +3300,31 @@ components:
           type: string
         begruendung:
           $ref: "#/components/schemas/Begruendung"
+    MailAbsenderEingabe:
+      type: object
+      properties:
+        adresse:
+          type: string
+    MailAbsenderStand:
+      type: object
+      properties:
+        mandant:
+          type: string
+        sammeladresse:
+          type:
+          - string
+          - "null"
+        adressen:
+          type: array
+          items:
+            type: string
     Mandantenfunktionen:
       type: object
       required:
       - finanzVerfuegbar
       - wissenVerfuegbar
       - steuerVerfuegbar
+      - steuerjahrExportVerfuegbar
       properties:
         finanzVerfuegbar:
           type: boolean
@@ -3279,6 +3338,10 @@ components:
           type: boolean
           description: Die Steuerfunktion ist für den Mandanten freigeschaltet und
             hat aktive Kategorien (Spec 11)
+        steuerjahrExportVerfuegbar:
+          type: boolean
+          description: Der Treuhänder-Jahresexport im Privatmandanten verwendet das
+            Kalenderjahr (OD-13)
     MehrfachDto:
       type: object
       properties:
@@ -3358,6 +3421,7 @@ components:
       - ROLLE_ZUWEISEN
       - BENUTZER_ANTRAG
       - BENUTZER_ABWEICHUNG
+      - BENUTZER_VORGANG_GEKLAERT
       - CHAT_BEWERTUNG_EXPORT
       - WISSEN_FREIGESCHALTET
       - WISSEN_ABGESCHALTET
@@ -3369,6 +3433,12 @@ components:
       - STEUER_MARKIERUNG_AENDERN
       - STEUER_MARKIERUNG_BESTAETIGEN
       - STEUER_MARKIERUNG_ABLEHNEN
+      - SCHLUESSEL_ANLEGEN
+      - SCHLUESSEL_AENDERN
+      - SCHLUESSEL_WIDERRUF
+      - SCHLUESSEL_ROTATION
+      - SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN
+      - WIEDERHERSTELLUNG
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis
         zur Zeit des Eintrags (Req 10.10)
@@ -4492,6 +4562,11 @@ components:
           description: Grund der Ablehnung (bei ABGELEHNT)
           type: object
           $ref: "#/components/schemas/UploadFehler"
+        vorschlag:
+          type: string
+          description: Mitgelieferter Vorschlag gespeichert
+          enum:
+          - ANGENOMMEN
     UploadFehler:
       type: object
       description: Fehler einer einzelnen Datei als Auszug aus Problem Details
@@ -5111,11 +5186,6 @@ components:
           type: string
         jahresSumme:
           type: string
-    ZugangOptionen:
-      type: object
-      properties:
-        passkeys:
-          type: boolean
   securitySchemes:
     SecurityScheme:
       type: openIdConnect
@@ -5876,7 +5946,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ZugangOptionen"
+              type: object
         required: true
       responses:
         "204":
@@ -6606,7 +6676,9 @@ paths:
         ft. Sind alle Dateien abgelehnt, folgt Problem Details mit dem Status der\
         \ ersten Ablehnung und der Erweiterung «ergebnisse». Werkzeuge mit Token vom\
         \ Scope import ordnen die Dateien mit «quelllauf» (ID) oder «quelle» (Code)\
-        \ einem Quelllauf zu (Spec 09, 10.4)."
+        \ einem Quelllauf zu (Spec 09, 10.4). Mit Token vom Scope import kann für\
+        \ genau eine Datei ein JSON-Teil «vorschlag» im Format urinet-vorschlag-v1\
+        \ mit höchstens 64 KiB und passender SHA-256-Prüfsumme mitgegeben werden."
       tags:
       - Dokumente
       requestBody:
@@ -6637,6 +6709,13 @@ paths:
                   type: string
                 quelllauf:
                   type: string
+                vorschlag:
+                  type: string
+                  format: binary
+                  description: Ein JSON-Vorschlag (application/json)
+            encoding:
+              vorschlag:
+                contentType: application/json
         required: true
       responses:
         "202":
@@ -6654,13 +6733,21 @@ paths:
         "413":
           description: "Anfrage über archiv.upload.max-anfrage oder alle Dateien abgelehnt,\
             \ erste über 50 MB"
+        "429":
+          description: Upload-Kontingent überschritten
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
+          content:
+            application/problem+json: {}
         "409":
           description: "STATUS_KONFLIKT: Quelllauf beendet oder Trockenlauf; QUELLE_LAEUFT:\
             \ Quelle im Trockenlauf; nichts wurde angelegt"
         "415":
           description: "Alle Dateien abgelehnt, erste mit unbekanntem Typ"
         "422":
-          description: "Alle Dateien abgelehnt, erste leer oder beschädigt"
+          description: "Alle Dateien abgelehnt, erste leer oder beschädigt; VORSCHLAG_UNGUELTIG\
+            \ bei ungültigem Vorschlag"
         "503":
           description: Speicher nicht erreichbar; nichts wurde angelegt
           headers:
@@ -7919,6 +8006,73 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+  /api/v1/einstellungen/mail-absender:
+    get:
+      summary: Zugelassene Absender lesen
+      tags:
+      - Einstellungen
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailAbsenderStand"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+    post:
+      summary: Absender zulassen
+      tags:
+      - Einstellungen
+      requestBody:
+        description: Vollständige Absenderadresse
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MailAbsenderEingabe"
+        required: true
+      responses:
+        "204":
+          description: Absender zugelassen
+        "422":
+          description: Adresse ungültig oder nicht zulassbar
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      security:
+      - SecurityScheme:
+        - inhaber
+    delete:
+      summary: Absender entfernen
+      tags:
+      - Einstellungen
+      requestBody:
+        description: Vollständige Absenderadresse
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MailAbsenderEingabe"
+        required: true
+      responses:
+        "204":
+          description: Absender entfernt
+        "422":
+          description: Adresse ungültig
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/exporte:
     get:
       summary: Jahresexporte
@@ -10112,12 +10266,12 @@ paths:
           content:
             application/json:
               schema: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: Mappe nicht gefunden oder nicht sichtbar
+          description: Mappe nicht gefunden
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       security:
       - SecurityScheme:
         - inhaber
@@ -10307,7 +10461,7 @@ paths:
         "204":
           description: Jahresfreigabe erteilt
         "400":
-          description: Jahr oder Treuhänder-Kennung ungültig
+          description: "Jahr, Kennung oder Freigabeziel ungültig"
         "403":
           description: Nur der Inhaber darf Jahresfreigaben erteilen
         "401":
@@ -10437,6 +10591,8 @@ paths:
           description: Anmeldung erforderlich
         "403":
           description: Steuerfunktion nicht freigegeben
+        "404":
+          description: Eintrag nicht gefunden oder nicht sichtbar
         "412":
           description: Mindestens ein Stand ist veraltet
         "422":
@@ -10570,12 +10726,12 @@ paths:
           content:
             application/json:
               schema: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: Mappe nicht gefunden oder nicht sichtbar
+          description: Mappe nicht gefunden
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       security:
       - SecurityScheme:
         - inhaber
@@ -10604,12 +10760,12 @@ paths:
           description: "PDF-Datei, nicht zwischenspeichern"
           content:
             application/pdf: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: "Mappe nicht gefunden, nicht sichtbar oder abgelaufen"
+          description: Mappe nicht gefunden oder abgelaufen
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       security:
       - SecurityScheme:
         - inhaber
@@ -11349,8 +11505,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
         - geschaeftsstelle
   /api/v1/wissensseiten:
     get:
@@ -11665,8 +11819,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
         - geschaeftsstelle
     get:
       summary: Webseitenfreigabe und Quellenstufe einer Wissensseite abrufen

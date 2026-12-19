@@ -24,6 +24,10 @@ Eine JSON-Datei **ausserhalb des Repositorys** mit ausschliesslich erfundenen Da
 `kennung` muss mit `synthetisch-` beginnen; Namen, E-Mail-Adressen, Passwörter und weitere Felder sind nicht
 zulässig. `mandanten` und `rollen` sind Listen; `vorhanden`, `totp` und `passkey` sind `true`, `false` oder `null`
 (unbekannt). Die vier Archiv-Rollen sind `inhaber`, `mitarbeiter`, `treuhaender` und `geschaeftsstelle`.
+Ein Keycloak-Benutzer hat genau einen `mandant`-Wert. Benutzer oder Rollen werden nicht zwischen Mandanten
+verschoben; dieselbe Person benötigt je Mandant ein separates Konto mit eigener Kennung und Einladung.
+Der erste Inhaber des privaten Mandanten wird über das Betreiberkommando und nicht über diesen Migrationsplan
+angelegt (siehe [Go-Checkliste privater Mandant](./privater-mandant-go.md)).
 
 ```sh
 python3 tools/benutzer_migrationsplan.py /pfad/zur/synthetischen-liste.json

@@ -1,0 +1,307 @@
+# Sicherheitsabnahme Dezember 2026 – öffentlicher Berichtsentwurf
+
+## Zusammenfassung
+
+**Stand 19.12.2026: Entwurf, keine Abnahme.** Die Erstlesungen für B1 bis B9 und B11 bis B14 sind
+durchgeführt; die Zweitlesungen für B1, B3, B5 und B8 ebenfalls. Die Kurzformen aller dieser Bereiche
+stehen seit PR #1258 (15.12.2026) in der öffentlichen Registerquelle. Weitere Bereiche der Priorität 1,
+die automatische Analyse, Teile der Angriffs-Tests und die Betriebsprüfung sind offen.
+
+Die öffentliche Kurzformenliste enthält 126 Einträge: keine kritisch, 7 hoch, 26 mittel,
+47 tief und 46 Hinweise. Hoch: alle 7 nachgeprüft (bei einigen bleibt die Gesamtaufgabe
+oder ein Teilpunkt offen). Mittel: 22 nachgeprüft, 1 behoben mit offenem Alarmnachweis, 2 angenommen und
+1 in Beobachtung. Die zwei Hoch-Befunde des
+Infrastruktur-Reviews sind separat im privaten Register geführt und in diesen Zahlen nicht enthalten;
+beide wurden am 15.12.2026 nachgeprüft. Die Zahlen sind eine Momentaufnahme der öffentlichen
+Kurzformen und keine Aussage über noch ausstehende Prüfungen.
+
+Entscheid Fabian vom 12.12.2026: **Go Stufe B am 18.12.2026 ohne echte Belege.** Die
+Security-Abnahme sperrt dieses Go nicht. Echte Dokumente bleiben bis zur Behebung der
+Hoch-Befunde und zur erforderlichen Security-Abnahme ausgeschlossen. Dieser Berichtsentwurf
+nimmt keine darüber hinausgehende Freigabe vorweg.
+
+Entscheid Fabian vom 15.12.2026: **Go für die Security-Abnahme 44.7**, im
+[Go/No-go](../betrieb/go-no-go-18-12.md) vermerkt. Die Bedingungen des
+[Entscheidungsblatts](abnahme-44-7-entscheidungsblatt.md) sind damit nicht nachgewiesen; offen sind
+insbesondere Teile der Prüfliste Betrieb und die
+Freigabe dieses Berichts. Die passive Staging-Baseline ist dokumentiert; SR-B12-03 und
+SR-B14-01 sind am 19.12. nachgeprüft.
+
+**Entscheide Fabian vom 19.12.2026:** Version 1.0 gilt erst mit der Freigabe für echte
+Belege nach 31.8. SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
+Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen.
+SR-B11-02: umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
+SR-B13-03 bleibt bis zur ersten Löschung echter Daten angenommen: Bis das Verfahren steht,
+werden weder Dokumente noch Mandanten gelöscht. Der aktive externe Penetrationstest folgt
+nach dem Start bis Ende März 2027 auf einer getrennten Testinstanz. Der geplante
+Sicherheits-Workflow (#1009) wird nach erledigter Auswertung 42.6 aktiviert.
+
+## Quellstand
+
+| Gegenstand | Stand |
+| --- | --- |
+| Grundlage der ursprünglichen Bereichslesungen | `357fef3b9d990c5c742ba2767afe775c0bf80be1`, 15.12.2026 |
+| Lesende Betriebsnachprüfung durch Claude | 19.12.2026, Live-Stand `d83711989`; Abnahme durch Fabian offen |
+| Backend-Version auf diesem Stand | `0.1.0-SNAPSHOT` |
+| Frontend-Version auf diesem Stand | `0.0.0` |
+| Einzelne Lesungen und Prüfungen | Unterschiedliche ältere Stände; jeweils in den Abdeckungsnotizen des [Arbeitsberichts](review-2026-12.md) angegeben |
+| Abgleich aller zwischen den Lesungen und dem obigen Stand geänderten Prüfbereiche | offen |
+
+Der Basis-Commit bezeichnet den ausgewerteten Dokumenten- und Quellstand, nicht eine erneute
+Prüfung sämtlicher Änderungen oder den Commit dieses Entwurfs.
+
+## Umfang und Methode
+
+Massstab sind Spec 13, das [Bedrohungsmodell](bedrohungsmodell.md), das Endpunktinventar und
+OWASP ASVS 5.0 Level 2; für die betroffenen Kapitel in B1 und B8 zusätzlich Level 3. Vorgesehen
+sind insbesondere manuelle Erst- und unabhängige Zweitlesungen, Konfigurations- und
+Inventarprüfung, automatische Analyse, lokale dynamische Prüfung und Angriffs-Tests sowie
+Fabians Betriebsprüfung. Ergänzende Massstäbe gelten für API, KI und Plattform gemäss Spec 13.
+
+Die Erstlesungen B7, B11, B12, B13 und B14 sind durchgeführt und öffentlich erfasst (PR #1258 und
+Vorarbeiten); die ASVS-Einzelzuordnung von SR-B7-Z2 bis Z6 ist ausstehend. B10 und der öffentliche Chat folgen in
+Priorität 2, B15 in Priorität 3. Die erste Auswertung der geplanten automatischen Analyse
+(42.6) ist offen. Die [Betriebsprüfliste](pruefliste-betrieb.md) ist erstellt und
+teilweise nachgewiesen; die passive Staging-Baseline ist dokumentiert. Aktive Angriffs-Tests erfolgen
+nicht mit echten Dokumenten. Betriebswerte und vertrauliche Nachweise gehören nicht in diesen
+Bericht.
+
+Der Basisstand enthält den B14-Nachtrag aus #1260 und die Kurzformen aus B7, B12 und B14 (#1258).
+
+## Befundliste
+
+Stand der öffentlichen Kurzformen zum 19.12.2026. Pro abgeglichenem
+Befund eine Zeile; Kennungen der Zweitlesung, die im Arbeitsbericht einem Hauptbefund
+zugeordnet sind, werden nicht doppelt gezählt. SR-B8-Z12 ist dort ausdrücklich kein eigener
+Eintrag und wird nicht mitgezählt. Die Kurzformen B7, B11, B12, B13 und B14 sind seit dem 15.12.2026
+enthalten; ihre Statuswerte folgen dem Arbeitsbericht. «Teilweise» bedeutet, dass ein Rest offen bleibt. Ein bestandenes
+Nachprüfungsergebnis ist nicht gleichbedeutend mit dem Abschluss einer noch offenen
+Gesamtaufgabe.
+
+| Kennung | Neutraler Titel | Stufe | Status |
+| --- | --- | --- | --- |
+| SR-B1-01 | Mandantenregister | tief | nachgeprüft |
+| SR-B1-02 | Zusätzliche Mandantentrennung | Hinweis | offen |
+| SR-B1-03 | Architekturprüfung Mandantenkontext | Hinweis | nachgeprüft |
+| SR-B1-Z2 | Mandantenbezug beim Export | tief | in Arbeit |
+| SR-B1-Z3 | Herkunft des Mandantenattributs | tief | offen |
+| SR-B1-Z4 | Regeln für Datenbankzugriffe | Hinweis | in Arbeit |
+| SR-B1-Z5 | Cache-Konfiguration | Hinweis | offen |
+| SR-B1-Z6 | Tests zur Mandantentrennung | Hinweis | offen |
+| SR-B1-Z7 | Begrenzung des öffentlichen Chats | Hinweis | offen |
+| SR-B2-01 | Sitzung und Token-Widerruf | hoch | nachgeprüft; Gesamtaufgabe offen |
+| SR-B2-02 | Verwaltung von Zugangsdaten | mittel | nachgeprüft |
+| SR-B2-03 | An- und Abmeldeziele | tief | offen |
+| SR-B2-04 | Sitzungsdauer | tief | offen |
+| SR-B2-05 | Passwort-Richtlinie | tief | offen |
+| SR-B2-06 | Anmeldeereignisse | Hinweis | offen |
+| SR-B2-07 | Realm-Abgleich | Hinweis | offen |
+| SR-B2-08 | Anforderungen von Level 3 | Hinweis | offen |
+| SR-B3-01 | Protokollierung der Stapelvorschau | hoch | nachgeprüft |
+| SR-B3-02 | Sichtregeln der Steuermappe | mittel | nachgeprüft |
+| SR-B3-03 | Sichtregeln des Chat-Verlaufs | mittel | nachgeprüft |
+| SR-B3-04 | Sichtregeln im Eingangskorb | Hinweis | in Arbeit |
+| SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | in Arbeit |
+| SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | offen |
+| SR-B3-07 | Protokollierung des Tabellenexports | tief | angenommen |
+| SR-B3-08 | Zuordnung der Laufzeittests | tief | in Arbeit |
+| SR-B3-09 | Prüfung beim Bestätigen | Hinweis | offen |
+| SR-B3-10 | Prüfung der Steuerkategorien | Hinweis | offen |
+| SR-B3-Z1 | Sichtumfang des Erfassungsschlüssels | mittel | nachgeprüft |
+| SR-B3-Z2 | Rechteprüfung von Importentwürfen | tief | in Arbeit |
+| SR-B4-01 | Verfügbarkeit der Schlüsselprüfung | mittel | nachgeprüft |
+| SR-B4-02 | Quellangaben im Protokoll | tief | in Arbeit |
+| SR-B4-03 | Vertrauensnetz | tief | in Arbeit |
+| SR-B4-04 | Schlüsselereignisse | tief | in Arbeit |
+| SR-B4-05 | Absenderregel für Webseiten-Schlüssel | tief | offen |
+| SR-B4-06 | Protokollierung der Prüfsummen-Abfrage | Hinweis | offen |
+| SR-B5-01 | Abschottung der Datei-Werkzeuge | hoch | nachgeprüft |
+| SR-B5-02 | Ressourcengrenzen der Verarbeitung | mittel | nachgeprüft |
+| SR-B5-03 | Verarbeitung eingehender Mails | mittel | nachgeprüft |
+| SR-B5-04 | Erkennung der Trennblätter | tief | angenommen |
+| SR-B5-05 | Grenzen der Stapelvorschau | tief | in Arbeit |
+| SR-B5-06 | Härtung der Dateiauslieferung | Hinweis | teilweise nachgeprüft |
+| SR-B5-Z2 | Grenzen des Anfragekörpers | mittel | nachgeprüft (15.12.2026; PR #1219) |
+| SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise behoben |
+| SR-B5-Z7 | Regeln für Exporte | Hinweis | offen |
+| SR-B6-01 | Absenderprüfung des E-Mail-Eingangs | hoch | nachgeprüft; Gesamtaufgabe offen |
+| SR-B6-02 | Schutz des Zugangs der Gmail-Quelle | hoch | nachgeprüft; Teilpunkt offen |
+| SR-B6-03 | Zuordnung der Mail-Kanäle | tief | in Arbeit |
+| SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | offen |
+| SR-B6-05 | Zuordnung von Eingangsereignissen | Hinweis | offen |
+| SR-B6-06 | Herkunft von Uploads | Hinweis | offen |
+| SR-B6-07 | Netzanschluss des Eingangsdienstes | Hinweis | offen |
+| SR-B7-01 | Erfassung: Abgrenzung aller Belegdaten im Prompt | mittel | nachgeprüft (15.12.2026) |
+| SR-B7-02 | Chat: Abgrenzung gespeicherter Metadaten | mittel | nachgeprüft (Dezember 2026) |
+| SR-B7-03 | Erfassung: Ausgabegrenzen | tief | behoben |
+| SR-B7-Z1 | Chat-Kontext | Hinweis | nachgeprüft |
+| SR-B7-Z2 | Hinweis zur KI | Hinweis | offen |
+| SR-B7-Z3 | Hinweis zur KI | Hinweis | offen |
+| SR-B7-Z4 | Hinweis zur KI | Hinweis | offen |
+| SR-B7-Z5 | Hinweis zur KI | Hinweis | offen |
+| SR-B7-Z6 | Hinweis zur KI | Hinweis | offen |
+| SR-B8-01 | Datenbankrollen im Laufzeitbetrieb | hoch | nachgeprüft |
+| SR-B8-02 | Integritätsprüfung der Protokolle | mittel | nachgeprüft |
+| SR-B8-03 | Vollständigkeitsabgleich des Bestands | mittel | nachgeprüft (Claude, 15.12.2026; #1115, #1162, #1218, #1416; VPS nach nächstem Deploy) |
+| SR-B8-04 | Aufbewahrung des Zugriffsprotokolls | hoch | nachgeprüft; Gesamtaufgabe offen |
+| SR-B8-05 | Schlüsselwechsel | tief | offen |
+| SR-B8-06 | Zuordnung zum Manifest | Hinweis | nachgeprüft |
+| SR-B8-07 | Prüfung der Speicherkonfiguration | Hinweis | offen |
+| SR-B8-Z4 | Berechtigungen im Laufzeitbetrieb | tief | offen |
+| SR-B8-Z5 | Tabellenregeln und Tests | tief | in Arbeit |
+| SR-B8-Z6 | Tabellenregeln im Manifest | tief | offen |
+| SR-B8-Z8 | Schutz von Prüfergebnissen | tief | offen |
+| SR-B8-Z11 | Unabhängige Manifest-Prüfung | Hinweis | offen |
+| SR-B8-Z14 | Testabdeckung des Löschschutzes | Hinweis | offen |
+| SR-B9-01 | Zwischenspeicherung im Browser | mittel | nachgeprüft |
+| SR-B9-02 | Offline-Warteschlange | mittel | nachgeprüft |
+| SR-B9-03 | Zuordnung von Aufnahmen | tief | behoben |
+| SR-B9-04 | Browser-Richtlinie | tief | in Arbeit |
+| SR-B9-05 | Skript-Richtlinie | Hinweis | angenommen |
+| SR-B9-06 | Richtlinie für eingebettete Inhalte | Hinweis | offen |
+| SR-B9-07 | Vorgehen bei Geräteverlust | Hinweis | offen |
+| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen |
+| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt |
+| SR-B11-03 | Prozess- und Protokollgrenzen | tief | offen |
+| SR-B11-04 | Begrenzung von Laufzeitdaten | tief | offen |
+| SR-B11-05 | Prüfung von Netzwerkkonfigurationen | tief | offen |
+| SR-B11-06 | Berechtigungen des Migrationsdienstes | tief | offen |
+| SR-B11-07 | Protokollumfang des Deploys | tief | offen |
+| SR-B11-08 | Schutz interner Dienstverbindungen | tief | offen |
+| SR-B11-09 | Verwaltung des Administrationszugangs | tief | offen |
+| SR-B11-10 | Kompatibilität eines Verbindungsverfahrens | Hinweis | offen |
+| SR-B11-11 | Fehlerantworten und Pfadabdeckung | Hinweis | offen |
+| SR-B11-12 | Abgrenzung von Hilfsumgebungen | Hinweis | offen |
+| SR-B12-01 | Merge-Gate: Prüfung der Kommentarurheber | mittel | nachgeprüft (12.12.2026; Werkzeug-Repo) |
+| SR-B12-02 | Merge-Gate: Umfang der Schutzliste | mittel | angenommen (Fabian, 15.12.2026) |
+| SR-B12-03 | Deploy: Umfang der Geheimnisse je Umgebung | mittel | nachgeprüft (19.12.2026) |
+| SR-B12-04 | Scan-Eingang: CI-Test und Abhängigkeitsüberwachung | mittel | nachgeprüft (15.12.2026; PR #1305) |
+| SR-B12-05 | Abhängigkeitsüberwachung: weitere Ökosysteme | tief | offen |
+| SR-B12-06 | Fehlermeldungs-Workflow: Herkunft der Läufe | tief | offen |
+| SR-B12-07 | Image: Bau- und Teststand | tief | offen |
+| SR-B12-08 | Agentenregeln im öffentlichen Repo | tief | offen |
+| SR-B12-09 | Deploy-Nachweis: geforderte Jobs | Hinweis | offen |
+| SR-B12-10 | Dokumentation Branch-Schutz | Hinweis | offen |
+| SR-B12-11 | Rollback-Konzept | Hinweis | offen |
+| SR-B12-12 | Skill-Prüfung: Umfang | Hinweis | offen |
+| SR-B13-01 | Rollen im Wiederherstellungsverfahren | mittel | nachgeprüft (15.12.2026; PR #1286) |
+| SR-B13-02 | Prüfumfang der Restore-Probe | mittel | nachgeprüft (15.12.2026; PR #1352, #1406) |
+| SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | angenommen bis zur ersten Löschung echter Daten (Fabian, 19.12.2026); Verfahren vorher erforderlich |
+| SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026) |
+| SR-B13-05 | Zuordnung von Sicherungsdaten | mittel | nachgeprüft (15.12.2026; PR #1293) |
+| SR-B13-06 | Bereinigung temporärer Sicherungsdaten | tief | in Arbeit |
+| SR-B13-07 | Umfang des Wiederherstellungsabgleichs | tief | in Arbeit |
+| SR-B13-08 | Vollständigkeitsprüfung wiederhergestellter Mandanten | tief | in Arbeit |
+| SR-B13-09 | Einbindung von Sicherungstests in CI | tief | in Arbeit |
+| SR-B13-10 | Lebenszyklus der Probe-Umgebung | tief | in Arbeit |
+| SR-B13-11 | Nachweis der Sicherungsherkunft | Hinweis | offen |
+| SR-B13-12 | Zeitpunkt des Sicherungsnachweises | Hinweis | offen |
+| SR-B13-13 | Vollständigkeit der Notfallunterlagen | Hinweis | offen |
+| SR-B14-01 | Keycloak-Ereignisse für Zugangsdaten-Änderungen | mittel | nachgeprüft; Betriebsnachweis 19.12.2026 |
+| SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | offen |
+| SR-B14-03 | Protokoll der Anfragegrenzen | tief | offen |
+| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | offen |
+| SR-B14-05 | Protokollierung der Protokolleinsicht | Hinweis | offen |
+| SR-B14-06 | Löschweg und Auskunft für Personendaten im Protokoll | Hinweis | offen |
+| SR-B14-07 | Aufbewahrung der Container-Logs | Hinweis | offen |
+| SR-B14-08 | Durchsetzung wertefreier Meldungen | Hinweis | offen |
+| SR-B14-09 | Konfigurationsänderungen im Protokoll | Hinweis | offen |
+
+## ASVS-Abdeckung
+
+Die Ergebnisse geben die bereichsbezogenen Zuordnungen im Arbeitsbericht wieder, keine
+vollständige Zertifizierung eines Kapitels. «Teilweise» umfasst geprüfte Teilbereiche und
+noch offene Zuordnungen; ein genannter Befund kann inzwischen behoben oder nachgeprüft sein.
+
+| Kapitel | Ergebnis auf Basis der vorhandenen Bereichsnotizen |
+| --- | --- |
+| V1 Encoding and Sanitization | teilweise: B1, B5 und B9; B7-Erstlesung erfolgt, öffentlich erfasst, Einzelzuordnung teils ausstehend |
+| V2 Validation and Business Logic | teilweise: B3, B4, B5, B6 und B9 |
+| V3 Web Frontend Security | teilweise: B9 mit Befunden |
+| V4 API and Web Service | teilweise: B3 und B4 geprüft; B10 offen |
+| V5 File Handling | teilweise: B5 mit Befunden, Teil B6 geprüft |
+| V6 Authentication | teilweise: B2 und B4 mit Befunden; Teil B6 geprüft |
+| V7 Session Management | teilweise: B2 mit Befunden, Browser-Teil B9 geprüft |
+| V8 Authorization | teilweise: B1 Level 3 und B4 geprüft, B3 mit Befunden |
+| V9 Self-contained Tokens | teilweise: B2 Level 2 erfüllt; B4 nicht anwendbar |
+| V10 OAuth and OIDC | teilweise: B2 mit Befunden |
+| V11 Cryptography | teilweise: B4 geprüft, B8 Level 3 mit Befund; B13-Erstlesung erfolgt, öffentlich erfasst |
+| V12 Secure Communication | teilweise: B7-Erstlesung erfolgt, öffentlich erfasst, Einzelzuordnung teils ausstehend; B11-Erstlesung erfolgt, öffentlich erfasst |
+| V13 Configuration | teilweise: B2, B4, B5, B6 und B8; B11-Erstlesung erfolgt, öffentlich erfasst; B12-Erstlesung erfolgt, öffentlich erfasst, Einzelzuordnung teils ausstehend |
+| V14 Data Protection | teilweise: B1 Level 3, B3, B8 und B9; B14-Erstlesung erfolgt, öffentlich erfasst, Einzelzuordnung teils ausstehend |
+| V15 Secure Coding and Architecture | teilweise: B5; B12-Erstlesung erfolgt, öffentlich erfasst, Einzelzuordnung teils ausstehend |
+| V16 Security Logging and Error Handling | teilweise: B2, B3, B4, B6, B8 und B9; B14-Erstlesung erfolgt, öffentlich erfasst, Einzelzuordnung teils ausstehend |
+| V17 WebRTC | nicht anwendbar laut B9 |
+
+## Angriffs-Tests
+
+Die [Testliste im Arbeitsbericht](review-2026-12.md#liste-der-angriffs-tests) weist Teilnachweise
+für B1 bis B15 aus; sie belegen nicht die vollständigen Missbrauchsfälle. Der dort genannte
+grüne CI-Lauf betrifft einen älteren Quellstand und ist kein Nachweis für den Basis-Commit
+dieses Entwurfs. Die Zuordnung der Regressionstests steht separat in
+[regressionstests-2026-12.md](regressionstests-2026-12.md).
+
+Geplant sind die vollständigen automatisierten Tests zu den Missbrauchsfällen, einschliesslich
+Mandanten- und Rollenabgrenzung, Dateiverarbeitung und KI-Fällen. KI-Tests verwenden WireMock;
+wo das echte Modell massgeblich ist, sind manuelle Prüfungen mit synthetischen Daten beim
+vorgesehenen Anbieter nötig. Das Bedrohungsmodell umfasst 46 Fälle: 40 sind für automatische Tests vorgesehen und
+haben laut Arbeitsbericht jeweils mindestens einen Teilnachweis; sechs sind anders nachzustellen. Die Teilnachweise
+belegen keine vollständige Abdeckung; der Abgleich bleibt offen (44.2). Fehlgeschlagene Tests
+werden als Befunde behandelt, nicht abgeschwächt.
+
+Die lokale dynamische Prüfung ist auf einem älteren Stand dokumentiert (44.1). Die passive
+Staging-Baseline lief am 16.12.2026 ohne FAIL und ohne neuen Sicherheitsbefund
+([Review-Bericht](review-2026-12.md#dynamische-prüfung)); Teile der Betriebsprüfung bleiben offen (44.4);
+eine erneute Prüfung auf dem Basis-Commit ist nicht belegt.
+
+Der aktive externe Penetrationstest (45.4) ist **offen**. Er erfolgt erst nach Behebung der
+Hoch-Befunde, auf einer getrennten Testinstanz und durch einen menschlichen externen Tester.
+Die Bedingung umfasst auch Hoch-Befunde des Infrastruktur-Reviews, die separat im privaten
+Register geführt sind. Entscheid Fabian 19.12.2026: nach dem Start, bis Ende März 2027,
+auf einer getrennten Testinstanz mit externem Prüfer. Anbieter, Umfang und Kosten sind offen.
+Der Pentest ist vor dem Gate Phase 3 vorgesehen.
+
+## Restrisiken
+
+| Gegenstand | Stand |
+| --- | --- |
+| Unabhängige Freigabe auf `main` | Bleibt unverändert. Bewusster Entscheid Fabian, 12.12.2026; mittleres Restrisiko. |
+| SR-B3-07 und SR-B5-04 | Fabian hat diese tiefen Restrisiken am 11.12.2026 angenommen. |
+| SR-B9-05 | Fabian hat das Restrisiko am 08.12.2026 angenommen; Überprüfung am 08.12.2027 vorgesehen. |
+| SR-B11-01 | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026). |
+| SR-B11-02 | Umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. |
+| SR-B13-03 | Angenommen bis zur ersten Löschung echter Daten; vorher Verfahren erstellen und keine Dokumente oder Mandanten löschen (Fabian, 19.12.2026). |
+| P-B11-06 | Identitätsverwaltung; Stufe nicht festgelegt; Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen. |
+| SR-B13-04 | Konfiguration der Sicherungsüberwachung; mittel; behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026). |
+| A08 | Object-Storage-Berechtigungen; Stufe nicht festgelegt; Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start; Prüfung offen. |
+| B13-P5 | Zugangsumfang der Probe; Stufe nicht festgelegt; Entscheid vom 03.12.2026, siehe ADR-008; Prüfung offen. |
+| SR-B12-02 | Merge-Gate: Umfang der Schutzliste; mittel; angenommen (Fabian, 15.12.2026). |
+| Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; auf Staging am 16.12.2026 unverändert gemeldet, keine neue Stufe. |
+
+Die befristeten Annahmen zu SR-B13-02 und SR-B13-05 sind mit den Nachprüfungen vom
+15.12.2026 entfallen. SR-B12-03 und SR-B14-01 sind am 19.12. nachgeprüft.
+
+Weitere offene Befunde sind nicht allein durch diesen Entwurf als Restrisiko angenommen.
+Die Annahme eines Befunds erfordert Fabians Entscheid mit Datum und Begründung.
+
+## Empfehlung für das Go/No-go
+
+**Go Stufe B ohne echte Belege am 18.12.2026 erteilt.** Dieses Go hängt nicht von der Security-Abnahme ab. Der Einsatz echter Dokumente
+bleibt separat gesperrt, bis die Hoch-Befunde behoben und die Voraussetzungen der Security-
+Abnahme nach Spec 13, Requirement 8.2, erfüllt sind. Der aktive Pentest folgt nach dem Start
+bis Ende März 2027 auf einer getrennten Testinstanz durch einen externen Prüfer.
+Offene mittlere Befunde müssen vor einer Freigabe für echte Dokumente nach Requirement 8.2
+nachgeprüft oder von Fabian angenommen sein; für SR-B11-01 gilt der Entscheid vom 19.12.2026 zur Beobachtung.
+Dieser Abschnitt ist ein Entwurf, kein Go für
+echte Dokumente; Fabian entscheidet über Abnahme und spätere Freigaben.
+
+Die Gesamtaufgaben von SR-B2-01, SR-B6-01, SR-B6-02 und SR-B8-04 sind noch offen und gelten
+für die Sperre weiter. Fabians ausdrückliche Freigabe dieses Berichts und die Abnahme 44.7
+stehen aus.
+
+## Vor der Freigabe noch offen
+
+- SR-B11-01 bleibt während der Beobachtung offen.
+- Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 nach Ausrollen von #1550 abschliessen.
+- Offene Review- und Registerabgleiche, Auswertung 42.6 sowie Bericht und Abnahme 44.7 abschliessen.
+- Übrige Voraussetzungen und Fabians gesonderten Entscheid 31.8 nach der [Checkliste](../betrieb/start-echtbelege.md) erfüllen.

@@ -190,6 +190,7 @@ describe('Start', () => {
 describe('Startseitenbearbeitung', () => {
   const online = signal(true);
   const zeitueberschritten = signal(false);
+  const einfuehrungBekannt = signal<boolean | null>(true);
   const stand = signal<StartseiteDto>({
     angepasst: false,
     geaendertAm: null,
@@ -203,6 +204,7 @@ describe('Startseitenbearbeitung', () => {
   beforeEach(() => {
     online.set(true);
     zeitueberschritten.set(false);
+    einfuehrungBekannt.set(true);
     oeffnen.mockReset();
     stand.set({
       angepasst: false,
@@ -235,7 +237,7 @@ describe('Startseitenbearbeitung', () => {
         { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(true) }) } },
         {
           provide: EinfuehrungVermerk,
-          useValue: { bekannt: signal(true), erneut: signal(false), schritt: signal(0) },
+          useValue: { bekannt: einfuehrungBekannt, erneut: signal(false), schritt: signal(0) },
         },
         {
           provide: AnmeldungService,
@@ -262,6 +264,20 @@ describe('Startseitenbearbeitung', () => {
     await fixture.whenStable();
     return { fixture, element, knopf };
   }
+
+  it('blendet die offene Einführung im Bearbeitungsmodus aus', async () => {
+    einfuehrungBekannt.set(false);
+    const fixture = TestBed.createComponent(Start);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.einfuehrung')).not.toBeNull();
+    const anpassen = [...element.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes(TEXTE.start.anpassen.knopf),
+    )!;
+    anpassen.click();
+    await fixture.whenStable();
+    expect(element.querySelector('.einfuehrung')).toBeNull();
+  });
 
   it('sendet lückenlose Positionen ab 1 nach Favorit setzen und nach unten', async () => {
     const { fixture, element, knopf } = await vorbereiten();

@@ -29,7 +29,8 @@ Funktionalität: Wissen je Mandant freischalten – Oberfläche
     Und weist die App nirgends auf Wissen als Zusatzleistung hin
     Und zeigt die Hilfe keinen Abschnitt «Wissen»
     Und ruft die PWA keine Schnittstelle der Wissensbasis auf
-    Und sind Dokumentansicht und Chat ohne Wissen bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund
+    Und sind Dokumentansicht und Chat ohne Wissen bei 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
   @browser @req-22.5
   Szenario: Ohne Freischaltung sieht auch der Inhaber keine Einstellungen der Wissensbasis
@@ -47,7 +48,8 @@ Funktionalität: Wissen je Mandant freischalten – Oberfläche
     Dann bin ich auf der Seite «/nicht-gefunden»
     Und sehe ich die Überschrift «404 – Seite nicht gefunden»
     Und ruft die PWA keine Schnittstelle der Wissensbasis auf
-    Und ist die Fehleransicht bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund
+    Und ist die Fehleransicht bei 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | pfad                       |

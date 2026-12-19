@@ -1,5 +1,5 @@
 # language: de
-@spec-02
+@spec-02 @infra-export-mail-testaufraeumen
 @req-15.3 @req-15.4 @req-15.6 @req-15.11
 Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
   Steuerantworten bleiben nicht persistiert; ihre Bewertung enthält keine Inhalte der Interaktion.

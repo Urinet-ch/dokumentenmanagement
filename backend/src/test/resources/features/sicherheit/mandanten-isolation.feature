@@ -87,14 +87,14 @@ Funktionalität: Isolationsmatrix der Webseiten-Erfassung (MandantenIsolationIT,
     Und enthält die letzte Antwort keine internen Details
 
   @req-1.4 @req-9.1
-  Szenariogrundriss: Referenzen sind auf Status, Liste und Details nur der eigenen Webseite bekannt
+  Szenariogrundriss: Referenzen und Dokumente sind nur für die eigene Webseite sichtbar
     Angenommen der Erfassungs-Schlüssel «A» für die Webseite «seite-1» im Mandanten «<mandant>» ist angelegt
     Und der Erfassungs-Schlüssel «B» für die Webseite «seite-2» im Mandanten «<mandant>» ist angelegt
     Wenn der Schlüssel «A» die Datei «referenz.pdf» mit Referenz «nur-seite-1» hochlädt
     Dann ist die letzte Antwort HTTP 202
     Wenn der Schlüssel «B» den Status der Referenz «nur-seite-1» abruft
     Dann ist die letzte Antwort HTTP 404 mit «NICHT_GEFUNDEN»
-    Und nennt das Dokument der Referenz «nur-seite-1» von «A» für «B» keine fremde Referenz
+    Und das Dokument der Referenz «nur-seite-1» von «A» bleibt für «B» unsichtbar
     Beispiele:
       | mandant |
       | urinet  |

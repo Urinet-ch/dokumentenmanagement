@@ -100,6 +100,17 @@ class SteuerSichtfilterIntegrationTest {
     }
 
     @Test
+    void gespeicherteMappenquellenWerdenNachAktuellerDokumentsichtGeprueft() {
+        var filter = filter(Set.of("treuhaender"));
+        assertThatCode(() -> filter.dokumentePruefen(2025, List.of(DOKUMENT_ID))).doesNotThrowAnyException();
+
+        dokumentSichtbar = false;
+        assertThatThrownBy(() -> filter.dokumentePruefen(2025, List.of(DOKUMENT_ID)))
+                .isInstanceOf(FachFehler.class);
+        assertThat(verweigerungen).contains(Aktion.A34);
+    }
+
+    @Test
     void verweigerungenWerdenMitDerJeweiligenAktionGemeldet() {
         freigabe = false;
         for (SteuerAktion aktion : List.of(SteuerAktion.A32, SteuerAktion.A33, SteuerAktion.A35)) {

@@ -3,6 +3,7 @@ package ch.urinet.archiv.benutzer.application;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -55,6 +56,10 @@ public interface IdentitaetsDienst {
         VERIFY_EMAIL, UPDATE_PASSWORD, CONFIGURE_TOTP
     }
 
+    enum Zielzustand {
+        VORHANDEN, NICHT_VORHANDEN, ANDERER_MANDANT, NICHT_EINDEUTIG
+    }
+
     record Benutzer(String id, String benutzername, String email, String vorname, String nachname,
                     boolean aktiv, Set<Rolle> rollen, Set<ErforderlicheAktion> aktionen,
                     boolean totp, boolean google, int passkeys) {
@@ -77,6 +82,9 @@ public interface IdentitaetsDienst {
         public String toString() {
             return "Benutzer[geschützt]";
         }
+    }
+
+    record Zugangserneuerung(int entferntePasskeys, Instant einladungSeit) {
     }
 
     record Neuanlage(String benutzername, String email, String vorname, String nachname) {
@@ -148,6 +156,14 @@ public interface IdentitaetsDienst {
 
     Benutzer benutzerLesen(String mandant, String id);
 
+    /** Prüft lesend, ob das Ziel fehlt, zum Mandanten gehört oder einem anderen Mandanten zugeordnet ist. */
+    Zielzustand zielzustandLesen(String mandant, String id);
+
+    /** Liefert die Archiv-Rollen eines Benutzers, nachdem dessen Mandantenzugehörigkeit geprüft wurde. */
+    default Set<Rolle> rollenLesen(String mandant, String id) {
+        return benutzerLesen(mandant, id).rollen();
+    }
+
     String anlegen(String mandant, Neuanlage benutzer, Rolle rolle);
 
     /** Für einen Vier-Augen-Antrag: Ein Benutzer ohne Archiv-Rolle erhält keinen Zugang zum Archiv. */
@@ -162,6 +178,9 @@ public interface IdentitaetsDienst {
     void aktionenHinzufuegen(String mandant, String id, Set<ErforderlicheAktion> aktionen);
 
     void einladen(String mandant, String id, Set<ErforderlicheAktion> aktionen, Duration gueltigkeit);
+
+    Zugangserneuerung zugangErneuern(String mandant, String id, Set<ErforderlicheAktion> aktionen,
+                                      Duration gueltigkeit);
 
     void sitzungenBeenden(String mandant, String id);
 

@@ -4,12 +4,14 @@ import ch.urinet.archiv.sicherheit.application.ApiTokenPruefung;
 import ch.urinet.archiv.sicherheit.application.GeheimnisHasher;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Die Attrappe für unbekannte Token-IDs hat dieselben Argon2-Parameter wie ein echter Hash (Req 2.5, Timing). */
 @QuarkusTest
+@Tag("spec-01")
+@Tag("req-2.5")
 class ApiTokenAttrappeTest {
 
     @Inject
@@ -19,17 +21,13 @@ class ApiTokenAttrappeTest {
     GeheimnisHasher hasher;
 
     @Test
-    void attrappeHatDieParameterDesHashers() {
+    void attrappeHatGleichesFormatWieDerHasher() {
         String attrappe = pruefung.attrappeBerechnen();
         String echt = hasher.hashen("probe");
 
-        // $argon2id$v=19$m=…,t=…,p=…$<salt>$<hash>: alles vor Salt und Hash muss gleich sein
-        assertThat(parameter(attrappe)).isEqualTo(parameter(echt)).startsWith("$argon2id$v=19$m=");
-        assertThat(attrappe.split("\\$")).hasSameSizeAs(echt.split("\\$"));
+        assertThat(attrappe).startsWith("hmac-sha256$v1$");
+        assertThat(echt).startsWith("hmac-sha256$v1$");
+        assertThat(attrappe).isNotEqualTo(echt);
         assertThat(attrappe).as("beim Start berechnet, danach unverändert").isSameAs(pruefung.attrappeBerechnen());
-    }
-
-    private static String parameter(String phc) {
-        return phc.substring(0, phc.lastIndexOf('$', phc.lastIndexOf('$') - 1));
     }
 }

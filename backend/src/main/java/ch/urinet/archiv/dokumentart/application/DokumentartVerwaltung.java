@@ -82,7 +82,8 @@ public class DokumentartVerwaltung {
                 !angaben.hat(Feld.KI_VORSCHLAG) || pflichtwert(angaben.kiVorschlag()),
                 angaben.hat(Feld.KI_FELDER) ? pflichtwert(angaben.kiFelder()) : List.of(),
                 angaben.hat(Feld.KI_HINWEISE) ? angaben.kiHinweise() : null,
-                angaben.hat(Feld.REIHENFOLGE) ? pflichtwert(angaben.reihenfolge()) : 0);
+                angaben.hat(Feld.REIHENFOLGE) ? pflichtwert(angaben.reihenfolge()) : 0,
+                angaben.hat(Feld.QR_REFERENZ_MUSTER) ? angaben.qrReferenzMuster() : null);
         pruefung.pruefen(art, art.kiFelder());
         if (repository.existiert(art.code())) {
             throw new FachFehler(Fehlercode.DOKUMENTART_EXISTIERT);
@@ -134,7 +135,8 @@ public class DokumentartVerwaltung {
                 angaben.hat(Feld.KI_VORSCHLAG) ? pflichtwert(angaben.kiVorschlag()) : bisher.kiVorschlag(),
                 angaben.hat(Feld.KI_FELDER) ? pflichtwert(angaben.kiFelder()) : bisher.kiFelder(),
                 angaben.hat(Feld.KI_HINWEISE) ? angaben.kiHinweise() : bisher.kiHinweise(),
-                angaben.hat(Feld.REIHENFOLGE) ? pflichtwert(angaben.reihenfolge()) : bisher.reihenfolge());
+                angaben.hat(Feld.REIHENFOLGE) ? pflichtwert(angaben.reihenfolge()) : bisher.reihenfolge(),
+                angaben.hat(Feld.QR_REFERENZ_MUSTER) ? angaben.qrReferenzMuster() : bisher.qrReferenzMuster());
         pruefung.pruefen(art, art.kiFelder());
         zielartenPruefen(art);
         if (!art.aufbewahrung().equals(bisher.aufbewahrung()) || art.gesetzlichePflicht() != bisher.gesetzlichePflicht()) {

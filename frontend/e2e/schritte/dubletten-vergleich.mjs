@@ -2,7 +2,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 import { dokumentAus } from '../hilfen/archiv-attrappe.mjs';
 import { DOKUMENTE } from '../hilfen/suche-attrappe.mjs';
 
@@ -88,7 +88,6 @@ Then('zeigt die Dokumentansicht die verknüpfte Fassung und den Anhang', async f
 });
 
 async function pruefen(welt, name, selektor) {
-  await welt.seite.evaluate(axe.source);
   const bildordner = process.env.DUBLETTEN_BILDER;
   if (bildordner) await mkdir(bildordner, { recursive: true });
   for (const breite of [375, 1280]) {
@@ -103,19 +102,17 @@ async function pruefen(welt, name, selektor) {
     }, breite);
     for (const [schema, farbschema] of [['hell', 'light'], ['dunkel', 'dark']]) {
       await welt.seite.emulateMedia({ colorScheme: farbschema });
-      const ergebnis = await welt.seite.evaluate(async () => ({
-        ueberlauf: [document.documentElement, document.querySelector('mat-sidenav-content')].some(
+      const ueberlauf = await welt.seite.evaluate(() =>
+        [document.documentElement, document.querySelector('mat-sidenav-content')].some(
           (element) => element.scrollWidth > element.clientWidth,
         ),
-        befunde: (await window.axe.run(document)).violations.map(({ id, nodes }) => ({
-          id, targets: nodes.map((node) => node.target),
-        })),
-      }));
+      );
+      const befunde = await axeBefunde(welt.seite, null);
       if (bildordner) {
         await welt.seite.screenshot({ path: join(bildordner, `${name}-${breite}-${schema}.png`), fullPage: true });
       }
-      assert.equal(ergebnis.ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
-      assert.deepEqual(ergebnis.befunde, [], `${schema}, ${breite}px: ${JSON.stringify(ergebnis.befunde)}`);
+      assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+      assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
       if (bildordner) {
         await welt.seite.locator(selektor).screenshot({
           path: join(bildordner, `${name}-ausschnitt-${breite}-${schema}.png`),
@@ -125,10 +122,10 @@ async function pruefen(welt, name, selektor) {
   }
 }
 
-Then('ist der Dublettenvergleich bei 375 und 1280 px in beiden Farbschemata barrierefrei', async function () {
+Then('ist der Dublettenvergleich bei 375 und 1280 px in beiden Farbschemata ohne Layoutfehler', async function () {
   await pruefen(this, 'dubletten', 'app-dubletten-vergleich .vergleich');
 });
 
-Then('ist die Dokumentansicht mit Verknüpfungen bei 375 und 1280 px in beiden Farbschemata barrierefrei', async function () {
+Then('ist die Dokumentansicht mit Verknüpfungen bei 375 und 1280 px in beiden Farbschemata ohne Layoutfehler', async function () {
   await pruefen(this, 'dokument', 'app-dokument-beziehungen');
 });

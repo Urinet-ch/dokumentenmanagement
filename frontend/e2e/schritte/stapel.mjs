@@ -41,6 +41,6 @@ Then('zeigt die Stapel-Seite den leeren Zustand', async function () {
   assert.deepEqual(this.stapelAnfragen, ['GET /api/v1/stapel']);
 });
 
-Then('ist die Seite «Stapel» ohne Überlauf und axe-Befund', async function () {
+Then('ist die Seite «Stapel» ohne Überlauf und Sichtbefund', async function () {
   await ohneUeberlaufUndAxe(this, 'stapel', process.env.STAPEL_BILDER ?? '');
 });

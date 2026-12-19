@@ -1,8 +1,9 @@
 # Anhang «Scan-Eingang»
 
-> **Entwurf, gemäss Design; Umsetzung in Arbeit.** Dieser Anhang ergänzt die
-> [Verfahrensbeschreibung «Erfassen und Archivieren»](../verfahrensbeschreibung.md).
-> Es werden keine Betriebsadressen oder Zugangsdaten festgehalten.
+> **Stand 11.12.2026.** Empfang, Verarbeitung und Stapelansicht sind implementiert. Die Einrichtung
+> des Scanners und der produktive Übertragungsweg sind noch separat nachzuweisen. Dieser Anhang ergänzt
+> die [Verfahrensbeschreibung «Erfassen und Archivieren»](../verfahrensbeschreibung.md); er enthält keine
+> Betriebsadressen oder Zugangsdaten.
 
 ## Ablauf vom Scanner bis zum Dokument
 
@@ -28,6 +29,11 @@ Dublettenprüfung, Verarbeitung mit Vorschlägen und Prüfung durch eine berecht
 Dateiname des Scanners wird nicht zum Dokument-Dateinamen. Die Person bestätigt, verknüpft oder verwirft das
 Dokument; erst danach folgt die normale Archivierung.
 
+Der Scan-Eingang ist ein eigener, authentisierter Übertragungsweg. Er ist nicht mit der lokalen Handy-Warteschlange
+gleichzusetzen: Aufnahmen ohne Anmeldung werden erst nach ausdrücklicher Übernahme durch eine angemeldete Person
+einem Benutzer und Mandanten zugeordnet oder hochgeladen. Ohne Entscheid findet kein Upload statt; siehe
+[Verfahrensbeschreibung](../verfahrensbeschreibung.md).
+
 Solange Dokumente des Stapels noch nicht entschieden sind, bleibt das Original im Eingang ungesperrt. Sind alle
 entschieden und mindestens eines archiviert, wird das Original unverändert kopiert, seine Prüfsumme verglichen
 und es bei gesetzlicher Aufbewahrungspflicht bis zur spätesten Frist gesperrt. Seiten verworfener Dokumente bleiben
@@ -42,4 +48,11 @@ Es enthält weder Dokumentinhalte noch Dateinamen. Die Bilanz muss die Gesamtsei
 eine Seite kann nicht stillschweigend entfallen. Entfernte Leerseiten bleiben im Original. Als leer eingestufte
 Seiten mit messbarem Tintenanteil über null und unter der Leerschwelle werden als «knapp leer» gekennzeichnet.
 
-Die Anzeige von Stapelstatus, Protokoll und Seitenvorschau in der Web-App ist gemäss Design in Umsetzung.
+## Stapelansicht
+
+Die Web-App bietet eine Liste der Stapel sowie deren Status, Empfangsangaben, Profil, Seitenbilanz,
+Meldungen und Seitenzuordnung zu erzeugten Dokumenten. Sie zeigt eine Seitenvorschau des Originals.
+Berechtigte Personen mit A26 können angehaltene Stapel erneut analysieren oder als ein Dokument übernehmen.
+Die Anzeige und Bearbeitung folgen den Rechten A25 und A26; ein Treuhänder kann lesen, aber keine
+Bearbeitungsaktion ausführen. Die Ansicht zeigt keine Dateiinhalte ausser der ausdrücklich angeforderten
+Seitenvorschau. Die Bereitstellung im produktiven Betrieb ist damit nicht belegt.

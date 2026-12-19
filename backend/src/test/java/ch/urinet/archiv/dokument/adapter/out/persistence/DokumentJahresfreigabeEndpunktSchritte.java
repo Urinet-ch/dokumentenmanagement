@@ -6,6 +6,8 @@ import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.ablage.domain.DateiSchluessel;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.ki.chat.TestChatAgent;
+import ch.urinet.archiv.ki.domain.chat.ChatEreignis;
 import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.StapelRundlaufPdf;
@@ -30,10 +32,14 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Ende-zu-Ende-Gegenproben der Jahresfreigabe an den Dokument-, Such- und Wissensendpunkten. */
 public class DokumentJahresfreigabeEndpunktSchritte {
@@ -59,6 +65,9 @@ public class DokumentJahresfreigabeEndpunktSchritte {
 
     @Inject
     KonfigurationCache konfigurationCache;
+
+    @Inject
+    TestChatAgent chatAgent;
 
     private UUID dokument2025;
     private UUID dokument2026;
@@ -88,6 +97,21 @@ public class DokumentJahresfreigabeEndpunktSchritte {
 
     @Angenommen("eine private Dokument-Jahresfreigabe-Prüfung mit synthetischen Daten ist vorbereitet")
     public void vorbereiten() throws Exception {
+        for (int jahr : List.of(JAHR_1, JAHR_2)) {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement abfrage = verbindung.prepareStatement(
+                         "select widerrufen_am is null from " + SCHEMA
+                                 + ".steuer_jahresfreigabe where jahr = ? and treuhaender_id = ? "
+                                 + "order by id desc limit 1")) {
+                abfrage.setInt(1, jahr);
+                abfrage.setString(2, TREUHAENDER);
+                try (ResultSet ergebnis = abfrage.executeQuery()) {
+                    if (ergebnis.next() && ergebnis.getBoolean(1)) {
+                        widerrufen(jahr);
+                    }
+                }
+            }
+        }
         dokument2025 = UUID.randomUUID();
         dokument2026 = UUID.randomUUID();
         wissensseite = UUID.randomUUID();
@@ -119,6 +143,14 @@ public class DokumentJahresfreigabeEndpunktSchritte {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
         if (jahr == JAHR_1) freigegeben = true;
         else freigegeben2026 = true;
+    }
+
+    @Angenommen("der Testagent verwendet das für 2025 markierte Dokument")
+    public void chatDokument() {
+        chatAgent.folge(List.of(new ChatEreignis.WerkzeugStart("dokument_zeigen"),
+                new ChatEreignis.WerkzeugErgebnis("dokument_zeigen", Map.of(),
+                        List.of(new ChatEreignis.QuellDokument(dokument2025, "Synthetischer Titel")),
+                        Optional.empty()), new ChatEreignis.Text("Antwort eins"), new ChatEreignis.Ende(10, 2)));
     }
 
     @Wenn("das erste Dokument zusätzlich für das Jahr {int} bestätigt markiert wird")
@@ -223,54 +255,80 @@ public class DokumentJahresfreigabeEndpunktSchritte {
         }
     }
 
-    @After("@req-2.32")
-    public void aufraeumen() throws SQLException {
-        if (freigegeben) {
-            Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                    .post("/api/v1/steuer/jahresfreigaben/" + JAHR_1 + "/" + TREUHAENDER + "/widerrufen");
-            assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
-            freigegeben = false;
-        }
-        if (freigegeben2026) {
-            Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                    .post("/api/v1/steuer/jahresfreigaben/" + JAHR_2 + "/" + TREUHAENDER + "/widerrufen");
-            assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
-            freigegeben2026 = false;
-        }
-        if (!vorbereitet) {
-            return;
-        }
-        transaktionMitTriggernAus(
-                new Cleanup("delete from " + SCHEMA + ".wissensseite_quelle where seite_id = ?", wissensseite),
-                new Cleanup("delete from " + SCHEMA + ".wissensseite_dokument where seite_id = ?", wissensseite),
-                new Cleanup("delete from " + SCHEMA + ".wissensseite where id = ?", wissensseite));
-        if (stapel != null) {
-            transaktionMitTriggernAus(new Cleanup("delete from " + SCHEMA + ".stapel_seite where stapel_id = ?", stapel));
-        }
-        Testdokumente.loeschen(datenbank.get(), MANDANT,
-                List.of(dokument2025, dokument2026, dokumentOhneMarkierung));
-        transaktionMitTriggernAus(
-                new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", lauf2025),
-                new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", lauf2026),
-                new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", laufOhneMarkierung),
-                new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", laufOhneDokument),
-                new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", parallelLauf),
-                new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelle2025),
-                new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelle2026),
-                new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelleOhneMarkierung),
-                new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelleOhneDokument));
-        if (stapel != null) {
-            transaktionMitTriggernAus(new Cleanup("delete from " + SCHEMA + ".stapel where id = ?", stapel));
-        }
-        if (stapelSchluessel != null) {
-            TestAblage.loeschen(MANDANT, stapelSchluessel, stapelSchluessel::equals);
-        }
-        if (konfigurationsversion > 0) {
-            transaktionMitTriggernAus(new Cleanup("delete from " + SCHEMA
-                    + ".konfiguration_version where version = ?", konfigurationsversion));
-            konfigurationCache.invalidieren(new MandantCode(MANDANT));
-        }
-        ablage.loeschenEingang(new MandantCode(MANDANT), ABLAGEJAHR, dokument2025);
+    @After("@infra-jahresfreigabe-endpunkt-testaufraeumen")
+    public void aufraeumen() {
+        assertAll("Jahresfreigabe-Szenario zurücksetzen",
+                () -> {
+                    if (freigegeben) {
+                        testfreigabeWiderrufen(JAHR_1);
+                        freigegeben = false;
+                    }
+                },
+                () -> {
+                    if (freigegeben2026) {
+                        testfreigabeWiderrufen(JAHR_2);
+                        freigegeben2026 = false;
+                    }
+                },
+                () -> {
+                    if (vorbereitet) {
+                        assertAll("Testdaten entfernen",
+                                () -> transaktionMitTriggernAus(
+                                        new Cleanup("delete from " + SCHEMA + ".wissensseite_quelle where seite_id = ?", wissensseite),
+                                        new Cleanup("delete from " + SCHEMA + ".wissensseite_dokument where seite_id = ?", wissensseite),
+                                        new Cleanup("delete from " + SCHEMA + ".wissensseite where id = ?", wissensseite)),
+                                () -> {
+                                    if (stapel != null) {
+                                        transaktionMitTriggernAus(new Cleanup("delete from " + SCHEMA
+                                                + ".stapel_seite where stapel_id = ?", stapel));
+                                    }
+                                },
+                                () -> Testdokumente.loeschen(datenbank.get(), MANDANT,
+                                        Stream.of(dokument2025, dokument2026, dokumentOhneMarkierung)
+                                                .filter(Objects::nonNull).toList()),
+                                () -> transaktionMitTriggernAus(
+                                        new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", lauf2025),
+                                        new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", lauf2026),
+                                        new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", laufOhneMarkierung),
+                                        new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", laufOhneDokument),
+                                        new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", parallelLauf),
+                                        new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelle2025),
+                                        new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelle2026),
+                                        new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelleOhneMarkierung),
+                                        new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelleOhneDokument)),
+                                () -> {
+                                    if (stapel != null) {
+                                        transaktionMitTriggernAus(new Cleanup("delete from " + SCHEMA
+                                                + ".stapel where id = ?", stapel));
+                                    }
+                                },
+                                () -> {
+                                    if (stapelSchluessel != null) {
+                                        TestAblage.loeschen(MANDANT, stapelSchluessel, stapelSchluessel::equals);
+                                    }
+                                },
+                                () -> {
+                                    if (konfigurationsversion > 0) {
+                                        transaktionMitTriggernAus(new Cleanup("delete from " + SCHEMA
+                                                + ".konfiguration_version where version = ?", konfigurationsversion));
+                                    }
+                                },
+                                () -> {
+                                    if (konfigurationsversion > 0) konfigurationCache.invalidieren(new MandantCode(MANDANT));
+                                },
+                                () -> {
+                                    if (dokument2025 != null) {
+                                        ablage.loeschenEingang(new MandantCode(MANDANT), ABLAGEJAHR, dokument2025);
+                                    }
+                                });
+                    }
+                });
+    }
+
+    private void testfreigabeWiderrufen(int jahr) {
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .post("/api/v1/steuer/jahresfreigaben/" + jahr + "/" + TREUHAENDER + "/widerrufen");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
     }
 
     private void transaktionMitTriggernAus(Cleanup... befehle) throws SQLException {

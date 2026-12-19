@@ -80,14 +80,14 @@ class EinladungVersandpfadeTest {
             var vorher = ablauf(mandant, benutzer);
             Instant vorAufruf = Instant.now();
             thread.submit(() -> kontext.mit(mandant, () ->
-                    zuruecksetzen.ausfuehren(mandant, akteur, benutzer, false, Optional.empty())))
+                    zuruecksetzen.ausfuehren(mandant, akteur, benutzer, Optional.empty())))
                     .get(30, TimeUnit.SECONDS);
             var nachErfolg = ablauf(mandant, benutzer);
             pruefeNeuerAblauf(vorher, nachErfolg, vorAufruf);
 
             versandFehler.set(true);
             assertThatThrownBy(() -> thread.submit(() -> kontext.mit(mandant, () ->
-                    zuruecksetzen.ausfuehren(mandant, akteur, benutzer, false, Optional.empty())))
+                    zuruecksetzen.ausfuehren(mandant, akteur, benutzer, Optional.empty())))
                     .get(30, TimeUnit.SECONDS)).hasCauseInstanceOf(IllegalStateException.class);
             assertThat(ablauf(mandant, benutzer)).isEqualTo(nachErfolg);
         });
@@ -138,7 +138,7 @@ class EinladungVersandpfadeTest {
             var vorher = ablauf(mandant, benutzer);
             speicherFehler.set(true);
             assertThatThrownBy(() -> thread.submit(() -> kontext.mit(mandant, () ->
-                    zuruecksetzen.ausfuehren(mandant, akteur, benutzer, false, Optional.empty())))
+                    zuruecksetzen.ausfuehren(mandant, akteur, benutzer, Optional.empty())))
                     .get(30, TimeUnit.SECONDS))
                     .hasRootCauseInstanceOf(IllegalStateException.class)
                     .hasStackTraceContaining("Einladungsablauf nicht gespeichert")

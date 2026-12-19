@@ -2,7 +2,7 @@
 @spec-06
 Funktionalität: Bestehende Inhaber vor der Migration dokumentieren
 
-  @req-6.3 @req-6.5 @req-9.4 @inhaber-uebernahme
+  @req-6.3 @req-6.5 @req-9.4 @inhaber-uebernahme @infra-inhaber-uebernahme-testdaten
   Szenario: Ein bestehender Inhaber wird ohne Änderung in Keycloak einmalig dokumentiert und übernommen
     Angenommen ein bestehender Inhaber hat noch keinen dokumentierten Rollenvorgang
     Wenn der Betreiber die bestehende Inhaberrolle prüft und dokumentiert

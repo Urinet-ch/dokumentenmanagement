@@ -50,6 +50,15 @@ Funktionalität: Metadaten bearbeiten und Versionen in der Dokumentansicht
     Dann zeigt das Info-Symbol den Hinweis «Mehrere mit Komma trennen.»
 
   @req-10.1
+  Szenario: Das Geschäftsjahr-Feld im Metadatenformular ist bei 375 und 1280 px barrierefrei
+    Angenommen ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und ich die Suche über das Menü öffne
+    Wenn ich nach «Seedorf» suche
+    Und ich den Treffer «Rechnung Vereinsfest Seedorf» öffne
+    Und ich den Knopf «Metadaten bearbeiten» wähle
+    Dann ist das Feld «Geschäftsjahr» im Formular bei 375 und 1280 px in beiden Farbschemata barrierefrei
+
+  @req-10.1
   Szenario: Beim Artwechsel auf eine Art ohne Zusatzfelder geht kein Zusatzwert der alten Art mit
     Angenommen ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und ich die Suche über das Menü öffne
@@ -84,7 +93,7 @@ Funktionalität: Metadaten bearbeiten und Versionen in der Dokumentansicht
     Dann sehe ich die Dokumentansicht von «Rechnung Vereinsfest Seedorf»
     Und bietet die Dokumentansicht «Metadaten bearbeiten» nicht an
 
-  @req-14.6
+  @req-14.6 @infra-ablage-testaufraeumen
   Szenario: Auf dem Handy zeigt die Dokumentansicht das Vorschaubild der ersten Seite statt des PDF-Links
     Angenommen das Browserfenster ist 375 Pixel breit
     Und ich bin als «mitarbeiter» im Mandanten «urinet» angemeldet

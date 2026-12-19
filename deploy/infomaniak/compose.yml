@@ -1,16 +1,75 @@
 # UriNet Archiv auf der Infomaniak-VPS (Aufgabe 1.9; design.md «Betrieb auf der VPS», «Stufen der Plattform»).
-# Stufe A: API, PWA und Worker in einem Container (archiv.rolle=api,worker). Deploy nur über
+# Stufe B: API, PWA und Worker in einem Container (archiv.rolle=api,worker). Deploy erst beim Wechsel über
 # .github/workflows/infomaniak-deploy.yml; das Bundle bringt archiv:<sha>, archiv:db-<version> und archiv:kc-<version>
 # mit, deploy-app.sh setzt daraus archiv:current, archiv:db-current und archiv:kc-current.
-# Secrets nur als Dateien unter /run/secrets (tech.md Regel 7), je Dienst nur die eigenen.
-# Speicherbudget Stufe A (tech.md, Req 16.18): mit SFTP höchstens 2144 MiB und 1.6 CPU (E11, entschieden am 28.11.2026).
-# Aktuelle Limits: api 1024m / 0.6 CPU, db 256m / 0.3 CPU, kc 768m / 0.6 CPU, sftp 96m / 0.1 CPU.
+# Secrets nur als Dateien unter /run/secrets (tech.md Regel 7), je Dienst nur die eigenen. Der einmalige Migrationslauf
+# nutzt das API-Limit; der Betriebsweg muss den bisherigen API-Container vor der Migration anhalten, danach warten neue
+# API/Worker auf den erfolgreichen Abschluss.
+# Speicherbudget Stufen A und B: höchstens 3040 MiB und 1.7 CPU (Entscheid Fabian 12.12.2026; zuvor 2400 MiB).
+# Deklarierte Summe inkl. Migration: 4064 MiB; gleichzeitige Spitze: 3040 MiB / 1.7 CPU.
+# Das Deploy-Gate muss auf 3040 MiB aktualisiert werden (Patch in docs/betrieb/speicherbudget-deploy-workflow.diff).
+# API und Migration 1024m / 0.2 CPU, Werkzeugdienst 1024m / 0.5 CPU, db 256m / 0.3 CPU,
+# kc 640m / 0.6 CPU, sftp 96m / 0.1 CPU; API und Migration laufen nicht gleichzeitig.
+# Geändert 11.12.2026 (Messung 31.3: API unter OCR-Last bei 640m wegen Speichermangel beendet): API 640m auf 768m,
+# kc 768m auf 640m (gemessene Spitze 347 MiB); Summe unverändert.
 # Historisch: bis 21.11.2026 galten 1000 MiB / 0.75 CPU; danach 1150 MiB / 0.75 CPU.
 # Die erste Messung (Spitzen unter Last: api 309, db 66, kc 358 MiB) und der OOM der API bei der ersten Verarbeitung
-# am 13.11.2026 begründeten die früheren Erhöhungen. Der Deploy-Workflow prüft die aktuellen Grenzen vor dem Bundle.
+# am 13.11.2026 begründeten die früheren Erhöhungen. Der Deploy-Workflow prüft noch die frühere Speichergrenze.
 name: archiv
 
 services:
+  migration:
+    image: archiv:current
+    restart: "no"
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+      # Der Start legt das Verzeichnis für Uploads an (quarkus.http.body.uploads-directory), auch ohne HTTP-Server;
+      # bei read_only scheitert er ohne beschreibbares Arbeitsverzeichnis mit Exit 3 (Deploy 10.12.2026)
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    mem_limit: 1024m
+    cpus: 0.2
+    init: true
+    command:
+      - java
+      - -Djava.util.logging.manager=org.jboss.logmanager.LogManager
+      - -Xmx384m
+      - -XX:MaxMetaspaceSize=192m
+      - -XX:ReservedCodeCacheSize=32m
+      - -Xss512k
+      - -XX:+UseSerialGC
+      - -XX:+ExitOnOutOfMemoryError
+      - -Darchiv.secrets.pflicht=archiv_db_app
+      - -jar
+      - /deployments/quarkus-run.jar
+      - datenbank
+      - migrieren
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
+      ARCHIV_ROLLE: migration
+      ARCHIV_TSA_DIENSTE: sgpki,freetsa
+      ARCHIV_STUFE: B
+      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-
+      JAVA_OPTS_APPEND: >-
+        -Djava.util.logging.manager=org.jboss.logmanager.LogManager
+        -Xmx384m -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=32m
+        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+    secrets:
+      - archiv_db_app
+      - archiv_db_owner
+      - archiv_data_key
+      - archiv_data_key_vorher
+      - namenssperre_salz
+    networks:
+      intern: {}
+      migration-ausgang: {}
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     image: archiv:current
     restart: unless-stopped
@@ -26,48 +85,49 @@ services:
         source: arbeit
         target: /var/lib/archiv/arbeit
       - type: volume
+        source: ocr_arbeit
+        target: /var/lib/archiv/arbeit/ocr
+      - type: volume
         source: eingang
         target: /srv/eingang
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    # api 1024m (23.11.2026, VPS auf 4 GB erweitert): Heap von 112m auf 384m (der Deploy am 22.11.2026 kam nicht gesund;
-    # Heap 112m war für die gewachsene Anwendung zu knapp, ExitOnOutOfMemoryError), Metaspace 192m und Codecache 32m bleiben
+    # Stufen A und B: API 1024m / 0.2 CPU und Werkzeugdienst 1024m / 0.5 CPU; zusammen mit den anderen Diensten
+    # höchstens 3040 MiB / 1.7 CPU gleichzeitig (Entscheid Fabian 12.12.2026).
+    # Die JVM-Höchstwerte für Heap, Metaspace und Codecache liegen bei zusammen 608 MiB.
     mem_limit: 1024m
-    cpus: 0.6
+    cpus: 0.2
     init: true
     environment:
       # Keine Geheimnisse: nur Adressen und Stufenwerte
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
       ARCHIV_ROLLE: api,worker
-      ARCHIV_SCAN_MANDANTEN: scan-urinet=urinet
-      # Stufe A: ein Platz im Worker (tech.md «Speicherbudget Stufe A», design.md «Stufen der Plattform»), damit OCR
+      ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: ${ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM:-urinet}
+      ARCHIV_SCAN_MANDANTEN: ${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}
+      # Stufen A und B: ein Platz im Worker (tech.md «Plattform und Betrieb», design.md «Stufen der Plattform»), damit OCR
       # und KI-Vorschlag (Rendern, Swiss QR Code) nicht gleichzeitig Heap belegen
       ARCHIV_WORKER_PARALLEL: "1"
       MALLOC_ARENA_MAX: "2"
-      # Stufe A (Req 6.11, entschieden von Fabian am 09.11.2026): ohne archiv.stufe gilt B, und der Start bricht mit dem
-      # Präfix der Stufe A ab. Sperren unter archiv/ und manifest/ höchstens 1 Tag, damit die Test-Buckets beim Wechsel
-      # auf Stufe B (Aufgabe 5.11) ohne Bypass-Header löschbar sind; manifest/ bleibt COMPLIANCE. DeployStufeTest prüft
-      # diese Werte in der CI gegen die Startprüfung.
-      ARCHIV_STUFE: A
-      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-a-
-      ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
-      ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D
+      # Produktive Sperren ohne Höchstfrist; manifest/ bleibt COMPLIANCE (Req 6.11, 15.4).
+      ARCHIV_STUFE: B
+      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-
       # Interner Admin-Zugang (Spec 06, 19.3); das Dienstkonto-Secret wird nur als Datei eingehängt.
-      ARCHIV_KEYCLOAK_ADMIN_URL: http://kc:8080
+      ARCHIV_KEYCLOAK_ADMIN_URL: http://kc-intern:8080
       # Zeitstempeldienste des Manifests (Req 15.3, 15.11; 4.9-E1): zuerst der Hauptdienst (TSA der Swiss Government
       # PKI), dann der zweite Dienst; Endpunkte, Policy-OIDs und CAs stehen in application.properties. Ohne Dienst
       # startet prod nicht, mit nur einem warnt der Start (TsaStartpruefung); DeployStufeTest prüft die zwei Dienste.
       ARCHIV_TSA_DIENSTE: sgpki,freetsa
-      # Empfänger der Benachrichtigungen an den Inhaber (Aufgabe 5.6, Entscheid Fabian 14.11.2026): keine Geheimnisse, aus
-      # der .env des Bundles (der Deploy schreibt sie aus der GitHub-Variable gleichen Namens); leer heisst nur Log
+      # Empfänger der Benachrichtigungen an den Inhaber (Aufgabe 5.6, Entscheid Fabian 14.11.2026): aus der .env
+      # des Bundles (der Deploy schreibt sie aus dem Secret gleichen Namens und bricht ohne Wert ab)
       ARCHIV_ALARM_EMPFAENGER_URINET: ${ARCHIV_ALARM_EMPFAENGER_URINET:-}
+      # Spec 02, Req 1.4: Kennung im obersten Authentication-Results des Empfangsservers (Hostpoint)
+      ARCHIV_MAIL_AUTHSERV_ID: mxin-hosts.mail.hostpoint.ch
+      ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV: ${ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV:-false}
       # Domain des Mandanten VHF/GSK für das Branding (Aufgabe 10.3, Vorschlag 17.11.2026): dieselbe Variable soll später
       # der Router des Hosts lesen (vorerst keiner, siehe Labels unten); Standard ist der Platzhalter-Name
       ARCHIV_BRANDING_VHF_GSK_DOMAIN: ${ARCHIV_HOST_VHF_GSK:-archiv-vhf-gsk.apps.urinet.ch}
-      # Quelladresse für Prüfgrenze und Absenderprüfung (Review PR #258): X-Real-Ip von Traefik gilt nur, wenn der Peer in
-      # diesem Netz liegt. Standard: der Adressbereich der Docker-Bridge-Netze (kein Betriebsdetail); ein engeres Netz
-      # kommt über ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE in der .env des Bundles
-      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:-172.16.0.0/12}
+      # Quelladresse für Prüfgrenze und Absenderprüfung (Review PR #258): nur das enge Traefik-Netz ist vertrauenswürdig.
+      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}
       QUARKUS_DATASOURCE_JDBC_MAX_SIZE: "8"
       # Metaspace 192m (15.11.2026, Messung im PR fix/metaspace-messung): schon im Leerlauf 111 MiB committed, nach dem
       # ersten Jahresexport samt Mailversand 118 MiB (Plateau, danach rund 25 KiB je Export); mit 112m beendet sich die
@@ -78,24 +138,29 @@ services:
         -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
-      - archiv_db_owner
       - s3_app_zugang_id
       - s3_app_zugang_geheimnis
       - infomaniak_ai_token
       - archiv_manifest_key
       # Spec 02 (Mail-Eingang): leer, solange das Geheimnis ARCHIV_DATA_KEY fehlt; dann ruht der Mail-Eingang
+      - archiv_data_key_vorher
       - archiv_data_key
       # Aufgabe 5.6: Passwort des Postfachs archiv@urinet.ch für den Versand; leer, solange ARCHIV_SMTP_PASSWORT fehlt
       - archiv_smtp_passwort
       # Spec 06, 19.7 (Namenssperre, Weg A): 32 Zufallsbytes in Base64, dauerhaft; ein Austausch macht Sperren unprüfbar
       - namenssperre_salz
+      # Eigener HMAC-Pepper für API-Tokens und Webseiten-Schlüssel (GitHub-Secret ARCHIV_API_TOKEN_PEPPER)
+      - archiv_api_token_pepper
       - keycloak_verwaltung_secret
     networks:
       intern: {}
+      werkzeuge: {}
       web-archiv: {}
     depends_on:
       db:
         condition: service_healthy
+      migration:
+        condition: service_completed_successfully
       # Startreihenfolge beim Deploy. Beim Neustart der VPS startet Docker die Container ohne depends_on; war Keycloak
       # beim Start der API nicht erreichbar, bleibt ihre Readiness DOWN, und sie beendet sich nach 5 Minuten mit
       # Exit-Code 75 (OIDC-Wächter); restart: unless-stopped startet sie neu (entschieden von Fabian am 11.11.2026).
@@ -103,6 +168,8 @@ services:
         condition: service_healthy
       # SFTP legt die gemeinsame Volume-Wurzel vor dem API-Start mit uid 10001 an.
       sftp:
+        condition: service_healthy
+      werkzeuge:
         condition: service_healthy
     healthcheck:
       # Readiness: Datenbank (Agroal, DatenbankBereitschaft), Mandanten-Schemas migriert (SchemaBereitschaftCheck) und
@@ -112,7 +179,7 @@ services:
         - bash
         - -c
         - >-
-          exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /q/health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && head -n1 <&3 | grep -q ' 200 '
+          exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /q/health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && head -n1 <&3 | grep -q ' 200 '
       interval: 15s
       timeout: 5s
       retries: 4
@@ -134,6 +201,11 @@ services:
       traefik.http.middlewares.archiv-drossel.ratelimit.average: "10"
       traefik.http.middlewares.archiv-drossel.ratelimit.period: 1s
       traefik.http.middlewares.archiv-drossel.ratelimit.burst: "50"
+      # Je Verbindungsadresse: pro Client bis zu vier Statusabfragen, ein Mehrdatei-Upload, ein Handy-Upload
+      # und ein Chat-Stream. 24 Plätze decken drei solche Kombinationen plus drei weitere Anfragen ab.
+      # Tiefe 0 nutzt den direkten Peer; bei einem vorgeschalteten Proxy muss die Adressstrategie geprüft werden.
+      traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.amount: "24"
+      traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.ipstrategy.depth: "0"
       traefik.http.middlewares.archiv-drossel-health.ratelimit.average: "2"
       traefik.http.middlewares.archiv-drossel-health.ratelimit.period: 1s
       traefik.http.middlewares.archiv-drossel-health.ratelimit.burst: "10"
@@ -180,7 +252,7 @@ services:
       traefik.http.routers.archiv-api.entrypoints: websecure
       traefik.http.routers.archiv-api.tls.certresolver: le
       traefik.http.routers.archiv-api.service: archiv
-      traefik.http.routers.archiv-api.middlewares: archiv-sts,archiv-drossel
+      traefik.http.routers.archiv-api.middlewares: archiv-sts,archiv-drossel,archiv-api-gleichzeitig
       # PWA: alles ausser /api/, /q/ und /public/ (Readiness und Kennzahlen bleiben intern, Req 16.4)
       traefik.http.routers.archiv.rule: Host(`archiv.apps.urinet.ch`) && !PathPrefix(`/api/`) && !PathPrefix(`/q/`) && !PathPrefix(`/public/`)
       traefik.http.routers.archiv.entrypoints: websecure
@@ -208,6 +280,7 @@ services:
     security_opt: [no-new-privileges]
     mem_limit: 96m
     cpus: 0.1
+    pids_limit: 64
     init: true
     environment:
       ARCHIV_SFTP_AELTERE_VERFAHREN: ssh-rsa
@@ -219,7 +292,6 @@ services:
         source: eingang
         target: /srv/eingang
     networks:
-      intern: {}
       web-archiv: {}
     labels:
       traefik.enable: "true"
@@ -254,6 +326,7 @@ services:
     security_opt: [no-new-privileges]
     mem_limit: 256m
     cpus: 0.3
+    pids_limit: 64
     stop_grace_period: 60s
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/archiv_db_postgres
@@ -298,13 +371,16 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     # Keycloak: gemessen 332 von 400 MiB (21.11.2026), nur 68 MiB Luft; 550m für gut 200 MiB Puffer (Entscheid Fabian)
-    mem_limit: 768m
+    # 11.12.2026: Limit 640m, gemessene Spitze 347 MiB mit Werkzeug-Dienst (Messung 31.3).
+    mem_limit: 640m
     cpus: 0.6
     environment:
       KC_DB_URL: jdbc:postgresql://db:5432/keycloak
       ARCHIV_BASIS_URL: ${ARCHIV_BASIS_URL:-}
       KC_DB_USERNAME: keycloak
       KC_DB_POOL_MAX_SIZE: "8"
+      ARCHIV_KC_INTERN_NAME: kc-intern
+      KC_SERVER: http://kc-intern:8080
       KC_HOSTNAME: https://archiv-auth.apps.urinet.ch
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
@@ -326,7 +402,8 @@ services:
       - google_client_id
       - google_client_secret
     networks:
-      intern: {}
+      intern:
+        aliases: [kc-intern]
       web-archiv: {}
     depends_on:
       db:
@@ -364,9 +441,41 @@ services:
       traefik.http.routers.archiv-auth.service: archiv-auth
       traefik.http.routers.archiv-auth.middlewares: archiv-auth-sts,archiv-auth-drossel
 
+  werkzeuge:
+    image: ${ARCHIV_WERKZEUGE_IMAGE:-archiv:werkzeuge-current}
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    volumes:
+      - type: volume
+        source: ocr_arbeit
+        target: /work
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    mem_limit: 1024m
+    cpus: 0.5
+    pids_limit: 64
+    init: true
+    networks:
+      werkzeuge: {}
+    healthcheck:
+      test: [CMD, python3, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2).read()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
 networks:
   intern:
     name: archiv_intern
+    driver: bridge
+    internal: true
+  migration-ausgang:
+    driver: bridge
+  werkzeuge:
+    name: archiv_werkzeuge
     driver: bridge
     internal: true
   # Wird im Infra-Repo angelegt und nur von Traefik und dem Archiv verwendet.
@@ -375,10 +484,12 @@ networks:
 
 volumes:
   daten:
-    name: archiv_daten
+    name: archiv_daten_b
   # Arbeitsverzeichnis der API (flüchtig): Docker übernimmt beim ersten Anlegen Besitzer 10001 aus dem Image
   arbeit:
-    name: archiv_arbeit
+    name: archiv_arbeit_b
+  ocr_arbeit:
+    name: archiv_ocr_arbeit_b
   # Scan-Eingang (flüchtig): Dateien dort sind noch nicht vom Worker übernommen und werden nicht gesichert.
   eingang:
     name: archiv_eingang
@@ -386,6 +497,8 @@ volumes:
 secrets:
   archiv_db_app:
     file: ./secrets/archiv_db_app
+  archiv_api_token_pepper:
+    file: ./secrets/archiv_api_token_pepper
   archiv_db_owner:
     file: ./secrets/archiv_db_owner
   s3_app_zugang_id:
@@ -398,6 +511,8 @@ secrets:
     file: ./secrets/archiv_manifest_key
   archiv_data_key:
     file: ./secrets/archiv_data_key
+  archiv_data_key_vorher:
+    file: ./secrets/archiv_data_key_vorher
   archiv_smtp_passwort:
     file: ./secrets/archiv_smtp_passwort
   namenssperre_salz:

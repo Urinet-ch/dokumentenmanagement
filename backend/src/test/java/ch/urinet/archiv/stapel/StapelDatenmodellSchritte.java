@@ -9,6 +9,7 @@ import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class StapelDatenmodellSchritte {
 
@@ -91,15 +93,15 @@ public class StapelDatenmodellSchritte {
     }
 
     @After
-    public void testdatenEntfernen() throws SQLException {
+    public void testdatenEntfernen() {
         if (!testmandantenBereit) {
             return;
         }
-        for (MandantCode mandant : List.of(MANDANT_A, MANDANT_B)) {
-            loeschen(mandant, "stapel_seite", "stapel_id", mandant.equals(MANDANT_A) ? stapelA : stapelB);
-            loeschen(mandant, "dokument", "id", mandant.equals(MANDANT_A) ? dokumentA : dokumentB);
-            loeschen(mandant, "stapel", "id", mandant.equals(MANDANT_A) ? stapelA : stapelB);
-        }
+        assertAll("Stapel-Testdaten entfernen", List.of(MANDANT_A, MANDANT_B).stream().<Executable>map(mandant -> () ->
+                assertAll("Mandant zurücksetzen",
+                        () -> loeschen(mandant, "stapel_seite", "stapel_id", mandant.equals(MANDANT_A) ? stapelA : stapelB),
+                        () -> loeschen(mandant, "dokument", "id", mandant.equals(MANDANT_A) ? dokumentA : dokumentB),
+                        () -> loeschen(mandant, "stapel", "id", mandant.equals(MANDANT_A) ? stapelA : stapelB))));
     }
 
     private boolean mandantRegistriert(MandantCode mandant) throws SQLException {

@@ -17,7 +17,7 @@ Given('die Kontoverwaltung des Realms liefert eine synthetische Seite', async fu
   await this.kontext.route(`${AUSSTELLER}/account/**`, attrappe);
 });
 
-Then(/^sehe ich den Einstieg «(.+)» auf «Mein Konto» ohne Überlauf und axe-Befund$/, async function (name) {
+Then(/^sehe ich den Einstieg «(.+)» auf «Mein Konto» ohne Überlauf und Sichtbefund$/, async function (name) {
   const link = KONTO_EINSTIEG(this.seite, name);
   await link.waitFor();
   assert.equal(await link.getAttribute('href'), `${AUSSTELLER}/account/account-security/signing-in`);

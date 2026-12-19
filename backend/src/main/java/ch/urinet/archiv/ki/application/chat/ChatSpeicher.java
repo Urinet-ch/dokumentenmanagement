@@ -7,7 +7,7 @@ import ch.urinet.archiv.ki.domain.chat.ChatSteuerBewertung;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.ki.domain.chat.Gespraech;
 import ch.urinet.archiv.ki.domain.chat.GespraechKopf;
-import ch.urinet.archiv.ki.domain.chat.VerlaufEintrag;
+import ch.urinet.archiv.ki.domain.chat.ChatNachricht;
 
 import java.time.Instant;
 import java.util.List;
@@ -68,14 +68,8 @@ public interface ChatSpeicher {
     /** Setzt den Titel eines Gesprächs ohne Nachrichten; ein Gespräch mit Nachrichten behält seinen Titel. */
     void titelSetzenWennLeer(UUID gespraech, String titel);
 
-    /** Die letzten {@code anzahl} Fragen und Antworten mit Inhalt, älteste zuerst. */
-    List<VerlaufEintrag> verlauf(UUID gespraech, int anzahl);
-
-    /**
-     * Wie {@link #verlauf}, aber ohne Antworten, die ein Wissenswerkzeug ({@code wissen_…}) aufgerufen haben (Spec 04,
-     * Req 22.7: ohne Freischaltung gehen sie nicht erneut an das Modell).
-     */
-    List<VerlaufEintrag> verlaufOhneWissen(UUID gespraech, int anzahl);
+    /** Die letzten {@code anzahl} Nachrichten mit Quellen, älteste zuerst; Wissen wird bei Bedarf ausgeschlossen. */
+    List<ChatNachricht> verlaufNachrichten(UUID gespraech, int anzahl, boolean wissen);
 
     /** Werkzeugname und Dokument-IDs aus gespeicherten Ergebnissen, in Gesprächsreihenfolge. */
     List<ChatWerkzeugDokument> werkzeugDokumente(UUID gespraech);

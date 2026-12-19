@@ -298,7 +298,7 @@ public class JdbcAuftragSchlange implements AuftragSchlange {
         }
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement sperren =
                 verbindung.prepareStatement("select 1 from pg_advisory_xact_lock(hashtextextended(?, 0))")) {
-            sperren.setString(1, "auftrag:" + mandant.wert() + ":" + typ.wert());
+            sperren.setString(1, AuftragSchlange.typSperrschluessel(mandant, typ));
             sperren.setQueryTimeout(ANSPRUCH_WARTEZEIT_SEKUNDEN);
             sperren.executeQuery().close();
         } catch (SQLException e) {

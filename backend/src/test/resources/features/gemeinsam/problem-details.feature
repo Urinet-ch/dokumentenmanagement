@@ -2,7 +2,7 @@
 @spec-01
 Funktionalität: Fehlerantworten als Problem Details (design.md «Error Handling»)
 
-  @req-16.7
+  @req-16.7 @infra-manifest-testaufraeumen
   Szenario: Ein unerwarteter Fehler gibt 500 ohne Inhalt der Meldung in Antwort und Log
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
     Wenn «inhaber-urinet» einen unerwarteten Fehler mit dem Text «VERTRAULICH-4711» auslöst
@@ -10,7 +10,7 @@ Funktionalität: Fehlerantworten als Problem Details (design.md «Error Handling
     Und weder die Antwort noch das Log enthalten «VERTRAULICH-4711»
     Und das Log nennt nur Fehler-ID, Status, Fehlercode und die Klassen der Ursachen
 
-  @req-16.7
+  @req-16.7 @infra-manifest-testaufraeumen
   # Vorab-Korrektur 2 aus dem Review von PR #35: Der eingebaute Mapper von Quarkus gab den Eingabewert zurück.
   Szenario: Ein falscher Feldtyp im JSON gibt 400 als Problem Details ohne den Eingabewert
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
@@ -18,7 +18,7 @@ Funktionalität: Fehlerantworten als Problem Details (design.md «Error Handling
     Dann antwortet das Archiv mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
     Und enthält die Antwort «EINGABE-GEHEIM-4711» nicht
 
-  @req-16.7
+  @req-16.7 @infra-manifest-testaufraeumen
   # Vorab-Korrektur 3 aus dem Review von PR #35: Hibernate, Narayana und der OIDC-Provider loggten Werte.
   Szenario: Ein Constraint-Verstoss in der Datenbank und ein verfälschtes Token hinterlassen keine Werte im Log
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt

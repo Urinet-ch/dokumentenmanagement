@@ -14,6 +14,7 @@ import ch.urinet.archiv.konfiguration.domain.Regel;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.EndpunktWaechterTest;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
@@ -26,6 +27,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -209,6 +211,40 @@ abstract class MandantenIsolationIT {
                 .when().get("/api/v1/dokumente").then().statusCode(400);
         given().auth().oauth2(vhf).queryParam("klassifikation.sitzungsthema", "projekte")
                 .when().get("/api/v1/dokumente").then().statusCode(400);
+    }
+
+    @Test
+    void alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung() {
+        for (var endpunkt : EndpunktWaechterTest.inventarEndpunkte()) {
+            String pfad = endpunkt.pfad()
+                    .replace("{jahr}", "2026")
+                    .replace("{nummer}", "1")
+                    .replace("{nr}", "1")
+                    .replace("{position}", "1")
+                    .replaceAll("\\{[^}]+}", "00000000-0000-4000-8000-000000000001");
+            var anfrage = given();
+            if (endpunkt.rechte().equals("@Oeffentlich")) {
+                anfrage.queryParam("domain", "example.org");
+            }
+            if (!endpunkt.methode().equals("GET") && !endpunkt.methode().equals("DELETE")) {
+                anfrage.contentType("application/json").body("{}");
+            }
+            var antwort = switch (endpunkt.methode()) {
+                case "GET" -> anfrage.get(pfad);
+                case "POST" -> anfrage.post(pfad);
+                case "PUT" -> anfrage.put(pfad);
+                case "PATCH" -> anfrage.patch(pfad);
+                case "DELETE" -> anfrage.delete(pfad);
+                default -> throw new IllegalStateException("Unbekannte HTTP-Methode " + endpunkt.methode());
+            };
+            if (endpunkt.rechte().equals("@Oeffentlich")) {
+                assertThat(antwort.statusCode()).as(endpunkt.methode() + " " + endpunkt.pfad())
+                        .isBetween(200, 299);
+            } else {
+                assertThat(antwort.statusCode()).as(endpunkt.methode() + " " + endpunkt.pfad())
+                        .isIn(401, 403);
+            }
+        }
     }
 
     @Test
@@ -433,6 +469,95 @@ abstract class MandantenIsolationIT {
         } finally {
             jahresexportEntfernen("m_urinet", eigenesId);
             jahresexportEntfernen("m_vhf_gsk", fremdesId);
+        }
+    }
+
+    @Test
+    void angeforderteJahresexporteBleibenInBeidenMandanten() throws Exception {
+        String tokenA = Testanmeldung.token("inhaber-urinet");
+        String tokenB = Testanmeldung.token("inhaber-vhf-gsk");
+        MandantCode verband = new MandantCode("vhf-gsk");
+        Konfiguration vorher = in("vhf-gsk", konfiguration::aktuell);
+        UUID dokumentA = null;
+        UUID dokumentB = null;
+        UUID exportA = null;
+        UUID exportB = null;
+        boolean artAngelegt = false;
+        try {
+            assertThat(vorher.einstellungen().geschaeftsjahrEnde()).isEqualTo("12-31");
+            assertThat(vorher.arten()).allMatch(art -> !art.aktiv() || !art.gruppen().contains("finanz"));
+            dokumentA = Testdokumente.anlegen(datenbank.get(),
+                    new Testdokumente.Angaben("urinet", "PROJEKTDOKUMENT", "NORMAL", true, "probe", null, "ARCHIVIERT"));
+            dokumentB = Testdokumente.anlegen(datenbank.get(),
+                    new Testdokumente.Angaben("vhf-gsk", "BULLETIN", "NORMAL", true, "probe", null, "ARCHIVIERT"));
+            for (var eintrag : java.util.Map.of("m_urinet", dokumentA, "m_vhf_gsk", dokumentB).entrySet()) {
+                try (Connection verbindung = datenbank.get().getConnection();
+                     PreparedStatement aendern = verbindung.prepareStatement(
+                             "update " + eintrag.getKey() + ".dokument set datum = ?, geschaeftsjahr = ? where id = ?")) {
+                    aendern.setObject(1, LocalDate.of(2026, 6, 1));
+                    aendern.setInt(2, 2026);
+                    aendern.setObject(3, eintrag.getValue());
+                    assertThat(aendern.executeUpdate()).isEqualTo(1);
+                }
+            }
+            String body = "{\"geschaeftsjahr\":2026}";
+            given().auth().oauth2(tokenB).contentType("application/json").body(body)
+                    .post("/api/v1/exporte").then().statusCode(404)
+                    .body("fehlercode", org.hamcrest.Matchers.equalTo("NICHT_GEFUNDEN"));
+            String etag = given().auth().oauth2(tokenB).get("/api/v1/dokumentarten")
+                    .then().statusCode(200).extract().header("ETag");
+            given().auth().oauth2(tokenB).header("If-Match", etag).contentType("application/json")
+                    .body("{\"code\":\"PROBE_EXPORT_FINANZ\",\"name\":\"Probe Export\","
+                            + "\"vertraulichkeit\":\"NORMAL\",\"gesetzlichePflicht\":false,\"gruppen\":[\"finanz\"]}")
+                    .post("/api/v1/dokumentarten").then().statusCode(201);
+            artAngelegt = true;
+            exportA = UUID.fromString(given().auth().oauth2(tokenA).contentType("application/json").body(body)
+                    .post("/api/v1/exporte").then().statusCode(202).extract().path("id"));
+            exportB = UUID.fromString(given().auth().oauth2(tokenB).contentType("application/json").body(body)
+                    .post("/api/v1/exporte").then().statusCode(202).extract().path("id"));
+            for (var fall : List.of(new DokumentFall("inhaber-urinet", exportA, exportB),
+                    new DokumentFall("inhaber-vhf-gsk", exportB, exportA))) {
+                String token = Testanmeldung.token(fall.benutzer());
+                given().auth().oauth2(token).get("/api/v1/exporte/" + fall.eigeneId()).then().statusCode(200);
+                String liste = given().auth().oauth2(token).get("/api/v1/exporte")
+                        .then().statusCode(200).extract().asString();
+                assertThat(liste).contains(fall.eigeneId().toString()).doesNotContain(fall.fremdeId().toString());
+                for (String suffix : List.of("", "/datei")) {
+                    pruefeRessourcenIsolation(token, "GET", "/api/v1/exporte/" + fall.fremdeId() + suffix,
+                            "/api/v1/exporte/" + UUID.randomUUID() + suffix, null, null, fall.fremdeId().toString());
+                }
+            }
+        } finally {
+            for (UUID id : java.util.stream.Stream.of(exportA, exportB).filter(java.util.Objects::nonNull).toList()) {
+                try (Connection verbindung = datenbank.get().getConnection();
+                     PreparedStatement loeschen = verbindung.prepareStatement(
+                             "delete from public.auftrag where typ = 'EXPORT_JAHR' and nutzlast ->> 'exportId' = ?")) {
+                    loeschen.setString(1, id.toString());
+                    loeschen.executeUpdate();
+                }
+            }
+            if (exportA != null) jahresexportEntfernen("m_urinet", exportA);
+            if (exportB != null) jahresexportEntfernen("m_vhf_gsk", exportB);
+            if (dokumentA != null) Testdokumente.loeschen(datenbank.get(), "urinet", List.of(dokumentA));
+            if (dokumentB != null) Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(dokumentB));
+            if (artAngelegt) try (Connection verbindung = datenbank.get().getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (var befehl = verbindung.createStatement()) {
+                    befehl.execute("set local session_replication_role = replica");
+                }
+                try (PreparedStatement art = verbindung.prepareStatement(
+                             "delete from m_vhf_gsk.dokumentart where code = 'PROBE_EXPORT_FINANZ'");
+                     PreparedStatement version = verbindung.prepareStatement(
+                             "delete from m_vhf_gsk.konfiguration_version "
+                                     + "where version = ? and inhalt::text like '%PROBE_EXPORT_FINANZ%'")) {
+                    art.executeUpdate();
+                    version.setInt(1, vorher.version() + 1);
+                    version.executeUpdate();
+                }
+                verbindung.commit();
+            } finally {
+                cache.invalidieren(verband);
+            }
         }
     }
 
@@ -857,7 +982,12 @@ abstract class MandantenIsolationIT {
         }
     }
 
+    /** Teilnachweis für Spec 01, Req 1.2 und Spec 05, Req 9.3. */
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-1.2")
+    @Tag("spec-05")
+    @Tag("teilnachweis-9.3")
     void fremderMandantInHeaderQueryUndKonfigurationsdateiAendertNichtDenZielmandanten() throws Exception {
         String urinet = Testanmeldung.token("inhaber-urinet");
         String vhf = Testanmeldung.token("inhaber-vhf-gsk");

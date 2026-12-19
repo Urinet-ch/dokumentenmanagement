@@ -27,8 +27,9 @@ Lasttests (Verfügbarkeit nur als Angriffsfläche: Ressourcengrenzen, Drosselung
 Review-Aufgabe nicht auf `main` liegen (z. B. Spec 08 Löschung, Spec 10 Bereitstellung), sie werden beim Umsetzen nach
 Requirement 1.4 geprüft.
 
-Einordnung: Wellen 42 bis 46. Welle 42 bis 44 (Priorität 1) vor Spec 01, Aufgabe 31.8 (Go/No-go, Richtwert 31.12.2026);
-Welle 45 (Priorität 2 und 3, externer Penetrationstest) vor dem Gate Phase 3; Welle 46 nimmt die Behebungen auf.
+Einordnung: Wellen 42 bis 46. Welle 42 bis 44 (Priorität 1) vor Spec 01, Aufgabe 31.8 (Go/No-go am 18.12.2026);
+Welle 43 endet am 14.12.2026, Welle 44 und die Abnahme 44.7 am 15.12.2026. Welle 45 (Priorität 2 und 3, externer
+Penetrationstest) vor dem Gate Phase 3; Welle 46 nimmt die Behebungen auf.
 Schreibweise der Akzeptanzkriterien und Nachweis-Vermerke («Nachweis: manuell [Fabian]», «Nachweis: Dokument»,
 «Nachweis: JUnit») wie in Spec 01. Diese Spec hat keine eigenen Feature-Dateien und keinen Tag `@spec-13`: Ihre
 Kriterien beschreiben Prüfungen und Dokumente. Regressionstests zu Befunden gehören zur Spec, deren Anforderung der
@@ -47,8 +48,9 @@ Befund verletzt, und tragen deren `@spec-NN` und `@req-<x.y>` (Requirement 7.3).
 - **Stufe** – `kritisch`, `hoch`, `mittel`, `tief` oder `Hinweis` nach Requirement 7.2.
 - **Abdeckungsnotiz** – Abschnitt je Prüfbereich im Bericht: gelesene Pakete und Dateien, ausgeführte Tests und
   Werkzeuge, bewusst Ausgelassenes mit Grund.
-- **Zweitlesung** – unabhängiger zweiter Review eines Bereichs durch den anderen Agenten, ohne Kenntnis der Befunde der
-  ersten Lesung.
+- **Zweitlesung** – unabhängiger zweiter Review eines Bereichs durch einen unabhängigen Claude-Agenten ohne Zugriff auf
+  die erste Lesung, ohne Kenntnis ihrer Befunde (Entscheid Fabian 08.12.2026: statt Copilot, weil dessen Anbieter
+  Security-Review-Inhalte ablehnt).
 - **Bericht** – `docs/sicherheit/review-2026-12.md` mit Befundliste, Abdeckungsnotizen, ASVS-Zuordnung und Restrisiken.
 - **Inventar** – die aus dem Code erzeugte Tabelle «Endpunkt × Methode × Recht × Vertraulichkeit × Test»
   (`docs/sicherheit/endpunkt-inventar.md`).
@@ -93,11 +95,12 @@ damit kein Endpunkt ungeprüft bleibt.
 1. Das Repository SOLL ein Inventar aller REST-Endpunkte unter `/api/v1` und `/public/v<n>` enthalten mit Pfad, Methode,
    Rechteprüfung (Zeile der Rechtematrix, Markierung wie `@AlleArchivRollen` oder API-Token-Scope), Behandlung der
    Vertraulichkeit und mindestens einem Test, der die Rechteprüfung belegt; das Inventar wird aus dem Code erzeugt,
-   nicht von Hand geschrieben. Nachweis: JUnit.
+   nicht von Hand geschrieben. Nachweis: JUnit `NurSpecTest.endpunktInventarStimmtMitRessourcenUeberein`.
 2. FALLS ein Endpunkt keine Rechteprüfung trägt, im Inventar fehlt oder das abgelegte Inventar nicht dem Code
-   entspricht, DANN SOLL der Build abbrechen. Nachweis: JUnit.
+   entspricht, DANN SOLL der Build abbrechen. Nachweis: JUnit `NurSpecTest.endpunktInventarStimmtMitRessourcenUeberein`.
 3. Das Review SOLL das Inventar Zeile für Zeile gegen die Rechtematrix (Spec 01, Requirement 2.6, mit den Ergänzungen
-   der übrigen Specs) prüfen; jede Abweichung ist ein Befund. Nachweis: Dokument.
+   der übrigen Specs) prüfen; jede Abweichung ist ein Befund.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B3 Berechtigung).
 
 ### Requirement 3: Review der Prüfbereiche
 **User Story:** Als Fabian möchte ich jeden Teil des Archivs von der Eingabe bis zur Wirkung geprüft haben, damit ich
@@ -108,34 +111,38 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
 #### Acceptance Criteria
 1. Das Review SOLL B1 Mandantentrennung prüfen (Priorität 1): Herkunft des Mandanten nur aus Token bzw. API-Token,
    Mandantenwechsel des Workers je Auftrag, native SQL-Abfragen, Suche, Embeddings, Export, Caches und S3-Präfixe.
-   Nachweis: Dokument.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B1 Mandantentrennung).
 2. Das Review SOLL B2 Anmeldung und Sitzung prüfen (Priorität 1): Keycloak-Realm (PKCE, TOTP, Passkeys,
    Google-Anmeldung, Redirect-URIs, Token-Laufzeiten, Schutz gegen Durchprobieren), Token-Haltung der PWA, Rechte des
-   Dienstkontos `archiv-verwaltung`, Erreichbarkeit der Admin-Konsole. Nachweis: Dokument.
+   Dienstkontos `archiv-verwaltung`, Erreichbarkeit der Admin-Konsole.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B2 Anmeldung und Sitzung).
 3. Das Review SOLL B3 Berechtigung prüfen (Priorität 1): serverseitige Durchsetzung der Rechtematrix an jedem Endpunkt
    des Inventars, Vertraulichkeit überall, wo Inhalte austreten (Suche, Vorschau, Chat, Wissensbasis, Export,
    Steuerunterlagen, Startseite, Protokoll), Ununterscheidbarkeit fremder und unbekannter IDs, optimistisches Locking.
-   Nachweis: Dokument.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B3 Berechtigung).
 4. Das Review SOLL B4 API-Tokens und Webseiten-Schlüssel prüfen (Priorität 1): Erzeugung, Prüfung, Scopes, Widerruf,
-   Drosselung, Vertrauen in `X-Real-Ip`, Ablage bei den Clients. Nachweis: Dokument.
+   Drosselung, Vertrauen in `X-Real-Ip`, Ablage bei den Clients.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B4 API-Tokens und Webseiten-Schlüssel).
 5. Das Review SOLL B5 Datei-Eingang und Verarbeitung prüfen (Priorität 1): Grössen- und Typgrenzen, Aufruf der
    Werkzeuge per `ProcessBuilder`, präparierte PDFs, Bilder und Office-Dateien, XML-Verarbeitung, Archive
-   (Wissenspaket, Konfigurationsdatei), CSV-Import und CSV-Export, Auslieferung von Dateien an den Browser. Nachweis:
-   Dokument.
+   (Wissenspaket, Konfigurationsdatei), CSV-Import und CSV-Export, Auslieferung von Dateien an den Browser.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B5 Datei-Eingang und Verarbeitung).
 6. Das Review SOLL B6 Eingangskanäle prüfen (Priorität 1): Dienst `sftp`, E-Mail-Eingang, Gmail-Import, Mac-Eingang,
    Drive-Import und QR-Trennblätter, je mit der Frage, wer einem Mandanten Dokumente unterschieben kann und ob die
-   Herkunft protokolliert wird. Nachweis: Dokument.
+   Herkunft protokolliert wird.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B6 Eingangskanäle).
 7. Das Review SOLL B7 KI prüfen: Steuerung von Vorschlägen, Chat-Antworten und Wissensseiten durch Dokumenttext (Prompt
    Injection), Rechte- und Vertraulichkeitsprüfung in den Chat-Werkzeugen unabhängig vom Modell, kein freies
    Text-zu-SQL, Aufrufe nur an Infomaniak, sichere Darstellung der Modellausgabe (Priorität 1); öffentlicher Chat mit
    Budget, Stufen und Missbrauch (Priorität 2). Nachweis: Dokument.
 8. Das Review SOLL B8 Unveränderbarkeit und Nachweis prüfen (Priorität 1): Object Lock und Modi je Präfix, kein
    Bypass-Header, Bucket Policy, Signatur und Zeitstempel der Manifeste, Verschlüsselung in der Datenbank, Trigger gegen
-   `UPDATE` und `DELETE` samt den Rechten der Datenbankrolle, Vollständigkeit des Zugriffsprotokolls. Nachweis:
-   Dokument.
+   `UPDATE` und `DELETE` samt den Rechten der Datenbankrolle, Vollständigkeit des Zugriffsprotokolls.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B8 Unveränderbarkeit und Nachweis).
 9. Das Review SOLL B9 Frontend und PWA prüfen (Priorität 1): XSS über Markdown (Anleitung, Wissensseiten, Chat), CSP,
    Service-Worker-Cache, Inhalte der Offline-Warteschlange, Aufräumen beim Abmelden, verlorenes Gerät,
-   Passkey-Ursprünge. Nachweis: Dokument.
+   Passkey-Ursprünge.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B9 Frontend und PWA).
 10. Das Review SOLL B10 Webseiten-Schnittstelle und WordPress-Plugin prüfen (Priorität 2): `docs/abnahme/owasp-api-top10.md`
     auf den Stand von `main` bringen; im Plugin Nonces, Capabilities, Escaping, Ablage des Schlüssels und ausgehende
     Aufrufe. Nachweis: Dokument.
@@ -145,8 +152,8 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
     die Prüfliste Betrieb. Nachweis: Dokument.
 12. Das Review SOLL B12 Lieferkette und CI prüfen (Priorität 1): Rechte, Auslöser und Secrets der Workflows, Deploy-Weg,
     Abhängigkeiten (Maven, npm, Composer, Python), Basis-Images, Arbeitsweise der Agenten (Merge-Rechte, Tokens,
-    Verhalten bei präpariertem Text in Repo, PR oder Issue) und der fehlende technische Schutz von `main`. Nachweis:
-    Dokument.
+    Verhalten bei präpariertem Text in Repo, PR oder Issue) und der fehlende technische Schutz von `main`.
+    Nachweis: Dokument.
 13. Das Review SOLL B13 Sicherung und Wiederherstellung prüfen (Priorität 1): Verschlüsselung vor dem Runner, Trennung
     der Schlüssel, Anhängen-only bei der Zweitkopie, Probe-Schlüssel und Probe-Netz, Vollständigkeit der
     Notfallunterlagen laut `docs/notfall/notfallunterlagen.md`. Nachweis: Dokument.
@@ -158,8 +165,9 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
     Pfade und Ausgabeorte. Nachweis: Dokument.
 16. Der Bericht SOLL je Prüfbereich eine Abdeckungsnotiz enthalten: gelesene Pakete und Dateien, ausgeführte Tests und
     Werkzeuge, bewusst Ausgelassenes mit Grund, Quellstand (Commit). Nachweis: Dokument.
-17. Die Bereiche B1, B3, B5 und B8 SOLLEN eine Zweitlesung durch den anderen Agenten erhalten, der die Befunde der ersten
-    Lesung dabei nicht kennt; die Ergebnisse beider Lesungen stehen im Bericht. Nachweis: Dokument.
+17. Die Bereiche B1, B3, B5 und B8 SOLLEN eine Zweitlesung durch einen unabhängigen Claude-Agenten ohne Zugriff auf die
+    erste Lesung erhalten, der deren Befunde dabei nicht kennt; die Ergebnisse beider Lesungen stehen im Bericht.
+    Nachweis: Dokument.
 
 ### Requirement 4: Automatische Analyse
 **User Story:** Als Fabian möchte ich bekannte Schwachstellen in Code, Abhängigkeiten und Images automatisch und

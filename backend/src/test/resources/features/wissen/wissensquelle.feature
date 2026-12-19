@@ -2,7 +2,7 @@
 @spec-04
 Funktionalität: Wissensquelle als Markierung
 
-  @req-20.8 @req-20.11 @wissensquelle-bestand
+  @req-20.8 @req-20.11 @wissensquelle-bestand @infra-wissensquelle-bestand-testaufraeumen
   Szenario: Ein bestehender Wissensbestand wird migriert
     Angenommen ein bestehender Bestand enthält zwei Dokumente der alten Wissensquellenart
     Wenn die Wissensquellenmigration für den bestehenden Bestand läuft
@@ -30,7 +30,7 @@ Funktionalität: Wissensquelle als Markierung
     Und nennt die Antwort den Befund "arten.WISSENSQUELLE" mit dem Code «DOKUMENTART_ENTFALLEN»
     Und ist die Konfigurationsversion unverändert
 
-  @req-1.2 @req-1.5
+  @req-1.2 @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Der Inhaber archiviert eine Fachunterlage nach ihrer eigentlichen Art
     Angenommen die Archivierung ist bereit
     Und im Mandanten «urinet» liegt das Dokument «WQ_HAND» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
@@ -49,7 +49,7 @@ Funktionalität: Wissensquelle als Markierung
     Und liegen die Dateien von «WQ_HAND» unter archiv/ ohne Sperre
     Und ist der Eingang von «WQ_HAND» leer
 
-  @req-1.6 @req-20.6
+  @req-1.6 @req-20.6 @infra-export-wissensquelle-testaufraeumen
   Szenario: Eine markierte Quittung ist Teil des Jahresexports
     Angenommen im Mandanten «urinet» gibt es keinen offenen Export
     Und im Mandanten «urinet» liegen diese Belege:

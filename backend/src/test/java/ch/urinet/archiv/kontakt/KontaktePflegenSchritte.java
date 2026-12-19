@@ -19,6 +19,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -41,6 +42,7 @@ import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu «Kontakte ansehen und pflegen» (Spec 01, Req 17; Aufgabe 4.11): Liste, Detail, Verweise, Zusammenführen,
@@ -697,39 +699,42 @@ public class KontaktePflegenSchritte {
     }
 
     @After
-    public void aufraeumen() throws Exception {
-        if (mitschnitt != null) {
-            mitschnitt.close();
-        }
-        if (sperre != null) {
-            freigeben.countDown();
-            sperre.get(15, TimeUnit.SECONDS);
-        }
-        for (String mandant : ausloeser) {
-            ausfuehren("drop trigger if exists " + AUSLOESER + " on " + schema(mandant) + ".zugriff_protokoll");
-            ausfuehren("drop function if exists " + schema(mandant) + "." + AUSLOESER + "()");
-        }
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
-        }
         Map<String, List<UUID>> kontakteJeMandant = new HashMap<>();
         kontakte.values().forEach(o -> kontakteJeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>())
                 .add(o.id()));
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (Map.Entry<String, List<UUID>> e : kontakteJeMandant.entrySet()) {
-                String schema = schema(e.getKey());
-                for (String sql : List.of("delete from " + schema + ".verkaufschance where kontakt_id = any(?)",
-                        "delete from " + schema + ".ki_beispiel where partner_id = any(?)",
-                        "delete from " + schema + ".kontakt where id = any(?)")) {
-                    try (PreparedStatement loeschen = verbindung.prepareStatement(sql)) {
-                        loeschen.setArray(1, verbindung.createArrayOf("uuid", e.getValue().toArray()));
-                        loeschen.executeUpdate();
+        assertAll("Kontaktpflege zurücksetzen",
+                () -> { if (mitschnitt != null) mitschnitt.close(); },
+                () -> {
+                    if (sperre != null) {
+                        freigeben.countDown();
+                        sperre.get(15, TimeUnit.SECONDS);
                     }
-                }
-            }
-        }
+                },
+                () -> assertAll("Auslöser entfernen", ausloeser.stream().<Executable>map(mandant -> () ->
+                        assertAll("Auslöser zurücksetzen",
+                                () -> ausfuehren("drop trigger if exists " + AUSLOESER
+                                        + " on " + schema(mandant) + ".zugriff_protokoll"),
+                                () -> ausfuehren("drop function if exists " + schema(mandant) + "." + AUSLOESER + "()")))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(e -> () ->
+                        Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue()))),
+                () -> assertAll("Kontakte entfernen", kontakteJeMandant.entrySet().stream().<Executable>map(e -> () -> {
+                    String schema = schema(e.getKey());
+                    try (Connection verbindung = datenbank.get().getConnection()) {
+                        assertAll("Mandant zurücksetzen", List.of(
+                                "delete from " + schema + ".verkaufschance where kontakt_id = any(?)",
+                                "delete from " + schema + ".ki_beispiel where partner_id = any(?)",
+                                "delete from " + schema + ".kontakt where id = any(?)").stream()
+                                .<Executable>map(sql -> () -> {
+                                    try (PreparedStatement loeschen = verbindung.prepareStatement(sql)) {
+                                        loeschen.setArray(1, verbindung.createArrayOf("uuid", e.getValue().toArray()));
+                                        loeschen.executeUpdate();
+                                    }
+                                }));
+                    }
+                })));
     }
 
     private Ergebnis senden(CountDownLatch start, String token, String quelle, String ifMatch,

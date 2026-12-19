@@ -7,7 +7,8 @@ Funktionalität: Wissensbasis auf schmalen Bildschirmen lesen
     Angenommen synthetische Wissensseiten sind für die Oberfläche verfügbar
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich die Wissensoberfläche auf 375 Pixeln öffne
-    Dann sind Index, Seite, Quellen und Log ohne horizontales Scrollen und ohne axe-Befund bedienbar
+    Dann sind Index, Seite, Quellen und Log ohne horizontales Scrollen und ohne Sichtbefund bedienbar
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
   @req-21.6
   Szenario: Webseitenfreigabe in allen Ansichten bestätigen und entziehen

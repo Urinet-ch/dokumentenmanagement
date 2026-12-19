@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -9,43 +10,49 @@ import java.util.HexFormat;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Verwendet das Image der Stufe {@code werkzeuge} aus {@code Dockerfile.jvm} (ohne Build-Kontext, die Stufe kopiert
- * nichts). Der Tag enthält den SHA-256 des Dockerfiles, damit Tests ein vorgebautes, passendes Image wiederverwenden.
- * Die Tests rufen die Werkzeuge darin per
- * {@code docker run} auf (Container-Modus), damit sie auf jedem Rechner mit Docker dieselben Versionen nutzen wie das
- * Image der VPS.
+ * Baut die Stufe {@code werkzeuge} aus {@code Dockerfile.jvm}. Der Tag enthält die Hashes des Dockerfiles und des
+ * Dienstes, damit Tests nur ein passendes Image wiederverwenden. Ein vorgebautes CI-Image erhält den aktuellen Dienst;
+ * andernfalls wird die Stufe vollständig gebaut.
  */
 public final class WerkzeugImage {
 
     private static final String NAME_PREFIX = "urinet-archiv-werkzeuge:";
     private static final Path DOCKERFILE = Path.of("src/main/docker/Dockerfile.jvm");
+    private static final Path DIENST = DOCKERFILE.resolveSibling("werkzeug-dienst.py");
 
     private WerkzeugImage() {
     }
 
     public static synchronized String sicherstellen() throws IOException, InterruptedException {
-        return sicherstellen(DOCKERFILE, "docker");
+        return sicherstellen(DOCKERFILE, DIENST, "docker");
     }
 
-    static String sicherstellen(Path dockerfile, String docker) throws IOException, InterruptedException {
-        String name = imageName(dockerfile);
-        Process pruefung = new ProcessBuilder(docker, "image", "inspect", "--format={{.Id}}", name)
-                .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .start();
-        if (!pruefung.waitFor(2, TimeUnit.MINUTES)) {
-            pruefung.destroyForcibly();
-            throw new IllegalStateException("Werkzeug-Image nicht geprüft (Docker nötig, siehe backend/README.md)");
-        }
-        if (pruefung.exitValue() == 0) {
+    static String sicherstellen(Path dockerfile, Path dienst, String docker) throws IOException, InterruptedException {
+        String name = imageName(dockerfile, dienst);
+        if (vorhanden(docker, name)) {
             return name;
         }
 
-        Process bau = new ProcessBuilder(docker, "build", "-q", "--target", "werkzeuge", "-t", name, "-")
-                .redirectInput(dockerfile.toFile())
+        String basis = imageName(dockerfile, null);
+        boolean ableiten = vorhanden(docker, basis);
+        var bauBefehl = new java.util.ArrayList<String>(
+                java.util.List.of(docker, "build", "-q"));
+        if (ableiten) {
+            bauBefehl.addAll(java.util.List.of("--network=none", "-f", "-", "-t", name, dienst.getParent().toString()));
+        } else {
+            bauBefehl.addAll(java.util.List.of("--target", "werkzeuge", "-t", name, "-f",
+                    dockerfile.toString(), dockerfile.getParent().toString()));
+        }
+        Process bau = new ProcessBuilder(bauBefehl)
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.INHERIT)
                 .start();
+        try (var eingabe = bau.getOutputStream()) {
+            if (ableiten) {
+                eingabe.write(("FROM " + basis + "\nCOPY --chmod=0555 " + dienst.getFileName()
+                        + " /usr/local/bin/werkzeug-dienst.py\n").getBytes(StandardCharsets.UTF_8));
+            }
+        }
         if (!bau.waitFor(30, TimeUnit.MINUTES)) {
             bau.destroyForcibly();
             throw new IllegalStateException("Werkzeug-Image nicht gebaut (Docker nötig, siehe backend/README.md)");
@@ -56,9 +63,26 @@ public final class WerkzeugImage {
         return name;
     }
 
-    static String imageName(Path dockerfile) throws IOException {
+    private static boolean vorhanden(String docker, String name) throws IOException, InterruptedException {
+        Process pruefung = new ProcessBuilder(docker, "image", "inspect", "--format={{.Id}}", name)
+                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .start();
+        if (!pruefung.waitFor(2, TimeUnit.MINUTES)) {
+            pruefung.destroyForcibly();
+            throw new IllegalStateException("Werkzeug-Image nicht geprüft (Docker nötig, siehe backend/README.md)");
+        }
+        return pruefung.exitValue() == 0;
+    }
+
+    static String imageName(Path dockerfile, Path dienst) throws IOException {
         try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(dockerfile));
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(Files.readAllBytes(dockerfile));
+            if (dienst != null) {
+                digest.update(Files.readAllBytes(dienst));
+            }
+            byte[] hash = digest.digest();
             return NAME_PREFIX + HexFormat.of().formatHex(hash);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 ist nicht verfügbar", e);

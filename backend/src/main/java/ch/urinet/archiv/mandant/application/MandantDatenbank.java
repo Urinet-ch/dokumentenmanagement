@@ -35,4 +35,7 @@ public interface MandantDatenbank {
 
     /** Rechte der App-Rolle auf die Tabellen in {@code public} (nach der Migration von {@code db/public}). */
     void gemeinsamesSchemaBerechtigen();
+
+    /** Prüft die Einträge von {@code db/public} bzw. {@code db/mandant} mit der Laufzeitverbindung. */
+    void migrationenPruefen(String schema);
 }

@@ -75,6 +75,10 @@ Arbeitsweise je Aufgabe (Claude Code):
     - Ergebnis: von Fabian bestätigt (Auftrag 1.9, 10.11.2026)
   - _Anforderungen: 16.1, 16.10, 16.15_
 
+- [ ] 0.8 Manuellen Golden-Nachweis nachvollziehen [Fabian]
+  - Termin: offen. Den vorhandenen Gate-0-Bericht und die Anwendung der Vergleichsregeln für 0.2 und 0.7 auf Nachvollziehbarkeit prüfen; Golden-Daten bleiben ausserhalb des Repos. Der dokumentierte Gate-Entscheid aus 0.6 bleibt bestehen; ein synthetischer CI-Test ersetzt den manuellen Nachweis nicht. Quelle: `docs/abnahme/testluecken-spec01.md`.
+  - _Anforderungen: 0.2, 0.7, 0.8_
+
 ## Welle 1 — Fundament (Voraussetzung: Gate 0, Stufe A aus 0.7 bereit)
 
 - [x] 1.1 Repository-Gerüst und CI [Infra]
@@ -108,7 +112,7 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Anforderungen: 1.2, 1.3, 1.4, 1.6, 2.2, 2.4, 2.6_
 
 - [x] 1.5 API-Tokens für Generatoren und Import [Backend]
-  - `ApiTokenAuthMechanism`, Argon2id, an einen Mandanten gebunden, Scopes `generator` und `import`; ein Token erreicht nur die Endpunkte seines Scopes, sonst 403
+  - `ApiTokenAuthMechanism`, HMAC-SHA-256 mit eigenem Pepper aus Secret-Datei; bestehende Prüfwerte werden nach erfolgreicher Prüfung erneuert; an einen Mandanten gebunden, Scopes `generator` und `import`; ein Token erreicht nur die Endpunkte seines Scopes, sonst 403
   - Kommando `archiv token erstellen <mandant> <name> <scope>` (gibt Geheimnis einmal aus); Anlegen, Anzeigen und Widerruf nur mit Recht A14
   - _Anforderungen: 2.5, 2.20_
 
@@ -145,15 +149,15 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Abhängig von: 0.7, 1.1_
 
 - [ ] 1.10 Stufe A einrichten und Speicherbudget messen [Infra]
-  - Stufenwerte versioniert unter `deploy/infomaniak/`: `archiv-api` mit Image `archiv-worker` und `archiv.rolle=api,worker`, `archiv.stufe=A` (2.3), `archiv.worker.parallel=1`, OCR seitenweise (`--jobs 1`); knappe Heap- bzw. Speicher-Einstellungen für JVM, PostgreSQL und Keycloak; Summe der `mem_limit` ≤ 2048 MiB und `cpus` zusammen ≤ 1.5 (geändert 27.11.2026, Entscheid Fabian nach VPS-Erweiterung vom 23.11.2026; davor 1000 MiB/0.75 CPU, zuvor 900 MiB ab 10.11.2026 bzw. 700 MiB)
+  - Stufenwerte versioniert unter `deploy/infomaniak/`: `archiv-api` mit Image `archiv-worker` und `archiv.rolle=api,worker`, `archiv.stufe=A` (2.3), `archiv.worker.parallel=1`, OCR seitenweise (`--jobs 1`); knappe Heap- bzw. Speicher-Einstellungen für JVM, PostgreSQL und Keycloak; gleichzeitige Summe der `mem_limit` höchstens 3040 MiB und `cpus` zusammen höchstens 1.7 (Entscheid Fabian 12.12.2026); API 1024 MiB (Entscheid Fabian #1202 vom 11.12.2026). Zuvor 2400 MiB/1.7 CPU (11.12.2026), 2144 MiB/1.7 CPU (10.12.2026, SR-B5-01) und 2048 MiB/1.5 CPU (27.11.2026).
   - Netz prüfen: Datenbank (`archiv-db`), Worker und Sicherung nur im eigenen internen Docker-Netz des Archivs; am Netz «web» von Traefik hängen nur `archiv-api` (API/PWA) und `archiv-keycloak` (öffentlich nur `/realms/` und `/resources/`, Admin-Konsole nicht öffentlich)
   - Buckets der Stufe A mit Präfix `urinet-archiv-a-` und `archiv.ablage.max-sperrfrist=P1D` (entschieden von Fabian am 09.11.2026, design.md «Protokoll und Manifest»)
   - Mandant `urinet` anlegen (`mandant anlegen urinet`) in einem Wegwerf-Container mit den Einstellungen der API, nie per `docker exec` im laufenden Container (eine zweite JVM sprengt dessen `mem_limit`, Erkenntnis 12.11.2026); Kommando und Benutzer in Keycloak nach README, Abschnitte «Mandant anlegen» und «Benutzer in Keycloak anlegen»
-  - Messung nur mit synthetischen Testbelegen: Spitzenverbrauch je Dienst im Leerlauf, beim Upload und bei OCR mehrseitiger Belege; verfügbarer Speicher der VPS gegenüber den Ausgangswerten aus 0.7; Health der anderen Apps während der Messung; Ergebnis in `docs/spikes/stufe-a-speicher.md` (nur Zahlen, keine Namen anderer Apps); darin [Fabian] bestätigen, welche Testdaten auf Stufe A geladen wurden (16.15)
-  - **Abbruchkriterium:** Das Archiv braucht mehr als das Budget (Summe `mem_limit` > 2048 MiB oder `cpus` > 1.5; geändert 27.11.2026, Entscheid Fabian nach VPS-Erweiterung vom 23.11.2026; davor 1000 MiB/0.75 CPU, geändert 13.11.2026, Entscheid Fabian; davor 900 MiB), ein Container auf der VPS wird wegen Speichermangel beendet, oder die Health einer anderen App fällt während der Messung aus → Archiv-Dienste auf Stufe A stoppen, Fabian informieren, K5 (4.9) und Wechsel (5.11) vorziehen (16.18). Ein Speicherabbruch durch einen manuellen Eingriff (z. B. zweite JVM per `docker exec` wie am 12.11.2026) zählt nicht; er wird mit Datum im Messbericht festgehalten (vorgeschlagen 12.11.2026, entschieden mit dem Merge von PR #86)
+  - Messung nur mit synthetischen Testbelegen: Spitzenverbrauch je Dienst im Leerlauf, beim Upload und bei OCR mehrseitiger Belege; verfügbarer Speicher der VPS gegenüber den Ausgangswerten aus 0.7; Health der anderen Apps während der Messung; Ergebnis in `docs/spikes/stufe-a-speicher.md` (nur Zahlen, keine Namen anderer Apps); darin [Fabian] bestätigen, dass Stufe A ausschliesslich synthetische oder anonymisierte Daten enthält; keine Zuordnung zu Einzeldatensätzen (16.15)
+  - **Abbruchkriterium:** Das Archiv braucht mehr als das Stufe-A-Budget (gleichzeitige Summe `mem_limit` > 3040 MiB oder `cpus` > 1.7; API-Limit 1024 MiB), ein Container auf der VPS wird wegen Speichermangel beendet, oder die Health einer anderen App fällt während der Messung aus → Archiv-Dienste auf Stufe A stoppen und Fabian informieren (16.18). Ein Speicherabbruch durch einen manuellen Eingriff (z. B. zweite JVM per `docker exec` wie am 12.11.2026) zählt nicht; er wird mit Datum im Messbericht festgehalten. (Entscheid Fabian 12.12.2026; zuvor 2400 MiB/1.7 CPU nach #1202 vom 11.12.2026.)
   - Statischer Teilnachweis (PR #648): Compose- und Keycloak-Vorlagen mit synthetisch getesteter Prüfung ausgewertet; die drei veränderlichen Dienstimage-Tags sind als Digest-Befunde dokumentiert. Die Betriebs- und Messnachweise bleiben offen.
   - Nachtrag 26.11.2026: Die statische Prüfung erkennt Router-Middlewares auf einem fremden Dienst; die Grenzen des Image-Rollbacks sind dokumentiert. Der Messnachweis bleibt offen.
-  - Messvorbereitung 26.11.2026: Stichproben- und Auswertungswerkzeug mit synthetischen Tests sowie Anleitung liegen vor. Entscheid Fabian 27.11.2026: Budget 2048 MiB/1.5 CPU, erneute Messung freigegeben; der Nachzug der älteren Budgetangaben in Req 16.18 erfolgt separat. Messung, Health- und OOM-Prüfung sowie Nachweis bleiben bei Fabian offen.
+  - Messvorbereitung 26.11.2026: Stichproben- und Auswertungswerkzeug mit synthetischen Tests sowie Anleitung liegen vor. Entscheid Fabian 27.11.2026: Budget 2048 MiB/1.5 CPU, erneute Messung freigegeben. **Geändert 11.12.2026, Entscheid Fabian #1202:** Stufe-A-Budget 2400 MiB/1.7 CPU, API 1024 MiB. Messung, Health- und OOM-Prüfung sowie Nachweis bleiben bei Fabian offen.
   - Folgeauftrag 27.11.2026: `tools/last/testdaten_erzeugen.py` erstellt lokal einen 20-seitigen Bildscan ohne Textebene und ein synthetisches 12-MP-Foto; Unit-Test und Anleitung ergänzt. Keine Daten hochgeladen oder VPS angesprochen. Messung und Betriebsnachweis bleiben offen.
   - Lokaler Werkzeug-Trockenlauf 27.11.2026: synthetische Daten, Docker-Stichproben aller drei Phasen, Vorprüfung und Gesamtauswertung liefen gegen lokale Wegwerf-Container mit den erwarteten Compose-Labels und Limits. Die Container führten keine Anwendung, Uploads oder OCR aus; die Ausgabe ist kein Mess- oder Betriebsnachweis. Die Anleitung nennt jetzt die Docker-Filter für die IDs und direkte Testdatei-Aufrufe; Stufe-A-Messung, Health-/OOM-Prüfung und Betriebsnachweis bleiben offen.
   - **Ergänzt 28.11.2026 (entschieden von Fabian am 28.11.2026, Variante B):** Die Messung ist Voraussetzung für Stufe B auf derselben VPS (Aufgabe 31.3, Req 16.30). Tritt das Abbruchkriterium ein, heisst das neu: Archiv auf Stufe A stoppen und Fabian informieren; statt «K5 (4.9) und Wechsel (5.11) vorziehen» entscheidet Fabian über Budget oder Plattform (Req 16.18).
@@ -234,6 +238,7 @@ Arbeitsweise je Aufgabe (Claude Code):
   - Nachprüfung 24.11.2026: `ZxingQrLeserTest` prüft das Lesen synthetischer Codes einschliesslich der zweiten Seite; `features/ki/ki-vorschlag.feature`, Szenario «Die Werte aus dem Swiss QR Code gehen vor den Werten der KI» (`@req-7.11`), belegt die Weitergabe und Vorrangregel. Kein erneuter Bau nötig; die Leistungsmessung auf Stufe B bleibt bei Fabian und ist nicht beauftragt.
   - Nachprüfung (PR #266): Worker-Image, Handler, PDF/A, `pdfa_fehlt`, Vorschauen, veraPDF-Prüfungen und die geforderten Fehlerfälle sind vorhanden; für ARCHIVIEREN prüft `ArchivierenHandlerPflichtenTest` zusätzlich, dass ein verlorener Anspruch weder Ergebnis noch Fehler schreibt und die Zweige für bereits archivierte oder verworfene Dokumente nichts ändern. SQL-, JDBC- und S3-Zeitgrenzen liegen unter der kürzesten Auftragszeitgrenze, die OCR-Zeitgrenze unter der von VERARBEITEN. Das Lastskript verwendet standardmässig 50 Messläufe und 20 Aufwärmläufe; der Compose-Test prüft `deploy/infomaniak/compose.yml` und den eigenständigen Worker-Dienst in `deploy/probe/compose.yml` auf Härtung und eine numerische Nicht-Root-UID. Offen bleibt der Stufe-B-Nachweis 5.5 (5.11); daher bleibt die Checkbox offen.
   - Nachprüfung 26.11.2026: Die Code- und Testnachweise zu Unterpunkten a–d und f sind auf main vorhanden; `tools/last/verarbeitung_foto.py` nimmt zusätzlich mit `--begleit-pdf` einen synthetischen 20-seitigen Scan vor den Messläufen an. Für g ergänzt dieser PR `JdbcDokumentArchivierungSperre` samt PostgreSQL-Integrationstest, weil der Worker verwaiste Handler über JVMs hinweg erneut starten kann. Nur die Leistungsmessung gemäss 5.5 bleibt Stufe B/Fabian; Checkbox bleibt offen.
+  - Nachtrag KBGROSSPDF3 (12.12.2026): Adressraumgrenze des Werkzeug-Dienstes 1 GiB, Pixelgrenze 36 MP; Adapter-Frist 2 min Sockel plus 10 s je Seite bis höchstens 25 min, Auftragsgrenze 30 min (bei ausgeschöpfter OCR-Frist bleiben höchstens 5 min für die übrigen Schritte). Ein synthetischer 35-MP-OCR-Test und ein Test der verständlichen Pixelgrenzenmeldung ergänzen die Abdeckung. Produktions-Compose: Werkzeugdienst 1024m; Budget 3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026). Der RSS wird nach dem Deploy bei einer 35-MP-Seite gemessen; der Workflow-Patch für das Budget liegt in `docs/betrieb/speicherbudget-deploy-workflow.diff`. Leistungsnachweis 5.5 auf Stufe B bleibt ebenfalls offen.
   - Review-Nachtrag zu PR #638 (25.11.2026): Begrenzte Wartezeit, Umgang mit Freigabefehlern und ergänzende Sperr- und Handler-Tests; Einzelheiten und Grenzen in design.md «Umsetzung (Aufgabe 2.6, 25.11.2026)». Die Checkbox bleibt für den Stufe-B-Nachweis offen.
 
 - [x] 2.7 Frontend-Grundgerüst und Upload [Frontend]
@@ -319,9 +324,10 @@ Arbeitsweise je Aufgabe (Claude Code):
   - `FEHLER` mit Fehlertext, «erneut verarbeiten» und «verwerfen»; `ARCHIVIERUNG_FEHLER` mit «Archivierung wiederholen»; Hinweise «Frist abgelaufen», `pdfa_fehlt` und Belegnummer-Warnung bei Fremdbelegen
   - Aktionen nur nach Rechtematrix sichtbar
   - Playwright im 375-px-Viewport
-  - _Anforderungen: 2.11, 2.24, 8.1–8.10_
+  - _Anforderungen: 2.11, 2.24, 8.1–8.10, 8.14_
   - Nachtrag (PR #128, Review zu #117): Partnersuche der Karte nach dem Muster aus 4.6, Vitests in `eingangskorb-karte.spec.ts` (verzögerter Abruf, laufende Wartezeit, gleiche Eingabe nach Entfernen)
   - Nachtrag (PR #663, 26.11.2026): Treuhänder-Hinweis für den leeren, nach Sichtbarkeit gefilterten Eingangskorb; Szenario in `navigation-pwa.feature`
+  - Nachtrag KBPARTNERANLEGEN (Entscheid Fabian 11.12.2026): fehlenden Partner mit Dublettenprüfung direkt auf der Karte anlegen und erst beim Bestätigen zuordnen (8.14)
 
 - [ ] 3.7 Handy-Erfassung (PWA) [Frontend] [Fabian]
   - Kamera mehrseitig, jscanify im Web Worker (Kanten, Zuschnitt, Entzerrung), ohne erkannte Kanten das ganze Bild, Vorschau anpassen/verwerfen, JPEG 2'480 px
@@ -344,6 +350,12 @@ Arbeitsweise je Aufgabe (Claude Code):
   - Erledigt: PR #179 (15.11.2026): `WarteschlangeService.fremdeFrage`, `fremdeBehalten`, `fremdeLoeschen`, `loeschen`; Karte (statt «Dialog», siehe Auslegung) und Rückfragen auf der Seite «Erfassen»; Vitest für Service und Seite, vier Browser-Szenarien (`@req-4.10`, `@req-4.11`); Auslegung zum Zeitpunkt der Frage in design.md, «Umsetzung 3.7»
   - _Anforderungen: 4.10, 4.11_
   - _Abhängig von: 3.7_
+
+- [x] 3.10 Upload-Fortschritt nach Annahme [Frontend]
+  - PWA-Anzeige je Datei vom tatsächlichen Upload-Fortschritt bis zum Status im Eingangskorb oder Fehler; Status bleibt über Navigation und Neuladen erhalten, auch bei Handy-Erfassung
+  - Nachverfolgung per sichtbarer Dokumentstatus-API, getrennt nach Benutzer und Mandant; Sichtbarkeit und Dateiname nach Req 2.3 sowie 3.11/3.12; Statuswechsel barrierefrei ansagen, keine Prozentwerte für OCR/KI
+  - Browser-Szenario, fokussierte Frontend-Tests sowie Anleitung und Hilfe nachführen
+  - _Anforderungen: 8.12_
 
 ## Welle 4 — CSV-Import, Suche, Generatoren, Altbestand
 
@@ -464,6 +476,11 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Abhängig von: 4.11, 4.4, 4.6_
   - erledigt (PR #149): Routen `/kontakte` und `/kontakte/:id`, Liste, Detail mit Dokumenten, Bearbeiten, Zusammenführen, Inaktiv und Aktivieren (nur `inhaber`), Verknüpfungen in Import, Dokumentansicht und Zugriffsprotokoll; Vitests unter `frontend/src/app/kontakte/`; Browser-Szenarien `features/kontakt/kontakte-pwa.feature` (`@req-17.1`, `17.3`–`17.6`, `17.17`) gegen das echte Archiv im Testmodus
 
+- [x] 4.13 Dokument im Eingangskorb gross ansehen [Frontend]
+  - Grossansicht mit Seitenwechsel, Vergrösserung und Zugriff auf die Datei in voller Auflösung; Formularzustand, Rechte und Zugriffsprotokoll erhalten.
+  - Browser-Szenarien, gezielte Tests und Anleitung nachgeführt.
+  - _Anforderungen: 8.13_
+
 ## Welle 5 — GeBüV, Betrieb, Abnahme Phase 1 (Voraussetzung: Entscheide aus 4.9)
 
 - [x] 5.1 Zugriffsprotokoll vollständig [Backend] [Frontend]
@@ -543,6 +560,7 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Abhängig von: 4.9, 5.3; für die Restore-Probe auf Stufe B die neue VPS aus 5.11_
 
 - [ ] 5.6 Überwachung und Benachrichtigung [Backend] [Infra]
+  - Der Inhaber bestätigte am 19.12.2026 den Empfang der Ausfall- und Restore-Meldungen; übrige Nachweise bleiben offen.
   - Health: öffentlich nur ein schlanker Pfad über Traefik; Detail-Health und Micrometer-Kennzahlen (offene Aufträge, Fehler, Eingangskorb, Korrekturquote je Feld) nur intern
   - E-Mail an den Inhaber bei einem Dokument > 1 h in `VERARBEITUNG`, `FEHLER` oder `ARCHIVIERUNG_FEHLER`, bei fehlgeschlagener Sicherung und fehlendem Manifest; Inhalte nur IDs
   - Teil Backend umgesetzt (PR #91): Überwachung mit Tabelle `alarm`, Alarm-Mail, Kennzahlen; Anbindung Manifest (5.2) mit PR #114, Folge zu den Reviews #113/#114: ein neuer Auftrag nach einem Fehlschlag hebt den Befund nicht auf (`AuftragStand.letzterFehler`), genau eine Mail (design.md «Überwachung»); Korrekturquoten-Zähler je Feld (`archiv.ki.feld.bestaetigt` und `archiv.ki.feld.korrigiert`) ergänzt mit 3.3 (PR #109), dazu die Gauge `archiv_ki_feld_korrekturquote` und feste Reihen je Feld (15.11.2026, design.md «Überwachung»); Anbindung Sicherung umgesetzt mit PR #191; offen: Einschalten in prod nach Aktivierung des Sicherungs-Workflows auf Stufe B (Deploy-Teil 5.5) und Teil Infra
@@ -555,8 +573,11 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Anforderungen: 16.4, 16.5, 16.7, 16.25_
 
 - [ ] 5.7 Verfahrensbeschreibung «Erfassen und Archivieren» [Fabian]
+  - Entscheid Fabian 19.12.2026: Der Inhaber gibt die aktuelle Fassung vor dem Go für echte Belege frei;
+    der Treuhänder liest sie nach dem Go bis spätestens 31.01.2027 gegen. Freigabe und Gegenlesen sind offen.
   - Entwurf nachgeführt 02.12.2026 (PR #874); Prüfung, Freigabe und Gegenlesen bleiben offen.
-  - Freigegeben durch Fabian am 03.12.2026 (gültig ab 03.12.2026). Offen: Gegenlesen durch den Treuhänder, Ablage als PDF/A im Archiv; der Haken folgt danach.
+  - Eine frühere Fassung wurde am 03.12.2026 freigegeben; die aktuelle Fassung ist erneut freizugeben.
+    Gegenlesen durch den Treuhänder und Ablage als PDF/A im Archiv bleiben offen.
   - `docs/verfahrensbeschreibung.md` (≤ 2 Seiten, neu anzulegen): Eingänge, Scan-Regeln (ganze Seite, lesbar, ≥ 300 dpi), Prüfung im Eingangskorb, Sperre, Manifest, Zugriffe (Frist nach Req 10.9, Zweck Nachweis nach GeBüV und Datensicherheit, keine Auswertung des Verhaltens, Einsicht nur Inhaber nach A13; vorgemerkt mit 4.9-E6), Umgang mit Papier (Konzept-Entscheid E5, entschieden 15.11.2026: Papieroriginale werden nach dem Scan nicht vernichtet, sondern aufbewahrt, das Archiv ist eine Kopie; darum keine Vernichtungskontrolle und kein Vernichtungsprotokoll im Verfahren), Notfallablauf für den Treuhänder und Ort der Notfallunterlagen (ohne Zugangsdaten); vom Treuhänder gegenlesen lassen (K3)
   - Die früheren Entwürfe unter `docs/verfahren/erfassen-und-archivieren.md` und `docs/verfahrensbeschreibung-erfassen-archivieren.md` verweisen auf den ungeprüften Entwurf am Zielpfad. Prüfung und Freigabe durch Fabian sowie Gegenlesen durch den Treuhänder bleiben offen; der Haken 5.7 bleibt offen.
   - jede freigegebene Fassung mit «gültig ab» als PDF/A im Archiv ablegen
@@ -573,6 +594,7 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Abhängig von: 2.9, 5.1–5.7, 5.9, 5.10, 5.11_
 
 - [ ] 5.9 Anbindung an das Monitoring der VPS [Infra]
+  - Der Inhaber bestätigte am 19.12.2026 den Empfang der Ausfall- und Restore-Meldungen; übrige Nachweise bleiben offen.
   - interne Kennzahlen und Detail-Health an das Monitoring der VPS (Stufe B aus 5.11) anbinden; Alarme für Erreichbarkeit, Health und Fehleraufträge; Eintrag im Infra-Repo der VPS
   - Regel «Restore-Probe archiv rot oder letzter grüner Lauf älter als 35 Tage» (Req 16.25) im Monitoring; das Status-Artefakt der Probe enthält nur Zähler und IDs
   - Messpunkt `JdbcKiBeispiel.kandidaten`: Zeilenzahl `ki_beispiel` je Mandant überwachen; ab 1'000 Zeilen auch die Abfragedauer messen (Details in design.md, «Offen»)
@@ -581,7 +603,7 @@ Arbeitsweise je Aufgabe (Claude Code):
   - Nachtrag (25.11.2026): Ein Fehler beim Zählen der KI-Beispiele lässt die übrigen Kennzahlen des Mandanten bestehen; die fehlende KI-Gauge signalisiert den Messfehler statt eines Nullwerts. Tests in `JdbcKiBeispielTest` und `MicrometerKennzahlenTest`.
   - Entscheid Fabian (27.11.2026, PR #724; präzisiert am 28.11.2026): unabhängige externe Erreichbarkeitsprüfung des Anwendungs-Hosts und Meldung bei fehlgeschlagenem Deploy gewählt; beides im Infra-Repo umgesetzt. Die Zertifikatsprüfung wurde nicht gewählt. Fabian entschied am 28.11.2026, den Anmelde-Host bewusst nicht extern zu überwachen, da die Prüfung des Anwendungs-Hosts genügt; die externe Prüfung des Anmelde-Hosts wurde wieder entfernt. Bekannte Lücke: Fällt nur der Anmeldedienst aus, bleibt die Health der App grün. Für den Anmelde-Host bleibt kein Betriebsnachweis offen; die Anbindung und übrigen Nachweise laufen in Aufgabe 31.5.
   - Entscheid Fabian (02.12.2026): Das Gesamtergebnis des Restore-Workflows (inkl. Sammlung und verworfener Sammlung) und der letzte grüne Lauf für den 35-Tage-Alarm (Req 16.25) kommen aus dem ops-exporter des Heimserver-Monitorings, der den maintenance-Workflow (31.14) über die GitHub-API abfragt; die Gate-Kennzahlen der VPS (`vps_archiv_restore_probe_gate_*`, Infra-PR #16) ergänzen den Gate-Teil. Umsetzung in `onprem-infrastructure#5` (Draft) und `infomaniak-vps#16` (Draft).
-  - Entscheid Fabian (02.12.2026): App-Kennzahlen (`archiv_auftraege`, `archiv_dokumente`, `archiv_eingangskorb`, aktive Mandanten) kommen erst **nach dem Stichtag 01.01.2027** ins Monitoring; bis dahin decken die Alarm-Mails der App (5.6), der site-monitor und `VpsAppDown` Erreichbarkeit und Fehler ab.
+  - Entscheid Fabian (02.12.2026): App-Kennzahlen (`archiv_auftraege`, `archiv_dokumente`, `archiv_eingangskorb`, aktive Mandanten) kommen erst **nach dem Stichtag** ins Monitoring; bis dahin decken die Alarm-Mails der App (5.6), der site-monitor und `VpsAppDown` Erreichbarkeit und Fehler ab. Stichtag neu 18.12.2026 (Entscheid Fabian 11.12.2026).
   - _Anforderungen: 16.4, 16.5, 16.25_
   - _Abhängig von: 5.11_
 
@@ -626,41 +648,49 @@ Arbeitsweise je Aufgabe (Claude Code):
 Entschieden von Fabian am 28.11.2026 (ersetzt PR #731, Entscheidungshilfe `docs/betrieb/start-echtbelege.md`): Die
 bestehende VPS wird produktiv, eine zweite VPS wird nicht bestellt (ADR-020, Req 16.15, 16.17, 16.28–16.31). Die
 Nummer folgt auf Spec 09 (Welle 30); die Welle läuft parallel zu Spec 09, Wellen 27 bis 29, und muss vor Spec 09,
-Aufgabe 30.1 abgeschlossen sein. Termine sind Richtwerte, rückwärts gerechnet vom Stichtag 01.01.2027 (Spec 09, E7);
+Aufgabe 30.1 abgeschlossen sein, ausgenommen die Leistungsmessung 31.6. Go und Stichtag sind der 18.12.2026
+(Entscheid Fabian 11.12.2026, bisher Go bis 31.12.2026 und Stichtag 01.01.2027); die übrigen Termine sind Planwerte;
 der Bestand 2026 ist bis 31.01.2027 importiert. Kein Agent greift auf die VPS, das Infra-Repo der VPS, Secrets oder
 `.github/workflows/` zu und deployt nicht; solche Schritte sind **[Fabian]**, vorbereitet als Patch oder Anleitung im Repo.
 Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen nur mit Betriebsnachweis.
 
 - [x] 31.1 Entscheide zu Variante B [Fabian]
-  - Entschieden von Fabian am 28.11.2026 (eingetragen in Req 16.17, 16.26, 16.28–16.30): Leistungsmessung vor dem Stichtag (31.6), ein verfehltes Ziel wird Fabian als Entscheid vorgelegt, kein automatischer Stopp; eigenes Netz nur für Traefik und das Archiv im Infra-Repo (31.10); Zugangsdaten, Daten- und Manifest-Schlüssel der Stufe A bleiben, nur Testdaten werden bereinigt; Restore-Probe mit angehaltener API in einem Wartungsfenster (Probe-Anteil am 04.12.2026 auf 1088 MiB / 0.6 CPU angepasst); Spec 09, E11: Budget 2144 MiB / 1.6 CPU inklusive `sftp`
+- Entschieden von Fabian am 28.11.2026 (eingetragen in Req 16.17, 16.26, 16.28–16.30): Leistungsmessung vor dem Stichtag (31.6), ein verfehltes Ziel wird Fabian als Entscheid vorgelegt, kein automatischer Stopp; eigenes Netz nur für Traefik und das Archiv im Infra-Repo (31.10); Zugangsdaten, Daten- und Manifest-Schlüssel der Stufe A bleiben, nur Testdaten werden bereinigt; Restore-Probe mit angehaltener API in einem Wartungsfenster (Entscheid Fabian 04.12.2026: Probe-Anteil zunächst 1088 MiB / 0.6 CPU; Entscheid Fabian 05.12.2026, #945: 2048 MiB / 0.6 CPU); Spec 09, E11: damals Budget 2144 MiB / 1.6 CPU inklusive `sftp`; Entscheid Fabian 11.12.2026: neu 2400 MiB / 1.7 CPU inklusive Werkzeug-Dienst, API 1024 MiB; Entscheid Fabian 12.12.2026: 3040 MiB / 1.7 CPU.
+  - Geändert 11.12.2026 (Entscheid Fabian): Leistungsmessung 31.6 darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate; verfehlte Ziele bleiben Fabian vorzulegen. Alle anderen Gates bleiben.
   - Entschieden von Fabian am 30.11.2026 (eingetragen in Req 16.31): Zielzeit für den Wiederanlauf auf einer neuen VPS ein Arbeitstag ab dem Entscheid «neu aufbauen» bis Health UP mit den Daten der letzten Sicherung
   - _Anforderungen: 16.17, 16.26, 16.28, 16.29, 16.30, 16.31_
 
 - [ ] 31.2 Stufenwerte der Stufe B und Prüfungen im Repo [Backend] [Infra]
   - Richtwert bis 11.12.2026, Merge und Deploy erst in 31.7. `deploy/infomaniak/compose.yml` mit den Werten der Stufe B auf derselben VPS: `ARCHIV_STUFE: B`, Präfix `urinet-archiv-`, keine Höchstfristen `ARCHIV_ABLAGE_MAX_SPERRFRIST` und `ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST` (Startprüfung nach 6.11, `DeployStufeTest`), API und Worker weiter in einem Dienst (`archiv.rolle=api,worker`), Limits im Budget nach 16.30 (`.github/scripts/pruefe-speicherbudget.py`, `DeployHaertungTest`)
   - Weg zum leeren Start festlegen (z. B. neue Volume-Namen für Datenbank und Arbeitsverzeichnis der Stufe B, die Volumes der Stufe A danach entfernen [Fabian]); im PR begründen
-  - `api` und `kc` nur am internen Netz und am eigenen Netz von Traefik und Archiv aus 31.10 (statt «web»; Traefik-Label `traefik.docker.network`, `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE` auf dieses Netz), `tools/pruefe_compose_konsistenz.py` und `DeployHaertungTest` entsprechend
-  - Test der Compose-Datei: Secret-Dateien nur an den Diensten, die sie brauchen (16.29); Netze und Ports nach 16.28; `deploy/probe/compose.yml` mit Limits zusammen höchstens im Anteil von `api`; `probe-gate.sh` (Infra-Repo) hält `api` statt des Workers an und startet es mit `trap` bei jedem Ende wieder (16.30)
+  - `api` und `kc` am internen Netz und am eigenen Netz von Traefik und Archiv aus 31.10 (statt «web»; Traefik-Label `traefik.docker.network`, `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE` auf dieses Netz); `api` zusätzlich am Netz `werkzeuge`. `tools/pruefe_compose_konsistenz.py` und `DeployHaertungTest` entsprechend
+  - Test der Compose-Datei: Secret-Dateien nur an den Diensten, die sie brauchen (16.29); Netze und Ports nach 16.28; `deploy/probe/compose.yml` mit Limits zusammen höchstens 2048 MiB / 0.6 CPU (Entscheid Fabian 05.12.2026, #945); `probe-gate.sh` (Infra-Repo) hält `api` statt des Workers an und startet es mit `trap` bei jedem Ende wieder (16.30)
   - Ergänzung von `docs/wiederherstellung.md` um den Wiederaufbau auf einer neuen VPS (16.31)
   - _Anforderungen: 6.11, 15.4, 16.1, 16.28, 16.29, 16.30, 16.31_
   - _Abhängig von: 31.10 (Name des Netzes)_
 
-- [ ] 31.3 Speichermessung und Schutzmassnahmen auf der VPS prüfen [Fabian] [Infra] [QA]
-  - Richtwert bis 11.12.2026. Messung aus 1.10 mit Budget 2144 MiB / 1.6 CPU inklusive `sftp` (Entscheid Fabian 28.11.2026, Spec 09, E11) abschliessen (Messbericht ohne Namen anderer Apps), Health und Speicherabbrüche der anderen Apps während der Messung (16.18)
-  - Auf der VPS prüfen: in den internen Netzen des Archivs nur Container des Archivs, `api` und `kc` nur am internen Netz und am eigenen Netz von Traefik und Archiv, an dem keine andere App hängt, nicht mehr am Netz «web», `sftp` am internen Netz und am eigenen Netz von Traefik und Archiv, nie am Netz «web», keine veröffentlichten Ports ausser dem Eingang nach Spec 09, 1.6 (16.28); Secret-Dateien nur in Diensten des Archivs (16.29)
+- [x] 31.3 Speichermessung und Schutzmassnahmen auf der VPS prüfen [Fabian] [Infra] [QA]
+  - Richtwert bis 11.12.2026. Messung aus 1.10 mit Budget 3040 MiB / 1.7 CPU inklusive `sftp` und Werkzeug-Dienst (Entscheid Fabian 12.12.2026; zuvor 2400 MiB / 1.7 CPU), API 1024 MiB, abschliessen (Messbericht ohne Namen anderer Apps), Health und Speicherabbrüche der anderen Apps während der Messung (16.18)
+  - Auf der VPS prüfen: in den internen Netzen des Archivs nur Container des Archivs, `api` und `kc` am internen Netz und am eigenen Netz von Traefik und Archiv, an dem keine andere App hängt, nicht mehr am Netz «web», `sftp` nur am eigenen Netz von Traefik und Archiv, nie am Netz «web», keine veröffentlichten Ports ausser dem Eingang nach Spec 09, 1.6 (16.28); Secret-Dateien nur in Diensten des Archivs (16.29)
   - Ergebnis im Wechselprotokoll (nur Namen und Zähler, keine Werte)
+  - Erledigt gemäss Fabian am 11.12.2026: zweiter Messlauf und Netzprüfung bestanden; Beleg `docs/spikes/stufe-a-speicher.md`. Der erste Messlauf ist dort als nicht bestanden festgehalten. Das Speicherbudget gilt nach Entscheid vom 11.12.2026 gemäss Req 16.18; die Prüfung der Stufe-B-Netze beim Wechsel bleibt davon getrennt.
   - _Anforderungen: 16.15, 16.18, 16.28, 16.29, 16.30_
   - _Abhängig von: 1.10, 31.10_
 
 - [ ] 31.4 Sicherung mit Zweitkopie und Restore-Probe auf der VPS [Infra] [Fabian]
-  - Richtwert bis 18.12.2026. Rest von 5.5 auf der bestehenden VPS: Probe-Schlüssel dort erzeugen (privater Teil nur root-lesbar, in keinem Container), Probe-Projekt und dessen Schlüssel [Fabian], Sicherungs-Workflow mit restic auf das Hostpoint-Webhosting (Test vor dem Echtbetrieb: `backup`, `check`, `restore` gelingen, `forget` scheitert), Alarm bei roter Probe (16.25)
-  - Erster Lauf der Restore-Probe mit synthetischen Daten der Stufe A grün, mit Zählvergleich nach Spec 04, Aufgabe 13.7 (Stände mit eigenem Tag, beim nächsten Ausdünnen von Hand entfernt); in einem Wartungsfenster (z. B. nachts) mit angehaltenem Dienst `api` und dem ausschliesslich für die Probe freigegebenen Anteil von 1088 MiB / 0.6 CPU (Entscheid Fabian 04.12.2026 nach Req 16.30); Laufzeit und Speicher messen und die Länge des Wartungsfensters festhalten
+  - **Entscheid Fabian 16.12.2026:** Für den Wechsel genügt der Lauf vom 15.12. für `urinet` auf Stufe A. Der Nachweis der Zweitkopie und der Restore-Probe für `fabian-aschwanden` erfolgt auf Stufe B vor den ersten echten Belegen (31.8); die Nachweise bleiben erforderlich.
+  - Richtwert bis 15.12.2026, zwingend vor 31.7. Rest von 5.5 auf der bestehenden VPS: Probe-Schlüssel dort erzeugen (privater Teil nur root-lesbar, in keinem Container), Probe-Projekt und dessen Schlüssel [Fabian], Sicherungs-Workflow mit restic auf das Hostpoint-Webhosting (Test vor dem Echtbetrieb: `backup`, `check`, `restore` gelingen, `forget` scheitert), Alarm bei roter Probe (16.25)
+  - Erster Lauf der Restore-Probe mit synthetischen Daten der Stufe A grün, mit Zählvergleich nach Spec 04, Aufgabe 13.7 (Stände mit eigenem Tag, beim nächsten Ausdünnen von Hand entfernt); in einem Wartungsfenster (z. B. nachts) mit angehaltenem Dienst `api` und dem ausschliesslich für die Probe freigegebenen Anteil von 2048 MiB / 0.6 CPU (Entscheid Fabian 05.12.2026, #945); Laufzeit und Speicher messen und die Länge des Wartungsfensters festhalten
   - Ergänzt 29.11.2026 (Entscheid Fabian): Probe-Schlüssel und Hash-Spiegel in 31.15; die Sammelfrist des Gates (Startwert 6 h) nach der gemessenen Übertragungsdauer nachführen
+  - [Infra] [Fabian], geplant bis zur Probe am 16.12.2026: isolierten Systemweg für einen vollständigen synthetischen Sicherungs-, Zweitkopie- und Restore-Lauf mit eigenem Testbestand einschliesslich `backup`, `check`, `restore` und abgelehntem `forget` bereitstellen und belegen; Forced-Command- und Workflow-Fehlerfälle samt Bereinigung und Alarmtests nachweisen. Lesend Gate-Compose, ältere Zweitkopiekette, Schlüsselrechte, Mounts und Hash-Spiegel prüfen. Messung und Auswertung von Probe-Budget, Spitzenverbrauch, Wartungsfenster, Wiederanlauf und Alarmen einschliesslich Werkzeug-Dienst und anderer Apps belegen. Quelle: PR #1251, «Offene Lücken»; Termin und Zuständigkeit: `docs/betrieb/wechsel-stufe-b.md`, Reihenfolge nach Tagen.
   - _Anforderungen: 16.2, 16.3, 16.8, 16.23, 16.24, 16.25, 16.27_
   - _Abhängig von: 31.2 (Probe-Compose), 5.5 (Teile im Repo), 31.11, 31.12, 31.13, 31.14, 31.15_
 
 - [ ] 31.5 Überwachung auf der VPS [Infra] [Fabian]
-  - Richtwert bis 18.12.2026. Rest von 5.9: interne Kennzahlen und Detail-Health an das Monitoring der VPS, Alarme für Erreichbarkeit, Health, Fehleraufträge und Restore-Probe (16.25); Alarm bei Speicherabbruch auf der VPS oder kranker anderer App (16.30); Mail-Alarme aus 5.6 mit gesetzten Werten
+  - Der Inhaber bestätigte am 19.12.2026 den Empfang der Ausfall- und Restore-Meldungen; übrige Nachweise bleiben offen.
+  - Testweg: `archiv alarm testen`
+  - **Entscheid Fabian 16.12.2026:** Der Alarm für fehlgeschlagene Aufträge folgt nach dem Wechsel und vor den ersten echten Belegen (31.8); bis dahin die Aufträge täglich von Hand prüfen. Die übrigen Nachweise bleiben unverändert.
+  - Richtwert bis 15.12.2026, zwingend vor 31.7. Rest von 5.9: interne Kennzahlen und Detail-Health an das Monitoring der VPS, Alarme für Erreichbarkeit, Health, Fehleraufträge und Restore-Probe (16.25); Alarm bei Speicherabbruch auf der VPS oder kranker anderer App (16.30); Mail-Alarme aus 5.6 mit gesetzten Werten
   - Wartungsfenster der Restore-Probe (16.30): Ausfallalarme von Erreichbarkeit und Health des Archivs im Fenster gelten als erwartet (im Monitoring als Fenster hinterlegt); Alarm, wenn `api` nach dem Ende des Fensters nicht wieder gesund ist oder die Probe scheitert (16.25)
   - Bekannte Lücke nach Entscheid 28.11.2026: keine eigene externe Prüfung des Anmelde-Hosts; fällt nur Keycloak aus, meldet die externe Erreichbarkeitsprüfung das nicht eigens
   - _Anforderungen: 16.4, 16.5, 16.25, 16.30_
@@ -670,26 +700,36 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
   - Repo-Vorbereitung: `deploy/last/compose.yml`, `seed/last/konfiguration.json`, Generator und Prüfung des Suchbestands, HEIC-/Bild-PDF-Generator sowie Auswertung der Serverhistogramme und Auftragszeitstempel unter `tools/last/`; Ablauf und Grenzen in `docs/betrieb/leistungsmessung-stufe-b.md`. Messprojekt-Ziel im freigegebenen Deploy-Betriebsweg, Hybrid-Nachweis und Durchführung bleiben offen; kein Betriebsnachweis.
   - Foto-Messweg (PR #876): gepacktes Artefakt mit `ARCHIV_KI_STUB=false`, OCR- und Ablageadapter ohne Dev-Stubs. KI bleibt im Mandanten `last` nicht freigegeben; Export und Auswertung messen nur `VERARBEITEN` und verlangen PDF/A, OCR-Text und Vorschau, KI ist «nicht gemessen». Fehlerbehebung des Mess-Histogramms: Der HTTP-Timer führt den URI-Tag relativ zum Root-Pfad (`/dokumente`); das fachliche Produktivverhalten bleibt unverändert. Keine Abschwächung der Startschutzprüfung.
   - Lokale Generalprobe auf Mac 2 am 03.12.2026 (PR #876): gepacktes Artefakt mit unveränderter Startschutzprüfung, synthetischer Mandant `last` und ein Foto mit echtem OCR-/Ablageadapter; PDF/A, OCR-Text und PNG-Vorschau geprüft. SQL bestätigte KI nicht freigegeben, genau einen erfolgreichen Erstversuch `VERARBEITEN` und keinen KI-Folgeauftrag. Ein lokaler Einzellauf ist kein Leistungsnachweis. Messprojekt-Ziel, vollständige VPS-Messung und freigegebener Deploy-Betriebsweg bleiben offen.
-  - Richtwert bis 22.12.2026, vor dem Wechsel (entschieden von Fabian am 28.11.2026). Messung nach 16.26 als eigenes Compose-Projekt (z. B. `archiv-last`) mit Mandant `last` und Bucket `urinet-archiv-a-last`, Limits nach 16.30, nur synthetische Daten; Messbedingungen, Bildweg und Dateinamen wie in 5.11; der Archiv-Stack ruht während der Messung; Health der anderen Apps (16.18); danach Projekt, Messdaten und Bucket verwerfen
-  - Verfehlt die Messung ein Ziel: Ergebnis Fabian als Entscheid vorlegen (16.17, 16.26); kein automatischer Stopp, kein Aufrüsten ohne Entscheid
+  - Entscheid Fabian 11.12.2026: Die Messung darf nach dem Start erfolgen; kein Wechsel- oder Go-Gate (bisher vor dem Wechsel, Richtwert 22.12.2026). Messung nach 16.26 als eigenes Compose-Projekt (z. B. `archiv-last`) mit Mandant `last` und Bucket `urinet-archiv-a-last`, Limits nach 16.30, nur synthetische Daten; Messbedingungen, Bildweg und Dateinamen wie in 5.11; der Archiv-Stack ruht während der Messung; Health der anderen Apps prüfen; danach Projekt, Messdaten und Bucket verwerfen. Das Abbruchkriterium 16.18 gilt weiterhin: Bei einem Budgetverstoss, einem speicherbedingten Containerabbruch oder einer fehlgeschlagenen Health-Prüfung einer anderen App Messung sofort abbrechen und Fabian informieren. Ein Termin ist noch festzulegen.
+  - Verfehlt die Messung ein Leistungsziel: Ergebnis Fabian als Entscheid vorlegen (16.17, 16.26); kein automatischer Stopp und kein Aufrüsten ohne Entscheid, sofern kein Abbruchkriterium nach 16.18 eintritt.
+  - [Fabian] [Infra], Termin offen: p95-Leistungsnachweis für 5.5 unter den festgelegten Stufe-B-Messbedingungen erbringen; ein Unit- oder CI-Test ersetzt ihn nicht. Quelle: `docs/abnahme/testluecken-spec01.md`.
   - _Anforderungen: 3.2, 5.5, 14.3, 16.16, 16.26_
   - _Abhängig von: 2.4, 2.6, 4.5_
 
 - [ ] 31.7 Wechsel: Testdaten bereinigen und Stufe B starten [Fabian] [Infra]
-  - Richtwert 29.12. bis 30.12.2026, nach dem synthetischen Probelauf auf Stufe A (Spec 09, 29.10); der letzte Upload auf Stufe A liegt mindestens 1 Tag zurück
-  - Testdaten verwerfen: Test-Buckets `urinet-archiv-a-<code>` (auch `manifest/` mit Sperre P1D) mit dem App-Schlüssel ohne Bypass-Header leeren und löschen (ohne Inhaber-Zugang, entschieden von Fabian am 09.11.2026); Archiv- und Keycloak-Datenbank leer neu nach dem Weg aus 31.2 (damit sind auch die Testbenutzer in Keycloak weg); Testschlüsselpaar nach 16.19 verwerfen; Zugangsdaten, Daten- und Manifest-Schlüssel bleiben (entschieden von Fabian am 28.11.2026); prüfen und im Wechselprotokoll festhalten, dass keine Testbenutzer, Test-API-Tokens und Test-Webseiten-Schlüssel übrig sind (16.29); im Wechselprotokoll bestätigen, welche Testdaten auf Stufe A lagen (16.15)
+  - Entscheid Fabian 19.12.2026: Der Probestapel 29.10 ist nicht Voraussetzung des Starts mit Upload und Mail,
+    sondern des späteren Scan-Eingangs.
+  - **Entscheid Fabian 16.12.2026:** Ein letzter Stufe-A-Deploy entfällt. Auf die laufende Stufe A folgt nach Schreibstopp und Bereinigung direkt der Stufe-B-Deploy. Bei dessen Fehlschlag bleiben die Eingänge geschlossen; Korrektur per PR und erneutem Deploy, kein Rückbau auf A. Die in 31.4 und 31.5 ausdrücklich verschobenen Nachweise sowie die Bedingungen der Abnahme 44.7 sind erst vor den ersten echten Belegen (31.8) erforderlich; die übrigen Wechselvoraussetzungen bleiben bestehen.
+  - Geplant 17.12.2026, nach dem synthetischen Probelauf auf Stufe A (Spec 09, 29.10); Schreibstopp am 16.12.2026. Am 17.12. zuerst den letzten Stufe-A-Deploy ausführen, ohne Schreibzugriff wieder zu öffnen; Testbestand erst nach Ablauf sämtlicher Objektsperren und frühestens 24 Stunden seit dem letzten Upload vollständig löschen, danach am selben Tag den Stufe-B-Deploy ausführen. Die Datumsangaben allein belegen die 24 Stunden nicht; falls Frist oder Sperren noch nicht abgelaufen sind, Löschung und Stufe-B-Deploy verschieben. Kein Bypass und keine verkürzte Sperre.
+  - Sämtliche Testdaten verwerfen: Test-Buckets `urinet-archiv-a-<code>` (auch `manifest/` mit Sperre P1D) mit dem App-Schlüssel ohne Bypass-Header vollständig leeren und löschen (ohne Inhaber-Zugang, entschieden von Fabian am 09.11.2026); Archiv- und Keycloak-Datenbank leer neu nach dem Weg aus 31.2 (damit sind auch die Testbenutzer in Keycloak weg); Testschlüsselpaar nach 16.19 verwerfen; Zugangsdaten, Daten- und Manifest-Schlüssel bleiben (entschieden von Fabian am 28.11.2026); prüfen und im Wechselprotokoll festhalten, dass keine Testbenutzer, Test-API-Tokens und Test-Webseiten-Schlüssel übrig sind (16.29). Das Ressourceninventar bleibt für Zielabgleich und sichere Bereinigung; keine Testdatensätze müssen erhalten, übernommen oder einzeln dokumentiert werden. Bestätigen, dass Stufe A nur synthetische oder anonymisierte Daten enthielt (16.15).
+  - **Entscheid Fabian 17.12.2026:** Der Stufe-A-Test-Bucket wird erst nach dem Go-live gelöscht (Abweichung von der Reihenfolge oben). Die Bereinigung muss vor dem ersten echten Beleg (31.8) abgeschlossen und im Wechselprotokoll nachgewiesen sein.
   - Produktiv einrichten (Rest von 5.4): Bucket `urinet-archiv-urinet` mit Versionierung, Object Lock und Bucket Policy (Deny auf `s3:BypassGovernanceRetention`); PR aus 31.2 mergen und über den Workflow deployen; Realm mit TOTP; Mandant `urinet` im Wegwerf-Container anlegen; Zeitstempeldienst angebunden (15.3); `archiv.ueberwachung.sicherung-aktiv` einschalten, sobald die tägliche Sicherung läuft
+  - [Fabian] [Infra], geplant 17.12.2026: den durchgehenden Schreibschutz für sämtliche Eingänge und schreibenden Worker über Deploy, Probe-Wiederanlauf und API-Start zum Sicherungsexport freigeben und nachweisen; ohne Nachweis No-go. Vollständiges Inventar und freigegebene Bedienwege für Sender, Scan-Eingang, frische Datenbanken, Realm/TOTP, Testschlüsselpaar und tatsächliche Rollenzuweisungen sowie S3-Zuordnung und Berechtigungen prüfen. Erste B-Sicherung mit Zweitkopie, Überwachung und beide produktiven Zeitstempel sowie tatsächliche Gate-Quellstufe B für 31.9 belegen. Quelle: PR #1251, «Offene Lücken»; Termin und Zuständigkeit: `docs/betrieb/wechsel-stufe-b.md`, Reihenfolge nach Tagen.
   - _Anforderungen: 6.11, 15.3, 15.4, 16.15, 16.17, 16.19_
-  - _Abhängig von: 31.2, 31.3, 31.4, 31.5, 31.6, Spec 09: 29.10_
+  - _Abhängig von: 31.2, 31.3, 31.4, 31.5, Spec 13: 44.7 (Req 16.17); für Scan Spec 09: 29.10_
 
 - [ ] 31.8 Go/No-go vor dem ersten echten Beleg [Fabian] [QA]
-  - Richtwert 31.12.2026, vor Spec 09, 30.1: Checkliste in `docs/betrieb/start-echtbelege.md` mit Betriebsnachweisen abgehakt, Ergebnis im Wechselprotokoll; bei No-go kommt kein echter Beleg ins Archiv, Fabian entscheidet über Stichtag und Massnahmen
+  - Entscheid Fabian 19.12.2026: Der Inhaber gibt die aktuelle Verfahrensbeschreibung vor dem Go frei;
+    das Gegenlesen des Treuhänders folgt nach dem Go bis 31.01.2027. Upload und Mail sind ab dem Go zulässig,
+    Scan erst nach erfolgreich ausgewertetem Probestapel 29.10; SFTP läuft weiter (organisatorische Regel).
+  - **Entscheid Fabian 16.12.2026:** Die verschobenen Nachweise aus 31.4, 31.5 und 44.7 sind vor diesem Go zu erbringen, nicht erlassen.
+  - Geplant 18.12.2026, vor Spec 09, 30.1: Checkliste in `docs/betrieb/start-echtbelege.md` mit Betriebsnachweisen abgehakt, Ergebnis im Wechselprotokoll; bei No-go kommt kein echter Beleg ins Archiv, Fabian entscheidet über Stichtag und Massnahmen
   - _Anforderungen: 16.17_
   - **Ergänzt 07.12.2026 (Entscheid Fabian, Spec 13, E2):** Zur Checkliste gehört die Abnahme des Security Review der Priorität 1 (Spec 13, Requirement 8.2 und 8.3).
   - _Abhängig von: 31.7; Spec 13, 44.7 (ergänzt 07.12.2026)_
 
 - [ ] 31.9 Restore-Probe auf Stufe B vor dem Bestandsimport [Infra] [Fabian]
-  - Richtwert bis 08.01.2027: Restore-Probe auf Stufe B nach dem Probelauf mit echten Belegen (Spec 09, 30.1) und vor dem Import des Bestands (Spec 09, 30.3) grün (16.3); Status nur mit IDs und Zählern
+  - Restore-Probe auf Stufe B nach dem Probelauf mit echten Belegen (Spec 09, 30.1) und vor dem Import des Bestands (Spec 09, 30.3) grün (16.3); Status nur mit IDs und Zählern. Der frühere Richtwert 08.01.2027 darf den vorgezogenen Import nicht blockieren; Zeitpunkt passend zur Übernahme festlegen.
   - _Anforderungen: 16.3, 16.23_
   - _Abhängig von: 31.8, Spec 09: 30.1_
 
@@ -724,20 +764,20 @@ Probe»; Req 16.23, 16.28). Sie gehen dem ersten Lauf der Probe in 31.4 voraus.
   - Einmal-Dienst `restore` (Image des Archivs, Admin-Kommando, `archiv.stufe=P`, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, ohne Neustart, ohne Port und Traefik-Labels) am internen Netz und an einem eigenen Netz des Projekts nach aussen (nicht `internal`, nur `restore` daran); Sammelverzeichnis read-only; Secrets nur der S3-Schlüssel des Probe-Projekts und die Wegwerf-Zugänge der Probe-Datenbank; Exit ungleich 0 bei jedem gescheiterten Schritt
   - in `restore`: Probe-Bucket zuerst vorgängig bereinigen (abgelaufene und ungesperrte Versionen ohne Legal Hold sowie Löschmarken ohne Bypass löschen; verbleibende Sperren brechen ab; Entscheid Fabian 04.12.2026, Req 16.24), danach Leerheit prüfen; je Mandant die Kette nach dem Index mit `--kappen` wiederherstellen, `sicherung sperren-pruefen`, Prüflauf (15.5) als neues Admin-Kommando nur in Stufe P (zählend, Exit 0/1/3, nur IDs und Zähler); nur im internen Netz: Dumps einspielen (nicht als Superuser), Realm-Import, Anmeldeprüfung mit geschütztem API-Aufruf ohne Dateidownload. Reihenfolge der Schritte im PR festlegen und begründen (z. B. Einmal-Dienste mit `depends_on: condition: service_completed_successfully`); Einstieg für das Gate bleibt `compose run --rm restore`
   - `worker` der Probe entfällt; `api` der Probe ohne S3-Zugriff (Platzhalter oder Pflichtliste ohne S3-Schlüssel)
-  - Limits: alle gleichzeitig laufenden Dienste der Probe zusammen höchstens im Anteil von `api` (16.30); Entscheid Fabian 04.12.2026, Variante 1: ausschliesslich Probe-Anteil 1088 MiB (+64 MiB, API `mem_limit: 320m`), CPU unverändert 0.6; Entscheid Fabian 05.12.2026: Probe-Anteil 2048 MiB (restore 1024m, api 384m, kc 448m, db 192m), CPU unverändert; geprüft je Phase mit `.github/scripts/pruefe-speicherbudget.py`
+  - Limits: alle gleichzeitig laufenden Dienste der Probe zusammen höchstens 2048 MiB / 0.6 CPU (Entscheid Fabian 05.12.2026, #945; `restore` 1024 MiB, `api` 384 MiB, `kc` 448 MiB, `db` 192 MiB); die Prüfung erfolgt je Phase mit `.github/scripts/pruefe-speicherbudget.py`. Frühere Probe-Anteile von 1088 MiB / 0.6 CPU (Entscheid Fabian 04.12.2026) sind durch #945 ersetzt.
   - Prüfungen: `DeployStufeTest` (nur P), `DeployHaertungTest` und `tools/pruefe_compose_konsistenz.py`: nur `restore` an einem nicht internen Netz, kein anderer Dienst daran, keine Traefik-Labels, keine Ports, keine externen Netze (`web`, `web-archiv`, Netze des Projekts `archiv`), Secrets nach 16.29; Test des Einstiegs mit synthetischen Daten lokal (MinIO, wie 5.12)
   - _Anforderungen: 15.5, 16.3, 16.23, 16.24, 16.27, 16.28, 16.29, 16.30_
   - _Abhängig von: 31.12 (Lauf-Manifest und Index), 5.12; Reihenfolge zu 31.2 (#757) siehe oben_
 
 - [ ] 31.14 maintenance-Workflow der Restore-Probe [Infra] [Fabian]
-  - Richtwert bis 16.12.2026. Im maintenance-Repo (Cron und `workflow_dispatch` wie in 5.5, Gruppe `restic`): den jüngsten vollständigen Sicherungslauf wählen, dessen Lauf-Manifest aus der Zweitkopie lesen, jedes Chiffrat mit restic holen (auch die älteren Zuwächse der Kette über ihren Tag) und einzeln an `probe archiv <sha256>` streamen; danach `probe starten <lauf-id>`; bei jedem Fehler abbrechen, ohne `probe starten` aufzurufen (die Sammlung verfällt mit der Sammelfrist)
+  - Richtwert bis 15.12.2026, vor der Restore-Probe 31.4. Im maintenance-Repo (Cron und `workflow_dispatch` wie in 5.5, Gruppe `restic`): den jüngsten vollständigen Sicherungslauf wählen, dessen Lauf-Manifest aus der Zweitkopie lesen, jedes Chiffrat mit restic holen (auch die älteren Zuwächse der Kette über ihren Tag) und einzeln an `probe archiv <sha256>` streamen; danach `probe starten <lauf-id>`; bei jedem Fehler abbrechen, ohne `probe starten` aufzurufen (die Sammlung verfällt mit der Sammelfrist)
   - Zeitgrenze für Übertragung und Probe nach der Messung in 31.4; Alarm nach 16.25 bei rotem Lauf, verworfener Sammlung oder letztem grünem Lauf älter als 35 Tage
   - Test vor dem Echtbetrieb: Fehlt ein Artefakt, endet der Lauf rot, ohne dass `api` angehalten wird
   - _Anforderungen: 16.3, 16.23, 16.25_
   - _Abhängig von: 31.11, 31.12, 5.5 (Sicherungs-Workflow)_
 
 - [ ] 31.15 Probe-Schlüssel und Hash-Spiegel auf der VPS [Fabian]
-  - Richtwert bis 16.12.2026. Probe-Schlüssel auf der VPS als root erzeugen (privater Teil nur root-lesbar, in keinem Container), öffentlicher Teil unter `docs/` und als Probe-Empfänger von `archiv-sicherung`
+  - Richtwert bis 15.12.2026, vor der Restore-Probe 31.4. Probe-Schlüssel auf der VPS als root erzeugen (privater Teil nur root-lesbar, in keinem Container), öffentlicher Teil unter `docs/` und als Probe-Empfänger von `archiv-sicherung`
   - Hash-Schreiber (im Infra-README offen): übernimmt Hashes und Lauf-Manifeste aus `archiv-sicherung` über einen eng begrenzten Root-Schreibweg atomar in den Spiegel, prüft Format und Quelle, Spiegel root-eigen und weder durch den Benutzer des Gates noch durch den Probe-Key beschreibbar; ein Hash bleibt, solange ein gespiegeltes Lauf-Manifest ihn nennt
   - S3-Schlüssel des Probe-Projekts (5.5) nur für `restore` der Probe bereitstellen
   - Nachweis im Wechselprotokoll (nur Namen, keine Werte)

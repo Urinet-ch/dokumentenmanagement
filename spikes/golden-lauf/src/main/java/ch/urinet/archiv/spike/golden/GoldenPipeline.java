@@ -110,16 +110,17 @@ public class GoldenPipeline {
         try {
             aufrufe++;
             antwort = alsBild
-                    ? extraktor.extrahiereBild(systemPrompt, Prompt.qr(qr), bild)
-                    : extraktor.extrahiere(systemPrompt, Prompt.qr(qr), text);
+                    ? extraktor.extrahiereBild(systemPrompt, Prompt.benutzerBild(Prompt.qr(qr)), bild)
+                    : extraktor.extrahiere(systemPrompt, Prompt.benutzer(Prompt.qr(qr), text));
         } catch (RuntimeException ex) {
             if (KiFehler.istSchemafehler(ex)) {
                 fehler = "Schemafehler";
                 try {
                     aufrufe++;
                     antwort = alsBild
-                            ? extraktor.nachfrageBild(systemPrompt, Prompt.qr(qr), bild, fehler)
-                            : extraktor.nachfrage(systemPrompt, Prompt.qr(qr), text, fehler);
+                            ? extraktor.nachfrageBild(systemPrompt, Prompt.nachfrageBild(Prompt.qr(qr), fehler),
+                                    bild)
+                            : extraktor.nachfrage(systemPrompt, Prompt.nachfrage(Prompt.qr(qr), text, fehler));
                 } catch (RuntimeException ex2) {
                     fehler = fehler + ", Nachfrage: " + KiFehler.grund(ex2);
                 }

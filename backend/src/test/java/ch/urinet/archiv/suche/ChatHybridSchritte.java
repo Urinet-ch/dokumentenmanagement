@@ -26,6 +26,7 @@ import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -55,6 +56,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 02, Aufgabe 7.1d (Req 3.1, 2.3, 2.5): das Werkzeug {@code dokumente_suchen} über CDI, jeder Aufruf in
@@ -101,33 +103,43 @@ public class ChatHybridSchritte {
     private String antwortText;
 
     @After
-    public void aufraeumen() throws SQLException {
-        laeufe.forEach(register::entfernen);
-        laeufe.clear();
-        if (!aktiv) {
-            return;
-        }
-        aktiv = false;
-        embedding.setzen(null);
-        reranker.setzen(null);
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (Ort kontakt : kontakte.values()) {
-                try (PreparedStatement loeschen = verbindung.prepareStatement(
-                        "delete from " + new MandantCode(kontakt.mandant()).schema() + ".kontakt where id = ?")) {
-                    loeschen.setObject(1, kontakt.id());
-                    loeschen.executeUpdate();
-                }
-            }
-        }
-        kontakte.clear();
-        dokumente.clear();
-        namen.clear();
-        KiWireMock.zuruecksetzen();
+        assertAll("Chat-Hybridsuche zurücksetzen",
+                () -> assertAll("Läufe entfernen", laeufe.stream().<Executable>map(lauf -> () ->
+                        register.entfernen(lauf))),
+                laeufe::clear,
+                () -> { if (aktiv) embedding.setzen(null); },
+                () -> { if (aktiv) reranker.setzen(null); },
+                () -> {
+                    if (aktiv) {
+                        assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                                Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue())));
+                    }
+                },
+                () -> {
+                    if (aktiv) {
+                        assertAll("Kontakte entfernen", kontakte.values().stream().<Executable>map(kontakt -> () -> {
+                            try (Connection verbindung = datenbank.get().getConnection();
+                                 PreparedStatement loeschen = verbindung.prepareStatement(
+                                         "delete from " + new MandantCode(kontakt.mandant()).schema()
+                                                 + ".kontakt where id = ?")) {
+                                loeschen.setObject(1, kontakt.id());
+                                loeschen.executeUpdate();
+                            }
+                        }));
+                    }
+                },
+                () -> { if (aktiv) KiWireMock.zuruecksetzen(); },
+                () -> {
+                    if (aktiv) {
+                        aktiv = false;
+                        kontakte.clear();
+                        dokumente.clear();
+                        namen.clear();
+                    }
+                });
     }
 
     @Angenommen("die Hybridsuche im Chat ist bereit")

@@ -20,9 +20,6 @@ import java.util.TreeSet;
  */
 public record Korrektur(Set<Feld> bestaetigt, Map<Feld, String> korrigiert) {
 
-    static final Set<Feld> FINANZ = EnumSet.of(Feld.BELEGNUMMER, Feld.RICHTUNG, Feld.BETRAG, Feld.WAEHRUNG,
-            Feld.FAELLIGKEIT, Feld.QR_REFERENZ);
-
     public Korrektur {
         bestaetigt = Collections.unmodifiableSet(bestaetigt.isEmpty() ? EnumSet.noneOf(Feld.class)
                 : EnumSet.copyOf(bestaetigt));
@@ -47,7 +44,7 @@ public record Korrektur(Set<Feld> bestaetigt, Map<Feld, String> korrigiert) {
         Set<Feld> bestaetigt = EnumSet.noneOf(Feld.class);
         Map<Feld, String> korrigiert = new EnumMap<>(Feld.class);
         for (Feld feld : Feld.values()) {
-            if (!finanz && FINANZ.contains(feld)) {
+            if (!finanz && feld.finanzfeld()) {
                 continue;
             }
             String v = leer(vorschlag.get(feld));

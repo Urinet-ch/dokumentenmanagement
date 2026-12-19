@@ -17,6 +17,7 @@ import io.cucumber.java.de.Wenn;
 import io.restassured.RestAssured;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -44,6 +45,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 02, Aufgabe 7.2 (Req 3.7, 4.2, 5.3): {@code POST /api/v1/chat} gegen den echten Agenten
@@ -85,14 +87,18 @@ public class AgentSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        if (benutzt) {
-            for (String mandant : MANDANTEN) {
-                ausfuehren("delete from " + schema(mandant) + ".chat_gespraech");
-                ausfuehren("delete from " + schema(mandant) + ".ki_verbrauch where zweck in ('CHAT', 'WISSEN_CHAT')");
-            }
-        }
-        KiWireMock.zuruecksetzen();
+    public void aufraeumen() {
+        assertAll("Chat-Agent zurücksetzen",
+                () -> {
+                    if (benutzt) {
+                        assertAll("Chatdaten entfernen", MANDANTEN.stream().<Executable>map(mandant -> () ->
+                                assertAll("Mandant zurücksetzen",
+                                        () -> ausfuehren("delete from " + schema(mandant) + ".chat_gespraech"),
+                                        () -> ausfuehren("delete from " + schema(mandant)
+                                                + ".ki_verbrauch where zweck in ('CHAT', 'WISSEN_CHAT')"))));
+                    }
+                },
+                KiWireMock::zuruecksetzen);
     }
 
     // ---- Vorbereitung

@@ -139,8 +139,20 @@
                   <legend>{{ texte.dokumentarten.feldCode }} {{ feldIndex + 1 }}</legend>
                   <label>
                     {{ texte.dokumentarten.feldCode }}
-                    <input [(ngModel)]="feld.code" autocomplete="off" />
+                    <input
+                      [(ngModel)]="feld.code"
+                      autocomplete="off"
+                      [disabled]="feld.bestehend === true"
+                      [attr.aria-describedby]="
+                        feld.bestehend ? 'feldcode-hinweis-' + feldIndex : null
+                      "
+                    />
                   </label>
+                  @if (feld.bestehend) {
+                    <small [id]="'feldcode-hinweis-' + feldIndex">
+                      {{ texte.dokumentarten.feldCodeBestehendHinweis }}
+                    </small>
+                  }
                   <label>
                     {{ texte.dokumentarten.feldName }}
                     <input [(ngModel)]="feld.name" />

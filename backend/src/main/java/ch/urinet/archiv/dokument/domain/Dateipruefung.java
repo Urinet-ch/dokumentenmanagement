@@ -2,6 +2,7 @@ package ch.urinet.archiv.dokument.domain;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Grobe Strukturprüfung beim Upload (Req 3.7): erkennt leere und offensichtlich abgeschnittene Dateien an Anfang und Ende,
@@ -24,8 +25,50 @@ public final class Dateipruefung {
     private static final byte[] PNG_KOPF = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
     private static final byte[] PNG_ENDE = {'I', 'E', 'N', 'D', (byte) 0xAE, 0x42, 0x60, (byte) 0x82};
     private static final byte[] FTYP = "ftyp".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] HEIC = "heic".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] HEIX = "heix".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] HEVC = "hevc".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] HEVX = "hevx".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] HEIM = "heim".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] HEIS = "heis".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] HEVM = "hevm".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] HEVS = "hevs".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] MIF1 = "mif1".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] MSF1 = "msf1".getBytes(StandardCharsets.US_ASCII);
 
     private Dateipruefung() {
+    }
+
+    /** Erkennt nur die unterstützten Formate an ihrem begrenzten Dateikopf; es wird kein Inhalt dekodiert. */
+    public static Optional<Dateityp> ausKopf(byte[] kopf, long groesse) {
+        Objects.requireNonNull(kopf, "kopf");
+        if (groesse <= 0) {
+            return Optional.empty();
+        }
+        if (beginntMit(kopf, PDF_KOPF)) {
+            return Optional.of(Dateityp.PDF);
+        }
+        if (beginntMit(kopf, JPEG_KOPF)) {
+            return Optional.of(Dateityp.JPEG);
+        }
+        if (beginntMit(kopf, PNG_KOPF)) {
+            return Optional.of(Dateityp.PNG);
+        }
+        if (tiffSignatur(kopf)) {
+            return Optional.of(Dateityp.TIFF);
+        }
+        if (!ftyp(kopf, groesse)) {
+            return Optional.empty();
+        }
+        if (hatMarke(kopf, groesse, HEIC) || hatMarke(kopf, groesse, HEIX) || hatMarke(kopf, groesse, HEVC)
+                || hatMarke(kopf, groesse, HEVX) || hatMarke(kopf, groesse, HEIM) || hatMarke(kopf, groesse, HEIS)
+                || hatMarke(kopf, groesse, HEVM) || hatMarke(kopf, groesse, HEVS)) {
+            return Optional.of(Dateityp.HEIC);
+        }
+        if (hatMarke(kopf, groesse, MIF1) || hatMarke(kopf, groesse, MSF1)) {
+            return Optional.of(Dateityp.HEIF);
+        }
+        return Optional.empty();
     }
 
     /** {@code true}, wenn die Datei nicht leer ist und Anfang und Ende zum Typ passen. */
@@ -47,19 +90,21 @@ public final class Dateipruefung {
 
     /** Kopf {@code II*\0} oder {@code MM\0*}, erstes IFD hinter dem Kopf und innerhalb der Datei. */
     private static boolean tiff(byte[] kopf, long groesse) {
-        if (kopf.length < 8) {
+        if (!tiffSignatur(kopf) || kopf.length < 8) {
             return false;
         }
-        boolean intel = kopf[0] == 'I' && kopf[1] == 'I' && kopf[2] == 42 && kopf[3] == 0;
-        boolean motorola = kopf[0] == 'M' && kopf[1] == 'M' && kopf[2] == 0 && kopf[3] == 42;
-        if (!intel && !motorola) {
-            return false;
-        }
+        boolean intel = kopf[0] == 'I';
         long ifd = intel
                 ? (kopf[4] & 0xFFL) | (kopf[5] & 0xFFL) << 8 | (kopf[6] & 0xFFL) << 16 | (kopf[7] & 0xFFL) << 24
                 : (kopf[7] & 0xFFL) | (kopf[6] & 0xFFL) << 8 | (kopf[5] & 0xFFL) << 16 | (kopf[4] & 0xFFL) << 24;
         // ein IFD hat mindestens Zähler (2), einen Eintrag (12) und den Verweis aufs nächste (4)
         return ifd >= 8 && ifd + 18 <= groesse;
+    }
+
+    private static boolean tiffSignatur(byte[] kopf) {
+        return kopf.length >= 4
+                && (kopf[0] == 'I' && kopf[1] == 'I' && kopf[2] == 42 && kopf[3] == 0
+                || kopf[0] == 'M' && kopf[1] == 'M' && kopf[2] == 0 && kopf[3] == 42);
     }
 
     /** ISO-BMFF: erste Box {@code ftyp} mit plausibler Länge; danach muss noch Inhalt folgen. */
@@ -69,6 +114,21 @@ public final class Dateipruefung {
         }
         long laenge = (kopf[0] & 0xFFL) << 24 | (kopf[1] & 0xFFL) << 16 | (kopf[2] & 0xFFL) << 8 | (kopf[3] & 0xFFL);
         return laenge >= 16 && laenge < groesse;
+    }
+
+    private static boolean hatMarke(byte[] kopf, long groesse, byte[] marke) {
+        long ftypLaenge = (kopf[0] & 0xFFL) << 24 | (kopf[1] & 0xFFL) << 16 | (kopf[2] & 0xFFL) << 8
+                | (kopf[3] & 0xFFL);
+        int ende = (int) Math.min(Math.min(ftypLaenge, groesse), kopf.length);
+        if (gleich(kopf, 8, marke)) {
+            return true;
+        }
+        for (int i = 16; i + marke.length <= ende; i += marke.length) {
+            if (gleich(kopf, i, marke)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean beginntMit(byte[] daten, byte[] muster) {

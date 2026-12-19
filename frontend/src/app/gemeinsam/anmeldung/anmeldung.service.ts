@@ -56,6 +56,7 @@ interface TokenAntwort {
 // Nur der laufende Anmeldevorgang (state, nonce, code_verifier, Ziel) überlebt die Weiterleitung zu Keycloak im
 // sessionStorage; er wird beim Rückruf sofort gelöscht. Tokens liegen nie im Browser-Speicher, nur in diesem Dienst.
 const VORGANG_SCHLUESSEL = 'archiv.anmeldung.vorgang';
+export const BENUTZER_FORTSETZUNG_SCHLUESSEL = 'archiv.benutzer.fortsetzung';
 const ERNEUERN_VOR_ABLAUF_MS = 30_000;
 const ERNEUERN_MINDESTENS_MS = 5_000;
 const ERNEUERN_WIEDERHOLEN_MS = 15_000;
@@ -180,33 +181,38 @@ export class AnmeldungService {
   /** Verarbeitet die Rückkehr von Keycloak und liefert das Ziel innerhalb der App. */
   async rueckrufVerarbeiten(parameter: URLSearchParams): Promise<string> {
     this.abgeschlosseneFortsetzung = null;
-    const gespeichert = this.fenster.sessionStorage.getItem(VORGANG_SCHLUESSEL);
-    this.fenster.sessionStorage.removeItem(VORGANG_SCHLUESSEL);
-    const vorgang = gespeichert ? (JSON.parse(gespeichert) as Vorgang) : null;
-    const code = parameter.get('code');
-    // RFC 9207: Schickt der Aussteller `iss` mit, muss er unserer sein (Schutz vor Mix-up)
-    const fremderAussteller = parameter.has('iss') && parameter.get('iss') !== this.konfiguration.aussteller;
-    if (parameter.has('error') || fremderAussteller || !vorgang || !code || parameter.get('state') !== vorgang.state) {
-      throw new AnmeldungFehler('Rückruf ungültig');
+    try {
+      const gespeichert = this.fenster.sessionStorage.getItem(VORGANG_SCHLUESSEL);
+      this.fenster.sessionStorage.removeItem(VORGANG_SCHLUESSEL);
+      const vorgang = gespeichert ? (JSON.parse(gespeichert) as Vorgang) : null;
+      const code = parameter.get('code');
+      // RFC 9207: Schickt der Aussteller `iss` mit, muss er unserer sein (Schutz vor Mix-up)
+      const fremderAussteller = parameter.has('iss') && parameter.get('iss') !== this.konfiguration.aussteller;
+      if (parameter.has('error') || fremderAussteller || !vorgang || !code || parameter.get('state') !== vorgang.state) {
+        throw new AnmeldungFehler('Rückruf ungültig');
+      }
+      const antwort = await this.tokenAnfrage({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: this.rueckrufAdresse(),
+        client_id: this.konfiguration.clientId,
+        code_verifier: vorgang.verifier,
+      });
+      const id = jwtNutzlast(antwort.id_token);
+      const zielgruppe = id?.['aud'];
+      const fuerUns = Array.isArray(zielgruppe)
+        ? zielgruppe.includes(this.konfiguration.clientId)
+        : zielgruppe === this.konfiguration.clientId;
+      if (!antwort.access_token || id?.['nonce'] !== vorgang.nonce || id?.['iss'] !== this.konfiguration.aussteller || !fuerUns) {
+        throw new AnmeldungFehler('Token ungültig');
+      }
+      this.uebernehmen(antwort);
+      this.abgeschlosseneFortsetzung = vorgang.fortsetzung ?? null;
+      return vorgang.ziel;
+    } catch (fehler: unknown) {
+      this.fenster.sessionStorage.removeItem(BENUTZER_FORTSETZUNG_SCHLUESSEL);
+      throw fehler;
     }
-    const antwort = await this.tokenAnfrage({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: this.rueckrufAdresse(),
-      client_id: this.konfiguration.clientId,
-      code_verifier: vorgang.verifier,
-    });
-    const id = jwtNutzlast(antwort.id_token);
-    const zielgruppe = id?.['aud'];
-    const fuerUns = Array.isArray(zielgruppe)
-      ? zielgruppe.includes(this.konfiguration.clientId)
-      : zielgruppe === this.konfiguration.clientId;
-    if (!antwort.access_token || id?.['nonce'] !== vorgang.nonce || id?.['iss'] !== this.konfiguration.aussteller || !fuerUns) {
-      throw new AnmeldungFehler('Token ungültig');
-    }
-    this.uebernehmen(antwort);
-    this.abgeschlosseneFortsetzung = vorgang.fortsetzung ?? null;
-    return vorgang.ziel;
   }
 
   fortsetzungEntnehmen(): string | null {
@@ -232,6 +238,8 @@ export class AnmeldungService {
   sitzungAbgelaufen(): void {
     if (this.zustandIntern() === 'angemeldet') {
       this.verwerfen('abgelaufen');
+    } else {
+      this.fortsetzungVerwerfen();
     }
   }
 
@@ -298,8 +306,13 @@ export class AnmeldungService {
   private verwerfen(zustand: Sitzungszustand): void {
     clearTimeout(this.erneuerungsTimer);
     this.abgeschlosseneFortsetzung = null;
+    this.fortsetzungVerwerfen();
     this.tokens.set(null);
     this.zustandIntern.set(zustand);
+  }
+
+  private fortsetzungVerwerfen(): void {
+    this.fenster.sessionStorage.removeItem(BENUTZER_FORTSETZUNG_SCHLUESSEL);
   }
 
   private tokenAnfrage(felder: Record<string, string>, zeitgrenzeMs = Infinity): Promise<TokenAntwort> {

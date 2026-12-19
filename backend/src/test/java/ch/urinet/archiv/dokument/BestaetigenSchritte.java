@@ -24,6 +24,7 @@ import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ObjectLockRetentionMode;
 import software.amazon.awssdk.services.s3.model.ObjectVersion;
@@ -39,6 +40,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -55,6 +57,7 @@ import java.util.UUID;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Aufgabe 3.4 (Req 2.13, 2.15, 2.16, 2.22, 5.9, 6.3, 6.4, 6.6–6.8, 6.13, 8.2, 8.3, 8.5, 8.8–8.10, 9.8)
@@ -99,42 +102,60 @@ public class BestaetigenSchritte {
     private final Map<String, Ort> kontakte = new LinkedHashMap<>();
     private final Map<UUID, String> echtePruefsumme = new HashMap<>();
     private final Map<String, Instant> gemerkteSperren = new HashMap<>();
+    private final Map<String, String> urspruenglicheGeschaeftsjahresenden = new HashMap<>();
     private final Map<UUID, byte[]> vorschauen = new HashMap<>();
+    private final Map<UUID, Integer> geaenderteEingangsjahre = new HashMap<>();
     private Response antwort;
     private long laufenderEmbeddingAuftrag;
 
     @After
-    public void aufraeumen() throws Exception {
-        for (Ort ort : dokumente.values()) {
-            auftraege.ausfuehren("delete from public.auftrag where nutzlast ->> 'dokumentId' = '" + ort.id() + "'");
-            if (!"ARCHIVIERT".equals(spalte(ort, "status"))) {
-                ablage.loeschenEingang(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR, ort.id());
-            }
-        }
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            for (UUID id : eintrag.getValue()) {
-                ausfuehren("delete from " + schema(eintrag.getKey())
-                        + ".dokument_seite_vermerk where dokument_id = ?", id);
-            }
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        for (Ort ort : dokumente.values()) {
-            if (vorschauen.containsKey(ort.id())) {
-                ablage.abgeleiteteBereinigen(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR, ort.id(),
-                        List.of());
-            }
-        }
-        for (Ort kontakt : kontakte.values()) {
-            auftraege.ausfuehren("delete from " + schema(kontakt.mandant()) + ".kontakt where id = '" + kontakt.id()
-                    + "'");
-        }
+        assertAll("Bestätigung zurücksetzen",
+                () -> assertAll("Geschäftsjahresenden zurücksetzen",
+                        urspruenglicheGeschaeftsjahresenden.entrySet().stream().<Executable>map(e -> () ->
+                                ausfuehren("update public.mandant set geschaeftsjahr_ende = ? where code = ?",
+                                        e.getValue(), e.getKey()))),
+                () -> assertAll("Aufträge und Eingänge entfernen", dokumente.values().stream().<Executable>map(ort -> () ->
+                        assertAll("Dokument zurücksetzen",
+                                () -> auftraege.ausfuehren(
+                                        "delete from public.auftrag where nutzlast ->> 'dokumentId' = '" + ort.id() + "'"),
+                                () -> {
+                                    if (!"ARCHIVIERT".equals(spalte(ort, "status"))) {
+                                        ablage.loeschenEingang(new MandantCode(ort.mandant()),
+                                                VerarbeitungTestHilfe.JAHR, ort.id());
+                                    }
+                                }))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        assertAll("Mandant zurücksetzen",
+                                () -> assertAll("Seitenvermerke entfernen",
+                                        eintrag.getValue().stream().<Executable>map(id -> () ->
+                                                ausfuehren("delete from " + schema(eintrag.getKey())
+                                                        + ".dokument_seite_vermerk where dokument_id = ?", id))),
+                                () -> Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue())))),
+                () -> assertAll("Vorschauen entfernen", dokumente.values().stream().<Executable>map(ort -> () -> {
+                    if (vorschauen.containsKey(ort.id())) {
+                        ablage.abgeleiteteBereinigen(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR,
+                                ort.id(), List.of());
+                    }
+                })),
+                () -> assertAll("Umgelegte Eingänge entfernen", dokumente.values().stream()
+                        .filter(ort -> geaenderteEingangsjahre.containsKey(ort.id())).<Executable>map(ort -> () -> {
+                            ablage.loeschenEingang(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR, ort.id());
+                            ablage.loeschenEingang(new MandantCode(ort.mandant()),
+                                    geaenderteEingangsjahre.get(ort.id()), ort.id());
+                        })),
+                () -> assertAll("Kontakte entfernen", kontakte.values().stream().<Executable>map(kontakt -> () ->
+                        auftraege.ausfuehren("delete from " + schema(kontakt.mandant())
+                                + ".kontakt where id = '" + kontakt.id() + "'"))));
         dokumente.clear();
         kontakte.clear();
         echtePruefsumme.clear();
         gemerkteSperren.clear();
         vorschauen.clear();
+        geaenderteEingangsjahre.clear();
+        urspruenglicheGeschaeftsjahresenden.clear();
     }
 
     @Angenommen("die Archivierung ist bereit")
@@ -155,6 +176,91 @@ public class BestaetigenSchritte {
                 inhalt("PDF/A").length);
         ausfuehren("update " + schema(mandant) + ".dokument set sha256_pdfa = ?, s3_pdfa = ?, s3_version_pdfa = ?, "
                 + "seiten = 1 where id = ?", pdfa.sha256(), VerarbeitungTestHilfe.pdfaSchluessel(id), pdfa.versionId(), id);
+    }
+
+    @Angenommen("das Dokument «{word}» ging am {string} ein")
+    public void eingangSetzen(String name, String zeitpunkt) throws SQLException {
+        Ort ort = ort(name);
+        ausfuehren("update " + schema(ort.mandant()) + ".dokument set eingang = ? where id = ?",
+                Timestamp.from(Instant.parse(zeitpunkt)), ort.id());
+    }
+
+    @Angenommen("die Eingangsdateien von «{word}» liegen im Eingangsjahr {int}")
+    public void eingangsdateienUmlegen(String name, int jahr) throws SQLException {
+        Ort ort = ort(name);
+        MandantCode mandant = new MandantCode(ort.mandant());
+        geaenderteEingangsjahre.put(ort.id(), jahr);
+        Map<String, Object> original = zeile("select s3_schluessel, s3_version from " + schema(ort.mandant())
+                + ".dokument_datei where dokument_id = ? and rolle = 'ORIGINAL' and nr = 1", ort.id());
+        Map<String, Object> pdfa = zeile("select s3_pdfa, s3_version_pdfa from " + schema(ort.mandant())
+                + ".dokument where id = ?", ort.id());
+        AbgelegteDatei neuesOriginal = kopieren(mandant, (String) original.get("s3_schluessel"),
+                (String) original.get("s3_version"), DateiSchluessel.original(jahr, ort.id(), 1, "pdf"));
+        AbgelegteDatei neuesPdfa = kopieren(mandant, (String) pdfa.get("s3_pdfa"),
+                (String) pdfa.get("s3_version_pdfa"), DateiSchluessel.pdfa(jahr, ort.id()));
+        ausfuehren("update " + schema(ort.mandant())
+                        + ".dokument_datei set s3_schluessel = ?, s3_version = ? "
+                        + "where dokument_id = ? and rolle = 'ORIGINAL' and nr = 1",
+                DateiSchluessel.original(jahr, ort.id(), 1, "pdf").pfad(Ablageort.EINGANG),
+                neuesOriginal.versionId(), ort.id());
+        ausfuehren("update " + schema(ort.mandant()) + ".dokument set s3_pdfa = ?, s3_version_pdfa = ? where id = ?",
+                DateiSchluessel.pdfa(jahr, ort.id()).pfad(Ablageort.EINGANG), neuesPdfa.versionId(), ort.id());
+    }
+
+    private AbgelegteDatei kopieren(MandantCode mandant, String schluessel, String version,
+                                    DateiSchluessel ziel) {
+        byte[] daten = s3.getObjectAsBytes(b -> b.bucket(bucket(mandant.wert())).key(schluessel).versionId(version))
+                .asByteArray();
+        return ablage.ablegenEingang(mandant, ziel, new ByteArrayInputStream(daten), daten.length);
+    }
+
+    @Angenommen("das Geschäftsjahresende von «{word}» ist für das Szenario {string}")
+    public void geschaeftsjahresendeSetzen(String mandant, String ende) throws SQLException {
+        if (!urspruenglicheGeschaeftsjahresenden.containsKey(mandant)) {
+            urspruenglicheGeschaeftsjahresenden.put(mandant,
+                    (String) zeile("select geschaeftsjahr_ende from public.mandant where code = ?", mandant)
+                            .get("geschaeftsjahr_ende"));
+        }
+        ausfuehren("update public.mandant set geschaeftsjahr_ende = ? where code = ?", ende, mandant);
+    }
+
+    @Angenommen("das Geschäftsjahresende von «{word}» ist {string}")
+    public void geschaeftsjahresendePruefen(String mandant, String ende) throws SQLException {
+        assertThat(zeile("select geschaeftsjahr_ende from public.mandant where code = ?", mandant)
+                .get("geschaeftsjahr_ende")).isEqualTo(ende);
+    }
+
+    @Angenommen("das Dokument «{word}» hat eine bestätigte synthetische Steuermarkierung für {int}")
+    public void steuermarkierungAnlegen(String name, int jahr) throws SQLException {
+        Ort ort = ort(name);
+        UUID id = UUID.randomUUID();
+        String schema = schema(ort.mandant());
+        ausfuehren("insert into " + schema + ".steuer_markierung (id, dokument_id, erstellt_von, erstellt_am) "
+                + "values (?, ?, 'probe', clock_timestamp())", id, ort.id());
+        ausfuehren("insert into " + schema + ".steuer_markierung_version "
+                + "(markierung_id, version, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich, "
+                + "status, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag, konfigurationsversion, "
+                + "geaendert_von, zeit_utc) values (?, 1, ?, 'PROBE', 'Probe', 'PRIVAT', 'BESTAETIGT', "
+                + "12.00, 'CHF', 'DOKUMENT', false, 'synthetic-v1', 'probe', clock_timestamp())", id, jahr);
+    }
+
+    @Dann("bleibt die bestätigte Steuermarkierung von «{word}» unverändert im Jahr {int}")
+    public void steuermarkierungPruefen(String name, int jahr) throws SQLException {
+        Ort ort = ort(name);
+        Map<String, Object> zeile = zeile("select count(*) as anzahl, min(v.steuerjahr) as jahr, "
+                + "min(v.status) as status from " + schema(ort.mandant()) + ".steuer_markierung m join "
+                + schema(ort.mandant()) + ".steuer_markierung_version v on v.markierung_id = m.id "
+                + "where m.dokument_id = ?", ort.id());
+        assertThat(((Number) zeile.get("anzahl")).intValue()).isEqualTo(1);
+        assertThat(((Number) zeile.get("jahr")).intValue()).isEqualTo(jahr);
+        assertThat(zeile.get("status")).isEqualTo("BESTAETIGT");
+    }
+
+    @Angenommen("das Belegdatum von «{word}» ist nachträglich auf {string} gesetzt")
+    public void belegdatumSetzen(String name, String datum) throws SQLException {
+        Ort ort = ort(name);
+        ausfuehren("update " + schema(ort.mandant()) + ".dokument set datum = ? where id = ?",
+                Date.valueOf(datum), ort.id());
     }
 
     @Angenommen("im Mandanten «{word}» liegt das Dokument «{word}» ohne PDF\\/A im Eingangskorb, erfasst von «{word}»")
@@ -178,6 +284,21 @@ public class BestaetigenSchritte {
         ausfuehren("insert into " + schema(mandant) + ".kontakt (id, typ, name, name_normalisiert, quelle) "
                 + "values (?, 'ORGANISATION', ?, ?, 'TEST')", id, name, name.toLowerCase());
         kontakte.put(name, new Ort(mandant, id));
+    }
+
+    @Angenommen("im Mandanten «{word}» gibt es den Kontakt «{word}» mit einem Namen von {int} Zeichen")
+    public void kontaktMitLangemNamen(String mandant, String name, int laenge) throws SQLException {
+        kontakt(mandant, name);
+        String langerName = "x".repeat(laenge);
+        ausfuehren("update " + schema(mandant) + ".kontakt set name = ?, name_normalisiert = ? where id = ?",
+                langerName, langerName, kontakte.get(name).id());
+    }
+
+    @Dann("hat das Dokument «{word}» den Kontakt «{word}» mit einem Namen von {int} Zeichen")
+    public void dokumentHatKontaktMitLangemNamen(String name, String kontakt, int laenge) throws SQLException {
+        Ort ort = ort(name);
+        assertThat(spalte(ort, "partner_id")).isEqualTo(kontakte.get(kontakt).id());
+        assertThat(spalte(ort, "partner_name")).isEqualTo("x".repeat(laenge));
     }
 
     @Angenommen("das Dokument «{word}» hat die Art «{word}», die Belegnummer «{word}» und den Partner «{word}»")
@@ -543,6 +664,11 @@ public class BestaetigenSchritte {
     public void eingangskorb(String benutzer) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).queryParam("groesse", 100)
                 .when().get("/api/v1/eingangskorb");
+    }
+
+    @Dann("hat der Eingangskorb die Gesamtzahl {int}")
+    public void eingangskorbGesamtzahl(int gesamt) {
+        assertThat(antwort.jsonPath().getLong("gesamt")).isEqualTo(gesamt);
     }
 
     @Wenn("«{word}» die Vorschau der Seite {int} von «{word}» abruft")

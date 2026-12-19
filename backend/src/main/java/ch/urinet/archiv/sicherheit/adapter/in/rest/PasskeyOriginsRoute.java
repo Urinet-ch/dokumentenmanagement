@@ -1,11 +1,15 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.Router;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.net.URI;
@@ -16,17 +20,27 @@ import java.util.Optional;
 public class PasskeyOriginsRoute {
     private static final String PFAD = "/.well-known/webauthn";
     private final Optional<String> keycloakUrl;
+    private final ProblemAbbildung problemAbbildung;
 
-    public PasskeyOriginsRoute(@ConfigProperty(name = "quarkus.oidc.auth-server-url") Optional<String> keycloakUrl) {
+    @Inject
+    public PasskeyOriginsRoute(@ConfigProperty(name = "quarkus.oidc.auth-server-url") Optional<String> keycloakUrl,
+                               ProblemAbbildung problemAbbildung) {
         this.keycloakUrl = keycloakUrl;
+        this.problemAbbildung = problemAbbildung;
     }
 
     void einrichten(@Observes Router router) {
         router.get(PFAD).order(-1).handler(kontext -> {
             Optional<String> origin = keycloakUrl.flatMap(PasskeyOriginsRoute::origin);
             if (origin.isEmpty()) {
-                kontext.response().setStatusCode(503).putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
-                        .end("Keycloak-Origin fehlt oder ist ungültig.");
+                try (var problem = problemAbbildung
+                        .fachFehler(new FachFehler(Fehlercode.IDENTITAETSDIENST_NICHT_ERREICHBAR))) {
+                    kontext.response().setStatusCode(problem.getStatus())
+                            .putHeader(HttpHeaders.CONTENT_TYPE, problem.getMediaType().toString())
+                            .putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
+                            .putHeader(HttpHeaders.RETRY_AFTER, problem.getHeaderString("Retry-After"))
+                            .end((String) problem.getEntity());
+                }
                 return;
             }
             kontext.response().putHeader(HttpHeaders.CONTENT_TYPE, "application/json")

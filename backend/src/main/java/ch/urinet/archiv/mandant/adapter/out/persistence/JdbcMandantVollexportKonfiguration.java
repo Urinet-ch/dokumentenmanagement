@@ -112,6 +112,7 @@ public class JdbcMandantVollexportKonfiguration implements MandantVollexportKonf
                                         'false'::jsonb),
                                     'belegnummerMuster', coalesce(nullif(a->'belegnummerMuster', 'null'::jsonb),
                                         '[]'::jsonb),
+                                    'qrReferenzMuster', a->'qrReferenzMuster',
                                     'fremdbelegArt', a->'fremdbelegArt',
                                     'ohneZahlungsdatenArt', a->'ohneZahlungsdatenArt',
                                     'kiVorschlag', coalesce(nullif(a->'kiVorschlag', 'null'::jsonb), 'false'::jsonb),

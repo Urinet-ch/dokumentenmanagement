@@ -2,6 +2,8 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../../../.." && pwd)
+source "$root/deploy/infomaniak/keycloak/test/keycloak-test-image.sh"
+image=$(keycloak_test_image "$root/deploy/infomaniak/keycloak/Dockerfile")
 # Das Arbeitsverzeichnis wird in den kcadm-Container eingehängt: Es muss für Docker erreichbar sein (unter macOS mit
 # Colima gilt das für das Home-Verzeichnis, nicht für /tmp); überschreibbar mit URINET_TEST_TMP.
 basis=${URINET_TEST_TMP:-${TMPDIR:-/tmp}}
@@ -9,7 +11,6 @@ mkdir -p -- "$basis"
 temp=$(mktemp -d "${basis%/}/urinet-19.3.XXXXXX")
 server="urinet-19-3-server-$$"
 client="urinet-19-3-client-$$"
-image=${KEYCLOAK_TEST_IMAGE:-quay.io/keycloak/keycloak:26.8.2}
 aufraeumen() {
   local status=$?
   if (( status != 0 )) && [[ -s "$temp/kcadm-fehler" ]]; then
@@ -49,6 +50,9 @@ if [[ $bereit != true ]]; then
 fi
 
 "$temp/kcadm" create realms -s realm=urinet-archiv -s enabled=true >/dev/null
+for rolle in inhaber mitarbeiter treuhaender geschaeftsstelle; do
+  "$temp/kcadm" create roles -r urinet-archiv -s "name=$rolle" >/dev/null
+done
 printf '%s' 'synthetisch-verwaltung' > "$temp/verwaltung"
 printf '%s' 'synthetisch-smtp' > "$temp/smtp"
 export KCADM="$temp/kcadm" TMPDIR="$temp"
@@ -62,9 +66,16 @@ bash "$vorlage"
 client_id=$(jq -er 'if length == 1 then .[0].id else error("Client nicht eindeutig") end' "$temp/clients.json")
 "$temp/kcadm" get "clients/$client_id" -r urinet-archiv > "$temp/client.json"
 jq -e '.serviceAccountsEnabled and (.publicClient | not) and (.standardFlowEnabled | not)
-  and (.implicitFlowEnabled | not) and (.directAccessGrantsEnabled | not)' "$temp/client.json" >/dev/null
+  and (.implicitFlowEnabled | not) and (.directAccessGrantsEnabled | not) and (.fullScopeAllowed == false)' "$temp/client.json" >/dev/null
+"$temp/kcadm" get "clients/$client_id/scope-mappings/realm" -r urinet-archiv |
+  jq -e '[.[].name] | sort == (["inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle",
+    "default-roles-urinet-archiv", "uma_authorization", "offline_access"] | sort)' >/dev/null
+management_id=$("$temp/kcadm" get clients -r urinet-archiv -q clientId=realm-management |
+  jq -er '[.[] | select(.clientId == "realm-management") | .id] | if length == 1 then .[0] else error("Client fehlt") end')
+"$temp/kcadm" get "clients/$client_id/scope-mappings/clients/$management_id" -r urinet-archiv |
+  jq -e '[.[].name] | sort == ["manage-users", "query-users", "view-users"]' >/dev/null
 "$temp/kcadm" get "clients/$client_id/default-client-scopes" -r urinet-archiv |
-  jq -e 'any(.name == "kc-admin-api")' >/dev/null
+  jq -e 'any(.name == "kc-admin-api") and any(.name == "roles")' >/dev/null
 uid=$("$temp/kcadm" get "clients/$client_id/service-account-user" -r urinet-archiv | jq -er '.id')
 "$temp/kcadm" get "users/$uid/role-mappings" -r urinet-archiv > "$temp/rollen.json"
 jq -e '[.clientMappings["realm-management"].mappings[].name] | sort ==

@@ -7,6 +7,7 @@ import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationQuelle;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
@@ -18,6 +19,7 @@ import io.cucumber.java.de.Wenn;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -33,6 +35,7 @@ import java.util.concurrent.CompletableFuture;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Req 10.2, 10.3, 10.7 und 10.8 (Grundlage aus Aufgabe 1.6) über die Probe-Endpunkte unter src/test, dazu
@@ -81,7 +84,14 @@ public class ZugriffProtokollSchritte {
         assertThat(eintrag.get("aktion")).isEqualTo(erwartet.get("aktion"));
         assertThat(eintrag.get("dokument")).isEqualTo(erwartet.get("dokument") == null ? null
                 : Testdokumente.NAMEN.get(erwartet.get("dokument")).toString());
-        assertThat(eintrag.get("ip")).isEqualTo(erwartet.get("ip"));
+        String ip = erwartet.get("ip");
+        if ("QUELLADRESSE".equals(ip)) {
+            assertThat(IpAdresse.aus(eintrag.get("ip"))).as("gültige Quelladresse").isPresent();
+        } else if ("-".equals(ip) || ip == null || ip.isBlank()) {
+            assertThat(eintrag.get("ip")).isNull();
+        } else {
+            assertThat(eintrag.get("ip")).isEqualTo(ip);
+        }
         assertThat(eintrag.get("grund")).isEqualTo(erwartet.get("grund"));
         assertThat(eintrag.get("fehlercode")).isEqualTo(erwartet.get("fehlercode"));
         if (eintrag.get("details_schluessel") != null) {
@@ -288,25 +298,31 @@ public class ZugriffProtokollSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        for (String mandant : List.copyOf(kennungenVorher.keySet())) {
-            kennungenZuruecksetzen(mandant);
-        }
-        try (Connection verbindung = datenbank.get().getConnection(); Statement befehl = verbindung.createStatement()) {
-            for (String schema : fehlerSchemas) {
-                befehl.execute("drop trigger if exists " + FEHLER_TRIGGER + " on " + schema + ".zugriff_protokoll");
-                befehl.execute("drop function if exists " + schema + "." + FEHLER_TRIGGER + "()");
-            }
-            for (String[] art : angelegteArten) {
-                try (PreparedStatement loeschen = verbindung.prepareStatement(
-                        "delete from " + art[0] + ".dokumentart where code = ?")) {
-                    loeschen.setString(1, art[1]);
-                    loeschen.executeUpdate();
-                }
-            }
-        }
+    public void aufraeumen() {
+        assertAll("Zugriffsprotokoll zurücksetzen",
+                () -> assertAll("Kennungen zurücksetzen", List.copyOf(kennungenVorher.keySet()).stream()
+                        .<Executable>map(mandant -> () -> kennungenZuruecksetzen(mandant))),
+                () -> assertAll("Fehler-Trigger entfernen", fehlerSchemas.stream().<Executable>map(schema -> () ->
+                        assertAll("Schema zurücksetzen",
+                                () -> ausfuehren("drop trigger if exists " + FEHLER_TRIGGER
+                                        + " on " + schema + ".zugriff_protokoll"),
+                                () -> ausfuehren("drop function if exists " + schema + "." + FEHLER_TRIGGER + "()")))),
+                () -> assertAll("Dokumentarten entfernen", angelegteArten.stream().<Executable>map(art -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement loeschen = verbindung.prepareStatement(
+                                 "delete from " + art[0] + ".dokumentart where code = ?")) {
+                        loeschen.setString(1, art[1]);
+                        loeschen.executeUpdate();
+                    }
+                })));
         fehlerSchemas.clear();
         angelegteArten.clear();
+    }
+
+    private void ausfuehren(String sql) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection(); Statement befehl = verbindung.createStatement()) {
+            befehl.execute(sql);
+        }
     }
 
     private boolean artGibtEs(String mandant, String code) throws SQLException {

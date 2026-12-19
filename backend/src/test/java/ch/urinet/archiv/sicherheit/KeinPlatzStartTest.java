@@ -15,10 +15,10 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Eine ungültige Einstellung der {@code HashSperre} (kein Platz für Argon2) bricht den Start ab (Review PR #40, Muss 1), statt dass
- * die Anwendung startet und jede Token-Anfrage mit 500 endet. Über das Admin-Kommando wie {@code SecretDateiFehltTest},
- * weil der Dienst bei gelungenem Start nie endet; der unbekannte Mandant lässt einen trotzdem gelungenen Start mit
- * Exit 1 statt 3 enden, ohne etwas anzulegen.
+ * Eine ungültige Einstellung der {@code HashSperre} (kein Platz für eine Token-Prüfung) bricht den Start ab (Review PR
+ * #40, Muss 1), statt dass die Anwendung startet und jede Token-Anfrage mit 500 endet. Über das Admin-Kommando wie
+ * {@code SecretDateiFehltTest}, weil der Dienst bei gelungenem Start nie endet; der unbekannte Mandant lässt einen
+ * trotzdem gelungenen Start mit Exit 1 statt 3 enden, ohne etwas anzulegen.
  */
 @Tag("start-3")
 @QuarkusMainTest

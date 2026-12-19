@@ -13,6 +13,7 @@ import jakarta.inject.Singleton;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.nio.file.Path;
+import java.net.URI;
 import java.time.Duration;
 import java.util.Optional;
 
@@ -39,10 +40,13 @@ public class OcrAuswahl {
     public OcrEinstellungen einstellungen(
             @ConfigProperty(name = "archiv.ocr.zeitgrenze") Duration zeitgrenze,
             @ConfigProperty(name = "archiv.ocr.jobs") int jobs,
+            @ConfigProperty(name = "archiv.ocr.max-speicher-bytes") long maxSpeicherBytes,
+            @ConfigProperty(name = "archiv.ocr.max-pixel") long maxPixel,
+            @ConfigProperty(name = "archiv.ocr.max-seiten") int maxSeiten,
             @ConfigProperty(name = "archiv.ocr.arbeitsverzeichnis") Path arbeitsverzeichnis,
-            @ConfigProperty(name = "archiv.ocr.container-image") Optional<String> containerImage,
-            @ConfigProperty(name = "archiv.ocr.docker", defaultValue = "docker") String docker,
-            @ConfigProperty(name = "archiv.ocr.pfad") String pfad) {
-        return new OcrEinstellungen(zeitgrenze, jobs, arbeitsverzeichnis, containerImage, docker, pfad);
+            @ConfigProperty(name = "archiv.ocr.pfad") String pfad,
+            @ConfigProperty(name = "archiv.ocr.werkzeug-dienst") Optional<URI> werkzeugDienst) {
+        return new OcrEinstellungen(zeitgrenze, jobs, maxSpeicherBytes, maxPixel, maxSeiten, arbeitsverzeichnis,
+                werkzeugDienst, pfad);
     }
 }

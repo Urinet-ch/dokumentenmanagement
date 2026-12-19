@@ -35,6 +35,14 @@ class MailKommandoTest {
                     assertThat(a.absender()).containsExactly("a@example.invalid", "b@example.invalid");
                 });
         assertThat(MailKommando.lesen(List.of("abschalten", "urinet"))).isPresent();
+        assertThat(MailKommando.lesen(List.of("sammelpostfach", "einrichten", "imap.example.invalid", "993",
+                "archiv@example.invalid"))).hasValueSatisfying(a -> {
+            assertThat(a.sammelpostfach()).isTrue();
+            assertThat(a.port()).isEqualTo(993);
+        });
+        assertThat(MailKommando.lesen(List.of("sammelpostfach", "abschalten")))
+                .hasValueSatisfying(a -> assertThat(a.sammelpostfach()).isTrue());
+        assertThat(MailKommando.lesen(List.of("sammelpostfach", "einrichten", "host", "imaps", "user"))).isEmpty();
         assertThat(MailKommando.lesen(List.of("einrichten", "urinet", "host", "993", "benutzer"))).isEmpty();
         assertThat(MailKommando.lesen(List.of("einrichten", "urinet", "host", "imaps", "benutzer", "a@b")))
                 .isEmpty();

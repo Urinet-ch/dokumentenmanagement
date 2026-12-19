@@ -21,34 +21,135 @@ describe('Fortsetzung nach Step-up (Spec 06, Req 8.5)', () => {
     entnehmen.mockReset().mockReturnValue(null);
     TestBed.configureTestingModule({
       providers: [
-        { provide: FENSTER, useValue: { sessionStorage: speicher, location: { origin: 'x', assign: vi.fn() } } },
-        { provide: AnmeldungService, useValue: { benutzer: () => benutzer, anmelden, fortsetzungEntnehmen: entnehmen } },
+        {
+          provide: FENSTER,
+          useValue: { sessionStorage: speicher, location: { origin: 'x', assign: vi.fn() } },
+        },
+        {
+          provide: AnmeldungService,
+          useValue: { benutzer: () => benutzer, anmelden, fortsetzungEntnehmen: entnehmen },
+        },
       ],
     });
   });
 
   it('erkennt nur 401 STEP_UP_NOETIG', () => {
-    expect(istStepUp(new HttpErrorResponse({ status: 401, error: { fehlercode: 'STEP_UP_NOETIG' } }))).toBe(true);
+    expect(
+      istStepUp(new HttpErrorResponse({ status: 401, error: { fehlercode: 'STEP_UP_NOETIG' } })),
+    ).toBe(true);
     expect(istStepUp(new HttpErrorResponse({ status: 401 }))).toBe(false);
-    expect(istStepUp(new HttpErrorResponse({ status: 409, error: { fehlercode: 'STEP_UP_NOETIG' } }))).toBe(false);
+    expect(
+      istStepUp(new HttpErrorResponse({ status: 409, error: { fehlercode: 'STEP_UP_NOETIG' } })),
+    ).toBe(false);
   });
 
-  it('speichert nur Aktion, Kennungen und Codes, nie Namen oder Adressen, und meldet frisch an', () => {
+  it('speichert für Statusaktionen nur Aktion, Kennungen und Codes und meldet frisch an', () => {
     const fortsetzen = TestBed.inject(BenutzerFortsetzen);
     expect(fortsetzen.starten({ aktion: 'sperren', ziel: 'ziel-1', grund: 'AUSTRITT' })).toBe(true);
     const gespeichert = JSON.parse([...daten.values()][0]);
-    expect(Object.keys(gespeichert).sort()).toEqual(
-      ['aktion', 'benutzer', 'erstellt', 'grund', 'id', 'mandant', 'ziel']);
-    expect(anmelden).toHaveBeenCalledExactlyOnceWith('/verwaltung/benutzer/ziel-1', true, gespeichert.id);
+    expect(Object.keys(gespeichert).sort()).toEqual([
+      'aktion',
+      'benutzer',
+      'erstellt',
+      'grund',
+      'id',
+      'mandant',
+      'ziel',
+    ]);
+    expect(anmelden).toHaveBeenCalledExactlyOnceWith(
+      '/verwaltung/benutzer/ziel-1',
+      true,
+      gespeichert.id,
+    );
   });
 
-  it('speichert die Option Passkeys nur als Wahrheitswert bei «Zugang zurücksetzen» (Req 10.5)', () => {
+  it('hält Einladungsfelder nur kurzzeitig und einmalig für den geprüften Rückruf fest', () => {
     const fortsetzen = TestBed.inject(BenutzerFortsetzen);
-    expect(fortsetzen.starten({ aktion: 'zugangZuruecksetzen', ziel: 'ziel-1', passkeys: true })).toBe(true);
-    expect(JSON.parse([...daten.values()][0]).passkeys).toBe(true);
+    const einladung = {
+      benutzername: 'alex',
+      email: 'alex@example.invalid',
+      vorname: 'Alex',
+      nachname: 'Beispiel',
+      rolle: 'inhaber',
+    };
+    expect(fortsetzen.starten({ aktion: 'einladen', ziel: '' }, undefined, einladung)).toBe(true);
+    const gespeichert = JSON.parse([...daten.values()][0]);
+    expect(gespeichert.einladung).toEqual(einladung);
+    entnehmen.mockReturnValue(gespeichert.id);
+    expect(fortsetzen.uebernehmen()).toMatchObject({ aktion: 'einladen', einladung });
+    expect(daten.size).toBe(0);
+    entnehmen.mockReturnValue(null);
+    expect(fortsetzen.uebernehmen()).toBeNull();
+  });
+
+  it('speichert keine ungültigen oder einer anderen Aktion zugeordneten Einladungsfelder', () => {
+    const fortsetzen = TestBed.inject(BenutzerFortsetzen);
+    const einladung = {
+      benutzername: 'alex',
+      email: 'ungültig',
+      vorname: 'Alex',
+      nachname: 'Beispiel',
+      rolle: 'inhaber',
+    };
+    expect(fortsetzen.starten({ aktion: 'einladen', ziel: '' }, undefined, einladung)).toBe(false);
+    expect(fortsetzen.starten({ aktion: 'sperren', ziel: 'ziel-1' }, undefined, einladung)).toBe(
+      false,
+    );
+    expect(daten.size).toBe(0);
+    expect(anmelden).not.toHaveBeenCalled();
+  });
+
+  it('verwirft Einladungsfelder bei abgelaufener Fortsetzung sowie fremdem Akteur oder Mandant', () => {
+    const fortsetzen = TestBed.inject(BenutzerFortsetzen);
+    const einladung = {
+      benutzername: 'alex',
+      email: 'alex@example.invalid',
+      vorname: 'Alex',
+      nachname: 'Beispiel',
+      rolle: 'inhaber',
+    };
+    const neueKennung = () => {
+      daten.clear();
+      expect(fortsetzen.starten({ aktion: 'einladen', ziel: '' }, undefined, einladung)).toBe(true);
+      return JSON.parse([...daten.values()][0]).id as string;
+    };
+
+    entnehmen.mockReturnValue(neueKennung());
+    benutzer = { id: 'anderer', mandant: 'urinet' };
+    expect(fortsetzen.uebernehmen()).toBe('ungueltig');
+    expect(daten.size).toBe(0);
+
+    benutzer = { id: 'akteur-1', mandant: 'urinet' };
+    entnehmen.mockReturnValue(neueKennung());
+    benutzer = { id: 'akteur-1', mandant: 'andere-firma' };
+    expect(fortsetzen.uebernehmen()).toBe('ungueltig');
+    expect(daten.size).toBe(0);
+
+    benutzer = { id: 'akteur-1', mandant: 'urinet' };
+    entnehmen.mockReturnValue(neueKennung());
+    expect(fortsetzen.uebernehmen(Date.now() + 10 * 60 * 1000 + 1)).toBe('ungueltig');
+    expect(daten.size).toBe(0);
+  });
+
+  it('verwirft alte Fortsetzungen mit der inzwischen entfernten Passkey-Option', () => {
+    const fortsetzen = TestBed.inject(BenutzerFortsetzen);
+    expect(fortsetzen.starten({ aktion: 'zugangZuruecksetzen', ziel: 'ziel-1' })).toBe(true);
+    expect(JSON.parse([...daten.values()][0]).aktion).toBe('zugangZuruecksetzen');
     daten.clear();
-    expect(fortsetzen.starten({ aktion: 'sperren', ziel: 'ziel-1', passkeys: true })).toBe(false);
-    expect(fortsetzen.starten({ aktion: 'zugangZuruecksetzen', ziel: 'ziel-1', passkeys: 'Gerät A' as never })).toBe(false);
+    daten.set(
+      'archiv.benutzer.fortsetzung',
+      JSON.stringify({
+        id: 'f',
+        benutzer: 'akteur',
+        mandant: 'urinet',
+        aktion: 'zugangZuruecksetzen',
+        ziel: 'ziel-1',
+        passkeys: true,
+        erstellt: Date.now(),
+      }),
+    );
+    entnehmen.mockReturnValue('f');
+    expect(fortsetzen.uebernehmen()).toBe('ungueltig');
     expect(daten.size).toBe(0);
   });
 
@@ -56,7 +157,9 @@ describe('Fortsetzung nach Step-up (Spec 06, Req 8.5)', () => {
     anmelden.mockRejectedValue(new Error('Anmeldung nicht möglich'));
     const beiFehler = vi.fn();
     const fortsetzen = TestBed.inject(BenutzerFortsetzen);
-    expect(fortsetzen.starten({ aktion: 'sperren', ziel: 'ziel-1', grund: 'AUSTRITT' }, beiFehler)).toBe(true);
+    expect(
+      fortsetzen.starten({ aktion: 'sperren', ziel: 'ziel-1', grund: 'AUSTRITT' }, beiFehler),
+    ).toBe(true);
     expect(daten.size).toBe(1);
     await vi.waitFor(() => expect(beiFehler).toHaveBeenCalledTimes(1));
     expect(daten.size).toBe(0);
@@ -65,7 +168,9 @@ describe('Fortsetzung nach Step-up (Spec 06, Req 8.5)', () => {
   it('lehnt unzulässige Inhalte ab, statt sie zu speichern', () => {
     const fortsetzen = TestBed.inject(BenutzerFortsetzen);
     expect(fortsetzen.starten({ aktion: 'sperren', ziel: 'x@example.org' })).toBe(false);
-    expect(fortsetzen.starten({ aktion: 'sperren', ziel: 'ziel-1', grund: 'Max Muster, privat' })).toBe(false);
+    expect(
+      fortsetzen.starten({ aktion: 'sperren', ziel: 'ziel-1', grund: 'Max Muster, privat' }),
+    ).toBe(false);
     expect(fortsetzen.starten({ aktion: 'rolle', ziel: 'ziel-1' })).toBe(false);
     expect(daten.size).toBe(0);
     expect(anmelden).not.toHaveBeenCalled();
@@ -73,10 +178,19 @@ describe('Fortsetzung nach Step-up (Spec 06, Req 8.5)', () => {
 
   it('übernimmt nur nach dem Rückruf mit passender Kennung, einmalig', () => {
     const fortsetzen = TestBed.inject(BenutzerFortsetzen);
-    fortsetzen.starten({ aktion: 'rolle', ziel: 'ziel-1', etag: 'a'.repeat(64), rolle: 'mitarbeiter' });
+    fortsetzen.starten({
+      aktion: 'rolle',
+      ziel: 'ziel-1',
+      etag: 'a'.repeat(64),
+      rolle: 'mitarbeiter',
+    });
     const id = JSON.parse([...daten.values()][0]).id;
     entnehmen.mockReturnValue(id);
-    expect(fortsetzen.uebernehmen()).toMatchObject({ aktion: 'rolle', ziel: 'ziel-1', rolle: 'mitarbeiter' });
+    expect(fortsetzen.uebernehmen()).toMatchObject({
+      aktion: 'rolle',
+      ziel: 'ziel-1',
+      rolle: 'mitarbeiter',
+    });
     expect(daten.size).toBe(0);
     entnehmen.mockReturnValue(id);
     expect(fortsetzen.uebernehmen()).toBe('ungueltig');
@@ -86,6 +200,7 @@ describe('Fortsetzung nach Step-up (Spec 06, Req 8.5)', () => {
     const fortsetzen = TestBed.inject(BenutzerFortsetzen);
     fortsetzen.starten({ aktion: 'sperren', ziel: 'ziel-1' });
     expect(fortsetzen.uebernehmen()).toBeNull();
+    expect(daten.size).toBe(0);
   });
 
   it('verwirft Fortsetzungen anderer Kennung, anderer Sitzung, anderen Mandanten und nach zehn Minuten', () => {

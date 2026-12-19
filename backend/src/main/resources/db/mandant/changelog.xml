@@ -86,6 +86,7 @@
     <include file="changesets/159-stapel-abschluss.xml" relativeToChangelogFile="true"/>
     <include file="changesets/165-vollstaendigkeit-identitaetsschluessel.xml" relativeToChangelogFile="true"/>
     <include file="changesets/166-scan-protokoll.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/167-prueflauf-manifest-bestand.xml" relativeToChangelogFile="true"/>
     <include file="changesets/173-scan-empfang-index.xml" relativeToChangelogFile="true"/>
     <include file="changesets/174-stapel-aufloesung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/175-dokument-seite-vermerk.xml" relativeToChangelogFile="true"/>
@@ -101,4 +102,25 @@
     <include file="changesets/178-steuer-jahresfreigabe.xml" relativeToChangelogFile="true"/>
     <include file="changesets/190-startseite-anpassung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/191-steuerbewertung-schutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/192-verarbeitung-grenzkontingent.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/193-dokument-archiviert-loeschschutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/194-prueflauf-manifestfenster-befunde.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/195-mail-eingang-absenderpruefung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/196-mail-eingang-herkunftsschutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/197-mandant-vollexport-exportzeit.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/198-dokument-archiviert-truncate-schema.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/199-schluessel-protokollaktionen.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/200-dokument-schutz-statuswechsel.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/201-chat-kontext-dokumente.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/202-chat-kontext-bestand.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/204-urinet-steuerfunktion.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/212-benutzer-vorgang-geklaert.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/228-prueflauf-manifest-ablageort.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/229-ki-probelauf.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/232-lokaler-vorschlag.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/234-qr-referenz-muster.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/235-ki-probelauf-rueckwaerts.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/240-ki-probelauf-annahme.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/241-ki-probelauf-annahme-schutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/242-manifest-wiederherstellung.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

@@ -24,6 +24,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -49,6 +50,7 @@ import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zur Webseiten-Schnittstelle unter {@code /public/} (Spec 03, Aufgabe 11.6): Anmeldung, Problem Details und
@@ -250,7 +252,7 @@ public class WebseitenSchritte {
             abfrage.setString(1, token.id());
             try (var ergebnis = abfrage.executeQuery()) {
                 assertThat(ergebnis.next()).isTrue();
-                assertThat(ergebnis.getString(1)).startsWith("$argon2id$")
+                assertThat(ergebnis.getString(1)).startsWith("hmac-sha256$v1$")
                         .doesNotContain(token.geheimnis());
             }
         }
@@ -324,6 +326,26 @@ public class WebseitenSchritte {
     public void absenderNichtErlaubt() {
         assertThat(ProblemDetails.pruefen(antwort, 401)).isEqualTo("NICHT_ANGEMELDET");
         assertThat(antwort.header("WWW-Authenticate")).isEqualTo("Bearer");
+    }
+
+    @Dann("das Zugriffsprotokoll enthält die fehlgeschlagene Prüfung des Webseiten-Schlüssels ohne Geheimnis")
+    public void fehlgeschlageneSchluesselpruefungProtokolliert() throws SQLException {
+        ApiToken token = ApiToken.lesen(absenderToken).orElseThrow();
+        String sql = "select details, details ->> 'grund' as grund from "
+                + new MandantCode("urinet").schema()
+                + ".zugriff_protokoll where aktion = 'SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN' "
+                + "and details ->> 'tokenId' = ?";
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setString(1, token.id());
+            try (var zeilen = abfrage.executeQuery()) {
+                assertThat(zeilen.next()).isTrue();
+                assertThat(zeilen.getString("grund")).isEqualTo("ABSENDER_ABGELEHNT");
+                assertThat(zeilen.getString("details")).contains(token.id())
+                        .doesNotContain(token.geheimnis(), token.text());
+                assertThat(zeilen.next()).isFalse();
+            }
+        }
     }
 
     @Wenn("die Webseite den Schlüssel erstmals an der Probe verwendet")
@@ -423,20 +445,25 @@ public class WebseitenSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException, IOException {
-        if (grenzenVorher != null) {
-            pruefGrenzen.einstellen(grenzenVorher);
-            grenzenVorher = null;
-        }
-        hashSperreFreigeben();
-        Files.deleteIfExists(absenderDatei);
-        for (String id : tokenIds) {
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement befehl = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
-                befehl.setString(1, id);
-                befehl.executeUpdate();
-            }
-        }
+    public void aufraeumen() {
+        assertAll("Webseitenzugang zurücksetzen",
+                () -> {
+                    if (grenzenVorher != null) {
+                        pruefGrenzen.einstellen(grenzenVorher);
+                        grenzenVorher = null;
+                    }
+                },
+                this::hashSperreFreigeben,
+                () -> Files.deleteIfExists(absenderDatei),
+                () -> assertAll("Schlüssel entfernen", tokenIds.stream()
+                        .<Executable>map(id -> () -> {
+                            try (Connection verbindung = datenbank.get().getConnection();
+                                 PreparedStatement befehl = verbindung.prepareStatement(
+                                         "delete from public.api_client where id = ?")) {
+                                befehl.setString(1, id);
+                                befehl.executeUpdate();
+                            }
+                        })));
     }
 
     private String erstellen(String webseite, String stufe, boolean absenderPruefen) {

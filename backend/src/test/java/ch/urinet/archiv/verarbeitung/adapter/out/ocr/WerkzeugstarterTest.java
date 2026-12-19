@@ -3,6 +3,7 @@ package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
@@ -14,7 +15,6 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -25,6 +25,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Zeitgrenze und Abbruch der Werkzeug-Prozesse (Req 5.6; Pflichten der Handler, design.md «Verarbeitung») und feste
  * Argumentlisten ohne Shell. Die Shell-Aufrufe ({@code sh -c}) gibt es nur hier, um Nachfahren zu erzeugen.
  */
+@Tag("spec-01")
+@Tag("req-5.6")
 class WerkzeugstarterTest {
 
     private static final Path BASIS = Path.of("target/ocr-arbeit/starter").toAbsolutePath();
@@ -120,36 +122,30 @@ class WerkzeugstarterTest {
     }
 
     @Test
-    void imContainerModusEntferntDieZeitueberschreitungDenContainer() throws Exception {
-        String image = WerkzeugImage.sicherstellen();
-        String container = "archiv-ocr-test-" + UUID.randomUUID();
-        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.of(image), "docker",
-                "/usr/bin:/bin");
-        var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC(), () -> container);
-
-        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("sleep", "120"), lauf, Instant.now().plusSeconds(5)))
-                .isInstanceOf(OcrFehlgeschlagen.class);
-
-        assertThat(WerkzeugImage.dockerAusgabe("ps", "-a", "-q", "--filter", "name=^/" + container + "$",
-                "--filter", "ancestor=" + image)).isEmpty();
+    void fehlerdiagnoseGibtNurFreigegebeneKategorienAus() {
+        assertThat(Werkzeugstarter.fehlerkategorie("Permission denied: quelle-1.pdf")).isEqualTo("RECHTE");
+        assertThat(Werkzeugstarter.fehlerkategorie("No space left on device")).isEqualTo("PLATZ");
+        assertThat(Werkzeugstarter.fehlerkategorie("Cannot allocate memory")).isEqualTo("SPEICHER");
+        assertThat(Werkzeugstarter.fehlerkategorie("pixCreate: pixd not made")).isEqualTo("SPEICHER");
+        assertThat(Werkzeugstarter.fehlerkategorie("No such file or directory")).isEqualTo("PFAD");
+        assertThat(Werkzeugstarter.fehlerkategorie("BlockingIOError: Resource temporarily unavailable"))
+                .isEqualTo("PROZESSGRENZE");
+        assertThat(Werkzeugstarter.fehlerkategorie("RuntimeError: vertraulicher Inhalt")).isEqualTo("RUNTIMEERROR");
+        assertThat(Werkzeugstarter.fehlerkategorie("Traceback (most recent call last): vertraulich"))
+                .isEqualTo("TRACEBACK");
+        assertThat(Werkzeugstarter.fehlerkategorie("Sensitive OCR output")).isEqualTo("UNBEKANNT");
     }
 
     @Test
-    void containerModusOhneNetzOhneRechteUndNurMitDemLaufverzeichnis() {
-        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.of("werkzeuge:test"),
-                "docker", "/usr/bin:/bin");
-
-        List<String> zeile = new Werkzeugstarter(einstellungen, Clock.systemUTC())
-                .befehlszeile(Befehl.von("pdftotext", "a"), lauf, "archiv-ocr-x");
-
-        assertThat(String.join(" ", zeile)).contains("--network none", "--cap-drop ALL", "--read-only",
-                "--security-opt no-new-privileges", "-v " + lauf + ":" + lauf, "--pull never");
-        assertThat(zeile).endsWith("werkzeuge:test", "pdftotext", "a");
+    void dienstFehlerdiagnoseGibtNurFreigegebeneKategorienAus() {
+        assertThat(Werkzeugstarter.dienstFehlerkategorie("Werkzeugeingabe fehlt")).isEqualTo("EINGABE_FEHLT");
+        assertThat(Werkzeugstarter.dienstFehlerkategorie("Nicht freigegebener Werkzeugaufruf")).isEqualTo("AUFRUF");
+        assertThat(Werkzeugstarter.dienstFehlerkategorie("quelle-1.pdf: vertraulicher Inhalt"))
+                .isEqualTo("UNBEKANNT");
     }
 
     private Werkzeugstarter direkt() {
-        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.empty(), "docker",
-                "/usr/bin:/bin");
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.empty(), "/usr/bin:/bin");
         return new Werkzeugstarter(einstellungen, Clock.systemUTC());
     }
 

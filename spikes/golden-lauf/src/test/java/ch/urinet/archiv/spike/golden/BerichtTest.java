@@ -38,7 +38,7 @@ class BerichtTest {
         }
         Nachbearbeitung.Ergebnis v = new Nachbearbeitung.Ergebnis("QUITTUNG", null, null, null, null, null, null, null,
                 null, null, false, sicherheit, "AUSGANGSRECHNUNG", 0.9, umstufungGrund != null, umstufungGrund,
-                datumNachEingang);
+                datumNachEingang, null, null, Map.of(), null, null);
         Erwartung e = new Erwartung(id, null, false, "abstimmen", kategorie, "QUITTUNG", null, null, null, null, List.of());
         return new BelegErgebnis(e, v, richtig, false, 1, 100, 50, false, 10, 20, null, eingabe);
     }

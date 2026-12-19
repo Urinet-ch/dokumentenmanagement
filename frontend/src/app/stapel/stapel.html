@@ -66,8 +66,16 @@
             <p class="vorzeile">{{ texte.protokoll }}</p>
             <h2 id="protokoll-titel" class="mono">{{ eintrag?.id ?? texte.nichtVerfuegbar }}</h2>
           </div>
-          @if (darfBearbeiten() && eintrag?.status === 'ANGEHALTEN') {
-            <div class="aktionen">
+          <div class="aktionen">
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="protokollHerunterladen()"
+              data-test="protokoll-herunterladen"
+            >
+              {{ texte.protokollHerunterladen }}
+            </button>
+            @if (darfBearbeiten() && eintrag?.status === 'ANGEHALTEN') {
               <button
                 mat-stroked-button
                 type="button"
@@ -86,8 +94,8 @@
               >
                 {{ texte.alsEinDokument }}
               </button>
-            </div>
-          }
+            }
+          </div>
         </div>
         @if (aktionLaeuft()) {
           <mat-progress-bar mode="indeterminate" />

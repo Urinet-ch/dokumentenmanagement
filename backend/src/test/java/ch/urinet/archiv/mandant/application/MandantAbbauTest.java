@@ -14,6 +14,7 @@ import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -158,6 +159,28 @@ class MandantAbbauTest {
         assertThatThrownBy(() -> t.abbau().ausfuehren(CODE, EXPORT_ID, true, false, ANLASS))
                 .isInstanceOf(MandantFehler.class).hasMessageContaining("geändert");
         assertThat(t.register.status.mandant().aktiv()).isTrue();
+    }
+
+    @Test
+    void dokumentaenderungWaerendDesExportlaufsMachtDenExportVeraltet() {
+        Testaufbau t = new Testaufbau(START);
+        t.letzteAenderung = Optional.of(START.plusSeconds(1));
+        t.fertigAm = START.plusSeconds(2);
+
+        assertThatThrownBy(() -> t.abbau().ausfuehren(CODE, EXPORT_ID, false, false, null))
+                .isInstanceOf(MandantFehler.class).hasMessageContaining("geändert");
+    }
+
+    @Test
+    void nichtManifestierteProtokollzeilenBlockierenDeaktivierung() {
+        Testaufbau t = new Testaufbau(START);
+        t.protokollzeilenManifestiert = false;
+
+        assertThatThrownBy(() -> t.abbau().ausfuehren(CODE, EXPORT_ID, true, false, ANLASS))
+                .isInstanceOf(MandantFehler.class).hasMessageContaining("nach dem nächsten Manifest");
+        assertThat(t.register.status.mandant().aktiv()).isTrue();
+        assertThat(t.ablageAufrufe.get()).isZero();
+        assertThat(t.datenbank.schemaEntfernt).isFalse();
     }
 
     @Test
@@ -317,19 +340,44 @@ class MandantAbbauTest {
         assertThat(t.register.status.mandant().aktiv()).isTrue();
     }
 
+    @Test
+    void abbauDesPrivatenMandantenLaesstUrinetSchemaUndBucketUnberuehrt() {
+        Testaufbau t = new Testaufbau(START.plusSeconds(30L * 24 * 60 * 60));
+        MandantCode privat = new MandantCode("fabian-aschwanden");
+        Mandant urinet = new Mandant(new MandantCode("urinet"), "Urinet", "m_urinet", "bucket-urinet",
+                Geschaeftsjahresende.STANDARD, true);
+        t.register.status = new MandantAbbauRegister.Status(
+                new Mandant(privat, "Privat", "m_fabian_aschwanden", "bucket-fabian-aschwanden",
+                        Geschaeftsjahresende.STANDARD, true),
+                Optional.empty(), Optional.empty(), false);
+        t.register.weitereMandanten = List.of(urinet);
+        t.register.deaktivieren(privat, EXPORT_ID, START, "tester", "Kundenende");
+
+        MandantAbbau.Bericht bericht = t.abbau().ausfuehren(privat, EXPORT_ID, true, false, ANLASS);
+
+        assertThat(bericht.zustand()).isEqualTo(MandantAbbau.Zustand.ABGESCHLOSSEN);
+        assertThat(t.datenbank.entferntesSchema).isEqualTo("m_fabian_aschwanden");
+        assertThat(t.datenbank.schemaVorhanden("m_urinet")).isTrue();
+        assertThat(t.bucketEntferntName).isEqualTo("bucket-fabian-aschwanden");
+        assertThat(t.register.aktive()).containsExactly(urinet);
+    }
+
     static final class Testaufbau {
         final TestRegister register = new TestRegister();
         final TestDatenbank datenbank = new TestDatenbank();
         final AtomicInteger ablageAufrufe = new AtomicInteger();
         final AtomicInteger ablagePlanAufrufe = new AtomicInteger();
         final AtomicInteger bucketEntferntAufrufe = new AtomicInteger();
+        String bucketEntferntName;
         MandantVollexportRepository.Status exportStatus = MandantVollexportRepository.Status.FERTIG;
         List<MandantAblageAbbau.GesperrtesObjekt> gesperrteObjekte = List.of();
         boolean bucketEntfernbar = true;
         boolean namenssicherungFehlt;
         int anzahl = 3;
         int bestandAnzahl = 3;
+        boolean protokollzeilenManifestiert = true;
         Optional<Instant> letzteAenderung = Optional.of(START.minusSeconds(60));
+        Instant fertigAm = START;
         boolean zipVorhanden = true;
         final Clock uhr;
 
@@ -356,7 +404,8 @@ class MandantAbbauTest {
                 @Override
                 public Optional<Vollexport> laden(UUID id) {
                     return Optional.of(new Vollexport(id, exportStatus, Optional.of("exporte/x.zip"), Optional.of("v1"),
-                            Optional.of("abc"), Optional.of(1L), Optional.of(anzahl), START, Optional.of(START)));
+                            Optional.of("abc"), Optional.of(1L), Optional.of(anzahl), START, Optional.of(START),
+                            Optional.of(fertigAm), Optional.empty()));
                 }
 
                 @Override
@@ -365,7 +414,12 @@ class MandantAbbauTest {
                 }
 
                 @Override
-                public boolean fertig(UUID id, AbgelegteDatei zip, int anzahlDokumente) {
+                public boolean protokollzeilenManifestiertBis(Instant bis) {
+                    return protokollzeilenManifestiert;
+                }
+
+                @Override
+                public boolean fertig(UUID id, Instant exportzeit, AbgelegteDatei zip, int anzahlDokumente) {
                     throw new UnsupportedOperationException();
                 }
 
@@ -403,6 +457,7 @@ class MandantAbbauTest {
                 @Override
                 public boolean entfernenWennLeer(String name) {
                     bucketEntferntAufrufe.incrementAndGet();
+                    bucketEntferntName = name;
                     return bucketEntfernbar;
                 }
             };
@@ -426,6 +481,7 @@ class MandantAbbauTest {
 
     static final class TestRegister implements MandantRegister, MandantAbbauRegister {
         MandantAbbauRegister.Status status;
+        List<Mandant> weitereMandanten = List.of();
 
         @Override
         public boolean existiert(MandantCode code) {
@@ -439,7 +495,12 @@ class MandantAbbauTest {
 
         @Override
         public List<Mandant> aktive() {
-            return List.of(status.mandant()).stream().filter(Mandant::aktiv).toList();
+            List<Mandant> mandanten = new ArrayList<>();
+            if (status != null) {
+                mandanten.add(status.mandant());
+            }
+            mandanten.addAll(weitereMandanten);
+            return mandanten.stream().filter(Mandant::aktiv).toList();
         }
 
         @Override
@@ -476,6 +537,7 @@ class MandantAbbauTest {
 
     static final class TestDatenbank implements MandantDatenbank {
         boolean schemaEntfernt;
+        String entferntesSchema;
 
         @Override
         public void schemaAnlegen(String schema) {
@@ -489,12 +551,13 @@ class MandantAbbauTest {
 
         @Override
         public boolean schemaVorhanden(String schema) {
-            return !schemaEntfernt;
+            return !schema.equals(entferntesSchema);
         }
 
         @Override
         public void schemaEntfernen(String schema) {
             schemaEntfernt = true;
+            entferntesSchema = schema;
         }
 
         @Override
@@ -514,6 +577,11 @@ class MandantAbbauTest {
 
         @Override
         public void gemeinsamesSchemaBerechtigen() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void migrationenPruefen(String schema) {
             throw new UnsupportedOperationException();
         }
     }

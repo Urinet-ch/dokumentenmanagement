@@ -44,6 +44,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Prüflauf und Tages-Manifest mit Dev Service (Req 15.5; Aufgabe 5.3): Das zuständige Manifest ist das, in dessen Fenster
@@ -131,6 +132,214 @@ class ManifestZustaendigTest {
     void nachDemJuengstenManifestKeinesZustaendig() {
         Optional<Zustaendig> spaeter = zurueckgerollt(() -> daten.zustaendig(Instant.parse("2999-01-01T00:00:00Z")));
         assertThat(spaeter).isEmpty();
+    }
+
+    @Test
+    void prueflaufLiestFestgehalteneFensterSeitDerFortsetzungsmarke() {
+        LocalDate datum = LocalDate.parse("2001-01-01");
+        List<Zustaendig> ergebnis = zurueckgerollt(() -> {
+            manifest(datum, null, T1);
+            return daten.prueflaufFenster(Optional.of(datum.minusDays(1)), 1);
+        });
+
+        assertThat(ergebnis).singleElement().satisfies(fenster -> {
+            assertThat(fenster.datum()).isEqualTo(datum);
+            assertThat(fenster.von()).isEmpty();
+            assertThat(fenster.bis()).isEqualTo(T1);
+            assertThat(fenster.sha256()).hasSize(64);
+        });
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void datenbankEintraegeEnthaltenPruefsummen() {
+        UUID id = UUID.randomUUID();
+        String erwarteteSha = sha();
+        List<ManifestEintrag> eintraege = zurueckgerollt(() -> {
+            dokument(id, T1);
+            datei(id, 1, "ORIGINAL", "AKTIV", erwarteteSha);
+            return daten.eintraege(null, T2);
+        });
+
+        assertThat(eintraege).contains(new ManifestEintrag(id, "original", 1, erwarteteSha, "v1"));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void bestandsschluesselKommenAusDerDatenbankUndBleibenAufDasManifestfensterBegrenzt() {
+        UUID normal = UUID.randomUUID();
+        UUID ohneArchivierung = UUID.randomUUID();
+        UUID stapel = UUID.randomUUID();
+        String falscherSchluessel = "eingang/2001/" + normal + "/1-original.pdf";
+        List<ManifestDaten.Bestandsdatei> zeilen = zurueckgerollt(() -> {
+            dokument(normal, T1);
+            datei(normal, 1, "ORIGINAL", "AKTIV", sha(), falscherSchluessel);
+            ausfuehren("update " + MANDANT.schema() + ".dokument set pdfa_fehlt = true where id = ?",
+                    p -> p.setObject(1, normal));
+
+            ausfuehren("insert into " + MANDANT.schema()
+                    + ".dokument (id, quelle, erstellt_von, status) values (?, 'UPLOAD', 'probe', 'NEU')",
+                    p -> p.setObject(1, ohneArchivierung));
+            datei(ohneArchivierung, 1, "ORIGINAL", "AKTIV", sha(),
+                    "eingang/2001/" + ohneArchivierung + "/1-original.pdf");
+
+            stapel(stapel, T1);
+            return daten.bestandsdateien(T1, T2);
+        });
+
+        assertThat(zeilen).filteredOn(z -> z.eintrag().dokument().equals(normal))
+                .extracting(z -> z.s3Schluessel().orElse(""))
+                .contains(falscherSchluessel, "archiv/2001/" + normal + "/pdfa.pdf");
+        assertThat(zeilen).filteredOn(z -> z.eintrag().dokument().equals(stapel))
+                .singleElement().satisfies(z -> {
+                    assertThat(z.eintrag().variante()).isEqualTo("stapel");
+                    assertThat(z.s3Schluessel()).contains("archiv/2001/stapel/" + stapel + ".pdf");
+                });
+        assertThat(zeilen).noneMatch(z -> z.eintrag().dokument().equals(ohneArchivierung));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void bestandOhnePdfaEnthaeltNurDasOriginal() {
+        UUID id = UUID.randomUUID();
+        String originalSha = sha();
+        String originalSchluessel = "archiv/2001/" + id + "/1-original.pdf";
+        List<ManifestDaten.Bestandsdatei> zeilen = zurueckgerollt(() -> {
+            dokument(id, T1);
+            datei(id, 1, "ORIGINAL", "AKTIV", originalSha, originalSchluessel);
+            ausfuehren("update " + MANDANT.schema()
+                    + ".dokument set pdfa_fehlt = true, s3_pdfa = null, s3_version_pdfa = null,"
+                    + " sha256_pdfa = null where id = ?", p -> p.setObject(1, id));
+            return daten.bestandsdateien(T1, T2);
+        });
+
+        assertThat(zeilen).filteredOn(z -> z.eintrag().dokument().equals(id))
+                .singleElement().satisfies(z -> {
+                    assertThat(z.eintrag()).isEqualTo(new ManifestEintrag(id, "original", 1, originalSha, "v1"));
+                    assertThat(z.s3Schluessel()).contains(originalSchluessel);
+                });
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void bestandEnthaeltStatuswechselUndErkenntFehlendesDokument() {
+        UUID geaendert = UUID.randomUUID();
+        UUID geloescht = UUID.randomUUID();
+        String geaendertSha = sha();
+        String geloeschtSha = sha();
+        List<List<ManifestEintrag>> bestaende = zurueckgerollt(() -> {
+            dokument(geaendert, T1);
+            datei(geaendert, 1, "ORIGINAL", "AKTIV", geaendertSha);
+            dokument(geloescht, T1);
+            datei(geloescht, 1, "ORIGINAL", "AKTIV", geloeschtSha);
+            List<ManifestEintrag> vorher = daten.eintraege(null, T2);
+            ausfuehren("update " + MANDANT.schema() + ".dokument set status = 'FEHLER' where id = ?",
+                    p -> p.setObject(1, geaendert));
+            // Für die synthetisch fehlende Zeile muss der Löschschutz-Trigger umgangen werden.
+            ausfuehren("set local session_replication_role = replica", p -> { });
+            ausfuehren("delete from " + MANDANT.schema() + ".dokument where id = ?",
+                    p -> p.setObject(1, geloescht));
+            ausfuehren("set local session_replication_role = origin", p -> { });
+            return List.of(vorher, daten.eintraege(null, T2));
+        });
+
+        ManifestEintrag vorhanden = new ManifestEintrag(geaendert, "original", 1, geaendertSha, "v1");
+        ManifestEintrag fehlt = new ManifestEintrag(geloescht, "original", 1, geloeschtSha, "v1");
+        assertThat(bestaende.getFirst()).contains(vorhanden, fehlt);
+        assertThat(bestaende.getLast()).contains(vorhanden).doesNotContain(fehlt);
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void prueflaufErkenntLueckenloseFensterkette() {
+        List<Zustaendig> ergebnis = zurueckgerollt(() -> {
+            String erstesSha = sha();
+            String zweitesSha = sha();
+            manifestMitVerweis(LocalDate.parse("2001-01-01"), null, T1, erstesSha, null);
+            manifestMitVerweis(LocalDate.parse("2001-01-02"), T1, T2, zweitesSha, erstesSha);
+            return daten.prueflaufFenster(Optional.empty(), 2);
+        });
+
+        assertThat(ergebnis).extracting(Zustaendig::ketteIntakt).containsExactly(true, true);
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void prueflaufErkenntFehlendesMittleresFensterAuchNachFortsetzungsmarke() {
+        LocalDate erstesDatum = LocalDate.parse("2001-01-01");
+        String erstesSha = sha();
+        String fehlendesSha = sha();
+        List<Zustaendig> ergebnis = zurueckgerollt(() -> {
+            manifestMitVerweis(erstesDatum, null, T1, erstesSha, null);
+            manifestMitVerweis(LocalDate.parse("2001-01-03"), T2, T3, sha(), fehlendesSha);
+            return daten.prueflaufFenster(Optional.of(erstesDatum), 1);
+        });
+
+        assertThat(ergebnis).singleElement().satisfies(fenster -> {
+            assertThat(fenster.datum()).isEqualTo(LocalDate.parse("2001-01-03"));
+            assertThat(fenster.ketteIntakt()).isFalse();
+        });
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void prueflaufErkenntAbweichendenHashDesVorgaengers() {
+        List<Zustaendig> ergebnis = zurueckgerollt(() -> {
+            manifestMitVerweis(LocalDate.parse("2001-01-01"), null, T1, sha(), null);
+            manifestMitVerweis(LocalDate.parse("2001-01-02"), T1, T2, sha(), sha());
+            return daten.prueflaufFenster(Optional.empty(), 2);
+        });
+
+        assertThat(ergebnis).extracting(Zustaendig::ketteIntakt).containsExactly(true, false);
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void prueflaufErkenntUeberlappendeFenster() {
+        String erstesSha = sha();
+        List<Zustaendig> ergebnis = zurueckgerollt(() -> {
+            manifestMitVerweis(LocalDate.parse("2001-01-01"), null, T2, erstesSha, null);
+            manifestMitVerweis(LocalDate.parse("2001-01-02"), T1, T3, sha(), erstesSha);
+            return daten.prueflaufFenster(Optional.empty(), 2);
+        });
+
+        assertThat(ergebnis).extracting(Zustaendig::ketteIntakt).containsExactly(true, false);
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void archiviertesDokumentKannNichtGeloeschtWerden() {
+        zurueckgerollt(() -> {
+            UUID archiviert = UUID.randomUUID();
+            dokument(archiviert, T1);
+
+            try (Connection v = datenbank.get().getConnection();
+                 PreparedStatement loeschen = v.prepareStatement("delete from " + MANDANT.schema()
+                         + ".dokument where id = ?")) {
+                loeschen.setObject(1, archiviert);
+                assertThatThrownBy(loeschen::executeUpdate).isInstanceOf(SQLException.class)
+                        .hasMessageContaining("archivierte Zeilen dürfen nicht gelöscht werden");
+            } catch (SQLException e) {
+                throw new IllegalStateException(e);
+            }
+            return null;
+        });
+
+        int geloescht = zurueckgerollt(() -> {
+            UUID nichtArchiviert = UUID.randomUUID();
+            ausfuehren("insert into " + MANDANT.schema()
+                    + ".dokument (id, quelle, erstellt_von, status) values (?, 'UPLOAD', 'probe', 'FEHLER')",
+                    p -> p.setObject(1, nichtArchiviert));
+            try (Connection v = datenbank.get().getConnection();
+                 PreparedStatement loeschen = v.prepareStatement("delete from " + MANDANT.schema()
+                         + ".dokument where id = ?")) {
+                loeschen.setObject(1, nichtArchiviert);
+                return loeschen.executeUpdate();
+            } catch (SQLException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        assertThat(geloescht).isEqualTo(1);
     }
 
     @Test
@@ -252,14 +461,23 @@ class ManifestZustaendigTest {
     }
 
     private void manifest(LocalDate datum, Instant von, Instant bis, Instant sperreBis) {
+        manifestMitVerweis(datum, von, bis, sha(), von == null ? null : sha(), sperreBis);
+    }
+
+    private void manifestMitVerweis(LocalDate datum, Instant von, Instant bis, String sha256, String vorherSha256) {
+        manifestMitVerweis(datum, von, bis, sha256, vorherSha256, null);
+    }
+
+    private void manifestMitVerweis(LocalDate datum, Instant von, Instant bis, String sha256, String vorherSha256,
+                                    Instant sperreBis) {
         ausfuehren("insert into " + MANDANT.schema() + ".manifest (datum, von, bis, sha256, vorher_sha256, anzahl, "
                 + "protokolle, s3_schluessel, s3_version, sig_sha256, sig_s3_version, sperre_bis) "
                 + "values (?, ?, ?, ?, ?, 0, '{}'::jsonb, ?, 'v1', ?, 's1', ?)", p -> {
             p.setObject(1, datum);
             p.setObject(2, von == null ? null : von.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
             p.setObject(3, bis.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
-            p.setString(4, sha());
-            p.setString(5, von == null ? null : sha());
+            p.setString(4, sha256);
+            p.setString(5, vorherSha256);
             p.setString(6, "manifest/" + datum + ".json");
             p.setString(7, sha());
             p.setObject(8, sperreBis == null ? null : sperreBis.atOffset(ZoneOffset.UTC),
@@ -279,14 +497,36 @@ class ManifestZustaendigTest {
     }
 
     private void datei(UUID id, int nr, String rolle, String status) {
+        datei(id, nr, rolle, status, sha());
+    }
+
+    private void datei(UUID id, int nr, String rolle, String status, String sha256) {
+        datei(id, nr, rolle, status, sha256,
+                "archiv/2001/" + id + "/" + nr + "-" + rolle.toLowerCase(java.util.Locale.ROOT) + ".pdf");
+    }
+
+    private void datei(UUID id, int nr, String rolle, String status, String sha256, String schluessel) {
         ausfuehren("insert into " + MANDANT.schema() + ".dokument_datei (dokument_id, nr, rolle, sha256, "
                 + "s3_schluessel, s3_version, status) values (?, ?, ?, ?, ?, 'v1', ?)", p -> {
             p.setObject(1, id);
             p.setInt(2, nr);
             p.setString(3, rolle);
-            p.setString(4, sha());
-            p.setString(5, "archiv/2001/" + id + "/" + nr + "-" + rolle.toLowerCase(java.util.Locale.ROOT) + ".pdf");
+            p.setString(4, sha256);
+            p.setString(5, schluessel);
             p.setString(6, status);
+        });
+    }
+
+    private void stapel(UUID id, Instant abgeschlossen) {
+        ausfuehren("insert into " + MANDANT.schema() + ".stapel (id, profil, eingang, sha256, groesse, s3_schluessel, "
+                + "status, empfangen, archiv_schluessel, archiv_version, abgeschlossen, gesetzliche_pflicht) "
+                + "values (?, 'STAPEL', 'SFTP', ?, 1, ?, 'ABGESCHLOSSEN', ?, ?, 'v1', ?, false)", p -> {
+            p.setObject(1, id);
+            p.setString(2, sha());
+            p.setString(3, "eingang/" + id + ".pdf");
+            p.setObject(4, abgeschlossen.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setString(5, "archiv/2001/stapel/" + id + ".pdf");
+            p.setObject(6, abgeschlossen.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
         });
     }
 

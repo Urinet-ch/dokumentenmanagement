@@ -13,7 +13,9 @@ import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Bekannt;
 import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Datei;
 import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Pruefdokument;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Bestand;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintraege;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintrag;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Fenster;
@@ -61,7 +63,7 @@ class PrueflaufHandlerTest {
     private static final MandantCode MANDANT = new MandantCode("urinet");
     private static final UUID DOKUMENT = UUID.fromString("0b6f0a52-6d1e-4f43-9a8e-3a2d5c0e7f11");
     private static final String SCHLUESSEL = "archiv/2026/" + DOKUMENT + "/1-original.pdf";
-    private static final String MANIFEST = "manifest/2026/11/30.json";
+    private static final String MANIFEST = "manifest/2026-11-30.sig";
     private static final String SHA = "a".repeat(64);
     private static final Duration EIN_TAG = Duration.ofDays(1);
 
@@ -70,10 +72,13 @@ class PrueflaufHandlerTest {
     private static final Instant ARCHIVIERT = Instant.parse("2026-11-30T10:00:00Z");
     private static final LocalDate MANIFEST_DATUM = LocalDate.parse("2026-11-30");
     private static final Fenster MANIFEST_FENSTER = new Fenster(MANIFEST_DATUM,
-            Optional.of(Instant.parse("2026-11-29T23:00:00Z")), Instant.parse("2026-11-30T23:00:00Z"), "c".repeat(64));
+            Optional.of(Instant.parse("2026-11-29T23:00:00Z")), Instant.parse("2026-11-30T23:00:00Z"),
+            "c".repeat(64), Optional.of("d".repeat(64)));
 
     private final List<String> verlaengert = new ArrayList<>();
     private final List<UUID> mails = new ArrayList<>();
+    private final List<Zaehler> mailZaehler = new ArrayList<>();
+    private final List<List<Abweichung>> mailAbweichungen = new ArrayList<>();
     /** Ausnahme, die {@code pruefen} für diesen Schlüssel wirft. */
     private final Map<String, RuntimeException> fehler = new HashMap<>();
     /** abweichende Sperre je Schlüssel; sonst läuft die Sperre in 2 Stunden ab */
@@ -92,8 +97,11 @@ class PrueflaufHandlerTest {
     private List<Objektversion> manifestVersionen = List.of(new Objektversion(MANIFEST, "m1", false));
     /** Fenster der festgehaltenen Manifeste; ausserhalb davon gibt es kein zuständiges Manifest. */
     private List<Fenster> manifestFenster = List.of(MANIFEST_FENSTER);
+    /** Fälliges Folgemanifest, dessen Zeile und Datei nicht mehr vorhanden sind. */
+    private Optional<LocalDate> fehlendesNeuestesManifest = Optional.empty();
     /** abweichender Inhalt je Datum; sonst enthält das Manifest jede Datei der Testdokumente mit {@link #SHA} */
     private final Map<LocalDate, Manifest> manifestInhalt = new HashMap<>();
+    private Optional<Map<Eintrag, Bestand>> bestandOverride = Optional.empty();
     /** Ausnahme, die {@code lesen} für dieses Datum wirft. */
     private final Map<LocalDate, RuntimeException> manifestFehler = new HashMap<>();
     private final List<LocalDate> manifestGelesen = new ArrayList<>();
@@ -130,6 +138,120 @@ class PrueflaufHandlerTest {
         assertThat(verlaengert).isEmpty();
         assertThat(mails).isEmpty();
         assertThat(speicher.lauf.teil()).isZero();
+    }
+
+    @Test
+    void manuellerProduktivlaufSpeichertErgebnisUndBenachrichtigt() throws Exception {
+        Speicher speicher = new Speicher(Stufe.B);
+        var ergebnis = handler(speicher).manuell(MANDANT);
+
+        assertThat(speicher.lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(speicher.lauf.zaehler()).isEqualTo(ergebnis.zaehler());
+        assertThat(speicher.abweichungen).extracting(Abweichung::art).contains(Art.FREMDE_VERSION);
+        assertThat(mails).containsExactly(ergebnis.laufId());
+        assertThat(verlaengert).isNotEmpty();
+    }
+
+    @Test
+    void manuellerLaufProtokolliertPrueffehlerUndUnbrauchbaresManifest() throws Exception {
+        Speicher speicher = new Speicher(Stufe.B, 2);
+        fehler.put(SCHLUESSEL, new IllegalStateException("geheimer Testwert",
+                new IllegalArgumentException("weiterer Testwert")));
+        manifestInhalt.put(MANIFEST_DATUM, new Unbrauchbar(MANIFEST_DATUM, "synthetisch unbrauchbar"));
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            var ergebnis = handler(speicher).manuell(MANDANT);
+
+            assertThat(ergebnis.prueffehler()).isTrue();
+            assertThat(log.volltext()).contains(ergebnis.laufId().toString(), SCHLUESSEL,
+                    "java.lang.IllegalStateException <- java.lang.IllegalArgumentException",
+                    "synthetisch unbrauchbar");
+            assertThat(log.volltext()).doesNotContain("geheimer Testwert", "weiterer Testwert");
+        }
+    }
+
+    @Test
+    void probeProtokolliertWeiterhinNurKennungenBeiPrueffehlern() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        fehler.put(SCHLUESSEL, new IllegalStateException("synthetisch"));
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            var ergebnis = handler(speicher).probe(MANDANT);
+            assertThat(ergebnis.prueffehler()).isTrue();
+            assertThat(log.volltext()).contains("Prüfung fehlgeschlagen")
+                    .doesNotContain(SCHLUESSEL, "java.lang.IllegalStateException", "synthetisch");
+        }
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void protokollfensterWerdenNachgerechnetUndAbweichungenGemeldet() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        speicher.protokollFenster = Optional.of(MANIFEST_FENSTER);
+        speicher.protokollAbweichungen = List.of(new ProtokollBlattVergleich.Abweichung(
+                Art.MANIFEST_PRUEFSUMME, "protokoll/zugriff_protokoll/1"));
+        manifestVersionen = List.of(new Objektversion("manifest/" + MANIFEST_DATUM + ".json", "m-json", false));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.protokollGeprueft).containsExactly(Optional.empty(), Optional.of(MANIFEST_DATUM));
+        assertThat(speicher.abweichungen).contains(new Abweichung(Art.MANIFEST_PRUEFSUMME,
+                Optional.empty(), "protokoll/zugriff_protokoll/1", Optional.empty()));
+        assertThat(mails).containsExactly(speicher.lauf.id());
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void manifestAusDerAblageOhneDatenbankfensterErzeugtBefund() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        manifestVersionen = List.of(new Objektversion("manifest/" + MANIFEST_DATUM + ".json", "m-json", false));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).contains(new Abweichung(Art.MANIFEST_EINTRAG_FEHLT,
+                Optional.empty(), "protokoll/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void vollstaendigesManifestfensterWirdAusDerAblageGeprueft() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        speicher.protokollFenster = Optional.of(MANIFEST_FENSTER);
+        manifestVersionen = List.of(new Objektversion("manifest/" + MANIFEST_DATUM + ".json", "m-json", false));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.protokollWurzelnGeprueft).containsExactly(MANIFEST_DATUM);
+        assertThat(speicher.abweichungen).noneMatch(a -> a.schluessel().startsWith("protokoll/"));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void fehlerBeimNachrechnenMeldetPrueffehlerUndFaehrtFort() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        speicher.protokollFenster = Optional.of(MANIFEST_FENSTER);
+        speicher.protokollFehler = new IllegalStateException("synthetischer Fehler");
+        manifestVersionen = List.of(new Objektversion("manifest/" + MANIFEST_DATUM + ".json", "m-json", false));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).contains(new Abweichung(Art.PRUEFFEHLER, Optional.empty(),
+                "protokoll/" + MANIFEST_DATUM, Optional.empty()));
+        assertThat(speicher.lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void unbrauchbaresProtokollmanifestWirdGemeldetUndDerLaufFaehrtFort() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        speicher.protokollFenster = Optional.of(MANIFEST_FENSTER);
+        manifestInhalt.put(MANIFEST_DATUM, new Unbrauchbar(MANIFEST_DATUM, "synthetisch unbrauchbar"));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).contains(new Abweichung(Art.MANIFEST_EINTRAG_FEHLT,
+                Optional.empty(), "protokoll/" + MANIFEST_DATUM, Optional.empty()));
+        assertThat(speicher.lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
     }
 
     @Test
@@ -352,7 +474,7 @@ class PrueflaufHandlerTest {
         archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false),
                 new Objektversion(SCHLUESSEL, "v0", false), new Objektversion(SCHLUESSEL, "v9", true));
         manifestVersionen = List.of(new Objektversion(MANIFEST, "m1", false),
-                new Objektversion("manifest/2026/12/01.json", "m2", false));
+                new Objektversion("manifest/2026-12-01.sig", "m2", false));
         Speicher speicher = new Speicher(Stufe.A, 2);
         lauf(handler(speicher), speicher);
 
@@ -431,6 +553,52 @@ class PrueflaufHandlerTest {
         handler.ausfuehren(auftrag(speicher.lauf.id(), 1));
         assertThat(speicher.lauf.teil()).isEqualTo(1);
         assertThat(verlaengert).hasSize(1);
+    }
+
+    @Test
+    void abschlussNachFehlgeschlagenerBefundlesungWirdEinmalGemeldet() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        PrueflaufHandler handler = handler(speicher);
+        bisLetzterTeil(handler, speicher);
+        int teil = speicher.lauf.teil() + 1;
+        speicher.befundLesefehler = true;
+
+        assertThatThrownBy(() -> handler.ausfuehren(auftrag(speicher.lauf.id(), teil)))
+                .isInstanceOf(IllegalStateException.class).hasMessage("Befunde nicht lesbar");
+        assertThat(mails).isEmpty();
+        speicher.befundLesefehler = false;
+        handler.ausfuehren(auftrag(speicher.lauf.id(), teil, 1));
+        handler.ausfuehren(auftrag(speicher.lauf.id(), teil, 1));
+        handler.nachLetztemFehlversuch(auftrag(speicher.lauf.id(), teil, 3), UUID.randomUUID());
+
+        assertThat(speicher.lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(mails).containsExactly(speicher.lauf.id());
+        assertThat(mailZaehler).containsExactly(speicher.lauf.zaehler());
+        assertThat(mailAbweichungen).containsExactly(speicher.abweichungen);
+        assertThat(abbrueche).isEmpty();
+    }
+
+    @Test
+    void nachLetztemFehlversuchKannDieAbbruchmeldungNachgeholtWerden() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        PrueflaufHandler handler = handler(speicher);
+        bisLetzterTeil(handler, speicher);
+        int teil = speicher.lauf.teil() + 1;
+        Auftrag auftrag = auftrag(speicher.lauf.id(), teil, 3);
+        UUID fehlerId = UUID.randomUUID();
+        speicher.befundLesefehler = true;
+
+        assertThatThrownBy(() -> handler.ausfuehren(auftrag)).hasMessage("Befunde nicht lesbar");
+        assertThatThrownBy(() -> handler.nachLetztemFehlversuch(auftrag, fehlerId))
+                .hasMessage("Befunde nicht lesbar");
+        speicher.befundLesefehler = false;
+        handler.nachLetztemFehlversuch(auftrag, fehlerId);
+
+        assertThat(speicher.lauf.stand().phase()).isNotEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(abbruchZaehler).containsExactly(speicher.lauf.zaehler());
+        assertThat(abbruchAbweichungen).containsExactlyElementsOf(speicher.abweichungen);
+        assertThat(abbrueche).hasSize(1);
+        assertThat(mails).isEmpty();
     }
 
     /** Endgültig gescheiterter Teil (Req 15.5): Mail an den Inhaber nur mit IDs (Req 16.7), ohne Abweichungen keine. */
@@ -522,6 +690,154 @@ class PrueflaufHandlerTest {
     }
 
     @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void manifestEintragOhneBestandszeileWirdGemeldet() throws Exception {
+        UUID weiteresDokument = UUID.fromString("3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f");
+        Speicher speicher = new Speicher(Stufe.A);
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM, Map.of(
+                new Eintrag(DOKUMENT, "original", 1), SHA,
+                new Eintrag(weiteresDokument, "original", 1), SHA)));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_EINTRAG_OHNE_BESTAND,
+                Optional.of(weiteresDokument), "manifest/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void abweichendePruefsummeDesBestandseintragsWirdGemeldet() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        pruefsummen.put(SCHLUESSEL, "b".repeat(64));
+        manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM,
+                Map.of(new Eintrag(DOKUMENT, "original", 1), "b".repeat(64))));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(
+                new Abweichung(Art.PRUEFSUMME, Optional.of(DOKUMENT), SCHLUESSEL, Optional.of("v1")),
+                new Abweichung(Art.MANIFEST_BESTAND_PRUEFSUMME, Optional.of(DOKUMENT),
+                        "manifest/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void gleichePruefsummeDesBestandseintragsBleibtOhneBefund() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void ablageortAusserhalbArchivWirdAuchOhneManifestEintragGemeldet() throws Exception {
+        UUID weiteresDokument = UUID.randomUUID();
+        Eintrag normal = new Eintrag(DOKUMENT, "original", 1);
+        Eintrag abweichend = new Eintrag(weiteresDokument, "original", 1);
+        String abweichenderSchluessel = "eingang/2026/" + weiteresDokument + "/1-original.pdf";
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        bestandOverride = Optional.of(Map.of(
+                normal, new Bestand(SHA, Optional.of(SCHLUESSEL)),
+                abweichend, new Bestand(SHA, Optional.of(abweichenderSchluessel))));
+        manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM, Map.of(normal, SHA)));
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG,
+                Optional.of(weiteresDokument), abweichenderSchluessel, Optional.empty()));
+        assertThat(speicher.lauf.zaehler().abweichungen()).isEqualTo(1);
+        assertThat(mails).containsExactly(speicher.lauf.id());
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void fehlenderAblageschluesselWirdInStufePOhneWeitereWirkungGemeldet() throws Exception {
+        UUID weiteresDokument = UUID.randomUUID();
+        Eintrag normal = new Eintrag(DOKUMENT, "original", 1);
+        Eintrag abweichend = new Eintrag(weiteresDokument, "original", 1);
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        bestandOverride = Optional.of(Map.of(
+                normal, new Bestand(SHA, Optional.of(SCHLUESSEL)),
+                abweichend, new Bestand(SHA, Optional.empty())));
+        manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM, Map.of(normal, SHA)));
+        Speicher speicher = new Speicher(Stufe.P);
+
+        lauf(handler(speicher, Stufe.P), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG,
+                Optional.of(weiteresDokument), "(fehlt)", Optional.empty()));
+        assertThat(speicher.lauf.zaehler().abweichungen()).isEqualTo(1);
+        assertThat(mails).isEmpty();
+        assertThat(verlaengert).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void ablageortWirdAuchBeiUnbrauchbaremManifestGemeldet() throws Exception {
+        UUID weiteresDokument = UUID.randomUUID();
+        String schluessel = "eingang/2026/" + weiteresDokument + "/1-original.pdf";
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        bestandOverride = Optional.of(Map.of(
+                new Eintrag(DOKUMENT, "original", 1), new Bestand(SHA, Optional.of(SCHLUESSEL)),
+                new Eintrag(weiteresDokument, "original", 1), new Bestand(SHA, Optional.of(schluessel))));
+        manifestInhalt.put(MANIFEST_DATUM, new Unbrauchbar(MANIFEST_DATUM, "synthetisch unbrauchbar"));
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).contains(
+                new Abweichung(Art.MANIFEST_FEHLT, Optional.empty(), "manifest/" + MANIFEST_DATUM, Optional.empty()),
+                new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG, Optional.of(weiteresDokument),
+                        schluessel, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void unvollstaendigeFensterketteWirdGemeldet() throws Exception {
+        manifestFenster = List.of(new Fenster(MANIFEST_DATUM, MANIFEST_FENSTER.von(), MANIFEST_FENSTER.bis(),
+                MANIFEST_FENSTER.sha256(), MANIFEST_FENSTER.vorherSha256(), false));
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_FENSTER_UNVOLLSTAENDIG,
+                Optional.empty(), "manifest/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void fehlendesNeuestesManifestWirdGemeldet() throws Exception {
+        manifestFenster = List.of();
+        manifestVersionen = List.of();
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        fehlendesNeuestesManifest = Optional.of(MANIFEST_DATUM);
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_FEHLT, Optional.empty(),
+                "manifest/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void vollstaendigerBestandBleibtOhneAbweichung() throws Exception {
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).isEmpty();
+    }
+
+    @Test
     void abweichendeSha256ImManifestIstManifestPruefsumme() throws Exception {
         Speicher speicher = new Speicher(Stufe.A);
         manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM,
@@ -564,7 +880,7 @@ class PrueflaufHandlerTest {
     void ohneZustaendigesManifestKeinVergleichUndKeinLesen() throws Exception {
         Speicher speicher = new Speicher(Stufe.A);
         manifestFenster = List.of(new Fenster(MANIFEST_DATUM.minusDays(1), Optional.empty(),
-                MANIFEST_FENSTER.von().orElseThrow(), "c".repeat(64)));
+                MANIFEST_FENSTER.von().orElseThrow(), "c".repeat(64), Optional.empty()));
         handler(speicher).ausfuehren(auftrag(speicher.lauf.id(), 1));
         manifestFenster = List.of();
         Speicher ohne = new Speicher(Stufe.A);
@@ -677,6 +993,15 @@ class PrueflaufHandlerTest {
         }
     }
 
+    private void bisLetzterTeil(PrueflaufHandler handler, Speicher speicher) throws Exception {
+        while (!speicher.lauf.stand().marke()
+                .map(m -> m.schluessel().equals("prueflauf-protokoll:")).orElse(false)) {
+            assertThat(speicher.lauf.teil()).isLessThan(20);
+            handler.ausfuehren(auftrag(speicher.lauf.id(), speicher.lauf.teil() + 1));
+        }
+        assertThat(speicher.lauf.zaehler().abweichungen()).isPositive();
+    }
+
     private PrueflaufHandler handler(Speicher speicher) {
         return handler(speicher, speicher.lauf.stufe());
     }
@@ -720,6 +1045,8 @@ class PrueflaufHandlerTest {
             public void prueflaufAbweichungen(MandantCode mandant, UUID laufId, Zaehler zaehler,
                                               List<Abweichung> erste) {
                 mails.add(laufId);
+                mailZaehler.add(zaehler);
+                mailAbweichungen.add(List.copyOf(erste));
             }
 
             @Override
@@ -739,12 +1066,33 @@ class PrueflaufHandlerTest {
             public boolean mailAbrufGestoert(MandantCode mandant, int fehlschlaege) {
                 throw new UnsupportedOperationException();
             }
+
+            @Override
+            public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public boolean sammelpostfachGestoert(int fehlschlaege) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public boolean sammelpostfachNachrichtenGestoert(int fehlschlaege) {
+                throw new UnsupportedOperationException();
+            }
         };
         ManifestVergleich vergleich = new ManifestVergleich() {
             @Override
             public Optional<Fenster> zustaendig(MandantCode mandant, Instant archiviert) {
                 zustaendigGefragt.add(archiviert);
                 return manifestFenster.stream().filter(f -> f.enthaelt(archiviert)).findFirst();
+            }
+
+            @Override
+            public List<Fenster> fenster(MandantCode mandant, Optional<LocalDate> nach, int anzahl) {
+                return manifestFenster.stream().filter(f -> nach.map(d -> f.datum().isAfter(d)).orElse(true))
+                        .sorted(Comparator.comparing(Fenster::datum)).limit(anzahl).toList();
             }
 
             @Override
@@ -758,9 +1106,27 @@ class PrueflaufHandlerTest {
                                         .map(f -> new Eintrag(d.id(), f.variante(), f.nr())))
                                 .collect(java.util.stream.Collectors.toMap(e -> e, e -> SHA))));
             }
+
+            @Override
+            public Map<Eintrag, Bestand> bestand(MandantCode mandant, Fenster fenster) {
+                return bestandOverride.orElseGet(() -> speicher.dokumente.stream()
+                        .filter(dokument -> dokument.archiviert().filter(fenster::enthaelt).isPresent())
+                        .flatMap(dokument -> dokument.dateien().stream().filter(Datei::imManifest)
+                                .map(datei -> Map.entry(
+                                        new Eintrag(dokument.id(), datei.variante(), datei.nr()),
+                                        new Bestand(SHA, Optional.of(datei.schluessel())))))
+                        .collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey,
+                                Map.Entry::getValue)));
+            }
+
+            @Override
+            public Optional<LocalDate> fehlendesNeuestes(MandantCode mandant, Instant jetzt) {
+                return fehlendesNeuestesManifest;
+            }
         };
         Optional<Duration> frist = Optional.of(EIN_TAG);
-        return new PrueflaufHandler(speicher, ablage, vergleich, benachrichtigung, Clock.fixed(JETZT, ZoneOffset.UTC),
+        return new PrueflaufHandler(speicher, ablage, vergleich, benachrichtigung,
+                mandant -> Optional.of(() -> { }), Clock.fixed(JETZT, ZoneOffset.UTC),
                 stufe, frist, frist, dokumenteJeTeil, versionenJeTeil, abbruchNachFehlern);
     }
 
@@ -798,11 +1164,17 @@ class PrueflaufHandlerTest {
 
         private Lauf lauf;
         private final List<Abweichung> abweichungen = new ArrayList<>();
+        private boolean befundLesefehler;
         private final List<Pruefdokument> dokumente = new ArrayList<>();
         private final Map<UUID, DokumentStatus> status = new HashMap<>();
         private final Set<Bekannt> bekannt = new HashSet<>();
         private final Set<String> inArchivierung = new HashSet<>();
         private final List<String> lesungen = new ArrayList<>();
+        private Optional<ManifestVergleich.Fenster> protokollFenster = Optional.empty();
+        private List<ProtokollBlattVergleich.Abweichung> protokollAbweichungen = List.of();
+        private RuntimeException protokollFehler;
+        private final List<Optional<LocalDate>> protokollGeprueft = new ArrayList<>();
+        private final List<LocalDate> protokollWurzelnGeprueft = new ArrayList<>();
         private Runnable nachErsterLesung = () -> { };
         private Runnable nachStapelLesung = () -> { };
 
@@ -811,7 +1183,7 @@ class PrueflaufHandlerTest {
         }
 
         Speicher(Stufe stufe, int anzahl) {
-            super(null, null, null);
+            super(null, null, null, null);
             lauf = new Lauf(UUID.randomUUID(), stufe, 0, Fortsetzung.beginn(Phase.DATEIEN), Zaehler.NULL);
             for (int i = 0; i < anzahl; i++) {
                 UUID id = i == 0 ? DOKUMENT : new UUID(DOKUMENT.getMostSignificantBits(), i);
@@ -828,6 +1200,33 @@ class PrueflaufHandlerTest {
         @Override
         public Optional<Lauf> laden(UUID id) {
             return Optional.of(lauf);
+        }
+
+        @Override
+        public Optional<ManifestVergleich.Fenster> naechstesProtokollfenster(Optional<LocalDate> nach) {
+            protokollGeprueft.add(nach);
+            return protokollFenster.filter(f -> nach.map(d -> f.datum().isAfter(d)).orElse(true));
+        }
+
+        @Override
+        public Optional<ManifestVergleich.Fenster> protokollfenster(LocalDate datum) {
+            return protokollFenster.filter(f -> f.datum().equals(datum));
+        }
+
+        @Override
+        public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollfenster(
+                ManifestVergleich.Fenster fenster,
+                Map<String, ManifestVergleich.ProtokollWurzel> protokollWurzeln) {
+            if (protokollFehler != null) {
+                throw protokollFehler;
+            }
+            protokollWurzelnGeprueft.add(fenster.datum());
+            return protokollAbweichungen;
+        }
+
+        @Override
+        public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollkette(ManifestVergleich.Fenster fenster) {
+            return List.of();
         }
 
         @Override
@@ -870,6 +1269,9 @@ class PrueflaufHandlerTest {
 
         @Override
         public List<Abweichung> abweichungen(UUID id, int anzahl) {
+            if (befundLesefehler) {
+                throw new IllegalStateException("Befunde nicht lesbar");
+            }
             return abweichungen.stream().limit(anzahl).toList();
         }
 
@@ -882,6 +1284,17 @@ class PrueflaufHandlerTest {
             lauf = new Lauf(id, lauf.stufe(), teil, weiter, lauf.zaehler().plus(zuwachs));
             abweichungen.addAll(neue);
             return true;
+        }
+
+        @Override
+        public UUID direktAnlegen(Stufe stufe) {
+            return lauf.id();
+        }
+
+        @Override
+        public boolean direktFortschreiben(UUID id, int teil, Fortsetzung weiter, Zaehler zuwachs,
+                                          List<Abweichung> neue) {
+            return fortschreiben(null, id, teil, weiter, zuwachs, neue);
         }
     }
 }

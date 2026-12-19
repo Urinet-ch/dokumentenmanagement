@@ -3,11 +3,17 @@ package ch.urinet.archiv.konfiguration.adapter.in.kommando;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.BestaetigungNoetig;
 import ch.urinet.archiv.gemeinsam.domain.KonfigurationUngueltig;
+import ch.urinet.archiv.ki.application.KiProbelaufVerwaltung;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung;
 import ch.urinet.archiv.konfiguration.application.EinstellungsAenderungsPruefung;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung.Analyse;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung.DiffEintrag;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung.Ergebnis;
+import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung.LokalErgebnis;
+import io.quarkus.runtime.LaunchMode;
+import io.quarkus.runtime.configuration.ConfigUtils;
+import jakarta.inject.Inject;
+import java.util.function.BooleanSupplier;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -43,7 +49,7 @@ public class KonfigurationKommando {
                    archiv mandant konfiguration pruefen     <code> <datei> [--json]
                    archiv mandant konfiguration vergleichen <code> <datei> [--json]
                    archiv mandant konfiguration einspielen  <code> <datei> --wer <name> --grund <text> [--bestaetigt <schluessel,…>] [--json]
-                   archiv mandant konfiguration ki-freigeben <code> --wer <name> --abnahme <verweis> [--json]""";
+                   archiv mandant konfiguration ki-freigeben <code> --wer <name> --abnahme <verweis> [--angenommen <feld,...>] [--json]""";
     private static final int DATEI_MAX = 1024 * 1024;
     private static final int TECHNISCHER_FEHLER = 3;
     private static final Logger LOG = Logger.getLogger(KonfigurationKommando.class);
@@ -51,12 +57,36 @@ public class KonfigurationKommando {
     private final KonfigurationsdateiVerwaltung verwaltung;
     private final MandantKontext kontext;
     private final ObjectMapper json;
+    private final BooleanSupplier lokalesProfil;
+    private final KiProbelaufVerwaltung proben;
 
+    @Inject
     public KonfigurationKommando(KonfigurationsdateiVerwaltung verwaltung, MandantKontext kontext,
-                                 ObjectMapper json) {
+                                 ObjectMapper json, KiProbelaufVerwaltung proben) {
+        this(verwaltung, kontext, json, KonfigurationKommando::lokalAktiv, proben);
+    }
+
+    KonfigurationKommando(KonfigurationsdateiVerwaltung verwaltung, MandantKontext kontext, ObjectMapper json,
+                          BooleanSupplier lokalesProfil) {
+        this(verwaltung, kontext, json, lokalesProfil, null);
+    }
+
+    KonfigurationKommando(KonfigurationsdateiVerwaltung verwaltung, MandantKontext kontext, ObjectMapper json,
+                          BooleanSupplier lokalesProfil, KiProbelaufVerwaltung proben) {
         this.verwaltung = verwaltung;
         this.kontext = kontext;
         this.json = json;
+        this.lokalesProfil = lokalesProfil;
+        this.proben = proben;
+    }
+
+    /** Ein gepacktes Artefakt gilt immer als {@code prod}, auch mit gesetztem Profil {@code lokal}. */
+    private static boolean lokalAktiv() {
+        return lokalAktiv(ConfigUtils.getProfiles(), LaunchMode.current());
+    }
+
+    static boolean lokalAktiv(List<String> profile, LaunchMode modus) {
+        return profile.contains("lokal") && !profile.contains("prod") && modus != LaunchMode.NORMAL;
     }
 
     enum Operation {
@@ -64,7 +94,7 @@ public class KonfigurationKommando {
     }
 
     record Aufruf(Operation operation, MandantCode mandant, Optional<Path> datei, String wer, String grund,
-                  String abnahme, String bestaetigt, boolean json) {
+                  String abnahme, String bestaetigt, String angenommen, boolean json) {
     }
 
     record FreigabeAusgabe(int version, boolean kiFreigegeben) {
@@ -131,6 +161,7 @@ public class KonfigurationKommando {
         String grund = null;
         String abnahme = null;
         String bestaetigt = null;
+        String angenommen = null;
         boolean maschinenlesbar = false;
         while (index < argumente.size()) {
             String option = argumente.get(index++);
@@ -190,6 +221,17 @@ public class KonfigurationKommando {
                     }
                     bestaetigt = wert;
                 }
+                case "--angenommen" -> {
+                    if (operation != Operation.KI_FREIGEBEN || index >= argumente.size() || angenommen != null) {
+                        return Optional.empty();
+                    }
+                    String wert = argumente.get(index++);
+                    if (wert.isBlank() || wert.startsWith("--") || wert.length() > DATEI_MAX
+                            || java.util.Arrays.stream(wert.split(",", -1)).anyMatch(String::isBlank)) {
+                        return Optional.empty();
+                    }
+                    angenommen = wert;
+                }
                 default -> {
                     return Optional.empty();
                 }
@@ -201,7 +243,8 @@ public class KonfigurationKommando {
         if (operation == Operation.KI_FREIGEBEN && (wer == null || abnahme == null)) {
             return Optional.empty();
         }
-        return Optional.of(new Aufruf(operation, mandant, datei, wer, grund, abnahme, bestaetigt, maschinenlesbar));
+        return Optional.of(new Aufruf(operation, mandant, datei, wer, grund, abnahme, bestaetigt, angenommen,
+                maschinenlesbar));
     }
 
     public static boolean gueltig(List<String> argumente) {
@@ -305,6 +348,9 @@ public class KonfigurationKommando {
 
     private int einspielen(Aufruf aufruf, PrintStream aus) throws IOException {
         String datei = dateiLesen(aufruf.datei().orElseThrow());
+        if (lokalesProfil.getAsBoolean()) {
+            return lokalEinspielen(aufruf, datei, aus);
+        }
         Ergebnis ergebnis = kontext.mit(aufruf.mandant(), () -> verwaltung.einspielen(datei,
                 "betreiber:" + aufruf.wer(), aufruf.grund(), aufruf.bestaetigt(),
                 EinstellungsAenderungsPruefung.Ursprung.BETREIBERKOMMANDO));
@@ -318,9 +364,43 @@ public class KonfigurationKommando {
         return 0;
     }
 
+    private int lokalEinspielen(Aufruf aufruf, String datei, PrintStream aus) throws IOException {
+        LokalErgebnis ergebnis = kontext.mit(aufruf.mandant(), () -> verwaltung.lokalEinspielen(datei,
+                "betreiber:" + aufruf.wer(), aufruf.grund(), aufruf.bestaetigt()));
+        if (aufruf.json()) {
+            aus.println(json.writeValueAsString(ergebnis));
+        } else {
+            aus.printf("Konfiguration eingespielt (Profil lokal): %s, Version %d, %d Änderung(en)%n",
+                    ergebnis.neueVersion() ? "neue Version" : "keine neue Version", ergebnis.version(),
+                    ergebnis.aenderungen().size());
+            if (ergebnis.basisVersionAbweichend()) {
+                aus.printf("Basisversion der Datei (%d) weicht vom Stand der Instanz ab; trotzdem angenommen.%n",
+                        ergebnis.dateiBasisVersion());
+            }
+            if (ergebnis.kiFreigegebenAbweichend()) {
+                aus.println("kiFreigegeben der Datei weicht vom Stand der Instanz ab; nicht übernommen, "
+                        + "die Freigabe der Instanz bleibt unverändert.");
+            }
+            ergebnis.aenderungen().forEach(aenderung -> aenderungAusgeben(aus, aenderung));
+        }
+        return 0;
+    }
+
     private int kiFreigeben(Aufruf aufruf, PrintStream aus) throws IOException {
-        int version = kontext.mit(aufruf.mandant(), () -> verwaltung.kiFreigeben("betreiber:" + aufruf.wer(),
-                aufruf.abnahme()));
+        if (aufruf.angenommen() != null && aufruf.mandant().wert().equals("fabian-aschwanden")) {
+            throw new KonfigurationUngueltig(List.of(new KonfigurationUngueltig.Befund("angenommen",
+                    "ANNAHME_UNGUELTIG", "Für diesen Mandanten ist keine Annahme vorgesehen.")));
+        }
+        int version = kontext.mit(aufruf.mandant(), () -> {
+            return verwaltung.kiFreigeben("betreiber:" + aufruf.wer(), aufruf.abnahme(),
+                    aufruf.angenommen() != null, () -> {
+                if (proben != null && !aufruf.mandant().wert().equals("fabian-aschwanden")) {
+                    List<String> angenommen = aufruf.angenommen() == null ? List.of()
+                            : List.of(aufruf.angenommen().split(",", -1));
+                    proben.abnahmeVerifizieren(aufruf.abnahme(), angenommen, "betreiber:" + aufruf.wer());
+                }
+            });
+        });
         if (aufruf.json()) {
             aus.println(json.writeValueAsString(new FreigabeAusgabe(version, true)));
         } else {

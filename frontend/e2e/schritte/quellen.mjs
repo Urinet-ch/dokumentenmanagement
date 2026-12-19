@@ -105,7 +105,7 @@ Then('kann ich Quellen nicht pflegen', async function () {
   assert.equal(await this.seite.locator('input[type="password"]').count(), 0);
 });
 
-Then('ist die Seite «Quellen» ohne Überlauf und axe-Befund', async function () {
+Then('ist die Seite «Quellen» ohne Überlauf und Sichtbefund', async function () {
   await ohneUeberlaufUndAxe(this, 'quellen', process.env.QUELLEN_BILDER);
 });
 

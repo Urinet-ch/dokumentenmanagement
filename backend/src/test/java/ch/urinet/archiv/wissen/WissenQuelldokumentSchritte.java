@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class WissenQuelldokumentSchritte {
     @Inject
@@ -234,8 +235,18 @@ public class WissenQuelldokumentSchritte {
         }
     }
 
-    @After("@quellen-aenderung")
-    public void aufraeumen() throws Exception {
+    @After("@infra-wissen-quellen-aenderung-testaufraeumen")
+    public void aufraeumen() {
+        assertAll("Wissensquelle zurücksetzen",
+                this::seiteAufraeumen,
+                () -> {
+                    if (dokument != null) {
+                        Testdokumente.loeschen(datenbank.get(), "urinet", List.of(dokument));
+                    }
+                });
+    }
+
+    private void seiteAufraeumen() throws Exception {
         if (seite != null) {
             try (Connection verbindung = datenbank.get().getConnection()) {
                 if (entwurf != null) {
@@ -261,9 +272,6 @@ public class WissenQuelldokumentSchritte {
                     verbindung.commit();
                 }
             }
-        }
-        if (dokument != null) {
-            Testdokumente.loeschen(datenbank.get(), "urinet", List.of(dokument));
         }
     }
 

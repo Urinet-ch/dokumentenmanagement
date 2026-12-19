@@ -256,7 +256,7 @@ Funktionalität: Dokumentarten verwalten
     Dann antwortet die Dokumentart-Verwaltung mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «<mandant>» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A11   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | 127.0.0.1 | A11   | NICHT_ERLAUBT |
     Wenn «<inhaber>» die Dokumentarten auflistet
     Dann enthält die Liste der Dokumentarten «PROBE_DA_X» nicht
     Angenommen der Stand des Zugriffsprotokolls von «<mandant>» ist gemerkt
@@ -267,7 +267,7 @@ Funktionalität: Dokumentarten verwalten
     Dann antwortet die Dokumentart-Verwaltung mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «<mandant>» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A11   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | 127.0.0.1 | A11   | NICHT_ERLAUBT |
     Wenn «<inhaber>» die Dokumentarten auflistet
     Dann enthält die Liste der Dokumentarten «<art>» mit diesen Werten:
       | name  | <name> |
@@ -277,7 +277,7 @@ Funktionalität: Dokumentarten verwalten
     Dann antwortet die Dokumentart-Verwaltung mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «<mandant>» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A11   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | 127.0.0.1 | A11   | NICHT_ERLAUBT |
     Wenn «<inhaber>» die Dokumentarten auflistet
     Dann enthält die Liste der Dokumentarten «<art>» mit diesen Werten:
       | name  | <name> |
@@ -341,7 +341,7 @@ Funktionalität: Dokumentarten verwalten
       | gesetzlichePflicht | false          |
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer       | rolle   | aktion        | dokument | ip | grund | fehlercode |
-      | inhaber-urinet | INHABER | REGEL_AENDERN |          |    |       |            |
+      | inhaber-urinet | INHABER | REGEL_AENDERN |          | 127.0.0.1 |       |            |
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Konfigurationseintrag mit den geänderten Elementen
     Und der neue Eintrag im Zugriffsprotokoll von «urinet» hält für die Dokumentart «PROBE_DA_REGEL» diese Regeln fest:
       | regel | aufbewahrungJahre | aufbewahrungAb | gesetzlichePflicht |

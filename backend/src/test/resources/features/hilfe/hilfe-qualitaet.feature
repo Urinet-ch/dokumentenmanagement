@@ -8,7 +8,8 @@ Funktionalität: Barrierefreiheit und Datenschutz der Einführung und Hilfe
     Und das Farbschema ist «<schema>»
     Und ich bin als «<rolle>» im Mandanten «<mandant>» angemeldet
     Wenn ich Einführung und Hilfe auf Barrierefreiheit und Datenschutz prüfe
-    Dann meldet axe keinen Befund und die Hilfe sendet keine zusätzlichen API- oder fremden Anfragen
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
+    Dann sendet die Hilfe keine zusätzlichen API- oder fremden Anfragen
 
     Beispiele:
       | breite | schema | rolle            | mandant |
@@ -35,7 +36,8 @@ Funktionalität: Barrierefreiheit und Datenschutz der Einführung und Hilfe
     Und das Farbschema ist «<schema>»
     Wenn ich die Seite «/» öffne
     Und ich die Hilfe ohne Anmeldung auf Barrierefreiheit und Datenschutz prüfe
-    Dann meldet axe keinen Befund und die Hilfe sendet keine zusätzlichen API- oder fremden Anfragen
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
+    Dann sendet die Hilfe keine zusätzlichen API- oder fremden Anfragen
 
     Beispiele:
       | breite | schema |

@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -48,15 +49,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Laufzeit der Volltextsuche mit 10'000 synthetischen Dokumenten (Aufgabe 4.5, Req 14.3): gemessen wird der
- * Anwendungsfall mit Sichtregel, Rang, Auszug und Zähler, ohne HTTP. Jedes Dokument trägt einen synthetischen
- * Dateinamen, ein Teil der Suchbegriffe steht nur dort (Aufgabe 4.10, Req 14.8). Die Grenze ist locker (Stufe A und lokale Rechner
- * sind klein, tech.md: Leistungsziele erst auf Stufe B mit 50'000 Dokumenten, Aufgabe 5.11); der Messwert steht in
- * der Ausgabe und in design.md. Die Variante ohne Dateinamen (Werkzeuge anderer Sprachmodelle, Spec 01, Req 3.13) misst
- * dieselben Suchen über den {@link SuchePort} und belegt mit {@code EXPLAIN}, dass der Ausdrucksindex aus Changeset 028
- * greift (Spec 02, Aufgabe 7.1a).
+ * Anwendungsfall mit Sichtregel, Rang, Auszug und Zähler, ohne HTTP. Die Zeitnahme beginnt im Worker direkt vor dem
+ * Anwendungsfall, nicht vor der Übergabe an den Worker. Jedes Dokument trägt einen synthetischen Dateinamen, ein Teil der
+ * Suchbegriffe steht nur dort (Aufgabe 4.10, Req 14.8). Die Grenze ist locker (Stufe A und lokale Rechner sind klein,
+ * tech.md: Leistungsziele erst auf Stufe B mit 50'000 Dokumenten, Aufgabe 5.11); der Messwert steht in der Ausgabe und
+ * in design.md. Die Variante ohne Dateinamen (Werkzeuge anderer Sprachmodelle, Spec 01, Req 3.13) misst dieselben Suchen
+ * über den {@link SuchePort} und belegt mit {@code EXPLAIN}, dass der Ausdrucksindex aus Changeset 028 greift
+ * (Spec 02, Aufgabe 7.1a).
  */
 @QuarkusTest
 class SucheLeistungTest {
+
+    private record Messung<T>(T ergebnis, long dauerNanos) {
+    }
 
     private static final int DOKUMENTE = 10_000;
     private static final int SUCHEN = 200;
@@ -193,9 +198,12 @@ class SucheLeistungTest {
                 suchen(worker, benutzer.get(i % benutzer.size()), aufwaermAnfragen.get(i));
             }
             for (int i = 0; i < SUCHEN; i++) {
-                long start = System.nanoTime();
-                treffer += suchen(worker, benutzer.get(i % benutzer.size()), anfragen.get(i)).gesamt();
-                dauer[i] = System.nanoTime() - start;
+                Benutzer benutzerFuerSuche = benutzer.get(i % benutzer.size());
+                Suchanfrage anfrage = anfragen.get(i);
+                Messung<Suchergebnis> messung = messen(worker, () -> kontext.mit(new MandantCode(MANDANT),
+                        () -> suche.suchen(benutzerFuerSuche, anfrage)));
+                treffer += messung.ergebnis().gesamt();
+                dauer[i] = messung.dauerNanos();
             }
         } finally {
             worker.shutdown();
@@ -226,9 +234,13 @@ class SucheLeistungTest {
                 ohneDateiname(worker, benutzer.get(i % benutzer.size()), aufwaermAnfragen.get(i));
             }
             for (int i = 0; i < SUCHEN; i++) {
-                long start = System.nanoTime();
-                treffer += ohneDateiname(worker, benutzer.get(i % benutzer.size()), anfragen.get(i)).gesamt();
-                dauer[i] = System.nanoTime() - start;
+                Benutzer benutzerFuerSuche = benutzer.get(i % benutzer.size());
+                Suchanfrage anfrage = anfragen.get(i);
+                Messung<Suchergebnis> messung = messen(worker, () -> kontext.mit(new MandantCode(MANDANT),
+                        () -> QuarkusTransaction.requiringNew()
+                                .call(() -> port.suchen(anfrage, Sichtregel.fuer(benutzerFuerSuche), false))));
+                treffer += messung.ergebnis().gesamt();
+                dauer[i] = messung.dauerNanos();
             }
             // ein seltener Begriff (Nummer im Titel genau eines Dokuments), damit der Planer den Index wählen kann
             plan = plan(worker, benutzer.get(1), anfrage("4711", null, null, null, null));
@@ -261,9 +273,11 @@ class SucheLeistungTest {
                 suchen(worker, treuhaender, aufwaermAnfragen.get(i));
             }
             for (int i = 0; i < SUCHEN; i++) {
-                long start = System.nanoTime();
-                treffer += suchen(worker, treuhaender, anfragen.get(i)).gesamt();
-                dauer[i] = System.nanoTime() - start;
+                Suchanfrage anfrage = anfragen.get(i);
+                Messung<Suchergebnis> messung = messen(worker, () -> kontext.mit(new MandantCode(MANDANT),
+                        () -> suche.suchen(treuhaender, anfrage)));
+                treffer += messung.ergebnis().gesamt();
+                dauer[i] = messung.dauerNanos();
             }
         } finally {
             worker.shutdown();
@@ -389,6 +403,14 @@ class SucheLeistungTest {
     private Suchergebnis suchen(ExecutorService worker, Benutzer benutzer, Suchanfrage anfrage) throws Exception {
         return worker.submit(() -> kontext.mit(new MandantCode(MANDANT), () -> suche.suchen(benutzer, anfrage)))
                 .get(30, TimeUnit.SECONDS);
+    }
+
+    private <T> Messung<T> messen(ExecutorService worker, Callable<T> arbeit) throws Exception {
+        return worker.submit(() -> {
+            long start = System.nanoTime();
+            T ergebnis = arbeit.call();
+            return new Messung<>(ergebnis, System.nanoTime() - start);
+        }).get(30, TimeUnit.SECONDS);
     }
 
     private String wort() {

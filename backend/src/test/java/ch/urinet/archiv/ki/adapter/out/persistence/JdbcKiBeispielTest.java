@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.adapter.out.persistence;
 
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.ki.application.KiBeispielPort;
 import ch.urinet.archiv.ki.domain.Beispiel;
 import ch.urinet.archiv.ki.domain.BeispielSicht;
@@ -94,18 +95,9 @@ class JdbcKiBeispielTest {
     @AfterEach
     void aufraeumen() throws SQLException {
         worker.shutdown();
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (MandantCode code : List.of(URINET, ZWEITER)) {
-                for (String tabelle : List.of("ki_beispiel", "dokument")) {
-                    String spalte = tabelle.equals("dokument") ? "id" : "dokument_id";
-                    try (PreparedStatement loeschen = verbindung.prepareStatement(
-                            "delete from " + code.schema() + "." + tabelle + " where " + spalte + " = any (?)")) {
-                        loeschen.setArray(1, verbindung.createArrayOf("uuid", dokumente.toArray()));
-                        loeschen.executeUpdate();
-                    }
-                }
-                ausfuehren("delete from " + code.schema() + ".dokumentart where code = '" + ART + "'");
-            }
+        for (MandantCode code : List.of(URINET, ZWEITER)) {
+            Testdokumente.loeschen(datenbank.get(), code.wert(), dokumente);
+            ausfuehren("delete from " + code.schema() + ".dokumentart where code = '" + ART + "'");
         }
     }
 

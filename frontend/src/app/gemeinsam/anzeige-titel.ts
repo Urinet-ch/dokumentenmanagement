@@ -58,6 +58,7 @@ export function anzeigeTitel(
     }
     .platzhalter {
       display: block;
+      position: relative;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;

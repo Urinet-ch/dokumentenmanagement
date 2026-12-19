@@ -21,6 +21,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -39,6 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu den Grenzen je Schlüssel (Spec 03, Aufgabe 11.11) gegen die Probe {@code /public/v1/probe} und die Suche.
@@ -71,31 +73,37 @@ public class WebseitenGrenzenSchritte {
     private final List<Response> sammlung = new ArrayList<>();
 
     @After
-    public void grenzenAufraeumen() throws SQLException {
-        if (log != null) {
-            log.close();
-        }
-        if (!dokumente.isEmpty()) {
-            List<UUID> ids = List.copyOf(dokumente);
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement befehl = verbindung.prepareStatement(
-                         "delete from public.auftrag where typ in ('VERARBEITEN', 'KI_VORSCHLAG') "
-                                 + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))")) {
-                befehl.setString(1, String.join(",", ids.stream().map(UUID::toString).toList()));
-                befehl.executeUpdate();
-            }
-            Testdokumente.loeschen(datenbank.get(), "urinet", ids);
-            TestAblage.loeschen("urinet", "eingang/",
-                    key -> ids.stream().anyMatch(id -> key.contains(id.toString())));
-            dokumente.clear();
-        }
-        for (String id : tokenIds) {
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement befehl = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
-                befehl.setString(1, id);
-                befehl.executeUpdate();
-            }
-        }
+    public void grenzenAufraeumen() {
+        assertAll("Webseiten-Grenzen zurücksetzen",
+                () -> {
+                    if (log != null) log.close();
+                },
+                () -> {
+                    if (!dokumente.isEmpty()) {
+                        List<UUID> ids = List.copyOf(dokumente);
+                        assertAll("Uploads entfernen",
+                                () -> {
+                                    try (Connection verbindung = datenbank.get().getConnection();
+                                         PreparedStatement befehl = verbindung.prepareStatement(
+                                                 "delete from public.auftrag where typ in ('VERARBEITEN', 'KI_VORSCHLAG') "
+                                                         + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))")) {
+                                        befehl.setString(1, String.join(",", ids.stream().map(UUID::toString).toList()));
+                                        befehl.executeUpdate();
+                                    }
+                                },
+                                () -> Testdokumente.loeschen(datenbank.get(), "urinet", ids),
+                                () -> TestAblage.loeschen("urinet", "eingang/",
+                                        key -> ids.stream().anyMatch(id -> key.contains(id.toString()))));
+                    }
+                },
+                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement befehl = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
+                        befehl.setString(1, id);
+                        befehl.executeUpdate();
+                    }
+                })));
+        dokumente.clear();
         tokenIds.clear();
         clientWerte.clear();
         schluessel.clear();

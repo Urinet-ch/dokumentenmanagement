@@ -20,6 +20,7 @@ import io.cucumber.java.de.Wenn;
 import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -38,19 +39,23 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import java.util.zip.ZipInputStream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class WissenExportSchritte {
     @Inject
@@ -249,6 +254,21 @@ public class WissenExportSchritte {
             public List<Manifestdatei> manifeste() {
                 return List.of();
             }
+
+            @Override
+            public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+                return List.of();
+            }
+
+            @Override
+            public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+                return List.of();
+            }
+
+            @Override
+            public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
+                return List.of();
+            }
         };
         AblagePort ablage = (AblagePort) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{AblagePort.class}, (proxy, methode, args) -> {
@@ -342,73 +362,74 @@ public class WissenExportSchritte {
         return new Yaml(new SafeConstructor(new LoaderOptions())).load(markdown.substring(4, ende));
     }
 
-    @After("@wissen-export")
-    public void aufraeumen() throws Exception {
-        try {
-            exportLoeschen();
-        } finally {
-            try {
-                try (Connection c = datenbank.get().getConnection();
-                     PreparedStatement sql = c.prepareStatement("delete from m_urinet.wissensseite where id = ?")) {
-                    for (UUID id : new UUID[]{seitenId, referenzId}) {
-                        if (id != null) {
-                            sql.setObject(1, id);
-                            sql.executeUpdate();
-                        }
-                    }
-                }
-            } finally {
-                try {
-                    fremdeSeitenLoeschen();
-                } finally {
+    @After("@infra-wissen-export-testaufraeumen")
+    public void aufraeumen() {
+        assertAll("Wissensexport zurücksetzen",
+                this::exportLoeschen,
+                () -> assertAll("Seiten entfernen", Stream.of(seitenId, referenzId).filter(Objects::nonNull)
+                        .<Executable>map(id -> () -> seiteLoeschen("m_urinet", id))),
+                () -> assertAll("Fremde Seiten entfernen", fremdeSeiten.stream().<Executable>map(id -> () ->
+                        seiteLoeschen("m_vhf_gsk", id))),
+                () -> {
                     if (dokumentId != null) {
                         Testdokumente.loeschen(datenbank.get(), "urinet", List.of(dokumentId));
                     }
-                }
-            }
-        }
+                });
     }
 
-    private void fremdeSeitenLoeschen() throws Exception {
-        if (fremdeSeiten.isEmpty()) return;
+    private void seiteLoeschen(String schema, UUID id) throws Exception {
         try (Connection c = datenbank.get().getConnection();
-             PreparedStatement sql = c.prepareStatement("delete from m_vhf_gsk.wissensseite where id = ?")) {
-            for (UUID id : fremdeSeiten) {
-                sql.setObject(1, id);
-                sql.executeUpdate();
-            }
+             PreparedStatement sql = c.prepareStatement("delete from " + schema + ".wissensseite where id = ?")) {
+            sql.setObject(1, id);
+            sql.executeUpdate();
         }
     }
 
-    private void exportLoeschen() throws Exception {
+    private void exportLoeschen() {
         if (exportId != null) {
             String key = Exportdatei.wissensSchluessel(exportId);
-            try {
-                TestAblage.loeschen("urinet", key, key::equals);
-            } finally {
-                try (Connection c = datenbank.get().getConnection()) {
-                    try (PreparedStatement sql = c.prepareStatement(
-                            "delete from public.auftrag where typ = 'WISSEN_EXPORT' and nutzlast->>'exportId' = ?")) {
-                        sql.setString(1, exportId.toString());
-                        sql.executeUpdate();
-                    }
-                    try (PreparedStatement sql = c.prepareStatement(
-                            "delete from m_urinet.wissens_export where id = ?")) {
-                        sql.setObject(1, exportId);
-                        sql.executeUpdate();
-                    }
-                    try (var sql = c.createStatement()) {
-                        sql.execute("set session_replication_role = replica");
-                        try (PreparedStatement log = c.prepareStatement(
-                                "delete from m_urinet.zugriff_protokoll where dokument_id = ?")) {
-                            log.setObject(1, exportId);
-                            log.executeUpdate();
-                        } finally {
-                            sql.execute("set session_replication_role = origin");
+            assertAll("Export entfernen",
+                    () -> TestAblage.loeschen("urinet", key, key::equals),
+                    () -> {
+                        try (Connection c = datenbank.get().getConnection();
+                             PreparedStatement sql = c.prepareStatement(
+                                     "delete from public.auftrag where typ = 'WISSEN_EXPORT' "
+                                             + "and nutzlast->>'exportId' = ?")) {
+                            sql.setString(1, exportId.toString());
+                            sql.executeUpdate();
                         }
-                    }
-                }
-            }
+                    },
+                    () -> {
+                        try (Connection c = datenbank.get().getConnection();
+                             PreparedStatement sql = c.prepareStatement(
+                                     "delete from m_urinet.wissens_export where id = ?")) {
+                            sql.setObject(1, exportId);
+                            sql.executeUpdate();
+                        }
+                    },
+                    () -> {
+                        try (Connection c = datenbank.get().getConnection()) {
+                            c.setAutoCommit(false);
+                            try {
+                                try (var sql = c.createStatement()) {
+                                    sql.execute("set local session_replication_role = replica");
+                                }
+                                try (PreparedStatement log = c.prepareStatement(
+                                        "delete from m_urinet.zugriff_protokoll where dokument_id = ?")) {
+                                    log.setObject(1, exportId);
+                                    log.executeUpdate();
+                                }
+                                c.commit();
+                            } catch (SQLException | RuntimeException | Error e) {
+                                try {
+                                    c.rollback();
+                                } catch (SQLException rollbackFehler) {
+                                    e.addSuppressed(rollbackFehler);
+                                }
+                                throw e;
+                            }
+                        }
+                    });
         }
     }
 }

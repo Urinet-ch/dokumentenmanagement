@@ -11,7 +11,8 @@ Funktionalität: Vollständigkeitsbericht in der PWA
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Vollständigkeit» wähle
     Dann sehe ich die synthetische Lücke und kann sie begründen und zurückziehen
-    Und ist die Seite «Vollständigkeit» ohne Überlauf und axe-Befund
+    Und ist die Seite «Vollständigkeit» ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |
@@ -27,7 +28,8 @@ Funktionalität: Vollständigkeitsbericht in der PWA
     Und die Export-Schnittstelle ist eine Attrappe
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Jahresexport» wähle
-    Dann zeigt der Jahresexport die Berichtsdateien ohne Überlauf und axe-Befund
+    Dann zeigt der Jahresexport die Berichtsdateien ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |

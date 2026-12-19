@@ -50,7 +50,7 @@ public class SteuerJahresfreigabeResource {
     @RolesAllowed("inhaber")
     @Consumes(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "204", description = "Jahresfreigabe erteilt")
-    @APIResponse(responseCode = "400", description = "Jahr oder Treuhänder-Kennung ungültig")
+    @APIResponse(responseCode = "400", description = "Jahr, Kennung oder Freigabeziel ungültig")
     @APIResponse(responseCode = "403", description = "Nur der Inhaber darf Jahresfreigaben erteilen")
     public Response freigeben(FreigabeDto eingabe) {
         MandantCode mandantCode = mandant.pruefen();

@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.importe.adapter.out.csv.CommonsCsvLeser;
 import ch.urinet.archiv.importe.application.ImportEinstellungen;
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +42,7 @@ class AlteLinksImportTest {
         port.dokumente.put(ANDERES_DOKUMENT, "ARCHIVIERT");
         port.dokumente.put(NICHT_ARCHIVIERT, "NEU");
         importer = new AlteLinksImport(new CommonsCsvLeser(), port, new ImportEinstellungen(5 * 1024 * 1024, 10_000),
-                protokoll::add);
+                new InMemoryZugriffProtokoll(protokoll::add));
     }
 
     @Test
@@ -154,7 +155,7 @@ class AlteLinksImportTest {
     void csvGroesseUndZeilenlimitWerdenVorDemSchreibenGeprueft() throws Exception {
         Path zuGross = csv("alte_url,dokument_id\n/alt/x," + DOKUMENT + "\n");
         AlteLinksImport zuGrossImporter = new AlteLinksImport(new CommonsCsvLeser(), port,
-                new ImportEinstellungen(4, 10_000), protokoll::add);
+                new ImportEinstellungen(4, 10_000), new InMemoryZugriffProtokoll(protokoll::add));
 
         assertThatThrownBy(() -> zuGrossImporter.importieren(zuGross, true,
                 new AlteLinksImport.Anlass("synthetisch", "Importtest")))

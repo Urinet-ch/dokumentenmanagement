@@ -34,13 +34,25 @@ public interface QuellenRegister {
     boolean anlegen(UUID id, String code, String name, QuellenTyp typ, String konfiguration,
                     Optional<String> bemerkung);
 
-    /** Felder, die {@code null} sind, bleiben; {@code bemerkung} leer löscht sie. Leer bei veralteter Version. */
-    Optional<Quelle> aendern(String code, int version, QuellenStatus status, String bemerkung, String konfiguration);
+    /**
+     * Felder, die {@code null} sind, bleiben; {@code bemerkung} leer löscht sie. Leer bei veralteter Version.
+     * {@code geheimnisLoeschen} verwirft es atomar mit der Änderung.
+     */
+    Optional<Quelle> aendern(String code, int version, QuellenStatus status, String bemerkung, String konfiguration,
+                             boolean geheimnisLoeschen);
+
+    default Optional<Quelle> aendern(String code, int version, QuellenStatus status, String bemerkung,
+                                     String konfiguration) {
+        return aendern(code, version, status, bemerkung, konfiguration, false);
+    }
 
     void geheimnisSetzen(String code, byte[] chiffrat);
 
     /** Liefert das verschlüsselte Geheimnis nur intern an den Worker; leere Antwort, wenn keines gesetzt ist. */
     Optional<byte[]> geheimnisLaden(String code);
+
+    /** Verwirft das gespeicherte Geheimnis und erhöht die Quellenversion. */
+    void geheimnisLoeschen(String code);
 
     /** Gmail-Fortschritt einer Quelle; die Quelle dient als Label-Identität. */
     Optional<GmailFortschritt> gmailFortschritt(String code);

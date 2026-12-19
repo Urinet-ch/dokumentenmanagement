@@ -60,7 +60,7 @@ public class VerwaltungsabgleichSchritte {
     private UUID mehrereRollen;
     private UUID fremdeRolle;
 
-    @Before("@verwaltung-abgleich")
+    @Before("@infra-verwaltung-abgleich-testdaten")
     public void vorbereiten() throws Exception {
         for (MandantCode code : List.of(URINET, VHF)) {
             try (Connection verbindung = datenquelle.get().getConnection();
@@ -77,7 +77,7 @@ public class VerwaltungsabgleichSchritte {
         original = ClientProxy.unwrap(identitaet);
     }
 
-    @After("@verwaltung-abgleich")
+    @After("@infra-verwaltung-abgleich-testdaten")
     public void identitaetWiederherstellen() {
         if (original != null) {
             QuarkusMock.installMockForType(original, AbgleichIdentitaet.class);
@@ -203,6 +203,15 @@ public class VerwaltungsabgleichSchritte {
                     PrueflaufRegister.Fortsetzung stand, PrueflaufRegister.Zaehler z,
                     List<PrueflaufRegister.Abweichung> e, UUID f) { throw new UnsupportedOperationException(); }
             @Override public boolean mailAbrufGestoert(MandantCode m, int fehler) {
+                throw new UnsupportedOperationException();
+            }
+            @Override public boolean mailNachrichtenGestoert(MandantCode m, int fehler) {
+                throw new UnsupportedOperationException();
+            }
+            @Override public boolean sammelpostfachGestoert(int fehler) {
+                throw new UnsupportedOperationException();
+            }
+            @Override public boolean sammelpostfachNachrichtenGestoert(int fehler) {
                 throw new UnsupportedOperationException();
             }
         };

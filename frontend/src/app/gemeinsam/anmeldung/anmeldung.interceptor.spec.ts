@@ -47,6 +47,17 @@ describe('anmeldungInterceptor (Req 2.1)', () => {
     expect(anmeldung.sitzungAbgelaufen).toHaveBeenCalledOnce();
   });
 
+  it('behält die Sitzung bei einem 502 der Benutzerverwaltung', async () => {
+    let status: number | undefined;
+    http.post('/api/v1/benutzer', {}).subscribe({ error: (fehler) => status = fehler.status });
+    await tokenAbwarten();
+    kontrolle.expectOne('/api/v1/benutzer').flush(
+      { fehlercode: 'IDENTITAETSDIENST_FEHLER' }, { status: 502, statusText: 'Bad Gateway' },
+    );
+    expect(status).toBe(502);
+    expect(anmeldung.sitzungAbgelaufen).not.toHaveBeenCalled();
+  });
+
   it('verwirft die Sitzung bei einer Step-up-Aufforderung nicht', async () => {
     http.patch('/api/v1/mandant/einstellungen', {}).subscribe({ error: () => undefined });
     await tokenAbwarten();

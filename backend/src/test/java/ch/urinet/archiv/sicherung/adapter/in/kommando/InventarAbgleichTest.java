@@ -18,7 +18,7 @@ class InventarAbgleichTest {
         String vorher = """
                 {"format":"%s","schluessel":"archiv/z","versionId":"v1","loeschmarke":false,"groesse":1,"lastModified":"2026-01-01T00:00:00Z","sha256":"","sperrmodus":null,"retainUntil":null}
                 kaputt
-                """.formatted(SicherungBucketExport.INVENTAR_FORMAT);
+                """.formatted(SicherungBucketExport.INVENTAR_FORMAT_V1);
         var abgleich = new InventarAbgleich(new StringReader(vorher), new ObjectMapper());
 
         assertThat(abgleich.test(new Objektversion("archiv/a", "v2", false,
@@ -31,7 +31,7 @@ class InventarAbgleichTest {
     private static String zeile(String schluessel, String versionId, String zeit) {
         return ("{\"format\":\"%s\",\"schluessel\":\"%s\",\"versionId\":\"%s\",\"loeschmarke\":false,"
                 + "\"groesse\":1,\"lastModified\":\"%s\",\"sha256\":\"\",\"sperrmodus\":null,\"retainUntil\":null}\n")
-                .formatted(SicherungBucketExport.INVENTAR_FORMAT, schluessel, versionId, zeit);
+                .formatted(SicherungBucketExport.INVENTAR_FORMAT_V1, schluessel, versionId, zeit);
     }
 
     /** Gleicher Schlüssel und gleiche Zeit: die Reihenfolge der Versions-IDs ist egal, zugeordnet wird über die ID. */

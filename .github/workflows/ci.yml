@@ -15,9 +15,17 @@ on:
 permissions:
   contents: read
 
+# Maven Central weist GitHub-Runner bei vielen parallelen Läufen mit HTTP 429 ab (20.11. und 13.12.2026: Scan-Eingang SFTP
+# scheiterte beim Auflösen). Mehr Wiederholungen mit längerer Wartezeit für alle Maven-Schritte (Maven 3.9 liest MAVEN_ARGS)
+env:
+  MAVEN_ARGS: >-
+    -Daether.transport.http.retryHandler.count=8
+    -Daether.transport.http.retryHandler.interval=15000
+    -Daether.transport.http.retryHandler.intervalMax=60000
+
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
 
 jobs:
   wordpress:
@@ -32,7 +40,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Testabhängigkeiten
@@ -86,7 +94,7 @@ jobs:
   # Jobs samt NurSpecTest überspringen. Fehlt die Regel im Basis-Stand, ist das Ergebnis «false».
   art:
     name: Änderungsart (nur Spec?)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: github.event_name != 'pull_request' || github.event.action == 'ready_for_review' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     outputs:
       nur-spec: ${{ steps.art.outputs.nur-spec }}
@@ -131,7 +139,7 @@ jobs:
     # Job, und Regel 1 des Deploy-Nachweises («jeder Job erfolgreich») bleibt unverändert; die Doppelung mit «backend»
     # kostet etwa eine Minute auf einem eigenen Runner, parallel zu den anderen Jobs.
     name: Spec-Prüfungen (nur Spec)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: github.event_name != 'pull_request' || github.event.action == 'ready_for_review' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -153,16 +161,16 @@ jobs:
             maven-${{ github.job }}-
             maven-
       # Jede Testklasse, die .kiro/ oder docs/ liest: Abdeckung @req (Req 16.14), Fehlercodes, Rechtematrix,
-      # Stammdaten-Tabelle gegen den Seed; dazu die Regel selbst (NurSpecTest, CiNachweisTest). NurSpecTest prüft, dass
+      # Stammdaten-Tabelle gegen den Seed, Einstellungsinventar gegen den Code; dazu die Regel selbst (NurSpecTest, CiNachweisTest). NurSpecTest prüft, dass
       # jede Klasse mit einem Pfad nach .kiro/ oder docs/ (oder ihr Nutzer) hier steht, und dass es jede genannte gibt
       - name: Spec-Tests (ohne Quarkus-Start)
         env:
-          SPEC_TESTS: ReqAbdeckungTest,FehlercodeSpecTest,RechtematrixSpecTest,DokumentartSeedTest,NurSpecTest,CiNachweisTest
+          SPEC_TESTS: ReqAbdeckungTest,EinstellungsInventarTest,FehlercodeSpecTest,RechtematrixSpecTest,DokumentartSeedTest,NurSpecTest,CiNachweisTest
         run: |
           mvn -B -ntp -f backend/pom.xml test -Dtest="$SPEC_TESTS" -Dsurefire.failIfNoSpecifiedTests=false \
             -Dquarkus.quinoa=false
 
-  # Die Backend-Tests laufen in fünf parallelen Jobs (Entscheid Fabian 13.11.2026: drei Jobs statt einem mit 22 min;
+  # Die Backend-Tests laufen in sechs parallelen Jobs (Entscheid Fabian 13.11.2026: drei Jobs statt einem mit 22 min;
   # Aufteilung nach gemessener Laufzeit seit 18.11.2026, Lauf 44252904177: längster Job 14 min): «backend» (alles ohne
   # Gruppe, dazu ArchUnit, Abdeckung @req, SpotBugs) und vier Gruppen. Klassen mit eigenem Quarkus-Start (Profil,
   # Main-Test) tragen genau eine Startgruppe @Tag("start-1") bis @Tag("start-4"), alle anderen keine (StartGruppenTest);
@@ -180,6 +188,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Sicherungs-Shelltests
+        run: bash deploy/backup/test/taeglich-test.sh
       # Budget der Restore-Probe 1792 MiB / 2.0 CPU (Entscheid Fabian 01.12.2026, PR #784: sieben Dienste inkl.
       # Keycloak und Realm-Import; vorher 1024 MiB)
       - name: "Restore-Probe: Compose und Speicherbudget"
@@ -202,7 +212,7 @@ jobs:
           restore-keys: |
             maven-${{ github.job }}-
             maven-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -259,6 +269,9 @@ jobs:
       - name: Drive-Import-Werkzeug (mvn verify, Unit-Tests, SpotBugs)
         run: mvn -B -ntp -f tools/drive_import/pom.xml verify
 
+      - name: Scan-Eingang SFTP (mvn verify, Unit-Tests, SpotBugs)
+        run: mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml verify
+
       - name: strace bereitstellen (Netzlaufzeitnachweis Wissenspaket)
         run: command -v strace >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq strace)
 
@@ -266,10 +279,14 @@ jobs:
         run: mvn -B -ntp -f tools/wissen_paket/pom.xml verify
 
   backend:
-    name: Backend-Tests (JUnit, ArchUnit, SpotBugs)
+    name: Backend-Tests (Shard ${{ matrix.shard }})
     if: needs.art.outputs.nur-spec != 'true'
     needs: art
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -277,9 +294,9 @@ jobs:
       - name: Dockerfile-Hash berechnen
         id: werkzeug-image
         run: echo "tag=$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: OCR-Werkzeug-Image bauen (BuildKit-Cache)
-        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: backend/src/main/docker
           file: backend/src/main/docker/Dockerfile.jvm
@@ -287,7 +304,7 @@ jobs:
           tags: urinet-archiv-werkzeuge:${{ steps.werkzeug-image.outputs.tag }}
           cache-from: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
           # Nur dieser Job schreibt den Cache; die Gruppen lesen ihn, ohne auf diesen Job zu warten.
-          cache-to: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }},mode=max,ignore-error=true
+          cache-to: ${{ matrix.shard == 1 && 'type=gha,scope=ocr-werkzeuge-' || 'type=gha,scope=ocr-werkzeuge-shard-2-' }}${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }},mode=max,ignore-error=true
           load: true
           push: false
       - name: OCR-Werkzeug-Image prüfen
@@ -312,18 +329,46 @@ jobs:
       # der Testzahl-Prüfung, GRUPPEN in StartGruppenTest und den Tags der Szenario-Runner
       - name: Devservices-Images vorladen (parallel zum Kompilieren)
         run: nohup setsid .github/scripts/lade-devservices-images.sh > /dev/null 2>&1 &
-      - name: mvn verify (JUnit, ArchUnit, Abdeckung @req, SpotBugs) ohne Gruppen
+      - name: mvn verify (Shard ${{ matrix.shard }})
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
+          python3 .github/scripts/backend-test-shard.py backend/src/test/java "$SHARD" > "$RUNNER_TEMP/shard.txt"
+          python3 - "$SHARD" "$RUNNER_TEMP/shard.txt" <<'PY'
+          import pathlib
+          import sys
+
+          shard = sys.argv[1]
+          datei = pathlib.Path(sys.argv[2])
+          klasse = "**/ch/urinet/archiv/sicherheit/KeycloakCliExportTest.java"
+          klassen = datei.read_text(encoding="utf-8").splitlines()
+
+          if shard == "1":
+              if klasse in klassen:
+                  raise SystemExit(f"{klasse} ist bereits Shard 1 zugeteilt")
+              klassen.append(klasse)
+          elif shard == "2":
+              if klassen.count(klasse) != 1:
+                  raise SystemExit(f"{klasse} muss genau einmal in Shard 2 stehen")
+              klassen.remove(klasse)
+          else:
+              raise SystemExit(f"Unbekannter Shard: {shard}")
+
+          datei.write_text("\n".join(sorted(klassen)) + "\n", encoding="utf-8")
+          PY
           .github/scripts/testklassen-der-gruppe.sh --alle > "$RUNNER_TEMP/gruppenklassen.txt"
           mvn -B -ntp -f backend/pom.xml verify -Dquarkus.quinoa=false \
             -DexcludedGroups=szenarien-1,szenarien-2,start-1,start-2,start-3,start-4 \
-            -Dsurefire.excludesFile="$RUNNER_TEMP/gruppenklassen.txt"
+            -Dsurefire.includesFile="$RUNNER_TEMP/shard.txt" \
+            -Dsurefire.excludesFile="$RUNNER_TEMP/gruppenklassen.txt" \
+            -Dspotbugs.skip=${{ matrix.shard == 2 }} \
+            -Darchiv.speicher-test.skip=${{ matrix.shard == 2 }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           # Versuch im Namen: Nach «Re-run failed jobs» bleiben die Berichte früherer Versuche im Lauf; die Prüfung
           # «Backend-Tests vollständig» nimmt je Job nur den neuesten (pruefe-testaufteilung.py)
-          name: surefire-backend-${{ github.run_attempt }}
+          name: surefire-backend-${{ matrix.shard }}-${{ github.run_attempt }}
           path: backend/target/surefire-reports/TEST-*.xml
           retention-days: 3
 
@@ -350,9 +395,9 @@ jobs:
       - name: Dockerfile-Hash berechnen
         id: werkzeug-image
         run: echo "tag=$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: OCR-Werkzeug-Image bauen (BuildKit-Cache)
-        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: backend/src/main/docker
           file: backend/src/main/docker/Dockerfile.jvm
@@ -411,9 +456,51 @@ jobs:
           path: berichte
       - run: |
           python3 .github/scripts/test_pruefe_testaufteilung.py
-          python3 .github/scripts/pruefe-testaufteilung.py backend/src/test/java backend=berichte/surefire-backend \
+          python3 .github/scripts/pruefe-testaufteilung.py backend/src/test/java \
+            backend-1=berichte/surefire-backend-1 backend-2=berichte/surefire-backend-2 \
             gruppe-1=berichte/surefire-gruppe-1 gruppe-2=berichte/surefire-gruppe-2 \
             gruppe-3=berichte/surefire-gruppe-3 gruppe-4=berichte/surefire-gruppe-4
+
+  pruefwerkzeuge:
+    name: Betriebsverweise und Regressionstest-Zuordnung
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prüfwerkzeuge (unittest)
+        run: python3 -m unittest tools/test_pruefe_betriebsverweise.py tools/test_pruefe_regressionstest_zuordnung.py
+      - name: Workflow- und Betriebsskripte (tools/tests, unittest)
+        run: python3 -m unittest tools/tests/test_*.py
+      - name: Betriebsverweise prüfen
+        run: python3 tools/pruefe_betriebsverweise.py
+      - name: Regressionstest-Zuordnung prüfen
+        run: python3 tools/pruefe_regressionstest_zuordnung.py
+      # Die zwei folgenden Schritte lesen docs/: darum hier und nicht in einem Job, der bei «nur Spec» übersprungen ist
+      - name: Restore-Übung und ihre Anleitung (Shelltest, docker ersetzt)
+        run: bash deploy/backup/test/restore-uebung-lokal-test.sh
+      - name: Kennzahlen-Dokumentation (statischer Abgleich und Tests)
+        run: |
+          python3 -m unittest tools/test_pruefe_kennzahlen_doku.py
+          python3 tools/pruefe_kennzahlen_doku.py
+
+  golden-synth:
+    name: Golden-Synthesizer (pytest)
+    if: needs.art.outputs.nur-spec != 'true'
+    needs: art
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Abhängigkeiten installieren
+        run: |
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 12)'
+          python3 -m venv "$RUNNER_TEMP/golden-venv"
+          "$RUNNER_TEMP/golden-venv/bin/python" -m pip install -r tools/golden_synth/requirements.txt
+      - name: Synthetische Tests
+        working-directory: tools/golden_synth
+        run: '"$RUNNER_TEMP/golden-venv/bin/python" -m pytest -q'
 
   frontend:
     name: Frontend (ng test)
@@ -424,7 +511,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -448,6 +535,10 @@ jobs:
         run: python3 -m unittest tools/test_archiv_client.py
       - name: Compose-Konsistenzprüfung (synthetische Tests)
         run: python3 -m unittest tools/test_pruefe_compose_konsistenz.py
+      - name: Traefik-Rauchtest (Ableitung, synthetische Tests)
+        run: python3 -m unittest tools/test_traefik_rauchtest.py
+      - name: Überwachungsprüfung (synthetische Tests)
+        run: python3 -m unittest tools/test_ueberwachung_pruefen.py
       - name: Compose-Konsistenzprüfung (Deploy-Vorlage)
         run: |
           status=0
@@ -490,7 +581,7 @@ jobs:
           restore-keys: |
             maven-${{ github.job }}-
             maven-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm

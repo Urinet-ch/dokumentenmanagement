@@ -40,7 +40,7 @@ class KiZugangTest {
         modell.modell = "google/gemma-4-31B-it";
         modell.token = Optional.empty();
         LangChain4jKiAdapter adapter = new LangChain4jKiAdapter(new TokenZaehler(), modell,
-                ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein());
+                ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), 1024);
 
         KiPort.Antwort antwort = adapter.metadaten(new KiPort.Anfrage("System", "", "Text", Optional.empty(),
                 Optional.empty()));
@@ -74,7 +74,7 @@ class KiZugangTest {
             }
         };
         LangChain4jKiAdapter adapter = new LangChain4jKiAdapter(new TokenZaehler(), modell,
-                ch.urinet.archiv.wissen.FesteWissensfreischaltung.aus());
+                ch.urinet.archiv.wissen.FesteWissensfreischaltung.aus(), 1024);
 
         assertThatThrownBy(() -> adapter.wissensIngest(new KiPort.WissensAnfrage(KiPort.WissensSchritt.LINT_PAAR,
                 "modell", "System", "Nachricht", 100)))
@@ -137,7 +137,7 @@ class KiZugangTest {
         };
         modell.modell = "synthetisch";
         LangChain4jKiAdapter adapter = new LangChain4jKiAdapter(new TokenZaehler(), modell,
-                ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein());
+                ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), 1024);
         ArtEintrag art = new ArtEintrag("QUITTUNG", "Quittung", null, "INTERN", List.of("finanz"),
                 false, true, List.of(), null, null, List.of(), null, 0,
                 "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}", Map.of(), List.of());

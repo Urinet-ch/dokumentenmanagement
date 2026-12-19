@@ -28,6 +28,8 @@ import dev.langchain4j.model.output.TokenUsage;
 import dev.langchain4j.service.output.JsonSchemas;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import java.math.BigDecimal;
@@ -59,11 +61,18 @@ public class LangChain4jKiAdapter implements KiPort {
     private final TokenZaehler zaehler;
     private final KiModell modell;
     private final Wissensfreischaltung freischaltung;
+    private final int maxAusgabeTokens;
 
-    public LangChain4jKiAdapter(TokenZaehler zaehler, KiModell modell, Wissensfreischaltung freischaltung) {
+    @Inject
+    public LangChain4jKiAdapter(TokenZaehler zaehler, KiModell modell, Wissensfreischaltung freischaltung,
+                               @ConfigProperty(name = "archiv.ki.erfassung.max-tokens") int maxAusgabeTokens) {
         this.zaehler = zaehler;
         this.modell = modell;
         this.freischaltung = freischaltung;
+        if (maxAusgabeTokens < 1) {
+            throw new IllegalArgumentException("archiv.ki.erfassung.max-tokens muss positiv sein");
+        }
+        this.maxAusgabeTokens = maxAusgabeTokens;
     }
 
     @Override
@@ -205,16 +214,20 @@ public class LangChain4jKiAdapter implements KiPort {
                         .topP(1.0)
                         .presencePenalty(0.0)
                         .frequencyPenalty(0.0)
+                        .maxOutputTokens(maxAusgabeTokens)
                         .responseFormat(antwortschema)
                         .build())
                 .build();
     }
 
-    private static String benutzertext(Anfrage anfrage) {
+    static String benutzertext(Anfrage anfrage) {
         String vorlage = anfrage.bildJpeg().isPresent() ? ErfassungPrompt.BENUTZER_K1 : ErfassungPrompt.BENUTZER;
+        int qrPosition = vorlage.indexOf("{qr}");
         return (anfrage.beispiele().isEmpty() ? ""
                 : ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele()))
-                + vorlage.replace("{qr}", anfrage.qr()).replace("{text}", anfrage.text())
+                + vorlage.substring(0, qrPosition) + ErfassungPrompt.jsonZeichenkette(anfrage.qr())
+                + vorlage.substring(qrPosition + "{qr}".length())
+                        .replace("{text}", ErfassungPrompt.jsonZeichenkette(anfrage.text()))
                 + anfrage.fehler().map(fehler -> ErfassungPrompt.NACHFRAGE.replace("{fehler}", fehler)).orElse("");
     }
 
@@ -264,8 +277,7 @@ public class LangChain4jKiAdapter implements KiPort {
 
     /** Antwortschema aus {@link MetadatenVorschlag}, wie es LangChain4j an das Modell sendet (Prompt-Hash). */
     public static String schema() {
-        return JsonSchemas.jsonSchemaFrom(MetadatenVorschlag.class).map(Object::toString)
-                .orElseThrow(() -> new IllegalStateException("kein JSON-Schema für MetadatenVorschlag"));
+        return AntwortSchema.json();
     }
 
     /** Art-Codes werden je Anfrage aus der Konfiguration gebildet. */

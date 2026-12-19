@@ -1,5 +1,5 @@
 # language: de
-@spec-03 @quellenregister
+@spec-03 @quellenregister @infra-quellenregister-testaufraeumen
 Funktionalität: Altbestand von VHF/GSK übernehmen
   Der Import verwendet ausschliesslich synthetische Dateien und einen Token des Mandanten «vhf-gsk».
 

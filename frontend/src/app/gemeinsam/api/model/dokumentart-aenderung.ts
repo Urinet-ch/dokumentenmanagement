@@ -33,6 +33,7 @@ export interface DokumentartAenderung {
     kiFelder?: Array<string>;
     kiHinweise?: string | null;
     reihenfolge?: number;
+    qrReferenzMuster?: string | null;
     /**
      * Änderungsgrund für das Zugriffsprotokoll
      */

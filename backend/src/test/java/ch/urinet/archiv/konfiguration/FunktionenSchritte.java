@@ -49,6 +49,18 @@ public class FunktionenSchritte {
         assertThat(antwort.jsonPath().getBoolean("wissenVerfuegbar")).isFalse();
     }
 
+    @Dann("ist der Steuerjahr-Export in den Funktionen verfügbar")
+    public void steuerjahrExportVerfuegbar() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(antwort.jsonPath().getBoolean("steuerjahrExportVerfuegbar")).isTrue();
+    }
+
+    @Dann("ist der Steuerjahr-Export in den Funktionen nicht verfügbar")
+    public void steuerjahrExportNichtVerfuegbar() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(antwort.jsonPath().getBoolean("steuerjahrExportVerfuegbar")).isFalse();
+    }
+
     @Dann("antwortet der Jahresexport mit Status {int} und Fehlercode «{word}»")
     public void exportAntwort(int status, String fehlercode) {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(status);

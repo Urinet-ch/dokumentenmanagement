@@ -2,7 +2,7 @@
 @spec-01
 Funktionalität: API-Tokens für Skripte
   Generator-Client und Drive-Import melden sich mit einem API-Token `ua_<id>_<geheimnis>` an. Das Token ist an einen
-  Mandanten und einen Scope gebunden, wird nur als Argon2id-Hash gespeichert und ist widerrufbar (Req 2.5).
+  Mandanten und einen Scope gebunden, wird nur als geschützter Hash gespeichert und ist widerrufbar (Req 2.5).
   Anlegen, Anzeigen und Widerrufen ist Aktion A14 und nur dem «inhaber» erlaubt (Req 2.20).
   Der Scope import erreicht den Upload «/api/v1/dokumente» (A1, Aufgabe 2.4), der Scope generator den Generator
   «/api/v1/dokumente/generator» (A1, Aufgabe 4.7); jede Anfrage sendet eine frische synthetische PDF. Der Schritt
@@ -22,6 +22,12 @@ Funktionalität: API-Tokens für Skripte
     Wenn das Token «generator» an «/api/v1/dokumente/generator?art=PROJEKTDOKUMENT» sendet
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 202
     Und kein Logeintrag enthält das Geheimnis eines Tokens
+
+  @req-1.2 @req-2.5
+  Szenario: Das API-Token bleibt an seinen Mandanten gebunden
+    Angenommen für «urinet» gibt es das Token «import» mit Scope «import»
+    Wenn das Token «import» an «/api/v1/dokumente?mandant=vhf-gsk» sendet
+    Dann liegt das zuletzt hochgeladene Dokument des Tokens «import» im Mandanten «urinet» mit Quelle «DRIVE»
 
   @req-2.5
   Szenariogrundriss: Ein Token ausserhalb seines Scopes erhält 403 und wird protokolliert
@@ -93,6 +99,22 @@ Funktionalität: API-Tokens für Skripte
     Und kein Logeintrag enthält das Geheimnis eines Tokens
 
   @req-2.5
+  Szenario: Schlüsselereignisse protokollieren nur die Schlüssel-ID
+    Wenn «inhaber-urinet» ein Token «ereignis» mit Scope «import» anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 201
+    Und das Zugriffsprotokoll von «urinet» hat für das Token «ereignis» genau einen Eintrag «SCHLUESSEL_ANLEGEN» mit Schlüssel-ID ohne Geheimnis
+    Wenn «inhaber-urinet» den Ablauf des Tokens «ereignis» auf «morgen» setzt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+    Und das Zugriffsprotokoll von «urinet» hat für das Token «ereignis» genau einen Eintrag «SCHLUESSEL_AENDERN» mit Schlüssel-ID ohne Geheimnis
+    Wenn «inhaber-urinet» das Token «ereignis» widerruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+    Und das Zugriffsprotokoll von «urinet» hat für das Token «ereignis» genau einen Eintrag «SCHLUESSEL_WIDERRUF» mit Schlüssel-ID ohne Geheimnis
+    Wenn das Token «ereignis» mit falschem Geheimnis an «/api/v1/dokumente» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 401 und Fehlercode «NICHT_ANGEMELDET»
+    Und das Zugriffsprotokoll von «urinet» hat für das Token «ereignis» genau einen Eintrag «SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN» mit Schlüssel-ID ohne Geheimnis
+    Und kein Logeintrag enthält das Geheimnis eines Tokens
+
+  @req-2.5
   Szenario: Ein abgelaufenes Token wird nicht reaktiviert
     Angenommen für «urinet» gibt es das Token «abgelaufen» mit Scope «import» und Ablauf in 30 Tagen
     Und das Ablaufdatum des Tokens «abgelaufen» liegt in der Vergangenheit
@@ -159,6 +181,20 @@ Funktionalität: API-Tokens für Skripte
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 401
     Wenn «inhaber-urinet» die Tokens auflistet
     Dann enthält die Liste das Token «generator» mit aktiv false, ohne Geheimnis und ohne Hash
+    Und kein Logeintrag enthält das Geheimnis eines Tokens
+
+  @req-2.5
+  Szenario: Ein widerrufenes Import-Token ist nicht mehr verwendbar
+    Angenommen für «urinet» gibt es das Token «import» mit Scope «import»
+    Und für «urinet» gibt es das Token «generator» mit Scope «generator»
+    Wenn das Token «import» an «/api/v1/dokumente» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 202
+    Wenn «inhaber-urinet» das Token «import» widerruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+    Wenn das Token «import» an «/api/v1/dokumente» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 401
+    Wenn das Token «generator» an «/api/v1/dokumente/generator» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 202
     Und kein Logeintrag enthält das Geheimnis eines Tokens
 
   @req-2.5

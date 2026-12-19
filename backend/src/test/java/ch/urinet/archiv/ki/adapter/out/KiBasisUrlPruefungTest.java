@@ -5,6 +5,7 @@ import io.quarkus.runtime.configuration.ConfigUtils;
 import io.smallrye.config.Expressions;
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -26,6 +27,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Konfigurationstest Aufgabe 1.11 (Req 16.20, 16.21, 16.22; ADR-012): reine Prüflogik ohne Quarkus-Start und ohne
  * aktives Profil {@code lokal}; Profilwerte aus {@code application.properties} per {@code SmallRyeConfigBuilder} (Quarkus-Variante).
  */
+@Tag("spec-01")
+@Tag("req-16.21")
 class KiBasisUrlPruefungTest {
 
     private static final String INFOMANIAK_URL = "https://api.infomaniak.com/2/ai/1/openai/v1";
@@ -40,6 +43,14 @@ class KiBasisUrlPruefungTest {
     @Test
     void fremderHostBrichtAb() {
         assertAbgelehnt(PROD, "https://api.openai.com/v1", OHNE_WIREMOCK, "api.openai.com", "prod");
+    }
+
+    @Test
+    void unverschluesselteAdresseBrichtInJedemProfilAb() {
+        for (List<String> profile : List.of(PROD, TEST, LOKAL)) {
+            assertAbgelehnt(profile, "http://api.infomaniak.com/2/ai/1/openai/v1", WIREMOCK, "api.infomaniak.com",
+                    String.join(",", profile));
+        }
     }
 
     @Test

@@ -5,7 +5,7 @@
 # in der Reihenfolge des Rerankers zeigt; den Vertrag der echten Suche und den Ausfall des Rerankers belegen
 # suche/hybridsuche.feature (@req-2.3, @req-2.7), die Rückfall-Anzeige gegen das echte Archiv
 # suche/hybridsuche-pwa.feature. Darum Teilnachweis (@attrappe).
-@spec-02 @browser @attrappe
+@spec-02 @browser @attrappe @infra-export-mail-testaufraeumen
 Funktionalität: Hybridsuche als Standard im Browser gegen die Attrappe
 
   Hintergrund:

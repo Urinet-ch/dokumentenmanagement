@@ -17,7 +17,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Dann antwortet das Archiv auf die Einsicht mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A13   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | 127.0.0.1 | A13   | NICHT_ERLAUBT |
 
     Beispiele:
       | benutzer           | rolle       |
@@ -31,7 +31,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Dann antwortet das Archiv auf die Einsicht mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer           | rolle       | aktion     | dokument | ip | grund | fehlercode    |
-      | mitarbeiter-urinet | MITARBEITER | VERWEIGERT |          |    | A13   | NICHT_ERLAUBT |
+      | mitarbeiter-urinet | MITARBEITER | VERWEIGERT |          | 127.0.0.1 | A13   | NICHT_ERLAUBT |
 
     Beispiele:
       | anfrage                                         |
@@ -51,7 +51,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand abfragt
     Dann enthält die Einsicht genau diese Einträge:
       | benutzer           | name               | rolle       | aktion   | dokument | ip          |
-      | mitarbeiter-urinet | mitarbeiter-urinet | MITARBEITER | ANZEIGEN | NORMAL   |             |
+      | mitarbeiter-urinet | mitarbeiter-urinet | MITARBEITER | ANZEIGEN | NORMAL   | 127.0.0.1 |
       | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 203.0.113.7 |
 
   @req-10.5
@@ -71,7 +71,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand mit Aktion «VERWEIGERT» abfragt
     Dann enthält die Einsicht genau diese Einträge:
       | benutzer           | name               | rolle       | aktion     | dokument | ip |
-      | mitarbeiter-urinet | mitarbeiter-urinet | MITARBEITER | VERWEIGERT |          |    |
+      | mitarbeiter-urinet | mitarbeiter-urinet | MITARBEITER | VERWEIGERT |          | 127.0.0.1 |
 
   @req-10.5
   Szenario: Ein Zeitraum enthält genau die Einträge ab «von» und vor «bis»
@@ -81,7 +81,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Wenn «inhaber-urinet» das Zugriffsprotokoll zwischen den gemerkten Ständen abfragt
     Dann enthält die Einsicht genau diese Einträge:
       | benutzer           | name               | rolle       | aktion   | dokument | ip |
-      | mitarbeiter-urinet | mitarbeiter-urinet | MITARBEITER | ANZEIGEN | NORMAL   |    |
+      | mitarbeiter-urinet | mitarbeiter-urinet | MITARBEITER | ANZEIGEN | NORMAL   | 127.0.0.1 |
 
   @req-10.5
   Szenario: Die Einsicht blättert seitenweise und nennt die Zahl aller Treffer
@@ -91,7 +91,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand auf Seite 1 mit Grösse 1 abfragt
     Dann enthält die Einsicht auf Seite 1 mit Grösse 1 von 3 Treffern genau diese Einträge:
       | benutzer           | name               | rolle       | aktion   | dokument | ip |
-      | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   |    |
+      | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 127.0.0.1 |
     Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand auf Seite 3 mit Grösse 1 abfragt
     Dann enthält die Einsicht auf Seite 3 mit Grösse 1 von 3 Treffern genau diese Einträge:
       | benutzer | name | rolle | aktion | dokument | ip |
@@ -132,9 +132,9 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand für «treuhaender-urinet» abfragt
     Dann enthält die Einsicht genau diese Einträge:
       | benutzer           | name               | rolle       | aktion   | dokument | ip |
-      | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   |    |
-      | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   |    |
-      | treuhaender-urinet | Früherer Name      | MITARBEITER | ANZEIGEN | NORMAL   |    |
+      | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 127.0.0.1 |
+      | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 127.0.0.1 |
+      | treuhaender-urinet | Früherer Name      | MITARBEITER | ANZEIGEN | NORMAL   | -  |
 
   @req-10.10
   Szenario: Der Inhaber erfasst einen Austritt; die Zuordnung endet mit einer neuen Zeile, nicht durch Ändern
@@ -173,7 +173,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand für «mitarbeiter-urinet» abfragt
     Dann enthält die Einsicht genau diese Einträge:
       | benutzer           | name               | rolle       | aktion     | dokument | ip |
-      | mitarbeiter-urinet | mitarbeiter-urinet | MITARBEITER | VERWEIGERT |          |    |
+      | mitarbeiter-urinet | mitarbeiter-urinet | MITARBEITER | VERWEIGERT |          | 127.0.0.1 |
 
   @req-10.10
   Szenariogrundriss: Eine unbekannte Kennung oder ein API-Token lässt sich nicht als Austritt erfassen

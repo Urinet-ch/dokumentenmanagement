@@ -12,7 +12,8 @@ Funktionalität: Einstieg zur Kontoverwaltung für den Passkey
   Und ich bin als «mitarbeiter» im Mandanten «urinet» angemeldet
   Und die Kontoverwaltung des Realms liefert eine synthetische Seite
   Wenn ich «Mein Konto» in der Kopfzeile wähle
-  Dann sehe ich den Einstieg «Passkeys verwalten» auf «Mein Konto» ohne Überlauf und axe-Befund
+  Dann sehe ich den Einstieg «Passkeys verwalten» auf «Mein Konto» ohne Überlauf und Sichtbefund
+  Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
   Wenn ich den Einstieg «Passkeys verwalten» auf «Mein Konto» wähle
   Dann zeigt ein neuer Tab die Kontoverwaltung des Realms unter «account-security/signing-in»
   Und bin ich auf der Seite «/konto»

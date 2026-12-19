@@ -33,7 +33,9 @@ public class JdbcMailKonfiguration implements MailKonfigurationPort {
     public Optional<Einstellung> laden(MandantCode mandant) {
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement abfrage =
                 verbindung.prepareStatement("select host, port, benutzer, passwort_verschluesselt, "
-                        + "zugelassene_absender, aktiv from " + tabelle(mandant) + " where id = 1")) {
+                        + "array(select adresse from public.mail_absender where mandant_code = ?), aktiv from "
+                        + tabelle(mandant) + " where id = 1")) {
+            abfrage.setString(1, mandant.wert());
             try (ResultSet zeile = abfrage.executeQuery()) {
                 if (!zeile.next()) {
                     return Optional.empty();
@@ -53,18 +55,16 @@ public class JdbcMailKonfiguration implements MailKonfigurationPort {
                           Zulassungsliste zulassung) {
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement aendern =
                 verbindung.prepareStatement("insert into " + tabelle(mandant) + " (id, host, port, benutzer, "
-                        + "passwort_verschluesselt, zugelassene_absender, aktiv, fehler_in_folge, geaendert) "
-                        + "values (1, ?, ?, ?, ?, ?, true, 0, clock_timestamp()) on conflict (id) do update set "
+                        + "passwort_verschluesselt, aktiv, fehler_in_folge, geaendert) "
+                        + "values (1, ?, ?, ?, ?, true, 0, clock_timestamp()) on conflict (id) do update set "
                         + "host = excluded.host, port = excluded.port, benutzer = excluded.benutzer, "
                         + "passwort_verschluesselt = excluded.passwort_verschluesselt, "
-                        + "zugelassene_absender = excluded.zugelassene_absender, aktiv = true, fehler_in_folge = 0, "
+                        + "aktiv = true, fehler_in_folge = 0, "
                         + "geaendert = excluded.geaendert")) {
             aendern.setString(1, postfach.host());
             aendern.setInt(2, postfach.port());
             aendern.setString(3, postfach.benutzer());
             aendern.setBytes(4, passwortVerschluesselt);
-            aendern.setArray(5, verbindung.createArrayOf("text", zulassung.adressen().stream().sorted()
-                    .toArray(String[]::new)));
             aendern.executeUpdate();
         } catch (SQLException e) {
             throw fehler("Postfach nicht gespeichert", e);

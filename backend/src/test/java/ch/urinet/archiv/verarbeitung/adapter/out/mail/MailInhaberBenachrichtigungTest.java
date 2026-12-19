@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.mail;
 
 import ch.urinet.archiv.ablage.domain.Versionsseite;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Abweichung;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
@@ -83,7 +84,7 @@ class MailInhaberBenachrichtigungTest {
                 new Abweichung(Art.MANIFEST_PRUEFSUMME, Optional.of(DOKUMENT), SCHLUESSEL, Optional.of("v1"))));
 
         assertThat(text).isEqualTo("""
-                Der monatliche Prüflauf %1$s hat Abweichungen festgestellt.
+                Der Prüflauf %1$s hat Abweichungen festgestellt.
 
                 Geprüfte Dateien: 2
                 Geprüfte Versionen unter archiv/: 1
@@ -139,6 +140,36 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void sammelpostfachStoerungenNutzenDieBestehendeMandantenAlarmroute() {
+        MandantCode betrieb = new MandantCode("vhf-gsk");
+        SmallRyeConfigBuilder config = new SmallRyeConfigBuilder()
+                .withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + MANDANT.wert(), "anderer@example.invalid")
+                .withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + betrieb.wert(), "inhaber@example.invalid");
+        MailInhaberBenachrichtigung benachrichtigung = new MailInhaberBenachrichtigung(
+                mails -> gesendet.addAll(List.of(mails)), config.build(), betrieb.wert());
+
+        assertThat(benachrichtigung.sammelpostfachGestoert(6)).isTrue();
+        assertThat(benachrichtigung.sammelpostfachNachrichtenGestoert(6)).isTrue();
+
+        assertThat(gesendet).hasSize(2).allSatisfy(mail -> {
+            assertThat(mail.getTo()).containsExactly("inhaber@example.invalid");
+            assertThat(mail.getSubject()).contains("Sammelpostfach");
+            assertThat(mail.getText()).contains("Sammelpostfach")
+                    .doesNotContain("example.invalid", "Betreff", "Host", "Benutzer", "Absender");
+        });
+    }
+
+    @Test
+    void sammelpostfachOhneEmpfaengerWirdNurProtokolliert() {
+        MailInhaberBenachrichtigung benachrichtigung =
+                benachrichtigung(null, mails -> gesendet.addAll(List.of(mails)));
+
+        assertThat(benachrichtigung.sammelpostfachGestoert(6)).isFalse();
+        assertThat(benachrichtigung.sammelpostfachNachrichtenGestoert(6)).isFalse();
+        assertThat(gesendet).isEmpty();
+    }
+
+    @Test
     void ohneEmpfaengerKeineMailUndEinFehlerBeimVersandBrichtNichtAb() {
         benachrichtigung(null, mails -> gesendet.addAll(List.of(mails)))
                 .prueflaufAbgebrochen(MANDANT, LAUF, 4, STAND, BISHER, ERSTE, FEHLER);
@@ -151,12 +182,33 @@ class MailInhaberBenachrichtigungTest {
                 .doesNotThrowAnyException();
     }
 
+    @Test
+    void berichtBeiVersandfehlerProtokolliertDieLaufIdUndWiederholtNicht() {
+        List<Mail> versuche = new ArrayList<>();
+        MailInhaberBenachrichtigung benachrichtigung = benachrichtigung("inhaber@example.invalid", mails -> {
+            versuche.addAll(List.of(mails));
+            throw new IllegalStateException("synthetischer Fehler");
+        });
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            assertThatCode(() -> benachrichtigung.prueflaufAbweichungen(MANDANT, LAUF, BISHER, ERSTE))
+                    .doesNotThrowAnyException();
+            assertThat(versuche).hasSize(1);
+            assertThat(log.eintraege())
+                    .filteredOn(e -> MailInhaberBenachrichtigung.class.getName().equals(e.getLoggerName()))
+                    .singleElement().satisfies(e -> assertThat(log.nachricht(e)).isEqualTo(
+                            "Benachrichtigung zum Prüflauf " + LAUF + " nicht versandt ("
+                                    + IllegalStateException.class.getName() + ")"));
+            assertThat(log.volltext()).doesNotContain("synthetischer Fehler");
+        }
+    }
+
     private static MailInhaberBenachrichtigung benachrichtigung(String empfaenger, Mailer mailer) {
         SmallRyeConfigBuilder config = new SmallRyeConfigBuilder();
         if (empfaenger != null) {
             config.withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + MANDANT.wert(), empfaenger);
         }
-        return new MailInhaberBenachrichtigung(mailer, config.build());
+        return new MailInhaberBenachrichtigung(mailer, config.build(), MANDANT.wert());
     }
 
     @Test
@@ -223,6 +275,27 @@ class MailInhaberBenachrichtigungTest {
             assertThat(mail.getText()).contains("Mandant: urinet", "Sicherung db", "Befund ZU_ALT")
                     .doesNotContain("@", "://", "Dokument");
         });
+    }
+
+    @Test
+    void sicherungsalarmGehtAnDenEmpfaengerDesJeweiligenMandanten() {
+        MandantCode privat = new MandantCode("fabian-aschwanden");
+        SmallRyeConfigBuilder config = new SmallRyeConfigBuilder()
+                .withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + MANDANT.wert(), "urinet@example.invalid")
+                .withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + privat.wert(), "privat@example.invalid");
+        var benachrichtigung = new MailInhaberBenachrichtigung(mails -> gesendet.addAll(List.of(mails)),
+                config.build(), MANDANT.wert());
+        var befund = new Befund(Befund.Quelle.SICHERUNG, "db", "ZU_ALT");
+
+        assertThat(benachrichtigung.alarm(MANDANT, befund)).isTrue();
+        assertThat(benachrichtigung.alarm(privat, befund)).isTrue();
+
+        assertThat(gesendet).extracting(Mail::getTo)
+                .containsExactly(List.of("urinet@example.invalid"), List.of("privat@example.invalid"));
+
+        assertThat(benachrichtigung("urinet@example.invalid", mails -> gesendet.addAll(List.of(mails)))
+                .alarm(privat, befund)).isFalse();
+        assertThat(gesendet).hasSize(2);
     }
 
     @Test

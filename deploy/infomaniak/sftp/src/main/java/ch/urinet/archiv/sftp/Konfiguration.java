@@ -12,7 +12,7 @@ import java.time.Duration;
  * Requirement 1.10). Öffentlich, weil die Szenarien des Backends den Dienst in-process starten (Aufgabe 27.3).
  *
  * @param port               Port im Container, über 1024, damit der Prozess ohne Root lauscht
- * @param wurzel             Wurzel des Eingangs; je Benutzer ein Ordner {@code <wurzel>/scan-<mandant>}
+ * @param wurzel             Wurzel des Eingangs; je Benutzer ein Ordner {@code <wurzel>/<scan-benutzer>}
  * @param hostSchluessel     Datei mit dem privaten Host-Schlüssel (OpenSSH- oder PEM-Format), wird nie erzeugt
  * @param schluesselDatei    Datei mit Zeilen {@code scan-<mandant> <typ> <schlüssel>}
  * @param aeltereVerfahren   ausdrücklich erlaubtes älteres Verfahren (nur ssh-rsa nach Spike 27.4, Standard leer)
@@ -42,9 +42,10 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
     private static final Duration STANDARD_FEHLANMELDE_SPERRZEIT = Duration.ofHours(1);
     private static final Duration STANDARD_SITZUNGS_LEERLAUF = Duration.ofMinutes(2);
     private static final Duration STANDARD_SITZUNGS_MAX_DAUER = Duration.ofMinutes(30);
-    private static final long STANDARD_MAX_DATEIGROESSE = 200L * 1024 * 1024;
+    private static final long MAX_EINGANGSGROESSE = 200L * 1024 * 1024;
+    private static final long STANDARD_MAX_DATEIGROESSE = MAX_EINGANGSGROESSE;
     private static final int STANDARD_MAX_DATEIEN_PRO_SITZUNG = 1;
-    private static final long STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG = 200L * 1024 * 1024;
+    private static final long STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG = MAX_EINGANGSGROESSE;
 
     public Konfiguration {
         if (port <= 1024 || port > 65535) {
@@ -57,6 +58,13 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
         if (maxFehlanmeldungen < 1 || maxSitzungen < 1 || maxDateigroesseBytes < 1
                 || maxDateienProSitzung < 1 || maxGesamtgroesseProSitzungBytes < 1) {
             throw new IllegalArgumentException("SFTP-Grenzwerte müssen positiv sein");
+        }
+        if (maxDateigroesseBytes > MAX_EINGANGSGROESSE) {
+            throw new IllegalArgumentException(MAX_DATEIGROESSE + " darf die Scan-Eingangsgrenze nicht überschreiten");
+        }
+        if (maxGesamtgroesseProSitzungBytes > MAX_EINGANGSGROESSE) {
+            throw new IllegalArgumentException(MAX_GESAMTGROESSE_PRO_SITZUNG
+                    + " darf die Scan-Eingangsgrenze nicht überschreiten");
         }
         dauerPruefen(fehlanmeldeFenster, FEHLANMELDE_FENSTER);
         dauerPruefen(fehlanmeldeSperre, FEHLANMELDE_SPERRZEIT);

@@ -14,6 +14,7 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.net.URLEncoder;
@@ -31,6 +32,7 @@ import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zum Trennblatt-Generator (Spec 09, Requirement 6). Das PDF liest {@link TrennblattPdfLeser} wie die
@@ -64,16 +66,15 @@ public class TrennblattSchritte {
     }
 
     @After
-    public void artenWiederAktivieren() throws SQLException {
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (Map.Entry<String, List<String>> e : inaktiv.entrySet()) {
-                try (PreparedStatement update = verbindung.prepareStatement("update "
-                        + new MandantCode(e.getKey()).schema() + ".dokumentart set aktiv = true where code = any(?)")) {
-                    update.setArray(1, verbindung.createArrayOf("text", e.getValue().toArray()));
-                    update.executeUpdate();
-                }
+    public void artenWiederAktivieren() {
+        assertAll("Dokumentarten wieder aktivieren", inaktiv.entrySet().stream().<Executable>map(e -> () -> {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement update = verbindung.prepareStatement("update "
+                         + new MandantCode(e.getKey()).schema() + ".dokumentart set aktiv = true where code = any(?)")) {
+                update.setArray(1, verbindung.createArrayOf("text", e.getValue().toArray()));
+                update.executeUpdate();
             }
-        }
+        }));
         inaktiv.clear();
     }
 

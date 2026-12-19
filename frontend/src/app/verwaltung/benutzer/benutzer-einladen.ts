@@ -48,7 +48,7 @@ type Feldfehler = BenutzerFeldfehler;
             (change)="setzen('rolle', $event)">
             <option value="">{{ texte.waehlen }}</option>
             @for (rolle of rollen(); track rolle.code) {
-              <option [value]="rolle.code">{{ rolle.beschreibung }}</option>
+              <option [value]="rolle.code" [selected]="rolle.code === eingabe().rolle">{{ rolle.beschreibung }}</option>
             }
           </select>
           @if (feldfehler().rolle; as meldung) {
@@ -85,9 +85,14 @@ export class BenutzerEinladen {
 
   constructor() {
     effect(() => {
-      if (this.fortsetzung()?.aktion === 'einladen') {
-        // Eingaben wurden nicht gespeichert (Datenschutz): leeres Formular, der Benutzer tippt neu
-        this.fortsetzungHinweis.set(TEXTE.benutzerFortsetzung.erneutEingeben);
+      const fortsetzung = this.fortsetzung();
+      if (fortsetzung?.aktion === 'einladen') {
+        if (fortsetzung.einladung) {
+          this.eingabe.set(fortsetzung.einladung);
+          this.fortsetzungHinweis.set(TEXTE.benutzerFortsetzung.einladungFortgesetzt);
+        } else {
+          this.fortsetzungHinweis.set(TEXTE.benutzerFortsetzung.erneutEingeben);
+        }
         this.verbraucht.emit();
       }
     });
@@ -123,7 +128,9 @@ export class BenutzerEinladen {
         this.abgeschlossen.emit({ id: antwort.id, antrag: !!antwort.antragId });
       },
       error: (fehler: unknown) => {
-        if (istStepUp(fehler) && this.stepUp.starten({ aktion: 'einladen', ziel: '' }, () => this.stepUpFehlgeschlagen())) return;
+        if (istStepUp(fehler) && this.stepUp.starten(
+          { aktion: 'einladen', ziel: '' }, () => this.stepUpFehlgeschlagen(), eingabe,
+        )) return;
         this.laufend.set(false);
         if (istStepUp(fehler)) {
           this.fehler.set(TEXTE.benutzerAktionsfehler.erneuteAnmeldung);

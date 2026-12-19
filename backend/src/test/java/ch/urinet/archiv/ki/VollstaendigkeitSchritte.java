@@ -23,10 +23,12 @@ import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import io.restassured.http.ContentType;
+import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.function.Executable;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -55,6 +57,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 02, Aufgabe 7.1c (Req 3.6, 4.2, 5.2): synthetische Dokumente per JDBC, das Werkzeug
@@ -107,63 +110,56 @@ public class VollstaendigkeitSchritte {
     private JsonNode bestandVorher;
 
     @After
-    public void aufraeumen() throws SQLException {
-        if (bestandsQuelle != null) {
-            try (Connection verbindung = datenbank.get().getConnection()) {
-                for (String tabelle : List.of("stapel", "dokument", "quelle")) {
-                    UUID id = switch (tabelle) {
-                        case "stapel" -> bestandsStapel;
-                        case "dokument" -> bestandsDokument;
-                        default -> bestandsQuelle;
-                    };
-                    try (PreparedStatement loeschen = verbindung.prepareStatement(
-                            "delete from m_urinet." + tabelle + " where id = ?")) {
-                        loeschen.setObject(1, id);
-                        loeschen.executeUpdate();
-                    }
-                }
-            }
-        }
-        if (begruendeterSchluessel != null) {
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement loeschen = verbindung.prepareStatement(
-                         "delete from m_urinet.luecke_begruendung where regel_code = ? and geschaeftsjahr = 2003 and schluessel = ?")) {
-                loeschen.setString(1, begruendeteRegel);
-                loeschen.setString(2, begruendeterSchluessel);
-                loeschen.executeUpdate();
-            }
-        }
-        laeufe.forEach(register::entfernen);
-        laeufe.clear();
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (Kontakt kontakt : kontakte.values()) {
-                try (PreparedStatement loeschen = verbindung.prepareStatement(
-                        "delete from " + new MandantCode(kontakt.mandant()).schema() + ".kontakt where id = ?")) {
-                    loeschen.setObject(1, kontakt.id());
-                    loeschen.executeUpdate();
-                }
-            }
-        }
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (Map.Entry<String, Boolean> art : angelegteArten.entrySet()) {
-                if (art.getValue()) {
-                    String[] teile = art.getKey().split(":", 2);
-                    try (PreparedStatement loeschen = verbindung.prepareStatement("delete from "
-                            + new MandantCode(teile[0]).schema() + ".dokumentart where code = ?")) {
-                        loeschen.setString(1, teile[1]);
-                        loeschen.executeUpdate();
+        assertAll("Vollständigkeit zurücksetzen",
+                () -> {
+                    if (bestandsQuelle != null) {
+                        assertAll("Bestand entfernen", List.of("stapel", "dokument", "quelle").stream()
+                                .<Executable>map(tabelle -> () -> {
+                                    UUID id = switch (tabelle) {
+                                        case "stapel" -> bestandsStapel;
+                                        case "dokument" -> bestandsDokument;
+                                        default -> bestandsQuelle;
+                                    };
+                                    loeschen("delete from m_urinet." + tabelle + " where id = ?", id);
+                                }));
                     }
-                }
-            }
-        }
+                },
+                () -> {
+                    if (begruendeterSchluessel != null) {
+                        loeschen("delete from m_urinet.luecke_begruendung where regel_code = ? "
+                                        + "and geschaeftsjahr = 2003 and schluessel = ?",
+                                begruendeteRegel, begruendeterSchluessel);
+                    }
+                },
+                () -> assertAll("Läufe entfernen", laeufe.stream().<Executable>map(id -> () -> register.entfernen(id))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
+                () -> assertAll("Kontakte entfernen", kontakte.values().stream().<Executable>map(kontakt -> () ->
+                        loeschen("delete from " + new MandantCode(kontakt.mandant()).schema()
+                                + ".kontakt where id = ?", kontakt.id()))),
+                () -> assertAll("Dokumentarten entfernen", angelegteArten.entrySet().stream()
+                        .filter(Map.Entry::getValue).<Executable>map(art -> () -> {
+                            String[] teile = art.getKey().split(":", 2);
+                            loeschen("delete from " + new MandantCode(teile[0]).schema()
+                                    + ".dokumentart where code = ?", teile[1]);
+                        })));
+        laeufe.clear();
         angelegteArten.clear();
         dokumente.clear();
         kontakte.clear();
+    }
+
+    private void loeschen(String sql, Object... werte) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+            for (int i = 0; i < werte.length; i++) {
+                befehl.setObject(i + 1, werte[i]);
+            }
+            befehl.executeUpdate();
+        }
     }
 
     // --- Daten ------------------------------------------------------------------------------------------------------
@@ -177,6 +173,16 @@ public class VollstaendigkeitSchritte {
     @Dann("antwortet der Vollständigkeitsbericht mit HTTP {int}")
     public void berichtStatusPruefen(int status) {
         assertThat(berichtStatus).isEqualTo(status);
+    }
+
+    @Dann("der Vollständigkeitsbericht von «{word}» für {int} berücksichtigt den Märzbeleg")
+    public void privatberichtMitMaerzbeleg(String benutzer, int jahr) {
+        Response antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .queryParam("geschaeftsjahr", jahr).get("/api/v1/vollstaendigkeit");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        List<String> luecken = antwort.jsonPath().getList(
+                "kategorien.find { it.art == 'STEUERTEST' }.luecken.wert", String.class);
+        assertThat(luecken).contains("2026-01", "2026-02").doesNotContain("2026-03");
     }
 
     @Wenn("eine offene Quelle, ein Dokument im Eingangskorb und ein angehaltener Stapel hinzukommen")
@@ -348,6 +354,20 @@ public class VollstaendigkeitSchritte {
                 einfuegen(verbindung, mandant, z.get("art"), z.get("vertraulichkeit"), LocalDate.parse(z.get("datum")),
                         z.get("belegnummer"), z.get("partner") == null ? null : kontakte.get(mandant + ":" + z.get("partner")),
                         zusatz, z.get("status"), "ja".equals(z.get("bestaetigt")));
+            }
+        }
+    }
+
+    @Angenommen("die Belege der Vollständigkeitsprüfung gingen am {string} ein")
+    public void eingangSetzen(String zeitpunkt) throws SQLException {
+        OffsetDateTime eingang = OffsetDateTime.parse(zeitpunkt);
+        for (Ort dokument : dokumente) {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement befehl = verbindung.prepareStatement("update "
+                         + new MandantCode(dokument.mandant()).schema() + ".dokument set eingang = ? where id = ?")) {
+                befehl.setObject(1, eingang);
+                befehl.setObject(2, dokument.id());
+                befehl.executeUpdate();
             }
         }
     }

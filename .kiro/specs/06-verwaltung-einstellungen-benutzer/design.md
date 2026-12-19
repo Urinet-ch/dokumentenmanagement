@@ -19,7 +19,7 @@ nachgebaut. Spec 05 erhält dafür Verweise (Folgeänderungen), keinen Umbau.
 flowchart LR
   PWA[Web-App /verwaltung/…] -->|Bearer, Mandant aus Token| API[Archiv-API\nbenutzer/ + konfiguration/]
   API -->|Abschnitt einstellungen,\nVersionen, Protokoll| DB[(PostgreSQL\nSchema m_code)]
-  API -->|Client-Credentials,\nintern http://kc:8080\nZeitgrenze 5 s| KC[Keycloak\nRealm urinet-archiv]
+  API -->|Client-Credentials,\ninterner Alias\nZeitgrenze 5 s| KC[Keycloak\nRealm urinet-archiv]
   KC -->|Einmal-Link per E-Mail| MAIL[(SMTP)]
   BET[Betreiber\nAdmin-Kommando] -->|dasselbe Dienstkonto| KC
   USER[Eingeladene Person] -->|Link, Passwort, TOTP| KC
@@ -96,13 +96,17 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | `archiv.ablage.*` (Bucket-Präfix, Sperrmodus, URL-Gültigkeit, Stub) | Konfiguration | Unveränderbarkeit nach GeBüV (ADR-007); darf kein Mandant lockern |
 | `archiv.ki.*` (Basis-URL, Produkt-ID, Modelle, Reranker, Chat-Runden, Temperatur, Zeitgrenzen, Stubs) | Konfiguration | Datenstandort (Regel 6), Gate 0 und Golden-Lauf (Modellwechsel braucht neuen Lauf), Kosten |
 | `archiv.steuer.nachlauf.monatsbudget-tokens` | Konfiguration | Instanzweite Budgetgrenze für den KI-Nachlauf je Mandant; Standard 0 sperrt den Nachlauf |
+| `archiv.steuer.mappe.*` | Konfiguration | Instanzweite Dokument-, Seiten- und Grössengrenzen der asynchronen Steuer-PDF-Mappe |
 | `archiv.tsa.*`, `archiv.manifest.*`, `archiv.prueflauf.*` | Konfiguration | Nachweis nach GeBüV, gemeinsame Dienste |
-| `archiv.worker.*`, `archiv.auftrag.*` (Zeitgrenzen), `archiv.stapel.trennung.*` (Zeitgrenzen der Trennung), `archiv.stapel.seitenanalyse.*` (Zeitgrenzen der Seitenanalyse), `archiv.ocr.*`, `archiv.arbeit.*`, `archiv.upload.*`, `archiv.import.*`, `archiv.restore.*`, `archiv.http.*`, `archiv.suche.*`, `archiv.export.*`, `archiv.abgleich.*`, `archiv.dokumentart.*` (Zeitgrenzen) | Konfiguration | Ressourcen und Schutz der Instanz (Speicherbudget, Zeitgrenzen); wirken auf alle Mandanten |
+| `archiv.worker.*`, `archiv.auftrag.*` (Zeitgrenzen), `archiv.stapel.trennung.*` (Zeitgrenzen der Trennung), `archiv.stapel.seitenanalyse.*` (Seiten- und Zeitgrenzen für Scan-Prüfung, Analyse und Vorschau), `archiv.ocr.*`, `archiv.arbeit.*`, `archiv.upload.*`, `archiv.import.*`, `archiv.restore.*`, `archiv.http.*`, `archiv.suche.*`, `archiv.export.*`, `archiv.abgleich.*`, `archiv.dokumentart.*` (Zeitgrenzen) | Konfiguration | Ressourcen und Schutz der Instanz (Speicherbudget, Zeitgrenzen); wirken auf alle Mandanten |
+| `archiv.upload.grenzen.*` | `application.properties` | Upload-Anfragen und Gesamtkörper je verifizierter Identität und Mandant begrenzen; instanzweit, nicht je Mandant änderbar. `anfragen-je-fenster`: 10, `import-anfragen-je-fenster`: 200 für Scope `import`; `bytes-je-fenster`: 1024 MB, `zeitfenster`: 1 Stunde. |
 | `archiv.qualitaet.*` | Konfiguration | Instanzweite Option und Schwellen der Scanqualität (Spec 09, Req 13) |
-| `archiv.api-token.*`, `archiv.webseite.*` (Grenzen je Schlüssel, Streams, Absender-Datei, Rotation) und `archiv.webseite.chat.*` (Raten, Gespräche, Fenster) | Konfiguration und Betriebsdatei | Schutz vor Überlast und Missbrauch; ein Mandant darf seine eigene Grenze nicht anheben; Webseiten-Schlüssel legt und rotiert der Betreiber (Spec 03, 12.3) |
+| `archiv.api-token.*` (einschliesslich eigenem HMAC-Pepper aus `archiv_api_token_pepper`, Pflicht für API und Token-Kommandos, fail-closed beim Start), `archiv.kommando.api-token-aktiv` (Token-Nutzung in Kommandos), `archiv.webseite.*` (Grenzen je Schlüssel, Streams, Absender-Datei, Rotation) und `archiv.webseite.chat.*` (Raten, Gespräche, Fenster) | Konfiguration und Betriebsdatei | Instanzweite Prüfung und Grenzen; ein Mandant darf seine eigene Grenze nicht anheben; Webseiten-Schlüssel legt und rotiert der Betreiber (Spec 03, 12.3) |
+| `archiv.kommando.nur-lesen` | kurzlebiges Admin-Kommando | unterdrückt schreibende Startarbeiten beim Mandanten-Bereitschaftscheck |
 | `archiv.chat.*` (Raten je Benutzer, Gleichzeitigkeit, Aufräumzeit) | Konfiguration | Schutz der Instanz |
-| `archiv.mail.*` (Postfach, Intervall, Ordner, Grössen) | Konfiguration | ein Postfach und ein Abrufer je Instanz (Spec 02) |
+| `archiv.mail.*` (Postfach, Intervall, Ordner, Grössen, `mime-max-tiefe`, `zerlegung-zeitgrenze`, `html-zeitgrenze`) | Konfiguration | ein Postfach und ein Abrufer je Instanz (Spec 02) |
 | `archiv.scan.*` (Verzeichnisse, Zuordnung, Takt, Ruhezeit, Grössengrenze, temporäre Namen, Fehlversuche bis Alarm) | Konfiguration | Betreiberzuordnung und Schutz des gemeinsamen Scan-Eingangs (Spec 09) |
+| `archiv.mandant.geschaeftsjahr-folgt-belegdatum` | Konfiguration | Betreiberliste der Mandanten mit Geschäftsjahr nach Belegdatum, Standard `urinet` (Spec 09, 29.11) |
 | `archiv.ueberwachung.*`, `archiv.oidc.waechter.*`, `archiv.kennzahlen.*`, `archiv.mandant.bericht.*` | Konfiguration | Betrieb und Alarmschwellen der Instanz |
 | `archiv.last.histogramme` | Konfiguration, nur Messprojekt (Spec 01, 31.6) | feste HTTP-Ziel-Buckets der Leistungsmessung, standardmässig aus; keine Mandanteneinstellung |
 | `archiv.adresse`, `archiv.integration.*` | Konfiguration | Instanzweite Adresse und Integrationsadapter; keine Mandanten-Einstellung |
@@ -127,7 +131,7 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | Postfach (`archiv_smtp_passwort`), SMTP von Keycloak (`keycloak_smtp_passwort`, neu) | Spec 01, diese Spec | Passwort im Postfach ändern, GitHub-Secret, Deploy |
 | Google (`google_client_secret`) | Spec 01, O.8 | wie oben |
 | **Dienstkonto (`keycloak_verwaltung_secret`, neu)** | diese Spec | Keycloak erzeugt ein neues Client-Secret (`kcadm.sh` im Wegwerf-Container), GitHub-Secret `KEYCLOAK_VERWALTUNG_SECRET`, Deploy; danach altes ungültig; Ablauf in `docs/` (Aufgabe 21.5); Keycloak kann zwei Secrets mit Überlappung führen (Secret-Rotation, in 19.1 prüfen) |
-| API-Tokens, Webseiten-Schlüssel | nur Hash in der Datenbank (Spec 01, 2.5) | widerrufen und neu ausstellen (A14, Betreiber-Kommando) |
+| API-Tokens, Webseiten-Schlüssel | nur Hash in der Datenbank; HMAC-Pepper als GitHub-Secret `ARCHIV_API_TOKEN_PEPPER`, Secret-Datei `archiv_api_token_pepper` (Spec 01, 2.5) | widerrufen und neu ausstellen (A14, Betreiber-Kommando); Pepper-Wechsel macht gespeicherte HMAC-Prüfwerte unprüfbar, alle Schlüssel neu ausstellen |
 Die Oberfläche zeigt für kein Geheimnis einen Status; das Fehlen meldet nur die Startprüfung.
 
 ## Components and Interfaces
@@ -172,6 +176,14 @@ backend/src/main/java/ch/urinet/archiv/
   (`Semaphore`, Wartezeit 200 ms, sonst 503 `UEBERLASTET`); Schreibaufrufe nie wiederholt; Leseaufrufe höchstens einmal nach
   200 ms; Schutzschalter nach 3 Fehlern in Folge innerhalb 30 s für 30 s (ohne Bibliothek, ein Zähler und ein Zeitstempel).
   Keine Ausnahme der Keycloak-Meldungen in Antworten oder Logs (Requirement 5.6).
+  Präzisierung 13.12.2026: Bei abgelehnten 4xx-Antworten werden ausschliesslich die JSON-Textfelder `errorMessage`,
+  `error_description` und `error` intern mit festen Mustern verglichen. Das Log enthält nur eine eigene Kategorie
+  `REDIRECT_URI_UNGUELTIG`, `CLIENT_UNBEKANNT`, `EMAIL_FEHLT`, `MAILVERSAND_FEHLGESCHLAGEN` oder `SONSTIGE`;
+  unbekanntes oder ungültiges JSON ergibt `SONSTIGE`. Kein Antworttext oder Fragment gelangt in Log oder Client-Antwort;
+  die Kategorie selbst erscheint ebenfalls nicht in der Client-Antwort. Das Log nennt ausserdem Methode und
+  Pfad-Schablone aus der Positivliste (nie den konkreten Pfad oder Query-Werte). Bei jedem Keycloak-Update sind die
+  Positivliste, Pfad-Schablonen und bekannten Fehlermuster anhand der aktualisierten Version zu prüfen; die Version wird
+  nicht protokolliert.
   Nachbesserung Review PR 348: Für den Schutzschalter zählen nur Transportfehler, Zeitüberschreitungen, 5xx und 401/403 des
   Dienstkontos; andere 4xx (400, 404, 405) zählen nicht. 409 wird als `IdentitaetsDienst.KonfliktException` weitergereicht;
   der Anlagevorgang bildet ihn nach geklärtem Fehlerabschluss neutral auf `BENUTZER_EXISTIERT` ab. Bei 401 wird der gecachte Token verworfen, ein lesender Aufruf wird genau
@@ -215,6 +227,19 @@ Ein Vorgang mit Wirkung in Keycloak lässt sich nicht in der Datenbank-Transakti
    bei gescheitertem Mailversand versucht sie es beim nächsten Takt erneut.
 Der Abgleich (täglich, beim Start des Workers) findet Einträge `ANGEFRAGT` ohne Abschluss nach 5 Minuten, liest den
 Zustand in Keycloak und schreibt den Abschluss `UNKLAR` mit Alarm; er ändert nie etwas in Keycloak.
+
+Ein `UNKLAR`-Vorgang bleibt gesperrt, bis ein Betreiber ihn explizit klärt. `archiv verwaltung vorgang pruefen
+--mandant <code>` listet Sperren mit ID, Phase, Art, Ziel-Kennung und Alter ohne Personendaten. `klaeren` akzeptiert
+nur `ABGESCHLOSSEN` oder `VERWORFEN` und nur einen gegenwärtig `UNKLAR`-Vorgang. Die lesende Keycloak-Prüfung
+unterscheidet ein fehlendes Ziel von einem vorhandenen Ziel eines anderen Mandanten; ein fremdes oder nicht eindeutig
+zugeordnetes Ziel wird nie als fehlend behandelt. Für `ANLEGEN` muss das Ziel bei `ABGESCHLOSSEN` vorhanden und bei
+`VERWORFEN` nicht vorhanden sein; für `LOESCHEN` gilt es umgekehrt. Andere Vorgangsarten, insbesondere `ANTRAG`,
+lassen sich aus der blosssen Existenz des Ziels nicht beweisen und verlangen eine manuelle Prüfung; die Sperre bleibt
+dabei bestehen. Auch ein widersprüchlicher Zielzustand oder ein nicht erreichbarer Identitätsdienst gibt die Sperre
+nicht frei. Die neue Aktion `BENUTZER_VORGANG_GEKLAERT` protokolliert den Entscheid mit der bestehenden festen
+Grundkategorie. Ein `REQUIRES_NEW`-Commit schreibt den Eintrag und entfernt die Sperrzeile atomar. Eine bereits
+abgeschlossene Wiederholung desselben Entscheids ist idempotent; konkurrierende Aufrufe, ein anderer Entscheid, eine
+falsche Mandantenzuordnung oder Phase werden abgelehnt. Es gibt keine automatische Freigabe.
 
 Für den Protokollgrund sind ausschliesslich die festen Kategorien `SICHERHEIT`, `AUSTRITT`, `RECHTEAENDERUNG`,
 `KORREKTUR` und `SONSTIGES` zulässig. So können Namen, E-Mail-Adressen und Geheimnisse nicht durch Freitext ins
@@ -295,9 +320,9 @@ passwordless, auffindbarer Schlüssel, Benutzerverifikation «required», Attest
 Vorschlag im Feld Benutzername) und fällt auf `browser-totp-pflicht` (Passwort plus TOTP) zurück. Der unten dokumentierte
 Spike prüft die verfügbaren Token-Claims; der Nachweis für die Anmeldeart beim Step-up bleibt offen. Die Einrichtung geschieht in
 der Kontoverwaltung von Keycloak (Theme 20.8: deutsche Texte); das Archiv bekommt dafür keine eigene Oberfläche, nur Anzeige
-(«Passkey eingerichtet», Anzahl) und die Admin-Aktion «Passkeys zurücksetzen» als Teil von «Zugang zurücksetzen» (REST,
+(«Passkey eingerichtet», Anzahl) und die Admin-Aktion entfernt Passkeys als Teil von «Zugang zurücksetzen» (REST,
 Step-up, Protokoll ohne Gerätedaten). Der Adapter liest die Zahl über die Admin-API (Credentials des Benutzers, Typ
-`webauthn-passwordless`) und löscht sie auf Anforderung; er gibt keine Schlüsselkennungen weiter. Die Relying-Party-ID ist die
+`webauthn-passwordless`) und gibt keine Schlüsselkennungen weiter. Die Relying-Party-ID ist die
 Domain der App und eine Betriebsangabe (Platzhalter im Export). Tests: virtueller Authenticator gegen ein Wegwerf-Keycloak
 (Einrichten, Anmelden, Step-up, Entfernen, Zurücksetzen); echte Geräte bei der Inbetriebnahme (Fabian).
 Der End-zu-End-Nachweis des Step-up im Archiv-Backend folgt nach Aufgabe 19.10; Aufgabe 24.1 prüft die Token-Ebene.
@@ -489,18 +514,22 @@ ein neuer Benutzer nie als früherer erscheint.
 Mit Aufgabe 19.2 (Export und Tests) und 19.3 (Stufe A, [Fabian]); bestehende Anmeldung und Benutzer bleiben unverändert:
 1. Client `archiv-verwaltung`: vertraulich, Dienstkonto an, Standard-Fluss und Direct Grant aus, im Export kein Secret;
    Rollen des Dienstkontos `query-users`, `view-users`, `manage-users` (Client
-   `realm-management`); keine weiteren. Härtung (FGAP v2, `map-roles` nur auf die vier Archiv-Rollen) nach dem Spike 19.1. Ergebnis des Spikes: FGAP wirkt nicht, solange `manage-users` gehalten wird (siehe «Umsetzung 19.1»; entschieden 20.11.2026: `manage-users` bleibt, Option (a)).
+   `realm-management`); keine weiteren. Härtung (FGAP v2, `map-roles` nur auf die vier Archiv-Rollen) nach dem Spike 19.1. Ergebnis des Spikes: FGAP wirkt nicht, solange `manage-users` gehalten wird (siehe «Umsetzung 19.1»; entschieden 20.11.2026: `manage-users` bleibt, Option (a)). Keycloak 26.8.2 prüft den Einwilligungswiderruf in [`UserResource.revokeConsent`](https://github.com/keycloak/keycloak/blob/26.8.2/services/src/main/java/org/keycloak/services/resources/admin/UserResource.java#L667-L679) mit `auth.users().requireManage(user)`; das bestehende `manage-users`-Recht genügt.
 2. SMTP des Realms (Host, Port, Absender `archiv@urinet.ch`, Anzeigename «UriNet Archiv», Zugang als Secret
    `keycloak_smtp_passwort`); ohne SMTP kann Keycloak keine Einladung senden.
 3. Passwort-Richtlinie `length(12) and notUsername and notEmail`.
 4. Access-Token-Lebensdauer ausdrücklich 300 s; Lebensdauer von Aktions-Links des Admins 86'400 s
-   (`actionTokenGeneratedByAdminLifespan`).
+   (`actionTokenGeneratedByAdminLifespan`). Aufgabe 46.60 setzt `revokeRefreshToken=true`, `refreshTokenMaxReuse=0` und
+   eine begrenzte Offline-Sitzungslaufzeit; `archiv-pwa` erhält nur die benötigten Standard-Scopes und keine optionalen
+   Client-Scopes.
 5. Ereignisse: `eventsEnabled`, `adminEventsEnabled` (ohne Objekt-Darstellung), Aufbewahrung 400 Tage (34'560'000 s); mit
    den Ereignissen von O.8 zusammen.
 6. Anzeige: E-Mail-Texte und Theme auf Deutsch (Aufgabe 20.8); Benutzerprofil unverändert (E-Mail, Benutzername und
    `mandant` nur Admin).
 7. `auth_time` im Access-Token von `archiv-pwa` (Mapper, falls nicht schon vorhanden).
 8. Passkey-Anmeldeweg (Aufgabe 24.1, Requirement 10): Relying-Party-ID als Platzhalter im Export; Wert beim Einspielen (Betrieb).
+9. Aufgabe 46.60: `offline_access` ist keine Standardrolle; Offline-Sitzungen werden zeitlich begrenzt. Bestehende
+   PWA-Einwilligungen auf Stufe A sind bei der Nachrüstung zu widerrufen, da der Realm-Import nur bei der Erstanlage wirkt.
 Auf bestehenden Instanzen (Stufe A) legt Aufgabe 19.3 diese Änderungen einmalig per `kcadm.sh` im Wegwerf-Container an (der
 Realm-Import wirkt nur beim ersten Start); der Export bleibt die Quelle für Stufe B.
 
@@ -584,6 +613,8 @@ Bestehende Codes: 401 `NICHT_ANGEMELDET`, 403 `NICHT_ERLAUBT`, 404 `NICHT_GEFUND
 archiv mandant anlegen <code> [--name <name>] [--geschaeftsjahr-ende MM-TT] [--rollen <rolle,…>]
 archiv mandant inhaber-einladen <code> --benutzer <name> --email <adresse> --vorname <v> --nachname <n> --wer <name>
 archiv benutzer abgleichen <code> [--pruefen] [--json]
+archiv verwaltung vorgang pruefen --mandant <code>
+archiv verwaltung vorgang klaeren --mandant <code> --vorgang-id <id> --entscheid <abgeschlossen|verworfen> --grund <Kategorie>
 ```
 `mandant anlegen` bekommt nur die Option `--rollen` (Satz der vergebbaren Rollen, setzt `verwaltung_rollen`) und legt nie
 einen Benutzer an. `inhaber-einladen` ruft denselben Anwendungsfall `BenutzerVerwaltung.anlegen` wie die API, mit Akteur
@@ -591,6 +622,7 @@ einen Benutzer an. `inhaber-einladen` ruft denselben Anwendungsfall `BenutzerVer
 Benutzerkennung, nie ein Passwort oder Link. `abgleichen` siehe Requirement 9.2. Das Dienstkonto braucht in diesem Weg die Secret-Datei
 `keycloak_verwaltung_secret` im Wegwerf-Container (Compose-Dienst `api`). Der Notweg `kcadm.sh` aus dem README bleibt bestehen,
 wenn Dienstkonto oder SMTP nicht bereit sind.
+`verwaltung vorgang` siehe Requirement 6.10; `--grund` nimmt ausschliesslich eine feste `Verwaltungsgrund`-Kategorie an.
 
 ## Migration und Inbetriebnahme
 
@@ -1053,10 +1085,11 @@ Offline-Warteschlange; es gibt weder Passwort noch Einladungslink in der Oberfl�
 **Step-up-Fortsetzung (Req 8.5), vorsichtigere Auslegung als bei den Einstellungen (20.5).** Das Muster von 20.5
 (Eingaben im `sessionStorage`) trägt hier nicht: Die Aktionen an Benutzern enthalten Namen, E-Mail-Adressen und die
 Namensbestätigung des Löschens, also persönliche Daten. Darum gilt: Bei `STEP_UP_NOETIG` (401, Sitzung bleibt bestehen,
-Interceptor unverändert) speichert `BenutzerFortsetzen` im Tab-`sessionStorage` nur Aktion, Kennung des Ziels, ETag und
-Codes (Grund, Rolle) sowie Kennungen von Akteur und Mandant, nie Namen, Adressen oder Freitext; unzulässige Inhalte lehnt
-die Prüfung vor dem Speichern ab. Wie bei 20.5 bindet eine zufällige Kennung die Fortsetzung an den erfolgreich geprüften
-OIDC-Rückruf (`fortsetzungEntnehmen`); Akteur und Mandant müssen übereinstimmen, die Fortsetzung gilt höchstens zehn
+Interceptor unverändert) speichert `BenutzerFortsetzen` im Tab-`sessionStorage` Aktion, Kennung des Ziels, ETag und
+Codes (Grund, Rolle) sowie Kennungen von Akteur und Mandant; für die Einladung gilt die begrenzte Ausnahme unten.
+Unzulässige Inhalte lehnt die Prüfung vor dem Speichern ab. Wie bei 20.5 bindet eine zufällige Kennung die Fortsetzung
+an den erfolgreich geprüften OIDC-Rückruf (`fortsetzungEntnehmen`); Akteur und Mandant müssen übereinstimmen, die
+Fortsetzung gilt höchstens zehn
 Minuten, wird beim Übernehmen gelöscht und löst ein Neuladen ohne Rückruf nicht aus. Rückkehr ist die Detailseite des
 Ziels (beim Einladen die Liste).
 - **Sperren, Entsperren, Deaktivieren, Reaktivieren, Zugang zurücksetzen, Einladung erneut senden, Google lösen,
@@ -1065,12 +1098,21 @@ Ziels (beim Einladen die Liste).
   wie vor dem Step-up, sonst Meldung «Daten geändert» und keine Sendung). Die erste Sendung wurde laut Req 8.5 nicht
   ausgeführt. Verlangt auch die Wiederholung wieder ein Step-up, leitet die Oberfläche nicht noch einmal weiter,
   sondern meldet, dass die Aktion nicht ausgeführt wurde (keine Schleife).
-- **Löschen, Profiländerung, Einladen:** Eingaben (Benutzername zur Bestätigung, Namen, Adressen) werden nicht gespeichert.
+- **Löschen, Profiländerung:** Eingaben (Benutzername zur Bestätigung, Namen, Adressen) werden nicht gespeichert.
   Nach der Anmeldung öffnet das Löschen die Vorschau und den Dialog neu (Benutzername und Grund werden erneut erfasst,
-  bewusst auch als erneute Bestätigung einer nicht umkehrbaren Aktion); Profil und Einladung zeigen den Hinweis, dass die
-  Eingaben neu erfasst werden müssen. Das Absenden ist dann die einmalige Wiederholung durch den Benutzer. Das weicht
+  bewusst auch als erneute Bestätigung einer nicht umkehrbaren Aktion); das Profil zeigt den Hinweis, dass die Eingaben
+  neu erfasst werden müssen. Das Absenden ist dann die einmalige Wiederholung durch den Benutzer. Das weicht
   vom Wortlaut «sendet die Aktion danach erneut» ab, bleibt aber innerhalb von Req 8.5 und 7: Die erste Aktion wurde
   nicht ausgeführt, die zweite genau einmal.
+
+**Nachtrag KBEINLADUNGUX, 14.12.2026 (Entscheid Fabian):** Die Einladung ist hiervon eng begrenzt ausgenommen, damit
+eine frische Anmeldung nicht die bereits ausgefüllte Form verwirft. Nur die fünf geprüften Formularwerte werden zusammen
+mit der Fortsetzung im Tab-`sessionStorage` gehalten, maximal zehn Minuten und 2048 UTF-8-Bytes. Sie sind an Akteur,
+Mandant und die einmalige Kennung des erfolgreichen OIDC-Rückrufs gebunden. Sie werden beim Übernehmen, bei Abmeldung,
+Sitzungsablauf oder ungültigem bzw. abgebrochenem OIDC-Rückruf gelöscht. Die PWA füllt die Form wieder aus, sendet aber
+nicht automatisch: Die Person prüft die Angaben und löst «Einladung senden» nochmals aus. Für andere Benutzeraktionen
+bleiben Namen, Adressen und Freitext vom Step-up-Speicher ausgeschlossen. Die Step-up-Prüfung und ihre Gültigkeit
+bleiben unverändert.
 
 **`BESTAETIGUNG_NOETIG` (409).** Die Benutzer-API (OpenAPI) kennt keinen Bestätigungsparameter und das Backend löst den
 Code für Benutzeraktionen nicht aus; es gibt also nichts, was die Oberfläche bestätigen und erneut senden könnte. Sie
@@ -1307,3 +1349,22 @@ Hilfsmittel für die Probe aus Req 10.7. Die Abnahme von 24.3 ist erfolgt (Fabia
 - **Zugänglicher Name (11.1):** «Mein Konto (<Benutzername>): » vor dem sichtbaren Text.
 - **Fehler beim Entfernen (11.9):** Farbschema, Entwürfe, Erscheinungsbild und Vermerk melden Speicherfehler; die Seite
   zeigt dann einen Fehlerhinweis statt der Erfolgsmeldung.
+
+## Umsetzung (Aufgabe 46.61, 09.12.2026)
+- **Zugang erneuern:** Zurücksetzen und Reaktivieren verwenden denselben Keycloak-Ablauf: Konto zuerst deaktivieren, PWA-Sitzungen und -Einwilligung widerrufen, die Google-Verknüpfung lösen, alle Credential-Typen löschen und die Einrichtungsaktionen setzen. Keycloak stellt den Einmal-Link nur für aktive Konten aus; darum wird das Konto erst nach dem Entfernen der alten Anmeldewege aktiviert und direkt danach die Einladung ausgelöst. Schlägt ein Schritt fehl, wird die Sperre erneut gesetzt und der Fehler weitergegeben. Der Anwendungs-Token-Widerruf wird vor der Keycloak-Wirkung gesetzt.
+- **Oberfläche und Vertrag:** Der Dialog nennt die vollständige Entfernung; es gibt keine Passkey-Option. Der Endpunkt akzeptiert nur einen leeren JSON-Körper. Protokolliert wird weiterhin ausschliesslich die Zahl entfernter Passkeys.
+- **Nachweis:** `KeycloakAdminAdapterTest`, `RealmExportKeycloakTest`, `features/verwaltung/benutzer-verwalten.feature`, `features/verwaltung/benutzer-lesen-pwa.feature` und gezielte Frontend-Komponententests.
+
+**Bekannte Eigenschaft (Review-Rest SR-B2-02):** Scheitert ein Teilschritt von «Zugang zurücksetzen», bleibt das Konto gesperrt. Eine berechtigte Person muss es entsperren und unmittelbar danach «Zugang zurücksetzen» erneut ausführen. Das Vorgehen ist bis zum erfolgreichen Abschluss zu wiederholen; erst dann gilt der Zugang als erneuert. Bereits versandte, noch gültige Einladungslinks werden nicht widerrufen und bleiben bis zum Ablauf gültig. Offen ist die Frage, ob «Zugang zurücksetzen» künftig auch bei gesperrten Konten möglich sein soll; das bestehende Verhalten bleibt unverändert.
+
+## Umsetzung (Nachbesserung Review PR #1360)
+
+Vor der Zielbenutzerabfrage liest `KeycloakAdminAdapter` den konfigurierten Realm und prüft, dass die Antwort ein Objekt
+mit exakt passendem Realm-Namen ist. Jede nicht erfolgreiche oder unerwartet geformte Antwort bricht die Klärung ab;
+erst danach wird der Zielbenutzer gelesen. Beim Abschluss einer Anlage wird zusätzlich die protokollierte Zielrolle
+gegen die Realm-Rollen geprüft. Fehlende Rollenangabe oder eine Abweichung lässt Vorgang und Sperre unverändert.
+
+Ausnahme ist die ausdrücklich rollenlose Vier-Augen-Anlage über `anlegenOhneRolle`: Ein offener Antrag
+`INHABER_ROLLE` für genau dieses Ziel weist diesen Ablauf nach. Der Betreiberabschluss bestätigt dabei nur die
+Benutzeranlage; die Rollenzuweisung bleibt dem separaten Vier-Augen-Antrag vorbehalten. Die Ausnahme wird weder auf
+andere Vorgangstypen noch auf erledigte Anträge erweitert.

@@ -61,7 +61,7 @@ Für das Design massgeblich:
 | Token-Scopes `generator`, `import`, `webseite-lesen`, `webseite-erfassung` | umgesetzt | kein Scope `upload`; `import` wird erweitert |
 | Benachrichtigung des Inhabers `InhaberBenachrichtigung` | umgesetzt | neue Anlässe Scan-Eingang |
 | `belegnummer_alias`, `dokument_beziehung`, Hauptfassung, Textähnlichkeit, Quellläufe, Stapel, SFTP | fehlt | in dieser Spec |
-| Compose: Dienste `api`, `db`, `kc`; kein `ports:`; Budget 2048 MiB und 1.5 CPU voll belegt | umgesetzt | E10 (Weg nach aussen) und E11 (Budget) vor dem Dienst `sftp` |
+| Compose: Dienste `api`, `db`, `kc`; kein `ports:`; Budget beider Stufen 3040 MiB und 1.7 CPU (Entscheid Fabian 12.12.2026), API 1024 MiB nach #1202 | umgesetzt | E10 (Weg nach aussen) und E11 (Budget) vor dem Dienst `sftp`; Stufe B nach Spec 01, 16.30 |
 | Testmandant | fehlt | Probelauf in einem Mandanten `probe-scan` nach Spec 03, Muster Mandant anlegen |
 
 ## Architecture
@@ -113,6 +113,7 @@ Image `archiv:sftp-…` nach dem Muster von `db` und `kc`) auf Basis Apache MINA
 - Uploads erscheinen erst nach erfolgreichem SFTP-Handle-Schliessen. Ein Kanal- oder Sitzungsabbruch sowie ein Schreibfehler verwirft die Teildatei; die Veröffentlichung erzeugt atomar einen neuen Endnamen ohne eine bestehende Datei zu ersetzen.
 - Log als JSON auf stdout: Anmeldung (Zeit, Benutzer, Quelladresse, Ergebnis) und je Datei Zeit, Benutzer, Unterordner, Grösse, Dateiname des Geräts (Requirement 1.7, Auslegung: der Name stammt vom Profil des Scanners und trägt nach 0.3 keinen Inhalt; der Worker loggt nur die Stapel-ID).
 - Compose: Dienst `sftp`, `read_only`, `tmpfs` nur klein, `cap_drop: ALL`, `no-new-privileges`, uid/gid wie `api` (gemeinsame Gruppe für das Volume), Volume `archiv_eingang` (flüchtig wie `archiv_arbeit`, ohne Eintrag für die Sicherung: was dort liegt, ist noch nicht übernommen), Netz `archiv_intern`, Healthcheck über einen Port-Test im Container. Limits: `mem_limit` 96m, Heap 48m, `cpus` 0.1 (E11, entschieden von Fabian am 28.11.2026; in Compose und Budget-Tests erst mit Aufgabe 28.3).
+- **V1SFTP (19.12.2026):** Der Heap beträgt neu 20 MiB; die übrigen JVM-Speicherbereiche und das Übertragungsfenster sind ebenfalls begrenzt. Container- und Gesamtbudget bleiben unverändert. Der lokale Lasttest ist im README des Dienstes beschrieben.
 - Weg nach aussen (E10, entschieden von Fabian am 01.12.2026: Variante (c)); Varianten: **(a)** öffentlicher TCP-Eingang `sftp` in Traefik mit Quell-IP-Freigabe; **(b)** `ports:` im Dienst `sftp` (braucht Ausnahmen in `DeployHaertungTest`, `tools/pruefe_compose_konsistenz.py` und der Compose-Policy); **(c, ausgewählt)** Tailnet über Heimserver-Relais: die VPS veröffentlicht `SFTP_PORT` nur an `127.0.0.1`, `tailscale serve --tcp` reicht die Verbindung ins Tailnet, und ein gehärteter systemd-Relaisdienst auf dem Heimserver leitet sie an den Tailnet-DNS-Namen der VPS weiter. Die App-Compose bleibt ohne `ports:`; `ARCHIV_SFTP_ALLOWED_CIDRS=172.31.254.1/32` erlaubt ausschliesslich das Gateway des festgelegten Netzes `web-archiv`. Der Docker-Proxy ersetzt die Quelladresse; `gw_priority` legt das Gateway fest. Schlüssel-Anmeldung und die globale Sitzungsgrenze bleiben bestehen. **(d)** kein Eingang von aussen: Rückfall E6 (Scan per E-Mail an `<archiv-postfach>` oder Netzwerkordner auf dem Mac). Die VPS- und Heimserver-Änderungen richtet Fabian in den Infra-Repos ein; kein Agent greift auf Server zu oder rollt aus.
 - **Quelladress-Nachweis (02.12.2026):** Der isolierte Docker-Test im VPS-Repo verwendet dessen
   Daemon-Konfiguration und Traefik-Compose, die TCP-Allowlist und einen Client in einem zweiten Netz-Namespace.
@@ -162,12 +163,10 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   `archiv_eingang` wird nur von `api` und `sftp` unter `/srv/eingang` gemeinsam verwendet und nicht gesichert.
 - Angleichung an die Infra-Policy: Das externe Netz heisst `web-archiv`; es wird in 28.4 im Infra-Repo eingerichtet.
   Weil die Policy `web` und `web-archiv` zusammen verbietet, wechseln auch `api` und `kc` dorthin. `sftp` hängt
-  zusätzlich am internen Netz, nie an `web`; Traefik erreicht ihn über den TCP-Router `archiv-sftp` mit Pflicht-
+  nur an `web-archiv`, nie an `web` oder `intern`; Traefik erreicht ihn über den TCP-Router `archiv-sftp` mit Pflicht-
   Middleware `archiv-sftp-allow`. Deren Quellbereiche kommen ohne Standard aus `ARCHIV_SFTP_ALLOWED_CIDRS`.
   Ein Host-Port wird nicht veröffentlicht. Der Netzwechsel setzt die Einrichtung in 28.4 voraus.
-- Das Compose-Budget beträgt mit `sftp` 2144 MiB / 1.6 CPU. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits;
-  die aktualisierten Workflow-Werte, die Pflichtvariable und der Image-/Secret-Transfer liegen als Vorschlag in
-  `docs/betrieb/sftp-deploy-workflow.diff` und werden nicht in `.github/workflows/` geändert.
+- Das Compose-Budget beträgt für Stufe A und Stufe B mit `sftp` und Werkzeug-Dienst je 3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026; zuvor 2400 MiB); der API-Dienst erhält 1024 MiB. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits. Die Anpassung des Workflow-Budgetwerts liegt als Vorschlag in `docs/betrieb/speicherbudget-deploy-workflow.diff`; diese Datei ändert keine Workflow-Datei.
 - Die erfolgreiche Dateiübernahme protokolliert die Grösse aus dem Staging vor dem atomaren Hardlink. Dadurch bleibt
   ein Upload erfolgreich, wenn der Worker den Zielnamen unmittelbar nach der Veröffentlichung übernimmt.
 
@@ -236,6 +235,34 @@ Teilumsetzung in #811: `SeitenBildAnalyse` wertet ein bereits gerastertes Graubi
 `QRCodeMultiReader` mit beiden Binarisierern und beiden Polaritäten und prüft den Inhalt mit `TrennblattCode.lesen`.
 Die fachliche Einstufung verwendet die übergebene Schwelle; erkannte QR-Codes bleiben auch unter der Leerschwelle Inhalt,
 sofern sie kein gültiger Trenn- oder Deckblattcode sind. Der gesamte Seitenbereich wird auf QR-Codes geprüft.
+Ein gültiger Trenn- oder Deckblattcode löst die Seitentrennung nur aus, wenn der Tintenanteil im ausgewerteten
+Seitenbereich (ohne den bestehenden 5-%-Rand) höchstens 10 % beträgt. Oberhalb der Grenze bleibt der erkannte Code
+an der Inhaltsseite erhalten und das Stapelprotokoll erhält `SEITENINHALT_MIT_CODE`. Die Meldung bleibt auch in den
+Profilen `EINZELN` und `GLAS` bestehen: Der Code wird dort ebenfalls als auffälliger Seiteninhalt ausgewiesen, auch
+wenn diese Profile keine Trennung an Trennblättern vornehmen. Die vorhandene Spalte `qr_inhalt` speichert den Code
+auch bei `INHALT`, eine Schemakorrektur ist nicht nötig. Invertiert gescannte Trenn- und Deckblätter gelten wegen
+ihres hohen Dunkelanteils als `INHALT`, auch wenn ihr Code erkannt wird; sie trennen den Stapel nicht.
+
+Die feste Grenze wurde mit `SeitenBildAnalyseTest` gemessen: Generator-PDFs mit 60 breiten Zeichen `WM`, einer Art
+aus 40 `W` sowie Deckblättern mit 60 `WM`- bzw. 60 `ẞ`-Zeichen; Rasterung direkt bei 150, 200 und 300 dpi.
+Die Störungen werden einzeln und kombiniert auf das Raster angewandt: 0,005 % zufällige dunkle Pixel, 50 dunkle
+Staubpunkte, ein etwa 0,8 mm breiter grauer Falzstreifen, 1° Drehung und ein schwarzer Streifen über 3 % des linken
+Rands. Die Tabelle zeigt je Variante das Maximum über die drei Blätter (Prozent, auf drei Dezimalen gerundet):
+
+| dpi | Unverändert | Rauschen | Staub | Falz | Schief | Rand | Kombiniert |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 150 | 6,575 | 6,580 | 6,577 | 6,928 | 6,783 | 6,575 | 7,137 |
+| 200 | 6,492 | 6,496 | 6,493 | 6,889 | 6,664 | 6,492 | 7,058 |
+| 300 | 6,402 | 6,407 | 6,404 | 6,799 | 6,529 | 6,402 | 6,927 |
+
+Das Maximum 7,137 % liegt 28,6 % unter der Grenze; der Rundlauftest verlangt mindestens 25 % Reserve und prüft
+auch Code und Seitentyp. Eine synthetische textreiche Inhaltsseite mit aufgedrucktem Code misst 19,166 % bei 150 dpi
+und bleibt Inhalt. Die Messreihe belegt nur diese erzeugten Beispiele, keine Erkennungsgarantie für beliebige Scans;
+insbesondere kann stärkeres Rauschen bereits das Lesen des Codes verhindern. Im Betrieb wird jede Seite bei 150 dpi
+gerastert. Für den PDF-Rundlauf werden die 200- und 300-dpi-Raster zusätzlich als Scan-PDF gespeichert, wieder
+geladen und bei 150 dpi ausgewertet: Die Maxima betragen 6,153 % bzw. 6,196 % unverändert und 5,919 % bzw.
+6,045 % mit kombinierten Störungen. Die Grenze bleibt fest: Eine Mandanteneinstellung würde zusätzlich Katalog,
+Validierung, Verwaltung und Auftragsübergabe samt Tests betreffen und ist für die belegte Reserve nicht erforderlich.
 `SeitenAnalyseSpeicher` ersetzt die Ergebnisse eines Stapels transaktional im aktuellen Mandanten und verweigert
 Änderungen an bereits getrennten Stapeln oder solchen mit Dokumentverweisen. `PanacheSeitenAnalyseSpeicher` setzt den
 Status dabei auf `ANALYSIERT`; der SFTP-Auftragsadapter speichert danach die Zähler und reiht `STAPEL_TRENNEN` in
@@ -244,8 +271,9 @@ Status den Folgeauftrag nicht verhindert.
 Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.1 bis 3 versioniert (Standard 0.5);
 `StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
 sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
-rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
-von 30 Sekunden je Seite. Zusätzlich begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
+rastert jede Seite bei 150 dpi in einer eigenen JVM, mit einer Frist von 30 Sekunden je Seite. Seitenanalyse und
+Vorschau teilen sich einen Prozessplatz; insgesamt läuft höchstens ein solcher Prozess gleichzeitig. Zusätzlich
+begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
 die gesamte Analyse eines Stapels einschliesslich Wartezeit auf den Analyseplatz. Bei Ablauf wird ein laufender
 Worker beendet, die Analyse mit der Meldung «Gesamtzeitgrenze der Stapelanalyse überschritten» abgebrochen und keine
 Teilergebnisliste zurückgegeben; das Original bleibt unverändert. Der Adapter gibt die Meldung als wertefreie
@@ -259,9 +287,13 @@ werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begre
 Adressraum auf 2 GiB und den Datenspeicher auf 576 MiB;
 auf macOS begrenzen nur die JVM-Einstellungen den Heap. PDFBox verwendet dateibasierten Scratch-Speicher im
 temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontrolliertem Abbruch wird es entfernt.
-Die Schutzgrenzen sind 200 MiB je PDF, 300 Seiten, 16 Millionen Pixel je gerasterter Seite und 512 MiB Scratch-Speicher.
-Überschreitungen brechen die Analyse ab, statt Seiten stillschweigend auszulassen. Der spätere Auftrag muss die
-Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `scan.max-groesse` abstimmen.
+Die gemeinsamen Grenzen kommen aus `archiv.scan.max-groesse` (200 MiB), `archiv.stapel.seitenanalyse.max-seiten`
+(300 Seiten), `archiv.stapel.seitenanalyse.seitenzeitgrenze` (30 Sekunden) und
+`archiv.stapel.seitenanalyse.gesamtzeitgrenze` (10 Minuten). Scan-Prüfung, Seitenanalyse und Vorschau verwenden
+dieselben Dateigrössen-, Seiten- und Zeitgrenzen; die Seiten- und Zeitwerte sind Betreiberkonfiguration, keine
+Mandanteneinstellungen. Die übrigen Schutzgrenzen sind 16 Millionen Pixel je gerasterter Seite und 512 MiB Scratch-
+Speicher. Überschreitungen brechen die Analyse ab, statt Seiten stillschweigend auszulassen. Der spätere Auftrag muss
+die Stapeldatei im Volume `archiv_arbeit` bereitstellen.
 Die Auftragsverdrahtung erfolgt mit 28.5.
 `features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
 Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
@@ -412,7 +444,10 @@ Umsetzung (Aufgabe 28.10):
 - `PanacheStapelWebSpeicher` liest ausschliesslich im aktuellen Mandantenschema. `StapelWeb` filtert Dokumentverweise
   mit der bestehenden `Sichtbarkeit` und entfernt unzulässige Dokument-IDs auch aus den Seitenzeilen.
 - Die Vorschau kopiert das Stapel-Original temporär ins Arbeitsverzeichnis und rendert die ausgewählte Seite mit
-  PDFBox. Temporäre Dateien werden nach Erfolg oder Fehler entfernt; das PNG ist auf 16 Millionen Pixel begrenzt.
+  PDFBox in einem eigenen Prozess mit 192 MiB Heap, derselben konfigurierten PDF-Grösse, Seitenzahl und Seitenfrist wie
+  die Analyse. Vorschau und Seitenanalyse teilen sich einen Prozessplatz; insgesamt läuft höchstens ein solcher
+  Prozess gleichzeitig. Die Vorschau begrenzt die Ausgabe auf 16 Millionen Pixel und 24 MiB PNG. Der Prozess wird
+  nach Fristablauf beendet; temporäre Dateien werden nach Erfolg, Fehler oder Abbruch entfernt.
 - A26-Aktionen sperren den Stapel und den Auftragstyp innerhalb der Transaktion und reihen genau einen
   `STAPEL_TRENNEN`-Auftrag mit der passenden Aktion ein. Die Seite zeigt `knapp_leer` im Protokoll und markiert die
   Aktion nur mit A26; die Eingangskorb-Abfrage nach angehaltenen Stapeln erfolgt nur mit A25.
@@ -439,7 +474,9 @@ Umsetzung (Aufgabe 27.5, 28.11.2026):
   doppelten Schlüssel, nichts nach dem JSON-Wert) und ist vor der Ressource auf 64 KiB begrenzt
   (`ProblemFehlerRoute`, 413 `DATEI_ZU_GROSS`); 100 Deckblätter mit je 60 als JSON-Escape geschriebenen Zeichen
   brauchen rund 39 KiB.
-- `TrennblattCode.lesen` ist streng: Der Inhalt muss genau dem entsprechen, was `inhalt()` erzeugt; ungültiges UTF-8
+- `TrennblattCode.lesen` ist streng und auf 768 Zeichen begrenzt: Der Inhalt muss genau dem entsprechen, was
+  `inhalt()` erzeugt; nur die feste Kennung mit Version und das zugehörige kanonische Feldschema werden erkannt.
+  Andere QR-Codes, unbekannte Felder und ungültige Codes bleiben normale Seiteninhalte; ungültiges UTF-8
   (z. B. `%FF`), unkodierte Trennzeichen (`=`, `+`, Leerzeichen), Hex in Kleinbuchstaben oder nicht NFC sind kein
   Trennblatt-Code.
 - Schrift: Liberation Sans aus dem PDFBox-Artefakt (`org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf`, SIL
@@ -546,6 +583,15 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
 #### Umsetzung (Aufgabe 29.4, 28.11.2026)
 - `GmailLabelKonfiguration` validiert Quelle, Startdatum und Laufgrenze; `quelle.geheimnis` speichert das App-Passwort über
   `Verschluesselung` mit mandantenspezifischem Bezug. Nur der Worker entschlüsselt es; Antworten und Logs enthalten es nicht.
+- Der AES-GCM-Bezug des App-Passworts bindet zusätzlich Quelle, Host, Port und Benutzer. Eine Änderung dieser
+  Serverangaben löscht das gespeicherte Passwort atomar mit der Konfigurationsänderung; bei einem unpassenden Bezug
+  wird es verworfen und der Lauf fail closed beendet. Damit sind vor dieser Änderung gespeicherte Passwörter nicht
+  mehr verwendbar. Entscheid Fabian 08.12.2026: Bestehende Passwörter werden beim ersten Zugriff aus ihrem bisherigen
+  Bezug für Mandant und Quelle entschlüsselt und an die dann gespeicherten Serverangaben gebunden; danach gelten
+  unverändert die neuen Bindungsregeln. Kann das Archiv den Altbestand nicht eindeutig entschlüsseln, löscht es ihn,
+  beendet den Lauf fail closed und protokolliert den Vorgang ohne Zugangsdaten oder Serverangaben. Der Eintrag
+  «gespeicherter Zugang gebunden» bestätigt die erfolgreiche Übernahme; «gespeicherter Zugang nicht zuordenbar und
+  verworfen» weist auf die notwendige Neueingabe hin. Eine Datenbankmigration ist nicht nötig.
 - `GmailQuelllaufStarten` reiht `QUELLLAUF_GMAIL` ein. `GmailImportHandler` liest das Label über
   `ImapPostfach.abrufenNurLesend`; der Ordner ist `READ_ONLY`, Abrufe verwenden `BODY.PEEK`, das Schliessen expungiert
   nicht, und es gibt keinen Aufruf zum Anlegen, Abonnieren, Verschieben oder Markieren.
@@ -590,7 +636,8 @@ Korrespondenz ohne Anhang ist optional.
 - Nachweise: `quellen.feature` (`@req-7.1` bis `@req-7.8`), `ImapPostfachTest` (GreenMail: Flags, Grenzen,
   falsches Passwort), `MailErfassenGmailTest` (Anhänge, Hinweis, Korrespondenz und Deduplizierung),
   `GmailImportHandlerTest` (sicherer Anmeldefehler und abgebrochener Trockenlauf), `JdbcQuellenRegisterTest`
-  (Mandantentrennung und Herkunftsspalte).
+  (Mandantentrennung, Herkunftsspalte sowie Übernahme, Bindung und fail-closed-Verhalten
+  gespeicherter Zugänge).
 
 ### 7. Mac-Eingang (`tools/drive_import`, Betriebsart `eingang`)
 - Das Drive-Import-Werkzeug hat Token-Datei (`TokenDatei`), Client mit Wiederholung bei 429/503 und Ordner-Hinweis schon; der Mac-Eingang wird ein Unterbefehl desselben Jars statt eines neuen Werkzeugs: `eingang einrichten` (Ordner anlegen, launchd-Plist schreiben), `eingang starten` (von launchd aufgerufen), `eingang status`.
@@ -648,6 +695,14 @@ Korrespondenz ohne Anhang ist optional.
     unsichtbare Dokumente erreichbar sind. Verworfene Dubletten sind keine Fassungen oder Anhänge und erscheinen nicht
     in dieser Liste.
 - Bestehende Abfragen filtern `hauptfassung = true`: `kennzahl`, `offene_posten`, `fristen` (Chat), Lückenbericht (`KonfigurierteLuecken`), Regel `EINDEUTIG` (eine verknüpfte Fassung mit gleicher Belegnummer verletzt sie nicht), Jahresexport (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`), Zähler der Suche.
+
+#### Nachtrag (Spec 14, Aufgabe 47.8)
+- Regel `QR_KONTO_REFERENZ`: Zwei Dokumente derselben Art mit gleichem Konto und gleicher Referenz (QRR oder SCOR) aus
+  gültigen Codes. `SICHER` nur bei gleichem Betrag und gleicher Währung beider Codes und gleichem Belegdatum oder
+  gleicher Belegnummer; sonst `WAHRSCHEINLICH`; bei verschiedenem Belegdatum keine Dublette, ausser die Belegnummern
+  sind gleich (`WAHRSCHEINLICH`). Die Stufentabelle steht in Spec 14, design.md «Datenmodell». Die Regel verwirft
+  nie selbst. Die bisherigen Regeln und der Vergleich per SimHash bleiben unverändert; ein `SICHER`-Treffer dieser
+  Regel steht vor `PARTNER_DATUM_BETRAG`.
 
 #### Nachtrag (Aufgaben 29.5a/b)
 - Der Vergleich liest den Volltext nur bei fehlendem SimHash und verwendet sonst den gespeicherten Hash. Fehlende
@@ -884,6 +939,10 @@ Zu viele Prüfsummen (über 1'000) → bestehender Code `ANFRAGE_UNGUELTIG`.
 | Mac-Eingang | Temp-Ordner und WireMock: wachsende Datei wartet erneut, Änderung während der Kopie verwirft die Kopie und wartet erneut, stabile Datei wird kopiert/hochgeladen und erst danach verschoben; `ABGELEHNT` und 4xx nach `fehler/`, 429 und 5xx bleiben liegen, Token nie im Log |
 | Abnahme | Probestapel nach 16.1 (synthetisch, mit generierten Trennblättern; als Fixture im Repo) und Probelauf am Gerät mit synthetischen Seiten |
 
+Entscheid Fabian 19.12.2026: Upload und Mail dürfen nach dem gesonderten Go für echte Belege beginnen; der
+Scan-Eingang erst nach dem erfolgreich ausgewerteten Probestapel 29.10. Der SFTP-Dienst läuft weiter; die
+Einschränkung ist organisatorisch und keine technische Sperre.
+
 Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, Namen oder Nummern.
 
 ## Folgeänderungen (in diesem PR nur als Verweise, Umsetzung in den Aufgaben)
@@ -943,12 +1002,167 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 
 ## Open Points
 - E6 (entschieden von Fabian am 30.11.2026 nach dem Spike 27.4): SFTP. Nötig ist nur das ältere Verfahren `ssh-rsa`; Bericht `docs/spikes/09-scanner-sftp.md`. Der Rückfall über den E-Mail-Eingang (28.11) entfällt.
-- E7: **entschieden von Fabian am 28.11.2026** mit Variante B: Stichtag 01.01.2027, Bestand 2026 bis 31.01.2027 importiert (bisher «Richtwert 01.01.2027 … Richtwert 31.01.2027, abhängig vom Entscheid #731»).
+- E7: **entschieden von Fabian am 28.11.2026** mit Variante B: Stichtag 01.01.2027, Bestand 2026 bis 31.01.2027 importiert. **Geändert 11.12.2026:** Stichtag und Go neu 18.12.2026; Bestandstermin unverändert. **Nachtrag 11.12.2026:** Ab dem 18.12. nehmen alle normalen Eingänge Belege jedes Datums an, auch ältere Belege und Nachzügler nach dem Bestandsimport; es gibt keine Datumssperre. Rechnungs- bzw. Belegdatum bestimmt das Geschäftsjahr; das Steuerjahr wird daraus vorbelegt und bleibt für begründete Korrekturen änderbar (Req 16.8). Die Abgrenzung gegenüber dem Bestand und die Behandlung am Jahreswechsel sind damit entschieden; OD-15 wird nicht vorgezogen.
 - E8 (entschieden von Fabian am 28.11.2026): ja, private Zahlungsquittungen kommen als Anhang zum Beleg (Aktion `ANHANG`, Requirement 11.6).
 - E9 (entschieden von Fabian am 28.11.2026): ja, Projektdokumente nur als freigegebene PDF (Quelle `<quelle-projekt>`).
 - E10 (entschieden von Fabian am 01.12.2026): Variante (c), Tailnet über Heimserver-Relais. Die VPS veröffentlicht `SFTP_PORT` nur auf `127.0.0.1`; `tailscale serve --tcp` macht den Eingang im Tailnet erreichbar. Der Heimserver leitet über einen gehärteten systemd-Dienst an den als Variable konfigurierten Tailnet-DNS-Namen der VPS weiter. Nach dem Cutover entfällt die ufw- und nach erfolgreicher Prüfung die Cloud-Firewall-Regel für `SFTP_PORT`; die Compose-Policy erlaubt im Tailnet-Modus ausschliesslich `172.31.254.1/32` (Docker-Gateway, Nachweis oben). Die App-Compose bleibt ohne `ports:`; der Compose-Vertrag #848 und Workflow #864 liegen auf `main`. Der öffentliche Eingang bleibt bis zum Cutover bestehen; Reihenfolge und operativer Rollback stehen in Aufgabe 28.4. Die Quelladress-Sperre im SFTP-Dienst unterscheidet hinter Traefik keine Clients mehr; Schlüssel-Anmeldung und die globale Sitzungsgrenze bleiben Pflicht.
-- E11 (entschieden von Fabian am 28.11.2026): Budget Stufe A +96 MiB und +0.1 CPU für den Dienst `sftp` (`mem_limit` 96m, Heap 48m, `cpus` 0.1), neu höchstens 2144 MiB und 1.6 CPU; Compose, `DeployHaertungTest` und `.github/scripts/pruefe-speicherbudget.py` ziehen das mit Aufgabe 28.3 nach, bis dahin gilt 2048 MiB und 1.5 CPU.
+- E11 (entschieden von Fabian am 28.11.2026): Budget Stufe A +96 MiB und +0.1 CPU für den Dienst `sftp` (`mem_limit` 96m, Heap 48m, `cpus` 0.1), umgesetzt mit Aufgabe 28.3. Seit dem Entscheid Fabian vom 12.12.2026 gilt für beide Stufen ein Gesamtbudget von je 3040 MiB / 1.7 CPU inklusive Werkzeug-Dienst; der API-Dienst erhält 1024 MiB. Die Compose-Prüfung umfasst alle aktiven Dienste.
 - E12 (entschieden von Fabian am 28.11.2026): ja, Dateinamen-Regeln dürfen Vorschlagsfelder mit Sicherheit 1.0 vorsetzen; der Mensch bestätigt wie bisher im Eingangskorb, ein Widerspruch zur OCR ergibt einen Hinweis (9.3); der Dateiname bleibt aus dem Prompt (Ergänzung zu Spec 01, 3.11 und 3.12).
 - E13 (entschieden von Fabian am 28.11.2026): Seiten verworfener Dokumente bleiben im gesperrten Stapel-Original (ADR-018); die Alternative (Original nach der Entscheidung durch die Auszüge ersetzen) entfällt.
-- Entscheid #731: Start mit Echtbelegen (Varianten A, B, C); bestimmt, wann und wo Welle 30 laufen darf. **Entschieden von Fabian am 28.11.2026: Variante B** – Welle 30 läuft auf der bestehenden VPS (Stufe B), nach den Gates aus Spec 01, Welle 31 (ADR-020). E11 (entschieden von Fabian am 28.11.2026: +96 MiB / +0.1 CPU für `sftp`, Budget 2144 MiB / 1.6 CPU; Eintrag oben mit PR #749) gilt auch für Stufe B (Spec 01, 16.30).
+- Entscheid #731: Start mit Echtbelegen (Varianten A, B, C); bestimmt, wann und wo Welle 30 laufen darf. **Entschieden von Fabian am 28.11.2026: Variante B** – Welle 30 läuft auf der bestehenden VPS (Stufe B), nach den Gates aus Spec 01, Welle 31 (ADR-020; Leistungsmessung 31.6 ist seit Entscheid Fabian vom 11.12.2026 kein Gate mehr). Für beide Stufen gilt gemäss dem Entscheid vom 12.12.2026 ein Budget von 3040 MiB / 1.7 CPU inklusive Werkzeug-Dienst; der API-Dienst erhält 1024 MiB. Für Stufe B gilt zusätzlich Spec 01, 16.30.
 - K6 feste Adresse oder DNS-Name; K7 Verfahren des Geräts (Spike 27.3); K8 `<papierbestand>`; K9 Gmail-Zugang; K11 `<startwerte-vollstaendigkeit>` und Begründungen `<erwartete-luecken>`. K10 ist mit der Bestandsaufnahme erledigt.
+
+## Lokal vorbereitete Vorschläge (17.12.2026)
+
+**Status: entschieden, noch nicht umgesetzt.** Dieser Abschnitt beschreibt keine vorhandene Funktion. Er gehört zu
+Requirement 17.
+
+**Entscheide Fabian vom 17.12.2026 (#1484):**
+
+| Frage | Entscheid |
+| --- | --- |
+| Umsetzen oder zuerst messen | Gleich umsetzen, nach dem Go für Stufe B; die Kostenmessung ist keine Voraussetzung. |
+| Lokal erzeugter Vorschlag im produktiven Archiv | Ja; ADR-012, Nachtrag 17.12.2026. |
+| «Bitte prüfen» | Nur unsichere Felder, mit derselben Schwelle wie beim Vorschlag des Archivs (17.6). |
+| Mandanten | Technisch alle; genutzt wird der Weg nur mit einem Token vom Scope `import`. |
+
+Echte Belege gehen auch auf diesem Weg erst nach dem Gate 30.1 ins Archiv. Entwicklung und Tests verwenden
+synthetische Belege und warten nicht darauf.
+
+**Upload-Kontingent (Entscheid Fabian 17.12.2026):** Für geprüfte Tokens mit Scope `import` gelten
+standardmässig 200 Upload-Anfragen je Stunde statt 10. Das Bytekontingent von 1024 MB je Stunde,
+die Mandantentrennung und die Webseiten-Sonderregel bleiben unverändert.
+
+**Ausgangslage:** Beim Upload ruft `KiVorschlagHandler` nach der Verarbeitung das Modell einmal auf, höchstens mit einer
+Nachfrage. Ohne KI-Freigabe des Mandanten reiht
+`VerarbeitungSpeichern` keinen Auftrag `KI_VORSCHLAG` ein und das Dokument kommt ohne Vorschlag in den Eingangskorb. `POST /dokumente` nimmt
+`hinweis`, `art` und `klassifikationen` an, aber keine Feldwerte. Der Weg ohne KI ist heute die Generator-Schnittstelle
+(Spec 01, Requirement 11); sie archiviert direkt und passt darum nicht für ausgelesene Belege.
+
+**Ablauf:**
+1. Der Inhaber exportiert die Konfigurationsdatei seines Mandanten und spielt sie in die lokale Instanz ein (siehe
+   «Lokale Instanz»).
+2. Ein Kommando der lokalen Instanz (Profil `lokal`, ADR-012) liest den Ordner mit OCR und LM Studio aus, mit denselben
+   Klassen für Text, Swiss QR Code, Prompt und Antwortschema wie im Betrieb. Ein eigener Extraktor wird nicht gebaut.
+   Das Kommando legt lokal keine Dokumente an.
+3. Es schreibt je Original eine Vorschlagsdatei daneben. Sie enthält den **Rohvorschlag**, also die Antwort des Modells
+   nach der Schemaprüfung und vor der Nachbearbeitung, im Format unten.
+4. Das Import-Werkzeug (`tools/drive_import`, neue Betriebsart) lädt Original und Vorschlag hoch. Auswertung und Upload
+   sind getrennt, damit Fabian das Ergebnis vorher ansehen kann.
+5. Das Archiv verarbeitet das Original vollständig selbst, bearbeitet den Rohvorschlag einmal nach und legt das Dokument
+   in den Eingangskorb.
+
+**Lokale Instanz:** Der Mandant wird lokal mit dem bestehenden Kommando angelegt. `konfiguration einspielen` lehnt heute
+eine Datei ab, deren `kiFreigegeben` (Spec 05, 6.6) oder deren Basisversion (Spec 05, 6.4) vom Stand der Instanz abweicht.
+Beides trifft auf einen neu angelegten lokalen Mandanten zu. Im Profil `lokal`, und nur dort, nimmt das Admin-Kommando
+eine Datei mit beliebiger Basisversion an, lässt die Freigabe der Instanz unverändert und nennt beides in der Ausgabe;
+eine neue lokale Version entsteht nur, wenn sich der Inhalt ändert (Rundlauf nach Spec 05, 6.5). Alle übrigen Prüfungen
+bleiben. Die API und alle
+anderen Profile lehnen wie bisher ab. Das Auswertungskommando gibt es nur im Profil `lokal`; es läuft für freigegebene und nicht freigegebene
+Mandanten gleich, weil es nur Dateien schreibt. Eine Abnahme oder ein Verweis darauf entsteht dabei nie, und
+`ki-freigeben` gehört nicht zum Ablauf. Korrekturbeispiele (Spec 01, 7.9) werden nicht exportiert; die lokale
+Auswertung läuft ohne sie.
+
+**Format:** Formularteil `vorschlag` (JSON, höchstens 64 KiB) mit `format` = `urinet-vorschlag-v1`, `sha256`, `modell`
+(nur Anzeige, begrenzte Länge) und `felder` als Zuordnung Feldname zu `wert` und `sicherheit`. Die Prüfung hat
+zwei Stufen:
+
+| Stufe | Geprüft wird | Bei einem Verstoss |
+| --- | --- | --- |
+| Festes Format beim Upload, unabhängig vom Mandanten | Eigenschaften der Hülle; feste Feldnamen des Antwortschemas sowie `zusatz.<code>` und `klassifikationen.<code>` nach Namensmuster; Datentyp der festen Felder; Sicherheit 0 bis 1; Längen und Anzahl | 422 `VORSCHLAG_UNGUELTIG`, nichts angelegt |
+| Konfiguration bei der Nachbearbeitung, mit dem Stand zu diesem Zeitpunkt | Art, Zusatzfeld, Klassifikation und Werte sind aktiv und für die KI vorgesehen, der Typ des Zusatzfelds passt | nur dieses Feld ist «kein Vorschlag» |
+
+So scheitert ein Upload nicht, wenn ein Feld zwischen Export und Import entfernt oder deaktiviert wurde. `wert` und
+`sicherheit` dürfen fehlen oder `null` sein; eine fehlende Sicherheit gilt als 0 (wie in `Rohvorschlag`). Vertraulichkeit
+übernimmt das Archiv wie heute nie vom Modell, sondern aus der Art.
+
+**Abbildung der Modellantwort auf das Format:**
+
+| Modellantwort | Vorschlagsdatei |
+| --- | --- |
+| Feld und gleichnamiger Eintrag in `sicherheit` | `wert` und `sicherheit` unter demselben Feldnamen |
+| `partnerUid`, `partnerIban`, `partnerEmail`, `qrReferenz`, `tags` | nur `wert`; eine `sicherheit` ist ein Formatfehler |
+| Zusatzfelder und Klassifikationen | `zusatz.<code>` und `klassifikationen.<code>` mit `wert` und `sicherheit` |
+| `steuerVorschlaege` | entfällt; das Kommando verwendet dieselbe Schemabildung wie das Archiv, übergibt ihr aber immer eine leere Liste von Steuerkategorien (bewusste Abweichung, 17.8), das Modell liefert sie also nicht |
+| Wert `null` | Feld mit `wert` = `null` oder weggelassen, gleichbedeutend |
+| `sicherheit` als Text, auch als leerer Text | Formatfehler |
+
+Andere Verluste gibt es nicht: Aus der Datei entsteht im Archiv derselbe `Rohvorschlag` wie aus der Modellantwort. Ein
+Test vergleicht beide, auch für einen Mandanten mit aktiven Steuerkategorien.
+
+**Verarbeitung:** Der geprüfte Vorschlag wird mit dem Dokument gespeichert (neues Changeset, Nummer bei Beginn der
+Umsetzung), nie in der Nutzlast eines Auftrags. `KiVorschlagHandler` liest Text und Swiss QR Code wie heute und übergibt
+den Rohvorschlag an `VorschlagNachbearbeitung`, statt `KiPort` aufzurufen; danach folgt der `DateinamenAbgleich`.
+`ki_verbrauch` erhält keinen Eintrag. Das gilt auch ohne KI-Freigabe des Mandanten, weil diese Freigabe den
+Modellaufruf des Archivs regelt. Dafür sind zwei Stellen anzupassen, die die Freigabe heute vorher prüfen:
+`VerarbeitungSpeichern` (reiht ohne Freigabe keinen Auftrag `KI_VORSCHLAG` ein) und `MetadatenExtraktion` (bricht ohne
+Freigabe vor der Nachbearbeitung ab). Ohne mitgelieferten Vorschlag bleibt beides wie heute.
+
+**Fehler und Wiederholung:** Status- und Versionsschutz des `KiVorschlagHandler` gelten unverändert: Hat ein Benutzer das
+Dokument inzwischen geändert oder bestätigt, trägt der Handler nichts ein. Ein Fehlversuch verwendet beim nächsten Versuch
+denselben gespeicherten Rohvorschlag. Nach dem letzten Fehlversuch geht das Dokument wie heute ohne Vorschlag in den
+Eingangskorb, auch mit `pdfa_fehlt`; der Rohvorschlag bleibt gespeichert, wird aber nicht von selbst nochmals angewendet.
+Scheitert schon die Verarbeitung davor, steht das Dokument auf `FEHLER`; nach einer erneuten Verarbeitung wird der
+gespeicherte Rohvorschlag verwendet.
+
+**Partner:** Heute behält `DateinamenAbgleich` UID, IBAN und E-Mail der KI, auch wenn der Name aus dem Dateinamen kommt,
+und `KiVorschlagSpeichern` gleicht alle vier Angaben ab. Bei einem mitgelieferten Vorschlag stammen die vier Angaben
+zusammen aus einer Quelle (17.5); Angaben der tieferen Quellen fallen weg. Ohne mitgelieferten Vorschlag bleibt es wie heute.
+
+**Herkunft:** Am Dokument steht, dass der Vorschlag lokal vorbereitet ist, samt Modellname; darauf beruhen Anzeige und
+getrennte Korrekturquote (17.6, 17.7). Je Feld trägt `herkunft` den Wert `LOKAL`, wenn der Wert aus dem Rohvorschlag
+stammt, und `DATEINAME` wie heute. Für Werte aus dem Swiss QR Code trägt `herkunft` heute nichts ein; `QR` kommt mit
+Spec 14. Wird vorher umgesetzt, bleibt das Feld ohne Angabe, nie mit `LOKAL`. Massgebend ist der tatsächlich übernommene
+Wert.
+
+**Rangfolge und Gegenbeispiele für die Tests:**
+
+| Fall | Ergebnis |
+| --- | --- |
+| Partner im Dateinamen, im QR-Code und im Vorschlag verschieden | Name aus dem Dateinamen, `herkunft` `DATEINAME`; UID, IBAN und E-Mail aus QR-Code und Vorschlag entfallen, der Abgleich verknüpft keinen anderen Kontakt |
+| Partner im QR-Code und im Vorschlag verschieden | Name und IBAN aus dem QR-Code, UID und E-Mail des Vorschlags entfallen |
+| Betrag im QR-Code und im Vorschlag verschieden | Betrag aus dem QR-Code, Sicherheit 1.0 |
+| Art seit dem Export deaktiviert | keine Art, Sicherheit 0; Zusatzfelder und Klassifikationen entfallen, übrige Felder bleiben |
+| Zusatzfeld seit dem Export entfernt | dieses Feld fehlt, Upload angenommen |
+| Unbekannte Eigenschaft in der Hülle | Upload abgelehnt, nichts angelegt |
+| Sicherheit fehlt | Feld «bitte prüfen» |
+| Datei schon vorhanden | `DUBLETTE`, Vorschlag verfällt, bestehendes Dokument unverändert |
+| PDF ohne PDF/A-Fassung | Eingangskorb mit `pdfa_fehlt` und Vorschlag, ohne QR-Werte |
+| Verarbeitung endgültig gescheitert | `FEHLER`, Vorschlag bleibt für die erneute Verarbeitung |
+| Übernahme des Vorschlags endgültig gescheitert, mit und ohne `pdfa_fehlt` | Eingangskorb ohne Vorschlag |
+| Benutzer ändert das Dokument vor der Übernahme | Änderung bleibt, Vorschlag wird nicht eingetragen |
+| Mandant mit aktiven Steuerkategorien | Vorschlag ohne Steuervorschläge, übrige Felder vollständig |
+
+**Ausgaben des Werkzeugs:** Der Bericht des bestehenden Drive-Imports nennt Pfade. Die neue Betriebsart nennt nur
+laufende Nummer, Status und Fehlercode; die Zuordnung der Nummer zur Datei steht in einer lokalen Protokolldatei mit
+Rechten 600.
+
+**Vertrauen:** Der Vorschlag ist eine Eingabe von aussen. Das Token vom Scope `import` erhält damit kein neues Recht:
+Es kann weder bestätigen noch archivieren, und die Werte erscheinen nur als Vorschlag. Texte werden wie andere
+Eingaben begrenzt und nur als Text dargestellt.
+
+**Qualität:** Auf den Macs steht Gemma 4 26B zur Verfügung, im Betrieb läuft Gemma 4 31B. Die Abnahme nach Spec 01
+gilt nur für den Betriebsstand und darf nicht auf das lokale Modell übertragen werden. Markiert werden nur Felder unter
+der Schwelle (17.6); ein falscher Wert mit hoher Sicherheit fällt darum nur durch die Herkunft «lokal vorbereitet» und
+die Durchsicht beim Bestätigen auf. Darum vergleicht Aufgabe 29.15 vor dem ersten echten Einsatz beide Modelle mit
+synthetischen Belegen aus `tools/golden_synth` und zählt dabei die falschen Werte über der Schwelle; der
+zurückgehaltene Teil des Golden-Datensatzes bleibt ausgeschlossen (ADR-012).
+
+**Was weiter Kosten verursacht:** Einbettungen für die Suche, Chat, Wissensbasis und der Steuer-Nachlauf laufen
+unverändert über Infomaniak. Steuervorschläge sind im Format v1 nicht enthalten.
+
+**Nutzen, vorläufig geschätzt:** Mit CHF 0.75 je Million Ausgabe-Tokens (Preisliste 08.11.2026, exkl. MWST) für alle
+Tokens und angenommenen 5'000 bis 10'000 Tokens je Beleg kosten 1'000 Belege CHF 3.75 bis 7.50. Gemessen ist das nicht.
+Die Tokens je Aufruf und Mandant speichert das Archiv bereits (Spec 01, 7.8); damit lässt sich der Nutzen später
+belegen.
+
+**Folgeänderungen mit der Umsetzung (29.12, 29.13):** ADR-006 (dritter Weg neben
+Vorschlag des Archivs und Generatoren), Spec 01, 2.5, 7.1 und 7.7, OpenAPI-Beschreibung, Benutzeranleitung und
+Bedrohungsmodell.
+
+**Abgelehnte Alternativen:**
+- **Generator-Schnittstelle mit ausgelesenen Werten:** archiviert ohne Bestätigung; ein Lesefehler wäre bis zum Ende
+  der Aufbewahrungsfrist gesperrt.
+- **Archiv ruft ein Modell auf dem Mac auf:** das Archiv hinge von einem privaten Gerät ab und bräuchte einen Weg ins
+  Heimnetz.
+- **PDF/A und Volltext lokal erzeugen und mitliefern:** das Archiv könnte die Fassung nicht mehr selbst verantworten.

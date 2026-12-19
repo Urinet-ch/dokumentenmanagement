@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki;
 
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.ki.application.KorrekturLernen;
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -76,15 +77,7 @@ class KiPartnerNachtragTest {
     @AfterEach
     void aufraeumen() throws SQLException {
         worker.shutdown();
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (String sql : List.of("delete from " + MANDANT.schema() + ".ki_beispiel where dokument_id = any (?)",
-                    "delete from " + MANDANT.schema() + ".dokument where id = any (?)")) {
-                try (PreparedStatement loeschen = verbindung.prepareStatement(sql)) {
-                    loeschen.setArray(1, verbindung.createArrayOf("uuid", dokumente.toArray()));
-                    loeschen.executeUpdate();
-                }
-            }
-        }
+        Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), dokumente);
     }
 
     @Test

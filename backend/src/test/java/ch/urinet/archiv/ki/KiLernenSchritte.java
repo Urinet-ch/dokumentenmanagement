@@ -24,6 +24,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.restassured.http.ContentType;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -41,6 +42,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Req 7.7, 7.9 und 7.10 (Aufgabe 3.3), im Mandanten {@code urinet}: Beleg verarbeiten, über die REST-API
@@ -79,7 +81,8 @@ public class KiLernenSchritte {
 
     @Angenommen("die Zähler der Korrekturquote sind abgelesen")
     public void zaehlerAblesen() {
-        for (String name : List.of("archiv.ki.feld.bestaetigt", "archiv.ki.feld.korrigiert")) {
+        for (String name : List.of("archiv.ki.feld.bestaetigt", "archiv.ki.feld.korrigiert",
+                "archiv.ki.lokal.feld.bestaetigt", "archiv.ki.lokal.feld.korrigiert")) {
             for (String feld : List.of("titel", "datum", "partnerName", "vertraulichkeit", "art")) {
                 zaehlerVorher.put(name + "/" + feld, zaehler(name, feld));
             }
@@ -156,6 +159,22 @@ public class KiLernenSchritte {
         laeufe.put(name, lauf);
     }
 
+    @Angenommen("der Beleg «{word}» hat einen lokalen Vorschlag")
+    public void lokalerVorschlag(String name) throws Exception {
+        String json = "{\"format\":\"urinet-vorschlag-v1\",\"sha256\":\"" + "0".repeat(64)
+                + "\",\"modell\":\"Test\",\"felder\":{\"art\":{\"wert\":\"KORRESPONDENZ\"},"
+                + "\"titel\":{\"wert\":\"Rechnung Büromaterial\"},\"datum\":{\"wert\":\"2026-03-10\"},"
+                + "\"partnerName\":{\"wert\":\"Muster Bürobedarf AG\"},"
+                + "\"partnerIban\":{\"wert\":\"CH4431999123000889012\"}}}";
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement update = verbindung.prepareStatement(
+                     "update m_urinet.dokument set lokaler_vorschlag = ?, lokales_modell = 'Test' where id = ?")) {
+            update.setString(1, json);
+            update.setObject(2, belege.get(name));
+            assertThat(update.executeUpdate()).isEqualTo(1);
+        }
+    }
+
     @Angenommen("der Beleg «{word}» wurde von «{word}» erfasst")
     public void erfasser(String name, String benutzer) throws Exception {
         hilfe.dokumentAendern(MANDANT, belege.get(name), "erstellt_von = '" + Testanmeldung.sub(benutzer) + "'");
@@ -217,6 +236,14 @@ public class KiLernenSchritte {
                 .as("korrigiert %s", feld).isEqualTo(korrigiert);
     }
 
+    @Dann("die lokale Korrekturquote zählt für «{word}» {int} Bestätigung(en) und {int} Korrektur(en)")
+    public void lokaleQuote(String feld, int bestaetigt, int korrigiert) {
+        assertThat(zaehler("archiv.ki.lokal.feld.bestaetigt", feld)
+                - zaehlerVorher.get("archiv.ki.lokal.feld.bestaetigt/" + feld)).isEqualTo(bestaetigt);
+        assertThat(zaehler("archiv.ki.lokal.feld.korrigiert", feld)
+                - zaehlerVorher.get("archiv.ki.lokal.feld.korrigiert/" + feld)).isEqualTo(korrigiert);
+    }
+
     @Dann("nennt «\\/q\\/metrics» die Korrekturquote für «{word}» zu jedem Feld des Vorschlags")
     public void quoteInMetriken(String mandant) {
         String metriken = given().when().get("/q/metrics").then().statusCode(200).extract().asString();
@@ -240,7 +267,7 @@ public class KiLernenSchritte {
 
     @Dann("der Aufruf des Sprachmodells für den Beleg «{word}» enthält das Korrekturbeispiel {string}")
     public void mitBeispiel(String name, String zeile) {
-        assertThat(aufruf(name)).contains("Korrekturbeispiele").contains(zeile);
+        assertThat(aufruf(name)).contains("Korrekturbeispiele").contains(zeile.replace("\"", "\\\""));
     }
 
     @Dann("der Aufruf des Sprachmodells für den Beleg «{word}» enthält kein Korrekturbeispiel")
@@ -259,12 +286,12 @@ public class KiLernenSchritte {
     }
 
     @After
-    public void aufraeumen() throws Exception {
-        schalter.setzen(null);
-        Testdokumente.loeschen(datenbank.get(), MANDANT, belege.values());
-        for (UUID id : kontakte.values()) {
-            hilfe.kontaktLoeschen(MANDANT, id);
-        }
+    public void aufraeumen() {
+        assertAll("KI-Lernen zurücksetzen",
+                () -> schalter.setzen(null),
+                () -> Testdokumente.loeschen(datenbank.get(), MANDANT, belege.values()),
+                () -> assertAll("Kontakte entfernen", kontakte.values().stream().<Executable>map(id -> () ->
+                        hilfe.kontaktLoeschen(MANDANT, id))));
         kontakte.clear();
         belege.clear();
     }

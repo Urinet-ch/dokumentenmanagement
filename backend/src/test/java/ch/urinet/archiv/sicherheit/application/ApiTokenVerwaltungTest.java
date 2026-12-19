@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnisPflege;
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,7 +46,8 @@ class ApiTokenVerwaltungTest {
                 return hash.equals("hash:" + geheimnis);
             }
         }, code -> Optional.of("m_" + code.wert()), new HashSperre(1, Duration.ZERO),
-                new BenutzerVerzeichnisPflege(null), Clock.fixed(Instant.parse(jetzt), ZoneOffset.UTC));
+                new BenutzerVerzeichnisPflege(null), Clock.fixed(Instant.parse(jetzt), ZoneOffset.UTC),
+                SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { })));
     }
 
     private Instant ablaufFuer(String jetzt, String tag) {
@@ -143,6 +145,11 @@ class ApiTokenVerwaltungTest {
 
         @Override
         public void anlegen(ApiClient client, String hash) {
+        }
+
+        @Override
+        public boolean hashErsetzen(String id, String erwarteterHash, String neuerHash) {
+            return false;
         }
 
         @Override

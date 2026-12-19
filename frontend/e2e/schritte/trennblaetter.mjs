@@ -80,7 +80,7 @@ Then(/^lädt der Browser das PDF «(.+)» herunter$/, async function (name) {
   assert.equal(tb.download.suggestedFilename(), name);
 });
 
-Then('ist die Seite «Trennblätter» ohne Überlauf und axe-Befund', async function () {
+Then('ist die Seite «Trennblätter» ohne Überlauf und Sichtbefund', async function () {
   await ohneUeberlaufUndAxe(this, 'trennblaetter', process.env.TRENNBLAETTER_BILDER);
 });
 

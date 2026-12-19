@@ -122,6 +122,12 @@ button {
     min-width: 2.75rem;
     padding: 0 0.5rem;
   }
+
+  .datei-verschieben {
+    width: 2.75rem;
+    height: 2.75rem;
+    --symbol-groesse: 12px;
+  }
 }
 
 .datei-ergebnis {

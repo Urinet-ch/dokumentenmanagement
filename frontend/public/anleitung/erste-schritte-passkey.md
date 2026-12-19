@@ -16,6 +16,6 @@ Sie können mehrere Passkeys einrichten, zum Beispiel für iPhone und Mac, und i
 Der Passkey genügt auch, wenn das Archiv bei einer wichtigen Änderung eine erneute Anmeldung verlangt. Mit einem eingerichteten Passkey gehen Passwort und Code nicht verloren: Passwort und Authenticator-App bleiben als Rückfall gültig.
 
 ## Gerät verloren oder Passkey geht nicht mehr
-Melden Sie sich mit Passwort und Code an und entfernen Sie den Passkey in der Kontoverwaltung («Mein Konto», «Passkeys verwalten»). Haben Sie auch Passwort oder Authenticator-App nicht mehr, wenden Sie sich an eine Inhaberin oder einen Inhaber Ihres Mandanten. Sie oder er setzt Ihren Zugang zurück und löscht dabei auf Wunsch Ihre Passkeys. Danach melden Sie sich mit Passwort und Code neu an und richten bei Bedarf einen neuen Passkey ein.
+Melden Sie sich mit Passwort und Code an und entfernen Sie den Passkey in der Kontoverwaltung («Mein Konto», «Passkeys verwalten»). Haben Sie auch Passwort oder Authenticator-App nicht mehr, wenden Sie sich an eine Inhaberin oder einen Inhaber Ihres Mandanten. «Zugang zurücksetzen» und «Reaktivieren» entfernen alle bisherigen Zugangsdaten, einschliesslich Passkeys, und beenden Ihre Sitzungen. Richten Sie den Zugang über die neue Einladung ein; danach können Sie bei Bedarf wieder einen Passkey einrichten.
 
 > **Hinweis:** Ein Passkey gehört zur Internetadresse des Archivs. Wechselt das Archiv auf eine neue Adresse, gelten die bisherigen Passkeys nicht mehr. Melden Sie sich dann mit Passwort und Code an und richten Sie die Passkeys neu ein.

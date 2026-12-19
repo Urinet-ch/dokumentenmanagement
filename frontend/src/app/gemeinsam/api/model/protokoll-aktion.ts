@@ -39,6 +39,7 @@ export const ProtokollAktion = {
     RolleZuweisen: 'ROLLE_ZUWEISEN',
     BenutzerAntrag: 'BENUTZER_ANTRAG',
     BenutzerAbweichung: 'BENUTZER_ABWEICHUNG',
+    BenutzerVorgangGeklaert: 'BENUTZER_VORGANG_GEKLAERT',
     ChatBewertungExport: 'CHAT_BEWERTUNG_EXPORT',
     WissenFreigeschaltet: 'WISSEN_FREIGESCHALTET',
     WissenAbgeschaltet: 'WISSEN_ABGESCHALTET',
@@ -50,6 +51,12 @@ export const ProtokollAktion = {
     SteuerMarkierungAendern: 'STEUER_MARKIERUNG_AENDERN',
     SteuerMarkierungBestaetigen: 'STEUER_MARKIERUNG_BESTAETIGEN',
     SteuerMarkierungAblehnen: 'STEUER_MARKIERUNG_ABLEHNEN',
+    SchluesselAnlegen: 'SCHLUESSEL_ANLEGEN',
+    SchluesselAendern: 'SCHLUESSEL_AENDERN',
+    SchluesselWiderruf: 'SCHLUESSEL_WIDERRUF',
+    SchluesselRotation: 'SCHLUESSEL_ROTATION',
+    SchluesselPruefungFehlgeschlagen: 'SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN',
+    Wiederherstellung: 'WIEDERHERSTELLUNG',
 } as const;
 export type ProtokollAktion = typeof ProtokollAktion[keyof typeof ProtokollAktion];
 

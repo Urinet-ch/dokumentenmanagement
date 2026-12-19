@@ -11,7 +11,8 @@ Funktionalität: Stapel in der Web-App
     Und ich bin als «treuhaender» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Stapel» wähle
     Dann zeigt die Stapel-Seite den leeren Zustand
-    Und ist die Seite «Stapel» ohne Überlauf und axe-Befund
+    Und ist die Seite «Stapel» ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |

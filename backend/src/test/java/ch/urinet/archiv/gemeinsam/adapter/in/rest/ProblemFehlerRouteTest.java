@@ -25,37 +25,62 @@ class ProblemFehlerRouteTest {
             MemorySize.of(10 * MB));
 
     @Test
-    void uploadGiltBisZurGesamtgrenze() {
-        assertThat(route.grenze("multipart/form-data; boundary=x")).isEqualTo(500 * MB);
-        assertThat(route.grenze(" Multipart/Form-Data;boundary=x")).isEqualTo(500 * MB);
+    void uploadPfadeGeltenBisZurGesamtgrenze() {
+        assertThat(route.grenze("POST", "/api/v1/dokumente", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente", " Multipart/Form-Data;boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente/generator", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/api/v1/importe/crm", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/api/v1/wissensentwuerfe/import", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/public/v1/erfassung/dokumente", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
+        assertThat(route.grenze("POST", "/api/v1/public/v1/erfassung/dokumente", "multipart/form-data; boundary=x"))
+                .isEqualTo(500 * MB);
     }
 
     @Test
-    void alleAnderenAnfragenNurBisZurKleinenGrenze() {
-        assertThat(route.grenze("application/json")).isEqualTo(10 * MB);
-        assertThat(route.grenze("application/octet-stream")).isEqualTo(10 * MB);
-        assertThat(route.grenze("multipart/mixed; boundary=x")).isEqualTo(10 * MB);
-        assertThat(route.grenze(null)).isEqualTo(10 * MB);
+    void alleAnderenPfadeNurBisZurKleinenGrenze() {
+        assertThat(route.grenze("POST", "/api/v1/kontakte", "multipart/form-data; boundary=x"))
+                .isEqualTo(10 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente/123/datei", "multipart/form-data; boundary=x"))
+                .isEqualTo(10 * MB);
+        assertThat(route.grenze("GET", "/api/v1/dokumente", "multipart/form-data; boundary=x"))
+                .isEqualTo(10 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente", "application/json")).isEqualTo(10 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente", "application/octet-stream")).isEqualTo(10 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente", "multipart/mixed; boundary=x")).isEqualTo(10 * MB);
+        assertThat(route.grenze("POST", "/api/v1/dokumente", null)).isEqualTo(10 * MB);
     }
 
     @Test
     void dieKleinereGrenzeGewinnt() {
-        ProblemFehlerRoute knapp = new ProblemFehlerRoute(Optional.of(MemorySize.of(MB)), MemorySize.of(10 * MB));
-        assertThat(knapp.grenze("application/json")).isEqualTo(MB);
+        ProblemFehlerRoute knapp = new ProblemFehlerRoute(Optional.of(MemorySize.of(MB)),
+                MemorySize.of(10 * MB));
+        assertThat(knapp.grenze("POST", "/api/v1/dokumente", "multipart/form-data; boundary=x")).isEqualTo(MB);
+        assertThat(knapp.grenze("POST", "/api/v1/kontakte", "application/json")).isEqualTo(MB);
     }
 
     @Test
     void vorDerResourceAbgelehnteSchluesselpruefungLiefert429MitRetryAfterUndGrund() {
-        pruefen429(new ZuVieleAnfragen(ZuVieleAnfragen.Grund.SCHLUESSELPRUEFUNG, 2));
+        pruefen429(new ZuVieleAnfragen(ZuVieleAnfragen.Grund.SCHLUESSELPRUEFUNG, 2), "SCHLUESSELPRUEFUNG", "2");
     }
 
     @Test
     void vonDerAnmeldungVerpackteSchluesselpruefungLiefert429MitRetryAfterUndGrund() {
         pruefen429(new AuthenticationCompletionException(
-                new ZuVieleAnfragen(ZuVieleAnfragen.Grund.SCHLUESSELPRUEFUNG, 2)));
+                new ZuVieleAnfragen(ZuVieleAnfragen.Grund.SCHLUESSELPRUEFUNG, 2)), "SCHLUESSELPRUEFUNG", "2");
     }
 
-    private void pruefen429(Throwable fehler) {
+    @Test
+    void uploadKontingentLiefert429MitRetryAfterUndProblemgrund() {
+        pruefen429(new ZuVieleAnfragen(ZuVieleAnfragen.Grund.UPLOADS, 3600), "UPLOADS", "3600");
+    }
+
+    private void pruefen429(Throwable fehler, String grund, String retryAfter) {
         AtomicInteger status = new AtomicInteger();
         AtomicReference<String> body = new AtomicReference<>();
         Map<String, String> headers = new HashMap<>();
@@ -85,9 +110,9 @@ class ProblemFehlerRouteTest {
         route.ueberlastet(kontext);
 
         assertThat(status).hasValue(429);
-        assertThat(headers).containsEntry("Retry-After", "2");
+        assertThat(headers).containsEntry("Retry-After", retryAfter);
         assertThat(body.get()).contains("\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"",
-                "\"grund\":\"SCHLUESSELPRUEFUNG\"");
+                "\"grund\":\"" + grund + "\"");
     }
 
     interface Antwort {

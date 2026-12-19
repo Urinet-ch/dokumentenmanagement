@@ -1,6 +1,7 @@
 package ch.urinet.archiv.gemeinsam;
 
 import ch.urinet.archiv.SzenarienShards;
+import ch.urinet.archiv.sicherheit.EndpunktWaechterTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -11,6 +12,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -27,10 +30,159 @@ class NurSpecTest {
 
     private static final Path REPO = GemeinsamSchritte.REPO;
     private static final Path SKRIPT = REPO.resolve(".github/scripts/nur-spec.py");
+    private static final Path ENDPOINT_INVENTAR = REPO.resolve("docs/sicherheit/endpunkt-inventar.md");
     private static final String NULL = "0".repeat(40);
+    private static final Set<String> RESSOURCEN_MIT_DOKUMENTDATEN = Set.of(
+            "AenderungFeedResource", "ChatAuswertungResource", "ChatResource", "DokumentGeneratorResource",
+            "DokumentResource", "DokumentUploadResource", "DokumentVorschauResource", "DublettenResource",
+            "EingangskorbResource", "ExportResource", "LueckenberichtResource", "OeffentlicherChatResource",
+            "OeffentlicherWissenschatResource", "PruefsummenResource",
+            "StapelResource", "SteuerExportResource", "SteuerJahresfreigabeResource", "SteuerMappeResource",
+            "SteuerMarkierungResource",
+            "SteuerMappeStatusResource", "SteuerNachlaufResource", "SteuerUebersichtResource", "SucheResource",
+            "VollstaendigkeitResource", "WebseitenLesenResource", "WissenEntwurfResource",
+            "WissenExportResource", "WissenImportResource", "WissenIngestResource", "WissenLintResource",
+            "WissensquelleResource", "WissensquellenResource", "WissensseiteResource", "BelegnummerAliasResource");
+    private static final Set<String> RESSOURCEN_OHNE_DOKUMENTDATEN = Set.of(
+            "ApiTokenResource", "ArtKlassifikationResource", "BrandingResource", "FunktionenResource", "ImportResource",
+            "KonfigurationVersionResource", "MailAbsenderResource", "MandantEinstellungenResource", "RollenResource",
+            "StartseiteResource", "TrennblattResource", "WissenEinstellungenResource");
+    private static final Set<String> RESSOURCEN_GEMISCHT = Set.of(
+            "BenutzerResource", "DokumentartResource", "KlassifikationResource", "KontaktResource",
+            "KonfigurationsdateiResource", "ProtokollResource", "QuellenResource", "RegelResource",
+            "WebseitenErfassungResource");
+
+    private record Endpunkt(String methode, String pfad) {
+    }
+
+    private static final Map<Endpunkt, String> LAUFZEITTEST_NACH_ENDPUNKT = Map.ofEntries(
+            Map.entry(new Endpunkt("GET", "/api/v1/berichte/luecken"),
+                    "`RegelnSchritte (@req-5.4)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/chat/auswertung"),
+                    "`chat/chat-auswertung.feature (@req-15.5)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/chat/auswertung/export"),
+                    "`chat/chat-auswertung.feature (@req-15.5, @req-15.6); "
+                            + "chat/chat-steuer-bewertung.feature (@req-15.6)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/dokumente"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}/datei"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/steuer-markierungen"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/dokumente/{id}/steuer-markierungen/mehrfach"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/ablehnen"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/wissen-ingest"),
+                    "`wissen/ingest.feature (@req-5.2, @req-5.7, @req-20.11)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/pruefsummen"),
+                    "`QuellenSchritte (@req-10.6)`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/dokumente/{id}/wissensquelle"),
+                    "`wissen/markierung.feature (@req-20.3)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/kontakte"),
+                    "`kontakt/kontakte.feature (@req-2.6, @req-1.2); "
+                            + "kontakt/kontakte-pflegen.feature (@req-17.5)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/kontakte"),
+                    "`kontakt/kontakte.feature (@req-2.18); kontakt/kontakte-pflegen.feature (@req-2.18)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/kontakte/liste"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.3, @req-17.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/kontakte/{kontaktId}"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.3, @req-17.5)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/kontakte/{kontaktId}"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.6, @req-17.10)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/kontakte/{kontaktId}/aktiv"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.6, @req-17.10, @req-17.15)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/kontakte/{kontaktId}/inaktiv"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.6, @req-17.10, @req-17.11)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/kontakte/{kontaktId}/verweise"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.3, @req-17.6)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/kontakte/{kontaktId}/zusammenfuehren"),
+                    "`kontakt/kontakte-pflegen.feature (@req-17.6, @req-17.7, @req-17.10)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/quellen"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/quellen/{code}/laeufe"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/vollstaendigkeit"),
+                    "`VollstaendigkeitResourceTest.rechtePersistenzUndProtokollierung`"),
+            Map.entry(new Endpunkt("PUT", "/api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}"),
+                    "`VollstaendigkeitResourceTest.rechtePersistenzUndProtokollierung`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}"),
+                    "`VollstaendigkeitResourceTest.rechtePersistenzUndProtokollierung`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissen/quellen"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/wissensquelle"),
+                    "`wissen/markierung.feature (@req-20.3)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/wissensbasis/exporte"),
+                    "`wissen/adapter/out/okf/OkfExportDatenTest`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensbasis/exporte/{id}"),
+                    "`wissen/adapter/out/okf/OkfExportDatenTest`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/wissensentwuerfe/{id}/neu-pruefen"),
+                    "`WissenImportSchritte (@req-19.29)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/versionen"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/versionen/{nummer}"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/diff"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/eingehend"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/webseitenfreigabe"),
+                    "`konfiguration/MandantenIsolationTest.wissensseitenBleibenBeimMandantenAusDerAnmeldung`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/wissensseiten/{id}/webseitenfreigabe"),
+                    "`konfiguration/MandantenIsolationTest.wissensseitenBleibenBeimMandantenAusDerAnmeldung`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/steuerjahre/{jahr}/mappen"),
+                    "`steuerunterlagen/mappe.feature (@req-6.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/mappen/{id}"),
+                    "`steuerunterlagen/mappe.feature (@req-6.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/mappen/{id}/download"),
+                    "`steuerunterlagen/mappe.feature (@req-6.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuer-mappen/{id}"),
+                    "`steuerunterlagen/mappe.feature (@req-6.5)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/steuer/uebersicht/{jahr}/mehrfach"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/csv"),
+                    "`steuerunterlagen/steuer-uebersicht-pwa.feature (@req-5.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/xlsx"),
+                    "`steuerunterlagen/steuer-uebersicht-pwa.feature (@req-5.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/exporte"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/exporte"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/exporte/{id}"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/exporte/{id}/datei"),
+                    "`export/jahresexport.feature (@req-7.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensbasis/log"),
+                    "`WissenLesenSchritte (@req-3.1)`"));
+
+    private static final String ALLGEMEINER_LAUFZEITTEST =
+            "`konfiguration/MandantenIsolationTest.alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung`";
 
     @TempDir
     Path tmp;
+
+    @Test
+    void anleitungenVerwendenDieSecretDateienFuerMandantenkommandos() throws IOException {
+        for (String datei : List.of("README.md", "docs/betrieb/wechsel-stufe-b.md",
+                "docs/betrieb/privater-mandant-go.md", "docs/betrieb/mandantenabbau.md")) {
+            String anleitung = Files.readString(REPO.resolve(datei));
+            assertThat(anleitung).as(datei)
+                    .contains("-Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis",
+                            "-Darchiv.kommando.api-token-aktiv=false",
+                            "-v \"<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro\"",
+                            "-v \"<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro\"");
+        }
+    }
 
     @Test
     void specUndDocsAlsMarkdownSindNurSpec() throws Exception {
@@ -188,9 +340,14 @@ class NurSpecTest {
     void ciLaeuftAufPushUndSpecPruefungenImmer() throws IOException {
         String ci = Files.readString(REPO.resolve(".github/workflows/ci.yml"), StandardCharsets.UTF_8);
         assertThat(ci).contains("\n  push:\n    branches: [main]\n");
+        String bedingung = "    if: github.event_name != 'pull_request' "
+                + "|| github.event.action == 'ready_for_review' || !github.event.pull_request.draft\n";
+        Matcher art = Pattern.compile("\n  art:\n(.*?)\n  [a-z]+:\n", Pattern.DOTALL).matcher(ci);
+        assertThat(art.find()).isTrue();
+        assertThat(art.group(1)).contains(bedingung);
         Matcher spec = Pattern.compile("\n  spec:\n(.*?)\n  [a-z]+:\n", Pattern.DOTALL).matcher(ci);
         assertThat(spec.find()).isTrue();
-        assertThat(spec.group(1)).contains("    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n")
+        assertThat(spec.group(1)).contains(bedingung)
                 .doesNotContain("needs:", "outputs.nur-spec");
         assertThat(ci).contains("git show \"$stand:.github/scripts/nur-spec.py\"")
                 .doesNotContain("python3 .github/scripts/nur-spec.py");
@@ -198,7 +355,6 @@ class NurSpecTest {
 
     /** Hilfsklassen, die Specs lesen: Nutzer ohne Eintrag in SPEC_TESTS nur mit Grund. */
     private static final java.util.Map<String, String> NUTZER_AUSSERHALB = java.util.Map.of(
-            "EinstellungsInventarTest", "ReqAbdeckungTest",
             // Cucumber-Schritt und KonfigurationSeedTest nutzen die Tabelle; der alte Name bleibt als CI-Kompatibilität
             // in SPEC_TESTS und erbt die Prüfungen aus KonfigurationSeedTest.
             "DokumentartSchritte", "DokumentartSeedTest",
@@ -213,11 +369,13 @@ class NurSpecTest {
     private static final java.util.Map<String, String> OHNE_MARKDOWN = java.util.Map.of(
             "FehlerInjektionTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)",
             "PublicVertragTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)",
+            "RestEingabeGrenzenTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)",
             "WorkflowSecretsTest", "docs/betrieb/secretformate-workflow.diff (Deploy-Vorschlag)");
 
     /**
      * Jede Testklasse mit einem Pfad nach .kiro/ oder docs/ steht in SPEC_TESTS; ist sie keine Testklasse (Hilfstyp wie
      * StammdatenTabelle, ReqAbdeckung), dann jeder ihrer Nutzer, ausser er steht mit Gegenstück in NUTZER_AUSSERHALB.
+     * Für eine Testklasse zählt nur ein Gegenstück, das alle ihre Prüfungen erbt: Ein Teil davon genügt nicht.
      * Sonst liefe ein neuer Spec-Test bei reinen Spec-Anpassungen nie (Review 13.11.2026).
      */
     @Test
@@ -255,7 +413,222 @@ class NurSpecTest {
             assertThat(nutzer).as("Nutzer von " + klasse).isNotEmpty().allSatisfy(n -> assertThat(
                     specTests.contains(n) || specTests.contains(NUTZER_AUSSERHALB.get(n)))
                     .as(n + " nutzt " + klasse + ", ist aber nicht in SPEC_TESTS").isTrue());
+            assertThat(nutzer.stream().filter(n -> n.endsWith("Test") && !specTests.contains(n)).toList())
+                    .as("Testklassen mit " + klasse + " ausserhalb von SPEC_TESTS").allSatisfy(n ->
+                            assertThat(quellen.get(NUTZER_AUSSERHALB.get(n))).contains("extends " + n + " "));
         }
+    }
+
+    /** Auch die Prüfskripte, die docs/ gegen den Code halten, laufen bei reinen Dokument-PRs. */
+    @Test
+    void dokumentPruefskripteLaufenImmer() throws IOException {
+        String ci = Files.readString(REPO.resolve(".github/workflows/ci.yml"), StandardCharsets.UTF_8);
+        Matcher job = Pattern.compile("\n  pruefwerkzeuge:\n(.*?)\n  [a-z-]+:\n", Pattern.DOTALL).matcher(ci);
+        assertThat(job.find()).isTrue();
+        assertThat(job.group(1)).contains("python3 tools/pruefe_betriebsverweise.py",
+                        "python3 tools/pruefe_regressionstest_zuordnung.py", "python3 tools/pruefe_kennzahlen_doku.py",
+                        "bash deploy/backup/test/restore-uebung-lokal-test.sh")
+                .doesNotContain("outputs.nur-spec", "    if:", "continue-on-error");
+    }
+
+    @Test
+    void endpunktInventarStimmtMitRessourcenUeberein() throws IOException {
+        List<EndpunktWaechterTest.InventarEndpunkt> endpunkte = EndpunktWaechterTest.inventarEndpunkte();
+        assertThat(endpunkte).as("REST-Endpunkte unter /api/v1 und /public/v<n>").isNotEmpty();
+        assertThat(endpunkte.stream().map(e -> e.methode() + " " + e.pfad()).distinct())
+                .as("doppelte REST-Endpunkte").hasSameSizeAs(endpunkte);
+        assertThat(RESSOURCEN_MIT_DOKUMENTDATEN).doesNotContainAnyElementsOf(RESSOURCEN_OHNE_DOKUMENTDATEN);
+        assertThat(RESSOURCEN_GEMISCHT).doesNotContainAnyElementsOf(RESSOURCEN_MIT_DOKUMENTDATEN)
+                .doesNotContainAnyElementsOf(RESSOURCEN_OHNE_DOKUMENTDATEN);
+        Set<String> bekannteRessourcen = Stream.of(RESSOURCEN_MIT_DOKUMENTDATEN, RESSOURCEN_OHNE_DOKUMENTDATEN,
+                        RESSOURCEN_GEMISCHT).flatMap(Set::stream).collect(java.util.stream.Collectors.toSet());
+        assertThat(endpunkte.stream().map(EndpunktWaechterTest.InventarEndpunkt::ressource).distinct().toList())
+                .as("jede Ressource braucht eine explizite Vertraulichkeitszuordnung")
+                .containsExactlyInAnyOrderElementsOf(bekannteRessourcen);
+        for (String ressource : RESSOURCEN_GEMISCHT) {
+            assertThat(endpunkte.stream().filter(e -> e.ressource().equals(ressource))
+                    .map(e -> bearbeitetDokumentdaten(ressource, new Endpunkt(e.methode(), e.pfad())))
+                    .distinct().toList()).as(ressource + " hat Operationen beider Kategorien")
+                    .containsExactlyInAnyOrder(true, false);
+        }
+
+        String erwartet = endpunktInventar(endpunkte);
+        if (Boolean.getBoolean("archiv.endpunkt-inventar.generieren")) {
+            Files.createDirectories(ENDPOINT_INVENTAR.getParent());
+            Files.writeString(ENDPOINT_INVENTAR, erwartet, StandardCharsets.UTF_8);
+            return;
+        }
+        String abgelegt = Files.readString(ENDPOINT_INVENTAR, StandardCharsets.UTF_8);
+        assertThat(inventarKopf(abgelegt)).as("Inventarkopf weicht ab").isEqualTo(inventarKopf(erwartet));
+        List<String> abgelegteZeilen = inventarZeilen(abgelegt);
+        assertThat(abgelegteZeilen.stream().map(NurSpecTest::inventarSortierschluessel).toList())
+                .as("Die Inventarzeilen müssen nach Pfad und Methode sortiert sein").isSorted();
+        String diff = inventarDiff(abgelegteZeilen, inventarZeilen(erwartet));
+        assertThat(diff).as("Inventar weicht ab; nur abweichende Zeilen:\n%s", diff).isEmpty();
+    }
+
+    @Test
+    void endpunktInventarHatFuerJedeRessourceRechteUndNachweis() {
+        assertThat(EndpunktWaechterTest.class.getDeclaredMethods())
+                .anyMatch(m -> m.getName().equals("jederEndpunktFragtDieRegelAb")
+                        && m.isAnnotationPresent(Test.class));
+        assertThat(EndpunktWaechterTest.inventarEndpunkte()).allSatisfy(e -> {
+            assertThat(e.rechte()).as(e.methode() + " " + e.pfad() + " Rechteprüfung").isNotBlank();
+            assertThat(e.mandantenbezug()).as(e.methode() + " " + e.pfad() + " Mandantenbezug").isNotBlank();
+        });
+        Set<Endpunkt> endpunkte = EndpunktWaechterTest.inventarEndpunkte().stream()
+                .map(e -> new Endpunkt(e.methode(), e.pfad())).collect(java.util.stream.Collectors.toSet());
+        assertThat(endpunkte).containsAll(LAUFZEITTEST_NACH_ENDPUNKT.keySet());
+        EndpunktWaechterTest.inventarEndpunkte().forEach(e -> {
+            Endpunkt endpunkt = new Endpunkt(e.methode(), e.pfad());
+            String test = laufzeittest(endpunkt);
+            String vertraulichkeit = vertraulichkeit(e.ressource(), endpunkt, test);
+            boolean dokumentdaten = bearbeitetDokumentdaten(e.ressource(), endpunkt);
+            assertThat(vertraulichkeit.startsWith("`geprüft in "))
+                    .as(endpunkt.methode() + " " + endpunkt.pfad()).isEqualTo(dokumentdaten && test != null);
+            assertThat(vertraulichkeit.equals("`Lücke: kein Laufzeittest`"))
+                    .as(endpunkt.methode() + " " + endpunkt.pfad()).isEqualTo(dokumentdaten && test == null);
+            assertThat(vertraulichkeit.equals("`keine Dokumentinhalte`"))
+                    .as(endpunkt.methode() + " " + endpunkt.pfad()).isEqualTo(!dokumentdaten);
+        });
+    }
+
+    @Test
+    void zugeordneteVertraulichkeitstestsExistieren() throws IOException {
+        List<String> testklassen;
+        try (Stream<Path> dateien = Files.walk(REPO.resolve("backend/src/test/java"))) {
+            testklassen = dateien.filter(p -> p.toString().endsWith(".java"))
+                    .map(p -> p.getFileName().toString().replace(".java", "")).toList();
+        }
+        Stream.concat(LAUFZEITTEST_NACH_ENDPUNKT.values().stream(), Stream.of(ALLGEMEINER_LAUFZEITTEST))
+                .flatMap(test -> testPfade(test).stream()).forEach(pfad -> {
+            if (pfad.endsWith(".feature") || pfad.contains(".feature/")) {
+                assertThat(Files.exists(REPO.resolve("backend/src/test/resources/features").resolve(pfad)))
+                        .as("Feature " + pfad).isTrue();
+            } else {
+                String klasse = pfad.substring(pfad.lastIndexOf('/') + 1).split("\\.", 2)[0];
+                assertThat(testklassen).as("Testklasse " + klasse).contains(klasse);
+            }
+        });
+    }
+
+    @Test
+    void mehrereLaufzeitnachweiseWerdenEinzelnAusgewiesen() {
+        Endpunkt export = new Endpunkt("POST", "/api/v1/chat/auswertung/export");
+        String test = LAUFZEITTEST_NACH_ENDPUNKT.get(export);
+        assertThat(testPfade(test)).containsExactly("chat/chat-auswertung.feature",
+                "chat/chat-steuer-bewertung.feature");
+        assertThat(vertraulichkeit("ChatAuswertungResource", export, test))
+                .isEqualTo("`geprüft in chat/chat-auswertung.feature, chat/chat-steuer-bewertung.feature`");
+    }
+
+    private static String endpunktInventar(List<EndpunktWaechterTest.InventarEndpunkt> endpunkte) {
+        StringBuilder markdown = new StringBuilder("""
+                # Inventar der REST-Endpunkte
+
+                Aus Produktions-JAX-RS-Ressourcen generiert. Der Wächter prüft statische Rechte-Markierungen, nicht die
+                Laufzeitdurchsetzung. «Test» nennt zugeordnete Laufzeitnachweise für die konkrete Operation; `Lücke`
+                bedeutet, dass dafür kein solcher Nachweis zugeordnet ist. Die Lücken werden in B3 (Aufgabe 43.3)
+                geprüft. «geprüft in» bezeichnet zugeordnete Laufzeittests, nicht zwingend einen Nachweis der
+                Vertraulichkeit: In 43.3 jede solche Zeile und den Inhalt der Tests einzeln daraufhin prüfen.
+                Der Sammeltest `MandantenIsolationTest.alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung`
+                prüft unangemeldete Aufrufe und belegt nur die Authentifizierungsmarkierung, nicht Rollen,
+                Mandantentrennung oder Vertraulichkeit je Endpunkt.
+                Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` starten.
+
+                | Pfad | Methode | Ressource | Rechteprüfung | Mandantenbezug | Vertraulichkeit | Test |
+                | --- | --- | --- | --- | --- | --- | --- |
+                """);
+        for (EndpunktWaechterTest.InventarEndpunkt e : endpunkte) {
+            Endpunkt endpunkt = new Endpunkt(e.methode(), e.pfad());
+            String test = laufzeittest(endpunkt);
+            if (!RESSOURCEN_MIT_DOKUMENTDATEN.contains(e.ressource())
+                    && !RESSOURCEN_OHNE_DOKUMENTDATEN.contains(e.ressource())
+                    && !RESSOURCEN_GEMISCHT.contains(e.ressource())) {
+                throw new IllegalStateException("Keine Vertraulichkeitszuordnung für " + e.ressource());
+            }
+            String vertraulichkeit = vertraulichkeit(e.ressource(), endpunkt, test);
+            markdown.append("| `").append(e.pfad()).append("` | `").append(e.methode()).append("` | `")
+                    .append(e.ressource()).append("` | ").append(e.rechte()).append(" | ")
+                    .append(e.mandantenbezug()).append(" | ").append(vertraulichkeit)
+                    .append(" | ").append(test == null ? "`Lücke`" : test)
+                    .append(" |")
+                    .append(System.lineSeparator());
+        }
+        return markdown.toString();
+    }
+
+    private static String laufzeittest(Endpunkt endpunkt) {
+        return LAUFZEITTEST_NACH_ENDPUNKT.getOrDefault(endpunkt, ALLGEMEINER_LAUFZEITTEST);
+    }
+
+    private static String vertraulichkeit(String ressource, Endpunkt endpunkt, String test) {
+        boolean dokumentdaten = bearbeitetDokumentdaten(ressource, endpunkt);
+        if (!dokumentdaten) {
+            return "`keine Dokumentinhalte`";
+        }
+        if (test == null) {
+            return "`Lücke: kein Laufzeittest`";
+        }
+        return "`geprüft in " + String.join(", ", testPfade(test)) + "`";
+    }
+
+    private static List<String> testPfade(String test) {
+        return Arrays.stream(test.substring(1, test.length() - 1).split("; "))
+                .map(eintrag -> eintrag.split(" \\(", 2)[0]).toList();
+    }
+
+    private static boolean bearbeitetDokumentdaten(String ressource, Endpunkt endpunkt) {
+        return switch (ressource) {
+            case "KontaktResource" -> endpunkt.pfad().endsWith("/verweise")
+                    || endpunkt.pfad().endsWith("/zusammenfuehren");
+            case "BenutzerResource" -> endpunkt.methode().equals("GET")
+                    && endpunkt.pfad().endsWith("/loeschvorschau");
+            case "DokumentartResource" -> endpunkt.methode().equals("DELETE");
+            case "KlassifikationResource" -> endpunkt.methode().equals("DELETE");
+            case "ProtokollResource" -> endpunkt.methode().equals("GET")
+                    && endpunkt.pfad().equals("/api/v1/protokoll");
+            case "QuellenResource" -> endpunkt.methode().equals("GET");
+            case "KonfigurationsdateiResource" -> endpunkt.methode().equals("POST")
+                    || (endpunkt.methode().equals("PUT") && endpunkt.pfad().equals("/api/v1/konfiguration"));
+            case "RegelResource" -> Set.of("POST", "PATCH").contains(endpunkt.methode());
+            case "WebseitenErfassungResource" -> !endpunkt.pfad().endsWith("/dokumentarten")
+                    && !endpunkt.pfad().contains("/bearbeiter/");
+            default -> {
+                if (RESSOURCEN_GEMISCHT.contains(ressource)) {
+                    throw new IllegalStateException("Gemischte Ressource ohne Zuordnung: " + ressource);
+                }
+                yield RESSOURCEN_MIT_DOKUMENTDATEN.contains(ressource);
+            }
+        };
+    }
+
+    private static String inventarKopf(String inventar) {
+        int ersteZeile = inventar.indexOf("| `");
+        return ersteZeile < 0 ? inventar : inventar.substring(0, ersteZeile);
+    }
+
+    private static List<String> inventarZeilen(String inventar) {
+        return inventar.lines().filter(zeile -> zeile.startsWith("| `")).toList();
+    }
+
+    private static String inventarSortierschluessel(String zeile) {
+        Matcher spalten = Pattern.compile("^\\| `([^`]*)` \\| `([^`]*)` \\|").matcher(zeile);
+        assertThat(spalten.find()).as("Endpunktzeile: %s", zeile).isTrue();
+        return spalten.group(1) + "\t" + spalten.group(2);
+    }
+
+    private static String inventarDiff(List<String> abgelegt, List<String> erwartet) {
+        List<String> nochErwartet = new ArrayList<>(erwartet);
+        List<String> entfernte = new ArrayList<>();
+        for (String zeile : abgelegt) {
+            if (!nochErwartet.remove(zeile)) {
+                entfernte.add("- " + zeile);
+            }
+        }
+        List<String> hinzugefuegte = nochErwartet.stream().map(zeile -> "+ " + zeile).toList();
+        return java.util.stream.Stream.concat(entfernte.stream(), hinzugefuegte.stream())
+                .collect(java.util.stream.Collectors.joining(System.lineSeparator()));
     }
 
     @Test

@@ -51,18 +51,19 @@ public class SchemaSchritte {
                 .contains(a, b, c);
     }
 
-    @Und("das Schema «{word}» enthält nur die Tabellen «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}» und «{word}»")
+    @Und("das Schema «{word}» enthält nur die Tabellen «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}», «{word}» und «{word}»")
     public void nurTabellen(String schema, String a, String b, String c, String d, String e, String f, String g,
-                            String h, String i, String j, String k) throws SQLException {
+                            String h, String i, String j, String k, String l, String m, String n, String o, String p)
+            throws SQLException {
         assertThat(abfragen("select table_name from information_schema.tables where table_schema = ?", schema))
-                .containsExactlyInAnyOrder(a, b, c, d, e, f, g, h, i, j, k);
+                .containsExactlyInAnyOrder(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p);
     }
 
-    @Und("das Schema «{word}» enthält keine Sequenz ausser «{word}»")
-    public void sequenzen(String schema, String erlaubt) throws SQLException {
+    @Und("das Schema «{word}» enthält nur die Sequenzen «{word}» und «{word}»")
+    public void sequenzen(String schema, String a, String b) throws SQLException {
         assertThat(abfragen("select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace"
                 + " where c.relkind = 'S' and n.nspname = ?", schema))
-                .containsOnly(erlaubt);
+                .containsExactlyInAnyOrder(a, b);
     }
 
     @Und("Hibernate bildet die Entität «{word}» auf die Tabelle «{word}» ab")

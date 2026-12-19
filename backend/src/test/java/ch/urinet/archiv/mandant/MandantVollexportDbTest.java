@@ -14,12 +14,17 @@ import ch.urinet.archiv.mandant.application.MandantVollexportKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantVollexportRepository;
 import ch.urinet.archiv.mandant.application.MandantVollexportSchreiber;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ManifestDaten;
+import ch.urinet.archiv.protokoll.domain.Jcs;
+import ch.urinet.archiv.protokoll.domain.Sha256;
 import ch.urinet.archiv.mandant.adapter.out.persistence.JdbcMandantVollexportKonfiguration;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.agroal.api.AgroalDataSource;
 import io.agroal.api.security.SimplePassword;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.enterprise.inject.Instance;
@@ -34,6 +39,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,10 +51,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.DriverManager;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -89,6 +98,9 @@ class MandantVollexportDbTest {
 
     @Inject
     MandantVollexportRepository repository;
+
+    @Inject
+    ManifestDaten manifestDaten;
 
     @Inject
     MandantVollexportKonfiguration konfiguration;
@@ -153,6 +165,165 @@ class MandantVollexportDbTest {
         assertThat(gelesenA).doesNotHaveDuplicates().containsAll(idsA).doesNotContainAnyElementsOf(idsB);
         assertThat(gelesenB).doesNotHaveDuplicates().containsAll(idsB).doesNotContainAnyElementsOf(idsA);
         assertThat(gelesenA.size()).isGreaterThanOrEqualTo(205);
+    }
+
+    @Test
+    void protokollDatenWerdenMandantengetrenntGelesenUndVerhindernVeraltetenExport() throws Exception {
+        String kennung = "synthetic-" + UUID.randomUUID();
+        LocalDate manifestDatum = LocalDate.now().plusDays(10_000 + Math.floorMod(kennung.hashCode(), 100_000));
+        Instant protokollZeit = Instant.parse("2098-01-01T00:00:00Z");
+        try {
+            long zugriffId;
+            long verzeichnisId;
+            try (Connection verbindung = datenbank.getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (PreparedStatement einfuegen = verbindung.prepareStatement("""
+                        insert into m_urinet.zugriff_protokoll (zeit, benutzer, aktion, details, bearbeiter)
+                        values (?, ?, 'ANZEIGEN', ?::jsonb, ?) returning id
+                        """)) {
+                    einfuegen.setTimestamp(1, Timestamp.from(protokollZeit));
+                    einfuegen.setString(2, kennung);
+                    einfuegen.setString(3, "{\"kennung\":\"" + kennung + "\"}");
+                    einfuegen.setString(4, "synthetic-operator");
+                    try (ResultSet zeile = einfuegen.executeQuery()) {
+                        assertThat(zeile.next()).isTrue();
+                        zugriffId = zeile.getLong(1);
+                    }
+                }
+                try (PreparedStatement einfuegen = verbindung.prepareStatement("""
+                        insert into m_urinet.benutzer_verzeichnis
+                            (zeit, benutzer, name, rolle, gueltig_von, anlass, erfasst_von)
+                        values (?, ?, 'Synthetic User', 'INHABER', ?, 'AKTION', 'test') returning id
+                        """)) {
+                    einfuegen.setTimestamp(1, Timestamp.from(protokollZeit));
+                    einfuegen.setString(2, kennung);
+                    einfuegen.setTimestamp(3, Timestamp.from(protokollZeit));
+                    try (ResultSet zeile = einfuegen.executeQuery()) {
+                        assertThat(zeile.next()).isTrue();
+                        verzeichnisId = zeile.getLong(1);
+                    }
+                }
+                verbindung.commit();
+            }
+
+            assertThat(THREADS.submit(() -> kontext.mit(A,
+                    () -> repository.protokollzeilenManifestiertBis(protokollZeit))).get()).isFalse();
+            String blattSha256 = THREADS.submit(() -> kontext.mit(A, () -> QuarkusTransaction.requiringNew().call(
+                    () -> manifestDaten.blaetter("zugriff_protokoll", protokollZeit.minusSeconds(1),
+                            protokollZeit.plusSeconds(1)).stream()
+                            .filter(blatt -> blatt.zeileId() == zugriffId).findFirst().orElseThrow().sha256()))).get();
+            try (Connection verbindung = datenbank.getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (PreparedStatement einfuegen = verbindung.prepareStatement("""
+                        insert into m_urinet.manifest
+                            (datum, bis, sha256, anzahl, protokolle, s3_schluessel, s3_version, sig_sha256,
+                             sig_s3_version, erstellt)
+                        values (?, ?, ?, 1, '{}'::jsonb, 'manifest/synthetic', 'v1', ?, 'v1', ?)
+                        """)) {
+                    einfuegen.setObject(1, manifestDatum);
+                    einfuegen.setTimestamp(2, Timestamp.from(protokollZeit));
+                    einfuegen.setString(3, "a".repeat(64));
+                    einfuegen.setString(4, "b".repeat(64));
+                    einfuegen.setTimestamp(5, Timestamp.from(protokollZeit.plusSeconds(1)));
+                    einfuegen.executeUpdate();
+                }
+                try (PreparedStatement einfuegen = verbindung.prepareStatement("""
+                        insert into m_urinet.protokoll_blatt (tabelle, zeile_id, manifest_datum, sha256)
+                        values ('zugriff_protokoll', ?, ?, ?)
+                        """)) {
+                    einfuegen.setLong(1, zugriffId);
+                    einfuegen.setObject(2, manifestDatum);
+                    einfuegen.setString(3, blattSha256);
+                    einfuegen.executeUpdate();
+                }
+                verbindung.commit();
+            }
+
+            List<MandantVollexportDaten.ProtokollZeile> protokoll = THREADS.submit(
+                    () -> kontext.mit(A, () -> daten.zugriffProtokoll(Optional.of(zugriffId - 1), 500))).get();
+            List<MandantVollexportDaten.ProtokollZeile> verzeichnis = THREADS.submit(
+                    () -> kontext.mit(A, () -> daten.benutzerVerzeichnis(Optional.of(verzeichnisId - 1), 500))).get();
+            List<MandantVollexportDaten.ProtokollBlattZeile> blaetter = THREADS.submit(
+                    () -> kontext.mit(A, () -> daten.protokollBlaetter(Optional.of(
+                            new MandantVollexportDaten.ProtokollBlattMarke("zugriff_protokoll", zugriffId - 1)),
+                            500))).get();
+            assertThat(protokoll).anySatisfy(zeile -> assertThat(zeile.json()).contains(kennung));
+            assertThat(verzeichnis).anySatisfy(zeile -> assertThat(zeile.json()).contains(kennung));
+            assertThat(blaetter).anySatisfy(zeile -> assertThat(zeile.json())
+                    .contains("zugriff_protokoll", Long.toString(zugriffId)));
+            JsonNode exportZeile = json.readTree(protokoll.stream()
+                    .filter(zeile -> zeile.id() == zugriffId).findFirst().orElseThrow().json());
+            assertThat(exportZeile.path("zeit").asText()).isEqualTo(protokollZeit.toString());
+            assertThat(exportZeile.path("bearbeiter").asText()).isEqualTo("synthetic-operator");
+            Map<String, Object> hashZeile = json.convertValue(exportZeile, new TypeReference<>() { });
+            assertThat(hashZeile.remove("bearbeiter")).isEqualTo("synthetic-operator");
+            String exportSha256 = Sha256.hexVon(Jcs.utf8(hashZeile));
+            JsonNode exportBlatt = json.readTree(blaetter.stream()
+                    .filter(zeile -> zeile.marke().tabelle().equals("zugriff_protokoll")
+                            && zeile.marke().zeileId() == zugriffId)
+                    .findFirst().orElseThrow().json());
+            assertThat(exportSha256).isEqualTo(exportBlatt.path("sha256").asText());
+            Map<String, Object> veraendert = new java.util.HashMap<>(hashZeile);
+            veraendert.put("aktion", "SYNTHETISCH_GEAENDERT");
+            assertThat(Sha256.hexVon(Jcs.utf8(veraendert))).isNotEqualTo(exportBlatt.path("sha256").asText());
+            assertThat(THREADS.submit(() -> kontext.mit(B,
+                    () -> daten.zugriffProtokoll(Optional.empty(), 500))).get())
+                    .noneSatisfy(zeile -> assertThat(zeile.json()).contains(kennung));
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get().letzteAenderung())
+                    .contains(protokollZeit);
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement einfuegen = verbindung.prepareStatement("""
+                         insert into m_urinet.zugriff_protokoll (zeit, benutzer, aktion, details)
+                         values (?, ?, 'ANZEIGEN', '{}'::jsonb)
+                         """)) {
+                einfuegen.setTimestamp(1, Timestamp.from(protokollZeit.plusSeconds(2)));
+                einfuegen.setString(2, kennung);
+                einfuegen.executeUpdate();
+            }
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get().letzteAenderung())
+                    .contains(protokollZeit.plusSeconds(2));
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement einfuegen = verbindung.prepareStatement("""
+                         insert into m_urinet.benutzer_verzeichnis
+                             (zeit, benutzer, name, rolle, gueltig_von, anlass, erfasst_von)
+                         values (?, ?, 'Synthetic User', 'INHABER', ?, 'AKTION', 'test')
+                         """)) {
+                einfuegen.setTimestamp(1, Timestamp.from(protokollZeit.plusSeconds(3)));
+                einfuegen.setString(2, kennung);
+                einfuegen.setTimestamp(3, Timestamp.from(protokollZeit.plusSeconds(3)));
+                einfuegen.executeUpdate();
+            }
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get().letzteAenderung())
+                    .contains(protokollZeit.plusSeconds(3));
+        } finally {
+            try (Connection verbindung = datenbank.getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (var befehl = verbindung.createStatement()) {
+                    befehl.execute("set local session_replication_role = replica");
+                }
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from m_urinet.protokoll_blatt where manifest_datum = ?")) {
+                    loeschen.setObject(1, manifestDatum);
+                    loeschen.executeUpdate();
+                }
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from m_urinet.manifest where datum = ?")) {
+                    loeschen.setObject(1, manifestDatum);
+                    loeschen.executeUpdate();
+                }
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from m_urinet.benutzer_verzeichnis where benutzer = ?")) {
+                    loeschen.setString(1, kennung);
+                    loeschen.executeUpdate();
+                }
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from m_urinet.zugriff_protokoll where benutzer = ?")) {
+                    loeschen.setString(1, kennung);
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            }
+        }
     }
 
     @Test
@@ -244,6 +415,21 @@ class MandantVollexportDbTest {
                 public List<Manifestdatei> manifeste() {
                     return List.of();
                 }
+
+                @Override
+                public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+                    return List.of();
+                }
+
+                @Override
+                public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+                    return List.of();
+                }
+
+                @Override
+                public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
+                    return List.of();
+                }
             };
             try (OutputStream datei = Files.newOutputStream(pfad)) {
                 new MandantVollexportSchreiber(leer, (AblagePort)
@@ -265,20 +451,22 @@ class MandantVollexportDbTest {
     void statusWechseltNurEinmalVonOffenZuFertigOderFehler() throws Exception {
         UUID fertig = UUID.randomUUID();
         UUID fehler = UUID.randomUUID();
+        Instant exportzeit = Instant.parse("2026-12-09T12:34:56.123456Z");
         var zip = new AbgelegteDatei("exporte/" + fertig + ".zip", "v1", "a".repeat(64), 12, Optional.empty());
 
         boolean[] ergebnisse = THREADS.submit(() -> kontext.mit(A, () -> new boolean[]{
                 repository.anlegen(fertig), repository.anlegen(fertig),
-                repository.fertig(fertig, zip, 7), repository.fertig(fertig, zip, 8),
+                repository.fertig(fertig, exportzeit, zip, 7), repository.fertig(fertig, exportzeit, zip, 8),
                 repository.anlegen(fehler), repository.fehler(fehler, UUID.randomUUID(),
                         MandantVollexportRepository.Fehlerart.KONFIGURATION_ZU_GROSS),
-                repository.fertig(fehler, zip, 1)})).get();
+                repository.fertig(fehler, exportzeit, zip, 1)})).get();
 
         assertThat(ergebnisse).containsExactly(true, false, true, false, true, true, false);
         var geladen = THREADS.submit(() -> kontext.mit(A, () -> repository.laden(fertig))).get().orElseThrow();
         assertThat(geladen.status()).isEqualTo(MandantVollexportRepository.Status.FERTIG);
         assertThat(geladen.anzahl()).contains(7);
         assertThat(geladen.sha256()).contains("a".repeat(64));
+        assertThat(geladen.exportzeit()).contains(exportzeit);
         var fehlerstatus = THREADS.submit(() -> kontext.mit(A, () -> repository.laden(fehler))).get().orElseThrow();
         assertThat(fehlerstatus.status()).isEqualTo(MandantVollexportRepository.Status.FEHLER);
         assertThat(fehlerstatus.fehlerart()).contains(MandantVollexportRepository.Fehlerart.KONFIGURATION_ZU_GROSS);
@@ -327,6 +515,21 @@ class MandantVollexportDbTest {
 
                     @Override
                     public List<Manifestdatei> manifeste() {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
                         return List.of();
                     }
                 };
@@ -578,6 +781,21 @@ class MandantVollexportDbTest {
                     public List<Manifestdatei> manifeste() {
                         return List.of();
                     }
+
+                    @Override
+                    public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
+                        return List.of();
+                    }
                 };
                 AblagePort ablage = (AblagePort) java.lang.reflect.Proxy.newProxyInstance(
                         AblagePort.class.getClassLoader(), new Class<?>[]{AblagePort.class},
@@ -658,6 +876,81 @@ class MandantVollexportDbTest {
 
         assertThat(nachher.dokumente()).isEqualTo(vorher.dokumente());
         assertThat(nachher.letzteAenderung().orElseThrow()).isAfter(vorher.letzteAenderung().orElseThrow());
+    }
+
+    @Test
+    void bestandBeruecksichtigtWissensversionenUndLogMandantengetrennt() throws Exception {
+        UUID seiteId = UUID.randomUUID();
+        String akteur = "synthetic-" + seiteId;
+        var vorherB = THREADS.submit(() -> kontext.mit(B, repository::bestand)).get();
+        var vorherA = THREADS.submit(() -> kontext.mit(A, repository::bestand)).get();
+        Instant basis = vorherB.letzteAenderung().orElse(Instant.now());
+        Instant zeit = (basis.isAfter(Instant.now()) ? basis : Instant.now())
+                .plusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        try {
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement seite = verbindung.prepareStatement("""
+                         insert into m_vhf_gsk.wissensseite
+                             (id, pfad, typ, titel, beschreibung, vertraulichkeit, inhalt, version,
+                              erzeugt_von, erzeugt_am, freigegeben_von, freigegeben_am)
+                         values (?, ?, 'Konzept', 'Test', 'Test', 'NORMAL', 'Test', 1,
+                                 'test', clock_timestamp(), 'test', clock_timestamp())
+                         """)) {
+                seite.setObject(1, seiteId);
+                seite.setString(2, "test/" + seiteId);
+                seite.executeUpdate();
+            }
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement version = verbindung.prepareStatement("""
+                         insert into m_vhf_gsk.wissensseite_version
+                             (seite_id, version, daten, inhalt, erzeugt_von, freigegeben_von, zeit)
+                         values (?, 1, '{}'::jsonb, 'Test', 'test', 'test', ?)
+                         """)) {
+                version.setObject(1, seiteId);
+                version.setTimestamp(2, Timestamp.from(zeit));
+                version.executeUpdate();
+            }
+            var nachVersion = THREADS.submit(() -> kontext.mit(B, repository::bestand)).get();
+            assertThat(nachVersion.dokumente()).isEqualTo(vorherB.dokumente());
+            assertThat(nachVersion.letzteAenderung()).contains(zeit);
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get()).isEqualTo(vorherA);
+
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement log = verbindung.prepareStatement("""
+                         insert into m_vhf_gsk.wissens_log (zeit, aktion, akteur, seiten)
+                         values (?, 'CREATION', ?, array[?]::uuid[])
+                         """)) {
+                log.setTimestamp(1, Timestamp.from(zeit.plusSeconds(1)));
+                log.setString(2, akteur);
+                log.setObject(3, seiteId);
+                log.executeUpdate();
+            }
+            var nachLog = THREADS.submit(() -> kontext.mit(B, repository::bestand)).get();
+            assertThat(nachLog.dokumente()).isEqualTo(vorherB.dokumente());
+            assertThat(nachLog.letzteAenderung()).contains(zeit.plusSeconds(1));
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get()).isEqualTo(vorherA);
+        } finally {
+            try (Connection verbindung = datenbank.getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (var befehl = verbindung.createStatement()) {
+                    befehl.execute("set local session_replication_role = replica");
+                }
+                try (PreparedStatement log = verbindung.prepareStatement(
+                        "delete from m_vhf_gsk.wissens_log where akteur = ?");
+                     PreparedStatement version = verbindung.prepareStatement(
+                             "delete from m_vhf_gsk.wissensseite_version where seite_id = ?");
+                     PreparedStatement seite = verbindung.prepareStatement(
+                             "delete from m_vhf_gsk.wissensseite where id = ?")) {
+                    log.setString(1, akteur);
+                    log.executeUpdate();
+                    version.setObject(1, seiteId);
+                    version.executeUpdate();
+                    seite.setObject(1, seiteId);
+                    seite.executeUpdate();
+                }
+                verbindung.commit();
+            }
+        }
     }
 
     private List<UUID> alleIds(MandantCode code) throws Exception {

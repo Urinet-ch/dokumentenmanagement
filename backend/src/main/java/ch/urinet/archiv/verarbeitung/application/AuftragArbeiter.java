@@ -7,6 +7,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.Nachbearbeitung;
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import ch.urinet.archiv.verarbeitung.domain.Wiederholung;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -214,7 +215,7 @@ public class AuftragArbeiter {
                 return;
             }
             try {
-                kontext.mit(auftrag.mandant(), () -> {
+                Runnable imMandantenkontext = () -> {
                     try {
                         arbeit.tun();
                     } catch (RuntimeException e) {
@@ -222,7 +223,12 @@ public class AuftragArbeiter {
                     } catch (Exception e) {
                         throw new HandlerFehler(e);
                     }
-                });
+                };
+                if (auftrag.typ().wert().equals("MANIFEST")) {
+                    kontext.mitAbbauManifest(auftrag.mandant(), imMandantenkontext);
+                } else {
+                    kontext.mit(auftrag.mandant(), imMandantenkontext);
+                }
             } catch (HandlerFehler e) {
                 lauf.fehler = e.getCause();
             } catch (RuntimeException | Error e) {
@@ -305,6 +311,9 @@ public class AuftragArbeiter {
             case KEINER -> {
                 if (lauf.fehler == null) {
                     abschliessen(auftrag);
+                } else if (!nurPrueflauf && auftrag.typ().equals(PrueflaufHandler.TYP)
+                        && lauf.fehler instanceof PrueflaufSperre.Belegt) {
+                    freigebenOhneVersuch(auftrag, "bei belegter Prüflaufsperre");
                 } else {
                     fehlversuch(auftrag, FEHLGESCHLAGEN, lauf.fehler);
                 }
@@ -396,6 +405,20 @@ public class AuftragArbeiter {
                 ch.urinet.archiv.ki.application.SteuerNachlaufBudgetErschoepft.class)) {
             art = "budget_erschoepft";
         }
+        Optional<OcrFehlgeschlagen> ocrFehler = Ursachen.ursache(ursache, OcrFehlgeschlagen.class);
+        boolean ocrGrenze = ocrFehler.map(f -> f.art() == OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG
+                || f.art() == OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE
+                || f.art() == OcrFehlgeschlagen.Art.PIXEL_GRENZE
+                || f.art() == OcrFehlgeschlagen.Art.SEITEN_GRENZE).orElse(false);
+        boolean verarbeitungZeitgrenze = auftrag.typ().equals(VerarbeitenHandler.TYP) && ZEITGRENZE.equals(art);
+        if (ocrGrenze) {
+            art = switch (ocrFehler.orElseThrow().art()) {
+                case ZEITUEBERSCHREITUNG -> "ocr_zeitgrenze";
+                case PIXEL_GRENZE -> "ocr_pixelgrenze";
+                case SEITEN_GRENZE -> "ocr_seitengrenze";
+                default -> "ocr_ressourcengrenze";
+            };
+        }
         String wertefreieUrsache = ursache != null && Ursachen.enthaelt(ursache, WertefreieMeldung.class)
                 ? Ursachen.ketteMitMeldung(ursache) : null;
         AuftragFehler fehler = AuftragFehler.neu(art, wertefreieUrsache);
@@ -403,6 +426,7 @@ public class AuftragArbeiter {
         Optional<Duration> wartezeit =
                 deaktiviert || ursache != null && Ursachen.enthaelt(ursache,
                         ch.urinet.archiv.ki.application.SteuerNachlaufBudgetErschoepft.class)
+                        || ocrGrenze || verarbeitungZeitgrenze
                         ? Optional.empty() : Wiederholung.nachFehlversuch(versuch);
         String ursachen = ursache == null ? "-" : Ursachen.ketteMitMeldung(ursache);
         if (!schlange.fehlversuch(auftrag, fehler.text(), wartezeit)) {
@@ -414,6 +438,13 @@ public class AuftragArbeiter {
             LOG.warnf("Auftrag %d (%s, Mandant %s): Versuch %d von %d %s, Fehler %s, nächster Versuch in %s, "
                             + "ursache=%s", auftrag.id(), auftrag.typ(), auftrag.mandant().wert(), versuch,
                     Wiederholung.MAX_VERSUCHE, art, fehler.fehlerId(), wartezeit.get(), ursachen);
+            return;
+        }
+        if (ocrGrenze || verarbeitungZeitgrenze) {
+            LOG.errorf("Auftrag %d (%s, Mandant %s): Zeit- oder Ressourcengrenze im Versuch %d, keine automatische "
+                            + "Wiederholung, Fehler %s, Status FEHLER, ursache=%s", auftrag.id(), auftrag.typ(),
+                    auftrag.mandant().wert(), versuch, fehler.fehlerId(), ursachen);
+            nachbearbeitenImPlatz(auftrag, fehler);
             return;
         }
         LOG.errorf("Auftrag %d (%s, Mandant %s): Versuch %d von %d %s, Fehler %s, Status FEHLER, ursache=%s",

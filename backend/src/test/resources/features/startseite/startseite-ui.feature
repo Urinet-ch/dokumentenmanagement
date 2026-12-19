@@ -1,5 +1,5 @@
 # language: de
-@spec-12 @browser @attrappe
+@spec-12 @browser @attrappe @infra-startseite-testaufraeumen
 Funktionalität: Persönliche Startseite im Browser
   Die Startseite kann individuell angepasst werden, ohne die Navigation oder Berechtigungen zu verändern.
 
@@ -17,7 +17,7 @@ Funktionalität: Persönliche Startseite im Browser
       | treuhaender       | urinet  | Suche, Jahresexport              |
       | geschaeftsstelle  | vhf-gsk | Eingangskorb, Erfassen, Suche    |
 
-  @req-2.1 @req-2.2 @req-2.4 @req-4.2 @req-4.3 @req-9.1 @req-9.2
+  @req-2.1 @req-2.4 @req-4.3 @req-9.1 @req-9.2
   Szenario: Favoriten setzen und mit Knöpfen sortieren
     Angenommen die persönliche Startseiten-API ist bereit
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
@@ -29,6 +29,26 @@ Funktionalität: Persönliche Startseite im Browser
     Wenn ich «Speichern» wähle
     Dann ist die Startseite gespeichert
     Und sind die Favoriten in der Reihenfolge «Eingangskorb, Kontakte, Erfassen, Suche»
+
+  @req-2.2
+  Szenario: Ein Favorit erscheint nicht zusätzlich in seiner Gruppe
+    Angenommen die persönliche Startseiten-API ist bereit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich die Startseite anpasse
+    Und ich «Kontakte als Favorit» per Tastatur wähle
+    Und ich «Speichern» wähle
+    Dann ist die Startseite gespeichert
+    Und erscheint «Kontakte» nur im Favoritenabschnitt, nicht in der Gruppe «Bestand»
+
+  @req-4.2
+  Szenario: Die Favoritensteuerung ist zugänglich und navigiert im Bearbeitungsmodus nicht
+    Angenommen die persönliche Startseiten-API ist bereit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich die Startseite anpasse
+    Dann ist «Kontakte» im Bearbeitungsmodus eine Karte ohne Link und der Favorit-Knopf ist nicht gedrückt
+    Wenn ich «Kontakte als Favorit» per Tastatur wähle
+    Dann haben die Kachelaktionen nur Icons mit zugänglichem Namen und Tooltip
+    Und ist der Favorit-Knopf für «Kontakte» gedrückt und die Adresse unverändert
 
   @req-2.3 @req-2.5
   Szenario: Abgewählte Favoriten erscheinen wieder in ihren Gruppen
@@ -103,9 +123,11 @@ Funktionalität: Persönliche Startseite im Browser
     Angenommen die persönliche Startseiten-API ist bereit
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Dann sind Favoriten und Gruppen als Überschriften und Listen ausgezeichnet
-    Dann ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund
+    Dann ist die Startseite bei 360, 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich die Startseite anpasse
-    Dann ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund
+    Dann ist die Startseite bei 360, 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
   @req-4.5
   Szenario: Ein Konflikt lädt den Stand des anderen Geräts
@@ -212,6 +234,23 @@ Funktionalität: Persönliche Startseite im Browser
     Und ich öffne die Startseitenanpassung von Mein Konto
     Dann ist der Bearbeitungsmodus geöffnet
     Und hat «Mein Konto» keine Daten an das Archiv gesendet
+
+  @req-10.1
+  Szenario: Die Anleitung zur Startseite ist über die Hilfe erreichbar
+    Angenommen die persönliche Startseiten-API ist bereit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich die Hilfe-Leiste öffne
+    Und ich in der Hilfe-Leiste den Abschnitt «Startseite anpassen» wähle
+    Dann zeigt die Hilfe-Leiste den Abschnitt «Startseite anpassen»
+    Und liefert das Archiv die Anleitung «startseite» als Markdown aus dem Build aus
+
+  @req-10.2
+  Szenario: Die Einführung bleibt über der Schnellansicht und entfällt beim Anpassen
+    Angenommen die persönliche Startseiten-API ist bereit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Dann sehe ich die Einführung mit meiner Rolle «Inhaber» über den Kacheln
+    Wenn ich die Startseite anpasse
+    Dann sehe ich die Startseite ohne Einführung
 
   @req-8.5
   Szenario: Lokale Einstellungen entfernen lässt die persönliche Startseite bestehen

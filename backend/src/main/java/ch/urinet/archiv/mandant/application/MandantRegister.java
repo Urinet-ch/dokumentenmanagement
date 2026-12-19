@@ -10,11 +10,19 @@ import java.util.Optional;
 /** Driven Port: Mandantenregister in {@code public.mandant}. */
 public interface MandantRegister {
 
+    record ManifestMandant(Mandant mandant, Optional<Instant> deaktiviertAm) {
+    }
+
     boolean existiert(MandantCode code);
 
     void eintragen(Mandant mandant);
 
     List<Mandant> aktive();
+
+    /** Aktive Mandanten und deaktivierte Mandanten mit bestätigtem, noch nicht abgeschlossenem Abbau. */
+    default List<ManifestMandant> fuerManifestplanung() {
+        return aktive().stream().map(m -> new ManifestMandant(m, Optional.empty())).toList();
+    }
 
     /**
      * Mandant, der eingetragen, aber noch nie aktiviert wurde (inaktiv, ohne Abbau); leer sonst. Nur so ein Mandant

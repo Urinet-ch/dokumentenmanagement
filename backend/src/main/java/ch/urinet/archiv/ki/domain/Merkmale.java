@@ -130,6 +130,21 @@ public record Merkmale(Set<String> ibans, Set<String> uids, Set<String> emails, 
         return musterTrifft(kompiliert, text, frist, ende);
     }
 
+    public static RegexZeitgrenze.Ergebnis musterGruppen(String muster, String text, List<String> gruppen,
+                                                          Frist frist, long ende) {
+        if (frist.uhr().getAsLong() > ende) {
+            return new RegexZeitgrenze.Ergebnis(false, true, Map.of());
+        }
+        Pattern kompiliert = Pattern.compile(muster);
+        if (frist.uhr().getAsLong() > ende) {
+            return new RegexZeitgrenze.Ergebnis(false, true, Map.of());
+        }
+        if (!kompiliert.namedGroups().keySet().containsAll(gruppen)) {
+            return new RegexZeitgrenze.Ergebnis(false, false, Map.of());
+        }
+        return RegexZeitgrenze.pruefen(kompiliert, text, gruppen, frist.uhr(), ende);
+    }
+
     /**
      * Merkmale aus dem Belegtext und der Kreditor-IBAN des Swiss QR Codes. Ein Muster, das die Frist überschreitet,
      * gilt als «trifft nicht zu» (Spec 05, Req 2.4) und steht mit seiner Nummer im Ergebnis, damit der Aufrufer es

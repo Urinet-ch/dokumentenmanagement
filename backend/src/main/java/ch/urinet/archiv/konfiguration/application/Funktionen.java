@@ -1,5 +1,6 @@
 package ch.urinet.archiv.konfiguration.application;
 
+import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
@@ -25,5 +26,10 @@ public class Funktionen {
     /** Der Steuer-Schalter gehört zur Steuerkonfiguration und ist unabhängig von Finanzarten. */
     public boolean steuerVerfuegbar() {
         return konfiguration.aktuell().steuer().funktionVerfuegbar();
+    }
+
+    /** Privat-Treuhänder-Exporte verwenden das Kalenderjahr statt des Geschäftsjahres. */
+    public boolean steuerjahrExportVerfuegbar() {
+        return konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT;
     }
 }

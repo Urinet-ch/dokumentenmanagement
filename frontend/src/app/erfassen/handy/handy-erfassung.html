@@ -40,6 +40,8 @@
   </section>
 }
 
+<app-unzugeordnet-frage />
+
 <!-- Mobil zuerst Kamera und Warteschlange (Hauptfall), breit rechts neben dem Upload (Prototyp «Erfassen») -->
 <div class="raster" [class.mit-upload]="anmeldung.darf('A1')">
   <section class="karte kamera-karte" aria-labelledby="kamera-titel">
@@ -144,6 +146,11 @@
     <p class="zaehler" role="status" data-test="wartet">
       <span class="ic"><app-symbol name="uhr" /></span>{{ texte.wartet(warteschlange.wartend()) }}
     </p>
+    @if (warteschlange.bereinigungFehler()) {
+      <p class="hinweis gefahr" role="alert" data-test="warteschlange-bereinigung-fehler">
+        {{ texte.bereinigungFehler }}
+      </p>
+    }
     <a #schlangeHilfe href="/hilfe#erfassen-offline" (click)="$event.preventDefault(); hilfe.oeffnen('erfassen-offline', schlangeHilfe)">
       {{ hilfeTexte.soFunktioniertEs }}
     </a>

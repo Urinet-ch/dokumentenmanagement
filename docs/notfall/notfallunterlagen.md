@@ -1,89 +1,142 @@
 # Notfallunterlagen
 
-> **Freigegeben durch Fabian am 03.12.2026** (Struktur und Inhalt). Ausfüllen der Platzhalter, Versiegeln und die
-> Prüfung anhand des Notfallablaufs aus Aufgabe 5.7 stehen aus. Notfallkontakt: `<Name/Rolle, Kontaktweg; Fabian festlegen>`. Ablageort des versiegelten
-> Satzes ausserhalb des Systems: `<Ablageort; Fabian festlegen>`, wie in der
-> [Verfahrensbeschreibung](../verfahrensbeschreibung.md). Einträge sind eine Prüfliste, kein Nachweis vorhandener
-> Zugänge. Sicherung, Restore-Probe, Hash-Spiegel und Tailnet-Relais sind vor dem Einsatz gesondert nachzuweisen.
+> **Entwurf; nicht freigegeben.** Dies ist eine leere Vorlage. Personendaten, Kontaktweg, Verwahrungsort und
+> Zugangswerte ausschliesslich in den geschützten Notfallunterlagen eintragen. Der Notfallkontakt übernimmt den
+> Wiederaufbau ohne Verfügbarkeit des Inhabers. Diese Prüfliste belegt weder vorhandene Zugänge noch
+> Betriebsbereitschaft. Sicherung mit Zweitkopie, Restore-Probe und Hash-Spiegel sind separat zu belegen.
 
 ## Zweck und erste Schritte
 
-Diese Anleitung unterstützt die zuständige Person bei Ausfall, Datenverlust oder Verdacht auf kompromittierte
-Zugänge. Der Treuhänder meldet den Vorfall an `<Kontakt/Kontaktweg>`; Wiederherstellung und Schlüsselverwaltung
-übernimmt `<beauftragte Rolle; Fabian festlegen>`. Vor jedem Restore werden Sicherungsdateien und ihre Prüfsummen
-anhand eines gültigen Manifests geprüft. Wiederherstellungen erfolgen zuerst in einer getrennten Testumgebung,
-Sperren werden anhand des Inventars gesetzt und geprüft; die Freigabe folgt nach erfolgreichem Prüflauf.
-Übungen verwenden ausschliesslich synthetische Daten. (Spec 01, Req 16.2–16.3, 16.7;
+Diese Anleitung unterstützt den im Formular bezeichneten Notfallkontakt bei Ausfall, Datenverlust oder Verdacht
+auf kompromittierte Zugänge. Der Treuhänder meldet den Vorfall an diesen Kontakt; Kontaktweg und Stellvertretung
+stehen ausschliesslich im geschützten Formular. Der Notfallkontakt übernimmt Schlüsselverwaltung, Koordination
+und Betriebsfreigabe. Der Ablauf darf nicht vom Inhaber oder dessen Geräten, Konten oder Erreichbarkeit abhängen.
+Vor jedem Restore werden Sicherungsdateien und ihre Prüfsummen anhand eines gültigen Manifests geprüft.
+Wiederherstellungen erfolgen zuerst in einer getrennten Umgebung, Sperren werden anhand des Inventars gesetzt
+und geprüft; die Freigabe folgt erst nach erfolgreichem Prüflauf und vollständigen Betriebsnachweisen. Übungen
+verwenden ausschliesslich synthetische Daten. (Spec 01, Req 16.2–16.3, 16.7;
 [Wiederherstellungsanleitung](../wiederherstellung.md))
 
-Bei jedem Vorfall: Datum/Zeit und betroffene Systemkomponente festhalten, Vorgang an `<Entscheidende Rolle>` melden
-und keine Schlüssel, Dokumentinhalte oder Personendaten in Notizen oder Meldungen aufnehmen. Keine Sicherung
-ausdünnen und keine Daten überschreiben, bis `<Entscheidende Rolle>` das weitere Vorgehen freigibt. Protokoll und
-Übungsnachweis enthalten nur IDs und Zähler (Req 16.7).
+Bei jedem Vorfall: Datum/Zeit und betroffene Systemkomponente festhalten, den Ersatzkontakt aus dem privaten
+Formular verwenden, falls der Notfallkontakt nicht erreichbar ist, und keine Schlüssel, Dokumentinhalte oder
+Personendaten in Notizen oder Meldungen aufnehmen. Keine Sicherung ausdünnen und keine Daten überschreiben.
+Protokoll und Übungsnachweis enthalten nur IDs und Zähler (Req 16.7).
 
 ## Szenarien
 
 | Szenario und Erkennung | Sofortmassnahme | Wiederherstellung und Nachweis |
 | --- | --- | --- |
-| **Archiv/VPS nicht erreichbar:** Health-Prüfung schlägt fehl oder zuständige Person meldet Ausfall. | Vorfall an `<Kontakt/Kontaktweg>` melden; keine zweite Instanz eigenmächtig starten. | Verifizierte Sicherung auswählen und nach [Wiederherstellungsanleitung](../wiederherstellung.md) Datenbanken, Realm und Bucket in einer getrennten Umgebung wiederherstellen. Anmeldung, Dokumentliste, Prüfsummen und Prüflauf prüfen; Protokoll unter `<…>` ablegen. (Req 16.1–16.3) |
-| **Datenbank verloren oder beschädigt:** Datenbank nicht verfügbar, Sicherungsalarm oder Restore-Prüfung findet Abweichungen. | Schreibvorgänge nach `<freigegebenem Verfahren>` anhalten; keine beschädigte Datenbank überschreiben. | Nur einen Snapshot verwenden, dessen SHA-256 im gültigen Manifest belegt ist. Archiv- und Keycloak-Datenbank mit `pg_restore`, Realm mit `kc.sh import` wiederherstellen; Objektbestand, Anmeldung und Prüflauf kontrollieren. (Req 15.5, 16.2–16.3; `docs/wiederherstellung.md`) |
-| **Bucket beschädigt oder unvollständig:** monatlicher Prüflauf oder Manifestprüfung meldet fehlende/abweichende Dateien. | Weitere Änderungen und Löschungen am betroffenen Bestand unterlassen; Abweichung und betroffene IDs melden. | Inventar und vollständige Exportkette mit der wiederhergestellten Datenbank abgleichen; Vollexport und sämtliche Zuwächse nach der [Wiederherstellungsanleitung](../wiederherstellung.md) in ein neues, leeres Ziel einspielen. Sperren aus dem Inventar neu setzen, ohne sie zu verkürzen; danach Prüflauf ausführen. (Req 6.5, 15.5, 16.3, 16.27) |
-| **Schlüssel verloren oder kompromittiert:** Schlüssel fehlt, wurde offengelegt oder ein Zugriff ist nicht erklärbar. | Schlüssel als nicht vertrauenswürdig melden; nicht in Meldungen kopieren oder weiterverwenden. `<Entscheidende Rolle>` veranlasst Sperrung/Ersatz gemäss `<freigegebenem Schlüsselverfahren>`. | Betroffene Sicherungen und verbleibende Entschlüsselungswege durch `<beauftragte Rolle>` prüfen lassen. Privaten Sicherungsschlüssel aus dem versiegelten Satz (`<Verweis/Ablageort>`) beziehen; fehlt er, Wiederherstellbarkeit und weiteres Vorgehen durch `<Entscheidende Rolle>` klären lassen. Ein Wechsel des Probe-Schlüssels erfordert einen neuen Vollexport; der Probe-Schlüssel gehört nicht in die Notfallunterlagen (Req 16.8, 16.12, 16.23). |
-| **Zweitkopie nicht lesbar:** Sicherungs-Workflow oder Integritätsprüfung schlägt fehl, oder benötigte Sicherungsdaten sind nicht abrufbar. | Lauf nicht ausdünnen; Fehler an `<Kontakt/Kontaktweg>` melden und den letzten nachweislich gültigen Stand erhalten. | Ursache und Lesbarkeit durch `<beauftragte Rolle>` prüfen lassen. `deploy/backup/taeglich.sh` erzeugt und prüft lokale verschlüsselte Läufe, transportiert sie aber nicht; Transport und Zweitkopie sind im Betriebsablauf separat zu prüfen. Nach erfolgreicher Bereitstellung Restore in der getrennten Umgebung und Prüflauf nachweisen. (Req 16.2–16.3; `deploy/backup/README.md`) |
-| **Hash-Spiegel fehlt oder weicht ab:** Lauf-Manifest oder Prüfsumme ist nicht verfügbar oder stimmt nicht überein. | Probe bzw. Wiederherstellung nicht mit ungeprüftem Material fortsetzen; `<Kontakt/Kontaktweg>` informieren und Nachweise erhalten. | `<beauftragte Rolle>` prüft Herkunft, Lauf-Manifest, Spiegel und Sicherung nach `<freigegebenem Verfahren>`; bei fehlendem Nachweis keine Freigabe. Einrichtung und Betriebsnachweis sind in Aufgabe 31.15 offen. |
-| **Scan-Eingang oder Tailnet-Relais gestört oder Schlüssel kompromittiert:** Scan-Übertragung scheitert oder Zugang ist nicht vertrauenswürdig. | `<Kontakt/Kontaktweg>` informieren; Zugang bei Verdacht durch `<beauftragte Rolle>` sperren lassen. Papieroriginale behalten und Eingänge nach `<freigegebenem Ersatzverfahren>` erfassen. | Vertrauenswürdige Host- und Scanner-Schlüssel sowie Relais-Zugang nach `<freigegebenem Schlüsselverfahren>` prüfen oder ersetzen; Übertragung und Stapelbilanz danach kontrollieren. Relais und Verfahren bedürfen der Betriebsfreigabe. |
-| **Konto gesperrt:** `<betroffenes Konto/Anbieter>` ist nicht mehr erreichbar oder eine Anmeldung wird abgewiesen. | Keine Zugangsdaten umgehen oder an andere Personen weitergeben; `<Inhaber/Entscheidende Rolle>` über `<Kontaktweg>` informieren. | Kontozugriff über den freigegebenen Anbieterweg klären. Erst nach Freigabe und Prüfung der verfügbaren, manifestbestätigten Sicherung wiederherstellen; Anbieterwechsel nur nach `<Entscheid>` und dokumentierter Prüfung (Req 16.2–16.3). |
+| **Archiv/VPS nicht erreichbar:** Health-Prüfung schlägt fehl oder zuständige Person meldet Ausfall. | Vorfall dem Notfallkontakt über den privaten Kontaktweg melden; keine zweite VPS oder Instanz eigenmächtig starten. | Den Wiederaufbau nach [Wiederherstellungsanleitung](../wiederherstellung.md) eröffnen. Die Anleitung benennt offene technische Schritte; bis zu deren Klärung keine Freigabe. (Req 16.1–16.3) |
+| **Datenbank verloren oder beschädigt:** Datenbank nicht verfügbar, Sicherungsalarm oder Restore-Prüfung findet Abweichungen. | Neue Schreibvorgänge nach dem freigegebenen Stilllegungsverfahren unterbinden; keine beschädigte Datenbank überschreiben. | Nur einen Snapshot verwenden, dessen SHA-256 in einem gültigen Manifest belegt ist. Der Import ist nur im dokumentierten, abgeschotteten Ziel zulässig. Fehlt dieses Ziel oder der Nachweis, stoppen. (Req 15.5, 16.2–16.3; `docs/wiederherstellung.md`) |
+| **Bucket beschädigt oder unvollständig:** Prüflauf oder Manifestprüfung meldet fehlende/abweichende Dateien. | Weitere Änderungen und Löschungen am betroffenen Bestand unterlassen; Abweichung und betroffene IDs dem Notfallkontakt melden. | Inventar und vollständige Exportkette in einem neuen, leeren Ziel verwenden; Sperren nach Inventar unverändert setzen. Der dokumentierte Zweitkopie-Abruf ist mit echten Daten noch nicht geprobt; der Produktionsrestore erfordert ein freigegebenes Ziel. (Req 6.5, 15.5, 16.3, 16.27) |
+| **Schlüssel verloren oder kompromittiert:** Schlüssel fehlt, wurde offengelegt oder ein Zugriff ist nicht erklärbar. | Schlüssel nicht weiterverwenden und keine Schlüsselwerte in Meldungen kopieren. Notfallkontakt veranlasst Sperrung oder Ersatz über das im privaten Formular bezeichnete Anbieter- und Ersatzverfahren. | Privaten Sicherungsschlüssel aus dem versiegelten Satz beziehen. Ohne den passenden Schlüssel keine Entschlüsselung versuchen. Ein Wechsel des Probe-Schlüssels erfordert einen neuen Vollexport; der Probe-Schlüssel gehört nicht in die Notfallunterlagen (Req 16.8, 16.12, 16.23). |
+| **Zweitkopie nicht lesbar:** Sicherungs-Workflow oder Integritätsprüfung schlägt fehl oder benötigte Stände sind nicht abrufbar. | Lauf nicht ausdünnen; den Notfallkontakt informieren und keinen ungeprüften Stand verwenden. | Den Abruf nach [Wiederherstellungsanleitung, «Zweitkopie auf einem Mac abrufen»](../wiederherstellung.md#zweitkopie-auf-einem-mac-abrufen) verwenden. Der echte Abruf und der anschliessende Produktionsrestore sind noch nicht geprobt; ohne bestätigte Prüfsummen und freigegebenes Ziel stoppen. Ein grüner Workflow-Status allein belegt keinen erfolgreichen Restore. (Req 16.2–16.3) |
+| **Hash-Spiegel fehlt oder weicht ab:** Lauf-Manifest oder Prüfsumme ist nicht verfügbar oder stimmt nicht überein. | Probe oder Wiederherstellung mit ungeprüftem Material nicht fortsetzen; Befund dem Notfallkontakt melden und Nachweise erhalten. | Notfallkontakt stoppt bei fehlendem Herkunfts-, Manifest- oder Prüfsummennachweis. Getrennte Rechte, Fehlerfälle und Betriebsnachweis bleiben gemäss Aufgabe 31.15 zu prüfen. |
+| **Scan-Eingang gestört oder Zugang nicht vertrauenswürdig:** Übertragung an den SFTP-Eingang scheitert oder Zugang ist nicht vertrauenswürdig. | Notfallkontakt informieren; bei Verdacht den betroffenen Zugang über den vorgesehenen Anbieterweg sperren lassen. Papieroriginale behalten und keine Ersatzübertragung improvisieren. | Zugang und Übertragungsweg nach dem freigegebenen Verfahren prüfen oder ersetzen; danach Übertragung und Stapelbilanz kontrollieren. Einrichtung und produktive Aktivierung sind separat nachzuweisen. |
+| **Konto gesperrt:** Ein im Formular verzeichnetes Konto ist nicht erreichbar oder die Anmeldung wird abgewiesen. | Zugangsdaten nicht umgehen oder an andere Personen weitergeben; Notfallkontakt verwendet den im privaten Formular genannten Wiederherstellungs- oder Ersatzkontakt. | Kontozugriff über den freigegebenen Anbieterweg klären. Erst nach Freigabe und Prüfung einer manifestbestätigten Sicherung fortfahren; Anbieterwechsel nicht eigenmächtig vornehmen. (Req 16.2–16.3) |
 
-Die Shell-Übung `deploy/backup/restore-uebung-lokal.sh` ist eine lokale Teilprobe mit synthetischen Daten. Sie prüft
-nicht den vollständigen Restore von Datenbank-Dumps und Keycloak-Realm in eine zweite Datenbank; sie ersetzt Aufgabe
-5.12 und den manuellen Restore-Nachweis deshalb nicht (`deploy/backup/README.md`, `tasks.md` 5.5 und 5.12).
+Die lokale Übung `deploy/backup/restore-uebung-lokal.sh` ist ein synthetischer Test im Entwicklungsumfeld. Sie ist
+kein Nachweis des Sicherungstransports, der Zweitkopie oder der wiederkehrenden Restore-Probe auf der VPS
+(`deploy/backup/README.md`, Spec 01, Aufgaben 31.4 und 31.9).
 
-## Versiegelter Satz und Verwahrung
+Während der Restore-Probe wird die produktive API im Wartungsfenster angehalten. Der Werkzeug-Dienst gehört zum
+Produktionsbetrieb, ist aber nicht Teil der Probe; die produktive API hängt von seiner Gesundheit ab. Vor und nach
+dem Fenster ist der Dienststatus gemäss freigegebenem Ablauf zu prüfen. Aus dem Anhalten der API nicht ableiten,
+dass der Werkzeug-Dienst ebenfalls angehalten wurde oder automatisch wieder anläuft.
 
-Der Satz wird ausserhalb des Systems am Ort `<…>` versiegelt verwahrt. Die tatsächlichen Schlüssel, Codes und
-Kontozugänge stehen weder hier noch im Repository. Verwahrung bzw. Bezug: `<…>`.
+## Formular für den versiegelten Satz
 
-- Keycloak-Admin-Zugang und TOTP-Backup-Codes: `<Verweis/Ablageort>`.
-- Privater Sicherungsschlüssel für die Exportentschlüsselung und restic-Schlüssel: `<Verweis/Ablageort>`.
-- S3-Zugang des Inhabers (Req 6.10): `<Verweis/Ablageort>`.
-- Zweiter SSH-Schlüssel für das Ausdünnen der Zweitkopie (Req 16.2): `<Verweis/Ablageort>`.
-- Öffentlicher Manifest-Schlüssel: `<Verweis/Ablageort>`.
-- Privater Manifest-Signaturschlüssel und Datenschlüssel: `<Verweis/Ablageort im Passwort-Manager>`.
-- SFTP-Host-Schlüssel, einschliesslich vertrauenswürdiger öffentlicher Identität: `<Verweis/Ablageort>`.
-- Scanner-Schlüssel für den SFTP-Zugang, sofern sicherbar, sonst Ersatzverfahren: `<Verweis/Ablageort oder Ersatzverfahren>`.
-- Zugang und Wiederherstellungsverfahren für das Tailnet-Relais: `<Verweis/Ablageort oder Ersatzverfahren>`.
-- Hash-Spiegel: `<Verweis/Ablageort und zuständige Rolle für Prüfung und Wiederaufbau>`. Der Spiegel enthält
-  Prüfsummen und Lauf-Manifeste, keinen eigenen geheimen Schlüssel; seine getrennte Vertrauensstellung bleibt
-  bei der Wiederherstellung zu prüfen.
-- Geheimnisse der Benutzerverwaltung: Verwaltungszugang, Mail-Zugang und Salz für Namenssperren
-  (nicht ungeplant wechseln): `<Verweis/Ablageort>`. Die Offline-Verwahrung ist noch nicht bestätigt (Spec 06,
-  Aufgabe 21.6); zur Wiederherstellung siehe [Geheimnisse rotieren](../geheimnisse-rotieren.md).
-- Probe-Schlüssel: **nicht aufnehmen**; er ist ersetzbar und sein privater Teil gehört nicht in diesen Satz (Req 16.12, 16.23).
+**Leere Vorlage:** Keine Werte, Kontonamen, Adressen, Codes oder Schlüssel in dieses Repository eintragen.
+Den ausgefüllten Satz geschützt ausserhalb des Systems aufbewahren. Für jede Zeile im getrennten Satz den
+geschützten Verwahrungsort oder sicheren Bezugsweg, die zuständige Person, Ersatzverfahren und Prüfdatum
+eintragen. Die Tabelle ist eine Inventarliste, kein Nachweis vorhandener Zugänge.
 
-**Keycloak-Stand auf Stufe A (25.11.2026):** Der Passkey-Realm und die Ereignis-Probe sind belegt. Bei einer
-Wiederherstellung sind Realm und Datenbank gemäss [Wiederherstellungsanleitung](../wiederherstellung.md)
-wiederherzustellen. Das ersetzt weder die Bestätigung der versiegelten Secret-Verwahrung noch die offene Rotationsprobe.
+| Feld | Eintrag im getrennten Satz |
+| --- | --- |
+| Verantwortlich / Stellvertretung | |
+| Notfallkontakt / unabhängige Stellvertretung / Kontaktweg | |
+| Fachkundige Infrastrukturhilfe / Erreichbarkeit ohne Inhaber | |
+| Ort des versiegelten Satzes | |
+| Lokaler Arbeitsordner / privater Datenträger / Dateipfade für Sicherung | |
+| Zweitkopie-Repository / Zugriffsziel / Lauf- und Bucket-Tags | |
+| Stand des letzten vollständigen Betriebsnachweises / Dokumentzahlen je Mandant | |
+| Administrationszugang / Hostidentität / Compose-Verzeichnis und -Datei der Zielumgebung | |
+| Siegel geprüft am / durch | |
+| Letzte Vollständigkeitsprüfung / nächste Prüfung | |
+
+| Schlüssel oder Zugang | Zweck und Verwendung | Ohne ihn | Bezug / zuständig / geprüft |
+| --- | --- | --- | --- |
+| Anbieter- und DNS-Verwaltung | Ersatzsystem und Namensdienst bereitstellen | Ersatzsystem und Namensänderung nicht über den vorgesehenen Weg möglich | |
+| GitHub- und Deploy-Zugang einschliesslich Freigaben | Deploy-Environment, geschützte Einstellungen und freigegebenen Deploy verwalten | Bereitstellung über die vorgesehene Pipeline nicht möglich | |
+| Infrastruktur- und Einrichtungszugang | Grundsystem und Plattform gemäss Infra-Repository einrichten | Plattform nicht nach dem vorgesehenen Verfahren einrichtbar | |
+| App- und Keycloak-Datenbankzugänge | Datenbanken und ihre Rollen bei Betrieb und Wiederherstellung verwenden | Datenbankzugriff beziehungsweise Wiederherstellung nicht möglich | |
+| Keycloak-Admin-Zugang | Anmeldung und Benutzerverwaltung administrieren | Verwaltung der Anmeldung über diesen Zugang nicht möglich | |
+| TOTP-Backup-Codes | Zweiten Anmeldefaktor bei Verlust ersetzen | Anmeldung mit betroffenem Konto gegebenenfalls nicht möglich | |
+| Inhaber-Zugang zum Objektspeicher | Speicherzugänge ausstellen und vorgesehene Korrekturen verwalten | Speicherzugänge und Korrekturen nicht über diesen Inhaber-Zugang verwaltbar | |
+| App-Zugang zum Objektspeicher | Dokumente, Fassungen und Manifeste im Bucket lesen und ablegen | Archivablage und Zugriff über die App nicht möglich | |
+| Privater Sicherungsschlüssel | Verschlüsselte Exporte für die Wiederherstellung entschlüsseln | Diese Sicherungen sind nicht für den Notfall lesbar | |
+| restic-Repository-Passwort | Zweitkopie öffnen und Sicherungsstände lesen | Zugriff auf den Inhalt der Zweitkopie nicht möglich | |
+| Täglicher Zugang zur Zweitkopie | Sicherungsworkflow schreibt die verschlüsselten Stände | Geplante tägliche Zweitkopie nicht möglich | |
+| Zweiter Schlüssel zum Ausdünnen | Manuelles Ausdünnen der Zweitkopie nach Aufbewahrungsregeln | Ausdünnen über den vorgesehenen getrennten Zugang nicht möglich | |
+| Verwaltungszugang beim Anbieter der Zweitkopie | Konto und Berechtigung der Zweitkopie verwalten | Kontoverwaltung und Wiederherstellung des Anbieterzugangs nicht möglich | |
+| Privater Manifest-Signaturschlüssel | Neue Manifeste signieren; auch verschlüsselt gesichert | Bisherige Signaturidentität kann nicht für neue Manifeste verwendet werden | |
+| Öffentlicher Manifest-Schlüssel | Signaturen bestehender Manifeste prüfen | Prüfung mit dem vorgesehenen öffentlichen Schlüssel nicht möglich | |
+| Datenschlüssel | Geschützte Daten der Anwendung entschlüsseln | Mit diesem Schlüssel geschützte Daten sind nicht lesbar | |
+| Verwaltungszugang der Benutzerverwaltung | App verwaltet Benutzer über den Anmeldedienst | Benutzerverwaltung über die App nicht möglich | |
+| Mail-Zugänge und Versandzugang | Mail-Eingänge sowie Einladungen und Benachrichtigungen | Betroffener Eingang beziehungsweise Versand nicht möglich | |
+| Keycloak-Mailpasswort | Identitätsdienst versendet eigene Benachrichtigungen | Versand über den Identitätsdienst nicht möglich | |
+| API-Token-Pepper | Prüfung ausgegebener API-Tokens | Bestehende Tokens können nicht verlässlich geprüft werden | |
+| Google-Anmeldung: Client-ID und Client-Secret | Externe Anmeldung über den Identitätsdienst | Anmeldung über diesen Anbieter nicht möglich | |
+| Salz für Namenssperren | Bestehende Namenssperren der Benutzerverwaltung prüfen | Zuordnung bestehender Namenssperren nicht zuverlässig fortführbar | |
+| Zugang zum KI-Dienst | Vorschläge und weitere vorgesehene KI-Funktionen | Betroffene KI-Verarbeitung nicht möglich | |
+| SFTP-Host-Identität | Scanner prüft die Identität des Scan-Eingangs | Bisherige Identität nicht nachweisbar; kontrollierter Ersatz am Scanner erforderlich | |
+| Scanner-Zugang | Scanner überträgt Stapel an den SFTP-Eingang | Übertragung mit diesem Zugang nicht möglich; Ersatzverfahren erforderlich | |
+| Zugänge für Sicherungs- und Restore-Probe | Sicherungstransport, Probe und deren Überwachung gemäss Infrastruktur | Betroffener automatisierter Lauf nicht möglich | |
+| Zugang zur Überwachung und Alarmzustellung | Zustand und Alarme kontrollieren | Kontrolle beziehungsweise Alarmzustellung über den betroffenen Weg nicht möglich | |
+
+Weitere im Deploy-Workflow und in der Infrastruktur benötigte Zugänge anhand der freigegebenen Konfiguration
+inventarisieren; für jeden Zweck, Verwendung, Ausfallfolge und geschützten Bezugsweg ergänzen. Der Hash-Spiegel
+enthält Prüfsummen und Lauf-Manifeste, keinen eigenen geheimen Schlüssel; sein Wiederaufbau und seine
+Vertrauensstellung sind gesondert zu prüfen. Der private **Probe-Schlüssel gehört nicht in den Satz**; er ist
+ersetzbar. Ein Wechsel erfordert einen neuen Vollexport.
+
+Quellen: [Wiederherstellung](../wiederherstellung.md), [Schlüsselrotation](../geheimnisse-rotieren.md),
+[ADR-008](../adr/ADR-008-sicherung-zweitkopie.md), `deploy/backup/README.md` und der Deploy-Workflow
+`.github/workflows/infomaniak-deploy.yml`. Die tatsächliche Vollständigkeit und Offline-Verwahrung sind zu prüfen.
+
+Ein dokumentierter grüner Workflow-Lauf ersetzt weder den Systemnachweis der Zweitkopie noch die vollständige
+Restore-Probe. Vor dem ersten echten Beleg ist ein dokumentiertes Go erforderlich.
 
 ## Jährliche Übung und Nachweis
 
-Die manuelle Übung ergänzt die monatliche Restore-Probe aus Req 16.3. Verantwortliche, Termin, Testumgebung und
+Die manuelle Übung ergänzt die vorgesehene monatliche Restore-Probe aus Req 16.3. Verantwortliche, Termin, Testumgebung und
 Berichtsablage: `<…>`. Ausschliesslich synthetische Daten und für den Test vorgesehene Schlüssel verwenden.
 
 - [ ] Notfallunterlagen vollständig, versiegelt und erreichbar; tatsächliche Geheimnisse nicht in den Bericht kopieren.
 - [ ] Szenario und Zuständigkeiten bestimmen; Kontakt- und Entscheidwege mit Platzhaltern prüfen.
-- [ ] Geeigneten Snapshot wählen und SHA-256 mit `archiv manifest pruefen <datum> [<bis-datum>]` verifizieren.
+- [ ] Geeigneten Snapshot wählen, Prüfsummen kontrollieren und Herkunft sowie Sicherungsregister gemäss
+  Wiederherstellungsanleitung nachweisen; die Manifestprüfung ersetzt diesen Abgleich nicht.
 - [ ] In einem getrennten, leeren Ziel Datenbanken, Realm und Bucket wiederherstellen; Sperren nach Inventar prüfen.
 - [ ] Anmeldung, Dokumentliste und Prüfsummen vergleichen; abschliessend einen grünen Prüflauf nachweisen.
 - [ ] Ergebnis mit Datum, Szenario, Lauf-/Dokument-IDs, Zählern, Abweichungen und Freigabe unter `<…>` ablegen.
 - [ ] Schlüssel nach der Übung wieder sicher verwahren; temporäre Testzugänge nach dem freigegebenen Verfahren entfernen.
 
-Bis Aufgabe 5.12 vollständig durchgeführt und dokumentiert ist, gilt die lokale Teilprobe nicht als vollständiger
-Restore-Nachweis. Jede freigegebene Fassung dieses Dokuments erhält «gültig ab» und wird als PDF/A im Archiv abgelegt
-(Req 16.6).
+Bis der erste vollständige Systemlauf mit Zweitkopie und Restore-Probe durchgeführt und dokumentiert ist, gelten
+lokale Tests und Workflow-Status nicht als vollständiger Betriebsnachweis. Jede freigegebene Fassung dieses
+Dokuments erhält «gültig ab» und wird als PDF/A im Archiv abgelegt (Req 16.6).
+
+## Noch auszuführen
+
+- Private Felder ausfüllen, Satz versiegeln und Erreichbarkeit ohne Mitwirkung des Inhabers prüfen.
+- Wiederherstellungsablauf gegenlesen, mit synthetischen Daten üben und über die im Formular bezeichnete
+  Freigaberolle bestätigen.
+
+Vervollständigung, Versiegelung, Erreichbarkeitsprüfung und Betriebsnachweise bleiben auszuführen; diese Vorlage
+behauptet nicht, dass sie bereits vorliegen.
 
 ## Quellen
 
 - [Spec 01 – Requirements](../../.kiro/specs/01-archiv-kern/requirements.md): Req 6, 10, 15 und 16.
-- [Spec 01 – Tasks](../../.kiro/specs/01-archiv-kern/tasks.md): Aufgaben 5.5, 5.10 und 5.12.
+- [Spec 01 – Tasks](../../.kiro/specs/01-archiv-kern/tasks.md): Aufgaben 31.4, 31.7–31.9 und 31.15.
 - [Wiederherstellungsanleitung](../wiederherstellung.md), `deploy/backup/README.md`, `deploy/backup/taeglich.sh`,
   `deploy/backup/restore-uebung-lokal.sh` und [Alarme](../alarme.md).

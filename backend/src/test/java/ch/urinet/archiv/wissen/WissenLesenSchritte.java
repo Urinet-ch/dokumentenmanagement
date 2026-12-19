@@ -322,7 +322,7 @@ public class WissenLesenSchritte {
         }
     }
 
-    @After("@wissensnachberechnung")
+    @After("@infra-wissensnachberechnung-testaufraeumen")
     public void nachberechnungAufraeumen() throws Exception {
         if (nachberechnungId <= auftragsStand) return;
         try (var verbindung = datenbank.get().getConnection();

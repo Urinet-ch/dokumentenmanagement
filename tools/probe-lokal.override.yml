@@ -1,12 +1,25 @@
 services:
   api:
+    image: ${ARCHIV_PROBE_API_IMAGE:?}
     environment:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
+    secrets:
+      - archiv_api_token_pepper
   restore:
+    image: ${ARCHIV_PROBE_API_IMAGE:?}
     environment:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
+      ARCHIV_MANIFEST_OEFFENTLICHER_SCHLUESSEL_DATEI: /run/manifest-probe.pub.pem
+    volumes:
+      - type: bind
+        source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/manifest-probe.pub.pem
+        target: /run/manifest-probe.pub.pem
+        read_only: true
+  restore-vorbereitung:
+    image: ${ARCHIV_PROBE_API_IMAGE:?}
+    environment:
       ARCHIV_MANIFEST_OEFFENTLICHER_SCHLUESSEL_DATEI: /run/manifest-probe.pub.pem
     volumes:
       - type: bind
@@ -18,27 +31,50 @@ services:
         target: /run/restore
         read_only: true
   restore-db:
+    image: ${ARCHIV_PROBE_DB_IMAGE:?}
     volumes:
       - type: bind
         source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
         target: /run/restore
         read_only: true
   realm-import:
+    image: ${ARCHIV_PROBE_KEYCLOAK_IMAGE:?}
     volumes:
       - type: bind
         source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
         target: /run/restore
         read_only: true
   restore-auth:
+    image: ${ARCHIV_PROBE_API_IMAGE:?}
     volumes:
       - type: bind
         source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
         target: /run/restore
         read_only: true
+    secrets:
+      - archiv_api_token_pepper
+  db:
+    image: ${ARCHIV_PROBE_DB_IMAGE:?}
+  kc:
+    image: ${ARCHIV_PROBE_KEYCLOAK_IMAGE:?}
+
+networks:
+  ausgang:
+    driver_opts: !override {}
+
+volumes:
+  daten:
+    name: ${COMPOSE_PROJECT_NAME:?}-daten
+  arbeit:
+    name: ${COMPOSE_PROJECT_NAME:?}-arbeit
+  restore_sammlung:
+    name: ${COMPOSE_PROJECT_NAME:?}-restore-sammlung
 
 secrets:
   archiv_db_app:
     file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_db_app
+  archiv_api_token_pepper:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_api_token_pepper
   archiv_db_owner:
     file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_db_owner
   s3_probe_zugang_id:
@@ -57,3 +93,5 @@ secrets:
     file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/keycloak_db
   keycloak_admin:
     file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/keycloak_admin
+  namenssperre_salz:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/namenssperre_salz

@@ -18,7 +18,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
@@ -70,15 +69,16 @@ public class JdbcExportBelege implements ExportBelege {
     @Override
     public List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl, Optional<Sichtregel> sicht) {
         String s = schema();
-        SichtregelSql.Ausdruck filter = sicht.map(regel -> SichtregelSql.dokument(regel, "d"))
+        SichtregelSql.Ausdruck filter = sicht.map(regel -> SichtregelSql.dokument(regel, "d", s))
                 .orElse(new SichtregelSql.Ausdruck("", Map.of()));
-        SichtregelSql.Ausdruck hauptFilter = sicht.map(regel -> SichtregelSql.dokument(regel, "n"))
+        SichtregelSql.Ausdruck hauptFilter = sicht.map(regel -> SichtregelSql.dokument(regel, "n", s))
                 .orElse(new SichtregelSql.Ausdruck("", Map.of()));
+        boolean steuerjahr = sicht.map(Sichtregel::jahresfreigabeDokumente).orElse(false);
+        String hauptJahr = steuerjahr ? steuerjahr(s, "n", "hauptJahr") : "n.geschaeftsjahr = :hauptJahr";
+        String exportJahr = steuerjahr ? steuerjahr(s, "d", "exportJahr")
+                : "(d.geschaeftsjahr = :exportJahr or (d.geschaeftsjahr is null and h.id is not null))";
         try (Connection v = datenquelle.get().getConnection()) {
             v.setAutoCommit(false);
-            try (Statement suchpfad = v.createStatement()) {
-                suchpfad.execute("set local search_path to " + s + ", public");
-            }
             KurzeAbfrage.ohneJit(v);
             List<Kopf> koepfe = new ArrayList<>();
             // UUID-Ordnung von PostgreSQL ist bytweise; dieselbe Ordnung nutzt «id > ?»
@@ -102,20 +102,21 @@ public class JdbcExportBelege implements ExportBelege {
                         )
                         select n.id from familie x join %s.dokument n on n.id = x.id
                         where n.hauptfassung and n.status = 'ARCHIVIERT' and n.bestaetigt is not null
-                          and n.geschaeftsjahr = :hauptJahr
+                          and %s
                           %s
                         order by n.id
                         limit 1
                     ) h on not d.hauptfassung
                     where d.status = 'ARCHIVIERT'
-                      and (d.geschaeftsjahr = :exportJahr or (d.geschaeftsjahr is null and h.id is not null))
+                      and %s
                       and d.id > :nachId
                       %s
                     order by d.id limit :anzahl
                     """.formatted(s, s, s, s,
                     hauptFilter.bedingung().isBlank() ? "" : "and " + hauptFilter.bedingung(),
-                    s,
+                    s, hauptJahr,
                     hauptFilter.bedingung().isBlank() ? "" : "and " + hauptFilter.bedingung(),
+                    exportJahr,
                     filter.bedingung().isBlank() ? "" : "and " + filter.bedingung());
             Map<String, Object> parameter = new java.util.HashMap<>(filter.parameter());
             hauptFilter.parameter().forEach((name, wert) -> {
@@ -166,6 +167,20 @@ public class JdbcExportBelege implements ExportBelege {
         } catch (SQLException e) {
             throw new IllegalStateException("Belege des Exports nicht gelesen", e);
         }
+    }
+
+    private static String steuerjahr(String schema, String alias, String parameter) {
+        return """
+                exists (
+                    select 1 from %1$s.steuer_markierung m
+                    join lateral (
+                        select v.steuerjahr, v.status from %1$s.steuer_markierung_version v
+                        where v.markierung_id = m.id order by v.version desc limit 1
+                    ) stand on true
+                    where m.dokument_id = %2$s.id and stand.steuerjahr = :%3$s
+                      and stand.status = 'BESTAETIGT'
+                )
+                """.formatted(schema, alias, parameter);
     }
 
     private record PreparedSql(String sql, List<Object> werte) {

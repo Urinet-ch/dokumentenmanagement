@@ -1,5 +1,5 @@
 # language: de
-@spec-02
+@spec-02 @infra-export-mail-testaufraeumen
 Funktionalität: Werkzeuge des Chat-Agenten: Kennzahl und offene Posten (Aufgabe 7.1b)
   Die Werkzeuge «kennzahl» und «offene_posten» rechnen im Archiv, nie im Sprachmodell. Die Szenarien rufen sie wie
   «werkzeuge.feature» ohne Sprachmodell auf, jeden Aufruf in einem eigenen Thread ohne Anmeldung. Welche Arten zählen,

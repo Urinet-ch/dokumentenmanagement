@@ -56,4 +56,13 @@ class SichtregelTest {
         assertThat(new Sichtregel("t", Sichtregel.Unbestaetigt.ALLE, true, true, Sichtregel.Personal.ALLE, false)
                 .webseite()).isNull();
     }
+
+    @Test
+    void erfassungssichtTraegtDieVerifizierteWebseite() {
+        Sichtregel regel = Sichtregel.fuerWebseitenErfassung("web-a");
+
+        assertThat(regel.erfassung().webseite()).isEqualTo("web-a");
+        assertThat(regel.webseite()).isNull();
+        assertThat(regel.uneingeschraenkt()).isFalse();
+    }
 }

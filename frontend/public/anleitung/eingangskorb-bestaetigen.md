@@ -9,10 +9,20 @@ Stimmt der Vorschlag, geht es schnell:
 
 Die Meldung nennt den Titel mit dem Zusatz «bestätigt, wird archiviert.» Das Dokument verlässt den Eingangskorb. In der [Dokumentansicht](#dokument) steht zuerst «Wird archiviert», nach der Ablage «Archiviert».
 
+## KI-Probe bewerten
+
+Ein Probelaufvorschlag ist auf der Karte dauerhaft mit «Probe» gekennzeichnet. Die Vorschläge werden nicht in die Dokumentangaben übernommen. Wählen Sie «Probe bewerten und erfassen», erfassen Sie die Angaben selbst und bewerten Sie jedes angezeigte Feld:
+
+- «Unverändert richtig», wenn der Vorschlag stimmt.
+- «Korrigiert», wenn Sie den Vorschlag ändern.
+- «Nicht anwendbar», wenn kein brauchbarer Vorschlag vorliegt.
+
+Die Bestätigung bleibt gesperrt, bis jedes Feld bewertet ist. Die Bewertungen werden zusammen mit der Bestätigung übermittelt; bei einem normalen Dokument werden keine Probe-Bewertungen gesendet.
+
 ## Angaben korrigieren
 
 1. Wählen Sie «Angaben ändern». Das Formular zeigt die Felder, die zur gewählten Art gehören, zum Beispiel Finanzangaben, Zusatzfelder und Klassifikationen. Pflichtfelder sind markiert.
-2. Korrigieren Sie die Angaben. Einen Partner wählen Sie über «Partner suchen» (mindestens 2 Zeichen) aus den Kontakten; das Info-Symbol zeigt den Suchhinweis. Mit «Partner entfernen» heben Sie die Wahl auf. Den Betrag geben Sie ohne Tausendertrennzeichen mit Punkt ein, zum Beispiel `1234.50`.
+2. Korrigieren Sie die Angaben. Bei Urinet wird das «Geschäftsjahr» aus dem Rechnungs- oder Belegdatum bestimmt, nicht aus dem Eingangsdatum. Einen Partner wählen Sie über «Partner suchen» (mindestens 2 Zeichen) aus den Kontakten; das Info-Symbol zeigt den Suchhinweis. Mit «Partner entfernen» heben Sie die Wahl auf. Den Betrag geben Sie ohne Tausendertrennzeichen mit Punkt ein, zum Beispiel `1234.50`.
 3. Bei «Vertraulichkeit» legen Sie fest, wie vertraulich das Dokument ist. Mit «Standard der Art» übernimmt das Archiv seinen Vorschlag bzw. die Vorgabe der Dokumentart.
 4. Wählen Sie «Bestätigen». Ihre Korrekturen und die Bestätigung gehen in einem Schritt.
 
@@ -28,7 +38,7 @@ Mit «Änderungen verwerfen» schliessen Sie das Formular, ohne etwas zu ändern
 - **Pflichtangaben der Art fehlen:** Die Karte nennt die fehlenden Angaben. Wählen Sie «Zusatzfelder hier ergänzen» oder, wo es diesen Knopf nicht gibt, «In der Dokumentansicht ergänzen».
 - **Gleiche Belegnummer:** «Ein Dokument mit gleicher Belegnummer, gleichem Partner und gleicher Art ist schon im Archiv.» Prüfen Sie mit «Vorhandenes Dokument öffnen», ob es dasselbe Dokument ist. Bestätigen bleibt möglich.
 - **Mögliche Dublette:** Die Karte zeigt Trefferstufe, Erkennungsregel und Vorschlag nach Quellenrang und vergleicht die beiden Dokumente. Soweit vorhanden, sehen Sie Vorschauen und Angaben. Mit «Dokument öffnen» öffnen Sie das gefundene Dokument. Dürfen Sie das Gegenstück nicht sehen, erscheint nur ein allgemeiner Hinweis. Ziehen Sie in diesem Fall den Inhaber bei, damit er den Dublettenentscheid prüfen kann.
-- **Dublette entscheiden:** Wählen Sie unter «Entscheid» eine Verknüpfung als weitere Fassung, unterschriebene Fassung oder Anhang, «Kein Duplikat» oder «Hauptfassung wechseln». Die Karte nennt, welches der beiden Dokumente der Entscheid betrifft. Geben Sie ausser bei «Kein Duplikat» einen Grund ein und wählen Sie «Entscheid speichern». Während Sie Angaben bearbeiten, steht der Entscheid nicht zur Verfügung. Mit dem Recht zum Verwerfen können Sie stattdessen «Verwerfen» wählen; nach Eingabe des Grundes fragt das Archiv nochmals nach. Eine sichere Dublette muss entschieden sein, bevor das Dokument bestätigt werden kann.
+- **Dublette entscheiden:** Wählen Sie unter «Entscheid» eine Verknüpfung als weitere Fassung, unterschriebene Fassung oder Anhang, «Kein Duplikat» oder «Hauptfassung wechseln». Die Karte nennt, welches der beiden Dokumente der Entscheid betrifft. Geben Sie ausser bei «Kein Duplikat» einen Grund ein und wählen Sie «Entscheid speichern». Während Sie Angaben bearbeiten, steht der Entscheid nicht zur Verfügung. Mit dem Recht zum Verwerfen können Sie stattdessen «Verwerfen» wählen, einen Grund eingeben und «Entscheid speichern» wählen. Prüfen Sie in der Rückfrage, welches Dokument betroffen ist, und wählen Sie «Endgültig verwerfen» oder «Abbrechen». Eine sichere Dublette muss entschieden sein, bevor das Dokument bestätigt werden kann.
 - **Dublettenprüfung ausstehend:** Warten Sie, bis die Prüfung abgeschlossen ist, und versuchen Sie die Bestätigung erneut.
 - **Belegnummer vergeben:** «Diese Belegnummer ist für diese Art schon vergeben. Bitte die Belegnummer prüfen und korrigieren.» Das betrifft Belege, die Ihr Mandant selbst ausstellt.
 - **Inzwischen geändert:** «Das Dokument hat sich inzwischen geändert. Ihre Eingaben bleiben erhalten. Sie können den Eingangskorb neu laden.» Wählen Sie «Neu laden».
@@ -36,6 +46,7 @@ Mit «Änderungen verwerfen» schliessen Sie das Formular, ohne etwas zu ändern
 ## Fehler bei der Verarbeitung oder Archivierung
 
 - Bei «Fehler bei der Verarbeitung» zeigt die Karte den Fehler. Mit «Erneut verarbeiten» liest das Archiv das Dokument noch einmal.
+- Wurde die Verarbeitung wegen einer Zeit- oder Ressourcengrenze beendet, bleibt das Original unverändert. Bei einem grossen Scan können Sie die ursprüngliche Datei in kleinere Teile aufteilen und diese einzeln hochladen. Prüfen Sie den fehlgeschlagenen Eintrag im Eingangskorb; er wird durch den neuen Upload nicht automatisch entfernt.
 - Bei «Archivierung fehlgeschlagen» wählen Sie «Archivierung wiederholen».
 
 ## Verwerfen

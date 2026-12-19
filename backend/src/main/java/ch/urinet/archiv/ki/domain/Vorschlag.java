@@ -17,7 +17,8 @@ public record Vorschlag(String art, String titel, LocalDate datum, String partne
                         List<String> tags, Map<Feld, BigDecimal> sicherheit, boolean mandantIstAussteller,
                         String umstufung, Map<String, Object> dynamischeWerte,
                         Map<String, BigDecimal> dynamischeSicherheit, Map<String, String> herkunft,
-                        List<String> bittePruefen, List<SteuerVorschlag> steuerVorschlaege) {
+                        List<String> bittePruefen, List<SteuerVorschlag> steuerVorschlaege, QrHinweis qr,
+                        QrCodeWerte qrCode) {
 
     public Vorschlag {
         tags = List.copyOf(tags);
@@ -29,6 +30,30 @@ public record Vorschlag(String art, String titel, LocalDate datum, String partne
         herkunft = herkunft == null ? Map.of() : Map.copyOf(herkunft);
         bittePruefen = bittePruefen == null ? List.of() : List.copyOf(bittePruefen);
         steuerVorschlaege = steuerVorschlaege == null ? List.of() : List.copyOf(steuerVorschlaege);
+    }
+
+    public Vorschlag(String art, String titel, LocalDate datum, String partnerName, String partnerUid,
+                     String partnerIban, String partnerEmail, String belegnummer, String richtung, BigDecimal betrag,
+                     String waehrung, LocalDate faelligkeit, String qrReferenz, String vertraulichkeit,
+                     List<String> tags, Map<Feld, BigDecimal> sicherheit, boolean mandantIstAussteller,
+                     String umstufung, Map<String, Object> dynamischeWerte,
+                     Map<String, BigDecimal> dynamischeSicherheit, Map<String, String> herkunft,
+                     List<String> bittePruefen, List<SteuerVorschlag> steuerVorschlaege, QrHinweis qr) {
+        this(art, titel, datum, partnerName, partnerUid, partnerIban, partnerEmail, belegnummer, richtung, betrag,
+                waehrung, faelligkeit, qrReferenz, vertraulichkeit, tags, sicherheit, mandantIstAussteller, umstufung,
+                dynamischeWerte, dynamischeSicherheit, herkunft, bittePruefen, steuerVorschlaege, qr, null);
+    }
+
+    public Vorschlag(String art, String titel, LocalDate datum, String partnerName, String partnerUid,
+                     String partnerIban, String partnerEmail, String belegnummer, String richtung, BigDecimal betrag,
+                     String waehrung, LocalDate faelligkeit, String qrReferenz, String vertraulichkeit,
+                     List<String> tags, Map<Feld, BigDecimal> sicherheit, boolean mandantIstAussteller,
+                     String umstufung, Map<String, Object> dynamischeWerte,
+                     Map<String, BigDecimal> dynamischeSicherheit, Map<String, String> herkunft,
+                     List<String> bittePruefen, List<SteuerVorschlag> steuerVorschlaege) {
+        this(art, titel, datum, partnerName, partnerUid, partnerIban, partnerEmail, belegnummer, richtung, betrag,
+                waehrung, faelligkeit, qrReferenz, vertraulichkeit, tags, sicherheit, mandantIstAussteller, umstufung,
+                dynamischeWerte, dynamischeSicherheit, herkunft, bittePruefen, steuerVorschlaege, null);
     }
 
     public Vorschlag(String art, String titel, LocalDate datum, String partnerName, String partnerUid,

@@ -16,6 +16,7 @@ import io.cucumber.java.de.Wenn;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -45,6 +46,7 @@ import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zum Drive-Import (Spec 01, Requirement 12; Aufgabe 4.8 und Spec 03, Requirement 4.1; Aufgabe 10.5).
@@ -64,6 +66,7 @@ public class DriveImportSchritte {
     private Path verzeichnis;
     /** Pfad relativ zum Startordner → SHA-256 der Datei. */
     private final Map<String, String> pruefsummen = new LinkedHashMap<>();
+    private final Set<Path> vorschlagsdateien = new LinkedHashSet<>();
     private String mandant;
     private String token;
     private Path tokenDatei;
@@ -75,23 +78,27 @@ public class DriveImportSchritte {
     private int exitCode = -1;
 
     @After
-    public void aufraeumen() throws SQLException, IOException {
-        if (mandant != null && !importiert.isEmpty()) {
-            List<UUID> ids = List.copyOf(importiert);
-            ausfuehren("delete from public.auftrag where typ in ('VERARBEITEN', 'KI_VORSCHLAG') "
-                    + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))",
-                    String.join(",", ids.stream().map(UUID::toString).toList()));
-            Testdokumente.loeschen(datenbank.get(), mandant, ids);
-            Set<String> ordner = new LinkedHashSet<>(ids.stream().map(id -> "/" + id + "/").toList());
-            TestAblage.loeschen(mandant, "eingang/", s -> ordner.stream().anyMatch(s::contains));
-            TestAblage.loeschen(mandant, "vorschau/", s -> ordner.stream().anyMatch(o -> s.startsWith("vorschau" + o)));
-        }
-        for (String id : tokenIds) {
-            ausfuehren("delete from public.api_client where id = ?", id);
-        }
-        if (verzeichnis != null) {
-            loeschen(verzeichnis);
-        }
+    public void aufraeumen() {
+        assertAll("Drive-Import zurücksetzen",
+                () -> {
+                    if (mandant != null && !importiert.isEmpty()) {
+                        List<UUID> ids = List.copyOf(importiert);
+                        Set<String> ordner = new LinkedHashSet<>(ids.stream().map(id -> "/" + id + "/").toList());
+                        assertAll("Importe entfernen",
+                                () -> ausfuehren("delete from public.auftrag where typ in ('VERARBEITEN', 'KI_VORSCHLAG') "
+                                                + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))",
+                                        String.join(",", ids.stream().map(UUID::toString).toList())),
+                                () -> Testdokumente.loeschen(datenbank.get(), mandant, ids),
+                                () -> TestAblage.loeschen(mandant, "eingang/", s -> ordner.stream().anyMatch(s::contains)),
+                                () -> TestAblage.loeschen(mandant, "vorschau/",
+                                        s -> ordner.stream().anyMatch(o -> s.startsWith("vorschau" + o))));
+                    }
+                },
+                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () ->
+                        ausfuehren("delete from public.api_client where id = ?", id))),
+                () -> {
+                    if (verzeichnis != null) loeschen(verzeichnis);
+                });
     }
 
     @Angenommen("ein Ordner «{word}» mit diesen synthetischen Dateien:")
@@ -172,6 +179,30 @@ public class DriveImportSchritte {
         List<String> argumente = importArgumente();
         argumente.add("--trockenlauf");
         argumente.add(verzeichnis.resolve(ordner).toString());
+        starten(argumente.toArray(String[]::new));
+    }
+
+    @Angenommen("die Originale im Ordner «{}» haben gültige Vorschlagsdateien")
+    public void vorschlagsdateien(String name) throws IOException {
+        Path ordner = verzeichnis.resolve(name);
+        try (var dateien = Files.list(ordner)) {
+            for (Path original : dateien.filter(Files::isRegularFile).toList()) {
+                String sha256 = sha256(Files.readAllBytes(original));
+                Path vorschlag = original.resolveSibling(original.getFileName() + ".vorschlag.json");
+                Files.writeString(vorschlag, "{\"format\":\"urinet-vorschlag-v1\",\"sha256\":\"" + sha256
+                        + "\",\"modell\":\"synthetisch\",\"felder\":{}}");
+                vorschlagsdateien.add(vorschlag);
+            }
+        }
+        assertThat(vorschlagsdateien).isNotEmpty();
+    }
+
+    @Wenn("der Vorschlagsimport den Ordner «{}» im Trockenlauf durchgeht")
+    public void vorschlagsTrockenlauf(String name) throws SQLException {
+        assertThat(tokenDatei).as("Der Trockenlauf benötigt ein Import-Token").isNotNull();
+        List<String> argumente = new ArrayList<>(List.of("vorschlaege"));
+        argumente.addAll(importArgumente());
+        argumente.addAll(List.of("--quelle", "drive", "--trockenlauf", verzeichnis.resolve(name).toString()));
         starten(argumente.toArray(String[]::new));
     }
 
@@ -259,6 +290,18 @@ public class DriveImportSchritte {
         assertThat(ausgabe).contains("Schlussbericht (Trockenlauf: nichts übertragen)",
                 "Kontrolle: " + gefunden + " = " + wuerde + " + " + dublette + " + " + uebersprungen + " + " + fehler
                         + " (geht auf)");
+    }
+
+    @Dann("hat der Vorschlags-Trockenlauf nichts hochgeladen und alle Quelldateien bleiben erhalten")
+    public void vorschlagsTrockenlaufUnveraendert() throws IOException {
+        assertThat(exitCode).as(ausgabe + fehlerausgabe).isZero();
+        assertThat(importiert).isEmpty();
+        assertThat(ausgabe).doesNotContain("beleg.pdf").doesNotContain("synthetisch");
+        for (Path vorschlag : vorschlagsdateien) {
+            assertThat(Files.exists(vorschlag)).isTrue();
+            assertThat(Files.exists(vorschlag.resolveSibling(
+                    vorschlag.getFileName().toString().replace(".vorschlag.json", "")))).isTrue();
+        }
     }
 
     @Dann("ist im Mandanten «{word}» keine Datei des Ordners gespeichert")

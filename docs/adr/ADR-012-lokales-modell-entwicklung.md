@@ -149,6 +149,19 @@ OKF-Export in Form eines Wissenspakets ins produktive Archiv importiert werden, 
   angenommen hat. Das Profil bleibt für Produktion, Stufe A und B und Abnahmen ausgeschlossen (Punkt 4).
 - Ein lokales Modell darf dabei Quellen jeder Stufe ausser `PERSONAL` und ausser Personendaten sehen (Spec 04, 19.24).
 
+## Nachtrag 17.12.2026 (lokal erzeugter Vorschlag darf ins produktive Archiv)
+Spec 09, Requirement 17 (entschieden von Fabian am 17.12.2026): Ein im Profil `lokal` erzeugter Vorschlag für die Metadaten
+eines Belegs darf zusammen mit dem Original ins produktive Archiv hochgeladen werden. Er erscheint nur als Vorschlag im
+Eingangskorb; archiviert wird erst nach der Bestätigung durch einen Menschen.
+- Punkt 4 («Nicht erlaubt») gilt weiter: Stufe A, Stufe B und Produktion rufen nur Infomaniak auf, `lokal` zusammen mit `prod`
+  bricht ab, und Abnahmen messen nur gegen Infomaniak.
+- Punkt 8 («Kein Nachweis») gilt weiter: Die Abnahme der Erfassung gilt nicht für das lokale Modell. Vor dem ersten Einsatz
+  mit echten Belegen werden beide Modelle mit synthetischen Belegen verglichen (Spec 09, Aufgabe 29.15).
+- Echte Belege bleiben bei der Auswertung auf dem eigenen Rechner und gehen danach nur an das eigene Archiv. Punkt 3
+  («den Rechner nicht verlassen») gilt damit mit dieser einen Ausnahme; Spec 01, 16.7 und 16.20 sowie tech.md, Regel 6,
+  sind nachgeführt.
+- Die Auswertung läuft auch für Mandanten ohne KI-Freigabe und setzt nie eine Freigabe oder Abnahme (Spec 09, 17.8).
+
 ## Verweise
 - Req 0.2, 0.3, 0.8, 7.3, 16.7, 16.14, 16.20–16.22; P19
 - tech.md Regel 6 und «Infomaniak AI Services»; design.md «KI», Abschnitt «Profil `lokal`»

@@ -37,7 +37,7 @@ class SecretEigentuemerFehltTest {
 
     private static final String PORT = "archiv.test.secret-db-port";
     private static final String APP = "archiv_app";
-    private static final String APP_PASSWORT = "attrappe-app";
+    private static final String APP_PASSWORT = "synthetic-app-database-password-not-a-secret";
 
     public static class ProdOhneDbOwner implements QuarkusTestProfile {
         @Override
@@ -85,7 +85,7 @@ class SecretEigentuemerFehltTest {
     }
 
     @Test
-    @Launch(value = {"mandant", "anlegen", "probe-owner"}, exitCode = 3)
+    @Launch(value = {"datenbank", "migrieren"}, exitCode = 3)
     void abbruchVorLiquibase(LaunchResult ergebnis) throws SQLException {
         assertThat(ergebnis.getErrorOutput()).contains("Start fehlgeschlagen", "archiv_db_owner")
                 .doesNotContain("attrappe");

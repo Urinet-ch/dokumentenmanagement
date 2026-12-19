@@ -13,11 +13,17 @@ Review-Aufgabe behoben, sondern als Aufgabe in Welle 46 angelegt. Ein Befund `kr
 betrifft, geht sofort an Fabian. Testdaten sind synthetisch; keine Werte echter Belege, keine Angaben zum Prüfteil.
 
 Richtwerte (vorgeschlagen 07.12.2026, entschieden mit dem Merge dieser Spec): Welle 42 bis 12.12.2026, Welle 43 bis
-22.12.2026, Welle 44 bis 30.12.2026, damit die Abnahme (44.7) vor Spec 01, Aufgabe 31.8 liegt. Verfehlt das Review einen
-Richtwert, entscheidet Fabian; das Review wird nicht gekürzt.
+14.12.2026 und Welle 44 bis 15.12.2026. Die Abnahme (44.7) erfolgt bis 15.12.2026, vor dem Go/No-go nach Spec 01,
+Aufgabe 31.8 am 18.12.2026. Verfehlt das Review einen Richtwert, entscheidet Fabian; das Review wird nicht gekürzt und
+das Go bleibt bis zur Abnahme gesperrt.
 
-Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Copilot), **[Backend]**, **[Infra]**,
-**[QA]**, **[Fabian]** (Prüfung im Betrieb, Annahme von Restrisiken, Abnahme).
+**Entscheid Fabian 16.12.2026:** Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts
+blockieren den Wechsel nicht mehr; sie bleiben vor den ersten echten Belegen und dem zugehörigen Go/No-go
+nach Spec 01, 31.8 erforderlich. Das Review wird nicht gekürzt.
+
+Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (unabhängiger Claude-Agent ohne Zugriff auf
+die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Security-Review-Inhalte ablehnt),
+**[Backend]**, **[Infra]**, **[QA]**, **[Fabian]** (Prüfung im Betrieb, Annahme von Restrisiken, Abnahme).
 
 ## Welle 42 — Grundlagen
 - [x] 42.1 Entscheide E1 bis E7 festhalten [Fabian]
@@ -33,7 +39,7 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
   - _Anforderungen: 1.1, 1.3, 1.4_
   - _Abhängig von: 42.1_
 
-- [ ] 42.3 Inventar der Endpunkte mit Wächter [Backend] [QA]
+- [x] 42.3 Inventar der Endpunkte mit Wächter [Backend] [QA]
   - JUnit-Test nach design.md «Inventar der Endpunkte» auf Basis von `EndpunktWaechterTest`; erzeugt und vergleicht
     `docs/sicherheit/endpunkt-inventar.md`; gepflegte Zuordnung für Vertraulichkeit und Test je Endpunkt.
   - Endpunkte ohne belegenden Test nicht stillschweigend eintragen: als Lücke im PR auflisten, sie werden Befunde in
@@ -69,74 +75,102 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
 - [ ] 42.6 Erste Auswertung der automatischen Analyse [Review]
   - Jede Meldung des ersten Laufs aus 42.5 im Bericht als Befund oder als begründeter Fehlalarm; Ausnahmen datiert in
     der Ausnahmedatei.
+  - Entscheid Fabian 19.12.2026: Den geplanten Sicherheits-Workflow (#1009) nach erledigter Auswertung 42.6 aktivieren.
+  - Härtung W1/W2 (19.12.2026, freigegeben von Fabian): Deploy-Workflow in `bauen` und `deploy` getrennt, Betriebswerte als Secrets der Umgebung `produktion`. Nachweis `WorkflowDeploySicherheitTest`; offen ist der erste Deploy mit dem neuen Ablauf.
   - _Anforderungen: 4.1_
   - _Abhängig von: 42.4, 42.5_
 
 ## Welle 43 — Review der Bereiche mit Priorität 1
 Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danach die übrigen.
 
-- [ ] 43.1 B1 Mandantentrennung [Review]
+- [x] 43.1 B1 Mandantentrennung [Review]
   - Leitfragen und Einstieg nach design.md «Prüfbereiche», B1; Massstab zusätzlich ASVS Level 3 der betreffenden
     Kapitel.
+  - Erledigt 07.12.2026 (erste Lesung): Abschnitt B1 im Bericht; Befunde SR-B1-01 bis SR-B1-03 (1 `tief`,
+    2 `Hinweis`), keine Aufgabe in Welle 46 (kein Befund ab `mittel`); Zweitlesung folgt in 43.14.
   - _Anforderungen: 3.1, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.2 B2 Anmeldung und Sitzung [Review]
+- [x] 43.2 B2 Anmeldung und Sitzung [Review]
+  - Erledigt 07.12.2026 (erste Lesung): Abschnitt B2 im Bericht; Befunde SR-B2-01 bis SR-B2-08 (1 `hoch`, 1 `mittel`,
+    3 `tief`, 3 `Hinweis`), Aufgaben 46.60 und 46.61.
   - _Anforderungen: 3.2, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.3 B3 Berechtigung [Review]
+- [x] 43.3 B3 Berechtigung [Review]
   - Inventar Zeile für Zeile gegen die Rechtematrix; jede Abweichung und jede Lücke aus 42.3 ist ein Befund.
+  - Erledigt 08.12.2026 (erste Lesung): Abschnitt B3 im Bericht; Befunde SR-B3-01 bis SR-B3-10 (1 `hoch`, 2 `mittel`,
+    4 `tief`, 3 `Hinweis`), Aufgaben 46.120 bis 46.122; Zweitlesung folgt in 43.14.
   - _Anforderungen: 2.3, 3.3, 3.16_
   - _Abhängig von: 42.2, 42.3, 42.4_
 
-- [ ] 43.4 B4 API-Tokens und Webseiten-Schlüssel [Review]
+- [x] 43.4 B4 API-Tokens und Webseiten-Schlüssel [Review]
+  - Erledigt 07.12.2026 (erste Lesung): Abschnitt B4 im Bericht; Befunde SR-B4-01 bis SR-B4-06 (1 `mittel`, 3 `tief`,
+    2 `Hinweis`), Aufgabe 46.80; keine Zweitlesung vorgesehen (3.17 nur B1, B3, B5, B8).
   - _Anforderungen: 3.4, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.5 B5 Datei-Eingang und Verarbeitung [Review]
+- [x] 43.5 B5 Datei-Eingang und Verarbeitung [Review]
+  - Erledigt 07.12.2026 (erste Lesung): Abdeckungsnotiz, Befunde SR-B5-01 bis SR-B5-06 in Kurzform und
+    ASVS-Zuordnung im Bericht, Abschnitt B5; Behebungen 46.20 bis 46.22, `tief` und Hinweis in `docs/qa-backlog.md`.
   - _Anforderungen: 3.5, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.6 B6 Eingangskanäle [Review]
+- [x] 43.6 B6 Eingangskanäle [Review]
+  - Erledigt 08.12.2026 (erste Lesung): Abschnitt B6 im Bericht; Befunde SR-B6-01 bis SR-B6-07 (2 `hoch`, 2 `tief`,
+    3 `Hinweis`), Aufgaben 46.100 und 46.101.
   - _Anforderungen: 3.6, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.7 B7 KI ohne öffentlichen Chat [Review]
+- [x] 43.7 B7 KI ohne öffentlichen Chat [Review]
   - Stand von PR #953 (Abgrenzung des Belegtexts im Erfassungsprompt) berücksichtigen; öffentlicher Chat folgt in 45.2.
+  - Erledigt 12.12.2026 (erste Lesung): Abschnitt B7 im Bericht; Befunde SR-B7-01 bis SR-B7-03 und SR-B7-Z1 bis
+    SR-B7-Z6, Aufgaben 46.148 und 46.149. Angaben zu Quellstand und ASVS-Zuordnung teilweise ausstehend.
   - _Anforderungen: 3.7, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.8 B8 Unveränderbarkeit und Nachweis [Review]
+- [x] 43.8 B8 Unveränderbarkeit und Nachweis [Review]
   - Massstab zusätzlich ASVS Level 3 der betreffenden Kapitel.
+  - Erledigt 07.12.2026 (erste Lesung): Abschnitt B8 im Bericht; Befunde SR-B8-01 bis SR-B8-07 (1 `hoch`, 3 `mittel`,
+    1 `tief`, 2 `Hinweis`), Aufgaben 46.40 bis 46.43; Zweitlesung folgt in 43.14.
   - _Anforderungen: 3.8, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.9 B9 Frontend und PWA [Review]
+- [x] 43.9 B9 Frontend und PWA [Review]
+  - Erledigt 08.12.2026 (erste Lesung): Abschnitt B9 im Bericht; Befunde SR-B9-01 bis SR-B9-07 (2 `mittel`, 2 `tief`,
+    3 `Hinweis`), Aufgaben 46.140 und 46.141.
   - _Anforderungen: 3.9, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.10 B11 Plattform und Deploy [Review] [Infra]
+- [x] 43.10 B11 Plattform und Deploy [Review] [Infra]
+  - Erste Lesung am 12.12.2026 durchgeführt, 12 Befunde (2 `mittel`, 7 `tief`, 3 `Hinweis`), Kennungen siehe `review-2026-12.md`.
   - Was nur auf der VPS oder im Infra-Repo prüfbar ist, als Punkt für die Prüfliste Betrieb (44.3) notieren.
   - _Anforderungen: 3.11, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.11 B12 Lieferkette und CI [Review]
+- [x] 43.11 B12 Lieferkette und CI [Review]
   - Einschliesslich Arbeitsweise der Agenten: Merge-Rechte, Tokens, Verhalten bei präpariertem Text in Repo, PR oder
     Issue.
+  - Erledigt 12.12.2026 (erste Lesung): Abschnitt B12 im Bericht; Befunde SR-B12-01 bis SR-B12-12,
+    Aufgaben 46.143 bis 46.146.
   - _Anforderungen: 3.12, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.12 B13 Sicherung und Wiederherstellung [Review] [Infra]
+- [x] 43.12 B13 Sicherung und Wiederherstellung [Review] [Infra]
+  - Erste Lesung am 12.12.2026 durchgeführt, 13 Befunde (5 `mittel`, 5 `tief`, 3 `Hinweis`), Kennungen siehe `review-2026-12.md`.
   - Punkte für die Prüfliste Betrieb (44.3) notieren.
   - _Anforderungen: 3.13, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.13 B14 Protokollierung, Fehler, Datenschutz [Review]
+- [x] 43.13 B14 Protokollierung, Fehler, Datenschutz [Review]
+  - Erledigt 12.12.2026 (erste Lesung): Abschnitt B14 im Bericht; Befunde SR-B14-01 bis SR-B14-09,
+    Aufgabe 46.147.
   - _Anforderungen: 3.14, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.14 Zweitlesung B1, B3, B5 und B8 [Zweitlesung]
+- [x] 43.14 Zweitlesung B1, B3, B5 und B8 [Zweitlesung]
+  - Erledigt 08.12.2026: Zweitlesung B1/B8 (#1051) und B3/B5 (#1066) durch unabhängige Claude-Agenten; Abgleich der
+    Lesungen je Bereich im Bericht (Abschnitte B1, B3, B5, B8).
   - Auftrag ohne die Befunde der ersten Lesung; Ergebnis als eigener Unterabschnitt je Bereich im Bericht, danach
     Abgleich beider Lesungen durch [Review].
   - _Anforderungen: 3.17_
@@ -153,10 +187,25 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Tests nach 5.2 in den Features bzw. JUnit-Tests der Spec, deren Anforderung sie belegen (mit deren `@spec-NN` und
     `@req-<x.y>`); KI-Fälle gegen WireMock, Läufe gegen Infomaniak nur mit synthetischen Belegen und von Hand.
   - Liste der Tests im Bericht; fehlschlagende Tests sind Befunde und werden nicht abgeschwächt.
+  - Teilweise auf `main`: Nachweise u. a. `MailTeileTest`, `mail-eingang.feature` und `quellen.feature`; der Abgleich
+    der Angriffs-Tests ist noch offen (siehe `docs/sicherheit/review-2026-12.md`, «Liste der Angriffs-Tests»).
+  - Teil Import und QR: vorhandene Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
+  - Teil lokal vorbereitete Vorschläge: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
+  - Teil ohne Tags: Nachweise zugeordnet und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
+  - Teil Webseiten-Schnittstelle und Chat: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
+  - Teil Mandantenkontext: zusätzliche Teilnachweise für MF-01 und MF-03; die Aufgabe bleibt offen.
+  - Teil MF-02 und MF-04 bis MF-16: Zuordnungen abgeglichen, Teilnachweise für MF-06, MF-13 und MF-16 ergänzt;
+    die Aufgabe bleibt offen.
+  - Abgleich 19.12.2026: Von 46 Fällen sind 40 für automatische Tests vorgesehen und jeweils mit mindestens einem
+    Teilnachweis zugeordnet; sechs sind anders nachzustellen. Eine vollständige Abdeckung ist damit nicht belegt.
+  - Offen: MF-01, MF-02, MF-03, MF-04, MF-05, MF-06, MF-07, MF-08, MF-09, MF-10, MF-11,
+    MF-13, MF-14, MF-15, MF-16, MF-17, MF-18, MF-19, MF-20, MF-21, MF-22, MF-23, MF-24,
+    MF-25, MF-26, MF-27, MF-29, MF-30, MF-31, MF-32, MF-33, MF-34, MF-35, MF-36,
+    MF-37, MF-38, MF-39, MF-40, MF-41, MF-42, MF-43, MF-44, MF-45, MF-46.
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
-- [ ] 44.3 Prüfliste Betrieb erstellen [Review] [Infra]
+- [x] 44.3 Prüfliste Betrieb erstellen [Review] [Infra]
   - `docs/sicherheit/pruefliste-betrieb.md` aus den Punkten von 43.10 und 43.12 und aus Spec 01, 16.28 bis 16.31; ohne
     Betriebswerte.
   - _Anforderungen: 6.2_
@@ -165,21 +214,32 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 - [ ] 44.4 Prüfliste Betrieb ausführen, ZAP-Baseline gegen Staging [Fabian]
   - Auf der VPS, im Infra-Repo und gegen Staging; passive ZAP-Baseline im Wartungsfenster nach
     `docs/betrieb/zap-baseline-staging.md`; Resultate in der Prüfliste, Abweichungen als Befunde im Bericht.
+  - Teilnachweise bis 19.12.2026 in `docs/sicherheit/pruefliste-betrieb.md`; passive Baseline am 16.12. dokumentiert.
+    Vollständige Prüfung und Abnahme bleiben offen.
   - _Anforderungen: 5.3, 6.1_
   - _Abhängig von: 44.3_
 
 - [ ] 44.5 Bericht fertigstellen [Review]
   - Zusammenfassung, Quellstand, Befundliste mit Status, ASVS-Zuordnung, Liste der Angriffs-Tests, Restrisiken,
     Empfehlung für das Go/No-go.
+  - Stand 19.12.2026 nachgeführt; ausstehende Voraussetzungen und Fabians Freigabe bleiben offen.
   - _Anforderungen: 1.2, 8.1_
   - _Abhängig von: 42.6, 43.1 bis 43.14, 44.1, 44.2, 44.4_
 
 - [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
+  - Nachprüfung 19.12.2026: SR-B12-03 bestanden, SR-B14-01 mit Betriebsnachweis belegt.
+    SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026).
+    SR-B11-01: Beobachtung seit 19.12.2026 aktiv;
+    Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Entscheid Fabian
+    19.12.2026); die übrigen Voraussetzungen bleiben bestehen. SR-B11-02: umgesetzt und ausgeliefert (19.12.2026),
+    betriebliche Nachprüfung erfolgt.
   - _Anforderungen: 7.3, 7.5_
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 
 - [ ] 44.7 Abnahme Priorität 1 und Eintrag im Go/No-go [Fabian]
+  - **Entscheid Fabian 16.12.2026:** Die Bedingungen Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts sind vor den ersten echten Belegen (Spec 01, 31.8) zu erfüllen, nicht vor dem Wechsel.
+  - Das Go vom 18.12.2026 gilt ohne echte Belege; Abnahme und gesondertes Go 31.8 bleiben offen. Das Review wird nicht gekürzt.
   - Restrisiken mit Datum und Begründung annehmen oder Behebung verlangen; Bericht freigeben; Punkt «Security Review» in
     `docs/betrieb/start-echtbelege.md` mit Verweis auf den Bericht abhaken.
   - _Anforderungen: 7.6, 8.2, 8.3_
@@ -203,6 +263,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 - [ ] 45.4 Externer Penetrationstest [Fabian]
   - Anbieter, Umfang, Zielumgebung und Kosten wählen (`[offen: …]` in 9.1 ersetzen); Befunde nach Requirement 7 in den
     Bericht.
+  - Entscheid Fabian 19.12.2026: nach dem Start, bis Ende März 2027, auf getrennter Testinstanz mit externem Prüfer.
   - _Anforderungen: 9.1, 9.2_
   - _Abhängig von: 44.7_
 
@@ -215,4 +276,220 @@ Je Befund ab Stufe `mittel` eine Aufgabe `46.<n>` mit Kennung `SR-<Bereich>-<Nr.
 Anforderung, Titel ohne Angriffsweg (Entscheid Fabian 07.12.2026, E8); angelegt im PR der Review-Aufgabe, die den
 Befund meldet. Ablauf nach design.md «Weg eines Befunds»: Test,
 der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.6). Aufgaben zu Befunden `kritisch` und
-`hoch` gehen allen anderen Aufgaben vor. Noch keine Aufgaben.
+`hoch` gehen allen anderen Aufgaben vor.
+
+- [x] 46.20 SR-B5-01 Abschottung der Datei-Werkzeuge (Stufe `hoch`) [Backend] [Infra]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1111, einschliesslich SR-B5-Z1.
+  - Betroffen: Spec 01, Requirement 5.1 (Verarbeitung); Klartext in der privaten Befundliste (E8). Ändert die
+    Behebung Betrieb oder Speicherbudget, steht das im PR unter «Offen für Fabian» (7.7).
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.5_
+
+- [x] 46.21 SR-B5-02 Ressourcengrenzen der Verarbeitung (Stufe `mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1041 und Ergänzungen #1092.
+  - Historie: Nachprüfung vom 08.12.2026 bestanden.
+  - Betroffen: Spec 01, Requirement 5.1 und 5.6; Klartext in der privaten Befundliste (E8).
+  - Abgleich der Lesungen (43.14): `SR-B5-Z5` und `SR-B5-Z6` ergänzen diesen Befund (Rückfallpfad der OCR,
+    Wiederholung nach Ressourcengrenzen); mit der Behebung bzw. der Nachprüfung erledigen.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.5_
+
+- [x] 46.22 SR-B5-03 Grenzen beim Zerlegen eingehender Mails (Stufe `mittel`) [Backend]
+  - Erledigt 08.12.2026: PR #1042; Nachprüfung (7.5) bestanden.
+  - Betroffen: Spec 02, Requirement 1.2 und 1.3; Klartext in der privaten Befundliste (E8).
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.5_
+
+- [x] 46.23 SR-B5-Z2 Grenzen des Anfragekörpers (`mittel`) [Backend]
+  - Umgesetzt in PR #1219, nachgeprüft am 15.12.2026. Entscheid zur Deploy-Wirkung steht noch aus.
+  - Betroffen: Spec 01, Req 3.6. Prüfbereich B5, ASVS V15, V5. Aus der Zweitlesung, im Abgleich der Lesungen (43.14)
+    als neu eingestuft; Klartext privat (E8).
+  - Ändert die Behebung den Betrieb (Eingang), steht das im PR unter «Offen für Fabian» (7.7).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.14_
+
+- [x] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
+  - Nachprüfung (7.5) bestanden am 10.12.2026, PR #1140; Nachweis: `MandantVollexportDbTest#protokollDatenWerdenMandantengetrenntGelesenUndVerhindernVeraltetenExport`
+    und `MandantAbbauTest#nichtManifestierteProtokollzeilenBlockierenDeaktivierung`.
+  - Betroffen: Spec 01, Req 10.9, 10.10; Spec 03, Req 8.2, 8.3; `tech.md`, Regel 4. Prüfbereich B8, ASVS V16.
+  - Ändert voraussichtlich Spec 03, Req 8.2 → im PR unter «Offen für Fabian» (7.7).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.8_
+
+- [x] 46.41 SR-B8-01 Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb (`hoch`) [Backend] [Infra]
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`; Sichtkontrolle durch Fabian am selben Tag.
+  - Stufe im Abgleich der Lesungen (43.14) von `mittel` auf `hoch` angehoben; senken kann nur Fabian.
+  - Betroffen: Spec 01, Req 1.7, 10.3. Prüfbereich B8, ASVS V13, V16.
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.8_
+
+- [x] 46.42 SR-B8-02 Prüfung der Protokoll-Hashes aus den Manifesten (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1034 und Ergänzung #1095.
+  - Betroffen: Spec 01, Req 10.3, 15.1, 15.5. Prüfbereich B8, ASVS V16.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.8_
+
+- [x] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
+  - Behoben durch PR #1115, #1162, #1218 und #1416; Nachprüfung durch Claude am 15.12.2026 bestanden (Autor: Copilot). Auf der VPS wirksam nach dem nächsten Deploy.
+  - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.8_
+
+- [ ] 46.44 SR-B8-05 Schlüsselwechsel des Datenschlüssels (`tief`) [Backend]
+  - Entscheid Fabian 13.12.2026: Umsetzung vor dem Go.
+  - ERGEBNIS: Umsetzung in PR #1346; Workflow-Patch unter `docs/betrieb/datenschluessel-wechsel-workflow.diff`.
+    Nachprüfung und Übernahme des Workflow-Patches stehen aus.
+  - Betroffen: Spec 02, design.md «Verschluesselung».
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.8_
+
+- [ ] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`.
+  - Betroffen: Spec 06, Req 4.9; Spec 01, Req 2.1. Prüfbereich B2, ASVS V7, V10.
+  - Realm-Export und Nachrüstung für Stufe A; Nachweis gegen echtes Keycloak (`ExportKeycloak`).
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.2_
+
+- [x] 46.61 SR-B2-02 Zugangsdaten beim Zurücksetzen und Reaktivieren (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1120.
+  - Betroffen: Spec 06, Req 3.10, 3.13; Spec 01, Req 2.1. Prüfbereich B2, ASVS V6.
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.2_
+
+- [x] 46.80 SR-B4-01 Verfügbarkeit der Schlüsselprüfung unter Last (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1070.
+  - Betroffen: Spec 01, Req 2.5; Spec 03, Req 12.8, 15.1. Prüfbereich B4, ASVS V2, V6.
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.4_
+
+- [ ] 46.100 SR-B6-01 Absenderprüfung des E-Mail-Eingangs (`hoch`) [Backend]
+  - Nachprüfung 09.12.2026 (7.5): PR #1057 bestanden. Offen bis zum Abhaken: Herkunftsnachweis (PR #1112) und die
+    Punkte für die Prüfliste Betrieb (44.3) vor dem Ausrollen.
+  - Code-/Testnachweis auf `main`: `MailTeileTest#absenderbestaetigungVerlangtErgebnisDesKonfiguriertenEmpfangsservers`
+    und die Szenarien in `mail-eingang.feature`. Der Prüfschritt in `docs/sicherheit/pruefliste-betrieb.md` ist noch
+    nicht ausgeführt; die Aufgabe bleibt offen.
+  - Betroffen: Spec 02, Req 1.2, 1.4. Prüfbereich B6, ASVS V2, V16.
+  - Ändert voraussichtlich Spec 02, Req 1.4 → im PR unter «Offen für Fabian» (7.7).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.6_
+
+- [x] 46.101 SR-B6-02 Schutz des gespeicherten Zugangs der Gmail-Quelle (`hoch`) [Backend]
+  - Nachprüfung (7.5) bestanden am 12.12.2026, PR #1052, #1131, #1277; Nachweis:
+    `JdbcQuellenRegisterTest#gmailGeheimnisIstAnServerangabenGebundenUndAenderungenVerwerfenEs` und Szenario
+    «Geänderte Serverangaben verwerfen den gespeicherten Zugang» in `quellen.feature`.
+  - Betroffen: Spec 09, Req 7.1. Prüfbereich B6, ASVS V13.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.6_
+
+- [x] 46.120 SR-B3-01 Spur der Seitenvorschau von Stapeln im Zugriffsprotokoll (`hoch`) [Backend]
+  - Erledigt 08.12.2026: PR #1053; Nachprüfung (7.5) bestanden.
+  - Betroffen: Spec 01, Req 10.2, 10.8; Spec 09, Req 15.1. Prüfbereich B3, ASVS V16, V8.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.3_
+
+- [x] 46.121 SR-B3-02 Sichtregeln beim Download der Steuermappe (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1116.
+  - Betroffen: Spec 11, Req 6.5, 8.3; Spec 01, Req 2.32. Prüfbereich B3, ASVS V8.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.3_
+
+- [x] 46.122 SR-B3-03 Chat-Verlauf und Sichtänderungen (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1103.
+  - Betroffen: Spec 02, Req 3, 5.2; Spec 01, Req 2.32. Prüfbereich B3, ASVS V8, V14.
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.3_
+
+- [x] 46.123 SR-B3-Z1 Sichtumfang des Webseiten-Erfassungsschlüssels (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1105.
+  - Betroffen: Spec 03, Req 10.8, 10.14; Spec 01, Req 2.6. Prüfbereich B3, ASVS V8. Aus der Zweitlesung, im Abgleich
+    der Lesungen (43.14) als neu eingestuft; Klartext privat (E8). Zusammenhang SR-B4-05.
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.14_
+
+- [ ] 46.124 SR-B3-06 Einheitliche Antworten bei ID-Abfragen (`tief`) [Backend]
+  - Entscheid Fabian 11.12.2026: Umsetzung frühestens ab 19.12.2026; Status bleibt offen.
+  - Betroffen: Spec 11, Req 6.5; Spec 02, Req 7.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.3_
+
+- [x] 46.140 SR-B9-01 Zwischenspeicherung von API-Antworten im Browser (`mittel`) [Backend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1136.
+  - Betroffen: Spec 01, Req 2.1, 14.6; Spec 06, Req 7.7 (Muster). Prüfbereich B9, ASVS V14.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.9_
+
+- [x] 46.141 SR-B9-02 Aufnahmen der Offline-Warteschlange nach dem Abmelden (`mittel`) [Frontend]
+  - Nachprüfung 11.12.2026 (7.5): bestanden; PR #1102.
+  - Betroffen: Spec 01, Req 4.4, 4.10, 4.11. Prüfbereich B9, ASVS V14.
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.9_
+
+- [x] 46.142 SR-B9-03 Zuordnung von Aufnahmen ohne Anmeldung (`tief`) [Frontend]
+  - Umgesetzt in PR #1113; Frontend- und Browser-Szenarien grün.
+  - Betroffen: Spec 01, Req 4.10. Prüfbereich B9, ASVS V2, V16.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.9_
+
+- [x] 46.143 SR-B12-01 Merge-Gate: Prüfung der Kommentarurheber (`mittel`) [Infra]
+  - Umgesetzt im Werkzeug-Repo, nachgeprüft am 12.12.2026.
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V15.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [x] 46.144 SR-B12-02 Merge-Gate: Umfang der Schutzliste (`mittel`) [Infra]
+  - Restrisiko angenommen (Fabian, 15.12.2026); keine Behebung behauptet.
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V15.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [x] 46.145 SR-B12-03 Deploy: Umfang der Geheimnisse je Umgebung (`mittel`) [Infra]
+  - Auflagen vom 15.12.2026 erfüllt: Umgebungsregel `main` und `v*`, keine doppelten Secrets, SHA-Pinning aktiv; Nachprüfung am 19.12.2026 bestanden.
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V13.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [x] 46.146 SR-B12-04 Scan-Eingang: CI-Test und Abhängigkeitsüberwachung (`mittel`) [Infra]
+  - Umgesetzt in PR #1305, nachgeprüft am 15.12.2026.
+  - Betroffen: Spec 13, Req 3.12. Prüfbereich B12, ASVS V15.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.11_
+
+- [x] 46.147 SR-B14-01 Keycloak-Ereignisse für Zugangsdaten-Änderungen (`mittel`) [Infra]
+  - Umgesetzt in PR #1260; im Code nachgeprüft, Betriebsnachweis am 19.12.2026 erbracht.
+  - Betroffen: Spec 13, Req 3.14. Prüfbereich B14, ASVS V16.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.13_
+
+- [x] 46.148 SR-B7-01 Erfassung: Abgrenzung aller Belegdaten im Prompt (`mittel`) [Backend]
+  - Umgesetzt in PR #1261; nachgeprüft am 15.12.2026.
+  - Betroffen: Spec 01, Req 7.1; Spec 13, Req 3.7. Prüfbereich B7, ASVS V1.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.7_
+
+- [x] 46.149 SR-B7-02 Chat: Abgrenzung gespeicherter Metadaten (`mittel`) [Backend]
+  - Umgesetzt in PR #1259 und #1269; nachgeprüft im Dezember 2026.
+  - Betroffen: Spec 02, Req 5.3; Spec 13, Req 3.7. Prüfbereich B7, ASVS V1.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.7_
+
+- [ ] 46.150 SR-B11-01 Netzwerkzugriff und Dienstgrenzen (Stufe `mittel`)
+  - Entscheid Fabian 19.12.2026: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
+    Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen.
+- [x] 46.151 SR-B11-02 Zugangskontrollen für Verwaltungsfunktionen (Stufe `mittel`)
+  - Umgesetzt in #1551 und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
+- [x] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
+  - Umgesetzt in PR #1286, nachgeprüft am 15.12.2026.
+- [x] 46.153 SR-B13-02 Prüfumfang der Restore-Probe (Stufe `mittel`)
+  - Umgesetzt in PR #1352 und #1406, nachgeprüft am 15.12.2026.
+  - Repo-Umsetzung und Tests: unabhängiger Zählvergleich, Inhaltsprüfsummen, Manifest-Schlüssel und -Prüfung,
+    Keycloak-Realm-Import sowie Bereinigung von Probe-Buckets und projektbezogenen Volumes.
+  - Testnachweise und Status des lokalen Laufs: `docs/betrieb/restore-probe-lauf-2026-12.md`. Der vollständige
+    Systemlauf bleibt ein separates Gate aus Spec 01, Aufgabe 31.4.
+- [ ] 46.154 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
+  - Entscheid Fabian 19.12.2026: angenommen bis zur ersten Löschung echter Daten. Bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten.
+- [ ] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
+  - angenommen (Fabian, 19.12.2026).
+- [x] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
+  - Umgesetzt in PR #1293, nachgeprüft am 15.12.2026.
+- [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
+  - _Anforderungen: 7.3, 7.4, 7.5_

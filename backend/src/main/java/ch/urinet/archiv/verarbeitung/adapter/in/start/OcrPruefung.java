@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.start;
 
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrEinstellungen;
+import ch.urinet.archiv.verarbeitung.adapter.out.ocr.WerkzeugDienstPruefung;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.config.SmallRyeConfig;
@@ -20,9 +21,7 @@ import java.util.List;
 /**
  * Startprüfung des OCR-Adapters (design.md «Verarbeitung»; tasks.md 2.6): Ohne Stub bricht der Start ab, wenn
  * {@code archiv.ocr.zeitgrenze} nicht unter der Zeitgrenze von {@code VERARBEITEN} liegt oder wenn in {@code prod} der
- * Container-Modus ({@code archiv.ocr.container-image}, nur Tests und Profil {@code lokal}) gesetzt ist. Fehlen im
- * direkten Aufruf Werkzeuge im {@code PATH}, warnt die Worker-Rolle nur: Das Image prüft die Werkzeuge beim Bau, und die
- * API-Rolle braucht sie nicht.
+ * Werkzeug-Dienst fehlt. Die Worker-Rolle prüft die interne Dienstverbindung vor der Verarbeitung.
  */
 @ApplicationScoped
 public class OcrPruefung {
@@ -42,21 +41,34 @@ public class OcrPruefung {
         }
         SmallRyeConfig config = ConfigProvider.getConfig().unwrap(SmallRyeConfig.class);
         OcrEinstellungen ocr = einstellungen.get();
-        pruefe(ocr, verarbeiten, config.getProfiles().contains("prod") || LaunchMode.current() == LaunchMode.NORMAL);
-        if (worker(rolle) && ocr.containerImage().isEmpty()) {
-            List<String> fehlend = fehlendeWerkzeuge(ocr.pfad());
-            if (!fehlend.isEmpty()) {
-                LOG.warnf("OCR-Werkzeuge fehlen im PATH (%s): %s; Verarbeitung scheitert bis zum Worker-Image",
-                        ocr.pfad(), String.join(", ", fehlend));
+        boolean prod = config.getProfiles().contains("prod") || LaunchMode.current() == LaunchMode.NORMAL;
+        boolean worker = worker(rolle);
+        pruefe(ocr, verarbeiten, prod, worker);
+        if (worker) {
+            if (prod) {
+                try {
+                    Files.createDirectories(ocr.arbeitsverzeichnis());
+                } catch (java.io.IOException e) {
+                    throw new IllegalStateException("Arbeitsverzeichnis der Werkzeug-Isolation ist nicht verfügbar", e);
+                }
+                WerkzeugDienstPruefung.pruefen(ocr);
+            } else if (ocr.werkzeugDienst().isEmpty()) {
+                List<String> fehlend = fehlendeWerkzeuge(ocr.pfad());
+                if (!fehlend.isEmpty()) {
+                    LOG.warnf("OCR-Werkzeuge fehlen im PATH (%s): %s; Verarbeitung scheitert bis zum Worker-Image",
+                            ocr.pfad(), String.join(", ", fehlend));
+                }
             }
         }
     }
 
-    static void pruefe(OcrEinstellungen ocr, Duration verarbeiten, boolean prod) {
+    static void pruefe(OcrEinstellungen ocr, Duration verarbeiten, boolean prod, boolean worker) {
         OcrEinstellungen.pruefeZeitgrenze(ocr.zeitgrenze(), verarbeiten);
-        if (prod && ocr.containerImage().isPresent()) {
-            throw new IllegalStateException("archiv.ocr.container-image ist in prod nicht zulässig; die Werkzeuge "
-                    + "gehören ins Image (Dockerfile.jvm)");
+        if (!prod || !worker) {
+            return;
+        }
+        if (ocr.werkzeugDienst().isEmpty()) {
+        throw new IllegalStateException("archiv.ocr.werkzeug-dienst muss in prod gesetzt sein");
         }
     }
 

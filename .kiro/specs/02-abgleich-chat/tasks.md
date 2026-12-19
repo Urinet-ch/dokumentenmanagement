@@ -53,7 +53,7 @@ und erfüllt die Definition of Done aus `tech.md`.
 ## Welle 7 — Chat-Agent
 
 - [x] 7.1 Werkzeuge [Backend]
-  - Erledigt 15.11.2026 (PR #145, #152, #161, #177): `dokumente_suchen`, `dokument_zeigen`, `fristen`, `kennzahl`, `offene_posten` und `vollstaendigkeit`; Hybridsuche mit Volltext-Rückfall und Fundstellen; Mandanten- und Sichtfilter auch in Summen, Anzahlen und Lücken. `ReqAbdeckungTest` grün; Umsetzungsvermerke in design.md «Umsetzung 7.1a» und «Umsetzung (Aufgabe 7.1c, 14.11.2026)».
+  - Erledigt 15.11.2026 (PR #145, #152, #161, #177): `dokumente_suchen`, `dokument_zeigen`, `fristen`, `kennzahl`, `offene_posten` und `vollstaendigkeit`; Hybridsuche mit Volltext-Rückfall und Fundstellen; Mandanten- und Sichtfilter auch in Summen, Anzahlen und Lücken. `ReqAbdeckungTest` grün; Umsetzungsvermerke in design.md «Umsetzung (Aufgabe 7.1, Teil a)» und «Umsetzung (Aufgabe 7.1, Teil c, 14.11.2026)».
   - Nachweis der Unterpunkte (15.11.2026): Werkzeuge je Datei `backend/src/test/resources/features/chat/*.feature` (u. a. `vollstaendigkeit.feature` mit zwei Mandanten und den Rollen `inhaber`, `treuhaender`, `geschaeftsstelle`, `mitarbeiter`); Sichtfilter in Summen, Anzahlen und Lücken in `vollstaendigkeit.feature` und `agent.feature`; die Spec-01-Ergänzung (Suche ohne Dateinamen) in design.md «Umsetzung 4.10».
   - `ArchivWerkzeuge` mit `dokumente_suchen`, `dokument_zeigen`, `kennzahl`, `offene_posten`, `fristen`, `vollstaendigkeit`; Mandant/Benutzer aus Kontext; Sichtbarkeitsfilter nach Rechtematrix (Spec 01, 2.6) auch in Summen, Anzahlen und Lücken
   - je Werkzeug Szenarien mit zwei Mandanten und den Rollen `inhaber`, `mitarbeiter`, `treuhaender`
@@ -74,7 +74,7 @@ und erfüllt die Definition of Done aus `tech.md`.
 
 - [x] 7.4 Chat-Oberfläche [Frontend]
   - Chat-Seite mit Streaming, Werkzeug-Hinweis, Quellen-Chips (öffnen Dokument), letzte 20 Gespräche; 375 px
-  - Erledigt 14./15.11.2026 (PR #147 Seite gegen Attrappe, PR #172 Menüpunkt «Chat» und Durchstich gegen das echte Archiv mit WireMock als Sprachmodell; design.md «Umsetzung (Aufgabe 7.4b, 15.11.2026)»). Offen bleibt der Nachweis mit dem echten Modell in 9.1 (Gate Phase 1)
+  - Erledigt 14./15.11.2026 (PR #147 Seite gegen Attrappe, PR #172 Menüpunkt «Chat» und Durchstich gegen das echte Archiv mit WireMock als Sprachmodell; design.md «Umsetzung (Aufgabe 7.4, Teil b, 15.11.2026)»). Offen bleibt der Nachweis mit dem echten Modell in 9.1 (Gate Phase 1)
   - _Anforderungen: 4.3, 6.1–6.3_
 
 ## Welle 8 — AbaNinja (entfällt, Entscheid 15.11.2026: kein Abo, E1 = nein)
@@ -143,13 +143,51 @@ Alle Aufgaben dieser Welle bleiben stehen, damit die Nummern stabil sind und der
     Kriterienabdeckung.
 
 ## Welle 37 — Folgeänderungen aus Spec 11 (OD-5, OD-11)
-- [ ] 37.1 Jahresfreigabe und Schutz der Steuerinteraktionen [Backend] [QA]
+- [x] 37.1 Jahresfreigabe und Schutz der Steuerinteraktionen [Backend] [QA]
   - Herkunft: Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5 bzw. OD-11)
   - Jahresfreigabe des Treuhänders im Privatmandanten beim Jahresexport und bei Status/Download prüfen; Steuerwerkzeug-Durchgänge nicht im Gesprächsverlauf persistieren und nicht in Bewertungsexport oder Wissensbasis-Vorschlag übernehmen; Datenschutzhinweis zu Bewertungen entsprechend präzisieren
-  - Backend-Schutz vor Persistenz, Bewertungsexport und Wissensbasis-Vorschlag ist umgesetzt. Entscheid Fabian 06.12.2026 (Auftrag I371): Eine Bewertung der nicht persistierten Steuerantwort speichert nur Bewertung und Metadaten; im Export erscheinen nur Zähler und Kennzeichen. Die Jahresfreigabe ist mit 33.3 integriert und mit positiven, fehlenden und widerrufenen Freigaben getestet; der Datenschutzhinweis nennt nun ausdrücklich den Ausschluss aus Gesprächsverlauf und Bewertungsexport. Aufgabe bleibt offen, bis der Entscheid zu Req 7.7 (Kalenderjahr oder Geschäftsjahr) gefällt ist.
-  - Entscheid Fabian 07.12.2026 (Spec 11, OD-13): Auswahl nach dem Steuerjahr der bestätigten Markierung, Zeitraum 01.01.–31.12.; Req 7.7 entsprechend geändert. Rest: Export des Treuhänders im Privatmandanten danach auswählen und mit Szenario belegen (Beleg mit Datum im Vorjahr und Steuerjahr N erscheint im Export N, nicht im Export des Vorjahres).
+  - Backend-Schutz vor Persistenz, Bewertungsexport und Wissensbasis-Vorschlag ist umgesetzt. Entscheid Fabian 06.12.2026 (Auftrag I371): Eine Bewertung der nicht persistierten Steuerantwort speichert nur Bewertung und Metadaten; im Export erscheinen nur Zähler und Kennzeichen. Die Jahresfreigabe ist mit 33.3 integriert und mit positiven, fehlenden und widerrufenen Freigaben getestet; der Datenschutzhinweis nennt nun ausdrücklich den Ausschluss aus Gesprächsverlauf und Bewertungsexport.
+  - Entscheid Fabian 07.12.2026 (Spec 11, OD-13): Auswahl nach dem Steuerjahr der bestätigten Markierung, Zeitraum 01.01.–31.12.; Req 7.7 entsprechend geändert. Export des Treuhänders im Privatmandanten ist mit `jahresexport.feature` und `JdbcExportBelegeTest` belegt (Beleg mit Datum im Vorjahr und Steuerjahr N erscheint im Export N, nicht im Export des Vorjahres).
   - _Anforderungen: 5.4, 6.1, 7.1, 7.7, 15.3, 15.6, 15.9_
+  - OD-13 ist mit `jahresexport.feature` und `JdbcExportBelegeTest` belegt. `chat-freischaltung-pwa.feature` belegt 6.1 und 15.9 gegen das echte Archiv mit simuliertem Sprachmodell; Gesprächsliste und Analysevorschläge prüfen ergänzend `chat-schnittstelle.feature` und `wissen/chat-echt.feature`.
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
+
+## Welle 38 — Sammelpostfach, Mandant aus dem bestätigten Absender (Requirement 16)
+- [x] 38.1 Sammelpostfach und Zuordnung nach bestätigtem Absender [Backend] [QA]
+  - Herkunft: Auftrag Fabian 18.12.2026; geändert 18.12.2026 (Entscheid Fabian: Absender bestimmt den Mandanten, Betreff
+    nur Gegenprobe); Requirement 16.1–16.5, 16.7, 16.8 (Teil Backend)
+  - Konfiguration des Sammelpostfachs und globale Zulassung `public.mail_absender` im Schema `public` (verschlüsseltes
+    Passwort wie `integration_mail`), Admin-Kommando `archiv mail sammelpostfach einrichten|abschalten`; additives
+    Changeset **235** vormerken, Nummer bei Umsetzung erneut prüfen. Abruf, Zuordnung über den bestätigten Absender,
+    Gegenprobe Betreff, Quarantäne-Gründe, Übergabe an die bestehende Verarbeitung im Zielmandanten, Message-ID über alle
+    Mandanten eindeutig. Die vorbereitete `BetreffZuordnung` aus PR #1531 dient nur noch der Gegenprobe.
+  - GreenMail-Szenarien nach 16.8 (Teil Backend) mit `@spec-02 @req-16.x`; Mandantentrennung im Tag-Verbund
+    `MandantenIsolationIT`.
+  - _Anforderungen: 16.1, 16.2, 16.3, 16.4, 16.5, 16.7, 16.8_
+  - _Abhängig von: Requirement 1 (umgesetzt)_
+  - Umsetzung und Backend-Nachweis abgeschlossen; keine Oberflächen- oder REST-Endpunkte (38.2).
+
+- [x] 38.2 Zulassungsliste in den Mandanten-Einstellungen [Backend] [Frontend] [QA]
+  - Herkunft: Auftrag Fabian 18.12.2026; Requirement 16.6, 16.8 (Teil Einstellungen)
+  - REST-Endpunkte für Lesen, Hinzufügen und Entfernen (nur Rolle Inhaber), Protokolleintrag; Bereich «E-Mail-Eingang» in
+    den Mandanten-Einstellungen nach den Gestaltungsregeln; Benutzeranleitung nachführen.
+  - Browser-Szenarien für Inhaber und Geschäftsstelle (403), Validierung der Adresse, Höchstzahl, Ablehnung einer
+    fremd zugeordneten Adresse ohne Nennung des Mandanten; UI-Abnahme 375/1280 px, hell/dunkel, axe.
+  - _Anforderungen: 16.6, 16.8_
+  - _Abhängig von: 38.1_
+
+- [x] 38.3 Sammelpostfach einrichten und umstellen [Fabian] [Infra]
+  - Nach Deploy von 38.1/38.2: Postfach des Mandanten `urinet` abschalten, Sammelpostfach mit derselben Adresse einrichten,
+    Zulassungslisten beider Mandanten in den Einstellungen pflegen. DMARC-Eintrag für `urinet.ch` anlegen, falls Absender
+    dieser Domain zugelassen werden. Je Mandant eine synthetische Testmail; Ergebnis ohne Inhalte festhalten.
+  - _Anforderungen: 16.1, 16.3_
+  - Abgenommen von Fabian am 18.12.2026: Mandantenpostfach `urinet` abgeschaltet, Sammelpostfach eingerichtet, Absender
+    beider Mandanten in den Einstellungen gepflegt, DMARC für `urinet.ch` aktiv. Je Mandant eine synthetische Testmail
+    archiviert; eine Testmail mit dem Code des anderen Mandanten im Betreff landete in der Quarantäne. Nachweis
+    ausserhalb des Repos.
+  - Restrisiko R1531-S3 (mittel) von Fabian am 18.12.2026 angenommen, solange nur die beiden bestehenden Mandanten das
+    Sammelpostfach nutzen; vor jedem weiteren Mandanten neu entscheiden.
+  - _Abhängig von: 38.1, 38.2_
 
 ## Optionen
 Optionale Aufgaben tragen die Nummern `O.<n>` (ohne Welle), damit sie nicht mit den Aufgaben 10.x von Spec 03 kollidieren. Spec 04 belegt die Nummern O.4–O.6.

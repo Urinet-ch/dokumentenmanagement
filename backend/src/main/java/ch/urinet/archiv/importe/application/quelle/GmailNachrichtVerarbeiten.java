@@ -48,12 +48,21 @@ public class GmailNachrichtVerarbeiten {
 
     @Transactional
     public int zuGross(MandantCode mandant, String quelle, UUID laufId, String messageId) {
+        return abgelehnt(mandant, quelle, laufId, messageId, Fehlercode.DATEI_ZU_GROSS);
+    }
+
+    @Transactional
+    public int zerlegungAbgelehnt(MandantCode mandant, String quelle, UUID laufId, String messageId) {
+        return abgelehnt(mandant, quelle, laufId, messageId, Fehlercode.DATEI_UNGUELTIG);
+    }
+
+    private int abgelehnt(MandantCode mandant, String quelle, UUID laufId, String messageId, Fehlercode grund) {
         QuellLaufZuordnung.Ziel ziel = quellLaeufe.bestimmen(quelle, laufId.toString()).orElseThrow();
-        if (!mailErfassen.gmailZuGrossEintragen(mandant, messageId)) {
+        if (!mailErfassen.gmailAblehnungEintragen(mandant, messageId)) {
             return 1;
         }
         quellLaeufe.gmailAblehnungenEintragen(ziel, messageId,
-                List.of(new MailErfassen.GmailAblehnung(0, Fehlercode.DATEI_ZU_GROSS)));
+                List.of(new MailErfassen.GmailAblehnung(0, grund)));
         quellLaeufe.verbuchen(ziel, List.of(new QuellLaufZuordnung.Eintrag(
                 QuellLaufZuordnung.Ergebnis.ABGELEHNT, Optional.empty())));
         return 0;

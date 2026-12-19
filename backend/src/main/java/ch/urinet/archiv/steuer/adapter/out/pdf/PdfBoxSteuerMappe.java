@@ -48,7 +48,7 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
 
     @Override
     public Ergebnis erstellen(int steuerjahr, SteuerMappeInhalt inhalt, Map<UUID, Path> dateien, OutputStream ziel,
-                              Path arbeitsverzeichnis) throws IOException {
+                              Path arbeitsverzeichnis, SteuerMappeGrenzen grenzen) throws IOException {
         List<SteuerMappeInhalt.Beleg> belege = inhalt.belege().stream()
                 .sorted(Comparator.comparing(SteuerMappeInhalt.Beleg::sortierKategorie)
                         .thenComparing(SteuerMappeInhalt.Beleg::datum,
@@ -70,7 +70,7 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
                     throw new IOException("Seitenzahl der archivierten PDF/A-Datei weicht ab");
                 }
                 dokumentseiten = Math.addExact(dokumentseiten, seiten);
-                SteuerMappeGrenzen.seiten(dokumentseiten);
+                grenzen.seiten(dokumentseiten);
                 seitenJeDokument.put(beleg.dokumentId(), seiten);
             }
         }
@@ -86,7 +86,7 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
             throw new IOException("Seitenzahl des Inhaltsverzeichnisses änderte sich");
         }
         long gesamtseiten = (long) verzeichnisSeiten + dokumentseiten;
-        SteuerMappeGrenzen.seiten(gesamtseiten);
+        grenzen.seiten(gesamtseiten);
 
         PDFMergerUtility merger = new PDFMergerUtility();
         merger.addSource(verzeichnis.toFile());

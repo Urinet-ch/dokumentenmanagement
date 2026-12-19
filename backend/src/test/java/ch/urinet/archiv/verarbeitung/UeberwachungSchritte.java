@@ -15,6 +15,7 @@ import io.cucumber.java.de.Wenn;
 import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -39,6 +40,7 @@ import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Req 16.4, 16.5 und 16.7 (Aufgabe 5.6): Überwachung mit Alarm-Mail an Mailpit, Kennzahlen unter
@@ -91,27 +93,35 @@ public class UeberwachungSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
-        for (Ort ort : dokumente.values()) {
-            jeMandant.computeIfAbsent(ort.mandant(), m -> new ArrayList<>()).add(ort.id());
-            ausfuehren("delete from " + schema(ort) + ".alarm where starts_with(schluessel, ?)",
-                    "dokument:" + ort.id() + ":");
-        }
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        dokumente.clear();
-        if (sicherungsSzenarioVorbereitet) {
-            String schema = new MandantCode(sicherungsMandant).schema();
-            ausfuehren("delete from " + schema + ".alarm where starts_with(schluessel, ?)", "sicherung:");
-            ausfuehren("update public.mandant set aktiv = false");
-            for (String code : aktiveVorher) {
-                ausfuehren("update public.mandant set aktiv = true where code = ?", code);
-            }
-            aktiveVorher = null;
-            sicherungsSzenarioVorbereitet = false;
-        }
+        dokumente.values().forEach(ort ->
+                jeMandant.computeIfAbsent(ort.mandant(), m -> new ArrayList<>()).add(ort.id()));
+        assertAll("Überwachung zurücksetzen",
+                () -> assertAll("Dokumentalarme entfernen", dokumente.values().stream().<Executable>map(ort -> () ->
+                        ausfuehren("delete from " + schema(ort) + ".alarm where starts_with(schluessel, ?)",
+                                "dokument:" + ort.id() + ":"))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
+                dokumente::clear,
+                () -> {
+                    if (sicherungsSzenarioVorbereitet) {
+                        ausfuehren("delete from " + new MandantCode(sicherungsMandant).schema()
+                                + ".alarm where starts_with(schluessel, ?)", "sicherung:");
+                    }
+                },
+                () -> {
+                    if (sicherungsSzenarioVorbereitet) {
+                        try (Connection verbindung = datenbank.get().getConnection();
+                             PreparedStatement befehl = verbindung.prepareStatement(
+                                     "update public.mandant set aktiv = (code = any (?))")) {
+                            befehl.setArray(1, verbindung.createArrayOf("text", aktiveVorher.toArray()));
+                            befehl.executeUpdate();
+                        }
+                        aktiveVorher = null;
+                        sicherungsSzenarioVorbereitet = false;
+                    }
+                });
     }
 
     @Angenommen("im Mandanten «{word}» steht das Dokument «{word}» seit {int} Minuten im Status «{word}»")

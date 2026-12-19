@@ -20,7 +20,8 @@ Funktionalität: Trennblätter in der PWA
     Dann steht «Beidseitig auf farbiges Papier drucken. Ein Blatt lässt sich wiederverwenden.» sichtbar auf der Seite und in keinem Tooltip
     Wenn ich das Info-Symbol zu «Ordner-Deckblätter» antippe
     Dann zeigt das Info-Symbol den Hinweis «Ein Ordner-Deckblatt gibt allen folgenden Dokumenten bis zum nächsten Deckblatt einen Ordner-Hinweis.»
-    Und ist die Seite «Trennblätter» ohne Überlauf und axe-Befund
+    Und ist die Seite «Trennblätter» ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich den Info-Hinweis mit Escape schliesse
     Wenn ich auf «PDF herunterladen» klicke
     Dann hat das Archiv diese Trennblätter erhalten «TRENN - 2, TRENN QUITTUNG 3, ORDNER Versicherungen 2026 1»

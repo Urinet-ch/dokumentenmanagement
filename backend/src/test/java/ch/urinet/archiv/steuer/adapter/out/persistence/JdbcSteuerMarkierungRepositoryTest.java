@@ -115,8 +115,8 @@ class JdbcSteuerMarkierungRepositoryTest {
         for (MandantCode code : List.of(URINET, ZWEITER)) {
             im(code, () -> {
                 entityManager.createNativeQuery("""
-                                insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr)
-                                values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, 2026)
+                                insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, archiviert)
+                                values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, 2026, clock_timestamp())
                                 """)
                         .setParameter("id", dokumentId)
                         .setParameter("datum", LocalDate.of(2026, 12, 4))
@@ -657,7 +657,8 @@ class JdbcSteuerMarkierungRepositoryTest {
             assertThat(im(URINET, () -> repository.historie(korrektur))).hasSize(1);
 
             JdbcZugriffProtokoll protokollOriginal = ClientProxy.unwrap(jdbcProtokoll);
-            QuarkusMock.installMockForType(new JdbcZugriffProtokoll(null, null, null, null) {
+            QuarkusMock.installMockForType(new JdbcZugriffProtokoll(null, null, null, null, null,
+                    (fehlerId, benutzerId, dokumentId, aktion, ursache) -> { }) {
                 @Override
                 public void schreiben(ZugriffEintrag eintrag) {
                     if (eintrag.aktion() == ProtokollAktion.STEUER_MARKIERUNG_BESTAETIGEN) {
@@ -791,7 +792,8 @@ class JdbcSteuerMarkierungRepositoryTest {
             assertThat(mehrfachEintraege.intValue()).isEqualTo(3);
 
             JdbcZugriffProtokoll protokollOriginal = ClientProxy.unwrap(jdbcProtokoll);
-            QuarkusMock.installMockForType(new JdbcZugriffProtokoll(null, null, null, null) {
+            QuarkusMock.installMockForType(new JdbcZugriffProtokoll(null, null, null, null, null,
+                    (fehlerId, benutzerId, dokumentId, aktion, ursache) -> { }) {
                 @Override
                 public void schreiben(ZugriffEintrag eintrag) {
                     throw new IllegalStateException("Synthetischer Protokollfehler");

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Eigene neutrale Befunde für Prüfsummen- und Fensterketten-Abweichungen (Req 15.5). -->
+    <changeSet id="194-prueflauf-manifestfenster-befunde" author="copilot">
+        <sql>
+            alter table prueflauf_abweichung drop constraint prueflauf_abweichung_art_ck;
+            alter table prueflauf_abweichung add constraint prueflauf_abweichung_art_ck
+                check (art in ('PRUEFSUMME', 'VERSION_FEHLT', 'FREMDE_VERSION', 'LOESCHMARKE', 'SPERRE_FEHLT',
+                               'PRUEFFEHLER', 'MANIFEST_EINTRAG_FEHLT', 'MANIFEST_PRUEFSUMME',
+                               'MANIFEST_EINTRAG_OHNE_BESTAND', 'MANIFEST_BESTAND_PRUEFSUMME',
+                               'MANIFEST_FENSTER_UNVOLLSTAENDIG', 'MANIFEST_FEHLT'));
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+                do $$
+                begin
+                    if exists (select 1 from prueflauf_abweichung
+                               where art in ('MANIFEST_BESTAND_PRUEFSUMME', 'MANIFEST_FENSTER_UNVOLLSTAENDIG')) then
+                        raise exception 'Rollback nur ohne neue Manifestfenster-Befunde erlaubt';
+                    end if;
+                end
+                $$
+            </sql>
+            <sql>
+                alter table prueflauf_abweichung drop constraint prueflauf_abweichung_art_ck;
+                alter table prueflauf_abweichung add constraint prueflauf_abweichung_art_ck
+                    check (art in ('PRUEFSUMME', 'VERSION_FEHLT', 'FREMDE_VERSION', 'LOESCHMARKE', 'SPERRE_FEHLT',
+                                   'PRUEFFEHLER', 'MANIFEST_EINTRAG_FEHLT', 'MANIFEST_PRUEFSUMME',
+                                   'MANIFEST_EINTRAG_OHNE_BESTAND', 'MANIFEST_FEHLT'));
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

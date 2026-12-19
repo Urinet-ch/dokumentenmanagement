@@ -126,6 +126,19 @@ class WissensPaketLeserTest {
                         e -> assertThat(e.code()).isEqualTo(WissensPaketException.Code.ZEIT));
     }
 
+    @Test void srA42602() throws Exception {
+        String kurz = "konzepte/" + "a-".repeat(93) + "a.md";
+        String lang = "konzepte/" + "a-".repeat(5000) + "a.md";
+        assertThat(leser.lesen(zip(Map.of("paket.yaml", KOPF, kurz, SEITE))).seiten()).hasSize(1);
+        assertCode(zip(Map.of("paket.yaml", KOPF, lang, SEITE)), WissensPaketException.Code.PFAD);
+        String verweis = "/quellen/" + "a-".repeat(5000) + "a.md";
+        assertCode(zip(Map.of("paket.yaml", KOPF, "konzepte/test.md",
+                SEITE.replace("/quellen/test.md", verweis))), WissensPaketException.Code.FORMAT);
+        String seite = SEITE.replace("seite: '1-2'", "seite: '" + "1".repeat(10000) + "-2'");
+        assertCode(zip(Map.of("paket.yaml", KOPF, "konzepte/test.md", seite)),
+                WissensPaketException.Code.FORMAT);
+    }
+
     @Test void numerischePruefsummeUndUnbekannteFelder() throws Exception {
         String hash = "0".repeat(63) + "1";
         String seite = SEITE.replace("'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'", hash)

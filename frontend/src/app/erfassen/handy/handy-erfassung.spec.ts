@@ -353,13 +353,20 @@ describe('HandyErfassung (Req 4.2–4.4, 4.7)', () => {
   describe('Benutzerwechsel und fehlerhafte Einträge (Req 4.10, 4.11)', () => {
     const eintrag = (id: string, benutzer: string, zustand: 'wartet' | 'fehlerhaft'): Eintrag => ({
       id,
-      aufgenommen: '2026-11-13T07:15:00.000Z',
+      aufgenommen: new Date().toISOString(),
       seiten: [{ original: new Blob(['o']), arbeitsfassung: new Blob(['a']) }],
       fehlversuche: 0,
       zustand,
       meldung: zustand === 'fehlerhaft' ? 'Abgelehnt.' : undefined,
       benutzer,
       mandant: 'urinet',
+    });
+    const ohneInhaber = (id: string): Eintrag => ({
+      id,
+      aufgenommen: new Date().toISOString(),
+      seiten: [{ original: new Blob(['o']), arbeitsfassung: new Blob(['a']) }],
+      fehlversuche: 0,
+      zustand: 'wartet',
     });
     const frage = () => element.querySelector('[data-test=fremde-frage]');
     const test = (name: string) => element.querySelector<HTMLButtonElement>(`[data-test=${name}]`)!;
@@ -374,7 +381,7 @@ describe('HandyErfassung (Req 4.2–4.4, 4.7)', () => {
       anmeldung.als('mitarbeiter', 'u2');
       await zeigen();
       expect(frage()?.textContent).toContain(TEXTE.handy.fremdeFrage(2));
-      expect(frage()?.textContent).toContain('13.11.2026 08:15');
+      expect(frage()?.textContent).toMatch(/\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/);
       expect(frage()?.textContent).not.toContain('u1');
       await klick('fremde-loeschen');
       expect(speicher.inhalt.size).toBe(2);
@@ -397,6 +404,39 @@ describe('HandyErfassung (Req 4.2–4.4, 4.7)', () => {
       await klick('fremde-behalten');
       expect(frage()).toBeNull();
       expect(speicher.inhalt.get('a')).toMatchObject({ benutzer: 'u1', zustand: 'wartet' });
+    });
+
+    it('fragt vor Zuordnung nach Aufnahmen ohne Anmeldung und übernimmt sie dem angemeldeten Benutzer', async () => {
+      speicher.inhalt.set('ohne', ohneInhaber('ohne'));
+      anmeldung.als('inhaber');
+      await zeigen();
+
+      const frageOhneInhaber = element.querySelector('[data-test=unzugeordnet-frage]');
+      expect(frageOhneInhaber?.textContent).toContain(TEXTE.handy.unzugeordnetFrage(1));
+      expect(frageOhneInhaber?.querySelector('img')).toBeNull();
+      expect(speicher.inhalt.get('ohne')).not.toHaveProperty('benutzer');
+      await klick('unzugeordnet-uebernehmen');
+
+      expect(speicher.inhalt.get('ohne')).toMatchObject({ benutzer: 'u1', mandant: 'urinet' });
+      expect(element.querySelector('[data-test=unzugeordnet-frage]')).toBeNull();
+      expect(element.querySelector('[data-test=erfassung-meldung]')?.textContent).toContain(
+        TEXTE.handy.unzugeordnetUebernommen,
+      );
+    });
+
+    it('löscht Aufnahmen ohne Anmeldung nach «Ablehnen» lokal', async () => {
+      speicher.inhalt.set('ohne', ohneInhaber('ohne'));
+      anmeldung.als('inhaber');
+      await zeigen();
+
+      expect(element.querySelector('[data-test=unzugeordnet-frage]')).not.toBeNull();
+      await klick('unzugeordnet-ablehnen');
+
+      expect(speicher.inhalt.size).toBe(0);
+      expect(element.querySelector('[data-test=unzugeordnet-frage]')).toBeNull();
+      expect(element.querySelector('[data-test=erfassung-meldung]')?.textContent).toContain(
+        TEXTE.handy.unzugeordnetAbgelehnt,
+      );
     });
 
     it('zeigt bei einem Fehler im Speicher eine Fehlermeldung statt «gelöscht»', async () => {

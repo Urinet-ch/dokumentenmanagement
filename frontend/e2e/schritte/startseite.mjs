@@ -1,6 +1,6 @@
 import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 import { archivAttrappe, STARTSEITE_ELEMENTE as ELEMENTE } from '../hilfen/archiv-attrappe.mjs';
 import { basisUrl, keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
 
@@ -460,10 +460,12 @@ Given('die persönliche Startseiten-API meldet «Kontakte» als neu', async func
 });
 
 When('ich die Startseite anpasse', async function () {
+  await this.seite.locator('app-start .abschnitt, app-start .leer').first().waitFor();
   await this.seite
     .getByRole('button', { name: 'Startseite anpassen', exact: true })
     .first()
     .click();
+  await this.seite.locator('app-startseite-bearbeiten').waitFor();
 });
 
 When(
@@ -491,8 +493,60 @@ When('ich bestätige «Auf Standard zurücksetzen» im Dialog', async function (
 
 When(/^ich «(.+) als Favorit» per Tastatur wähle$/, async function (element) {
   const favorit = this.seite.getByRole('button', { name: `${element} als Favorit`, exact: true });
+  this.adresseVorFavorit = this.seite.url();
   await favorit.focus();
   await favorit.press('Enter');
+  assert.equal(this.seite.url(), this.adresseVorFavorit);
+});
+
+Then(
+  /^ist «(.+)» im Bearbeitungsmodus eine Karte ohne Link und der Favorit-Knopf ist nicht gedrückt$/,
+  async function (element) {
+    const knopf = this.seite.getByRole('button', { name: `${element} als Favorit`, exact: true });
+    const karte = knopf.locator(
+      'xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " karte ")]',
+    );
+    assert.equal(await knopf.count(), 1);
+    assert.equal(await karte.count(), 1);
+    assert.equal(await karte.locator('a').count(), 0);
+    assert.equal(await knopf.getAttribute('aria-pressed'), 'false');
+    const adresse = this.seite.url();
+    await karte.locator('.text').click();
+    assert.equal(this.seite.url(), adresse);
+  },
+);
+
+Then(
+  /^ist der Favorit-Knopf für «(.+)» gedrückt und die Adresse unverändert$/,
+  async function (element) {
+    const knopf = this.seite.getByRole('button', { name: `${element} als Favorit`, exact: true });
+    await this.seite.waitForFunction(
+      (name) =>
+        [...document.querySelectorAll('button[aria-label]')].some(
+          (elemente) =>
+            elemente.getAttribute('aria-label') === name &&
+            elemente.getAttribute('aria-pressed') === 'true',
+        ),
+      `${element} als Favorit`,
+    );
+    assert.equal(await knopf.getAttribute('aria-pressed'), 'true');
+    assert.equal(this.seite.url(), this.adresseVorFavorit);
+  },
+);
+
+Then('haben die Kachelaktionen nur Icons mit zugänglichem Namen und Tooltip', async function () {
+  const knoepfe = this.seite.locator('app-startseite-bearbeiten .kachel-aktionen > button');
+  const anzahl = await knoepfe.count();
+  assert.ok(anzahl > 0);
+  for (let index = 0; index < anzahl; index++) {
+    const knopf = knoepfe.nth(index);
+    const name = await knopf.getAttribute('aria-label');
+    assert.ok(name);
+    assert.equal((await knopf.textContent()).trim(), '');
+    assert.equal(await knopf.getAttribute('title'), name);
+    assert.equal(await knopf.locator('app-symbol').count(), 1);
+    assert.equal(await this.seite.getByRole('button', { name, exact: true }).count(), 1);
+  }
 });
 
 Then(
@@ -594,6 +648,21 @@ Then('wird «Suche» auf der Startseite angezeigt', async function () {
     .waitFor();
 });
 
+Then(
+  /^erscheint «(.+)» nur im Favoritenabschnitt, nicht in der Gruppe «(.+)»$/,
+  async function (element, gruppe) {
+    const favoriten = this.seite.locator('section[aria-labelledby="startseite-favoriten"]');
+    const favorit = favoriten.getByText(element, { exact: true });
+    await favorit.waitFor();
+    assert.equal(await favorit.count(), 1);
+    const gruppenTitel = { Archiv: 'archiv', Bestand: 'bestand', Verwaltung: 'verwaltung' };
+    const abschnitt = this.seite.locator(
+      `section[aria-labelledby="abschnitt-${gruppenTitel[gruppe]}"]`,
+    );
+    assert.ok(!(await abschnitt.locator('a.karte b').allInnerTexts()).includes(element));
+  },
+);
+
 Then('werden die Rechte aktualisiert und der Startseitenfehler angezeigt', async function () {
   await this.seite
     .getByRole('alert')
@@ -642,10 +711,9 @@ Then('zeigt die Startseite «Suche» wieder als Favorit', async function () {
 });
 
 Then(
-  'ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund',
+  'ist die Startseite bei 360, 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund',
   async function () {
-    await this.seite.evaluate(axe.source);
-    for (const breite of [375, 1280]) {
+    for (const breite of [360, 375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: 900 });
       await this.seite.waitForFunction((viewport) => {
         const navigation = document.querySelector('mat-sidenav');
@@ -695,15 +763,10 @@ Then(
             `Überlappende Kacheln bei ${breite}px, ${farbschema}`,
           );
         }
-        const befunde = await this.seite.evaluate(() =>
-          window.axe.run(document, {
-            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-          }),
-        );
         assert.deepEqual(
-          befunde.violations.map(({ id }) => id),
+          await axeBefunde(this.seite),
           [],
-          `axe-Befunde bei ${breite}px, ${farbschema}`,
+          `Sichtbefunde bei ${breite}px, ${farbschema}`,
         );
         if (process.env.STARTSEITE_BILDER) {
           const modus = (await this.seite.locator('app-startseite-bearbeiten').count())

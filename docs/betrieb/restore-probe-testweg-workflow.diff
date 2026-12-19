@@ -1,0 +1,32 @@
+diff --git a/.github/workflows/archiv-restore-probe.yml b/.github/workflows/archiv-restore-probe.yml
+index 205dab9..8eae938 100644
+--- a/.github/workflows/archiv-restore-probe.yml
++++ b/.github/workflows/archiv-restore-probe.yml
+@@ -6,2 +6,8 @@ on:
+   workflow_dispatch:
++    inputs:
++      test_tag:
++        description: "Test-Tag für synthetische Probe-Läufe; leer behält die bisherigen Tags"
++        required: false
++        type: string
++        default: ""
+
+@@ -40,2 +46,12 @@ jobs:
+
++      - name: Synthetischen Test-Tag prüfen
++        if: ${{ inputs.test_tag != '' }}
++        env:
++          RESTORE_PROBE_TEST_TAG: ${{ inputs.test_tag }}
++        run: |
++          if [[ ! "$RESTORE_PROBE_TEST_TAG" =~ ^restore-probe-test-[A-Za-z0-9][A-Za-z0-9:_.-]{0,107}$ ]]; then
++            echo "Test-Tag muss mit restore-probe-test- beginnen." >&2
++            exit 2
++          fi
++
+       - name: SSH einrichten
+@@ -62,2 +78,5 @@ jobs:
+       - name: Restore-Probe
++        env:
++          ARCHIV_RESTIC_RUN_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.test_tag || vars.ARCHIV_RESTIC_RUN_TAG }}
++          ARCHIV_RESTIC_BUCKET_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.test_tag || vars.ARCHIV_RESTIC_BUCKET_TAG }}
+         run: bash scripts/archiv-restore-probe.sh

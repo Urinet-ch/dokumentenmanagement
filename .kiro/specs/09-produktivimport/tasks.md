@@ -15,7 +15,7 @@ Jede Aufgabe liefert für ihre Anforderungen Cucumber-Szenarien mit `@req-<x.y>`
 Aufgabe einen Fehlercode, einen Auftragstyp, ein Protokoll-Ereignis oder einen Konfigurationsschlüssel ein, trägt sie
 das im selben PR in Spec 01, design.md bzw. im Inventar von Spec 06, design.md nach, sonst werden
 `FehlercodeSpecTest` bzw. `EinstellungsInventarTest` rot. Alle Testdaten sind synthetisch; echte Belege erst nach
-Aufgabe 30.1.
+dem gesonderten Go nach Spec 01, 31.8.
 
 Kein Agent greift auf die VPS, das Infra-Repo der VPS, Secrets oder `.github/workflows/` zu und deployt nicht;
 solche Schritte sind Aufgaben **[Fabian]**, vorbereitet als Patch oder Anleitung im Repo.
@@ -28,6 +28,24 @@ Zeitrahmen (Richtwert, gebunden an Entscheid #731): Welle 27 vom 01.12. bis 04.1
 Stufe A liegt und Test-Buckets erst 1 Tag nach dem letzten Upload gelöscht werden können, ist 29.10 bis 28.12.2026
 abgeschlossen (Richtwert 24.12. bis 28.12.2026, bisher «vom 28.12. bis 31.12.2026»); Spec 01, Welle 31 läuft parallel
 zu den Wellen 27 bis 29.
+
+**Geändert 11.12.2026 (Entscheid Fabian):** Go und Stichtag sind der 18.12.2026. Der synthetische Probelauf 29.10
+muss vor dem Schreibstopp am 16.12.2026 abgeschlossen sein; der Wechsel folgt am 17.12.2026. Der letzte
+Stufe-A-Deploy findet am 17.12. vor dem vollständigen Löschen des Testbestands statt; anschliessend erfolgt am selben
+Tag der Stufe-B-Deploy. Das Löschen bleibt an mindestens 24 Stunden seit dem letzten Upload gebunden; ein
+Datumseintrag allein belegt diese Frist nicht. Falls sie am 17.12. nicht erfüllt ist, werden Löschung und
+Stufe-B-Deploy verschoben, nicht die Sperrregeln umgangen. Der Bestandstermin 31.01.2027 bleibt. Ab dem Stichtag
+nehmen alle normalen Eingänge Belege jedes Datums an, auch ältere Belege und Nachzügler nach dem Bestandsimport;
+Das Geschäftsjahr folgt dem Rechnungs- bzw. Belegdatum; das Steuerjahr wird daraus änderbar vorbelegt. Spec 01, 31.6 darf nach dem Start erfolgen; alle
+übrigen Gates bleiben. (Entscheid Fabian 11.12.2026 und Nachtrag 2 vom 11.12.2026.)
+
+**Entscheid Fabian 16.12.2026:** Der letzte Stufe-A-Deploy entfällt. Die in Spec 01,
+31.4 und 31.5 sowie Spec 13, 44.7 ausdrücklich verschobenen Nachweise folgen vor
+dem Go für echte Belege (Spec 01, 31.8); sie sind nicht erlassen.
+
+**Entscheid Fabian 19.12.2026:** Abweichend von der früheren Zeitplanung ist 29.10 kein Gate für Upload und Mail
+nach dem gesonderten Go für echte Belege. Der Scan-Eingang folgt erst nach erfolgreich ausgewertetem Probestapel;
+SFTP läuft weiter. Dies ist eine organisatorische Regel.
 
 ## Welle 27 — Entscheide, Grundlagen und Spike
 - [x] 27.1 Entscheide und Bestandsaufnahme [Fabian]
@@ -154,6 +172,8 @@ zu den Wellen 27 bis 29.
   - Profile «Archiv Stapel» (`/stapel`, beidseitig lange Kante, Farbe 300 dpi, PDF mehrseitig), «Archiv Einzeln»
     (`/einzeln`), «Archiv Glas» (`/glas`, Vorlagenglas, einseitig); Dateiname ohne Inhaltsbezug (0.3).
   - Trennblätter je Art aus 27.5 auf farbiges Papier drucken.
+  - Entscheid Fabian 19.12.2026: Für den Start mit Upload und Mail nach dem Go nicht vorausgesetzt; für den
+    Probestapel 29.10 und den späteren Scan-Eingang weiterhin erforderlich.
   - _Anforderungen: 2.4, 6.3_
   - _Abhängig von: 27.5, 28.4_
 
@@ -303,27 +323,105 @@ zu den Wellen 27 bis 29.
   - Probestapel nach 16.1 (synthetische Seiten, Trennblätter aus 27.5) in einem Testmandanten scannen; erwartete
     Dokumente und Seiten mit dem Stapelprotokoll vergleichen; Speichermessung nach 2.9.
   - Ergebnis in `docs/abnahme/09-probelauf.md`. **Gate Probelauf:** alle Dokumente korrekt, Bilanz stimmt.
+  - Entscheid Fabian 19.12.2026: Kein Gate für das Go zu echten Belegen über Upload und Mail. Der Scan-Eingang
+    wird erst nach erfolgreich ausgewertetem Probestapel genutzt; der SFTP-Dienst läuft weiter. Dies ist eine
+    organisatorische Regel, keine technische Sperre.
   - Vorbereitung: PR #843 (Generator, Erwartungsdatei, Vergleichswerkzeug und Abnahmevorlage).
   - _Anforderungen: 2.9, 16.1_
   - _Abhängig von: 28.6, 28.10, 29.1_
 
-## Welle 30 — Stichtag und Produktivimport (Fabian, erst nach Spec 01, Welle 31)
+- [x] 29.11 Geschäfts- und Steuerjahr nach Rechnungsdatum [Backend] [QA]
+  - Gilt für alle in der Konfiguration genannten Mandanten, Standard urinet.
+  - Vor dem Go am 18.12.2026 umsetzen und testen: Geschäftsjahr aus dem Rechnungs- bzw. Belegdatum
+    bestimmen, nicht aus Eingangs- oder Importdatum; das Steuerjahr wird bei der Erfassung aus dem Datum vorbelegt
+    und bleibt für eine begründete Korrektur änderbar. Vorbelegung und Änderung automatisiert prüfen.
+  - Umsetzung und automatisierte Tests für Bestätigung, Generator, Metadatenänderung, Vollständigkeitsbericht,
+    Jahresexport und Steuerjahr-Vorbelegung; der manuelle Steuerjahresabschluss bleibt bei Fabian offen.
+  - Teilstand auf main geprüft: Bestätigung, Generator, Metadatenänderung, Vollständigkeitsbericht,
+    Steuerjahr-Vorbelegung mit begründeter Korrektur sowie Dublettenentscheid sind bereits implementiert und
+    automatisiert abgedeckt. Der Jahresexport ist mit einem synthetischen Eingang 2027 für einen Beleg von 2026
+    ergänzt; ohne Belegdatum wird der Eingang in Schweizer Zeit weiterhin ausdrücklich als Vorbelegung kenntlich
+    gemacht.
+  - Regressionstests für Bestätigung, Vollständigkeitsbericht und Jahresexport; ein Beleg mit Datum 2026, der erst
+    2027 eingeht oder importiert wird, muss in den Auswertungen dem Jahr 2026 zugeordnet bleiben. Steuerjahresabschluss
+    vor dem Go manuell durch Fabian prüfen.
+  - Eine fachliche Dublettenwarnung bleibt eine Warnung und verwirft nichts automatisch; die berechtigte Person kann
+    den Beleg nach Requirement 11.6 manuell verwerfen.
+  - _Anforderungen: 11.6, 12.1, 12.3, 16.5, 16.8_
+  - _Abhängig von: 29.7, 29.8_
+
+## Lokal vorbereitete Vorschläge (17.12.2026)
+
+**Entschieden von Fabian am 17.12.2026 (#1484):** Umsetzung nach dem Go für Stufe B, mit synthetischen Belegen. Das Gate
+30.1 gilt für den ersten Einsatz mit echten Belegen (29.15).
+
+- [x] 29.12 Vorschlag beim Upload annehmen und verarbeiten [Backend, QA]
+  - Formularteil `vorschlag` mit zweistufiger Prüfung, Höchstgrösse und Prüfsumme; Speicherung des Rohvorschlags;
+    Verarbeitung ohne Aufruf des Sprachmodells, auch ohne KI-Freigabe (`VerarbeitungSpeichern`, `MetadatenExtraktion`);
+    Rangfolge der Quellen; Nachführung von ADR-006 und der Verweise in Spec 01.
+  - Korrekturquote je Herkunft; Korrekturen an lokal vorbereiteten Vorschlägen nicht als Beispiele speichern (17.7).
+  - Szenarien und Tests: alle Fälle der Tabelle «Rangfolge und Gegenbeispiele» in design.md, dazu falsche Prüfsumme,
+    mehrere Dateien, ohne KI-Freigabe, Wiederholung nach Fehlversuch, getrennte Quote, Ausschluss aus den Beispielen und
+    zwei Mandanten; Nachweis, dass kein Modellaufruf erfolgt und ein Upload ohne Vorschlag sich wie bisher verhält.
+  - _Anforderungen: 17.1, 17.2, 17.3, 17.4, 17.5, 17.7, 17.12_
+  - _Abhängig von: 29.3_
+- [x] 29.13 Herkunft im Eingangskorb anzeigen [Frontend, QA]
+  - Kennzeichnung «lokal vorbereitet»; «bitte prüfen» nur bei Feldern unter der Schwelle; Benutzeranleitung nachführen.
+  - _Anforderungen: 17.6_
+  - _Abhängig von: 29.12_
+- [x] 29.14 Lokal auswerten und hochladen [Backend, QA]
+  - Kommando der lokalen Instanz für die Vorschlagsdateien (nur Profil `lokal`), Einspielen der Konfiguration bei
+    abweichender KI-Freigabe oder Basisversion nur im Profil `lokal`, Abbildung der Modellantwort,
+    neue Betriebsart des Import-Werkzeugs und Anleitung für den Mac.
+  - Tests: Trockenlauf ohne Upload, Wiederholung nach Abbruch, Quelllauf mit aufgehenden Zählern, Token-Datei mit
+    falschen Rechten, Ausgaben ohne Dateinamen und Werte, andere Modelladresse als `localhost`, Originale und
+    Vorschlagsdateien bleiben, temporäre Dateien verschwinden auch nach einem Fehler, Einspielen mit abweichender
+    Freigabe oder Basisversion ausserhalb von `lokal` weiterhin abgelehnt, Datei und Modellantwort ergeben denselben
+    `Rohvorschlag`; dabei fehlende und `null`-Sicherheit, Sicherheit als Text, Partnerangaben ohne eigene Sicherheit
+    und ein Mandant mit aktiven Steuerkategorien.
+  - Nachweis: Szenarien `@req-17.9` und `@req-17.10` in `features/produktivimport/lokaler-vorschlag.feature` und
+    `features/produktivimport/quellen.feature`; Tests: `VorschlagKommandoTest`,
+    `KonfigurationKommandoAusfuehrenTest`, `MetadatenExtraktionTest`, `VorschlagsdateiJsonTest`,
+    `LokaleVorschlagAuswertungTest`, `VorschlaegeBefehlTest` und `docs/betrieb/lokale-vorschlaege-mac.md`.
+  - _Anforderungen: 17.8, 17.9, 17.10, 17.11_
+  - _Abhängig von: 29.12_
+- [ ] 29.15 Vergleich und erster Einsatz [Fabian] [QA]
+  - Beide Modelle mit synthetischen Belegen vergleichen, auch die falschen Werte über der Schwelle; danach ein kleiner
+    echter Bestand durch Fabian mit Korrekturquote je Herkunft als Grundlage für den weiteren Einsatz.
+  - _Anforderungen: 17.6, 17.7_
+  - _Abhängig von: 29.13, 29.14; der Einsatz mit echten Belegen von 30.1_
+
+## Welle 30 — Stichtag und Produktivimport (Fabian, nach den Gates aus Spec 01, Welle 31)
 - [ ] 30.1 Gate Echtbelege [Fabian]
   - Geändert 28.11.2026 (entschieden von Fabian am 28.11.2026, Variante B; bisher «Entscheid #731 (Variante A, B
     oder C) liegt vor; die dann geltenden Voraussetzungen sind erfüllt (z. B. Spec 01, 5.11 Stufe B, 5.4
     Produktivbetrieb, 5.5 Sicherung, oder die Änderung von 16.15 und 16.17 durch den Entscheid)»): Das Archiv läuft
     auf Stufe B auf der bestehenden VPS (Spec 01, 16.17); die Gates aus Spec 01, Welle 31 sind mit Betriebsnachweis
-    erfüllt und das Go/No-go (Spec 01, 31.8) ist «Go».
-  - Probelauf mit wenigen echten Belegen auf Stufe B, Richtwert 31.12.2026; Messung nach 3.10.
+    erfüllt und das Go/No-go (Spec 01, 31.8) ist «Go». Ausnahme seit Entscheid Fabian 11.12.2026: 31.6 ist kein Gate.
+  - Probelauf mit wenigen echten Belegen auf Stufe B nach dem gesonderten Go für echte Belege; Messung nach 3.10 bleibt erforderlich.
+  - Entscheid Fabian 19.12.2026: Upload und Mail sind ab diesem Go zulässig; Scan erst nach dem erfolgreich
+    ausgewerteten Probestapel 29.10. Der SFTP-Dienst läuft weiter; die Einschränkung ist organisatorisch.
   - Ergebnis in `docs/abnahme/09-echtbelege.md` (ohne Inhalte und Nummern echter Belege).
   - _Anforderungen: 3.10, 16.2_
-  - _Abhängig von: 29.10, Spec 01: 31.8_
+  - _Abhängig von: Spec 01: 31.8; für Scan zusätzlich 29.10_
 
 - [ ] 30.2 Umstellung zum Stichtag [Fabian]
+  - Stichtag 18.12.2026; die normalen Eingänge ohne Datumssperre für Belege jedes Datums aktivieren, auch für ältere
+    Nachzügler nach dem Bestandsimport. Für den zeitlich gestaffelten Start gilt der Entscheid vom 19.12.2026 unten.
+  - Die Prüfsummen- und fachliche Dublettenprüfung für Web-/Handy-Upload und Scan beibehalten; gleiche SHA-256 als `DUBLETTE`, fachliche Treffer als Warnung melden, nie automatisch verwerfen.
+  - Geschäftsjahr nach Rechnungs- bzw. Belegdatum zuordnen und Steuerjahr daraus änderbar vorbelegen, nicht aus dem Eingangs- oder Importdatum; OD-15 bleibt zum bisherigen Termin.
   - Generatoren auf Archiv-Versand, Mac-Eingang einrichten, Weiterleitung an `<archiv-postfach>`, Scanprofile auf den
     Mandanten `urinet`.
-  - _Anforderungen: 16.5_
-  - _Abhängig von: 30.1_
+  - Entscheid Fabian 19.12.2026: Upload und Mail sind ab dem gesonderten Go 31.8 zulässig; Scan erst nach dem
+    erfolgreich ausgewerteten Probestapel 29.10. Der SFTP-Dienst läuft weiter; die Einschränkung ist organisatorisch.
+  - _Anforderungen: 16.5, 16.8_
+  - _Abhängig von: Spec 01: 31.8, 30.2a; für übrige Eingänge 30.1, für Scan zusätzlich 29.10_
+
+- [ ] 30.2a Jahresregel bei der Umstellung prüfen [Fabian] [QA]
+  - Vor Aktivierung der normalen Eingänge den vor dem Go erbrachten Nachweis aus 29.11 prüfen: Geschäftsjahr nach Rechnungs- bzw. Belegdatum, Steuerjahr daraus vorbelegt und für begründete Korrekturen änderbar.
+  - Automatisierter Nachweis: `docs/abnahme/09-jahresregel.md`; die Prüfung durch Fabian bleibt offen.
+  - _Anforderungen: 16.8_
+  - _Abhängig von: 29.11; Prüfung vor dem gesonderten Go 31.8_
 
 - [ ] 30.3 Import des digitalen Bestands 2026 [Fabian] [QA]
   - Reihenfolge nach 16.3; je Quelle Trockenlauf, dann echter Lauf; Aliasse `<alias-startwerte>` vorher anlegen.

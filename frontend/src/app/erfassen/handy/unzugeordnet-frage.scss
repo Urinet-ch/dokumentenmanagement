@@ -1,0 +1,37 @@
+.frage {
+  display: grid;
+  gap: 0.625rem;
+  margin-bottom: 1rem;
+  max-width: 72rem;
+}
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 1rem;
+  font-weight: 650;
+  margin: 0;
+}
+
+h2 app-symbol {
+  color: var(--warnung);
+}
+
+p {
+  margin: 0;
+}
+
+.gedaempft {
+  color: var(--text-gedaempft);
+}
+
+.aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button {
+  min-height: 2.75rem;
+}

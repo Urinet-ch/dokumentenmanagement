@@ -5,5 +5,5 @@ import java.nio.file.Path;
 
 /** Erstellt eine PNG-Vorschau einer Seite des Stapel-Originals. */
 public interface StapelSeitenbildPort {
-    byte[] png(Path original, int nummer) throws IOException;
+    byte[] png(Path original, int nummer) throws IOException, InterruptedException;
 }

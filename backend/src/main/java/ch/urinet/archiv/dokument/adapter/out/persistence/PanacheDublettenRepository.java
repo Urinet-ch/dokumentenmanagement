@@ -29,15 +29,21 @@ public class PanacheDublettenRepository implements DublettenRepository {
 
     private static final String DOKUMENT_SQL = """
             select d.id,
-                   coalesce(d.art, case when d.bestaetigt is null then d.ki_vorschlag ->> 'art' end),
-                   coalesce(f.belegnummer, case when d.bestaetigt is null then d.ki_vorschlag ->> 'belegnummer' end),
+                   coalesce(d.art, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'art' end),
+                   coalesce(f.belegnummer, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'belegnummer' end),
                    d.partner_id,
-                   coalesce(d.datum, case when d.bestaetigt is null then (d.ki_vorschlag ->> 'datum')::date end),
-                   coalesce(f.betrag, case when d.bestaetigt is null then (d.ki_vorschlag ->> 'betrag')::numeric end),
-                   coalesce(f.waehrung, case when d.bestaetigt is null then d.ki_vorschlag ->> 'waehrung' end), d.quelle,
+                   coalesce(d.datum, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then (d.ki_vorschlag ->> 'datum')::date end),
+                   coalesce(f.betrag, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then (d.ki_vorschlag ->> 'betrag')::numeric end),
+                   coalesce(f.waehrung, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'waehrung' end), d.quelle,
                    case when d.text_simhash is null then d.volltext end,
-                   d.text_simhash, d.status, d.version, d.hauptfassung
+                   d.text_simhash, d.status, d.version, d.hauptfassung,
+                   qr.code ->> 'konto',
+                   qr.code ->> 'referenztyp',
+                   qr.code ->> 'referenz',
+                   qr.code ->> 'betrag',
+                   qr.code ->> 'waehrung'
             from dokument d left join dokument_finanz f on f.dokument_id = d.id
+            left join lateral (select d.ki_vorschlag -> 'qrCode' as code) qr on true
             """;
 
     private final DokumentAenderungPort aenderung;
@@ -70,7 +76,7 @@ public class PanacheDublettenRepository implements DublettenRepository {
         List<Object[]> zeilen = em().createNativeQuery(DOKUMENT_SQL + """
                 where d.id <> :id and d.status in ('EINGANGSKORB','ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT')
                   and ((cast(:art as text) is not null
-                        and coalesce(d.art, case when d.bestaetigt is null then d.ki_vorschlag ->> 'art' end) = cast(:art as text))
+                        and coalesce(d.art, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'art' end) = cast(:art as text))
                     or (cast(:partner as uuid) is not null and d.partner_id = cast(:partner as uuid)))
                 """)
                 .setParameter("id", dokumentId).setParameter("art", d.art()).setParameter("partner", d.partnerId())
@@ -361,7 +367,15 @@ public class PanacheDublettenRepository implements DublettenRepository {
         return new Dokument((UUID) z[0], (String) z[1], (String) z[2], (UUID) z[3], (LocalDate) z[4],
                 (java.math.BigDecimal) z[5], (String) z[6], (String) z[7], (String) z[8],
                 z[9] == null ? null : ((Number) z[9]).longValue(), DokumentStatus.valueOf((String) z[10]),
-                ((Number) z[11]).intValue(), (Boolean) z[12]);
+                ((Number) z[11]).intValue(), (Boolean) z[12], qr(z));
+    }
+
+    private static DublettenRepository.QrCode qr(Object[] z) {
+        if (z[13] == null) {
+            return null;
+        }
+        return new DublettenRepository.QrCode((String) z[13], (String) z[14], (String) z[15],
+                z[16] == null ? null : new java.math.BigDecimal((String) z[16]), (String) z[17]);
     }
 
     private static Dublette dublette(Object[] z) {

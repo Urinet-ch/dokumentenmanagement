@@ -90,7 +90,7 @@ class LangChain4jKiAdapterWissenTimeoutTest {
                 Optional.of(new byte[]{1, 2, 3}), 2, Optional.of("synthetischer Fehler"),
                 "synthetisches Beispiel", List.of(), List.of());
         String benutzer = ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele())
-                + ErfassungPrompt.BENUTZER_K1.replace("{qr}", anfrage.qr()).replace("{text}", anfrage.text())
+                + ErfassungPrompt.BENUTZER_K1.replace("{qr}", ErfassungPrompt.jsonZeichenkette(anfrage.qr()))
                 + ErfassungPrompt.NACHFRAGE.replace("{fehler}", anfrage.fehler().orElseThrow());
         long zeichen = (long) anfrage.systemPrompt().length() + benutzer.length() + ki.antwortschema(anfrage).length();
 

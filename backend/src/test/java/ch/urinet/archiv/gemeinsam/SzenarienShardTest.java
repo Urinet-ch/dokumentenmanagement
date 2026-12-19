@@ -1,9 +1,10 @@
 package ch.urinet.archiv.gemeinsam;
 
+import ch.urinet.archiv.GoogleAnmeldungSzenarienTest;
+import ch.urinet.archiv.MandantenIsolationSammelpostfachTest;
 import ch.urinet.archiv.SzenarienRestTest;
 import ch.urinet.archiv.SzenarienShards;
 import ch.urinet.archiv.SzenarienTest;
-import ch.urinet.archiv.GoogleAnmeldungSzenarienTest;
 import ch.urinet.archiv.integration.WebseitenDateiMessfallTest;
 import ch.urinet.archiv.steuer.SteuerChatSzenarienTest;
 import ch.urinet.archiv.steuer.SteuerMarkierungenSzenarienTest;
@@ -43,6 +44,8 @@ class SzenarienShardTest {
         long shard1 = szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_1)::evaluate).count();
         long shard2 = szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate).count();
         long shard3 = szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_3)::evaluate).count();
+        Expression mandantenIsolation = TagExpressionParser.parse("@MandantenIsolationIT");
+        long isolationTests = szenarien.stream().filter(mandantenIsolation::evaluate).count();
 
         assertThat(shard1).as("Szenarien in Shard 1 (SzenarienTest)").isPositive();
         assertThat(shard2).as("Szenarien in Shard 2 (SzenarienRestTest)").isPositive();
@@ -50,6 +53,17 @@ class SzenarienShardTest {
         assertThat(shard1 + shard2 + shard3)
                 .as("Summe der Shards = Gesamtzahl der Backend-Szenarien (%s)", gesamt)
                 .isEqualTo(gesamt);
+        assertThat(isolationTests).as("Szenarien im Tag-Verbund MandantenIsolationIT").isEqualTo(3);
+        assertThat(szenarien.stream().filter(mandantenIsolation::evaluate)
+                .filter(tags -> TagExpressionParser.parse(SzenarienShards.SHARD_1).evaluate(tags)
+                        || TagExpressionParser.parse(SzenarienShards.SHARD_2).evaluate(tags)
+                        || TagExpressionParser.parse(SzenarienShards.SHARD_3).evaluate(tags)))
+                .isEmpty();
+        assertThat(szenarien.stream().filter(mandantenIsolation::evaluate)
+                .filter(TagExpressionParser.parse(
+                        MandantenIsolationSammelpostfachTest.class.getAnnotation(CucumberOptions.class).tags())
+                        ::evaluate))
+                .hasSize((int) isolationTests);
         assertThat(fehler(szenarien)).isEmpty();
     }
 
@@ -79,6 +93,8 @@ class SzenarienShardTest {
                 .isEqualTo("@google-oidc");
         assertThat(WebseitenDateiMessfallTest.class.getAnnotation(CucumberOptions.class).tags())
                 .isEqualTo(SzenarienShards.SHARD_3);
+        assertThat(MandantenIsolationSammelpostfachTest.class.getAnnotation(CucumberOptions.class).tags())
+                .isEqualTo("@MandantenIsolationIT");
     }
 
     @Test

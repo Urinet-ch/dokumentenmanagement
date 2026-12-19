@@ -5,6 +5,7 @@ import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.konfiguration.application.DateinamenTreffer;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,15 @@ public interface DokumentVerarbeitungPort {
 
     /** {@code NEU}/{@code VERARBEITUNG} → {@code FEHLER} mit Fehlertext; {@code false}, wenn nichts geändert wurde. */
     boolean fehlerSetzen(UUID id, String fehlertext);
+
+    /** Ob die Grenze je Quelle oder Absender im Zeitfenster erreicht ist. */
+    boolean verarbeitungskontingentErreicht(UUID id, int schwelle, Duration zeitfenster);
+
+    /** Markiert ein nicht begonnenes Dokument neutral als Eingangskorb-Eintrag ohne PDF/A. */
+    boolean verarbeitungskontingentUeberspringen(UUID id, String fehlertext);
+
+    /** Zählt einen Grenzfehler des Auftrags je Quelle und Absender; wiederholte Hooks sind idempotent. */
+    void verarbeitungsgrenzeFesthalten(long auftragId, UUID dokumentId, Duration zeitfenster);
 
     /** Stand für den KI-Vorschlag (Aufgabe 3.2, Req 7.1); leer, wenn das Dokument fehlt. */
     Optional<KiStand> kiStandLaden(UUID id);

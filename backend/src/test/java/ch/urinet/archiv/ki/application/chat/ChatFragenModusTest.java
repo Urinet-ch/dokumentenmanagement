@@ -69,7 +69,7 @@ class ChatFragenModusTest {
         ChatAgentPort agent = (anfrage, ausgabe, abbruch) -> {
             throw new AssertionError("Modell darf nicht aufgerufen werden");
         };
-        return new ChatFragen(agent, speicher, null, null, null, zugang, null, 100);
+        return new ChatFragen(agent, speicher, null, null, null, zugang, null, null, 100);
     }
 
     @Test

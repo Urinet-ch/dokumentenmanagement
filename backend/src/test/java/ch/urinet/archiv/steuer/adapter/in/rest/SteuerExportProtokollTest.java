@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuer.adapter.in.rest;
 
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
@@ -16,7 +17,7 @@ class SteuerExportProtokollTest {
     @Test
     void ergebnisUndExportkennungWerdenOhneBeleginhalteProtokolliert() {
         var eintraege = new ArrayList<ZugriffEintrag>();
-        var protokoll = new SteuerExportProtokoll(eintraege::add);
+        var protokoll = new SteuerExportProtokoll(new InMemoryZugriffProtokoll(eintraege::add));
         UUID id = UUID.randomUUID();
         protokoll.schreiben(id, 2026, "test-sub", Optional.of("INHABER"), IpAdresse.aus("192.0.2.17"),
                 "FEHLGESCHLAGEN");
@@ -31,7 +32,8 @@ class SteuerExportProtokollTest {
 
     @Test
     void protokollfehlerWirdNichtUnterdrueckt() {
-        var protokoll = new SteuerExportProtokoll(e -> { throw new IllegalStateException("Protokollfehler"); });
+        var protokoll = new SteuerExportProtokoll(new InMemoryZugriffProtokoll(
+                e -> { throw new IllegalStateException("Protokollfehler"); }));
         assertThatThrownBy(() -> protokoll.schreiben(UUID.randomUUID(), 2026, "test-sub",
                 Optional.of("INHABER"), Optional.empty(), "GESTARTET")).isInstanceOf(IllegalStateException.class);
     }

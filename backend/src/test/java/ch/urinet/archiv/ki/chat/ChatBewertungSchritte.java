@@ -13,6 +13,7 @@ import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -34,6 +35,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class ChatBewertungSchritte {
 
@@ -78,24 +80,25 @@ public class ChatBewertungSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (RateVersuch versuch : rateVersuche) {
-                try (PreparedStatement befehl = verbindung.prepareStatement(
+    public void aufraeumen() {
+        assertAll("Chat-Bewertungen zurücksetzen",
+                () -> assertAll("Versuche entfernen", rateVersuche.stream().<Executable>map(versuch -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement befehl = verbindung.prepareStatement(
                         "delete from " + SCHEMA + ".chat_bewertung_versuch where benutzer = ? and zeit = ?")) {
-                    befehl.setString(1, versuch.benutzer());
-                    befehl.setTimestamp(2, Timestamp.from(versuch.zeit()));
-                    befehl.executeUpdate();
-                }
-            }
-            for (ChatGespraech gespraech : gespraeche) {
-                try (PreparedStatement befehl = verbindung.prepareStatement(
+                        befehl.setString(1, versuch.benutzer());
+                        befehl.setTimestamp(2, Timestamp.from(versuch.zeit()));
+                        befehl.executeUpdate();
+                    }
+                })),
+                () -> assertAll("Gespräche entfernen", gespraeche.stream().<Executable>map(gespraech -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement befehl = verbindung.prepareStatement(
                         "delete from " + schema(gespraech.mandant()) + ".chat_gespraech where id = ?")) {
-                    befehl.setObject(1, gespraech.id());
-                    befehl.executeUpdate();
-                }
-            }
-        }
+                        befehl.setObject(1, gespraech.id());
+                        befehl.executeUpdate();
+                    }
+                })));
     }
 
     @Angenommen("für «{word}» existiert im Mandanten «{word}» die Chat-Antwort «{word}»")

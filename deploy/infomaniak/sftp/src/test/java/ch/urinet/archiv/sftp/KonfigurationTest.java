@@ -78,6 +78,17 @@ class KonfigurationTest {
     }
 
     @Test
+    void dateiUndSitzungsgroesseBleibenInnerhalbDerScanEingangsgrenze() {
+        long obergrenze = 200L * 1024 * 1024;
+        assertThat(Konfiguration.aus(Map.of(Konfiguration.MAX_DATEIGROESSE, Long.toString(obergrenze)))
+                .maxDateigroesseBytes()).isEqualTo(obergrenze);
+        assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_DATEIGROESSE,
+                Long.toString(obergrenze + 1)))).hasMessageContaining(Konfiguration.MAX_DATEIGROESSE);
+        assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_GESAMTGROESSE_PRO_SITZUNG,
+                Long.toString(obergrenze + 1)))).hasMessageContaining(Konfiguration.MAX_GESAMTGROESSE_PRO_SITZUNG);
+    }
+
+    @Test
     void portNurUeber1024() {
         assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.PORT, "22")))
                 .hasMessageContaining("ohne Root");
@@ -88,15 +99,18 @@ class KonfigurationTest {
     @Test
     void schluesseldateiPrueftBenutzerUndSchluessel() throws Exception {
         String key = PublicKeyEntry.toString(KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256).getPublic());
+        String zweiterKey = PublicKeyEntry.toString(KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256).getPublic());
         Path datei = tmp.resolve("schluessel");
 
-        Files.writeString(datei, "\n# Kommentar\nscan-urinet " + key + " geraet\nscan-urinet " + key + "\n");
-        assertThat(SchluesselDatei.lesen(datei)).containsOnlyKeys("scan-urinet")
+        Files.writeString(datei, "\n# Kommentar\nscan-urinet " + key + " geraet\nscan-urinet " + key + "\n"
+                + "scan-fabian " + zweiterKey + " zweites-geraet\n");
+        assertThat(SchluesselDatei.lesen(datei)).containsOnlyKeys("scan-urinet", "scan-fabian")
                 .extractingByKey("scan-urinet").asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
                 .hasSize(2);
+        assertThat(SchluesselDatei.lesen(datei).get("scan-fabian")).hasSize(1);
 
         Files.writeString(datei, "root " + key + "\n");
-        assertThatThrownBy(() -> SchluesselDatei.lesen(datei)).hasMessageContaining("scan-<mandant>");
+        assertThatThrownBy(() -> SchluesselDatei.lesen(datei)).hasMessageContaining("mit «scan-» beginnen");
 
         Files.writeString(datei, "scan-urinet ssh-ed25519 AAAAkaputt\n");
         assertThatThrownBy(() -> SchluesselDatei.lesen(datei)).hasMessageContaining("Zeile 1")

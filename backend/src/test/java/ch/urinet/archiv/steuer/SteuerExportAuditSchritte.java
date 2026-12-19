@@ -32,6 +32,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class SteuerExportAuditSchritte {
     private static final String PARTNER = "SYNTHETISCHER_TESTPARTNER_594";
@@ -141,16 +142,19 @@ public class SteuerExportAuditSchritte {
         assertThat(logs.volltext()).doesNotContain(PARTNER, BETRAG);
     }
 
-    @After("@steuer-export")
+    @After("@infra-steuer-export-testaufraeumen")
     public void aufraeumen() {
-        if (logs != null) {
-            logs.close();
-        }
-        if (kategorienOriginal != null) {
-            QuarkusMock.installMockForType(kategorienOriginal, SteuerkategorienAbfrage.class);
-        }
-        if (abfrageOriginal != null) {
-            QuarkusMock.installMockForType(abfrageOriginal, JdbcSteuerUebersicht.class);
-        }
+        assertAll("Steuerexport zurücksetzen",
+                () -> { if (logs != null) logs.close(); },
+                () -> {
+                    if (kategorienOriginal != null) {
+                        QuarkusMock.installMockForType(kategorienOriginal, SteuerkategorienAbfrage.class);
+                    }
+                },
+                () -> {
+                    if (abfrageOriginal != null) {
+                        QuarkusMock.installMockForType(abfrageOriginal, JdbcSteuerUebersicht.class);
+                    }
+                });
     }
 }

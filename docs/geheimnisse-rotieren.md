@@ -4,10 +4,9 @@
 > Sie dokumentiert keine ausgeführten Rotationen und ersetzt weder die Betreiberprüfung noch die Notfallunterlagen.
 
 ## Warnung: Datenschlüssel und Salz der Namenssperre nie ungeplant wechseln
-- **Datenschlüssel `archiv_data_key`** (GitHub-Secret `ARCHIV_DATA_KEY`, AES-256-GCM): Er schützt gespeicherte Zugangsdaten, zum
-  Beispiel das Passwort des Mail-Eingangs. Mit einem anderen Schlüssel lassen sie sich nicht mehr entschlüsseln; beim
-  Mail-Eingang muss das Postfach dann neu eingerichtet werden (README, «Mail-Eingang einrichten»). Ein geprüftes
-  Wechselverfahren fehlt. Den Schlüssel dauerhaft sichern und nur mit einem Plan für die Neuverschlüsselung wechseln.
+- **Datenschlüssel `archiv_data_key`** (GitHub-Secret `ARCHIV_DATA_KEY`, AES-256-GCM): Nur nach dem
+  [Wechselverfahren](betrieb/datenschluessel-wechsel.md) wechseln. Der Deploy-Patch und die Freigabe des
+  Betriebsablaufs stehen noch aus; bis dahin den Schlüssel nicht direkt austauschen.
 - **Salz `namenssperre_salz`** (GitHub-Secret `NAMENSSPERRE_SALZ`, 32 zufällige Bytes in Standard-Base64): Die gespeicherten
   Sperren gesperrter Benutzernamen sind HMAC-Prüfwerte über das Salz. Ein Austausch macht bestehende Sperren unprüfbar; die
   Datei muss dauerhaft erhalten bleiben (Spec 06, `design.md`). Ein Verfahren, das die Sperren beim Wechsel erhält, gibt es nicht.
@@ -32,10 +31,11 @@ Richtung, **noch keine ausführbare Betriebsanleitung**.
 | Archiv-SMTP und Keycloak-SMTP | Passwort beim Postfach ändern, GitHub-Secret aktualisieren und deployen | Unterschiedliche Verbraucher und Reihenfolge der Umstellung prüfen |
 | Google-Client-Secret | Secret beim Anbieter erneuern, GitHub-Secret aktualisieren und deployen | Umstellung und Anmeldung nachweisen |
 | Keycloak-Dienstkonto | Neues Client-Secret in Keycloak erzeugen, `KEYCLOAK_VERWALTUNG_SECRET` aktualisieren und deployen | Überlappung und Ablaufzeit auf der Zielumgebung prüfen; Zugriff über das Dienstkonto nach dem Deploy und Widerruf des alten Secrets nachweisen |
+| API-Token-Pepper (`ARCHIV_API_TOKEN_PEPPER`, Secret-Datei `archiv_api_token_pepper`) | Neues Secret setzen und deployen; sämtliche API-Tokens und Webseiten-Schlüssel neu ausstellen und an die berechtigten Clients übergeben | Der Wechsel macht gespeicherte HMAC-Prüfwerte mit dem bisherigen Pepper unprüfbar. Vor dem Deploy neue Schlüssel vorbereiten und die Client-Umstellung koordinieren; ein Ablauf mit Überlappung ist nicht implementiert |
 | API-Tokens | Token widerrufen und neu ausstellen; den neuen Wert dem berechtigten Client sicher übergeben | Betroffene Clients und den Übergang vor dem Widerruf prüfen |
 | Webseiten-Schlüssel | Neuen Schlüssel ausstellen und die Webseite umstellen; bei Offenlegung den alten widerrufen | Siehe [Schnittstellenhandbuch](schnittstelle/handbuch.md#2-schlüssel-rotation-und-absendernetze); Umstellung mit Überlappung prüfen |
 | Manifest-Schlüssel | Nur mit einem Schlüsselwechselplan wechseln | Alte öffentliche Schlüssel zur Prüfung alter Manifeste aufbewahren; [Manifest-Schlüssel](manifest-schluessel.md#wechsel) beachten |
-| Datenschlüssel | Nur mit einem Plan für die Neuverschlüsselung wechseln | Vorhandene verschlüsselte Daten müssen weiterhin lesbar bleiben; ein geprüftes Wechselverfahren fehlt |
+| Datenschlüssel | Nach dem [Wechselverfahren](betrieb/datenschluessel-wechsel.md) neu verschlüsseln | Deploy-Patch und Betriebsfreigabe stehen aus; alte Schlüssel für Sicherungen aufbewahren |
 | Salz der Namenssperre | Nicht durch ein beliebiges neues Salz ersetzen | Die gespeicherten HMAC-Prüfwerte hängen vom Salz ab. Ein Verfahren zur Erhaltung der Namenssperren und dessen Nachweis fehlen |
 
 ## Ablauf für Geheimnisse mit belegtem Weg
@@ -61,6 +61,17 @@ kopierbaren Vorlagen und deren Stufe-A-Nachweis stehen in
 **Keycloak-SMTP (`KEYCLOAK_SMTP_PASSWORT`)** und **Archiv-SMTP**: Passwort beim Postfach ändern, GitHub-Secret aktualisieren,
 deployen. **[offen:** Reihenfolge zwischen Postfach und Deploy (Übergang ohne Mailversand) ist nicht belegt.**]**
 
+**API-Token-Pepper (`ARCHIV_API_TOKEN_PEPPER`)**: Der Wert wird als GitHub-Secret verwaltet und als Datei
+`archiv_api_token_pepper` ausschliesslich dem Dienst `api` bereitgestellt. Er muss als UTF-8 mindestens 32 und höchstens
+4096 Byte umfassen; ausserhalb dieser Grenzen bricht der Start ab. Den Wert mit einem kryptografisch sicheren
+Zufallsgenerator erzeugen und beispielsweise als Base64 kodieren; keinen Wert in Protokollen oder im Repository ablegen.
+Vor dem ersten Ausrollen gilt die Reihenfolge: Deploy-PR #1127 mergen, GitHub-Secret `ARCHIV_API_TOKEN_PEPPER` setzen
+(bereits gesetzt), danach diesen PR ausrollen.
+Ein Wechsel macht alle mit dem bisherigen
+Pepper erzeugten HMAC-Prüfwerte ungültig; bestehende API-Tokens und Webseiten-Schlüssel müssen neu ausgestellt und bei
+den Clients umgestellt werden. Vor dem Wechsel sind betroffene Clients einzuplanen; eine Überlappung der Pepper-Werte
+gibt es nicht. Der Deploy-Workflow muss das GitHub-Secret als Datei bereitstellen (PR #1127).
+
 **Alle weiteren Zeilen** der Tabelle: nur der oben genannte Wechselweg; Details und Nachweise stehen nicht fest.
 
 ## Noch offen beim Betreiber
@@ -73,3 +84,8 @@ deployen. **[offen:** Reihenfolge zwischen Postfach und Deploy (Übergang ohne M
 Die tatsächliche Rotation, die Verwahrung und die Prüfung auf der Betriebsumgebung liegen beim Betreiber. Die
 Rotationsprobe des Dienstkonto-Geheimnisses ist Teil der manuellen Abnahme 21.6; die Betriebsnachweise zur
 Secret-Überlappung bleiben in 19.3 offen.
+
+## Datenschlüssel: Wechsel
+
+Das [Wechselverfahren](betrieb/datenschluessel-wechsel.md) beschreibt Vorbereitung, Neuverschlüsselung und Rückweg.
+Die Bereitstellung des vorherigen Schlüssels erfordert den noch offenen Deploy-Patch; die Betriebsfreigabe steht aus.

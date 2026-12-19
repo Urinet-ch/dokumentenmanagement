@@ -11,9 +11,11 @@ import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Lauf;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Phase;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Zaehler;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
+import jakarta.inject.Inject;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -32,19 +34,40 @@ public class PrueflaufSpeichern {
     private final PrueflaufRegister register;
     private final DokumentPrueflaufPort dokumente;
     private final AuftragService auftraege;
+    private final ProtokollBlattVergleich protokoll;
 
-    public PrueflaufSpeichern(PrueflaufRegister register, DokumentPrueflaufPort dokumente, AuftragService auftraege) {
+    @Inject
+    public PrueflaufSpeichern(PrueflaufRegister register, DokumentPrueflaufPort dokumente, AuftragService auftraege,
+                             ProtokollBlattVergleich protokoll) {
         this.register = register;
         this.dokumente = dokumente;
         this.auftraege = auftraege;
+        this.protokoll = protokoll;
     }
 
     /** Legt den Lauf an und reiht Teil 1 ein; leer, wenn für den Monat schon ein Lauf besteht. */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public Optional<UUID> anlegen(Optional<String> monat, Stufe stufe) {
+        auftraege.offen(PrueflaufHandler.TYP, Optional.empty(), true);
         Optional<UUID> id = register.anlegen(monat, stufe);
         id.ifPresent(lauf -> auftraege.einreihen(PrueflaufHandler.TYP, nutzlast(lauf, 1)));
         return id;
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public boolean prueflaufOffen() {
+        return auftraege.offen(PrueflaufHandler.TYP, Optional.empty(), false).isPresent();
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public UUID direktAnlegen(Stufe stufe) {
+        return register.anlegen(Optional.empty(), stufe).orElseThrow();
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public boolean direktFortschreiben(UUID id, int teil, Fortsetzung weiter, Zaehler zuwachs,
+                                      List<Abweichung> abweichungen) {
+        return register.fortschreiben(id, teil, weiter, zuwachs, abweichungen);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -75,6 +98,27 @@ public class PrueflaufSpeichern {
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public List<Abweichung> abweichungen(UUID id, int anzahl) {
         return register.abweichungen(id, anzahl);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Optional<ManifestVergleich.Fenster> naechstesProtokollfenster(Optional<LocalDate> nach) {
+        return protokoll.naechstes(nach);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Optional<ManifestVergleich.Fenster> protokollfenster(LocalDate datum) {
+        return protokoll.fenster(datum);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollfenster(ManifestVergleich.Fenster fenster,
+            Map<String, ManifestVergleich.ProtokollWurzel> protokollWurzeln) {
+        return protokoll.pruefen(fenster, protokollWurzeln);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollkette(ManifestVergleich.Fenster fenster) {
+        return protokoll.pruefeKette(fenster);
     }
 
     /**

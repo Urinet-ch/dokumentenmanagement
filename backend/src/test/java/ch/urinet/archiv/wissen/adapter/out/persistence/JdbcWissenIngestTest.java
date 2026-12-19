@@ -684,7 +684,8 @@ class JdbcWissenIngestTest {
                 new ChatAntwort("Ein synthetischer Satz.",
                         List.of(new WerkzeugAufruf("dokument_zeigen", Map.of(), List.of(dokument), Optional.empty(),
                                 Optional.of(ChatEreignis.Kontextstufe.INTERN))),
-                        List.of(new Quelle.Dokument(dokument, "Probe")), Optional.empty(), ChatStatus.OK, true),
+                        List.of(new Quelle.Dokument(dokument, "Probe")), Optional.empty(), ChatStatus.OK, true,
+                        List.of()),
                 Instant.now()));
         UUID entwurf = null;
         try {
@@ -2269,6 +2270,7 @@ class JdbcWissenIngestTest {
         UUID id = Testdokumente.anlegen(datenbank.get(),
                 new Testdokumente.Angaben(code.wert(), code.equals(ZWEITER) ? "BULLETIN"
                         : "PROJEKTDOKUMENT", "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        ausfuehren("update " + code.schema() + ".dokument set archiviert = clock_timestamp() where id = ?", id);
         dokumente.get(code).add(id);
         Testdokumente.alsWissensquelleMarkieren(datenbank.get(), code.wert(), id);
         ausfuehren("update " + code.schema() + ".dokument set volltext = 'Seite 1\fSeite 2\f', seiten = 2, "

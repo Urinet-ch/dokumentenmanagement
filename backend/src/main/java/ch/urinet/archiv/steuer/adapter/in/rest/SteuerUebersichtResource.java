@@ -111,6 +111,7 @@ public class SteuerUebersichtResource {
     @APIResponse(responseCode = "400", description = "Anfrage ungültig")
     @APIResponse(responseCode = "401", description = "Anmeldung erforderlich")
     @APIResponse(responseCode = "403", description = "Steuerfunktion nicht freigegeben")
+    @APIResponse(responseCode = "404", description = "Eintrag nicht gefunden oder nicht sichtbar")
     @APIResponse(responseCode = "412", description = "Mindestens ein Stand ist veraltet")
     @APIResponse(responseCode = "422", description = "Begründung oder Kategorie ungültig")
     @APIResponse(responseCode = "428", description = "ETag fehlt")

@@ -13,15 +13,46 @@ Funktionalität: Eingangskorb in der PWA
       | Rechnung Bürobedarf | LIEFERANTENRECHNUNG | 2026-11-02 | 1234.5 | Papeterie Muster AG | betrag   |
       | Quittung Parkhaus | QUITTUNG            | 2026-11-03 |        |                    |          |
 
-  @req-8.1
+  @req-8.13
+  Szenario: Grossansicht erhält den Entwurf und erlaubt Seitenwechsel und Zoom
+    Angenommen der Eingangskorb enthält:
+      | titel        | art      | seiten |
+      | Beispielbeleg | QUITTUNG | 2      |
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Und ich beim Eintrag «Beispielbeleg» auf «Angaben ändern» tippe
+    Und ich beim Eintrag «Beispielbeleg» in «Titel» «Geänderter Entwurf» eingebe
+    Dann lässt sich die Grossansicht über das Vorschaubild öffnen und schliessen, ohne den Entwurf zu verlieren
+    Und ist die Grossansicht bei 375 und 1280 px bedienbar
+
+  @req-8.13
+  Szenario: Auch Dokumente mit Fehler lassen sich öffnen
+    Angenommen der Eingangskorb enthält:
+      | titel               | status              | seiten |
+      | Verarbeitung Fehler | FEHLER              | 0      |
+      | Ablage Fehler       | ARCHIVIERUNG_FEHLER | 2      |
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Dann lässt sich bei «Verarbeitung Fehler» das Original und bei «Ablage Fehler» die PDF/A-Fassung öffnen
+
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Der Eingangskorb zeigt Vorschaubild, Vorschläge und unsichere Felder
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann zeigt der Eingangskorb 2 Einträge
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Und zeigt der Eintrag «Rechnung Bürobedarf» ein Vorschaubild
     Und zeigt der Eintrag «Rechnung Bürobedarf» bei «Art» den Wert «Lieferantenrechnung» ohne «bitte prüfen»
     Und zeigt der Eintrag «Rechnung Bürobedarf» bei «Belegdatum» den Wert «02.11.2026» ohne «bitte prüfen»
     Und zeigt der Eintrag «Rechnung Bürobedarf» bei «Betrag» den Wert «CHF 1'234.50» mit «bitte prüfen»
     Und zeigt der Eintrag «Rechnung Bürobedarf» den erkannten Partner «Papeterie Muster AG»
+
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
+  Szenario: Vorschläge werden als Text dargestellt
+    Angenommen der Eingangskorb enthält:
+      | titel        | art      | partner |
+      | Beispielbeleg | QUITTUNG | ![Abbildung](https://example.invalid/bild.png) [Weitere Informationen](https://example.invalid/ziel) |
+    Und ich die Textdarstellung beobachte
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Dann zeigt die Karte den Beispieltext des Vorschlags
+    Und bleibt die Darstellung auf Text beschränkt
 
   @req-8.4
   Szenario: Ein korrekt vorgeschlagenes Dokument ist auf dem Handy mit einem Tipp bestätigt
@@ -44,7 +75,7 @@ Funktionalität: Eingangskorb in der PWA
     Und ich beim Eintrag «Rechnung Bürobedarf» auf «Angaben ändern» tippe
     Dann scrollt die Seite nicht horizontal
 
-  @req-8.1
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Den Partner wählt der Inhaber über die Suche
     Angenommen das Archiv kennt den Kontakt «Papeterie Muster AG» in «Altdorf»
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
@@ -54,10 +85,23 @@ Funktionalität: Eingangskorb in der PWA
     Dann hat das Archiv «Rechnung Bürobedarf» bestätigt mit:
       | partnerId | k-1 |
 
+  @req-8.14
+  Szenario: Einen fehlenden Partner auf der Karte anlegen und bestätigen
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Und ich beim Eintrag «Rechnung Bürobedarf» auf «Angaben ändern» tippe
+    Dann kann ich den erkannten Partner auf der Karte mit Tastatur anlegen
+    Und ist die Partneranlage bei 375 und 1280 px in beiden Farbschemata bedienbar
+    Wenn ich den neuen Partner speichere
+    Dann ist der Partner nur im Entwurf der Karte gewählt
+    Wenn ich beim Eintrag «Rechnung Bürobedarf» auf «Bestätigen» tippe
+    Dann hat das Archiv «Rechnung Bürobedarf» bestätigt mit:
+      | partnerId | k-1 |
+
   Szenario: Der Suchhinweis steht im Info-Symbol, der erkannte Partner bleibt sichtbar
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Und ich beim Eintrag «Rechnung Bürobedarf» auf «Angaben ändern» tippe
-    Dann ist die Partnersuche beim Eintrag «Rechnung Bürobedarf» mit Info-Hinweis barrierefrei
+    Dann ist die Partnersuche beim Eintrag «Rechnung Bürobedarf» mit Info-Hinweis ohne Layoutfehler
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
   @req-8.3
   Szenario: Fehlt ein Pflichtfeld, markiert das Formular das Feld

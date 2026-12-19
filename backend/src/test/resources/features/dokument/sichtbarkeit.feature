@@ -102,6 +102,21 @@ Funktionalität: Sichtbarkeit der Dokumente nach Rolle und Vertraulichkeit (Aufg
     Wenn «inhaber-vhf-gsk» das Dokument «UNBEKANNT» liest
     Dann antwortet der Dokument-Endpunkt mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
 
+  @req-1.4 @req-2.3
+  Szenariogrundriss: Fremde und unbekannte Dokument-IDs sind je Rolle gleich verborgen
+    Wenn «<benutzer>» das Dokument «<fremd>» liest
+    Dann die Antwort auf 404 wird gespeichert
+    Wenn «<benutzer>» das Dokument «UNBEKANNT» liest
+    Dann entspricht die Antwort der gespeicherten 404-Antwort
+
+    Beispiele:
+      | benutzer                 | fremd     |
+      | inhaber-urinet           | V_NORMAL  |
+      | mitarbeiter-urinet       | V_NORMAL  |
+      | treuhaender-urinet       | V_NORMAL  |
+      | inhaber-vhf-gsk          | U_NORMAL  |
+      | geschaeftsstelle-vhf-gsk | U_NORMAL  |
+
   @req-2.21
   Szenario: Ein Dokument ohne bestätigte Art erscheint als PERSONAL, auch wenn eine andere Stufe gespeichert ist
     Wenn «mitarbeiter-urinet» das Dokument «U_OFFEN_EIGEN» liest

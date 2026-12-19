@@ -9,8 +9,8 @@ Funktionalität: Schema nur über versionierte Migrationen
 
   Szenario: Liquibase legt die Tabellen an, Hibernate prüft nur und erzeugt nichts
     Dann hat Liquibase im Schema «public» die Changesets «001-mandant», «002-auftrag» und «003-api-client» ausgeführt
-    Und das Schema «public» enthält nur die Tabellen «api_client», «auftrag», «benutzername_sperre», «benutzername_sperre_status», «databasechangelog», «databasechangeloglock», «mandant», «mandant_budget», «sicherung_export», «token_widerruf» und «verwaltung_vorgang»
-    Und das Schema «public» enthält keine Sequenz ausser «auftrag_id_seq»
+    Und das Schema «public» enthält nur die Tabellen «api_client», «auftrag», «auftrag_alarm», «auftrag_alarm_takt», «benutzername_sperre», «benutzername_sperre_status», «databasechangelog», «databasechangeloglock», «mail_absender», «mail_message_id», «mandant», «mandant_budget», «sammelpostfach», «sicherung_export», «token_widerruf» und «verwaltung_vorgang»
+    Und das Schema «public» enthält nur die Sequenzen «auftrag_id_seq» und «auftrag_alarm_id_seq»
     Und Hibernate bildet die Entität «MandantEintrag» auf die Tabelle «mandant» ab
 
   # Die Szenarien rufen MandantMigration direkt auf; welche Laufart beim Start migriert oder nur prüft
@@ -29,5 +29,7 @@ Funktionalität: Schema nur über versionierte Migrationen
 
   Szenario: MandantMigration ohne Migration (Start des Workers) prüft jedes Mandanten-Schema und bricht ab
     Angenommen im Register steht der aktive Mandant «probe-worker» mit leerem Schema
+    Und das Archiv die aktiven Mandanten migriert
+    Und im Schema «m_probe_worker» fehlt die Spalte «aktiv» der Tabelle «dokumentart»
     Wenn das Archiv die aktiven Mandanten nur prüft
     Dann bricht das Archiv mit «SCHEMA_ABWEICHUNG» ab

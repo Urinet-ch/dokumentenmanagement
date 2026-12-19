@@ -120,8 +120,9 @@ zurückkehren, damit ich gefahrlos ausprobieren kann.
 1. Die Startseite SOLL im Seitenkopf den Knopf «Startseite anpassen» bieten, solange der Benutzer mindestens ein sichtbares
    Element hat. Er öffnet den Bearbeitungsmodus.
 2. SOLANGE der Bearbeitungsmodus aktiv ist, SOLL jede Kachel statt als Link als Karte mit den Knöpfen «Favorit» (mit
-   `aria-pressed`), «Ausblenden» bzw. «Einblenden» und bei Favoriten «Nach oben» und «Nach unten» erscheinen; ein Klick auf
-   die Kachel navigiert nicht.
+   `aria-pressed`), «Ausblenden» bzw. «Einblenden» und bei Favoriten «Nach oben» und «Nach unten» erscheinen; die Knöpfe
+   zeigen ausschliesslich Symbole, tragen ihren bisherigen zugänglichen Namen und denselben Text als Tooltip. Ein Klick auf
+   die Kachel navigiert nicht. (Auftrag Fabian 09.12.2026)
 3. WENN der Benutzer «Speichern» wählt, DANN SOLL die App die Anpassung mit einer Anfrage speichern, den Bearbeitungsmodus
    beenden und «Startseite gespeichert» melden. WENN er «Abbrechen» wählt, DANN SOLL die App die ungespeicherten
    Änderungen ohne Anfrage verwerfen.
@@ -223,7 +224,7 @@ anpassen können, auf dem iPhone wie am Computer.
    funktioniert. Nach «Nach oben» oder «Nach unten» bleibt der Fokus auf dem bewegten Element.
 2. Die App SOLL jede Änderung im Bearbeitungsmodus über einen Statusbereich ansagen (z. B. «Suche ist jetzt Favorit 2 von
    3», «Kontakte ausgeblendet»); Knöpfe tragen den Namen ihres Elements im zugänglichen Namen.
-3. Die Startseite SOLL mit und ohne Bearbeitungsmodus bei 375 und 1280 px, hell und dunkel, ohne waagrechtes Scrollen
+3. Die Startseite SOLL mit und ohne Bearbeitungsmodus bei 360, 375 und 1280 px, hell und dunkel, ohne waagrechtes Scrollen
    und ohne axe-Befund bedienbar sein; Bedienflächen sind mindestens 44 × 44 px gross (Gestaltung nach
    `docs/oberflaeche/`, Tokens aus `styles.scss`, Symbole über `app-symbol`).
 4. Die App SOLL Gruppen-Überschriften, Liste der Kacheln und Abschnitt «Favoriten» als Überschriften und Listen

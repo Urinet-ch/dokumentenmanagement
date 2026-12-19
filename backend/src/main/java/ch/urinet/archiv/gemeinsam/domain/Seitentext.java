@@ -7,8 +7,8 @@ import java.util.Optional;
 
 /**
  * PDF-Seiten aus {@code dokument.volltext} (Spec 04, design.md, Seitentext; Spec 03, Req 5.7): {@code pdftotext}
- * schliesst jede Seite mit dem Seitentrenner {@code \f} ab. Ohne Trenner (z. B. Tika-Text bei {@code pdfa_fehlt}) gibt
- * es keine Seiten. Seiten sind 1-basiert.
+ * schliesst jede Seite mit dem Seitentrenner {@code \f} ab. Ohne Trenner (z. B. Text bei {@code pdfa_fehlt}) gibt es
+ * keine Seiten. Seiten sind 1-basiert.
  */
 public record Seitentext(List<String> seiten) {
 

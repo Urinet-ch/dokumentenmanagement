@@ -89,13 +89,15 @@ public class DokumentAendern {
     private final RegelPruefung regelPruefung;
     private final DokumentEreignisse ereignisse;
     private final StapelSperreNachfuehren stapelSperre;
+    private final GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie;
 
     public DokumentAendern(DokumentRepository repository, DokumentAenderungPort port, DokumentStatusPort status,
                            SperrKonfliktProtokollPort konfliktProtokoll, AblagePort ablage,
                            DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
                            MandantEinstellungen einstellungen, AuftragService auftraege,
                            KlassifikationVerwaltung klassifikationen, RegelPruefung regelPruefung,
-                           DokumentEreignisse ereignisse, StapelSperreNachfuehren stapelSperre) {
+                           DokumentEreignisse ereignisse, StapelSperreNachfuehren stapelSperre,
+                           GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie) {
         this.repository = repository;
         this.port = port;
         this.status = status;
@@ -110,6 +112,7 @@ public class DokumentAendern {
         this.regelPruefung = regelPruefung;
         this.ereignisse = ereignisse;
         this.stapelSperre = stapelSperre;
+        this.geschaeftsjahrRichtlinie = geschaeftsjahrRichtlinie;
     }
 
     /**
@@ -165,7 +168,9 @@ public class DokumentAendern {
             arten.zusatzPruefen(neueArt.code(), zusatz);
         }
 
+        MandantCode mandant = aufloesung.pruefen();
         Metadaten neu = zusammenfuehren(alt, a, partnerName, zusatz, dokumentKlassifikationen);
+        neu = geschaeftsjahrNachDatum(neu, mandant);
         if (archiviert) {
             pflichtfelderPruefen(neueArt, alt, neu, artGewechselt);
         }
@@ -173,7 +178,6 @@ public class DokumentAendern {
                 RegelMetadaten.aus(neu, regelPruefung.zusatzWerte(neu.zusatz())),
                 RegelMetadaten.aus(alt, regelPruefung.zusatzWerte(alt.zusatz())), id);
 
-        MandantCode mandant = aufloesung.pruefen();
         if (archiviert && (a.hat("belegnummer") || artGewechselt)) {
             belegnummer(id, neueArt, neu, mandant);
         }
@@ -192,6 +196,19 @@ public class DokumentAendern {
             auftraege.einreihen(EmbeddingSpeichern.EMBEDDING, EmbeddingSpeichern.einzeln(id));
         }
         return version;
+    }
+
+    private Metadaten geschaeftsjahrNachDatum(Metadaten metadaten, MandantCode mandant) {
+        if (!geschaeftsjahrRichtlinie.folgtBelegdatum(mandant)) {
+            return metadaten;
+        }
+        MonthDay gjEnde = einstellungen.lesen(mandant).geschaeftsjahresende().monatTag();
+        int jahr = Aufbewahrung.geschaeftsjahrVorschlagen(metadaten.datum(), metadaten.eingang(), gjEnde);
+        return new Metadaten(metadaten.id(), metadaten.status(), metadaten.version(), metadaten.eingang(),
+                metadaten.art(), metadaten.titel(), metadaten.datum(), metadaten.partnerId(), metadaten.partnerName(),
+                metadaten.projekt(), metadaten.tags(), metadaten.vertraulichkeit(), metadaten.personBenutzer(), jahr,
+                metadaten.aufbewahrenBis(), metadaten.fristAbgelaufen(), metadaten.sperreBis(), metadaten.zusatz(),
+                metadaten.zusatzFelder(), metadaten.finanz(), metadaten.vertrag(), metadaten.klassifikationen());
     }
 
     /**
@@ -350,6 +367,7 @@ public class DokumentAendern {
     private Metadaten fristUndSperre(UUID id, Aenderung a, Metadaten alt, Metadaten neu, Dokumentart art,
                                      boolean artGewechselt, MandantCode mandant) {
         boolean ausloeser = a.hat(Aenderung.DATUM) || artGewechselt || a.hat(Aenderung.GESCHAEFTSJAHR)
+                || !Objects.equals(alt.geschaeftsjahr(), neu.geschaeftsjahr())
                 || a.hat(Aenderung.GUELTIG_BIS)
                 || a.hat(Aenderung.ZUSATZ) && art != null && art.aufbewahrung().ab() == AufbewahrungAb.FELD
                 && !java.util.Objects.equals(arten.fristbezug(alt.zusatz()).datum(art.aufbewahrung().feld()),

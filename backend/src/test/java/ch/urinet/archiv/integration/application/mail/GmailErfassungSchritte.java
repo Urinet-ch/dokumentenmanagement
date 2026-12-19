@@ -6,6 +6,7 @@ import ch.urinet.archiv.dokument.application.UploadAnfrage;
 import ch.urinet.archiv.dokument.domain.DateiName;
 import ch.urinet.archiv.dokument.domain.Dateityp;
 import ch.urinet.archiv.dokument.domain.UploadErgebnis;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
 import ch.urinet.archiv.integration.domain.mail.MailStatus;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -13,6 +14,7 @@ import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -28,6 +30,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Szenarioschritte für die Gmail-Nachrichtenerfassung; die Dateien und Inhalte sind synthetisch. */
 public class GmailErfassungSchritte {
@@ -148,13 +151,12 @@ public class GmailErfassungSchritte {
         assertThat(register.herkunft).isEmpty();
     }
 
-    @After("@gmail-verarbeitung")
+    @After("@infra-gmail-verarbeitung-testaufraeumen")
     public void aufraeumen() throws IOException {
         if (verzeichnis != null && Files.exists(verzeichnis)) {
             try (var dateien = Files.walk(verzeichnis)) {
-                for (Path datei : dateien.sorted(Comparator.reverseOrder()).toList()) {
-                    Files.deleteIfExists(datei);
-                }
+                assertAll("Gmail-Testdateien entfernen", dateien.sorted(Comparator.reverseOrder())
+                        .<Executable>map(datei -> () -> Files.deleteIfExists(datei)));
             }
         }
     }
@@ -212,7 +214,8 @@ public class GmailErfassungSchritte {
 
         @Override
         public boolean eintragen(MandantCode mandant, String messageId, Optional<String> absender,
-                                 Optional<String> betreff, MailStatus status, MailHerkunft quelle) {
+                                 Optional<String> betreff, MailStatus status, MailHerkunft quelle,
+                                 Absenderpruefung absenderpruefung) {
             herkunft.add(quelle);
             return eintraege.putIfAbsent(messageId, status) == null;
         }
@@ -220,6 +223,12 @@ public class GmailErfassungSchritte {
         @Override
         public boolean ausQuarantaene(MandantCode mandant, String messageId) {
             return false;
+        }
+
+        @Override
+        public boolean ausQuarantaeneGmail(MandantCode mandant, String messageId, Optional<String> absender,
+                                           Optional<String> betreff) {
+            return eintraege.replace(messageId, MailStatus.QUARANTAENE, MailStatus.ERFASST);
         }
 
         @Override

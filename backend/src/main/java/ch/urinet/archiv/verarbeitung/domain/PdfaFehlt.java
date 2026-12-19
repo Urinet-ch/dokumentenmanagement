@@ -13,6 +13,9 @@ public record PdfaFehlt(Grund grund) {
         /** Das PDF ist verschlüsselt (Passwort oder Rechte); OCRmyPDF verarbeitet es nicht. */
         VERSCHLUESSELT("Das PDF ist verschlüsselt. Es liess sich keine PDF/A-Fassung erzeugen. Original allein "
                 + "archivieren oder verwerfen."),
+        /** Die Seite liess sich nicht sicher prüfen; weitere Werkzeuge werden nicht gestartet. */
+        PRUEFUNG("Die Werkzeugausgabe zur Seitenprüfung war unvollständig. Keine automatische Verarbeitung. Original "
+                + "allein archivieren oder verwerfen."),
         /** OCRmyPDF hat ein PDF erzeugt, das nicht als PDF/A gilt (Ghostscript-Wandlung gescheitert). */
         KONVERTIERUNG("Die Wandlung in PDF/A ist gescheitert. Original allein archivieren oder verwerfen.");
 

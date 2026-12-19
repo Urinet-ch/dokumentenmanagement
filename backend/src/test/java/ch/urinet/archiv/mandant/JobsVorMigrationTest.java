@@ -7,9 +7,6 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.ServerSocket;
 import java.util.Map;
 import java.util.Set;
 
@@ -35,15 +32,12 @@ class JobsVorMigrationTest {
 
     public static class TaktVorMigration implements QuarkusTestProfile {
 
-        /** fester freier Port, damit die Testhilfe die Readiness schon vor dem Öffnen des Sockets ansprechen kann */
-        private static final int PORT = freierPort();
-
         @Override
         public Map<String, String> getConfigOverrides() {
             return Map.of(
                     "archiv.test.start-mandant", "probe-vor-migration",
                     "archiv.test.vor-migration-warten", "3s",
-                    "quarkus.http.test-port", String.valueOf(PORT),
+                    "quarkus.http.test-port", "0",
                     // nur lesend, ohne Nebenwirkungen auf andere Tests
                     "archiv.kennzahlen.intervall", "1s",
                     // Rolle api,worker wie im Testprofil; planen läuft gegen die Attrappe, ohne Aufträge
@@ -53,14 +47,6 @@ class JobsVorMigrationTest {
         @Override
         public Set<Class<?>> getEnabledAlternatives() {
             return Set.of(ManifestPlanenAttrappe.class);
-        }
-
-        private static int freierPort() {
-            try (ServerSocket socket = new ServerSocket(0)) {
-                return socket.getLocalPort();
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
         }
     }
 

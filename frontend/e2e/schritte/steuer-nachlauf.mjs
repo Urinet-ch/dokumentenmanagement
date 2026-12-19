@@ -2,7 +2,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 import { sucheAttrappe } from '../hilfen/suche-attrappe.mjs';
 
 const ID = '0b6f1d3e-0000-4000-8000-000000000001';
@@ -51,7 +51,7 @@ Given('das Archiv liefert einen unvollständigen Steuer-Nachlauf', async functio
   });
 });
 
-Then('ist der Nachlaufvorschlag bei 375 und 1280 px in beiden Farbschemata sichtbar und barrierefrei',
+Then('ist der Nachlaufvorschlag bei 375 und 1280 px in beiden Farbschemata sichtbar und ohne Layoutfehler',
   { timeout: 120_000 }, async function () {
     const vorschlag = this.seite.locator('[data-test=steuer-unvollstaendig]');
     try {
@@ -61,7 +61,6 @@ Then('ist der Nachlaufvorschlag bei 375 und 1280 px in beiden Farbschemata sicht
         + `${JSON.stringify(this.steuerNachlauf.antworten)}`, { cause: fehler });
     }
     assert.match(await vorschlag.innerText(), /Kategorie fehlt/);
-    await this.seite.evaluate(axe.source);
     const bildordner = process.env.EINGANGSKORB_BILDER;
     if (bildordner) await mkdir(bildordner, { recursive: true });
     for (const breite of [375, 1280]) {
@@ -74,14 +73,12 @@ Then('ist der Nachlaufvorschlag bei 375 und 1280 px in beiden Farbschemata sicht
       await this.seite.waitForTimeout(500);
       for (const [schema, farbschema] of [['hell', 'light'], ['dunkel', 'dark']]) {
         await this.seite.emulateMedia({ colorScheme: farbschema });
-        const ergebnis = await this.seite.evaluate(async () => ({
-          ueberlauf: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-          befunde: (await window.axe.run(document)).violations.map(({ id, nodes }) => ({
-            id, targets: nodes.map((node) => node.target),
-          })),
-        }));
-        assert.equal(ergebnis.ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
-        assert.deepEqual(ergebnis.befunde, [], `${schema}, ${breite}px: ${JSON.stringify(ergebnis.befunde)}`);
+        const ueberlauf = await this.seite.evaluate(() =>
+          document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        const befunde = await axeBefunde(this.seite, null);
+        assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+        assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
         if (bildordner) {
           await this.seite.screenshot({
             path: join(bildordner, `steuer-nachlauf-${breite}-${schema}.png`), fullPage: true,

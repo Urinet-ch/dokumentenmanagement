@@ -2,6 +2,7 @@ package ch.urinet.archiv.integration;
 
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.sicherheit.application.WebseitenSchluesselVerwaltung;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
@@ -18,6 +19,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.net.Socket;
@@ -36,6 +38,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu den Zugriffsstufen der Webseiten-Schnittstelle (Spec 03, Aufgabe 11.1) gegen die Probe
@@ -66,19 +69,19 @@ public class ZugriffsstufenSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        for (String id : tokenIds) {
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement befehl = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
-                befehl.setString(1, id);
-                befehl.executeUpdate();
-            }
-        }
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(d -> jeMandant.computeIfAbsent(d.mandant(), m -> new ArrayList<>()).add(d.id()));
-        for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
-        }
+        assertAll("Webseiten-Zugriffsstufen zurücksetzen",
+                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement befehl = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
+                        befehl.setString(1, id);
+                        befehl.executeUpdate();
+                    }
+                })),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(e -> () ->
+                        Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue()))));
         dokumente.clear();
         tokenIds.clear();
         schluessel.clear();
@@ -135,7 +138,7 @@ public class ZugriffsstufenSchritte {
         protokollStand = hoechsteProtokollId(mandant);
     }
 
-    @Dann("das Zugriffsprotokoll von «{word}» hat genau einen neuen Eintrag VERWEIGERT NICHT_ERLAUBT ohne Dokument, IP und Header-Werte")
+    @Dann("das Zugriffsprotokoll von «{word}» hat genau einen neuen Eintrag VERWEIGERT NICHT_ERLAUBT mit Quelladresse, ohne Dokument und Header-Werte")
     public void verweigerungProtokolliert(String mandant) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage = verbindung.prepareStatement(
                 "select aktion, dokument_id::text, host(ip), details->>'fehlercode', details::text from "
@@ -145,7 +148,7 @@ public class ZugriffsstufenSchritte {
                 assertThat(zeile.next()).as("ein neuer Eintrag").isTrue();
                 assertThat(zeile.getString(1)).isEqualTo("VERWEIGERT");
                 assertThat(zeile.getString(2)).as("Dokument").isNull();
-                assertThat(zeile.getString(3)).as("IP").isNull();
+                assertThat(IpAdresse.aus(zeile.getString(3))).as("gültige Quelladresse").isPresent();
                 assertThat(zeile.getString(4)).isEqualTo("NICHT_ERLAUBT");
                 assertThat(zeile.getString(5)).as("Einzelheiten ohne Header-Wert").doesNotContain("vorstand")
                         .doesNotContain("mitglieder").doesNotContain("192.0.2");

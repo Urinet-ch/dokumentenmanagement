@@ -58,11 +58,11 @@ Then('sehe ich die synthetische Lücke und kann sie begründen und zurückziehen
   assert.deepEqual(this.vollstaendigkeit.anfragen.filter((m) => m !== 'GET'), ['PUT', 'DELETE']);
 });
 
-Then('ist die Seite «Vollständigkeit» ohne Überlauf und axe-Befund', async function () {
+Then('ist die Seite «Vollständigkeit» ohne Überlauf und Sichtbefund', async function () {
   await ohneUeberlaufUndAxe(this, 'vollstaendigkeit', process.env.VOLLSTAENDIGKEIT_BILDER);
 });
 
-Then('zeigt der Jahresexport die Berichtsdateien ohne Überlauf und axe-Befund', async function () {
+Then('zeigt der Jahresexport die Berichtsdateien ohne Überlauf und Sichtbefund', async function () {
   await this.seite.getByText('Inhalt des ZIP', { exact: true }).click();
   await this.seite.getByText('vollstaendigkeit.json und vollstaendigkeit.pdf', { exact: true }).waitFor();
   await ohneUeberlaufUndAxe(this, 'jahresexport', process.env.VOLLSTAENDIGKEIT_BILDER);

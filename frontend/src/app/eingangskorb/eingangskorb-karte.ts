@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +7,7 @@ import {
   Injector,
   OnDestroy,
   OnInit,
+  Signal,
   afterNextRender,
   computed,
   inject,
@@ -17,6 +19,7 @@ import {
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import {
   Observable,
   Subject,
@@ -34,6 +37,7 @@ import {
   DokumentAenderung,
   Dokumentart,
   DokumenteService,
+  Bewertung,
   Kontakt,
   KontakteService,
   SteuerMarkierung,
@@ -49,6 +53,7 @@ import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { EingangskorbEntwurfSpeicher } from './entwurf-speicher';
 import { DublettenVergleich } from './dubletten-vergleich';
 import { Scanqualitaet } from './scanqualitaet';
+import { DokumentGrossansicht } from './dokument-grossansicht';
 import {
   ZusatzFeld,
   anzeigeText,
@@ -80,6 +85,7 @@ import {
   erkannterPartner,
   feldName,
   fehlerAus,
+  istProbelaufVorschlag,
 } from './entwurf';
 
 type Modus = 'ansicht' | 'formular' | 'rueckfragePdfa' | 'rueckfrageFrist' | 'verwerfen';
@@ -100,28 +106,54 @@ type SteuerKorrektur = {
 };
 type SteuerKorrekturFeld = keyof SteuerKorrektur;
 
+function steuerjahrVorbelegung(datum: string, eingang: string): string {
+  const belegjahr = /^(\d{4})-\d{2}-\d{2}$/.exec(datum)?.[1];
+  if (belegjahr) return belegjahr;
+  const zeitpunkt = new Date(eingang);
+  return Number.isNaN(zeitpunkt.getTime())
+    ? ''
+    : new Intl.DateTimeFormat('en', { timeZone: 'Europe/Zurich', year: 'numeric' }).format(
+        zeitpunkt,
+      );
+}
+
 function steuerVorschlaegeAus(vorschlag: object | null | undefined): SteuerVorschlagAnzeige[] {
   if (!vorschlag || typeof vorschlag !== 'object') return [];
   const werte = (vorschlag as Record<string, unknown>)['steuerVorschlaege'];
   if (!Array.isArray(werte)) return [];
-  return werte.filter(
-    (wert): wert is SteuerVorschlagAnzeige =>
-      typeof wert === 'object' &&
-      wert !== null &&
-      ((wert as SteuerVorschlagAnzeige).steuerjahr === null ||
-        typeof (wert as SteuerVorschlagAnzeige).steuerjahr === 'string') &&
-      ((wert as SteuerVorschlagAnzeige).kategorieCode === null ||
-        typeof (wert as SteuerVorschlagAnzeige).kategorieCode === 'string') &&
-      ((wert as SteuerVorschlagAnzeige).betrag === null ||
-        typeof (wert as SteuerVorschlagAnzeige).betrag === 'number') &&
-      typeof (wert as SteuerVorschlagAnzeige).bittePruefen === 'boolean' &&
-      ((wert as SteuerVorschlagAnzeige).waehrung === null ||
-        (wert as SteuerVorschlagAnzeige).waehrung === undefined ||
-        typeof (wert as SteuerVorschlagAnzeige).waehrung === 'string'),
-  ).map((wert) => {
-    const waehrung = wert.waehrung && /^[A-Z]{3}$/.test(wert.waehrung) ? wert.waehrung : null;
-    return { ...wert, waehrung, bittePruefen: wert.bittePruefen || !waehrung };
-  });
+  return werte
+    .filter(
+      (wert): wert is SteuerVorschlagAnzeige =>
+        typeof wert === 'object' &&
+        wert !== null &&
+        ((wert as SteuerVorschlagAnzeige).steuerjahr === null ||
+          typeof (wert as SteuerVorschlagAnzeige).steuerjahr === 'string') &&
+        ((wert as SteuerVorschlagAnzeige).kategorieCode === null ||
+          typeof (wert as SteuerVorschlagAnzeige).kategorieCode === 'string') &&
+        ((wert as SteuerVorschlagAnzeige).betrag === null ||
+          typeof (wert as SteuerVorschlagAnzeige).betrag === 'number') &&
+        typeof (wert as SteuerVorschlagAnzeige).bittePruefen === 'boolean' &&
+        ((wert as SteuerVorschlagAnzeige).waehrung === null ||
+          (wert as SteuerVorschlagAnzeige).waehrung === undefined ||
+          typeof (wert as SteuerVorschlagAnzeige).waehrung === 'string'),
+    )
+    .map((wert) => {
+      const waehrung = wert.waehrung && /^[A-Z]{3}$/.test(wert.waehrung) ? wert.waehrung : null;
+      return { ...wert, waehrung, bittePruefen: wert.bittePruefen || !waehrung };
+    });
+}
+
+function istObjekt(wert: unknown): wert is Record<string, unknown> {
+  return typeof wert === 'object' && wert !== null && !Array.isArray(wert);
+}
+
+function probeWertVorhanden(wert: unknown): boolean {
+  return (
+    wert !== null &&
+    wert !== undefined &&
+    !(typeof wert === 'string' && wert.trim() === '') &&
+    !(Array.isArray(wert) && wert.length === 0)
+  );
 }
 
 const NEU_LADEN = new Set(['STATUS_KONFLIKT', 'VERSION_KONFLIKT', 'NICHT_GEFUNDEN']);
@@ -137,6 +169,7 @@ const IM_FORMULAR: Record<string, string> = {
   selector: 'app-eingangskorb-karte',
   imports: [
     MatButtonModule,
+    MatDialogModule,
     RouterLink,
     TitelAnzeige,
     Listenfeld,
@@ -160,6 +193,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
 
   readonly dokument = input.required<Dokument>();
   readonly arten = input<ReadonlyMap<string, Dokumentart>>(new Map());
@@ -192,6 +226,10 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   private readonly aenderungGespeichert = signal(false);
   protected readonly modus = signal<Modus>('ansicht');
   protected readonly laeuft = signal(false);
+  protected readonly probeBewertungen = linkedSignal<Record<string, Bewertung>>(() => {
+    this.dokument();
+    return {};
+  });
   protected readonly fehler = signal('');
   protected readonly konfliktNeuLaden = signal(false);
   protected readonly entwurfWiederhergestellt = signal(false);
@@ -199,6 +237,14 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly grund = signal('');
   protected readonly vorschauUrl = signal<string | null>(null);
   protected readonly treffer = signal<readonly Kontakt[] | null>(null);
+  protected readonly darfPartnerAnlegen = computed(() => this.anmeldung.darf('A12'));
+  protected readonly partnerNeuOffen = signal(false);
+  protected readonly partnerNeuName = signal('');
+  protected readonly partnerNeuTyp = signal<'' | 'PERSON' | 'ORGANISATION'>('');
+  protected readonly partnerNeuTreffer = signal<readonly Kontakt[] | null>(null);
+  protected readonly partnerNeuGeprueft = signal('');
+  protected readonly partnerNeuLaeuft = signal(false);
+  protected readonly partnerNeuFehler = signal('');
   private zusatz: Zusatz = {};
   /** Hat der Benutzer die Vertraulichkeit im Formular selbst gewählt? Sonst folgt sie der Art (Req 2.22). */
   private vertraulichkeitGewaehlt = false;
@@ -210,12 +256,57 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   protected readonly id = computed(() => this.dokument().id);
+  protected readonly probe = computed(() => istProbelaufVorschlag(this.dokument()));
+  private readonly probeVorschlag = computed(() => {
+    const vorschlag = this.dokument().vorschlag;
+    return istObjekt(vorschlag) ? vorschlag : {};
+  });
+  private readonly probeArtCode = computed(() => {
+    const art = this.probeVorschlag()['art'];
+    return this.probe() && typeof art === 'string' ? art : '';
+  });
   /** Titel, Vorschlag oder Dateiname als Platzhalter (Req 8.11); der Dateiname geht nie in `titel` des Entwurfs. */
   protected readonly anzeige = computed(() =>
     anzeigeTitel(this.dokument().titel, this.entwurf().titel, this.dokument().dateiname),
   );
   protected readonly titel = computed(() => this.anzeige().text);
-  protected readonly steuerVorschlaege = computed(() => steuerVorschlaegeAus(this.dokument().vorschlag));
+  protected grossansichtOeffnen(): void {
+    const dokument = this.dokument();
+    this.dialog.open(DokumentGrossansicht, {
+      data: { id: dokument.id, titel: this.titel(), seiten: dokument.seiten ?? 0 },
+      width: '100vw',
+      height: '100dvh',
+      maxWidth: '1100px',
+      maxHeight: '1000px',
+      ariaLabel: this.texte.grossansicht.dialogTitel(this.titel()),
+      ariaModal: true,
+    });
+  }
+  protected readonly steuerVorschlaege = computed(() =>
+    steuerVorschlaegeAus(this.dokument().vorschlag),
+  );
+  protected readonly qrHinweis = computed(() => {
+    const vorschlag = this.dokument().vorschlag;
+    if (!istObjekt(vorschlag) || !istObjekt(vorschlag['qr'])) {
+      return null;
+    }
+    const qr = vorschlag['qr'];
+    const anzahl = qr['anzahl'];
+    const mehrere =
+      typeof anzahl === 'number' && Number.isInteger(anzahl) && anzahl > 1
+        ? this.texte.qr.mehrere(anzahl)
+        : '';
+    if (qr['gueltig'] !== false && !mehrere) {
+      return null;
+    }
+    const grund = typeof qr['grund'] === 'string' ? qr['grund'] : '';
+    const ungueltig =
+      qr['gueltig'] === false ? (this.texte.qr.gruende[grund] ?? this.texte.qr.unbekannt) : '';
+    return [ungueltig, mehrere, this.texte.qr.bitteVergleichen].filter(Boolean).join(' ');
+  });
+  private readonly steuerjahrVorbelegung = computed(() =>
+    steuerjahrVorbelegung(this.entwurf().datum, this.dokument().eingang),
+  );
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');
   protected readonly darfBestaetigen = computed(() => this.imKorb() && this.anmeldung.darf('A7'));
@@ -226,7 +317,11 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     () => this.imKorb() && this.anmeldung.darf('A30') && this.anmeldung.darf('A6'),
   );
   protected readonly steuerKorrekturLaeuft = signal<number | null>(null);
-  private readonly steuerKorrekturen = signal<Record<number, SteuerKorrektur>>({});
+  private readonly steuerKorrekturen = linkedSignal<Record<number, SteuerKorrektur>>(() => {
+    this.id();
+    this.probe();
+    return {};
+  });
   private readonly steuerKorrekturenLokal = linkedSignal(() => {
     this.dokument();
     return [] as SteuerMarkierung[];
@@ -237,14 +332,15 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly steuerMarkierungen = toSignal(
     toObservable(this.steuerLadeAnfrage).pipe(
       distinctUntilChanged(),
-      switchMap((anfrage): Observable<{ status: 'ok' | 'fehler' | 'laedt'; daten: SteuerMarkierung[] }> =>
-        anfrage
-          ? this.steuerApi.apiV1DokumenteIdSteuerMarkierungenGet(anfrage).pipe(
-              map((daten) => ({ status: 'ok' as const, daten })),
-              catchError(() => of({ status: 'fehler' as const, daten: [] })),
-              startWith({ status: 'laedt' as const, daten: [] }),
-            )
-          : of({ status: 'ok' as const, daten: [] }),
+      switchMap(
+        (anfrage): Observable<{ status: 'ok' | 'fehler' | 'laedt'; daten: SteuerMarkierung[] }> =>
+          anfrage
+            ? this.steuerApi.apiV1DokumenteIdSteuerMarkierungenGet(anfrage).pipe(
+                map((daten) => ({ status: 'ok' as const, daten })),
+                catchError(() => of({ status: 'fehler' as const, daten: [] })),
+                startWith({ status: 'laedt' as const, daten: [] }),
+              )
+            : of({ status: 'ok' as const, daten: [] }),
       ),
     ),
     { initialValue: { status: 'laedt' as const, daten: [] } },
@@ -272,15 +368,22 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     });
   }
   protected steuerKorrektur(index: number): SteuerKorrektur {
-    return this.steuerKorrekturen()[index] ?? {
-      steuerjahr: this.steuerVorschlaege()[index]?.steuerjahr ?? '',
-      kategorieCode: this.steuerVorschlaege()[index]?.kategorieCode ?? '',
-      betrag: this.steuerVorschlaege()[index]?.betrag?.toString() ?? '',
-      waehrung: this.steuerVorschlaege()[index]?.waehrung ?? '',
-      begruendung: '',
-    };
+    return (
+      this.steuerKorrekturen()[index] ?? {
+        steuerjahr:
+          this.probe() ? '' : this.steuerjahrVorbelegung() || this.steuerVorschlaege()[index]?.steuerjahr || '',
+        kategorieCode: this.probe() ? '' : this.steuerVorschlaege()[index]?.kategorieCode ?? '',
+        betrag: this.probe() ? '' : this.steuerVorschlaege()[index]?.betrag?.toString() ?? '',
+        waehrung: this.probe() ? '' : this.steuerVorschlaege()[index]?.waehrung ?? '',
+        begruendung: '',
+      }
+    );
   }
-  protected steuerKorrekturAendern(index: number, feld: SteuerKorrekturFeld, ereignis: Event): void {
+  protected steuerKorrekturAendern(
+    index: number,
+    feld: SteuerKorrekturFeld,
+    ereignis: Event,
+  ): void {
     const wert = (ereignis.target as HTMLInputElement).value;
     this.steuerKorrekturen.update((bisher) => ({
       ...bisher,
@@ -289,13 +392,15 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
   protected steuerKorrekturGueltig(index: number): boolean {
     const korrektur = this.steuerKorrektur(index);
-    return Number.isInteger(Number(korrektur.steuerjahr))
-      && Number(korrektur.steuerjahr) >= 1
-      && Number(korrektur.steuerjahr) <= 9999
-      && korrektur.kategorieCode.trim().length > 0
-      && /^-?\d{1,10}(?:\.\d{1,2})?$/.test(korrektur.betrag)
-      && /^[A-Z]{3}$/.test(korrektur.waehrung)
-      && korrektur.begruendung.trim().length > 0;
+    return (
+      Number.isInteger(Number(korrektur.steuerjahr)) &&
+      Number(korrektur.steuerjahr) >= 1 &&
+      Number(korrektur.steuerjahr) <= 9999 &&
+      korrektur.kategorieCode.trim().length > 0 &&
+      /^-?\d{1,10}(?:\.\d{1,2})?$/.test(korrektur.betrag) &&
+      /^[A-Z]{3}$/.test(korrektur.waehrung) &&
+      korrektur.begruendung.trim().length > 0
+    );
   }
   protected steuerKorrekturSpeichern(index: number): void {
     if (!this.steuerKorrekturGueltig(index) || this.steuerKorrekturLaeuft() !== null) return;
@@ -310,7 +415,8 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       begruendung: korrektur.begruendung.trim(),
     };
     this.steuerKorrekturLaeuft.set(index);
-    this.steuerApi.apiV1DokumenteIdSteuerMarkierungenPost(this.id(), angaben)
+    this.steuerApi
+      .apiV1DokumenteIdSteuerMarkierungenPost(this.id(), angaben)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (markierung) => {
@@ -336,23 +442,34 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly ohneAktion = computed(
     () => !this.darfBestaetigen() && !this.darfVerwerfen() && !this.darfWiederholen(),
   );
-  protected readonly art = computed(() => this.arten().get(this.entwurf().art));
-  protected readonly klassifikationenStatus = toSignal(
-    toObservable(this.art).pipe(
-      map((art) => art?.code ?? ''),
-      distinctUntilChanged(),
-      switchMap((code): Observable<KlassifikationenLadezustand> =>
-        code
-          ? this.klassifikationenService.fuerArt(code).pipe(
-              map((daten) => ({ status: 'ok', daten }) as const),
-              catchError(() => of({ status: 'fehler' }) as Observable<KlassifikationenLadezustand>),
-              startWith({ status: 'laedt' } as const),
-            )
-          : of({ status: 'ok', daten: LEERE_DOKUMENT_KLASSIFIKATIONEN } as const),
-      ),
-    ),
-    { initialValue: { status: 'laedt' } as const },
+  protected readonly art = computed(() =>
+    this.arten().get(this.entwurf().art || this.probeArtCode()),
   );
+  private readonly probeArt = computed(() => this.arten().get(this.probeArtCode()));
+  protected readonly klassifikationenStatus = this.klassifikationenLaden(
+    computed(() => this.art()?.code ?? ''),
+  );
+  private readonly probeKlassifikationenStatus = this.klassifikationenLaden(this.probeArtCode);
+
+  private klassifikationenLaden(code: Signal<string>) {
+    return toSignal(
+      toObservable(code).pipe(
+        distinctUntilChanged(),
+        switchMap((code): Observable<KlassifikationenLadezustand> =>
+          code
+            ? this.klassifikationenService.fuerArt(code).pipe(
+                map((daten) => ({ status: 'ok', daten }) as const),
+                catchError(
+                  () => of({ status: 'fehler' }) as Observable<KlassifikationenLadezustand>,
+                ),
+                startWith({ status: 'laedt' } as const),
+              )
+            : of({ status: 'ok', daten: LEERE_DOKUMENT_KLASSIFIKATIONEN } as const),
+        ),
+      ),
+      { initialValue: { status: 'laedt' } as const },
+    );
+  }
   protected readonly klassifikationenWerte = computed(() => {
     const werte = { ...this.klassifikationEingaben() };
     const status = this.klassifikationenStatus();
@@ -402,6 +519,25 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       .map((feld) => `klassifikationen.${feld.code}`);
   });
   protected readonly mitFinanz = computed(() => this.art()?.gruppen.includes('finanz') ?? false);
+  protected readonly probeFelder = computed(() => {
+    if (!this.probe()) return [];
+    return (this.dokument().probeFelder ?? []).map((feld) => ({
+      feld,
+      name: this.probeFeldName(feld),
+      wert: this.probeFeldWert(feld),
+      vorhanden: probeWertVorhanden(this.probeVorschlag()[feld]),
+    }));
+  });
+  protected readonly probeBewertungsfortschritt = computed(() => {
+    const felder = this.probeFelder();
+    const bewertungen = this.probeBewertungen();
+    const bewertet = felder.filter((feld) => Object.hasOwn(bewertungen, feld.feld)).length;
+    return {
+      bewertet,
+      gesamt: felder.length,
+      unvollstaendig: this.dokument().probeFelder == null || bewertet < felder.length,
+    };
+  });
   protected readonly zusatzFelder = computed(() =>
     schemaZusatzFelder(this.art()).filter((feld) => feld.name !== 'veroeffentlicht'),
   );
@@ -543,10 +679,14 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       (!this.dokument().titel && this.entwurf().titel && this.bittePruefen('titel') ? 1 : 0) +
       this.angaben().filter((z) => this.bittePruefen(z.feld)).length,
   );
+  protected readonly hatVorschlag = computed(
+    () => Object.keys(this.dokument().vorschlag ?? {}).length > 0,
+  );
   /** «Vorschlag vollständig» nur mit Vorschlag, ohne unsichere Felder und ohne fehlende Pflichtangaben der Art. */
   protected readonly vorschlagVollstaendig = computed(
     () =>
-      Object.keys(this.dokument().vorschlag ?? {}).length > 0 &&
+      !this.probe() &&
+      this.hatVorschlag() &&
       this.unsichereFelder() === 0 &&
       !this.steuerVorschlaege().some(
         (v) => v.bittePruefen || !v.steuerjahr || !v.kategorieCode || v.betrag === null,
@@ -626,6 +766,68 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     return feld === 'partnerName' ? this.texte.feld['partner'] : this.texte.feld[feld];
   }
 
+  protected probeBewertung(feld: string): Bewertung | null {
+    return this.probeBewertungen()[feld] ?? null;
+  }
+
+  protected probeBewertungSetzen(feld: string, bewertung: Bewertung): void {
+    if (!this.probeFelder().some((eintrag) => eintrag.feld === feld)) return;
+    this.probeBewertungen.update((bisher) => ({ ...bisher, [feld]: bewertung }));
+    if (
+      this.fehler() === this.texte.probe.unvollstaendig &&
+      !this.probeBewertungsfortschritt().unvollstaendig
+    ) {
+      this.fehler.set('');
+    }
+  }
+
+  protected probeBewertungsoptionen(feld: { vorhanden: boolean }): readonly Bewertung[] {
+    return feld.vorhanden ? ['UNVERAENDERT', 'KORRIGIERT', 'NICHT_ANWENDBAR'] : ['NICHT_ANWENDBAR'];
+  }
+
+  protected probeBewertungText(bewertung: Bewertung): string {
+    return this.texte.probe.bewertung[bewertung];
+  }
+
+  private probeFeldName(feld: string): string {
+    if (feld.startsWith('klassifikationen.')) {
+      const code = feld.substring('klassifikationen.'.length);
+      const status = this.probeKlassifikationenStatus();
+      return status.status === 'ok'
+        ? (status.daten.art.find((klassifikation) => klassifikation.code === code)?.name ?? code)
+        : code;
+    }
+    if (feld.startsWith('zusatz.')) {
+      const name = feld.substring('zusatz.'.length);
+      const schemaFeld = schemaZusatzFelder(this.probeArt()).find(
+        (eintrag) => eintrag.name === name,
+      );
+      return schemaFeld ? this.zusatzBeschriftung(schemaFeld) : feldName(feld);
+    }
+    return this.feldText(feld);
+  }
+
+  private probeFeldWert(feld: string): string | null {
+    const wert = this.probeVorschlag()[feld];
+    if (!probeWertVorhanden(wert)) return null;
+    if (feld === 'art' && typeof wert === 'string') return this.arten().get(wert)?.name ?? wert;
+    if ((feld === 'datum' || feld === 'faelligkeit') && typeof wert === 'string') {
+      return datumAnzeige(wert);
+    }
+    if (feld === 'richtung' && typeof wert === 'string') return this.texte.richtung[wert] ?? wert;
+    if (feld === 'vertraulichkeit' && typeof wert === 'string') {
+      return this.texte.vertraulichkeit[wert] ?? wert;
+    }
+    if (feld === 'betrag' && (typeof wert === 'string' || typeof wert === 'number')) {
+      const waehrung = this.probeVorschlag()['waehrung'];
+      return betragAnzeige(String(wert), typeof waehrung === 'string' ? waehrung : 'CHF');
+    }
+    if (Array.isArray(wert)) return wert.map(String).join(', ');
+    if (typeof wert === 'object') return JSON.stringify(wert) ?? String(wert);
+    if (typeof wert === 'boolean') return wert ? this.texte.ja : this.texte.nein;
+    return String(wert);
+  }
+
   protected zusatzNamen(): string {
     return this.zusatzFehlt().map(feldName).join(', ');
   }
@@ -644,6 +846,34 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
 
   protected bittePruefen(feld: EntwurfFeld): boolean {
     return bittePruefen(this.dokument(), feld);
+  }
+
+  protected qrHerkunft(feld: EntwurfFeld, angezeigterWert = this.entwurf()[feld]): boolean {
+    const vorschlag = this.dokument().vorschlag;
+    if (!istObjekt(vorschlag) || !istObjekt(vorschlag['herkunft'])) {
+      return false;
+    }
+    const quelle = vorschlag['herkunft'][feld];
+    const wert = vorschlag[feld];
+    if (
+      (quelle !== 'QR' && quelle !== 'QR_S1') ||
+      !(typeof wert === 'string' || (typeof wert === 'number' && Number.isFinite(wert))) ||
+      wert === ''
+    ) {
+      return false;
+    }
+    if (feld === 'betrag') {
+      const normalisiert = (betrag: string) => betrag.trim().replace(/'/g, '').replace(',', '.');
+      const aktuell = normalisiert(angezeigterWert);
+      const vorgeschlagen = normalisiert(String(wert));
+      return (
+        aktuell !== '' &&
+        betragGueltig(aktuell) &&
+        betragGueltig(vorgeschlagen) &&
+        Number(aktuell) === Number(vorgeschlagen)
+      );
+    }
+    return angezeigterWert === String(wert);
   }
 
   protected eingang(): string {
@@ -716,11 +946,122 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   protected partnerWaehlen(kontakt: Kontakt): void {
+    this.partnerNeuOffen.set(false);
     const name = [kontakt.vorname, kontakt.name].filter(Boolean).join(' ');
     this.entwurf.update((e) => ({ ...e, partnerId: kontakt.id ?? '', partnerName: name }));
     this.suche.next('');
     this.treffer.set(null);
     this.fokus('[data-test="partner-gewaehlt"]');
+  }
+
+  protected partnerNeuOeffnen(): void {
+    this.suche.next('');
+    this.treffer.set(null);
+    this.partnerNeuName.set(this.erkannterPartner() ?? '');
+    this.partnerNeuTyp.set('');
+    this.partnerNeuTreffer.set(null);
+    this.partnerNeuGeprueft.set('');
+    this.partnerNeuFehler.set('');
+    this.partnerNeuOffen.set(true);
+    this.fokus('[data-test="partner-neu-name"]');
+  }
+
+  protected partnerNeuNameSetzen(name: string): void {
+    this.partnerNeuName.set(name);
+    this.partnerNeuTreffer.set(null);
+    this.partnerNeuGeprueft.set('');
+    this.partnerNeuFehler.set('');
+  }
+
+  protected partnerNeuTypSetzen(typ: string): void {
+    this.partnerNeuTyp.set(typ === 'PERSON' || typ === 'ORGANISATION' ? typ : '');
+  }
+
+  protected partnerNeuPruefen(): void {
+    const name = this.partnerNeuName().trim();
+    if (!name || name.length > 200 || !this.partnerNeuTyp()) {
+      this.partnerNeuFehler.set(this.texte.partnerNeuPflicht);
+      return;
+    }
+    this.partnerNeuFehler.set('');
+    this.partnerNeuLaeuft.set(true);
+    this.kontakte
+      .apiV1KontakteGet(name)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (kontakte) => {
+          this.partnerNeuTreffer.set(kontakte);
+          this.partnerNeuGeprueft.set(name);
+          this.partnerNeuLaeuft.set(false);
+          this.fokus(
+            kontakte.length
+              ? '[data-test="partner-neu-treffer"] button'
+              : '[data-test="partner-neu-speichern"]',
+          );
+        },
+        error: (fehler: unknown) => {
+          this.partnerNeuLaeuft.set(false);
+          this.partnerNeuFehler.set(this.partnerNeuFehlerText(fehler));
+        },
+      });
+  }
+
+  protected partnerNeuSpeichern(): void {
+    const name = this.partnerNeuName().trim();
+    const typ = this.partnerNeuTyp();
+    if (this.partnerNeuLaeuft() || !typ || !name || name !== this.partnerNeuGeprueft()) return;
+    this.partnerNeuLaeuft.set(true);
+    this.partnerNeuFehler.set('');
+    this.kontakte
+      .apiV1KontaktePost({ name, typ })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (kontakt) => {
+          this.partnerNeuLaeuft.set(false);
+          if (!kontakt.id) {
+            this.partnerNeuGeprueft.set('');
+            this.partnerNeuFehler.set(this.texte.partnerNeuAntwortFehler);
+            return;
+          }
+          this.partnerNeuOffen.set(false);
+          this.partnerWaehlen(kontakt);
+        },
+        error: (fehler: unknown) => {
+          this.partnerNeuLaeuft.set(false);
+          this.partnerNeuGeprueft.set('');
+          if (fehler instanceof HttpErrorResponse && fehler.status === 0) {
+            this.partnerNeuFehler.set(this.texte.partnerNeuVerbindung);
+          } else if (fehler instanceof HttpErrorResponse && fehler.status === 409) {
+            this.partnerNeuFehler.set(this.texte.partnerNeuKonflikt);
+          } else if (
+            fehler instanceof HttpErrorResponse &&
+            (fehler.status === 401 || fehler.status === 403)
+          ) {
+            this.partnerNeuFehler.set(httpFehlerText(fehler.status));
+          } else {
+            this.partnerNeuFehler.set(this.texte.partnerNeuSpeicherFehler);
+          }
+        },
+      });
+  }
+
+  protected partnerNeuAuswaehlen(kontakt: Kontakt): void {
+    this.partnerNeuOffen.set(false);
+    this.partnerWaehlen(kontakt);
+  }
+
+  protected partnerNeuAbbrechen(): void {
+    this.partnerNeuOffen.set(false);
+    this.fokus('[data-test="partner-neu-oeffnen"]');
+  }
+
+  private partnerNeuFehlerText(fehler: unknown): string {
+    if (fehler instanceof HttpErrorResponse && fehler.status === 409) {
+      return this.texte.partnerNeuKonflikt;
+    }
+    return fehler instanceof HttpErrorResponse
+      ? httpFehlerText(fehler.status)
+      : this.texte.partnerNeuAntwortFehler;
   }
 
   protected partnerEntfernen(): void {
@@ -745,6 +1086,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
 
   protected schliessen(): void {
     if (this.modus() === 'formular') {
+      this.partnerNeuOffen.set(false);
       this.entwurf.set(entwurfAus(this.dokument()));
       this.zusatzEingaben.set(this.zusatzStart());
       this.klassifikationEingaben.set(this.dokument().klassifikationen ?? {});
@@ -775,8 +1117,15 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   protected bestaetigen(zusatz: Zusatz = {}): void {
-    if (this.steuerAuswahl().size !== this.steuerPruefbar()
-      .filter((m) => m.id && this.steuerAuswahl().has(m.id)).length) {
+    if (this.partnerNeuOffen()) return;
+    if (this.probeBewertungsfortschritt().unvollstaendig && this.probe()) {
+      this.imFormular(this.texte.probe.unvollstaendig, []);
+      return;
+    }
+    if (
+      this.steuerAuswahl().size !==
+      this.steuerPruefbar().filter((m) => m.id && this.steuerAuswahl().has(m.id)).length
+    ) {
       this.imFormular(this.texte.steuerLadenFehler, []);
       return;
     }
@@ -852,20 +1201,20 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     this.ausfuehren(
       aendern.pipe(
         switchMap(() =>
-          this.api.apiV1DokumenteIdBestaetigenPost(
-            this.id(),
-            `"${this.aktuelleVersion()}"`,
-            {
-              ...bestaetigungAus(entwurf, this.dokument(), { ...zusatz, mitFinanz: this.mitFinanz() }),
-              ...(this.steuerAuswahl().size > 0
-                ? {
-                    steuerMarkierungen: this.steuerPruefbar()
-                      .filter((m) => m.id && this.steuerAuswahl().has(m.id))
-                      .map((m) => ({ id: m.id!, version: m.version! })),
-                  }
-                : {}),
-            },
-          ),
+          this.api.apiV1DokumenteIdBestaetigenPost(this.id(), `"${this.aktuelleVersion()}"`, {
+            ...bestaetigungAus(entwurf, this.dokument(), {
+              ...zusatz,
+              mitFinanz: this.mitFinanz(),
+              ...(this.probe() ? { probeBewertungen: this.probeBewertungen() } : {}),
+            }),
+            ...(this.steuerAuswahl().size > 0
+              ? {
+                  steuerMarkierungen: this.steuerPruefbar()
+                    .filter((m) => m.id && this.steuerAuswahl().has(m.id))
+                    .map((m) => ({ id: m.id!, version: m.version! })),
+                }
+              : {}),
+          }),
         ),
       ),
       this.texte.erfolgBestaetigt(this.titel()),
