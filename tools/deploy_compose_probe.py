@@ -153,7 +153,7 @@ def bereite_secrets(temp):
 
 
 def yaml_override(temp, project, db_image, migration_image, api_image, *, migration_dev=False, override_name="compose",
-                  werkzeuge_image=None, mail_pruefung=False):
+                  werkzeuge_image=None, mail_pruefung=False, proxy_pruefung=False):
     secrets_dir = temp / "secrets"
     lines = [
         "services:",
@@ -188,6 +188,14 @@ def yaml_override(temp, project, db_image, migration_image, api_image, *, migrat
     ]
     index = lines.index("  web-archiv: !reset {}")
     lines[index:index] = ["  werkzeuge:", f"    name: {project}-werkzeuge", "    internal: true"]
+    if proxy_pruefung:
+        index = lines.index("  api:")
+        netz = lines.index("    networks: !override [intern]", index)
+        lines[netz] = "    networks: !override [intern, web-archiv]"
+        index = lines.index("  web-archiv: !reset {}")
+        lines[index:index + 1] = [
+            "  web-archiv: !override", f"    name: {project}-proxy", "    internal: true",
+        ]
     if werkzeuge_image:
         index = lines.index("networks:")
         lines[index:index] = ["  werkzeuge:", f"    image: {werkzeuge_image}"]
@@ -311,7 +319,7 @@ def baue_image(tag, backend, timeout=3600):
         [
             "mvn", "-ntp", "-f", str(backend / "pom.xml"), "package", "-Dmaven.test.skip=true",
             "-Dquarkus.oidc.health.enabled=false", "-Dquarkus.quinoa=false",
-            "-Dquarkus.http.test-port=18983",
+            "-Dquarkus.http.test-port=19134",
         ],
         cwd=backend.parent,
         timeout=timeout,
@@ -333,7 +341,7 @@ def exportiere_stand(ref, target):
     with archive.open("wb") as stream:
         completed = subprocess.run(
             ["git", "-C", str(ROOT), "archive", "--format=tar", ref, "backend", "frontend",
-             "deploy/infomaniak/compose.yml"],
+             "deploy/infomaniak/compose.yml", "deploy/infomaniak/keycloak", "deploy/keycloak"],
             stdout=stream,
             stderr=subprocess.PIPE,
             check=False,
@@ -702,7 +710,7 @@ mandant_code=$1
 log=/tmp/mandant-anlegen.log
 mvn -o -ntp -f pom.xml -Dmaven.repo.local=/opt/maven-repository \\
   "-Dquarkus.args=mandant anlegen $mandant_code" -Dquarkus.quinoa=false \\
-  -Dquarkus.http.test-port=18983 \\
+  -Dquarkus.http.test-port=19134 \\
   -Dquarkus.s3.aws.credentials.type=anonymous \\
   -Dquarkus.test.continuous-testing=disabled quarkus:dev >"$log" 2>&1 &
 pid=$!
@@ -997,12 +1005,14 @@ def logs_ausgeben(project, override, migration_log, compose_file):
         print(result.stdout, file=sys.stderr, end="" if result.stdout.endswith("\n") else "\n")
 
 
-def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, upgrade=False):
+def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, upgrade=False,
+                    kc_image=None, kc_test=None):
     base_tag, head_tag, db_tag, tenant_tag, werkzeuge_tag = images
     migration_log = temp / f"{name}.migration.log"
     pruefe_namen_frei(project)
     head_override = yaml_override(temp, project, db_tag, head_tag, head_tag, override_name=f"{name}-head",
-                                  werkzeuge_image=werkzeuge_tag, mail_pruefung=upgrade)
+                                  werkzeuge_image=werkzeuge_tag, mail_pruefung=upgrade,
+                                  proxy_pruefung=kc_image is not None)
     pruefe_compose_isolation(project, head_override, head_compose, temp, pruefe_frei=True)
     if upgrade:
         override = yaml_override(temp, project, db_tag, base_tag, base_tag, override_name=f"{name}-basis")
@@ -1040,6 +1050,12 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
         starte_und_warte(project, override, "werkzeuge", compose_file)
         starte_und_warte(project, override, "api", compose_file)
         api_bereit(project, override, compose_file, management=True)
+        if kc_image:
+            env = probe_env()
+            env["KEYCLOAK_ZUGANG_TEST_IMAGE"] = kc_image
+            env["KEYCLOAK_ZUGANG_TEST_PROXY"] = f"{project}-proxy"
+            print("Netztrennung mit Wegwerf-Containern prüfen.")
+            ausfuehren(["bash", str(kc_test)], env=env, timeout=600)
         if upgrade:
             print(f"Unterbruch bis Readiness nach dem Upgrade: {time.monotonic() - unterbruch_start:.1f} Sekunden.")
             time.sleep(6)
@@ -1137,6 +1153,17 @@ def images_entfernen(tags):
             print(f"Hinweis: Eigenes Test-Image nicht entfernt ({tag}).", file=sys.stderr)
 
 
+def keycloak_image_bauen(head_dir, suffix, tags):
+    kc_image = f"archiv:kbdep-kc-{suffix}"
+    if subprocess.run(["docker", "image", "inspect", kc_image], stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL, check=False).returncode == 0:
+        raise ProbeFehler("Ein zufällig gewählter Test-Image-Name ist bereits belegt.")
+    ausfuehren(["docker", "build", "--tag", kc_image, "--file",
+                str(head_dir / "deploy/infomaniak/keycloak/Dockerfile"), str(head_dir / "deploy")], timeout=3600)
+    tags.append(kc_image)
+    return kc_image
+
+
 def main():
     start = time.monotonic()
     signal.signal(signal.SIGTERM, abbruch)
@@ -1158,6 +1185,8 @@ def main():
             ["git", "-C", str(ROOT), "rev-parse", "--verify", f"{args.base}^{{commit}}"], timeout=30
         )
         images = image_bauen(base_ref, head_ref, temp, suffix, tags)
+        head_dir = temp / ("vorversion" if base_ref == head_ref else "aktuell")
+        kc_image = keycloak_image_bauen(head_dir, suffix, tags)
         base_compose = temp / "vorversion/deploy/infomaniak/compose.yml"
         head_compose = (temp / ("vorversion" if base_ref == head_ref else "aktuell")
                         / "deploy/infomaniak/compose.yml")
@@ -1168,6 +1197,8 @@ def main():
             images,
             head_compose,
             base_compose,
+            kc_image=kc_image,
+            kc_test=head_dir / "deploy/infomaniak/keycloak/test/zugang-keycloak-test.sh",
         )
         projekt_pruefen(
             "upgrade",

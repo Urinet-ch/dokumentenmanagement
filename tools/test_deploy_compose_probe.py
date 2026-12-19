@@ -52,7 +52,7 @@ class DeployComposeProbeTest(unittest.TestCase):
             probe.baue_image("beispiel", backend)
             self.assertEqual("synthetisch", (backend / "werkzeug-dienst.py").read_text())
             self.assertIn("!werkzeug-dienst.py", (backend / ".dockerignore").read_text().splitlines())
-            self.assertIn("-Dquarkus.http.test-port=18983", run.call_args_list[0].args[0])
+            self.assertIn("-Dquarkus.http.test-port=19134", run.call_args_list[0].args[0])
 
     def test_isolation_weist_fremde_ressourcen_und_secrets_zurueck(self):
         with tempfile.TemporaryDirectory() as verzeichnis:
@@ -201,7 +201,7 @@ class DeployComposeProbeTest(unittest.TestCase):
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", args)
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST=", args)
         self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", args)
-        self.assertTrue(any("-Dquarkus.http.test-port=18983" in arg for arg in args))
+        self.assertTrue(any("-Dquarkus.http.test-port=19134" in arg for arg in args))
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", args)
         self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", args)
         self.assertIn("probe", args)
@@ -474,6 +474,7 @@ def docker(command, **kwargs):
 with patch.object(p, "pruefe_voraussetzungen"), patch.object(p, "bereite_secrets"), \\
      patch.object(p, "ausfuehren", return_value="commit"), \\
      patch.object(p, "image_bauen", return_value=("base", "head", "db", "tenant", "tools")), \\
+     patch.object(p, "keycloak_image_bauen", return_value="kc"), \\
      patch.object(p, "pruefe_namen_frei"), patch.object(p, "pruefe_compose_isolation"), \\
      patch.object(p, "starte_und_warte", side_effect=start), \\
      patch.object(p.subprocess, "run", side_effect=docker):
@@ -512,6 +513,7 @@ def images(tags):
 with patch.object(p, "pruefe_voraussetzungen"), patch.object(p, "bereite_secrets"), \\
      patch.object(p, "ausfuehren", return_value="commit"), \\
      patch.object(p, "image_bauen", return_value=("base", "head", "db", "tenant", "tools")), \\
+     patch.object(p, "keycloak_image_bauen", return_value="kc"), \\
      patch.object(p, "pruefe_namen_frei"), patch.object(p, "pruefe_compose_isolation"), \\
      patch.object(p, "starte_und_warte", side_effect=start), \\
      patch.object(p, "images_entfernen", side_effect=images), \\

@@ -5,17 +5,20 @@ root=$(cd "$(dirname "$0")/../../../.." && pwd)
 image=${KEYCLOAK_ZUGANG_TEST_IMAGE:?Testimage angeben}
 suffix=$(openssl rand -hex 8)
 intern="v1netz-intern-$suffix"
-proxy="v1netz-proxy-$suffix"
+proxy=${KEYCLOAK_ZUGANG_TEST_PROXY:-v1netz-proxy-$suffix}
 server="v1netz-kc-$suffix"
+mail="v1netz-mail-$suffix"
 intern_erstellt=false
 proxy_erstellt=false
 server_erstellt=false
+mail_erstellt=false
 aufraeumen() {
   local status=$?
   if (( status != 0 )) && $server_erstellt; then
     docker logs --tail 80 "$server" >&2 || true
   fi
   if $server_erstellt; then docker rm -f "$server" >/dev/null; fi
+  if $mail_erstellt; then docker rm -f "$mail" >/dev/null; fi
   if $proxy_erstellt; then docker network rm "$proxy" >/dev/null; fi
   if $intern_erstellt; then docker network rm "$intern" >/dev/null; fi
 }
@@ -23,8 +26,13 @@ trap aufraeumen EXIT
 
 docker network create --internal "$intern" >/dev/null
 intern_erstellt=true
-docker network create --internal "$proxy" >/dev/null
-proxy_erstellt=true
+docker run -d --name "$mail" --network "$intern" --network-alias mailpit \
+  axllent/mailpit:v1.35.0@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec >/dev/null
+mail_erstellt=true
+if [[ -z "${KEYCLOAK_ZUGANG_TEST_PROXY:-}" ]]; then
+  docker network create --internal "$proxy" >/dev/null
+  proxy_erstellt=true
+fi
 docker run -d --name "$server" --network "$intern" --network-alias kc-intern \
   -e ARCHIV_KC_INTERN_NAME=kc-intern \
   -e KC_BOOTSTRAP_ADMIN_USERNAME=synthetisch \
@@ -68,11 +76,42 @@ done
 if (( ergebnis != 0 )); then exit 1; fi
 [[ $(http_status "$proxy" kc-web /realms/urinet-archiv/.well-known/openid-configuration) == 200 ]]
 [[ $(http_status "$intern" kc-intern /admin/master/console/) == 200 ]]
+if [[ -n "${KEYCLOAK_ZUGANG_TEST_PROXY:-}" ]]; then
+  [[ $(http_status "$proxy" api /q/health/live) == 200 ]]
+  for pfad in /q/health/ready /q/metrics; do
+    status=$(http_status "$proxy" api "$pfad")
+    [[ $status == 403 || $status == 404 ]] || { echo "Unerwarteter API-Status für $pfad: $status" >&2; exit 1; }
+  done
+  docker run --rm --network "$proxy" --entrypoint bash "$image" -c '
+    if timeout 3 bash -c "exec 3<>/dev/tcp/api/9000" 2>/dev/null; then
+      echo "API-Management ist erreichbar." >&2
+      exit 1
+    fi
+  '
+fi
 docker run --rm --network "$intern" --entrypoint bash "$image" -c '
   set -e
   export KC_OPTS="-Duser.home=/tmp -Xmx96m"
   export KC_CLI_PASSWORD=synthetischer-testwert
   /opt/keycloak/bin/kcadm.sh config credentials --server http://kc-intern:8080 --realm master --user synthetisch >/dev/null
   /opt/keycloak/bin/kcadm.sh get realms/urinet-archiv >/dev/null
+  k=/opt/keycloak/bin/kcadm.sh
+  id=$($k create users -r urinet-archiv -i -s username=probe -s enabled=true \
+    -s email=probe@example.invalid -s emailVerified=true -s firstName=Pro -s lastName=Be \
+    -s '"'"'attributes.mandant=["urinet"]'"'"')
+  $k update "users/$id/execute-actions-email" -r urinet-archiv -b '"'"'["UPDATE_PASSWORD"]'"'"'
+  $k set-password -r urinet-archiv --username probe --new-password Probe-nur-test-1
+  cid=$($k get clients -r urinet-archiv -q clientId=archiv-pwa --fields id --format csv --noquotes | tail -n 1)
+  $k update "clients/$cid" -r urinet-archiv -s directAccessGrantsEnabled=true
+  $k update realms/urinet-archiv -s '"'"'directGrantFlow=direct grant'"'"'
+  $k update "users/$id" -r urinet-archiv -s '"'"'requiredActions=[]'"'"'
+'
+docker run --rm --network "$proxy" --entrypoint bash "$image" -c '
+  set -e
+  body="grant_type=password&client_id=archiv-pwa&username=probe&password=Probe-nur-test-1"
+  exec 3<>/dev/tcp/kc-web/8080
+  printf "POST /realms/urinet-archiv/protocol/openid-connect/token HTTP/1.0\r\nHost: localhost\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: %s\r\nConnection: close\r\n\r\n%s" "${#body}" "$body" >&3
+  read -r proto status rest <&3
+  [[ $status == 200 ]] || { echo "Anmeldung fehlgeschlagen: $status" >&2; exit 1; }
 '
 echo "Keycloak-Zugang geprüft."
