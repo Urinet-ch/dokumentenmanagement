@@ -358,7 +358,7 @@ Diese Admin-Kommandos laufen ohne Eigentümerzugriff im Wegwerf-Container des Di
 ## Notfallweg: Benutzer in Keycloak per kcadm.sh anlegen
 Nur wenn das Dienstkonto oder der Mailversand nicht bereit ist, kann der Betreiber Benutzer im Realm `urinet-archiv`
 mit `kcadm.sh` in einem Wegwerf-Container aus dem Keycloak-Image anlegen, nie per `docker exec` im laufenden `kc`.
-Der Container hängt nur im internen Netz `archiv_intern`, erreicht Keycloak unter `http://kc:8080` (die Admin-Konsole
+Der Container hängt nur im internen Netz `archiv_intern`, erreicht Keycloak unter `http://kc-intern:8080` (die Admin-Konsole
 bleibt nicht öffentlich) und liest das Admin-Passwort aus der Secret-Datei. Platzhalter im Kopf des Skripts ersetzen:
 ```bash
 sudo docker run --rm -i --network archiv_intern -m 256m --cpus 0.5 --cap-drop ALL \
@@ -369,7 +369,7 @@ set -euo pipefail
 BENUTZER=<benutzer>; MANDANT=<mandant-code>; ROLLE=<inhaber|mitarbeiter|treuhaender|geschaeftsstelle>
 EMAIL=<e-mail>; VORNAME=<vorname>; NACHNAME=<nachname>
 kcadm=/opt/keycloak/bin/kcadm.sh
-$kcadm config credentials --server http://kc:8080 --realm master --user archiv-admin \
+$kcadm config credentials --server http://kc-intern:8080 --realm master --user archiv-admin \
   --password "$(cat /run/secrets/keycloak_admin)"
 $kcadm create users -r urinet-archiv -s username="$BENUTZER" -s enabled=true \
   -s email="$EMAIL" -s firstName="$VORNAME" -s lastName="$NACHNAME" \
