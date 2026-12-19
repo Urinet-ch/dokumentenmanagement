@@ -6,11 +6,11 @@ ein echter Beleg, auch wenn das Original anderswo führend ist. Ein Häkchen ist
 Betriebsnachweis vorliegt; eine Spec, ein Test oder diese Checkliste allein belegt keinen erfolgreichen Betrieb.
 Betriebswerte (Hostnamen, Adressen, Kapazitäten) gehören nicht in diese Datei.
 
-**Entscheid Fabian 12.12.2026:** Stufe B soll am 18.12. ohne echte Belege starten; echte Eingänge bleiben
-geschlossen. Aktiver Penetrationstest und echte Belege folgen erst nach Behebung der hohen Befunde; der Test
-benötigt eine getrennte Testinstanz und einen menschlichen Prüfer. Die passive Staging-Baseline ist dokumentiert
-(#1468); Prüfliste Betrieb und Freigabe des Abschlussberichts folgen vor den ersten echten Belegen. Der externe Test
-45.4 folgt nach 44.7.
+**Stand 19.12.2026:** Fabian hat am 18.12. das Go für Stufe B ohne echte Belege erteilt; echte Eingänge bleiben
+geschlossen. Die passive Staging-Baseline ist dokumentiert (#1468); offene Teile der Prüfliste Betrieb und die
+Freigabe des Abschlussberichts folgen vor den ersten echten Belegen. **Entscheid Fabian 19.12.2026:** Version 1.0
+gilt erst mit der Freigabe für echte Belege (31.8). Der aktive externe Penetrationstest folgt nach dem Start,
+bis Ende März 2027, auf einer getrennten Testinstanz.
 Diese Checkliste bleibt Voraussetzung für die gesonderte Freigabe echter Belege. Der Stufe-A-Lauf für `urinet`
 genügte für den Wechsel. Zweitkopie und private Restore-Abdeckung sind durch die Stufe-B-Probe vom 17.12. für beide
 Mandanten belegt; Umfang und Grenzen stehen im [Laufprotokoll](./restore-probe-lauf-2026-12.md). Leistungsmessung
@@ -47,12 +47,8 @@ Geänderte und neue Kriterien in [Spec 01](../../.kiro/specs/01-archiv-kern/requ
 | **B – Bestehende VPS wird produktiv** | **Gewählt am 28.11.2026.** Zulässig nach den geänderten Kriterien, erst nach den Gates unten. |
 | **C – Stufe B auf eigener VPS nach Spec** | Nicht gewählt. |
 
-Der laufende Deploy beschreibt bis zum Wechsel Stufe A (`ARCHIV_STUFE: A`); die für 31.7 vorbereitete
-Compose-Datei auf dem Branch 31.2 beschreibt Stufe B und darf erst beim Wechsel gemergt und deployt werden.
-`ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D` und `ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D` begrenzen dort die Sperren der
-Test-Buckets, damit diese beim Wechsel aufgeräumt werden können. Für Stufe B gelten die produktiven Sperrregeln
-(Req 6.11, 15.4): Stufe `B`, Präfix `urinet-archiv-`, keine Höchstfristen, `manifest/` im Modus COMPLIANCE. Die
-Werte aus Aufgabe 31.2 sind noch nicht auf `main` und werden erst im Wechsel (31.7) deployt.
+Stufe B ist ausgerollt; die vollständigen Stufenwerte und Schutzprüfungen bleiben nach
+den Einzelvoraussetzungen und dem geschützten Wechselprotokoll nachzuweisen.
 
 ### Geschäftsjahr nach Belegdatum
 
@@ -82,7 +78,7 @@ Go/No-go folgt erst nach dem Wechsel. Die ausgefüllte
 [Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md) und geschützte Einzelprotokolle tragen die
 Betriebsnachweise. Vorlagen, Anleitungen und Repo-Tests allein sind keine Betriebsnachweise.
 
-### Stand am 17.12.2026 (Nachtrag 18.12.2026): Nachweise, Zuständigkeit und Termin
+### Stand am 19.12.2026: Nachweise, Zuständigkeit und Termin
 
 Der Stand zu 31.4, 31.5, 31.6, 44.7 und 31.8 steht bei den
 [Einzelvoraussetzungen](#einzelvoraussetzungen-status-zuständigkeit-und-nachweis).
@@ -108,15 +104,15 @@ Verweis.
 | Req 15.3 – produktive Zeitstempel | Offen: Die Probe-Manifeste belegen nicht den ersten produktiven Manifest-Eintrag samt beiden Zeitstempeln. | Fabian/Infra; TSA-Probe und ersten produktiven Manifest-Nachweis nach [Wechseldrehbuch](./wechsel-stufe-b.md) dokumentieren. |
 | Req 16.7–16.10 – Datenstandort, Schlüssel und Deploy | Offen: Die dafür nötigen Gesamtnachweise sind nicht im [Laufprotokoll](./restore-probe-lauf-2026-12.md) enthalten. | Fabian/Infra; freigegebene Konfiguration, Deploy- und Gate-Nachweise nach [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und Wechselprotokoll belegen. |
 | Req 16.11–16.14 – Migrationen, Architektur, CI und Abdeckung | Offen: Der Wiederherstellungslauf ist kein vollständiger CI-Nachweis für den deployten Commit. | Backend/QA; vollständigen CI-Nachweis des deployten Commits und die erforderlichen Prüfergebnisse zuordnen. |
-| Req 16.18, 16.28–16.31 – Ressourcen, Schutz und Wiederaufbau | Offen: Der Laufbericht belegt keine vollständige Stufe-B-Ressourcenmessung, Schutzprüfung oder Wiederaufbauübung auf einem neuen Server. | Fabian/Infra; Messung, Betriebsprüfungen und Wiederaufbau gemäss [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) nachweisen. |
+| Req 16.18, 16.28–16.31 – Ressourcen, Schutz und Wiederaufbau | Teilweise: Laufzeithärtung und Grenzen aller fünf Dienste geprüft, Budget eingehalten; Speicherabbruch am 19.12., #1550 behebt ihn, Ausrollen offen. Req 16.18 bleibt offen; weitere Schutz- und Wiederaufbauprüfungen fehlen. | Fabian/Infra; Ausrollen und verbleibende Betriebsnachweise gemäss [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) abschliessen. |
 | Req 16.2, 16.8 – Sicherung und Zweitkopie | Teilweise: Restore aus der Zweitkopie und Abdeckung beider Mandanten sind am 17.12. belegt ([Laufprotokoll](./restore-probe-lauf-2026-12.md)). Der negative `forget`-Test ist am 18.12.2026 bestanden (siehe Checkliste unten). Die vollständige Sicherungskette und die Aufbewahrung sind damit nicht erledigt. | Fabian/Infra; offene Sicherungsprüfungen nach [Offene Bedienwege](./offene-bedienwege.md) und Spec 01 im Betriebsnachweis festhalten. |
 | Req 16.3, 16.23–16.25, 16.27 – Restore-Probe und Alarm | Teilweise: Die B-Probe aus der Zweitkopie deckt beide Mandanten ab. Grenzen und nicht belegte Fälle stehen im [Laufprotokoll](./restore-probe-lauf-2026-12.md). | Fabian/Infra/QA; ergänzende erforderliche Prüfungen und Alarmierung nach Spec 01 nachweisen; 31.9 bleibt ein späteres Gate. |
-| Req 16.4–16.5, 31.5 – Überwachung und Alarmierung | Teilweise: Der Auftragsalarm ist ausgerollt; die Zustellung der Auftragsalarm-Mail und übrige noch nicht belegte Betriebsprüfungen sind offen ([Go/No-go](./go-no-go-18-12.md)). | Fabian/Infra; Zustellung und Betriebsalarmierung im [Überwachungsnachweis](./ueberwachung-stufe-b.md) belegen; bis dahin täglich manuell prüfen. |
-| Öffentliche Go-Probe | Erfolgt für den Live-Stand `c018d7366`: am 17.12. mit 21 von 21 Prüfungen bestanden ([Go/No-go](./go-no-go-18-12.md)); gilt nur bis zum nächsten Deploy. | Fabian/QA; Probe nach [Go-Probe](./go-probe.md) nach jedem weiteren Deploy wiederholen und protokollieren. Für den 18.12. siehe auch [Rauchtest-Anleitung](./rauchtest-go.md). |
+| Req 16.4–16.5, 31.5 – Überwachung und Alarmierung | Teilweise: Auftragsalarm-Testmails für beide Mandanten am 18.12. zugestellt und von Fabian bestätigt; weitere Betriebsprüfungen bleiben offen. | Fabian/Infra; übrige Betriebsalarmierung im [Überwachungsnachweis](./ueberwachung-stufe-b.md) belegen. |
+| Öffentliche Go-Probe und Rauchtest | Am 19.12. am Live-Stand `d83711989` vollständig bestanden; gilt nur bis zum nächsten Deploy. | Fabian/QA; nach jedem weiteren Deploy gemäss [Go-Probe](./go-probe.md) und [Rauchtest-Anleitung](./rauchtest-go.md) wiederholen. |
 | Req 16.6, 16.12 – Verfahren und Notfallunterlagen | Offen: Prüfung, Freigabe und Versiegelung sind nicht nachgewiesen. | Fabian; Dokumente gemäss [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) prüfen und Abschluss dokumentieren. |
 | Req 16.15, 16.17, 16.19 – Testdaten und Bereinigung | Teilweise: Das [Go/No-go](./go-no-go-18-12.md) hält fest, dass A-Volumes gelöscht sind und der A-Test-Bucket noch besteht. Ein vollständiges Inventar und der abgeschlossene Bereinigungsnachweis fehlen. | Fabian/Infra; verbleibenden Testbestand und alle Bereinigungsnachweise im Wechselprotokoll prüfen und freigeben. |
 | Spec 09 – Geschäftsjahr und Steuerjahr | Teilweise: Die Regel ist für den privaten Mandanten wirksam; der tatsächliche Jahreswechseltest bleibt offen (siehe Abschnitt «Geschäftsjahr nach Belegdatum»). | Fabian/QA; Jahreswechsel und fachliche Kriterien prüfen und im Abnahmeprotokoll nachweisen. |
-| Spec 13, Req 8.2 – Security-Abnahme 44.7 | Teilweise: Die passive Staging-Baseline ist dokumentiert (#1468). Offen bleiben Prüfliste Betrieb, SR-B12-03, SR-B13-04, SR-B14-01 und Freigabe des Abschlussberichts gemäss [Go/No-go](./go-no-go-18-12.md). | Review/Zweitlesung/Fabian; erforderliche Nachweise und Freigabe im Abschlussbericht dokumentieren. |
+| Spec 13, Req 8.2 – Security-Abnahme 44.7 | Teilweise: Baseline dokumentiert; SR-B12-03 nachgeprüft, SR-B14-01 betrieblich nachgewiesen. Offen bleiben Teile der Prüfliste, SR-B11-01/02, Alarmnachweis SR-B13-04 und Berichtsfreigabe. | Review/Zweitlesung/Fabian; erforderliche Nachweise und Freigabe im [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) dokumentieren. |
 | Aufgabe 31.8 – Go für echte Belege | Offen: Der Entscheid ist nicht erteilt; ein Go ohne echte Belege öffnet keine Eingänge. | Fabian/QA; nach Prüfung aller Pflichtnachweise gesondert im Wechselprotokoll entscheiden. |
 | Req 16.16, 16.26 – Leistungsmessung 31.6 | Offen und nach dem Start zulässig; kein Wechsel- oder Go-Gate (Entscheid 11.12.2026). | Fabian/Infra; freigegebenes Messprojekt durchführen und Messbericht gemäss [Vorbereitung Stufe B](./leistungsmessung-stufe-b.md) ablegen. |
 | Aufgabe 31.9 – spätere Restore-Probe | Offen: Die Probe erfolgt nach dem Echtbeleg-Probelauf und vor dem Bestandsimport; sie ist nicht die am 17.12. bestandene Probe. | Fabian/Infra/QA; freigegebene Gate-Kopie und Quellstufe prüfen und die Probe gemäss [Laufprotokoll](./restore-probe-lauf-2026-12.md) und Spec 01 nachweisen. |
@@ -215,10 +211,10 @@ nach dem Echtbeleg-Probelauf und vor dem Bestandsimport ist davon getrennt.
   Speicherabbruch oder kranker anderer App eingerichtet. Beleg: Messbericht und Alarmprotokoll;
   [Messanleitung Stufe A](./speichermessung-stufe-a.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md),
   [Aufgaben 31.3 und 31.5](../../.kiro/specs/01-archiv-kern/tasks.md).
-  Stufe A und Stufe B haben je ein Budget von 3040 MiB / 1.7 CPU inklusive `sftp` und Werkzeug-Dienst (Entscheid Fabian 12.12.2026); der API-Dienst
-  erhält 1024 MiB (#1202; Req 16.18, 16.30). Der zweite Messlauf mit Werkzeug-Dienst ist am 11.12.2026 bestanden,
-  er erfasste nur die Lastphase ([Messbericht](../spikes/stufe-a-speicher.md)). **Offen:** Nachweis des
-  Stufe-B-Budgets und Alarm; siehe
+  Der zweite Messlauf mit Werkzeug-Dienst ist am 11.12.2026 bestanden,
+  er erfasste nur die Lastphase ([Messbericht](../spikes/stufe-a-speicher.md)). Das Budget war bei der lesenden
+  Prüfung am 19.12. eingehalten; ein Speicherabbruch im SFTP-Dienst trat auf. #1550 behebt ihn, das Ausrollen
+  und Req 16.18 bleiben offen; ebenso der Alarmnachweis. Siehe
   [Restore-Nachweise, Werkzeug-Dienst](../abnahme/restore-probe-nachweise.md).
 - [ ] **Req 16.31 – Wiederaufbau:** Die Anleitung beschreibt den Wiederaufbau auf einer neuen VPS. Beleg:
   [docs/wiederherstellung.md](../wiederherstellung.md) und [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md).
@@ -238,7 +234,7 @@ nach dem Echtbeleg-Probelauf und vor dem Bestandsimport ist davon getrennt.
   einschliesslich der privaten Restore-Abdeckung ist für die Probe vom 17.12. im
   [Laufprotokoll](./restore-probe-lauf-2026-12.md) belegt. **Nachtrag 18.12.2026:** negativer `forget`-Test mit dem täglichen Zugang auf
   einem synthetischen Snapshot bestanden (Löschen verweigert, Bestand unverändert; Workflow «Archiv Negativtest forget»
-  im maintenance-Repo). **Offen:** weitere nicht durch diese Läufe belegte Sicherungsprüfungen; siehe [Offene Bedienwege](./offene-bedienwege.md).
+  im maintenance-Repo). Der Trockenlauf des Ausdünnens bestand. **Offen:** weitere nicht durch diese Läufe belegte Sicherungsprüfungen; siehe [Offene Bedienwege](./offene-bedienwege.md).
 - [ ] **Req 16.3, 16.23–16.25, 16.27 – Restore-Probe:** Die Wiederherstellung ist in einer Testumgebung vollständig
   durchgespielt, einschliesslich Zählvergleich nach Spec 04, 13.7 und Alarm bei rotem oder zu altem Lauf.
   Der Stufe-A-Lauf für `urinet` genügte für den Wechsel (Entscheid 16.12.). **Erledigt:** Die Stufe-B-Probe vom
@@ -262,7 +258,7 @@ nach dem Echtbeleg-Probelauf und vor dem Bestandsimport ist davon getrennt.
   [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md). **Offen:** konkreter Bedienweg für die Prüfung des
   Infra-Monitorings; siehe [Wechseldrehbuch, Schritt 12](./wechsel-stufe-b.md).
 - [ ] **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die [Probe](./go-probe.md) ausführen.
-  Sie prüft Liveness und die öffentliche Sperre der Readiness; die interne Readiness bleibt separat nachzuweisen.
+  Am 19.12. am Live-Stand `d83711989` bestanden, ebenso der Rauchtest. Die interne Readiness bleibt separat nachzuweisen.
 - [ ] **Req 16.6, 16.12 – Verfahren und Notfallunterlagen:** Die freigegebene Verfahrensbeschreibung und
   versiegelte Notfallunterlagen sind vorhanden; keine Zugangsdaten stehen im Repository. Beleg: freigegebene
   Dokumente und dokumentierte Prüfung; [Verfahrensbeschreibung](../verfahrensbeschreibung.md),
@@ -292,7 +288,10 @@ nach dem Echtbeleg-Probelauf und vor dem Bestandsimport ist davon getrennt.
   [Spec 13, Aufgaben 44.4–44.7](../../.kiro/specs/13-security-review/tasks.md).
 - [ ] **Aufgabe 31.8 – Go:** alle Punkte oben abgehakt; Ergebnis im Wechselprotokoll;
   [Wechseldrehbuch, Schritt 13](./wechsel-stufe-b.md). Bei No-go kein echter Beleg; Fabian entscheidet über
-  Stichtag und Massnahmen.
+  Stichtag und Massnahmen. Version 1.0 gilt erst mit dieser Freigabe (Entscheid Fabian 19.12.2026).
+
+**Löschung:** SR-B13-03 ist bis zur ersten Löschung echter Daten angenommen (Fabian, 19.12.2026).
+Bis das Verfahren steht, werden weder Dokumente noch Mandanten gelöscht.
 
 ### Nach dem Go
 
@@ -315,13 +314,14 @@ nach dem Echtbeleg-Probelauf und vor dem Bestandsimport ist davon getrennt.
 | 02.12.2026 | 31.1 Zielzeit für den Wiederanlauf – erledigt: ein Arbeitstag (entschieden 30.11.2026) |
 | 09.12.2026 | 31.10 eigenes Netz für Traefik und das Archiv (Infra-Repo) |
 | vor echten Belegen | Offene Nachweise zu 44.7 gemäss [Einzelvoraussetzungen](#einzelvoraussetzungen-status-zuständigkeit-und-nachweis) erbringen; die passive Staging-Baseline ist dokumentiert (#1468) |
-| nach dem Wechsel, vor echten Belegen | Die Zweitkopie und private Restore-Abdeckung sind am 17.12. belegt; verbleibende 31.4-Ergänzungen und Alarmzustellung 31.5 gemäss Laufprotokoll und Überwachungsnachweis abschliessen; bis zum Alarm täglich manuell prüfen |
+| vor echten Belegen | Die Zweitkopie und Restore-Abdeckung beider Mandanten sind am 17.12. belegt; Auftragsalarm-Testmails am 18.12. bestätigt. Verbleibende Nachweise zu 31.4 und 31.5 abschliessen. |
 | vor dem Wechsel | Übrige Wechselvoraussetzungen einschliesslich synthetischem Probelauf 29.10 abschliessen |
 | 16.12.2026 | Schreibstopp Stufe A; ab Schreibstopp keine Uploads mehr. Der Lauf 31.4 für `urinet` vom 15.12. genügt für den Wechsel |
-| 17.12.2026 | Ohne weiteren A-Deploy nach Ablauf aller Sperren und frühestens 24 Stunden seit dem letzten Upload Testbestand bereinigen, anschliessend B deployen |
-| 18.12.2026 | Geplantes Go/No-go Stufe B ohne echte Belege; echte Eingänge bleiben geschlossen |
-| Termin offen | Nach 44.7 und Behebung der hohen Befunde: aktiver Penetrationstest mit getrennter Testinstanz und menschlichem Prüfer sowie gesondertes Go 31.8 für echte Belege |
+| 17.12.2026 | Stufe B ausgerollt; Testbestand und verbleibende Bereinigungsnachweise gemäss Wechselprotokoll prüfen |
+| 18.12.2026 | Go Stufe B ohne echte Belege erteilt; echte Eingänge bleiben geschlossen |
+| Termin offen | Gesondertes Go 31.8 für echte Belege nach Erfüllung der Voraussetzungen |
 | nach gesondertem Go, vor Bestandsimport | Echtbeleg-Probelauf 30.1, danach 31.9 Restore-Probe auf Stufe B; reguläre Eingänge gemäss 30.2 |
+| nach dem Start, bis Ende März 2027 | Externer Penetrationstest auf getrennter Testinstanz (Entscheid Fabian 19.12.2026) |
 | Termin offen, auch nach Start | 31.6 Leistungsmessung |
 | 31.01.2027 | Bestand 2026 importiert (Spec 09, 30.3, 30.4) |
 
