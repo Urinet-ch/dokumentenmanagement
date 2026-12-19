@@ -22,8 +22,11 @@ aufruf() {
 }
 
 compose() {
+  local test_tsa=
+  [[ ! -f $arbeit/.restore-test-tsa ]] || test_tsa=haupt
   env -i HOME="$HOME" PATH="$PATH" ARCHIV_RESTORE_TMP="$arbeit" COMPOSE_PROJECT_NAME="$projekt" \
     ARCHIV_RESTORE_MARKIERUNG="$markierung" ARCHIV_RESTORE_QUELLSTUFE="$quellstufe" \
+    ARCHIV_RESTORE_TEST_TSA="$test_tsa" \
     docker compose --env-file /dev/null --project-name "$projekt" --file "$basis" --file "$zusatz" "$@"
 }
 
@@ -102,10 +105,11 @@ dateien_entfernen() {
     "$arbeit/secrets/keycloak_verwaltung_secret" "$arbeit/secrets/namenssperre_salz" \
     "$arbeit/secrets/s3_app_zugang_id" "$arbeit/secrets/s3_app_zugang_geheimnis" \
     "$arbeit/secrets/infomaniak_ai_token" "$arbeit/secrets/archiv_manifest_public_key" \
-    "$arbeit/secrets/archiv_manifest_key"
+    "$arbeit/secrets/archiv_manifest_key" "$arbeit/secrets/tsa_test_ca"
   rmdir -- "$arbeit/secrets"
   rm -f -- "$arbeit/entschluesselt-probe" "$arbeit/.restore-uebung" "$arbeit/.gestartet" \
-    "$arbeit/.eingespielt" "$arbeit/.quellstufe"
+    "$arbeit/.eingespielt" "$arbeit/.quellstufe" "$arbeit/.manifest-pruefung" "$arbeit/.restore-test-tsa" \
+    "$arbeit/.einspielen.log"
   rmdir -- "$arbeit"
 }
 
@@ -152,9 +156,42 @@ PY
 }
 
 kommando() {
-  # shellcheck disable=SC2016
-  compose run --rm --no-deps --pull never restore sh -c \
-    'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar "$@"' _ "$@" < /dev/null
+  if [[ ${1:-} == manifest && ${2:-} == pruefen && -f $arbeit/secrets/tsa_test_ca ]]; then
+    compose run --rm --no-deps --pull never \
+      -e QUARKUS_LOG_CONSOLE_JSON=false \
+      -e ARCHIV_TSA_DIENSTE=haupt \
+      -e ARCHIV_TSA_DIENST_HAUPT_URL=http://tsa.invalid/ \
+      -e ARCHIV_TSA_DIENST_HAUPT_POLICIES=1.2.3.4 \
+      -e ARCHIV_TSA_DIENST_HAUPT_CA=/run/secrets/tsa-test-ca.pem \
+      -e ARCHIV_TSA_DIENST_HAUPT_CRL_URL=http://tsa.invalid/crl \
+      -v "$arbeit/secrets/tsa_test_ca:/run/secrets/tsa-test-ca.pem:ro" \
+      restore sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar "$@"' _ "$@" < /dev/null
+  else
+    compose run --rm --no-deps --pull never restore sh -c \
+      'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar "$@"' _ "$@" < /dev/null
+  fi
+}
+
+restore_fehlergrund() {
+  local protokoll=${1:-}
+  if [[ -n $protokoll ]] && grep -Fq 'Wiederherstellung wegen eines Format-, Zuordnungs-, Prüf- oder Schreibfehlers abgebrochen.' \
+      "$protokoll"; then
+    printf 'Eine Datei der Sammlung ist verändert oder ungültig; verwende eine unveränderte vollständige Sammlung.'
+  elif [[ -n $protokoll ]] && grep -Fq 'Restore-Artefakt fehlt.' "$protokoll"; then
+    printf 'Eine Datei der Sammlung fehlt; stelle die vollständige Sammlung wieder her.'
+  elif [[ -n $protokoll ]] && grep -Fq 'Prüfsumme' "$protokoll"; then
+    printf 'Eine Datei der Sammlung wurde verändert; stelle die unveränderte Datei wieder her.'
+  elif [[ -n $protokoll ]] && grep -Fq 'ArtefaktlisteAbweichung' "$protokoll"; then
+    printf 'Die Sammlung ist unvollständig oder enthält zusätzliche Dateien; Index und Dateien müssen übereinstimmen.'
+  elif [[ -n $protokoll ]] && grep -Eiq 'Hash.*abweich|Prüfsumme.*abweich' "$protokoll"; then
+    printf 'Eine Datei der Sammlung wurde verändert; stelle die unveränderte Datei wieder her.'
+  elif compose logs --no-color --tail 40 restore_vorbereitung restore 2>/dev/null \
+      | grep -Eq 'ArtefaktlisteAbweichung|Artefaktliste abweichend'; then
+    printf 'Die Sammlung ist unvollständig oder enthält zusätzliche Dateien; Index und Dateien müssen übereinstimmen.'
+  elif compose logs --no-color --tail 40 restore_vorbereitung restore 2>/dev/null \
+      | grep -Eiq 'Restore-Artefakt fehlt|Prüfsumme.*abweich|Hash.*abweich'; then
+    printf 'Mindestens eine Datei in der Sammlung fehlt oder wurde verändert; stelle eine unveränderte Sammlung bereit.'
+  fi
 }
 
 [[ $# -ge 2 ]] || { aufruf >&2; exit 2; }
@@ -189,6 +226,12 @@ case "$aktion" in
     printf '%s' archiv-dev > "$arbeit/secrets/s3_app_zugang_id"
     printf '%s' archiv-dev-zugang > "$arbeit/secrets/s3_app_zugang_geheimnis"
     printf '%s' synthetisch > "$arbeit/secrets/infomaniak_ai_token"
+    if [[ -f $3/../tsa-test-ca.pem && ! -L $3/../tsa-test-ca.pem ]]; then
+      cp -- "$3/../tsa-test-ca.pem" "$arbeit/secrets/tsa_test_ca"
+      : > "$arbeit/.restore-test-tsa"
+    else
+      : > "$arbeit/secrets/tsa_test_ca"
+    fi
     schluessel=$(awk -F '\t' '$1 == "schluessel" && $2 == "-" && $3 == "-" {print $4}' "$3/index")
     [[ $schluessel =~ ^[0-9a-f]{64}$ && -f $3/$schluessel && ! -L $3/$schluessel ]] \
       || fehler 'Der Manifest-Schlüssel fehlt in der Sammlung.'
@@ -231,7 +274,15 @@ case "$aktion" in
       compose exec -T minio mc --config-dir /tmp/restore-mc mb --with-lock "ziel/$praefix$mandant" \
         < /dev/null || fehler 'Ein lokaler Übungsbucket konnte nicht angelegt werden.'
     done <<< "$mandanten"
-    compose run --rm --pull never restore || fehler 'Das Einspielen ist fehlgeschlagen; bitte aufräumen.'
+    [[ ! -e $arbeit/.einspielen.log && ! -L $arbeit/.einspielen.log ]] \
+      || fehler 'Das Einspielprotokoll ist bereits belegt.'
+    if ! compose run --rm --pull never restore 2>&1 | tee "$arbeit/.einspielen.log"; then
+      grund=$(restore_fehlergrund "$arbeit/.einspielen.log")
+      rm -f -- "$arbeit/.einspielen.log"
+      [[ -z $grund ]] || fehler "$grund Bitte aufräumen."
+      fehler 'Das Einspielen ist fehlgeschlagen; Details prüfen und bitte aufräumen.'
+    fi
+    rm -f -- "$arbeit/.einspielen.log"
     : > "$arbeit/.eingespielt"
     printf 'Einspielen abgeschlossen; die gesonderte Prüfung steht noch aus.\n'
     ;;
@@ -255,8 +306,28 @@ case "$aktion" in
       if [[ -n $von || -n $bis ]]; then
         [[ $von =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && $bis =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
           || fehler 'Der Manifestzeitraum ist ungültig.'
-        kommando manifest pruefen "$von" "$bis" --mandant "$mandant" \
-          || fehler "Die Manifeste für Mandant $mandant sind ungültig."
+        if kommando manifest pruefen "$von" "$bis" --mandant "$mandant" \
+            > "$arbeit/.manifest-pruefung" 2>&1; then
+          printf 'Mandant %s: Manifeste gültig.\n' "$mandant"
+        else
+          python3 - "$arbeit/.manifest-pruefung" <<'PY'
+import json
+import sys
+
+hinweise = []
+with open(sys.argv[1], encoding="utf-8") as protokoll:
+    for zeile in protokoll:
+        try:
+            meldung = json.loads(zeile).get("message", "")
+        except json.JSONDecodeError:
+            meldung = zeile.strip()
+        if any(wort in meldung for wort in ("FEHLER", "Ergebnis:", "Zeitstempel", "Manifest")):
+            hinweise.append(meldung)
+for meldung in hinweise[-12:]:
+    print(meldung, file=sys.stderr)
+PY
+          fehler "Die Manifeste für Mandant $mandant sind ungültig."
+        fi
       else
         printf 'Mandant %s: Keine Manifeste vorhanden.\n' "$mandant"
       fi

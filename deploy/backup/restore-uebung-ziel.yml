@@ -17,10 +17,17 @@ services:
   api_restore:
     labels: *uebungsmarkierung
     environment:
+      ARCHIV_TSA_DIENSTE: ${ARCHIV_RESTORE_TEST_TSA:-}
+      ARCHIV_TSA_DIENST_HAUPT_URL: http://tsa.invalid/
+      ARCHIV_TSA_DIENST_HAUPT_POLICIES: "1.2.3.4"
+      ARCHIV_TSA_DIENST_HAUPT_CA: /run/secrets/tsa_test_ca
+      ARCHIV_TSA_DIENST_HAUPT_CRL_URL: http://tsa.invalid/crl
       QUARKUS_SCHEDULER_ENABLED: "false"
       QUARKUS_MAILER_MOCK: "true"
       ARCHIV_KI_STUB: "true"
       ARCHIV_MAIL_INTERVALL: "off"
+    secrets:
+      - tsa_test_ca
   restore_auth:
     labels: *uebungsmarkierung
     mem_limit: 512m

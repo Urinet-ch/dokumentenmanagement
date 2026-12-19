@@ -43,6 +43,17 @@ class RestoreUebungTest(unittest.TestCase):
         self.assertFalse(self.arbeit.exists())
         self.assertTrue((self.sammlung / "index").is_file())
 
+    def test_vorbereiten_uebernimmt_synthetische_test_ca(self):
+        test_ca = self.sammlung.parent / "tsa-test-ca.pem"
+        test_ca.write_text("synthetische Test-CA\n", encoding="utf-8")
+        ergebnis = self.aufruf("vorbereiten", self.arbeit, self.sammlung, "A")
+        self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+        self.assertEqual((self.arbeit / "secrets/tsa_test_ca").read_text(encoding="utf-8"),
+                         test_ca.read_text(encoding="utf-8"))
+        self.assertTrue((self.arbeit / ".restore-test-tsa").is_file())
+        ergebnis = self.aufruf("aufraeumen", self.arbeit)
+        self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+
     def test_ungueltiger_index_hinterlaesst_keine_arbeitsdateien(self):
         (self.sammlung / "index").write_text("ungueltig\n", encoding="utf-8")
         ergebnis = self.aufruf("vorbereiten", self.arbeit, self.sammlung, "A")

@@ -222,7 +222,7 @@ class SicherungPaketRoundtripTest {
             assertThat(mandant.bucket()).isEqualTo(mandantCode.bucket(QUELL_PRAEFIX));
 
             UUID id = UUID.randomUUID();
-            String originalKey = "archiv/2026/" + id + "/original.pdf";
+            String originalKey = "archiv/2026/" + id + "/1-original.pdf";
             String pdfaKey = "archiv/2026/" + id + "/pdfa.pdf";
             Instant archiviert = Instant.now();
             boolean stufeB = quellstufeB();
