@@ -94,7 +94,7 @@ ist nicht freigegeben, die Bedingungen und der Taskhaken bleiben offen.
 [Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md),
 [Tasks 44.6/44.7](../.kiro/specs/13-security-review/tasks.md).
 
-### A. Vor dem Go Stufe B ohne echte Belege
+### A. Wechsel auf Stufe B ohne echte Belege und verbleibende Nachweise
 
 | Voraussetzung | Aufgabe | Status und Beleg | Termin |
 |---|---|---|---|
@@ -159,8 +159,8 @@ Registerabgleich und Restpunkte bleiben gemäss
 ### B. Vor echten Belegen und vor dem Import des Bestands
 
 Ein Stufe-B-Go ohne echte Belege hebt diese Gates nicht auf. Echte Belege
-bleiben bis zur gesonderten Freigabe geschlossen; danach gelten 31.8 und die
-Abhängigkeiten der Specs.
+bleiben bis zur gesonderten Freigabe nach 31.8 ausgeschlossen; die weiteren
+Abhängigkeiten der Specs gelten danach weiter.
 
 | Voraussetzung | Aufgabe | Status und Beleg |
 |---|---|---|
@@ -226,8 +226,8 @@ Die damalige Zählung ergab 294 erledigte und 107 offene Checkboxen; die Merges 
 keine offenen Betriebsnachweise.
 
 Am 17.12. wurden #1467, #1477, #1478, #1479, #1481, #1483, #1485, #1486,
-#1488 und #1490 gemergt. #1486 ist mit dem dritten Deploy ausgerollt; #1490
-ist noch nicht deployt.
+#1488 und #1490 gemergt. #1486 war mit dem dritten Deploy ausgerollt; #1490
+war am 17.12. noch nicht deployt.
 #1488 enthält die zugehörige Ausnahme zu Spec 05; die private KI-Freigabe
 wurde am 17.12. gesetzt. Kein Merge ersetzt einen Betriebsnachweis; Taskhaken
 bleiben unverändert.
