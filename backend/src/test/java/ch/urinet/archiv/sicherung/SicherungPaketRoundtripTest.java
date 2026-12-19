@@ -111,10 +111,7 @@ class SicherungPaketRoundtripTest {
     private static final List<String> MANDANTEN = restoreMandanten();
     private static final String MANIFEST = "manifest/2026-01-01.json";
     private static final LocalDate MANIFEST_DATUM = LocalDate.of(2026, 1, 1);
-    private static final byte[] ORIGINAL = ("%PDF-1.4\n% synthetisches Original\n"
-            + "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
-            + "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n%%EOF\n")
-            .getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] ORIGINAL = synthetischesPdf("synthetisches Original");
     private static final byte[] PDFA = ("%PDF-1.4\n% synthetische PDF/A-Arbeitsfassung\n"
             + "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
             + "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n%%EOF\n")
@@ -347,8 +344,26 @@ class SicherungPaketRoundtripTest {
     }
 
     private static byte[] testOriginal(String merkmal) {
-        return (new String(ORIGINAL, StandardCharsets.US_ASCII) + "\n% " + merkmal + "\n")
+        return ("%PDF-1.4\n% synthetisches Dokument " + merkmal + "\n"
+                + "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+                + "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n%%EOF\n")
                 .getBytes(StandardCharsets.US_ASCII);
+    }
+
+    private static byte[] synthetischesPdf(String beschreibung) {
+        byte[] kopf = ("%PDF-1.4\n% " + beschreibung + "\n"
+                + "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+                + "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n")
+                .getBytes(StandardCharsets.US_ASCII);
+        byte[] kommentar = "% synthetische Restore-Fixture\n".getBytes(StandardCharsets.US_ASCII);
+        byte[] ende = "%%EOF\n".getBytes(StandardCharsets.US_ASCII);
+        ByteArrayOutputStream inhalt = new ByteArrayOutputStream(2 * 1024 * 1024);
+        inhalt.writeBytes(kopf);
+        while (inhalt.size() + kommentar.length + ende.length < 2 * 1024 * 1024) {
+            inhalt.writeBytes(kommentar);
+        }
+        inhalt.writeBytes(ende);
+        return inhalt.toByteArray();
     }
 
     @Test

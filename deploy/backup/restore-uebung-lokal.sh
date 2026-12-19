@@ -255,7 +255,10 @@ start_dienste() {
 # Nur PostgreSQL und MinIO veröffentlichen einen Port an 127.0.0.1 (Netz «hostzugang»).
 dienstport() {
   local adresse port
-  adresse=$(compose port "$1" "$2") || fehler "Compose-Port von $1 konnte nicht gelesen werden."
+  if ! adresse=$(compose port "$1" "$2"); then
+    [[ $1 != minio ]] || compose logs --no-color --tail 20 minio >&2 || true
+    fehler "Compose-Port von $1 konnte nicht gelesen werden."
+  fi
   port=${adresse##*:}
   if [[ ! $port =~ ^[0-9]+$ ]] || (( port <= 0 )); then
     fehler "Compose-Port von $1 fehlt (Antwort: ${adresse:-leer})."
@@ -379,6 +382,7 @@ simuliere_probe_gate() {
     || fehler "Lauf-Manifest und verschlüsselte Sicherungsartefakte sind unvollständig."
 
   : > "$temp/entschluesselt-probe/index"
+  mkdir -p "$temp/klartext/kette"
   while IFS=$'\t' read -r art mandant position hash extra; do
     [[ -n $art && -n $mandant && -n $position && -z ${extra:-} \
       && $hash =~ ^[0-9a-f]{64}$ ]] || fehler "Lauf-Manifest enthält eine ungültige Artefaktzeile."
@@ -392,6 +396,16 @@ simuliere_probe_gate() {
     age --decrypt --identity "$temp/probe.agekey" \
       --output "$temp/entschluesselt-probe/$hash" "$quelllauf/$dateiname"
     chmod 444 "$temp/entschluesselt-probe/$hash"
+    case "$art" in
+      db) klartext_datei="$temp/klartext/archiv.dump" ;;
+      keycloak) klartext_datei="$temp/klartext/keycloak.dump" ;;
+      realm) klartext_datei="$temp/klartext/keycloak-realm.tar" ;;
+      schluessel) klartext_datei="$temp/klartext/manifest.key" ;;
+      inventar) klartext_datei="$temp/klartext/inventar-$mandant.jsonl" ;;
+      bucket) klartext_datei="$temp/klartext/kette/$mandant-$position.bin" ;;
+      *) fehler "Unbekannte Artefaktart im Lauf-Manifest." ;;
+    esac
+    cp -- "$temp/entschluesselt-probe/$hash" "$klartext_datei"
     printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$position" "$hash" \
       >> "$temp/entschluesselt-probe/index"
     ((zeilen += 1))
@@ -407,14 +421,20 @@ probe_sammlung_exportieren() {
   local ziel=${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-}
   [[ -n $ziel ]] || return 0
   [[ $ziel != / && ! -L $ziel ]] || fehler "Exportverzeichnis der Restore-Probe ist ungültig."
-  mkdir -p "$ziel/sammlung" "$ziel/secrets"
-  cp -R "$temp/entschluesselt-probe/." "$ziel/sammlung/"
+  [[ ! -e $ziel/lauf && ! -e $ziel/klartext && ! -e $ziel/images ]] \
+    || fehler "Das Exportverzeichnis enthält bereits Restore-Dateien."
+  mkdir -p "$ziel/lauf" "$ziel/klartext" "$ziel/secrets"
+  cp -R "$lauf/." "$ziel/lauf/"
+  cp -R "$temp/klartext/." "$ziel/klartext/"
   cp "$temp/secrets/keycloak_admin" "$ziel/secrets/keycloak_admin"
   cp "$temp/tsa-test-ca.pem" "$ziel/tsa-test-ca.pem"
-  chmod 700 "$ziel" "$ziel/sammlung" "$ziel/secrets"
-  chmod 444 "$ziel/sammlung/"* "$ziel/secrets/keycloak_admin"
+  chmod 700 "$ziel" "$ziel/lauf" "$ziel/klartext" "$ziel/secrets"
+  chmod -R a-w "$ziel/lauf" "$ziel/klartext"
+  chmod 444 "$ziel/secrets/keycloak_admin"
   [[ -n ${ARCHIV_RESTORE_PROBE_API_IMAGE:-} && -n ${ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE:-} ]] \
     || fehler "Eigene Image-Tags für den Probe-Export fehlen."
+  local zielprojekt=${ARCHIV_RESTORE_UEBUNG_PROJEKT:-archiv-restore-uebung}
+  [[ $zielprojekt =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]] || fehler "Name des Restore-Projekts ist ungültig."
   for image in "$ARCHIV_RESTORE_PROBE_API_IMAGE" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"; do
     if docker image inspect "$image" >/dev/null 2>&1; then
       fehler "Image-Tag für den Probe-Export ist bereits belegt: $image"
@@ -424,7 +444,9 @@ probe_sammlung_exportieren() {
     || fehler "Die Image-Tags für den Probe-Export müssen verschieden sein."
   docker image tag "$api_image" "$ARCHIV_RESTORE_PROBE_API_IMAGE"
   docker image tag "$keycloak_image" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"
-  bericht OK "Synthetische Sammlung und lokale Probe-Images exportiert" "$((SECONDS))"
+  bash "$repo_root/tools/restore_uebung_images.sh" export "$ziel/images" "$zielprojekt" \
+    "$ARCHIV_RESTORE_PROBE_API_IMAGE" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"
+  bericht OK "Synthetischer Lauf, Klartexte und geprüfte Image-Dateien exportiert" "$((SECONDS))"
 }
 
 probe_gate_start() {
@@ -563,16 +585,24 @@ fi
 erwartet_geloescht=${ARCHIV_RESTORE_UEBUNG_ERWARTET_GELOESCHT:-2}
 [[ $erwartet_geloescht == 2 || $erwartet_geloescht == 3 ]] \
   || fehler "Erwartung für gelöschte Versionen ist ungültig."
-if ! jq -s -R -e --argjson geloescht "$erwartet_geloescht" '
+restore_zaehler=$(python3 - "$erwartet_geloescht" "${mandanten[@]}" <<'PY'
+import json
+import sys
+
+geloescht = int(sys.argv[1])
+print(json.dumps([geloescht if mandant == "urinet" else 0 for mandant in sorted(sys.argv[2:])]))
+PY
+)
+if ! jq -s -R -e --argjson erwartet "$restore_zaehler" --argjson anzahl "${#mandanten[@]}" '
   [split("\n")[] | fromjson? | select(type == "object")] as $berichte |
   [$berichte[] | select(has("seitherGeloescht"))] as $restore |
   [$berichte[] | select(has("dokumentIds") and has("zaehler"))] as $sperren |
   [$berichte[] | select(has("laufId") and has("zaehler"))] as $prueflaeufe |
-  ($restore | length == 3) and
-  ([$restore[].seitherGeloescht] == [0, $geloescht, 0]) and
+  ($restore | length == $anzahl) and
+  ([$restore[].seitherGeloescht] == $erwartet) and
   (all($restore[]; .abweichend == 0 and .ueberzaehlig == 0 and .fehlendInKette == 0)) and
-  ($sperren | length == 3) and (all($sperren[]; all(.zaehler[]; . == 0))) and
-  ($prueflaeufe | length == 3) and (all($prueflaeufe[]; .zaehler.abweichungen == 0))
+  ($sperren | length == $anzahl) and (all($sperren[]; all(.zaehler[]; . == 0))) and
+  ($prueflaeufe | length == $anzahl) and (all($prueflaeufe[]; .zaehler.abweichungen == 0))
 ' "$temp/probe-restore.log" >/dev/null; then
   jq -s -R -c '
     [split("\n")[] | fromjson? | select(type == "object") |

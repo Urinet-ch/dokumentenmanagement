@@ -10,6 +10,9 @@ services:
     labels: *uebungsmarkierung
     networks: !override [intern]
     ports: !reset []
+  minio_daten_vorbereiten:
+    labels: *uebungsmarkierung
+    networks: !override [intern]
   kc:
     profiles: [quelle-deaktiviert]
   api:
@@ -91,5 +94,9 @@ networks:
   hostzugang: !reset null
 
 volumes:
+  postgres_daten:
+    labels: *uebungsmarkierung
+  minio_daten:
+    labels: *uebungsmarkierung
   restore_sammlung:
     labels: *uebungsmarkierung

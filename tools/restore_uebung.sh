@@ -4,7 +4,7 @@ umask 077
 trap 'printf "NICHT BESTANDEN: Der Schritt wurde unerwartet abgebrochen.\n" >&2' ERR
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-projekt=archiv-restore-uebung
+projekt=${ARCHIV_RESTORE_UEBUNG_PROJEKT:-archiv-restore-uebung}
 sperre="$root/.restore-uebung.lock"
 basis="$root/deploy/backup/test/restore-compose.yml"
 zusatz="$root/deploy/backup/restore-uebung-ziel.yml"
@@ -15,7 +15,7 @@ fehler() {
 }
 
 aufruf() {
-  printf 'Aufruf: bash tools/restore_uebung.sh vorbereiten <neues Arbeitsverzeichnis> <Sammlung> <A|B>\n'
+  printf 'Aufruf: bash tools/restore_uebung.sh vorbereiten <neues Arbeitsverzeichnis> <ausgewählter Lauf> <klartext/> <A|B>\n'
   printf '        bash tools/restore_uebung.sh einspielen <Arbeitsverzeichnis>\n'
   printf '        bash tools/restore_uebung.sh pruefen <Arbeitsverzeichnis>\n'
   printf '        bash tools/restore_uebung.sh aufraeumen <Arbeitsverzeichnis>\n'
@@ -54,11 +54,11 @@ konfiguration_pruefen() {
 import json, sys
 from urllib.parse import urlsplit
 c = json.load(sys.stdin)
-assert c["name"] == "archiv-restore-uebung"
+assert c["name"] == sys.argv[1]
 networks = c["networks"]
 assert networks and all(n.get("internal") is True for n in networks.values())
 for name, service in c["services"].items():
-    assert service.get("labels", {}).get("ch.urinet.restore-uebung") == sys.argv[1], name
+    assert service.get("labels", {}).get("ch.urinet.restore-uebung") == sys.argv[2], name
     assert not service.get("ports"), name
     assert not service.get("privileged", False), name
     assert set(service.get("networks", {})) <= set(networks), name
@@ -71,7 +71,7 @@ for name, service in c["services"].items():
         assert env["ARCHIV_ABLAGE_BUCKET_PRAEFIX"] == "urinet-archiv-p-", name
     if "ARCHIV_STUFE" in env:
         assert env["ARCHIV_STUFE"] == "P", name
-' "$markierung" 2>/dev/null || fehler 'Die Zielkonfiguration ist nicht vollständig abgeschottet.'
+' "$projekt" "$markierung" || fehler 'Die Zielkonfiguration ist nicht vollständig abgeschottet.'
 }
 
 ressourcen_pruefen() {
@@ -99,37 +99,54 @@ ressourcen_pruefen() {
 }
 
 dateien_entfernen() {
-  rm -f -- "$arbeit/secrets/postgres_password" "$arbeit/secrets/archiv_db_owner" \
-    "$arbeit/secrets/archiv_db_app" "$arbeit/secrets/archiv_api_token_pepper" \
-    "$arbeit/secrets/keycloak_db" "$arbeit/secrets/keycloak_admin" \
-    "$arbeit/secrets/keycloak_verwaltung_secret" "$arbeit/secrets/namenssperre_salz" \
-    "$arbeit/secrets/s3_app_zugang_id" "$arbeit/secrets/s3_app_zugang_geheimnis" \
-    "$arbeit/secrets/infomaniak_ai_token" "$arbeit/secrets/archiv_manifest_public_key" \
-    "$arbeit/secrets/archiv_manifest_key" "$arbeit/secrets/tsa_test_ca"
-  rmdir -- "$arbeit/secrets"
-  rm -f -- "$arbeit/entschluesselt-probe" "$arbeit/.restore-uebung" "$arbeit/.gestartet" \
+  if [[ -d $arbeit/secrets && ! -L $arbeit/secrets ]]; then
+    rm -f -- "$arbeit/secrets/postgres_password" "$arbeit/secrets/archiv_db_owner" \
+      "$arbeit/secrets/archiv_db_app" "$arbeit/secrets/archiv_api_token_pepper" \
+      "$arbeit/secrets/keycloak_db" "$arbeit/secrets/keycloak_admin" \
+      "$arbeit/secrets/keycloak_verwaltung_secret" "$arbeit/secrets/namenssperre_salz" \
+      "$arbeit/secrets/s3_app_zugang_id" "$arbeit/secrets/s3_app_zugang_geheimnis" \
+      "$arbeit/secrets/infomaniak_ai_token" "$arbeit/secrets/archiv_manifest_public_key" \
+      "$arbeit/secrets/archiv_manifest_key" "$arbeit/secrets/tsa_test_ca"
+    rmdir -- "$arbeit/secrets"
+  fi
+  if [[ -d $arbeit/entschluesselt-probe && ! -L $arbeit/entschluesselt-probe ]]; then
+    rm -rf -- "$arbeit/entschluesselt-probe"
+  fi
+  rm -f -- "$arbeit/.restore-uebung" "$arbeit/.gestartet" \
+    "$arbeit/.vorbereitung-abgeschlossen" "$arbeit/.datenumfang" \
     "$arbeit/.eingespielt" "$arbeit/.quellstufe" "$arbeit/.manifest-pruefung" "$arbeit/.restore-test-tsa" \
-    "$arbeit/.einspielen.log"
-  rmdir -- "$arbeit"
+    "$arbeit/.einspielen.log" "$arbeit/.prueflauf-pruefung" "$arbeit/.anmeldung-pruefung"
 }
 
 abbruch_vorbereitung() {
-  dateien_entfernen
   if [[ ${sperre_eigen:-0} == 1 ]]; then
+    dateien_entfernen
+    [[ ! -d $arbeit ]] || rmdir -- "$arbeit"
     rm -f -- "$sperre/markierung"
+    rm -f -- "$sperre/arbeitsverzeichnis"
     rmdir -- "$sperre"
   fi
 }
 
 markierung_laden() {
-  [[ -f $arbeit/.restore-uebung && ! -L $arbeit/.restore-uebung && -f $sperre/markierung ]] \
+  [[ -f $sperre/markierung && ! -L $sperre/markierung \
+    && -f $sperre/arbeitsverzeichnis && ! -L $sperre/arbeitsverzeichnis ]] \
     || fehler 'Das Arbeitsverzeichnis gehört nicht zu dieser Übung.'
-  markierung=$(< "$arbeit/.restore-uebung")
-  [[ $markierung =~ ^[0-9a-f]{64}$ && $(< "$sperre/markierung") == "$markierung" ]] \
+  markierung=$(< "$sperre/markierung")
+  [[ $markierung =~ ^[0-9a-f]{64}$ && $(< "$sperre/arbeitsverzeichnis") == "$arbeit" ]] \
     || fehler 'Die Übungsmarkierung ist ungültig.'
-  [[ -f $arbeit/.quellstufe && ! -L $arbeit/.quellstufe ]] || fehler 'Die Quellstufe fehlt.'
-  quellstufe=$(< "$arbeit/.quellstufe")
-  [[ $quellstufe == A || $quellstufe == B ]] || fehler 'Die Quellstufe ist ungültig.'
+  if [[ -f $arbeit/.restore-uebung && ! -L $arbeit/.restore-uebung ]]; then
+    [[ $(< "$arbeit/.restore-uebung") == "$markierung" ]] || fehler 'Die Übungsmarkierung ist ungültig.'
+  elif [[ -e $arbeit/.restore-uebung || -L $arbeit/.restore-uebung ]]; then
+    fehler 'Die Übungsmarkierung ist ungültig.'
+  fi
+  [[ -f $arbeit/.vorbereitung-abgeschlossen && ! -L $arbeit/.vorbereitung-abgeschlossen ]] \
+    || unvollstaendige_vorbereitung=1
+  if [[ ${unvollstaendige_vorbereitung:-0} == 0 ]]; then
+    [[ -f $arbeit/.quellstufe && ! -L $arbeit/.quellstufe ]] || fehler 'Die Quellstufe fehlt.'
+    quellstufe=$(< "$arbeit/.quellstufe")
+    [[ $quellstufe == A || $quellstufe == B ]] || fehler 'Die Quellstufe ist ungültig.'
+  fi
 }
 
 mandanten_lesen() {
@@ -195,30 +212,40 @@ restore_fehlergrund() {
 }
 
 [[ $# -ge 2 ]] || { aufruf >&2; exit 2; }
+[[ $projekt =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]] || fehler 'Der Name des Restore-Projekts ist ungültig.'
 aktion=$1
 arbeit=$2
 [[ $arbeit == /* && $arbeit != / && ! -L $arbeit ]] || fehler 'Ein absoluter Arbeitsverzeichnispfad ohne Symlink ist nötig.'
+eltern=$(cd -- "$(dirname -- "$arbeit")" && pwd -P) || fehler 'Das Elternverzeichnis ist nicht verfügbar.'
+arbeitsname=${arbeit##*/}
+[[ $arbeitsname != . && $arbeitsname != .. ]] || fehler 'Das Arbeitsverzeichnis ist ungültig.'
+arbeit="$eltern/$arbeitsname"
 
 case "$aktion" in
   vorbereiten)
-    [[ $# == 4 && -d $3 && ! -L $3 && -f $3/index && ! -L $3/index ]] \
-      || fehler 'Eine lesbare Sammlung mit Index und Quellstufe ist nötig.'
-    quellstufe=$4
+    [[ $# == 5 && -d $3 && ! -L $3 && -d $4 && ! -L $4 ]] \
+      || fehler 'Ein ausgewählter Lauf, ein Klartextordner und eine Quellstufe sind nötig.'
+    quellstufe=$5
     [[ $quellstufe == A || $quellstufe == B ]] || fehler 'Die Quellstufe muss A oder B sein.'
     [[ ! -e $arbeit ]] || fehler 'Das Arbeitsverzeichnis existiert bereits.'
     for programm in docker python3 openssl; do
       command -v "$programm" >/dev/null || fehler "Voraussetzung fehlt: $programm."
     done
+    [[ $(uname -s) == Darwin ]] || fehler 'Die lokale Restore-Übung muss auf macOS ausgeführt werden.'
     kontext_pruefen
-    mkdir -m 700 -- "$arbeit"
-    mkdir -m 700 -- "$arbeit/secrets"
-    trap 'abbruch_vorbereitung' EXIT
     mkdir -m 700 -- "$sperre" || fehler 'Eine andere Restore-Übung ist bereits reserviert.'
     sperre_eigen=1
+    trap 'abbruch_vorbereitung' EXIT
     markierung=$(openssl rand -hex 32)
     printf '%s\n' "$markierung" > "$sperre/markierung"
+    printf '%s\n' "$arbeit" > "$sperre/arbeitsverzeichnis"
+    mkdir -m 700 -- "$arbeit"
+    printf '%s\n' "$markierung" > "$arbeit/.restore-uebung"
+    mkdir -m 700 -- "$arbeit/secrets" "$arbeit/entschluesselt-probe"
     projekt_frei
-    ln -s -- "$(cd -- "$3" && pwd -P)" "$arbeit/entschluesselt-probe"
+    bytes=$(python3 "$root/tools/restore_uebung_sammlung.py" "$3" "$4" \
+      "$arbeit/entschluesselt-probe" "$quellstufe") || fehler 'Der ausgewählte Lauf konnte nicht als Restore-Sammlung vorbereitet werden.'
+    [[ $bytes =~ ^[0-9]+$ ]] || fehler 'Der benötigte Speicherplatz konnte nicht geprüft werden.'
     for name in postgres_password archiv_db_owner archiv_db_app archiv_api_token_pepper keycloak_db keycloak_admin \
         keycloak_verwaltung_secret namenssperre_salz; do
       openssl rand -hex 32 > "$arbeit/secrets/$name"
@@ -226,38 +253,52 @@ case "$aktion" in
     printf '%s' archiv-dev > "$arbeit/secrets/s3_app_zugang_id"
     printf '%s' archiv-dev-zugang > "$arbeit/secrets/s3_app_zugang_geheimnis"
     printf '%s' synthetisch > "$arbeit/secrets/infomaniak_ai_token"
-    if [[ -f $3/../tsa-test-ca.pem && ! -L $3/../tsa-test-ca.pem ]]; then
-      cp -- "$3/../tsa-test-ca.pem" "$arbeit/secrets/tsa_test_ca"
+    if [[ -f $4/../tsa-test-ca.pem && ! -L $4/../tsa-test-ca.pem ]]; then
+      cp -- "$4/../tsa-test-ca.pem" "$arbeit/secrets/tsa_test_ca"
       : > "$arbeit/.restore-test-tsa"
     else
       : > "$arbeit/secrets/tsa_test_ca"
     fi
-    schluessel=$(awk -F '\t' '$1 == "schluessel" && $2 == "-" && $3 == "-" {print $4}' "$3/index")
-    [[ $schluessel =~ ^[0-9a-f]{64}$ && -f $3/$schluessel && ! -L $3/$schluessel ]] \
+    schluessel=$(awk -F '\t' '$1 == "schluessel" && $2 == "-" && $3 == "-" {print $4}' \
+      "$arbeit/entschluesselt-probe/index")
+    [[ $schluessel =~ ^[0-9a-f]{64}$ && -f $arbeit/entschluesselt-probe/$schluessel \
+      && ! -L $arbeit/entschluesselt-probe/$schluessel ]] \
       || fehler 'Der Manifest-Schlüssel fehlt in der Sammlung.'
-    openssl pkey -in "$3/$schluessel" -pubout -out "$arbeit/secrets/archiv_manifest_public_key" 2>/dev/null \
+    openssl pkey -in "$arbeit/entschluesselt-probe/$schluessel" -pubout \
+      -out "$arbeit/secrets/archiv_manifest_public_key" 2>/dev/null \
       || fehler 'Der Manifest-Schlüssel ist nicht lesbar.'
-    cp -- "$3/$schluessel" "$arbeit/secrets/archiv_manifest_key"
+    cp -- "$arbeit/entschluesselt-probe/$schluessel" "$arbeit/secrets/archiv_manifest_key"
     chmod 444 "$arbeit"/secrets/*
     konfiguration_pruefen
-    printf '%s\n' "$markierung" > "$arbeit/.restore-uebung"
     printf '%s\n' "$quellstufe" > "$arbeit/.quellstufe"
+    printf '%s\n' "$bytes" > "$arbeit/.datenumfang"
+    : > "$arbeit/.vorbereitung-abgeschlossen"
     trap - EXIT
     printf 'Vorbereitung abgeschlossen.\n'
     ;;
   einspielen)
     [[ $# == 2 ]] || { aufruf >&2; exit 2; }
     markierung_laden
-    [[ ! -e $arbeit/.gestartet ]] || fehler 'Übung bereits gestartet; zuerst aufräumen.'
+    [[ ${unvollstaendige_vorbereitung:-0} == 0 ]] \
+      || fehler 'Die Vorbereitung wurde unterbrochen; bitte aufräumen und neu beginnen.'
+    [[ ! -e $arbeit/.gestartet ]] || fehler 'Übung bereits gestartet; bitte aufräumen und neu beginnen.'
     kontext_pruefen
     konfiguration_pruefen
     projekt_frei
+    [[ -f $arbeit/.datenumfang && ! -L $arbeit/.datenumfang ]] \
+      || fehler 'Der vorbereitete Datenumfang fehlt; bitte aufräumen und neu beginnen.'
+    bytes=$(< "$arbeit/.datenumfang")
+    [[ $bytes =~ ^[0-9]+$ ]] || fehler 'Der vorbereitete Datenumfang ist ungültig; bitte aufräumen und neu beginnen.'
+    docker_speicher=$(env -i HOME="$HOME" PATH="$PATH" docker info --format '{{.MemTotal}}') \
+      || fehler 'Der Docker-Arbeitsspeicher konnte nicht geprüft werden.'
+    [[ $docker_speicher =~ ^[0-9]+$ ]] && (( docker_speicher >= 4294967296 )) \
+      || fehler 'Docker benötigt mindestens 4 GiB Arbeitsspeicher für diese Übung.'
     mandanten=$(mandanten_lesen) || fehler 'Die Mandanten im Restore-Index konnten nicht gelesen werden.'
     konfig=$(compose config --format json)
     endpoint=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["restore"]["environment"]["QUARKUS_S3_ENDPOINT_OVERRIDE"])' <<< "$konfig")
     praefix=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["restore"]["environment"]["ARCHIV_ABLAGE_BUCKET_PRAEFIX"])' <<< "$konfig")
     : > "$arbeit/.gestartet"
-    compose up -d --no-build --pull never minio || fehler 'Der lokale Objektspeicher konnte nicht gestartet werden.'
+    compose up -d --no-build --pull never db minio || fehler 'Datenbank und Objektspeicher konnten nicht gestartet werden.'
     bereit=0
     for ((versuch = 0; versuch < 60; versuch++)); do
       # shellcheck disable=SC2016
@@ -270,19 +311,30 @@ case "$aktion" in
       sleep 2
     done
     [[ $bereit == 1 ]] || fehler 'Der lokale Objektspeicher wurde nicht bereit.'
+    freier_docker_speicher=$(compose exec -T minio df -Pk /tmp/daten 2>/dev/null | awk 'NR == 2 {print $4}')
+    [[ $freier_docker_speicher =~ ^[0-9]+$ ]] \
+      || fehler 'Der freie Speicher des Docker-Volumes konnte nicht geprüft werden.'
+    benoetigt_kb=$(( (bytes * 3 / 1024) + 2097152 ))
+    (( freier_docker_speicher >= benoetigt_kb )) \
+      || fehler 'Im Docker-Volume fehlt freier Speicher; bitte Platz schaffen und neu beginnen.'
     while IFS= read -r mandant; do
       compose exec -T minio mc --config-dir /tmp/restore-mc mb --with-lock "ziel/$praefix$mandant" \
         < /dev/null || fehler 'Ein lokaler Übungsbucket konnte nicht angelegt werden.'
     done <<< "$mandanten"
     [[ ! -e $arbeit/.einspielen.log && ! -L $arbeit/.einspielen.log ]] \
       || fehler 'Das Einspielprotokoll ist bereits belegt.'
-    if ! compose run --rm --pull never restore 2>&1 | tee "$arbeit/.einspielen.log"; then
-      grund=$(restore_fehlergrund "$arbeit/.einspielen.log")
+    if compose run --rm --pull never restore > "$arbeit/.einspielen.log" 2>&1; then
       rm -f -- "$arbeit/.einspielen.log"
+    else
+      status=$?
+      grund=$(restore_fehlergrund "$arbeit/.einspielen.log")
+      if [[ $status == 137 ]] || grep -Eiq 'exit code 137|signal: killed|oomkilled' "$arbeit/.einspielen.log"; then
+        grund='Docker hat den Einspiel-Container wegen Speichermangels beendet; die Speicher- und Platzanforderungen erhöhen.'
+      fi
       [[ -z $grund ]] || fehler "$grund Bitte aufräumen."
+      tail -n 8 "$arbeit/.einspielen.log" >&2 || true
       fehler 'Das Einspielen ist fehlgeschlagen; Details prüfen und bitte aufräumen.'
     fi
-    rm -f -- "$arbeit/.einspielen.log"
     : > "$arbeit/.eingespielt"
     printf 'Einspielen abgeschlossen; die gesonderte Prüfung steht noch aus.\n'
     ;;
@@ -296,8 +348,13 @@ case "$aktion" in
     ressourcen_pruefen
     mandanten=$(mandanten_lesen) || fehler 'Die Mandanten im Restore-Index konnten nicht gelesen werden.'
     while IFS= read -r mandant; do
-      kommando sicherung prueflauf --mandant "$mandant" \
-        || fehler "Der Prüflauf für Mandant $mandant ist fehlgeschlagen."
+      if kommando sicherung prueflauf --mandant "$mandant" \
+          > "$arbeit/.prueflauf-pruefung" 2>&1; then
+        rm -f -- "$arbeit/.prueflauf-pruefung"
+      else
+        tail -n 8 "$arbeit/.prueflauf-pruefung" >&2 || true
+        fehler "Der Prüflauf für Mandant $mandant ist fehlgeschlagen."
+      fi
       schema="m_${mandant//-/_}"
       zeitraum=$(compose exec -T db psql --no-password -U postgres -d archiv_restore -At \
         -c "select min(datum), max(datum) from \"$schema\".manifest" < /dev/null) \
@@ -335,23 +392,32 @@ PY
     konfig=$(compose config --format json)
     endpoint=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["restore"]["environment"]["QUARKUS_S3_ENDPOINT_OVERRIDE"])' <<< "$konfig")
     # shellcheck disable=SC2016
-    compose run --rm --no-deps --pull never -e "QUARKUS_S3_ENDPOINT_OVERRIDE=$endpoint" restore_auth sh -c \
-      'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar restore anmeldung datei' \
-      || fehler 'Die Anmeldung oder das Öffnen eines Dokuments ist fehlgeschlagen.'
+    if compose run --rm --no-deps --pull never -e "QUARKUS_S3_ENDPOINT_OVERRIDE=$endpoint" restore_auth sh -c \
+        'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar restore anmeldung datei' \
+        > "$arbeit/.anmeldung-pruefung" 2>&1; then
+      rm -f -- "$arbeit/.anmeldung-pruefung"
+    else
+      tail -n 8 "$arbeit/.anmeldung-pruefung" >&2 || true
+      fehler 'Die Anmeldung oder das Öffnen eines Dokuments ist fehlgeschlagen.'
+    fi
     printf 'BESTANDEN: Die Wiederherstellung wurde geprüft.\n'
     ;;
   aufraeumen)
     [[ $# == 2 ]] || { aufruf >&2; exit 2; }
     markierung_laden
-    kontext_pruefen
-    konfiguration_pruefen
-    ressourcen_pruefen
+    if [[ ${unvollstaendige_vorbereitung:-0} == 0 ]]; then
+      kontext_pruefen
+      konfiguration_pruefen
+      ressourcen_pruefen
+    fi
     if [[ -e $arbeit/.gestartet ]]; then
       compose down --volumes --remove-orphans || fehler 'Das Übungsprojekt konnte nicht entfernt werden.'
     fi
     dateien_entfernen
-    rm -- "$sperre/markierung"
+    [[ ! -e $sperre/markierung ]] || rm -- "$sperre/markierung"
+    [[ ! -e $sperre/arbeitsverzeichnis ]] || rm -- "$sperre/arbeitsverzeichnis"
     rmdir -- "$sperre"
+    [[ ! -d $arbeit ]] || rmdir -- "$arbeit"
     printf 'Übungsdaten entfernt.\n'
     ;;
   *) aufruf >&2; exit 2 ;;

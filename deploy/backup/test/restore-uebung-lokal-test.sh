@@ -74,6 +74,14 @@ service_hat_restore_speicher() {
   ' "$2"
 }
 
+service_hat_mem_limit() {
+  awk -v ziel="$1" -v limit="$3" '
+    /^  [A-Za-z0-9_-]+:$/ { dienst = ($1 == ziel ":"); next }
+    dienst && $1 == "mem_limit:" && $2 == limit { gefunden = 1 }
+    END { exit !gefunden }
+  ' "$2"
+}
+
 keycloak_sicherheitsvorgaben "$compose_file" > "$temp/kc-test-sicherheit"
 keycloak_sicherheitsvorgaben "$production_compose_file" > "$temp/kc-produktion-sicherheit"
 if ! cmp -s "$temp/kc-test-sicherheit" "$temp/kc-produktion-sicherheit"; then
@@ -118,8 +126,15 @@ service_hat_arbeit_tmpfs restore "$compose_file"
 service_hat_arbeit_tmpfs api "$repo_root/deploy/probe/compose.yml"
 service_hat_arbeit_tmpfs restore-auth "$repo_root/deploy/probe/compose.yml"
 service_hat_arbeit_tmpfs restore "$repo_root/deploy/probe/compose.yml"
-service_hat_restore_speicher restore "$compose_file" 112m
+service_hat_restore_speicher restore "$compose_file" 192m
 service_hat_restore_speicher restore "$repo_root/deploy/probe/compose.yml" 192m
+service_hat_mem_limit restore "$compose_file" 1024m
+assert grep -q -- '-Xmx384m' "$compose_file"
+assert grep -q -- '-XX:MaxMetaspaceSize=160m' "$compose_file"
+assert grep -q 'postgres_daten:/var/lib/postgresql/data' "$compose_file"
+assert grep -q 'minio_daten:/tmp/daten' "$compose_file"
+assert grep -q 'minio_daten_vorbereiten:' "$compose_file"
+assert grep -q 'chown 65532:65532 /daten' "$compose_file"
 assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$compose_file"
 assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$repo_root/deploy/probe/compose.yml"
 if grep -Eq 'grant (connect, )?create on (database|schema) archiv_restore to archiv_app|grant create on (database|schema) archiv to archiv_app' \
@@ -282,13 +297,16 @@ if [[ ${1:-} == compose ]]; then
   case " $* " in
     *" config --images "*) awk '$1 == "image:" { print $2 }' "$datei" ;;
     *" run --rm restore "*)
-      for geloescht in 0 2 0; do
+      read -r -a mock_mandanten <<< "${ARCHIV_RESTORE_MANDANTEN:-urinet fabian-aschwanden vhf-gsk}"
+      while IFS= read -r mandant; do
+        geloescht=0
+        [[ $mandant != urinet ]] || geloescht=2
         printf '{"versionen":2,"abweichend":0,"ueberzaehlig":0,"fehlendInKette":0,"seitherGeloescht":%s}\n' "$geloescht"
-      done
-      for i in 1 2 3; do
+      done < <(printf '%s\n' "${mock_mandanten[@]}" | LC_ALL=C sort)
+      for mandant in "${mock_mandanten[@]}"; do
         printf '{"zaehler":{"SPERRE_FEHLT":0},"dokumentIds":[],"manifestIds":[]}\n'
       done
-      for i in 1 2 3; do
+      for mandant in "${mock_mandanten[@]}"; do
         printf '{"laufId":"synthetisch","zaehler":{"abweichungen":0}}\n'
       done
       ;;
