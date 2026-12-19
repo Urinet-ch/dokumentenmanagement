@@ -24,7 +24,7 @@ repo_args=()
 
 # Optional: leer oder nicht gesetzt ist zulässig (Standardwert im Deploy)
 OPTIONAL_SECRETS=" ARCHIV_DATA_KEY_VORHER "
-OPTIONAL_VARS=" ARCHIV_SCAN_MANDANTEN ARCHIV_ALARM_EMPFAENGER_URINET ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV INFOMANIAK_ANDERE_APPS_HEALTH "
+OPTIONAL_VARS=" ARCHIV_SCAN_MANDANTEN ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV "
 
 fehler=0
 melden() {
@@ -42,6 +42,7 @@ benoetigte_vars=$(grep -o 'vars\.[A-Z0-9_]*' "$workflow" | sed 's/vars\.//' | so
 
 lesen() { "$gh_bin" "$@" 2>/dev/null; }
 hat_secrets=$( { lesen secret list ${repo_args[@]+"${repo_args[@]}"}; lesen secret list --env "$umgebung" ${repo_args[@]+"${repo_args[@]}"}; } | namen_aus)
+hat_repo_vars=$(lesen variable list ${repo_args[@]+"${repo_args[@]}"} | namen_aus)
 hat_vars=$( { lesen variable list ${repo_args[@]+"${repo_args[@]}"}; lesen variable list --env "$umgebung" ${repo_args[@]+"${repo_args[@]}"}; } | namen_aus)
 [[ -n $hat_secrets ]] || { echo "FEHLT: GitHub-Secrets nicht lesbar (gh angemeldet? Rechte?)." >&2; exit 2; }
 
@@ -51,18 +52,19 @@ for name in $benoetigte_secrets; do
   else melden FEHLT "Secret $name" "fehlt; der Deploy bricht ab."; fi
 done
 for name in $benoetigte_vars; do
-  if grep -qx "$name" <<< "$hat_vars"; then melden OK "Variable $name" "vorhanden."
+  # Den Schalter liest die Job-Bedingung, sie kennt nur Variablen des Repos, nicht die der Umgebung
+  if [[ $name == DEPLOY_AKTIV ]] && ! grep -qx "$name" <<< "$hat_repo_vars"; then
+    melden FEHLT "Variable $name" "fehlt als Repo-Variable; GitHub überspringt den Deploy."
+  elif grep -qx "$name" <<< "$hat_vars"; then melden OK "Variable $name" "vorhanden."
   elif [[ $OPTIONAL_VARS == *" $name "* ]]; then melden HINWEIS "Variable $name" "nicht gesetzt (optional; Standardwert gilt)."
   else melden FEHLT "Variable $name" "fehlt; der Deploy bricht ab."; fi
 done
 
 # Werte nicht geheimer Variablen prüfen (nur Urteil, kein Wert in der Ausgabe)
 wert() { lesen variable get "$1" ${repo_args[@]+"${repo_args[@]}"}; }
-proxy=$(wert ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE)
-if [[ -n $proxy ]]; then
-  if python3 -c 'import ipaddress,sys; n=ipaddress.ip_network(sys.argv[1], strict=True); sys.exit(0 if n.is_private and n.prefixlen > 0 else 1)' "$proxy" 2>/dev/null
-  then melden OK "Wert ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" "gültiges privates CIDR."
-  else melden FEHLT "Wert ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" "kein gültiges privates CIDR."; fi
+aktiv=$(wert DEPLOY_AKTIV)
+if [[ -n $aktiv && $aktiv != true ]]; then
+  melden FEHLT "Wert DEPLOY_AKTIV" "muss true sein, sonst überspringt GitHub den Deploy."
 fi
 sicherung=$(wert ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV)
 if [[ -n $sicherung && $sicherung != true && $sicherung != false ]]; then
@@ -79,10 +81,10 @@ if [[ -n $scan ]]; then
   then melden OK "Wert ARCHIV_SCAN_MANDANTEN" "gültige Zuordnung (Schlüsselzeilen je Benutzer prüft der Deploy)."
   else melden FEHLT "Wert ARCHIV_SCAN_MANDANTEN" "ungültige Zuordnung (erwartet scan-<name>=<mandant>[,…])."; fi
 fi
-alarm=$(wert ARCHIV_ALARM_EMPFAENGER_URINET)
-if [[ -z $alarm ]]; then melden HINWEIS "Wert ARCHIV_ALARM_EMPFAENGER_URINET" "leer: Alarme werden nur geloggt, keine Mail (gilt für beide Mandanten)."
-elif [[ $alarm =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then melden OK "Wert ARCHIV_ALARM_EMPFAENGER_URINET" "einzelne E-Mail-Adresse."
-else melden FEHLT "Wert ARCHIV_ALARM_EMPFAENGER_URINET" "keine einzelne E-Mail-Adresse."; fi
+# Betriebswerte als Secrets sind nicht lesbar; ihr Format prüft der Deploy, bevor er auf den Server zugreift
+for name in ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE ARCHIV_SFTP_ALLOWED_CIDRS ARCHIV_ALARM_EMPFAENGER_URINET; do
+  melden HINWEIS "Wert $name" "als Secret nicht lesbar; das Format prüft der Deploy."
+done
 
 # Stufe im Repo-Stand (Wechsel am 17.12.: compose.yml muss ARCHIV_STUFE: B tragen, App-PR #757)
 if [[ -f $compose ]]; then
