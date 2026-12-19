@@ -18,7 +18,8 @@ import java.util.Optional;
 public class ManifestWiederherstellenKommando {
 
     public static final String AUFRUF = "Aufruf: archiv manifest wiederherstellen <datum> [<bis-datum>] "
-            + "--mandant <code> --stand <datum> --wer <name> (--trockenlauf | --uebernehmen)";
+            + "--mandant <code> --stand <datum> --wer <name> [--neue-wiederherstellung] "
+            + "(--trockenlauf | --uebernehmen)";
 
     private final ManifestWiederherstellen wiederherstellen;
 
@@ -27,7 +28,7 @@ public class ManifestWiederherstellenKommando {
     }
 
     public record Aufruf(LocalDate von, LocalDate bis, MandantCode mandant, LocalDate stand, String wer,
-                         boolean uebernehmen) {
+                         boolean neueWiederherstellung, boolean uebernehmen) {
     }
 
     public static Optional<Aufruf> lesen(List<String> argumente) {
@@ -38,6 +39,7 @@ public class ManifestWiederherstellenKommando {
         MandantCode mandant = null;
         LocalDate stand = null;
         String wer = null;
+        boolean neueWiederherstellung = false;
         Boolean uebernehmen = null;
         try {
             for (int i = 1; i < argumente.size(); i++) {
@@ -61,6 +63,11 @@ public class ManifestWiederherstellenKommando {
                             || wer.codePoints().anyMatch(Character::isISOControl)) {
                         return Optional.empty();
                     }
+                } else if (teil.equals("--neue-wiederherstellung")) {
+                    if (neueWiederherstellung) {
+                        return Optional.empty();
+                    }
+                    neueWiederherstellung = true;
                 } else if (teil.equals("--trockenlauf") || teil.equals("--uebernehmen")) {
                     if (uebernehmen != null) {
                         return Optional.empty();
@@ -79,7 +86,7 @@ public class ManifestWiederherstellenKommando {
             LocalDate von = LocalDate.parse(daten.getFirst());
             LocalDate bis = daten.size() == 2 ? LocalDate.parse(daten.get(1)) : von;
             return bis.isBefore(von) ? Optional.empty() : Optional.of(new Aufruf(von, bis, mandant, stand, wer,
-                    uebernehmen));
+                    neueWiederherstellung, uebernehmen));
         } catch (DateTimeParseException | IllegalArgumentException e) {
             return Optional.empty();
         }
@@ -94,7 +101,7 @@ public class ManifestWiederherstellenKommando {
         Aufruf a = aufruf.get();
         try {
             ManifestWiederherstellen.Ergebnis ergebnis = wiederherstellen.ausfuehren(a.mandant(), a.von(), a.bis(),
-                    a.stand(), a.wer(), a.uebernehmen());
+                    a.stand(), a.wer(), a.neueWiederherstellung(), a.uebernehmen());
             if (ergebnis.uebernommen()) {
                 aus.printf("Wiederherstellung auf Stand %s: %d Manifest(e) bis %s übernommen%n",
                         ergebnis.stand(), ergebnis.tage().size(), ergebnis.bis());

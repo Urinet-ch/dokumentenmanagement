@@ -342,11 +342,22 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    Manifest, Artefakt oder Prüfsummenfehler stoppen. Dies ist noch keine Signaturprüfung.
 
    **Manifest-Abgleich bei intaktem Bucket:** Erst Datenbank und Realm wie unten wiederherstellen; den
-   intakten Bucket unverändert lassen. Danach je Mandant den letzten in der Datenbank festgehaltenen
+   intakten Bucket unverändert lassen. Bis alle Teilaufrufe abgeschlossen sind, darf kein Manifestlauf
+   starten; die App erst danach wieder laufen lassen. Nach dem Restore je Mandant den letzten in der Datenbank festgehaltenen
    Manifesttag ermitteln. `--stand` ist genau dieser Manifesttag unmittelbar nach dem Restore, nicht das
    Datum des Datenbank-Dumps: Ein Dump vom Tag D kann als letztes Manifest den Vortag D−1 enthalten.
    Ist noch kein Manifest in der Datenbank, gilt als `--stand` der Tag vor der Anlage des Mandanten.
-   Die ausführende Person und den Stand im Vorfallprotokoll notieren. Zuerst für die fehlenden Tage
+   Zum Ermitteln denselben beliebigen Tag zweimal einsetzen:
+
+   ```sh
+   archiv manifest wiederherstellen <datum> --mandant <code> --stand <datum> --wer <name> --trockenlauf
+   ```
+
+   Der Aufruf wird abgelehnt und nennt den letzten Datenbankmanifesttag oder den Tag vor der
+   Mandantenanlage. Den unmittelbar nach dem Restore ermittelten Stand und die ausführende Person
+   im Vorfallprotokoll notieren; spätere Datenbankstände ändern ihn nicht. Die Datenbank allein kann
+   den ursprünglichen Stand nach zwischenzeitlichen Manifestläufen nicht sicher nachweisen.
+   Zuerst für die fehlenden Tage
    direkt nach dem letzten Datenbankmanifest einen Trockenlauf ausführen (höchstens sieben Tage je Aufruf):
 
    ```sh
@@ -362,13 +373,21 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    sind; eine kleinere Ist-Anzahl beweist nicht, dass alle Ist-Zeilen im Soll enthalten sind. Fehlende
    Zeitstempeldienste nennt die Ausgabe ebenfalls. Mindestens ein gültiger Zeitstempel genügt; ein Tag
    ohne gültigen Zeitstempel wird abgelehnt. Diese Angaben im Vorfallprotokoll festhalten. Bei
-   «Kein Datenverlust» den normalen Manifestlauf verwenden; scheitert dieser, stoppen und klären.
+   «Kein Datenverlust» stoppen und klären; ein normaler Manifestlauf darf erst nach Abschluss aller
+   Teilaufrufe starten und muss bei einem Fehler ebenfalls geklärt werden.
    Bei einer anderen Ablehnung oder einem
    technischen Fehler stoppen und klären. Nur nach Prüfung des Trockenlaufs denselben Aufruf mit
    `--uebernehmen` statt `--trockenlauf` ausführen. Für weitere Tage wieder mit dem unmittelbar
    nächsten Tag und einem Trockenlauf beginnen; je Aufruf höchstens sieben Tage und immer denselben
-   ursprünglichen `--stand` angeben. Das Kommando prüft die lückenlose Folge der Protokolleinträge.
+   ursprünglichen `--stand` angeben. Bereits normal festgehaltene Zwischentage müssen mit der Ablage
+   übereinstimmen; frühere Übernahmen müssen im Protokoll belegt sein.
    Der Bucket wird dabei nicht überschrieben.
+
+   Stammt ein neuer Restore aus einem Dump, der nach einer früheren Übernahme erstellt wurde, kann der
+   neue Stand selbst ein früher übernommener Tag sein. Dann bei jedem Trockenlauf und jeder Übernahme
+   dieses neuen Vorfalls zusätzlich `--neue-wiederherstellung` angeben und den neuen Stand im
+   Vorfallprotokoll festhalten. Beim ersten Aufruf muss dieser Stand der aktuelle letzte
+   Datenbankmanifesttag sein; für alle Folgeaufrufe bleibt er unverändert.
 
    Ein Folgetag ausserhalb des angeforderten Bereichs wird nur auf kanonische Form, Mandant, Datum,
    Signatur und die Verweise auf den Vortag geprüft; seine Zeitstempel müssen dafür nicht vollständig sein.
