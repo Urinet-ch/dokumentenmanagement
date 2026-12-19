@@ -8,10 +8,12 @@ intern="v1netz-intern-$suffix"
 proxy=${KEYCLOAK_ZUGANG_TEST_PROXY:-v1netz-proxy-$suffix}
 server="v1netz-kc-$suffix"
 mail="v1netz-mail-$suffix"
+datenbank="v1netz-db-$suffix"
 intern_erstellt=false
 proxy_erstellt=false
 server_erstellt=false
 mail_erstellt=false
+datenbank_erstellt=false
 aufraeumen() {
   local status=$?
   if (( status != 0 )) && $server_erstellt; then
@@ -19,6 +21,7 @@ aufraeumen() {
   fi
   if $server_erstellt; then docker rm -f "$server" >/dev/null; fi
   if $mail_erstellt; then docker rm -f "$mail" >/dev/null; fi
+  if $datenbank_erstellt; then docker rm -f "$datenbank" >/dev/null; fi
   if $proxy_erstellt; then docker network rm "$proxy" >/dev/null; fi
   if $intern_erstellt; then docker network rm "$intern" >/dev/null; fi
 }
@@ -26,6 +29,19 @@ trap aufraeumen EXIT
 
 docker network create --internal "$intern" >/dev/null
 intern_erstellt=true
+docker run -d --name "$datenbank" --network "$intern" --network-alias db \
+  -e POSTGRES_DB=keycloak -e POSTGRES_USER=synthetisch -e POSTGRES_PASSWORD=synthetischer-testwert \
+  pgvector/pgvector:0.8.7-pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7 >/dev/null
+datenbank_erstellt=true
+bereit=false
+for ((versuch=0; versuch<60; versuch++)); do
+  if docker exec "$datenbank" pg_isready -U synthetisch -d keycloak >/dev/null 2>&1; then
+    bereit=true
+    break
+  fi
+  sleep 1
+done
+$bereit || { echo "Testdatenbank nicht bereit." >&2; exit 1; }
 docker run -d --name "$mail" --network "$intern" --network-alias mailpit \
   axllent/mailpit:v1.35.0@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec >/dev/null
 mail_erstellt=true
@@ -36,10 +52,13 @@ fi
 docker run -d --name "$server" --network "$intern" --network-alias kc-intern \
   -e ARCHIV_KC_INTERN_NAME=kc-intern \
   -e KC_PROXY_HEADERS=xforwarded \
+  -e KC_DB_URL=jdbc:postgresql://db:5432/keycloak \
+  -e KC_DB_USERNAME=synthetisch -e KC_DB_PASSWORD=synthetischer-testwert \
+  -e KC_HTTP_ENABLED=true -e KC_HOSTNAME_STRICT=false \
   -e KC_BOOTSTRAP_ADMIN_USERNAME=synthetisch \
   -e KC_BOOTSTRAP_ADMIN_PASSWORD=synthetischer-testwert \
   -v "$root/deploy/keycloak/realm-test.json:/opt/keycloak/data/import/realm-export.json:ro" \
-  --entrypoint /opt/keycloak/bin/kc.sh "$image" start-dev --import-realm >/dev/null
+  --entrypoint /opt/keycloak/bin/kc.sh "$image" start --optimized --import-realm >/dev/null
 server_erstellt=true
 docker network connect --alias kc-web "$proxy" "$server"
 
