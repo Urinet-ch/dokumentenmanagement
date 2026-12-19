@@ -70,3 +70,12 @@ Funktionalität: Mandantentrennung bei Quellläufen und Jahreszuordnung
     Dann die lokale Korrekturquote zählt für «titel» 1 Bestätigung und 1 Korrektur
     Und die lokale Korrekturquote für «vhf-gsk» und Feld «titel» bleibt unverändert
     Und «ki_beispiel» enthält keine Zeile für den Beleg «A»
+
+  @req-1.4 @req-9.1 @qr-mandanten-isolation
+  Szenario: QR-Konto und Referenz ergeben nur innerhalb desselben Mandanten eine Dublette
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und die Verarbeitung ist bereit
+    Und das Sprachmodell ist bereit
+    Wenn zwei Belege mit demselben Swiss QR Code über CHF 310.00 am 2026-05-04 und am 2026-05-04 verarbeitet werden
+    Dann legt das Archiv für beide Belege eine sichere Dublette mit der Regel QR_KONTO_REFERENZ an
+    Und derselbe QR-Code im anderen Mandanten erzeugt keine mandantenübergreifende Dublette
