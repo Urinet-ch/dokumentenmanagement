@@ -2,7 +2,12 @@
 set -Eeuo pipefail
 
 root=$(cd "$(dirname "$0")/../../../.." && pwd)
-image=${KEYCLOAK_ZUGANG_TEST_IMAGE:?Testimage angeben}
+source "$root/deploy/infomaniak/keycloak/test/keycloak-test-image.sh"
+image=$(keycloak_test_image "$root/deploy/infomaniak/keycloak/Dockerfile")
+if ! docker run --rm --entrypoint test "$image" -f /opt/keycloak/providers/archiv-zugang.jar; then
+  echo "Das Keycloak-Testimage enthält den Archiv-Provider nicht." >&2
+  exit 1
+fi
 suffix=$(openssl rand -hex 8)
 intern="v1netz-intern-$suffix"
 proxy=${KEYCLOAK_ZUGANG_TEST_PROXY:-v1netz-proxy-$suffix}

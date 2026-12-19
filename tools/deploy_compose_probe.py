@@ -1052,7 +1052,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
         api_bereit(project, override, compose_file, management=True)
         if kc_image:
             env = probe_env()
-            env["KEYCLOAK_ZUGANG_TEST_IMAGE"] = kc_image
+            env["KEYCLOAK_TEST_IMAGE"] = kc_image
             env["KEYCLOAK_ZUGANG_TEST_PROXY"] = f"{project}-proxy"
             print("Netztrennung mit Wegwerf-Containern prüfen.")
             ausfuehren(["bash", str(kc_test)], env=env, timeout=600)
