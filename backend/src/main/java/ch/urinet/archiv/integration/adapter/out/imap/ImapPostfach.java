@@ -227,7 +227,7 @@ public class ImapPostfach implements PostfachPort {
                     throw new PostfachNichtErreichbar("Verbindung", e);
                 } catch (Exception | StackOverflowError e) {
                     // bleibt im Posteingang; der nächste Versuch nach archiv.mail.zurueckstellen
-                    if (nachrichtenFehler.merge(schluessel, 1, Integer::sum) == 2) {
+                    if (nachrichtenFehler.merge(schluessel, 1, Integer::sum) >= 2) {
                         wiederholtGescheitert++;
                     }
                     gescheitert++;
@@ -245,7 +245,7 @@ public class ImapPostfach implements PostfachPort {
                 } catch (FolderClosedException | StoreClosedException e) {
                     throw new PostfachNichtErreichbar("Verbindung", e);
                 } catch (MessagingException | RuntimeException | StackOverflowError e) {
-                    if (nachrichtenFehler.merge(schluessel, 1, Integer::sum) == 2) {
+                    if (nachrichtenFehler.merge(schluessel, 1, Integer::sum) >= 2) {
                         wiederholtGescheitert++;
                     }
                     gescheitert++;

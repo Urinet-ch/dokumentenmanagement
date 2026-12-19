@@ -19,6 +19,7 @@ import ch.urinet.archiv.verarbeitung.domain.Befund;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -215,6 +216,50 @@ class SammelpostfachAbrufTest {
         assertThat(alarm.abrufe).containsExactly(6);
     }
 
+    @Test
+    void srA42601AusfallzaehlerBeginntNachAbschaltenEineNeuePhase() {
+        Register register = new Register();
+        PostfachTest postfach = new PostfachTest();
+        Alarm alarm = new Alarm();
+        SammelpostfachAbruf abruf = new SammelpostfachAbruf(register, new AbsenderZuordnung(register),
+                new Mandanten(), new Kontext(), new Schluessel(), postfach, new RecordingNachricht(), alarm, 50);
+        postfach.scheitern = true;
+
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            abruf.abrufen();
+        }
+        assertThat(alarm.abrufe).containsExactly(6);
+
+        register.aktiv = false;
+        abruf.abrufen();
+        register.aktiv = true;
+        register.geaendert = register.geaendert.plusSeconds(1);
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            abruf.abrufen();
+        }
+        assertThat(alarm.abrufe).containsExactly(6, 6);
+    }
+
+    @Test
+    void srA42601EinrichtenSetztAusfallzaehlerAuchOhneAbschaltenZurueck() {
+        Register register = new Register();
+        PostfachTest postfach = new PostfachTest();
+        Alarm alarm = new Alarm();
+        SammelpostfachAbruf abruf = new SammelpostfachAbruf(register, new AbsenderZuordnung(register),
+                new Mandanten(), new Kontext(), new Schluessel(), postfach, new RecordingNachricht(), alarm, 50);
+        postfach.scheitern = true;
+
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            abruf.abrufen();
+        }
+        register.geaendert = register.geaendert.plusSeconds(1);
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            abruf.abrufen();
+        }
+
+        assertThat(alarm.abrufe).containsExactly(6, 6);
+    }
+
     private static Nachricht mail(String id, String absender, String betreff, boolean bestaetigt) {
         return new Nachricht(id, Optional.of(absender), Optional.of(betreff), Optional.empty(),
                 Path.of("target", "synthetisch.eml"), List.of(), "synthetisch", bestaetigt);
@@ -223,11 +268,13 @@ class SammelpostfachAbrufTest {
     private static final class Register implements SammelpostfachRegister {
         final Map<String, MandantCode> absender = new HashMap<>();
         final Map<String, MailEintrag> eintraege = new HashMap<>();
+        boolean aktiv = true;
+        Instant geaendert = Instant.EPOCH;
 
         @Override
         public Optional<Einstellung> laden() {
             return Optional.of(new Einstellung(new Postfach("imap.example.invalid", 993, "sammler@example.invalid"),
-                    "enc".getBytes(), true));
+                    "enc".getBytes(), aktiv, geaendert));
         }
 
         @Override

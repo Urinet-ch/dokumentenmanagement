@@ -14,6 +14,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -35,14 +36,14 @@ public class JdbcSammelpostfachRegister implements SammelpostfachRegister, MailA
     public Optional<Einstellung> laden() {
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
-                     "select host, port, benutzer, passwort_verschluesselt, aktiv "
+                     "select host, port, benutzer, passwort_verschluesselt, aktiv, geaendert "
                              + "from public.sammelpostfach where id = 1");
              ResultSet zeile = abfrage.executeQuery()) {
             if (!zeile.next()) {
                 return Optional.empty();
             }
             return Optional.of(new Einstellung(new Postfach(zeile.getString(1), zeile.getInt(2), zeile.getString(3)),
-                    zeile.getBytes(4), zeile.getBoolean(5)));
+                    zeile.getBytes(4), zeile.getBoolean(5), zeile.getTimestamp(6).toInstant()));
         } catch (SQLException e) {
             throw fehler("Sammelpostfach nicht gelesen", e);
         }

@@ -92,8 +92,9 @@ kann dieselbe Stufe also noch einmal gemeldet werden. Springt der Wert gleich au
 
 Die Mail-Eingangs-Meldungen verwenden je eine einmalige Meldung pro Störungsphase. Bei Nachrichten zählt nur ein
 erneuter tatsächlicher Verarbeitungsfehler derselben Nachricht; reine Wartetakte zählen nicht. Nach erfolgreicher
-Verarbeitung bzw. Wiederherstellung beginnt eine neue Phase. Die Phaseninformation liegt im Arbeitsspeicher: Nach einem
-Neustart darf eine anhaltende Störung einmal erneut gemeldet werden, wie beim Speicher-Alarm. Die beiden Meldungen des
+Verarbeitung bzw. Wiederherstellung beginnt eine neue Phase. Der Ausfallzähler der Mandantenpostfächer liegt in der
+Datenbank; Nachrichtenphasen und Sammelpostfachzähler liegen im Arbeitsspeicher. Nach einem Neustart darf eine
+anhaltende Störung deshalb einmal erneut gemeldet werden, wie beim Speicher-Alarm. Die beiden Meldungen des
 Sammelpostfachs gehen an den Empfänger des Betriebs-Mandanten aus `archiv.ueberwachung.betrieb-mandant`; fehlt dieser
 Empfänger, wird nur protokolliert und der Takt läuft weiter.
 

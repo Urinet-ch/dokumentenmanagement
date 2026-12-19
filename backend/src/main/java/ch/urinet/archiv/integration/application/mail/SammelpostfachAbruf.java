@@ -17,6 +17,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
@@ -40,6 +41,7 @@ public class SammelpostfachAbruf {
     private final InhaberBenachrichtigung benachrichtigung;
     private final AtomicInteger abrufFehler = new AtomicInteger();
     private final AtomicBoolean nachrichtenGestoert = new AtomicBoolean();
+    private Instant zuletztGeaendert;
     private final int maxJeAbruf;
 
     public SammelpostfachAbruf(SammelpostfachRegister register, AbsenderZuordnung absenderZuordnung,
@@ -67,8 +69,16 @@ public class SammelpostfachAbruf {
             Optional<SammelpostfachRegister.Einstellung> einstellung = register.laden()
                     .filter(SammelpostfachRegister.Einstellung::aktiv);
             if (einstellung.isEmpty()) {
+                abrufFehler.set(0);
                 nachrichtenGestoert.set(false);
+                zuletztGeaendert = null;
                 return;
+            }
+            Instant geaendert = einstellung.get().geaendert();
+            if (!geaendert.equals(zuletztGeaendert)) {
+                abrufFehler.set(0);
+                nachrichtenGestoert.set(false);
+                zuletztGeaendert = geaendert;
             }
             if (!verschluesselung.verfuegbar()) {
                 LOG.info("Sammelpostfach ruht: Datenschlüssel archiv_data_key fehlt");

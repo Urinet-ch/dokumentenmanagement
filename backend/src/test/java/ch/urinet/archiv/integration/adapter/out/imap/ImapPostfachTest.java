@@ -9,6 +9,7 @@ import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
 import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
+import jakarta.mail.FolderClosedException;
 import jakarta.mail.Session;
 import jakarta.mail.Flags;
 import jakarta.mail.Folder;
@@ -651,6 +652,69 @@ class ImapPostfachTest {
         assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
                 .isEqualTo(new Abruf(0, 1, 0, 0));
         assertThat(test.ordner("INBOX")).containsExactly(neueId);
+    }
+
+    @Test
+    void wiederholterFehlerVonAErreichtNachVerbindungsabbruchBeiBDieMeldung() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String a = zustellen(test, "Nachricht A");
+        String b = zustellen(test, "Nachricht B");
+        MutableUhr uhr = new MutableUhr(Instant.parse("2026-11-13T10:00:00Z"));
+        ImapPostfach postfach = postfachMitUhr(uhr);
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        var fehler = (PostfachPort.Verarbeiter) nachricht -> {
+            throw new IllegalStateException("synthetischer Fehler");
+        };
+
+        assertThat(postfach.abrufen(zugang, test.passwort(), 10, fehler))
+                .isEqualTo(new Abruf(0, 2, 0, 0));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofHours(1));
+        assertThatThrownBy(() -> postfach.abrufen(zugang, test.passwort(), 10, nachricht -> {
+            if (nachricht.messageId().equals(b)) {
+                throw new FolderClosedException(null, "synthetic connection closure");
+            }
+            throw new IllegalStateException("synthetischer Fehler");
+        })).isInstanceOf(PostfachNichtErreichbar.class);
+        assertThat(test.ordner("INBOX")).containsExactly(a, b);
+
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofHours(1));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 10, nachricht -> {
+            if (nachricht.messageId().equals(a)) {
+                throw new IllegalStateException("synthetischer Fehler");
+            }
+            return Ziel.ARCHIVIERT;
+        })).isEqualTo(new Abruf(1, 1, 0, 1));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofHours(1));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 10, fehler))
+                .isEqualTo(new Abruf(0, 1, 0, 1));
+    }
+
+    @Test
+    void zweiNachrichtenWerdenUnabhaengigImWechselGezählt() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String a = zustellen(test, "Nachricht A");
+        MutableUhr uhr = new MutableUhr(Instant.parse("2026-11-13T10:00:00Z"));
+        ImapPostfach postfach = postfachMitUhr(uhr);
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        List<String> versuche = new ArrayList<>();
+        var fehler = (PostfachPort.Verarbeiter) nachricht -> {
+            versuche.add(nachricht.messageId());
+            throw new IllegalStateException("synthetischer Fehler");
+        };
+
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 0, 0));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofMinutes(30));
+        String b = zustellen(test, "Nachricht B");
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 1, 0));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofMinutes(30));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 1, 1));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofMinutes(30));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 1, 1));
+        assertThat(versuche).containsExactly(a, b, a, b);
     }
 
     @Test

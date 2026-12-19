@@ -202,6 +202,7 @@ class MailEingangTest {
         postfach.abruf = new PostfachPort.Abruf(0, 1, 0, 1);
         eingang.abrufen(URINET);
         eingang.abrufen(URINET);
+        eingang.abrufen(URINET);
         assertThat(post.nachrichtenMeldungen).containsExactly("urinet:1");
 
         postfach.abruf = new PostfachPort.Abruf(1, 0);
