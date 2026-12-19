@@ -348,7 +348,7 @@ public class ImapPostfach implements PostfachPort {
                     verarbeitet++;
                 } catch (FolderClosedException | StoreClosedException e) {
                     throw new PostfachNichtErreichbar("Verbindung", e);
-                } catch (Exception e) {
+                } catch (Exception | StackOverflowError e) {
                     gescheitert++;
                     LOG.warnf("Gmail-Import: Nachricht nicht verarbeitet, ursache=%s", e.getClass().getName());
                     break;

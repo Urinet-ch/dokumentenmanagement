@@ -627,6 +627,29 @@ class ImapPostfachTest {
         }
     }
 
+    @Test
+    void srA42601Gmail() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        String erste = zustellen(test, label, "Nachricht 1");
+        String zweite = zustellen(test, label, "Nachricht 2");
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        ImapPostfach postfach = postfach();
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.empty(), 10, n -> { throw new StackOverflowError(); }, fortschritt::set))
+                .isEqualTo(new Abruf(0, 1));
+        assertThat(fortschritt.get().uid()).isZero();
+        List<String> gelesen = new ArrayList<>();
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(fortschritt.get()), 10, n -> {
+                    gelesen.add(n.messageId());
+                    return Ziel.ARCHIVIERT;
+                }, fortschritt::set)).isEqualTo(new Abruf(2, 0));
+        assertThat(gelesen).containsExactly(erste, zweite);
+    }
+
     private static String zustellen(TestPostfach test, String betreff) throws Exception {
         return zustellen(test, "INBOX", betreff);
     }
