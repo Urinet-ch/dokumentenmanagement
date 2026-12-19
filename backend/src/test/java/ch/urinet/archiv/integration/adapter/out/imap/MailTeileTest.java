@@ -182,6 +182,28 @@ class MailTeileTest {
     }
 
     @Test
+    void srA42601() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        String beginn = "mail-auth; smtp=pass smtp.mailfrom=a=";
+        String ende = "@example.invalid; dmarc=pass header.from=example.invalid";
+        String normal = beginn + "a.".repeat(3000) + "a" + ende;
+        nachricht.setHeader("Authentication-Results", normal);
+        assertThat(MailTeile.absenderBestaetigt(nachricht, "mail-auth")).isTrue();
+        nachricht.setHeader("Authentication-Results", beginn + "a.".repeat(30000) + "a" + ende);
+        assertThat(MailTeile.absenderpruefung(nachricht, "mail-auth").grund())
+                .isEqualTo(Absenderpruefung.Grund.ERGEBNIS_UNGUELTIG);
+        String prefix = "mail-auth; dmarc=pass header.from=example.invalid (";
+        String suffix = ")";
+        nachricht.setHeader("Authentication-Results",
+                prefix + "x".repeat(MailTeile.MAX_AUTH_RESULTS - prefix.length() - suffix.length()) + suffix);
+        assertThat(MailTeile.absenderBestaetigt(nachricht, "mail-auth")).isTrue();
+        nachricht.setHeader("Authentication-Results",
+                prefix + "x".repeat(MailTeile.MAX_AUTH_RESULTS - prefix.length() - suffix.length() + 1) + suffix);
+        assertThat(MailTeile.absenderpruefung(nachricht, "mail-auth").grund())
+                .isEqualTo(Absenderpruefung.Grund.ERGEBNIS_UNGUELTIG);
+    }
+
+    @Test
     void mimeTiefeAnDerGrenzeUndDarueber() throws Exception {
         MimeMessage nachricht = neuGelesen(nachricht(verschachtelt(3)));
         assertThat(MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false, 3, Duration.ofSeconds(5)).text())

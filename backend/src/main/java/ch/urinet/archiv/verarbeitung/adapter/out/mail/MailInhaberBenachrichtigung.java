@@ -222,8 +222,8 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     static String mailAbrufText(MandantCode mandant, int fehlschlaege) {
         return "Das Archiv konnte das Postfach des Mail-Eingangs für den Mandanten " + mandant.wert() + " "
-                + fehlschlaege + "-mal in Folge nicht abrufen. Es versucht es weiter alle 10 Minuten; neue Mails "
-                + "bleiben bis dahin im Postfach.\n\nZugang und Erreichbarkeit des Postfachs prüfen; das Log nennt "
+                + fehlschlaege + "-mal in Folge nicht vollständig abrufen. Es versucht es weiter alle 10 Minuten; "
+                + "nicht verarbeitete Mails bleiben im Postfach.\n\nZugang und Erreichbarkeit des Postfachs prüfen; das Log nennt "
                 + "die Ursache unter «Mail-Eingang».\n";
     }
 

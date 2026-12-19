@@ -112,6 +112,22 @@ class MailEingangTest {
     }
 
     @Test
+    void srA42601() {
+        einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
+                List.of("inhaber@example.invalid"));
+        postfach.abruf = new PostfachPort.Abruf(1, 1);
+        eingang.abrufen(URINET);
+        postfach.abruf = new PostfachPort.Abruf(1, 0, 1);
+        for (int i = 0; i < MailEingang.MELDEN_NACH - 1; i++) {
+            eingang.abrufen(URINET);
+        }
+        assertThat(post.meldungen).containsExactly("urinet:6");
+        postfach.abruf = new PostfachPort.Abruf(1, 0);
+        eingang.abrufen(URINET);
+        assertThat(konfiguration.fehler).isZero();
+    }
+
+    @Test
     void einPasswortDasNichtZumSchluesselPasstZaehltAlsAusfallUndWirdGemeldet() {
         einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
                 List.of("inhaber@example.invalid"));
@@ -220,6 +236,7 @@ class MailEingangTest {
         boolean scheitern;
         String passwort;
         int max;
+        Abruf abruf = new Abruf(0, 0);
 
         @Override
         public Abruf abrufen(Postfach postfach, String passwort, int max, Verarbeiter verarbeiter) {
@@ -229,7 +246,7 @@ class MailEingangTest {
             if (scheitern) {
                 throw new PostfachNichtErreichbar("Anmeldung", new IllegalStateException());
             }
-            return new Abruf(0, 0);
+            return abruf;
         }
     }
 

@@ -135,7 +135,11 @@ public class MailEingang {
                             });
                         }
                     });
-            konfiguration.erfolgreich(mandant);
+            if (abruf.gescheitert() > 0 || abruf.zurueckgestellt() > 0) {
+                fehlschlag(mandant, "Nachricht nicht verarbeitet", null);
+            } else {
+                konfiguration.erfolgreich(mandant);
+            }
             if (abruf.verarbeitet() + abruf.gescheitert() > 0) {
                 LOG.infof("Mail-Eingang: mandant=%s verarbeitet=%d gescheitert=%d", mandant.wert(),
                         abruf.verarbeitet(), abruf.gescheitert());

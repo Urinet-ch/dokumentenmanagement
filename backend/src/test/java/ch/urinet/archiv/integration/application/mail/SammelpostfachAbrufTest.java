@@ -30,6 +30,20 @@ class SammelpostfachAbrufTest {
     private static final MandantCode VHF_GSK = new MandantCode("vhf-gsk");
 
     @Test
+    void r1531s2() {
+        Register register = new Register();
+        register.absender.put("kurt@example.invalid", URINET);
+        Zulassungsliste liste = Zulassungsliste.aus(List.of("kurt@example.invalid"));
+        AbsenderZuordnung zuordnung = new AbsenderZuordnung(register);
+        Optional<String> gueltig = Optional.of("Kurt@example.invalid");
+        Optional<String> ungueltig = Optional.of("\u212Aurt@example.invalid");
+        assertThat(liste.zugelassen(gueltig)).isTrue();
+        assertThat(zuordnung.mandant(gueltig)).contains(URINET);
+        assertThat(liste.zugelassen(ungueltig)).isFalse();
+        assertThat(zuordnung.mandant(ungueltig)).isEmpty();
+    }
+
+    @Test
     void absenderBestimmtMandantBetreffWeistNurBeiFremdemAktivemCodeZurueck() {
         Register register = new Register();
         register.absender.put("privat@example.invalid", URINET);

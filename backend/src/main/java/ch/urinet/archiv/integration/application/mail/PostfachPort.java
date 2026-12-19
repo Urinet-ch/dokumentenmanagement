@@ -116,7 +116,10 @@ public interface PostfachPort {
     }
 
     /** Anzahl verarbeiteter und gescheiterter Nachrichten eines Abrufs. */
-    record Abruf(int verarbeitet, int gescheitert) {
+    record Abruf(int verarbeitet, int gescheitert, int zurueckgestellt) {
+        public Abruf(int verarbeitet, int gescheitert) {
+            this(verarbeitet, gescheitert, 0);
+        }
     }
 
     /** Höchste verarbeitete UID eines Labels innerhalb seiner aktuellen UIDVALIDITY. */

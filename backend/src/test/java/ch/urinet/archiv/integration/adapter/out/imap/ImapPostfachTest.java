@@ -557,7 +557,7 @@ class ImapPostfachTest {
             gesehen.add(n.messageId());
             return Ziel.ARCHIVIERT;
         });
-        assertThat(zweiter).isEqualTo(new Abruf(1, 0));
+        assertThat(zweiter).isEqualTo(new Abruf(1, 0, 1));
         assertThat(gesehen).containsExactly(ids.get(0), ids.get(1));
         assertThat(test.ordner("Archiviert")).containsExactly(ids.get(1));
         // nach der Wartezeit kommt die gescheiterte Nachricht wieder zuerst
@@ -568,6 +568,63 @@ class ImapPostfachTest {
         });
         assertThat(gesehen.getLast()).isEqualTo(ids.getFirst());
         assertThat(test.ordner("INBOX")).containsExactly(ids.get(2));
+    }
+
+    @Test
+    void srA42601() throws Exception {
+        TestPostfach erster = TestPostfach.neu();
+        TestPostfach zweiter = TestPostfach.neu();
+        TestPostfach sammel = TestPostfach.neu();
+        String fehler = zustellen(erster, "Nachricht 1");
+        String normal = zustellen(erster, "Nachricht 2");
+        String spaeter = zustellen(zweiter, "Nachricht 3");
+        String sammelFehler = zustellen(sammel, "Nachricht 4");
+        String gemeinsam = zustellen(sammel, "Nachricht 4");
+        ImapPostfach postfach = postfach();
+        List<String> gelesen = new ArrayList<>();
+        PostfachPort.Verarbeiter verarbeiter = n -> {
+            if (n.messageId().equals(fehler) || n.messageId().equals(sammelFehler)) {
+                throw new StackOverflowError();
+            }
+            gelesen.add(n.messageId());
+            return Ziel.ARCHIVIERT;
+        };
+        assertThat(postfach.abrufen(new Postfach(TestPostfach.HOST, TestPostfach.port(), erster.login()),
+                erster.passwort(), 10, verarbeiter)).isEqualTo(new Abruf(1, 1));
+        assertThat(postfach.abrufen(new Postfach(TestPostfach.HOST, TestPostfach.port(), zweiter.login()),
+                zweiter.passwort(), 10, verarbeiter)).isEqualTo(new Abruf(1, 0));
+        assertThat(postfach.abrufen(new Postfach(TestPostfach.HOST, TestPostfach.port(), sammel.login()),
+                sammel.passwort(), 10, verarbeiter)).isEqualTo(new Abruf(1, 1));
+        assertThat(gelesen).containsExactly(normal, spaeter, gemeinsam);
+        assertThat(erster.ordner("INBOX")).containsExactly(fehler);
+        assertThat(erster.ordner("Archiviert")).containsExactly(normal);
+        assertThat(zweiter.ordner("Archiviert")).containsExactly(spaeter);
+        assertThat(sammel.ordner("INBOX")).containsExactly(sammelFehler);
+        assertThat(sammel.ordner("Archiviert")).containsExactly(gemeinsam);
+    }
+
+    @Test
+    void srA42601Quarantaene() throws Exception {
+        TestPostfach mandant = TestPostfach.neu();
+        TestPostfach sammel = TestPostfach.neu();
+        for (TestPostfach test : List.of(mandant, sammel)) {
+            MimeMessage nachricht = new MimeMessage(Session.getInstance(new Properties()));
+            nachricht.setFrom("sender@example.invalid");
+            nachricht.setText("Synthetischer Text");
+            nachricht.saveChanges();
+            String id = "<" + UUID.randomUUID() + "@test.example.invalid>";
+            nachricht.setHeader("Message-ID", id);
+            nachricht.setHeader("Authentication-Results",
+                    "mail-auth; smtp=pass smtp.mailfrom=a=" + "a.".repeat(30000) + "a@example.invalid");
+            test.zustellen(nachricht);
+            String normal = zustellen(test, "Synthetische Nachricht");
+            ImapPostfach postfach = postfachMitGrenze("mail-auth");
+            assertThat(postfach.abrufen(new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login()),
+                    test.passwort(), 10, n -> n.absenderpruefung().grund() == Absenderpruefung.Grund.ERGEBNIS_UNGUELTIG
+                            ? Ziel.QUARANTAENE : Ziel.ARCHIVIERT)).isEqualTo(new Abruf(2, 0));
+            assertThat(test.ordner("Quarantaene")).containsExactly(id);
+            assertThat(test.ordner("Archiviert")).containsExactly(normal);
+        }
     }
 
     private static String zustellen(TestPostfach test, String betreff) throws Exception {
