@@ -8138,7 +8138,7 @@ paths:
       description: "Bei einem fertigen Export mit der vorsignierten Adresse des ZIP,\
         \ gültig bis 24 Stunden nach der Fertigstellung (Req 7.2); jede ausgegebene\
         \ Adresse protokolliert HERUNTERLADEN. Nur inhaber und treuhaender, sonst\
-        \ 403 NICHT_ERLAUBT; unbekannt → 404 NICHT_GEFUNDEN."
+        \ 403 NICHT_ERLAUBT; unbekannt oder nicht sichtbar → 404 NICHT_GEFUNDEN."
       tags:
       - Exporte
       parameters:
@@ -8167,9 +8167,9 @@ paths:
   /api/v1/exporte/{id}/datei:
     get:
       summary: Jahresexport herunterladen
-      description: Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und
-        der aktuellen Jahresfreigabe. Widerrufene oder nicht sichtbare Exporte ergeben
-        403; fehlende oder abgelaufene Exporte 404.
+      description: "Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und\
+        \ der aktuellen Jahresfreigabe. Rollen ohne Exportrecht erhalten 403; widerrufene,\
+        \ nicht sichtbare, fehlende oder abgelaufene Exporte 404."
       tags:
       - Exporte
       parameters:
@@ -8187,9 +8187,9 @@ paths:
                 format: binary
                 type: string
         "403":
-          description: Jahresfreigabe fehlt oder wurde widerrufen
+          description: Rolle ohne Exportrecht
         "404":
-          description: "Export fehlt, ist abgelaufen oder nicht mehr vorhanden"
+          description: "Export fehlt, ist abgelaufen oder nicht sichtbar"
         "401":
           description: Not Authorized
       security:
@@ -10267,9 +10267,9 @@ paths:
             application/json:
               schema: {}
         "403":
-          description: Keine Berechtigung oder eine Quelle nicht sichtbar
+          description: Rolle nicht berechtigt
         "404":
-          description: Mappe nicht gefunden
+          description: Mappe nicht gefunden oder nicht sichtbar
         "401":
           description: Not Authorized
       security:

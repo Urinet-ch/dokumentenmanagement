@@ -2111,7 +2111,8 @@ export const TEXTE = {
       STATUS_KONFLIKT: 'Es läuft bereits ein Export. Bitte warten Sie, bis er fertig ist.',
       ANFRAGE_UNGUELTIG: 'Bitte ein Geschäftsjahr zwischen 1900 und 2999 angeben.',
       NICHT_ERLAUBT: 'Den Jahresexport dürfen nur Inhaber und Treuhänder anfordern.',
-      NICHT_GEFUNDEN: 'Diesen Export gibt es nicht mehr. Bitte laden Sie die Seite neu.',
+      NICHT_GEFUNDEN:
+        'Diesen Export gibt es nicht mehr oder Sie dürfen ihn nicht mehr sehen. Bitte laden Sie die Seite neu.',
     } as Record<string, string>,
     fehlerSitzung: 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
     fehlerVerbindung:
