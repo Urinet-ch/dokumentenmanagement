@@ -32,11 +32,11 @@ class SammelpostfachAbrufTest {
     @Test
     void r1531s2() {
         Register register = new Register();
-        register.absender.put("kurt@example.invalid", URINET);
-        Zulassungsliste liste = Zulassungsliste.aus(List.of("kurt@example.invalid"));
+        register.absender.put("konto@example.invalid", URINET);
+        Zulassungsliste liste = Zulassungsliste.aus(List.of("konto@example.invalid"));
         AbsenderZuordnung zuordnung = new AbsenderZuordnung(register);
-        Optional<String> gueltig = Optional.of("Kurt@example.invalid");
-        Optional<String> ungueltig = Optional.of("\u212Aurt@example.invalid");
+        Optional<String> gueltig = Optional.of("Konto@example.invalid");
+        Optional<String> ungueltig = Optional.of("\u212Aonto@example.invalid");
         assertThat(liste.zugelassen(gueltig)).isTrue();
         assertThat(zuordnung.mandant(gueltig)).contains(URINET);
         assertThat(liste.zugelassen(ungueltig)).isFalse();
