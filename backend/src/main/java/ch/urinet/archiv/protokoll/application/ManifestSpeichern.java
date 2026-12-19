@@ -5,9 +5,13 @@ import ch.urinet.archiv.protokoll.application.ManifestDaten.Bestandsdatei;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Fristen;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.ManifestStand;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.NeuesManifest;
+import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ManifestEintrag;
 import ch.urinet.archiv.protokoll.domain.ManifestFenster;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ProtokollHash;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
@@ -41,10 +45,12 @@ public class ManifestSpeichern {
 
     private final ManifestDaten daten;
     private final AuftragService auftraege;
+    private final ZugriffProtokoll protokoll;
 
-    public ManifestSpeichern(ManifestDaten daten, AuftragService auftraege) {
+    public ManifestSpeichern(ManifestDaten daten, AuftragService auftraege, ZugriffProtokoll protokoll) {
         this.daten = daten;
         this.auftraege = auftraege;
+        this.protokoll = protokoll;
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -93,6 +99,15 @@ public class ManifestSpeichern {
     public void festhalten(Auftrag auftrag, NeuesManifest manifest) {
         auftraege.anspruchSichern(auftrag);
         daten.festhalten(manifest);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public void wiederherstellen(MandantCode mandant, List<NeuesManifest> manifeste, LocalDate stand, LocalDate bis) {
+        manifeste.forEach(daten::festhalten);
+        protokoll.schreiben(mandant, new ZugriffEintrag(Optional.empty(), Optional.empty(),
+                ProtokollAktion.WIEDERHERSTELLUNG, Optional.empty(), Optional.empty(),
+                new ProtokollDetails("Wiederherstellung auf Stand " + stand + "; Manifeste bis " + bis
+                        + " aus der Ablage übernommen", null, null)));
     }
 
     /** Reiht die übrigen Tage als neuen Auftrag ein, wenn ein Lauf seine Höchstzahl erreicht hat. */
