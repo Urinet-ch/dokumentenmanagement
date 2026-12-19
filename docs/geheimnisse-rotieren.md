@@ -5,8 +5,7 @@
 
 ## Warnung: Datenschlüssel und Salz der Namenssperre nie ungeplant wechseln
 - **Datenschlüssel `archiv_data_key`** (GitHub-Secret `ARCHIV_DATA_KEY`, AES-256-GCM): Nur nach dem
-  [Wechselverfahren](betrieb/datenschluessel-wechsel.md) wechseln. Der Deploy-Patch und die Freigabe des
-  Betriebsablaufs stehen noch aus; bis dahin den Schlüssel nicht direkt austauschen.
+  [Wechselverfahren](betrieb/datenschluessel-wechsel.md) wechseln; frühere Schlüssel mit Version aufbewahren.
 - **Salz `namenssperre_salz`** (GitHub-Secret `NAMENSSPERRE_SALZ`, 32 zufällige Bytes in Standard-Base64): Die gespeicherten
   Sperren gesperrter Benutzernamen sind HMAC-Prüfwerte über das Salz. Ein Austausch macht bestehende Sperren unprüfbar; die
   Datei muss dauerhaft erhalten bleiben (Spec 06, `design.md`). Ein Verfahren, das die Sperren beim Wechsel erhält, gibt es nicht.
@@ -35,7 +34,7 @@ Richtung, **noch keine ausführbare Betriebsanleitung**.
 | API-Tokens | Token widerrufen und neu ausstellen; den neuen Wert dem berechtigten Client sicher übergeben | Betroffene Clients und den Übergang vor dem Widerruf prüfen |
 | Webseiten-Schlüssel | Neuen Schlüssel ausstellen und die Webseite umstellen; bei Offenlegung den alten widerrufen | Siehe [Schnittstellenhandbuch](schnittstelle/handbuch.md#2-schlüssel-rotation-und-absendernetze); Umstellung mit Überlappung prüfen |
 | Manifest-Schlüssel | Nur mit einem Schlüsselwechselplan wechseln | Alte öffentliche Schlüssel zur Prüfung alter Manifeste aufbewahren; [Manifest-Schlüssel](manifest-schluessel.md#wechsel) beachten |
-| Datenschlüssel | Nach dem [Wechselverfahren](betrieb/datenschluessel-wechsel.md) neu verschlüsseln | Deploy-Patch und Betriebsfreigabe stehen aus; alte Schlüssel für Sicherungen aufbewahren |
+| Datenschlüssel | Nach dem [Wechselverfahren](betrieb/datenschluessel-wechsel.md) neu verschlüsseln | Alte Schlüssel mit Version für Sicherungen aufbewahren |
 | Salz der Namenssperre | Nicht durch ein beliebiges neues Salz ersetzen | Die gespeicherten HMAC-Prüfwerte hängen vom Salz ab. Ein Verfahren zur Erhaltung der Namenssperren und dessen Nachweis fehlen |
 
 ## Ablauf für Geheimnisse mit belegtem Weg
@@ -88,4 +87,3 @@ Secret-Überlappung bleiben in 19.3 offen.
 ## Datenschlüssel: Wechsel
 
 Das [Wechselverfahren](betrieb/datenschluessel-wechsel.md) beschreibt Vorbereitung, Neuverschlüsselung und Rückweg.
-Die Bereitstellung des vorherigen Schlüssels erfordert den noch offenen Deploy-Patch; die Betriebsfreigabe steht aus.

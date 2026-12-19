@@ -331,8 +331,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 
 - [ ] 46.44 SR-B8-05 Schlüsselwechsel des Datenschlüssels (`tief`) [Backend]
   - Entscheid Fabian 13.12.2026: Umsetzung vor dem Go.
-  - ERGEBNIS: Umsetzung in PR #1346; Workflow-Patch unter `docs/betrieb/datenschluessel-wechsel-workflow.diff`.
-    Nachprüfung und Übernahme des Workflow-Patches stehen aus.
+  - ERGEBNIS: Umsetzung in PR #1346; Schlüsselwechsel für das Sammelpostfach ergänzt.
+    Nachprüfung steht aus.
   - Betroffen: Spec 02, design.md «Verschluesselung».
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_

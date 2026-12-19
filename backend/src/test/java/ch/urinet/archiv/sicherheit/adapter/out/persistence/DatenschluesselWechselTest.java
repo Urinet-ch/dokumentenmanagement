@@ -3,27 +3,39 @@ package ch.urinet.archiv.sicherheit.adapter.out.persistence;
 import ch.urinet.archiv.importe.application.quelle.QuellenBezug;
 import ch.urinet.archiv.integration.application.mail.GmailLabelKonfigurationLeser;
 import ch.urinet.archiv.integration.application.mail.MailEingang;
+import ch.urinet.archiv.integration.application.mail.SammelpostfachEinrichten;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.adapter.out.krypto.Datenschluessel;
+import ch.urinet.archiv.sicherheit.adapter.out.krypto.DatenschluesselVerschluesselung;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
+import io.smallrye.config.PropertiesConfigSource;
+import io.smallrye.config.SmallRyeConfigBuilder;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,6 +43,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @QuarkusTest
 @TestProfile(DatenschluesselWechselTest.ZweiSchluessel.class)
 @Tag("start-4")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DatenschluesselWechselTest {
 
     public static class ZweiSchluessel implements QuarkusTestProfile {
@@ -56,9 +69,18 @@ class DatenschluesselWechselTest {
     @Inject GmailLabelKonfigurationLeser gmail;
     @Inject Config config;
 
+    @BeforeAll
+    void mandantenAnlegen() {
+        provisionierung.anlegen("rotation-a", null, null);
+        provisionierung.anlegen("rotation-b", null, null);
+    }
+
     @AfterEach
     void zugaengeEntfernen() throws Exception {
         try (Connection verbindung = datenquelle.getConnection()) {
+            try (var loeschen = verbindung.createStatement()) {
+                loeschen.executeUpdate("delete from public.sammelpostfach");
+            }
             for (String schema : new String[] {"m_rotation_a", "m_rotation_b"}) {
                 try (PreparedStatement pruefen = verbindung.prepareStatement("select to_regclass(?)")) {
                     pruefen.setString(1, schema + ".quelle");
@@ -82,8 +104,6 @@ class DatenschluesselWechselTest {
     void trockenlaufRotationUndRollbackBleibenJeMandantGetrennt() throws Exception {
         MandantCode a = new MandantCode("rotation-a");
         MandantCode b = new MandantCode("rotation-b");
-        provisionierung.anlegen(a.wert(), null, null);
-        provisionierung.anlegen(b.wert(), null, null);
         try (Connection verbindung = datenquelle.getConnection();
              PreparedStatement deaktivieren = verbindung.prepareStatement(
                      "update public.mandant set aktiv = false where code = ?")) {
@@ -97,13 +117,13 @@ class DatenschluesselWechselTest {
         assertThat(wechsel.mandanten()).contains(a, b);
         byte[] mailA = mail(a);
         byte[] mailB = mail(b);
-        assertThat(wechsel.rotieren(a, false)).isEqualTo(new DatenschluesselWechsel.Ergebnis(4, 4));
+        assertThat(wechsel.rotieren(a, false)).isEqualTo(ergebnis(1, 1, 3, 3));
         assertThat(mail(a)).isEqualTo(mailA);
-        assertThat(wechsel.rotieren(a, true)).isEqualTo(new DatenschluesselWechsel.Ergebnis(4, 4));
+        assertThat(wechsel.rotieren(a, true)).isEqualTo(ergebnis(1, 1, 3, 3));
         assertThat(mail(a)).isNotEqualTo(mailA);
         assertThat(mail(b)).isEqualTo(mailB);
-        assertThat(wechsel.rotieren(a, true)).isEqualTo(new DatenschluesselWechsel.Ergebnis(4, 0));
-        assertThat(wechsel.rotieren(b, true)).isEqualTo(new DatenschluesselWechsel.Ergebnis(4, 4));
+        assertThat(wechsel.rotieren(a, true)).isEqualTo(ergebnis(1, 0, 3, 0));
+        assertThat(wechsel.rotieren(b, true)).isEqualTo(ergebnis(1, 1, 3, 3));
         assertThat(krypto.entschluesseln(mail(a), MailEingang.bezug(a))).isEqualTo(KLARTEXT);
         assertThatThrownBy(() -> krypto.entschluesseln(mail(a), MailEingang.bezug(b)))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -111,6 +131,14 @@ class DatenschluesselWechselTest {
                 QuellenBezug.gmail(a.schema(), "gmail-neu", gmail.lesen(GMAIL)))).isEqualTo(KLARTEXT);
         assertThat(krypto.entschluesseln(quelle(a, "gmail-alt"),
                 QuellenBezug.allgemein(a.schema(), "gmail-alt"))).isEqualTo(KLARTEXT);
+        var nurNeu = nurAktuellerSchluessel();
+        assertThat(nurNeu.entschluesseln(mail(a), MailEingang.bezug(a))).isEqualTo(KLARTEXT);
+        assertThat(nurNeu.entschluesseln(quelle(a, "rotation-allgemein"),
+                QuellenBezug.allgemein(a.schema(), "rotation-allgemein"))).isEqualTo(KLARTEXT);
+        assertThat(nurNeu.entschluesseln(quelle(a, "gmail-alt"),
+                QuellenBezug.allgemein(a.schema(), "gmail-alt"))).isEqualTo(KLARTEXT);
+        assertThat(nurNeu.entschluesseln(quelle(a, "gmail-neu"),
+                QuellenBezug.gmail(a.schema(), "gmail-neu", gmail.lesen(GMAIL)))).isEqualTo(KLARTEXT);
 
         try (Connection verbindung = datenquelle.getConnection()) {
             try (PreparedStatement befehl = verbindung.prepareStatement(
@@ -126,7 +154,126 @@ class DatenschluesselWechselTest {
         }
         assertThatThrownBy(() -> wechsel.rotieren(a, true)).isInstanceOf(IllegalArgumentException.class);
         assertThat(mail(a)).isEqualTo(mailA);
-        assertThat(wechsel.rotieren(b, true)).isEqualTo(new DatenschluesselWechsel.Ergebnis(4, 0));
+        assertThat(wechsel.rotieren(b, true)).isEqualTo(ergebnis(1, 0, 3, 0));
+    }
+
+    @Test
+    void abgeschaltetesSammelpostfachWirdGeprueftUndNeuVerschluesselt() throws Exception {
+        Datenschluessel alt = Datenschluessel.aus(config.getValue("archiv_data_key_vorher", String.class));
+        byte[] vorher = alt.verschluesseln(KLARTEXT, SammelpostfachEinrichten.BEZUG);
+        try (Connection verbindung = datenquelle.getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into public.sammelpostfach (id, host, port, benutzer, passwort_verschluesselt, aktiv)"
+                             + " values (1, 'test.invalid', 1, 'synthetisch', ?, false)")) {
+            einfuegen.setBytes(1, vorher);
+            einfuegen.executeUpdate();
+        }
+        assertThat(wechsel.sammelpostfach(false)).isEqualTo(new DatenschluesselWechsel.Ergebnis(1, 1));
+        assertThat(sammelpostfach()).isEqualTo(vorher);
+        assertThat(wechsel.sammelpostfach(true)).isEqualTo(new DatenschluesselWechsel.Ergebnis(1, 1));
+        assertThat(wechsel.sammelpostfach(true)).isEqualTo(new DatenschluesselWechsel.Ergebnis(1, 0));
+        var nurNeu = nurAktuellerSchluessel();
+        assertThat(nurNeu.entschluesseln(sammelpostfach(), SammelpostfachEinrichten.BEZUG)).isEqualTo(KLARTEXT);
+    }
+
+    @Test
+    void datenbankfehlerRolltMandantenwechselZurueck() throws Exception {
+        MandantCode mandant = new MandantCode("rotation-a");
+        Datenschluessel alt = Datenschluessel.aus(config.getValue("archiv_data_key_vorher", String.class));
+        vorbereiten(mandant, alt);
+        try (Connection verbindung = datenquelle.getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into public.sammelpostfach (id, host, port, benutzer, passwort_verschluesselt, aktiv)"
+                             + " values (1, 'test.invalid', 1, 'synthetisch', ?, false)")) {
+            einfuegen.setBytes(1, alt.verschluesseln(KLARTEXT, SammelpostfachEinrichten.BEZUG));
+            einfuegen.executeUpdate();
+        }
+        assertThat(wechsel.sammelpostfach(true)).isEqualTo(new DatenschluesselWechsel.Ergebnis(1, 1));
+        byte[] mailVorher = mail(mandant);
+        byte[] quelleVorher = quelle(mandant, "rotation-allgemein");
+        try (Connection verbindung = datenquelle.getConnection(); var sql = verbindung.createStatement()) {
+            sql.execute("create function " + mandant.schema() + ".rotation_test_fehler() returns trigger "
+                    + "language plpgsql as $$ begin raise exception 'Test'; end $$");
+            sql.execute("create trigger rotation_test_fehler before update on " + mandant.schema()
+                    + ".quelle for each row execute function " + mandant.schema() + ".rotation_test_fehler()");
+        }
+        try {
+            assertThatThrownBy(() -> wechsel.rotieren(mandant, true)).isInstanceOf(IllegalStateException.class);
+            assertThat(mail(mandant)).isEqualTo(mailVorher);
+            assertThat(quelle(mandant, "rotation-allgemein")).isEqualTo(quelleVorher);
+            assertThat(krypto.entschluesseln(mail(mandant), MailEingang.bezug(mandant))).isEqualTo(KLARTEXT);
+            assertThat(krypto.entschluesseln(quelle(mandant, "rotation-allgemein"),
+                    QuellenBezug.allgemein(mandant.schema(), "rotation-allgemein"))).isEqualTo(KLARTEXT);
+            assertThat(krypto.entschluesseln(quelle(mandant, "gmail-alt"),
+                    QuellenBezug.allgemein(mandant.schema(), "gmail-alt"))).isEqualTo(KLARTEXT);
+            assertThat(krypto.entschluesseln(quelle(mandant, "gmail-neu"),
+                    QuellenBezug.gmail(mandant.schema(), "gmail-neu", gmail.lesen(GMAIL)))).isEqualTo(KLARTEXT);
+            assertThat(nurAktuellerSchluessel().entschluesseln(sammelpostfach(),
+                    SammelpostfachEinrichten.BEZUG)).isEqualTo(KLARTEXT);
+        } finally {
+            try (Connection verbindung = datenquelle.getConnection(); var sql = verbindung.createStatement()) {
+                sql.execute("drop trigger rotation_test_fehler on " + mandant.schema() + ".quelle");
+                sql.execute("drop function " + mandant.schema() + ".rotation_test_fehler()");
+            }
+        }
+    }
+
+    @Test
+    void binaerspaltenSindVollstaendigInventarisiert() throws Exception {
+        MandantCode mandant = new MandantCode("rotation-a");
+        Set<String> spalten = new TreeSet<>();
+        try (Connection verbindung = datenquelle.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select case when table_schema = 'public' then 'public' else 'mandant' end"
+                             + " || '.' || table_name || '.' || column_name from information_schema.columns"
+                             + " where table_schema in ('public', ?) and data_type = 'bytea'")) {
+            abfrage.setString(1, mandant.schema());
+            try (ResultSet zeilen = abfrage.executeQuery()) {
+                while (zeilen.next()) {
+                    spalten.add(zeilen.getString(1));
+                }
+            }
+        }
+        assertThat(spalten).containsExactlyInAnyOrderElementsOf(Set.of(
+                "public.sammelpostfach.passwort_verschluesselt",
+                "mandant.integration_mail.passwort_verschluesselt", "mandant.quelle.geheimnis",
+                "public.benutzername_sperre.hash", "public.benutzername_sperre_status.pruefwert",
+                "mandant.vollstaendigkeit_identitaet_schluessel.geheimnis"));
+    }
+
+    @Test
+    void verschluesselndeSchreibstellenSindInventarisiert() throws Exception {
+        var aufruf = Pattern.compile("\\.\\s*verschluesseln\\s*\\(");
+        Map<String, Integer> schreibstellen = new HashMap<>();
+        try (var dateien = Files.walk(Path.of("src/main/java"))) {
+            for (Path datei : dateien.filter(p -> p.toString().endsWith(".java")).toList()) {
+                int anzahl = (int) aufruf.matcher(Files.readString(datei)).results().count();
+                if (anzahl > 0) {
+                    schreibstellen.merge(datei.getFileName().toString(), anzahl, Integer::sum);
+                }
+            }
+        }
+        assertThat(schreibstellen).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "DatenschluesselVerschluesselung.java", 1,
+                "MailEinrichten.java", 1,
+                "SammelpostfachEinrichten.java", 1,
+                "QuellenVerwaltung.java", 2));
+    }
+
+    private static DatenschluesselWechsel.MandantenErgebnis ergebnis(int mail, int mailNeu, int quelle, int quelleNeu) {
+        return new DatenschluesselWechsel.MandantenErgebnis(
+                new DatenschluesselWechsel.Ergebnis(mail, mailNeu),
+                new DatenschluesselWechsel.Ergebnis(quelle, quelleNeu));
+    }
+
+    private DatenschluesselVerschluesselung nurAktuellerSchluessel() {
+        return new DatenschluesselVerschluesselung(new SmallRyeConfigBuilder().withSources(
+                new PropertiesConfigSource(Map.of("archiv_data_key", config.getValue("archiv_data_key", String.class)),
+                        "Test", 300)).build(), false);
+    }
+
+    private byte[] sammelpostfach() throws Exception {
+        return lesen("select passwort_verschluesselt from public.sammelpostfach where id = 1");
     }
 
     private void vorbereiten(MandantCode mandant, Datenschluessel alt) throws Exception {
