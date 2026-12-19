@@ -174,7 +174,7 @@ freier_testport() {
     test_port=$(python3 "$repo_root/deploy/backup/test/freier-testport.py") \
       || fehler "Freier Testport konnte nicht ermittelt werden."
   fi
-  if [[ ! $test_port =~ ^[0-9]+$ ]] || (( test_port < 1 || test_port > 65535 )); then
+  if [[ ! $test_port =~ ^[1-9][0-9]{0,4}$ ]] || (( test_port > 65535 )); then
     fehler "Ermittelter Testport ist ungültig."
   fi
   printf '%s\n' "$test_port"

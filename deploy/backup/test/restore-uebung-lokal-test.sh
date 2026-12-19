@@ -408,6 +408,13 @@ assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase probe-buckets' "$tem
 assert grep -q '^OK      Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Vollständiger lokaler Sicherungs-Roundtrip abgeschlossen' "$temp/erfolg.stdout"
 assert grep -Fq -- "-Dquarkus.http.test-port=$test_port" "$MOCK_LOG"
+for ungueltiger_port in 0 08 65536; do
+  if ARCHIV_RESTORE_TEST_PORT="$ungueltiger_port" "$script" >"$temp/port.stdout" 2>"$temp/port.stderr"; then
+    printf 'Ungültiger Testport wurde angenommen.\n' >&2
+    exit 1
+  fi
+  assert grep -q 'Ermittelter Testport ist ungültig' "$temp/port.stderr"
+done
 gate_pruefung=$(grep -nF 'probe-fehlt.log' "$script" | cut -d: -f1)
 api_stopp=$(grep -nF 'compose stop api kc >/dev/null' "$script" | cut -d: -f1)
 assert test -n "$gate_pruefung"
