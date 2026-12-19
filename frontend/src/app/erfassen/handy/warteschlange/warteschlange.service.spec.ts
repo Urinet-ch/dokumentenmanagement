@@ -4,6 +4,8 @@ import { AnmeldungService, Benutzer, Sitzungszustand } from '../../../gemeinsam/
 import { Rolle, darf } from '../../../gemeinsam/anmeldung/rechte';
 import { ONLINE } from '../../../gemeinsam/online';
 import { TEXTE } from '../../../gemeinsam/texte.de-CH';
+import { EingangskorbEntwurfSpeicher } from '../../../eingangskorb/entwurf-speicher';
+import { Abmeldung } from '../../../konto/abmeldung';
 import { MAX_AUFNAHME_BYTES, MAX_AUFNAHME_SEITEN, AufnahmeGrenzeFehler } from '../aufnahme-grenzen';
 import { Ausgang, Eintrag } from './eintrag';
 import { SpeicherImArbeitsspeicher, WarteschlangeSpeicher } from './speicher';
@@ -15,6 +17,7 @@ class AnmeldungAttrappe {
   readonly zustand = signal<Sitzungszustand>('abgemeldet');
   readonly angemeldet = computed(() => this.zustand() === 'angemeldet');
   readonly sitzungAbgelaufen = vi.fn(() => this.ende('abgelaufen'));
+  readonly abmelden = vi.fn(() => this.ende());
   darf(aktion: 'A1') {
     const b = this.benutzer();
     return this.angemeldet() && !!b?.mandant && darf(b.rolle, aktion);
@@ -328,6 +331,35 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
 
     expect([...speicher.inhalt.keys()].sort()).toEqual(['fremd', 'ohne-benutzer']);
     expect(schlange.eintraege().map((e) => e.id)).toEqual(['ohne-benutzer']);
+  });
+
+  it('entfernt beim Abmelden Aufnahmen und Entwürfe vor dem Benutzerwechsel (MF-35)', async () => {
+    anmeldung.als('u1');
+    await schlange.hinzufuegen([seite()], new Date());
+    await ruhig();
+    const entwuerfe = TestBed.inject(EingangskorbEntwurfSpeicher);
+    entwuerfe.speichern('u1', 'd1', {
+      art: '', titel: 'Entwurf', datum: '', partnerId: '', partnerName: '', projekt: '', belegnummer: '',
+      richtung: '', betrag: '', waehrung: '', faelligkeit: '', qrReferenz: '', gueltigAb: '', gueltigBis: '',
+      vertraulichkeit: '', tags: [],
+    }, {});
+    expect(speicher.inhalt.size).toBe(1);
+    expect(entwuerfe.lesen('u1', 'd1')).not.toBeNull();
+
+    const abmeldung = TestBed.inject(Abmeldung);
+    await abmeldung.anfragen(schlange);
+    expect(abmeldung.frage()?.anzahl).toBe(1);
+    await abmeldung.loeschen();
+    expect(anmeldung.abmelden).toHaveBeenCalledOnce();
+    expect(speicher.inhalt.size).toBe(0);
+    expect(entwuerfe.lesen('u1', 'd1')).toBeNull();
+
+    anmeldung.als('u2');
+    online.set(true);
+    await ruhig();
+    expect(schlange.eintraege()).toEqual([]);
+    expect(entwuerfe.lesen('u2', 'd1')).toBeNull();
+    expect(upload.gesendet).toEqual([]);
   });
 
   it('wartet beim Löschen auf einen laufenden fehlgeschlagenen Upload und sperrt weitere Läufe', async () => {
