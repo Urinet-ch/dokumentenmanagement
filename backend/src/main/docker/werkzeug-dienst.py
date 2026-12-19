@@ -22,6 +22,7 @@ MAX_BYTES = 4 * 1024 * 1024 * 1024
 MAX_FILE_BYTES = 1024 * 1024 * 1024
 MAX_OUTPUT = 1024 * 1024
 MAX_SECONDS = 1500
+BILD_MAX_SPEICHER = 768 * 1024 * 1024
 PROGRAMS = {
     "ocrmypdf", "img2pdf", "heif-convert", "heif-info", "pdfinfo",
     "pdfimages", "pdftotext", "pdftoppm", "pruefe-bild",
@@ -420,7 +421,8 @@ def run(payload):
             temporaer = pathlib.Path(temporaer)
             with tempfile.TemporaryFile(dir=temporaer) as output:
                 # Die PID-Grenze gilt pro Container; RLIMIT_NPROC zählt auch fremde Threads derselben Host-UID.
-                command = ["/usr/bin/prlimit", "--as=1073741824", "--cpu=750", f"--fsize={MAX_FILE_BYTES}",
+                speicher = BILD_MAX_SPEICHER if program == "pruefe-bild" else 1073741824
+                command = ["/usr/bin/prlimit", f"--as={speicher}", "--cpu=750", f"--fsize={MAX_FILE_BYTES}",
                            "--nofile=64", "--"] + command
                 subreaper()
                 process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,

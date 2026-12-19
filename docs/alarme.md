@@ -33,8 +33,9 @@ enthält die vorhandenen Namen und Tags.
 Die ergänzende [Anleitung für Aufgabe 31.5](betrieb/ueberwachung-stufe-b.md) umfasst alle fünf Dienste, Alarmwege und
 lesende Vorprüfungen; auch sie ist kein Betriebsnachweis.
 
-- [ ] Internen Zugang zu Detail-Health und `/q/metrics` im Monitoring einrichten; prüfen, dass beide nicht öffentlich
-  erreichbar sind. Den öffentlichen Liveness-Pfad getrennt überwachen.
+- [ ] Einen geeigneten Zugang zur lokalen Management-Schnittstelle des API-Containers für Detail-Health und
+  `/q/metrics` im Monitoring einrichten; prüfen, dass beide nicht öffentlich erreichbar sind. Den öffentlichen
+  Liveness-Pfad getrennt überwachen.
 - [ ] Erreichbarkeit und Health von API und Worker sowie deren Ausfall mit einem freigegebenen Test nachweisen;
   Alarmweg und Empfänger prüfen.
 - [ ] `archiv_auftraege{mandant,status="FEHLER"}` je aktivem Mandanten überwachen. Fehlende Messreihen und einen
@@ -112,7 +113,7 @@ Empfänger, wird nur protokolliert und der Takt läuft weiter.
 
 ## Kennzahlen unter `/q/metrics`
 
-`/q/metrics` ist nur intern erreichbar (nicht öffentlich). Die Werte enthalten keine Dokumentinhalte; das Label
+`/q/metrics` liegt im Produktionsprofil auf der lokalen Management-Schnittstelle des API-Containers. Die Werte enthalten keine Dokumentinhalte; das Label
 `mandant` enthält jedoch den Mandantencode, der einen Namen erkennen lassen kann. Die Feld-Labels sind feste
 Feldbezeichnungen, keine Feldwerte. Die
 Werte der Auftrags- und Dokumentkennzahlen erhebt ein eigener Takt (`archiv.kennzahlen.intervall`, Standard `1m`), nicht

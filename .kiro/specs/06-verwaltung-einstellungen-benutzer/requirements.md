@@ -335,9 +335,11 @@ und nur im Mandanten des Inhabers anfasst, damit ein Fehler oder ein Einbruch in
    der Rechte `realm-admin`, `manage-realm`, `manage-clients`, `manage-identity-providers`, `manage-authorization`,
    `manage-events`, `impersonation` und keine Rolle des Realms `master`. Nachweis: JUnit (`RealmExportTest` prüft Client
    und Rollen, `ExportKeycloak` prüft sie gegen echtes Keycloak).
-3. Das Archiv SOLL die Admin-REST-API nur über das interne Netz erreichen (Adresse `archiv.verwaltung.keycloak.basis-url`,
-   in `prod` `http://kc:8080`); der öffentliche Router von Keycloak SOLL nur `/realms/` und `/resources/` weiterleiten
-   (Spec 01, Plattform und Betrieb). Nachweis: JUnit (`ComposeRoutenTest`-Muster aus Spec 01, Aufgabe 1.9).
+3. Das Archiv SOLL die Admin-REST-API nur über das interne Netz und die interne Adresse erreichen
+   (Konfiguration `archiv.verwaltung.keycloak.basis-url`); der öffentliche Router von Keycloak SOLL nur `/realms/`
+   und `/resources/` weiterleiten (Spec 01, Plattform und Betrieb). Nachweis: JUnit (`ComposeRoutenTest`-Muster aus
+   Spec 01, Aufgabe 1.9). (geändert 19.12.2026, Entscheid Fabian: interne Adresse statt bisheriger Adresse;
+   Grund: Übereinstimmung mit der Compose-Konfiguration.)
 4. Das Archiv SOLL das Geheimnis des Dienstkontos nur als Secret-Datei `keycloak_verwaltung_secret` führen (GitHub-Secret
    `KEYCLOAK_VERWALTUNG_SECRET`; nie im Realm-Export, im Repository, in Umgebungsvariablen, Logs oder Antworten); die
    Startprüfung `SecretPruefung` SOLL die Datei in `prod` für die Laufart `api` und das Admin-Kommando verlangen, sobald die
