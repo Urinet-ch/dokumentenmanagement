@@ -42,13 +42,16 @@ public class DatenschluesselKommando {
             fehler.println("Datenschlüssel fehlt; Schlüsselwechsel nicht ausgeführt.");
             return 1;
         }
+        String bereich = "Sammelpostfach";
         try {
             boolean ausfuehren = aufruf.orElseThrow();
             DatenschluesselWechsel.Ergebnis sammelpostfach = wechsel.sammelpostfach(ausfuehren);
             DatenschluesselWechsel.Ergebnis postfach = new DatenschluesselWechsel.Ergebnis(0, 0);
             DatenschluesselWechsel.Ergebnis quellen = new DatenschluesselWechsel.Ergebnis(0, 0);
+            bereich = "Mandantenregister";
             var mandanten = wechsel.mandanten();
             for (var mandant : mandanten) {
+                bereich = "Mandant";
                 var ergebnis = wechsel.rotieren(mandant, ausfuehren);
                 postfach = postfach.plus(ergebnis.postfach());
                 quellen = quellen.plus(ergebnis.quellen());
@@ -59,7 +62,8 @@ public class DatenschluesselKommando {
             ausgabe(aus, "Sammelpostfach", sammelpostfach, ausfuehren);
             return 0;
         } catch (RuntimeException e) {
-            fehler.println("Schlüsselwechsel abgebrochen; bereits abgeschlossene Bereiche bleiben gespeichert. "
+            fehler.println("Schlüsselwechsel im Bereich " + bereich
+                    + " abgebrochen; bereits abgeschlossene Bereiche bleiben gespeichert. "
                     + "Schlüssel und Datenbank prüfen, danach erneut ausführen. Technischer Fehler: "
                     + e.getClass().getSimpleName());
             return 3;

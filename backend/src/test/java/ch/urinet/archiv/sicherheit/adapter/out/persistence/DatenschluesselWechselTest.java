@@ -6,6 +6,7 @@ import ch.urinet.archiv.integration.application.mail.MailEingang;
 import ch.urinet.archiv.integration.application.mail.SammelpostfachEinrichten;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.adapter.in.kommando.DatenschluesselKommando;
 import ch.urinet.archiv.sicherheit.adapter.out.krypto.Datenschluessel;
 import ch.urinet.archiv.sicherheit.adapter.out.krypto.DatenschluesselVerschluesselung;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,6 +34,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -65,6 +69,7 @@ class DatenschluesselWechselTest {
     @Inject MandantProvisionierung provisionierung;
     @Inject AgroalDataSource datenquelle;
     @Inject DatenschluesselWechsel wechsel;
+    @Inject DatenschluesselKommando kommando;
     @Inject Verschluesselung krypto;
     @Inject GmailLabelKonfigurationLeser gmail;
     @Inject Config config;
@@ -219,6 +224,50 @@ class DatenschluesselWechselTest {
     }
 
     @Test
+    void kommandoSetztNachAbbruchDasAbgeschlosseneSammelpostfachNichtZurueck() throws Exception {
+        MandantCode mandant = new MandantCode("rotation-a");
+        Datenschluessel alt = Datenschluessel.aus(config.getValue("archiv_data_key_vorher", String.class));
+        vorbereiten(mandant, alt);
+        byte[] mailVorher = mail(mandant);
+        byte[] quelleVorher = quelle(mandant, "rotation-allgemein");
+        try (Connection verbindung = datenquelle.getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into public.sammelpostfach (id, host, port, benutzer, passwort_verschluesselt, aktiv)"
+                             + " values (1, 'test.invalid', 1, 'synthetisch', ?, false)");
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update " + mandant.schema() + ".quelle set geheimnis = ? where code = 'rotation-allgemein'")) {
+            einfuegen.setBytes(1, alt.verschluesseln(KLARTEXT, SammelpostfachEinrichten.BEZUG));
+            einfuegen.executeUpdate();
+            aendern.setBytes(1, new byte[32]);
+            aendern.executeUpdate();
+        }
+        var ausgabe = new ByteArrayOutputStream();
+        var fehler = new ByteArrayOutputStream();
+        try (var aus = new PrintStream(ausgabe, true, StandardCharsets.UTF_8);
+             var err = new PrintStream(fehler, true, StandardCharsets.UTF_8)) {
+            assertThat(kommando.ausfuehren(List.of("neu-verschluesseln", "--ausfuehren"), aus, err))
+                    .isEqualTo(3);
+            assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Bereich Mandant");
+            assertThat(nurAktuellerSchluessel().entschluesseln(sammelpostfach(),
+                    SammelpostfachEinrichten.BEZUG)).isEqualTo(KLARTEXT);
+            assertThat(mail(mandant)).isEqualTo(mailVorher);
+            byte[] sammelpostfachNachAbbruch = sammelpostfach();
+            try (Connection verbindung = datenquelle.getConnection();
+                 PreparedStatement reparieren = verbindung.prepareStatement(
+                         "update " + mandant.schema()
+                                 + ".quelle set geheimnis = ? where code = 'rotation-allgemein'")) {
+                reparieren.setBytes(1, quelleVorher);
+                reparieren.executeUpdate();
+            }
+            assertThat(kommando.ausfuehren(List.of("neu-verschluesseln", "--ausfuehren"), aus, err))
+                    .isZero();
+            assertThat(sammelpostfach()).isEqualTo(sammelpostfachNachAbbruch);
+            assertThat(nurAktuellerSchluessel().entschluesseln(mail(mandant), MailEingang.bezug(mandant)))
+                    .isEqualTo(KLARTEXT);
+        }
+    }
+
+    @Test
     void binaerspaltenSindVollstaendigInventarisiert() throws Exception {
         MandantCode mandant = new MandantCode("rotation-a");
         Set<String> spalten = new TreeSet<>();
@@ -234,7 +283,8 @@ class DatenschluesselWechselTest {
                 }
             }
         }
-        assertThat(spalten).containsExactlyInAnyOrderElementsOf(Set.of(
+        assertThat(spalten).as("Neue Stellen auch in DatenschluesselWechsel aufnehmen")
+                .containsExactlyInAnyOrderElementsOf(Set.of(
                 "public.sammelpostfach.passwort_verschluesselt",
                 "mandant.integration_mail.passwort_verschluesselt", "mandant.quelle.geheimnis",
                 "public.benutzername_sperre.hash", "public.benutzername_sperre_status.pruefwert",
@@ -243,7 +293,7 @@ class DatenschluesselWechselTest {
 
     @Test
     void verschluesselndeSchreibstellenSindInventarisiert() throws Exception {
-        var aufruf = Pattern.compile("\\.\\s*verschluesseln\\s*\\(");
+        var aufruf = Pattern.compile("(?:\\.\\s*verschluesseln\\s*\\(|::\\s*verschluesseln\\b)");
         Map<String, Integer> schreibstellen = new HashMap<>();
         try (var dateien = Files.walk(Path.of("src/main/java"))) {
             for (Path datei : dateien.filter(p -> p.toString().endsWith(".java")).toList()) {
@@ -253,7 +303,8 @@ class DatenschluesselWechselTest {
                 }
             }
         }
-        assertThat(schreibstellen).containsExactlyInAnyOrderEntriesOf(Map.of(
+        assertThat(schreibstellen).as("Neue Stellen auch in DatenschluesselWechsel aufnehmen")
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
                 "DatenschluesselVerschluesselung.java", 1,
                 "MailEinrichten.java", 1,
                 "SammelpostfachEinrichten.java", 1,

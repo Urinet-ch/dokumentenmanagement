@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +50,6 @@ class MandantComposeKommandoTest {
             werte.put("smallrye.config.source.file.locations", secrets().toString());
             werte.put("archiv.secrets.pflicht", "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis");
             werte.put("archiv.kommando.api-token-aktiv", "false");
-            werte.put("archiv.rolle", "migration");
             werte.put("quarkus.datasource.devservices.username", "quarkus");
             werte.put("quarkus.datasource.devservices.password", "dev-nur-test");
             werte.put("quarkus.datasource.devservices.db-name", "quarkus");
@@ -105,6 +105,25 @@ class MandantComposeKommandoTest {
         Map<?, ?> umgebung = (Map<?, ?>) minio.get("environment");
         Files.writeString(secrets.resolve(S3_SECRETS.get(0)), umgebung.get("MINIO_ROOT_USER").toString());
         Files.writeString(secrets.resolve(S3_SECRETS.get(1)), umgebung.get("MINIO_ROOT_PASSWORD").toString());
+    }
+
+    @Test
+    void datenschluesselKommandoStartetImProduktionsprofil(QuarkusMainLauncher starter) throws IOException {
+        LaunchResult migration = starter.launch("datenbank", "migrieren");
+        assertThat(migration.exitCode()).as(migration.getErrorOutput()).isZero();
+        ArchivMain.MIGRATION.keySet().forEach(System::clearProperty);
+        Path datei = secrets().resolve("archiv_data_key");
+        String attrappe = Base64.getEncoder().encodeToString(new byte[32]);
+        Files.writeString(datei, attrappe);
+        try {
+            LaunchResult ergebnis = starter.launch("datenschluessel", "neu-verschluesseln");
+            assertThat(ergebnis.exitCode()).as(ergebnis.getErrorOutput()).isZero();
+            assertThat(ergebnis.getOutput()).contains("Trockenlauf:", "Sammelpostfach: geprüft=")
+                    .doesNotContain(attrappe);
+            assertThat(ergebnis.getErrorOutput()).doesNotContain(attrappe);
+        } finally {
+            Files.writeString(datei, "");
+        }
     }
 
     @Test

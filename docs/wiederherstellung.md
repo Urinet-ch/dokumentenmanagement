@@ -72,6 +72,8 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
 4. **Deploy-Voraussetzungen – Notfallkontakt.** Deploy-Ziel und vertrauenswürdige Identität anhand der
    privaten Notfallunterlagen in der vorgesehenen GitHub-Umgebung eintragen; bestehende Schlüssel nicht
    rotieren und keine neuen Ersatzschlüssel für vorhandene verschlüsselte Daten verwenden.
+   Stammt der Sicherungsstand aus der Zeit vor einem Wechsel des Datenschlüssels, gilt der damalige Schlüssel mit
+   seiner Version.
    Voraussetzung auf dem Mac: ein lokaler Klon dieses Repos mit freigegebenem Stand, `git`, `python3` und
    `gh`, angemeldet mit Rechten zum Lesen der Secret-Namen und Variablen des Repos und seiner Deploy-Umgebung.
    Im Klon ausführen:
@@ -519,6 +521,10 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
 
 1. **Schlüssel bereitstellen.** Den privaten Entschlüsselungsschlüssel und den Manifest-Schlüssel aus den
    Notfallunterlagen beziehen. Den öffentlichen Manifest-Schlüssel aus dem Repository zur Prüfung verwenden.
+   Den Datenschlüssel mit der Version bereitstellen, die zum ausgewählten Sicherungsstand gehört; die Versionen
+   stehen in den Notfallunterlagen. Mit einem anderen Schlüssel sind die gespeicherten Postfach- und Quellenzugänge
+   nicht lesbar. Danach nach [Datenschlüssel wechseln](betrieb/datenschluessel-wechsel.md#nach-einer-wiederherstellung)
+   auf die aktuelle Version umstellen, bevor Eingänge geöffnet werden.
 2. **Snapshots auswählen und prüfen.** Einen vollständigen Lauf vor dem jüngsten Lauf auswählen und den
    Datenverlust seit diesem Lauf protokollieren; eine Ausnahme für den jüngsten Lauf ist nicht vorgesehen.
    Seine Summen können im eigenen Datenbank-Dump noch fehlen und das spätere Tagesmanifest steht nicht

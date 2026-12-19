@@ -68,7 +68,7 @@ ein Teilnachweis schliesst nicht zwingend die gesamte Aufgabe ab.
 | 13-44.5 | Abschlussbericht | – | Offen; Freigabe ausstehend. |
 | 13-44.6 | Nachprüfung | – | Teilweise nachgewiesen; Gesamtaufgabe offen. |
 | 13-44.7 | Abnahme Priorität 1 | – | Vor 31.8 offen. |
-| 13-46.44 / SR-B8-05 | Befund B8-05 | tief | Umsetzung in #1346; Nachprüfung offen. |
+| 13-46.44 / SR-B8-05 | Schlüsselwechsel des Datenschlüssels | tief | nachgeprüft am 19.12.2026 (Claude), bestanden. |
 | 13-46.60 / SR-B2-01 | Befund B2-01 | hoch | Nachprüfung bestanden; Gesamtaufgabe offen. |
 | 13-46.100 / SR-B6-01 | Befund B6-01 | hoch | Teilnachweise vorhanden; Betriebsprüfung offen. |
 

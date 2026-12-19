@@ -144,7 +144,7 @@ Gesamtaufgabe.
 | SR-B8-02 | Integritätsprüfung der Protokolle | mittel | nachgeprüft |
 | SR-B8-03 | Vollständigkeitsabgleich des Bestands | mittel | nachgeprüft (Claude, 15.12.2026; #1115, #1162, #1218, #1416; VPS nach nächstem Deploy) |
 | SR-B8-04 | Aufbewahrung des Zugriffsprotokolls | hoch | nachgeprüft; Gesamtaufgabe offen |
-| SR-B8-05 | Schlüsselwechsel | tief | offen |
+| SR-B8-05 | Schlüsselwechsel des Datenschlüssels | tief | nachgeprüft am 19.12.2026 (Claude), bestanden |
 | SR-B8-06 | Zuordnung zum Manifest | Hinweis | nachgeprüft |
 | SR-B8-07 | Prüfung der Speicherkonfiguration | Hinweis | offen |
 | SR-B8-Z4 | Berechtigungen im Laufzeitbetrieb | tief | offen |
