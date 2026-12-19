@@ -176,11 +176,17 @@ Alle Aufgaben dieser Welle bleiben stehen, damit die Nummern stabil sind und der
   - _Anforderungen: 16.6, 16.8_
   - _Abhängig von: 38.1_
 
-- [ ] 38.3 Sammelpostfach einrichten und umstellen [Fabian] [Infra]
+- [x] 38.3 Sammelpostfach einrichten und umstellen [Fabian] [Infra]
   - Nach Deploy von 38.1/38.2: Postfach des Mandanten `urinet` abschalten, Sammelpostfach mit derselben Adresse einrichten,
     Zulassungslisten beider Mandanten in den Einstellungen pflegen. DMARC-Eintrag für `urinet.ch` anlegen, falls Absender
     dieser Domain zugelassen werden. Je Mandant eine synthetische Testmail; Ergebnis ohne Inhalte festhalten.
   - _Anforderungen: 16.1, 16.3_
+  - Abgenommen von Fabian am 18.12.2026: Mandantenpostfach `urinet` abgeschaltet, Sammelpostfach eingerichtet, Absender
+    beider Mandanten in den Einstellungen gepflegt, DMARC für `urinet.ch` aktiv. Je Mandant eine synthetische Testmail
+    archiviert; eine Testmail mit dem Code des anderen Mandanten im Betreff landete in der Quarantäne. Nachweis
+    ausserhalb des Repos.
+  - Restrisiko R1531-S3 (mittel) von Fabian am 18.12.2026 angenommen, solange nur die beiden bestehenden Mandanten das
+    Sammelpostfach nutzen; vor jedem weiteren Mandanten neu entscheiden.
   - _Abhängig von: 38.1, 38.2_
 
 ## Optionen
