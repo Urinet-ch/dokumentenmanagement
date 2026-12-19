@@ -61,7 +61,7 @@ festzulegen; weder ein erfundener Wert noch ein fehlender Messpunkt darf als ein
 | Messpunkt | Regel und Alarmweg |
 | --- | --- |
 | Öffentliche Erreichbarkeit | Unabhängig von der VPS `/q/health/live` des Anwendungs-Hosts prüfen, Fehler und fehlende Messungen alarmieren. Der Anmelde-Host wird bewusst nicht extern geprüft; ein alleiniger Ausfall bleibt dort eine bekannte Lücke. Container-Health und interne Readiness ergänzen, ersetzen aber keine externe Anmeldeprüfung. |
-| Interne Detail-Health und `/q/metrics` | Nur intern vom freigegebenen Monitoring aus abrufen; Abruffehler und fehlende Reihen je aktivem Mandanten alarmieren, niemals als null interpretieren. Öffentlich darf nur die schlanke Liveness erreichbar sein. |
+| Interne Detail-Health und `/q/metrics` | Im Produktionsprofil auf der lokalen Management-Schnittstelle des API-Containers; einen geeigneten Zugang für das freigegebene Monitoring einrichten. Abruffehler und fehlende Reihen je aktivem Mandanten alarmieren, niemals als null interpretieren. Öffentlich darf nur die schlanke Liveness erreichbar sein. |
 | Aufträge und Eingangskorb | `archiv_auftraege{mandant,status="FEHLER"}`, `OFFEN`, `LAEUFT`, `archiv_dokumente` und `archiv_eingangskorb` je Mandant beobachten. Die App meldet neue endgültig fehlgeschlagene Aufträge gebündelt je Mandant; die Zustellung ist betrieblich nachzuweisen. |
 | Korrekturquote | `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` und `archiv_ki_feld_korrekturquote` je Mandant/Feld erfassen; Gauge gilt seit Prozessstart, 90-Tage-Quote aus den Zählern berechnen. Lokale Vorschläge getrennt über `archiv_ki_lokal_feld_bestaetigt_total`, `archiv_ki_lokal_feld_korrigiert_total` und `archiv_ki_lokal_feld_korrekturquote` erfassen. |
 | JVM-Speicher | `archiv_jvm_speicher_prozent` je Pool: Warnung ab 85 %, kritisch ab 95 %; Heap nach letzter GC. Die App mailt je Bereich und Stufe. Fehlendes Maximum ergibt keine Reihe und muss separat geklärt werden. |
@@ -179,7 +179,7 @@ isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven D
 1. **Erreichbarkeit und Health.** Zu installieren: unabhängige externe Anwendungsprüfung, interne Dienst-Health
    und Alarm bei Ausfall oder fehlender Messung. Nachweis: Regel, Zustellung und Wiederherstellung. Wie prüfen:
    Ausfall und fehlende Messung getrennt simulieren und den unabhängigen Alarmweg kontrollieren.
-2. **Interne Kennzahlen und Fehleraufträge.** Zu installieren: interner Abruf, Fehlerauftragsalarm je aktivem
+2. **Interne Kennzahlen und Fehleraufträge.** Zu installieren: Abruf über einen geeigneten Zugang zur lokalen Management-Schnittstelle, Fehlerauftragsalarm je aktivem
    Mandanten, Alarm für fehlende Reihen sowie die übrigen Kennzahlen und JVM-Schwellen. Nachweis: Regel, Schwelle,
    Wartezeit und Zustellung. Wie prüfen: synthetischen Fehlerauftrag und fehlende Messreihe getrennt prüfen; Alarme für fehlgeschlagene Aufträge nach dem Wechsel und vor echten Belegen nachweisen; bis dahin täglich manuell prüfen.
 3. **App-Mail und Sicherung.** Zu installieren: Empfänger und Secret-Datei über den freigegebenen Deploy-Weg;
