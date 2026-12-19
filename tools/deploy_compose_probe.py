@@ -810,7 +810,49 @@ exit "$status"
     print("Vorversionsmandant angelegt.")
 
 
-def api_bereit(project, override, compose_file, *, management=False):
+def api_healthcheck_port(compose_file):
+    try:
+        lines = compose_file.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise ProbeFehler(f"Healthcheck der API konnte nicht gelesen werden: {compose_file}") from exc
+
+    api_start = next((i for i, line in enumerate(lines) if re.fullmatch(r"  api:\s*", line)), None)
+    if api_start is None:
+        raise ProbeFehler(f"Dienst api fehlt in der Compose-Datei: {compose_file}")
+
+    api_end = next(
+        (i for i in range(api_start + 1, len(lines))
+         if re.fullmatch(r"  [^\s:#][^:]*:\s*", lines[i])),
+        len(lines),
+    )
+    healthcheck_start = next(
+        (i for i in range(api_start + 1, api_end) if re.fullmatch(r"    healthcheck:\s*", lines[i])),
+        None,
+    )
+    if healthcheck_start is None:
+        raise ProbeFehler(f"Healthcheck für Dienst api fehlt in der Compose-Datei: {compose_file}")
+
+    test_start = next(
+        (i for i in range(healthcheck_start + 1, api_end) if re.match(r"      test\s*:", lines[i])),
+        None,
+    )
+    if test_start is None:
+        raise ProbeFehler(f"Healthcheck-Test für Dienst api fehlt in der Compose-Datei: {compose_file}")
+
+    test_lines = [lines[test_start]]
+    for line in lines[test_start + 1:]:
+        if line.strip() and len(line) - len(line.lstrip()) <= 6:
+            break
+        test_lines.append(line)
+
+    match = re.search(r"/dev/tcp/(?:127\.0\.0\.1|localhost)/(\d+)", "\n".join(test_lines))
+    if match is None:
+        raise ProbeFehler(f"Healthcheck der API enthält keinen erkennbaren Readiness-Port: {compose_file}")
+    return int(match.group(1))
+
+
+def api_bereit(project, override, compose_file):
+    port = api_healthcheck_port(compose_file)
     ende = time.monotonic() + 30
     while time.monotonic() < ende:
         result = subprocess.run(
@@ -822,7 +864,7 @@ def api_bereit(project, override, compose_file, *, management=False):
                 "api",
                 "bash",
                 "-c",
-                f"exec 3<>/dev/tcp/127.0.0.1/{9000 if management else 8080} && "
+                f"exec 3<>/dev/tcp/127.0.0.1/{port} && "
                 "printf 'GET /q/health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3",
                 compose_file=compose_file,
             ),
@@ -1047,7 +1089,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
             starte_und_warte(project, override, "mailpit", compose_file)
         starte_und_warte(project, override, "werkzeuge", compose_file)
         starte_und_warte(project, override, "api", compose_file)
-        api_bereit(project, override, compose_file, management=True)
+        api_bereit(project, override, compose_file)
         if kc_image:
             env = probe_env()
             env["KEYCLOAK_TEST_IMAGE"] = kc_image
@@ -1099,7 +1141,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
             else:
                 print(f"Vorversions-API nach der Migration nicht bereit: {rueckweg_fehler}")
             starte_und_warte(project, head_override, "api", head_compose)
-            api_bereit(project, head_override, head_compose, management=True)
+            api_bereit(project, head_override, head_compose)
             if not alte_version_bereit:
                 raise ProbeFehler("Rückweg mit der Vorversion war nach der Migration nicht bereit.")
             if mandant_pruefung_abweichend:
