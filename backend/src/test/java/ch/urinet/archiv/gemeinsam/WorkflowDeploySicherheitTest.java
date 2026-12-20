@@ -16,16 +16,17 @@ class WorkflowDeploySicherheitTest {
     @Test
     @Tag("spec-01")
     @Tag("req-16.10")
-    void deployWorkflowWirdNichtDurchPullRequestsAusgeloestUndHatNurLeserechte() throws Exception {
+    void deployWorkflowLaeuftNurVonHandAufMainUndHatNurLeserechte() throws Exception {
         var datei = GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml");
         Map<?, ?> workflow = new Yaml(new SafeConstructor(new LoaderOptions())).load(Files.readString(datei));
 
         assertThat(workflow.get(Boolean.TRUE)).isInstanceOf(Map.class);
         Map<?, ?> ausloeser = (Map<?, ?>) workflow.get(Boolean.TRUE);
         assertThat(ausloeser.keySet().stream().map(Object::toString).toList())
-                .containsExactlyInAnyOrder("workflow_dispatch", "push");
-        assertThat(ausloeser.get("push")).isInstanceOf(Map.class);
-        assertThat(((Map<?, ?>) ausloeser.get("push")).get("tags")).isEqualTo(java.util.List.of("v*"));
+                .containsExactly("workflow_dispatch");
+        Map<?, ?> bauen = (Map<?, ?>) ((Map<?, ?>) workflow.get("jobs")).get("bauen");
+        assertThat(bauen.get("if"))
+                .isEqualTo("vars.DEPLOY_AKTIV == 'true' && github.ref == 'refs/heads/main'");
 
         assertThat(workflow.get("permissions")).isInstanceOf(Map.class);
         Map<?, ?> rechte = (Map<?, ?>) workflow.get("permissions");
