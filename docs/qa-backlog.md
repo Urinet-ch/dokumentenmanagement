@@ -39,6 +39,8 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 44.6 | Bericht | SR-A426-01 (`mittel`): Robustheit des Mail-Abrufs. | Nachgeprüft am 20.12.2026 (Claude), bestanden. |
 | Spec 13, 44.6 | Bericht | SR-A426-02 (`tief`): Robustheit des Wissenspaket-Imports. | Nachgeprüft am 20.12.2026 (Claude), bestanden. |
 | Spec 13, 44.6 | Bericht | SR-A426-03 (`mittel`): Trennung von Bauen und Ausliefern. | Nachgeprüft am 20.12.2026 (Claude), bestanden. |
+| Spec 13, 44.6 | Bericht B6 | SR-B6-08 (`Hinweis`): Rechte im Mail-Eingang. | Offen, nach dem Start. |
+| Spec 13, 44.6 | Bericht B6 | SR-B6-09 (`Hinweis`): Zuordnung zugelassener Absender. | Offen, nach dem Start. |
 | Spec 13, 43.1 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-01 (`tief`, B1, ASVS V8): Abgleich von Schemaname und Mandant-Code im Mandantenregister. | Erledigt: behoben in #1028 und #1050, nachgeprüft 08.12.2026. |
 | Spec 13, 43.1 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-02 (`Hinweis`, B1, ASVS V8): Zweite Trennschicht in Datenbank und Ablage; vor Gate Phase 3 entscheiden. | Offen (Security Review 2026-12). |
 | Spec 13, 43.1 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-03 (`Hinweis`, B1, ASVS V8): Architekturtest für die Herkunft des Mandanten in Eingangsadaptern. | Erledigt: behoben in #1028 und #1050, nachgeprüft 08.12.2026. |

@@ -40,7 +40,7 @@ MF-38: Umgebungsnachprüfung am 20.12.2026 lesend durch Claude nachgeprüft, bes
 Gezählt sind die Befundzeilen mit Stufe und Status in der Befundliste des
 [Abschlussberichts](abschlussbericht-2026-12.md). Abgeglichene Zweitlesungs-Kennungen,
 die bestehende Befunde ergänzen, werden nicht doppelt gezählt. Infrastruktur-Review 47
-ist separat zu führen; diese Tabelle bildet die 129 öffentlichen Kurzformen ab, nicht
+ist separat zu führen; diese Tabelle bildet die 131 öffentlichen Kurzformen ab, nicht
 alle Befunde.
 
 | Stufe | Anzahl | Nachgeprüft | Code geprüft; Betriebsnachweis offen | Umgesetzt / behoben | Offen | In Arbeit | Teilweise | Angenommen |
@@ -49,9 +49,9 @@ alle Befunde.
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | mittel | 28 | 24 | 0 | 0 | 0 | 1 | 1 | 2 |
 | tief | 48 | 13 | 0 | 0 | 19 | 5 | 7 | 4 |
-| Hinweis | 46 | 4 | 0 | 6 | 33 | 0 | 2 | 1 |
+| Hinweis | 48 | 4 | 0 | 6 | 35 | 0 | 2 | 1 |
 
-Die Stufenzahlen beruhen auf den 129 Zeilen des öffentlichen Kurzformenregisters;
+Die Stufenzahlen beruhen auf den 131 Zeilen des öffentlichen Kurzformenregisters;
 die zwei Hoch-Befunde aus Infrastruktur-Review 47 sind separat zu zählen. «Code
 geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Registerwerte
 `teilweise umgesetzt` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
@@ -101,6 +101,8 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | SR-A426-01 | Robustheit des Mail-Abrufs | mittel | nachgeprüft, bestanden |
 | SR-A426-02 | Robustheit des Wissenspaket-Imports | tief | nachgeprüft, bestanden |
 | SR-A426-03 | Trennung von Bauen und Ausliefern | mittel | nachgeprüft, bestanden |
+| SR-B6-08 | Rechte im Mail-Eingang | Hinweis | offen, nach dem Start |
+| SR-B6-09 | Zuordnung zugelassener Absender | Hinweis | offen, nach dem Start |
 
 ## Befunde ab Stufe hoch
 

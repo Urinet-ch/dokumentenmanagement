@@ -9,8 +9,8 @@ durchgeführt; die Zweitlesungen für B1, B3, B5 und B8 ebenfalls. Die Kurzforme
 stehen seit PR #1258 (15.12.2026) in der öffentlichen Registerquelle. Weitere Bereiche der Priorität 1,
 die automatische Analyse, Teile der Angriffs-Tests und die Betriebsprüfung sind offen.
 
-Die öffentliche Kurzformenliste enthält 129 Einträge: keine kritisch, 7 hoch, 28 mittel,
-48 tief und 46 Hinweise. Hoch: alle 7 nachgeprüft. Mittel: 24 nachgeprüft, 1 teilweise
+Die öffentliche Kurzformenliste enthält 131 Einträge: keine kritisch, 7 hoch, 28 mittel,
+48 tief und 48 Hinweise. Hoch: alle 7 nachgeprüft. Mittel: 24 nachgeprüft, 1 teilweise
 nachgeprüft mit angenommenem Restrisiko, 2 angenommen und 1 in Beobachtung. Die zwei Hoch-Befunde des
 Infrastruktur-Reviews sind separat im privaten Register geführt und in diesen Zahlen nicht enthalten;
 beide wurden am 15.12.2026 nachgeprüft. Die Zahlen sind eine Momentaufnahme der öffentlichen
@@ -58,7 +58,7 @@ MF-38: Umgebungsnachprüfung am 20.12.2026 lesend durch Claude nachgeprüft, bes
 | Backend-Version auf diesem Stand | `0.1.0-SNAPSHOT` |
 | Frontend-Version auf diesem Stand | `0.0.0` |
 | Einzelne Lesungen und Prüfungen | Unterschiedliche ältere Stände; jeweils in den Abdeckungsnotizen des [Arbeitsberichts](review-2026-12.md) angegeben |
-| Abgleich aller zwischen den Lesungen und dem obigen Stand geänderten Prüfbereiche | Grundlage der Bereichslesungen ist 357fef3b9 (15.12.2026). Alle danach bis zum ausgelieferten Stand 9b7999898 (20.12.2026) geänderten Teile wurden am 20.12.2026 je Prüfbereich B1 bis B15 abgeglichen (Claude): 116 Pull Requests mit Änderungen an Code, Betrieb, Workflows oder Werkzeugen. Für 109 liegt ein unabhängiges Review mit positiver Empfehlung am gemergten Stand vor; die übrigen sieben wurden beim Abgleich durchgesehen. Für die Zeit zwischen den ersten Lesungen (ab 07.12.2026) und dem Basisstand wurde das Vorliegen der Reviews geprüft: 206 Pull Requests, 173 mit positiver Empfehlung am gemergten Stand; von den übrigen wurden 13 nur nach Titel oder Umfang gesehen, vor allem Versionsupdates, Budgetwerte und CI. Keine neuen Befunde ab Stufe tief; zwei Hinweise sind privat erfasst und werden nach dem Start bearbeitet. Der Abgleich ersetzt weder die Prüfung der Bereiche B10 und B15 noch den externen Penetrationstest. |
+| Abgleich aller zwischen den Lesungen und dem obigen Stand geänderten Prüfbereiche | Grundlage der Bereichslesungen ist 357fef3b9 (15.12.2026). Alle danach bis zum ausgelieferten Stand 9b7999898 (20.12.2026) geänderten Teile wurden am 20.12.2026 je Prüfbereich B1 bis B15 abgeglichen (Claude): 116 Pull Requests mit Änderungen an Code, Betrieb, Workflows oder Werkzeugen. Für 109 liegt ein unabhängiges Review mit positiver Empfehlung am gemergten Stand vor; die übrigen sieben wurden beim Abgleich durchgesehen. Für die Zeit zwischen den ersten Lesungen (ab 07.12.2026) und dem Basisstand wurde das Vorliegen der Reviews geprüft: 206 Pull Requests, 173 mit positiver Empfehlung am gemergten Stand; von den übrigen wurden 13 nur nach Titel oder Umfang gesehen, vor allem Versionsupdates, Budgetwerte und CI. Keine neuen Befunde ab Stufe tief; zwei neue Hinweise (SR-B6-08, SR-B6-09) werden nach dem Start bearbeitet. Der Abgleich ersetzt weder die Prüfung der Bereiche B10 und B15 noch den externen Penetrationstest. |
 
 Der Basis-Commit bezeichnet den ausgewerteten Dokumenten- und Quellstand, nicht eine erneute
 Prüfung sämtlicher Änderungen oder den Commit dieses Entwurfs.
@@ -146,6 +146,8 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B6-05 | Zuordnung von Eingangsereignissen | Hinweis | offen |
 | SR-B6-06 | Herkunft von Uploads | Hinweis | offen |
 | SR-B6-07 | Netzanschluss des Eingangsdienstes | Hinweis | offen |
+| SR-B6-08 | Rechte im Mail-Eingang | Hinweis | offen, nach dem Start |
+| SR-B6-09 | Zuordnung zugelassener Absender | Hinweis | offen, nach dem Start |
 | SR-B7-01 | Erfassung: Abgrenzung aller Belegdaten im Prompt | mittel | nachgeprüft (15.12.2026) |
 | SR-B7-02 | Chat: Abgrenzung gespeicherter Metadaten | mittel | nachgeprüft (Dezember 2026) |
 | SR-B7-03 | Erfassung: Ausgabegrenzen | tief | teilweise nachgeprüft, bestanden mit Rest |
