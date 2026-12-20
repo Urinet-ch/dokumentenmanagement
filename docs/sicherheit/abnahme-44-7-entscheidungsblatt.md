@@ -40,18 +40,18 @@ MF-38: Umgebungsnachprüfung am 20.12.2026 lesend durch Claude nachgeprüft, bes
 Gezählt sind die Befundzeilen mit Stufe und Status in der Befundliste des
 [Abschlussberichts](abschlussbericht-2026-12.md). Abgeglichene Zweitlesungs-Kennungen,
 die bestehende Befunde ergänzen, werden nicht doppelt gezählt. Infrastruktur-Review 47
-ist separat zu führen; diese Tabelle bildet die 126 öffentlichen Kurzformen ab, nicht
+ist separat zu führen; diese Tabelle bildet die 131 öffentlichen Kurzformen ab, nicht
 alle Befunde.
 
 | Stufe | Anzahl | Nachgeprüft | Code geprüft; Betriebsnachweis offen | Umgesetzt / behoben | Offen | In Arbeit | Teilweise | Angenommen |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| mittel | 26 | 22 | 0 | 1 | 0 | 1 | 0 | 2 |
-| tief | 47 | 12 | 0 | 0 | 19 | 5 | 7 | 4 |
-| Hinweis | 46 | 4 | 0 | 6 | 33 | 0 | 2 | 1 |
+| mittel | 28 | 24 | 0 | 0 | 0 | 1 | 1 | 2 |
+| tief | 48 | 13 | 0 | 0 | 19 | 5 | 7 | 4 |
+| Hinweis | 48 | 4 | 0 | 6 | 35 | 0 | 2 | 1 |
 
-Die Stufenzahlen beruhen auf den 126 Zeilen des öffentlichen Kurzformenregisters;
+Die Stufenzahlen beruhen auf den 131 Zeilen des öffentlichen Kurzformenregisters;
 die zwei Hoch-Befunde aus Infrastruktur-Review 47 sind separat zu zählen. «Code
 geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Registerwerte
 `teilweise umgesetzt` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
@@ -97,6 +97,12 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | bestanden |
 | SR-B14-03 | Protokoll der Anfragegrenzen | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.164) |
 | SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.165) |
+| SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | nachgeprüft, bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026) |
+| SR-A426-01 | Robustheit des Mail-Abrufs | mittel | nachgeprüft, bestanden |
+| SR-A426-02 | Robustheit des Wissenspaket-Imports | tief | nachgeprüft, bestanden |
+| SR-A426-03 | Trennung von Bauen und Ausliefern | mittel | nachgeprüft, bestanden |
+| SR-B6-08 | Rechte im Mail-Eingang | Hinweis | offen, nach dem Start |
+| SR-B6-09 | Zuordnung zugelassener Absender | Hinweis | offen, nach dem Start |
 
 ## Befunde ab Stufe hoch
 
@@ -106,13 +112,13 @@ aktiven Penetrationstest und echte Belege.
 
 | Kennung | Neutraler Titel | Stufe | Status |
 | --- | --- | --- | --- |
-| SR-B2-01 | Laufzeit und Widerruf von Tokens des PWA-Clients | hoch | nachgeprüft; Registerabgleich offen |
+| SR-B2-01 | Laufzeit und Widerruf von Tokens des PWA-Clients | hoch | nachgeprüft und ausgeliefert |
 | SR-B3-01 | Spur der Seitenvorschau von Stapeln im Zugriffsprotokoll | hoch | nachgeprüft |
 | SR-B5-01 | Abschottung der Datei-Werkzeuge | hoch | nachgeprüft; Registerabgleich offen |
-| SR-B6-01 | Absenderprüfung des E-Mail-Eingangs | hoch | nachgeprüft; Restpunkte offen |
-| SR-B6-02 | Schutz des gespeicherten Zugangs der Gmail-Quelle | hoch | nachgeprüft |
+| SR-B6-01 | Absenderprüfung des E-Mail-Eingangs | hoch | nachgeprüft und ausgeliefert |
+| SR-B6-02 | Schutz des gespeicherten Zugangs der Gmail-Quelle | hoch | nachgeprüft und ausgeliefert |
 | SR-B8-01 | Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb | hoch | nachgeprüft; Registerabgleich offen |
-| SR-B8-04 | Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau | hoch | nachgeprüft; Registerabgleich offen |
+| SR-B8-04 | Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau | hoch | nachgeprüft und ausgeliefert |
 | Infra-Review 47 / Punkt 1 | Infrastruktur-Prüfpunkt 1 | hoch | behoben (Infra #49), nachgeprüft 15.12.2026 |
 | Infra-Review 47 / Punkt 2 | Infrastruktur-Prüfpunkt 2 | hoch | behoben (Infra #50), nachgeprüft 15.12.2026 |
 
@@ -126,11 +132,10 @@ Die Nachprüfungen stehen im [Review-Bericht](review-2026-12.md) und in
 [Spec 13, Aufgaben 46.20, 46.23, 46.40–46.43, 46.60, 46.100–46.101, 46.120,
 46.143, 46.146, 46.152–46.153 und 46.156](../../.kiro/specs/13-security-review/tasks.md);
 die privaten Register wurden ebenfalls abgeglichen. Dort weichen die Statusfelder
-für SR-B2-01, SR-B5-01, SR-B8-01 und SR-B8-04 vom öffentlichen Nachprüfungsstand
+für SR-B5-01 und SR-B8-01 vom öffentlichen Nachprüfungsstand
 ab; bei SR-B8-01 auch die Stufe. Bis Review/Zweitlesung die Register nachgeführt
 und abgeglichen hat, bleiben diese Abweichungen für die Abnahme offen; bei der Stufe
-gilt vorsorglich `hoch`. Für SR-B2-01 und SR-B6-01 bleiben zudem die jeweiligen
-Gesamtaufgaben offen. Ein offener Aufgabenhaken widerruft nicht den belegten
+gilt vorsorglich `hoch`. Ein offener Aufgabenhaken widerruft nicht den belegten
 Teilnachweis; die Aufgaben 46.40 und 46.101 sind abgeschlossen. Der betriebliche Nachweis zu SR-B5-01 bleibt im Rahmen der
 [Prüfliste Betrieb](pruefliste-betrieb.md) offen.
 
@@ -173,7 +178,7 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
 - SR-B13-03: angenommen bis zur ersten Löschung echter Daten; bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten (Fabian, 19.12.2026; Verfahrensentwurf PR #1291).
 - SR-B13-02 und SR-B13-05: am 15.12.2026 nachgeprüft; die befristeten Annahmen sind damit entfallen.
 - P-B11-06 | Identitätsverwaltung | Stufe nicht festgelegt | Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen.
-- SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026).
+- SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026).
 - A08 | Object-Storage-Berechtigungen | Stufe nicht festgelegt | Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start; Prüfung offen.
 - B13-P5 | Zugangsumfang der Probe | Stufe nicht festgelegt | Entscheid vom 03.12.2026, siehe ADR-008; Prüfung offen.
 
@@ -197,7 +202,7 @@ SR-B12-03 ist nachgeprüft, der Betriebsnachweis zu SR-B14-01 erbracht (19.12.20
 
 - jeder Bereich der Priorität 1 eine Abdeckungsnotiz hat;
 - die Kurzformen aus B7, B12 und B14 öffentlich neutral zugeordnet und im Bericht
-  berücksichtigt sind (mit PR #1258 erledigt; die ASVS-Zuordnung von SR-B7-Z2 bis Z6 bleibt offen);
+  berücksichtigt sind (mit PR #1258 erledigt; für SR-B7-Z2 bis Z6 keine passende ASVS-Anforderung anhand der öffentlichen Kurzformen);
 - die Prüfliste Betrieb vollständig ausgefüllt und der Nachweis geschützt festgehalten ist;
 - kein kritischer oder hoher Befund offen ist;
 - jeder mittlere Befund nachgeprüft oder von Fabian als Restrisiko angenommen ist;
