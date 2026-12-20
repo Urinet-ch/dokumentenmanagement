@@ -160,6 +160,12 @@ public class WebseitenGrenzenSchritte {
     private void bisAbgelehnt(String name, String pfad, boolean post) {
         ablehnung = null;
         for (int i = 1; i <= OBERGRENZE; i++) {
+            Map<String, Double> vorher = new HashMap<>();
+            for (String grund : List.of("ANFRAGEN", "SUCHE", "UPLOADS")) {
+                vorher.put(grund, registry.get("archiv.anfragelimit.abgelehnt").tag("grund", grund).counter().count());
+                vorher.put("webseite-" + grund,
+                        registry.get("archiv.webseite.grenze.abgelehnt").tag("grund", grund).counter().count());
+            }
             String clientWert = hash(i);
             clientWerte.add(clientWert);
             RequestSpecification r = mit(name).header("X-Archiv-Client", clientWert);
@@ -170,6 +176,12 @@ public class WebseitenGrenzenSchritte {
                     ? upload(r, "upload-probe.pdf", "grenzen-" + name)
                     : post ? r.when().post(pfad) : r.when().get(pfad);
             if (antwort.statusCode() == 429) {
+                String grund = antwort.jsonPath().getString("grund");
+                assertThat(vorher).containsKey(grund);
+                assertThat(registry.get("archiv.anfragelimit.abgelehnt").tag("grund", grund).counter().count())
+                        .isEqualTo(vorher.get(grund) + 1);
+                assertThat(registry.get("archiv.webseite.grenze.abgelehnt").tag("grund", grund).counter().count())
+                        .isEqualTo(vorher.get("webseite-" + grund) + 1);
                 ablehnung = antwort;
                 ablehnungNr = i;
                 letzte = antwort;

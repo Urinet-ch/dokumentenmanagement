@@ -479,8 +479,10 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
       | antwort | art  | inhalt | argumente | tokens |
       | 1       | text | Ja.    |           | 5/2    |
     Und das Monatsbudget des Chatbots für «urinet» beträgt 1000 Tokens und ist zu 1000 Tokens verbraucht
+    Und der Zähler der Budget-Ablehnungen ist festgehalten
     Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Hallo?»
     Dann liefert der Chatbot Status 429 und Fehlercode «BUDGET»
+    Und ist die Budget-Ablehnung genau einmal gezählt
     Und trägt die Chatbot-Antwort keinen Header «Retry-After»
     Und hat das simulierte Sprachmodell keine Anfrage erhalten
     Und beträgt der Verbrauch im Monatsbudget von «urinet» 1000 Tokens
