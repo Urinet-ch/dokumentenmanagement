@@ -67,7 +67,7 @@ class VorflugTest(unittest.TestCase):
         erg = self.laufen()
         self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
         self.assertIn("Vorflug bestanden", erg.stdout)
-        for wert in set(WERTE.values()) - {"true"}:
+        for wert in set(WERTE.values()) | {"false"}:
             self.assertNotIn(wert, erg.stdout + erg.stderr)
 
     def test_fehlendes_pflichtsecret_faellt_durch(self):
@@ -83,14 +83,14 @@ class VorflugTest(unittest.TestCase):
     def test_fehlende_pflichtvariable_faellt_durch(self):
         erg = self.laufen(variablen=[v for v in VARS if v != "DEPLOY_AKTIV"])
         self.assertEqual(erg.returncode, 1)
-        self.assertIn("FEHLT: Variable DEPLOY_AKTIV", erg.stdout)
+        self.assertIn("FEHLT: Repo-Variable DEPLOY_AKTIV", erg.stdout)
 
     def test_schalter_nur_in_der_umgebung_faellt_durch(self):
         ohne = {name: wert for name, wert in WERTE.items() if name != "DEPLOY_AKTIV"}
         erg = self.laufen(variablen=[v for v in VARS if v != "DEPLOY_AKTIV"], werte=ohne,
                           umgebungsvariablen=["DEPLOY_AKTIV"])
         self.assertEqual(erg.returncode, 1)
-        self.assertIn("FEHLT: Variable DEPLOY_AKTIV – fehlt als Repo-Variable", erg.stdout)
+        self.assertIn("FEHLT: Repo-Variable DEPLOY_AKTIV", erg.stdout)
         erg = self.laufen(umgebungsvariablen=["ARCHIV_SCAN_MANDANTEN"])
         self.assertEqual(erg.returncode, 0, erg.stdout)
 
@@ -118,15 +118,25 @@ class VorflugTest(unittest.TestCase):
         self.assertEqual(erg.returncode, 0, erg.stdout)
         self.assertIn("HINWEIS: Wert ARCHIV_ALARM_EMPFAENGER_URINET", erg.stdout)
 
-    def test_stufe_a_ist_hinweis_uneinheitlich_faellt_durch(self):
-        self.compose.write_text("      ARCHIV_STUFE: A\n", encoding="utf-8")
-        erg = self.laufen()
-        self.assertEqual(erg.returncode, 0)
-        self.assertIn("HINWEIS: Compose-Stufe", erg.stdout)
-        self.compose.write_text("      ARCHIV_STUFE: A\n      ARCHIV_STUFE: B\n", encoding="utf-8")
-        erg = self.laufen()
-        self.assertEqual(erg.returncode, 1)
-        self.assertIn("FEHLT: Compose-Stufe", erg.stdout)
+    def test_compose_stufe(self):
+        for inhalt, code, status in (
+            ("      ARCHIV_STUFE: B\n", 0, "OK"),
+            ("      ARCHIV_STUFE: A\n", 1, "FEHLT"),
+            ("      ARCHIV_STUFE: A\n      ARCHIV_STUFE: B\n", 1, "FEHLT"),
+            ("      ARCHIV_STUFE: UNGUELTIG_TESTWERT\n", 1, "FEHLT"),
+            ("services:\n", 1, "FEHLT"),
+        ):
+            with self.subTest(inhalt=inhalt):
+                self.compose.write_text(inhalt, encoding="utf-8")
+                erg = self.laufen()
+                self.assertEqual(erg.returncode, code, erg.stdout + erg.stderr)
+                self.assertIn(f"{status}: Compose-Stufe\n", erg.stdout)
+                self.assertNotIn("UNGUELTIG_TESTWERT", erg.stdout + erg.stderr)
+
+    def test_compose_datei_fehlt(self):
+        erg = self.laufen(compose=self.root / "fehlt.yml")
+        self.assertEqual(erg.returncode, 1, erg.stdout + erg.stderr)
+        self.assertIn("FEHLT: Compose-Stufe\n", erg.stdout)
 
     def test_nicht_lesbare_secrets_sind_aufrufentscheid_zwei(self):
         erg = self.laufen(secrets=[])

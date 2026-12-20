@@ -28,9 +28,9 @@ OPTIONAL_VARS=" ARCHIV_SCAN_MANDANTEN ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGD
 
 fehler=0
 melden() {
-  local status=$1 name=$2 grund=$3
+  local status=$1 name=$2
   [[ $status != FEHLT ]] || fehler=1
-  printf '%s: %s – %s\n' "$status" "$name" "$grund"
+  printf '%s: %s\n' "$status" "$name"
 }
 namen_aus() { # stdin: Ausgabe von gh secret/variable list (Name in Spalte 1; Zeilen mehrzeiliger Werte werden ignoriert)
   awk -F'\t' 'NF >= 2 && $1 ~ /^[A-Za-z_][A-Za-z0-9_]*$/ {print $1}' | sort -u
@@ -47,53 +47,54 @@ hat_vars=$( { lesen variable list ${repo_args[@]+"${repo_args[@]}"}; lesen varia
 [[ -n $hat_secrets ]] || { echo "FEHLT: GitHub-Secrets nicht lesbar (gh angemeldet? Rechte?)." >&2; exit 2; }
 
 for name in $benoetigte_secrets; do
-  if grep -qx "$name" <<< "$hat_secrets"; then melden OK "Secret $name" "vorhanden."
-  elif [[ $OPTIONAL_SECRETS == *" $name "* ]]; then melden HINWEIS "Secret $name" "nicht gesetzt (optional; nur bei Datenschlüssel-Rotation)."
-  else melden FEHLT "Secret $name" "fehlt; der Deploy bricht ab."; fi
+  if grep -qx "$name" <<< "$hat_secrets"; then melden OK "Secret $name"
+  elif [[ $OPTIONAL_SECRETS == *" $name "* ]]; then melden HINWEIS "Secret $name"
+  else melden FEHLT "Secret $name"; fi
 done
 for name in $benoetigte_vars; do
   # Den Schalter liest die Job-Bedingung, sie kennt nur Variablen des Repos, nicht die der Umgebung
   if [[ $name == DEPLOY_AKTIV ]] && ! grep -qx "$name" <<< "$hat_repo_vars"; then
-    melden FEHLT "Variable $name" "fehlt als Repo-Variable; GitHub überspringt den Deploy."
-  elif grep -qx "$name" <<< "$hat_vars"; then melden OK "Variable $name" "vorhanden."
-  elif [[ $OPTIONAL_VARS == *" $name "* ]]; then melden HINWEIS "Variable $name" "nicht gesetzt (optional; Standardwert gilt)."
-  else melden FEHLT "Variable $name" "fehlt; der Deploy bricht ab."; fi
+    melden FEHLT "Repo-Variable $name"
+  elif grep -qx "$name" <<< "$hat_vars"; then melden OK "Variable $name"
+  elif [[ $OPTIONAL_VARS == *" $name "* ]]; then melden HINWEIS "Variable $name"
+  else melden FEHLT "Variable $name"; fi
 done
 
 # Werte nicht geheimer Variablen prüfen (nur Urteil, kein Wert in der Ausgabe)
 wert() { lesen variable get "$1" ${repo_args[@]+"${repo_args[@]}"}; }
 aktiv=$(wert DEPLOY_AKTIV)
 if [[ -n $aktiv && $aktiv != true ]]; then
-  melden FEHLT "Wert DEPLOY_AKTIV" "muss true sein, sonst überspringt GitHub den Deploy."
+  melden FEHLT "Wert DEPLOY_AKTIV"
 fi
 sicherung=$(wert ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV)
 if [[ -n $sicherung && $sicherung != true && $sicherung != false ]]; then
-  melden FEHLT "Wert ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV" "muss true oder false sein."
+  melden FEHLT "Wert ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV"
 fi
 gj=$(wert ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM)
 if [[ -n $gj ]]; then
-  if [[ $gj =~ ^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$ ]]; then melden OK "Wert ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM" "gültige Mandantenliste."
-  else melden FEHLT "Wert ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM" "keine gültige kommagetrennte Mandantenliste (Kleinbuchstaben, kein Leerzeichen)."; fi
+  if [[ $gj =~ ^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$ ]]; then melden OK "Wert ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM"
+  else melden FEHLT "Wert ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM"; fi
 fi
 scan=$(wert ARCHIV_SCAN_MANDANTEN)
 if [[ -n $scan ]]; then
   if [[ $scan =~ ^scan-[a-z0-9]+(-[a-z0-9]+)*=[a-z0-9]+(-[a-z0-9]+)*(,scan-[a-z0-9]+(-[a-z0-9]+)*=[a-z0-9]+(-[a-z0-9]+)*)*$ ]]
-  then melden OK "Wert ARCHIV_SCAN_MANDANTEN" "gültige Zuordnung (Schlüsselzeilen je Benutzer prüft der Deploy)."
-  else melden FEHLT "Wert ARCHIV_SCAN_MANDANTEN" "ungültige Zuordnung (erwartet scan-<name>=<mandant>[,…])."; fi
+  then melden OK "Wert ARCHIV_SCAN_MANDANTEN"
+  else melden FEHLT "Wert ARCHIV_SCAN_MANDANTEN"; fi
 fi
 # Betriebswerte als Secrets sind nicht lesbar; ihr Format prüft der Deploy, bevor er auf den Server zugreift
 for name in ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE ARCHIV_SFTP_ALLOWED_CIDRS ARCHIV_ALARM_EMPFAENGER_URINET; do
-  melden HINWEIS "Wert $name" "als Secret nicht lesbar; das Format prüft der Deploy."
+  melden HINWEIS "Wert $name"
 done
 
-# Stufe im Repo-Stand (Wechsel am 17.12.: compose.yml muss ARCHIV_STUFE: B tragen, App-PR #757)
-if [[ -f $compose ]]; then
+# Stufe im Repo-Stand
+if [[ -f $compose && -r $compose ]]; then
   stufen=$(grep -E '^[[:space:]]+ARCHIV_STUFE:' "$compose" | awk '{print $2}' | sort -u | tr '\n' ' ')
   case "$stufen" in
-    "B ") melden OK "Compose-Stufe" "ARCHIV_STUFE ist B." ;;
-    "A ") melden HINWEIS "Compose-Stufe" "ARCHIV_STUFE ist A (vor dem Wechsel erwartet; für den B-Deploy muss #757 gemergt sein)." ;;
-    *) melden FEHLT "Compose-Stufe" "ARCHIV_STUFE uneinheitlich oder nicht lesbar." ;;
+    "B ") melden OK "Compose-Stufe" ;;
+    *) melden FEHLT "Compose-Stufe" ;;
   esac
+else
+  melden FEHLT "Compose-Stufe"
 fi
 
 ((fehler == 0)) && echo "Ergebnis: Vorflug bestanden." || echo "Ergebnis: Vorflug NICHT bestanden."
