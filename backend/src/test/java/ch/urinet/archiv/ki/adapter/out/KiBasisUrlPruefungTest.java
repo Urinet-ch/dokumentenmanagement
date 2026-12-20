@@ -136,6 +136,23 @@ class KiBasisUrlPruefungTest {
     }
 
     @Test
+    void benannteClientsWerdenAuchBeiAktivemStubEinzelnGeprueft() {
+        SmallRyeConfig config = konfiguration("dev", Map.of("archiv.ki.stub", "true"));
+        assertThatThrownBy(() -> KiBasisUrlPruefung.pruefeClients(config.getProfiles(), config,
+                INFOMANIAK_URL, Map.of("erster", INFOMANIAK_URL, "zweiter", "ungueltig")))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"archiv.ki.basis-url", "quarkus.langchain4j.openai.base-url", "archiv.ki.reranker-url"})
+    void jederKonfigurierteEndpunktWirdAuchMitStubGeprueft(String schluessel) {
+        SmallRyeConfig config = konfiguration("dev", Map.of("archiv.ki.stub", "true",
+                "archiv.ki.reranker-stub", "true", schluessel, "ungueltig"));
+        assertThatThrownBy(() -> KiBasisUrlPruefung.pruefe(config.getProfiles(), config))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void leereUrlOhneStubBrichtAb() {
         assertThatThrownBy(() -> KiBasisUrlPruefung.pruefe(PROD, "", false, OHNE_WIREMOCK))
                 .isInstanceOf(IllegalStateException.class);
