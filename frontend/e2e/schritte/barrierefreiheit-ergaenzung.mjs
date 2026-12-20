@@ -178,7 +178,73 @@ Then('lässt sich der Verwaltungsbereich mit sichtbarem Tastaturfokus wechseln',
   const neu = this.seite.locator('#regeln').getByRole('button', { name: 'Neue Regel', exact: true });
   await perTabErreichen(this.seite, neu);
   await this.seite.keyboard.press('Enter');
-  await this.seite.getByLabel('Parameter (JSON)', { exact: true }).waitFor();
+  const parameter = this.seite.getByLabel('Parameter (JSON)', { exact: true });
+  await parameter.waitFor();
+  await perTabErreichen(this.seite, parameter);
+});
+
+Then('ist der Hilfe-Dialog ohne Überlauf und axe-Befund', async function () {
+  const dialog = this.seite.getByRole('dialog', { name: 'Hilfe', exact: true });
+  await this.seite.locator('mat-sidenav').evaluateAll(async (elemente) => {
+    await Promise.all(elemente.flatMap((element) => element.getAnimations({ subtree: true }))
+      .map((animation) => animation.finished));
+  });
+  const masse = await dialog.evaluate((element) => {
+    const r = element.getBoundingClientRect();
+    return { links: r.left, rechts: r.right, breite: innerWidth,
+      inhalt: element.scrollWidth, rahmen: element.clientWidth };
+  });
+  assert.ok(masse.links >= 0 && masse.rechts <= masse.breite && masse.inhalt <= masse.rahmen,
+    `Hilfe-Dialog hat waagrechten Überlauf: ${JSON.stringify(masse)}`);
+  await ohneUeberlaufUndAxe(this, 'hilfe-dialog', '');
+});
+
+Given('der Wissensindex lädt verzögert und schlägt fehl', async function () {
+  this.wissenAntwort = {};
+  const warten = new Promise((resolve) => { this.wissenAntwort.freigeben = resolve; });
+  let anfragen = 0;
+  await this.seite.route((url) => url.pathname === '/api/v1/wissensseiten', async (route) => {
+    anfragen++;
+    if (anfragen === 1) {
+      await warten;
+      return route.fulfill({ status: 503, json: { fehlercode: 'INTERNER_FEHLER' } });
+    }
+    return route.fulfill({ json: { gesamt: 0, gruppen: [] } });
+  });
+});
+
+Then('sind Lade- und Fehlerzustand des Wissensindex zugänglich', { timeout: 60_000 }, async function () {
+  const index = this.seite.locator('app-wissen-index');
+  const laden = index.getByRole('status').filter({ hasText: 'Wissen wird geladen …' });
+  await laden.waitFor();
+  assert.ok((await laden.innerText()).trim(), 'Ladestatus ohne Text');
+  await ohneUeberlaufUndAxe(this, 'wissen-laden', '');
+  this.wissenAntwort.freigeben();
+  const fehler = index.getByRole('alert');
+  await fehler.waitFor();
+  assert.ok((await fehler.innerText()).trim(), 'Fehlermeldung ohne Text');
+  await ohneUeberlaufUndAxe(this, 'wissen-fehler', '');
+  const erneut = index.getByRole('button', { name: 'Erneut versuchen', exact: true });
+  await perTabErreichen(this.seite, erneut);
+  await this.seite.keyboard.press('Enter');
+  await fehler.waitFor({ state: 'hidden' });
+  await index.getByText('Keine Seiten gefunden.', { exact: true }).waitFor();
+});
+
+Then('ist die Rückfrage mit Escape und Fokus bedienbar', async function () {
+  const dialog = this.seite.getByRole('dialog');
+  await dialog.waitFor();
+  await this.seite.waitForFunction(() => document.querySelector('[role=dialog]')?.contains(document.activeElement));
+  await ohneUeberlaufUndAxe(this, 'startseite-dialog', '');
+  for (let i = 0; i < 8; i++) {
+    await this.seite.keyboard.press('Tab');
+    assert.equal(await dialog.evaluate((element) => element.contains(document.activeElement)), true);
+  }
+  await this.seite.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  const ausloeser = this.seite.getByRole('button', { name: 'Auf Standard zurücksetzen', exact: true }).first();
+  await this.seite.waitForFunction((element) => document.activeElement === element, await ausloeser.elementHandle());
+  assert.equal(this.startseiteApi.mutationen, 0);
 });
 
 Then('ist die Anmelderückkehr in allen vier Ansichten ohne Überlauf und axe-Befund', { timeout: 120_000 }, async function () {

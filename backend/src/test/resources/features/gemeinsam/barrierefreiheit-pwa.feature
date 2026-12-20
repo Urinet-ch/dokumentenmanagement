@@ -79,6 +79,69 @@ Funktionalität: Zentrale Seiten für alle Rollen prüfen
       | hell   |
       | dunkel |
 
+  Szenariogrundriss: Hilfe-Dialog bei 320 Pixeln mit Tastatur schliessen
+    Angenommen das Browserfenster ist 320 Pixel breit
+    Wenn ich die Seite «/» öffne
+    Dann ist das Farbschema der aktuellen Ansicht «<schema>»
+    Wenn ich die Hilfe-Leiste öffne
+    Dann liegt der Fokus auf der Überschrift der Hilfe-Leiste
+    Und ist der Hilfe-Dialog ohne Überlauf und axe-Befund
+    Wenn ich in der Hilfe-Leiste weitertabbe
+    Und ich die Hilfe-Leiste mit Escape schliesse
+    Dann ist der Knopf «Hilfe» wieder fokussiert
+    Wenn ich die Hilfe-Leiste öffne
+    Und ich die Hilfe-Leiste über «Schliessen» schliesse
+    Dann ist der Knopf «Hilfe» wieder fokussiert
+
+    Beispiele:
+      | schema |
+      | hell   |
+      | dunkel |
+
+  Szenariogrundriss: Lade- und Fehlerzustand der Wissensseite bei 320 Pixeln
+    Angenommen der Wissensindex lädt verzögert und schlägt fehl
+    Und das Browserfenster ist 320 Pixel breit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich im Menü «Wissen» wähle
+    Dann ist das Farbschema der aktuellen Ansicht «<schema>»
+    Und sind Lade- und Fehlerzustand des Wissensindex zugänglich
+
+    Beispiele:
+      | schema |
+      | hell   |
+      | dunkel |
+
+  Szenariogrundriss: Fehler der Anleitung bei 320 Pixeln beheben
+    Angenommen die Datei «/anleitung/probleme.md» ist nicht ladbar
+    Und das Browserfenster ist 320 Pixel breit
+    Wenn ich die Seite «/hilfe» öffne
+    Dann ist das Farbschema der aktuellen Ansicht «<schema>»
+    Und zeigt der Abschnitt «probleme» den Hinweis «Dieser Teil der Anleitung ist gerade nicht verfügbar. Bitte versuchen Sie es später erneut.» mit dem Knopf «Erneut versuchen»
+    Und ist die aktuelle Ansicht ohne Überlauf und axe-Befund
+    Wenn die Datei «/anleitung/probleme.md» wieder ladbar ist
+    Und ich beim Abschnitt «probleme» «Erneut versuchen» wähle
+    Dann zeigt der Abschnitt «probleme» seinen Text
+
+    Beispiele:
+      | schema |
+      | hell   |
+      | dunkel |
+
+  Szenariogrundriss: Startseite bei 320 Pixeln bearbeiten und Rückfrage schliessen
+    Angenommen die persönliche Startseiten-API ist bereit
+    Und das Browserfenster ist 320 Pixel breit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich die Startseite anpasse
+    Dann ist das Farbschema der aktuellen Ansicht «<schema>»
+    Und ist die aktuelle Ansicht ohne Überlauf und axe-Befund
+    Wenn ich «Auf Standard zurücksetzen» wähle
+    Dann ist die Rückfrage mit Escape und Fokus bedienbar
+
+    Beispiele:
+      | schema |
+      | hell   |
+      | dunkel |
+
   Szenariogrundriss: Zentrale Seiten bei beiden Bildschirmgrössen und Farbschemata für <rolle>
     Angenommen der Eingangskorb enthält:
       | titel         | art      |
