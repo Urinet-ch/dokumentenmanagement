@@ -5,11 +5,10 @@ import ch.urinet.archiv.mandant.application.MandantFehler;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.application.WebseitenSchluesselVerwaltung;
-import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusMock;
+import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import io.quarkus.test.junit.QuarkusMock;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -107,7 +106,7 @@ class UploadPlatzVerbindungTest {
     }
 
     @Test
-    void abbruchVorUndWaerendDesKoerpersGibtReservierungFrei() throws Exception {
+    void abbruchVorUndWaehrendDesKoerpersGibtReservierungFrei() throws Exception {
         mandantSicherstellen();
         String token = tokens.erstellen("urinet", "Probe", "import").token().text();
         byte[] koerper = multipartPdf();
@@ -117,6 +116,7 @@ class UploadPlatzVerbindungTest {
 
         try (Socket socket = verbinden()) {
             assertThat(senden(socket, "/api/v1/dokumente", token, null, multipartPdf()).status()).isEqualTo(202);
+            wartenBis(() -> testPlatzVorher.reservierteBytes() == 0);
             long vorher = testPlatzVorher.reservierteBytes();
             kopfSenden(socket, "/api/v1/dokumente", token, koerper.length);
             wartenBis(() -> pruefungen.get() == 2);
@@ -125,20 +125,21 @@ class UploadPlatzVerbindungTest {
         }
         wartenBis(() -> testPlatzVorher.reservierteBytes() == 0);
 
-        AtomicInteger pruefungenWaerend = new AtomicInteger();
-        UploadPlatz testPlatzWaerend = platzMitZaehler(pruefungenWaerend);
-        QuarkusMock.installMockForType(testPlatzWaerend, UploadPlatz.class);
+        AtomicInteger pruefungenWaehrend = new AtomicInteger();
+        UploadPlatz testPlatzWaehrend = platzMitZaehler(pruefungenWaehrend);
+        QuarkusMock.installMockForType(testPlatzWaehrend, UploadPlatz.class);
         try (Socket socket = verbinden()) {
             assertThat(senden(socket, "/api/v1/dokumente", token, null, multipartPdf()).status()).isEqualTo(202);
-            long vorher = testPlatzWaerend.reservierteBytes();
+            wartenBis(() -> testPlatzWaehrend.reservierteBytes() == 0);
+            long vorher = testPlatzWaehrend.reservierteBytes();
             kopfSenden(socket, "/api/v1/dokumente", token, koerper.length);
-            wartenBis(() -> pruefungenWaerend.get() == 2);
-            wartenBis(() -> testPlatzWaerend.reservierteBytes() == vorher + koerper.length);
+            wartenBis(() -> pruefungenWaehrend.get() == 2);
+            wartenBis(() -> testPlatzWaehrend.reservierteBytes() == vorher + koerper.length);
             socket.getOutputStream().write(koerper, 0, Math.min(koerper.length - 1, 128));
             socket.getOutputStream().flush();
             socket.setSoLinger(true, 0);
         }
-        wartenBis(() -> testPlatzWaerend.reservierteBytes() == 0);
+        wartenBis(() -> testPlatzWaehrend.reservierteBytes() == 0);
     }
 
     @Test
@@ -170,6 +171,8 @@ class UploadPlatzVerbindungTest {
         AtomicInteger pruefungen = new AtomicInteger();
         CountDownLatch pruefungGestartet = new CountDownLatch(1);
         CountDownLatch pruefungFortsetzen = new CountDownLatch(1);
+        CountDownLatch reservierungErstellt = new CountDownLatch(1);
+        CountDownLatch reservierungFortsetzen = new CountDownLatch(1);
         UploadPlatz langsam = new UploadPlatz(Path.of("test"), 0, () -> {
             if (pruefungen.incrementAndGet() == 2) {
                 pruefungGestartet.countDown();
@@ -183,15 +186,41 @@ class UploadPlatzVerbindungTest {
                 }
             }
             return Long.MAX_VALUE;
-        });
+        }) {
+            @Override
+            Reservierung reservieren(long bytes) {
+                Reservierung reservierung = super.reservieren(bytes);
+                if (pruefungen.get() == 2) {
+                    reservierungErstellt.countDown();
+                    try {
+                        if (!reservierungFortsetzen.await(5, TimeUnit.SECONDS)) {
+                            reservierung.close();
+                            throw new IllegalStateException("Reservierung wurde nicht freigegeben");
+                        }
+                    } catch (InterruptedException e) {
+                        reservierung.close();
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(e);
+                    }
+                }
+                return reservierung;
+            }
+        };
         QuarkusMock.installMockForType(langsam, UploadPlatz.class);
-        try (Socket socket = verbinden()) {
-            assertThat(senden(socket, "/api/v1/dokumente", token, null, multipartPdf()).status()).isEqualTo(202);
-            kopfSenden(socket, "/api/v1/dokumente", token, 128);
-            assertThat(pruefungGestartet.await(5, TimeUnit.SECONDS)).isTrue();
-            socket.setSoLinger(true, 0);
+        try {
+            try (Socket socket = verbinden()) {
+                assertThat(senden(socket, "/api/v1/dokumente", token, null, multipartPdf()).status()).isEqualTo(202);
+                wartenBis(() -> langsam.reservierteBytes() == 0);
+                kopfSenden(socket, "/api/v1/dokumente", token, 128);
+                assertThat(pruefungGestartet.await(5, TimeUnit.SECONDS)).isTrue();
+                socket.setSoLinger(true, 0);
+            }
+            pruefungFortsetzen.countDown();
+            assertThat(reservierungErstellt.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(langsam.reservierteBytes()).isEqualTo(128);
         } finally {
             pruefungFortsetzen.countDown();
+            reservierungFortsetzen.countDown();
         }
         wartenBis(() -> langsam.reservierteBytes() == 0);
     }
