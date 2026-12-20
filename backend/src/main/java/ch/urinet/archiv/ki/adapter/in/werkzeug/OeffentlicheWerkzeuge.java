@@ -98,7 +98,7 @@ public class OeffentlicheWerkzeuge {
         try {
             return json.writeValueAsString(arbeit.get());
         } catch (WerkzeugFehler e) {
-            LOG.debugf("Öffentliches Werkzeug %s: %s", werkzeug, Ursachen.kette(e));
+            LOG.debugf("Öffentliches Werkzeug %s: %s", werkzeug, Ursachen.ketteMitMeldung(e));
             return fehler(e);
         } catch (Exception e) {
             LOG.errorf("Öffentliches Werkzeug %s gescheitert: %s", werkzeug, e.getClass().getName());

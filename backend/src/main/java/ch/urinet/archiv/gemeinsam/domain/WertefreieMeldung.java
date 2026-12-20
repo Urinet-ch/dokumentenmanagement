@@ -1,7 +1,7 @@
 package ch.urinet.archiv.gemeinsam.domain;
 
 /**
- * Marker für Ausnahmen, deren Meldung fester Text ohne Laufzeitwerte ist und deshalb in Fehlerketten stehen darf.
+ * Marker für Ausnahmen, deren Meldung nur feste Texte und technische Zahlen ohne Inhalte enthält.
  */
 public interface WertefreieMeldung {
 }

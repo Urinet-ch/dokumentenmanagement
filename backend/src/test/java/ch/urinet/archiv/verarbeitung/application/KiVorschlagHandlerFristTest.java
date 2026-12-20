@@ -7,10 +7,11 @@ import ch.urinet.archiv.ablage.domain.DateiSchluessel;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Datei;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.KiStand;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
+import ch.urinet.archiv.ki.adapter.out.bild.PpmLeser;
 import ch.urinet.archiv.ki.adapter.out.qr.ZxingQrLeser;
 import ch.urinet.archiv.ki.application.MetadatenExtraktion;
 import ch.urinet.archiv.ki.application.QrLeserPort;
-import ch.urinet.archiv.ki.application.SeiteUngeeignet;
 import ch.urinet.archiv.ki.application.SeitenbildPort;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
@@ -198,9 +199,18 @@ class KiVorschlagHandlerFristTest {
 
     @Test
     void ungeeigneteSeiteGehtOhneSeitenbildWeiter(@TempDir Path ordner) throws Exception {
-        handler(ordner, "image/jpeg", seiten -> {
-            throw new SeiteUngeeignet("Seite mit 9000000 Pixeln über der Grenze");
-        }).ausfuehren(auftrag());
+        Path seite = ordner.resolve("synthetischerEingabewert.ppm");
+        Files.writeString(seite, "P6\n3000 3000\n255\nsynthetischerEingabewert");
+        testSeiten = List.of(seite);
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            handler(ordner, "image/jpeg", seiten -> {
+                PpmLeser.kopf(seiten.getFirst(), 8_750_000);
+                return new byte[0];
+            }).ausfuehren(auftrag());
+
+            assertThat(log.volltext()).contains("Seite mit 9000000 Pixeln über der Grenze")
+                    .doesNotContain("synthetischerEingabewert");
+        }
 
         assertThat(gerendert).containsExactly(false, true);
         assertThat(eingaben).singleElement().satisfies(e -> {

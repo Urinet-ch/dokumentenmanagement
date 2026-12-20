@@ -1,13 +1,15 @@
 package ch.urinet.archiv.ki.application.chat;
 
+import ch.urinet.archiv.gemeinsam.domain.WertefreieMeldung;
+
 import java.util.List;
 
 /**
  * Ein Werkzeug kann nicht antworten; der Adapter gibt dem Modell {@code {"fehler": meldung}} zurück, nie eine Ausnahme
- * (Spec 02 design.md «Error Handling»). Die Meldung nennt höchstens den Namen eines Parameters, nie seinen Wert, und
+ * (Spec 02 design.md «Error Handling»). Die Meldung nennt höchstens den festen Namen eines Parameters, nie seinen Wert, und
  * kommt so auch ins Log (tech.md, Logging). {@code arten} listet bei einer unbekannten Art die aktiven Codes.
  */
-public class WerkzeugFehler extends RuntimeException {
+public class WerkzeugFehler extends RuntimeException implements WertefreieMeldung {
 
     public static final String KEIN_KONTEXT = "kein Kontext";
     public static final String NICHT_VERFUEGBAR = "Werkzeug nicht verfügbar";

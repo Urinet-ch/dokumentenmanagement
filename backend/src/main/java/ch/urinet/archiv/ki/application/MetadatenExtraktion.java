@@ -195,7 +195,7 @@ public class MetadatenExtraktion {
             return Optional.of(new Seitenbild(seitenbild.jpeg(seiten), seiten.size()));
         } catch (SeiteUngeeignet e) {
             LOG.warnf("Seitenbild für Dokument %s nicht erstellt (%s): weiter ohne Seitenbild", dokumentId,
-                    Ursachen.kette(e));
+                    Ursachen.ketteMitMeldung(e));
             return Optional.empty();
         }
     }
