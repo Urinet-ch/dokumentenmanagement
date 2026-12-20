@@ -1,6 +1,6 @@
 # Entscheidungsblatt: Security-Abnahme 44.7
 
-**Stand: 19.12.2026 (erste Fassung 13.12.).** Dieses Blatt ist eine
+**Stand: 20.12.2026 (erste Fassung 13.12.).** Dieses Blatt ist eine
 Entscheidungsgrundlage, keine Abnahme und kein Betriebsnachweis.
 
 **Entscheid Fabian vom 16.12.2026:** Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des
@@ -36,29 +36,30 @@ die bestehende Befunde ergänzen, werden nicht doppelt gezählt. Infrastruktur-R
 ist separat zu führen; diese Tabelle bildet die 126 öffentlichen Kurzformen ab, nicht
 alle Befunde.
 
-| Stufe | Anzahl | Nachgeprüft | Code geprüft; Betriebsnachweis offen | Behoben | Offen | In Arbeit | Teilweise | Angenommen |
+| Stufe | Anzahl | Nachgeprüft | Code geprüft; Betriebsnachweis offen | Umgesetzt / behoben | Offen | In Arbeit | Teilweise | Angenommen |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | mittel | 26 | 22 | 0 | 1 | 0 | 1 | 0 | 2 |
-| tief | 47 | 2 | 0 | 2 | 24 | 16 | 1 | 2 |
-| Hinweis | 46 | 3 | 0 | 0 | 39 | 2 | 1 | 1 |
+| tief | 47 | 3 | 0 | 13 | 18 | 5 | 6 | 2 |
+| Hinweis | 46 | 3 | 0 | 2 | 39 | 0 | 1 | 1 |
 
 Die Stufenzahlen beruhen auf den 126 Zeilen des öffentlichen Kurzformenregisters;
 die zwei Hoch-Befunde aus Infrastruktur-Review 47 sind separat zu zählen. «Code
 geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Registerwerte
-`teilweise behoben` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
-der jeweilige Rest bleibt offen. `behoben` belegt keine Nachprüfung. Der Bericht
+`teilweise umgesetzt` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
+der jeweilige Rest bleibt offen. `umgesetzt` und `behoben` belegen keine Nachprüfung. Der Bericht
 führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 (11.12.2026), SR-B9-05
 (08.12.2026), SR-B12-02 (15.12.2026) und SR-B13-03 (19.12.2026).
 Offene Aufgaben oder Restpunkte werden nicht allein durch
 einen nachgeprüften Teilnachweis geschlossen.
 
-Die Statusverteilung wurde nach den Nachprüfungen vom 19.12.2026 aktualisiert. Der
+Die Statusverteilung wurde am 20.12.2026 mit dem öffentlichen Register abgeglichen. Der
 Review-Bericht enthält die Einzelstände; SR-B13-02 und SR-B13-05 sind nachgeprüft,
 die befristeten Annahmen dazu entfallen. SR-B8-03 ist nachgeprüft; SR-B12-02 ist
 angenommen. SR-B11-01 wird während der Beobachtung unter «In Arbeit» gezählt.
 SR-B8-05, Schlüsselwechsel des Datenschlüssels, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
+SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
 
 ## Befunde ab Stufe hoch
 

@@ -441,7 +441,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.9_
 
 - [x] 46.142 SR-B9-03 Zuordnung von Aufnahmen ohne Anmeldung (`tief`) [Frontend]
-  - Umgesetzt in PR #1113; Frontend- und Browser-Szenarien grün.
+  - Umgesetzt in PR #1113, Nachprüfung offen.
   - Betroffen: Spec 01, Req 4.10. Prüfbereich B9, ASVS V2, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_
@@ -508,4 +508,5 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 - [x] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
   - Umgesetzt in PR #1293, nachgeprüft am 15.12.2026.
 - [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
+  - Umgesetzt, Nachprüfung offen.
   - _Anforderungen: 7.3, 7.4, 7.5_
