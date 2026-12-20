@@ -42,6 +42,11 @@ Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichti
 weitere Nachweise folgen bis 31.03.2027 zusammen mit 45.4 (Entscheid Fabian, 19.12.2026).
 Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offen.
 
+**Entscheide Fabian vom 20.12.2026:** SR-B4-03 und SR-B6-04: Restrisiko bis zur
+Umsetzung angenommen. SR-B3-08: weitere Nachweise bis 31.03.2027. SR-B14-03 und
+SR-B14-04: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
+MF-38: Deploy nur von `main` (#1617); Umgebungsnachprüfung offen.
+
 ## Quellstand
 
 | Gegenstand | Stand |
@@ -112,14 +117,14 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | nachgeprüft am 19.12.2026 (Claude), bestanden |
 | SR-B3-07 | Protokollierung des Tabellenexports | tief | angenommen |
-| SR-B3-08 | Zuordnung der Laufzeittests | tief | nicht bestanden, Nachbesserung offen |
+| SR-B3-08 | Zuordnung der Laufzeittests | tief | nicht bestanden; weitere Nachweise bis 31.03.2027 offen |
 | SR-B3-09 | Prüfung beim Bestätigen | Hinweis | offen |
 | SR-B3-10 | Prüfung der Steuerkategorien | Hinweis | offen |
 | SR-B3-Z1 | Sichtumfang des Erfassungsschlüssels | mittel | nachgeprüft |
 | SR-B3-Z2 | Rechteprüfung von Importentwürfen | tief | nachgeprüft, bestanden |
 | SR-B4-01 | Verfügbarkeit der Schlüsselprüfung | mittel | nachgeprüft |
 | SR-B4-02 | Quellangaben im Protokoll | tief | nachgeprüft, bestanden |
-| SR-B4-03 | Vertrauensnetz | tief | nicht bestanden, Nachbesserung offen |
+| SR-B4-03 | Vertrauensnetz | tief | angenommen bis zur Umsetzung im nächsten Infra-Wartungsfenster; Nachprüfung nicht bestanden |
 | SR-B4-04 | Schlüsselereignisse | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B4-05 | Absenderregel für Webseiten-Schlüssel | tief | offen |
 | SR-B4-06 | Protokollierung der Prüfsummen-Abfrage | Hinweis | offen |
@@ -135,7 +140,7 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B6-01 | Absenderprüfung des E-Mail-Eingangs | hoch | nachgeprüft; Gesamtaufgabe offen |
 | SR-B6-02 | Schutz des Zugangs der Gmail-Quelle | hoch | nachgeprüft; Teilpunkt offen |
 | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | teilweise nachgeprüft, bestanden mit Rest |
-| SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nicht bestanden, Entscheid offen |
+| SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | angenommen bis zur Umsetzung nach dem Start; Nachprüfung nicht bestanden |
 | SR-B6-05 | Zuordnung von Eingangsereignissen | Hinweis | offen |
 | SR-B6-06 | Herkunft von Uploads | Hinweis | offen |
 | SR-B6-07 | Netzanschluss des Eingangsdienstes | Hinweis | offen |
@@ -207,8 +212,8 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B13-13 | Vollständigkeit der Notfallunterlagen | Hinweis | offen |
 | SR-B14-01 | Keycloak-Ereignisse für Zugangsdaten-Änderungen | mittel | nachgeprüft; Betriebsnachweis 19.12.2026 |
 | SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | nachgeprüft, bestanden |
-| SR-B14-03 | Protokoll der Anfragegrenzen | tief | nicht bestanden, Nachbesserung offen |
-| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | teilweise nachgeprüft, bestanden mit Rest |
+| SR-B14-03 | Protokoll der Anfragegrenzen | tief | nicht bestanden; Nachbesserung vor und Überwachung nach dem Start offen |
+| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | teilweise nachgeprüft, bestanden mit Rest; Nachbesserung vor und Überwachung nach dem Start offen |
 | SR-B14-05 | Protokollierung der Protokolleinsicht | Hinweis | offen |
 | SR-B14-06 | Löschweg und Auskunft für Personendaten im Protokoll | Hinweis | offen |
 | SR-B14-07 | Aufbewahrung der Container-Logs | Hinweis | offen |
@@ -275,6 +280,8 @@ Der Pentest ist vor dem Gate Phase 3 vorgesehen.
 | --- | --- |
 | Unabhängige Freigabe auf `main` | Bleibt unverändert. Bewusster Entscheid Fabian, 12.12.2026; mittleres Restrisiko. |
 | SR-B3-07 und SR-B5-04 | Fabian hat diese tiefen Restrisiken am 11.12.2026 angenommen. |
+| SR-B4-03 | Vertrauensnetz; tief; angenommen bis zur Umsetzung im nächsten Infra-Wartungsfenster (Fabian, 20.12.2026); Aufgabe 46.162 offen. |
+| SR-B6-04 | Mengen und Vorrang der Eingangskanäle; tief; angenommen bis zur Umsetzung nach dem Start (Fabian, 20.12.2026); Aufgabe 46.163 offen. |
 | SR-B9-05 | Fabian hat das Restrisiko am 08.12.2026 angenommen; Überprüfung am 08.12.2027 vorgesehen. |
 | SR-B11-01 | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026). |
 | SR-B11-02 | Umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. |
@@ -309,6 +316,8 @@ stehen aus.
 
 ## Vor der Freigabe noch offen
 
+- SR-B14-03 und SR-B14-04: Nachbesserung im Archiv vor dem Start; Überwachung nach dem Start.
+- MF-38: Umgebungsnachprüfung vor dem Go für echte Belege.
 - SR-B11-01 bleibt während der Beobachtung offen.
 - Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 nach Ausrollen von #1550 abschliessen.
 - Offene Review- und Registerabgleiche, Auswertung 42.6 sowie Bericht und Abnahme 44.7 abschliessen.
