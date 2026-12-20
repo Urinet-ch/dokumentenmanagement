@@ -23,12 +23,11 @@ belegt: der vollständig übersprungene Lauf hat `conclusion=skipped`, nicht `ca
 erfolgreich durch. Die Concurrency-Einstellung ist deshalb ein mögliches zusätzliches Rennen, aber nicht die durch
 diese Laufdaten belegte Ursache des Überspringens.
 
-## Vorgeschlagene Korrektur (nicht angewendet)
+## Korrektur
 
-Die Datei [ci-pr-ready-draft-race.diff](./ci-pr-ready-draft-race.diff) lässt `art` und `spec` beim Ereignis
+Der CI-Workflow lässt `art` und `spec` beim Ereignis
 `ready_for_review` laufen, auch wenn dessen Snapshot das alte Draft-Flag enthält. Drafts bleiben für die übrigen
-Ereignisse wie bisher ausgeschlossen. Die Änderung ist nur als Diff abgelegt und wurde in einem Wegwerf-Verzeichnis
-angewendet und als YAML geparst; `.github/workflows/ci.yml` im Repository wurde nicht geändert.
+Ereignisse wie bisher ausgeschlossen. Die Änderung wurde mit #1305 übernommen.
 
 ## CI vor «Ready» und vor Merge prüfen
 

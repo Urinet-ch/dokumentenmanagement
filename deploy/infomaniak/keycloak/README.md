@@ -32,11 +32,10 @@ Die Vorlage überträgt das SMTP-Passwort in die Realm-Konfiguration; der Secret
 nicht. Bei einem Wechsel des Passworts ist die Vorlage erneut auszuführen. Die übrigen Realm-Änderungen und die
 Betriebsnachweise von 19.3 bleiben Aufgabe des Betreibers.
 
-**Vor dem Deploy:** Fabian muss den
-[Workflow-Diff](../../../docs/betrieb/keycloak-secrets-workflow.diff) auf `infomaniak-deploy.yml` anwenden und die
+**Vor dem Deploy:** Der Workflow ist ergänzt; Fabian muss die
 beiden GitHub-Secrets hinterlegen. Erst dann liefert das Bundle die beiden Dateien, die Compose voraussetzt. Die
 Admin-Adresse und das Dienstkonto-Secret werden gemeinsam aktiviert; Realm und Dienstkonto müssen zuvor eingerichtet
-sein. Ohne den Workflow-Diff schlägt ein Deploy mit dem neuen Compose fehl. Die Aufgabe bleibt offen, bis die
+sein. Die Aufgabe bleibt offen, bis die
 Betriebsnachweise erbracht sind.
 
 Der lokale Test verwendet ausschliesslich synthetische Werte und zwei eigene Wegwerf-Container:

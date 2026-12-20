@@ -2,7 +2,6 @@ package ch.urinet.archiv.gemeinsam;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -24,9 +23,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WorkflowSecretsTest {
 
     private static final Set<String> ERLAUBT = Set.of("ARCHIV_DB_APP");
-
-    @TempDir
-    Path temporaer;
 
     @ParameterizedTest
     @ValueSource(strings = {
@@ -73,7 +69,7 @@ class WorkflowSecretsTest {
 
     @Test
     void vorgeschlageneFormatpruefungPrueftDieWerteVorDemBundle() throws Exception {
-        String skript = vorgeschlagenesSkript();
+        String skript = formatpruefungImDeployWorkflow();
         String ed25519 = schluessel("ED25519");
         String andereKurve = schluessel("ED448");
         String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
@@ -95,7 +91,7 @@ class WorkflowSecretsTest {
 
     @Test
     void formatpruefungPrueftVersionierteDatenschluessel() throws Exception {
-        String skript = vorgeschlagenesSkript();
+        String skript = formatpruefungImDeployWorkflow();
         String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
         String falscheLaenge = Base64.getEncoder().encodeToString(new byte[31]);
         String manifest = schluessel("ED25519");
@@ -118,7 +114,7 @@ class WorkflowSecretsTest {
 
     @Test
     void formatpruefungBehandeltGrenzfaelleVersionierterDatenschluessel() throws Exception {
-        String skript = vorgeschlagenesSkript();
+        String skript = formatpruefungImDeployWorkflow();
         String schluessel = Base64.getEncoder().encodeToString(new byte[32]);
         String manifest = schluessel("ED25519");
         for (String wert : List.of("02:" + schluessel, " \t02: \t" + schluessel + "\n",
@@ -137,7 +133,7 @@ class WorkflowSecretsTest {
 
     @Test
     void formatpruefungVerlangtVollstaendigeMehrzeiligeOpenSshSchluessel() throws Exception {
-        String skript = vorgeschlagenesSkript();
+        String skript = formatpruefungImDeployWorkflow();
         String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
         String manifest = schluessel("ED25519");
         String ssh = openSshSchluessel();
@@ -156,19 +152,9 @@ class WorkflowSecretsTest {
         }
     }
 
-    private String vorgeschlagenesSkript() throws Exception {
-        Path workflow = temporaer.resolve(".github/workflows/infomaniak-deploy.yml");
-        Files.createDirectories(workflow.getParent());
-        Files.copy(GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml"), workflow);
-        Path diff = GemeinsamSchritte.REPO.resolve("docs/betrieb/secretformate-workflow.diff");
-        if (gitApply(diff, "--check") == 0) {
-            assertThat(gitApply(diff)).as("Workflow-Diff anwenden").isZero();
-        } else if (gitApply(diff, "--reverse", "--check") != 0) {
-            // Der Diff ist übernommen und wurde seither weiterentwickelt (z. B. Datenschlüssel-Versionen, SSH-Schlüsselprüfung):
-            // dann muss die Formatprüfung selbst im Workflow stehen.
-            assertThat(Files.readString(workflow)).as("Workflow-Diff übernommen und weiterentwickelt")
-                    .contains("pruefe_32()");
-        }
+    private String formatpruefungImDeployWorkflow() throws Exception {
+        Path workflow = GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml");
+        assertThat(Files.readString(workflow)).as("Formatprüfung im Workflow").contains("pruefe_32()");
         String abschnitt = Files.readString(workflow).split("      - name: Geheimnisse und Variablen vorhanden\n", 2)[1]
                 .split("\n      - uses:", 2)[0];
         assertThat(abschnitt).contains("ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}",
@@ -183,15 +169,6 @@ class WorkflowSecretsTest {
         assertThat(ausfuehren(skript, "ungültig", gueltig, manifest))
                 .as("Formatprüfung mit ungültigem Salz").isNotZero();
         return skript;
-    }
-
-    private int gitApply(Path diff, String... optionen) throws IOException, InterruptedException {
-        var befehl = new java.util.ArrayList<>(List.of("git", "apply"));
-        befehl.addAll(List.of(optionen));
-        befehl.add(diff.toAbsolutePath().toString());
-        Process prozess = new ProcessBuilder(befehl).directory(temporaer.toFile())
-                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-        return prozess.waitFor();
     }
 
     private static String openSshSchluesselCache;

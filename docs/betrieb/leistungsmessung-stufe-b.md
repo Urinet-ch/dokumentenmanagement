@@ -534,7 +534,7 @@ Erstversuch `VERARBEITEN` und keinen KI-Folgeauftrag. Der Einzellauf ist kein
 Leistungsnachweis und ersetzt weder den vollständigen 50-Läufe-Block noch den
 freigegebenen Deploy-Betriebsweg.
 
-`docs/betrieb/leistungsmessung-ci.diff` ist ein **nicht angewendeter** Vorschlag:
+`docs/betrieb/ci-last-tests.diff` ist ein **nicht angewendeter** Vorschlag:
 Der bestehende CI-Schritt startet nur `test_last.py`. Der Patch lässt zusätzlich
 die neuen Python-Tests samt vorhandenen Generator-Abhängigkeiten in einer eigenen
 Umgebung laufen; der optionale PostgreSQL-Trockenlauf bleibt lokal.

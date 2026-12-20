@@ -369,8 +369,7 @@ class NurSpecTest {
     private static final java.util.Map<String, String> OHNE_MARKDOWN = java.util.Map.of(
             "FehlerInjektionTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)",
             "PublicVertragTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)",
-            "RestEingabeGrenzenTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)",
-            "WorkflowSecretsTest", "docs/betrieb/secretformate-workflow.diff (Deploy-Vorschlag)");
+            "RestEingabeGrenzenTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)");
 
     /**
      * Jede Testklasse mit einem Pfad nach .kiro/ oder docs/ steht in SPEC_TESTS; ist sie keine Testklasse (Hilfstyp wie
@@ -632,10 +631,10 @@ class NurSpecTest {
     }
 
     @Test
-    void browserWorkflowPatchVerwendetDieGeprueftenShardAusdruecke() throws IOException {
-        String workflowPatch = Files.readString(
-                REPO.resolve("docs/betrieb/ci-beschleunigung-workflow.diff"), StandardCharsets.UTF_8);
-        assertThat(workflowPatch).contains("run: npx cucumber-js --tags \"$CUCUMBER_TAGS\"",
+    void browserWorkflowVerwendetDieGeprueftenShardAusdruecke() throws IOException {
+        String workflow = Files.readString(
+                REPO.resolve(".github/workflows/ci.yml"), StandardCharsets.UTF_8);
+        assertThat(workflow).contains("run: npx cucumber-js --tags \"$CUCUMBER_TAGS\"",
                 "tags: '" + SzenarienShards.BROWSER_SHARD_1 + "'",
                 "tags: '" + SzenarienShards.BROWSER_SHARD_2 + "'");
     }

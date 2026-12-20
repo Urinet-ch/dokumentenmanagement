@@ -7,7 +7,7 @@
 # API/Worker auf den erfolgreichen Abschluss.
 # Speicherbudget Stufen A und B: höchstens 3040 MiB und 1.7 CPU (Entscheid Fabian 12.12.2026; zuvor 2400 MiB).
 # Deklarierte Summe inkl. Migration: 4064 MiB; gleichzeitige Spitze: 3040 MiB / 1.7 CPU.
-# Das Deploy-Gate muss auf 3040 MiB aktualisiert werden (Patch in docs/betrieb/speicherbudget-deploy-workflow.diff).
+# Das Deploy-Gate berücksichtigt das geltende Budget (#1253).
 # API und Migration 1024m / 0.2 CPU, Werkzeugdienst 1024m / 0.5 CPU, db 256m / 0.3 CPU,
 # kc 640m / 0.6 CPU, sftp 96m / 0.1 CPU; API und Migration laufen nicht gleichzeitig.
 # Geändert 11.12.2026 (Messung 31.3: API unter OCR-Last bei 640m wegen Speichermangel beendet): API 640m auf 768m,
