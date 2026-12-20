@@ -429,16 +429,18 @@ der Nachweis nicht für alle drei Schritte, offen lassen und als Befund behandel
 
 **Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.3, 16.31.
 **Ansicht / Ablauf:** `docs/wiederherstellung.md` und das geschützte Übungsprotokoll
-öffnen. Vorbereitete Umgebung, vollständigen Neuaufbau, Pipeline-Deploy, Daten- und
-Bucket-Restore, Sperren sowie Zielzeit und Übungsnachweis einzeln abhaken. Die Anleitung
-bezeichnet den vollständigen Neuaufbau derzeit ausdrücklich als offen; daher diesen Punkt
-nicht allein aufgrund der Datenwiederherstellung bestehen lassen.
+öffnen. Die Anleitung und den Übungsnachweis einzeln prüfen. **Entscheid Fabian
+20.12.2026:** Für das Go genügt eine lokale Probe mit synthetischen Daten; die Probe auf
+einer echten neuen VPS folgt bis 31.03.2027. Die lokale Probe ist damit nicht als bestanden
+ausgewiesen und belegt keinen vollständigen Wiederaufbau des Betriebs.
 **Nachweis:** Namen der geprüften Schritte und Anzahl fehlender Nachweise.
 
 - [ ] **Prüfschritt A13:** Die Wiederherstellungsanleitung darauf prüfen, ob sie den
   Wiederaufbau auf einer neuen VPS, den Deploy ausschliesslich über den freigegebenen
   Workflow und die Wiederherstellung aus Bucket und Zweitkopie beschreibt. Den
-  dokumentierten Zielzeitraum und den letzten Übungsnachweis gegen die Vorgabe prüfen.
+  dokumentierten Zielzeitraum und den Übungsnachweis gegen die Vorgabe prüfen. Für das Go
+  die lokale Probe mit synthetischen Daten nachweisen; die Probe auf einer echten neuen
+  VPS folgt bis 31.03.2027.
 - **Prüfmittel:** `docs/wiederherstellung.md` und geschütztes Restore- beziehungsweise
   Übungsprotokoll; keine Zugangsdaten oder Betriebswerte übernehmen.
 - **Erwartetes Ergebnis:** Die Anleitung deckt den vollständigen Wiederaufbau einschliesslich

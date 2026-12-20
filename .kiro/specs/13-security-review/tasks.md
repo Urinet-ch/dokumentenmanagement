@@ -59,7 +59,8 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
   - `.github/workflows/sicherheit.yml` nach design.md «Geplanter Workflow»; Wahl zwischen OSV-Scanner und Trivy nach
     einer Probe, im PR begründet; FindSecBugs und Semgrep mit eigenen Regeln im Repo und dem
     Semgrep-Regelwerk, das der Lauf auf festem Commit holt; Werkzeuge mit fester Version und Prüfsumme bzw. Digest
-    (Maven-Plugins nur mit fester Version); Datei für datierte Ausnahmen.
+    (Maven-Plugins nur mit fester Version). Entscheid Fabian 20.12.2026: Angenommene Meldungen nur in der privaten
+    Liste, nicht in einer Datei des öffentlichen Repos.
   - `ci-fehler.yml` um den Workflow ergänzen; `.github/dependabot.yml` um Composer und pip; `tech.md`, «Tests und
     Qualität», um einen Absatz zum geplanten Lauf (Entscheid Fabian 07.12.2026, E4).
   - Der Workflow gehört nicht zum Deploy-Nachweis (`pruefe-ci-nachweis.py` unverändert); `mvn verify` der PR-CI bleibt
@@ -75,10 +76,11 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
   - _Abhängig von: 42.1_
 
 - [ ] 42.6 Erste Auswertung der automatischen Analyse [Review]
-  - Jede Meldung des ersten Laufs aus 42.5 im Bericht als Befund oder als begründeter Fehlalarm; Ausnahmen datiert in
-    der Ausnahmedatei.
-  - Härtung W1/W2: Der Deploy mit dem neuen Ablauf ist nach #1638 belegt; die Bewertung aller Meldungen und die
-    datierten Ausnahmen bleiben offen.
+  - Jede Meldung des ersten Laufs aus 42.5 als Befund oder begründeten Fehlalarm bewerten. Entscheid Fabian
+    20.12.2026: Angenommene Meldungen nur in der privaten Liste führen, je mit Datum, Begründung und Überprüfung
+    spätestens am 31.03.2027, nicht in einer Datei des öffentlichen Repos. Die Annahme filtert sie nicht aus dem
+    Lauf; «hoch» und «kritisch» mit verfügbarer Korrektur machen ihn weiterhin rot.
+  - Härtung W1/W2: Der Deploy mit dem neuen Ablauf ist nach #1638 belegt; die Bewertung aller Meldungen bleibt offen.
   - _Anforderungen: 4.1_
   - _Abhängig von: 42.4, 42.5_
 

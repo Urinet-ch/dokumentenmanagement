@@ -6,7 +6,7 @@ auf `main` und in PRs, die diesen Ordner oder den Workflow ändern. Er gehört n
 | Datei | Zweck |
 | --- | --- |
 | `werkzeuge.env` | Versionen: OSV-Scanner und FindSecBugs mit Prüfsumme, Semgrep-Image mit Digest, Semgrep-Regelwerk mit Commit, CycloneDX-Maven-Plugin nur mit Version (wie SpotBugs in den `pom.xml`) |
-| `osv-scanner.toml` | datierte Ausnahmen: `id`, `ignoreUntil` (höchstens 90 Tage), `reason` ohne Angriffsweg; andere Schlüssel sind ungültig |
+| `osv-scanner.toml` | Scanner-Konfiguration; angenommene Meldungen werden nicht darin geführt (Entscheid Fabian 20.12.2026) |
 | `auswerten.py` | Zählungen je Stufe; rot nach den Regeln in `tech.md`, «Tests und Qualität» |
 | `spotbugs-sicherheit.xml` | Filter: nur Kategorie SECURITY (Maven-Profil `sicherheit` in Backend und `sftp`) |
 | `semgrep/archiv.yml` | eigene Regeln aus den nicht verhandelbaren Regeln; Regeltests in `semgrep/archiv.*` |
@@ -17,6 +17,9 @@ Logs, Zusammenfassung, Artefakte und das Issue aus `ci-fehler.yml` sind öffentl
 Zählungen aus; als Artefakt bleibt nur die SBOM ohne Befunde. `auswerten.py --details` bricht in GitHub Actions ab.
 Einzelheiten entstehen nur lokal, und Befunde stehen nur im privaten Befundordner, nie im Repo, in PR-Texten oder in
 Commit-Nachrichten (Entscheid Fabian 07.12.2026). Behebungs-PRs nennen nur die Kennung des Befunds.
+Angenommene Meldungen der automatischen Analyse stehen ausschliesslich in der privaten Liste, je mit Datum,
+Begründung und Überprüfung spätestens am 31.03.2027 (Entscheid Fabian 20.12.2026). Die Annahme filtert sie nicht
+aus dem Lauf; «hoch» und «kritisch» mit verfügbarer Korrektur machen ihn weiterhin rot.
 
 ## Lokal mit Einzelheiten (für 42.6)
 

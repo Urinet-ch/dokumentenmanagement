@@ -55,6 +55,10 @@ weder Dokumente noch Mandanten gelöscht. Der externe Penetrationstest folgt nac
 bis Ende März 2027 auf einer getrennten Testinstanz. Der Sicherheits-Workflow (#1009) wird
 nach erledigter Auswertung 42.6 aktiviert.
 
+**Entscheid Fabian 20.12.2026 zu A13:** Für das Go genügt die lokale Wiederaufbauprobe mit synthetischen Daten;
+die Probe auf einer echten neuen VPS folgt bis 31.03.2027. Die lokale Probe ist nicht als bestanden ausgewiesen.
+Massgeblich bleibt die [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md).
+
 Upload und Mail sind ab dem gesonderten Go für echte Belege zulässig; Scan erst nach dem erfolgreich ausgewerteten
 Probestapel 29.10. Der SFTP-Dienst läuft weiter; die Regel ist organisatorisch. Der Inhaber gibt die aktuelle
 Verfahrensbeschreibung vor dem Go für echte Belege frei; der Treuhänder liest sie danach bis 31.01.2027 gegen.

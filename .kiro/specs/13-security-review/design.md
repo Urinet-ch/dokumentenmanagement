@@ -145,8 +145,10 @@ Betriebssystems beim Bau ein (PR #1022), der Image-Job baut darum wie der Deploy
 Erkenntnis aus dem ersten Lauf: Ohne diese Regel war der Lauf allein wegen Paketen des Betriebssystems ohne Korrektur
 rot; mit ihr zeigt er, wo ein neueres Basis-Image oder ein Paket-Update hilft.
 Geprüft werden alle Images des Deploys (`api`, `api-werkzeuge`, `sftp`, `db`, `kc`).
-Ausnahmen (begründete Fehlalarme, nicht betroffene Pfade) stehen mit Datum und Grund in einer Datei im Repo, nie als
-stiller Filter.
+**Entscheid Fabian 20.12.2026:** Angenommene Meldungen stehen ausschliesslich in der privaten Liste, je mit Datum,
+Begründung und Überprüfung spätestens am 31.03.2027, nicht in einer Datei des öffentlichen Repos. Die Annahme filtert
+keine Meldung aus dem Lauf: «hoch» und «kritisch» mit verfügbarer Korrektur machen ihn weiterhin rot; die bestehende
+Regel für Abhängigkeiten bleibt unverändert.
 
 Die statische Analyse mit FindSecBugs und Semgrep läuft im selben Workflow; `mvn verify` der PR-CI bleibt unverändert,
 damit kein PR an einer neuen Regel scheitert, bevor der Bestand bewertet ist.
@@ -234,7 +236,7 @@ In den Aufgaben, nicht in diesem PR: `structure.md` (Ordner `docs/sicherheit/`, 
 | --- | --- |
 | Die Abnahme 44.7 bis 15.12.2026 ist knapp vor dem Go am 18.12. | Reihenfolge B1, B3, B5, B8 zuerst; Wellen 42 und 43 parallel; verfehlt das Review den Richtwert, bleibt das Go gesperrt, bis Fabian die Abnahme erteilt; das Review wird nicht gekürzt (8.2). |
 | Agenten prüfen eigenen Code. | Zweitlesung (3.17), Gegenlesen nach Urheber, externer Test (E7). |
-| Viele Meldungen der neuen Werkzeuge. | Einmalige Bewertung im Bericht (4.1); Ausnahmen datiert im Repo; PR-CI unverändert. |
+| Viele Meldungen der neuen Werkzeuge. | Einmalige Bewertung (4.1); angenommene Meldungen mit Datum, Begründung und Überprüfung spätestens am 31.03.2027 nur in der privaten Liste; PR-CI unverändert. |
 | Angriffs-Tests verlängern die CI. | Tests in bestehende Runner und Startgruppen einordnen (`StartGruppenTest`), keine neuen Quarkus-Starts ohne Grund. |
 | Das Repo ist öffentlich; Befunde wären vor der Behebung lesbar. | Klartext nur in der privaten Befundliste, Tests erst mit der Behebung (E8). |
 | Befunde verändern laufende Aufgaben anderer Wellen. | Behebung als eigene Aufgabe; Überschneidungen mit offenen PRs vor Beginn prüfen (`CLAUDE.md`). |
