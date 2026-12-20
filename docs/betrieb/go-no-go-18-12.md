@@ -41,23 +41,28 @@ am 19.12. ist mit #1550 behoben; das Ausrollen und Req 16.18 bleiben offen.
 **Deploy 20.12.2026:** Freigabe durch Fabian; 16:10 bis 16:26, Stand `9b7999898`,
 Lauf [50641954895](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/50641954895).
 Go-Probe 21/21, Rauchtest 23/23; Prüfung beider Mandanten unverändert. Lesende Betriebsprüfung:
-131 OK, 0 Abweichungen, 3 nicht prüfbar (A08, B13-P1, B13-P6). Die nicht prüfbaren Punkte
-und die übrigen Voraussetzungen bleiben offen.
+131 OK, 0 Abweichungen; A08 und B13-P1 bleiben nicht prüfbar. B13-P6 ist laut Fabian
+am 20.12.2026 erledigt (Abruf einer Sicherung nur mit dem Notfall-Stick); Claude hat es nicht geprüft.
 
-CVE-2026-128066: Die mit #1595 verbesserten Grenzen sind seit diesem Deploy live. Das
-Restrisiko ist nicht als angenommen ausgewiesen.
+Restrisiko befristet bis 31.03.2027 angenommen (Fabian, 20.12.2026)
+
+**Sicherung und Restore-Probe 20.12.2026:** Die Sicherung lief von 16:57 bis 17:12,
+war erfolgreich und ist in der Zweitkopie enthalten. Die Restore-Probe lief von 17:18
+bis 17:42, bestand für beide Mandanten aus der Zweitkopie derselben Tages-Sicherung;
+je 34 Versionen, Sperrprüfung und Prüflauf mit 0 Abweichungen.
 
 **Entscheide Fabian 19.12.2026:** Version 1.0 gilt erst mit der Freigabe echter Belege
 (31.8). SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
 Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen. SR-B13-03
 ist bis zur ersten Löschung echter Daten angenommen; bis das Verfahren steht, werden
 weder Dokumente noch Mandanten gelöscht. Der externe Penetrationstest folgt nach dem Start
-bis Ende März 2027 auf einer getrennten Testinstanz. Der Sicherheits-Workflow (#1009) wird
-nach erledigter Auswertung 42.6 aktiviert.
+bis Ende März 2027 auf einer getrennten Testinstanz. Der Sicherheits-Workflow (#1009)
+ist aktiv; der letzte Lauf auf `main` am 20.12.2026 war grün.
 
-**Entscheid Fabian 20.12.2026 zu A13:** Für das Go genügt die lokale Wiederaufbauprobe mit synthetischen Daten;
-die Probe auf einer echten neuen VPS folgt bis 31.03.2027. Die lokale Probe ist nicht als bestanden ausgewiesen.
-Massgeblich bleibt die [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md).
+**Entscheid Fabian 20.12.2026 zu A13:** Die lokale Wiederaufbauprobe mit synthetischen Daten
+ist bestanden und genügt für das Go (#1644; [Nachweis](../abnahme/restore-probe-nachweise.md)).
+Der Weg auf eine neue VPS ist bis 31.01.2027 zu beschreiben; eine Probe auf einer echten
+neuen VPS folgt bis 31.03.2027. Massgeblich bleibt die [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md).
 
 Upload und Mail sind ab dem gesonderten Go für echte Belege zulässig; Scan erst nach dem erfolgreich ausgewerteten
 Probestapel 29.10. Der SFTP-Dienst läuft weiter; die Regel ist organisatorisch. Der Inhaber gibt die aktuelle
@@ -96,7 +101,7 @@ Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und 
 | Gate | Zuständig | Termin | Nachweis / aktueller Stand | Status | Anleitung |
 | --- | --- | --- | --- | --- | --- |
 | 31.2 – Stufenwerte und Prüfungen für Stufe B | Fabian / Infra | nach Deploy | [Wechseldrehbuch](./wechsel-stufe-b.md); zweiter Deploy 17.12. erfolgt, übrige Prüfungen separat nachzuweisen | offen | [Wechseldrehbuch](./wechsel-stufe-b.md) |
-| 31.4 – Sicherung und Restore-Probe | Fabian / Infra / QA | offene Ergänzungen vor echten Belegen | [Laufprotokoll](./restore-probe-lauf-2026-12.md): Stufe-B-Probe am 17.12. für beide Mandanten bestanden; ergänzende Prüfungen offen. | offen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
+| 31.4 – Sicherung und Restore-Probe | Fabian / Infra / QA | offene Ergänzungen vor echten Belegen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md): Sicherung 20.12.2026, 16:57–17:12 erfolgreich und in der Zweitkopie; Restore-Probe 17:18–17:42 für beide Mandanten bestanden, je 34 Versionen, Sperrprüfung und Prüflauf mit 0 Abweichungen. Ergänzende Prüfungen bleiben offen. | offen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | 31.5 – Überwachung und Alarmierung | Fabian / Infra | vor echten Belegen | Auftragsalarm-Testmails bestätigt; Empfang der Ausfall- und Restore-Meldungen am 19.12. bestätigt; übrige Nachweise offen | teilweise | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
 | 29.10 – synthetischer Probelauf | Fabian / QA | vor Scan-Nutzung | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet; kein Gate für Upload und Mail | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
 | 31.7 – Wechsel und Bereinigung | Fabian / Infra | Bereinigung frühestens 17.12.2026 | Deploy 16.12. erfolgt; A-Volumes am 17.12. gelöscht, restliche Bereinigung nach Plan im geschützten Wechselprotokoll (vor echten Belegen), [Wechselprotokoll](../abnahme/wechsel-stufe-b-vorlage.md) und Bereinigungsnachweis offen | teilweise erfolgt | [Wechseldrehbuch](./wechsel-stufe-b.md) |

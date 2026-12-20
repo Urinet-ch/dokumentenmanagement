@@ -1,13 +1,16 @@
 # Entwurf: Nachweise zur Restore-Probe
 
-Stand: 17.12.2026. Dieser Entwurf sammelt den Nachweisstand für die Aufgaben
+Stand: 20.12.2026. Dieser Entwurf sammelt den Nachweisstand für die Aufgaben
 31.4 und 31.11–31.15, ohne Taskhaken zu ändern. Die ausführlichen Systemläufe
 und deren Grenzen stehen ausschliesslich im [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
 ## Laufnachweis
 
-Die Restore-Probe auf Stufe B bestand am 17.12. für beide Mandanten aus der
-Zweitkopie; ergänzende Prüfungen und Nachweisgrenzen stehen im
+Die Sicherung vom 20.12.2026 war von 16:57 bis 17:12 erfolgreich; die
+Zweitkopie enthält sie. Die Restore-Probe lief von 17:18 bis 17:42 und bestand
+für beide Mandanten aus der Zweitkopie der Sicherung vom selben Tag. Je Mandant
+umfasste sie 34 Versionen; Sperrprüfung und Prüflauf meldeten 0 Abweichungen.
+Ergänzende Prüfungen und Nachweisgrenzen stehen im
 [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
 ## Vor Beginn

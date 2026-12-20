@@ -6,8 +6,9 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 
 **Stand 20.12.2026: Entwurf, keine Abnahme.** Die Erstlesungen für B1 bis B9 und B11 bis B14 sind
 durchgeführt; die Zweitlesungen für B1, B3, B5 und B8 ebenfalls. Die Kurzformen aller dieser Bereiche
-stehen seit PR #1258 (15.12.2026) in der öffentlichen Registerquelle. Weitere Bereiche der Priorität 1,
-die automatische Analyse, weitere Nachweise zu den Angriffs-Tests (45.6) und die Betriebsprüfung sind offen.
+stehen seit PR #1258 (15.12.2026) in der öffentlichen Registerquelle. Die automatische Analyse (42.6)
+ist ausgewertet. Weitere Bereiche der Priorität 1, Nachweise zu den Angriffs-Tests (45.6), die
+Abnahme der Prüfliste und die Freigabe dieses Berichts bleiben offen.
 
 Die öffentliche Kurzformenliste enthält 131 Einträge: keine kritisch, 7 hoch, 28 mittel,
 48 tief und 48 Hinweise. Hoch: alle 7 nachgeprüft. Mittel: 24 nachgeprüft, 1 teilweise
@@ -34,8 +35,8 @@ Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzu
 SR-B11-02: umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
 SR-B13-03 bleibt bis zur ersten Löschung echter Daten angenommen: Bis das Verfahren steht,
 werden weder Dokumente noch Mandanten gelöscht. Der aktive externe Penetrationstest folgt
-nach dem Start bis Ende März 2027 auf einer getrennten Testinstanz. Der geplante
-Sicherheits-Workflow (#1009) wird nach erledigter Auswertung 42.6 aktiviert.
+nach dem Start bis Ende März 2027 auf einer getrennten Testinstanz. Der Sicherheits-Workflow
+(#1009) ist aktiv; der letzte Lauf auf `main` am 20.12.2026 war grün.
 
 Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichtigsten Abwehr;
 weitere Nachweise folgen bis 31.03.2027 zusammen mit 45.4 (Entscheid Fabian, 19.12.2026).
@@ -54,7 +55,7 @@ MF-38: Umgebungsnachprüfung am 20.12.2026 lesend durch Claude nachgeprüft, bes
 | --- | --- |
 | Grundlage der ursprünglichen Bereichslesungen | `357fef3b9d990c5c742ba2767afe775c0bf80be1`, 15.12.2026 |
 | Lesende Betriebsnachprüfung durch Claude | 19.12.2026, Live-Stand `d83711989`; Abnahme durch Fabian offen |
-| Lesende Betriebsprüfung | 20.12.2026, Live-Stand `9b7999898`: 131 OK, 0 Abweichungen, 3 nicht prüfbar (A08, B13-P1, B13-P6); Abnahme durch Fabian offen |
+| Lesende Betriebsprüfung | 20.12.2026, Live-Stand `9b7999898`: 131 OK, 0 Abweichungen; A08 und B13-P1 nicht prüfbar. B13-P6 laut Fabian erledigt, nicht durch Claude geprüft; Abnahme durch Fabian offen |
 | Backend-Version auf diesem Stand | `0.1.0-SNAPSHOT` |
 | Frontend-Version auf diesem Stand | `0.0.0` |
 | Einzelne Lesungen und Prüfungen | Unterschiedliche ältere Stände; jeweils in den Abdeckungsnotizen des [Arbeitsberichts](review-2026-12.md) angegeben |
@@ -73,8 +74,8 @@ Fabians Betriebsprüfung. Ergänzende Massstäbe gelten für API, KI und Plattfo
 
 Die Erstlesungen B7, B11, B12, B13 und B14 sind durchgeführt und öffentlich erfasst (PR #1258 und
 Vorarbeiten); für SR-B7-Z2 bis Z6 ist keine passende ASVS-Anforderung zugeordnet. B10 und der öffentliche Chat folgen in
-Priorität 2, B15 in Priorität 3. Die erste Auswertung der geplanten automatischen Analyse
-(42.6) ist offen. Die [Betriebsprüfliste](pruefliste-betrieb.md) ist erstellt und
+Priorität 2, B15 in Priorität 3. Die automatische Analyse (42.6) ist ausgewertet.
+Die [Betriebsprüfliste](pruefliste-betrieb.md) ist erstellt und
 teilweise nachgewiesen; die passive Staging-Baseline ist dokumentiert. Aktive Angriffs-Tests erfolgen
 nicht mit echten Dokumenten. Betriebswerte und vertrauliche Nachweise gehören nicht in diesen
 Bericht.
@@ -308,23 +309,17 @@ Die Annahme eines Befunds erfordert Fabians Entscheid mit Datum und Begründung.
 
 ## Empfehlung für das Go/No-go
 
-**Go Stufe B ohne echte Belege am 18.12.2026 erteilt.** Dieses Go hängt nicht von der Security-Abnahme ab. Der Einsatz echter Dokumente
-bleibt separat gesperrt, bis die Hoch-Befunde behoben und die Voraussetzungen der Security-
-Abnahme nach Spec 13, Requirement 8.2, erfüllt sind. Der aktive Pentest folgt nach dem Start
-bis Ende März 2027 auf einer getrennten Testinstanz durch einen externen Prüfer.
-Offene mittlere Befunde müssen vor einer Freigabe für echte Dokumente nach Requirement 8.2
-nachgeprüft oder von Fabian angenommen sein; für SR-B11-01 gilt der Entscheid vom 19.12.2026 zur Beobachtung.
-Dieser Abschnitt ist ein Entwurf, kein Go für
-echte Dokumente; Fabian entscheidet über Abnahme und spätere Freigaben.
+**Empfehlung (Entwurf):** «Aus Sicht der Prüfung spricht nach Abnahme der Prüfliste und
+Freigabe dieses Berichts nichts gegen das Go; die befristet angenommenen Restrisiken und
+Nacharbeiten bis 31.01. und 31.03.2027 sind aufgeführt.»
 
-Fabians ausdrückliche Freigabe dieses Berichts und die Abnahme 44.7
-stehen aus.
-Für die Abnahme gelten die Voraussetzungen nach Spec 13, Aufgaben 44.2 und 44.4 bis 44.7.
+Die Abnahme der Prüfliste, die Freigabe dieses Berichts und der Entscheid über das Go für
+echte Belege bleiben offen für Fabian.
 
 ## Vor der Freigabe noch offen
 
 - SR-B14-03 und SR-B14-04: Teil im Archiv bestanden; Überwachung nach dem Start offen (46.164 und 46.165).
 - SR-B11-01 bleibt während der Beobachtung offen.
 - Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 nach Ausrollen von #1550 abschliessen.
-- Offene Review- und Registerabgleiche, Auswertung 42.6 sowie Bericht und Abnahme 44.7 abschliessen.
+- Offene Review- und Registerabgleiche sowie Bericht und Abnahme 44.7 abschliessen; 42.6 ist ausgewertet.
 - Übrige Voraussetzungen und Fabians gesonderten Entscheid 31.8 nach der [Checkliste](../betrieb/start-echtbelege.md) erfüllen.

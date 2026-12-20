@@ -22,7 +22,7 @@ SR-B11-02: umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung er
 SR-B13-03 bleibt bis zur ersten Löschung echter Daten angenommen; vorher muss das Verfahren
 stehen und es werden weder Dokumente noch Mandanten gelöscht. Der aktive Pentest folgt nach
 dem Start bis Ende März 2027 auf einer getrennten Testinstanz mit externem Prüfer. Der
-Sicherheits-Workflow (#1009) wird nach erledigter Auswertung 42.6 aktiviert.
+Sicherheits-Workflow (#1009) ist aktiv; der letzte Lauf auf `main` am 20.12.2026 war grün.
 
 Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichtigsten Abwehr;
 weitere Nachweise folgen bis 31.03.2027 zusammen mit 45.4 (Fabian, 19.12.2026).
@@ -34,6 +34,14 @@ SR-B14-04: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
 Die Nachprüfung des Archivteils ist inzwischen bestanden; die Überwachung bleibt offen.
 
 MF-38: Umgebungsnachprüfung am 20.12.2026 lesend durch Claude nachgeprüft, bestanden.
+
+**Stand 20.12.2026:** Die Sicherung lief von 16:57 bis 17:12, war erfolgreich und ist in
+der Zweitkopie enthalten. Die Restore-Probe lief von 17:18 bis 17:42 und bestand für beide
+Mandanten aus der Zweitkopie derselben Tages-Sicherung; je 34 Versionen, Sperrprüfung und
+Prüflauf mit 0 Abweichungen. A13: lokale Probe mit synthetischen Daten bestanden (#1644);
+Fabian entschied am 20.12.2026, dass sie für das Go genügt. Den Weg auf eine neue VPS bis
+31.01.2027 beschreiben; eine Probe auf einer echten neuen VPS folgt bis 31.03.2027. Die
+[Nachweise](../abnahme/restore-probe-nachweise.md) sind verlinkt.
 
 ## Befundübersicht
 
@@ -217,3 +225,12 @@ aktiven Penetrationstest. Für echte Belege gelten die gesonderte Freigabe und d
 
 Der zu vervollständigende [Abschlussbericht 2026-12](abschlussbericht-2026-12.md)
 ist die Grundlage für Fabians Freigabe.
+
+## Empfehlung (Entwurf)
+
+«Aus Sicht der Prüfung spricht nach Abnahme der Prüfliste und Freigabe dieses Berichts nichts
+gegen das Go; die befristet angenommenen Restrisiken und Nacharbeiten bis 31.01. und
+31.03.2027 sind aufgeführt.»
+
+Die Abnahme der Prüfliste, die Freigabe dieses Berichts und der Entscheid über das Go für
+echte Belege bleiben offen für Fabian.

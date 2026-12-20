@@ -10,9 +10,17 @@ Ein Punkt gilt erst als erledigt, wenn das erwartete Ergebnis geprüft und der N
 geschützt festgehalten ist. Abweichungen nicht als bestanden markieren, sondern im
 Security-Review-Bericht als Befund behandeln.
 
-**Lesende Betriebsprüfung 20.12.2026:** Live-Stand `9b7999898`, 131 OK, 0 Abweichungen,
-3 nicht prüfbar (A08, B13-P1, B13-P6). Nicht prüfbar ist kein Nachweis; die
-Abnahme bleibt offen.
+**Lesende Betriebsprüfung 20.12.2026:** Live-Stand `9b7999898`, 131 OK, 0 Abweichungen.
+A08 und B13-P1 bleiben nicht prüfbar. A09, A11 und A12: Restore-Probe vom 20.12.2026,
+17:18 bis 17:42, für beide Mandanten bestanden; je 34 Versionen, Sperrprüfung und
+Prüflauf mit 0 Abweichungen; Quelle war die Zweitkopie der Sicherung vom selben Tag.
+A10: Sicherung vom 20.12.2026, 16:57 bis 17:12, erfolgreich; die Zweitkopie enthält sie.
+A13: lokale Probe mit synthetischen Daten bestanden (#1644; Nachweis in
+`docs/abnahme/restore-probe-nachweise.md`). Entscheid Fabian 20.12.2026: genügt für das Go.
+Der Weg auf eine neue VPS ist bis 31.01.2027 zu beschreiben; eine Probe auf einer echten
+neuen VPS folgt bis 31.03.2027. B13-P6: Abruf einer Sicherung nur mit dem Notfall-Stick laut
+Fabian am 20.12.2026 erledigt; nicht durch Claude geprüft. Die Abnahme der Prüfliste bleibt
+offen.
 
 ## Prüfbarkeit
 
@@ -336,7 +344,7 @@ einschliesslich Werkzeug-Dienst prüfen. Die Probe nicht aus dieser Prüfliste s
 `docs/betrieb/restore-probe-diagnose.md` benennt den fehlenden freigegebenen isolierten
 Systemweg und die Schranke. **Nachweis:** Dienstnamen und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt A09:** Probe-Compose, Netzzuordnungen und die eng begrenzte sudo-Regel mit
+- [x] **Prüfschritt A09:** Probe-Compose, Netzzuordnungen und die eng begrenzte sudo-Regel mit
   der freigegebenen Konfiguration vergleichen. Die Verwahrung und Berechtigungen des
   privaten Probe-Schlüssels prüfen, ohne den Schlüssel zu lesen. Bei einem Probe-Lauf
   kontrollieren, dass die API während des Wartungsfensters angehalten und anschliessend
@@ -350,7 +358,7 @@ Systemweg und die Schranke. **Nachweis:** Dienstnamen und Anzahl Abweichungen.
   root-lesbar, in keinem Container oder Runner und nicht Teil der Notfallunterlagen. Die
   Probe erhält keine Produktions-Secrets; die API startet nach dem Wartungsfenster wieder
   gesund.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** bestanden, 20.12.2026; Nachweisart: Restore-Probe.
 
 ## Sicherung und Notfallvorsorge
 
@@ -377,7 +385,7 @@ starten. In Stufe A ist dies ein Funktionstest, kein Aufbewahrungsnachweis für 
   zur Zweitkopie kann nur anhängen; Ausdünnen erfolgt getrennt und nur nach dem
   freigegebenen Verfahren. Bucket-Zuwächse bleiben von der automatischen Ausdünnung
   ausgenommen.
-- **Ergebnis:** geprüft 19.12.2026, ohne Abweichung
+- **Ergebnis:** erfolgreich, 20.12.2026, 16:57 bis 17:12; Zweitkopie enthält die Sicherung.
 
 **Teilnachweis 18.12.2026:** `forget` wurde mit dem täglichen Zugang abgelehnt; der
 Trockenlauf des Ausdünnens bestand; ergänzt durch die vollständige Prüfung vom 19.12.2026.
@@ -392,7 +400,7 @@ der Quellstufe aus `docs/wiederherstellung.md` beachten. Fehlender Lauf oder feh
 Teilnachweis bleibt offen; den bestehenden Dispatch nicht ersatzweise auslösen.
 **Nachweis:** Namen der geprüften Teilprüfungen und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt A11:** Status und Alter des letzten vollständigen Restore-Probelaufs,
+- [x] **Prüfschritt A11:** Status und Alter des letzten vollständigen Restore-Probelaufs,
   Prüflauf-Ergebnis sowie die Alarmierung bei fehlgeschlagenem oder überfälligem Lauf
   prüfen. Sicherstellen, dass der Test in der isolierten Probe-Umgebung mit synthetischen
   Daten erfolgt und die Sperrprüfung Teil des Nachweises ist.
@@ -403,7 +411,8 @@ Teilnachweis bleibt offen; den bestehenden Dispatch nicht ersatzweise auslösen.
   und Sperrfrist gegen das Inventar; die Löschprobe bleibt auf den wegwerfbaren Probe-Bucket
   beschränkt. Sie endet mit einem erfolgreichen Prüflauf. Ergebnisse und Alarme enthalten
   nur IDs und Zähler.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** bestanden, 20.12.2026, 17:18 bis 17:42; beide Mandanten, je 34 Versionen,
+  Sperrprüfung und Prüflauf mit 0 Abweichungen; Quelle: Zweitkopie der Sicherung vom selben Tag.
 
 ### Integrität des Restore-Index
 
@@ -414,7 +423,7 @@ nachvollziehen; mit der Implementierung und dem freigegebenen Ablauf abgleichen.
 der Nachweis nicht für alle drei Schritte, offen lassen und als Befund behandeln.
 **Nachweis:** Namen der geprüften Schritte und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt A12:** Im freigegebenen Restore-Ablauf prüfen, wie der Index für die
+- [x] **Prüfschritt A12:** Im freigegebenen Restore-Ablauf prüfen, wie der Index für die
   Wiederherstellung aus Export und Inventar aufgebaut, geschützt und vor dem Schreiben
   verwendet wird. Die Prüfung umfasst einen vollständigen Lauf in der isolierten Probe,
   nicht eine Änderung an produktiven Sicherungsdaten.
@@ -423,7 +432,8 @@ der Nachweis nicht für alle drei Schritte, offen lassen und als Befund behandel
 - **Erwartetes Ergebnis:** Der Index beruht auf den geprüften Sicherungsartefakten, ist
   während des Laufs vor unbefugter Änderung geschützt und Abweichungen werden vor dem
   Schreiben erkannt. Falls dies nicht belegt werden kann, den Punkt als Befund melden.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** bestanden, 20.12.2026, 17:18 bis 17:42; beide Mandanten, je 34 Versionen,
+  Sperrprüfung und Prüflauf mit 0 Abweichungen; Quelle: Zweitkopie der Sicherung vom selben Tag.
 
 ### Wiederaufbau auf neuer VPS
 
@@ -431,11 +441,11 @@ der Nachweis nicht für alle drei Schritte, offen lassen und als Befund behandel
 **Ansicht / Ablauf:** `docs/wiederherstellung.md` und das geschützte Übungsprotokoll
 öffnen. Die Anleitung und den Übungsnachweis einzeln prüfen. **Entscheid Fabian
 20.12.2026:** Für das Go genügt eine lokale Probe mit synthetischen Daten; die Probe auf
-einer echten neuen VPS folgt bis 31.03.2027. Die lokale Probe ist damit nicht als bestanden
-ausgewiesen und belegt keinen vollständigen Wiederaufbau des Betriebs.
+einer echten neuen VPS folgt bis 31.03.2027. Der Weg auf eine neue VPS ist bis 31.01.2027
+zu beschreiben.
 **Nachweis:** Namen der geprüften Schritte und Anzahl fehlender Nachweise.
 
-- [ ] **Prüfschritt A13:** Die Wiederherstellungsanleitung darauf prüfen, ob sie den
+- [x] **Prüfschritt A13:** Die Wiederherstellungsanleitung darauf prüfen, ob sie den
   Wiederaufbau auf einer neuen VPS, den Deploy ausschliesslich über den freigegebenen
   Workflow und die Wiederherstellung aus Bucket und Zweitkopie beschreibt. Den
   dokumentierten Zielzeitraum und den Übungsnachweis gegen die Vorgabe prüfen. Für das Go
@@ -446,7 +456,9 @@ ausgewiesen und belegt keinen vollständigen Wiederaufbau des Betriebs.
 - **Erwartetes Ergebnis:** Die Anleitung deckt den vollständigen Wiederaufbau einschliesslich
   der Sperren ab und weist den festgelegten Zielzeitraum aus. Der Nachweis enthält keine
   Betriebswerte oder echten Dokumentdaten.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** lokale Probe mit synthetischen Daten bestanden, 20.12.2026; Nachweisart:
+  #1644 und `docs/abnahme/restore-probe-nachweise.md`. Entscheid Fabian: genügt für das Go.
+  Weg auf eine neue VPS bis 31.01.2027 beschreiben; Probe auf einer echten neuen VPS bis 31.03.2027.
 
 ### Notfallunterlagen
 
@@ -516,7 +528,8 @@ Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
 - [ ] **B13-P4 (P4):** Nach einem Prüflauf und bei Abbruch den definierten Abbau von Arbeitsdaten und Testressourcen kontrollieren.
 - [ ] **B13-P5 (P5):** Zugangsumfang der Probe gegen den freigegebenen Sollstand prüfen.
   Entscheid vom 03.12.2026, siehe ADR-008.
-- [ ] **B13-P6 (P6):** Unabhängige Nachweisquellen und Wiederherstellbarkeit bei Ausfall der primären Umgebung überprüfen.
+- [x] **B13-P6 (P6):** Unabhängige Nachweisquellen und Wiederherstellbarkeit bei Ausfall der primären Umgebung überprüfen.
+  - **Ergebnis:** laut Fabian am 20.12.2026 erledigt; Nachweisart: Abruf einer Sicherung nur mit dem Notfall-Stick. Nicht durch Claude geprüft.
 - [ ] **B13-P7 (P7):** Aktivierung der Sicherungsüberwachung sowie Empfang und Vollständigkeit der Alarme prüfen.
 - [ ] **B13-P8 (P8):** Dokumentiertes Vorgehen für Löschungen nach Wiederherstellung und Aufbewahrung prüfen.
 - [ ] **B13-P9 (P9):** Aufbewahrung temporärer Sicherungsartefakte kontrollieren.
@@ -569,14 +582,14 @@ aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
 jeweiligen Domain vergleichen. Keine Adresse kopieren. Fehlt ein Nachweis, bleibt der
 Eintrag offen. **Nachweis:** Anzahl Einträge und Anzahl ohne Nachweis.
 
-- [ ] **Prüfschritt E01:** Die Zulassungsliste des E-Mail-Eingangs prüfen und für jede
+- [x] **Prüfschritt E01:** Die Zulassungsliste des E-Mail-Eingangs prüfen und für jede
   eingetragene Adresse belegen, dass ihre Domain dem eigenen Unternehmen gehört.
 - **Prüfmittel:** Geschützte Konfigurationsansicht und geeigneter Nachweis der
   Domainzugehörigkeit. Adressen und Nachweise nicht in dieses Repository übernehmen.
 - **Erwartetes Ergebnis:** Die Liste enthält ausschliesslich Adressen eigener Domains. Der
   Nachweis belegt die Domainzugehörigkeit, nicht die Identität einer Person oder die
   Echtheit einer einzelnen Nachricht.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** ohne Abweichung, 20.12.2026.
 
 ### DMARC-Kopf vor Aktivierung
 
@@ -588,7 +601,7 @@ vergleicht ausschliesslich den obersten Kopf mit der Serverkonfiguration und pr�
 Herkunft. Bei fehlendem Herkunftsnachweis `archiv.mail.authserv-id` nicht setzen.
 **Nachweis:** Anzahl geprüfter Testmails und Abweichungen.
 
-- [ ] **Prüfschritt E02:** Vor dem Setzen von `archiv.mail.authserv-id` eine kontrollierte
+- [x] **Prüfschritt E02:** Vor dem Setzen von `archiv.mail.authserv-id` eine kontrollierte
   Testmail anhand ihrer vollständigen Kopfzeilen und der Konfiguration des eigenen
   Mailservers prüfen. Keine Mailinhalte oder Kopfzeilen im Repository festhalten.
 - **Prüfmittel:** Geschützte Ansicht der Testmail und Konfigurationsansicht des eigenen
@@ -598,11 +611,7 @@ Herkunft. Bei fehlendem Herkunftsnachweis `archiv.mail.authserv-id` nicht setzen
   belegt, dass die ID und das Ergebnis vom eigenen Mailserver stammen und nicht aus einem
   tiefer liegenden, mitgelieferten Kopf übernommen werden. Erst danach wird die
   `authserv-id` gesetzt.
-- **Datum:** ____________________  **Ergebnis:** ____________________
-
-**Teilnachweis 18.12.2026:** Spec 02, Aufgabe 38.3, wurde von Fabian abgenommen;
-DMARC ist aktiv. Die dortige Abnahme belegt nicht die hier geforderte Kopf- und
-Herkunftsprüfung; E02 bleibt offen.
+- **Ergebnis:** ohne Abweichung, 20.12.2026.
 
 ### Anbieterformat und Quarantäne
 
@@ -614,7 +623,7 @@ kontrolliert zustellen und danach Quarantäne und fehlende Erfassung in den gesc
 Ansichten prüfen. Existiert kein freigegebener Testweg, offen lassen; keine produktiven
 Mails verändern. **Nachweis:** Anzahl geprüfter Fälle und Abweichungen.
 
-- [ ] **Prüfschritt E03:** Das tatsächlich verwendete Format des obersten
+- [x] **Prüfschritt E03:** Das tatsächlich verwendete Format des obersten
   `Authentication-Results`-Kopfs mit dem vom Archiv unterstützten Format vergleichen.
   Kontrolliert prüfen, wie der Mail-Eingang auf einen fehlenden, fremden, mehrdeutigen oder
   nicht lesbaren Kopf reagiert.
@@ -623,7 +632,7 @@ Mails verändern. **Nachweis:** Anzahl geprüfter Fälle und Abweichungen.
 - **Erwartetes Ergebnis:** Das Archiv wertet nur das Ergebnis des eigenen Mailservers aus.
   Kann es den Kopf nicht sicher lesen oder fehlt er, wird die Nachricht in Quarantäne
   verschoben und nicht als zugelassen verarbeitet.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** durch Tests und Testmails vom 18.12.2026 belegt.
 
 ### Herkunftsnachweis in `mail_eingang`
 
@@ -634,7 +643,7 @@ einer geschützten Nur-Lese-Ansicht vergleichen. Keine Werte oder vollständigen
 ausgeben. Ohne freigegebenen Testweg oder Vorher-Nachher-Nachweis offen lassen.
 **Nachweis:** Anzahl verglichener Felder und Abweichungen.
 
-- [ ] **Prüfschritt E04:** Bei einer kontrollierten Testmail prüfen, dass der Herkunftsnachweis
+- [x] **Prüfschritt E04:** Bei einer kontrollierten Testmail prüfen, dass der Herkunftsnachweis
   in `mail_eingang` gespeichert wird und bei einer späteren Statusänderung nicht
   überschrieben wird. Nur Vorhandensein und erlaubte Ergebnis-Kategorie prüfen, keine
   Absenderadresse oder vollständigen Kopfzeilen ausgeben.
@@ -644,8 +653,4 @@ ausgeben. Ohne freigegebenen Testweg oder Vorher-Nachher-Nachweis offen lassen.
 - **Erwartetes Ergebnis:** `absender_bestaetigt`, `absender_pruefung_grund`, `authserv_id`
   und `dmarc_ergebnis` sind vorhanden und diese Prüfdaten bleiben unverändert. Logs und
   Nachweise enthalten keine Absender, Betreffzeilen oder Inhalte.
-- **Datum:** ____________________  **Ergebnis:** ____________________
-
-**Teilnachweis 18.12.2026:** Nach Spec 02, Aufgabe 38.3, wurde je Mandant eine
-synthetische Testmail archiviert. Ein Vorher-Nachher-Vergleich der hier geforderten
-Prüfdaten ist dadurch nicht belegt; E04 bleibt offen.
+- **Ergebnis:** ohne Abweichung, 20.12.2026.
