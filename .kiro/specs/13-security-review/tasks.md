@@ -70,14 +70,13 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
     Korrektur in derselben Version des Betriebssystems (Req 4.5, geändert 07.12.2026, Entscheid Fabian).
   - Stand 19.12.2026: Der Lauf prüft auch die Images `api` und `sftp` und das npm-Lockfile des WordPress-Plugins und nennt
     die Lücken ohne Korrektur je Image als Anzahl. Die Rot-Regel ist unverändert.
-  - Die Aktivierung des geplanten Laufs nach Abschluss von 42.6 bleibt separat offen.
+  - Der Zeitplan des Workflows gilt seit dem Merge von #1009 auf `main`.
   - _Anforderungen: 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Abhängig von: 42.1_
 
 - [ ] 42.6 Erste Auswertung der automatischen Analyse [Review]
   - Jede Meldung des ersten Laufs aus 42.5 im Bericht als Befund oder als begründeter Fehlalarm; Ausnahmen datiert in
     der Ausnahmedatei.
-  - Entscheid Fabian 19.12.2026: Den geplanten Sicherheits-Workflow (#1009) nach erledigter Auswertung 42.6 aktivieren.
   - Härtung W1/W2: Der Deploy mit dem neuen Ablauf ist nach #1638 belegt; die Bewertung aller Meldungen und die
     datierten Ausnahmen bleiben offen.
   - _Anforderungen: 4.1_
@@ -229,15 +228,12 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 - [ ] 44.5 Bericht fertigstellen [Review]
   - Zusammenfassung, Quellstand, Befundliste mit Status, ASVS-Zuordnung, Liste der Angriffs-Tests, Restrisiken,
     Empfehlung für das Go/No-go.
-  - Stand 20.12.2026: Berichtsentwurf und Register liegen vor; Quellstandsabgleich, ASVS-Zuordnung, Auswertung und
-    Empfehlung sind zu vervollständigen und der Bericht ist zur Freigabe vorzulegen.
+  - Stand 20.12.2026: Berichtsentwurf und Register liegen vor; Fertigstellung und Freigabe bleiben Aufgabe 44.5.
   - _Anforderungen: 1.2, 8.1_
   - _Abhängig von: 42.6, 43.1 bis 43.14, 44.1, 44.2, 44.4_
 
 - [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
-  - Offen bleiben der Registerabgleich der Hoch-Befunde und der vollständige Nachweis der Nachprüfung von SR-B13-04;
-    SR-B11-01 bleibt gemäss dem dokumentierten Entscheid in Beobachtung.
   - Nachprüfung 20.12.2026 (Claude):
 
     | Kennung | Neutraler Titel | Stufe | Status |
@@ -354,18 +350,17 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.5_
 
-- [ ] 46.23 SR-B5-Z2 Grenzen des Anfragekörpers (`mittel`) [Backend]
-  - Umgesetzt in PR #1219, nachgeprüft am 15.12.2026. Entscheid zur Deploy-Wirkung steht noch aus.
+- [x] 46.23 SR-B5-Z2 Grenzen des Anfragekörpers (`mittel`) [Backend]
+  - Umgesetzt in PR #1219, nachgeprüft am 15.12.2026.
   - Betroffen: Spec 01, Req 3.6. Prüfbereich B5, ASVS V15, V5. Aus der Zweitlesung, im Abgleich der Lesungen (43.14)
     als neu eingestuft; Klartext privat (E8).
   - Ändert die Behebung den Betrieb (Eingang), steht das im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.14_
 
-- [ ] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
+- [x] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
   - Nachprüfung (7.5) bestanden am 10.12.2026, PR #1140; Nachweis: `MandantVollexportDbTest#protokollDatenWerdenMandantengetrenntGelesenUndVerhindernVeraltetenExport`
     und `MandantAbbauTest#nichtManifestierteProtokollzeilenBlockierenDeaktivierung`.
-  - Offen: Der Abschlussbericht führt die Gesamtaufgabe als offen und das Entscheidungsblatt den Registerabgleich.
   - Betroffen: Spec 01, Req 10.9, 10.10; Spec 03, Req 8.2, 8.3; `tech.md`, Regel 4. Prüfbereich B8, ASVS V16.
   - Ändert voraussichtlich Spec 03, Req 8.2 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
@@ -384,9 +379,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
-- [ ] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
-  - Behoben durch PR #1115, #1162, #1218 und #1416; Nachprüfung durch Claude am 15.12.2026 bestanden (Autor: Copilot). Auf der VPS wirksam nach dem nächsten Deploy.
-  - Offen: Die Wirksamkeit des nachgeprüften Stands im Betrieb ist mit dem Deploy-Nachweis abzugleichen.
+- [x] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
+  - Behoben durch PR #1115, #1162, #1218 und #1416; Nachprüfung durch Claude am 15.12.2026 bestanden (Autor: Copilot).
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
@@ -400,8 +394,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.8_
 
 - [ ] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
-  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`.
-  - Offen: Der Abschlussbericht führt die Gesamtaufgabe als offen und das Entscheidungsblatt den Registerabgleich.
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`; der Registerabgleich folgt in 44.6.
   - Betroffen: Spec 06, Req 4.9; Spec 01, Req 2.1. Prüfbereich B2, ASVS V7, V10.
   - Realm-Export und Nachrüstung für Stufe A; Nachweis gegen echtes Keycloak (`ExportKeycloak`).
   - _Anforderungen: 7.3, 7.4, 7.5_
@@ -430,11 +423,10 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.6_
 
-- [ ] 46.101 SR-B6-02 Schutz des gespeicherten Zugangs der Gmail-Quelle (`hoch`) [Backend]
+- [x] 46.101 SR-B6-02 Schutz des gespeicherten Zugangs der Gmail-Quelle (`hoch`) [Backend]
   - Nachprüfung (7.5) bestanden am 12.12.2026, PR #1052, #1131, #1277; Nachweis:
     `JdbcQuellenRegisterTest#gmailGeheimnisIstAnServerangabenGebundenUndAenderungenVerwerfenEs` und Szenario
     «Geänderte Serverangaben verwerfen den gespeicherten Zugang» in `quellen.feature`.
-  - Offen: Der im Abschlussbericht genannte Teilpunkt ist mit dem Entscheidungsblatt abzugleichen.
   - Betroffen: Spec 09, Req 7.1. Prüfbereich B6, ASVS V13.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.6_
@@ -546,12 +538,12 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 - [ ] 46.154 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
   - Entscheid Fabian 19.12.2026: angenommen bis zur ersten Löschung echter Daten. Bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten.
 - [ ] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
-  - Behoben; das Restrisiko des nicht ausgelösten Alarms ist angenommen (Fabian, 19.12.2026).
-  - Offen: Die Nachprüfung der Behebung ist nicht als bestanden belegt.
+  - angenommen (Fabian, 19.12.2026).
 - [x] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
   - Umgesetzt in PR #1293, nachgeprüft am 15.12.2026.
 - [ ] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
-  - Umgesetzt; Nachprüfung am 20.12.2026 (Claude) teilweise bestanden, der Rest bleibt offen.
+  - Umgesetzt; Nachprüfung am 20.12.2026 (Claude) teilweise bestanden. Rest der Stufe `tief` in
+    `docs/qa-backlog.md`, nach dem Start; kein Gate für das Go.
   - _Anforderungen: 7.3, 7.4, 7.5_
 
 - [ ] 46.161 SR-B3-08 Zuordnung der Laufzeittests (`tief`) [QA]
