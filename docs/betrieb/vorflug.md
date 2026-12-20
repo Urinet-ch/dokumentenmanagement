@@ -1,7 +1,7 @@
 # Vorflug-Prüfung vor dem Deploy
 
 `tools/wechsel/vorflug.sh` prüft lesend, ob der Deploy-Workflow alles vorfindet, was er braucht. Es ändert
-nichts und gibt keine Werte aus, nur Urteile je Name.
+nichts und gibt keine Secret- oder Variablenwerte aus, nur Urteile mit festen Begründungen je Name.
 
 ```sh
 tools/wechsel/vorflug.sh --repo Urinet-ch/dokumentenmanagement
@@ -29,4 +29,4 @@ Der Vorflug ersetzt keinen Betriebsnachweis. Vor jedem Deploy und nach Änderung
 Die Stufenprüfung vergleicht die gefundenen `ARCHIV_STUFE`-Einträge im Repo-Stand, nicht deren Dienstzuordnung.
 Der Workflow übernimmt die Compose-Datei in das Bundle; `.github/scripts/schreibe-env.sh` setzt die Stufe nicht.
 Die tatsächlich laufende Stufe prüft der Vorflug nicht.
-Tests: `tools/tests/vorflug-test.sh`.
+Tests: `tools/tests/vorflug-test.sh` (benötigen `python3`).
