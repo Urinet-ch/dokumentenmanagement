@@ -634,7 +634,7 @@ public class OcrMyPdfAdapter implements OcrPort {
     static OcrFehlgeschlagen werkzeugFehler(String programm, Werkzeugstarter.Lauf lauf) {
         LOG.warnf("Werkzeug %s endet mit Exit-Code %d (Kategorie %s)", programm, lauf.exitCode(),
                 Werkzeugstarter.fehlerkategorie(lauf.ausgabe()));
-        if (lauf.exitCode() == 137 || SPEICHER_FEHLER.matcher(lauf.ausgabe()).find()) {
+        if (lauf.exitCode() == -9 || lauf.exitCode() == 137 || SPEICHER_FEHLER.matcher(lauf.ausgabe()).find()) {
             return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE,
                     programm + " wurde wegen einer Ressourcengrenze beendet");
         }
