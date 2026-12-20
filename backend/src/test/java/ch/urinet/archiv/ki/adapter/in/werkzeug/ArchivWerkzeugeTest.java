@@ -94,6 +94,43 @@ class ArchivWerkzeugeTest {
     }
 
     @Test
+    void suchaufrufeVerwendenDenKontextDesJeweiligenLaufs() {
+        List<WerkzeugKontext> gesehen = new java.util.ArrayList<>();
+        DokumenteSuchen suchen = new DokumenteSuchen(null, null, null, null, null, null, new BigDecimal("0.6")) {
+            @Override
+            public Antwort suchen(WerkzeugKontext kontext, Anfrage anfrage) {
+                gesehen.add(kontext);
+                return new Antwort(List.of(), 0, null);
+            }
+        };
+        ArchivWerkzeuge werkzeuge = werkzeuge(suchen, new DokumentZeigen(null, null, null, null),
+                new FristenAbfrage(null, null, null), new OffenePostenAbfrage(null, null, null, null),
+                new KennzahlAbfrage(null, null, null, null));
+        WerkzeugKontext erster = WerkzeugKontext.fuer(URINET, new Benutzer("a", Rolle.MITARBEITER), null);
+        WerkzeugKontext zweiter = WerkzeugKontext.fuer(new MandantCode("vhf-gsk"),
+                new Benutzer("b", Rolle.INHABER), null);
+        register.festhalten("a", erster);
+        register.festhalten("b", zweiter);
+
+        werkzeuge.dokumenteSuchen("a", "Test", null, null, null, null, null, null);
+        werkzeuge.dokumenteSuchen("b", "Test", null, null, null, null, null, null);
+        werkzeuge.dokumenteSuchen("a", "Test", null, null, null, null, null, null);
+        assertThat(gesehen).containsExactly(erster, zweiter, erster);
+    }
+
+    @Test
+    void neuerKontextErhaeltKeineTreffernummernDesVorherigenLaufs() {
+        java.util.UUID id = java.util.UUID.randomUUID();
+        register.festhalten("lauf", kontext());
+        register.nummerieren("lauf", List.of(id));
+        register.festhalten("lauf", WerkzeugKontext.fuer(URINET, new Benutzer("a", Rolle.MITARBEITER), null));
+
+        assertThat(register.gesehene("lauf")).isEmpty();
+        assertThat(register.nummerierte("lauf")).isEmpty();
+        assertThat(register.finden("lauf").orElseThrow().benutzer().rolle()).isEqualTo(Rolle.MITARBEITER);
+    }
+
+    @Test
     void ungueltigeParameterSindFehlerOhneWert() {
         ArchivWerkzeuge werkzeuge = werkzeuge();
         register.festhalten("lauf", kontext());

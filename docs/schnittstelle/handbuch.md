@@ -14,9 +14,8 @@ Webseite: nie in JavaScript, HTML, eine App oder in den Browser-Speicher.
 Jeder Schlüssel ist an genau eine Webseite und einen Mandanten gebunden. Der
 Mandant kommt aus dem Schlüssel, nicht aus einem Pfad, Query-Parameter oder
 Header. Ein Schlüssel mit Scope `webseite-lesen` darf nur lesen und chatten;
-`webseite-erfassung` darf nur erfassen. Diese Anleitung behandelt den
-Lesezugang; die Erfassung ist noch nicht verfügbar (siehe «Noch nicht
-verfügbar» nach Abschnitt 5).
+`webseite-erfassung` darf nur erfassen. Dieses Handbuch behandelt vor allem den
+Lesezugang; für die Erfassung gilt ebenfalls der Schnittstellenvertrag.
 
 Das Archiv protokolliert jeden Lesezugriff, auch abgelehnte Stufen, ohne
 Client-Hash und ohne IP. Die IP des Besuchers wird nie übermittelt und nicht
@@ -305,6 +304,9 @@ Streams gleichzeitig offen; bei voller Kapazität antwortet das Archiv mit
 `429 ZU_VIELE_ANFRAGEN` und `Retry-After: 5`. Ein abgebrochener oder zu lange
 inaktive Stream wird beendet; ein nicht erreichbarer Speicher ergibt
 `503 SPEICHER_NICHT_ERREICHBAR` mit `Retry-After`.
+Fehlt temporärer Speicherplatz für einen Upload, antwortet das Archiv mit
+`503 SPEICHERPLATZ_FEHLT` und `Retry-After: 30`; nach der Wartezeit kann der
+Upload erneut versucht werden.
 
 Links auf Dokumentseiten – auch aus Listen, Suche, Umleitungen und Chatquellen –
 erstellt die Webseite selbst aus der Dokument-ID. Der Datei-Endpunkt liefert
@@ -422,12 +424,13 @@ Anfragewerte oder internen Angaben.
 | 429 | `ZU_VIELE_ANFRAGEN` | `Retry-After` (Sekunden) abwarten. Bei lesenden Endpunkten bis dahin nur einen bewusst serverseitig zwischengespeicherten Inhalt derselben Stufe anzeigen. |
 | 429 | `BUDGET` | Gilt für den Chat und enthält kein `Retry-After`; zeige «Der Chatbot ist diesen Monat ausgelastet – die Suche funktioniert weiterhin.» |
 | 503 | `UEBERLASTET` | `Retry-After` abwarten und dann erneut versuchen. |
-| 503 | `SPEICHER_NICHT_ERREICHBAR` | Betrifft Datei-Aufrufe. `Retry-After` abwarten. Der Code ist im Vertrag `public-v1.yaml` noch nicht aufgezählt; er wird dort in einem getrennten Schritt nachgezogen. |
+| 503 | `SPEICHER_NICHT_ERREICHBAR` | Betrifft Datei-Aufrufe. `Retry-After` abwarten. |
+| 503 | `SPEICHERPLATZ_FEHLT` | Upload wegen temporär fehlendem Speicherplatz abgelehnt. `Retry-After: 30` abwarten und dann erneut versuchen. |
 | 500 | `INTERNER_FEHLER` | Nicht wiederholen, bis die Ursache geklärt ist; die Fehler-ID aus `instance` dem Betreiber melden. |
 
 Bei `ZU_VIELE_ANFRAGEN` kann `grund` den begrenzten Bereich nennen. Im Chat
 stehen insbesondere `STUNDENLIMIT` und `LAEUFT`, beim Lesen `ANFRAGEN` und
-`SUCHE` (Werte siehe «Grenzen»). Unbekannte neue `fehlercode`- oder
+`SUCHE`, beim Upload auch `UPLOADS` (Werte siehe «Grenzen»). Unbekannte neue `fehlercode`- oder
 `grund`-Werte müssen ohne
 Sonderbehandlung anhand des HTTP-Status behandelt werden. Fehler dürfen nicht
 durch rasche automatische Wiederholungen verstärkt werden.
@@ -452,10 +455,16 @@ mit `Retry-After` immer behandeln.
 | Chat je Webseite | 600 Fragen je Stunde und Webseite | `STUNDENLIMIT` |
 | Chat gleichzeitig | eine laufende Frage je Client | `LAEUFT` |
 | Datei-Streams | höchstens 8 gleichzeitig (insgesamt und je Lese-Schlüssel) | kein `grund` |
+| Uploads | je Erfassungs-Schlüssel 120 Uploads je Stunde; Token-Bucket mit Spitze 120, gleichmässig aufgefüllt | `UPLOADS` |
+| Upload-Daten | je Erfassungs-Schlüssel 1 GiB je gleitender Stunde; der gesamte Anfragekörper zählt, nicht nur die Datei | `UPLOADS` |
 
 Bei `429` wartet die Webseite die Sekunden aus `Retry-After` ab und wiederholt
 erst danach, ohne Parallelität zu erhöhen. Das Monatsbudget des Chats ist eine
 eigene Grenze (`BUDGET`, ohne `Retry-After`).
+Für Uploads gilt zusätzlich die allgemeine Erfassungsgrenze. Ist die Länge des
+Anfragekörpers unbekannt, wird sie vorsorglich mit der maximalen Anfragegrösse
+angerechnet. Auch bei einem späteren Fehler bleibt die Reservierung für das
+Zeitfenster bestehen.
 
 ## Noch nicht verfügbar
 
@@ -465,8 +474,6 @@ heute nicht voraussetzen:
 - **11.9 Änderungs-Feed:** Es gibt keinen Feed. Die Stufenregeln aus Abschnitt 3
   gelten für ihn erst, wenn er umgesetzt ist. Bis dahin liest die Webseite
   Liste und Suche.
-- **11.10 Erfassung über eine Webseite:** Es gibt keine Erfassungs-Endpunkte. Der
-  Scope `webseite-erfassung` ist nur ausgestellt, aber nicht nutzbar.
 - **11.13 Fundstelle in Suchtreffern:** `fundstelle.seite` ist nicht
   verlässlich gefüllt. Behandle das Feld immer als optional; das Beispiel
   oben zeigt den Fall mit Seitenangabe.

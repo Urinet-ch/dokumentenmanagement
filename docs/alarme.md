@@ -137,11 +137,15 @@ der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt ei
 | `archiv_ki_beispiel_kandidaten_seconds_count` | Timer | `mandant` | Anzahl | Anzahl gemessener Aufrufe von `JdbcKiBeispiel.kandidaten`; Messung nur, wenn der zuletzt erhobene Bestand mindestens 1'000 Zeilen hat |
 | `archiv_ki_beispiel_kandidaten_seconds_sum`, `archiv_ki_beispiel_kandidaten_seconds_max` | Timer | `mandant` | Sekunden | Summe und Maximum der gemessenen Dauer für dieselben Aufrufe. Das Maximum gilt für das Micrometer-Zeitfenster, nicht seit Prozessstart |
 | `archiv_webseite_grenze_abgelehnt_total` | Zähler | `grund` (`ANFRAGEN`, `SUCHE`, `UPLOADS`) | Anzahl | Wegen einer Webseiten-Grenze abgelehnte Anfragen; je Grund von Beginn an mit 0 angelegt |
-| `archiv_anfragelimit_abgelehnt_total` | Zähler | `grund` (`STUNDENLIMIT`, `LAEUFT`, `ANFRAGEN`, `SUCHE`, `UPLOADS`, `SCHLUESSELPRUEFUNG`, `VERWALTUNG`, `CHAT_BEWERTUNGEN`) | Anzahl | Wegen eines Anfragelimits abgelehnte Anfragen; je Grund von Beginn an mit 0 angelegt |
-| `archiv_schluessel_pruefung_unbekannt_total` | Zähler | – | Anzahl | Abgelehnte Prüfungen mit nicht zuordenbarer Schlüssel-ID; ohne Kennungs-Tag |
-| `archiv_verweigerung_nicht_protokolliert_total` | Zähler | – | Anzahl | Verweigerungen, deren Protokolleintrag nicht gespeichert werden konnte |
+| `archiv_anfragelimit_abgelehnt_total` | Zähler | `grund` (`STUNDENLIMIT`, `LAEUFT`, `ANFRAGEN`, `SUCHE`, `UPLOADS`, `SCHLUESSELPRUEFUNG`, `VERWALTUNG`, `CHAT_BEWERTUNGEN`, `UEBERLASTET`, `PLATZMANGEL`, `BUDGET`) | Anzahl | Wegen eines Anfragelimits, erschöpften Budgets, Überlastung oder fehlenden temporären Speicherplatzes abgelehnte Anfragen; je Antwort einmal gezählt und je Grund beim Start mit 0 angelegt |
+| `archiv_schluessel_pruefung_unbekannt_total` | Zähler | – | Anzahl | Abgelehnte Prüfungen mit nicht zuordenbarer Schlüssel-ID; ohne Kennungs-Tag, beim Start mit 0 angelegt |
+| `archiv_verweigerung_nicht_protokolliert_total` | Zähler | – | Anzahl | Verweigerungen, deren Protokolleintrag nicht gespeichert werden konnte; beim Start mit 0 angelegt |
 | `archiv_webseite_grenze_ausgefallen_total` | Zähler | – | Anzahl | Prüfung einer Grenze je Webseiten-Schlüssel ist fehlgeschlagen; die Anfrage wurde wie vorgesehen durchgelassen |
-| `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` | Zähler | – | Anzahl | Tokenverbrauch oder `ki_verbrauch` des öffentlichen Chats konnte nicht geschrieben werden; die Antwort wurde trotzdem ausgegeben |
+| `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` | Zähler | – | Anzahl | Tokenverbrauch oder `ki_verbrauch` des öffentlichen Chats konnte nicht geschrieben werden; die Antwort wurde trotzdem ausgegeben; beim Start mit 0 angelegt |
+
+`UEBERLASTET` umfasst die Auslastung der Schlüsselprüfung und die Auslastung der Keycloak-Verwaltung.
+Ablehnungen je Webseiten-Schlüssel stehen sowohl in `archiv_webseite_grenze_abgelehnt_total` als auch in
+`archiv_anfragelimit_abgelehnt_total`; die beiden Zähler dürfen dafür nicht addiert werden.
 
 Die Kennzahlen des Speichers sind je JVM (API und Worker getrennt), die Zähler der KI-Felder gehören dem Prozess, der
 den Vorschlag bestätigt.

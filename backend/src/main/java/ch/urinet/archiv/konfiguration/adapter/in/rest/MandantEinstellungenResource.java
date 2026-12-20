@@ -22,6 +22,7 @@ import ch.urinet.archiv.sicherheit.domain.Rolle;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.vertx.ext.web.RoutingContext;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -210,8 +211,8 @@ public class MandantEinstellungenResource {
     }
 
     @ServerExceptionMapper
-    public Response fachFehler(FachFehler fehler) {
-        Response antwort = problemAbbildung.fachFehler(fehler);
+    public Response fachFehler(FachFehler fehler, RoutingContext kontext) {
+        Response antwort = problemAbbildung.fachFehler(fehler, kontext);
         return switch (fehler.code()) {
             case VERSION_FEHLT, VERSION_KONFLIKT, BESTAETIGUNG_NOETIG, STEP_UP_NOETIG,
                     KONFIGURATION_UNGUELTIG, ZU_VIELE_ANFRAGEN ->

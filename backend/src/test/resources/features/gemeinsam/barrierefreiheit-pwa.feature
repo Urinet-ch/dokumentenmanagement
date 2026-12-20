@@ -2,6 +2,11 @@
 @spec-01 @browser @attrappe @barrierefreiheit-n6
 Funktionalität: Zentrale Seiten für alle Rollen prüfen
 
+  Szenario: Anmelderückkehr nach fehlgeschlagener Anmeldung prüfen
+    Wenn ich die Seite «/anmeldung» öffne
+    Dann sehe ich die Meldung «Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.»
+    Und ist die Anmelderückkehr in allen vier Ansichten ohne Überlauf und axe-Befund
+
   Szenario: Kontakt, Stapeldetail und Erfassung in allen Ansichten prüfen
     Angenommen ein synthetischer Kontakt und ein synthetischer Stapel sind verfügbar
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
@@ -18,6 +23,61 @@ Funktionalität: Zentrale Seiten für alle Rollen prüfen
     Wenn ich im Menü «Erfassen» wähle
     Dann ist die Erfassungsseite sichtbar
     Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+
+  Szenariogrundriss: Dateiauswahl bei 320 Pixeln mit der Tastatur bedienen
+    Angenommen das Browserfenster ist 320 Pixel breit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich im Menü «Erfassen» wähle
+    Dann ist die Erfassungsseite sichtbar
+    Und ist das Farbschema der aktuellen Ansicht «<schema>»
+    Und lässt sich die Dateiauswahl mit sichtbarem Tastaturfokus bedienen
+    Und ist die aktuelle Ansicht ohne Überlauf und axe-Befund
+
+    Beispiele:
+      | schema |
+      | hell   |
+      | dunkel |
+
+  Szenariogrundriss: Einladungsfehler bei 320 Pixeln mit der Tastatur prüfen
+    Angenommen die Benutzerverwaltung liefert synthetische Daten
+    Und das Browserfenster ist 320 Pixel breit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich im Menü «Benutzer» wähle
+    Dann ist das Farbschema der aktuellen Ansicht «<schema>»
+    Und sind die Einladungsfelder und ihre Fehler mit der Tastatur zugänglich
+    Und ist die aktuelle Ansicht ohne Überlauf und axe-Befund
+
+    Beispiele:
+      | schema |
+      | hell   |
+      | dunkel |
+
+  Szenariogrundriss: Weitere Rollen bedienen die Dateiauswahl bei 320 Pixeln
+    Angenommen das Browserfenster ist 320 Pixel breit
+    Und ich bin als «<rolle>» im Mandanten «<mandant>» angemeldet
+    Wenn ich im Menü «Erfassen» wähle
+    Dann ist die Erfassungsseite sichtbar
+    Und lässt sich die Dateiauswahl mit sichtbarem Tastaturfokus bedienen
+    Und ist die aktuelle Ansicht ohne Überlauf und axe-Befund
+
+    Beispiele:
+      | rolle            | mandant |
+      | mitarbeiter      | urinet  |
+      | geschaeftsstelle | vhf-gsk |
+
+  Szenariogrundriss: Dokumentartenverwaltung bei 320 Pixeln mit der Tastatur bedienen
+    Angenommen die Verwaltungsseite liefert synthetische Konfigurationsdaten
+    Und das Browserfenster ist 320 Pixel breit
+    Und ich die Seite «/verwaltung/dokumentarten» öffne
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Dann ist das Farbschema der aktuellen Ansicht «<schema>»
+    Und lässt sich der Verwaltungsbereich mit sichtbarem Tastaturfokus wechseln
+    Und ist die aktuelle Ansicht ohne Überlauf und axe-Befund
+
+    Beispiele:
+      | schema |
+      | hell   |
+      | dunkel |
 
   Szenariogrundriss: Zentrale Seiten bei beiden Bildschirmgrössen und Farbschemata für <rolle>
     Angenommen der Eingangskorb enthält:

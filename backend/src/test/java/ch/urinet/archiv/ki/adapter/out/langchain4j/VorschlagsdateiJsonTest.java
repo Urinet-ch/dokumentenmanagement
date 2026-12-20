@@ -104,6 +104,27 @@ class VorschlagsdateiJsonTest {
     }
 
     @Test
+    void doppelteFeldnamenUndEigenschaftenWerdenAbgelehnt() {
+        for (String felder : List.of(
+                "\"titel\":{\"wert\":\"a\"},\"titel\":{\"wert\":\"b\"}",
+                "\"titel\":{\"wert\":\"a\",\"sicherheit\":0.5,\"sicherheit\":1}")) {
+            String json = DATEI.replace("\"felder\":{", "\"felder\":{" + felder + ",");
+            assertThatThrownBy(() -> VorschlagsdateiJson.lesen(json.getBytes(StandardCharsets.UTF_8)))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void mandantenangabenInHuelleUndFeldernWerdenAbgelehnt() {
+        for (String json : List.of(
+                DATEI.replace("\"felder\":", "\"mandant\":\"probe\",\"felder\":"),
+                DATEI.replace("\"felder\":{", "\"felder\":{\"mandant\":{\"wert\":\"probe\"},"))) {
+            assertThatThrownBy(() -> VorschlagsdateiJson.lesen(json.getBytes(StandardCharsets.UTF_8)))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageNotContaining("probe");
+        }
+    }
+
+    @Test
     void toStringEnthaeltKeineWerte() {
         var datei = VorschlagsdateiJson.lesen(DATEI.getBytes(StandardCharsets.UTF_8));
         assertThat(datei.toString()).doesNotContain("LIEFERANTENBELEG", "test", HASH);

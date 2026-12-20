@@ -20,6 +20,8 @@ Es erscheint «Das Archiv ist vorübergehend nicht erreichbar.» oder «Das Arch
 ## Ein Upload hat nicht geklappt
 Unter «Erfassen» stehen Aufnahmen, die nicht hochgeladen werden konnten, unter «Nicht hochgeladen», jeweils mit der Meldung.
 
+Ist im Archiv vorübergehend zu wenig Speicherplatz verfügbar, wird der Upload nicht angenommen. Versuchen Sie es später erneut. Bleibt das Problem bestehen, wenden Sie sich an die Person, die Ihren Zugang eingerichtet hat.
+
 1. Wählen Sie bei der Aufnahme «Erneut versuchen».
 2. Klappt es wieder nicht, versuchen Sie es später noch einmal oder wählen Sie «Löschen» und erfassen Sie das Dokument neu.
 

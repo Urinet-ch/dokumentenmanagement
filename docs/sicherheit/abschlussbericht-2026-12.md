@@ -42,6 +42,12 @@ Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichti
 weitere Nachweise folgen bis 31.03.2027 zusammen mit 45.4 (Entscheid Fabian, 19.12.2026).
 Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offen.
 
+**Entscheide Fabian vom 20.12.2026:** SR-B4-03 und SR-B6-04: Restrisiko bis zur
+Umsetzung angenommen. SR-B3-08: weitere Nachweise bis 31.03.2027. SR-B14-03 und
+SR-B14-04: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
+Die Nachprüfung des Archivteils ist inzwischen bestanden; die Überwachung bleibt offen.
+MF-38: Deploy nur von `main` (#1617); Umgebungsnachprüfung offen.
+
 ## Quellstand
 
 | Gegenstand | Stand |
@@ -84,16 +90,18 @@ enthalten; ihre Statuswerte folgen dem Arbeitsbericht. «Teilweise» bedeutet, d
 Nachprüfungsergebnis ist nicht gleichbedeutend mit dem Abschluss einer noch offenen
 Gesamtaufgabe.
 
+Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
+
 | Kennung | Neutraler Titel | Stufe | Status |
 | --- | --- | --- | --- |
 | SR-B1-01 | Mandantenregister | tief | nachgeprüft |
 | SR-B1-02 | Zusätzliche Mandantentrennung | Hinweis | offen |
 | SR-B1-03 | Architekturprüfung Mandantenkontext | Hinweis | nachgeprüft |
-| SR-B1-Z2 | Mandantenbezug beim Export | tief | umgesetzt, Nachprüfung offen |
+| SR-B1-Z2 | Mandantenbezug beim Export | tief | nachgeprüft, bestanden |
 | SR-B1-Z3 | Herkunft des Mandantenattributs | tief | offen |
-| SR-B1-Z4 | Regeln für Datenbankzugriffe | Hinweis | umgesetzt, Nachprüfung offen |
-| SR-B1-Z5 | Cache-Konfiguration | Hinweis | offen |
-| SR-B1-Z6 | Tests zur Mandantentrennung | Hinweis | offen |
+| SR-B1-Z4 | Regeln für Datenbankzugriffe | Hinweis | teilweise nachgeprüft, bestanden mit Rest |
+| SR-B1-Z5 | Cache-Konfiguration | Hinweis | umgesetzt, Nachprüfung offen |
+| SR-B1-Z6 | Tests zur Mandantentrennung | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B1-Z7 | Begrenzung des öffentlichen Chats | Hinweis | offen |
 | SR-B2-01 | Sitzung und Token-Widerruf | hoch | nachgeprüft; Gesamtaufgabe offen |
 | SR-B2-02 | Verwaltung von Zugangsdaten | mittel | nachgeprüft |
@@ -106,40 +114,40 @@ Gesamtaufgabe.
 | SR-B3-01 | Protokollierung der Stapelvorschau | hoch | nachgeprüft |
 | SR-B3-02 | Sichtregeln der Steuermappe | mittel | nachgeprüft |
 | SR-B3-03 | Sichtregeln des Chat-Verlaufs | mittel | nachgeprüft |
-| SR-B3-04 | Sichtregeln im Eingangskorb | Hinweis | umgesetzt, Nachprüfung offen |
-| SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | umgesetzt, Nachprüfung offen |
+| SR-B3-04 | Sichtregeln im Eingangskorb | Hinweis | nachgeprüft, bestanden |
+| SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | nachgeprüft am 19.12.2026 (Claude), bestanden |
 | SR-B3-07 | Protokollierung des Tabellenexports | tief | angenommen |
-| SR-B3-08 | Zuordnung der Laufzeittests | tief | teilweise umgesetzt, Nachprüfung und Rest offen |
+| SR-B3-08 | Zuordnung der Laufzeittests | tief | nicht bestanden; weitere Nachweise bis 31.03.2027 offen |
 | SR-B3-09 | Prüfung beim Bestätigen | Hinweis | offen |
 | SR-B3-10 | Prüfung der Steuerkategorien | Hinweis | offen |
 | SR-B3-Z1 | Sichtumfang des Erfassungsschlüssels | mittel | nachgeprüft |
-| SR-B3-Z2 | Rechteprüfung von Importentwürfen | tief | umgesetzt, Nachprüfung offen |
+| SR-B3-Z2 | Rechteprüfung von Importentwürfen | tief | nachgeprüft, bestanden |
 | SR-B4-01 | Verfügbarkeit der Schlüsselprüfung | mittel | nachgeprüft |
-| SR-B4-02 | Quellangaben im Protokoll | tief | umgesetzt, Nachprüfung offen |
-| SR-B4-03 | Vertrauensnetz | tief | teilweise umgesetzt, Nachprüfung und betrieblicher Rest offen |
-| SR-B4-04 | Schlüsselereignisse | tief | umgesetzt, Nachprüfung offen |
+| SR-B4-02 | Quellangaben im Protokoll | tief | nachgeprüft, bestanden |
+| SR-B4-03 | Vertrauensnetz | tief | angenommen bis zur Umsetzung im nächsten Infra-Wartungsfenster; Nachprüfung nicht bestanden |
+| SR-B4-04 | Schlüsselereignisse | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen |
 | SR-B4-05 | Absenderregel für Webseiten-Schlüssel | tief | offen |
 | SR-B4-06 | Protokollierung der Prüfsummen-Abfrage | Hinweis | offen |
 | SR-B5-01 | Abschottung der Datei-Werkzeuge | hoch | nachgeprüft |
 | SR-B5-02 | Ressourcengrenzen der Verarbeitung | mittel | nachgeprüft |
 | SR-B5-03 | Verarbeitung eingehender Mails | mittel | nachgeprüft |
 | SR-B5-04 | Erkennung der Trennblätter | tief | angenommen |
-| SR-B5-05 | Grenzen der Stapelvorschau | tief | umgesetzt, Nachprüfung offen |
+| SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
 | SR-B5-06 | Härtung der Dateiauslieferung | Hinweis | teilweise nachgeprüft |
 | SR-B5-Z2 | Grenzen des Anfragekörpers | mittel | nachgeprüft (15.12.2026; PR #1219) |
-| SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise umgesetzt, Nachprüfung und Rest offen |
-| SR-B5-Z7 | Regeln für Exporte | Hinweis | offen |
+| SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
+| SR-B5-Z7 | Regeln für Exporte | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B6-01 | Absenderprüfung des E-Mail-Eingangs | hoch | nachgeprüft; Gesamtaufgabe offen |
 | SR-B6-02 | Schutz des Zugangs der Gmail-Quelle | hoch | nachgeprüft; Teilpunkt offen |
-| SR-B6-03 | Zuordnung der Mail-Kanäle | tief | umgesetzt, Nachprüfung offen |
-| SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | teilweise umgesetzt, Nachprüfung und Entscheid offen |
+| SR-B6-03 | Zuordnung der Mail-Kanäle | tief | teilweise nachgeprüft, bestanden mit Rest |
+| SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | angenommen bis zur Umsetzung nach dem Start; Nachprüfung nicht bestanden |
 | SR-B6-05 | Zuordnung von Eingangsereignissen | Hinweis | offen |
 | SR-B6-06 | Herkunft von Uploads | Hinweis | offen |
 | SR-B6-07 | Netzanschluss des Eingangsdienstes | Hinweis | offen |
 | SR-B7-01 | Erfassung: Abgrenzung aller Belegdaten im Prompt | mittel | nachgeprüft (15.12.2026) |
 | SR-B7-02 | Chat: Abgrenzung gespeicherter Metadaten | mittel | nachgeprüft (Dezember 2026) |
-| SR-B7-03 | Erfassung: Ausgabegrenzen | tief | umgesetzt, Nachprüfung offen |
+| SR-B7-03 | Erfassung: Ausgabegrenzen | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B7-Z1 | Chat-Kontext | Hinweis | nachgeprüft |
 | SR-B7-Z2 | Hinweis zur KI | Hinweis | offen |
 | SR-B7-Z3 | Hinweis zur KI | Hinweis | offen |
@@ -154,15 +162,15 @@ Gesamtaufgabe.
 | SR-B8-06 | Zuordnung zum Manifest | Hinweis | nachgeprüft |
 | SR-B8-07 | Prüfung der Speicherkonfiguration | Hinweis | offen |
 | SR-B8-Z4 | Berechtigungen im Laufzeitbetrieb | tief | offen |
-| SR-B8-Z5 | Tabellenregeln und Tests | tief | umgesetzt, Nachprüfung offen |
+| SR-B8-Z5 | Tabellenregeln und Tests | tief | nachgeprüft, bestanden |
 | SR-B8-Z6 | Tabellenregeln im Manifest | tief | offen |
 | SR-B8-Z8 | Schutz von Prüfergebnissen | tief | offen |
 | SR-B8-Z11 | Unabhängige Manifest-Prüfung | Hinweis | offen |
 | SR-B8-Z14 | Testabdeckung des Löschschutzes | Hinweis | offen |
 | SR-B9-01 | Zwischenspeicherung im Browser | mittel | nachgeprüft |
 | SR-B9-02 | Offline-Warteschlange | mittel | nachgeprüft |
-| SR-B9-03 | Zuordnung von Aufnahmen | tief | umgesetzt, Nachprüfung offen |
-| SR-B9-04 | Browser-Richtlinie | tief | umgesetzt, Nachprüfung offen |
+| SR-B9-03 | Zuordnung von Aufnahmen | tief | nachgeprüft, bestanden |
+| SR-B9-04 | Browser-Richtlinie | tief | nachgeprüft, bestanden |
 | SR-B9-05 | Skript-Richtlinie | Hinweis | angenommen |
 | SR-B9-06 | Richtlinie für eingebettete Inhalte | Hinweis | offen |
 | SR-B9-07 | Vorgehen bei Geräteverlust | Hinweis | offen |
@@ -183,12 +191,12 @@ Gesamtaufgabe.
 | SR-B12-03 | Deploy: Umfang der Geheimnisse je Umgebung | mittel | nachgeprüft (19.12.2026) |
 | SR-B12-04 | Scan-Eingang: CI-Test und Abhängigkeitsüberwachung | mittel | nachgeprüft (15.12.2026; PR #1305) |
 | SR-B12-05 | Abhängigkeitsüberwachung: weitere Ökosysteme | tief | offen |
-| SR-B12-06 | Fehlermeldungs-Workflow: Herkunft der Läufe | tief | umgesetzt, Nachprüfung offen |
+| SR-B12-06 | Fehlermeldungs-Workflow: Herkunft der Läufe | tief | nachgeprüft, bestanden |
 | SR-B12-07 | Image: Bau- und Teststand | tief | offen |
 | SR-B12-08 | Agentenregeln im öffentlichen Repo | tief | offen |
 | SR-B12-09 | Deploy-Nachweis: geforderte Jobs | Hinweis | offen |
-| SR-B12-10 | Dokumentation Branch-Schutz | Hinweis | offen |
-| SR-B12-11 | Rollback-Konzept | Hinweis | offen |
+| SR-B12-10 | Dokumentation Branch-Schutz | Hinweis | umgesetzt, Nachprüfung offen |
+| SR-B12-11 | Rollback-Konzept | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B12-12 | Skill-Prüfung: Umfang | Hinweis | offen |
 | SR-B13-01 | Rollen im Wiederherstellungsverfahren | mittel | nachgeprüft (15.12.2026; PR #1286) |
 | SR-B13-02 | Prüfumfang der Restore-Probe | mittel | nachgeprüft (15.12.2026; PR #1352, #1406) |
@@ -204,13 +212,13 @@ Gesamtaufgabe.
 | SR-B13-12 | Zeitpunkt des Sicherungsnachweises | Hinweis | offen |
 | SR-B13-13 | Vollständigkeit der Notfallunterlagen | Hinweis | offen |
 | SR-B14-01 | Keycloak-Ereignisse für Zugangsdaten-Änderungen | mittel | nachgeprüft; Betriebsnachweis 19.12.2026 |
-| SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | umgesetzt, Nachprüfung offen |
-| SR-B14-03 | Protokoll der Anfragegrenzen | tief | teilweise umgesetzt, Nachprüfung und Entscheid offen |
-| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | teilweise umgesetzt, Nachprüfung und betrieblicher Rest offen |
+| SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | nachgeprüft, bestanden |
+| SR-B14-03 | Protokoll der Anfragegrenzen | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.164) |
+| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.165) |
 | SR-B14-05 | Protokollierung der Protokolleinsicht | Hinweis | offen |
 | SR-B14-06 | Löschweg und Auskunft für Personendaten im Protokoll | Hinweis | offen |
 | SR-B14-07 | Aufbewahrung der Container-Logs | Hinweis | offen |
-| SR-B14-08 | Durchsetzung wertefreier Meldungen | Hinweis | offen |
+| SR-B14-08 | Durchsetzung wertefreier Meldungen | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B14-09 | Konfigurationsänderungen im Protokoll | Hinweis | offen |
 
 ## ASVS-Abdeckung
@@ -273,6 +281,8 @@ Der Pentest ist vor dem Gate Phase 3 vorgesehen.
 | --- | --- |
 | Unabhängige Freigabe auf `main` | Bleibt unverändert. Bewusster Entscheid Fabian, 12.12.2026; mittleres Restrisiko. |
 | SR-B3-07 und SR-B5-04 | Fabian hat diese tiefen Restrisiken am 11.12.2026 angenommen. |
+| SR-B4-03 | Vertrauensnetz; tief; angenommen bis zur Umsetzung im nächsten Infra-Wartungsfenster (Fabian, 20.12.2026); Aufgabe 46.162 offen. |
+| SR-B6-04 | Mengen und Vorrang der Eingangskanäle; tief; angenommen bis zur Umsetzung nach dem Start (Fabian, 20.12.2026); Aufgabe 46.163 offen. |
 | SR-B9-05 | Fabian hat das Restrisiko am 08.12.2026 angenommen; Überprüfung am 08.12.2027 vorgesehen. |
 | SR-B11-01 | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026). |
 | SR-B11-02 | Umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. |
@@ -307,6 +317,8 @@ stehen aus.
 
 ## Vor der Freigabe noch offen
 
+- SR-B14-03 und SR-B14-04: Teil im Archiv bestanden; Überwachung nach dem Start offen (46.164 und 46.165).
+- MF-38: Umgebungsnachprüfung vor dem Go für echte Belege.
 - SR-B11-01 bleibt während der Beobachtung offen.
 - Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 nach Ausrollen von #1550 abschliessen.
 - Offene Review- und Registerabgleiche, Auswertung 42.6 sowie Bericht und Abnahme 44.7 abschliessen.

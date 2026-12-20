@@ -234,6 +234,32 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 
 - [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
+  - Nachprüfung 20.12.2026 (Claude):
+
+    | Kennung | Neutraler Titel | Stufe | Status |
+    | --- | --- | --- | --- |
+    | SR-B1-Z2 | Mandantenbezug beim Export | tief | bestanden |
+    | SR-B1-Z4 | Regeln für Datenbankzugriffe | Hinweis | bestanden mit Rest |
+    | SR-B3-04 | Sichtregeln im Eingangskorb | Hinweis | bestanden |
+    | SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | bestanden mit Rest |
+    | SR-B3-08 | Zuordnung der Laufzeittests | tief | nicht bestanden; weitere Nachweise bis 31.03.2027, Aufgabe 46.161 |
+    | SR-B3-Z2 | Rechteprüfung von Importentwürfen | tief | bestanden |
+    | SR-B4-02 | Quellangaben im Protokoll | tief | bestanden |
+    | SR-B4-03 | Vertrauensnetz | tief | nicht bestanden; Restrisiko angenommen bis zum nächsten Infra-Wartungsfenster, Aufgabe 46.162 |
+    | SR-B4-04 | Schlüsselereignisse | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen |
+    | SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
+    | SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
+    | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
+    | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nicht bestanden; Restrisiko angenommen bis zur Umsetzung nach dem Start, Aufgabe 46.163 |
+    | SR-B7-03 | Erfassung: Ausgabegrenzen | tief | bestanden mit Rest |
+    | SR-B8-Z5 | Tabellenregeln und Tests | tief | bestanden |
+    | SR-B9-03 | Zuordnung von Aufnahmen | tief | bestanden |
+    | SR-B9-04 | Browser-Richtlinie | tief | bestanden |
+    | SR-B12-06 | Fehlermeldungs-Workflow: Herkunft der Läufe | tief | bestanden |
+    | SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | bestanden |
+    | SR-B14-03 | Protokoll der Anfragegrenzen | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.164) |
+    | SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.165) |
+
   - Nachprüfung 19.12.2026: SR-B12-03 bestanden, SR-B14-01 mit Betriebsnachweis belegt.
     SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026).
     SR-B11-01: Beobachtung seit 19.12.2026 aktiv;
@@ -250,6 +276,11 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     `docs/betrieb/start-echtbelege.md` mit Verweis auf den Bericht abhaken.
   - _Anforderungen: 7.6, 8.2, 8.3_
   - _Abhängig von: 44.5, 44.6_
+
+- [ ] 44.8 MF-38 Umgebungsnachprüfung (Stufe nicht festgelegt) [Fabian] [Review]
+  - Deploy nur von `main` (#1617); Umgebungsnachprüfung vor dem Go für echte Belege offen.
+  - _Anforderungen: 5.2_
+  - _Abhängig von: 43.11_
 
 ## Welle 45 — Priorität 2 und 3, externer Test
 - [ ] 45.1 B10 Webseiten-Schnittstelle und WordPress-Plugin [Review]
@@ -510,3 +541,30 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 - [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
   - Umgesetzt, Nachprüfung offen.
   - _Anforderungen: 7.3, 7.4, 7.5_
+
+- [ ] 46.161 SR-B3-08 Zuordnung der Laufzeittests (`tief`) [QA]
+  - Entscheid Fabian 20.12.2026: weitere Nachweise bis 31.03.2027.
+  - _Anforderungen: 2.1, 7.4_
+  - _Abhängig von: 43.3_
+
+- [ ] 46.162 SR-B4-03 Vertrauensnetz (`tief`) [Infra]
+  - Entscheid Fabian 20.12.2026: Umsetzung im nächsten Infra-Wartungsfenster; Restrisiko bis dahin angenommen.
+  - _Anforderungen: 7.4, 7.6_
+  - _Abhängig von: 43.4_
+
+- [ ] 46.163 SR-B6-04 Mengen und Vorrang der Eingangskanäle (`tief`) [Backend]
+  - Entscheid Fabian 20.12.2026: Umsetzung nach dem Start; Restrisiko bis dahin angenommen.
+  - _Anforderungen: 7.4, 7.6_
+  - _Abhängig von: 43.6_
+
+- [ ] 46.164 SR-B14-03 Protokoll der Anfragegrenzen (`tief`) [Backend] [Infra]
+  - Entscheid Fabian 20.12.2026: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
+  - Nachprüfung 20.12.2026 (Claude): teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen.
+  - _Anforderungen: 7.4_
+  - _Abhängig von: 43.13_
+
+- [ ] 46.165 SR-B14-04 Protokoll bei Schreibfehler der Verweigerung (`tief`) [Backend] [Infra]
+  - Entscheid Fabian 20.12.2026: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
+  - Nachprüfung 20.12.2026 (Claude): teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen.
+  - _Anforderungen: 7.4_
+  - _Abhängig von: 43.13_

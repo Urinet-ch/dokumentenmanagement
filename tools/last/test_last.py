@@ -58,6 +58,45 @@ def png_testbild() -> bytes:
 PNG_TESTBILD = png_testbild()
 
 
+class ContainerStatusTest(unittest.TestCase):
+    def test_projekte_und_merkdatei_sind_getrennt(self):
+        skript = HIER.parents[1] / ".github/scripts/pruefe-container.py"
+        status = "".join(f"archiv-last-{dienst}-1 image Up 3 minutes (healthy)\n"
+                         for dienst in ("api", "db", "kc"))
+        with tempfile.TemporaryDirectory() as temp:
+            merk = str(Path(temp) / "stand.json")
+
+            def pruefe(modus, app=None):
+                args = [sys.executable, str(skript), modus, merk]
+                if app:
+                    args.append(app)
+                return subprocess.run(args, input=status, capture_output=True, text=True)
+
+            self.assertEqual(1, pruefe("gesund").returncode)
+            self.assertEqual(0, pruefe("gesund", "archiv-last").returncode)
+            self.assertEqual(0, pruefe("unveraendert", "archiv-last").returncode)
+            self.assertEqual(2, pruefe("unveraendert").returncode)
+            self.assertEqual(2, pruefe("gesund", "fremd").returncode)
+
+
+class WorkflowVorschlagTest(unittest.TestCase):
+    def test_messziel_ist_vor_geheimnissen_gesperrt(self):
+        repo = HIER.parents[1]
+        diff = (repo / "docs/betrieb/messprojekt-workflow.diff").read_text(encoding="utf-8")
+        workflow = (repo / ".github/workflows/infomaniak-deploy.yml").read_text(encoding="utf-8")
+        self.assertIn("     steps:\n+      - name: Messziel noch gesperrt\n", diff)
+        schritt = diff.split("+      - name: Messziel noch gesperrt\n", 1)[1].split("\n+\n", 1)[0]
+        text = "\n".join(zeile.removeprefix("+") for zeile in schritt.splitlines())
+        self.assertIn("github.event_name == 'workflow_dispatch' && github.event.inputs.ziel != 'archiv'", text)
+        befehle = "\n".join(zeile[10:] for zeile in text.split("        run: |\n", 1)[1].splitlines()
+                            if zeile.startswith("          "))
+        self.assertNotEqual(0, subprocess.run(["bash", "-c", befehle], capture_output=True).returncode)
+        bauen = workflow.split("\n  bauen:\n", 1)[1].split("\n  deploy:\n", 1)[0]
+        deploy = workflow.split("\n  deploy:\n", 1)[1]
+        self.assertNotIn("secrets.", bauen)
+        self.assertIn("    needs: bauen\n", deploy)
+
+
 class FototypTest(unittest.TestCase):
     def test_erkennt_jpeg_heic_und_heif(self):
         self.assertEqual(verarbeitung_foto.fototyp(JPEG), ("jpg", "image/jpeg"))

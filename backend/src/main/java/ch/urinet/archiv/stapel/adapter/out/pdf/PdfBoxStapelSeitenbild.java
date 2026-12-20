@@ -54,15 +54,10 @@ public class PdfBoxStapelSeitenbild implements StapelSeitenbildPort {
     }
 
     @Override
-    public byte[] png(Path original, int nummer) throws IOException, InterruptedException {
+    public byte[] png(Original original, int nummer) throws IOException, InterruptedException {
         if (nummer < 1) {
             throw new IllegalArgumentException("Seitennummer muss positiv sein");
         }
-        Path datei = original.toRealPath();
-        if (!Files.isRegularFile(datei) || Files.size(datei) > maxPdfBytes) {
-            throw new IOException("Stapeldatei fehlt oder überschreitet die Grössengrenze");
-        }
-
         long start = System.nanoTime();
         long zeitgrenze = Math.min(seitenfrist.toNanos(), gesamtfrist.toNanos());
         if (!PdfBoxProzessPlatz.PLATZ.tryAcquire(zeitgrenze, TimeUnit.NANOSECONDS)) {
@@ -71,6 +66,10 @@ public class PdfBoxStapelSeitenbild implements StapelSeitenbildPort {
         Path temporaer = null;
         Process prozess = null;
         try {
+            Path datei = original.laden().toRealPath();
+            if (!Files.isRegularFile(datei) || Files.size(datei) > maxPdfBytes) {
+                throw new IOException("Stapeldatei fehlt oder überschreitet die Grössengrenze");
+            }
             temporaer = Files.createTempDirectory(datei.getParent(), "stapel-vorschau-");
             Path ausgabe = temporaer.resolve("vorschau.png");
             prozess = new ProcessBuilder(befehl(datei, nummer, maxSeiten, temporaer, ausgabe))

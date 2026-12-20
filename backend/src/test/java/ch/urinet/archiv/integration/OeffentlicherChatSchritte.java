@@ -124,6 +124,7 @@ public class OeffentlicherChatSchritte {
     private String budgetFehlerTrigger;
     private String budgetFehlerFunktion;
     private double budgetFehlerZaehlerVorher;
+    private double budgetAblehnungVorher;
     private UUID wissenSeite;
     private String wissenPfad;
     private long fragenVorWissenschat;
@@ -472,6 +473,17 @@ public class OeffentlicherChatSchritte {
                     + " before update of tokens_verbraucht on public.mandant_budget for each row execute function public."
                     + budgetFehlerFunktion + "()");
         }
+    }
+
+    @Angenommen("der Zähler der Budget-Ablehnungen ist festgehalten")
+    public void budgetAblehnungFesthalten() {
+        budgetAblehnungVorher = registry.get("archiv.anfragelimit.abgelehnt").tag("grund", "BUDGET").counter().count();
+    }
+
+    @Dann("ist die Budget-Ablehnung genau einmal gezählt")
+    public void budgetAblehnungGezaehlt() {
+        assertThat(registry.get("archiv.anfragelimit.abgelehnt").tag("grund", "BUDGET").counter().count())
+                .isEqualTo(budgetAblehnungVorher + 1);
     }
 
     @Angenommen("in «{word}» liegt eine öffentliche Frage «{}» von vor {int} Tagen")

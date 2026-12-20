@@ -140,6 +140,7 @@ Funktionalität: Handy-Erfassung
   @req-4.4
   Szenario: Beim Abmelden entscheide ich bewusst über meine nicht hochgeladene Aufnahme
     Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
+    Und das Browserfenster ist 375 Pixel breit
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und das Archiv antwortet auf den nächsten Upload mit Status 503
     Wenn ich im Menü «Erfassen» wähle
@@ -149,6 +150,7 @@ Funktionalität: Handy-Erfassung
     Und enthält der lokale Speicher 1 wartende und 0 fehlerhafte eigene Aufnahmen sowie 0 fremde Aufnahmen
     Wenn ich mich unter «Mein Konto» abmelde
     Dann fragt die App vor dem Abmelden nach den eigenen Aufnahmen
+    Und ist die aktuelle Ansicht ohne Überlauf und axe-Befund
     Wenn ich meine Aufnahmen «Behalten und abmelden» wähle
     Dann hat Keycloak die Abmeldung erhalten
     Und liegen 1 Erfassung im lokalen Speicher

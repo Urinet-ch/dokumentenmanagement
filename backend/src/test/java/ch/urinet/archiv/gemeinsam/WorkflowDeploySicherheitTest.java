@@ -2,30 +2,46 @@ package ch.urinet.archiv.gemeinsam;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WorkflowDeploySicherheitTest {
+
+    private enum Regel { RECHTE, SECRETS, PULL_REQUEST_TARGET }
+
+    private record Ausnahme(String datei, Regel regel) {}
+
+    private static final Map<Ausnahme, String> AUSNAHMEN = Map.of();
+    private static final Set<String> BESTEHENDE_PR_WORKFLOWS = Set.of("ci.yml", "ceph.yml", "sicherheit.yml");
+    private static final Pattern SECRET_KONTEXT = Pattern.compile("(?i)\\bsecrets\\b");
 
     @Test
     @Tag("spec-01")
     @Tag("req-16.10")
-    void deployWorkflowWirdNichtDurchPullRequestsAusgeloestUndHatNurLeserechte() throws Exception {
+    void deployWorkflowLaeuftNurVonHandAufMainUndHatNurLeserechte() throws Exception {
         var datei = GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml");
         Map<?, ?> workflow = new Yaml(new SafeConstructor(new LoaderOptions())).load(Files.readString(datei));
 
         assertThat(workflow.get(Boolean.TRUE)).isInstanceOf(Map.class);
         Map<?, ?> ausloeser = (Map<?, ?>) workflow.get(Boolean.TRUE);
         assertThat(ausloeser.keySet().stream().map(Object::toString).toList())
-                .containsExactlyInAnyOrder("workflow_dispatch", "push");
-        assertThat(ausloeser.get("push")).isInstanceOf(Map.class);
-        assertThat(((Map<?, ?>) ausloeser.get("push")).get("tags")).isEqualTo(java.util.List.of("v*"));
+                .containsExactly("workflow_dispatch");
+        Map<?, ?> bauen = (Map<?, ?>) ((Map<?, ?>) workflow.get("jobs")).get("bauen");
+        assertThat(bauen.get("if"))
+                .isEqualTo("vars.DEPLOY_AKTIV == 'true' && github.ref == 'refs/heads/main'");
 
         assertThat(workflow.get("permissions")).isInstanceOf(Map.class);
         Map<?, ?> rechte = (Map<?, ?>) workflow.get("permissions");
@@ -68,6 +84,151 @@ class WorkflowDeploySicherheitTest {
                 .map(treffer -> treffer.group(1)).distinct().toList())
                 .containsExactlyInAnyOrder("DEPLOY_AKTIV", "ARCHIV_SCAN_MANDANTEN", "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV",
                         "ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM");
+    }
+
+    @Test
+    @Tag("spec-13")
+    void prWorkflowsHabenNurLeserechte() throws Exception {
+        Path verzeichnis = GemeinsamSchritte.REPO.resolve(".github/workflows");
+        pruefeBestand(verzeichnis);
+        pruefeRechte(verzeichnis);
+    }
+
+    @Test
+    @Tag("spec-13")
+    void prWorkflowsVerwendenKeineSecrets() throws Exception {
+        Path verzeichnis = GemeinsamSchritte.REPO.resolve(".github/workflows");
+        pruefeBestand(verzeichnis);
+        pruefeSecrets(verzeichnis);
+    }
+
+    @Test
+    @Tag("spec-13")
+    void neuePrWorkflowsWerdenMitAllenAusloeserformenGeprueft(@TempDir Path verzeichnis) throws Exception {
+        Path datei = verzeichnis.resolve("neu.yml");
+        for (String ausloeser : List.of("pull_request", "[push, pull_request]", "{pull_request: {}}")) {
+            Files.writeString(datei, "on: " + ausloeser + "\npermissions: {contents: read}\njobs: {test: {}}\n");
+            assertThatCode(() -> pruefeRechte(verzeichnis)).doesNotThrowAnyException();
+            Files.writeString(datei, "on: " + ausloeser + "\npermissions: {contents: write}\njobs: {test: {}}\n");
+            assertThatThrownBy(() -> pruefeRechte(verzeichnis)).isInstanceOf(AssertionError.class);
+        }
+        Files.writeString(datei, "on: pull_request\npermissions: {contents: read}\n"
+                + "jobs: {test: {permissions: {issues: write}}}\n");
+        assertThatThrownBy(() -> pruefeRechte(verzeichnis)).isInstanceOf(AssertionError.class);
+        Files.writeString(datei, "on: pull_request\npermissions: {contents: read}\n"
+                + "jobs: {test: {permissions: {issues: read}}}\n");
+        assertThatCode(() -> pruefeRechte(verzeichnis)).doesNotThrowAnyException();
+        Files.writeString(datei, "on: pull_request\njobs: {test: {}}\n");
+        assertThatThrownBy(() -> pruefeRechte(verzeichnis)).isInstanceOf(AssertionError.class);
+        Files.writeString(datei, "on: pull_request_target\npermissions: {contents: read}\njobs: {test: {}}\n");
+        assertThatThrownBy(() -> pruefeRechte(verzeichnis)).isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    @Tag("spec-13")
+    void neuePrWorkflowsWerdenAufSecretsGeprueft(@TempDir Path verzeichnis) throws Exception {
+        Path datei = verzeichnis.resolve("neu.yaml");
+        for (String inhalt : List.of(
+                "on: pull_request\njobs: {test: {secrets: inherit}}\n",
+                "on: pull_request\njobs: {test: {env: {WERT: '${{ secrets.WERT }}'}}}\n",
+                "on: pull_request\njobs: {test: {env: {WERT: '${{ secrets[\"WERT\"] }}'}}}\n",
+                "on: pull_request\njobs: {test: {env: {WERT: '${{ toJSON(secrets) }}'}}}\n")) {
+            Files.writeString(datei, inhalt);
+            assertThatThrownBy(() -> pruefeSecrets(verzeichnis)).isInstanceOf(AssertionError.class);
+        }
+    }
+
+    private static void pruefeRechte(Path verzeichnis) throws Exception {
+        pruefeAusnahmen();
+        for (Path datei : workflowDateien(verzeichnis)) {
+            Map<?, ?> workflow = workflow(datei);
+            Set<String> ausloeser = ausloeser(workflow);
+            String name = verzeichnis.relativize(datei).toString();
+            if (!ausnahme(name, Regel.PULL_REQUEST_TARGET)) {
+                assertThat(ausloeser).as(name).doesNotContain("pull_request_target");
+            }
+            if (!ausloeser.contains("pull_request") || ausnahme(name, Regel.RECHTE)) {
+                continue;
+            }
+            leserechte(workflow.get("permissions"), name);
+            assertThat(workflow.get("jobs")).as(name).isInstanceOf(Map.class);
+            Map<?, ?> jobs = (Map<?, ?>) workflow.get("jobs");
+            for (var eintrag : jobs.entrySet()) {
+                assertThat(eintrag.getValue()).as(name + ": " + eintrag.getKey()).isInstanceOf(Map.class);
+                Map<?, ?> job = (Map<?, ?>) eintrag.getValue();
+                if (job.containsKey("permissions")) {
+                    leserechte(job.get("permissions"), name + ": " + eintrag.getKey());
+                }
+                if (BESTEHENDE_PR_WORKFLOWS.contains(name)) {
+                    assertThat(job.containsKey("permissions")).as(name + ": " + eintrag.getKey()).isFalse();
+                }
+            }
+            if (BESTEHENDE_PR_WORKFLOWS.contains(name)) {
+                assertThat(workflow.get("permissions")).as(name).isEqualTo(Map.of("contents", "read"));
+            }
+        }
+    }
+
+    private static void pruefeSecrets(Path verzeichnis) throws Exception {
+        pruefeAusnahmen();
+        for (Path datei : workflowDateien(verzeichnis)) {
+            Map<?, ?> workflow = workflow(datei);
+            String name = verzeichnis.relativize(datei).toString();
+            if (ausloeser(workflow).contains("pull_request") && !ausnahme(name, Regel.SECRETS)) {
+                assertThat(SECRET_KONTEXT.matcher(Files.readString(datei)).find()).as(name).isFalse();
+            }
+        }
+    }
+
+    private static List<Path> workflowDateien(Path verzeichnis) throws Exception {
+        try (var dateien = Files.walk(verzeichnis)) {
+            List<Path> ergebnis = dateien.filter(Files::isRegularFile).sorted().toList();
+            assertThat(ergebnis).as("Workflow-Dateien").isNotEmpty();
+            return ergebnis;
+        }
+    }
+
+    private static void pruefeBestand(Path verzeichnis) throws Exception {
+        for (String datei : BESTEHENDE_PR_WORKFLOWS) {
+            assertThat(ausloeser(workflow(verzeichnis.resolve(datei)))).as(datei).contains("pull_request");
+        }
+    }
+
+    private static Map<?, ?> workflow(Path datei) throws Exception {
+        LoaderOptions optionen = new LoaderOptions();
+        optionen.setAllowDuplicateKeys(false);
+        Object inhalt = new Yaml(new SafeConstructor(optionen)).load(Files.readString(datei));
+        assertThat(inhalt).as(datei.toString()).isInstanceOf(Map.class);
+        return (Map<?, ?>) inhalt;
+    }
+
+    private static Set<String> ausloeser(Map<?, ?> workflow) {
+        Object wert = workflow.containsKey(Boolean.TRUE) ? workflow.get(Boolean.TRUE) : workflow.get("on");
+        if (wert instanceof Map<?, ?> map) {
+            return map.keySet().stream().map(Object::toString).collect(java.util.stream.Collectors.toSet());
+        }
+        if (wert instanceof List<?> liste) {
+            return liste.stream().map(Object::toString).collect(java.util.stream.Collectors.toSet());
+        }
+        assertThat(wert).isInstanceOf(String.class);
+        return Set.of((String) wert);
+    }
+
+    private static void leserechte(Object wert, String name) {
+        if ("read-all".equals(wert)) {
+            return;
+        }
+        assertThat(wert).as(name).isInstanceOf(Map.class);
+        Map<?, ?> rechte = (Map<?, ?>) wert;
+        assertThat(rechte.values()).as(name).allSatisfy(recht -> assertThat(recht).isIn("read", "none"));
+    }
+
+    private static void pruefeAusnahmen() {
+        assertThat(AUSNAHMEN.values()).allSatisfy(grund -> assertThat(grund).isNotBlank());
+    }
+
+    private static boolean ausnahme(String datei, Regel regel) {
+        return AUSNAHMEN.containsKey(new Ausnahme(datei, regel));
     }
 
     private static java.util.List<String> aktionen(Map<?, ?> job) {

@@ -4,12 +4,28 @@ import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.konfiguration.domain.SteuerKonfiguration;
 import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
+import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.mandant.application.MandantAusAnmeldung;
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.stapel.adapter.out.pdf.PdfBoxStapelSeitenbild;
+import ch.urinet.archiv.stapel.adapter.out.persistence.PanacheStapelTrennungSpeicher;
+import ch.urinet.archiv.stapel.adapter.out.persistence.PanacheStapelWebSpeicher;
+import ch.urinet.archiv.stapel.adapter.out.s3.AblageStapelOriginalPort;
+import ch.urinet.archiv.stapel.domain.AnalysierteSeite;
+import ch.urinet.archiv.stapel.domain.StapelTrenner;
 import ch.urinet.archiv.sicherheit.application.Sichtbarkeit;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.junit.QuarkusMock;
+import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -21,7 +37,60 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@QuarkusTest
 class StapelWebTest {
+
+    @Inject StapelWeb web;
+
+    @Test
+    void rendertDieVorschauAusserhalbDerDatenbanktransaktion() throws Exception {
+        UUID stapelId = UUID.randomUUID();
+        UUID dokumentId = UUID.randomUUID();
+        StapelWebSpeicher.Protokoll protokoll = new StapelWebSpeicher.Protokoll(
+                new StapelWebSpeicher.Zusammenfassung(stapelId, "STAPEL", "ANGEHALTEN", Instant.EPOCH,
+                        "a".repeat(64), 100, 1, 1, 0, 0, 0, 1, true),
+                List.of(new StapelWebSpeicher.Seite(1, "INHALT", false, dokumentId, 1)),
+                List.of(new StapelWebSpeicher.Dokument(dokumentId, 1, 1)), List.of());
+        StapelWebSpeicher speicher = new PanacheStapelWebSpeicher(null, null, null) {
+            @Override public Optional<Protokoll> lesen(UUID id) {
+                assertThat(QuarkusTransaction.isActive()).isTrue();
+                return Optional.of(protokoll);
+            }
+        };
+        StapelTrennungSpeicher trennung = new PanacheStapelTrennungSpeicher(
+                null, Duration.ofSeconds(1), Duration.ofSeconds(1)) {
+            @Override public Optional<Stapel> laden(UUID id) {
+                return Optional.of(new Stapel(id, StapelTrenner.Profil.STAPEL, "ANGEHALTEN", "key", "version",
+                        "a".repeat(64), 100,
+                        List.of(new AnalysierteSeite(1, AnalysierteSeite.Typ.INHALT, null, BigDecimal.ZERO))));
+            }
+        };
+        MandantCode code = new MandantCode("urinet");
+        MandantAufloesung mandant = new MandantAufloesung(null,
+                () -> new MandantAusAnmeldung.Gueltig(code), aktiv -> Optional.of(aktiv.schema()));
+        StapelOriginalPort originalPort = new AblageStapelOriginalPort(null) {
+            @Override public void nachArbeitsdateiKopieren(MandantCode mandantCode,
+                                                           StapelTrennungSpeicher.Stapel stapel, Path ziel)
+                    throws java.io.IOException {
+                Files.writeString(ziel, "original");
+            }
+        };
+        StapelSeitenbildPort seitenbild = new PdfBoxStapelSeitenbild() {
+            @Override public byte[] png(Original original, int nummer) throws java.io.IOException {
+                assertThat(QuarkusTransaction.isActive()).isFalse();
+                assertThat(Files.readString(original.laden())).isEqualTo("original");
+                return new byte[]{1, 2, 3};
+            }
+        };
+        QuarkusMock.installMockForType(speicher, StapelWebSpeicher.class);
+        QuarkusMock.installMockForType(trennung, StapelTrennungSpeicher.class);
+        QuarkusMock.installMockForType(originalPort, StapelOriginalPort.class);
+        QuarkusMock.installMockForType(seitenbild, StapelSeitenbildPort.class);
+        QuarkusMock.installMockForType(mandant, MandantAufloesung.class);
+
+        assertThat(web.vorschau(stapelId, 1, new Benutzer("probe", Rolle.INHABER)))
+                .hasValueSatisfying(vorschau -> assertThat(vorschau.bild()).containsExactly(1, 2, 3));
+    }
 
     @Test
     void prueftAlleDokumenteDerStapelSeiteGemeinsamUndVerbirgtGesperrteStapel() {

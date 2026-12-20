@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.domain;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -149,6 +150,40 @@ class VorschlagNachbearbeitungTest {
         assertThat(v.herkunft()).containsEntry("betrag", "QR").containsEntry("waehrung", "QR")
                 .containsEntry("partnerName", "QR").containsEntry("partnerIban", "QR")
                 .containsEntry("qrReferenz", "QR");
+    }
+
+    @Test
+    @Tag("spec-14")
+    @Tag("req-1.3")
+    void ungueltigeReferenzBehaeltBetragUndSetztSicherheitenHerab() {
+        String[] zeilen = QrDatenTest.payload("250.50").split("\n", -1);
+        zeilen[27] = "QRR";
+        zeilen[28] = "210000000003139471430009018";
+        QrDaten qr = QrDaten.parse(String.join("\n", zeilen)).orElseThrow();
+        Vorschlag v = bearbeite(mitBetrag("LIEFERANTENBELEG", null, new BigDecimal("99.00"), null, null),
+                Optional.of(qr), FREMDER_KOPF);
+
+        assertThat(qr.gueltig()).isFalse();
+        assertThat(v.betrag()).isEqualByComparingTo("99.00");
+        assertThat(v.sicherheit()).containsEntry(Feld.BETRAG, BigDecimal.ZERO)
+                .containsEntry(Feld.QR_REFERENZ, BigDecimal.ZERO);
+        assertThat(v.qrCode()).isNull();
+        assertThat(v.herkunft()).doesNotContainKeys("betrag", "qrReferenz");
+    }
+
+    @Test
+    @Tag("spec-14")
+    @Tag("req-1.3")
+    void ungueltigerBetragBehaeltModellwertUndKeineQrWerte() {
+        QrDaten qr = QrDaten.parse(QrDatenTest.gueltigerPayload("1e3")).orElseThrow();
+        Vorschlag v = bearbeite(mitBetrag("LIEFERANTENBELEG", null, new BigDecimal("99.00"), null, null),
+                Optional.of(qr), FREMDER_KOPF);
+
+        assertThat(qr.gueltig()).isFalse();
+        assertThat(v.betrag()).isEqualByComparingTo("99.00");
+        assertThat(v.sicherheit().get(Feld.BETRAG)).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(v.qrCode()).isNull();
+        assertThat(v.herkunft()).doesNotContainKey("betrag");
     }
 
     /** Ein QR mit der IBAN des Mandanten macht ihn zum Aussteller; der Partner bleibt der des Modells. */
@@ -390,6 +425,23 @@ class VorschlagNachbearbeitungTest {
         assertThat(v.art()).isNull();
         assertThat(v.vertraulichkeit()).isNull();
         assertThat(v.sicherheit().get(Feld.ART)).isEqualByComparingTo("0");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"NORMAL", "INTERN", "PERSONAL"})
+    void vertraulichkeitDesModellsAendertDenStandardDerArtNicht(String modellwert) {
+        Vorschlag v = bearbeite(roh("VERTRAG", null, BigDecimal.ZERO, modellwert), Optional.empty(), FREMDER_KOPF);
+        assertThat(v.vertraulichkeit()).isEqualTo("PERSONAL");
+    }
+
+    @Test
+    void betragAusQrBleibtBeiAbweichendemModellbetragMassgebend() {
+        QrDaten qr = new QrDaten(FREMDE_IBAN, new BigDecimal("250.50"), "CHF", "NON", null, "Lieferant");
+        Vorschlag v = bearbeite(roh("LIEFERANTENBELEG", null, BigDecimal.ZERO, "NORMAL"),
+                Optional.of(qr), FREMDER_KOPF);
+        assertThat(v.betrag()).isEqualByComparingTo("250.50");
+        assertThat(v.herkunft()).containsEntry("betrag", "QR");
+        assertThat(v.vertraulichkeit()).isEqualTo("INTERN");
     }
 
     /** Req 7.6: Sicherheiten bleiben zwischen 0 und 1; ein Datum nach dem Eingang ist unsicher (R3). */

@@ -11,15 +11,14 @@ diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
        - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
          with:
            node-version: '24'
-@@ -188,6 +188,8 @@
+@@ -188,5 +188,7 @@
          with:
            fetch-depth: 0
            persist-credentials: false
 +      - name: Docker-Hub-Spiegel für diesen Runner konfigurieren
 +        run: bash .github/scripts/docker-hub-mirror.sh
        - name: Sicherungs-Shelltests
-         run: |
-           bash deploy/backup/test/taeglich-test.sh
+         run: bash deploy/backup/test/taeglich-test.sh
 @@ -293,10 +295,16 @@
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
          with:

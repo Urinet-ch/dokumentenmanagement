@@ -17,6 +17,7 @@ import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.BodyHandler;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.resteasy.reactive.server.ServerRequestFilter;
@@ -72,19 +73,33 @@ public class ProblemFehlerRoute {
             "^/api/v1/dokumente/?$",
             "^/api/v1/dokumente/generator/?$",
             "^/api/v1/importe/crm/?$",
-            "^/api/v1/wissensentwuerfe/import/?$",
-            "^/public/v1/erfassung/dokumente/?$",
-            // WebseitenRoute leitet vor der Anmeldung auf diesen internen Pfad um.
-            "^/api/v1/public/v1/erfassung/dokumente/?$"
+            "^/api/v1/wissensentwuerfe/import/?$"
     };
 
     private final Optional<MemorySize> grenze;
     private final MemorySize grenzeOhneUpload;
+    private final String webseitenPfadIntern;
+    private final AnfragelimitEreignisMelder anfragelimit;
 
+    @Inject
     public ProblemFehlerRoute(@ConfigProperty(name = "quarkus.http.limits.max-body-size") Optional<MemorySize> grenze,
-                              @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenzeOhneUpload) {
+                              @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenzeOhneUpload,
+                              @ConfigProperty(name = "quarkus.rest.path") String restPfad,
+                              AnfragelimitEreignisMelder anfragelimit) {
         this.grenze = grenze;
         this.grenzeOhneUpload = grenzeOhneUpload;
+        this.webseitenPfadIntern = WebseitenPfade.intern(restPfad, WebseitenPfade.ERFASSUNG_DOKUMENTE);
+        this.anfragelimit = anfragelimit;
+    }
+
+    ProblemFehlerRoute(Optional<MemorySize> grenze, MemorySize grenzeOhneUpload) {
+        this(grenze, grenzeOhneUpload, "/api/v1",
+                new AnfragelimitEreignisMelder(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
+    }
+
+    ProblemFehlerRoute(Optional<MemorySize> grenze, MemorySize grenzeOhneUpload,
+                       AnfragelimitEreignisMelder anfragelimit) {
+        this(grenze, grenzeOhneUpload, "/api/v1", anfragelimit);
     }
 
     void einrichten(@Observes Router router) {
@@ -146,8 +161,8 @@ public class ProblemFehlerRoute {
             return;
         }
         kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
-                .putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
-                .endHandler(ende -> kontext.request().connection().close());
+                .putHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        kontext.addEndHandler(ende -> kontext.request().connection().close());
         senden(kontext, ProblemAntwort.fuer(Fehlercode.DATEI_ZU_GROSS), false);
     }
 
@@ -158,14 +173,26 @@ public class ProblemFehlerRoute {
         }
         ZuVieleAnfragen zuViele = zuViele(kontext.failure());
         if (zuViele != null) {
+            anfragelimit.abgelehnt(zuViele.grund(), kontext);
             kontext.response().putHeader("Retry-After", Long.toString(zuViele.wartezeitSekunden()));
             senden(kontext, ProblemAntwort.mitErweiterung(Fehlercode.ZU_VIELE_ANFRAGEN, "grund",
                     zuViele.grund().name()), false);
             return;
         }
         if (kontext.failure() instanceof FachFehler fehler && fehler.code() == Fehlercode.UEBERLASTET) {
+            anfragelimit.ueberlastet(kontext);
             kontext.response().putHeader("Retry-After", NOCHMALS_NACH_SEKUNDEN);
             senden(kontext, ProblemAntwort.fuer(Fehlercode.UEBERLASTET), false);
+            return;
+        }
+        if (kontext.failure() instanceof FachFehler fehler
+                && (fehler.code() == Fehlercode.SPEICHERPLATZ_FEHLT
+                || fehler.code() == Fehlercode.SPEICHER_NICHT_ERREICHBAR)) {
+            if (fehler.code() == Fehlercode.SPEICHERPLATZ_FEHLT) {
+                anfragelimit.platzmangel(kontext);
+            }
+            kontext.response().putHeader("Retry-After", ProblemAbbildung.SPEICHER_NOCHMALS_NACH_SEKUNDEN);
+            senden(kontext, ProblemAntwort.fuer(fehler.code()), false);
             return;
         }
         kontext.next();
@@ -186,8 +213,8 @@ public class ProblemFehlerRoute {
         String laenge = kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH);
         if (laenge != null && zuGross(laenge, grenze(kontext))) {
             kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
-                    .putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
-                    .endHandler(ende -> kontext.request().connection().close());
+                    .putHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+            kontext.addEndHandler(ende -> kontext.request().connection().close());
             senden(kontext, ProblemAntwort.fuer(Fehlercode.DATEI_ZU_GROSS), false);
             return;
         }
@@ -236,8 +263,8 @@ public class ProblemFehlerRoute {
                 if (anzahl > 0 && (gelesen > limit - anzahl)) {
                     zuGross = true;
                     kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
-                            .putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
-                            .endHandler(ende -> kontext.request().connection().close());
+                            .putHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+                    kontext.addEndHandler(ende -> kontext.request().connection().close());
                     throw new FachFehler(Fehlercode.DATEI_ZU_GROSS);
                 }
                 if (anzahl > 0) {
@@ -300,8 +327,11 @@ public class ProblemFehlerRoute {
         return upload ? gesamt : Math.min(gesamt, grenzeOhneUpload.asLongValue());
     }
 
-    private static boolean istUploadPfad(String methode, String pfad) {
-        return methode.equals("POST") && java.util.Arrays.stream(UPLOAD_PFADE).anyMatch(pfad::matches);
+    private boolean istUploadPfad(String methode, String pfad) {
+        String normalisiert = pfad.endsWith("/") ? pfad.substring(0, pfad.length() - 1) : pfad;
+        return methode.equals("POST") && (normalisiert.equals(WebseitenPfade.ERFASSUNG_DOKUMENTE)
+                || normalisiert.equals(webseitenPfadIntern)
+                || java.util.Arrays.stream(UPLOAD_PFADE).anyMatch(pfad::matches));
     }
 
     private static boolean istMultipart(String inhaltstyp) {

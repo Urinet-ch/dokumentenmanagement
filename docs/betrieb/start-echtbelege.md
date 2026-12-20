@@ -64,9 +64,8 @@ Standardmässig gilt die Regel nur für `urinet`. Vor dem Deploy die GitHub-Vari
 `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` auf eine kommagetrennte Liste ohne Leerzeichen setzen,
 zum Beispiel `urinet,<privat-code>`; den Platzhalter durch den tatsächlichen Mandanten-Code ersetzen.
 Bestehende Einträge müssen erhalten bleiben. Der Deploy-Workflow übergibt die Variable bereits ins
-Bundle und an den API-Dienst (`.github/workflows/infomaniak-deploy.yml`; PR #1340). Der Patch
-[`geschaeftsjahr-deploy-workflow.diff`](./geschaeftsjahr-deploy-workflow.diff) ist damit überholt und
-nicht erneut anzuwenden. Nach dem Deploy über den freigegebenen Betriebsweg prüfen, dass die Variable
+Bundle und an den API-Dienst (`.github/workflows/infomaniak-deploy.yml`; PR #1340).
+Nach dem Deploy über den freigegebenen Betriebsweg prüfen, dass die Variable
 mit der vollständigen Mandantenliste in der Umgebung des API-Dienstes angekommen ist.
 Ungültige Codes verhindern den Start; die Einstellung vor dem Deploy prüfen. Die Konfiguration ändert
 keine bereits gespeicherten Geschäftsjahre. Der Jahresexport setzt weiterhin mindestens eine aktive

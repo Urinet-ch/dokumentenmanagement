@@ -57,8 +57,7 @@ Die Anlage nicht wiederholen.
 5. **Scan-Eingang für private Scans vorbereiten:** Vor dem Deploy die Repo-Variable
    `ARCHIV_SCAN_MANDANTEN` (Settings → Secrets and variables → Actions → Variables) auf
    `scan-urinet=urinet,scan-fabian=fabian-aschwanden` setzen. Bestehende weitere Zuordnungen
-   erhalten. Die Deploy-Workflow-Ergänzung ist auf `origin/main` enthalten; den
-   [Patch](./privater-mandant-workflow.diff) nicht erneut anwenden.
+   erhalten. Die Deploy-Workflow-Ergänzung ist auf `origin/main` enthalten.
    Den dazu passenden öffentlichen Scanner-Schlüssel als eigene Zeile mit demselben Benutzernamen
    im GitHub-Secret `ARCHIV_SFTP_SCHLUESSEL` hinterlegen; den bestehenden Schlüssel nicht ersetzen.
    Der Deploy schreibt die Zuordnung aus der Variable in die `.env`; Compose gibt sie an die API
@@ -174,7 +173,7 @@ sind trotzdem gesondert nachzuweisen.
 
 ## Offen für Fabian
 
-- Der Workflow-Patch `privater-mandant-workflow.diff` ist laut Patchübersicht übernommen;
+- Die Workflow-Ergänzung ist laut Patchübersicht übernommen;
   die Repo-Variablen vor dem Deploy setzen. Anschliessend private Alarmzustellung und die vorbereitete private Scan-
   Zuordnung samt Schlüsselliste im Betrieb prüfen.
 - Erfolgreiche produktive Restore-Probe mit dem privaten Mandanten und gegebenenfalls Anpassung
