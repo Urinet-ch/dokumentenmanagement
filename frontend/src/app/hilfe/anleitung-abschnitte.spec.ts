@@ -319,7 +319,28 @@ const FUNKTIONSABGLEICH = [
   },
   {
     anker: 'steuer',
-    beschriftungen: [TEXTE.eingangskorb.steuerjahr, TEXTE.eingangskorb.steuerBegruendung],
+    beschriftungen: [
+      TEXTE.eingangskorb.steuerjahr,
+      TEXTE.eingangskorb.steuerBegruendung,
+      TEXTE.steuer.mappeTitel,
+      TEXTE.steuer.mappeAnfordern,
+      TEXTE.steuer.mappeAktualisieren,
+      TEXTE.steuer.mappeDownload,
+    ],
+  },
+  {
+    anker: 'verwaltung-mail',
+    beschriftungen: [
+      TEXTE.mailAbsender.titel,
+      TEXTE.mailAbsender.adresse,
+      TEXTE.mailAbsender.hinzufuegen,
+      TEXTE.mailAbsender.entfernen,
+      TEXTE.mailAbsender.bestaetigen,
+    ],
+  },
+  {
+    anker: 'verwaltung',
+    beschriftungen: [TEXTE.benutzerEinladen.titel, TEXTE.benutzerEinladen.senden],
   },
   {
     anker: 'stapel',
@@ -407,6 +428,13 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(lesen('public/anleitung/eingangskorb.md')).toContain('«aus QR-Rechnung» gekennzeichnet');
     expect(lesen('public/anleitung/steuer.md')).toContain('mit einer «Begründung» ändern');
     expect(lesen('public/anleitung/stapel.md')).toContain('höchstens 24 MiB');
+  });
+
+  it('beschreibt die Einschränkungen von Steuerbewertung und Scan-Eingang', () => {
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain('Ein Freitextfeld gibt es hier nicht.');
+    for (const anker of ['erfassen', 'erfassen-trennblaetter', 'stapel']) {
+      expect(lesen(`public/anleitung/${anker}.md`), anker).toContain('beim Start noch nicht in Gebrauch');
+    }
   });
 
   it('verwendet für die Startseiten-Anleitung die tatsächlichen Beschriftungen', () => {
