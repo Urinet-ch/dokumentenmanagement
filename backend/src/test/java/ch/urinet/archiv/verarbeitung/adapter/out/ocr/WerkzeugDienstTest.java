@@ -133,7 +133,7 @@ class WerkzeugDienstTest {
                 verzeichnis = pathlib.Path(sys.argv[2]).resolve()
                 dienst.ROOT = verzeichnis.parent
                 from unittest.mock import patch
-                from PIL import Image
+                from types import ModuleType
                 assert dienst.MAX_SECONDS == 1500
                 assert dienst.PIXEL_LIMIT == 36
                 assert dienst.valid_request({
@@ -160,10 +160,14 @@ class WerkzeugDienstTest {
                     def getexif(self):
                         self.exif_aufrufe += 1
                 bild = Bild()
+                pil = ModuleType('PIL')
+                image_module = ModuleType('PIL.Image')
+                pil.Image = image_module
+                image_module.open = lambda path: bild
                 argv = sys.argv
                 sys.argv = ['pruefe-bild', 'quelle-1.jpg', '36000000', '500']
                 try:
-                    with patch.object(Image, 'open', return_value=bild):
+                    with patch.dict(sys.modules, {'PIL': pil, 'PIL.Image': image_module}):
                         exec(compile(bildpruefung[2], '<pruefe-bild>', 'exec'), {})
                 finally:
                     sys.argv = argv
