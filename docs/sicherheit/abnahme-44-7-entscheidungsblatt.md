@@ -41,13 +41,14 @@ alle Befunde.
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | mittel | 26 | 22 | 0 | 1 | 0 | 1 | 0 | 2 |
-| tief | 47 | 3 | 0 | 13 | 18 | 5 | 6 | 2 |
-| Hinweis | 46 | 3 | 0 | 2 | 39 | 0 | 1 | 1 |
+| tief | 47 | 11 | 0 | 0 | 23 | 5 | 6 | 2 |
+| Hinweis | 46 | 4 | 0 | 0 | 39 | 0 | 2 | 1 |
 
 Die Stufenzahlen beruhen auf den 126 Zeilen des öffentlichen Kurzformenregisters;
 die zwei Hoch-Befunde aus Infrastruktur-Review 47 sind separat zu zählen. «Code
 geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Registerwerte
 `teilweise umgesetzt` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
+«bestanden mit Rest» zählt ebenfalls als «Teilweise», «nicht bestanden» als «Offen»;
 der jeweilige Rest bleibt offen. `umgesetzt` und `behoben` belegen keine Nachprüfung. Der Bericht
 führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 (11.12.2026), SR-B9-05
 (08.12.2026), SR-B12-02 (15.12.2026) und SR-B13-03 (19.12.2026).
@@ -55,7 +56,8 @@ Offene Aufgaben oder Restpunkte werden nicht allein durch
 einen nachgeprüften Teilnachweis geschlossen.
 
 Die Statusverteilung wurde am 20.12.2026 mit dem öffentlichen Register abgeglichen. Der
-Review-Bericht enthält die Einzelstände; SR-B13-02 und SR-B13-05 sind nachgeprüft,
+Review-Bericht enthält die Einzelstände der Nachprüfung 44.6 vom 20.12.2026 (Claude);
+SR-B13-02 und SR-B13-05 sind nachgeprüft,
 die befristeten Annahmen dazu entfallen. SR-B8-03 ist nachgeprüft; SR-B12-02 ist
 angenommen. SR-B11-01 wird während der Beobachtung unter «In Arbeit» gezählt.
 SR-B8-05, Schlüsselwechsel des Datenschlüssels, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
