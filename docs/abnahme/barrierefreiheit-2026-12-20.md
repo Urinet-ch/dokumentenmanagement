@@ -86,3 +86,28 @@ Unterschiedliche Lade-, Fehler- und Dialogzustände sind nicht vollständig erfa
 - Eine Prüfung mit Screenreader fand nicht statt. Die oben genannten fehlenden
   Rollen sowie Lade-, Fehler-, Dialog- und Bearbeitungszustände bleiben offen,
   soweit sie durch diese Ergänzung nicht ausdrücklich abgedeckt sind.
+
+## Ergänzung: Dialoge, Meldungen und Bearbeitung bei 320 Pixeln
+
+- In hell und dunkel wurden die Hilfe-Leiste und die Rückfrage beim Zurücksetzen
+  der Startseite geprüft: Fokus beim Öffnen, Fokus innerhalb des Dialogs, Escape
+  und Fokusrückgabe. Die Hilfe-Leiste wurde zusätzlich über «Schliessen» beendet.
+  Der Bearbeitungsmodus der Startseite und das geöffnete Regelformular der
+  Dokumentartenverwaltung wurden auf derselben Breite geprüft.
+- Beim Wissensindex wurde die Antwort künstlich verzögert und anschliessend ein
+  Fehler ausgelöst. Lade- und Fehlermeldung waren als Status beziehungsweise
+  Alert ausgezeichnet; «Erneut versuchen» war per Tastatur erreichbar und lud
+  den Leerzustand. Ein Fehler beim Laden eines Anleitungstexts wurde mit Alert
+  und anschliessendem erneutem Laden geprüft.
+- Diese Zustände bestanden die Prüfung auf waagrechten Überlauf und axe-Befunde
+  nach WCAG 2.1 A/AA. Der gesamte Durchgang der ergänzten Feature-Datei umfasste
+  25 Szenarien und 496 Schritte. Er verwendete den Produktionsbuild und
+  synthetische Antworten; der Build wurde ohne Server aus lokalen Dateien
+  bereitgestellt und die Anmeldeattrappe vorübergehend angepasst. Die tatsächliche
+  Anmeldeweiterleitung und echtes Branding waren nicht Gegenstand der Prüfung.
+- Die vier Dateiauswahl-Szenarien wurden ohne automatische Wiederholung zehnmal
+  ausgeführt und bestanden alle 40 Durchläufe. Der frühere Timeout liess sich
+  dabei nicht reproduzieren; seine Ursache bleibt ungeklärt.
+- Eine Prüfung mit Screenreader fand nicht statt. Andere Rollen und weitere
+  Lade-, Fehler-, Dialog- und Bearbeitungszustände bleiben offen, soweit sie hier
+  und in den vorangehenden Abschnitten nicht ausdrücklich genannt sind.
