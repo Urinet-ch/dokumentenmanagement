@@ -47,7 +47,7 @@ alle Befunde.
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | mittel | 26 | 22 | 0 | 1 | 0 | 1 | 0 | 2 |
 | tief | 47 | 11 | 0 | 0 | 21 | 5 | 6 | 4 |
-| Hinweis | 46 | 4 | 0 | 2 | 37 | 0 | 2 | 1 |
+| Hinweis | 46 | 4 | 0 | 4 | 35 | 0 | 2 | 1 |
 
 Die Stufenzahlen beruhen auf den 126 Zeilen des öffentlichen Kurzformenregisters;
 die zwei Hoch-Befunde aus Infrastruktur-Review 47 sind separat zu zählen. «Code

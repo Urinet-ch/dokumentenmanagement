@@ -121,7 +121,7 @@ services:
     volumes: [eingang:/srv/eingang]
     networks: [sftp]
     healthcheck:
-      test: [CMD, bash, -c, "awk '$$4 == \"0A\" {found=1} END {exit !found}' /proc/net/tcp /proc/net/tcp6"]
+      test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/2222"]
       interval: 15s
       timeout: 5s
       retries: 4
