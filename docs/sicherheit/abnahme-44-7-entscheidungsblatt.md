@@ -57,18 +57,18 @@ durch Entscheid gedeckt; Fabians Abnahme bleibt offen. Einzelheiten: [Prüfliste
 Gezählt sind die Befundzeilen mit Stufe und Status in der Befundliste des
 [Abschlussberichts](abschlussbericht-2026-12.md). Abgeglichene Zweitlesungs-Kennungen,
 die bestehende Befunde ergänzen, werden nicht doppelt gezählt. Infrastruktur-Review 47
-ist separat zu führen; diese Tabelle bildet die 131 öffentlichen Kurzformen ab, nicht
+ist separat zu führen; diese Tabelle bildet die 132 öffentlichen Kurzformen ab, nicht
 alle Befunde.
 
 | Stufe | Anzahl | Nachgeprüft | Code geprüft; Betriebsnachweis offen | Umgesetzt / behoben | Offen | In Arbeit | Teilweise | Angenommen |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| mittel | 28 | 24 | 0 | 0 | 0 | 1 | 1 | 2 |
+| mittel | 29 | 25 | 0 | 0 | 0 | 0 | 1 | 3 |
 | tief | 48 | 13 | 0 | 0 | 19 | 5 | 7 | 4 |
 | Hinweis | 48 | 4 | 0 | 6 | 35 | 0 | 2 | 1 |
 
-Die Stufenzahlen beruhen auf den 131 Zeilen des öffentlichen Kurzformenregisters;
+Die Stufenzahlen beruhen auf den 132 Zeilen des öffentlichen Kurzformenregisters;
 die zwei Hoch-Befunde aus Infrastruktur-Review 47 sind separat zu zählen. «Code
 geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Registerwerte
 `teilweise umgesetzt` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
@@ -77,7 +77,7 @@ ausser wenn Fabian das Restrisiko angenommen hat;
 der jeweilige Rest bleibt offen. `umgesetzt` und `behoben` belegen keine Nachprüfung. Der Bericht
 führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 (11.12.2026), SR-B4-03 und
 SR-B6-04 (20.12.2026), SR-B9-05
-(08.12.2026), SR-B12-02 (15.12.2026) und SR-B13-03 (19.12.2026).
+(08.12.2026), SR-B12-02 (15.12.2026), SR-B13-03 und SR-B11-01 bis zur Durchsetzung (19.12.2026).
 Offene Aufgaben oder Restpunkte werden nicht allein durch
 einen nachgeprüften Teilnachweis geschlossen.
 
@@ -85,9 +85,7 @@ Die Statusverteilung wurde am 20.12.2026 mit dem öffentlichen Register abgeglic
 Review-Bericht enthält die Einzelstände der Nachprüfung 44.6 vom 20.12.2026 (Claude);
 SR-B13-02 und SR-B13-05 sind nachgeprüft,
 die befristeten Annahmen dazu entfallen. SR-B8-03 ist nachgeprüft; SR-B12-02 ist
-angenommen. SR-B11-01 wird während der Beobachtung unter «In Arbeit» gezählt.
-SR-B8-05, Schlüsselwechsel des Datenschlüssels, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
-SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
+angenommen. SR-B11-01 ist bis zur Durchsetzung angenommen (Fabian, 19.12.2026) und wird unter «Angenommen» gezählt.
 
 ### Nachprüfung 44.6 vom 20.12.2026 (Claude)
 
@@ -102,6 +100,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | SR-B4-02 | Quellangaben im Protokoll | tief | bestanden |
 | SR-B4-03 | Vertrauensnetz | tief | nicht bestanden; Restrisiko bis zum nächsten Infra-Wartungsfenster angenommen |
 | SR-B4-04 | Schlüsselereignisse | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen |
+| SR-B4-Z1 | Löschschutz-Prüfung beim Wechsel | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden |
 | SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
 | SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
@@ -131,10 +130,10 @@ aktiven Penetrationstest und echte Belege.
 | --- | --- | --- | --- |
 | SR-B2-01 | Laufzeit und Widerruf von Tokens des PWA-Clients | hoch | nachgeprüft und ausgeliefert |
 | SR-B3-01 | Spur der Seitenvorschau von Stapeln im Zugriffsprotokoll | hoch | nachgeprüft |
-| SR-B5-01 | Abschottung der Datei-Werkzeuge | hoch | nachgeprüft; Registerabgleich offen |
+| SR-B5-01 | Abschottung der Datei-Werkzeuge | hoch | nachgeprüft |
 | SR-B6-01 | Absenderprüfung des E-Mail-Eingangs | hoch | nachgeprüft und ausgeliefert |
 | SR-B6-02 | Schutz des gespeicherten Zugangs der Gmail-Quelle | hoch | nachgeprüft und ausgeliefert |
-| SR-B8-01 | Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb | hoch | nachgeprüft; Registerabgleich offen |
+| SR-B8-01 | Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb | hoch | nachgeprüft |
 | SR-B8-04 | Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau | hoch | nachgeprüft und ausgeliefert |
 | Infra-Review 47 / Punkt 1 | Infrastruktur-Prüfpunkt 1 | hoch | behoben (Infra #49), nachgeprüft 15.12.2026 |
 | Infra-Review 47 / Punkt 2 | Infrastruktur-Prüfpunkt 2 | hoch | behoben (Infra #50), nachgeprüft 15.12.2026 |
@@ -143,25 +142,19 @@ Die beiden Infra-Review-Kennungen verweisen nur auf nummerierte Punkte des priva
 Registers; die Titel sind neutrale Platzhalter, keine Befundbeschreibung. Sie sind
 zusätzlich zu den sieben Hoch-Zeilen der öffentlichen Tabelle zu führen: zusammen neun
 Hoch-Punkte, davon neun mit Nachprüfung (die beiden Infra-Punkte am 15.12.2026, siehe unten). Davon unberührt bleiben
-offene Restpunkte, Registerabweichungen und noch ausstehende Einstufungen.
+offene Restpunkte und noch ausstehende Einstufungen.
 
 Die Nachprüfungen stehen im [Review-Bericht](review-2026-12.md) und in
 [Spec 13, Aufgaben 46.20, 46.23, 46.40–46.43, 46.60, 46.100–46.101, 46.120,
 46.143, 46.146, 46.152–46.153 und 46.156](../../.kiro/specs/13-security-review/tasks.md);
-die privaten Register wurden ebenfalls abgeglichen. Dort weichen die Statusfelder
-für SR-B5-01 und SR-B8-01 vom öffentlichen Nachprüfungsstand
-ab; bei SR-B8-01 auch die Stufe. Bis Review/Zweitlesung die Register nachgeführt
-und abgeglichen hat, bleiben diese Abweichungen für die Abnahme offen; bei der Stufe
-gilt vorsorglich `hoch`. Ein offener Aufgabenhaken widerruft nicht den belegten
-Teilnachweis; die Aufgaben 46.40 und 46.101 sind abgeschlossen. Der betriebliche Nachweis zu SR-B5-01 bleibt im Rahmen der
-[Prüfliste Betrieb](pruefliste-betrieb.md) offen.
+die privaten Register sind am 20.12.2026 abgeglichen; die Statusfelder stimmen überein. Bei SR-B8-01 gilt für die Stufe vorsorglich `hoch`. Die Prüfliste Betrieb ist vollständig belegt.
 
 Die folgenden Zeilen sind bereits in der obigen Registerzählung enthalten und
 werden nicht zusätzlich gezählt:
 
 | Kennung | Neutraler Titel | Stufe | Status |
 | --- | --- | --- | --- |
-| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen |
+| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | Restrisiko bis zur Durchsetzung angenommen (Fabian, 19.12.2026); Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen |
 | SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste | mittel | angenommen (Fabian, 15.12.2026) |
 | SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | angenommen bis zur ersten Löschung echter Daten (Fabian, 19.12.2026) |
@@ -191,14 +184,19 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
 - SR-B3-08 | Zuordnung der Laufzeittests | tief | weitere Nachweise bis 31.03.2027 offen (Aufgabe 46.161).
 - SR-B14-03 und SR-B14-04 | tief | Teil im Archiv bestanden, Überwachung nach dem Start offen (Aufgaben 46.164 und 46.165).
 - MF-38 | Umgebungsnachprüfung | Stufe nicht festgelegt | nachgeprüft am 20.12.2026 (Claude), bestanden (Aufgabe 44.8).
-- SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026).
+- SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026). Restrisiko bis zur Durchsetzung angenommen.
 - SR-B13-03: angenommen bis zur ersten Löschung echter Daten; bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten (Fabian, 19.12.2026; Verfahrensentwurf PR #1291).
 - SR-B13-02 und SR-B13-05: am 15.12.2026 nachgeprüft; die befristeten Annahmen sind damit entfallen.
 - P-B11-05 | Geheimnisdateien | Stufe nicht festgelegt | Verschlüsselung des Datenträgers nicht belegt; Restrisiko angenommen bis 31.03.2027 (Fabian, 20.12.2026).
-- P-B11-06 | Identitätsverwaltung | Stufe nicht festgelegt | Bestanden 20.12.2026; zweiter Faktor befristet angenommen bis 31.03.2027 (Fabian, 19.12.2026).
+- P-B11-06 | Identitätsverwaltung | Stufe nicht festgelegt | Bestanden 20.12.2026; Schutz gegen Durchprobieren eingeschaltet; zweiter Faktor befristet angenommen bis 31.03.2027 (Fabian, 19.12.2026); Neubeurteilung beim Penetrationstest.
 - SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026).
 - A08 | Object-Storage-Berechtigungen | Stufe nicht festgelegt | Laut Fabian geprüft und am 20.12.2026 lesend bestätigt; Restrisiko angenommen bis 31.03.2027 (Fabian, 19.12.2026); Anbieter-Auskunft folgt nach dem Start.
 - B13-P5 | Zugangsumfang der Probe | Stufe nicht festgelegt | Geprüft 20.12.2026; Restrisiko gemäss Entscheid vom 03.12.2026 angenommen, siehe ADR-008.
+- A13 | Wiederaufbau auf neuer VPS | Stufe nicht festgelegt | Lokale Probe mit synthetischen Daten bestanden und für das Go ausreichend (Fabian, 20.12.2026); Beschreibung bis 31.01.2027, Probe auf einer neuen VPS bis 31.03.2027.
+- Automatische Analyse (42.6) | Meldungen der Images | Befristet angenommen (Fabian, 19. und 20.12.2026); Liste nur privat; Überprüfung bei jedem Lauf, spätestens 31.03.2027.
+- SR-B6-01 | Eine zugelassene Absenderadresse ausserhalb der eigenen Domains für den privaten Mandanten; Absenderprüfung unverändert (Fabian, 19.12.2026).
+- 45.4 und 45.6 | Externer Penetrationstest und weitere Nachweise | Nach dem Start bis 31.03.2027.
+- Verfahrensbeschreibung | Freigegeben und gültig ab dem Go; externes Gegenlesen bis 31.01.2027.
 
 SR-B12-03 ist nachgeprüft, der Betriebsnachweis zu SR-B14-01 erbracht (19.12.2026).
 
@@ -207,11 +205,11 @@ SR-B12-03 ist nachgeprüft, der Betriebsnachweis zu SR-B14-01 erbracht (19.12.20
 | Entscheid / Handlung | Anleitung |
 | --- | --- |
 | Ein zulässiges Restrisiko mit Datum und Begründung annehmen. | [Spec 13, Requirement 7.6](../../.kiro/specs/13-security-review/requirements.md); [Review, Abschnitt «Weg eines Befunds»](review-2026-12.md) |
-| Über die Anwendung verbleibender Workflow-Patches entscheiden; Workflow-Dateien bleiben in diesem PR unverändert. | [Workflow-Patches](../betrieb/workflow-patches.md) und die dort verlinkten Patch-Dateien |
+| Fünf Workflow-Entscheide nach dem Start mit je einer Empfehlung vorlegen (Entscheid Fabian, 20.12.2026); kein Gate für das Go. | [Workflow-Patches](../betrieb/workflow-patches.md) |
 | Prüfliste Betrieb abnehmen; alle Punkte sind belegt oder durch Entscheid gedeckt. | [Prüfliste Betrieb](pruefliste-betrieb.md) |
 | Passive ZAP-Baseline am 16.12.2026 vollständig ausgeführt und bewertet; S01 am 20.12.2026 bestanden. | [ZAP-Anleitung](../betrieb/zap-baseline-staging.md) |
-| Verschobene Nachweise zur Restore-Probe auf Stufe B vor 31.8 erbringen. | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
-| Golden-Lauf zu SR-B7-Z3 veranlassen und Ergebnis geschützt nachweisen. | [Spec 13, Aufgabe 43.7](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |
+| Restore-Probe auf Stufe B am 20.12.2026 bestanden; A13 durch Entscheid gedeckt. | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
+| Golden-Lauf vom 18.12.2026 abgenommen (19.12.2026). | [Spec 14, Aufgabe 47.11](../../.kiro/specs/14-qr-rechnung/tasks.md) |
 | Bewusste Annahme der fehlenden unabhängigen Freigabe auf `main` als mittleres Restrisiko beachten: Entscheid Fabian vom 12.12.2026, bereits getroffen. | [Abschlussbericht, Restrisiken](abschlussbericht-2026-12.md#restrisiken) |
 | Pentest nach dem Start bis Ende März 2027 durchführen; getrennte Testinstanz, externen Prüfer und Umfang festlegen. | [Spec 13, Aufgabe 45.4](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |
 | Bericht freigeben und 44.7 im Go/No-go festhalten; echte Belege bleiben bis zur gesonderten Freigabe ausgeschlossen. | [Spec 13, Requirement 8.2–8.3](../../.kiro/specs/13-security-review/requirements.md); [Go/No-go 18.12.](../betrieb/go-no-go-18-12.md); [Checkliste echte Belege](../betrieb/start-echtbelege.md) |
@@ -233,14 +231,14 @@ aktiven Penetrationstest. Für echte Belege gelten die gesonderte Freigabe und d
 
 ## Abschlussbericht
 
-Der zu vervollständigende [Abschlussbericht 2026-12](abschlussbericht-2026-12.md)
+Der [Abschlussbericht 2026-12](abschlussbericht-2026-12.md)
 ist die Grundlage für Fabians Freigabe.
 
-## Empfehlung (Entwurf)
+## Empfehlung
 
-«Aus Sicht der Prüfung spricht nach Abnahme der Prüfliste und Freigabe dieses Berichts nichts
-gegen das Go; die befristet angenommenen Restrisiken und Nacharbeiten bis 31.01. und
-31.03.2027 sind aufgeführt.»
+Die Bedingungen der Abnahme nach Requirement 8.2 sind erfüllt oder durch Entscheide Fabians gedeckt. Aus Sicht der Prüfung spricht nach Abnahme der Prüfliste und Freigabe dieses Berichts nichts gegen das Go 31.8. Die befristet angenommenen Restrisiken und die Nacharbeiten bis 31.01.2027 und 31.03.2027 sind in den Abschnitten «Restrisiken» und «Nacharbeiten mit Frist» des [Abschlussberichts](abschlussbericht-2026-12.md) aufgeführt.
 
 Die Abnahme der Prüfliste, die Freigabe dieses Berichts und der Entscheid über das Go für
 echte Belege bleiben offen für Fabian.
+
+44.6 wartet auf Fabians gesonderten Entscheid zu SR-A426-03.
