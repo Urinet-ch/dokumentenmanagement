@@ -5,12 +5,14 @@ import ch.urinet.archiv.benutzer.application.StepUp;
 import ch.urinet.archiv.benutzer.adapter.out.stepup.StepUpMitAuthTime;
 import ch.urinet.archiv.benutzer.adapter.out.persistence.JdbcVerwaltungGrenzen;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.agroal.api.AgroalDataSource;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -48,6 +50,7 @@ class MandantEinstellungenResourceTest {
     @Inject MandantEinstellungen einstellungen;
     @Inject KonfigurationLesen konfiguration;
     @Inject StepUp stepUp;
+    @Inject MeterRegistry registry;
     private VerwaltungGrenzen urspruenglicheGrenzen;
 
     @Test
@@ -138,6 +141,33 @@ class MandantEinstellungenResourceTest {
     @AfterEach
     void grenzenWiederherstellen() {
         QuarkusMock.installMockForType(urspruenglicheGrenzen, VerwaltungGrenzen.class);
+    }
+
+    @Test
+    void klassenspezifischerMapperZaehltAblehnungEinmal() throws Exception {
+        if (!imRegister("urinet")) {
+            provisionierung.anlegen("urinet", null, null);
+        }
+        String inhaber = Testanmeldung.token("inhaber-urinet");
+        Response vorher = given().auth().oauth2(inhaber).get(PFAD);
+        assertThat(vorher.statusCode()).isEqualTo(200);
+        float aktuell = vorher.jsonPath().getFloat(
+                "katalog.find { it.schluessel == 'stapel.leerSchwelleProzent' }.aktuellerWert");
+        String neuerWert = aktuell == 0.75f ? "0.5" : "0.75";
+        QuarkusMock.installMockForType(new JdbcVerwaltungGrenzen(null, null, 1, 1, 1, 1) {
+            @Override
+            public void pruefen(String akteur, Art art, UUID ziel) {
+                throw new ZuVieleAnfragen(ZuVieleAnfragen.Grund.VERWALTUNG, 5);
+            }
+        }, VerwaltungGrenzen.class);
+        var zaehler = registry.get("archiv.anfragelimit.abgelehnt").tag("grund", "VERWALTUNG").counter();
+        double stand = zaehler.count();
+        Response antwort = patch(inhaber, vorher.getHeader("ETag"),
+                "{\"stapel\":{\"leerSchwelleProzent\":" + neuerWert + "}}");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(429);
+        assertThat(antwort.jsonPath().getString("grund")).isEqualTo("VERWALTUNG");
+        assertThat(antwort.getHeader("ETag")).isEqualTo(vorher.getHeader("ETag"));
+        assertThat(zaehler.count()).isEqualTo(stand + 1);
     }
 
     @Test

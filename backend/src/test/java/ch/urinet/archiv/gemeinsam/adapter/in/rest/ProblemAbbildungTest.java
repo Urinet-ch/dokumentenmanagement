@@ -116,6 +116,18 @@ class ProblemAbbildungTest {
     }
 
     @Test
+    void budgetAblehnungWirdEinmalGezaehlt() {
+        var zaehler = registry.get(AnfragelimitEreignisMelder.METRIK).tag("grund", "BUDGET").counter();
+        assertThat(zaehler.count()).isZero();
+        try (Response antwort = abbildung.fachFehler(
+                new ch.urinet.archiv.gemeinsam.domain.FachFehler(Fehlercode.BUDGET))) {
+            assertThat(antwort.getStatus()).isEqualTo(429);
+            assertThat(antwort.getHeaderString("Retry-After")).isNull();
+        }
+        assertThat(zaehler.count()).isEqualTo(1);
+    }
+
+    @Test
     void anfragelimitMeldungenSindJeGrundGedrosselt() {
         AnfragelimitEreignisMelder melder = new AnfragelimitEreignisMelder(new SimpleMeterRegistry());
         try (LogMitschnitt log = LogMitschnitt.starten()) {

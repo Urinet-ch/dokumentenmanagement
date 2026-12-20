@@ -4,6 +4,7 @@ import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.application.UnbekannteSchluesselIdMeldung;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
@@ -15,6 +16,7 @@ import java.util.Optional;
 
 /** Zählt fehlgeschlagene Prüfungen unbekannter IDs ohne ID-Tag. */
 @ApplicationScoped
+@Startup
 public class MicrometerUnbekannteSchluesselIdMeldung implements UnbekannteSchluesselIdMeldung {
 
     static final String METRIK = "archiv.schluessel.pruefung.unbekannt";

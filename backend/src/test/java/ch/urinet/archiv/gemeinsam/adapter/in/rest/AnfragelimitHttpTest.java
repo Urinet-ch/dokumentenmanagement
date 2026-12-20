@@ -39,7 +39,7 @@ class AnfragelimitHttpTest {
     void startreihenUndSchluesselpruefung() {
         var reihen = registry.find("archiv.anfragelimit.abgelehnt").counters();
         Set<String> gruende = Stream.concat(Stream.of(ZuVieleAnfragen.Grund.values()).map(Enum::name),
-                Stream.of("UEBERLASTET")).collect(Collectors.toSet());
+                Stream.of("UEBERLASTET", "BUDGET")).collect(Collectors.toSet());
         assertThat(reihen).hasSize(gruende.size());
         assertThat(reihen).allSatisfy(zaehler -> {
             assertThat(zaehler.count()).isZero();
@@ -47,6 +47,8 @@ class AnfragelimitHttpTest {
             assertThat(zaehler.getId().getTag("grund")).isIn(gruende);
         });
         assertThat(registry.get("archiv.verweigerung.nicht.protokolliert").counter().count()).isZero();
+        assertThat(registry.get("archiv.schluessel.pruefung.unbekannt").counter().count()).isZero();
+        assertThat(registry.get("archiv.oeffentlicher_chat.nutzung_schreibfehler").counter().count()).isZero();
         var webseite = registry.get("archiv.webseite.grenze.abgelehnt").counters();
         assertThat(webseite).hasSize(3).allSatisfy(zaehler -> {
             assertThat(zaehler.count()).isZero();
@@ -55,7 +57,9 @@ class AnfragelimitHttpTest {
         });
         String metriken = given().when().get("/q/metrics").then().statusCode(200).extract().asString();
         assertThat(metriken).contains("archiv_anfragelimit_abgelehnt_total",
-                "archiv_verweigerung_nicht_protokolliert_total", "archiv_webseite_grenze_abgelehnt_total");
+                "archiv_verweigerung_nicht_protokolliert_total", "archiv_webseite_grenze_abgelehnt_total",
+                "archiv_schluessel_pruefung_unbekannt_total",
+                "archiv_oeffentlicher_chat_nutzung_schreibfehler_total");
 
         SecureRandom zufall = new SecureRandom();
         given().auth().oauth2(ApiToken.neu(zufall).text())
