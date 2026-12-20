@@ -194,7 +194,7 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
 - B13-P5 | Zugangsumfang der Probe | Stufe nicht festgelegt | Geprüft 20.12.2026; Restrisiko gemäss Entscheid vom 03.12.2026 angenommen, siehe ADR-008.
 - A13 | Wiederaufbau auf neuer VPS | Stufe nicht festgelegt | Lokale Probe mit synthetischen Daten bestanden und für das Go ausreichend (Fabian, 20.12.2026); Beschreibung bis 31.01.2027, Probe auf einer neuen VPS bis 31.03.2027.
 - Automatische Analyse (42.6) | Meldungen der Images | Befristet angenommen (Fabian, 19. und 20.12.2026); Liste nur privat; Überprüfung bei jedem Lauf, spätestens 31.03.2027.
-- SR-B6-01 | Eine zugelassene Absenderadresse ausserhalb der eigenen Domains für den privaten Mandanten; Absenderprüfung unverändert (Fabian, 19.12.2026).
+- SR-B6-01 | Eine Ausnahme in der Zulassungsliste des privaten Mandanten; angenommen (Fabian, 19.12.2026); Absenderprüfung unverändert.
 - 45.4 und 45.6 | Externer Penetrationstest und weitere Nachweise | Nach dem Start bis 31.03.2027.
 - Verfahrensbeschreibung | Freigegeben und gültig ab dem Go; externes Gegenlesen bis 31.01.2027.
 

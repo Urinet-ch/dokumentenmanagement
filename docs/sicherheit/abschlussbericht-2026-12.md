@@ -253,7 +253,7 @@ Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichti
 
 Die lokale dynamische Prüfung ist auf einem älteren Stand dokumentiert (44.1). Die passive
 Staging-Baseline lief am 16.12.2026 ohne FAIL und ohne neuen Sicherheitsbefund
-([Review-Bericht](review-2026-12.md#dynamische-prüfung)); die Abnahme der Betriebsprüfung bleibt offen (44.4);
+([Review-Bericht](review-2026-12.md#dynamische-prüfung)); die Prüfliste Betrieb ist am 20.12.2026 durch Fabian abgenommen (44.4);
 eine erneute Prüfung auf dem Basis-Commit ist nicht belegt.
 
 Der aktive externe Penetrationstest (45.4) ist offen. Er folgt nach dem Start bis 31.03.2027 auf einer getrennten Testinstanz mit einem menschlichen externen Prüfer (Entscheid Fabian, 19.12.2026). Die Voraussetzung, dass alle Hoch-Befunde behoben sind, ist erfüllt, einschliesslich der beiden Hoch-Punkte des Infrastruktur-Reviews. Anbieter, Umfang und Kosten wählt Fabian; der Test liegt vor dem Gate Phase 3.
@@ -279,7 +279,7 @@ Der aktive externe Penetrationstest (45.4) ist offen. Er folgt nach dem Start bi
 | SR-B14-03 und SR-B14-04 | tief; Teil im Archiv nachgeprüft; Überwachung nach dem Start (Fabian, 20.12.2026); Aufgaben 46.164 und 46.165. |
 | A13 | Wiederaufbau auf neuer VPS; Stufe nicht festgelegt; lokale Probe mit synthetischen Daten bestanden und für das Go ausreichend (Fabian, 20.12.2026); Beschreibung des Wegs bis 31.01.2027, Probe auf einer neuen VPS bis 31.03.2027. |
 | Automatische Analyse (42.6) | Nicht behebbare oder nicht erreichbare Meldungen der Images; befristet angenommen (Fabian, 19. und 20.12.2026); Liste nur privat; Überprüfung bei jedem Lauf, spätestens 31.03.2027. |
-| SR-B6-01 | Eine zugelassene Absenderadresse ausserhalb der eigenen Domains für den privaten Mandanten; Absenderprüfung unverändert (Fabian, 19.12.2026). |
+| SR-B6-01 | Eine Ausnahme in der Zulassungsliste des privaten Mandanten; angenommen (Fabian, 19.12.2026); Absenderprüfung unverändert. |
 | Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; auf Staging am 16.12.2026 unverändert gemeldet, keine neue Stufe. |
 
 Die befristeten Annahmen zu SR-B13-02 und SR-B13-05 sind mit den Nachprüfungen vom
