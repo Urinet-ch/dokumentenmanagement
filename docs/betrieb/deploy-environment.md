@@ -7,7 +7,7 @@
    hinterlegen; Werte aus der dafür vorgesehenen sicheren Quelle übernehmen, nicht in
    Dateien, Protokolle oder Kommentare schreiben. GitHub zeigt vorhandene Secret-Werte
    nicht erneut an.
-2. Schutzregeln für `main` und die vorgesehenen Release-Tags setzen und, soweit im
+2. Schutzregel nur für `main` setzen (keine Tags, Entscheid Fabian 20.12.2026) und, soweit im
    GitHub-Tarif verfügbar, erforderliche Freigaben durch berechtigte Personen aktivieren.
    Verfügbarkeit und Wirkung der Regeln vor der Anwendung prüfen; nicht verfügbare
    Regeln als offen festhalten. Die bestehenden Repository-Variablen bleiben erhalten:
