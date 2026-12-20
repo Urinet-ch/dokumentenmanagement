@@ -1,6 +1,7 @@
 package ch.urinet.archiv.dokument.adapter.in.rest;
 
 import ch.urinet.archiv.dokument.application.UploadKontingent;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.WebseitenPfade;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
@@ -30,21 +31,26 @@ import java.util.Optional;
 @ApplicationScoped
 public class UploadKontingentRoute {
 
-    static final String PFAD = "^(?:/api/v1/(?:dokumente(?:/generator)?|importe/crm|wissensentwuerfe/import)"
-            + "|/public/v1/erfassung/dokumente)/?$";
-
     private final UploadKontingent kontingent;
+    private final UploadPlatz platz;
     private final long maxAnfrageBytes;
+    private final String webseitenPfadIntern;
+    private final String pfad;
 
     @Inject
-    public UploadKontingentRoute(UploadKontingent kontingent,
-                                 @ConfigProperty(name = "archiv.upload.max-anfrage") MemorySize maxAnfrage) {
+    public UploadKontingentRoute(UploadKontingent kontingent, UploadPlatz platz,
+                                 @ConfigProperty(name = "archiv.upload.max-anfrage") MemorySize maxAnfrage,
+                                 @ConfigProperty(name = "quarkus.rest.path") String restPfad) {
         this.kontingent = kontingent;
+        this.platz = platz;
         this.maxAnfrageBytes = maxAnfrage.asLongValue();
+        this.webseitenPfadIntern = WebseitenPfade.intern(restPfad, WebseitenPfade.ERFASSUNG_DOKUMENTE);
+        this.pfad = "^(?:/api/v1/(?:dokumente(?:/generator)?|importe/crm|wissensentwuerfe/import)"
+                + "|" + WebseitenPfade.ERFASSUNG_DOKUMENTE + "|" + webseitenPfadIntern + ")/?$";
     }
 
     void einrichten(@Observes Router router) {
-        router.postWithRegex(PFAD).order(RouteConstants.ROUTE_ORDER_UPLOAD_LIMIT - 1).handler(this::pruefen);
+        router.postWithRegex(pfad).order(RouteConstants.ROUTE_ORDER_UPLOAD_LIMIT - 1).handler(this::pruefen);
     }
 
     void pruefen(RoutingContext kontext) {
@@ -72,15 +78,34 @@ public class UploadKontingentRoute {
             kontext.fail(new FachFehler(Fehlercode.MANDANT_FEHLT));
             return;
         }
+        long platzbedarf = bodyGroesse(kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH), maxAnfrageBytes);
+        kontext.vertx().executeBlocking(() -> {
+            platz.pruefen(platzbedarf);
+            return null;
+        }).onComplete(ergebnis -> {
+            if (ergebnis.failed()) {
+                kontext.request().pause();
+                kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
+                        .endHandler(ende -> kontext.request().connection().close());
+                kontext.fail(ergebnis.cause());
+            } else {
+                kontingentPruefen(kontext, angemeldet, benutzer, mandant.get());
+            }
+        });
+    }
+
+    private void kontingentPruefen(RoutingContext kontext, SecurityIdentity angemeldet, String benutzer,
+                                  String mandant) {
         try {
             long bytes = bodyGroesse(kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH),
                     maxReservierung(kontingent.bytesJeFenster(), maxAnfrageBytes));
-            if (kontext.request().path().equals("/public/v1/erfassung/dokumente")) {
-                kontingent.pruefenBytes(mandant.get(), benutzer, bytes);
+            if (kontext.normalizedPath().replaceAll("/+$", "").equals(webseitenPfadIntern)
+                    || kontext.normalizedPath().replaceAll("/+$", "").equals(WebseitenPfade.ERFASSUNG_DOKUMENTE)) {
+                kontingent.pruefenBytes(mandant, benutzer, bytes);
             } else if (angemeldet.getAttribute(TokenIdentitaet.SCOPE) == ApiTokenScope.IMPORT) {
-                kontingent.pruefenImport(mandant.get(), benutzer, bytes);
+                kontingent.pruefenImport(mandant, benutzer, bytes);
             } else {
-                kontingent.pruefen(mandant.get(), benutzer, bytes);
+                kontingent.pruefen(mandant, benutzer, bytes);
             }
         } catch (ZuVieleAnfragen fehler) {
             kontext.request().pause();

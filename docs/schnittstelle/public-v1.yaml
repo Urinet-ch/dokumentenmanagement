@@ -610,6 +610,7 @@ paths:
       description: |
         Nimmt genau eine Datei als Multipart-Teil `datei`, die Pflichtreferenz `referenz` und optional `hinweis` an.
         URLs und weitere Teile sind unzulässig. Der Dateiname wird weder gespeichert noch ausgegeben.
+        Bei ungenügendem temporärem Speicherplatz antwortet das Archiv mit 503 `SPEICHERPLATZ_FEHLT`.
       parameters:
       - name: X-Archiv-Bearbeiter
         in: header

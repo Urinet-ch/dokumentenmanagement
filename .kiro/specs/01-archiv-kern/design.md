@@ -2064,7 +2064,12 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
 | 502 | `IDENTITAETSDIENST_FEHLER` | unerwartete 4xx-Antwort des Keycloak-Dienstkontos, insbesondere 401 oder 403 (Spec 06, Req 5.6); Antwort und Log enthalten keine Meldung von Keycloak |
 | 503 | `IDENTITAETSDIENST_NICHT_ERREICHBAR` | Keycloak nicht erreichbar, Zeitgrenze überschritten, 5xx oder Schutzschalter offen (Spec 06, Req 5.5, 5.6); mit `Retry-After: 1` |
 | 503 | `UEBERLASTET` | kein Platz für eine Token-Prüfung innerhalb von `archiv.api-token.wartezeit`; mit `Retry-After: 1` |
+| 503 | `SPEICHERPLATZ_FEHLT` | Upload-Speicherplatz oder konfigurierte Reserve nicht verfügbar |
 | 503 | `SPEICHER_NICHT_ERREICHBAR` | Object Storage beim Upload oder beim Öffnen einer Datei für den Stream der Webseiten-Schnittstelle (Spec 03, Req 13) nicht erreichbar, mit `Retry-After` |
+
+SR-B5-Z3 und SR-B5-05 (Stufe tief): Vor einem Upload prüft das Archiv den freien Platz im temporären
+Upload-Verzeichnis einschliesslich `archiv.upload.platzreserve` (Standard 1 GiB). Die Stapelvorschau belegt den
+Renderplatz vor dem Kopieren des Originals und rendert ausserhalb der Datenbanktransaktion.
 
 - PostgreSQL-Sperrkonflikte mit SQLState `40P01` (Deadlock) oder `55P03` (`lock_timeout`) werden an allen Endpunkten als 409 `STATUS_KONFLIKT` ausgegeben; der Server wiederholt die Transaktion nicht. Die Abbildung steht im zentralen Mapper (Log: Klasse und SQLState auf INFO, keine Meldungen). Nachweis zu Req 17.12 und 17.16: `SperrkonfliktAbbildungTest` führt Zusammenführen (`POST /kontakte/{id}/zusammenfuehren`: Kontakte, dann Dokumente) und Ändern des Partners (`PATCH /dokumente/{id}`: Dokument, dann Kontakt `for share`) über die echten Endpunkte gegeneinander; ohne den Mapper endet der Lauf mit 500.
 

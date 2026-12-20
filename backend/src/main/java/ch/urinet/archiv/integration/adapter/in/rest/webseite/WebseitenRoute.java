@@ -1,6 +1,7 @@
 package ch.urinet.archiv.integration.adapter.in.rest.webseite;
 
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAntwort;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.WebseitenPfade;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.integration.domain.webseite.Abkuendigung;
 import ch.urinet.archiv.integration.domain.webseite.Hauptversion;
@@ -122,7 +123,7 @@ public class WebseitenRoute {
         } else if (unter(pfad, Hauptversion.PRAEFIX)) {
             kontext.put(AEUSSERER_PFAD, pfad);
             String abfrage = kontext.request().query();
-            kontext.reroute(intern + pfad + (abfrage == null ? "" : "?" + abfrage));
+            kontext.reroute(WebseitenPfade.intern(intern, pfad) + (abfrage == null ? "" : "?" + abfrage));
         } else {
             kontext.next();
         }

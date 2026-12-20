@@ -24,7 +24,6 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.transaction.Transactional;
 import io.quarkus.security.identity.SecurityIdentity;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
@@ -144,7 +143,6 @@ public class StapelResource {
     @Produces(VORSCHAU)
     @ErfordertAktion(Aktion.A25)
     @RolesAllowed({"inhaber", "treuhaender", "geschaeftsstelle"})
-    @Transactional
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN, manuell = true)
     @Operation(summary = "Eine Originalseite als PNG mit 72 dpi anzeigen", description = "Erfordert Recht A25.")
     @APIResponse(responseCode = "200", description = "PNG-Seitenvorschau",
@@ -161,10 +159,11 @@ public class StapelResource {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Seitenvorschau wurde unterbrochen", e);
         }
-        protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer.id()), Optional.of(benutzer.rolle().name()),
+        io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().run(() -> protokoll.schreiben(
+                new ZugriffEintrag(Optional.of(benutzer.id()), Optional.of(benutzer.rolle().name()),
                 ProtokollAktion.ANZEIGEN, Optional.ofNullable(vorschau.dokumentId()),
                 IpAdresse.aus(anfrage.getHeader("X-Real-Ip")),
-                ProtokollDetails.stapel(id)));
+                ProtokollDetails.stapel(id))));
         return Response.ok(vorschau.bild(), VORSCHAU).header("Cache-Control", "no-store").build();
     }
 
