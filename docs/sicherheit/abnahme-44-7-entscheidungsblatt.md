@@ -5,7 +5,7 @@ Entscheidungsgrundlage, keine Abnahme und kein Betriebsnachweis.
 
 **Entscheid Fabian vom 16.12.2026:** Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des
 Abschlussberichts blockieren den Wechsel nicht mehr. Sie bleiben vor den ersten echten Belegen
-und dem gesonderten Go 31.8 erforderlich; die Nachweise und der Taskhaken sind offen.
+und dem gesonderten Go 31.8 erforderlich; die Abnahme und der Taskhaken sind offen.
 
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12.
 ohne echte Belege; echte Eingänge und Kopien echter Belege bleiben ausgeschlossen.
@@ -42,6 +42,14 @@ Prüflauf mit 0 Abweichungen. A13: lokale Probe mit synthetischen Daten bestande
 Fabian entschied am 20.12.2026, dass sie für das Go genügt. Den Weg auf eine neue VPS bis
 31.01.2027 beschreiben; eine Probe auf einer echten neuen VPS folgt bis 31.03.2027. Die
 [Nachweise](../abnahme/restore-probe-nachweise.md) sind verlinkt.
+
+**Prüfliste Betrieb, 20.12.2026:** A09 und S01 bestanden; P-B11-03 lesend durch Claude
+geprüft, ohne Abweichung. P-B11-09: Belegung deutlich unter 80 %, Alarmschwelle 80 % im
+Monitoring aktiv. A14: Notfallunterlagen laut Fabian bereitgestellt, versiegelt und versorgt,
+ohne privaten Probe-Schlüssel; nicht durch Claude geprüft. P-B11-05: Ablage, Berechtigungen
+und Bereinigung ohne Abweichung; Verschlüsselung des Datenträgers nicht belegt, Restrisiko
+angenommen bis 31.03.2027 (Fabian, 20.12.2026). P-B11-06 bleibt offen: eine Einstellung
+wird vor dem Go angepasst. Einzelheiten: [Prüfliste](pruefliste-betrieb.md).
 
 ## Befundübersicht
 
@@ -185,10 +193,11 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
 - SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026).
 - SR-B13-03: angenommen bis zur ersten Löschung echter Daten; bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten (Fabian, 19.12.2026; Verfahrensentwurf PR #1291).
 - SR-B13-02 und SR-B13-05: am 15.12.2026 nachgeprüft; die befristeten Annahmen sind damit entfallen.
-- P-B11-06 | Identitätsverwaltung | Stufe nicht festgelegt | Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen.
+- P-B11-05 | Geheimnisdateien | Stufe nicht festgelegt | Verschlüsselung des Datenträgers nicht belegt; Restrisiko angenommen bis 31.03.2027 (Fabian, 20.12.2026).
+- P-B11-06 | Identitätsverwaltung | Stufe nicht festgelegt | Geprüft 20.12.2026; Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; eine Einstellung wird vor dem Go angepasst.
 - SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026).
-- A08 | Object-Storage-Berechtigungen | Stufe nicht festgelegt | Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start; Prüfung offen.
-- B13-P5 | Zugangsumfang der Probe | Stufe nicht festgelegt | Entscheid vom 03.12.2026, siehe ADR-008; Prüfung offen.
+- A08 | Object-Storage-Berechtigungen | Stufe nicht festgelegt | Laut Fabian geprüft und am 20.12.2026 lesend bestätigt; Restrisiko angenommen bis 31.03.2027 (Fabian, 19.12.2026); Anbieter-Auskunft folgt nach dem Start.
+- B13-P5 | Zugangsumfang der Probe | Stufe nicht festgelegt | Geprüft 20.12.2026; Restrisiko gemäss Entscheid vom 03.12.2026 angenommen, siehe ADR-008.
 
 SR-B12-03 ist nachgeprüft, der Betriebsnachweis zu SR-B14-01 erbracht (19.12.2026).
 
@@ -199,7 +208,7 @@ SR-B12-03 ist nachgeprüft, der Betriebsnachweis zu SR-B14-01 erbracht (19.12.20
 | Ein zulässiges Restrisiko mit Datum und Begründung annehmen. | [Spec 13, Requirement 7.6](../../.kiro/specs/13-security-review/requirements.md); [Review, Abschnitt «Weg eines Befunds»](review-2026-12.md) |
 | Über die Anwendung verbleibender Workflow-Patches entscheiden; Workflow-Dateien bleiben in diesem PR unverändert. | [Workflow-Patches](../betrieb/workflow-patches.md) und die dort verlinkten Patch-Dateien |
 | Prüfliste Betrieb vollständig ausführen und Abweichungen als offen behandeln. | [Prüfliste Betrieb](pruefliste-betrieb.md) |
-| Passive ZAP-Baseline: am 16.12.2026 ausgeführt; verbleibende Betriebsprüfung abschliessen. | [ZAP-Anleitung](../betrieb/zap-baseline-staging.md) |
+| Passive ZAP-Baseline am 16.12.2026 vollständig ausgeführt und bewertet; S01 am 20.12.2026 bestanden. | [ZAP-Anleitung](../betrieb/zap-baseline-staging.md) |
 | Verschobene Nachweise zur Restore-Probe auf Stufe B vor 31.8 erbringen. | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | Golden-Lauf zu SR-B7-Z3 veranlassen und Ergebnis geschützt nachweisen. | [Spec 13, Aufgabe 43.7](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |
 | Bewusste Annahme der fehlenden unabhängigen Freigabe auf `main` als mittleres Restrisiko beachten: Entscheid Fabian vom 12.12.2026, bereits getroffen. | [Abschlussbericht, Restrisiken](abschlussbericht-2026-12.md#restrisiken) |

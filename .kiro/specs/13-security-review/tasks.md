@@ -214,7 +214,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 - [ ] 44.4 Prüfliste Betrieb ausführen, ZAP-Baseline gegen Staging [Fabian]
   - Auf der VPS, im Infra-Repo und gegen Staging; passive ZAP-Baseline im Wartungsfenster nach
     `docs/betrieb/zap-baseline-staging.md`; Resultate in der Prüfliste, Abweichungen als Befunde im Bericht.
-  - Teilnachweise bis 19.12.2026 in `docs/sicherheit/pruefliste-betrieb.md`; passive Baseline am 16.12. dokumentiert.
+  - Ergebnisse bis 20.12.2026 in `docs/sicherheit/pruefliste-betrieb.md`; S01 bestanden, passive Baseline vom 16.12. vollständig und bewertet. P-B11-06 bleibt offen: eine Einstellung wird vor dem Go angepasst.
     Offen bleiben die vollständige Prüfung samt geschützten Nachweisen und Fabians Abnahme.
   - _Anforderungen: 5.3, 6.1_
   - _Abhängig von: 44.3_

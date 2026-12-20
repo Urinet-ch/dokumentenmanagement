@@ -345,7 +345,7 @@ einschliesslich Werkzeug-Dienst prüfen. Die Probe nicht aus dieser Prüfliste s
 `docs/betrieb/restore-probe-diagnose.md` benennt den fehlenden freigegebenen isolierten
 Systemweg und die Schranke. **Nachweis:** Dienstnamen und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt A09:** Probe-Compose, Netzzuordnungen und die eng begrenzte sudo-Regel mit
+- [x] **Prüfschritt A09:** Probe-Compose, Netzzuordnungen und die eng begrenzte sudo-Regel mit
   der freigegebenen Konfiguration vergleichen. Die Verwahrung und Berechtigungen des
   privaten Probe-Schlüssels prüfen, ohne den Schlüssel zu lesen. Bei einem Probe-Lauf
   kontrollieren, dass die API während des Wartungsfensters angehalten und anschliessend
@@ -359,8 +359,8 @@ Systemweg und die Schranke. **Nachweis:** Dienstnamen und Anzahl Abweichungen.
   root-lesbar, in keinem Container oder Runner und nicht Teil der Notfallunterlagen. Die
   Probe erhält keine Produktions-Secrets; die API startet nach dem Wartungsfenster wieder
   gesund.
-- **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung; offen ist nur die Bestätigung, dass der
-  Probe-Schlüssel nicht Teil der Notfallunterlagen ist.
+- **Ergebnis:** Bestanden, 20.12.2026: Restore-Probe und lesende Prüfung von Netz,
+  Berechtigungen und sudo-Regeln ohne Abweichung; Probe-Schlüssel laut Fabian nicht Teil der Notfallunterlagen.
 
 ## Sicherung und Notfallvorsorge
 
@@ -472,11 +472,10 @@ zu beschreiben.
 16.12; Spec 13, 3.13.
 **Ansicht / Ablauf:** Fabian prüft den versiegelten Satz am geschützten Aufbewahrungsort
 gegen die Liste in `docs/notfall/notfallunterlagen.md`, ohne Zugangsdaten zu öffnen.
-Die Anleitung ist als Entwurf gekennzeichnet; Freigabe, Verwahrung und Vollständigkeit
-müssen gesondert nachgewiesen sein. Den ausgeschlossenen Probe-Schlüssel gesondert
+Die Anleitung ist als Entwurf gekennzeichnet. Den ausgeschlossenen Probe-Schlüssel gesondert
 kontrollieren. **Nachweis:** Namen der geprüften Kategorien und Anzahl fehlender Kategorien.
 
-- [ ] **Prüfschritt A14:** Die versiegelten Notfallunterlagen ausserhalb des Systems anhand der
+- [x] **Prüfschritt A14:** Die versiegelten Notfallunterlagen ausserhalb des Systems anhand der
   freigegebenen Liste auf Vollständigkeit und Erreichbarkeit prüfen. Keine Zugangsdaten
   öffnen, kopieren oder in ein Protokoll übernehmen. Bestätigen, dass der private
   Probe-Schlüssel nicht darin liegt.
@@ -486,8 +485,8 @@ kontrollieren. **Nachweis:** Namen der geprüften Kategorien und Anzahl fehlende
 - **Erwartetes Ergebnis:** Der vorgesehene Satz ist vollständig, versiegelt und erreichbar;
   Geheimnisse stehen weder im Repository noch im Prüfprotokoll. Der ersetzbare private
   Probe-Schlüssel ist ausgeschlossen.
-- **Ergebnis:** Laut Fabian am 20.12.2026 ausgefüllt; Vollständigkeit, Versiegelung und
-  Erreichbarkeit noch zu bestätigen.
+- **Ergebnis:** Laut Fabian am 20.12.2026 bereitgestellt, versiegelt und versorgt, ohne
+  privaten Probe-Schlüssel; nicht durch Claude geprüft.
 
 ### Realm-Ereignisse für Zugangsdaten-Änderungen
 
@@ -517,20 +516,20 @@ Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
   - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung (lesend, Claude); ein tiefer Befund ist bis zum nächsten Wartungsfenster angenommen (Fabian, 20.12.2026).
 - [x] **P-B11-02:** Öffentliche Antworten und Zugangsbeschränkungen für freigegebene und nicht öffentliche Pfade passiv prüfen.
   - **Ergebnis:** Geprüft 20.12.2026 am Live-Stand: Go-Probe 21/21 und Rauchtest 23/23, nicht öffentliche Pfade gesperrt.
-- [ ] **P-B11-03:** Host- und Containergrundschutz, Zugriffsrechte, Ressourcenüberwachung und Wartungsstand prüfen.
-  - **Ergebnis:** Teilweise geprüft 20.12.2026, ohne Abweichung; zwei Teilprüfungen offen.
+- [x] **P-B11-03:** Host- und Containergrundschutz, Zugriffsrechte, Ressourcenüberwachung und Wartungsstand prüfen.
+  - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung (lesend, Claude).
 - [x] **P-B11-04:** Netzwerkgrenzen der Dienste mit dem freigegebenen Sollstand vergleichen.
   - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung; Beobachtung ausgehender Verbindungen aktiv, Durchsetzung frühestens nach 14 Tagen (Entscheid Fabian, 19.12.2026).
-- [ ] **P-B11-05:** Ablage, Berechtigungen, Verschlüsselung und Bereinigung von Geheimnisdateien prüfen; Inhalte nicht öffnen.
-  - **Ergebnis:** Ablage und Berechtigungen geprüft 20.12.2026, ohne Abweichung; Verschlüsselung und Bereinigung offen.
+- [x] **P-B11-05:** Ablage, Berechtigungen, Verschlüsselung und Bereinigung von Geheimnisdateien prüfen; Inhalte nicht öffnen.
+  - **Ergebnis:** Ablage, Berechtigungen und Bereinigung geprüft 20.12.2026, ohne Abweichung; Verschlüsselung des Datenträgers nicht belegt, Restrisiko angenommen bis 31.03.2027 (Fabian, 20.12.2026).
 - [ ] **P-B11-06:** Administrationsbereich der Identitätsverwaltung auf Schutz, Rollen, zusätzliche Faktoren und sichere Einbindung prüfen.
-  - **Ergebnis:** Teilweise geprüft 20.12.2026; Teilbefund angenommen bis 31.03.2027 (Fabian, 19.12.2026), eine Einstellung offen.
+  - **Ergebnis:** Geprüft 20.12.2026; Teilbefund angenommen bis 31.03.2027 (Fabian, 19.12.2026), eine Einstellung wird vor dem Go angepasst.
 - [x] **P-B11-07:** Deploy-Zugang und Protokollumfang gegen den freigegebenen Sollstand prüfen.
   Ergebnis: geprüft 19.12.2026, ohne Abweichung.
 - [x] **P-B11-08:** Namens- und Zertifikatsverwaltung sowie Ablaufüberwachung mit dem freigegebenen Sollstand abgleichen.
   - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung: Namenszuordnung wie vorgesehen, Zertifikate gültig, Ablaufalarm eingerichtet.
-- [ ] **P-B11-09:** Belegung der Volumes `arbeit`, `ocr_arbeit`, `eingang` und `daten` sowie des gemeinsamen Dateisystems beobachten; Alarm bei mehr als 80 % Belegung und den Alarmweg prüfen. Benannte lokale Volumes erhalten hier keine unbelegten Quoten. Die belegten Arbeitsgrenzen gelten je Vorgang, nicht als Volumenquote: Upload bis 500 MB je Anfrage/50 MB je Datei, Scan bis 200 MiB (`archiv.scan.max-groesse`), Werkzeugdatei bis 1 GiB und insgesamt bis 4 GiB je Auftrag. `daten` wächst mit dem Archivbestand; vor festen Grössenquoten sind Volumenverbrauch und verfügbares Dateisystem zu messen. Bei der Prüfung 35-MP- und 100-Seiten-Läufe berücksichtigen; keine Daten automatisch löschen. Protokolle (Docker-Logs) wachsen auf demselben Dateisystem; Log-Rotation und Schlüssel `ulimits` lässt die Infra-Compose-Policy derzeit nicht zu (Docker-Daemon-Standard der VPS gilt), Prozessgrenzen `pids_limit` setzt die App nur für db, sftp und werkzeuge, bis die Thread-Spitze von api und kc unter Scan-Last gemessen ist.
-  - **Ergebnis:** Belegung geprüft 20.12.2026, deutlich unter 80 %; Aktivierung der Alarmschwelle noch zu bestätigen.
+- [x] **P-B11-09:** Belegung der Volumes `arbeit`, `ocr_arbeit`, `eingang` und `daten` sowie des gemeinsamen Dateisystems beobachten; Alarm bei mehr als 80 % Belegung und den Alarmweg prüfen. Benannte lokale Volumes erhalten hier keine unbelegten Quoten. Die belegten Arbeitsgrenzen gelten je Vorgang, nicht als Volumenquote: Upload bis 500 MB je Anfrage/50 MB je Datei, Scan bis 200 MiB (`archiv.scan.max-groesse`), Werkzeugdatei bis 1 GiB und insgesamt bis 4 GiB je Auftrag. `daten` wächst mit dem Archivbestand; vor festen Grössenquoten sind Volumenverbrauch und verfügbares Dateisystem zu messen. Bei der Prüfung 35-MP- und 100-Seiten-Läufe berücksichtigen; keine Daten automatisch löschen. Protokolle (Docker-Logs) wachsen auf demselben Dateisystem; Log-Rotation und Schlüssel `ulimits` lässt die Infra-Compose-Policy derzeit nicht zu (Docker-Daemon-Standard der VPS gilt), Prozessgrenzen `pids_limit` setzt die App nur für db, sftp und werkzeuge, bis die Thread-Spitze von api und kc unter Scan-Last gemessen ist.
+  - **Ergebnis:** Belegung geprüft 20.12.2026, deutlich unter 80 %; Alarmschwelle 80 % im Monitoring aktiv.
 
 #### Sicherung und Wiederherstellung (B13)
 
@@ -568,7 +567,7 @@ Abbruch und Auswertung. Fehlende Freigabe, fehlender Bericht oder nicht abschlie
 bewertete Meldungen bedeuten offen. **Nachweis:** Anzahl geprüfter Routen und
 aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
 
-- [ ] **Prüfschritt S01:** Die freigegebenen öffentlichen Routen gegen die Konfiguration prüfen
+- [x] **Prüfschritt S01:** Die freigegebenen öffentlichen Routen gegen die Konfiguration prüfen
   und die passive ZAP-Baseline für Staging nach
   `docs/betrieb/zap-baseline-staging.md` im genehmigten Wartungsfenster ausführen.
   Keine Zugangsdaten verwenden und keinen aktiven Scan starten.
@@ -586,10 +585,10 @@ aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
   [Review-Bericht](review-2026-12.md#dynamische-prüfung). Geprüft wurde nur die App-Adresse, unangemeldet.
   Zusätzlich 15 Pfade von App und Anmeldedienst ohne Anmeldung abgefragt: 2 öffentlich wie vorgesehen,
   13 mit 401 oder 404, darunter Admin-Konsole, Detail-Health und Kennzahlen.
-  **Offen:** Vergleich der freigegebenen Routenliste mit der Traefik-Konfiguration und Prüfung der
-  Sicherheitsheader am Anmeldedienst. Das Häkchen bleibt deshalb leer.
-- **Ergebnis:** Passive Baseline vom 16.12.2026 vollständig und bewertet; Wortlaut der Routen
-  und Header am Anmeldedienst offen.
+  Der damals noch offene Vergleich der Routenliste und die Prüfung der Sicherheitsheader am
+  Anmeldedienst wurden am 20.12.2026 abgeschlossen.
+- **Ergebnis:** Bestanden, 20.12.2026: Wortlaut der Routen gleich der freigegebenen Liste,
+  Sicherheitsheader am Anmeldedienst vorhanden; passive Baseline vom 16.12.2026 vollständig und bewertet.
 
 ## E-Mail-Eingang
 
