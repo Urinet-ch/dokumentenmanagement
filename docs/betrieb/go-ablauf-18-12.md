@@ -23,7 +23,7 @@ angemeldet und je einen Passkey eingerichtet. Die Restore-Probe auf Stufe B best
 Mandanten aus der Zweitkopie; Details und Nachweisgrenzen stehen im
 [Laufprotokoll](./restore-probe-lauf-2026-12.md).
 
-Den Stand der Workflow-Patches und ihre Einordnung für den 18.12. zeigt die [Patchübersicht](./workflow-patches-stand.md).
+Den aktuellen Stand der Workflow-Patches zeigt das [Patchinventar](./workflow-patches.md).
 Die vollständige, quellengeprüfte Reihenfolge für beide Mandanten steht in der
 [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 Die Rückwege und Punkte ohne Wiederkehr je Wechsel- und Go-Schritt stehen in
@@ -57,7 +57,7 @@ Die Rückwege und Punkte ohne Wiederkehr je Wechsel- und Go-Schritt stehen in
 ## Offene Punkte für Fabian
 
 - **Getrennte Freigaben:** Der Go vom 18.12. gilt nur für Stufe B ohne echte Belege; Aufgabe 31.8 bleibt die gesonderte Freigabe vor echten Belegen. Echte Eingänge bleiben bis dahin geschlossen.
-- **Workflow-Patches und Repo-Variablen:** `privater-mandant-workflow.diff` ist laut [Patchübersicht](./workflow-patches-stand.md) übernommen; die nötigen Repo-Variablen (optional, leer = Standard) müssen vor dem Deploy gesetzt sein. Die Übernahme der Patches belegt weder die spätere Einstellung der Variablen noch die Zustellung oder den Scan-Betrieb. Quelle: [Go-Checkliste privater Mandant](./privater-mandant-go.md).
+- **Workflow-Ergänzung und Repo-Variablen:** Die Ergänzung ist laut [Patchinventar](./workflow-patches.md) übernommen; die nötigen Repo-Variablen (optional, leer = Standard) müssen vor dem Deploy gesetzt sein. Die Übernahme belegt weder die spätere Einstellung der Variablen noch die Zustellung oder den Scan-Betrieb. Quelle: [Go-Checkliste privater Mandant](./privater-mandant-go.md).
 - **Mandantenbereitschaft und Protokollnachweise:** Das Prüfkommando kann Keycloak, die Sicherungsliste oder Mailkennzahlen als `NICHT_PRUEFBAR` ausweisen. Die erfolgreiche erste Sicherung und die Monatsbericht-Mails sind belegt; weitere nicht prüfbare Punkte bleiben separat nachzuweisen. Verantwortliche und konkrete, freigegebene Nachweiswege dafür im Wechselprotokoll festhalten. Quellen: [Mandantenbereitschaft prüfen](./mandant-pruefen.md), [Go-Checkliste privater Mandant](./privater-mandant-go.md).
 - **Schlüssel:** Daten- und Manifest-Schlüssel blieben beim Wechsel am 16.12. unverändert; eine Rotation war nicht Teil des Ablaufs. Einen späteren Schlüsselwechsel separat nach dem dokumentierten Verfahren durchführen. Quellen: [Spec 01, Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md), [Datenschlüssel wechseln](./datenschluessel-wechsel.md).
 - **Rollen:** In den Betriebsquellen ist kein Schritt Claude zugewiesen. Keine Zuständigkeit an Claude übertragen, ohne eine Quelle oder Fabians Bestätigung.

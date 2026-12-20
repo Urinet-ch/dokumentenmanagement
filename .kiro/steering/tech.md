@@ -59,8 +59,7 @@ API und Migration erhalten je 1024 MiB / 0.2 CPU und laufen nacheinander; Keyclo
 640 MiB, der getrennte Werkzeug-Dienst seit Entscheid Fabian vom 12.12.2026 1024 MiB / 0.5 CPU.
 Die Compose-Datei deklariert damit 4064 MiB; gleichzeitig laufen höchstens 3040 MiB, weil
 Migration und API nacheinander laufen. Die Spitze entspricht dem geltenden Budget.
-Der Deploy-Workflow prüft noch 2400 MiB; bis zur Übernahme des Patches
-`docs/betrieb/speicherbudget-deploy-workflow.diff` blockiert er diesen Compose-Stand.
+Der Deploy-Workflow prüft das geltende Budget (#1253).
 
 Die Messungen vom 11.12.2026 ergaben Einzelspitzen von 585 MiB API, 347 MiB Keycloak,
 129 MiB DB, 60 MiB SFTP und 196 MiB Werkzeugdienst. Diese Werte wurden nicht gleichzeitig

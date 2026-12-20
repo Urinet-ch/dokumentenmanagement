@@ -28,7 +28,7 @@ public final class SzenarienShards {
 
     public static final String SHARD_3 = "@webseiten-datei-messfall";
 
-    /** Synchron mit der Browser-Matrix im Patch {@code docs/betrieb/ci-beschleunigung-workflow.diff}. */
+    /** Synchron mit der Browser-Matrix im CI-Workflow. */
     public static final String BROWSER_BASIS = "@browser and not @flaky";
     public static final String BROWSER_SHARD_1 = BROWSER_BASIS + " and (@spec-01 or @spec-06)";
     public static final String BROWSER_SHARD_2 = BROWSER_BASIS + " and not (@spec-01 or @spec-06)";

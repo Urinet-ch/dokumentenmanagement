@@ -1,72 +1,56 @@
 # Inventar der Workflow-Patches
 
-Stand: 13.12.2026, Workflow-Basis `37f251959`. Der Status stammt aus
-`python3 tools/pruefe_workflow_patches.py`: erst Einzelprüfung, danach kumulative
-Prüfung in alphabetischer Dateireihenfolge in einem temporären Verzeichnis. Die
-Workflow-Dateien im Worktree bleiben unverändert. «Risiko» meint hier nur
-Änderungs- und Zusammenführungsaufwand, nicht eine Bewertung von Befunden.
-Die Anwendung vom 13.12.2026 ist nachfolgend separat vermerkt; bei reinen
-Einfügungen kann die automatische Prüfung die erneute Anwendbarkeit melden.
+Stand: 20.12.2026, Basis `5f28b9fa`. Die Übersicht ist keine Freigabe zur
+Anwendung. Patches für dieses Repository lassen sich einzeln und kumulativ mit
+`python3 tools/pruefe_workflow_patches.py` prüfen.
 
-| Patch | Zweck | Spec / Kennung | Status | Abhängigkeiten | Empfohlene Reihenfolge | Risiko |
-| --- | --- | --- | --- | --- | --- | --- |
-| `ci-beschleunigung-workflow.diff` | CI-Ablauf anpassen | — (keine direkte Kennung im Patch) | Konflikt: aktueller Stand | Aktueller CI-Stand | Zurückstellen; auf aktuelle CI-Version neu erstellen und erneut prüfen | Mittel |
-| `ci-last-tests.diff` | CI-Tests ergänzen | — (keine direkte Kennung im Patch) | Konflikt: aktueller Stand | Aktueller CI-Stand | Zurückstellen; auf aktuelle CI-Version neu erstellen und erneut prüfen | Mittel |
-| `ci-pr-ready-draft-race.diff` | CI-Ereignisbehandlung anpassen | — (keine direkte Kennung im Patch) | Angewendet | Keine erkannte | Nicht erneut anwenden | Mittel |
-| `ci-pruefwerkzeuge-workflow.diff` | CI-Prüfwerkzeuge ergänzen | — | Angewendet | CI-Patches | Nicht erneut anwenden | Mittel |
-| `compose-konsistenz-ci.diff` | Compose-Prüfung in CI | — (keine direkte Kennung im Patch) | Bereits angewendet | Keine | Nicht erneut anwenden | Niedrig |
-| `deploy-environment-workflow.diff` | Deploy-Umgebung ergänzen | — | Anwendbar | Deploy-Patches | Mit den übrigen Deploy-Patches abgleichen | Mittel |
-| `deploy-log-maskierung-workflow.diff` | Deploy-Log-Maskierung | KBDEPLOYLOG | Anwendbar; textueller Vorschlag | Deploy-Patches | Mit der Deploy-Patch-Gruppe prüfen | Hoch |
-| `deploy-netzpruefung-workflow.diff` | Deploy-Netzprüfung | KBDEPLOYLOG | Anwendbar | `tools/pruefe_deploy_netze.py`; Deploy-Patches | Mit der Deploy-Patch-Gruppe prüfen | Hoch |
-| `deploy-rollback-pruefung.diff` | Deploy-Ablauf prüfen | — (keine direkte Kennung im Patch) | Anwendbar | Überschneidet sich mit Deploy-Patches | 4; erst nach Abgleich der zusammengehörigen Deploy-Patches | Hoch |
-| `keycloak-secrets-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Konflikt: Deploy-Patches | Deploy-Patches | Als Patch-Gruppe erneut testen | Hoch |
-| `kennzahlen-doku-ci.patch` | Kennzahlen-Dokumentation in CI prüfen | — | Angewendet; Kontext abgeglichen | CI-Patches | Nicht erneut anwenden | Niedrig |
-| `leistungsmessung-ci.diff` | Leistungsmessung in CI berücksichtigen | Spec 01, Req 3.2, 5.5, 14.3 | Konflikt: CI-Patches | CI-Patches | Mit den CI-Patches abgleichen; Reihenfolge vor Anwendung neu testen | Mittel |
-| `namenssperre-salz-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Konflikt: Deploy-Patches | Deploy-Patches | Als Patch-Gruppe erneut testen | Hoch |
-| `restore-probe-testweg-workflow.diff` | Testweg der Restore-Probe anpassen | Spec 01, Aufgabe 31.4 | Konflikt: aktueller Stand | Aktueller Restore-Workflow | Zurückstellen; mit dem aktuellen Workflow neu erstellen und testen | Hoch |
-| `restore-zaehlvergleich-workflow.diff` | Zählvergleich im Restore-Test ergänzen | Spec 01, Aufgabe 31.4 | Konflikt: aktueller Stand | Aktueller Restore-Workflow | Zurückstellen; mit dem aktuellen Workflow neu erstellen und testen | Mittel |
-| `secretformate-workflow.diff` | Workflow-Prüfung «Deploy-Secrets» | SR-B12-03 | Anwendbar | Überschneidet sich mit SFTP-Deploy-Patches | 3; nur nach Abgleich mit den SFTP-Deploy-Patches | Hoch |
-| `sicherung-shelltests-workflow.diff` | Sicherungs- und Restore-Shelltests in CI ausführen | SR-B13-09 | Angewendet | Aktueller CI-Stand | Nicht erneut anwenden | Niedrig |
-| `sftp-ci-dependabot.diff` | Update- und CI-Prüfung «SFTP-CI/Dependabot» | SR-B12-04 | Angewendet | Keine erkannte | Nicht erneut anwenden | Mittel |
-| `sftp-deploy-workflow-cidrs.diff` | SFTP-Deploy-Ablauf anpassen | Spec 09, Aufgaben 28.3–28.4; Req 16.18 | Konflikt: Deploy-Patches | SFTP-Deploy-Patches und Deploy-Prüfung | Gemeinsam mit `sftp-deploy-workflow.diff` vor den übrigen Deploy-Patches abgleichen | Hoch |
-| `sftp-deploy-workflow.diff` | SFTP-Deploy-Ablauf anpassen | Spec 09, Aufgabe 28.3; Req 16.18 | Konflikt: Deploy-Patches | SFTP-Deploy-Patches und Deploy-Prüfung | Gemeinsam mit `sftp-deploy-workflow-cidrs.diff` vor den übrigen Deploy-Patches abgleichen | Hoch |
-| `sicherungsalarm-workflow.diff` | Sicherungsalarm im Deploy berücksichtigen | — | Anwendbar | Deploy-Patches | Mit der Deploy-Patch-Gruppe prüfen | Mittel |
-| `speicherbudget-deploy-workflow.diff` | Speicherbudget im Deploy-Workflow prüfen | Spec 01, Req 16.18 | Bereits angewendet | Keine | Nicht erneut anwenden | Niedrig |
-| `traefik-rauchtest-ci.diff` | Rauchtest in CI ergänzen | — (keine direkte Kennung im Patch) | Angewendet | Keine erkannte | Nicht erneut anwenden | Mittel |
-| `ueberwachung-ci.patch` | Überwachungsprüfung in CI ausführen | — | Angewendet; Kontext abgeglichen | CI-Patches | Nicht erneut anwenden | Niedrig |
-| `werkzeug-dienst-budget-workflow.diff` | Budgetprüfung im Deploy-Workflow | Spec 01, Req 16.30 | Bereits angewendet | Keine | Nicht erneut anwenden | Niedrig |
-| `werkzeug-dienst-infra-policy.diff` | Compose-Policy-Prüfung anpassen | — (keine direkte Kennung im Patch) | Konflikt: aktueller Stand | Aktueller Policy- und Teststand | Zurückstellen; gegen beide aktuellen Dateien neu erstellen und testen | Hoch |
+## Offen
 
-## Empfohlene Anwendungsreihenfolge
+| Patch | Zweck | Stand und Beleg |
+| --- | --- | --- |
+| `betriebsendpunkte-workflow.diff` | Ergänzt HTTP-Prüfungen im Deploy-Workflow. | Offen, einzeln und in Serie anwendbar. |
+| `ci-last-tests.diff` | Führt die Lasttests in einer isolierten Python-Umgebung in der CI aus. | Offen, einzeln und in Serie anwendbar. |
+| `docker-hub-ausfall-workflow.diff` | Ermöglicht einen Spiegelweg für Container-Images in CI-Läufen. | Offen, einzeln und in Serie anwendbar. |
+| `messprojekt-workflow.diff` | Ergänzt einen gesperrten Messprojekt-Zielpfad im Deploy-Workflow. | Offen; seit #1172 auf `main`, nicht angewendet. |
+| `restore-probe-testweg-workflow.diff` | Ergänzt den Workflow für den Restore-Probe-Testweg. | Offen; Ziel im Wartungs-Repository, lesend geprüft am 20.12.2026 (Claude): Vorwärtscheck gegen `main` bestanden. |
+| `restore-zaehlvergleich-workflow.diff` | Ergänzt den Zählvergleich nach einer Wiederherstellung. | Offen; Ziel im Wartungs-Repository, lesend geprüft am 20.12.2026 (Claude): Vorwärtscheck gegen `main` bestanden. |
+| `deploy-diagnose-workflow.diff` | Ergänzt die Diagnose im Deploy-Gate. | Offen, Patch veraltet und entfernt; bei Bedarf neu erstellen. Siehe [Deploy-Diagnose-Gate](../ci-optimierung/deploy-diagnose-gate.md). |
 
-1. Bereits angewendete Patches nicht erneut anwenden.
-2. Die in der Probe anwendbaren Patches in der geprüften Reihenfolge prüfen:
-   `deploy-environment-workflow.diff`,
-   `deploy-log-maskierung-workflow.diff`, `deploy-netzpruefung-workflow.diff`,
-   `deploy-rollback-pruefung.diff`, `secretformate-workflow.diff`,
-   `sicherungsalarm-workflow.diff`. Vor dem Anwenden die Überschneidungen der
-   Deploy-Patches gemeinsam auflösen.
-3. Die Konfliktgruppen zusammen prüfen: CI-Patches samt
-   `leistungsmessung-ci.diff`; danach die SFTP-Deploy-Patches samt
-   Deploy-Prüfung und Deploy-Secrets. Der angegebene Status ist die
-   alphabetische kumulative Reihenfolge und ersetzt keine erneute Prüfung einer
-   abweichenden Anwendungsreihenfolge.
-4. Patches mit Konflikt zum aktuellen Stand zuerst auf die aktuelle Datei
-   aktualisieren; erst danach erneut einzeln und kumulativ prüfen.
+Die beiden Restore-Patches zielen auf das Wartungs-Repository. Ihre
+Workflow-Dateien liegen ausserhalb dieses Repositories.
 
-## Veraltet: kann gelöscht werden
+## Übernommen, überholt oder entfernt
 
-Diese Patches sind bereits angewendet und können nach separatem Entscheid
-entfernt werden. Sie bleiben in diesem PR unverändert:
+| Patch | Urteil | Beleg |
+| --- | --- | --- |
+| `ci-aufteilung-backend.diff` | Übernommen, entfernt | CI-Workflow, #1393 |
+| `ci-beschleunigung-workflow.diff` | Übernommen, entfernt | CI-Workflow, #873 und #1235 |
+| `ci-pr-ready-draft-race.diff` | Übernommen, entfernt | CI-Workflow, #1305 |
+| `ci-pruefwerkzeuge-workflow.diff` | Übernommen, entfernt | CI-Workflow, #1305 |
+| `compose-konsistenz-ci.diff` | Übernommen, entfernt | CI-Workflow, #1305 |
+| `deploy-environment-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1322 |
+| `deploy-log-maskierung-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `deploy-netzpruefung-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `deploy-rollback-pruefung.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `geschaeftsjahr-deploy-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1340 |
+| `kennzahlen-doku-ci.patch` | Übernommen, entfernt | `.github/workflows/ci.yml`: statischer Abgleich und Tests |
+| `keycloak-secrets-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `leistungsmessung-ci.diff` | Überholt, entfernt | Ersetzt durch `ci-last-tests.diff` |
+| `main-concurrency.diff` | Übernommen, entfernt | CI-Workflow, Concurrency für `main` |
+| `namenssperre-salz-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `privater-mandant-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1393 |
+| `secretformate-workflow.diff` | Überholt, entfernt | Deploy-Workflow, #1306, #1339 und #1347 |
+| `sftp-ci-dependabot.diff` | Übernommen, entfernt | CI-Workflow und Dependabot, #1305 |
+| `sftp-deploy-workflow-cidrs.diff` | Überholt, entfernt | Deploy-Workflow, #864 und #1306 |
+| `sftp-deploy-workflow.diff` | Überholt, entfernt | Deploy-Workflow, #847 und #1253 |
+| `sicherung-shelltests-workflow.diff` | Übernommen, entfernt | CI-Workflow, #1305 |
+| `sicherungsalarm-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `speicherbudget-deploy-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1253 |
+| `traefik-rauchtest-ci.diff` | Übernommen, entfernt | CI-Workflow, #1305 |
+| `ueberwachung-ci.patch` | Übernommen, entfernt | `.github/workflows/ci.yml`: synthetische Tests |
+| `werkzeug-dienst-budget-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1181 und #1306 |
+| `werkzeug-dienst-infra-policy.diff` | Übernommen, entfernt | Lesend geprüft am 20.12.2026 (Claude): Rückwärtsprüfung im Infrastruktur-Repository bestanden |
+| `backend-shards.diff` | Übernommen, entfernt | CI-Workflow, Backend-Shards |
+| `ci-wordpress.patch` | Übernommen, entfernt | CI-Workflow, WordPress-Plugin-Job |
 
-- `compose-konsistenz-ci.diff`
-- `speicherbudget-deploy-workflow.diff`
-- `werkzeug-dienst-budget-workflow.diff`
-
-## Deploy-Gruppe: Anwendung vom 13.12.2026
-
-Der Status dieses Abschnitts ersetzt den früheren Tabellenstatus: Die Patches
-`deploy-log-maskierung-workflow.diff`, `deploy-netzpruefung-workflow.diff`,
-`sicherungsalarm-workflow.diff`, `secretformate-workflow.diff` und
-`deploy-rollback-pruefung.diff` sind angewendet und nicht erneut anzuwenden.
-`deploy-environment-workflow.diff` ist am 13.12.2026 von Hand angewendet (der Patch passte wegen #1306 nicht mehr), nachdem Fabian die 21 Secrets im Environment `produktion` eingetragen hat.
+Die Prüfung unterscheidet textuelle Anwendbarkeit von inhaltlicher Übernahme.
