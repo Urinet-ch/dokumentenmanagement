@@ -1,6 +1,6 @@
 # Inventar der Workflow-Patches
 
-Stand: 20.12.2026, Basis `eda136857`. Die Übersicht ist keine Freigabe zur
+Stand: 20.12.2026, Basis `9ec264ab`. Die Übersicht ist keine Freigabe zur
 Anwendung. Patches für dieses Repository lassen sich einzeln und kumulativ mit
 `python3 tools/pruefe_workflow_patches.py` prüfen.
 
