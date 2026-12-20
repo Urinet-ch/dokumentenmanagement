@@ -13,6 +13,23 @@ Funktionalität: Eingangskorb in der PWA
       | Rechnung Bürobedarf | LIEFERANTENRECHNUNG | 2026-11-02 | 1234.5 | Papeterie Muster AG | betrag   |
       | Quittung Parkhaus | QUITTUNG            | 2026-11-03 |        |                    |          |
 
+  Szenario: Entwurf nach abgelaufener Sitzung wiederherstellen und abmelden
+    Angenommen der Eingangskorb enthält:
+      | titel         | art      | datum      |
+      | Beispielbeleg | QUITTUNG | 2026-11-03 |
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Und ich beim Eintrag «Beispielbeleg» auf «Angaben ändern» tippe
+    Und ich beim Eintrag «Beispielbeleg» in «Titel» «Lokaler Entwurf» eingebe
+    Und das Archiv meldet beim Bestätigen eine abgelaufene Sitzung
+    Und ich beim Eintrag «Beispielbeleg» auf «Bestätigen» tippe
+    Dann liegt der Entwurf im Gerätespeicher
+    Wenn ich mich anmelde
+    Und ich im Menü «Eingangskorb» wähle
+    Dann ist der lokale Entwurf wiederhergestellt
+    Wenn ich mich unter «Mein Konto» abmelde
+    Dann hat Keycloak die Abmeldung erhalten
+    Und sind keine Eingangskorb-Entwürfe im Gerätespeicher
+
   @req-8.13
   Szenario: Grossansicht erhält den Entwurf und erlaubt Seitenwechsel und Zoom
     Angenommen der Eingangskorb enthält:
