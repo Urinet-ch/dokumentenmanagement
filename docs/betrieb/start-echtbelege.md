@@ -221,8 +221,8 @@ nach dem Echtbeleg-Probelauf und vor dem Bestandsimport ist davon getrennt.
   [Restore-Nachweise, Werkzeug-Dienst](../abnahme/restore-probe-nachweise.md).
 - [ ] **Req 16.31 – Wiederaufbau:** Die Anleitung beschreibt den Wiederaufbau auf einer neuen VPS. Beleg:
   [docs/wiederherstellung.md](../wiederherstellung.md) und [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md).
-  **Offen:** Die Wiederherstellungsanleitung beschreibt die Datenwiederherstellung, aber noch keinen vollständigen
-  konkreten Ablauf für den Wiederaufbau auf einer neuen VPS.
+  **Entscheid Fabian 20.12.2026:** Für das Go genügt die lokale Probe mit synthetischen Daten; die Probe auf einer
+  echten neuen VPS folgt bis 31.03.2027. Die lokale Probe ist noch nicht als bestanden ausgewiesen.
 
 ### Sicherung, Wiederherstellung und Betrieb
 

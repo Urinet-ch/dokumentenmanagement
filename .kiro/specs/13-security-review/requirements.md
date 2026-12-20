@@ -175,8 +175,11 @@ laufend finden, ohne dass jeder PR länger dauert.
 
 #### Acceptance Criteria
 1. Das Review SOLL den Code einmal mit Sicherheitsregeln statisch prüfen (SpotBugs mit FindSecBugs für Java; Semgrep
-   mit lokal abgelegten Regeln für Java, TypeScript, PHP und Python) und jede Meldung im Bericht als Befund oder als
-   begründeten Fehlalarm führen. Nachweis: Dokument.
+   mit lokal abgelegten Regeln für Java, TypeScript, PHP und Python) und jede Meldung als Befund oder als begründeten
+   Fehlalarm bewerten. Nachweis: Dokument.
+   **Geändert 20.12.2026 (Entscheid Fabian):** Angenommene Meldungen der automatischen Analyse stehen ausschliesslich
+   in der privaten Liste, je mit Datum, Begründung und Überprüfung spätestens am 31.03.2027, nicht in einer Datei des
+   öffentlichen Repos.
 2. Das Repository SOLL die Abhängigkeiten (Maven, npm, Composer, Python) und die gebauten Images auf bekannte
    Schwachstellen prüfen und je Lauf eine SBOM im Format CycloneDX als Artefakt ablegen. Nachweis: Dokument (verlinkter
    Lauf).
@@ -195,6 +198,9 @@ laufend finden, ohne dass jeder PR länger dauert.
    Abhängigkeiten bleibt es bei «hoch» oder «kritisch». Das Issue nennt, weil das Repository öffentlich ist, nur die
    Zählungen und den Lauf; Paket, Version und Kennung stehen nur in der privaten Befundliste (E8, Entscheid Fabian
    07.12.2026).
+   **Entscheid Fabian 20.12.2026:** Die private Annahme einer Meldung filtert sie nicht aus dem Lauf. «Hoch» und
+   «kritisch» mit verfügbarer Korrektur machen den Lauf weiterhin rot; die bestehende Regel für Abhängigkeiten bleibt
+   unverändert.
 6. Dependabot SOLL zusätzlich Composer (`wordpress/urinet-archiv-plugin/`) und die Python-Abhängigkeiten unter `tools/`
    abdecken. Nachweis: Dokument.
 
