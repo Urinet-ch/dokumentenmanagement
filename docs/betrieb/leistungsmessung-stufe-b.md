@@ -165,9 +165,9 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
 1. Workflow-Diff prüfen und separat umsetzen:
    - Den Diff auf den aktuellen Stand von `.github/workflows/infomaniak-deploy.yml`
      anwenden und die Änderungen als eigenen PR reviewen. Er ergänzt ein
-     manuelles Ziel `messprojekt`; Produktions-Deploys und Release-Tags müssen
-     weiterhin ausschliesslich `deploy/infomaniak/compose.yml` und `archiv`
-     verwenden.
+     manuelles Ziel `messprojekt`; Produktions-Deploys müssen weiterhin
+     ausschliesslich `deploy/infomaniak/compose.yml` und `archiv` verwenden.
+     Release-Tags lösen keinen Deploy aus.
    - In GitHub Actions die bestehende Umgebung `produktion` beibehalten und
      `messprojekt` einrichten. `messprojekt` verlangt einen manuellen Reviewer; `produktion`
      erhält keine neue Freigabesperre, damit bestehende Deploys unverändert
