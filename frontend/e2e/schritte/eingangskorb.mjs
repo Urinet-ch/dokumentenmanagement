@@ -412,6 +412,53 @@ Given(/^der Eingangskorb enthält:$/, function (tabelle) {
   this.archiv.eintraege = tabelle.hashes().map(dokumentAus);
 });
 
+When('ein Entwurf liegt im Gerätespeicher', async function () {
+  const benutzer = this.keycloak.benutzer.id;
+  await this.seite.evaluate((id) => {
+    const entwurf = Object.fromEntries([
+      'art', 'titel', 'datum', 'partnerId', 'partnerName', 'projekt', 'belegnummer',
+      'richtung', 'betrag', 'waehrung', 'faelligkeit', 'qrReferenz', 'gueltigAb',
+      'gueltigBis', 'vertraulichkeit',
+    ].map((feld) => [feld, '']));
+    entwurf.titel = 'Lokaler Entwurf';
+    entwurf.tags = [];
+    sessionStorage.setItem('archiv.eingangskorb.entwurf.benutzer', id);
+    sessionStorage.setItem(`archiv.eingangskorb.entwurf.v1:${encodeURIComponent(id)}:d-1`,
+      JSON.stringify({ version: 1, entwurf, zusatz: {} }));
+  }, benutzer);
+});
+
+Then('liegt der Entwurf im Gerätespeicher', async function () {
+  await this.seite.waitForFunction(() =>
+    Object.keys(sessionStorage).some((key) =>
+      key.startsWith('archiv.eingangskorb.entwurf.v1:') &&
+      sessionStorage.getItem(key)?.includes('Lokaler Entwurf'),
+    ),
+  );
+});
+
+Then('ist der lokale Entwurf wiederhergestellt', async function () {
+  await eintrag(this, 'Beispielbeleg').getByRole('button', { name: 'Angaben ändern', exact: true }).click();
+  assert.equal(await eintrag(this, 'Beispielbeleg').getByLabel('Titel').inputValue(), 'Lokaler Entwurf');
+});
+
+Then('sind keine Eingangskorb-Entwürfe im Gerätespeicher', async function () {
+  assert.deepEqual(
+    await this.seite.evaluate(() =>
+      Object.keys(sessionStorage).filter((key) => key.startsWith('archiv.eingangskorb.entwurf.')),
+    ),
+    [],
+  );
+});
+
+Then('sieht der zweite Benutzer keinen lokalen Entwurf', async function () {
+  await this.seite.locator('[data-test=anzahl], [data-test=leer]').first().waitFor();
+  assert.equal(await this.seite.getByText('Lokaler Entwurf', { exact: true }).count(), 0);
+  assert.equal(await this.seite.locator('input').evaluateAll(
+    (felder) => felder.some((feld) => feld.value === 'Lokaler Entwurf'),
+  ), false);
+});
+
 const PROBE_FELDER = [
   'art',
   'titel',

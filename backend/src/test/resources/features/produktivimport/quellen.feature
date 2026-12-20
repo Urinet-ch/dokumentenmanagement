@@ -276,3 +276,23 @@ Funktionalität: Quellenregister, Quellläufe und Prüfsummen-Abfrage
     Angenommen ein Gmail-Label mit zwei synthetischen Nachrichten existiert
     Wenn das Archiv das Gmail-Label je Lauf begrenzt abruft
     Dann liest der Gmail-Import höchstens die konfigurierte Anzahl ab dem Startdatum
+
+  @req-10.9
+  Szenario: Umfang des Generatorzugangs beim Quellenregister
+    Angenommen ein Werkzeug von «urinet» hat ein Token vom Scope «generator»
+    Wenn das Werkzeug die Prüfsummen der Dateien «E» abfragt
+    Dann antwortet die Prüfsummen-Abfrage mit Status 403
+    Wenn das Werkzeug einen Lauf «ECHT» der Quelle «drive» startet
+    Dann antwortet das Quellenregister mit Status 403
+    Wenn das Werkzeug das Quellenregister abfragt
+    Dann antwortet das Quellenregister mit Status 403
+
+  @req-10.9
+  Szenario: Quellenpflege bleibt dem Inhaber vorbehalten
+    Angenommen ein Werkzeug von «urinet» hat ein Token vom Scope «import»
+    Wenn das Werkzeug die Quelle «drive» auf Status «ABGESCHLOSSEN» setzt
+    Dann antwortet das Quellenregister mit Status 403
+    Wenn «inhaber-urinet» das Quellenregister abfragt
+    Dann enthält das Quellenregister diese Quellen:
+      | code  | typ   | status | geheimnis |
+      | drive | DRIVE | OFFEN  | nein      |
