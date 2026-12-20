@@ -54,7 +54,7 @@ done
 for name in $benoetigte_vars; do
   # Den Schalter liest die Job-Bedingung, sie kennt nur Variablen des Repos, nicht die der Umgebung
   if [[ $name == DEPLOY_AKTIV ]] && ! grep -qx "$name" <<< "$hat_repo_vars"; then
-    melden FEHLT "Variable $name" "fehlt als Repo-Variable; GitHub überspringt den Deploy."
+    melden FEHLT "Repo-Variable $name" "fehlt als Repo-Variable; GitHub überspringt den Deploy."
   elif grep -qx "$name" <<< "$hat_vars"; then melden OK "Variable $name" "vorhanden."
   elif [[ $OPTIONAL_VARS == *" $name "* ]]; then melden HINWEIS "Variable $name" "nicht gesetzt (optional; Standardwert gilt)."
   else melden FEHLT "Variable $name" "fehlt; der Deploy bricht ab."; fi
@@ -64,11 +64,11 @@ done
 wert() { lesen variable get "$1" ${repo_args[@]+"${repo_args[@]}"}; }
 aktiv=$(wert DEPLOY_AKTIV)
 if [[ -n $aktiv && $aktiv != true ]]; then
-  melden FEHLT "Wert DEPLOY_AKTIV" "muss true sein, sonst überspringt GitHub den Deploy."
+  melden FEHLT "Wert DEPLOY_AKTIV" "muss aktiviert sein, sonst überspringt GitHub den Deploy."
 fi
 sicherung=$(wert ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV)
 if [[ -n $sicherung && $sicherung != true && $sicherung != false ]]; then
-  melden FEHLT "Wert ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV" "muss true oder false sein."
+  melden FEHLT "Wert ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV" "muss ein gültiger boolescher Wert sein."
 fi
 gj=$(wert ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM)
 if [[ -n $gj ]]; then
@@ -86,14 +86,15 @@ for name in ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE ARCHIV_SFTP_ALLOWED_CIDRS ARCH
   melden HINWEIS "Wert $name" "als Secret nicht lesbar; das Format prüft der Deploy."
 done
 
-# Stufe im Repo-Stand (Wechsel am 17.12.: compose.yml muss ARCHIV_STUFE: B tragen, App-PR #757)
-if [[ -f $compose ]]; then
+# Stufe im Repo-Stand
+if [[ -f $compose && -r $compose ]]; then
   stufen=$(grep -E '^[[:space:]]+ARCHIV_STUFE:' "$compose" | awk '{print $2}' | sort -u | tr '\n' ' ')
   case "$stufen" in
-    "B ") melden OK "Compose-Stufe" "ARCHIV_STUFE ist B." ;;
-    "A ") melden HINWEIS "Compose-Stufe" "ARCHIV_STUFE ist A (vor dem Wechsel erwartet; für den B-Deploy muss #757 gemergt sein)." ;;
-    *) melden FEHLT "Compose-Stufe" "ARCHIV_STUFE uneinheitlich oder nicht lesbar." ;;
+    "B ") melden OK "Compose-Stufe" "Produktionsstufe im Repo-Stand vorhanden." ;;
+    *) melden FEHLT "Compose-Stufe" "Repo-Stand muss einheitlich auf Produktionsstufe eingestellt sein." ;;
   esac
+else
+  melden FEHLT "Compose-Stufe" "Compose-Datei fehlt oder ist nicht lesbar; Repo-Stand prüfen."
 fi
 
 ((fehler == 0)) && echo "Ergebnis: Vorflug bestanden." || echo "Ergebnis: Vorflug NICHT bestanden."
