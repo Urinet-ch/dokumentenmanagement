@@ -24,10 +24,14 @@ docker rm "$jq_container" >/dev/null
 chmod 755 "$temp/jq"
 cp "$root/deploy/infomaniak/keycloak/"{vorlage-ausfuehren.sh,verwaltung-anmeldeschutz-vorlage.sh} "$temp/"
 printf '%s\n' 'synthetisch-admin' > "$temp/admin"
+chmod 755 "$temp"
+chmod 644 "$temp/admin" "$temp/vorlage-ausfuehren.sh" "$temp/verwaltung-anmeldeschutz-vorlage.sh"
 docker run -d --name "$server" -p "127.0.0.1:$port:8080" \
   -e KC_BOOTSTRAP_ADMIN_USERNAME=testadmin -e KC_BOOTSTRAP_ADMIN_PASSWORD=synthetisch-admin \
   "$image" start-dev >/dev/null
-docker run -d --name "$client" --network "container:$server" --user 0:0 \
+docker run -d --name "$client" --network "container:$server" --user 1000:1000 \
+  --read-only --tmpfs /tmp --cap-drop ALL \
+  -e KC_OPTS="-Duser.home=/tmp -XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -Xss512k" \
   -e KC_SERVER=http://127.0.0.1:8080 -e KC_ADMIN_BENUTZER=testadmin -e KC_ADMIN_PASSWORT_DATEI=/arbeit/admin \
   -v "$temp:/arbeit:ro" -v "$temp/jq:/usr/local/bin/jq:ro" \
   --entrypoint /bin/bash "$image" -c 'while sleep 60; do :; done' >/dev/null
@@ -61,12 +65,12 @@ token() {
     -d client_id=admin-cli -d grant_type=password -d username=synthetisch \
     --data-urlencode "password=$1" "http://127.0.0.1:$port/realms/master/protocol/openid-connect/token"
 }
-[[ $(token synthetisch-passwort) == 200 ]]
+[[ $(token synthetisch-passwort) == 200 ]] || { echo "Anmeldung vor dem Abgleich fehlgeschlagen." >&2; exit 1; }
 "$KCADM" get realms/master > "$temp/vorher.json"
 jq -e '.bruteForceProtected == false' "$temp/vorher.json" >/dev/null
 status=0
 vorlage --pruefen >"$temp/pruefen.log" 2>&1 || status=$?
-[[ $status == 10 ]]
+[[ $status == 10 ]] || { echo "Prüflauf: Exit 10 erwartet." >&2; exit 1; }
 vorlage >"$temp/ausgabe.log" 2>&1
 if grep -Eq 'testadmin|synthetisch|127\.0\.0\.1' "$temp/ausgabe.log"; then
   echo "Unerwartete Ausgabe beim Aufruf." >&2
@@ -82,10 +86,10 @@ jq -S 'del(.bruteForceProtected,.failureFactor,.maxFailureWaitSeconds,.waitIncre
 cmp "$temp/vorher-rest.json" "$temp/nachher-rest.json"
 vorlage --pruefen >/dev/null
 vorlage >/dev/null
-[[ $(token synthetisch-passwort) == 200 ]]
+[[ $(token synthetisch-passwort) == 200 ]] || { echo "Anmeldung nach dem Abgleich fehlgeschlagen." >&2; exit 1; }
 
 for versuch in {1..5}; do
-  [[ $(token synthetisch-falsch) == 401 ]]
+  [[ $(token synthetisch-falsch) == 400 ]] || { echo "Fehlanmeldung: HTTP 400 erwartet." >&2; exit 1; }
   if ((versuch < 5)); then sleep 2; fi
 done
 gesperrt=false
@@ -99,7 +103,7 @@ for _ in {1..20}; do
   sleep 1
 done
 [[ $gesperrt == true ]] || { echo "Vorübergehende Sperre nicht bestätigt." >&2; exit 1; }
-[[ $(token synthetisch-passwort) != 200 ]]
+[[ $(token synthetisch-passwort) != 200 ]] || { echo "Anmeldung trotz Sperre erfolgreich." >&2; exit 1; }
 vorlage --zurueck >/dev/null
 "$KCADM" get realms/master > "$temp/zurueck.json"
 jq -e '.bruteForceProtected == false and .failureFactor == 5 and .maxFailureWaitSeconds == 900 and

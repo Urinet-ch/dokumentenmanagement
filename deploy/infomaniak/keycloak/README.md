@@ -354,6 +354,8 @@ Ohne Option gleicht die Vorlage ab und prüft nach; `--zurueck` schaltet ausschl
 Aufruf über den Wegwerf-Container wie im Abschnitt «Kontoverwaltung einschränken», mit
 `/arbeit/vorlage-ausfuehren.sh /arbeit/verwaltung-anmeldeschutz-vorlage.sh --pruefen` als Container-Befehl.
 Zum Angleichen `--pruefen` weglassen; für den Rückweg durch `--zurueck` ersetzen.
+`vorlage-ausfuehren.sh` gibt die Ursache einer fehlgeschlagenen Anmeldung nicht aus; nach dieser Meldung nicht mehrfach
+wiederholen, sondern bis zu 15 Minuten warten.
 
 Tests: `bash deploy/infomaniak/keycloak/test/verwaltung-anmeldeschutz-vorlage-test.sh` (kcadm-Attrappe)
 und `bash deploy/infomaniak/keycloak/test/verwaltung-anmeldeschutz-keycloak-test.sh` (Wegwerf-Keycloak).
