@@ -472,7 +472,8 @@ zu beschreiben.
 16.12; Spec 13, 3.13.
 **Ansicht / Ablauf:** Fabian prüft den versiegelten Satz am geschützten Aufbewahrungsort
 gegen die Liste in `docs/notfall/notfallunterlagen.md`, ohne Zugangsdaten zu öffnen.
-Die Anleitung ist als Entwurf gekennzeichnet. Den ausgeschlossenen Probe-Schlüssel gesondert
+Die Anleitung ist als Entwurf gekennzeichnet; Freigabe, Verwahrung und Vollständigkeit
+müssen gesondert nachgewiesen sein. Den ausgeschlossenen Probe-Schlüssel gesondert
 kontrollieren. **Nachweis:** Namen der geprüften Kategorien und Anzahl fehlender Kategorien.
 
 - [x] **Prüfschritt A14:** Die versiegelten Notfallunterlagen ausserhalb des Systems anhand der
@@ -522,8 +523,8 @@ Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
   - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung; Beobachtung ausgehender Verbindungen aktiv, Durchsetzung frühestens nach 14 Tagen (Entscheid Fabian, 19.12.2026).
 - [x] **P-B11-05:** Ablage, Berechtigungen, Verschlüsselung und Bereinigung von Geheimnisdateien prüfen; Inhalte nicht öffnen.
   - **Ergebnis:** Ablage, Berechtigungen und Bereinigung geprüft 20.12.2026, ohne Abweichung; Verschlüsselung des Datenträgers nicht belegt, Restrisiko angenommen bis 31.03.2027 (Fabian, 20.12.2026).
-- [ ] **P-B11-06:** Administrationsbereich der Identitätsverwaltung auf Schutz, Rollen, zusätzliche Faktoren und sichere Einbindung prüfen.
-  - **Ergebnis:** Geprüft 20.12.2026; Teilbefund angenommen bis 31.03.2027 (Fabian, 19.12.2026), eine Einstellung wird vor dem Go angepasst.
+- [x] **P-B11-06:** Administrationsbereich der Identitätsverwaltung auf Schutz, Rollen, zusätzliche Faktoren und sichere Einbindung prüfen.
+  - **Ergebnis:** Bestanden, 20.12.2026: Schutz gegen Durchprobieren im Verwaltungs-Realm mit der Vorlage aus #1648 eingeschaltet und nachgeprüft (Claude, Entscheid Fabian 20.12.2026); Sperren nur vorübergehend. Zweiter Faktor für das Verwaltungskonto befristet angenommen bis 31.03.2027 (Fabian, 19.12.2026).
 - [x] **P-B11-07:** Deploy-Zugang und Protokollumfang gegen den freigegebenen Sollstand prüfen.
   Ergebnis: geprüft 19.12.2026, ohne Abweichung.
 - [x] **P-B11-08:** Namens- und Zertifikatsverwaltung sowie Ablaufüberwachung mit dem freigegebenen Sollstand abgleichen.

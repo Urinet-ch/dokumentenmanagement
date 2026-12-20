@@ -54,8 +54,10 @@ geprüft, ohne Abweichung. P-B11-09: Belegung deutlich unter 80 %, Alarmschwelle
 Monitoring aktiv. A14: Notfallunterlagen laut Fabian bereitgestellt, versiegelt und versorgt,
 ohne privaten Probe-Schlüssel; nicht durch Claude geprüft. P-B11-05: Ablage, Berechtigungen
 und Bereinigung ohne Abweichung; Verschlüsselung des Datenträgers nicht belegt, Restrisiko
-angenommen bis 31.03.2027 (Fabian, 20.12.2026). P-B11-06 bleibt offen: eine Einstellung
-wird vor dem Go angepasst. Einzelheiten und Nachweise: [Prüfliste](pruefliste-betrieb.md).
+angenommen bis 31.03.2027 (Fabian, 20.12.2026). P-B11-06 bestanden; zweiter Faktor befristet
+angenommen bis 31.03.2027 (Fabian, 19.12.2026). Alle Punkte der Prüfliste sind belegt oder
+durch Entscheid gedeckt; Fabians Abnahme bleibt offen. Einzelheiten und Nachweise:
+[Prüfliste](pruefliste-betrieb.md).
 
 ## Quellstand
 
@@ -280,7 +282,7 @@ werden als Befunde behandelt, nicht abgeschwächt.
 
 Die lokale dynamische Prüfung ist auf einem älteren Stand dokumentiert (44.1). Die passive
 Staging-Baseline lief am 16.12.2026 ohne FAIL und ohne neuen Sicherheitsbefund
-([Review-Bericht](review-2026-12.md#dynamische-prüfung)); Teile der Betriebsprüfung bleiben offen (44.4);
+([Review-Bericht](review-2026-12.md#dynamische-prüfung)); die Abnahme der Betriebsprüfung bleibt offen (44.4);
 eine erneute Prüfung auf dem Basis-Commit ist nicht belegt.
 
 Der aktive externe Penetrationstest (45.4) ist **offen**. Er erfolgt erst nach Behebung der
@@ -303,7 +305,7 @@ Der Pentest ist vor dem Gate Phase 3 vorgesehen.
 | SR-B11-02 | Umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. |
 | SR-B13-03 | Angenommen bis zur ersten Löschung echter Daten; vorher Verfahren erstellen und keine Dokumente oder Mandanten löschen (Fabian, 19.12.2026). |
 | P-B11-05 | Geheimnisdateien; Stufe nicht festgelegt; Verschlüsselung des Datenträgers nicht belegt, Restrisiko angenommen bis 31.03.2027 (Fabian, 20.12.2026). |
-| P-B11-06 | Identitätsverwaltung; Stufe nicht festgelegt; geprüft 20.12.2026, Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; eine Einstellung wird vor dem Go angepasst. |
+| P-B11-06 | Identitätsverwaltung; Stufe nicht festgelegt; bestanden 20.12.2026; zweiter Faktor befristet angenommen bis 31.03.2027 (Fabian, 19.12.2026). |
 | SR-B13-04 | Konfiguration der Sicherungsüberwachung; mittel; nachgeprüft am 20.12.2026 (Claude), bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026). |
 | A08 | Object-Storage-Berechtigungen; Stufe nicht festgelegt; laut Fabian geprüft und am 20.12.2026 lesend bestätigt; Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start. |
 | B13-P5 | Zugangsumfang der Probe; Stufe nicht festgelegt; geprüft 20.12.2026, Restrisiko gemäss Entscheid vom 03.12.2026 angenommen, siehe ADR-008. |
