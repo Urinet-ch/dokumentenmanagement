@@ -99,8 +99,8 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B1-Z2 | Mandantenbezug beim Export | tief | nachgeprüft, bestanden |
 | SR-B1-Z3 | Herkunft des Mandantenattributs | tief | offen |
 | SR-B1-Z4 | Regeln für Datenbankzugriffe | Hinweis | teilweise nachgeprüft, bestanden mit Rest |
-| SR-B1-Z5 | Cache-Konfiguration | Hinweis | offen |
-| SR-B1-Z6 | Tests zur Mandantentrennung | Hinweis | offen |
+| SR-B1-Z5 | Cache-Konfiguration | Hinweis | umgesetzt, Nachprüfung offen |
+| SR-B1-Z6 | Tests zur Mandantentrennung | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B1-Z7 | Begrenzung des öffentlichen Chats | Hinweis | offen |
 | SR-B2-01 | Sitzung und Token-Widerruf | hoch | nachgeprüft; Gesamtaufgabe offen |
 | SR-B2-02 | Verwaltung von Zugangsdaten | mittel | nachgeprüft |
