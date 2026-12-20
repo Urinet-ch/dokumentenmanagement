@@ -266,7 +266,9 @@ auf der VPS im Infra-Repository.
 
 ## Vorschlag für den betrieblichen Zählvergleich
 
-`docs/betrieb/restore-zaehlvergleich-workflow.diff` ist ein noch nicht integrierter Vorschlag für den Infra-Workflow.
+`docs/betrieb/restore-zaehlvergleich-workflow.diff` bleibt ein offener Vorschlag
+für das Wartungs-Repository. Fabian bestätigte am 20.12.2026 lesend den
+erfolgreichen Vorwärtscheck gegen dessen `main`.
 Er vergleicht pro Mandant die Zahlen für `seiten`, `versionen` und `dokumente` und bricht bei fehlenden, ungültigen
 oder abweichenden Daten ab. Erwartet werden zwei JSON-Objekte der Form
 `{"mandant": {"seiten": 1, "versionen": 2, "dokumente": 3}}` unter `out/archiv-quelle.json` und

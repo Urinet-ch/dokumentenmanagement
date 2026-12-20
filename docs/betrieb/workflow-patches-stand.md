@@ -1,8 +1,9 @@
 # Stand der Workflow-Patches
 
-Abgleich vom 20.12.2026 gegen `origin/main` bei `2337d1ced`. Der
+Abgleich vom 20.12.2026 gegen `origin/main` bei `517df4b67`. Der
 [verbleibende Bestand](workflow-patches.md) ist separat aufgeführt. Die
-Einordnung der drei Patches für andere Repositorys ist nicht nachgewiesen.
+beiden Wartungs-Patches wurden von Fabian am 20.12.2026 lesend gegen `main`
+geprüft; ihre Vorwärtsprüfung bestand.
 
 | Patch | Urteil | Beleg |
 | --- | --- | --- |
@@ -23,8 +24,8 @@ Einordnung der drei Patches für andere Repositorys ist nicht nachgewiesen.
 | `leistungsmessung-ci.diff` | Überholt, entfernt | Gleichwertiger Vorschlag `ci-last-tests.diff` |
 | `namenssperre-salz-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
 | `privater-mandant-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1393 |
-| `restore-probe-testweg-workflow.diff` | Ungeklärt | Zieldatei im Wartungs-Repository |
-| `restore-zaehlvergleich-workflow.diff` | Ungeklärt | Zieldatei im Wartungs-Repository |
+| `restore-probe-testweg-workflow.diff` | Offen, im Wartungs-Repository geprüft | Fabian bestätigte am 20.12.2026 den Vorwärtscheck gegen `main` |
+| `restore-zaehlvergleich-workflow.diff` | Offen, im Wartungs-Repository geprüft | Fabian bestätigte am 20.12.2026 den Vorwärtscheck gegen `main` |
 | `secretformate-workflow.diff` | Überholt, entfernt | Deploy-Workflow, #1306, #1339 und #1347 |
 | `sftp-ci-dependabot.diff` | Übernommen, entfernt | CI-Workflow und Dependabot, #1305 |
 | `sftp-deploy-workflow-cidrs.diff` | Überholt, entfernt | Deploy-Workflow, #864 und #1306 |
@@ -34,10 +35,9 @@ Einordnung der drei Patches für andere Repositorys ist nicht nachgewiesen.
 | `speicherbudget-deploy-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1253 |
 | `traefik-rauchtest-ci.diff` | Übernommen, entfernt | CI-Workflow, #1305 |
 | `werkzeug-dienst-budget-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1181 und #1306 |
-| `werkzeug-dienst-infra-policy.diff` | Ungeklärt | Zieldateien im Infrastruktur-Repository |
+| `werkzeug-dienst-infra-policy.diff` | Übernommen, entfernt | Fabian bestätigte am 20.12.2026 die erfolgreiche Rückwärtsprüfung im Infrastruktur-Repository |
 
-Die drei externen Patches können in diesem Repository nicht gegen den
-Zielstand geprüft oder aktualisiert werden. Der erhaltene Environment-Patch
+Der erhaltene Environment-Patch
 ist kein unmittelbar anwendbarer Rückweg; siehe
 [Deploy-Environment](deploy-environment.md). Die Prüfung unterscheidet
 textuelle Anwendbarkeit von inhaltlicher Übernahme.
