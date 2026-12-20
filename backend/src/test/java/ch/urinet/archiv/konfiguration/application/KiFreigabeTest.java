@@ -45,6 +45,20 @@ class KiFreigabeTest {
         assertThat(konfiguration.speicherungen).isZero();
     }
 
+    @Test
+    void fehlgeschlageneAnnahmepruefungVerhindertDieFreigabe() {
+        TestKiTexteRepository texte = new TestKiTexteRepository();
+        TestKonfigurationVerwaltung konfiguration = new TestKonfigurationVerwaltung();
+        KonfigurationsdateiVerwaltung verwaltung = new KonfigurationsdateiVerwaltung(null, konfiguration,
+                null, null, null, null, null, texte, null, null, null, null, Set::of);
+        assertThatThrownBy(() -> verwaltung.kiFreigeben("betreiber:Test", "verweis", () -> {
+            throw new ch.urinet.archiv.gemeinsam.domain.FachFehler(
+                    ch.urinet.archiv.gemeinsam.domain.Fehlercode.KONFIGURATION_UNGUELTIG);
+        })).isInstanceOf(ch.urinet.archiv.gemeinsam.domain.FachFehler.class);
+        assertThat(texte.texte.kiFreigegeben()).isFalse();
+        assertThat(konfiguration.speicherungen).isZero();
+    }
+
     private static final class TestKiTexteRepository implements KiTexteRepository {
         private KiTexte texte = new KiTexte("Rolle", "Feldregeln", false);
 

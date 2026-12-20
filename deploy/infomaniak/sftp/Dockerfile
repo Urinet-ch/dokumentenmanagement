@@ -24,5 +24,5 @@ RUN mkdir -p /srv/eingang && chown 10001:0 /srv/eingang && chmod 0770 /srv/einga
 # Ohne Root (numerische uid wie die API); der Port liegt darum über 1024 (ARCHIV_SFTP_PORT, Standard 2222)
 USER 10001
 EXPOSE 2222
-# Heap 48 MiB nach dem Vorschlag in design.md (E11: mem_limit 96m)
-ENTRYPOINT ["java", "-Xmx48m", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError", "-jar", "/opt/archiv-sftp/scan-eingang-sftp.jar"]
+ENV MALLOC_ARENA_MAX=1
+ENTRYPOINT ["java", "-Xmx20m", "-Xss256k", "-XX:MaxMetaspaceSize=24m", "-XX:ReservedCodeCacheSize=8m", "-XX:MaxDirectMemorySize=8m", "-XX:ActiveProcessorCount=1", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError", "-jar", "/opt/archiv-sftp/scan-eingang-sftp.jar"]

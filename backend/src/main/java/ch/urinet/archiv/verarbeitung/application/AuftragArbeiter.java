@@ -311,6 +311,9 @@ public class AuftragArbeiter {
             case KEINER -> {
                 if (lauf.fehler == null) {
                     abschliessen(auftrag);
+                } else if (!nurPrueflauf && auftrag.typ().equals(PrueflaufHandler.TYP)
+                        && lauf.fehler instanceof PrueflaufSperre.Belegt) {
+                    freigebenOhneVersuch(auftrag, "bei belegter Prüflaufsperre");
                 } else {
                     fehlversuch(auftrag, FEHLGESCHLAGEN, lauf.fehler);
                 }

@@ -33,11 +33,106 @@ env:
   # PR-CI des Squash-Merges mit gleichem Stand; ab dann nur noch ein Lauf auf dem Commit (Review PR #42, S1)
   PR_CI_BIS: '2026-12-01'
 
+# Zwei Jobs (42.6, W2): «bauen» baut die Images ohne Umgebung und ohne Geheimnisse, «deploy» prüft die Summe, schnürt das
+# Bundle und liefert aus. «deploy» baut nichts: kein npm, kein Maven, kein docker build, keine Caches.
 jobs:
+  bauen:
+    name: Images bauen
+    # Nur main oder ein Release-Tag; ohne die Variable DEPLOY_AKTIV=true läuft nichts
+    # (Schalter statt Betriebswert: 42.6, W1)
+    if: vars.DEPLOY_AKTIV == 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      artefakt: ${{ steps.packen.outputs.artefakt }}
+      summe: ${{ steps.packen.outputs.summe }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Bewusst ohne Caches, auch nicht lesend: Was ausgeliefert wird, entsteht nur aus dem Stand des Commits und frisch
+      # geladenen Abhängigkeiten (42.6, W2). Kostet wenige Minuten je Deploy. setup-node schaltet den
+      # Cache sonst wegen «packageManager» in package.json selbst ein.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Archiv bauen (Quarkus mit PWA über Quinoa)
+        run: |
+          (cd frontend && npm ci)
+          # Tests liefen in der CI für diesen Stand (den Nachweis prüft der Job «deploy»)
+          # Maven Central weist Downloads sporadisch mit HTTP 429 ab: bis zu 3 Versuche mit Pause
+          for versuch in 1 2 3; do
+            mvn -B -ntp -f backend/pom.xml package -DskipTests && break
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
+            sleep $((versuch * 45))
+          done
+
+      - name: Scan-Eingang SFTP bauen
+        run: |
+          for versuch in 1 2 3; do
+            mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package -DskipTests && break
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
+            sleep $((versuch * 45))
+          done
+
+      - name: Images bauen
+        id: images
+        run: |
+          kurz=${GITHUB_SHA::7}
+          version() { sed -n 's/^FROM [^:]*:\([^@ ]*\)@sha256:.*/\1/p' "$1" | head -n1; }
+          db_tag="db-$(version deploy/infomaniak/db/Dockerfile)-$kurz"
+          kc_tag="kc-$(version deploy/infomaniak/keycloak/Dockerfile)-$kurz"
+          sftp_tag="sftp-$(version deploy/infomaniak/sftp/Dockerfile)-$kurz"
+          werkzeuge_tag="werkzeuge-$kurz"
+          docker build -q -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$kurz" backend
+          docker build -q --target werkzeuge -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$werkzeuge_tag" backend/src/main/docker
+          docker build -q -t "$APP:$db_tag" deploy/infomaniak/db
+          docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t "$APP:$kc_tag" deploy
+          docker build -q -t "$APP:$sftp_tag" deploy/infomaniak/sftp
+          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag $APP:$werkzeuge_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Images packen
+        id: packen
+        env:
+          TAGS: ${{ steps.images.outputs.tags }}
+          # Versuch im Namen: «Re-run all jobs» lädt sonst unter einem schon vergebenen Namen hoch
+          ARTEFAKT: deploy-images-${{ github.run_attempt }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/images"
+          # read -a statt Wortaufteilung ohne Anführungszeichen (die Tags enthalten keine Leerzeichen)
+          read -r -a tags <<< "$TAGS"
+          docker save "${tags[@]}" -o "$RUNNER_TEMP/images/image.tar"
+          summe=$(sha256sum "$RUNNER_TEMP/images/image.tar" | cut -d ' ' -f 1)
+          echo "image.tar: $(du -m "$RUNNER_TEMP/images/image.tar" | cut -f 1) MiB, SHA-256 $summe"
+          echo "artefakt=$ARTEFAKT" >> "$GITHUB_OUTPUT"
+          echo "summe=$summe" >> "$GITHUB_OUTPUT"
+
+      # Das Repo ist öffentlich, das Artefakt ist es für angemeldete Personen auch: Es enthält nur Images aus öffentlichem
+      # Code, keine Betriebswerte (die kommen erst im Job «deploy» ins Bundle). 1 Tag ist die kürzeste Aufbewahrung.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.packen.outputs.artefakt }}
+          path: ${{ runner.temp }}/images/image.tar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+
   deploy:
     name: Deploy Stufe A
-    # Nur main oder ein Release-Tag; ohne Server-Variable läuft nichts
-    if: vars.INFOMANIAK_HOST != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    # Läuft nur nach erfolgreichem «bauen»; dessen Bedingung (Schalter, main oder Release-Tag) gilt damit auch hier
+    needs: bauen
     runs-on: ubuntu-24.04
     environment: produktion
     timeout-minutes: 45
@@ -46,12 +141,14 @@ jobs:
         env:
           HOST_ARCHIV: ${{ env.HOST_ARCHIV }}
           HOST_AUTH: ${{ env.HOST_AUTH }}
-          INFOMANIAK_HOST: ${{ vars.INFOMANIAK_HOST }}
-          KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
-          ARCHIV_ALARM_EMPFAENGER_URINET: ${{ vars.ARCHIV_ALARM_EMPFAENGER_URINET }}
-          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
-          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
+          # Betriebswerte nur als Geheimnisse der Umgebung «produktion», nie als GitHub-Variable (42.6, W1); dieser
+          # Schritt maskiert zusätzlich ihre Teile (einzelne Adressen, Netze, Zeilen)
+          INFOMANIAK_HOST: ${{ secrets.INFOMANIAK_HOST }}
+          KNOWN_HOSTS: ${{ secrets.INFOMANIAK_KNOWN_HOSTS }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ARCHIV_ALARM_EMPFAENGER_URINET: ${{ secrets.ARCHIV_ALARM_EMPFAENGER_URINET }}
+          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ secrets.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ secrets.ARCHIV_SFTP_ALLOWED_CIDRS }}
           SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
           ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
           ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
@@ -152,6 +249,27 @@ jobs:
           # ganze Historie für die Prüfung «Commit liegt auf main»
           fetch-depth: 0
 
+      - name: Betriebswerte vorhanden
+        env:
+          INFOMANIAK_HOST: ${{ secrets.INFOMANIAK_HOST }}
+          INFOMANIAK_KNOWN_HOSTS: ${{ secrets.INFOMANIAK_KNOWN_HOSTS }}
+          INFOMANIAK_ANDERE_APPS_HEALTH: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ARCHIV_ALARM_EMPFAENGER_URINET: ${{ secrets.ARCHIV_ALARM_EMPFAENGER_URINET }}
+          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ secrets.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ secrets.ARCHIV_SFTP_ALLOWED_CIDRS }}
+        run: |
+          # Vor allen anderen Prüfungen und vor jedem Zugriff auf den Server; die Meldung nennt nur den Namen
+          fehlt=0
+          for name in INFOMANIAK_HOST INFOMANIAK_KNOWN_HOSTS INFOMANIAK_ANDERE_APPS_HEALTH \
+            ARCHIV_ALARM_EMPFAENGER_URINET ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE ARCHIV_SFTP_ALLOWED_CIDRS; do
+            wert="${!name}"
+            # nur Leerraum zählt als fehlend
+            if [ -z "${wert//[[:space:]]/}" ]; then
+              echo "::error::$name fehlt (Secret der Umgebung «produktion» setzen); kein Deploy."; fehlt=1
+            fi
+          done
+          exit "$fehlt"
+
       - name: Commit liegt auf main
         run: |
           # Auch ein Release-Tag deployt nur einen Stand, der über einen PR auf main kam (Req 16.10)
@@ -162,8 +280,8 @@ jobs:
 
       - name: Speicherbudget Stufe A (Req 16.18)
         env:
-          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
-          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ secrets.ARCHIV_SFTP_ALLOWED_CIDRS }}
+          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ secrets.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
           ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
         run: |
           docker compose -p "$APP" -f deploy/infomaniak/compose.yml config --format json \
@@ -181,8 +299,8 @@ jobs:
       - name: Geheimnisse und Variablen vorhanden
         env:
           SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          KNOWN_HOSTS: ${{ secrets.INFOMANIAK_KNOWN_HOSTS }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
           ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
           ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
           ARCHIV_DB_APP: ${{ secrets.ARCHIV_DB_APP }}
@@ -315,57 +433,34 @@ jobs:
           fi
           exit "$fehlt"
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          name: ${{ needs.bauen.outputs.artefakt }}
+          # ausserhalb des Checkouts: Dateien aus dem Artefakt liegen nie neben den Skripten des Repos
+          path: ${{ runner.temp }}/images
 
-      - name: Archiv bauen (Quarkus mit PWA über Quinoa)
+      - name: Prüfsumme der Images
+        env:
+          # aus dem Ergebnis des Jobs «bauen», nicht aus dem Artefakt
+          SUMME: ${{ needs.bauen.outputs.summe }}
         run: |
-          (cd frontend && npm ci)
-          # Tests liefen in der CI für diesen Stand (Schritt oben)
-          # Maven Central weist Downloads sporadisch mit HTTP 429 ab: bis zu 3 Versuche mit Pause
-          for versuch in 1 2 3; do
-            mvn -B -ntp -f backend/pom.xml package -DskipTests && break
-            [ "$versuch" -lt 3 ] || exit 1
-            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
-            sleep $((versuch * 45))
-          done
-
-      - name: Scan-Eingang SFTP bauen
-        run: |
-          for versuch in 1 2 3; do
-            mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package -DskipTests && break
-            [ "$versuch" -lt 3 ] || exit 1
-            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
-            sleep $((versuch * 45))
-          done
-
-      - name: Images bauen
-        id: images
-        run: |
-          kurz=${GITHUB_SHA::7}
-          version() { sed -n 's/^FROM [^:]*:\([^@ ]*\)@sha256:.*/\1/p' "$1" | head -n1; }
-          db_tag="db-$(version deploy/infomaniak/db/Dockerfile)-$kurz"
-          kc_tag="kc-$(version deploy/infomaniak/keycloak/Dockerfile)-$kurz"
-          sftp_tag="sftp-$(version deploy/infomaniak/sftp/Dockerfile)-$kurz"
-          werkzeuge_tag="werkzeuge-$kurz"
-          docker build -q -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$kurz" backend
-          docker build -q --target werkzeuge -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$werkzeuge_tag" backend/src/main/docker
-          docker build -q -t "$APP:$db_tag" deploy/infomaniak/db
-          docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t "$APP:$kc_tag" deploy
-          docker build -q -t "$APP:$sftp_tag" deploy/infomaniak/sftp
-          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag $APP:$werkzeuge_tag" >> "$GITHUB_OUTPUT"
+          umask 077
+          datei="$RUNNER_TEMP/images/image.tar"
+          if [[ ! "$SUMME" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Der Job «bauen» hat keine gültige SHA-256-Summe geliefert; kein Deploy."
+            exit 1
+          fi
+          if [ ! -f "$datei" ] || [ -L "$datei" ] || ! sha256sum --check --strict --status <<< "$SUMME  $datei"; then
+            echo "::error::image.tar fehlt oder stimmt nicht mit der Summe aus dem Job «bauen» überein; kein Deploy."
+            exit 1
+          fi
+          mkdir -p bundle
+          mv "$datei" bundle/image.tar
+          chmod 600 bundle/image.tar
+          echo "SHA-256 von image.tar stimmt: $SUMME"
 
       - name: Bundle schnüren
         env:
-          TAGS: ${{ steps.images.outputs.tags }}
           ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
           ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
           ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
@@ -394,19 +489,16 @@ jobs:
           # startet, und der Google-Provider bleibt deaktiviert
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          # Empfänger der Benachrichtigungen je Mandant (kein Geheimnis, GitHub-Variable); optional, leer heisst nur Log
-          ARCHIV_ALARM_EMPFAENGER_URINET: ${{ vars.ARCHIV_ALARM_EMPFAENGER_URINET }}
+          # Empfänger der Benachrichtigungen, für beide Mandanten; Pflicht (Schritt «Betriebswerte vorhanden»)
+          ARCHIV_ALARM_EMPFAENGER_URINET: ${{ secrets.ARCHIV_ALARM_EMPFAENGER_URINET }}
           ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV: ${{ vars.ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV }}
           ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: ${{ vars.ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM }}
           ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}
-          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
-          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
+          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ secrets.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ secrets.ARCHIV_SFTP_ALLOWED_CIDRS }}
         run: |
           umask 077
           mkdir -p bundle/secrets
-          # read -a statt Wortaufteilung ohne Anführungszeichen (die Tags enthalten keine Leerzeichen)
-          read -r -a tags <<< "$TAGS"
-          docker save "${tags[@]}" -o bundle/image.tar
           cp deploy/infomaniak/compose.yml bundle/compose.yml
           # Eine Datei je Secret, nur der Wert (deploy-app.sh liest bundle/secrets/<name>)
           schreibe() { printf '%s' "$2" > "bundle/secrets/$1"; }
@@ -459,7 +551,7 @@ jobs:
       - name: SSH vorbereiten
         env:
           SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
+          KNOWN_HOSTS: ${{ secrets.INFOMANIAK_KNOWN_HOSTS }}
         run: |
           umask 077
           install -d -m 700 ~/.ssh
@@ -468,7 +560,7 @@ jobs:
 
       - name: Andere Apps der VPS vor dem Deploy (Req 16.18)
         env:
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
           fehler=0
           for url in $ANDERE_APPS; do
@@ -482,7 +574,7 @@ jobs:
       - name: Deployen
         id: deploy
         env:
-          HOST: ${{ vars.INFOMANIAK_HOST }}
+          HOST: ${{ secrets.INFOMANIAK_HOST }}
         run: |
           umask 077
           set -o pipefail
@@ -494,7 +586,7 @@ jobs:
 
       - name: Container gesund
         env:
-          HOST: ${{ vars.INFOMANIAK_HOST }}
+          HOST: ${{ secrets.INFOMANIAK_HOST }}
         run: |
           umask 077
           # status liefert «compose ps» und Logs; pruefe-container.py wertet nur die Zeilen der Container aus und
@@ -568,7 +660,7 @@ jobs:
       - name: Speicherabbrüche des Archivs (Req 16.18)
         id: speicher
         env:
-          HOST: ${{ vars.INFOMANIAK_HOST }}
+          HOST: ${{ secrets.INFOMANIAK_HOST }}
         run: |
           # Nach einer Minute Betrieb: alle Container wieder healthy und seit «Container gesund» nicht neu gestartet
           # (Laufzeit aus «compose ps»; ein cgroup-OOM mit restart: unless-stopped zeigt sich nur so), keine
@@ -593,7 +685,7 @@ jobs:
         id: andere
         if: always() && steps.deploy.outcome != 'skipped'
         env:
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
           fehler=0
           for url in $ANDERE_APPS; do
@@ -614,7 +706,7 @@ jobs:
           failure() && steps.deploy.outcome != 'skipped'
           && steps.speicher.outcome != 'failure' && steps.andere.outcome != 'failure'
         env:
-          HOST: ${{ vars.INFOMANIAK_HOST }}
+          HOST: ${{ secrets.INFOMANIAK_HOST }}
           DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
         run: |
           umask 077
@@ -640,7 +732,7 @@ jobs:
       - name: Zustand nach Rollback prüfen
         if: always() && steps.rollback.outputs.ausgefuehrt == 'true'
         env:
-          HOST: ${{ vars.INFOMANIAK_HOST }}
+          HOST: ${{ secrets.INFOMANIAK_HOST }}
         run: |
           umask 077
           for _ in $(seq 1 40); do
@@ -660,4 +752,4 @@ jobs:
 
       - name: Aufräumen
         if: always()
-        run: rm -rf ~/.ssh/deploy bundle deploy.log rollback.log status.txt stand.txt rollback-status.txt rollback-stand.txt "$RUNNER_TEMP/container.json" "$RUNNER_TEMP/rollback-container.json"
+        run: rm -rf ~/.ssh/deploy bundle deploy.log rollback.log status.txt stand.txt rollback-status.txt rollback-stand.txt "$RUNNER_TEMP/container.json" "$RUNNER_TEMP/rollback-container.json" "$RUNNER_TEMP/images"

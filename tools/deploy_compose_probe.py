@@ -153,7 +153,7 @@ def bereite_secrets(temp):
 
 
 def yaml_override(temp, project, db_image, migration_image, api_image, *, migration_dev=False, override_name="compose",
-                  werkzeuge_image=None, mail_pruefung=False):
+                  werkzeuge_image=None, mail_pruefung=False, proxy_pruefung=False):
     secrets_dir = temp / "secrets"
     lines = [
         "services:",
@@ -188,6 +188,14 @@ def yaml_override(temp, project, db_image, migration_image, api_image, *, migrat
     ]
     index = lines.index("  web-archiv: !reset {}")
     lines[index:index] = ["  werkzeuge:", f"    name: {project}-werkzeuge", "    internal: true"]
+    if proxy_pruefung:
+        index = lines.index("  api:")
+        netz = lines.index("    networks: !override [intern]", index)
+        lines[netz] = "    networks: !override [intern, web-archiv]"
+        index = lines.index("  web-archiv: !reset {}")
+        lines[index:index + 1] = [
+            "  web-archiv: !override", f"    name: {project}-proxy", "    internal: true",
+        ]
     if werkzeuge_image:
         index = lines.index("networks:")
         lines[index:index] = ["  werkzeuge:", f"    image: {werkzeuge_image}"]
@@ -311,7 +319,6 @@ def baue_image(tag, backend, timeout=3600):
         [
             "mvn", "-ntp", "-f", str(backend / "pom.xml"), "package", "-Dmaven.test.skip=true",
             "-Dquarkus.oidc.health.enabled=false", "-Dquarkus.quinoa=false",
-            "-Dquarkus.http.test-port=18983",
         ],
         cwd=backend.parent,
         timeout=timeout,
@@ -333,7 +340,7 @@ def exportiere_stand(ref, target):
     with archive.open("wb") as stream:
         completed = subprocess.run(
             ["git", "-C", str(ROOT), "archive", "--format=tar", ref, "backend", "frontend",
-             "deploy/infomaniak/compose.yml"],
+             "deploy/infomaniak/compose.yml", "deploy/infomaniak/keycloak", "deploy/keycloak"],
             stdout=stream,
             stderr=subprocess.PIPE,
             check=False,
@@ -702,7 +709,6 @@ mandant_code=$1
 log=/tmp/mandant-anlegen.log
 mvn -o -ntp -f pom.xml -Dmaven.repo.local=/opt/maven-repository \\
   "-Dquarkus.args=mandant anlegen $mandant_code" -Dquarkus.quinoa=false \\
-  -Dquarkus.http.test-port=18983 \\
   -Dquarkus.s3.aws.credentials.type=anonymous \\
   -Dquarkus.test.continuous-testing=disabled quarkus:dev >"$log" 2>&1 &
 pid=$!
@@ -804,7 +810,49 @@ exit "$status"
     print("Vorversionsmandant angelegt.")
 
 
+def api_healthcheck_port(compose_file):
+    try:
+        lines = compose_file.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise ProbeFehler(f"Healthcheck der API konnte nicht gelesen werden: {compose_file}") from exc
+
+    api_start = next((i for i, line in enumerate(lines) if re.fullmatch(r"  api:\s*", line)), None)
+    if api_start is None:
+        raise ProbeFehler(f"Dienst api fehlt in der Compose-Datei: {compose_file}")
+
+    api_end = next(
+        (i for i in range(api_start + 1, len(lines))
+         if re.fullmatch(r"  [^\s:#][^:]*:\s*", lines[i])),
+        len(lines),
+    )
+    healthcheck_start = next(
+        (i for i in range(api_start + 1, api_end) if re.fullmatch(r"    healthcheck:\s*", lines[i])),
+        None,
+    )
+    if healthcheck_start is None:
+        raise ProbeFehler(f"Healthcheck für Dienst api fehlt in der Compose-Datei: {compose_file}")
+
+    test_start = next(
+        (i for i in range(healthcheck_start + 1, api_end) if re.match(r"      test\s*:", lines[i])),
+        None,
+    )
+    if test_start is None:
+        raise ProbeFehler(f"Healthcheck-Test für Dienst api fehlt in der Compose-Datei: {compose_file}")
+
+    test_lines = [lines[test_start]]
+    for line in lines[test_start + 1:]:
+        if line.strip() and len(line) - len(line.lstrip()) <= 6:
+            break
+        test_lines.append(line)
+
+    match = re.search(r"/dev/tcp/(?:127\.0\.0\.1|localhost)/(\d+)", "\n".join(test_lines))
+    if match is None:
+        raise ProbeFehler(f"Healthcheck der API enthält keinen erkennbaren Readiness-Port: {compose_file}")
+    return int(match.group(1))
+
+
 def api_bereit(project, override, compose_file):
+    port = api_healthcheck_port(compose_file)
     ende = time.monotonic() + 30
     while time.monotonic() < ende:
         result = subprocess.run(
@@ -816,7 +864,7 @@ def api_bereit(project, override, compose_file):
                 "api",
                 "bash",
                 "-c",
-                "exec 3<>/dev/tcp/127.0.0.1/8080 && "
+                f"exec 3<>/dev/tcp/127.0.0.1/{port} && "
                 "printf 'GET /q/health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3",
                 compose_file=compose_file,
             ),
@@ -878,7 +926,7 @@ def mandant_pruefen(project, override, compose_file, mandant) -> tuple[dict[str,
             "-e",
             "QUARKUS_S3_AWS_CREDENTIALS_TYPE=anonymous",
             "-e",
-            "QUARKUS_S3_ENDPOINT_OVERRIDE=http://127.0.0.1:9000",
+            "QUARKUS_S3_ENDPOINT_OVERRIDE=http://127.0.0.1:1",
             "-e",
             "QUARKUS_S3_AWS_REGION=us-east-1",
             "-e",
@@ -997,12 +1045,14 @@ def logs_ausgeben(project, override, migration_log, compose_file):
         print(result.stdout, file=sys.stderr, end="" if result.stdout.endswith("\n") else "\n")
 
 
-def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, upgrade=False):
+def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, upgrade=False,
+                    kc_image=None, kc_test=None):
     base_tag, head_tag, db_tag, tenant_tag, werkzeuge_tag = images
     migration_log = temp / f"{name}.migration.log"
     pruefe_namen_frei(project)
     head_override = yaml_override(temp, project, db_tag, head_tag, head_tag, override_name=f"{name}-head",
-                                  werkzeuge_image=werkzeuge_tag, mail_pruefung=upgrade)
+                                  werkzeuge_image=werkzeuge_tag, mail_pruefung=upgrade,
+                                  proxy_pruefung=kc_image is not None)
     pruefe_compose_isolation(project, head_override, head_compose, temp, pruefe_frei=True)
     if upgrade:
         override = yaml_override(temp, project, db_tag, base_tag, base_tag, override_name=f"{name}-basis")
@@ -1040,6 +1090,12 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
         starte_und_warte(project, override, "werkzeuge", compose_file)
         starte_und_warte(project, override, "api", compose_file)
         api_bereit(project, override, compose_file)
+        if kc_image:
+            env = probe_env()
+            env["KEYCLOAK_TEST_IMAGE"] = kc_image
+            env["KEYCLOAK_ZUGANG_TEST_PROXY"] = f"{project}-proxy"
+            print("Netztrennung mit Wegwerf-Containern prüfen.")
+            ausfuehren(["bash", str(kc_test)], env=env, timeout=600)
         if upgrade:
             print(f"Unterbruch bis Readiness nach dem Upgrade: {time.monotonic() - unterbruch_start:.1f} Sekunden.")
             time.sleep(6)
@@ -1137,6 +1193,17 @@ def images_entfernen(tags):
             print(f"Hinweis: Eigenes Test-Image nicht entfernt ({tag}).", file=sys.stderr)
 
 
+def keycloak_image_bauen(head_dir, suffix, tags):
+    kc_image = f"archiv:kbdep-kc-{suffix}"
+    if subprocess.run(["docker", "image", "inspect", kc_image], stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL, check=False).returncode == 0:
+        raise ProbeFehler("Ein zufällig gewählter Test-Image-Name ist bereits belegt.")
+    ausfuehren(["docker", "build", "--tag", kc_image, "--file",
+                str(head_dir / "deploy/infomaniak/keycloak/Dockerfile"), str(head_dir / "deploy")], timeout=3600)
+    tags.append(kc_image)
+    return kc_image
+
+
 def main():
     start = time.monotonic()
     signal.signal(signal.SIGTERM, abbruch)
@@ -1158,6 +1225,8 @@ def main():
             ["git", "-C", str(ROOT), "rev-parse", "--verify", f"{args.base}^{{commit}}"], timeout=30
         )
         images = image_bauen(base_ref, head_ref, temp, suffix, tags)
+        head_dir = temp / ("vorversion" if base_ref == head_ref else "aktuell")
+        kc_image = keycloak_image_bauen(head_dir, suffix, tags)
         base_compose = temp / "vorversion/deploy/infomaniak/compose.yml"
         head_compose = (temp / ("vorversion" if base_ref == head_ref else "aktuell")
                         / "deploy/infomaniak/compose.yml")
@@ -1168,6 +1237,8 @@ def main():
             images,
             head_compose,
             base_compose,
+            kc_image=kc_image,
+            kc_test=head_dir / "deploy/infomaniak/keycloak/test/zugang-keycloak-test.sh",
         )
         projekt_pruefen(
             "upgrade",

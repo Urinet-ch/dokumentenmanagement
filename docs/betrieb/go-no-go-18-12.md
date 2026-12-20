@@ -1,6 +1,6 @@
 # Go/No-go am 18.12.2026
 
-Stand: 17.12.2026. Diese Seite ordnet den erfolgten Deploy und das Go am
+Stand: 19.12.2026. Diese Seite ordnet den erfolgten Deploy und das Go am
 18.12. Sie ist weder Betriebsanweisung noch Betriebsnachweis. Keine Häkchen, Betriebswerte, Zugangsdaten,
 Beleginhalte oder personenbezogenen Angaben hier eintragen. Massgeblich bleiben die freigegebenen Verfahren,
 die Aufgaben in den Specs und das geschützte Wechselprotokoll. Ein PR, Merge, Test oder diese Seite belegt
@@ -15,7 +15,7 @@ Bereinigung frühestens am 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-, Inve
 Freigabeprüfung durch Fabian; die drei unbenutzten Stufe-A-Volumes
 sind am 17.12. um 13:25 nach lesender Prüfung und Freigabe durch Fabian gelöscht; die restliche Bereinigung der
 Stufe A erfolgt nach Plan im geschützten Wechselprotokoll, vor den ersten echten Belegen.
-Auftragsalarm #1449 ist mit dem zweiten Deploy ausgerollt; die Zustellung einer Auftragsalarm-Mail und die Bedingungen von 44.7 bleiben offen.
+Auftragsalarm #1449 ist mit dem zweiten Deploy ausgerollt; die Bedingungen von 44.7 bleiben offen.
 Exit 0 ersetzt keine gesonderten Nachweise für nicht prüfbare Punkte.
 
 **Betriebsstand 17.12.2026:** Sicherungen, Manifeste und die Zustellung der Monatsberichte sind
@@ -24,11 +24,34 @@ belegt; die ausführlichen Laufdaten und Nachweisgrenzen stehen im
 
 Der dritte Deploy auf Stufe B und die anschliessende Restore-Probe für beide Mandanten waren
 erfolgreich; beide Inhaber haben sich nach dem zweiten Deploy angemeldet und je einen Passkey
-eingerichtet. Vor echten Belegen bleiben die Zustellung einer Auftragsalarm-Mail, die Prüfliste
+eingerichtet. Vor echten Belegen bleiben Teile der Prüfliste
 Betrieb, die Bedingungen zu 44.7 und die Freigabe des Abschlussberichts offen.
 
 Die private KI-Freigabe wurde am 17.12. gesetzt; die zugehörige Ausnahme in Spec 05 ist mit #1488
 gemergt.
+
+**Nachweise 18./19.12.2026:** Auftragsalarm-Testmails für beide Mandanten wurden zugestellt
+und von Fabian bestätigt. `mandant pruefen` nach dem Deploy vom 18.12.: Seed für beide
+Mandanten OK, sonst nur erwartete Meldungen. Öffentliche Go-Probe und Rauchtest bestanden
+am 19.12. vollständig am Live-Stand `d83711989`. Claude prüfte lesend Laufzeithärtung und
+Grenzen aller fünf Dienste; das Budget wurde eingehalten. Ein Speicherabbruch im SFTP-Dienst
+am 19.12. ist mit #1550 behoben; das Ausrollen und Req 16.18 bleiben offen.
+`forget` wurde mit dem täglichen Zugang abgelehnt; der Trockenlauf des Ausdünnens bestand.
+
+**Entscheide Fabian 19.12.2026:** Version 1.0 gilt erst mit der Freigabe echter Belege
+(31.8). SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
+Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen. SR-B13-03
+ist bis zur ersten Löschung echter Daten angenommen; bis das Verfahren steht, werden
+weder Dokumente noch Mandanten gelöscht. Der externe Penetrationstest folgt nach dem Start
+bis Ende März 2027 auf einer getrennten Testinstanz. Der Sicherheits-Workflow (#1009) wird
+nach erledigter Auswertung 42.6 aktiviert.
+
+Upload und Mail sind ab dem gesonderten Go für echte Belege zulässig; Scan erst nach dem erfolgreich ausgewerteten
+Probestapel 29.10. Der SFTP-Dienst läuft weiter; die Regel ist organisatorisch. Der Inhaber gibt die aktuelle
+Verfahrensbeschreibung vor dem Go für echte Belege frei; der Treuhänder liest sie danach bis 31.01.2027 gegen.
+Der Inhaber bestätigte am 19.12.2026 den Empfang der Ausfall- und Restore-Meldungen.
+
+SR-B11-02 ist umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
 
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12. **ohne echte Belege**. Echte
 Eingänge bleiben geschlossen; auch Kopien echter Belege sind ausgeschlossen. Der aktive Penetrationstest und
@@ -61,15 +84,15 @@ Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und 
 | --- | --- | --- | --- | --- | --- |
 | 31.2 – Stufenwerte und Prüfungen für Stufe B | Fabian / Infra | nach Deploy | [Wechseldrehbuch](./wechsel-stufe-b.md); zweiter Deploy 17.12. erfolgt, übrige Prüfungen separat nachzuweisen | offen | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 | 31.4 – Sicherung und Restore-Probe | Fabian / Infra / QA | offene Ergänzungen vor echten Belegen | [Laufprotokoll](./restore-probe-lauf-2026-12.md): Stufe-B-Probe am 17.12. für beide Mandanten bestanden; ergänzende Prüfungen offen. | offen | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
-| 31.5 – Überwachung und Alarmierung | Fabian / Infra | Alarme für fehlgeschlagene Aufträge nach Wechsel, vor echten Belegen | [Überwachung](./ueberwachung-stufe-b.md); Auftragsalarm mit Deploy vom 17.12. ausgerollt; Mailzustellung und übrige Nachweise offen | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
-| 29.10 – synthetischer Probelauf | Fabian / QA | vor Schreibstopp am 16.12.2026 | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
+| 31.5 – Überwachung und Alarmierung | Fabian / Infra | vor echten Belegen | Auftragsalarm-Testmails bestätigt; Empfang der Ausfall- und Restore-Meldungen am 19.12. bestätigt; übrige Nachweise offen | teilweise | [Überwachung Stufe B](./ueberwachung-stufe-b.md) |
+| 29.10 – synthetischer Probelauf | Fabian / QA | vor Scan-Nutzung | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet; kein Gate für Upload und Mail | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
 | 31.7 – Wechsel und Bereinigung | Fabian / Infra | Bereinigung frühestens 17.12.2026 | Deploy 16.12. erfolgt; A-Volumes am 17.12. gelöscht, restliche Bereinigung nach Plan im geschützten Wechselprotokoll (vor echten Belegen), [Wechselprotokoll](../abnahme/wechsel-stufe-b-vorlage.md) und Bereinigungsnachweis offen | teilweise erfolgt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
-| 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Fabian erteilte am 15.12.2026 das Go für die Security-Abnahme; Staging-Baseline dokumentiert (#1468); Prüfliste Betrieb, Nachprüfung SR-B12-03, Alarmnachweis SR-B13-04, Betriebsnachweis SR-B14-01 und Freigabe des Abschlussberichts bleiben offen; Wechsel nicht blockiert (Entscheid 16.12.) | offen | [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) |
-| Rauchtest nach dem Stufe-B-Deploy | Fabian | vor dem Go; nach jedem weiteren Deploy wiederholen | Am 17.12. durch Fabian am Live-Stand `c018d7366`: `tools/go-probe.sh` mit 21 von 21 Prüfungen bestanden; `tools/rauchtest_go.py` mit 21 von 22. Die abweichende Prüfung «Unbekannter Pfad» war ein Fehler im Werkzeug, behoben mit #1501 | durchgeführt, Würdigung beim Go | [Rauchtest-Anleitung](./rauchtest-go.md) |
+| 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Baseline dokumentiert; SR-B12-03 nachgeprüft, SR-B14-01 betrieblich nachgewiesen. SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. SR-B11-02 umgesetzt und ausgeliefert, betriebliche Nachprüfung erfolgt. P-B11-06: Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen. SR-B13-04: behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026). Übrige Teile der Prüfliste und Berichtsfreigabe offen | offen | [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) |
+| Rauchtest nach dem Stufe-B-Deploy | Fabian | nach jedem weiteren Deploy wiederholen | Öffentliche Go-Probe und Rauchtest am 19.12. am Live-Stand `d83711989` vollständig bestanden | bestanden | [Rauchtest-Anleitung](./rauchtest-go.md) |
 | Trennung der beiden Mandanten im Browser | Fabian | vor dem Go | Am 17.12. durch Fabian am Live-Stand `c018d7366` mit je einem Testbeleg geprüft und als bestanden gemeldet: Eingangskorb, Suche, direkte Adresse und Jahresexport, in beide Richtungen; Chat, soweit verfügbar | bestanden, Würdigung beim Go | Meldung Fabian vom 17.12.2026 |
-| 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor echten Belegen und vor Abschluss 44.7 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) erstellt, Ausführung offen; [Staging-Baseline](./zap-baseline-staging.md) am 16.12.2026 gelaufen, 0 FAIL; [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) | offen | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |
+| 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor echten Belegen und vor Abschluss 44.7 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) teilweise nachgewiesen; [Staging-Baseline](./zap-baseline-staging.md) am 16.12.2026 gelaufen, 0 FAIL | teilweise | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |
 | Sicherung und Zweitkopie | Fabian / Infra | 17.12.2026 | Sicherung und Zweitkopie belegt; die Restore-Probe auf Stufe B bestand für beide Mandanten. Details und Nachweisgrenzen: [Laufprotokoll](./restore-probe-lauf-2026-12.md). | Probe bestanden; ergänzende Prüfungen offen | [Laufprotokoll](./restore-probe-lauf-2026-12.md) |
-| Alarmzustellung für Überwachung, Probe und Sicherung | Fabian / Infra | 15.–17.12.2026 gemäss den jeweiligen Gates | [Überwachungsstatus](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md): Zustellung nicht geprüft | offen | [Überwachung Stufe B](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
+| Alarmzustellung für Überwachung, Probe und Sicherung | Fabian / Infra | gemäss den jeweiligen Gates | Empfang der Ausfall- und Restore-Meldungen am 19.12. bestätigt; übrige Nachweise offen | teilweise | [Überwachung Stufe B](./ueberwachung-stufe-b.md) und [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | Go Stufe B ohne echte Belege | Fabian | 18.12.2026 | [Security-Berichtsentwurf](../sicherheit/abschlussbericht-2026-12.md) und diese Liste; **Go erteilt von Fabian am 18.12.2026** (Stufe B ohne echte Belege); Abweichungen und vor 31.8 nachzuholende Nachweise im geschützten Wechselprotokoll | Go erteilt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 
 «Lokal geprobt» bezeichnet ausschliesslich lokale Prüfungen und ist keine Gate-Abnahme. Der Go/No-go-Entscheid für Stufe B ohne echte Belege
@@ -87,11 +110,11 @@ Der Stufe-A-Lauf vom 15.12. genügte für den Wechsel; die Stufe-B-Restore-Probe
 für beide Mandanten aus der Zweitkopie. Ergänzende Prüfungen und Grenzen stehen im
 [Laufprotokoll](./restore-probe-lauf-2026-12.md).
 Die Alarme für fehlgeschlagene Aufträge 31.5 sind mit dem Deploy vom
-17.12. ausgerollt; die Zustellung einer Auftragsalarm-Mail bleibt offen. Prüfliste
+17.12. ausgerollt; Testmails für beide Mandanten sind am 18.12. zugestellt und bestätigt. Prüfliste
 Betrieb und Freigabe des Abschlussberichts aus 44.7 folgen ebenfalls vor echten Belegen; die passive
 Staging-Baseline ist dokumentiert (#1468).
 Die übrigen Wechselvoraussetzungen einschliesslich der übrigen Nachweise zu 31.5, 31.11–31.15 und 44.6
-bleiben bestehen. 44.6: SR-B12-03, SR-B13-04 und SR-B14-01 sind offen. Repo-Tests ersetzen keine Betriebsnachweise.
+bleiben bestehen. 44.6: SR-B12-03 und SR-B14-01 sind nachgewiesen; SR-B13-04: behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026). Repo-Tests ersetzen keine Betriebsnachweise.
 
 **Abbruch:** Fehlt ein erforderlicher Systemlauf, Alarm, Zählvergleich oder Betriebsnachweis, ist er rot
 oder nicht dem freigegebenen Stand zuzuordnen, bleibt das zugehörige Gate offen; Fabian entscheidet
@@ -139,16 +162,17 @@ oder nicht dem freigegebenen Stand zuzuordnen, bleibt das zugehörige Gate offen
 ### 18.12: Betriebsprüfung und Go/No-go
 
 Vor dem Entscheid prüft Fabian die Nachweise der Checkliste am tatsächlich ausgerollten Stand: Health und
-Überwachung nach dem Wechsel und die geltenden Wechselvoraussetzungen. Die Alarme für fehlgeschlagene Aufträge folgen vor echten
-Belegen; bis dahin täglich manuell prüfen. Prüfliste Betrieb und Freigabe des Abschlussberichts folgen ebenfalls vor echten Belegen.
+Überwachung nach dem Wechsel und die geltenden Wechselvoraussetzungen. Die Auftragsalarm-Testmails wurden am 18.12.
+bestätigt; weitere Nachweise bleiben offen. Prüfliste Betrieb und Freigabe des Abschlussberichts folgen vor echten Belegen.
 Die Stufe-A-Restore-Probe nach 31.4 ersetzt nicht die spätere Stufe-B-Probe 31.9.
 
 **Go ohne echte Belege** erteilt ausschliesslich Fabian und dokumentiert es im Wechselprotokoll, wenn die dafür
 geltenden Nachweise vorliegen und kein entsprechendes No-go-Kriterium offen ist. Echte Eingänge bleiben geschlossen.
 Der spätere Entscheid für echte Belege setzt die Behebung der hohen Befunde und die vollständige Security-Abnahme
 44.7 voraus; die geltenden Nachweise nach 31.8 bleiben erforderlich. Der aktive Penetrationstest folgt ebenfalls
-erst nach Behebung der hohen Befunde und 44.7 unter den oben genannten Bedingungen. Erst nach der gesonderten Freigabe folgt der begrenzte
-Echtbeleg-Probelauf 30.1; reguläre Eingänge nach 30.2 folgen nur gemäss deren Gate. Nach dem Probelauf mit echten
+erst nach Behebung der hohen Befunde und 44.7 nach dem Start bis Ende März 2027 auf einer getrennten Testinstanz. Erst nach der gesonderten Freigabe folgt der begrenzte
+Echtbeleg-Probelauf 30.1; Upload und Mail sind ab dem gesonderten Go zulässig. Scan folgt erst nach erfolgreich
+ausgewertetem Probestapel 29.10; SFTP läuft weiter (organisatorische Regel). Nach dem Probelauf mit echten
 Belegen und vor dem Bestandsimport bleibt 31.9 erforderlich.
 
 **No-go:** Jeder fehlende, widersprüchliche oder nicht erfolgreiche Pflichtnachweis verhindert die zugehörige
@@ -165,7 +189,7 @@ stoppen und nach dem freigegebenen Wiederherstellungsverfahren vorgehen.
 - Erledigt 18.12.2026: Go für Stufe B ohne echte Belege erteilt; es öffnet keine Eingänge für echte Belege.
 - Das gesonderte Go nach 31.8 entscheidet Fabian anhand der dann vorliegenden Betriebsnachweise.
 
-Prüfliste Betrieb, Freigabe des Abschlussberichts und Zustellung der Auftragsalarm-Mail bleiben vor echten
-Belegen geschuldet. Die Stufe-B-Restore-Probe bestand für beide Mandanten; ergänzende Nachweise stehen im
+Prüfliste Betrieb und Freigabe des Abschlussberichts bleiben vor echten
+Belegen geschuldet; die Auftragsalarm-Testmails wurden bestätigt. Die Stufe-B-Restore-Probe bestand für beide Mandanten; ergänzende Nachweise stehen im
 [Laufprotokoll](./restore-probe-lauf-2026-12.md). Der aktive Penetrationstest folgt nach Behebung der hohen Befunde
 und 44.7. Die Leistungsmessung 31.6 bleibt nach dem Start geschuldet, ist aber kein Wechsel- oder Go-Gate.

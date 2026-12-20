@@ -2,7 +2,11 @@ package ch.urinet.archiv.steuer.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.sicherheit.application.Berechtigung;
+import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Ergebnis;
+import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.steuer.domain.SteuerMappe;
 import ch.urinet.archiv.steuer.domain.SteuerMappeStatus;
 import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
@@ -15,7 +19,9 @@ import jakarta.transaction.Transactional;
 import java.time.Clock;
 import java.util.Map;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 @ApplicationScoped
 public class SteuerMappeVerwaltung {
@@ -23,20 +29,23 @@ public class SteuerMappeVerwaltung {
     private final SteuerSichtfilter sichtfilter;
     private final SteuerkategorienAbfrage kategorien;
     private final AuftragService auftraege;
+    private final Berechtigung berechtigung;
     private final Clock uhr;
 
     @Inject
     public SteuerMappeVerwaltung(SteuerMappeRepository repository, SteuerSichtfilter sichtfilter,
-                                 SteuerkategorienAbfrage kategorien, AuftragService auftraege) {
-        this(repository, sichtfilter, kategorien, auftraege, Clock.systemUTC());
+                                 SteuerkategorienAbfrage kategorien, AuftragService auftraege,
+                                 Berechtigung berechtigung) {
+        this(repository, sichtfilter, kategorien, auftraege, berechtigung, Clock.systemUTC());
     }
 
     SteuerMappeVerwaltung(SteuerMappeRepository repository, SteuerSichtfilter sichtfilter, SteuerkategorienAbfrage kategorien,
-                          AuftragService auftraege, Clock uhr) {
+                          AuftragService auftraege, Berechtigung berechtigung, Clock uhr) {
         this.repository = repository;
         this.sichtfilter = sichtfilter;
         this.kategorien = kategorien;
         this.auftraege = auftraege;
+        this.berechtigung = berechtigung;
         this.uhr = uhr;
     }
 
@@ -53,37 +62,64 @@ public class SteuerMappeVerwaltung {
 
     @Transactional
     public SteuerMappe status(Benutzer benutzer, int steuerjahr, UUID id) {
-        pruefen(benutzer, steuerjahr);
-        SteuerMappe mappe = repository.laden(id).filter(m -> m.steuerjahr() == steuerjahr)
-                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
-        if (mappe.status() == SteuerMappeStatus.FERTIG) {
-            quellenPruefen(mappe);
-        }
-        return mappe;
+        rollePruefen(benutzer);
+        return sichtbarerAbruf(() -> {
+            pruefen(benutzer, steuerjahr);
+            SteuerMappe mappe = repository.laden(id).filter(m -> m.steuerjahr() == steuerjahr)
+                    .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+            if (mappe.status() == SteuerMappeStatus.FERTIG) {
+                quellenPruefen(mappe);
+            }
+            return mappe;
+        });
     }
 
     @Transactional
     public SteuerMappe status(Benutzer benutzer, UUID id) {
-        SteuerMappe mappe = repository.laden(id)
-                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
-        pruefen(benutzer, mappe.steuerjahr());
-        if (mappe.status() == SteuerMappeStatus.FERTIG) {
-            quellenPruefen(mappe);
+        rollePruefen(benutzer);
+        return sichtbarerAbruf(() -> {
+            SteuerMappe mappe = repository.laden(id)
+                    .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+            pruefen(benutzer, mappe.steuerjahr());
+            if (mappe.status() == SteuerMappeStatus.FERTIG) {
+                quellenPruefen(mappe);
+            }
+            return mappe;
+        });
+    }
+
+    private <T> T sichtbarerAbruf(Supplier<T> abruf) {
+        try {
+            return abruf.get();
+        } catch (FachFehler fehler) {
+            if (fehler.code() == Fehlercode.NICHT_ERLAUBT) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+            }
+            throw fehler;
         }
-        return mappe;
+    }
+
+    public void rollePruefen(Benutzer benutzer) {
+        Ergebnis recht = Rechtematrix.ergebnis(benutzer.rolle(), Aktion.A34);
+        if (recht == Ergebnis.VERBOTEN || recht == Ergebnis.NICHT_SICHTBAR) {
+            berechtigung.ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.of(Aktion.A34));
+        }
     }
 
     @Transactional
     public Download download(Benutzer benutzer, int steuerjahr, UUID id) {
-        pruefen(benutzer, steuerjahr);
-        SteuerMappe mappe = repository.laden(id).filter(m -> m.steuerjahr() == steuerjahr)
-                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
-        if (!mappe.herunterladbar(uhr.instant())) {
-            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
-        }
-        List<SteuerMappeRepository.Quelle> quellen = quellenPruefen(mappe);
-        return new Download(mappe.schluessel().orElseThrow(), mappe.versionId().orElseThrow(), mappe.sha256().orElseThrow(),
-                mappe.groesse().orElseThrow(), quellen);
+        rollePruefen(benutzer);
+        return sichtbarerAbruf(() -> {
+            pruefen(benutzer, steuerjahr);
+            SteuerMappe mappe = repository.laden(id).filter(m -> m.steuerjahr() == steuerjahr)
+                    .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+            if (!mappe.herunterladbar(uhr.instant())) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+            }
+            List<SteuerMappeRepository.Quelle> quellen = quellenPruefen(mappe);
+            return new Download(mappe.schluessel().orElseThrow(), mappe.versionId().orElseThrow(),
+                    mappe.sha256().orElseThrow(), mappe.groesse().orElseThrow(), quellen);
+        });
     }
 
     private List<SteuerMappeRepository.Quelle> quellenPruefen(SteuerMappe mappe) {

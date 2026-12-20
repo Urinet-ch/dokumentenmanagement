@@ -33,6 +33,35 @@ def fuehre_probe_aus(command, timeout):
 
 
 class DeployComposeProbeTest(unittest.TestCase):
+    def test_api_bereit_leitet_port_aus_jeweiligem_healthcheck_ab(self):
+        for port, healthcheck in (
+            (8080, "exec 3<>/dev/tcp/127.0.0.1/8080"),
+            (9000, "exec 3<>/dev/tcp/127.0.0.1/9000"),
+        ):
+            with self.subTest(port=port), patch.object(
+                probe.subprocess, "run",
+                return_value=subprocess.CompletedProcess(["docker"], 0, stdout="HTTP/1.0 200 OK"),
+            ) as run:
+                with tempfile.TemporaryDirectory() as verzeichnis:
+                    compose = Path(verzeichnis) / "compose.yml"
+                    compose.write_text(
+                        f"services:\n  api:\n    healthcheck:\n      test:\n"
+                        f"        - CMD\n        - bash\n        - -c\n        - >-\n          {healthcheck}\n",
+                        encoding="utf-8",
+                    )
+                    probe.api_bereit("kbdep-test", Path("override"), compose)
+                self.assertIn(f"/dev/tcp/127.0.0.1/{port}", " ".join(run.call_args.args[0]))
+
+    def test_api_healthcheck_ohne_erkennbaren_port_meldet_fehler(self):
+        with tempfile.TemporaryDirectory() as verzeichnis:
+            compose = Path(verzeichnis) / "compose.yml"
+            compose.write_text(
+                "services:\n  api:\n    healthcheck:\n      test: [CMD, true]\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(probe.ProbeFehler, "keinen erkennbaren Readiness-Port"):
+                probe.api_healthcheck_port(compose)
+
     def test_app_image_baut_mit_werkzeugdatei_im_isolierten_kontext(self):
         with tempfile.TemporaryDirectory() as verzeichnis, patch.object(probe, "ausfuehren") as run:
             backend = Path(verzeichnis) / "backend"
@@ -43,7 +72,6 @@ class DeployComposeProbeTest(unittest.TestCase):
             probe.baue_image("beispiel", backend)
             self.assertEqual("synthetisch", (backend / "werkzeug-dienst.py").read_text())
             self.assertIn("!werkzeug-dienst.py", (backend / ".dockerignore").read_text().splitlines())
-            self.assertIn("-Dquarkus.http.test-port=18983", run.call_args_list[0].args[0])
 
     def test_isolation_weist_fremde_ressourcen_und_secrets_zurueck(self):
         with tempfile.TemporaryDirectory() as verzeichnis:
@@ -192,7 +220,6 @@ class DeployComposeProbeTest(unittest.TestCase):
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", args)
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST=", args)
         self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", args)
-        self.assertTrue(any("-Dquarkus.http.test-port=18983" in arg for arg in args))
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", args)
         self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", args)
         self.assertIn("probe", args)
@@ -390,7 +417,7 @@ class DeployComposeProbeTest(unittest.TestCase):
         self.assertIn("QUARKUS_DATASOURCE_USERNAME=archiv_app", run.call_args.args[0])
         self.assertIn("QUARKUS_DATASOURCE_PASSWORD=${archiv_db_app}", run.call_args.args[0])
         self.assertIn("QUARKUS_S3_AWS_CREDENTIALS_TYPE=anonymous", run.call_args.args[0])
-        self.assertIn("QUARKUS_S3_ENDPOINT_OVERRIDE=http://127.0.0.1:9000", run.call_args.args[0])
+        self.assertIn("QUARKUS_S3_ENDPOINT_OVERRIDE=http://127.0.0.1:1", run.call_args.args[0])
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_SPERRMODUS=COMPLIANCE", run.call_args.args[0])
         self.assertIn("ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST=", run.call_args.args[0])
         self.assertIn("ARCHIV_ABLAGE_MAX_SPERRFRIST=", run.call_args.args[0])
@@ -465,6 +492,7 @@ def docker(command, **kwargs):
 with patch.object(p, "pruefe_voraussetzungen"), patch.object(p, "bereite_secrets"), \\
      patch.object(p, "ausfuehren", return_value="commit"), \\
      patch.object(p, "image_bauen", return_value=("base", "head", "db", "tenant", "tools")), \\
+     patch.object(p, "keycloak_image_bauen", return_value="kc"), \\
      patch.object(p, "pruefe_namen_frei"), patch.object(p, "pruefe_compose_isolation"), \\
      patch.object(p, "starte_und_warte", side_effect=start), \\
      patch.object(p.subprocess, "run", side_effect=docker):
@@ -503,6 +531,7 @@ def images(tags):
 with patch.object(p, "pruefe_voraussetzungen"), patch.object(p, "bereite_secrets"), \\
      patch.object(p, "ausfuehren", return_value="commit"), \\
      patch.object(p, "image_bauen", return_value=("base", "head", "db", "tenant", "tools")), \\
+     patch.object(p, "keycloak_image_bauen", return_value="kc"), \\
      patch.object(p, "pruefe_namen_frei"), patch.object(p, "pruefe_compose_isolation"), \\
      patch.object(p, "starte_und_warte", side_effect=start), \\
      patch.object(p, "images_entfernen", side_effect=images), \\

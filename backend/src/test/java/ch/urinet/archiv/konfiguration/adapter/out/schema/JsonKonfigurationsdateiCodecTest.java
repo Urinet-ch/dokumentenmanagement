@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.time.Duration;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -223,6 +226,21 @@ class JsonKonfigurationsdateiCodecTest {
                 .isInstanceOf(FachFehler.class)
                 .extracting(fehler -> ((FachFehler) fehler).code())
                 .isEqualTo(Fehlercode.DATEI_ZU_GROSS);
+    }
+
+    @Test
+    void archivIstKeineKonfigurationsdatei() throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        try (var zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
+            zip.putNextEntry(new ZipEntry("konfiguration.json"));
+            zip.write("{}".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+
+        assertThatThrownBy(() -> codec().lesen(bytes.toString(StandardCharsets.UTF_8)))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(Fehlercode.KONFIGURATION_UNGUELTIG);
     }
 
     @Test

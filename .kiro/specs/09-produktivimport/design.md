@@ -113,6 +113,7 @@ Image `archiv:sftp-…` nach dem Muster von `db` und `kc`) auf Basis Apache MINA
 - Uploads erscheinen erst nach erfolgreichem SFTP-Handle-Schliessen. Ein Kanal- oder Sitzungsabbruch sowie ein Schreibfehler verwirft die Teildatei; die Veröffentlichung erzeugt atomar einen neuen Endnamen ohne eine bestehende Datei zu ersetzen.
 - Log als JSON auf stdout: Anmeldung (Zeit, Benutzer, Quelladresse, Ergebnis) und je Datei Zeit, Benutzer, Unterordner, Grösse, Dateiname des Geräts (Requirement 1.7, Auslegung: der Name stammt vom Profil des Scanners und trägt nach 0.3 keinen Inhalt; der Worker loggt nur die Stapel-ID).
 - Compose: Dienst `sftp`, `read_only`, `tmpfs` nur klein, `cap_drop: ALL`, `no-new-privileges`, uid/gid wie `api` (gemeinsame Gruppe für das Volume), Volume `archiv_eingang` (flüchtig wie `archiv_arbeit`, ohne Eintrag für die Sicherung: was dort liegt, ist noch nicht übernommen), Netz `archiv_intern`, Healthcheck über einen Port-Test im Container. Limits: `mem_limit` 96m, Heap 48m, `cpus` 0.1 (E11, entschieden von Fabian am 28.11.2026; in Compose und Budget-Tests erst mit Aufgabe 28.3).
+- **V1SFTP (19.12.2026):** Der Heap beträgt neu 20 MiB; die übrigen JVM-Speicherbereiche und das Übertragungsfenster sind ebenfalls begrenzt. Container- und Gesamtbudget bleiben unverändert. Der lokale Lasttest ist im README des Dienstes beschrieben.
 - Weg nach aussen (E10, entschieden von Fabian am 01.12.2026: Variante (c)); Varianten: **(a)** öffentlicher TCP-Eingang `sftp` in Traefik mit Quell-IP-Freigabe; **(b)** `ports:` im Dienst `sftp` (braucht Ausnahmen in `DeployHaertungTest`, `tools/pruefe_compose_konsistenz.py` und der Compose-Policy); **(c, ausgewählt)** Tailnet über Heimserver-Relais: die VPS veröffentlicht `SFTP_PORT` nur an `127.0.0.1`, `tailscale serve --tcp` reicht die Verbindung ins Tailnet, und ein gehärteter systemd-Relaisdienst auf dem Heimserver leitet sie an den Tailnet-DNS-Namen der VPS weiter. Die App-Compose bleibt ohne `ports:`; `ARCHIV_SFTP_ALLOWED_CIDRS=172.31.254.1/32` erlaubt ausschliesslich das Gateway des festgelegten Netzes `web-archiv`. Der Docker-Proxy ersetzt die Quelladresse; `gw_priority` legt das Gateway fest. Schlüssel-Anmeldung und die globale Sitzungsgrenze bleiben bestehen. **(d)** kein Eingang von aussen: Rückfall E6 (Scan per E-Mail an `<archiv-postfach>` oder Netzwerkordner auf dem Mac). Die VPS- und Heimserver-Änderungen richtet Fabian in den Infra-Repos ein; kein Agent greift auf Server zu oder rollt aus.
 - **Quelladress-Nachweis (02.12.2026):** Der isolierte Docker-Test im VPS-Repo verwendet dessen
   Daemon-Konfiguration und Traefik-Compose, die TCP-Allowlist und einen Client in einem zweiten Netz-Namespace.
@@ -162,7 +163,7 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   `archiv_eingang` wird nur von `api` und `sftp` unter `/srv/eingang` gemeinsam verwendet und nicht gesichert.
 - Angleichung an die Infra-Policy: Das externe Netz heisst `web-archiv`; es wird in 28.4 im Infra-Repo eingerichtet.
   Weil die Policy `web` und `web-archiv` zusammen verbietet, wechseln auch `api` und `kc` dorthin. `sftp` hängt
-  zusätzlich am internen Netz, nie an `web`; Traefik erreicht ihn über den TCP-Router `archiv-sftp` mit Pflicht-
+  nur an `web-archiv`, nie an `web` oder `intern`; Traefik erreicht ihn über den TCP-Router `archiv-sftp` mit Pflicht-
   Middleware `archiv-sftp-allow`. Deren Quellbereiche kommen ohne Standard aus `ARCHIV_SFTP_ALLOWED_CIDRS`.
   Ein Host-Port wird nicht veröffentlicht. Der Netzwechsel setzt die Einrichtung in 28.4 voraus.
 - Das Compose-Budget beträgt für Stufe A und Stufe B mit `sftp` und Werkzeug-Dienst je 3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026; zuvor 2400 MiB); der API-Dienst erhält 1024 MiB. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits. Die Anpassung des Workflow-Budgetwerts liegt als Vorschlag in `docs/betrieb/speicherbudget-deploy-workflow.diff`; diese Datei ändert keine Workflow-Datei.
@@ -937,6 +938,10 @@ Zu viele Prüfsummen (über 1'000) → bestehender Code `ANFRAGE_UNGUELTIG`.
 | Dubletten | derselbe Beleg aus Gmail, Download und Scan: eine Hauptfassung, `kennzahl` und Lückenbericht zählen einmal, `EINDEUTIG` meldet nichts |
 | Mac-Eingang | Temp-Ordner und WireMock: wachsende Datei wartet erneut, Änderung während der Kopie verwirft die Kopie und wartet erneut, stabile Datei wird kopiert/hochgeladen und erst danach verschoben; `ABGELEHNT` und 4xx nach `fehler/`, 429 und 5xx bleiben liegen, Token nie im Log |
 | Abnahme | Probestapel nach 16.1 (synthetisch, mit generierten Trennblättern; als Fixture im Repo) und Probelauf am Gerät mit synthetischen Seiten |
+
+Entscheid Fabian 19.12.2026: Upload und Mail dürfen nach dem gesonderten Go für echte Belege beginnen; der
+Scan-Eingang erst nach dem erfolgreich ausgewerteten Probestapel 29.10. Der SFTP-Dienst läuft weiter; die
+Einschränkung ist organisatorisch und keine technische Sperre.
 
 Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, Namen oder Nummern.
 

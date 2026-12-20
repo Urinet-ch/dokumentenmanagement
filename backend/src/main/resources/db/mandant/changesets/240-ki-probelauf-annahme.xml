@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="240-ki-probelauf-annahme" author="copilot">
+        <sql>
+            create table if not exists ki_probelauf_annahme (
+                id bigint generated always as identity primary key,
+                lauf_id uuid not null,
+                wer text not null,
+                zeit timestamptz not null default now(),
+                felder jsonb not null check (jsonb_typeof(felder) = 'array')
+            );
+        </sql>
+        <rollback>
+            <sql>select 1;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

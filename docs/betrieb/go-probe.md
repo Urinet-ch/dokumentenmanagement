@@ -1,6 +1,6 @@
 # Öffentliche Go-Probe
 
-Vor dem Go und nach jedem Deploy auf dem eigenen Rechner aus der Wurzel des Checkouts ausführen. Die Probe liest nur öffentliche
+Vor dem Go für echte Belege und nach jedem Deploy auf dem eigenen Rechner aus der Wurzel des Checkouts ausführen. Die Probe liest nur öffentliche
 Antworten; sie verwendet weder Anmeldung noch Cookies oder Secrets. Benötigt werden Bash, `curl`,
 `openssl` und `jq`. Beide Adressen müssen HTTPS-Ursprünge ohne Pfad oder Zugangsdaten sein und werden
 aus dem freigegebenen Betriebsverfahren übernommen:

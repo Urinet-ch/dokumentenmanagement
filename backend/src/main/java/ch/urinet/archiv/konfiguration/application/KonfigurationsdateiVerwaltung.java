@@ -248,6 +248,14 @@ public class KonfigurationsdateiVerwaltung {
     }
 
     public int kiFreigeben(String wer, String abnahme) {
+        return kiFreigeben(wer, abnahme, () -> { });
+    }
+
+    public int kiFreigeben(String wer, String abnahme, Runnable pruefung) {
+        return kiFreigeben(wer, abnahme, false, pruefung);
+    }
+
+    public int kiFreigeben(String wer, String abnahme, boolean annahmeAngegeben, Runnable pruefung) {
         List<KonfigurationUngueltig.Befund> befunde = new ArrayList<>();
         if (wer == null || wer.isBlank() || codepunkte(wer) > 80 || steuerzeichen(wer)) {
             befunde.add(new KonfigurationUngueltig.Befund("wer", "WER_UNGUELTIG",
@@ -263,8 +271,13 @@ public class KonfigurationsdateiVerwaltung {
         konfiguration.aenderungStarten(konfiguration.aktuelleVersion());
         KiTexte texte = kiTexte.lesen();
         if (texte.kiFreigegeben()) {
+            if (annahmeAngegeben) {
+                throw new KonfigurationUngueltig(List.of(new KonfigurationUngueltig.Befund("angenommen",
+                        "ANNAHME_UNGUELTIG", "Die KI ist bereits freigegeben; eine Annahme ist nicht möglich.")));
+            }
             return konfiguration.aktuelleVersion();
         }
+        pruefung.run();
         kiTexte.speichern(new KiTexte(texte.rolle(), texte.feldregeln(), true));
         return konfiguration.aenderungSpeichern(wer, abnahme, KonfigurationQuelle.APP);
     }

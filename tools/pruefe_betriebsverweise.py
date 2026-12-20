@@ -63,7 +63,7 @@ AUFRUF = re.compile(
 )
 OPTION = re.compile(r"(?<![\w-])--[a-zA-Z][\w-]*")
 UEBERSCHRIFT = re.compile(r"^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$")
-QUELLZEILEN = re.compile(r":\d+(?:[-–]\d+)?(?:,\d+(?:[-–]\d+)?)*$")
+QUELLZEILEN = re.compile(r":\d+(?:[-\u2013]\d+)?(?:,\d+(?:[-\u2013]\d+)?)*$")
 
 # Diese absoluten Skriptpfade gehören zum Infra-Checkout beziehungsweise Zielsystem,
 # nicht zu diesem Repository. Neue Ausnahmen benötigen eine eigene Begründung.

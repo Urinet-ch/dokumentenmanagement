@@ -3,6 +3,7 @@ set -euo pipefail
 umask 077
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+source "$repo_root/tools/restore_uebung_rechte.sh"
 override_file="$repo_root/tools/probe-lokal.override.yml"
 temp=$(mktemp -d "$repo_root/.archiv-probe-lokal.XXXXXX")
 chmod 700 "$temp"
@@ -73,7 +74,7 @@ aufräumen() {
       fi
     done < "$temp/eigene-images"
   fi
-  if ! rm -rf -- "$temp"; then
+  if ! restore_verzeichnisse_schreibbar "$temp" || ! rm -rf -- "$temp"; then
     printf 'Temporäre Restore-Probe-Daten konnten nicht entfernt werden.\n' >&2
     status=3
   fi
@@ -96,15 +97,16 @@ docker info >/dev/null 2>&1 || {
   exit 2
 }
 
-mkdir -p "$fixture_root/secrets" "$fixture_root/sammlung" "$temp/logs" "$temp/metrics"
+mkdir -p "$fixture_root/secrets" "$temp/logs" "$temp/metrics"
 main_compose_file="$repo_root/deploy/probe/compose.yml"
 export ARCHIV_PROBE_LOCAL_ROOT=$fixture_root
 export ARCHIV_RESTORE_PROBE_EXPORT_DIR=$fixture_root
 export TMPDIR="$temp/fixture-tmp"
 mkdir -p "$TMPDIR"
 
-export ARCHIV_PROBE_API_IMAGE="archiv:probe-api-$lauf"
-export ARCHIV_PROBE_KEYCLOAK_IMAGE="archiv:probe-kc-$lauf"
+export ARCHIV_RESTORE_UEBUNG_PROJEKT=$lauf
+export ARCHIV_PROBE_API_IMAGE="archiv:restore-roundtrip-$lauf"
+export ARCHIV_PROBE_KEYCLOAK_IMAGE="archiv:restore-roundtrip-kc-$lauf"
 export ARCHIV_PROBE_DB_IMAGE="archiv:probe-db-$lauf"
 for image in "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE"; do
   if docker image inspect "$image" >/dev/null 2>&1; then
@@ -179,7 +181,7 @@ if ARCHIV_RESTORE_PROBE_EXPORT_DIR="$fixture_root" \
 else
   code=$?
   printf 'Synthetische Restore-Sammlung konnte nicht erzeugt werden (Exit %s).\n' "$code" >&2
-  grep -E '^(FEHLER|BUILD FAILURE|\[ERROR\])' "$temp/logs/fixture.log" | tail -n 8 >&2 || true
+  grep -E '^(FEHLER|NICHT BESTANDEN|BUILD FAILURE|\[ERROR\])' "$temp/logs/fixture.log" | tail -n 8 >&2 || true
   exit 3
 fi
 runtime_admin="$temp/runtime-admin"
@@ -260,7 +262,7 @@ start_minio() {
     --memory 128m --cpus 0.1 --tmpfs /tmp/daten \
     --publish 127.0.0.1::9000 \
     --env "MINIO_ROOT_USER=$minio_id" --env "MINIO_ROOT_PASSWORD=$minio_secret" \
-    cgr.dev/chainguard/minio:latest@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990 \
+    cgr.dev/chainguard/minio:latest@sha256:e4d7e793dd1057d6b5c1157100022f00b3f78ca562aded06e88a6c32f75cb9a6 \
     server /tmp/daten >/dev/null
   port=$(docker port "$project-minio" 9000/tcp)
   port=${port##*:}

@@ -63,12 +63,15 @@ class KiProbelaufVerwaltungTest {
         var art = new Konfiguration.Art("RECHNUNG", "Rechnung", null, List.of("finanz"), List.of(),
                 null, "INTERN", null, false, true, false, List.of(), null, null, true,
                 List.of("referenz"), null, 1, List.of(new ArtKlassifikation("fachgebiet", false, null),
-                new ArtKlassifikation("intern", false, null)));
+                new ArtKlassifikation("intern", false, null),
+                new ArtKlassifikation("inaktiv", false, null)));
         var fachgebiet = new Klassifikation("fachgebiet", "Fachgebiet", null, List.of(), false,
                 true, false, false, true);
         var intern = new Klassifikation("intern", "Intern", null, List.of(), false,
                 false, false, false, true);
-        Konfiguration abbild = new Konfiguration(1, null, List.of(art), List.of(fachgebiet, intern), List.of(),
+        var inaktiv = new Klassifikation("inaktiv", "Inaktiv", null, List.of(), false,
+                true, false, false, false);
+        Konfiguration abbild = new Konfiguration(1, null, List.of(art), List.of(fachgebiet, intern, inaktiv), List.of(),
                 new Konfiguration.KiTexte("", "", false));
 
         new KiProbelaufVerwaltung(port, () -> abbild)
@@ -78,7 +81,7 @@ class KiProbelaufVerwaltungTest {
         var felderJeArt = (java.util.Map<String, java.util.Set<String>>) gespeichert.getFirst()[4];
         assertThat(felderJeArt.get("RECHNUNG")).contains("zusatz.referenz", "klassifikationen.fachgebiet")
                 .contains("belegnummer", "richtung", "betrag", "waehrung", "faelligkeit", "qrReferenz")
-                .doesNotContain("klassifikationen.intern");
+                .doesNotContain("klassifikationen.intern", "klassifikationen.inaktiv");
     }
 
     @Test
@@ -105,6 +108,54 @@ class KiProbelaufVerwaltungTest {
         var felderJeArt = (java.util.Map<String, java.util.Set<String>>) gespeichert.getFirst()[4];
         assertThat(felderJeArt.get("VERTRAG")).contains("art", "titel", "datum", "vertraulichkeit")
                 .doesNotContain("belegnummer", "richtung", "betrag", "waehrung", "faelligkeit", "qrReferenz");
+    }
+
+    @Test
+    void verlangtGenauDieAktuelleListeUndAkzeptiertKeineFehlendenBewertungen() {
+        UUID lauf = UUID.randomUUID();
+        var bestanden = ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung.auswerten("titel", 20, 0, 0, 0);
+        var nichtBeurteilt = ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung.auswerten("zusatz.feld", 0, 0, 0, 0);
+        var fehlend = ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung.auswerten("zusatz.feld", 0, 0, 0, 20);
+        var felder = new ArrayList<>(List.of(bestanden, nichtBeurteilt));
+        var protokoll = new ArrayList<Object[]>();
+        KiProbelaufPort port = (KiProbelaufPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> switch (methode.getName()) {
+                    case "auswerten" -> new ch.urinet.archiv.ki.domain.KiProbelauf.Auswertung(lauf,
+                            ch.urinet.archiv.ki.domain.KiProbelauf.Status.ABGEBROCHEN,
+                            20, 20, 0, 1, true, false, false, true, felder);
+                    case "annahmeProtokollieren" -> {
+                        protokoll.add(args);
+                        yield null;
+                    }
+                    default -> throw new AssertionError(methode.getName());
+                });
+        var verwaltung = new KiProbelaufVerwaltung(port, konfiguration(false));
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of(), "test"))
+                .isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("falsch"), "test"))
+                .isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(),
+                List.of("zusatz.feld", "zusatz.feld"), "test")).isInstanceOf(FachFehler.class);
+        verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test");
+        assertThat(protokoll).hasSize(1);
+        assertThat(protokoll.getFirst()[2]).isEqualTo(List.of("zusatz.feld"));
+        felder.set(1, fehlend);
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test"))
+                .isInstanceOf(FachFehler.class);
+        assertThat(protokoll).hasSize(1);
+        felder.set(1, ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung
+                .auswerten("zusatz.feld", 0, 0, 20, 0));
+        verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test");
+        assertThat(protokoll).hasSize(2);
+        felder.set(1, ch.urinet.archiv.ki.domain.KiProbelauf.FeldAuswertung
+                .auswerten("zusatz.feld", 0, 0, 20, 0, 20));
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test"))
+                .isInstanceOf(FachFehler.class);
+        felder.removeFirst();
+        felder.set(0, nichtBeurteilt);
+        assertThatThrownBy(() -> verwaltung.abnahmeVerifizieren(lauf.toString(), List.of("zusatz.feld"), "test"))
+                .isInstanceOf(FachFehler.class);
+        assertThat(protokoll).hasSize(2);
     }
 
     private static KonfigurationLesen konfiguration(boolean kiFreigegeben) {

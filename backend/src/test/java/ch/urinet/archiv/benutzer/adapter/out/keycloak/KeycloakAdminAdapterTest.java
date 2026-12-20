@@ -1035,6 +1035,26 @@ class KeycloakAdminAdapterTest {
     }
 
     @Test
+    void einladungPrueftDenMandanten() {
+        tokenAntwort();
+        benutzerStub("benutzer-1", "urinet");
+        server.stubFor(put(urlPathEqualTo(USERS + "/benutzer-1/execute-actions-email"))
+                .willReturn(aResponse().withStatus(204)));
+        KeycloakAdminAdapter adapter = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1));
+        Set<ErforderlicheAktion> aktionen = Set.of(ErforderlicheAktion.VERIFY_EMAIL);
+
+        assertThatThrownBy(() -> adapter.einladen("vhf-gsk", "benutzer-1", aktionen, Duration.ofHours(1)))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+        server.verify(0, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/execute-actions-email")));
+
+        adapter.einladen("urinet", "benutzer-1", aktionen, Duration.ofHours(1));
+        server.verify(1, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/execute-actions-email"))
+                .withRequestBody(equalToJson("[\"VERIFY_EMAIL\"]")));
+        server.verify(0, postRequestedFor(urlPathMatching("/admin/.*")));
+    }
+
+    @Test
     void aktivierenSendetVollstaendigeDarstellungMitMandantenattribut() {
         tokenAntwort();
         benutzerStub("benutzer-1", "urinet");
@@ -1068,6 +1088,8 @@ class KeycloakAdminAdapterTest {
                  "enabled":true,"attributes":{"mandant":["urinet"]},
                  "requiredActions":["VERIFY_EMAIL","UPDATE_PASSWORD","CONFIGURE_TOTP"]}
                 """)));
+        server.verify(1, postRequestedFor(urlPathEqualTo(USERS + "/neu-1/role-mappings/realm"))
+                .withRequestBody(equalToJson("[{\"id\":\"r1\",\"name\":\"mitarbeiter\"}]")));
     }
 
     @Test

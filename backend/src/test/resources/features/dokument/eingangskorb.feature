@@ -102,3 +102,25 @@ Funktionalität: Eingangskorb – Angaben für die Oberfläche
     Dann meldet das Archiv Status 404 mit Fehlercode «NICHT_GEFUNDEN»
     Wenn «inhaber-vhf-gsk» die Vorschau der Seite 1 von «V» abruft
     Dann meldet das Archiv Status 404 mit Fehlercode «NICHT_GEFUNDEN»
+
+  @teilnachweis-2.3 @infra-mandant-bericht-planung-testaufraeumen
+  Szenario: Die Seitenvorschau berücksichtigt bestätigte Vertraulichkeit und betroffene Person
+    Angenommen im Mandanten «urinet» liegt das Dokument «I» im Status «ARCHIVIERT», erfasst von «inhaber-urinet»
+    Und das Dokument «I» hat die bestätigte Vertraulichkeit «INTERN» für «niemand»
+    Und für das Dokument «I» liegt ein Vorschaubild der Seite 1
+    Wenn «mitarbeiter-urinet» die Vorschau der Seite 1 von «I» abruft
+    Dann meldet das Archiv Status 404 mit Fehlercode «NICHT_GEFUNDEN»
+    Wenn «treuhaender-urinet» die Vorschau der Seite 1 von «I» abruft
+    Dann liefert das Archiv das Vorschaubild von «I» als PNG, nicht im Cache gespeichert
+    Angenommen im Mandanten «urinet» liegt das Dokument «P» im Status «ARCHIVIERT», erfasst von «inhaber-urinet»
+    Und das Dokument «P» hat die bestätigte Vertraulichkeit «PERSONAL» für «mitarbeiter-urinet»
+    Und für das Dokument «P» liegt ein Vorschaubild der Seite 1
+    Wenn «mitarbeiter-urinet» die Vorschau der Seite 1 von «P» abruft
+    Dann liefert das Archiv das Vorschaubild von «P» als PNG, nicht im Cache gespeichert
+    Wenn «treuhaender-urinet» die Vorschau der Seite 1 von «P» abruft
+    Dann liefert das Archiv das Vorschaubild von «P» als PNG, nicht im Cache gespeichert
+    Angenommen im Mandanten «urinet» liegt das Dokument «F» im Status «ARCHIVIERT», erfasst von «inhaber-urinet»
+    Und das Dokument «F» hat die bestätigte Vertraulichkeit «PERSONAL» für «niemand»
+    Und für das Dokument «F» liegt ein Vorschaubild der Seite 1
+    Wenn «mitarbeiter-urinet» die Vorschau der Seite 1 von «F» abruft
+    Dann meldet das Archiv Status 404 mit Fehlercode «NICHT_GEFUNDEN»

@@ -6,6 +6,15 @@
 @spec-01 @browser @attrappe
 Funktionalität: CSV-Import in der PWA
 
+  Szenario: Importliste und Vorschau in beiden Bildschirmgrössen und Farbschemata
+    Angenommen die Import-Schnittstelle ist eine Attrappe mit bekannter Zuordnung
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich im Menü «Importe» wähle
+    Dann ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+    Wenn ich die Kontakt-Datei «kontakte.csv» mit der Kopfzeile «Organisation;Vorname;Name;PLZ;Ort;E-Mail» hochlade
+    Dann sehe ich die Vorschau mit «4 Alle, 1 neu, 1 geändert, 1 unverändert, 1 mögliche Dublette, 0 fehlerhaft, 0 übersprungen, 0 inaktiv»
+    Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+
   @req-13.2 @req-13.7
   Szenariogrundriss: Erstmals hochgeladen: Zuordnung mit Profil «21.CRM» bestätigen (<breite> px)
     Angenommen ein Bildschirm mit <breite> Pixel Breite

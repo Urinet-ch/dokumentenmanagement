@@ -205,6 +205,15 @@ public class VerwaltungsabgleichSchritte {
             @Override public boolean mailAbrufGestoert(MandantCode m, int fehler) {
                 throw new UnsupportedOperationException();
             }
+            @Override public boolean mailNachrichtenGestoert(MandantCode m, int fehler) {
+                throw new UnsupportedOperationException();
+            }
+            @Override public boolean sammelpostfachGestoert(int fehler) {
+                throw new UnsupportedOperationException();
+            }
+            @Override public boolean sammelpostfachNachrichtenGestoert(int fehler) {
+                throw new UnsupportedOperationException();
+            }
         };
         DokumentUeberwachung dokumente = new DokumentUeberwachung() {
             @Override public List<Befund> laengerAls(MandantCode m, Duration grenze) { return List.of(); }

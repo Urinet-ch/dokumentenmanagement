@@ -18,6 +18,7 @@ import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -86,6 +87,20 @@ class ScanEingangTest {
         assertThat(e.logZeile("\"ergebnis\":\"angenommen\"")).contains("\"benutzer\":\"scan-test\"",
                 "\"adresse\":\"127.0.0.1\"", "\"schluesseltyp\":\"ssh-ed25519\"");
         assertThat(String.join("\n", e.logSnapshot())).doesNotContain(tmp.toString());
+    }
+
+    @Test
+    @Timeout(15)
+    void grossesSchreibpaketPasstInsUebertragungsfenster() throws Exception {
+        TestEingang e = starten(List.of());
+        byte[] daten = new byte[256 * 1024];
+        try (ClientSession session = e.anmelden("scan-test", e.scanner);
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
+             SftpClient.CloseableHandle handle = sftp.open("/stapel/gross.pdf",
+                     EnumSet.of(SftpClient.OpenMode.Write, SftpClient.OpenMode.Create))) {
+            sftp.write(handle, 0, daten, 0, daten.length);
+        }
+        assertThat(Files.size(e.wurzel.resolve("scan-test/stapel/gross.pdf"))).isEqualTo(daten.length);
     }
 
     @Test
@@ -681,6 +696,21 @@ class ScanEingangTest {
         }
         assertThat(e.wurzel.resolve("scan-test/stapel/nach-freigabe.pdf"))
                 .hasContent("%PDF-1.7\nsynthetischer Test\n");
+    }
+
+    @Test
+    void nichtAngemeldeteSitzungHatAnmeldezeitlimit() throws Exception {
+        TestEingang e = new TestEingang(tmp, List.of());
+        eingang = e;
+        assertThat(CoreModuleProperties.AUTH_TIMEOUT.getRequired(e.server)).isEqualTo(Duration.ofMinutes(2));
+        CoreModuleProperties.AUTH_TIMEOUT.set(e.server, Duration.ofSeconds(1));
+        try (ClientSession sitzung = e.verbinden("scan-test")) {
+            Session serverSitzung = serverSitzung(e, sitzung);
+            warteBis(serverSitzung::isClosed);
+        }
+        try (ClientSession nachFreigabe = e.anmelden("scan-test", e.scanner)) {
+            assertThat(nachFreigabe.isAuthenticated()).isTrue();
+        }
     }
 
     @Test

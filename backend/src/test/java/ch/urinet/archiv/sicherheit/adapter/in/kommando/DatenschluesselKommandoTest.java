@@ -29,11 +29,15 @@ class DatenschluesselKommandoTest {
              var err = new PrintStream(fehler, true, StandardCharsets.UTF_8)) {
             assertThat(kommando.ausfuehren(List.of("neu-verschluesseln"), aus, err)).isZero();
             assertThat(wechsel.aufrufe).containsExactly(false, false);
-            assertThat(ausgabe.toString(StandardCharsets.UTF_8)).contains("geprüft=4", "zu ändern=2");
+            assertThat(ausgabe.toString(StandardCharsets.UTF_8)).contains(
+                    "Postfächer: geprüft=2, zu ändern=2", "Quellen: geprüft=2, zu ändern=0",
+                    "Sammelpostfach: geprüft=1, zu ändern=1");
             wechsel.aufrufe.clear();
             assertThat(kommando.ausfuehren(List.of("neu-verschluesseln", "--ausfuehren"), aus, err)).isZero();
             assertThat(wechsel.aufrufe).containsExactly(true, true);
-            assertThat(ausgabe.toString(StandardCharsets.UTF_8)).contains("neu verschlüsselt=2");
+            assertThat(ausgabe.toString(StandardCharsets.UTF_8)).contains(
+                    "Postfächer: geprüft=2, neu verschlüsselt=2",
+                    "Sammelpostfach: geprüft=1, neu verschlüsselt=1");
             assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
         }
     }
@@ -49,7 +53,22 @@ class DatenschluesselKommandoTest {
              var err = new PrintStream(fehler, true, StandardCharsets.UTF_8)) {
             assertThat(kommando.ausfuehren(List.of("neu-verschluesseln"), aus, err)).isEqualTo(3);
             assertThat(fehler.toString(StandardCharsets.UTF_8))
-                    .contains("abgebrochen").doesNotContain("synthetische Ausnahme");
+                    .contains("Bereich Mandant", "abgebrochen").doesNotContain("synthetische Ausnahme");
+        }
+    }
+
+    @Test
+    void fehlerImSammelpostfachNenntDenBereichUndStartetKeineMandanten() {
+        var wechsel = new TestWechsel();
+        wechsel.sammelpostfachFehlschlagen = true;
+        var kommando = new DatenschluesselKommando(wechsel, krypto());
+        var fehler = new ByteArrayOutputStream();
+        try (var aus = new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+             var err = new PrintStream(fehler, true, StandardCharsets.UTF_8)) {
+            assertThat(kommando.ausfuehren(List.of("neu-verschluesseln"), aus, err)).isEqualTo(3);
+            assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Bereich Sammelpostfach")
+                    .doesNotContain("synthetische Ausnahme");
+            assertThat(wechsel.aufrufe).isEmpty();
         }
     }
 
@@ -63,6 +82,7 @@ class DatenschluesselKommandoTest {
     private static class TestWechsel extends DatenschluesselWechsel {
         private final List<Boolean> aufrufe = new ArrayList<>();
         private boolean fehlschlagen;
+        private boolean sammelpostfachFehlschlagen;
 
         TestWechsel() {
             super(null, null, null);
@@ -74,12 +94,20 @@ class DatenschluesselKommandoTest {
         }
 
         @Override
-        public Ergebnis rotieren(MandantCode mandant, boolean ausfuehren) {
+        public MandantenErgebnis rotieren(MandantCode mandant, boolean ausfuehren) {
             if (fehlschlagen) {
                 throw new IllegalStateException("synthetische Ausnahme");
             }
             aufrufe.add(ausfuehren);
-            return new Ergebnis(2, 1);
+            return new MandantenErgebnis(new Ergebnis(1, 1), new Ergebnis(1, 0));
+        }
+
+        @Override
+        public Ergebnis sammelpostfach(boolean ausfuehren) {
+            if (sammelpostfachFehlschlagen) {
+                throw new IllegalStateException("synthetische Ausnahme");
+            }
+            return new Ergebnis(1, 1);
         }
     }
 }

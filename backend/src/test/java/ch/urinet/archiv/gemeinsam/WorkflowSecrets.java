@@ -39,7 +39,10 @@ final class WorkflowSecrets {
             // Spec 09, Aufgabe 28.4: Host-Schlüssel und autorisierte Schlüssel des Scan-Eingangs (sftp) als Secret-Dateien
             "ARCHIV_SFTP_HOSTKEY", "ARCHIV_SFTP_SCHLUESSEL",
             // O.8: Google-Anmeldung, als Secret-Dateien für Keycloak
-            "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"));
+            "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
+            // Spec 13, 42.6 (W1): Betriebswerte der VPS, nur als Secrets der Umgebung «produktion»
+            "INFOMANIAK_HOST", "INFOMANIAK_KNOWN_HOSTS", "INFOMANIAK_ANDERE_APPS_HEALTH",
+            "ARCHIV_ALARM_EMPFAENGER_URINET", "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", "ARCHIV_SFTP_ALLOWED_CIDRS"));
 
     private static final Pattern WORT = Pattern.compile("(?i)\\bsecrets\\b");
     private static final Pattern NAME = Pattern.compile("\\G\\s*\\.\\s*([A-Za-z0-9_-]+)\\b(?!\\s*[.\\[(])");

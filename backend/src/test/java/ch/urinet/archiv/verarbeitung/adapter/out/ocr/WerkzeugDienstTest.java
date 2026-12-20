@@ -1,6 +1,9 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
+import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import ch.urinet.archiv.verarbeitung.domain.OcrQuelle;
+import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -102,7 +105,10 @@ class WerkzeugDienstTest {
                 dienst.abbruch_diagnose('ocrmypdf', 124, 'vertraulicher-inhalt', False)
                 dienst.abbruch_diagnose('ocrmypdf', 1, 'MemoryError vertraulicher-inhalt', True)
                 dienst.abbruch_diagnose('ocrmypdf', 1, 'pixCreate: pixd not made', False)
+                dienst.abbruch_diagnose('img2pdf', 1, 'MemoryError vertraulicher-inhalt', False)
+                dienst.abbruch_diagnose('ocrmypdf', 7, 'SubprocessOutputError MemoryError vertraulicher-inhalt', False)
                 dienst.abbruch_diagnose('ocrmypdf', -9, 'vertraulicher-inhalt', False)
+                dienst.abbruch_diagnose('ocrmypdf', 137, 'vertraulicher-inhalt', False)
                 """;
         Process prozess = new ProcessBuilder("python3", "-c", script,
                 Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString())
@@ -114,7 +120,10 @@ class WerkzeugDienstTest {
                 "werkzeug-abbruch programm=ocrmypdf exit=124 grund=zeit ausgabe-gekuerzt=false",
                 "werkzeug-abbruch programm=ocrmypdf exit=1 grund=speicher-hinweis ausgabe-gekuerzt=true",
                 "werkzeug-abbruch programm=ocrmypdf exit=1 grund=speicher-hinweis ausgabe-gekuerzt=false",
-                "werkzeug-abbruch programm=ocrmypdf exit=-9 grund=unbekannt ausgabe-gekuerzt=false");
+                "werkzeug-abbruch programm=img2pdf exit=1 grund=ressourcengrenze ausgabe-gekuerzt=false",
+                "werkzeug-abbruch programm=ocrmypdf exit=7 grund=ressourcengrenze ausgabe-gekuerzt=false",
+                "werkzeug-abbruch programm=ocrmypdf exit=-9 grund=ressourcengrenze ausgabe-gekuerzt=false",
+                "werkzeug-abbruch programm=ocrmypdf exit=137 grund=ressourcengrenze ausgabe-gekuerzt=false");
     }
 
     @Test
@@ -154,6 +163,136 @@ class WerkzeugDienstTest {
         String ausgabe = new String(prozess.getInputStream().readAllBytes(),
                 java.nio.charset.StandardCharsets.UTF_8);
         assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
+    void speichergrenzeStehtFuerJedesProgrammImAufruf() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                from unittest.mock import patch, MagicMock
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.ROOT = pathlib.Path(sys.argv[2]).resolve()
+                (dienst.ROOT / 'lauf-test').mkdir()
+                prozess = MagicMock(pid=123, **{'wait.return_value': 0, 'poll.return_value': 0})
+                with patch.object(dienst, 'checked_args', return_value=['werkzeug']), \\
+                     patch.object(dienst, 'subreaper'), patch.object(dienst, 'beende_nachfahren'), \\
+                     patch.object(dienst.os, 'killpg'), \\
+                     patch.object(dienst.subprocess, 'Popen', return_value=prozess) as starten:
+                    for programm in dienst.PROGRAMS:
+                        assert dienst.run({'job': 'lauf-test', 'programm': programm,
+                                           'argumente': [], 'timeout': 10}) == (0, '', False)
+                        befehl = starten.call_args.args[0]
+                        grenze = {
+                            'pruefe-bild': '805306368',
+                            'img2pdf': sys.argv[3],
+                            'ocrmypdf': sys.argv[4],
+                        }.get(programm, '1073741824')
+                        assert befehl == ['/usr/bin/prlimit', '--as=' + grenze, '--cpu=750',
+                                          '--fsize=1073741824', '--nofile=64', '--', 'werkzeug']
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString(),
+                Long.toString(Werkzeugstarter.speichergrenze("img2pdf", 1073741824L)),
+                Long.toString(Werkzeugstarter.speichergrenze("ocrmypdf", 1073741824L)))
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
+    void ocrKindprozessAbbruchWirdNurBeiErhoehtemOomZaehlerAlsSpeicherfehlerGemeldet() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                from unittest.mock import patch, MagicMock
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.ROOT = pathlib.Path(sys.argv[2]).resolve()
+                (dienst.ROOT / 'lauf-test').mkdir()
+                prozess = MagicMock(pid=123, **{'wait.return_value': 7, 'poll.return_value': 7})
+                def starten(*args, **kwargs):
+                    kwargs['stdout'].write(b'SubprocessOutputError: synthetisch')
+                    return prozess
+                with patch.object(dienst, 'checked_args', return_value=['werkzeug']), \\
+                     patch.object(dienst, 'subreaper'), patch.object(dienst, 'beende_nachfahren'), \\
+                     patch.object(dienst.os, 'killpg'), \\
+                     patch.object(dienst.subprocess, 'Popen', side_effect=starten):
+                    for zaehler, erwartet in [([1, 2], True), ([1, 1], False),
+                                               ([None, 2], False), ([1, None], False)]:
+                        with patch.object(dienst, 'oom_kills', side_effect=zaehler):
+                            code, ausgabe, _ = dienst.run({'job': 'lauf-test', 'programm': 'ocrmypdf',
+                                                           'argumente': [], 'timeout': 10})
+                        assert code == 7
+                        assert ('MemoryError' in ausgabe) == erwartet
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
+    void bildpruefungUeberSpeichergrenzeScheitertAlsWerkzeuglauf() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.name").toLowerCase().contains("linux"));
+        String script = """
+                import importlib.util, pathlib, sys
+                from unittest.mock import patch
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.ROOT = pathlib.Path(sys.argv[2]).resolve()
+                (dienst.ROOT / 'lauf-test').mkdir()
+                with patch.object(dienst, 'checked_args', return_value=[
+                        sys.executable, '-c', 'bytearray(805306369)']):
+                    code, ausgabe, gekuerzt = dienst.run({
+                        'job': 'lauf-test', 'programm': 'pruefe-bild', 'argumente': [], 'timeout': 10})
+                assert code == 1
+                assert 'MemoryError' in ausgabe
+                assert not gekuerzt
+                assert not (dienst.ROOT / 'lauf-test' / '.werkzeug-lauf').exists()
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
+    void speicherfehlerDerBildpruefungScheitertMitFesterMeldung() throws Exception {
+        stub = HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicReference<String> requestBody = new AtomicReference<>();
+        stub.createContext("/v1/run", austausch -> {
+            requestBody.set(new String(austausch.getRequestBody().readAllBytes(),
+                    java.nio.charset.StandardCharsets.UTF_8));
+            byte[] response = "{\"exitCode\":1,\"ausgabe\":\"MemoryError: synthetisch\"}".getBytes(
+                    java.nio.charset.StandardCharsets.UTF_8);
+            austausch.sendResponseHeaders(200, response.length);
+            austausch.getResponseBody().write(response);
+            austausch.close();
+        });
+        stub.start();
+        OcrEinstellungen stubEinstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, job.getParent(),
+                Optional.of(URI.create("http://127.0.0.1:" + stub.getAddress().getPort())), "/usr/bin:/bin");
+        OcrMyPdfAdapter adapter = new OcrMyPdfAdapter(stubEinstellungen, Clock.systemUTC());
+        OcrQuelle quelle = new OcrQuelle(Quelltyp.PNG,
+                () -> new java.io.ByteArrayInputStream(new byte[]{1, 2, 3}));
+
+        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .hasMessage("Bildkopf wurde wegen einer Ressourcengrenze beendet")
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE));
+        assertThat(requestBody.get()).contains("\"programm\":\"pruefe-bild\"");
+        try (var dateien = Files.list(job.getParent())) {
+            assertThat(dateien).containsExactly(job);
+        }
     }
 
     @Test

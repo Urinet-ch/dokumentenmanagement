@@ -18,6 +18,16 @@ Funktionalität: Steuer-Vorschläge bei der KI-Erfassung
     Und zeigt der Eingangskorb den unbestätigten Steuervorschlag für "2026" und "AUFWAND"
     Und bleibt die Steuermarkierung ein Vorschlag und erscheint nicht in der Steuerübersicht
 
+  @req-2.1
+  Szenario: Ein Steuer-Probevorschlag bleibt ausschliesslich im Vorschlag
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Und der Betreiber startet einen Probelauf für den Mandanten
+    Und ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-123»
+    Und das Sprachmodell schlägt Steuerjahr "2026", Kategorie "AUFWAND" und Betrag "12.34" vor
+    Wenn der Worker die Aufträge bearbeitet
+    Dann wurde das Sprachmodell 1-mal aufgerufen
+    Und bleibt der Steuer-Probevorschlag ausschliesslich im Vorschlag
+
   @req-2.2
   Szenario: Eine ungültige Steuerkategorie bleibt im Eingangskorb prüfbedürftig
     Angenommen ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-123»

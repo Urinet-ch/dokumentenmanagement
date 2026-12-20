@@ -162,4 +162,29 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Spec 13, Req 4.1: Sicherheitsregeln nur im geplanten Workflow sicherheit.yml (Entscheid Fabian 07.12.2026, E4).
+             Ohne -Psicherheit bleibt mvn verify unverändert; Pfad des FindSecBugs-JARs wie im Backend. -->
+        <profile>
+            <id>sicherheit</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs-maven-plugin</artifactId>
+                        <version>${spotbugs-plugin.version}</version>
+                        <configuration>
+                            <threshold>Low</threshold>
+                            <effort>Max</effort>
+                            <failOnError>false</failOnError>
+                            <xmlOutput>true</xmlOutput>
+                            <pluginList>${sicherheit.findsecbugs}</pluginList>
+                            <includeFilterFile>${project.basedir}/../../../tools/sicherheit/spotbugs-sicherheit.xml</includeFilterFile>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

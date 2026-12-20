@@ -27,7 +27,7 @@ class PrueflaufProbeTest {
 
     @Test
     void erhaeltBeiUnterbrechungDasInterruptFlag() {
-        PrueflaufHandler handler = new PrueflaufHandler(null, null, null, null, Optional.of("P"),
+        PrueflaufHandler handler = new PrueflaufHandler(null, null, null, null, null, Optional.of("P"),
                 Optional.empty(), Optional.empty(), 100, 500, 5) {
             @Override
             public ErgebnisProbe probe(MandantCode mandant) throws InterruptedException {
@@ -47,7 +47,7 @@ class PrueflaufProbeTest {
     }
 
     private static PrueflaufHandler handler() {
-        return new PrueflaufHandler(null, null, null, null, Optional.of("P"),
+        return new PrueflaufHandler(null, null, null, null, null, Optional.of("P"),
                 Optional.empty(), Optional.empty(), 100, 500, 5) {
             @Override
             public ErgebnisProbe probe(MandantCode mandant) {

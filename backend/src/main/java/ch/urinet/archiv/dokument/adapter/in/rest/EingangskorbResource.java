@@ -7,6 +7,7 @@ import ch.urinet.archiv.dokument.application.Seite;
 import ch.urinet.archiv.dokument.application.Seitenvermerke;
 import ch.urinet.archiv.dokument.domain.Dokument;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
+import ch.urinet.archiv.ki.application.KiProbelaufPort;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
@@ -43,10 +44,12 @@ public class EingangskorbResource {
     private final DokumentKlassifikationenPort klassifikationen;
     private final KlassifikationVerwaltung klassifikationVerwaltung;
     private final Seitenvermerke seitenvermerke;
+    private final KiProbelaufPort proben;
 
     public EingangskorbResource(DokumentLesen lesen, MandantAufloesung aufloesung, SecurityIdentity identitaet,
                                 ObjectMapper json, DokumentKlassifikationenPort klassifikationen,
-                                KlassifikationVerwaltung klassifikationVerwaltung, Seitenvermerke seitenvermerke) {
+                                KlassifikationVerwaltung klassifikationVerwaltung, Seitenvermerke seitenvermerke,
+                                KiProbelaufPort proben) {
         this.lesen = lesen;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
@@ -54,6 +57,7 @@ public class EingangskorbResource {
         this.klassifikationen = klassifikationen;
         this.klassifikationVerwaltung = klassifikationVerwaltung;
         this.seitenvermerke = seitenvermerke;
+        this.proben = proben;
     }
 
     @Schema(name = "EingangskorbSeite")
@@ -71,17 +75,20 @@ public class EingangskorbResource {
                     + "sehen nur selbst erfasste (A5, Req 2.24). seite ab 0, groesse 1–100.")
     public EingangskorbDto eingangskorb(@QueryParam("seite") @DefaultValue("0") int seite,
                                         @QueryParam("groesse") @DefaultValue("50") int groesse) {
-        aufloesung.pruefen();
+        var mandant = aufloesung.pruefen();
         Benutzer benutzer = DokumentResource.benutzer(identitaet);
         Seite<Dokument> treffer = lesen.eingangskorb(benutzer, seite, groesse);
         var regeln = lesen.regeln();
         var vermerke = seitenvermerke.laden(treffer.eintraege().stream().map(Dokument::id).toList());
         return new EingangskorbDto(treffer.eintraege().stream().map(d -> {
             var werte = klassifikationen.laden(d.id());
+            var vorschlag = DokumentResource.lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json);
+            var probeFelder = vorschlag != null && vorschlag.path("probe").asBoolean()
+                    ? proben.bewertbareFelder(mandant, d.id()) : null;
             return DokumentResource.dtoImEingangskorb(d, benutzer, json, lesen.warnungen(benutzer, d, werte, regeln),
                     lesen.schwelle(), werte,
                     klassifikationVerwaltung.markierteDokumentKlassifikationen(d.art(), werte,
-                            d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()));
+                            d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()), probeFelder);
         }).toList(),
                 treffer.gesamt(), seite, groesse);
     }

@@ -22,6 +22,7 @@ import ch.urinet.archiv.verarbeitung.application.AuftragArbeiter;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.DublettenPruefungHandler;
 import ch.urinet.archiv.dokument.application.DublettenPruefung;
+import ch.urinet.archiv.dokument.application.DublettenRepository;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
@@ -42,6 +43,7 @@ import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import io.agroal.api.AgroalDataSource;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.restassured.http.ContentType;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -52,6 +54,7 @@ import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -112,6 +115,12 @@ public class KiVorschlagSchritte {
     DublettenPruefungHandler dublettenHandler;
 
     @Inject
+    DublettenPruefung dublettenPruefung;
+
+    @Inject
+    DublettenRepository dublettenRepository;
+
+    @Inject
     Instance<AgroalDataSource> datenbank;
 
     @Inject
@@ -139,6 +148,7 @@ public class KiVorschlagSchritte {
     private UUID dublettenArchiv;
     private UUID dublettenErster;
     private UUID dublettenZweiter;
+    private UUID fremdesQrDokument;
     private UUID nachlaufAuswahl;
     private UUID nachlaufNichtAusgewaehlt;
     private Long nachlaufAuftrag;
@@ -147,6 +157,7 @@ public class KiVorschlagSchritte {
     private long nachlaufStartProtokollId;
     private Map<String, Object> qrAbgrenzungVorher;
     private int qrAbgrenzungAufrufe;
+    private List<String> letzteProbeFelder;
 
     /** Ohne Korrekturbeispiele früherer Szenarien: Sie kämen sonst in den Prompt (Aufgabe 3.3). */
     @Angenommen("das Sprachmodell ist bereit")
@@ -169,6 +180,7 @@ public class KiVorschlagSchritte {
         if (dublettenArchiv == null && dublettenErster == null && dublettenZweiter == null) {
             return;
         }
+
         List<UUID> ids = new ArrayList<>();
         if (dublettenArchiv != null) {
             ids.add(dublettenArchiv);
@@ -185,6 +197,15 @@ public class KiVorschlagSchritte {
                                 () -> auftraege.ausfuehren("delete from public.auftrag where mandant = 'urinet' "
                                         + "and nutzlast ->> 'dokumentId' = '" + dokument + "'")))),
                 () -> Testdokumente.loeschen(datenbank.get(), MANDANT, ids));
+    }
+
+    @After("@qr-mandanten-isolation")
+    public void fremdesQrDokumentAufraeumen() throws Exception {
+        if (fremdesQrDokument != null) {
+            auftraege.ausfuehren("delete from m_vhf_gsk.dublette where dokument_id = '" + fremdesQrDokument
+                    + "' or kandidat_id = '" + fremdesQrDokument + "'");
+            Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(fremdesQrDokument));
+        }
     }
 
     @After
@@ -421,7 +442,8 @@ public class KiVorschlagSchritte {
         assertThat(auswertung.ohneErgebnis()).isEqualTo(ohneErgebnis);
         assertThat(auswertung.abnahmeFaehig()).isFalse();
         if (ohneErgebnis == 0 && auswertung.reserviert() > 0) {
-            assertThat(auswertung.felder()).isNotEmpty().allMatch(feld -> feld.fehlend() > 0);
+            assertThat(auswertung.felder()).anyMatch(feld -> feld.fehlend() > 0)
+                    .allMatch(feld -> feld.fehlend() > 0 || !feld.bewertbar());
         }
     }
 
@@ -490,24 +512,124 @@ public class KiVorschlagSchritte {
                 .isEqualTo("GRENZE_ERREICHT");
     }
 
-    @Wenn("die berechtigte Person den Probelaufvorschlag ausdrücklich bestätigt")
-    public void probeVorschlagBestaetigen() throws Exception {
+    @Wenn("die berechtigte Person den Probelaufvorschlag ausdrücklich ohne Bewertungen bestätigt")
+    public void probeVorschlagOhneBewertungenBestaetigen() throws Exception {
+        probeVorschlagBestaetigen(Map.of(), 400);
+    }
+
+    @Wenn("die berechtigte Person den Probelaufvorschlag ausdrücklich mit unvollständigen Bewertungen bestätigt")
+    public void probeVorschlagUnvollstaendigBestaetigen() throws Exception {
+        probeVorschlagBestaetigen(Map.of("probeBewertungen", Map.of("art", "UNVERAENDERT")), 400);
+    }
+
+    @Wenn("die berechtigte Person den Probelaufvorschlag mit vollständigen Bewertungen bestätigt")
+    public void probeVorschlagVollstaendigBestaetigen() throws Exception {
+        Map<String, String> bewertungen = new HashMap<>();
+        probeFelderLesen().forEach(feld -> bewertungen.put(feld, "NICHT_ANWENDBAR"));
+        probeVorschlagBestaetigen(Map.of("probeBewertungen", bewertungen), 202);
+    }
+
+    @Wenn("die berechtigte Person ein fehlendes Probe-Feld als unverändert bewertet")
+    public void fehlendesProbeFeldUnveraendertBewerten() throws Exception {
+        JsonNode vorschlag = vorschlag();
+        Map<String, String> bewertungen = new HashMap<>();
+        probeFelderLesen().forEach(feld -> bewertungen.put(feld, "NICHT_ANWENDBAR"));
+        String fehlendesFeld = bewertungen.keySet().stream().filter(feld -> {
+            JsonNode wert = vorschlag.path(feld);
+            return wert.isMissingNode() || wert.isNull() || wert.isTextual() && wert.asText().isBlank()
+                    || wert.isArray() && wert.isEmpty();
+        }).findFirst().orElseThrow(() -> new AssertionError("Kein fehlendes Probelauffeld"));
+        bewertungen.put(fehlendesFeld, "UNVERAENDERT");
+        probeVorschlagBestaetigen(Map.of("probeBewertungen", bewertungen), 400);
+    }
+
+    private List<String> probeFelderLesen() throws Exception {
+        var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + MANDANT))
+                .get("/api/v1/eingangskorb?groesse=100").then().statusCode(200).extract().asString();
+        JsonNode eintraege = JSON.readTree(antwort).path("eintraege");
+        for (JsonNode eintrag : eintraege) {
+            if (id.toString().equals(eintrag.path("id").asText())) {
+                assertThat(eintrag.path("probeFelder").isArray()).isTrue();
+                letzteProbeFelder = new ArrayList<>();
+                eintrag.path("probeFelder").forEach(feld -> letzteProbeFelder.add(feld.asText()));
+                return letzteProbeFelder;
+            }
+        }
+        throw new AssertionError("Probedokument fehlt im Eingangskorb");
+    }
+
+    @Dann("die Probe-Feldliste schliesst die QR-Währung aus")
+    public void probeFeldlisteOhneQrWaehrung() throws Exception {
+        assertThat(vorschlag().path("herkunft").path("waehrung").asText()).isEqualTo("QR");
+        assertThat(probeFelderLesen()).isNotEmpty().doesNotContain("waehrung");
+    }
+
+    @Dann("die Probe-Feldliste schliesst den Dateinamen-Partner aus")
+    public void probeFeldlisteOhneDateinamenPartner() throws Exception {
+        assertThat(vorschlag().path("herkunft").path("partnerName").asText()).isEqualTo("DATEINAME");
+        assertThat(probeFelderLesen()).isNotEmpty().doesNotContain("partnerName");
+    }
+
+    @Wenn("die Probe-Art liegt ausserhalb der gespeicherten Laufarten")
+    public void probeArtAusserhalbLauf() throws Exception {
+        assertThat(auftraege.ausfuehren("update m_urinet.dokument set ki_vorschlag = "
+                + "jsonb_set(ki_vorschlag, '{art}', '\"NICHT_IM_LAUF\"') where id = '" + id + "'")).isEqualTo(1);
+        assertThat(probeFelderLesen()).isEmpty();
+    }
+
+    @Dann("die Probe ist bestätigt und nur die gelieferten Felder sind bewertet")
+    public void probeMitGeliefertenFeldernBestaetigt() throws Exception {
+        assertThat(letzteProbeFelder).isNotNull();
+        assertThat(auftraege.wertAus("select status from m_urinet.dokument where id = '" + id + "'"))
+                .isEqualTo("ARCHIVIERUNG");
+        assertThat(anzahl("select count(*) from m_urinet.ki_probelauf_bewertung where lauf_id = '"
+                + probeLauf + "' and dokument_id = '" + id + "'")).isEqualTo(letzteProbeFelder.size());
+        assertThat(anzahl("select count(*) from m_urinet.ki_beispiel where dokument_id = '" + id + "'")).isZero();
+    }
+
+    @Dann("der eindeutige Kontakt ist bei der Probe nicht verknüpft")
+    public void probePartnerNichtVerknuepft() throws Exception {
+        assertThat(hilfe.kiVorschlag(MANDANT, id).get("partner_id")).isNull();
+    }
+
+    private void probeVorschlagBestaetigen(Map<String, Object> zusaetzlich, int erwarteterStatus) throws Exception {
         int version = ((Number) hilfe.kiVorschlag(MANDANT, id).get("version")).intValue();
         UUID partner = hilfe.kontaktAnlegen(MANDANT, "Synthetischer Partner " + UUID.randomUUID(), null);
+        Map<String, Object> body = new HashMap<>(Map.of("art", "LIEFERANTENBELEG", "titel", "Explizit geprüft",
+                "partnerId", partner.toString(), "datum", "2026-12-18", "richtung", "AUSGABE", "betrag", "123.40",
+                "waehrung", "CHF"));
+        body.putAll(zusaetzlich);
         var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + MANDANT))
                 .header("If-Match", "\"" + version + "\"")
                 .contentType(ContentType.JSON)
-                .body(Map.of("art", "LIEFERANTENBELEG", "titel", "Explizit geprüft",
-                        "partnerId", partner.toString(),
-                        "datum", "2026-12-18", "richtung", "AUSGABE", "betrag", "123.40", "waehrung", "CHF"))
+                .body(body)
                 .post("/api/v1/dokumente/" + id + "/bestaetigen");
-        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(erwarteterStatus);
     }
 
-    @Dann("wird für den bestätigten Probelaufvorschlag kein KI-Lernbeispiel erstellt")
-    public void keinProbeLernbeispiel() throws Exception {
+    @Dann("bleibt der Probelaufvorschlag unbestätigt")
+    public void probeVorschlagUnbestaetigt() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(auftraege.wertAus("select status from " + schema + ".dokument where id = '" + id + "'"))
+                .isEqualTo("EINGANGSKORB");
+        assertThat(anzahl("select count(*) from " + schema + ".ki_probelauf_bewertung where lauf_id = '"
+                + probeLauf + "' and dokument_id = '" + id + "'")).isZero();
         assertThat(anzahl("select count(*) from " + new MandantCode(MANDANT).schema()
                 + ".ki_beispiel where dokument_id = '" + id + "'")).isZero();
+    }
+
+    @Dann("ist der Probelaufvorschlag bestätigt")
+    public void probeVorschlagBestaetigt() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        assertThat(auftraege.wertAus("select status from " + schema + ".dokument where id = '" + id + "'"))
+                .isEqualTo("ARCHIVIERUNG");
+        assertThat(letzteProbeFelder).isNotEmpty();
+        assertThat(anzahl("select count(*) from " + schema + ".ki_probelauf_bewertung where lauf_id = '"
+                + probeLauf + "' and dokument_id = '" + id + "'"))
+                .isEqualTo(anzahl("select count(*) from " + schema
+                        + ".ki_probelauf_feld where lauf_id = '" + probeLauf + "' and art = 'LIEFERANTENBELEG'"));
+        assertThat(anzahl("select count(*) from " + schema + ".ki_beispiel where dokument_id = '" + id + "'"))
+                .isZero();
     }
 
     private UUID probeFuer(MandantCode mandant) throws Exception {
@@ -539,7 +661,8 @@ public class KiVorschlagSchritte {
         kiFreigabeGeaendert = true;
         konfigurationCache.speichern(mandant, new Konfiguration(vorher.version(), vorher.einstellungen(),
                 vorher.arten(), vorher.klassifikationen(), vorher.regeln(),
-                new Konfiguration.KiTexte(vorher.kiTexte().rolle(), vorher.kiTexte().feldregeln(), false)));
+                new Konfiguration.KiTexte(vorher.kiTexte().rolle(), vorher.kiTexte().feldregeln(), false),
+                vorher.dateinamenRegeln(), vorher.steuer()));
     }
 
     /** Req 8.1: Rolle und Feldregeln nur in der Konfiguration des Mandanten ändern; sie dürfen nicht aus dem Code kommen. */
@@ -608,6 +731,7 @@ public class KiVorschlagSchritte {
                 assertThat(zeilen.getString(1)).isEqualTo("VORGESCHLAGEN");
                 assertThat(zeilen.next()).isFalse();
             }
+
         }
         String antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .get("/api/v1/steuer/uebersicht/2026").then().statusCode(200).extract().asString();
@@ -632,6 +756,13 @@ public class KiVorschlagSchritte {
         } finally {
             java.nio.file.Files.deleteIfExists(datei);
         }
+    }
+
+    @Dann("bleibt der Steuer-Probevorschlag ausschliesslich im Vorschlag")
+    public void steuerProbeNurImVorschlag() throws Exception {
+        assertThat(vorschlag().path("steuerVorschlaege").isEmpty()).isFalse();
+        assertThat(anzahl("select count(*) from m_urinet.steuer_markierung where dokument_id = '" + id + "'"))
+                .isZero();
     }
 
     @Dann("ist die ungültige Steuerkategorie leer und der Vorschlag prüfbedürftig")
@@ -1387,6 +1518,43 @@ public class KiVorschlagSchritte {
             assertThat(d.getString("regel")).isEqualTo("QR_KONTO_REFERENZ");
             assertThat(d.getString("stufe")).isEqualTo("SICHER");
         });
+    }
+
+    @Dann("derselbe QR-Code im anderen Mandanten erzeugt keine mandantenübergreifende Dublette")
+    public void qrMandantenIsolation() throws Exception {
+        fremdesQrDokument = UUID.randomUUID();
+        try (var verbindung = datenbank.get().getConnection();
+             var einfuegen = verbindung.prepareStatement("""
+                     insert into m_vhf_gsk.dokument (id, titel, quelle, erstellt_von, status, ki_vorschlag)
+                     select ?, 'Synthetischer Beleg', 'UPLOAD', 'probe', 'EINGANGSKORB', ki_vorschlag
+                     from m_urinet.dokument where id = ?
+                     """)) {
+            einfuegen.setObject(1, fremdesQrDokument);
+            einfuegen.setObject(2, dublettenErster);
+            assertThat(einfuegen.executeUpdate()).isEqualTo(1);
+        }
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            for (String mandant : List.of("urinet", "vhf-gsk")) {
+                UUID dokument = mandant.equals("urinet") ? dublettenErster : fremdesQrDokument;
+                UUID fremd = mandant.equals("urinet") ? fremdesQrDokument : dublettenErster;
+                var treffer = worker.submit(() -> mandantKontext.mit(new MandantCode(mandant),
+                        () -> QuarkusTransaction.requiringNew().call(() -> {
+                            dublettenPruefung.pruefen(dokument);
+                            assertThat(dublettenRepository.kandidaten(dokument))
+                                    .noneMatch(kandidat -> kandidat.id().equals(fremd));
+                            return dublettenRepository.offeneFuerDokument(dokument);
+                        }))).get(90, TimeUnit.SECONDS);
+                assertThat(treffer).noneMatch(t -> t.dokumentId().equals(fremd) || t.kandidatId().equals(fremd));
+                if (mandant.equals("urinet")) {
+                    assertThat(treffer).anySatisfy(t -> {
+                        assertThat(List.of(t.dokumentId(), t.kandidatId()))
+                                .containsExactlyInAnyOrder(dublettenErster, dublettenZweiter);
+                        assertThat(t.regel()).isEqualTo("QR_KONTO_REFERENZ");
+                        assertThat(t.stufe().name()).isEqualTo("SICHER");
+                    });
+                }
+            }
+        }
     }
 
     @Dann("legt das Archiv für beide Belege keine Dublette mit der Regel QR_KONTO_REFERENZ an und beide lassen sich bestätigen")

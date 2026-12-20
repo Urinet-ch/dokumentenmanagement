@@ -3,8 +3,9 @@
 **Entwurf, nicht freigegeben und kein Betriebsnachweis.** Dieser Ablauf ergänzt die
 [Wiederherstellung](../wiederherstellung.md) und den [Mandantenabbau](mandantenabbau.md).
 Er beschreibt eine notwendige Prüfung vor erneutem Nutzerzugriff, aber noch kein ausführbares Verfahren.
-Der geplante Go am 18.12.2026 erfolgt ohne echte Belege; echte Eingänge bleiben bis zur gesonderten Freigabe
-geschlossen. Die offenen Fragen unten sind vor dem Go zu entscheiden.
+Das Go für Stufe B ohne echte Belege wurde am 18.12.2026 erteilt; echte Eingänge bleiben bis zur gesonderten
+Freigabe geschlossen. Die offenen Fragen unten sind vor einem Wiederanlauf nach einem Restore zu entscheiden,
+nicht vor dem bereits erteilten Go für Stufe B.
 
 ## Ausgangslage und Sicherungsstand
 
@@ -65,7 +66,7 @@ abweichende Vorgänge sowie offene Datenorte und fehlende Nachweise. Keine Kennu
 Rohprotokolle veröffentlichen. Geschützte Einzelnachweise und Entscheid zur Freigabe ausserhalb des Repos
 aufbewahren; Ort und Zuständigkeit sind offen.
 
-## Offen für Fabian – Entscheid vor dem Go am 18.12.2026
+## Offen für Fabian – vor einem Wiederanlauf nach einem Restore
 
 - Welche unabhängige, geschützte Quelle belegt Löschungen und Mandantenabbauten nach jedem Sicherungsstand
   vollständig, einschliesslich laufender Vorgänge und des Nachweises «keine»?

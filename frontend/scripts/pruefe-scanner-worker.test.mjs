@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, test } from 'node:test';
@@ -53,4 +53,13 @@ test('ein Worker-Bundle in einem Unterverzeichnis entspricht der Root-Route nich
     () => pruefeScannerWorker(buildMit('assets/worker-OTI2IWZW.js')),
     /genau ein Scanner-Worker-Bundle/,
   );
+});
+
+test('Service Worker hält nur Dateien der App vor, keine Antworten der Schnittstelle', () => {
+  const ngsw = JSON.parse(readFileSync(new URL('../ngsw-config.json', import.meta.url), 'utf8'));
+  assert.deepEqual(ngsw.dataGroups ?? [], []);
+  for (const gruppe of ngsw.assetGroups) {
+    assert.deepEqual(gruppe.resources.urls ?? [], [], gruppe.name);
+  }
+  assert.ok(ngsw.navigationUrls.includes('!/api/**'));
 });

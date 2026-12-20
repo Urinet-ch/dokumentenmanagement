@@ -53,7 +53,7 @@ class MandantEigentuemerTest {
     private static final List<String> NUR_EINFUEGEN_MANDANT = List.of("zugriff_protokoll", "dokument_version",
             "benutzer_verzeichnis", "manifest", "manifest_zeitstempel", "protokoll_blatt",
             "konfiguration_version", "wissensseite_version", "wissensseite_version_dokument", "wissens_log",
-            "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur", "dokument_beziehung");
+            "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur", "dokument_beziehung", "ki_probelauf_annahme");
     private static final List<String> KEIN_DELETE_TRUNCATE = List.of("steuer_jahresfreigabe", "steuer_markierung",
             "steuer_markierung_version");
 

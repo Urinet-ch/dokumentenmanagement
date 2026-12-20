@@ -53,6 +53,11 @@ eine ausdrückliche Bestätigung, die die Benutzerverwaltung nicht vorsieht, fü
 Auswirkung. Nach einer Änderung sehen Sie eine Bestätigung oder bei Vorgängen mit
 Vier-Augen-Freigabe einen offenen Antrag.
 
+Zum Einladen öffnen Sie «Benutzer» und füllen unter «Benutzer einladen» Benutzername, E-Mail-Adresse, Vorname,
+Nachname und Rolle aus. Wählen Sie «Einladung senden». Die eingeladene Person richtet ihr Passwort und die
+Zwei-Faktor-Anmeldung selbst ein. Eine Inhaberrolle kann die Bestätigung durch eine zweite Person benötigen; erst danach
+geht die Einladung per E-Mail hinaus.
+
 Auf der Benutzerseite und in der Liste sehen Sie, ob ein Benutzer einen Passkey eingerichtet hat, und wie viele; Gerätenamen oder
 andere Gerätedaten sehen Sie nicht. In der Liste filtern Sie nach «Mit Passkey» und «Ohne Passkey». «Zugang zurücksetzen» und
 «Reaktivieren» beenden alle Sitzungen, widerrufen die PWA-Einwilligung und entfernen alle bisherigen Anmeldewege: Passwort,

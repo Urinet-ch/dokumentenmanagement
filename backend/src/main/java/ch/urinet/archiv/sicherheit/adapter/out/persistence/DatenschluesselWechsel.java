@@ -3,6 +3,7 @@ package ch.urinet.archiv.sicherheit.adapter.out.persistence;
 import ch.urinet.archiv.importe.application.quelle.QuellenBezug;
 import ch.urinet.archiv.integration.application.mail.GmailLabelKonfigurationLeser;
 import ch.urinet.archiv.integration.application.mail.MailEingang;
+import ch.urinet.archiv.integration.application.mail.SammelpostfachEinrichten;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.adapter.out.krypto.DatenschluesselVerschluesselung;
 import io.agroal.api.AgroalDataSource;
@@ -18,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** Datenbankarbeit des Schlüsselwechsels; jeder Mandant wird vollständig in einer Transaktion verarbeitet. */
+/** Datenbankarbeit des Schlüsselwechsels; Sammelpostfach und jeder Mandant haben je eine eigene Transaktion. */
 @ApplicationScoped
 public class DatenschluesselWechsel {
 
@@ -26,6 +27,9 @@ public class DatenschluesselWechsel {
         public Ergebnis plus(Ergebnis anderes) {
             return new Ergebnis(geprueft + anderes.geprueft, zuAendern + anderes.zuAendern);
         }
+    }
+
+    public record MandantenErgebnis(Ergebnis postfach, Ergebnis quellen) {
     }
 
     private final Instance<AgroalDataSource> datenquelle;
@@ -65,12 +69,41 @@ public class DatenschluesselWechsel {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public Ergebnis rotieren(MandantCode mandant, boolean ausfuehren) {
+    public MandantenErgebnis rotieren(MandantCode mandant, boolean ausfuehren) {
         if (!krypto.verfuegbar()) {
             throw new IllegalStateException("Datenschlüssel fehlt");
         }
         try (Connection verbindung = datenquelle.get().getConnection()) {
-            return mail(verbindung, mandant, ausfuehren).plus(quellen(verbindung, mandant, ausfuehren));
+            return new MandantenErgebnis(mail(verbindung, mandant, ausfuehren),
+                    quellen(verbindung, mandant, ausfuehren));
+        } catch (SQLException e) {
+            throw datenbankfehler(e);
+        }
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Ergebnis sammelpostfach(boolean ausfuehren) {
+        if (!krypto.verfuegbar()) {
+            throw new IllegalStateException("Datenschlüssel fehlt");
+        }
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement lesen = verbindung.prepareStatement(
+                     "select passwort_verschluesselt from public.sammelpostfach where id = 1 for update");
+             ResultSet zeile = lesen.executeQuery()) {
+            if (!zeile.next()) {
+                return new Ergebnis(0, 0);
+            }
+            Optional<byte[]> neu = krypto.neuVerschluesseln(zeile.getBytes(1), SammelpostfachEinrichten.BEZUG);
+            if (ausfuehren && neu.isPresent()) {
+                try (PreparedStatement schreiben = verbindung.prepareStatement(
+                        "update public.sammelpostfach set passwort_verschluesselt = ? where id = 1")) {
+                    schreiben.setBytes(1, neu.orElseThrow());
+                    if (schreiben.executeUpdate() != 1) {
+                        throw new IllegalStateException("Sammelpostfachzugang nicht aktualisiert");
+                    }
+                }
+            }
+            return new Ergebnis(1, neu.isPresent() ? 1 : 0);
         } catch (SQLException e) {
             throw datenbankfehler(e);
         }

@@ -32,6 +32,7 @@ Funktionalität: Zugriffsprotokoll in der PWA
     Wenn ich auf «Anzeigen» klicke
     Dann hat die PWA den Protokollfilter in Europe/Zurich gesendet
     Und ist der Eintrag am «Bis»-Tag sichtbar, aber der am Folgetag nicht
+    Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
     Wenn ich die Protokollfilter zurücksetze
     Dann sind die Protokollfilter leer und die PWA hat sie zurückgesetzt
 

@@ -1103,6 +1103,23 @@ export const TEXTE = {
       FEHLER: 'Fehler bei der Verarbeitung',
       ARCHIVIERUNG_FEHLER: 'Archivierung fehlgeschlagen',
     } as Record<string, string>,
+    probe: {
+      marker: 'Probe',
+      titel: 'KI-Probe bewerten',
+      hinweis:
+        'Die angezeigten KI-Vorschläge werden nicht übernommen. Erfassen Sie die Dokumentangaben unten selbst und bewerten Sie jedes vorgeschlagene Feld.',
+      fortschritt: (bewertet: number, gesamt: number) =>
+        `${bewertet} von ${gesamt} Feldern bewertet.`,
+      unvollstaendig: 'Bitte bewerten Sie jedes Feld, bevor Sie das Dokument bestätigen.',
+      keinVorschlag: 'Kein Wert vorgeschlagen',
+      pruefen: 'Probe bewerten und erfassen',
+      bewertungLabel: 'Bewertung des Vorschlags',
+      bewertung: {
+        UNVERAENDERT: 'Unverändert richtig',
+        KORRIGIERT: 'Korrigiert',
+        NICHT_ANWENDBAR: 'Nicht anwendbar',
+      } as Record<string, string>,
+    },
     feld: {
       art: 'Art',
       titel: 'Titel',
@@ -2055,14 +2072,15 @@ export const TEXTE = {
   export: {
     titel: 'Jahresexport',
     einleitung:
-      'Alle Belege eines Geschäftsjahres werden als ZIP bereitgestellt. Nach der Fertigstellung erhalten Sie eine E-Mail; der Download ist 24 Stunden lang verfügbar.',
+      'Alle Belege eines Geschäftsjahres werden als ZIP bereitgestellt. Ist eine Meldeadresse für den Mandanten eingerichtet, wird sie per E-Mail benachrichtigt. Der Download ist 24 Stunden lang verfügbar.',
     anfordernTitel: 'Export anfordern',
     jahr: 'Geschäftsjahr',
     jahrHinweis: 'Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.',
     steuerjahrHinweis:
       'Treuhänder wählen im Privatmandanten das Steuerjahr vom 01.01. bis 31.12. Der Export enthält sichtbare Dokumente mit bestätigter Markierung für dieses Steuerjahr.',
     anfordern: 'Export starten',
-    angefordert: 'Der Export ist angefordert. Sie erhalten eine E-Mail, sobald er bereit ist.',
+    angefordert:
+      'Der Export ist angefordert. Ist eine Meldeadresse für den Mandanten eingerichtet, wird sie per E-Mail benachrichtigt, sobald der Export bereit ist.',
     liste: 'Exporte',
     laden: 'Exporte werden geladen …',
     keine: 'Noch keine Exporte.',
@@ -2094,7 +2112,8 @@ export const TEXTE = {
       STATUS_KONFLIKT: 'Es läuft bereits ein Export. Bitte warten Sie, bis er fertig ist.',
       ANFRAGE_UNGUELTIG: 'Bitte ein Geschäftsjahr zwischen 1900 und 2999 angeben.',
       NICHT_ERLAUBT: 'Den Jahresexport dürfen nur Inhaber und Treuhänder anfordern.',
-      NICHT_GEFUNDEN: 'Diesen Export gibt es nicht mehr. Bitte laden Sie die Seite neu.',
+      NICHT_GEFUNDEN:
+        'Diesen Export gibt es nicht mehr oder Sie dürfen ihn nicht mehr sehen. Bitte laden Sie die Seite neu.',
     } as Record<string, string>,
     fehlerSitzung: 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
     fehlerVerbindung:
@@ -2655,6 +2674,7 @@ export const TEXTE = {
       SCHLUESSEL_WIDERRUF: 'Schlüssel widerrufen',
       SCHLUESSEL_ROTATION: 'Schlüssel rotiert',
       SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN: 'Schlüsselprüfung fehlgeschlagen',
+      WIEDERHERSTELLUNG: 'Manifest-Wiederherstellung protokolliert',
     } as Record<string, string>,
     rollen: {
       INHABER: 'Inhaber',
@@ -2821,6 +2841,7 @@ export const TEXTE = {
       'eingangskorb-lokal-vorbereitet': 'Lokal vorbereitete Vorschläge',
       'eingangskorb-scanqualitaet': 'Scanqualität prüfen',
       'eingangskorb-bestaetigen': 'Prüfen, korrigieren und bestätigen',
+      'eingangskorb-probe': 'KI-Probe bewerten',
       'eingangskorb-eigene': 'Ihre erfassten Dokumente verfolgen',
       stapel: 'Stapel',
       suche: 'Suche',

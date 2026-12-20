@@ -126,6 +126,9 @@ keine Konfiguration oder Mailinhalte ins Repository übernehmen.
   Testmail ist zugestellt. Zugangsdaten, Empfänger und Mailinhalte bleiben geschützt.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
+**Teilnachweis 18.12.2026:** Auftragsalarm-Testmails für beide Mandanten zugestellt und von
+Fabian bestätigt. Die übrigen Teile von A01 bleiben offen.
+
 ### Lesende Docker-Ansichten
 
 Nur Fabian oder Infra auf der VPS: `<container-name>` und `<netz-name>` aus der
@@ -164,7 +167,7 @@ Danach in der Portansicht veröffentlichte Bindungen mit den
 freigegebenen Eingängen vergleichen. Bei unklarer Netz- oder Portzuordnung abbrechen.
 **Nachweis:** Namen der geprüften Dienste und Anzahl Abweichungen im Ergebnisfeld.
 
-- [ ] **Prüfschritt A02:** Die laufenden Container, Netzzuordnungen und veröffentlichten Ports auf
+- [x] **Prüfschritt A02:** Die laufenden Container, Netzzuordnungen und veröffentlichten Ports auf
   der VPS mit der freigegebenen Compose-Konfiguration und den Netzwerkregeln im Infra-Repo
   vergleichen. Prüfen, dass `api` und `kc` nur am internen Archivnetz und am eigenen Netz
   von Traefik und Archiv hängen; `sftp` zusätzlich am vorgesehenen Traefik-Netz, aber nie am
@@ -177,7 +180,7 @@ freigegebenen Eingängen vergleichen. Bei unklarer Netz- oder Portzuordnung abbr
 - **Erwartetes Ergebnis:** Die Laufzeit entspricht Spec 01, Requirement 16.28; `api` und
   `kc` sind für andere Apps nicht an Traefik vorbei erreichbar. Nur die ausdrücklich
   freigegebenen Eingänge sind erreichbar.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** geprüft 19.12.2026, ohne Abweichung
 
 ### SFTP-Eingang von aussen
 
@@ -215,7 +218,7 @@ Auch den nur zeitweise laufenden Migrationsdienst anhand seines Deploy-Nachweise
 Fehlender Sollstand oder nicht vergleichbare Image-Identität: offen.
 **Nachweis:** Dienstnamen und Anzahl geprüfter Dienste und Abweichungen.
 
-- [ ] **Prüfschritt A04:** Die Laufzeitkonfiguration jedes Archiv-Dienstes mit der freigegebenen
+- [x] **Prüfschritt A04:** Die Laufzeitkonfiguration jedes Archiv-Dienstes mit der freigegebenen
   Compose-Datei prüfen. Benutzerkennung, Linux-Capabilities, Privilegien, Schreibschutz,
   Mounts und Ressourcenbegrenzungen kontrollieren; für Images die freigegebene Quelle und
   den Digest vergleichen.
@@ -225,7 +228,10 @@ Fehlender Sollstand oder nicht vergleichbare Image-Identität: offen.
 - **Erwartetes Ergebnis:** Kein Dienst läuft als root; unnötige Capabilities sind entfernt,
   `no-new-privileges` und die vorgesehenen Schreib- und Ressourcenbegrenzungen gelten.
   Eingesetzte Images entsprechen den freigegebenen Digests oder dem freigegebenen Build.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** geprüft 19.12.2026, ohne Abweichung
+
+**Teilnachweis 19.12.2026:** Claude prüfte lesend Laufzeithärtung und Grenzen aller fünf
+Dienste am Live-Stand `d83711989`; ergänzt durch die vollständige Prüfung vom 19.12.2026.
 
 **Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.18, 16.30.
 **Ansicht / Ablauf für Budget und Alarm:** Im freigegebenen Deploy-Lauf den Schritt zur
@@ -247,6 +253,10 @@ offen. **Nachweis:** Namen der beiden Alarmarten und Anzahl Abweichungen.
   einer kranken anderen App wird Fabian alarmiert; bis zu seinem Entscheid wird nicht
   weiter deployt.
 - **Datum:** ____________________  **Ergebnis:** ____________________
+
+**Teilnachweis 19.12.2026:** Das Budget wurde eingehalten. Ein Speicherabbruch im
+SFTP-Dienst trat dennoch auf; #1550 behebt ihn, das Ausrollen steht aus. Req 16.18 und
+die übrigen Teile von A05 bleiben offen.
 
 ### Datenbankrollen und Secrets
 
@@ -303,6 +313,7 @@ Ist-Rechte schliessen. Ablauf, Abbruchregeln und Grenzen der ergänzenden Testbu
   Anwendungsschlüssels prüfen. Sicherstellen, dass die Policy das Umgehen einer
   Governance-Sperre ausdrücklich verweigert und dass die Anwendung keinen Bypass-Header
   verwendet. Schlüsselwerte nie auslesen oder dokumentieren.
+  Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start.
 - **Prüfmittel:** Geschützte Object-Storage-Konfigurationsansicht und freigegebene
   Anwendungskonfiguration; nur Policy und Berechtigungsumfang ansehen.
 - **Erwartetes Ergebnis:** Die Policy schützt vor dem Umgehen von Governance-Sperren; der
@@ -350,7 +361,7 @@ der Zweitkopie und der getrennten Rechte prüfen. Keinen Export oder `forget`/`p
 starten. In Stufe A ist dies ein Funktionstest, kein Aufbewahrungsnachweis für Stufe B.
 **Nachweis:** Artefaktarten und Anzahl geprüfter Mandanten und Abweichungen.
 
-- [ ] **Prüfschritt A10:** Den letzten vollständigen Sicherungslauf samt Gate-Ergebnis prüfen.
+- [x] **Prüfschritt A10:** Den letzten vollständigen Sicherungslauf samt Gate-Ergebnis prüfen.
   Verifizieren, dass Archiv- und Keycloak-Datenbank, Realm sowie Bucket-Inhalte und
   -Zuwächse abgedeckt sind, die Prüfsummen durch ein gültiges Manifest belegt sind und die
   Verschlüsselung serverseitig erfolgt, bevor Daten den Sicherungs-Runner erreichen. Die
@@ -362,7 +373,10 @@ starten. In Stufe A ist dies ein Funktionstest, kein Aufbewahrungsnachweis für 
   zur Zweitkopie kann nur anhängen; Ausdünnen erfolgt getrennt und nur nach dem
   freigegebenen Verfahren. Bucket-Zuwächse bleiben von der automatischen Ausdünnung
   ausgenommen.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** geprüft 19.12.2026, ohne Abweichung
+
+**Teilnachweis 18.12.2026:** `forget` wurde mit dem täglichen Zugang abgelehnt; der
+Trockenlauf des Ausdünnens bestand; ergänzt durch die vollständige Prüfung vom 19.12.2026.
 
 ### Restore-Nachweis und Alarm
 
@@ -469,6 +483,9 @@ Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
 - **Erwartetes Ergebnis:** Realm-Ereignisse sind aktiv und die vorgesehenen Zugangsdaten-Änderungstypen sind aktiviert.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
+**Betriebsnachweis 19.12.2026:** Claude prüfte lesend: Realm-Ereignisse einschliesslich
+Änderung und Entfernung von Zugangsdaten sind aktiv. Fabians Abnahme bleibt offen.
+
 ### Ergänzende Prüfpunkte aus B11 und B13
 
 #### Plattform und Deploy (B11)
@@ -479,7 +496,9 @@ Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
 - [ ] **P-B11-04:** Netzwerkgrenzen der Dienste mit dem freigegebenen Sollstand vergleichen.
 - [ ] **P-B11-05:** Ablage, Berechtigungen, Verschlüsselung und Bereinigung von Geheimnisdateien prüfen; Inhalte nicht öffnen.
 - [ ] **P-B11-06:** Administrationsbereich der Identitätsverwaltung auf Schutz, Rollen, zusätzliche Faktoren und sichere Einbindung prüfen.
-- [ ] **P-B11-07:** Deploy-Zugang und Protokollumfang gegen den freigegebenen Sollstand prüfen.
+  Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen.
+- [x] **P-B11-07:** Deploy-Zugang und Protokollumfang gegen den freigegebenen Sollstand prüfen.
+  Ergebnis: geprüft 19.12.2026, ohne Abweichung.
 - [ ] **P-B11-08:** Namens- und Zertifikatsverwaltung sowie Ablaufüberwachung mit dem freigegebenen Sollstand abgleichen.
 - [ ] **P-B11-09:** Belegung der Volumes `arbeit`, `ocr_arbeit`, `eingang` und `daten` sowie des gemeinsamen Dateisystems beobachten; Alarm bei mehr als 80 % Belegung und den Alarmweg prüfen. Benannte lokale Volumes erhalten hier keine unbelegten Quoten. Die belegten Arbeitsgrenzen gelten je Vorgang, nicht als Volumenquote: Upload bis 500 MB je Anfrage/50 MB je Datei, Scan bis 200 MiB (`archiv.scan.max-groesse`), Werkzeugdatei bis 1 GiB und insgesamt bis 4 GiB je Auftrag. `daten` wächst mit dem Archivbestand; vor festen Grössenquoten sind Volumenverbrauch und verfügbares Dateisystem zu messen. Bei der Prüfung 35-MP- und 100-Seiten-Läufe berücksichtigen; keine Daten automatisch löschen. Protokolle (Docker-Logs) wachsen auf demselben Dateisystem; Log-Rotation und Schlüssel `ulimits` lässt die Infra-Compose-Policy derzeit nicht zu (Docker-Daemon-Standard der VPS gilt), Prozessgrenzen `pids_limit` setzt die App nur für db, sftp und werkzeuge, bis die Thread-Spitze von api und kc unter Scan-Last gemessen ist.
 
@@ -490,6 +509,7 @@ Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
 - [ ] **B13-P3 (P3):** Abgleich von Artefaktart, Mandant und Prüfsumme mit unabhängigen Nachweisen prüfen.
 - [ ] **B13-P4 (P4):** Nach einem Prüflauf und bei Abbruch den definierten Abbau von Arbeitsdaten und Testressourcen kontrollieren.
 - [ ] **B13-P5 (P5):** Zugangsumfang der Probe gegen den freigegebenen Sollstand prüfen.
+  Entscheid vom 03.12.2026, siehe ADR-008.
 - [ ] **B13-P6 (P6):** Unabhängige Nachweisquellen und Wiederherstellbarkeit bei Ausfall der primären Umgebung überprüfen.
 - [ ] **B13-P7 (P7):** Aktivierung der Sicherungsüberwachung sowie Empfang und Vollständigkeit der Alarme prüfen.
 - [ ] **B13-P8 (P8):** Dokumentiertes Vorgehen für Löschungen nach Wiederherstellung und Aufbewahrung prüfen.
@@ -574,6 +594,10 @@ Herkunft. Bei fehlendem Herkunftsnachweis `archiv.mail.authserv-id` nicht setzen
   `authserv-id` gesetzt.
 - **Datum:** ____________________  **Ergebnis:** ____________________
 
+**Teilnachweis 18.12.2026:** Spec 02, Aufgabe 38.3, wurde von Fabian abgenommen;
+DMARC ist aktiv. Die dortige Abnahme belegt nicht die hier geforderte Kopf- und
+Herkunftsprüfung; E02 bleibt offen.
+
 ### Anbieterformat und Quarantäne
 
 **Zuständig:** Fabian, Infra. **Anforderung:** Spec 02, 1.4.
@@ -615,3 +639,7 @@ ausgeben. Ohne freigegebenen Testweg oder Vorher-Nachher-Nachweis offen lassen.
   und `dmarc_ergebnis` sind vorhanden und diese Prüfdaten bleiben unverändert. Logs und
   Nachweise enthalten keine Absender, Betreffzeilen oder Inhalte.
 - **Datum:** ____________________  **Ergebnis:** ____________________
+
+**Teilnachweis 18.12.2026:** Nach Spec 02, Aufgabe 38.3, wurde je Mandant eine
+synthetische Testmail archiviert. Ein Vorher-Nachher-Vergleich der hier geforderten
+Prüfdaten ist dadurch nicht belegt; E04 bleibt offen.

@@ -7,7 +7,7 @@ macht später der Worker des Archivs (Spec 09, Welle 28).
 Der Dienst ist für den produktiven Scan-Eingang ausgelegt. Compose bindet ihn mit Aufgabe 28.3 als `sftp` ein; der
 Deploy-Workflow und die Einrichtung des TCP-Eingangs von Traefik folgen in Aufgabe 28.4.
 Compose verwendet für API, Keycloak und SFTP das externe Netz `web-archiv`; die Infra-Policy verbietet zugleich
-`web`. Der SFTP-TCP-Router verlangt `ARCHIV_SFTP_ALLOWED_CIDRS` als GitHub-Betriebsvariable ohne Standardwert.
+`web`. Der SFTP-TCP-Router verlangt `ARCHIV_SFTP_ALLOWED_CIDRS` als Secret der Umgebung `produktion` ohne Standardwert.
 Fabian richtet Netz, EntryPoint und Firewall ein und übernimmt den Workflow-Patch gemäss Aufgabe 28.4.
 
 ## Funktionen
@@ -99,6 +99,21 @@ ausgeführt und übersprungen, wenn Docker nicht verfügbar ist.
 Die Szenarien `features/produktivimport/scan-eingang.feature` des Backends starten denselben Code in-process
 (Quellen über `build-helper` wie beim Drive-Import); `ScanEingangVersionTest` hält die Version von MINA SSHD in
 beiden Maven-Projekten gleich.
+
+### Speicherlast lokal
+Nach dem Bauen des Images lässt sich der längere Lasttest ausdrücklich starten:
+
+```sh
+mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml -Dquarkus.quinoa=false \
+  -Dquarkus.http.test-port=19131 -Dtest=SpeicherLast -Dsftp.test.image=archiv-sftp:lokal test
+```
+
+Der Test verwendet ausschliesslich synthetische Daten und temporäre Testschlüssel. Er misst Leerlauf, kurze und
+abgebrochene Verbindungen sowie vier gleichzeitige Uploads zu je 200 MiB mit 96 MiB / 0.1 CPU und dem Healthcheck.
+`docker stats` liefert den Container-Arbeitssatz (ohne inaktiven Dateicache), etwa einmal pro Sekunde; er darf
+81 MiB nicht übersteigen. Der Test prüft ausserdem die abgeschlossenen Dateien und den Containerzustand.
+Heap, Metaspace, Code-Cache, Direct Memory und Thread-Stacks sind begrenzt; der übrige native Speicher unterliegt
+dem Containerlimit. Das kleinere Übertragungsfenster begrenzt die gepufferten Daten je Kanal.
 
 ## Lokal auf dem Mac im Heimnetz starten (Spike 27.4)
 Nur mit Testseiten, nie mit echten Belegen (Requirement 0.4). Schlüssel und Eingang liegen in einem Ordner ausserhalb

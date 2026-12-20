@@ -1,7 +1,8 @@
 # Go-Checkliste: privater Mandant
 
-Für den geplanten Go am 18.12.2026. Platzhalter wie `<host>` und `<mandant-code>` erst im
-freigegebenen Betriebsverfahren ersetzen; keine Zugangsdaten oder Betriebswerte hier eintragen.
+Der Go für Stufe B ohne echte Belege wurde am 18.12.2026 erteilt. Diese Checkliste hält die offenen
+Prüfungen vor einer gesonderten Freigabe echter Belege fest. Platzhalter wie `<host>` und `<mandant-code>`
+erst im freigegebenen Betriebsverfahren ersetzen; keine Zugangsdaten oder Betriebswerte hier eintragen.
 Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy-Wege.
 
 **Stand 17.12.2026:** Beide Mandanten sind angelegt und stehen in der Sicherungsliste; Sicherung,
@@ -69,12 +70,12 @@ Die Anlage nicht wiederholen.
    `scan-<mandant>` ab, warnt der Deploy ohne Werte. Einen Alias nur bewusst setzen und die
    Zuordnung prüfen; eine Warnung verhindert den Deploy nicht.
 6. **Benachrichtigungen:** Es gibt einen gemeinsamen Alarm-Empfänger für alle Mandanten
-   (Entscheid Fabian 15.12.2026): Die Repo-Variable `ARCHIV_ALARM_EMPFAENGER_URINET` gilt auch für
+   (Entscheid Fabian 15.12.2026): Das Secret `ARCHIV_ALARM_EMPFAENGER_URINET` der Umgebung `produktion` gilt auch für
    `fabian-aschwanden` (Prod-Konfiguration `archiv.benachrichtigung.empfaenger.fabian-aschwanden`
-   liest dieselbe Variable). Eine eigene Variable und ein eigener Workflow-Patch entfallen. Leer
-   heisst weiter nur Log. Zustellung separat prüfen und Empfängerwerte
+   liest denselben Wert). Ein eigenes Secret und ein eigener Workflow-Patch entfallen. Das Secret
+   ist Pflicht: Fehlt es, bricht der Deploy ab. Zustellung separat prüfen und Empfängerwerte
    nicht hier eintragen.
-7. **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die
+7. **Öffentliche Go-Probe:** Vor der gesonderten Freigabe echter Belege und nach jedem Deploy die
    [öffentliche Probe](./go-probe.md) ausführen. Liveness ersetzt die interne Readiness-Prüfung nicht.
 
 ## KI-Freigabe und Stichprobe
@@ -85,6 +86,15 @@ mandantenbezogen und kann nur der Betreiber mit dem Admin-Kommando
 Freigabe ist erst nach der Abnahme gemäss [Spec 05, Req 8.9](../../.kiro/specs/05-mandanten-konfiguration/requirements.md)
 zulässig. Details zur Startkonfiguration und zu den separat neu zu setzenden Einstellungen stehen in der
 [Produktivgang-Matrix](./produktivgang-beide-mandanten.md#frische-anlage-auf-stufe-b).
+
+Die Auswertung nennt nicht beurteilte Felder und ihren Grund. Für deren Annahme bei der Freigabe
+`--angenommen <feld,...>` mit genau dieser Feldliste angeben; bei Abweichungen wird die Freigabe abgelehnt.
+Annehmbar sind nur Felder ohne KI-Vorschlag im gesamten Lauf. Fehlende Bewertungen müssen nachgeholt werden;
+ausschliesslich als nicht anwendbar bewertete Felder mit Vorschlag sind nicht annehmbar. Die Auswertung nennt
+deren Anzahl und Grund. Mindestens ein beurteiltes Feld muss bestanden sein; nur der neueste Lauf zählt.
+Die Annahme wird mit Person und Zeitpunkt protokolliert, aber derzeit von keinem Kommando ausgegeben.
+Für `fabian-aschwanden` ist keine Stichprobe und damit kein `--angenommen` vorgesehen; auch bei bereits
+freigegebener KI wird die Option abgelehnt.
 
 **Stand 17.12.2026:** `fabian-aschwanden` ist als Ausnahme von Req 8.9 ohne Stichprobe freigegeben (Entscheid Fabian,
 gesetzt mit dem Admin-Kommando). Dokumente aus der Zeit davor bleiben ohne Vorschlag. Ein Kommando zum Zurücknehmen
@@ -107,13 +117,13 @@ der allfällige private Golden-Datensatz und die Umsetzung des Probelaufs (18.6 
 Umsetzung und der geforderten Abnahme keine private KI-Freigabe setzen; Chat und Einbettungen sind davon
 nicht abhängig.
 
-## Nach dem Go prüfen
+## Nach dem Go für Stufe B prüfen
 
 Vollexport und Restore-Abdeckung des privaten Mandanten sind auf B vor den ersten echten Belegen nachzuweisen
 (Entscheid Fabian 16.12.2026). Die spätere Restore-Probe 31.9 nach dem Echtbeleg-Probelauf ist getrennt.
 
 - [ ] Mit dem privaten Konto anmelden; die Steuerseite ist sichtbar.
-- [ ] Für den Go am 18.12.2026 gilt der automatisierte Jahreswechseltest als Ersatznachweis
+- [ ] Für das am 18.12.2026 erteilte Go gilt der automatisierte Jahreswechseltest als Ersatznachweis
       (Entscheid Fabian vom 14.12.2026). Die Testmatrix prüft beide gelisteten Mandanten
       (`urinet` und `fabian-aschwanden`) sowie einen nicht gelisteten Mandanten, den Eingang am
       31.12. um 23:59 und am 01.01. um 00:00 in `Europe/Zurich`, ein Belegdatum im Vorjahr, den

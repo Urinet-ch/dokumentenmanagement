@@ -42,11 +42,18 @@ public class Wissenszaehlvergleich {
     }
 
     private static String schreiben(Map<MandantCode, Wissenszaehler.Anzahl> zaehler) {
-        StringBuilder inhalt = new StringBuilder("urinet-wissenszaehler-v1\n");
+        boolean mitDokumenten = zaehler.values().stream().allMatch(anzahl -> anzahl.dokumente().isPresent());
+        StringBuilder inhalt = new StringBuilder(mitDokumenten
+                ? "urinet-wissenszaehler-v2\n" : "urinet-wissenszaehler-v1\n");
         zaehler.entrySet().stream().sorted(Map.Entry.comparingByKey(
-                java.util.Comparator.comparing(MandantCode::wert))).forEach(eintrag ->
-                inhalt.append(eintrag.getKey().wert()).append('\t').append(eintrag.getValue().seiten())
-                        .append('\t').append(eintrag.getValue().versionen()).append('\n'));
+                java.util.Comparator.comparing(MandantCode::wert))).forEach(eintrag -> {
+                    inhalt.append(eintrag.getKey().wert()).append('\t').append(eintrag.getValue().seiten())
+                            .append('\t').append(eintrag.getValue().versionen());
+                    if (mitDokumenten) {
+                        inhalt.append('\t').append(eintrag.getValue().dokumente().orElseThrow());
+                    }
+                    inhalt.append('\n');
+                });
         return inhalt.toString();
     }
 

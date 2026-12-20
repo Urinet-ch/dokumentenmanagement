@@ -161,11 +161,11 @@ jobs:
             maven-${{ github.job }}-
             maven-
       # Jede Testklasse, die .kiro/ oder docs/ liest: Abdeckung @req (Req 16.14), Fehlercodes, Rechtematrix,
-      # Stammdaten-Tabelle gegen den Seed; dazu die Regel selbst (NurSpecTest, CiNachweisTest). NurSpecTest prüft, dass
+      # Stammdaten-Tabelle gegen den Seed, Einstellungsinventar gegen den Code; dazu die Regel selbst (NurSpecTest, CiNachweisTest). NurSpecTest prüft, dass
       # jede Klasse mit einem Pfad nach .kiro/ oder docs/ (oder ihr Nutzer) hier steht, und dass es jede genannte gibt
       - name: Spec-Tests (ohne Quarkus-Start)
         env:
-          SPEC_TESTS: ReqAbdeckungTest,FehlercodeSpecTest,RechtematrixSpecTest,DokumentartSeedTest,NurSpecTest,CiNachweisTest
+          SPEC_TESTS: ReqAbdeckungTest,EinstellungsInventarTest,FehlercodeSpecTest,RechtematrixSpecTest,DokumentartSeedTest,NurSpecTest,CiNachweisTest
         run: |
           mvn -B -ntp -f backend/pom.xml test -Dtest="$SPEC_TESTS" -Dsurefire.failIfNoSpecifiedTests=false \
             -Dquarkus.quinoa=false
@@ -189,9 +189,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Sicherungs-Shelltests
-        run: |
-          bash deploy/backup/test/taeglich-test.sh
-          bash deploy/backup/test/restore-uebung-lokal-test.sh
+        run: bash deploy/backup/test/taeglich-test.sh
       # Budget der Restore-Probe 1792 MiB / 2.0 CPU (Entscheid Fabian 01.12.2026, PR #784: sieben Dienste inkl.
       # Keycloak und Realm-Import; vorher 1024 MiB)
       - name: "Restore-Probe: Compose und Speicherbudget"
@@ -472,10 +470,19 @@ jobs:
           persist-credentials: false
       - name: Prüfwerkzeuge (unittest)
         run: python3 -m unittest tools/test_pruefe_betriebsverweise.py tools/test_pruefe_regressionstest_zuordnung.py
+      - name: Workflow- und Betriebsskripte (tools/tests, unittest)
+        run: python3 -m unittest tools/tests/test_*.py
       - name: Betriebsverweise prüfen
         run: python3 tools/pruefe_betriebsverweise.py
       - name: Regressionstest-Zuordnung prüfen
         run: python3 tools/pruefe_regressionstest_zuordnung.py
+      # Die zwei folgenden Schritte lesen docs/: darum hier und nicht in einem Job, der bei «nur Spec» übersprungen ist
+      - name: Restore-Übung und ihre Anleitung (Shelltest, docker ersetzt)
+        run: bash deploy/backup/test/restore-uebung-lokal-test.sh
+      - name: Kennzahlen-Dokumentation (statischer Abgleich und Tests)
+        run: |
+          python3 -m unittest tools/test_pruefe_kennzahlen_doku.py
+          python3 tools/pruefe_kennzahlen_doku.py
 
   golden-synth:
     name: Golden-Synthesizer (pytest)
@@ -530,10 +537,6 @@ jobs:
         run: python3 -m unittest tools/test_pruefe_compose_konsistenz.py
       - name: Traefik-Rauchtest (Ableitung, synthetische Tests)
         run: python3 -m unittest tools/test_traefik_rauchtest.py
-      - name: Kennzahlen-Dokumentation (statischer Abgleich und Tests)
-        run: |
-          python3 -m unittest tools/test_pruefe_kennzahlen_doku.py
-          python3 tools/pruefe_kennzahlen_doku.py
       - name: Überwachungsprüfung (synthetische Tests)
         run: python3 -m unittest tools/test_ueberwachung_pruefen.py
       - name: Compose-Konsistenzprüfung (Deploy-Vorlage)

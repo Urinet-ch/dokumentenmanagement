@@ -1,12 +1,9 @@
 # Datenschlüssel wechseln
 
-Der Wechsel betrifft verschlüsselte Zugänge in allen vorhandenen Mandantenschemas. Er verändert keine archivierten
+Der Wechsel betrifft das Sammelpostfach und verschlüsselte Zugänge in allen vorhandenen Mandantenschemas, auch
+abgeschaltete Postfächer. Er verändert keine archivierten
 Dateien. Ein Chiffrat ohne Kennung gehört zur Schlüsselversion 1. Neue Chiffrate tragen die Version des aktuellen
 Schlüssels; der vorherige Schlüssel dient ausschliesslich zum Lesen.
-
-**Voraussetzung:** Vor einem Deploy dieses Stands muss der
-[Workflow-Patch](datenschluessel-wechsel-workflow.diff) für die zweite Secret-Datei übernommen werden.
-Die Bereitstellung und der Wechsel erfolgen nicht durch diesen Auftrag.
 
 ## Format
 
@@ -24,7 +21,8 @@ fehlend; ein nicht leerer, nur aus Leerraum bestehender Deploy-Wert wird hingege
 ## Vorbereitung
 
 1. Eine vollständige Sicherung erstellen und ihre Wiederherstellbarkeit prüfen. Den bisherigen Schlüssel mit seiner
-   Version sicher aufbewahren; auch ältere Sicherungen benötigen den zugehörigen Schlüssel.
+   Version aus dem Passwort-Manager bereithalten; GitHub zeigt den bestehenden Secret-Wert nicht an. Auch ältere
+   Sicherungen benötigen den jeweils zugehörigen Schlüssel.
 2. Ein Wartungsfenster wählen. Während des Wechsels dürfen keine älteren Instanzen oder anderen Schreiber mit alter
    Schlüsselkonfiguration Zugänge anlegen oder ändern. Das gilt auch für Mandanten in Provisionierung oder Abbau.
 3. Einen neuen, unabhängigen Schlüssel aus 32 kryptografisch zufälligen Bytes erzeugen und sicher verwahren. Werte nie
@@ -35,17 +33,43 @@ fehlend; ein nicht leerer, nur aus Leerraum bestehender Deploy-Wert wird hingege
 
 ## Durchführung
 
-1. Die bisherige Secret-Datei als `archiv_data_key_vorher` und den neuen Schlüssel als `archiv_data_key`
-   bereitstellen. Beide Werte müssen in Produktion aus Secret-Dateien stammen. Konfiguration und neue Anwendung
-   gemäss freigegebenem Deploy-Verfahren bereitstellen, bevor Zugänge geschrieben werden.
-2. Im kurzlebigen Dienst `migration` über das freigegebene Admin-Verfahren
-   `archiv datenschluessel neu-verschluesseln` ausführen. Ohne Option ist es ein Trockenlauf: Es prüft alle Zugänge
-   und meldet nur Anzahlen. Ein Fehler oder ein fehlendes Mandantenschema bricht den Lauf ab.
-3. Nach erfolgreicher Prüfung `archiv datenschluessel neu-verschluesseln --ausfuehren` aufrufen. Je Mandant werden
-   alle Änderungen gemeinsam bestätigt oder zurückgenommen. Bereits abgeschlossene Mandanten bleiben bei einem
-   späteren Fehler erhalten; nach Behebung kann das Kommando erneut gestartet werden.
-4. Trockenlauf wiederholen. Erst wenn er erfolgreich endet und «zu ändern» null ist, den vorherigen Schlüssel aus der
-   laufenden Konfiguration entfernen. Den Schlüssel für Sicherungen weiterhin sicher aufbewahren.
+1. Den bisherigen Wert aus dem Passwort-Manager als GitHub-Secret `ARCHIV_DATA_KEY_VORHER` und den neuen Wert als
+   `ARCHIV_DATA_KEY` in der GitHub-Umgebung `produktion` setzen. Der Deploy stellt sie als Secret-Dateien
+   `archiv_data_key_vorher` und `archiv_data_key`
+   bereit. Konfiguration und Anwendung gemäss freigegebenem Deploy-Verfahren bereitstellen, bevor Zugänge geschrieben
+   werden.
+2. Im Wartungsfenster den Trockenlauf im kurzlebigen Dienst `api` über das freigegebene Admin-Verfahren ausführen.
+   Die Platzhalter entsprechen dem [Admin-Aufruf in der README](../../README.md#admin-kommandos-auf-der-vps):
+
+   ```bash
+   sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \
+     run --rm --no-deps -T -l traefik.enable=false api \
+     sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar datenschluessel neu-verschluesseln'
+   ```
+
+   Das Kommando meldet Anzahlen getrennt nach Postfächern, Quellen und Sammelpostfach. Ein Fehler oder ein fehlendes
+   Mandantenschema bricht den Lauf ab.
+3. Nach erfolgreicher Prüfung denselben Aufruf mit `--ausfuehren` nach `neu-verschluesseln` ausführen. Das
+   Sammelpostfach und jeder Mandant werden jeweils in einer eigenen Transaktion bearbeitet. Bereits abgeschlossene
+   Bereiche bleiben bei einem späteren Fehler gespeichert; beide Schlüssel verfügbar lassen und nach Behebung erneut
+   starten.
+4. Trockenlauf wiederholen. Erst wenn er erfolgreich endet und in allen drei Bereichen «zu ändern» null ist,
+   `ARCHIV_DATA_KEY_VORHER` entfernen und die Konfiguration per Deploy aktualisieren. Den Schlüssel für Sicherungen
+   weiterhin sicher aufbewahren.
+5. Falls Zugangsdaten selbst erneuert werden müssen, die Passwörter auch beim jeweiligen Anbieter ändern und die
+   Zugänge im Archiv neu einrichten.
+
+## Nach einer Wiederherstellung
+
+Die Schlüsselversion der Sicherung anhand der Notfallunterlagen bestimmen und den zugehörigen Schlüssel aus dem
+Passwort-Manager bereitstellen. Eingänge währenddessen geschlossen halten. Enthält die Sicherung nur eine ältere
+Version, den zugehörigen Schlüssel als vorherigen und den gewünschten als aktuellen Schlüssel bereitstellen.
+Enthält sie nach einem unterbrochenen Wechsel zwei Versionen, zuerst beide zugehörigen Schlüssel bereitstellen und
+alle Zugänge wie oben auf einen dieser Schlüssel vereinheitlichen. Danach bei Bedarf den zuletzt verwendeten Schlüssel
+als vorherigen und den gewünschten als aktuellen Schlüssel bereitstellen. Trockenlauf, Ausführung und abschliessenden
+Trockenlauf durchführen. Erst nach erfolgreicher Prüfung den vorherigen Schlüssel aus der laufenden Konfiguration
+entfernen und Eingänge wieder öffnen. Passwörter bei Bedarf beim Anbieter und im Archiv erneuern; ältere Schlüssel für
+weitere Sicherungen aufbewahren.
 
 ## Rückweg
 
@@ -58,5 +82,5 @@ kein Image-Rollback. Ein älteres Anwendungsimage kennt das neue Chiffratformat 
 Ein Image-Rollback allein stellt die Lesbarkeit deshalb nicht wieder her. Für die Rückkehr auf ein solches Image ist
 die vor dem Wechsel erstellte Sicherung samt zugehörigem Schlüssel wiederherzustellen; spätere Änderungen würden
 dabei verloren gehen. Vor einem Imagewechsel den Rückweg und das Wartungsfenster ausdrücklich berücksichtigen.
-Für den geplanten Stufe-B-Wechsel am 17./18.12. ist keine Datenschlüsselrotation vorgesehen; siehe
+Für den am 16.12.2026 erfolgten Wechsel auf Stufe B war keine Datenschlüsselrotation vorgesehen; siehe
 [Rückweg beim Wechsel](./rueckweg-wechsel.md).

@@ -1,10 +1,13 @@
 # Abhängigkeiten wöchentlich aktualisieren (Aufgabe 1.8). Jeder PR läuft durch die CI und wird von Claude nach Prüfung gemergt; Major-Sprünge nur nach Entscheid.
+# Neue Versionen frühestens 7 Tage nach Erscheinen (Spec 13, 42.6, D1); gilt nicht für Sicherheitsupdates.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build(deps)"
@@ -12,6 +15,8 @@ updates:
     directory: /backend/src/main/docker
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build(deps)"
@@ -30,6 +35,8 @@ updates:
       - /deploy/infomaniak/sftp
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build(deps)"
@@ -40,6 +47,8 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build(deps)"
@@ -51,6 +60,8 @@ updates:
     directory: /frontend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build(deps)"
@@ -74,6 +85,27 @@ updates:
       # TypeScript-Major folgt dem Update von Angular.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+  # Spec 13, Req 4.6: WordPress-Plugin (Composer) und Python-Werkzeuge unter tools/ (Entscheid Fabian 07.12.2026, E4)
+  - package-ecosystem: composer
+    directory: /wordpress/urinet-archiv-plugin
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+  - package-ecosystem: pip
+    directories:
+      - /tools/golden_synth
+      - /tools/probelauf
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
   - package-ecosystem: maven
     directories:
       - /backend
@@ -84,6 +116,8 @@ updates:
       - /deploy/infomaniak/sftp
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build(deps)"

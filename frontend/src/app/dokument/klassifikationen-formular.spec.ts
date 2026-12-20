@@ -10,6 +10,7 @@ const FELDER: KlassifikationFeld[] = [
     name: 'Fachgebiet',
     aktiv: true,
     mehrfach: false,
+    kiVorschlag: false,
     pflicht: true,
     standardWert: null,
     werte: [
@@ -22,6 +23,7 @@ const FELDER: KlassifikationFeld[] = [
     name: 'Verband',
     aktiv: true,
     mehrfach: true,
+    kiVorschlag: false,
     pflicht: false,
     standardWert: null,
     werte: [{ code: 'vhf', name: 'VHF', aktiv: true }],
@@ -69,9 +71,11 @@ describe('KlassifikationenFormular', () => {
   it('besteht die axe-Prüfung für Klassifikationsfelder', async () => {
     fixture.detectChanges();
 
-    const ergebnis = await mitFehlendemCanvas(() => axe.run(element, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-    }));
+    const ergebnis = await mitFehlendemCanvas(() =>
+      axe.run(element, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      }),
+    );
 
     expect(ergebnis.violations).toEqual([]);
   });

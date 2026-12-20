@@ -89,9 +89,10 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 7.2, 7.3_
   - _Abhängig von: 47.4, 47.5, 47.6_
 
-- [ ] 47.11 Golden-Lauf nach der Umsetzung [Fabian]
+- [x] 47.11 Golden-Lauf nach der Umsetzung [Fabian]
   - Vor dem Deploy und mit frischem Prüfteil, weil die geänderte Nachbearbeitung die `GATE_KENNUNG` nicht ändert.
   - `GoldenDatensatzIT` manuell wie in Gate 0; im PR nur die Zahlen des Ergebnisses, keine Angaben zu einzelnen Belegen.
+  - Abgenommen durch Fabian am 19.12.2026; [Lauf 47.11](../../../docs/spikes/golden-ergebnis.md#lauf-4711-nach-qr-rechnung-18122026).
   - _Anforderungen: 7.4_
   - _Abhängig von: 47.3, 47.4, 47.5, 47.6_
 

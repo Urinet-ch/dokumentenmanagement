@@ -16,15 +16,16 @@ Die Liste der benötigten Secrets und Variablen liest das Skript aus
 | Pflicht-Secret fehlt (Repo oder Umgebung `produktion`) | `FEHLT`, Exit 1 |
 | `ARCHIV_DATA_KEY_VORHER` nicht gesetzt | `HINWEIS` (nur bei Datenschlüssel-Rotation nötig) |
 | Pflicht-Variable fehlt | `FEHLT`, Exit 1 |
-| Optionale Variable fehlt (Scan-Zuordnung, Alarm-Empfänger, Geschäftsjahr-Liste, Sicherungsüberwachung) | `HINWEIS` |
-| `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE` kein gültiges privates CIDR | `FEHLT` |
+| Optionale Variable fehlt (Scan-Zuordnung, Geschäftsjahr-Liste, Sicherungsüberwachung) | `HINWEIS` |
+| `DEPLOY_AKTIV` fehlt als Repo-Variable oder ist nicht `true` | `FEHLT` (GitHub überspringt den Deploy sonst) |
 | `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` weder `true` noch `false` | `FEHLT` |
 | `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` keine gültige kommagetrennte Mandantenliste | `FEHLT` |
 | `ARCHIV_SCAN_MANDANTEN` ungültige Zuordnung | `FEHLT` (die Schlüsselzeilen je Benutzer prüft der Deploy selbst, das Secret ist nicht lesbar) |
-| `ARCHIV_ALARM_EMPFAENGER_URINET` leer | `HINWEIS`: Alarme nur im Log; keine einzelne Adresse: `FEHLT` |
-| `ARCHIV_STUFE` in `deploy/infomaniak/compose.yml` | `OK` bei B, `HINWEIS` bei A (vor dem Wechsel erwartet; für den B-Deploy muss App-PR #757 gemergt sein), `FEHLT` bei uneinheitlich |
+| `ARCHIV_ALARM_EMPFAENGER_URINET`, `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE`, `ARCHIV_SFTP_ALLOWED_CIDRS` | `HINWEIS`: als Secret nicht lesbar, das Format prüft der Deploy vor dem Zugriff auf den Server |
+| `ARCHIV_STUFE` in `deploy/infomaniak/compose.yml` | Stufe B ist ausgerollt und gilt für weitere Produktionsdeploys. Das Skript meldet bei B `OK`, bei A aber weiterhin nur `HINWEIS` und Exit 0; damit erzwingt es den aktuellen Stufenstand nicht. |
 
 Exit 0: bestanden (Hinweise erlaubt), 1: mindestens ein `FEHLT`, 2: Aufruf oder Zugriff fehlerhaft.
 Der Vorflug ersetzt keinen Betriebsnachweis: Er belegt nur, dass der Deploy an keiner fehlenden oder
-formal ungültigen Einstellung scheitert. Vor dem B-Deploy am 17.12. und vor jedem Deploy mit geänderten
-Einstellungen ausführen. Tests: `tools/tests/vorflug-test.sh`.
+formal ungültigen Einstellung scheitert. Vor jedem Deploy und nach Änderungen an Einstellungen ausführen.
+Die Stufenprüfung ist wegen des beschriebenen Skriptstands kein Nachweis, dass ein Produktionsdeploy auf Stufe B
+konfiguriert ist. Tests: `tools/tests/vorflug-test.sh`.

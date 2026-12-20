@@ -6,7 +6,12 @@ FROM quay.io/keycloak/keycloak:26.8.3-0@sha256:d4b6ba7b426d96b94d4b47d631d6eaa43
 FROM eclipse-temurin:25.0.5.1_2-jdk-noble@sha256:e1a6ad3d4280bd8c0e501c240b51c85534caf2322a2ae9156fc64ed263f3892f AS build
 ENV KC_RUN_IN_CONTAINER=true
 COPY --from=keycloak --chown=1000:0 /opt/keycloak/ /opt/keycloak/
+COPY --chown=1000:0 infomaniak/keycloak/zugang/ /tmp/zugang/
 USER 1000:0
+RUN mkdir -p /tmp/zugang/classes/META-INF \
+    && javac -cp '/opt/keycloak/lib/lib/main/*' -d /tmp/zugang/classes /tmp/zugang/VerwaltungszugangFilter.java \
+    && touch /tmp/zugang/classes/META-INF/beans.xml \
+    && jar --create --file /opt/keycloak/providers/archiv-zugang.jar -C /tmp/zugang/classes .
 RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true --cache=local
 
 FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd

@@ -102,8 +102,8 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
   Abnahme eines Mandanten ohne Golden-Datensatz (Req 8.9): 20 bis 30 echte, repräsentative Dokumente; bewertet durch
   die Geschäftsstelle des Verbands, bei privaten Mandanten durch den Inhaber selbst (Entscheid Fabian 16.12.2026).
   Je Feld gilt: unverändert bestätigt plus korrigiert mindestens 20 und korrigiert / (unverändert bestätigt plus
-  korrigiert) höchstens 10 %. Weil `ki_freigegeben` nur je Mandant besteht, müssen alle Felder die Schwelle erreichen;
-  eine Freigabe je Feld ist nicht vorgesehen.
+  korrigiert) höchstens 10 %. Nicht beurteilte Felder benötigen die ausdrückliche Annahme nach 8.9
+  (Entscheid Fabian 19.12.2026); eine Freigabe je Feld ist nicht vorgesehen.
 - `dokument/` – `dokument_version` (Spec 01, Aufgabe 3.5) enthält zusätzlich `klassifikationen: {<code>: [<wert>…]}`
   und `konfigurationVersion`; `PATCH /dokumente/{id}` versioniert Änderungen der Klassifikationen (Req 3.7).
 - `suche/` – Filter `klassifikation.<code>=<wert>` (Req 8.5) und Facetten je Wert über `dokument_klassifikation`, im
@@ -168,8 +168,6 @@ und Nachfrage, werden Lauf, Mandant, Dokumentzuordnung, Abbruch und Frist erneut
 beginnt kein neuer Aufruf; bereits laufende Aufrufe dürfen enden und bleiben als Probe gekennzeichnet.
 Nicht ausgeführte oder erfolglose Dokumente gehen ohne KI-Vorschlag in den Eingangskorb; sie zählen nicht als
 bewertet. Die bestehenden Rechte, Verarbeitungsschranken und der zulässige KI-Dienst bleiben unverändert.
-Bis Aufgabe 18.7 Marker und Feldbewertungen im Eingangskorb anzeigt, darf der Betreiber keinen Probelauf im Betrieb
-starten; das Admin-Kommando gibt beim Start eine deutliche Warnung aus.
 
 Der Probe-Marker und die Laufzuordnung werden mit dem Vorschlag gespeichert und über die bestehenden
 Dokumentantworten an den Eingangskorb geliefert. Der Marker bleibt auch nach Laufende und Freigabe sichtbar.
@@ -182,8 +180,18 @@ Dokumentwerte im Protokoll. Ein Feld hat pro Dokument höchstens eine wirksame B
 «korrigiert»; unbewertet und nicht anwendbar sind keine positiven Bewertungen. Die Auswertung umfasst auch
 dynamische KI-Zusatzfelder und Klassifikationen, nicht nur den bisherigen Katalog. Sie nennt für jedes im Lauf
 vorgesehene Feld beide disjunkten Anzahlen, den Nenner und die Quote nach 8.9 sowie fehlende Bewertungen.
-Finanzfelder werden nur für Arten der Gruppe `finanz` erwartet und ausgewertet. Ein fehlendes Ergebnis oder weniger
-als 20 Bewertungen je Feld verhindert den Abnahmenachweis. Änderungen am
+Finanzfelder werden nur für Arten der Gruppe `finanz` erwartet und ausgewertet. Ein fehlendes Ergebnis, eine
+fehlende Bewertung oder weniger als 20 Bewertungen eines beurteilten Feldes verhindert den Abnahmenachweis.
+Felder ohne Beurteilung und ohne fehlende Bewertungen erscheinen als «nicht beurteilt», mit dem Grund
+«kein Dokument beurteilbar» oder «ausschliesslich nicht anwendbar». Annehmbar sind sie nur, wenn die KI im
+ganzen Lauf keinen Wert für das Feld vorgeschlagen hat. Die Auswertung nennt die Zahl der als nicht anwendbar
+bewerteten Felder mit Vorschlag und ihren Grund. Mindestens ein beurteiltes Feld muss bestanden sein; für die
+Freigabe zählt nur der neueste Lauf. Bei gleichem Startzeitpunkt mehrerer neuester Läufe ist keiner davon
+abnahmefähig (enge Auslegung des Entscheids Fabian vom 19.12.2026). Der Betreiber übergibt bei der
+Freigabe die vollständige aktuelle Feldliste mit `--angenommen`; Prüfung und Protokollierung mit Person und
+Zeitpunkt erfolgen in derselben Transaktion wie die Freigabe. Eine abweichende Liste wird abgelehnt. Mindestens
+20 Dokumente müssen dem Lauf zugeordnet sein. Changesets 240 und 241 bewahren die Annahmen und ihren Schutz auch
+beim Rückfall; ein erneutes Anwenden übernimmt die bestehende Tabelle. Änderungen am
 Prompt, an Arten oder Feldern während eines Laufs machen dessen Abnahme unzulässig; für den Vergleich ist eine neue
 Stichprobe mit festgehaltenem Konfigurationsstand erforderlich. Der Betreiber verweist bei der späteren Freigabe
 auf diese Auswertung; der Probelauf setzt die Freigabe niemals selbst.
@@ -193,9 +201,13 @@ protokolliert, ohne Dokumentinhalte oder Feldwerte. Bewertungen und Vorschläge 
 Mandanten- und Dokumentrechten. Die Migration ist additiv und rückwärtskompatibel; Changeset **229** ist dafür
 vorgemerkt und bei Umsetzung auf Verfügbarkeit zu prüfen. Vor einem Rollback auf eine Version ohne Probelauf zuerst
 den Lauf beenden und laufende Aufrufe und Probe-Aufträge abarbeiten bzw. sicher beenden; danach erzeugt die alte
-Version bei weiterhin `kiFreigegeben = false` keine weiteren KI-Vorschläge. Ein Liquibase-Rollback von Changeset 229
-entfernt die Probelauf-Tabellen samt Zuordnungen, Bewertungen und Ereignissen; benötigte Nachweise müssen deshalb
-vorher gesichert werden. Eine alte Oberfläche darf Probevorschläge nicht als normale Vorschläge zur automatischen
+Version bei weiterhin `kiFreigegeben = false` keine weiteren KI-Vorschläge. Das Betreiberkommando
+`archiv mandant ki-probelauf bereinigen <code>` zählt markierte Vorschläge je Mandant und setzt sie nur mit
+`--ausfuehren` auf `null`; Zuordnungen, Bewertungen und Ereignisse bleiben erhalten. Bei offenen Läufen bricht die
+Ausführung ab; der Trockenlauf meldet deren Zahl. Der vollständige Ablauf mit Kontrolle steht in
+`docs/betrieb/deploy-rollback.md`. Changeset 240 bewahrt die Annahmen beim Liquibase-Rollback auch dann, wenn
+Changeset 229 anschliessend zurückgerollt wird. Die Zuordnung zum Lauf wird beim Protokollieren geprüft.
+Eine alte Oberfläche darf Probevorschläge nicht als normale Vorschläge zur automatischen
 Übernahme anbieten.
 
 ## REST-Schnittstelle (Ergänzung zu Spec 01 design.md)
@@ -269,11 +281,13 @@ archiv mandant konfiguration exportieren <code> [<datei>]
 archiv mandant konfiguration pruefen     <code> <datei>
 archiv mandant konfiguration vergleichen <code> <datei>
 archiv mandant konfiguration einspielen  <code> <datei> --wer <name> --grund <text>
-archiv mandant konfiguration ki-freigeben <code> --wer <name> --abnahme <verweis>
+archiv mandant konfiguration ki-freigeben <code> --wer <name> --abnahme <verweis> [--angenommen <feld,...>]
 ```
 Nur für den Betreiber (Weg wie `archiv mandant anlegen`, kein HTTP). Exit-Code 0 nur bei Erfolg; `pruefen` und
 `vergleichen` ändern nie etwas. Ausgabe als Text, mit `--json` maschinenlesbar. Der Mandant kommt nur aus `<code>`.
 Version und Protokoll tragen `wer = 'betreiber:<name>'` und den Grund.
+Gespeicherte Annahmen werden derzeit von keinem Kommando ausgegeben. Bei bereits freigegebener KI oder für den
+von der Stichprobe ausgenommenen privaten Mandanten wird `--angenommen` abgelehnt.
 
 ## Konfigurationsdatei
 Schema `backend/src/main/resources/konfiguration/konfiguration.schema.json` (JSON Schema 2020-12). Felder mit `_`

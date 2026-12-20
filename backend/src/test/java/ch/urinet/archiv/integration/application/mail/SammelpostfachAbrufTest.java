@@ -2,6 +2,7 @@ package ch.urinet.archiv.integration.application.mail;
 
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Nachricht;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.Abruf;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.SammelpostfachQuarantaeneGrund;
@@ -12,14 +13,19 @@ import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
+import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister;
+import ch.urinet.archiv.verarbeitung.domain.Befund;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +34,20 @@ class SammelpostfachAbrufTest {
 
     private static final MandantCode URINET = new MandantCode("urinet");
     private static final MandantCode VHF_GSK = new MandantCode("vhf-gsk");
+
+    @Test
+    void r1531s2() {
+        Register register = new Register();
+        register.absender.put("konto@example.invalid", URINET);
+        Zulassungsliste liste = Zulassungsliste.aus(List.of("konto@example.invalid"));
+        AbsenderZuordnung zuordnung = new AbsenderZuordnung(register);
+        Optional<String> gueltig = Optional.of("Konto@example.invalid");
+        Optional<String> ungueltig = Optional.of("\u212Aonto@example.invalid");
+        assertThat(liste.zugelassen(gueltig)).isTrue();
+        assertThat(zuordnung.mandant(gueltig)).contains(URINET);
+        assertThat(liste.zugelassen(ungueltig)).isFalse();
+        assertThat(zuordnung.mandant(ungueltig)).isEmpty();
+    }
 
     @Test
     void absenderBestimmtMandantBetreffWeistNurBeiFremdemAktivemCodeZurueck() {
@@ -39,7 +59,7 @@ class SammelpostfachAbrufTest {
         RecordingNachricht verarbeitung = new RecordingNachricht();
         Kontext kontext = new Kontext();
         SammelpostfachAbruf abruf = new SammelpostfachAbruf(register, new AbsenderZuordnung(register),
-                new Mandanten(), kontext, new Schluessel(), postfach, verarbeitung, 50);
+                new Mandanten(), kontext, new Schluessel(), postfach, verarbeitung, null, 50);
 
         postfach.nachrichten.add(mail("id-1", "PRIVAT@example.invalid", "Re: Urinet: Beleg", true));
         postfach.nachrichten.add(mail("id-2", "firma@example.invalid", "AW: VHF-GSK Beleg", true));
@@ -149,12 +169,95 @@ class SammelpostfachAbrufTest {
         Kontext kontext = new Kontext();
         postfach.zerlegung = true;
         SammelpostfachAbruf abruf = new SammelpostfachAbruf(register, new AbsenderZuordnung(register),
-                new Mandanten(), kontext, new Schluessel(), postfach, verarbeitung, 50);
+                new Mandanten(), kontext, new Schluessel(), postfach, verarbeitung, null, 50);
 
         abruf.abrufen();
 
         assertThat(verarbeitung.zerlegung).containsExactly("urinet:id-zerlegung");
         assertThat(kontext.mandanten).containsExactly(URINET);
+    }
+
+    @Test
+    void srA42601GetrenntePhasen() {
+        Register register = new Register();
+        PostfachTest postfach = new PostfachTest();
+        RecordingNachricht verarbeitung = new RecordingNachricht();
+        Alarm alarm = new Alarm();
+        SammelpostfachAbruf abruf = new SammelpostfachAbruf(register, new AbsenderZuordnung(register),
+                new Mandanten(), new Kontext(), new Schluessel(), postfach, verarbeitung, alarm, 50);
+        postfach.abruf = new Abruf(0, 1);
+        abruf.abrufen();
+        postfach.abruf = new Abruf(0, 0, 1);
+        abruf.abrufen();
+        postfach.abruf = new Abruf(0, 0);
+        abruf.abrufen();
+        assertThat(alarm.nachrichten).isEmpty();
+        assertThat(alarm.abrufe).isEmpty();
+
+        postfach.scheitern = true;
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            abruf.abrufen();
+        }
+        assertThat(alarm.abrufe).containsExactly(6);
+
+        postfach.scheitern = false;
+        postfach.abruf = new Abruf(0, 0);
+        abruf.abrufen();
+        postfach.abruf = new Abruf(0, 1, 0, 1);
+        abruf.abrufen();
+        abruf.abrufen();
+        assertThat(alarm.nachrichten).containsExactly(1);
+
+        postfach.abruf = new Abruf(0, 0);
+        abruf.abrufen();
+        postfach.abruf = new Abruf(0, 1, 0, 1);
+        abruf.abrufen();
+        assertThat(alarm.nachrichten).containsExactly(1, 1);
+        assertThat(alarm.abrufe).containsExactly(6);
+    }
+
+    @Test
+    void srA42601AusfallzaehlerBeginntNachAbschaltenEineNeuePhase() {
+        Register register = new Register();
+        PostfachTest postfach = new PostfachTest();
+        Alarm alarm = new Alarm();
+        SammelpostfachAbruf abruf = new SammelpostfachAbruf(register, new AbsenderZuordnung(register),
+                new Mandanten(), new Kontext(), new Schluessel(), postfach, new RecordingNachricht(), alarm, 50);
+        postfach.scheitern = true;
+
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            abruf.abrufen();
+        }
+        assertThat(alarm.abrufe).containsExactly(6);
+
+        register.aktiv = false;
+        abruf.abrufen();
+        register.aktiv = true;
+        register.geaendert = register.geaendert.plusSeconds(1);
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            abruf.abrufen();
+        }
+        assertThat(alarm.abrufe).containsExactly(6, 6);
+    }
+
+    @Test
+    void srA42601EinrichtenSetztAusfallzaehlerAuchOhneAbschaltenZurueck() {
+        Register register = new Register();
+        PostfachTest postfach = new PostfachTest();
+        Alarm alarm = new Alarm();
+        SammelpostfachAbruf abruf = new SammelpostfachAbruf(register, new AbsenderZuordnung(register),
+                new Mandanten(), new Kontext(), new Schluessel(), postfach, new RecordingNachricht(), alarm, 50);
+        postfach.scheitern = true;
+
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            abruf.abrufen();
+        }
+        register.geaendert = register.geaendert.plusSeconds(1);
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            abruf.abrufen();
+        }
+
+        assertThat(alarm.abrufe).containsExactly(6, 6);
     }
 
     private static Nachricht mail(String id, String absender, String betreff, boolean bestaetigt) {
@@ -165,11 +268,13 @@ class SammelpostfachAbrufTest {
     private static final class Register implements SammelpostfachRegister {
         final Map<String, MandantCode> absender = new HashMap<>();
         final Map<String, MailEintrag> eintraege = new HashMap<>();
+        boolean aktiv = true;
+        Instant geaendert = Instant.EPOCH;
 
         @Override
         public Optional<Einstellung> laden() {
             return Optional.of(new Einstellung(new Postfach("imap.example.invalid", 993, "sammler@example.invalid"),
-                    "enc".getBytes(), true));
+                    "enc".getBytes(), aktiv, geaendert));
         }
 
         @Override
@@ -230,9 +335,14 @@ class SammelpostfachAbrufTest {
     private static final class PostfachTest implements PostfachPort {
         final List<Nachricht> nachrichten = new ArrayList<>();
         boolean zerlegung;
+        boolean scheitern;
+        Abruf abruf;
 
         @Override
         public Abruf abrufen(Postfach postfach, String passwort, int max, Verarbeiter verarbeiter) {
+            if (scheitern) {
+                throw new PostfachNichtErreichbar("Anmeldung", new IllegalStateException());
+            }
             if (zerlegung) {
                 try {
                     verarbeiter.zerlegungAbgelehnt("id-zerlegung", Absenderpruefung.ausBestaetigung(true),
@@ -248,7 +358,45 @@ class SammelpostfachAbrufTest {
                     throw new IllegalStateException(e);
                 }
             }
-            return new Abruf(nachrichten.size(), 0);
+            return abruf == null ? new Abruf(nachrichten.size(), 0) : abruf;
+        }
+    }
+
+    private static final class Alarm implements InhaberBenachrichtigung {
+        final List<Integer> abrufe = new ArrayList<>();
+        final List<Integer> nachrichten = new ArrayList<>();
+
+        @Override public void archivierungGescheitert(MandantCode m, UUID d, UUID f) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public void prueflaufAbweichungen(MandantCode m, UUID l, PrueflaufRegister.Zaehler z,
+                                                     List<PrueflaufRegister.Abweichung> e) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public void prueflaufAbgebrochen(MandantCode m, UUID l, int t,
+                                                    PrueflaufRegister.Fortsetzung s,
+                                                    PrueflaufRegister.Zaehler z,
+                                                    List<PrueflaufRegister.Abweichung> e, UUID f) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public boolean alarm(MandantCode m, Befund b) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public boolean mailAbrufGestoert(MandantCode m, int n) {
+            abrufe.add(n);
+            return true;
+        }
+        @Override public boolean mailNachrichtenGestoert(MandantCode m, int n) {
+            nachrichten.add(n);
+            return true;
+        }
+        @Override public boolean sammelpostfachGestoert(int n) {
+            abrufe.add(n);
+            return true;
+        }
+        @Override public boolean sammelpostfachNachrichtenGestoert(int n) {
+            nachrichten.add(n);
+            return true;
         }
     }
 

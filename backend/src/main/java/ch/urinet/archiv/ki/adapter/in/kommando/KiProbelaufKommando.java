@@ -24,7 +24,8 @@ public class KiProbelaufKommando {
     public static final String AUFRUF = """
             Aufruf: archiv mandant ki-probelauf starten <code> --wer <name> --max <20..30> --bis <zeitpunkt>
                    archiv mandant ki-probelauf abbrechen <code> --lauf <uuid> --wer <name>
-                   archiv mandant ki-probelauf auswerten <code> --lauf <uuid> [--json]""";
+                   archiv mandant ki-probelauf auswerten <code> --lauf <uuid> [--json]
+                   archiv mandant ki-probelauf bereinigen <code> [--ausfuehren]""";
     private static final Logger LOG = Logger.getLogger(KiProbelaufKommando.class);
 
     private final KiProbelaufVerwaltung verwaltung;
@@ -39,11 +40,11 @@ public class KiProbelaufKommando {
     }
 
     enum Operation {
-        STARTEN, ABBRECHEN, AUSWERTEN
+        STARTEN, ABBRECHEN, AUSWERTEN, BEREINIGEN
     }
 
     record Aufruf(Operation operation, MandantCode mandant, String wer, int maxDokumente, Instant ablauf,
-                  UUID laufId, boolean json) {
+                  UUID laufId, boolean json, boolean ausfuehren) {
     }
 
     public static Optional<Aufruf> lesen(List<String> argumente) {
@@ -54,6 +55,7 @@ public class KiProbelaufKommando {
             case "starten" -> Operation.STARTEN;
             case "abbrechen" -> Operation.ABBRECHEN;
             case "auswerten" -> Operation.AUSWERTEN;
+            case "bereinigen" -> Operation.BEREINIGEN;
             default -> null;
         };
         if (operation == null) {
@@ -70,10 +72,15 @@ public class KiProbelaufKommando {
         String bisText = null;
         String laufText = null;
         boolean maschinenlesbar = false;
+        boolean ausfuehren = false;
         for (int i = 2; i < argumente.size(); i++) {
             String option = argumente.get(i);
             if (option.equals("--json") && operation == Operation.AUSWERTEN && !maschinenlesbar) {
                 maschinenlesbar = true;
+                continue;
+            }
+            if (option.equals("--ausfuehren") && operation == Operation.BEREINIGEN && !ausfuehren) {
+                ausfuehren = true;
                 continue;
             }
             if (++i >= argumente.size()) {
@@ -115,19 +122,22 @@ public class KiProbelaufKommando {
             }
         }
         try {
-            if (wer == null && operation != Operation.AUSWERTEN) {
+            if (wer == null && operation != Operation.AUSWERTEN && operation != Operation.BEREINIGEN) {
                 return Optional.empty();
             }
             return switch (operation) {
                 case STARTEN -> maxText != null && bisText != null && laufText == null
                         ? Optional.of(new Aufruf(operation, mandant, wer, Integer.parseInt(maxText),
-                        Instant.parse(bisText), null, false)) : Optional.empty();
+                        Instant.parse(bisText), null, false, false)) : Optional.empty();
                 case ABBRECHEN -> laufText != null && maxText == null && bisText == null && !maschinenlesbar
                         ? Optional.of(new Aufruf(operation, mandant, wer, 0, null,
-                        UUID.fromString(laufText), false)) : Optional.empty();
+                        UUID.fromString(laufText), false, false)) : Optional.empty();
                 case AUSWERTEN -> laufText != null && maxText == null && bisText == null && wer == null
                         ? Optional.of(new Aufruf(operation, mandant, null, 0, null,
-                        UUID.fromString(laufText), maschinenlesbar)) : Optional.empty();
+                        UUID.fromString(laufText), maschinenlesbar, false)) : Optional.empty();
+                case BEREINIGEN -> laufText == null && maxText == null && bisText == null && wer == null
+                        ? Optional.of(new Aufruf(operation, mandant, null, 0, null, null, false, ausfuehren))
+                        : Optional.empty();
             };
         } catch (IllegalArgumentException e) {
             return Optional.empty();
@@ -150,9 +160,14 @@ public class KiProbelaufKommando {
                 case STARTEN -> starten(aufruf, aus);
                 case ABBRECHEN -> abbrechen(aufruf, aus);
                 case AUSWERTEN -> auswerten(aufruf, aus);
+                case BEREINIGEN -> bereinigen(aufruf, aus);
             });
         } catch (FachFehler e) {
-            fehler.printf("%s: %s%n", e.code(), e.getMessage());
+            if (aufruf.operation() == Operation.BEREINIGEN) {
+                fehler.printf("%s: Bereinigung nicht möglich. Bitte offene Probeläufe zuerst beenden.%n", e.code());
+            } else {
+                fehler.printf("%s: %s%n", e.code(), e.getMessage());
+            }
             return 1;
         } catch (RuntimeException e) {
             LOG.errorf("Probelaufkommando für Mandant %s: technischer Fehler %s",
@@ -163,8 +178,6 @@ public class KiProbelaufKommando {
     }
 
     private int starten(Aufruf aufruf, PrintStream aus) {
-        aus.println("WARNUNG: Der Probe-Marker und Feldbewertungen sind im Eingangskorb noch nicht sichtbar. "
-                + "Bis Aufgabe 18.7 keinen Probelauf im Betrieb starten.");
         UUID laufId = verwaltung.starten(aufruf.maxDokumente(), aufruf.ablauf(), aufruf.wer(), Instant.now());
         aus.printf("Probelauf gestartet: %s, höchstens %d Dokumente bis %s%n",
                 laufId, aufruf.maxDokumente(), aufruf.ablauf());
@@ -181,7 +194,13 @@ public class KiProbelaufKommando {
         Auswertung ergebnis = verwaltung.auswerten(aufruf.laufId());
         if (aufruf.json()) {
             try {
-                aus.println(json.writeValueAsString(ergebnis));
+                var ausgabe = json.valueToTree(ergebnis);
+                if (!(ausgabe instanceof com.fasterxml.jackson.databind.node.ObjectNode objekt)) {
+                    throw new IllegalStateException("Probelaufauswertung ist kein JSON-Objekt");
+                }
+                objekt.put("mitAnnahmeAbnahmeFaehig", ergebnis.mitAnnahmeAbnahmeFaehig());
+                objekt.set("nichtBeurteilteFelder", json.valueToTree(ergebnis.nichtBeurteilteFelder()));
+                aus.println(json.writeValueAsString(objekt));
             } catch (JsonProcessingException e) {
                 throw new IllegalStateException("Probelaufauswertung nicht serialisiert", e);
             }
@@ -189,13 +208,26 @@ public class KiProbelaufKommando {
             aus.printf("Probelauf %s: %s, %d von %d Dokumenten, ohne Ergebnis %d%n", ergebnis.id(), ergebnis.status(),
                     ergebnis.reserviert(), ergebnis.maxDokumente(), ergebnis.ohneErgebnis());
             for (var feld : ergebnis.felder()) {
-                aus.printf("%s: unverändert %d, korrigiert %d, Nenner %d, Quote %s, fehlend %d%n",
-                        feld.feld(), feld.unveraendert(), feld.korrigiert(), feld.nenner(),
-                        feld.korrekturquote().toPlainString(), feld.fehlend());
+                aus.printf("%s: unverändert %d, korrigiert %d, nicht anwendbar %d (mit Vorschlag %d), Nenner %d, Quote %s, fehlend %d%n",
+                        feld.feld(), feld.unveraendert(), feld.korrigiert(), feld.nichtAnwendbar(),
+                        feld.nichtAnwendbarMitVorschlag(), feld.nenner(),
+                        feld.nichtBeurteilt() ? "nicht beurteilt (" + feld.grundNichtBeurteilt() + ")"
+                                : feld.nenner() == 0 ? "Bewertungen fehlen" : feld.korrekturquote().toPlainString(),
+                        feld.fehlend());
             }
-            aus.printf("Konfiguration unverändert: %s; abnahmefähig: %s%n",
-                    ergebnis.konfigurationUnveraendert(), ergebnis.abnahmeFaehig());
+            aus.printf("Konfiguration unverändert: %s; neuester Lauf: %s; abnahmefähig: %s%n",
+                    ergebnis.konfigurationUnveraendert(), ergebnis.neuesterLauf(), ergebnis.abnahmeFaehig());
+            aus.printf("Mit ausdrücklicher Annahme abnahmefähig: %s%n", ergebnis.mitAnnahmeAbnahmeFaehig());
         }
+        return 0;
+    }
+
+    private int bereinigen(Aufruf aufruf, PrintStream aus) {
+        var ergebnis = verwaltung.probeVorschlaegeBereinigen(aufruf.ausfuehren());
+        aus.printf("Mandant %s, Schema %s: %s %d Probevorschläge; offene Läufe: %d%n",
+                aufruf.mandant().wert(), aufruf.mandant().schema(),
+                aufruf.ausfuehren() ? "entfernt" : "Trockenlauf, gefunden",
+                ergebnis.vorschlaege(), ergebnis.offeneLaeufe());
         return 0;
     }
 }
