@@ -8,6 +8,7 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.IOException;
@@ -90,6 +91,27 @@ public class StapelWeb {
 
     public Optional<Seitenvorschau> vorschau(UUID id, int nummer, Benutzer benutzer)
             throws IOException, InterruptedException {
+        var vorbereitet = vorschauVorbereiten(id, nummer, benutzer);
+        if (vorbereitet.isEmpty()) {
+            return Optional.empty();
+        }
+        var daten = vorbereitet.get();
+        Files.createDirectories(arbeitsverzeichnis);
+        Path temporär = Files.createTempDirectory(arbeitsverzeichnis, "stapel-vorschau-");
+        try {
+            byte[] bild = seitenbild.png(() -> {
+                Path original = temporär.resolve("original.pdf");
+                originalPort.nachArbeitsdateiKopieren(daten.mandant(), daten.stapel(), original);
+                return original;
+            }, nummer);
+            return Optional.of(new Seitenvorschau(bild, daten.dokumentId()));
+        } finally {
+            dateienLoeschen(temporär);
+        }
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Optional<VorschauDaten> vorschauVorbereiten(UUID id, int nummer, Benutzer benutzer) {
         var protokoll = speicher.lesen(id);
         var seite = protokoll.flatMap(wert -> wert.seiten().stream()
                 .filter(eintrag -> eintrag.nummer() == nummer)
@@ -109,16 +131,12 @@ public class StapelWeb {
         if (stapel.isEmpty() || nummer < 1 || nummer > stapel.get().seiten().size()) {
             return Optional.empty();
         }
-        Files.createDirectories(arbeitsverzeichnis);
-        Path temporär = Files.createTempDirectory(arbeitsverzeichnis, "stapel-vorschau-");
-        try {
-            Path original = temporär.resolve("original.pdf");
-            originalPort.nachArbeitsdateiKopieren(mandant.pruefen(), stapel.get(), original);
-            UUID dokumentId = seite.map(StapelWebSpeicher.Seite::dokumentId).orElse(null);
-            return Optional.of(new Seitenvorschau(seitenbild.png(original, nummer), dokumentId));
-        } finally {
-            dateienLoeschen(temporär);
-        }
+        return Optional.of(new VorschauDaten(stapel.get(), mandant.pruefen(),
+                seite.map(StapelWebSpeicher.Seite::dokumentId).orElse(null)));
+    }
+
+    private record VorschauDaten(StapelTrennungSpeicher.Stapel stapel,
+                                 ch.urinet.archiv.mandant.domain.MandantCode mandant, UUID dokumentId) {
     }
 
     public record Seitenvorschau(byte[] bild, UUID dokumentId) {

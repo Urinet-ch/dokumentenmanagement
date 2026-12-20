@@ -84,6 +84,55 @@ class ProblemFehlerRouteTest {
     }
 
     @Test
+    void platzmangelLiefert503MitVerstaendlicherMeldung() {
+        AtomicInteger status = new AtomicInteger();
+        AtomicReference<String> body = new AtomicReference<>();
+        Map<String, String> headers = new HashMap<>();
+        HttpServerResponse[] antwort = new HttpServerResponse[1];
+        antwort[0] = proxy(HttpServerResponse.class, (methode, argumente) -> switch (methode) {
+            case "putHeader" -> {
+                headers.put(argumente[0].toString(), argumente[1].toString());
+                yield antwort[0];
+            }
+            case "setStatusCode" -> {
+                status.set((Integer) argumente[0]);
+                yield antwort[0];
+            }
+            case "end" -> {
+                body.set(argumente[0].toString());
+                yield null;
+            }
+            case "headWritten" -> false;
+            default -> null;
+        });
+        var registry = new SimpleMeterRegistry();
+        var melder = new AnfragelimitEreignisMelder(registry);
+        var route = new ProblemFehlerRoute(Optional.of(MemorySize.of(MB)), MemorySize.of(MB), melder);
+        Map<String, Object> daten = new HashMap<>();
+        RoutingContext kontext = proxy(RoutingContext.class, (methode, argumente) -> switch (methode) {
+            case "failure" -> new FachFehler(Fehlercode.SPEICHERPLATZ_FEHLT);
+            case "response" -> antwort[0];
+            case "get" -> daten.get(argumente[0]);
+            case "put" -> {
+                daten.put((String) argumente[0], argumente[1]);
+                yield null;
+            }
+            default -> null;
+        });
+        route.ueberlastet(kontext);
+        try (var ignoriert = new ProblemAbbildung(melder).fachFehler(
+                new FachFehler(Fehlercode.SPEICHERPLATZ_FEHLT), kontext)) {
+            assertThat(ignoriert.getStatus()).isEqualTo(503);
+            assertThat(ignoriert.getHeaderString("Retry-After")).isEqualTo("30");
+        }
+        assertThat(status).hasValue(503);
+        assertThat(headers).containsEntry("Retry-After", "30");
+        assertThat(body.get()).contains("\"fehlercode\":\"SPEICHERPLATZ_FEHLT\"", "Speicherplatz");
+        assertThat(registry.get(AnfragelimitEreignisMelder.METRIK).tag("grund", "PLATZMANGEL").counter().count())
+                .isEqualTo(1);
+    }
+
+    @Test
     void beideAntwortwegeZaehlenEineAnfrageEinmal() {
         pruefenEinmal(new ZuVieleAnfragen(ZuVieleAnfragen.Grund.UPLOADS, 1), "UPLOADS", true);
         pruefenEinmal(new ZuVieleAnfragen(ZuVieleAnfragen.Grund.UPLOADS, 1), "UPLOADS", false);
@@ -97,9 +146,14 @@ class ProblemFehlerRouteTest {
         var abbildung = new ProblemAbbildung(melder);
         var route = new ProblemFehlerRoute(Optional.of(MemorySize.of(MB)), MemorySize.of(MB), melder);
         Map<String, Object> daten = new HashMap<>();
+        Map<String, String> headers = new HashMap<>();
         HttpServerResponse[] antwort = new HttpServerResponse[1];
         antwort[0] = proxy(HttpServerResponse.class, (methode, argumente) -> switch (methode) {
-            case "putHeader", "setStatusCode" -> antwort[0];
+            case "putHeader" -> {
+                headers.put(argumente[0].toString(), argumente[1].toString());
+                yield antwort[0];
+            }
+            case "setStatusCode" -> antwort[0];
             case "headWritten" -> false;
             default -> null;
         });
@@ -125,6 +179,9 @@ class ProblemFehlerRouteTest {
         }
         assertThat(registry.get(AnfragelimitEreignisMelder.METRIK).tag("grund", grund).counter().count())
                 .isEqualTo(1);
+        if (fehler.code() == Fehlercode.SPEICHERPLATZ_FEHLT) {
+            assertThat(headers).containsEntry("Retry-After", "30");
+        }
     }
 
     private void pruefen429(Throwable fehler, String grund, String retryAfter) {

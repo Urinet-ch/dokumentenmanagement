@@ -132,6 +132,9 @@ public enum Fehlercode {
     UEBERLASTET(503, "Archiv ausgelastet",
             "Das Archiv prüft gerade zu viele Anmeldungen gleichzeitig. Bitte versuchen Sie es in einigen Sekunden "
                     + "erneut."),
+    SPEICHERPLATZ_FEHLT(503, "Zu wenig Speicherplatz",
+            "Für den Upload steht vorübergehend zu wenig Speicherplatz zur Verfügung. "
+                    + "Bitte versuchen Sie es später erneut."),
     SPEICHER_NICHT_ERREICHBAR(503, "Speicher nicht erreichbar",
             "Der Speicher ist gerade nicht erreichbar. Bitte versuchen Sie es später erneut.");
 

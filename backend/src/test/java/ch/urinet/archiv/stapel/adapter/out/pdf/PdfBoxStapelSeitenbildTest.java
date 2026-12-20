@@ -119,6 +119,22 @@ class PdfBoxStapelSeitenbildTest {
     }
 
     @Test
+    void kopiertOriginalErstMitRenderplatz() throws Exception {
+        var kopiert = new java.util.concurrent.atomic.AtomicBoolean();
+        assertThat(PdfBoxProzessPlatz.PLATZ.tryAcquire(1, TimeUnit.SECONDS)).isTrue();
+        try {
+            assertThatThrownBy(() -> new PdfBoxStapelSeitenbild(1_000_000, 300,
+                    Duration.ofMillis(20), Duration.ofMillis(20)).png(() -> {
+                        kopiert.set(true);
+                        return verzeichnis.resolve("original.pdf");
+                    }, 1)).isInstanceOf(IOException.class).hasMessageContaining("Zeitgrenze");
+            assertThat(kopiert).isFalse();
+        } finally {
+            PdfBoxProzessPlatz.PLATZ.release();
+        }
+    }
+
+    @Test
     void bildetArbeitsspeicherfehlerDesVorschauworkersAb() throws Exception {
         Path pdf = pdfMitRiesigemBild();
 

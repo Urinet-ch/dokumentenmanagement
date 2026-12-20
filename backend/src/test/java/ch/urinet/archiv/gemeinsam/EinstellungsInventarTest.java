@@ -118,6 +118,8 @@ class EinstellungsInventarTest {
         assertThat(properties.getProperty("archiv.upload.grenzen.import-anfragen-je-fenster")).isEqualTo("200");
         assertThat(properties.getProperty("archiv.upload.grenzen.bytes-je-fenster")).isEqualTo("1024M");
         assertThat(properties.getProperty("archiv.upload.grenzen.zeitfenster")).isEqualTo("1h");
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.platzreserve")).isEqualTo('b');
+        assertThat(properties.getProperty("archiv.upload.platzreserve")).isEqualTo("3G");
     }
 
     @Test

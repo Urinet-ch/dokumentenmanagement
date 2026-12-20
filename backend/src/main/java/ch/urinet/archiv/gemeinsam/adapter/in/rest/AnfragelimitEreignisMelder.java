@@ -27,6 +27,7 @@ public class AnfragelimitEreignisMelder {
     private static final Logger LOG = Logger.getLogger(AnfragelimitEreignisMelder.class);
 
     static final String UEBERLASTET = "UEBERLASTET";
+    static final String PLATZMANGEL = "PLATZMANGEL";
     static final String BUDGET = "BUDGET";
     private final Map<String, Counter> zaehler = new HashMap<>();
     private final Map<String, Instant> letzteMeldung = new HashMap<>();
@@ -43,6 +44,7 @@ public class AnfragelimitEreignisMelder {
             registrieren(registry, grund.name());
         }
         registrieren(registry, UEBERLASTET);
+        registrieren(registry, PLATZMANGEL);
         registrieren(registry, BUDGET);
     }
 
@@ -60,6 +62,10 @@ public class AnfragelimitEreignisMelder {
 
     void ueberlastet(RoutingContext kontext) {
         abgelehnt(UEBERLASTET, kontext);
+    }
+
+    void platzmangel(RoutingContext kontext) {
+        abgelehnt(PLATZMANGEL, kontext);
     }
 
     void budget(RoutingContext kontext) {

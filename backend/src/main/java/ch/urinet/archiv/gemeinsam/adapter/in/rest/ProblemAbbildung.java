@@ -94,6 +94,11 @@ public class ProblemAbbildung {
         } else if (fehler.code() == Fehlercode.BUDGET) {
             anfragelimit.budget(kontext);
         }
+        if (fehler.code() == Fehlercode.SPEICHERPLATZ_FEHLT) {
+            anfragelimit.platzmangel(kontext);
+            return builder(ProblemAntwort.fuer(fehler.code()))
+                    .header(HttpHeaders.RETRY_AFTER, SPEICHER_NOCHMALS_NACH_SEKUNDEN).build();
+        }
         Response.ResponseBuilder antwort = builder(ProblemAntwort.fuer(fehler.code()));
         if (fehler instanceof StepUpNoetig stepUp) {
             antwort.header(HttpHeaders.WWW_AUTHENTICATE,

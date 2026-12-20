@@ -39,7 +39,7 @@ class AnfragelimitHttpTest {
     void startreihenUndSchluesselpruefung() {
         var reihen = registry.find("archiv.anfragelimit.abgelehnt").counters();
         Set<String> gruende = Stream.concat(Stream.of(ZuVieleAnfragen.Grund.values()).map(Enum::name),
-                Stream.of("UEBERLASTET", "BUDGET")).collect(Collectors.toSet());
+                Stream.of("UEBERLASTET", "PLATZMANGEL", "BUDGET")).collect(Collectors.toSet());
         assertThat(reihen).hasSize(gruende.size());
         assertThat(reihen).allSatisfy(zaehler -> {
             assertThat(zaehler.count()).isZero();

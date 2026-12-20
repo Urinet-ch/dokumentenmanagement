@@ -305,6 +305,9 @@ Streams gleichzeitig offen; bei voller Kapazität antwortet das Archiv mit
 `429 ZU_VIELE_ANFRAGEN` und `Retry-After: 5`. Ein abgebrochener oder zu lange
 inaktive Stream wird beendet; ein nicht erreichbarer Speicher ergibt
 `503 SPEICHER_NICHT_ERREICHBAR` mit `Retry-After`.
+Fehlt temporärer Speicherplatz für einen Upload, antwortet das Archiv mit
+`503 SPEICHERPLATZ_FEHLT` und `Retry-After: 30`; nach der Wartezeit kann der
+Upload erneut versucht werden.
 
 Links auf Dokumentseiten – auch aus Listen, Suche, Umleitungen und Chatquellen –
 erstellt die Webseite selbst aus der Dokument-ID. Der Datei-Endpunkt liefert
@@ -422,7 +425,8 @@ Anfragewerte oder internen Angaben.
 | 429 | `ZU_VIELE_ANFRAGEN` | `Retry-After` (Sekunden) abwarten. Bei lesenden Endpunkten bis dahin nur einen bewusst serverseitig zwischengespeicherten Inhalt derselben Stufe anzeigen. |
 | 429 | `BUDGET` | Gilt für den Chat und enthält kein `Retry-After`; zeige «Der Chatbot ist diesen Monat ausgelastet – die Suche funktioniert weiterhin.» |
 | 503 | `UEBERLASTET` | `Retry-After` abwarten und dann erneut versuchen. |
-| 503 | `SPEICHER_NICHT_ERREICHBAR` | Betrifft Datei-Aufrufe. `Retry-After` abwarten. Der Code ist im Vertrag `public-v1.yaml` noch nicht aufgezählt; er wird dort in einem getrennten Schritt nachgezogen. |
+| 503 | `SPEICHER_NICHT_ERREICHBAR` | Betrifft Datei-Aufrufe. `Retry-After` abwarten. |
+| 503 | `SPEICHERPLATZ_FEHLT` | Upload wegen temporär fehlendem Speicherplatz abgelehnt. `Retry-After: 30` abwarten und dann erneut versuchen. |
 | 500 | `INTERNER_FEHLER` | Nicht wiederholen, bis die Ursache geklärt ist; die Fehler-ID aus `instance` dem Betreiber melden. |
 
 Bei `ZU_VIELE_ANFRAGEN` kann `grund` den begrenzten Bereich nennen. Im Chat

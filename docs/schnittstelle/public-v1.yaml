@@ -610,6 +610,7 @@ paths:
       description: |
         Nimmt genau eine Datei als Multipart-Teil `datei`, die Pflichtreferenz `referenz` und optional `hinweis` an.
         URLs und weitere Teile sind unzulässig. Der Dateiname wird weder gespeichert noch ausgegeben.
+        Bei ungenügendem temporärem Speicherplatz antwortet das Archiv mit 503 `SPEICHERPLATZ_FEHLT`.
       parameters:
       - name: X-Archiv-Bearbeiter
         in: header
@@ -1392,6 +1393,7 @@ components:
             - DATEI_UNGUELTIG
             - INTERNER_FEHLER
             - UEBERLASTET
+            - SPEICHERPLATZ_FEHLT
             - SPEICHER_NICHT_ERREICHBAR
     WebseiteDateiLink:
       description: Vorsignierte Adresse der Datei, kurz gültig
@@ -2210,8 +2212,13 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     SpeicherNichtErreichbar:
-      description: Speicher zurzeit nicht erreichbar (`SPEICHER_NICHT_ERREICHBAR`).
+      description: Temporärer Speicher nicht verfügbar (`SPEICHERPLATZ_FEHLT`) oder Speicher nicht erreichbar (`SPEICHER_NICHT_ERREICHBAR`).
       headers:
+        Retry-After:
+          description: Sekunden bis zum erneuten Versuch; bei fehlendem temporärem Speicherplatz 30.
+          schema:
+            type: integer
+            minimum: 1
         Cache-Control:
           $ref: "#/components/headers/CacheControl"
         Deprecation:
