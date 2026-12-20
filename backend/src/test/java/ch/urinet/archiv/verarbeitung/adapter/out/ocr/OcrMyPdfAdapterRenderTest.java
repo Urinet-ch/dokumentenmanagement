@@ -3,6 +3,7 @@ package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 import ch.urinet.archiv.ki.adapter.out.bild.PpmLeser;
 import ch.urinet.archiv.verarbeitung.application.OcrPort.Render;
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -10,8 +11,13 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -139,6 +145,53 @@ class OcrMyPdfAdapterRenderTest {
                     Instant.now().plus(Duration.ofMinutes(5)));
             assertThat(lauf.exitCode()).as(lauf.ausgabe()).isZero();
             assertThat(Files.size(job.resolve("bilder.pdf"))).isGreaterThan(100L * 1024 * 1024);
+        }
+    }
+
+    @Test
+    void grosseFarbbilderWerdenImWerkzeugDienstZuPdf() throws Exception {
+        Path root = Files.createDirectories(arbeit.resolve("ocr"));
+        try (WerkzeugTestDienst dienst = WerkzeugTestDienst.starten(root)) {
+            var einstellungen = new OcrEinstellungen(Duration.ofMinutes(3), 1, root,
+                    Optional.of(dienst.adresse()), "/usr/bin:/bin");
+            Werkzeugstarter starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
+            for (String format : List.of("tiff", "png")) {
+                Path job = Files.createTempDirectory(root, "lauf-");
+                Path eingang = job.resolve("quelle-1." + format);
+                Path ausgabe = job.resolve("bilder.pdf");
+                grossesFarbbild(eingang, format);
+                Werkzeugstarter.Lauf lauf = starter.ausfuehren(
+                        Befehl.von("img2pdf", "-o", ausgabe.toString(), eingang.toString()), job,
+                        Instant.now().plus(Duration.ofMinutes(3)));
+                assertThat(lauf.exitCode()).as("%s: %s", format, lauf.ausgabe()).isZero();
+                try (PDDocument pdf = Loader.loadPDF(ausgabe.toFile())) {
+                    assertThat(pdf.getNumberOfPages()).isEqualTo(1);
+                }
+            }
+        }
+    }
+
+    private static void grossesFarbbild(Path datei, String format) throws Exception {
+        boolean alpha = format.equals("png");
+        BufferedImage bild = new BufferedImage(6000, 6000,
+                alpha ? BufferedImage.TYPE_4BYTE_ABGR : BufferedImage.TYPE_3BYTE_BGR);
+        Graphics2D grafik = bild.createGraphics();
+        grafik.setComposite(AlphaComposite.Src);
+        grafik.setColor(new Color(17, 31, 47, alpha ? 127 : 255));
+        grafik.fillRect(0, 0, bild.getWidth(), bild.getHeight());
+        grafik.dispose();
+        var writer = ImageIO.getImageWritersByFormatName(format).next();
+        try (var ausgabe = ImageIO.createImageOutputStream(datei.toFile())) {
+            writer.setOutput(ausgabe);
+            ImageWriteParam parameter = writer.getDefaultWriteParam();
+            if (!alpha) {
+                parameter.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                parameter.setCompressionType("LZW");
+            }
+            writer.write(null, new IIOImage(bild, null, null), parameter);
+        } finally {
+            writer.dispose();
+            bild.flush();
         }
     }
 

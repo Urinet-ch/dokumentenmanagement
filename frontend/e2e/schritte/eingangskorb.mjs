@@ -744,6 +744,13 @@ Given(/^das Archiv verweigert das Bestätigen, weil «([^»]+)» fehlt$/, functi
   };
 });
 
+When('das Archiv meldet beim Bestätigen eine abgelaufene Sitzung', function () {
+  this.archiv.ablehnung = {
+    status: 401,
+    body: { status: 401, fehlercode: 'NICHT_ANGEMELDET' },
+  };
+});
+
 When(
   /^ich als «([^»]+)» im Mandanten «([^»]+)» den Eingangskorb auf dem Handy öffne$/,
   async function (rolle, mandant) {
