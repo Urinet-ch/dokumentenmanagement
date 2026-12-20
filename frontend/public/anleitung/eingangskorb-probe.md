@@ -10,4 +10,6 @@ Auch das Formular «Vorschlag korrigieren» bei Steuervorschlägen ist zunächst
 
 Das Archiv bestätigt das Dokument erst, wenn alle Felder bewertet sind. Die Bewertungen werden mit der Bestätigung übermittelt und je Feld für die Auswertung des Probelaufs gezählt. Bei einer regulären Bestätigung sendet das Archiv keine Probe-Bewertungen.
 
-Ist ein Feld in der gesamten Stichprobe nur «Nicht anwendbar» oder konnte es bei keinem Dokument beurteilt werden, weist die Auswertung es mit Grund aus. Der Betreiber kann es für die spätere KI-Freigabe nur ausdrücklich annehmen, wenn die KI im gesamten Lauf keinen Wert dafür vorgeschlagen hat. Fehlende Bewertungen müssen nachgeholt werden. Mindestens ein beurteiltes Feld muss bestanden sein; für die Freigabe zählt nur der neueste Lauf.
+Ist ein Feld in der gesamten Stichprobe nur «Nicht anwendbar» oder konnte es bei keinem Dokument beurteilt werden, weist die Auswertung es mit Grund aus. Die Auswertung und die Annahme sind nicht in der Web-App verfügbar. Wenden Sie sich dafür an die Person, die das Archiv betreibt.
+
+Für die spätere KI-Freigabe kann diese Person nur die vollständige Liste der nicht beurteilten Felder ausdrücklich annehmen. Annehmbar sind nur Felder, für die die KI im gesamten Lauf keinen Wert vorgeschlagen hat. Fehlende Bewertungen müssen nachgeholt werden. Mindestens ein beurteiltes Feld muss bestanden sein; für die Freigabe zählt nur der neueste Lauf.

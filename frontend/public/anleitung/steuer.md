@@ -31,9 +31,9 @@ Kategorie mit höchstens 5'000 Zeilen ein.
 
 Als Inhaberin oder Inhaber können Sie unter «PDF-Steuermappe» für das gewählte
 Steuerjahr «Mappe anfordern» wählen. Die Erstellung läuft im Hintergrund. Die Ansicht zeigt den
-Status und bei «OFFEN» die Anzahl verarbeiteter Dokumente. Mit «Status aktualisieren» fragen Sie
-den Fortschritt erneut ab. Bei «FEHLER» erscheint eine Fehlermeldung, sofern eine vorliegt.
-Bei «FERTIG» können Sie «Mappe herunterladen» wählen.
+Status «In Bearbeitung» und die Anzahl verarbeiteter Dokumente. Der Status wird automatisch aktualisiert.
+Mit «Status aktualisieren» fragen Sie ihn bei Bedarf erneut ab. Bei «Fehlgeschlagen» erscheint eine Fehlermeldung,
+sofern eine vorliegt. Bei «Bereit» können Sie «Mappe herunterladen» wählen.
 
 Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status der betreffenden Mappe.
 Der Download bleibt 24 Stunden verfügbar; danach fordern Sie bei Bedarf eine neue Mappe an.

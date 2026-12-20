@@ -9,6 +9,7 @@ deploy/infomaniak/secrets/
 deploy/infomaniak/.env
 /.archiv-deploy-probe-*/
 /.archiv-probe-lokal.*/
+/.restore-uebung.lock/
 .copilot-specs-cache/
 
 # tokenade — per-project cache / scaffold flag / dedup refs

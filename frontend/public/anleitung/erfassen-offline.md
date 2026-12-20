@@ -1,5 +1,7 @@
 Am Handy fehlt oft gerade das Netz. Erfassen geht trotzdem: Ihre Aufnahmen bleiben auf dem Gerät in der Warteschlange. Zum Hochladen brauchen Sie eine Verbindung und eine Anmeldung; Aufnahmen ohne Anmeldung müssen Sie zuerst übernehmen.
 
+Öffnen Sie das Archiv auf diesem Gerät zuerst mit einer Verbindung, damit die App für die Nutzung ohne Netz geladen wird. Richten Sie sie bei Bedarf wie unter «Mit dem Handy fotografieren» beschrieben auf dem Startbildschirm ein.
+
 > **Hinweis:** Erfassen Sie Dokumente nur auf Ihrem eigenen Gerät und sichern Sie es mit einer Gerätesperre, zum Beispiel PIN, Passwort oder Biometrie. Bis zum Upload liegen Original und Arbeitsfassung auf diesem Gerät.
 
 ## Die Warteschlange

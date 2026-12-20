@@ -167,6 +167,12 @@ Then(
       }
     }
     await this.seite.setViewportSize({ width: 375, height: 812 });
+    await this.seite.waitForFunction(() => {
+      const navigation = document.querySelector('mat-sidenav');
+      return navigation && navigation.classList.contains('mat-drawer-over')
+        && !navigation.classList.contains('mat-drawer-animating')
+        && !navigation.classList.contains('mat-drawer-opened');
+    });
   },
 );
 

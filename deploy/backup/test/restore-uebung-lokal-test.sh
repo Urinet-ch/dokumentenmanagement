@@ -27,6 +27,8 @@ PY
 assert grep -Fq 'python3 "$repo_root/deploy/backup/test/freier-testport.py"' "$script"
 # shellcheck disable=SC2016
 assert grep -Fq '"-Dquarkus.http.test-port=$test_port"' "$script"
+assert grep -Fq 'cp -R "$temp/entschluesselt-probe/." "$ziel/sammlung/"' "$script"
+assert grep -Fq 'mkdir -p "$ziel/lauf" "$ziel/klartext" "$ziel/sammlung" "$ziel/secrets"' "$script"
 assert test -z "$(grep -n '19004' "$script" "$repo_root/tools/probe-lokal.sh" || true)"
 assert grep -Fq 'archiv_probe_restore_sammlung' "$runbook"
 assert grep -Fq 'com.docker.compose.project' "$runbook"
@@ -70,6 +72,14 @@ service_hat_restore_speicher() {
   awk -v ziel="$1" -v limit="$3" '
     /^  [A-Za-z0-9_-]+:$/ { dienst = ($1 == ziel ":"); next }
     dienst && index($0, "-XX:MaxMetaspaceSize=" limit) { gefunden = 1 }
+    END { exit !gefunden }
+  ' "$2"
+}
+
+service_hat_mem_limit() {
+  awk -v ziel="$1" -v limit="$3" '
+    /^  [A-Za-z0-9_-]+:$/ { dienst = ($1 == ziel ":"); next }
+    dienst && $1 == "mem_limit:" && $2 == limit { gefunden = 1 }
     END { exit !gefunden }
   ' "$2"
 }
@@ -118,8 +128,15 @@ service_hat_arbeit_tmpfs restore "$compose_file"
 service_hat_arbeit_tmpfs api "$repo_root/deploy/probe/compose.yml"
 service_hat_arbeit_tmpfs restore-auth "$repo_root/deploy/probe/compose.yml"
 service_hat_arbeit_tmpfs restore "$repo_root/deploy/probe/compose.yml"
-service_hat_restore_speicher restore "$compose_file" 112m
+service_hat_restore_speicher restore "$compose_file" 192m
 service_hat_restore_speicher restore "$repo_root/deploy/probe/compose.yml" 192m
+service_hat_mem_limit restore "$compose_file" 1024m
+assert grep -q -- '-Xmx384m' "$compose_file"
+assert grep -q -- '-XX:MaxMetaspaceSize=160m' "$compose_file"
+assert grep -q 'postgres_daten:/var/lib/postgresql/data' "$compose_file"
+assert grep -q 'minio_daten:/tmp/daten' "$compose_file"
+assert grep -q 'minio_daten_vorbereiten:' "$compose_file"
+assert grep -q 'chown 65532:65532 /daten' "$compose_file"
 assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$compose_file"
 assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$repo_root/deploy/probe/compose.yml"
 if grep -Eq 'grant (connect, )?create on (database|schema) archiv_restore to archiv_app|grant create on (database|schema) archiv to archiv_app' \
@@ -187,7 +204,8 @@ if [[ ${1:-} == "$MOCK_TAEGLICH_SCRIPT" ]]; then
   for datei in archiv.dump keycloak.dump; do
     printf 'synthetisch:%s:%s\n' "$nummer" "$datei" > "$lauf/$datei.age"
   done
-  for mandant in urinet fabian-aschwanden vhf-gsk; do
+  read -r -a mock_mandanten <<< "$ARCHIV_MANDANTEN"
+  for mandant in "${mock_mandanten[@]}"; do
     for art in inventar bucket; do
       if [[ ${MOCK_FEHLENDER_BUCKET:-} == "$mandant" && $art == bucket ]]; then
         continue
@@ -281,13 +299,16 @@ if [[ ${1:-} == compose ]]; then
   case " $* " in
     *" config --images "*) awk '$1 == "image:" { print $2 }' "$datei" ;;
     *" run --rm restore "*)
-      for geloescht in 0 2 0; do
+      read -r -a mock_mandanten <<< "${ARCHIV_RESTORE_MANDANTEN:-urinet fabian-aschwanden vhf-gsk}"
+      while IFS= read -r mandant; do
+        geloescht=0
+        [[ $mandant != urinet ]] || geloescht=2
         printf '{"versionen":2,"abweichend":0,"ueberzaehlig":0,"fehlendInKette":0,"seitherGeloescht":%s}\n' "$geloescht"
-      done
-      for i in 1 2 3; do
+      done < <(printf '%s\n' "${mock_mandanten[@]}" | LC_ALL=C sort)
+      for mandant in "${mock_mandanten[@]}"; do
         printf '{"zaehler":{"SPERRE_FEHLT":0},"dokumentIds":[],"manifestIds":[]}\n'
       done
-      for i in 1 2 3; do
+      for mandant in "${mock_mandanten[@]}"; do
         printf '{"laufId":"synthetisch","zaehler":{"abweichungen":0}}\n'
       done
       ;;
@@ -390,10 +411,11 @@ MOCK
 
 chmod +x "$bin"/*
 export PATH="$bin:$PATH"
+export ARCHIV_RESTORE_TEST_PORT="$test_port"
 
 SHELLTEST_RELEVANT_STDOUT="$temp/erfolg.stdout"
 SHELLTEST_RELEVANT_STDERR="$temp/erfolg.stderr"
-if ! "$script" >"$temp/erfolg.stdout" 2>"$temp/erfolg.stderr"; then
+if ! ARCHIV_RESTORE_MANDANTEN='urinet vhf-gsk' "$script" >"$temp/erfolg.stdout" 2>"$temp/erfolg.stderr"; then
   shelltest_abbruch 'Restore-Übung mit synthetischer Sicherung' \
     'Vollständiger lokaler Restore-Roundtrip mit Exit-Code 0' \
     "$temp/erfolg.stdout" "$temp/erfolg.stderr"
@@ -409,6 +431,14 @@ assert grep -q '^OK      compose run --rm restore, Anmeldung je Mandant und Prü
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase probe-buckets' "$temp/erfolg.stdout"
 assert grep -q '^OK      Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Vollständiger lokaler Sicherungs-Roundtrip abgeschlossen' "$temp/erfolg.stdout"
+assert grep -Fq -- "-Dquarkus.http.test-port=$test_port" "$MOCK_LOG"
+for ungueltiger_port in 0 08 65536; do
+  if ARCHIV_RESTORE_TEST_PORT="$ungueltiger_port" "$script" >"$temp/port.stdout" 2>"$temp/port.stderr"; then
+    printf 'Ungültiger Testport wurde angenommen.\n' >&2
+    exit 1
+  fi
+  assert grep -q 'Ermittelter Testport ist ungültig' "$temp/port.stderr"
+done
 gate_pruefung=$(grep -nF 'probe-fehlt.log' "$script" | cut -d: -f1)
 api_stopp=$(grep -nF 'compose stop api kc >/dev/null' "$script" | cut -d: -f1)
 assert test -n "$gate_pruefung"
@@ -426,6 +456,7 @@ assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=quelle' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe-buckets' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -q -- '-Darchiv.restore.quellstufe=A' "$MOCK_LOG"
+assert grep -q -- '-Darchiv.restore.mandanten=urinet,vhf-gsk' "$MOCK_LOG"
 assert grep -q -- '-Darchiv.restore.verzeichnis=' "$MOCK_LOG"
 assert grep -q 'restore anmeldung' "$compose_file"
 assert grep -q 'restore anmeldung' "$repo_root/backend/src/main/java/ch/urinet/archiv/sicherung/adapter/in/kommando/RestoreAnmeldungKommando.java"
@@ -446,7 +477,7 @@ for dienst in kc kc_restore; do
     exit 1
   fi
 done
-assert grep -q '^ARCHIV_MANDANTEN=urinet fabian-aschwanden vhf-gsk$' "$MOCK_LOG"
+assert grep -q '^ARCHIV_MANDANTEN=urinet vhf-gsk$' "$MOCK_LOG"
 assert grep -q 'docker compose --project-name archiv-restore-' "$MOCK_LOG"
 assert grep -q 'run --rm restore' "$MOCK_LOG"
 assert test "$(grep -c 'run --rm restore' "$MOCK_LOG")" -eq 1
@@ -526,6 +557,13 @@ erwarte_abbruch() {
 
 fehlendes=$(grep '/minio:' "$MOCK_IMAGES")
 erwarte_abbruch 2 "docker pull $fehlendes" "MOCK_FEHLENDES_IMAGE=$fehlendes"
+printf '%s\n' 'archiv:restore-roundtrip-reserviert' >> "$MOCK_IMAGES"
+erwarte_abbruch 3 'Image-Tag ist bereits belegt' \
+  "ARCHIV_RESTORE_PROBE_EXPORT_DIR=$temp/export" \
+  ARCHIV_RESTORE_UEBUNG_PROJEKT=reserviert \
+  ARCHIV_RESTORE_PROBE_API_IMAGE=archiv:restore-roundtrip-reserviert \
+  ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE=archiv:restore-roundtrip-kc-reserviert
+assert test -z "$(grep -E '^(mvn |docker build )' "$MOCK_LOG" || true)"
 erwarte_abbruch 3 'Prüfsummen des Vollexports sind ungültig' MOCK_SUMS_LUECKE=1
 erwarte_abbruch 3 'SHA256SUMS nennt nicht genau die verschlüsselten Dateien des Laufs' MOCK_SUMS_LUECKE=2
 erwarte_abbruch 3 'Compose-Port von minio fehlt' MOCK_PORT_NULL=1

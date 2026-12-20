@@ -2,6 +2,8 @@
 
 ## Zusammenfassung
 
+SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
+
 **Stand 19.12.2026: Entwurf, keine Abnahme.** Die Erstlesungen für B1 bis B9 und B11 bis B14 sind
 durchgeführt; die Zweitlesungen für B1, B3, B5 und B8 ebenfalls. Die Kurzformen aller dieser Bereiche
 stehen seit PR #1258 (15.12.2026) in der öffentlichen Registerquelle. Weitere Bereiche der Priorität 1,
@@ -35,6 +37,10 @@ SR-B13-03 bleibt bis zur ersten Löschung echter Daten angenommen: Bis das Verfa
 werden weder Dokumente noch Mandanten gelöscht. Der aktive externe Penetrationstest folgt
 nach dem Start bis Ende März 2027 auf einer getrennten Testinstanz. Der geplante
 Sicherheits-Workflow (#1009) wird nach erledigter Auswertung 42.6 aktiviert.
+
+Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichtigsten Abwehr;
+weitere Nachweise folgen bis 31.03.2027 zusammen mit 45.4 (Entscheid Fabian, 19.12.2026).
+Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offen.
 
 ## Quellstand
 
@@ -102,7 +108,7 @@ Gesamtaufgabe.
 | SR-B3-03 | Sichtregeln des Chat-Verlaufs | mittel | nachgeprüft |
 | SR-B3-04 | Sichtregeln im Eingangskorb | Hinweis | in Arbeit |
 | SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | in Arbeit |
-| SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | offen |
+| SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | nachgeprüft am 19.12.2026 (Claude), bestanden |
 | SR-B3-07 | Protokollierung des Tabellenexports | tief | angenommen |
 | SR-B3-08 | Zuordnung der Laufzeittests | tief | in Arbeit |
 | SR-B3-09 | Prüfung beim Bestätigen | Hinweis | offen |

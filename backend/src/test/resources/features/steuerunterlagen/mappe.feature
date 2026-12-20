@@ -88,14 +88,14 @@ Funktionalität: Asynchrone PDF-Mappe
   Szenario: Treuhänder ohne Jahresfreigabe kann die Mappe nicht nutzen
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Wenn der Treuhänder ohne gültige Jahresfreigabe die Mappe anfordert und abfragt
-    Dann werden alle Mappe-Zugriffe mit 403 und VERWEIGERT abgewiesen
+    Dann werden alle Mappe-Zugriffe mit VERWEIGERT abgewiesen
 
   @req-6.5 @req-8.3 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten @infra-steuermappe-freigabe-test
   Szenario: Widerrufene Jahresfreigabe sperrt die Mappe und wird protokolliert
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Und der Inhaber hat die Jahresfreigabe für das isolierte Steuerjahr widerrufen
     Wenn der Treuhänder ohne gültige Jahresfreigabe die Mappe anfordert und abfragt
-    Dann werden alle Mappe-Zugriffe mit 403 und VERWEIGERT abgewiesen
+    Dann werden alle Mappe-Zugriffe mit VERWEIGERT abgewiesen
 
   @req-6.5 @infra-steuermappe-freigabe-test
   Szenario: Mitarbeiter und Geschäftsstelle sind für Mappen gesperrt

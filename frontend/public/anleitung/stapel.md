@@ -1,3 +1,5 @@
+Der Scan-Eingang folgt später und ist beim Start noch nicht in Gebrauch.
+
 Die Seite «Stapel» zeigt Stapel, die im Scan-Eingang eingetroffen sind. Inhaberinnen und Inhaber sowie die Geschäftsstelle können sie einsehen. Treuhänder können sie nur lesen; im Privatmandanten benötigen sie für alle zugeordneten Dokumente eine aktive Jahresfreigabe. Wählen Sie einen Stapel, um das Stapelprotokoll, die Seitenbilanz und die Vorschau der Originalseiten zu öffnen.
 
 ## Stapelprotokoll
