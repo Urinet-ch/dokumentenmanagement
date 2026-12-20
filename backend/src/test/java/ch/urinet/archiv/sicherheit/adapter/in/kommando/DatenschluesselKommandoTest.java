@@ -53,7 +53,22 @@ class DatenschluesselKommandoTest {
              var err = new PrintStream(fehler, true, StandardCharsets.UTF_8)) {
             assertThat(kommando.ausfuehren(List.of("neu-verschluesseln"), aus, err)).isEqualTo(3);
             assertThat(fehler.toString(StandardCharsets.UTF_8))
-                    .contains("abgebrochen").doesNotContain("synthetische Ausnahme");
+                    .contains("Bereich Mandant", "abgebrochen").doesNotContain("synthetische Ausnahme");
+        }
+    }
+
+    @Test
+    void fehlerImSammelpostfachNenntDenBereichUndStartetKeineMandanten() {
+        var wechsel = new TestWechsel();
+        wechsel.sammelpostfachFehlschlagen = true;
+        var kommando = new DatenschluesselKommando(wechsel, krypto());
+        var fehler = new ByteArrayOutputStream();
+        try (var aus = new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+             var err = new PrintStream(fehler, true, StandardCharsets.UTF_8)) {
+            assertThat(kommando.ausfuehren(List.of("neu-verschluesseln"), aus, err)).isEqualTo(3);
+            assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Bereich Sammelpostfach")
+                    .doesNotContain("synthetische Ausnahme");
+            assertThat(wechsel.aufrufe).isEmpty();
         }
     }
 
@@ -67,6 +82,7 @@ class DatenschluesselKommandoTest {
     private static class TestWechsel extends DatenschluesselWechsel {
         private final List<Boolean> aufrufe = new ArrayList<>();
         private boolean fehlschlagen;
+        private boolean sammelpostfachFehlschlagen;
 
         TestWechsel() {
             super(null, null, null);
@@ -88,6 +104,9 @@ class DatenschluesselKommandoTest {
 
         @Override
         public Ergebnis sammelpostfach(boolean ausfuehren) {
+            if (sammelpostfachFehlschlagen) {
+                throw new IllegalStateException("synthetische Ausnahme");
+            }
             return new Ergebnis(1, 1);
         }
     }

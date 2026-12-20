@@ -15,6 +15,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.ByteBuffer;
 import java.net.URI;
@@ -34,6 +36,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -41,7 +44,7 @@ import java.util.regex.Pattern;
 @ApplicationScoped
 public class RestoreAnmeldungKommando {
 
-    public static final String AUFRUF = "Aufruf: archiv restore anmeldung";
+    public static final String AUFRUF = "Aufruf: archiv restore anmeldung [datei]";
     private static final String REALM = "urinet-archiv";
     private static final Pattern ID = Pattern.compile("[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}");
     private static final Pattern FEHLERCODE = Pattern.compile("[A-Za-z0-9._-]{1,64}");
@@ -56,6 +59,7 @@ public class RestoreAnmeldungKommando {
     private final Path adminPasswortDatei;
     private final URI keycloak;
     private final URI api;
+    private final Optional<URI> s3;
     private final boolean stufeP;
     private final Supplier<String> zufallswert;
     private final Clock uhr;
@@ -74,16 +78,25 @@ public class RestoreAnmeldungKommando {
                                     @ConfigProperty(name = "archiv.restore.api-url", defaultValue = "http://api:8080")
                                     URI api,
                                     @ConfigProperty(name = "archiv.stufe", defaultValue = "A") String stufe,
+                                    @ConfigProperty(name = "quarkus.s3.endpoint-override") Optional<URI> s3,
                                     Wissenszaehlvergleich wissenszaehlvergleich) {
         this(json, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(), verzeichnis,
                 adminBenutzername,
                 adminPasswortDatei, keycloak, api, "P".equals(stufe), zufallsquelle(), Clock.systemUTC(),
-                wissenszaehlvergleich);
+                wissenszaehlvergleich, s3);
     }
 
     RestoreAnmeldungKommando(ObjectMapper json, HttpClient http, Path verzeichnis, String adminBenutzername,
                              Path adminPasswortDatei, URI keycloak, URI api, boolean stufeP,
                              Supplier<String> zufallswert, Clock uhr, Wissenszaehlvergleich wissenszaehlvergleich) {
+        this(json, http, verzeichnis, adminBenutzername, adminPasswortDatei, keycloak, api, stufeP,
+                zufallswert, uhr, wissenszaehlvergleich, Optional.empty());
+    }
+
+    RestoreAnmeldungKommando(ObjectMapper json, HttpClient http, Path verzeichnis, String adminBenutzername,
+                             Path adminPasswortDatei, URI keycloak, URI api, boolean stufeP,
+                             Supplier<String> zufallswert, Clock uhr, Wissenszaehlvergleich wissenszaehlvergleich,
+                             Optional<URI> s3) {
         this.json = json;
         this.http = http;
         this.verzeichnis = verzeichnis;
@@ -91,6 +104,7 @@ public class RestoreAnmeldungKommando {
         this.adminPasswortDatei = adminPasswortDatei;
         this.keycloak = keycloak;
         this.api = api;
+        this.s3 = s3;
         this.stufeP = stufeP;
         this.zufallswert = zufallswert;
         this.uhr = uhr;
@@ -98,7 +112,7 @@ public class RestoreAnmeldungKommando {
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
-        if (!argumente.isEmpty()) {
+        if (!argumente.isEmpty() && !argumente.equals(List.of("datei"))) {
             fehler.println(AUFRUF);
             return 2;
         }
@@ -107,7 +121,7 @@ public class RestoreAnmeldungKommando {
             return 3;
         }
         try {
-            pruefen();
+            pruefen(!argumente.isEmpty());
             aus.println("{\"anmeldung\":\"ok\"}");
             return aus.checkError() ? 3 : 0;
         } catch (RestoreFehler e) {
@@ -124,7 +138,7 @@ public class RestoreAnmeldungKommando {
         }
     }
 
-    private void pruefen() throws RestoreFehler {
+    private void pruefen(boolean dateiPruefen) throws RestoreFehler {
         RestoreIndex.Inhalt index;
         try (var leser = Files.newBufferedReader(verzeichnis.resolve(RestoreProbeKommando.INDEX_DATEI),
                 StandardCharsets.UTF_8)) {
@@ -149,8 +163,21 @@ public class RestoreAnmeldungKommando {
             throw new RestoreFehler(Phase.VORBEREITUNG, null, null, null);
         }
 
+        boolean dateiGeoeffnet = false;
         for (var eintrag : index.mandanten().keySet().stream()
                 .sorted(Comparator.comparing(MandantCode::wert)).toList()) {
+            if (dateiPruefen) {
+                boolean stimmt;
+                try {
+                    stimmt = soll.get(eintrag).dokumente().isPresent()
+                            && wissenszaehlvergleich.stimmt(eintrag, soll.get(eintrag));
+                } catch (RuntimeException e) {
+                    throw new RestoreFehler(Phase.ZAEHLVERGLEICH, null, null, null);
+                }
+                if (!stimmt) {
+                    throw new RestoreFehler(Phase.ZAEHLVERGLEICH, null, null, null);
+                }
+            }
             String adminToken = adminTokenHolen(adminPasswort);
             JsonNode rolle = jsonAntwort(anfrage("GET", keycloak.resolve("/admin/realms/" + REALM
                     + "/roles/inhaber"), adminToken, null, Phase.ROLLE_LESEN, Dienst.KEYCLOAK),
@@ -159,7 +186,11 @@ public class RestoreAnmeldungKommando {
                     || !ID.matcher(rolle.path("id").asText()).matches()) {
                 throw new RestoreFehler(Phase.ROLLE_LESEN, 200, null, Dienst.KEYCLOAK);
             }
-            pruefenFuerMandant(eintrag.wert(), soll.get(eintrag), rolle, adminToken, adminPasswort);
+            dateiGeoeffnet |= pruefenFuerMandant(eintrag.wert(), soll.get(eintrag), rolle, adminToken, adminPasswort,
+                    dateiPruefen && !dateiGeoeffnet);
+        }
+        if (dateiPruefen && !dateiGeoeffnet) {
+            throw new RestoreFehler(Phase.DATEI_LESEN, null, null, Dienst.API);
         }
     }
 
@@ -167,14 +198,15 @@ public class RestoreAnmeldungKommando {
         return token("master", "admin-cli", adminBenutzername, adminPasswort, null, Phase.ADMIN_TOKEN);
     }
 
-    private void pruefenFuerMandant(String mandant, Wissenszaehler.Anzahl soll, JsonNode rolle, String adminToken,
-                                   String adminPasswort) throws RestoreFehler {
+    private boolean pruefenFuerMandant(String mandant, Wissenszaehler.Anzahl soll, JsonNode rolle, String adminToken,
+                                     String adminPasswort, boolean dateiPruefen) throws RestoreFehler {
         String lauf = zufallswert.get();
         String benutzer = "restore-probe-" + lauf;
         String client = "restore-probe-" + lauf;
         String benutzerId = null;
         String clientId = null;
         RestoreFehler fehler = null;
+        boolean dateiGeoeffnet = false;
         try {
             String otpGeheimnis = zufallswert.get();
             benutzerId = idErzeugen(anfrage("POST", keycloak.resolve("/admin/realms/" + REALM + "/users"),
@@ -203,6 +235,9 @@ public class RestoreAnmeldungKommando {
             String totp = totp(otpGeheimnis, uhr.instant().getEpochSecond());
             String accessToken = token(REALM, client, benutzer, passwort, totp, Phase.TOKEN_HOLEN);
             geschuetztenAufrufPruefen(accessToken, soll);
+            if (dateiPruefen) {
+                dateiGeoeffnet = dateiAbrufen(accessToken, mandant);
+            }
         } catch (RestoreFehler e) {
             fehler = e;
         } finally {
@@ -234,6 +269,59 @@ public class RestoreAnmeldungKommando {
         }
         if (fehler != null) {
             throw fehler;
+        }
+        return dateiGeoeffnet;
+    }
+
+    private boolean dateiAbrufen(String accessToken, String mandant) throws RestoreFehler {
+        JsonNode antwort = jsonAntwort(anfrage("GET",
+                api.resolve("/api/v1/dokumente?status=ARCHIVIERT&groesse=1"), accessToken, null,
+                Phase.DATEI_LESEN, Dienst.API), 200, Phase.DATEI_LESEN, Dienst.API);
+        JsonNode treffer = antwort.path("treffer");
+        if (!treffer.isArray()) {
+            throw new RestoreFehler(Phase.DATEI_LESEN, 200, null, Dienst.API);
+        }
+        if (treffer.isEmpty()) {
+            antwort = jsonAntwort(anfrage("GET", api.resolve("/api/v1/dokumente?groesse=1"), accessToken, null,
+                    Phase.DATEI_LESEN, Dienst.API), 200, Phase.DATEI_LESEN, Dienst.API);
+            treffer = antwort.path("treffer");
+            if (!treffer.isArray()) {
+                throw new RestoreFehler(Phase.DATEI_LESEN, 200, null, Dienst.API);
+            }
+            if (treffer.isEmpty()) {
+                return false;
+            }
+        }
+        String id = treffer.path(0).path("id").asText();
+        if (!ID.matcher(id).matches()) {
+            throw new RestoreFehler(Phase.DATEI_LESEN, 200, null, Dienst.API);
+        }
+        JsonNode datei = jsonAntwort(anfrage("GET", api.resolve("/api/v1/dokumente/" + id + "/datei?variante=original"),
+                accessToken, null, Phase.DATEI_LESEN, Dienst.API), 200, Phase.DATEI_LESEN, Dienst.API);
+        try {
+            URI adresse = URI.create(datei.path("url").asText());
+            URI endpoint = s3.orElseThrow();
+            if (!"http".equals(adresse.getScheme())
+                    || !List.of("minio", "localhost").contains(endpoint.getHost())
+                    || !adresse.getScheme().equals(endpoint.getScheme())
+                    || !endpoint.getHost().equals(adresse.getHost()) || endpoint.getPort() != adresse.getPort()
+                    || adresse.getUserInfo() != null || adresse.getFragment() != null
+                    || !adresse.getRawPath().startsWith("/urinet-archiv-p-" + mandant + "/")) {
+                throw new RestoreFehler(Phase.DATEI_LESEN, null, null, Dienst.API);
+            }
+            HttpRequest request = HttpRequest.newBuilder(adresse).timeout(Duration.ofSeconds(60)).GET().build();
+            HttpResponse<InputStream> ergebnis = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream inhalt = ergebnis.body()) {
+                if (ergebnis.statusCode() != 200 || inhalt.transferTo(OutputStream.nullOutputStream()) == 0) {
+                    throw new RestoreFehler(Phase.DATEI_LESEN, ergebnis.statusCode(), null, Dienst.API);
+                }
+            }
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RestoreFehler(Phase.DATEI_LESEN, null, null, Dienst.API);
+        } catch (IOException | RuntimeException e) {
+            throw new RestoreFehler(Phase.DATEI_LESEN, null, null, Dienst.API);
         }
     }
 
@@ -468,6 +556,8 @@ public class RestoreAnmeldungKommando {
         ROLLE_ZUWEISEN("Rolle zuweisen"),
         TOKEN_HOLEN("Token holen"),
         GESCHUETZTER_AUFRUF("Geschützter Aufruf"),
+        ZAEHLVERGLEICH("Dokumentzahlen vergleichen"),
+        DATEI_LESEN("Datei lesen"),
         BENUTZER_LOESCHEN("Benutzer löschen"),
         CLIENT_LOESCHEN("Client löschen");
 

@@ -4,6 +4,8 @@ Offene Soll- und Kann-Punkte aus den Reviews vom 26. und 27.11.2026 sowie bestä
 abgeglichen mit `origin/main`. Stand: 09.12.2026. Nur Punkte, die auf dem aktuellen Stand noch offen sind,
 werden aufgeführt.
 
+SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
+
 | PR | Datei | Vorschlag | Status |
 | --- | --- | --- | --- |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-05 (`tief`, ASVS V15): Abhängigkeitsüberwachung: weitere Ökosysteme. | Offen. |
@@ -37,7 +39,7 @@ werden aufgeführt.
 | Spec 13, 43.5 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-04 (`tief`, B5, ASVS V2): Erkennung der Trennblätter härten. | Angenommen von Fabian am 11.12.2026. |
 | Spec 13, 43.5 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-05 (`tief`, B5, ASVS V5): Grenzen der Stapel-Vorschau angleichen (= SR-B5-Z4). | In Arbeit: Behebung in PR #1134. |
 | Spec 13, 43.5 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-06 (`Hinweis`, B5, ASVS V5): zusätzliche Härtung der Dateiauslieferung. | Teilnachweis (KBB506FIX): `Content-Type`, `nosniff` und `Content-Disposition` sind getestet; CSP/Sandbox für ausgelieferte Dateien ist in `backend/src/test` nicht nachgewiesen. |
-| Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-05 (`tief`, B8, ASVS V11): Schlüsselwechsel des Datenschlüssels. | Umsetzung erweitert; Nachprüfung in Aufgabe 46.44 offen. |
+| Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-05, Schlüsselwechsel des Datenschlüssels, Stufe `tief` (B8, ASVS V11). | Nachgeprüft am 19.12.2026 (Claude), bestanden. |
 | Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-06 (`Hinweis`, B8, ASVS V16): Zuordnung spät festgeschriebener Zeilen zum Manifest-Fenster. | Nachgeprüft (KBB506FIX): Abweichung im festgehaltenen Fenster und Gegenprobe ohne späte Zeile getestet; keine Aussage zu späteren Manifest-Fenstern. |
 | Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-07 (`Hinweis`, B8, ASVS V13): Laufende Prüfung der Bucket-Konfiguration. | Offen (Security Review 2026-12). |
 | Spec 13, 43.2 | `docs/sicherheit/review-2026-12.md`, Abschnitt B2 | SR-B2-03 (`tief`, B2, ASVS V10): Redirect- und Post-Logout-URIs des PWA-Clients nicht exakt. | Offen (Security Review 2026-12). |
@@ -53,7 +55,7 @@ werden aufgeführt.
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-06 (`Hinweis`, B4, ASVS V16): Spur der Prüfsummen-Abfrage des Import-Tokens. | Offen (Security Review 2026-12). |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-04 (`Hinweis`, B3, ASVS V8): Einheitliche Sicht des Treuhänders auf unbestätigte Dokumente; Entscheid Fabian zur Auslegung (= SR-B3-Z5). | Offen (Security Review 2026-12). |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-05 (`tief`, B3, ASVS V8, V16): Rechteprüfung der Webseitenfreigabe einer Wissensseite; ergänzt um eine Regel im Endpunkt-Wächter (= SR-B3-Z3, 43.14). | in Arbeit; Behebung: PR #1133. |
-| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-06 (`tief`, B3, ASVS V8): Antworten auf fremde und unbekannte IDs bei Steuermappe und Jahresexport (= SR-B3-Z4). | Offen; Umsetzung frühestens ab 19.12.2026; Aufgabe 46.124. |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-06 (`tief`, B3, ASVS V8): Einheitliche Antworten bei ID-Abfragen. | Nachgeprüft am 19.12.2026 (Claude), bestanden; Aufgabe 46.124. |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-07 (`tief`, B3, ASVS V16): Betroffene IDs im Protokoll des Steuer-Tabellenexports. | Angenommen von Fabian am 11.12.2026. |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-08 (`tief`, B3, ASVS V8): Zuordnung der Laufzeittests im Inventar der Endpunkte. | in Arbeit; PR #1133 ergänzt den Authentifizierungsnachweis, spezifische Nachweise für Rollen, Mandantentrennung und Vertraulichkeit bleiben Aufgabe 44.2. |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-09 (`Hinweis`, B3, ASVS V8): A8-Prüfung beim Bestätigen. | Offen (Security Review 2026-12). |

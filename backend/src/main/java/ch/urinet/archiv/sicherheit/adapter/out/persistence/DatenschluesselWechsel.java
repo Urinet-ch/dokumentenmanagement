@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** Datenbankarbeit des Schlüsselwechsels; jeder Mandant wird vollständig in einer Transaktion verarbeitet. */
+/** Datenbankarbeit des Schlüsselwechsels; Sammelpostfach und jeder Mandant haben je eine eigene Transaktion. */
 @ApplicationScoped
 public class DatenschluesselWechsel {
 

@@ -343,10 +343,10 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
-- [ ] 46.44 SR-B8-05 Schlüsselwechsel des Datenschlüssels (`tief`) [Backend]
+- [x] 46.44 SR-B8-05 Schlüsselwechsel des Datenschlüssels (`tief`) [Backend]
   - Entscheid Fabian 13.12.2026: Umsetzung vor dem Go.
-  - ERGEBNIS: Umsetzung in PR #1346; Schlüsselwechsel für das Sammelpostfach ergänzt.
-    Nachprüfung steht aus.
+  - Umsetzung in PR #1346 und #1585. SR-B8-05, Schlüsselwechsel des Datenschlüssels, Stufe `tief`:
+    nachgeprüft am 19.12.2026 (Claude), bestanden.
   - Betroffen: Spec 02, design.md «Verschluesselung».
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
@@ -414,8 +414,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.14_
 
-- [ ] 46.124 SR-B3-06 Einheitliche Antworten bei ID-Abfragen (`tief`) [Backend]
-  - Entscheid Fabian 11.12.2026: Umsetzung frühestens ab 19.12.2026; Status bleibt offen.
+- [x] 46.124 SR-B3-06 Einheitliche Antworten bei ID-Abfragen (`tief`) [Backend]
+  - Status: nachgeprüft am 19.12.2026 (Claude), bestanden.
   - Betroffen: Spec 11, Req 6.5; Spec 02, Req 7.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.3_

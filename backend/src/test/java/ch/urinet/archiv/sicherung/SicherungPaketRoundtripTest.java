@@ -16,6 +16,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestKommando;
+import ch.urinet.archiv.protokoll.TsaTestPki;
 import ch.urinet.archiv.protokoll.adapter.out.json.JacksonJsonLeser;
 import ch.urinet.archiv.protokoll.application.FestgehalteneManifeste;
 import ch.urinet.archiv.protokoll.application.ManifestDaten;
@@ -48,6 +49,9 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.bouncycastle.tsp.TSPAlgorithms;
+import org.bouncycastle.tsp.TimeStampRequestGenerator;
+import org.bouncycastle.tsp.TimeStampResponse;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
@@ -104,13 +108,10 @@ class SicherungPaketRoundtripTest {
 
     private static final String QUELL_PRAEFIX = "urinet-archiv-a-";
     private static final String ZIEL_PRAEFIX = "urinet-archiv-p-";
-    private static final List<String> MANDANTEN = List.of("urinet", "fabian-aschwanden", "vhf-gsk");
+    private static final List<String> MANDANTEN = restoreMandanten();
     private static final String MANIFEST = "manifest/2026-01-01.json";
     private static final LocalDate MANIFEST_DATUM = LocalDate.of(2026, 1, 1);
-    private static final byte[] ORIGINAL = ("%PDF-1.4\n% synthetisches Original\n"
-            + "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
-            + "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n%%EOF\n")
-            .getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] ORIGINAL = synthetischesPdf("synthetisches Original");
     private static final byte[] PDFA = ("%PDF-1.4\n% synthetische PDF/A-Arbeitsfassung\n"
             + "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
             + "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n%%EOF\n")
@@ -176,6 +177,20 @@ class SicherungPaketRoundtripTest {
                 factory.generatePrivate(new PKCS8EncodedKeySpec(privatDer)));
     }
 
+    private static List<String> restoreMandanten() {
+        String auswahl = System.getProperty("archiv.restore.mandanten");
+        if (auswahl == null || auswahl.isBlank()) {
+            return List.of("urinet", "fabian-aschwanden", "vhf-gsk");
+        }
+        List<String> mandanten = Arrays.stream(auswahl.split(",", -1)).map(String::strip).toList();
+        if (mandanten.size() < 2 || mandanten.stream().anyMatch(String::isEmpty)
+                || mandanten.stream().distinct().count() != mandanten.size()) {
+            throw new IllegalArgumentException("Mindestens zwei verschiedene Restore-Mandanten sind nötig.");
+        }
+        mandanten.forEach(code -> new MandantCode(code));
+        return mandanten;
+    }
+
     private static String pemInhalt(String pem, String typ) {
         String anfang = "-----BEGIN " + typ + "-----";
         String ende = "-----END " + typ + "-----";
@@ -193,13 +208,18 @@ class SicherungPaketRoundtripTest {
 
         Properties zustand = new Properties();
         KeyPair schluessel = manifestSchluesselErzeugen();
+        String caDatei = System.getProperty("archiv.restore.test-ca-file");
+        TsaTestPki testPki = caDatei == null ? null : TsaTestPki.neu("restore-uebung");
+        if (testPki != null) {
+            Files.writeString(Path.of(caDatei), testPki.caPem(), StandardCharsets.US_ASCII);
+        }
         for (String code : MANDANTEN) {
             MandantCode mandantCode = new MandantCode(code);
             var mandant = provisionierung.anlegen(code, null, null);
             assertThat(mandant.bucket()).isEqualTo(mandantCode.bucket(QUELL_PRAEFIX));
 
             UUID id = UUID.randomUUID();
-            String originalKey = "archiv/2026/" + id + "/original.pdf";
+            String originalKey = "archiv/2026/" + id + "/1-original.pdf";
             String pdfaKey = "archiv/2026/" + id + "/pdfa.pdf";
             Instant archiviert = Instant.now();
             boolean stufeB = quellstufeB();
@@ -216,7 +236,7 @@ class SicherungPaketRoundtripTest {
             long[] wissen = wissenZaehlen(mandant.schema());
             assertThat(wissen).containsExactly(2, 3, 2);
 
-            ManifestTestdaten manifest = manifestErzeugen(schluessel, code);
+            ManifestTestdaten manifest = manifestErzeugen(schluessel, code, testPki);
             assertThat(ProtokollBlattAbgleich.pruefen(manifest.protokolle(), Map.of(), Map.of(), java.util.Set.of()))
                     .isEmpty();
             Map<String, String> versionen = new HashMap<>();
@@ -324,8 +344,26 @@ class SicherungPaketRoundtripTest {
     }
 
     private static byte[] testOriginal(String merkmal) {
-        return (new String(ORIGINAL, StandardCharsets.US_ASCII) + "\n% " + merkmal + "\n")
+        return ("%PDF-1.4\n% synthetisches Dokument " + merkmal + "\n"
+                + "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+                + "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n%%EOF\n")
                 .getBytes(StandardCharsets.US_ASCII);
+    }
+
+    private static byte[] synthetischesPdf(String beschreibung) {
+        byte[] kopf = ("%PDF-1.4\n% " + beschreibung + "\n"
+                + "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+                + "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n")
+                .getBytes(StandardCharsets.US_ASCII);
+        byte[] kommentar = "% synthetische Restore-Fixture\n".getBytes(StandardCharsets.US_ASCII);
+        byte[] ende = "%%EOF\n".getBytes(StandardCharsets.US_ASCII);
+        ByteArrayOutputStream inhalt = new ByteArrayOutputStream(2 * 1024 * 1024);
+        inhalt.writeBytes(kopf);
+        while (inhalt.size() + kommentar.length + ende.length < 2 * 1024 * 1024) {
+            inhalt.writeBytes(kommentar);
+        }
+        inhalt.writeBytes(ende);
+        return inhalt.toByteArray();
     }
 
     @Test
@@ -452,7 +490,7 @@ class SicherungPaketRoundtripTest {
                 try (ResultSet r = p.executeQuery()) {
                     assertThat(r.next()).isTrue();
                     assertThat(r.getString(1)).isEqualTo(Pruefsumme.von(manifestErzeugen(
-                            schluesselLesen(erwartet, code), code).inhalt()));
+                            schluesselLesen(erwartet, code), code, null).inhalt()));
                     assertThat(r.getString(2)).isEqualTo(erwartet.getProperty(prefix + "manifest.version"));
                 }
             }
@@ -462,7 +500,8 @@ class SicherungPaketRoundtripTest {
         var manifestImZiel = zielAblage.lesenManifest(mandant, MANIFEST_DATUM,
                 ManifestTeil.JSON).orElseThrow();
         assertThat(manifestImZiel.datei().versionId()).isNotEqualTo(erwartet.getProperty(prefix + "manifest.version"));
-        assertThat(manifestImZiel.inhalt()).isEqualTo(manifestErzeugen(schluesselLesen(erwartet, code), code).inhalt());
+        assertThat(manifestImZiel.inhalt())
+                .isEqualTo(manifestErzeugen(schluesselLesen(erwartet, code), code, null).inhalt());
 
         var schluessel = schluesselLesen(erwartet, code);
         var pruefer = new ManifestPruefen(zielAblage, new JacksonJsonLeser(), manifestSchluessel(schluessel),
@@ -802,7 +841,7 @@ class SicherungPaketRoundtripTest {
                     + "(datum, dienst, gen_time, tsr_sha256, s3_schluessel, s3_version, pruefdaten) "
                     + "values (?, 'haupt', ?, ?, ?, ?, cast(? as jsonb))")) {
                 p.setObject(1, MANIFEST_DATUM);
-                p.setObject(2, bis.plus(Duration.ofMinutes(20)));
+                p.setObject(2, manifest.stempelZeit().atOffset(ZoneOffset.UTC));
                 p.setString(3, Pruefsumme.von(manifest.teile().get(tsr)));
                 p.setString(4, tsr);
                 p.setString(5, versionen.get(tsr));
@@ -822,7 +861,8 @@ class SicherungPaketRoundtripTest {
         }
     }
 
-    private static ManifestTestdaten manifestErzeugen(KeyPair schluessel, String code) {
+    private static ManifestTestdaten manifestErzeugen(KeyPair schluessel, String code, TsaTestPki testPki)
+            throws Exception {
         var protokolle = new TreeMap<String, ProtokollHash>();
         protokolle.put(ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.aus(new byte[0]));
         protokolle.put(ProtokollHash.DOKUMENT_VERSION, ProtokollHash.aus(new byte[0]));
@@ -830,20 +870,33 @@ class SicherungPaketRoundtripTest {
                 null, null, List.of(), protokolle, List.of()).kanonisch();
         byte[] signatur = ManifestSignatur.signieren(schluessel.getPrivate(), inhalt);
         byte[] imprint = ManifestSignatur.imprint(inhalt, signatur);
-        byte[] tsr = ByteBuffer.allocate(40).put(imprint)
-                .putLong(ManifestFenster.bis(MANIFEST_DATUM).plus(Duration.ofMinutes(20)).getEpochSecond()).array();
+        Instant stempelZeit = ManifestFenster.bis(MANIFEST_DATUM).plus(Duration.ofMinutes(20));
+        byte[] tsr;
+        byte[] kette;
+        byte[] crl;
+        if (testPki == null) {
+            tsr = ByteBuffer.allocate(40).put(imprint).putLong(stempelZeit.getEpochSecond()).array();
+            kette = "kette haupt".getBytes(StandardCharsets.UTF_8);
+            crl = "crl haupt".getBytes(StandardCharsets.UTF_8);
+        } else {
+            TimeStampRequestGenerator generator = new TimeStampRequestGenerator();
+            generator.setCertReq(true);
+            tsr = testPki.tsr(generator.generate(TSPAlgorithms.SHA256, imprint).getEncoded(), "1.2.3.4");
+            stempelZeit = new TimeStampResponse(tsr).getTimeStampToken().getTimeStampInfo().getGenTime().toInstant();
+            kette = (TsaTestPki.pem(testPki.tsa) + testPki.caPem()).getBytes(StandardCharsets.US_ASCII);
+            crl = testPki.crl(false);
+        }
         Map<String, byte[]> teile = Map.of(
                 MANIFEST, inhalt,
                 ManifestTeil.SIG.pfad(MANIFEST_DATUM), signatur,
                 ManifestTeil.tsr("haupt").pfad(MANIFEST_DATUM), tsr,
-                ManifestTeil.kette("haupt").pfad(MANIFEST_DATUM),
-                "kette haupt".getBytes(StandardCharsets.UTF_8),
-                ManifestTeil.crl("haupt").pfad(MANIFEST_DATUM),
-                "crl haupt".getBytes(StandardCharsets.UTF_8));
-        return new ManifestTestdaten(inhalt, teile, protokolle);
+                ManifestTeil.kette("haupt").pfad(MANIFEST_DATUM), kette,
+                ManifestTeil.crl("haupt").pfad(MANIFEST_DATUM), crl);
+        return new ManifestTestdaten(inhalt, teile, protokolle, stempelZeit);
     }
 
-    private record ManifestTestdaten(byte[] inhalt, Map<String, byte[]> teile, Map<String, ProtokollHash> protokolle) {
+    private record ManifestTestdaten(byte[] inhalt, Map<String, byte[]> teile, Map<String, ProtokollHash> protokolle,
+                                     Instant stempelZeit) {
     }
 
     private void zustandSpeichern(Properties zustand) throws Exception {

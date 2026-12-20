@@ -41,7 +41,7 @@ alle Befunde.
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | mittel | 26 | 22 | 0 | 1 | 0 | 1 | 0 | 2 |
-| tief | 47 | 1 | 0 | 2 | 25 | 16 | 1 | 2 |
+| tief | 47 | 2 | 0 | 2 | 24 | 16 | 1 | 2 |
 | Hinweis | 46 | 3 | 0 | 0 | 39 | 2 | 1 | 1 |
 
 Die Stufenzahlen beruhen auf den 126 Zeilen des öffentlichen Kurzformenregisters;
@@ -58,6 +58,7 @@ Die Statusverteilung wurde nach den Nachprüfungen vom 19.12.2026 aktualisiert. 
 Review-Bericht enthält die Einzelstände; SR-B13-02 und SR-B13-05 sind nachgeprüft,
 die befristeten Annahmen dazu entfallen. SR-B8-03 ist nachgeprüft; SR-B12-02 ist
 angenommen. SR-B11-01 wird während der Beobachtung unter «In Arbeit» gezählt.
+SR-B8-05, Schlüsselwechsel des Datenschlüssels, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
 
 ## Befunde ab Stufe hoch
 

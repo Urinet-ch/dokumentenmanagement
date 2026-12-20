@@ -2,6 +2,8 @@
 
 ## Zusammenfassung
 
+SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
+
 **Stand 19.12.2026: Entwurf, keine Abnahme.** Die Erstlesungen für B1 bis B9 und B11 bis B14 sind
 durchgeführt; die Zweitlesungen für B1, B3, B5 und B8 ebenfalls. Die Kurzformen aller dieser Bereiche
 stehen seit PR #1258 (15.12.2026) in der öffentlichen Registerquelle. Weitere Bereiche der Priorität 1,
@@ -106,7 +108,7 @@ Gesamtaufgabe.
 | SR-B3-03 | Sichtregeln des Chat-Verlaufs | mittel | nachgeprüft |
 | SR-B3-04 | Sichtregeln im Eingangskorb | Hinweis | in Arbeit |
 | SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | in Arbeit |
-| SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | offen |
+| SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | nachgeprüft am 19.12.2026 (Claude), bestanden |
 | SR-B3-07 | Protokollierung des Tabellenexports | tief | angenommen |
 | SR-B3-08 | Zuordnung der Laufzeittests | tief | in Arbeit |
 | SR-B3-09 | Prüfung beim Bestätigen | Hinweis | offen |
@@ -148,7 +150,7 @@ Gesamtaufgabe.
 | SR-B8-02 | Integritätsprüfung der Protokolle | mittel | nachgeprüft |
 | SR-B8-03 | Vollständigkeitsabgleich des Bestands | mittel | nachgeprüft (Claude, 15.12.2026; #1115, #1162, #1218, #1416; VPS nach nächstem Deploy) |
 | SR-B8-04 | Aufbewahrung des Zugriffsprotokolls | hoch | nachgeprüft; Gesamtaufgabe offen |
-| SR-B8-05 | Schlüsselwechsel | tief | offen |
+| SR-B8-05 | Schlüsselwechsel des Datenschlüssels | tief | nachgeprüft am 19.12.2026 (Claude), bestanden |
 | SR-B8-06 | Zuordnung zum Manifest | Hinweis | nachgeprüft |
 | SR-B8-07 | Prüfung der Speicherkonfiguration | Hinweis | offen |
 | SR-B8-Z4 | Berechtigungen im Laufzeitbetrieb | tief | offen |

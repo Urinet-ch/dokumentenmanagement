@@ -209,6 +209,25 @@ describe('Chat (Req 6.1–6.3)', () => {
     expect(zweite.gespraechId).toBe('g9');
   });
 
+  it('zeigt Modellausgaben im Strom und Verlauf ohne Bilder oder fremde Links (MF-27, MF-34)', async () => {
+    const ausgabe = '![Bild](https://example.invalid/bild) [Link](https://example.invalid/) '
+      + '<img src="https://example.invalid/bild" onerror="alert(1)"><script>alert(1)</script>';
+    await senden('Frage');
+    await ereignis({ typ: 'text', delta: ausgabe });
+    const pruefen = () => {
+      const inhalt = element.querySelector('[data-test=antwort] .inhalt')!;
+      expect(inhalt.textContent).toBe(ausgabe);
+      expect(inhalt.querySelector('img, a, script, iframe')).toBeNull();
+    };
+    pruefen();
+    await ereignis({ typ: 'fertig', gespraechId: 'g1' });
+    port.fragen_.at(-1)!.strom.complete();
+    port.verlauf.set('g1', [{ rolle: 'ASSISTENT', inhalt: ausgabe, quellen: [], status: 'OK', zeit: '' }]);
+    element.querySelector<HTMLButtonElement>('[data-test=gespraech]')!.click();
+    await fixture.whenStable();
+    pruefen();
+  });
+
   it('bietet Sterne erst nach einer abgeschlossenen Antwort mit Nachrichten-ID an', async () => {
     darfAnalyse = false;
     await senden('Frage');

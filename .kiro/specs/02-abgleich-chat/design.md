@@ -453,8 +453,9 @@ Requirement 10.9; eine zweite Gesprächshistorie wird nicht angelegt.
   Schlüsselversion; unmarkierte Chiffrate verwenden Version 1. Secret-Dateien enthalten optional `Version:Base64`,
   ohne Präfix gilt Version 1. `archiv_data_key_vorher` ist optional und nur zum Entschlüsseln. Der Bezug bleibt als
   zusätzliche authentifizierte Information erhalten. `archiv datenschluessel neu-verschluesseln` prüft standardmässig
-  nur; `--ausfuehren` verschlüsselt Postfach- und Quellenzugänge je Mandant transaktional mit dem aktuellen Schlüssel.
-  Bereits aktuelle Werte bleiben unverändert. Der Deploy-Patch und der Rückweg stehen unter `docs/betrieb/`.
+  nur; `--ausfuehren` verschlüsselt Postfach- und Quellenzugänge je Mandant und das Sammelpostfach in je einer eigenen
+  Transaktion mit dem aktuellen Schlüssel. Bereits aktuelle Werte bleiben unverändert. Das Verfahren und der Rückweg
+  stehen unter `docs/betrieb/datenschluessel-wechsel.md`.
 
 ## Data Models (neu in `m_<code>`, Liquibase-Changelog `db/mandant`)
 ```sql

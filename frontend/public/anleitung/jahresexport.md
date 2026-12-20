@@ -42,4 +42,5 @@ Die Liste enthält für Treuhänder keine Exporte anderer Personen. Eine Jahresf
 - «Es läuft bereits ein Export. Bitte warten Sie, bis er fertig ist.»: Warten Sie, bis der laufende Export «Bereit» oder «Fehlgeschlagen» zeigt.
 - «Fehlgeschlagen»: Beim Export steht, was passiert ist, und oft eine «Fehler-ID». Wählen Sie «Erneut anfordern». Scheitert er wieder, geben Sie die Fehler-ID weiter, wenn Sie Hilfe holen.
 - «Das Archiv ist gerade nicht erreichbar …»: Das Archiv startet vielleicht gerade neu. Versuchen Sie es in einer Minute erneut.
+- «Diesen Export gibt es nicht mehr oder Sie dürfen ihn nicht mehr sehen. Bitte laden Sie die Seite neu.»: Laden Sie die Seite neu und prüfen Sie bei Bedarf Ihre Jahresfreigabe.
 - «Der Download-Link ist abgelaufen.»: Fordern Sie einen neuen Export an.
