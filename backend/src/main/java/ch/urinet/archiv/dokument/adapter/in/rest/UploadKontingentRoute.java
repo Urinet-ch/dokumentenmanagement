@@ -84,13 +84,16 @@ public class UploadKontingentRoute {
         }).onComplete(ergebnis -> {
             if (ergebnis.failed()) {
                 kontext.request().pause();
-                kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
-                        .endHandler(ende -> kontext.request().connection().close());
+                kontext.addEndHandler(ende -> kontext.request().connection().close());
+                kontext.response().putHeader(HttpHeaders.CONNECTION, "close");
                 kontext.fail(ergebnis.cause());
             } else {
                 UploadPlatz.Reservierung reservierung = ergebnis.result();
-                kontext.response().endHandler(ende -> reservierung.close());
-                kontext.request().connection().closeHandler(ende -> reservierung.close());
+                kontext.addEndHandler(ende -> reservierung.close());
+                if (kontext.response().closed()) {
+                    reservierung.close();
+                    return;
+                }
                 kontingentPruefen(kontext, angemeldet, benutzer, mandant.get());
             }
         });
@@ -111,8 +114,8 @@ public class UploadKontingentRoute {
             }
         } catch (ZuVieleAnfragen fehler) {
             kontext.request().pause();
-            kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
-                    .endHandler(ende -> kontext.request().connection().close());
+            kontext.addEndHandler(ende -> kontext.request().connection().close());
+            kontext.response().putHeader(HttpHeaders.CONNECTION, "close");
             kontext.fail(fehler);
             return;
         }

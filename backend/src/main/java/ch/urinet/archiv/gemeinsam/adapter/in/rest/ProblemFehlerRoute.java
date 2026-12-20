@@ -161,8 +161,8 @@ public class ProblemFehlerRoute {
             return;
         }
         kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
-                .putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
-                .endHandler(ende -> kontext.request().connection().close());
+                .putHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        kontext.addEndHandler(ende -> kontext.request().connection().close());
         senden(kontext, ProblemAntwort.fuer(Fehlercode.DATEI_ZU_GROSS), false);
     }
 
@@ -190,7 +190,7 @@ public class ProblemFehlerRoute {
                 || fehler.code() == Fehlercode.SPEICHER_NICHT_ERREICHBAR)) {
             if (fehler.code() == Fehlercode.SPEICHERPLATZ_FEHLT) {
                 anfragelimit.platzmangel(kontext);
-                kontext.response().putHeader("Retry-After", "30");
+                kontext.response().putHeader("Retry-After", ProblemAbbildung.SPEICHER_NOCHMALS_NACH_SEKUNDEN);
             } else {
                 kontext.response().putHeader("Retry-After", ProblemAbbildung.SPEICHER_NOCHMALS_NACH_SEKUNDEN);
             }
@@ -215,8 +215,8 @@ public class ProblemFehlerRoute {
         String laenge = kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH);
         if (laenge != null && zuGross(laenge, grenze(kontext))) {
             kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
-                    .putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
-                    .endHandler(ende -> kontext.request().connection().close());
+                    .putHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+            kontext.addEndHandler(ende -> kontext.request().connection().close());
             senden(kontext, ProblemAntwort.fuer(Fehlercode.DATEI_ZU_GROSS), false);
             return;
         }
@@ -265,8 +265,8 @@ public class ProblemFehlerRoute {
                 if (anzahl > 0 && (gelesen > limit - anzahl)) {
                     zuGross = true;
                     kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
-                            .putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
-                            .endHandler(ende -> kontext.request().connection().close());
+                            .putHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+                    kontext.addEndHandler(ende -> kontext.request().connection().close());
                     throw new FachFehler(Fehlercode.DATEI_ZU_GROSS);
                 }
                 if (anzahl > 0) {

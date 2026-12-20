@@ -45,19 +45,26 @@ public class UploadPlatz {
         }
     }
 
-    synchronized Reservierung reservieren(long bytes) {
+    Reservierung reservieren(long bytes) {
         if (bytes < 0) {
             throw new IllegalArgumentException("Upload-Grösse muss nichtnegativ sein");
         }
+        long frei;
         try {
-            long frei = freierPlatz.lesen();
-            pruefen(frei, reserve, laufend, bytes);
-            laufend = Math.addExact(laufend, bytes);
-            return new Reservierung(bytes);
+            frei = freierPlatz.lesen();
         } catch (IOException e) {
             LOG.errorf("Upload-Speicherplatz konnte nicht geprüft werden: %s", e.getClass().getName());
             throw new FachFehler(Fehlercode.SPEICHER_NICHT_ERREICHBAR);
         }
+        synchronized (this) {
+            pruefen(frei, reserve, laufend, bytes);
+            laufend = Math.addExact(laufend, bytes);
+            return new Reservierung(bytes);
+        }
+    }
+
+    synchronized long reservierteBytes() {
+        return laufend;
     }
 
     private static void pruefen(long frei, long reserve, long laufend, long bytes) {

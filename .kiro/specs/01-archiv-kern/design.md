@@ -2068,7 +2068,8 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
 
 SR-B5-Z3 und SR-B5-05 (Stufe tief): Vor einem Upload prüft das Archiv den freien Platz im temporären
 Upload-Verzeichnis einschliesslich `archiv.upload.platzreserve` (Standard 3 GiB). Laufende Uploads reservieren ihren
-Bedarf gemeinsam; die Freigabe erfolgt idempotent am Antwortende oder bei Verbindungsabbruch. Die Stapelvorschau belegt
+Bedarf gemeinsam; die idempotente Freigabe wird am Ende des Routing-Kontexts registriert und bei bereits geschlossener
+Antwort sofort ausgeführt. Die Stapelvorschau belegt
 den Renderplatz vor dem Kopieren des Originals und rendert ausserhalb der Datenbanktransaktion.
 
 - PostgreSQL-Sperrkonflikte mit SQLState `40P01` (Deadlock) oder `55P03` (`lock_timeout`) werden an allen Endpunkten als 409 `STATUS_KONFLIKT` ausgegeben; der Server wiederholt die Transaktion nicht. Die Abbildung steht im zentralen Mapper (Log: Klasse und SQLState auf INFO, keine Meldungen). Nachweis zu Req 17.12 und 17.16: `SperrkonfliktAbbildungTest` führt Zusammenführen (`POST /kontakte/{id}/zusammenfuehren`: Kontakte, dann Dokumente) und Ändern des Partners (`PATCH /dokumente/{id}`: Dokument, dann Kontakt `for share`) über die echten Endpunkte gegeneinander; ohne den Mapper endet der Lauf mit 500.
