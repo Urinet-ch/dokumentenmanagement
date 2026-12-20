@@ -211,21 +211,21 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 6.2_
   - _Abhängig von: 43.10, 43.12_
 
-- [ ] 44.4 Prüfliste Betrieb ausführen, ZAP-Baseline gegen Staging [Fabian]
+- [x] 44.4 Prüfliste Betrieb ausführen, ZAP-Baseline gegen Staging [Fabian]
   - Auf der VPS, im Infra-Repo und gegen Staging; passive ZAP-Baseline im Wartungsfenster nach
     `docs/betrieb/zap-baseline-staging.md`; Resultate in der Prüfliste, Abweichungen als Befunde im Bericht.
-  - Ergebnisse bis 20.12.2026 in `docs/sicherheit/pruefliste-betrieb.md`; S01 und P-B11-06 bestanden, passive Baseline vom 16.12. vollständig und bewertet. Alle Punkte der Prüfliste sind belegt oder durch Entscheid gedeckt; Fabians Abnahme der Prüfliste bleibt offen.
+  - Ergebnisse bis 20.12.2026 in `docs/sicherheit/pruefliste-betrieb.md`; S01 und P-B11-06 bestanden, passive Baseline vom 16.12. vollständig und bewertet. Alle Punkte der Prüfliste sind belegt oder durch Entscheid gedeckt; Prüfliste von Fabian am 20.12.2026 abgenommen.
   - _Anforderungen: 5.3, 6.1_
   - _Abhängig von: 44.3_
 
 - [ ] 44.5 Bericht fertigstellen [Review]
   - Zusammenfassung, Quellstand, Befundliste mit Status, ASVS-Zuordnung, Liste der Angriffs-Tests, Restrisiken,
     Empfehlung für das Go/No-go.
-  - Stand 20.12.2026: Abschlussbericht zur Freigabe und Register liegen vor; Fabians Abnahme und Freigabe bleiben offen.
+  - Stand 20.12.2026: Abschlussbericht zur Freigabe und Register liegen vor; Fabians Freigabe bleibt offen.
   - _Anforderungen: 1.2, 8.1_
   - _Abhängig von: 42.6, 43.1 bis 43.14, 44.1, 44.2, 44.4_
 
-- [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
+- [x] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
   - Nachprüfung 20.12.2026 (Claude):
 
@@ -260,7 +260,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Entscheid Fabian
     19.12.2026); die übrigen Voraussetzungen bleiben bestehen. SR-B11-02: umgesetzt und ausgeliefert (19.12.2026),
     betriebliche Nachprüfung erfolgt.
-  - 44.6 bleibt offen bis zu Fabians gesondertem Entscheid zu SR-A426-03.
+  - SR-A426-03: Nachprüfung bestanden; unabhängig gemäss Entscheid Fabian vom 20.12.2026 (Behebung und Nachprüfung in getrennten Sessions, Merge durch Fabian).
   - _Anforderungen: 7.3, 7.5_
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 

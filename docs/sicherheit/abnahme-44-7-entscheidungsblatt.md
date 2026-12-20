@@ -50,7 +50,7 @@ ohne privaten Probe-Schlüssel; nicht durch Claude geprüft. P-B11-05: Ablage, B
 und Bereinigung ohne Abweichung; Verschlüsselung des Datenträgers nicht belegt, Restrisiko
 angenommen bis 31.03.2027 (Fabian, 20.12.2026). P-B11-06 bestanden; zweiter Faktor befristet
 angenommen bis 31.03.2027 (Fabian, 19.12.2026). Alle Punkte der Prüfliste sind belegt oder
-durch Entscheid gedeckt; Fabians Abnahme bleibt offen. Einzelheiten: [Prüfliste](pruefliste-betrieb.md).
+durch Entscheid gedeckt; Fabian hat die Prüfliste am 20.12.2026 abgenommen. Einzelheiten: [Prüfliste](pruefliste-betrieb.md).
 
 ## Befundübersicht
 
@@ -116,7 +116,7 @@ angenommen. SR-B11-01 ist bis zur Durchsetzung angenommen (Fabian, 19.12.2026) u
 | SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | nachgeprüft, bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026) |
 | SR-A426-01 | Robustheit des Mail-Abrufs | mittel | nachgeprüft, bestanden |
 | SR-A426-02 | Robustheit des Wissenspaket-Imports | tief | nachgeprüft, bestanden |
-| SR-A426-03 | Trennung von Bauen und Ausliefern | mittel | nachgeprüft, bestanden |
+| SR-A426-03 | Trennung von Bauen und Ausliefern | mittel | nachgeprüft, bestanden; unabhängig gemäss Entscheid Fabian vom 20.12.2026 (Behebung und Nachprüfung in getrennten Sessions, Merge durch Fabian) |
 | SR-B6-08 | Rechte im Mail-Eingang | Hinweis | offen, nach dem Start |
 | SR-B6-09 | Zuordnung zugelassener Absender | Hinweis | offen, nach dem Start |
 
@@ -206,7 +206,7 @@ SR-B12-03 ist nachgeprüft, der Betriebsnachweis zu SR-B14-01 erbracht (19.12.20
 | --- | --- |
 | Ein zulässiges Restrisiko mit Datum und Begründung annehmen. | [Spec 13, Requirement 7.6](../../.kiro/specs/13-security-review/requirements.md); [Review, Abschnitt «Weg eines Befunds»](review-2026-12.md) |
 | Fünf Workflow-Entscheide nach dem Start mit je einer Empfehlung vorlegen (Entscheid Fabian, 20.12.2026); kein Gate für das Go. | [Workflow-Patches](../betrieb/workflow-patches.md) |
-| Prüfliste Betrieb abnehmen; alle Punkte sind belegt oder durch Entscheid gedeckt. | [Prüfliste Betrieb](pruefliste-betrieb.md) |
+| Prüfliste Betrieb am 20.12.2026 durch Fabian abgenommen. | [Prüfliste Betrieb](pruefliste-betrieb.md) |
 | Passive ZAP-Baseline am 16.12.2026 vollständig ausgeführt und bewertet; S01 am 20.12.2026 bestanden. | [ZAP-Anleitung](../betrieb/zap-baseline-staging.md) |
 | Restore-Probe auf Stufe B am 20.12.2026 bestanden; A13 durch Entscheid gedeckt. | [Restore-Nachweisentwurf](../abnahme/restore-probe-nachweise.md) |
 | Golden-Lauf vom 18.12.2026 abgenommen (19.12.2026). | [Spec 14, Aufgabe 47.11](../../.kiro/specs/14-qr-rechnung/tasks.md) |
@@ -236,9 +236,7 @@ ist die Grundlage für Fabians Freigabe.
 
 ## Empfehlung
 
-Die Bedingungen der Abnahme nach Requirement 8.2 sind erfüllt oder durch Entscheide Fabians gedeckt. Aus Sicht der Prüfung spricht nach Abnahme der Prüfliste und Freigabe dieses Berichts nichts gegen das Go 31.8. Die befristet angenommenen Restrisiken und die Nacharbeiten bis 31.01.2027 und 31.03.2027 sind in den Abschnitten «Restrisiken» und «Nacharbeiten mit Frist» des [Abschlussberichts](abschlussbericht-2026-12.md) aufgeführt.
+Die Bedingungen der Abnahme nach Requirement 8.2 sind erfüllt oder durch Entscheide Fabians gedeckt. Aus Sicht der Prüfung spricht nach Freigabe dieses Berichts nichts gegen das Go 31.8. Die befristet angenommenen Restrisiken und die Nacharbeiten bis 31.01.2027 und 31.03.2027 sind in den Abschnitten «Restrisiken» und «Nacharbeiten mit Frist» des [Abschlussberichts](abschlussbericht-2026-12.md) aufgeführt.
 
-Die Abnahme der Prüfliste, die Freigabe dieses Berichts und der Entscheid über das Go für
+Die Freigabe dieses Berichts und der Entscheid über das Go für
 echte Belege bleiben offen für Fabian.
-
-44.6 wartet auf Fabians gesonderten Entscheid zu SR-A426-03.

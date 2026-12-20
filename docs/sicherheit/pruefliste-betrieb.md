@@ -1,5 +1,7 @@
 # Prüfliste Betrieb
 
+**Abgenommen durch Fabian am 20.12.2026.**
+
 Diese Liste ist für die Prüfung auf der VPS, im Infra-Repo und gegen Staging bestimmt. Für
 jeden Punkt sind Vorgehen und erwartetes Ergebnis festgehalten. Betriebswerte, Adressen,
 Schlüssel, Zugangsdaten, Mailinhalte und personenbezogene Angaben gehören weder in dieses
@@ -19,8 +21,7 @@ A13: lokale Probe mit synthetischen Daten bestanden (#1644; Nachweis in
 `docs/abnahme/restore-probe-nachweise.md`). Entscheid Fabian 20.12.2026: genügt für das Go.
 Der Weg auf eine neue VPS ist bis 31.01.2027 zu beschreiben; eine Probe auf einer echten
 neuen VPS folgt bis 31.03.2027. B13-P6: Abruf einer Sicherung nur mit dem Notfall-Stick laut
-Fabian am 20.12.2026 erledigt; nicht durch Claude geprüft. Die Abnahme der Prüfliste bleibt
-offen.
+Fabian am 20.12.2026 erledigt; nicht durch Claude geprüft.
 
 ## Prüfbarkeit
 

@@ -2,7 +2,7 @@
 
 ## Zusammenfassung
 
-**Stand 20.12.2026: zur Freigabe durch Fabian.** Alle Bereiche der Priorität 1 (B1 bis B9 ohne öffentlichen Chat, B11 bis B14) sind gelesen und haben eine Abdeckungsnotiz; die Zweitlesungen für B1, B3, B5 und B8 sind erfolgt (Aufgaben 43.1 bis 43.14). Die automatische Analyse (42.6) ist ausgewertet, der Abgleich der Angriffs-Tests nach dem Go-Massstab ist abgeschlossen (44.2), und alle Punkte der Prüfliste Betrieb sind belegt oder durch Entscheid gedeckt (44.4). Offen sind Fabians Abnahme der Prüfliste, die Freigabe dieses Berichts und der Eintrag 44.7. B10 und der öffentliche Chat (Priorität 2) sowie B15 (Priorität 3) folgen vor dem Gate Phase 3.
+**Stand 20.12.2026: zur Freigabe durch Fabian.** Alle Bereiche der Priorität 1 (B1 bis B9 ohne öffentlichen Chat, B11 bis B14) sind gelesen und haben eine Abdeckungsnotiz; die Zweitlesungen für B1, B3, B5 und B8 sind erfolgt (Aufgaben 43.1 bis 43.14). Die automatische Analyse (42.6) ist ausgewertet, der Abgleich der Angriffs-Tests nach dem Go-Massstab ist abgeschlossen (44.2), und Fabian hat die Prüfliste Betrieb am 20.12.2026 abgenommen (44.4). Offen sind die Freigabe dieses Berichts und der Eintrag 44.7. B10 und der öffentliche Chat (Priorität 2) sowie B15 (Priorität 3) folgen vor dem Gate Phase 3.
 
 Die öffentliche Kurzformenliste enthält 132 Einträge: keine kritisch, 7 hoch, 29 mittel, 48 tief und 48 Hinweise. Hoch: alle 7 nachgeprüft. Mittel: 25 nachgeprüft, 1 nachgeprüft mit angenommenem Rest (SR-B13-04) und 3 angenommen (SR-B12-02, SR-B13-03 sowie SR-B11-01 bis zur Durchsetzung). Die zwei Hoch-Befunde des
 Infrastruktur-Reviews sind separat im privaten Register geführt und in diesen Zahlen nicht enthalten;
@@ -11,7 +11,7 @@ Kurzformen und keine Aussage über noch ausstehende Prüfungen.
 
 Entscheid Fabian vom 12.12.2026: **Go Stufe B ohne echte Belege**, erteilt am 18.12.2026. Die Hoch-Befunde sind behoben und nachgeprüft. Echte Belege bleiben bis zur Abnahme 44.7 und zum gesonderten Go 31.8 ausgeschlossen.
 
-Das am 15.12.2026 vermerkte «Go für die Security-Abnahme 44.7» ersetzt die Abnahme nach Requirement 8.2 nicht. Deren Bedingungen sind heute erfüllt oder durch Entscheide gedeckt; es fehlen Fabians Abnahme der Prüfliste und die Freigabe dieses Berichts.
+Das am 15.12.2026 vermerkte «Go für die Security-Abnahme 44.7» ersetzt die Abnahme nach Requirement 8.2 nicht. Deren Bedingungen sind heute erfüllt oder durch Entscheide gedeckt; es fehlt die Freigabe dieses Berichts durch Fabian.
 
 **Entscheide Fabian vom 19.12.2026:** Version 1.0 gilt erst mit der Freigabe für echte
 Belege nach 31.8. SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Restrisiko bis zur Durchsetzung angenommen.
@@ -41,7 +41,7 @@ ohne privaten Probe-Schlüssel; nicht durch Claude geprüft. P-B11-05: Ablage, B
 und Bereinigung ohne Abweichung; Verschlüsselung des Datenträgers nicht belegt, Restrisiko
 angenommen bis 31.03.2027 (Fabian, 20.12.2026). P-B11-06 bestanden; Schutz gegen Durchprobieren im Verwaltungsbereich am 20.12.2026 eingeschaltet und nachgeprüft; zweiter Faktor befristet
 angenommen bis 31.03.2027 (Fabian, 19.12.2026). Sicherung und Restore-Probe vom 20.12.2026 für beide Mandanten bestanden (A09 bis A12); A13 durch Entscheid gedeckt (siehe oben); B13-P6 laut Fabian erledigt, nicht durch Claude geprüft. Alle Punkte der Prüfliste sind belegt oder
-durch Entscheid gedeckt; Fabians Abnahme bleibt offen. Einzelheiten und Nachweise:
+durch Entscheid gedeckt; Fabian hat die Prüfliste am 20.12.2026 abgenommen. Einzelheiten und Nachweise:
 [Prüfliste](pruefliste-betrieb.md).
 
 ## Quellstand
@@ -49,8 +49,8 @@ durch Entscheid gedeckt; Fabians Abnahme bleibt offen. Einzelheiten und Nachweis
 | Gegenstand | Stand |
 | --- | --- |
 | Grundlage der ursprünglichen Bereichslesungen | `357fef3b9d990c5c742ba2767afe775c0bf80be1`, 15.12.2026 |
-| Lesende Betriebsnachprüfung durch Claude | 19.12.2026; Abnahme durch Fabian offen |
-| Lesende Betriebsprüfung | 20.12.2026; A08 und B13-P1 sind gesondert belegt beziehungsweise angenommen. B13-P6 laut Fabian erledigt, nicht durch Claude geprüft; Abnahme durch Fabian offen |
+| Lesende Betriebsnachprüfung durch Claude | 19.12.2026 |
+| Lesende Betriebsprüfung | 20.12.2026; A08 und B13-P1 sind gesondert belegt beziehungsweise angenommen. B13-P6 laut Fabian erledigt, nicht durch Claude geprüft; Prüfliste durch Fabian abgenommen |
 | Einzelne Lesungen und Prüfungen | Unterschiedliche ältere Stände; jeweils in den Abdeckungsnotizen des [Arbeitsberichts](review-2026-12.md) angegeben |
 | Abgleich aller zwischen den Lesungen und dem obigen Stand geänderten Prüfbereiche | Grundlage der Bereichslesungen ist 357fef3b9 (15.12.2026). Alle danach bis zum ausgelieferten Stand 9b7999898 (20.12.2026) geänderten Teile wurden am 20.12.2026 je Prüfbereich B1 bis B15 abgeglichen (Claude): 116 Pull Requests mit Änderungen an Code, Betrieb, Workflows oder Werkzeugen. Für 109 liegt ein unabhängiges Review mit positiver Empfehlung am gemergten Stand vor; die übrigen sieben wurden beim Abgleich durchgesehen. Für die Zeit zwischen den ersten Lesungen (ab 07.12.2026) und dem Basisstand wurde das Vorliegen der Reviews geprüft: 206 Pull Requests, 173 mit positiver Empfehlung am gemergten Stand; von den übrigen wurden 13 nur nach Titel oder Umfang gesehen, vor allem Versionsupdates, Budgetwerte und CI. Keine neuen Befunde ab Stufe tief; zwei neue Hinweise (SR-B6-08, SR-B6-09) werden nach dem Start bearbeitet. Der Abgleich ersetzt weder die Prüfung der Bereiche B10 und B15 noch den externen Penetrationstest. |
 
@@ -68,7 +68,7 @@ Fabians Betriebsprüfung. Ergänzende Massstäbe gelten für API, KI und Plattfo
 Die Erstlesungen B7, B11, B12, B13 und B14 sind durchgeführt und öffentlich erfasst (PR #1258 und
 Vorarbeiten); für SR-B7-Z2 bis Z6 ist keine passende ASVS-Anforderung zugeordnet. B10 und der öffentliche Chat folgen in
 Priorität 2, B15 in Priorität 3. Die automatische Analyse (42.6) ist ausgewertet.
-Die [Betriebsprüfliste](pruefliste-betrieb.md) ist erstellt; alle Punkte sind belegt oder durch Entscheid gedeckt, die Abnahme durch Fabian ist offen; die passive Staging-Baseline ist dokumentiert. Aktive Angriffs-Tests erfolgen
+Die [Betriebsprüfliste](pruefliste-betrieb.md) ist erstellt und am 20.12.2026 durch Fabian abgenommen; alle Punkte sind belegt oder durch Entscheid gedeckt, die passive Staging-Baseline ist dokumentiert. Aktive Angriffs-Tests erfolgen
 nicht mit echten Dokumenten. Betriebswerte und vertrauliche Nachweise gehören nicht in diesen
 Bericht.
 
@@ -219,7 +219,7 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B14-09 | Konfigurationsänderungen im Protokoll | Hinweis | offen |
 | SR-A426-01 | Robustheit des Mail-Abrufs | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden |
 | SR-A426-02 | Robustheit des Wissenspaket-Imports | tief | nachgeprüft am 20.12.2026 (Claude), bestanden |
-| SR-A426-03 | Trennung von Bauen und Ausliefern | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden |
+| SR-A426-03 | Trennung von Bauen und Ausliefern | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden; unabhängig gemäss Entscheid Fabian vom 20.12.2026 (Behebung und Nachprüfung in getrennten Sessions, Merge durch Fabian) |
 
 ## ASVS-Abdeckung
 
@@ -320,13 +320,10 @@ Die Annahme eines Befunds erfordert Fabians Entscheid mit Datum und Begründung.
 
 ## Empfehlung für das Go/No-go
 
-**Empfehlung:** Die Bedingungen der Abnahme nach Requirement 8.2 sind erfüllt oder durch Entscheide Fabians gedeckt. Aus Sicht der Prüfung spricht nach Abnahme der Prüfliste und Freigabe dieses Berichts nichts gegen das Go 31.8. Die befristet angenommenen Restrisiken und die Nacharbeiten bis 31.01.2027 und 31.03.2027 sind in den Abschnitten «Restrisiken» und «Nacharbeiten mit Frist» aufgeführt.
+**Empfehlung:** Die Bedingungen der Abnahme nach Requirement 8.2 sind erfüllt oder durch Entscheide Fabians gedeckt. Aus Sicht der Prüfung spricht nach Freigabe dieses Berichts nichts gegen das Go 31.8. Die befristet angenommenen Restrisiken und die Nacharbeiten bis 31.01.2027 und 31.03.2027 sind in den Abschnitten «Restrisiken» und «Nacharbeiten mit Frist» aufgeführt.
 
 ## Vor der Freigabe offen
 
-- Abnahme der Prüfliste Betrieb durch Fabian (44.4).
 - Freigabe dieses Berichts und Eintrag 44.7 im Go/No-go (Fabian).
-
-44.6 wartet auf Fabians gesonderten Entscheid zu SR-A426-03.
 
 Nicht Teil dieser Abnahme, aber vor echten Belegen nötig: die übrigen Punkte der [Checkliste](../betrieb/start-echtbelege.md), darunter Spec 01, Req 16.18, und Fabians gesonderter Entscheid 31.8.
