@@ -12,7 +12,17 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools/restore_uebung.sh"
 IMAGE_SCRIPT = ROOT / "tools/restore_uebung_images.sh"
-DOCKER_CONFIG = '{"name":"archiv-restore-uebung","networks":{"intern":{"internal":true}},"services":{"db":{"image":"test-db","labels":{"ch.urinet.restore-uebung":"__MARK__"}}}}'
+DOCKER_CONFIG = json.dumps({
+    "name": "archiv-restore-uebung",
+    "networks": {"intern": {"internal": True}},
+    "services": {
+        name: {"image": image, "labels": {"ch.urinet.restore-uebung": "__MARK__"}}
+        for name, image in (
+            ("db", "test-db"), ("minio", "test-minio"),
+            ("restore", "test-api"), ("keycloak", "test-keycloak"),
+        )
+    },
+})
 
 
 class RestoreUebungTest(unittest.TestCase):
@@ -46,13 +56,15 @@ class RestoreUebungTest(unittest.TestCase):
             "[ ! -f \"$(dirname \"$0\")/leftover-volume\" ] || printf 'volume-id\\n' ;;\n"
             "  *'network ls -q --filter label=ch.urinet.restore-uebung='*) "
             "[ \"${DOCKER_LEFTOVER_NETWORK:-}\" != 1 ] || printf 'network-id\\n' ;;\n"
-            "  *' config --format json') printf '%s\\n' '" + DOCKER_CONFIG + "' | sed \"s/__MARK__/$ARCHIV_RESTORE_MARKIERUNG/\" ;;\n"
+            "  *' config --format json') printf '%s\\n' '" + DOCKER_CONFIG + "' | sed \"s/__MARK__/$ARCHIV_RESTORE_MARKIERUNG/g\" ;;\n"
             "  'run --rm --pull never --network none '*) [ ! -f \"$(dirname \"$0\")/mount-fail\" ] ;;\n"
             "  *' down --volumes --remove-orphans') ;;\n"
             "  'image inspect archiv:restore-roundtrip-archiv-restore-uebung') exit 1 ;;\n"
             "  'image inspect archiv:restore-roundtrip-kc-archiv-restore-uebung') "
             "[ \"${DOCKER_OCCUPIED_KEYCLOAK:-}\" = 1 ] ;;\n"
             "  'image inspect archiv:source-api'|'image inspect archiv:source-keycloak') ;;\n"
+            "  'image inspect test-db'|'image inspect test-minio'|'image inspect test-api'|'image inspect test-keycloak') "
+            "[ ! -f \"$(dirname \"$0\")/missing-$3\" ] ;;\n"
             "  'image tag '*) ;;\n"
             "  'image save --output '*) cp \"$MOCK_IMAGE_ARCHIVE\" \"$4\" ;;\n"
             "  'image load --input '*) test -s \"${4}\" ;;\n"
@@ -181,6 +193,23 @@ class RestoreUebungTest(unittest.TestCase):
         self.assertIn("Gib den Ordner in Docker frei", ergebnis.stderr)
         self.assertFalse(self.arbeit.exists())
 
+    def test_fehlende_images_vor_der_pfadpruefung_melden(self):
+        (self.bin / "mount-fail").touch()
+        for image, schritt in (("test-db", "docker-pull"), ("test-minio", "docker-pull"),
+                               ("test-api", "laden"), ("test-keycloak", "laden")):
+            with self.subTest(image=image):
+                marker = self.bin / f"missing-{image}"
+                marker.touch()
+                try:
+                    ergebnis = self.vorbereiten()
+                    self.assertEqual(ergebnis.returncode, 1)
+                    self.assertIn(image, ergebnis.stderr)
+                    self.assertIn(schritt, ergebnis.stderr)
+                    self.assertNotIn("Gib den Ordner in Docker frei", ergebnis.stderr)
+                    self.assertFalse(self.arbeit.exists())
+                finally:
+                    marker.unlink()
+
     def test_fehlender_klartext_wird_vorbereitung_sicher_abgelehnt(self):
         (self.cleartext / "keycloak.dump").unlink()
         ergebnis = self.vorbereiten()
@@ -214,6 +243,67 @@ class RestoreUebungTest(unittest.TestCase):
         self.assertFalse(self.arbeit.exists())
         self.assertFalse(lock.exists())
 
+    def test_aufraeumen_vor_geschriebenem_projekt(self):
+        mkdir = self.bin / "mkdir"
+        mkdir.write_text(
+            '#!/bin/sh\n/bin/mkdir "$@" || exit $?\n'
+            f'[ "$4" != "{self.arbeit}" ] || kill -KILL "$PPID"\n',
+            encoding="utf-8",
+        )
+        mkdir.chmod(0o755)
+        ergebnis = self.vorbereiten()
+        self.assertNotEqual(ergebnis.returncode, 0)
+        mkdir.unlink()
+        lock = ROOT / ".restore-uebung.lock"
+        self.assertTrue(lock.is_dir())
+        self.assertTrue(self.arbeit.is_dir())
+        self.assertFalse((self.arbeit / ".projekt").exists())
+        fremd = self.arbeit / "fremd"
+        fremd.write_text("unberührt", encoding="utf-8")
+        ergebnis = self.aufruf("aufraeumen", self.arbeit)
+        self.assertEqual(ergebnis.returncode, 1)
+        self.assertIn(str(fremd), ergebnis.stderr)
+        self.assertTrue(lock.exists())
+        self.assertEqual(fremd.read_text(encoding="utf-8"), "unberührt")
+        fremd.unlink()
+        ergebnis = self.aufruf("aufraeumen", self.arbeit)
+        self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+        self.assertFalse(self.arbeit.exists())
+        self.assertFalse(lock.exists())
+
+    def test_aufraeumen_vor_geschriebenem_projekt_auch_bei_leerer_datei(self):
+        for markierung, projekt in (("", None), ("a" * 64, ""), ("a" * 64, "archiv-restore")):
+            with self.subTest(markierung=markierung, projekt=projekt):
+                lock = ROOT / ".restore-uebung.lock"
+                lock.mkdir()
+                (lock / "markierung").write_text("a" * 64 + "\n", encoding="ascii")
+                (lock / "arbeitsverzeichnis").write_text(f"{self.arbeit}\n", encoding="utf-8")
+                (lock / "projekt").write_text("archiv-restore-uebung\n", encoding="ascii")
+                self.arbeit.mkdir()
+                (self.arbeit / ".restore-uebung").write_text(markierung, encoding="ascii")
+                if projekt is not None:
+                    (self.arbeit / ".projekt").write_text(projekt, encoding="ascii")
+                ergebnis = self.aufruf("aufraeumen", self.arbeit)
+                self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+                self.assertFalse(self.arbeit.exists())
+                self.assertFalse(lock.exists())
+
+    def test_aufraeumen_entfernt_finder_datei_aber_keine_unbekannte_datei(self):
+        ergebnis = self.vorbereiten()
+        self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+        (self.arbeit / ".DS_Store").touch()
+        fremd = self.arbeit / "fremd"
+        fremd.write_text("unberührt", encoding="utf-8")
+        ergebnis = self.aufruf("aufraeumen", self.arbeit)
+        self.assertEqual(ergebnis.returncode, 1)
+        self.assertIn(str(fremd), ergebnis.stderr)
+        self.assertEqual(fremd.read_text(encoding="utf-8"), "unberührt")
+        self.assertTrue((ROOT / ".restore-uebung.lock").exists())
+        fremd.unlink()
+        ergebnis = self.aufruf("aufraeumen", self.arbeit)
+        self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+        self.assertFalse(self.arbeit.exists())
+
     def test_aufraeumen_meldet_keinen_erfolg_mit_markiertem_rest(self):
         ergebnis = self.vorbereiten()
         self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
@@ -234,9 +324,19 @@ class RestoreUebungTest(unittest.TestCase):
         ergebnis = self.vorbereiten()
         self.assertEqual(ergebnis.returncode, 1)
         self.assertIn("OpenSSL unterstützt Ed25519 nicht", ergebnis.stderr)
-        self.assertIn("Installiere oder aktualisiere OpenSSL 3", ergebnis.stderr)
+        self.assertIn("OpenSSL 3 installieren und prüfen", ergebnis.stderr)
+        anleitung = (ROOT / "docs/betrieb/restore-uebung.md").read_text(encoding="utf-8")
+        self.assertIn("/opt/homebrew/bin/brew install openssl@3", anleitung)
+        self.assertIn('export PATH="/opt/homebrew/opt/openssl@3/bin:$PATH"', anleitung)
+        self.assertIn("openssl genpkey -algorithm Ed25519", anleitung)
         self.assertFalse(self.arbeit.exists())
         self.assertFalse((ROOT / ".restore-uebung.lock").exists())
+
+    def test_anleitung_nennt_schreibgeschuetzte_sammlung_beim_aufraeumen(self):
+        anleitung = (ROOT / "docs/betrieb/restore-uebung.md").read_text(encoding="utf-8")
+        aufraeumen = anleitung.split("## Aufräumen\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("`sammlung/`", aufraeumen)
+        self.assertIn("schreibgeschützt", aufraeumen)
 
     def test_aufraeumen_verweigert_fremdes_verzeichnis(self):
         self.arbeit.mkdir()

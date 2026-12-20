@@ -18,8 +18,35 @@ Sie startet nur ein eigenes Docker-Projekt ohne öffentlich erreichbare Netzwerk
 Container und deren Daten werden nicht verwendet oder entfernt.
 
 Vor der Vorbereitung prüft das Werkzeug, ob das lokale OpenSSL Ed25519-Schlüssel verarbeiten kann.
-Fehlt die Unterstützung, installiere oder aktualisiere OpenSSL 3 und stelle es im `PATH` vor LibreSSL;
-starte die Vorbereitung danach erneut.
+Fehlt die Unterstützung, folge dem nächsten Abschnitt.
+
+## OpenSSL 3 installieren und prüfen
+
+Installiere zuerst Homebrew gemäss der Anleitung auf <https://brew.sh/>. Öffne danach ein
+Terminal. Auf einem Mac mit Apple-Chip führe diese beiden Befehle einzeln aus:
+
+```sh
+/opt/homebrew/bin/brew install openssl@3
+export PATH="/opt/homebrew/opt/openssl@3/bin:$PATH"
+```
+
+Auf einem Intel-Mac lauten sie stattdessen:
+
+```sh
+/usr/local/bin/brew install openssl@3
+export PATH="/usr/local/opt/openssl@3/bin:$PATH"
+```
+
+Prüfe im selben Terminal, ob OpenSSL 3 verwendet wird und Ed25519 funktioniert:
+
+```sh
+openssl version
+openssl genpkey -algorithm Ed25519 -out /dev/null && echo 'Ed25519 funktioniert'
+```
+
+Die erste Ausgabe muss mit `OpenSSL 3.` beginnen, die zweite `Ed25519 funktioniert` melden.
+Führe die Vorbereitung im selben Terminal erneut aus; in einem neuen Terminal ist der
+`export`-Befehl erneut nötig.
 
 ## Künstliche Sicherung erstellen
 
@@ -93,8 +120,31 @@ Nach einer erfolgreichen Prüfung oder einem Fehlerfall den zugehörigen Arbeits
 `aufraeumen` entfernen. Das löscht nur Ressourcen, die zu dieser Übung gehören, sowie deren
 Wegwerf-Zugangsdaten. Die künstliche Sammlung und lokale Images bleiben erhalten. Entferne sie
 erst, wenn du sie nicht mehr brauchst, und lösche ausschliesslich die eigens dafür angelegten
-Ordner beziehungsweise Images. Die Ordner `lauf/` und `klartext/` sind schreibgeschützt;
+Ordner beziehungsweise Images. Die Ordner `lauf/`, `klartext/` und `sammlung/` sind schreibgeschützt;
 vor ihrem Löschen die Schreibrechte für die eigenen Ordner wiederherstellen.
+
+### Unterbrochene Vorbereitung
+
+Führe zunächst `aufraeumen` mit dem ursprünglichen Arbeitsordner und Projektnamen aus. War die
+Unterbrechung unmittelbar nach dem Anlegen der Sperre, kann deren Beschriftung noch fehlen.
+Nur wenn sicher keine Restore-Übung mehr läuft und der ursprüngliche Arbeitsordner noch nicht
+existiert, prüfe im Repository-Ordner:
+
+```sh
+ls -la .restore-uebung.lock
+```
+
+Enthält die Sperre ausschliesslich die Dateien `markierung`, `arbeitsverzeichnis` und `projekt`
+oder ist sie leer, und zeigt eine vorhandene Datei `arbeitsverzeichnis` auf den ursprünglichen
+Arbeitsordner, entferne diese Dateien und danach den leeren Sperrordner:
+
+```sh
+rm -f -- .restore-uebung.lock/markierung .restore-uebung.lock/arbeitsverzeichnis .restore-uebung.lock/projekt
+rmdir -- .restore-uebung.lock
+```
+
+Bei anderen Dateien, einem abweichenden Pfad oder einem bereits vorhandenen Arbeitsordner nichts
+von Hand entfernen; die Zuordnung muss zuerst geklärt werden.
 
 ## Mit entschlüsselter Sicherung üben (Stufe B)
 
@@ -106,7 +156,7 @@ Die Übung vergleicht den Manifest-Schlüssel mit `docs/manifest-schluessel.pub.
 stoppt die Vorbereitung.
 
 Für diesen Teil brauchst du Docker mit Compose, Python 3 und OpenSSL 3 oder neuer mit
-Ed25519-Unterstützung sowie den ausgewählten Lauf, den Klartextordner und die unten
+Ed25519-Unterstützung (siehe «OpenSSL 3 installieren und prüfen») sowie den ausgewählten Lauf, den Klartextordner und die unten
 beschriebenen Image-Dateien. Maven und Java sind nur auf dem Mac zum Erstellen der Images nötig.
 
 ### Images bereitstellen
