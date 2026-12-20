@@ -136,7 +136,7 @@ für SR-B5-01 und SR-B8-01 vom öffentlichen Nachprüfungsstand
 ab; bei SR-B8-01 auch die Stufe. Bis Review/Zweitlesung die Register nachgeführt
 und abgeglichen hat, bleiben diese Abweichungen für die Abnahme offen; bei der Stufe
 gilt vorsorglich `hoch`. Ein offener Aufgabenhaken widerruft nicht den belegten
-Teilnachweis. Der betriebliche Nachweis zu SR-B5-01 bleibt im Rahmen der
+Teilnachweis; die Aufgaben 46.40 und 46.101 sind abgeschlossen. Der betriebliche Nachweis zu SR-B5-01 bleibt im Rahmen der
 [Prüfliste Betrieb](pruefliste-betrieb.md) offen.
 
 Die folgenden Zeilen sind bereits in der obigen Registerzählung enthalten und

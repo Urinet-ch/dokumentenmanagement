@@ -319,6 +319,7 @@ echte Dokumente; Fabian entscheidet über Abnahme und spätere Freigaben.
 
 Fabians ausdrückliche Freigabe dieses Berichts und die Abnahme 44.7
 stehen aus.
+Für die Abnahme gelten die Voraussetzungen nach Spec 13, Aufgaben 44.2 und 44.4 bis 44.7.
 
 ## Vor der Freigabe noch offen
 

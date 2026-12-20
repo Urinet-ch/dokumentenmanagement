@@ -107,17 +107,78 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
    Proxy-Netz separat mit den privaten Angaben und der neuen VPS vergleichen. Quellen: [Vorflug](betrieb/vorflug.md),
    [Deploy-Environment](betrieb/deploy-environment.md) und
    [Schlüsselrotation](geheimnisse-rotieren.md).
-5. **Abgeschotteten Zielstand bereitstellen – ausdrücklich offen.** Der einzige dokumentierte
-   App-Deploy ist `.github/workflows/infomaniak-deploy.yml`; er ist ein regulärer Produktionsdeploy, kein
-   Restore-Modus. Es gibt hier weder einen Workflow-Eingang, der eine leere neue VPS sicher bis zu einem
-   abgeschotteten Restore-Ziel vorbereitet, noch einen belegten Befehl zum Anhalten der neuen Eingänge bis
-   zum Restore. **Befehl:** keinen ausführen. **Danach:** noch kein Ziel für Produktivdaten.
-   **Abweichung:** An dieser Stelle zwingend stoppen und den fehlenden, fachkundig geprüften
-   Wiederaufbauweg herstellen lassen. Nicht den regulären Deploy-Workflow als Ersatz auslösen und kein
-   `docker compose up` auf einer VPS ausführen. Die lokale Restore-Übung ist ausschliesslich ein Test;
-   sie ersetzt den fehlenden Wiederaufbauweg nicht. Quelle: `.github/workflows/infomaniak-deploy.yml`,
-   `deploy/infomaniak/compose.yml`, [Deploy-Rückweg](betrieb/deploy-rollback.md) und
-   [lokale Wiederherstellungsübung](betrieb/restore-uebung.md).
+5. **Abgeschottetes Ziel lokal üben – fachkundige Hilfe.** Die folgenden Befehle laufen ausschliesslich
+   auf einem Mac mit synthetischen Daten. Sie stellen Datenbanken, Realm und Buckets in einem eigenen
+   isolierten Übungsprojekt wieder her und prüfen die gestartete Übungs-API. Das Ziel verwendet
+   `deploy/backup/restore-uebung-ziel.yml`, Wegwerf-Zugänge und Probe-Einstellungen; es ist kein
+   produktiver Zielstand. Voraussetzungen und Grenzen stehen in der
+   [lokalen Wiederherstellungsübung](betrieb/restore-uebung.md).
+
+   1. **Vorbereiten:** Docker, Compose, Maven, Java, Python 3, OpenSSL und `age` sowie die lokal vorhandenen
+      Images gemäss Übungsanleitung prüfen. Einen neuen geschützten Ordner und darin `tmp` anlegen;
+      `DATEN` auf dessen absoluten Pfad setzen. Einen neuen Projektnamen und zwei bisher nicht belegte
+      Image-Tags wählen:
+
+      ```sh
+      DATEN='<absoluter Pfad zu einem neuen Ordner>'
+      test ! -e "$DATEN" && mkdir -p "$DATEN/tmp"
+      ```
+
+      **Prüfpunkt:** Alle Voraussetzungen sind vorhanden; fehlt ein Image, als Vorbedingungslücke
+      festhalten und nicht fortfahren.
+   2. **Synthetische Sicherung erzeugen:** Im Repository die Werte in spitzen Klammern durch den neuen
+      Projektnamen und die beiden neuen Image-Tags ersetzen und ausführen:
+
+      ```sh
+      ARCHIV_RESTORE_MANDANTEN='urinet vhf-gsk' \
+      TMPDIR="$DATEN/tmp" \
+      ARCHIV_RESTORE_PROBE_EXPORT_DIR="$DATEN/quelle" \
+      ARCHIV_RESTORE_UEBUNG_PROJEKT='<projektname>' \
+      ARCHIV_RESTORE_PROBE_API_IMAGE='<neues-api-image-tag>' \
+      ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE='<neues-keycloak-image-tag>' \
+      bash deploy/backup/restore-uebung-lokal.sh
+      ```
+
+      **Prüfpunkt:** Exit `0` und «Fixture-Erzeugung für den lokalen Ende-zu-Ende-Lauf abgeschlossen»;
+      `quelle/lauf`, `quelle/klartext` und `quelle/images` sind vorhanden. Bei Fehler nicht fortfahren.
+   3. **Ziel vorbereiten:** Denselben Projektnamen einsetzen; das Arbeitsverzeichnis ist noch nicht
+      vorhanden.
+
+      ```sh
+      PROJEKT='<projektname>'
+      ARBEIT="$DATEN/arbeit"
+      ARCHIV_RESTORE_UEBUNG_PROJEKT="$PROJEKT" bash tools/restore_uebung.sh vorbereiten "$ARBEIT" "$DATEN/quelle/lauf" "$DATEN/quelle/klartext" A
+      ```
+
+      **Prüfpunkt:** Exit `0` und «Vorbereitung abgeschlossen.»; das Skript prüft Sammlung, Images und
+      Abschottung. Bei Fehler nicht einspielen.
+   4. **Einspielen:**
+
+      ```sh
+      ARCHIV_RESTORE_UEBUNG_PROJEKT="$PROJEKT" bash tools/restore_uebung.sh einspielen "$ARBEIT"
+      ```
+
+      **Prüfpunkt:** Exit `0` und «Einspielen abgeschlossen; die gesonderte Prüfung steht noch aus.»
+      Bei Fehler nicht prüfen, sondern gemäss Übungsanleitung aufräumen und die Ursache klären.
+   5. **Prüfen und aufräumen:** Am selben Tag prüfen; nur bei Exit `0` und `BESTANDEN` ist die lokale
+      Übung bestanden. Nach erfolgreicher Vorbereitung das eigene Projekt aufräumen, auch wenn Einspielen
+      oder Prüfung fehlschlägt:
+
+      ```sh
+      ARCHIV_RESTORE_UEBUNG_PROJEKT="$PROJEKT" bash tools/restore_uebung.sh pruefen "$ARBEIT"
+      ARCHIV_RESTORE_UEBUNG_PROJEKT="$PROJEKT" bash tools/restore_uebung.sh aufraeumen "$ARBEIT"
+      ```
+
+      **Prüfpunkt:** Die Prüfung meldet `BESTANDEN`; das Aufräumen meldet «Übungsdaten entfernt.»
+      Ein Fehler oder eine unterbrochene Vorbereitung wird nach der Übungsanleitung behandelt.
+
+   **Grenze:** Der Abruf aus der Zweitkopie, die Einrichtung und Abschottung auf einer neuen VPS, der
+   produktive Restore und der Übergang zum freigegebenen Workflow-Deploy sind damit nicht geprobt.
+   Es gibt keinen freigegebenen Workflow-Eingang für diesen Übergang. Für Produktivdaten hier stoppen
+   und fachkundige Hilfe beiziehen; weder den regulären Deploy als Restore-Ersatz auslösen noch Compose
+   von Hand auf einer VPS starten. Die folgenden Schritte beschreiben weitere Voraussetzungen, sind aber
+   keine Freigabe zur Fortsetzung. Ergebnis der lokalen Übung:
+   [Restore-Nachweise](abnahme/restore-probe-nachweise.md).
 6. **Sicherungsstand beziehen – Notfallkontakt, abhängig vom Ausfallort.** Ist die ursprüngliche VPS noch
    verfügbar, kann der archivierte VPS-Abrufweg die dort vollständigen Läufe auflisten und ein Laufarchiv
    ausgeben. **Befehle** (privaten Abholschlüssel, Ziel und Lauf-ID ausschliesslich aus dem privaten

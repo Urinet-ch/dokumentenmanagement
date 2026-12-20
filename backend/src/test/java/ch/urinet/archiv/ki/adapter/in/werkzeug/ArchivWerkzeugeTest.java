@@ -15,6 +15,8 @@ import ch.urinet.archiv.ki.application.chat.WerkzeugKontext;
 import ch.urinet.archiv.ki.application.chat.WerkzeugKontextRegister;
 import ch.urinet.archiv.ki.application.chat.Werkzeuglauf;
 import ch.urinet.archiv.ki.application.chat.WerkzeugTransaktion;
+import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicherKontextRegister;
+import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheWerkzeuglauf;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
@@ -34,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -164,6 +167,32 @@ class ArchivWerkzeugeTest {
     }
 
     @Test
+    void werkzeugfehlerNennenDenGrundOhneEingabewerteImLog() {
+        ArchivWerkzeuge archiv = werkzeuge();
+        register.festhalten("lauf", kontext());
+        OeffentlicheWerkzeuge oeffentlich = new OeffentlicheWerkzeuge(
+                new OeffentlicheWerkzeuglauf(new OeffentlicherKontextRegister(), null), null, new ObjectMapper());
+        Logger archivLog = Logger.getLogger(ArchivWerkzeuge.class.getName());
+        Logger oeffentlichLog = Logger.getLogger(OeffentlicheWerkzeuge.class.getName());
+        Level archivAlt = archivLog.getLevel();
+        Level oeffentlichAlt = oeffentlichLog.getLevel();
+        archivLog.setLevel(Level.FINE);
+        oeffentlichLog.setLevel(Level.FINE);
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            String eingabe = "synthetischerEingabewert" + "x".repeat(200);
+            assertThat(archiv.dokumenteSuchen("lauf", eingabe, null, null, null, null, null, null))
+                    .isEqualTo(fehler("frage"));
+            assertThat(oeffentlich.dokumenteSuchen("lauf", eingabe, null, null))
+                    .isEqualTo("{\"fehler\":\"kein Kontext\"}");
+            assertThat(log.volltext()).contains("ungültiger Parameter: frage", "kein Kontext")
+                    .doesNotContain("synthetischerEingabewert");
+        } finally {
+            archivLog.setLevel(archivAlt);
+            oeffentlichLog.setLevel(oeffentlichAlt);
+        }
+    }
+
+    @Test
     void ungueltigeFinanzparameterSindFehlerOhneWert() {
         ArchivWerkzeuge werkzeuge = werkzeuge();
         register.festhalten("lauf", kontext());
@@ -207,10 +236,16 @@ class ArchivWerkzeugeTest {
                 new OffenePostenAbfrage(null, null, null, null), new KennzahlAbfrage(null, null, null, null), steuer);
         register.festhalten("lauf", kontext());
 
+        Logger logger = Logger.getLogger(ArchivWerkzeuge.class.getName());
+        Level alt = logger.getLevel();
+        logger.setLevel(Level.FINE);
         try (LogMitschnitt log = LogMitschnitt.starten()) {
             assertThat(werkzeuge.steuerUebersicht("lauf", 2026, null))
                     .isEqualTo("{\"fehler\":\"Werkzeug nicht verfügbar\"}");
             assertThat(log.eintraege()).noneMatch(e -> e.getLevel().intValue() >= Level.SEVERE.intValue());
+            assertThat(log.volltext()).contains("Werkzeug nicht verfügbar");
+        } finally {
+            logger.setLevel(alt);
         }
     }
 
