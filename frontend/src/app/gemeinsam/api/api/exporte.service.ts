@@ -95,7 +95,7 @@ export class ExporteService extends BaseService {
 
     /**
      * Jahresexport herunterladen
-     * Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und der aktuellen Jahresfreigabe. Widerrufene oder nicht sichtbare Exporte ergeben 403; fehlende oder abgelaufene Exporte 404.
+     * Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und der aktuellen Jahresfreigabe. Rollen ohne Exportrecht erhalten 403; widerrufene, nicht sichtbare, fehlende oder abgelaufene Exporte 404.
      * @endpoint get /api/v1/exporte/{id}/datei
      * @param id 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -144,7 +144,7 @@ export class ExporteService extends BaseService {
 
     /**
      * Jahresexport abrufen
-     * Bei einem fertigen Export mit der vorsignierten Adresse des ZIP, gültig bis 24 Stunden nach der Fertigstellung (Req 7.2); jede ausgegebene Adresse protokolliert HERUNTERLADEN. Nur inhaber und treuhaender, sonst 403 NICHT_ERLAUBT; unbekannt → 404 NICHT_GEFUNDEN.
+     * Bei einem fertigen Export mit der vorsignierten Adresse des ZIP, gültig bis 24 Stunden nach der Fertigstellung (Req 7.2); jede ausgegebene Adresse protokolliert HERUNTERLADEN. Nur inhaber und treuhaender, sonst 403 NICHT_ERLAUBT; unbekannt oder nicht sichtbar → 404 NICHT_GEFUNDEN.
      * @endpoint get /api/v1/exporte/{id}
      * @param id 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

@@ -13,7 +13,9 @@ import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Bekannt;
 import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Datei;
 import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort.Pruefdokument;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Bestand;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintraege;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintrag;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Fenster;
@@ -75,6 +77,8 @@ class PrueflaufHandlerTest {
 
     private final List<String> verlaengert = new ArrayList<>();
     private final List<UUID> mails = new ArrayList<>();
+    private final List<Zaehler> mailZaehler = new ArrayList<>();
+    private final List<List<Abweichung>> mailAbweichungen = new ArrayList<>();
     /** Ausnahme, die {@code pruefen} für diesen Schlüssel wirft. */
     private final Map<String, RuntimeException> fehler = new HashMap<>();
     /** abweichende Sperre je Schlüssel; sonst läuft die Sperre in 2 Stunden ab */
@@ -97,6 +101,7 @@ class PrueflaufHandlerTest {
     private Optional<LocalDate> fehlendesNeuestesManifest = Optional.empty();
     /** abweichender Inhalt je Datum; sonst enthält das Manifest jede Datei der Testdokumente mit {@link #SHA} */
     private final Map<LocalDate, Manifest> manifestInhalt = new HashMap<>();
+    private Optional<Map<Eintrag, Bestand>> bestandOverride = Optional.empty();
     /** Ausnahme, die {@code lesen} für dieses Datum wirft. */
     private final Map<LocalDate, RuntimeException> manifestFehler = new HashMap<>();
     private final List<LocalDate> manifestGelesen = new ArrayList<>();
@@ -133,6 +138,49 @@ class PrueflaufHandlerTest {
         assertThat(verlaengert).isEmpty();
         assertThat(mails).isEmpty();
         assertThat(speicher.lauf.teil()).isZero();
+    }
+
+    @Test
+    void manuellerProduktivlaufSpeichertErgebnisUndBenachrichtigt() throws Exception {
+        Speicher speicher = new Speicher(Stufe.B);
+        var ergebnis = handler(speicher).manuell(MANDANT);
+
+        assertThat(speicher.lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(speicher.lauf.zaehler()).isEqualTo(ergebnis.zaehler());
+        assertThat(speicher.abweichungen).extracting(Abweichung::art).contains(Art.FREMDE_VERSION);
+        assertThat(mails).containsExactly(ergebnis.laufId());
+        assertThat(verlaengert).isNotEmpty();
+    }
+
+    @Test
+    void manuellerLaufProtokolliertPrueffehlerUndUnbrauchbaresManifest() throws Exception {
+        Speicher speicher = new Speicher(Stufe.B, 2);
+        fehler.put(SCHLUESSEL, new IllegalStateException("geheimer Testwert",
+                new IllegalArgumentException("weiterer Testwert")));
+        manifestInhalt.put(MANIFEST_DATUM, new Unbrauchbar(MANIFEST_DATUM, "synthetisch unbrauchbar"));
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            var ergebnis = handler(speicher).manuell(MANDANT);
+
+            assertThat(ergebnis.prueffehler()).isTrue();
+            assertThat(log.volltext()).contains(ergebnis.laufId().toString(), SCHLUESSEL,
+                    "java.lang.IllegalStateException <- java.lang.IllegalArgumentException",
+                    "synthetisch unbrauchbar");
+            assertThat(log.volltext()).doesNotContain("geheimer Testwert", "weiterer Testwert");
+        }
+    }
+
+    @Test
+    void probeProtokolliertWeiterhinNurKennungenBeiPrueffehlern() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        fehler.put(SCHLUESSEL, new IllegalStateException("synthetisch"));
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            var ergebnis = handler(speicher).probe(MANDANT);
+            assertThat(ergebnis.prueffehler()).isTrue();
+            assertThat(log.volltext()).contains("Prüfung fehlgeschlagen")
+                    .doesNotContain(SCHLUESSEL, "java.lang.IllegalStateException", "synthetisch");
+        }
     }
 
     @Test
@@ -507,6 +555,52 @@ class PrueflaufHandlerTest {
         assertThat(verlaengert).hasSize(1);
     }
 
+    @Test
+    void abschlussNachFehlgeschlagenerBefundlesungWirdEinmalGemeldet() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        PrueflaufHandler handler = handler(speicher);
+        bisLetzterTeil(handler, speicher);
+        int teil = speicher.lauf.teil() + 1;
+        speicher.befundLesefehler = true;
+
+        assertThatThrownBy(() -> handler.ausfuehren(auftrag(speicher.lauf.id(), teil)))
+                .isInstanceOf(IllegalStateException.class).hasMessage("Befunde nicht lesbar");
+        assertThat(mails).isEmpty();
+        speicher.befundLesefehler = false;
+        handler.ausfuehren(auftrag(speicher.lauf.id(), teil, 1));
+        handler.ausfuehren(auftrag(speicher.lauf.id(), teil, 1));
+        handler.nachLetztemFehlversuch(auftrag(speicher.lauf.id(), teil, 3), UUID.randomUUID());
+
+        assertThat(speicher.lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(mails).containsExactly(speicher.lauf.id());
+        assertThat(mailZaehler).containsExactly(speicher.lauf.zaehler());
+        assertThat(mailAbweichungen).containsExactly(speicher.abweichungen);
+        assertThat(abbrueche).isEmpty();
+    }
+
+    @Test
+    void nachLetztemFehlversuchKannDieAbbruchmeldungNachgeholtWerden() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        PrueflaufHandler handler = handler(speicher);
+        bisLetzterTeil(handler, speicher);
+        int teil = speicher.lauf.teil() + 1;
+        Auftrag auftrag = auftrag(speicher.lauf.id(), teil, 3);
+        UUID fehlerId = UUID.randomUUID();
+        speicher.befundLesefehler = true;
+
+        assertThatThrownBy(() -> handler.ausfuehren(auftrag)).hasMessage("Befunde nicht lesbar");
+        assertThatThrownBy(() -> handler.nachLetztemFehlversuch(auftrag, fehlerId))
+                .hasMessage("Befunde nicht lesbar");
+        speicher.befundLesefehler = false;
+        handler.nachLetztemFehlversuch(auftrag, fehlerId);
+
+        assertThat(speicher.lauf.stand().phase()).isNotEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(abbruchZaehler).containsExactly(speicher.lauf.zaehler());
+        assertThat(abbruchAbweichungen).containsExactlyElementsOf(speicher.abweichungen);
+        assertThat(abbrueche).hasSize(1);
+        assertThat(mails).isEmpty();
+    }
+
     /** Endgültig gescheiterter Teil (Req 15.5): Mail an den Inhaber nur mit IDs (Req 16.7), ohne Abweichungen keine. */
     @Test
     void nachDemLetztenFehlversuchErhaeltDerInhaberEineMeldung() throws Exception {
@@ -637,6 +731,70 @@ class PrueflaufHandlerTest {
         lauf(handler(speicher), speicher);
 
         assertThat(speicher.abweichungen).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void ablageortAusserhalbArchivWirdAuchOhneManifestEintragGemeldet() throws Exception {
+        UUID weiteresDokument = UUID.randomUUID();
+        Eintrag normal = new Eintrag(DOKUMENT, "original", 1);
+        Eintrag abweichend = new Eintrag(weiteresDokument, "original", 1);
+        String abweichenderSchluessel = "eingang/2026/" + weiteresDokument + "/1-original.pdf";
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        bestandOverride = Optional.of(Map.of(
+                normal, new Bestand(SHA, Optional.of(SCHLUESSEL)),
+                abweichend, new Bestand(SHA, Optional.of(abweichenderSchluessel))));
+        manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM, Map.of(normal, SHA)));
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG,
+                Optional.of(weiteresDokument), abweichenderSchluessel, Optional.empty()));
+        assertThat(speicher.lauf.zaehler().abweichungen()).isEqualTo(1);
+        assertThat(mails).containsExactly(speicher.lauf.id());
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void fehlenderAblageschluesselWirdInStufePOhneWeitereWirkungGemeldet() throws Exception {
+        UUID weiteresDokument = UUID.randomUUID();
+        Eintrag normal = new Eintrag(DOKUMENT, "original", 1);
+        Eintrag abweichend = new Eintrag(weiteresDokument, "original", 1);
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        bestandOverride = Optional.of(Map.of(
+                normal, new Bestand(SHA, Optional.of(SCHLUESSEL)),
+                abweichend, new Bestand(SHA, Optional.empty())));
+        manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM, Map.of(normal, SHA)));
+        Speicher speicher = new Speicher(Stufe.P);
+
+        lauf(handler(speicher, Stufe.P), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG,
+                Optional.of(weiteresDokument), "(fehlt)", Optional.empty()));
+        assertThat(speicher.lauf.zaehler().abweichungen()).isEqualTo(1);
+        assertThat(mails).isEmpty();
+        assertThat(verlaengert).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void ablageortWirdAuchBeiUnbrauchbaremManifestGemeldet() throws Exception {
+        UUID weiteresDokument = UUID.randomUUID();
+        String schluessel = "eingang/2026/" + weiteresDokument + "/1-original.pdf";
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        bestandOverride = Optional.of(Map.of(
+                new Eintrag(DOKUMENT, "original", 1), new Bestand(SHA, Optional.of(SCHLUESSEL)),
+                new Eintrag(weiteresDokument, "original", 1), new Bestand(SHA, Optional.of(schluessel))));
+        manifestInhalt.put(MANIFEST_DATUM, new Unbrauchbar(MANIFEST_DATUM, "synthetisch unbrauchbar"));
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).contains(
+                new Abweichung(Art.MANIFEST_FEHLT, Optional.empty(), "manifest/" + MANIFEST_DATUM, Optional.empty()),
+                new Abweichung(Art.MANIFEST_ABLAGEORT_UNGUELTIG, Optional.of(weiteresDokument),
+                        schluessel, Optional.empty()));
     }
 
     @Test
@@ -835,6 +993,15 @@ class PrueflaufHandlerTest {
         }
     }
 
+    private void bisLetzterTeil(PrueflaufHandler handler, Speicher speicher) throws Exception {
+        while (!speicher.lauf.stand().marke()
+                .map(m -> m.schluessel().equals("prueflauf-protokoll:")).orElse(false)) {
+            assertThat(speicher.lauf.teil()).isLessThan(20);
+            handler.ausfuehren(auftrag(speicher.lauf.id(), speicher.lauf.teil() + 1));
+        }
+        assertThat(speicher.lauf.zaehler().abweichungen()).isPositive();
+    }
+
     private PrueflaufHandler handler(Speicher speicher) {
         return handler(speicher, speicher.lauf.stufe());
     }
@@ -878,6 +1045,8 @@ class PrueflaufHandlerTest {
             public void prueflaufAbweichungen(MandantCode mandant, UUID laufId, Zaehler zaehler,
                                               List<Abweichung> erste) {
                 mails.add(laufId);
+                mailZaehler.add(zaehler);
+                mailAbweichungen.add(List.copyOf(erste));
             }
 
             @Override
@@ -895,6 +1064,21 @@ class PrueflaufHandlerTest {
 
             @Override
             public boolean mailAbrufGestoert(MandantCode mandant, int fehlschlaege) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public boolean sammelpostfachGestoert(int fehlschlaege) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public boolean sammelpostfachNachrichtenGestoert(int fehlschlaege) {
                 throw new UnsupportedOperationException();
             }
         };
@@ -924,12 +1108,15 @@ class PrueflaufHandlerTest {
             }
 
             @Override
-            public Map<Eintrag, String> bestand(MandantCode mandant, Fenster fenster) {
-                return speicher.dokumente.stream()
+            public Map<Eintrag, Bestand> bestand(MandantCode mandant, Fenster fenster) {
+                return bestandOverride.orElseGet(() -> speicher.dokumente.stream()
                         .filter(dokument -> dokument.archiviert().filter(fenster::enthaelt).isPresent())
                         .flatMap(dokument -> dokument.dateien().stream().filter(Datei::imManifest)
-                                .map(datei -> new Eintrag(dokument.id(), datei.variante(), datei.nr())))
-                        .collect(java.util.stream.Collectors.toUnmodifiableMap(e -> e, e -> SHA));
+                                .map(datei -> Map.entry(
+                                        new Eintrag(dokument.id(), datei.variante(), datei.nr()),
+                                        new Bestand(SHA, Optional.of(datei.schluessel())))))
+                        .collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey,
+                                Map.Entry::getValue)));
             }
 
             @Override
@@ -938,7 +1125,8 @@ class PrueflaufHandlerTest {
             }
         };
         Optional<Duration> frist = Optional.of(EIN_TAG);
-        return new PrueflaufHandler(speicher, ablage, vergleich, benachrichtigung, Clock.fixed(JETZT, ZoneOffset.UTC),
+        return new PrueflaufHandler(speicher, ablage, vergleich, benachrichtigung,
+                mandant -> Optional.of(() -> { }), Clock.fixed(JETZT, ZoneOffset.UTC),
                 stufe, frist, frist, dokumenteJeTeil, versionenJeTeil, abbruchNachFehlern);
     }
 
@@ -976,6 +1164,7 @@ class PrueflaufHandlerTest {
 
         private Lauf lauf;
         private final List<Abweichung> abweichungen = new ArrayList<>();
+        private boolean befundLesefehler;
         private final List<Pruefdokument> dokumente = new ArrayList<>();
         private final Map<UUID, DokumentStatus> status = new HashMap<>();
         private final Set<Bekannt> bekannt = new HashSet<>();
@@ -1080,6 +1269,9 @@ class PrueflaufHandlerTest {
 
         @Override
         public List<Abweichung> abweichungen(UUID id, int anzahl) {
+            if (befundLesefehler) {
+                throw new IllegalStateException("Befunde nicht lesbar");
+            }
             return abweichungen.stream().limit(anzahl).toList();
         }
 
@@ -1092,6 +1284,17 @@ class PrueflaufHandlerTest {
             lauf = new Lauf(id, lauf.stufe(), teil, weiter, lauf.zaehler().plus(zuwachs));
             abweichungen.addAll(neue);
             return true;
+        }
+
+        @Override
+        public UUID direktAnlegen(Stufe stufe) {
+            return lauf.id();
+        }
+
+        @Override
+        public boolean direktFortschreiben(UUID id, int teil, Fortsetzung weiter, Zaehler zuwachs,
+                                          List<Abweichung> neue) {
+            return fortschreiben(null, id, teil, weiter, zuwachs, neue);
         }
     }
 }

@@ -7,6 +7,9 @@ import ch.urinet.archiv.ablage.domain.Stufenregel;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.BucketExportLeser.Objekt;
 import ch.urinet.archiv.sicherung.application.BucketExportLeser.Pruefung;
+import ch.urinet.archiv.sicherung.application.BucketExportLeser.StromKopf;
+import ch.urinet.archiv.sicherung.application.SicherungBucketExport.InventarKopf;
+import ch.urinet.archiv.sicherung.application.SicherungBucketExport.InventarPaket;
 import ch.urinet.archiv.sicherung.application.SicherungBucketExport.InventarZeile;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel.Quittung;
 
@@ -50,11 +53,19 @@ public final class Wiederherstellung {
         this.originalSperren = java.util.Objects.requireNonNull(originalSperren, "originalSperren");
     }
 
-    public Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, Path strom, boolean kappen) {
+    Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, Path strom, boolean kappen) {
+        return wiederherstellen(mandant, paket(inventar), List.of(strom), kappen);
+    }
+
+    Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, List<Path> stroeme, boolean kappen) {
+        return wiederherstellen(mandant, paket(inventar), stroeme, kappen);
+    }
+
+    public Ergebnis wiederherstellen(MandantCode mandant, InventarPaket inventar, Path strom, boolean kappen) {
         return wiederherstellen(mandant, inventar, List.of(strom), kappen);
     }
 
-    public Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, List<Path> stroeme,
+    public Ergebnis wiederherstellen(MandantCode mandant, InventarPaket inventar, List<Path> stroeme,
                                      boolean kappen) {
         Zaehler leer = Zaehler.leer();
         if (stroeme.isEmpty() || kappen && !Stufenregel.PRAEFIX_STUFE_P.equals(ziel.praefix())) {
@@ -66,8 +77,9 @@ public final class Wiederherstellung {
         List<InventarZeile> sortiert;
         Map<Objektschluessel, InventarZeile> zeilen = new HashMap<>();
         try {
-            inventar.forEach(Wiederherstellung::pruefeZeile);
-            sortiert = inventar.stream().sorted(Comparator.comparing(InventarZeile::schluessel)
+            pruefeKopf(inventar.kopf(), mandant);
+            inventar.zeilen().forEach(zeile -> pruefeZeile(zeile, inventar.kopf()));
+            sortiert = inventar.zeilen().stream().sorted(Comparator.comparing(InventarZeile::schluessel)
                     .thenComparing(Wiederherstellung::lastModified)
                     .thenComparing(InventarZeile::versionId)).toList();
             for (InventarZeile zeile : sortiert) {
@@ -80,6 +92,7 @@ public final class Wiederherstellung {
         }
 
         Map<Objektschluessel, List<Frame>> index = new HashMap<>();
+        List<StromKopf> stromKoepfe = new ArrayList<>();
         try {
             for (Path strom : stroeme) {
                 try (var quelle = Files.newInputStream(strom)) {
@@ -87,20 +100,26 @@ public final class Wiederherstellung {
                     Optional<Objekt> naechstes;
                     while ((naechstes = leser.naechstes()).isPresent()) {
                         Objekt objekt = naechstes.get();
-                        String trailerHash = objekt.trailerHashLesen();
+                        Pruefung pruefung = objekt.pruefsummePruefen();
                         Objektschluessel schluessel = new Objektschluessel(objekt.schluessel(), objekt.versionId());
                         index.computeIfAbsent(schluessel, ignoriert -> new ArrayList<>())
                                 .add(new Frame(strom, objekt.position(), objekt.groesse(), objekt.lastModified(),
-                                        trailerHash));
+                                        pruefung.sha256(), pruefung.bestaetigt(), leser.letzterKopf().laufId()));
                     }
+                    stromKoepfe.addAll(leser.koepfe());
                 }
             }
         } catch (IOException | SicherungExportFehler e) {
             return new Ergebnis(3, leer);
         }
+        if (!provenienzPasst(mandant, inventar.kopf(), stromKoepfe)) {
+            return new Ergebnis(3, leer);
+        }
 
         long fehlend = 0;
         long ueberzaehlig = 0;
+        long seitherGeloescht = 0;
+        long seitherGeloeschtArchiv = 0;
         for (Map.Entry<Objektschluessel, InventarZeile> eintrag : zeilen.entrySet()) {
             InventarZeile zeile = eintrag.getValue();
             if (!zeile.loeschmarke() && !index.containsKey(eintrag.getKey())) {
@@ -110,19 +129,34 @@ public final class Wiederherstellung {
         for (Map.Entry<Objektschluessel, List<Frame>> eintrag : index.entrySet()) {
             InventarZeile zeile = zeilen.get(eintrag.getKey());
             if (zeile == null || zeile.loeschmarke()) {
-                ueberzaehlig += eintrag.getValue().size();
+                if (eintrag.getValue().stream().anyMatch(frame -> !frame.pruefsummeBestaetigt())) {
+                    return new Ergebnis(3,
+                            new Zaehler(0, 0, 0, 1, fehlend, ueberzaehlig, seitherGeloescht, seitherGeloeschtArchiv));
+                }
+                if (eintrag.getValue().stream().anyMatch(
+                        frame -> inventar.kopf().laufId().equals(frame.laufId()))) {
+                    ueberzaehlig += eintrag.getValue().size();
+                } else {
+                    seitherGeloescht++;
+                    if (eintrag.getKey().schluessel().startsWith("archiv/")
+                            || eintrag.getKey().schluessel().startsWith("manifest/")) {
+                        seitherGeloeschtArchiv++;
+                    }
+                }
                 continue;
             }
             for (Frame frame : eintrag.getValue()) {
                 if (frame.groesse() != zeile.groesse()
                         || !frame.lastModified().equals(lastModified(zeile))
                         || !zeile.sha256().isEmpty() && !zeile.sha256().equals(frame.sha256())) {
-                    return new Ergebnis(3, new Zaehler(0, 0, 0, 1, fehlend, ueberzaehlig));
+                    return new Ergebnis(3,
+                            new Zaehler(0, 0, 0, 1, fehlend, ueberzaehlig, seitherGeloescht, seitherGeloeschtArchiv));
                 }
             }
         }
         if (fehlend != 0 || ueberzaehlig != 0) {
-            return new Ergebnis(4, new Zaehler(0, 0, 0, 0, fehlend, ueberzaehlig));
+            return new Ergebnis(4, new Zaehler(0, 0, 0, 0, fehlend, ueberzaehlig, seitherGeloescht,
+                    seitherGeloeschtArchiv));
         }
 
         long versionen = 0;
@@ -145,7 +179,8 @@ public final class Wiederherstellung {
                             || !objekt.versionId().equals(zeile.versionId())
                             || objekt.groesse() != zeile.groesse()
                             || !objekt.lastModified().equals(lastModified(zeile))) {
-                        return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0));
+                        return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0,
+                                seitherGeloescht, seitherGeloeschtArchiv));
                     }
                     Quittung quittung = ungesperrt = ziel.schreiben(objekt.schluessel(), objekt.versionId(),
                             objekt.lastModified(), objekt.inhalt(), objekt.groesse());
@@ -154,7 +189,8 @@ public final class Wiederherstellung {
                             || !zeile.sha256().isEmpty() && !pruefung.sha256().equals(zeile.sha256())) {
                         ziel.verwerfen(quittung);
                         ungesperrt = null;
-                        return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0));
+                        return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0,
+                                seitherGeloescht, seitherGeloeschtArchiv));
                     }
                     List<Frame> weitereKopien = index.get(new Objektschluessel(zeile.schluessel(), zeile.versionId()));
                     for (int i = 1; i < weitereKopien.size(); i++) {
@@ -168,7 +204,8 @@ public final class Wiederherstellung {
                                     || !duplikatPruefung.sha256().equals(pruefung.sha256())) {
                                 ziel.verwerfen(quittung);
                                 ungesperrt = null;
-                                return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0));
+                                return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0,
+                                        seitherGeloescht, seitherGeloeschtArchiv));
                             }
                         }
                     }
@@ -200,9 +237,11 @@ public final class Wiederherstellung {
                     // Der Zähler meldet den Abbruch; die ungesperrte Version bleibt löschbar.
                 }
             }
-            return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, abweichend, 0, 0));
+            return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, abweichend, 0, 0,
+                    seitherGeloescht, seitherGeloeschtArchiv));
         }
-        return new Ergebnis(0, new Zaehler(versionen, ohneSperre, gekappt, 0, 0, 0));
+        return new Ergebnis(0, new Zaehler(versionen, ohneSperre, gekappt, 0, 0, 0, seitherGeloescht,
+                seitherGeloeschtArchiv));
     }
 
     private static Optional<SicherungsSperre> sperre(InventarZeile zeile) {
@@ -216,8 +255,38 @@ public final class Wiederherstellung {
         return Instant.ofEpochMilli(Instant.parse(zeile.lastModified()).toEpochMilli());
     }
 
-    private static void pruefeZeile(InventarZeile zeile) {
+    private static InventarPaket paket(List<InventarZeile> zeilen) {
+        if (zeilen.isEmpty()) {
+            return new InventarPaket(new InventarKopf("", "", ""), zeilen);
+        }
+        InventarZeile erste = zeilen.getFirst();
+        return new InventarPaket(new InventarKopf(erste.format(), erste.mandant(), erste.laufId()), zeilen);
+    }
+
+    private static void pruefeKopf(InventarKopf kopf, MandantCode mandant) {
+        if (kopf == null || !SicherungBucketExport.INVENTAR_FORMAT.equals(kopf.format())
+                || !mandant.wert().equals(kopf.mandant()) || !SicherungBucketExport.gueltigeLaufId(kopf.laufId())) {
+            throw new IllegalArgumentException("Ungültiges Inventar");
+        }
+    }
+
+    private static boolean provenienzPasst(MandantCode mandant, InventarKopf inventar, List<StromKopf> stromKoepfe) {
+        if (stromKoepfe.isEmpty()) {
+            return false;
+        }
+        for (StromKopf kopf : stromKoepfe) {
+            if (!SicherungBucketExport.BUCKET_FORMAT_ID.equals(kopf.format())
+                    || !mandant.wert().equals(kopf.mandant())) {
+                return false;
+            }
+        }
+        StromKopf letzter = stromKoepfe.getLast();
+        return inventar.laufId().equals(letzter.laufId());
+    }
+
+    private static void pruefeZeile(InventarZeile zeile, InventarKopf kopf) {
         if (zeile == null || !SicherungBucketExport.INVENTAR_FORMAT.equals(zeile.format())
+                || !kopf.mandant().equals(zeile.mandant()) || !kopf.laufId().equals(zeile.laufId())
                 || zeile.schluessel() == null || PRAEFIXE.stream().noneMatch(zeile.schluessel()::startsWith)
                 || zeile.versionId() == null || zeile.versionId().isBlank()
                 || zeile.groesse() < 0 || zeile.groesse() > MAX_GROESSE
@@ -238,13 +307,15 @@ public final class Wiederherstellung {
     private record Objektschluessel(String schluessel, String versionId) {
     }
 
-    private record Frame(Path strom, long position, long groesse, Instant lastModified, String sha256) {
+    private record Frame(Path strom, long position, long groesse, Instant lastModified, String sha256,
+                         boolean pruefsummeBestaetigt, String laufId) {
     }
 
     public record Zaehler(long versionen, long ohneSperre, long gekappt, long abweichend,
-                          long fehlendInKette, long ueberzaehlig) {
+                          long fehlendInKette, long ueberzaehlig, long seitherGeloescht,
+                          long seitherGeloeschtArchiv) {
         private static Zaehler leer() {
-            return new Zaehler(0, 0, 0, 0, 0, 0);
+            return new Zaehler(0, 0, 0, 0, 0, 0, 0, 0);
         }
     }
 

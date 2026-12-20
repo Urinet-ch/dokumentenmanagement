@@ -13,7 +13,7 @@ import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.jboss.logging.Logger;
+import jakarta.inject.Inject;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -61,8 +61,6 @@ public class DokumentZeigen {
         return anfang.isBlank() ? new Inhalt(null, false) : new Inhalt(anfang, true);
     }
 
-    private static final Logger LOG = Logger.getLogger(DokumentZeigen.class);
-
     /** Angaben aus {@code dokument_vertrag}, soweit vorhanden. */
     public record Vertrag(String gueltigAb, String gueltigBis, String kuendigungsfrist, String naechsteFrist) {
     }
@@ -79,6 +77,7 @@ public class DokumentZeigen {
     private final ZugriffProtokoll protokoll;
     private final WerkzeugTransaktion transaktion;
 
+    @Inject
     public DokumentZeigen(DokumentRepository dokumente, WerkzeugDaten daten, ZugriffProtokoll protokoll,
                           WerkzeugTransaktion transaktion) {
         this.dokumente = dokumente;
@@ -174,7 +173,8 @@ public class DokumentZeigen {
                 return null;
             });
         } catch (RuntimeException e) {
-            LOG.errorf("Verweigerung im Chat nicht protokolliert: fehlercode=%s", Fehlercode.NICHT_GEFUNDEN.name());
+            protokoll.nichtProtokolliert(UUID.randomUUID(), Optional.of(kontext.benutzer().id()), id,
+                    Optional.of(Aktion.A2.name()), e);
         }
     }
 

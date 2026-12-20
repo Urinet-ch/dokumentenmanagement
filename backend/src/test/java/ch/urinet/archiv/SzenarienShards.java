@@ -16,7 +16,7 @@ public final class SzenarienShards {
      */
     public static final String AUSGENOMMEN =
             "not @browser and not @sicherung and not @mandant-bericht and not @wissen-sichtbarkeit"
-                    + " and not @google-oidc and not @wordpress";
+                    + " and not @google-oidc and not @wordpress and not @MandantenIsolationIT";
 
     /** Tag-Ausdruck, der Shard 1 von Shard 2 trennt. */
     public static final String ABGRENZUNG = "@spec-01 or @chat-auswertung";
@@ -28,7 +28,7 @@ public final class SzenarienShards {
 
     public static final String SHARD_3 = "@webseiten-datei-messfall";
 
-    /** Synchron mit der Browser-Matrix im Patch {@code docs/betrieb/ci-beschleunigung-workflow.diff}. */
+    /** Synchron mit der Browser-Matrix im CI-Workflow. */
     public static final String BROWSER_BASIS = "@browser and not @flaky";
     public static final String BROWSER_SHARD_1 = BROWSER_BASIS + " and (@spec-01 or @spec-06)";
     public static final String BROWSER_SHARD_2 = BROWSER_BASIS + " and not (@spec-01 or @spec-06)";

@@ -15,7 +15,7 @@ import io.quarkiverse.langchain4j.RegisterAiService.NoChatMemoryProviderSupplier
 @RegisterAiService(chatLanguageModelSupplier = KiModell.class, chatMemoryProviderSupplier = NoChatMemoryProviderSupplier.class)
 public interface MetadatenExtraktor {
 
-    String PROMPT_VERSION = "v7";
+    String PROMPT_VERSION = "v8";
 
     @SystemMessage("{systemPrompt}")
     @UserMessage("{benutzerNachricht}")

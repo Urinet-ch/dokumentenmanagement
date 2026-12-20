@@ -1,8 +1,10 @@
 package ch.urinet.archiv.dokument.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.dokument.Testdateien;
 import ch.urinet.archiv.mandant.application.MandantFehler;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -20,47 +22,70 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("start-1")
 @Tag("spec-01")
 @Tag("req-3.6")
-@TestProfile(UploadKontingentRouteTest.EinUploadJeFenster.class)
+@TestProfile(UploadKontingentRouteTest.Grenzen.class)
 class UploadKontingentRouteTest {
 
-    public static class EinUploadJeFenster implements QuarkusTestProfile {
+    public static class Grenzen implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("archiv.upload.grenzen.anfragen-je-fenster", "1",
+            return Map.of("archiv.upload.grenzen.anfragen-je-fenster", "10",
+                    "archiv.upload.grenzen.import-anfragen-je-fenster", "12",
                     "archiv.upload.grenzen.bytes-je-fenster", "1024M",
-                    "archiv.upload.grenzen.zeitfenster", "1h",
-                    "quarkus.http.test-port", "0");
+                    "archiv.upload.grenzen.zeitfenster", "1h");
         }
     }
 
     @Inject
     MandantProvisionierung provisionierung;
 
+    @Inject
+    ApiTokenVerwaltung tokens;
+
     @BeforeEach
     void mandantSicherstellen() {
-        try {
-            provisionierung.anlegen("urinet", null, null);
-        } catch (MandantFehler e) {
-            assertThat(e.grund()).isEqualTo(MandantFehler.Grund.MANDANT_EXISTIERT);
+        for (String mandant : new String[]{"urinet", "vhf-gsk"}) {
+            try {
+                provisionierung.anlegen(mandant, null, null);
+            } catch (MandantFehler e) {
+                assertThat(e.grund()).isEqualTo(MandantFehler.Grund.MANDANT_EXISTIERT);
+            }
         }
     }
 
     @Test
-    void zweiterAngemeldeterMultipartUploadWirdVorDemStagingMitUploadsBegrenzt() {
-        String token = Testanmeldung.token("inhaber-urinet");
+    void importTokenHatEigeneGrenzeBenutzerUndGeneratorBleibenBegrenzt() {
+        String importToken = tokens.erstellen("urinet", "Probe Import", "import").token().text();
+        String andererMandant = tokens.erstellen("vhf-gsk", "Probe Import", "import").token().text();
+        String generator = tokens.erstellen("urinet", "Probe Generator", "generator").token().text();
+        String benutzer = Testanmeldung.token("inhaber-urinet");
 
-        var erster = upload(token);
-        var zweiter = upload(token);
+        akzeptiereUploads(importToken, 12, 202);
+        begrenzt(upload(importToken));
+        akzeptiereUploads(andererMandant, 12, 202);
+        begrenzt(upload(andererMandant));
+        akzeptiereUploads(generator, 10, 403);
+        begrenzt(upload(generator));
+        akzeptiereUploads(benutzer, 10, 202);
+        begrenzt(upload(benutzer));
+    }
 
-        assertThat(erster.statusCode()).as(erster.asString()).isNotEqualTo(429);
-        assertThat(zweiter.statusCode()).as(zweiter.asString()).isEqualTo(429);
-        assertThat(zweiter.header("Retry-After")).isNotBlank();
-        assertThat(zweiter.jsonPath().getString("grund")).isEqualTo("UPLOADS");
+    private static void akzeptiereUploads(String token, int anzahl, int status) {
+        for (int i = 0; i < anzahl; i++) {
+            var antwort = upload(token);
+            assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(status);
+        }
+    }
+
+    private static void begrenzt(io.restassured.response.Response antwort) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(429);
+        assertThat(antwort.header("Retry-After")).isNotBlank();
+        assertThat(antwort.jsonPath().getString("grund")).isEqualTo("UPLOADS");
     }
 
     private static io.restassured.response.Response upload(String token) {
         return given().auth().oauth2(token)
-                .multiPart("dateien", "probe.bin", new byte[]{1, 2, 3}, "application/octet-stream")
+                .header("X-Scope", "import")
+                .multiPart("dateien", "probe.pdf", Testdateien.pdf(), "application/pdf")
                 .when().post("/api/v1/dokumente");
     }
 }

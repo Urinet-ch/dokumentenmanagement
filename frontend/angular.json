@@ -69,6 +69,14 @@
                   "with": "src/umgebung/umgebung.development.ts"
                 }
               ]
+            },
+            "browser-test": {
+              "fileReplacements": [
+                {
+                  "replace": "src/umgebung/umgebung.ts",
+                  "with": "src/umgebung/umgebung.development.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"

@@ -132,7 +132,7 @@ Funktionalität: Wissenschat und Archivchat (Requirement 21, Aufgabe 18.1)
       | 1       | text | Guten Tag. |           | 5/2    |
     Wenn «treuhaender-urinet» ein Gespräch im Modus «ARCHIV» anlegt
     Und «treuhaender-urinet» im angelegten Gespräch die Frage «Hallo?» stellt
-    Dann bietet die erste Anfrage dem Sprachmodell genau die Werkzeuge «dokumente_suchen, dokument_zeigen, fristen, kennzahl, offene_posten, vollstaendigkeit, wissen_index, wissen_seite_zeigen»
+    Dann bietet die erste Anfrage dem Sprachmodell genau die Werkzeuge «dokumente_suchen, dokument_zeigen, fristen, kennzahl, offene_posten, vollstaendigkeit, wissen_index, wissen_seite_zeigen, steuer_uebersicht»
     Und verlangt der Systemprompt der ersten Anfrage «Archivassistent | nur lesende Werkzeuge»
     Und hat die Antwort im Gespräch die Systemprompt-Version «chat-v1-[0-9a-f]{12}»
     Und sind in «urinet» 1 Einträge mit dem Zweck «CHAT» in ki_verbrauch, in «vhf-gsk» keiner
@@ -143,7 +143,7 @@ Funktionalität: Wissenschat und Archivchat (Requirement 21, Aufgabe 18.1)
       | antwort | art  | inhalt     | argumente | tokens |
       | 1       | text | Guten Tag. |           | 5/2    |
     Wenn «treuhaender-urinet» dem Agenten die Frage «Hallo?» stellt
-    Dann bietet die erste Anfrage dem Sprachmodell genau die Werkzeuge «dokumente_suchen, dokument_zeigen, fristen, kennzahl, offene_posten, vollstaendigkeit, wissen_index, wissen_seite_zeigen»
+    Dann bietet die erste Anfrage dem Sprachmodell genau die Werkzeuge «dokumente_suchen, dokument_zeigen, fristen, kennzahl, offene_posten, vollstaendigkeit, wissen_index, wissen_seite_zeigen, steuer_uebersicht»
     Und hat das gespeicherte Gespräch in «urinet» den Modus «ARCHIV»
     Und zeigen Liste und Verlauf von «treuhaender-urinet» für das Gespräch den Modus «ARCHIV»
 

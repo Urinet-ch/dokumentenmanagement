@@ -11,11 +11,12 @@ import sys
 from decimal import Decimal
 
 PROBE_BUDGET_MIB = Decimal(2048)
-PROBE_BUDGET_CPUS = Decimal("0.2")
+PROBE_BUDGET_CPUS = Decimal("0.6")  # Req 16.30, Entscheid Fabian 05.12.2026 (#945)
 PROBE_PHASEN = (
     ("db", "restore-db"),
     ("db", "realm-import"),
     ("db", "kc", "api", "restore-auth"),
+    ("db", "kc", "api", "restore-vorbereitung"),
     ("db", "kc", "api", "restore"),
 )
 PROBE_DIENSTE = set().union(*map(set, PROBE_PHASEN))
@@ -42,7 +43,7 @@ def pruefe_probe(dienste: dict) -> int:
         print(f"Probe-Budget: {PROBE_BUDGET_MIB:.0f} MiB, {PROBE_BUDGET_CPUS} CPU")
         if any(speicherwert > PROBE_BUDGET_MIB or cpuwert > PROBE_BUDGET_CPUS
                for _, speicherwert, cpuwert in phasen):
-            fehler.append("Gleichzeitig laufende Probe-Dienste überschreiten den Anteil der Produktions-api.")
+            fehler.append("Gleichzeitig laufende Probe-Dienste überschreiten das Probe-Budget.")
     for fehlertext in fehler:
         print(f"::error::{fehlertext}")
     return 1 if fehler else 0

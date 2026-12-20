@@ -9,7 +9,12 @@
   [attr.data-status]="d.status"
 >
   @if (vorschauUrl(); as url) {
-    <button class="vorschau vorschau-knopf" type="button" [attr.aria-label]="texte.grossansicht.oeffnen + ': ' + titel()" (click)="grossansichtOeffnen()">
+    <button
+      class="vorschau vorschau-knopf"
+      type="button"
+      [attr.aria-label]="texte.grossansicht.oeffnen + ': ' + titel()"
+      (click)="grossansichtOeffnen()"
+    >
       <img [src]="url" [alt]="texte.vorschau(titel())" data-test="vorschau" />
     </button>
   } @else {
@@ -30,8 +35,21 @@
         {{ texte.status[d.status] ?? d.status }}
       </span>
       <span class="pille"><app-symbol name="uhr" />{{ eingang() }}</span>
+      @if (probe()) {
+        <span class="pille warnung" data-test="probe-marker">{{ texte.probe.marker }}</span>
+      }
+      @if (d.lokalesModell && hatVorschlag()) {
+        <span class="pille info lokal-vorbereitet" data-test="lokal-vorbereitet">
+          {{ texte.lokalVorbereitet(d.lokalesModell) }}
+        </span>
+      }
     </p>
-    <button mat-stroked-button type="button" data-test="grossansicht-oeffnen" (click)="grossansichtOeffnen()">
+    <button
+      mat-stroked-button
+      type="button"
+      data-test="grossansicht-oeffnen"
+      (click)="grossansichtOeffnen()"
+    >
       {{ texte.grossansicht.oeffnen }}
     </button>
   </div>
@@ -39,6 +57,12 @@
   <div class="rumpf">
     @if (d.seitenvermerke?.length) {
       <app-scanqualitaet [dokumentId]="d.id" [vermerke]="d.seitenvermerke" />
+    }
+    @if (qrHinweis(); as hinweis) {
+      <div class="hinweis warnung" role="status" data-test="qr-hinweis">
+        <app-symbol name="warnung" />
+        <p>{{ hinweis }}</p>
+      </div>
     }
     @if (angaben().length > 0) {
       <dl class="vorschlag">
@@ -51,6 +75,9 @@
             <dt class="beschriftung">{{ feldText(zeile.feld) }}</dt>
             <dd class="wert">
               {{ zeile.wert }}
+              @if (qrHerkunft(zeile.feld)) {
+                <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+              }
               @if (bittePruefen(zeile.feld)) {
                 <span class="pruefen" data-test="bitte-pruefen">{{ texte.bittePruefen }}</span>
               }
@@ -60,7 +87,12 @@
       </dl>
     }
     @if (erkannterPartner(); as name) {
-      <p class="nebentext" data-test="partner-vorschlag">{{ texte.partnerVorschlag(name) }}</p>
+      <p class="nebentext" data-test="partner-vorschlag">
+        {{ texte.partnerVorschlag(name) }}
+        @if (qrHerkunft('partnerName', name)) {
+          <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+        }
+      </p>
     }
     @if (steuerVorschlaege().length > 0) {
       <section
@@ -74,8 +106,13 @@
             <li>
               {{ steuer.steuerjahr ?? texte.steuerjahrFehlt }} ·
               {{ steuer.kategorieCode ?? texte.steuerkategorieFehlt }} ·
-              {{ steuer.betrag === null ? texte.steuerbetragFehlt :
-                steuer.waehrung ? betragAnzeige('' + steuer.betrag, steuer.waehrung) : steuer.betrag }}
+              {{
+                steuer.betrag === null
+                  ? texte.steuerbetragFehlt
+                  : steuer.waehrung
+                    ? betragAnzeige('' + steuer.betrag, steuer.waehrung)
+                    : steuer.betrag
+              }}
               @if (!steuer.waehrung) {
                 · {{ texte.steuerwaehrungFehlt }}
               }
@@ -85,34 +122,61 @@
               @if (steuer.bittePruefen && darfSteuerKorrigieren()) {
                 <fieldset class="steuer-korrektur" [attr.data-test]="'steuer-korrektur-' + i">
                   <legend>{{ texte.steuerKorrekturTitel }}</legend>
+                  @if (!probe() && !entwurf().datum) {
+                    <p class="nebentext">{{ texte.steuerjahrEingangHinweis }}</p>
+                  }
                   <label>
                     {{ texte.steuerjahr }}
-                    <input type="number" min="1" max="9999" [value]="steuerKorrektur(i).steuerjahr"
-                      (input)="steuerKorrekturAendern(i, 'steuerjahr', $event)" />
+                    <input
+                      type="number"
+                      min="1"
+                      max="9999"
+                      [value]="steuerKorrektur(i).steuerjahr"
+                      (input)="steuerKorrekturAendern(i, 'steuerjahr', $event)"
+                    />
                   </label>
                   <label>
                     {{ texte.steuerkategorie }}
-                    <input type="text" maxlength="100" [value]="steuerKorrektur(i).kategorieCode"
-                      (input)="steuerKorrekturAendern(i, 'kategorieCode', $event)" />
+                    <input
+                      type="text"
+                      maxlength="100"
+                      [value]="steuerKorrektur(i).kategorieCode"
+                      (input)="steuerKorrekturAendern(i, 'kategorieCode', $event)"
+                    />
                   </label>
                   <label>
                     {{ texte.steuerbetrag }}
-                    <input type="text" inputmode="decimal" [value]="steuerKorrektur(i).betrag"
-                      (input)="steuerKorrekturAendern(i, 'betrag', $event)" />
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      [value]="steuerKorrektur(i).betrag"
+                      (input)="steuerKorrekturAendern(i, 'betrag', $event)"
+                    />
                   </label>
                   <label>
                     {{ texte.steuerwaehrung }}
-                    <input type="text" maxlength="3" [value]="steuerKorrektur(i).waehrung"
-                      (input)="steuerKorrekturAendern(i, 'waehrung', $event)" />
+                    <input
+                      type="text"
+                      maxlength="3"
+                      [value]="steuerKorrektur(i).waehrung"
+                      (input)="steuerKorrekturAendern(i, 'waehrung', $event)"
+                    />
                   </label>
                   <label>
                     {{ texte.steuerBegruendung }}
-                    <input type="text" maxlength="1000" [value]="steuerKorrektur(i).begruendung"
-                      (input)="steuerKorrekturAendern(i, 'begruendung', $event)" />
+                    <input
+                      type="text"
+                      maxlength="1000"
+                      [value]="steuerKorrektur(i).begruendung"
+                      (input)="steuerKorrekturAendern(i, 'begruendung', $event)"
+                    />
                   </label>
-                  <button mat-button type="button" [disabled]="!steuerKorrekturGueltig(i)
-                    || steuerKorrekturLaeuft() !== null"
-                    (click)="steuerKorrekturSpeichern(i)">
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="!steuerKorrekturGueltig(i) || steuerKorrekturLaeuft() !== null"
+                    (click)="steuerKorrekturSpeichern(i)"
+                  >
                     {{ texte.steuerKorrekturSpeichern }}
                   </button>
                 </fieldset>
@@ -131,10 +195,13 @@
               @for (markierung of steuerPruefbar(); track markierung.id) {
                 <li>
                   <label>
-                    <input type="checkbox" [checked]="steuerAuswahl().has(markierung.id!)"
-                      (change)="steuerAuswaehlen(markierung.id!, $event)" />
-                    {{ texte.steuerAuswaehlen }}:
-                    {{ markierung.steuerjahr }} · {{ markierung.kategorieName ?? markierung.kategorieCode }} ·
+                    <input
+                      type="checkbox"
+                      [checked]="steuerAuswahl().has(markierung.id!)"
+                      (change)="steuerAuswaehlen(markierung.id!, $event)"
+                    />
+                    {{ texte.steuerAuswaehlen }}: {{ markierung.steuerjahr }} ·
+                    {{ markierung.kategorieName ?? markierung.kategorieCode }} ·
                     {{ betragAnzeige('' + markierung.betrag, markierung.waehrung ?? 'CHF') }}
                   </label>
                 </li>
@@ -218,10 +285,13 @@
     }
 
     @if (imKorb()) {
-      <app-dubletten-vergleich [dokument]="d" [vorschauUrl]="vorschauUrl()"
+      <app-dubletten-vergleich
+        [dokument]="d"
+        [vorschauUrl]="vorschauUrl()"
         [darfEntscheiden]="darfBestaetigen() && modus() === 'ansicht'"
         [darfVerwerfen]="darfVerwerfen() && modus() === 'ansicht'"
-        (erledigt)="dublettenEntschieden.emit($event)" />
+        (erledigt)="dublettenEntschieden.emit($event)"
+      />
     }
 
     @if (fehler()) {
@@ -327,6 +397,51 @@
           (submit)="$event.preventDefault(); bestaetigen()"
           data-test="formular"
         >
+          @if (probe()) {
+            <section class="hinweis info" data-test="probe-bewertung">
+              <h3>{{ texte.probe.titel }}</h3>
+              <p>{{ texte.probe.hinweis }}</p>
+              <p class="nebentext">
+                {{
+                  texte.probe.fortschritt(
+                    probeBewertungsfortschritt().bewertet,
+                    probeBewertungsfortschritt().gesamt
+                  )
+                }}
+              </p>
+              @if (probeBewertungsfortschritt().unvollstaendig && fehler()) {
+                <p class="hinweis warnung" role="status" data-test="probe-unvollstaendig">
+                  {{ texte.probe.unvollstaendig }}
+                </p>
+              }
+              <dl class="vorschlag">
+                @for (feld of probeFelder(); track feld.feld) {
+                  <div class="zeile kachel" [attr.data-probe-feld]="feld.feld">
+                    <dt class="beschriftung">{{ feld.name }}</dt>
+                    <dd class="wert">
+                      {{ feld.wert ?? texte.probe.keinVorschlag }}
+                      <fieldset class="probe-bewertung">
+                        <legend>{{ texte.probe.bewertungLabel }}</legend>
+                        @for (option of probeBewertungsoptionen(feld); track option) {
+                          <label>
+                            <input
+                              type="radio"
+                              [name]="d.id + '-probe-' + feld.feld"
+                              [value]="option"
+                              [checked]="probeBewertung(feld.feld) === option"
+                              [disabled]="laeuft()"
+                              (change)="probeBewertungSetzen(feld.feld, option)"
+                            />
+                            {{ probeBewertungText(option) }}
+                          </label>
+                        }
+                      </fieldset>
+                    </dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          }
           <div class="feld">
             <label [for]="d.id + '-art'"
               >{{ texte.feld['art'] }}<span aria-hidden="true"> *</span></label
@@ -367,6 +482,9 @@
                 <span aria-hidden="true"> *</span>
               }
             </label>
+            @if (qrHerkunft('datum')) {
+              <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+            }
             <input
               [id]="d.id + '-datum'"
               type="date"
@@ -413,12 +531,19 @@
                 [disabled]="partnerNeuOffen()"
                 [attr.aria-required]="pflicht('partner') || null"
                 [attr.aria-invalid]="ungueltig('partner') || null"
-                [attr.aria-describedby]="d.id + '-partner-hinweis' + (erkannterPartner() ? ' ' + d.id + '-partner-vorschlag' : '')"
+                [attr.aria-describedby]="
+                  d.id +
+                  '-partner-hinweis' +
+                  (erkannterPartner() ? ' ' + d.id + '-partner-vorschlag' : '')
+                "
                 (input)="partnerSuchen(wert($event))"
               />
               @if (erkannterPartner(); as name) {
                 <p class="nebentext" [id]="d.id + '-partner-vorschlag'">
                   {{ texte.partnerVorschlag(name) }}.
+                  @if (qrHerkunft('partnerName', name)) {
+                    <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+                  }
                 </p>
               }
               @if (treffer(); as liste) {
@@ -444,7 +569,12 @@
               }
               @if (darfPartnerAnlegen()) {
                 @if (!partnerNeuOffen()) {
-                  <button mat-stroked-button type="button" data-test="partner-neu-oeffnen" (click)="partnerNeuOeffnen()">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    data-test="partner-neu-oeffnen"
+                    (click)="partnerNeuOeffnen()"
+                  >
                     {{ texte.partnerNeuOeffnen }}
                   </button>
                 } @else {
@@ -452,16 +582,26 @@
                     <legend>{{ texte.partnerNeuOeffnen }}</legend>
                     <div class="feld">
                       <label [for]="d.id + '-partner-neu-name'">{{ texte.partnerNeuName }}</label>
-                      <input [id]="d.id + '-partner-neu-name'" data-test="partner-neu-name"
-                        type="text" maxlength="200" aria-required="true"
-                        [value]="partnerNeuName()" [disabled]="partnerNeuLaeuft()"
-                        (input)="partnerNeuNameSetzen(wert($event))" />
+                      <input
+                        [id]="d.id + '-partner-neu-name'"
+                        data-test="partner-neu-name"
+                        type="text"
+                        maxlength="200"
+                        aria-required="true"
+                        [value]="partnerNeuName()"
+                        [disabled]="partnerNeuLaeuft()"
+                        (input)="partnerNeuNameSetzen(wert($event))"
+                      />
                     </div>
                     <div class="feld">
                       <label [for]="d.id + '-partner-neu-typ'">{{ texte.partnerNeuTyp }}</label>
-                      <select [id]="d.id + '-partner-neu-typ'" data-test="partner-neu-typ"
-                        aria-required="true" [disabled]="partnerNeuLaeuft()"
-                        (change)="partnerNeuTypSetzen(wert($event))">
+                      <select
+                        [id]="d.id + '-partner-neu-typ'"
+                        data-test="partner-neu-typ"
+                        aria-required="true"
+                        [disabled]="partnerNeuLaeuft()"
+                        (change)="partnerNeuTypSetzen(wert($event))"
+                      >
                         <option value="">{{ texte.partnerNeuTypWaehlen }}</option>
                         <option value="ORGANISATION">{{ texte.partnerNeuOrganisation }}</option>
                         <option value="PERSON">{{ texte.partnerNeuPerson }}</option>
@@ -475,28 +615,53 @@
                     }
                     @if (partnerNeuTreffer(); as aehnliche) {
                       <div aria-live="polite">
-                        <p>{{ aehnliche.length ? texte.partnerNeuAehnliche : texte.partnerNeuKeine }}</p>
+                        <p>
+                          {{ aehnliche.length ? texte.partnerNeuAehnliche : texte.partnerNeuKeine }}
+                        </p>
                         <ul class="treffer" data-test="partner-neu-treffer">
                           @for (kontakt of aehnliche; track kontakt.id) {
-                            <li><button mat-stroked-button type="button" [disabled]="partnerNeuLaeuft()"
-                              (click)="partnerNeuAuswaehlen(kontakt)">{{ kontaktName(kontakt) }}</button></li>
+                            <li>
+                              <button
+                                mat-stroked-button
+                                type="button"
+                                [disabled]="partnerNeuLaeuft()"
+                                (click)="partnerNeuAuswaehlen(kontakt)"
+                              >
+                                {{ kontaktName(kontakt) }}
+                              </button>
+                            </li>
                           }
                         </ul>
                       </div>
                     }
                     <div class="knoepfe">
                       @if (partnerNeuGeprueft()) {
-                        <button mat-flat-button type="button" data-test="partner-neu-speichern"
-                          [disabled]="partnerNeuLaeuft() || !partnerNeuTyp()" (click)="partnerNeuSpeichern()">
+                        <button
+                          mat-flat-button
+                          type="button"
+                          data-test="partner-neu-speichern"
+                          [disabled]="partnerNeuLaeuft() || !partnerNeuTyp()"
+                          (click)="partnerNeuSpeichern()"
+                        >
                           {{ texte.partnerNeuSpeichern }}
                         </button>
                       } @else {
-                        <button mat-stroked-button type="button" data-test="partner-neu-pruefen"
-                          [disabled]="partnerNeuLaeuft()" (click)="partnerNeuPruefen()">
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          data-test="partner-neu-pruefen"
+                          [disabled]="partnerNeuLaeuft()"
+                          (click)="partnerNeuPruefen()"
+                        >
                           {{ texte.partnerNeuPruefen }}
                         </button>
                       }
-                      <button mat-button type="button" [disabled]="partnerNeuLaeuft()" (click)="partnerNeuAbbrechen()">
+                      <button
+                        mat-button
+                        type="button"
+                        [disabled]="partnerNeuLaeuft()"
+                        (click)="partnerNeuAbbrechen()"
+                      >
                         {{ texte.abbrechen }}
                       </button>
                     </div>
@@ -534,6 +699,9 @@
                   <span aria-hidden="true"> *</span>
                 }
               </label>
+              @if (qrHerkunft(f.feld)) {
+                <span class="pille info" data-test="qr-herkunft">{{ texte.qr.herkunft }}</span>
+              }
               <input
                 [id]="d.id + '-' + f.feld"
                 [type]="f.typ"
@@ -674,10 +842,19 @@
             </div>
           }
           <div class="knoepfe">
-            <button mat-flat-button type="submit" [disabled]="laeuft() || partnerNeuOffen() || k.status !== 'ok'">
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="laeuft() || partnerNeuOffen() || k.status !== 'ok'"
+            >
               {{ laeuft() ? texte.bestaetigenLaeuft : texte.bestaetigen }}
             </button>
-            <button mat-button type="button" [disabled]="laeuft() || partnerNeuLaeuft()" (click)="schliessen()">
+            <button
+              mat-button
+              type="button"
+              [disabled]="laeuft() || partnerNeuLaeuft()"
+              (click)="schliessen()"
+            >
               {{ texte.aendernSchliessen }}
             </button>
           </div>
@@ -690,11 +867,15 @@
               mat-flat-button
               type="button"
               [disabled]="laeuft()"
-              (click)="bestaetigen()"
+              (click)="probe() ? oeffnen('formular') : bestaetigen()"
               [attr.aria-describedby]="'titel-' + d.id"
             >
               <app-symbol name="haken" />{{
-                laeuft() ? texte.bestaetigenLaeuft : texte.bestaetigen
+                laeuft()
+                  ? texte.bestaetigenLaeuft
+                  : probe()
+                    ? texte.probe.pruefen
+                    : texte.bestaetigen
               }}
             </button>
           }

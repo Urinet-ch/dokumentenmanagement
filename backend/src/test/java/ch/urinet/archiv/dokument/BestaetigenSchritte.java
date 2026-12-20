@@ -104,6 +104,7 @@ public class BestaetigenSchritte {
     private final Map<String, Instant> gemerkteSperren = new HashMap<>();
     private final Map<String, String> urspruenglicheGeschaeftsjahresenden = new HashMap<>();
     private final Map<UUID, byte[]> vorschauen = new HashMap<>();
+    private final Map<UUID, Integer> geaenderteEingangsjahre = new HashMap<>();
     private Response antwort;
     private long laufenderEmbeddingAuftrag;
 
@@ -139,6 +140,12 @@ public class BestaetigenSchritte {
                                 ort.id(), List.of());
                     }
                 })),
+                () -> assertAll("Umgelegte Eingänge entfernen", dokumente.values().stream()
+                        .filter(ort -> geaenderteEingangsjahre.containsKey(ort.id())).<Executable>map(ort -> () -> {
+                            ablage.loeschenEingang(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR, ort.id());
+                            ablage.loeschenEingang(new MandantCode(ort.mandant()),
+                                    geaenderteEingangsjahre.get(ort.id()), ort.id());
+                        })),
                 () -> assertAll("Kontakte entfernen", kontakte.values().stream().<Executable>map(kontakt -> () ->
                         auftraege.ausfuehren("delete from " + schema(kontakt.mandant())
                                 + ".kontakt where id = '" + kontakt.id() + "'"))));
@@ -147,6 +154,7 @@ public class BestaetigenSchritte {
         echtePruefsumme.clear();
         gemerkteSperren.clear();
         vorschauen.clear();
+        geaenderteEingangsjahre.clear();
         urspruenglicheGeschaeftsjahresenden.clear();
     }
 
@@ -175,6 +183,35 @@ public class BestaetigenSchritte {
         Ort ort = ort(name);
         ausfuehren("update " + schema(ort.mandant()) + ".dokument set eingang = ? where id = ?",
                 Timestamp.from(Instant.parse(zeitpunkt)), ort.id());
+    }
+
+    @Angenommen("die Eingangsdateien von «{word}» liegen im Eingangsjahr {int}")
+    public void eingangsdateienUmlegen(String name, int jahr) throws SQLException {
+        Ort ort = ort(name);
+        MandantCode mandant = new MandantCode(ort.mandant());
+        geaenderteEingangsjahre.put(ort.id(), jahr);
+        Map<String, Object> original = zeile("select s3_schluessel, s3_version from " + schema(ort.mandant())
+                + ".dokument_datei where dokument_id = ? and rolle = 'ORIGINAL' and nr = 1", ort.id());
+        Map<String, Object> pdfa = zeile("select s3_pdfa, s3_version_pdfa from " + schema(ort.mandant())
+                + ".dokument where id = ?", ort.id());
+        AbgelegteDatei neuesOriginal = kopieren(mandant, (String) original.get("s3_schluessel"),
+                (String) original.get("s3_version"), DateiSchluessel.original(jahr, ort.id(), 1, "pdf"));
+        AbgelegteDatei neuesPdfa = kopieren(mandant, (String) pdfa.get("s3_pdfa"),
+                (String) pdfa.get("s3_version_pdfa"), DateiSchluessel.pdfa(jahr, ort.id()));
+        ausfuehren("update " + schema(ort.mandant())
+                        + ".dokument_datei set s3_schluessel = ?, s3_version = ? "
+                        + "where dokument_id = ? and rolle = 'ORIGINAL' and nr = 1",
+                DateiSchluessel.original(jahr, ort.id(), 1, "pdf").pfad(Ablageort.EINGANG),
+                neuesOriginal.versionId(), ort.id());
+        ausfuehren("update " + schema(ort.mandant()) + ".dokument set s3_pdfa = ?, s3_version_pdfa = ? where id = ?",
+                DateiSchluessel.pdfa(jahr, ort.id()).pfad(Ablageort.EINGANG), neuesPdfa.versionId(), ort.id());
+    }
+
+    private AbgelegteDatei kopieren(MandantCode mandant, String schluessel, String version,
+                                    DateiSchluessel ziel) {
+        byte[] daten = s3.getObjectAsBytes(b -> b.bucket(bucket(mandant.wert())).key(schluessel).versionId(version))
+                .asByteArray();
+        return ablage.ablegenEingang(mandant, ziel, new ByteArrayInputStream(daten), daten.length);
     }
 
     @Angenommen("das Geschäftsjahresende von «{word}» ist für das Szenario {string}")
@@ -239,6 +276,15 @@ public class BestaetigenSchritte {
         Ort ort = ort(name);
         ausfuehren("update " + schema(ort.mandant()) + ".dokument set art = 'KORRESPONDENZ', vertraulichkeit = 'NORMAL', "
                 + "bestaetigt = now(), bestaetigt_von = 'probe' where id = ?", ort.id());
+    }
+
+    @Angenommen("das Dokument «{word}» hat die bestätigte Vertraulichkeit «{word}» für «{word}»")
+    public void vertraulichkeitFuer(String name, String vertraulichkeit, String person) throws SQLException {
+        assertThat(vertraulichkeit).isIn("INTERN", "PERSONAL");
+        Ort ort = ort(name);
+        ausfuehren("update " + schema(ort.mandant()) + ".dokument set art = 'KORRESPONDENZ', vertraulichkeit = ?, "
+                        + "bestaetigt = now(), bestaetigt_von = 'probe', person_benutzer = ? where id = ?",
+                vertraulichkeit, person.equals("niemand") ? null : Testanmeldung.sub(person), ort.id());
     }
 
     @Angenommen("im Mandanten «{word}» gibt es den Kontakt «{word}»")

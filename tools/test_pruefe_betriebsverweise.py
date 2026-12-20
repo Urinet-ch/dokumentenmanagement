@@ -5,20 +5,82 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.pruefe_betriebsverweise import DOKUMENTE, main, pruefe_verweise
+from tools.pruefe_betriebsverweise import (
+    AUSNAHMEN,
+    DOKUMENTENORDNER,
+    DOKUMENTE,
+    REPO,
+    ZUSATZDOKUMENTE,
+    _dokumente,
+    main,
+    pruefe_restore_rollen,
+    pruefe_verweise,
+)
+
+
+def load_tests(loader, tests, pattern):
+    tests.addTests(loader.loadTestsFromName("tools.test_pruefe_betriebsdoku"))
+    return tests
 
 
 class BetriebsverweiseTest(unittest.TestCase):
-    def test_betriebspruefung_staging_baseline_und_go_no_go_sind_erfasst(self):
+    def test_dokumente_werden_aus_den_vorgegebenen_ordnern_ermittelt(self):
+        for ordner in DOKUMENTENORDNER:
+            self.schreiben(f"{ordner}/verschachtelt/anleitung.md", "# Anleitung\n")
+        self.schreiben("docs/betrieb/nicht-markdown.txt", "kein Dokument\n")
+
+        self.assertEqual(
+            tuple(sorted(
+                f"{ordner}/verschachtelt/anleitung.md"
+                for ordner in DOKUMENTENORDNER
+            )),
+            _dokumente(self.root),
+        )
+
+    def test_dokumente_enthalten_alle_markdown_dateien_des_repositorys(self):
+        self.assertEqual(_dokumente(REPO), DOKUMENTE)
+        self.assertTrue(set(ZUSATZDOKUMENTE).issubset(DOKUMENTE))
+        self.assertIn("docs/sicherheit/abnahme-44-7-entscheidungsblatt.md", DOKUMENTE)
+
+    def test_betriebsdokumente_sind_erfasst(self):
         neu = (
-            "docs/sicherheit/pruefliste-betrieb.md",
-            "docs/betrieb/zap-baseline-staging.md",
-            "docs/betrieb/go-no-go-18-12.md",
+            "docs/sicherheit/pruefliste-betrieb.md", "docs/betrieb/zap-baseline-staging.md",
+            "docs/sicherheit/abnahme-44-7-entscheidungsblatt.md",
+            "docs/betrieb/go-no-go-18-12.md", "docs/betrieb/hypercare-erste-woche.md",
+            "docs/betrieb/notfall.md", "docs/betrieb/loeschfolgen-nach-restore.md",
         )
         for dokument in DOKUMENTE:
             self.schreiben(dokument, "`tools/fehlt.py`\n" if dokument in neu else "# Anleitung\n")
         befunde = pruefe_verweise(self.root)
         self.assertEqual(set(neu), {datei for datei, _, _, _ in befunde})
+
+    def test_quellzeilen_und_ausnahmen_werden_ohne_fehlalarm_geprueft(self):
+        dokument = "docs/betrieb/anleitung.md"
+        self.schreiben(
+            dokument,
+            "[Quelle](../abnahme/bericht.md:12–15#abschnitt)\n"
+            "python3 -c 'print(\"synthetisch\")'\n"
+            "bash tests/probe-gate-test.sh\n"
+            "sed -n '1,18p' .github/workflows/archiv-restore-probe.yml\n"
+            "`scripts/archiv-restore-probe.sh`\n",
+        )
+        self.schreiben("docs/abnahme/bericht.md", "# Abschnitt\n")
+
+        self.assertTrue(all(AUSNAHMEN["pfade"].values()))
+        self.assertTrue(all(AUSNAHMEN["module"].values()))
+        self.assertTrue(all(AUSNAHMEN["generierte_ordner"].values()))
+        self.assertEqual([], pruefe_verweise(self.root, (dokument,)))
+
+    def test_hypercare_verweise_und_skriptoptionen_werden_geprueft(self):
+        dokument = "docs/betrieb/hypercare-erste-woche.md"
+        self.assertIn(dokument, DOKUMENTE)
+        self.schreiben("tools/rauchtest_go.py", 'parser.add_argument("--echt")\n')
+        self.schreiben(dokument, "[Fehlt](fehlend.md)\npython3 tools/rauchtest_go.py --erfunden\n")
+        befunde = pruefe_verweise(self.root, (dokument,))
+        self.assertEqual(
+            [(1, "fehlend.md"), (2, "tools/rauchtest_go.py --erfunden")],
+            [(zeile, ziel) for _, zeile, ziel, _ in befunde],
+        )
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -45,6 +107,7 @@ class BetriebsverweiseTest(unittest.TestCase):
             "`tools/wechsel/start.py` `.github/workflows/ci.yml`\n"
             "[Ziel](../ziel.md#prüfung-äpfel--birnen-1)\n"
             "python3 -m tools.wechsel.start \\\n  --ziel <pfad>\n"
+            "`backend/target/leistungsbasis.csv`\n"
             "`deploy/<umgebung>/compose.yml`\n"
         )
         self.assertEqual([], befunde)
@@ -101,6 +164,31 @@ class BetriebsverweiseTest(unittest.TestCase):
     def test_fehlendes_dokument_ist_fehler(self):
         with self.assertRaises(FileNotFoundError):
             pruefe_verweise(self.root, self.dokumente)
+
+    def test_restore_rollen_und_optionen_entsprechen_probe_und_initialisierung(self):
+        dateien = (
+            "docs/wiederherstellung.md", "deploy/probe/compose.yml",
+            "deploy/infomaniak/db/10-archiv-rollen.sh", "deploy/backup/test/restore-db-init.sh",
+        )
+        for datei in dateien:
+            self.schreiben(datei, (REPO / datei).read_text(encoding="utf-8"))
+        self.assertEqual([], pruefe_restore_rollen(self.root))
+
+        anleitung = (self.root / dateien[0]).read_text(encoding="utf-8")
+        for original, falsch in (
+            ("--role=archiv_owner", "--role=archiv_app"),
+            ("--role=keycloak", "--role=keycloak_app"),
+            ("--no-acl", "--no-privileges"),
+            ("`keycloak`", "`keycloak_app`"),
+        ):
+            with self.subTest(falsch=falsch):
+                self.schreiben(dateien[0], anleitung.replace(original, falsch, 1))
+                self.assertTrue(pruefe_restore_rollen(self.root))
+
+        self.schreiben(dateien[0], anleitung)
+        init = (self.root / dateien[2]).read_text(encoding="utf-8")
+        self.schreiben(dateien[2], init.replace("create role archiv_owner", "create role andere_rolle"))
+        self.assertTrue(pruefe_restore_rollen(self.root))
 
     def test_cli_meldet_befunde_und_lesefehler(self):
         ausgabe = StringIO()

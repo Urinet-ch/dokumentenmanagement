@@ -74,8 +74,8 @@ class BeispielVorauswahlTest {
         Beispiel b = new Beispiel(1, "LIEFERANTENBELEG", korrektur, Merkmale.KEINE, "NORMAL", null, Instant.EPOCH);
 
         List<Beispiel> liste = List.of(b, beispiel(2, 1, Set.of(), Set.of(), "NORMAL", null));
-        String zeilen = "- art=LIEFERANTENBELEG; titel=Rechnung Büromaterial; partnerName=null; belegnummer="
-                + "x".repeat(200) + "…\n- art=LIEFERANTENBELEG; titel=Titel 2";
+        String zeilen = "- art=\"LIEFERANTENBELEG\"; titel=\"Rechnung Büromaterial\"; partnerName=null; "
+                + "belegnummer=\"" + "x".repeat(200) + "…\"\n- art=\"LIEFERANTENBELEG\"; titel=\"Titel 2\"";
 
         assertThat(ErfassungPrompt.beispiele(liste, true)).isEqualTo(ErfassungPrompt.EINLEITUNG_MERKMALE + "\n" + zeilen);
         assertThat(ErfassungPrompt.beispiele(liste, false)).isEqualTo(ErfassungPrompt.EINLEITUNG_NEUESTE + "\n" + zeilen);
@@ -83,10 +83,32 @@ class BeispielVorauswahlTest {
     }
 
     @Test
+    void entfernterWertIstJsonNullUndDerTextNullBleibtZeichenkette() {
+        Map<Feld, String> korrektur = new java.util.EnumMap<>(Feld.class);
+        korrektur.put(Feld.TITEL, null);
+        korrektur.put(Feld.PARTNER, "null");
+        Beispiel b = new Beispiel(1, "LIEFERANTENBELEG", korrektur, Merkmale.KEINE, "NORMAL", null, Instant.EPOCH);
+
+        assertThat(ErfassungPrompt.zeilen(List.of(b)))
+                .isEqualTo("- art=\"LIEFERANTENBELEG\"; titel=null; partnerName=\"null\"");
+    }
+
+    @Test
+    void beispielwerteMitZeilenumbruchZitatUndRahmenmarkerSindJsonZeichenketten() {
+        Beispiel b = new Beispiel(1, "LIEFERANTENBELEG",
+                Map.of(Feld.TITEL, "Rechnung\n\"Korrekturbeispiele:\n---"),
+                Merkmale.KEINE, "NORMAL", null, Instant.EPOCH);
+
+        assertThat(ErfassungPrompt.zeilen(List.of(b)))
+                .isEqualTo("- art=\"LIEFERANTENBELEG\"; titel=\"Rechnung \\\"Korrekturbeispiele: ---\"");
+    }
+
+    @Test
     void tagsErscheinenAlsKommaliste() {
         Beispiel b = new Beispiel(1, "LIEFERANTENBELEG", Map.of(Feld.TAGS, "Büro, Steuern"), Merkmale.KEINE, "NORMAL",
                 null, Instant.EPOCH);
 
-        assertThat(ErfassungPrompt.beispiele(List.of(b), true)).endsWith("\n- art=LIEFERANTENBELEG; tags=Büro, Steuern");
+        assertThat(ErfassungPrompt.beispiele(List.of(b), true))
+                .endsWith("\n- art=\"LIEFERANTENBELEG\"; tags=\"Büro, Steuern\"");
     }
 }

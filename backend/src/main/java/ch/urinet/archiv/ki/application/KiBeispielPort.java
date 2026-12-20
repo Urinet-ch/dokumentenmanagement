@@ -43,7 +43,12 @@ public interface KiBeispielPort {
      *                    eine Änderung des Benutzers im Eingangskorb ändert ihn nicht
      */
     record Lernstand(Map<Feld, String> vorschlag, String volltext, Optional<String> partnerIban,
-                     Optional<UUID> partnerId) {
+                     Optional<UUID> partnerId, boolean lokal) {
+        public Lernstand(Map<Feld, String> vorschlag, String volltext, Optional<String> partnerIban,
+                         Optional<UUID> partnerId) {
+            this(vorschlag, volltext, partnerIban, partnerId, false);
+        }
+
         public Lernstand {
             vorschlag = Map.copyOf(vorschlag);
             volltext = volltext == null ? "" : volltext;

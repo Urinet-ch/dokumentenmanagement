@@ -554,6 +554,36 @@ def run_smoke_test(compose_path):
                 _assert_throttled(status, headers, expected_seconds)
                 print(f"OK {name}: 200 und 429 mit HSTS; Attrappe {expected_service}.")
 
+            health_router = next(
+                (
+                    router
+                    for router in routers.values()
+                    if "Path(`/q/health/live`)" in router["rule"]
+                ),
+                None,
+            )
+            if health_router is None:
+                raise RauchtestFehler("Der öffentliche Liveness-Router fehlt.")
+            health_host, _ = _request_target(health_router["rule"])
+            for path in (
+                "/q/health",
+                "/q/health/",
+                "/q/health/ready",
+                "/q/health/started",
+                "/q/health/well",
+                "/q/health/group/detail",
+                "/q/metrics",
+                "/q/openapi",
+                "/q/swagger-ui",
+                "/q/swagger-ui/",
+            ):
+                status, _, _ = _request(port, health_host, path)
+                if status not in (401, 403, 404):
+                    raise RauchtestFehler(
+                        f"{path} ist über Traefik öffentlich erreichbar (HTTP {status})."
+                    )
+                print(f"OK {path}: nicht öffentlich (HTTP {status}).")
+
             control_router = _negative_control_router(configuration)
             control_configuration = reversed_router_middlewares(
                 configuration, control_router

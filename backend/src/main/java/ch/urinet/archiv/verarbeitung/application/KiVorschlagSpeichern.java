@@ -6,6 +6,8 @@ import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.ki.application.SteuerVorschlagAblage;
+import ch.urinet.archiv.ki.application.LokalerVorschlagPort;
+import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import ch.urinet.archiv.kontakt.application.KontaktRegister;
 import ch.urinet.archiv.kontakt.application.PartnerAbgleich;
 import ch.urinet.archiv.kontakt.domain.AbgleichErgebnis;
@@ -34,21 +36,29 @@ public class KiVorschlagSpeichern {
     private final PartnerAbgleich abgleich;
     private final KontaktRegister kontakte;
     private final SteuerVorschlagAblage steuerVorschlagAblage;
+    private final LokalerVorschlagPort lokaleVorschlaege;
 
     @Inject
     public KiVorschlagSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
                                 PartnerAbgleich abgleich, KontaktRegister kontakte,
-                                SteuerVorschlagAblage steuerVorschlagAblage) {
+                                SteuerVorschlagAblage steuerVorschlagAblage,
+                                LokalerVorschlagPort lokaleVorschlaege) {
         this.dokumente = dokumente;
         this.auftraege = auftraege;
         this.abgleich = abgleich;
         this.kontakte = kontakte;
         this.steuerVorschlagAblage = steuerVorschlagAblage;
+        this.lokaleVorschlaege = lokaleVorschlaege;
     }
 
     public KiVorschlagSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
                                 PartnerAbgleich abgleich, KontaktRegister kontakte) {
-        this(dokumente, auftraege, abgleich, kontakte, null);
+        this(dokumente, auftraege, abgleich, kontakte, null, null);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Optional<Vorschlagsdatei> lokalenVorschlagLaden(UUID id) {
+        return lokaleVorschlaege.lesen(id);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -67,21 +77,30 @@ public class KiVorschlagSpeichern {
      */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public boolean vorschlagSpeichern(Auftrag auftrag, KiStand stand, int erwarteteVersion, Vorschlag vorschlag) {
+        return vorschlagSpeichern(auftrag, stand, erwarteteVersion, vorschlag, Optional.empty());
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public boolean vorschlagSpeichern(Auftrag auftrag, KiStand stand, int erwarteteVersion, Vorschlag vorschlag,
+                                      Optional<UUID> probeLauf) {
         auftraege.anspruchSichern(auftrag);
-        AbgleichErgebnis ergebnis = abgleich.abgleichen(new PartnerAngaben(vorschlag.partnerName(),
-                vorschlag.partnerEmail(), vorschlag.partnerUid(), vorschlag.partnerIban()));
         UUID partnerId = null;
         String partnerName = null;
-        if (ergebnis instanceof AbgleichErgebnis.Verknuepft v) {
-            Optional<Kontakt> kontakt = kontakte.finden(v.kontaktId());
-            if (kontakt.isPresent()) {
-                partnerId = kontakt.get().id();
-                partnerName = kontakt.get().name();
+        if (probeLauf.isEmpty()) {
+            AbgleichErgebnis ergebnis = abgleich.abgleichen(new PartnerAngaben(vorschlag.partnerName(),
+                    vorschlag.partnerEmail(), vorschlag.partnerUid(), vorschlag.partnerIban()));
+            if (ergebnis instanceof AbgleichErgebnis.Verknuepft v) {
+                Optional<Kontakt> kontakt = kontakte.finden(v.kontaktId());
+                if (kontakt.isPresent()) {
+                    partnerId = kontakt.get().id();
+                    partnerName = kontakt.get().name();
+                }
             }
         }
-        if (dokumente.vorschlagSpeichern(stand.id(), erwarteteVersion, werte(vorschlag), sicherheit(vorschlag),
+        if (dokumente.vorschlagSpeichern(stand.id(), erwarteteVersion, werte(vorschlag, probeLauf),
+                sicherheit(vorschlag),
                 partnerId, partnerName)) {
-            if (!vorschlag.steuerVorschlaege().isEmpty()) {
+            if (probeLauf.isEmpty() && !vorschlag.steuerVorschlaege().isEmpty()) {
                 steuerVorschlagAblage.vorschlaegeSpeichern(stand.id(), vorschlag.steuerVorschlaege());
             }
             if (auftraege.hatHandler(DublettenPruefung.TYP)) {
@@ -110,6 +129,10 @@ public class KiVorschlagSpeichern {
 
     /** Inhalt von {@code ki_vorschlag}: die Felder mit Wert, Namen wie im Antwortschema (liest der Eingangskorb). */
     static Map<String, Object> werte(Vorschlag v) {
+        return werte(v, Optional.empty());
+    }
+
+    static Map<String, Object> werte(Vorschlag v, Optional<UUID> probeLauf) {
         Map<String, Object> werte = new LinkedHashMap<>();
         setzen(werte, Feld.ART.schluessel(), v.art());
         setzen(werte, Feld.TITEL.schluessel(), v.titel());
@@ -151,6 +174,30 @@ public class KiVorschlagSpeichern {
         if (!v.bittePruefen().isEmpty()) {
             werte.put("bittePruefen", v.bittePruefen());
         }
+        if (v.qr() != null) {
+            Map<String, Object> qr = new LinkedHashMap<>();
+            qr.put("gueltig", v.qr().gueltig());
+            qr.put("grund", v.qr().grund().name());
+            qr.put("anzahl", v.qr().anzahl());
+            werte.put("qr", qr);
+        }
+        if (v.qrCode() != null) {
+            Map<String, Object> code = new LinkedHashMap<>();
+            code.put("konto", v.qrCode().konto());
+            code.put("referenztyp", v.qrCode().referenztyp());
+            if (v.qrCode().referenz() != null) {
+                code.put("referenz", v.qrCode().referenz());
+            }
+            if (v.qrCode().betrag() != null) {
+                code.put("betrag", v.qrCode().betrag().toPlainString());
+            }
+            code.put("waehrung", v.qrCode().waehrung());
+            werte.put("qrCode", code);
+        }
+        probeLauf.ifPresent(lauf -> {
+            werte.put("probe", true);
+            werte.put("probeLauf", lauf.toString());
+        });
         return werte;
     }
 
@@ -162,6 +209,9 @@ public class KiVorschlagSpeichern {
             if (feld.mitSicherheit() && werte.containsKey(feld.schluessel())) {
                 sicherheit.put(feld.schluessel(), v.sicherheit(feld));
             }
+        }
+        if (werte.containsKey("partnerUid") && "QR_S1".equals(v.herkunft().get("partnerUid"))) {
+            sicherheit.put("partnerUid", BigDecimal.ONE);
         }
         v.dynamischeWerte().keySet().forEach(feld -> sicherheit.put(feld,
                 v.dynamischeSicherheit().getOrDefault(feld, BigDecimal.ZERO)));

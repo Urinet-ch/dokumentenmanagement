@@ -15,6 +15,14 @@ on:
 permissions:
   contents: read
 
+# Maven Central weist GitHub-Runner bei vielen parallelen Läufen mit HTTP 429 ab (20.11. und 13.12.2026: Scan-Eingang SFTP
+# scheiterte beim Auflösen). Mehr Wiederholungen mit längerer Wartezeit für alle Maven-Schritte (Maven 3.9 liest MAVEN_ARGS)
+env:
+  MAVEN_ARGS: >-
+    -Daether.transport.http.retryHandler.count=8
+    -Daether.transport.http.retryHandler.interval=15000
+    -Daether.transport.http.retryHandler.intervalMax=60000
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
@@ -86,7 +94,7 @@ jobs:
   # Jobs samt NurSpecTest überspringen. Fehlt die Regel im Basis-Stand, ist das Ergebnis «false».
   art:
     name: Änderungsart (nur Spec?)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: github.event_name != 'pull_request' || github.event.action == 'ready_for_review' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     outputs:
       nur-spec: ${{ steps.art.outputs.nur-spec }}
@@ -131,7 +139,7 @@ jobs:
     # Job, und Regel 1 des Deploy-Nachweises («jeder Job erfolgreich») bleibt unverändert; die Doppelung mit «backend»
     # kostet etwa eine Minute auf einem eigenen Runner, parallel zu den anderen Jobs.
     name: Spec-Prüfungen (nur Spec)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: github.event_name != 'pull_request' || github.event.action == 'ready_for_review' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -153,11 +161,11 @@ jobs:
             maven-${{ github.job }}-
             maven-
       # Jede Testklasse, die .kiro/ oder docs/ liest: Abdeckung @req (Req 16.14), Fehlercodes, Rechtematrix,
-      # Stammdaten-Tabelle gegen den Seed; dazu die Regel selbst (NurSpecTest, CiNachweisTest). NurSpecTest prüft, dass
+      # Stammdaten-Tabelle gegen den Seed, Einstellungsinventar gegen den Code; dazu die Regel selbst (NurSpecTest, CiNachweisTest). NurSpecTest prüft, dass
       # jede Klasse mit einem Pfad nach .kiro/ oder docs/ (oder ihr Nutzer) hier steht, und dass es jede genannte gibt
       - name: Spec-Tests (ohne Quarkus-Start)
         env:
-          SPEC_TESTS: ReqAbdeckungTest,FehlercodeSpecTest,RechtematrixSpecTest,DokumentartSeedTest,NurSpecTest,CiNachweisTest
+          SPEC_TESTS: ReqAbdeckungTest,EinstellungsInventarTest,FehlercodeSpecTest,RechtematrixSpecTest,DokumentartSeedTest,NurSpecTest,CiNachweisTest
         run: |
           mvn -B -ntp -f backend/pom.xml test -Dtest="$SPEC_TESTS" -Dsurefire.failIfNoSpecifiedTests=false \
             -Dquarkus.quinoa=false
@@ -180,6 +188,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Sicherungs-Shelltests
+        run: bash deploy/backup/test/taeglich-test.sh
       # Budget der Restore-Probe 1792 MiB / 2.0 CPU (Entscheid Fabian 01.12.2026, PR #784: sieben Dienste inkl.
       # Keycloak und Realm-Import; vorher 1024 MiB)
       - name: "Restore-Probe: Compose und Speicherbudget"
@@ -259,6 +269,9 @@ jobs:
       - name: Drive-Import-Werkzeug (mvn verify, Unit-Tests, SpotBugs)
         run: mvn -B -ntp -f tools/drive_import/pom.xml verify
 
+      - name: Scan-Eingang SFTP (mvn verify, Unit-Tests, SpotBugs)
+        run: mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml verify
+
       - name: strace bereitstellen (Netzlaufzeitnachweis Wissenspaket)
         run: command -v strace >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq strace)
 
@@ -321,6 +334,28 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           python3 .github/scripts/backend-test-shard.py backend/src/test/java "$SHARD" > "$RUNNER_TEMP/shard.txt"
+          python3 - "$SHARD" "$RUNNER_TEMP/shard.txt" <<'PY'
+          import pathlib
+          import sys
+
+          shard = sys.argv[1]
+          datei = pathlib.Path(sys.argv[2])
+          klasse = "**/ch/urinet/archiv/sicherheit/KeycloakCliExportTest.java"
+          klassen = datei.read_text(encoding="utf-8").splitlines()
+
+          if shard == "1":
+              if klasse in klassen:
+                  raise SystemExit(f"{klasse} ist bereits Shard 1 zugeteilt")
+              klassen.append(klasse)
+          elif shard == "2":
+              if klassen.count(klasse) != 1:
+                  raise SystemExit(f"{klasse} muss genau einmal in Shard 2 stehen")
+              klassen.remove(klasse)
+          else:
+              raise SystemExit(f"Unbekannter Shard: {shard}")
+
+          datei.write_text("\n".join(sorted(klassen)) + "\n", encoding="utf-8")
+          PY
           .github/scripts/testklassen-der-gruppe.sh --alle > "$RUNNER_TEMP/gruppenklassen.txt"
           mvn -B -ntp -f backend/pom.xml verify -Dquarkus.quinoa=false \
             -DexcludedGroups=szenarien-1,szenarien-2,start-1,start-2,start-3,start-4 \
@@ -426,6 +461,47 @@ jobs:
             gruppe-1=berichte/surefire-gruppe-1 gruppe-2=berichte/surefire-gruppe-2 \
             gruppe-3=berichte/surefire-gruppe-3 gruppe-4=berichte/surefire-gruppe-4
 
+  pruefwerkzeuge:
+    name: Betriebsverweise und Regressionstest-Zuordnung
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prüfwerkzeuge (unittest)
+        run: python3 -m unittest tools/test_pruefe_betriebsverweise.py tools/test_pruefe_regressionstest_zuordnung.py
+      - name: Workflow- und Betriebsskripte (tools/tests, unittest)
+        run: python3 -m unittest tools/tests/test_*.py
+      - name: Betriebsverweise prüfen
+        run: python3 tools/pruefe_betriebsverweise.py
+      - name: Regressionstest-Zuordnung prüfen
+        run: python3 tools/pruefe_regressionstest_zuordnung.py
+      # Die zwei folgenden Schritte lesen docs/: darum hier und nicht in einem Job, der bei «nur Spec» übersprungen ist
+      - name: Restore-Übung und ihre Anleitung (Shelltest, docker ersetzt)
+        run: bash deploy/backup/test/restore-uebung-lokal-test.sh
+      - name: Kennzahlen-Dokumentation (statischer Abgleich und Tests)
+        run: |
+          python3 -m unittest tools/test_pruefe_kennzahlen_doku.py
+          python3 tools/pruefe_kennzahlen_doku.py
+
+  golden-synth:
+    name: Golden-Synthesizer (pytest)
+    if: needs.art.outputs.nur-spec != 'true'
+    needs: art
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Abhängigkeiten installieren
+        run: |
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 12)'
+          python3 -m venv "$RUNNER_TEMP/golden-venv"
+          "$RUNNER_TEMP/golden-venv/bin/python" -m pip install -r tools/golden_synth/requirements.txt
+      - name: Synthetische Tests
+        working-directory: tools/golden_synth
+        run: '"$RUNNER_TEMP/golden-venv/bin/python" -m pytest -q'
+
   frontend:
     name: Frontend (ng test)
     if: needs.art.outputs.nur-spec != 'true'
@@ -459,6 +535,10 @@ jobs:
         run: python3 -m unittest tools/test_archiv_client.py
       - name: Compose-Konsistenzprüfung (synthetische Tests)
         run: python3 -m unittest tools/test_pruefe_compose_konsistenz.py
+      - name: Traefik-Rauchtest (Ableitung, synthetische Tests)
+        run: python3 -m unittest tools/test_traefik_rauchtest.py
+      - name: Überwachungsprüfung (synthetische Tests)
+        run: python3 -m unittest tools/test_ueberwachung_pruefen.py
       - name: Compose-Konsistenzprüfung (Deploy-Vorlage)
         run: |
           status=0

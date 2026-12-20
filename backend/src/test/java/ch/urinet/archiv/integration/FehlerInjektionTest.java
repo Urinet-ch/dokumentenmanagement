@@ -428,6 +428,32 @@ class FehlerInjektionTest {
     }
 
     @Test
+    void chunkedAnfrageWirdVorKoerperendeBegrenzt() throws Exception {
+        long grenze = ConfigProvider.getConfig().getValue("archiv.http.max-anfrage", MemorySize.class)
+                .asLongValue();
+        String token = Testanmeldung.token("inhaber-urinet");
+        try (Socket socket = new Socket(java.net.InetAddress.getLoopbackAddress(), RestAssured.port)) {
+            socket.setSoTimeout(10_000);
+            var aus = socket.getOutputStream();
+            aus.write(("POST /api/v1/kontakte HTTP/1.1\r\nHost: " + socket.getInetAddress().getHostName() + "\r\n"
+                    + "Authorization: Bearer " + token + "\r\nContent-Type: application/json\r\n"
+                    + "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                    + Long.toHexString(grenze + 65_536) + "\r\n").getBytes(StandardCharsets.US_ASCII));
+            byte[] daten = new byte[8192];
+            long gesendet = 0;
+            while (gesendet <= grenze) {
+                int anzahl = (int) Math.min(daten.length, grenze + 1 - gesendet);
+                aus.write(daten, 0, anzahl);
+                gesendet += anzahl;
+            }
+            aus.flush();
+            BufferedReader leser = new BufferedReader(new InputStreamReader(socket.getInputStream(),
+                    StandardCharsets.UTF_8));
+            assertThat(leser.readLine()).contains(" 413 ");
+        }
+    }
+
+    @Test
     void angemeldeteChunkedJsonAnfrageInnerhalbDerGrenzeWirdVerarbeitet() throws Exception {
         String name = "Grenzpruefung " + UUID.randomUUID();
         String json = "{\"typ\":\"ORGANISATION\",\"name\":\"" + name + "\"}";
@@ -704,13 +730,15 @@ class FehlerInjektionTest {
             String antwort = leser.lines().collect(java.util.stream.Collectors.joining("\n"));
             String protokoll = log.volltext();
             assertAll(
-                    () -> assertThat(antwort.contains(MARKER) || antwort.contains(token)
-                            || antwort.contains("Exception") || antwort.contains("\tat ")
-                            || antwort.contains("Caused by:")).as("Antwort enthält Eingabe, Token oder Stacktrace")
-                            .isFalse(),
-                    () -> assertThat(protokoll.contains(MARKER) || protokoll.contains(token)
-                            || protokoll.contains("\tat ") || protokoll.contains("Caused by:"))
-                            .as("Log enthält Eingabe, Token oder Stacktrace").isFalse(),
+                    () -> assertThat(antwort.contains(MARKER)).as("Antwort enthält keine Eingabe").isFalse(),
+                    () -> assertThat(antwort.contains(token)).as("Antwort enthält kein Token").isFalse(),
+                    () -> assertThat(antwort.contains("Exception")).as("Antwort enthält keine Ausnahme").isFalse(),
+                    () -> assertThat(antwort.contains("\tat ")).as("Antwort enthält keinen Stacktrace").isFalse(),
+                    () -> assertThat(antwort.contains("Caused by:")).as("Antwort enthält keine Ursache").isFalse(),
+                    () -> assertThat(protokoll.contains(MARKER)).as("Log enthält keine Eingabe").isFalse(),
+                    () -> assertThat(protokoll.contains(token)).as("Log enthält kein Token").isFalse(),
+                    () -> assertThat(protokoll.contains("\tat ")).as("Log enthält keinen Stacktrace").isFalse(),
+                    () -> assertThat(protokoll.contains("Caused by:")).as("Log enthält keine Ursache").isFalse(),
                     () -> assertThat(antwort.toLowerCase(java.util.Locale.ROOT).contains("application/problem+json"))
                             .as("Antwort ist Problem Detail").isTrue(),
                     () -> assertThat(antwort.contains("\"fehlercode\"")).as("Antwort enthält Fehlercode").isTrue());
@@ -1573,7 +1601,7 @@ class FehlerInjektionTest {
             }, DokumentLesen.class);
             try {
                 QuarkusMock.installMockForType(new DokumentAendern(null, null, null, null, null, null, null,
-                        null, null, null, null, null, null, null) {
+                        null, null, null, null, null, null, null, null) {
                     @Override
                     public int aendern(Benutzer benutzer, UUID id, int version, Supplier<Aenderung> angaben) {
                         geaendert.incrementAndGet();

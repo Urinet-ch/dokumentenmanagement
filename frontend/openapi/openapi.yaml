@@ -595,6 +595,14 @@ components:
             items:
               type: string
           description: Werte nach Klassifikations-Code
+        probeBewertungen:
+          type:
+          - object
+          - "null"
+          additionalProperties:
+            $ref: "#/components/schemas/Bewertung"
+          description: "Ausdrückliche Probe-Bewertung je vorgeschlagenem Feld: UNVERAENDERT,\
+            \ KORRIGIERT oder NICHT_ANWENDBAR"
         vertraulichkeit:
           type:
           - string
@@ -690,6 +698,12 @@ components:
           description: Ausdrücklich geprüfte KI-Steuervorschläge mit aktueller Version;
             nur mit A31 und A7
           maxItems: 100
+    Bewertung:
+      type: string
+      enum:
+      - UNVERAENDERT
+      - KORRIGIERT
+      - NICHT_ANWENDBAR
     Beziehung:
       type: object
       properties:
@@ -1193,6 +1207,13 @@ components:
           anyOf:
           - $ref: "#/components/schemas/JsonObjekt"
           - type: "null"
+        probeFelder:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+          description: Zu bewertende Felder eines Probelaufvorschlags
         unsicher:
           type: array
           items:
@@ -1277,6 +1298,11 @@ components:
           items:
             $ref: "#/components/schemas/DokumentSeitenvermerk"
           description: Scanqualitätsvermerke; nur im Eingangskorb
+        lokalesModell:
+          type:
+          - string
+          - "null"
+          description: Modell eines lokal vorbereiteten Vorschlags
     DokumentAenderung:
       description: "Änderung der Metadaten (A6, Aufgabe 3.5). Nur die angegebenen\
         \ Felder ändern sich; null oder ein leerer Text leert ein Feld (tags: null\
@@ -1649,6 +1675,12 @@ components:
         reihenfolge:
           type: integer
           format: int32
+        qrReferenzMuster:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
+          description: JDK-RegEx mit Gruppen jahr und nr
     DokumentartAenderung:
       description: "Beim Anlegen sind code, name, vertraulichkeit und gesetzlichePflicht\
         \ Pflicht; ohne aufbewahrungJahre gelten 10 Jahre, ohne aufbewahrungAb GESCHAEFTSJAHR,\
@@ -1728,6 +1760,11 @@ components:
         reihenfolge:
           type: integer
           format: int32
+        qrReferenzMuster:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
         grund:
           type:
           - string
@@ -3263,6 +3300,24 @@ components:
           type: string
         begruendung:
           $ref: "#/components/schemas/Begruendung"
+    MailAbsenderEingabe:
+      type: object
+      properties:
+        adresse:
+          type: string
+    MailAbsenderStand:
+      type: object
+      properties:
+        mandant:
+          type: string
+        sammeladresse:
+          type:
+          - string
+          - "null"
+        adressen:
+          type: array
+          items:
+            type: string
     Mandantenfunktionen:
       type: object
       required:
@@ -3366,6 +3421,7 @@ components:
       - ROLLE_ZUWEISEN
       - BENUTZER_ANTRAG
       - BENUTZER_ABWEICHUNG
+      - BENUTZER_VORGANG_GEKLAERT
       - CHAT_BEWERTUNG_EXPORT
       - WISSEN_FREIGESCHALTET
       - WISSEN_ABGESCHALTET
@@ -3382,6 +3438,7 @@ components:
       - SCHLUESSEL_WIDERRUF
       - SCHLUESSEL_ROTATION
       - SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN
+      - WIEDERHERSTELLUNG
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis
         zur Zeit des Eintrags (Req 10.10)
@@ -4505,6 +4562,11 @@ components:
           description: Grund der Ablehnung (bei ABGELEHNT)
           type: object
           $ref: "#/components/schemas/UploadFehler"
+        vorschlag:
+          type: string
+          description: Mitgelieferter Vorschlag gespeichert
+          enum:
+          - ANGENOMMEN
     UploadFehler:
       type: object
       description: Fehler einer einzelnen Datei als Auszug aus Problem Details
@@ -6614,7 +6676,9 @@ paths:
         ft. Sind alle Dateien abgelehnt, folgt Problem Details mit dem Status der\
         \ ersten Ablehnung und der Erweiterung «ergebnisse». Werkzeuge mit Token vom\
         \ Scope import ordnen die Dateien mit «quelllauf» (ID) oder «quelle» (Code)\
-        \ einem Quelllauf zu (Spec 09, 10.4)."
+        \ einem Quelllauf zu (Spec 09, 10.4). Mit Token vom Scope import kann für\
+        \ genau eine Datei ein JSON-Teil «vorschlag» im Format urinet-vorschlag-v1\
+        \ mit höchstens 64 KiB und passender SHA-256-Prüfsumme mitgegeben werden."
       tags:
       - Dokumente
       requestBody:
@@ -6645,6 +6709,13 @@ paths:
                   type: string
                 quelllauf:
                   type: string
+                vorschlag:
+                  type: string
+                  format: binary
+                  description: Ein JSON-Vorschlag (application/json)
+            encoding:
+              vorschlag:
+                contentType: application/json
         required: true
       responses:
         "202":
@@ -6675,7 +6746,8 @@ paths:
         "415":
           description: "Alle Dateien abgelehnt, erste mit unbekanntem Typ"
         "422":
-          description: "Alle Dateien abgelehnt, erste leer oder beschädigt"
+          description: "Alle Dateien abgelehnt, erste leer oder beschädigt; VORSCHLAG_UNGUELTIG\
+            \ bei ungültigem Vorschlag"
         "503":
           description: Speicher nicht erreichbar; nichts wurde angelegt
           headers:
@@ -7934,6 +8006,73 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+  /api/v1/einstellungen/mail-absender:
+    get:
+      summary: Zugelassene Absender lesen
+      tags:
+      - Einstellungen
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailAbsenderStand"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+    post:
+      summary: Absender zulassen
+      tags:
+      - Einstellungen
+      requestBody:
+        description: Vollständige Absenderadresse
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MailAbsenderEingabe"
+        required: true
+      responses:
+        "204":
+          description: Absender zugelassen
+        "422":
+          description: Adresse ungültig oder nicht zulassbar
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      security:
+      - SecurityScheme:
+        - inhaber
+    delete:
+      summary: Absender entfernen
+      tags:
+      - Einstellungen
+      requestBody:
+        description: Vollständige Absenderadresse
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MailAbsenderEingabe"
+        required: true
+      responses:
+        "204":
+          description: Absender entfernt
+        "422":
+          description: Adresse ungültig
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/exporte:
     get:
       summary: Jahresexporte
@@ -7999,7 +8138,7 @@ paths:
       description: "Bei einem fertigen Export mit der vorsignierten Adresse des ZIP,\
         \ gültig bis 24 Stunden nach der Fertigstellung (Req 7.2); jede ausgegebene\
         \ Adresse protokolliert HERUNTERLADEN. Nur inhaber und treuhaender, sonst\
-        \ 403 NICHT_ERLAUBT; unbekannt → 404 NICHT_GEFUNDEN."
+        \ 403 NICHT_ERLAUBT; unbekannt oder nicht sichtbar → 404 NICHT_GEFUNDEN."
       tags:
       - Exporte
       parameters:
@@ -8028,9 +8167,9 @@ paths:
   /api/v1/exporte/{id}/datei:
     get:
       summary: Jahresexport herunterladen
-      description: Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und
-        der aktuellen Jahresfreigabe. Widerrufene oder nicht sichtbare Exporte ergeben
-        403; fehlende oder abgelaufene Exporte 404.
+      description: "Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und\
+        \ der aktuellen Jahresfreigabe. Rollen ohne Exportrecht erhalten 403; widerrufene,\
+        \ nicht sichtbare, fehlende oder abgelaufene Exporte 404."
       tags:
       - Exporte
       parameters:
@@ -8048,9 +8187,9 @@ paths:
                 format: binary
                 type: string
         "403":
-          description: Jahresfreigabe fehlt oder wurde widerrufen
+          description: Rolle ohne Exportrecht
         "404":
-          description: "Export fehlt, ist abgelaufen oder nicht mehr vorhanden"
+          description: "Export fehlt, ist abgelaufen oder nicht sichtbar"
         "401":
           description: Not Authorized
       security:
@@ -10128,9 +10267,9 @@ paths:
             application/json:
               schema: {}
         "403":
-          description: Keine Berechtigung oder eine Quelle nicht sichtbar
+          description: Rolle nicht berechtigt
         "404":
-          description: Mappe nicht gefunden
+          description: Mappe nicht gefunden oder nicht sichtbar
         "401":
           description: Not Authorized
       security:
@@ -10452,6 +10591,8 @@ paths:
           description: Anmeldung erforderlich
         "403":
           description: Steuerfunktion nicht freigegeben
+        "404":
+          description: Eintrag nicht gefunden oder nicht sichtbar
         "412":
           description: Mindestens ein Stand ist veraltet
         "422":
@@ -10586,9 +10727,9 @@ paths:
             application/json:
               schema: {}
         "403":
-          description: Keine Berechtigung oder eine Quelle nicht sichtbar
+          description: Rolle nicht berechtigt
         "404":
-          description: Mappe nicht gefunden
+          description: Mappe nicht gefunden oder nicht sichtbar
         "401":
           description: Not Authorized
       security:
@@ -10620,9 +10761,9 @@ paths:
           content:
             application/pdf: {}
         "403":
-          description: Keine Berechtigung oder eine Quelle nicht sichtbar
+          description: Rolle nicht berechtigt
         "404":
-          description: Mappe nicht gefunden oder abgelaufen
+          description: "Mappe nicht gefunden, nicht sichtbar oder abgelaufen"
         "401":
           description: Not Authorized
       security:

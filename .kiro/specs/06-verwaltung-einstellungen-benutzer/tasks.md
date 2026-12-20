@@ -19,7 +19,7 @@ auf Server oder Secrets aus der Sitzung.
   - Die vier Entscheide aus design.md «Open Points» (vhf-gsk, Löschfrist, Wissens-Einstellungen, Alarm-Empfänger und
     Budget) sind mit dem Merge dieses PR gefallen oder stehen als Notiz im PR.
   - Spike gegen den Dev Service mit Keycloak 26.8.2 (Ergebnis als «Umsetzung 19.1» in design.md): feingranulare Admin-Rechte
-    (`map-roles` nur auf die vier Archiv-Rollen) für das Dienstkonto; interne Adresse `http://kc:8080` und Aussteller des
+    (`map-roles` nur auf die vier Archiv-Rollen) für das Dienstkonto; interner Zugang und Aussteller des
     Tokens (`KC_HOSTNAME_BACKCHANNEL_DYNAMIC`); Rotation des Client-Secrets mit Überlappung; `auth_time` im Access-Token;
     `prompt=login` gegen den Cookie-Zweig von `browser-totp-pflicht`; `execute-actions-email` für einen Benutzer ohne Passwort
     mit den drei Aktionen; Suche `q=mandant:<m>`; Rollenmitglieder (`/roles/{rolle}/users`).
@@ -93,6 +93,7 @@ auf Server oder Secrets aus der Sitzung.
   - Nachweis 24.11.2026: Die seit 19.7/19.8 und 20.2 ergänzten Endpunkte, Grund-Eingaben, Verzeichniszeilen und
     Einstellungsgrenzen sind umgesetzt. `benutzer-verwalten.feature` belegt `@req-4.7`, `6.1`–`6.4` und `6.6`;
     die ergänzenden Transaktions-, Grenz-, Übernahme- und Append-only-Tests stehen im Umsetzungsvermerk in `design.md`.
+  - ERGEBNIS: Vorgangsklärung in PR #1360.
   - _Anforderungen: 4.7, 6.1, 6.2, 6.3, 6.4, 6.6, 6.8_
   - _Abhängig von: 19.5, Spec 01: 5.1_
 
@@ -368,3 +369,10 @@ auf Server oder Secrets aus der Sitzung.
 - [ ] 26.5 Abnahme auf iPhone und Mac [QA] [Fabian]
   - _Anforderungen: 11.4, 11.12_
   - _Abhängig von: 26.4_
+
+## Welle 27 — Betreiberklärung unklarer Verwaltungsvorgänge (Entscheid Fabian 14.12.2026)
+- [x] 27.1 Vorgang prüfen und sicher klären [Backend] [Docs]
+  - Betreiberkommando mit lesender Keycloak-Zielprüfung, atomarer append-only Protokollierung und Freigabe, Alarmhinweis,
+    Anleitung, Spec-Kriterium und Tests.
+  - ERGEBNIS: Umsetzung und Nachweise in PR #1364; siehe dortige CI-Prüfung.
+  - _Anforderungen: 6.10_

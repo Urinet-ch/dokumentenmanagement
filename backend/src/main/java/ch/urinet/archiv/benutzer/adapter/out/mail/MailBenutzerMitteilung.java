@@ -1,6 +1,7 @@
 package ch.urinet.archiv.benutzer.adapter.out.mail;
 
 import ch.urinet.archiv.benutzer.application.BenutzerMitteilung;
+import ch.urinet.archiv.gemeinsam.adapter.out.mail.Ueberwacht;
 import io.quarkus.mailer.Mail;
 import io.quarkus.mailer.Mailer;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -19,7 +20,7 @@ public class MailBenutzerMitteilung implements BenutzerMitteilung {
     private final String betreff;
     private final String text;
 
-    public MailBenutzerMitteilung(Mailer mailer) {
+    public MailBenutzerMitteilung(@Ueberwacht Mailer mailer) {
         this.mailer = Objects.requireNonNull(mailer);
         try (InputStream strom = MailBenutzerMitteilung.class.getResourceAsStream(VORLAGE)) {
             if (strom == null) {

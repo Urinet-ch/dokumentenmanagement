@@ -45,7 +45,7 @@ class NurSpecTest {
             "WissensquelleResource", "WissensquellenResource", "WissensseiteResource", "BelegnummerAliasResource");
     private static final Set<String> RESSOURCEN_OHNE_DOKUMENTDATEN = Set.of(
             "ApiTokenResource", "ArtKlassifikationResource", "BrandingResource", "FunktionenResource", "ImportResource",
-            "KonfigurationVersionResource", "MandantEinstellungenResource", "RollenResource",
+            "KonfigurationVersionResource", "MailAbsenderResource", "MandantEinstellungenResource", "RollenResource",
             "StartseiteResource", "TrennblattResource", "WissenEinstellungenResource");
     private static final Set<String> RESSOURCEN_GEMISCHT = Set.of(
             "BenutzerResource", "DokumentartResource", "KlassifikationResource", "KontaktResource",
@@ -170,6 +170,19 @@ class NurSpecTest {
 
     @TempDir
     Path tmp;
+
+    @Test
+    void anleitungenVerwendenDieSecretDateienFuerMandantenkommandos() throws IOException {
+        for (String datei : List.of("README.md", "docs/betrieb/wechsel-stufe-b.md",
+                "docs/betrieb/privater-mandant-go.md", "docs/betrieb/mandantenabbau.md")) {
+            String anleitung = Files.readString(REPO.resolve(datei));
+            assertThat(anleitung).as(datei)
+                    .contains("-Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis",
+                            "-Darchiv.kommando.api-token-aktiv=false",
+                            "-v \"<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro\"",
+                            "-v \"<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro\"");
+        }
+    }
 
     @Test
     void specUndDocsAlsMarkdownSindNurSpec() throws Exception {
@@ -327,9 +340,14 @@ class NurSpecTest {
     void ciLaeuftAufPushUndSpecPruefungenImmer() throws IOException {
         String ci = Files.readString(REPO.resolve(".github/workflows/ci.yml"), StandardCharsets.UTF_8);
         assertThat(ci).contains("\n  push:\n    branches: [main]\n");
+        String bedingung = "    if: github.event_name != 'pull_request' "
+                + "|| github.event.action == 'ready_for_review' || !github.event.pull_request.draft\n";
+        Matcher art = Pattern.compile("\n  art:\n(.*?)\n  [a-z]+:\n", Pattern.DOTALL).matcher(ci);
+        assertThat(art.find()).isTrue();
+        assertThat(art.group(1)).contains(bedingung);
         Matcher spec = Pattern.compile("\n  spec:\n(.*?)\n  [a-z]+:\n", Pattern.DOTALL).matcher(ci);
         assertThat(spec.find()).isTrue();
-        assertThat(spec.group(1)).contains("    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n")
+        assertThat(spec.group(1)).contains(bedingung)
                 .doesNotContain("needs:", "outputs.nur-spec");
         assertThat(ci).contains("git show \"$stand:.github/scripts/nur-spec.py\"")
                 .doesNotContain("python3 .github/scripts/nur-spec.py");
@@ -337,7 +355,6 @@ class NurSpecTest {
 
     /** Hilfsklassen, die Specs lesen: Nutzer ohne Eintrag in SPEC_TESTS nur mit Grund. */
     private static final java.util.Map<String, String> NUTZER_AUSSERHALB = java.util.Map.of(
-            "EinstellungsInventarTest", "ReqAbdeckungTest",
             // Cucumber-Schritt und KonfigurationSeedTest nutzen die Tabelle; der alte Name bleibt als CI-Kompatibilität
             // in SPEC_TESTS und erbt die Prüfungen aus KonfigurationSeedTest.
             "DokumentartSchritte", "DokumentartSeedTest",
@@ -352,11 +369,12 @@ class NurSpecTest {
     private static final java.util.Map<String, String> OHNE_MARKDOWN = java.util.Map.of(
             "FehlerInjektionTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)",
             "PublicVertragTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)",
-            "WorkflowSecretsTest", "docs/betrieb/secretformate-workflow.diff (Deploy-Vorschlag)");
+            "RestEingabeGrenzenTest", "docs/schnittstelle/public-v1.yaml (Vertrag der Webseiten-Schnittstelle)");
 
     /**
      * Jede Testklasse mit einem Pfad nach .kiro/ oder docs/ steht in SPEC_TESTS; ist sie keine Testklasse (Hilfstyp wie
      * StammdatenTabelle, ReqAbdeckung), dann jeder ihrer Nutzer, ausser er steht mit Gegenstück in NUTZER_AUSSERHALB.
+     * Für eine Testklasse zählt nur ein Gegenstück, das alle ihre Prüfungen erbt: Ein Teil davon genügt nicht.
      * Sonst liefe ein neuer Spec-Test bei reinen Spec-Anpassungen nie (Review 13.11.2026).
      */
     @Test
@@ -394,7 +412,22 @@ class NurSpecTest {
             assertThat(nutzer).as("Nutzer von " + klasse).isNotEmpty().allSatisfy(n -> assertThat(
                     specTests.contains(n) || specTests.contains(NUTZER_AUSSERHALB.get(n)))
                     .as(n + " nutzt " + klasse + ", ist aber nicht in SPEC_TESTS").isTrue());
+            assertThat(nutzer.stream().filter(n -> n.endsWith("Test") && !specTests.contains(n)).toList())
+                    .as("Testklassen mit " + klasse + " ausserhalb von SPEC_TESTS").allSatisfy(n ->
+                            assertThat(quellen.get(NUTZER_AUSSERHALB.get(n))).contains("extends " + n + " "));
         }
+    }
+
+    /** Auch die Prüfskripte, die docs/ gegen den Code halten, laufen bei reinen Dokument-PRs. */
+    @Test
+    void dokumentPruefskripteLaufenImmer() throws IOException {
+        String ci = Files.readString(REPO.resolve(".github/workflows/ci.yml"), StandardCharsets.UTF_8);
+        Matcher job = Pattern.compile("\n  pruefwerkzeuge:\n(.*?)\n  [a-z-]+:\n", Pattern.DOTALL).matcher(ci);
+        assertThat(job.find()).isTrue();
+        assertThat(job.group(1)).contains("python3 tools/pruefe_betriebsverweise.py",
+                        "python3 tools/pruefe_regressionstest_zuordnung.py", "python3 tools/pruefe_kennzahlen_doku.py",
+                        "bash deploy/backup/test/restore-uebung-lokal-test.sh")
+                .doesNotContain("outputs.nur-spec", "    if:", "continue-on-error");
     }
 
     @Test
@@ -598,10 +631,10 @@ class NurSpecTest {
     }
 
     @Test
-    void browserWorkflowPatchVerwendetDieGeprueftenShardAusdruecke() throws IOException {
-        String workflowPatch = Files.readString(
-                REPO.resolve("docs/betrieb/ci-beschleunigung-workflow.diff"), StandardCharsets.UTF_8);
-        assertThat(workflowPatch).contains("run: npx cucumber-js --tags \"$CUCUMBER_TAGS\"",
+    void browserWorkflowVerwendetDieGeprueftenShardAusdruecke() throws IOException {
+        String workflow = Files.readString(
+                REPO.resolve(".github/workflows/ci.yml"), StandardCharsets.UTF_8);
+        assertThat(workflow).contains("run: npx cucumber-js --tags \"$CUCUMBER_TAGS\"",
                 "tags: '" + SzenarienShards.BROWSER_SHARD_1 + "'",
                 "tags: '" + SzenarienShards.BROWSER_SHARD_2 + "'");
     }

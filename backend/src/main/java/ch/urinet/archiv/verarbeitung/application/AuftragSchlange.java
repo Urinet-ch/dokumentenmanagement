@@ -19,6 +19,10 @@ import java.util.Set;
  */
 public interface AuftragSchlange {
 
+    static String typSperrschluessel(MandantCode mandant, AuftragTyp typ) {
+        return "auftrag:" + mandant.wert() + ":" + typ.wert();
+    }
+
     /** Neuer Auftrag {@code OFFEN}; in einer laufenden Transaktion des Aufrufers Teil davon. */
     long einfuegen(MandantCode mandant, AuftragTyp typ, Nutzlast nutzlast);
 

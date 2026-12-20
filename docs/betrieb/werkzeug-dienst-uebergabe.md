@@ -1,7 +1,6 @@
 # SR-B5-01: Übergabe
 
-Reihenfolge: **Infra mergen und einrichten → Workflow-Commit auf den PR-Branch → denselben PR mergen → Deploy**.
-Den Workflow-Diff nie separat vor dem PR auf `main` anwenden; den PR nie ohne den Workflow-Commit mergen.
+Die Workflow-Ergänzung ist mit #1181 übernommen. Der Infra-Abgleich bleibt separat.
 
 1. Im Infra-Repo auf einem eigenen Branch die Policy ergänzen und testen:
 
@@ -25,22 +24,7 @@ Den Workflow-Diff nie separat vor dem PR auf `main` anwenden; den PR nie ohne de
    SFTP_PORT='<bisheriger-port>' ./einrichten.sh 'debian@<host>'
    ```
 
-2. Ausschliesslich auf dem **Branch dieses PRs** den Workflow-Diff committen und pushen:
-
-   ```sh
-   cd ~/git/dokumentenmanagement-copilot-kb111w
-   git status --short --branch
-   git apply --check docs/betrieb/werkzeug-dienst-budget-workflow.diff
-   git apply docs/betrieb/werkzeug-dienst-budget-workflow.diff
-   python3 -m unittest tools.test_pruefe_compose_konsistenz -q
-   git add .github/workflows/infomaniak-deploy.yml
-   git commit -m "Bundle Werkzeug service for deploy"
-   git push origin HEAD:fix/l4620-werkzeug-abschottung
-   ```
-
-3. CI für den neuen Head abwarten, PR prüfen und den PR **mit diesem Workflow-Commit** mergen. Ohne den Commit fehlen
-   Image und Variablen; mit separat vorgezogenem Commit kennt das alte Compose das zusätzliche Image noch nicht.
-4. Deploy auslösen und den Werkzeug-Dienst auf `healthy` prüfen. Die Restore-Probe im Infra-Repo nachführen.
+2. Den aktuellen Stand der Infra-Policy und der Restore-Probe separat prüfen.
 
 Das 1.7-CPU-Budget und das Werkzeug-Image werden durch den Workflow-Commit gemeinsam mit Compose wirksam. Die
 Pflichtwerte für die Compose-Interpolation werden im Bundle bereitgestellt.

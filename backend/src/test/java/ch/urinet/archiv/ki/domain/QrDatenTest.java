@@ -18,6 +18,11 @@ class QrDatenTest {
         return String.join("\n", z);
     }
 
+    /** Wie {@link #payload}, aber mit gültigem Konto (keine QR-IBAN) und ohne Referenz: alle Prüfungen bestanden. */
+    static String gueltigerPayload(String betrag) {
+        return payload(betrag).replace("CH4431999123000889012", "CH9300762011623852957");
+    }
+
     @Test
     void gueltigeBetraege() {
         assertThat(QrDaten.parse(payload("1234.50")).orElseThrow().betrag()).isEqualByComparingTo("1234.50");
@@ -30,7 +35,7 @@ class QrDatenTest {
 
     @Test
     void betragAusserhalbDesFormatsBleibtLeerUndDerRestGilt() {
-        for (String ungueltig : List.of("1E300000000", "1e999999999", "-5.00", "1000000000.00", "1.234", "12,50",
+        for (String ungueltig : List.of("1E300000000", "1e999999999", "-5.00", "1.234", "12,50",
                 "abc")) {
             QrDaten q = QrDaten.parse(payload(ungueltig)).orElseThrow();
             assertThat(q.betrag()).as(ungueltig).isNull();
@@ -38,6 +43,34 @@ class QrDatenTest {
             assertThat(q.iban()).isEqualTo("CH4431999123000889012");
             assertThat(q.zahlungsempfaenger()).isEqualTo("Lieferant GmbH");
         }
+    }
+
+    @Test
+    void betragUeberDerFeldgrenzeGiltAlsUeberlangerCode() {
+        QrDaten q = QrDaten.parse(payload("1000000000.00")).orElseThrow();
+
+        assertThat(q.betrag()).isNull();
+        assertThat(q.gueltig()).isFalse();
+    }
+
+    @Test
+    void ungueltigerCodeTraegtSeineWerteUndDenGrund() {
+        QrDaten q = QrDaten.parse(payload("12.50")).orElseThrow();
+
+        assertThat(q.gueltig()).isFalse();
+        assertThat(q.pruefergebnis().grund()).isEqualTo(QrErgebnis.Grund.QR_REFERENZTYP);
+        assertThat(q.iban()).isEqualTo("CH4431999123000889012");
+        assertThat(QrDaten.parse(gueltigerPayload("12.50")).orElseThrow().gueltig()).isTrue();
+    }
+
+    @Test
+    void ueberlangerCodeTraegtKeineWerte() {
+        QrDaten q = QrDaten.parse(gueltigerPayload("12.50").replace("Lieferant GmbH", "x".repeat(71))).orElseThrow();
+
+        assertThat(q.gueltig()).isFalse();
+        assertThat(q.pruefergebnis().grund()).isEqualTo(QrErgebnis.Grund.QR_LAENGE);
+        assertThat(q.iban()).isNull();
+        assertThat(q.zahlungsempfaenger()).isNull();
     }
 
     @Test

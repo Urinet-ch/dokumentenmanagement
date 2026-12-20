@@ -119,6 +119,31 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     );
   });
 
+  it.each(['Status', 'Download'])(
+    'zeigt die Meldung für einen nicht gefundenen Export beim %s',
+    async (abruf) => {
+      await starten([FERTIG]);
+      const fehler = () =>
+        throwError(
+          () => new HttpErrorResponse({ status: 404, error: { fehlercode: 'NICHT_GEFUNDEN' } }),
+        );
+      service.apiV1ExporteIdGet.mockReturnValue(
+        abruf === 'Status' ? fehler() : of({ ...FERTIG, url: '/api/v1/exporte/e1/datei' }),
+      );
+      service.apiV1ExporteIdDateiGet.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 404, error: new Blob(['{}']) })),
+      );
+
+      knopf(TEXTE.export.herunterladen(2025)).click();
+      await fixture.whenStable();
+
+      expect(element.querySelector('[data-test=export]')).toBeNull();
+      expect(element.querySelector('[role=alert]')!.textContent).toContain(
+        TEXTE.export.fehlercode['NICHT_GEFUNDEN'],
+      );
+    },
+  );
+
   it('fordert das gewählte Geschäftsjahr an und lädt die Liste neu', async () => {
     await starten([]);
     expect(element.textContent).toContain(TEXTE.export.keine);
@@ -134,6 +159,10 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     await fixture.whenStable();
     expect(service.apiV1ExportePost).toHaveBeenCalledWith({ geschaeftsjahr: 2024 });
     expect(element.textContent).toContain(TEXTE.export.angefordert);
+    expect(element.querySelector('[role=status]')!.textContent).toContain(
+      'Ist eine Meldeadresse für den Mandanten eingerichtet',
+    );
+    expect(element.textContent).not.toContain('Sie erhalten eine E-Mail');
     expect(element.textContent).toContain(TEXTE.export.status['OFFEN']);
   });
 

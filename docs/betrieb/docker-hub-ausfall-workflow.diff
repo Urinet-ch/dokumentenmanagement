@@ -1,0 +1,110 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -42,6 +42,9 @@
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++      - name: Docker-Hub-Spiegel für diesen Runner konfigurieren
++        working-directory: .
++        run: bash .github/scripts/docker-hub-mirror.sh
+       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+         with:
+           node-version: '24'
+@@ -188,5 +188,7 @@
+         with:
+           fetch-depth: 0
+           persist-credentials: false
++      - name: Docker-Hub-Spiegel für diesen Runner konfigurieren
++        run: bash .github/scripts/docker-hub-mirror.sh
+       - name: Sicherungs-Shelltests
+         run: bash deploy/backup/test/taeglich-test.sh
+@@ -293,10 +295,16 @@
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++      - name: Docker-Hub-Spiegel für diesen Runner konfigurieren
++        run: bash .github/scripts/docker-hub-mirror.sh
+       - name: Dockerfile-Hash berechnen
+         id: werkzeug-image
+         run: echo "tag=$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
++        with:
++          buildkitd-config-inline: |
++            [registry."docker.io"]
++              mirrors = ["mirror.gcr.io"]
+       - name: OCR-Werkzeug-Image bauen (BuildKit-Cache)
+         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+         with:
+@@ -394,10 +402,16 @@
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++      - name: Docker-Hub-Spiegel für diesen Runner konfigurieren
++        run: bash .github/scripts/docker-hub-mirror.sh
+       - name: Dockerfile-Hash berechnen
+         id: werkzeug-image
+         run: echo "tag=$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
++        with:
++          buildkitd-config-inline: |
++            [registry."docker.io"]
++              mirrors = ["mirror.gcr.io"]
+       - name: OCR-Werkzeug-Image bauen (BuildKit-Cache)
+         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+         with:
+@@ -545,6 +577,8 @@
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++      - name: Docker-Hub-Spiegel für diesen Runner konfigurieren
++        run: bash .github/scripts/docker-hub-mirror.sh
+       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+         with:
+           distribution: temurin
+@@ -650,6 +684,8 @@
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++      - name: Docker-Hub-Spiegel für diesen Runner konfigurieren
++        run: bash .github/scripts/docker-hub-mirror.sh
+       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+         with:
+           name: quarkus-app
+diff --git a/.github/workflows/ceph.yml b/.github/workflows/ceph.yml
+--- a/.github/workflows/ceph.yml
++++ b/.github/workflows/ceph.yml
+@@ -37,6 +37,8 @@
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++      - name: Docker-Hub-Spiegel für diesen Runner konfigurieren
++        run: bash .github/scripts/docker-hub-mirror.sh
+       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+         with:
+           distribution: temurin
+diff --git a/.github/scripts/docker-hub-mirror.sh b/.github/scripts/docker-hub-mirror.sh
+new file mode 100644
+--- /dev/null
++++ b/.github/scripts/docker-hub-mirror.sh
+@@ -0,0 +1,20 @@
++#!/usr/bin/env bash
++set -euo pipefail
++
++# Nur auf dem kurzlebigen GitHub-Runner vor dem Start von Containern verwenden.
++sudo python3 - <<'PYTHON'
++import json
++from pathlib import Path
++
++pfad = Path('/etc/docker/daemon.json')
++pfad.parent.mkdir(parents=True, exist_ok=True)
++konfiguration = json.loads(pfad.read_text()) if pfad.exists() else {}
++spiegel = konfiguration.get('registry-mirrors', [])
++if not isinstance(spiegel, list):
++    raise SystemExit('Docker registry-mirrors muss eine Liste sein')
++url = 'https://mirror.gcr.io'
++konfiguration['registry-mirrors'] = [url] + [eintrag for eintrag in spiegel if eintrag != url]
++pfad.write_text(json.dumps(konfiguration, indent=2) + '\n')
++PYTHON
++sudo systemctl restart docker
++docker info > /dev/null

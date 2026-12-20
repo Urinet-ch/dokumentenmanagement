@@ -1,5 +1,12 @@
 # UriNet Archiv — Umsetzungsplan
 
+**Entscheid Fabian 16.12.2026:** Kein letzter Stufe-A-Deploy. Der Restore-Lauf vom 15.12. für
+`urinet` auf Stufe A genügt für den Wechsel; Zweitkopie und private Restore-Probe auf Stufe B,
+Auftragsalarme sowie Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts
+folgen vor den ersten echten Belegen (31.8). Bis zur Auftragsalarmierung täglich von Hand prüfen.
+Bei fehlgeschlagenem B-Deploy bleiben die Eingänge geschlossen; Korrektur per PR und erneutem
+Deploy, kein Rückbau auf A. Die Nachweise bleiben offen, siehe [Start echte Belege](betrieb/start-echtbelege.md).
+
 **Nachtrag Fabian 12.12.2026:** Die neuere Planung sieht Stufe B am 18.12. ohne echte Belege vor; die
 Restore-Probe ist am 16.12. vorgesehen. Echte Belege und der aktive Penetrationstest folgen erst nach Behebung
 der hohen Befunde, der Test mit getrennter Testinstanz und menschlichem Prüfer. Zur gesonderten Freigabe und
@@ -32,6 +39,7 @@ die nächste Phase beginnt erst, wenn es erfüllt ist.**
 | `.kiro/specs/11-steuerunterlagen/` | Steuerunterlagen, Markierungen, Exporte und Chat (Entwurf; ADR-022) | 32–35; nach Zielbild-Merge Umsetzung erst nach Entscheid-Nachträgen in Welle 32 | noch nicht geschätzt |
 | `.kiro/specs/12-startseite-personalisierung/` | Startseite pro Benutzer gestalten (Entwurf): Elemente der Schnellansicht als Favorit oder ausgeblendet, Standardlayout je Rolle, serverseitig je Benutzer und Mandant; 10 Requirements, Design, Aufgaben; keine Änderung an Rechten | 39–41, nach den Entscheiden OE-1 bis OE-7 in 39.1 | noch nicht geschätzt (14 Aufgaben bis je 3 Stunden) |
 | `.kiro/specs/13-security-review/` | Security Review des ganzen Archivs: Bedrohungsmodell, Inventar der Endpunkte, 15 Prüfbereiche nach OWASP ASVS 5.0 Level 2, geplanter Sicherheits-Lauf in der CI, Befunde mit Regressionstest; 10 Requirements, Design, Aufgaben; ändert kein Produktverhalten (Entscheide Fabian 07.12.2026, E1 bis E7) | 42–46; Wellen 42–44 (Priorität 1) vor Spec 01, Aufgabe 31.8, Welle 45 vor dem Gate Phase 3, Welle 46 für Behebungen | rund 8 bis 10 Arbeitstage der Agenten und 1.5 Tage Fabian für Wellen 42–44 (Schätzung, ohne Behebungen) |
+| `.kiro/specs/14-qr-rechnung/` | QR-Rechnung (Entwurf): Swiss QR Code prüfen (IBAN, QR-IBAN, QRR, SCOR), Rechnungsinformationen nach Swico S1 (Belegnummer, Belegdatum, UID, Fälligkeit), Zahlungspflichtiger bei eigenen Rechnungen, mehrere Codes, Dublettenregel über Konto und Referenz, Herkunft im Eingangskorb; 8 Requirements, Design, Aufgaben; Prompt und Modell von Gate 0 unverändert, keine Änderung an Rechten | 47–48, nach dem Go für Stufe B; Entscheide E-QR1 bis E-QR4 und E-QR6 am 17.12.2026 (jeweils A); Welle 48 erst mit der Regel aus E-QR5 | noch nicht geschätzt (13 Aufgaben bis je 3 Stunden) |
 
 Jede Spec folgt dem Kiro-Muster: `requirements.md` (User Stories + Akzeptanzkriterien in EARS),
 `design.md` (Architektur, Schnittstellen, Datenmodell, Fehler, Tests), `tasks.md` (Aufgaben mit
@@ -140,7 +148,7 @@ Spec 04 folgt nach Spec 02 und nach Spec 03 (entschieden von Fabian am 09.11.202
 
 Spec 09 (Produktivimport, Wellen 27–30, ergänzt 28.11.2026): Richtwerte Welle 27 vom 01.12. bis 04.12.2026, Welle 28 vom 07.12. bis 15.12.2026, Welle 29 vom 15.12. bis 23.12.2026, synthetischer Probelauf vom 28.12. bis 31.12.2026, Stichtag 01.01.2027 und Bestand 2026 bis 31.01.2027. Welle 30 mit echten Belegen beginnt erst nach dem Entscheid zum Start mit Echtbelegen (PR #731) und den dann geltenden Voraussetzungen (Spec 01, 16.15 und 16.17); bis dahin gelten die Zeitpunkte nur als Richtwert. **Geändert 28.11.2026 (entschieden von Fabian am 28.11.2026, Variante B, ADR-020):** Stichtag 01.01.2027 und Bestand bis 31.01.2027 sind entschieden (Spec 09, E7); Voraussetzung für Welle 30 sind die Gates aus Spec 01, Welle 31 (Richtwerte in `docs/betrieb/start-echtbelege.md`).
 
-**Geändert 11.12.2026 (Entscheid Fabian):** Go und Stichtag 18.12.2026; bis 15.12. Abnahme Security Review,
+**Historische Planung 11.12.2026 (Entscheid Fabian; soweit abweichend ersetzt durch 16.12. oben):** Go und Stichtag 18.12.2026; bis 15.12. Abnahme Security Review,
 synthetischer Probelauf und alle übrigen Wechsel-Gates einschliesslich Restore-Probe 31.4 abschliessen.
 Schreibstopp 16.12. Am 17.12. erst letzter Stufe-A-Deploy, dann nach mindestens 24 Stunden seit dem letzten Upload
 Testbestand vollständig löschen, anschliessend Stufe-B-Deploy. Die Frist ist eine harte Voraussetzung; wenn sie am

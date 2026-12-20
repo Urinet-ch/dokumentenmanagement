@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import dataclasses
 import random
+import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from . import pruefziffern as pz
-from . import render
+from . import render, varianten
 from .formate import betrag as fb
-from .formate import d, datum as fd, rp, rund5
+from .formate import d as _d
+from .formate import datum as fd, rp, rund5
 from .modell import Beleg, Firma, FotoParameter, QrAngaben
 from .render import A4Dokument, Tabelle
 
@@ -65,19 +68,72 @@ _FIRMEN = {
 _ZUSATZ = {"imhof": ("Texte & Lektorat",)}
 _OHNE_UID = {"urinet", "imhof"}
 
+# ---------------------------------------------------------------- Varianten (nur mit Schalter, sonst ohne Wirkung)
+
+_PREIS = re.compile(r"-?\d+(\.\d\d)?")
+_VERSUCHE = 60
+_STATE: dict = {"faktor": None, "seed": 0, "nr": 0}
+
+
+class _Unplausibel(Exception):
+    """Der Versuch einer Variante verfehlt einen Randfall; der Beleg wird mit anderen Werten neu gebaut."""
+
+
+def _skaliere(w: Decimal, faktor: Decimal) -> Decimal:
+    """Skaliert einen Betrag und rundet wie ein Preis: ganze Beträge auf 1, 5 oder 10, sonst auf 5 Rappen."""
+    if w == w.to_integral():
+        schritt = Decimal(10 if abs(w) >= 1000 else 5 if abs(w) >= 100 else 1)
+    else:
+        schritt = Decimal("0.05")
+    r = (w * faktor / schritt).quantize(Decimal(1), rounding=ROUND_HALF_UP) * schritt
+    if r == 0:
+        r = schritt if w > 0 else -schritt
+    return r.quantize(Decimal("0.01"))
+
+
+def d(wert: str | int | Decimal) -> Decimal:
+    """Wie ``formate.d``; mit Schalter wird ein Preis des Katalogs je Beleg und Seed skaliert."""
+    faktor = _STATE["faktor"]
+    if faktor is not None and isinstance(wert, str) and _PREIS.fullmatch(wert):
+        w = Decimal(wert)
+        if abs(w) >= (1 if "." in wert else 1000):
+            return _skaliere(w, faktor)
+    return _d(wert)
+
+
+def _w(*optionen: str) -> str:
+    """Formulierung: ohne Schalter die erste Option, mit Schalter eine je Seed und Beleg feste."""
+    if _STATE["faktor"] is None:
+        return optionen[0]
+    return random.Random(f"golden-{_STATE['seed']}-wahl-{_STATE['nr']}-{optionen[0]}").choice(optionen)
+
+
+def _stil(stil: str) -> str:
+    """Layout: mit Schalter wechselt der A4-Stil unter A bis G; Amt und UriNet bleiben."""
+    if _STATE["faktor"] is None or stil not in tuple("ABCDEFG"):
+        return stil
+    return random.Random(f"golden-{_STATE['seed']}-stil-{_STATE['nr']}").choice("ABCDEFG")
+
 
 @dataclass
 class Kontext:
     seed: int
+    varianten: bool = False
     _firmen: dict = field(default_factory=dict)
 
     def rng(self, nr: int) -> random.Random:
         return random.Random(f"golden-{self.seed}-beleg-{nr}")
 
+    def person(self) -> tuple[str, str, str]:
+        """Vorname, Nachname und Ort der Person auf der Handquittung (Beleg 10)."""
+        return varianten.person(self.seed) if self.varianten else ("Heidi", "Zurfluh", "Bristen")
+
     def firma(self, schluessel: str) -> Firma:
         if schluessel not in self._firmen:
             r = random.Random(f"golden-{self.seed}-firma-{schluessel}")
             name, strasse, nr, plz, ort = _FIRMEN[schluessel]
+            if self.varianten and schluessel != "urinet":
+                name, strasse, nr, plz, ort = varianten.firma(self.seed, schluessel)
             self._firmen[schluessel] = Firma(name, strasse, nr, plz, ort,
                                              uid=None if schluessel in _OHNE_UID else pz.uid(r),
                                              iban=pz.iban(r), zusatz=_ZUSATZ.get(schluessel, ()))
@@ -92,7 +148,7 @@ def _tag(rng: random.Random, von: date = date(2026, 1, 5), tage: int = 290) -> d
 
 
 def _inkl(total: Decimal, satz: str) -> Decimal:
-    return rp(total * d(satz) / (100 + d(satz)))
+    return rp(total * _d(satz) / (100 + _d(satz)))
 
 
 def _menge(m: Decimal) -> str:
@@ -158,6 +214,10 @@ class Gerechnet:
 def rechne(r: Rechnung, k: Kontext, rng: random.Random) -> Gerechnet:
     L = LABELS[r.sprache]
     ab, an = k.firma(r.absender), k.firma(r.empfaenger)
+    if _STATE["faktor"] is not None and r.umbruch_nach is None and len(r.positionen) >= 3 \
+            and all(p >= 0 for _, _, p in r.positionen):
+        r = dataclasses.replace(r, positionen=random.Random(
+            f"golden-{_STATE['seed']}-pos-{_STATE['nr']}").sample(r.positionen, len(r.positionen)))
     f = lambda x: fb(x, r.tausender)  # noqa: E731
     zeilen = [[t, _menge(m), f(p), f(rp(m * p))] for t, m, p in r.positionen]
     netto = sum((rp(m * p) for _, m, p in r.positionen), d(0))
@@ -173,6 +233,8 @@ def rechne(r: Rechnung, k: Kontext, rng: random.Random) -> Gerechnet:
         total = netto + steuer
     if r.runden:
         gerundet = rund5(total)
+        if _STATE["faktor"] is not None and gerundet == total:
+            raise _Unplausibel("Rundungsfall ohne Rundung")
         summen.append((L["rundung"], f(gerundet - total), False))
         total = gerundet
     summen.append((f"{L['total']} {r.waehrung}", f(total), True))
@@ -223,8 +285,10 @@ def rechne(r: Rechnung, k: Kontext, rng: random.Random) -> Gerechnet:
 
 def _beleg_aus(nr, kategorie, stichwort, art, partner, datum, g: Gerechnet, waehrung, belegnummer, richtung,
                randfaelle, stil) -> Beleg:
+    stil = _stil(stil)
     return Beleg(nr, kategorie, stichwort, art, partner, datum, g.betrag, waehrung, belegnummer, richtung,
-                 g.faelligkeit, randfaelle, lambda: render.a4(g.dokument, render.STILE[stil]), qr=g.qr)
+                 g.faelligkeit, randfaelle, lambda: render.a4(g.dokument, render.STILE[stil]), qr=g.qr,
+                 qr_weitere=g.dokument.weitere_qr)
 
 
 # ---------------------------------------------------------------- Kategorie 1: Quittungen
@@ -256,7 +320,7 @@ def q01(k: Kontext) -> Beleg:
                ("l", "MWST   Satz    Brutto    MWST"),
                ("l", f"A      2.6%   {fb(s26, ''):>7}  {fb(_inkl(s26, '2.6'), ''):>6}"),
                ("l", f"B      8.1%   {fb(s81, ''):>7}  {fb(_inkl(s81, '8.1'), ''):>6}"), (" ",),
-               ("c", "Danke für Ihren Einkauf!")]
+               ("c", _w("Danke für Ihren Einkauf!", "Vielen Dank und auf Wiedersehen!", "Besten Dank für Ihren Besuch!"))]
     return Beleg(1, "QUITTUNG", "detailhandel", "QUITTUNG", f.name, tag, total, "CHF", str(bon), "AUSGABE", None,
                  ["datum_ddmmyyyy", "mwst_2_6", "mwst_8_1", "mwst_gemischt"], lambda: render.bon(zeilen))
 
@@ -270,7 +334,8 @@ def q02(k: Kontext) -> Beleg:
     zeilen = _kopf(f) + [("lr", f"{fd(tag, 'dmyy')} {_uhr(rng)}", f"Beleg {nummer}"), ("l", "Säule 3"), ("-",),
                          ("l", "Bleifrei 95"), ("lr", f"  {liter} l x {preis}", fb(total, "")), ("=",),
                          ("lrb", "TOTAL CHF", fb(total, "")), ("lr", "Kreditkarte", fb(total, "")),
-                         ("l", f"inkl. MWST 8.1%  {fb(_inkl(total, '8.1'), '')}"), (" ",), ("c", "Gute Fahrt!")]
+                         ("l", f"inkl. MWST 8.1%  {fb(_inkl(total, '8.1'), '')}"), (" ",),
+                         ("c", _w("Gute Fahrt!", "Danke und gute Reise!", "Kommen Sie gut an!"))]
     return Beleg(2, "QUITTUNG", "tankstelle", "QUITTUNG", f.name, tag, total, "CHF", nummer, "AUSGABE", None,
                  ["datum_dmyy", "mwst_8_1"], lambda: render.bon(zeilen))
 
@@ -293,7 +358,8 @@ def q03(k: Kontext) -> Beleg:
                          ("lrb", "TOTAL CHF", fb(total, "")), ("lr", "Mastercard", fb(total, "")), ("-",),
                          ("l", f"A MWST 8.1% von {fb(essen + getraenke, '')}: {fb(_inkl(essen + getraenke, '8.1'), '')}"),
                          ("l", f"C MWST 3.8% von {fb(zimmer, '')}: {fb(_inkl(zimmer, '3.8'), '')}"), (" ",),
-                         ("c", "Auf Wiedersehen im Maderanertal")]
+                         ("c", _w("Auf Wiedersehen im Maderanertal", "Gute Heimreise und bis bald",
+                                  "Wir freuen uns auf Ihren nächsten Besuch"))]
     return Beleg(3, "QUITTUNG", "restaurant", "QUITTUNG", f.name, tag, total, "CHF", nummer, "AUSGABE", None,
                  ["datum_ausgeschrieben", "mehrere_betraege", "mwst_3_8", "mwst_8_1", "mwst_gemischt", "trinkgeld"],
                  lambda: render.bon(zeilen))
@@ -330,7 +396,7 @@ def q06(k: Kontext) -> Beleg:
     rng, f = k.rng(6), k.firma("paket")
     tag = _tag(rng)
     posten = [("Paket Priority bis 2 kg", d("10.50")), ("Einschreiben Brief", d("6.50")),
-              ("Briefmarken 10 x 1.20", d("12.00"))]
+              ("Briefmarken 10 x 1.20", _d("12.00"))]
     total = sum(p for _, p in posten)
     nummer = str(rng.randint(400000, 699999))
     zeilen = _kopf(f) + [("lr", f"{fd(tag, 'ddmmyyyy')} {_uhr(rng)}", f"Quittung {nummer}"), ("-",)]
@@ -354,7 +420,7 @@ def q07(k: Kontext) -> Beleg:
             break
         posten[0] = (posten[0][0], posten[0][1] + d("0.10"))
     gerundet = rund5(total)
-    bar = d("50.00") if gerundet < 50 else d("100.00")
+    bar = _d("50.00") if gerundet < 50 else _d("100.00")
     nummer = str(rng.randint(100000, 999999))
     zeilen = _kopf(f) + [("lr", fd(tag, "dmyy"), f"Bon-Nr. {nummer}"), ("-",)]
     zeilen += [("lr", t, fb(p, "")) for t, p in posten]
@@ -371,10 +437,11 @@ def q08(k: Kontext) -> Beleg:
     tag = _tag(rng)
     zeitung, wasser, kaugummi = d("4.20"), d("2.80"), d("1.90")
     total = zeitung + wasser + kaugummi
-    zeilen = [("cb", "KIOSK AM SEEPLATZ"), ("c", f"{f.plz} {f.ort}"), ("-",), ("l", f"{fd(tag, 'ddmmyyyy')} {_uhr(rng)}"),
+    bar = _d("10.00") if total < 10 else _d("20.00")
+    zeilen = [("cb", f.name.upper()), ("c", f"{f.plz} {f.ort}"), ("-",), ("l", f"{fd(tag, 'ddmmyyyy')} {_uhr(rng)}"),
               ("-",), ("lr", "Tageszeitung     2.6%", fb(zeitung, "")), ("lr", "Mineral 5 dl     8.1%", fb(wasser, "")),
               ("lr", "Kaugummi         8.1%", fb(kaugummi, "")), ("=",), ("lrb", "TOTAL CHF", fb(total, "")),
-              ("lr", "Bar", "10.00"), ("lr", "Rückgeld", fb(d("10.00") - total, ""))]
+              ("lr", "Bar", fb(bar, "")), ("lr", "Rückgeld", fb(bar - total, ""))]
     return Beleg(8, "QUITTUNG", "kiosk_bar", "QUITTUNG", f.name, tag, total, "CHF", None, "AUSGABE", None,
                  ["datum_ddmmyyyy", "ohne_belegnummer", "mehrere_betraege", "mwst_2_6", "mwst_8_1", "mwst_gemischt"],
                  lambda: render.bon(zeilen))
@@ -405,11 +472,12 @@ def q09(k: Kontext) -> Beleg:
 def q10(k: Kontext) -> Beleg:
     rng = k.rng(10)
     total = d("260.00")
+    vorname, nachname, ort = k.person()
     q = render.Handquittung(nummer=None, betrag=fb(total, "'", strich=True), von="UriNet Aschwanden",
-                            fuer="2 Ster Buchenholz, geliefert", ort_datum="Bristen",
-                            unterschrift="H. Zurfluh", name="Heidi Zurfluh",
+                            fuer="2 Ster Buchenholz, geliefert", ort_datum=ort,
+                            unterschrift=f"{vorname[0]}. {nachname}", name=f"{vorname} {nachname}",
                             neigungen=tuple(round(rng.uniform(-3, 3), 2) for _ in range(6)))
-    return Beleg(10, "QUITTUNG", "handschrift", "QUITTUNG", "Heidi Zurfluh", None, total, "CHF", None, "AUSGABE", None,
+    return Beleg(10, "QUITTUNG", "handschrift", "QUITTUNG", f"{vorname} {nachname}", None, total, "CHF", None, "AUSGABE", None,
                  ["handschrift", "ohne_datum", "ohne_belegnummer"], lambda: render.handquittung(q))
 
 
@@ -502,7 +570,7 @@ def l17(k: Kontext) -> Beleg:
                   ("Spesen Bahn", d(1), d("18.40"))], mwst=None,
                  absaetze_nach=["Ich bin nicht MWST-pflichtig."])
     g = rechne(r, k, rng)
-    return _beleg_aus(17, "LIEFERANTENRECHNUNG", "freelancer", "LIEFERANTENBELEG", "Lea Imhof", tag, g, "CHF", nummer,
+    return _beleg_aus(17, "LIEFERANTENRECHNUNG", "freelancer", "LIEFERANTENBELEG", k.firma("imhof").name, tag, g, "CHF", nummer,
                       "AUSGABE", ["ohne_mwst", "faelligkeit_innert_30_tagen", "qr", "datum_ddmmyyyy"], "G")
 
 
@@ -827,7 +895,7 @@ def b38(k: Kontext) -> Beleg:
                            "Wir bestätigen Ihnen, dass die von Ihnen angemeldete Änderung der Geschäftsadresse im "
                            "Handelsregister eingetragen wurde. Die Publikation im Amtsblatt erfolgt in den nächsten Tagen.",
                            "Für Fragen stehen wir Ihnen gerne zur Verfügung.", "Freundliche Grüsse",
-                           "Handelsregisteramt Gotthardtal"])
+                           k.firma("handelsregister").name])
     return Beleg(38, "BEHOERDE_VERSICHERUNG", "brief_ohne_betrag", "BEHOERDE", k.firma("handelsregister").name, tag, None,
                  "CHF", None, None, None, ["ohne_betrag", "ohne_belegnummer", "datum_ddmmyyyy"],
                  lambda: render.a4(dok, render.STILE["AMT"]))
@@ -895,11 +963,13 @@ def _bon_einfach(k: Kontext, nr: int, schluessel: str, posten, datum_stil: str, 
         zeilen += [("lr", "Zwischentotal", fb(zwischen, "")), ("lr", f"Aktion -{rabatt}%", fb(total - zwischen, ""))]
     if runden:
         endbetrag = rund5(total)
+        if _STATE["faktor"] is not None and endbetrag == total:
+            raise _Unplausibel("Rundungsfall ohne Rundung")
         zeilen += [("lr", "Total", fb(total, "")), ("lrb", "TOTAL GERUNDET CHF", fb(endbetrag, ""))]
     else:
         zeilen.append(("lrb", "TOTAL CHF", fb(total, "")))
     zeilen += [("lr", zahlung, fb(endbetrag, "")), ("l", f"inkl. MWST {satz}% {fb(_inkl(endbetrag, satz), '')}"), (" ",),
-               ("c", "Merci und bis bald!")]
+               ("c", _w("Merci und bis bald!", "Danke vielmal, bis zum nächsten Mal!", "Besten Dank und eine gute Zeit!"))]
     return f, tag, endbetrag, nummer, zeilen
 
 
@@ -924,7 +994,7 @@ def f42(k: Kontext) -> Beleg:
 
 def f43(k: Kontext) -> Beleg:
     f, tag, total, nummer, zeilen = _bon_einfach(
-        k, 43, "tankhof", [("Diesel 38.21 l x 1.959", rp(d("38.21") * d("1.959"))), ("Scheibenwischwasser", d("6.90"))],
+        k, 43, "tankhof", [("Diesel 38.21 l x 1.959", rp(_d("38.21") * d("1.959"))), ("Scheibenwischwasser", d("6.90"))],
         "iso", "Beleg", "Kreditkarte")
     b = Beleg(43, "", "", "QUITTUNG", f.name, tag, total, "CHF", nummer, "AUSGABE", None,
               ["datum_iso", "mwst_8_1"], lambda: render.bon(zeilen))
@@ -1022,12 +1092,131 @@ class _Umnummeriert:
         return self.basis.qr_iban(schluessel)
 
 
-def alle(seed: int, heic: bool = True) -> list[Beleg]:
-    k = Kontext(seed)
+# Belege mit Randfall «tausender_*»: der Betrag muss auch nach dem Skalieren ab 1000 liegen.
+_AB_TAUSEND = {12, 16, 20, 23, 26, 27, 28, 30, 32}
+
+
+def _baue(k: Kontext, nr: int, erzeuger) -> Beleg:
+    if not k.varianten:
+        return erzeuger(k)
+    try:
+        for versuch in range(_VERSUCHE):
+            faktor = Decimal(random.Random(f"golden-{k.seed}-betrag-{nr}-{versuch}").randint(8000, 13000)) / 10000
+            _STATE.update(faktor=faktor, seed=k.seed, nr=nr)
+            try:
+                b = erzeuger(k)
+            except _Unplausibel:
+                continue
+            if nr in _AB_TAUSEND and b.betrag < 1000:
+                continue
+            return b
+    finally:
+        _STATE.update(faktor=None, seed=0, nr=0)
+    raise RuntimeError(f"Beleg {nr}: keine plausible Variante gefunden")
+
+
+def _qr_testrechnung(k: Kontext, nr: int, stichwort: str, nummer: str, tag: date,
+                     positionen: list[tuple[str, Decimal, Decimal]], *,
+                     absender: str = "bergnetz", rechnungsinformationen: str = "",
+                     empfaenger_adresstyp: str = "S", ungueltige_referenz: bool = False,
+                     ohne_mwst: bool = False, weitere_qr: list[QrAngaben] | None = None,
+                     randfall: str) -> Beleg:
+    rng = k.rng(nr)
+    r = Rechnung(absender, "imholz", "A", nummer, tag, "ddmmyyyy", positionen,
+                 mwst=None if ohne_mwst else "8.1", qr="qriban", faellig=None)
+    g = rechne(r, k, rng)
+    q = g.qr
+    assert q is not None
+    q.rechnungsinformationen = rechnungsinformationen
+    q.zahlungsempfaenger_adresstyp = empfaenger_adresstyp
+    q.erwartung_vollstaendig = True
+    g.dokument.weitere_qr = list(weitere_qr or [])
+    if ungueltige_referenz:
+        assert q.referenz is not None
+        q.referenz = q.referenz[:-1] + str((int(q.referenz[-1]) + 1) % 10)
+        q.referenz_pruefziffer_ungueltig = True
+    partner = k.firma(absender).name
+    return _beleg_aus(
+        nr, "LIEFERANTENRECHNUNG", stichwort, "LIEFERANTENBELEG", partner, tag, g, "CHF",
+        nummer, "AUSGABE", ["qr", randfall], "A")
+
+
+def _qr_testvarianten(k: Kontext) -> list[Beleg]:
+    uid = "".join(z for z in k.firma("bergnetz").uid if z.isdigit())
+    s1 = lambda nummer, tag, kondition: (  # noqa: E731
+        f"//S1/10/{nummer}/11/{tag:%y%m%d}/30/{uid}/40/{kondition}")
+    zweite_qr = QrAngaben(
+        konto=k.firma("wolkenwerk").iban,
+        empfaenger=k.firma("wolkenwerk"),
+        betrag=d("65.00"),
+        zahler=k.firma("imholz"),
+        mitteilung="Zweite erfundene Zahlungsoption",
+        erwartung_vollstaendig=True,
+    )
+    varianten = [
+        _qr_testrechnung(k, 51, "s1_vollstaendig", "2026-051", date(2026, 10, 17),
+                         [("Monatspauschale", d(1), d("180.00"))],
+                         rechnungsinformationen=s1("2026-051", date(2026, 10, 17), "0:30"),
+                         randfall="qr_s1"),
+        _qr_testrechnung(k, 52, "s1_maskiert", r"2026/052\A", date(2026, 10, 18),
+                         [("Monatspauschale", d(1), d("185.00"))],
+                         rechnungsinformationen=s1(r"2026\/052\\A", date(2026, 10, 18), "0:30"),
+                         randfall="qr_s1_maskierung"),
+        _qr_testrechnung(k, 53, "s1_ohne_kondition_0", "2026-053", date(2026, 10, 19),
+                         [("Monatspauschale", d(1), d("190.00"))],
+                         rechnungsinformationen=s1("2026-053", date(2026, 10, 19), "2:10;1:30"),
+                         randfall="qr_s1_ohne_kondition_0"),
+        _qr_testrechnung(k, 54, "zwei_qr_codes", "2026-054", date(2026, 10, 20),
+                         [("Pauschale", d(1), d("195.00"))], weitere_qr=[zweite_qr],
+                         randfall="qr_zwei_codes"),
+        _qr_testrechnung(k, 55, "adresstyp_k", "2026-055", date(2026, 10, 21),
+                         [("Pauschale", d(1), d("200.00"))],
+                         empfaenger_adresstyp="K", randfall="qr_adresstyp_k"),
+        _qr_testrechnung(k, 56, "referenz_pruefziffer_ungueltig", "2026-056", date(2026, 10, 22),
+                         [("Pauschale", d(1), d("205.00"))],
+                         ungueltige_referenz=True, randfall="qr_referenz_pruefziffer_ungueltig"),
+        _qr_testrechnung(k, 57, "betrag_0", "2026-057", date(2026, 10, 23),
+                         [("Mitteilung", d(1), d("0.00"))], ohne_mwst=True, randfall="qr_betrag_0"),
+    ]
+
+    zweiter = varianten[3]
+    assert zweiter.qr is not None
+    zweiter.qr.erwartung_vollstaendig = True
+    zweiter.qr.zahlungspflichtiger_adresstyp = "K"
+    zweite_qr.zahlungspflichtiger_adresstyp = "K"
+
+    nr, tag, nummer = 58, date(2026, 10, 24), "2026-058"
+    r = Rechnung("bergnetz", "imholz", "A", nummer, tag, "ddmmyyyy",
+                 [("Monatspauschale", d(1), d("210.00"))], mwst=None, ort_datum=True)
+    g = rechne(r, k, k.rng(nr))
+    eigene = _beleg_aus(nr, "EIGENE_RECHNUNG_OFFERTE", "eigene_rechnung_zahlungspflichtiger",
+                        "AUSGANGSRECHNUNG", k.firma("imholz").name, tag, g, "CHF", nummer, "EINNAHME",
+                        ["qr", "qr_zahlungspflichtiger"], "A")
+    assert eigene.qr is not None
+    eigene.qr.erwartung_vollstaendig = True
+    varianten.append(eigene)
+
+    referenz = pz.qr_referenz(random.Random(f"golden-{k.seed}-qr-monatsbeleg"))
+    for nr, tag, nummer in ((59, date(2026, 10, 1), "2026-059"), (60, date(2026, 11, 1), "2026-060")):
+        monat = _qr_testrechnung(k, nr, "monatsrechnung", nummer, tag,
+                                 [("Monatspauschale", d(1), d("220.00"))],
+                                 absender="wolkenwerk", randfall="qr_monatsrechnung")
+        assert monat.qr is not None
+        monat.qr.referenz = referenz
+        monat.qr.erwartung_vollstaendig = True
+        varianten.append(monat)
+
+    return varianten
+
+
+def alle(seed: int, heic: bool = True, varianten: bool = False, qr_varianten: bool = False) -> list[Beleg]:
+    k = Kontext(seed, varianten)
     erzeuger = [q01, q02, q03, q04, q05, q06, q07, q08, q09, q10,
                 l11, l12, l13, l14, l15, l16, l17, l18, l19, l20,
                 e21, e22, e23, e24, e25, e26, e27, e28, e29, e30,
-                b31, b32, b33, b34, b35, b36, b37, b38, b39, b40]
-    belege = [e(k) for e in erzeuger]
-    belege += [f41(k), f42(k), f43(k), f44(k), f45(k, heic), f46(k), f47(k), f48(k, heic), f49(k), f50(k)]
+                b31, b32, b33, b34, b35, b36, b37, b38, b39, b40,
+                f41, f42, f43, f44, lambda kk: f45(kk, heic), f46, f47, lambda kk: f48(kk, heic), f49, f50]
+    belege = [_baue(k, nr, e) for nr, e in enumerate(erzeuger, start=1)]
+    if qr_varianten:
+        belege.extend(_qr_testvarianten(k))
     return belege

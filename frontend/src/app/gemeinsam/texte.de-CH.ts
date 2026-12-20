@@ -273,6 +273,26 @@ export const TEXTE = {
     grundFehlt: 'Bitte geben Sie eine Begründung ein.',
     gespeichert: 'Die Änderung wurde gespeichert.',
   },
+  mailAbsender: {
+    titel: 'E-Mail-Eingang',
+    sammeladresse: 'Sammeladresse',
+    nichtEingerichtet: 'Nicht eingerichtet',
+    gegenprobe: (code: string) => `Ein anderer Mandantencode am Anfang des Betreffs führt zur Quarantäne. Ihr Mandantencode: ${code}.`,
+    zugelassene: 'Zugelassene Absender',
+    keine: 'Es sind keine Absender zugelassen.',
+    adresse: 'Absenderadresse',
+    hinzufuegen: 'Absender hinzufügen',
+    entfernen: 'Entfernen',
+    entfernenFrage: 'Diesen Absender aus der Zulassungsliste entfernen?',
+    abbrechen: 'Abbrechen',
+    bestaetigen: 'Ja, entfernen',
+    laden: 'E-Mail-Eingang wird geladen …',
+    erneut: 'Erneut versuchen',
+    ungueltig: 'Bitte geben Sie eine vollständige Absenderadresse ein.',
+    grenze: 'Höchstens 20 Absenderadressen sind erlaubt.',
+    belegt: 'Adresse kann nicht zugelassen werden.',
+    antwortUngueltig: 'Der E-Mail-Eingang konnte nicht gelesen werden. Bitte versuchen Sie es erneut.',
+  },
   einstellungen: {
     titel: 'Einstellungen',
     einleitung: 'Werte und Vorgaben für diesen Mandanten.',
@@ -802,7 +822,8 @@ export const TEXTE = {
     fortschritt: 'Fortschritt des Uploads',
     fortschrittProzent: (prozent: number) => `${prozent} % übertragen`,
     fortschrittDatei: (prozent: number) => `Wird hochgeladen – Gesamtfortschritt: ${prozent} %`,
-    fortschrittUnterbrochen: 'Die Übertragung wurde unterbrochen. Bitte prüfen Sie den Eingangskorb, bevor Sie erneut hochladen.',
+    fortschrittUnterbrochen:
+      'Die Übertragung wurde unterbrochen. Bitte prüfen Sie den Eingangskorb, bevor Sie erneut hochladen.',
     fortschrittTitel: 'Upload-Fortschritt',
     fortschrittStatus: {
       NEU: 'Wartet',
@@ -817,10 +838,12 @@ export const TEXTE = {
       ABGELEHNT: 'Abgelehnt',
     } as Record<string, string>,
     fortschrittAbfrageFehler: 'Der Status kann nicht aktualisiert werden.',
-    fortschrittSpeicherFehler: 'Der Upload-Fortschritt konnte nicht für einen Neuladevorgang gespeichert werden.',
+    fortschrittSpeicherFehler:
+      'Der Upload-Fortschritt konnte nicht für einen Neuladevorgang gespeichert werden.',
     fortschrittErneutAbfragen: 'Status erneut abfragen',
     fortschrittSchliessen: 'Schliessen',
-    fortschrittEntfernen: (datei: string) => `Schliessen: «${datei}» aus dem Upload-Fortschritt entfernen`,
+    fortschrittEntfernen: (datei: string) =>
+      `Schliessen: «${datei}» aus dem Upload-Fortschritt entfernen`,
     ergebnisse: 'Ergebnis je Datei',
     angenommen: 'Angenommen, wird verarbeitet',
     bereitsVorhanden: 'bereits vorhanden',
@@ -1036,11 +1059,13 @@ export const TEXTE = {
       verkleinern: 'Verkleinern',
       dateiOeffnen: 'Datei in voller Auflösung öffnen',
       dateiFehler: 'Die Datei konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.',
-      originalFehler: 'Diese Originaldatei ist nicht verfügbar oder nicht sichtbar. Prüfen Sie gegebenenfalls die nächste Datei.',
+      originalFehler:
+        'Diese Originaldatei ist nicht verfügbar oder nicht sichtbar. Prüfen Sie gegebenenfalls die nächste Datei.',
       vorherigesOriginal: 'Vorherige Originaldatei',
       naechstesOriginal: 'Nächste Originaldatei',
       original: (nr: number) => `Originaldatei ${nr}`,
-      bildFehler: 'Das Seitenbild konnte nicht geladen werden. Öffnen Sie, wenn verfügbar, die Datei.',
+      bildFehler:
+        'Das Seitenbild konnte nicht geladen werden. Öffnen Sie, wenn verfügbar, die Datei.',
       bildbereich: 'Dokumentseite, zum Verschieben scrollen',
       bild: (titel: string, seite: number) => `Seite ${seite} von «${titel}»`,
       laden: 'Seite wird geladen …',
@@ -1049,6 +1074,7 @@ export const TEXTE = {
     ohneVorschau: 'Keine Vorschau',
     ohneTitel: 'Ohne Titel',
     eingang: (datum: string) => `Eingang ${datum}`,
+    lokalVorbereitet: (modell: string) => `lokal vorbereitet · ${modell}`,
     steuerVorschlaege: 'Steuer-Vorschläge',
     steuerjahrFehlt: 'Steuerjahr fehlt',
     steuerkategorieFehlt: 'Kategorie fehlt',
@@ -1063,6 +1089,8 @@ export const TEXTE = {
       'Steuerpositionen konnten nicht geladen werden. Bitte laden Sie den Eingangskorb neu.',
     steuerKorrekturTitel: 'Vorschlag korrigieren',
     steuerjahr: 'Steuerjahr',
+    steuerjahrEingangHinweis:
+      'Kein Belegdatum vorhanden. Das Steuerjahr ist deshalb mit dem Eingangsdatum in Schweizer Zeit vorbelegt. Bitte prüfen Sie das Jahr oder ergänzen Sie das Belegdatum.',
     steuerkategorie: 'Kategoriecode',
     steuerbetrag: 'Betrag',
     steuerwaehrung: 'Währung',
@@ -1075,6 +1103,23 @@ export const TEXTE = {
       FEHLER: 'Fehler bei der Verarbeitung',
       ARCHIVIERUNG_FEHLER: 'Archivierung fehlgeschlagen',
     } as Record<string, string>,
+    probe: {
+      marker: 'Probe',
+      titel: 'KI-Probe bewerten',
+      hinweis:
+        'Die angezeigten KI-Vorschläge werden nicht übernommen. Erfassen Sie die Dokumentangaben unten selbst und bewerten Sie jedes vorgeschlagene Feld.',
+      fortschritt: (bewertet: number, gesamt: number) =>
+        `${bewertet} von ${gesamt} Feldern bewertet.`,
+      unvollstaendig: 'Bitte bewerten Sie jedes Feld, bevor Sie das Dokument bestätigen.',
+      keinVorschlag: 'Kein Wert vorgeschlagen',
+      pruefen: 'Probe bewerten und erfassen',
+      bewertungLabel: 'Bewertung des Vorschlags',
+      bewertung: {
+        UNVERAENDERT: 'Unverändert richtig',
+        KORRIGIERT: 'Korrigiert',
+        NICHT_ANWENDBAR: 'Nicht anwendbar',
+      } as Record<string, string>,
+    },
     feld: {
       art: 'Art',
       titel: 'Titel',
@@ -1115,6 +1160,21 @@ export const TEXTE = {
     } as Record<string, string>,
     bittePruefen: 'bitte prüfen',
     vorgeschlagen: 'Vorschlag',
+    qr: {
+      herkunft: 'aus QR-Rechnung',
+      bitteVergleichen: 'Bitte die markierten Werte mit dem Beleg vergleichen.',
+      unbekannt: 'Der QR-Code konnte nicht geprüft werden.',
+      mehrere: (anzahl: number) => `Der Beleg enthält ${anzahl} verschiedene QR-Codes.`,
+      gruende: {
+        QR_KOPF: 'Der QR-Code entspricht nicht dem Aufbau einer QR-Rechnung.',
+        QR_LAENGE: 'Der QR-Code ist zu lang oder ein Feld ist zu lang.',
+        QR_KONTO: 'Die IBAN im QR-Code ist ungültig.',
+        QR_WAEHRUNG: 'Die Währung im QR-Code ist weder CHF noch EUR.',
+        QR_REFERENZTYP: 'Referenzart und Konto im QR-Code passen nicht zusammen.',
+        QR_REFERENZ: 'Die Prüfziffer der Referenz im QR-Code stimmt nicht.',
+        QR_BETRAG: 'Der Betrag im QR-Code hat ein ungültiges Format.',
+      } as Record<string, string>,
+    },
     partnerVorschlag: (name: string) => `erkannt: «${name}», noch keinem Kontakt zugeordnet`,
     hinweisPdfa:
       'Keine PDF/A-Fassung möglich: Es werden nur Original und Arbeitsfassung archiviert.',
@@ -1168,14 +1228,19 @@ export const TEXTE = {
     partnerNeuPerson: 'Person',
     partnerNeuPflicht: 'Bitte einen Typ und einen Namen mit höchstens 200 Zeichen angeben.',
     partnerNeuPruefen: 'Ähnliche Kontakte prüfen',
-    partnerNeuAehnliche: 'Ähnliche Kontakte gefunden. Wählen Sie einen Kontakt oder legen Sie einen neuen an.',
+    partnerNeuAehnliche:
+      'Ähnliche Kontakte gefunden. Wählen Sie einen Kontakt oder legen Sie einen neuen an.',
     partnerNeuKeine: 'Keine ähnlichen Kontakte gefunden.',
     partnerNeuLaeuft: 'Bitte warten …',
     partnerNeuSpeichern: 'Partner speichern',
-    partnerNeuKonflikt: 'Der Partner konnte wegen eines Konflikts nicht angelegt werden. Prüfen Sie die Kontakte erneut.',
-    partnerNeuVerbindung: 'Die Verbindung wurde unterbrochen. Der Partner wurde möglicherweise bereits angelegt. Prüfen Sie die Verbindung und suchen Sie erneut.',
-    partnerNeuSpeicherFehler: 'Der Partner konnte nicht sicher gespeichert werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
-    partnerNeuAntwortFehler: 'Der Partner konnte nicht zugeordnet werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
+    partnerNeuKonflikt:
+      'Der Partner konnte wegen eines Konflikts nicht angelegt werden. Prüfen Sie die Kontakte erneut.',
+    partnerNeuVerbindung:
+      'Die Verbindung wurde unterbrochen. Der Partner wurde möglicherweise bereits angelegt. Prüfen Sie die Verbindung und suchen Sie erneut.',
+    partnerNeuSpeicherFehler:
+      'Der Partner konnte nicht sicher gespeichert werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
+    partnerNeuAntwortFehler:
+      'Der Partner konnte nicht zugeordnet werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
     partnerEntfernen: 'Partner entfernen',
     partnerGewaehlt: (name: string) => `Partner «${name}» gewählt`,
     artWaehlen: 'Bitte Art wählen',
@@ -2007,14 +2072,15 @@ export const TEXTE = {
   export: {
     titel: 'Jahresexport',
     einleitung:
-      'Alle Belege eines Geschäftsjahres werden als ZIP bereitgestellt. Nach der Fertigstellung erhalten Sie eine E-Mail; der Download ist 24 Stunden lang verfügbar.',
+      'Alle Belege eines Geschäftsjahres werden als ZIP bereitgestellt. Ist eine Meldeadresse für den Mandanten eingerichtet, wird sie per E-Mail benachrichtigt. Der Download ist 24 Stunden lang verfügbar.',
     anfordernTitel: 'Export anfordern',
     jahr: 'Geschäftsjahr',
     jahrHinweis: 'Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.',
     steuerjahrHinweis:
       'Treuhänder wählen im Privatmandanten das Steuerjahr vom 01.01. bis 31.12. Der Export enthält sichtbare Dokumente mit bestätigter Markierung für dieses Steuerjahr.',
     anfordern: 'Export starten',
-    angefordert: 'Der Export ist angefordert. Sie erhalten eine E-Mail, sobald er bereit ist.',
+    angefordert:
+      'Der Export ist angefordert. Ist eine Meldeadresse für den Mandanten eingerichtet, wird sie per E-Mail benachrichtigt, sobald der Export bereit ist.',
     liste: 'Exporte',
     laden: 'Exporte werden geladen …',
     keine: 'Noch keine Exporte.',
@@ -2046,7 +2112,8 @@ export const TEXTE = {
       STATUS_KONFLIKT: 'Es läuft bereits ein Export. Bitte warten Sie, bis er fertig ist.',
       ANFRAGE_UNGUELTIG: 'Bitte ein Geschäftsjahr zwischen 1900 und 2999 angeben.',
       NICHT_ERLAUBT: 'Den Jahresexport dürfen nur Inhaber und Treuhänder anfordern.',
-      NICHT_GEFUNDEN: 'Diesen Export gibt es nicht mehr. Bitte laden Sie die Seite neu.',
+      NICHT_GEFUNDEN:
+        'Diesen Export gibt es nicht mehr oder Sie dürfen ihn nicht mehr sehen. Bitte laden Sie die Seite neu.',
     } as Record<string, string>,
     fehlerSitzung: 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
     fehlerVerbindung:
@@ -2221,6 +2288,7 @@ export const TEXTE = {
         'Dieses Schema enthält Eigenschaften, die der Feld-Editor nicht darstellen kann. Prüfen und ändern Sie es als JSON.',
       schemaJsonUngueltig: 'Das Zusatz-Schema muss ein gültiges JSON-Objekt sein.',
       feldCode: 'Feldcode',
+      feldCodeBestehendHinweis: 'Der Feldcode kann nach dem Speichern nicht geändert werden.',
       feldName: 'Name',
       feldTyp: 'Typ',
       feldPflicht: 'Pflicht',
@@ -2589,6 +2657,7 @@ export const TEXTE = {
       ROLLE_ZUWEISEN: 'Rolle zugewiesen',
       BENUTZER_ANTRAG: 'Benutzerantrag',
       BENUTZER_ABWEICHUNG: 'Benutzerabweichung',
+      BENUTZER_VORGANG_GEKLAERT: 'Verwaltungsvorgang geklärt',
       CHAT_BEWERTUNG_EXPORT: 'Chat-Bewertungen exportiert',
       WISSEN_FREIGESCHALTET: 'Wissen freigeschaltet (Betreiber)',
       WISSEN_ABGESCHALTET: 'Wissen abgeschaltet (Betreiber)',
@@ -2605,6 +2674,7 @@ export const TEXTE = {
       SCHLUESSEL_WIDERRUF: 'Schlüssel widerrufen',
       SCHLUESSEL_ROTATION: 'Schlüssel rotiert',
       SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN: 'Schlüsselprüfung fehlgeschlagen',
+      WIEDERHERSTELLUNG: 'Manifest-Wiederherstellung protokolliert',
     } as Record<string, string>,
     rollen: {
       INHABER: 'Inhaber',
@@ -2768,8 +2838,10 @@ export const TEXTE = {
       'erfassen-offline': 'Ohne Netz erfassen',
       'erfassen-trennblaetter': 'Trennblätter drucken',
       eingangskorb: 'Eingangskorb',
+      'eingangskorb-lokal-vorbereitet': 'Lokal vorbereitete Vorschläge',
       'eingangskorb-scanqualitaet': 'Scanqualität prüfen',
       'eingangskorb-bestaetigen': 'Prüfen, korrigieren und bestätigen',
+      'eingangskorb-probe': 'KI-Probe bewerten',
       'eingangskorb-eigene': 'Ihre erfassten Dokumente verfolgen',
       stapel: 'Stapel',
       suche: 'Suche',
@@ -2790,7 +2862,8 @@ export const TEXTE = {
       'jahresexport-steuer': 'Steuerzugriff für Treuhänder',
       verwaltung: 'Verwaltung',
       'verwaltung-dokumentarten': 'Dokumentarten',
-      'verwaltung-steuerkategorien': 'Steuerkategorien',
+      'verwaltung-steuerkategorien': 'Steuerfunktion und Kategorien',
+      'verwaltung-mail': 'E-Mail-Eingang',
       'verwaltung-protokoll': 'Zugriffsprotokoll',
       'verwaltung-api-tokens': 'API-Tokens',
       'verwaltung-steuer': 'Steuerbereich',
@@ -2806,6 +2879,17 @@ export const TEXTE = {
     // Seite /hilfe (Spec 07, Aufgabe 22.2, Req 5.1, 6.3, 6.5)
     titel: 'Hilfe',
     untertitel: 'So bedienen Sie das Archiv, Bereich für Bereich.',
+    gruppen: {
+      einstieg: 'Einstieg und Konto',
+      erfassen: 'Erfassen und Scannen',
+      pruefen: 'Prüfen und Eingangskorb',
+      suchen: 'Suchen und Chat',
+      dokumente: 'Dokumente und Wissen',
+      importe: 'Importe, Quellen und Vollständigkeit',
+      steuern: 'Steuern',
+      verwaltung: 'Verwaltung und Betrieb',
+      probleme: 'Hilfe bei Problemen',
+    },
     ganzeAnleitung: 'Ganze Anleitung öffnen',
     schliessen: 'Schliessen',
     inhalt: 'Inhalt der Anleitung',
@@ -2849,6 +2933,8 @@ export const TEXTE = {
       'Die Daten haben sich geändert. Bitte laden Sie die Angaben neu; Ihre Eingaben bleiben erhalten.',
     identitaetsdienst:
       'Der Identitätsdienst ist nicht erreichbar. Bitte versuchen Sie es später erneut.',
+    identitaetsdienstFehler:
+      'Die Einladung konnte nicht sicher abgeschlossen werden. Prüfen Sie zuerst den Vorgang in der Benutzerverwaltung, bevor Sie erneut senden.',
     bestaetigungNoetig:
       'Diese Aktion verlangt eine ausdrückliche Bestätigung, die hier nicht vorgesehen ist. Sie wurde nicht ausgeführt.',
     bestaetigungAuswirkung: 'Auswirkung:',
@@ -2864,6 +2950,8 @@ export const TEXTE = {
       'Auch nach der erneuten Anmeldung wurde die Aktion nicht zugelassen. Sie wurde nicht ausgeführt.',
     erneutEingeben:
       'Sie sind erneut angemeldet. Aus Datenschutzgründen wurden Ihre Eingaben nicht gespeichert; bitte geben Sie sie erneut ein.',
+    einladungFortgesetzt:
+      'Sie sind erneut angemeldet. Ihre Einladungsangaben sind erhalten geblieben; prüfen Sie sie und senden Sie die Einladung erneut.',
   },
   benutzerLoeschen: {
     oeffnen: 'Benutzer löschen',
@@ -3065,7 +3153,8 @@ export const TEXTE = {
     } as Record<string, string>,
     meldungen: {
       TRENNBLATT_IM_EINZELPROFIL: 'Trennblatt im Einzelprofil',
-      SEITENINHALT_MIT_CODE: 'Die Seite mit Trennblatt-Code enthält weiteren Inhalt und wurde als Inhaltsseite übernommen.',
+      SEITENINHALT_MIT_CODE:
+        'Die Seite mit Trennblatt-Code enthält weiteren Inhalt und wurde als Inhaltsseite übernommen.',
       ART_INAKTIV: 'Die Art des Trennblatts ist nicht aktiv.',
       NUR_LEERSEITEN: 'Das Dokument enthält nur Leerseiten.',
       SEITE_KNAPP_LEER: 'Die Seite ist knapp leer.',

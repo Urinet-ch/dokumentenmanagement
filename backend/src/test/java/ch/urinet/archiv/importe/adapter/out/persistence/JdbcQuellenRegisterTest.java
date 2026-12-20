@@ -209,14 +209,22 @@ class JdbcQuellenRegisterTest {
                     .hasRootCauseInstanceOf(FachFehler.class);
             assertThat(in(thread, "urinet", () -> register.finde(code, false))).isEmpty();
 
-            Quelle quelle = in(thread, "urinet", () ->
+            in(thread, "urinet", () ->
                     verwaltung.anlegen(code, "Synthetische Quelle", "GMAIL_LABEL", gueltig, null));
+            in(thread, "urinet", () -> {
+                verwaltung.geheimnisSetzen(code, UUID.randomUUID().toString());
+                return null;
+            });
+            Quelle quelle = in(thread, "urinet", () -> register.finde(code, false)).orElseThrow();
+            byte[] vorher = in(thread, "urinet", () -> register.geheimnisLaden(code)).orElseThrow();
             assertThatThrownBy(() -> in(thread, "urinet", () ->
                     verwaltung.aendern(code, quelle.version(), null, null, ungueltig)))
                     .hasRootCauseInstanceOf(FachFehler.class);
             Quelle unveraendert = in(thread, "urinet", () -> register.finde(code, false)).orElseThrow();
             assertThat(unveraendert.konfiguration()).contains("imap.gmail.com").doesNotContain("mail.example.invalid");
             assertThat(unveraendert.version()).isEqualTo(quelle.version());
+            assertThat(in(thread, "urinet", () -> register.geheimnisLaden(code))).hasValueSatisfying(
+                    nachher -> assertThat(nachher).containsExactly(vorher));
         } finally {
             quelleLoeschen(code);
         }
@@ -264,6 +272,7 @@ class JdbcQuellenRegisterTest {
             assertThat(beendet.meldungen()).anySatisfy(meldung -> assertThat(meldung)
                     .contains("QUELLE_KONFIGURATION").doesNotContain("mail.example.invalid"));
             assertThat(abrufe).hasValue(0);
+            assertThat(in(thread, "urinet", () -> register.geheimnisLaden(code))).isEmpty();
         } finally {
             quelleLoeschen(code);
         }

@@ -37,6 +37,10 @@ diesem Foto-Messweg.
 
 ## Befehlsfolge für Fabian
 
+Alle Start-, Stopp- und Migrationsschritte in dieser Anleitung gelten ausschliesslich für das isolierte
+synthetische Messprojekt. Sie dürfen nicht auf das laufende produktive Stufe-B-Projekt angewendet werden;
+bei unklarer Projektzuordnung Messung abbrechen.
+
 Die folgenden Platzhalter vor der Ausführung ausserhalb des Repos ersetzen.
 Shell-Befehle laufen nur im jeweils freigegebenen Betriebsweg bzw. im internen
 Lastclient; sie sind **keine** Aufforderung zu einem manuellen Deploy auf der VPS.
@@ -61,9 +65,10 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
    Archivlast oder kranke andere Apps: nicht starten. Eine Prüfung der
    Compose-Summe ersetzt weder die Messung der tatsächlichen Hostreserve noch
    die Health-Prüfung.
-2. Den bisherigen API-Container im Wartungsfenster über den freigegebenen
+2. Den bisherigen API-Container des isolierten Messprojekts im Wartungsfenster über den freigegebenen
    Betriebsweg anhalten, bevor der Migrationsdienst startet; alte API und
-   Migration dürfen nicht gleichzeitig laufen. Mess-Bundle und Secrets gemäss
+   Migration dürfen nicht gleichzeitig laufen. Niemals den produktiven Stufe-B-Dienst anhalten.
+   Mess-Bundle und Secrets gemäss
    «Isoliertes Messprojekt» bereitstellen, Freigabe des Messprojekt-Ziels
    nachweisen und darüber DB, Keycloak und Speicher starten. Danach den
    kurzlebigen Migrationsdienst mit demselben
@@ -102,10 +107,10 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
    export ARCHIV_TOKEN_DATEI='<token-datei-der-rolle>'
    python3 tools/last/suche.py --url '<interne-api-url>' --modus volltext \
      --anzahl 20 --parallel 4 --json
-   curl -fsS '<interne-api-url>/q/metrics' > '<neues-vorher.prom>'
+   docker compose -p archiv-last -f '<mess-compose>' exec -T api bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r status <&3; [[ $status == *" 200 "* ]] || exit 1; while IFS= read -r zeile <&3 && [[ $zeile != $'\''\r'\'' ]]; do :; done; cat <&3' > '<neues-vorher.prom>'
    python3 tools/last/suche.py --url '<interne-api-url>' --modus volltext \
      --anzahl 500 --parallel 4 --ohne-bestandsabfrage --json
-   curl -fsS '<interne-api-url>/q/metrics' > '<neues-nachher.prom>'
+   docker compose -p archiv-last -f '<mess-compose>' exec -T api bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r status <&3; [[ $status == *" 200 "* ]] || exit 1; while IFS= read -r zeile <&3 && [[ $zeile != $'\''\r'\'' ]]; do :; done; cat <&3' > '<neues-nachher.prom>'
    python3 tools/last/serverauswertung.py suche '<neues-vorher.prom>' \
      '<neues-nachher.prom>' --fenster-s '<gemessene-sekunden>'
    ```
@@ -250,8 +255,8 @@ Standard ausserhalb des Messprojekts bleibt aus.
 Das URI-Tag ist relativ zu `quarkus.rest.path=/api/v1`, nicht die vollständige
 HTTP-Adresse. Vor dem Messblock prüfen, ob der Timer mit den Grenzen erscheint.
 
-Nach dem Aufwärmen und unmittelbar nach jedem einzelnen Lastblock intern
-`GET http://api:8080/q/metrics` speichern (neue Dateien, Rechte 600).
+Nach dem Aufwärmen und unmittelbar nach jedem einzelnen Lastblock Kennzahlen wie oben
+im API-Container speichern (neue Dateien, Rechte 600).
 Zwischen den beiden Abrufen keine fremden Uploads oder Suchen. Methoden und
 HTTP-Status trennt die Auswertung. Der Timer kann auch Empfang/Framework-Anteile
 enthalten: Eine erfolgreiche Grenzprüfung ist konservativ; ein verfehlter Wert
@@ -371,8 +376,9 @@ die reine KI-Stub-Konfiguration belegt diese nicht.
 Vor und während jeder Phase Limits, verfügbaren Hostspeicher, Speicherabbrüche
 auf der VPS und Health anderer Apps unabhängig prüfen. Überschreitung von
 3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026), nicht manuell verursachter OOM oder kranke andere App:
-Req 16.18, Messlast und Archiv auf Stufe A stoppen, Fabian informieren.
-Wechsel erst nach seinem Entscheid über Budget/Plattform. Manuell verursachten
+Req 16.18, Messlast abbrechen und nur das isolierte Messprojekt anhalten; Fabian informieren.
+Die laufende produktive Stufe B nicht anhalten. Weiteres Vorgehen erst nach seinem Entscheid
+über Budget/Plattform. Manuell verursachten
 OOM mit Datum dokumentieren. Ungeklärte Health/Isolation: keine weitere Last.
 
 **Verfehltes Leistungsziel allein:** Ergebnis Fabian als Entscheid vorlegen,
@@ -383,13 +389,14 @@ KI-Modus, Warm-up, Messfenster, OCR-Überlappung, p95/Grenzbuckets, Durchsatz,
 Fehler, Abbrüche und Bildweg. Rohdaten geschützt ausserhalb des Repos.
 
 Nach Messende im freigegebenen Betriebsweg nur `archiv-last` stoppen und seine
-Container entfernen. Aufräumen der eigenen Volumes `archiv_last_daten`,
+Container entfernen. Den produktiven Archiv-Stack weder stoppen noch starten;
+er bleibt während der Messung unverändert in Betrieb. Health und andere Apps
+nur lesend prüfen. Aufräumen der eigenen Volumes `archiv_last_daten`,
 `archiv_last_arbeit` und projektspezifischen Netze anhand vorher geprüfter
 Zuordnung; keine Wildcards, kein Docker-Prune. Mess-Bucket frühestens einen
 Tag nach letztem Upload von allen Versionen leeren und löschen, ohne
 Bypass-Header und ohne Verkürzen der Sperren. Mess-Secrets und Tokens sicher
-verwerfen; normalen Archiv-Stack im Betriebsweg wieder starten, Health und
-andere Apps prüfen. Rückbau im Messbericht bestätigen.
+verwerfen. Rückbau im Messbericht bestätigen.
 
 Tests ohne VPS:
 `python3 -m unittest discover -s tools/last -p 'test_*.py'`.
@@ -406,7 +413,7 @@ Erstversuch `VERARBEITEN` und keinen KI-Folgeauftrag. Der Einzellauf ist kein
 Leistungsnachweis und ersetzt weder den vollständigen 50-Läufe-Block noch den
 freigegebenen Deploy-Betriebsweg.
 
-`docs/betrieb/leistungsmessung-ci.diff` ist ein **nicht angewendeter** Vorschlag:
+`docs/betrieb/ci-last-tests.diff` ist ein **nicht angewendeter** Vorschlag:
 Der bestehende CI-Schritt startet nur `test_last.py`. Der Patch lässt zusätzlich
 die neuen Python-Tests samt vorhandenen Generator-Abhängigkeiten in einer eigenen
 Umgebung laufen; der optionale PostgreSQL-Trockenlauf bleibt lokal.

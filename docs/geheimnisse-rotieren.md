@@ -4,13 +4,8 @@
 > Sie dokumentiert keine ausgeführten Rotationen und ersetzt weder die Betreiberprüfung noch die Notfallunterlagen.
 
 ## Warnung: Datenschlüssel und Salz der Namenssperre nie ungeplant wechseln
-- **Datenschlüssel `archiv_data_key`** (GitHub-Secret `ARCHIV_DATA_KEY`, AES-256-GCM): Er schützt gespeicherte
-  Zugangsdaten, darunter das Passwort des Mail-Eingangs und Geheimnisse im Quellenregister. Das gespeicherte Chiffrat
-  enthält aktuell IV, Chiffrat und Authentisierungstag, aber keine Schlüssel-Kennung; zur Entschlüsselung steht nur der
-  eine aktive Schlüssel zur Verfügung. Ein einfacher Austausch des Secrets macht bestehende Werte unlesbar. Das
-  Postfach müsste neu eingerichtet werden (README, «Mail-Eingang einrichten»); andere gespeicherte Geheimnisse müssten
-  ebenfalls neu gesetzt werden. Ein geprüfter Rotationsweg besteht nicht. Den Schlüssel dauerhaft sichern und nicht
-  direkt austauschen.
+- **Datenschlüssel `archiv_data_key`** (GitHub-Secret `ARCHIV_DATA_KEY`, AES-256-GCM): Nur nach dem
+  [Wechselverfahren](betrieb/datenschluessel-wechsel.md) wechseln; frühere Schlüssel mit Version aufbewahren.
 - **Salz `namenssperre_salz`** (GitHub-Secret `NAMENSSPERRE_SALZ`, 32 zufällige Bytes in Standard-Base64): Die gespeicherten
   Sperren gesperrter Benutzernamen sind HMAC-Prüfwerte über das Salz. Ein Austausch macht bestehende Sperren unprüfbar; die
   Datei muss dauerhaft erhalten bleiben (Spec 06, `design.md`). Ein Verfahren, das die Sperren beim Wechsel erhält, gibt es nicht.
@@ -39,7 +34,7 @@ Richtung, **noch keine ausführbare Betriebsanleitung**.
 | API-Tokens | Token widerrufen und neu ausstellen; den neuen Wert dem berechtigten Client sicher übergeben | Betroffene Clients und den Übergang vor dem Widerruf prüfen |
 | Webseiten-Schlüssel | Neuen Schlüssel ausstellen und die Webseite umstellen; bei Offenlegung den alten widerrufen | Siehe [Schnittstellenhandbuch](schnittstelle/handbuch.md#2-schlüssel-rotation-und-absendernetze); Umstellung mit Überlappung prüfen |
 | Manifest-Schlüssel | Nur mit einem Schlüsselwechselplan wechseln | Alte öffentliche Schlüssel zur Prüfung alter Manifeste aufbewahren; [Manifest-Schlüssel](manifest-schluessel.md#wechsel) beachten |
-| Datenschlüssel | Nur mit einem Plan für die Neuverschlüsselung wechseln | Vorhandene verschlüsselte Daten müssen weiterhin lesbar bleiben; ein geprüftes Wechselverfahren fehlt |
+| Datenschlüssel | Nach dem [Wechselverfahren](betrieb/datenschluessel-wechsel.md) neu verschlüsseln | Alte Schlüssel mit Version für Sicherungen aufbewahren |
 | Salz der Namenssperre | Nicht durch ein beliebiges neues Salz ersetzen | Die gespeicherten HMAC-Prüfwerte hängen vom Salz ab. Ein Verfahren zur Erhaltung der Namenssperren und dessen Nachweis fehlen |
 
 ## Ablauf für Geheimnisse mit belegtem Weg
@@ -89,31 +84,6 @@ Die tatsächliche Rotation, die Verwahrung und die Prüfung auf der Betriebsumge
 Rotationsprobe des Dienstkonto-Geheimnisses ist Teil der manuellen Abnahme 21.6; die Betriebsnachweise zur
 Secret-Überlappung bleiben in 19.3 offen.
 
-## Datenschlüssel: sicherer Stand und Vorschlag
+## Datenschlüssel: Wechsel
 
-Ein Schlüsselwechsel mit Erhalt der verschlüsselten Werte ist derzeit nicht ausführbar. Eine Kennung im Chiffrat
-allein genügt nicht: Der Dienst kann keine Schlüssel anhand einer Kennung auswählen, es gibt keinen überlappenden
-Schlüsselbestand und keinen geprüften Ablauf, der alle gespeicherten Werte mit ihrem jeweiligen zusätzlichen Bezug
-neu verschlüsselt. Ein blosses Kennungspräfix ohne diese Bausteine würde die Lesbarkeit der Altwerte nicht sichern.
-
-Bis ein solcher Ablauf freigegeben und umgesetzt ist:
-- `ARCHIV_DATA_KEY` nicht durch einen neuen Wert ersetzen, wenn die gespeicherten Geheimnisse erhalten bleiben müssen.
-- Alten Schlüssel und die zugehörigen Notfallkopien dauerhaft verwahren. Bei Verlust oder Verdacht auf Offenlegung gilt
-  das freigegebene Notfallverfahren; eine Secret-Änderung allein ist keine sichere Rotation.
-- Ein absichtlicher Ersatz ohne Datenübernahme ist ein Zurücksetzen der betroffenen Zugangsdaten, keine Rotation.
-  Vorher muss der Betreiber die betroffenen Integrationen vollständig erfassen und deren Neuanmeldung planen.
-
-Vorschlag für eine freizugebende Rotation:
-1. Ein versioniertes Chiffratformat mit Schlüssel-Kennung einführen. Die Laufzeit liest den aktiven und den bisherigen
-   Schlüssel aus geschützten Secret-Dateien; neue Werte werden nur mit dem aktiven Schlüssel geschrieben.
-2. Beide Schlüssel für die Übergangszeit bereitstellen und alte Chiffrate anhand der Kennung lesen. Unbekannte
-   Kennungen oder fehlende Schlüssel müssen geschlossen fehlschlagen.
-3. Alle gespeicherten Geheimnisse über die Anwendung mit ihrem bestehenden zusätzlichen Bezug neu verschlüsseln.
-   Den Lauf begrenzen, wiederaufnehmbar machen und nur Zähler sowie Ergebnis protokollieren.
-4. Vor dem Entfernen des alten Schlüssels nachweisen, dass keine Chiffrate mehr auf ihn verweisen und dass alle
-   betroffenen Integrationen mit dem neuen Schlüssel lesbar sind. Den alten Schlüssel erst danach aus der Laufzeit-
-   bereitstellung entfernen; Notfallkopien bleiben gemäss Aufbewahrungsplan erhalten.
-
-Das ist ein Vorschlag, kein freigegebenes oder erprobtes Betreiberverfahren. Die Kennungs- und Secret-Datei-Formate,
-der vollständige Bestand verschlüsselter Werte und der Nachweis vor Widerruf sind vor einer Implementierung zu
-entscheiden. Bis dahin bleibt der bisherige Datenschlüssel unverändert.
+Das [Wechselverfahren](betrieb/datenschluessel-wechsel.md) beschreibt Vorbereitung, Neuverschlüsselung und Rückweg.

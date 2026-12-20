@@ -190,6 +190,13 @@ def _api_ohne_anmeldung_pruefen(antwort):
         )
 
 
+def _betriebsendpunkt_nicht_oeffentlich_pruefen(antwort, pfad):
+    if antwort.status not in (401, 403, 404):
+        raise RauchtestFehler(
+            f"{pfad} antwortet öffentlich mit HTTP {antwort.status}, erwartet 401, 403 oder 404."
+        )
+
+
 def _anfragegrenze_konfiguration_pruefen(compose_datei):
     try:
         zeilen = compose_datei.read_text(encoding="utf-8").splitlines()
@@ -275,15 +282,41 @@ def _gesundheit_minimal_pruefen(antwort):
         )
 
 
-def _unbekannter_pfad_pruefen(antwort):
-    if antwort.status != 404:
-        raise RauchtestFehler(f"Unbekannter Pfad antwortet mit HTTP {antwort.status}, erwartet 404.")
+def _unbekannte_antwort_pruefen(antwort):
     if not antwort.body_vollstaendig:
         raise RauchtestFehler(
             "Unbekannte Antwort ist zu gross, um sie sicher auf Stacktraces zu prüfen."
         )
     if STACKTRACE_MUSTER.search(antwort.body):
         raise RauchtestFehler("Unbekannte Antwort enthält einen Stacktrace-Hinweis.")
+
+
+def _startseite_vergleichen(antwort, startseite):
+    if startseite is None or startseite.status != 200 or not startseite.body_vollstaendig:
+        raise RauchtestFehler("Startseite ist nicht vollständig für den Vergleich verfügbar.")
+    return antwort.body == startseite.body
+
+
+def _unbekannter_pfad_pruefen(antwort, startseite):
+    _unbekannte_antwort_pruefen(antwort)
+    if antwort.status == 404:
+        return
+    if antwort.status != 200:
+        raise RauchtestFehler(
+            f"Unbekannter Pfad antwortet mit HTTP {antwort.status}, erwartet 200 oder 404."
+        )
+    if not _startseite_vergleichen(antwort, startseite):
+        raise RauchtestFehler("Unbekannter Pfad liefert nicht die Startseite.")
+
+
+def _unbekannter_api_pfad_pruefen(antwort, startseite):
+    _unbekannte_antwort_pruefen(antwort)
+    if antwort.status not in (401, 403, 404):
+        raise RauchtestFehler(
+            f"Unbekannter API-Pfad antwortet mit HTTP {antwort.status}, erwartet 401, 403 oder 404."
+        )
+    if _startseite_vergleichen(antwort, startseite):
+        raise RauchtestFehler("Unbekannter API-Pfad liefert die Startseite.")
 
 
 def _http_weiterleitung_pruefen(basisadresse, http_url, ssl_context):
@@ -343,7 +376,9 @@ def rauchtest_durchfuehren(
 
     def startseite_abrufen():
         nonlocal startseite
-        startseite = _anfrage(_url(adresse, "/"), "GET", tls, body_limit=1)
+        startseite = _anfrage(
+            _url(adresse, "/"), "GET", tls, body_limit=MAX_FEHLER_BYTES
+        )
         if startseite.status != 200:
             raise RauchtestFehler(f"Startseite antwortet mit HTTP {startseite.status}, erwartet 200.")
 
@@ -392,6 +427,24 @@ def rauchtest_durchfuehren(
 
     pruefung("Health ohne Anmeldung", gesundheit_abrufen)
 
+    for pfad in (
+        "/q/health",
+        "/q/health/",
+        "/q/health/ready",
+        "/q/health/started",
+        "/q/health/well",
+        "/q/health/group/detail",
+        "/q/metrics",
+        "/q/openapi",
+        "/q/swagger-ui",
+        "/q/swagger-ui/",
+    ):
+        def betriebsendpunkt_abrufen(pfad=pfad):
+            antwort = _anfrage(_url(adresse, pfad), "GET", tls, body_limit=1)
+            _betriebsendpunkt_nicht_oeffentlich_pruefen(antwort, pfad)
+
+        pruefung(f"Betriebs-Endpunkt {pfad}", betriebsendpunkt_abrufen)
+
     def unbekannten_pfad_abrufen():
         antwort = _anfrage(
             _url(adresse, "/__rauchtest-unbekannt__"),
@@ -399,9 +452,20 @@ def rauchtest_durchfuehren(
             tls,
             body_limit=MAX_FEHLER_BYTES,
         )
-        _unbekannter_pfad_pruefen(antwort)
+        _unbekannter_pfad_pruefen(antwort, startseite)
 
     pruefung("Unbekannter Pfad", unbekannten_pfad_abrufen)
+
+    def unbekannten_api_pfad_abrufen():
+        antwort = _anfrage(
+            _url(adresse, "/api/v1/__rauchtest-unbekannt__"),
+            "GET",
+            tls,
+            body_limit=MAX_FEHLER_BYTES,
+        )
+        _unbekannter_api_pfad_pruefen(antwort, startseite)
+
+    pruefung("Unbekannter API-Pfad", unbekannten_api_pfad_abrufen)
 
     def http_url_bilden():
         if http_url:

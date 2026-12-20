@@ -56,6 +56,7 @@ Funktionalität: Bestätigen und Pflegen über die Webseiten-Schnittstelle
       <inhalt>
       """
     Dann ist die letzte Antwort HTTP 400 mit «ANFRAGE_UNGUELTIG»
+    Und ist das Pflegedokument des Schlüssels «A» nach der Ablehnung unverändert
     Beispiele:
       | aktion      | inhalt                                         |
       | PATCH       | {"dateiname":null}                              |
@@ -107,6 +108,7 @@ Funktionalität: Bestätigen und Pflegen über die Webseiten-Schnittstelle
     Angenommen für den Schlüssel «A» liegt ein Pflegedokument im Status «<status>» vor
     Wenn der Schlüssel «A» am Pflegedokument «<aktion>» mit ETag «aktuell» ausführt
     Dann ist die letzte Antwort HTTP 409 mit «STATUS_KONFLIKT»
+    Und ist das Pflegedokument des Schlüssels «A» nach der Ablehnung unverändert
     Beispiele:
       | status              | aktion           |
       | EINGANGSKORB        | veroeffentlichen |
@@ -222,3 +224,18 @@ Funktionalität: Bestätigen und Pflegen über die Webseiten-Schnittstelle
     Angenommen für den Schlüssel «A» liegt ein Pflegedokument im Status «EINGANGSKORB» vor
     Und der Lese-Schlüssel «Lesen» für die Webseite «pflege-lesen» im Mandanten «urinet» ist angelegt
     Dann erreicht der Lese-Schlüssel «Lesen» keinen Erfassungs-Endpunkt des Inventars
+
+  @req-10.5
+  Szenariogrundriss: Zuordnung der Pflege bleibt unverändert
+    Angenommen für den Schlüssel «A» liegt ein Pflegedokument im Status «EINGANGSKORB» vor
+    Wenn der Schlüssel «A» das Pflegedokument mit «<aktion>» und ETag «aktuell» bearbeitet:
+      """
+      <inhalt>
+      """
+    Dann ist die letzte Antwort HTTP 400 mit «ANFRAGE_UNGUELTIG»
+    Und ist das Pflegedokument des Schlüssels «A» nach der Ablehnung unverändert
+    Beispiele:
+      | aktion      | inhalt                      |
+      | PATCH       | {"bearbeiter":"andere"}     |
+      | bestaetigen | {"bearbeiter":"andere"}     |
+      | PATCH       | {"personBenutzer":"andere"} |

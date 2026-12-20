@@ -20,6 +20,8 @@ import io.quarkus.oidc.OIDCException;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.AuthenticationRedirectException;
 import io.quarkus.security.UnauthorizedException;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -32,12 +34,20 @@ import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
  * {@code INTERNER_FEHLER} ohne Meldung, Klassenname oder Stacktrace (Req 16.7). 403 aus {@code @RolesAllowed} bildet
  * {@code sicherheit} ab, weil es die Verweigerung protokolliert (Req 10.7).
  */
+@ApplicationScoped
 public class ProblemAbbildung {
 
     static final String BEARER = "Bearer";
     /** Wartezeit für {@code SPEICHER_NICHT_ERREICHBAR} (design.md «Error Handling»), Auslegung Aufgabe 2.4. */
     static final String SPEICHER_NOCHMALS_NACH_SEKUNDEN = "30";
     static final String DIENST_NOCHMALS_NACH_SEKUNDEN = "1";
+
+    private final AnfragelimitEreignisMelder anfragelimit;
+
+    @Inject
+    public ProblemAbbildung(AnfragelimitEreignisMelder anfragelimit) {
+        this.anfragelimit = anfragelimit;
+    }
 
     @ServerExceptionMapper
     public Response fachFehler(FachFehler fehler) {
@@ -70,6 +80,7 @@ public class ProblemAbbildung {
             return builder(ProblemAntwort.mitErweiterung(fehler.code(), "felder", fehlen.felder())).build();
         }
         if (fehler instanceof ZuVieleAnfragen zuViele) {
+            anfragelimit.abgelehnt(zuViele.grund());
             return builder(ProblemAntwort.mitErweiterung(fehler.code(), "grund", zuViele.grund().name()))
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(zuViele.wartezeitSekunden())).build();
         }

@@ -7,7 +7,9 @@ Funktionalität: Wissenspakete als Entwurf importieren
     Angenommen ein synthetischer Wissenspaketimport mit Ergebnis "201" ist verfügbar
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich auf 375 Pixeln ein Wissenspaket hochlade
-    Dann sehe ich Importzähler und Seitenbefunde und kann Quellen ohne KI erneut prüfen
+    Dann ist der Prüfbericht des Wissenspakets sichtbar
+    Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+    Und sehe ich Importzähler und Seitenbefunde und kann Quellen ohne KI erneut prüfen
 
   @req-19.28 @req-16.3 @req-16.4
   Szenario: Ein abgewiesenes Paket erzeugt keinen Erfolgsbericht

@@ -25,7 +25,10 @@ class Firma:
     def adresse(self) -> list[str]:
         return [self.name, *self.zusatz, f"{self.strasse} {self.hausnr}", f"{self.plz} {self.ort}"]
 
-    def qr_adresse(self) -> dict:
+    def qr_adresse(self, adresstyp: str = "S") -> dict[str, str]:
+        if adresstyp == "K":
+            return {"name": self.name, "line1": f"{self.strasse} {self.hausnr}",
+                    "line2": f"{self.plz} {self.ort}", "country": "CH"}
         return {"name": self.name, "street": self.strasse, "house_num": self.hausnr,
                 "pcode": self.plz, "city": self.ort, "country": "CH"}
 
@@ -40,6 +43,11 @@ class QrAngaben:
     zahler: Firma | None = None
     mitteilung: str = ""
     sprache: str = "de"
+    rechnungsinformationen: str = ""
+    zahlungsempfaenger_adresstyp: str = "S"
+    zahlungspflichtiger_adresstyp: str = "S"
+    referenz_pruefziffer_ungueltig: bool = False
+    erwartung_vollstaendig: bool = False
 
     @property
     def referenztyp(self) -> str:
@@ -78,6 +86,7 @@ class Beleg:
     qr: QrAngaben | None = None
     foto: FotoParameter | None = None
     teil: str | None = field(default=None)
+    qr_weitere: list[QrAngaben] = field(default_factory=list)
 
     @property
     def endung(self) -> str:

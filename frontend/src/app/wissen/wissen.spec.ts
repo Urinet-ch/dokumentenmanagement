@@ -241,6 +241,37 @@ describe('Wissensoberfläche', () => {
     ] }]);
   });
 
+  it('stellt Wissensinhalt ohne fremde Elemente und Links dar (MF-34)', async () => {
+    const fixture = TestBed.createComponent(WissenSeite);
+    fixture.componentRef.setInput('pfad', 'konzepte/probe');
+    fixture.detectChanges();
+    const inhaltHtml = '<p>Text <a href="/wissen/ueberblick">Intern</a> '
+      + '<a href="https://example.invalid/">Fremd</a>'
+      + '<img src="https://example.invalid/bild" onerror="alert(1)">'
+      + '<script>alert(1)</script><iframe src="https://example.invalid/"></iframe></p>';
+    http.expectOne((r) => r.url === '/api/v1/wissensseiten').flush({
+      id: 's1', titel: 'Probe', quellen: [], inhaltHtml,
+    });
+    http.expectOne('/api/v1/wissensseiten/s1/eingehend').flush([]);
+    http.expectOne('/api/v1/wissensseiten/s1/versionen').flush({
+      versionen: [{ nummer: 2, zeit: '2026-01-01T10:00:00Z' }],
+    });
+    webseitenstatus();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const pruefen = (teil: Element) => {
+      expect(teil.textContent).toContain('Fremd');
+      expect(teil.querySelectorAll('a')).toHaveLength(1);
+      expect(teil.querySelector('a')?.getAttribute('href')).toBe('/wissen/ueberblick');
+      expect(teil.querySelector('img, script, iframe')).toBeNull();
+    };
+    pruefen(element.querySelector('article')!);
+    [...element.querySelectorAll('button')].find((b) => b.textContent?.includes('Version 2'))!.click();
+    http.expectOne('/api/v1/wissensseiten/s1/versionen/2').flush({ nummer: 2, inhaltHtml });
+    await fixture.whenStable();
+    pruefen(element.querySelector('.fruehere .text')!);
+  });
+
   it('zeigt Quellendokumente mit Seitennummer und filtert die Darstellung auf Text und interne Links', async () => {
     const fixture = TestBed.createComponent(WissenSeite);
     fixture.componentRef.setInput('pfad', 'konzepte/probe');

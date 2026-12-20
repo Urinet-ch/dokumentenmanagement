@@ -32,11 +32,10 @@ Die Vorlage überträgt das SMTP-Passwort in die Realm-Konfiguration; der Secret
 nicht. Bei einem Wechsel des Passworts ist die Vorlage erneut auszuführen. Die übrigen Realm-Änderungen und die
 Betriebsnachweise von 19.3 bleiben Aufgabe des Betreibers.
 
-**Vor dem Deploy:** Fabian muss den
-[Workflow-Diff](../../../docs/betrieb/keycloak-secrets-workflow.diff) auf `infomaniak-deploy.yml` anwenden und die
+**Vor dem Deploy:** Der Workflow ist ergänzt; Fabian muss die
 beiden GitHub-Secrets hinterlegen. Erst dann liefert das Bundle die beiden Dateien, die Compose voraussetzt. Die
 Admin-Adresse und das Dienstkonto-Secret werden gemeinsam aktiviert; Realm und Dienstkonto müssen zuvor eingerichtet
-sein. Ohne den Workflow-Diff schlägt ein Deploy mit dem neuen Compose fehl. Die Aufgabe bleibt offen, bis die
+sein. Die Aufgabe bleibt offen, bis die
 Betriebsnachweise erbracht sind.
 
 Der lokale Test verwendet ausschliesslich synthetische Werte und zwei eigene Wegwerf-Container:
@@ -44,6 +43,12 @@ Der lokale Test verwendet ausschliesslich synthetische Werte und zwei eigene Weg
 ```bash
 bash deploy/infomaniak/keycloak/test/verwaltung-einrichten-keycloak-test.sh
 ```
+
+Die Vorlage für die Übernahme der eingeschränkten Rollen-Scopes eines bestehenden Realms und der Rückweg stehen im
+[Übernahmeprotokoll](../../../docs/betrieb/keycloak-full-scope.md). Die Einrichtungsvorlage legt neue
+Verwaltungsclients mit eingeschränktem Scope an; bestehende Clients schaltet sie nicht selbständig um.
+Die beiden Vorlagen lassen sich ohne Keycloak mit `bash deploy/infomaniak/keycloak/test/verwaltung-einrichten-vorlage-test.sh`
+und `bash deploy/infomaniak/keycloak/test/full-scope-abschalten-vorlage-test.sh` prüfen.
 
 ## Google-IdP
 
@@ -220,7 +225,7 @@ Was dieses Muster leistet:
   und übergibt den Wert als `KC_CLI_PASSWORD` nur dem einen `kcadm.sh config credentials`-Prozess. Es steht weder im Befehl (Terminal,
   Verlauf, Prozessliste des Hosts) noch in der Compose-Definition noch in `docker inspect`. `kcadm.sh` verlangt ohne Terminal sonst
   `--password` im Argument; die Eingabe über Standardeingabe funktionierte in 26.8.2 ohne Terminal nicht. Anmeldung: Realm
-  `master`, Benutzer `archiv-admin`, Server `http://kc:8080` (intern; die Admin-Konsole bleibt für Traefik gesperrt).
+  `master`, Benutzer `archiv-admin`, Server `http://kc-intern:8080` (intern).
 - **`-Duser.home=/tmp`:** Das Dateisystem ist schreibgeschützt; die `kcadm`-Konfiguration (mit Token) liegt im tmpfs `/tmp` und
   verschwindet mit dem Container. `$HOME` genügt nicht, `kcadm` nimmt `user.home` der JVM.
 - **Speicher:** Der Container erbt `mem_limit: 640m` des Dienstes `kc` zusätzlich zum laufenden Keycloak. `KC_OPTS` (nur `kcadm.sh`
@@ -228,7 +233,7 @@ Was dieses Muster leistet:
   zusammen rund eineinhalb Minuten, auf der VPS (`cpus: 0.6`) länger; nicht gleichzeitig mit einer Speichermessung (Aufgabe 1.10) oder einem Deploy starten.
 - **Keine Geheimnisse in der Ausgabe.** Die Vorlagen schreiben nur Meldungen über Flows, Rollen und Einstellungen; temporäre Dateien
   liegen mit `umask 077` in einem `mktemp`-Verzeichnis, das beim Ende entfernt wird.
-- **Voraussetzungen:** Der Dienst `kc` läuft und ist gesund (Namensauflösung `kc` im Netz `intern`); `ARCHIV_BASIS_URL` kommt wie für
+- **Voraussetzungen:** Der Dienst `kc` läuft und ist gesund (Namensauflösung `kc-intern` im Netz `intern`); `ARCHIV_BASIS_URL` kommt wie für
   `kc` aus der `.env` des Projekts. Das Admin-Passwort in `keycloak_admin` muss noch das des Benutzers `archiv-admin` sein.
 
 Nach dem Lauf: `docker ps -a` zeigt keinen übriggebliebenen Container (`--rm`); bei einem Abbruch mit `docker rm -f <name>` nur den

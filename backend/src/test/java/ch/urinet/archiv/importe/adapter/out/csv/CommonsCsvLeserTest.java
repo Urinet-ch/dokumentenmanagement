@@ -502,6 +502,36 @@ class CommonsCsvLeserTest {
     }
 
     @Test
+    void unbelegteWindows1252BytesNachDemErkennungsblockWerdenAbgelehnt() {
+        String anfang = "Name;Ort\nÄpfel;Probe\n" + "Beispiel;Probe\n".repeat(5_000);
+        for (int ungueltig : new int[]{0x81, 0x8d, 0x8f, 0x90, 0x9d}) {
+            byte[] inhalt = mitPraefix(anfang.getBytes(CP1252), new byte[]{(byte) ungueltig});
+            Sammler sammler = new Sammler();
+
+            assertThatThrownBy(() -> leser.lesen(schreiben(inhalt), GRENZE, sammler))
+                    .as("Byte %02x", ungueltig)
+                    .isInstanceOf(FachFehler.class)
+                    .extracting(f -> ((FachFehler) f).code()).isEqualTo(Fehlercode.CSV_UNGUELTIG);
+            assertThat(sammler.kopf).isNull();
+            assertThat(sammler.zeilen).isEmpty();
+        }
+    }
+
+    @Test
+    void utf8MitBomUndUnvollstaendigerSequenzWirdVorMeldungenAbgelehnt() {
+        byte[] anfang = "Name;Ort\nBeispiel;Probe\n".getBytes(StandardCharsets.UTF_8);
+        byte[] inhalt = mitPraefix(new byte[]{(byte) 0xef, (byte) 0xbb, (byte) 0xbf},
+                mitPraefix(anfang, new byte[]{(byte) 0xe2, (byte) 0x82}));
+        Sammler sammler = new Sammler();
+
+        assertThatThrownBy(() -> leser.lesen(schreiben(inhalt), GRENZE, sammler))
+                .isInstanceOf(FachFehler.class)
+                .extracting(f -> ((FachFehler) f).code()).isEqualTo(Fehlercode.CSV_UNGUELTIG);
+        assertThat(sammler.kopf).isNull();
+        assertThat(sammler.zeilen).isEmpty();
+    }
+
+    @Test
     void zuVieleZeilenWerdenAbgelehntBevorEineZeileGemeldetWird() {
         Sammler sammler = new Sammler();
 

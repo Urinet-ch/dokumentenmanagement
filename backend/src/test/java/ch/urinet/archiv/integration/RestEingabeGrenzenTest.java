@@ -25,6 +25,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.io.TempDir;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.IOException;
 import java.net.URI;
@@ -80,6 +83,7 @@ class RestEingabeGrenzenTest {
     private String testKontaktId;
 
     private static final Path OPENAPI = Path.of("../frontend/openapi/openapi.json");
+    private static final Path PUBLIC_OPENAPI = Path.of("../docs/schnittstelle/public-v1.yaml");
     private static final Pattern PFAD_PARAMETER = Pattern.compile("\\{([^{}]+)}");
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String MARKER = "GRENZTEST-EINGABE-NICHT-ECHO-4711";
@@ -217,6 +221,49 @@ class RestEingabeGrenzenTest {
             assertThat(geprueft).isNotEmpty();
             assertThat(logs.volltext()).doesNotContain(MARKER, "NumberFormatException", "\tat ");
         }
+    }
+
+    @Test
+    void jedeWebseitenOperationMitBodyBeachtetDieAnfragegrenze() throws Exception {
+        JsonNode openApi;
+        try (var leser = Files.newBufferedReader(PUBLIC_OPENAPI)) {
+            openApi = JSON.valueToTree(new Yaml(new SafeConstructor(new LoaderOptions())).load(leser));
+        }
+        long jsonGrenze = ConfigProvider.getConfig().getValue("archiv.http.max-anfrage", MemorySize.class)
+                .asLongValue();
+        long uploadGrenze = ConfigProvider.getConfig().getValue("archiv.upload.max-anfrage", MemorySize.class)
+                .asLongValue();
+        Path jsonBody = sparseAnfrage(jsonGrenze + 1);
+        Path multipartBody = sparseAnfrage(uploadGrenze + 1);
+        HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+        List<String> geprueft = new ArrayList<>();
+
+        var pfade = openApi.path("paths").fields();
+        while (pfade.hasNext()) {
+            var pfad = pfade.next();
+            var operationen = pfad.getValue().fields();
+            while (operationen.hasNext()) {
+                var operation = operationen.next();
+                JsonNode requestBody = operation.getValue().path("requestBody");
+                if (!HTTP_METHODEN.contains(operation.getKey()) || requestBody.isMissingNode()) {
+                    continue;
+                }
+                boolean multipart = requestBody.path("content").has(MULTIPART);
+                assertThat(multipart || enthaeltJsonBody(requestBody)).as(pfad.getKey()).isTrue();
+                String endpoint = operation.getKey().toUpperCase() + " " + pfad.getKey();
+                HttpRequest anfrage = HttpRequest.newBuilder(basis.resolve(pfadMitBeispielwerten(pfad.getKey())))
+                        .header("Content-Type", multipart ? MULTIPART + "; boundary=grenztest" : "application/json")
+                        .expectContinue(true)
+                        .timeout(Duration.ofSeconds(30))
+                        .method(operation.getKey().toUpperCase(),
+                                HttpRequest.BodyPublishers.ofFile(multipart ? multipartBody : jsonBody))
+                        .build();
+                HttpResponse<String> antwort = client.send(anfrage, HttpResponse.BodyHandlers.ofString());
+                assertThat(antwort.statusCode()).as(endpoint).isEqualTo(413);
+                geprueft.add(endpoint);
+            }
+        }
+        assertThat(geprueft).isNotEmpty();
     }
 
     @Test

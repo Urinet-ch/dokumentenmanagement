@@ -9,10 +9,12 @@ import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
 import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
+import jakarta.mail.FolderClosedException;
 import jakarta.mail.Session;
 import jakarta.mail.Flags;
 import jakarta.mail.Folder;
 import jakarta.mail.Message;
+import jakarta.mail.MessagingException;
 import jakarta.mail.Store;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeBodyPart;
@@ -118,6 +120,7 @@ class ImapPostfachTest {
         TestPostfach test = TestPostfach.neu();
         String erste = zustellenVerschachtelt(test, "INBOX");
         String zweite = zustellen(test, "Synthetische Nachricht");
+        String dritte = zustellen(test, "Weitere synthetische Nachricht");
         Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
         PostfachPort.Verarbeiter verarbeiter = new PostfachPort.Verarbeiter() {
             @Override
@@ -131,10 +134,37 @@ class ImapPostfachTest {
             }
         };
         assertThat(postfachMitGrenze().abrufen(zugang, test.passwort(), 10, verarbeiter))
+                .isEqualTo(new Abruf(2, 1));
+        assertThat(test.ordner("INBOX")).containsExactly(erste);
+        assertThat(test.ordner("Archiviert")).containsExactly(zweite, dritte);
+        assertThat(test.ordner("Quarantaene")).isEmpty();
+    }
+
+    @Test
+    void fehlerBeimVerschiebenBeendetDenAbrufNicht() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String erste = zustellen(test, "Erste synthetische Nachricht");
+        String zweite = zustellen(test, "Zweite synthetische Nachricht");
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        ImapPostfach postfach = new ImapPostfach(Duration.ofSeconds(10), "Archiviert", "Quarantaene",
+                Optional.of(Path.of(System.getProperty("user.dir"), "target", "greenmail", "ca.pem")), verzeichnis,
+                60_000_000L, Duration.ofHours(1), 100 * 1024, Clock.systemUTC()) {
+            private boolean ersterVerschiebeversuch = true;
+
+            @Override
+            void verschieben(Store store, Folder eingang, Message nachricht, Folder ziel) throws MessagingException {
+                if (ersterVerschiebeversuch) {
+                    ersterVerschiebeversuch = false;
+                    throw new StackOverflowError();
+                }
+                super.verschieben(store, eingang, nachricht, ziel);
+            }
+        };
+
+        assertThat(postfach.abrufen(zugang, test.passwort(), 10, nachricht -> Ziel.ARCHIVIERT))
                 .isEqualTo(new Abruf(1, 1));
         assertThat(test.ordner("INBOX")).containsExactly(erste);
         assertThat(test.ordner("Archiviert")).containsExactly(zweite);
-        assertThat(test.ordner("Quarantaene")).isEmpty();
     }
 
     private String zustellenVerschachtelt(TestPostfach test, String ordner) throws Exception {
@@ -176,6 +206,12 @@ class ImapPostfachTest {
                 Optional.of(Path.of(System.getProperty("user.dir"), "target", "greenmail", "ca.pem")), verzeichnis,
                 60_000_000L, Duration.ofHours(1), 100 * 1024, authservId, Clock.systemUTC(), 1,
                 Duration.ofSeconds(5), Duration.ofMillis(500));
+    }
+
+    private ImapPostfach postfachMitUhr(MutableUhr uhr) {
+        return new ImapPostfach(Duration.ofSeconds(10), "Archiviert", "Quarantaene",
+                Optional.of(Path.of(System.getProperty("user.dir"), "target", "greenmail", "ca.pem")), verzeichnis,
+                60_000_000L, Duration.ofHours(1), 100 * 1024, uhr);
     }
 
     @Test
@@ -557,7 +593,7 @@ class ImapPostfachTest {
             gesehen.add(n.messageId());
             return Ziel.ARCHIVIERT;
         });
-        assertThat(zweiter).isEqualTo(new Abruf(1, 0));
+        assertThat(zweiter).isEqualTo(new Abruf(1, 0, 1));
         assertThat(gesehen).containsExactly(ids.get(0), ids.get(1));
         assertThat(test.ordner("Archiviert")).containsExactly(ids.get(1));
         // nach der Wartezeit kommt die gescheiterte Nachricht wieder zuerst
@@ -568,6 +604,197 @@ class ImapPostfachTest {
         });
         assertThat(gesehen.getLast()).isEqualTo(ids.getFirst());
         assertThat(test.ordner("INBOX")).containsExactly(ids.get(2));
+    }
+
+    @Test
+    void wartenZaehltNichtAlsWiederholterNachrichtenfehler() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String id = zustellen(test, "Synthetische Nachricht");
+        MutableUhr uhr = new MutableUhr(Instant.parse("2026-11-13T10:00:00Z"));
+        ImapPostfach postfach = postfachMitUhr(uhr);
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        var fehler = (PostfachPort.Verarbeiter) nachricht -> {
+            throw new IllegalStateException("synthetischer Fehler");
+        };
+
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 0, 0));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, nachricht -> Ziel.ARCHIVIERT))
+                .isEqualTo(new Abruf(0, 0, 1, 0));
+
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofHours(1));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, nachricht -> Ziel.ARCHIVIERT))
+                .isEqualTo(new Abruf(1, 0, 0, 0));
+        assertThat(test.ordner("Archiviert")).containsExactly(id);
+    }
+
+    @Test
+    void zweiteTatsaechlicheVerarbeitungZaehltUndErfolgBeendetDiePhase() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String id = zustellen(test, "Synthetische Nachricht");
+        MutableUhr uhr = new MutableUhr(Instant.parse("2026-11-13T10:00:00Z"));
+        ImapPostfach postfach = postfachMitUhr(uhr);
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        var fehler = (PostfachPort.Verarbeiter) nachricht -> {
+            throw new IllegalStateException("synthetischer Fehler");
+        };
+
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 0, 0));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofHours(1));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 0, 1));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofHours(1));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, nachricht -> Ziel.ARCHIVIERT))
+                .isEqualTo(new Abruf(1, 0, 0, 0));
+        String neueId = zustellen(test, "Neue synthetische Nachricht");
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofHours(1));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 0, 0));
+        assertThat(test.ordner("INBOX")).containsExactly(neueId);
+    }
+
+    @Test
+    void wiederholterFehlerVonAErreichtNachVerbindungsabbruchBeiBDieMeldung() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String a = zustellen(test, "Nachricht A");
+        String b = zustellen(test, "Nachricht B");
+        MutableUhr uhr = new MutableUhr(Instant.parse("2026-11-13T10:00:00Z"));
+        ImapPostfach postfach = postfachMitUhr(uhr);
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        var fehler = (PostfachPort.Verarbeiter) nachricht -> {
+            throw new IllegalStateException("synthetischer Fehler");
+        };
+
+        assertThat(postfach.abrufen(zugang, test.passwort(), 10, fehler))
+                .isEqualTo(new Abruf(0, 2, 0, 0));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofHours(1));
+        assertThatThrownBy(() -> postfach.abrufen(zugang, test.passwort(), 10, nachricht -> {
+            if (nachricht.messageId().equals(b)) {
+                throw new FolderClosedException(null, "synthetic connection closure");
+            }
+            throw new IllegalStateException("synthetischer Fehler");
+        })).isInstanceOf(PostfachNichtErreichbar.class);
+        assertThat(test.ordner("INBOX")).containsExactly(a, b);
+
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofHours(1));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 10, nachricht -> {
+            if (nachricht.messageId().equals(a)) {
+                throw new IllegalStateException("synthetischer Fehler");
+            }
+            return Ziel.ARCHIVIERT;
+        })).isEqualTo(new Abruf(1, 1, 0, 1));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofHours(1));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 10, fehler))
+                .isEqualTo(new Abruf(0, 1, 0, 1));
+    }
+
+    @Test
+    void zweiNachrichtenWerdenUnabhaengigImWechselGezählt() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String a = zustellen(test, "Nachricht A");
+        MutableUhr uhr = new MutableUhr(Instant.parse("2026-11-13T10:00:00Z"));
+        ImapPostfach postfach = postfachMitUhr(uhr);
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        List<String> versuche = new ArrayList<>();
+        var fehler = (PostfachPort.Verarbeiter) nachricht -> {
+            versuche.add(nachricht.messageId());
+            throw new IllegalStateException("synthetischer Fehler");
+        };
+
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 0, 0));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofMinutes(30));
+        String b = zustellen(test, "Nachricht B");
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 1, 0));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofMinutes(30));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 1, 1));
+        uhr.jetzt = uhr.jetzt.plus(Duration.ofMinutes(30));
+        assertThat(postfach.abrufen(zugang, test.passwort(), 1, fehler))
+                .isEqualTo(new Abruf(0, 1, 1, 1));
+        assertThat(versuche).containsExactly(a, b, a, b);
+    }
+
+    @Test
+    void srA42601() throws Exception {
+        TestPostfach erster = TestPostfach.neu();
+        TestPostfach zweiter = TestPostfach.neu();
+        TestPostfach sammel = TestPostfach.neu();
+        String fehler = zustellen(erster, "Nachricht 1");
+        String normal = zustellen(erster, "Nachricht 2");
+        String spaeter = zustellen(zweiter, "Nachricht 3");
+        String sammelFehler = zustellen(sammel, "Nachricht 4");
+        String gemeinsam = zustellen(sammel, "Nachricht 4");
+        ImapPostfach postfach = postfach();
+        List<String> gelesen = new ArrayList<>();
+        PostfachPort.Verarbeiter verarbeiter = n -> {
+            if (n.messageId().equals(fehler) || n.messageId().equals(sammelFehler)) {
+                throw new StackOverflowError();
+            }
+            gelesen.add(n.messageId());
+            return Ziel.ARCHIVIERT;
+        };
+        assertThat(postfach.abrufen(new Postfach(TestPostfach.HOST, TestPostfach.port(), erster.login()),
+                erster.passwort(), 10, verarbeiter)).isEqualTo(new Abruf(1, 1));
+        assertThat(postfach.abrufen(new Postfach(TestPostfach.HOST, TestPostfach.port(), zweiter.login()),
+                zweiter.passwort(), 10, verarbeiter)).isEqualTo(new Abruf(1, 0));
+        assertThat(postfach.abrufen(new Postfach(TestPostfach.HOST, TestPostfach.port(), sammel.login()),
+                sammel.passwort(), 10, verarbeiter)).isEqualTo(new Abruf(1, 1));
+        assertThat(gelesen).containsExactly(normal, spaeter, gemeinsam);
+        assertThat(erster.ordner("INBOX")).containsExactly(fehler);
+        assertThat(erster.ordner("Archiviert")).containsExactly(normal);
+        assertThat(zweiter.ordner("Archiviert")).containsExactly(spaeter);
+        assertThat(sammel.ordner("INBOX")).containsExactly(sammelFehler);
+        assertThat(sammel.ordner("Archiviert")).containsExactly(gemeinsam);
+    }
+
+    @Test
+    void srA42601Quarantaene() throws Exception {
+        TestPostfach mandant = TestPostfach.neu();
+        TestPostfach sammel = TestPostfach.neu();
+        for (TestPostfach test : List.of(mandant, sammel)) {
+            MimeMessage nachricht = new MimeMessage(Session.getInstance(new Properties()));
+            nachricht.setFrom("sender@example.invalid");
+            nachricht.setText("Synthetischer Text");
+            nachricht.saveChanges();
+            String id = "<" + UUID.randomUUID() + "@test.example.invalid>";
+            nachricht.setHeader("Message-ID", id);
+            nachricht.setHeader("Authentication-Results",
+                    "mail-auth; smtp=pass smtp.mailfrom=a=" + "a.".repeat(30000) + "a@example.invalid");
+            test.zustellen(nachricht);
+            String normal = zustellen(test, "Synthetische Nachricht");
+            ImapPostfach postfach = postfachMitGrenze("mail-auth");
+            assertThat(postfach.abrufen(new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login()),
+                    test.passwort(), 10, n -> n.absenderpruefung().grund() == Absenderpruefung.Grund.ERGEBNIS_UNGUELTIG
+                            ? Ziel.QUARANTAENE : Ziel.ARCHIVIERT)).isEqualTo(new Abruf(2, 0));
+            assertThat(test.ordner("Quarantaene")).containsExactly(id);
+            assertThat(test.ordner("Archiviert")).containsExactly(normal);
+        }
+    }
+
+    @Test
+    void srA42601Gmail() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        String erste = zustellen(test, label, "Nachricht 1");
+        String zweite = zustellen(test, label, "Nachricht 2");
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        ImapPostfach postfach = postfach();
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.empty(), 10, n -> { throw new StackOverflowError(); }, fortschritt::set))
+                .isEqualTo(new Abruf(0, 1));
+        assertThat(fortschritt.get().uid()).isZero();
+        List<String> gelesen = new ArrayList<>();
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(fortschritt.get()), 10, n -> {
+                    gelesen.add(n.messageId());
+                    return Ziel.ARCHIVIERT;
+                }, fortschritt::set)).isEqualTo(new Abruf(2, 0));
+        assertThat(gelesen).containsExactly(erste, zweite);
     }
 
     private static String zustellen(TestPostfach test, String betreff) throws Exception {

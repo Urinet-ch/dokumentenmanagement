@@ -9,27 +9,61 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 REPO = Path(__file__).resolve().parents[1]
-DOKUMENTE = (
-    "docs/betrieb/go-no-go-18-12.md",
-    "docs/betrieb/wechsel-stufe-b.md",
-    "docs/betrieb/start-echtbelege.md",
-    "docs/betrieb/restore-probe-diagnose.md",
-    "docs/betrieb/zap-baseline-staging.md",
-    "docs/sicherheit/pruefliste-betrieb.md",
-    "deploy/backup/README.md",
-)
+DOKUMENTENORDNER = ("docs/betrieb", "docs/abnahme", "docs/sicherheit")
+ZUSATZDOKUMENTE = ("deploy/backup/README.md", "docs/wiederherstellung.md")
+
+
+def _dokumente(root):
+    dokumente = {
+        pfad.relative_to(root).as_posix()
+        for ordner in DOKUMENTENORDNER
+        for pfad in (root / ordner).rglob("*.md")
+    }
+    dokumente.update(
+        pfad for pfad in ZUSATZDOKUMENTE if (root / pfad).is_file()
+    )
+    return tuple(sorted(dokumente))
+
+
+DOKUMENTE = _dokumente(REPO)
+# Externe Artefakte und Interpreter-Module sind ausserhalb dieses Repositorys
+# nicht prüfbar. Alle Markdown-Dateien in DOKUMENTENORDNER bleiben eingeschlossen.
+AUSNAHMEN = {
+    "pfade": {
+        "tests/probe-gate-test.sh": "Test liegt im separaten Wartungs-Repository.",
+        "tests/probe-compose-test.sh": "Test liegt im separaten Wartungs-Repository.",
+        "tests/probe-hash-schreiber-test.sh": "Test liegt im separaten Wartungs-Repository.",
+        "tests/test_archiv_restore_probe.py": "Test liegt im separaten Wartungs-Repository.",
+        "tests/compose-policy-test.sh": "Test liegt im separaten Infrastruktur-Repository.",
+        "scripts/archiv-restore-probe.sh": "Skript liegt im separaten Wartungs-Repository.",
+        ".github/workflows/archiv-restore-probe.yml":
+            "Workflow liegt im separaten Wartungs-Repository.",
+    },
+    "module": {
+        "pip": "Externes Python-Modul.",
+        "unittest": "Python-Standardbibliothek.",
+        "venv": "Python-Standardbibliothek.",
+    },
+    "generierte_ordner": {
+        "target": "Build-Ausgaben, die lokal erst durch einen Build entstehen.",
+        "node_modules": "Installierte Frontend-Abhängigkeiten.",
+        "coverage": "Lokal erzeugte Testabdeckung.",
+    },
+}
 REPO_PFAD = re.compile(
-    r"(?<![\w./-])(?P<pfad>(?:deploy|tools|docs|\.github/workflows)/[^\s`\"'|)\]#]*)"
+    r"(?<![\w./-])(?P<pfad>(?:deploy|tools|docs|scripts|tests|backend|frontend|"
+    r"wordpress|\.kiro|\.github/workflows)/[^\s`\"'|)\]#]*)"
 )
-LINK = re.compile(r"\]\(\s*(?P<ziel>[^)\s]+)")
+LINK = re.compile(r"\]\(\s*(?P<ziel><[^>\n]*>|(?:\\.|[^()\s]|\([^()\n]*\))+)")
 AUFRUF = re.compile(
     r"(?<![\w/.-])(?:(?:bash|python3)\s+"
-    r"(?:(?:-m\s+(?P<modul>[\w.]+))|(?P<pfad>[^\s`]+))|"
+    r"(?:(?:-m\s+(?P<modul>[\w.]+))|(?P<pfad>(?!-)[^\s`]+))|"
     r"(?P<direkt>(?:\./)?(?:deploy|tools)/[^\s`]+\.(?:sh|py)))"
     r"(?P<argumente>[^\n`;&|]*)"
 )
 OPTION = re.compile(r"(?<![\w-])--[a-zA-Z][\w-]*")
 UEBERSCHRIFT = re.compile(r"^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$")
+QUELLZEILEN = re.compile(r":\d+(?:[-\u2013]\d+)?(?:,\d+(?:[-\u2013]\d+)?)*$")
 
 # Diese absoluten Skriptpfade gehören zum Infra-Checkout beziehungsweise Zielsystem,
 # nicht zu diesem Repository. Neue Ausnahmen benötigen eine eigene Begründung.
@@ -107,6 +141,11 @@ def pruefe_verweise(root=REPO, dokumente=DOKUMENTE):
         befunde.add((quelle.relative_to(root).as_posix(), zeile, ziel, grund))
 
     def pruefe_pfad(quelle, zeile, ziel, relativ=False):
+        ziel = QUELLZEILEN.sub("", ziel)
+        if ziel in AUSNAHMEN["pfade"]:
+            return None
+        if set(Path(ziel).parts) & AUSNAHMEN["generierte_ordner"].keys():
+            return None
         pfad = _pfad(root, quelle, ziel, relativ)
         if pfad is None:
             return None
@@ -152,8 +191,12 @@ def pruefe_verweise(root=REPO, dokumente=DOKUMENTE):
             nummer += 1
             for treffer in AUFRUF.finditer(befehl):
                 modul = treffer.group("modul")
+                if modul in AUSNAHMEN["module"]:
+                    continue
                 ziel = (modul.replace(".", "/") + ".py" if modul
                         else treffer.group("pfad") or treffer.group("direkt"))
+                if not ziel:
+                    continue
                 ziel = ziel.rstrip(".,;:!?")
                 pfad = pruefe_pfad(quelle, start, ziel)
                 if pfad and not pfad.is_file():
@@ -166,17 +209,63 @@ def pruefe_verweise(root=REPO, dokumente=DOKUMENTE):
     return sorted(befunde)
 
 
+def pruefe_restore_rollen(root=REPO):
+    root = Path(root)
+    anleitung = (root / "docs/wiederherstellung.md").read_text(encoding="utf-8")
+    probe = (root / "deploy/probe/compose.yml").read_text(encoding="utf-8")
+    init = (root / "deploy/infomaniak/db/10-archiv-rollen.sh").read_text(encoding="utf-8")
+    test_init = (root / "deploy/backup/test/restore-db-init.sh").read_text(encoding="utf-8")
+    befunde = []
+
+    def restore_optionen(text):
+        befehle = re.findall(
+            r"pg_restore\s+--exit-on-error\b.*?--use-list=[^\s\\;]+",
+            text, flags=re.DOTALL,
+        )
+        return [
+            {option for option in re.findall(r"--[a-z][a-z-]*(?:=[^\s\\;]+)?", befehl)
+             if not option.startswith(("--host=", "--use-list="))}
+            for befehl in befehle
+        ]
+
+    dokument_befehle = restore_optionen(anleitung)
+    probe_befehle = restore_optionen(probe)
+    if len(dokument_befehle) != 2 or dokument_befehle != probe_befehle:
+        befunde.append("Restore-Befehle der Anleitung stimmen nicht mit der Probe überein.")
+
+    genannte_rollen = set(re.findall(
+        r"`(archiv_[a-z0-9_]+|keycloak(?:_[a-z0-9_]+)?)`", anleitung
+    ))
+    for quelle, text in (("Initialisierung", init), ("Test-Initialisierung", test_init)):
+        rollen = set(re.findall(r"\bcreate\s+role\s+(\w+)", text, flags=re.IGNORECASE))
+        eigentuemer = dict(re.findall(
+            r"\bcreate\s+database\s+(\w+)\s+owner\s+(\w+)", text, flags=re.IGNORECASE
+        ))
+        for rolle in sorted(genannte_rollen - rollen):
+            befunde.append(f"Rolle {rolle} fehlt in {quelle}.")
+        for optionen in dokument_befehle:
+            werte = dict(option[2:].split("=", 1) for option in optionen if "=" in option)
+            rolle = werte.get("role")
+            if (not rolle or rolle not in rollen or werte.get("username") != rolle
+                    or eigentuemer.get(werte.get("dbname")) != rolle):
+                befunde.append(f"Restore-Rolle oder Datenbankeigentümer stimmt nicht mit {quelle} überein.")
+    return befunde
+
+
 def main():
     try:
         befunde = pruefe_verweise()
+        rollen_befunde = pruefe_restore_rollen()
     except (OSError, UnicodeError) as fehler:
         print(f"Betriebsverweise konnten nicht geprüft werden: {fehler}", file=sys.stderr)
         return 2
-    if befunde:
+    if befunde or rollen_befunde:
         for datei, zeile, ziel, grund in befunde:
             print(f"{datei}:{zeile}: {ziel} — {grund}")
+        for befund in rollen_befunde:
+            print(f"docs/wiederherstellung.md: {befund}")
         return 1
-    print("Alle erfassten Betriebsverweise, Skriptoptionen und Markdown-Anker sind vorhanden.")
+    print("Alle Betriebsverweise, Skriptoptionen, Markdown-Anker und Restore-Rollen sind geprüft.")
     return 0
 
 

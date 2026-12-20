@@ -13,6 +13,8 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
       | name        | vertraulichkeit | bestaetigt | erfasser       | person | status       | dateien                      |
       | D_NORMAL    | NORMAL          | ja         | inhaber-urinet |        | ARCHIVIERT   | pdfa,original,arbeitsfassung |
       | D_INTERN    | INTERN          | ja         | inhaber-urinet |        | ARCHIVIERT   | pdfa                         |
+      | D_PERSONAL  | PERSONAL        | ja         | inhaber-urinet | mitarbeiter-urinet | ARCHIVIERT | pdfa,original,arbeitsfassung |
+      | D_ANDERE    | PERSONAL        | ja         | inhaber-urinet | inhaber-urinet     | ARCHIVIERT | pdfa,original,arbeitsfassung |
       | D_OHNE_PDFA | NORMAL          | ja         | inhaber-urinet |        | EINGANGSKORB | original                     |
       | D_VERWORFEN | NORMAL          | ja         | inhaber-urinet |        | VERWORFEN    | pdfa,original                |
     Und im Mandanten «vhf-gsk» liegen diese Dokumente mit Dateien:
@@ -57,6 +59,21 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
     Wenn «mitarbeiter-urinet» die Download-Adresse von «D_INTERN» als JSON anfragt
     Dann antwortet das Archiv mit 404 «NICHT_GEFUNDEN» ohne Adresse
     Und das Zugriffsprotokoll von «urinet» enthält kein HERUNTERLADEN von «mitarbeiter-urinet» für «D_INTERN»
+
+  @req-14.6 @infra-ablage-testaufraeumen
+  Szenario: Dateivarianten beachten die Sichtbarkeit persönlicher Dokumente
+    Dann antwortet der Download so:
+      | benutzer           | dokument   | anfrage                   | status | fehlercode     | grund                  |
+      | mitarbeiter-urinet | D_PERSONAL |                           | 302    |                | zugeordnete Person     |
+      | mitarbeiter-urinet | D_PERSONAL | variante=original&nr=1    | 302    |                | zugeordnete Person     |
+      | mitarbeiter-urinet | D_ANDERE   |                           | 404    | NICHT_GEFUNDEN | andere Person          |
+      | mitarbeiter-urinet | D_ANDERE   | variante=original&nr=1    | 404    | NICHT_GEFUNDEN | andere Person          |
+      | mitarbeiter-urinet | D_ANDERE   | variante=arbeitsfassung   | 404    | NICHT_GEFUNDEN | andere Person          |
+      | treuhaender-urinet  | D_ANDERE   |                           | 302    |                | Treuhänder             |
+      | treuhaender-urinet  | D_ANDERE   | variante=arbeitsfassung   | 302    |                | Treuhänder             |
+    Wenn «mitarbeiter-urinet» die Download-Adresse von «D_ANDERE» als JSON anfragt
+    Dann antwortet das Archiv mit 404 «NICHT_GEFUNDEN» ohne Adresse
+    Und das Zugriffsprotokoll von «urinet» enthält kein HERUNTERLADEN von «mitarbeiter-urinet» für «D_ANDERE»
 
   @req-14.6 @infra-ablage-testaufraeumen
   Szenariogrundriss: Nur ein annehmbares, ausdrücklich genanntes JSON schaltet von der Umleitung auf JSON um

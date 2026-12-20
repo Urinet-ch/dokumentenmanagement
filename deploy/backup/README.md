@@ -48,11 +48,11 @@ Manifest-Schlüssel bleiben Secret-Dateien in den Compose-Diensten; das Skript g
 weder als Argument noch in Logs aus. Der Manifest-Schlüssel wird nur als Datei aus dem API-
 Container kopiert und sofort verschlüsselt.
 
-Für die Sicherung beider Mandanten muss `ARCHIV_MANDANTEN` die Codes `urinet` und `vhf-gsk`
+Für die Sicherung beider Mandanten muss `ARCHIV_MANDANTEN` die Codes `urinet` und `fabian-aschwanden`
 enthalten; `taeglich.sh` gleicht dazu vor dem Export alle Mandantenschemas `m_*` der Datenbank mit der Liste ab
 und bricht mit Exit 2 ab, wenn ein Mandant fehlt (kein stilles Überspringen). `taeglich.sh` erstellt Inventar und Bucket-Export je Mandant; die lokale Restore-Übung
-stellt und prüft beide Mandanten (die Mandantenliste der Übung ist bewusst fest verdrahtet: Sie prüft genau
-die zwei Mandanten der Sollausstattung, nicht die Konfiguration des Betriebs). Transport der Läufe, Zweitkopie und `backup-gate.sh` gehören
+stellt und prüft drei synthetische Testmandanten. Ihre Liste ist bewusst fest verdrahtet und bildet
+nicht die Konfiguration des Betriebs ab. Transport der Läufe, Zweitkopie und `backup-gate.sh` gehören
 zum Infra-Repository und sind nicht Teil dieser Skripte.
 
 Der Ordner `.zustand/` ausserhalb von `laeufe/` enthält das letzte Inventar unverschlüsselt,
@@ -64,6 +64,12 @@ Probe-Empfängers, bei Abweichung oder fehlendem Eintrag folgt ein Vollexport f�
 Zuwachs der Tage vor dem Wechsel nur für den alten Probe-Schlüssel lesbar. Von Hand erzwingt man ihn mit
 `ARCHIV_VOLLEXPORT=1`. Das Vorinventar enthält Objektschlüssel, Versionen und Sperrfristen und liegt bewusst nur
 mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen privaten Schlüssel zum Entschlüsseln.
+Nach dem Wechsel auf das V2-Format erkennt `taeglich.sh` ein Vorinventar ohne V2-Provenienz und erstellt automatisch
+einen Vollexport («Format-Wechsel»); erst der nächste Lauf fährt mit V2-Zuwächsen fort. V1-Artefakte sind nicht
+wiederherstellbar. Falls der neue Zustand fehlt oder zurückgesetzt wird, vor dem nächsten Lauf vorsorglich
+`ARCHIV_VOLLEXPORT=1` setzen.
+Nach einem Bucketwechsel ebenfalls vor dem nächsten Lauf `ARCHIV_VOLLEXPORT=1` setzen. So beginnt die neue
+Sicherungskette im neuen Bucket, statt Zuwächse mit einem Inventar aus dem bisherigen Bucket zu vergleichen.
 
 ## Ablauf
 
@@ -73,9 +79,14 @@ mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen priva
    exportiert Realm und Keycloak-Datenbank in einem Wegwerf-Container und startet den Dienst
    auch nach einem Fehler erneut. Währenddessen ist die Anmeldung vorübergehend nicht verfügbar.
 3. Für jeden Mandanten liest `archiv sicherung inventar` zuerst alle Versionen und Sperren.
-   Danach erzeugt `archiv sicherung zuwachs` den Bucket-Strom anhand des Inventars des letzten
-   erfolgreichen Laufs. Beim ersten Lauf für einen Mandanten wird bewusst der Vollexport
-   verwendet. Ein fehlerhafter oder unvollständiger Export wird verworfen.
+   Inventar und Strom verwenden V2 und tragen denselben Mandanten- und Laufbezug. Danach erzeugt
+   `archiv sicherung zuwachs` den Bucket-Strom anhand des Inventars des letzten erfolgreichen
+   Laufs. Beim ersten Lauf für einen Mandanten wird bewusst der Vollexport verwendet. Ein
+   fehlerhafter oder unvollständiger Export wird verworfen.
+   V1-Inventare bleiben als Vorinventar für einen neuen Export lesbar; beim ersten Lauf mit einem solchen Inventar
+   erzwingt das Skript automatisch einen Vollexport, damit die neue Kette ausschliesslich V2-Artefakte enthält.
+   Eine Wiederherstellung akzeptiert ausschliesslich V2-Inventare und -Ströme. V1-Artefakte zuerst durch einen
+   Vollexport mit `ARCHIV_VOLLEXPORT=1` ersetzen.
 4. Die Dumps, der Realm-Export, der Manifest-Schlüssel, jedes Inventar und jeder Bucket-Strom
    werden mit `age` an beide Empfänger verschlüsselt. SHA-256 wird je Chiffrat berechnet.
 5. Die verschlüsselten Dateien und `SHA256SUMS` werden atomar unter
@@ -85,7 +96,10 @@ mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen priva
    Sicherungsverzeichnisses aufgeräumt.
 
 Das Realm-TAR enthält neben dem Realm die Datei `wissenszaehler.tsv` (Formatkennung
-`urinet-wissenszaehler-v1`, danach je Mandant Code, Seitenzahl und Versionszahl, tabulatorgetrennt).
+`urinet-wissenszaehler-v2`, danach je Mandant Code, Wissensseiten, Seitenversionen und Dokumente,
+tabulatorgetrennt). Restore-Proben lesen auch das ältere Format `urinet-wissenszaehler-v1` weiter; dabei werden
+Dokumentenzahlen nur verglichen, wenn sie im Sicherungslauf enthalten sind. Zusätzlich bricht die Probe ab, wenn ein
+aktiver Mandant der wiederhergestellten Datenbank im Sicherungsindex fehlt.
 Der Chiffrat-Hash bindet sie an den Sicherungslauf; das äussere Lauf-Manifest bleibt unverändert.
 Die Restore-Probe bricht bei fehlenden oder ungültigen Soll-Zahlen mit Hinweis und Exit 3 ab, auch bei alten
 Sicherungen; abweichende Zahlen ergeben Exit 1. Für die Einführung muss zuerst die Probe-Anwendung mit
@@ -151,6 +165,10 @@ und meldet `Hinweis: Veraltete Sperre …`. Er startet dann Keycloak (falls der 
 lag) und entfernt verwaiste `.arbeit.*`-Verzeichnisse, die Klartext enthalten können. Gehört die Prozess-ID einem
 lebenden Prozess, bricht der Lauf mit Exit-Code `3` ab. Nach einem Neustart kann eine alte ID von einem fremden Prozess
 belegt sein; dann hilft nur, `.taeglich.lock` von Hand zu entfernen, nachdem man geprüft hat, dass kein Lauf aktiv ist.
+Jedes neue `.arbeit.*`-Verzeichnis enthält zusätzlich die PID seines Erzeugers. Nach Übernahme der Sperre entfernt der
+nächste Lauf auch bei zuvor manuell entfernter Sperre nur solche markierten Arbeitsverzeichnisse, deren Prozess nicht
+mehr lebt; aktive Verzeichnisse bleiben unangetastet. Ältere, unmarkierte Arbeitsverzeichnisse werden weiterhin nur
+beim Übernehmen einer veralteten Sperre entfernt.
 Unter derselben Sperre prüft der nächste Lauf auch Volumes mit dem eindeutigen Skript-Namensformat
 `archiv-realm-export-<UTC-Zeitstempel>-<PID>`. Verwaiste Volumes dieses Präfixes werden entfernt. Ist ein solches Volume
 noch an einen Container gebunden, bricht das Skript mit Exit-Code `3` und einer Meldung ab; es entfernt weder das
@@ -197,12 +215,18 @@ einbindet (z. B. Colima unter macOS), muss `TMPDIR` auf ein Verzeichnis darunter
 TMPDIR="$HOME/tmp" deploy/backup/restore-uebung-lokal.sh
 ```
 
+Der Lauf sichert zuerst vollständig und anschliessend einen Zuwachs. Zwischen den Sicherungen werden synthetische
+Eingangsdokumente archiviert beziehungsweise verworfen und neue Eingangsdokumente erfasst. Der Wiederherstellungsbericht
+muss für die Kette zwei seither gelöschte Versionen und keine fehlenden oder überzähligen Versionen ausweisen; für die
+übrigen Mandanten sind keine gelöschten Versionen zu erwarten. Auch Sperrprüfung, Prüflauf und Dokumentzahlen werden
+geprüft. Eine Abweichung beendet die Übung mit einem Fehler.
+
 Der Lauf prüft `SHA256SUMS` (`--strict`, jede Datei genau einmal),
 weist einen falschen Schlüssel und eine manipulierte Prüfsumme zurück und entschlüsselt das Paket mit beiden
 Wegwerf-Schlüsseln.
 
 Der lokale Prüflauf startet den gesamten Restore über denselben einzelnen Einstieg wie die Probe:
-`docker compose run --rm restore`. Abhängigkeiten spielen die Archiv- und Keycloak-Dumps als `archiv_app` bzw.
+`docker compose run --rm restore`. Abhängigkeiten spielen die Archiv- und Keycloak-Dumps als `archiv_owner` bzw.
 `keycloak` in neue Datenbanken ein, importieren danach den Realm-Export mit `kc.sh import` und starten Keycloak sowie
 die wiederhergestellte API. `restore_auth` erzeugt je Lauf einen synthetischen Benutzer mit zufälligem Passwort
 und zufälligem TOTP-Geheimnis,
@@ -217,8 +241,8 @@ unvollständige Inventarliste ohne Manifest wird vorher zurückgewiesen. Die
 Quarkus-Testanwendung startet anschliessend gegen die wiederhergestellte Archivdatenbank und vergleicht je Mandant die
 vor der Sicherung erfassten Zahlen für Dokumente, Wissensseiten, Seitenversionen und Quelleneinträge mit dem Restore. Sie
 prüft zusätzlich IDs, SHA-256 und Lesbarkeit der Dateien. Zudem prüft
-sie, dass weder das Dokument noch Versionen oder Löschmarken seines Originals und PDF/A aus dem anderen Mandanten
-im jeweiligen Ziel vorhanden sind. Dies wird für beide Mandanten geprüft.
+sie, dass weder das Dokument noch Versionen oder Löschmarken seines Originals und PDF/A aus einem anderen Mandanten
+im jeweiligen Ziel vorhanden sind. Dies wird für alle Mandanten geprüft.
 `archiv manifest pruefen` validiert danach das signierte
 Manifest im Ziel-Bucket anhand der Schlüssel und SHA-256, nicht anhand der alten S3-Versions-IDs, und gleicht es mit
 dem in der Datenbank festgehaltenen Hash ab; eine zusätzliche, veränderte Fassung im Ziel-Bucket lässt die Prüfung

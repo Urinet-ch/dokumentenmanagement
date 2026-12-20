@@ -80,6 +80,24 @@ class WorkflowPatchInventoryTest(unittest.TestCase):
 
             self.assertEqual([result.status for result in results], ["anwendbar", "anwendbar"])
 
+    def test_existing_conflict_is_not_blamed_on_prior_patch(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workflow = root / WORKFLOW
+            workflow.parent.mkdir(parents=True)
+            workflow.write_text(BASE, encoding="utf-8")
+            write_patch(root, "a-first.diff", "first")
+            write_patch(root, "b-second.diff", "second")
+            second = root / "docs/betrieb/b-second.diff"
+            second.write_text(second.read_text(encoding="utf-8").replace(
+                "-      - run: echo base", "-      - run: echo absent"
+            ), encoding="utf-8")
+
+            results = inspect_patches(root)
+
+            self.assertEqual(results[1].status, "Konflikt")
+            self.assertEqual(results[1].conflicts_with, "Bestandsstand")
+
     def test_missing_target_is_not_a_content_conflict(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

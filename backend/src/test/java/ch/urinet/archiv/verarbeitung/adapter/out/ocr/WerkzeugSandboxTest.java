@@ -35,7 +35,12 @@ class WerkzeugSandboxTest {
         assertThat(quelle).contains("PROGRAMS =", "\"ocrmypdf\"", "\"pruefe-bild\"",
                 "program not in PROGRAMS", "MAX_REQUEST = 65536", "MAX_FILES = 2048",
                 "MAX_BYTES = 4 * 1024 * 1024 * 1024", "MAX_FILE_BYTES = 1024 * 1024 * 1024",
-                "MAX_SECONDS = 1500", "PIXEL_LIMIT = 36", "--as=1073741824", "--cpu=750",
+                "MAX_SECONDS = 1500", "PIXEL_LIMIT = 36", "BILD_MAX_SPEICHER = 768 * 1024 * 1024",
+                "IMG2PDF_MAX_SPEICHER = 768 * 1024 * 1024",
+                "OCRMYPDF_MAX_SPEICHER = 1024 * 1024 * 1024",
+                "if code in (-9, 137)",
+                "\"img2pdf\": IMG2PDF_MAX_SPEICHER", "\"ocrmypdf\": OCRMYPDF_MAX_SPEICHER",
+                "f\"--as={speicher}\"", "--cpu=750",
                 "--fsize={MAX_FILE_BYTES}",
                 "candidate.is_symlink()", "Nicht freigegebener Werkzeugaufruf", "MAX_OUTPUT = 1024 * 1024");
         assertThat(quelle).doesNotContain("\"sh\"", "\"bash\"", "\"python3\"");

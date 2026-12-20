@@ -107,6 +107,27 @@ class WissensPaketLeserTest {
     static List<WissensPaketBeispiele.Beispiel> beispiele() { return WissensPaketBeispiele.alle(); }
 
     @ParameterizedTest
+    @ValueSource(strings = {"index.md", "konzepte/test.md"})
+    void symbolischeEintraegeImSonstGueltigenPaketWerdenAbgelehnt(String pfad) {
+        Map<String, String> dateien = Map.of("paket.yaml", KOPF, pfad, SEITE);
+        assertThat(leser.lesen(zip(dateien)).kopf()).isNotNull();
+
+        byte[] paket = zip(dateien);
+        int zentral = signatur(paket, 0x02014b50);
+        paket[zentral + 5] = 3;
+        paket[zentral + 40] = (byte) 0xff;
+        paket[zentral + 41] = (byte) 0xa1;
+        assertCode(paket, WissensPaketException.Code.SYMLINK);
+    }
+
+    @Test
+    void konfigurationsdateiImWissenspaketWirdAbgelehnt() {
+        assertThat(leser.lesen(zip(Map.of("paket.yaml", KOPF, "konzepte/test.md", SEITE))).seiten()).hasSize(1);
+        assertCode(zip(Map.of("paket.yaml", KOPF, "konzepte/test.md", SEITE,
+                "konfiguration.json", "{}")), WissensPaketException.Code.PFAD);
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"extra: !!str text\n", "extra: &a text\n", "extra: [*a]\n",
             "<<: {x: 1}\n", "---\nx: 1\n", "extra: [[[[[x]]]]]\n", "mandant: fremd\n"})
     void yamlStrikteTeilmenge(String zusatz) throws Exception {
@@ -124,6 +145,19 @@ class WissensPaketLeserTest {
         assertThatThrownBy(() -> leser.lesen(zip(Map.of("paket.yaml", KOPF)), System.nanoTime() - 1))
                 .isInstanceOfSatisfying(WissensPaketException.class,
                         e -> assertThat(e.code()).isEqualTo(WissensPaketException.Code.ZEIT));
+    }
+
+    @Test void srA42602() throws Exception {
+        String kurz = "konzepte/" + "a-".repeat(93) + "a.md";
+        String lang = "konzepte/" + "a-".repeat(5000) + "a.md";
+        assertThat(leser.lesen(zip(Map.of("paket.yaml", KOPF, kurz, SEITE))).seiten()).hasSize(1);
+        assertCode(zip(Map.of("paket.yaml", KOPF, lang, SEITE)), WissensPaketException.Code.PFAD);
+        String verweis = "/quellen/" + "a-".repeat(5000) + "a.md";
+        assertCode(zip(Map.of("paket.yaml", KOPF, "konzepte/test.md",
+                SEITE.replace("/quellen/test.md", verweis))), WissensPaketException.Code.FORMAT);
+        String seite = SEITE.replace("seite: '1-2'", "seite: '" + "1".repeat(10000) + "-2'");
+        assertCode(zip(Map.of("paket.yaml", KOPF, "konzepte/test.md", seite)),
+                WissensPaketException.Code.FORMAT);
     }
 
     @Test void numerischePruefsummeUndUnbekannteFelder() throws Exception {

@@ -91,6 +91,7 @@ public class PanacheDokumentartRepository implements DokumentartRepository {
         eintrag.aktiv = art.aktiv();
         eintrag.selbstAusgestellt = art.selbstAusgestellt();
         eintrag.belegnummerMuster = art.belegnummerMuster().toArray(String[]::new);
+        eintrag.qrReferenzMuster = art.qrReferenzMuster();
         eintrag.fremdbelegArt = art.fremdbelegArt();
         eintrag.ohneZahlungsdatenArt = art.ohneZahlungsdatenArt();
         eintrag.kiVorschlag = art.kiVorschlag();
@@ -115,7 +116,8 @@ public class PanacheDokumentartRepository implements DokumentartRepository {
                 new Aufbewahrungsregel(e.aufbewahrungJahre,
                         e.aufbewahrungAb == null ? null : AufbewahrungAb.valueOf(e.aufbewahrungAb), e.aufbewahrungFeld),
                 e.gesetzlichePflicht, e.aktiv, e.selbstAusgestellt, liste(e.belegnummerMuster),
-                e.fremdbelegArt, e.ohneZahlungsdatenArt, e.kiVorschlag, liste(e.kiFelder), e.kiHinweise, e.reihenfolge);
+                e.fremdbelegArt, e.ohneZahlungsdatenArt, e.kiVorschlag, liste(e.kiFelder), e.kiHinweise,
+                e.reihenfolge, e.qrReferenzMuster);
     }
 
     private static List<String> liste(String[] werte) {

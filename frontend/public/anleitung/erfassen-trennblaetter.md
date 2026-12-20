@@ -1,4 +1,6 @@
-Mit Trennblättern scannen Sie einen ganzen Stapel Post in einem Durchgang. Ein Trennblatt beginnt im Stapel ein neues Dokument; ein Ordner-Deckblatt gibt allen folgenden Dokumenten bis zum nächsten Deckblatt einen Ordner-Hinweis. Die Blätter drucken Sie unter «Trennblätter» selbst.
+Der Scan-Eingang folgt später und ist beim Start noch nicht in Gebrauch. Die Blätter können Sie bereits unter «Trennblätter» drucken.
+
+Mit Trennblättern lässt sich später ein ganzer Stapel Post in einem Durchgang scannen. Ein Trennblatt beginnt im Stapel ein neues Dokument; ein Ordner-Deckblatt gibt allen folgenden Dokumenten bis zum nächsten Deckblatt einen Ordner-Hinweis.
 
 ## Trennblätter drucken
 1. Öffnen Sie in der Seitenleiste «Trennblätter».

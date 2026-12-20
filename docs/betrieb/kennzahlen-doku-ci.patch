@@ -1,0 +1,14 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -459,6 +459,10 @@ jobs:
+         run: python3 -m unittest tools/test_archiv_client.py
+       - name: Compose-Konsistenzprüfung (synthetische Tests)
+         run: python3 -m unittest tools/test_pruefe_compose_konsistenz.py
++      - name: Kennzahlen-Dokumentation (statischer Abgleich und Tests)
++        run: |
++          python3 -m unittest tools/test_pruefe_kennzahlen_doku.py
++          python3 tools/pruefe_kennzahlen_doku.py
+       - name: Compose-Konsistenzprüfung (Deploy-Vorlage)
+         run: |
+           status=0

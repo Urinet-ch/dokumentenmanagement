@@ -126,9 +126,7 @@ starten. Den Zustand ausschliesslich für das Archiv so prüfen:
 **Budgetstatus:** Fabian hat das Budget am 12.12.2026 auf 3040 MiB / 1.7 CPU
 angehoben; die aktuelle Compose-Spitze entspricht dem Budget. Die Messwerte oben
 enthalten keinen 35-MP-Lauf. Nach dem Deploy sind RSS des Werkzeugdienstes und
-verfügbarer Hostspeicher während einer 35-MP-Seite zu messen. Der Deploy-Workflow
-prüft bis zur Übernahme des Patches in
-`docs/betrieb/speicherbudget-deploy-workflow.diff` noch 2400 MiB.
+verfügbarer Hostspeicher während einer 35-MP-Seite zu messen. Der Deploy-Workflow prüft das geltende Budget (#1253).
 
 ```sh
 sudo docker ps -a --filter label=com.docker.compose.project=archiv --format '{{.Label "com.docker.compose.service"}} {{.Status}}'

@@ -1,0 +1,5 @@
+<!-- Regeltest für archiv.yml (semgrep --test). Synthetisch. -->
+<!-- ruleid: archiv-innerhtml-bindung -->
+<div [innerHTML]="text"></div>
+<!-- ok: archiv-innerhtml-bindung -->
+<div>{{ text }}</div>

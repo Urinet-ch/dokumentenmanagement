@@ -168,6 +168,57 @@ Abgelehnt:       1
 Kontrolle: 7 = 1 + 2 + 3 + 1 (geht auf)
 ```
 
+## Lokal vorbereitete Vorschläge (Spec 09, Req 17, Aufgabe 29.14)
+
+Den Befehl erst nach dem Deploy von Aufgabe 29.12 verwenden.
+
+Vor dem Start im Quellenregister des Mandanten die Quelle `drive` anlegen oder mit `--quelle CODE` eine dort
+bereits vorhandene Quelle angeben. Das Werkzeug legt keine Quelle automatisch an; dies gilt auch im Trockenlauf.
+
+```
+java -jar drive-import.jar vorschlaege [--trockenlauf] [--quelle drive] [--archiv URL] \
+    [--token-datei PFAD] [--protokoll PFAD] ORDNER
+```
+
+Lädt jedes Original im Ordner (nicht rekursiv) zusammen mit seiner Vorschlagsdatei hoch
+(`POST /api/v1/dokumente`, Formularteil `vorschlag`, genau eine Datei je Anfrage). Die Vorschlagsdatei liegt
+neben dem Original und heisst `<voller Dateiname des Originals>.vorschlag.json` (UTF-8, höchstens 64 KiB,
+`format` `urinet-vorschlag-v1`, `sha256` = SHA-256 des Originals in Kleinbuchstaben). Vor dem Upload prüft
+das Werkzeug Grösse, `format`, Hülle (`sha256`, `modell`, `felder`) und SHA-256.
+
+- Originale ohne Vorschlagsdatei (`OHNE_VORSCHLAG`) und verwaiste Vorschlagsdateien (`VERWAIST`) werden
+  gezählt und übersprungen, nie ohne Vorschlag hochgeladen. Lokal ungültige Vorschläge
+  (`VORSCHLAG_UNGUELTIG` mit lokalem Code) werden nicht hochgeladen und führen zu Exit-Code 1.
+- Optionen gehören nach `vorschlaege`. `--trockenlauf` liest und prüft alles, fragt nur Prüfsummen ab und lädt
+  nichts hoch. Auch der echte Lauf fragt vor dem Upload die Prüfsummen ab.
+- Quelllauf: Die Zähler des Archivs werden mit den lokalen verglichen (`gefunden = übertragen + schon vorhanden
+  + übersprungen + abgelehnt`).
+- Wiederholbar: Dubletten gelten als `SCHON_VORHANDEN`; ein erneuter Lauf nach Abbruch überträgt nur den Rest.
+- Bereits vorhandene Prüfsummen zählen im echten Quelllauf als übersprungen. Antwort 422
+  (z. B. `VORSCHLAG_UNGUELTIG`): Eintrag abgelehnt, Lauf geht weiter. Bei 429 bricht der Lauf sofort ab,
+  nennt die Wartezeit und schliesst den Quelllauf ab (Exit-Code 4). Bei 5xx und Netzfehlern folgen höchstens fünf
+  Versuche, danach Abbruch (Exit-Code 3). 401 und 403 brechen sofort ab.
+- Abgelehnte Dateien vor dem nächsten Lauf korrigieren oder entfernen.
+- Fehlt bei einem neu angelegten Dokument die Annahmebestätigung für den Vorschlag, bricht der Lauf nach dieser
+  Datei ab (Exit-Code 5). Das angelegte Dokument im Archiv prüfen.
+- Geht die Antwort auf einen erfolgreichen Upload verloren, kann die Wiederholung eine Dublette melden. In diesem
+  Fall können die Zähler abweichen; den Quelllauf und das Dokument im Archiv prüfen.
+- Originale und Vorschlagsdateien werden nie gelöscht oder verschoben.
+- Das lokale Modell kann auch bei hoher Sicherheit falsche Werte liefern. Beim Bestätigen jedes Feld prüfen.
+- Ausgaben zeigen nur laufende Nummer, Status und Fehlercode. Die Zuordnung Nummer zu Dateiname steht nur im
+  Protokoll (Standard `~/.config/urinet-archiv/vorschlaege.protokoll`, Rechte 600). Nur leere Dateien und
+  Protokolle mit Kopfzeile `# Lauf` werden fortgeschrieben.
+
+Exit-Codes: 0 in Ordnung, 1 abgelehnt/ungültig/Zähler weichen ab, 2 Aufruf, Token oder Protokoll ungültig,
+3 abgebrochen oder Quelllaufabschluss fehlgeschlagen, 4 Upload-Grenze erreicht, 5 Annahme nicht bestätigt.
+Scheitert der Abschluss nach Wiederholungen, nennt das Werkzeug die Quelllauf-ID. Vor einem erneuten Start den Lauf
+mit dieser ID über `POST /api/v1/quellen/laeufe/{id}/abschliessen` abschliessen; dafür ist ein berechtigter
+Archivzugang nötig. Für einen echten Lauf lautet der Inhalt `{"abgebrochen":true}`. Für einen Trockenlauf
+werden aufgehende Zähler angegeben, zum Beispiel
+`{"zaehler":{"gefunden":0,"neu":0,"dublettePruefsumme":0,"dubletteFachlich":0,"uebersprungen":0,"fehler":0}}`.
+Ist der Abschluss bereits erfolgt, wird ein fehlender Zählerabgleich gemeldet (Exit-Code 1, sofern kein anderer
+Abbruch vorliegt).
+
 ## Tests
 
 - Unit-Tests im Werkzeug: `mvn -B -ntp -f tools/drive_import/pom.xml verify`.

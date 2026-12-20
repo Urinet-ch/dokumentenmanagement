@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherung.application;
 
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 
 import java.io.DataInputStream;
 import java.io.FilterInputStream;
@@ -12,8 +13,10 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 
 /** Liest die konkatenierbaren Vollexporte und Zuwächse objektweise, ohne Objektbytes zu puffern. */
@@ -29,6 +32,7 @@ public final class BucketExportLeser {
     private final ZaehlerStrom strom;
     private final DataInputStream eingabe;
     private final boolean einzelnesObjekt;
+    private final List<StromKopf> koepfe = new ArrayList<>();
     private boolean anfang = true;
     private boolean beendet;
     private Objekt offen;
@@ -48,6 +52,14 @@ public final class BucketExportLeser {
         return new BucketExportLeser(eingabe, true);
     }
 
+    public List<StromKopf> koepfe() {
+        return List.copyOf(koepfe);
+    }
+
+    StromKopf letzterKopf() {
+        return koepfe.getLast();
+    }
+
     public Optional<Objekt> naechstes() throws IOException {
         if (offen != null) {
             throw new IllegalStateException("Vor dem nächsten Objekt muss der Hash geprüft werden");
@@ -56,10 +68,7 @@ public final class BucketExportLeser {
             return Optional.empty();
         }
         if (anfang && !einzelnesObjekt) {
-            byte[] header = leseGenau(eingabe, SicherungBucketExport.BUCKET_FORMAT.length());
-            if (!Arrays.equals(header, SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII))) {
-                throw ungueltigesFormat();
-            }
+            leseKopf(leseGenau(eingabe, SicherungBucketExport.BUCKET_FORMAT.length()));
         }
         anfang = false;
         Integer kennung = leseKennungOptional();
@@ -72,10 +81,7 @@ public final class BucketExportLeser {
         }
         if (!einzelnesObjekt && kennung == HEADER_ANFANG) {
             byte[] rest = leseGenau(eingabe, SicherungBucketExport.BUCKET_FORMAT.length() - Integer.BYTES);
-            byte[] erwartet = SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII);
-            if (!Arrays.equals(rest, Arrays.copyOfRange(erwartet, Integer.BYTES, erwartet.length))) {
-                throw ungueltigesFormat();
-            }
+            leseKopf(rest);
             kennung = leseKennungOptional();
             if (kennung == null) {
                 beendet = true;
@@ -116,6 +122,42 @@ public final class BucketExportLeser {
         } catch (CharacterCodingException e) {
             throw ungueltigesFormat();
         }
+    }
+
+    private void leseKopf(byte[] rest) throws IOException {
+        byte[] v1 = SicherungBucketExport.BUCKET_FORMAT_V1.getBytes(StandardCharsets.US_ASCII);
+        byte[] v2 = SicherungBucketExport.BUCKET_FORMAT.getBytes(StandardCharsets.US_ASCII);
+        if (rest.length == v2.length && Arrays.equals(rest, v1)) {
+            koepfe.add(new StromKopf(SicherungBucketExport.BUCKET_FORMAT_ID_V1, null, null));
+            return;
+        }
+        if (rest.length == v2.length && Arrays.equals(rest, v2)
+                || rest.length == v2.length - Integer.BYTES
+                && Arrays.equals(rest, Arrays.copyOfRange(v2, Integer.BYTES, v2.length))) {
+            leseKopfV2();
+            return;
+        }
+        if (rest.length == v1.length - Integer.BYTES
+                && Arrays.equals(rest, Arrays.copyOfRange(v1, Integer.BYTES, v1.length))) {
+            koepfe.add(new StromKopf(SicherungBucketExport.BUCKET_FORMAT_ID_V1, null, null));
+            return;
+        }
+        throw ungueltigesFormat();
+    }
+
+    private void leseKopfV2() throws IOException {
+        String mandant;
+        String laufId;
+        try {
+            mandant = new MandantCode(leseText()).wert();
+            laufId = leseText();
+        } catch (IllegalArgumentException e) {
+            throw ungueltigesFormat();
+        }
+        if (!SicherungBucketExport.gueltigeLaufId(laufId)) {
+            throw ungueltigesFormat();
+        }
+        koepfe.add(new StromKopf(SicherungBucketExport.BUCKET_FORMAT_ID, mandant, laufId));
     }
 
     private int leseInt() throws IOException {
@@ -167,6 +209,9 @@ public final class BucketExportLeser {
     public enum Pruefstatus {
         BESTAETIGT,
         ABWEICHEND
+    }
+
+    public record StromKopf(String format, String mandant, String laufId) {
     }
 
     public record Pruefung(Pruefstatus status, String sha256) {
@@ -227,11 +272,6 @@ public final class BucketExportLeser {
             String erwartet = HexFormat.of().formatHex(trailer);
             return new Pruefung(gelesen.equals(erwartet) ? Pruefstatus.BESTAETIGT : Pruefstatus.ABWEICHEND,
                     gelesen);
-        }
-
-        /** Liest für den Indexlauf den Trailer, ohne die Prüfsumme vor dem Wiederherstellen auszuwerten. */
-        public String trailerHashLesen() throws IOException {
-            return HexFormat.of().formatHex(trailerLesen());
         }
 
         private byte[] trailerLesen() throws IOException {

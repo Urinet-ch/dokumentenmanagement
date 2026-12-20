@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="204-urinet-steuerfunktion" author="copilot">
+        <sql splitStatements="false">
+            do $$
+            declare
+                vorher jsonb;
+                ursprung jsonb;
+                neu jsonb;
+                nummer int;
+                ursprung_version int;
+            begin
+                if not exists (select 1 from public.mandant
+                               where code = 'urinet' and schema_name = current_schema()) then
+                    return;
+                end if;
+                perform pg_advisory_xact_lock(hashtextextended(current_schema(), 0));
+                select version, inhalt into nummer, vorher
+                    from konfiguration_version order by version desc limit 1;
+                select version, inhalt -> 'steuer' into ursprung_version, ursprung
+                    from konfiguration_version
+                    where wer = 'system:migration:176-steuerkategorien'
+                    order by version desc limit 1;
+                if ursprung_version is null or ursprung -> 'funktionAktiv' is distinct from 'false'::jsonb
+                   or ursprung ->> 'mandantenart' is distinct from 'FIRMA'
+                   or vorher -> 'steuer' is distinct from ursprung
+                   or exists (select 1 from konfiguration_version
+                              where version > ursprung_version
+                                and inhalt -> 'steuer' is distinct from ursprung)
+                   or not exists (select 1 from jsonb_array_elements(ursprung -> 'kategorien') k
+                                  where k ->> 'status' = 'AKTIV'
+                                    and k -> 'besondersSchuetzenswert' = 'false'::jsonb) then
+                    return;
+                end if;
+                nummer := nummer + 1;
+                neu := jsonb_set(jsonb_set(vorher, '{version}', to_jsonb(nummer)),
+                                 '{steuer,funktionAktiv}', 'true'::jsonb);
+                insert into konfiguration_version (version, wer, grund, quelle, inhalt, sha256)
+                values (nummer, 'system:migration:204-urinet-steuerfunktion',
+                        'Steuerfunktion für Urinet aktivieren', 'MIGRATION', neu,
+                        encode(sha256(convert_to(neu::text, 'UTF8')), 'hex'));
+                insert into zugriff_protokoll (benutzer, aktion, details)
+                values ('system:migration:204-urinet-steuerfunktion', 'KONFIGURATION_AENDERN',
+                    jsonb_build_object('grund', 'Steuerfunktion für Urinet aktivieren',
+                        'konfiguration', jsonb_build_object('version', nummer, 'quelle', 'MIGRATION',
+                            'aenderungen', jsonb_build_array(jsonb_build_object(
+                                'pfad', 'steuer.funktionAktiv', 'alt', null, 'neu', null, 'ohneWerte', true)))));
+            end
+            $$
+        </sql>
+        <rollback><sql>select 1</sql></rollback>
+    </changeSet>
+</databaseChangeLog>

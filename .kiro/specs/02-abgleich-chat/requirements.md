@@ -106,6 +106,9 @@ damit der Abschluss ohne Zusammensuchen möglich ist.
 6. Die E-Mail aus 7.2 SOLL nur den Link und die Export-ID enthalten, keine Dokumentinhalte (Spec 01, Requirement 16.7).
 7. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5) und Entscheid Fabian 06.12.2026 (OD-6): Im Privatmandanten SOLL `treuhaender` einen Jahresexport für Jahr N nur mit aktiver Jahresfreigabe für N anfordern und abrufen können; das Exportjahr entspricht dort dem Kalenderjahr. Die Berechtigung SOLL bei jeder Statusabfrage und beim Download geprüft werden; auch eine bereits ausgegebene Download-Adresse SOLL einen Widerruf nicht umgehen. Der Inhalt des ZIP einschliesslich `belegliste.csv` SOLL nur Dokumente umfassen, die für den Treuhänder nach Spec 01 Req 2.32 über `SichtregelSql` sichtbar sind. Klarstellung nach Review R vom 07.12.2026: Ein solcher gefilterter Export SOLL keine Tages-Manifeste oder deren Prüfdaten enthalten, weil signierte Tages-Manifeste auch nicht sichtbare Dokumente offenlegen und nicht selektiv gefiltert werden können. Im Firmenmandanten und für `inhaber` bleibt das bisherige Exportverhalten unverändert. (geändert 07.12.2026, entschieden von Fabian am 07.12.2026, Spec 11, OD-13: Der Jahresexport des `treuhaender` im Privatmandanten für Jahr N SOLL die Dokumente umfassen, deren bestätigte Steuermarkierung das Steuerjahr N trägt (Kalenderjahr 01.01.–31.12.), und nicht die Dokumente nach Belegdatum im Geschäftsjahr nach 7.1; das Geschäftsjahresende des Mandanten bestimmt diesen Export nicht. Bisher offen, ob Steuerjahr der Markierung oder erzwungenes Geschäftsjahresende 31.12. massgeblich ist. Grund: Der Treuhänder sieht im Privatmandanten nur Dokumente mit einer Markierung eines freigegebenen Steuerjahres (Spec 01, 2.32); ein Export nach Belegdatum würde Jahre mischen.)
 
+   Bei Statusabfrage und Download SOLLEN Rollen ohne Exportrecht 403 erhalten; für nicht sichtbare
+   oder unbekannte Exporte SOLL 404 gelten.
+
 ### Requirement 8: AbaNinja-Verbindung (I3) — **entfällt (Entscheid 15.11.2026, E1 = nein; nicht umsetzen)**
 **User Story:** Als Inhaber möchte ich AbaNinja einmal verbinden,
 damit Kontakte, Rechnungen und Belege automatisch abgeglichen werden.
@@ -246,3 +249,56 @@ Die Bewertung ändert Suche und Chat **nicht selbst**; Verbesserungen entstehen 
 | Gate Phase 2 | 13 |
 | C3 | 14 |
 | Entscheid Fabian 21.11.2026 (Chat-Bewertung) | 15 |
+
+### Requirement 16: Sammelpostfach, Mandant aus dem bestätigten Absender (vorgeschlagen 18.12.2026, Auftrag Fabian; geändert 18.12.2026, Entscheid Fabian: Absender bestimmt den Mandanten, Betreff nur als Gegenprobe)
+**User Story:** Als Inhaber möchte ich Belege für verschiedene Mandanten an **eine** gemeinsame Adresse senden; der
+Mandant ergibt sich aus meiner Absenderadresse, und ein Mandantencode im Betreff schützt mich davor, aus Versehen von der
+falschen Adresse zu senden. Die zugelassenen Absender meines Mandanten möchte ich selbst in den Einstellungen pflegen.
+
+Beispiel (Auftrag Fabian 18.12.2026): Eine Mail von der privaten Adresse des Inhabers landet im Mandanten
+`fabian-aschwanden`, eine Mail von einer Adresse der Firma im Mandanten `urinet`. Steht im Betreff `urinet`, die Mail
+kommt aber von der privaten Adresse, landet sie in der Quarantäne.
+
+Bezug zu tech.md, Regel 1: Der Mandant stammt nicht aus einer Benutzereingabe, sondern aus der durch den Empfangsserver
+bestätigten Absenderadresse (1.4), die genau einem Mandanten zugeordnet ist; sie wirkt wie ein API-Token. Der Betreff
+wählt nie einen Mandanten, er kann eine Nachricht nur zurückweisen.
+
+#### Acceptance Criteria
+1. Das Archiv SOLL höchstens ein Sammelpostfach führen, das ein Betreiber per Admin-Kommando einrichtet (Host, Port,
+   Benutzer, Passwort über die Standardeingabe wie bei Requirement 1); es wird wie die Postfächer nach Requirement 1 alle
+   10 Minuten per IMAP über TLS abgerufen. Dasselbe IMAP-Konto SOLL nicht zugleich als Postfach eines Mandanten nach
+   Requirement 1 eingerichtet sein (das Kommando lehnt das ab).
+2. Das Archiv SOLL den Zielmandanten ausschliesslich aus der nach 1.4 bestätigten Absenderadresse bestimmen: Jede
+   zugelassene Adresse gehört zu genau einem aktiven Mandanten (Vergleich ohne Gross-/Kleinschreibung). Ist die Nachricht
+   nicht bestätigt oder die Adresse keinem aktiven Mandanten zugeordnet, SOLL das Archiv sie nach `Quarantaene`
+   verschieben und nichts erfassen.
+3. Gegenprobe Betreff: Antwort- und Weiterleitungspräfixe (`Re:`, `AW:`, `Fwd:`, `FW:`, `WG:`, mehrfach, Gross-/
+   Kleinschreibung egal) und Leerraum am Anfang entfernen. Entspricht das erste Wort (gefolgt von Leerraum, `:` oder dem
+   Ende) ohne Beachtung der Gross-/Kleinschreibung dem Code eines **anderen** aktiven Mandanten als dem des Absenders,
+   DANN SOLL das Archiv die Nachricht in die Quarantäne verschieben und nichts erfassen. Nennt der Betreff den Code des
+   Absender-Mandanten oder keinen Mandantencode, wird die Nachricht verarbeitet. Der übrige Betreff geht wie bei 1.2 als
+   Hinweis an die KI.
+4. Das Archiv SOLL keine Antwort an den Absender senden und im Protokoll nur den Grund (`NICHT_BESTAETIGT`, `ABSENDER`,
+   `BETREFF_ABWEICHEND`) und eine gekürzte Message-ID festhalten, nie den Namen eines anderen Mandanten.
+5. Nach der Zuordnung SOLL das Archiv die Nachricht im Zielmandanten genau wie eine Nachricht nach 1.2, 1.3, 1.5 und 1.6
+   verarbeiten (Quelle `EMAIL`, Eingangskorb, Herkunftsnachweis in `mail_eingang` des Zielmandanten). Die Doppelerfassung
+   derselben Message-ID SOLL über alle Mandanten ausgeschlossen sein.
+6. Die Mandanten-Einstellungen SOLLEN für Benutzer mit der Rolle Inhaber einen Bereich «E-Mail-Eingang» zeigen: die
+   Sammeladresse (nur lesend, keine Zugangsdaten), den Hinweis auf die Gegenprobe im Betreff (Code des Mandanten) und die
+   Zulassungsliste. Der Inhaber SOLL Absender hinzufügen und entfernen können: nur vollständige Adressen (keine Domains,
+   keine Platzhalter), höchstens 20 je Mandant. Eine Adresse, die bereits einem anderen Mandanten zugeordnet ist, SOLL
+   abgelehnt werden, ohne den anderen Mandanten zu nennen («Adresse kann nicht zugelassen werden»). Jede Änderung SOLL im
+   Zugriffsprotokoll des Mandanten stehen. Andere Rollen, API-Tokens und Webseiten-Schlüssel SOLLEN die Liste weder lesen
+   noch ändern (HTTP 403).
+7. Die Zulassungsliste nach 16.6 SOLL je Mandant gespeichert sein und auch für ein Postfach nach Requirement 1 gelten;
+   das Admin-Kommando nach Requirement 1 SOLL die Liste weiterhin setzen können und dieselbe Eindeutigkeit einhalten.
+8. Nachweis Backend (Aufgabe 38.1) mit synthetischen Nachrichten (GreenMail): Zuordnung beider Beispiele über den
+   Absender, Gegenprobe mit passendem, fremdem und fehlendem Mandantencode im Betreff samt Präfixen und Schreibweisen,
+   Absender keinem oder einem inaktiven Mandanten zugeordnet, fehlende Bestätigung, doppelte Message-ID über Mandanten,
+   Eindeutigkeit der Adresse über Mandanten, Mandantentrennung (Tag-Verbund `MandantenIsolationIT`). Nachweis Einstellungen
+   (Aufgabe 38.2): Rechte nach 16.6, Validierung, Höchstzahl, Ablehnung einer fremd zugeordneten Adresse.
+
+Hinweis Betrieb: Absender einer eigenen Domain (z. B. eine Adresse unter `urinet.ch`) gelten nach 1.4 nur als bestätigt, wenn der
+Empfangsserver für sie `dmarc=pass` meldet; dafür braucht die Domain einen DMARC-Eintrag. Am 18.12.2026 meldete der
+Empfangsserver für `urinet.ch` `dmarc=none`.
+

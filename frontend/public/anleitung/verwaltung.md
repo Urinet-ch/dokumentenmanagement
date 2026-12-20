@@ -11,6 +11,8 @@ und gegebenenfalls eine erneute Anmeldung. Wechseln Sie zu «Verlauf der Einstel
 Kennungen werden dabei ohne Werte angezeigt. Mit «Frühere Version vormerken» übernehmen Sie deren Einstellungen
 als Entwurf. Prüfen und bestätigen Sie die Auswirkungen, bevor Sie sie speichern.
 
+Im Bereich «E-Mail-Eingang» pflegen Inhaberinnen und Inhaber die zugelassenen Absender für das Sammelpostfach.
+
 Im Reiter «Steuerkategorien» pflegen Sie als Inhaberin oder Inhaber den Kategorienkatalog und den separaten
 Steuerschalter dieses Mandanten. Jede Änderung wird als neue Konfigurationsversion gespeichert. Vergeben Sie je
 Kategorie einen stabilen Code, Namen, Geltungsbereich, Status, Reihenfolge und die Mindest-Vertraulichkeit.
@@ -42,12 +44,19 @@ Als Inhaberin oder Inhaber können Sie Benutzer einladen und auf der Detailseite
 Rollen ändern und Benutzer löschen. Eine Einladung verschickt Keycloak per E-Mail; das Archiv zeigt weder Passwort noch
 Einladungslink. Falls Ihre Sitzung für eine Änderung nicht mehr frisch genug ist, fragt das Archiv erneut nach Ihrer
 Anmeldung. Sperren, Entsperren, Deaktivieren, Reaktivieren, Zugang zurücksetzen und Rollenänderungen sendet das Archiv
-danach genau einmal selbst, sofern sich der Benutzer in der Zwischenzeit nicht geändert hat. Beim Löschen, bei Änderungen
-der Benutzerangaben und beim Einladen müssen Sie Ihre Eingaben nach der Anmeldung neu erfassen: Namen, Adressen und
-der bestätigende Benutzername werden aus Datenschutzgründen nie im Browser zwischengespeichert. Verlangt eine Aktion
+danach genau einmal selbst, sofern sich der Benutzer in der Zwischenzeit nicht geändert hat. Beim Löschen und bei
+Änderungen der Benutzerangaben müssen Sie Ihre Eingaben nach der Anmeldung neu erfassen. Beim Einladen bleiben
+Benutzername, E-Mail, Vorname, Nachname und Rolle ausnahmsweise höchstens zehn Minuten im Tab-Speicher erhalten, damit
+Sie die Angaben nach der erneuten Anmeldung prüfen und die Einladung nochmals senden können. Die Angaben werden beim
+Abmelden, bei abgelaufener Sitzung oder abgebrochenem Anmelderückruf gelöscht. Verlangt eine Aktion
 eine ausdrückliche Bestätigung, die die Benutzerverwaltung nicht vorsieht, führt das Archiv sie nicht aus und nennt die
 Auswirkung. Nach einer Änderung sehen Sie eine Bestätigung oder bei Vorgängen mit
 Vier-Augen-Freigabe einen offenen Antrag.
+
+Zum Einladen öffnen Sie «Benutzer» und füllen unter «Benutzer einladen» Benutzername, E-Mail-Adresse, Vorname,
+Nachname und Rolle aus. Wählen Sie «Einladung senden». Die eingeladene Person richtet ihr Passwort und die
+Zwei-Faktor-Anmeldung selbst ein. Eine Inhaberrolle kann die Bestätigung durch eine zweite Person benötigen; erst danach
+geht die Einladung per E-Mail hinaus.
 
 Auf der Benutzerseite und in der Liste sehen Sie, ob ein Benutzer einen Passkey eingerichtet hat, und wie viele; Gerätenamen oder
 andere Gerätedaten sehen Sie nicht. In der Liste filtern Sie nach «Mit Passkey» und «Ohne Passkey». «Zugang zurücksetzen» und

@@ -27,6 +27,7 @@ public enum ProtokollAktion {
     /** Kontakt als inaktiv markiert bzw. wieder aktiviert (Req 17.11, 17.15), ohne Dokument */
     KONTAKT_INAKTIV, KONTAKT_AKTIV,
     BENUTZER_ANLEGEN, BENUTZER_AENDERN, BENUTZER_LOESCHEN, ROLLE_ZUWEISEN, BENUTZER_ANTRAG, BENUTZER_ABWEICHUNG,
+    BENUTZER_VORGANG_GEKLAERT,
     CHAT_BEWERTUNG_EXPORT,
     /** Betreiber-Kommando {@code archiv mandant wissen <code> ein|aus} (Spec 04, Req 22.2), ohne Dokument und Inhalte */
     WISSEN_FREIGESCHALTET, WISSEN_ABGESCHALTET,
@@ -35,5 +36,7 @@ public enum ProtokollAktion {
     STEUER_MARKIERUNG_ANLEGEN, STEUER_MARKIERUNG_AENDERN,
     STEUER_MARKIERUNG_BESTAETIGEN, STEUER_MARKIERUNG_ABLEHNEN,
     SCHLUESSEL_ANLEGEN, SCHLUESSEL_AENDERN, SCHLUESSEL_WIDERRUF, SCHLUESSEL_ROTATION,
-    SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN
+    SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN,
+    /** Explizite Übernahme verifizierter Manifeste nach einer Wiederherstellung der Datenbank. */
+    WIEDERHERSTELLUNG
 }

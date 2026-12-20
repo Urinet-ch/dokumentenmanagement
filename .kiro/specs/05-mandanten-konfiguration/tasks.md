@@ -92,7 +92,8 @@ erweitert sie A11, trägt sie das im selben PR in Spec 01 nach (design.md, «Err
     Eingabetext: gilt als «trifft nicht zu» und landet im Protokoll; 17.3 prüft nur Syntax und Länge), Schalter `ki_freigegeben` und
     Admin-Kommando `ki-freigeben`, Snapshot-Test gegen den Stand von Spec 01, Aufgabe 3.2, Quelltext-Test ohne
     Art-Codes.
-  - Offen für Fabian: Probelauf-Betriebsart (design.md, Open Points); Auslegung der Gate-0-Darstellung der
+  - Probelauf-Betriebsart: entschieden, siehe design.md «Stichprobe vor der KI-Freigabe»
+    (Fabian, 16.12.2026), Umsetzung erst nach dem Go. Auslegung der Gate-0-Darstellung der
     Prompt-Kennung beim Basisschema und der Reihenfolge der Arten (Spec 01 design.md). Der Quelltext-Test deckt
     ganz `src/main/java` ab, ausser `DokumentErfassen.ART_KORRESPONDENZ` (Mail-Eingang, Spec 02): Ableitung aus der
     Konfiguration braucht ein neues Art-Attribut und ist offen.
@@ -124,3 +125,34 @@ erweitert sie A11, trägt sie das im selben PR in Spec 01 nach (design.md, «Err
   - `MandantenIsolationIT` anlegen oder erweitern, Beispiel-Mandant `probe-verband` durchgängig.
   - _Anforderungen: 9.3, 9.4_
   - _Abhängig von: 18.1, 18.2, 18.3, 18.4_
+
+## Nach dem Go vom 18.12.2026 — Stichprobe vor der KI-Freigabe
+
+Die folgenden Aufgaben nicht vor dem Go vom 18.12.2026 beginnen. Der Probelauf ist entschieden (Fabian, 16.12.2026). Die Stichprobe mit echten Dokumenten findet erst nach Umsetzung und unter den
+geltenden Betriebs- und Datenschutzvorgaben statt.
+
+- [x] 18.6 Probelauf und Abnahmenachweis [Backend]
+  - Admin-Kommando, mandantengetrennter Lauf mit Frist und atomarer Dokumentbegrenzung, Prüfung an beiden Stellen
+    des KI-Wegs, vorzeitiges Beenden und Behandlung laufender und ausstehender Aufträge nach design.md.
+    Additives Changeset **229** vormerken, Nummer bei Umsetzung erneut prüfen; Rollback-Vorgehen nach design.md.
+  - Probe-Marker, dauerhafte Zuordnung und Bewertung je Lauf, Dokument und Feld einschliesslich dynamischer Felder
+    und Klassifikationen; Auswertung nach 8.9 ohne doppelte Zählung, Protokoll ohne Dokumentinhalte.
+  - Szenarien und Tests für zwei Mandanten, fehlende Freigabe ohne Lauf, Grenzen und Frist, parallele Reservierung,
+    Wiederholung, Abbruch, ausbleibende Vorschläge, Konfigurationsänderung, Neustart und unvollständige Auswertung;
+    keine automatische Übernahme auch beim Bestätigen und nach Laufende.
+  - _Anforderungen: 8.4, 8.9, 8.10, 8.11, 8.12, 8.13_
+  - _Abhängig von: 18.1, 18.5_
+
+- [ ] 18.7 Probe im Eingangskorb und Abnahme [Frontend, QA]
+  - Vorschläge dauerhaft als Probe darstellen, keine automatische Vorbelegung; explizite Feldbewertungen und
+    nachvollziehbare Auswertung, bestehende Rechte und Benutzeranleitung beachten.
+  - Browser-Szenarien für Probe und regulären Ablauf, Laufende, unvollständige Bewertungen und Mandantentrennung;
+    anschliessend die Stichprobe nach 8.9 durch die Geschäftsstelle bzw. bei privaten Mandanten den Inhaber
+    selbst durchführen und den Abnahmenachweis für die gesonderte Freigabe bereitstellen.
+  - _Anforderungen: 8.9, 8.11, 8.12_
+  - _Abhängig von: 18.4, 18.6_
+
+- [x] 18.8 Nicht beurteilte Felder ausdrücklich annehmen [Backend]
+  - Auswertung und Freigabe nach Entscheid Fabian vom 19.12.2026; Annahme mit Feldliste, Person und Zeitpunkt.
+    Bereinigung bei offenem Lauf verhindern; Anleitung und Tests für zwei Mandanten nachführen.
+  - _Anforderungen: 8.9, 8.12_

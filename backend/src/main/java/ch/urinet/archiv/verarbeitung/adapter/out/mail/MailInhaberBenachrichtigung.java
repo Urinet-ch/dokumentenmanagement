@@ -1,12 +1,14 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.mail;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.gemeinsam.adapter.out.mail.Ueberwacht;
 import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.quarkus.mailer.Mail;
 import io.quarkus.mailer.Mailer;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.config.Config;
 import org.jboss.logging.Logger;
 
@@ -27,10 +29,13 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     private final Mailer mailer;
     private final Config config;
+    private final MandantCode betrieb;
 
-    public MailInhaberBenachrichtigung(Mailer mailer, Config config) {
+    public MailInhaberBenachrichtigung(@Ueberwacht Mailer mailer, Config config,
+                                       @ConfigProperty(name = "archiv.ueberwachung.betrieb-mandant") String betrieb) {
         this.mailer = mailer;
         this.config = config;
+        this.betrieb = new MandantCode(betrieb);
     }
 
     @Override
@@ -100,7 +105,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     static String prueflaufText(UUID laufId, PrueflaufRegister.Zaehler zaehler,
                                 List<PrueflaufRegister.Abweichung> erste) {
-        StringBuilder text = new StringBuilder("Der monatliche Prüflauf ").append(laufId)
+        StringBuilder text = new StringBuilder("Der Prüflauf ").append(laufId)
                 .append(" hat Abweichungen festgestellt.\n\n");
         zaehlerUndAbweichungen(text, laufId, zaehler, erste);
         return text.append("\nDie betroffenen Dateien nicht ändern oder löschen und die Abweichungen klären; "
@@ -215,6 +220,45 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
         }
     }
 
+    @Override
+    public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
+        return mailStoerung(mandant, "Mail-Eingang für " + mandant.wert() + ": Nachrichtenverarbeitung gestört",
+                "Im Mail-Eingang des Mandanten " + mandant.wert() + " konnten Nachrichten wiederholt "
+                        + "nicht verarbeitet werden. Nicht verarbeitete Nachrichten bleiben im Postfach.\n",
+                mandant.wert());
+    }
+
+    @Override
+    public boolean sammelpostfachGestoert(int fehlschlaege) {
+        return mailStoerung(betrieb, "Sammelpostfach gestört",
+                "Das Sammelpostfach konnte wiederholt nicht abgerufen werden. Der Abruf wird fortgesetzt.\n",
+                "Sammelpostfach");
+    }
+
+    @Override
+    public boolean sammelpostfachNachrichtenGestoert(int fehlschlaege) {
+        return mailStoerung(betrieb, "Sammelpostfach: Nachrichtenverarbeitung gestört",
+                "Nachrichten des Sammelpostfachs konnten wiederholt nicht verarbeitet werden. "
+                        + "Nicht verarbeitete Nachrichten bleiben im Postfach.\n",
+                "Sammelpostfach");
+    }
+
+    private boolean mailStoerung(MandantCode alarmMandant, String betreff, String text, String bezug) {
+        Optional<String> empfaenger = empfaenger(alarmMandant);
+        if (empfaenger.isEmpty()) {
+            LOG.warnf("%s: Benachrichtigung nötig; kein Empfänger konfiguriert", bezug);
+            return false;
+        }
+        try {
+            mailer.send(Mail.withText(empfaenger.get(), "UriNet Archiv: " + betreff, text));
+            LOG.infof("Alarm für %s versandt", bezug);
+            return true;
+        } catch (RuntimeException e) {
+            LOG.warnf("Benachrichtigung für %s nicht versandt (%s)", bezug, e.getClass().getName());
+            return false;
+        }
+    }
+
     static String mailAbrufBetreff(MandantCode mandant) {
         return "UriNet Archiv: Mail-Eingang für " + mandant.wert() + " gestört";
     }
@@ -281,7 +325,11 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             case ABGLEICH -> "Aktion: BENUTZER_ABWEICHUNG\nAnzahl: 1\nZeit: "
                     + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Abgleichbefunds fehlt")
                     + "\nKennung: " + befund.gegenstand() + "\nAbweichung: " + befund.status()
-                    + "\n\nDen Betreiber zur Klärung benachrichtigen.";
+                    + ("VORGANG_OFFEN".equals(befund.status())
+                    ? "\n\nUnklaren Vorgang prüfen: archiv verwaltung vorgang pruefen --mandant <code>. "
+                        + "Nach der Prüfung mit archiv verwaltung vorgang klaeren --mandant <code> "
+                        + "--vorgang-id <id> --entscheid <abgeschlossen|verworfen> --grund <Kategorie> klären."
+                    : "\n\nDen Betreiber zur Klärung benachrichtigen.");
             case VERWALTUNGSALARM -> "Aktion: " + befund.status() + "\nAnzahl: " + switch (befund.status()) {
                 case "VERWALTUNG_AKTIONEN" -> 10;
                 case "VERWALTUNG_VERWEIGERUNGEN" -> 5;

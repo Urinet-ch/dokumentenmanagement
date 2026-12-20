@@ -11,6 +11,8 @@ import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
 import ch.urinet.archiv.sicherung.application.Wiederherstellung.Ergebnis;
 import ch.urinet.archiv.sicherung.application.Wiederherstellung.Zaehler;
+import ch.urinet.archiv.sicherung.application.SicherungBucketExport.InventarKopf;
+import ch.urinet.archiv.sicherung.application.SicherungBucketExport.InventarPaket;
 import ch.urinet.archiv.sicherung.application.SicherungBucketExport.InventarZeile;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -41,8 +43,8 @@ import java.util.regex.Pattern;
 @ApplicationScoped
 public class SicherungKommando {
 
-    public static final String AUFRUF = "Aufruf: archiv sicherung inventar --mandant <code> | "
-            + "zuwachs --mandant <code> [--inventar-vorher <datei|->] | "
+    public static final String AUFRUF = "Aufruf: archiv sicherung inventar --mandant <code> --lauf-id <id> | "
+            + "zuwachs --mandant <code> --lauf-id <id> [--inventar-vorher <datei|->] | "
             + "wiederherstellen --mandant <code> --inventar <datei> --strom <datei> [--strom <datei> ...] [--kappen] | "
             + "festhalten --art <db|keycloak|realm|schluessel|bucket|inventar> [--mandant <code>] --sha256 <hex> | "
             + "sperren-pruefen --mandant <code> [--stichprobe <0..50>]";
@@ -112,7 +114,8 @@ public class SicherungKommando {
         INVENTAR, ZUWACHS, WIEDERHERSTELLEN, FESTHALTEN
     }
 
-    public record Aufruf(Befehl befehl, Optional<MandantCode> mandant, Optional<String> inventarVorher,
+    public record Aufruf(Befehl befehl, Optional<MandantCode> mandant, Optional<String> laufId,
+                         Optional<String> inventarVorher,
                          Optional<String> inventar, List<Path> stroeme, boolean kappen,
                          Optional<SicherungsArt> art, String sha256) {
     }
@@ -132,6 +135,7 @@ public class SicherungKommando {
             return Optional.empty();
         }
         Optional<MandantCode> mandant = Optional.empty();
+        Optional<String> laufId = Optional.empty();
         Optional<String> inventarVorher = Optional.empty();
         Optional<String> inventar = Optional.empty();
         List<Path> stroeme = new ArrayList<>();
@@ -158,6 +162,13 @@ public class SicherungKommando {
                             return Optional.empty();
                         }
                         mandant = Optional.of(new MandantCode(wert));
+                    }
+                    case "--lauf-id" -> {
+                        if ((befehl != Befehl.INVENTAR && befehl != Befehl.ZUWACHS)
+                                || laufId.isPresent() || !SicherungBucketExport.gueltigeLaufId(wert)) {
+                            return Optional.empty();
+                        }
+                        laufId = Optional.of(wert);
                     }
                     case "--inventar-vorher" -> {
                         if (befehl != Befehl.ZUWACHS || inventarVorher.isPresent() || wert.isBlank()) {
@@ -208,6 +219,9 @@ public class SicherungKommando {
                 || befehl == Befehl.WIEDERHERSTELLEN) && mandant.isEmpty()) {
             return Optional.empty();
         }
+        if ((befehl == Befehl.INVENTAR || befehl == Befehl.ZUWACHS) != laufId.isPresent()) {
+            return Optional.empty();
+        }
         if (befehl == Befehl.WIEDERHERSTELLEN && (inventar.isEmpty() || stroeme.isEmpty())
                 || befehl != Befehl.WIEDERHERSTELLEN && (inventar.isPresent() || !stroeme.isEmpty() || kappen)) {
             return Optional.empty();
@@ -216,8 +230,8 @@ public class SicherungKommando {
                 || art.get().mandantPflicht() != mandant.isPresent())) {
             return Optional.empty();
         }
-        return Optional.of(new Aufruf(befehl, mandant, inventarVorher, inventar, List.copyOf(stroeme), kappen,
-                art, sha256));
+        return Optional.of(new Aufruf(befehl, mandant, laufId, inventarVorher, inventar, List.copyOf(stroeme),
+                kappen, art, sha256));
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
@@ -238,13 +252,13 @@ public class SicherungKommando {
         }
         try {
             switch (aufruf.befehl()) {
-                case INVENTAR -> bucketExport.inventar(aufruf.mandant().orElseThrow(), zeile -> {
-                    try {
-                        aus.println(json.writeValueAsString(zeile));
-                    } catch (JsonProcessingException e) {
-                        throw new IllegalStateException("Inventarzeile nicht serialisiert", e);
-                    }
-                });
+                case INVENTAR -> {
+                    MandantCode mandant = aufruf.mandant().orElseThrow();
+                    String laufId = aufruf.laufId().orElseThrow();
+                    inventarAusgeben(aus, new InventarKopf(SicherungBucketExport.INVENTAR_FORMAT,
+                            mandant.wert(), laufId));
+                    bucketExport.inventar(mandant, laufId, zeile -> inventarAusgeben(aus, zeile));
+                }
                 case ZUWACHS -> zuwachs(aufruf, aus);
                 case WIEDERHERSTELLEN -> {
                     return wiederherstellen(aufruf, aus, fehler, originalSperren);
@@ -289,6 +303,17 @@ public class SicherungKommando {
         }
         WiederherstellungsZiel ziel = wiederherstellungsZiel.get()
                 .orElseThrow(() -> new IllegalStateException("Wiederherstellungsziel ist nicht angebunden."));
+        List<MandantCode> ungeeignete = new ArrayList<>();
+        for (MandantCode mandant : mandanten) {
+            try {
+                ziel.leer(mandant);
+            } catch (WiederherstellungsZielNichtGeeignet e) {
+                ungeeignete.addAll(e.mandanten());
+            }
+        }
+        if (!ungeeignete.isEmpty()) {
+            throw new WiederherstellungsZielNichtGeeignet(ungeeignete);
+        }
         for (MandantCode mandant : mandanten) {
             ziel.probeBereinigen(mandant);
         }
@@ -298,33 +323,45 @@ public class SicherungKommando {
                                  Optional<OriginalSperren> originalSperren) {
         Ergebnis ergebnis;
         if (ablageStub) {
-            ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0));
+            ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0, 0, 0));
             fehler.printf("Wiederherstellung im Ablage-Stub nicht möglich (Mandant %s).%n",
                     aufruf.mandant().orElseThrow().wert());
         } else {
             try {
-                List<InventarZeile> zeilen = inventarLesen(Path.of(aufruf.inventar().orElseThrow()));
                 Optional<WiederherstellungsZiel> ziel = wiederherstellungsZiel.get();
                 if (ziel.isEmpty()) {
-                    ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0));
+                    ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0, 0, 0));
                     fehler.println("Wiederherstellungsziel ist nicht angebunden.");
+                } else if (!ziel.get().leer(aufruf.mandant().orElseThrow())) {
+                    ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0, 0, 0));
+                    fehler.println(schlechteWiederherstellung(2));
                 } else {
-                    ergebnis = new Wiederherstellung(ziel.get(), uhr, wiederherstellungsReferenz, originalSperren).wiederherstellen(
-                            aufruf.mandant().orElseThrow(), zeilen, aufruf.stroeme(), aufruf.kappen());
+                    InventarPaket inventar = inventarLesen(Path.of(aufruf.inventar().orElseThrow()));
+                    ergebnis = new Wiederherstellung(ziel.get(), uhr, wiederherstellungsReferenz, originalSperren)
+                            .wiederherstellen(aufruf.mandant().orElseThrow(), inventar, aufruf.stroeme(),
+                                    aufruf.kappen());
                     if (ergebnis.exitCode() != 0) {
                         fehler.println(schlechteWiederherstellung(ergebnis.exitCode()));
                     }
                 }
             } catch (WiederherstellungsZielNichtGeeignet e) {
-                ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0));
+                ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0, 0, 0));
                 fehler.println(e.getMessage());
+            } catch (InventarFormatNichtUnterstuetzt e) {
+                ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0, 0, 0));
+                fehler.println("Inventarformat V1 wird nicht unterstützt; neuen Vollexport mit ARCHIV_VOLLEXPORT=1 "
+                        + "erzeugen und dessen V2-Inventar sowie V2-Strom wiederherstellen.");
             } catch (IOException | IllegalArgumentException | SicherungExportFehler e) {
-                ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0));
+                ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0, 0, 0));
                 fehler.println("Wiederherstellung fehlgeschlagen.");
             } catch (RuntimeException e) {
-                ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0));
+                ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0, 0, 0));
                 fehler.println("Wiederherstellung fehlgeschlagen: " + e.getClass().getSimpleName());
             }
+        }
+        if (ergebnis.zaehler().seitherGeloeschtArchiv() > 0) {
+            fehler.printf("Warnung: %d seither gelöschte Archiv- oder Manifestversionen (Mandant %s).%n",
+                    ergebnis.zaehler().seitherGeloeschtArchiv(), aufruf.mandant().orElseThrow().wert());
         }
         try {
             aus.println(json.writeValueAsString(ergebnis.zaehler()));
@@ -342,23 +379,66 @@ public class SicherungKommando {
     private static String schlechteWiederherstellung(int code) {
         return switch (code) {
             case 2 -> "Wiederherstellung abgebrochen: Ziel nicht leer oder Kappung nicht zulässig.";
-            case 3 -> "Wiederherstellung wegen eines Format-, Prüf- oder Schreibfehlers abgebrochen.";
+            case 3 -> "Wiederherstellung wegen eines Format-, Zuordnungs-, Prüf- oder Schreibfehlers abgebrochen. "
+                    + "Bei V1-Inventar oder -Strom: neuen Vollexport mit ARCHIV_VOLLEXPORT=1 erzeugen und dessen "
+                    + "V2-Artefakte für Restore verwenden.";
             case 4 -> "Wiederherstellung abgebrochen: Exportkette unvollständig oder überzählig.";
             default -> "Wiederherstellung fehlgeschlagen.";
         };
     }
 
-    private List<InventarZeile> inventarLesen(Path datei) throws IOException {
+    private InventarPaket inventarLesen(Path datei) throws IOException {
         List<InventarZeile> zeilen = new ArrayList<>();
+        InventarKopf kopf = null;
         try (BufferedReader leser = Files.newBufferedReader(datei, StandardCharsets.UTF_8)) {
             for (String zeile; (zeile = leser.readLine()) != null; ) {
                 if (zeile.isBlank()) {
                     throw new IOException("Ungültige Inventarzeile");
                 }
-                zeilen.add(json.readValue(zeile, InventarZeile.class));
+                var baum = json.readTree(zeile);
+                if (baum == null || !baum.isObject()) {
+                    throw new IOException("Ungültige Inventarzeile");
+                }
+                if (kopf == null) {
+                    if (!SicherungBucketExport.INVENTAR_FORMAT.equals(baum.path("format").asText())
+                            || !baum.path("mandant").isTextual() || !baum.path("laufId").isTextual()
+                            || baum.has("schluessel")) {
+                        if (SicherungBucketExport.INVENTAR_FORMAT_V1.equals(baum.path("format").asText())) {
+                            throw new InventarFormatNichtUnterstuetzt();
+                        }
+                        throw new IOException("Nicht unterstütztes Inventarformat");
+                    }
+                    kopf = new InventarKopf(baum.path("format").asText(), baum.path("mandant").asText(),
+                            baum.path("laufId").asText());
+                    continue;
+                }
+                InventarZeile inventarZeile = json.treeToValue(baum, InventarZeile.class);
+                if (!SicherungBucketExport.INVENTAR_FORMAT.equals(inventarZeile.format())
+                        || !kopf.mandant().equals(inventarZeile.mandant())
+                        || !kopf.laufId().equals(inventarZeile.laufId())) {
+                    throw new IOException("Inventarzeile passt nicht zum Inventarkopf");
+                }
+                zeilen.add(inventarZeile);
             }
         }
-        return zeilen;
+        if (kopf == null) {
+            throw new IOException("Inventarkopf fehlt");
+        }
+        return new InventarPaket(kopf, zeilen);
+    }
+
+    private static final class InventarFormatNichtUnterstuetzt extends IOException {
+        private InventarFormatNichtUnterstuetzt() {
+            super("Inventarformat V1 wird nicht unterstützt");
+        }
+    }
+
+    private void inventarAusgeben(PrintStream aus, Object eintrag) {
+        try {
+            aus.println(json.writeValueAsString(eintrag));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Inventarzeile nicht serialisiert", e);
+        }
     }
 
     /** Bricht beim ersten Schreibfehler ab; PrintStream meldet ihn sonst nur über checkError() am Ende. */
@@ -391,33 +471,35 @@ public class SicherungKommando {
     }
 
     private void zuwachs(Aufruf aufruf, PrintStream stdout) {
+        MandantCode mandant = aufruf.mandant().orElseThrow();
+        String laufId = aufruf.laufId().orElseThrow();
         Optional<String> vorher = aufruf.inventarVorher();
         if (vorher.isEmpty()) {
-            bucketExport.zuwachs(aufruf.mandant().orElseThrow(), version -> true, pruefend(stdout));
+            bucketExport.zuwachs(mandant, laufId, version -> true, pruefend(stdout));
             return;
         }
         String quelle = vorher.get();
         if (quelle.equals("-")) {
             try (var zwischenablage = new VorinventarZwischenablage(arbeitsverzeichnis)) {
                 Files.copy(System.in, zwischenablage.pfad(), StandardCopyOption.REPLACE_EXISTING);
-                zuwachsMitVorinventar(aufruf.mandant().orElseThrow(), zwischenablage.pfad(), stdout);
+                zuwachsMitVorinventar(mandant, laufId, zwischenablage.pfad(), stdout);
             } catch (IOException e) {
                 throw new UncheckedIOException("Vorheriges Inventar nicht lesbar", e);
             }
             return;
         }
-        zuwachsMitVorinventar(aufruf.mandant().orElseThrow(), Path.of(quelle), stdout);
+        zuwachsMitVorinventar(mandant, laufId, Path.of(quelle), stdout);
     }
 
-    private void zuwachsMitVorinventar(MandantCode mandant, Path datei, PrintStream stdout) {
+    private void zuwachsMitVorinventar(MandantCode mandant, String laufId, Path datei, PrintStream stdout) {
         try (var leser = Files.newBufferedReader(datei, StandardCharsets.UTF_8)) {
-            new InventarAbgleich(leser, json).vollstaendigPruefen();
+            new InventarAbgleich(mandant, leser, json).vollstaendigPruefen();
         } catch (IOException e) {
             throw new UncheckedIOException("Vorheriges Inventar nicht lesbar", e);
         }
         try (var leser = Files.newBufferedReader(datei, StandardCharsets.UTF_8)) {
-            var abgleich = new InventarAbgleich(leser, json);
-            bucketExport.zuwachs(mandant, abgleich, pruefend(stdout));
+            var abgleich = new InventarAbgleich(mandant, leser, json);
+            bucketExport.zuwachs(mandant, laufId, abgleich, pruefend(stdout));
             abgleich.vollstaendigPruefen();
         } catch (IOException e) {
             throw new UncheckedIOException("Vorheriges Inventar nicht lesbar", e);

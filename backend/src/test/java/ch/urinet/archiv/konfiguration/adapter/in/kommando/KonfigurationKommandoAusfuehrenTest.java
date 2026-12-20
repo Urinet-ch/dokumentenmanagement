@@ -1,6 +1,8 @@
 package ch.urinet.archiv.konfiguration.adapter.in.kommando;
 
 import ch.urinet.archiv.gemeinsam.domain.KonfigurationUngueltig;
+import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung;
+import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -10,6 +12,7 @@ import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -25,6 +28,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.FutureTask;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,6 +46,12 @@ class KonfigurationKommandoAusfuehrenTest {
 
     @Inject
     KonfigurationKommando kommando;
+
+    @Inject
+    KonfigurationsdateiVerwaltung verwaltung;
+
+    @Inject
+    MandantKontext kontext;
 
     @Inject
     MandantProvisionierung provisionierung;
@@ -178,6 +188,69 @@ class KonfigurationKommandoAusfuehrenTest {
                 + ".konfiguration_version where quelle = ?", "SEED")).isEmpty();
     }
 
+    @Test
+    void kiFreigebenPrueftDenNeuestenLaufUndProtokolliertDieAnnahme() throws Exception {
+        String mandant = "probe-ki-annahme";
+        String schema = new MandantCode(mandant).schema();
+        provisionierung.anlegen(mandant, null, null);
+        UUID alt = UUID.randomUUID();
+        UUID neu = UUID.randomUUID();
+        try (Connection verbindung = datenbank.getConnection(); var sql = verbindung.createStatement()) {
+            sql.executeUpdate("insert into " + schema + ".ki_probelauf "
+                    + "(id, status, max_dokumente, ablauf_zeitpunkt, konfiguration_version, gestartet_von, gestartet_am) "
+                    + "select '" + alt + "', 'ABGEBROCHEN', 20, now() + interval '1 day', max(version), 'test', "
+                    + "now() - interval '1 minute' from " + schema + ".konfiguration_version");
+            sql.executeUpdate("insert into " + schema + ".ki_probelauf "
+                    + "(id, status, max_dokumente, ablauf_zeitpunkt, konfiguration_version, gestartet_von) "
+                    + "select '" + neu + "', 'ABGEBROCHEN', 20, now() + interval '1 day', max(version), 'test' "
+                    + "from " + schema + ".konfiguration_version");
+            for (UUID lauf : List.of(alt, neu)) {
+                sql.executeUpdate("insert into " + schema + ".ki_probelauf_feld (lauf_id, art, feld) values "
+                        + "('" + lauf + "', 'PROBE_BELEG', 'titel'), ('" + lauf + "', 'ANDERE', 'zusatz.feld')");
+                for (int i = 0; i < 20; i++) {
+                    UUID dokument = UUID.randomUUID();
+                    sql.executeUpdate("insert into " + schema
+                            + ".dokument (id, quelle, erstellt_von, status, ki_vorschlag) values ('" + dokument
+                            + "', 'UPLOAD', 'test', 'EINGANGSKORB', '{\"probeLauf\":\"" + lauf
+                            + "\",\"art\":\"PROBE_BELEG\",\"titel\":\"synthetisch\"}')");
+                    sql.executeUpdate("insert into " + schema + ".ki_probelauf_dokument (lauf_id, dokument_id) values ('"
+                            + lauf + "', '" + dokument + "')");
+                    sql.executeUpdate("insert into " + schema
+                            + ".ki_probelauf_bewertung (lauf_id, dokument_id, feld, bewertung) values ('"
+                            + lauf + "', '" + dokument + "', 'titel', 'UNVERAENDERT')");
+                }
+            }
+        }
+        assertThat(ausfuehren("ki-freigeben", mandant, "--wer", "test", "--abnahme", alt.toString(),
+                "--angenommen", "zusatz.feld")).isEqualTo(1);
+        assertThat(werte("select ki_freigegeben::text from " + schema + ".ki_texte")).containsExactly("false");
+        assertThat(werte("select count(*) from " + schema + ".ki_probelauf_annahme")).containsExactly("0");
+
+        try (Connection verbindung = datenbank.getConnection(); var sql = verbindung.createStatement()) {
+            sql.executeUpdate("update " + schema + ".ki_probelauf set gestartet_am = "
+                    + "(select gestartet_am from " + schema + ".ki_probelauf where id = '" + neu + "') "
+                    + "where id = '" + alt + "'");
+        }
+        assertThat(ausfuehren("ki-freigeben", mandant, "--wer", "test", "--abnahme", alt.toString(),
+                "--angenommen", "zusatz.feld")).isEqualTo(1);
+        assertThat(ausfuehren("ki-freigeben", mandant, "--wer", "test", "--abnahme", neu.toString(),
+                "--angenommen", "zusatz.feld")).isEqualTo(1);
+        try (Connection verbindung = datenbank.getConnection(); var sql = verbindung.createStatement()) {
+            sql.executeUpdate("update " + schema + ".ki_probelauf set gestartet_am = clock_timestamp() "
+                    + "where id = '" + neu + "'");
+        }
+        assertThat(ausfuehren("ki-freigeben", mandant, "--wer", "test", "--abnahme", neu.toString(),
+                "--angenommen", "zusatz.feld")).isZero();
+        assertThat(werte("select ki_freigegeben::text from " + schema + ".ki_texte")).containsExactly("true");
+        assertThat(werte("select lauf_id::text || '|' || wer || '|' || felder::text from "
+                + schema + ".ki_probelauf_annahme")).containsExactly(neu + "|betreiber:test|[\"zusatz.feld\"]");
+        assertThat(ausfuehren("ki-freigeben", mandant, "--wer", "test", "--abnahme", neu.toString(),
+                "--angenommen", "zusatz.feld")).isEqualTo(1);
+        assertThat(werte("select count(*) from " + schema + ".ki_probelauf_annahme")).containsExactly("1");
+        assertThat(ausfuehren("ki-freigeben", "fabian-aschwanden", "--wer", "test", "--abnahme", "test",
+                "--angenommen", "zusatz.feld")).isEqualTo(1);
+    }
+
     /** S3: Die Grenze von 1 MiB gilt auch ohne bekannte Dateigrösse; gelesen werden höchstens 1 MiB + 1 Byte. */
     @Test
     void zuGrosseDateiWirdNichtGelesen() throws Exception {
@@ -187,10 +260,97 @@ class KonfigurationKommandoAusfuehrenTest {
         assertThat(fehlerausgabe()).contains("überschreitet 1 MiB");
     }
 
+    /**
+     * Spec 05, 6.4 und 6.6, Spec 09, 17.8: Nur das Admin-Kommando im Profil {@code lokal} nimmt eine Datei mit
+     * veralteter Basisversion und abweichendem {@code kiFreigegeben} an; die Freigabe der Instanz bleibt unberührt.
+     * Alle anderen Profile und die API (dieselbe Verwaltung, Ursprung APP) lehnen weiter ab.
+     */
+    @Test
+    void abweichendeBasisUndFreigabeNurImProfilLokalAngenommen() throws Exception {
+        Path datei = ordner.resolve("export.json");
+        assertThat(ausfuehren("exportieren", MANDANT, datei.toString())).isZero();
+        ObjectNode alt = (ObjectNode) json.readTree(datei.toFile());
+        ObjectNode art = (ObjectNode) alt.withArray("arten").get(0);
+        art.put("name", art.path("name").asText() + " " + System.nanoTime());
+        Path veraltet = ordner.resolve("veraltet.json");
+        Files.writeString(veraltet, json.writeValueAsString(alt));
+        assertThat(ausfuehren("einspielen", MANDANT, veraltet.toString(), "--wer", "probe", "--grund", "Stand")).isZero();
+
+        ((ObjectNode) alt.get("kiTexte")).put("kiFreigegeben", true);
+        art.put("name", art.path("name").asText() + " lokal");
+        Path abweichend = ordner.resolve("abweichend.json");
+        Files.writeString(abweichend, json.writeValueAsString(alt));
+        int versionen = anzahlVersionen();
+
+        assertThat(ausfuehren("einspielen", MANDANT, abweichend.toString(), "--wer", "probe", "--grund", "x"))
+                .isEqualTo(1);
+        assertThat(anzahlVersionen()).isEqualTo(versionen);
+
+        assertThat(ausfuehrenLokal("einspielen", MANDANT, abweichend.toString(), "--wer", "probe", "--grund",
+                "lokal")).isZero();
+        assertThat(ausgabe()).contains("neue Version", "Basisversion", "kiFreigegeben");
+        assertThat(anzahlVersionen()).isEqualTo(versionen + 1);
+        assertThat(werte("select ki_freigegeben::text from " + SCHEMA + ".ki_texte")).containsExactly("false");
+
+        assertThat(ausfuehrenLokal("einspielen", MANDANT, abweichend.toString(), "--wer", "probe", "--grund",
+                "nochmals", "--json")).isZero();
+        assertThat(json.readTree(ausgabe()).path("neueVersion").asBoolean()).isFalse();
+        assertThat(json.readTree(ausgabe()).path("kiFreigegebenAbweichend").asBoolean()).isTrue();
+        assertThat(anzahlVersionen()).isEqualTo(versionen + 1);
+        assertThat(werte("select ki_freigegeben::text from " + SCHEMA + ".ki_texte")).containsExactly("false");
+    }
+
+    @Test
+    @Tag("spec-05")
+    @Tag("req-6.6")
+    void abweichendeFreigabeBeiAktuellerBasisWirdAbgelehnt() throws Exception {
+        Path datei = ordner.resolve("export.json");
+        assertThat(ausfuehren("exportieren", MANDANT, datei.toString())).isZero();
+        ObjectNode inhalt = (ObjectNode) json.readTree(datei.toFile());
+        ObjectNode kiTexte = (ObjectNode) inhalt.get("kiTexte");
+        boolean bisher = kiTexte.path("kiFreigegeben").asBoolean();
+        kiTexte.put("kiFreigegeben", !bisher);
+        Path geaendert = ordner.resolve("geaendert.json");
+        Files.writeString(geaendert, json.writeValueAsString(inhalt));
+        int versionen = anzahlVersionen();
+
+        assertThat(ausfuehren("einspielen", MANDANT, geaendert.toString(), "--wer", "probe",
+                "--grund", "Test", "--json")).isEqualTo(1);
+        assertThat(json.readTree(ausgabe()).path("befunde").toString()).contains("KI_FREIGABE_UNGUELTIG");
+        assertThat(anzahlVersionen()).isEqualTo(versionen);
+        assertThat(werte("select ki_freigegeben::text from " + SCHEMA + ".ki_texte"))
+                .containsExactly(Boolean.toString(bisher));
+    }
+
+    @Test
+    void lokalesEinspielenBehaeltDiePruefungen() throws Exception {
+        Path datei = ordner.resolve("export.json");
+        assertThat(ausfuehren("exportieren", MANDANT, datei.toString())).isZero();
+        ObjectNode inhalt = (ObjectNode) json.readTree(datei.toFile());
+        inhalt.put("basisVersion", 1);
+        ((ObjectNode) inhalt.get("einstellungen")).put("geschaeftsjahrEnde", "02-30");
+        Path ungueltig = ordner.resolve("ungueltig.json");
+        Files.writeString(ungueltig, json.writeValueAsString(inhalt));
+        int versionen = anzahlVersionen();
+
+        assertThat(ausfuehrenLokal("einspielen", MANDANT, ungueltig.toString(), "--wer", "probe", "--grund", "x",
+                "--bestaetigt", "geschaeftsjahrEnde")).isEqualTo(1);
+        assertThat(anzahlVersionen()).isEqualTo(versionen);
+    }
+
+    private int ausfuehrenLokal(String... argumente) throws Exception {
+        KonfigurationKommando lokal = new KonfigurationKommando(verwaltung, kontext, json, () -> true);
+        return ausfuehren(lokal, argumente);
+    }
+
     private int ausfuehren(String... argumente) throws Exception {
+        return ausfuehren(kommando, argumente);
+    }
+
+    private int ausfuehren(KonfigurationKommando ziel, String... argumente) throws Exception {
         aus.reset();
         fehler.reset();
-        FutureTask<Integer> aufgabe = new FutureTask<>(() -> kommando.ausfuehren(List.of(argumente),
+        FutureTask<Integer> aufgabe = new FutureTask<>(() -> ziel.ausfuehren(List.of(argumente),
                 new PrintStream(aus, true, StandardCharsets.UTF_8), new PrintStream(fehler, true, StandardCharsets.UTF_8)));
         // Plattform-Thread wie das Kommando (ArchivMain): Die Frist der Schema-Prüfung misst dort CPU-Zeit, in einem
         // virtuellen Thread die Wanduhr mit jedem Warten (MandantProvisionierungTestadapter)

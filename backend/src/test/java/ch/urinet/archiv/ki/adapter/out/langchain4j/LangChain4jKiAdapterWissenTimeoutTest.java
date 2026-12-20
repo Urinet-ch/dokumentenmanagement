@@ -6,6 +6,11 @@ import ch.urinet.archiv.ki.application.KiPort;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.wissen.FesteWissensfreischaltung;
 import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
+import com.github.tomakehurst.wiremock.WireMockServer;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import io.quarkus.test.common.TestResourceScope;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusMock;
@@ -24,11 +29,18 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
 @Tag("start-4")
@@ -38,6 +50,12 @@ class LangChain4jKiAdapterWissenTimeoutTest {
 
     @Inject
     KiPort ki;
+
+    @Inject
+    EmbeddingModell embedding;
+
+    @Inject
+    ChatModell chat;
 
     @ConfigProperty(name = "archiv.ki.timeout")
     Duration timeout;
@@ -62,6 +80,66 @@ class LangChain4jKiAdapterWissenTimeoutTest {
 
         assertThat(antwort).isInstanceOf(KiPort.WissensAusfall.class);
         assertThat(KiWireMock.wissenAnfragen()).hasSize(1);
+    }
+
+    @Test
+    void modellWeiterleitungBleibtOhneWeiterenAufruf() {
+        WireMockServer ziel = new WireMockServer(options().dynamicPort());
+        ziel.start();
+        try {
+            KiWireMock.zuruecksetzen().register(post(urlPathEqualTo(KiWireMock.CHAT_PFAD)).atPriority(1)
+                    .willReturn(aResponse().withStatus(307)
+                            .withHeader("Location", ziel.baseUrl() + KiWireMock.CHAT_PFAD)));
+            KiPort.Antwort antwort = ki.metadaten(new KiPort.Anfrage("System", "", "Text",
+                    Optional.empty(), Optional.empty()));
+            assertThat(antwort).isInstanceOf(KiPort.Ausfall.class);
+            assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(KiWireMock.CHAT_PFAD)))).hasSize(1);
+            ziel.verify(0, anyRequestedFor(urlPathMatching(".*")));
+        } finally {
+            ziel.stop();
+        }
+    }
+
+    @Test
+    void embeddingWeiterleitungBleibtOhneWeiterenAufruf() {
+        WireMockServer ziel = new WireMockServer(options().dynamicPort());
+        ziel.start();
+        try {
+            String pfad = "/v1/embeddings";
+            KiWireMock.zuruecksetzen().register(post(urlPathEqualTo(pfad)).atPriority(1)
+                    .willReturn(aResponse().withStatus(307).withHeader("Location", ziel.baseUrl() + pfad)));
+            assertThatThrownBy(() -> embedding.get().embed("Text")).isInstanceOf(RuntimeException.class);
+            assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(pfad)))).hasSize(1);
+            ziel.verify(0, anyRequestedFor(urlPathMatching(".*")));
+        } finally {
+            ziel.stop();
+        }
+    }
+
+    @Test
+    void chatWeiterleitungBleibtOhneWeiterenAufruf() throws Exception {
+        WireMockServer ziel = new WireMockServer(options().dynamicPort());
+        ziel.start();
+        try {
+            KiWireMock.zuruecksetzen().register(post(urlPathEqualTo(KiWireMock.CHAT_PFAD)).atPriority(1)
+                    .willReturn(aResponse().withStatus(307)
+                            .withHeader("Location", ziel.baseUrl() + KiWireMock.CHAT_PFAD)));
+            CompletableFuture<Throwable> ergebnis = new CompletableFuture<>();
+            chat.get().doChat(ChatRequest.builder().messages(UserMessage.from("Text"))
+                            .parameters(chat.get().defaultRequestParameters()).build(),
+                    new StreamingChatResponseHandler() {
+                        @Override public void onPartialResponse(String text) { }
+                        @Override public void onCompleteResponse(ChatResponse antwort) {
+                            ergebnis.completeExceptionally(new AssertionError("Unerwartete Antwort"));
+                        }
+                        @Override public void onError(Throwable fehler) { ergebnis.complete(fehler); }
+                    });
+            assertThat(ergebnis.get(5, TimeUnit.SECONDS)).isNotNull();
+            assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(KiWireMock.CHAT_PFAD)))).hasSize(1);
+            ziel.verify(0, anyRequestedFor(urlPathMatching(".*")));
+        } finally {
+            ziel.stop();
+        }
     }
 
     @Test
@@ -90,7 +168,7 @@ class LangChain4jKiAdapterWissenTimeoutTest {
                 Optional.of(new byte[]{1, 2, 3}), 2, Optional.of("synthetischer Fehler"),
                 "synthetisches Beispiel", List.of(), List.of());
         String benutzer = ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele())
-                + ErfassungPrompt.BENUTZER_K1.replace("{qr}", anfrage.qr()).replace("{text}", anfrage.text())
+                + ErfassungPrompt.BENUTZER_K1.replace("{qr}", ErfassungPrompt.jsonZeichenkette(anfrage.qr()))
                 + ErfassungPrompt.NACHFRAGE.replace("{fehler}", anfrage.fehler().orElseThrow());
         long zeichen = (long) anfrage.systemPrompt().length() + benutzer.length() + ki.antwortschema(anfrage).length();
 

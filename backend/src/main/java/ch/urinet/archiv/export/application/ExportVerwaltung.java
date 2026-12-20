@@ -111,7 +111,7 @@ public class ExportVerwaltung {
         pruefen(benutzer);
         Export export = repository.laden(id).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         eigenenExportPruefen(benutzer, export);
-        jahresfreigabePruefen(benutzer, export.geschaeftsjahr());
+        exportFreigabePruefen(benutzer, export.geschaeftsjahr());
         if (!export.herunterladbar(uhr.instant())) {
             return new Abruf(export, Optional.empty(), false);
         }
@@ -131,7 +131,7 @@ public class ExportVerwaltung {
         pruefen(benutzer);
         Export export = repository.laden(id).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         eigenenExportPruefen(benutzer, export);
-        jahresfreigabePruefen(benutzer, export.geschaeftsjahr());
+        exportFreigabePruefen(benutzer, export.geschaeftsjahr());
         if (!export.herunterladbar(uhr.instant())
                 || !ablage.exportVorhanden(mandant, export.schluessel().orElseThrow(),
                         export.versionId().orElseThrow(), export.groesse().orElseThrow())) {
@@ -149,7 +149,7 @@ public class ExportVerwaltung {
         if (!Exportrecht.erlaubt(benutzer.rolle())) {
             berechtigung.ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.empty());
         }
-        if (!funktionen.finanzVerfuegbar()) {
+        if (!funktionen.finanzVerfuegbar() && !funktionen.steuerjahrExportVerfuegbar()) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
     }
@@ -164,10 +164,16 @@ public class ExportVerwaltung {
         return jahresfreigaben.letzterStand(jahr, benutzer.id()).filter(Jahresfreigabe::aktiv).isPresent();
     }
 
+    private void exportFreigabePruefen(Benutzer benutzer, int jahr) {
+        if (privaterTreuhender(benutzer) && !jahresfreigabeAktiv(benutzer, jahr)) {
+            berechtigung.nichtGefunden(benutzer);
+        }
+    }
+
     private void eigenenExportPruefen(Benutzer benutzer, Export export) {
         if (privaterTreuhender(benutzer)
                 && (!export.benutzer().equals(benutzer.id()) || !export.rolle().equals(Rolle.TREUHAENDER.name()))) {
-            berechtigung.ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.empty());
+            berechtigung.nichtGefunden(benutzer);
         }
     }
 

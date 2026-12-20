@@ -11,14 +11,15 @@ Funktionalität: Abschnitte der Anleitung zu Erfassen, Eingangskorb und Dokument
     Dann liefert das Archiv die Anleitung «<anker>» als Markdown aus dem Build aus
 
     Beispiele:
-      | anker                    |
-      | erste-schritte           |
-      | erfassen                 |
-      | erfassen-handy           |
-      | erfassen-dateien         |
-      | erfassen-offline         |
-      | eingangskorb             |
-      | eingangskorb-bestaetigen |
-      | eingangskorb-eigene      |
-      | dokument                 |
-      | dokument-aendern         |
+      | anker                          |
+      | erste-schritte                 |
+      | erfassen                       |
+      | erfassen-handy                 |
+      | erfassen-dateien               |
+      | erfassen-offline               |
+      | eingangskorb                   |
+      | eingangskorb-lokal-vorbereitet |
+      | eingangskorb-bestaetigen       |
+      | eingangskorb-eigene            |
+      | dokument                       |
+      | dokument-aendern               |

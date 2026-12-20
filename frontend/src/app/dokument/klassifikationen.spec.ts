@@ -12,6 +12,7 @@ describe('DokumentKlassifikationenService', () => {
             code: 'fachgebiet',
             name: 'Fachgebiet',
             aktiv: true,
+            kiVorschlag: true,
             mehrfach: false,
             werte: [
               { code: 'technik', name: 'Technik', aktiv: true },
@@ -42,6 +43,7 @@ describe('DokumentKlassifikationenService', () => {
         code: 'fachgebiet',
         name: 'Fachgebiet',
         aktiv: true,
+        kiVorschlag: true,
         mehrfach: false,
         pflicht: true,
         standardWert: 'technik',

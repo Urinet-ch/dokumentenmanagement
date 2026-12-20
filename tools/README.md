@@ -5,12 +5,15 @@
 | `archiv_client.py` | Client für Generator-Uploads und Quellimporte (Spec 01, Req 11.4, 11.5, 11.9; Spec 09, Req 10.7) |
 | `test_archiv_client.py` | Tests zum Client: `python3 -m unittest tools/test_archiv_client.py` |
 | `test_pruefe_speicherbudget.py` | Tests für das Deploy-Speicherbudget: `python3 -m unittest tools/test_pruefe_speicherbudget.py` |
+| `wechsel/vorflug.sh` | Vorflug-Prüfung vor dem Deploy: Secrets/Variablen des Deploy-Workflows vorhanden und gültig, lesend, ohne Werte ([Anleitung](../docs/betrieb/vorflug.md)); Tests: `tools/tests/vorflug-test.sh` |
 | `restore-alarm-test/` | Isolierter Test der Monitoring-Regel für den 35-Tage-Alarm mit synthetischen Zeitreihen |
 | `wechsel/` | Trockenlauf-Werkzeuge für Eingänge, frische Compose-Volumes und sichere S3-Bereinigung/-Prüfung; Details unter [`docs/betrieb/wechsel-stufe-b.md`](../docs/betrieb/wechsel-stufe-b.md) |
 | `pruefe_compose_konsistenz.py` | Statische Prüfung von Compose und Keycloak-Vorlagen; startet keine Dienste |
 | `traefik_rauchtest.py` | Lokaler Laufzeittest aller Traefik-Router mit synthetischen Diensten; Details unter `docs/betrieb/traefik-rauchtest.md` |
 | `test_traefik_rauchtest.py` | Dockerfreie Tests zur Ableitung der lokalen Traefik-Konfiguration |
+| `erzeuge_app_icon.py` | Erzeugt das App-Icon (SVG-Vorlagen unter `docs/oberflaeche/app-icon/`, PNG und ICO unter `frontend/public/`); Beschreibung in `docs/oberflaeche/README.md`, Abschnitt «App-Icon» |
 | `pruefe_dokumentverweise.py` | Prüft lokale Markdown-Links und Dateiverweise unter `docs/` und `deploy/` |
+| `pruefe_betriebsdoku.py` | Prüft Betriebsdokumente auf Verweise, Admin-Kommandos und Variablennamen |
 | `golden_synth/` | Generator für synthetische Golden-Belege (Req 0.10) |
 | `crm/` | synthetischer Beispiel-Export 21.CRM |
 | `last/` | Lastskripte (Stufe B, Aufgabe 5.11): Upload, Suche, Handy-Foto (JPEG oder HEIC); `--begleit-pdf` reiht für die HEIC-Messung einen synthetischen 20-seitigen Scan ein; `--aufwaermen` für Anfragen, die nicht zählen; Tests in `test_last.py` |
@@ -46,8 +49,7 @@ Exit `0` bedeutet keine Befunde, `1` Befunde und `2` einen Ausführungsfehler. J
 Die Klartextprüfung ist eine namensbasierte Heuristik, kein vollständiger Secret-Scan. Sie prüft weder Laufzeitwerte
 noch die Wirksamkeit von Healthchecks, Routerregeln und Limits. Dienstimages ohne Digest werden auch gemeldet, wenn sie
 lokal gebaut wurden; ein gepinntes Basisimage macht den veränderlichen Dienst-Tag nicht unveränderlich.
-Die Tests laufen nicht automatisch in der CI; ein Vorschlag dafür liegt unter
-[`docs/betrieb/compose-konsistenz-ci.diff`](../docs/betrieb/compose-konsistenz-ci.diff).
+Die Tests und die Prüfung der Deploy-Vorlage laufen in der CI.
 
 ## Lokaler Traefik-Rauchtest
 
@@ -62,6 +64,12 @@ er prüft für jeden Router die Antwort der richtigen Attrappe und HSTS auf 200 
 429. Details und Grenzen: [`docs/betrieb/traefik-rauchtest.md`](../docs/betrieb/traefik-rauchtest.md).
 
 ## Dokumentverweise
+
+Für die Betriebsdokumente prüft `python3 tools/pruefe_betriebsdoku.py` zusätzlich die
+Admin-Kommandos gegen `ArchivMain` und die dort registrierten Kommando-Klassen. Nicht im
+Deploy-Workflow oder in Compose gefundene Variablen- und Secret-Namen sind Hinweise,
+keine Fehler; sie können für andere Werkzeuge oder Betriebsabläufe bestimmt sein. Die
+Prüfung läuft auch über den bestehenden CI-Test für Betriebsverweise.
 
 ```sh
 python3 tools/pruefe_dokumentverweise.py

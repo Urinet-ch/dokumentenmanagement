@@ -3,8 +3,15 @@ import { Aktion, Rolle } from '../gemeinsam/anmeldung/rechte';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { Anleitungsteil, anleitungMarkdown } from './anleitung-markdown';
 import { istAppPfad } from './app-pfade';
-import { HILFE_KATALOG, HilfeEintrag, bedingungErfuellt, hilfeEintrag } from './hilfe-katalog';
-import { sichtbareAbschnitte } from './hilfe-sichtbar';
+import {
+  HILFE_GRUPPEN,
+  HILFE_KATALOG,
+  HilfeEintrag,
+  HilfeGruppe,
+  bedingungErfuellt,
+  hilfeEintrag,
+} from './hilfe-katalog';
+import { gruppierteHilfeEintraege, sichtbareAbschnitte } from './hilfe-sichtbar';
 
 // Abschnitte der Anleitung gegen Spec 07, Req 6.1 und design.md «Hilfe-Katalog» (Aufgabe 22.5): Reihenfolge, Titel,
 // Bedingungen, Verweise zwischen Abschnitten und die Namen aus texte.de-CH.ts. Gelesen wird wie in
@@ -13,9 +20,9 @@ interface Dateisystem {
   readdirSync(pfad: string): string[];
   readFileSync(pfad: string): Uint8Array;
 }
-const fs = (globalThis as unknown as { process: { getBuiltinModule(name: string): Dateisystem } }).process.getBuiltinModule(
-  'node:fs',
-);
+const fs = (
+  globalThis as unknown as { process: { getBuiltinModule(name: string): Dateisystem } }
+).process.getBuiltinModule('node:fs');
 const lesen = (pfad: string) => new TextDecoder().decode(fs.readFileSync(pfad));
 
 interface Soll {
@@ -30,50 +37,235 @@ interface Soll {
 
 /** Die Tabelle aus design.md «Hilfe-Katalog» in Lesereihenfolge (Abschnitte nach Req 6.1), mit den dort nachgetragenen Abweichungen. */
 const SOLL: readonly Soll[] = [
-  { anker: 'erste-schritte', titel: 'Erste Schritte', pfade: ['/', '/anmeldung'], abgemeldet: true },
+  {
+    anker: 'erste-schritte',
+    titel: 'Erste Schritte',
+    pfade: ['/', '/anmeldung'],
+    abgemeldet: true,
+  },
   // Aufgabe 24.3 (Spec 06, Req 10): für alle angemeldeten Rollen, ohne Pfad
   { anker: 'erste-schritte-passkey', titel: 'Mit Passkey anmelden', eltern: 'erste-schritte' },
   // Aufgabe 26.4 (Spec 06, Req 11): für alle angemeldeten Rollen, Seite /konto
-  { anker: 'erste-schritte-konto', titel: 'Mein Konto', eltern: 'erste-schritte', pfade: ['/konto'] },
+  {
+    anker: 'erste-schritte-konto',
+    titel: 'Mein Konto',
+    eltern: 'erste-schritte',
+    pfade: ['/konto'],
+  },
   { anker: 'startseite', titel: 'Startseite anpassen', pfade: ['/'] },
   { anker: 'erfassen', titel: 'Erfassen', eine: ['A1'], pfade: ['/erfassen'] },
-  { anker: 'erfassen-handy', titel: 'Mit dem Handy fotografieren', eltern: 'erfassen', eine: ['A1'] },
+  {
+    anker: 'erfassen-handy',
+    titel: 'Mit dem Handy fotografieren',
+    eltern: 'erfassen',
+    eine: ['A1'],
+  },
   { anker: 'erfassen-dateien', titel: 'Dateien hochladen', eltern: 'erfassen', eine: ['A1'] },
-  { anker: 'erfassen-offline', titel: 'Ohne Netz erfassen', eltern: 'erfassen', eine: ['A1'], abgemeldet: true },
+  {
+    anker: 'erfassen-offline',
+    titel: 'Ohne Netz erfassen',
+    eltern: 'erfassen',
+    eine: ['A1'],
+    abgemeldet: true,
+  },
   // Spec 09, Aufgabe 27.5: Seite /trennblaetter mit A1 wie der Menüpunkt
-  { anker: 'erfassen-trennblaetter', titel: 'Trennblätter drucken', eltern: 'erfassen', eine: ['A1'], pfade: ['/trennblaetter'] },
+  {
+    anker: 'erfassen-trennblaetter',
+    titel: 'Trennblätter drucken',
+    eltern: 'erfassen',
+    eine: ['A1'],
+    pfade: ['/trennblaetter'],
+  },
   { anker: 'eingangskorb', titel: 'Eingangskorb', eine: ['A5'], pfade: ['/eingangskorb'] },
-  { anker: 'eingangskorb-scanqualitaet', titel: 'Scanqualität prüfen', eltern: 'eingangskorb', eine: ['A5'] },
-  { anker: 'eingangskorb-bestaetigen', titel: 'Prüfen, korrigieren und bestätigen', eltern: 'eingangskorb', eine: ['A7'] },
-  { anker: 'eingangskorb-eigene', titel: 'Ihre erfassten Dokumente verfolgen', eltern: 'eingangskorb', eine: ['A1'], ohne: ['A7'] },
+  {
+    anker: 'eingangskorb-lokal-vorbereitet',
+    titel: 'Lokal vorbereitete Vorschläge',
+    eltern: 'eingangskorb',
+    eine: ['A5'],
+  },
+  {
+    anker: 'eingangskorb-scanqualitaet',
+    titel: 'Scanqualität prüfen',
+    eltern: 'eingangskorb',
+    eine: ['A5'],
+  },
+  {
+    anker: 'eingangskorb-bestaetigen',
+    titel: 'Prüfen, korrigieren und bestätigen',
+    eltern: 'eingangskorb',
+    eine: ['A7'],
+  },
+  {
+    anker: 'eingangskorb-probe',
+    titel: 'KI-Probe bewerten',
+    eltern: 'eingangskorb',
+    eine: ['A7'],
+  },
+  {
+    anker: 'eingangskorb-eigene',
+    titel: 'Ihre erfassten Dokumente verfolgen',
+    eltern: 'eingangskorb',
+    eine: ['A1'],
+    ohne: ['A7'],
+  },
   { anker: 'stapel', titel: 'Stapel', eine: ['A25'], pfade: ['/stapel'] },
   { anker: 'suche', titel: 'Suche', eine: ['A2'], pfade: ['/suche'] },
   { anker: 'suche-wissen', titel: 'Wissen in der Suche', eltern: 'suche', eine: ['A15'] },
   { anker: 'chat', titel: 'Chat', eine: ['A2'], pfade: ['/chat'] },
   { anker: 'chat-bewerten', titel: 'Antworten bewerten', eltern: 'chat', eine: ['A2'] },
   { anker: 'chat-wissen', titel: 'Wissen im Chat', eltern: 'chat', eine: ['A15'] },
-  { anker: 'chat-auswertung', titel: 'Chat-Auswertung', eltern: 'chat', eine: ['A24'], pfade: ['/chat/auswertung'] },
+  {
+    anker: 'chat-auswertung',
+    titel: 'Chat-Auswertung',
+    eltern: 'chat',
+    eine: ['A24'],
+    pfade: ['/chat/auswertung'],
+  },
   { anker: 'chat-steuer', titel: 'Steuerfragen im Chat', eltern: 'chat', eine: ['A2'] },
   { anker: 'dokument', titel: 'Dokumentansicht', eine: ['A2'], pfade: ['/dokument'] },
   { anker: 'dokument-aendern', titel: 'Angaben ändern', eltern: 'dokument', eine: ['A6'] },
   { anker: 'kontakte', titel: 'Kontakte', eine: ['A6'], pfade: ['/kontakte'] },
   // Pfade abweichend von der Tabelle, design.md «Umsetzung (Aufgabe 22.6)»
-  { anker: 'wissen', titel: 'Wissen', eine: ['A15'], pfade: ['/wissen', '/wissen/entwuerfe/meine', '/wissensbasis'] },
-  { anker: 'wissen-entwuerfe', titel: 'Wissensentwürfe', eltern: 'wissen', eine: ['A17'], pfade: ['/wissen/entwuerfe'] },
-  { anker: 'wissen-quellen', titel: 'Wissensquellen markieren und verwalten', eltern: 'wissen', eine: ['A16'] },
+  {
+    anker: 'wissen',
+    titel: 'Wissen',
+    eine: ['A15'],
+    pfade: ['/wissen', '/wissen/entwuerfe/meine', '/wissensbasis'],
+  },
+  {
+    anker: 'wissen-entwuerfe',
+    titel: 'Wissensentwürfe',
+    eltern: 'wissen',
+    eine: ['A17'],
+    pfade: ['/wissen/entwuerfe'],
+  },
+  {
+    anker: 'wissen-quellen',
+    titel: 'Wissensquellen markieren und verwalten',
+    eltern: 'wissen',
+    eine: ['A16'],
+  },
   { anker: 'importe', titel: 'Importe', eine: ['A12'], pfade: ['/importe'] },
   { anker: 'quellen', titel: 'Quellen', eine: ['A27'], pfade: ['/quellen'] },
-  { anker: 'vollstaendigkeit', titel: 'Vollständigkeit', eine: ['VOLLSTAENDIGKEIT'], pfade: ['/vollstaendigkeit'] },
+  {
+    anker: 'vollstaendigkeit',
+    titel: 'Vollständigkeit',
+    eine: ['VOLLSTAENDIGKEIT'],
+    pfade: ['/vollstaendigkeit'],
+  },
   { anker: 'steuer', titel: 'Steuerübersicht', eine: ['A32'], pfade: ['/steuer'] },
   { anker: 'jahresexport', titel: 'Jahresexport', eine: ['EXPORT'], pfade: ['/export'] },
-  { anker: 'jahresexport-steuer', titel: 'Steuerzugriff für Treuhänder', eltern: 'jahresexport', eine: ['EXPORT'] },
-  { anker: 'verwaltung', titel: 'Verwaltung', eine: ['A11', 'A13', 'A14'], pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'] },
-  { anker: 'verwaltung-dokumentarten', titel: 'Dokumentarten', eltern: 'verwaltung', eine: ['A11'], pfade: ['/verwaltung/dokumentarten'] },
-  { anker: 'verwaltung-steuerkategorien', titel: 'Steuerkategorien', eltern: 'verwaltung', eine: ['A11'], pfade: ['/verwaltung/einstellungen'] },
-  { anker: 'verwaltung-protokoll', titel: 'Zugriffsprotokoll', eltern: 'verwaltung', eine: ['A13'], pfade: ['/verwaltung/protokoll'] },
-  { anker: 'verwaltung-api-tokens', titel: 'API-Tokens', eltern: 'verwaltung', eine: ['A14'], pfade: ['/verwaltung/api-tokens'] },
+  {
+    anker: 'jahresexport-steuer',
+    titel: 'Steuerzugriff für Treuhänder',
+    eltern: 'jahresexport',
+    eine: ['EXPORT'],
+  },
+  {
+    anker: 'verwaltung',
+    titel: 'Verwaltung',
+    eine: ['A11', 'A13', 'A14'],
+    pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'],
+  },
+  {
+    anker: 'verwaltung-dokumentarten',
+    titel: 'Dokumentarten',
+    eltern: 'verwaltung',
+    eine: ['A11'],
+    pfade: ['/verwaltung/dokumentarten'],
+  },
+  {
+    anker: 'verwaltung-mail',
+    titel: 'E-Mail-Eingang',
+    eltern: 'verwaltung',
+    eine: ['A20'],
+    pfade: ['/verwaltung/einstellungen'],
+  },
+  {
+    anker: 'verwaltung-steuerkategorien',
+    titel: 'Steuerfunktion und Kategorien',
+    eltern: 'verwaltung',
+    eine: ['A11'],
+    pfade: ['/verwaltung/einstellungen'],
+  },
+  {
+    anker: 'verwaltung-protokoll',
+    titel: 'Zugriffsprotokoll',
+    eltern: 'verwaltung',
+    eine: ['A13'],
+    pfade: ['/verwaltung/protokoll'],
+  },
+  {
+    anker: 'verwaltung-api-tokens',
+    titel: 'API-Tokens',
+    eltern: 'verwaltung',
+    eine: ['A14'],
+    pfade: ['/verwaltung/api-tokens'],
+  },
   { anker: 'verwaltung-steuer', titel: 'Steuerbereich', eltern: 'verwaltung', eine: ['A11'] },
-  { anker: 'probleme', titel: 'Wenn etwas nicht klappt', pfade: ['/nicht-gefunden'], abgemeldet: true },
+  {
+    anker: 'probleme',
+    titel: 'Wenn etwas nicht klappt',
+    pfade: ['/nicht-gefunden'],
+    abgemeldet: true,
+  },
+];
+
+const GRUPPEN_SOLL: readonly [HilfeGruppe, readonly string[]][] = [
+  ['einstieg', ['erste-schritte', 'erste-schritte-passkey', 'erste-schritte-konto', 'startseite']],
+  [
+    'erfassen',
+    [
+      'erfassen',
+      'erfassen-handy',
+      'erfassen-dateien',
+      'erfassen-offline',
+      'erfassen-trennblaetter',
+    ],
+  ],
+  [
+    'pruefen',
+    [
+      'eingangskorb',
+      'eingangskorb-lokal-vorbereitet',
+      'eingangskorb-scanqualitaet',
+      'eingangskorb-bestaetigen',
+      'eingangskorb-probe',
+      'eingangskorb-eigene',
+      'stapel',
+    ],
+  ],
+  [
+    'suchen',
+    [
+      'suche',
+      'suche-wissen',
+      'chat',
+      'chat-bewerten',
+      'chat-wissen',
+      'chat-auswertung',
+      'chat-steuer',
+    ],
+  ],
+  [
+    'dokumente',
+    ['dokument', 'dokument-aendern', 'kontakte', 'wissen', 'wissen-entwuerfe', 'wissen-quellen'],
+  ],
+  ['importe', ['importe', 'quellen', 'vollstaendigkeit']],
+  ['steuern', ['steuer', 'jahresexport', 'jahresexport-steuer']],
+  [
+    'verwaltung',
+    [
+      'verwaltung',
+      'verwaltung-dokumentarten',
+      'verwaltung-mail',
+      'verwaltung-steuerkategorien',
+      'verwaltung-protokoll',
+      'verwaltung-api-tokens',
+      'verwaltung-steuer',
+    ],
+  ],
+  ['probleme', ['probleme']],
 ];
 
 /** Die Dateien der Aufgabe 22.5. */
@@ -85,6 +277,7 @@ const AUFGABE_22_5 = [
   'erfassen-offline',
   'eingangskorb',
   'eingangskorb-bestaetigen',
+  'eingangskorb-probe',
   'eingangskorb-eigene',
   'dokument',
   'dokument-aendern',
@@ -126,7 +319,28 @@ const FUNKTIONSABGLEICH = [
   },
   {
     anker: 'steuer',
-    beschriftungen: [TEXTE.eingangskorb.steuerjahr, TEXTE.eingangskorb.steuerBegruendung],
+    beschriftungen: [
+      TEXTE.eingangskorb.steuerjahr,
+      TEXTE.eingangskorb.steuerBegruendung,
+      TEXTE.steuer.mappeTitel,
+      TEXTE.steuer.mappeAnfordern,
+      TEXTE.steuer.mappeAktualisieren,
+      TEXTE.steuer.mappeDownload,
+    ],
+  },
+  {
+    anker: 'verwaltung-mail',
+    beschriftungen: [
+      TEXTE.mailAbsender.titel,
+      TEXTE.mailAbsender.adresse,
+      TEXTE.mailAbsender.hinzufuegen,
+      TEXTE.mailAbsender.entfernen,
+      TEXTE.mailAbsender.bestaetigen,
+    ],
+  },
+  {
+    anker: 'verwaltung',
+    beschriftungen: [TEXTE.benutzerEinladen.titel, TEXTE.benutzerEinladen.senden],
   },
   {
     anker: 'stapel',
@@ -137,7 +351,13 @@ const FUNKTIONSABGLEICH = [
 /** Namen in Guillemets, die nicht aus der App stammen: Menüs der Browser (erfassen-handy.md). */
 const FREMDE_NAMEN = ['Zum Home-Bildschirm', 'App installieren', 'Zum Startbildschirm hinzufügen'];
 
-const SICHTEN: readonly (Rolle | null)[] = ['inhaber', 'geschaeftsstelle', 'mitarbeiter', 'treuhaender', null];
+const SICHTEN: readonly (Rolle | null)[] = [
+  'inhaber',
+  'geschaeftsstelle',
+  'mitarbeiter',
+  'treuhaender',
+  null,
+];
 
 /** Sichtbarkeit nach Req 6.2 und 6.3: mit Rolle nach Bedingung und nur mit dem Abschnitt; ohne Rolle nur «abgemeldet». */
 function sichtbar(eintrag: HilfeEintrag, rolle: Rolle | null): boolean {
@@ -148,10 +368,24 @@ function sichtbar(eintrag: HilfeEintrag, rolle: Rolle | null): boolean {
 }
 
 function verweise(teile: readonly Anleitungsteil[]): string[] {
-  return teile.flatMap((teil) => [...(teil.art === 'abschnitt' && teil.anker ? [teil.anker] : []), ...verweise(teil.kinder ?? [])]);
+  return teile.flatMap((teil) => [
+    ...(teil.art === 'abschnitt' && teil.anker ? [teil.anker] : []),
+    ...verweise(teil.kinder ?? []),
+  ]);
 }
 
 describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
+  it('ordnet jeden Abschnitt genau einer Gruppe zu und bewahrt die Katalogreihenfolge', () => {
+    const gruppen = gruppierteHilfeEintraege(HILFE_KATALOG);
+    expect(gruppen.map(({ id }) => id)).toEqual(HILFE_GRUPPEN);
+    expect(gruppen.map(({ id, eintraege }) => [id, eintraege.map(({ anker }) => anker)])).toEqual(
+      GRUPPEN_SOLL,
+    );
+    expect(gruppen.flatMap(({ eintraege }) => eintraege.map(({ anker }) => anker))).toEqual(
+      HILFE_KATALOG.map(({ anker }) => anker),
+    );
+  });
+
   it('der Katalog folgt der Reihenfolge aus Req 6.1 und design.md', () => {
     const reihenfolge = SOLL.map((soll) => soll.anker);
     const positionen = HILFE_KATALOG.map((eintrag) => reihenfolge.indexOf(eintrag.anker));
@@ -185,10 +419,22 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
       }
     }
 
-    expect(lesen('public/anleitung/erfassen-dateien.md')).toContain('«Geschäftsjahr» aus dem Rechnungs- oder Belegdatum');
-    expect(lesen('public/anleitung/eingangskorb-bestaetigen.md')).toContain('nicht aus dem Eingangsdatum');
+    expect(lesen('public/anleitung/erfassen-dateien.md')).toContain(
+      '«Geschäftsjahr» aus dem Rechnungs- oder Belegdatum',
+    );
+    expect(lesen('public/anleitung/eingangskorb-bestaetigen.md')).toContain(
+      'nicht aus dem Eingangsdatum',
+    );
+    expect(lesen('public/anleitung/eingangskorb.md')).toContain('«aus QR-Rechnung» gekennzeichnet');
     expect(lesen('public/anleitung/steuer.md')).toContain('mit einer «Begründung» ändern');
     expect(lesen('public/anleitung/stapel.md')).toContain('höchstens 24 MiB');
+  });
+
+  it('beschreibt die Einschränkungen von Steuerbewertung und Scan-Eingang', () => {
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain('Ein Freitextfeld gibt es hier nicht.');
+    for (const anker of ['erfassen', 'erfassen-trennblaetter', 'stapel']) {
+      expect(lesen(`public/anleitung/${anker}.md`), anker).toContain('beim Start noch nicht in Gebrauch');
+    }
   });
 
   it('verwendet für die Startseiten-Anleitung die tatsächlichen Beschriftungen', () => {
@@ -222,14 +468,18 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
   });
 
   it('nennt in keiner Anleitungsdatei interne Rechtecodes', () => {
-    for (const name of fs.readdirSync('public/anleitung').filter((datei) => datei.endsWith('.md'))) {
+    for (const name of fs
+      .readdirSync('public/anleitung')
+      .filter((datei) => datei.endsWith('.md'))) {
       expect(lesen(`public/anleitung/${name}`), name).not.toMatch(/\bA[0-9]{1,2}\b/);
     }
   });
 
   it('beschreibt Wissen in Suche und Chat nur in eigenen Abschnitten mit Bedingung A15 (Spec 04, Req 22.5)', () => {
     for (const anker of ['suche', 'chat']) {
-      expect(lesen(`public/anleitung/${anker}.md`), anker).not.toMatch(/wissen|analyse vorschlagen/i);
+      expect(lesen(`public/anleitung/${anker}.md`), anker).not.toMatch(
+        /wissen|analyse vorschlagen/i,
+      );
     }
     for (const anker of ['suche-wissen', 'chat-wissen']) {
       expect(hilfeEintrag(anker)?.bedingung?.eine, anker).toEqual(['A15']);
@@ -239,11 +489,16 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
 
   it('verweist nur auf Abschnitte, die jeder sieht, der den verweisenden Abschnitt sieht (Req 6.2, 6.3)', () => {
     for (const eintrag of HILFE_KATALOG) {
-      const { teile } = anleitungMarkdown(lesen(`public${eintrag.datei}`), { istAppPfad: (pfad) => istAppPfad(pfad, routes) });
+      const { teile } = anleitungMarkdown(lesen(`public${eintrag.datei}`), {
+        istAppPfad: (pfad) => istAppPfad(pfad, routes),
+      });
       for (const ziel of verweise(teile)) {
         for (const rolle of SICHTEN) {
           if (sichtbar(eintrag, rolle)) {
-            expect(sichtbar(hilfeEintrag(ziel)!, rolle), `${eintrag.anker} → ${ziel}, ${rolle ?? 'abgemeldet'}`).toBe(true);
+            expect(
+              sichtbar(hilfeEintrag(ziel)!, rolle),
+              `${eintrag.anker} → ${ziel}, ${rolle ?? 'abgemeldet'}`,
+            ).toBe(true);
           }
         }
       }
@@ -264,15 +519,23 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(jahresexportSteuer).toContain('Nur Inhaberinnen und Inhaber können ein Steuerjahr');
     expect(jahresexportSteuer).toContain('Bedienfläche zum Erteilen oder Widerrufen');
     expect(jahresexportSteuer).toContain('mit aktiver Freigabe für das betreffende Jahr');
-    expect(jahresexportSteuer).toContain('ausschliesslich Dokumente, die der Treuhänder sehen darf');
+    expect(jahresexportSteuer).toContain(
+      'ausschliesslich Dokumente, die der Treuhänder sehen darf',
+    );
     expect(jahresexportSteuer).toContain('Steuerjahr vom 01.01. bis zum 31.12.');
     expect(jahresexportSteuer).toContain('bestätigte Markierung für dieses Steuerjahr');
     expect(jahresexportSteuer).toContain('keine Steuerübersicht und keine PDF-Steuermappe');
     expect(lesen('public/anleitung/jahresexport.md')).toContain('nur eigene Jahresexporte');
-    expect(lesen('public/anleitung/jahresexport.md')).toContain('nur Dokumente, die der Treuhänder auch sonst sehen darf');
+    expect(lesen('public/anleitung/jahresexport.md')).toContain(
+      'nur Dokumente, die der Treuhänder auch sonst sehen darf',
+    );
     expect(lesen('public/anleitung/jahresexport-steuer.md')).toContain('keine Steuerberatung');
-    expect(lesen('public/anleitung/chat-steuer.md')).toContain('nicht im Gesprächsverlauf gespeichert');
-    expect(lesen('public/anleitung/chat-steuer.md')).toContain('nur Fragen zu Jahren mit aktiver Jahresfreigabe');
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain(
+      'nicht im Gesprächsverlauf gespeichert',
+    );
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain(
+      'nur Fragen zu Jahren mit aktiver Jahresfreigabe',
+    );
     expect(lesen('public/anleitung/chat-steuer.md')).toContain('keine Steuerberatung');
     expect(sichtbar(chat, 'inhaber')).toBe(true);
     expect(sichtbar(chat, 'treuhaender')).toBe(true);
@@ -280,6 +543,18 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
 
   it('beschreibt den vorhandenen Kategorieneditor und kennzeichnet ausstehende Steuerbedienwege', () => {
     const text = lesen('public/anleitung/verwaltung-steuer.md');
+    const kategorienEintrag = hilfeEintrag('verwaltung-steuerkategorien')!;
+    expect(kategorienEintrag.titel).toBe('Steuerfunktion und Kategorien');
+    expect(kategorienEintrag.pfade).toContain('/verwaltung/einstellungen');
+    expect(lesen('public/anleitung/steuer.md').replace(/\s+/g, ' ')).toContain(
+      'Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst wurde',
+    );
+    expect(text).toContain(
+      'Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst wurde',
+    );
+    expect(lesen('public/anleitung/verwaltung-steuerkategorien.md')).toContain(
+      'Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst wurde',
+    );
     expect(text).toContain('«Steuerfunktion für diesen Mandanten aktivieren»');
     expect(text).toContain('«Steuerkonfiguration speichern»');
     expect(text).toContain('Private Kategorien sind nur für Privatmandanten zulässig');
@@ -290,23 +565,38 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(kategorien).toContain('im Feld «Stabiler Code»');
     expect(text).not.toContain('Platzhalter: Bildschirmbezug für den Steuerschalter');
     expect(text).not.toContain('Platzhalter: Bildschirmbezug für die Pflege');
-    expect(text).toContain('Die Steuerübersicht ist derzeit nur für Inhaberinnen und Inhaber verfügbar');
-    expect(text).toContain('Inhaberinnen und Inhaber können CSV und XLSX über die Schnittstelle direkt herunterladen');
+    expect(text).toContain(
+      'Die Steuerübersicht ist derzeit nur für Inhaberinnen und Inhaber verfügbar',
+    );
+    expect(text).toContain(
+      'Inhaberinnen und Inhaber können CSV und XLSX über die Schnittstelle direkt herunterladen',
+    );
     expect(text).toContain('wird nicht im Archiv abgelegt');
     expect(text).toContain('Eine Export-Bedienfläche in der App gibt es noch nicht');
     expect(text).toContain('«KI-Steuervorschläge erstellen»');
     expect(text).toContain('ohne Auswahl wird keine bestätigt');
-    expect(text).toContain('Eine freie Bedienfläche zum manuellen Anlegen oder Ändern einzelner Markierungen ist noch nicht vorhanden');
+    expect(text).toContain(
+      'Eine freie Bedienfläche zum manuellen Anlegen oder Ändern einzelner Markierungen ist noch nicht vorhanden',
+    );
     expect(text).toContain('PDF-Steuermappe anfordern');
-    expect(text).toContain('Jahresfreigaben für Treuhänder dürfen nur Inhaberinnen und Inhaber erteilen oder widerrufen');
+    expect(text).toContain(
+      'Jahresfreigaben für Treuhänder dürfen nur Inhaberinnen und Inhaber erteilen oder widerrufen',
+    );
     expect(text).toContain('Eine Bedienfläche für diese Aktion gibt es derzeit nicht');
     const uebersicht = lesen('public/anleitung/steuer.md');
     expect(uebersicht).toContain('Übersicht derzeit nur Inhaberinnen und Inhabern zur Verfügung');
-    expect(uebersicht).toContain('Inhaberinnen und Inhaber können bis zu 100 Markierungen auswählen');
+    expect(uebersicht).toContain(
+      'Inhaberinnen und Inhaber können bis zu 100 Markierungen auswählen',
+    );
     expect(uebersicht).toContain('CSV und XLSX über die Schnittstelle direkt herunterladen');
     expect(uebersicht).toContain('nicht als Datei im Archiv abgelegt');
     expect(uebersicht).toContain('Als Inhaberin oder Inhaber können Sie unter «PDF-Steuermappe»');
-    for (const aktion of ['PDF-Steuermappe', 'Mappe anfordern', 'Status aktualisieren', 'Mappe herunterladen']) {
+    for (const aktion of [
+      'PDF-Steuermappe',
+      'Mappe anfordern',
+      'Status aktualisieren',
+      'Mappe herunterladen',
+    ]) {
       expect(uebersicht).toContain(`«${aktion}»`);
     }
     expect(uebersicht).toContain('24 Stunden');
@@ -317,8 +607,12 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(uebersicht).toContain('Monatsbudget');
     expect(uebersicht).not.toContain('PDF-Mappe folgt');
     expect(lesen('public/anleitung/jahresexport-steuer.md')).not.toContain('folgen.');
-    expect(lesen('public/anleitung/chat-steuer.md')).toContain('Wird das Steuerwerkzeug eingesetzt');
-    expect(lesen('public/anleitung/chat-steuer.md')).toContain('Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain(
+      'Wird das Steuerwerkzeug eingesetzt',
+    );
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain(
+      'Ihre Bewertung wird ohne Frage und Antwort gespeichert.',
+    );
   });
 
   it('zeigt die Markierung einer Wissensquelle nur Rollen mit diesem Recht', () => {

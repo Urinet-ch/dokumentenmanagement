@@ -23,7 +23,12 @@ class MockZustand:
     }
     api_status = 401
     health_body = b'{"status":"UP","checks":[]}'
+    operational_status = 404
+    startseite_body = b"<html>mock</html>"
+    unbekannt_status = 404
     unbekannt_body = b"not found"
+    unbekannt_api_status = 401
+    unbekannt_api_body = b"unauthorized"
     http_redirect_scheme = "https"
     requests = []
 
@@ -39,12 +44,35 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         MockZustand.requests.append(("GET", self.path, self.server.server_port))
         if self.path == "/" and isinstance(self.server, _HttpsServer):
-            self._antwort(200, b"<html>mock</html>", MockZustand.security_headers)
+            self._antwort(200, MockZustand.startseite_body, MockZustand.security_headers)
         elif self.path == "/api/v1/benutzer":
             body = b'{"marker":"sensitive-response"}'
             self._antwort(MockZustand.api_status, body, MockZustand.security_headers)
+        elif self.path == "/api/v1/__rauchtest-unbekannt__":
+            self._antwort(
+                MockZustand.unbekannt_api_status,
+                MockZustand.unbekannt_api_body,
+                MockZustand.security_headers,
+            )
         elif self.path == "/q/health/live":
             self._antwort(200, MockZustand.health_body, MockZustand.security_headers)
+        elif self.path in {
+            "/q/health",
+            "/q/health/",
+            "/q/health/ready",
+            "/q/health/started",
+            "/q/health/well",
+            "/q/health/group/detail",
+            "/q/metrics",
+            "/q/openapi",
+            "/q/swagger-ui",
+            "/q/swagger-ui/",
+        }:
+            self._antwort(
+                MockZustand.operational_status,
+                b"restricted response",
+                MockZustand.security_headers,
+            )
         elif isinstance(self.server, _HttpServer):
             location = (
                 f"{MockZustand.http_redirect_scheme}://localhost:"
@@ -56,7 +84,11 @@ class _Handler(BaseHTTPRequestHandler):
                 {"Location": location},
             )
         else:
-            self._antwort(404, MockZustand.unbekannt_body, MockZustand.security_headers)
+            self._antwort(
+                MockZustand.unbekannt_status,
+                MockZustand.unbekannt_body,
+                MockZustand.security_headers,
+            )
 
     def _antwort(self, status, body, headers):
         self.send_response(status)
@@ -161,7 +193,12 @@ class RauchtestGoTest(unittest.TestCase):
         }
         MockZustand.api_status = 401
         MockZustand.health_body = b'{"status":"UP","checks":[]}'
+        MockZustand.operational_status = 404
+        MockZustand.startseite_body = b"<html>mock</html>"
+        MockZustand.unbekannt_status = 404
         MockZustand.unbekannt_body = b"not found"
+        MockZustand.unbekannt_api_status = 401
+        MockZustand.unbekannt_api_body = b"unauthorized"
         MockZustand.http_redirect_scheme = "https"
         MockZustand.requests = []
 
@@ -192,6 +229,7 @@ class RauchtestGoTest(unittest.TestCase):
             "Anfragegrenze",
             "Health ohne Anmeldung",
             "Unbekannter Pfad",
+            "Unbekannter API-Pfad",
             "HTTP→HTTPS",
         ):
             self.assertIn(f"OK {pruefung}", ausgabe)
@@ -204,10 +242,26 @@ class RauchtestGoTest(unittest.TestCase):
             if port == MockZustand.tls_port
         ]
         self.assertEqual(
-            ["/", "/api/v1/benutzer", "/q/health/live", "/__rauchtest-unbekannt__"],
+            [
+                "/",
+                "/api/v1/benutzer",
+                "/q/health/live",
+                "/q/health",
+                "/q/health/",
+                "/q/health/ready",
+                "/q/health/started",
+                "/q/health/well",
+                "/q/health/group/detail",
+                "/q/metrics",
+                "/q/openapi",
+                "/q/swagger-ui",
+                "/q/swagger-ui/",
+                "/__rauchtest-unbekannt__",
+                "/api/v1/__rauchtest-unbekannt__",
+            ],
             tls_pfade,
         )
-        self.assertEqual(5, len(MockZustand.requests))
+        self.assertEqual(16, len(MockZustand.requests))
         http_anfragen = [
             request
             for request in MockZustand.requests
@@ -267,7 +321,90 @@ class RauchtestGoTest(unittest.TestCase):
         self.assertNotIn("File.java", ausgabe)
         self.assertNotIn("IllegalStateException", ausgabe)
 
+    def test_unbekannte_seite_akzeptiert_startseite_oder_404(self):
+        for status, body in ((200, b"<html>mock</html>"), (404, b"not found")):
+            with self.subTest(status=status):
+                MockZustand.unbekannt_status = status
+                MockZustand.unbekannt_body = body
+                code, ausgabe = self._laufen_lassen()
+                self.assertEqual(0, code, ausgabe)
+                self.assertIn("OK Unbekannter Pfad", ausgabe)
+                self.assertNotIn(body.decode(), ausgabe)
+
+    def test_unbekannte_seite_lehnt_anderen_inhalt_ab(self):
+        MockZustand.unbekannt_status = 200
+        MockZustand.unbekannt_body = b"anderer inhalt"
+        code, ausgabe = self._laufen_lassen()
+        self.assertEqual(1, code)
+        self.assertIn("FEHLER Unbekannter Pfad", ausgabe)
+        self.assertNotIn("anderer inhalt", ausgabe)
+
+    def test_unbekannte_seite_lehnt_startseite_mit_stacktrace_ab(self):
+        MockZustand.startseite_body = b"Stacktrace: internal"
+        MockZustand.unbekannt_status = 200
+        MockZustand.unbekannt_body = MockZustand.startseite_body
+        code, ausgabe = self._laufen_lassen()
+        self.assertEqual(1, code)
+        self.assertIn("FEHLER Unbekannter Pfad", ausgabe)
+        self.assertNotIn("Stacktrace: internal", ausgabe)
+
+    def test_unbekannter_api_pfad_akzeptiert_nur_geschuetzte_antworten(self):
+        for status in (401, 403, 404):
+            with self.subTest(status=status):
+                MockZustand.unbekannt_api_status = status
+                code, ausgabe = self._laufen_lassen()
+                self.assertEqual(0, code, ausgabe)
+                self.assertIn("OK Unbekannter API-Pfad", ausgabe)
+
+    def test_unbekannter_api_pfad_lehnt_startseite_ab(self):
+        for status in (200, 401):
+            with self.subTest(status=status):
+                MockZustand.unbekannt_api_status = status
+                MockZustand.unbekannt_api_body = MockZustand.startseite_body
+                code, ausgabe = self._laufen_lassen()
+                self.assertEqual(1, code)
+                self.assertIn("FEHLER Unbekannter API-Pfad", ausgabe)
+                self.assertNotIn("<html>mock</html>", ausgabe)
+
+    def test_unbekannter_api_pfad_lehnt_stacktrace_ab(self):
+        MockZustand.unbekannt_api_body = b"Stacktrace: internal"
+        code, ausgabe = self._laufen_lassen()
+        self.assertEqual(1, code)
+        self.assertIn("FEHLER Unbekannter API-Pfad", ausgabe)
+        self.assertNotIn("Stacktrace: internal", ausgabe)
+
+    def test_unvollstaendige_antworten_sind_nicht_vergleichbar(self):
+        MockZustand.startseite_body = b"x" * (rauchtest_go.MAX_FEHLER_BYTES + 1)
+        MockZustand.unbekannt_status = 200
+        MockZustand.unbekannt_body = b"x" * rauchtest_go.MAX_FEHLER_BYTES
+        code, ausgabe = self._laufen_lassen()
+        self.assertEqual(1, code)
+        self.assertIn("FEHLER Unbekannter Pfad", ausgabe)
+        self.assertIn("FEHLER Unbekannter API-Pfad", ausgabe)
+
+    def test_lehnt_oeffentliche_betriebsendpunkte_ab(self):
+        MockZustand.operational_status = 200
+
+        code, ausgabe = self._laufen_lassen()
+
+        self.assertEqual(1, code)
+        for path in (
+            "/q/health",
+            "/q/health/",
+            "/q/health/ready",
+            "/q/health/started",
+            "/q/health/well",
+            "/q/health/group/detail",
+            "/q/metrics",
+            "/q/openapi",
+            "/q/swagger-ui",
+            "/q/swagger-ui/",
+        ):
+            self.assertIn(f"FEHLER Betriebs-Endpunkt {path}", ausgabe)
+
     def test_rate_limit_wird_aus_compose_ohne_lasttest_geprueft(self):
+        vorher = self.compose_datei.read_text(encoding="utf-8")
+        self.addCleanup(self.compose_datei.write_text, vorher, encoding="utf-8")
         self.compose_datei.write_text(
             "\n".join(
                 (

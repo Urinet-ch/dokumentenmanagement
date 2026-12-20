@@ -95,10 +95,12 @@ public class ManifestAbgleich implements ManifestVergleich {
 
     /** Liest den Bestand nur aus der Datenbank und nicht aus dem Manifest in der Ablage. */
     @Override
-    public Map<Eintrag, String> bestand(MandantCode mandant, Fenster fenster) {
-        return kontext.mit(mandant, () -> speichern.eintraege(fenster.von().orElse(null), fenster.bis())).stream()
+    public Map<Eintrag, ManifestVergleich.Bestand> bestand(MandantCode mandant, Fenster fenster) {
+        return kontext.mit(mandant,
+                        () -> speichern.bestandsdateien(fenster.von().orElse(null), fenster.bis())).stream()
                 .collect(java.util.stream.Collectors.toUnmodifiableMap(
-                        e -> new Eintrag(e.dokument(), e.variante(), e.nr()), ManifestEintrag::sha256));
+                        e -> new Eintrag(e.eintrag().dokument(), e.eintrag().variante(), e.eintrag().nr()),
+                        e -> new ManifestVergleich.Bestand(e.eintrag().sha256(), e.s3Schluessel())));
     }
 
     @Override

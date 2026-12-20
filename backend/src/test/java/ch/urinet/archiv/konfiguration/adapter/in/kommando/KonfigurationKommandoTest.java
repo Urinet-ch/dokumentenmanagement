@@ -1,5 +1,6 @@
 package ch.urinet.archiv.konfiguration.adapter.in.kommando;
 
+import io.quarkus.runtime.LaunchMode;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -7,6 +8,15 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class KonfigurationKommandoTest {
+
+    @Test
+    void lokalesProfilGiltNurAusserhalbProdUndGepacktemArtefakt() {
+        assertThat(KonfigurationKommando.lokalAktiv(List.of("lokal"), LaunchMode.DEVELOPMENT)).isTrue();
+        assertThat(KonfigurationKommando.lokalAktiv(List.of("lokal", "prod"), LaunchMode.DEVELOPMENT)).isFalse();
+        assertThat(KonfigurationKommando.lokalAktiv(List.of("lokal"), LaunchMode.NORMAL)).isFalse();
+        assertThat(KonfigurationKommando.lokalAktiv(List.of("dev"), LaunchMode.DEVELOPMENT)).isFalse();
+        assertThat(KonfigurationKommando.lokalAktiv(List.of("test"), LaunchMode.TEST)).isFalse();
+    }
 
     @Test
     void einspielenVerlangtWerUndGrund() {
@@ -56,6 +66,12 @@ class KonfigurationKommandoTest {
         assertThat(KonfigurationKommando.lesen(List.of("ki-freigeben", "vhf-gsk", "--wer", "Fabian"))).isEmpty();
         assertThat(KonfigurationKommando.lesen(List.of("ki-freigeben", "vhf-gsk",
                 "--wer", "Fabian", "--abnahme", " "))).isEmpty();
+        assertThat(KonfigurationKommando.lesen(List.of("ki-freigeben", "vhf-gsk", "--wer", "Test",
+                "--abnahme", "auswertung", "--angenommen", "zusatz.feld,klassifikationen.fachgebiet")))
+                .isPresent().get().satisfies(gelesen -> assertThat(gelesen.angenommen())
+                        .isEqualTo("zusatz.feld,klassifikationen.fachgebiet"));
+        assertThat(KonfigurationKommando.lesen(List.of("ki-freigeben", "vhf-gsk", "--wer", "Test",
+                "--abnahme", "auswertung", "--angenommen", "feld,"))).isEmpty();
     }
 
     @Test

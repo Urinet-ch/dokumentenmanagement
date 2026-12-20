@@ -18,12 +18,18 @@ public class ApiTokenAttrappeBeimStart {
     @ConfigProperty(name = "archiv.rolle")
     String rollen;
 
+    @ConfigProperty(name = SecretPruefung.KOMMANDO_API_TOKEN_AKTIV, defaultValue = "true")
+    boolean kommandoApiTokenAktiv;
+
     void beimStart(@Observes StartupEvent start, ApiTokenPruefung pruefung) {
-        boolean tokenRolle = Arrays.stream(rollen.split(",")).map(String::trim)
-                .anyMatch(rolle -> rolle.equals("api") || rolle.equals("kommando"));
-        if (!tokenRolle) {
-            return;
+        if (tokenRolle(rollen, kommandoApiTokenAktiv)) {
+            pruefung.attrappeBerechnen();
         }
-        pruefung.attrappeBerechnen();
+    }
+
+    static boolean tokenRolle(String rollen, boolean kommandoApiTokenAktiv) {
+        return Arrays.stream(rollen.split(",")).map(String::trim)
+                .anyMatch(rolle -> rolle.equals("api")
+                        || (rolle.equals("kommando") && kommandoApiTokenAktiv));
     }
 }

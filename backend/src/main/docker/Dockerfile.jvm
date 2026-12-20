@@ -28,7 +28,8 @@ RUN set -eu; \
 RUN groupadd --system --gid 10001 archiv && useradd --system --uid 10001 --gid archiv --no-create-home archiv
 # Arbeitsverzeichnis (archiv.arbeit.verzeichnis): Mountpunkt des Volumes archiv_arbeit; ein neues, leeres Volume übernimmt
 # Besitzer und Rechte von hier. Kein VOLUME-Befehl, das Volume legt nur compose.yml an.
-RUN install -d -o 10001 -g 10001 -m 700 /var/lib/archiv/arbeit /var/lib/archiv/arbeit/ocr /work
+RUN install -d -o 10001 -g 10001 -m 700 /var/lib/archiv/arbeit /var/lib/archiv/arbeit/ocr \
+    /var/lib/archiv/arbeit/restore-sammlung /work
 USER 10001
 ENTRYPOINT ["tini", "-s", "--"]
 

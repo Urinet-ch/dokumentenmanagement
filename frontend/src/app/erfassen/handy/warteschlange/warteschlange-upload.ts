@@ -24,7 +24,7 @@ export class WarteschlangeUpload {
     );
     try {
       const quelle = this.dokumente.apiV1DokumentePost(
-        originale, arbeitsfassungen, true, undefined, undefined, undefined, undefined, undefined, 'events', true,
+        originale, arbeitsfassungen, true, undefined, undefined, undefined, undefined, undefined, undefined, 'events', true,
         { context: new HttpContext().set(MIT_UPLOAD_FORTSCHRITT, true) },
       ).pipe(
         map(uploadEreignis),

@@ -24,6 +24,7 @@ import ch.urinet.archiv.dokument.domain.KiSicherheit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.SteuerVorschlagFilter;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.VorschlagAntwortFilter;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
@@ -178,6 +179,9 @@ public class DokumentResource {
             List<String> tags,
             @Schema(nullable = true, type = SchemaType.OBJECT, description = "Werte nach Klassifikations-Code")
             Map<String, List<String>> klassifikationen,
+            @Schema(nullable = true, type = SchemaType.OBJECT, description = "Ausdrückliche Probe-Bewertung je "
+                    + "vorgeschlagenem Feld: UNVERAENDERT, KORRIGIERT oder NICHT_ANWENDBAR")
+            Map<String, ch.urinet.archiv.ki.domain.KiProbelauf.Bewertung> probeBewertungen,
             @Schema(nullable = true, enumeration = {"NORMAL", "INTERN", "PERSONAL"},
                     description = "Fehlt sie, gilt die Standardvertraulichkeit der Art") String vertraulichkeit,
             @Schema(nullable = true) String personBenutzer,
@@ -208,7 +212,7 @@ public class DokumentResource {
             return new Bestaetigung(art, titel, datum, partnerId, projekt, tags, vertraulichkeit, personBenutzer,
                     geschaeftsjahr, belegnummer, richtung, betrag, waehrung, faelligkeit, qrReferenz, konto, gueltigAb,
                     gueltigBis, kuendigungsfrist, naechsteFrist, ohnePdfa, fristAbgelaufenAkzeptiert,
-                    DokumentResource.klassifikationen(klassifikationen));
+                    DokumentResource.klassifikationen(klassifikationen), probeBewertungen);
         }
     }
 
@@ -334,6 +338,8 @@ public class DokumentResource {
             @Schema(nullable = true, type = SchemaType.OBJECT,
                     description = "Metadaten-Vorschlag der KI; nur im Eingangskorb, sonst null (Req 8.1)")
             JsonNode vorschlag,
+            @Schema(nullable = true, description = "Zu bewertende Felder eines Probelaufvorschlags")
+            List<String> probeFelder,
             @Schema(required = true, description = "Felder des Vorschlags unter der Schwelle archiv.ki.schwelle "
                     + "(«bitte prüfen»); nur im Eingangskorb, sonst leer (Req 7.6)")
             List<String> unsicher,
@@ -359,7 +365,9 @@ public class DokumentResource {
             @Schema(nullable = true, description = "Erste Seite im Stapel-Original") Integer stapelVon,
             @Schema(nullable = true, description = "Letzte Seite im Stapel-Original") Integer stapelBis,
             @Schema(required = true, description = "Scanqualitätsvermerke; nur im Eingangskorb")
-            List<SeitenvermerkDto> seitenvermerke) {
+            List<SeitenvermerkDto> seitenvermerke,
+            @Schema(nullable = true, description = "Modell eines lokal vorbereiteten Vorschlags")
+            String lokalesModell) {
     }
 
     @Schema(name = "DokumentSeitenvermerk")
@@ -806,23 +814,32 @@ public class DokumentResource {
                            List<Fassung> fassungen, Map<String, List<String>> klassifikationen,
                            List<String> klassifikationenUngueltig, List<WissensseitenVerweisDto> wissensseiten) {
         return dto(d, benutzer, json, warnungen, schwelle, fassungen, klassifikationen, klassifikationenUngueltig,
-                wissensseiten, List.of());
+                wissensseiten, List.of(), null);
     }
 
     static DokumentDto dtoImEingangskorb(Dokument d, Benutzer benutzer, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
                                          Map<String, List<String>> klassifikationen,
                                          List<String> klassifikationenUngueltig,
                                          List<Scanqualitaet.Vermerk> seitenvermerke) {
+        return dtoImEingangskorb(d, benutzer, json, warnungen, schwelle, klassifikationen,
+                klassifikationenUngueltig, seitenvermerke, null);
+    }
+
+    static DokumentDto dtoImEingangskorb(Dokument d, Benutzer benutzer, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
+                                         Map<String, List<String>> klassifikationen,
+                                         List<String> klassifikationenUngueltig,
+                                         List<Scanqualitaet.Vermerk> seitenvermerke, List<String> probeFelder) {
         return dto(d, benutzer, json, warnungen, schwelle, List.of(), klassifikationen, klassifikationenUngueltig,
-                null, seitenvermerke);
+                null, seitenvermerke, probeFelder);
     }
 
     private static DokumentDto dto(Dokument d, Benutzer benutzer, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
                            List<Fassung> fassungen, Map<String, List<String>> klassifikationen,
                            List<String> klassifikationenUngueltig, List<WissensseitenVerweisDto> wissensseiten,
-                           List<Scanqualitaet.Vermerk> seitenvermerke) {
+                           List<Scanqualitaet.Vermerk> seitenvermerke, List<String> probeFelder) {
         boolean eingangskorb = DokumentStatus.EINGANGSKORB_STATUS.contains(d.status());
-        JsonNode vorschlag = eingangskorb ? lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json) : null;
+        JsonNode vorschlag = eingangskorb
+                ? VorschlagAntwortFilter.ohneQrCode(lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json)) : null;
         JsonNode sicherheit = eingangskorb ? lesenJson(d, d.kiSicherheit(), "ki_sicherheit", json) : null;
         if (!Rechtematrix.ergebnis(benutzer.rolle(), Aktion.A31).zugaenglich()
                 || !Rechtematrix.ergebnis(benutzer.rolle(), Aktion.A7).zugaenglich()) {
@@ -836,11 +853,12 @@ public class DokumentResource {
                 d.wirksameVertraulichkeit(), d.status().name(), d.bestaetigt(), d.geschaeftsjahr(), d.aufbewahrenBis(),
                 d.sperreBis(), d.fristAbgelaufen(), lesenJson(d, d.zusatz(), "zusatz", json), d.version(),
                 warnungen.stream().map(WarnungDto::aus).toList(), d.fehler(), d.pdfaFehlt(), d.seiten(),
-                d.partnerId(), d.partnerName(), vorschlag, unsicher, d.projekt(), d.personBenutzer(), d.dateiname(),
+                d.partnerId(), d.partnerName(), vorschlag, probeFelder, unsicher, d.projekt(), d.personBenutzer(), d.dateiname(),
                 FinanzDto.aus(d.finanz()), VertragDto.aus(d.vertrag()),
                 fassungen.stream().map(VersionDto::aus).toList(), klassifikationen, klassifikationenUngueltig,
                 wissensseiten, d.stapelId(), d.stapelVon(), d.stapelBis(), seitenvermerke.stream()
-                        .map(v -> new SeitenvermerkDto(v.seite(), v.grund().name(), v.wert())).toList());
+                        .map(v -> new SeitenvermerkDto(v.seite(), v.grund().name(), v.wert())).toList(),
+                d.lokalesModell());
     }
 
     static Map<String, List<String>> klassifikationen(Map<String, List<String>> eingabe) {
@@ -869,7 +887,7 @@ public class DokumentResource {
         Set<String> vorgeschlagen = new HashSet<>();
         if (vorschlag != null && vorschlag.isObject()) {
             vorschlag.properties().forEach(feld -> {
-                if (!Set.of(SICHERHEIT, "herkunft", "bittePruefen").contains(feld.getKey())
+                if (!Set.of(SICHERHEIT, "herkunft", "bittePruefen", "qr", "qrCode").contains(feld.getKey())
                         && !feld.getValue().isNull()) {
                     vorgeschlagen.add(feld.getKey());
                 }
@@ -893,7 +911,7 @@ public class DokumentResource {
         return List.copyOf(unsicher);
     }
 
-    private static JsonNode lesenJson(Dokument d, String wert, String spalte, ObjectMapper json) {
+    static JsonNode lesenJson(Dokument d, String wert, String spalte, ObjectMapper json) {
         if (wert == null) {
             return null;
         }

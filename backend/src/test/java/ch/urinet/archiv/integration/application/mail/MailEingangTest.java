@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,6 +42,85 @@ class MailEingangTest {
     void abrufgrenzeDarfDieVorgeseheneNachrichtenmengeNichtUeberschreiten() {
         assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
                 null, post, 51)).hasMessageContaining("zwischen 1 und 50");
+    }
+
+    @Test
+    void einTaktRuftNachDenMandantenAuchDasSammelpostfachAb() {
+        int[] aufrufe = {0};
+        SammelpostfachAbruf sammelpostfach = new SammelpostfachAbruf(
+                null, null, null, null, null, null, null, null, 50) {
+            @Override
+            public void abrufen() {
+                aufrufe[0]++;
+            }
+        };
+        MailEingang mitSammelpostfach = new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, null, sammelpostfach, post, 50);
+
+        mitSammelpostfach.abrufen();
+
+        assertThat(aufrufe[0]).isEqualTo(1);
+    }
+
+    @Test
+    void zweiMandantenUndSammelpostfachMeldenIhreWiederholtenNachrichtenfehlerGetrennt() {
+        MandantCode vhf = new MandantCode("vhf-gsk");
+        Register register = new Register() {
+            @Override
+            public boolean existiert(MandantCode code) {
+                return code.equals(URINET) || code.equals(vhf);
+            }
+
+            @Override
+            public List<Mandant> aktive() {
+                return List.of(
+                        new Mandant(URINET, "UriNet", URINET.schema(), "b", Geschaeftsjahresende.STANDARD, true),
+                        new Mandant(vhf, "VHF-GSK", vhf.schema(), "b", Geschaeftsjahresende.STANDARD, true));
+            }
+        };
+        Map<MandantCode, MailKonfigurationPort.Einstellung> einstellungen = Map.of(
+                URINET, new MailKonfigurationPort.Einstellung(
+                        new Postfach("imap-one.invalid", 993, "one@example.invalid"),
+                        "enc[integration_mail.passwort:urinet]one".getBytes(),
+                        Zulassungsliste.aus(List.of("one@example.invalid")), true),
+                vhf, new MailKonfigurationPort.Einstellung(
+                        new Postfach("imap-two.invalid", 993, "two@example.invalid"),
+                        ("enc[integration_mail.passwort:" + vhf.wert() + "]two").getBytes(),
+                        Zulassungsliste.aus(List.of("two@example.invalid")), true));
+        MailKonfigurationPort mehrere = new MailKonfigurationPort() {
+            @Override public Optional<Einstellung> laden(MandantCode mandant) {
+                return Optional.ofNullable(einstellungen.get(mandant));
+            }
+            @Override public void speichern(MandantCode mandant, Postfach p, byte[] passwort,
+                                             Zulassungsliste zulassung) {
+                throw new UnsupportedOperationException();
+            }
+            @Override public boolean abschalten(MandantCode mandant) {
+                return false;
+            }
+            @Override public int fehlschlagZaehlen(MandantCode mandant) {
+                throw new UnsupportedOperationException();
+            }
+            @Override public void erfolgreich(MandantCode mandant) {
+            }
+        };
+        Post post = new Post();
+        Postfaecher postfaecher = new Postfaecher();
+        postfaecher.abruf = new PostfachPort.Abruf(0, 1, 0, 1);
+        SammelpostfachAbruf sammelpostfach = new SammelpostfachAbruf(
+                null, null, null, null, null, null, null, post, 50) {
+            @Override
+            public void abrufen() {
+                post.sammelpostfachNachrichtenGestoert(1);
+            }
+        };
+        MailEingang eingang = new MailEingang(register, null, mehrere, new Schluessel(), postfaecher,
+                null, null, sammelpostfach, post, 50);
+
+        eingang.abrufen();
+
+        assertThat(post.nachrichtenMeldungen).containsExactly("urinet:1", "vhf-gsk:1");
+        assertThat(post.sammelNachrichtenMeldungen).containsExactly(1);
     }
 
     @Test
@@ -95,6 +175,64 @@ class MailEingangTest {
     }
 
     @Test
+    void srA42601NachrichtenUndAbrufPhasen() {
+        einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
+                List.of("inhaber@example.invalid"));
+        postfach.abruf = new PostfachPort.Abruf(0, 1);
+        eingang.abrufen(URINET);
+        postfach.abruf = new PostfachPort.Abruf(0, 0, 1);
+        eingang.abrufen(URINET);
+        postfach.abruf = new PostfachPort.Abruf(1, 0);
+        eingang.abrufen(URINET);
+        assertThat(post.nachrichtenMeldungen).isEmpty();
+        assertThat(post.meldungen).isEmpty();
+
+        postfach.scheitern = true;
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            eingang.abrufen(URINET);
+        }
+        assertThat(post.meldungen).containsExactly("urinet:6");
+        assertThat(post.nachrichtenMeldungen).isEmpty();
+
+        postfach.scheitern = false;
+        postfach.abruf = new PostfachPort.Abruf(1, 0);
+        eingang.abrufen(URINET);
+        assertThat(konfiguration.fehler).isZero();
+
+        postfach.abruf = new PostfachPort.Abruf(0, 1, 0, 1);
+        eingang.abrufen(URINET);
+        eingang.abrufen(URINET);
+        eingang.abrufen(URINET);
+        assertThat(post.nachrichtenMeldungen).containsExactly("urinet:1");
+
+        postfach.abruf = new PostfachPort.Abruf(1, 0);
+        eingang.abrufen(URINET);
+        postfach.abruf = new PostfachPort.Abruf(0, 1, 0, 1);
+        eingang.abrufen(URINET);
+        assertThat(post.nachrichtenMeldungen).containsExactly("urinet:1", "urinet:1");
+        assertThat(post.meldungen).containsExactly("urinet:6");
+    }
+
+    @Test
+    void nachrichtenmeldungNachUnterbrochenemAbrufNurEinmal() {
+        einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
+                List.of("inhaber@example.invalid"));
+        postfach.abruf = new PostfachPort.Abruf(0, 1);
+        eingang.abrufen(URINET);
+        postfach.scheitern = true;
+        assertThat(eingang.abrufen(URINET)).isEmpty();
+
+        postfach.scheitern = false;
+        postfach.abruf = new PostfachPort.Abruf(0, 1, 0, 1);
+        eingang.abrufen(URINET);
+        eingang.abrufen(URINET);
+        eingang.abrufen(URINET);
+
+        assertThat(post.nachrichtenMeldungen).containsExactly("urinet:1");
+        assertThat(post.meldungen).isEmpty();
+    }
+
+    @Test
     void einPasswortDasNichtZumSchluesselPasstZaehltAlsAusfallUndWirdGemeldet() {
         einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
                 List.of("inhaber@example.invalid"));
@@ -120,7 +258,7 @@ class MailEingangTest {
         assertThat(konfiguration.einstellung).isEmpty();
     }
 
-    private static final class Register implements MandantRegister {
+    private static class Register implements MandantRegister {
         @Override
         public boolean existiert(MandantCode code) {
             return code.equals(URINET);
@@ -203,6 +341,7 @@ class MailEingangTest {
         boolean scheitern;
         String passwort;
         int max;
+        Abruf abruf = new Abruf(0, 0);
 
         @Override
         public Abruf abrufen(Postfach postfach, String passwort, int max, Verarbeiter verarbeiter) {
@@ -212,12 +351,14 @@ class MailEingangTest {
             if (scheitern) {
                 throw new PostfachNichtErreichbar("Anmeldung", new IllegalStateException());
             }
-            return new Abruf(0, 0);
+            return abruf;
         }
     }
 
     private static final class Post implements InhaberBenachrichtigung {
         final List<String> meldungen = new ArrayList<>();
+        final List<String> nachrichtenMeldungen = new ArrayList<>();
+        final List<Integer> sammelNachrichtenMeldungen = new ArrayList<>();
 
         @Override
         public void archivierungGescheitert(MandantCode mandant, UUID dokumentId, UUID fehlerId) {
@@ -245,6 +386,21 @@ class MailEingangTest {
         @Override
         public boolean mailAbrufGestoert(MandantCode mandant, int fehlschlaege) {
             meldungen.add(mandant.wert() + ":" + fehlschlaege);
+            return true;
+        }
+
+        @Override
+        public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
+            nachrichtenMeldungen.add(mandant.wert() + ":" + fehlschlaege);
+            return true;
+        }
+
+        @Override public boolean sammelpostfachGestoert(int fehlschlaege) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override public boolean sammelpostfachNachrichtenGestoert(int fehlschlaege) {
+            sammelNachrichtenMeldungen.add(fehlschlaege);
             return true;
         }
     }

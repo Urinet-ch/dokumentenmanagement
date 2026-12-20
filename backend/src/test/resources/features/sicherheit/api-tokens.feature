@@ -23,6 +23,12 @@ Funktionalität: API-Tokens für Skripte
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 202
     Und kein Logeintrag enthält das Geheimnis eines Tokens
 
+  @req-1.2 @req-2.5
+  Szenario: Das API-Token bleibt an seinen Mandanten gebunden
+    Angenommen für «urinet» gibt es das Token «import» mit Scope «import»
+    Wenn das Token «import» an «/api/v1/dokumente?mandant=vhf-gsk» sendet
+    Dann liegt das zuletzt hochgeladene Dokument des Tokens «import» im Mandanten «urinet» mit Quelle «DRIVE»
+
   @req-2.5
   Szenariogrundriss: Ein Token ausserhalb seines Scopes erhält 403 und wird protokolliert
     Angenommen für «urinet» gibt es das Token «<token>» mit Scope «<token>»
@@ -175,6 +181,20 @@ Funktionalität: API-Tokens für Skripte
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 401
     Wenn «inhaber-urinet» die Tokens auflistet
     Dann enthält die Liste das Token «generator» mit aktiv false, ohne Geheimnis und ohne Hash
+    Und kein Logeintrag enthält das Geheimnis eines Tokens
+
+  @req-2.5
+  Szenario: Ein widerrufenes Import-Token ist nicht mehr verwendbar
+    Angenommen für «urinet» gibt es das Token «import» mit Scope «import»
+    Und für «urinet» gibt es das Token «generator» mit Scope «generator»
+    Wenn das Token «import» an «/api/v1/dokumente» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 202
+    Wenn «inhaber-urinet» das Token «import» widerruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+    Wenn das Token «import» an «/api/v1/dokumente» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 401
+    Wenn das Token «generator» an «/api/v1/dokumente/generator» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 202
     Und kein Logeintrag enthält das Geheimnis eines Tokens
 
   @req-2.5

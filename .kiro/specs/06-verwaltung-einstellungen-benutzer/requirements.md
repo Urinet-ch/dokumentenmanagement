@@ -335,9 +335,11 @@ und nur im Mandanten des Inhabers anfasst, damit ein Fehler oder ein Einbruch in
    der Rechte `realm-admin`, `manage-realm`, `manage-clients`, `manage-identity-providers`, `manage-authorization`,
    `manage-events`, `impersonation` und keine Rolle des Realms `master`. Nachweis: JUnit (`RealmExportTest` prüft Client
    und Rollen, `ExportKeycloak` prüft sie gegen echtes Keycloak).
-3. Das Archiv SOLL die Admin-REST-API nur über das interne Netz erreichen (Adresse `archiv.verwaltung.keycloak.basis-url`,
-   in `prod` `http://kc:8080`); der öffentliche Router von Keycloak SOLL nur `/realms/` und `/resources/` weiterleiten
-   (Spec 01, Plattform und Betrieb). Nachweis: JUnit (`ComposeRoutenTest`-Muster aus Spec 01, Aufgabe 1.9).
+3. Das Archiv SOLL die Admin-REST-API nur über das interne Netz und die interne Adresse erreichen
+   (Konfiguration `archiv.verwaltung.keycloak.basis-url`); der öffentliche Router von Keycloak SOLL nur `/realms/`
+   und `/resources/` weiterleiten (Spec 01, Plattform und Betrieb). Nachweis: JUnit (`ComposeRoutenTest`-Muster aus
+   Spec 01, Aufgabe 1.9). (geändert 19.12.2026, Entscheid Fabian: interne Adresse statt bisheriger Adresse;
+   Grund: Übereinstimmung mit der Compose-Konfiguration.)
 4. Das Archiv SOLL das Geheimnis des Dienstkontos nur als Secret-Datei `keycloak_verwaltung_secret` führen (GitHub-Secret
    `KEYCLOAK_VERWALTUNG_SECRET`; nie im Realm-Export, im Repository, in Umgebungsvariablen, Logs oder Antworten); die
    Startprüfung `SecretPruefung` SOLL die Datei in `prod` für die Laufart `api` und das Admin-Kommando verlangen, sobald die
@@ -353,7 +355,9 @@ und nur im Mandanten des Inhabers anfasst, damit ein Fehler oder ein Einbruch in
    503 `IDENTITAETSDIENST_NICHT_ERREICHBAR` und `Retry-After` antworten; FALLS Keycloak mit einem unerwarteten 4xx
    (insbesondere 401 oder 403 für das Dienstkonto) antwortet, DANN SOLL es mit HTTP 502 `IDENTITAETSDIENST_FEHLER`
    antworten und einen Alarm auslösen (6.7). Antworten und Logs SOLLEN keine Meldungen, Namen oder Werte von
-   Keycloak enthalten, nur Fehler-ID, Klasse und Status. Nachweis: JUnit (`KeycloakAdminAdapterTest`,
+   Keycloak enthalten, nur Fehler-ID, Klasse und Status. Zusätzlich ist im Log eine eigene Kategorie aus einer festen
+   Liste zulässig, die ausschliesslich intern durch Abgleich bekannter Muster bestimmt wird; Texte oder Fragmente der
+   Keycloak-Antwort bleiben ausgeschlossen (Präzisierung 13.12.2026). Nachweis: JUnit (`KeycloakAdminAdapterTest`,
    `ProblemAbbildungTest`).
 7. Das Archiv SOLL mehrstufige Vorgänge (Anlegen, Rolle setzen, Einladung senden) so ausführen, dass entweder alles
    gelingt oder der Zustand vor dem Vorgang wiederhergestellt wird (Kompensation, z. B. den eben angelegten Benutzer
@@ -379,7 +383,8 @@ auffälliger Häufung gewarnt werden, damit ein Missbrauch auffällt.
 1. Das Archiv SOLL die Verwaltung mit folgenden Aktionen im Zugriffsprotokoll festhalten: `BENUTZER_ANLEGEN`,
    `BENUTZER_AENDERN` (mit `details.vorgang` = `SPERREN`, `ENTSPERREN`, `DEAKTIVIEREN`, `REAKTIVIEREN`,
    `ZUGANG_ZURUECKSETZEN`, `EINLADUNG_ERNEUT`, `EMAIL_AENDERN`, `GOOGLE_LOESEN`), `BENUTZER_LOESCHEN`, `ROLLE_ZUWEISEN`,
-   `BENUTZER_ANTRAG` (Vier-Augen, 4.11) und als Systemaktion `BENUTZER_ABWEICHUNG` (Abgleich). Änderungen der
+   `BENUTZER_ANTRAG` (Vier-Augen, 4.11), `BENUTZER_VORGANG_GEKLAERT` (Betreiberklärung, 6.10) und als Systemaktion
+   `BENUTZER_ABWEICHUNG` (Abgleich). Änderungen der
    Einstellungen brauchen keine neue Aktion (`KONFIGURATION_AENDERN`, 2.9); Verweigerungen schreiben `VERWEIGERT`.
    Die Aktionen und Fehlercodes kommen mit der jeweiligen Aufgabe in Spec 01 und in die Enums (`FehlercodeSpecTest`).
 2. Das Archiv SOLL je Eintrag den Akteur (`benutzer` = Keycloak-`sub`, Rolle), die Zeit, die IP und im Feld `details`
@@ -418,6 +423,15 @@ auffälliger Häufung gewarnt werden, damit ein Missbrauch auffällt.
 9. Der Realm SOLL Ereignisse und Admin-Ereignisse (ohne Darstellungen der Objekte) aufzeichnen und 400 Tage aufbewahren
    (Spec 01, design.md «Sicherheit», Aufbewahrung der Ereignisse; vorgeschlagen 18.11.2026, entschieden mit dem Merge
    dieses PR); sie dienen als zweite Spur für den Abgleich nach 6.5. Nachweis: JUnit (`RealmExportTest`).
+10. Ein Betreiber SOLL offene und unklare Verwaltungsvorgänge mit einem Admin-Kommando je Mandant prüfen können,
+    wobei die Ausgabe nur Vorgangs-ID, Phase, Art, Ziel-Kennung und Alter, nie Namen oder E-Mail-Adressen enthält.
+    Das Kommando SOLL eine Sperre nur in Phase `UNKLAR` nach ausdrücklicher Entscheidung `ABGESCHLOSSEN` oder
+    `VERWORFEN` freigeben. Vor der Freigabe SOLL es den Zielbenutzer in Keycloak ausschliesslich lesend prüfen;
+    `VERWORFEN` SOLL abgelehnt werden, solange das protokollierte Ziel noch existiert, und nur bei fehlendem Ziel
+    zulässig sein. Protokolleintrag und Freigabe SOLLEN atomar erfolgen, mit derselben Entscheidung idempotent sein
+    und eine andere Mandantenzuordnung, Vorgangs-ID oder Phase ablehnen. Kein automatischer Ablauf SOLL eine
+    `UNKLAR`-Sperre freigeben. Nachweis: Szenario `@req-6.10` und Integrationstest
+    (`VerwaltungsvorgangKlaerungTest`).
 
 ### Requirement 7: Sicherheit der Verwaltung (ohne Konzept-ID)
 **User Story:** Als Betreiber möchte ich, dass die Verwaltung nicht zum Weg für Rechteausweitung, Übernahme von Konten
@@ -643,3 +657,4 @@ Einführung, «Dieses Gerät» und Abmelden. Die Kopfzeile wird aufgeräumt.
 | Inbetriebnahme, Migration, Tests, Abnahme, Mandantenabbau | 9 |
 | Passkey als Anmeldeweg (iPhone, Mac), Entscheid 21.11.2026 | 10 |
 | Benutzereinstellungen «Mein Konto» (Entscheid 28.11.2026) | 11 |
+| Unklaren Verwaltungsvorgang durch Betreiber klären (Entscheid 14.12.2026) | 6.10 |

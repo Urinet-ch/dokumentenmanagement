@@ -104,9 +104,9 @@ class SicherungRestoreUebungTest {
         boolean quelleAngelegt = false;
         UUID archivId = UUID.randomUUID();
         UUID eingangId = UUID.randomUUID();
-        String archivOriginal = "archiv/2026/" + archivId + "/original.pdf";
+        String archivOriginal = "archiv/2026/" + archivId + "/1-original.pdf";
         String archivPdfa = "archiv/2026/" + archivId + "/pdfa.pdf";
-        String eingangOriginal = "eingang/2026/" + eingangId + "/original.pdf";
+        String eingangOriginal = "eingang/2026/" + eingangId + "/1-original.pdf";
         String eingangPdfa = "eingang/2026/" + eingangId + "/pdfa.pdf";
         String manifest = "manifest/2026-01-01.json";
         byte[] archivOriginalBytes = "synthetisches archiviertes Original".getBytes(StandardCharsets.UTF_8);
@@ -161,9 +161,9 @@ class SicherungRestoreUebungTest {
                     Clock.systemUTC());
             SicherungBucketExport export = new SicherungBucketExport(quellAblage);
             List<SicherungBucketExport.InventarZeile> inventar = new ArrayList<>();
-            export.inventar(mandant, inventar::add);
+            export.inventar(mandant, "lauf-test", inventar::add);
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            export.zuwachs(mandant, ignoriert -> true, bytes);
+            export.zuwachs(mandant, "lauf-test", ignoriert -> true, bytes);
             Path strom = temp.resolve("bucket.bin");
             java.nio.file.Files.write(strom, bytes.toByteArray());
 
@@ -173,7 +173,9 @@ class SicherungRestoreUebungTest {
             Wiederherstellung.Ergebnis ergebnis;
             try (var thread = java.util.concurrent.Executors.newSingleThreadExecutor()) {
                 ergebnis = thread.submit(() -> new Wiederherstellung(wiederherstellungsZiel, Clock.systemUTC(), referenz)
-                        .wiederherstellen(mandant, inventar, strom, false)).get();
+                        .wiederherstellen(mandant, new SicherungBucketExport.InventarPaket(
+                                new SicherungBucketExport.InventarKopf(SicherungBucketExport.INVENTAR_FORMAT,
+                                        mandant.wert(), "lauf-test"), inventar), strom, false)).get();
             }
 
             assertThat(ergebnis.exitCode()).isZero();

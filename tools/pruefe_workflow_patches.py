@@ -145,7 +145,8 @@ def inspect_patches(root: Path) -> list[PatchResult]:
                 results[patch] = PatchResult(
                     patch.name,
                     "Konflikt",
-                    check_conflicts(root, patch, applied, all_paths),
+                    ("Bestandsstand" if initial_state == "conflict"
+                     else check_conflicts(root, patch, applied, all_paths)),
                 )
                 continue
             applied_result = git_apply(cumulative, patch)

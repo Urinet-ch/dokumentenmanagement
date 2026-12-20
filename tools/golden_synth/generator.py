@@ -27,9 +27,15 @@ def heic_verfuegbar() -> bool:
     return importlib.util.find_spec("pillow_heif") is not None
 
 
-def belege(seed: int) -> list[Beleg]:
-    liste = katalog.alle(seed, heic=heic_verfuegbar())
-    erwartung.teile_zu(liste, seed)
+def belege(seed: int, varianten: bool = False, qr_varianten: bool = False) -> list[Beleg]:
+    liste = katalog.alle(seed, heic=heic_verfuegbar(), varianten=varianten, qr_varianten=qr_varianten)
+    if qr_varianten:
+        standard = len(KATEGORIEN) * 10
+        erwartung.teile_zu(liste[:standard], seed)
+        for beleg in liste[standard:]:
+            beleg.teil = "abstimmen"
+    else:
+        erwartung.teile_zu(liste, seed)
     return liste
 
 
@@ -45,10 +51,11 @@ def pruefe_ziel(ziel: Path, golden: Path) -> None:
                          "vom Generator. Leeren Ordner wählen.")
 
 
-def erzeuge(seed: int, ziel: Path, golden: Path | None = None) -> list[Beleg]:
+def erzeuge(seed: int, ziel: Path, golden: Path | None = None, varianten: bool = False,
+            qr_varianten: bool = False) -> list[Beleg]:
     ziel = ziel.expanduser().resolve()
     pruefe_ziel(ziel, (golden or golden_wurzel()).expanduser().resolve())
-    liste = belege(seed)
+    liste = belege(seed, varianten, qr_varianten)
     (ziel / "belege").mkdir(parents=True, exist_ok=True)
     (ziel / MARKER).write_text("Erzeugt von tools/golden_synth. Inhalt wird bei jedem Lauf ersetzt.\n", encoding="utf-8")
     for b in liste:
@@ -59,7 +66,7 @@ def erzeuge(seed: int, ziel: Path, golden: Path | None = None) -> list[Beleg]:
         pdf = b.erzeuge_pdf()
         daten = foto.fotografiere(pdf, b.foto, np.random.default_rng([seed, b.nr])) if b.foto else pdf
         (ziel / b.datei).write_bytes(daten)
-    (ziel / "erwartet.json").write_text(erwartung.als_json(liste, seed), encoding="utf-8")
+    (ziel / "erwartet.json").write_text(erwartung.als_json(liste, seed, varianten), encoding="utf-8")
     return liste
 
 
