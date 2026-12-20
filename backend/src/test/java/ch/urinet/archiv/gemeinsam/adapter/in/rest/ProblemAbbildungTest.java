@@ -81,6 +81,8 @@ class ProblemAbbildungTest {
             assertThat(nichtErreichbar.getHeaderString("Retry-After")).isEqualTo("1");
             assertThat(ueberlastet.getStatus()).isEqualTo(503);
             assertThat(ueberlastet.getHeaderString("Retry-After")).isEqualTo("1");
+            assertThat(registry.get(AnfragelimitEreignisMelder.METRIK)
+                    .tag("grund", "UEBERLASTET").counter().count()).isEqualTo(1);
         }
 
         try (Response fehler = abbildung.fachFehler(
