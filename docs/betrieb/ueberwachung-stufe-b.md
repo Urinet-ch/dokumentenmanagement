@@ -58,6 +58,13 @@ Verbrauch und CPU laufend je Dienst erfassen; Auslastung und verfügbare Host- u
 beobachten. Zusätzliche Warnschwellen und Verzögerungen für Containerverbrauch und Fehleraufträge sind betrieblich
 festzulegen; weder ein erfundener Wert noch ein fehlender Messpunkt darf als eingerichtet gelten.
 
+**Upload-Platzmangel:** Steigt `archiv_anfragelimit_abgelehnt_total` mit `grund="PLATZMANGEL"`,
+wurden Uploads wegen fehlendem Arbeitsbereich abgelehnt. Freien Platz des Upload-Arbeitsbereichs und
+noch laufende oder hängende Uploads prüfen; laufende Uploads belegen zusätzlich reservierten Platz.
+Bleibt die Ablehnung bestehen, Ursache über den freigegebenen Betriebsweg beheben und einen Neustart
+des API-Dienstes prüfen. Danach freien Platz und Upload-Funktion erneut prüfen; der Neustart setzt
+die im Prozess gehaltenen Reservierungen und Kontingentzähler zurück.
+
 | Messpunkt | Regel und Alarmweg |
 | --- | --- |
 | Öffentliche Erreichbarkeit | Unabhängig von der VPS `/q/health/live` des Anwendungs-Hosts prüfen, Fehler und fehlende Messungen alarmieren. Der Anmelde-Host wird bewusst nicht extern geprüft; ein alleiniger Ausfall bleibt dort eine bekannte Lücke. Container-Health und interne Readiness ergänzen, ersetzen aber keine externe Anmeldeprüfung. |

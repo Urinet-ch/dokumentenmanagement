@@ -34,6 +34,8 @@ Gehören mehrere Bilder zusammen, zum Beispiel die fotografierten Seiten eines V
 - «Die Datei ist grösser als 50 MB. Bitte verkleinern oder aufteilen.»
 - «Die Datei ist leer oder beschädigt. Bitte prüfen und erneut hochladen.»
 - «Die Dateien sind zusammen zu gross für einen Upload. Bitte in mehreren Schritten mit weniger Dateien hochladen.»
+- Steht im Archiv vorübergehend zu wenig Speicherplatz für den Upload zur Verfügung, wird er nicht angenommen. Versuchen Sie es später erneut; bleibt das Problem bestehen, wenden Sie sich an die Person, die Ihren Zugang eingerichtet hat.
+- «Zu viele Anfragen»: Warten Sie die angegebene Zeit ab und versuchen Sie es erneut.
 - «Keine Verbindung zum Archiv. Bitte prüfen Sie die Verbindung und versuchen Sie es erneut.» Dateien warten nicht in der Warteschlange. Wählen Sie «Erneut hochladen», sobald die Verbindung zurück ist.
 - «Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an und laden Sie die Dateien neu hoch.»
 - «Die Übertragung wurde unterbrochen. Bitte prüfen Sie den Eingangskorb, bevor Sie erneut hochladen.» Beim Neuladen oder Abmelden wird eine laufende Übertragung unterbrochen; das Archiv kann sie dennoch bereits angenommen haben.
