@@ -1,6 +1,8 @@
 package ch.urinet.archiv.gemeinsam.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.security.AuthenticationCompletionException;
 import io.vertx.core.http.HttpServerResponse;
@@ -78,6 +80,34 @@ class ProblemFehlerRouteTest {
     @Test
     void uploadKontingentLiefert429MitRetryAfterUndProblemgrund() {
         pruefen429(new ZuVieleAnfragen(ZuVieleAnfragen.Grund.UPLOADS, 3600), "UPLOADS", "3600");
+    }
+
+    @Test
+    void platzmangelLiefert503MitVerstaendlicherMeldung() {
+        AtomicInteger status = new AtomicInteger();
+        AtomicReference<String> body = new AtomicReference<>();
+        HttpServerResponse[] antwort = new HttpServerResponse[1];
+        antwort[0] = proxy(HttpServerResponse.class, (methode, argumente) -> switch (methode) {
+            case "putHeader" -> antwort[0];
+            case "setStatusCode" -> {
+                status.set((Integer) argumente[0]);
+                yield antwort[0];
+            }
+            case "end" -> {
+                body.set(argumente[0].toString());
+                yield null;
+            }
+            case "headWritten" -> false;
+            default -> null;
+        });
+        RoutingContext kontext = proxy(RoutingContext.class, (methode, argumente) -> switch (methode) {
+            case "failure" -> new FachFehler(Fehlercode.SPEICHERPLATZ_FEHLT);
+            case "response" -> antwort[0];
+            default -> null;
+        });
+        route.ueberlastet(kontext);
+        assertThat(status).hasValue(503);
+        assertThat(body.get()).contains("\"fehlercode\":\"SPEICHERPLATZ_FEHLT\"", "Speicherplatz");
     }
 
     private void pruefen429(Throwable fehler, String grund, String retryAfter) {
