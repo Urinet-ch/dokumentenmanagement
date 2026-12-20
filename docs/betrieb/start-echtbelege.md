@@ -13,8 +13,8 @@ gilt erst mit der Freigabe für echte Belege (31.8). Der aktive externe Penetrat
 bis Ende März 2027, auf einer getrennten Testinstanz.
 Upload und Mail sind ab dem gesonderten Go zulässig; der Scan-Eingang erst nach dem erfolgreich ausgewerteten
 Probestapel 29.10. Der SFTP-Dienst läuft weiter; dies ist eine organisatorische Regel, keine technische Sperre.
-Der Inhaber gibt die aktuelle Verfahrensbeschreibung vor dem Go für echte Belege frei; der Treuhänder liest sie nach diesem Go bis
-spätestens 31.01.2027 gegen. Beide Schritte sind noch offen (Entscheide Fabian 19.12.2026).
+Fabian hat die aktuelle Verfahrensbeschreibung am 20.12.2026 freigegeben; der Treuhänder liest sie nach dem Go bis
+spätestens 31.01.2027 gegen. Das Gegenlesen bleibt offen.
 Diese Checkliste bleibt Voraussetzung für die gesonderte Freigabe echter Belege. Der Stufe-A-Lauf für `urinet`
 genügte für den Wechsel. Die Sicherung vom 20.12.2026 war von 16:57 bis 17:12 erfolgreich und ist in der
 Zweitkopie enthalten. Die Restore-Probe vom selben Tag, 17:18 bis 17:42, bestand für beide Mandanten aus dieser
@@ -113,7 +113,7 @@ Verweis.
 | Req 16.3, 16.23–16.25, 16.27 – Restore-Probe und Alarm | Teilweise: Die Restore-Probe vom 20.12.2026 aus der Zweitkopie deckte beide Mandanten ab; je 34 Versionen, Sperrprüfung und Prüflauf mit 0 Abweichungen. Grenzen und nicht belegte Fälle stehen im [Laufprotokoll](./restore-probe-lauf-2026-12.md). | Fabian/Infra/QA; ergänzende erforderliche Prüfungen und Alarmierung nach Spec 01 nachweisen; 31.9 bleibt ein späteres Gate. |
 | Req 16.4–16.5, 31.5 – Überwachung und Alarmierung | Teilweise: Auftragsalarm-Testmails für beide Mandanten am 18.12. zugestellt; der Inhaber bestätigte am 19.12. den Empfang der Ausfall- und Restore-Meldungen. Weitere Betriebsprüfungen bleiben offen. | Fabian/Infra; übrige Betriebsalarmierung im [Überwachungsnachweis](./ueberwachung-stufe-b.md) belegen. |
 | Öffentliche Go-Probe und Rauchtest | Am 20.12. am Live-Stand `9b7999898`: Go-Probe 21/21 und Rauchtest 23/23; gilt nur bis zum nächsten Deploy. | Fabian/QA; nach jedem weiteren Deploy gemäss [Go-Probe](./go-probe.md) und [Rauchtest-Anleitung](./rauchtest-go.md) wiederholen. |
-| Req 16.6, 16.12 – Verfahren und Notfallunterlagen | Offen: Freigabe der aktuellen Fassung durch den Inhaber vor dem Go für echte Belege sowie Prüfung und Versiegelung der Notfallunterlagen sind nicht nachgewiesen. Gegenlesen durch den Treuhänder folgt nach diesem Go bis 31.01.2027. | Fabian; Freigabe und Notfallunterlagen vor dem Go für echte Belege dokumentieren, Gegenlesen fristgerecht nachholen. |
+| Req 16.6, 16.12 – Verfahren und Notfallunterlagen | Teilweise: Fabian hat die aktuelle Fassung am 20.12.2026 freigegeben. Prüfung und Versiegelung der Notfallunterlagen sowie Ablage als PDF/A bleiben offen; Gegenlesen durch den Treuhänder folgt nach dem Go bis 31.01.2027. | Fabian; Notfallunterlagen vor dem Go für echte Belege nachweisen, Gegenlesen und Ablage nachholen. |
 | Req 16.15, 16.17, 16.19 – Testdaten und Bereinigung | Teilweise: Das [Go/No-go](./go-no-go-18-12.md) hält fest, dass A-Volumes gelöscht sind und der A-Test-Bucket noch besteht. Ein vollständiges Inventar und der abgeschlossene Bereinigungsnachweis fehlen. | Fabian/Infra; verbleibenden Testbestand und alle Bereinigungsnachweise im Wechselprotokoll prüfen und freigeben. |
 | Spec 09 – Geschäftsjahr und Steuerjahr | Teilweise: Die Regel ist für den privaten Mandanten wirksam; der tatsächliche Jahreswechseltest bleibt offen (siehe Abschnitt «Geschäftsjahr nach Belegdatum»). | Fabian/QA; Jahreswechsel und fachliche Kriterien prüfen und im Abnahmeprotokoll nachweisen. |
 | Spec 13, Req 8.2 – Security-Abnahme 44.7 | Teilweise: Baseline dokumentiert; SR-B12-03 nachgeprüft, SR-B14-01 betrieblich nachgewiesen. SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Entscheid Fabian 19.12.2026). SR-B11-02: umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. P-B11-06: Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen. SR-B13-04: behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026). Übrige Teile der Prüfliste und Berichtsfreigabe bleiben offen. | Review/Zweitlesung/Fabian; erforderliche Nachweise und Freigabe im [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) dokumentieren. |
@@ -269,9 +269,9 @@ nach dem Echtbeleg-Probelauf und vor dem Bestandsimport ist davon getrennt.
   versiegelte Notfallunterlagen sind vorhanden; keine Zugangsdaten stehen im Repository. Beleg: freigegebene
   Dokumente und dokumentierte Prüfung; [Verfahrensbeschreibung](../verfahrensbeschreibung.md),
   [Notfallunterlagen](../notfall/notfallunterlagen.md), [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md)
-  und [Aufgaben 5.7 und 5.10](../../.kiro/specs/01-archiv-kern/tasks.md). Freigabe der aktuellen Fassung durch den
-  Inhaber vor dem Go sowie das Ausfüllen und Versiegeln der Notfallunterlagen sind offen. Das Gegenlesen durch den
-  Treuhänder folgt nach dem Go bis 31.01.2027 (Entscheid Fabian 19.12.2026).
+  und [Aufgaben 5.7 und 5.10](../../.kiro/specs/01-archiv-kern/tasks.md). Fabian hat die aktuelle Fassung am
+  20.12.2026 freigegeben. Das Ausfüllen und Versiegeln der Notfallunterlagen und die Ablage als PDF/A bleiben offen.
+  Das Gegenlesen durch den Treuhänder folgt nach dem Go bis 31.01.2027 (Entscheid Fabian 19.12.2026).
 ### Wechsel und Übernahme
 
 - [ ] **Req 16.15, 16.17, 16.19 – Testdaten verworfen:** Test-Buckets der Stufe A nach Ablauf aller Sperren und frühestens

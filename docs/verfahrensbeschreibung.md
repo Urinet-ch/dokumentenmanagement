@@ -1,12 +1,12 @@
 # Verfahrensbeschreibung «Erfassen und Archivieren»
 
-| Version | Entwurf | Stand | 19.12.2026 |
+| Version | 1.0 | Stand | 19.12.2026 |
 | --- | --- | --- | --- |
-| Gültig ab |  | Freigabe durch / am |  |
-| Gegenlesen Treuhänder / am |  | Status | Entwurf; kein Betriebsnachweis |
+| Gültig ab | Tag des Go für echte Belege (noch offen) | Freigabe durch / am | Fabian, 20.12.2026 |
+| Gegenlesen Treuhänder / am |  | Status | freigegeben; kein Betriebsnachweis |
 
-Entscheid Fabian 19.12.2026: Der Inhaber gibt die aktuelle Fassung vor dem Go für echte Belege frei.
-Der Treuhänder liest sie nach dem Go bis spätestens 31.01.2027 gegen. Beides ist noch offen.
+Fabian hat die aktuelle Fassung am 20.12.2026 freigegeben. Offen ist nur das Gegenlesen durch den Treuhänder
+nach dem Go bis spätestens 31.01.2027.
 
 ## Inhaltsverzeichnis
 
@@ -99,8 +99,7 @@ Geheimnisse gehören nicht in diese Beschreibung, Meldungen oder Protokolle. Det
 
 ## Noch auszuführen
 
-- Die aktuelle Fassung vor dem Go durch den Inhaber freigeben lassen.
-- Den Entwurf nach dem Go bis spätestens 31.01.2027 durch den Treuhänder gegenlesen lassen.
+- Die freigegebene Fassung nach dem Go bis spätestens 31.01.2027 durch den Treuhänder gegenlesen lassen.
 
 Nach Freigabe wird jede Fassung mit «gültig ab» als PDF/A im Archiv abgelegt. Betriebsnachweise und die
 Befüllung, Versiegelung und Übung der Notfallunterlagen sind auszuführende Aufgaben, keine offenen
