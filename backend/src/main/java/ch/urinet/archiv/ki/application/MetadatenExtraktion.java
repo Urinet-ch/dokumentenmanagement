@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.application;
 
+import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.application.DateinamenTreffer;
 import ch.urinet.archiv.konfiguration.domain.Klassifikation;
@@ -194,7 +195,7 @@ public class MetadatenExtraktion {
             return Optional.of(new Seitenbild(seitenbild.jpeg(seiten), seiten.size()));
         } catch (SeiteUngeeignet e) {
             LOG.warnf("Seitenbild für Dokument %s nicht erstellt (%s): weiter ohne Seitenbild", dokumentId,
-                    e.getMessage());
+                    Ursachen.kette(e));
             return Optional.empty();
         }
     }

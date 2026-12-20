@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.adapter.in.werkzeug;
 
+import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.ki.application.chat.WerkzeugFehler;
 import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheAbfragen;
 import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheWerkzeuglauf;
@@ -97,7 +98,7 @@ public class OeffentlicheWerkzeuge {
         try {
             return json.writeValueAsString(arbeit.get());
         } catch (WerkzeugFehler e) {
-            LOG.debugf("Öffentliches Werkzeug %s: %s", werkzeug, e.getMessage());
+            LOG.debugf("Öffentliches Werkzeug %s: %s", werkzeug, Ursachen.kette(e));
             return fehler(e);
         } catch (Exception e) {
             LOG.errorf("Öffentliches Werkzeug %s gescheitert: %s", werkzeug, e.getClass().getName());
