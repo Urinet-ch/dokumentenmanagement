@@ -15,6 +15,16 @@ REPO = Path(__file__).resolve().parents[2]
 
 @unittest.skipUnless(shutil.which("docker"), "Docker-CLI nicht installiert")
 class ComposeTest(unittest.TestCase):
+    def test_sftp_healthcheck_wie_produktion(self):
+        healthchecks = []
+        for vorlage in ("deploy/last/compose.yml", "deploy/infomaniak/compose.yml"):
+            lauf = subprocess.run(
+                ["docker", "compose", "-f", str(REPO / vorlage), "config", "--no-interpolate", "--format", "json"],
+                capture_output=True, text=True, timeout=30, check=True,
+            )
+            healthchecks.append(json.loads(lauf.stdout)["services"]["sftp"]["healthcheck"])
+        self.assertEqual(healthchecks[0], healthchecks[1])
+
     def test_isolation_limits_und_startschutz_mit_ki_aus(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
