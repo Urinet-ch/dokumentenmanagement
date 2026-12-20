@@ -74,22 +74,19 @@ Klassen zeigen die Laufzeitstreuung zwischen den zwei vollständigen Läufen
 | `KeycloakBackchannelTest` | 2 | 58.62 s / 43.80 s |
 | `KeycloakCliExportTest` | 2 | 50.36 s / 37.08 s |
 
-**Vorschlag für eine ausgeglichenere Aufteilung:** Die mittlere Jobzeit der zwei
-Messläufe beträgt 11 min 58.5 s für Shard 1 und 13 min 19 s für Shard 2.
+**Historische Schätzung für eine ausgeglichenere Aufteilung:** Die mittlere Jobzeit der zwei
+Messläufe betrug 11 min 58.5 s für Shard 1 und 13 min 19 s für Shard 2.
 `KeycloakCliExportTest` lief in Shard 2 im Mittel 43.72 s. Der beigefügte Patch
-verschiebt nur diese Klasse in Shard 1; daraus ergäben sich rechnerisch mittlere
-Jobzeiten von rund 12 min 42 s und 12 min 35 s. Das ist eine Schätzung aus zwei
-vollständigen Läufen, keine Nachher-Messung: Die beobachtete Reihenfolge der
-Shards wechselte zwischen den Läufen, und die Klassenzeiten streuen deutlich.
+war ein Vorschlag, diese Klasse in Shard 1 zu verschieben. Daraus ergäben sich
+rechnerisch mittlere Jobzeiten von rund 12 min 42 s und 12 min 35 s. Die
+Schätzung beruht auf zwei vollständigen Läufen, nicht auf einer Nachher-Messung:
+Die beobachtete Reihenfolge der Shards wechselte zwischen den Läufen, und die
+Klassenzeiten streuen deutlich. Der Patch wurde mit #1393 übernommen und darum
+entfernt; der aktuelle Patchbestand steht im [Workflow-Patchinventar](betrieb/workflow-patches.md).
 
 - **Unverändert:** Keine Testklasse wird entfernt; die Klasse wird weiterhin genau einmal
   ausgeführt. SpotBugs, Speichertests, ArchUnit und die Prüfung «Backend-Tests vollständig»
   bleiben unverändert; die `@req`-Abdeckung ändert sich nicht.
-- **Patch:** [`ci-aufteilung-backend.diff`](betrieb/ci-aufteilung-backend.diff) ist nur
-  beigefügt und wurde mit `git apply --check` geprüft. Er wurde nicht angewendet;
-  `.github/workflows/` bleibt unverändert.
-- **Offen für Fabian:** Freigabe zur Übernahme des Patches
-  `docs/betrieb/ci-aufteilung-backend.diff`; sonst nichts.
+- **Status:** Die Aufteilung wurde mit #1393 in die CI übernommen.
 
-Weitere Vorschläge und ihre Voraussetzungen stehen in
-[workflow-vorschlaege.md](ci-optimierung/workflow-vorschlaege.md).
+Offene Vorschläge stehen im [Workflow-Patchinventar](betrieb/workflow-patches.md).

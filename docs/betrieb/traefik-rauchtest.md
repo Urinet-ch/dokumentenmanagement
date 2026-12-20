@@ -50,6 +50,5 @@ Die Ableitungstests benötigen Docker nicht:
 python3 -m unittest tools/test_traefik_rauchtest.py
 ```
 
-Ein Vorschlag, nur diese Unit-Tests in der CI aufzurufen, liegt in
-[`traefik-rauchtest-ci.diff`](./traefik-rauchtest-ci.diff). Der Laufzeit-Rauchtest
+Diese Unit-Tests laufen in der CI (#1305). Der Laufzeit-Rauchtest
 selbst wird nicht in die CI eingebunden.

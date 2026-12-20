@@ -12,8 +12,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-PATCH_DIR = Path("docs/betrieb")
-PATCH_PATTERN = "*.diff"
+PATCH_GLOBS = (
+    "docs/*.patch",
+    "docs/betrieb/*.diff",
+    "docs/betrieb/*.patch",
+    "docs/ci-optimierung/*.diff",
+    "docs/ci-optimierung/*.patch",
+)
 PATH_HEADER = re.compile(r"^(?:---|\+\+\+) ([^\t ]+)")
 
 
@@ -40,6 +45,22 @@ def patch_paths(patch: Path) -> set[Path]:
             raise ValueError(f"Ungueltiger Patch-Pfad in {patch.name}")
         paths.add(relative_path)
     return paths
+
+
+def missing_sources(root: Path, patch: Path) -> list[Path]:
+    sources: list[Path] = []
+    for line in patch.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("--- "):
+            continue
+        raw_path = line[4:].split("\t", 1)[0].split(" ", 1)[0]
+        if raw_path == "/dev/null":
+            continue
+        if raw_path.startswith("a/"):
+            raw_path = raw_path[2:]
+        path = Path(raw_path)
+        if not (root / path).is_file():
+            sources.append(path)
+    return sources
 
 
 def make_tree(root: Path, paths: set[Path]) -> tempfile.TemporaryDirectory[str]:
@@ -93,9 +114,11 @@ def check_conflicts(
 
 
 def inspect_patches(root: Path) -> list[PatchResult]:
-    patches = sorted((root / PATCH_DIR).glob(PATCH_PATTERN))
+    patches = sorted(
+        {patch for pattern in PATCH_GLOBS for patch in root.glob(pattern)}
+    )
     if not patches:
-        raise RuntimeError(f"Keine Patch-Dateien gefunden unter {PATCH_DIR}")
+        raise RuntimeError("Keine Patch-Dateien im Workflow-Patchinventar gefunden")
 
     all_paths = set().union(*(patch_paths(patch) for patch in patches))
     results: dict[Path, PatchResult] = {}
@@ -116,21 +139,21 @@ def inspect_patches(root: Path) -> list[PatchResult]:
         applied: list[Path] = []
         for patch in patches:
             initial_state = initial_states[patch]
+            missing = missing_sources(cumulative, patch)
+            if missing:
+                results[patch] = PatchResult(
+                    patch.name, "Zieldatei fehlt", ", ".join(str(path) for path in missing)
+                )
+                continue
             if initial_state == "applied":
                 results[patch] = PatchResult(patch.name, "bereits angewendet")
-                continue
-            if initial_state == "conflict":
-                results[patch] = PatchResult(
-                    patch.name,
-                    "Konflikt",
-                    check_conflicts(root, patch, applied, all_paths),
-                )
                 continue
             if git_apply(cumulative, patch, "--check").returncode != 0:
                 results[patch] = PatchResult(
                     patch.name,
                     "Konflikt",
-                    check_conflicts(root, patch, applied, all_paths),
+                    ("Bestandsstand" if initial_state == "conflict"
+                     else check_conflicts(root, patch, applied, all_paths)),
                 )
                 continue
             applied_result = git_apply(cumulative, patch)

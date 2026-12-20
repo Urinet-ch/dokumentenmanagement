@@ -131,12 +131,18 @@ Lösch- und Archivierungsszenarien bleiben vollständig erhalten.
 | Doppelte Spec-Testausführung im vollen Lauf auslassen, Spec-Job aber erfolgreich lassen | rund 0,7 Runner-Minuten; Wandzeit nur bei Queue-Druck | mittel: `NurSpecTest` anpassen und Deploy-Nachweis für Jobabschluss prüfen | Fabian |
 | Playwright-Browser cachen | nicht empfohlen; Einsparung nicht belegt | Cache-Restore kann so lange dauern wie Download, Linux-Systemabhängigkeiten bleiben uncachebar | — |
 
-Die Workflow-Vorschläge samt Diff stehen in
-[workflow-vorschlaege.md](./workflow-vorschlaege.md). Es wurden keine
-Workflowdateien geändert.
+Offene Vorschläge stehen im [Workflow-Patchinventar](../betrieb/workflow-patches.md).
+Es wurden in diesem Bericht keine Workflowdateien geändert.
 
 Die CI-Schritte für das Wissenspaket-Werkzeug und den additiven Webseiten-Vertrag
 wurden inzwischen in #395 beziehungsweise #405 angewendet.
+
+Zurückgestellt bleibt der Vorschlag, Spec-Tests im vollen Lauf auszulassen:
+Die verbindliche Regel verlangt derzeit ihre Ausführung auch im vollen Lauf;
+eine Änderung braucht zuerst einen ausdrücklichen Entscheid dazu. Ein
+Playwright-Browser-Cache wird nicht empfohlen, weil Wiederherstellen ähnlich
+lange dauern kann wie der Download und Linux-Systemabhängigkeiten nicht
+cachebar sind.
 
 ## Zeitabschätzung
 
