@@ -514,6 +514,36 @@ class MandantEigentuemerTest {
         }
     }
 
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-10.3")
+    void laufzeitrolleKannProtokolltabellenNichtUmkonfigurieren() throws SQLException {
+        for (String schema : List.of("m_probe_mf31a", "m_probe_mf31b")) {
+            datenbank.schemaAnlegen(schema);
+            try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
+                for (String tabelle : List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis")) {
+                    for (String aenderung : List.of(" disable trigger all", " owner to archiv_app")) {
+                        assertThatThrownBy(() -> befehl.execute("alter table " + schema + "." + tabelle + aenderung))
+                                .isInstanceOfSatisfying(SQLException.class,
+                                        e -> assertThat(e.getSQLState()).isEqualTo("42501"));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-10.3")
+    void laufzeitrolleKannEigentuemerrolleNichtAnnehmen() throws SQLException {
+        try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
+            assertThat(wert(befehl, "select current_user")).isEqualTo("archiv_app");
+            assertThatThrownBy(() -> befehl.execute("set role archiv_owner"))
+                    .isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("42501"));
+            assertThat(wert(befehl, "select current_user")).isEqualTo("archiv_app");
+        }
+    }
+
     /**
      * Versionen der Metadaten nur Einfügen (Req 10.3, Aufgabe 2.2): wie beim Zugriffsprotokoll hat {@code archiv_app}
      * auf {@code dokument_version} nur INSERT und SELECT, und selbst der Eigentümer scheitert am Trigger.

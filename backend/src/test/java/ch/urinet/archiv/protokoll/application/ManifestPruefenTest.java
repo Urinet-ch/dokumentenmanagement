@@ -133,6 +133,28 @@ class ManifestPruefenTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-15.12")
+    void fehlendeSignaturIstMitDatenbankEinFehler() {
+        kette(1, BEIDE, Duration.ofMinutes(20));
+        entfernt.add(ManifestTeil.SIG.pfad(TAG1));
+        Pruefbericht bericht = pruefen(TAG1, TAG1);
+        assertThat(bericht.ok()).isFalse();
+        assertThat(bericht.fehler()).contains("2026-01-10: Signatur fehlt");
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-15.12")
+    void fehlendeSignaturIstOhneDatenbankEinFehler() {
+        kette(1, BEIDE, Duration.ofMinutes(20));
+        entfernt.add(ManifestTeil.SIG.pfad(TAG1));
+        Pruefbericht bericht = ohneDatenbank(TAG1, TAG1);
+        assertThat(bericht.ok()).isFalse();
+        assertThat(bericht.fehler()).contains("2026-01-10: Signatur fehlt");
+    }
+
+    @Test
     void einGeaendertesManifestBrichtDieKetteAuchMitGueltigerSignatur() {
         kette(2, BEIDE, Duration.ofMinutes(20));
         ManifestFenster fenster = ManifestFenster.fuer(TAG1, null);
