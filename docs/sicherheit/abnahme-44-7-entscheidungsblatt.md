@@ -63,6 +63,32 @@ angenommen. SR-B11-01 wird während der Beobachtung unter «In Arbeit» gezählt
 SR-B8-05, Schlüsselwechsel des Datenschlüssels, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
 SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
 
+### Nachprüfung 44.6 vom 20.12.2026 (Claude)
+
+| Kennung | Neutraler Titel | Stufe | Status |
+| --- | --- | --- | --- |
+| SR-B1-Z2 | Mandantenbezug beim Export | tief | bestanden |
+| SR-B1-Z4 | Regeln für Datenbankzugriffe | Hinweis | bestanden mit Rest |
+| SR-B3-04 | Sichtregeln im Eingangskorb | Hinweis | bestanden |
+| SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | bestanden mit Rest |
+| SR-B3-08 | Zuordnung der Laufzeittests | tief | nicht bestanden, Nachbesserung offen |
+| SR-B3-Z2 | Rechteprüfung von Importentwürfen | tief | bestanden |
+| SR-B4-02 | Quellangaben im Protokoll | tief | bestanden |
+| SR-B4-03 | Vertrauensnetz | tief | nicht bestanden, Nachbesserung offen |
+| SR-B4-04 | Schlüsselereignisse | tief | bestanden mit Rest |
+| SR-B5-05 | Grenzen der Stapelvorschau | tief | bestanden mit Rest |
+| SR-B5-Z3 | Ressourcen bei Uploads | tief | nicht bestanden, Nachbesserung offen |
+| SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
+| SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nicht bestanden, Entscheid offen |
+| SR-B7-03 | Erfassung: Ausgabegrenzen | tief | bestanden mit Rest |
+| SR-B8-Z5 | Tabellenregeln und Tests | tief | bestanden |
+| SR-B9-03 | Zuordnung von Aufnahmen | tief | bestanden |
+| SR-B9-04 | Browser-Richtlinie | tief | bestanden |
+| SR-B12-06 | Fehlermeldungs-Workflow: Herkunft der Läufe | tief | bestanden |
+| SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | bestanden |
+| SR-B14-03 | Protokoll der Anfragegrenzen | tief | nicht bestanden, Nachbesserung offen |
+| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | bestanden mit Rest |
+
 ## Befunde ab Stufe hoch
 
 Offene Hoch-Befunde verhindern die Abnahme nach Requirement 8.2. Gemäss Entscheid
