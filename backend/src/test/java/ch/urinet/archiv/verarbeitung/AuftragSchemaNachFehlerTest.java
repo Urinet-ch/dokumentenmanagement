@@ -1,5 +1,9 @@
 package ch.urinet.archiv.verarbeitung;
 
+import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.ki.TestEmbeddingPort;
+import ch.urinet.archiv.verarbeitung.application.EmbeddingSpeichern;
+import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -10,10 +14,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -43,7 +51,11 @@ class AuftragSchemaNachFehlerTest {
     @Inject
     AgroalDataSource datenbank;
 
+    @Inject
+    TestEmbeddingPort embeddingPort;
+
     private final List<Long> auftragsIds = new ArrayList<>();
+    private final Map<String, List<UUID>> dokumente = new java.util.HashMap<>();
     private Set<Long> auftraegeVorher = Set.of();
 
     @BeforeEach
@@ -55,6 +67,9 @@ class AuftragSchemaNachFehlerTest {
     @AfterEach
     void aufraeumen() throws Exception {
         AuftragRestPruefung.loeschen(datenbank, auftragsIds);
+        for (var eintrag : dokumente.entrySet()) {
+            Testdokumente.loeschen(datenbank, eintrag.getKey(), eintrag.getValue());
+        }
         AuftragRestPruefung.keineNeuen(datenbank, auftraegeVorher);
     }
 
@@ -106,6 +121,56 @@ class AuftragSchemaNachFehlerTest {
             assertThat(zweiteSicht.tenant()).hasToString(zweiteSicht.schema());
             assertThat(zweiteSicht.pid()).isEqualTo(ersteSicht.pid());
             assertThat(hilfe.zeile(zweiter).status()).isEqualTo("FERTIG");
+        }
+    }
+
+    @Test
+    @Tag("spec-02")
+    @Tag("teilnachweis-2.1")
+    void embeddingNachMandantenwechselBleibtImJeweiligenSchema() throws Exception {
+        embeddingPort.setzen(null);
+        UUID a = dokument("urinet");
+        UUID b = dokument("vhf-gsk");
+
+        for (var fall : List.of(Map.entry("urinet", a), Map.entry("vhf-gsk", b), Map.entry("urinet", a))) {
+            long auftrag = hilfe.rohEinreihen(fall.getKey(), EmbeddingSpeichern.EMBEDDING,
+                    "{\"" + VerarbeitenHandler.DOKUMENT_ID + "\":\"" + fall.getValue() + "\"}");
+            auftragsIds.add(auftrag);
+            hilfe.einenStarten().get();
+            assertThat(hilfe.zeile(auftrag).status()).isEqualTo("FERTIG");
+            assertThat(anzahlVektoren(fall.getKey(), fall.getValue())).isPositive();
+            String anderer = fall.getKey().equals("urinet") ? "vhf-gsk" : "urinet";
+            assertThat(anzahlVektoren(anderer, fall.getValue())).isZero();
+        }
+        assertThat(anzahlVektoren("urinet", a)).isPositive();
+        assertThat(anzahlVektoren("vhf-gsk", b)).isPositive();
+    }
+
+    private UUID dokument(String mandant) throws Exception {
+        UUID id = Testdokumente.anlegen(datenbank,
+                new Testdokumente.Angaben(mandant, null, "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        dokumente.computeIfAbsent(mandant, ignoriert -> new ArrayList<>()).add(id);
+        String schema = mandant.equals("urinet") ? "m_urinet" : "m_vhf_gsk";
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement update = verbindung.prepareStatement(
+                     "update " + schema + ".dokument set volltext = ?, seiten = 1 where id = ?")) {
+            update.setString(1, "Synthetischer Text " + mandant + "\f");
+            update.setObject(2, id);
+            update.executeUpdate();
+        }
+        return id;
+    }
+
+    private int anzahlVektoren(String mandant, UUID dokument) throws Exception {
+        String schema = mandant.equals("urinet") ? "m_urinet" : "m_vhf_gsk";
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from " + schema + ".chunk where dokument_id = ? and embedding is not null")) {
+            abfrage.setObject(1, dokument);
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return ergebnis.getInt(1);
+            }
         }
     }
 }
