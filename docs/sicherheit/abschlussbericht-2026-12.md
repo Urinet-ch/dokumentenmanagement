@@ -49,6 +49,14 @@ Die Nachprüfung des Archivteils ist inzwischen bestanden; die Überwachung blei
 
 MF-38: Umgebungsnachprüfung am 20.12.2026 lesend durch Claude nachgeprüft, bestanden.
 
+**Prüfliste Betrieb, 20.12.2026:** A09 und S01 bestanden; P-B11-03 lesend durch Claude
+geprüft, ohne Abweichung. P-B11-09: Belegung deutlich unter 80 %, Alarmschwelle 80 % im
+Monitoring aktiv. A14: Notfallunterlagen laut Fabian bereitgestellt, versiegelt und versorgt,
+ohne privaten Probe-Schlüssel; nicht durch Claude geprüft. P-B11-05: Ablage, Berechtigungen
+und Bereinigung ohne Abweichung; Verschlüsselung des Datenträgers nicht belegt, Restrisiko
+angenommen bis 31.03.2027 (Fabian, 20.12.2026). P-B11-06 bleibt offen: eine Einstellung
+wird vor dem Go angepasst. Einzelheiten und Nachweise: [Prüfliste](pruefliste-betrieb.md).
+
 ## Quellstand
 
 | Gegenstand | Stand |
@@ -294,10 +302,11 @@ Der Pentest ist vor dem Gate Phase 3 vorgesehen.
 | SR-B11-01 | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026). |
 | SR-B11-02 | Umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. |
 | SR-B13-03 | Angenommen bis zur ersten Löschung echter Daten; vorher Verfahren erstellen und keine Dokumente oder Mandanten löschen (Fabian, 19.12.2026). |
-| P-B11-06 | Identitätsverwaltung; Stufe nicht festgelegt; Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen. |
+| P-B11-05 | Geheimnisdateien; Stufe nicht festgelegt; Verschlüsselung des Datenträgers nicht belegt, Restrisiko angenommen bis 31.03.2027 (Fabian, 20.12.2026). |
+| P-B11-06 | Identitätsverwaltung; Stufe nicht festgelegt; geprüft 20.12.2026, Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; eine Einstellung wird vor dem Go angepasst. |
 | SR-B13-04 | Konfiguration der Sicherungsüberwachung; mittel; nachgeprüft am 20.12.2026 (Claude), bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026). |
-| A08 | Object-Storage-Berechtigungen; Stufe nicht festgelegt; Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start; Prüfung offen. |
-| B13-P5 | Zugangsumfang der Probe; Stufe nicht festgelegt; Entscheid vom 03.12.2026, siehe ADR-008; Prüfung offen. |
+| A08 | Object-Storage-Berechtigungen; Stufe nicht festgelegt; laut Fabian geprüft und am 20.12.2026 lesend bestätigt; Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start. |
+| B13-P5 | Zugangsumfang der Probe; Stufe nicht festgelegt; geprüft 20.12.2026, Restrisiko gemäss Entscheid vom 03.12.2026 angenommen, siehe ADR-008. |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste; mittel; angenommen (Fabian, 15.12.2026). |
 | Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; auf Staging am 16.12.2026 unverändert gemeldet, keine neue Stufe. |
 
@@ -320,6 +329,6 @@ echte Belege bleiben offen für Fabian.
 
 - SR-B14-03 und SR-B14-04: Teil im Archiv bestanden; Überwachung nach dem Start offen (46.164 und 46.165).
 - SR-B11-01 bleibt während der Beobachtung offen.
-- Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 nach Ausrollen von #1550 abschliessen.
+- Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 abschliessen; #1550 ist seit 19.12.2026 ausgerollt.
 - Offene Review- und Registerabgleiche sowie Bericht und Abnahme 44.7 abschliessen; 42.6 ist ausgewertet.
 - Übrige Voraussetzungen und Fabians gesonderten Entscheid 31.8 nach der [Checkliste](../betrieb/start-echtbelege.md) erfüllen.

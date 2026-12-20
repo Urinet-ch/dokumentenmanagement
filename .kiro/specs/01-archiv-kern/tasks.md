@@ -607,12 +607,11 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Abhängig von: 5.11_
 
 - [ ] 5.10 Notfallunterlagen [Fabian]
-  - Entwurf nachgeführt 02.12.2026 (PR #874); Prüfung, Freigabe und Ausfüllen bleiben offen.
-  - Struktur und Inhalt freigegeben durch Fabian am 03.12.2026. Offen: Platzhalter ausfüllen (u.a. age-Sicherungsschlüssel, restic-Passwort und -Schlüssel vom 03.12.2026), versiegeln, Vollständigkeit mit dem Notfallablauf aus 5.7 prüfen; der Haken folgt danach.
+  - Struktur und Inhalt freigegeben durch Fabian am 03.12.2026. Laut Fabian am 20.12.2026 bereitgestellt, versiegelt und versorgt, ohne privaten Probe-Schlüssel; nicht durch Claude geprüft.
   - versiegelt zusammenstellen: Keycloak-Admin-Zugang, TOTP-Backup-Codes, restic-Schlüssel, privater Sicherungsschlüssel (Export-Verschlüsselung), S3-Zugang des Inhabers (Inhaber-Zugang, 6.10), öffentlicher Manifest-Schlüssel, zweiter SSH-Schlüssel für das Ausdünnen der Zweitkopie auf dem Hostpoint-Webhosting (16.2); Ablage ausserhalb des Systems am Ort aus der Verfahrensbeschreibung, nie im Repository
   - nicht hinein gehört der Probe-Schlüssel: Er ist ersetzbar (neuer Empfänger, danach neuer Vollexport, 16.23)
   - Vollständigkeit einmal mit dem Notfallablauf aus 5.7 prüfen
-  - Ungeprüfter Entwurf gemäss Auftrag: `docs/notfall/notfallunterlagen.md`; Prüfung, Freigabe und Platzhalter füllen durch Fabian offen. Der Haken 5.10 bleibt offen.
+  - `docs/notfall/notfallunterlagen.md`: Der gesonderte Nachweis des Abgleichs der Vollständigkeit mit dem Notfallablauf aus 5.7 liegt nicht vor; der Haken 5.10 bleibt offen.
   - _Anforderungen: 6.10, 16.12_
 
 - [ ] 5.11 Wechsel auf Stufe B [Infra] [Fabian]

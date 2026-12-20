@@ -52,7 +52,7 @@ ein Teilnachweis schliesst nicht zwingend die gesamte Aufgabe ab.
 |---|---|
 | [01: 5.4, 5.5](../.kiro/specs/01-archiv-kern/tasks.md) | Produktivbetrieb, Sicherung und Wiederherstellung: verbleibende Betriebsnachweise aus 31.4 und 31.7. [Startcheckliste](betrieb/start-echtbelege.md) |
 | [01: 5.6, 5.9](../.kiro/specs/01-archiv-kern/tasks.md) | Für das Go erforderliche Überwachungs- und Alarmnachweise aus 31.5; weitere Kennzahlen können später folgen. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) |
-| [01: 5.7, 5.10](../.kiro/specs/01-archiv-kern/tasks.md) | Aktuelle Verfahrensbeschreibung am 20.12.2026 durch Fabian freigegeben; Notfallunterlagen und Ablage als PDF/A bleiben offen, Gegenlesen folgt nach dem Go bis 31.01.2027. [Startcheckliste](betrieb/start-echtbelege.md) |
+| [01: 5.7, 5.10](../.kiro/specs/01-archiv-kern/tasks.md) | Aktuelle Verfahrensbeschreibung am 20.12.2026 durch Fabian freigegeben; Notfallunterlagen laut Fabian bereitgestellt, versiegelt und versorgt, ohne privaten Probe-Schlüssel, nicht durch Claude geprüft. Gegenlesen folgt nach dem Go bis 31.01.2027; Ablage als PDF/A offen. [Startcheckliste](betrieb/start-echtbelege.md) |
 | [01: 31.2](../.kiro/specs/01-archiv-kern/tasks.md) | Tatsächliche Stufenwerte und verbleibende Prüfungen belegen. |
 | [01: 31.4](../.kiro/specs/01-archiv-kern/tasks.md) | Ergänzende Sicherungs- und Restore-Nachweise; der Lauf für beide Mandanten ist ein Teilnachweis. [Laufprotokoll](betrieb/restore-probe-lauf-2026-12.md) |
 | [01: 31.5](../.kiro/specs/01-archiv-kern/tasks.md) | Übrige Überwachungs- und Alarmnachweise. |
@@ -66,7 +66,7 @@ ein Teilnachweis schliesst nicht zwingend die gesamte Aufgabe ab.
 | 13-42.5 | Sicherheitsprüfung | – | Offen; Abhängigkeit von 42.6. |
 | 13-42.6 | Erste Auswertung | – | Offen; Abhängigkeit von 44.5. |
 | 13-44.2 | Testnachweise | – | [Abgleich](sicherheit/review-2026-12.md#liste-der-angriffs-tests) abgeschlossen: 46 von 46 nach dem Go-Massstab belegt; weitere Nachweise in 45.6. |
-| 13-44.4 | Betriebsprüfung | – | Teilweise nachgewiesen; Abschluss offen. |
+| 13-44.4 | Betriebsprüfung | – | S01 bestanden; P-B11-06 geprüft, eine Einstellung vor dem Go anzupassen; Abnahme der Prüfliste offen. |
 | 13-44.5 | Abschlussbericht | – | Offen; Freigabe ausstehend. |
 | 13-44.6 | Nachprüfung | – | Teilweise nachgewiesen; Gesamtaufgabe offen. |
 | 13-44.7 | Abnahme Priorität 1 | – | Vor 31.8 offen. |
