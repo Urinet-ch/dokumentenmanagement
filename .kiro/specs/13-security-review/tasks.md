@@ -55,14 +55,21 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
   - _Anforderungen: 7.1, 7.2, 7.4, 7.7, 7.8, 7.9, 10.1, 10.2, 10.3, 10.4_
   - _Abhängig von: 42.1_
 
-- [ ] 42.5 Geplanter Workflow: Abhängigkeiten, Images, SBOM, statische Analyse [Infra] [Backend]
+- [x] 42.5 Geplanter Workflow: Abhängigkeiten, Images, SBOM, statische Analyse [Infra] [Backend]
   - `.github/workflows/sicherheit.yml` nach design.md «Geplanter Workflow»; Wahl zwischen OSV-Scanner und Trivy nach
-    einer Probe, im PR begründet; FindSecBugs und Semgrep mit lokal abgelegten Regeln; Werkzeuge mit fester Version und
-    Prüfsumme bzw. Digest; Datei für datierte Ausnahmen.
+    einer Probe, im PR begründet; FindSecBugs und Semgrep mit eigenen Regeln im Repo und dem
+    Semgrep-Regelwerk, das der Lauf auf festem Commit holt; Werkzeuge mit fester Version und Prüfsumme bzw. Digest
+    (Maven-Plugins nur mit fester Version); Datei für datierte Ausnahmen.
   - `ci-fehler.yml` um den Workflow ergänzen; `.github/dependabot.yml` um Composer und pip; `tech.md`, «Tests und
     Qualität», um einen Absatz zum geplanten Lauf (Entscheid Fabian 07.12.2026, E4).
   - Der Workflow gehört nicht zum Deploy-Nachweis (`pruefe-ci-nachweis.py` unverändert); `mvn verify` der PR-CI bleibt
     unverändert.
+  - Stand 07.12.2026: Wahl OSV-Scanner mit SBOM aus Maven (CycloneDX) statt Trivy, Begründung im PR. Ausgabe nur als Zählungen, weil das Repo öffentlich ist (Entscheid Fabian 07.12.2026). Haken nach dem ersten Lauf.
+  - Erster Lauf 07.12.2026 im PR #1009 durch (Lauf 47879332042): Abhängigkeiten, Regeln und statische Analyse grün,
+    Images rot (Betriebssystem-Pakete); Auswertung in 42.6. Danach Images nur noch rot bei «hoch» oder «kritisch» mit
+    Korrektur in derselben Version des Betriebssystems (Req 4.5, geändert 07.12.2026, Entscheid Fabian).
+  - Stand 19.12.2026: Der Lauf prüft auch die Images `api` und `sftp` und das npm-Lockfile des WordPress-Plugins und nennt
+    die Lücken ohne Korrektur je Image als Anzahl. Die Rot-Regel ist unverändert.
   - _Anforderungen: 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Abhängig von: 42.1_
 
