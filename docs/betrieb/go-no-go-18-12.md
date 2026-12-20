@@ -1,6 +1,6 @@
 # Go/No-go am 18.12.2026
 
-Stand: 19.12.2026. Diese Seite ordnet den erfolgten Deploy und das Go am
+Stand: 20.12.2026. Diese Seite ordnet den erfolgten Deploy und das Go am
 18.12. Sie ist weder Betriebsanweisung noch Betriebsnachweis. Keine Häkchen, Betriebswerte, Zugangsdaten,
 Beleginhalte oder personenbezogenen Angaben hier eintragen. Massgeblich bleiben die freigegebenen Verfahren,
 die Aufgaben in den Specs und das geschützte Wechselprotokoll. Ein PR, Merge, Test oder diese Seite belegt
@@ -37,6 +37,15 @@ am 19.12. vollständig am Live-Stand `d83711989`. Claude prüfte lesend Laufzeit
 Grenzen aller fünf Dienste; das Budget wurde eingehalten. Ein Speicherabbruch im SFTP-Dienst
 am 19.12. ist mit #1550 behoben; das Ausrollen und Req 16.18 bleiben offen.
 `forget` wurde mit dem täglichen Zugang abgelehnt; der Trockenlauf des Ausdünnens bestand.
+
+**Deploy 20.12.2026:** Freigabe durch Fabian; 16:10 bis 16:26, Stand `9b7999898`,
+Lauf [50641954895](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/50641954895).
+Go-Probe 21/21, Rauchtest 23/23; Prüfung beider Mandanten unverändert. Lesende Betriebsprüfung:
+131 OK, 0 Abweichungen, 3 nicht prüfbar (A08, B13-P1, B13-P6). Die nicht prüfbaren Punkte
+und die übrigen Voraussetzungen bleiben offen.
+
+CVE-2026-128066: Die mit #1595 verbesserten Grenzen sind seit diesem Deploy live. Das
+Restrisiko ist nicht als angenommen ausgewiesen.
 
 **Entscheide Fabian 19.12.2026:** Version 1.0 gilt erst mit der Freigabe echter Belege
 (31.8). SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
@@ -88,7 +97,7 @@ Ein Betriebsnachweis gilt erst, wenn Fabian den freigegebenen Lauf geprüft und 
 | 29.10 – synthetischer Probelauf | Fabian / QA | vor Scan-Nutzung | [Abnahmebericht](../abnahme/09-probelauf.md): lokale Generalprobe; Gate nicht bewertet; kein Gate für Upload und Mail | lokal geprobt | [Anleitung Probelauf](./probelauf-synthetisch.md) |
 | 31.7 – Wechsel und Bereinigung | Fabian / Infra | Bereinigung frühestens 17.12.2026 | Deploy 16.12. erfolgt; A-Volumes am 17.12. gelöscht, restliche Bereinigung nach Plan im geschützten Wechselprotokoll (vor echten Belegen), [Wechselprotokoll](../abnahme/wechsel-stufe-b-vorlage.md) und Bereinigungsnachweis offen | teilweise erfolgt | [Wechseldrehbuch](./wechsel-stufe-b.md) |
 | 44.7 – Security-Abnahme | Review / Zweitlesung / Fabian | vor echten Belegen | Baseline dokumentiert; SR-B12-03 nachgeprüft, SR-B14-01 betrieblich nachgewiesen. SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. SR-B11-02 umgesetzt und ausgeliefert, betriebliche Nachprüfung erfolgt. P-B11-06: Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen. SR-B13-04: behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026). Übrige Teile der Prüfliste und Berichtsfreigabe offen | offen | [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) |
-| Rauchtest nach dem Stufe-B-Deploy | Fabian | nach jedem weiteren Deploy wiederholen | Öffentliche Go-Probe und Rauchtest am 19.12. am Live-Stand `d83711989` vollständig bestanden | bestanden | [Rauchtest-Anleitung](./rauchtest-go.md) |
+| Rauchtest nach dem Stufe-B-Deploy | Fabian | nach jedem weiteren Deploy wiederholen | 20.12. am Live-Stand `9b7999898`: Go-Probe 21/21 und Rauchtest 23/23 | bestanden | [Rauchtest-Anleitung](./rauchtest-go.md) |
 | Trennung der beiden Mandanten im Browser | Fabian | vor dem Go | Am 17.12. durch Fabian am Live-Stand `c018d7366` mit je einem Testbeleg geprüft und als bestanden gemeldet: Eingangskorb, Suche, direkte Adresse und Jahresexport, in beide Richtungen; Chat, soweit verfügbar | bestanden, Würdigung beim Go | Meldung Fabian vom 17.12.2026 |
 | 44.3/44.4 – Prüfliste Betrieb und passive ZAP-Baseline | Fabian; Infra unterstützt | vor echten Belegen und vor Abschluss 44.7 | [Prüfliste](../sicherheit/pruefliste-betrieb.md) teilweise nachgewiesen; [Staging-Baseline](./zap-baseline-staging.md) am 16.12.2026 gelaufen, 0 FAIL | teilweise | [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und [ZAP-Anleitung](./zap-baseline-staging.md) |
 | Sicherung und Zweitkopie | Fabian / Infra | 17.12.2026 | Sicherung und Zweitkopie belegt; die Restore-Probe auf Stufe B bestand für beide Mandanten. Details und Nachweisgrenzen: [Laufprotokoll](./restore-probe-lauf-2026-12.md). | Probe bestanden; ergänzende Prüfungen offen | [Laufprotokoll](./restore-probe-lauf-2026-12.md) |

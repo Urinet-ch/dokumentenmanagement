@@ -46,7 +46,8 @@ Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offe
 Umsetzung angenommen. SR-B3-08: weitere Nachweise bis 31.03.2027. SR-B14-03 und
 SR-B14-04: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
 Die Nachprüfung des Archivteils ist inzwischen bestanden; die Überwachung bleibt offen.
-MF-38: Deploy nur von `main` (#1617); Umgebungsnachprüfung offen.
+
+MF-38: Umgebungsnachprüfung am 20.12.2026 lesend durch Claude nachgeprüft, bestanden.
 
 ## Quellstand
 
@@ -54,6 +55,7 @@ MF-38: Deploy nur von `main` (#1617); Umgebungsnachprüfung offen.
 | --- | --- |
 | Grundlage der ursprünglichen Bereichslesungen | `357fef3b9d990c5c742ba2767afe775c0bf80be1`, 15.12.2026 |
 | Lesende Betriebsnachprüfung durch Claude | 19.12.2026, Live-Stand `d83711989`; Abnahme durch Fabian offen |
+| Lesende Betriebsprüfung | 20.12.2026, Live-Stand `9b7999898`: 131 OK, 0 Abweichungen, 3 nicht prüfbar (A08, B13-P1, B13-P6); Abnahme durch Fabian offen |
 | Backend-Version auf diesem Stand | `0.1.0-SNAPSHOT` |
 | Frontend-Version auf diesem Stand | `0.0.0` |
 | Einzelne Lesungen und Prüfungen | Unterschiedliche ältere Stände; jeweils in den Abdeckungsnotizen des [Arbeitsberichts](review-2026-12.md) angegeben |
@@ -318,7 +320,6 @@ stehen aus.
 ## Vor der Freigabe noch offen
 
 - SR-B14-03 und SR-B14-04: Teil im Archiv bestanden; Überwachung nach dem Start offen (46.164 und 46.165).
-- MF-38: Umgebungsnachprüfung vor dem Go für echte Belege.
 - SR-B11-01 bleibt während der Beobachtung offen.
 - Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 nach Ausrollen von #1550 abschliessen.
 - Offene Review- und Registerabgleiche, Auswertung 42.6 sowie Bericht und Abnahme 44.7 abschliessen.

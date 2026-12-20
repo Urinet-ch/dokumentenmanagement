@@ -10,6 +10,10 @@ Ein Punkt gilt erst als erledigt, wenn das erwartete Ergebnis geprüft und der N
 geschützt festgehalten ist. Abweichungen nicht als bestanden markieren, sondern im
 Security-Review-Bericht als Befund behandeln.
 
+**Lesende Betriebsprüfung 20.12.2026:** Live-Stand `9b7999898`, 131 OK, 0 Abweichungen,
+3 nicht prüfbar (A08, B13-P1, B13-P6). Nicht prüfbar ist kein Nachweis; die
+Abnahme bleibt offen.
+
 ## Prüfbarkeit
 
 Die Tabelle ordnet jeden Prüfschritt ein. «Automatisch» bezeichnet nur die ausdrücklich
