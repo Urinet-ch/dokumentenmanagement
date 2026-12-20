@@ -26,5 +26,23 @@ class OcrMyPdfAdapterSpeicherfehlerTest {
             assertThat(fehler.art()).isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE);
             assertThat(fehler.getMessage()).isEqualTo("ocrmypdf wurde wegen einer Ressourcengrenze beendet");
         }
+
+    }
+
+    @Test
+    void img2pdfMemoryErrorGiltAlsRessourcengrenze() {
+        OcrFehlgeschlagen fehler = OcrMyPdfAdapter.werkzeugFehler("img2pdf",
+                new Werkzeugstarter.Lauf(1, "Traceback\nMemoryError\nerror: "));
+        assertThat(fehler.art()).isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE);
+    }
+
+    @Test
+    void erkannterOcrKindprozessAbbruchGiltAlsRessourcengrenze() {
+        OcrFehlgeschlagen fehler = OcrMyPdfAdapter.werkzeugFehler("ocrmypdf",
+                new Werkzeugstarter.Lauf(7, "SubprocessOutputError\nMemoryError: Ressourcengrenze"));
+        assertThat(fehler.art()).isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE);
+        assertThat(OcrMyPdfAdapter.werkzeugFehler("ocrmypdf",
+                new Werkzeugstarter.Lauf(7, "SubprocessOutputError")).art())
+                .isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG);
     }
 }

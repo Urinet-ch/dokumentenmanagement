@@ -28,8 +28,7 @@ class Werkzeugstarter {
     private static final Duration BEENDEN_FRIST = Duration.ofSeconds(10);
     private static final long MAX_DIENST_SEKUNDEN = Duration.ofMinutes(25).toSeconds();
     private static final int MAX_AUSGABE = 1024 * 1024;
-    private static final long IMG2PDF_MAX_SPEICHER = 256L * 1024 * 1024;
-    private static final long OCRMYPDF_MAX_SPEICHER = 768L * 1024 * 1024;
+    private static final long IMG2PDF_MAX_SPEICHER = 768L * 1024 * 1024;
     static final String PRUEFE_BILD = """
             import sys
             from PIL import Image
@@ -37,17 +36,22 @@ class Werkzeugstarter {
             with Image.open(sys.argv[1]) as image:
                 limit, frames = int(sys.argv[2]), int(sys.argv[3])
                 def check():
-                    image.getexif()
                     if image.width < 1 or image.height < 1 or image.width * image.height > limit:
                         sys.exit(42)
-                for index in range(frames + 1):
-                    try:
-                        image.seek(index)
-                    except EOFError:
-                        break
-                    if index >= frames:
+                if image.format == "PNG":
+                    # APNG-Frames teilen die Bildfläche; seek würde den vorherigen Frame dekodieren.
+                    if image.n_frames > frames:
                         sys.exit(43)
                     check()
+                else:
+                    for index in range(frames + 1):
+                        try:
+                            image.seek(index)
+                        except EOFError:
+                            break
+                        if index >= frames:
+                            sys.exit(43)
+                        check()
             """;
     private static final class JsonMapper {
         private static final ObjectMapper INSTANCE = new ObjectMapper();
@@ -241,14 +245,16 @@ class Werkzeugstarter {
             return zeile;
         }
         zeile.add(befehl.programm());
+        if (befehl.programm().equals("img2pdf")) {
+            zeile.add("-v");
+        }
         zeile.addAll(befehl.argumente());
         return zeile;
     }
 
     static long speichergrenze(String programm, long standard) {
         return switch (programm) {
-            case "img2pdf" -> IMG2PDF_MAX_SPEICHER;
-            case "ocrmypdf" -> OCRMYPDF_MAX_SPEICHER;
+            case "img2pdf" -> Math.min(IMG2PDF_MAX_SPEICHER, standard);
             default -> standard;
         };
     }

@@ -23,8 +23,8 @@ MAX_FILE_BYTES = 1024 * 1024 * 1024
 MAX_OUTPUT = 1024 * 1024
 MAX_SECONDS = 1500
 BILD_MAX_SPEICHER = 768 * 1024 * 1024
-IMG2PDF_MAX_SPEICHER = 256 * 1024 * 1024
-OCRMYPDF_MAX_SPEICHER = 768 * 1024 * 1024
+IMG2PDF_MAX_SPEICHER = 768 * 1024 * 1024
+OCRMYPDF_MAX_SPEICHER = 1024 * 1024 * 1024
 PROGRAMS = {
     "ocrmypdf", "img2pdf", "heif-convert", "heif-info", "pdfinfo",
     "pdfimages", "pdftotext", "pdftoppm", "pruefe-bild",
@@ -110,7 +110,10 @@ def abbruch_diagnose(program, code, output, truncated):
         return
     text = output.lower()
     if code in (-9, 137):
-        grund = "speichergrenze"
+        grund = "ressourcengrenze"
+    elif (program == "img2pdf" and code == 1 or program == "ocrmypdf" and code == 7) \
+            and "memoryerror" in text:
+        grund = "ressourcengrenze"
     elif code == 124:
         grund = "zeit"
     elif any(hinweis in text for hinweis in (
@@ -122,6 +125,19 @@ def abbruch_diagnose(program, code, output, truncated):
         grund = "unbekannt"
     print(f"werkzeug-abbruch programm={program} exit={code} grund={grund} "
           f"ausgabe-gekuerzt={str(truncated).lower()}", flush=True)
+
+
+def oom_kills():
+    try:
+        for zeile in pathlib.Path("/sys/fs/cgroup/memory.events").read_text().splitlines():
+            felder = zeile.split()
+            if len(felder) == 2 and felder[0] == "oom_kill":
+                return int(felder[1])
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        print("werkzeug-ressourcenzaehler nicht verfuegbar", flush=True)
+    return None
 
 
 def dateifehler_diagnose(error):
@@ -296,7 +312,7 @@ def checked_args(program, args, directory):
     elif program == "img2pdf":
         if (len(args) >= 3 and args[:2] == ["-o", "bilder.pdf"]
                 and len(args) <= MAX_FILES):
-            result = ["-o", "bilder.pdf"] + [
+            result = ["-v", "-o", "bilder.pdf"] + [
                 source(IMAGE if IMAGE.fullmatch(arg) else HEIC_IMAGE, arg) for arg in args[2:]
             ]
         else:
@@ -392,17 +408,22 @@ Image.MAX_IMAGE_PIXELS = None
 with Image.open(sys.argv[1]) as image:
     limit, frames = int(sys.argv[2]), int(sys.argv[3])
     def check():
-        image.getexif()
         if image.width < 1 or image.height < 1 or image.width * image.height > limit:
             sys.exit(42)
-    for index in range(frames + 1):
-        try:
-            image.seek(index)
-        except EOFError:
-            break
-        if index >= frames:
+    if image.format == "PNG":
+        # APNG-Frames teilen die Bildfläche; seek würde den vorherigen Frame dekodieren.
+        if image.n_frames > frames:
             sys.exit(43)
         check()
+    else:
+        for index in range(frames + 1):
+            try:
+                image.seek(index)
+            except EOFError:
+                break
+            if index >= frames:
+                sys.exit(43)
+            check()
 """
         return ["/usr/bin/python3", "-c", script, image, pixels, frames]
     return ["/usr/bin/" + program] + result
@@ -429,6 +450,7 @@ def run(payload):
                 command = ["/usr/bin/prlimit", f"--as={speicher}", "--cpu=750", f"--fsize={MAX_FILE_BYTES}",
                            "--nofile=64", "--"] + command
                 subreaper()
+                oom_vorher = oom_kills() if program == "ocrmypdf" else None
                 process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,
                                            stdout=output, stderr=subprocess.STDOUT,
                                            env={"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
@@ -472,7 +494,12 @@ def run(payload):
                     beende_nachfahren()
                 output_length = output.tell()
                 output.seek(max(0, output_length - MAX_OUTPUT))
-                result = code, output.read(MAX_OUTPUT).decode("utf-8", "replace"), output_length > MAX_OUTPUT
+                text = output.read(MAX_OUTPUT).decode("utf-8", "replace")
+                if program == "ocrmypdf" and code == 7 and "SubprocessOutputError" in text:
+                    oom_nachher = oom_kills()
+                    if oom_vorher is not None and oom_nachher is not None and oom_nachher > oom_vorher:
+                        text += "\nMemoryError: Ressourcengrenze des Werkzeugcontainers erreicht"
+                result = code, text, output_length > MAX_OUTPUT
                 abbruch_diagnose(program, *result)
         workspace(job)
         return result

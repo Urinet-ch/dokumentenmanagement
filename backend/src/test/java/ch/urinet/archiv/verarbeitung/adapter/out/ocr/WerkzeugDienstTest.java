@@ -105,6 +105,8 @@ class WerkzeugDienstTest {
                 dienst.abbruch_diagnose('ocrmypdf', 124, 'vertraulicher-inhalt', False)
                 dienst.abbruch_diagnose('ocrmypdf', 1, 'MemoryError vertraulicher-inhalt', True)
                 dienst.abbruch_diagnose('ocrmypdf', 1, 'pixCreate: pixd not made', False)
+                dienst.abbruch_diagnose('img2pdf', 1, 'MemoryError vertraulicher-inhalt', False)
+                dienst.abbruch_diagnose('ocrmypdf', 7, 'SubprocessOutputError MemoryError vertraulicher-inhalt', False)
                 dienst.abbruch_diagnose('ocrmypdf', -9, 'vertraulicher-inhalt', False)
                 dienst.abbruch_diagnose('ocrmypdf', 137, 'vertraulicher-inhalt', False)
                 """;
@@ -118,8 +120,10 @@ class WerkzeugDienstTest {
                 "werkzeug-abbruch programm=ocrmypdf exit=124 grund=zeit ausgabe-gekuerzt=false",
                 "werkzeug-abbruch programm=ocrmypdf exit=1 grund=speicher-hinweis ausgabe-gekuerzt=true",
                 "werkzeug-abbruch programm=ocrmypdf exit=1 grund=speicher-hinweis ausgabe-gekuerzt=false",
-                "werkzeug-abbruch programm=ocrmypdf exit=-9 grund=speichergrenze ausgabe-gekuerzt=false",
-                "werkzeug-abbruch programm=ocrmypdf exit=137 grund=speichergrenze ausgabe-gekuerzt=false");
+                "werkzeug-abbruch programm=img2pdf exit=1 grund=ressourcengrenze ausgabe-gekuerzt=false",
+                "werkzeug-abbruch programm=ocrmypdf exit=7 grund=ressourcengrenze ausgabe-gekuerzt=false",
+                "werkzeug-abbruch programm=ocrmypdf exit=-9 grund=ressourcengrenze ausgabe-gekuerzt=false",
+                "werkzeug-abbruch programm=ocrmypdf exit=137 grund=ressourcengrenze ausgabe-gekuerzt=false");
     }
 
     @Test
@@ -132,8 +136,6 @@ class WerkzeugDienstTest {
                 spec.loader.exec_module(dienst)
                 verzeichnis = pathlib.Path(sys.argv[2]).resolve()
                 dienst.ROOT = verzeichnis.parent
-                from unittest.mock import patch
-                from types import ModuleType
                 assert dienst.MAX_SECONDS == 1500
                 assert dienst.PIXEL_LIMIT == 36
                 assert dienst.valid_request({
@@ -146,32 +148,6 @@ class WerkzeugDienstTest {
                           '--max-image-mpixels', '36', '-l', 'deu+eng', '--jobs', '1']
                 assert dienst.checked_args('ocrmypdf', prefix + ['quelle-1.pdf', 'pdfa.pdf'],
                                            verzeichnis)[0] == '/usr/bin/ocrmypdf'
-                (verzeichnis / 'quelle-1.jpg').write_bytes(b'synthetisch')
-                bildpruefung = dienst.checked_args('pruefe-bild',
-                    ['quelle-1.jpg', '36000000', '500'], verzeichnis)
-                assert 'image.getexif()' in bildpruefung[2]
-                class Bild:
-                    width, height = 100, 100
-                    exif_aufrufe = 0
-                    def __enter__(self): return self
-                    def __exit__(self, *args): pass
-                    def seek(self, index):
-                        if index == 3: raise EOFError
-                    def getexif(self):
-                        self.exif_aufrufe += 1
-                bild = Bild()
-                pil = ModuleType('PIL')
-                image_module = ModuleType('PIL.Image')
-                pil.Image = image_module
-                image_module.open = lambda path: bild
-                argv = sys.argv
-                sys.argv = ['pruefe-bild', 'quelle-1.jpg', '36000000', '500']
-                try:
-                    with patch.dict(sys.modules, {'PIL': pil, 'PIL.Image': image_module}):
-                        exec(compile(bildpruefung[2], '<pruefe-bild>', 'exec'), {})
-                finally:
-                    sys.argv = argv
-                assert bild.exif_aufrufe == 3
                 try:
                     dienst.checked_args('ocrmypdf', prefix[:5] + ['36.1'] + prefix[6:]
                                         + ['quelle-1.pdf', 'pdfa.pdf'], verzeichnis)
@@ -210,11 +186,47 @@ class WerkzeugDienstTest {
                         befehl = starten.call_args.args[0]
                         grenze = {
                             'pruefe-bild': '805306368',
-                            'img2pdf': '268435456',
-                            'ocrmypdf': '805306368',
+                            'img2pdf': sys.argv[3],
+                            'ocrmypdf': sys.argv[4],
                         }.get(programm, '1073741824')
                         assert befehl == ['/usr/bin/prlimit', '--as=' + grenze, '--cpu=750',
                                           '--fsize=1073741824', '--nofile=64', '--', 'werkzeug']
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString(),
+                Long.toString(Werkzeugstarter.speichergrenze("img2pdf", 1073741824L)),
+                Long.toString(Werkzeugstarter.speichergrenze("ocrmypdf", 1073741824L)))
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
+    void ocrKindprozessAbbruchWirdNurBeiErhoehtemOomZaehlerAlsSpeicherfehlerGemeldet() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                from unittest.mock import patch, MagicMock
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.ROOT = pathlib.Path(sys.argv[2]).resolve()
+                (dienst.ROOT / 'lauf-test').mkdir()
+                prozess = MagicMock(pid=123, **{'wait.return_value': 7, 'poll.return_value': 7})
+                def starten(*args, **kwargs):
+                    kwargs['stdout'].write(b'SubprocessOutputError: synthetisch')
+                    return prozess
+                with patch.object(dienst, 'checked_args', return_value=['werkzeug']), \\
+                     patch.object(dienst, 'subreaper'), patch.object(dienst, 'beende_nachfahren'), \\
+                     patch.object(dienst.os, 'killpg'), \\
+                     patch.object(dienst.subprocess, 'Popen', side_effect=starten):
+                    for zaehler, erwartet in [([1, 2], True), ([1, 1], False),
+                                               ([None, 2], False), ([1, None], False)]:
+                        with patch.object(dienst, 'oom_kills', side_effect=zaehler):
+                            code, ausgabe, _ = dienst.run({'job': 'lauf-test', 'programm': 'ocrmypdf',
+                                                           'argumente': [], 'timeout': 10})
+                        assert code == 7
+                        assert ('MemoryError' in ausgabe) == erwartet
                 """;
         Process prozess = new ProcessBuilder("python3", "-c", script,
                 Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -137,17 +138,49 @@ class WerkzeugstarterTest {
     }
 
     @Test
-    void bildpruefungLiestExifMetadaten() {
-        assertThat(Werkzeugstarter.PRUEFE_BILD).contains("image.getexif()");
-    }
-
-    @Test
     void bildPdfWerkzeugeHabenEigeneSpeichergrenzen() {
         long standard = 1024L * 1024 * 1024;
 
-        assertThat(Werkzeugstarter.speichergrenze("img2pdf", standard)).isEqualTo(256L * 1024 * 1024);
-        assertThat(Werkzeugstarter.speichergrenze("ocrmypdf", standard)).isEqualTo(768L * 1024 * 1024);
+        assertThat(Werkzeugstarter.speichergrenze("img2pdf", standard)).isEqualTo(768L * 1024 * 1024);
+        assertThat(Werkzeugstarter.speichergrenze("img2pdf", 512L * 1024 * 1024))
+                .isEqualTo(512L * 1024 * 1024);
+        assertThat(Werkzeugstarter.speichergrenze("ocrmypdf", standard)).isEqualTo(standard);
         assertThat(Werkzeugstarter.speichergrenze("pdftotext", standard)).isEqualTo(standard);
+    }
+
+    @Test
+    void bildpruefungenBegrenzenPixelUndPngFrames() throws Exception {
+        Process pillow = new ProcessBuilder("python3", "-c", "import PIL").start();
+        assertThat(pillow.waitFor(10, TimeUnit.SECONDS)).isTrue();
+        Assumptions.assumeTrue(pillow.exitValue() == 0, "Pillow lokal nicht verfügbar");
+        Files.write(lauf.resolve("quelle-1.png"), OcrTestdateien.png(
+                new java.awt.image.BufferedImage(101, 100, java.awt.image.BufferedImage.TYPE_BYTE_GRAY)));
+        Files.write(lauf.resolve("quelle-2.png"), OcrMyPdfAdapterTest.animiertesPng(500));
+        Files.write(lauf.resolve("quelle-3.png"), OcrMyPdfAdapterTest.animiertesPng(501));
+        String dienst = """
+                import importlib.util, pathlib, sys
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                d = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(d)
+                verzeichnis = pathlib.Path(sys.argv[2])
+                code = d.checked_args('pruefe-bild', [sys.argv[3], '10000', '500'], verzeichnis)[2]
+                sys.argv = ['pruefe-bild', str(verzeichnis / sys.argv[3]), '10000', '500']
+                exec(compile(code, '<pruefe-bild>', 'exec'), {})
+                """;
+        for (int i = 1; i <= 3; i++) {
+            String name = "quelle-" + i + ".png";
+            Process lokal = new ProcessBuilder("python3", "-c", Werkzeugstarter.PRUEFE_BILD,
+                    lauf.resolve(name).toString(), "10000", "500").redirectErrorStream(true).start();
+            Process containerSkript = new ProcessBuilder("python3", "-c", dienst,
+                    Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(),
+                    lauf.toString(), name).redirectErrorStream(true).start();
+            int erwartet = i == 1 ? 42 : i == 2 ? 0 : 43;
+            assertThat(lokal.waitFor(20, TimeUnit.SECONDS)).isTrue();
+            assertThat(containerSkript.waitFor(20, TimeUnit.SECONDS)).isTrue();
+            assertThat(lokal.exitValue()).as(new String(lokal.getInputStream().readAllBytes())).isEqualTo(erwartet);
+            assertThat(containerSkript.exitValue())
+                    .as(new String(containerSkript.getInputStream().readAllBytes())).isEqualTo(erwartet);
+        }
     }
 
     @Test
