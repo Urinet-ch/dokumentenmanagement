@@ -116,6 +116,26 @@ class SecretPruefungTest {
 
     @Test
     @Tag("spec-01")
+    @Tag("teilnachweis-16.7")
+    void manifestSchluesselMitFremderDateireferenzWirdAbgelehnt() throws IOException {
+        alleDateien();
+        assertThatThrownBy(() -> config("api", Map.of("archiv.manifest.schluessel", "${archiv_db_app}"))
+                .getValue(DB_APP, String.class))
+                .hasMessageContaining("archiv_manifest_key").hasMessageNotContaining("attrappe-archiv_db_app");
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-16.7")
+    void manifestSchluesselMitErsatzwertWirdAbgelehnt() throws IOException {
+        alleDateien();
+        assertThatThrownBy(() -> config("api", Map.of("archiv.manifest.schluessel",
+                        "${archiv_manifest_key:synthetischer-ersatz}")).getValue(DB_APP, String.class))
+                .hasMessageContaining("archiv_manifest_key").hasMessageNotContaining("synthetischer-ersatz");
+    }
+
+    @Test
+    @Tag("spec-01")
     @Tag("req-16.7")
     void workerLehntZugaengeAusDerUmgebungOhneWertInDerMeldungAb() throws IOException {
         alleDateien();

@@ -38,10 +38,28 @@ Es wurden keine Änderungen an der Oberfläche vorgenommen.
   Kontakt- und Stapelansicht sowie Importliste und -vorschau. Nicht geprüft wurden
   weitere Rollen und sämtliche Lade-, Fehler-, Dialog- und Bearbeitungszustände.
 
+## Ergänzung: Stapel, Rückkehr und Eingabezustände
+
+- Das Stapeldetail enthält nun synthetisch ein Dokument, zwei Seiten und zwei Meldungen.
+  Diese Ansicht, das Wissenslog sowie Liste und Detail der persönlichen Analysevorschläge
+  bestanden die Matrix bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund und
+  ohne waagrechten Überlauf.
+- Die Anmelderückkehr wurde im Fehlerzustand in denselben vier Ansichten geprüft.
+  Der kurzzeitige Ladezustand ist damit nicht abgedeckt.
+- Auf 375 Pixeln bestanden das geöffnete Eingangsformular, die ausgefüllte Einladung und
+  die Rückfrage beim Abmelden mit wartender Aufnahme die Prüfung auf Überlauf und
+  axe-Befunde nach WCAG 2.1 A/AA. Das Eingangsformular und die Einladung sind keine
+  eigenständigen Dialoge.
+- Zehn Szenarien mit 204 Schritten bestanden mit dem Produktionsbuild und synthetischen
+  Daten. Der Build wurde ohne Server über Browserattrappen bereitgestellt. Dafür wurden
+  die Weiterleitungen der Anmeldeattrappe und die Bereitstellung des Builds vorübergehend
+  für diesen Lauf angepasst; die produktive Weiterleitung wurde damit nicht geprüft.
+  Es wurden keine Änderungen an der Oberfläche vorgenommen.
+
 ## Fehlende Abdeckung
 
-Für die Anmelderückkehr, das Wissenslog und die persönlichen Analysevorschläge fehlt eine
-vollständige Matrix für beide Bildschirmgrössen und Farbschemata.
+Für die Anmelderückkehr fehlt die Matrix des Ladezustands und der tatsächlichen
+Weiterleitung.
 
 Für weitere Seiten mit vorhandener Matrix sind nicht alle jeweils berechtigten Rollen in allen
 vier Ansichten geprüft, darunter die personalisierte Startseite, Mein Konto, Trennblätter,

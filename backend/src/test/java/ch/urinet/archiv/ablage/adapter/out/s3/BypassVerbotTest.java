@@ -68,6 +68,24 @@ class BypassVerbotTest {
     }
 
     @Test
+    void loeschauftragMitGesetztemHeaderWirdAbgelehnt() {
+        try (S3Client s3 = client(true)) {
+            assertThatThrownBy(() -> s3.deleteObject(b -> b.bucket("b").key("k").versionId("v")
+                    .overrideConfiguration(c -> c.putHeader(BypassVerbot.HEADER, "false"))))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining(BypassVerbot.HEADER);
+        }
+    }
+
+    @Test
+    void sperrauftragMitGesetztemHeaderWirdAbgelehnt() {
+        try (S3Client s3 = client(true)) {
+            assertThatThrownBy(() -> s3.putObjectRetention(b -> b.bucket("b").key("k")
+                    .overrideConfiguration(c -> c.putHeader(BypassVerbot.HEADER, "false"))))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining(BypassVerbot.HEADER);
+        }
+    }
+
+    @Test
     void derHeaderTextStehtInSrcMainNurImVerbot() throws IOException {
         Path wurzel = Path.of("src/main");
         assertThat(wurzel).isDirectory();

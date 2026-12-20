@@ -134,6 +134,7 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Und das Farbschema ist «<schema>»
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Benutzer» wähle
+    Dann ist die aktuelle Ansicht ohne Überlauf und axe-Befund
     Und ich sende eine synthetische Benutzereinladung
     Dann wird die Einladung bestätigt, ohne Passwort oder Link anzuzeigen
 
