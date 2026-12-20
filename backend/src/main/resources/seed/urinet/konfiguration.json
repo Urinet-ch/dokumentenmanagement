@@ -2,7 +2,7 @@
   "format": 1,
   "steuer": {
     "mandantenart": "FIRMA",
-    "funktionAktiv": false,
+    "funktionAktiv": true,
     "kategorien": [
       {
         "code": "AUFWAND",
@@ -113,6 +113,7 @@
         "^(?<jahr>\\d{4})-(?<nr>\\d{3})$",
         "^R(?<nr>\\d{4})$"
       ],
+      "qrReferenzMuster": "^0{19}(?<jahr>20\\d{2})(?<nr>\\d{3})$",
       "kiVorschlag": true,
       "kiFelder": [],
       "kiHinweise": "nur wenn {mandant} im Briefkopf als Absender steht",

@@ -382,3 +382,37 @@ Funktionalität: Handy-Erfassung
     Dann sehe ich nichts unter «Nicht hochgeladen»
     Und liegen 0 Erfassungen im lokalen Speicher
     Und sehe ich die Meldung «Erfassung gelöscht.»
+
+  @req-4.4
+  Szenario: Lokale Aufnahmen und Entwürfe nach dem Abmelden
+    Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
+    Und der Eingangskorb enthält:
+      | titel         | art      |
+      | Beispielbeleg | QUITTUNG |
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und das Archiv antwortet auf den nächsten Upload mit Status 503
+    Wenn ich im Menü «Erfassen» wähle
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann enthält der lokale Speicher 1 wartende und 0 fehlerhafte eigene Aufnahmen sowie 0 fremde Aufnahmen
+    Wenn ich im Menü «Eingangskorb» wähle
+    Und ich beim Eintrag «Beispielbeleg» auf «Angaben ändern» tippe
+    Und ich beim Eintrag «Beispielbeleg» in «Titel» «Lokaler Entwurf» eingebe
+    Und ein Entwurf liegt im Gerätespeicher
+    Dann liegt der Entwurf im Gerätespeicher
+    Wenn ich im Menü «Erfassen» wähle
+    Und ich im Menü «Eingangskorb» wähle
+    Dann ist der lokale Entwurf wiederhergestellt
+    Wenn ich mich unter «Mein Konto» abmelde
+    Und ich meine Aufnahmen «Löschen und abmelden» wähle
+    Dann hat Keycloak die Abmeldung erhalten
+    Und liegen 0 Erfassungen im lokalen Speicher
+    Und sind keine Eingangskorb-Entwürfe im Gerätespeicher
+    Angenommen Keycloak kennt mich als «mitarbeiter» im Mandanten «urinet»
+    Wenn ich mich anmelde
+    Und ich im Menü «Eingangskorb» wähle
+    Dann sieht der zweite Benutzer keinen lokalen Entwurf
+    Und liegen 0 Erfassungen im lokalen Speicher
+    Und sind keine Eingangskorb-Entwürfe im Gerätespeicher
+    Wenn ich im Menü «Erfassen» wähle
+    Dann zeigt der Zähler «Wartet auf Upload: 0»

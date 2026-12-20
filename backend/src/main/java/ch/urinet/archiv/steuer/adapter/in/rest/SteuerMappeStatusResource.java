@@ -41,12 +41,13 @@ public class SteuerMappeStatusResource {
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Operation(summary = "PDF-Steuermappe anhand ihrer ID abfragen")
     @APIResponse(responseCode = "200", description = "Auftragsstatus und Fortschritt")
-    @APIResponse(responseCode = "403", description = "Keine Berechtigung oder eine Quelle nicht sichtbar")
-    @APIResponse(responseCode = "404", description = "Mappe nicht gefunden")
+    @APIResponse(responseCode = "403", description = "Rolle nicht berechtigt")
+    @APIResponse(responseCode = "404", description = "Mappe nicht gefunden oder nicht sichtbar")
     public Response status(@PathParam("id") String id) {
         aufloesung.pruefen();
         Benutzer benutzer = new Benutzer(identitaet.getPrincipal().getName(),
                 Rolle.ausRealmRollen(identitaet.getRoles()).orElseThrow());
+        verwaltung.rollePruefen(benutzer);
         return Response.ok(SteuerMappeResource.dto(verwaltung.status(benutzer, SteuerMappeResource.uuid(id))))
                 .header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }

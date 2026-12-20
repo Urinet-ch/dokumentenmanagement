@@ -132,7 +132,7 @@ public class ExportResource {
     @Operation(summary = "Jahresexport abrufen",
             description = "Bei einem fertigen Export mit der vorsignierten Adresse des ZIP, gültig bis 24 Stunden nach "
                     + "der Fertigstellung (Req 7.2); jede ausgegebene Adresse protokolliert HERUNTERLADEN. Nur "
-                    + "inhaber und treuhaender, sonst 403 NICHT_ERLAUBT; unbekannt → 404 NICHT_GEFUNDEN.")
+                    + "inhaber und treuhaender, sonst 403 NICHT_ERLAUBT; unbekannt oder nicht sichtbar → 404 NICHT_GEFUNDEN.")
     @APIResponse(responseCode = "200", description = "Export, bei FERTIG mit Adresse; nicht zwischenspeichern",
             content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ExportDto.class)))
     public Response abrufen(@PathParam("id") String id) {
@@ -154,12 +154,12 @@ public class ExportResource {
     @Produces("application/zip")
     @Operation(summary = "Jahresexport herunterladen",
             description = "Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und der aktuellen Jahresfreigabe. "
-                    + "Widerrufene oder nicht sichtbare Exporte ergeben 403; fehlende oder abgelaufene Exporte 404.")
+                    + "Rollen ohne Exportrecht erhalten 403; widerrufene, nicht sichtbare, fehlende oder abgelaufene Exporte 404.")
     @APIResponse(responseCode = "200", description = "ZIP des Jahresexports",
             content = @Content(mediaType = "application/zip",
                     schema = @Schema(type = SchemaType.STRING, format = "binary")))
-    @APIResponse(responseCode = "403", description = "Jahresfreigabe fehlt oder wurde widerrufen")
-    @APIResponse(responseCode = "404", description = "Export fehlt, ist abgelaufen oder nicht mehr vorhanden")
+    @APIResponse(responseCode = "403", description = "Rolle ohne Exportrecht")
+    @APIResponse(responseCode = "404", description = "Export fehlt, ist abgelaufen oder nicht sichtbar")
     public Response datei(@PathParam("id") String id) {
         MandantCode mandant = aufloesung.pruefen();
         Benutzer benutzer = benutzer();

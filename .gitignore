@@ -9,6 +9,7 @@ deploy/infomaniak/secrets/
 deploy/infomaniak/.env
 /.archiv-deploy-probe-*/
 /.archiv-probe-lokal.*/
+/.restore-uebung.lock/
 .copilot-specs-cache/
 
 # tokenade — per-project cache / scaffold flag / dedup refs
@@ -17,3 +18,7 @@ deploy/infomaniak/.env
 # tokenade — legacy per-project embedding model cache (now global)
 .fastembed_cache/
 .claude/worktrees/
+
+# Python-Bytecode
+__pycache__/
+*.pyc

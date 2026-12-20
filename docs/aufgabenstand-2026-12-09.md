@@ -1,144 +1,116 @@
-# Aufgabenstand der Specs 01–13 (09.12.2026)
+# Aufgabenstand vor Version 1.0 (19.12.2026)
 
-Grundlage: `origin/main` bei Commit `1c3f502e708cf31f85c385d6b345500ac728e901`
-(Commitzeit 09.12.2026, 14:05 Uhr, Schweiz). Gezählt sind die Checkboxen in den Taskdateien
-dieses Stands, einschliesslich optionaler Aufgaben und offener Punkte. Offene PRs und
-Teilumsetzungen gelten nicht als abgehakt. Die Übersicht ist keine Abnahme.
+**Abgleichbasis:** `origin/main` bei `1ef13fe77`. Der Dateiname bleibt für bestehende Links
+erhalten. Einschliesslich der nachträglich abgenommenen Aufgabe 47.11 enthalten die 13 Taskdateien
+der Specs 01–14 auf dieser Basis 316 erledigte und 106 offene Checkboxen; Spec 08 hat keine
+Taskdatei. Ein Repository-Test ersetzt keinen Betriebsnachweis und diese
+Übersicht keine Abnahme. Massgeblich bleiben die verlinkten Aufgaben und ihre Abhängigkeiten.
 
-## Übersicht
+SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
 
-| Spec | Erledigte Checkboxen | Offene Checkboxen | Einordnung |
-|---|---:|---:|---|
-| 01 Archiv-Kern | 56 | 25 | Davon 5.11 durch Welle 31 ersetzt; Betriebs- und Sicherungsnachweise offen |
-| 02 Abgleich und Chat | 14 | 11 | Davon 9 entfallen; Postfach und Chat-Prüfliste offen |
-| 03 Zweiter Mandant | 16 | 8 | Einführung, Isolation, Sicherung und Abnahme offen |
-| 04 Wissensbasis | 39 | 8 | Davon O.5 übernommen und O.6 entfallen; O.4 optional |
-| 05 Mandantenkonfiguration | 13 | 0 | Alle Checkboxen abgehakt |
-| 06 Verwaltung und Einstellungen | 35 | 2 | Abnahmen Verwaltung und «Mein Konto» offen |
-| 07 Einführung und Hilfe | 13 | 0 | Alle Checkboxen abgehakt |
-| 08 Löschung nach revDSG | – | – | Entwurf ohne Taskdatei und ohne Umsetzungsaufgaben |
-| 09 Produktivimport | 27 | 10 | Davon 28.11 entfallen; Probelauf und Bestandsübernahme offen |
-| 10 Bereitstellung | 0 | 14 | Spätere Planung; Umsetzung frühestens Januar 2027 |
-| 11 Steuerunterlagen | 13 | 5 | Aufbewahrung, Löschung, PDF-Mappe und Abnahme offen |
-| 12 Startseite personalisieren | 13 | 1 | Geräteabnahme offen |
-| 13 Security Review | 16 | 35 | Review, Nachprüfung, Abnahmen und Befundbehebungen offen |
-| **Total** | **255** | **119** | 12 Taskdateien; Spec 08 ohne Aufgabenplan |
+Version 1.0 beginnt mit dem separaten Go für echte Belege (01, 31.8). Das Go für Stufe B
+ohne echte Belege ist bereits erteilt. Scan folgt erst nach dem synthetischen Probelauf;
+Upload und Mail sind ab dem gesonderten Go zulässig. Grundlage:
+[Go/No-go](betrieb/go-no-go-18-12.md) und [Startcheckliste](betrieb/start-echtbelege.md).
 
-Von den 119 offenen Checkboxen sind **11 entfallen** und **2 ersetzt oder übernommen**.
-Damit verbleiben **106 offene Einträge** einschliesslich der optionalen Aufgabe 04 O.4 und
-der 14 Aufgaben der später geplanten Spec 10. Das ist keine Aussage, dass alle sofort begonnen
-werden dürfen; Abhängigkeiten, Freigaben und manuelle Nachweise bleiben massgeblich.
+Die Zuordnung unten nennt bei zusammengesetzten Aufgaben den für die Einordnung massgeblichen
+offenen Anteil. «Später» umfasst auch optionale oder noch nicht terminierte Arbeiten, die
+nicht als Voraussetzung für das Go zu echten Belegen ausgewiesen sind. Ihre eigenen Gates
+und Abhängigkeiten gelten weiter.
 
-## Zwingend für die Produktivsetzung
+## a) Erledigt und belegt
 
-Abgeleitet aus den Taskdateien und dem Bericht `docs/sicherheit/review-2026-12.md` auf `origin/main`.
-Massgeblich ist die Go/No-go-Checkliste `docs/betrieb/start-echtbelege.md`; diese Übersicht ersetzt
-sie nicht. **Entscheid Fabian 11.12.2026:** Go und Stichtag der Umstellung neu 18.12.2026 (bisher Go bis
-31.12.2026 und Stichtag 01.01.2027). Schreibstopp 16.12.; letzter Stufe-A-Deploy und Stufe-B-Deploy beim Wechsel
-am 17.12.; Abnahme Security Review bis 15.12. Die Testdaten dürfen erst nach Ablauf aller Sperren und frühestens
-24 Stunden nach dem letzten Upload gelöscht werden. Die Daten allein garantieren die Frist nicht; bei Nichteinhaltung
-werden Löschung und Stufe-B-Deploy verschoben. Die Leistungsmessung 31.6 darf nach dem Start erfolgen; alle übrigen
-Gates bleiben.
+| Aufgabe | Stand und Beleg |
+|---|---|
+| [14: 47.11](../.kiro/specs/14-qr-rechnung/tasks.md) | [Lauf](spikes/golden-ergebnis.md#lauf-4711-nach-qr-rechnung-18122026) erfüllt Req 0.3 und 0.9; abgenommen durch Fabian am 19.12.2026. |
 
-Stand 11.12.2026: Der Golden-Lauf zum Erfassungsprompt v7 (PR #953) ist bestanden: 18 von 20
-richtig, 0 falsche Felder ab Schwelle 0.8. Aufgabe 31.3 ist gemäss Fabian am 11.12.2026
-abgeschlossen: Der zweite Messlauf und die Netzprüfung stehen in `docs/spikes/stufe-a-speicher.md`;
-die Prüfung der Stufe-B-Netze beim Wechsel bleibt getrennt. Die Nachprüfungen SR-B2-01, SR-B8-01 und SR-B8-04 sind im
-Bericht dokumentiert. Am 11.12.2026 wurde Stand `76e8219ab` ausgerollt (Deploy-Lauf
-`48718765435`); er enthält PR #1111 zu SR-B5-01 und PR #1186. Spätere Merges sind noch nicht
-als ausgerollt belegt.
+## b) Umsetzung vorhanden, Nachweis oder Abnahme offen
 
-### A. Vor dem ersten echten Beleg (Spec 01, 31.8 Go/No-go)
+| Aufgabe | Stand und Beleg |
+|---|---|
+| [01: 0.7, 0.8, 1.10](../.kiro/specs/01-archiv-kern/tasks.md) | Frühere Betriebs- und Gate-Nachweise sind nicht vollständig nachvollzogen; Messungen und Teilnachweise stehen in den Aufgaben und im [Messbericht](spikes/stufe-a-speicher.md). |
+| [01: 2.6, 3.7](../.kiro/specs/01-archiv-kern/tasks.md) | Umsetzung und Tests vorhanden; Leistungsnachweis beziehungsweise Geräteabnahme fehlen. 2.6: #46, #54, #57, #93; 3.7: #123 und #472. |
+| [02: 6.2](../.kiro/specs/02-abgleich-chat/tasks.md) | Mit dem Sammelpostfach umgesetzt und im Betrieb getestet (18./19.12.2026); Abhaken durch Fabian offen. #1533, #1547 |
+| [02: 9.1](../.kiro/specs/02-abgleich-chat/tasks.md) | [Chat-Prüfliste](abnahme/chat.md) vorbereitet, nicht ausgeführt. |
+| [03: 10.5, 11.11, 12.3](../.kiro/specs/03-zweiter-mandant/tasks.md) | Repo-Teile und Tests vorhanden; tatsächliche Übernahme, Live-Messung beziehungsweise vollständige Abnahme fehlen. Nachweise #624 und #1532 sowie [Abnahme 12.3](abnahme/03-12.3-sicherheit.md). |
+| [04: 13.7, 16.2, 19.6, 25.6](../.kiro/specs/04-wissensbasis/tasks.md) | Restore-Zählvergleich, Gate, Ingest-Wiederholung und Betriebsabnahme benötigen die jeweils genannten manuellen Nachweise; Repo-Zählvergleich mit `WissenszaehlvergleichTest` belegt. |
+| [05: 18.7](../.kiro/specs/05-mandanten-konfiguration/tasks.md) | Probe umgesetzt (#1546, #1553); tatsächliche Stichprobe und Abnahme fehlen. |
+| [06: 21.6, 26.5](../.kiro/specs/06-verwaltung-einstellungen-benutzer/tasks.md) | Abnahmen von [Verwaltung](abnahme/06-21.6-verwaltung.md) und [Mein Konto](abnahme/06-26.5-mein-konto.md) offen. |
+| [11: 35.3](../.kiro/specs/11-steuerunterlagen/tasks.md) | Umsetzung in Wellen 33–35 vorhanden; fachliche Abnahme und Freigabe offen. |
+| [12: 41.4](../.kiro/specs/12-startseite-personalisierung/tasks.md) | Geräteabnahme offen. |
 
-Ohne Go/No-go kommt kein echter Beleg ins Archiv; Fabian entscheidet bei No-go über Stichtag und Massnahmen.
-
-| Voraussetzung | Aufgabe | Stand und Beleg | Zuständig und bis wann |
+| Kennung | Neutraler Titel | Stufe | Status |
 |---|---|---|---|
-| Stufenwerte und Repo-Prüfungen | Spec 01, 31.2 | Offen; die Compose-Datei auf `main` beschreibt weiterhin Stufe A. | Backend/Infra; Repo-Prüfungen bis 11.12., Merge und Deploy erst im Wechsel am 17.12. |
-| Speichermessung und Schutzmassnahmen | Spec 01, 31.3 | Fabian bestätigte am 11.12. den zweiten Messlauf und die Netzprüfung; dokumentiert in [Messbericht](spikes/stufe-a-speicher.md). Stufe-B-Netze beim Wechsel erneut prüfen. | Fabian/Infra; erneute Netzprüfung am 17.12. |
-| Sicherung und Restore-Probe | Spec 01, 31.4 | Offen. Zwei grüne Workflow-Läufe vom 06.12. sind in [Restore-Nachweisen](abnahme/restore-probe-nachweise.md) erfasst, belegen aber weder den vollständigen Systemlauf noch alle negativen Tests, Messungen und Alarme. #1214, #1206 und #1194 sind offene Teilvorbereitungen. | Fabian/Infra; bis 15.12., zwingend vor 31.7. |
-| Überwachung | Spec 01, 31.5 | Offen; #1222 ist Draft, kein Betriebsnachweis. | Fabian/Infra; bis 15.12., zwingend vor 31.7. |
-| Leistungsmessung | Spec 01, 31.6 | Offen; #1172 ist Draft. Am 11.12. entschieden: darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate. | Fabian/Infra; Termin offen, Messung bleibt geschuldet. |
-| Synthetischer Probelauf | Spec 09, 29.10 | Offen; Ergebnisbericht noch leer. | Fabian/QA; vor dem Schreibstopp am 16.12. |
-| Wechsel und Bereinigung | Spec 01, 31.7 | Offen. #1209 ist gemergt und liefert Stopp-/Bereinigungswerkzeuge, aber keine Ausführung oder Betriebsabnahme. | Fabian/Infra; geplant 17.12.; nur nach abgelaufenen Sperren und mindestens 24 Stunden seit dem letzten Upload. |
-| Security-Abnahme Priorität 1 | Spec 13, 44.7 | Offen; Bericht und Freigabe fehlen. Aktualisierter Richtwert: Welle 43 bis 14.12. und Welle 44 samt Abnahme bis 15.12.2026. | Review/Zweitlesung und Fabian; Abnahme bis 15.12. vor dem Go am 18.12.; Review nicht kürzen. |
-| Go/No-go | Spec 01, 31.8 | Offen. #1192 ist eine gemergte Checkliste, kein Betriebsnachweis oder Go. | Fabian/QA; 18.12., nach 31.7 und 44.7. |
+| 13-46.155 / SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | Behoben, Restrisiko angenommen; Checkbox offen. [Bericht](sicherheit/abschlussbericht-2026-12.md) |
 
-31.6 bleibt offen und ist nach Entscheid vom 11.12.2026 kein Wechsel- oder Go-Gate mehr. Letzter Stufe-A-Deploy,
-Testdatenbereinigung und Stufe-B-Deploy lassen sich am 17.12. ordnen, wenn vor der Bereinigung alle Sperren
-abgelaufen und mindestens 24 Stunden seit dem letzten Upload vergangen sind. Vorab mit Fabian den Zeitpunkt des
-Schreibstopps und das verfügbare Wartungsfenster festlegen; falls die Frist nicht eingehalten ist, Bereinigung und
-Stufe-B-Deploy verschieben.
+## c) Vor dem Go für echte Belege
 
-Die Prüfliste Betrieb (44.3) ist erstellt; ihre Ausführung (44.4), die Angriffs-Tests (44.2), der
-fertige Bericht (44.5), die Nachprüfung (44.6) und die Abnahme (44.7) bleiben offen. Die Abnahme
-verlangt **keinen offenen Befund `kritisch` oder `hoch`**, jeden Befund `mittel` nachgeprüft oder
-angenommen sowie die Freigabe des Berichts durch Fabian.
+Die Tabelle nennt auch offene Teilnachweise und ausdrücklich aufgeführte Abhängigkeiten;
+ein Teilnachweis schliesst nicht zwingend die gesamte Aufgabe ab.
 
-Die Reihenfolge am 17./18.12., Abbruchkriterien und Rückwege stehen in
-[Go/No-go am 18.12.2026](betrieb/go-no-go-18-12.md). Diese Unterlage führt keine Checkboxen und ersetzt keinen
-Betriebsnachweis.
+| Aufgabe | Offener Anteil und Beleg |
+|---|---|
+| [01: 5.4, 5.5](../.kiro/specs/01-archiv-kern/tasks.md) | Produktivbetrieb, Sicherung und Wiederherstellung: verbleibende Betriebsnachweise aus 31.4 und 31.7. [Startcheckliste](betrieb/start-echtbelege.md) |
+| [01: 5.6, 5.9](../.kiro/specs/01-archiv-kern/tasks.md) | Für das Go erforderliche Überwachungs- und Alarmnachweise aus 31.5; weitere Kennzahlen können später folgen. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) |
+| [01: 5.7, 5.10](../.kiro/specs/01-archiv-kern/tasks.md) | Aktuelle Verfahrensbeschreibung freigeben und Notfallunterlagen nachweisen; das Gegenlesen zur Verfahrensbeschreibung folgt nach dem Go. [Startcheckliste](betrieb/start-echtbelege.md) |
+| [01: 31.2](../.kiro/specs/01-archiv-kern/tasks.md) | Tatsächliche Stufenwerte und verbleibende Prüfungen belegen. |
+| [01: 31.4](../.kiro/specs/01-archiv-kern/tasks.md) | Ergänzende Sicherungs- und Restore-Nachweise; der Lauf für beide Mandanten ist ein Teilnachweis. [Laufprotokoll](betrieb/restore-probe-lauf-2026-12.md) |
+| [01: 31.5](../.kiro/specs/01-archiv-kern/tasks.md) | Übrige Überwachungs- und Alarmnachweise. |
+| [01: 31.7](../.kiro/specs/01-archiv-kern/tasks.md) | Ausstehende Bereinigung und Wechselnachweise. |
+| [01: 31.8](../.kiro/specs/01-archiv-kern/tasks.md) | Gesonderter Go/No-go-Entscheid nach Prüfung der Pflichtnachweise. |
+| [01: 31.11, 31.14, 31.15](../.kiro/specs/01-archiv-kern/tasks.md) | Offene Abhängigkeiten und Betriebsnachweise der Restore-Probe 31.4. |
+| [09: 30.2a](../.kiro/specs/09-produktivimport/tasks.md) | Jahresregel gemäss Aufgabe vor 31.8 prüfen. |
 
-**Befunde der Stufe `hoch` (Stand Bericht auf `origin/main`):**
+| Kennung | Neutraler Titel | Stufe | Status |
+|---|---|---|---|
+| 13-42.5 | Sicherheitsprüfung | – | Offen; Abhängigkeit von 42.6. |
+| 13-42.6 | Erste Auswertung | – | Offen; Abhängigkeit von 44.5. |
+| 13-44.2 | Testnachweise | – | Massstab für das Go festgelegt; [Abgleich](sicherheit/review-2026-12.md#liste-der-angriffs-tests) und Gesamtaufgabe offen. |
+| 13-44.4 | Betriebsprüfung | – | Teilweise nachgewiesen; Abschluss offen. |
+| 13-44.5 | Abschlussbericht | – | Offen; Freigabe ausstehend. |
+| 13-44.6 | Nachprüfung | – | Teilweise nachgewiesen; Gesamtaufgabe offen. |
+| 13-44.7 | Abnahme Priorität 1 | – | Vor 31.8 offen. |
+| 13-46.44 / SR-B8-05 | Schlüsselwechsel des Datenschlüssels | tief | nachgeprüft am 19.12.2026 (Claude), bestanden. |
+| 13-46.60 / SR-B2-01 | Befund B2-01 | hoch | Nachprüfung bestanden; Gesamtaufgabe offen. |
+| 13-46.100 / SR-B6-01 | Befund B6-01 | hoch | Teilnachweise vorhanden; Betriebsprüfung offen. |
 
-| Kennung | Stand im Bericht | Aufgabe |
-|---|---|---|
-| SR-B2-01 | nachgeprüft | 46.60 |
-| SR-B3-01 | nachgeprüft | PR #1053 |
-| SR-B5-01 | offen (Umbau läuft) | 46.20 |
-| SR-B6-01 | nachgeprüft | 46.100 |
-| SR-B6-02 | nachgeprüft | 46.101 |
-| SR-B8-01 | nachgeprüft | 46.41 |
-| SR-B8-04 | nachgeprüft (Code; Live-Prüfung offen) | 46.40 |
+Quelle für diese Aufgaben: [Spec 13](../.kiro/specs/13-security-review/tasks.md) und
+[Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md).
 
-SR-B5-01 ist im Bericht weiterhin «in Arbeit». PR #1184 zu SR-B2-01 und PR #1174 zur
-Mandantenabbau-Folgearbeit sind gemergt; der Live-Weg beim Mandantenabbau ist laut
-Nachprüfungsbericht noch nicht belegt. Ein gemergter Teil genügt nicht; Befunde der Stufe `mittel`
-müssen nachgeprüft oder mit Datum angenommen sein.
+## d) Nach dem Start, optional oder noch ohne Termin
 
-### B. Vor dem Import des Bestands (Spec 09, Spec 01)
+| Aufgabe | Stand und Beleg |
+|---|---|
+| [01: 5.8, 31.9](../.kiro/specs/01-archiv-kern/tasks.md) | Bestandsübernahme und spätere Restore-Probe folgen dem Echtbeleg-Go; 31.9 vor dem Bestandsimport. |
+| [01: 31.6](../.kiro/specs/01-archiv-kern/tasks.md) | Leistungsmessung darf nach dem Start erfolgen; kein Go-Gate (Entscheid 11.12.2026). |
+| [01: O.8, O.11](../.kiro/specs/01-archiv-kern/tasks.md) | Optionen; Voraussetzungen und Entscheide stehen in den Aufgaben. |
+| [03: 10.1, 10.2, 10.3, 10.6, 12.4](../.kiro/specs/03-zweiter-mandant/tasks.md) | Vertrags- und Einführungsarbeiten, Seed-Reste und Betriebsarbeiten für VHF/GSK; 10.2 weist konkrete Seed- und Nachweislücken aus (#868). |
+| [04: 13.1, O.4](../.kiro/specs/04-wissensbasis/tasks.md) | Entscheid zur Löschung beziehungsweise spätere Beurteilung der Option offen. |
+| [09: 28.4, 28.6, 29.10](../.kiro/specs/09-produktivimport/tasks.md) | Vor Nutzung des Scan-Eingangs; der [Probelauf](abnahme/09-probelauf.md) ist lokal vorbereitet, nicht abgenommen. |
+| [09: 29.8a, 29.15](../.kiro/specs/09-produktivimport/tasks.md) | Startwerte vor ihrer produktiven Anwendung; Vergleich und erster Einsatz nach den Aufgabenabhängigkeiten. |
+| [09: 30.1, 30.2, 30.3, 30.4, 30.5](../.kiro/specs/09-produktivimport/tasks.md) | Echtbeleg-Probelauf, Umstellung, Import und Abschluss folgen dem Go; Scan zusätzlich nach 29.10. |
+| [10: 10.1–10.14](../.kiro/specs/10-bereitstellung/tasks.md) | Alle 14 offenen Aufgaben zur späteren Bereitstellung; Beginn frühestens Januar 2027. 10.12 nur nach separatem Entscheid. |
+| [11: 32.2, 32.3, 34.3, 35.4](../.kiro/specs/11-steuerunterlagen/tasks.md) | Fachliche Prüfung und Freigabe, offene Betriebsanteile der Mappe und spätere Bedienfläche. Bis 32.2/32.3 keine physische Löschung. |
 
-| Voraussetzung | Aufgabe | Stand |
-|---|---|---|
-| Startwerte der Vollständigkeitsregeln | Spec 09, 29.8a | offen |
-| Synthetischer Probelauf vor Schreibstopp und Wechsel | Spec 09, 29.10 | offen; Ergebnisbericht noch leer |
-| Gate Echtbelege (Probelauf mit echten Belegen) | Spec 09, 30.1 | offen |
-| Restore-Probe auf Stufe B vor dem Bestandsimport (Richtwert 08.01.2027) | Spec 01, 31.9 | offen |
-| Weg nach aussen, Workflow und Secrets; Scanner einrichten | Spec 09, 28.4, 28.6 | offen |
-| Umstellung zum Stichtag, Import digital und Papier, Abschluss | Spec 09, 30.2–30.5 | offen |
+| Kennung | Neutraler Titel | Stufe | Status |
+|---|---|---|---|
+| 13-45.1 | Prüfung B10 | – | Offen; nach 44.7. |
+| 13-45.2 | Prüfung B7 | – | Offen. |
+| 13-45.3 | Abnahme Priorität 2 | – | Offen; vor Gate Phase 3. |
+| 13-45.4 | Externer Test | – | Nach dem Start bis Ende März 2027. |
+| 13-45.5 | Prüfung B15 | – | Offen; nach 45.3. |
+| 13-45.6 | Weitere Testnachweise | – | Nach dem Start bis 31.03.2027; nur Nachweise über den Go-Massstab hinaus. |
+| 13-46.124 / SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | Nachgeprüft am 19.12.2026 (Claude), bestanden. |
+| 13-46.150 / SR-B11-01 | Befund B11-01 | mittel | Beobachtung aktiv; Go währenddessen zulässig. |
+| 13-46.154 / SR-B13-03 | Befund B13-03 | mittel | Bis zur ersten Löschung echter Daten angenommen; Verfahren vorher erforderlich. |
 
-### C. Nicht abschliessend eingeordnet
+## e) Entfallen oder ersetzt
 
-Die älteren Betriebsaufgaben von Spec 01 (5.4 Produktivbetrieb, 5.5 Sicherung, 5.6 Überwachung,
-5.7 Verfahrensbeschreibung, 5.8 Übernahme Belege 2026, 5.9 Monitoring, 5.10 Notfallunterlagen) sind
-offen; PR #1177 zur Verfahrensbeschreibung ist ebenfalls offen und zählt nicht als erledigt. Soweit
-31.x sie ersetzt oder abdeckt, entscheidet Fabian bei der Go/No-go-Prüfung; diese Übersicht trifft
-dazu keine Aussage. Nicht zwingend sind Spec 10 (frühestens Januar 2027), die optionalen Aufgaben
-(Spec 01 O.8, O.11; Spec 04 O.4) und die Abnahmen der Spec 03, 06, 11, 12, soweit die Checkliste sie nicht verlangt.
-
-## Einordnung der offenen Aufgaben
-
-- **01:** 5.11 ist durch Welle 31 ersetzt. Offen bleiben unter anderem Sicherung und
-  Restore-Probe, Überwachung, Leistungsmessung, Wechsel und Go/No-go.
-- **02:** 8.1–8.6 sowie O.1–O.3 entfallen. Offen sind 6.2 (Postfach) und 9.1 (Chat-Prüfliste).
-- **03:** Vertrag und Domain, Mandant, Branding, Altbestand, Sicherung, Schlüsselgrenzen,
-  Isolation und Abnahme bleiben offen.
-- **04:** Restore-Zählvergleich, Gate, erneuter Test-Ingest und Schalterabnahme bleiben
-  unter anderem offen. O.4 wird nach dem Stichtag neu beurteilt; O.5 ist in 15.6–15.8
-  übernommen, O.6 entfällt.
-- **06:** 21.6 und 26.5 sind Abnahmen; gesetzte Haken der übrigen Aufgaben ersetzen sie nicht.
-- **09:** Neben Scanner-Einrichtung und Startwerten stehen synthetischer Probelauf, Gate
-  Echtbelege, Umstellung, digitaler und Papierimport sowie Abschluss aus. 28.11 entfällt.
-- **10:** Alle 14 Checkboxen sind offen; die Taskdatei sieht die Umsetzung frühestens ab
-  Januar 2027 und nach den genannten Freigaben und dem Spike vor.
-- **11:** Offen sind 32.2, 32.3, 34.3, 35.3 und 35.4. Bis zum Abschluss von 32.2 erfolgt
-  keine physische Löschung; andere Umsetzungsaufgaben dürfen gemäss Taskdatei vorher
-  gemergt werden.
-- **12:** 41.4, die Abnahme auf iPhone und Computer, bleibt offen.
-- **13:** Unter den offenen Checkboxen stehen noch Review- und Betriebstests, Abnahmen und
-  Aufgaben zu Befunden. Ein gemergter Teil einer Behebung ersetzt weder einen Haken noch die
-  geforderte Nachprüfung.
-
-Die genauen Aufgaben, Abhängigkeiten und allfälligen Teilnachweise stehen in den jeweiligen
-`tasks.md` unter [Specs](../.kiro/specs/). Für Spec 08 ist der Status im
-[Design](../.kiro/specs/08-loeschung-revdsg/design.md) festgehalten.
+| Aufgabe | Entscheid |
+|---|---|
+| [01: 5.11](../.kiro/specs/01-archiv-kern/tasks.md) | Durch Welle 31 ersetzt (Variante B, Entscheid 28.11.2026); die weitergeltenden Nachweise stehen dort. |
+| [02: 8.1–8.6, O.1, O.2](../.kiro/specs/02-abgleich-chat/tasks.md) | AbaNinja-Anbindung entfällt (Entscheid 15.11.2026; O.2 bestätigt 16.11.2026). |
+| [02: O.3](../.kiro/specs/02-abgleich-chat/tasks.md) | Entfällt (Entscheid 18.11.2026). |
+| [04: O.5](../.kiro/specs/04-wissensbasis/tasks.md) | In 15.6–15.8 übernommen (Entscheid 18.11.2026), nicht nochmals als Option umsetzen. |
+| [04: O.6](../.kiro/specs/04-wissensbasis/tasks.md) | Entfällt infolge 02 O.3 (Entscheid 18.11.2026). |
+| [09: 28.11](../.kiro/specs/09-produktivimport/tasks.md) | Entfällt (E6, Entscheid 30.11.2026). |

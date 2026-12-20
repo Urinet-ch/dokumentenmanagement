@@ -40,7 +40,12 @@ public final class RegexZeitgrenze {
                 return new Ergebnis(false, true, Map.of());
             }
             Matcher matcher = muster.matcher(new TextMitFrist(text, uhr, ende));
-            boolean trifft = matcher.matches();
+            boolean trifft;
+            try {
+                trifft = matcher.matches();
+            } catch (StackOverflowError e) {
+                return new Ergebnis(false, true, Map.of());
+            }
             if (uhr.getAsLong() > ende) {
                 return new Ergebnis(false, true, Map.of());
             }

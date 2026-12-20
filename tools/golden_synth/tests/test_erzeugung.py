@@ -1,7 +1,9 @@
 """Erzeugt alle Dateien zweimal in denselben Ordner (langsamer Test, rund 20 s) und prüft Bytes, Schema,
 QR-Inhalt und dass nur eigene Dateien ersetzt werden. Die Golden-Wurzel ist ein Nachbau in tmp."""
 
+import hashlib
 import json
+import platform
 from pathlib import Path
 
 import cv2
@@ -15,6 +17,10 @@ from tools.golden_synth import generator
 SEED = generator.STANDARD_SEED
 SCHEMA = json.loads((Path(__file__).parents[1] / "erwartet.schema.json").read_text(encoding="utf-8"))
 FREMD = "01_fremd_von_hand.pdf"
+STANDARD_FINGERPRINTEN = {
+    ("Darwin", "arm64"): "08b5a4f44d066ac54bf958c1b2fbacedb5baf49ea016a7abf036e7b8089ad854",
+    ("Linux", "x86_64"): "4234fe9cff1388ccd63dc0ac301fa8e70a93c6bc143c7cf477acc65d48070e40",
+}
 
 
 def _golden_nachbau(wurzel: Path) -> dict[Path, bytes]:
@@ -87,6 +93,23 @@ def test_qr_inhalt_entspricht_der_erwartung(lauf):
         assert z[27] == q["referenztyp"] and (z[28] or None) == q["referenz"]
         geprueft += 1
     assert geprueft >= 15
+
+
+def test_standardbelege_und_sollwerte_bleiben_bytegleich(tmp_path):
+    plattform = (platform.system(), platform.machine())
+    fingerprint = STANDARD_FINGERPRINTEN.get(plattform)
+    if fingerprint is None:
+        pytest.skip(f"Kein Standard-Fingerprint für {plattform}; erst nach Bytevergleich mit main ergänzen.")
+    ziel = tmp_path / "synthetisch"
+    generator.erzeuge(SEED, ziel, golden=tmp_path / "golden")
+    digest = hashlib.sha256()
+    dateien = sorted([*(ziel / "belege").iterdir(), ziel / "erwartet.json"])
+    for pfad in dateien:
+        digest.update(pfad.relative_to(ziel).as_posix().encode())
+        digest.update(b"\0")
+        digest.update(pfad.read_bytes())
+    # Nach Änderungen an Abhängigkeiten erst main und diesen Stand vergleichen, dann den Wert neu setzen.
+    assert digest.hexdigest() == fingerprint
 
 
 def test_ausgabe_im_repository_wird_abgelehnt(tmp_path):

@@ -66,6 +66,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 /** Ende-zu-Ende-Szenarien der asynchronen Mappe mit synthetischen PDF-Dateien. */
 public class SteuerMappeSchritte {
     private static final String MANDANT = "urinet";
+    private record Problem(String type, String title, String detail, String fehlercode) { }
 
     @Inject
     Instance<AgroalDataSource> datenbank;
@@ -203,14 +204,24 @@ public class SteuerMappeSchritte {
                 given().auth().oauth2(token).when().get(downloadPfad(mappeId, steuerjahr)));
     }
 
-    @Dann("werden alle Mappe-Zugriffe mit 403 und VERWEIGERT abgewiesen")
+    @Dann("werden alle Mappe-Zugriffe mit VERWEIGERT abgewiesen")
     public void mappeZugriffeVerweigert() throws SQLException {
-        assertThat(treuhaenderMappeAntworten).hasSize(4).allSatisfy(antwort -> {
-            assertThat(antwort.statusCode()).isEqualTo(403);
+        assertThat(treuhaenderMappeAntworten).hasSize(4);
+        assertThat(treuhaenderMappeAntworten.stream().map(Response::statusCode)).containsExactly(403, 404, 404, 404);
+        treuhaenderMappeAntworten.forEach(antwort -> {
             assertThat(antwort.asString()).doesNotContain(mappeId.toString(), "Synthetischer Partner",
                     "Synthetische Kategorie", "1.00");
         });
         assertThat(a34Verweigerungen() - verweigerungenVorher).isEqualTo(treuhaenderMappeAntworten.size());
+        Response unbekannt = given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
+                .when().get("/api/v1/steuer-mappen/" + UUID.randomUUID());
+        assertNichtGefundenWieUnbekannt(treuhaenderMappeAntworten.get(2), unbekannt, mappeId);
+        UUID unbekannteId = UUID.randomUUID();
+        Response unbekannterStatus = status("treuhaender-urinet", unbekannteId, steuerjahr);
+        Response unbekannterDownload = given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
+                .when().get(downloadPfad(unbekannteId, steuerjahr));
+        assertNichtGefundenWieUnbekannt(treuhaenderMappeAntworten.get(1), unbekannterStatus, mappeId);
+        assertNichtGefundenWieUnbekannt(treuhaenderMappeAntworten.get(3), unbekannterDownload, mappeId);
     }
 
     private void jahresfreigabeErteilen() {
@@ -232,12 +243,16 @@ public class SteuerMappeSchritte {
     }
 
     private long a34Verweigerungen() throws SQLException {
-        String schema = new MandantCode(MANDANT).schema();
+        return a34Verweigerungen(MANDANT, "treuhaender-urinet");
+    }
+
+    private long a34Verweigerungen(String mandant, String benutzer) throws SQLException {
+        String schema = new MandantCode(mandant).schema();
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
                      "select count(*) from " + schema + ".zugriff_protokoll "
                              + "where benutzer = ? and aktion = 'VERWEIGERT' and details->>'grund' = 'A34'")) {
-            abfrage.setString(1, Testanmeldung.sub("treuhaender-urinet"));
+            abfrage.setString(1, Testanmeldung.sub(benutzer));
             try (var ergebnis = abfrage.executeQuery()) {
                 assertThat(ergebnis.next()).isTrue();
                 return ergebnis.getLong(1);
@@ -599,17 +614,38 @@ public class SteuerMappeSchritte {
 
     @Dann("wird die Mappe mit 404 verborgen")
     public void mappeVerborgen() {
-        assertThat(antwort.statusCode()).isEqualTo(404);
+        UUID unbekannteId = UUID.randomUUID();
+        Response unbekannterStatus = status("inhaber-vhf-gsk", unbekannteId, steuerjahr);
+        assertNichtGefundenWieUnbekannt(antwort, unbekannterStatus, mappeId);
+
         Response download = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
                 .when().get(downloadPfad(mappeId, steuerjahr));
-        assertThat(download.statusCode()).isEqualTo(404);
+        Response unbekannterDownload = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                .when().get(downloadPfad(unbekannteId, steuerjahr));
+        assertNichtGefundenWieUnbekannt(download, unbekannterDownload, mappeId);
         assertThat(download.asString()).doesNotContain(mappeId.toString(), "Synthetischer Partner",
                 "Synthetische Kategorie", "1.00");
+
         Response idStatus = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
                 .when().get("/api/v1/steuer-mappen/" + mappeId);
-        assertThat(idStatus.statusCode()).isEqualTo(404);
+        Response unbekannterIdStatus = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                .when().get("/api/v1/steuer-mappen/" + unbekannteId);
+        assertNichtGefundenWieUnbekannt(idStatus, unbekannterIdStatus, mappeId);
         assertThat(idStatus.asString()).doesNotContain(mappeId.toString(), "Synthetischer Partner",
                 "Synthetische Kategorie", "1.00");
+    }
+
+    private void assertNichtGefundenWieUnbekannt(Response fremd, Response unbekannt, UUID fremdeId) {
+        assertThat(fremd.statusCode()).isEqualTo(404);
+        assertThat(unbekannt.statusCode()).isEqualTo(404);
+        assertThat(problem(fremd)).isEqualTo(problem(unbekannt));
+        assertThat(fremd.asString()).doesNotContain(fremdeId.toString(),
+                "Synthetischer Partner", "Synthetische Kategorie", "1.00");
+    }
+
+    private Problem problem(Response antwort) {
+        return new Problem(antwort.jsonPath().getString("type"), antwort.jsonPath().getString("title"),
+                antwort.jsonPath().getString("detail"), antwort.jsonPath().getString("fehlercode"));
     }
 
     @Und("die Abruffrist der Mappe ist abgelaufen")
@@ -721,7 +757,9 @@ public class SteuerMappeSchritte {
 
     @Dann("wird die Mappe für den Treuhänder ohne PDF verweigert")
     public void treuhaenderDownloadVerweigert() {
-        assertThat(antwort.statusCode()).isEqualTo(403);
+        Response unbekannt = given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
+                .when().get(downloadPfad(UUID.randomUUID(), steuerjahr));
+        assertNichtGefundenWieUnbekannt(antwort, unbekannt, mappeId);
         assertThat(antwort.getContentType()).doesNotContain("application/pdf");
         assertThat(antwort.asString()).doesNotContain("Synthetischer Partner", "Synthetische Kategorie", "1.00");
     }
@@ -729,11 +767,17 @@ public class SteuerMappeSchritte {
     @Und("beide Statusabfragen verweigern dem Treuhänder die Mappe ohne Kennzahlen")
     public void treuhaenderStatusVerweigert() {
         String token = Testanmeldung.token("treuhaender-urinet");
-        for (Response status : List.of(status("treuhaender-urinet", mappeId, steuerjahr),
-                given().auth().oauth2(token).when().get("/api/v1/steuer-mappen/" + mappeId))) {
-            assertThat(status.statusCode()).isEqualTo(403);
+        List<Response> statusAntworten = List.of(status("treuhaender-urinet", mappeId, steuerjahr),
+                given().auth().oauth2(token).when().get("/api/v1/steuer-mappen/" + mappeId));
+        assertThat(statusAntworten.stream().map(Response::statusCode)).containsExactly(404, 404);
+        for (Response status : statusAntworten) {
             assertThat(status.asString()).doesNotContain("anzahlDokumente", "fortschrittDokumente", "seiten", "groesse");
         }
+        Response unbekannt = given().auth().oauth2(token)
+                .when().get("/api/v1/steuer-mappen/" + UUID.randomUUID());
+        assertNichtGefundenWieUnbekannt(statusAntworten.get(1), unbekannt, mappeId);
+        assertNichtGefundenWieUnbekannt(statusAntworten.get(0),
+                status("treuhaender-urinet", UUID.randomUUID(), steuerjahr), mappeId);
     }
 
     @Wenn("der Inhaber die fertige Mappe herunterlädt")
@@ -759,18 +803,35 @@ public class SteuerMappeSchritte {
     }
 
     @Dann("sind Anforderung, Status und Download für die anderen Rollen verboten")
-    public void andereRollenVerboten() {
+    public void andereRollenVerboten() throws SQLException {
         String pfad = "/api/v1/steuerjahre/" + steuerjahr + "/mappen";
         for (String rolle : List.of("mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
             var status = given().auth().oauth2(Testanmeldung.token(rolle))
                     .when().get("/api/v1/steuer-mappen/" + mappeId);
-            // Die Mappe liegt in «urinet»; im anderen Mandanten wird ihre ID verborgen.
             assertThat(status.statusCode()).as(rolle)
-                    .isEqualTo(rolle.equals("mitarbeiter-urinet") ? 403 : 404);
+                    .isEqualTo(403);
             String token = Testanmeldung.token(rolle);
+            Response unbekannt = given().auth().oauth2(token)
+                    .when().get("/api/v1/steuer-mappen/" + UUID.randomUUID());
+            assertThat(unbekannt.statusCode()).isEqualTo(403);
+            assertThat(problem(status)).isEqualTo(problem(unbekannt));
+            String mandant = rolle.equals("mitarbeiter-urinet") ? "urinet" : "vhf-gsk";
+            for (String ungueltigerPfad : List.of("/api/v1/steuer-mappen/ungueltig",
+                    pfad + "/ungueltig", pfad + "/ungueltig/download")) {
+                long vorher = a34Verweigerungen(mandant, rolle);
+                Response ungueltig = given().auth().oauth2(token).when().get(ungueltigerPfad);
+                assertThat(ungueltig.statusCode()).isEqualTo(403);
+                assertThat(a34Verweigerungen(mandant, rolle) - vorher).isEqualTo(1);
+            }
             given().auth().oauth2(token).when().post(pfad).then().statusCode(403);
-            given().auth().oauth2(token).when().get(pfad + "/" + mappeId).then().statusCode(403);
-            given().auth().oauth2(token).when().get(downloadPfad(mappeId, steuerjahr)).then().statusCode(403);
+            for (String endung : List.of("", "/download")) {
+                Response bekannt = given().auth().oauth2(token).when().get(pfad + "/" + mappeId + endung);
+                Response unbekannteMappe = given().auth().oauth2(token)
+                        .when().get(pfad + "/" + UUID.randomUUID() + endung);
+                assertThat(bekannt.statusCode()).isEqualTo(403);
+                assertThat(unbekannteMappe.statusCode()).isEqualTo(403);
+                assertThat(problem(bekannt)).isEqualTo(problem(unbekannteMappe));
+            }
         }
     }
 
@@ -828,11 +889,15 @@ public class SteuerMappeSchritte {
     public void grenzeUeberschritten(String grenze) throws Exception {
         try {
             switch (grenze) {
-                case "DOKUMENTE" -> SteuerMappeGrenzen.dokumente(SteuerMappeGrenzen.MAX_DOKUMENTE + 1L);
-                case "SEITEN" -> SteuerMappeGrenzen.seiten(SteuerMappeGrenzen.MAX_SEITEN + 1);
+                case "DOKUMENTE" ->
+                        SteuerMappeGrenzen.STANDARD.dokumente(SteuerMappeGrenzen.STANDARD_DOKUMENTE + 1L);
+                case "SEITEN" ->
+                        SteuerMappeGrenzen.STANDARD.seiten(SteuerMappeGrenzen.STANDARD_SEITEN + 1);
                 case "EINGABEDATEI" ->
-                        SteuerMappeGrenzen.eingabedatei(SteuerMappeGrenzen.MAX_EINGABEDATEI + 1);
-                case "EINGABEN" -> SteuerMappeGrenzen.eingaben(SteuerMappeGrenzen.MAX_EINGABEN + 1);
+                        SteuerMappeGrenzen.STANDARD.eingabedatei(
+                                SteuerMappeGrenzen.STANDARD_EINGABEDATEI + 1);
+                case "EINGABEN" ->
+                        SteuerMappeGrenzen.STANDARD.eingaben(SteuerMappeGrenzen.STANDARD_EINGABEN + 1);
                 case "AUSGABE" -> ausgabeUeberschreiten();
                 default -> throw new IllegalArgumentException("Unbekannte Grenze: " + grenze);
             }
@@ -947,11 +1012,11 @@ public class SteuerMappeSchritte {
 
     private void ausgabeUeberschreiten() throws Exception {
         OutputStream ziel = new SteuerMappeHandler.AusgabeBegrenzer(OutputStream.nullOutputStream(),
-                SteuerMappeGrenzen.MAX_AUSGABE);
+                SteuerMappeGrenzen.STANDARD.maxAusgabe());
         byte[] block = new byte[8 * 1024 * 1024];
         long geschrieben = 0;
-        while (geschrieben < SteuerMappeGrenzen.MAX_AUSGABE) {
-            int laenge = (int) Math.min(block.length, SteuerMappeGrenzen.MAX_AUSGABE - geschrieben);
+        while (geschrieben < SteuerMappeGrenzen.STANDARD.maxAusgabe()) {
+            int laenge = (int) Math.min(block.length, SteuerMappeGrenzen.STANDARD.maxAusgabe() - geschrieben);
             ziel.write(block, 0, laenge);
             geschrieben += laenge;
         }

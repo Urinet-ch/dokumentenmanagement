@@ -7,6 +7,7 @@ import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.MandantBucketAttrappe;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.sicherheit.application.TokenWiderruf;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
@@ -31,6 +32,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -45,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -210,6 +213,22 @@ class RealmExportKeycloakTest {
         String id = adminGet(REALM + "/users?exact=true&username=ohne-totp").path("[0].id");
         given().auth().oauth2(admin).contentType(ContentType.JSON).body(Map.of("requiredActions", List.of()))
                 .put(ExportKeycloak.basisUrl + REALM + "/users/" + id).then().statusCode(204);
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("req-2.1")
+    void pwaAnmeldungPrueftDieRuecksprungadresse() throws Exception {
+        URI erlaubt = URI.create(ExportKeycloak.PWA_TEST_URL);
+        URI andere = new URI(erlaubt.getScheme(), null, erlaubt.getHost() + ".invalid",
+                erlaubt.getPort(), "/rueckruf", null, null);
+
+        assertThat(new PwaBrowser(erlaubt + "/rueckruf").scopeAnfordern("openid").statusCode()).isEqualTo(200);
+        HttpResponse<String> antwort = new PwaBrowser(andere.toString()).scopeAnfordern("openid");
+        assertThat(antwort.statusCode()).isEqualTo(400);
+        // Fehlerseite statt Anmeldeformular; der Parametername ist unabhängig von der Sprache der Seite
+        assertThat(antwort.body()).contains("data-page-id=\"login-error\"", "redirect_uri");
+        assertThat(antwort.headers().firstValue("location")).isEmpty();
     }
 
     @Test
@@ -379,6 +398,129 @@ class RealmExportKeycloakTest {
         String user = adminGet(REALM + "/users?exact=true&username=step-up").path("[0].id");
         given().auth().oauth2(token).get(ExportKeycloak.basisUrl + REALM + "/users/{id}/consents", user)
                 .then().statusCode(200);
+    }
+
+    @Test
+    @Order(3)
+    void inhaberTokensSindAufJeEinenMandantenGebunden() throws Exception {
+        Map<String, Object> urinetBenutzer = new HashMap<>(benutzer("inhaber-token-urinet", true));
+        urinetBenutzer.put("realmRoles", List.of("inhaber", "default-roles-urinet-archiv"));
+        Map<String, Object> privatBenutzer = new HashMap<>(benutzer("inhaber-token-privat", true));
+        privatBenutzer.put("attributes", Map.of("mandant", List.of("fabian-aschwanden")));
+        privatBenutzer.put("realmRoles", List.of("inhaber", "default-roles-urinet-archiv"));
+        importieren(Map.of("ifResourceExists", "FAIL", "users", List.of(urinetBenutzer, privatBenutzer)));
+        String urinetId = adminGet(REALM + "/users?exact=true&username=inhaber-token-urinet").path("[0].id");
+        String privatId = adminGet(REALM + "/users?exact=true&username=inhaber-token-privat").path("[0].id");
+
+        try {
+            JsonNode urinet = new PwaBrowser(pwaRueckruf())
+                    .anmeldenAls("inhaber-token-urinet", PASSWORT).claims();
+            JsonNode privat = new PwaBrowser(pwaRueckruf())
+                    .anmeldenAls("inhaber-token-privat", PASSWORT).claims();
+            assertThat(urinet.path("mandant").asText()).isEqualTo("urinet");
+            assertThat(privat.path("mandant").asText()).isEqualTo("fabian-aschwanden");
+            assertThat(urinet.path("realm_access").path("roles").toString()).contains("inhaber");
+            assertThat(privat.path("realm_access").path("roles").toString()).contains("inhaber");
+        } finally {
+            loeschenFallsVorhanden("/users/" + urinetId);
+            loeschenFallsVorhanden("/users/" + privatId);
+        }
+    }
+
+    @Test
+    @Order(2)
+    void eingeschraenkterScopeErhaeltTokenRollenFuerAlleTestkonten() throws Exception {
+        JsonNode testRealm = json.readTree(Path.of("../deploy/keycloak/realm-test.json").toFile());
+        List<JsonNode> testkonten = new ArrayList<>();
+        testRealm.path("users").forEach(konto -> {
+            if (!konto.has("serviceAccountClientId")) {
+                testkonten.add(konto);
+            }
+        });
+        assertThat(testkonten).isNotEmpty();
+        String pwa = clientId("archiv-pwa");
+        String verwaltung = clientId("archiv-verwaltung");
+        Map<String, Object> pwaClient = adminGet(REALM + "/clients/{id}", pwa).as(Map.class);
+        Map<String, Object> verwaltungsClient = adminGet(REALM + "/clients/{id}", verwaltung).as(Map.class);
+        assertThat(pwaClient.get("fullScopeAllowed")).isEqualTo(false);
+        assertThat(verwaltungsClient.get("fullScopeAllowed")).isEqualTo(false);
+        String secret = adminGet(REALM + "/clients/{id}/client-secret", verwaltung).path("value");
+        List<String> benutzerIds = new ArrayList<>();
+        try {
+            List<Map<String, Object>> importKonten = testkonten.stream()
+                    .map(konto -> json.convertValue(konto, new TypeReference<Map<String, Object>>() { }))
+                    .toList();
+            importieren(Map.of("ifResourceExists", "FAIL", "users", importKonten));
+            for (JsonNode konto : testkonten) {
+                benutzerIds.add(adminGet(REALM + "/users?exact=true&username={name}",
+                        konto.path("username").asText()).path("[0].id"));
+            }
+            pwaClient.put("fullScopeAllowed", true);
+            verwaltungsClient.put("fullScopeAllowed", true);
+            adminPut("/clients/" + pwa, pwaClient);
+            adminPut("/clients/" + verwaltung, verwaltungsClient);
+
+            Map<String, PwaBrowser.Anmeldung> vorher = new HashMap<>();
+            String rueckruf = pwaRueckruf();
+            for (JsonNode konto : testkonten) {
+                String name = konto.path("username").asText();
+                vorher.put(name, new PwaBrowser(rueckruf).anmeldenAls(name, "Test-Passwort-1"));
+            }
+            JsonNode dienstVorher = dienstkontoClaims(secret);
+
+            pwaClient.put("fullScopeAllowed", false);
+            verwaltungsClient.put("fullScopeAllowed", false);
+            adminPut("/clients/" + pwa, pwaClient);
+            adminPut("/clients/" + verwaltung, verwaltungsClient);
+            for (JsonNode konto : testkonten) {
+                String name = konto.path("username").asText();
+                PwaBrowser.Anmeldung anmeldung = vorher.get(name);
+                Response erneuert = given().formParam("grant_type", "refresh_token")
+                        .formParam("client_id", "archiv-pwa").formParam("refresh_token", anmeldung.refreshToken())
+                        .post(realmUrl() + "/protocol/openid-connect/token")
+                        .then().statusCode(200).extract().response();
+                assertThat(rollenClaims(jwtClaims(erneuert.path("access_token"))))
+                        .as("Access-Token: %s", name).isEqualTo(rollenClaims(anmeldung.claims()));
+                assertThat(rollenClaims(jwtClaims(erneuert.path("id_token"))))
+                        .as("ID-Token: %s", name).isEqualTo(rollenClaims(jwtClaims(anmeldung.idToken())));
+                for (JsonNode rolle : konto.path("realmRoles")) {
+                    assertThat(rollenClaims(anmeldung.claims()).getOrDefault("realm", Set.of()))
+                            .as("Rolle %s für %s", rolle.asText(), name).contains(rolle.asText());
+                }
+            }
+            assertThat(rollenClaims(dienstkontoClaims(secret))).as("Dienstkonto")
+                    .isEqualTo(rollenClaims(dienstVorher));
+        } finally {
+            pwaClient.put("fullScopeAllowed", false);
+            verwaltungsClient.put("fullScopeAllowed", false);
+            adminPut("/clients/" + pwa, pwaClient);
+            adminPut("/clients/" + verwaltung, verwaltungsClient);
+            for (String id : benutzerIds) {
+                loeschenFallsVorhanden("/users/" + id);
+            }
+        }
+    }
+
+    private JsonNode dienstkontoClaims(String secret) throws Exception {
+        String token = given().formParam("grant_type", "client_credentials")
+                .formParam("client_id", "archiv-verwaltung").formParam("client_secret", secret)
+                .post(realmUrl() + "/protocol/openid-connect/token")
+                .then().statusCode(200).extract().path("access_token");
+        return jwtClaims(token);
+    }
+
+    private static Map<String, Set<String>> rollenClaims(JsonNode claims) {
+        Map<String, Set<String>> rollen = new HashMap<>();
+        rollen.put("realm", rollenMenge(claims.path("realm_access").path("roles")));
+        claims.path("resource_access").properties().forEach(e ->
+                rollen.put(e.getKey(), rollenMenge(e.getValue().path("roles"))));
+        return rollen;
+    }
+
+    private static Set<String> rollenMenge(JsonNode rollen) {
+        Set<String> menge = new TreeSet<>();
+        rollen.forEach(rolle -> menge.add(rolle.asText()));
+        return menge;
     }
 
     @Test

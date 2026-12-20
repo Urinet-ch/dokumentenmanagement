@@ -49,27 +49,29 @@ class SpeicherbudgetTest(unittest.TestCase):
         self.assertEqual(1, ergebnis.returncode)
         self.assertIn("Zielhosts", ergebnis.stdout)
 
-    def test_stufe_a_und_b_werkzeugdienst_budget_und_gegenprobe(self):
+    def test_werkzeugdienst_1g_haelt_budgetgenau_ein_und_wachstum_ist_rot(self):
         dienste = {
             "api": {
                 "mem_limit": 1024 * 1024 * 1024, "cpus": 0.2,
                 "depends_on": {"migration": {"condition": "service_completed_successfully"}},
             },
             "migration": {"mem_limit": 1024 * 1024 * 1024, "cpus": 0.2},
-            "werkzeuge": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.5},
+            "werkzeuge": {"mem_limit": 1024 * 1024 * 1024, "cpus": 0.5},
             "db": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.3},
             "kc": {"mem_limit": 640 * 1024 * 1024, "cpus": 0.6},
             "sftp": {"mem_limit": 96 * 1024 * 1024, "cpus": 0.1},
         }
-        ergebnis = self.pruefen(dienste, budget_mib=2400, budget_cpus=1.7)
+        ergebnis = self.pruefen(dienste, budget_mib=3040, budget_cpus=1.7)
         self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
-        self.assertIn("2400 MiB (Budget 2400), 1.7 CPU (Budget 1.7)", ergebnis.stdout)
-        self.assertEqual(1, self.pruefen(dienste, budget_mib=2400, budget_cpus=1.6).returncode)
+        self.assertIn("Deklarierte Summe (nicht gleichzeitig): 4064 MiB, 1.9 CPU", ergebnis.stdout)
+        self.assertIn("3040 MiB (Budget 3040), 1.7 CPU (Budget 1.7)", ergebnis.stdout)
+        self.assertEqual(1, self.pruefen(dienste, budget_mib=3039, budget_cpus=1.7).returncode)
+        self.assertEqual(1, self.pruefen(dienste, budget_mib=3040, budget_cpus=1.6).returncode)
         dienste["werkzeuge"]["cpus"] = 0.51
-        self.assertEqual(1, self.pruefen(dienste, budget_mib=2400, budget_cpus=1.7).returncode)
+        self.assertEqual(1, self.pruefen(dienste, budget_mib=3040, budget_cpus=1.7).returncode)
         dienste["werkzeuge"]["cpus"] = 0.5
         dienste["werkzeuge"]["mem_limit"] += 1024 * 1024
-        self.assertEqual(1, self.pruefen(dienste, budget_mib=2400, budget_cpus=1.7).returncode)
+        self.assertEqual(1, self.pruefen(dienste, budget_mib=3040, budget_cpus=1.7).returncode)
 
     def test_sftp_e11_limits_liegen_im_budget(self):
         ergebnis = subprocess.run(
@@ -154,13 +156,14 @@ class SpeicherbudgetTest(unittest.TestCase):
             "realm-import": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.15},
             "restore": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.05},
             "restore-auth": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.05},
+            "restore-vorbereitung": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.05},
             "restore-db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
         }
 
         ergebnis = self.pruefen(dienste, "archiv-probe", 1792, 2.0)
 
         self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
-        self.assertIn("Deklarierte Summe (nicht gleichzeitig): 1856 MiB, 0.50 CPU", ergebnis.stdout)
+        self.assertIn("Deklarierte Summe (nicht gleichzeitig): 2112 MiB, 0.55 CPU", ergebnis.stdout)
         self.assertIn("Probe-Maximum gleichzeitig: 1088 MiB, 0.20 CPU", ergebnis.stdout)
 
     def test_restore_probe_ueberschreitung_der_phasenlimits_ist_rot(self):
@@ -171,13 +174,14 @@ class SpeicherbudgetTest(unittest.TestCase):
             "realm-import": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.2},
             "restore": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.3},
             "restore-auth": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.1},
+            "restore-vorbereitung": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.05},
             "restore-db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
         }
 
         ergebnis = self.pruefen(dienste, "archiv-probe", 1792, 2.0)
 
         self.assertEqual(1, ergebnis.returncode)
-        self.assertIn("überschreiten den Anteil der Produktions-api", ergebnis.stdout)
+        self.assertIn("überschreiten das Probe-Budget", ergebnis.stdout)
 
     def test_restore_probe_ungepruefter_zusatzdienst_ist_rot(self):
         dienste = {
@@ -187,6 +191,7 @@ class SpeicherbudgetTest(unittest.TestCase):
             "realm-import": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.2},
             "restore": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.2},
             "restore-auth": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.1},
+            "restore-vorbereitung": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.05},
             "restore-db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
             "weiterer-dienst": {"mem_limit": 1, "cpus": 0.01},
         }

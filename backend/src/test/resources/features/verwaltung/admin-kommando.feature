@@ -29,3 +29,9 @@ Funktionalität: Betreiberkommandos für Benutzer und Mandanten
     Dann ist der Benutzer deaktiviert und seine Sitzung beendet
     Wenn der Betreiber den Sperrbefehl am 30. Tag ausführt
     Dann ist der Keycloak-Benutzer gelöscht
+
+  @req-6.10 @infra-admin-kommando-testsetup
+  Szenario: Ein vorhandener Zielbenutzer kann nicht als verworfen geklärt werden
+    Angenommen ein unklarer Verwaltungsvorgang mit vorhandenem Zielbenutzer
+    Wenn der Betreiber ihn als verworfen klären will
+    Dann bleibt die Sperre bestehen und die Ausgabe enthält keine Personendaten

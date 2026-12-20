@@ -704,7 +704,8 @@
             "description" : "Code einer aktiven Dokumentart"
           },
           "titel" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "maxLength" : 500
           },
           "datum" : {
             "type" : [ "string", "null" ],
@@ -730,7 +731,9 @@
             "type" : [ "array", "null" ],
             "items" : {
               "type" : "string"
-            }
+            },
+            "description" : "Höchstens 100 Tags, je höchstens 100 Zeichen",
+            "maxItems" : 100
           },
           "klassifikationen" : {
             "type" : [ "object", "null" ],
@@ -741,6 +744,13 @@
               }
             },
             "description" : "Werte nach Klassifikations-Code"
+          },
+          "probeBewertungen" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/Bewertung"
+            },
+            "description" : "Ausdrückliche Probe-Bewertung je vorgeschlagenem Feld: UNVERAENDERT, KORRIGIERT oder NICHT_ANWENDBAR"
           },
           "vertraulichkeit" : {
             "type" : [ "string", "null" ],
@@ -827,6 +837,10 @@
             "maxItems" : 100
           }
         }
+      },
+      "Bewertung" : {
+        "type" : "string",
+        "enum" : [ "UNVERAENDERT", "KORRIGIERT", "NICHT_ANWENDBAR" ]
       },
       "Beziehung" : {
         "type" : "object",
@@ -1348,6 +1362,13 @@
               "type" : "null"
             } ]
           },
+          "probeFelder" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Zu bewertende Felder eines Probelaufvorschlags"
+          },
           "unsicher" : {
             "type" : "array",
             "items" : {
@@ -1436,6 +1457,10 @@
               "$ref" : "#/components/schemas/DokumentSeitenvermerk"
             },
             "description" : "Scanqualitätsvermerke; nur im Eingangskorb"
+          },
+          "lokalesModell" : {
+            "type" : [ "string", "null" ],
+            "description" : "Modell eines lokal vorbereiteten Vorschlags"
           }
         }
       },
@@ -1794,6 +1819,11 @@
           "reihenfolge" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "qrReferenzMuster" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 1000,
+            "description" : "JDK-RegEx mit Gruppen jahr und nr"
           }
         }
       },
@@ -1879,6 +1909,10 @@
           "reihenfolge" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "qrReferenzMuster" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 1000
           },
           "grund" : {
             "type" : [ "string", "null" ],
@@ -3682,6 +3716,31 @@
           }
         }
       },
+      "MailAbsenderEingabe" : {
+        "type" : "object",
+        "properties" : {
+          "adresse" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MailAbsenderStand" : {
+        "type" : "object",
+        "properties" : {
+          "mandant" : {
+            "type" : "string"
+          },
+          "sammeladresse" : {
+            "type" : [ "string", "null" ]
+          },
+          "adressen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "Mandantenfunktionen" : {
         "type" : "object",
         "required" : [ "finanzVerfuegbar", "wissenVerfuegbar", "steuerVerfuegbar", "steuerjahrExportVerfuegbar" ],
@@ -3773,7 +3832,7 @@
       },
       "ProtokollAktion" : {
         "type" : "string",
-        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_NACHLAUF_STARTEN", "STEUER_NACHLAUF_FORTSETZEN", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN", "SCHLUESSEL_ANLEGEN", "SCHLUESSEL_AENDERN", "SCHLUESSEL_WIDERRUF", "SCHLUESSEL_ROTATION", "SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN" ]
+        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "BENUTZER_VORGANG_GEKLAERT", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_NACHLAUF_STARTEN", "STEUER_NACHLAUF_FORTSETZEN", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN", "SCHLUESSEL_ANLEGEN", "SCHLUESSEL_AENDERN", "SCHLUESSEL_WIDERRUF", "SCHLUESSEL_ROTATION", "SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN", "WIEDERHERSTELLUNG" ]
       },
       "ProtokollEintrag" : {
         "description" : "Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis zur Zeit des Eintrags (Req 10.10)",
@@ -5014,6 +5073,11 @@
             "description" : "Grund der Ablehnung (bei ABGELEHNT)",
             "type" : "object",
             "$ref" : "#/components/schemas/UploadFehler"
+          },
+          "vorschlag" : {
+            "type" : "string",
+            "description" : "Mitgelieferter Vorschlag gespeichert",
+            "enum" : [ "ANGENOMMEN" ]
           }
         }
       },
@@ -7841,7 +7905,7 @@
     "/api/v1/dokumente" : {
       "post" : {
         "summary" : "Dateien hochladen",
-        "description" : "PDF, JPEG, PNG, HEIC/HEIF und TIFF bis 50 MB je Datei; je Datei ein Ergebnis (Req 3). Für unbestätigte Importe können «art» und «klassifikationen» als JSON-Objekt mit Codes übergeben werden; Werte werden nach Req 3.5 geprüft. Sind alle Dateien abgelehnt, folgt Problem Details mit dem Status der ersten Ablehnung und der Erweiterung «ergebnisse». Werkzeuge mit Token vom Scope import ordnen die Dateien mit «quelllauf» (ID) oder «quelle» (Code) einem Quelllauf zu (Spec 09, 10.4).",
+        "description" : "PDF, JPEG, PNG, HEIC/HEIF und TIFF bis 50 MB je Datei; je Datei ein Ergebnis (Req 3). Für unbestätigte Importe können «art» und «klassifikationen» als JSON-Objekt mit Codes übergeben werden; Werte werden nach Req 3.5 geprüft. Sind alle Dateien abgelehnt, folgt Problem Details mit dem Status der ersten Ablehnung und der Erweiterung «ergebnisse». Werkzeuge mit Token vom Scope import ordnen die Dateien mit «quelllauf» (ID) oder «quelle» (Code) einem Quelllauf zu (Spec 09, 10.4). Mit Token vom Scope import kann für genau eine Datei ein JSON-Teil «vorschlag» im Format urinet-vorschlag-v1 mit höchstens 64 KiB und passender SHA-256-Prüfsumme mitgegeben werden.",
         "tags" : [ "Dokumente" ],
         "requestBody" : {
           "content" : {
@@ -7880,7 +7944,17 @@
                   },
                   "quelllauf" : {
                     "type" : "string"
+                  },
+                  "vorschlag" : {
+                    "type" : "string",
+                    "format" : "binary",
+                    "description" : "Ein JSON-Vorschlag (application/json)"
                   }
+                }
+              },
+              "encoding" : {
+                "vorschlag" : {
+                  "contentType" : "application/json"
                 }
               }
             }
@@ -7925,7 +7999,7 @@
             "description" : "Alle Dateien abgelehnt, erste mit unbekanntem Typ"
           },
           "422" : {
-            "description" : "Alle Dateien abgelehnt, erste leer oder beschädigt"
+            "description" : "Alle Dateien abgelehnt, erste leer oder beschädigt; VORSCHLAG_UNGUELTIG bei ungültigem Vorschlag"
           },
           "503" : {
             "description" : "Speicher nicht erreichbar; nichts wurde angelegt",
@@ -9517,6 +9591,100 @@
         } ]
       }
     },
+    "/api/v1/einstellungen/mail-absender" : {
+      "get" : {
+        "summary" : "Zugelassene Absender lesen",
+        "tags" : [ "Einstellungen" ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MailAbsenderStand"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      },
+      "post" : {
+        "summary" : "Absender zulassen",
+        "tags" : [ "Einstellungen" ],
+        "requestBody" : {
+          "description" : "Vollständige Absenderadresse",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MailAbsenderEingabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Absender zugelassen"
+          },
+          "422" : {
+            "description" : "Adresse ungültig oder nicht zulassbar"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      },
+      "delete" : {
+        "summary" : "Absender entfernen",
+        "tags" : [ "Einstellungen" ],
+        "requestBody" : {
+          "description" : "Vollständige Absenderadresse",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MailAbsenderEingabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Absender entfernt"
+          },
+          "422" : {
+            "description" : "Adresse ungültig"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
     "/api/v1/exporte" : {
       "get" : {
         "summary" : "Jahresexporte",
@@ -9590,7 +9758,7 @@
     "/api/v1/exporte/{id}" : {
       "get" : {
         "summary" : "Jahresexport abrufen",
-        "description" : "Bei einem fertigen Export mit der vorsignierten Adresse des ZIP, gültig bis 24 Stunden nach der Fertigstellung (Req 7.2); jede ausgegebene Adresse protokolliert HERUNTERLADEN. Nur inhaber und treuhaender, sonst 403 NICHT_ERLAUBT; unbekannt → 404 NICHT_GEFUNDEN.",
+        "description" : "Bei einem fertigen Export mit der vorsignierten Adresse des ZIP, gültig bis 24 Stunden nach der Fertigstellung (Req 7.2); jede ausgegebene Adresse protokolliert HERUNTERLADEN. Nur inhaber und treuhaender, sonst 403 NICHT_ERLAUBT; unbekannt oder nicht sichtbar → 404 NICHT_GEFUNDEN.",
         "tags" : [ "Exporte" ],
         "parameters" : [ {
           "name" : "id",
@@ -9626,7 +9794,7 @@
     "/api/v1/exporte/{id}/datei" : {
       "get" : {
         "summary" : "Jahresexport herunterladen",
-        "description" : "Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und der aktuellen Jahresfreigabe. Widerrufene oder nicht sichtbare Exporte ergeben 403; fehlende oder abgelaufene Exporte 404.",
+        "description" : "Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und der aktuellen Jahresfreigabe. Rollen ohne Exportrecht erhalten 403; widerrufene, nicht sichtbare, fehlende oder abgelaufene Exporte 404.",
         "tags" : [ "Exporte" ],
         "parameters" : [ {
           "name" : "id",
@@ -9649,10 +9817,10 @@
             }
           },
           "403" : {
-            "description" : "Jahresfreigabe fehlt oder wurde widerrufen"
+            "description" : "Rolle ohne Exportrecht"
           },
           "404" : {
-            "description" : "Export fehlt, ist abgelaufen oder nicht mehr vorhanden"
+            "description" : "Export fehlt, ist abgelaufen oder nicht sichtbar"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -12459,10 +12627,10 @@
             }
           },
           "403" : {
-            "description" : "Keine Berechtigung oder eine Quelle nicht sichtbar"
+            "description" : "Rolle nicht berechtigt"
           },
           "404" : {
-            "description" : "Mappe nicht gefunden"
+            "description" : "Mappe nicht gefunden oder nicht sichtbar"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -12908,6 +13076,9 @@
           "403" : {
             "description" : "Steuerfunktion nicht freigegeben"
           },
+          "404" : {
+            "description" : "Eintrag nicht gefunden oder nicht sichtbar"
+          },
           "412" : {
             "description" : "Mindestens ein Stand ist veraltet"
           },
@@ -13078,10 +13249,10 @@
             }
           },
           "403" : {
-            "description" : "Keine Berechtigung oder eine Quelle nicht sichtbar"
+            "description" : "Rolle nicht berechtigt"
           },
           "404" : {
-            "description" : "Mappe nicht gefunden"
+            "description" : "Mappe nicht gefunden oder nicht sichtbar"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -13120,10 +13291,10 @@
             }
           },
           "403" : {
-            "description" : "Keine Berechtigung oder eine Quelle nicht sichtbar"
+            "description" : "Rolle nicht berechtigt"
           },
           "404" : {
-            "description" : "Mappe nicht gefunden oder abgelaufen"
+            "description" : "Mappe nicht gefunden, nicht sichtbar oder abgelaufen"
           },
           "401" : {
             "description" : "Not Authorized"

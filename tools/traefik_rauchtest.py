@@ -129,7 +129,10 @@ def _option_name(middleware_type, option):
             "period": "period",
             "burst": "burst",
         },
-        "inflightreq": {"amount": "amount"},
+        "inflightreq": {
+            "amount": "amount",
+            "sourcecriterion.ipstrategy.depth": "sourceCriterion",
+        },
     }
     try:
         section = {
@@ -158,7 +161,7 @@ def _typed_value(middleware_type, option, value):
         return value.lower() == "true"
     if middleware_type == "ratelimit" and option in {"average", "burst"}:
         return int(value)
-    if middleware_type == "inflightreq" and option == "amount":
+    if middleware_type == "inflightreq" and option in {"amount", "sourcecriterion.ipstrategy.depth"}:
         return int(value)
     return value
 
@@ -216,9 +219,10 @@ def derive_file_configuration(compose, stub_urls):
                 raise RauchtestFehler(f"Ungültige Middleware-Option: {path}.")
             middleware_type, option = teile
             section, key = _option_name(middleware_type, option)
-            config.setdefault(section, {})[key] = _typed_value(
-                middleware_type, option, value
-            )
+            wert = _typed_value(middleware_type, option, value)
+            if middleware_type == "inflightreq" and option == "sourcecriterion.ipstrategy.depth":
+                wert = {"ipStrategy": {"depth": wert}}
+            config.setdefault(section, {})[key] = wert
         if "headers" in config:
             # HTTP-only smoke test: production enables HSTS on HTTPS routers.
             config["headers"]["forceSTSHeader"] = True
@@ -549,6 +553,36 @@ def run_smoke_test(compose_path):
                 status, headers, _ = _request(port, host, path)
                 _assert_throttled(status, headers, expected_seconds)
                 print(f"OK {name}: 200 und 429 mit HSTS; Attrappe {expected_service}.")
+
+            health_router = next(
+                (
+                    router
+                    for router in routers.values()
+                    if "Path(`/q/health/live`)" in router["rule"]
+                ),
+                None,
+            )
+            if health_router is None:
+                raise RauchtestFehler("Der öffentliche Liveness-Router fehlt.")
+            health_host, _ = _request_target(health_router["rule"])
+            for path in (
+                "/q/health",
+                "/q/health/",
+                "/q/health/ready",
+                "/q/health/started",
+                "/q/health/well",
+                "/q/health/group/detail",
+                "/q/metrics",
+                "/q/openapi",
+                "/q/swagger-ui",
+                "/q/swagger-ui/",
+            ):
+                status, _, _ = _request(port, health_host, path)
+                if status not in (401, 403, 404):
+                    raise RauchtestFehler(
+                        f"{path} ist über Traefik öffentlich erreichbar (HTTP {status})."
+                    )
+                print(f"OK {path}: nicht öffentlich (HTTP {status}).")
 
             control_router = _negative_control_router(configuration)
             control_configuration = reversed_router_middlewares(

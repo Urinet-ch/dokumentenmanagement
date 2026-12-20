@@ -47,7 +47,7 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
     static final List<String> NUR_EINFUEGEN = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
             "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version", "wissensseite_version",
             "wissensseite_version_dokument", "wissens_log", "steuer_nachlauf_vorschlag",
-            "steuer_nachlauf_korrektur", "dokument_beziehung");
+            "steuer_nachlauf_korrektur", "dokument_beziehung", "ki_probelauf_annahme");
     /** Steuer-Tabellen mit Sperren behalten UPDATE, erlauben der App-Rolle aber weder DELETE noch TRUNCATE. */
     static final List<String> KEIN_DELETE_TRUNCATE = List.of("steuer_jahresfreigabe", "steuer_markierung",
             "steuer_markierung_version");
@@ -139,8 +139,9 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
         String sql = "insert into " + schema + ".dokumentart (code, name, gruppen, pflichtfelder, zusatz_schema, "
                 + "vertraulichkeit, aufbewahrung_jahre, aufbewahrung_ab, gesetzliche_pflicht, aktiv, beschreibung, "
                 + "selbst_ausgestellt, belegnummer_muster, fremdbeleg_art, ohne_zahlungsdaten_art, ki_vorschlag, "
-                + "ki_felder, ki_hinweise, reihenfolge, aufbewahrung_feld) values (?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?, ?, ?, "
-                + "?, null, null, ?, ?, ?, ?, ?) on conflict (code) do nothing returning code";
+                + "ki_felder, ki_hinweise, reihenfolge, aufbewahrung_feld, qr_referenz_muster) "
+                + "values (?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?, ?, ?, ?, null, null, ?, ?, ?, ?, ?, ?) "
+                + "on conflict (code) do nothing returning code";
         String referenzenAktualisieren = "update " + schema
                 + ".dokumentart set fremdbeleg_art = ?, ohne_zahlungsdaten_art = ? where code = ?";
         try (Connection verbindung = eigentuemer.oeffnen(); PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
@@ -169,6 +170,7 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
                     einfuegen.setString(16, art.kiHinweise());
                     einfuegen.setInt(17, art.reihenfolge());
                     einfuegen.setString(18, art.aufbewahrungFeld());
+                    einfuegen.setString(19, art.qrReferenzMuster());
                     try (ResultSet eingefuegt = einfuegen.executeQuery()) {
                         if (eingefuegt.next()) {
                             referenzen.setString(1, art.fremdbelegArt());
@@ -231,6 +233,7 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
                             'aktiv', a.aktiv,
                             'selbstAusgestellt', a.selbst_ausgestellt,
                             'belegnummerMuster', to_jsonb(coalesce(a.belegnummer_muster, '{}'::text[])),
+                            'qrReferenzMuster', a.qr_referenz_muster,
                             'fremdbelegArt', a.fremdbeleg_art,
                             'ohneZahlungsdatenArt', a.ohne_zahlungsdaten_art,
                             'kiVorschlag', a.ki_vorschlag,
@@ -365,7 +368,13 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
         befehl.execute("grant select, insert, update, delete on public.auftrag, public.api_client, "
                 + "public.verwaltung_vorgang to "
                 + appRolle);
+        befehl.execute("revoke insert on public.auftrag_alarm from " + appRolle);
+        befehl.execute("grant select, update, delete on public.auftrag_alarm to " + appRolle);
+        befehl.execute("grant select, insert, update on public.auftrag_alarm_takt to " + appRolle);
         befehl.execute("grant select, insert, update on public.mandant_budget to " + appRolle);
+        befehl.execute("grant select, insert, update on public.sammelpostfach to " + appRolle);
+        befehl.execute("grant select, insert, delete on public.mail_absender to " + appRolle);
+        befehl.execute("grant select, insert, update on public.mail_message_id to " + appRolle);
         for (String tabelle : NUR_EINFUEGEN_PUBLIC) {
             befehl.execute("grant select, insert on public." + tabelle + " to " + appRolle);
         }

@@ -2,7 +2,7 @@
 
 ## Steuerfunktion und Kategorien
 
-Öffnen Sie als Inhaberin oder Inhaber «Verwaltung», «Einstellungen» und den Reiter «Steuerkategorien». Dort sehen Sie die Mandantenart und können «Steuerfunktion für diesen Mandanten aktivieren» einschalten. Das ist nur möglich, wenn mindestens eine freigegebene Kategorie aktiv ist. Mit «Steuerkonfiguration speichern» werden Änderungen als neue Konfigurationsversion gespeichert.
+Öffnen Sie als Inhaberin oder Inhaber «Verwaltung», «Einstellungen» und den Reiter «Steuerkategorien». Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst wurde. Bei einer individuellen Anpassung prüfen Sie den Schalter und mindestens eine freigegebene Kategorie. Dort sehen Sie auch die Mandantenart und können «Steuerfunktion für diesen Mandanten aktivieren» einschalten. Das ist nur möglich, wenn mindestens eine freigegebene Kategorie aktiv ist. Mit «Steuerkonfiguration speichern» werden Änderungen als neue Konfigurationsversion gespeichert.
 
 Der Katalog ist ein bearbeitbarer Startpunkt und ordnet Kategorien keinem Kanton, Steuerformular oder einer Formularziffer zu. Im Reiter können Sie Name, Beschreibung, Bereich, Mindest-Vertraulichkeit, Status und Reihenfolge ändern oder eine Kategorie hinzufügen. Private Kategorien sind nur für Privatmandanten zulässig. Besonders schützenswerte Kategorien sind gesperrt; ihr Schutz folgt.
 
@@ -10,7 +10,7 @@ Der Code einer bestehenden Kategorie wird als Überschrift angezeigt und lässt 
 
 ## Einzelmarkierungen und KI-Vorschläge
 
-Im Eingangskorb sehen und prüfen berechtigte Personen KI-Steuervorschläge. Inhaberinnen und Inhaber können unvollständige Vorschläge ergänzen und gespeicherte Steuerpositionen ausdrücklich zur Bestätigung mit dem Dokument auswählen; ohne Auswahl wird keine bestätigt.
+Im Eingangskorb sehen und prüfen berechtigte Personen KI-Steuervorschläge. Bei einer Korrektur ist das Steuerjahr mit dem Belegdatum vorbelegt; fehlt dieses, zeigt das Archiv einen Hinweis und verwendet das Jahr des Eingangszeitpunkts in Schweizer Zeit. Inhaberinnen und Inhaber können das Jahr von Hand ändern, unvollständige Vorschläge ergänzen und gespeicherte Steuerpositionen ausdrücklich zur Bestätigung mit dem Dokument auswählen; ohne Auswahl wird keine bestätigt.
 
 Inhaberinnen und Inhaber können in der Ansicht eines archivierten Dokuments bei aktiver Steuerfunktion «KI-Steuervorschläge erstellen». Der Nachlauf betrifft das geöffnete Dokument und verbraucht Monatsbudget. Bei ausgeschöpftem Budget lässt er sich, falls angeboten, später fortsetzen. Unvollständige Vorschläge lassen sich mit Begründung ergänzen. Vorgeschlagene Markierungen können einzeln bestätigt oder abgelehnt werden. Näheres steht in der [Steuerübersicht](#steuer).
 

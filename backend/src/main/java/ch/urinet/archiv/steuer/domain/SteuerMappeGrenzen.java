@@ -1,46 +1,61 @@
 package ch.urinet.archiv.steuer.domain;
 
-/** Verbindliche Betriebsgrenzen der PDF-Mappe (Spec 11, Req 6.4; OD-7 A). */
-public final class SteuerMappeGrenzen {
-    public static final int MAX_DOKUMENTE = 200;
-    public static final long MAX_SEITEN = 2_000;
-    public static final long MAX_EINGABEDATEI = 100L * 1024 * 1024;
-    public static final long MAX_EINGABEN = 500L * 1024 * 1024;
-    public static final long MAX_AUSGABE = 500L * 1024 * 1024;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
-    private SteuerMappeGrenzen() {
-    }
+/** Konfigurierbare Betriebsgrenzen der PDF-Mappe (Spec 11, Req 6.4; OD-7 A). */
+public record SteuerMappeGrenzen(int maxDokumente, long maxSeiten, long maxEingabedatei, long maxEingaben,
+                                 long maxAusgabe) {
+    public static final int STANDARD_DOKUMENTE = 200;
+    public static final long STANDARD_SEITEN = 2_000;
+    public static final long STANDARD_EINGABEDATEI = 100L * 1024 * 1024;
+    public static final long STANDARD_EINGABEN = 500L * 1024 * 1024;
+    public static final long STANDARD_AUSGABE = 500L * 1024 * 1024;
+    public static final SteuerMappeGrenzen STANDARD = new SteuerMappeGrenzen(STANDARD_DOKUMENTE, STANDARD_SEITEN,
+            STANDARD_EINGABEDATEI, STANDARD_EINGABEN, STANDARD_AUSGABE);
 
-    public static void dokumente(long anzahl) {
-        if (anzahl > MAX_DOKUMENTE) {
-            throw new Ueberschritten(Grund.DOKUMENTE);
+    public SteuerMappeGrenzen {
+        if (maxDokumente < 1 || maxSeiten < 1 || maxEingabedatei < 1 || maxEingaben < 1 || maxAusgabe < 1) {
+            throw new IllegalArgumentException("Die Grenzen der PDF-Mappe müssen grösser als 0 sein.");
         }
     }
 
-    public static void seiten(long anzahl) {
-        if (anzahl > MAX_SEITEN) {
-            throw new Ueberschritten(Grund.SEITEN);
+    public void dokumente(long anzahl) {
+        if (anzahl > maxDokumente) {
+            throw new Ueberschritten(Grund.DOKUMENTE, maxDokumente);
         }
     }
 
-    public static void eingabedatei(long groesse) {
-        if (groesse > MAX_EINGABEDATEI) {
-            throw new Ueberschritten(Grund.EINGABEDATEI);
+    public void seiten(long anzahl) {
+        if (anzahl > maxSeiten) {
+            throw new Ueberschritten(Grund.SEITEN, maxSeiten);
         }
     }
 
-    public static void eingaben(long groesse) {
-        if (groesse > MAX_EINGABEN) {
-            throw new Ueberschritten(Grund.EINGABEN);
+    public void eingabedatei(long groesse) {
+        if (groesse > maxEingabedatei) {
+            throw new Ueberschritten(Grund.EINGABEDATEI, maxEingabedatei);
+        }
+    }
+
+    public void eingaben(long groesse) {
+        if (groesse > maxEingaben) {
+            throw new Ueberschritten(Grund.EINGABEN, maxEingaben);
+        }
+    }
+
+    public void ausgabe(long groesse) {
+        if (groesse > maxAusgabe) {
+            throw new Ueberschritten(Grund.AUSGABE, maxAusgabe);
         }
     }
 
     public enum Grund {
-        DOKUMENTE("Die Mappe überschreitet die Grenze von 200 Dokumenten. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
-        SEITEN("Die Mappe überschreitet die Grenze von 2'000 Seiten. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
-        EINGABEDATEI("Eine PDF/A-Datei überschreitet 100 MiB. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
-        EINGABEN("Die PDF/A-Eingaben überschreiten zusammen 500 MiB. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
-        AUSGABE("Die fertige Mappe würde 500 MiB überschreiten. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
+        DOKUMENTE("Die Mappe überschreitet die Dokumentgrenze von %d. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
+        SEITEN("Die Mappe überschreitet die Seitengrenze von %s. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
+        EINGABEDATEI("Eine PDF/A-Datei überschreitet die Grenze von %s MiB. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
+        EINGABEN("Die PDF/A-Eingaben überschreiten zusammen die Grenze von %s MiB. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
+        AUSGABE("Die fertige Mappe würde die Grenze von %s MiB überschreiten. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
         PDF_A_FEHLT("Eine bestätigte Markierung hat keine archivierte PDF/A-Datei. Öffnen Sie die Dokumente in der Steuerübersicht und prüfen Sie die archivierten Dateien.");
 
         private final String meldung;
@@ -50,7 +65,21 @@ public final class SteuerMappeGrenzen {
         }
 
         public String meldung() {
+            if (this != PDF_A_FEHLT) {
+                throw new IllegalStateException("Für diese Meldung ist die konfigurierte Grenze erforderlich.");
+            }
             return meldung;
+        }
+
+        private String meldung(long grenze) {
+            return switch (this) {
+                case DOKUMENTE -> meldung.formatted(grenze);
+                case SEITEN -> meldung.formatted(grenze);
+                case EINGABEDATEI, EINGABEN, AUSGABE -> meldung.formatted(
+                        BigDecimal.valueOf(grenze).divide(BigDecimal.valueOf(1024L * 1024), 6, RoundingMode.UP)
+                                .stripTrailingZeros().toPlainString());
+                case PDF_A_FEHLT -> throw new IllegalStateException("Für diese Meldung ist keine Grenze vorgesehen.");
+            };
         }
     }
 
@@ -59,6 +88,11 @@ public final class SteuerMappeGrenzen {
 
         public Ueberschritten(Grund grund) {
             super(grund.meldung(), null, false, false);
+            this.grund = grund;
+        }
+
+        public Ueberschritten(Grund grund, long grenze) {
+            super(grund.meldung(grenze), null, false, false);
             this.grund = grund;
         }
 

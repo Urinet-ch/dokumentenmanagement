@@ -1,6 +1,7 @@
 package ch.urinet.archiv.steuer.adapter.out.pdf;
 
 import ch.urinet.archiv.steuer.application.SteuerMappeInhalt;
+import ch.urinet.archiv.steuer.domain.SteuerMappeGrenzen;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDMarkedContent;
@@ -21,8 +22,31 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PdfBoxSteuerMappeTest {
+    @Test
+    void seitengrenzeLaesstDenGrenzwertZuUndLehntEineSeiteDarueberAb(@TempDir Path arbeit) throws Exception {
+        UUID id = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        Path datei = pdf(arbeit.resolve("synthetischer-beleg.pdf"));
+        SteuerMappeInhalt inhalt = new SteuerMappeInhalt(List.of(
+                new SteuerMappeInhalt.Beleg(id, LocalDate.of(2026, 3, 1), "Synthetischer Partner", 1,
+                        "archiv/synthetisch/" + id + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("A", "Synthetische Kategorie", "A-1", "1.00")))));
+        var grenzen = new SteuerMappeGrenzen(1, 2, 1024, 1024, 1024);
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+
+        var ergebnis = new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei), ausgabe, arbeit, grenzen);
+
+        assertThat(ergebnis.seiten()).isEqualTo(2);
+        var eineSeiteZuWenig = new SteuerMappeGrenzen(1, 1, 1024, 1024, 1024);
+        Path knappDaneben = Files.createDirectory(arbeit.resolve("knapp-darueber"));
+        assertThatThrownBy(() -> new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei),
+                new ByteArrayOutputStream(), knappDaneben, eineSeiteZuWenig))
+                .isInstanceOfSatisfying(SteuerMappeGrenzen.Ueberschritten.class,
+                        e -> assertThat(e.grund()).isEqualTo(SteuerMappeGrenzen.Grund.SEITEN));
+    }
+
     @Test
     void ersatzUndWoertlicherCodeSindUnterscheidbarUndOriginaltextIstHinterlegt(@TempDir Path arbeit)
             throws Exception {
@@ -37,7 +61,8 @@ class PdfBoxSteuerMappeTest {
                         "archiv/2026/" + andereId + "/pdfa.pdf", "version", "0".repeat(64),
                         List.of(markierung("B", "Kategorie", "B-1", "1.00")))));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
-        new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei, andereId, datei), ausgabe, arbeit);
+        new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei, andereId, datei), ausgabe, arbeit,
+                SteuerMappeGrenzen.STANDARD);
 
         try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
             String text = new PDFTextStripper().getText(dokument);
@@ -63,7 +88,8 @@ class PdfBoxSteuerMappeTest {
                         "archiv/2026/" + id + "/pdfa.pdf", "version", "0".repeat(64),
                         List.of(markierung("A", "Kategorie", "A-1", "1.00")))));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
-        new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei), ausgabe, arbeit);
+        new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei), ausgabe, arbeit,
+                SteuerMappeGrenzen.STANDARD);
 
         try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
             var extractor = new PDFMarkedContentExtractor();
@@ -99,7 +125,8 @@ class PdfBoxSteuerMappeTest {
                         "archiv/2026/" + id + "/pdfa.pdf", "version", "0".repeat(64),
                         List.of(markierung("A", "Kategorie", "A-1", "1.00")))));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
-        new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei), ausgabe, arbeit);
+        new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei), ausgabe, arbeit,
+                SteuerMappeGrenzen.STANDARD);
         try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
             List<TextPosition> positionen = new java.util.ArrayList<>();
             PDFTextStripper stripper = new PDFTextStripper() {
@@ -134,7 +161,7 @@ class PdfBoxSteuerMappeTest {
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
 
         var ergebnis = new PdfBoxSteuerMappe().erstellen(2026, inhalt,
-                Map.of(id, datei, andereId, datei), ausgabe, arbeit);
+                Map.of(id, datei, andereId, datei), ausgabe, arbeit, SteuerMappeGrenzen.STANDARD);
 
         assertThat(ergebnis.dokumente()).isEqualTo(2);
         assertThat(ergebnis.seiten()).isEqualTo(3);
@@ -175,7 +202,7 @@ class PdfBoxSteuerMappeTest {
             ));
             java.io.ByteArrayOutputStream ausgabe = new java.io.ByteArrayOutputStream();
             var ergebnis = new PdfBoxSteuerMappe().erstellen(2026, inhalt,
-                    Map.of(zuerst, pdfZuerst, danach, pdfDanach), ausgabe, arbeit);
+                    Map.of(zuerst, pdfZuerst, danach, pdfDanach), ausgabe, arbeit, SteuerMappeGrenzen.STANDARD);
             assertThat(ergebnis.dokumente()).isEqualTo(2);
             assertThat(ergebnis.seiten()).isEqualTo(3);
             try (var pdf = Loader.loadPDF(ausgabe.toByteArray())) {

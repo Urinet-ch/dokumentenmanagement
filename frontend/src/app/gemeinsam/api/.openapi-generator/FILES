@@ -60,6 +60,7 @@ model/benutzer-anlage.ts
 model/benutzer-ansicht.ts
 model/benutzer-status.ts
 model/bestaetigung.ts
+model/bewertung.ts
 model/beziehung.ts
 model/branding-dto.ts
 model/chat-auswertung.ts
@@ -161,6 +162,8 @@ model/letzte-aktion.ts
 model/lint-zeitplan.ts
 model/loeschvorschau.ts
 model/luecke.ts
+model/mail-absender-eingabe.ts
+model/mail-absender-stand.ts
 model/mandantenfunktionen.ts
 model/mehrfach-dto.ts
 model/models.ts

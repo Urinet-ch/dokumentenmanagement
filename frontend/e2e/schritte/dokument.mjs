@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DOKUMENTE } from '../hilfen/suche-attrappe.mjs';
-import { axeBefunde, farbschemaSetzen } from './gemeinsam.mjs';
+import { axeBefunde, farbschemaSetzen, mobilesMenue } from './gemeinsam.mjs';
 
 const formular = (seite) => seite.locator('[data-test=bearbeiten-formular]');
 
@@ -104,9 +104,8 @@ Then(
 
     for (const breite of [375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
-      const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
-      await menue.waitFor();
-      if (breite < 960 && (await menue.getAttribute('aria-expanded')) === 'true') {
+      const menue = await mobilesMenue(this.seite, breite);
+      if (menue && (await menue.getAttribute('aria-expanded')) === 'true') {
         await menue.click();
       }
       await this.seite.waitForFunction((viewport) => {
@@ -135,7 +134,7 @@ Then(
         const befunde = await axeBefunde(this.seite, null);
         assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
         if (bildordner) {
-          await feld.scrollIntoViewIfNeeded();
+          await feld.evaluate((element) => element.scrollIntoView({ block: 'center' }));
           await this.seite.screenshot({
             path: join(bildordner, `dokument-geschaeftsjahr-${breite}-${schema}.png`),
             fullPage: true,

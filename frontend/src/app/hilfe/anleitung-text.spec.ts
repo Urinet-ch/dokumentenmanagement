@@ -84,6 +84,20 @@ describe('AnleitungText (Spec 07, Req 7.3, 7.6)', () => {
     expect(teil.querySelectorAll('ul > li, ol > li')).toHaveLength(2);
   });
 
+  for (const leiste of [false, true]) {
+    it(`stellt Markdown in ${leiste ? 'der Leiste' : 'der Seite'} ohne fremde Elemente und Links dar (MF-34)`, async () => {
+      const fixture = await zeigen(leiste);
+      const eingabe = '![Bild](https://example.invalid/bild) [Fremd](https://example.invalid/) '
+        + '<img src="https://example.invalid/bild" onerror="alert(1)"> <script>alert(1)</script>';
+      http.expectOne(ERSTE.datei).flush(eingabe, MD);
+      http.expectOne(PROBLEME.datei).flush('Text', MD);
+      await fixture.whenStable();
+      const teil = abschnitt(fixture.nativeElement, ERSTE.anker);
+      expect(teil.textContent).toContain(eingabe);
+      expect(teil.querySelector('img, script, iframe, a')).toBeNull();
+    });
+  }
+
   it('in der Leiste wechselt ein Link auf einen Abschnitt nur den Inhalt, ein Link auf die App meldet «navigiert»', async () => {
     const fixture = await zeigen(true);
     http.expectOne(ERSTE.datei).flush('[Probleme](#probleme) und [Start](/)', MD);

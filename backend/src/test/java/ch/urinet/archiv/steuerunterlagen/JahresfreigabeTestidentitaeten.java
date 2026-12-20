@@ -11,6 +11,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -32,9 +33,21 @@ public class JahresfreigabeTestidentitaeten {
         if (!(identitaet instanceof IdentitaetsDienstStub stub)) {
             throw new IllegalStateException("Test-Identitätsdienst ist nicht verfügbar");
         }
-        treuhaenderVhfGskImTestRealmBereitstellen();
+        benutzerImTestRealmBereitstellen("treuhaender-vhf-gsk", "vhf-gsk", Rolle.TREUHAENDER);
         benutzerSetzen(stub, "urinet", "treuhaender-urinet", Rolle.TREUHAENDER);
         benutzerSetzen(stub, "vhf-gsk", "treuhaender-vhf-gsk", Rolle.TREUHAENDER);
+    }
+
+    @Before("@infra-jahresfreigabe-privat-export")
+    public void privatExportBenutzerBereitstellen() {
+        if (!(identitaet instanceof IdentitaetsDienstStub stub)) {
+            throw new IllegalStateException("Test-Identitätsdienst ist nicht verfügbar");
+        }
+        for (var eintrag : Map.of("inhaber-kbexport-test", Rolle.INHABER,
+                "treuhaender-kbexport-test", Rolle.TREUHAENDER).entrySet()) {
+            benutzerImTestRealmBereitstellen(eintrag.getKey(), "fabian-aschwanden", eintrag.getValue());
+            benutzerSetzen(stub, "fabian-aschwanden", eintrag.getKey(), eintrag.getValue());
+        }
     }
 
     @Before("@infra-jahresfreigabe-zielpruefung")
@@ -46,7 +59,7 @@ public class JahresfreigabeTestidentitaeten {
         benutzerSetzen(stub, "vhf-gsk", "inhaber-vhf-gsk", Rolle.INHABER);
     }
 
-    private static void treuhaenderVhfGskImTestRealmBereitstellen() {
+    private static void benutzerImTestRealmBereitstellen(String name, String mandant, Rolle rolle) {
         String realmUrl = ConfigProvider.getConfig().getValue("quarkus.oidc.auth-server-url", String.class);
         URI realm = URI.create(realmUrl);
         if (!"http".equals(realm.getScheme()) || !List.of("localhost", "127.0.0.1").contains(realm.getHost())) {
@@ -63,20 +76,21 @@ public class JahresfreigabeTestidentitaeten {
                 "secretData", "{\"value\":\"" + Testanmeldung.OTP_SECRET + "\"}",
                 "credentialData", "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,"
                         + "\"algorithm\":\"HmacSHA1\"}");
-        Map<String, Object> benutzer = Map.of("username", "treuhaender-vhf-gsk", "enabled", true,
-                "email", "treuhaender-vhf-gsk@example.invalid", "emailVerified", true,
-                "firstName", "Treuhaender", "lastName", "Test",
-                "attributes", Map.of("mandant", List.of("vhf-gsk")), "requiredActions", List.of(),
+        Map<String, Object> benutzer = Map.of("username", name, "enabled", true,
+                "email", name + "@example.invalid", "emailVerified", true,
+                "firstName", rolle == Rolle.TREUHAENDER ? "Treuhaender" : "Inhaber", "lastName", "Test",
+                "attributes", Map.of("mandant", List.of(mandant)), "requiredActions", List.of(),
                 "credentials", List.of(passwort, otp));
         given().auth().oauth2(admin).contentType("application/json")
                 .body(Map.of("ifResourceExists", "SKIP", "users", List.of(benutzer)))
                 .post(adminPfad + "/partialImport").then().statusCode(200);
-        String id = given().auth().oauth2(admin).queryParam("username", "treuhaender-vhf-gsk")
+        String id = given().auth().oauth2(admin).queryParam("username", name)
                 .queryParam("exact", true).get(adminPfad + "/users")
                 .then().statusCode(200).extract().path("[0].id");
-        Map<String, Object> rolle = given().auth().oauth2(admin).get(adminPfad + "/roles/treuhaender")
+        Map<String, Object> rollenDaten = given().auth().oauth2(admin)
+                .get(adminPfad + "/roles/" + rolle.name().toLowerCase(Locale.ROOT))
                 .then().statusCode(200).extract().jsonPath().getMap("$");
-        given().auth().oauth2(admin).contentType("application/json").body(List.of(rolle))
+        given().auth().oauth2(admin).contentType("application/json").body(List.of(rollenDaten))
                 .post(adminPfad + "/users/" + id + "/role-mappings/realm").then().statusCode(204);
     }
 

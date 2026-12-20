@@ -181,7 +181,11 @@ export class Export implements OnInit {
   }
 
   private downloadFehlerSetzen(eintrag: ExportEintrag, fehler: unknown): void {
-    this.downloadFehler.set(fehlerText(fehler));
+    this.downloadFehler.set(
+      fehler instanceof HttpErrorResponse && fehler.status === 404
+        ? this.texte.fehlercode['NICHT_GEFUNDEN']
+        : fehlerText(fehler),
+    );
     if (fehler instanceof HttpErrorResponse && [403, 404].includes(fehler.status)) {
       this.liste.update((liste) => liste?.filter((item) => item.id !== eintrag.id) ?? null);
     }

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Bestaetigung, Dokument } from '../gemeinsam/api';
+import { Bestaetigung, Bewertung, Dokument } from '../gemeinsam/api';
 import { retryAfterSekunden } from '../gemeinsam/retry-after';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 
@@ -50,6 +50,11 @@ function vorschlag(dokument: Dokument): Vorschlag {
   return wert && typeof wert === 'object' && !Array.isArray(wert) ? (wert as Vorschlag) : {};
 }
 
+export function istProbelaufVorschlag(dokument: Dokument): boolean {
+  const werte = vorschlag(dokument);
+  return werte['probe'] === true && typeof werte['probeLauf'] === 'string' && werte['probeLauf'] !== '';
+}
+
 /** Werte, die schon am Dokument stehen (Grundfelder, gespeicherte Finanz- und Vertragsangaben). */
 function amDokument(dokument: Dokument): Record<string, unknown> {
   return {
@@ -65,7 +70,8 @@ function amDokument(dokument: Dokument): Record<string, unknown> {
 
 /** Wert am Dokument, sonst aus dem Vorschlag. */
 function wert(dokument: Dokument, feld: string): string {
-  return text(amDokument(dokument)[feld]) || text(vorschlag(dokument)[feld]);
+  return text(amDokument(dokument)[feld]) ||
+    (istProbelaufVorschlag(dokument) ? '' : text(vorschlag(dokument)[feld]));
 }
 
 /**
@@ -75,13 +81,14 @@ function wert(dokument: Dokument, feld: string): string {
  */
 export function entwurfAus(dokument: Dokument): Entwurf {
   const v = vorschlag(dokument);
+  const probe = istProbelaufVorschlag(dokument);
   const tagsVorschlag = Array.isArray(v['tags'])
     ? v['tags'].filter((t): t is string => typeof t === 'string')
     : [];
   return {
-    art: dokument.art ?? text(v['art']),
-    titel: dokument.titel ?? text(v['titel']),
-    datum: dokument.datum ?? text(v['datum']),
+    art: dokument.art ?? (probe ? '' : text(v['art'])),
+    titel: dokument.titel ?? (probe ? '' : text(v['titel'])),
+    datum: dokument.datum ?? (probe ? '' : text(v['datum'])),
     partnerId: dokument.partnerId ?? '',
     partnerName: dokument.partnerName ?? '',
     projekt: dokument.projekt ?? '',
@@ -93,8 +100,8 @@ export function entwurfAus(dokument: Dokument): Entwurf {
     qrReferenz: wert(dokument, 'qrReferenz'),
     gueltigAb: wert(dokument, 'gueltigAb'),
     gueltigBis: wert(dokument, 'gueltigBis'),
-    vertraulichkeit: text(v['vertraulichkeit']),
-    tags: dokument.tags.length > 0 ? dokument.tags : tagsVorschlag,
+    vertraulichkeit: probe ? '' : text(v['vertraulichkeit']),
+    tags: dokument.tags.length > 0 ? dokument.tags : probe ? [] : tagsVorschlag,
   };
 }
 
@@ -137,7 +144,12 @@ const leerZuNull = (wert: string) => (wert.trim() === '' ? null : wert.trim());
 export function bestaetigungAus(
   entwurf: Entwurf,
   dokument: Dokument,
-  zusatz: { ohnePdfa?: boolean; fristAbgelaufenAkzeptiert?: boolean; mitFinanz?: boolean } = {},
+  zusatz: {
+    ohnePdfa?: boolean;
+    fristAbgelaufenAkzeptiert?: boolean;
+    mitFinanz?: boolean;
+    probeBewertungen?: NonNullable<Bestaetigung['probeBewertungen']>;
+  } = {},
 ): Bestaetigung {
   const vertraulichkeit = leerZuNull(
     entwurf.vertraulichkeit,
@@ -170,6 +182,7 @@ export function bestaetigungAus(
     naechsteFrist: leerZuNull(wert(dokument, 'naechsteFrist')),
     ...(zusatz.ohnePdfa ? { ohnePdfa: true } : {}),
     ...(zusatz.fristAbgelaufenAkzeptiert ? { fristAbgelaufenAkzeptiert: true } : {}),
+    ...(zusatz.probeBewertungen ? { probeBewertungen: { ...zusatz.probeBewertungen } } : {}),
   };
 }
 

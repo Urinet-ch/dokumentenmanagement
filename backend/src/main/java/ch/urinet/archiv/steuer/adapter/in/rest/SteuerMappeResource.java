@@ -84,11 +84,13 @@ public class SteuerMappeResource {
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Operation(summary = "Status der PDF-Steuermappe abfragen")
     @APIResponse(responseCode = "200", description = "Auftragsstatus und Fortschritt")
-    @APIResponse(responseCode = "403", description = "Keine Berechtigung oder eine Quelle nicht sichtbar")
-    @APIResponse(responseCode = "404", description = "Mappe nicht gefunden")
+    @APIResponse(responseCode = "403", description = "Rolle nicht berechtigt")
+    @APIResponse(responseCode = "404", description = "Mappe nicht gefunden oder nicht sichtbar")
     public Response status(@PathParam("jahr") int jahr, @PathParam("id") String id) {
         aufloesung.pruefen();
-        SteuerMappe mappe = verwaltung.status(benutzer(), jahr, uuid(id));
+        Benutzer benutzer = benutzer();
+        verwaltung.rollePruefen(benutzer);
+        SteuerMappe mappe = verwaltung.status(benutzer, jahr, uuid(id));
         return Response.ok(dto(mappe)).header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }
 
@@ -102,12 +104,13 @@ public class SteuerMappeResource {
     @Protokolliert(aktion = ProtokollAktion.HERUNTERLADEN, manuell = true)
     @Operation(summary = "PDF-Steuermappe herunterladen")
     @APIResponse(responseCode = "200", description = "PDF-Datei, nicht zwischenspeichern")
-    @APIResponse(responseCode = "403", description = "Keine Berechtigung oder eine Quelle nicht sichtbar")
-    @APIResponse(responseCode = "404", description = "Mappe nicht gefunden oder abgelaufen")
+    @APIResponse(responseCode = "403", description = "Rolle nicht berechtigt")
+    @APIResponse(responseCode = "404", description = "Mappe nicht gefunden, nicht sichtbar oder abgelaufen")
     public Response herunterladen(@PathParam("jahr") int jahr, @PathParam("id") String id,
                                   @HeaderParam("X-Real-Ip") @Parameter(hidden = true) String ip) {
         MandantCode mandant = aufloesung.pruefen();
         Benutzer benutzer = benutzer();
+        verwaltung.rollePruefen(benutzer);
         UUID mappeId = uuid(id);
         SteuerMappeVerwaltung.Download download = verwaltung.download(benutzer, jahr, mappeId);
         protokoll.schreiben(benutzer, jahr, mappeId, ProtokollAktion.HERUNTERLADEN, "DOWNLOAD",

@@ -1,0 +1,12 @@
+{
+  "api": [
+    "!PathPrefix(`/api/`)&&!PathPrefix(`/q/`)&&!PathPrefix(`/public/`)",
+    "(Path(`/public/v1/suche`)||Path(`/public/v1/suche/`))",
+    "Path(`/q/health/live`)",
+    "PathPrefix(`/api/`)",
+    "PathPrefix(`/public/`)&&!Path(`/public/v1/suche`)&&!Path(`/public/v1/suche/`)"
+  ],
+  "kc": [
+    "(PathPrefix(`/realms/urinet-archiv/`)||PathPrefix(`/resources/`))"
+  ]
+}

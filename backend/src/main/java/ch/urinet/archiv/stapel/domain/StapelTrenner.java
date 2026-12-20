@@ -8,7 +8,7 @@ import java.util.Set;
 /** Trennt analysierte Seiten ohne I/O; die Bilanz muss zum Original passen. */
 public final class StapelTrenner {
     public enum Profil { STAPEL, EINZELN, GLAS }
-    public enum Meldungsart { TRENNBLATT_IM_EINZELPROFIL, ART_INAKTIV, NUR_LEERSEITEN }
+    public enum Meldungsart { TRENNBLATT_IM_EINZELPROFIL, SEITENINHALT_MIT_CODE, ART_INAKTIV, NUR_LEERSEITEN }
 
     public record Meldung(Meldungsart art, int seite) {
     }
@@ -63,12 +63,16 @@ public final class StapelTrenner {
                 throw new IllegalArgumentException("Seiten fehlen, sind doppelt oder nicht in Reihenfolge");
             }
             AnalysierteSeite.Typ typ = seite.typ();
+            boolean inhaltMitCode = typ == AnalysierteSeite.Typ.INHALT && seite.code() != null;
             if (profil != Profil.STAPEL && (typ == AnalysierteSeite.Typ.TRENN || typ == AnalysierteSeite.Typ.ORDNER)) {
                 meldungen.add(new Meldung(Meldungsart.TRENNBLATT_IM_EINZELPROFIL, seite.nummer()));
                 typ = AnalysierteSeite.Typ.INHALT;
             }
             switch (typ) {
                 case INHALT -> {
+                    if (inhaltMitCode) {
+                        meldungen.add(new Meldung(Meldungsart.SEITENINHALT_MIT_CODE, seite.nummer()));
+                    }
                     aktuell.add(seite.nummer());
                     inhalt++;
                 }

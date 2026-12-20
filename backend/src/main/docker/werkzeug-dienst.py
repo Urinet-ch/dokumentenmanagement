@@ -7,6 +7,7 @@ import os
 import pathlib
 import re
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -20,7 +21,10 @@ MAX_FILES = 2048
 MAX_BYTES = 4 * 1024 * 1024 * 1024
 MAX_FILE_BYTES = 1024 * 1024 * 1024
 MAX_OUTPUT = 1024 * 1024
-MAX_SECONDS = 480
+MAX_SECONDS = 1500
+BILD_MAX_SPEICHER = 768 * 1024 * 1024
+IMG2PDF_MAX_SPEICHER = 768 * 1024 * 1024
+OCRMYPDF_MAX_SPEICHER = 1024 * 1024 * 1024
 PROGRAMS = {
     "ocrmypdf", "img2pdf", "heif-convert", "heif-info", "pdfinfo",
     "pdfimages", "pdftotext", "pdftoppm", "pruefe-bild",
@@ -30,7 +34,7 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,100}\Z")
 IMAGE = re.compile(r"quelle-[1-9][0-9]{0,2}\.(?:heic|jpe?g|png|tiff?|bmp|gif|webp)\Z")
 PDF = re.compile(r"(?:quelle-[1-9][0-9]{0,2}\.pdf|bilder\.pdf|pdfa\.pdf|modell\.pdf|seiten\.pdf)\Z")
 HEIC_IMAGE = re.compile(r"heic-[1-9][0-9]{0,2}(?:-[1-9][0-9]{0,2})?\.jpg\Z")
-PIXEL_LIMIT = 25
+PIXEL_LIMIT = 36
 PAGE_LIMIT = 500
 LOCK = threading.BoundedSemaphore(1)
 
@@ -101,6 +105,41 @@ def timeout_diagnose(process, program):
     print(f"werkzeug-timeout programm={program} zustand={state} threads={threads}", flush=True)
 
 
+def abbruch_diagnose(program, code, output, truncated):
+    if code == 0:
+        return
+    text = output.lower()
+    if code in (-9, 137):
+        grund = "ressourcengrenze"
+    elif (program == "img2pdf" and code == 1 or program == "ocrmypdf" and code == 7) \
+            and "memoryerror" in text:
+        grund = "ressourcengrenze"
+    elif code == 124:
+        grund = "zeit"
+    elif any(hinweis in text for hinweis in (
+            "cannot allocate memory", "can not allocate memory", "failed to allocate",
+            "memory allocation failed", "out of memory", "not enough memory",
+            "std::bad_alloc", "memoryerror", "pixd not made")):
+        grund = "speicher-hinweis"
+    else:
+        grund = "unbekannt"
+    print(f"werkzeug-abbruch programm={program} exit={code} grund={grund} "
+          f"ausgabe-gekuerzt={str(truncated).lower()}", flush=True)
+
+
+def oom_kills():
+    try:
+        for zeile in pathlib.Path("/sys/fs/cgroup/memory.events").read_text().splitlines():
+            felder = zeile.split()
+            if len(felder) == 2 and felder[0] == "oom_kill":
+                return int(felder[1])
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        print("werkzeug-ressourcenzaehler nicht verfuegbar", flush=True)
+    return None
+
+
 def dateifehler_diagnose(error):
     stelle, zeile = "unbekannt", 0
     details = []
@@ -142,6 +181,89 @@ def valid_request(payload):
     return job, program, args, timeout
 
 
+# Durchgänge je Eintrag, wenn ihn ein laufendes Werkzeug während der Prüfung ersetzt; danach wird abgelehnt.
+WORKSPACE_VERSUCHE = 20
+
+
+def workspace_entry(entry, directory):
+    for versuch in range(WORKSPACE_VERSUCHE):
+        try:
+            vorher = entry.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        except OSError:
+            if versuch < WORKSPACE_VERSUCHE - 1:
+                continue
+            raise
+
+        groesse = None
+        fehler = None
+        grund = None
+        linkziel = None
+        erneut = False
+        try:
+            if stat.S_ISLNK(vorher.st_mode):
+                linkziel = os.readlink(entry)
+            if entry.is_symlink():
+                ziel = entry.resolve()
+                if not ziel.is_relative_to(directory):
+                    raise ValueError("Arbeitsverzeichnis enthält einen Link ausserhalb des Auftrags")
+                try:
+                    ziel.stat()
+                except (FileNotFoundError, NotADirectoryError):
+                    pass
+                except OSError as error:
+                    if error.errno == errno.ELOOP:
+                        raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
+                    raise
+                if ziel.exists() and not ziel.is_file():
+                    if ziel.exists():
+                        grund = "Arbeitsverzeichnis enthält einen ungültigen Link"
+                    else:
+                        erneut = True
+            if grund is None and entry.is_file():
+                groesse = entry.stat().st_size
+        except (OSError, RuntimeError) as error:
+            fehler = error
+
+        try:
+            nachher = entry.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        except OSError:
+            if versuch < WORKSPACE_VERSUCHE - 1:
+                continue
+            raise
+
+        unveraendert = (vorher.st_dev, vorher.st_ino, stat.S_IFMT(vorher.st_mode)) == (
+            nachher.st_dev, nachher.st_ino, stat.S_IFMT(nachher.st_mode))
+        if unveraendert and stat.S_ISLNK(vorher.st_mode):
+            try:
+                unveraendert = (vorher.st_ctime_ns == nachher.st_ctime_ns
+                                 and linkziel is not None and linkziel == os.readlink(entry))
+            except (FileNotFoundError, NotADirectoryError):
+                return None
+            except OSError:
+                unveraendert = False
+        if not unveraendert:
+            if versuch < WORKSPACE_VERSUCHE - 1:
+                continue
+            raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
+        if grund is not None:
+            raise ValueError(grund)
+        if erneut and versuch < WORKSPACE_VERSUCHE - 1:
+            continue
+        if fehler is not None:
+            if versuch < WORKSPACE_VERSUCHE - 1:
+                continue
+            if isinstance(fehler, (FileNotFoundError, RuntimeError)) and stat.S_ISLNK(vorher.st_mode):
+                raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
+            raise fehler
+        return groesse
+
+    raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link")
+
+
 def workspace(job):
     candidate = ROOT / job
     if candidate.is_symlink():
@@ -155,21 +277,8 @@ def workspace(job):
         count += 1
         if count > MAX_FILES:
             raise ValueError("Arbeitsverzeichnis überschreitet die Dateianzahl")
-        if entry.is_symlink():
-            try:
-                ziel = entry.resolve()
-            except FileNotFoundError:
-                continue
-            except (OSError, RuntimeError):
-                raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
-            if not ziel.is_relative_to(directory) or (ziel.exists() and not ziel.is_file()):
-                raise ValueError("Arbeitsverzeichnis enthält einen Link ausserhalb des Auftrags")
-        if entry.is_file():
-            try:
-                file_size = entry.stat().st_size
-            except FileNotFoundError:
-                # Laufende Werkzeuge löschen Zwischendateien jederzeit.
-                continue
+        file_size = workspace_entry(entry, directory)
+        if file_size is not None:
             size += file_size
             if file_size > MAX_FILE_BYTES:
                 raise ValueError("Arbeitsverzeichnis überschreitet die Dateigrösse")
@@ -203,7 +312,7 @@ def checked_args(program, args, directory):
     elif program == "img2pdf":
         if (len(args) >= 3 and args[:2] == ["-o", "bilder.pdf"]
                 and len(args) <= MAX_FILES):
-            result = ["-o", "bilder.pdf"] + [
+            result = ["-v", "-o", "bilder.pdf"] + [
                 source(IMAGE if IMAGE.fullmatch(arg) else HEIC_IMAGE, arg) for arg in args[2:]
             ]
         else:
@@ -302,6 +411,7 @@ with Image.open(sys.argv[1]) as image:
         if image.width < 1 or image.height < 1 or image.width * image.height > limit:
             sys.exit(42)
     if image.format == "PNG":
+        # APNG-Frames teilen die Bildfläche; seek würde den vorherigen Frame dekodieren.
         if image.n_frames > frames:
             sys.exit(43)
         check()
@@ -332,9 +442,15 @@ def run(payload):
             temporaer = pathlib.Path(temporaer)
             with tempfile.TemporaryFile(dir=temporaer) as output:
                 # Die PID-Grenze gilt pro Container; RLIMIT_NPROC zählt auch fremde Threads derselben Host-UID.
-                command = ["/usr/bin/prlimit", "--as=536870912", "--cpu=480", f"--fsize={MAX_FILE_BYTES}",
+                speicher = {
+                    "pruefe-bild": BILD_MAX_SPEICHER,
+                    "img2pdf": IMG2PDF_MAX_SPEICHER,
+                    "ocrmypdf": OCRMYPDF_MAX_SPEICHER,
+                }.get(program, 1073741824)
+                command = ["/usr/bin/prlimit", f"--as={speicher}", "--cpu=750", f"--fsize={MAX_FILE_BYTES}",
                            "--nofile=64", "--"] + command
                 subreaper()
+                oom_vorher = oom_kills() if program == "ocrmypdf" else None
                 process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,
                                            stdout=output, stderr=subprocess.STDOUT,
                                            env={"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
@@ -378,7 +494,13 @@ def run(payload):
                     beende_nachfahren()
                 output_length = output.tell()
                 output.seek(max(0, output_length - MAX_OUTPUT))
-                result = code, output.read(MAX_OUTPUT).decode("utf-8", "replace"), output_length > MAX_OUTPUT
+                text = output.read(MAX_OUTPUT).decode("utf-8", "replace")
+                if program == "ocrmypdf" and code == 7 and "SubprocessOutputError" in text:
+                    oom_nachher = oom_kills()
+                    if oom_vorher is not None and oom_nachher is not None and oom_nachher > oom_vorher:
+                        text += "\nMemoryError: Ressourcengrenze des Werkzeugcontainers erreicht"
+                result = code, text, output_length > MAX_OUTPUT
+                abbruch_diagnose(program, *result)
         workspace(job)
         return result
     finally:

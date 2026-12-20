@@ -1,0 +1,102 @@
+x-uebungsmarkierung: &uebungsmarkierung
+  ch.urinet.restore-uebung: ${ARCHIV_RESTORE_MARKIERUNG:?}
+
+services:
+  db:
+    labels: *uebungsmarkierung
+    networks: !override [intern]
+    ports: !reset []
+  minio:
+    labels: *uebungsmarkierung
+    networks: !override [intern]
+    ports: !reset []
+  minio_daten_vorbereiten:
+    labels: *uebungsmarkierung
+    networks: !override [intern]
+  kc:
+    profiles: [quelle-deaktiviert]
+  api:
+    profiles: [quelle-deaktiviert]
+  api_restore:
+    labels: *uebungsmarkierung
+    environment:
+      ARCHIV_TSA_DIENSTE: ${ARCHIV_RESTORE_TEST_TSA:-}
+      ARCHIV_TSA_DIENST_HAUPT_URL: http://tsa.invalid/
+      ARCHIV_TSA_DIENST_HAUPT_POLICIES: "1.2.3.4"
+      ARCHIV_TSA_DIENST_HAUPT_CA: /run/secrets/tsa_test_ca
+      ARCHIV_TSA_DIENST_HAUPT_CRL_URL: http://tsa.invalid/crl
+      QUARKUS_SCHEDULER_ENABLED: "false"
+      QUARKUS_MAILER_MOCK: "true"
+      ARCHIV_KI_STUB: "true"
+      ARCHIV_MAIL_INTERVALL: "off"
+    secrets:
+      - tsa_test_ca
+  restore_auth:
+    labels: *uebungsmarkierung
+    mem_limit: 512m
+    environment:
+      ARCHIV_RESTORE_KEYCLOAK_ADMIN_BENUTZER: probe-admin
+      JAVA_OPTS_APPEND: >-
+        -Djava.util.logging.manager=org.jboss.logmanager.LogManager
+        -Xmx192m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m
+        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+      QUARKUS_SCHEDULER_ENABLED: "false"
+      QUARKUS_MAILER_MOCK: "true"
+      ARCHIV_KI_STUB: "true"
+      ARCHIV_MAIL_INTERVALL: "off"
+  restore_vorbereitung:
+    labels: *uebungsmarkierung
+    environment:
+      ARCHIV_RESTORE_QUELLSTUFE: ${ARCHIV_RESTORE_QUELLSTUFE:?}
+      QUARKUS_SCHEDULER_ENABLED: "false"
+      QUARKUS_MAILER_MOCK: "true"
+      ARCHIV_KI_STUB: "true"
+      ARCHIV_MAIL_INTERVALL: "off"
+  restore:
+    labels: *uebungsmarkierung
+    environment:
+      ARCHIV_RESTORE_QUELLSTUFE: ${ARCHIV_RESTORE_QUELLSTUFE:?}
+      QUARKUS_SCHEDULER_ENABLED: "false"
+      QUARKUS_MAILER_MOCK: "true"
+      ARCHIV_KI_STUB: "true"
+      ARCHIV_MAIL_INTERVALL: "off"
+  kc_restore:
+    labels: *uebungsmarkierung
+  restore_db:
+    labels: *uebungsmarkierung
+  realm_import:
+    labels: *uebungsmarkierung
+    secrets:
+      - keycloak_admin
+    command: !override
+      - |
+        set -euo pipefail
+        set +x
+        realm_dump=$$(awk -F '\t' '$$1 == "realm" && $$2 == "-" && $$3 == "-" { print $$4 }' /run/restore/index)
+        [[ "$$realm_dump" =~ ^[0-9a-f]{64}$$ ]]
+        mkdir -p /tmp/realm-import
+        tar -xOf "/run/restore/$$realm_dump" realm/urinet-archiv-realm.json > /tmp/realm-import/urinet-archiv-realm.json
+        test -s /tmp/realm-import/urinet-archiv-realm.json
+        KC_DB_PASSWORD=$$(cat /run/secrets/keycloak_db)
+        export KC_DB_PASSWORD
+        /opt/keycloak/bin/kc.sh import --optimized --file /tmp/realm-import/urinet-archiv-realm.json --override true
+        export PROBE_ADMIN_USERNAME=probe-admin
+        PROBE_ADMIN_PASSWORD=$$(cat /run/secrets/keycloak_admin)
+        test -n "$$PROBE_ADMIN_PASSWORD"
+        export PROBE_ADMIN_PASSWORD
+        /opt/keycloak/bin/kc.sh bootstrap-admin user --optimized --no-prompt \
+          --username:env PROBE_ADMIN_USERNAME --password:env PROBE_ADMIN_PASSWORD
+        unset PROBE_ADMIN_PASSWORD KC_DB_PASSWORD
+
+networks:
+  intern:
+    labels: *uebungsmarkierung
+  hostzugang: !reset null
+
+volumes:
+  postgres_daten:
+    labels: *uebungsmarkierung
+  minio_daten:
+    labels: *uebungsmarkierung
+  restore_sammlung:
+    labels: *uebungsmarkierung

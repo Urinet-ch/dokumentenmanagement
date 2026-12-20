@@ -61,7 +61,7 @@ final class DateinamenAbgleich {
                 alt.partnerEmail(), belegnummer == null ? alt.belegnummer() : belegnummer, alt.richtung(),
                 alt.betrag(), alt.waehrung(), alt.faelligkeit(), alt.qrReferenz(), alt.vertraulichkeit(), alt.tags(),
                 sicherheit, alt.mandantIstAussteller(), alt.umstufung(), dynamischeWerte, dynamischeSicherheit,
-                herkunft, bittePruefen.stream().distinct().toList()));
+                herkunft, bittePruefen.stream().distinct().toList(), List.of(), alt.qr(), alt.qrCode()));
     }
 
     private static Vorschlag leer(String art) {

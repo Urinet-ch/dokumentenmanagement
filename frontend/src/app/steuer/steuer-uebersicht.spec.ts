@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import axe from 'axe-core';
+import { mitFehlendemCanvas } from '../../../test/axe-testhilfe';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Aktion } from '../gemeinsam/anmeldung/rechte';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
@@ -212,9 +213,9 @@ describe('Steuerübersicht', () => {
       kategorieSumme: '12.34', jahresSumme: '12.34',
     }]));
     fixture.detectChanges();
-    const ergebnis = await axe.run(fixture.nativeElement as HTMLElement, {
+    const ergebnis = await mitFehlendemCanvas(() => axe.run(fixture.nativeElement as HTMLElement, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-    });
+    }));
     expect(ergebnis.violations).toEqual([]);
     http.verify();
   });

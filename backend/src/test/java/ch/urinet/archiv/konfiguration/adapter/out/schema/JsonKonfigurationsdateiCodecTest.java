@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.time.Duration;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -136,6 +139,31 @@ class JsonKonfigurationsdateiCodecTest {
     }
 
     @Test
+    void qrReferenzMusterBleibtBeimDateiRundlaufErhalten() throws Exception {
+        KonfigurationsdateiCodec codec = codec();
+        KonfigurationsdateiCodec.Datei datei = codec.lesen("""
+                {
+                  "format": 1,
+                  "einstellungen": { "geschaeftsjahrEnde": "12-31", "kennungen": { "uid": null, "ibans": [] } },
+                  "kiTexte": { "rolle": "", "feldregeln": "", "kiFreigegeben": false },
+                  "klassifikationen": [], "regeln": [],
+                  "arten": [{
+                    "code": "RECHNUNG", "name": "Rechnung", "gruppen": ["finanz"],
+                    "vertraulichkeit": "NORMAL", "aufbewahrung": { "jahre": null },
+                    "gesetzlichePflicht": false, "selbstAusgestellt": true,
+                    "qrReferenzMuster": "^0{19}(?<jahr>20\\\\d{2})(?<nr>\\\\d{3})$",
+                    "zusatzSchema": { "type": "object" }
+                  }]
+                }
+                """);
+
+        assertThat(codec.lesen(codec.schreiben(datei.inhalt())).inhalt().arten().getFirst().qrReferenzMuster())
+                .isEqualTo("^0{19}(?<jahr>20\\d{2})(?<nr>\\d{3})$");
+        assertThat(new ObjectMapper().readTree(codec.schreiben(datei.inhalt())).path("arten").get(0)
+                .path("qrReferenzMuster").asText()).isEqualTo("^0{19}(?<jahr>20\\d{2})(?<nr>\\d{3})$");
+    }
+
+    @Test
     void urinetSeedErkenntGeneratorDateinamen() throws Exception {
         try (var stream = getClass().getClassLoader().getResourceAsStream("seed/urinet/konfiguration.json")) {
             assertThat(stream).isNotNull();
@@ -198,6 +226,21 @@ class JsonKonfigurationsdateiCodecTest {
                 .isInstanceOf(FachFehler.class)
                 .extracting(fehler -> ((FachFehler) fehler).code())
                 .isEqualTo(Fehlercode.DATEI_ZU_GROSS);
+    }
+
+    @Test
+    void archivIstKeineKonfigurationsdatei() throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        try (var zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
+            zip.putNextEntry(new ZipEntry("konfiguration.json"));
+            zip.write("{}".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+
+        assertThatThrownBy(() -> codec().lesen(bytes.toString(StandardCharsets.UTF_8)))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(Fehlercode.KONFIGURATION_UNGUELTIG);
     }
 
     @Test

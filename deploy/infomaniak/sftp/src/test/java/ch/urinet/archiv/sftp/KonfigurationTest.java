@@ -99,15 +99,18 @@ class KonfigurationTest {
     @Test
     void schluesseldateiPrueftBenutzerUndSchluessel() throws Exception {
         String key = PublicKeyEntry.toString(KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256).getPublic());
+        String zweiterKey = PublicKeyEntry.toString(KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256).getPublic());
         Path datei = tmp.resolve("schluessel");
 
-        Files.writeString(datei, "\n# Kommentar\nscan-urinet " + key + " geraet\nscan-urinet " + key + "\n");
-        assertThat(SchluesselDatei.lesen(datei)).containsOnlyKeys("scan-urinet")
+        Files.writeString(datei, "\n# Kommentar\nscan-urinet " + key + " geraet\nscan-urinet " + key + "\n"
+                + "scan-fabian " + zweiterKey + " zweites-geraet\n");
+        assertThat(SchluesselDatei.lesen(datei)).containsOnlyKeys("scan-urinet", "scan-fabian")
                 .extractingByKey("scan-urinet").asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
                 .hasSize(2);
+        assertThat(SchluesselDatei.lesen(datei).get("scan-fabian")).hasSize(1);
 
         Files.writeString(datei, "root " + key + "\n");
-        assertThatThrownBy(() -> SchluesselDatei.lesen(datei)).hasMessageContaining("scan-<mandant>");
+        assertThatThrownBy(() -> SchluesselDatei.lesen(datei)).hasMessageContaining("mit «scan-» beginnen");
 
         Files.writeString(datei, "scan-urinet ssh-ed25519 AAAAkaputt\n");
         assertThatThrownBy(() -> SchluesselDatei.lesen(datei)).hasMessageContaining("Zeile 1")

@@ -127,6 +127,27 @@ class IntegrationKommandoStartTest {
     }
 
     @Test
+    void sammelpostfachPasswortWirdVorDemStartGelesen(QuarkusMainLauncher starter) throws InterruptedException {
+        Tastatur tastatur = new Tastatur("synthetisch");
+        tastatur.start();
+        try {
+            LaunchResult ergebnis = starter.launch("mail", "sammelpostfach", "einrichten",
+                    "sammel.example.invalid", "993", "sammel@example.invalid");
+
+            assertThat(tastatur.vorDemStart).as("vor dem Start gelesen").isTrue();
+            assertThat(ergebnis.exitCode()).as(ergebnis.getErrorOutput()).isZero();
+            assertThat(ergebnis.getErrorOutput()).contains("Sammelpostfach eingerichtet")
+                    .doesNotContain("synthetisch");
+            assertThat(ergebnis.getOutput()).doesNotContain("synthetisch");
+        } finally {
+            tastatur.interrupt();
+            tastatur.join(1_000);
+            LaunchResult ab = starter.launch("mail", "sammelpostfach", "abschalten");
+            assertThat(ab.exitCode()).as(ab.getErrorOutput()).isZero();
+        }
+    }
+
+    @Test
     void leereZeileEndetMitExit1OhneStart(QuarkusMainLauncher starter) throws InterruptedException {
         Tastatur tastatur = new Tastatur("");
         tastatur.start();

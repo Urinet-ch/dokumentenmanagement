@@ -48,6 +48,18 @@ class KonfigurationTest {
     }
 
     @Test
+    void qrReferenzMusterBrauchtDieBeidenBenanntenGruppenUndGueltigeJdkSyntax() {
+        for (String muster : List.of("^\\d+$", "(?<jahr>20\\d{2})(?<nr>\\d{3}", "x".repeat(1001))) {
+            var art = artMitQrMuster(muster);
+            assertThat(new Konfiguration(1, einstellungen(), List.of(art)).pruefen())
+                    .extracting(Konfiguration.Befund::pfad)
+                    .containsExactly("arten.RECHNUNG.qrReferenzMuster");
+        }
+        assertThat(new Konfiguration(1, einstellungen(), List.of(
+                artMitQrMuster("^0{19}(?<jahr>20\\d{2})(?<nr>\\d{3})$"))).pruefen()).isEmpty();
+    }
+
+    @Test
     void geschaeftsjahrEndeMussEinTagDesMonatsSein() {
         for (String ungueltig : List.of("02-30", "04-31", "13-01", "00-10", "12-00", "1231", "12-31x")) {
             assertThat(new Konfiguration(1, new Konfiguration.Einstellungen(ungueltig, null), List.of()).pruefen())
@@ -484,6 +496,12 @@ class KonfigurationTest {
 
     private static Konfiguration.Einstellungen einstellungen() {
         return new Konfiguration.Einstellungen("12-31", new Konfiguration.Kennungen(null, List.of()));
+    }
+
+    private static Konfiguration.Art artMitQrMuster(String muster) {
+        return new Konfiguration.Art("RECHNUNG", "Rechnung", null, List.of("finanz"), List.of("titel"),
+                Konfiguration.OHNE_ZUSATZ, "NORMAL", new Konfiguration.Aufbewahrung(null, null), false, true,
+                true, List.of(), null, null, true, List.of(), null, 0, List.of(), Map.of(), muster);
     }
 
     private static Klassifikation klassifikation(String code, String name, String wertName) {

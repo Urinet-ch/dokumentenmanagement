@@ -14,6 +14,7 @@ import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -45,11 +46,34 @@ class StapelTrennungRollbackTest {
     @Inject AuftragTestHilfe auftraege;
     @ConfigProperty(name = "archiv.ablage.bucket-praefix") String bucketPraefix;
     @TempDir Path temp;
+    private UUID stapelId;
 
     @BeforeEach
     void vorbereiten() throws Exception {
         auftraege.vorbereiten();
         buckets.einrichten(MANDANT.bucket(bucketPraefix));
+    }
+
+    @AfterEach
+    void auftraegeAufraeumen() throws Exception {
+        if (stapelId == null) {
+            return;
+        }
+        try (Connection c = datenbank.getConnection();
+             PreparedStatement ps = c.prepareStatement("""
+                     delete from public.auftrag
+                     where mandant = ? and (
+                         (typ in ('STAPEL_TRENNEN', 'STAPEL_ABSCHLUSS') and nutzlast->>'stapelId' = ?)
+                         or (typ = 'VERARBEITEN' and nutzlast->>'dokumentId' in (
+                             select dokument_id::text from m_urinet.stapel_seite where stapel_id = ?
+                         ))
+                     )
+                     """)) {
+            ps.setString(1, MANDANT.wert());
+            ps.setString(2, stapelId.toString());
+            ps.setObject(3, stapelId);
+            ps.executeUpdate();
+        }
     }
 
     @Test
@@ -114,7 +138,7 @@ class StapelTrennungRollbackTest {
     }
 
     private StapelTeststand stapelUndAuftrag(int seiten) throws Exception {
-        UUID stapelId = UUID.randomUUID();
+        stapelId = UUID.randomUUID();
         String nutzlast = "{\"stapelId\":\"" + stapelId + "\"}";
         long auftragId;
         try (Connection c = datenbank.getConnection(); PreparedStatement ps = c.prepareStatement(

@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -45,5 +47,24 @@ class DateinamenAbgleichTest {
 
         assertThat(ergebnis.bittePruefen()).isEmpty();
         assertThat(ergebnis.herkunft()).containsEntry("art", "DATEINAME");
+    }
+
+    @Test
+    void dateinameErsetztS1NummerAberNichtDieUebrigenS1Werte() {
+        Vorschlag s1 = new Vorschlag("AUSGANGSRECHNUNG", "Titel", LocalDate.of(2026, 11, 1),
+                null, null, null, null, "ALT", null, null, null, LocalDate.of(2026, 12, 1), null,
+                "NORMAL", List.of(), Map.of(Feld.BELEGNUMMER, new BigDecimal("0.7")), false, null,
+                Map.of(), Map.of(), Map.of("belegnummer", "QR_S1", "datum", "QR_S1", "faelligkeit", "QR_S1"),
+                List.of());
+        Vorschlag ergebnis = DateinamenAbgleich.anwenden(Optional.of(s1),
+                Optional.of(new DateinamenTreffer(1, "AUSGANGSRECHNUNG", Map.of("belegnummer", "NEU"))),
+                "Rechnung NEU").orElseThrow();
+
+        assertThat(ergebnis.belegnummer()).isEqualTo("NEU");
+        assertThat(ergebnis.sicherheit(Feld.BELEGNUMMER)).isEqualByComparingTo("1");
+        assertThat(ergebnis.herkunft()).containsEntry("belegnummer", "DATEINAME")
+                .containsEntry("datum", "QR_S1").containsEntry("faelligkeit", "QR_S1");
+        assertThat(ergebnis.datum()).isEqualTo(s1.datum());
+        assertThat(ergebnis.faelligkeit()).isEqualTo(s1.faelligkeit());
     }
 }

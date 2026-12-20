@@ -3,6 +3,7 @@ package ch.urinet.archiv.benutzer.adapter.out.stub;
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst.Neuanlage;
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst.KonfliktException;
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst.ErforderlicheAktion;
+import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
@@ -36,6 +37,10 @@ class IdentitaetsDienstStubTest {
         String id = dienst.anlegen("a", new Neuanlage("beispiel", "a@example.test", "Test", "Person"),
                 Rolle.MITARBEITER);
 
+        assertThat(dienst.zielzustandLesen("a", id)).isEqualTo(IdentitaetsDienst.Zielzustand.VORHANDEN);
+        assertThat(dienst.zielzustandLesen("b", id)).isEqualTo(IdentitaetsDienst.Zielzustand.ANDERER_MANDANT);
+        assertThat(dienst.zielzustandLesen("a", "fehlt"))
+                .isEqualTo(IdentitaetsDienst.Zielzustand.NICHT_VORHANDEN);
         assertThat(dienst.benutzerSuchen("b", "", 0)).isEmpty();
         assertThatThrownBy(() -> dienst.benutzerLesen("b", id)).isInstanceOf(FachFehler.class)
                 .extracting(e -> ((FachFehler) e).code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN);

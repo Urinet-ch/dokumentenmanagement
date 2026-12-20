@@ -100,7 +100,9 @@ im Code stehen.
 
 #### Acceptance Criteria
 1. Spec 05 ergänzt Spec 01, 9.1: Jede Dokumentart SOLL zusätzlich die Attribute `selbst_ausgestellt` (ja/nein),
-   `belegnummer_muster` (Liste regulärer Ausdrücke, optional mit der benannten Gruppe `nr`), `fremdbeleg_art`
+   `belegnummer_muster` (Liste regulärer Ausdrücke, optional mit der benannten Gruppe `nr`),
+   `qr_referenz_muster` (optional: JDK-RegEx über die ersten 26 Stellen einer QRR, mit den benannten Gruppen `jahr`
+   und `nr`), `fremdbeleg_art`
    (optional: Art, auf die die KI einen Vorschlag dieser Art umstuft, wenn der Swiss QR Code einen fremden
    Zahlungsempfänger nennt; Spec 01 design.md, Abschnitt «KI (`ki`)», Nachbearbeitung), `ohne_zahlungsdaten_art` (optional: Art, auf die
    die KI umstuft, wenn kein Swiss QR Code, keine IBAN und keine Fälligkeit vorliegen; heute Regel E2),
@@ -112,12 +114,13 @@ im Code stehen.
    und 7.12); Spec 05 ergänzt steering/structure.md: Die dort genannten Muster sind die Werte des Mandanten
    `urinet`, wo eine Regel `FOLGE` sie braucht mit benannten Gruppen (gleiche Treffer, z. B.
    `^(?<jahr>\d{4})-(?<nr>\d{3})$`).
-4. FALLS ein Belegnummer-Muster kein gültiger Ausdruck nach den Regeln für Zusatz-Schemas ist (JDK-Syntax,
-   höchstens 1'000 Zeichen, Spec 01 design.md), DANN SOLL das Archiv die Änderung mit HTTP 422
-   `KONFIGURATION_UNGUELTIG` ablehnen. Das Archiv SOLL jedes Muster auch zur Laufzeit (Vorauswahl der Beispiele,
-   KI-Nachbearbeitung, Lückenbericht) nur mit der Zeitgrenze `archiv.dokumentart.muster-zeitgrenze` auswerten und
-   ein Muster, das sie überschreitet, als «trifft nicht zu» behandeln und protokollieren. Nachweis zur Laufzeit: JUnit
-   (`MerkmaleTest`, `VorschlagNachbearbeitungTest`: Zeitgrenze je Muster, die übrigen Muster laufen weiter).
+4. FALLS ein Belegnummer-Muster oder `qr_referenz_muster` kein gültiger JDK-Ausdruck mit höchstens 1'000 Zeichen ist
+   (Spec 01 design.md), oder `qr_referenz_muster` die Gruppen `jahr` und `nr` nicht enthält, DANN SOLL das Archiv die
+   Änderung mit HTTP 422 `KONFIGURATION_UNGUELTIG` ablehnen. Das Archiv SOLL jedes Muster auch zur Laufzeit
+   (Vorauswahl der Beispiele, KI-Nachbearbeitung, Lückenbericht und QR-Referenzvergleich) nur mit der Zeitgrenze
+   `archiv.dokumentart.muster-zeitgrenze` auswerten und ein Muster, das sie überschreitet, als «trifft nicht zu»
+   behandeln und protokollieren. Nachweis zur Laufzeit: JUnit (`MerkmaleTest`, `VorschlagNachbearbeitungTest`:
+   Zeitgrenze je Muster, die übrigen Muster laufen weiter).
 5. Das Archiv SOLL Arten mit `ki_vorschlag = nein` nie in die Liste der Dokumentarten für den KI-Vorschlag
    aufnehmen (Spec 01, 7.1). Nachweis: JUnit (`ErfassungPromptTest`).
 6. Spec 05 ergänzt Spec 04, 1.1 und 1.5: WO die Art `WISSENSQUELLE` besteht (ab Spec 04, Aufgabe 13.2), SOLL sie
@@ -262,6 +265,8 @@ ist.
 4. FALLS die Basisversion in der Datei nicht der aktuellen Konfigurationsversion des Mandanten entspricht, DANN
    SOLL das Archiv das Einspielen über die API mit HTTP 409 `KONFIGURATION_VERALTET` und über das Admin-Kommando
    mit einem Exit-Code ungleich 0 ablehnen, damit eine Änderung in der App nicht unbemerkt überschrieben wird.
+   Spec 09, 17.8 ergänzt dieses Kriterium (vorgeschlagen 17.12.2026, entschieden mit dem Merge von #1484): Nur im
+   Profil `lokal` nimmt das Admin-Kommando eine Datei mit beliebiger Basisversion an.
 5. WENN eine exportierte Datei unverändert wieder eingespielt wird, DANN SOLL das Archiv keine Änderung und keine
    neue Version erzeugen (Rundlauf); Kommentarfelder (`_…`) SOLL es beim Einspielen ignorieren und nicht
    exportieren.
@@ -270,6 +275,8 @@ ist.
    Archiv sie mit HTTP 422 `KONFIGURATION_UNGUELTIG` ablehnen; der Mandant ergibt sich beim Einspielen nur aus dem
    Aufruf (`<code>` bzw. Anmeldung), nie aus der Datei. FALLS eine eingespielte Datei `kiFreigegeben` anders setzt als
    der aktuelle Stand, DANN SOLL das Archiv sie ebenso ablehnen; die Freigabe setzt nur das Admin-Kommando (8.4).
+ Spec 09, 17.8 ergänzt dieses Kriterium (vorgeschlagen 17.12.2026, entschieden mit dem Merge von #1484): Nur im
+ Profil `lokal` übernimmt das Einspielen die übrige Konfiguration und lässt die Freigabe der Instanz unverändert.
  Spec 09, 9.1 ergänzt dieses Kriterium (entschieden von Fabian am 28.11.2026, E12): `konfiguration.schema.json` erhält
  den Abschnitt `dateinamenRegeln` (geordnete Liste mit Nummer, Muster, Art und Feldern; Spec 09 design.md, Abschnitt
  8), eingeführt mit der Umsetzung von Spec 09, Requirement 9.
@@ -327,11 +334,15 @@ kennen, damit ich keine fremden Kategorien sehe.
    nur über die Art-Attribute nach 2.1 und `kennungen` steuern.
 3. Für den Mandanten `urinet` SOLLEN Prompt, Antwortschema und Nachbearbeitung nach dem Umstellen auf die
    Konfiguration Zeichen für Zeichen bzw. Fall für Fall gleich bleiben wie vorher, damit Gate 0 und der Golden-Lauf
-   gültig bleiben (Spec 01, 0.3 und 0.9). Nachweis: JUnit (Vergleich mit gespeichertem Prompt, Schema und den
-   Fällen der Nachbearbeitung).
+   gültig bleiben (Spec 01, 0.3 und 0.9). `qr_referenz_muster` SOLL weder im Prompt noch im Antwortschema erscheinen.
+   Nachweis: JUnit (Vergleich der Prompt- und Antwortschema-Zeichenketten sowie der Fälle der Nachbearbeitung vor und
+   nach Ergänzung des Felds).
 4. SOLANGE die KI für einen Mandanten nicht freigegeben ist (`kiFreigegeben`, gesetzt nur über das Admin-Kommando
    mit Verweis auf die Abnahme nach 8.9), SOLL das Archiv für dessen Dokumente keinen KI-Vorschlag erzeugen und sie
-   ohne Vorschlag in den Eingangskorb legen; `urinet` ist freigegeben (Gate 0).
+   ohne Vorschlag in den Eingangskorb legen; ausgenommen ist die begrenzte Stichprobe nach 8.10–8.13
+   (Entscheid Fabian 16.12.2026). `urinet` ist freigegeben (Gate 0). Spec 09, 17.3 ergänzt dieses Kriterium
+   (vorgeschlagen 17.12.2026, entschieden mit dem Merge von #1484): Einen mitgelieferten Vorschlag verarbeitet das
+   Archiv auch ohne Freigabe, weil es dafür kein Sprachmodell aufruft.
 5. Spec 05 ergänzt Spec 01, 14.1 und 14.2: Die Suche SOLL nach jedem Klassifikationswert mit «Suchfilter» filtern
    (ODER innerhalb, UND zwischen Klassifikationen), je Wert die Zahl der Treffer liefern, nur über Dokumente, die der
    Benutzer sehen darf (Spec 01, 14.5), und die Namen der Klassifikationswerte im Volltext finden.
@@ -348,16 +359,47 @@ kennen, damit ich keine fremden Kategorien sehe.
    Jahresexport: ohne Finanzfunktionen bietet das Archiv die Werkzeuge dem Agenten nicht an und beantwortet den
    Export für Rollen mit Exportrecht mit HTTP 404, für die übrigen Rollen bleibt es bei HTTP 403 nach Spec 02, 7.5.
 9. Ein Mandant ohne eigenen Golden-Datensatz (z. B. `vhf-gsk`) SOLL die KI-Freigabe nach 8.4 erst nach einer
-   Abnahme durch eine Stichprobe mit der Geschäftsstelle erhalten (Entscheid Fabian 17.11.2026, spätestens vor
-   Welle 10): Die Geschäftsstelle des Mandanten lädt 20 bis 30 echte, repräsentative Dokumente hoch (nicht nur
-   einfache Fälle) und bestätigt oder korrigiert die KI-Vorschläge im Eingangskorb. Die Kennzahl «Korrekturquote je
-   Feld» (Spec 01, 7.7 und 16.4: Zähler `archiv.ki.feld.bestaetigt` und `archiv.ki.feld.korrigiert`) entscheidet:
+   Abnahme durch eine Stichprobe erhalten (Entscheid Fabian 17.11.2026, spätestens vor Welle 10): Die Geschäftsstelle
+   des Verbands bzw. bei privaten Mandanten der Inhaber lädt 20 bis 30 echte, repräsentative Dokumente hoch (nicht
+   nur einfache Fälle) und bewertet die KI-Vorschläge im Eingangskorb (Entscheid Fabian 16.12.2026: Bei privaten
+   Mandanten bewertet der Inhaber selbst). Die Korrekturquote je Feld entscheidet:
    Der Betreiber setzt `ki_freigegeben` (Admin-Kommando `ki-freigeben`, 8.4) nur, wenn für **jedes** Feld, das die
-   KI für den Mandanten vorschlägt (8.1), mindestens 20 Stichprobendokumente bewertet sind (bestätigt plus
-   korrigiert) und der Anteil der korrigierten Bewertungen je Feld höchstens 10 % beträgt. Die Freigabe gilt je
+   KI für den Mandanten vorschlägt (8.1) und das beurteilt wurde, mindestens 20 Stichprobendokumente bewertet sind
+   (unverändert bestätigt plus korrigiert, ohne Doppelzählung) und der Anteil der korrigierten Bewertungen je Feld
+   höchstens 10 % beträgt. **Änderung (Entscheid Fabian 19.12.2026):** Felder ohne eine solche Beurteilung und
+   ohne fehlende Bewertungen weist die Auswertung einzeln als «nicht beurteilt» mit Grund aus. Sie verhindern die
+   Freigabe nur dann nicht, wenn der Betreiber genau diese Feldliste ausdrücklich annimmt; das Archiv protokolliert
+   die Liste, die Person und den Zeitpunkt. Eine abweichende Liste wird abgelehnt. Annehmbar sind nur Felder,
+   für die die KI im gesamten Lauf keinen Wert vorgeschlagen hat. Ausschliesslich als «nicht anwendbar» bewertete
+   Felder mit Vorschlag sind nicht annehmbar; die Auswertung nennt deren Anzahl und Grund. Fehlende Bewertungen
+   dürfen nicht angenommen werden. Mindestens ein beurteiltes Feld muss bestanden sein und nur der neueste Lauf
+   zählt (enge Auslegung des Entscheids vom 19.12.2026). Die
+   Freigabe gilt je
    Mandant (8.4), nicht je Feld: Erreicht ein Feld die Schwelle nicht, bleibt die KI für den Mandanten aus, bis
    Prompt, Beschreibungen oder Hinweise angepasst sind und eine neue Stichprobe die Schwelle erreicht. Der
    Verweis `--abnahme` des Kommandos nennt die Auswertung der Stichprobe. Nachweis: manuell [Fabian].
+   **Ausnahme (Entscheid Fabian 17.12.2026):** Der private Mandant `fabian-aschwanden` ist ohne Stichprobe
+   freigegeben. Grundlage ist der Gate-Lauf für `urinet` mit Prompt v8 vom 16.12.2026; für die eigenen Dokumentarten
+   dieses Mandanten ist die Qualität damit nicht nachgewiesen. Der Inhaber bestätigt weiterhin jedes Dokument selbst
+   (Spec 01, 8.2). Die Ausnahme gilt nur für diesen Mandanten und ist kein Muster für weitere Mandanten.
+10. Für die Abnahme nach 8.9 SOLL der Betreiber bei nicht freigegebener KI über ein Admin-Kommando je Mandant einen
+    Probelauf mit Höchstzahl von 20 bis 30 verschiedenen Dokumenten und einem Ablaufzeitpunkt starten und vorzeitig
+    beenden können. Das Archiv SOLL den Lauf nach Erreichen der Höchstzahl für weitere Dokumente schliessen und
+    spätestens nach Ablauf keine neuen KI-Aufrufe für ihn beginnen. Die Freigabe `kiFreigegeben` bleibt unverändert;
+    ohne aktiven Probelauf gilt 8.4. Wiederholungen eines Dokuments erhöhen die Zahl verschiedener Dokumente nicht.
+11. Das Archiv SOLL einen Probelaufvorschlag im Eingangskorb dauerhaft als «Probe» kennzeichnen und darf ihn nie
+    automatisch in Dokumentmetadaten oder eine Bestätigung übernehmen. Auch nach Ende des Probelaufs bleibt die
+    Kennzeichnung erhalten; die bestehenden Sichtbarkeits- und Bearbeitungsrechte gelten unverändert.
+12. Das Archiv SOLL die Bewertungen eindeutig dem Probelauf, dem Dokument und dem Feld zuordnen und je Feld die
+    Anzahl unverändert bestätigter und korrigierter Vorschläge sowie die Quote nach 8.9 nachvollziehbar auswerten.
+    Ein Dokument zählt je Feld höchstens einmal; fehlende oder nicht anwendbare Bewertungen zählen nicht als richtig.
+    Für jedes beurteilte Feld nach 8.1 sind mindestens 20 bewertete Dokumente erforderlich; fehlende Bewertungen
+    verhindern die Freigabe. Für nicht beurteilte Felder gilt die ausdrückliche Annahme nach 8.9 (Entscheid Fabian
+    19.12.2026).
+13. Das Archiv SOLL Beginn, Ende und vorzeitigen Abbruch eines Probelaufs sowie dessen Grenzen und Betreiber
+    nachvollziehbar protokollieren, ohne Dokumentinhalte oder vorgeschlagene Werte im Protokoll auszugeben. Der
+    Probelauf SOLL ausschliesslich den bestehenden zulässigen KI-Dienst nutzen; Mandantentrennung und Datenschutz
+    bleiben unverändert.
 
 ### Requirement 9: Bestand und Abnahme (ohne Konzept-ID, nicht funktional)
 **User Story:** Als Inhaber von Urinet möchte ich, dass sich mit dieser Spec an meinem Archiv nichts ändert,

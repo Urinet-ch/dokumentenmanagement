@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Spec 13, Req 4.1: nur Meldungen der Kategorie SECURITY (FindSecBugs und SpotBugs) -->
+<FindBugsFilter>
+    <Match>
+        <Bug category="SECURITY"/>
+    </Match>
+</FindBugsFilter>

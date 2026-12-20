@@ -26,6 +26,7 @@ import static ch.urinet.archiv.wissen.domain.paket.WissensPaketException.Code;
 import static ch.urinet.archiv.wissen.domain.paket.WissensPaket.HinweisCode;
 
 public final class WissensPaketLeser {
+    private static final int MAX_PFAD = 200;
     private final PaketGrenzen grenzen;
 
     public WissensPaketLeser() { this(PaketGrenzen.standard()); }
@@ -169,14 +170,14 @@ public final class WissensPaketLeser {
     private String pfad(String name, boolean dir) {
         String s = Normalizer.normalize(name, Normalizer.Form.NFC);
         if (dir) s = s.substring(0, s.length() - 1);
-        if (s.isEmpty() || s.split("/", -1).length > grenzen.pfadEbenen()
-                || !(dir ? s.matches("[a-z0-9-]+(?:/[a-z0-9-]+)*")
-                        : s.equals("paket.yaml") || s.matches("[a-z0-9-]+(?:/[a-z0-9-]+)*\\.md")))
+        if (s.length() > MAX_PFAD || s.isEmpty() || s.split("/", -1).length > grenzen.pfadEbenen()
+                || !(dir ? s.matches("[a-z0-9-]+(?:/[a-z0-9-]+)*+")
+                        : s.equals("paket.yaml") || s.matches("[a-z0-9-]+(?:/[a-z0-9-]+)*+\\.md")))
             throw fehler(Code.PFAD, "");
         if (!s.equals("paket.yaml")) {
             String ohneEndung = dir ? s : s.substring(0, s.length() - 3);
             for (String segment : ohneEndung.split("/"))
-                if (!segment.matches("[a-z0-9]+(?:-[a-z0-9]+)*")) throw fehler(Code.PFAD, "");
+                if (!segment.matches("[a-z0-9]+(?:-[a-z0-9]+)*+")) throw fehler(Code.PFAD, "");
         }
         if (!dir && !s.equals("paket.yaml") && !s.equals("index.md") && !s.equals("log.md")
                 && !gueltigerSeitenverweis("/" + s)) throw fehler(Code.PFAD, "");
@@ -252,7 +253,7 @@ public final class WissensPaketLeser {
         Long format = ganzzahl(map.get("paket_format"), p);
         if (format == null || format != 1) throw fehler(Code.FORMAT, p);
         String mandant = string(map.get("mandant"), p, true);
-        if (mandant.length() > 40 || !mandant.matches("[a-z0-9]+(?:-[a-z0-9]+)*")
+        if (mandant.length() > 40 || !mandant.matches("[a-z0-9]+(?:-[a-z0-9]+)*+")
                 || mandant.startsWith("a-") || mandant.startsWith("p-")) throw fehler(Code.FORMAT, p);
         String von = erzeuger(map.get("erzeugt_von"), p);
         String mit = string(map.get("erzeugt_mit"), p, true);
@@ -378,12 +379,13 @@ public final class WissensPaketLeser {
     }
 
     private static boolean gueltigerSeitenverweis(String resource) {
-        if (resource == null || !resource.startsWith("/") || !resource.endsWith(".md")) return false;
+        if (resource == null || resource.length() > MAX_PFAD + 1
+                || !resource.startsWith("/") || !resource.endsWith(".md")) return false;
         String pfad = resource.substring(1, resource.length() - 3);
         if (pfad.equals("ueberblick")) return true;
         String[] teile = pfad.split("/", -1);
         return teile.length == 2 && Set.of("quellen", "konzepte", "akteure", "projekte", "analysen")
-                .contains(teile[0]) && teile[1].matches("[a-z0-9]+(?:-[a-z0-9]+)*")
+                .contains(teile[0]) && teile[1].matches("[a-z0-9]+(?:-[a-z0-9]+)*+")
                 && !Set.of("index", "log").contains(teile[1]);
     }
 

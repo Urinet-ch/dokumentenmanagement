@@ -77,7 +77,8 @@ public class DokumentartResource {
             Map.entry("fremdbelegArt", Feld.FREMDBELEG_ART),
             Map.entry("ohneZahlungsdatenArt", Feld.OHNE_ZAHLUNGSDATEN_ART),
             Map.entry("kiVorschlag", Feld.KI_VORSCHLAG), Map.entry("kiFelder", Feld.KI_FELDER),
-            Map.entry("kiHinweise", Feld.KI_HINWEISE), Map.entry("reihenfolge", Feld.REIHENFOLGE));
+            Map.entry("kiHinweise", Feld.KI_HINWEISE), Map.entry("reihenfolge", Feld.REIHENFOLGE),
+            Map.entry("qrReferenzMuster", Feld.QR_REFERENZ_MUSTER));
 
     private final DokumentartVerwaltung verwaltung;
     private final MandantAufloesung aufloesung;
@@ -121,7 +122,9 @@ public class DokumentartResource {
             @Schema(required = true) boolean kiVorschlag,
             @Schema(required = true) List<String> kiFelder,
             @Schema(nullable = true, maxLength = Dokumentart.BESCHREIBUNG_MAX) String kiHinweise,
-            @Schema(required = true) int reihenfolge) {
+            @Schema(required = true) int reihenfolge,
+            @Schema(nullable = true, maxLength = 1000, description = "JDK-RegEx mit Gruppen jahr und nr")
+            String qrReferenzMuster) {
     }
 
     @Schema(name = "DokumentartAenderung",
@@ -141,7 +144,7 @@ public class DokumentartResource {
             Boolean selbstAusgestellt, List<String> belegnummerMuster, String fremdbelegArt,
             String ohneZahlungsdatenArt, Boolean kiVorschlag, List<String> kiFelder,
             @Schema(nullable = true, maxLength = Dokumentart.BESCHREIBUNG_MAX) String kiHinweise,
-            Integer reihenfolge,
+            Integer reihenfolge, @Schema(nullable = true, maxLength = 1000) String qrReferenzMuster,
             @Schema(nullable = true, maxLength = GRUND_MAX, description = "Änderungsgrund für das Zugriffsprotokoll")
             String grund) {
     }
@@ -246,7 +249,8 @@ public class DokumentartResource {
                 art.aufbewahrung().ab() == null ? null : art.aufbewahrung().ab().name(), art.aufbewahrung().feld(),
                 art.gesetzlichePflicht(),
                     art.aktiv(), art.selbstAusgestellt(), art.belegnummerMuster(), art.fremdbelegArt(),
-                    art.ohneZahlungsdatenArt(), art.kiVorschlag(), art.kiFelder(), art.kiHinweise(), art.reihenfolge());
+                    art.ohneZahlungsdatenArt(), art.kiVorschlag(), art.kiFelder(), art.kiHinweise(), art.reihenfolge(),
+                    art.qrReferenzMuster());
     }
 
     private static DokumentartAnfrage anfrage(String text) {
@@ -291,7 +295,7 @@ public class DokumentartResource {
                 wert(body, "kiVorschlag", JsonNode::booleanValue, JsonNode::isBoolean),
                 liste(body, "kiFelder"), text(body, "kiHinweise"),
                 wert(body, "reihenfolge", JsonNode::intValue, JsonNode::isInt),
-                text(body, "aufbewahrungFeld")), grund == null ? null : grund.strip());
+                text(body, "aufbewahrungFeld"), text(body, "qrReferenzMuster")), grund == null ? null : grund.strip());
     }
 
     private String wer() {

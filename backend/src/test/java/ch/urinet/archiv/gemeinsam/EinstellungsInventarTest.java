@@ -28,7 +28,9 @@ class EinstellungsInventarTest {
         assertThat(EinstellungsInventar.verwendeteAusnahmen())
                 .containsExactlyInAnyOrder(
                         "archiv.apps.urinet.ch",
+                        "archiv.browser-backend",
                         "archiv.dump",
+                        "archiv.dump.age",
                         "archiv.endpunkt-inventar.generieren",
                         "archiv.einfuehrung",
                         "archiv.example.invalid",
@@ -75,9 +77,20 @@ class EinstellungsInventarTest {
         assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-speicher-bytes")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-pixel")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-seiten")).isEqualTo('b');
-        assertThat(properties.getProperty("archiv.ocr.max-speicher-bytes")).isEqualTo("536870912");
-        assertThat(properties.getProperty("archiv.ocr.max-pixel")).isEqualTo("25000000");
+        assertThat(properties.getProperty("archiv.ocr.max-speicher-bytes")).isEqualTo("1073741824");
+        assertThat(properties.getProperty("archiv.ocr.max-pixel")).isEqualTo("36000000");
         assertThat(properties.getProperty("archiv.ocr.max-seiten")).isEqualTo("500");
+    }
+
+    @Test
+    void erfassungsAusgabetokenSindKonfiguriert() throws IOException {
+        Properties properties = new Properties();
+        try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            properties.load(leser);
+        }
+
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.ki.erfassung.max-tokens")).isEqualTo('b');
+        assertThat(properties.getProperty("archiv.ki.erfassung.max-tokens")).isEqualTo("1024");
     }
 
     @Test
@@ -97,9 +110,12 @@ class EinstellungsInventarTest {
         assertThat(properties.getProperty("archiv.stapel.seitenanalyse.seitenzeitgrenze")).isEqualTo("30s");
         assertThat(properties.getProperty("archiv.stapel.seitenanalyse.gesamtzeitgrenze")).isEqualTo("10m");
         assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.anfragen-je-fenster")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.import-anfragen-je-fenster"))
+                .isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.bytes-je-fenster")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.zeitfenster")).isEqualTo('b');
         assertThat(properties.getProperty("archiv.upload.grenzen.anfragen-je-fenster")).isEqualTo("10");
+        assertThat(properties.getProperty("archiv.upload.grenzen.import-anfragen-je-fenster")).isEqualTo("200");
         assertThat(properties.getProperty("archiv.upload.grenzen.bytes-je-fenster")).isEqualTo("1024M");
         assertThat(properties.getProperty("archiv.upload.grenzen.zeitfenster")).isEqualTo("1h");
     }

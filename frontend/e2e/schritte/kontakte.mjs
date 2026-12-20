@@ -697,6 +697,9 @@ Then(/^sehe ich im geöffneten Menü genau «(.*)»$/, async function (liste) {
   }
   const nav = this.seite.getByRole('navigation', { name: 'Hauptnavigation' });
   await nav.waitFor();
+  if (liste.split(', ').includes('Wissen')) {
+    await nav.getByRole('link', { name: 'Wissen', exact: true }).waitFor();
+  }
   const punkte = await nav
     .locator('a .punkt')
     .evaluateAll((elemente) => elemente.map((e) => e.firstChild?.textContent?.trim() ?? ''));

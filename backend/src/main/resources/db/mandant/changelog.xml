@@ -111,4 +111,16 @@
     <include file="changesets/198-dokument-archiviert-truncate-schema.xml" relativeToChangelogFile="true"/>
     <include file="changesets/199-schluessel-protokollaktionen.xml" relativeToChangelogFile="true"/>
     <include file="changesets/200-dokument-schutz-statuswechsel.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/201-chat-kontext-dokumente.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/202-chat-kontext-bestand.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/204-urinet-steuerfunktion.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/212-benutzer-vorgang-geklaert.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/228-prueflauf-manifest-ablageort.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/229-ki-probelauf.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/232-lokaler-vorschlag.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/234-qr-referenz-muster.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/235-ki-probelauf-rueckwaerts.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/240-ki-probelauf-annahme.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/241-ki-probelauf-annahme-schutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/242-manifest-wiederherstellung.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

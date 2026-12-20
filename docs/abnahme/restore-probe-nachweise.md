@@ -1,12 +1,14 @@
 # Entwurf: Nachweise zur Restore-Probe
 
-Stand: 11.12.2026. Go-live ist am 18.12.; die Bedienwege werden bis 17.12.
-benötigt. Dieser Entwurf sammelt den derzeit sichtbaren Workflow-Stand
-für die Aufgaben 31.4 und 31.11–31.15. Er ist kein Betriebsnachweis,
-setzt keine Haken in `tasks.md` und ersetzt keine Prüfung durch Fabian auf dem
-System. Die Workflow-Abfragen erfolgten lesend im Repository
-`Urinet-ch/maintenance`; dokumentiert werden nur Lauf-IDs, Status, Zähler und
-Datum.
+Stand: 17.12.2026. Dieser Entwurf sammelt den Nachweisstand für die Aufgaben
+31.4 und 31.11–31.15, ohne Taskhaken zu ändern. Die ausführlichen Systemläufe
+und deren Grenzen stehen ausschliesslich im [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
+
+## Laufnachweis
+
+Die Restore-Probe auf Stufe B bestand am 17.12. für beide Mandanten aus der
+Zweitkopie; ergänzende Prüfungen und Nachweisgrenzen stehen im
+[Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
 ## Vor Beginn
 
@@ -28,6 +30,20 @@ bestätigt. Vor der Durchführung den freigegebenen Stand prüfen.
 Beim erwarteten negativen Test ist ein Fehler nur dann ein Erfolg, wenn auch
 die angegebenen Seiteneffekte geprüft sind.
 
+### 16.12. – Ablauf und Schranke
+
+Fabian / Infra / QA: Zuerst 29.10 und die Voraussetzungen 31.11–31.15 sowie
+die Ressourcen- und Alarmprüfung freigeben, danach 31.4 mit synthetischen Daten
+und Restore-Probe aus der Zweitkopie durchführen. Erst nach dokumentiertem Probe-Ende,
+API-Wiederanlauf und Abschluss der Exporte den Schreibstopp im
+[Wechseldrehbuch](../betrieb/wechsel-stufe-b.md#vorprüfung--vor-dem-wartungsfenster)
+herstellen. Das Gate startet die API nach der Probe wieder; eine Probe nach
+dem Schreibstopp ist ohne unabhängig wirksamen Schreibschutz nicht zulässig.
+Der Lauf vom 15.12. belegt den oben beschriebenen Teilumfang aus der
+Zweitkopie, aber nicht die weiteren offenen Prüfungen. Der freigegebene
+isolierte Testweg und mehrere Negativtests bleiben offen (siehe «Fehlt noch»);
+der Lauf allein ist kein Wechsel-Go.
+
 ### Lokale Vorprüfung (31.12 und 31.13)
 
 1. **Ort: Mac, eigener App-Worktree. Befehl:** `bash deploy/backup/test/taeglich-test.sh`.
@@ -41,13 +57,77 @@ die angegebenen Seiteneffekte geprüft sind.
    **Erwartung:** `BUILD SUCCESS`, keine fehlgeschlagenen Tests. Diese Tests
    prüfen unter anderem Probe-Compose, Abhängigkeiten, Isolation und
    Restore-Fehlerpfade. **Abbruch:** Fehler, übersprungene oder nicht gefundene
-   relevante Tests. Der tatsächliche Deploy und der Systemlauf bleiben separat
-   nachzuweisen.
+   relevante Tests. Der Test belegt weder den tatsächlichen Deploy noch den
+   Systemlauf; dessen begrenztes Ergebnis vom 15.12. steht oben.
 3. **Ort: Mac, eigener App-Worktree. Befehl:**
    `docker compose -f deploy/probe/compose.yml config --services`.
    **Erwartung:** `db`, `restore-db`, `realm-import`, `kc`, `api`,
-   `restore-auth`, `restore`; kein Probe-`worker`. **Abbruch:** Compose-Fehler
+   `restore-auth`, `restore-vorbereitung`, `restore`; kein Probe-`worker`. **Abbruch:** Compose-Fehler
    oder abweichende Dienstliste. Dies liest nur die lokale Compose-Datei.
+
+### Lokale Generalprobe 31.4 (synthetische Daten)
+
+**Stand 15.12.2026:** `deploy/backup/restore-uebung-lokal.sh` lief erstmals vollständig
+durch (Exit 0, drei synthetische Mandanten): Sicherung mit zwei Wegwerf-Schlüsseln,
+Zurückweisung eines falschen Schlüssels und manipulierter Prüfsummen, Wiederherstellung von
+Datenbanken und Realm, Anmeldung, Bucket-Restore mit Prüflauf und Zählvergleich je Mandant.
+Davor scheiterte der Lauf zweimal: Der Übung fehlte der Schritt `restore-vorbereitung`, und
+dieser Dienst hatte auch in `deploy/probe/compose.yml` kein beschreibbares
+Arbeitsverzeichnis; der Systemlauf wäre an derselben Stelle gescheitert. Beides ist
+korrigiert und durch `DeployHaertungTest` abgesichert. Das ist ein lokaler Nachweis, kein
+Betriebsnachweis.
+
+**Stand 12.12.2026 (überholt):** `deploy/backup/restore-uebung-lokal.sh` wurde im
+Copilot-Worktree gestartet. Die Vorprüfung stoppte vor Build und vor
+Containerstart, weil ein lokal benötigtes, versionsgebundenes Image fehlte.
+Es wurde kein Image nachgeladen. Darum gab es keinen Restore-Roundtrip, keine
+Anmeldung nach Restore und keine Messung der Wiederanlaufzeiten. Das ist kein
+Betriebsnachweis.
+
+Der zugehörige Shell-Test `deploy/backup/test/restore-uebung-lokal-test.sh`
+lief erfolgreich. Er prüft mit Attrappen unter anderem einen abgebrochenen
+Testlauf, die Zurückweisung eines falschen Schlüssels, Prüfsummenabweichungen
+und eine vor dem Restore erkannte unvollständige Artefaktsammlung. Der
+Testaufbau simuliert die Fehlerpfade; er prüft weder eine volle reale Platte
+noch einen vollständigen Lauf in Docker. Die lokalen Backend-Tests prüfen die
+Restore-Schrittfolge und die Zählvergleichsfehler. Ein separater
+WireMock-Test belegt den geschützten Anmeldeaufruf des Restore-Kommandos mit
+synthetischen Antworten; er belegt keine Anmeldung gegen wiederhergestellte
+Daten.
+
+| Wiederanlauf-Schritt | Dauer |
+|---|---|
+| Vorprüfung und Image-Verfügbarkeit | 235 s (15.12.2026, lokal, mit Shelltests und Build) |
+| Sicherung und Integritätsprüfung | 117 s (lokal) |
+| Datenbank- und Realm-Wiederherstellung | in 99 s enthalten (lokal, ein gemeinsamer Schritt) |
+| Anmeldung nach Restore | in 99 s enthalten (lokal, ein gemeinsamer Schritt) |
+| Bucket-Wiederherstellung und Sperrprüfung | in 99 s enthalten (lokal, ein gemeinsamer Schritt) |
+| Zählvergleich je Mandant | 110 s (lokal, einschliesslich Maven-Start) |
+| Wiederanlauf und Bereinigung | nicht gemessen |
+
+Die Tabelle enthält bewusst nur Dauern; sie enthält keine Sicherungswerte,
+Hashes, Zugangsdaten oder Betriebsadressen.
+
+### Soll/Ist Req 16.25 und 16.30
+
+«Lokal geprobt» bezeichnet ausschliesslich Repository-Tests oder den
+synthetischen lokalen Versuch. «Betriebsnachweis» erfordert die freigegebene
+Systemprobe und die Prüfung durch Fabian; ein lokales Ergebnis ersetzt ihn
+nicht.
+
+| Kriterium | Soll | Lokal geprobt | Betriebsnachweis |
+|---|---|---|---|
+| Req 16.30 – Ressourcen | Probe innerhalb 2048 MiB / 0.6 CPU, während des freigegebenen Wartungsfensters und bei angehaltener API | Compose-/Härteprüfungen grün; vollständige lokale Probe am 15.12.2026 erfolgreich, ohne Ressourcenmessung | Offen: Ist-Verbrauch und eingehaltene Limits im Wartungsfenster bestätigen |
+| Req 16.30 – API-Wiederanlauf | API startet bei jedem Probe-Ende wieder und wird anschliessend gesund | Abbruchpfade sind durch Code-/Shell-Tests teilweise geprüft; vollständiger Wiederanlauf nicht lokal gemessen | Am 15.12. war das Archiv nach dem erfolgreichen Lauf wieder erreichbar; Readiness und Wiederanlauf bei jedem Probe-Ende bleiben nachzuweisen |
+| Req 16.25 – fehlgeschlagene Probe | Alarm bei rotem Lauf | Kein Alarmempfang lokal geprüft | Offen: Alarmregel und Empfang einer Testbenachrichtigung bestätigen |
+| Req 16.25 – veralteter Erfolg | Alarm, wenn der letzte grüne Lauf älter als 35 Tage ist | Kein aktiver Monitoring-Regeltest ausgeführt | Offen: aktive Regel und Alarmempfang bestätigen |
+| Req 16.3 / 16.30 – Zählvergleich | Wiederhergestellte Zähler stimmen je Mandant mit dem Sicherungsmanifest überein | JUnit- und Shell-Tests prüfen Vergleichs- und Fehlerpfade; kompletter lokaler Roundtrip am 15.12.2026 erfolgreich | Offen: Zählvergleich im freigegebenen Probe-Lauf bestätigen |
+
+**Offen für Fabian**
+
+- Für weitere erforderliche Systemprüfungen das Wartungsfenster festlegen und die Freigabe bestätigen.
+- Den freigegebenen Bedienweg und die dafür nötigen Zugänge im Betriebsverfahren bestätigen; keine Zugangsdaten in diesem Nachweis festhalten.
+- Nachweisen, dass die Alarmbenachrichtigung bei rotem Lauf und veraltetem Erfolg tatsächlich empfangen wird.
 
 Die Vorlage startet über `restore` nacheinander Datenbank-Restore,
 Realm-Import, Probe-Keycloak und Probe-API, Anmeldeprüfung sowie Bucket-Restore,
@@ -56,6 +136,12 @@ Probe-S3-Zugang. Die Anmeldeprüfung ruft Metadaten ab, nicht die Datei; der
 Prüflauf prüft die Dateien. Für Quellstufe A sind Sperrabweichungen nicht
 zwingend ein Fehler und es gibt keine Löschstichprobe. Ein grüner A-Lauf
 belegt deshalb keine strenge Sperrprüfung für B.
+
+Zwischen Anmeldeprüfung und Bucket-Restore bereitet `restore-vorbereitung`
+die Probe-Artefakte vor. Nach jedem Lauf entfernt die für das Gate zuständige
+Betriebsperson das Probe-Volume `archiv_probe_restore_sammlung` zusammen mit
+den übrigen Probe-Volumes über den freigegebenen Bereinigungsweg; Fabian
+bestätigt diesen Weg im Betriebsverfahren.
 
 **Werkzeug-Dienst:** Das Deploy-Compose enthält seit #1111 `werkzeuge` als
 separaten Dienst; die Produktions-`api` hängt von dessen Healthcheck ab.
@@ -68,32 +154,22 @@ nachweislich eingehalten. **Abbruch:** fehlender Nachweis, Ressourcenmangel
 oder nicht gesunder Dienst; insbesondere keinen Stopp von `werkzeuge` aus
 dem blossen Anhalten der `api` ableiten.
 
-## Vorhandene Workflow-Läufe
+## Frühere Workflow-Status
 
-| Lauf-ID | Datum | Status | Artefakte | Lauf-ID der Probe | Sammlung verworfen |
-|---:|---|---|---:|---|---|
-| `47686031265` | 06.12.2026 | grün | 10 | `lauf-20261206T003000Z-1940030` | nein |
-| `47718663850` | 06.12.2026 | grün | 10 | `lauf-20261206T003000Z-1940030` | nein |
-
-Beide Statusartefakte nennen dieselbe Probe-Lauf-ID und dieselben Zähler. Die
-Läufe belegen, dass der Workflow für diese Probe ein grünes Statusartefakt mit
-zehn registrierten Artefakten ausgegeben hat. Sie belegen für sich allein
-weder alle manuellen Abnahmekriterien noch die negativen Fehlerfälle.
+Frühere grüne Workflow-Statusartefakte belegen für sich allein keine
+erfolgreiche System-Restore-Probe; der aktuelle Laufstand und seine Grenzen
+stehen im [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
 ## Nachweisstand und offene Systemprüfungen
 
 ### 31.4 – Sicherung mit Zweitkopie und Restore-Probe (nach 31.11–31.15)
 
-**Vorhanden:** Die beiden grünen Workflow-Läufe oben weisen eine erfolgreiche
-Restore-Probe mit zehn Artefakten aus.
+**Vorhanden:** Siehe [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
-**Noch durch Fabian zu prüfen:** Mit synthetischen Testdaten feststellen und im
-Wechselprotokoll festhalten, dass `backup`, `check` und `restore` erfolgreich
-sind und dass `forget` mit dem täglichen, nur anfügenden Schlüssel scheitert.
-Die beiden grünen Probe-Läufe belegen diese `forget`-Sperre nicht. Laufzeit,
-Speicherverbrauch und Länge des Wartungsfensters für den ersten Lauf messen
-und nach Aufgabe 31.4 protokollieren. Keine echten Belege oder Zugangsdaten in
-den Nachweis übernehmen.
+**Noch durch Fabian zu prüfen:** Die ergänzenden Systemprüfungen für Aufgabe
+31.4, einschliesslich des Verhaltens von `forget`, Ressourcenmessung und
+Wartungsfenster, bleiben offen; keine echten Belege oder Zugangsdaten in den
+Nachweis übernehmen.
 
 1. **Ort: Mac, freigegebener maintenance-Checkout.** Lokaler Transporttest
    mit installiertem `restic` und `rclone`:
@@ -113,10 +189,15 @@ den Nachweis übernehmen.
    fehlende 403-Ablehnung oder veränderter Snapshot. Restic 0.18 kann trotz
    verweigerter Löschung Exit 0 liefern; ein Exit-Code allein genügt nicht.
    Dies belegt weder den täglichen Schlüssel noch das echte Zweitkopieziel.
-2. Der Test mit dem tatsächlichen täglichen Schlüssel, die Messung und der
-   sichere Gesamtlauf mit eigenem Test-Tag benötigen die unten genannten
-   fehlenden Systemwege. Kein `forget` gegen den echten Bestand und kein
-   `prune` als Ersatz.
+2. **Nachtrag 18.12.2026, teilweise erledigt:** Der Workflow «Archiv
+   Negativtest forget» (maintenance) hat mit dem tatsächlichen täglichen
+   Schlüssel auf dem echten Zweitkopieziel einen eigenen synthetischen Snapshot
+   ohne Archiv-Tags angelegt und nur diesen zu löschen versucht: Löschen
+   verweigert, Snapshot-Zahl vorher und nachher gleich. Produktive Snapshots
+   waren nicht Ziel des Löschversuchs. **Weiter offen:** `check` und Restore
+   aus einem isolierten synthetischen Bestand, die Messung und der sichere
+   Gesamtlauf mit eigenem Test-Tag (siehe fehlende Systemwege unten). Kein
+   `forget` gegen den echten Bestand und kein `prune` als Ersatz.
 
 ### 31.11 – Gate für mehrere Artefakte und `probe starten`
 
@@ -159,9 +240,11 @@ zurückbleiben. Nur Lauf-IDs, Ergebnis und Zähler festhalten.
    ab Vollexport, `FERTIG` und Manifest werden gemeinsam veröffentlicht.
    **Abbruch:** ein Test schlägt fehl. Dies ersetzt nicht den Systemnachweis.
 2. **Ort: Mac, eigener App-Checkout und freigegebener Infra-Checkout.**
-   `APP_CHECKOUT` und `INFRA_CHECKOUT` bezeichnen diese Checkouts; vor dem
-   Vergleich den aktuellen, freigegebenen `origin/main`-Stand im App-Checkout
-   sicherstellen. **Befehl:**
+   `APP_CHECKOUT` und `INFRA_CHECKOUT` bezeichnen die freigegebenen lokalen
+   Checkout-Pfade; sie vor dem Aufruf aus dem lokalen Betriebsverfahren als
+   Shell-Variablen setzen, nicht als Secret-Werte. Vor dem Vergleich den
+   aktuellen, freigegebenen `origin/main`-Stand im App-Checkout sicherstellen.
+   **Befehl:**
 
    ```sh
    (
@@ -325,9 +408,10 @@ Aufwände sind grobe Schätzungen für Umsetzung und isolierte Prüfung, keine
 Freigabe oder Zusage:
 
 - **maintenance und infomaniak-vps, 1–2 Tage:** isolierter Systemtest mit
-  täglichem Schlüssel und synthetischem eigenem Bestand für `backup`, `check`,
-  Restore aus der tatsächlichen Zweitkopie und abgelehntes `forget` samt
-  unverändertem Bestand; keine Prüfung gegen bestehende produktive Snapshots.
+  täglichem Schlüssel und synthetischem eigenem Bestand für `backup`, `check`
+  und Restore aus der tatsächlichen Zweitkopie. Das abgelehnte `forget` samt
+  unverändertem Bestand ist seit 18.12.2026 belegt (Workflow «Archiv
+  Negativtest forget»); keine Prüfung gegen bestehende produktive Snapshots.
 - **maintenance und infomaniak-vps, 1–2 Tage:** wählbarer isolierter
   synthetischer Sicherungs- und Workflowlauf mit eigenem Test-Tag, eindeutiger
   Zielprüfung und Nachweis aller Phasen und Wissenszähler. Der vorhandene

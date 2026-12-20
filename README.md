@@ -57,13 +57,18 @@ Beim Bau der API-, Datenbank-, Keycloak- und SFTP-Images erscheinen die installi
 Versionen im jeweiligen Build-Log. Die operative Prüfung dieser Paketlisten bei Updates ist unter
 [Deploy und Rollback](docs/betrieb/deploy-rollback.md) beschrieben.
 
-Die CI (`.github/workflows/ci.yml`) führt dieselben Schritte bei jedem PR aus (ausser bei reinen Spec-Anpassungen, siehe unten), ohne Secrets, ohne echte KI und
-ohne Golden-Lauf. Die Backend-Tests verteilt sie auf fünf parallele Jobs: «Backend-Tests» (alles ohne Gruppe, ohne eigenen
-Quarkus-Start, dazu ArchUnit, Abdeckung und SpotBugs) und vier «Backend-Gruppe» (`gruppe-1` bis `gruppe-4`): Klassen mit
-`@TestProfile` oder `@QuarkusMainTest` je mit `@Tag("start-1")` bis `@Tag("start-4")` (erzwungen durch `StartGruppenTest`),
-dazu die Cucumber-Szenarien, die zwei Runner `SzenarienTest` und `SzenarienRestTest` über Tags teilen (siehe `SzenarienShards`,
-bewiesen durch `SzenarienShardTest`; Zuordnung der Gruppen in der Matrix von `ci.yml`). Der Job «Backend-Tests vollständig» prüft aus den
-Surefire-Berichten, dass jede Testklasse in genau einem Job lief (`.github/scripts/pruefe-testaufteilung.py`). Das Artefakt für Browser-Szenarien und Docker-Image baut der Job «Build»
+Die CI (`.github/workflows/ci.yml`) führt Prüfungen bei bereiten PRs und Pushes auf `main` aus, ohne Secrets, echte KI oder
+Golden-Lauf. Bei Draft-PRs überspringt die Workflow-Bedingung die Änderungsart-Prüfung und deren abhängige Jobs; der Job
+«Betriebsverweise und Regressionstest-Zuordnung» hat keine Draft-Bedingung und kann trotzdem laufen. Reine
+Spec-Anpassungen überspringen die Build-, Backend-, Frontend-, Browser- und Docker-Jobs (siehe unten).
+Die Backend-Tests laufen in sechs parallelen Testjobs: zwei «Backend-Tests»-Shards (alles ohne Gruppe, ohne eigenen
+Quarkus-Start) und vier «Backend-Gruppe»-Jobs (`gruppe-1` bis `gruppe-4`). Klassen mit `@TestProfile`,
+`@QuarkusMainTest`, `@QuarkusIntegrationTest` oder `@QuarkusMainIntegrationTest` tragen je genau ein Tag
+`@Tag("start-1")` bis `@Tag("start-4")` (erzwungen durch `StartGruppenTest`); dazu teilen zwei Runner
+(`SzenarienTest` und `SzenarienRestTest`) die Cucumber-Szenarien über Tags (siehe `SzenarienShards`,
+bewiesen durch `SzenarienShardTest`; Zuordnung der Gruppen in der Matrix von `ci.yml`). Der separate Job
+«Backend-Tests vollständig» prüft aus den Surefire-Berichten, dass jede Testklasse in genau einem Job lief
+(`.github/scripts/pruefe-testaufteilung.py`). Das Artefakt für Browser-Szenarien und Docker-Image baut der Job «Build»
 ohne Tests; dort laufen auch die Liquibase-, OpenAPI- und Drive-Import-Prüfungen. Eine neue Klasse mit eigenem Start
 bekommt die Startgruppe mit der kleinsten Laufzeit-Summe. Lokal deckt `mvn verify` weiterhin alles in einem Lauf ab.
 Ändert ein PR oder Push nur `.md`-Dateien unter `.kiro/` oder `docs/` (`.github/scripts/nur-spec.py`), laufen statt
@@ -152,16 +157,21 @@ Der API-Dienst startet erst nach erfolgreichem Abschluss. Für eine separate Mig
 ```bash
 sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
   run --rm --no-deps -T -l traefik.enable=false migration \
-  sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar datenbank migrieren'
+  sh -c 'exec java $JAVA_OPTS_APPEND -Darchiv.secrets.pflicht=archiv_db_app -jar /deployments/quarkus-run.jar datenbank migrieren'
 ```
 Nur Datenbankmigration, Mandantenanlage und Mandantenabbau brauchen die Eigentümerverbindung und laufen im kurzlebigen
 Dienst `migration`. Die übrigen Betreiberkommandos verwenden ausschliesslich die App-Datenbankrolle, ohne deren Rechte
 zu erweitern, und laufen im kurzlebigen Dienst `api`. Dazu gehören `token erstellen`, `mail einrichten`/`mail abschalten`,
-`embedding nachberechnen`, `mandant wissen`, Benutzerverwaltung, Konfiguration, `mandant export` und `manifest pruefen`.
+`embedding nachberechnen`, `mandant wissen`, `mandant pruefen`, Benutzerverwaltung, Konfiguration, `mandant export`,
+`manifest pruefen` und `sicherung prueflauf`. Für den manuellen Prüflauf gelten die Hinweise zu Ressourcen und Dauer
+in der [Anleitung](docs/betrieb/prueflauf-von-hand.md); für den Go-Ablauf siehe
+[Mandantenbereitschaft prüfen](docs/betrieb/mandant-pruefen.md).
 `manifest pruefen` mit
 `--ohne-datenbank` braucht keine Datenbankverbindung. Beide Dienste laufen ohne abhängige Dienste und ohne Anmeldung
-bei Traefik; `migration` erreicht
-auch den Objektspeicher und verwendet dieselbe Ablagestufe wie die API. Der Datenbankdienst muss bereit sein. Für ein
+bei Traefik; `migration` erreicht für Mandantenanlage und -abbau den Objektspeicher über ein eigenes Ausgangsnetz und
+verwendet dieselbe Ablagestufe wie die API. `sftp` nutzt das Traefik-Netz für den Scan-Eingang und teilt das
+Eingangsvolume mit der API.
+Der Datenbankdienst muss bereit sein. Für ein
 Eigentümerkommando die API zuvor im Wartungsfenster anhalten und nach erfolgreichem Exit-Code die Migration-/Readiness-
 Prüfung erneut abwarten.
 
@@ -173,17 +183,22 @@ sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/com
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar <kommando>'
 ```
 
-Für Mandantenanlage, Mandantenabbau und Migration:
+Für Mandantenanlage und Mandantenabbau die beiden bestehenden Secret-Dateien aus dem freigegebenen
+Secret-Verzeichnis nur für diesen Aufruf lesend einhängen. Das Kommando benötigt keinen API-Token-Pepper.
+Die Platzhalter vor dem Aufruf ersetzen:
 ```bash
-sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
-  run --rm --no-deps -T -l traefik.enable=false migration \
-  sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar <kommando>'
+sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \
+  run --rm --no-deps -T -l traefik.enable=false \
+  -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro" \
+  -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro" migration \
+  sh -c 'exec java $JAVA_OPTS_APPEND -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis -Darchiv.kommando.api-token-aktiv=false -jar /deployments/quarkus-run.jar <kommando>'
 ```
-- `<kommando>` im Dienst `migration` z. B. `mandant anlegen urinet --name "UriNet Aschwanden"` oder
+- `<kommando>` im Dienst `migration` z. B. `mandant anlegen <code> --name "<name>"` oder
   `mandant abbauen <code> --nach-export <exportId> --dry-run`; Konfiguration und andere App-Kommandos laufen im Dienst
   `api`. Der Exit-Code des Kommandos ist der von `docker compose run`. Der Name geht in den Prompt des KI-Vorschlags
-  ein: Nur mit genau «UriNet Aschwanden» (und den Seed-Arten) entspricht die Prompt-Kennung der von Gate 0
-  (`v6-7a39224f2f5e`), sonst warnt das Log bei jedem Aufruf.
+  ein: Nur mit genau «UriNet Aschwanden» (und den Seed-Arten) entspricht die Prompt-Kennung der am 16.12.2026
+  abgenommenen (`v8-56069190cb30`), sonst warnt das Log bei jedem Aufruf. Siehe
+  [Entscheid zur Prompt-Abnahme](docs/abnahme/ki-prompt-v8.md).
 - Riskante Einstellungsänderungen beim Einspielen mit `--bestaetigt <schluessel,…>` ausdrücklich bestätigen; ohne
   Bestätigung wird nichts geändert und das Kommando endet mit einem Fehler. Das Betreiberkommando verlangt kein
   Benutzer-Step-up.
@@ -192,8 +207,8 @@ sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/com
   `vergleichen` und `einspielen` die Datei nur lesend einbinden, z. B. `run … -v "$PWD/konfiguration.json:/arbeit/konfiguration.json:ro" …`
   und `/arbeit/konfiguration.json` als `<datei>` angeben. Gelesen wird höchstens 1 MiB; ein Export in eine Datei
   überschreibt nie und legt sie mit Rechten 600 an.
-- Der Wegwerf-Container belegt für einige Sekunden Ressourcen zusätzlich zu den laufenden Diensten; nicht während einer
-  Messung des Speicherbudgets (Aufgabe 1.10) starten.
+- Der Wegwerf-Container belegt zusätzlich zu den laufenden Diensten Ressourcen, meist für einige Sekunden; der Prüflauf
+  kann deutlich länger dauern. Nicht während einer Messung des Speicherbudgets (Aufgabe 1.10) starten.
 - Keycloak-Vorlagen mit `kcadm.sh` (Passkey-Realm 24.3, Verwaltungsclient und SMTP 19.3) laufen im selben Muster, aber mit dem
   Dienst `kc` und `--entrypoint bash` (kopierbare Aufrufe, `jq` und die Anmeldung ohne Passwort im Terminal:
   `deploy/infomaniak/keycloak/README.md`, «Passkey-Realm nachrüsten»).
@@ -247,10 +262,10 @@ Datenschlüssel `archiv_data_key` (AES-256-GCM). Ohne Postfach oder Schlüssel r
 im Log.
 
 1. Datenschlüssel erzeugen (32 Byte, Base64, z. B. `openssl rand -base64 32`), im Passwort-Manager ablegen und als
-   GitHub-Secret `ARCHIV_DATA_KEY` des Repos setzen (Einstellungen → Secrets and variables → Actions); der nächste
-   Deploy legt ihn als Secret-Datei `archiv_data_key` ab (tech.md Regel 7). Den Schlüssel nicht wechseln, solange ein
-   Postfach eingerichtet ist: Mit einem anderen Schlüssel lässt sich das Passwort nicht mehr entschlüsseln, das
-   Postfach muss dann neu eingerichtet werden.
+   GitHub-Secret `ARCHIV_DATA_KEY` der Umgebung `produktion` setzen; der nächste
+   Deploy legt ihn als Secret-Datei `archiv_data_key` ab (tech.md Regel 7). Ein späterer Wechsel erfolgt nach dem
+   [Wechselverfahren](docs/betrieb/datenschluessel-wechsel.md); frühere Schlüssel und ihre Versionen bleiben für
+   Sicherungen im Passwort-Manager.
 2. Nach dem Deploy das Postfach im Wegwerf-Container des Dienstes `api` ohne Eigentümerzugriff einrichten (siehe
    «Admin-Kommandos auf der VPS»). Das Passwort
    kommt als erste Zeile über die Standardeingabe, nie als Argument; IMAP-Server und Port aus den Angaben des
@@ -284,16 +299,17 @@ Alarme der Überwachung (Dokument hängt, Manifest fehlt, Sicherung), gescheiter
 Mail-Eingang und fertiger Jahresexport gehen per Mail an den Inhaber des Mandanten; Betreff und Text nennen nur IDs
 (Req 16.7). Versandt wird über Hostpoint mit dem Postfach `archiv@urinet.ch` (`asmtp.mail.hostpoint.ch`, Port 587,
 STARTTLS, Anmeldung; Entscheid Fabian 14.11.2026). Host, Benutzer und Absender stehen in `application.properties`;
-Fabian setzt nur zwei Werte in den Einstellungen des Repos (Secrets and variables → Actions), nie im Repo selbst:
+Fabian setzt das Postfachpasswort und die Empfänger als Repo-Einstellungen (Secrets and variables → Actions), nie im Repo selbst:
 ```sh
 # Passwort des Postfachs archiv@urinet.ch (dasselbe wie bei der Anmeldung am Postfach); gh fragt verdeckt danach
 gh secret set ARCHIV_SMTP_PASSWORT -R Urinet-ch/dokumentenmanagement
 # Empfänger der Benachrichtigungen für den Mandanten urinet: genau eine Adresse
-gh variable set ARCHIV_ALARM_EMPFAENGER_URINET -R Urinet-ch/dokumentenmanagement --body '<adresse>'
+gh secret set ARCHIV_ALARM_EMPFAENGER_URINET --env produktion -R Urinet-ch/dokumentenmanagement
 ```
+- Der private Mandant `fabian-aschwanden` nutzt denselben Empfänger (`ARCHIV_ALARM_EMPFAENGER_URINET`); ein eigenes Secret gibt es nicht.
 - Der nächste Deploy legt das Passwort als Secret-Datei `archiv_smtp_passwort` ab (tech.md Regel 7) und den Empfänger
   in die `.env` neben `compose.yml`; `compose.yml` reicht ihn als `ARCHIV_ALARM_EMPFAENGER_URINET` an die API weiter.
-  Ist die Variable keine einzelne Adresse, bricht der Deploy vor dem Bundle ab (`.github/scripts/schreibe-env.sh`).
+  Fehlt das Secret, bricht der Deploy gleich zu Beginn ab; ist es keine einzelne Adresse, bricht der Deploy vor dem Bundle ab (`.github/scripts/schreibe-env.sh`).
 - Das Passwort kommt nur aus der Datei: Steht `ARCHIV_SMTP_PASSWORT` oder `QUARKUS_MAILER_PASSWORD` in der Umgebung
   der API (auch leer), bricht der Start ab (`SmtpPasswortPruefung`, wie beim Datenschlüssel).
 - Fehlt einer der Werte, startet das Archiv trotzdem: Ohne Passwort steht beim Start einmal «Mail-Versand:
@@ -351,7 +367,7 @@ Diese Admin-Kommandos laufen ohne Eigentümerzugriff im Wegwerf-Container des Di
 ## Notfallweg: Benutzer in Keycloak per kcadm.sh anlegen
 Nur wenn das Dienstkonto oder der Mailversand nicht bereit ist, kann der Betreiber Benutzer im Realm `urinet-archiv`
 mit `kcadm.sh` in einem Wegwerf-Container aus dem Keycloak-Image anlegen, nie per `docker exec` im laufenden `kc`.
-Der Container hängt nur im internen Netz `archiv_intern`, erreicht Keycloak unter `http://kc:8080` (die Admin-Konsole
+Der Container hängt nur im internen Netz `archiv_intern`, erreicht Keycloak unter `http://kc-intern:8080` (die Admin-Konsole
 bleibt nicht öffentlich) und liest das Admin-Passwort aus der Secret-Datei. Platzhalter im Kopf des Skripts ersetzen:
 ```bash
 sudo docker run --rm -i --network archiv_intern -m 256m --cpus 0.5 --cap-drop ALL \
@@ -362,7 +378,7 @@ set -euo pipefail
 BENUTZER=<benutzer>; MANDANT=<mandant-code>; ROLLE=<inhaber|mitarbeiter|treuhaender|geschaeftsstelle>
 EMAIL=<e-mail>; VORNAME=<vorname>; NACHNAME=<nachname>
 kcadm=/opt/keycloak/bin/kcadm.sh
-$kcadm config credentials --server http://kc:8080 --realm master --user archiv-admin \
+$kcadm config credentials --server http://kc-intern:8080 --realm master --user archiv-admin \
   --password "$(cat /run/secrets/keycloak_admin)"
 $kcadm create users -r urinet-archiv -s username="$BENUTZER" -s enabled=true \
   -s email="$EMAIL" -s firstName="$VORNAME" -s lastName="$NACHNAME" \

@@ -18,7 +18,7 @@ def antworten(aenderung=None):
         if args[1] == "ps":
             dienst = args[-1].split("=")[-1]
             aktuell["dienst"] = dienst
-            ausgabe = "a" * 64
+            ausgabe = "" if dienst == "migration" else "a" * 64
         else:
             dienst = aktuell["dienst"]
             mib, cpu = wp.DIENSTE[dienst]
@@ -45,6 +45,12 @@ class UeberwachungPruefenTest(unittest.TestCase):
             self.assertEqual(0, wp.main())
         self.assertEqual(5, out.getvalue().count(": OK"))
         self.assertTrue(all(call.args[0][1] in ("ps", "inspect") for call in lauf.call_args_list))
+        migration = lauf.call_args_list[-1].args[0]
+        self.assertEqual("ps", migration[1])
+        self.assertIn("label=com.docker.compose.project=archiv", migration)
+        self.assertIn("label=com.docker.compose.service=migration", migration)
+        self.assertNotIn("-a", migration)
+        self.assertNotIn("-aq", migration)
 
     def test_unerwartete_argumente_sind_fehler(self):
         with patch("sys.argv", ["ueberwachung_pruefen.py", "--help"]), \
@@ -71,6 +77,33 @@ class UeberwachungPruefenTest(unittest.TestCase):
         self.assertEqual(0, self.ausfuehren(mock)[0])
         mock = antworten(lambda args, dienst, text: "falsch" if args[1] == "inspect" else text)
         self.assertEqual(2, self.ausfuehren(mock)[0])
+
+    def test_aktive_migration_ist_abweichung_ohne_container_id(self):
+        for ids in ("a" * 64, "a" * 64 + "\n" + "b" * 64):
+            with self.subTest(anzahl=len(ids.splitlines())):
+                mock = antworten(lambda args, dienst, text: ids if dienst == "migration" else text)
+                code, out, err = self.ausfuehren(mock)
+                self.assertEqual(1, code)
+                self.assertIn("migration: ABWEICHUNG", out)
+                self.assertNotIn("a" * 64, out + err)
+
+    def test_ungueltige_migrationsantwort_ist_unvollstaendige_pruefung(self):
+        mock = antworten(lambda args, dienst, text: "ungueltig" if dienst == "migration" else text)
+        code, out, err = self.ausfuehren(mock)
+        self.assertEqual(2, code)
+        self.assertNotIn("ungueltig", out + err)
+
+    def test_fehlgeschlagene_migrationsabfrage_ist_unvollstaendig(self):
+        run = antworten()
+
+        def fehler(args, **kwargs):
+            if args[-1] == "label=com.docker.compose.service=migration":
+                return subprocess.CompletedProcess(args, 1, "", "details")
+            return run(args, **kwargs)
+
+        code, out, err = self.ausfuehren(fehler)
+        self.assertEqual(2, code)
+        self.assertNotIn("details", out + err)
 
     def test_docker_fehler_und_timeout_geben_keine_docker_details_aus(self):
         for fehler in (OSError("geheim"), subprocess.TimeoutExpired("docker", 30)):

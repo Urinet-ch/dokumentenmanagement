@@ -100,7 +100,7 @@ public class KonfigurationsdateiVerwaltung {
             return new Analyse(aktuell.version(), null, null, e.befunde().stream()
                     .map(befund -> new Befund(befund.pfad(), befund.code(), befund.meldung())).toList(), List.of());
         }
-        return analysieren(aktuell, datei);
+        return analysieren(aktuell, datei, false);
     }
 
     public Analyse vergleichen(String text) {
@@ -113,13 +113,29 @@ public class KonfigurationsdateiVerwaltung {
      */
     public Ergebnis einspielen(String text, String wer, String grund, String bestaetigt,
                               EinstellungsAenderungsPruefung.Ursprung ursprung) {
+        LokalErgebnis ergebnis = einspielenIntern(text, wer, grund, bestaetigt, ursprung, false);
+        return new Ergebnis(ergebnis.version(), ergebnis.aenderungen());
+    }
+
+    /**
+     * Nur für das Admin-Kommando im Profil {@code lokal} (Spec 05, 6.4 und 6.6, ergänzt durch Spec 09, 17.8): Die
+     * Basisversion der Datei ist beliebig, ein abweichendes {@code kiFreigegeben} wird weder übernommen noch
+     * abgelehnt. Alle übrigen Prüfungen und die Speicherung bleiben die des normalen Einspielens.
+     */
+    public LokalErgebnis lokalEinspielen(String text, String wer, String grund, String bestaetigt) {
+        return einspielenIntern(text, wer, grund, bestaetigt,
+                EinstellungsAenderungsPruefung.Ursprung.BETREIBERKOMMANDO, true);
+    }
+
+    private LokalErgebnis einspielenIntern(String text, String wer, String grund, String bestaetigt,
+                                           EinstellungsAenderungsPruefung.Ursprung ursprung, boolean lokal) {
         KonfigurationsdateiCodec.Datei datei;
         try {
             datei = codec.lesen(text);
         } catch (KonfigurationUngueltig schemafehler) {
             var vorpruefung = codec.vorpruefen(text);
             if (vorpruefung.basisVersion() != null) {
-                konfiguration.dateiAenderungStarten(vorpruefung.basisVersion());
+                dateiAenderungStarten(vorpruefung.basisVersion(), lokal);
                 if (vorpruefung.einstellungen() != null) {
                     var folgen = einstellungsPruefung.folgen(
                             aktuellMitLiveKiTexte().einstellungen(), vorpruefung.einstellungen());
@@ -133,9 +149,11 @@ public class KonfigurationsdateiVerwaltung {
             throw new KonfigurationUngueltig(List.of(new KonfigurationUngueltig.Befund("/basisVersion",
                     "BASISVERSION_FEHLT", "Die Datei nennt keine basisVersion; bitte zuerst exportieren.")));
         }
-        konfiguration.dateiAenderungStarten(datei.basisVersion());
+        dateiAenderungStarten(datei.basisVersion(), lokal);
         Konfiguration aktuell = aktuellMitLiveKiTexte();
-        Analyse analyse = analysieren(aktuell, datei);
+        boolean basisAbweichend = datei.basisVersion() != aktuell.version();
+        boolean freigabeAbweichend = datei.inhalt().kiTexte().kiFreigegeben() != aktuell.kiTexte().kiFreigegeben();
+        Analyse analyse = analysieren(aktuell, datei, lokal);
         var folgen = einstellungsPruefung.folgen(aktuell.einstellungen(), analyse.ziel().einstellungen());
         var gelesen = BestaetigteEinstellungen.lesen(bestaetigt);
         einstellungsPruefung.bestaetigt(folgen, gelesen.schluessel(), ursprung);
@@ -146,7 +164,8 @@ public class KonfigurationsdateiVerwaltung {
                     .toList());
         }
         if (aktuell.gleicherInhalt(analyse.ziel())) {
-            return new Ergebnis(aktuell.version(), analyse.aenderungen());
+            return new LokalErgebnis(aktuell.version(), analyse.aenderungen(), false, datei.basisVersion(),
+                    basisAbweichend, freigabeAbweichend);
         }
         if (!aktuell.einstellungen().equals(analyse.ziel().einstellungen())) {
             grenzen.pruefen(wer, VerwaltungGrenzen.Art.EINSTELLUNG, null);
@@ -154,7 +173,16 @@ public class KonfigurationsdateiVerwaltung {
         speichern(analyse.ziel());
         int version = konfiguration.aenderungSpeichern(wer, grund, KonfigurationQuelle.DATEI, aktuell,
                 analyse.ziel().einstellungen(), analyse.ziel().steuer());
-        return new Ergebnis(version, analyse.aenderungen());
+        return new LokalErgebnis(version, analyse.aenderungen(), true, datei.basisVersion(), basisAbweichend,
+                freigabeAbweichend);
+    }
+
+    private void dateiAenderungStarten(int basisVersion, boolean lokal) {
+        if (lokal) {
+            konfiguration.dateiAenderungOhneBasisStarten();
+        } else {
+            konfiguration.dateiAenderungStarten(basisVersion);
+        }
     }
 
     private Konfiguration aktuellMitLiveKiTexte() {
@@ -220,6 +248,14 @@ public class KonfigurationsdateiVerwaltung {
     }
 
     public int kiFreigeben(String wer, String abnahme) {
+        return kiFreigeben(wer, abnahme, () -> { });
+    }
+
+    public int kiFreigeben(String wer, String abnahme, Runnable pruefung) {
+        return kiFreigeben(wer, abnahme, false, pruefung);
+    }
+
+    public int kiFreigeben(String wer, String abnahme, boolean annahmeAngegeben, Runnable pruefung) {
         List<KonfigurationUngueltig.Befund> befunde = new ArrayList<>();
         if (wer == null || wer.isBlank() || codepunkte(wer) > 80 || steuerzeichen(wer)) {
             befunde.add(new KonfigurationUngueltig.Befund("wer", "WER_UNGUELTIG",
@@ -235,8 +271,13 @@ public class KonfigurationsdateiVerwaltung {
         konfiguration.aenderungStarten(konfiguration.aktuelleVersion());
         KiTexte texte = kiTexte.lesen();
         if (texte.kiFreigegeben()) {
+            if (annahmeAngegeben) {
+                throw new KonfigurationUngueltig(List.of(new KonfigurationUngueltig.Befund("angenommen",
+                        "ANNAHME_UNGUELTIG", "Die KI ist bereits freigegeben; eine Annahme ist nicht möglich.")));
+            }
             return konfiguration.aktuelleVersion();
         }
+        pruefung.run();
         kiTexte.speichern(new KiTexte(texte.rolle(), texte.feldregeln(), true));
         return konfiguration.aenderungSpeichern(wer, abnahme, KonfigurationQuelle.APP);
     }
@@ -245,8 +286,15 @@ public class KonfigurationsdateiVerwaltung {
         return text.codePoints().anyMatch(Character::isISOControl);
     }
 
-    private Analyse analysieren(Konfiguration aktuell, KonfigurationsdateiCodec.Datei datei) {
+    private Analyse analysieren(Konfiguration aktuell, KonfigurationsdateiCodec.Datei datei, boolean lokal) {
         Konfiguration inhalt = datei.inhalt();
+        if (lokal) {
+            KiTexte texte = inhalt.kiTexte();
+            inhalt = new Konfiguration(inhalt.version(), inhalt.einstellungen(), inhalt.arten(),
+                    inhalt.klassifikationen(), inhalt.regeln(),
+                    new KiTexte(texte.rolle(), texte.feldregeln(), aktuell.kiTexte().kiFreigegeben()),
+                    inhalt.dateinamenRegeln(), inhalt.steuer());
+        }
         if (!datei.steuerVorhanden()) {
             inhalt = new Konfiguration(inhalt.version(), inhalt.einstellungen(), inhalt.arten(),
                     inhalt.klassifikationen(), inhalt.regeln(), inhalt.kiTexte(), inhalt.dateinamenRegeln(),
@@ -280,7 +328,7 @@ public class KonfigurationsdateiVerwaltung {
         SteuerkategorienSchutz.schutzPruefen(befunde,
                 SteuerkategorienSchutz.historischGeschuetzteCodes(steuerHistorie, aktuell.steuer()), ziel.steuer());
         // Massgeblich ist die Tabelle ki_texte, nicht das gespeicherte Abbild (Req 6.6, 8.4).
-        if (datei.inhalt().kiTexte().kiFreigegeben() != kiTexte.lesen().kiFreigegeben()) {
+        if (!lokal && datei.inhalt().kiTexte().kiFreigegeben() != kiTexte.lesen().kiFreigegeben()) {
             befunde.add(new Befund("kiTexte.kiFreigegeben", "KI_FREIGABE_UNGUELTIG",
                     "Die Freigabe der KI-Texte kann nicht über eine Konfigurationsdatei geändert werden."));
         }
@@ -348,7 +396,7 @@ public class KonfigurationsdateiVerwaltung {
                     art.zusatzSchema(), art.vertraulichkeit(), art.aufbewahrung(), art.gesetzlichePflicht(),
                     art.aktiv(), art.selbstAusgestellt(), art.belegnummerMuster(), art.fremdbelegArt(),
                     art.ohneZahlungsdatenArt(), art.kiVorschlag(), art.kiFelder(), art.kiHinweise(),
-                    art.reihenfolge(), zuordnungen, art.zusatzFeldTypen());
+                    art.reihenfolge(), zuordnungen, art.zusatzFeldTypen(), art.qrReferenzMuster());
         }).toList();
         return new Konfiguration(datei.version(), datei.einstellungen(), artenMitKlassen,
                 klassen.values().stream().toList(), datei.regeln(), datei.kiTexte(), datei.dateinamenRegeln(),
@@ -521,14 +569,14 @@ public class KonfigurationsdateiVerwaltung {
                 new Aufbewahrungsregel(art.aufbewahrung().jahre(), ab, art.aufbewahrung().feld()),
                 art.gesetzlichePflicht(), art.aktiv(), art.selbstAusgestellt(), art.belegnummerMuster(),
                 art.fremdbelegArt(), art.ohneZahlungsdatenArt(), art.kiVorschlag(), art.kiFelder(),
-                art.kiHinweise(), art.reihenfolge());
+                art.kiHinweise(), art.reihenfolge(), art.qrReferenzMuster());
     }
 
     private static Dokumentart ohneArtVerweise(Dokumentart art) {
         return new Dokumentart(art.code(), art.name(), art.beschreibung(), art.gruppen(), art.pflichtfelder(),
                 art.zusatzSchema(), art.vertraulichkeit(), art.aufbewahrung(), art.gesetzlichePflicht(), art.aktiv(),
                 art.selbstAusgestellt(), art.belegnummerMuster(), null, null, art.kiVorschlag(), art.kiFelder(),
-                art.kiHinweise(), art.reihenfolge());
+                art.kiHinweise(), art.reihenfolge(), art.qrReferenzMuster());
     }
 
     private static Art mitAktivitaet(Art art, boolean aktiv) {
@@ -536,7 +584,7 @@ public class KonfigurationsdateiVerwaltung {
                 art.zusatzSchema(), art.vertraulichkeit(), art.aufbewahrung(), art.gesetzlichePflicht(), aktiv,
                 art.selbstAusgestellt(), art.belegnummerMuster(), art.fremdbelegArt(), art.ohneZahlungsdatenArt(),
                 art.kiVorschlag(), art.kiFelder(), art.kiHinweise(), art.reihenfolge(), art.klassifikationen(),
-                art.zusatzFeldTypen());
+                art.zusatzFeldTypen(), art.qrReferenzMuster());
     }
 
     private static Klassifikation mitAktivitaet(Klassifikation klasse, boolean aktiv) {
@@ -563,6 +611,11 @@ public class KonfigurationsdateiVerwaltung {
     }
 
     public record Ergebnis(int version, List<DiffEintrag> aenderungen) {
+    }
+
+    /** Ergebnis des lokalen Einspielens: nennt, was das Profil {@code lokal} abweichend angenommen hat. */
+    public record LokalErgebnis(int version, List<DiffEintrag> aenderungen, boolean neueVersion, int dateiBasisVersion,
+                                boolean basisVersionAbweichend, boolean kiFreigegebenAbweichend) {
     }
 
     public record Export(String datei, int version) {

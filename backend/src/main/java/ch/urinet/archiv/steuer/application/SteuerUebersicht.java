@@ -7,7 +7,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -86,10 +86,16 @@ public class SteuerUebersicht {
         if (neuesJahr != null) {
             sichtfilter.pruefen(SteuerAktion.A30, neuesJahr);
         }
-        Set<Auswahl> sichtbareStaende = sichtbar.stream()
-                .map(z -> new Auswahl(z.dokumentId(), z.markierungId(), z.version())).collect(Collectors.toSet());
-        if (!sichtbareStaende.containsAll(auswahl)) {
-            throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
+        Map<UUID, SteuerUebersichtAbfrage.Zeile> sichtbareMarkierungen = sichtbar.stream()
+                .collect(Collectors.toMap(SteuerUebersichtAbfrage.Zeile::markierungId, z -> z));
+        for (Auswahl eintrag : auswahl) {
+            var stand = sichtbareMarkierungen.get(eintrag.markierungId());
+            if (stand == null || !stand.dokumentId().equals(eintrag.dokumentId())) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+            }
+            if (stand.version() != eintrag.version()) {
+                throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
+            }
         }
         var nachDokument = auswahl.stream().collect(Collectors.groupingBy(Auswahl::dokumentId));
         for (UUID dokumentId : nachDokument.keySet().stream().sorted().toList()) {

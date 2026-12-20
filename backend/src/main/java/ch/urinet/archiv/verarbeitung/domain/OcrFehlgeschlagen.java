@@ -13,6 +13,10 @@ public class OcrFehlgeschlagen extends RuntimeException {
         ZEITUEBERSCHREITUNG,
         /** Eine konfigurierte Verarbeitungsgrenze wurde erreicht. */
         RESSOURCEN_GRENZE,
+        /** Ein Bild überschreitet die zugelassene Pixelzahl. */
+        PIXEL_GRENZE,
+        /** Die Eingabe hat zu viele Seiten. */
+        SEITEN_GRENZE,
         /** Ein Werkzeug endete mit einem Fehler. */
         WERKZEUG,
         /** Lesen oder Schreiben im Arbeitsverzeichnis ist gescheitert. */

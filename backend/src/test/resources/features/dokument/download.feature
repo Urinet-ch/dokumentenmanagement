@@ -13,6 +13,8 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
       | name        | vertraulichkeit | bestaetigt | erfasser       | person | status       | dateien                      |
       | D_NORMAL    | NORMAL          | ja         | inhaber-urinet |        | ARCHIVIERT   | pdfa,original,arbeitsfassung |
       | D_INTERN    | INTERN          | ja         | inhaber-urinet |        | ARCHIVIERT   | pdfa                         |
+      | D_PERSONAL  | PERSONAL        | ja         | inhaber-urinet | mitarbeiter-urinet | ARCHIVIERT | pdfa,original,arbeitsfassung |
+      | D_ANDERE    | PERSONAL        | ja         | inhaber-urinet | inhaber-urinet     | ARCHIVIERT | pdfa,original,arbeitsfassung |
       | D_OHNE_PDFA | NORMAL          | ja         | inhaber-urinet |        | EINGANGSKORB | original                     |
       | D_VERWORFEN | NORMAL          | ja         | inhaber-urinet |        | VERWORFEN    | pdfa,original                |
     Und im Mandanten «vhf-gsk» liegen diese Dokumente mit Dateien:
@@ -59,6 +61,21 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
     Und das Zugriffsprotokoll von «urinet» enthält kein HERUNTERLADEN von «mitarbeiter-urinet» für «D_INTERN»
 
   @req-14.6 @infra-ablage-testaufraeumen
+  Szenario: Dateivarianten beachten die Sichtbarkeit persönlicher Dokumente
+    Dann antwortet der Download so:
+      | benutzer           | dokument   | anfrage                   | status | fehlercode     | grund                  |
+      | mitarbeiter-urinet | D_PERSONAL |                           | 302    |                | zugeordnete Person     |
+      | mitarbeiter-urinet | D_PERSONAL | variante=original&nr=1    | 302    |                | zugeordnete Person     |
+      | mitarbeiter-urinet | D_ANDERE   |                           | 404    | NICHT_GEFUNDEN | andere Person          |
+      | mitarbeiter-urinet | D_ANDERE   | variante=original&nr=1    | 404    | NICHT_GEFUNDEN | andere Person          |
+      | mitarbeiter-urinet | D_ANDERE   | variante=arbeitsfassung   | 404    | NICHT_GEFUNDEN | andere Person          |
+      | treuhaender-urinet  | D_ANDERE   |                           | 302    |                | Treuhänder             |
+      | treuhaender-urinet  | D_ANDERE   | variante=arbeitsfassung   | 302    |                | Treuhänder             |
+    Wenn «mitarbeiter-urinet» die Download-Adresse von «D_ANDERE» als JSON anfragt
+    Dann antwortet das Archiv mit 404 «NICHT_GEFUNDEN» ohne Adresse
+    Und das Zugriffsprotokoll von «urinet» enthält kein HERUNTERLADEN von «mitarbeiter-urinet» für «D_ANDERE»
+
+  @req-14.6 @infra-ablage-testaufraeumen
   Szenariogrundriss: Nur ein annehmbares, ausdrücklich genanntes JSON schaltet von der Umleitung auf JSON um
     Wenn «inhaber-urinet» die Datei von «D_NORMAL» mit Accept «<accept>» öffnet
     Dann <antwort>
@@ -70,6 +87,13 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
       | text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8       | leitet das Archiv auf eine höchstens 5 Minuten gültige Adresse um, die nicht zwischengespeichert wird   |
       | application/json;q=0, */*                                             | leitet das Archiv auf eine höchstens 5 Minuten gültige Adresse um, die nicht zwischengespeichert wird   |
       | application/json;q=0.5                                                | liefert das Archiv die höchstens 5 Minuten gültige Adresse als JSON, die nicht zwischengespeichert wird |
+
+  @req-14.6 @infra-ablage-testaufraeumen
+  Szenario: Die Download-Antwort setzt den vorgesehenen Typenschutz
+    Wenn «inhaber-urinet» die Datei von «D_NORMAL» öffnet
+    Dann leitet das Archiv auf eine höchstens 5 Minuten gültige Adresse um, die nicht zwischengespeichert wird
+    Und setzt die API-Antwort X-Content-Type-Options auf «nosniff»
+    Und die Adresse verlangt die Anzeige «attachment»
 
   @req-14.6 @req-14.5 @req-1.4 @req-9.1 @infra-ablage-testaufraeumen
   Szenario: Unsichtbare, fremde, verworfene und fehlende Dateien ergeben 404, falsche Angaben 400

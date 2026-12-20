@@ -84,6 +84,38 @@ Nachweis: Frontend-Build und App-Build für den Browser-Test waren erfolgreich.
 Die Wiederholungen belegen die Stabilität dieses Testpfads, nicht die Ursache der
 ursprünglichen Netzaktivität.
 
+## Nachtrag 17.12.2026: Offline-Einstieg nach #1476
+
+Im Dauerlauf fehlte einmal beim Klick der Link «Ohne Verbindung erfassen»;
+100 isolierte Wiederholungen waren erfolgreich. Die Ursache des einzelnen
+Fehlers ist nicht belegt.
+
+Die Startseite zeigt den Link nur ohne Anmeldung und bei `navigator.onLine =
+false`. Das gemeinsame Signal liest diesen Wert beim Start und aktualisiert ihn
+bei `online`- und `offline`-Ereignissen. Bei bestehender Anmeldung zeigt die
+Startseite stattdessen die Funktionen des Benutzers; bei Browserstatus online
+fehlt der Link auch dann, wenn einzelne Anfragen langsam sind oder scheitern.
+Auf einer anderen Route erscheint der Startseiten-Link nicht.
+
+Der Service Worker ist keine Bedingung für die Anzeige auf der bereits
+geladenen Startseite. Für einen Offline-Neustart muss die PWA aber zuvor
+installiert und kontrolliert sein und die benötigten App-Dateien im Cache
+haben. Fehlen diese Voraussetzungen oder scheitert das Laden beziehungsweise
+Starten der App, kann die Startseite mit dem Link ausbleiben. Auch eine
+verdeckte oder noch nicht fertig dargestellte Seite kann den Klick verhindern;
+welcher Zustand beim Fehler vorlag, ist nicht dokumentiert.
+
+Gezielt geprüft wurden eine angehaltene Registrierung mit simuliertem
+Offline-Ereignis auf der offenen Seite, ein echter Offline-Neustart nach
+vollständiger Installation und Kontrolle sowie langsame und abgebrochene
+Anfragen bei weiterhin als online gemeldetem Browser. Der Link erschien in
+den ersten beiden Fällen und blieb in den letzten beiden entsprechend dem
+Browserstatus aus. Zwei vorangehende Layout-Szenarien und das
+Offline-Erfassungsszenario liefen anschliessend ohne Wiederholung in Folge
+erfolgreich. Das bildet nicht den gesamten Dauerlauf oder alle Netzbedingungen
+nach; ein Produkt- oder Testfehler als Ursache des Einzelfalls ist damit nicht
+nachgewiesen. Am Offline-Verhalten wurde nichts geändert.
+
 ## Weitere Nachträge (25.11.2026)
 
 - **Hilfe-Leiste, PR #633:** Der frühere Timeout beim Klick auf «Mit Passkey

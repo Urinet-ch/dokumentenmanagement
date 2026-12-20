@@ -43,6 +43,27 @@ class FakeS3:
         return {}
 
 
+class InventarS3:
+    def __init__(self, versionen=None, uploads=None):
+        self.versionen = versionen or [{"IsTruncated": False}]
+        self.uploads = uploads or [{"IsTruncated": False}]
+        self.calls = []
+
+    def call(self, operation, *args):
+        self.calls.append((operation, args))
+        if operation == "get-bucket-versioning":
+            return {"Status": "Enabled"}
+        if operation == "get-object-lock-configuration":
+            return {"ObjectLockConfiguration": {"ObjectLockEnabled": "Enabled"}}
+        if operation == "get-bucket-policy":
+            return {"Policy": json.dumps(s3.policy_fuer("synthetic-bucket"))}
+        if operation == "list-object-versions":
+            return self.versionen[sum(op == operation for op, _ in self.calls) - 1]
+        if operation == "list-multipart-uploads":
+            return self.uploads[sum(op == operation for op, _ in self.calls) - 1]
+        raise AssertionError(f"Unerwartete S3-Aktion: {operation}")
+
+
 class FakeDocker:
     def __init__(self, outputs=None):
         self.outputs = outputs or {}
@@ -207,6 +228,80 @@ class WechselWerkzeugeTest(unittest.TestCase):
         self.assertTrue(s3.policy_schuetzt_bypass(policy, "synthetic-bucket"))
         self.assertFalse(s3.policy_schuetzt_bypass({"Statement": []}, "synthetic-bucket"))
 
+    def test_sr_b4_z1_policy(self):
+        policy = s3.policy_fuer("synthetic-bucket")
+        statement = policy["Statement"][0]
+        self.assertTrue(s3.policy_schuetzt_bypass(policy, "synthetic-bucket"))
+        for condition in (
+            {},
+            {"Bool": {"aws:SecureTransport": "true"}},
+            {"StringEquals": {"aws:PrincipalArn": "synthetic"}},
+            {"UnknownOperator": {"synthetic": "synthetic"}},
+        ):
+            with self.subTest(condition=condition):
+                regel = {**statement, "Condition": condition}
+                self.assertFalse(s3.policy_schuetzt_bypass({"Statement": [regel]}, "synthetic-bucket"))
+        for feld, wert in (
+            ("NotPrincipal", "*"),
+            ("NotAction", "s3:GetObject"),
+            ("Unbekannt", True),
+            ("Principal", {"AWS": "*", "Service": "synthetic"}),
+            ("Action", ["s3:BypassGovernanceRetention", {}]),
+            ("Resource", ["arn:aws:s3:::synthetic-bucket/*", {}]),
+            ("Resource", "arn:aws:s3:::synthetic-bucket/teil/*"),
+        ):
+            with self.subTest(feld=feld, wert=wert):
+                regel = {**statement, feld: wert}
+                self.assertFalse(s3.policy_schuetzt_bypass({"Statement": [regel]}, "synthetic-bucket"))
+        ohne_resource = {key: value for key, value in statement.items() if key != "Resource"}
+        self.assertFalse(s3.policy_schuetzt_bypass({"Statement": [ohne_resource]}, "synthetic-bucket"))
+        self.assertFalse(s3.policy_schuetzt_bypass({**policy, "Unbekannt": True}, "synthetic-bucket"))
+        self.assertTrue(s3.policy_schuetzt_bypass(
+            {"Statement": [{**statement, "Principal": {"AWS": "*"},
+                            "Action": ["S3:BypassGovernanceRetention"],
+                            "Resource": [statement["Resource"]]}]}, "synthetic-bucket"))
+
+    def test_sr_b4_z1_mehrere_regeln(self):
+        regel = s3.policy_fuer("synthetic-bucket")["Statement"][0]
+        andere = {**regel, "Condition": {"Bool": {"aws:SecureTransport": "true"}}}
+        teil = {**regel, "Resource": "arn:aws:s3:::synthetic-bucket/teil/*"}
+        for regeln in ([andere, regel], [regel, andere]):
+            with self.subTest(regeln=regeln):
+                self.assertTrue(s3.policy_schuetzt_bypass({"Statement": regeln}, "synthetic-bucket"))
+        for regeln in ([andere, teil], [teil, andere], [andere, {**regel, "Resource": "arn:aws:s3:::other/*"}]):
+            with self.subTest(regeln=regeln):
+                self.assertFalse(s3.policy_schuetzt_bypass({"Statement": regeln}, "synthetic-bucket"))
+
+    def test_sr_b4_z1_ergebnis(self):
+        class FakeBucketS3:
+            def __init__(self, policy):
+                self.policy = policy
+
+            def call(self, operation, *args):
+                if operation == "get-bucket-versioning":
+                    return {"Status": "Enabled"}
+                if operation == "get-object-lock-configuration":
+                    return {"ObjectLockConfiguration": {"ObjectLockEnabled": "Enabled"}}
+                if operation == "get-bucket-policy":
+                    return {"Policy": self.policy}
+                if operation == "list-object-versions":
+                    return {"Versions": [], "DeleteMarkers": [], "IsTruncated": False}
+                if operation == "list-multipart-uploads":
+                    return {"Uploads": [], "IsTruncated": False}
+                raise AssertionError(operation)
+
+        policy = s3.policy_fuer("synthetic-bucket")
+        ausgabe = io.StringIO()
+        with contextlib.redirect_stdout(ausgabe):
+            s3.produktiv_pruefen(FakeBucketS3(json.dumps(policy)), "synthetic-bucket")
+        self.assertIn("Wirksame Policy und Provider-Berechtigungen zusätzlich unabhängig bestätigen", ausgabe.getvalue())
+
+        policy["Statement"][0]["Condition"] = {"Bool": {"aws:SecureTransport": "true"}}
+        with self.assertRaisesRegex(WechselFehler, "nicht bestätigt.*unbedingte Deny-Regel"):
+            s3.produktiv_pruefen(FakeBucketS3(json.dumps(policy)), "synthetic-bucket")
+        with self.assertRaisesRegex(WechselFehler, "nicht bestätigt.*ungültig"):
+            s3.produktiv_pruefen(FakeBucketS3('{"Statement": [], "Statement": []}'), "synthetic-bucket")
+
     def test_produktiv_pruefung_blockiert_unerwartete_default_retention(self):
         class FakeBucketS3:
             def call(self, operation, *args):
@@ -343,6 +438,126 @@ class WechselWerkzeugeTest(unittest.TestCase):
 
         with self.assertRaisesRegex(WechselFehler, "nicht leer"):
             s3.produktiv_pruefen(NotEmpty(), "synthetic-bucket")
+
+    def test_bestand_zaehlen_paginiert_und_gibt_nur_zaehler_und_zeitpunkte_aus(self):
+        client = InventarS3(
+            versionen=[
+                {"Versions": [{"Key": "manifest/privat", "VersionId": "v1",
+                               "LastModified": "2026-12-01T10:00:00+02:00"}],
+                 "DeleteMarkers": [{"Key": "archiv/privat", "VersionId": "m1",
+                                    "LastModified": "2026-12-02T10:00:00Z"}],
+                 "IsTruncated": True, "NextKeyMarker": "marker", "NextVersionIdMarker": "v1"},
+                {"Versions": [
+                    {"Key": "eingang/privat", "VersionId": "v2", "LastModified": "2026-12-03T10:00:00Z"},
+                    {"Key": "sonst/privat", "VersionId": "v3", "LastModified": "2026-12-04T10:00:00Z"},
+                ], "IsTruncated": False},
+            ],
+            uploads=[
+                {"Uploads": [{"Key": "manifest/privat", "UploadId": "u1",
+                              "Initiated": "2026-12-05T10:00:00Z"}],
+                 "IsTruncated": True, "NextKeyMarker": "marker", "NextUploadIdMarker": "u1"},
+                {"Uploads": [{"Key": "archiv/privat", "UploadId": "u2",
+                              "Initiated": "2026-12-06T10:00:00Z"}], "IsTruncated": False},
+            ],
+        )
+        ausgabe = io.StringIO()
+        with contextlib.redirect_stdout(ausgabe):
+            self.assertFalse(s3.bestand_zaehlen(client, "synthetic-bucket"))
+        self.assertEqual(
+            "manifest/: Versionen=1, Löschmarken=0, Uploads=1, letzter Zeitpunkt (UTC)=2026-12-05T10:00:00Z\n"
+            "eingang/: Versionen=1, Löschmarken=0, Uploads=0, letzter Zeitpunkt (UTC)=2026-12-03T10:00:00Z\n"
+            "archiv/: Versionen=0, Löschmarken=1, Uploads=1, letzter Zeitpunkt (UTC)=2026-12-06T10:00:00Z\n"
+            "unbekannt: Versionen=1, Löschmarken=0, Uploads=0, letzter Zeitpunkt (UTC)=2026-12-04T10:00:00Z\n",
+            ausgabe.getvalue(),
+        )
+        self.assertEqual(
+            ["get-bucket-versioning", "get-object-lock-configuration", "get-bucket-policy",
+             "list-object-versions", "list-object-versions", "list-multipart-uploads", "list-multipart-uploads"],
+            [op for op, _ in client.calls],
+        )
+        self.assertIn("--version-id-marker", client.calls[4][1])
+        self.assertIn("--upload-id-marker", client.calls[6][1])
+        self.assertNotIn("privat", ausgabe.getvalue())
+
+    def test_bestand_exitcodes_und_lesegrenze(self):
+        manifest = {"Key": "manifest/privat", "VersionId": "v", "LastModified": "2026-12-01T10:00:00Z"}
+        optionen = ["bestand-zaehlen", "--zugangsdaten-datei", "x", "--endpoint-datei", "x",
+                    "--region", "test", "--bucket", "synthetic-bucket"]
+        faelle = [
+            (InventarS3(), 0),
+            (InventarS3(versionen=[{"Versions": [manifest], "IsTruncated": False}]), 0),
+            (InventarS3(versionen=[{"Versions": [{**manifest, "Key": "eingang/x"}],
+                                     "IsTruncated": False}]), 3),
+            (InventarS3(versionen=[{"Versions": [{**manifest, "Key": "archiv/x"}],
+                                     "IsTruncated": False}]), 3),
+            (InventarS3(versionen=[{"Versions": [{**manifest, "Key": "fremd/x"}],
+                                     "IsTruncated": False}]), 3),
+            (InventarS3(versionen=[{"DeleteMarkers": [manifest], "IsTruncated": False}]), 3),
+            (InventarS3(uploads=[{"Uploads": [{"Key": "manifest/x", "UploadId": "u",
+                                               "Initiated": "2026-12-01T10:00:00Z"}],
+                                  "IsTruncated": False}]), 3),
+        ]
+        for client, erwartet in faelle:
+            with self.subTest(erwartet=erwartet), patch("tools.wechsel.s3.neue_s3", return_value=client), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                if erwartet:
+                    with self.assertRaises(SystemExit) as fehler:
+                        s3.main(optionen)
+                    self.assertEqual(erwartet, fehler.exception.code)
+                else:
+                    self.assertIsNone(s3.main(optionen))
+                self.assertTrue(all(op in s3.LesendesS3.ERLAUBTE_AKTIONEN for op, _ in client.calls))
+        with self.assertRaisesRegex(WechselFehler, "nicht erlaubt"):
+            s3.LesendesS3(InventarS3()).call("delete-objects")
+
+    def test_bestand_verweigert_unvollstaendige_antworten_und_ungueltigen_schutz(self):
+        manifest = {"Key": "manifest/privat", "VersionId": "v", "LastModified": "2026-12-01T10:00:00Z"}
+        seiten = [
+            {"Versions": [manifest]},
+            {"Versions": [{**manifest, "LastModified": "unbekannt"}], "IsTruncated": False},
+            {"Versions": [{**manifest, "LastModified": "2026-12-01T10:00:00"}], "IsTruncated": False},
+            {"Versions": [manifest], "IsTruncated": True, "NextKeyMarker": "marker"},
+        ]
+        for seite in seiten:
+            with self.subTest(seite=seite), contextlib.redirect_stdout(io.StringIO()) as ausgabe:
+                with self.assertRaises(WechselFehler):
+                    s3.bestand_zaehlen(InventarS3(versionen=[seite]), "synthetic-bucket")
+                self.assertEqual("", ausgabe.getvalue())
+        class UngueltigerSchutz(InventarS3):
+            def call(self, operation, *args):
+                if operation == "get-bucket-versioning":
+                    return {"Status": "Suspended"}
+                return super().call(operation, *args)
+        with self.assertRaisesRegex(WechselFehler, "Versionierung"):
+            s3.bestand_zaehlen(UngueltigerSchutz(), "synthetic-bucket")
+        for uploads in (
+            {"Uploads": [{"Key": "manifest/x", "UploadId": "u"}], "IsTruncated": False},
+            {"IsTruncated": True, "NextKeyMarker": "marker", "NextUploadIdMarker": ""},
+        ):
+            with self.subTest(uploads=uploads), contextlib.redirect_stdout(io.StringIO()) as ausgabe:
+                with self.assertRaises(WechselFehler):
+                    s3.bestand_zaehlen(InventarS3(uploads=[uploads]), "synthetic-bucket")
+                self.assertEqual("", ausgabe.getvalue())
+        class UngueltigePolicy(InventarS3):
+            def call(self, operation, *args):
+                if operation == "get-bucket-policy":
+                    return {"Policy": '{"Statement":[]}'}
+                return super().call(operation, *args)
+        with self.assertRaisesRegex(WechselFehler, "Deny-Regel"):
+            s3.bestand_zaehlen(UngueltigePolicy(), "synthetic-bucket")
+        class UngueltigesLock(InventarS3):
+            def call(self, operation, *args):
+                if operation == "get-object-lock-configuration":
+                    return {"ObjectLockConfiguration": {"ObjectLockEnabled": "Disabled"}}
+                return super().call(operation, *args)
+        with self.assertRaisesRegex(WechselFehler, "Object Lock"):
+            s3.bestand_zaehlen(UngueltigesLock(), "synthetic-bucket")
+        class FehlerS3:
+            def call(self, operation, *args):
+                raise WechselFehler("privater Schlüssel oder Zugangsdaten")
+        with self.assertRaises(WechselFehler) as fehler:
+            s3.bestand_zaehlen(FehlerS3(), "synthetic-bucket")
+        self.assertNotIn("privater", str(fehler.exception))
 
     def test_unvollstaendige_multipart_uploads_werden_abgebrochen(self):
         class MultipartS3(FakeS3):

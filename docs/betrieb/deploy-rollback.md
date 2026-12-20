@@ -31,6 +31,9 @@ Die tatsächliche Rollback-Dauer ist **nicht geprüft**. Das Skript begrenzt
 Sperrwartezeit und weitere Schritte kommen hinzu, und ein Timeout bedeutet
 keinen erfolgreichen Rollback.
 
+Die schrittweise Einordnung der Rückwege und Datenverlust-Risiken für den
+Wechsel am 17./18.12. steht in [Rückweg beim Wechsel](./rueckweg-wechsel.md).
+
 ## Deploy an der Migration gescheitert
 
 Im Deploy-Workflow auf die Fehlermeldung zum Dienst `migration` achten. Die API
@@ -64,6 +67,11 @@ gh run rerun <lauf-id>
 GitHub erlaubt die Wiederholung nur bis 30 Tage nach dem ursprünglichen Lauf
 ([GitHub-Dokumentation](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)).
 Ist diese Frist abgelaufen, kann dieser Lauf nicht mehr erneut ausgeführt werden.
+
+Immer den ganzen Lauf wiederholen, nicht nur den Job «Deploy Stufe A»: Das Artefakt mit den Images gilt nur einen Tag.
+Ein Lauf wiederholt die Workflow-Datei seines Commits. Läufe vor der Trennung von Bauen und Ausliefern
+(Spec 13, 42.6) lesen die Betriebswerte noch als Repo-Variablen und laufen ohne diese nicht mehr; für einen solchen
+Stand stattdessen einen Revert-PR auf `main` mergen und neu deployen.
 
 Das ist kein Datenbank-Rollback. Hat der fehlgeschlagene Lauf die Datenbank
 bereits verändert oder eine Migration teilweise ausgeführt, zuerst den
@@ -101,6 +109,38 @@ das nach der ersten Nutzung:
 
 Kehrt das neuere Image zurück, übernimmt es den Stand wieder; Uploads aus der
 Zwischenzeit bleiben ohne Quelllauf.
+
+### Rückfall vor den Probelauf-Eingangskorb
+
+Vor dem Image-Rollback alle Probeläufe beenden und laufende Aufrufe und
+ausstehende Aufträge abarbeiten oder sicher beenden. Sicherstellen, dass keine
+neuen Probevorschläge entstehen. Die benötigten Nachweise geschützt ausserhalb
+des Repos sichern.
+Die Ausgabe von `auswerten --json` vor dem Bereinigen sichern, da sie danach keinen gültigen Abnahmenachweis mehr liefert.
+Die Bereinigung in einem Wartungsfenster ohne gleichzeitige Bestätigungen ausführen.
+
+Mit dem aktuellen Image das folgende Betreiberkommando **für jeden betroffenen
+Mandanten** ausführen. `<code>` durch dessen Mandantencode ersetzen; das
+Kommando zeigt zur Kontrolle auch das zugehörige Schema `m_<code>` mit
+Unterstrichen statt Bindestrichen an. Der Betriebsweg für den kurzlebigen
+Dienst `api` steht im [README](../../README.md) unter «Admin-Kommandos auf der
+VPS». Ohne Option zählt das Kommando nur:
+
+```sh
+archiv mandant ki-probelauf bereinigen <code>
+archiv mandant ki-probelauf bereinigen <code> --ausfuehren
+archiv mandant ki-probelauf bereinigen <code>
+```
+
+Die erste Ausgabe und das Schema prüfen, dann erst `--ausfuehren` aufrufen.
+Die letzte Ausgabe muss für jeden Mandanten `Trockenlauf, gefunden 0
+Probevorschläge` melden. Bei Fehler oder einer anderen Anzahl den Rückfall
+nicht fortsetzen. Das Kommando entfernt nur `ki_vorschlag` mit dem Schlüssel
+`probeLauf`; reguläre Vorschläge, Bewertungen, Laufdaten und Ereignisse bleiben.
+Danach kann das Image über den Deploy-Rückfall gewechselt werden. Das Schema
+bleibt dabei unverändert; ein Image-Rollback führt keinen Liquibase-Rollback aus.
+Ein zusätzlicher Rollback von Changeset `229` entfernt Laufdaten und Bewertungen und gehört nicht zu diesem Ablauf;
+die Annahmen aus Changeset `240` bleiben erhalten.
 
 ## Prüfung danach
 

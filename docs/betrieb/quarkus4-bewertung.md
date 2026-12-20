@@ -70,8 +70,8 @@ Schlüssel sind bei der eigentlichen Migration vollständig gegen den Leitfaden 
 
 **Nicht gemessen:** Der Backend-Versuch scheiterte vor einem Quarkus-Start; es gibt
 deshalb weder RSS noch Startzeit für Quarkus 4 und keinen belastbaren Vergleich.
-Das aktuelle Plattformbudget von 2400 MiB / 1.7 CPU (API 1024 MiB, Entscheid
-Fabian #1202 vom 11.12.2026) ist damit nicht nachgewiesen. Die ältere
+Das aktuelle Plattformbudget von 3040 MiB / 1.7 CPU (API 1024 MiB, Entscheid
+Fabian 12.12.2026; zuvor 2400 MiB nach #1202) ist damit nicht nachgewiesen. Die ältere
 Bewertung bezog sich auf das damalige Budget von 2048 MiB.
 Vor einer Übernahme sind ein vergleichbarer Start unter 3.40 und 4.x, RSS und
 Container-Gesamtspeicher einschliesslich aller Dienste sowie ein Lastlauf unter

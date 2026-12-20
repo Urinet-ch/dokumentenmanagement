@@ -37,6 +37,11 @@ diesem Foto-Messweg.
 
 ## Befehlsfolge für Fabian
 
+Start-, Stopp- und Migrationsschritte für das Messprojekt gelten ausschliesslich
+für dieses isolierte Projekt. Der Archiv-Stack ruht während der Messung;
+sein Anhalten und Wiederanlauf erfolgen separat über den freigegebenen
+Betriebsweg. Bei unklarer Projektzuordnung Messung abbrechen.
+
 Die folgenden Platzhalter vor der Ausführung ausserhalb des Repos ersetzen.
 Shell-Befehle laufen nur im jeweils freigegebenen Betriebsweg bzw. im internen
 Lastclient; sie sind **keine** Aufforderung zu einem manuellen Deploy auf der VPS.
@@ -52,12 +57,12 @@ Datei einen neuen geschützten Pfad verwenden.
    Archiv-Stack und alle eigenen Hilfsprozesse einrechnen, Health der anderen
    Apps und `MemTotal` festhalten. Den einmaligen Migrationsdienst in Compose und dessen Speicherlimit prüfen; er
    erhält 1024 MiB / 0.2 CPU und läuft nicht gleichzeitig mit der API. Das Budget umfasst alle aktiven Dienste
-   einschliesslich `sftp` und Werkzeug-Dienst; der Deckel beträgt 2400 MiB / 1.7 CPU:
+   einschliesslich `sftp` und Werkzeug-Dienst; der Deckel beträgt 3040 MiB / 1.7 CPU:
 
    ```sh
    docker compose -p archiv-last -f '<mess-compose>' config --quiet
    docker compose -p archiv-last -f '<mess-compose>' config --format json \
-     | python3 .github/scripts/pruefe-speicherbudget.py 2400 1.7
+     | python3 .github/scripts/pruefe-speicherbudget.py 3040 1.7
    ```
 
    Die Compose-Konfiguration muss alle aktiven Dienste einschliesslich
@@ -108,10 +113,10 @@ Datei einen neuen geschützten Pfad verwenden.
    export ARCHIV_TOKEN_DATEI='<token-datei-der-rolle>'
    python3 tools/last/suche.py --url '<interne-api-url>' --modus volltext \
      --anzahl 20 --parallel 4 --json
-   curl -fsS '<interne-api-url>/q/metrics' > '<neues-vorher.prom>'
+   docker compose -p archiv-last -f '<mess-compose>' exec -T api bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r status <&3; [[ $status == *" 200 "* ]] || exit 1; while IFS= read -r zeile <&3 && [[ $zeile != $'\''\r'\'' ]]; do :; done; cat <&3' > '<neues-vorher.prom>'
    python3 tools/last/suche.py --url '<interne-api-url>' --modus volltext \
      --anzahl 500 --parallel 4 --ohne-bestandsabfrage --json
-   curl -fsS '<interne-api-url>/q/metrics' > '<neues-nachher.prom>'
+   docker compose -p archiv-last -f '<mess-compose>' exec -T api bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r status <&3; [[ $status == *" 200 "* ]] || exit 1; while IFS= read -r zeile <&3 && [[ $zeile != $'\''\r'\'' ]]; do :; done; cat <&3' > '<neues-nachher.prom>'
    python3 tools/last/serverauswertung.py suche '<neues-vorher.prom>' \
      '<neues-nachher.prom>' --fenster-s '<gemessene-sekunden>'
    ```
@@ -149,9 +154,8 @@ Datei einen neuen geschützten Pfad verwenden.
 Diese Vorbereitung ändert weder den Produktions-Workflow noch das Infra-Repo.
 `docs/betrieb/messprojekt-workflow.diff` ist ein **nicht angewendeter Vorschlag**
 für den aktuellen Workflow und **nicht einsatzbereit**. Er muss im separaten
-Workflow-PR vervollständigt werden. Das Messziel ist
-im Vorschlag absichtlich gesperrt; die Secret-Auswahl darunter verwendet noch
-Produktionsnamen und muss auf getrennte `LAST_*`-Namen umgebaut werden. Auch
+Workflow-PR vervollständigt werden. Das Messziel ist im Vorschlag absichtlich
+gesperrt; getrennte `LAST_*`-Zugänge sind noch einzubinden. Auch
 Stopp und gegenseitiger Ausschluss sind im bestehenden Forced Command nicht
 implementiert. Der Diff darf weder als fertiger Deploy noch durch Entfernen der
 Sperre verwendet werden. Das Messziel darf erst verwendet werden, nachdem
@@ -164,8 +168,8 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      manuelles Ziel `messprojekt`; Produktions-Deploys und Release-Tags müssen
      weiterhin ausschliesslich `deploy/infomaniak/compose.yml` und `archiv`
      verwenden.
-   - In GitHub Actions die Umgebungen `production` und `messprojekt`
-     einrichten. `messprojekt` verlangt einen manuellen Reviewer; `production`
+   - In GitHub Actions die bestehende Umgebung `produktion` beibehalten und
+     `messprojekt` einrichten. `messprojekt` verlangt einen manuellen Reviewer; `produktion`
      erhält keine neue Freigabesperre, damit bestehende Deploys unverändert
      bleiben. Produktions-Secrets bleiben unverändert an ihrem bisherigen
      Ort; sie dürfen für das Messprojekt weder verschoben noch gelöscht werden.
@@ -178,14 +182,15 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      `LAST_ARCHIV_DB_APP`, `LAST_KEYCLOAK_DB`, `LAST_KEYCLOAK_ADMIN`,
      `LAST_S3_APP_ZUGANG_ID`, `LAST_S3_APP_ZUGANG_GEHEIMNIS`,
      `LAST_ARCHIV_MANIFEST_KEY`, `LAST_ARCHIV_DATA_KEY`, `LAST_NAMENSSPERRE_SALZ`,
-     `LAST_ARCHIV_API_TOKEN_PEPPER` und `LAST_KEYCLOAK_VERWALTUNG_SECRET` befüllen.
+     `LAST_ARCHIV_API_TOKEN_PEPPER`, `LAST_KEYCLOAK_VERWALTUNG_SECRET`,
+     `LAST_ARCHIV_SFTP_HOSTKEY` und `LAST_ARCHIV_SFTP_SCHLUESSEL` befüllen.
      Der Pepper muss den Anforderungen der Startprüfung entsprechen. Ein neues Schlüsselpaar nur
      für `archiv-last` erzeugen, den öffentlichen Teil als
      `deploy-keys/archiv-last.pub` im Infra-Repo einrichten und `einrichten.sh`
      ausführen; den privaten Teil nur als `LAST_INFOMANIAK_SSH_KEY` im
      Messprojekt hinterlegen. Ein Schlüssel ist an genau eine App gebunden.
      `LAST_KEYCLOAK_SMTP_PASSWORT` darf leer sein. Nicht benötigte Secrets
-     (KI, SFTP, Google-Anmeldung und Benachrichtigungen) in `messprojekt`
+     (KI, Google-Anmeldung und Benachrichtigungen) in `messprojekt`
      leer lassen. Die S3-Zugangsdaten dürfen ausschliesslich den Mess-Bucket
      erreichen. Keine Produktions-Secrets für Messdaten wiederverwenden.
    - Die Umgebungsvariablen `INFOMANIAK_KNOWN_HOSTS` und
@@ -196,11 +201,9 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      Reviewer-Freigabe für das Messziel blockiert dadurch auch Deploys des
      Archivs; sie ersetzt keine serverseitige Sperre während des Messfensters.
      Vor der Freigabe den Ablauf für dringende Produktions-Deploys festlegen.
-   - Das Mess-Compose ohne SFTP benötigt 2304 MiB / 1.6 CPU. Für den Nachweis
-     braucht es die vollständige Stufe-B-Konfiguration mit SFTP (zusammen
-     2400 MiB / 1.7 CPU) und einen separaten Migrationsdienst, der nicht
-     gleichzeitig mit der API läuft. Die Vorlage enthält beide noch nicht;
-     vor Freigabe ergänzen und die tatsächliche Konfiguration prüfen.
+   - Das Mess-Compose enthält SFTP und den separaten Migrationsdienst. Seine
+     gleichzeitige Spitze beträgt 3040 MiB / 1.7 CPU; Migration und API dürfen
+     nicht gleichzeitig laufen. Die tatsächliche Konfiguration vor Freigabe prüfen.
    - Der Workflow muss das Werkzeug-Image bauen, ins Mess-Bundle aufnehmen und
      wie die übrigen Images über die `LAST_*_IMAGE`-Variablen der Vorlage
      bereitstellen. Der Vorschlag ist dafür noch anzupassen. Die unveränderte
@@ -230,7 +233,7 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
 2. Änderungen im Infra-Repo der VPS durch Fabian:
    - Die generische Compose-Policy nicht lockern: Die Vorlage muss sie mit
      eigenen Image-Tags, Secret-Dateien, Volumes und Netzen erfüllen; dies nach
-     der Ergänzung des Werkzeug-Dienstes erneut prüfen. Den Forced Command
+     der Ergänzung des Messprojekts erneut prüfen. Den Forced Command
      nur um die für den sicheren Messbetrieb nötigen, eng begrenzten Funktionen
      ergänzen und testen. Keine generische Shell und keinen Zugriff des
      Messschlüssels auf das Produktionsprojekt erlauben.
@@ -271,17 +274,15 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
 
 `deploy/last/compose.yml` definiert `archiv-last` ohne veröffentlichte Ports,
 ohne Traefik und ohne externe oder produktive Volumes. `db` und `kc` bleiben
-im projektspezifischen internen Netz, nur `api` besitzt einen eigenen Ausgang
+im projektspezifischen internen Netz, `api` und `migration` besitzen einen eigenen Ausgang
 zu Infomaniak. API und Worker teilen einen Container, Parallelität 1.
 Die API benötigt den getrennten Werkzeug-Dienst für OCR; beide teilen nur das
 OCR-Arbeitsvolume und ein internes Netz. Limits nach Req 16.30:
 API 1024 MiB/0.2 CPU, Keycloak 640 MiB/0.6 CPU,
-DB 256 MiB/0.3 CPU, `werkzeuge` 384 MiB/0.5 CPU und `sftp` 96 MiB/0.1 CPU;
-zusammen höchstens 2400 MiB/1.7 CPU. Die Migration erhält separat 1024 MiB/
-0.2 CPU und läuft nacheinander statt gleichzeitig mit der API. Der Messaufbau
-muss alle aktiven Dienste einschliesslich `werkzeuge` und `sftp` enthalten;
-kein Zusatzbudget für Hilfscontainer. Die aktuelle Vorlage enthält weder
-`sftp` noch einen separaten Migrationsdienst und ist vor dem Messlauf zu ergänzen.
+DB 256 MiB/0.3 CPU, `werkzeuge` 1024 MiB/0.5 CPU und `sftp` 96 MiB/0.1 CPU;
+zusammen höchstens 3040 MiB/1.7 CPU (Entscheid Fabian 12.12.2026). Die Migration
+erhält separat 1024 MiB/0.2 CPU und läuft nacheinander statt gleichzeitig mit
+der API. Es gibt kein Zusatzbudget für Hilfscontainer.
 
 Mandant `last` wird aus `seed/last/konfiguration.json` provisioniert, Bucket
 `urinet-archiv-a-last` aus `LAST_BUCKET_PRAEFIX=urinet-archiv-a-` plus Mandant
@@ -299,7 +300,7 @@ Vorbereitung durch Fabian im freigegebenen Betriebsweg:
    anderen Apps prüfen. Projekte, Volumes und Bucket dürfen noch nicht bestehen.
 2. Im geschützten Mess-Bundle ausserhalb des Repos Variablen setzen:
    `LAST_S3_ENDPOINT`, `LAST_S3_REGION`, `LAST_BUCKET_PRAEFIX`,
-   `LAST_SECRETS` und die vier `LAST_*_IMAGE`-Variablen mit freigegebenen
+   `LAST_SECRETS` und die fünf `LAST_*_IMAGE`-Variablen mit freigegebenen
    Image-Digests.
    Secrets nur als einzelne Dateien, niemals Werte in Umgebungsvariablen.
    Eigene Mess-Zugänge, Datenbankpasswörter und SCRAM-Verifier; S3-Zugang nur
@@ -313,7 +314,7 @@ Vorbereitung durch Fabian im freigegebenen Betriebsweg:
 4. Der separate Migrationsdienst migriert `public` und bestehende aktive
    Mandantenschemas vor dem Start der API. `archiv mandant anlegen last`
    benötigt ein kurzlebiges Kommando mit Eigentümerzugang; keine zweite JVM im
-   laufenden API-Container starten. Die Vorlage muss dafür erst angepasst werden.
+   laufenden API-Container starten.
    Bucket und aktive Mandanten unabhängig prüfen: ausschliesslich `last` und
    `urinet-archiv-a-last`. Das Init des leeren DB-Volumes legt nur Messdatenbanken an.
 5. Im eigenen Keycloak ausschliesslich synthetische Benutzer anlegen:
@@ -376,8 +377,8 @@ Standard ausserhalb des Messprojekts bleibt aus.
 Das URI-Tag ist relativ zu `quarkus.rest.path=/api/v1`, nicht die vollständige
 HTTP-Adresse. Vor dem Messblock prüfen, ob der Timer mit den Grenzen erscheint.
 
-Nach dem Aufwärmen und unmittelbar nach jedem einzelnen Lastblock intern
-`GET http://api:8080/q/metrics` speichern (neue Dateien, Rechte 600).
+Nach dem Aufwärmen und unmittelbar nach jedem einzelnen Lastblock Kennzahlen wie oben
+im API-Container speichern (neue Dateien, Rechte 600).
 Zwischen den beiden Abrufen keine fremden Uploads oder Suchen. Methoden und
 HTTP-Status trennt die Auswertung. Der Timer kann auch Empfang/Framework-Anteile
 enthalten: Eine erfolgreiche Grenzprüfung ist konservativ; ein verfehlter Wert
@@ -496,7 +497,7 @@ die reine KI-Stub-Konfiguration belegt diese nicht.
 
 Vor und während jeder Phase Limits, verfügbaren Hostspeicher, Speicherabbrüche
 auf der VPS und Health anderer Apps unabhängig prüfen. Überschreitung von
-2400 MiB / 1.7 CPU (Entscheid Fabian 11.12.2026), nicht manuell verursachter OOM oder kranke andere App:
+3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026), nicht manuell verursachter OOM oder kranke andere App:
 Req 16.18, Messlast stoppen, Archiv angehalten lassen, Fabian informieren.
 Wechsel erst nach seinem Entscheid über Budget/Plattform. Manuell verursachten
 OOM mit Datum dokumentieren. Ungeklärte Health/Isolation: keine weitere Last.
@@ -509,13 +510,13 @@ KI-Modus, Warm-up, Messfenster, OCR-Überlappung, p95/Grenzbuckets, Durchsatz,
 Fehler, Abbrüche und Bildweg. Rohdaten geschützt ausserhalb des Repos.
 
 Nach Messende im freigegebenen Betriebsweg nur `archiv-last` stoppen und seine
-Container entfernen. Aufräumen der eigenen Volumes `archiv-last_daten`,
-`archiv-last_arbeit`, `archiv-last_ocr_arbeit` und projektspezifischen Netze anhand vorher geprüfter
+Container entfernen. Aufräumen der eigenen Volumes `archiv_last_daten`,
+`archiv_last_arbeit`, `archiv_last_ocr_arbeit`, `archiv_last_eingang` und
+projektspezifischen Netze anhand vorher geprüfter
 Zuordnung; keine Wildcards, kein Docker-Prune. Mess-Bucket frühestens einen
 Tag nach letztem Upload von allen Versionen leeren und löschen, ohne
 Bypass-Header und ohne Verkürzen der Sperren. Mess-Secrets und Tokens sicher
-verwerfen; normalen Archiv-Stack im Betriebsweg wieder starten, Health und
-andere Apps prüfen. Rückbau im Messbericht bestätigen.
+verwerfen. Rückbau im Messbericht bestätigen.
 
 Tests ohne VPS:
 `python3 -m unittest discover -s tools/last -p 'test_*.py'`.

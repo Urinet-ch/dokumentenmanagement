@@ -74,7 +74,7 @@ Funktionalität: Asynchrone PDF-Mappe
 
   @req-6.5 @req-8.2 @req-8.3 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
   @infra-steuermappe-freigabe-test
-  Szenario: Die aktuelle Dokumentsicht gilt auch für eine fertige PDF-Mappe
+  Szenario: Die aktuelle Dokumentsicht gilt bei Status und Download einer fertigen PDF-Mappe
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Und der Inhaber hat dem Treuhänder das isolierte Steuerjahr freigegeben
     Und die Bestätigung eines Dokuments der fertigen Mappe wird zurückgesetzt
@@ -85,20 +85,20 @@ Funktionalität: Asynchrone PDF-Mappe
     Dann erhält der Inhaber die Mappe mit der Quelle
 
   @req-6.5 @req-8.3 @infra-steuermappe-freigabe-test
-  Szenario: Treuhänder ohne Jahresfreigabe kann die Mappe nicht nutzen
+  Szenario: Treuhänder ohne Jahresfreigabe erhält bei Status und Download 404
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Wenn der Treuhänder ohne gültige Jahresfreigabe die Mappe anfordert und abfragt
-    Dann werden alle Mappe-Zugriffe mit 403 und VERWEIGERT abgewiesen
+    Dann werden alle Mappe-Zugriffe mit VERWEIGERT abgewiesen
 
   @req-6.5 @req-8.3 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten @infra-steuermappe-freigabe-test
   Szenario: Widerrufene Jahresfreigabe sperrt die Mappe und wird protokolliert
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Und der Inhaber hat die Jahresfreigabe für das isolierte Steuerjahr widerrufen
     Wenn der Treuhänder ohne gültige Jahresfreigabe die Mappe anfordert und abfragt
-    Dann werden alle Mappe-Zugriffe mit 403 und VERWEIGERT abgewiesen
+    Dann werden alle Mappe-Zugriffe mit VERWEIGERT abgewiesen
 
   @req-6.5 @infra-steuermappe-freigabe-test
-  Szenario: Mitarbeiter und Geschäftsstelle sind für Mappen gesperrt
+  Szenario: Mitarbeiter und Geschäftsstelle erhalten für bekannte und unbekannte Mappen 403
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Dann sind Anforderung, Status und Download für die anderen Rollen verboten
 

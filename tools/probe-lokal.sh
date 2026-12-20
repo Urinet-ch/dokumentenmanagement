@@ -3,6 +3,7 @@ set -euo pipefail
 umask 077
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+source "$repo_root/tools/restore_uebung_rechte.sh"
 override_file="$repo_root/tools/probe-lokal.override.yml"
 temp=$(mktemp -d "$repo_root/.archiv-probe-lokal.XXXXXX")
 chmod 700 "$temp"
@@ -73,7 +74,7 @@ aufräumen() {
       fi
     done < "$temp/eigene-images"
   fi
-  if ! rm -rf -- "$temp"; then
+  if ! restore_verzeichnisse_schreibbar "$temp" || ! rm -rf -- "$temp"; then
     printf 'Temporäre Restore-Probe-Daten konnten nicht entfernt werden.\n' >&2
     status=3
   fi
@@ -84,19 +85,11 @@ trap aufräumen EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-for programm in bash docker git mvn java age age-keygen openssl python3 curl tar; do
+for programm in bash docker mvn java age age-keygen openssl python3 curl tar; do
   voraussetzung "$programm"
 done
 docker info >/dev/null 2>&1 || {
   printf 'Docker ist nicht verfügbar.\n' >&2
-  exit 2
-}
-git -C "$repo_root" rev-parse --verify "pr-897^{commit}" >/dev/null 2>&1 || {
-  printf 'Der lokale Nur-Lese-Ref pr-897 fehlt; zuerst git fetch origin pull/897/head:pr-897 ausführen.\n' >&2
-  exit 2
-}
-pr_ref=$(git -C "$repo_root" rev-parse --verify "pr-897^{commit}") || {
-  printf 'Der lokale Nur-Lese-Ref pr-897 konnte nicht ermittelt werden.\n' >&2
   exit 2
 }
 [[ -f $override_file ]] || {
@@ -104,34 +97,46 @@ pr_ref=$(git -C "$repo_root" rev-parse --verify "pr-897^{commit}") || {
   exit 2
 }
 
-mkdir -p "$fixture_root/secrets" "$fixture_root/sammlung" "$temp/logs" "$temp/metrics"
-archive_source="$temp/pr-897"
-mkdir -p "$archive_source"
-git -C "$repo_root" archive --format=tar "$pr_ref" backend deploy/probe/compose.yml docs/manifest-schluessel.pub.pem \
-  deploy/infomaniak/sftp deploy/infomaniak/keycloak deploy/keycloak/realm-export.json \
-  tools/drive_import tools/wissen_paket \
-  | tar -xpf - -C "$archive_source"
+mkdir -p "$fixture_root/secrets" "$temp/logs" "$temp/metrics"
 main_compose_file="$repo_root/deploy/probe/compose.yml"
 export ARCHIV_PROBE_LOCAL_ROOT=$fixture_root
 export ARCHIV_RESTORE_PROBE_EXPORT_DIR=$fixture_root
 export TMPDIR="$temp/fixture-tmp"
 mkdir -p "$TMPDIR"
 
-export ARCHIV_PROBE_API_IMAGE="archiv:probe-api-$lauf"
-export ARCHIV_PROBE_KEYCLOAK_IMAGE="archiv:probe-kc-$lauf"
+export ARCHIV_RESTORE_UEBUNG_PROJEKT=$lauf
+export ARCHIV_PROBE_API_IMAGE="archiv:restore-roundtrip-$lauf"
+export ARCHIV_PROBE_KEYCLOAK_IMAGE="archiv:restore-roundtrip-kc-$lauf"
 export ARCHIV_PROBE_DB_IMAGE="archiv:probe-db-$lauf"
-alt_image="archiv:probe-alt-$lauf"
-alt_kc_image="archiv:probe-alt-kc-$lauf"
-for image in "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" "$alt_image" "$alt_kc_image"; do
+for image in "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE"; do
   if docker image inspect "$image" >/dev/null 2>&1; then
     printf 'Image-Tag ist bereits belegt und bleibt unverändert: %s\n' "$image" >&2
     exit 2
   fi
 done
-printf '%s\n' "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" "$alt_image" "$alt_kc_image" \
+printf '%s\n' "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" \
   > "$temp/eigene-images"
 export ARCHIV_RESTORE_PROBE_API_IMAGE=$ARCHIV_PROBE_API_IMAGE
 export ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE=$ARCHIV_PROBE_KEYCLOAK_IMAGE
+
+if ! quellstufe=$(COMPOSE_PROJECT_NAME="archiv-probe-lokal-$lauf-config" \
+  docker compose --file "$main_compose_file" --file "$override_file" config --format json \
+  | python3 -c '
+import json
+import sys
+
+services = json.load(sys.stdin)["services"]
+restore = services["restore"]["environment"]["ARCHIV_RESTORE_QUELLSTUFE"]
+vorbereitung = services["restore-vorbereitung"]["environment"]["ARCHIV_RESTORE_QUELLSTUFE"]
+if restore not in ("A", "B") or restore != vorbereitung:
+    sys.exit("Quellstufe der Probe ist ungültig oder uneinheitlich.")
+print(restore)
+'); then
+  printf 'Quellstufe der Probe-Compose konnte nicht bestimmt werden.\n' >&2
+  exit 2
+fi
+export ARCHIV_RESTORE_UEBUNG_QUELLSTUFE=$quellstufe
+printf 'Synthetische Sammlung für Quellstufe %s.\n' "$quellstufe"
 
 for name in archiv_db_app archiv_db_owner archiv_db_postgres archiv_api_token_pepper keycloak_db; do
   openssl rand -hex 32 > "$fixture_root/secrets/$name"
@@ -176,7 +181,7 @@ if ARCHIV_RESTORE_PROBE_EXPORT_DIR="$fixture_root" \
 else
   code=$?
   printf 'Synthetische Restore-Sammlung konnte nicht erzeugt werden (Exit %s).\n' "$code" >&2
-  grep -E '^(FEHLER|BUILD FAILURE|\[ERROR\])' "$temp/logs/fixture.log" | tail -n 8 >&2 || true
+  grep -E '^(FEHLER|NICHT BESTANDEN|BUILD FAILURE|\[ERROR\])' "$temp/logs/fixture.log" | tail -n 8 >&2 || true
   exit 3
 fi
 runtime_admin="$temp/runtime-admin"
@@ -229,7 +234,7 @@ preflight_project_resources() {
     printf 'Compose-Projekt ist bereits belegt: %s\n' "$project" >&2
     return 2
   fi
-  for volume in "$project-daten" "$project-arbeit"; do
+  for volume in "$project-daten" "$project-arbeit" "$project-restore-sammlung"; do
     if docker volume inspect "$volume" >/dev/null 2>&1; then
       printf 'Wegwerf-Volume besteht bereits und wird nicht angerührt: %s\n' "$volume" >&2
       return 2
@@ -257,7 +262,7 @@ start_minio() {
     --memory 128m --cpus 0.1 --tmpfs /tmp/daten \
     --publish 127.0.0.1::9000 \
     --env "MINIO_ROOT_USER=$minio_id" --env "MINIO_ROOT_PASSWORD=$minio_secret" \
-    cgr.dev/chainguard/minio:latest@sha256:b76ffa2ab2e8ce1e2616995370c6c512c8acca40643f3c4240be6b1a67ae504c \
+    cgr.dev/chainguard/minio:latest@sha256:e4d7e793dd1057d6b5c1157100022f00b3f78ca562aded06e88a6c32f75cb9a6 \
     server /tmp/daten >/dev/null
   port=$(docker port "$project-minio" 9000/tcp)
   port=${port##*:}
@@ -274,7 +279,8 @@ start_minio() {
   printf 'aws-sigv4 = "aws:amz:us-east-1:s3"\nuser = "%s:%s"\n' \
     "$minio_id" "$minio_secret" > "$curl_config"
   chmod 600 "$curl_config"
-  for bucket in urinet-archiv-p-urinet urinet-archiv-p-vhf-gsk; do
+  # Ziel-Buckets aus dem Sicherungsindex ableiten, damit ein neuer Mandant hier nicht vergessen geht.
+  while IFS= read -r bucket; do
     if ! http=$(curl --config "$curl_config" --silent --output /dev/null --write-out '%{http_code}' \
       --max-time 10 --request PUT --header 'x-amz-bucket-object-lock-enabled: true' \
       "http://127.0.0.1:$port/$bucket"); then
@@ -285,7 +291,7 @@ start_minio() {
       printf 'MinIO-Bucket konnte nicht vorbereitet werden (HTTP %s).\n' "$http" >&2
       return 3
     fi
-  done
+  done < <(awk -F '\t' '$2 != "-" { print "urinet-archiv-p-" $2 }' "$fixture_root/sammlung/index" | sort -u)
 }
 
 sample_stats() {
@@ -335,9 +341,9 @@ collect_safe_logs() {
     service=$(docker inspect --format \
       '{{index .Config.Labels "com.docker.compose.service"}}' "$id" 2>/dev/null) || continue
     case "$service" in
-      api|kc|realm-import|restore-auth|restore-db)
+      api|kc|realm-import|restore-auth|restore-db|restore-vorbereitung)
         docker logs "$id" 2>&1 \
-          | grep -Ei 'invalid_grant|Restore-Anmeldung fehlgeschlagen|Restore-Probe fehlgeschlagen|Restore fehlgeschlagen: Phase|OutOfMemoryError: Direct buffer memory' \
+          | grep -Ei 'invalid_grant|Restore-Anmeldung fehlgeschlagen|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore fehlgeschlagen: Phase|OutOfMemoryError: Direct buffer memory' \
           >> "$output" || true
         ;;
     esac
@@ -347,10 +353,30 @@ collect_safe_logs() {
 show_diagnostics() {
   local log=$1
   [[ -f $log ]] || return 0
-  grep -Ei 'invalid_grant|Restore-Probe fehlgeschlagen|Restore-Anmeldung fehlgeschlagen|dependency failed|OOMKilled|OutOfMemoryError' \
+  grep -Ei 'invalid_grant|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore-Anmeldung fehlgeschlagen|dependency failed|OOMKilled|OutOfMemoryError' \
     "$log" \
     | sed -E 's#https?://[^[:space:]]+#<Endpunkt>#g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/<Adresse>/g; s/[[:alnum:].-]+:[0-9]{2,5}/<Dienst>/g' \
     | head -n 8 || true
+  python3 - "$log" <<'PY'
+import json
+import re
+import sys
+
+with open(sys.argv[1], encoding="utf-8", errors="replace") as log:
+    for line in log:
+        try:
+            result = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(result, dict) or not {"zaehler", "dokumentIds", "manifestIds"} <= result.keys():
+            continue
+        counts = result["zaehler"]
+        if isinstance(counts, dict) and all(
+            isinstance(key, str) and re.fullmatch(r"[A-Z_]+", key)
+            and type(value) is int and value >= 0 for key, value in counts.items()
+        ):
+            print("Probe-Sperrprüfung: " + ", ".join(f"{key}={value}" for key, value in counts.items()))
+PY
 }
 
 run_probe() {
@@ -418,7 +444,8 @@ import re
 import sys
 
 project, stats_path, health_path, states_path, events_path, restore_exit = sys.argv[1:]
-services = ("db", "restore-db", "realm-import", "minio", "kc", "api", "restore-auth", "restore")
+services = ("db", "restore-db", "realm-import", "minio", "kc", "api", "restore-auth",
+            "restore-vorbereitung", "restore")
 peaks = {}
 
 def mib(value):
@@ -545,7 +572,7 @@ PY
 }
 
 printf 'Erzeuge SCRAM-Verifier und Wegwerf-Secrets ausschliesslich im temporären Verzeichnis.\n'
-printf 'Führe die Probe mit dem Image des aktuellen Worktrees aus und vergleiche danach den Nur-Lese-Ref pr-897.\n'
+printf 'Führe die Probe mit dem Image des aktuellen Worktrees aus.\n'
 
 if run_probe aktuell "archiv-probe-lokal-$lauf-main" "$main_compose_file"; then
   main_status=0
@@ -562,31 +589,4 @@ if (( main_status != 0 )); then
   exit 3
 fi
 
-printf 'Baue die API aus pr-897 (%s).\n' "$pr_ref"
-mvn -ntp -f "$archive_source/backend/pom.xml" -Dquarkus.http.test-port=0 \
-  "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi-pr" -DskipTests package \
-  > "$temp/logs/pr-897-build.log" 2>&1 || {
-    grep -E 'BUILD FAILURE|\[ERROR\]' "$temp/logs/pr-897-build.log" | tail -n 12 >&2 || true
-    exit 3
-  }
-docker build --quiet --tag "$alt_image" --file "$archive_source/backend/src/main/docker/Dockerfile.jvm" \
-  "$archive_source/backend" >/dev/null
-docker build --quiet --tag "$alt_kc_image" --file "$archive_source/deploy/infomaniak/keycloak/Dockerfile" \
-  "$archive_source/deploy" >/dev/null
-export ARCHIV_PROBE_API_IMAGE=$alt_image
-export ARCHIV_PROBE_KEYCLOAK_IMAGE=$alt_kc_image
-
-if run_probe pr-897 "archiv-probe-lokal-$lauf-pr897" "$archive_source/deploy/probe/compose.yml"; then
-  pr_status=0
-else
-  pr_status=$?
-fi
-if (( pr_status == 0 )); then
-  printf 'Ergebnis #897: Restore-Probe einschliesslich Anmeldung und Prüflauf abgeschlossen.\n'
-else
-  printf 'Ergebnis #897: Exit %s; sichere Phasen-Diagnose:\n' "$pr_status"
-  show_diagnostics "$temp/logs/pr-897.log" >&2
-  exit 3
-fi
-
-printf 'Aktueller Worktree und Vergleichs-Ref wurden mit denselben synthetischen Restore-Artefakten geprüft.\n'
+printf 'Restore-Probe des aktuellen Worktrees abgeschlossen.\n'

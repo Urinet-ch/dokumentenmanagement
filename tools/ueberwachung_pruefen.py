@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Liest Zustand und Ressourcenlimits der fünf Archiv-Dienste aus Docker."""
+"""Liest Zustand und Ressourcenlimits der Archiv-Dienste aus Docker."""
 
 import re
 import subprocess
@@ -11,7 +11,7 @@ DIENSTE = {
     "db": (256, Fraction(3, 10)),
     "kc": (640, Fraction(3, 5)),
     "sftp": (96, Fraction(1, 10)),
-    "werkzeuge": (384, Fraction(1, 2)),
+    "werkzeuge": (1024, Fraction(1, 2)),
 }
 FORMAT = ('{{index .Config.Labels "com.docker.compose.project"}} '
           '{{index .Config.Labels "com.docker.compose.service"}} '
@@ -62,6 +62,13 @@ def pruefen() -> bool:
         print(f"{dienst}: {'OK' if gesund else 'ABWEICHUNG'} "
               f"(Status {status}, Health {health}, OOM {oom}; Limits {'OK' if speicher == mib * 1024 * 1024 and cpu_ist == cpu else 'abweichend'})")
         sauber &= gesund
+    migrationen = docker("ps", "-q", "--no-trunc", "--filter", "label=com.docker.compose.project=archiv",
+                         "--filter", "label=com.docker.compose.service=migration").splitlines()
+    if any(not re.fullmatch(r"[a-f0-9]{64}", container_id) for container_id in migrationen):
+        raise PruefFehler("migration: ungültige Docker-Antwort.")
+    if migrationen:
+        print("migration: ABWEICHUNG (aktiver Container während der Betriebsprüfung).")
+        sauber = False
     return sauber
 
 

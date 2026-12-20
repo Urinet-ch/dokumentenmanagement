@@ -103,7 +103,8 @@ public class ChatFragen {
     }
 
     /** Angenommene Frage: Gespräch, Anfrage an den Agenten und belegter Platz (bis {@link #starten} ihn freigibt). */
-    public record Annahme(UUID gespraechId, UUID laufId, Instant frageZeit, ChatAnfrage anfrage, ChatGrenzen.Platz platz) {
+    public record Annahme(UUID gespraechId, UUID laufId, Instant frageZeit, ChatAnfrage anfrage, ChatGrenzen.Platz platz,
+                          List<UUID> kontextDokumente) {
     }
 
     /** Frage nach Trim mit 1 bis {@value #MAX_FRAGE} Zeichen, sonst 400 {@code ANFRAGE_UNGUELTIG} ohne den Wert. */
@@ -173,7 +174,7 @@ public class ChatFragen {
         ChatAnfrage anfrage = new ChatAnfrage(mandant, benutzer, Sichtregel.fuer(benutzer), ip,
                 einstellungen.lesen(mandant).name(), text, modellVerlauf.verlauf(),
                 modellVerlauf.geseheneDokumente(), modellVerlauf.nummerierteTreffer(), modus);
-        return new Annahme(id, laufId, jetzt, anfrage, platz);
+        return new Annahme(id, laufId, jetzt, anfrage, platz, modellVerlauf.kontextDokumente());
     }
 
     /**
@@ -238,7 +239,8 @@ public class ChatFragen {
         }
         ChatAntwort antwort = durchgang.antwort(abbruch.gesetzt()).mitExportdaten(
                 durchgang.zeitBisErstemTextMs(), agent.modellkennung().orElse(null),
-                agent.systempromptVersion(annahme.anfrage().modus()).orElse(null));
+                agent.systempromptVersion(annahme.anfrage().modus()).orElse(null))
+                .mitKontextDokumente(annahme.kontextDokumente());
         if (antwort.status() == ChatStatus.FEHLER) {
             LOG.warnf("Chat-Agent für Gespräch %s ausgefallen, grund=%s", id, durchgang.ausfallgrund().orElse("-"));
         }

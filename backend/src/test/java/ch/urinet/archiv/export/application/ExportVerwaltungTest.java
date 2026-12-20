@@ -13,6 +13,7 @@ import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuerunterlagen.application.JahresfreigabeRepository;
 import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -24,6 +25,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -33,6 +35,41 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * {@code GeschaeftsjahrTest} (Jahr 2999/3000, 24-Stunden-Grenze).
  */
 class ExportVerwaltungTest {
+
+    @Test
+    void exportIstAuchOhneFinanzartenImPrivatmandantenVerfuegbar() {
+        var privat = new Konfiguration(1, null, List.of(), List.of(), List.of(), Konfiguration.KiTexte.LEER,
+                List.of(), new SteuerKonfiguration(SteuerMandantenart.PRIVAT, false, List.of()));
+        var firma = new Konfiguration(1, null, List.of(), List.of(), List.of(), Konfiguration.KiTexte.LEER,
+                List.of(), new SteuerKonfiguration(SteuerMandantenart.FIRMA, true, List.of()));
+        Berechtigung berechtigung = new Berechtigung(null, null) {
+            @Override
+            public void ohneZugang(Optional<String> benutzerId, Optional<Rolle> rolle,
+                                   Optional<ch.urinet.archiv.sicherheit.domain.Aktion> aktion) {
+                throw new FachFehler(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+            }
+            @Override
+            public void nichtGefunden(Benutzer benutzer) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+            }
+        };
+        var privatExport = new ExportVerwaltung(null, null, null, null, berechtigung,
+                new Funktionen(() -> privat), () -> privat, keineJahresfreigaben(), Clock.systemUTC());
+        var firmenExport = new ExportVerwaltung(null, null, null, null, berechtigung,
+                new Funktionen(() -> firma), () -> firma, keineJahresfreigaben(), Clock.systemUTC());
+        for (Rolle rolle : List.of(Rolle.INHABER, Rolle.TREUHAENDER)) {
+            var benutzer = new Benutzer("synthetisch", rolle);
+            assertThatCode(() -> privatExport.pruefen(benutzer)).doesNotThrowAnyException();
+            assertThatThrownBy(() -> firmenExport.pruefen(benutzer))
+                    .isInstanceOf(FachFehler.class)
+                    .extracting(fehler -> ((FachFehler) fehler).code())
+                    .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_GEFUNDEN);
+        }
+        assertThatThrownBy(() -> privatExport.pruefen(new Benutzer("synthetisch", Rolle.MITARBEITER)))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+    }
 
     @Test
     void listeReichtLISTEAlsGrenzeAnDasRepositoryDurch() {
@@ -99,6 +136,10 @@ class ExportVerwaltungTest {
                                    Optional<ch.urinet.archiv.sicherheit.domain.Aktion> aktion) {
                 throw new FachFehler(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
             }
+            @Override
+            public void nichtGefunden(Benutzer benutzer) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+            }
         };
         Konfiguration.Art art = new Konfiguration.Art("RECHNUNG", "Rechnung", null, List.of("finanz"), List.of(),
                 null, "NORMAL", new Konfiguration.Aufbewahrung(null, null, null), false, true);
@@ -148,7 +189,7 @@ class ExportVerwaltungTest {
                 id))
                 .isInstanceOf(FachFehler.class)
                 .extracting(fehler -> ((FachFehler) fehler).code())
-                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+                .isEqualTo(Fehlercode.NICHT_GEFUNDEN);
 
         Jahresfreigabe aktiv = new Jahresfreigabe("urinet", 2025, treuhaender.id(), "synthetischer-inhaber",
                 Instant.parse("2025-01-01T00:00:00Z"), null, null);
@@ -171,6 +212,10 @@ class ExportVerwaltungTest {
             public void ohneZugang(Optional<String> benutzerId, Optional<Rolle> rolle,
                                    Optional<ch.urinet.archiv.sicherheit.domain.Aktion> aktion) {
                 throw new FachFehler(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+            }
+            @Override
+            public void nichtGefunden(Benutzer benutzer) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
             }
         };
         Konfiguration.Art art = new Konfiguration.Art("RECHNUNG", "Rechnung", null, List.of("finanz"), List.of(),
@@ -219,12 +264,12 @@ class ExportVerwaltungTest {
                     new ch.urinet.archiv.mandant.domain.MandantCode("urinet"), export.id()))
                     .isInstanceOf(FachFehler.class)
                     .extracting(fehler -> ((FachFehler) fehler).code())
-                    .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+                    .isEqualTo(Fehlercode.NICHT_GEFUNDEN);
             assertThatThrownBy(() -> verwaltung.dateiAbrufen(treuhaender,
                     new ch.urinet.archiv.mandant.domain.MandantCode("urinet"), export.id()))
                     .isInstanceOf(FachFehler.class)
                     .extracting(fehler -> ((FachFehler) fehler).code())
-                    .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+                    .isEqualTo(Fehlercode.NICHT_GEFUNDEN);
         }
     }
 

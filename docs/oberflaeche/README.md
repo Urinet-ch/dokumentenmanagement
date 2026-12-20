@@ -58,6 +58,18 @@ Auftrag Fabian 29.11.2026, Bestandsaufnahme und offene Punkte in [`../ui-vereinf
 - **Varianten bündeln:** mehrere Abschnitte einer Seite über ein Segment umschalten, statt sie untereinander zu zeigen; seltene Optionen in `<details>` («Weitere»). Umgeschaltete Abschnitte bleiben im DOM (`hidden`).
 - **Tests:** Ein Szenario, das einen Hilfetext prüft, öffnet zuerst das Info-Symbol; ein Schritt in einem umgeschalteten Abschnitt wählt ihn zuerst.
 
+## App-Icon
+Das App-Icon (Stand 14.12.2026, Auftrag Fabian) zeigt den gelben UriNet-Berg mit Schneekappe auf einer Archivschublade, auf dunklem Grund. Farben: Nacht `#05070C` (Grund, Griff), Linie `#1F2430` (Rand der Kachel), Gelb `#EEB111` (Berg), Hell `#F2EFE7` (Schneekappe, Schublade). Das Icon ist ein festes Bild ausserhalb der Komponenten; die Tokenregel oben betrifft es nicht.
+
+| Datei | Zweck |
+| --- | --- |
+| [`app-icon/icon.svg`](app-icon/icon.svg) | Vorlage, abgerundete Kachel; daraus `frontend/public/icons/icon-<n>x<n>.png` (72 bis 512 px, `purpose: any`) |
+| [`app-icon/icon-maskable.svg`](app-icon/icon-maskable.svg) | randlos, Motiv in der sicheren Zone; daraus `icons/icon-maskable-192x192.png` und `-512x512.png` (`purpose: maskable`) |
+| [`app-icon/apple-touch-icon.svg`](app-icon/apple-touch-icon.svg) | randlos für iOS (iOS rundet selbst); daraus `frontend/public/apple-touch-icon.png` (180 px) |
+| [`app-icon/favicon.svg`](app-icon/favicon.svg) | Browser-Tab, ohne Griff und grösser; als `frontend/public/favicon.svg` und in `favicon.ico` (16, 32, 48 px) |
+
+Geändert wird nur der Generator `tools/erzeuge_app_icon.py`; er schreibt die Vorlagen und alle Bilder neu (`python3 tools/erzeuge_app_icon.py`, braucht `rsvg-convert` und Pillow). Das Icon gilt für alle Domains; ein eigenes Icon je Mandant (Spec 03, Req 2.2) ist damit nicht umgesetzt.
+
 ## Layout und Barrierefreiheit
 - **Mobile first:** Jede Seite ist bei 375 px ohne horizontales Scrollen bedienbar. Breite Inhalte scrollen in einem eigenen Container. Ab 960 px steht die Seitenleiste fest; zweispaltige Seiten ab etwa 1100–1180 px.
 - **WCAG 2.1 AA:** Kontrast in beiden Farbschemata, sichtbarer Fokus (gelber Rahmen), Zustände nie nur über Farbe, Überschriften in sinnvoller Reihenfolge.

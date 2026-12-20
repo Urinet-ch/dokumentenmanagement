@@ -66,6 +66,32 @@ public final class ChatJson {
         return text(quellenWerte(quellen));
     }
 
+    public static String dokumentIds(List<UUID> ids) {
+        return text(ids.stream().map(UUID::toString).toList());
+    }
+
+    public static List<UUID> dokumentIdsLesen(String json) {
+        if (json == null) {
+            throw new IllegalStateException("Chat-Kontextdaten nicht lesbar");
+        }
+        JsonNode wurzel = baum(json);
+        if (wurzel == null || !wurzel.isArray()) {
+            throw new IllegalStateException("Chat-Kontextdaten nicht lesbar");
+        }
+        List<UUID> ids = new ArrayList<>();
+        for (JsonNode wert : wurzel) {
+            if (!wert.isTextual()) {
+                throw new IllegalStateException("Chat-Kontextdaten nicht lesbar");
+            }
+            try {
+                ids.add(UUID.fromString(wert.asText()));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalStateException("Chat-Kontextdaten nicht lesbar");
+            }
+        }
+        return List.copyOf(ids);
+    }
+
     public static List<Map<String, Object>> quellenWerte(List<Quelle> quellen) {
         List<Map<String, Object>> werte = new ArrayList<>();
         for (Quelle quelle : quellen) {

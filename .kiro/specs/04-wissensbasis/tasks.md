@@ -60,7 +60,8 @@ Nachweis-Vermerk) und erfüllt die Definition of Done aus `tech.md`.
 
 - [ ] 13.7 Zählvergleich in der betrieblichen Restore-Probe [Infra] [nachgelagert]
   - Der lokale Rundlauf aus #397 weist den Vergleich in der wiederkehrenden betrieblichen Restore-Probe nicht nach. Den Vergleich der Seiten- und Versionszahl dort ergänzen und bei der Restore-Probe auf Stufe B nachweisen; ein Bucket-Restore mit Zählen derselben Datenbank reicht nicht.
-  - Repo-Teil umgesetzt (PR #886); der Nachweis in der betrieblichen Restore-Probe auf Stufe B bleibt [Fabian]/[Infra] offen.
+  - Repo-Teil erweitert: Der Soll-Zähler wird aus dem Sicherungs-Realm gelesen und mit der wiederhergestellten Datenbank verglichen; V2 umfasst zusätzlich Dokumente. `WissenszaehlvergleichTest`, `SicherungKommandoDbTest` und `RestoreProbeKommandoTest` prüfen Gleichheit und Abweichungen.
+  - Der Nachweis in der betrieblichen Restore-Probe auf Stufe B bleibt offen; siehe `docs/betrieb/restore-probe-lauf-2026-12.md`.
   - _Anforderungen: 4.7_
   - _Abhängig von: 13.3, Spec 01: 5.11_
 

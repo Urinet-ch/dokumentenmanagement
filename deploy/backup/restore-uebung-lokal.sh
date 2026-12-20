@@ -5,7 +5,24 @@ umask 077
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 backend="$repo_root/backend"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
-mandanten=(urinet vhf-gsk)
+read -r -a mandanten <<< "${ARCHIV_RESTORE_MANDANTEN:-urinet fabian-aschwanden vhf-gsk}"
+(( ${#mandanten[@]} >= 2 )) || {
+  printf 'FEHLER  Für die Restore-Übung sind mindestens zwei Mandanten nötig.\n' >&2
+  exit 2
+}
+for ((i = 0; i < ${#mandanten[@]}; i++)); do
+  case "${mandanten[i]}" in
+    urinet|fabian-aschwanden|vhf-gsk) ;;
+    *) printf 'FEHLER  Unbekannter synthetischer Restore-Mandant.\n' >&2; exit 2 ;;
+  esac
+  for ((j = 0; j < i; j++)); do
+    [[ ${mandanten[i]} != "${mandanten[j]}" ]] || {
+      printf 'FEHLER  Ein Restore-Mandant wurde mehrfach angegeben.\n' >&2
+      exit 2
+    }
+  done
+done
+mandanten_parameter=$(IFS=,; printf '%s' "${mandanten[*]}")
 temp=$(mktemp -d "${TMPDIR:-/tmp}/archiv-restore.XXXXXX")
 chmod 700 "$temp"
 suffix=$(printf '%s' "${temp##*.}" | tr '[:upper:]' '[:lower:]')
@@ -96,7 +113,13 @@ trap aufräumen EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-for programm in bash mvn docker age age-keygen openssl curl tar awk grep cmp jq; do
+quellstufe=${ARCHIV_RESTORE_UEBUNG_QUELLSTUFE:-A}
+case "$quellstufe" in
+  A|B) ;;
+  *) printf 'FEHLER  Ungültige Quellstufe der Restore-Übung.\n' >&2; exit 2 ;;
+esac
+
+for programm in bash mvn docker age age-keygen openssl curl tar awk grep cmp comm jq python3; do
   voraussetzung "$programm"
 done
 if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
@@ -107,6 +130,20 @@ fi
 if ! docker info >/dev/null 2>&1; then
   printf 'FEHLER  Docker ist nicht verfügbar.\n' >&2
   exit 2
+fi
+
+if [[ -n ${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-} ]]; then
+  zielprojekt=${ARCHIV_RESTORE_UEBUNG_PROJEKT:-archiv-restore-uebung}
+  [[ $zielprojekt =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]] || fehler "Name des Restore-Projekts ist ungültig."
+  [[ -n ${ARCHIV_RESTORE_PROBE_API_IMAGE:-} && -n ${ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE:-} \
+    && $ARCHIV_RESTORE_PROBE_API_IMAGE != "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE" ]] \
+    || fehler "Zwei verschiedene Image-Tags für den Probe-Export angeben."
+  for image in "$ARCHIV_RESTORE_PROBE_API_IMAGE" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE" \
+    "archiv:restore-roundtrip-$zielprojekt" "archiv:restore-roundtrip-kc-$zielprojekt"; do
+    if docker image inspect "$image" >/dev/null 2>&1; then
+      fehler "Image-Tag ist bereits belegt: $image. Ein neues Projekt und neue Image-Tags wählen."
+    fi
+  done
 fi
 
 compose config --quiet || fehler "Restore-Compose-Konfiguration ist ungültig."
@@ -130,6 +167,7 @@ for geheimnis in postgres_password archiv_db_owner archiv_db_app archiv_api_toke
   geheimnis_erzeugen "$geheimnis"
 done
 openssl rand -base64 32 > "$temp/secrets/namenssperre_salz"
+: > "$temp/secrets/tsa_test_ca"
 printf '%s' archiv-dev > "$temp/secrets/s3_app_zugang_id"
 printf '%s' archiv-dev-zugang > "$temp/secrets/s3_app_zugang_geheimnis"
 printf '%s' archiv-dev > "$temp/secrets/zugang_id"
@@ -160,9 +198,24 @@ else
   exit 3
 fi
 
+freier_testport() {
+  local test_port
+  if [[ -n ${ARCHIV_RESTORE_TEST_PORT:-} ]]; then
+    test_port=$ARCHIV_RESTORE_TEST_PORT
+  else
+    test_port=$(python3 "$repo_root/deploy/backup/test/freier-testport.py") \
+      || fehler "Freier Testport konnte nicht ermittelt werden."
+  fi
+  if [[ ! $test_port =~ ^[1-9][0-9]{0,4}$ ]] || (( test_port > 65535 )); then
+    fehler "Ermittelter Testport ist ungültig."
+  fi
+  printf '%s\n' "$test_port"
+}
+
 baue_maven() {
-  local start=$SECONDS
-  if (cd "$backend" && mvn -ntp -Dquarkus.http.test-port=0 \
+  local start=$SECONDS test_port
+  test_port=$(freier_testport) || exit 3
+  if (cd "$backend" && mvn -ntp -Dquarkus.quinoa=false "-Dquarkus.http.test-port=$test_port" \
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi" -DskipTests package) >"$temp/package.log" 2>&1; then
     bericht OK "Quarkus-Artefakt bauen" "$((SECONDS - start))"
   else
@@ -188,7 +241,7 @@ baue_image() {
 }
 
 baue_maven
-baue_image "API-Testimage bauen" docker build --tag "$api_image" \
+baue_image "API-Testimage bauen" docker build --target archiv --tag "$api_image" \
   --file "$backend/src/main/docker/Dockerfile.jvm" "$backend"
 api_image_gebaut=1
 baue_image "Keycloak-Testimage bauen" docker build --tag "$keycloak_image" \
@@ -216,7 +269,10 @@ start_dienste() {
 # Nur PostgreSQL und MinIO veröffentlichen einen Port an 127.0.0.1 (Netz «hostzugang»).
 dienstport() {
   local adresse port
-  adresse=$(compose port "$1" "$2") || fehler "Compose-Port von $1 konnte nicht gelesen werden."
+  if ! adresse=$(compose port "$1" "$2"); then
+    [[ $1 != minio ]] || compose logs --no-color --tail 20 minio >&2 || true
+    fehler "Compose-Port von $1 konnte nicht gelesen werden."
+  fi
   port=${adresse##*:}
   if [[ ! $port =~ ^[0-9]+$ ]] || (( port <= 0 )); then
     fehler "Compose-Port von $1 fehlt (Antwort: ${adresse:-leer})."
@@ -239,13 +295,12 @@ warte_url() {
   fehler "$beschreibung nicht bereit."
 }
 
-# Keycloak und die API hängen nur am internen Netz; geprüft wird über den Datenbank-Container (bash, /dev/tcp).
 http_intern() {
   local dienst=$1 port=$2 pfad=$3
   # shellcheck disable=SC2016 # Der Container-Shellprozess wertet die Platzhalter aus.
-  compose exec -T db timeout 3 bash -c \
+  compose exec -T "$dienst" timeout 3 bash -c \
     'exec 3<>"/dev/tcp/$1/$2" && printf "GET %s HTTP/1.0\r\nHost: %s:%s\r\n\r\n" "$3" "$1" "$2" >&3 && cat <&3' \
-    _ "$dienst" "$port" "$pfad" 2>/dev/null
+    _ 127.0.0.1 "$port" "$pfad" 2>/dev/null
 }
 
 http_ok() {
@@ -268,15 +323,19 @@ warte_intern() {
 
 test_maven() {
   local phase=$1 stufe=$2 praefix=$3 datenbank=$4
-  local start=$SECONDS
+  local start=$SECONDS test_port
+  test_port=$(freier_testport) || exit 3
   local args=(
     -ntp
+    -Dquarkus.quinoa=false
     -Dtest=SicherungPaketRoundtripTest
-    -Dquarkus.http.test-port=0
+    "-Dquarkus.http.test-port=$test_port"
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi"
     -Darchiv.restore.e2e=true
     "-Darchiv.restore.phase=$phase"
+    "-Darchiv.restore.mandanten=$mandanten_parameter"
     "-Darchiv.restore.stufe=$stufe"
+    "-Darchiv.restore.quellstufe=$quellstufe"
     "-Darchiv.restore.bucket-praefix=$praefix"
     "-Darchiv.restore.state=$temp/zustand.properties"
     "-Darchiv.restore.verzeichnis=$temp/entschluesselt"
@@ -287,6 +346,11 @@ test_maven() {
     "-Dquarkus.s3.endpoint-override=http://127.0.0.1:$minio_port"
     "-Dquarkus.s3.aws.region=us-east-1"
   )
+  if [[ -n ${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-} ]]; then
+    args+=("-Darchiv.restore.manifest.key-file=$temp/secrets/archiv_manifest_key"
+      "-Darchiv.restore.manifest.public-file=$temp/secrets/archiv_manifest_public_key"
+      "-Darchiv.restore.test-ca-file=$temp/tsa-test-ca.pem")
+  fi
   if (cd "$backend" && mvn "${args[@]}" test) >"$temp/$phase-test.log" 2>&1; then
     if [[ $phase == probe-ohne-oidc ]]; then
       bericht OK "Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen" "$((SECONDS - start))"
@@ -320,24 +384,42 @@ probe_sammlung_vollstaendig() {
 }
 
 simuliere_probe_gate() {
-  local format lauf_id hash dateiname zeilen=0 erwartete quellen
+  local format lauf_id hash dateiname zeilen=0 erwartete quellen aktuelle quelllauf
   [[ -s $lauf/LAUF-MANIFEST ]] || fehler "Lauf-Manifest fehlt."
   IFS=$'\t' read -r format lauf_id < "$lauf/LAUF-MANIFEST"
   [[ $format == urinet-probe-lauf-v1 && $lauf_id == lauf-* ]] || fehler "Lauf-Manifest hat ein ungültiges Format."
   erwartete=$(awk -F '\t' 'NR > 1 {print $4}' "$lauf/LAUF-MANIFEST" | LC_ALL=C sort)
-  quellen=$(awk '{print $1}' "$lauf/SHA256SUMS" | LC_ALL=C sort)
-  [[ -n $erwartete && $erwartete == "$quellen" ]] \
-    || fehler "Lauf-Manifest und verschlüsselte Sicherungsartefakte sind nicht vollständig deckungsgleich."
+  quellen=$(cat "$voll_lauf/SHA256SUMS" "$lauf/SHA256SUMS" | awk '{print $1}' | LC_ALL=C sort -u)
+  aktuelle=$(awk '{print $1}' "$lauf/SHA256SUMS" | LC_ALL=C sort)
+  [[ -n $erwartete && -z $(comm -23 <(printf '%s\n' "$erwartete") <(printf '%s\n' "$quellen")) \
+    && -z $(comm -23 <(printf '%s\n' "$aktuelle") <(printf '%s\n' "$erwartete")) ]] \
+    || fehler "Lauf-Manifest und verschlüsselte Sicherungsartefakte sind unvollständig."
 
   : > "$temp/entschluesselt-probe/index"
+  mkdir -p "$temp/klartext/kette"
   while IFS=$'\t' read -r art mandant position hash extra; do
     [[ -n $art && -n $mandant && -n $position && -z ${extra:-} \
       && $hash =~ ^[0-9a-f]{64}$ ]] || fehler "Lauf-Manifest enthält eine ungültige Artefaktzeile."
+    quelllauf=$lauf
     dateiname=$(awk -v erwartet="$hash" '$1 == erwartet {sub(/^\*/, "", $2); print $2}' "$lauf/SHA256SUMS")
-    [[ -n $dateiname && -s $lauf/$dateiname ]] || fehler "Verschlüsseltes Artefakt aus dem Manifest fehlt."
+    if [[ -z $dateiname ]]; then
+      quelllauf=$voll_lauf
+      dateiname=$(awk -v erwartet="$hash" '$1 == erwartet {sub(/^\*/, "", $2); print $2}' "$voll_lauf/SHA256SUMS")
+    fi
+    [[ -n $dateiname && -s $quelllauf/$dateiname ]] || fehler "Verschlüsseltes Artefakt aus dem Manifest fehlt."
     age --decrypt --identity "$temp/probe.agekey" \
-      --output "$temp/entschluesselt-probe/$hash" "$lauf/$dateiname"
+      --output "$temp/entschluesselt-probe/$hash" "$quelllauf/$dateiname"
     chmod 444 "$temp/entschluesselt-probe/$hash"
+    case "$art" in
+      db) klartext_datei="$temp/klartext/archiv.dump" ;;
+      keycloak) klartext_datei="$temp/klartext/keycloak.dump" ;;
+      realm) klartext_datei="$temp/klartext/keycloak-realm.tar" ;;
+      schluessel) klartext_datei="$temp/klartext/manifest.key" ;;
+      inventar) klartext_datei="$temp/klartext/inventar-$mandant.jsonl" ;;
+      bucket) klartext_datei="$temp/klartext/kette/$mandant-$position.bin" ;;
+      *) fehler "Unbekannte Artefaktart im Lauf-Manifest." ;;
+    esac
+    cp -- "$temp/entschluesselt-probe/$hash" "$klartext_datei"
     printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$position" "$hash" \
       >> "$temp/entschluesselt-probe/index"
     ((zeilen += 1))
@@ -353,13 +435,21 @@ probe_sammlung_exportieren() {
   local ziel=${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-}
   [[ -n $ziel ]] || return 0
   [[ $ziel != / && ! -L $ziel ]] || fehler "Exportverzeichnis der Restore-Probe ist ungültig."
-  mkdir -p "$ziel/sammlung" "$ziel/secrets"
+  [[ ! -e $ziel/lauf && ! -e $ziel/klartext && ! -e $ziel/sammlung && ! -e $ziel/images ]] \
+    || fehler "Das Exportverzeichnis enthält bereits Restore-Dateien."
+  mkdir -p "$ziel/lauf" "$ziel/klartext" "$ziel/sammlung" "$ziel/secrets"
+  cp -R "$lauf/." "$ziel/lauf/"
+  cp -R "$temp/klartext/." "$ziel/klartext/"
   cp -R "$temp/entschluesselt-probe/." "$ziel/sammlung/"
   cp "$temp/secrets/keycloak_admin" "$ziel/secrets/keycloak_admin"
-  chmod 700 "$ziel" "$ziel/sammlung" "$ziel/secrets"
-  chmod 444 "$ziel/sammlung/"* "$ziel/secrets/keycloak_admin"
+  cp "$temp/tsa-test-ca.pem" "$ziel/tsa-test-ca.pem"
+  chmod 700 "$ziel" "$ziel/lauf" "$ziel/klartext" "$ziel/sammlung" "$ziel/secrets"
+  chmod -R a-w "$ziel/lauf" "$ziel/klartext" "$ziel/sammlung"
+  chmod 444 "$ziel/secrets/keycloak_admin"
   [[ -n ${ARCHIV_RESTORE_PROBE_API_IMAGE:-} && -n ${ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE:-} ]] \
     || fehler "Eigene Image-Tags für den Probe-Export fehlen."
+  local zielprojekt=${ARCHIV_RESTORE_UEBUNG_PROJEKT:-archiv-restore-uebung}
+  [[ $zielprojekt =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]] || fehler "Name des Restore-Projekts ist ungültig."
   for image in "$ARCHIV_RESTORE_PROBE_API_IMAGE" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"; do
     if docker image inspect "$image" >/dev/null 2>&1; then
       fehler "Image-Tag für den Probe-Export ist bereits belegt: $image"
@@ -369,7 +459,9 @@ probe_sammlung_exportieren() {
     || fehler "Die Image-Tags für den Probe-Export müssen verschieden sein."
   docker image tag "$api_image" "$ARCHIV_RESTORE_PROBE_API_IMAGE"
   docker image tag "$keycloak_image" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"
-  bericht OK "Synthetische Sammlung und lokale Probe-Images exportiert" "$((SECONDS))"
+  bash "$repo_root/tools/restore_uebung_images.sh" export "$ziel/images" "$zielprojekt" \
+    "$ARCHIV_RESTORE_PROBE_API_IMAGE" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"
+  bericht OK "Lauf, Klartexte, sammlung/ mit index und geprüfte Image-Dateien exportiert" "$((SECONDS))"
 }
 
 probe_gate_start() {
@@ -394,30 +486,43 @@ warte_url minio 9000 /minio/health/ready "MinIO bereit"
 warte_intern kc 9000 /health/ready "Keycloak bereit"
 
 start_dienste api
-warte_intern api 8080 /q/health/ready "Quell-Anwendung bereit"
+warte_intern api 9000 /q/health/ready "Quell-Anwendung bereit"
 
 db_port=$(dienstport db 5432)
 minio_port=$(dienstport minio 9000)
 
 test_maven quelle A urinet-archiv-a- archiv
 
-start=$SECONDS
-if ARCHIV_COMPOSE_FILE="$compose_file" \
-  ARCHIV_SICHERUNGSVERZEICHNIS="$temp/backup" \
-  ARCHIV_MANDANTEN="${mandanten[*]}" \
-  ARCHIV_AGE_EMPFAENGER_SICHERUNG="$sicherung_empfaenger" \
-  ARCHIV_AGE_EMPFAENGER_PROBE="$probe_empfaenger" \
-  ARCHIV_VOLLEXPORT=1 \
-  bash "$repo_root/deploy/backup/taeglich.sh" >"$temp/taeglich.log" 2>&1; then
-  bericht OK "Echter täglicher Export mit zwei Wegwerf-age-Schlüsseln" "$((SECONDS - start))"
-else
-  status=$?
-  bericht FEHLER "Täglicher Sicherungsexport (Exit $status)" "$((SECONDS - start))"
-  tail -n 12 "$temp/taeglich.log" >&2 || true
-  exit 3
-fi
+exportieren() {
+  local voll=$1 start=$SECONDS
+  if ARCHIV_COMPOSE_FILE="$compose_file" \
+    ARCHIV_SICHERUNGSVERZEICHNIS="$temp/backup" \
+    ARCHIV_MANDANTEN="${mandanten[*]}" \
+    ARCHIV_AGE_EMPFAENGER_SICHERUNG="$sicherung_empfaenger" \
+    ARCHIV_AGE_EMPFAENGER_PROBE="$probe_empfaenger" \
+    ARCHIV_VOLLEXPORT="$voll" \
+    bash "$repo_root/deploy/backup/taeglich.sh" >"$temp/taeglich.log" 2>&1; then
+    bericht OK "Echter täglicher Export mit zwei Wegwerf-age-Schlüsseln" "$((SECONDS - start))"
+  else
+    status=$?
+    bericht FEHLER "Täglicher Sicherungsexport (Exit $status)" "$((SECONDS - start))"
+    tail -n 12 "$temp/taeglich.log" >&2 || true
+    exit 3
+  fi
+}
 
-lauf=$(find "$temp/backup/laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' -print -quit)
+exportieren 1
+voll_lauf="$temp/backup/laeufe/$(cat "$temp/backup/.zustand/aktuell")"
+test_maven zuwachs A urinet-archiv-a- archiv
+exportieren 0
+lauf="$temp/backup/laeufe/$(cat "$temp/backup/.zustand/aktuell")"
+[[ $lauf != "$voll_lauf" ]] || fehler "Zuwachslauf fehlt."
+for mandant in "${mandanten[@]}"; do
+  [[ $(awk -F '\t' -v m="$mandant" '$1 == "bucket" && $2 == m {print $3}' "$lauf/LAUF-MANIFEST") == $'0\n1' ]] \
+    || fehler "Bucket-Kette für Mandant $mandant enthält nicht Vollexport und Zuwachs."
+done
+pruefsummen_vollstaendig "$voll_lauf" && pruefsummen_pruefen "$voll_lauf" >"$temp/checksum-voll.log" 2>&1 \
+  || fehler "Prüfsummen des Vollexports sind ungültig."
 [[ -n $lauf && -s $lauf/FERTIG && -s $lauf/SHA256SUMS ]] || fehler "Vollständiger Sicherungslauf fehlt."
 pruefsummen_vollstaendig "$lauf" || fehler "SHA256SUMS nennt nicht genau die verschlüsselten Dateien des Laufs."
 if pruefsummen_pruefen "$lauf" >"$temp/checksum.log" 2>&1; then
@@ -483,14 +588,49 @@ fi
 
 start=$SECONDS
 if probe_gate_start >"$temp/probe-restore.log" 2>&1; then
-  bericht OK "compose run --rm restore und Prüflauf" "$((SECONDS - start))"
+  bericht OK "compose run --rm restore, Anmeldung je Mandant und Prüflauf" "$((SECONDS - start))"
 else
   status=$?
   bericht FEHLER "compose run --rm restore (Exit $status)" "$((SECONDS - start))"
   tail -n 20 "$temp/probe-restore.log" >&2 || true
-  compose logs --no-color --tail 40 restore_db realm_import kc_restore api_restore restore_auth >&2 || true
+  compose logs --no-color --tail 40 restore_db realm_import kc_restore api_restore restore_auth restore_vorbereitung >&2 || true
   exit 3
 fi
+
+erwartet_geloescht=${ARCHIV_RESTORE_UEBUNG_ERWARTET_GELOESCHT:-2}
+[[ $erwartet_geloescht == 2 || $erwartet_geloescht == 3 ]] \
+  || fehler "Erwartung für gelöschte Versionen ist ungültig."
+restore_zaehler=$(python3 - "$erwartet_geloescht" "${mandanten[@]}" <<'PY'
+import json
+import sys
+
+geloescht = int(sys.argv[1])
+print(json.dumps([geloescht if mandant == "urinet" else 0 for mandant in sorted(sys.argv[2:])]))
+PY
+)
+if ! jq -s -R -e --argjson erwartet "$restore_zaehler" --argjson anzahl "${#mandanten[@]}" '
+  [split("\n")[] | fromjson? | select(type == "object")] as $berichte |
+  [$berichte[] | select(has("seitherGeloescht"))] as $restore |
+  [$berichte[] | select(has("dokumentIds") and has("zaehler"))] as $sperren |
+  [$berichte[] | select(has("laufId") and has("zaehler"))] as $prueflaeufe |
+  ($restore | length == $anzahl) and
+  ([$restore[].seitherGeloescht] == $erwartet) and
+  (all($restore[]; .abweichend == 0 and .ueberzaehlig == 0 and .fehlendInKette == 0)) and
+  ($sperren | length == $anzahl) and (all($sperren[]; all(.zaehler[]; . == 0))) and
+  ($prueflaeufe | length == $anzahl) and (all($prueflaeufe[]; .zaehler.abweichungen == 0))
+' "$temp/probe-restore.log" >/dev/null; then
+  jq -s -R -c '
+    [split("\n")[] | fromjson? | select(type == "object") |
+      if has("seitherGeloescht") then
+        {abweichend, ueberzaehlig, fehlendInKette, seitherGeloescht}
+      elif has("dokumentIds") then {sperren: .zaehler}
+      elif has("laufId") then {prueflauf: .zaehler.abweichungen}
+      else empty end]
+  ' "$temp/probe-restore.log" >&2
+  fehler "Restore-Berichte entsprechen nicht den erwarteten Zählern."
+fi
+[[ $erwartet_geloescht == 2 ]] || fehler "Die absichtlich falsche Erwartung darf nicht erfolgreich sein."
+bericht OK "Restore-, Sperren- und Prüflaufzähler geprüft" 0
 
 test_maven probe-ohne-oidc P urinet-archiv-p- archiv_restore
 

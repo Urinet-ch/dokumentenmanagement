@@ -2,6 +2,12 @@
 
 Stand 11.12.2026 · Auftraggeber Fabian · Repo `Urinet-ch/dokumentenmanagement`
 
+**Nachtrag Fabian 12.12.2026:** Stufe B soll am 18.12. ohne echte Belege starten; die normalen Eingänge bleiben
+bis zur gesonderten Freigabe echter Belege geschlossen. Aktiver Penetrationstest und echte Belege erst nach
+Behebung der hohen Befunde; der Test benötigt eine getrennte Testinstanz und einen menschlichen Prüfer.
+Siehe [Go/No-go-Unterlage](betrieb/go-no-go-18-12.md). Entgegen der historischen Terminangabe unten ist die
+Aufnahme echter Belege am 18.12. nicht freigegeben.
+
 ## Auftrag
 Die Spec `.kiro/specs/09-produktivimport/` wird Welle für Welle (27 bis 30) nach dem Crew-Modell aus
 `docs/umsetzungsplan.md` umgesetzt. Ziel: Ab dem Stichtag 18.12.2026 (Entscheid Fabian 11.12.2026, bisher

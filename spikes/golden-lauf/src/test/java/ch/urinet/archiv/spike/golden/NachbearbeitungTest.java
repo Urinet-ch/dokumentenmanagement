@@ -117,28 +117,33 @@ class NachbearbeitungTest {
     }
 
     @Test
-    void kennungImKopfOderFussbereichJeSeite() {
+    void kennungImKopfOderFussbereichJeSeite() throws IOException {
         String iban = "IBAN CH93 0076 2011 6238 5295 7";
-        assertThat(Nachbearbeitung.kopfOderFussEnthaeltKennung(seite(0, iban), MANDANT)).isTrue();
-        assertThat(Nachbearbeitung.kopfOderFussEnthaeltKennung(seite(9, iban), MANDANT)).isTrue();
-        assertThat(Nachbearbeitung.kopfOderFussEnthaeltKennung(seite(29, iban), MANDANT)).isTrue();
-        assertThat(Nachbearbeitung.kopfOderFussEnthaeltKennung(seite(10, iban), MANDANT)).isFalse();
-        assertThat(Nachbearbeitung.kopfOderFussEnthaeltKennung(seite(19, iban), MANDANT)).isFalse();
+        assertThat(kopfOderFussEnthaeltKennung(seite(0, iban), MANDANT)).isTrue();
+        assertThat(kopfOderFussEnthaeltKennung(seite(9, iban), MANDANT)).isTrue();
+        assertThat(kopfOderFussEnthaeltKennung(seite(29, iban), MANDANT)).isTrue();
+        assertThat(kopfOderFussEnthaeltKennung(seite(10, iban), MANDANT)).isFalse();
+        assertThat(kopfOderFussEnthaeltKennung(seite(19, iban), MANDANT)).isFalse();
         // Fuss der ersten Seite bleibt Fuss, auch wenn eine zweite Seite folgt
-        assertThat(Nachbearbeitung.kopfOderFussEnthaeltKennung(seite(29, iban) + "\f" + seite(15, "x"), MANDANT)).isTrue();
+        assertThat(kopfOderFussEnthaeltKennung(seite(29, iban) + "\f" + seite(15, "x"), MANDANT)).isTrue();
         Mandant mitUid = new Mandant("Muster Mandant", "CHE-123.456.789", List.of());
-        assertThat(Nachbearbeitung.kopfOderFussEnthaeltKennung(seite(2, "CHE-123.456.789 MWST"), mitUid)).isTrue();
-        assertThat(Nachbearbeitung.kopfOderFussEnthaeltKennung(seite(14, "CHE-123.456.789 MWST"), mitUid)).isFalse();
+        assertThat(kopfOderFussEnthaeltKennung(seite(2, "CHE-123.456.789 MWST"), mitUid)).isTrue();
+        assertThat(kopfOderFussEnthaeltKennung(seite(14, "CHE-123.456.789 MWST"), mitUid)).isFalse();
     }
 
     @Test
-    void kurzeSeiteZaehltGanzAuchGutschriftskontoInDerDrittletztenZeile() {
+    void kurzeSeiteZaehltGanzAuchGutschriftskontoInDerDrittletztenZeile() throws IOException {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 17; i++) {
             sb.append(i == 14 ? "Gutschrift auf Ihr Konto CH93 0076 2011 6238 5295 7" : "Zeile " + i).append('\n');
         }
         // heutiges Verhalten: bei bis zu 20 nicht leeren Zeilen gilt die ganze Seite als Kopf- oder Fussbereich
-        assertThat(Nachbearbeitung.kopfOderFussEnthaeltKennung(sb.toString(), MANDANT)).isTrue();
+        assertThat(kopfOderFussEnthaeltKennung(sb.toString(), MANDANT)).isTrue();
+    }
+
+    private static boolean kopfOderFussEnthaeltKennung(String text, Mandant mandant) throws IOException {
+        return Nachbearbeitung.bearbeite(vorschlag("BEHOERDE", null, "2026-03-01"), Optional.empty(),
+                text, mandant, arten(), EIGENE, EINGANG).mandantIstAussteller();
     }
 
     @Test
@@ -223,6 +228,7 @@ class NachbearbeitungTest {
             assertThat(ohneQr.betrag()).isNull();
             assertThat(ohneQr.sicherheit()).containsEntry(Feld.BETRAG, 0.8);
         }
+
         QrDaten ohneBetrag = new QrDaten("CH4431999123000889012", null, "CHF", "QRR", "1", "Muster Hosting AG");
         var qrOhneBetrag = Nachbearbeitung.bearbeite(vorschlag("LIEFERANTENBELEG", null, "2026-03-01", null,
                 BigDecimal.ZERO, null, null), Optional.of(ohneBetrag), "", MANDANT, arten(), EIGENE, EINGANG);
@@ -234,6 +240,62 @@ class NachbearbeitungTest {
         var andererBetrag = Nachbearbeitung.bearbeite(vorschlag("BEHOERDE", null, "2026-03-01", null,
                 new BigDecimal("12.50"), null, null), Optional.empty(), "", MANDANT, arten(), EIGENE, EINGANG);
         assertThat(andererBetrag.betrag()).isEqualByComparingTo("12.50");
+    }
+
+    @Test
+    void ungueltigerQrBetragUndModellBetragWerdenUnsicher() throws IOException {
+        QrDaten qr = SwissQrLeser.parse(SwissQrLeserTest.PAYLOAD.replace("1543.67", "abc")).orElseThrow();
+        var ungueltigerQr = Nachbearbeitung.bearbeite(vorschlag("BEHOERDE", null, "2026-03-01"),
+                Optional.of(qr), "", MANDANT, arten(), EIGENE, EINGANG);
+        assertThat(ungueltigerQr.betrag()).isEqualByComparingTo("100.00");
+        assertThat(ungueltigerQr.sicherheit()).containsEntry(Feld.BETRAG, 0.0);
+        var zuGross = Nachbearbeitung.bearbeite(vorschlag("BEHOERDE", null, "2026-03-01", null,
+                new BigDecimal("1E300000000"), null, null), Optional.empty(), "", MANDANT, arten(), EIGENE, EINGANG);
+        assertThat(zuGross.betrag()).isNull();
+        assertThat(zuGross.sicherheit()).containsEntry(Feld.BETRAG, 0.0);
+    }
+
+    @Test
+    void ungueltigerQrErhaeltKiWerteUndVerhindertUmstufung() throws IOException {
+        QrDaten qr = SwissQrLeser.parse(SwissQrLeserTest.PAYLOAD.replace("210000000003139471430009017",
+                "210000000003139471430009018")).orElseThrow();
+        var e = Nachbearbeitung.bearbeite(vorschlag("LIEFERANTENBELEG", null, "2026-03-01"), Optional.of(qr),
+                "", MANDANT, arten(), EIGENE, EINGANG);
+        assertThat(Prompt.qr(Optional.of(qr))).isEqualTo("keiner gefunden");
+        assertThat(e.art()).isEqualTo("LIEFERANTENBELEG");
+        assertThat(e.partner()).isEqualTo("Ki Partner");
+        assertThat(e.sicherheit()).containsEntry(Feld.ART, 0.0).containsEntry(Feld.BETRAG, 0.0);
+        assertThat(e.qr().gueltig()).isFalse();
+    }
+
+    @Test
+    void s1UndZahlungspflichtigerWerdenAusGueltigemQrUebernommen() throws IOException {
+        String payload = SwissQrLeserTest.PAYLOAD
+                .replace("CH4431999123000889012", "CH9300762011623852957")
+                .replace("Muster Hosting AG", "Muster Mandant")
+                .replace("Muster Mandant\r\nHauptweg", "Muster Kunde\r\nHauptweg")
+                .replace("QRR\r\n210000000003139471430009017", "NON\r\n")
+                + "\r\n//S1/10/2026-033/11/260301/40/0:30";
+        QrDaten qr = SwissQrLeser.parse(payload).orElseThrow();
+        assertThat(qr.gueltig()).isTrue();
+        var e = Nachbearbeitung.bearbeite(vorschlag("AUSGANGSRECHNUNG", null, "2026-01-01"), Optional.of(qr),
+                "Rechnung 2026-033 vom 01.03.2026", MANDANT, arten(), EIGENE, EINGANG);
+        assertThat(e.partner()).isEqualTo("Muster Kunde");
+        assertThat(e.belegnummer()).isEqualTo("2026-033");
+        assertThat(e.datum()).isEqualTo(LocalDate.of(2026, 3, 1));
+        assertThat(e.faelligkeit()).isEqualTo(LocalDate.of(2026, 3, 31));
+        assertThat(e.herkunft()).containsEntry("partnerName", "QR").containsEntry("belegnummer", "QR_S1")
+                .containsEntry("datum", "QR_S1").containsEntry("faelligkeit", "QR_S1");
+    }
+
+    @Test
+    void belegnummerOhneEigenesMusterWirdAufA1Begrenzt() throws IOException {
+        var fremd = Nachbearbeitung.bearbeite(vorschlag("BEHOERDE", "4711", "2026-03-01"), Optional.empty(), "",
+                MANDANT, arten(), EIGENE, EINGANG);
+        assertThat(fremd.sicherheit()).containsEntry(Feld.BELEGNUMMER, 0.7);
+        var eigen = Nachbearbeitung.bearbeite(vorschlag("OFFERTE", "O-2026-009", "2026-03-01"), Optional.empty(),
+                "IBAN CH93 0076 2011 6238 5295 7", MANDANT, arten(), EIGENE, EINGANG);
+        assertThat(eigen.sicherheit()).containsEntry(Feld.BELEGNUMMER, 0.9);
     }
 
     @Test

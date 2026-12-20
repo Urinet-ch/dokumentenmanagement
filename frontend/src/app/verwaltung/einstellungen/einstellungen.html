@@ -4,7 +4,9 @@
   <p>{{ texte.einleitung }}</p>
 </div>
 
-<p class="hinweis info">{{ texte.nurLesen }}</p>
+@if (ansicht() === 'einstellungen') {
+  <p class="hinweis info">{{ texte.nurLesen }}</p>
+}
 @if (gespeichert()) {
   <p class="hinweis ok" role="status">{{ texte.gespeichert }}</p>
 }
@@ -21,6 +23,10 @@
   <div class="segment einstellungsansichten" role="group" [attr.aria-label]="texte.titel">
     <button type="button" [attr.aria-pressed]="ansicht() === 'einstellungen'" (click)="ansicht.set('einstellungen')">{{ texte.titel }}</button>
     <button type="button" [attr.aria-pressed]="ansicht() === 'verlauf'" (click)="ansicht.set('verlauf')">{{ texte.verlauf }}</button>
+    @if (darfMailAbsender()) {
+      <button type="button" [attr.aria-pressed]="ansicht() === 'mail'"
+              (click)="ansicht.set('mail')">{{ mailTexte.titel }}</button>
+    }
     @if (darfSteuerkonfiguration()) {
       <button type="button" [attr.aria-pressed]="ansicht() === 'steuerkategorien'"
             (click)="ansicht.set('steuerkategorien')">{{ steuerTexte.titel }}</button>
@@ -128,6 +134,9 @@
   </div>
   @if (darfSteuerkonfiguration() && ansicht() === 'steuerkategorien') {
     <app-steuerkategorien-editor />
+  }
+  @if (darfMailAbsender() && ansicht() === 'mail') {
+    <app-mail-absender />
   }
 } @else {
   <p role="status">{{ texte.laden }}</p>

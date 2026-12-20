@@ -8,6 +8,7 @@
   "properties": {
     "version": { "const": 1 },
     "seed": { "type": ["integer", "null"] },
+    "varianten": { "const": true },
     "mandant": {
       "type": "object",
       "additionalProperties": false,
@@ -43,6 +44,7 @@
         "faelligkeit": { "$ref": "#/$defs/datum" },
         "foto": { "type": "boolean" },
         "qr": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/qr" }] },
+        "qr_weitere": { "type": "array", "items": { "$ref": "#/$defs/qr" } },
         "teil": { "enum": ["abstimmen", "zurueckgehalten"] },
         "randfaelle": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9_]+$" } },
         "seed": { "type": ["integer", "null"] }
@@ -58,7 +60,30 @@
         "waehrung": { "enum": ["CHF", "EUR"] },
         "referenztyp": { "enum": ["QRR", "SCOR", "NON"] },
         "referenz": { "type": ["string", "null"] },
-        "zahlungsempfaenger": { "type": "string", "minLength": 1 }
+        "zahlungsempfaenger": { "type": "string", "minLength": 1 },
+        "zahlungsempfaenger_adresstyp": { "enum": ["S", "K"] },
+        "zahlungsempfaenger_adresse": { "$ref": "#/$defs/qr_adresse" },
+        "zahlungspflichtiger_adresstyp": { "enum": ["S", "K", null] },
+        "zahlungspflichtiger_adresse": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/qr_adresse" }]
+        },
+        "mitteilung": { "type": "string" },
+        "rechnungsinformationen": { "type": ["string", "null"] },
+        "referenz_pruefziffer_gueltig": { "type": ["boolean", "null"] }
+      }
+    },
+    "qr_adresse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["adresstyp", "name", "strasse", "hausnr", "plz", "ort", "land"],
+      "properties": {
+        "adresstyp": { "enum": ["S", "K"] },
+        "name": { "type": "string", "minLength": 1 },
+        "strasse": { "type": "string" },
+        "hausnr": { "type": "string" },
+        "plz": { "type": "string" },
+        "ort": { "type": "string" },
+        "land": { "const": "CH" }
       }
     }
   }

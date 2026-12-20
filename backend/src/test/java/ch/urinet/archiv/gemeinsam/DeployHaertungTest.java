@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -46,8 +47,8 @@ class DeployHaertungTest {
     private static final Pattern MEM = Pattern.compile("(\\d+)([kmg]?)b?");
     private static final Pattern ROUTER_REGEL = Pattern.compile("traefik\\.http\\.routers\\.([^.]+)\\.rule");
     private static final Pattern HOST = Pattern.compile("Host\\(`([^`]*)`\\)");
+    private static final Pattern ROUTEN_HOST = Pattern.compile("^\\s*Host\\(`[^`]+`\\)\\s*&&\\s*");
     private static final Pattern VARIABLE = Pattern.compile("\\$\\{[A-Za-z_][A-Za-z0-9_]*:-([^}]*)}");
-    /** Schreibt in eine Datei (nicht {@code >&}, nicht {@code /dev/null}). */
     /** Schreibt eine Datei: Umleitung (auch {@code 2>}) ausser nach /dev/null, auf einen Deskriptor oder in die
      *  Dateien von Actions ({@code $GITHUB_OUTPUT} u. a.), oder ein Befehl, der Dateien anlegt. */
     private static final Pattern SCHREIBT = Pattern.compile(
@@ -86,6 +87,45 @@ class DeployHaertungTest {
         assertThat(fehler).isEmpty();
     }
 
+    /**
+     * Der Start der App legt das Verzeichnis für Uploads unter {@code /var/lib/archiv/arbeit} an, auch bei
+     * Kommandos ohne HTTP-Server. Mit read_only und ohne beschreibbares Arbeitsverzeichnis scheitert er.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"deploy/infomaniak/compose.yml", "deploy/probe/compose.yml",
+            "deploy/backup/test/restore-compose.yml"})
+    void jederAppDienstHatBeschreibbaresArbeitsverzeichnis(String datei) throws IOException {
+        String arbeit = "/var/lib/archiv/arbeit";
+        List<String> geprueft = new ArrayList<>();
+        dienste(REPO.resolve(datei)).forEach((name, dienst) -> {
+            if (!String.valueOf(dienst.get("environment")).contains("ARCHIV_STUFE")) {
+                return;
+            }
+            geprueft.add(name);
+            boolean tmpfs = dienst.get("tmpfs") instanceof List<?> liste && liste.stream()
+                    .map(String::valueOf).anyMatch(t -> t.startsWith(arbeit + ":"));
+            boolean volume = dienst.get("volumes") instanceof List<?> liste && liste.stream()
+                    .anyMatch(v -> v instanceof Map<?, ?> m ? arbeit.equals(m.get("target"))
+                            && !Boolean.TRUE.equals(m.get("read_only")) : String.valueOf(v).endsWith(":" + arbeit));
+            assertThat(tmpfs || volume || !Boolean.TRUE.equals(dienst.get("read_only")))
+                    .as("%s: %s beschreibbar", name, arbeit).isTrue();
+        });
+        assertThat(geprueft).isNotEmpty();
+    }
+
+    /** Die Infra-Compose-Policy erlaubt nur pids_limit (höchstens 64); ulimits/logging brächen das Deploy ab. */
+    @Test
+    void prozessgrenzeNurWoGemessenUndKeineUnzulaessigenSchluessel() throws IOException {
+        dienste().forEach((name, dienst) -> {
+            if (java.util.Set.of("db", "sftp", "werkzeuge").contains(name)) {
+                assertThat(dienst.get("pids_limit")).as("%s pids_limit", name).isEqualTo(64);
+            } else if (dienst.containsKey("pids_limit")) {
+                assertThat((Integer) dienst.get("pids_limit")).as("%s pids_limit", name).isBetween(1, 64);
+            }
+            assertThat(dienst).as("%s Policy-Schlüssel", name).doesNotContainKeys("ulimits", "logging");
+        });
+    }
+
     /** Ein allfälliger Worker läuft nie als root; die Restore-Probe selbst hat keinen Worker. */
     @ParameterizedTest
     @ValueSource(strings = {"deploy/infomaniak/compose.yml", "deploy/probe/compose.yml"})
@@ -104,43 +144,187 @@ class DeployHaertungTest {
     }
 
     @Test
+    void netzeUndSecretsNurAnVorgesehenenDiensten() throws IOException {
+        Map<String, Map<String, Object>> dienste = dienste();
+        assertThat(fehlerNetzeUndSecrets(dienste)).isEmpty();
+        Map<String, Object> netze = karte(yaml(COMPOSE).get("networks"));
+        assertThat(fehlerNetznamen(netze)).isEmpty();
+        dienste.get("db").put("networks", Map.of("intern", Map.of(), "web-archiv", Map.of()));
+        assertThat(fehlerNetzeUndSecrets(dienste)).contains("db: Netze");
+        dienste.get("kc").put("networks", Map.of("intern", Map.of()));
+        assertThat(fehlerNetzeUndSecrets(dienste)).contains("kc: Netze");
+        dienste.get("db").put("secrets", List.of("archiv_manifest_key"));
+        assertThat(fehlerNetzeUndSecrets(dienste)).contains("db: Secrets");
+        assertThat(fehlerNetzeUndSecrets(dienste)).doesNotContain("sftp: Netze");
+        dienste.get("sftp").put("networks", Map.of("intern", Map.of(), "web-archiv", Map.of()));
+        assertThat(fehlerNetzeUndSecrets(dienste)).contains("sftp: Netze");
+        dienste.get("sftp").put("ports", List.of("2222:22"));
+        assertThat(fehlerNetzeUndSecrets(dienste)).contains("sftp: Ports");
+    }
+
+    @Test
+    void tatsaechlicheNetznamenWerdenGeprueft() throws IOException {
+        Map<String, Object> netze = karte(yaml(COMPOSE).get("networks"));
+        netze.put("web-archiv", Map.of("external", true, "name", "web-archiv"));
+        assertThat(fehlerNetznamen(netze)).isEmpty();
+        netze.put("web-archiv", Map.of("external", true, "name", "web"));
+        assertThat(fehlerNetznamen(netze)).contains("web-archiv: Name oder external", "web-archiv: geteiltes Netz");
+        netze.put("web-archiv", Map.of("external", true, "name", "anderes-netz"));
+        assertThat(fehlerNetznamen(netze)).contains("web-archiv: Name oder external");
+        netze.put("web-archiv", Map.of("external", false, "name", "web-archiv"));
+        assertThat(fehlerNetznamen(netze)).contains("web-archiv: Name oder external");
+        netze.put("web-archiv", Map.of("external", true));
+        netze.put("intern", Map.of("internal", true, "name", "web"));
+        assertThat(fehlerNetznamen(netze)).contains("intern: geteiltes Netz");
+        netze.put("intern", Map.of("internal", true, "name", "web-archiv"));
+        assertThat(fehlerNetznamen(netze)).contains("intern: externes Netz");
+        netze.put("extern", Map.of("external", true, "name", "anderes-externes-netz"));
+        netze.put("intern", Map.of("internal", true, "name", "anderes-externes-netz"));
+        assertThat(fehlerNetznamen(netze)).contains("intern: externes Netz");
+        netze.put("intern", Map.of("internal", true, "name", "eigenes-internes-netz"));
+        assertThat(fehlerNetznamen(netze)).isEmpty();
+        netze.put("intern", Map.of("internal", false));
+        assertThat(fehlerNetznamen(netze)).contains("intern: nicht isoliert");
+        netze.put("intern", Map.of());
+        assertThat(fehlerNetznamen(netze)).contains("intern: nicht isoliert");
+    }
+
+    private static List<String> fehlerNetznamen(Map<String, Object> netze) {
+        List<String> fehler = new ArrayList<>();
+        Map<String, Object> intern = netze.get("intern") == null ? Map.of() : karte(netze.get("intern"));
+        if (!Boolean.TRUE.equals(intern.get("internal"))) {
+            fehler.add("intern: nicht isoliert");
+        }
+        Map<String, Object> archivnetz = karte(netze.get("web-archiv"));
+        if (!Boolean.TRUE.equals(archivnetz.get("external"))
+                || !"web-archiv".equals(archivnetz.getOrDefault("name", "web-archiv"))) {
+            fehler.add("web-archiv: Name oder external");
+        }
+        netze.forEach((name, wert) -> {
+            Map<String, Object> netz = wert == null ? Map.of() : karte(wert);
+            if ("web".equals(netz.getOrDefault("name", name))) {
+                fehler.add(name + ": geteiltes Netz");
+            }
+        });
+        Object internerName = intern.get("name");
+        if (internerName != null && ("web".equals(internerName) || "web-archiv".equals(internerName)
+                || netze.entrySet().stream().anyMatch(e -> {
+                    Map<String, Object> netz = e.getValue() == null ? Map.of() : karte(e.getValue());
+                    return Boolean.TRUE.equals(netz.get("external"))
+                            && internerName.equals(netz.getOrDefault("name", e.getKey()));
+                }))) {
+            fehler.add("intern: externes Netz");
+        }
+        return fehler;
+    }
+
+    private static List<String> fehlerNetzeUndSecrets(Map<String, Map<String, Object>> dienste) {
+        Map<String, Set<String>> secrets = Map.of(
+                "api", Set.of("archiv_db_app", "archiv_api_token_pepper", "s3_app_zugang_id",
+                        "s3_app_zugang_geheimnis", "infomaniak_ai_token", "archiv_manifest_key",
+                        "archiv_data_key", "archiv_data_key_vorher", "archiv_smtp_passwort", "namenssperre_salz",
+                        "keycloak_verwaltung_secret"),
+                "migration", Set.of("archiv_db_app", "archiv_db_owner", "namenssperre_salz",
+                        "archiv_data_key", "archiv_data_key_vorher"),
+                "db", Set.of("archiv_db_postgres", "archiv_db_owner_scram", "archiv_db_app_scram", "keycloak_db_scram"),
+                "kc", Set.of("keycloak_db", "keycloak_admin", "keycloak_smtp_passwort",
+                        "google_client_id", "google_client_secret"),
+                "sftp", Set.of("archiv_sftp_hostkey", "archiv_sftp_schluessel"));
+        List<String> fehler = new ArrayList<>();
+        dienste.forEach((name, dienst) -> {
+            Set<String> erwartet = switch (name) {
+                case "api" -> Set.of("intern", "web-archiv", "werkzeuge");
+                case "kc" -> Set.of("intern", "web-archiv");
+                case "sftp" -> Set.of("web-archiv");
+                case "migration" -> Set.of("intern", "migration-ausgang");
+                case "werkzeuge" -> Set.of("werkzeuge");
+                default -> Set.of("intern");
+            };
+            Object netze = dienst.get("networks");
+            Set<?> angebunden = netze instanceof Map<?, ?> map ? map.keySet()
+                    : netze instanceof List<?> liste ? Set.copyOf(liste) : Set.of();
+            if (!angebunden.equals(erwartet)) {
+                fehler.add(name + ": Netze");
+            }
+            if (dienst.containsKey("ports")) {
+                fehler.add(name + ": Ports");
+            }
+            if (Set.of("api", "kc", "sftp").contains(name)
+                    && !"web-archiv".equals(karte(dienst.get("labels")).get("traefik.docker.network"))) {
+                fehler.add(name + ": Traefik-Netz");
+            }
+            if (!Set.copyOf(secretNamen(dienst)).equals(secrets.getOrDefault(name, Set.of()))) {
+                fehler.add(name + ": Secrets");
+            }
+        });
+        return fehler;
+    }
+
+    @Test
     void restoreIstEinzigerDienstMitAusgangsnetzUndS3ProbeZugang() throws IOException {
         Map<String, Object> compose = yaml(REPO.resolve("deploy/probe/compose.yml"));
         Map<String, Map<String, Object>> services = dienste(REPO.resolve("deploy/probe/compose.yml"));
         Map<String, Object> restore = services.get("restore");
+        Map<String, Object> vorbereitung = services.get("restore-vorbereitung");
         Map<String, Object> api = services.get("api");
         Map<String, Object> netze = karte(compose.get("networks"));
         Map<String, Object> restoreUmgebung = karte(restore.get("environment"));
 
-        assertThat(services).containsKey("restore").doesNotContainKey("worker");
+        assertThat(services).containsKeys("restore", "restore-vorbereitung").doesNotContainKey("worker");
         assertThat(restore.get("restart")).isEqualTo("no");
+        assertThat(vorbereitung.get("restart")).isEqualTo("no");
         assertThat(restoreUmgebung).containsEntry("ARCHIV_ROLLE", "kommando")
+                .containsEntry("ARCHIV_KOMMANDO_API_TOKEN_AKTIV", "false")
                 .containsEntry("ARCHIV_STUFE", "P")
-                .containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "A");
+                .containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "B")
+                .containsEntry("ARCHIV_RESTORE_VERZEICHNIS", "/run/restore/s3");
+        assertThat(karte(vorbereitung.get("environment")))
+                .containsEntry("ARCHIV_ROLLE", "kommando")
+                .containsEntry("ARCHIV_KOMMANDO_API_TOKEN_AKTIV", "false")
+                .containsEntry("ARCHIV_RESTORE_VERZEICHNIS", "/run/restore")
+                .containsEntry("ARCHIV_RESTORE_VORBEREITETES_VERZEICHNIS",
+                        "/var/lib/archiv/arbeit/restore-sammlung");
         assertThat(karte(netze.get("intern"))).containsEntry("internal", true);
         assertThat(netze).containsKey("ausgang");
         assertThat(karte(karte(netze.get("ausgang")).get("driver_opts")))
                 .containsEntry("com.docker.network.bridge.name", "br-archiv-probe");
         assertThat(restore.get("networks")).isEqualTo(List.of("intern", "ausgang"));
+        assertThat(vorbereitung.get("networks")).isEqualTo(List.of("intern"));
+        assertThat(services.entrySet().stream()
+                .filter(e -> !"restore".equals(e.getKey()))
+                .filter(e -> e.getValue().get("networks") instanceof List<?> liste && liste.contains("ausgang"))
+                .map(Map.Entry::getKey).toList()).isEmpty();
         assertThat(api.get("networks")).isEqualTo(List.of("intern"));
         assertThat(restore.get("ports")).isNull();
         assertThat(restore.get("labels")).isNull();
+        assertThat(((List<?>) restore.get("volumes")).stream().map(DeployHaertungTest::karte)
+                .filter(volume -> "restore_sammlung".equals(volume.get("source"))).findFirst().orElseThrow())
+                .containsEntry("target", "/run/restore").containsEntry("read_only", true);
+        assertThat(((List<?>) vorbereitung.get("volumes")).stream().map(DeployHaertungTest::karte)
+                .filter(volume -> "/run/archiv-probe-sammlung".equals(volume.get("source")))
+                .findFirst().orElseThrow()).containsEntry("read_only", true);
+        assertThat(((List<?>) restore.get("volumes")).stream().map(DeployHaertungTest::karte)
+                .noneMatch(volume -> "/run/archiv-probe-sammlung".equals(volume.get("source")))).isTrue();
         assertThat((List<?>) restore.get("volumes")).anySatisfy(volume ->
                 assertThat(karte(volume)).containsEntry("source", "arbeit")
                         .containsEntry("target", "/var/lib/archiv/arbeit/ablage"));
-        assertThat(karte(compose.get("volumes"))).containsKey("arbeit");
+        assertThat(karte(compose.get("volumes"))).containsKeys("arbeit", "restore_sammlung");
 
         List<String> secrets = ((List<?>) restore.get("secrets")).stream()
                 .map(secret -> secret instanceof Map<?, ?> map
                         ? String.valueOf(map.get("source")) : String.valueOf(secret))
                 .toList();
         assertThat(secrets).contains("s3_probe_zugang_id", "s3_probe_zugang_geheimnis");
+        assertThat(secrets).doesNotContain("archiv_api_token_pepper", "keycloak_admin", "keycloak_db");
+        assertThat(secretNamen(vorbereitung)).doesNotContain("s3_probe_zugang_id", "s3_probe_zugang_geheimnis",
+                "archiv_api_token_pepper", "archiv_manifest_key", "keycloak_verwaltung_secret",
+                "keycloak_admin", "keycloak_db");
         assertThat(((List<?>) api.get("secrets")).stream().map(String::valueOf))
                 .noneMatch(secret -> secret.contains("s3_"));
     }
 
     @Test
-    void amArchivnetzNurApiKeycloakSftpUndKurzlebigeMigration() throws IOException {
+    void amArchivnetzNurApiKeycloakUndSftp() throws IOException {
         List<String> amWeb = new ArrayList<>();
         dienste().forEach((name, dienst) -> {
             if (dienst.get("networks") instanceof Map<?, ?> netze && netze.containsKey("web-archiv")
@@ -148,7 +332,7 @@ class DeployHaertungTest {
                 amWeb.add(name);
             }
         });
-        assertThat(amWeb).containsExactlyInAnyOrder("api", "kc", "sftp", "migration");
+        assertThat(amWeb).containsExactlyInAnyOrder("api", "kc", "sftp");
         Map<String, Object> netze = karte(yaml(COMPOSE).get("networks"));
         assertThat(netze).doesNotContainKeys("web", "traefik_archiv");
         assertThat(karte(netze.get("intern")).get("internal")).isEqualTo(true);
@@ -159,6 +343,20 @@ class DeployHaertungTest {
     }
 
     @Test
+    void apiBegrenztGleichzeitigeAnfragenProQuelladresse() throws IOException {
+        Map<String, Object> labels = karte(dienste().get("api").get("labels"));
+        assertThat(labels)
+                .containsEntry("traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.amount", "24")
+                .containsEntry("traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.ipstrategy.depth",
+                        "0")
+                .containsEntry("traefik.http.routers.archiv-api.middlewares",
+                        "archiv-sts,archiv-drossel,archiv-api-gleichzeitig")
+                .doesNotContainKeys(
+                        "traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.requestheadername",
+                        "traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.requesthost");
+    }
+
+    @Test
     void sftpIstNurMitArchivNetzenUndDemGemeinsamenEingangsvolumeVerbunden() throws IOException {
         Map<String, Map<String, Object>> alleDienste = dienste();
         Map<String, Object> sftp = alleDienste.get("sftp");
@@ -166,7 +364,7 @@ class DeployHaertungTest {
         Map<String, Object> apiEingang = mount(alleDienste.get("api"), "/srv/eingang");
         Map<String, Object> sftpEingang = mount(sftp, "/srv/eingang");
 
-        assertThat(karte(sftp.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "web-archiv");
+        assertThat(karte(sftp.get("networks")).keySet()).containsExactly("web-archiv");
         assertThat(karte(composeNetze.get("web-archiv")).get("external")).isEqualTo(true);
         assertThat(karte(sftp.get("labels")))
                 .containsEntry("traefik.enable", "true")
@@ -194,7 +392,34 @@ class DeployHaertungTest {
         Map<String, Object> api = dienste().get("api");
         Map<String, Object> umgebung = karte(api.get("environment"));
 
-        assertThat(umgebung.get("ARCHIV_SCAN_MANDANTEN")).isEqualTo("scan-urinet=urinet");
+        assertThat(umgebung.get("ARCHIV_SCAN_MANDANTEN"))
+                .isEqualTo("${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}");
+    }
+
+    @Test
+    void sicherungspruefungIstNurInApiKonfigurierbarUndStandardmaessigAus() throws IOException {
+        String variable = "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV";
+        dienste().forEach((name, dienst) -> {
+            Map<String, Object> umgebung = dienst.containsKey("environment")
+                    ? karte(dienst.get("environment")) : Map.of();
+            if (name.equals("api")) {
+                assertThat(umgebung).containsEntry(variable, "${ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV:-false}");
+            } else {
+                assertThat(umgebung).as(name).doesNotContainKey(variable);
+            }
+        });
+    }
+
+    @Test
+    void leerstartVerwendetNeueDatenUndArbeitsvolumes() throws IOException {
+        Map<String, Object> volumes = karte(yaml(COMPOSE).get("volumes"));
+        assertThat(karte(volumes.get("daten"))).containsEntry("name", "archiv_daten_b");
+        assertThat(karte(volumes.get("arbeit"))).containsEntry("name", "archiv_arbeit_b");
+        assertThat(karte(volumes.get("ocr_arbeit"))).containsEntry("name", "archiv_ocr_arbeit_b");
+        assertThat(mount(dienste().get("db"), "/var/lib/postgresql/data")).containsEntry("source", "daten");
+        assertThat(mount(dienste().get("api"), "/var/lib/archiv/arbeit")).containsEntry("source", "arbeit");
+        assertThat(mount(dienste().get("api"), "/var/lib/archiv/arbeit/ocr")).containsEntry("source", "ocr_arbeit");
+        assertThat(mount(dienste().get("werkzeuge"), "/work")).containsEntry("source", "ocr_arbeit");
     }
 
     @Test
@@ -212,12 +437,14 @@ class DeployHaertungTest {
                 "java", "-Djava.util.logging.manager=org.jboss.logmanager.LogManager",
                 "-Xmx384m", "-XX:MaxMetaspaceSize=192m", "-XX:ReservedCodeCacheSize=32m",
                 "-Xss512k", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError",
+                "-Darchiv.secrets.pflicht=archiv_db_app",
                 "-jar", "/deployments/quarkus-run.jar", "datenbank", "migrieren"));
         assertThat(karte(abhaengigkeiten.get("migration")))
                 .containsEntry("condition", "service_completed_successfully");
-        assertThat(secretNamen(migration)).contains("archiv_db_owner", "archiv_db_app");
-        assertThat(secretNamen(migration)).contains("archiv_api_token_pepper");
-        assertThat(karte(migration.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "web-archiv");
+        assertThat(secretNamen(migration)).containsExactlyInAnyOrder(
+                "archiv_db_app", "archiv_db_owner", "namenssperre_salz",
+                "archiv_data_key", "archiv_data_key_vorher");
+        assertThat(karte(migration.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "migration-ausgang");
         Map<String, Object> apiUmgebung = karte(api.get("environment"));
         for (String schluessel : List.of("ARCHIV_STUFE", "ARCHIV_ABLAGE_BUCKET_PRAEFIX",
                 "ARCHIV_ABLAGE_MAX_SPERRFRIST", "ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST", "JAVA_OPTS_APPEND")) {
@@ -232,8 +459,8 @@ class DeployHaertungTest {
     }
 
     @Test
-    void speicherbudgetDerStufeA() throws IOException {
-        long budgetMib = 2400;
+    void speicherbudgetDerStufeB() throws IOException {
+        long budgetMib = 3040;
         BigDecimal budgetCpus = new BigDecimal("1.7");
         Map<String, Map<String, Object>> alleDienste = dienste();
         long gemeinsameBytes = 0;
@@ -247,10 +474,14 @@ class DeployHaertungTest {
         }
         Map<String, Object> api = alleDienste.get("api");
         Map<String, Object> migration = alleDienste.get("migration");
+        long deklarierteBytes = alleDienste.values().stream()
+                .mapToLong(dienst -> bytes(String.valueOf(dienst.get("mem_limit")))).sum();
         long spitzenBytes = gemeinsameBytes + Math.max(bytes(String.valueOf(api.get("mem_limit"))),
                 bytes(String.valueOf(migration.get("mem_limit"))));
         BigDecimal spitzenCpus = gemeinsameCpus.add(new BigDecimal(String.valueOf(api.get("cpus")))
                 .max(new BigDecimal(String.valueOf(migration.get("cpus")))));
+        assertThat(deklarierteBytes).isEqualTo(4064L * 1024 * 1024);
+        assertThat(spitzenBytes).isEqualTo(3040L * 1024 * 1024);
         assertThat(spitzenBytes).isLessThanOrEqualTo(budgetMib * 1024 * 1024);
         assertThat(spitzenCpus).isLessThanOrEqualTo(budgetCpus);
     }
@@ -258,20 +489,23 @@ class DeployHaertungTest {
     @Test
     void probeHaeltBudgetInPhasenDesGeordnetenStartsEin() throws IOException {
         Map<String, Map<String, Object>> probe = dienste(REPO.resolve("deploy/probe/compose.yml"));
-        Map<String, Object> produktionsApi = dienste().get("api");
         assertThat(probe.keySet()).containsExactlyInAnyOrder(
-                "db", "restore-db", "realm-import", "kc", "api", "restore-auth", "restore");
+                "db", "restore-db", "realm-import", "kc", "api", "restore-auth", "restore-vorbereitung", "restore");
         assertThat(bytes(String.valueOf(probe.get("api").get("mem_limit"))))
                 .isEqualTo(384L * 1024 * 1024);
+        assertThat(bytes(String.valueOf(probe.get("restore-vorbereitung").get("mem_limit"))))
+                .isEqualTo(256L * 1024 * 1024);
 
-        for (String dienst : List.of("restore-db", "realm-import", "restore-auth", "restore")) {
+        for (String dienst : List.of("restore-db", "realm-import", "restore-auth", "restore-vorbereitung",
+                "restore")) {
             assertThat(probe.get(dienst).get("restart")).as(dienst).isEqualTo("no");
         }
         for (List<String> abhaengigkeit : List.of(
                 List.of("realm-import", "restore-db"),
                 List.of("kc", "realm-import"),
                 List.of("api", "restore-db"),
-                List.of("restore", "restore-auth"))) {
+                List.of("restore-vorbereitung", "restore-auth"),
+                List.of("restore", "restore-vorbereitung"))) {
             Map<String, Object> dependsOn = karte(probe.get(abhaengigkeit.get(0)).get("depends_on"));
             assertThat(karte(dependsOn.get(abhaengigkeit.get(1))))
                     .as("%s nach %s", abhaengigkeit.get(0), abhaengigkeit.get(1))
@@ -285,12 +519,20 @@ class DeployHaertungTest {
                     .containsEntry("condition", "service_healthy");
         }
 
+        // Langsamer verfehlt Keycloak die Wartezeit der API (Lauf vom 15.12.2026)
+        assertThat(new BigDecimal(String.valueOf(probe.get("kc").get("cpus"))))
+                .isGreaterThanOrEqualTo(new BigDecimal("0.2"));
+        assertThat(new BigDecimal(String.valueOf(probe.get("api").get("cpus"))))
+                .isGreaterThanOrEqualTo(new BigDecimal("0.1"));
+
         long speicherBudget = 2048L * 1024 * 1024;
-        BigDecimal cpuBudget = new BigDecimal(String.valueOf(produktionsApi.get("cpus")));
+        // Entscheid Fabian 05.12.2026 (#945, Req 16.30), unabhängig vom Anteil der angehaltenen API
+        BigDecimal cpuBudget = new BigDecimal("0.6");
         for (List<String> phase : List.of(
                 List.of("db", "restore-db"),
                 List.of("db", "realm-import"),
                 List.of("db", "kc", "api", "restore-auth"),
+                List.of("db", "kc", "api", "restore-vorbereitung"),
                 List.of("db", "kc", "api", "restore"))) {
             long speicher = 0;
             BigDecimal cpus = BigDecimal.ZERO;
@@ -362,6 +604,35 @@ class DeployHaertungTest {
         assertThat(hosts).containsExactly("archiv-auth.apps.urinet.ch", "archiv.apps.urinet.ch");
     }
 
+    @Test
+    void oeffentlicheRoutenEntsprechenDemSollstand() throws IOException {
+        Map<String, Object> soll = yaml(REPO.resolve("deploy/infomaniak/oeffentliche-routen.json"));
+        Map<String, Map<String, String>> labels = labels();
+        assertThat(pfadregeln(labels)).isEqualTo(soll);
+        labels.get("api").put("traefik.http.routers.gegenprobe.rule",
+                "Host(`beispiel`) && PathPrefix(`/gegenprobe/`)");
+        assertThat(pfadregeln(labels)).isNotEqualTo(soll);
+        labels.get("api").remove("traefik.http.routers.gegenprobe.rule");
+        labels.get("kc").replaceAll((key, value) -> key.endsWith(".rule")
+                ? value.replace("/resources/", "/weitere/") : value);
+        assertThat(pfadregeln(labels)).isNotEqualTo(soll);
+    }
+
+    private static Map<String, List<String>> pfadregeln(Map<String, Map<String, String>> dienste) {
+        Map<String, List<String>> ergebnis = new TreeMap<>();
+        dienste.forEach((dienst, labels) -> labels.forEach((key, regel) -> {
+            if (ROUTER_REGEL.matcher(key).matches()) {
+                Matcher host = ROUTEN_HOST.matcher(regel);
+                assertThat(host.find()).as("%s: unterstützte Routenregel", dienst).isTrue();
+                String pfad = regel.substring(host.end()).replaceAll("\\s+", "");
+                new Regel(pfad, "", "/").auswerten();
+                ergebnis.computeIfAbsent(dienst, k -> new ArrayList<>()).add(pfad);
+            }
+        }));
+        ergebnis.values().forEach(java.util.Collections::sort);
+        return ergebnis;
+    }
+
     /** Ohne {@code priority} entschiede bei Überschneidung die Regellänge: Jede Anfrage trifft genau den erwarteten
      *  Router oder keinen (Spec 03, design.md 11.6; Review PR #299, S2). «-» heisst kein Router (404 von Traefik). */
     @ParameterizedTest(name = "{0}{1} → {2}")
@@ -376,8 +647,16 @@ class DeployHaertungTest {
             "archiv.apps.urinet.ch, /eingangskorb, archiv",
             "archiv.apps.urinet.ch, /api/v1/dokumente, archiv-api",
             "archiv.apps.urinet.ch, /q/health/live, archiv-health",
+            "archiv.apps.urinet.ch, /q/health, -",
+            "archiv.apps.urinet.ch, /q/health/, -",
             "archiv.apps.urinet.ch, /q/health/ready, -",
+            "archiv.apps.urinet.ch, /q/health/started, -",
+            "archiv.apps.urinet.ch, /q/health/well, -",
+            "archiv.apps.urinet.ch, /q/health/group/detail, -",
             "archiv.apps.urinet.ch, /q/metrics, -",
+            "archiv.apps.urinet.ch, /q/openapi, -",
+            "archiv.apps.urinet.ch, /q/swagger-ui, -",
+            "archiv.apps.urinet.ch, /q/swagger-ui/, -",
             "ARCHIV.apps.urinet.ch, /api/v1/x, archiv-api",
             "archiv-auth.apps.urinet.ch, /realms/urinet-archiv/protocol/openid-connect/auth, archiv-auth",
             "archiv-auth.apps.urinet.ch, /resources/x/login.css, archiv-auth",

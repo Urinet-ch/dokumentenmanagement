@@ -56,6 +56,11 @@ public interface PostfachPort {
         default void zerlegungAbgelehnt(String messageId, Absenderpruefung absenderpruefung) throws Exception {
             zerlegungAbgelehnt(messageId);
         }
+
+        default void zerlegungAbgelehnt(String messageId, Absenderpruefung absenderpruefung,
+                                        Optional<String> absender) throws Exception {
+            zerlegungAbgelehnt(messageId, absenderpruefung);
+        }
     }
 
     /** IMAP-Ordner nach der Verarbeitung (Req 1.4, 1.5). */
@@ -111,7 +116,14 @@ public interface PostfachPort {
     }
 
     /** Anzahl verarbeiteter und gescheiterter Nachrichten eines Abrufs. */
-    record Abruf(int verarbeitet, int gescheitert) {
+    record Abruf(int verarbeitet, int gescheitert, int zurueckgestellt, int wiederholtGescheitert) {
+        public Abruf(int verarbeitet, int gescheitert) {
+            this(verarbeitet, gescheitert, 0, 0);
+        }
+
+        public Abruf(int verarbeitet, int gescheitert, int zurueckgestellt) {
+            this(verarbeitet, gescheitert, zurueckgestellt, 0);
+        }
     }
 
     /** Höchste verarbeitete UID eines Labels innerhalb seiner aktuellen UIDVALIDITY. */

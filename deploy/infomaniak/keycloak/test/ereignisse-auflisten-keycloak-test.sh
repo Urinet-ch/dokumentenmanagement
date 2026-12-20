@@ -9,6 +9,8 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../../../.." && pwd)
+source "$root/deploy/infomaniak/keycloak/test/keycloak-test-image.sh"
+server_image=$(keycloak_test_image "$root/deploy/infomaniak/keycloak/Dockerfile")
 # Das Arbeitsverzeichnis wird in Container eingehängt (unter macOS mit Colima gilt das für das Home-Verzeichnis).
 basis=${URINET_TEST_TMP:-${TMPDIR:-/tmp}}
 mkdir -p -- "$basis"
@@ -17,7 +19,6 @@ kennung=$$
 netz="urinet-24-3e-netz-$kennung"
 server="urinet-24-3e-server-$kennung"
 client="urinet-24-3e-client-$kennung"
-server_image=${KEYCLOAK_TEST_IMAGE:-quay.io/keycloak/keycloak:26.8.2}
 # Die Vorlage läuft wie auf der VPS im Image der Distribution (Standard: das gleiche Image wie der Server).
 client_image=${KEYCLOAK_CLIENT_IMAGE:-$server_image}
 jq_image=${JQ_HILFS_IMAGE:-ghcr.io/jqlang/jq:1.7.1@sha256:096b83865ad59b5b02841f103f83f45c51318394331bf1995e187ea3be937432}
@@ -41,8 +42,10 @@ git -C "$root" show "$vor_24_1:deploy/keycloak/realm-export.json" > "$temp/impor
 jq -e '(.webAuthnPolicyPasswordlessRpId // null) == null and (.requiredActions | map(.alias) | index("webauthn-register-passwordless") | not)' \
   "$temp/import/realm-export.json" >/dev/null || { echo "Der Stand vor 24.1 enthält schon Passkey-Einstellungen." >&2; exit 1; }
 chmod -R a+rX "$temp/import"
-cp "$root"/deploy/infomaniak/keycloak/{passkey-einrichten-vorlage.sh,ereignisse-auflisten-vorlage.sh,vorlage-ausfuehren.sh} "$temp/arbeit/"
+cp "$root"/deploy/infomaniak/keycloak/{passkey-einrichten-vorlage.sh,google-idp-einrichten-vorlage.sh,ereignisse-auflisten-vorlage.sh,vorlage-ausfuehren.sh} "$temp/arbeit/"
 chmod -R a+rX "$temp/arbeit"
+printf '%s\n' 'synthetische-client-id.apps.test' > "$temp/google_client_id"
+printf '%s\n' 'synthetischer-client-schluessel' > "$temp/google_client_secret"
 
 # jq als statische Datei aus dem Hilfs-Image (das Keycloak-Image hat kein jq)
 docker create --name "urinet-24-3e-jq-$kennung" "$jq_image" >/dev/null
@@ -55,7 +58,7 @@ printf '%s\n' 'synthetisch-test' > "$temp/admin-passwort"
 printf '%s' 'synthetisch-verwaltung' > "$temp/verwaltung"
 printf '%s' 'synthetisch-smtp' > "$temp/smtp"
 chmod 644 "$temp/admin-passwort" "$temp/verwaltung" "$temp/smtp"
-docker run -d --name "$server" --network "$netz" --network-alias kc \
+docker run -d --name "$server" --network "$netz" --network-alias kc --network-alias kc-intern \
   -e KC_BOOTSTRAP_ADMIN_USERNAME=archiv-admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=synthetisch-test \
   -p "127.0.0.1:$port:8080" -e KC_HOSTNAME="http://localhost:$port" -e KC_HTTP_ENABLED=true -e KC_PROXY_HEADERS=xforwarded \
   -e ARCHIV_BASIS_URL="https://$rp_id" -e GOOGLE_CLIENT_ID= -e GOOGLE_CLIENT_SECRET= \
@@ -68,6 +71,7 @@ docker run -d --name "$client" --network "$netz" --user 1000:1000 --read-only --
   -e KC_OPTS="-Duser.home=/tmp -XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1" \
   -e ARCHIV_BASIS_URL="https://$rp_id" \
   -v "$temp/jq:/usr/local/bin/jq:ro" -v "$temp/arbeit:/arbeit:ro" -v "$temp/admin-passwort:/run/secrets/keycloak_admin:ro" \
+  -v "$temp/google_client_id:/run/secrets/google_client_id:ro" -v "$temp/google_client_secret:/run/secrets/google_client_secret:ro" \
   -v "$temp/verwaltung:/run/secrets/keycloak_verwaltung_secret:ro" -v "$temp/smtp:/run/secrets/keycloak_smtp_passwort:ro" \
   --entrypoint bash "$client_image" -c 'while sleep 60; do :; done' >/dev/null
 docker exec "$client" jq --version >/dev/null
@@ -96,9 +100,33 @@ vorlage() { # <Skript> <Argumente …>
   docker exec -e ARCHIV_PASSKEY_RP_ID="$rp_id" "$client" bash /arbeit/vorlage-ausfuehren.sh "/arbeit/$skript" "$@"
 }
 auflisten() { vorlage ereignisse-auflisten-vorlage.sh "$@"; }
+google() { docker exec "$client" bash /arbeit/google-idp-einrichten-vorlage.sh; }
+basis_ereignisse='["LOGIN_ERROR","IDENTITY_PROVIDER_LOGIN","IDENTITY_PROVIDER_LOGIN_ERROR","IDENTITY_PROVIDER_FIRST_LOGIN_ERROR","FEDERATED_IDENTITY_LINK","REMOVE_FEDERATED_IDENTITY"]'
+pruefe_acht_ereignistypen() {
+  local realm
+  realm=$(kcadm get realms/urinet-archiv --fields enabledEventTypes)
+  if ! jq -e --argjson erwartet "$basis_ereignisse" '
+      (.enabledEventTypes // []) as $aktiv
+      | ($erwartet + ["UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL"]) as $soll
+      | ($aktiv | length) == ($soll | length)
+      and ($aktiv | unique | length) == ($aktiv | length)
+      and all($soll[]; . as $typ | ($aktiv | index($typ)) != null)
+    ' <<< "$realm" >/dev/null; then
+    echo "Ereignistypen nach Skriptabgleich stimmen nicht: $(jq -r '.enabledEventTypes | join(", ")' <<< "$realm")" >&2
+    return 1
+  fi
+}
 
 # 1. Vor der Aktivierung: Der Realm führt die Passkey-Typen noch nicht; die Vorlage sagt das und liest nichts.
 vorlage passkey-einrichten-vorlage.sh --ereignisse > "$temp/einrichten.log" 2>&1 || { cat "$temp/einrichten.log" >&2; echo "Einrichtung gescheitert." >&2; exit 1; }
+google > "$temp/google-nach-passkey.log" 2>&1 || { cat "$temp/google-nach-passkey.log" >&2; echo "Google-Einrichtung gescheitert." >&2; exit 1; }
+pruefe_acht_ereignistypen
+kcadm update realms/urinet-archiv -s "enabledEventTypes=$basis_ereignisse" >/dev/null
+google > "$temp/google-vor-passkey.log" 2>&1 || { cat "$temp/google-vor-passkey.log" >&2; echo "Google-Einrichtung gescheitert." >&2; exit 1; }
+vorlage passkey-einrichten-vorlage.sh --ereignisse > "$temp/passkey-nach-google.log" 2>&1 ||
+  { cat "$temp/passkey-nach-google.log" >&2; echo "Passkey-Einrichtung gescheitert." >&2; exit 1; }
+pruefe_acht_ereignistypen
+echo "Ereignistypen nach beiden Skriptreihenfolgen vollständig und eindeutig."
 kcadm update realms/urinet-archiv -s 'enabledEventTypes=["LOGIN_ERROR"]' >/dev/null
 status=0
 auflisten > "$temp/ohne-typ.log" 2>&1 || status=$?

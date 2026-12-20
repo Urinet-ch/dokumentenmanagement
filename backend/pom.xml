@@ -25,6 +25,7 @@
         <verapdf.version>1.30.4</verapdf.version>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.6.1</surefire-plugin.version>
+        <archiv.speicher-test.skip>false</archiv.speicher-test.skip>
         <argLine></argLine>
         <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
         <build-helper-plugin.version>3.9.0</build-helper-plugin.version>
@@ -39,7 +40,7 @@
         <!-- Swiss QR Code (Aufgabe 3.2, Req 7.11): dieselbe Version wie im Golden-Lauf (spikes/golden-lauf) -->
         <zxing.version>3.5.4</zxing.version>
         <wiremock.version>3.13.2</wiremock.version>
-        <greenmail.version>2.1.16</greenmail.version>
+        <greenmail.version>2.1.17</greenmail.version>
         <!-- Gleiche Version wie deploy/infomaniak/sftp/pom.xml (ScanEingangVersionTest) -->
         <sshd.version>2.20.1</sshd.version>
         <snakeyaml-engine.version>3.2</snakeyaml-engine.version>
@@ -471,6 +472,7 @@
                             </includes>
                             <!-- fest, damit -Dtest=… keine anderen Tests in diesen Fork holt -->
                             <test>*KnapperHeapTest</test>
+                            <skipTests>${archiv.speicher-test.skip}</skipTests>
                             <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
                             <argLine>-Xmx64m -Djava.awt.headless=true</argLine>
                             <systemPropertyVariables>
@@ -499,4 +501,30 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Spec 13, Req 4.1: Sicherheitsregeln nur im geplanten Workflow sicherheit.yml (Entscheid Fabian 07.12.2026, E4).
+             Ohne -Psicherheit bleibt mvn verify unverändert. Das FindSecBugs-JAR lädt der Workflow mit Prüfsumme
+             (tools/sicherheit/werkzeuge.env) und übergibt den Pfad als -Dsicherheit.findsecbugs=<pfad>. -->
+        <profile>
+            <id>sicherheit</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs-maven-plugin</artifactId>
+                        <version>${spotbugs-plugin.version}</version>
+                        <configuration>
+                            <threshold>Low</threshold>
+                            <effort>Max</effort>
+                            <failOnError>false</failOnError>
+                            <xmlOutput>true</xmlOutput>
+                            <pluginList>${sicherheit.findsecbugs}</pluginList>
+                            <includeFilterFile>${project.basedir}/../tools/sicherheit/spotbugs-sicherheit.xml</includeFilterFile>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

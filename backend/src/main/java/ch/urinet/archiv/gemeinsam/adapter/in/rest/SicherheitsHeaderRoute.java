@@ -17,6 +17,8 @@ import java.util.regex.Pattern;
 public class SicherheitsHeaderRoute {
 
     private static final String URSPRUENGLICHER_PFAD = SicherheitsHeaderRoute.class.getName() + ".pfad";
+    private static final Set<String> PWA_DATEIEN_OHNE_CACHE =
+            Set.of("/ngsw.json", "/ngsw-worker.js", "/manifest.webmanifest");
     /** Einstiegsdatei des Scanner-Workers im Angular-Build (`worker-<HASH>.js` im Wurzelverzeichnis der PWA). */
     static final Pattern SCANNER_WORKER_PFAD = Pattern.compile("/worker-[A-Z0-9]+\\.js");
     private final String contentSecurityPolicy;
@@ -104,9 +106,22 @@ public class SicherheitsHeaderRoute {
             if (!oeffentlicheWebseitenSchnittstelle) {
                 kontext.response().putHeader("Cross-Origin-Resource-Policy", "same-origin");
             }
-            if (angeforderterPfad.equals("/") || angeforderterPfad.equals("/index.html")) {
+            String contentType = kontext.response().headers().get("Content-Type");
+            boolean html = contentType != null && contentType.split(";", 2)[0].trim().equalsIgnoreCase("text/html");
+            boolean api = angeforderterPfad.equals("/api") || angeforderterPfad.startsWith("/api/");
+            boolean noStore = kontext.response().headers().getAll("Cache-Control").stream()
+                    .flatMap(wert -> List.of(wert.split(",")).stream())
+                    .anyMatch(wert -> wert.trim().equalsIgnoreCase("no-store"));
+            // Quinoa leitet SPA-Fallbacks intern auf / um; HEAD- und 304-Antworten haben keinen Content-Type.
+            boolean startpfad = angeforderterPfad.equals("/") || angeforderterPfad.equals("/index.html")
+                    || kontext.normalizedPath().equals("/");
+            if (!api && !oeffentlicheWebseitenSchnittstelle && !noStore
+                    && (startpfad || (kontext.response().getStatusCode() < 400
+                            && (html || PWA_DATEIEN_OHNE_CACHE.contains(angeforderterPfad))))) {
                 kontext.response().putHeader("Cache-Control", "no-cache");
-            } else if (angeforderterPfad.equals("/manifest.webmanifest")) {
+            }
+            if (angeforderterPfad.equals("/manifest.webmanifest")
+                    && (!html || kontext.response().getStatusCode() >= 400)) {
                 kontext.response().putHeader("Content-Type", "application/manifest+json");
             }
         });

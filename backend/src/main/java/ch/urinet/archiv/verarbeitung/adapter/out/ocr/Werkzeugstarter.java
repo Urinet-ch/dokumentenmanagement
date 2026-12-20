@@ -26,8 +26,10 @@ class Werkzeugstarter {
 
     private static final Logger LOG = Logger.getLogger(Werkzeugstarter.class);
     private static final Duration BEENDEN_FRIST = Duration.ofSeconds(10);
+    private static final long MAX_DIENST_SEKUNDEN = Duration.ofMinutes(25).toSeconds();
     private static final int MAX_AUSGABE = 1024 * 1024;
-    private static final String PRUEFE_BILD = """
+    private static final long IMG2PDF_MAX_SPEICHER = 768L * 1024 * 1024;
+    static final String PRUEFE_BILD = """
             import sys
             from PIL import Image
             Image.MAX_IMAGE_PIXELS = None
@@ -37,6 +39,7 @@ class Werkzeugstarter {
                     if image.width < 1 or image.height < 1 or image.width * image.height > limit:
                         sys.exit(42)
                 if image.format == "PNG":
+                    # APNG-Frames teilen die Bildfläche; seek würde den vorherigen Frame dekodieren.
                     if image.n_frames > frames:
                         sys.exit(43)
                     check()
@@ -73,7 +76,7 @@ class Werkzeugstarter {
             return "PLATZ";
         }
         if (text.contains("cannot allocate memory") || text.contains("out of memory")
-                || text.contains("memoryerror")) {
+                || text.contains("memoryerror") || text.contains("pixd not made")) {
             return "SPEICHER";
         }
         if (text.contains("no such file or directory") || text.contains("command not found")) {
@@ -166,7 +169,7 @@ class Werkzeugstarter {
                 argumente.add(argument);
             }
         }
-        long sekunden = Math.max(1, Math.min(480, rest.toSeconds()));
+        long sekunden = Math.max(1, Math.min(MAX_DIENST_SEKUNDEN, rest.toSeconds()));
         Anfrage anfrage = new Anfrage(laufverzeichnis.getFileName().toString(), befehl.programm(), argumente,
                 Math.toIntExact(sekunden));
         String inhalt = JsonMapper.INSTANCE.writeValueAsString(anfrage);
@@ -232,7 +235,8 @@ class Werkzeugstarter {
     private List<String> befehlszeile(Befehl befehl) {
         List<String> zeile = new ArrayList<>();
         if (System.getProperty("os.name").startsWith("Linux")) {
-            String grenze = Long.toString(einstellungen.maxSpeicherBytes());
+            long maxSpeicher = speichergrenze(befehl.programm(), einstellungen.maxSpeicherBytes());
+            String grenze = Long.toString(maxSpeicher);
             zeile.addAll(List.of("/usr/bin/prlimit", "--as=" + grenze, "--data=" + grenze, "--"));
         }
         if (befehl.programm().equals("pruefe-bild")) {
@@ -241,8 +245,18 @@ class Werkzeugstarter {
             return zeile;
         }
         zeile.add(befehl.programm());
+        if (befehl.programm().equals("img2pdf")) {
+            zeile.add("-v");
+        }
         zeile.addAll(befehl.argumente());
         return zeile;
+    }
+
+    static long speichergrenze(String programm, long standard) {
+        return switch (programm) {
+            case "img2pdf" -> Math.min(IMG2PDF_MAX_SPEICHER, standard);
+            default -> standard;
+        };
     }
 
     private void beenden(Process prozess) {

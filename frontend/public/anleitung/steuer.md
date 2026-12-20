@@ -3,6 +3,9 @@ Sie ist nur verfügbar, wenn die Steuerfunktion für Ihren Mandanten aktiv ist. 
 Übersicht derzeit nur Inhaberinnen und Inhabern zur Verfügung. Es erscheinen nur Dokumente, die
 Sie sehen dürfen.
 Treuhänder können sie auch mit einer aktiven Jahresfreigabe noch nicht in der App öffnen.
+Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst
+wurde; sonst prüfen Sie unter «Verwaltung» → «Einstellungen» → «Steuerkategorien» den Schalter und
+mindestens eine freigegebene Kategorie.
 
 Wählen Sie ein Steuerjahr und «Anzeigen». Die Übersicht gruppiert die Werte nach Kategorie und
 Währung; die Jahres- und Kategoriesummen werden vom Archiv berechnet. Über «Dokument öffnen»
@@ -28,9 +31,9 @@ Kategorie mit höchstens 5'000 Zeilen ein.
 
 Als Inhaberin oder Inhaber können Sie unter «PDF-Steuermappe» für das gewählte
 Steuerjahr «Mappe anfordern» wählen. Die Erstellung läuft im Hintergrund. Die Ansicht zeigt den
-Status und bei «OFFEN» die Anzahl verarbeiteter Dokumente. Mit «Status aktualisieren» fragen Sie
-den Fortschritt erneut ab. Bei «FEHLER» erscheint eine Fehlermeldung, sofern eine vorliegt.
-Bei «FERTIG» können Sie «Mappe herunterladen» wählen.
+Status «In Bearbeitung» und die Anzahl verarbeiteter Dokumente. Der Status wird automatisch aktualisiert.
+Mit «Status aktualisieren» fragen Sie ihn bei Bedarf erneut ab. Bei «Fehlgeschlagen» erscheint eine Fehlermeldung,
+sofern eine vorliegt. Bei «Bereit» können Sie «Mappe herunterladen» wählen.
 
 Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status der betreffenden Mappe.
 Der Download bleibt 24 Stunden verfügbar; danach fordern Sie bei Bedarf eine neue Mappe an.
@@ -41,7 +44,9 @@ Download fehlschlägt, aktualisieren Sie den Status oder fordern eine neue Mappe
 
 Im Eingangskorb können Inhaberinnen und Inhaber Steuervorschläge prüfen und ausdrücklich zur
 Bestätigung mit dem Dokument auswählen. Ohne Auswahl bleibt ein Steuervorschlag unbestätigt.
-Sie können prüfbedürftige Vorschläge ergänzen; die Korrektur bleibt ein Vorschlag.
+Bei einer Korrektur ist «Steuerjahr» mit dem Belegdatum vorbelegt; fehlt dieses, gilt das Jahr
+des Eingangszeitpunkts in Schweizer Zeit. Sie können das Jahr mit einer «Begründung» ändern und
+prüfbedürftige Vorschläge ergänzen; die Korrektur bleibt ein Vorschlag.
 
 Öffnen Sie ein archiviertes Dokument. Bei aktiver Steuerfunktion können Inhaberinnen und Inhaber
 «KI-Steuervorschläge erstellen» wählen. Der Nachlauf betrifft dieses Dokument; sein Status zeigt den

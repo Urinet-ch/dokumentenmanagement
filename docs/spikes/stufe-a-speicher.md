@@ -111,17 +111,24 @@ Worker; der OCR-Werkzeugprozess läuft separat in `werkzeuge`.
 | Dienst | Speicherlimit | CPU-Limit |
 |---|---:|---:|
 | `api` (API und Worker) | 1024 MiB | 0.2 |
-| `werkzeuge` | 384 MiB | 0.5 |
+| `werkzeuge` | 1024 MiB | 0.5 |
 | `db` | 256 MiB | 0.3 |
 | `kc` | 640 MiB | 0.6 |
 | `sftp` | 96 MiB | 0.1 |
-| **Gleichzeitig laufende Dienste gesamt** | **2400 MiB** | **1.7** |
+| **Gleichzeitig laufende Dienste gesamt** | **3040 MiB** | **1.7** |
 
 `migration` hat separat 1024 MiB / 0.2 CPU und läuft nicht gleichzeitig mit
 `api`; sie gehört nicht in die laufende Messung. Vor dem Start müssen alle fünf
 Dienste laufen und gesund sein, `migration` darf nicht laufen. Wenn ein Dienst
 fehlt, ungesund ist oder ein Speicherlimit von der Tabelle abweicht, nicht
 starten. Den Zustand ausschliesslich für das Archiv so prüfen:
+
+**Budgetstatus:** Fabian hat das Budget am 12.12.2026 auf 3040 MiB / 1.7 CPU
+angehoben; die aktuelle Compose-Spitze entspricht dem Budget. Die Messwerte oben
+enthalten keinen 35-MP-Lauf. Nach dem Deploy sind RSS des Werkzeugdienstes und
+verfügbarer Hostspeicher während einer 35-MP-Seite zu messen. Der Deploy-Workflow
+prüft bis zur Übernahme des Patches in
+`docs/betrieb/speicherbudget-deploy-workflow.diff` noch 2400 MiB.
 
 ```sh
 sudo docker ps -a --filter label=com.docker.compose.project=archiv --format '{{.Label "com.docker.compose.service"}} {{.Status}}'

@@ -28,3 +28,11 @@ Funktionalität: PDF-Vorschau als geprüfter Link, Download nur auf Klick
     Und ich auf «PDF/A herunterladen» klicke
     Dann hat der Browser eine Datei heruntergeladen
     Und hat die PWA das PDF nicht automatisch abgerufen und die Datei als «pdfa.pdf» mit der ID von «Download-Test.pdf» heruntergeladen
+
+  @req-14.6 @infra-ablage-testaufraeumen
+  Szenario: Der Ersatzlink lädt das Original bei blockiertem Fenster
+    Angenommen «inhaber» im Mandanten «urinet» hat das PDF «Ersatzlink-Test.pdf» im Eingangskorb mit dem Titel «Ersatzlink Test» ohne PDF/A
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich die Dokumentansicht von «Ersatzlink-Test.pdf» öffne
+    Und der Browser neue Fenster blockiert und ich das Original herunterlade
+    Dann lädt der Ersatzlink das Original «Ersatzlink-Test.pdf» mit dem richtigen Dateinamen herunter

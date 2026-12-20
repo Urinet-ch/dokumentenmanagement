@@ -42,8 +42,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Spec 05, Req 9.2 (Aufgabe 17.7, Review PR #325, M4): Ein Schema {@code m_urinet} im Stand vor Spec 05 (Changesets bis
  * 036, Arten des alten Seeds ohne die Spalten ab 040) ergibt nach allen Changesets denselben Export wie
- * {@code seed/urinet/konfiguration.json} samt {@code _alle}. Läuft in einer eigenen, kurzlebigen Datenbank, damit das
- * Schema {@code m_urinet} die echten Testdaten nicht berührt.
+ * {@code seed/urinet/konfiguration.json} samt {@code _alle}, ausser dass Changeset 234 neue QRR-Muster nicht in
+ * bestehende Mandanten übernimmt. Läuft in einer eigenen, kurzlebigen Datenbank, damit das Schema {@code m_urinet}
+ * die echten Testdaten nicht berührt.
  *
  * <p>Ausgenommen sind {@code version}/{@code basisVersion} und {@code kiTexte.kiFreigegeben}: Changeset 048 übernimmt
  * für den bestehenden Mandanten {@code urinet} die Freigabe des Gate-0-Prompts ({@code true}); ein neuer Mandant
@@ -111,6 +112,9 @@ class KonfigurationMigrationSeedTest {
                     migriert.einstellungen(), migriert.arten(), migriert.klassifikationen(), migriert.regeln(), live,
                     migriert.dateinamenRegeln(), migriert.steuer())));
             JsonNode erwartet = vergleichbar(codec.schreiben(seed.lesen(new MandantCode("urinet"))));
+            for (JsonNode art : erwartet.path("arten")) {
+                ((ObjectNode) art).putNull("qrReferenzMuster");
+            }
             Konfiguration vorSteuermigration = new PanacheKonfigurationVersionsRepository(json).lesen(
                     wert(befehl, "select inhalt::text from konfiguration_version order by version desc offset 1 limit 1"));
             Konfiguration vorDateinamenkorrektur = new PanacheKonfigurationVersionsRepository(json).lesen(
@@ -181,6 +185,122 @@ class KonfigurationMigrationSeedTest {
                 assertThat(wert(befehl, "select inhalt::text from konfiguration_version"))
                         .isEqualTo("{\"version\": 1}");
                 assertThat(wert(befehl, "select count(*)::text from zugriff_protokoll")).isEqualTo("0");
+            }
+        } finally {
+            try (Connection verwaltung = verbinden(null); Statement befehl = verwaltung.createStatement()) {
+                befehl.execute("drop database if exists " + name + " with (force)");
+            }
+        }
+    }
+
+    @Test
+    void urinetSteuerfunktionWirdNurBeiUnveraendertemStartkatalogAktiviert() throws Exception {
+        String name = "probe_steuer_aktiv_" + Long.toHexString(System.nanoTime());
+        try (Connection verwaltung = verbinden(null); Statement befehl = verwaltung.createStatement()) {
+            befehl.execute("create database " + name);
+        }
+        try (Connection verbindung = verbinden(name); Statement befehl = verbindung.createStatement()) {
+            verbindung.setAutoCommit(false);
+            befehl.execute("create table public.mandant (code text, schema_name text)");
+            SteuerKonfiguration urinet = seed.lesen(new MandantCode("urinet")).steuer();
+            assertThat(urinet.funktionVerfuegbar()).isTrue();
+            assertThat(seed.lesen(new MandantCode("vhf-gsk")).steuer().funktionVerfuegbar()).isFalse();
+            JsonNode steuer = json.valueToTree(urinet);
+            assertThat(steuer.path("funktionAktiv").asBoolean()).isTrue();
+            ((ObjectNode) steuer).put("funktionAktiv", false);
+            for (String fall : List.of("unveraendert", "einstellung", "bearbeitet", "ausgeschaltet", "leer", "anderer")) {
+                String schema = "probe_" + fall;
+                String code = fall.equals("anderer") ? "vhf-gsk" : "urinet";
+                befehl.execute("insert into public.mandant values ('" + code + "', '" + schema + "')");
+                befehl.execute("create schema " + schema);
+                befehl.execute("set search_path to " + schema);
+                befehl.execute("""
+                        create table konfiguration_version (version int, wer text, grund text, quelle text,
+                            inhalt jsonb, sha256 text)
+                        """);
+                befehl.execute("create table zugriff_protokoll (benutzer text, aktion text, details jsonb)");
+                ObjectNode start = ((ObjectNode) steuer).deepCopy();
+                if (fall.equals("leer")) {
+                    start.putArray("kategorien");
+                }
+                try (PreparedStatement einfuegen = verbindung.prepareStatement("""
+                        insert into konfiguration_version values (1, 'system:migration:176-steuerkategorien',
+                            'Start', 'MIGRATION', jsonb_build_object('version', 1, 'steuer', cast(? as jsonb)), 'alt')
+                        """)) {
+                    einfuegen.setString(1, start.toString());
+                    einfuegen.executeUpdate();
+                }
+                if (fall.equals("bearbeitet")) {
+                    befehl.execute("""
+                            insert into konfiguration_version
+                            select 2, 'inhaber', 'Änderung', 'APP',
+                                jsonb_set(inhalt, '{steuer,kategorien,0,name}', '"Anders"'), 'alt'
+                            from konfiguration_version where version = 1
+                            """);
+                }
+                if (fall.equals("einstellung")) {
+                    befehl.execute("""
+                            insert into konfiguration_version
+                            select 2, 'inhaber', 'Andere Einstellung', 'APP',
+                                inhalt || '{"version": 2, "andereEinstellung": true}'::jsonb, 'alt'
+                            from konfiguration_version where version = 1
+                            """);
+                }
+                if (fall.equals("ausgeschaltet")) {
+                    befehl.execute("""
+                            insert into konfiguration_version
+                            select 2, 'inhaber', 'Aktiviert', 'APP',
+                                jsonb_set(inhalt, '{steuer,funktionAktiv}', 'true'), 'alt'
+                            from konfiguration_version where version = 1
+                            """);
+                    befehl.execute("""
+                            insert into konfiguration_version
+                            select 3, 'inhaber', 'Deaktiviert', 'APP',
+                                jsonb_set(inhalt, '{steuer,funktionAktiv}', 'false'), 'alt'
+                            from konfiguration_version where version = 2
+                            """);
+                }
+                verbindung.commit();
+                liquibase(verbindung, "204-urinet-steuerfunktion.xml", schema);
+                verbindung.commit();
+                if (fall.equals("unveraendert")) {
+                    String versionVorErneutemLauf = wert(befehl,
+                            "select max(version)::text from konfiguration_version");
+                    String protokolleVorErneutemLauf = wert(befehl,
+                            "select count(*)::text from zugriff_protokoll");
+                    befehl.executeUpdate("""
+                            delete from databasechangelog
+                            where id = '204-urinet-steuerfunktion' and author = 'copilot'
+                            """);
+                    verbindung.commit();
+                    liquibase(verbindung, "204-urinet-steuerfunktion.xml", schema);
+                    verbindung.commit();
+                    assertThat(wert(befehl, "select max(version)::text from konfiguration_version"))
+                            .isEqualTo(versionVorErneutemLauf);
+                    assertThat(wert(befehl, "select count(*)::text from zugriff_protokoll"))
+                            .isEqualTo(protokolleVorErneutemLauf);
+                }
+                String aktiv = wert(befehl, """
+                        select inhalt #>> '{steuer,funktionAktiv}'
+                        from konfiguration_version order by version desc limit 1
+                        """);
+                boolean aktiviert = fall.equals("unveraendert") || fall.equals("einstellung");
+                assertThat(aktiv).as(fall).isEqualTo(aktiviert ? "true" : "false");
+                assertThat(wert(befehl, "select count(*)::text from zugriff_protokoll"))
+                        .as(fall).isEqualTo(aktiviert ? "1" : "0");
+                if (aktiviert) {
+                    assertThat(wert(befehl, """
+                            select (alt.inhalt -> 'steuer' -> 'kategorien' = neu.inhalt -> 'steuer' -> 'kategorien')::text
+                            from konfiguration_version alt, konfiguration_version neu
+                            where alt.version = 1 and neu.version = (select max(version) from konfiguration_version)
+                            """)).isEqualTo("true");
+                    assertThat(wert(befehl, "select inhalt #>> '{steuer,funktionAktiv}' from konfiguration_version where version = 1"))
+                            .isEqualTo("false");
+                    assertThat(wert(befehl, """
+                            select (sha256 = encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex'))::text
+                            from konfiguration_version order by version desc limit 1
+                            """)).isEqualTo("true");
+                }
             }
         } finally {
             try (Connection verwaltung = verbinden(null); Statement befehl = verwaltung.createStatement()) {

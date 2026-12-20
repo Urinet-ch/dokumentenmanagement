@@ -143,6 +143,7 @@ Funktionalität: Upload im Browser
     Und sehe ich den Upload-Fortschritt für «fortschritt.pdf» als «Wartet»
     Wenn das Archiv übernimmt «fortschritt.pdf» in den Eingangskorb
     Dann sehe ich den Upload-Fortschritt für «fortschritt.pdf» als «Im Eingangskorb»
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich die PWA neu lade
     Und ich mich nach dem Neuladen anmelde
     Dann sehe ich den Upload-Fortschritt für «fortschritt.pdf» als «Im Eingangskorb»

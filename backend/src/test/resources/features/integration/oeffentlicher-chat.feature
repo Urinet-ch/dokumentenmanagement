@@ -688,6 +688,8 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
     Und enthält eine Nachricht der Anfrage 2 den Text «Dazu habe ich keine passende Publikation gefunden.»
     Wenn ein anderer Client «berta» im Gespräch des ersten Clients fragt: «Dritte Frage?»
     Dann enthält die Anfrage 3 an das Sprachmodell 2 Nachrichten
+    Und enthält keine Nachricht der Anfrage 3 den Text «Erste Frage?»
+    Und enthält keine Nachricht der Anfrage 3 den Text «Zweite Frage?»
     Und endet der Stream des Chatbots mit «quellen» und «fertig»
 
   @req-6.1 @req-9.4
@@ -726,4 +728,5 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
     Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «vorstand» fragt: «Erste Frage?»
     Und die Webseite im selben Gespräch auf der Stufe «oeffentlich» fragt: «Zweite Frage?»
     Dann enthält die Anfrage 2 an das Sprachmodell 2 Nachrichten
+    Und enthält keine Nachricht der Anfrage 2 den Text «Erste Frage?»
     Und endet der Stream des Chatbots mit «quellen» und «fertig»

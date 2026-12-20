@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.mail;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.gemeinsam.adapter.out.mail.Ueberwacht;
 import ch.urinet.archiv.verarbeitung.application.SpeicherAlarm;
 import ch.urinet.archiv.verarbeitung.application.SpeicherMessung;
 import ch.urinet.archiv.verarbeitung.application.SpeicherUeberwachung.Stufe;
@@ -30,7 +31,7 @@ public class MailSpeicherAlarm implements SpeicherAlarm {
     private final MandantCode betrieb;
     private final String bezeichnung;
 
-    public MailSpeicherAlarm(Mailer mailer, Config config,
+    public MailSpeicherAlarm(@Ueberwacht Mailer mailer, Config config,
                              @ConfigProperty(name = "archiv.ueberwachung.betrieb-mandant") String betrieb,
                              @ConfigProperty(name = "archiv.rolle") String rolle) {
         this.mailer = mailer;

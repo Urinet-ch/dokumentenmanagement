@@ -1,7 +1,11 @@
 diff --git a/.github/workflows/infomaniak-deploy.yml b/.github/workflows/infomaniak-deploy.yml
 --- a/.github/workflows/infomaniak-deploy.yml
 +++ b/.github/workflows/infomaniak-deploy.yml
-@@ -27,2 +27,2 @@
+@@ -25,4 +25,4 @@ env:
 -  # Speicherbudget Stufe A aus tech.md (1150 MiB, geändert 21.11.2026, Entscheid Fabian: Keycloak 550m; davor 1000 MiB seit 13.11.2026, 900 MiB); liegt compose.yml darüber,
-+  # Speicherbudget Stufe A aus tech.md (2400 MiB / 1.7 CPU, API 1024 MiB, Entscheid Fabian #1202 vom 11.12.2026); liegt compose.yml darüber,
-   # gilt Req 16.18 (kein Deploy auf Stufe A)
++  # Speicherbudget Stufe A aus tech.md (3040 MiB / 1.7 CPU, Entscheid Fabian 12.12.2026); Compose-Spitze entspricht dem Budget,
+-  # gilt Req 16.18 (kein Deploy auf Stufe A)
++  # gilt Req 16.18 (kein Deploy bei Budgetüberschreitung)
+-  BUDGET_MEM_MIB: '2400'
++  BUDGET_MEM_MIB: '3040'
+   BUDGET_CPUS: '1.7'

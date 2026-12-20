@@ -35,9 +35,23 @@ import java.util.Set;
 final class ArchivClient {
 
     static final class ArchivFehler extends RuntimeException {
+        private final int httpStatus;
+
         ArchivFehler(String meldung) {
-            super(meldung);
+            this(meldung, 0);
         }
+
+        ArchivFehler(String meldung, int httpStatus) {
+            super(meldung);
+            this.httpStatus = httpStatus;
+        }
+
+        int httpStatus() {
+            return httpStatus;
+        }
+    }
+
+    static final class LaufBereitsAbgeschlossen extends RuntimeException {
     }
 
     static final String PFAD = "/api/v1/dokumente";
@@ -51,7 +65,15 @@ final class ArchivClient {
 
     enum Status { UEBERTRAGEN, SCHON_VORHANDEN, ABGELEHNT, ABBRUCH, WIEDERHOLEN }
 
-    record Ergebnis(Status status, String grund) {
+    /** {@code fehlercode}: Fehlercode des Archivs oder des Clients (z. B. {@code HTTP_503}); sonst {@code null}. */
+    record Ergebnis(Status status, String grund, String fehlercode, Duration retryAfter) {
+        Ergebnis(Status status, String grund, String fehlercode) {
+            this(status, grund, fehlercode, null);
+        }
+
+        Ergebnis(Status status, String grund) {
+            this(status, grund, null, null);
+        }
     }
 
     record QuelllaufZaehler(int gefunden, int neu, int dublettePruefsumme, int uebersprungen, int fehler) {
@@ -83,65 +105,92 @@ final class ArchivClient {
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, null, Map.of(), null, null);
+        return senden(datei, dateiname, hinweis, null, Map.of(), null, null, null);
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
                     Map<String, List<String>> klassifikationen) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, art, klassifikationen, null, null);
+        return senden(datei, dateiname, hinweis, art, klassifikationen, null, null, null);
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
                     Map<String, List<String>> klassifikationen, String quelllauf) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, art, klassifikationen, quelllauf, null);
+        return senden(datei, dateiname, hinweis, art, klassifikationen, quelllauf, null, null);
     }
 
     Ergebnis sendenMitQuelle(Path datei, String dateiname, String hinweis, String quelle) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, null, Map.of(), null, quelle);
+        return senden(datei, dateiname, hinweis, null, Map.of(), null, quelle, null);
+    }
+
+    /** Sendet Original und Vorschlagsdatei (Formularteil {@code vorschlag}) in einer Anfrage (Spec 09, 17.1). */
+    Ergebnis sendenMitVorschlag(Path datei, String dateiname, String hinweis, String quelllauf, byte[] vorschlag)
+            throws InterruptedException {
+        return senden(datei, dateiname, hinweis, null, Map.of(), quelllauf, null, vorschlag);
     }
 
     private Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
-                            Map<String, List<String>> klassifikationen, String quelllauf, String quelle)
+                            Map<String, List<String>> klassifikationen, String quelllauf, String quelle,
+                            byte[] vorschlag)
             throws InterruptedException {
         if (dateiname.codePoints().anyMatch(c -> Character.getType(c) == Character.CONTROL)) {
-            return lokalerFehler(quelle, "Dateiname enthält Steuerzeichen, bitte umbenennen");
+            return lokalerFehler(quelle, "Dateiname enthält Steuerzeichen, bitte umbenennen", "DATEINAME_UNGUELTIG");
         }
         if (!lesbar(datei)) {
-            return lokalerFehler(quelle, NICHT_LESBAR);
+            return lokalerFehler(quelle, NICHT_LESBAR, "DATEI_NICHT_LESBAR");
         }
         String grund = null;
+        String code = null;
         for (int versuch = 1; versuch <= MAX_VERSUCHE; versuch++) {
             HttpResponse<String> antwort;
             try {
-                antwort = http.send(anfrage(datei, dateiname, hinweis, art, klassifikationen, quelllauf, quelle),
+                antwort = http.send(anfrage(datei, dateiname, hinweis, art, klassifikationen, quelllauf, quelle, vorschlag),
                         HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             } catch (FileNotFoundException e) {
-                return lokalerFehler(quelle, NICHT_LESBAR);
+                return lokalerFehler(quelle, NICHT_LESBAR, "DATEI_NICHT_LESBAR");
             } catch (IOException e) {
                 grund = "Archiv nicht erreichbar (" + e.getClass().getSimpleName() + "), bitte später erneut starten";
+                code = "NETZFEHLER";
                 if (versuch < MAX_VERSUCHE) {
                     warten.warten(NETZ_PAUSE);
                 }
                 continue;
             }
             int status = antwort.statusCode();
+            if (vorschlag != null && status == 429) {
+                return new Ergebnis(Status.ABBRUCH, "Upload-Grenze erreicht", "HTTP_429",
+                        retryAfter(antwort));
+            }
             if (status == 429 || status >= 500) {
                 grund = beschreiben(antwort) + ", bitte später erneut starten";
+                code = "HTTP_" + status;
                 if (versuch < MAX_VERSUCHE) {
                     warten.warten(wartezeit(antwort));
                 }
                 continue;
             }
+            if (vorschlag != null && status >= 400 && status < 500 && status != 422) {
+                Ergebnis abgelehnt = abgelehntesEinzelergebnis(antwort);
+                if (status != 401 && status != 403 && abgelehnt != null) {
+                    return abgelehnt;
+                }
+                return new Ergebnis(Status.ABBRUCH, beschreiben(antwort), "HTTP_" + status);
+            }
             Ergebnis ergebnis = auswerten(antwort);
+            if (vorschlag != null && ergebnis.status() == Status.UEBERTRAGEN
+                    && !vorschlagAngenommen(antwort)) {
+                return new Ergebnis(Status.UEBERTRAGEN, "Annahme des Vorschlags nicht bestätigt",
+                        "VORSCHLAG_NICHT_BESTAETIGT");
+            }
             if (ergebnis.status() != Status.WIEDERHOLEN) {
                 return ergebnis;
             }
             grund = ergebnis.grund();
+            code = ergebnis.fehlercode();
             if (versuch < MAX_VERSUCHE) {
                 warten.warten(NETZ_PAUSE);
             }
         }
-        return new Ergebnis(Status.WIEDERHOLEN, grund);
+        return new Ergebnis(Status.WIEDERHOLEN, grund, code);
     }
 
     String quelllaufStarten(String quelle, boolean trockenlauf) {
@@ -170,6 +219,16 @@ final class ArchivClient {
 
     QuelllaufZaehler quelllaufAbschliessen(String laufId, Bericht bericht, boolean trockenlauf,
                                             boolean abgebrochen) {
+        return quelllaufAbschliessen(laufId, bericht, trockenlauf, abgebrochen, false);
+    }
+
+    QuelllaufZaehler quelllaufAbschliessenMitWiederholung(String laufId, Bericht bericht, boolean trockenlauf,
+                                                          boolean abgebrochen) {
+        return quelllaufAbschliessen(laufId, bericht, trockenlauf, abgebrochen, true);
+    }
+
+    private QuelllaufZaehler quelllaufAbschliessen(String laufId, Bericht bericht, boolean trockenlauf,
+                                                    boolean abgebrochen, boolean wiederholen) {
         Map<String, Object> inhalt;
         if (trockenlauf) {
             inhalt = Map.of("zaehler", Map.of(
@@ -183,7 +242,8 @@ final class ArchivClient {
             inhalt = Map.of("uebersprungen", bericht.uebersprungen(),
                     "meldungen", List.of(), "abgebrochen", abgebrochen);
         }
-        JsonNode antwort = postJson(QUELLEN_PFAD + "/laeufe/" + laufId + "/abschliessen", inhalt, 200);
+        JsonNode antwort = postJson(QUELLEN_PFAD + "/laeufe/" + laufId + "/abschliessen", inhalt, 200,
+                wiederholen);
         JsonNode zaehler = antwort == null ? null : antwort.path("zaehler");
         if (zaehler == null || !zaehler.isObject()) {
             throw new ArchivFehler("Das Archiv hat keine Laufzähler zurückgegeben.");
@@ -222,7 +282,8 @@ final class ArchivClient {
     }
 
     private HttpRequest anfrage(Path datei, String dateiname, String hinweis, String art,
-                                Map<String, List<String>> klassifikationen, String quelllauf, String quelle)
+                                Map<String, List<String>> klassifikationen, String quelllauf, String quelle,
+                                byte[] vorschlag)
             throws FileNotFoundException {
         String grenze = "----drive-import-" + HexFormat.of().formatHex(zufall());
         String kopf = "--" + grenze + "\r\n"
@@ -251,6 +312,12 @@ final class ArchivClient {
                     + "Content-Type: application/json; charset=UTF-8\r\n\r\n"
                     + json(klassifikationen) + "\r\n";
         }
+        if (vorschlag != null) {
+            kopf += "--" + grenze + "\r\n"
+                    + "Content-Disposition: form-data; name=\"vorschlag\"\r\n"
+                    + "Content-Type: application/json\r\n\r\n"
+                    + new String(vorschlag, StandardCharsets.UTF_8) + "\r\n";
+        }
         kopf += "--" + grenze + "\r\n"
                 + "Content-Disposition: form-data; name=\"dateien\"; filename=\"" + dateiname.replace("\"", "%22")
                 + "\"\r\n"
@@ -270,6 +337,10 @@ final class ArchivClient {
     }
 
     private JsonNode postJson(String pfad, Object koerper, int erwarteterStatus) {
+        return postJson(pfad, koerper, erwarteterStatus, false);
+    }
+
+    private JsonNode postJson(String pfad, Object koerper, int erwarteterStatus, boolean wiederholen) {
         String inhalt;
         try {
             inhalt = JSON.writeValueAsString(koerper);
@@ -283,19 +354,37 @@ final class ArchivClient {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(inhalt, StandardCharsets.UTF_8))
                 .build();
-        try {
-            HttpResponse<String> antwort = http.send(anfrage,
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            JsonNode json = json(antwort.body());
-            if (antwort.statusCode() != erwarteterStatus) {
-                throw new ArchivFehler(beschreiben(antwort));
+        for (int versuch = 1; ; versuch++) {
+            try {
+                HttpResponse<String> antwort = http.send(anfrage,
+                        HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (antwort.statusCode() == erwarteterStatus) {
+                    return json(antwort.body());
+                }
+                if (wiederholen && versuch > 1 && antwort.statusCode() == 409
+                        && "STATUS_KONFLIKT".equals(code(json(antwort.body()), ""))) {
+                    throw new LaufBereitsAbgeschlossen();
+                }
+                if (!wiederholen || versuch == MAX_VERSUCHE
+                        || antwort.statusCode() != 429 && antwort.statusCode() < 500) {
+                    throw new ArchivFehler(beschreiben(antwort), antwort.statusCode());
+                }
+                Duration pause = wartezeit(antwort);
+                warten.warten(pause.compareTo(NETZ_PAUSE) > 0 ? NETZ_PAUSE : pause);
+            } catch (IOException e) {
+                if (!wiederholen || versuch == MAX_VERSUCHE) {
+                    throw new ArchivFehler("Das Archiv ist für den Quelllauf nicht erreichbar.");
+                }
+                try {
+                    warten.warten(NETZ_PAUSE);
+                } catch (InterruptedException unterbrechung) {
+                    Thread.currentThread().interrupt();
+                    throw new ArchivFehler("Der Quelllauf wurde unterbrochen.");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new ArchivFehler("Der Quelllauf wurde unterbrochen.");
             }
-            return json;
-        } catch (IOException e) {
-            throw new ArchivFehler("Das Archiv ist für den Quelllauf nicht erreichbar.");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ArchivFehler("Der Quelllauf wurde unterbrochen.");
         }
     }
 
@@ -321,13 +410,13 @@ final class ArchivClient {
             String statusText = fehlercode.isBlank() ? Integer.toString(status) : status + " " + fehlercode;
             if (status == 401) {
                 return new Ergebnis(Status.ABBRUCH, "Archiv lehnt das Token ab (" + statusText
-                        + "); bitte ein gültiges Token mit Scope «import» ablegen");
+                        + "); bitte ein gültiges Token mit Scope «import» ablegen", "HTTP_401");
             }
             return new Ergebnis(Status.ABBRUCH, "Token darf nicht erfassen (" + statusText
-                    + "); bitte ein Token mit Scope «import» verwenden");
+                    + "); bitte ein Token mit Scope «import» verwenden", "HTTP_403");
         }
         if (status >= 400 && status < 500 && !fehlercode.isBlank()) {
-            return abgelehnt(beschreiben(antwort));
+            return new Ergebnis(Status.ABGELEHNT, beschreiben(antwort), fehlercode);
         }
         JsonNode ergebnis = null;
         if (status == 202 && inhalt != null && inhalt.isArray() && inhalt.size() == 1) {
@@ -344,14 +433,36 @@ final class ArchivClient {
                     return new Ergebnis(Status.SCHON_VORHANDEN, "schon vorhanden");
                 case "ABGELEHNT":
                     JsonNode fehler = ergebnis.path("fehler");
-                    return abgelehnt(fehler.path("detail").asText("vom Archiv abgelehnt") + " ("
-                            + fehler.path("status").asInt(status) + " " + fehler.path("fehlercode").asText("") + ")");
+                    return new Ergebnis(Status.ABGELEHNT, fehler.path("detail").asText("vom Archiv abgelehnt") + " ("
+                            + fehler.path("status").asInt(status) + " " + fehler.path("fehlercode").asText("") + ")",
+                            fehler.path("fehlercode").asText("ABGELEHNT"));
                 default:
                     break;
             }
         }
         return new Ergebnis(Status.WIEDERHOLEN,
-                "Archiv antwortet ohne gültiges Ergebnis (" + status + "), bitte später erneut starten");
+                "Archiv antwortet ohne gültiges Ergebnis (" + status + "), bitte später erneut starten",
+                "ANTWORT_UNGUELTIG");
+    }
+
+    private static Ergebnis abgelehntesEinzelergebnis(HttpResponse<String> antwort) {
+        JsonNode inhalt = json(antwort.body());
+        JsonNode ergebnisse = inhalt == null ? null : inhalt.path("ergebnisse");
+        if (ergebnisse == null || !ergebnisse.isArray() || ergebnisse.size() != 1
+                || !"ABGELEHNT".equals(ergebnisse.get(0).path("status").asText())) {
+            return null;
+        }
+        JsonNode fehler = ergebnisse.get(0).path("fehler");
+        return new Ergebnis(Status.ABGELEHNT, beschreiben(antwort),
+                fehler.path("fehlercode").asText("ABGELEHNT"));
+    }
+
+    private static boolean vorschlagAngenommen(HttpResponse<String> antwort) {
+        JsonNode inhalt = json(antwort.body());
+        JsonNode eintraege = inhalt != null && inhalt.isArray() ? inhalt
+                : inhalt == null ? null : inhalt.path("ergebnisse");
+        return eintraege != null && eintraege.isArray() && eintraege.size() == 1
+                && "ANGENOMMEN".equals(eintraege.get(0).path("vorschlag").asText());
     }
 
     private static String beschreiben(HttpResponse<String> antwort) {
@@ -386,6 +497,24 @@ final class ArchivClient {
         return dauer.compareTo(MAX_WARTEN) > 0 ? MAX_WARTEN : dauer;
     }
 
+    private static Duration retryAfter(HttpResponse<String> antwort) {
+        return antwort.headers().firstValue("Retry-After").map(wert -> {
+            try {
+                long sekunden = Long.parseLong(wert.strip());
+                return sekunden < 0 ? null : Duration.ofSeconds(sekunden);
+            } catch (NumberFormatException e) {
+                try {
+                    var zeitpunkt = java.time.ZonedDateTime.parse(wert.strip(),
+                            java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+                    Duration dauer = Duration.between(java.time.Instant.now(), zeitpunkt);
+                    return dauer.isNegative() ? Duration.ZERO : dauer.plusNanos(999_999_999);
+                } catch (java.time.format.DateTimeParseException ungueltig) {
+                    return null;
+                }
+            }
+        }).orElse(null);
+    }
+
     private static JsonNode json(String text) {
         if (text == null || text.isBlank()) {
             return null;
@@ -397,11 +526,7 @@ final class ArchivClient {
         }
     }
 
-    private static Ergebnis abgelehnt(String grund) {
-        return new Ergebnis(Status.ABGELEHNT, grund);
-    }
-
-    private static Ergebnis lokalerFehler(String quelle, String grund) {
-        return quelle == null ? abgelehnt(grund) : new Ergebnis(Status.WIEDERHOLEN, grund);
+    private static Ergebnis lokalerFehler(String quelle, String grund, String fehlercode) {
+        return new Ergebnis(quelle == null ? Status.ABGELEHNT : Status.WIEDERHOLEN, grund, fehlercode);
     }
 }

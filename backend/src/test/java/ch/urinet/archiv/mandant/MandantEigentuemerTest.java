@@ -53,7 +53,7 @@ class MandantEigentuemerTest {
     private static final List<String> NUR_EINFUEGEN_MANDANT = List.of("zugriff_protokoll", "dokument_version",
             "benutzer_verzeichnis", "manifest", "manifest_zeitstempel", "protokoll_blatt",
             "konfiguration_version", "wissensseite_version", "wissensseite_version_dokument", "wissens_log",
-            "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur", "dokument_beziehung");
+            "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur", "dokument_beziehung", "ki_probelauf_annahme");
     private static final List<String> KEIN_DELETE_TRUNCATE = List.of("steuer_jahresfreigabe", "steuer_markierung",
             "steuer_markierung_version");
 
@@ -92,6 +92,22 @@ class MandantEigentuemerTest {
 
     @Inject
     MandantAbbauRegister abbauRegister;
+
+    @Test
+    void bestehendesInsertRechtAufAuftragAlarmWirdEntzogen() throws SQLException {
+        try (Connection owner = verbinden("archiv_owner", "owner-nur-test"); Statement befehl = owner.createStatement()) {
+            befehl.execute("grant insert on public.auftrag_alarm to archiv_app");
+        }
+        try {
+            datenbank.gemeinsamesSchemaBerechtigen();
+            try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
+                assertThat(wahr(befehl, "has_table_privilege('public.auftrag_alarm', 'INSERT')")).isFalse();
+                assertThat(wahr(befehl, "has_table_privilege('public.auftrag_alarm_takt', 'INSERT')")).isTrue();
+            }
+        } finally {
+            datenbank.gemeinsamesSchemaBerechtigen();
+        }
+    }
 
     @Test
     void laufzeitDatenquelleVerwendetAppRolle() throws SQLException {
@@ -176,6 +192,10 @@ class MandantEigentuemerTest {
                     assertThat(wahr(befehl, "has_table_privilege('public." + tabelle + "', '" + recht + "')"))
                             .as("public." + tabelle + " " + recht).isTrue();
                 }
+                assertThat(wahr(befehl, "has_table_privilege('public.auftrag_alarm', '" + recht + "')"))
+                        .as("public.auftrag_alarm " + recht).isEqualTo(!recht.equals("INSERT"));
+                assertThat(wahr(befehl, "has_table_privilege('public.auftrag_alarm_takt', '" + recht + "')"))
+                        .as("public.auftrag_alarm_takt " + recht).isEqualTo(!recht.equals("DELETE"));
                 assertThat(wahr(befehl, "has_table_privilege('public.benutzername_sperre', '" + recht + "')"))
                         .as("public.benutzername_sperre " + recht).isEqualTo(List.of("SELECT", "INSERT").contains(recht));
                 assertThat(wahr(befehl, "has_table_privilege('public.benutzername_sperre_status', '" + recht + "')"))
@@ -188,6 +208,7 @@ class MandantEigentuemerTest {
                 assertThat(wahr(befehl, "has_table_privilege('public.token_widerruf', '" + recht + "')"))
                         .as("public.token_widerruf " + recht).isTrue();
             }
+
             assertThat(wahr(befehl, "has_table_privilege('m_probe_eigner.databasechangelog', 'TRUNCATE')")).isFalse();
             assertThat(wahr(befehl, "has_table_privilege('public.databasechangelog', 'TRUNCATE')")).isFalse();
             assertThat(wahr(befehl, "has_sequence_privilege('public.auftrag_id_seq', 'USAGE')")).isTrue();

@@ -24,6 +24,7 @@ import ch.urinet.archiv.sicherung.application.Sperrpruefung;
 import ch.urinet.archiv.sicherung.application.SperrpruefungDaten;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
 import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
@@ -97,6 +98,8 @@ class RestoreProbeKommandoTest {
                 schritte.add("restore");
                 assertThat(argumente).contains("wiederherstellen", "--mandant", "probe", "--kappen");
                 assertThat(argumente).containsSubsequence("--inventar", "--strom");
+                aus.println("{\"versionen\":2,\"ueberzaehlig\":0,\"seitherGeloescht\":1,"
+                        + "\"seitherGeloeschtArchiv\":1}");
                 return 0;
             }
         };
@@ -133,10 +136,16 @@ class RestoreProbeKommandoTest {
                 return schluessel.getPublic();
             }
         };
-        Path artefakte = artefakteAnlegen(temp, schluessel);
-        Files.writeString(artefakte.resolve(".beginn"), "Sammelbeginn");
+        Path quelle = sammlungAnlegen(temp, schluessel);
+        Files.writeString(quelle.resolve(".beginn"), "Sammelbeginn");
+        Path artefakte = vorbereiten(temp, quelle, manifest, zaehlvergleich(true));
+        try (var dateien = Files.list(artefakte)) {
+            assertThat(dateien.map(pfad -> pfad.getFileName().toString()).toList())
+                    .containsExactlyInAnyOrder("index", "wissenszaehler.tsv", hash(5), hash(6))
+                    .doesNotContain(hash(1), hash(2), hash(3), hash(4));
+        }
         RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, sperrpruefung, prueflauf, mandanten,
-                new ObjectMapper(), manifest, zaehlvergleich(true), artefakte, Optional.of("P"), Optional.of("A"));
+                new ObjectMapper(), null, zaehlvergleich(true), artefakte, Optional.of("P"), Optional.of("A"));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
@@ -145,7 +154,8 @@ class RestoreProbeKommandoTest {
         assertThat(exit).isZero();
         assertThat(schritte).containsExactly("bucket-bereinigen", "bucket-leer", "restore", "sperren", "prueflauf");
         assertThat(ausgabe.toString(StandardCharsets.UTF_8))
-                .contains("\"laufId\"", "\"zaehler\"", "\"abweichungen\":0");
+                .contains("\"laufId\"", "\"zaehler\"", "\"abweichungen\":0",
+                        "\"ueberzaehlig\":0,\"seitherGeloescht\":1,\"seitherGeloeschtArchiv\":1");
         assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 
@@ -164,11 +174,11 @@ class RestoreProbeKommandoTest {
             }
         };
         Path artefakte = artefakteAnlegen(temp, KeyPairGenerator.getInstance("Ed25519").generateKeyPair());
-        RestoreIndex.Inhalt index;
+        Map<MandantCode, RestoreIndex.MandantArtefakte> index;
         try (var leser = Files.newBufferedReader(artefakte.resolve(RestoreProbeKommando.INDEX_DATEI))) {
-            index = RestoreIndex.lesen(leser);
+            index = RestoreIndex.lesenBucket(leser);
         }
-        Files.delete(artefakte.resolve(index.allgemein().get(SicherungsArt.DB)));
+        Files.delete(artefakte.resolve(index.get(new MandantCode("probe")).bucket().getFirst()));
         RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, null, null, null, null,
                 new ManifestSchluessel() {
                     @Override
@@ -193,18 +203,73 @@ class RestoreProbeKommandoTest {
     }
 
     @Test
-    void verweigertSammelbeginnMarkerAlsSymlink(@TempDir Path temp) throws Exception {
-        Path artefakte = artefakteAnlegen(temp, KeyPairGenerator.getInstance("Ed25519").generateKeyPair());
-        Files.createSymbolicLink(artefakte.resolve(".beginn"), artefakte.resolve(hash(1)));
+    @Tag("req-4.7")
+    void aktiveMandantenMuessenImSicherungsindexEnthaltenSein(@TempDir Path temp) throws Exception {
+        int[] bucketZugriffe = {0};
+        SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+            @Override
+            void probeZieleBereinigen(List<MandantCode> mandanten) {
+                bucketZugriffe[0]++;
+            }
+
+            @Override
+            public void probeZieleLeer(List<MandantCode> mandanten) {
+                bucketZugriffe[0]++;
+            }
+        };
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Mandant weiterer = new Mandant(new MandantCode("anderer"), "Anderer", "anderer", "anderer", null, true);
+        RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, null, null,
+                mandanten(weiterer), new ObjectMapper(), manifestSchluessel(schluessel), zaehlvergleich(true),
+                artefakteAnlegen(temp, schluessel), Optional.of("P"), Optional.of("A"));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
-        int exit = pruefKommando(artefakte).ausfuehren(
-                List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(bucketZugriffe[0]).isZero();
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .contains("Sicherungsindex enthält nicht alle aktiven Mandanten");
+    }
+
+    @Test
+    void verweigertSammelbeginnMarkerAlsSymlink(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Path quelle = sammlungAnlegen(temp, schluessel);
+        Files.createSymbolicLink(quelle.resolve(".beginn"), quelle.resolve(hash(1)));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = vorbereitungsKommando(quelle, temp.resolve("bereitgestellt"),
+                manifestSchluessel(schluessel),
+                zaehlvergleich(true)).ausfuehren(List.of("vorbereiten"),
+                stream(new ByteArrayOutputStream()), stream(fehler));
 
         assertThat(exit).isEqualTo(3);
         assertThat(fehler.toString(StandardCharsets.UTF_8))
                 .contains("Phase «Artefaktliste prüfen»", "IllegalArgumentException")
                 .doesNotContain("Artefaktliste abweichend");
+    }
+
+    @Test
+    void wiederholteVorbereitungErsetztDieVorherigeAuswahl(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Path quelle = sammlungAnlegen(temp, schluessel);
+        Path ziel = temp.resolve("bereitgestellt");
+        RestoreProbeKommando kommando = vorbereitungsKommando(quelle, ziel,
+                manifestSchluessel(schluessel), zaehlvergleich(true));
+
+        assertThat(kommando.ausfuehren(List.of("vorbereiten"),
+                stream(new ByteArrayOutputStream()), stream(new ByteArrayOutputStream()))).isZero();
+        Path veraltet = ziel.resolve("s3").resolve("veraltet");
+        Files.writeString(veraltet, "veraltet");
+
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+        int exit = kommando.ausfuehren(List.of("vorbereiten"),
+                stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isZero();
+        assertThat(Files.exists(veraltet)).isFalse();
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 
     @Test
@@ -340,6 +405,31 @@ class RestoreProbeKommandoTest {
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
         assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
         return fehler.toString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void ungeeigneteZieleWerdenOhneAusnahmetextOderOrtGemeldet(@TempDir Path temp) throws Exception {
+        for (List<MandantCode> mandanten : List.of(List.of(new MandantCode("probe")),
+                List.of(new MandantCode("probe"), new MandantCode("anderer")))) {
+            SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+                @Override
+                void probeZieleBereinigen(List<MandantCode> ignoriert) {
+                    var fehler = new WiederherstellungsZielNichtGeeignet(mandanten);
+                    fehler.initCause(new IllegalStateException("vertrauliche Nachricht"));
+                    throw fehler;
+                }
+            };
+            String ausgabe = bucketFehler(Files.createDirectory(temp.resolve("fall" + mandanten.size())), sicherung);
+            assertThat(ausgabe).contains("Restore-Probe fehlgeschlagen: Phase «Probe-Bucket bereinigen», "
+                            + "Fehlerklasse «WiederherstellungsZielNichtGeeignet».",
+                    "Restore-Probe fehlgeschlagen: Mandant «probe»; Bucket, Versionierung und Object Lock prüfen.")
+                    .doesNotContain("vertrauliche Nachricht", "Restore-Probe Ort:", "\tat ");
+            if (mandanten.size() == 2) {
+                assertThat(ausgabe).contains("Restore-Probe fehlgeschlagen: Mandant «anderer»;");
+            } else {
+                assertThat(ausgabe).doesNotContain("Mandant «anderer»");
+            }
+        }
     }
 
     @Test
@@ -481,7 +571,7 @@ class RestoreProbeKommandoTest {
     void originalsperreSteuertDasErgebnisDerRestoreProbe(@TempDir Path temp) throws Exception {
         LocalDate sperreBis = LocalDate.now(Sperrfrist.ZUERICH).plusYears(10);
         for (String stufe : List.of("A", "B")) {
-            for (String fallart : List.of("eintag", "unterregel", "passend")) {
+            for (String fallart : List.of("fehlend", "eintag", "unterregel", "passend")) {
                 Path fall = Files.createDirectory(temp.resolve(stufe + fallart));
                 KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
                 String key = "archiv/synthetisch";
@@ -502,7 +592,8 @@ class RestoreProbeKommandoTest {
                     int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
                                    Optional<OriginalSperren> originalSperren) {
                         originalSperren.orElseThrow().erfassen(key, "ziel",
-                                Optional.of(new SicherungsSperre("GOVERNANCE", originalBis)));
+                                fallart.equals("fehlend") ? Optional.empty()
+                                        : Optional.of(new SicherungsSperre("GOVERNANCE", originalBis)));
                         return 0;
                     }
                 };
@@ -564,7 +655,9 @@ class RestoreProbeKommandoTest {
                 assertThat(kommando.ausfuehren(List.of(), stream(aus), stream(fehler)))
                         .isEqualTo(!fallart.equals("passend") && stufe.equals("B") ? 1 : 0);
                 assertThat(aus.toString(StandardCharsets.UTF_8))
-                        .contains("\"ORIGINAL_ZU_KURZ\":" + (fallart.equals("passend") ? 0 : 1))
+                        .contains("\"ORIGINAL_OHNE_SPERRE\":" + (fallart.equals("fehlend") ? 1 : 0))
+                        .contains("\"ORIGINAL_ZU_KURZ\":"
+                                + (fallart.equals("eintag") || fallart.equals("unterregel") ? 1 : 0))
                         .doesNotContain(key);
                 if (stufe.equals("A")) {
                     assertThat(sperrArgumente).containsSequence("--stichprobe", "0");
@@ -685,13 +778,14 @@ class RestoreProbeKommandoTest {
     @Tag("req-4.7")
     void alteSicherungOhneWissenszaehlerIstNichtGruen(@TempDir Path temp) throws Exception {
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
-        RestoreProbeKommando kommando = new RestoreProbeKommando(null, null, null, mandanten(), new ObjectMapper(),
-                manifestSchluessel(schluessel), new Wissenszaehlvergleich(null),
-                artefakteAnlegen(temp, schluessel), Optional.of("P"), Optional.of("A"));
+        RestoreProbeKommando kommando = vorbereitungsKommando(sammlungAnlegen(temp, schluessel),
+                temp.resolve("bereitgestellt"), manifestSchluessel(schluessel), new Wissenszaehlvergleich(null));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
-        assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
-        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Wissenszähler fehlen, sind ungültig");
+        assertThat(kommando.ausfuehren(List.of("vorbereiten"),
+                stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .contains("Restore-Vorbereitung fehlgeschlagen: Phase «Wissenszähler lesen»");
     }
 
     private static RestoreProbeKommando pruefKommando(Path artefakte) {
@@ -728,6 +822,29 @@ class RestoreProbeKommandoTest {
     }
 
     private static Path artefakteAnlegen(Path temp, KeyPair schluessel) throws Exception {
+        return vorbereiten(temp, sammlungAnlegen(temp, schluessel), manifestSchluessel(schluessel),
+                zaehlvergleich(true));
+    }
+
+    private static Path vorbereiten(Path temp, Path quelle, ManifestSchluessel manifest,
+                                    Wissenszaehlvergleich zaehlvergleich) {
+        Path ziel = temp.resolve("bereitgestellt");
+        RestoreProbeKommando kommando = vorbereitungsKommando(quelle, ziel, manifest, zaehlvergleich);
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+        assertThat(kommando.ausfuehren(List.of("vorbereiten"),
+                stream(new ByteArrayOutputStream()), stream(fehler)))
+                .as(fehler.toString(StandardCharsets.UTF_8)).isZero();
+        return ziel.resolve("s3");
+    }
+
+    private static RestoreProbeKommando vorbereitungsKommando(Path quelle, Path ziel,
+                                                               ManifestSchluessel manifest,
+                                                               Wissenszaehlvergleich zaehlvergleich) {
+        return new RestoreProbeKommando(null, null, null, null, new ObjectMapper(), manifest, zaehlvergleich,
+                quelle, ziel, Optional.of("P"), Optional.of("A"));
+    }
+
+    private static Path sammlungAnlegen(Path temp, KeyPair schluessel) throws Exception {
         Path artefakte = Files.createDirectory(temp.resolve("restore"));
         Map<String, String> dateien = Map.of(
                 "db\t-\t-", hash(1),
@@ -759,10 +876,17 @@ class RestoreProbeKommandoTest {
     }
 
     private static MandantRegister mandanten() {
+        return mandanten(new Mandant[0]);
+    }
+
+    private static MandantRegister mandanten(Mandant... zusaetzlicheMandanten) {
         return (MandantRegister) Proxy.newProxyInstance(MandantRegister.class.getClassLoader(),
                 new Class<?>[]{MandantRegister.class}, (proxy, methode, args) -> {
                     if (methode.getName().equals("aktive")) {
-                        return List.of(new Mandant(new MandantCode("probe"), "Probe", "probe", "probe", null, true));
+                        List<Mandant> aktive = new ArrayList<>();
+                        aktive.add(new Mandant(new MandantCode("probe"), "Probe", "probe", "probe", null, true));
+                        aktive.addAll(List.of(zusaetzlicheMandanten));
+                        return List.copyOf(aktive);
                     }
                     throw new AssertionError("Unerwarteter Registerzugriff");
                 });

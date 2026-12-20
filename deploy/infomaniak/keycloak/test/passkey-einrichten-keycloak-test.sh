@@ -6,6 +6,8 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../../../.." && pwd)
+source "$root/deploy/infomaniak/keycloak/test/keycloak-test-image.sh"
+server_image=$(keycloak_test_image "$root/deploy/infomaniak/keycloak/Dockerfile")
 # Das Arbeitsverzeichnis wird in Container eingehängt (unter macOS mit Colima gilt das für das Home-Verzeichnis).
 basis=${URINET_TEST_TMP:-${TMPDIR:-/tmp}}
 mkdir -p -- "$basis"
@@ -14,7 +16,6 @@ kennung=$$
 netz="urinet-24-3-netz-$kennung"
 server="urinet-24-3-server-$kennung"
 client="urinet-24-3-client-$kennung"
-server_image=${KEYCLOAK_TEST_IMAGE:-quay.io/keycloak/keycloak:26.8.2}
 # Die Vorlage läuft wie auf der VPS im Image der Distribution (Standard: das gleiche Image wie der Server).
 client_image=${KEYCLOAK_CLIENT_IMAGE:-$server_image}
 jq_image=${JQ_HILFS_IMAGE:-ghcr.io/jqlang/jq:1.7.1@sha256:096b83865ad59b5b02841f103f83f45c51318394331bf1995e187ea3be937432}
@@ -52,7 +53,7 @@ printf '%s\n' 'synthetisch-test' > "$temp/admin-passwort"
 printf '%s' 'synthetisch-verwaltung' > "$temp/verwaltung"
 printf '%s' 'synthetisch-smtp' > "$temp/smtp"
 chmod 644 "$temp/admin-passwort" "$temp/verwaltung" "$temp/smtp"
-docker run -d --name "$server" --network "$netz" --network-alias kc \
+docker run -d --name "$server" --network "$netz" --network-alias kc --network-alias kc-intern \
   -e KC_BOOTSTRAP_ADMIN_USERNAME=archiv-admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=synthetisch-test \
   -p "127.0.0.1:$port:8080" -e KC_HOSTNAME="http://localhost:$port" -e KC_HTTP_ENABLED=true -e KC_PROXY_HEADERS=xforwarded \
   -e ARCHIV_BASIS_URL="https://$rp_id" -e GOOGLE_CLIENT_ID= -e GOOGLE_CLIENT_SECRET= \
@@ -160,15 +161,15 @@ vorlage --ereignisse > "$temp/ereignisse-aus.log" 2>&1 || status=$?
 [[ $status == 1 ]] && grep -q '^Abbruch: Die Ereignisse des Realms sind ausgeschaltet' "$temp/ereignisse-aus.log"
 kcadm update realms/urinet-archiv -s eventsEnabled=true >/dev/null
 kcadm update realms/urinet-archiv -s 'enabledEventTypes=[]' >/dev/null
-# Verhalten von Keycloak 26.8.2 bei leerer Liste: bleibt sie leer oder füllt Keycloak Vorgaben ein? Die Vorlage bricht nur bei leerer Liste ab.
+# Verhalten von Keycloak bei leerer Liste: bleibt sie leer oder füllt Keycloak Vorgaben ein? Die Vorlage bricht nur bei leerer Liste ab.
 kcadm get realms/urinet-archiv --fields enabledEventTypes | jq -c '"Liste nach Setzen von []: \(.enabledEventTypes | length) Typ(en)"' -r
 status=0
 vorlage --ereignisse > "$temp/ereignisse-leer.log" 2>&1 || status=$?
 if kcadm get realms/urinet-archiv --fields enabledEventTypes | jq -e '(.enabledEventTypes // []) | length == 0' >/dev/null; then
   [[ $status == 1 ]] && grep -q '^Abbruch: Die Liste enabledEventTypes ist leer' "$temp/ereignisse-leer.log"
-  echo "5a. Leere Typenliste (bleibt in 26.8.2 leer): Abbruch, nichts geändert."
+  echo "5a. Leere Typenliste bleibt leer: Abbruch, nichts geändert."
 else
-  echo "5a. Keycloak 26.8.2 füllt eine leere Typenliste selbst auf; der Abbruch bei leerer Liste greift dort nicht."
+  echo "5a. Keycloak füllt eine leere Typenliste selbst auf; der Abbruch bei leerer Liste greift dort nicht."
 fi
 kcadm update realms/urinet-archiv -s "enabledEventTypes=$(jq -c '.enabledEventTypes' "$temp/typen-vorher.json")" >/dev/null
 

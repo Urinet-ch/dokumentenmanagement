@@ -115,12 +115,12 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Und der Worker die Aufträge abarbeitet
     Und der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» den Export abruft
-    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Dann antwortet das Archiv auf die Anforderung mit 404 «NICHT_GEFUNDEN»
     Und die Antwort verrät keine Export- oder Dokumentdaten
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
     Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» den geschützten Download des Exports abruft
-    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Dann antwortet das Archiv auf die Anforderung mit 404 «NICHT_GEFUNDEN»
     Und die Antwort verrät keine Export- oder Dokumentdaten
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
     Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
@@ -190,12 +190,12 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Und die Exportliste hat keinen Protokolleintrag erzeugt
     Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» den Export abruft
-    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Dann antwortet das Archiv auf die Anforderung mit 404 «NICHT_GEFUNDEN»
     Und die Antwort verrät keine Export- oder Dokumentdaten
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
     Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» die zuvor ausgegebene Download-Adresse abruft
-    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Dann antwortet das Archiv auf die Anforderung mit 404 «NICHT_GEFUNDEN»
     Und die Antwort verrät keine Export- oder Dokumentdaten
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
 
@@ -211,14 +211,17 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Und die Exportliste hat keinen Protokolleintrag erzeugt
     Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» den Export abruft
-    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Dann antwortet das Archiv auf die Anforderung mit 404 «NICHT_GEFUNDEN»
     Und die Antwort verrät keine Export- oder Dokumentdaten
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Und «treuhaender-urinet» erhält für einen unbekannten Export dieselbe Antwort beim «Status»
     Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» den geschützten Download des Exports abruft
-    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Dann antwortet das Archiv auf die Anforderung mit 404 «NICHT_GEFUNDEN»
     Und die Antwort verrät keine Export- oder Dokumentdaten
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Und «treuhaender-urinet» erhält für einen unbekannten Export dieselbe Antwort beim «Download»
+    Und Mitarbeiter und Geschäftsstelle erhalten beim Exportabruf dieselbe Rollenverweigerung
 
   @req-7.7 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
   Szenario: Ein Privat-Treuhänder kann den Export eines anderen Treuhänders nicht sehen
@@ -231,12 +234,12 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Und die Exportliste hat keinen Protokolleintrag erzeugt
     Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» den Export abruft
-    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Dann antwortet das Archiv auf die Anforderung mit 404 «NICHT_GEFUNDEN»
     Und die Antwort verrät keine Export- oder Dokumentdaten
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
     Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» den geschützten Download des Exports abruft
-    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Dann antwortet das Archiv auf die Anforderung mit 404 «NICHT_GEFUNDEN»
     Und die Antwort verrät keine Export- oder Dokumentdaten
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
 

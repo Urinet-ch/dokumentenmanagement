@@ -235,9 +235,9 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **R** Herkunft eines Stapels nicht nachvollziehbar (MF-22).
 - **I** Ausbruch aus dem Volume (MF-24).
 - **D** Volume oder Worker mit grossen oder vielen Dateien füllen (MF-17).
-- **E** Übernommener `sftp` erreicht über das Netz `intern` Datenbank oder API (MF-24).
+- **E** Dienst- und Netzzuordnung des Scan-Eingangs (MF-24).
 - Vorhanden laut tech.md: nur SFTP, nur Schlüssel, ohne Root und ohne Secrets der API, IP-Freigabe in Traefik, ufw und
-  Cloud-Firewall (Infra-Repo). Laut Compose hängt `sftp` an `web-archiv` und an `intern`.
+  Cloud-Firewall (Infra-Repo). Laut Compose hängt `sftp` nur an `web-archiv`.
 
 ### G6 Postfach → Worker
 - **S** Gefälschter Absender, fremde Mail mit Gmail-Label (MF-22).
@@ -303,7 +303,9 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **D** Volle Warteschlange.
 - **E** XSS über Markdown führt Aktionen im Namen des Benutzers aus (MF-34).
 - Vorhanden: Token nur im Arbeitsspeicher (`anmeldung.service.ts`), Entwürfe in `sessionStorage` mit Benutzerbindung
-  (`entwurf-speicher.ts`), `ngsw-config.json` ohne Daten-Gruppen für `/api/`.
+  (`entwurf-speicher.ts`), kurzzeitige Step-up-Fortsetzung der Einladung (fünf geprüfte Felder; höchstens zehn Minuten,
+  an Akteur, Mandant und OIDC-Rückrufkennung gebunden; Löschung beim Übernehmen, Abmelden, Sitzungsablauf und
+  ungültigem oder abgebrochenem Rückruf), `ngsw-config.json` ohne Daten-Gruppen für `/api/`.
 
 ### G12 Archiv ↔ Nachbarn auf der VPS
 - **S** Nachbar-App spricht Dienste des Archivs über ein gemeinsames Netz an (MF-36).
@@ -334,7 +336,7 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **D** Rotes `main` blockiert Deploy.
 - **E** Direkter Push auf `main`, Workflow mit zu breiten Rechten (MF-40, MF-41).
 - Vorhanden: Actions per Commit-SHA, `permissions` je Workflow, Secret-Scan mit gitleaks, `pre-push`-Hook, Regeln in
-  `CLAUDE.md` zu Merge-Rechten; kein technischer Branch-Schutz (tech.md).
+  `CLAUDE.md` zu Merge-Rechten; technische Branch-Regel für `main` (lesend geprüft am 20.12.2026).
 
 ### G15 Archiv und CI → Logs, Issues, Alarme
 - **S** Gefälschte Alarm-Mail (ausserhalb des Archivs).
@@ -383,7 +385,7 @@ diese); «Prüfliste» heisst, nur im Betrieb prüfbar (Requirement 6).
 | MF-21 | Ausgelieferte Datei (Original, Vorschau, `/public/v1/…/datei`) wird im Browser als HTML oder SVG ausgeführt | A5 | G1, G3 | B5, B9 | Test |
 | MF-22 | Fremder schickt Mail ans Eingangspostfach oder an ein Gmail-Label, Stapel ohne Herkunft: Wer kann einem Mandanten Dokumente unterschieben, und wird das protokolliert? | A5 | G5, G6 | B6 | Test |
 | MF-23 | QR-Code `URINET-TRENN` oder `URINET-ORDNER` auf einer Belegseite trennt den Stapel falsch oder setzt Art oder Titel | A5 | G5 | B5, B6 | Test |
-| MF-24 | `sftp`: Anmeldung ohne Schlüssel oder von anderer Adresse, Ausbruch aus dem Volume, als übernommener Dienst über das Netz `intern` zur Datenbank | A1, A6 | G5, G12 | B6, B11 | Test, Prüfliste |
+| MF-24 | `sftp`: Anmeldung, Volume sowie Dienst- und Netzzuordnung | A1, A6 | G5, G12 | B6, B11 | Test, Prüfliste |
 | MF-25 | Dokumenttext mit Anweisungen an das Modell steuert Metadaten-Vorschlag (Vertraulichkeit, Art, Betrag), Chat-Antwort oder Wissensseite | A5 | G8 | B7 | Test |
 | MF-26 | Chat-Werkzeug gibt Inhalte über Rechte oder Vertraulichkeit des Fragenden hinaus, weil das Modell Parameter wählt | A2, A5 | G8 | B3, B7 | Test |
 | MF-27 | Modellausgabe mit Markdown-Bild oder Link auf eine fremde Adresse fliesst beim Darstellen ab | A5 | G8 | B7, B9 | Test |
@@ -400,10 +402,12 @@ diese); «Prüfliste» heisst, nur im Betrieb prüfbar (Requirement 6).
 | MF-38 | Präparierter Text in Issue, PR, Kommentar oder Datei des öffentlichen Repos bringt einen Agenten zu Merge, Secret-Ausgabe oder Workflow-Änderung | A7 | G14 | B12 | Prüfung der Arbeitsweise |
 | MF-39 | Bösartige Abhängigkeit, Action oder Basis-Image gelangt über Dependabot- oder Agenten-PR auf `main` und per Deploy auf die VPS | A7 | G13, G14 | B12 | automatische Analyse (Req 4) |
 | MF-40 | Workflow mit zu breiten Rechten oder Auslöser für Fremd-PRs gibt Secrets frei; Deploy-Schlüssel erlaubt mehr als den Deploy-Befehl | A7 | G13, G14 | B12 | Prüfliste |
-| MF-41 | Push auf `main` ohne PR und CI (kein technischer Branch-Schutz) | A7 | G14 | B12 | Prüfliste |
+| MF-41 | Branch-Regel | A7 | G14 | B12 | Prüfliste |
 | MF-42 | Runner oder Zweitkopie sieht Klartext; Sicherung mit dem Tagesschlüssel gelöscht; Probe-Schlüssel über die sudo-Regel missbraucht | A6, A7 | G13 | B13 | Prüfliste |
 | MF-43 | Inhalte, Beträge, Personendaten oder Fragen in Logs, CI-Ausgaben, Issues oder Alarmen; Problem Details mit Stacktrace oder SQL; fehlender Alarm | A1, A7 | G1, G15 | B14 | Test |
 | MF-44 | Lokales Werkzeug liest Token mit falschen Rechten, prüft TLS nicht oder schreibt Ausgaben ins Repo | A4 | G4 | B15 | Test |
+| MF-45 | Ungültiger Swiss QR Code als Quelle von Konto, Art oder Beträgen im KI-Vorschlag (Spec 14, Aufgabe 47.3) | A5 | G7, G8 | B7 | Test |
+| MF-46 | Lokal vorbereitete Vorschläge | A5 | G4, G8 | B7, B15 | Test |
 
 ## 8 Nachführung (Requirement 1.4)
 Sobald nach der Abnahme (Requirement 8.2) eine Spec oder Aufgabe eine Vertrauensgrenze ändert, führt ihr PR dieses
@@ -423,3 +427,4 @@ zusätzlich in `.kiro/steering/tech.md`, «Definition of Done pro Aufgabe». Spe
 | Datum | Änderung | PR |
 | --- | --- | --- |
 | 07.12.2026 | Erste Fassung (Aufgabe 42.2) | dieser PR |
+| 17.12.2026 | MF-45 ergänzt (Spec 14, Aufgabe 47.3) | dieser PR |

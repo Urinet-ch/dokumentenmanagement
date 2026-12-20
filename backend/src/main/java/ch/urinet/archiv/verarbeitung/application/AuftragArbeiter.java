@@ -311,6 +311,9 @@ public class AuftragArbeiter {
             case KEINER -> {
                 if (lauf.fehler == null) {
                     abschliessen(auftrag);
+                } else if (!nurPrueflauf && auftrag.typ().equals(PrueflaufHandler.TYP)
+                        && lauf.fehler instanceof PrueflaufSperre.Belegt) {
+                    freigebenOhneVersuch(auftrag, "bei belegter Prüflaufsperre");
                 } else {
                     fehlversuch(auftrag, FEHLGESCHLAGEN, lauf.fehler);
                 }
@@ -404,11 +407,17 @@ public class AuftragArbeiter {
         }
         Optional<OcrFehlgeschlagen> ocrFehler = Ursachen.ursache(ursache, OcrFehlgeschlagen.class);
         boolean ocrGrenze = ocrFehler.map(f -> f.art() == OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG
-                || f.art() == OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE).orElse(false);
+                || f.art() == OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE
+                || f.art() == OcrFehlgeschlagen.Art.PIXEL_GRENZE
+                || f.art() == OcrFehlgeschlagen.Art.SEITEN_GRENZE).orElse(false);
         boolean verarbeitungZeitgrenze = auftrag.typ().equals(VerarbeitenHandler.TYP) && ZEITGRENZE.equals(art);
         if (ocrGrenze) {
-            art = ocrFehler.orElseThrow().art() == OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG
-                    ? "ocr_zeitgrenze" : "ocr_ressourcengrenze";
+            art = switch (ocrFehler.orElseThrow().art()) {
+                case ZEITUEBERSCHREITUNG -> "ocr_zeitgrenze";
+                case PIXEL_GRENZE -> "ocr_pixelgrenze";
+                case SEITEN_GRENZE -> "ocr_seitengrenze";
+                default -> "ocr_ressourcengrenze";
+            };
         }
         String wertefreieUrsache = ursache != null && Ursachen.enthaelt(ursache, WertefreieMeldung.class)
                 ? Ursachen.ketteMitMeldung(ursache) : null;

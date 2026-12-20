@@ -7,6 +7,7 @@ import { anmeldungInterceptor } from './anmeldung.interceptor';
 import {
   AnmeldungFehler,
   AnmeldungService,
+  BENUTZER_FORTSETZUNG_SCHLUESSEL,
   ERNEUERN_ZEITGRENZE_MS,
   FENSTER,
   OIDC_KONFIGURATION,
@@ -165,9 +166,19 @@ describe('AnmeldungService (Req 2.1)', () => {
 
   it('gibt eine Fortsetzung bei ungültigem Rückruf nicht frei', async () => {
     await dienst.anmelden('/verwaltung/einstellungen', true, 'fortsetzung');
+    speicher.setItem(BENUTZER_FORTSETZUNG_SCHLUESSEL, 'einladung');
     await expect(dienst.rueckrufVerarbeiten(new URLSearchParams({ code: 'c', state: 'fremd' })))
       .rejects.toThrow(AnmeldungFehler);
     expect(dienst.fortsetzungEntnehmen()).toBeNull();
+    expect(speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL)).toBeNull();
+  });
+
+  it('verwirft die Fortsetzung, wenn der Step-up bei Keycloak abgebrochen wird', async () => {
+    await dienst.anmelden('/verwaltung/benutzer', true, 'fortsetzung');
+    speicher.setItem(BENUTZER_FORTSETZUNG_SCHLUESSEL, 'einladung');
+    await expect(dienst.rueckrufVerarbeiten(new URLSearchParams({ error: 'access_denied' })))
+      .rejects.toThrow(AnmeldungFehler);
+    expect(speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL)).toBeNull();
   });
 
   it('tauscht den Code mit dem Verifier und hält die Tokens nur im Speicher', async () => {
@@ -264,6 +275,7 @@ describe('AnmeldungService (Req 2.1)', () => {
 
   it('meldet bei Keycloak ab und verwirft die Tokens', async () => {
     await anmelden();
+    speicher.setItem(BENUTZER_FORTSETZUNG_SCHLUESSEL, 'einladung');
     dienst.abmelden();
     const adresse = new URL(weiterleitung.mock.lastCall![0]);
     expect(adresse.pathname).toBe('/realms/urinet-archiv/protocol/openid-connect/logout');
@@ -271,13 +283,16 @@ describe('AnmeldungService (Req 2.1)', () => {
     expect(adresse.searchParams.get('id_token_hint')).toBeTruthy();
     expect(dienst.zustand()).toBe('abgemeldet');
     expect(dienst.accessToken()).toBeNull();
+    expect(speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL)).toBeNull();
   });
 
   it('beendet die Sitzung bei 401 der API', async () => {
     await anmelden();
+    speicher.setItem(BENUTZER_FORTSETZUNG_SCHLUESSEL, 'einladung');
     dienst.sitzungAbgelaufen();
     expect(dienst.zustand()).toBe('abgelaufen');
     expect(dienst.accessToken()).toBeNull();
+    expect(speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL)).toBeNull();
   });
 
   it('erneuert das Token vor Ablauf und meldet «abgelaufen», wenn Keycloak ablehnt', async () => {
@@ -292,9 +307,11 @@ describe('AnmeldungService (Req 2.1)', () => {
     expect(dienst.accessToken()).toBe(neu);
 
     await vi.advanceTimersByTimeAsync(30_000);
+    speicher.setItem(BENUTZER_FORTSETZUNG_SCHLUESSEL, 'einladung');
     http.expectOne(TOKEN_URL).flush({ error: 'invalid_grant' }, { status: 400, statusText: 'Bad Request' });
     await vi.advanceTimersByTimeAsync(0);
     expect(dienst.zustand()).toBe('abgelaufen');
+    expect(speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL)).toBeNull();
   });
 
   it('wiederholt die Erneuerung bei Netzfehlern, solange das Token gilt', async () => {

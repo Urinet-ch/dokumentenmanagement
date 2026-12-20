@@ -32,6 +32,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -51,6 +52,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.zip.CRC32;
+import java.util.zip.DeflaterOutputStream;
 
 import static ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien.seite;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -128,7 +131,7 @@ class OcrMyPdfAdapterTest {
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild", "img2pdf", "pdfinfo", "pdfinfo",
                 "pdfimages", "ocrmypdf", "pdftotext", "pdfinfo", "pdfinfo", "pdftoppm");
         assertThat(ocrmypdf().argumente()).contains("--rotate-pages", "--deskew", "deu+eng", "pdfa-2")
-                .containsSubsequence("--max-image-mpixels", "25").doesNotContain("--skip-text");
+                .containsSubsequence("--max-image-mpixels", "36").doesNotContain("--skip-text");
     }
 
     @Test
@@ -159,6 +162,17 @@ class OcrMyPdfAdapterTest {
     }
 
     @Test
+    void seiteMit35MegapixelnWirdMitEinemGibAdressraumVerarbeitet() throws Exception {
+        byte[] pdf = OcrTestdateien.bildPdf(List.of(grosseScanSeite()));
+
+        Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)));
+
+        assertThat(p.pdfa).isTrue();
+        assertThat(p.ergebnis.volltext()).contains("Testseite");
+        assertThat(ocrmypdf().argumente()).containsSubsequence("--max-image-mpixels", "36");
+    }
+
+    @Test
     void bildKnappUnterDerPixelgrenzeWirdUnveraendertVerarbeitet() throws Exception {
         adapter = adapterMitGrenzen(10_000, 500);
         Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PNG, synthetischesBild(99, 100))));
@@ -176,10 +190,95 @@ class OcrMyPdfAdapterTest {
                 OcrEingabe.von(quelle(Quelltyp.PNG, synthetischesBild(101, 100))), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
-                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
+                        .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE))
                 .hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild");
         assertThat(laufverzeichnisse()).isEmpty();
+    }
+
+    @Test
+    void pngPruefungBegrenztPixelUndAnimierteFramesImWerkzeugImage() throws Exception {
+        Path job = Files.createTempDirectory(BASIS, "lauf-");
+        try {
+            Path gross = Files.write(job.resolve("quelle-1.png"), synthetischesBild(101, 100));
+            Path erlaubt = Files.write(job.resolve("quelle-2.png"), animiertesPng(500));
+            Path zuViele = Files.write(job.resolve("quelle-3.png"), animiertesPng(501));
+            var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS,
+                    Optional.of(URI.create(dienstAdresse)), "/usr/bin:/bin");
+            Werkzeugstarter starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
+            Instant frist = Instant.now().plusSeconds(60);
+            assertThat(starter.ausfuehren(Befehl.von("pruefe-bild", gross.toString(), "10000", "500"),
+                    job, frist).exitCode()).isEqualTo(42);
+            assertThat(starter.ausfuehren(Befehl.von("pruefe-bild", erlaubt.toString(), "10000", "500"),
+                    job, frist).exitCode()).isZero();
+            assertThat(starter.ausfuehren(Befehl.von("pruefe-bild", zuViele.toString(), "10000", "500"),
+                    job, frist).exitCode()).isEqualTo(43);
+        } finally {
+            try (var dateien = Files.list(job)) {
+                for (Path datei : dateien.toList()) {
+                    Files.delete(datei);
+                }
+            }
+            Files.delete(job);
+        }
+    }
+
+    static byte[] animiertesPng(int frames) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream png = new DataOutputStream(bytes);
+        png.write(new byte[]{(byte) 137, 80, 78, 71, 13, 10, 26, 10});
+        ByteArrayOutputStream header = new ByteArrayOutputStream();
+        DataOutputStream h = new DataOutputStream(header);
+        h.writeInt(1);
+        h.writeInt(1);
+        h.write(new byte[]{8, 6, 0, 0, 0});
+        pngChunk(png, "IHDR", header.toByteArray());
+        ByteArrayOutputStream animation = new ByteArrayOutputStream();
+        DataOutputStream a = new DataOutputStream(animation);
+        a.writeInt(frames);
+        a.writeInt(0);
+        pngChunk(png, "acTL", animation.toByteArray());
+        ByteArrayOutputStream komprimiert = new ByteArrayOutputStream();
+        try (DeflaterOutputStream z = new DeflaterOutputStream(komprimiert)) {
+            z.write(new byte[]{0, 0, 0, 0, (byte) 255});
+        }
+        int sequenz = 0;
+        for (int i = 0; i < frames; i++) {
+            ByteArrayOutputStream steuerung = new ByteArrayOutputStream();
+            DataOutputStream f = new DataOutputStream(steuerung);
+            f.writeInt(sequenz++);
+            f.writeInt(1);
+            f.writeInt(1);
+            f.writeInt(0);
+            f.writeInt(0);
+            f.writeShort(1);
+            f.writeShort(100);
+            f.writeByte(0);
+            f.writeByte(0);
+            pngChunk(png, "fcTL", steuerung.toByteArray());
+            if (i == 0) {
+                pngChunk(png, "IDAT", komprimiert.toByteArray());
+            } else {
+                ByteArrayOutputStream bilddaten = new ByteArrayOutputStream();
+                DataOutputStream d = new DataOutputStream(bilddaten);
+                d.writeInt(sequenz++);
+                d.write(komprimiert.toByteArray());
+                pngChunk(png, "fdAT", bilddaten.toByteArray());
+            }
+        }
+        pngChunk(png, "IEND", new byte[0]);
+        return bytes.toByteArray();
+    }
+
+    private static void pngChunk(DataOutputStream png, String typ, byte[] daten) throws IOException {
+        byte[] name = typ.getBytes(StandardCharsets.US_ASCII);
+        CRC32 crc = new CRC32();
+        crc.update(name);
+        crc.update(daten);
+        png.writeInt(daten.length);
+        png.write(name);
+        png.write(daten);
+        png.writeInt((int) crc.getValue());
     }
 
     @Test
@@ -202,7 +301,7 @@ class OcrMyPdfAdapterTest {
                 OcrEingabe.von(quelle(Quelltyp.HEIC, OcrTestdateien.heic())), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
-                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
+                        .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE))
                 .hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("heif-info");
         assertThat(laufverzeichnisse()).isEmpty();
@@ -312,7 +411,7 @@ class OcrMyPdfAdapterTest {
         assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
-                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
+                        .isEqualTo(OcrFehlgeschlagen.Art.SEITEN_GRENZE))
                 .hasMessageContaining("Seitengrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo");
         assertThat(laufverzeichnisse()).isEmpty();
@@ -352,7 +451,7 @@ class OcrMyPdfAdapterTest {
         assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
-                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
+                        .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE))
                 .hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo", "pdfinfo");
         assertThat(laufverzeichnisse()).isEmpty();
@@ -619,6 +718,35 @@ class OcrMyPdfAdapterTest {
     }
 
     @Test
+    @DisplayName("SR-B5-02: img2pdf-Speichergrenze")
+    void img2pdfMemoryErrorImWerkzeugImageGiltAlsRessourcengrenze() throws Exception {
+        String script = """
+                import subprocess
+                from PIL import Image
+                Image.new("RGBA", (6000, 6000), (17, 31, 47, 63)).save("/tmp/quelle.png")
+                lauf = subprocess.run(
+                    ["/usr/bin/prlimit", "--as=268435456", "--", "/usr/bin/img2pdf", "-v",
+                     "-o", "/tmp/bilder.pdf", "/tmp/quelle.png"],
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                print(lauf.returncode)
+                print(lauf.stdout)
+                """;
+        Process prozess = new ProcessBuilder("docker", "run", "--rm", "--network", "none", "--memory=1g",
+                "--read-only", "--tmpfs=/tmp:size=256m,mode=1777", "--entrypoint", "/usr/bin/python3",
+                WerkzeugImage.sicherstellen(), "-c", script).redirectErrorStream(true).start();
+        if (!prozess.waitFor(2, TimeUnit.MINUTES)) {
+            prozess.destroyForcibly();
+            throw new IllegalStateException("img2pdf-Speichergrenzenprobe überschritt die Zeitgrenze");
+        }
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+        assertThat(ausgabe).containsPattern("(?s)^1\\R.*MemoryError");
+        OcrFehlgeschlagen fehler = OcrMyPdfAdapter.werkzeugFehler("img2pdf",
+                new Werkzeugstarter.Lauf(1, ausgabe));
+        assertThat(fehler.art()).isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE);
+    }
+
+    @Test
     @DisplayName("SR-B5-02: Speichergrenze")
     void mallocFehlermeldungWirdAlsSpeichergrenzeErkannt() throws Exception {
         var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, BASIS, Optional.of(URI.create(dienstAdresse)),
@@ -697,6 +825,18 @@ class OcrMyPdfAdapterTest {
 
     private static byte[] synthetischesBild(int breite, int hoehe) {
         return OcrTestdateien.png(neuesBild(breite, hoehe));
+    }
+
+    private static BufferedImage grosseScanSeite() {
+        BufferedImage bild = new BufferedImage(4960, 7016, BufferedImage.TYPE_BYTE_GRAY);
+        Graphics2D grafik = bild.createGraphics();
+        grafik.setColor(Color.WHITE);
+        grafik.fillRect(0, 0, bild.getWidth(), bild.getHeight());
+        grafik.setColor(Color.BLACK);
+        grafik.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 120));
+        grafik.drawString("Synthetische Testseite", 300, 600);
+        grafik.dispose();
+        return bild;
     }
 
     private static BufferedImage neuesBild(int breite, int hoehe) {

@@ -1,6 +1,6 @@
 # Wechsel von Stufe A auf Stufe B
 
-Drehbuch für den geplanten Wechsel am 17.12.2026 (Entscheid Fabian 11.12.2026, Spec 01, Aufgabe 31.7). Stufe B
+Drehbuch für den Wechsel auf Stufe B (Spec 01, Aufgabe 31.7). Stufe B
 ist der Produktivbetrieb auf derselben VPS, nicht eine zweite Maschine (Entscheid Fabian vom 28.11.2026, Variante B).
 Dieses Dokument ist eine Arbeitsanleitung, kein Betriebsnachweis und keine Freigabe für echte Belege.
 Betriebsnachweise gehören in die
@@ -8,61 +8,104 @@ Betriebsnachweise gehören in die
 Geheimnisse, Beleginhalte oder personenbezogenen Angaben hier eintragen.
 Die noch fehlenden Bedienwege und zuständigen Repositories sind in
 [Offene Bedienwege](./offene-bedienwege.md) nach Bedarf geordnet.
+Nach dem Go ergänzt die [Checkliste für die erste Woche](./hypercare-erste-woche.md) dieses Drehbuch.
 
-**Terminblocker:** Der Repo-Stand und die übrigen Termine in `tasks.md` und `start-echtbelege.md` nennen weiterhin
-spätere Richtwerte für mehrere Voraussetzungen und den synthetischen Probelauf. Dieser Auftrag ändert sie nicht.
-Der Wechsel am 17.12. darf nur stattfinden, wenn Fabian diese Terminabweichung geklärt hat und sämtliche
-Voraussetzungen tatsächlich vorliegen; andernfalls bleibt es beim No-go.
+**Ist-Stand 16.12.2026:** Stufe A ist seit 13:22 Uhr gestoppt. Stufe B wurde um 14:07 Uhr mit
+Deploy-Lauf `49801679314` und Commit `387024b87` ausgerollt, vor der ursprünglich vorgesehenen
+Bereinigung. Beide Mandanten sind angelegt und in der Sicherungsliste enthalten. Stufe-A-Buckets und
+Volumes bestehen noch; ihre Bereinigung ist frühestens am 17.12. ab 13:22 Uhr zulässig und setzt
+zusätzlich nachgewiesene Frist, abgelaufene Sperren, Inventar und Freigabe voraus. Weitere Betriebs-
+und Gate-Nachweise bleiben offen, soweit sie nicht unabhängig belegt sind. Die nachfolgenden
+Schritte enthalten auch das ursprüngliche Verfahren; bereits erfolgte Anlage und Deploy nicht wiederholen.
+
+**Nachtrag 19.12.2026:** Das Go für Stufe B ohne echte Belege wurde am 18.12. erteilt. Die öffentliche
+Go-Probe und der Rauchtest bestanden am 19.12.; Testzustellungen der Auftragsalarme sowie der Empfang
+der Ausfall- und Restore-Meldungen sind bestätigt. Weitere Überwachungs- und Betriebsnachweise bleiben
+vor einer gesonderten Freigabe echter Belege erforderlich.
 
 ## Stand und harte Voraussetzungen
 
-**Stand der Quellen am 10.12.2026 – nicht auf der VPS oder im Infra-Repo verifiziert.** In `tasks.md` sind 31.2–31.7
-offen; 31.3–31.5 bleiben Voraussetzungen für 31.7, 31.6 darf nach dem Start folgen (Entscheid Fabian 11.12.2026). PR #757 war ein Draft und noch nicht gemergt. Sein
-Diff schlägt Stufe B, den produktiven Bucket-Präfix ohne Höchstfristen, neue Daten-/Arbeits-Volumes und
-`ARCHIV_RESTORE_QUELLSTUFE: B` für die spätere B-Probe vor. Das ist ein Vorschlag, kein ausgerollter Stand.
-Die Haupt-Compose-Datei auf `main` beschreibt weiterhin Stufe A. #757 wird hier weder geändert noch als freigegeben
-behandelt.
+**Nachweisstand:** In `tasks.md` bleiben nicht belegte Aufgaben offen; nach Entscheid vom 16.12. genügt
+für 31.4 beim Wechsel der A-Lauf für `urinet`. Die Zweitkopie und Restore-Abdeckung beider Mandanten sind
+durch die Stufe-B-Probe vom 17.12. belegt; Umfang und Grenzen stehen im
+[Laufprotokoll](./restore-probe-lauf-2026-12.md). Weitere dort genannte 31.4-Prüfungen bleiben offen.
+Alarme für fehlgeschlagene Aufträge 31.5 sind nach dem Wechsel getestet; weitere Überwachungsnachweise
+bleiben vor echten Belegen offen. 31.6 darf nach dem Start folgen.
+Der Deploy am 16.12. belegt für sich nicht sämtliche Einstellungen oder Betriebsprüfungen.
+Das Budget beträgt nach Fabians Entscheid vom 12.12.2026 3040 MiB / 1.7 CPU. Der Deploy-Workflow auf
+`main` enthält bereits Werkzeug-Image und Budget; nach dem Deploy müssen Fabian und Infra die tatsächliche
+Policy, Image-Übergabe und Netzkonfiguration des Werkzeug-Dienstes sowie den Deploy-Stand nachweislich prüfen.
 
-Zusätzlich besteht ein Status-Widerspruch, der vor dem Probe-Gate geklärt werden muss: Die Beschreibung von #757
-sagt, der Restore-Dienst fehle und werde in #781 ergänzt; auf `main` ist Aufgabe 31.13 jedoch abgehakt und
-`deploy/probe/compose.yml` enthält bereits den Dienst `restore`. Weder dieser Repo-Stand noch ein PR-Text belegt,
-welche Compose-Kopie im Infra-Gate liegt oder was dort tatsächlich ausgerollt ist.
+Die tatsächlich verwendete Compose-Kopie des Probe-Gates und ihre Quellstufe bleiben vor der
+jeweiligen Probe separat zu prüfen.
 
-Vor dem Wechsel müssen die Nachweise und Freigaben zu 31.2–31.5, 31.10 und Spec 09, 29.10 vorliegen. Laut
-`tasks.md` sind 31.2–31.6 am Stichtag dieses Dokuments noch offen; 31.11, 31.14 und 31.15 zur Restore-Probe sind
-ebenfalls offen. Die lokale Vorbereitungsarbeit, ein CI-Lauf, eine gelesene Compose-Datei oder ein PR-Text gelten
+Vor dem Wechsel müssen die geltenden Nachweise und Freigaben zu 31.2–31.5 und 31.10 vorliegen, ausgenommen die ausdrücklich auf vor den ersten echten Belegen verschobenen Nachweise. Entscheid Fabian 19.12.2026: 29.10 ist erst vor der Scan-Nutzung erforderlich; Upload und Mail sind ab dem gesonderten Go zulässig. SFTP läuft weiter; die Scan-Regel ist organisatorisch. Auf dem
+hier geprüften Repo-Stand sind 31.3, 31.12 und 31.13 in `tasks.md` abgehakt; 31.2, 31.4–31.6, 31.11, 31.14 und
+31.15 sind offen. Ein Aufgabenhaken ersetzt nicht den für diesen Wechsel nötigen Betriebsnachweis. Die lokale
+Vorbereitungsarbeit, ein CI-Lauf, eine gelesene Compose-Datei oder ein PR-Text gelten
 nicht als Betriebsnachweis.
 
 | Voraussetzung / offene Lücke | Erwarteter Nachweis vor dem Start |
 | --- | --- |
-| 31.2 und PR #757 | Geprüfter, grüner Draft; Merge in Schritt 9. B-Konfiguration und freigegebener Leerstartweg stimmen mit dem Deploy-Bundle überein. |
+| 31.2 und Deploy | Stufe B am 16.12. ausgerollt; Einstellungen und Betriebsnachweise separat prüfen. |
 | 31.3 / 1.10 | Speichermessung und Schutzprüfung auf der VPS bestanden; Netze, Ports und Secret-Zuordnung tatsächlich geprüft. |
-| 31.4 / 31.11–31.15 | Sicherung, Zweitkopie, vollständiger grüner Restore-Probelauf auf Stufe A sowie Wiederanlauf der API und Alarme belegt. |
-| 31.5 | Monitoring und Alarmierung eingerichtet und geprüft; Wartungsfenster der Restore-Probe korrekt berücksichtigt. |
+| 31.4 | Der erfolgreiche Stufe-A-Lauf für `urinet` vom 15.12. genügte für den Wechsel. Zweitkopie und Restore-Abdeckung beider Mandanten auf B sind mit der Probe vom 17.12. belegt ([Laufprotokoll](./restore-probe-lauf-2026-12.md)); ergänzende Prüfungen bleiben gemäss Laufprotokoll offen. |
+| 31.11–31.15 | Die übrigen Voraussetzungen und Nachweise bleiben unverändert; offene Punkte siehe [Offene Bedienwege](./offene-bedienwege.md). |
+| 31.5 | Testzustellung und Empfang der Ausfall- und Restore-Meldungen sind bestätigt; übrige Überwachung und Alarmierung vor echten Belegen nachweisen. |
 | 31.10 | Im Infra-Repo dokumentiertes eigenes Netz für Traefik und Archiv. Die Aufgabenliste sagt, es sei umgesetzt und ausgerollt; dieser Text hat das nicht geprüft. |
 | Probe-Compose-Kopie | Die Compose-Abweichung ist mit infomaniak-vps#46 behoben und die Server-Prüfsumme bestätigt. Bei erneutem Drift abbrechen. |
-| `ARCHIV_RESTORE_QUELLSTUFE` | Auf `main` steht derzeit `A`. Der PR-Diff schlägt `B` vor. Für die letzte Stufe-A-Probe muss die Quelle `A` sein; für die Probe nach dem Wechsel (31.9) muss `B` gelten. Tatsächlicher Wert in der Gate-Kopie und Wechselzeitpunkt sind nicht belegt. |
-| Produktiver Bucket | `tools/wechsel/s3.py` bietet Anlage und Leseprüfung für Versionierung, Object Lock und Bucket Policy (Deny auf `s3:BypassGovernanceRetention`). Es wurde kein echter Bucket angelegt oder geprüft; Projekt-/Zielzuordnung bleibt vor Nutzung separat zu belegen. |
+| `ARCHIV_RESTORE_QUELLSTUFE` | Für eine Stufe-A-Probe muss die Quelle `A`, für die spätere B-Probe `B` sein. Tatsächlichen Wert der Gate-Kopie separat prüfen. |
+| Produktive Buckets | Beide Mandanten-Buckets bestehen bereits. Nur lesend prüfen; nicht neu anlegen, löschen oder verändern. Projekt-/Zielzuordnung und Schutz bleiben separat zu belegen. |
 | Zeitstempeldienste | Die Repo-Compose-Datei enthält `sgpki,freetsa`; das belegt weder Erreichbarkeit noch einen erfolgreichen produktiven RFC-3161-Stempel. Das erste produktive Manifest mit beiden Zeitstempeln ist nachzuweisen. |
 | Test-/Produktivinventar | `tools/wechsel_pruefen.py` vergleicht Archiv- und Keycloak-Datenbankbestände, aber nicht Buckets, Dokumente, tatsächliche Rollenzuweisungen oder andere Identitätsquellen. Dafür sind vollständige, getrennte Nachweise nötig. |
 | Ein-/Ausgangsstopp und Bereinigung | Repo-Werkzeuge unter `tools/wechsel/` bieten Trockenläufe und explizite Schalter. Vor Ausführung bleiben freigegebene Compose-Dateien, Projekt, Rechnername, Inventare, geschützte Bucket-Namen/Präfixe, Zugangsdaten-Dateien und Betriebsfreigaben ausserhalb des Repos erforderlich. Lokale Attrappen-Tests sind kein Betriebsnachweis. |
 
-**Fehlt ein Eintrag oder Nachweis, wird der Wechsel nicht begonnen.** Die Arbeitsanleitung darf nicht durch Annahmen,
+**Fehlt ein erforderlicher Nachweis, bleibt das zugehörige Gate offen.** Die Arbeitsanleitung darf nicht durch Annahmen,
 einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsnachweis umgedeutet werden.
 
-**Zeitplan (Entscheide Fabian vom 11.12.2026):** Abnahme Security Review und alle übrigen Gates einschliesslich
-Restore-Probe 31.4 bis 15.12.; Schreibstopp Stufe A am 16.12.; letzter Stufe-A-Deploy am 17.12. vor dem vollständigen
-Löschen aller Testdaten, danach Stufe-B-Deploy am selben Tag; Go/No-go am 18.12. Die Reihenfolge ist widerspruchsfrei,
-wenn beim Löschen alle Objektsperren abgelaufen sind und mindestens 24 Stunden seit dem letzten Upload vergangen
-sind. Das Datum allein belegt die Frist nicht. **Noch zu bestätigen:** ob der geplante Zeitablauf am 17.12. diese
-Frist tatsächlich erfüllt.
-**Empfehlung:** Schreibstopp mit Zeitpunkt protokollieren und die 24-Stunden-Frist hart prüfen; falls sie nicht
-erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verkürzte Sperre; übrige Gates bleiben.
+**Zeitplan (Entscheide Fabian vom 16.12.2026):** Kein letzter Stufe-A-Deploy. Dem Schreibstopp
+folgte der B-Deploy bereits am 16.12.; die Bereinigung folgt nach Ablauf der Frist und sämtlicher Sperren.
+Die passive Staging-Baseline ist dokumentiert (#1468); Prüfliste Betrieb und Freigabe des Abschlussberichts zu 44.7
+sind vor echten Belegen nachzuweisen. Zweitkopie und private Restore-Abdeckung sind am 17.12. belegt; weitere offene 31.4-Prüfungen sowie
+übrige Überwachungsnachweise zu 31.5 bleiben vor den ersten echten Belegen erforderlich. Testzustellungen
+und Empfang der Ausfall- und Restore-Meldungen sind bestätigt. Ein Go ohne echte Belege gibt keine Eingänge frei. Der aktive
+Penetrationstest folgt nach 44.7 und Behebung der hohen Befunde; 31.6 darf nach dem Start folgen. Siehe
+[Go/No-go](./go-no-go-18-12.md). Das Datum allein belegt den Ablauf der Frist und Sperren nicht.
+
+## Reihenfolge nach Tagen
+
+Die Dauer jedes Schritts ist vor dem Fenster von den Zuständigen festzulegen und bei der Durchführung zu messen;
+es liegen hier keine belastbaren Dauern vor. Wartezeiten sind keine Freigabe. Die
+[Wechselprotokoll-Vorlage](../abnahme/wechsel-stufe-b-vorlage.md#zeitlinie-und-rollback-entscheid)
+hält Ist-Dauer, Ergebnis und Rollback-Entscheid je Schritt fest.
+
+| Termin / Schritt | Zuständig | Dauer | Abbruchkriterium | Rückweg / Rollback-Entscheid |
+| --- | --- | --- | --- | --- |
+| Wechselvoraussetzungen prüfen; Probelauf 29.10 vor Scan-Nutzung | Fabian / Infra / QA | offen; messen | Geltender Pflichtnachweis fehlt oder ist rot | Fehlender Probelauf sperrt Scan, nicht Upload und Mail nach Go. |
+| 16.12. Stufe A gestoppt | Fabian / Infra | 13:22 Uhr | Letzter A-Upload nicht belegt | Keine Bereinigung; Frist und Inventar prüfen. |
+| 17.12. Vorprüfung und Inventar; kein letzter A-Deploy nach Schritten 4–5 | Fabian / Infra / QA | offen; messen | Nachweis des A-Stopps, des letzten Uploads oder der freien A-Volumes fehlt | Vor Bereinigung abbrechen; bei neuer Schreibaktivität Frist neu bestimmen. |
+| 17.12. Frist und Freigabe nach Schritt 6 | Fabian / Infra | mindestens 24 Stunden seit letztem Upload und bis alle Sperren abgelaufen sind; tatsächliche Dauer belegen | Frist, Sperre oder Herkunft unklar; Freigabe fehlt | Keine Löschung; Eingänge geschlossen halten und Bereinigung verschieben. |
+| 17.12. Stufe-A-Test-Buckets und alte Volumes bereinigen; bestehende B-Buckets lesend prüfen, Schritte 7–8 | Fabian / Infra | frühestens 13:22 Uhr; Sperren prüfen | Teilfehler, aktive Sperre, unvollständiges Inventar oder falsches Ziel | Nach Teilfehler keine weiteren Löschungen; Fabian entscheidet über Fortsetzung nach Klärung. Produktive Ressourcen bleiben unberührt. |
+| 16.12. B-Deploy und Mandantenanlage; danach Bestand und Identitäten prüfen | Fabian / Infra | Deploy 14:07 Uhr | Schutz, Anmeldung oder Zielabgleich nicht belegt | Eingänge geschlossen halten; Korrektur per PR und neuer Deploy, kein Rückbau auf A. A-Volumes nach Freigabe entfernen. |
+| Nach B-Deploy Sicherung und Zeitstempel prüfen; weitere 31.4-Prüfungen und Überwachung vor echten Belegen abschliessen | Fabian / Infra | offen; messen | Pflichtnachweis für den jeweiligen Entscheid fehlt | Zweitkopie und Restore-Abdeckung beider Mandanten sind am 17.12. belegt; ergänzende Prüfungen gemäss [Laufprotokoll](./restore-probe-lauf-2026-12.md) und übrige Überwachungsnachweise bleiben offen. Eingänge geschlossen halten; 31.9 folgt erst nach gesondertem Echtbeleg-Go und Probelauf. |
+| 18.12. [Öffentlichen Rauchtest](./rauchtest-go.md) und Go/No-go ohne echte Belege nach Schritt 13 | Fabian / Infra / QA | Go erteilt | — | Go für Stufe B ohne echte Belege erteilt; echte Eingänge bleiben geschlossen. Die öffentliche Go-Probe und der Rauchtest wurden am 19.12. bestanden. |
+
+**Stufe A und laufende Stufe B:** Der Stufe-A-Schreibstopp wurde am 16.12. um 13:22 Uhr durchgeführt.
+Für die Bereinigung sind der Zeitpunkt und der letzte A-Upload aus dem geschützten Wechselprotokoll sowie
+die Bestätigung erforderlich, dass kein Container mehr an den A-Volumes hängt. Seit dem B-Deploy läuft
+Stufe B. Die Werkzeuge `tools/wechsel/eingang.py` haben keine Stufen-Auswahl: Keine ihrer Aktionen
+(`stoppen`, `starten`, `pruefen-gestoppt`) auf das laufende Compose-Projekt der Stufe B anwenden.
+Stufe B bleibt in Betrieb; falls eine Prüfung nur durch Stoppen oder Starten möglich wäre, bleibt sie offen
+und der Schritt wird nicht ausgeführt. Externe Sender bleiben bis zur gesonderten Freigabe pausiert.
 
 ## Vorprüfung – vor dem Wartungsfenster
 
-1. **Fabian / QA – Gates abhaken.** In `docs/betrieb/start-echtbelege.md` alle Vorbedingungen einschliesslich
-   Security Review der Priorität 1 prüfen. Für die Wechselvorbereitung zusätzlich im Repo die offenen Abhängigkeiten
+Im Repo-Checkout prüft `python3 tools/pruefe_betriebsverweise.py` die erfassten Pfade, Skriptoptionen und
+Markdown-Anker dieses Drehbuchs und der drei zugehörigen Betriebsdokumente. Die Prüfung kontrolliert nur den
+Repo-Stand und ersetzt weder Betriebsnachweise noch die Prüfung der tatsächlich verwendeten Infra-Kopien.
+
+1. **Fabian / QA – Wechsel-Gates prüfen.** In `docs/betrieb/start-echtbelege.md` die für den Wechsel geltenden
+   Vorbedingungen prüfen; die ausdrücklich verschobenen Nachweise bleiben vor echten Belegen offen. Für die Wechselvorbereitung zusätzlich im Repo die offenen Abhängigkeiten
    nachsehen:
 
    ```sh
@@ -74,60 +117,24 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
    Merge-Status. **Abbruch:** ein offener Gate-Nachweis, eine ungeklärte Abweichung oder ein bereits gemessenes
    verfehltes Leistungsziel ohne Fabians Entscheid. Eine noch ausstehende Messung 31.6 verhindert den Wechsel nicht.
 
-2. **Fabian / Infra – PR #757 und den Deploy-Stand prüfen.** Nur lesen:
+2. **Fabian / Infra – Deploy-Stand prüfen.** Der B-Deploy ist am 16.12. erfolgt. Historischer PR-Abgleich, nur lesen:
 
    ```sh
    gh pr view 757 -R Urinet-ch/dokumentenmanagement --json state,isDraft,headRefName,baseRefName,mergeStateStatus,statusCheckRollup
    ```
 
-   **Vor dem Wartungsfenster:** den aktuellen Draft-/Head- und CI-Stand prüfen; #757 bleibt bis zum Wechsel Draft.
-   Den PR erst im Wartungsfenster unmittelbar vor dem Deploy in Schritt 9 mergen. Ein früherer Merge könnte dazu
-   führen, dass ein anderer Deploy Stufe B vor der Bereinigung ausrollt. Den Diff nach dem Merge nochmals gegen die
-   aktuelle Compose-Datei und die dazugehörige Infra-Konfiguration abgleichen. Der PR-Diff ändert
-   `deploy/probe/compose.yml`; die Gate-Kopie muss für Stufe A beziehungsweise B separat abgestimmt werden.
+   Den tatsächlich ausgerollten Stand und die zugehörigen Betriebsnachweise separat abgleichen;
+   die Gate-Kopie muss für Stufe A beziehungsweise B separat abgestimmt werden.
 
-3. **Fabian / Infra – synthetischen Probelauf und Schreibstopp bestätigen.** Den Probelauf nach Spec 09, 29.10, mit
-   dem freigegebenen Ablauf aus Spec 09 abschliessen. Alle Befehle dieses Schritts auf dem freigegebenen Zielrechner
-   an dessen lokaler Konsole ausführen, in einem Checkout genau des freigegebenen Repo-Stands mit der
-   dazugehörigen Compose-Datei. Niemals aus dem Copilot-Worktree auf einem anderen Rechner oder über SSH/TCP
-   ausführen. Docker-Kontext muss auf den lokalen Unix-Socket zeigen; `DOCKER_HOST` und `DOCKER_CONTEXT` bleiben
-   unset. Das Werkzeug liest `.env` neben der Compose-Datei ausdrücklich ein und übernimmt keine Variablen aus
-   der Shell. Den Hostnamen des freigegebenen Zielrechners vorab unabhängig bestätigen und am Zielrechner
-   mit `hostname` abgleichen. In den Befehlen den bestätigten Namen ausdrücklich eintragen, nicht dynamisch
-   `$(hostname)` einsetzen. Erst Trockenlauf:
-
-   ```sh
-   python3 -m tools.wechsel.eingang stoppen \
-     --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
-     --rechner-bestaetigen <vorab-bestaetigter-rechnername>
-   ```
-
-   Der Trockenlauf prüft Compose-Datei, lokales Ziel, Projekt und vorhandene Container für beide Eingänge. Nur bei
-   passendem Projekt und lokalem Hostnamen ausdrücklich stoppen:
-
-   ```sh
-   python3 -m tools.wechsel.eingang stoppen \
-     --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
-     --rechner-bestaetigen <vorab-bestaetigter-rechnername> --ausfuehren
-   ```
-
-   Das Werkzeug stoppt ausschliesslich `api` und `sftp`, prüft vorher, dass beide Compose-Dienste definiert und
-   Container im angegebenen Projekt vorhanden sind, und meldet das bestätigte Ziel. Falscher Rechner, falsches
-   Projekt oder fehlende Container bedeuten Fehler, nie Erfolg. Externe Upload- und Import-Sender zusätzlich über
-   ihren freigegebenen Weg pausieren. Den Schreibstopp schliesslich mit `pruefen-gestoppt` am selben Rechner,
-   Projekt und Compose-Stand verifizieren. Danach im Wechselprotokoll Zeitpunkt und Zähler festhalten und
-   unabhängig prüfen, dass kein Upload mehr angenommen wird. **Erwartet:** letzter Upload ist bekannt, beide
-   Dienste und alle externen Sender sind gestoppt, seit dem letzten Upload ist mindestens ein Tag vergangen.
-   **Abbruch:** Zielprüfung, Stopp oder Nachprüfung schlägt fehl, ein Eingang schreibt noch, der Zeitpunkt ist
-   unklar oder es kam nach dem Stopp ein Upload. Die Frist beginnt dann für betroffene Test-Buckets neu.
-
-   Schreibstopp am selben freigegebenen Rechner, mit demselben Projekt und derselben Compose-Datei prüfen:
-
-   ```sh
-   python3 -m tools.wechsel.eingang pruefen-gestoppt \
-     --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
-     --rechner-bestaetigen <vorab-bestaetigter-rechnername>
-   ```
+3. **Fabian / Infra – synthetischen Probelauf und Stufe-A-Schreibstopp nachweisen.** Stufe A wurde am
+   16.12. um 13:22 Uhr gestoppt. Den tatsächlichen letzten Upload auf Stufe A und den Stopp im geschützten
+   Wechselprotokoll belegen. Vor der Bereinigung zusätzlich bestätigen, dass kein Container mehr an den
+   Stufe-A-Volumes hängt. Diese Angaben nicht durch eine erneute Statusprüfung ersetzen: Seit dem B-Deploy
+   läuft Stufe B, und keine Aktion von `tools/wechsel/eingang.py` darf auf dieses laufende Compose-Projekt
+   angewendet werden. Externe Sender bleiben pausiert. Den Probelauf nach Spec 09, 29.10, nur gemäss dem
+   freigegebenen Verfahren abschliessen. **Erwartet:** Nachweis des A-Stopps, des letzten A-Uploads und der
+   Volume-Zuordnung liegt vor. **Abbruch:** eine Angabe oder die Freigabe fehlt; keine Stopp- oder
+   Startaktion auf Stufe B ausführen.
 
 4. **Fabian / Infra – Zustand und Rückweg vorab festhalten.** Im Wechselprotokoll Zuständigkeiten, Wartungsfenster,
    Freigabeweg, Status der anderen Apps und das externe Infra-Verfahren für Probe-Gate und Deploy referenzieren.
@@ -161,6 +168,13 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
 
 ## Wechsel im Wartungsfenster
 
+**17.12. vor Schritt 6:** Kein letzter Stufe-A-Deploy (Entscheid Fabian 16.12.2026). Den am 16.12.
+protokollierten Stufe-A-Schreibstopp und letzten A-Upload nachweisen, bestätigen, dass kein Container
+mehr an A-Volumes hängt, und vor der Bereinigung sämtliche tatsächlichen Sperren prüfen. Keine
+Stopp-, Start- oder Statusprüfung auf die laufende Stufe B anwenden.
+Schritt 8 sowie die vorbereitenden Schritte für den bereits erfolgten B-Deploy sind historisch;
+produktive Ressourcen weder neu anlegen noch löschen.
+
 6. **Fabian – finale Freigabe vor Datenverlust.** Gegen Wechselprotokoll und die obige Tabelle prüfen, dass alle
    Tore grün und die letzte Stufe-A-Probe abgeschlossen sind. Vor dem Löschen kontrollieren, dass keine echten
    Belege auf Stufe A liegen. Die folgenden Werkzeuge sind Bedienhilfen, keine Freigabe: sie prüfen weder die
@@ -179,12 +193,13 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
 
    ```text
    bucket:urinet-archiv-urinet
+   bucket:urinet-archiv-fabian-aschwanden
    prefix:urinet-archiv-p-
    ```
 
    Weitere produktive Bucket-Namen als `bucket:`-Einträge ergänzen; niemals den allgemeinen Produktiv-Präfix
    `urinet-archiv-` als Schutzregel verwenden, da dieser auch die erlaubten Stufe-A-Test-Buckets umfasst. Die
-   Prüfung verlangt genau den vollständigen produktiven Bucket und Probe-Präfix; `urinet-archiv-a-<code>` bleibt
+   Prüfung verlangt beide vollständigen produktiven Buckets und den Probe-Präfix; `urinet-archiv-a-<code>` bleibt
    bereinigbar, der Probe-Präfix ist gesperrt; das Werkzeug lehnt Schutzpräfixe ab, die Stufe-A-Test-Buckets
    einschliessen. Die freigegebene exakte Test-Bucket-Liste (ein Bucket je Zeile)
    ebenfalls ausserhalb des Repos bereitstellen. Zugangsdaten stehen ausschliesslich in
@@ -221,7 +236,7 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
    nicht erneut listen. Keine `--loeschen`-Option verwenden, bevor alle Sperren abgelaufen sind und der letzte
    Upload mindestens einen Tag zurückliegt.
 
-   Vor dem Deploy die Stufe-A- und freigegebene Stufe-B-Compose-Datei auf richtige Stufen und drei getrennte,
+   Historische Vorprüfung vor dem bereits erfolgten Deploy: die Stufe-A- und freigegebene Stufe-B-Compose-Datei auf richtige Stufen und drei getrennte,
    bislang nicht angelegte Daten-, Arbeits- und OCR-Volumes prüfen. Gemäss #757 bleibt `archiv_eingang` in A und
    B identisch; dieses Volume wird vom Werkzeug absichtlich weder als neu verlangt noch gelöscht:
 
@@ -239,8 +254,9 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
    Eingangsdaten werden ausserhalb des Werkzeugs nach Inventar geprüft und nur über den freigegebenen Bedienweg
    geleert; das gemeinsame Eingangs-Volume bleibt bestehen. `volumen pruefen` und `alte-entfernen` auf der lokalen
    Konsole des freigegebenen Zielrechners, mit lokalem Docker-Socket und der dort freigegebenen Compose-Kopie,
-   nicht auf dem Operator-Arbeitsplatz oder über SSH/TCP ausführen. Nach erfolgreichem B-Deploy, wenn die B-Volumes
-   existieren und die A-Volumes an keinem Container mehr hängen, den Trockenlauf ausführen:
+   nicht auf dem Operator-Arbeitsplatz oder über SSH/TCP ausführen. **Nach Schritt 9**, nach erfolgreichem
+   B-Deploy, wenn die B-Volumes existieren und die A-Volumes an keinem Container mehr hängen, den Trockenlauf
+   ausführen:
 
    ```sh
    python3 -m tools.wechsel.volumen alte-entfernen \
@@ -248,7 +264,18 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
      --projekt archiv --rechner-bestaetigen <vorab-bestaetigter-rechnername>
    ```
 
-   Erst nach erneutem Zielabgleich mit `--loeschen` ergänzen. Das Werkzeug entfernt nur die drei unbenutzten
+   Erst nach erneutem Zielabgleich tatsächlich entfernen:
+
+   ```sh
+   python3 -m tools.wechsel.volumen alte-entfernen \
+     --stufe-a-compose <stufe-a-compose> --stufe-b-compose <freigegebene-stufe-b-compose> \
+     --projekt archiv --rechner-bestaetigen <vorab-bestaetigter-rechnername> --loeschen
+   ```
+
+   Dieser Teil von Schritt 7 folgt zeitlich auf Schritt 9; der frische B-Start setzt die Entfernung der alten
+   A-Volumes nicht voraus. Die Bereinigung ist erst nach deren bestätigter Entfernung vollständig.
+   Erfolg: `Drei A-Volumes entfernt oder bereits entfernt`; bei Fehler keine weiteren Löschungen, Ziel,
+   Labels und Containerbindungen erneut prüfen. Das Werkzeug entfernt nur die drei unbenutzten
    A-Volumes, deren Projekt- und Alias-Labels stimmen; es entfernt keine Container, Secrets, das gemeinsame
    Scan-Eingangs- oder B-Volumes. Bereits entfernte A-Volumes gelten beim Wiederholungslauf als erledigt;
    verbleibende werden weiterhin anhand von Labels und Containerbindungen geprüft. Keycloak- und Archivbestand
@@ -260,76 +287,101 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
    **Erwartet:** sämtliche Stufe-A-Testdaten dürfen verworfen werden; nichts muss daraus erhalten oder übernommen
    werden. Nur bestätigte Testdaten sind verworfen; Zugangsdaten und Daten-/Manifest-Schlüssel
    bestehen weiter; der Sollstand der Datenbanken wird nach dem Deploy lesend bestätigt; vor dem Deploy waren die
-   drei B-Volumes neu und fehlend, danach sind Datenbank und Arbeitsbereiche frisch. Das Scan-Eingangs-Volume ist
+   drei B-Volumes neu und fehlend, danach sind Datenbank und Arbeitsbereiche frisch; diese historischen
+   Sollwerte sind separat nachzuweisen. Das Scan-Eingangs-Volume ist
    dasselbe wie in Stufe A und muss separat leer geprüft werden.
    **Abbruch:** S3 verweigert Löschen, Auflistung ist unvollständig, Sperre aktiv, ein Ziel nicht eindeutig
-   identifiziert oder eine nichtsynthetische Datei gefunden wird. Nicht umgehen, nicht verkürzen und nicht mit
+   identifiziert oder eine weder synthetische noch anonymisierte Datei gefunden wird. Nicht umgehen, nicht verkürzen und nicht mit
    einem Bypass fortfahren.
 
-8. **Fabian / Infra – produktive Ablage bereitstellen.** Nur den im freigegebenen Verfahren bestimmten Bucket
-   verwenden. Zuerst Trockenlauf, danach erst mit `--anwenden` und der exakten Zielbestätigung anlegen:
+8. **Fabian / Infra – bestehende produktive Ablage nur lesend prüfen.** Beide Produktiv-Buckets bestehen;
+   nicht anlegen, löschen oder neu konfigurieren. Die folgenden Prüfungen lesen ihre Konfiguration und den
+   Bestand:
 
    ```sh
-   python3 -m tools.wechsel.s3 produktiv-anlegen \
+   python3 -m tools.wechsel.s3 bestand-zaehlen \
      --zugangsdaten-datei <credentials-datei> --endpoint-datei <endpoint-datei> --region <region> \
-     --bucket urinet-archiv-urinet --bucket-praefix urinet-archiv-
-   python3 -m tools.wechsel.s3 produktiv-anlegen \
-     --zugangsdaten-datei <credentials-datei> --endpoint-datei <endpoint-datei> --region <region> \
-     --bucket urinet-archiv-urinet --bucket-praefix urinet-archiv- --anwenden \
-     --ziel-bestaetigen urinet-archiv-urinet
-   python3 -m tools.wechsel.s3 produktiv-pruefen \
-     --zugangsdaten-datei <credentials-datei> --endpoint-datei <endpoint-datei> --region <region> \
-     --bucket urinet-archiv-urinet
+     --bucket <produktiver-bucket>
    ```
 
-   `--bucket-praefix` muss exakt `urinet-archiv-` sein; Test- und Probe-Präfixe sind ausgeschlossen. Vor der Anlage
-   wird die Bucket-Liste gelesen; existiert das Ziel schon oder ist die Liste unvollständig, bricht das Werkzeug ab,
-   bevor es eine Policy ändern könnte. Die Erstellung aktiviert Versionierung und Object Lock und setzt die
-   Bucket-Policy mit Deny auf `s3:BypassGovernanceRetention`. Es wird keine Default-Retention gesetzt.
-   `produktiv-pruefen` liest die Konfiguration, alle Versionen/Löschmarken und Multipart-Uploads erneut und
-   bestätigt nur ein vollständig leeres Ziel. Vor App-Nutzung Projekt und Ziel zusätzlich unabhängig abgleichen.
-   Diese Prüfung belegt weder Objekt-Retention noch produktive Sperrfristen.
+   Für jeden vorgesehenen Bucket wiederholen. `bestand-zaehlen` prüft Versionierung, Object Lock und die
+   Deny-Regel wie `produktiv-pruefen`. Es zählt alle Versionen, Löschmarken und offenen Multipart-Uploads
+   nach `manifest/`, `eingang/`, `archiv/` und unbekannt; ausgegeben werden nur Zähler und der letzte
+   Zeitpunkt je Präfix in UTC. Bei Uploads zählt der Beginn als Zeitpunkt. Exit 0 bedeutet: keine Versionen
+   ausserhalb `manifest/`, keine Löschmarken und keine offenen Uploads. Exit 3 bedeutet abweichender Bestand;
+   Exit 2 bedeutet Prüf- oder Auflistungsfehler. Die getrennten Auflistungen sind keine atomare Momentaufnahme;
+   bei Änderungen während der Prüfung erneut prüfen.
+
+   Das Präfix allein bestätigt weder gültige noch vollständige Manifeste. Erwartete Manifestobjekte separat
+   lesend mit dem Manifestbestand abgleichen. Auch die effektiven Rechte, Objekt-Retention und produktiven
+   Sperrfristen sind separat nachzuweisen, siehe [A08](./sperren-nachweis.md). Vor einer Freigabe die
+   Projekt- und Zielzuordnung gemäss dem geschützten Verfahren bestätigen.
 
    Auch diese S3-Befehle ausschliesslich auf dem freigegebenen Operator-Arbeitsplatz aus Schritt 7 und mit
    Zugangsdaten aus der Credentials-Datei ausführen.
 
-   **Erwartet:** korrekte Zuordnung und wirksame Sperrkonfiguration belegt, Ziel leer. **Abbruch:** Object Lock,
-   Versionierung oder Deny-Policy fehlen; Ziel ist nicht eindeutig leer oder nicht dem richtigen Mandanten
-   zugeordnet. Produktive Sperren niemals verkürzen.
+   **Erwartet:** korrekte Zuordnung und wirksame Sperrkonfiguration belegt; der dokumentierte Bestand enthält
+   keine Belegdateien und nur separat bestätigte Manifestobjekte. **Abbruch:** Object Lock, Versionierung oder Deny-Policy fehlen;
+   Ziel oder Objektbestand ist nicht eindeutig zugeordnet, ein nicht erlaubtes Objekt ist vorhanden oder die
+   Manifestobjekte lassen sich nicht lesend bestätigen. Aus Exit 0 allein keine Freigabe ableiten.
+   Produktive Sperren niemals verkürzen.
 
-9. **Fabian / Infra – #757 mergen, deployen und Eingänge wieder stoppen.** Im Wartungsfenster den aktuellen PR-Head und
-   seinen grünen CI-Nachweis prüfen, dann #757 unmittelbar vor dem Deploy mergen. Wenn das Deploy-Bundle Stufe B
-   enthält und sämtliche Vorbedingungen erfüllt sind, in GitHub:
-   **Repository → Actions → Infomaniak Deploy → Run workflow → Branch `main` → Run workflow**. Kein manuelles
-   `docker compose up`, kein Deploy aus dem Draft-Branch und kein echter Beleg als Funktionstest.
+9. **Fabian / Infra – B-Deploy und Schutz prüfen.** Der Deploy wurde am 16.12. abgeschlossen und wird
+   nicht erneut ausgeführt. Die Stufe-B-Dienste bleiben in Betrieb; keine Aktion `stoppen`, `starten` oder
+   `pruefen-gestoppt` aus `tools/wechsel/eingang.py` auf das laufende Compose-Projekt anwenden.
+   Den A-Schreibstopp, den letzten A-Upload und die fehlende Containerbindung an A-Volumes anhand des
+   geschützten Wechselprotokolls nachweisen. Externe Sender bleiben bis zum gesonderten Go pausiert.
+   Grundkonfiguration, Health, Sicherung der Eingänge und übrige Betriebsnachweise separat belegen.
+   **Abbruch:** ein Nachweis fehlt, ein Dienst ist nicht bereit oder ein Pflichtnachweis ist abweichend;
+   Eingänge geschlossen halten und Korrekturen nur über den freigegebenen Deploy-Weg vornehmen. Kein
+   Rückbau auf A und kein echter Beleg vor erneuter Prüfung und Freigabe.
 
-   Der Deploy-Workflow startet `api` und `sftp` neu. Sobald derselbe Workflow-Run grün ist und Deploy/Health
-   bestätigt hat, auf dem freigegebenen lokalen Zielrechner den Schreibstopp aus Schritt 3 erneut ausführen und
-   anschliessend `pruefen-gestoppt` verifizieren. Damit bleiben API-Uploads und Scan-Eingang während der Schritte
-   10–12 geschlossen. Scheitert Stopp oder Bestätigung, ist der Wechsel blockiert; keine Test-/Produktivdaten
-   eingeben und Infra muss den Schreibstopp über den freigegebenen lokalen Weg herstellen.
+10. **Fabian – produktiven Realm und Mandantenbestand prüfen.** Beide Mandanten sind am 16.12. angelegt;
+    das Anlageverfahren nicht wiederholen. Den produktiven Realm und die vorhandenen Mandanten im freigegebenen
+    Betriebsweg prüfen. Die Stufe-B-API bleibt in Betrieb; diesen Schritt nicht durch Stoppen oder Starten der
+    API ausführen. Falls eine Prüfung einen solchen Eingriff voraussetzt, bleibt sie offen und der Go ist
+    blockiert, bis ein separat freigegebener Ablauf vorliegt.
+    Die Anlage ist abgeschlossen; die folgenden Fragmente dokumentieren ausschliesslich die damalige
+    Secret-Übergabe und sind kein auszuführender Befehl:
 
-   **Erwartet:** derselbe Workflow-Run weist den grünen CI-Nachweis, Budget- und Secret-Prüfungen, erfolgreiches
-   Deploy, gesunde Container, öffentliche Health-Prüfung, keine Speicherabbrüche und gesunde andere Apps aus;
-   danach sind `api` und `sftp` wieder gestoppt.
-   Tatsächlich muss die freigegebene Compose-Datei `ARCHIV_STUFE: B`, den produktiven Bucket-Präfix, keine
-   Höchstfristen und `manifest/` mit COMPLIANCE verwenden; API und Worker bleiben zusammen. Ein Workflow-Erfolg
-   allein belegt weder produktiven Bucket-Object-Lock noch Zeitstempel, Backup oder VPS-Netztrennung.
-   **Abbruch:** irgendein fehlgeschlagener Job, ein unerwarteter Stufe-A-Wert, Health-Fehler, Speicherabbruch,
-   kranke andere App oder abweichende Netz-/Secret-Prüfung. Bei Rollback gilt
-   [Deploy und Rollback](./deploy-rollback.md): Images werden zurückgesetzt, Compose-Datei, Migrationen,
-   Datenbanken, Volumes und Object-Storage nicht. Kein echter Beleg vor erneuter Prüfung und Freigabe.
+    ```text
+    -Darchiv.secrets.pflicht=archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis
+    -Darchiv.kommando.api-token-aktiv=false
+    -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro"
+    -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro"
+    ```
 
-10. **Fabian – produktiven Realm und Mandant einrichten und Bestand prüfen.** Den produktiven Realm mit TOTP
-    einrichten und Mandant `urinet` im Wegwerf-Container anlegen; den freigegebenen Ablauf aus 31.2 verwenden.
-    Anmeldungen, Mandantenzuordnung und Rollen prüfen; keine Testkonten oder Testschlüssel übernehmen. Netz- und
-    Portprüfung nach 16.28 sowie Geheimniszuordnung nach 16.29 dokumentieren.
+    Zuerst die [Vorlage für Verwaltungsclient und SMTP](../../deploy/infomaniak/keycloak/README.md#verwaltungsclient-und-smtp-aufgabe-193)
+    gemäss Keycloak-Anleitung ausführen, dann beide Inhaber mit `mandant inhaber-einladen` einladen.
+    Die Konten benötigen unterschiedliche E-Mail-Adressen. Erst danach `mandant pruefen` für beide ausführen.
+    Anmeldungen, Mandantenzuordnung und Rollen prüfen; keine Testkonten oder Testschlüssel übernehmen. Für
+    API-Prüfungen die bereits laufende Stufe-B-API verwenden; falls sie nicht verfügbar ist, Prüfung offenlassen
+    und den Go abbrechen. Keine Aktion des Eingangs-Werkzeugs zum Starten, Stoppen oder Statusprüfen auf B
+    anwenden. Externe Sender bleiben pausiert. Netz- und Secret-Prüfung gemäss freigegebenem Verfahren belegen.
 
-    `tools/wechsel_pruefen.py` mit dem freigegebenen produktiven Sollbestand ausführen und zusätzlich Inventar,
-    Rollen, Berechtigungszuweisungen, Buckets und Schlüssel gegen die Vorher-Aufstellung prüfen. Auch widerrufene
+    Mit den lesenden PostgreSQL-Services und dem freigegebenen produktiven Sollbestand aus Schritt 5 abgleichen:
+
+    ```sh
+    python3 tools/wechsel_pruefen.py \
+      --archiv-service <freigegebener-archiv-leseservice> \
+      --keycloak-service <freigegebener-keycloak-leseservice> \
+      --soll <pfad-zum-freigegebenen-produktiven-sollbestand>
+    ```
+
+    Exit `0` bedeutet Übereinstimmung des geprüften Datenbankteils, `1` Abweichung, `2` unvollständige Prüfung.
+    Bei Fehler abbrechen und nach Korrektur neu prüfen. Zusätzlich Inventar, Rollen, Berechtigungszuweisungen,
+    Buckets und Schlüssel gegen die Vorher-Aufstellung prüfen. Auch widerrufene
     und abgelaufene Testschlüssel sowie deaktivierte oder nicht zugeordnete Benutzer zählen.
     **Erwartet:** nur der explizit freigegebene Sollbestand ist vorhanden; keine Testkonten, Test-API-Tokens,
     Test-Webseiten-Schlüssel oder Testdaten. **Abbruch:** Abweichung, unvollständige Prüfung oder unklarer Eintrag.
+
+    **Startwerte nach frischer Anlage:** Die Stufe-B-Datenbank übernimmt weder Einstellungen noch Identitäten aus
+    dem verworfenen Stufe-A-Testbestand. `urinet` startet gemäss Spec 05 mit KI-Freigabe aus Gate 0;
+    `fabian-aschwanden` und andere neue Mandanten ohne Freigabe. Kennungen, Regeln, Laufzeit-Benachrichtigungen,
+    Benutzer, API-Clients und gegebenenfalls Scanzugänge sind anhand der Seeds und der freigegebenen Sollwerte neu
+    zu prüfen. Für die vollständige Liste samt Fundstellen siehe
+    [Frische Anlage auf Stufe B](./produktivgang-beide-mandanten.md#frische-anlage-auf-stufe-b). Webseiten-Schlüssel
+    sind für diese beiden Mandanten nicht vorgesehen; keine Testschlüssel übernehmen.
 
 11. **Infra – Probe-Gate für B prüfen.** Die Compose-Abweichung ist mit infomaniak-vps#46 behoben und die
     Server-Prüfsumme bestätigt; bei erneutem Drift abbrechen. Vor dem B-Probelauf Quellstufe, Images, Netze,
@@ -337,48 +389,59 @@ erfüllt ist, Löschung und Stufe-B-Deploy verschieben. Kein Bypass, keine verk�
     `ARCHIV_RESTORE_QUELLSTUFE` bleibt für die letzte synthetische A-Probe `A`; für die B-Probe nach dem Wechsel
     muss es `B` sein. Nicht nur das Repo prüfen, sondern den Wert der tatsächlich verwendeten Gate-Kopie.
 
-    **Erwartet:** freigegebene Kopie und Repo-Compose stimmen überein; B-Probe nutzt Quelle B, einen isolierten
-    Probe-Bucket und ausschliesslich Probe-Zugangsdaten. Die API wird während der Probe nach dem Gate-Verfahren
-    angehalten und bei jedem Ende wieder gestartet. Danach auf dem freigegebenen lokalen Zielrechner unverzüglich
-    den Stopp aus Schritt 3 erneut ausführen und `pruefen-gestoppt` bestätigen. **Abbruch:** fehlende Kopie,
-    veralteter Stand, Quelle A für die B-Probe, ungeklärte Limits, fehlerhafter Wiederanlauf oder nach der Probe
-    erneut laufende Eingänge.
+    **Erwartet:** freigegebene Kopie und Repo-Compose stimmen überein; die spätere B-Probe nutzt Quelle B, einen
+    isolierten Probe-Bucket und ausschliesslich Probe-Zugangsdaten. Dieser Schritt prüft nur die Vorbereitung;
+    31.9 findet erst nach dem gesonderten Go und dem Echtbeleg-Probelauf statt und ist nicht Teil dieses
+    Wechselablaufs. Keine Anweisung in diesem Schritt hält an oder startet die laufende Stufe-B-API neu.
+    **Abbruch:** fehlende Kopie, veralteter Stand, Quelle A für die B-Probe oder ungeklärte Limits.
 
 12. **Fabian / Infra – Sicherung, Überwachung und Zeitstempel belegen.** Den ersten täglichen Sicherungslauf mit
-    Archiv- und Keycloak-Datenbank, Realm, Bucket und Manifest-Schlüssel samt Zweitkopie prüfen; den tatsächlichen
+    Archiv- und Keycloak-Datenbank, Realm, Bucket und Manifest-Schlüssel sowie den tatsächlichen
     Backup-Gate-Bericht und Alarme kontrollieren. Danach `archiv.ueberwachung.sicherung-aktiv` nur einschalten,
     wenn die tägliche Sicherung tatsächlich läuft. Zeitstempeldienste und den ersten produktiven Manifest-Eintrag
     samt beiden RFC-3161-Stempeln nachweisen. Den Health-/Netz-/Secret-Betriebsnachweis sowie den erfolgreichen
     Restore-Probelauf der Stufe A vor dem Wechsel referenzieren.
 
-    Nach dem Sicherungslauf auf dem freigegebenen lokalen Zielrechner mit `pruefen-gestoppt` sicherstellen, dass
-    weder `api` noch `sftp` zwischenzeitlich gestartet wurden; falls doch, Stopp aus Schritt 3 erneut ausführen
-    und verifizieren.
+    **Erledigt:** Die Wiederherstellung aus der Zweitkopie und die Restore-Abdeckung beider Mandanten sind in der
+    Stufe-B-Probe vom 17.12. belegt; Umfang und Grenzen stehen im
+    [Laufprotokoll](./restore-probe-lauf-2026-12.md). Sicherungen und Manifeste sind gemäss
+    [Go/No-go](./go-no-go-18-12.md) belegt; die Probe ersetzt keine darüber hinaus erforderlichen Nachweise zu
+    Sicherungskette, Zeitstempeln, Alarmzustellung oder den übrigen offenen 31.4-Prüfungen.
 
-    **Erwartet:** nur IDs und Zähler im Protokoll; gültige Sicherung und Zweitkopie, getestete Alarmierung,
+    **Voraussetzung:** Der Sicherungslauf verwendet die bereits laufende Stufe-B-API. Keine API anhalten oder
+    starten, um den Sicherungslauf auszuführen. Ist der freigegebene Sicherungsweg nicht verfügbar, bleibt der
+    Nachweis offen; den Wechsel beziehungsweise Go nicht als abgeschlossen erklären und keine Eingänge öffnen.
+    Aufruf, Pflichtvariablen und Exit-Codes des Exports stehen in der
+    [Sicherungsanleitung](../../deploy/backup/README.md#aufruf-und-fehlercodes); Transport und Zweitkopie sind
+    nicht Teil von `taeglich.sh`.
+
+    Für die A-Bereinigung stattdessen den am 16.12. protokollierten Stopp und letzten A-Upload sowie die fehlende
+    Containerbindung an A-Volumes belegen. Keine Statusprüfung des laufenden B-Projekts als A-Nachweis verwenden.
+
+    **Erwartet:** nur IDs und Zähler im Protokoll; gültige Sicherung, getestete geltende Alarmierung,
     produktive Zeitstempel, Health und Netzschutz. Die vorhandenen Repo-Konfigurationen oder CI-Tests belegen diese
     Laufzeitprüfungen nicht. `tools/wechsel/s3.py` prüft die Bucket-Konfiguration, ist aber kein Nachweis für
     Objekt-Retention oder Projektzuordnung. Konkrete Bedienwege für TSA-Probe und Infra-Monitoring sind aktuell
-    nicht in diesem Repo festgehalten und vor Ausführung bereitzustellen. **Abbruch:** fehlende Sicherung,
-    Restore-Nachweis, Alarmierung, Zeitstempel oder unklare Zuständigkeit.
+    nicht in diesem Repo festgehalten und vor Ausführung bereitzustellen. **Abbruch:** fehlender für den jeweiligen Entscheid erforderlicher Nachweis oder unklare Zuständigkeit.
+    Weitere offene 31.4-Prüfungen und Alarme für fehlgeschlagene Aufträge bleiben vor echten Belegen Pflicht; bis
+    zu den Alarmen für fehlgeschlagene Aufträge täglich manuell prüfen.
 
 13. **Fabian / QA – Wechsel protokollieren und Go/No-go vorbereiten.** Die
     [Checkliste für echte Belege](./start-echtbelege.md) mit Betriebsnachweisen ausfüllen und 31.8 separat
     entscheiden. Aufgabe 31.8 verlangt vor dem ersten echten Beleg auch die Abnahme des Security Reviews der
-    Priorität 1. Nur nach dokumentiertem Go und bestandenen Prüfungen Eingänge ausdrücklich wieder öffnen. Die
-    Befehle auf der lokalen Konsole des freigegebenen Zielrechners, im freigegebenen Compose-Checkout aus Schritt 3,
-    mit lokalem Docker-Socket ausführen:
+    Priorität 1. Echte Belege und die Freigabe externer Sender sind erst nach dem gesonderten Go und bestandenen
+    Prüfungen zulässig, nicht beim Start ohne echte Belege am 18.12.
 
-    ```sh
-    python3 -m tools.wechsel.eingang starten \
-      --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
-      --rechner-bestaetigen <vorab-bestaetigter-rechnername>
-    python3 -m tools.wechsel.eingang starten \
-      --compose-datei <freigegebene-compose-datei> --projekt <compose-projekt> \
-      --rechner-bestaetigen <vorab-bestaetigter-rechnername> --ausfuehren
-    ```
+    Vor dem Go/No-go am 18.12. den öffentlichen, lesenden
+    [Rauchtest für den Go-live](./rauchtest-go.md#rauchtest-für-den-go-live) nach dessen Aufruf ausführen.
+    Er benötigt die bereits laufende API und den Checkout des tatsächlich deployten Stands. Ist die API nicht
+    verfügbar, ist dies ein No-go; weder Stufe-B-Dienste starten noch stoppen oder mit `pruefen-gestoppt`
+    prüfen. Externe Sender bleiben pausiert. Ein Fehler ist ein No-go, bis die Abweichung über den freigegebenen
+    Betriebsweg geklärt ist. Ein erfolgreicher
+    Lauf ersetzt keinen der oben genannten Betriebsnachweise und ist keine Freigabe für echte Belege.
+    `tools/traefik_rauchtest.py` prüft Router mit lokalen Attrappen; er ist kein öffentlicher Go-Rauchtest und
+    ersetzt keinen Betriebsnachweis.
 
-    Erst danach externe Upload- und Import-Sender über ihren freigegebenen Weg wieder aktivieren.
     **Erwartet:** alle Checklistenpunkte belegt und ein dokumentiertes Go. Bei No-go bleiben Eingänge geschlossen;
     Fabian entscheidet über Stichtag und Massnahmen. Der erste echte Beleg ist nicht Teil dieses Wechseldrehbuchs.
 
@@ -444,13 +507,13 @@ prüfen.
 - **Vor der Bereinigung:** Wartungsfenster abbrechen; Stufe A darf ausschliesslich mit synthetischen oder
   anonymisierten Testdaten weiterlaufen. Nach einem neuen Upload beginnt für den betroffenen Test-Bucket die
   Wartefrist neu.
-- **Nach Beginn der Bereinigung, vor echten Belegen:** nicht behaupten, Stufe A sei unverändert oder vollständig
+- **Nach Beginn der Bereinigung, vor dem B-Deploy:** nicht behaupten, Stufe A sei unverändert oder vollständig
   wiederhergestellt. Keine weiteren Löschungen. Fabian entscheidet, ob ein neuer, ausschliesslich synthetischer
   Stufe-A-Stand aufgebaut oder der Wechsel nach Klärung wiederholt wird. Rollback nur gemäss
   [Deploy-/Rollback-Verfahren](./deploy-rollback.md); es setzt keine Daten oder Compose-Konfiguration zurück.
-- **Nach produktivem Deploy, vor echten Belegen:** Eingänge geschlossen halten. Fehler, Head, Deploy-Lauf,
-  Konfigurationsstand und Datenzustand ohne Geheimnisse festhalten. Korrektur nur über einen freigegebenen
-  Deploy-/Infra-Weg und nach erneuter Prüfung aller abhängigen Gates. Kein blindes Wiederholen eines fehlgeschlagenen
+- **Bei fehlgeschlagenem B-Deploy und nach produktivem Deploy, vor echten Belegen:** Eingänge geschlossen halten.
+  Fehler, Head, Deploy-Lauf, Konfigurationsstand und Datenzustand ohne Geheimnisse festhalten. Korrektur per PR
+  und neuer Deploy; kein Rückbau auf A. Anschliessend abhängige Gates erneut prüfen. Kein blindes Wiederholen eines fehlgeschlagenen
   Deploys oder Löschen eines teilweise beschriebenen Buckets.
 - **Nach Eingang echter Belege:** nie auf Stufe A mit verkürzten Sperren zurückschalten und keine produktiven
   Daten oder Bucket-Versionen verwerfen. Weitere Eingänge stoppen und nach

@@ -63,7 +63,8 @@ public class SeedPruefung {
                 v.zusatzSchema(), Vertraulichkeit.aus(v.vertraulichkeit()).orElseThrow(SeedPruefung::ungueltig),
                 new Aufbewahrungsregel(v.aufbewahrung().jahre(), ab, v.aufbewahrung().feld()),
                 v.gesetzlichePflicht(), v.aktiv(), v.selbstAusgestellt(), v.belegnummerMuster(), v.fremdbelegArt(),
-                v.ohneZahlungsdatenArt(), v.kiVorschlag(), v.kiFelder(), v.kiHinweise(), v.reihenfolge());
+                v.ohneZahlungsdatenArt(), v.kiVorschlag(), v.kiFelder(), v.kiHinweise(), v.reihenfolge(),
+                v.qrReferenzMuster());
     }
 
     /** Wie das Repository eine gespeicherte Art liest: ohne Schema gilt {@link Dokumentart#OHNE_ZUSATZ}. */
