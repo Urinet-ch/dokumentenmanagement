@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Container des Archivs aus «deploy-app.sh status» prüfen (Aufgabe 1.9, Req 16.10, 16.18).
 
-  pruefe-container.py gesund <merkdatei>        < status
+  pruefe-container.py gesund <merkdatei> [archiv|archiv-last]        < status
       api, db und kc laufen und sind healthy. Merkt den Zeitpunkt und die Laufzeit je Dienst in <merkdatei>.
-  pruefe-container.py unveraendert <merkdatei>  < status
+  pruefe-container.py unveraendert <merkdatei> [archiv|archiv-last]  < status
       Wieder alle drei healthy, und keiner lief kürzer, als seit «gesund» vergangen ist. Sonst wurde ein Container
       neu gestartet, z. B. nach einem cgroup-OOM mit «restart: unless-stopped».
 
@@ -21,7 +21,6 @@ import time
 
 DIENSTE = ("api", "db", "kc")
 TOLERANZ_S = 15
-ZEILE = re.compile(r"^archiv-(api|db|kc)-\d+\s+([^|\s].*)$")
 LAUFT = re.compile(r"\bUp (Less than a second|About a minute|About an hour|\d+ [a-z]+)"
                    r"(?: \((healthy|unhealthy|health: starting)\))?(?:\s|$)")
 EINHEIT = {"second": 1, "minute": 60, "hour": 3600, "day": 86400, "week": 7 * 86400, "month": 30 * 86400,
@@ -42,11 +41,11 @@ def spanne(text):
     return max(0, n * s - 1800), (n + 1) * s + 1800
 
 
-def lesen(text):
+def lesen(text, app="archiv"):
     """{dienst: (gesund, (min, max) oder None, status)} aus der Ausgabe von «status»."""
     stand = {}
     for zeile in text.splitlines():
-        z = ZEILE.match(zeile)
+        z = re.match(rf"^{re.escape(app)}-(api|db|kc)-\d+\s+([^|\s].*)$", zeile)
         if not z:
             continue
         lauf = LAUFT.search(z[2])
@@ -62,20 +61,25 @@ def lesen(text):
 
 
 def main(argv):
-    if len(argv) != 3 or argv[1] not in ("gesund", "unveraendert"):
+    if len(argv) not in (3, 4) or argv[1] not in ("gesund", "unveraendert") or \
+            (len(argv) == 4 and argv[3] not in ("archiv", "archiv-last")):
         print(__doc__, file=sys.stderr)
         return 2
     modus, merkdatei = argv[1], argv[2]
+    app = argv[3] if len(argv) == 4 else "archiv"
     jetzt = time.time()
-    stand = lesen(sys.stdin.read())
+    stand = lesen(sys.stdin.read(), app)
     befund = False
     if modus == "unveraendert":
         with open(merkdatei, encoding="utf-8") as f:
             merk = json.load(f)
+        if merk.get("app", "archiv") != app:
+            print("Merkdatei gehört zu einem anderen Projekt", file=sys.stderr)
+            return 2
         vergangen = jetzt - merk["zeit"]
     for d in DIENSTE:
         gesund, lauf, status = stand.get(d, (False, None, "fehlt"))
-        meldung = f"archiv-{d}: {status}"
+        meldung = f"{app}-{d}: {status}"
         if not gesund:
             befund = True
         elif modus == "unveraendert" and lauf[1] + TOLERANZ_S < merk["laufzeit_min"][d] + vergangen:
@@ -84,7 +88,7 @@ def main(argv):
         print(meldung)
     if modus == "gesund" and not befund:
         with open(merkdatei, "w", encoding="utf-8") as f:
-            json.dump({"zeit": jetzt, "laufzeit_min": {d: stand[d][1][0] for d in DIENSTE}}, f)
+            json.dump({"app": app, "zeit": jetzt, "laufzeit_min": {d: stand[d][1][0] for d in DIENSTE}}, f)
     return 1 if befund else 0
 
 

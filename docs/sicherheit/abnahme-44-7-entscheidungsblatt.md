@@ -28,6 +28,11 @@ Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichti
 weitere Nachweise folgen bis 31.03.2027 zusammen mit 45.4 (Fabian, 19.12.2026).
 Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offen.
 
+**Entscheide Fabian vom 20.12.2026:** SR-B4-03 und SR-B6-04: Restrisiko bis zur
+Umsetzung angenommen. SR-B3-08: weitere Nachweise bis 31.03.2027. SR-B14-03 und
+SR-B14-04: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
+MF-38: Deploy nur von `main` (#1617); Umgebungsnachprüfung offen.
+
 ## Befundübersicht
 
 Gezählt sind die Befundzeilen mit Stufe und Status in der Befundliste des
@@ -41,16 +46,18 @@ alle Befunde.
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | mittel | 26 | 22 | 0 | 1 | 0 | 1 | 0 | 2 |
-| tief | 47 | 11 | 0 | 0 | 23 | 5 | 6 | 2 |
+| tief | 47 | 11 | 0 | 0 | 21 | 5 | 6 | 4 |
 | Hinweis | 46 | 4 | 0 | 2 | 37 | 0 | 2 | 1 |
 
 Die Stufenzahlen beruhen auf den 126 Zeilen des öffentlichen Kurzformenregisters;
 die zwei Hoch-Befunde aus Infrastruktur-Review 47 sind separat zu zählen. «Code
 geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Registerwerte
 `teilweise umgesetzt` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
-«bestanden mit Rest» zählt ebenfalls als «Teilweise», «nicht bestanden» als «Offen»;
+«bestanden mit Rest» zählt ebenfalls als «Teilweise», «nicht bestanden» als «Offen»,
+ausser wenn Fabian das Restrisiko angenommen hat;
 der jeweilige Rest bleibt offen. `umgesetzt` und `behoben` belegen keine Nachprüfung. Der Bericht
-führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 (11.12.2026), SR-B9-05
+führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 (11.12.2026), SR-B4-03 und
+SR-B6-04 (20.12.2026), SR-B9-05
 (08.12.2026), SR-B12-02 (15.12.2026) und SR-B13-03 (19.12.2026).
 Offene Aufgaben oder Restpunkte werden nicht allein durch
 einen nachgeprüften Teilnachweis geschlossen.
@@ -71,23 +78,23 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | SR-B1-Z4 | Regeln für Datenbankzugriffe | Hinweis | bestanden mit Rest |
 | SR-B3-04 | Sichtregeln im Eingangskorb | Hinweis | bestanden |
 | SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | bestanden mit Rest |
-| SR-B3-08 | Zuordnung der Laufzeittests | tief | nicht bestanden, Nachbesserung offen |
+| SR-B3-08 | Zuordnung der Laufzeittests | tief | nicht bestanden; weitere Nachweise bis 31.03.2027 offen |
 | SR-B3-Z2 | Rechteprüfung von Importentwürfen | tief | bestanden |
 | SR-B4-02 | Quellangaben im Protokoll | tief | bestanden |
-| SR-B4-03 | Vertrauensnetz | tief | nicht bestanden, Nachbesserung offen |
+| SR-B4-03 | Vertrauensnetz | tief | nicht bestanden; Restrisiko bis zum nächsten Infra-Wartungsfenster angenommen |
 | SR-B4-04 | Schlüsselereignisse | tief | bestanden mit Rest |
 | SR-B5-05 | Grenzen der Stapelvorschau | tief | bestanden mit Rest |
 | SR-B5-Z3 | Ressourcen bei Uploads | tief | nicht bestanden, Nachbesserung offen |
 | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
-| SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nicht bestanden, Entscheid offen |
+| SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nicht bestanden; Restrisiko bis zur Umsetzung nach dem Start angenommen |
 | SR-B7-03 | Erfassung: Ausgabegrenzen | tief | bestanden mit Rest |
 | SR-B8-Z5 | Tabellenregeln und Tests | tief | bestanden |
 | SR-B9-03 | Zuordnung von Aufnahmen | tief | bestanden |
 | SR-B9-04 | Browser-Richtlinie | tief | bestanden |
 | SR-B12-06 | Fehlermeldungs-Workflow: Herkunft der Läufe | tief | bestanden |
 | SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | bestanden |
-| SR-B14-03 | Protokoll der Anfragegrenzen | tief | nicht bestanden, Nachbesserung offen |
-| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | bestanden mit Rest |
+| SR-B14-03 | Protokoll der Anfragegrenzen | tief | nicht bestanden; Nachbesserung vor und Überwachung nach dem Start offen |
+| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | bestanden mit Rest; Nachbesserung vor und Überwachung nach dem Start offen |
 
 ## Befunde ab Stufe hoch
 
@@ -155,6 +162,11 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
   Auflagen erfüllt und Nachprüfung am 19.12.2026 bestanden.
 
 ## Restrisiken und Fristen
+- SR-B4-03 | Vertrauensnetz | tief | angenommen bis zur Umsetzung im nächsten Infra-Wartungsfenster (Fabian, 20.12.2026); Aufgabe 46.162 offen.
+- SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | angenommen bis zur Umsetzung nach dem Start (Fabian, 20.12.2026); Aufgabe 46.163 offen.
+- SR-B3-08 | Zuordnung der Laufzeittests | tief | weitere Nachweise bis 31.03.2027 offen (Aufgabe 46.161).
+- SR-B14-03 und SR-B14-04 | tief | Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start offen (Aufgaben 46.164 und 46.165).
+- MF-38 | Umgebungsnachprüfung | Stufe nicht festgelegt | offen vor dem Go für echte Belege (Aufgabe 44.8); Deploy nur von `main` (#1617).
 - SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026).
 - SR-B13-03: angenommen bis zur ersten Löschung echter Daten; bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten (Fabian, 19.12.2026; Verfahrensentwurf PR #1291).
 - SR-B13-02 und SR-B13-05: am 15.12.2026 nachgeprüft; die befristeten Annahmen sind damit entfallen.
