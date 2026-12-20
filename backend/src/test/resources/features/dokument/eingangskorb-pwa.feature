@@ -91,6 +91,7 @@ Funktionalität: Eingangskorb in der PWA
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Und ich beim Eintrag «Rechnung Bürobedarf» auf «Angaben ändern» tippe
     Dann scrollt die Seite nicht horizontal
+    Und ist die aktuelle Ansicht ohne Überlauf und axe-Befund
 
   @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Den Partner wählt der Inhaber über die Suche
