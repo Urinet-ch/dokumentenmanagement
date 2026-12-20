@@ -400,8 +400,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.14_
 
-- [ ] 46.124 SR-B3-06 Einheitliche Antworten bei ID-Abfragen (`tief`) [Backend]
-  - Entscheid Fabian 11.12.2026: Umsetzung frühestens ab 19.12.2026; Status bleibt offen.
+- [x] 46.124 SR-B3-06 Einheitliche Antworten bei ID-Abfragen (`tief`) [Backend]
+  - Status: nachgeprüft am 19.12.2026 (Claude), bestanden.
   - Betroffen: Spec 11, Req 6.5; Spec 02, Req 7.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.3_
@@ -419,7 +419,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.9_
 
 - [x] 46.142 SR-B9-03 Zuordnung von Aufnahmen ohne Anmeldung (`tief`) [Frontend]
-  - Umgesetzt, Nachprüfung offen.
+  - Umgesetzt in PR #1113, Nachprüfung offen.
   - Betroffen: Spec 01, Req 4.10. Prüfbereich B9, ASVS V2, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_

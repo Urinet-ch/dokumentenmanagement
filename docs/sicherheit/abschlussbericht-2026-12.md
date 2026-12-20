@@ -2,6 +2,8 @@
 
 ## Zusammenfassung
 
+SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
+
 **Stand 20.12.2026: Entwurf, keine Abnahme.** Die Erstlesungen für B1 bis B9 und B11 bis B14 sind
 durchgeführt; die Zweitlesungen für B1, B3, B5 und B8 ebenfalls. Die Kurzformen aller dieser Bereiche
 stehen seit PR #1258 (15.12.2026) in der öffentlichen Registerquelle. Weitere Bereiche der Priorität 1,
@@ -102,7 +104,7 @@ Gesamtaufgabe.
 | SR-B3-03 | Sichtregeln des Chat-Verlaufs | mittel | nachgeprüft |
 | SR-B3-04 | Sichtregeln im Eingangskorb | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | umgesetzt, Nachprüfung offen |
-| SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | offen |
+| SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | nachgeprüft am 19.12.2026 (Claude), bestanden |
 | SR-B3-07 | Protokollierung des Tabellenexports | tief | angenommen |
 | SR-B3-08 | Zuordnung der Laufzeittests | tief | teilweise umgesetzt, Nachprüfung und Rest offen |
 | SR-B3-09 | Prüfung beim Bestätigen | Hinweis | offen |
