@@ -11,6 +11,8 @@ Der verfügbare Umfang hängt von den eingerichteten Funktionen und Berechtigung
 - Eingangskorb und Vorschläge für Dokumentart und Metadaten prüfen und bestätigen.
 - Dokumente mit Metadaten, Prüfsummen und Versionen ablegen; mögliche Dubletten
   erkennen und von einer berechtigten Person beurteilen lassen.
+- Bei vorübergehend unzureichendem Speicherplatz wird ein Upload nicht angenommen;
+  die Hilfe erklärt, wie danach vorzugehen ist.
 
 ### Finden und auswerten
 
@@ -27,6 +29,8 @@ Der verfügbare Umfang hängt von den eingerichteten Funktionen und Berechtigung
 - Benutzer, Rollen, Dokumentarten und Einstellungen verwalten sowie das
   Zugriffsprotokoll einsehen, abhängig von den eigenen Rechten.
 - Einführung und Hilfe direkt in der Anwendung aufrufen.
+- Sicherheits- und Zuverlässigkeitsverbesserungen sowie erweiterte Prüfungen
+  der Barrierefreiheit und der Mandantentrennung.
 
 ### Nicht enthalten
 

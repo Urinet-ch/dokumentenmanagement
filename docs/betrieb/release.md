@@ -1,9 +1,8 @@
 # Release vorbereiten und durchführen
 
 **Offen für Fabian: Freigabe Version 1.0.0.** Bis zu dieser Freigabe den PR als
-Entwurf führen und weder Tag noch Release anlegen. Voraussetzung für diesen Ablauf
-ist die Übernahme von #1617: Erst danach löst ein Tag `v*` keinen Deploy mehr aus.
-Solange der Deploy-Workflow auf `main` noch auf Tags reagiert, keinen Release-Tag pushen.
+Entwurf führen und weder Tag noch Release anlegen. Seit #1617 löst ein Tag
+keinen Deploy mehr aus; der Deploy wird separat von Hand gestartet.
 
 1. **Vorprobe:** Zielstand und aktuelle Vorversion festhalten. Migration,
    Bereitschaft und technischen sowie fachlichen Rückweg mit einem getrennten
@@ -28,8 +27,7 @@ Solange der Deploy-Workflow auf `main` noch auf Tags reagiert, keinen Release-Ta
    Abweichungen klären, bevor der Stand freigegeben wird.
 5. **Tag:** Erst nach erfolgreichem Deploy und abgeschlossener Nachprüfung
    `v1.0.0` als Markierung auf den tatsächlich ausgelieferten Commit setzen
-   und pushen. Vorher prüfen, dass #1617 auf `main` übernommen ist und ein Tag
-   keinen Deploy mehr auslöst.
+   und pushen. Ein Tag löst keinen Deploy aus.
 6. **Rückweg:** Bei fehlgeschlagenem Deploy Workflow-Ergebnis und gegebenenfalls
    automatischen Rollback prüfen. Vor einem weiteren Versuch Zustand und
    Rückwärtskompatibilität beurteilen. Ein Image-Rollback setzt weder Compose
