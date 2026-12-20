@@ -1,8 +1,16 @@
 package ch.urinet.archiv.sicherheit.application;
 
+import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.net.InetAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,6 +56,33 @@ class QuellAdresseTest {
     @Test
     void ohneVerbindungsadresseKeineQuelle() {
         assertThat(proxyNetz.aufloesen(null, "203.0.113.17")).isEqualTo(Optional.empty());
+    }
+
+    @Test
+    void nichtVertrauenswuerdigerPeerBehaeltSeinenPruefzaehler() throws Exception {
+        String peer = InetAddress.getLoopbackAddress().getHostAddress();
+        String gemeldet = InetAddress.getByAddress(new byte[16]).getHostAddress();
+        QuellAdresse quelle = new QuellAdresse(List.of());
+        ApiTokenPruefGrenzen grenzen = new ApiTokenPruefGrenzen(
+                new ApiTokenPruefGrenzen.Einstellung(0.01, 1, 10),
+                Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+
+        grenzen.pruefen(quelle.aufloesen(peer, gemeldet));
+        assertThatThrownBy(() -> grenzen.pruefen(quelle.aufloesen(peer, peer)))
+                .isInstanceOf(ZuVieleAnfragen.class);
+    }
+
+    @Test
+    void absenderpruefungVerwendetVerbindungsadresse(@TempDir Path verzeichnis) throws Exception {
+        String peer = InetAddress.getLoopbackAddress().getHostAddress();
+        String gemeldet = InetAddress.getByAddress(new byte[16]).getHostAddress();
+        Path datei = verzeichnis.resolve("absender.properties");
+        Files.writeString(datei, "probe=" + gemeldet + "\n");
+        WebseitenAbsenderPruefung pruefung = new WebseitenAbsenderPruefung(datei);
+        pruefung.initialisieren();
+
+        assertThat(pruefung.erlaubt("probe", new QuellAdresse(List.of()).aufloesen(peer, gemeldet))).isFalse();
+        assertThat(pruefung.erlaubt("probe", Optional.of(gemeldet))).isTrue();
     }
 
     @Test

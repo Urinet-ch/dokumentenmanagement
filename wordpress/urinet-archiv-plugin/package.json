@@ -5,7 +5,7 @@
     "wp-env": "wp-env",
     "test": "ruby tests/vertrag.rb && wp-env run tests-cli --env-cwd=wp-content/plugins/urinet-archiv-plugin ./vendor/bin/phpunit",
     "build": "node tools/paket.js",
-    "test:cucumber": "ruby tests/vertrag.rb && node tools/install-playwright.cjs && cucumber-js --config tests/cucumber.cjs"
+    "test:cucumber": "ruby tests/vertrag.rb && node tools/install-playwright.cjs && node --test tests/einstellungen.test.cjs && cucumber-js --config tests/cucumber.cjs"
   },
   "overrides": {
     "isomorphic-git": "1.44.18",

@@ -350,6 +350,12 @@ public class QuellenSchritte {
         tokenMandant = mandant;
     }
 
+    @Angenommen("ein Werkzeug von «{word}» hat ein Token vom Scope «generator»")
+    public void generatorTokenAnlegen(String mandant) {
+        token = tokens.erstellen(mandant, "Probe Quellen", "generator").token().text();
+        tokenMandant = mandant;
+    }
+
     @Wenn("das Werkzeug das Quellenregister abfragt")
     public void werkzeugRegister() {
         antwort = alsWerkzeug().when().get(QUELLEN);
