@@ -12,8 +12,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-PATCH_DIR = Path("docs/betrieb")
-PATCH_PATTERN = "*.diff"
+PATCH_GLOBS = (
+    "docs/*.patch",
+    "docs/betrieb/*.diff",
+    "docs/betrieb/*.patch",
+    "docs/ci-optimierung/*.diff",
+    "docs/ci-optimierung/*.patch",
+)
 PATH_HEADER = re.compile(r"^(?:---|\+\+\+) ([^\t ]+)")
 
 
@@ -109,9 +114,11 @@ def check_conflicts(
 
 
 def inspect_patches(root: Path) -> list[PatchResult]:
-    patches = sorted((root / PATCH_DIR).glob(PATCH_PATTERN))
+    patches = sorted(
+        {patch for pattern in PATCH_GLOBS for patch in root.glob(pattern)}
+    )
     if not patches:
-        raise RuntimeError(f"Keine Patch-Dateien gefunden unter {PATCH_DIR}")
+        raise RuntimeError("Keine Patch-Dateien im Workflow-Patchinventar gefunden")
 
     all_paths = set().union(*(patch_paths(patch) for patch in patches))
     results: dict[Path, PatchResult] = {}

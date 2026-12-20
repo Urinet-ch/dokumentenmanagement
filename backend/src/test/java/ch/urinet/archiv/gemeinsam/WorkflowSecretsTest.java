@@ -69,7 +69,7 @@ class WorkflowSecretsTest {
 
     @Test
     void vorgeschlageneFormatpruefungPrueftDieWerteVorDemBundle() throws Exception {
-        String skript = vorgeschlagenesSkript();
+        String skript = formatpruefungImDeployWorkflow();
         String ed25519 = schluessel("ED25519");
         String andereKurve = schluessel("ED448");
         String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
@@ -91,7 +91,7 @@ class WorkflowSecretsTest {
 
     @Test
     void formatpruefungPrueftVersionierteDatenschluessel() throws Exception {
-        String skript = vorgeschlagenesSkript();
+        String skript = formatpruefungImDeployWorkflow();
         String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
         String falscheLaenge = Base64.getEncoder().encodeToString(new byte[31]);
         String manifest = schluessel("ED25519");
@@ -114,7 +114,7 @@ class WorkflowSecretsTest {
 
     @Test
     void formatpruefungBehandeltGrenzfaelleVersionierterDatenschluessel() throws Exception {
-        String skript = vorgeschlagenesSkript();
+        String skript = formatpruefungImDeployWorkflow();
         String schluessel = Base64.getEncoder().encodeToString(new byte[32]);
         String manifest = schluessel("ED25519");
         for (String wert : List.of("02:" + schluessel, " \t02: \t" + schluessel + "\n",
@@ -133,7 +133,7 @@ class WorkflowSecretsTest {
 
     @Test
     void formatpruefungVerlangtVollstaendigeMehrzeiligeOpenSshSchluessel() throws Exception {
-        String skript = vorgeschlagenesSkript();
+        String skript = formatpruefungImDeployWorkflow();
         String gueltig = Base64.getEncoder().encodeToString(new byte[32]);
         String manifest = schluessel("ED25519");
         String ssh = openSshSchluessel();
@@ -152,7 +152,7 @@ class WorkflowSecretsTest {
         }
     }
 
-    private String vorgeschlagenesSkript() throws Exception {
+    private String formatpruefungImDeployWorkflow() throws Exception {
         Path workflow = GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml");
         assertThat(Files.readString(workflow)).as("Formatprüfung im Workflow").contains("pruefe_32()");
         String abschnitt = Files.readString(workflow).split("      - name: Geheimnisse und Variablen vorhanden\n", 2)[1]

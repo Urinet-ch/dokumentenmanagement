@@ -19,8 +19,8 @@ Prüfung eines fehlenden Artefakts vor den API-Stopp und liefert einen lokalen
 Sicherungs-/Restore-Test, aber keinen freigegebenen Workflow-Systemtest oder
 Betriebsnachweis. Der Workflow-Patch
 [`restore-probe-testweg-workflow.diff`](restore-probe-testweg-workflow.diff)
-bleibt als offener Vorschlag für das Wartungs-Repository erhalten. Fabian
-bestätigte am 20.12.2026 den erfolgreichen Vorwärtscheck gegen dessen `main`;
+bleibt als offener Vorschlag für das Wartungs-Repository erhalten. Lesend
+geprüft am 20.12.2026 (Claude): Vorwärtscheck gegen dessen `main` bestanden;
 dies belegt weder einen Workflow-Systemtest noch einen Betriebsnachweis.
 **Nachtrag 15.12.2026:** Ein
 Stufe-A-Systemlauf für `urinet` war erfolgreich; sein begrenzter Umfang und die

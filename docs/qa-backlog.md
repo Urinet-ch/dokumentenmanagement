@@ -9,6 +9,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 
 | PR | Datei | Vorschlag | Status |
 | --- | --- | --- | --- |
+| #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: als eine gemeinsame Aufgabe die Vorschläge gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen. |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-05 (`tief`, ASVS V15): Abhängigkeitsüberwachung: weitere Ökosysteme. | Offen. |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-06 (`tief`): Fehlermeldungs-Workflow: Herkunft der Läufe. | Nachgeprüft, bestanden. |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-07 (`tief`, ASVS V15): Image: Bau- und Teststand. | Offen. |

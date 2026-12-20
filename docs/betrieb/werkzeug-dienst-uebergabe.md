@@ -1,9 +1,9 @@
 # SR-B5-01: Übergabe
 
-Die Workflow-Ergänzung ist mit #1181 übernommen. Fabian bestätigte am
-20.12.2026, dass der Policy-Patch im Infrastruktur-Repository bereits
-angewendet ist (Rückwärtsprüfung bestanden); der Patch ist aus diesem
-Repository entfernt. Die laufende Einrichtung und die Restore-Probe bleiben
+Die Workflow-Ergänzung ist mit #1181 übernommen. Lesend geprüft am
+20.12.2026 (Claude): Der Policy-Patch im Infrastruktur-Repository ist
+angewendet (Rückwärtsprüfung bestanden); der Patch ist aus diesem Repository
+entfernt. Die laufende Einrichtung und die Restore-Probe bleiben
 separat nachzuweisen.
 
 Das 1.7-CPU-Budget und das Werkzeug-Image sind in Workflow und Compose

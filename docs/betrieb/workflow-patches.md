@@ -1,21 +1,55 @@
 # Inventar der Workflow-Patches
 
-Stand: 20.12.2026, Basis `b7778a201`. Dieses Inventar ist ein Teilstand;
-es ist keine Freigabe zur Anwendung der Serie. Die Einzel- und Serienprüfung
-erfolgt mit `python3 tools/pruefe_workflow_patches.py`.
+Stand: 20.12.2026, Basis `eda136857`. Die Übersicht ist keine Freigabe zur
+Anwendung. Patches für dieses Repository lassen sich einzeln und kumulativ mit
+`python3 tools/pruefe_workflow_patches.py` prüfen.
 
-| Patch | Einordnung | Beleg / weiterer Abgleich |
+## Offen
+
+| Patch | Zweck | Stand und Beleg |
 | --- | --- | --- |
-| `betriebsendpunkte-workflow.diff` | Offen, einzeln anwendbar | Deploy-Workflow |
-| `ci-last-tests.diff` | Offen, einzeln anwendbar | CI-Workflow; `docs/betrieb/leistungsmessung-stufe-b.md` |
-| `deploy-environment-workflow.diff` | Übernommen, erhalten | `docs/betrieb/deploy-environment.md`: Rückweg |
-| `docker-hub-ausfall-workflow.diff` | Offen, einzeln anwendbar | CI-Workflow; `docs/betrieb/docker-hub-ausfall.md` |
-| `restore-probe-testweg-workflow.diff` | Offen; Ziel im Wartungs-Repository | Fabian bestätigte am 20.12.2026 den Vorwärtscheck gegen dessen `main` |
-| `restore-zaehlvergleich-workflow.diff` | Offen; Ziel im Wartungs-Repository | Fabian bestätigte am 20.12.2026 den Vorwärtscheck gegen dessen `main` |
+| `betriebsendpunkte-workflow.diff` | Ergänzt HTTP-Prüfungen im Deploy-Workflow. | Offen, einzeln und in Serie anwendbar. |
+| `ci-last-tests.diff` | Führt die Lasttests in einer isolierten Python-Umgebung in der CI aus. | Offen, einzeln und in Serie anwendbar. |
+| `docker-hub-ausfall-workflow.diff` | Ermöglicht einen Spiegelweg für Container-Images in CI-Läufen. | Offen, einzeln und in Serie anwendbar. |
+| `restore-probe-testweg-workflow.diff` | Ergänzt den Workflow für den Restore-Probe-Testweg. | Offen; Ziel im Wartungs-Repository, lesend geprüft am 20.12.2026 (Claude): Vorwärtscheck gegen `main` bestanden. |
+| `restore-zaehlvergleich-workflow.diff` | Ergänzt den Zählvergleich nach einer Wiederherstellung. | Offen; Ziel im Wartungs-Repository, lesend geprüft am 20.12.2026 (Claude): Vorwärtscheck gegen `main` bestanden. |
 
-Die beiden offenen Patches zielen auf das Wartungs-Repository. Fabian hat sie
-dort am 20.12.2026 lesend gegen `main` geprüft; die Vorwärtsprüfung bestand.
-Ihre Workflow-Dateien liegen ausserhalb dieses Repositories.
+Die beiden Restore-Patches zielen auf das Wartungs-Repository. Ihre
+Workflow-Dateien liegen ausserhalb dieses Repositories.
 
-Der frühere Prüfstand und die Nachweise für entfernte Patches stehen in
-[Stand der Workflow-Patches](workflow-patches-stand.md).
+## Übernommen, überholt oder entfernt
+
+| Patch | Urteil | Beleg |
+| --- | --- | --- |
+| `ci-aufteilung-backend.diff` | Übernommen, entfernt | CI-Workflow, #1393 |
+| `ci-beschleunigung-workflow.diff` | Übernommen, entfernt | CI-Workflow, #873 und #1235 |
+| `ci-pr-ready-draft-race.diff` | Übernommen, entfernt | CI-Workflow, #1305 |
+| `ci-pruefwerkzeuge-workflow.diff` | Übernommen, entfernt | CI-Workflow, #1305 |
+| `compose-konsistenz-ci.diff` | Übernommen, entfernt | CI-Workflow, #1305 |
+| `deploy-environment-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1322 |
+| `deploy-log-maskierung-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `deploy-netzpruefung-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `deploy-rollback-pruefung.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `geschaeftsjahr-deploy-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1340 |
+| `kennzahlen-doku-ci.patch` | Übernommen, entfernt | `.github/workflows/ci.yml`: statischer Abgleich und Tests |
+| `keycloak-secrets-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `leistungsmessung-ci.diff` | Überholt, entfernt | Ersetzt durch `ci-last-tests.diff` |
+| `main-concurrency.diff` | Übernommen, entfernt | CI-Workflow, Concurrency für `main` |
+| `namenssperre-salz-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `privater-mandant-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1393 |
+| `secretformate-workflow.diff` | Überholt, entfernt | Deploy-Workflow, #1306, #1339 und #1347 |
+| `sftp-ci-dependabot.diff` | Übernommen, entfernt | CI-Workflow und Dependabot, #1305 |
+| `sftp-deploy-workflow-cidrs.diff` | Überholt, entfernt | Deploy-Workflow, #864 und #1306 |
+| `sftp-deploy-workflow.diff` | Überholt, entfernt | Deploy-Workflow, #847 und #1253 |
+| `sicherung-shelltests-workflow.diff` | Übernommen, entfernt | CI-Workflow, #1305 |
+| `sicherungsalarm-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1306 |
+| `speicherbudget-deploy-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1253 |
+| `traefik-rauchtest-ci.diff` | Übernommen, entfernt | CI-Workflow, #1305 |
+| `ueberwachung-ci.patch` | Übernommen, entfernt | `.github/workflows/ci.yml`: synthetische Tests |
+| `werkzeug-dienst-budget-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1181 und #1306 |
+| `werkzeug-dienst-infra-policy.diff` | Übernommen, entfernt | Lesend geprüft am 20.12.2026 (Claude): Rückwärtsprüfung im Infrastruktur-Repository bestanden |
+| `backend-shards.diff` | Übernommen, entfernt | CI-Workflow, Backend-Shards |
+| `deploy-diagnose-workflow.diff` | Überholt, entfernt | Vorschlag am aktuellen Workflow-Stand nicht anwendbar |
+| `ci-wordpress.patch` | Übernommen, entfernt | CI-Workflow, WordPress-Plugin-Job |
+
+Die Prüfung unterscheidet textuelle Anwendbarkeit von inhaltlicher Übernahme.

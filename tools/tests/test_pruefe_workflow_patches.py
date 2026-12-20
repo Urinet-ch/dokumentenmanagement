@@ -9,8 +9,10 @@ WORKFLOW = Path(".github/workflows/ci.yml")
 BASE = "name: CI\njobs:\n  build:\n    steps:\n      - run: echo base\n"
 
 
-def write_patch(root: Path, name: str, replacement: str) -> None:
-    patch_dir = root / "docs/betrieb"
+def write_patch(
+    root: Path, name: str, replacement: str, directory: str = "docs/betrieb"
+) -> None:
+    patch_dir = root / directory
     patch_dir.mkdir(parents=True, exist_ok=True)
     patch_dir.joinpath(name).write_text(
         "--- a/.github/workflows/ci.yml\n"
@@ -23,6 +25,23 @@ def write_patch(root: Path, name: str, replacement: str) -> None:
 
 
 class WorkflowPatchInventoryTest(unittest.TestCase):
+    def test_patch_extensions_and_ci_optimization_directory_are_inventoried(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workflow = root / WORKFLOW
+            workflow.parent.mkdir(parents=True)
+            workflow.write_text(BASE, encoding="utf-8")
+            write_patch(root, "first.patch", "first")
+            write_patch(root, "second.diff", "second", "docs/ci-optimierung")
+            write_patch(root, "third.patch", "third", "docs")
+
+            results = inspect_patches(root)
+
+            self.assertEqual(
+                [result.name for result in results],
+                ["first.patch", "second.diff", "third.patch"],
+            )
+
     def test_patch_is_reported_as_applicable(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

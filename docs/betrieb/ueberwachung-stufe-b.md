@@ -25,7 +25,7 @@ bereits bestätigten Betrieb. «Fehlt» bezeichnet eine nicht vorhandene Funktio
 | 16.30: erwartete Ausfälle im Restore-Fenster und Wiederanlauf danach | `.kiro/specs/01-archiv-kern/tasks.md:685`, `docs/betrieb/restore-probe-diagnose.md:20–22` | nur Infra: Fenster und unabhängiger Alarm nach Fensterende; Ablaufbeschreibung ist kein Zustellnachweis |
 | 16.30: gleichzeitiger Betrieb von API und Migration | `tools/ueberwachung_pruefen.py:37–73`, `deploy/infomaniak/compose.yml:21–34,77–103` | im Repo belegt: lesende Momentaufnahme; nur Infra: kontinuierliche Überwachung und Alarm |
 | 31.5: externe Einzelprüfung des Anmelde-Hosts | `docs/betrieb/ueberwachung-erreichbarkeit.md:4–7,15–16`, `.kiro/specs/01-archiv-kern/tasks.md:686` | fehlt: bewusst nicht gewählt; kein eigener externer Alarm |
-| Prüfung des Werkzeugs in der CI | `tools/test_ueberwachung_pruefen.py`, `docs/betrieb/ueberwachung-ci.patch` | fehlt: Tests sind vorhanden, aber nicht an CI angebunden; Patch zur Freigabe beigelegt |
+| Prüfung des Werkzeugs in der CI | `tools/test_ueberwachung_pruefen.py`, `.github/workflows/ci.yml` | im Repo belegt: synthetische Tests laufen in der CI; das ist kein Betriebsnachweis |
 
 **Auftragsalarm:** Die App bündelt neue endgültige Fehler je aktivem Mandanten und versendet höchstens eine Mail pro
 Stunde. Bei Versandfehlern bleibt die Meldung offen; nach einem Abbruch oder unklaren Versandfehler sind Wiederholungen
@@ -100,7 +100,7 @@ betrieblich festzulegen.
 **Sicherungsprüfung einschalten:** `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` bleibt ohne Einstellung `false`. Erst nach
 nachgewiesenem erstem Sicherungslauf und bei laufender täglicher Sicherung setzt Fabian die GitHub-Variable auf `true`
 und übernimmt sie über den freigegebenen Deploy-Weg. Die Workflow-Unterstützung ist bereits enthalten (siehe
-[Workflow-Patchstände](./workflow-patches-stand.md)). Danach meldet die App je Sicherungsart
+[Workflow-Patches](./workflow-patches.md)). Danach meldet die App je Sicherungsart
 `FEHLT` bei fehlendem Export beziehungsweise `ZU_ALT` bei einem Export älter als die Frist (standardmässig 36 Stunden).
 Dies ersetzt weder den unabhängigen Alarm bei Workflow-Fehlschlag noch den Restore-Nachweis. Ausschalten erledigt
 offene Sicherungsalarme nicht.
