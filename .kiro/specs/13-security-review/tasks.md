@@ -246,9 +246,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     | SR-B3-Z2 | Rechteprüfung von Importentwürfen | tief | bestanden |
     | SR-B4-02 | Quellangaben im Protokoll | tief | bestanden |
     | SR-B4-03 | Vertrauensnetz | tief | nicht bestanden; Restrisiko angenommen bis zum nächsten Infra-Wartungsfenster, Aufgabe 46.162 |
-    | SR-B4-04 | Schlüsselereignisse | tief | bestanden mit Rest |
-    | SR-B5-05 | Grenzen der Stapelvorschau | tief | bestanden mit Rest |
-    | SR-B5-Z3 | Ressourcen bei Uploads | tief | nicht bestanden, Nachbesserung offen |
+    | SR-B4-04 | Schlüsselereignisse | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen |
+    | SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
+    | SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
     | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
     | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nicht bestanden; Restrisiko angenommen bis zur Umsetzung nach dem Start, Aufgabe 46.163 |
     | SR-B7-03 | Erfassung: Ausgabegrenzen | tief | bestanden mit Rest |
@@ -257,8 +257,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     | SR-B9-04 | Browser-Richtlinie | tief | bestanden |
     | SR-B12-06 | Fehlermeldungs-Workflow: Herkunft der Läufe | tief | bestanden |
     | SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | bestanden |
-    | SR-B14-03 | Protokoll der Anfragegrenzen | tief | nicht bestanden; Nachbesserung vor und Überwachung nach dem Start, Aufgabe 46.164 |
-    | SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | bestanden mit Rest; Nachbesserung vor und Überwachung nach dem Start, Aufgabe 46.165 |
+    | SR-B14-03 | Protokoll der Anfragegrenzen | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.164) |
+    | SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.165) |
 
   - Nachprüfung 19.12.2026: SR-B12-03 bestanden, SR-B14-01 mit Betriebsnachweis belegt.
     SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026).
@@ -559,10 +559,12 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 
 - [ ] 46.164 SR-B14-03 Protokoll der Anfragegrenzen (`tief`) [Backend] [Infra]
   - Entscheid Fabian 20.12.2026: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
+  - Nachprüfung 20.12.2026 (Claude): teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen.
   - _Anforderungen: 7.4_
   - _Abhängig von: 43.13_
 
 - [ ] 46.165 SR-B14-04 Protokoll bei Schreibfehler der Verweigerung (`tief`) [Backend] [Infra]
   - Entscheid Fabian 20.12.2026: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
+  - Nachprüfung 20.12.2026 (Claude): teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen.
   - _Anforderungen: 7.4_
   - _Abhängig von: 43.13_

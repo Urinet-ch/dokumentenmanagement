@@ -45,6 +45,7 @@ Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offe
 **Entscheide Fabian vom 20.12.2026:** SR-B4-03 und SR-B6-04: Restrisiko bis zur
 Umsetzung angenommen. SR-B3-08: weitere Nachweise bis 31.03.2027. SR-B14-03 und
 SR-B14-04: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
+Die Nachprüfung des Archivteils ist inzwischen bestanden; die Überwachung bleibt offen.
 MF-38: Deploy nur von `main` (#1617); Umgebungsnachprüfung offen.
 
 ## Quellstand
@@ -125,17 +126,17 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B4-01 | Verfügbarkeit der Schlüsselprüfung | mittel | nachgeprüft |
 | SR-B4-02 | Quellangaben im Protokoll | tief | nachgeprüft, bestanden |
 | SR-B4-03 | Vertrauensnetz | tief | angenommen bis zur Umsetzung im nächsten Infra-Wartungsfenster; Nachprüfung nicht bestanden |
-| SR-B4-04 | Schlüsselereignisse | tief | teilweise nachgeprüft, bestanden mit Rest |
+| SR-B4-04 | Schlüsselereignisse | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen |
 | SR-B4-05 | Absenderregel für Webseiten-Schlüssel | tief | offen |
 | SR-B4-06 | Protokollierung der Prüfsummen-Abfrage | Hinweis | offen |
 | SR-B5-01 | Abschottung der Datei-Werkzeuge | hoch | nachgeprüft |
 | SR-B5-02 | Ressourcengrenzen der Verarbeitung | mittel | nachgeprüft |
 | SR-B5-03 | Verarbeitung eingehender Mails | mittel | nachgeprüft |
 | SR-B5-04 | Erkennung der Trennblätter | tief | angenommen |
-| SR-B5-05 | Grenzen der Stapelvorschau | tief | teilweise nachgeprüft, bestanden mit Rest |
+| SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
 | SR-B5-06 | Härtung der Dateiauslieferung | Hinweis | teilweise nachgeprüft |
 | SR-B5-Z2 | Grenzen des Anfragekörpers | mittel | nachgeprüft (15.12.2026; PR #1219) |
-| SR-B5-Z3 | Ressourcen bei Uploads | tief | nicht bestanden, Nachbesserung offen |
+| SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B5-Z7 | Regeln für Exporte | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B6-01 | Absenderprüfung des E-Mail-Eingangs | hoch | nachgeprüft; Gesamtaufgabe offen |
 | SR-B6-02 | Schutz des Zugangs der Gmail-Quelle | hoch | nachgeprüft; Teilpunkt offen |
@@ -212,8 +213,8 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B13-13 | Vollständigkeit der Notfallunterlagen | Hinweis | offen |
 | SR-B14-01 | Keycloak-Ereignisse für Zugangsdaten-Änderungen | mittel | nachgeprüft; Betriebsnachweis 19.12.2026 |
 | SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | nachgeprüft, bestanden |
-| SR-B14-03 | Protokoll der Anfragegrenzen | tief | nicht bestanden; Nachbesserung vor und Überwachung nach dem Start offen |
-| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | teilweise nachgeprüft, bestanden mit Rest; Nachbesserung vor und Überwachung nach dem Start offen |
+| SR-B14-03 | Protokoll der Anfragegrenzen | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.164) |
+| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.165) |
 | SR-B14-05 | Protokollierung der Protokolleinsicht | Hinweis | offen |
 | SR-B14-06 | Löschweg und Auskunft für Personendaten im Protokoll | Hinweis | offen |
 | SR-B14-07 | Aufbewahrung der Container-Logs | Hinweis | offen |
@@ -316,7 +317,7 @@ stehen aus.
 
 ## Vor der Freigabe noch offen
 
-- SR-B14-03 und SR-B14-04: Nachbesserung im Archiv vor dem Start; Überwachung nach dem Start.
+- SR-B14-03 und SR-B14-04: Teil im Archiv bestanden; Überwachung nach dem Start offen (46.164 und 46.165).
 - MF-38: Umgebungsnachprüfung vor dem Go für echte Belege.
 - SR-B11-01 bleibt während der Beobachtung offen.
 - Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 nach Ausrollen von #1550 abschliessen.
