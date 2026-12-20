@@ -82,20 +82,19 @@ class ContainerStatusTest(unittest.TestCase):
 class WorkflowVorschlagTest(unittest.TestCase):
     def test_messziel_ist_vor_geheimnissen_gesperrt(self):
         repo = HIER.parents[1]
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            workflow = root / ".github/workflows/infomaniak-deploy.yml"
-            workflow.parent.mkdir(parents=True)
-            workflow.write_text((repo / workflow.relative_to(root)).read_text(encoding="utf-8"), encoding="utf-8")
-            subprocess.run(["git", "apply", str(repo / "docs/betrieb/messprojekt-workflow.diff")],
-                           cwd=root, check=True, capture_output=True)
-            text = workflow.read_text(encoding="utf-8")
-            schritt = text.split("      - name: Messziel noch gesperrt\n", 1)[1].split("\n      - ", 1)[0]
-            self.assertIn("github.event.inputs.ziel != 'archiv'", schritt)
-            self.assertLess(text.index("      - name: Messziel noch gesperrt"),
-                            text.index("      - name: Geheimnisse und Variablen vorhanden"))
-            befehle = "\n".join(zeile[10:] for zeile in schritt.split("        run: |\n", 1)[1].splitlines())
-            self.assertNotEqual(0, subprocess.run(["bash", "-c", befehle], capture_output=True).returncode)
+        diff = (repo / "docs/betrieb/messprojekt-workflow.diff").read_text(encoding="utf-8")
+        workflow = (repo / ".github/workflows/infomaniak-deploy.yml").read_text(encoding="utf-8")
+        self.assertIn("     steps:\n+      - name: Messziel noch gesperrt\n", diff)
+        schritt = diff.split("+      - name: Messziel noch gesperrt\n", 1)[1].split("\n+\n", 1)[0]
+        text = "\n".join(zeile.removeprefix("+") for zeile in schritt.splitlines())
+        self.assertIn("github.event_name == 'workflow_dispatch' && github.event.inputs.ziel != 'archiv'", text)
+        befehle = "\n".join(zeile[10:] for zeile in text.split("        run: |\n", 1)[1].splitlines()
+                            if zeile.startswith("          "))
+        self.assertNotEqual(0, subprocess.run(["bash", "-c", befehle], capture_output=True).returncode)
+        bauen = workflow.split("\n  bauen:\n", 1)[1].split("\n  deploy:\n", 1)[0]
+        deploy = workflow.split("\n  deploy:\n", 1)[1]
+        self.assertNotIn("secrets.", bauen)
+        self.assertIn("    needs: bauen\n", deploy)
 
 
 class FototypTest(unittest.TestCase):

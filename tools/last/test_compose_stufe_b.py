@@ -40,7 +40,10 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual(dienste["api"]["environment"]["QUARKUS_OIDC_AUTH_SERVER_URL"],
                          "http://last-kc:8080/realms/urinet-archiv")
         self.assertEqual(dienste["kc"]["environment"]["KC_HOSTNAME"], "http://last-kc:8080")
+        self.assertEqual(dienste["kc"]["environment"]["KC_SERVER"], dienste["kc"]["environment"]["KC_HOSTNAME"])
         self.assertEqual(int(dienste["kc"]["mem_limit"]), 640 * 1024**2)
+        self.assertEqual(dienste["db"]["pids_limit"], 64)
+        self.assertEqual(dienste["db"]["stop_grace_period"], "1m0s")
         gleichzeitig = [s for name, s in dienste.items() if name != "migration"]
         self.assertEqual(sum(int(s["mem_limit"]) for s in gleichzeitig), 3040 * 1024**2)
         self.assertEqual(sum(Decimal(str(s["cpus"])) for s in gleichzeitig), Decimal("1.7"))
@@ -58,6 +61,8 @@ class ComposeTest(unittest.TestCase):
             self.assertNotEqual(dienst["user"].split(":")[0], "0")
             self.assertTrue(dienst["read_only"])
             self.assertIn("ALL", dienst["cap_drop"])
+            for eintrag in dienst.get("tmpfs", []):
+                self.assertTrue(eintrag.startswith("/"), eintrag)
         for netz in config["networks"].values():
             self.assertFalse(netz.get("external", False))
         self.assertEqual(set(dienste["db"]["networks"]), {"intern"})

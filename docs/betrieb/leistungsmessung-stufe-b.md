@@ -1,10 +1,10 @@
 # Leistungsmessung Stufe B (31.6)
 
-Entscheid Fabian 11.12.2026: Die Messung bleibt geschuldet, darf aber nach dem Start am 18.12.2026 erfolgen und
+Entscheid Fabian 11.12.2026: Die Messung bleibt geschuldet, darf aber nach dem Go erfolgen und
 ist kein Wechsel- oder Go-Gate. Bei einer Messung nach dem Start ruht der Archiv-Stack; nur synthetische Daten im
 getrennten Messprojekt verwenden. Verfehlte Ziele bleiben Fabian vorzulegen, ohne automatischen Stopp.
 
-Vorbereitung für Fabian bis 22.12.2026, **kein Betriebsnachweis**. Die Checkbox
+Vorbereitung für Fabian, **kein Betriebsnachweis**. Die Checkbox
 31.6 bleibt offen. Grundlage: Spec 01, 3.2, 5.5, 14.3, 16.16, 16.26 und 16.30,
 ADR-020 sowie die weiterhin gültigen Messbedingungen von Aufgabe 5.11.
 Nur synthetische Daten; keine VPS-Adressen, Schlüssel oder Rohberichte ins Repo.
@@ -184,6 +184,7 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      `LAST_ARCHIV_MANIFEST_KEY`, `LAST_ARCHIV_DATA_KEY`, `LAST_NAMENSSPERRE_SALZ`,
      `LAST_ARCHIV_API_TOKEN_PEPPER`, `LAST_KEYCLOAK_VERWALTUNG_SECRET`,
      `LAST_ARCHIV_SFTP_HOSTKEY` und `LAST_ARCHIV_SFTP_SCHLUESSEL` befüllen.
+     Die Datei `archiv_data_key_vorher` ist für die Migration ebenfalls bereitzustellen; sie darf leer sein.
      Der Pepper muss den Anforderungen der Startprüfung entsprechen. Ein neues Schlüsselpaar nur
      für `archiv-last` erzeugen, den öffentlichen Teil als
      `deploy-keys/archiv-last.pub` im Infra-Repo einrichten und `einrichten.sh`
@@ -204,7 +205,7 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
    - Das Mess-Compose enthält SFTP und den separaten Migrationsdienst. Seine
      gleichzeitige Spitze beträgt 3040 MiB / 1.7 CPU; Migration und API dürfen
      nicht gleichzeitig laufen. Die tatsächliche Konfiguration vor Freigabe prüfen.
-   - Der Workflow muss das Werkzeug-Image bauen, ins Mess-Bundle aufnehmen und
+   - Der Workflow muss das Werkzeug- und das SFTP-Image bauen, ins Mess-Bundle aufnehmen und
      wie die übrigen Images über die `LAST_*_IMAGE`-Variablen der Vorlage
      bereitstellen. Der Vorschlag ist dafür noch anzupassen. Die unveränderte
      Compose-Policy und der Forced Command müssen Image, `pids_limit` und

@@ -233,6 +233,14 @@ class DeployStufeTest {
                     assertThat((List<?>) api.get("secrets")).extracting(Object::toString)
                             .doesNotContain("archiv_db_owner");
                     assertThat(strings(api.get("environment"))).containsEntry("ARCHIV_DB_MIGRATION_SEPARAT", "true");
+                    assertThatCode(() -> secretsPruefen(compose, "api", strings(api.get("environment")), false))
+                            .as("%s / api", stack.getKey()).doesNotThrowAnyException();
+                    @SuppressWarnings("unchecked")
+                    List<Object> apiSecrets = (List<Object>) api.get("secrets");
+                    assertThat(apiSecrets.remove("archiv_db_app")).isTrue();
+                    assertThatThrownBy(() -> secretsPruefen(compose, "api", strings(api.get("environment")), false))
+                            .as("%s / api ohne App-Zugang", stack.getKey()).hasMessageContaining("archiv_db_app");
+                    apiSecrets.add("archiv_db_app");
                     assertThat(umgebung).containsEntry("ARCHIV_ROLLE", "migration");
                 } else {
                     assertThat(umgebung.get("ARCHIV_ROLLE").split(",")).contains("api");

@@ -113,7 +113,8 @@ services:
     mem_limit: 96m
     cpus: 0.1
     pids_limit: 64
-    tmpfs: [/tmp:size=16m,uid=10001,gid=10001,mode=0700]
+    tmpfs:
+      - /tmp:size=16m,uid=10001,gid=10001,mode=0700
     environment:
       ARCHIV_SFTP_AELTERE_VERFAHREN: ssh-rsa
     secrets: [archiv_sftp_hostkey, archiv_sftp_schluessel]
@@ -134,7 +135,8 @@ services:
     cpus: 0.5
     pids_limit: 64
     init: true
-    tmpfs: [/tmp:size=16m,mode=1777]
+    tmpfs:
+      - /tmp:size=16m,mode=1777
     volumes: [ocr_arbeit:/work]
     networks: [werkzeuge]
     healthcheck:
@@ -150,6 +152,8 @@ services:
     user: "999:999"
     mem_limit: 256m
     cpus: 0.3
+    pids_limit: 64
+    stop_grace_period: 1m
     tmpfs:
       - /var/run/postgresql:size=1m,uid=999,gid=999,mode=0775
       - /tmp:size=16m
@@ -179,7 +183,8 @@ services:
       KC_DB_URL: jdbc:postgresql://db:5432/keycloak
       KC_DB_USERNAME: keycloak
       KC_DB_POOL_MAX_SIZE: "8"
-      KC_HOSTNAME: http://last-kc:8080
+      KC_HOSTNAME: &kc_server http://last-kc:8080
+      KC_SERVER: *kc_server
       ARCHIV_KC_INTERN_NAME: last-kc
       # Kein erreichbarer Host: vom Wrapper für Passkey-/Realm-Konfiguration benötigt.
       ARCHIV_BASIS_URL: https://archiv-last.invalid
