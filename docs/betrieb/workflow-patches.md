@@ -1,6 +1,6 @@
 # Inventar der Workflow-Patches
 
-Stand: 20.12.2026, Basis `517df4b67`. Dieses Inventar ist ein Teilstand;
+Stand: 20.12.2026, Basis `b7778a201`. Dieses Inventar ist ein Teilstand;
 es ist keine Freigabe zur Anwendung der Serie. Die Einzel- und Serienprüfung
 erfolgt mit `python3 tools/pruefe_workflow_patches.py`.
 

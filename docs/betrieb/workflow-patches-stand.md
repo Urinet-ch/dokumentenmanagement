@@ -1,6 +1,6 @@
 # Stand der Workflow-Patches
 
-Abgleich vom 20.12.2026 gegen `origin/main` bei `517df4b67`. Der
+Abgleich vom 20.12.2026 gegen `origin/main` bei `b7778a201`. Der
 [verbleibende Bestand](workflow-patches.md) ist separat aufgeführt. Die
 beiden Wartungs-Patches wurden von Fabian am 20.12.2026 lesend gegen `main`
 geprüft; ihre Vorwärtsprüfung bestand.
