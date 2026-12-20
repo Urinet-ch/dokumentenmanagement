@@ -28,6 +28,7 @@ public class AnfragelimitEreignisMelder {
 
     static final String UEBERLASTET = "UEBERLASTET";
     static final String PLATZMANGEL = "PLATZMANGEL";
+    static final String BUDGET = "BUDGET";
     private final Map<String, Counter> zaehler = new HashMap<>();
     private final Map<String, Instant> letzteMeldung = new HashMap<>();
     private final Clock uhr;
@@ -44,6 +45,7 @@ public class AnfragelimitEreignisMelder {
         }
         registrieren(registry, UEBERLASTET);
         registrieren(registry, PLATZMANGEL);
+        registrieren(registry, BUDGET);
     }
 
     private void registrieren(MeterRegistry registry, String grund) {
@@ -66,6 +68,10 @@ public class AnfragelimitEreignisMelder {
         abgelehnt(PLATZMANGEL, kontext);
     }
 
+    void budget(RoutingContext kontext) {
+        abgelehnt(BUDGET, kontext);
+    }
+
     private void abgelehnt(String grund, RoutingContext kontext) {
         if (kontext != null) {
             synchronized (kontext) {
@@ -81,7 +87,7 @@ public class AnfragelimitEreignisMelder {
             Instant letzte = letzteMeldung.get(grund);
             if (letzte == null || !letzte.plus(LOG_DROSSEL).isAfter(jetzt)) {
                 letzteMeldung.put(grund, jetzt);
-                LOG.warnf("Anfrage wegen Anfragelimit abgelehnt: grund=%s", grund);
+                LOG.warnf("Anfrage abgelehnt: grund=%s", grund);
             }
         }
     }

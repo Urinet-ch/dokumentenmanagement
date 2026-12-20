@@ -91,6 +91,8 @@ public class ProblemAbbildung {
         }
         if (fehler.code() == Fehlercode.UEBERLASTET) {
             anfragelimit.ueberlastet(kontext);
+        } else if (fehler.code() == Fehlercode.BUDGET) {
+            anfragelimit.budget(kontext);
         }
         if (fehler.code() == Fehlercode.SPEICHERPLATZ_FEHLT) {
             anfragelimit.platzmangel(kontext);
