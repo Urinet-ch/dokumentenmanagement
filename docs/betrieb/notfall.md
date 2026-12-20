@@ -3,9 +3,9 @@
 **Entwurf, nicht freigegeben und kein Betriebsnachweis.** Dieser Leitfaden ergänzt die
 [Notfallunterlagen](../notfall/notfallunterlagen.md) und ersetzt weder deren versiegelten Satz noch die
 freigegebenen Verfahren. Prüfung, Ausfüllen, Versiegeln und Übung der Notfallunterlagen bleiben offen.
-Der geplante Start der Stufe B erfolgt ohne echte Belege; echte Eingänge bleiben bis zur gesonderten Freigabe
-geschlossen. Der [Go/No-go-Stand](./go-no-go-18-12.md) und das [Wechseldrehbuch](./wechsel-stufe-b.md) sind
-massgeblich.
+Das Go für Stufe B ohne echte Belege wurde am 18.12.2026 erteilt; echte Eingänge bleiben bis zur gesonderten
+Freigabe geschlossen. Der [Go/No-go-Stand](./go-no-go-18-12.md) und das [Wechseldrehbuch](./wechsel-stufe-b.md)
+sind massgeblich.
 
 `<Kontaktweg>`, `<Zuständigkeit>`, `<Betriebsinventar>` und `<Verwahrungsort>` stehen ausschliesslich in den
 geschützten Betriebs- und Notfallunterlagen ausserhalb des Repos. Die entscheidende Rolle ist der Inhaber;

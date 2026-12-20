@@ -82,5 +82,5 @@ kein Image-Rollback. Ein älteres Anwendungsimage kennt das neue Chiffratformat 
 Ein Image-Rollback allein stellt die Lesbarkeit deshalb nicht wieder her. Für die Rückkehr auf ein solches Image ist
 die vor dem Wechsel erstellte Sicherung samt zugehörigem Schlüssel wiederherzustellen; spätere Änderungen würden
 dabei verloren gehen. Vor einem Imagewechsel den Rückweg und das Wartungsfenster ausdrücklich berücksichtigen.
-Für den geplanten Stufe-B-Wechsel am 17./18.12. ist keine Datenschlüsselrotation vorgesehen; siehe
+Für den am 16.12.2026 erfolgten Wechsel auf Stufe B war keine Datenschlüsselrotation vorgesehen; siehe
 [Rückweg beim Wechsel](./rueckweg-wechsel.md).

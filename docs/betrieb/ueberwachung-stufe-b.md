@@ -1,13 +1,13 @@
-# Überwachung beim Wechsel auf Stufe B
+# Überwachung auf Stufe B
 
-Vorbereitung für Aufgabe 31.5, Stand 12.12.2026. **Nicht eingerichtet und kein Betriebsnachweis.** Fabian richtet
-Monitoring und Alarmweg über das freigegebene Infra-Verfahren ein und hält Zustellung und Ergebnisse ausserhalb des
-Repos fest. Keine Zugangsdaten, Betriebsadressen, Dokumentinhalte, Personendaten oder Namen anderer Apps ins Repo
-übernehmen. Diese Anleitung ändert weder den Server noch die Monitoring-Konfiguration.
+Betriebsdokumentation zu Aufgabe 31.5. **Stand 19.12.2026:** Auftragsalarm-Testmails und der Empfang der Ausfall-
+und Restore-Meldungen sind bestätigt; weitere Überwachungsnachweise bleiben offen. Fabian dokumentiert Zustellung
+und Ergebnisse ausserhalb des Repos. Keine Zugangsdaten, Betriebsadressen, Dokumentinhalte, Personendaten oder Namen
+anderer Apps ins Repo übernehmen. Diese Anleitung ändert weder den Server noch die Monitoring-Konfiguration.
 
 ## Gegenüberstellung zu 31.5
 
-Stand 12.12.2026. «Im Repo belegt» bezeichnet eine vorhandene Funktion oder lokale Prüfung, **keinen**
+«Im Repo belegt» bezeichnet eine vorhandene Funktion oder lokale Prüfung, **keinen**
 Betriebsnachweis; «nur Infra» bezeichnet eine extern einzurichtende oder nachzuweisende Überwachung, nicht deren
 bereits bestätigten Betrieb. «Fehlt» bezeichnet eine nicht vorhandene Funktion. Anforderungen:
 `.kiro/specs/01-archiv-kern/requirements.md:451–452,472,477`; Auftrag:
@@ -29,13 +29,13 @@ bereits bestätigten Betrieb. «Fehlt» bezeichnet eine nicht vorhandene Funktio
 
 **Auftragsalarm:** Die App bündelt neue endgültige Fehler je aktivem Mandanten und versendet höchstens eine Mail pro
 Stunde. Bei Versandfehlern bleibt die Meldung offen; nach einem Abbruch oder unklaren Versandfehler sind Wiederholungen
-möglich. Bestehende Fehler beim Einspielen werden nicht nachträglich gemeldet. Die Einrichtung und der Nachweis der
-Zustellung bleiben offen; die Überwachung der Kennzahlen und fehlender Reihen bleibt Aufgabe von Infra.
+möglich. Bestehende Fehler beim Einspielen werden nicht nachträglich gemeldet. Die Testzustellung wurde bestätigt;
+die laufende Überwachung der Kennzahlen und fehlender Reihen bleibt Aufgabe von Infra.
 
 **Entscheid Fabian 16.12.2026:** Alarme für fehlgeschlagene Aufträge 31.5 werden nach dem Wechsel und vor den ersten echten
-Belegen eingerichtet und geprüft. Bis dahin fehlgeschlagene Aufträge täglich manuell prüfen und das Ergebnis
-geschützt dokumentieren. Die App-Mail ersetzt keinen Alarm für fehlgeschlagene Aufträge; Einrichtung und Zustellung bleiben offen.
-Alle übrigen Nachweise der Überwachung bleiben vor dem Wechsel erforderlich.
+Belegen eingerichtet und geprüft. Die Testzustellung ist inzwischen bestätigt; die übrigen Nachweise zu 31.5 bleiben
+offen. Die App-Mail ersetzt keinen unabhängigen Alarm für fehlgeschlagene Aufträge. Alle weiteren für echte Belege
+geltenden Überwachungsnachweise bleiben offen.
 
 ## Messpunkte und Alarme
 
@@ -68,7 +68,7 @@ festzulegen; weder ein erfundener Wert noch ein fehlender Messpunkt darf als ein
 | SMTP-Anmeldung | `mail_versand_konfiguriert` und `mail_versand_anmeldung_ok` unabhängig vom Mailweg beobachten. Bei `0` der Anmeldung das Passwort des Postfachs prüfen, das GitHub-Secret `ARCHIV_SMTP_PASSWORT` neu setzen und über die Pipeline deployen. Fehlt die Anmeldung trotz konfiguriertem Passwort nach dem Start, ist das ein eigener Alarm, kein Erfolg. `mail_versand_letzter_erfolg_sekunden` zeigt die Unix-Zeit des letzten Erfolgs seit Prozessstart; vor einem Erfolg fehlt sie. |
 | Fachliche Alarme | App-Mail bei Dokument > 1 h in `VERARBEITUNG`, `FEHLER` oder `ARCHIVIERUNG_FEHLER`, fehlendem Manifest, gescheitertem Prüflauf und fehlendem/zu altem Sicherungsexport. Sicherungsprüfung ist standardmässig aus und nach 31.7 erst bei laufender täglicher Sicherung einzuschalten (`archiv.ueberwachung.sicherung-aktiv`). Einzelheiten und Grenzen: [Alarme](../alarme.md). |
 | Sicherung und Restore-Probe | Fehlschlag des Sicherungs- bzw. Probe-Workflows unabhängig von der App melden. **Zusätzlich** im Monitoring fehlgeschlagenen Probe-Lauf und letzten grünen Lauf **älter als 35 Tage** alarmieren; fehlender, unlesbarer, zukünftiger oder veralteter Status ist ein eigener Alarm, kein Erfolg. Statusquelle und Zeitstempel im Infra-Verfahren nachweisen; Exportalter der App ist kein Restore-Nachweis. |
-| Gesamte VPS | Jeden OOM-Abbruch auf der VPS und jede fehlgeschlagene Health einer anderen App unabhängig überwachen; nur Anzahl und Zeitpunkt dokumentieren, keine fremden Namen. In Stufe B Fabian alarmieren und nicht weiter deployen, bis er entschieden hat; das Archiv nicht automatisch stoppen. Vor dem Wechsel gilt 16.18. |
+| Gesamte VPS | Jeden OOM-Abbruch auf der VPS und jede fehlgeschlagene Health einer anderen App unabhängig überwachen; nur Anzahl und Zeitpunkt dokumentieren, keine fremden Namen. In Stufe B Fabian alarmieren und nicht weiter deployen, bis er entschieden hat; das Archiv nicht automatisch stoppen. Req 16.18 vor der Freigabe echter Belege nachweisen. |
 
 **Alarmweg:** Monitoring und Sicherungs-/Probe-Workflow müssen unabhängig von der Archiv-App den Inhaber über den
 freigegebenen Betriebskanal erreichen; die App versendet ihre fachlichen Alarme zusätzlich per SMTP. Empfänger,

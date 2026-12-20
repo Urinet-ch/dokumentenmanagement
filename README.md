@@ -57,13 +57,18 @@ Beim Bau der API-, Datenbank-, Keycloak- und SFTP-Images erscheinen die installi
 Versionen im jeweiligen Build-Log. Die operative Prüfung dieser Paketlisten bei Updates ist unter
 [Deploy und Rollback](docs/betrieb/deploy-rollback.md) beschrieben.
 
-Die CI (`.github/workflows/ci.yml`) führt dieselben Schritte bei jedem PR aus (ausser bei reinen Spec-Anpassungen, siehe unten), ohne Secrets, ohne echte KI und
-ohne Golden-Lauf. Die Backend-Tests verteilt sie auf fünf parallele Jobs: «Backend-Tests» (alles ohne Gruppe, ohne eigenen
-Quarkus-Start, dazu ArchUnit, Abdeckung und SpotBugs) und vier «Backend-Gruppe» (`gruppe-1` bis `gruppe-4`): Klassen mit
-`@TestProfile` oder `@QuarkusMainTest` je mit `@Tag("start-1")` bis `@Tag("start-4")` (erzwungen durch `StartGruppenTest`),
-dazu die Cucumber-Szenarien, die zwei Runner `SzenarienTest` und `SzenarienRestTest` über Tags teilen (siehe `SzenarienShards`,
-bewiesen durch `SzenarienShardTest`; Zuordnung der Gruppen in der Matrix von `ci.yml`). Der Job «Backend-Tests vollständig» prüft aus den
-Surefire-Berichten, dass jede Testklasse in genau einem Job lief (`.github/scripts/pruefe-testaufteilung.py`). Das Artefakt für Browser-Szenarien und Docker-Image baut der Job «Build»
+Die CI (`.github/workflows/ci.yml`) führt Prüfungen bei bereiten PRs und Pushes auf `main` aus, ohne Secrets, echte KI oder
+Golden-Lauf. Bei Draft-PRs überspringt die Workflow-Bedingung die Änderungsart-Prüfung und deren abhängige Jobs; der Job
+«Betriebsverweise und Regressionstest-Zuordnung» hat keine Draft-Bedingung und kann trotzdem laufen. Reine
+Spec-Anpassungen überspringen die Build-, Backend-, Frontend-, Browser- und Docker-Jobs (siehe unten).
+Die Backend-Tests laufen in sechs parallelen Testjobs: zwei «Backend-Tests»-Shards (alles ohne Gruppe, ohne eigenen
+Quarkus-Start) und vier «Backend-Gruppe»-Jobs (`gruppe-1` bis `gruppe-4`). Klassen mit `@TestProfile`,
+`@QuarkusMainTest`, `@QuarkusIntegrationTest` oder `@QuarkusMainIntegrationTest` tragen je genau ein Tag
+`@Tag("start-1")` bis `@Tag("start-4")` (erzwungen durch `StartGruppenTest`); dazu teilen zwei Runner
+(`SzenarienTest` und `SzenarienRestTest`) die Cucumber-Szenarien über Tags (siehe `SzenarienShards`,
+bewiesen durch `SzenarienShardTest`; Zuordnung der Gruppen in der Matrix von `ci.yml`). Der separate Job
+«Backend-Tests vollständig» prüft aus den Surefire-Berichten, dass jede Testklasse in genau einem Job lief
+(`.github/scripts/pruefe-testaufteilung.py`). Das Artefakt für Browser-Szenarien und Docker-Image baut der Job «Build»
 ohne Tests; dort laufen auch die Liquibase-, OpenAPI- und Drive-Import-Prüfungen. Eine neue Klasse mit eigenem Start
 bekommt die Startgruppe mit der kleinsten Laufzeit-Summe. Lokal deckt `mvn verify` weiterhin alles in einem Lauf ab.
 Ändert ein PR oder Push nur `.md`-Dateien unter `.kiro/` oder `docs/` (`.github/scripts/nur-spec.py`), laufen statt

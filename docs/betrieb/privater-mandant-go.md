@@ -1,7 +1,8 @@
 # Go-Checkliste: privater Mandant
 
-Für den geplanten Go am 18.12.2026. Platzhalter wie `<host>` und `<mandant-code>` erst im
-freigegebenen Betriebsverfahren ersetzen; keine Zugangsdaten oder Betriebswerte hier eintragen.
+Der Go für Stufe B ohne echte Belege wurde am 18.12.2026 erteilt. Diese Checkliste hält die offenen
+Prüfungen vor einer gesonderten Freigabe echter Belege fest. Platzhalter wie `<host>` und `<mandant-code>`
+erst im freigegebenen Betriebsverfahren ersetzen; keine Zugangsdaten oder Betriebswerte hier eintragen.
 Die Schritte erfolgen ausschliesslich über die freigegebenen Bedien- und Deploy-Wege.
 
 **Stand 17.12.2026:** Beide Mandanten sind angelegt und stehen in der Sicherungsliste; Sicherung,
@@ -74,7 +75,7 @@ Die Anlage nicht wiederholen.
    liest denselben Wert). Ein eigenes Secret und ein eigener Workflow-Patch entfallen. Das Secret
    ist Pflicht: Fehlt es, bricht der Deploy ab. Zustellung separat prüfen und Empfängerwerte
    nicht hier eintragen.
-7. **Öffentliche Go-Probe:** Vor dem Go und nach jedem Deploy die
+7. **Öffentliche Go-Probe:** Vor der gesonderten Freigabe echter Belege und nach jedem Deploy die
    [öffentliche Probe](./go-probe.md) ausführen. Liveness ersetzt die interne Readiness-Prüfung nicht.
 
 ## KI-Freigabe und Stichprobe
@@ -116,13 +117,13 @@ der allfällige private Golden-Datensatz und die Umsetzung des Probelaufs (18.6 
 Umsetzung und der geforderten Abnahme keine private KI-Freigabe setzen; Chat und Einbettungen sind davon
 nicht abhängig.
 
-## Nach dem Go prüfen
+## Nach dem Go für Stufe B prüfen
 
 Vollexport und Restore-Abdeckung des privaten Mandanten sind auf B vor den ersten echten Belegen nachzuweisen
 (Entscheid Fabian 16.12.2026). Die spätere Restore-Probe 31.9 nach dem Echtbeleg-Probelauf ist getrennt.
 
 - [ ] Mit dem privaten Konto anmelden; die Steuerseite ist sichtbar.
-- [ ] Für den Go am 18.12.2026 gilt der automatisierte Jahreswechseltest als Ersatznachweis
+- [ ] Für das am 18.12.2026 erteilte Go gilt der automatisierte Jahreswechseltest als Ersatznachweis
       (Entscheid Fabian vom 14.12.2026). Die Testmatrix prüft beide gelisteten Mandanten
       (`urinet` und `fabian-aschwanden`) sowie einen nicht gelisteten Mandanten, den Eingang am
       31.12. um 23:59 und am 01.01. um 00:00 in `Europe/Zurich`, ein Belegdatum im Vorjahr, den

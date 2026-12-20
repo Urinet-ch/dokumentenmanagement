@@ -48,7 +48,7 @@ nach erledigter Auswertung 42.6 aktiviert.
 
 Upload und Mail sind ab dem gesonderten Go für echte Belege zulässig; Scan erst nach dem erfolgreich ausgewerteten
 Probestapel 29.10. Der SFTP-Dienst läuft weiter; die Regel ist organisatorisch. Der Inhaber gibt die aktuelle
-Verfahrensbeschreibung vor dem Go frei; der Treuhänder liest sie danach bis 31.01.2027 gegen.
+Verfahrensbeschreibung vor dem Go für echte Belege frei; der Treuhänder liest sie danach bis 31.01.2027 gegen.
 Der Inhaber bestätigte am 19.12.2026 den Empfang der Ausfall- und Restore-Meldungen.
 
 SR-B11-02 ist umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
