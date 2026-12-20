@@ -7,7 +7,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 **Stand 20.12.2026: Entwurf, keine Abnahme.** Die Erstlesungen für B1 bis B9 und B11 bis B14 sind
 durchgeführt; die Zweitlesungen für B1, B3, B5 und B8 ebenfalls. Die Kurzformen aller dieser Bereiche
 stehen seit PR #1258 (15.12.2026) in der öffentlichen Registerquelle. Weitere Bereiche der Priorität 1,
-die automatische Analyse, Teile der Angriffs-Tests und die Betriebsprüfung sind offen.
+die automatische Analyse, weitere Nachweise zu den Angriffs-Tests (45.6) und die Betriebsprüfung sind offen.
 
 Die öffentliche Kurzformenliste enthält 126 Einträge: keine kritisch, 7 hoch, 26 mittel,
 47 tief und 46 Hinweise. Hoch: alle 7 nachgeprüft (bei einigen bleibt die Gesamtaufgabe
@@ -40,7 +40,7 @@ Sicherheits-Workflow (#1009) wird nach erledigter Auswertung 42.6 aktiviert.
 
 Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichtigsten Abwehr;
 weitere Nachweise folgen bis 31.03.2027 zusammen mit 45.4 (Entscheid Fabian, 19.12.2026).
-Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offen.
+Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) belegt diesen Massstab für alle 46 Fälle; 44.2 ist abgeschlossen.
 
 **Entscheide Fabian vom 20.12.2026:** SR-B4-03 und SR-B6-04: Restrisiko bis zur
 Umsetzung angenommen. SR-B3-08: weitere Nachweise bis 31.03.2027. SR-B14-03 und
@@ -262,7 +262,7 @@ Mandanten- und Rollenabgrenzung, Dateiverarbeitung und KI-Fällen. KI-Tests verw
 wo das echte Modell massgeblich ist, sind manuelle Prüfungen mit synthetischen Daten beim
 vorgesehenen Anbieter nötig. Das Bedrohungsmodell umfasst 46 Fälle: 40 sind für automatische Tests vorgesehen und
 haben laut Arbeitsbericht jeweils mindestens einen Teilnachweis; sechs sind anders nachzustellen. Die Teilnachweise
-belegen keine vollständige Abdeckung; der Abgleich bleibt offen (44.2). Fehlgeschlagene Tests
+belegen keine vollständige Abdeckung; weitere Nachweise folgen in 45.6. Fehlgeschlagene Tests
 werden als Befunde behandelt, nicht abgeschwächt.
 
 Die lokale dynamische Prüfung ist auf einem älteren Stand dokumentiert (44.1). Die passive

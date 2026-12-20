@@ -185,29 +185,21 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 5.1_
   - _Abhängig von: 42.4_
 
-- [ ] 44.2 Angriffs-Tests aus den Missbrauchsfällen [QA] [Backend]
+- [x] 44.2 Angriffs-Tests aus den Missbrauchsfällen [QA] [Backend]
   - **Entscheid Fabian 19.12.2026:** Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der
     wichtigsten Abwehr. Weitere Nachweise folgen nach dem Start bis 31.03.2027 zusammen mit 45.4. Der Massstab
     ersetzt weder die übrigen Voraussetzungen für 44.7 und 31.8 noch eine vollständige Abdeckung.
-  - Der Abgleich nach diesem Massstab ist noch offen; der Stand je Kennung steht im Review-Bericht.
+  - Abgleich 20.12.2026: Für alle 46 Fälle ist die wichtigste Abwehr nachgewiesen. Der Stand je Kennung steht im
+    Review-Bericht; weitere Nachweise folgen in 45.6.
   - Tests nach 5.2 in den Features bzw. JUnit-Tests der Spec, deren Anforderung sie belegen (mit deren `@spec-NN` und
     `@req-<x.y>`); KI-Fälle gegen WireMock, Läufe gegen Infomaniak nur mit synthetischen Belegen und von Hand.
   - Liste der Tests im Bericht; fehlschlagende Tests sind Befunde und werden nicht abgeschwächt.
-  - Teilweise auf `main`: Nachweise u. a. `MailTeileTest`, `mail-eingang.feature` und `quellen.feature`; der Abgleich
-    der Angriffs-Tests ist noch offen (siehe `docs/sicherheit/review-2026-12.md`, «Liste der Angriffs-Tests»).
-  - Teil Import und QR: vorhandene Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
-  - Teil lokal vorbereitete Vorschläge: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
-  - Teil ohne Tags: Nachweise zugeordnet und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
-  - Teil Webseiten-Schnittstelle und Chat: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
-  - Teil Mandantenkontext: zusätzliche Teilnachweise für MF-01 und MF-03; die Aufgabe bleibt offen.
-  - Teil MF-02 und MF-04 bis MF-16: Zuordnungen abgeglichen, Teilnachweise für MF-06, MF-13 und MF-16 ergänzt;
-    die Aufgabe bleibt offen.
+  - Nachweise u. a. `MailTeileTest`, `mail-eingang.feature` und `quellen.feature` sowie die Liste in
+    `docs/sicherheit/review-2026-12.md`, «Liste der Angriffs-Tests».
+  - Vorhandene Nachweise für Import, QR, lokale Vorschläge, Webseiten-Schnittstelle, Chat und Mandantenkontext
+    abgeglichen und ausgewählte Tests ergänzt.
   - Abgleich 19.12.2026: Von 46 Fällen sind 40 für automatische Tests vorgesehen und jeweils mit mindestens einem
     Teilnachweis zugeordnet; sechs sind anders nachzustellen. Eine vollständige Abdeckung ist damit nicht belegt.
-  - Weitere Nachweise zur vollständigen Abdeckung: MF-01, MF-02, MF-03, MF-04, MF-05, MF-06, MF-07, MF-08, MF-09, MF-10, MF-11,
-    MF-13, MF-14, MF-15, MF-16, MF-17, MF-18, MF-19, MF-20, MF-21, MF-22, MF-23, MF-24,
-    MF-25, MF-26, MF-27, MF-28, MF-29, MF-30, MF-31, MF-32, MF-33, MF-34, MF-35, MF-36,
-    MF-37, MF-38, MF-39, MF-40, MF-41, MF-42, MF-43, MF-44, MF-45, MF-46.
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
@@ -310,14 +302,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Abhängig von: 45.3_
 
 - [ ] 45.6 Weitere Nachweise zu den Missbrauchsfällen [QA] [Backend]
-  - Nach dem Start bis 31.03.2027, zusammen mit 45.4. Nur Nachweise über den Go-Massstab hinaus; offene
-    Nachweise der wichtigsten Abwehr bleiben Gegenstand von 44.2 vor dem Go.
+  - Nach dem Start bis 31.03.2027, zusammen mit 45.4: weitere Nachweise über den in 44.2 erfüllten Go-Massstab hinaus.
   - Weitere Teilnachweise sind mit #1618, #1619, #1620 und #1621 auf `main`; die vollständigen weiteren Nachweise
     bleiben offen.
-  - MF-01, MF-02, MF-03, MF-04, MF-05, MF-06, MF-07, MF-08, MF-09, MF-10, MF-11,
-    MF-13, MF-14, MF-15, MF-16, MF-17, MF-18, MF-19, MF-20, MF-21, MF-22, MF-23, MF-24,
-    MF-25, MF-26, MF-27, MF-28, MF-29, MF-30, MF-31, MF-32, MF-33, MF-34, MF-35, MF-36,
-    MF-37, MF-38, MF-39, MF-40, MF-41, MF-42, MF-43, MF-44, MF-45, MF-46.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 

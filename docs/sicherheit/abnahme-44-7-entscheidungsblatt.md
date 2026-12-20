@@ -26,7 +26,7 @@ Sicherheits-Workflow (#1009) wird nach erledigter Auswertung 42.6 aktiviert.
 
 Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichtigsten Abwehr;
 weitere Nachweise folgen bis 31.03.2027 zusammen mit 45.4 (Fabian, 19.12.2026).
-Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offen.
+Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) belegt diesen Massstab für alle 46 Fälle; 44.2 ist abgeschlossen.
 
 **Entscheide Fabian vom 20.12.2026:** SR-B4-03 und SR-B6-04: Restrisiko bis zur
 Umsetzung angenommen. SR-B3-08: weitere Nachweise bis 31.03.2027. SR-B14-03 und
