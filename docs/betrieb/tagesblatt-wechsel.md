@@ -1,7 +1,7 @@
 # Tagesblatt: Wechsel auf Stufe B, 16.–18.12.2026
 
-Arbeitsfolge für Fabian; Detailanleitungen, Betriebsnachweise und Entscheide bleiben massgeblich.
-Nachweise gehören ins geschützte Wechselprotokoll. Das Go am 18.12. gilt ausschliesslich für
+Statusübersicht zur Arbeitsfolge für Fabian; Detailanleitungen, Betriebsnachweise und Entscheide bleiben massgeblich.
+Nachweise gehören ins geschützte Wechselprotokoll. Das am 18.12. erteilte Go gilt ausschliesslich für
 Stufe B ohne echte Belege; echte Eingänge bleiben bis zur gesonderten Freigabe geschlossen.
 
 **Ist-Stand 16.12.2026:** Stufe A ist seit 13:22 Uhr gestoppt; ihre Buckets und Volumes bestehen
@@ -10,7 +10,8 @@ abweichend von der geplanten Reihenfolge vor der Bereinigung. Beide Mandanten si
 in der Sicherungsliste enthalten. Verwaltungsclient und Mailversand sind eingerichtet; beide Inhaber
 sind eingeladen und angemeldet. `mandant pruefen` endete für beide mit Exit 0 bei leerem Startbestand
 vor dem ersten Manifest; nicht prüfbare Punkte bleiben separat nachzuweisen. Die Bedingungen
-von 44.7 bleiben offen. Auftragsalarm #1449 ist ausgerollt; die Mailzustellung bleibt offen. Bereinigung frühestens am
+von 44.7 bleiben offen. Auftragsalarm #1449 ist ausgerollt; Testzustellungen und Empfang der Ausfall- und
+Restore-Meldungen sind bestätigt. Bereinigung frühestens am
 17.12. ab 13:22 Uhr und nur nach Frist-, Sperr-,
 Inventar- und Freigabeprüfung durch Fabian; die tatsächliche letzte Schreibaktivität bleibt zu prüfen.
 Die drei unbenutzten Stufe-A-Volumes
@@ -34,8 +35,8 @@ gemergt.
   Die Stufe-B-Probe bestand am 17.12. für beide Mandanten aus der Zweitkopie; ergänzende Prüfungen
   zu 31.4 bleiben offen. Details und Nachweisgrenzen stehen im
   [Laufprotokoll](./restore-probe-lauf-2026-12.md).
-- **Alarm bei fehlgeschlagenen Aufträgen (31.5):** erst nach dem Wechsel, vor den ersten echten Belegen.
-  Bis dahin täglich von Hand prüfen.
+- **Alarm bei fehlgeschlagenen Aufträgen (31.5):** nach dem Wechsel eingerichtet; Testzustellungen und Empfang
+  der Ausfall- und Restore-Meldungen bestätigt. Weitere Überwachungsnachweise bleiben vor echten Belegen offen.
 - **Fehlgeschlagener B-Deploy:** Eingänge bleiben zu, Korrektur über PR und neuen Deploy. Kein Rückbau auf A.
 - **Privater Mandant:** Fabian richtet das Konto selbst ein. Private Scans werden vorbereitet. Chat und
   Einbettungen dürfen ohne KI-Freigabe laufen. Die Stichprobe für Erfassungsvorschläge bewertet Fabian
@@ -107,7 +108,8 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
 4. **Stufe B und Mandanten – teilweise erfolgt.** Deploy und Anlage beider Mandanten sowie
    Aufnahme in die Sicherungsliste erfolgten am 16.12.; der dritte Deploy war am 17.12. erfolgreich.
    Beide Inhaber haben sich nach dem zweiten Deploy angemeldet und je einen Passkey eingerichtet.
-   Die Zustellung einer Auftragsalarm-Mail und weitere Betriebsnachweise bleiben offen.
+   Auftragsalarm-Testmails und Empfang der Ausfall- und Restore-Meldungen sind bestätigt; weitere Betriebsnachweise
+   bleiben offen.
    Keine erneute Anlage ausführen.
 
 5. **Verwaltungsclient und Mailversand – am 16.12. eingerichtet.**
@@ -121,7 +123,7 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
    [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 
 7. **Beide Mandanten und Betriebsnachweise vervollständigen.** Was/Wo:
-   verbleibende Alarmzustellung, Monitoring, interne Readiness und Netz-/Secret-Prüfung im geschützten
+   verbleibende Monitoring-Nachweise, interne Readiness und Netz-/Secret-Prüfung im geschützten
    Protokoll belegen; Sicherung und Tagesmanifeste sind wie oben festgehalten erfolgt. **Gelingt:**
    alle geforderten Betriebsnachweise liegen vor; kein prüfbarer Punkt bleibt offen. **Abbruch:**
    fehlender oder nicht prüfbarer Pflichtnachweis; nicht als bestanden markieren. Private Scan-
@@ -138,18 +140,13 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
    Betriebsnachweis. Details: [Mandantenprüfung](./mandant-pruefen.md),
    [Private Go-Checkliste](./privater-mandant-go.md).
 
-2. **Öffentliche Probe und Rauchtest ausführen.** Was/Wo: freigegebene Go-Probe und lesenden
-   Rauchtest gegen den tatsächlich ausgerollten Stand ausführen; nötigen API-Start nur bei
-   unabhängig nachgewiesenem Schreibschutz. **Gelingt:** beide Prüfungen erfolgreich und
-   Schreibschutz danach wieder bestätigt. **Abbruch:** Prüfungsfehler oder fehlender Schutz;
-   kein Go. Diese Prüfungen ersetzen weder interne Readiness noch andere Gates. Details:
+2. **Öffentliche Probe und Rauchtest.** Die Go-Probe und der Rauchtest wurden am 19.12. auf dem
+   Live-Stand vollständig bestanden. Sie ersetzen weder interne Readiness noch andere Gates. Details:
    [Go/No-go](./go-no-go-18-12.md), [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 
-3. **Go/No-go dokumentieren.** Was/Wo: Fabian prüft alle Pflichtnachweise und protokolliert den
-   Entscheid im geschützten Wechselprotokoll. **Gelingt:** ausdrücklich erteiltes Go für Stufe B
-   ohne echte Belege; echte Eingänge bleiben geschlossen. **Abbruch:** jeder fehlende,
-   widersprüchliche oder nicht erfolgreiche Pflichtnachweis bedeutet No-go; Fabian entscheidet
-   über Termin und Massnahmen. Details: [Go/No-go](./go-no-go-18-12.md),
+3. **Go/No-go dokumentiert.** Fabian erteilte am 18.12. das Go für Stufe B ohne echte Belege;
+   echte Eingänge bleiben bis zur gesonderten Freigabe geschlossen. Details:
+   [Go/No-go](./go-no-go-18-12.md),
    [Rückweg](./rueckweg-wechsel.md).
 
 ## Nicht Teil dieses Go / noch zu klären

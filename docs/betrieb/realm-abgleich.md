@@ -60,6 +60,6 @@ Der Realm und die Clients sind gemeinsam, separate Benutzerkonten und Mandantenw
 
 Eine Abweichung ist nicht automatisch ein Fehler: Insbesondere kann SMTP bewusst im Betrieb
 nachgerüstet worden sein, obwohl die Realm-Datei keine SMTP-Werte enthält. Freigegebenen
-Soll-Stand und dokumentierte Betriebsentscheide prüfen; ungeklärte Abweichungen vor dem Go
+Soll-Stand und dokumentierte Betriebsentscheide prüfen; ungeklärte Abweichungen vor der Freigabe echter Belege
 klären. Änderungen nur über ein separat freigegebenes Betriebsverfahren ausführen und danach
 den Abgleich wiederholen. Keine vertraulichen Werte in Ergebnisprotokolle übernehmen.
