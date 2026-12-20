@@ -59,6 +59,10 @@ When('ich auf 375 Pixeln ein Wissenspaket hochlade', async function () {
   await this.seite.getByRole('button', { name: 'Als Entwurf importieren' }).click();
 });
 
+Then('ist der Prüfbericht des Wissenspakets sichtbar', async function () {
+  await this.seite.getByRole('heading', { name: 'Prüfbericht' }).waitFor();
+});
+
 Then('sehe ich Importzähler und Seitenbefunde und kann Quellen ohne KI erneut prüfen', async function () {
   await this.seite.getByRole('heading', { name: 'Prüfbericht' }).waitFor();
   assert.deepEqual(await this.seite.locator('.anzahlen dd').allTextContents(), ['1', '2', '3', '4']);

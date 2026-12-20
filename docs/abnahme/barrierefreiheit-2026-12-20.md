@@ -24,14 +24,24 @@ Prüfung auf waagrechten Überlauf ersetzen keine manuelle Prüfung mit Hilfsmit
 Die Testhilfe wartet nach dem Wechsel zur mobilen Ansicht auf das Ende der Navigation.
 Es wurden keine Änderungen an der Oberfläche vorgenommen.
 
+## Ergänzung: weitere Seiten
+
+- Kontakte und Kontaktdetail, Importliste und Importvorschau, Zugriffsprotokoll,
+  Dokumentarten, Erfassung, Wissensindex, Wissensimportbericht und Stapeldetail wurden
+  als Inhaber bei 375 und 1280 Pixeln in hell und dunkel geprüft. Die gemeinsame
+  Prüfung fand weder axe-Befunde noch waagrechten Überlauf.
+- Die Prüfung lief mit dem Produktionsbuild und synthetischen API-Antworten. Der Build
+  wurde im Browser aus lokalen Dateien bereitgestellt; die Anmeldung und die APIs waren
+  Attrappen. Das Branding verwendete den Rückfall, da keine Branding-Antwort bereitstand.
+  Es wurden keine Änderungen an der Oberfläche vorgenommen.
+- Die Matrix ergänzt vorhandene Browser-Szenarien; zwei zusätzliche Szenarien prüfen
+  Kontakt- und Stapelansicht sowie Importliste und -vorschau. Nicht geprüft wurden
+  weitere Rollen und sämtliche Lade-, Fehler-, Dialog- und Bearbeitungszustände.
+
 ## Fehlende Abdeckung
 
-Für Kontakte und Kontaktdetail, Importe und Importdetail sowie das Zugriffsprotokoll ist in
-den bestehenden Browser-Szenarien keine entsprechende Axe-Prüfung erkennbar. Für die
-Dokumentarten gibt es Axe-Komponententests, aber keine entsprechende Browser-Matrix.
-Für die Anmelderückkehr, die Erfassung, den Wissensindex und das Wissenslog, den Wissensimport,
-die persönlichen Analysevorschläge und die Stapeldetails fehlt eine vollständige Matrix für
-beide Bildschirmgrössen und Farbschemata.
+Für die Anmelderückkehr, das Wissenslog und die persönlichen Analysevorschläge fehlt eine
+vollständige Matrix für beide Bildschirmgrössen und Farbschemata.
 
 Für weitere Seiten mit vorhandener Matrix sind nicht alle jeweils berechtigten Rollen in allen
 vier Ansichten geprüft, darunter die personalisierte Startseite, Mein Konto, Trennblätter,
