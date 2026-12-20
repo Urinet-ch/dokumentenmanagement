@@ -26,6 +26,44 @@ helfen ältere Images allein nicht gegen fehlerhafte Labels der aktuellen
 Compose-Datei; die Konfiguration muss über einen korrigierten Deploy behoben
 werden. Ein Datenbank-Restore ist ein separates Verfahren.
 
+## Geplanter Rückweg auf einen früheren Stand (SR-B12-11)
+
+Ein früherer Stand kommt nur in Frage, wenn er auf `main` liegt, sein
+CI-Nachweis für den verwendeten Workflow genügt und er mit dem tatsächlichen
+Datenbank- und Datenstand sowie der benötigten Konfiguration verträglich ist.
+Der aktuelle Workflow startet von Hand auf `main`; er bietet keine freie
+Commit-Auswahl. Ein geeigneter früherer, von `main` gestarteter Deploy-Lauf
+kann wie unten beschrieben vollständig wiederholt werden, sofern GitHub dies
+noch zulässt. Dabei gilt die Workflow-Datei des damaligen Commits, nicht die
+heutige. Alternativ wird ein Revert per PR auf `main` gebracht und der neue
+Stand regulär ausgeliefert.
+
+Vor einem geplanten Rückweg:
+
+1. Schreibvorgänge und laufende Arbeiten beurteilen und nötigenfalls anhalten;
+   eine vollständige, passende Sicherung und ihre Wiederherstellbarkeit nach
+   [Wiederherstellung](../wiederherstellung.md) nachweisen.
+2. Ausgeführte oder teilweise ausgeführte Migrationen und zwischenzeitlich
+   geschriebene Daten gegen die vorgesehene Vorversion prüfen. Bei unklarer
+   oder fehlender Verträglichkeit keinen alten Stand ausliefern; Korrektur nach
+   vorn oder ein separat geplantes Restore beurteilen.
+3. Die konkrete Kombination aus Ausgangsstand und Zielstand mit synthetischen
+   Daten vorproben, einschliesslich des Rückwegs; Umfang und nicht geprüfte
+   Punkte festhalten. Die [Vorprobe](./deploy-vorprobe-2026-12-17.md) zeigt
+   Beispiele, ist aber kein Nachweis für andere Stände.
+4. Ergebnis, Datenverlust-Risiko und Vorgehen Fabian vorlegen und seine
+   ausdrückliche Freigabe abwarten. Sicherung, Vorprobe und Freigabe sind
+   organisatorische Voraussetzungen; der Deploy-Workflow weist sie nicht
+   selbst nach.
+
+Ein Image-Rollback setzt weder bereits ausgeführte Datenbankänderungen noch
+spätere Schreibvorgänge zurück. Ein Restore ist ein eigenes Verfahren und
+kann Änderungen seit der Sicherung verlieren. Der automatische Rückfall des
+Workflows ist kein geplanter Rückweg: Er wird nur bei den im Workflow
+festgelegten Fehlerbedingungen versucht und ersetzt die obige Prüfung nicht.
+Ein konkreter produktiver Rückweg und seine Dauer bleiben bis zur jeweiligen
+Probe und Betriebsprüfung offen.
+
 Die tatsächliche Rollback-Dauer ist **nicht geprüft**. Das Skript begrenzt
 `compose up` auf 600 Sekunden; das ist keine Zusage für die gesamte Dauer:
 Sperrwartezeit und weitere Schritte kommen hinzu, und ein Timeout bedeutet
@@ -53,10 +91,10 @@ nicht unverändert in einen PR oder Kommentar kopieren.
 Der Server-Rollback setzt nur Images zurück, nicht die `compose.yml`. Nach
 einer Compose-Änderung kann die aktuelle Datei deshalb weiterhin einen Befehl
 oder Dienst verlangen, den das alte Image nicht kennt; dann scheitert auch
-der Server-Rollback. In diesem Fall den letzten erfolgreichen Deploy-Lauf
-auf `main` ermitteln, dessen Commit und Ergebnis prüfen und genau diesen Lauf
-erneut ausführen. So werden Image und Compose-Datei desselben erfolgreichen
-Stands wiederverwendet:
+der Server-Rollback. In diesem Fall einen geeigneten erfolgreichen, von `main` gestarteten Deploy-Lauf
+ermitteln und nach den obigen Voraussetzungen dessen Commit, Workflow, CI-Nachweis
+und Ergebnis prüfen. Nur nach Fabians Freigabe den ganzen Lauf erneut ausführen.
+So werden Images und Compose-Datei aus dem Commit dieses Laufs erneut bereitgestellt:
 
 ```sh
 gh run list --workflow infomaniak-deploy.yml --branch main --status success --limit 5
@@ -153,8 +191,10 @@ curl --fail --show-error --silent https://<ziel-adresse>/q/health/live
 ```
 
 Ein erfolgreicher Health-Aufruf allein beweist weder Anmeldung noch
-Datenbankintegrität. Bei Fehlern nicht von einem erfolgreichen Rollback
-ausgehen; die Prüfung der Anmeldung und weitere Diagnose erfolgen separat.
+Datenbankintegrität. Anmeldung, Lesen und Mandantenprüfung gemäss
+[Mandantenbereitschaft](./mandant-pruefen.md) und die fachlich betroffenen
+Funktionen separat prüfen; nicht prüfbare Punkte bleiben offen. Bei Fehlern
+nicht von einem erfolgreichen Rollback ausgehen.
 
 ## Rückfall vor «Wissen je Mandant freischalten» (Spec 04, Req 22)
 Der Rollback lässt die Datenbank stehen: die Spalte `public.mandant.wissen_freigeschaltet`
