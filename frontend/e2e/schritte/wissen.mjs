@@ -179,6 +179,10 @@ When('ich die Wissensoberfläche auf 375 Pixeln öffne', async function () {
   await this.seite.getByRole('heading', { name: 'Wissen', exact: true }).waitFor();
 });
 
+Then('zeigt der Wissensindex die synthetische Wissensseite', async function () {
+  await this.seite.getByRole('link', { name: zeile.titel }).waitFor();
+});
+
 async function pruefen(seite) {
   await pruefenUeberlauf(seite);
   assert.deepEqual(await axeBefunde(seite), []);

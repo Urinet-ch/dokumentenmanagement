@@ -2,6 +2,23 @@
 @spec-01 @browser @attrappe @barrierefreiheit-n6
 Funktionalität: Zentrale Seiten für alle Rollen prüfen
 
+  Szenario: Kontakt, Stapeldetail und Erfassung in allen Ansichten prüfen
+    Angenommen ein synthetischer Kontakt und ein synthetischer Stapel sind verfügbar
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich im Menü «Kontakte» wähle
+    Dann zeigt die Kontaktliste den synthetischen Kontakt
+    Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+    Wenn ich den synthetischen Kontakt öffne
+    Dann zeigt das Kontaktdetail die synthetischen Stammdaten
+    Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+    Wenn ich im Menü «Stapel» wähle
+    Und ich den synthetischen Stapel öffne
+    Dann zeigt das Stapeldetail das synthetische Protokoll
+    Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+    Wenn ich im Menü «Erfassen» wähle
+    Dann ist die Erfassungsseite sichtbar
+    Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+
   Szenariogrundriss: Zentrale Seiten bei beiden Bildschirmgrössen und Farbschemata für <rolle>
     Angenommen der Eingangskorb enthält:
       | titel         | art      |

@@ -7,6 +7,8 @@ Funktionalität: Wissensbasis auf schmalen Bildschirmen lesen
     Angenommen synthetische Wissensseiten sind für die Oberfläche verfügbar
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich die Wissensoberfläche auf 375 Pixeln öffne
+    Dann zeigt der Wissensindex die synthetische Wissensseite
+    Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
     Dann sind Index, Seite, Quellen und Log ohne horizontales Scrollen und ohne Sichtbefund bedienbar
     Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 

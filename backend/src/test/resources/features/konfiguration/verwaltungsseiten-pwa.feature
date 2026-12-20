@@ -29,6 +29,7 @@ Funktionalität: Verwaltungsseiten für Dokumentarten
   @req-7.3
   Szenario: Die Verwaltung zeigt einen Bereich, das Segment wechselt ihn
     Dann zeigt die Verwaltung nur den Bereich «Dokumentarten»
+    Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
     Wenn ich in der Verwaltung den Bereich «Versionen» wähle
     Dann zeigt die Verwaltung nur den Bereich «Versionen»
     Wenn ich in der Verwaltung den Bereich «Konfigurationsdatei» wähle
