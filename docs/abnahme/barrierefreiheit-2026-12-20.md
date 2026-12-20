@@ -65,3 +65,24 @@ Für weitere Seiten mit vorhandener Matrix sind nicht alle jeweils berechtigten 
 vier Ansichten geprüft, darunter die personalisierte Startseite, Mein Konto, Trennblätter,
 Stapel, Wissensseiten und Wissensentwürfe, Quellen, Vollständigkeit und Jahresexport.
 Unterschiedliche Lade-, Fehler- und Dialogzustände sind nicht vollständig erfasst.
+
+## Ergänzung: Tastatur und 320 Pixel
+
+- Bei 320 Pixeln wurden Dateiauswahl und Entfernen einer synthetischen Datei für
+  `inhaber`, `mitarbeiter` und `geschaeftsstelle` mit der Tastatur geprüft.
+  Für `inhaber` erfolgte dies in hell und dunkel, für die beiden anderen Rollen
+  im Standardschema.
+- Für `inhaber` wurden bei 320 Pixeln in hell und dunkel die Eingabefehler der
+  Benutzereinladung und der Wechsel zum Regelformular in der Dokumentartenverwaltung
+  geprüft. Die Prüfung umfasst erreichbare Bedienelemente, sichtbaren Fokus und bei
+  der Einladung die Zuordnung der Fehlermeldungen zu den beschrifteten Feldern.
+- Acht Szenarien mit 142 Schritten bestanden mit dem Produktionsbuild und
+  synthetischen API-Antworten ohne axe-Befund oder waagrechten Überlauf. Der Build
+  wurde ohne Server aus lokalen Dateien bereitgestellt; die Weiterleitung der
+  Anmeldeattrappe wurde für diesen Lauf vorübergehend angepasst. Die tatsächliche
+  Weiterleitung und die Darstellung mit echtem Branding sind damit nicht geprüft.
+  Ein früherer Lauf der Dateiauswahl endete einmal mit einer Zeitüberschreitung;
+  die Ursache ist nicht geklärt.
+- Eine Prüfung mit Screenreader fand nicht statt. Die oben genannten fehlenden
+  Rollen sowie Lade-, Fehler-, Dialog- und Bearbeitungszustände bleiben offen,
+  soweit sie durch diese Ergänzung nicht ausdrücklich abgedeckt sind.
