@@ -188,8 +188,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - **Entscheid Fabian 19.12.2026:** Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der
     wichtigsten Abwehr. Weitere Nachweise folgen nach dem Start bis 31.03.2027 zusammen mit 45.4. Der Massstab
     ersetzt weder die übrigen Voraussetzungen für 44.7 und 31.8 noch eine vollständige Abdeckung.
-  - Der Abgleich nach diesem Massstab ist noch offen; für 45 von 46 Fällen ist die wichtigste Abwehr nachgewiesen.
-    Der Stand je Kennung steht im Review-Bericht.
+  - Der Abgleich nach diesem Massstab ist noch offen; der Stand je Kennung steht im Review-Bericht.
   - Tests nach 5.2 in den Features bzw. JUnit-Tests der Spec, deren Anforderung sie belegen (mit deren `@spec-NN` und
     `@req-<x.y>`); KI-Fälle gegen WireMock, Läufe gegen Infomaniak nur mit synthetischen Belegen und von Hand.
   - Liste der Tests im Bericht; fehlschlagende Tests sind Befunde und werden nicht abgeschwächt.
@@ -277,8 +276,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 7.6, 8.2, 8.3_
   - _Abhängig von: 44.5, 44.6_
 
-- [ ] 44.8 MF-38 Umgebungsnachprüfung (Stufe nicht festgelegt) [Fabian] [Review]
-  - Deploy nur von `main` (#1617); Umgebungsnachprüfung vor dem Go für echte Belege offen.
+- [x] 44.8 MF-38 Umgebungsnachprüfung (Stufe nicht festgelegt) [Fabian] [Review]
+  - Lesend nachgeprüft am 20.12.2026 (Claude), bestanden: Umgebung `produktion` nur für Branch `main`,
+    keine Tags; alle Deploy-Secrets des Archivs in der Umgebung, keine auf Repo-Ebene. Der Deploy lief damit.
   - _Anforderungen: 5.2_
   - _Abhängig von: 43.11_
 

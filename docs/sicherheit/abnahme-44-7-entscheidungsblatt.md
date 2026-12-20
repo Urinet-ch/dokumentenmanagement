@@ -32,7 +32,8 @@ Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offe
 Umsetzung angenommen. SR-B3-08: weitere Nachweise bis 31.03.2027. SR-B14-03 und
 SR-B14-04: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
 Die Nachprüfung des Archivteils ist inzwischen bestanden; die Überwachung bleibt offen.
-MF-38: Deploy nur von `main` (#1617); Umgebungsnachprüfung offen.
+
+MF-38: Umgebungsnachprüfung am 20.12.2026 lesend durch Claude nachgeprüft, bestanden.
 
 ## Befundübersicht
 
@@ -167,7 +168,7 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
 - SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | angenommen bis zur Umsetzung nach dem Start (Fabian, 20.12.2026); Aufgabe 46.163 offen.
 - SR-B3-08 | Zuordnung der Laufzeittests | tief | weitere Nachweise bis 31.03.2027 offen (Aufgabe 46.161).
 - SR-B14-03 und SR-B14-04 | tief | Teil im Archiv bestanden, Überwachung nach dem Start offen (Aufgaben 46.164 und 46.165).
-- MF-38 | Umgebungsnachprüfung | Stufe nicht festgelegt | offen vor dem Go für echte Belege (Aufgabe 44.8); Deploy nur von `main` (#1617).
+- MF-38 | Umgebungsnachprüfung | Stufe nicht festgelegt | nachgeprüft am 20.12.2026 (Claude), bestanden (Aufgabe 44.8).
 - SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026).
 - SR-B13-03: angenommen bis zur ersten Löschung echter Daten; bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten (Fabian, 19.12.2026; Verfahrensentwurf PR #1291).
 - SR-B13-02 und SR-B13-05: am 15.12.2026 nachgeprüft; die befristeten Annahmen sind damit entfallen.

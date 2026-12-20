@@ -1,6 +1,11 @@
 # Deploy-Environment (SR-B12-03)
 
-**Status:** Angewendet am 13.12.2026 (`environment: produktion` im Deploy-Job); die 21 Environment-Secrets hat Fabian am 13.12.2026 eingetragen (Namen identisch mit den Repository-Secrets). Die Repository-Secrets bleiben bis zu einem erfolgreichen Deploy mit Environment bestehen und werden danach entfernt (Schritt 3).
+**Status:** Angewendet am 13.12.2026 (`environment: produktion` im Deploy-Job); die
+Environment-Secrets hatte Fabian am 13.12.2026 eingetragen. Die Repository-Secrets
+sollten bis zu einem erfolgreichen Deploy mit Environment bestehen bleiben.
+Lesende Nachprüfung am 20.12.2026 (Claude): `produktion` lässt nur den Branch `main` zu,
+keine Tags. Alle Deploy-Secrets des Archivs liegen in der Umgebung, auf Repo-Ebene keine mehr;
+der Deploy vom 20.12. lief damit. MF-38: nachgeprüft, bestanden.
 
 1. In den Repository-Einstellungen das Environment `produktion` anlegen. Die für den
    Deploy-Job verwendeten Secrets anhand des Workflows vollständig als Environment-Secrets
@@ -59,4 +64,4 @@ Ruleset-Details und deren Geltungsbereich bei Bedarf ebenfalls lesend abrufen.
 Die Ergebnisse mit den Soll-Regeln vergleichen; Verfügbarkeit und
 Berechtigungen berücksichtigen. Ein Fehler oder eine leere Antwort ist kein
 Nachweis einer wirksamen Regel. Abweichungen und nicht prüfbare Punkte bleiben
-offen; die Umgebungsnachprüfung MF-38 ist davon unabhängig noch ausstehend.
+offen; die Umgebungsnachprüfung MF-38 wurde davon unabhängig am 20.12.2026 bestanden.
