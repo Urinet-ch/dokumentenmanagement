@@ -86,6 +86,29 @@ docker_pfad_pruefen() {
     || fehler 'Docker kann das Arbeitsverzeichnis nicht einbinden. Gib den Ordner in Docker frei und starte erneut.'
 }
 
+images_pruefen() {
+  local images dienst image
+  images=$(compose config --format json | python3 -c '
+import json, sys
+services = json.load(sys.stdin)["services"]
+seen = set()
+for name in ["db", "minio"] + sorted(services):
+    image = services[name]["image"]
+    if image not in seen:
+        print(f"{name}\t{image}")
+        seen.add(image)
+') || fehler 'Die benötigten Images konnten nicht bestimmt werden.'
+  while IFS=$'\t' read -r dienst image; do
+    [[ -n $image ]] || fehler 'Ein benötigter Image-Name fehlt.'
+    if ! env -i HOME="$HOME" PATH="$PATH" docker image inspect "$image" >/dev/null 2>&1; then
+      case "$dienst" in
+        db|minio) fehler "Image fehlt: $image. Führe in der Anleitung «Images bereitstellen» den passenden docker-pull-Befehl aus." ;;
+        *) fehler "Image fehlt: $image. Führe in der Anleitung «Images bereitstellen» den Schritt «laden» mit den Image-Dateien aus oder erstelle die künstliche Sicherung erneut." ;;
+      esac
+    fi
+  done <<< "$images"
+}
+
 ressourcen_pruefen() {
   local art id ids wert
   for art in container volume network; do
@@ -144,7 +167,7 @@ dateien_entfernen() {
     restore_verzeichnisse_schreibbar "$arbeit/entschluesselt-probe" || fehler 'Schreibrechte im Übungsverzeichnis konnten nicht wiederhergestellt werden.'
     rm -rf -- "$arbeit/entschluesselt-probe"
   fi
-  rm -f -- "$arbeit/.restore-uebung" "$arbeit/.gestartet" \
+  rm -f -- "$arbeit/.DS_Store" "$arbeit/.restore-uebung" "$arbeit/.gestartet" \
     "$arbeit/.projekt" \
     "$arbeit/.vorbereitung-abgeschlossen" "$arbeit/.datenumfang" \
     "$arbeit/.eingespielt" "$arbeit/.quellstufe" "$arbeit/.manifest-pruefung" "$arbeit/.restore-test-tsa" \
@@ -165,23 +188,48 @@ abbruch_vorbereitung() {
 markierung_laden() {
   [[ -f $sperre/markierung && ! -L $sperre/markierung \
     && -f $sperre/arbeitsverzeichnis && ! -L $sperre/arbeitsverzeichnis \
-    && -f $sperre/projekt && ! -L $sperre/projekt \
-    && -f $arbeit/.projekt && ! -L $arbeit/.projekt ]] \
-    || fehler 'Das Arbeitsverzeichnis gehört nicht zu dieser Übung.'
+    && -f $sperre/projekt && ! -L $sperre/projekt ]] \
+    || fehler 'Die Übungssperre ist unvollständig oder das Arbeitsverzeichnis gehört nicht zu dieser Übung. Siehe «Unterbrochene Vorbereitung» in docs/betrieb/restore-uebung.md.'
   markierung=$(< "$sperre/markierung")
   [[ $markierung =~ ^[0-9a-f]{64}$ && $(< "$sperre/arbeitsverzeichnis") == "$arbeit" ]] \
     || fehler 'Die Übungsmarkierung ist ungültig.'
-  local sperrprojekt arbeitsprojekt
+  local sperrprojekt arbeitsprojekt arbeitsmarkierung
   sperrprojekt=$(< "$sperre/projekt")
-  arbeitsprojekt=$(< "$arbeit/.projekt")
-  [[ $sperrprojekt =~ ^[a-z0-9][a-z0-9_-]{0,62}$ \
-    && $sperrprojekt == "$arbeitsprojekt" ]] \
-    || fehler 'Der gespeicherte Projektname ist ungültig oder stimmt nicht überein.'
+  [[ $sperrprojekt =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]] \
+    || fehler 'Der gespeicherte Projektname ist ungültig.'
   [[ -z $projekt_angabe || $projekt_angabe == "$sperrprojekt" ]] \
     || fehler 'Der angegebene Projektname weicht von der Vorbereitung ab.'
   projekt=$sperrprojekt
+  arbeitsprojekt=
+  if [[ -f $arbeit/.projekt && ! -L $arbeit/.projekt ]]; then
+    arbeitsprojekt=$(< "$arbeit/.projekt")
+  elif [[ -e $arbeit/.projekt || -L $arbeit/.projekt ]]; then
+    fehler 'Der gespeicherte Projektname ist ungültig oder stimmt nicht überein.'
+  fi
+  if [[ $sperrprojekt == "$arbeitsprojekt" ]]; then
+    :
+  elif [[ $aktion == aufraeumen && $sperrprojekt == "$arbeitsprojekt"* ]]; then
+    [[ ! -e $arbeit || ( -d $arbeit && ! -L $arbeit ) ]] \
+      || fehler 'Das Arbeitsverzeichnis gehört nicht zu dieser Übung.'
+    unvollstaendige_vorbereitung=1
+    vor_projekt=1
+    if [[ -d $arbeit ]]; then
+      local eintrag
+      for eintrag in "$arbeit"/* "$arbeit"/.[!.]* "$arbeit"/..?*; do
+        [[ -e $eintrag || -L $eintrag ]] || continue
+        [[ $eintrag == "$arbeit/.restore-uebung" || $eintrag == "$arbeit/.DS_Store" \
+          || $eintrag == "$arbeit/.projekt" ]] \
+          || fehler "Unbekannte Datei im Arbeitsverzeichnis: $eintrag. Bitte prüfen und separat entfernen."
+      done
+    fi
+  else
+    fehler 'Das Arbeitsverzeichnis gehört nicht zu dieser Übung.'
+  fi
   if [[ -f $arbeit/.restore-uebung && ! -L $arbeit/.restore-uebung ]]; then
-    [[ $(< "$arbeit/.restore-uebung") == "$markierung" ]] || fehler 'Die Übungsmarkierung ist ungültig.'
+    arbeitsmarkierung=$(< "$arbeit/.restore-uebung")
+    [[ $arbeitsmarkierung == "$markierung" \
+      || ( ${vor_projekt:-0} == 1 && $markierung == "$arbeitsmarkierung"* ) ]] \
+      || fehler 'Die Übungsmarkierung ist ungültig.'
   elif [[ -e $arbeit/.restore-uebung || -L $arbeit/.restore-uebung ]]; then
     fehler 'Die Übungsmarkierung ist ungültig.'
   fi
@@ -278,7 +326,7 @@ case "$aktion" in
       command -v "$programm" >/dev/null || fehler "Voraussetzung fehlt: $programm."
     done
     openssl genpkey -algorithm Ed25519 -out /dev/null >/dev/null 2>&1 \
-      || fehler 'Das lokale OpenSSL unterstützt Ed25519 nicht. Installiere oder aktualisiere OpenSSL 3 und stelle es im PATH vor LibreSSL; danach erneut starten.'
+      || fehler $'Das lokale OpenSSL unterstützt Ed25519 nicht. Installiere Homebrew gemäss https://brew.sh/ und führe auf einem Mac mit Apple-Chip im Terminal aus:\n/opt/homebrew/bin/brew install openssl@3\nexport PATH="/opt/homebrew/opt/openssl@3/bin:$PATH"\nPrüfe mit «openssl version» (Ausgabe: OpenSSL 3...) und «openssl genpkey -algorithm Ed25519 -out /dev/null» (ohne Fehler). Starte im selben Terminal erneut. Für Intel-Macs siehe «OpenSSL 3 installieren und prüfen» in docs/betrieb/restore-uebung.md.'
     [[ $(uname -s) == Darwin ]] || fehler 'Die lokale Restore-Übung muss auf macOS ausgeführt werden.'
     kontext_pruefen
     mkdir -m 700 -- "$sperre" || fehler 'Eine andere Restore-Übung ist bereits reserviert.'
@@ -320,6 +368,7 @@ case "$aktion" in
     cp -- "$arbeit/entschluesselt-probe/$schluessel" "$arbeit/secrets/archiv_manifest_key"
     chmod 444 "$arbeit"/secrets/*
     konfiguration_pruefen
+    images_pruefen
     docker_pfad_pruefen
     printf '%s\n' "$quellstufe" > "$arbeit/.quellstufe"
     printf '%s\n' "$bytes" > "$arbeit/.datenumfang"
@@ -467,12 +516,30 @@ PY
       compose down --volumes --remove-orphans || fehler 'Das Übungsprojekt konnte nicht entfernt werden.'
     fi
     markierte_ressourcen_pruefen
+    if [[ -d $arbeit ]]; then
+      for eintrag in "$arbeit"/* "$arbeit"/.[!.]* "$arbeit"/..?*; do
+        [[ -e $eintrag || -L $eintrag ]] || continue
+        case "${eintrag##*/}" in
+          secrets|entschluesselt-probe|.DS_Store|.restore-uebung|.gestartet|.projekt|.vorbereitung-abgeschlossen|.datenumfang|.eingespielt|.quellstufe|.manifest-pruefung|.restore-test-tsa|.einspielen.log|.prueflauf-pruefung|.anmeldung-pruefung) ;;
+          *) fehler "Unbekannte Datei im Arbeitsverzeichnis: $eintrag. Bitte prüfen und separat entfernen." ;;
+        esac
+      done
+    fi
+    if [[ -d $arbeit/secrets && ! -L $arbeit/secrets ]]; then
+      for eintrag in "$arbeit"/secrets/* "$arbeit"/secrets/.[!.]* "$arbeit"/secrets/..?*; do
+        [[ -e $eintrag || -L $eintrag ]] || continue
+        case "${eintrag##*/}" in
+          postgres_password|archiv_db_owner|archiv_db_app|archiv_api_token_pepper|keycloak_db|keycloak_admin|keycloak_verwaltung_secret|namenssperre_salz|s3_app_zugang_id|s3_app_zugang_geheimnis|infomaniak_ai_token|archiv_manifest_public_key|archiv_manifest_key|tsa_test_ca) ;;
+          *) fehler "Unbekannte Datei im Arbeitsverzeichnis: $eintrag. Bitte prüfen und separat entfernen." ;;
+        esac
+      done
+    fi
     dateien_entfernen
+    [[ ! -d $arbeit ]] || rmdir -- "$arbeit"
     [[ ! -e $sperre/markierung ]] || rm -- "$sperre/markierung"
     [[ ! -e $sperre/arbeitsverzeichnis ]] || rm -- "$sperre/arbeitsverzeichnis"
     [[ ! -e $sperre/projekt ]] || rm -- "$sperre/projekt"
     rmdir -- "$sperre"
-    [[ ! -d $arbeit ]] || rmdir -- "$arbeit"
     printf 'Übungsdaten entfernt.\n'
     ;;
   *) aufruf >&2; exit 2 ;;
