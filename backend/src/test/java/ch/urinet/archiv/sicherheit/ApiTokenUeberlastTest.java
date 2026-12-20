@@ -8,6 +8,7 @@ import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,6 +67,9 @@ class ApiTokenUeberlastTest {
 
     @Inject
     MandantProvisionierung provisionierung;
+
+    @Inject
+    MeterRegistry registry;
 
     @BeforeEach
     void mandantAnlegen() {
@@ -127,6 +131,8 @@ class ApiTokenUeberlastTest {
         assertThat(ZaehlenderHasher.wartenBisEingetreten(10, TimeUnit.SECONDS)).isTrue();
         assertThat(ZaehlenderHasher.LAUFEND.get()).isEqualTo(PARALLELE_PRUEFUNGEN);
 
+        var zaehler = registry.get("archiv.anfragelimit.abgelehnt").tag("grund", "UEBERLASTET").counter();
+        double vorher = zaehler.count();
         long beginn = System.nanoTime();
         HttpResponse<String> abgewiesen = senden(anfrage("/api/v1/dokumente", ApiToken.neu(zufall).text())
                 .POST(HttpRequest.BodyPublishers.noBody()));
@@ -154,6 +160,7 @@ class ApiTokenUeberlastTest {
         assertThat(webseite.headers().firstValue("Content-Type")).contains("application/problem+json");
         assertThat(webseite.body()).contains("\"fehlercode\":\"UEBERLASTET\"");
         assertThat(ZaehlenderHasher.LAUFEND.get()).isEqualTo(PARALLELE_PRUEFUNGEN);
+        assertThat(zaehler.count()).isEqualTo(vorher + 3);
 
         ZaehlenderHasher.freigeben();
         for (CompletableFuture<HttpResponse<String>> antwort : belegt) {

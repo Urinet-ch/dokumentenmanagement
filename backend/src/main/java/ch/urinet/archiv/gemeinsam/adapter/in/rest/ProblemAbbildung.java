@@ -20,6 +20,7 @@ import io.quarkus.oidc.OIDCException;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.AuthenticationRedirectException;
 import io.quarkus.security.UnauthorizedException;
+import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.NotFoundException;
@@ -49,8 +50,12 @@ public class ProblemAbbildung {
         this.anfragelimit = anfragelimit;
     }
 
-    @ServerExceptionMapper
     public Response fachFehler(FachFehler fehler) {
+        return fachFehler(fehler, null);
+    }
+
+    @ServerExceptionMapper
+    public Response fachFehler(FachFehler fehler, RoutingContext kontext) {
         if (fehler instanceof WissensquelleUngueltig wissensquelle) {
             return builder(ProblemAntwort.mitErweiterung(fehler.code(), "grund", wissensquelle.grund().name())).build();
         }
@@ -80,9 +85,12 @@ public class ProblemAbbildung {
             return builder(ProblemAntwort.mitErweiterung(fehler.code(), "felder", fehlen.felder())).build();
         }
         if (fehler instanceof ZuVieleAnfragen zuViele) {
-            anfragelimit.abgelehnt(zuViele.grund());
+            anfragelimit.abgelehnt(zuViele.grund(), kontext);
             return builder(ProblemAntwort.mitErweiterung(fehler.code(), "grund", zuViele.grund().name()))
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(zuViele.wartezeitSekunden())).build();
+        }
+        if (fehler.code() == Fehlercode.UEBERLASTET) {
+            anfragelimit.ueberlastet(kontext);
         }
         Response.ResponseBuilder antwort = builder(ProblemAntwort.fuer(fehler.code()));
         if (fehler instanceof StepUpNoetig stepUp) {

@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.protokoll.application.ProtokollFehlerMelder;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
@@ -13,6 +14,7 @@ import java.util.UUID;
 
 /** Zählt fehlgeschlagene Zugriffsprotokolleinträge und schreibt eine korrelierbare Diagnose. */
 @ApplicationScoped
+@Startup
 public class MicrometerProtokollFehlerMelder implements ProtokollFehlerMelder {
 
     static final String METRIK = "archiv.verweigerung.nicht.protokolliert";

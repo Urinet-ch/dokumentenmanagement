@@ -8,6 +8,7 @@ import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -41,6 +42,9 @@ class UploadKontingentRouteTest {
     @Inject
     ApiTokenVerwaltung tokens;
 
+    @Inject
+    MeterRegistry registry;
+
     @BeforeEach
     void mandantSicherstellen() {
         for (String mandant : new String[]{"urinet", "vhf-gsk"}) {
@@ -60,13 +64,13 @@ class UploadKontingentRouteTest {
         String benutzer = Testanmeldung.token("inhaber-urinet");
 
         akzeptiereUploads(importToken, 12, 202);
-        begrenzt(upload(importToken));
+        begrenzt(importToken);
         akzeptiereUploads(andererMandant, 12, 202);
-        begrenzt(upload(andererMandant));
+        begrenzt(andererMandant);
         akzeptiereUploads(generator, 10, 403);
-        begrenzt(upload(generator));
+        begrenzt(generator);
         akzeptiereUploads(benutzer, 10, 202);
-        begrenzt(upload(benutzer));
+        begrenzt(benutzer);
     }
 
     private static void akzeptiereUploads(String token, int anzahl, int status) {
@@ -76,10 +80,14 @@ class UploadKontingentRouteTest {
         }
     }
 
-    private static void begrenzt(io.restassured.response.Response antwort) {
+    private void begrenzt(String token) {
+        var zaehler = registry.get("archiv.anfragelimit.abgelehnt").tag("grund", "UPLOADS").counter();
+        double vorher = zaehler.count();
+        var antwort = upload(token);
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(429);
         assertThat(antwort.header("Retry-After")).isNotBlank();
         assertThat(antwort.jsonPath().getString("grund")).isEqualTo("UPLOADS");
+        assertThat(zaehler.count()).isEqualTo(vorher + 1);
     }
 
     private static io.restassured.response.Response upload(String token) {

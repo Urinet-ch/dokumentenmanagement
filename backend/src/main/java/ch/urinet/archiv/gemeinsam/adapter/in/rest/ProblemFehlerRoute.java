@@ -80,11 +80,14 @@ public class ProblemFehlerRoute {
 
     private final Optional<MemorySize> grenze;
     private final MemorySize grenzeOhneUpload;
+    private final AnfragelimitEreignisMelder anfragelimit;
 
     public ProblemFehlerRoute(@ConfigProperty(name = "quarkus.http.limits.max-body-size") Optional<MemorySize> grenze,
-                              @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenzeOhneUpload) {
+                              @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenzeOhneUpload,
+                              AnfragelimitEreignisMelder anfragelimit) {
         this.grenze = grenze;
         this.grenzeOhneUpload = grenzeOhneUpload;
+        this.anfragelimit = anfragelimit;
     }
 
     void einrichten(@Observes Router router) {
@@ -158,12 +161,14 @@ public class ProblemFehlerRoute {
         }
         ZuVieleAnfragen zuViele = zuViele(kontext.failure());
         if (zuViele != null) {
+            anfragelimit.abgelehnt(zuViele.grund(), kontext);
             kontext.response().putHeader("Retry-After", Long.toString(zuViele.wartezeitSekunden()));
             senden(kontext, ProblemAntwort.mitErweiterung(Fehlercode.ZU_VIELE_ANFRAGEN, "grund",
                     zuViele.grund().name()), false);
             return;
         }
         if (kontext.failure() instanceof FachFehler fehler && fehler.code() == Fehlercode.UEBERLASTET) {
+            anfragelimit.ueberlastet(kontext);
             kontext.response().putHeader("Retry-After", NOCHMALS_NACH_SEKUNDEN);
             senden(kontext, ProblemAntwort.fuer(Fehlercode.UEBERLASTET), false);
             return;
