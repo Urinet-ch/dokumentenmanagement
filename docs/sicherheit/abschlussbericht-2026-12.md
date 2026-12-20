@@ -217,7 +217,7 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B14-05 | Protokollierung der Protokolleinsicht | Hinweis | offen |
 | SR-B14-06 | Löschweg und Auskunft für Personendaten im Protokoll | Hinweis | offen |
 | SR-B14-07 | Aufbewahrung der Container-Logs | Hinweis | offen |
-| SR-B14-08 | Durchsetzung wertefreier Meldungen | Hinweis | offen |
+| SR-B14-08 | Durchsetzung wertefreier Meldungen | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B14-09 | Konfigurationsänderungen im Protokoll | Hinweis | offen |
 
 ## ASVS-Abdeckung
