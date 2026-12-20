@@ -820,7 +820,7 @@ class AuftragArbeiterTest {
         AuftragArbeiter worker = arbeiter(schlange, 1);
         long id = einreihen("urinet", TestHandler.HAENGT);
         starten(worker, 1);
-        Thread.sleep(300);
+        assertThat(TestHandler.aufStartWarten()).isTrue();
 
         worker.herunterfahren();
         warten();
@@ -841,7 +841,7 @@ class AuftragArbeiterTest {
         AuftragArbeiter worker = arbeiter(schlange, 1);
         long id = einreihen("urinet", TestHandler.SCHLUCKT);
         starten(worker, 1);
-        Thread.sleep(300);
+        assertThat(TestHandler.aufStartWarten()).isTrue();
 
         worker.herunterfahren();
         warten();
@@ -914,7 +914,7 @@ class AuftragArbeiterTest {
         arbeiter.add(worker);
         long id = einreihen("urinet", TestHandler.STUR);
         starten(worker, 1);
-        Thread.sleep(300);
+        assertThat(TestHandler.aufStartWarten()).isTrue();
 
         worker.herunterfahren();
 
