@@ -30,3 +30,33 @@ Anschliessend `environment: produktion` im Job `deploy` über einen PR entfernen
 Umgebungsregel «nur main» bleibt bestehen. Das Environment erst entfernen, wenn keine
 Jobs es mehr benötigen; Secret-Werte bleiben dabei ausserhalb des Repositories und der
 Protokolle.
+
+## Soll-Regeln und lesende Prüfung (SR-B12-10)
+
+Für `main` gilt: Änderungen kommen per Pull Request mit grüner CI einschliesslich
+Secret-Scan; gemergt wird nur per Squash. Direkte Änderungen, erzwungenes
+Überschreiben und Löschen des Branches sollen ausgeschlossen sein. Die
+unabhängige Freigabe ist gemäss dem dokumentierten Entscheid nicht vorausgesetzt
+([Entscheidungsblatt](../sicherheit/abnahme-44-7-entscheidungsblatt.md)).
+
+Für `produktion` ist ausschliesslich der Branch `main` zugelassen, keine Tags.
+Der Deploy wird seit #1617 von Hand auf `main` gestartet; der Workflow prüft
+zusätzlich den Commit und den CI-Nachweis. Allfällige Freigaberegeln der
+Umgebung sind nach Verfügbarkeit und den geltenden Entscheiden zu prüfen.
+
+Fabian prüft den **Ist-Stand**, einschliesslich aktiver Rulesets, klassischem
+Branch-Schutz, Ausnahmen und Umgebungsregeln, lesend mit:
+
+```sh
+gh api 'repos/Urinet-ch/dokumentenmanagement/rules/branches/main'
+gh api 'repos/Urinet-ch/dokumentenmanagement/branches/main/protection'
+gh api 'repos/Urinet-ch/dokumentenmanagement/rulesets?includes_parents=true'
+gh api 'repos/Urinet-ch/dokumentenmanagement/environments/produktion'
+gh api 'repos/Urinet-ch/dokumentenmanagement/environments/produktion/deployment-branch-policies'
+```
+
+Ruleset-Details und deren Geltungsbereich bei Bedarf ebenfalls lesend abrufen.
+Die Ergebnisse mit den Soll-Regeln vergleichen; Verfügbarkeit und
+Berechtigungen berücksichtigen. Ein Fehler oder eine leere Antwort ist kein
+Nachweis einer wirksamen Regel. Abweichungen und nicht prüfbare Punkte bleiben
+offen; die Umgebungsnachprüfung MF-38 ist davon unabhängig noch ausstehend.
