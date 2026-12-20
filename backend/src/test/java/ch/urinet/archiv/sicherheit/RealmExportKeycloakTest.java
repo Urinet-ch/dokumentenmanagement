@@ -232,6 +232,41 @@ class RealmExportKeycloakTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-2.1")
+    void pwaAnmeldungPrueftUrsprungUndSchema() throws Exception {
+        URI erlaubt = URI.create(ExportKeycloak.PWA_TEST_URL);
+        URI andererUrsprung = new URI(erlaubt.getScheme(), null, erlaubt.getHost(),
+                erlaubt.getPort() + 1, "/rueckruf", null, null);
+        String anderesSchema = erlaubt.getScheme().equals("http") ? "https" : "http";
+        URI anderesProtokoll = new URI(anderesSchema, null, erlaubt.getHost(),
+                erlaubt.getPort(), "/rueckruf", null, null);
+        assertThat(new PwaBrowser(erlaubt + "/rueckruf").scopeAnfordern("openid").statusCode()).isEqualTo(200);
+        for (URI adresse : List.of(andererUrsprung, anderesProtokoll)) {
+            HttpResponse<String> antwort = new PwaBrowser(adresse.toString()).scopeAnfordern("openid");
+            assertThat(antwort.statusCode()).isEqualTo(400);
+            assertThat(antwort.body()).contains("data-page-id=\"login-error\"");
+            assertThat(antwort.headers().firstValue("location")).isEmpty();
+        }
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-2.1")
+    void ungueltigeAnmeldungenZeigenDieselbeRueckmeldung() throws Exception {
+        HttpResponse<String> bekannt = new PwaBrowser(pwaRueckruf())
+                .nurPasswort("mit-totp-2", "Falsches-Probe-Passwort");
+        HttpResponse<String> unbekannt = new PwaBrowser(pwaRueckruf())
+                .nurPasswort("unbekannt-" + UUID.randomUUID(), "Falsches-Probe-Passwort");
+        for (HttpResponse<String> antwort : List.of(bekannt, unbekannt)) {
+            assertThat(antwort.statusCode()).isEqualTo(200);
+            assertThat(antwort.body()).contains("Ungültiger Benutzername oder Passwort.")
+                    .doesNotContain("name=\"otp\"");
+            assertThat(antwort.headers().firstValue("location")).isEmpty();
+        }
+    }
+
+    @Test
     @Order(1)
     void positivkontrolleMitEingebautemDirectGrant() {
         String eingebaut = null;
@@ -827,6 +862,10 @@ class RealmExportKeycloakTest {
 
         /** Nur der erste Schritt im Browser-Flow: Benutzername und Passwort; liefert die Antwort danach. */
         private HttpResponse<String> nurPasswort(String benutzer) throws Exception {
+            return nurPasswort(benutzer, PASSWORT);
+        }
+
+        private HttpResponse<String> nurPasswort(String benutzer, String passwort) throws Exception {
             String url = realmUrl() + "/protocol/openid-connect/auth?client_id=archiv-pwa&response_type=code"
                     + "&scope=openid&redirect_uri=" + enc(rueckruf) + "&code_challenge_method=S256&code_challenge="
                     + enc(Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256")
@@ -834,7 +873,7 @@ class RealmExportKeycloakTest {
                     + "&state=" + enc(UUID.randomUUID().toString());
             HttpResponse<String> antwort = senden(HttpRequest.newBuilder(URI.create(url)).GET());
             assertThat(antwort.statusCode()).isEqualTo(200);
-            return absenden(antwort, "password", Map.of("username", benutzer, "password", PASSWORT));
+            return absenden(antwort, "password", Map.of("username", benutzer, "password", passwort));
         }
 
         private HttpResponse<String> absenden(HttpResponse<String> seite, String feld, Map<String, String> werte)
