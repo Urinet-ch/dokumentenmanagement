@@ -267,6 +267,7 @@ When('ich sende eine synthetische Benutzereinladung', async function () {
         .fill(wert);
     }
     await this.seite.locator('#einladung-rolle').selectOption('mitarbeiter');
+    await pruefen(this, 'einladung-ausgefuellt');
     await this.seite.getByRole('button', { name: 'Einladung senden' }).click();
 });
 
