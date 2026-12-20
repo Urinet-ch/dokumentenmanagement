@@ -336,7 +336,7 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **D** Rotes `main` blockiert Deploy.
 - **E** Direkter Push auf `main`, Workflow mit zu breiten Rechten (MF-40, MF-41).
 - Vorhanden: Actions per Commit-SHA, `permissions` je Workflow, Secret-Scan mit gitleaks, `pre-push`-Hook, Regeln in
-  `CLAUDE.md` zu Merge-Rechten; kein technischer Branch-Schutz (tech.md).
+  `CLAUDE.md` zu Merge-Rechten; technische Branch-Regel für `main` (lesend geprüft am 20.12.2026).
 
 ### G15 Archiv und CI → Logs, Issues, Alarme
 - **S** Gefälschte Alarm-Mail (ausserhalb des Archivs).
@@ -402,7 +402,7 @@ diese); «Prüfliste» heisst, nur im Betrieb prüfbar (Requirement 6).
 | MF-38 | Präparierter Text in Issue, PR, Kommentar oder Datei des öffentlichen Repos bringt einen Agenten zu Merge, Secret-Ausgabe oder Workflow-Änderung | A7 | G14 | B12 | Prüfung der Arbeitsweise |
 | MF-39 | Bösartige Abhängigkeit, Action oder Basis-Image gelangt über Dependabot- oder Agenten-PR auf `main` und per Deploy auf die VPS | A7 | G13, G14 | B12 | automatische Analyse (Req 4) |
 | MF-40 | Workflow mit zu breiten Rechten oder Auslöser für Fremd-PRs gibt Secrets frei; Deploy-Schlüssel erlaubt mehr als den Deploy-Befehl | A7 | G13, G14 | B12 | Prüfliste |
-| MF-41 | Push auf `main` ohne PR und CI (kein technischer Branch-Schutz) | A7 | G14 | B12 | Prüfliste |
+| MF-41 | Branch-Regel | A7 | G14 | B12 | Prüfliste |
 | MF-42 | Runner oder Zweitkopie sieht Klartext; Sicherung mit dem Tagesschlüssel gelöscht; Probe-Schlüssel über die sudo-Regel missbraucht | A6, A7 | G13 | B13 | Prüfliste |
 | MF-43 | Inhalte, Beträge, Personendaten oder Fragen in Logs, CI-Ausgaben, Issues oder Alarmen; Problem Details mit Stacktrace oder SQL; fehlender Alarm | A1, A7 | G1, G15 | B14 | Test |
 | MF-44 | Lokales Werkzeug liest Token mit falschen Rechten, prüft TLS nicht oder schreibt Ausgaben ins Repo | A4 | G4 | B15 | Test |
