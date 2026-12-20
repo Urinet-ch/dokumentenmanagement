@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 @ApplicationScoped
 public class SteuerMappeVerwaltung {
@@ -61,32 +62,41 @@ public class SteuerMappeVerwaltung {
 
     @Transactional
     public SteuerMappe status(Benutzer benutzer, int steuerjahr, UUID id) {
-        pruefen(benutzer, steuerjahr);
-        SteuerMappe mappe = repository.laden(id).filter(m -> m.steuerjahr() == steuerjahr)
-                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
-        if (mappe.status() == SteuerMappeStatus.FERTIG) {
-            quellenPruefen(mappe);
-        }
-        return mappe;
+        rollePruefen(benutzer);
+        return sichtbarerAbruf(() -> {
+            pruefen(benutzer, steuerjahr);
+            SteuerMappe mappe = repository.laden(id).filter(m -> m.steuerjahr() == steuerjahr)
+                    .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+            if (mappe.status() == SteuerMappeStatus.FERTIG) {
+                quellenPruefen(mappe);
+            }
+            return mappe;
+        });
     }
 
     @Transactional
     public SteuerMappe status(Benutzer benutzer, UUID id) {
         rollePruefen(benutzer);
-        SteuerMappe mappe = repository.laden(id)
-                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
-        try {
+        return sichtbarerAbruf(() -> {
+            SteuerMappe mappe = repository.laden(id)
+                    .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
             pruefen(benutzer, mappe.steuerjahr());
             if (mappe.status() == SteuerMappeStatus.FERTIG) {
                 quellenPruefen(mappe);
             }
+            return mappe;
+        });
+    }
+
+    private <T> T sichtbarerAbruf(Supplier<T> abruf) {
+        try {
+            return abruf.get();
         } catch (FachFehler fehler) {
             if (fehler.code() == Fehlercode.NICHT_ERLAUBT) {
                 throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
             }
             throw fehler;
         }
-        return mappe;
     }
 
     public void rollePruefen(Benutzer benutzer) {
@@ -98,15 +108,18 @@ public class SteuerMappeVerwaltung {
 
     @Transactional
     public Download download(Benutzer benutzer, int steuerjahr, UUID id) {
-        pruefen(benutzer, steuerjahr);
-        SteuerMappe mappe = repository.laden(id).filter(m -> m.steuerjahr() == steuerjahr)
-                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
-        if (!mappe.herunterladbar(uhr.instant())) {
-            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
-        }
-        List<SteuerMappeRepository.Quelle> quellen = quellenPruefen(mappe);
-        return new Download(mappe.schluessel().orElseThrow(), mappe.versionId().orElseThrow(), mappe.sha256().orElseThrow(),
-                mappe.groesse().orElseThrow(), quellen);
+        rollePruefen(benutzer);
+        return sichtbarerAbruf(() -> {
+            pruefen(benutzer, steuerjahr);
+            SteuerMappe mappe = repository.laden(id).filter(m -> m.steuerjahr() == steuerjahr)
+                    .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+            if (!mappe.herunterladbar(uhr.instant())) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+            }
+            List<SteuerMappeRepository.Quelle> quellen = quellenPruefen(mappe);
+            return new Download(mappe.schluessel().orElseThrow(), mappe.versionId().orElseThrow(),
+                    mappe.sha256().orElseThrow(), mappe.groesse().orElseThrow(), quellen);
+        });
     }
 
     private List<SteuerMappeRepository.Quelle> quellenPruefen(SteuerMappe mappe) {

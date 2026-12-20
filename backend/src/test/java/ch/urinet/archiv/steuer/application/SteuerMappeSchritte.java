@@ -207,7 +207,7 @@ public class SteuerMappeSchritte {
     @Dann("werden alle Mappe-Zugriffe mit VERWEIGERT abgewiesen")
     public void mappeZugriffeVerweigert() throws SQLException {
         assertThat(treuhaenderMappeAntworten).hasSize(4);
-        assertThat(treuhaenderMappeAntworten.stream().map(Response::statusCode)).containsExactly(403, 403, 404, 403);
+        assertThat(treuhaenderMappeAntworten.stream().map(Response::statusCode)).containsExactly(403, 404, 404, 404);
         treuhaenderMappeAntworten.forEach(antwort -> {
             assertThat(antwort.asString()).doesNotContain(mappeId.toString(), "Synthetischer Partner",
                     "Synthetische Kategorie", "1.00");
@@ -216,6 +216,12 @@ public class SteuerMappeSchritte {
         Response unbekannt = given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
                 .when().get("/api/v1/steuer-mappen/" + UUID.randomUUID());
         assertNichtGefundenWieUnbekannt(treuhaenderMappeAntworten.get(2), unbekannt, mappeId);
+        UUID unbekannteId = UUID.randomUUID();
+        Response unbekannterStatus = status("treuhaender-urinet", unbekannteId, steuerjahr);
+        Response unbekannterDownload = given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
+                .when().get(downloadPfad(unbekannteId, steuerjahr));
+        assertNichtGefundenWieUnbekannt(treuhaenderMappeAntworten.get(1), unbekannterStatus, mappeId);
+        assertNichtGefundenWieUnbekannt(treuhaenderMappeAntworten.get(3), unbekannterDownload, mappeId);
     }
 
     private void jahresfreigabeErteilen() {
@@ -751,7 +757,9 @@ public class SteuerMappeSchritte {
 
     @Dann("wird die Mappe für den Treuhänder ohne PDF verweigert")
     public void treuhaenderDownloadVerweigert() {
-        assertThat(antwort.statusCode()).isEqualTo(403);
+        Response unbekannt = given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
+                .when().get(downloadPfad(UUID.randomUUID(), steuerjahr));
+        assertNichtGefundenWieUnbekannt(antwort, unbekannt, mappeId);
         assertThat(antwort.getContentType()).doesNotContain("application/pdf");
         assertThat(antwort.asString()).doesNotContain("Synthetischer Partner", "Synthetische Kategorie", "1.00");
     }
@@ -761,13 +769,15 @@ public class SteuerMappeSchritte {
         String token = Testanmeldung.token("treuhaender-urinet");
         List<Response> statusAntworten = List.of(status("treuhaender-urinet", mappeId, steuerjahr),
                 given().auth().oauth2(token).when().get("/api/v1/steuer-mappen/" + mappeId));
-        assertThat(statusAntworten.stream().map(Response::statusCode)).containsExactly(403, 404);
+        assertThat(statusAntworten.stream().map(Response::statusCode)).containsExactly(404, 404);
         for (Response status : statusAntworten) {
             assertThat(status.asString()).doesNotContain("anzahlDokumente", "fortschrittDokumente", "seiten", "groesse");
         }
         Response unbekannt = given().auth().oauth2(token)
                 .when().get("/api/v1/steuer-mappen/" + UUID.randomUUID());
         assertNichtGefundenWieUnbekannt(statusAntworten.get(1), unbekannt, mappeId);
+        assertNichtGefundenWieUnbekannt(statusAntworten.get(0),
+                status("treuhaender-urinet", UUID.randomUUID(), steuerjahr), mappeId);
     }
 
     @Wenn("der Inhaber die fertige Mappe herunterlädt")
@@ -814,8 +824,14 @@ public class SteuerMappeSchritte {
                 assertThat(a34Verweigerungen(mandant, rolle) - vorher).isEqualTo(1);
             }
             given().auth().oauth2(token).when().post(pfad).then().statusCode(403);
-            given().auth().oauth2(token).when().get(pfad + "/" + mappeId).then().statusCode(403);
-            given().auth().oauth2(token).when().get(downloadPfad(mappeId, steuerjahr)).then().statusCode(403);
+            for (String endung : List.of("", "/download")) {
+                Response bekannt = given().auth().oauth2(token).when().get(pfad + "/" + mappeId + endung);
+                Response unbekannteMappe = given().auth().oauth2(token)
+                        .when().get(pfad + "/" + UUID.randomUUID() + endung);
+                assertThat(bekannt.statusCode()).isEqualTo(403);
+                assertThat(unbekannteMappe.statusCode()).isEqualTo(403);
+                assertThat(problem(bekannt)).isEqualTo(problem(unbekannteMappe));
+            }
         }
     }
 

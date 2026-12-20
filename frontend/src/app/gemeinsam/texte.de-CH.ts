@@ -2072,14 +2072,15 @@ export const TEXTE = {
   export: {
     titel: 'Jahresexport',
     einleitung:
-      'Alle Belege eines Geschäftsjahres werden als ZIP bereitgestellt. Nach der Fertigstellung erhalten Sie eine E-Mail; der Download ist 24 Stunden lang verfügbar.',
+      'Alle Belege eines Geschäftsjahres werden als ZIP bereitgestellt. Ist eine Meldeadresse für den Mandanten eingerichtet, wird sie per E-Mail benachrichtigt. Der Download ist 24 Stunden lang verfügbar.',
     anfordernTitel: 'Export anfordern',
     jahr: 'Geschäftsjahr',
     jahrHinweis: 'Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.',
     steuerjahrHinweis:
       'Treuhänder wählen im Privatmandanten das Steuerjahr vom 01.01. bis 31.12. Der Export enthält sichtbare Dokumente mit bestätigter Markierung für dieses Steuerjahr.',
     anfordern: 'Export starten',
-    angefordert: 'Der Export ist angefordert. Sie erhalten eine E-Mail, sobald er bereit ist.',
+    angefordert:
+      'Der Export ist angefordert. Ist eine Meldeadresse für den Mandanten eingerichtet, wird sie per E-Mail benachrichtigt, sobald der Export bereit ist.',
     liste: 'Exporte',
     laden: 'Exporte werden geladen …',
     keine: 'Noch keine Exporte.',

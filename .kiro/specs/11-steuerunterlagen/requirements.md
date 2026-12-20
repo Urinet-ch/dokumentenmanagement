@@ -244,8 +244,8 @@ zugehörigen Belege geordnet vorliegen.
    Ausgabe SOLL das Archiv die Erstellung kontrolliert abbrechen und handlungsorientiert melden.
    Nachweis: JUnit (Grenzen und Fehlerpfad).
 5. Das Archiv SOLL die fertige Mappe nur für berechtigte Benutzer bereitstellen, deren Berechtigung
-   bei jeder Statusabfrage und beim Download erneut geprüft wird. Bei der Statusabfrage anhand der
-   Mappen-ID erhalten Rollen ohne Mappenrecht 403, sonst ergibt eine nicht sichtbare oder unbekannte
+   bei jeder Statusabfrage und beim Download erneut geprüft wird. Bei Statusabfragen und beim
+   Download erhalten Rollen ohne Mappenrecht 403, sonst ergibt eine nicht sichtbare oder unbekannte
    Mappe 404. Nachweis: Cucumber (`@req-6.5`,
    Mandanten- und Rollenwechsel).
 

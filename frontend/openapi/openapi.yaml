@@ -10727,9 +10727,9 @@ paths:
             application/json:
               schema: {}
         "403":
-          description: Keine Berechtigung oder eine Quelle nicht sichtbar
+          description: Rolle nicht berechtigt
         "404":
-          description: Mappe nicht gefunden
+          description: Mappe nicht gefunden oder nicht sichtbar
         "401":
           description: Not Authorized
       security:
@@ -10761,9 +10761,9 @@ paths:
           content:
             application/pdf: {}
         "403":
-          description: Keine Berechtigung oder eine Quelle nicht sichtbar
+          description: Rolle nicht berechtigt
         "404":
-          description: Mappe nicht gefunden oder abgelaufen
+          description: "Mappe nicht gefunden, nicht sichtbar oder abgelaufen"
         "401":
           description: Not Authorized
       security:

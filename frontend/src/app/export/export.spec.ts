@@ -159,6 +159,10 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     await fixture.whenStable();
     expect(service.apiV1ExportePost).toHaveBeenCalledWith({ geschaeftsjahr: 2024 });
     expect(element.textContent).toContain(TEXTE.export.angefordert);
+    expect(element.querySelector('[role=status]')!.textContent).toContain(
+      'Ist eine Meldeadresse für den Mandanten eingerichtet',
+    );
+    expect(element.textContent).not.toContain('Sie erhalten eine E-Mail');
     expect(element.textContent).toContain(TEXTE.export.status['OFFEN']);
   });
 
