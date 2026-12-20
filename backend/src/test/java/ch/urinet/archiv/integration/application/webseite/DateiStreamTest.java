@@ -17,6 +17,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -482,6 +484,28 @@ class DateiStreamTest {
         lauf.abbrechen();
 
         assertThat(quelle.abgebrochen).isTrue();
+        assertThat(plaetze.belegt()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"html", "svg", "jpg"})
+    void lesestreamVerlangtPdfVorDemSpeicherzugriff(String endung) {
+        UUID id = UUID.randomUUID();
+        var ziel = new WebseiteDatei.Stream(new DokumentDatei.Dateiort(Ablageort.values()[0],
+                DateiSchluessel.original(2026, id, 1, endung), "v1"));
+        WebseiteDatei datei = new WebseiteDatei(null, null, null) {
+            @Override
+            public Ziel vorbereiten(MandantCode mandant, Lesezugriff zugriff, UUID dokument,
+                                    Optional<String> benutzer, Optional<IpAdresse> ip) {
+                return ziel;
+            }
+        };
+        DateiAuslieferung auslieferung = new DateiAuslieferung(datei, null, plaetze, null, LANG, LANG);
+
+        assertThatThrownBy(() -> auslieferung.ausliefern(new MandantCode("urinet"),
+                new Lesezugriff("w", Zugriffsstufe.values()[0], Zugriffsstufe.values()[0], Optional.empty()),
+                id, Optional.empty(), Optional.empty(), () -> { }))
+                .isInstanceOf(IllegalStateException.class);
         assertThat(plaetze.belegt()).isZero();
     }
 
