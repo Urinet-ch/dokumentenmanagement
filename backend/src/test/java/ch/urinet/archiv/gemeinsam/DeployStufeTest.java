@@ -47,10 +47,11 @@ class DeployStufeTest {
 
     private static final Path COMPOSE = GemeinsamSchritte.REPO.resolve("deploy/infomaniak/compose.yml");
     private static final Path PROBE = GemeinsamSchritte.REPO.resolve("deploy/probe/compose.yml");
+    private static final Path LAST = GemeinsamSchritte.REPO.resolve("deploy/last/compose.yml");
     private static final Map<Path, List<String>> MIGRATIONS_COMPOSES = Map.of(
             GemeinsamSchritte.REPO.resolve("deploy/backup/test/restore-compose.yml"), List.of("api", "api_restore"),
             PROBE, List.of("api"),
-            GemeinsamSchritte.REPO.resolve("deploy/last/compose.yml"), List.of("api"));
+            LAST, List.of("migration"));
     private static final Pattern INTERPOLATION = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::([-?])(.*?))?}");
 
     @TempDir
@@ -227,8 +228,16 @@ class DeployStufeTest {
                 }
                 assertThat(secrets).as("%s / %s", stack.getKey(), dienstName)
                         .contains("namenssperre_salz");
-                assertThat(umgebung.get("ARCHIV_ROLLE").split(",")).contains("api");
-                assertThat(umgebung).containsEntry("ARCHIV_DB_MIGRATION_SEPARAT", "false");
+                if (stack.getKey().equals(LAST)) {
+                    Map<String, Object> api = dienste.get("api");
+                    assertThat((List<?>) api.get("secrets")).extracting(Object::toString)
+                            .doesNotContain("archiv_db_owner");
+                    assertThat(strings(api.get("environment"))).containsEntry("ARCHIV_DB_MIGRATION_SEPARAT", "true");
+                    assertThat(umgebung).containsEntry("ARCHIV_ROLLE", "migration");
+                } else {
+                    assertThat(umgebung.get("ARCHIV_ROLLE").split(",")).contains("api");
+                    assertThat(umgebung).containsEntry("ARCHIV_DB_MIGRATION_SEPARAT", "false");
+                }
                 umgebung.put("ARCHIV_ROLLE", "migration");
                 assertThatCode(() -> secretsPruefen(compose, dienstName, umgebung, false))
                         .as("%s / %s", stack.getKey(), dienstName).doesNotThrowAnyException();
