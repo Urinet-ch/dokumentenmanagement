@@ -67,6 +67,20 @@ der Lauf allein ist kein Wechsel-Go.
 
 ### Lokale Generalprobe 31.4 (synthetische Daten)
 
+**20.12.2026 – Wiederaufbau, Schritt 5:** Auf App-Stand
+`897f99432b457ee55bb5f034f0031fdf6dd88bc3` wurde die lokale Schrittfolge mit zwei
+synthetischen Mandanten durchgeführt. Die benötigten Images waren vorhanden.
+`deploy/backup/restore-uebung-lokal.sh` erzeugte einen Voll- und einen Zuwachslauf und
+exportierte die Übungsdaten. `tools/restore_uebung.sh vorbereiten` und `einspielen`
+endeten mit Exit `0`: Das isolierte Ziel stellte Datenbanken, Realm und Bucket-Ketten
+wieder her; die Übungs-API startete. `pruefen` meldete für beide Mandanten gültige
+Manifeste und `BESTANDEN` (Exit `0`), einschliesslich Anmeldung und Dokumentöffnung.
+`aufraeumen` meldete «Übungsdaten entfernt.» (Exit `0`).
+
+Das ist ausschliesslich ein lokaler Nachweis mit Probe-Einstellungen. Abruf aus der
+Zweitkopie, Wiederaufbau auf einer neuen VPS, produktive Sperren, Workflow-Deploy und
+Zielzeit wurden damit nicht geprobt; der Übergang zum Produktivbetrieb bleibt offen.
+
 **Stand 15.12.2026:** `deploy/backup/restore-uebung-lokal.sh` lief erstmals vollständig
 durch (Exit 0, drei synthetische Mandanten): Sicherung mit zwei Wegwerf-Schlüsseln,
 Zurückweisung eines falschen Schlüssels und manipulierter Prüfsummen, Wiederherstellung von

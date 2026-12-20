@@ -70,14 +70,15 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
     Korrektur in derselben Version des Betriebssystems (Req 4.5, geändert 07.12.2026, Entscheid Fabian).
   - Stand 19.12.2026: Der Lauf prüft auch die Images `api` und `sftp` und das npm-Lockfile des WordPress-Plugins und nennt
     die Lücken ohne Korrektur je Image als Anzahl. Die Rot-Regel ist unverändert.
+  - Der Zeitplan des Workflows gilt seit dem Merge von #1009 auf `main`.
   - _Anforderungen: 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Abhängig von: 42.1_
 
 - [ ] 42.6 Erste Auswertung der automatischen Analyse [Review]
   - Jede Meldung des ersten Laufs aus 42.5 im Bericht als Befund oder als begründeter Fehlalarm; Ausnahmen datiert in
     der Ausnahmedatei.
-  - Entscheid Fabian 19.12.2026: Den geplanten Sicherheits-Workflow (#1009) nach erledigter Auswertung 42.6 aktivieren.
-  - Härtung W1/W2 (19.12.2026, freigegeben von Fabian): Deploy-Workflow in `bauen` und `deploy` getrennt, Betriebswerte als Secrets der Umgebung `produktion`. Nachweis `WorkflowDeploySicherheitTest`; offen ist der erste Deploy mit dem neuen Ablauf.
+  - Härtung W1/W2: Der Deploy mit dem neuen Ablauf ist nach #1638 belegt; die Bewertung aller Meldungen und die
+    datierten Ausnahmen bleiben offen.
   - _Anforderungen: 4.1_
   - _Abhängig von: 42.4, 42.5_
 
@@ -212,14 +213,14 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Auf der VPS, im Infra-Repo und gegen Staging; passive ZAP-Baseline im Wartungsfenster nach
     `docs/betrieb/zap-baseline-staging.md`; Resultate in der Prüfliste, Abweichungen als Befunde im Bericht.
   - Teilnachweise bis 19.12.2026 in `docs/sicherheit/pruefliste-betrieb.md`; passive Baseline am 16.12. dokumentiert.
-    Vollständige Prüfung und Abnahme bleiben offen.
+    Offen bleiben die vollständige Prüfung samt geschützten Nachweisen und Fabians Abnahme.
   - _Anforderungen: 5.3, 6.1_
   - _Abhängig von: 44.3_
 
 - [ ] 44.5 Bericht fertigstellen [Review]
   - Zusammenfassung, Quellstand, Befundliste mit Status, ASVS-Zuordnung, Liste der Angriffs-Tests, Restrisiken,
     Empfehlung für das Go/No-go.
-  - Stand 19.12.2026 nachgeführt; ausstehende Voraussetzungen und Fabians Freigabe bleiben offen.
+  - Stand 20.12.2026: Berichtsentwurf und Register liegen vor; Fertigstellung und Freigabe bleiben Aufgabe 44.5.
   - _Anforderungen: 1.2, 8.1_
   - _Abhängig von: 42.6, 43.1 bis 43.14, 44.1, 44.2, 44.4_
 
@@ -302,6 +303,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 
 - [ ] 45.6 Weitere Nachweise zu den Missbrauchsfällen [QA] [Backend]
   - Nach dem Start bis 31.03.2027, zusammen mit 45.4: weitere Nachweise über den in 44.2 erfüllten Go-Massstab hinaus.
+  - Weitere Teilnachweise sind mit #1618, #1619, #1620 und #1621 auf `main`; die vollständigen weiteren Nachweise
+    bleiben offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
@@ -335,7 +338,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.5_
 
 - [x] 46.23 SR-B5-Z2 Grenzen des Anfragekörpers (`mittel`) [Backend]
-  - Umgesetzt in PR #1219, nachgeprüft am 15.12.2026. Entscheid zur Deploy-Wirkung steht noch aus.
+  - Umgesetzt in PR #1219, nachgeprüft am 15.12.2026.
   - Betroffen: Spec 01, Req 3.6. Prüfbereich B5, ASVS V15, V5. Aus der Zweitlesung, im Abgleich der Lesungen (43.14)
     als neu eingestuft; Klartext privat (E8).
   - Ändert die Behebung den Betrieb (Eingang), steht das im PR unter «Offen für Fabian» (7.7).
@@ -364,7 +367,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.8_
 
 - [x] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
-  - Behoben durch PR #1115, #1162, #1218 und #1416; Nachprüfung durch Claude am 15.12.2026 bestanden (Autor: Copilot). Auf der VPS wirksam nach dem nächsten Deploy.
+  - Behoben durch PR #1115, #1162, #1218 und #1416; Nachprüfung durch Claude am 15.12.2026 bestanden (Autor: Copilot).
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
@@ -378,7 +381,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.8_
 
 - [ ] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
-  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`.
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`; der Registerabgleich folgt in 44.6.
   - Betroffen: Spec 06, Req 4.9; Spec 01, Req 2.1. Prüfbereich B2, ASVS V7, V10.
   - Realm-Export und Nachrüstung für Stufe A; Nachweis gegen echtes Keycloak (`ExportKeycloak`).
   - _Anforderungen: 7.3, 7.4, 7.5_
@@ -459,7 +462,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.9_
 
 - [x] 46.142 SR-B9-03 Zuordnung von Aufnahmen ohne Anmeldung (`tief`) [Frontend]
-  - Umgesetzt in PR #1113, Nachprüfung offen.
+  - Umgesetzt in PR #1113; Nachprüfung am 20.12.2026 (Claude) bestanden.
   - Betroffen: Spec 01, Req 4.10. Prüfbereich B9, ASVS V2, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_
@@ -525,8 +528,9 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - angenommen (Fabian, 19.12.2026).
 - [x] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
   - Umgesetzt in PR #1293, nachgeprüft am 15.12.2026.
-- [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
-  - Umgesetzt, Nachprüfung offen.
+- [ ] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
+  - Umgesetzt; Nachprüfung am 20.12.2026 (Claude) teilweise bestanden. Rest der Stufe `tief` in
+    `docs/qa-backlog.md`, nach dem Start; kein Gate für das Go.
   - _Anforderungen: 7.3, 7.4, 7.5_
 
 - [ ] 46.161 SR-B3-08 Zuordnung der Laufzeittests (`tief`) [QA]

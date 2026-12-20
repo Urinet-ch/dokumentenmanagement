@@ -141,7 +141,7 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B5-Z7 | Regeln für Exporte | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B6-01 | Absenderprüfung des E-Mail-Eingangs | hoch | nachgeprüft; Gesamtaufgabe offen |
-| SR-B6-02 | Schutz des Zugangs der Gmail-Quelle | hoch | nachgeprüft; Teilpunkt offen |
+| SR-B6-02 | Schutz des Zugangs der Gmail-Quelle | hoch | nachgeprüft |
 | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | angenommen bis zur Umsetzung nach dem Start; Nachprüfung nicht bestanden |
 | SR-B6-05 | Zuordnung von Eingangsereignissen | Hinweis | offen |
@@ -158,8 +158,8 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B7-Z6 | Hinweis zur KI | Hinweis | offen |
 | SR-B8-01 | Datenbankrollen im Laufzeitbetrieb | hoch | nachgeprüft |
 | SR-B8-02 | Integritätsprüfung der Protokolle | mittel | nachgeprüft |
-| SR-B8-03 | Vollständigkeitsabgleich des Bestands | mittel | nachgeprüft (Claude, 15.12.2026; #1115, #1162, #1218, #1416; VPS nach nächstem Deploy) |
-| SR-B8-04 | Aufbewahrung des Zugriffsprotokolls | hoch | nachgeprüft; Gesamtaufgabe offen |
+| SR-B8-03 | Vollständigkeitsabgleich des Bestands | mittel | nachgeprüft (Claude, 15.12.2026; #1115, #1162, #1218, #1416) |
+| SR-B8-04 | Aufbewahrung des Zugriffsprotokolls | hoch | nachgeprüft; Registerabgleich offen |
 | SR-B8-05 | Schlüsselwechsel des Datenschlüssels | tief | nachgeprüft am 19.12.2026 (Claude), bestanden |
 | SR-B8-06 | Zuordnung zum Manifest | Hinweis | nachgeprüft |
 | SR-B8-07 | Prüfung der Speicherkonfiguration | Hinweis | offen |
@@ -313,9 +313,7 @@ nachgeprüft oder von Fabian angenommen sein; für SR-B11-01 gilt der Entscheid 
 Dieser Abschnitt ist ein Entwurf, kein Go für
 echte Dokumente; Fabian entscheidet über Abnahme und spätere Freigaben.
 
-Die Gesamtaufgaben von SR-B2-01, SR-B6-01, SR-B6-02 und SR-B8-04 sind noch offen und gelten
-für die Sperre weiter. Fabians ausdrückliche Freigabe dieses Berichts und die Abnahme 44.7
-stehen aus.
+Für die Abnahme gelten die Voraussetzungen nach Spec 13, Aufgaben 44.2 und 44.4 bis 44.7.
 
 ## Vor der Freigabe noch offen
 

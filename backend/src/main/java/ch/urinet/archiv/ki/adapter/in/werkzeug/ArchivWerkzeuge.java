@@ -262,12 +262,12 @@ public class ArchivWerkzeuge {
         try {
             return json.writeValueAsString(arbeit.get());
         } catch (WerkzeugFehler e) {
-            LOG.debugf("Werkzeug %s: %s", werkzeug, Ursachen.kette(e));
+            LOG.debugf("Werkzeug %s: %s", werkzeug, Ursachen.ketteMitMeldung(e));
             return fehler(e);
         } catch (Exception e) {
             if (e instanceof FachFehler fachFehler && fachFehler.code() == Fehlercode.NICHT_ERLAUBT) {
                 WerkzeugFehler verweigert = new WerkzeugFehler(WerkzeugFehler.NICHT_VERFUEGBAR);
-                LOG.debugf("Werkzeug %s: %s", werkzeug, Ursachen.kette(verweigert));
+                LOG.debugf("Werkzeug %s: %s", werkzeug, Ursachen.ketteMitMeldung(verweigert));
                 return fehler(verweigert);
             }
             // auch ein Commit, der am Zugriffsprotokoll scheitert (Req 10.8): kein Inhalt, nur der Fehler
