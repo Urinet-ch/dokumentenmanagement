@@ -24,6 +24,50 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SteuerMappeVerwaltungTest {
     @Test
+    void abrufeMitSteuerjahrPruefenRolleUndSichtbarkeit() {
+        UUID id = UUID.randomUUID();
+        UUID unbekannt = UUID.randomUUID();
+        AtomicInteger ladeAufrufe = new AtomicInteger();
+        AtomicInteger verweigerungen = new AtomicInteger();
+        SteuerMappeRepository repository = (SteuerMappeRepository) java.lang.reflect.Proxy.newProxyInstance(
+                SteuerMappeRepository.class.getClassLoader(), new Class<?>[]{SteuerMappeRepository.class},
+                (proxy, methode, argumente) -> {
+                    if (methode.getName().equals("laden")) {
+                        ladeAufrufe.incrementAndGet();
+                        return Optional.empty();
+                    }
+                    throw new AssertionError(methode.getName());
+                });
+        SteuerSichtfilter filter = (aktion, jahr) -> {
+            verweigerungen.incrementAndGet();
+            throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
+        };
+        Berechtigung berechtigung = new Berechtigung(null,
+                (benutzerId, rolle, aktion, dokumentId, grund) -> verweigerungen.incrementAndGet());
+        SteuerMappeVerwaltung verwaltung = new SteuerMappeVerwaltung(repository, filter, null, null,
+                berechtigung, Clock.systemUTC());
+        Benutzer mitarbeiter = new Benutzer("synthetisch", Rolle.MITARBEITER);
+        Benutzer treuhaender = new Benutzer("synthetisch", Rolle.TREUHAENDER);
+
+        for (UUID kennung : List.of(id, unbekannt)) {
+            assertThatThrownBy(() -> verwaltung.status(mitarbeiter, 2025, kennung))
+                    .isInstanceOf(FachFehler.class)
+                    .extracting(fehler -> ((FachFehler) fehler).code()).isEqualTo(Fehlercode.NICHT_ERLAUBT);
+            assertThatThrownBy(() -> verwaltung.download(mitarbeiter, 2025, kennung))
+                    .isInstanceOf(FachFehler.class)
+                    .extracting(fehler -> ((FachFehler) fehler).code()).isEqualTo(Fehlercode.NICHT_ERLAUBT);
+            assertThatThrownBy(() -> verwaltung.status(treuhaender, 2025, kennung))
+                    .isInstanceOf(FachFehler.class)
+                    .extracting(fehler -> ((FachFehler) fehler).code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN);
+            assertThatThrownBy(() -> verwaltung.download(treuhaender, 2025, kennung))
+                    .isInstanceOf(FachFehler.class)
+                    .extracting(fehler -> ((FachFehler) fehler).code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN);
+        }
+        assertThat(verweigerungen).hasValue(8);
+        assertThat(ladeAufrufe).hasValue(0);
+    }
+
+    @Test
     void statusPrueftRolleVorDemLadenUndObjektzugriffDanach() {
         UUID id = UUID.randomUUID();
         SteuerMappe mappe = new SteuerMappe(id, 2025, SteuerMappeStatus.OFFEN, "synthetisch", "INHABER",

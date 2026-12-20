@@ -6,7 +6,7 @@ Der Jahresexport steht auch im Privatmandanten zur Verfügung. Für Treuhänder 
 1. Öffnen Sie in der Seitenleiste «Jahresexport».
 2. Geben Sie unter «Geschäftsjahr» das Jahr ein. Vorgeschlagen ist das Vorjahr. Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet. Als Treuhänder im Privatmandanten geben Sie hier stattdessen das Steuerjahr ein.
 3. Wählen Sie «Export starten».
-4. Während das Archiv den Export erstellt, zeigt die Seite einen Fortschrittsbalken, und der Export steht unter «Exporte» auf «In Arbeit».
+4. Die Bestätigung weist darauf hin, dass eine eingerichtete Meldeadresse des Mandanten bei Fertigstellung benachrichtigt wird. Während das Archiv den Export erstellt, zeigt die Seite einen Fortschrittsbalken, und der Export steht unter «Exporte» auf «In Arbeit».
 
 Je Mandant läuft höchstens ein Export zugleich. Die Liste «Exporte» zeigt die neuesten Exporte Ihres Mandanten, auch solche, die eine andere Person angefordert hat. Für Treuhänder im Privatmandanten gilt die Ausnahme unten.
 

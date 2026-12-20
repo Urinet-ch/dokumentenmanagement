@@ -23,6 +23,7 @@ Funktionalität: Jahresexport in der PWA
     Wenn ich den Info-Hinweis mit Escape schliesse
     Und ich das Geschäftsjahr «2025» wähle und auf «Export starten» klicke
     Dann hat das Archiv die Anforderung für das Geschäftsjahr 2025 erhalten
+    Und sehe ich die Meldung «Der Export ist angefordert. Ist eine Meldeadresse für den Mandanten eingerichtet, wird sie per E-Mail benachrichtigt, sobald der Export bereit ist.»
     Und sehe ich den Export 2025 mit Status «In Arbeit»
     Und sehe ich den Export 2025 mit Status «Bereit»
     Und ragt nichts über den Bildschirm hinaus
@@ -54,6 +55,7 @@ Funktionalität: Jahresexport in der PWA
     Dann zeigt der Export 2025 den Satz «Der Export wurde unterbrochen, zum Beispiel durch einen Neustart des Archivs. Bitte fordern Sie ihn erneut an.» und die Fehler-ID «f3a9c1d2-0000-4000-8000-000000000001»
     Wenn ich auf «Export 2025 erneut anfordern» klicke
     Dann hat das Archiv die Anforderung für das Geschäftsjahr 2025 erhalten
+    Und sehe ich die Meldung «Der Export ist angefordert. Ist eine Meldeadresse für den Mandanten eingerichtet, wird sie per E-Mail benachrichtigt, sobald der Export bereit ist.»
     Und sehe ich den Export 2025 mit Status «In Arbeit»
     Und ragt nichts über den Bildschirm hinaus
 
