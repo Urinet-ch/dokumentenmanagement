@@ -15,7 +15,10 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -484,6 +487,28 @@ class DateiStreamTest {
         assertThat(plaetze.belegt()).isZero();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"html", "svg", "jpg"})
+    void lesestreamVerlangtPdfVorDemSpeicherzugriff(String endung) {
+        UUID id = UUID.randomUUID();
+        var ziel = new WebseiteDatei.Stream(new DokumentDatei.Dateiort(Ablageort.values()[0],
+                DateiSchluessel.original(2026, id, 1, endung), "v1"));
+        WebseiteDatei datei = new WebseiteDatei(null, null, null) {
+            @Override
+            public Ziel vorbereiten(MandantCode mandant, Lesezugriff zugriff, UUID dokument,
+                                    Optional<String> benutzer, Optional<IpAdresse> ip) {
+                return ziel;
+            }
+        };
+        DateiAuslieferung auslieferung = new DateiAuslieferung(datei, null, plaetze, null, LANG, LANG);
+
+        assertThatThrownBy(() -> auslieferung.ausliefern(new MandantCode("urinet"),
+                new Lesezugriff("w", Zugriffsstufe.values()[0], Zugriffsstufe.values()[0], Optional.empty()),
+                id, Optional.empty(), Optional.empty(), () -> { }))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(plaetze.belegt()).isZero();
+    }
+
     @Test
     void auchDerPruefstreamNutztDenKleinenPufferUndProtokolliertVorDemErstenByte() throws IOException {
         Quelle quelle = new Quelle(50L * 1024 * 1024);
@@ -584,5 +609,70 @@ class DateiStreamTest {
         assertThat(plaetze.belegt()).isZero();
         assertThat(plaetze.belegt("schluessel")).isZero();
         assertThat(protokolliert).hasValue(0);
+    }
+
+    @Test
+    @Tag("spec-03")
+    @Tag("teilnachweis-13.8")
+    void lesestreamBeiProtokollfehlerNichtAusgeliefert() {
+        protokollfehlerGibtStreamFrei(false);
+    }
+
+    @Test
+    @Tag("spec-03")
+    @Tag("teilnachweis-13.8")
+    void erfassungsstreamBeiProtokollfehlerNichtAusgeliefert() {
+        protokollfehlerGibtStreamFrei(true);
+    }
+
+    private void protokollfehlerGibtStreamFrei(boolean erfassung) {
+        Quelle quelle = new Quelle(BLOCK);
+        UUID id = UUID.randomUUID();
+        var benutzer = new ch.urinet.archiv.sicherheit.domain.Benutzer("synthetisch",
+                ch.urinet.archiv.sicherheit.domain.Rolle.GESCHAEFTSSTELLE);
+        var sicht = ch.urinet.archiv.sicherheit.domain.Sichtregel.fuerWebseitenErfassung("synthetisch");
+        var ort = new DokumentDatei.Dateiort(Ablageort.values()[0],
+                new DateiSchluessel(2026, id, DateiRolle.ORIGINAL, 1, "pdf"), "v1");
+        WebseiteDatei datei = new WebseiteDatei(null, null, null) {
+            @Override
+            public Ziel vorbereiten(MandantCode mandant, Lesezugriff zugriff, UUID dokument,
+                                    Optional<String> wer, Optional<IpAdresse> ip) {
+                return new Stream(ort);
+            }
+
+            @Override
+            public DokumentDatei.Dateiort erfassungVorbereiten(
+                    ch.urinet.archiv.sicherheit.domain.Sichtregel regel, UUID dokument) {
+                return ort;
+            }
+
+            @Override
+            public void protokollieren(UUID dokument, Optional<String> wer, Optional<IpAdresse> ip) {
+                throw new IllegalStateException("synthetisch");
+            }
+
+            @Override
+            public void erfassungProtokollieren(UUID dokument, ch.urinet.archiv.sicherheit.domain.Benutzer wer,
+                                                Optional<IpAdresse> ip, String bearbeiter) {
+                throw new IllegalStateException("synthetisch");
+            }
+        };
+        AblagePort ablage = (AblagePort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{AblagePort.class}, (proxy, methode, args) -> quelle.alsStrom());
+        var auslieferung = new DateiAuslieferung(datei, ablage, plaetze, new StreamWaechter(), LANG, LANG);
+        var mandant = new MandantCode("probe");
+
+        assertThatThrownBy(() -> {
+            if (erfassung) {
+                auslieferung.erfassung(mandant, benutzer, sicht, id, Optional.empty(), "synthetisch", () -> {});
+            } else {
+                var zugriff = new Lesezugriff("probe", Zugriffsstufe.values()[0], Zugriffsstufe.values()[0],
+                        Optional.empty());
+                auslieferung.ausliefern(mandant, zugriff, id, Optional.of("synthetisch"), Optional.empty(), () -> {});
+            }
+        }).isInstanceOf(IllegalStateException.class).hasMessage("synthetisch");
+        assertThat(quelle.gelesen).hasValue(0);
+        assertThat(quelle.abgebrochen).isTrue();
+        assertThat(plaetze.belegt()).isZero();
     }
 }

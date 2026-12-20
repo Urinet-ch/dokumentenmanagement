@@ -24,3 +24,6 @@ Funktionalität: Wissensquellen und Analysevorschläge im Chat
     Wenn ich die zulässige Antwort als Analyse vorschlage
     Und ich den Status des Analysevorschlags öffne
     Dann sehe ich den Entscheid und Grund meines Analysevorschlags
+    Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+    Wenn ich zur Liste meiner Analysevorschläge zurückkehre
+    Dann ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund

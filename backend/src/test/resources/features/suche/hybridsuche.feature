@@ -152,6 +152,48 @@ Funktionalität: Hybridsuche (Spec 02, Aufgabe 6.4)
     Dann antwortet die Hybridsuche für «ohne-mandant» mit Status 403 und Fehlercode «MANDANT_FEHLT»
     Und antwortet die Hybridsuche für «unbekannt-mandant» mit Status 403 und Fehlercode «MANDANT_FEHLT»
 
+  @teilnachweis-2.5
+  Szenario: Sichtbare Treffer bei Ausfall des Embeddings
+    Angenommen im Mandanten «urinet» liegen diese Hybrid-Dokumente:
+      | name     | art     | vertraulichkeit | text          | abschnitte |
+      | H_NORMAL | OFFERTE | NORMAL          | Police normal | 0.1        |
+      | H_INTERN | OFFERTE | INTERN          | Police intern | 0.1        |
+    Und im Mandanten «vhf-gsk» liegen diese Hybrid-Dokumente:
+      | name  | erfasser                 | text       | abschnitte |
+      | H_VHF | geschaeftsstelle-vhf-gsk | Police vhf | 0.1        |
+    Und das Embedding-Modell antwortet mit Status 500
+    Wenn «mitarbeiter-urinet» hybrid sucht mit:
+      | q | Police |
+    Dann ist die Hybridsuche degradiert
+    Und lauten die Hybridtreffer «H_NORMAL»
+    Und ging kein Aufruf an den Reranker
+    Wenn «inhaber-vhf-gsk» hybrid sucht mit:
+      | q | Police |
+    Dann ist die Hybridsuche degradiert
+    Und lauten die Hybridtreffer «H_VHF»
+    Und ging kein Aufruf an den Reranker
+
+  @teilnachweis-2.5
+  Szenario: Sichtbare Treffer bei Ausfall des Rerankers
+    Angenommen im Mandanten «urinet» liegen diese Hybrid-Dokumente:
+      | name     | art     | vertraulichkeit | text          | abschnitte |
+      | H_NORMAL | OFFERTE | NORMAL          | Police normal | 0.1        |
+      | H_INTERN | OFFERTE | INTERN          | Police intern | 0.1        |
+    Und im Mandanten «vhf-gsk» liegen diese Hybrid-Dokumente:
+      | name  | erfasser                 | text       | abschnitte |
+      | H_VHF | geschaeftsstelle-vhf-gsk | Police vhf | 0.1        |
+    Und der Reranker antwortet mit Status 500
+    Wenn «mitarbeiter-urinet» hybrid sucht mit:
+      | q | Police |
+    Dann ist die Hybridsuche degradiert
+    Und lauten die Hybridtreffer «H_NORMAL»
+    Und erhielt der Reranker nur Texte von «H_NORMAL»
+    Wenn «inhaber-vhf-gsk» hybrid sucht mit:
+      | q | Police |
+    Dann ist die Hybridsuche degradiert
+    Und lauten die Hybridtreffer «H_VHF»
+    Und erhielt der Reranker nur Texte von «H_VHF»
+
   @req-2.6
   Szenario: Mit verzögerten Modellen antwortet die Suche innert der Zeitgrenzen mit «degradiert» (Teilnachweis, Messung auf Stufe B)
     Angenommen im Mandanten «urinet» liegen 40 Hybrid-Dokumente «H_SERIE» mit dem Text "Rechnung Trikots" und je einem nahen Abschnitt

@@ -57,6 +57,39 @@ class ScanDateienTest {
     }
 
     @Test
+    void profilverzeichnisAlsLinkWirdNichtGelesen() throws Exception {
+        Path benutzer = Files.createDirectory(wurzel.resolve("scan-a"));
+        Path ziel = Files.createDirectory(wurzel.resolve("ziel"));
+        Files.createSymbolicLink(benutzer.resolve("stapel"), ziel);
+        Files.createDirectories(benutzer.resolve("einzeln"));
+        Files.createDirectories(benutzer.resolve("glas"));
+        Files.writeString(ziel.resolve("datei.pdf"), "synthetisch");
+        var scanner = new ScanDateien(wurzel, java.util.Map.of("scan-a", new MandantCode("urinet")),
+                new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*\\.part")));
+        List<Path> empfangen = new ArrayList<>();
+        assertThatIOException().isThrownBy(() ->
+                scanner.abrufen(Instant.now(), (m, p, d, a) -> empfangen.add(d)));
+        assertThat(empfangen).isEmpty();
+    }
+
+    @Test
+    void dateiAlsLinkWirdAuchNachStabilitaetsfristNichtUebernommen() throws Exception {
+        Path benutzer = Files.createDirectory(wurzel.resolve("scan-a"));
+        for (String profil : List.of("stapel", "einzeln", "glas")) {
+            Files.createDirectory(benutzer.resolve(profil));
+        }
+        Path ziel = Files.writeString(wurzel.resolve("ziel.pdf"), "synthetisch");
+        Files.createSymbolicLink(benutzer.resolve("stapel/datei.pdf"), ziel);
+        var scanner = new ScanDateien(wurzel, java.util.Map.of("scan-a", new MandantCode("urinet")),
+                new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*\\.part")));
+        List<Path> empfangen = new ArrayList<>();
+        Instant start = Instant.parse("2026-01-01T00:00:00Z");
+        scanner.abrufen(start, (m, p, d, a) -> empfangen.add(d));
+        scanner.abrufen(start.plusSeconds(30), (m, p, d, a) -> empfangen.add(d));
+        assertThat(empfangen).isEmpty();
+    }
+
+    @Test
     void liestEndnamenAuchWennEinHardlinkImStagingVerbleibt() throws Exception {
         for (String profil : List.of("stapel", "einzeln", "glas")) {
             Files.createDirectories(wurzel.resolve("scan-urinet").resolve(profil));

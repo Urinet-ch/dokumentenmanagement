@@ -214,6 +214,38 @@ abstract class MandantenIsolationIT {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-1.2")
+    void konfigurationBleibtBeiMandantenHeaderImAngemeldetenMandanten() {
+        for (var fall : List.of(
+                new String[] {"inhaber-urinet", "vhf-gsk"},
+                new String[] {"inhaber-vhf-gsk", "urinet"})) {
+            String token = Testanmeldung.token(fall[0]);
+            String erwartet = given().auth().oauth2(token).get("/api/v1/konfiguration")
+                    .then().statusCode(200).extract().asString();
+            String antwort = given().auth().oauth2(token).header("X-Mandant", fall[1])
+                    .get("/api/v1/konfiguration").then().statusCode(200).extract().asString();
+            assertThat(antwort).isEqualTo(erwartet);
+        }
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-1.2")
+    void konfigurationBleibtBeiMandantenParameterImAngemeldetenMandanten() {
+        for (var fall : List.of(
+                new String[] {"inhaber-urinet", "vhf-gsk"},
+                new String[] {"inhaber-vhf-gsk", "urinet"})) {
+            String token = Testanmeldung.token(fall[0]);
+            String erwartet = given().auth().oauth2(token).get("/api/v1/konfiguration")
+                    .then().statusCode(200).extract().asString();
+            String antwort = given().auth().oauth2(token).queryParam("mandant", fall[1])
+                    .get("/api/v1/konfiguration").then().statusCode(200).extract().asString();
+            assertThat(antwort).isEqualTo(erwartet);
+        }
+    }
+
+    @Test
     void alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung() {
         for (var endpunkt : EndpunktWaechterTest.inventarEndpunkte()) {
             String pfad = endpunkt.pfad()
@@ -300,6 +332,54 @@ abstract class MandantenIsolationIT {
                 if (testFehler != null) testFehler.addSuppressed(fehler);
                 else throw new IllegalStateException("Aufräumen fehlgeschlagen", fehler);
             }
+        }
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-1.4")
+    void fremdeDokumentansichtenBleibenFuerAlleRollenNichtSichtbar() throws Exception {
+        UUID urinet = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben("urinet", "PROJEKTDOKUMENT", "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        UUID vhf = null;
+        try {
+            vhf = Testdokumente.anlegen(datenbank.get(),
+                    new Testdokumente.Angaben("vhf-gsk", "BULLETIN", "NORMAL", true, "probe", null, "ARCHIVIERT"));
+            for (var fall : List.of(
+                    new DokumentFall("mitarbeiter-urinet", urinet, vhf),
+                    new DokumentFall("treuhaender-urinet", urinet, vhf),
+                    new DokumentFall("geschaeftsstelle-vhf-gsk", vhf, urinet))) {
+                String token = Testanmeldung.token(fall.benutzer());
+                given().auth().oauth2(token).get("/api/v1/dokumente/" + fall.eigeneId()).then().statusCode(200);
+                for (String suffix : List.of("", "/datei", "/vorschau")) {
+                    given().auth().oauth2(token).get("/api/v1/dokumente/" + fall.fremdeId() + suffix)
+                            .then().statusCode(404);
+                    dokumentIsolationPruefen(token, fall.fremdeId(), suffix, "GET", null, null);
+                }
+            }
+        } finally {
+            Testdokumente.loeschen(datenbank.get(), "urinet", List.of(urinet));
+            if (vhf != null) Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(vhf));
+        }
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("teilnachweis-2.3")
+    void nichtSichtbareDokumentansichtenBleibenWieUnbekannteVerborgen() throws Exception {
+        UUID dokument = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben("urinet", "PROJEKTDOKUMENT", "INTERN", true, "probe", null, "ARCHIVIERT"));
+        try {
+            given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                    .get("/api/v1/dokumente/" + dokument).then().statusCode(200);
+            String token = Testanmeldung.token("mitarbeiter-urinet");
+            for (String suffix : List.of("", "/datei", "/vorschau")) {
+                given().auth().oauth2(token).get("/api/v1/dokumente/" + dokument + suffix)
+                        .then().statusCode(404);
+                dokumentIsolationPruefen(token, dokument, suffix, "GET", null, null);
+            }
+        } finally {
+            Testdokumente.loeschen(datenbank.get(), "urinet", List.of(dokument));
         }
     }
 
