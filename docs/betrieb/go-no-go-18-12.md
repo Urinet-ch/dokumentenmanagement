@@ -41,10 +41,10 @@ am 19.12. ist mit #1550 behoben; das Ausrollen und Req 16.18 bleiben offen.
 **Deploy 20.12.2026:** Freigabe durch Fabian; 16:10 bis 16:26, Stand `9b7999898`,
 Lauf [50641954895](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/50641954895).
 Go-Probe 21/21, Rauchtest 23/23; Prüfung beider Mandanten unverändert. Lesende Betriebsprüfung:
-131 OK, 0 Abweichungen; A08 und B13-P1 bleiben nicht prüfbar. B13-P6 ist laut Fabian
+131 OK, 0 Abweichungen; A08 und B13-P1 waren auf dem Server nicht prüfbar; sie sind gesondert belegt beziehungsweise angenommen. B13-P6 ist laut Fabian
 am 20.12.2026 erledigt (Abruf einer Sicherung nur mit dem Notfall-Stick); Claude hat es nicht geprüft.
 
-Restrisiko befristet bis 31.03.2027 angenommen (Fabian, 20.12.2026)
+Die mit #1595 verbesserten Grenzen sind seit diesem Deploy live. Das verbleibende Restrisiko der zugehörigen Scanner-Meldung ist bis 31.03.2027 oder bis zur Korrektur angenommen (Fabian, 20.12.2026).
 
 **Sicherung und Restore-Probe 20.12.2026:** Die Sicherung lief von 16:57 bis 17:12,
 war erfolgreich und ist in der Zweitkopie enthalten. Die Restore-Probe lief von 17:18
