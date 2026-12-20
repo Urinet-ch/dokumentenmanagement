@@ -1,6 +1,6 @@
 # Inventar der Workflow-Patches
 
-Stand: 20.12.2026, Basis `9ec264ab`. Die Übersicht ist keine Freigabe zur
+Stand: 20.12.2026, Basis `5f28b9fa`. Die Übersicht ist keine Freigabe zur
 Anwendung. Patches für dieses Repository lassen sich einzeln und kumulativ mit
 `python3 tools/pruefe_workflow_patches.py` prüfen.
 
@@ -11,8 +11,10 @@ Anwendung. Patches für dieses Repository lassen sich einzeln und kumulativ mit
 | `betriebsendpunkte-workflow.diff` | Ergänzt HTTP-Prüfungen im Deploy-Workflow. | Offen, einzeln und in Serie anwendbar. |
 | `ci-last-tests.diff` | Führt die Lasttests in einer isolierten Python-Umgebung in der CI aus. | Offen, einzeln und in Serie anwendbar. |
 | `docker-hub-ausfall-workflow.diff` | Ermöglicht einen Spiegelweg für Container-Images in CI-Läufen. | Offen, einzeln und in Serie anwendbar. |
+| `messprojekt-workflow.diff` | Ergänzt einen gesperrten Messprojekt-Zielpfad im Deploy-Workflow. | Offen; seit #1172 auf `main`, nicht angewendet. |
 | `restore-probe-testweg-workflow.diff` | Ergänzt den Workflow für den Restore-Probe-Testweg. | Offen; Ziel im Wartungs-Repository, lesend geprüft am 20.12.2026 (Claude): Vorwärtscheck gegen `main` bestanden. |
 | `restore-zaehlvergleich-workflow.diff` | Ergänzt den Zählvergleich nach einer Wiederherstellung. | Offen; Ziel im Wartungs-Repository, lesend geprüft am 20.12.2026 (Claude): Vorwärtscheck gegen `main` bestanden. |
+| `deploy-diagnose-workflow.diff` | Ergänzt die Diagnose im Deploy-Gate. | Offen, Patch veraltet und entfernt; bei Bedarf neu erstellen. Siehe [Deploy-Diagnose-Gate](../ci-optimierung/deploy-diagnose-gate.md). |
 
 Die beiden Restore-Patches zielen auf das Wartungs-Repository. Ihre
 Workflow-Dateien liegen ausserhalb dieses Repositories.
@@ -49,7 +51,6 @@ Workflow-Dateien liegen ausserhalb dieses Repositories.
 | `werkzeug-dienst-budget-workflow.diff` | Übernommen, entfernt | Deploy-Workflow, #1181 und #1306 |
 | `werkzeug-dienst-infra-policy.diff` | Übernommen, entfernt | Lesend geprüft am 20.12.2026 (Claude): Rückwärtsprüfung im Infrastruktur-Repository bestanden |
 | `backend-shards.diff` | Übernommen, entfernt | CI-Workflow, Backend-Shards |
-| `deploy-diagnose-workflow.diff` | Überholt, entfernt | Vorschlag am aktuellen Workflow-Stand nicht anwendbar |
 | `ci-wordpress.patch` | Übernommen, entfernt | CI-Workflow, WordPress-Plugin-Job |
 
 Die Prüfung unterscheidet textuelle Anwendbarkeit von inhaltlicher Übernahme.

@@ -137,6 +137,13 @@ Es wurden in diesem Bericht keine Workflowdateien geändert.
 Die CI-Schritte für das Wissenspaket-Werkzeug und den additiven Webseiten-Vertrag
 wurden inzwischen in #395 beziehungsweise #405 angewendet.
 
+Zurückgestellt bleibt der Vorschlag, Spec-Tests im vollen Lauf auszulassen:
+Die verbindliche Regel verlangt derzeit ihre Ausführung auch im vollen Lauf;
+eine Änderung braucht zuerst einen ausdrücklichen Entscheid dazu. Ein
+Playwright-Browser-Cache wird nicht empfohlen, weil Wiederherstellen ähnlich
+lange dauern kann wie der Download und Linux-Systemabhängigkeiten nicht
+cachebar sind.
+
 ## Zeitabschätzung
 
 Gemessener Ausgangswert: **18,0 min Median**, **25,6 min P90**. Die

@@ -24,9 +24,6 @@
 
 ## Rückweg
 
-Der aufbewahrte Patch passt nicht mehr rückwärts auf den aktuellen Workflow.
-Vor einem Rückweg muss die Änderung gegen den aktuellen Stand neu geprüft werden.
-
 Falls die Umstellung zurückgenommen werden muss, zuerst die Versorgung aller betroffenen
 Workflows mit den benötigten Repository-Secrets aus der sicheren Quelle wiederherstellen.
 Anschliessend `environment: produktion` im Job `deploy` über einen PR entfernen. Die

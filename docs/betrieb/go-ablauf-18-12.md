@@ -23,7 +23,7 @@ angemeldet und je einen Passkey eingerichtet. Die Restore-Probe auf Stufe B best
 Mandanten aus der Zweitkopie; Details und Nachweisgrenzen stehen im
 [Laufprotokoll](./restore-probe-lauf-2026-12.md).
 
-Den Stand der Workflow-Patches und ihre Einordnung für den 18.12. zeigt das [Patchinventar](./workflow-patches.md).
+Den aktuellen Stand der Workflow-Patches zeigt das [Patchinventar](./workflow-patches.md).
 Die vollständige, quellengeprüfte Reihenfolge für beide Mandanten steht in der
 [Produktivgang-Matrix](./produktivgang-beide-mandanten.md).
 Die Rückwege und Punkte ohne Wiederkehr je Wechsel- und Go-Schritt stehen in

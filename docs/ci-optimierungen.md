@@ -81,7 +81,7 @@ war ein Vorschlag, diese Klasse in Shard 1 zu verschieben. Daraus ergäben sich
 rechnerisch mittlere Jobzeiten von rund 12 min 42 s und 12 min 35 s. Die
 Schätzung beruht auf zwei vollständigen Läufen, nicht auf einer Nachher-Messung:
 Die beobachtete Reihenfolge der Shards wechselte zwischen den Läufen, und die
-Klassenzeiten streuen deutlich. Der Patch ist nicht mehr anwendbar und wurde
+Klassenzeiten streuen deutlich. Der Patch wurde mit #1393 übernommen und darum
 entfernt; der aktuelle Patchbestand steht im [Workflow-Patchinventar](betrieb/workflow-patches.md).
 
 - **Unverändert:** Keine Testklasse wird entfernt; die Klasse wird weiterhin genau einmal
