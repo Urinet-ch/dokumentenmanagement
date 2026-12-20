@@ -190,10 +190,8 @@ public class ProblemFehlerRoute {
                 || fehler.code() == Fehlercode.SPEICHER_NICHT_ERREICHBAR)) {
             if (fehler.code() == Fehlercode.SPEICHERPLATZ_FEHLT) {
                 anfragelimit.platzmangel(kontext);
-                kontext.response().putHeader("Retry-After", ProblemAbbildung.SPEICHER_NOCHMALS_NACH_SEKUNDEN);
-            } else {
-                kontext.response().putHeader("Retry-After", ProblemAbbildung.SPEICHER_NOCHMALS_NACH_SEKUNDEN);
             }
+            kontext.response().putHeader("Retry-After", ProblemAbbildung.SPEICHER_NOCHMALS_NACH_SEKUNDEN);
             senden(kontext, ProblemAntwort.fuer(fehler.code()), false);
             return;
         }
