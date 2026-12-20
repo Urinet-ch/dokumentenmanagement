@@ -1,8 +1,9 @@
 # Release vorbereiten und durchführen
 
 **Offen für Fabian: Freigabe Version 1.0.0.** Bis zu dieser Freigabe den PR als
-Entwurf führen und weder Tag noch Release anlegen. Ein Push eines Tags `v*`
-startet den Deploy-Workflow automatisch.
+Entwurf führen und weder Tag noch Release anlegen. Voraussetzung für diesen Ablauf
+ist die Übernahme von #1617: Erst danach löst ein Tag `v*` keinen Deploy mehr aus.
+Solange der Deploy-Workflow auf `main` noch auf Tags reagiert, keinen Release-Tag pushen.
 
 1. **Vorprobe:** Zielstand und aktuelle Vorversion festhalten. Migration,
    Bereitschaft und technischen sowie fachlichen Rückweg mit einem getrennten
@@ -14,14 +15,9 @@ startet den Deploy-Workflow automatisch.
    Nach Fabians Freigabe den PR regulär prüfen und erst bei grüner CI mergen.
    Den Merge-Commit auf `main` und dessen vollständigen grünen CI-Lauf abwarten;
    ein grüner PR-Lauf allein genügt nicht.
-3. **Tag und Deploy:** Nach ausdrücklicher Freigabe `v1.0.0` auf den geprüften
-   Commit von `main` setzen und pushen. Den dadurch gestarteten Workflow
-   `infomaniak-deploy.yml` und sein Ergebnis beobachten. Der Workflow erlaubt
-   auch einen manuellen Start auf `main`. Für beide muss der Ziel-Commit auf
-   `main` liegen und der CI-Nachweis vorliegen. Ein Deploy über einen Tag
-   startet automatisch; ein Push auf `main` allein startet diesen
-   Deploy-Workflow nicht. Für reine Spec-Änderungen kennt der Workflow einen
-   geerbten Nachweis; für dieses Release gilt der volle Lauf auf dem Commit.
+3. **Deploy:** Den Workflow `infomaniak-deploy.yml` von Hand auf `main`
+   starten und sein Ergebnis beobachten. Der Ziel-Commit muss auf `main` liegen
+   und den vollständigen grünen CI-Nachweis tragen.
 4. **Prüfen:** Nach erfolgreichem Deploy die [Go-Probe](./go-probe.md) und den
    [Rauchtest](./rauchtest-go.md) mit dem Checkout des deployten Stands
    durchführen. Für jeden betroffenen Mandanten `archiv mandant pruefen
@@ -30,7 +26,11 @@ startet den Deploy-Workflow automatisch.
    Die einmaligen Prüfungen des leeren Startbestands gelten nicht als laufendes
    Kriterium. Interne Readiness und übrige Betriebsnachweise separat prüfen;
    Abweichungen klären, bevor der Stand freigegeben wird.
-5. **Rückweg:** Bei fehlgeschlagenem Deploy Workflow-Ergebnis und gegebenenfalls
+5. **Tag:** Erst nach erfolgreichem Deploy und abgeschlossener Nachprüfung
+   `v1.0.0` als Markierung auf den tatsächlich ausgelieferten Commit setzen
+   und pushen. Vorher prüfen, dass #1617 auf `main` übernommen ist und ein Tag
+   keinen Deploy mehr auslöst.
+6. **Rückweg:** Bei fehlgeschlagenem Deploy Workflow-Ergebnis und gegebenenfalls
    automatischen Rollback prüfen. Vor einem weiteren Versuch Zustand und
    Rückwärtskompatibilität beurteilen. Ein Image-Rollback setzt weder Compose
    noch Datenbank, Schema oder Volumes zurück; eine Wiederherstellung ist ein

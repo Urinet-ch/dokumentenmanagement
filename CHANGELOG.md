@@ -8,8 +8,7 @@ Der verfügbare Umfang hängt von den eingerichteten Funktionen und Berechtigung
 ### Dokumente erfassen und archivieren
 
 - Dateien hochladen oder mit dem Handy erfassen, bei Bedarf auch offline vormerken.
-- Scans als Stapel mit Trennblättern verarbeiten; Eingangskorb und Vorschläge für
-  Dokumentart und Metadaten prüfen und bestätigen.
+- Eingangskorb und Vorschläge für Dokumentart und Metadaten prüfen und bestätigen.
 - Dokumente mit Metadaten, Prüfsummen und Versionen ablegen; mögliche Dubletten
   erkennen und von einer berechtigten Person beurteilen lassen.
 
@@ -31,6 +30,8 @@ Der verfügbare Umfang hängt von den eingerichteten Funktionen und Berechtigung
 
 ### Nicht enthalten
 
+- Der Scan-Eingang ist beim Start noch nicht in Gebrauch.
+- Das Löschen von Dokumenten und Mandanten bleibt vorerst gesperrt.
 - Ein zweiter Firmenmandant ist noch nicht im Betrieb freigegeben.
 - Der öffentliche Chat ist noch nicht für den Betrieb freigegeben.
 - Kundeninstanzen sind noch nicht bereitgestellt.

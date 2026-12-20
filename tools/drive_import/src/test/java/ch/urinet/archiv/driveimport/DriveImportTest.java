@@ -54,6 +54,16 @@ class DriveImportTest {
     record Antwort(int status, String typ, String inhalt, String retryAfter) {
     }
 
+    @Test
+    void versionAnzeigen() {
+        int code = DriveImport.ausfuehren(new PrintWriter(aus, true), new PrintWriter(fehler, true),
+                Map.of(), "--version");
+
+        assertThat(code).isZero();
+        assertThat(aus.toString().strip()).isEqualTo("drive-import 1.0.0");
+        assertThat(fehler.toString()).isEmpty();
+    }
+
     @BeforeEach
     void starten() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
