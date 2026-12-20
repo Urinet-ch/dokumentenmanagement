@@ -188,12 +188,13 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - **Entscheid Fabian 19.12.2026:** Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der
     wichtigsten Abwehr. Weitere Nachweise folgen nach dem Start bis 31.03.2027 zusammen mit 45.4. Der Massstab
     ersetzt weder die übrigen Voraussetzungen für 44.7 und 31.8 noch eine vollständige Abdeckung.
-  - Der Abgleich nach diesem Massstab ist noch offen; der Stand je Kennung steht im Review-Bericht.
+  - Abgleich 20.12.2026: 44 von 46 wichtigsten Abwehrmassnahmen nachgewiesen; MF-38 und MF-39 bleiben offen.
+    Der Stand je Kennung steht im Review-Bericht; 44.2 bleibt offen.
   - Tests nach 5.2 in den Features bzw. JUnit-Tests der Spec, deren Anforderung sie belegen (mit deren `@spec-NN` und
     `@req-<x.y>`); KI-Fälle gegen WireMock, Läufe gegen Infomaniak nur mit synthetischen Belegen und von Hand.
   - Liste der Tests im Bericht; fehlschlagende Tests sind Befunde und werden nicht abgeschwächt.
-  - Teilweise auf `main`: Nachweise u. a. `MailTeileTest`, `mail-eingang.feature` und `quellen.feature`; der Abgleich
-    der Angriffs-Tests ist noch offen (siehe `docs/sicherheit/review-2026-12.md`, «Liste der Angriffs-Tests»).
+  - Teilweise auf `main`: Nachweise u. a. `MailTeileTest`, `mail-eingang.feature` und `quellen.feature`; offene
+    Nachweise siehe `docs/sicherheit/review-2026-12.md`, «Liste der Angriffs-Tests».
   - Teil Import und QR: vorhandene Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
   - Teil lokal vorbereitete Vorschläge: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
   - Teil ohne Tags: Nachweise zugeordnet und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
