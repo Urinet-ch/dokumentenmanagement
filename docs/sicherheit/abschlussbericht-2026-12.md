@@ -38,6 +38,10 @@ werden weder Dokumente noch Mandanten gelöscht. Der aktive externe Penetrations
 nach dem Start bis Ende März 2027 auf einer getrennten Testinstanz. Der geplante
 Sicherheits-Workflow (#1009) wird nach erledigter Auswertung 42.6 aktiviert.
 
+Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichtigsten Abwehr;
+weitere Nachweise folgen bis 31.03.2027 zusammen mit 45.4 (Entscheid Fabian, 19.12.2026).
+Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offen.
+
 ## Quellstand
 
 | Gegenstand | Stand |
