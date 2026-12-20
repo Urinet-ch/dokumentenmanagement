@@ -392,6 +392,23 @@ class VorschlagNachbearbeitungTest {
         assertThat(v.sicherheit().get(Feld.ART)).isEqualByComparingTo("0");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"NORMAL", "INTERN", "PERSONAL"})
+    void vertraulichkeitDesModellsAendertDenStandardDerArtNicht(String modellwert) {
+        Vorschlag v = bearbeite(roh("VERTRAG", null, BigDecimal.ZERO, modellwert), Optional.empty(), FREMDER_KOPF);
+        assertThat(v.vertraulichkeit()).isEqualTo("PERSONAL");
+    }
+
+    @Test
+    void betragAusQrBleibtBeiAbweichendemModellbetragMassgebend() {
+        QrDaten qr = new QrDaten(FREMDE_IBAN, new BigDecimal("250.50"), "CHF", "NON", null, "Lieferant");
+        Vorschlag v = bearbeite(roh("LIEFERANTENBELEG", null, BigDecimal.ZERO, "NORMAL"),
+                Optional.of(qr), FREMDER_KOPF);
+        assertThat(v.betrag()).isEqualByComparingTo("250.50");
+        assertThat(v.herkunft()).containsEntry("betrag", "QR");
+        assertThat(v.vertraulichkeit()).isEqualTo("INTERN");
+    }
+
     /** Req 7.6: Sicherheiten bleiben zwischen 0 und 1; ein Datum nach dem Eingang ist unsicher (R3). */
     @Test
     void sicherheitenZwischenNullUndEins() {
