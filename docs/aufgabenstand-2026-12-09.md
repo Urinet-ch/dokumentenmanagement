@@ -65,7 +65,7 @@ ein Teilnachweis schliesst nicht zwingend die gesamte Aufgabe ab.
 |---|---|---|---|
 | 13-42.5 | Sicherheitsprüfung | – | Offen; Abhängigkeit von 42.6. |
 | 13-42.6 | Erste Auswertung | – | Offen; Abhängigkeit von 44.5. |
-| 13-44.2 | Testnachweise | – | Massstab für das Go festgelegt; [Abgleich](sicherheit/review-2026-12.md#liste-der-angriffs-tests) und Gesamtaufgabe offen. |
+| 13-44.2 | Testnachweise | – | [Abgleich](sicherheit/review-2026-12.md#liste-der-angriffs-tests) abgeschlossen: 46 von 46 nach dem Go-Massstab belegt; weitere Nachweise in 45.6. |
 | 13-44.4 | Betriebsprüfung | – | Teilweise nachgewiesen; Abschluss offen. |
 | 13-44.5 | Abschlussbericht | – | Offen; Freigabe ausstehend. |
 | 13-44.6 | Nachprüfung | – | Teilweise nachgewiesen; Gesamtaufgabe offen. |
