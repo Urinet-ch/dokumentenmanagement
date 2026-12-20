@@ -1,13 +1,13 @@
 # Vorflug-Prüfung vor dem Deploy
 
 `tools/wechsel/vorflug.sh` prüft lesend, ob der Deploy-Workflow alles vorfindet, was er braucht. Es ändert
-nichts und gibt keine Werte aus, nur Urteile je Name.
+nichts und gibt keine Secret- oder Variablenwerte aus, nur Urteile mit festen Begründungen je Name.
 
 ```sh
 tools/wechsel/vorflug.sh --repo Urinet-ch/dokumentenmanagement
 ```
 
-Voraussetzung: `gh` angemeldet mit Leserecht auf Secrets und Variablen des Repos (Namen) sowie `python3`.
+Voraussetzung: `gh` angemeldet mit Leserecht auf Secrets und Variablen des Repos (Namen).
 Die Liste der benötigten Secrets und Variablen liest das Skript aus
 `.github/workflows/infomaniak-deploy.yml`; sie bleibt damit automatisch aktuell.
 
@@ -22,10 +22,11 @@ Die Liste der benötigten Secrets und Variablen liest das Skript aus
 | `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` keine gültige kommagetrennte Mandantenliste | `FEHLT` |
 | `ARCHIV_SCAN_MANDANTEN` ungültige Zuordnung | `FEHLT` (die Schlüsselzeilen je Benutzer prüft der Deploy selbst, das Secret ist nicht lesbar) |
 | `ARCHIV_ALARM_EMPFAENGER_URINET`, `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE`, `ARCHIV_SFTP_ALLOWED_CIDRS` | `HINWEIS`: als Secret nicht lesbar, das Format prüft der Deploy vor dem Zugriff auf den Server |
-| `ARCHIV_STUFE` in `deploy/infomaniak/compose.yml` | Stufe B ist ausgerollt und gilt für weitere Produktionsdeploys. Das Skript meldet bei B `OK`, bei A aber weiterhin nur `HINWEIS` und Exit 0; damit erzwingt es den aktuellen Stufenstand nicht. |
+| `ARCHIV_STUFE` in `deploy/infomaniak/compose.yml` | `OK` bei Stufe B; sonst oder bei fehlender Compose-Datei `FEHLT`, Exit 1 |
 
 Exit 0: bestanden (Hinweise erlaubt), 1: mindestens ein `FEHLT`, 2: Aufruf oder Zugriff fehlerhaft.
-Der Vorflug ersetzt keinen Betriebsnachweis: Er belegt nur, dass der Deploy an keiner fehlenden oder
-formal ungültigen Einstellung scheitert. Vor jedem Deploy und nach Änderungen an Einstellungen ausführen.
-Die Stufenprüfung ist wegen des beschriebenen Skriptstands kein Nachweis, dass ein Produktionsdeploy auf Stufe B
-konfiguriert ist. Tests: `tools/tests/vorflug-test.sh`.
+Der Vorflug ersetzt keinen Betriebsnachweis. Vor jedem Deploy und nach Änderungen an Einstellungen ausführen.
+Die Stufenprüfung vergleicht die gefundenen `ARCHIV_STUFE`-Einträge im Repo-Stand, nicht deren Dienstzuordnung.
+Der Workflow übernimmt die Compose-Datei in das Bundle; `.github/scripts/schreibe-env.sh` setzt die Stufe nicht.
+Die tatsächlich laufende Stufe prüft der Vorflug nicht.
+Tests: `tools/tests/vorflug-test.sh` (benötigen `python3`).
