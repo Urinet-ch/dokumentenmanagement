@@ -19,6 +19,19 @@ Das Speichern benötigt JavaScript und sendet ein JSON mit festem Feldschema an
 sendet Dateien bis 50 MiB an `wp-admin/admin.php?page=urinet-archiv-erfassung`; sie werden nicht
 in der Mediathek abgelegt.
 
+## Grenzen beim Hochladen
+
+Für den gemeinsamen Erfassungs-Schlüssel gelten im Archiv standardmässig 120 Uploads pro Stunde,
+gleichmässig aufgefüllt, mit einer Spitze von 120. Zusätzlich sind je gleitender Stunde 1 GiB
+Anfragekörper möglich; dazu zählen auch die Formulardaten. Mehrere Personen, die denselben
+Schlüssel verwenden, teilen diese Grenzen. Auch bei einem späteren Fehler bleibt die
+Byte-Reservierung während des Zeitfensters bestehen. Die Grenzwerte sind konfigurierbar.
+
+Ist ein Kontingent erschöpft, weist das Archiv den Upload mit HTTP 429 ab; später erneut
+versuchen. Bei vorübergehend knappem Speicherplatz nimmt das Archiv den Upload ebenfalls nicht
+an und antwortet mit HTTP 503; auch dann später erneut versuchen. Bleibt das Problem bestehen,
+die für den Archivbetrieb zuständige Person kontaktieren.
+
 ## Einbindung in Seiten
 
 Die Shortcodes `[urinet_archiv_liste]`, `[urinet_archiv_suche]` und
