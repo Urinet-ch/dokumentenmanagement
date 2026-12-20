@@ -16,16 +16,17 @@ class WorkflowDeploySicherheitTest {
     @Test
     @Tag("spec-01")
     @Tag("req-16.10")
-    void deployWorkflowWirdNichtDurchPullRequestsAusgeloestUndHatNurLeserechte() throws Exception {
+    void deployWorkflowLaeuftNurVonHandAufMainUndHatNurLeserechte() throws Exception {
         var datei = GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml");
         Map<?, ?> workflow = new Yaml(new SafeConstructor(new LoaderOptions())).load(Files.readString(datei));
 
         assertThat(workflow.get(Boolean.TRUE)).isInstanceOf(Map.class);
         Map<?, ?> ausloeser = (Map<?, ?>) workflow.get(Boolean.TRUE);
         assertThat(ausloeser.keySet().stream().map(Object::toString).toList())
-                .containsExactlyInAnyOrder("workflow_dispatch", "push");
-        assertThat(ausloeser.get("push")).isInstanceOf(Map.class);
-        assertThat(((Map<?, ?>) ausloeser.get("push")).get("tags")).isEqualTo(java.util.List.of("v*"));
+                .containsExactly("workflow_dispatch");
+        Map<?, ?> bauen = (Map<?, ?>) ((Map<?, ?>) workflow.get("jobs")).get("bauen");
+        assertThat(bauen.get("if"))
+                .isEqualTo("vars.DEPLOY_AKTIV == 'true' && github.ref == 'refs/heads/main'");
 
         assertThat(workflow.get("permissions")).isInstanceOf(Map.class);
         Map<?, ?> rechte = (Map<?, ?>) workflow.get("permissions");
@@ -68,6 +69,30 @@ class WorkflowDeploySicherheitTest {
                 .map(treffer -> treffer.group(1)).distinct().toList())
                 .containsExactlyInAnyOrder("DEPLOY_AKTIV", "ARCHIV_SCAN_MANDANTEN", "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV",
                         "ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM");
+    }
+
+    @Test
+    @Tag("spec-13")
+    void prWorkflowsHabenNurLeserechte() throws Exception {
+        for (String datei : java.util.List.of("ci.yml", "ceph.yml", "sicherheit.yml")) {
+            String inhalt = Files.readString(GemeinsamSchritte.REPO.resolve(".github/workflows").resolve(datei));
+            Map<?, ?> workflow = new Yaml(new SafeConstructor(new LoaderOptions())).load(inhalt);
+            Map<?, ?> ausloeser = (Map<?, ?>) workflow.get(Boolean.TRUE);
+            assertThat(ausloeser.containsKey("pull_request")).isTrue();
+            assertThat(ausloeser.containsKey("pull_request_target")).isFalse();
+            assertThat(workflow.get("permissions")).isEqualTo(Map.of("contents", "read"));
+            Map<?, ?> jobs = (Map<?, ?>) workflow.get("jobs");
+            assertThat(jobs.values()).allSatisfy(job -> assertThat(((Map<?, ?>) job).containsKey("permissions")).isFalse());
+        }
+    }
+
+    @Test
+    @Tag("spec-13")
+    void prWorkflowsVerwendenKeineSecrets() throws Exception {
+        for (String datei : java.util.List.of("ci.yml", "ceph.yml", "sicherheit.yml")) {
+            String inhalt = Files.readString(GemeinsamSchritte.REPO.resolve(".github/workflows").resolve(datei));
+            assertThat(inhalt).doesNotContain("secrets.");
+        }
     }
 
     private static java.util.List<String> aktionen(Map<?, ?> job) {

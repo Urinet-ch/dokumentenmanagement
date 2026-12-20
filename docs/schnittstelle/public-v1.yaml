@@ -1393,6 +1393,7 @@ components:
             - DATEI_UNGUELTIG
             - INTERNER_FEHLER
             - UEBERLASTET
+            - SPEICHERPLATZ_FEHLT
             - SPEICHER_NICHT_ERREICHBAR
     WebseiteDateiLink:
       description: Vorsignierte Adresse der Datei, kurz gültig
@@ -2211,8 +2212,13 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     SpeicherNichtErreichbar:
-      description: Speicher zurzeit nicht erreichbar (`SPEICHER_NICHT_ERREICHBAR`).
+      description: Temporärer Speicher nicht verfügbar (`SPEICHERPLATZ_FEHLT`) oder Speicher nicht erreichbar (`SPEICHER_NICHT_ERREICHBAR`).
       headers:
+        Retry-After:
+          description: Sekunden bis zum erneuten Versuch; bei fehlendem temporärem Speicherplatz 30.
+          schema:
+            type: integer
+            minimum: 1
         Cache-Control:
           $ref: "#/components/headers/CacheControl"
         Deprecation:

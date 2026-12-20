@@ -71,6 +71,18 @@ class AbhaengigkeitenTest(unittest.TestCase):
             with self.subTest(leer):
                 self.assertTrue(auswerten.abhaengigkeiten([self.t.datei("leer.json", leer)])[1])
 
+    def test_kritischer_wert_in_zweiter_quelle_ist_rot(self):
+        dateien = [self.t.datei("a.json", osv("3.0")), self.t.datei("b.json", osv("9.0"))]
+        zahlen, rot, _ = auswerten.abhaengigkeiten(dateien, quellen=2)
+        self.assertTrue(rot)
+        self.assertEqual((zahlen["Quellen mit Paketen"], zahlen["kritisch"]), (2, 1))
+
+    def test_fehlende_erwartete_quelle_ist_auch_ohne_meldung_rot(self):
+        dateien = [self.t.datei("a.json", osv()), self.t.datei("b.json", {"results": []})]
+        zahlen, rot, _ = auswerten.abhaengigkeiten(dateien, quellen=2)
+        self.assertTrue(rot)
+        self.assertEqual(zahlen["Quellen mit Paketen"], 1)
+
 
 def image(*luecken, oekosystem="Debian:13", quelle="/x/image.tar"):
     """Synthetisches Image-Ergebnis; je Lücke (CVSS, {Ökosystem der Korrektur: korrigierte Version oder None})."""

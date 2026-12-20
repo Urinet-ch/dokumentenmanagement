@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
 import ch.urinet.archiv.integration.application.webseite.WebseitenGrenzenKennzahl;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.EnumMap;
@@ -16,6 +17,7 @@ import java.util.Map;
  * Webseite oder Client als Tag (Kardinalität fest).
  */
 @ApplicationScoped
+@Startup
 public class MicrometerWebseitenGrenzen implements WebseitenGrenzenKennzahl {
 
     static final String ABGELEHNT = "archiv.webseite.grenze.abgelehnt";

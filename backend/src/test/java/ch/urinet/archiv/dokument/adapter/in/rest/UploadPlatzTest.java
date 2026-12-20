@@ -4,43 +4,64 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.nio.file.FileStore;
-import java.nio.file.attribute.FileAttributeView;
-import java.nio.file.attribute.FileStoreAttributeView;
+import java.nio.file.Path;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class UploadPlatzTest {
     @Test
-    void prueftPlatzUndReserveAufDemDateisystem() {
-        FileStore speicher = new TestSpeicher(1000);
-        assertThatCode(() -> UploadPlatz.pruefen(speicher, 200, 800)).doesNotThrowAnyException();
-        assertThatThrownBy(() -> UploadPlatz.pruefen(speicher, 200, 801))
-                .isInstanceOfSatisfying(FachFehler.class,
-                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.SPEICHERPLATZ_FEHLT));
-        assertThatThrownBy(() -> UploadPlatz.pruefen(speicher, 1001, 0))
-                .isInstanceOf(FachFehler.class);
+    void reserviertGleichzeitigLaufendeUploads() throws Exception {
+        UploadPlatz platz = new UploadPlatz(Path.of("test"), 100, () -> 1000);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var erster = pool.submit(() -> reservierenNach(start, platz));
+            var zweiter = pool.submit(() -> reservierenNach(start, platz));
+            start.countDown();
+            var reservierung1 = erster.get();
+            var reservierung2 = zweiter.get();
+            assertThat((reservierung1 == null ? 0 : 1) + (reservierung2 == null ? 0 : 1)).isEqualTo(1);
+            if (reservierung1 != null) {
+                reservierung1.close();
+            }
+            if (reservierung2 != null) {
+                reservierung2.close();
+            }
+        }
     }
 
-    private static class TestSpeicher extends FileStore {
-        private final long frei;
+    @Test
+    void gibtBeiAbbruchUndDoppeltemFreigebenNurEinmalFrei() {
+        UploadPlatz platz = new UploadPlatz(Path.of("test"), 100, () -> 1000);
+        var reservierung = platz.reservieren(900);
+        assertThatThrownBy(() -> platz.reservieren(1))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.SPEICHERPLATZ_FEHLT));
 
-        TestSpeicher(long frei) {
-            this.frei = frei;
+        reservierung.close();
+        reservierung.close();
+        try (var wiederverwendbar = platz.reservieren(900)) {
+            assertThat(wiederverwendbar).isNotNull();
         }
+    }
 
-        @Override public String name() { return "test"; }
-        @Override public String type() { return "test"; }
-        @Override public boolean isReadOnly() { return false; }
-        @Override public long getTotalSpace() { return frei; }
-        @Override public long getUsableSpace() { return frei; }
-        @Override public long getUnallocatedSpace() { return frei; }
-        @Override public boolean supportsFileAttributeView(Class<? extends FileAttributeView> type) { return false; }
-        @Override public boolean supportsFileAttributeView(String name) { return false; }
-        @Override public <V extends FileStoreAttributeView> V getFileStoreAttributeView(Class<V> type) { return null; }
-        @Override public Object getAttribute(String attribute) throws IOException { throw new IOException(); }
+    @Test
+    void meldetPlatzmangelMitSimuliertemDateisystem() {
+        UploadPlatz platz = new UploadPlatz(Path.of("test"), 200, () -> 1000);
+        assertThatThrownBy(() -> platz.reservieren(801))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.SPEICHERPLATZ_FEHLT));
+    }
+
+    private static UploadPlatz.Reservierung reservierenNach(CountDownLatch start, UploadPlatz platz)
+            throws InterruptedException {
+        start.await();
+        try {
+            return platz.reservieren(600);
+        } catch (FachFehler fehler) {
+            return null;
+        }
     }
 }

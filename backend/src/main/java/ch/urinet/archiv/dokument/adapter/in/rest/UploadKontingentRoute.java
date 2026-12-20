@@ -80,8 +80,7 @@ public class UploadKontingentRoute {
         }
         long platzbedarf = bodyGroesse(kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH), maxAnfrageBytes);
         kontext.vertx().executeBlocking(() -> {
-            platz.pruefen(platzbedarf);
-            return null;
+            return platz.reservieren(platzbedarf);
         }).onComplete(ergebnis -> {
             if (ergebnis.failed()) {
                 kontext.request().pause();
@@ -89,6 +88,9 @@ public class UploadKontingentRoute {
                         .endHandler(ende -> kontext.request().connection().close());
                 kontext.fail(ergebnis.cause());
             } else {
+                UploadPlatz.Reservierung reservierung = ergebnis.result();
+                kontext.response().endHandler(ende -> reservierung.close());
+                kontext.request().connection().closeHandler(ende -> reservierung.close());
                 kontingentPruefen(kontext, angemeldet, benutzer, mandant.get());
             }
         });

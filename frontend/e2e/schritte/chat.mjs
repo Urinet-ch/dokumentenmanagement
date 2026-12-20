@@ -62,6 +62,8 @@ Given('ein Chatgespräch enthält eine Wissensquelle und einen Analysevorschlag'
     if (anfrage.method() === 'POST' && new URL(anfrage.url()).pathname.endsWith('/analyse')) {
       assert.deepEqual(anfrage.postDataJSON(), { nachrichtId: '101' });
       await route.fulfill({ status: 201, json: { id } });
+    } else if (new URL(anfrage.url()).pathname === '/api/v1/wissensentwuerfe') {
+      await route.fulfill({ status: 200, json: [{ id, status: 'ERLEDIGT' }] });
     } else {
       await route.fulfill({ status: 200, json: {
         id, status: 'ERLEDIGT', entscheidungen: [{ nr: 1, status: 'ABGELEHNT', grund: 'Synthetischer Grund' }],
@@ -102,6 +104,11 @@ When('ich den Status des Analysevorschlags öffne', async function () {
 Then('sehe ich den Entscheid und Grund meines Analysevorschlags', async function () {
   await this.seite.getByText('ABGELEHNT', { exact: false }).waitFor();
   await this.seite.getByText('Synthetischer Grund', { exact: false }).waitFor();
+});
+
+When('ich zur Liste meiner Analysevorschläge zurückkehre', async function () {
+  await this.seite.getByRole('link', { name: 'Zur Liste der Analysevorschläge' }).click();
+  await this.seite.getByRole('link', { name: '11111111-1111-4111-8111-111111111111' }).waitFor();
 });
 
 When(/^ich die Frage «(.+)» sende$/, async function (frage) {

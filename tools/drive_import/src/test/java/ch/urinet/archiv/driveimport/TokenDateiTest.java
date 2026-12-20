@@ -47,6 +47,19 @@ class TokenDateiTest {
     }
 
     @Test
+    void verweigertVerzeichnis() {
+        assertThatThrownBy(() -> TokenDatei.lesen(tmp))
+                .isInstanceOf(TokenDatei.Ungueltig.class).hasMessageContaining("keine gewöhnliche Datei");
+    }
+
+    @Test
+    void verweigertMehrereZeilenOhneInhaltInDerMeldung() throws Exception {
+        Path datei = datei(TOKEN + "\nzweite-zeile", "rw-------");
+        assertThatThrownBy(() -> TokenDatei.lesen(datei)).isInstanceOf(TokenDatei.Ungueltig.class)
+                .hasMessageNotContaining(TOKEN).hasMessageNotContaining("zweite-zeile");
+    }
+
+    @Test
     void pfadAusOptionUmgebungOderStandard() {
         Path option = Path.of("/a/token");
         assertThat(TokenDatei.pfad(option, Map.of(TokenDatei.UMGEBUNG, "/b"), "/home/x")).isEqualTo(option);

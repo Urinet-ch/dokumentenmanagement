@@ -482,8 +482,9 @@ Umsetzung (Aufgabe 11.11; Stand: Baustein, Lese-Endpunkte und echter Upload umge
   `Retry-After` = Sekunden bis zur nächsten Marke des knappsten Buckets (aufgerundet, mindestens 1, höchstens 3600) und
   `grund` `ANFRAGEN`, `SUCHE` oder `UPLOADS`; die Antwort nennt weder Schlüssel noch Header-Wert. Der Vertrag
   `public-v1.yaml` führt 429 mit `Retry-After` an allen lesenden Endpunkten und die Werte `ANFRAGEN` und `SUCHE` in `grund`.
-- SR-B5-Z3 und SR-B5-05 (Stufe tief): Upload-Bytes zählen je Schlüssel und Mandant; die Prüfung des freien
-  temporären Speicherplatzes berücksichtigt die konfigurierte Reserve und antwortet bei Platzmangel mit 503.
+- SR-B5-Z3 (Stufe tief): Upload-Bytes zählen je Schlüssel und Mandant. Die Prüfung des freien temporären
+  Speicherplatzes berücksichtigt die konfigurierte Reserve und laufende Uploads; Platzmangel antwortet mit 503.
+  Das Bytekontingent beträgt unverändert 1 GiB je Webseite-Erfassungsschlüssel und Stunde.
 - Speicher: höchstens `archiv.webseite.grenzen.max-schluessel` (1000) Einträge; nur ein angemeldeter, gültiger Schlüssel legt
   einen an. Ist die Tabelle voll, fliegen Einträge im Leerlauf (alle Buckets voll, also verlustfrei) hinaus, höchstens einmal je
   Minute; reicht das nicht, teilen sich die weiteren Schlüssel einen Sammel-Eintrag (sie begrenzen sich dann gegenseitig, die

@@ -22,6 +22,7 @@ import io.quarkus.security.ForbiddenException;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
+import io.vertx.ext.web.RoutingContext;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.Response;
@@ -65,12 +66,13 @@ public class RollenVerweigerungAbbildung {
     }
 
     @ServerExceptionMapper
-    public Uni<Response> verweigert(ForbiddenException fehler, ResourceInfo ressource) {
+    public Uni<Response> verweigert(ForbiddenException fehler, ResourceInfo ressource,
+                                    RoutingContext kontext) {
         Method methode = ressource == null ? null : ressource.getResourceMethod();
         Class<?> klasse = ressource == null ? null : ressource.getResourceClass();
         ManagedContext anfrageKontext = Arc.container().requestContext();
         InjectableContext.ContextState zustand = anfrageKontext.getStateIfActive();
-        return Uni.createFrom().item(() -> imKontext(anfrageKontext, zustand, () -> antwort(klasse, methode)))
+        return Uni.createFrom().item(() -> imKontext(anfrageKontext, zustand, () -> antwort(klasse, methode, kontext)))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
     }
 
@@ -87,7 +89,7 @@ public class RollenVerweigerungAbbildung {
         }
     }
 
-    private Response antwort(Class<?> klasse, Method methode) {
+    private Response antwort(Class<?> klasse, Method methode, RoutingContext kontext) {
         Optional<String> benutzerId = identitaet.isAnonymous() ? Optional.empty()
                 : Optional.ofNullable(identitaet.getPrincipal().getName()).filter(id -> !id.isBlank());
         try {
@@ -114,7 +116,7 @@ public class RollenVerweigerungAbbildung {
         } catch (Verweigerung v) {
             return ProblemAbbildung.antwort(ProblemAntwort.fuer(v.code()));
         } catch (FachFehler f) {
-            return problemAbbildung.fachFehler(f);
+            return problemAbbildung.fachFehler(f, kontext);
         }
     }
 }

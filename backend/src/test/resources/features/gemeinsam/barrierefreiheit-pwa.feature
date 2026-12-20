@@ -2,6 +2,11 @@
 @spec-01 @browser @attrappe @barrierefreiheit-n6
 Funktionalität: Zentrale Seiten für alle Rollen prüfen
 
+  Szenario: Anmelderückkehr nach fehlgeschlagener Anmeldung prüfen
+    Wenn ich die Seite «/anmeldung» öffne
+    Dann sehe ich die Meldung «Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.»
+    Und ist die Anmelderückkehr in allen vier Ansichten ohne Überlauf und axe-Befund
+
   Szenario: Kontakt, Stapeldetail und Erfassung in allen Ansichten prüfen
     Angenommen ein synthetischer Kontakt und ein synthetischer Stapel sind verfügbar
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet

@@ -79,18 +79,27 @@ public class ProblemFehlerRoute {
     private final Optional<MemorySize> grenze;
     private final MemorySize grenzeOhneUpload;
     private final String webseitenPfadIntern;
+    private final AnfragelimitEreignisMelder anfragelimit;
 
     @Inject
     public ProblemFehlerRoute(@ConfigProperty(name = "quarkus.http.limits.max-body-size") Optional<MemorySize> grenze,
                               @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenzeOhneUpload,
-                              @ConfigProperty(name = "quarkus.rest.path") String restPfad) {
+                              @ConfigProperty(name = "quarkus.rest.path") String restPfad,
+                              AnfragelimitEreignisMelder anfragelimit) {
         this.grenze = grenze;
         this.grenzeOhneUpload = grenzeOhneUpload;
         this.webseitenPfadIntern = WebseitenPfade.intern(restPfad, WebseitenPfade.ERFASSUNG_DOKUMENTE);
+        this.anfragelimit = anfragelimit;
     }
 
     ProblemFehlerRoute(Optional<MemorySize> grenze, MemorySize grenzeOhneUpload) {
-        this(grenze, grenzeOhneUpload, "/api/v1");
+        this(grenze, grenzeOhneUpload, "/api/v1",
+                new AnfragelimitEreignisMelder(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
+    }
+
+    ProblemFehlerRoute(Optional<MemorySize> grenze, MemorySize grenzeOhneUpload,
+                       AnfragelimitEreignisMelder anfragelimit) {
+        this(grenze, grenzeOhneUpload, "/api/v1", anfragelimit);
     }
 
     void einrichten(@Observes Router router) {
@@ -164,12 +173,14 @@ public class ProblemFehlerRoute {
         }
         ZuVieleAnfragen zuViele = zuViele(kontext.failure());
         if (zuViele != null) {
+            anfragelimit.abgelehnt(zuViele.grund(), kontext);
             kontext.response().putHeader("Retry-After", Long.toString(zuViele.wartezeitSekunden()));
             senden(kontext, ProblemAntwort.mitErweiterung(Fehlercode.ZU_VIELE_ANFRAGEN, "grund",
                     zuViele.grund().name()), false);
             return;
         }
         if (kontext.failure() instanceof FachFehler fehler && fehler.code() == Fehlercode.UEBERLASTET) {
+            anfragelimit.ueberlastet(kontext);
             kontext.response().putHeader("Retry-After", NOCHMALS_NACH_SEKUNDEN);
             senden(kontext, ProblemAntwort.fuer(Fehlercode.UEBERLASTET), false);
             return;
@@ -177,7 +188,12 @@ public class ProblemFehlerRoute {
         if (kontext.failure() instanceof FachFehler fehler
                 && (fehler.code() == Fehlercode.SPEICHERPLATZ_FEHLT
                 || fehler.code() == Fehlercode.SPEICHER_NICHT_ERREICHBAR)) {
-            kontext.response().putHeader("Retry-After", NOCHMALS_NACH_SEKUNDEN);
+            if (fehler.code() == Fehlercode.SPEICHERPLATZ_FEHLT) {
+                anfragelimit.platzmangel(kontext);
+                kontext.response().putHeader("Retry-After", "30");
+            } else {
+                kontext.response().putHeader("Retry-After", ProblemAbbildung.SPEICHER_NOCHMALS_NACH_SEKUNDEN);
+            }
             senden(kontext, ProblemAntwort.fuer(fehler.code()), false);
             return;
         }
