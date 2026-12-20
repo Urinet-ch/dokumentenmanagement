@@ -1,5 +1,22 @@
 # Wiederherstellung
 
+## Welcher Fall?
+
+| Fall | Abschnitt | Wer |
+| --- | --- | --- |
+| Der Server muss ersetzt werden | [Wiederaufbau auf einer neuen VPS](#wiederaufbau-auf-einer-neuen-vps) | Notfallkontakt mit Infrastrukturhilfe |
+| Sicherung aus der Zweitkopie holen | [Zweitkopie auf einem Mac abrufen](#zweitkopie-auf-einem-mac-abrufen) | Notfallkontakt mit fachkundiger Hilfe |
+| Daten und Dateien einspielen | [Reihenfolge](#reihenfolge) | Fachkundige Betriebshilfe |
+| Nach der Wiederherstellung prüfen | [Prüflauf von Hand](betrieb/prueflauf-von-hand.md) | Fachkundige Betriebshilfe, je Mandant |
+| Eine getrennte Restore-Probe prüfen | [Sperrprüfung](#sperrprüfung-der-restore-probe) und [Prüflauf der Restore-Probe](#prüflauf-der-restore-probe) | Betrieb |
+
+Eine VPS ist ein gemieteter Server. Ein Bucket ist der Speicher für die Dateien; ein Snapshot ist ein
+gesicherter Stand. Ein Manifest hält Prüfsummen und Nachweise fest, ein Dump ist eine Sicherung der
+Datenbank. Eine Prüfsumme ist ein digitaler Fingerabdruck einer Datei; der Prüflauf vergleicht die
+gespeicherten Dateien mit ihren Nachweisen. Ein Mandant ist ein getrennter Datenbereich. «Restore» bedeutet
+Wiederherstellung; ein Exit-Code zeigt an, ob ein Befehl erfolgreich war. Bei unklaren Schritten die
+bezeichnete Hilfe beiziehen und nicht improvisieren.
+
 Stufe B ist der Produktivbetrieb auf derselben VPS wie Stufe A; die Restore-Probe läuft getrennt auf dieser VPS.
 Ein früher geplanter Wechsel und Go sind kein Nachweis des erfolgten Betriebs. Diese Anleitung ergänzt die
 Datenwiederherstellung um den Wiederaufbau einer VPS; ein vollständiger durchgespielter Wiederaufbau ist damit
@@ -73,7 +90,7 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
    privaten Notfallunterlagen in der vorgesehenen GitHub-Umgebung eintragen; bestehende Schlüssel nicht
    rotieren und keine neuen Ersatzschlüssel für vorhandene verschlüsselte Daten verwenden.
    Stammt der Sicherungsstand aus der Zeit vor einem Wechsel des Datenschlüssels, gilt der damalige Schlüssel mit
-   seiner Version.
+   seiner Version. Bei einem unterbrochenen Wechsel können zwei Schlüsselversionen erforderlich sein.
    Voraussetzung auf dem Mac: ein lokaler Klon dieses Repos mit freigegebenem Stand, `git`, `python3` und
    `gh`, angemeldet mit Rechten zum Lesen der Secret-Namen und Variablen des Repos und seiner Deploy-Umgebung.
    Im Klon ausführen:
@@ -97,8 +114,10 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
    zum Restore. **Befehl:** keinen ausführen. **Danach:** noch kein Ziel für Produktivdaten.
    **Abweichung:** An dieser Stelle zwingend stoppen und den fehlenden, fachkundig geprüften
    Wiederaufbauweg herstellen lassen. Nicht den regulären Deploy-Workflow als Ersatz auslösen und kein
-   `docker compose up` auf einer VPS ausführen. Quelle: `.github/workflows/infomaniak-deploy.yml`,
-   `deploy/infomaniak/compose.yml`, [Deploy-Rückweg](betrieb/deploy-rollback.md).
+   `docker compose up` auf einer VPS ausführen. Die lokale Restore-Übung ist ausschliesslich ein Test;
+   sie ersetzt den fehlenden Wiederaufbauweg nicht. Quelle: `.github/workflows/infomaniak-deploy.yml`,
+   `deploy/infomaniak/compose.yml`, [Deploy-Rückweg](betrieb/deploy-rollback.md) und
+   [lokale Wiederherstellungsübung](betrieb/restore-uebung.md).
 6. **Sicherungsstand beziehen – Notfallkontakt, abhängig vom Ausfallort.** Ist die ursprüngliche VPS noch
    verfügbar, kann der archivierte VPS-Abrufweg die dort vollständigen Läufe auflisten und ein Laufarchiv
    ausgeben. **Befehle** (privaten Abholschlüssel, Ziel und Lauf-ID ausschliesslich aus dem privaten
@@ -147,9 +166,9 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
 8. **Bucket-Zustand feststellen und Manifest prüfen.** Bei intaktem, erreichbarem Bucket diesen unverändert
    lassen und das Manifest vor dem Einspielen der Datenbank wie unten prüfen. Bei verlorenem Bucket ist
    die Manifestprüfung aus der Ablage erst möglich, nachdem dessen Inhalt in ein neues, leeres Ziel
-   eingespielt wurde; vor dem Einspielen Chiffrate und Sicherungsnachweise prüfen, danach Manifestprüfung
-   und Datenbankabgleich durchführen. Fehlt vorab ein unabhängiger Nachweis für das ausgewählte Material,
-   stoppen: Der fehlende Produktionsweg ist nicht durch eine Prüfsumme allein ersetzt.
+   eingespielt wurde. Die Reihenfolge für diesen Fall ist produktiv noch nicht belegt; hier stoppen und
+   fachkundige Hilfe beiziehen. Fehlt vorab ein unabhängiger Nachweis für das ausgewählte Material,
+   ebenfalls stoppen: Der fehlende Produktionsweg ist nicht durch eine Prüfsumme allein ersetzt.
 
    Das App-Kommando unterstützt
    ausdrücklich den Betrieb ohne Datenbank und benötigt dann einen Mandantencode. Auf einem freigegebenen,
@@ -171,9 +190,9 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
    [Manifest-Schlüssel](manifest-schluessel.md) belegt; seine Ausführung mit einer aus der Zweitkopie
    bereitgestellten Ablage ist nicht als produktiver Ablauf getestet.
 9. **Datenbank und Realm wiederherstellen – nur nach Schliessung der offenen Schritte.**
-   Die vorhandene Reihenfolge «Snapshots auswählen und prüfen», «Prüfsummen prüfen und Artefakte
-   entschlüsseln», «Datenbanken und Realm wiederherstellen» und «Bucket und Sperren wiederherstellen»
-   unten enthält die konkreten App-Befehle. Sie setzen ein korrekt abgeschottetes, frisch initialisiertes
+   Die [Reihenfolge](#reihenfolge) unten führt vom Abruf über Auswahl, Prüfung und Entschlüsselung bis
+   zur Wiederherstellung von Datenbanken, Realm und gegebenenfalls Bucket. Sie enthält die konkreten
+   App-Befehle und setzt ein korrekt abgeschottetes, frisch initialisiertes
    Ziel und vollständig bereitgestellte, zusammengehörige Artefakte voraus. **Befehl:** die dort
    angegebenen `age`, `pg_restore` und `kc.sh import`-Befehle; nur bei verlorenem Bucket zusätzlich
    `archiv sicherung wiederherstellen` in einen neuen, leeren Bucket. Einen intakten Bucket unverändert lassen;
@@ -187,9 +206,9 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
     Nachweis vergleichen und je Mandant ausgewählte Dokumente öffnen und auf Lesbarkeit prüfen. Fehlende
     Vergleichswerte sind kein Nullbestand. **Befehl:** keiner für diese Handprüfung. **Danach:** Anmeldung
     gelingt, die Anzahl stimmt und alle ausgewählten Dokumente sind lesbar. Den regulären produktiven
-    Prüflauf der Anwendung und dessen Ergebnis gesondert nachweisen; ein konkreter manueller Startweg für
-    diesen Produktionsnachweis ist hier **offen**. Das Kommando `archiv sicherung prueflauf` gilt nur für
-    die isolierte Probe der Stufe P, nicht für den Produktivbetrieb; Stufe B nicht auf P ändern.
+    Prüflauf der Anwendung für jeden Mandanten gemäss [Prüflauf von Hand](betrieb/prueflauf-von-hand.md)
+    durchführen und sein Ergebnis gesondert nachweisen. Stufe B dafür nicht auf P ändern: Dasselbe
+    Kommando führt in Stufe P den Prüflauf der isolierten Probe aus.
     `archiv mandant pruefen` ist eine Go-Prüfung für leere Mandanten und kein Restore-Nachweis: Bei
     vorhandenem Bestand melden `Dokumente` und `Bucket-Inhalt` erwartungsgemäss `FEHLT`,
     `Keycloak-Anmeldung` bleibt `NICHT_PRUEFBAR`. **Abweichung:** bei
@@ -343,86 +362,6 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    **Danach:** Exit `0`, alle aufgeführten Dateien `OK`. **Abweichung:** Bei fehlendem Marker,
    Manifest, Artefakt oder Prüfsummenfehler stoppen. Dies ist noch keine Signaturprüfung.
 
-   **Manifest-Abgleich bei intaktem Bucket:** Erst Datenbank und Realm wie unten wiederherstellen; den
-   intakten Bucket unverändert lassen. Den regulären App-Dienst angehalten lassen und die folgenden
-   Kommandos als kurzlebigen `api`-Lauf nach dem oben gezeigten `docker compose run`-Muster ausführen.
-   Nach dem Restore je
-   Mandant den letzten in der Datenbank festgehaltenen
-   Manifesttag ermitteln. `--stand` ist genau dieser Manifesttag unmittelbar nach dem Restore, nicht das
-   Datum des Datenbank-Dumps: Ein Dump vom Tag D kann als letztes Manifest den Vortag D−1 enthalten.
-   Ist noch kein Manifest in der Datenbank, gilt als `--stand` der Tag vor der Anlage des Mandanten.
-   Zum Ermitteln denselben beliebigen Tag zweimal einsetzen:
-
-   ```sh
-   archiv manifest wiederherstellen <datum> --mandant <code> --stand <datum> --wer <name> --trockenlauf
-   ```
-
-   Der Aufruf wird abgelehnt und nennt den letzten Datenbankmanifesttag oder den Tag vor der
-   Mandantenanlage. Den unmittelbar nach dem Restore ermittelten Stand und die ausführende Person
-   im Vorfallprotokoll notieren. Spätere Datenbankstände ändern ihn nicht, ausser wenn vor der ersten
-   Übernahme abweichungsfreie Anfangstage regulär manifestiert werden; dann den Stand neu ermitteln.
-   Einen Stand aus einem früheren Wiederherstellungsfall nie wiederverwenden. Die Datenbank allein kann
-   den ursprünglichen Stand nach zwischenzeitlichen Manifestläufen nicht sicher nachweisen.
-   Zuerst für die fehlenden Tage
-   direkt nach dem letzten Datenbankmanifest einen Trockenlauf ausführen (höchstens sieben Tage je Aufruf):
-
-   ```sh
-   archiv manifest wiederherstellen <erster-tag> <letzter-tag> --mandant <code> \
-     --stand <letzter-manifesttag> --wer <name> --trockenlauf
-   ```
-
-   Bei fehlenden Einträgen nennt die Ausgabe «Datenverlust seit …»; bei ausschliesslich überzähligen
-   Einträgen «Datenabweichung seit …». Je Tag erscheinen fehlende und überzählige Dateieinträge sowie
-   Soll/Ist der Protokolltabellen. Betroffene Dokument-IDs und Varianten werden ausgegeben; ein
-   Zusatz in der Datenbank, der im Manifest fehlt, ist ebenfalls eine Abweichung. Wenn Anzahl oder Hash
-   einer Protokolltabelle abweichen, zeigen Soll/Ist nicht, welche einzelnen Zeilen fehlen oder zusätzlich
-   sind; eine kleinere Ist-Anzahl beweist nicht, dass alle Ist-Zeilen im Soll enthalten sind. Fehlende
-   Zeitstempeldienste nennt die Ausgabe ebenfalls. Mindestens ein gültiger Zeitstempel genügt; ein Tag
-   ohne gültigen Zeitstempel wird abgelehnt. Diese Angaben im Vorfallprotokoll festhalten. Vor der ersten
-   Übernahme irgendeines Mandanten alle Mandanten im Trockenlauf prüfen und aus der Tagesausgabe je
-   Mandant die abweichungsfreien Anfangstage bestimmen. Beim Start kann die App Manifestläufe für
-   mehrere Mandanten auslösen. Diese ruhigen Anfangstage deshalb für alle Mandanten mit dem normalen
-   Manifestlauf festhalten, bevor irgendeine Übernahme erfolgt. Dazu die App beziehungsweise den Worker
-   vorübergehend starten, den Lauf abschliessen lassen und danach wieder anhalten. Den letzten
-   Datenbankmanifesttag für jeden Mandanten neu ermitteln und diesen aktualisierten Stand für die erste
-   Übernahme verwenden. Der normale Lauf kann am ersten Tag mit gemeldetem Datenverlust
-   erwartungsgemäss abbrechen; dieser Abbruch markiert das Ende der abweichungsfreien Anfangstage.
-   Andere Fehler des normalen Laufs sind zu klären. Sobald die erste Übernahme für irgendeinen
-   Mandanten erfolgt ist, bis zum Abschluss aller Teilaufrufe keinen normalen Manifestlauf starten;
-   App und Worker bleiben angehalten.
-   Bei einer anderen Ablehnung oder einem
-   technischen Fehler stoppen und klären. Nur nach Prüfung des Trockenlaufs denselben Aufruf mit
-   `--uebernehmen` statt `--trockenlauf` ausführen. Für weitere Tage wieder mit dem unmittelbar
-   nächsten Tag und einem Trockenlauf beginnen; je Aufruf höchstens sieben Tage und immer denselben
-   ursprünglichen `--stand` angeben. Jeder Tag danach muss durch einen Protokolleintrag
-   `WIEDERHERSTELLUNG` desselben Stands belegt sein. Abweichungsfreie Tage nach einer ersten
-   Übernahme dürfen mit demselben `--stand` übernommen werden, wenn der Trockenlauf keine Abweichung
-   zeigt; das Kommando protokolliert auch diese Tage als `WIEDERHERSTELLUNG`. Ein abweichungsfreier
-   Bereich vor der ersten Übernahme wird dagegen nicht übernommen, sondern regulär manifestiert.
-   Ein normaler Manifestlauf zwischen Teilaufrufen
-   ist nicht zulässig; der alte Stand wird dann abgelehnt und ein neuer Stand wäre kein Teilaufruf
-   desselben Wiederherstellungsfalls. Der Bucket wird dabei nicht überschrieben.
-
-   Stammt ein neuer Restore aus einem Dump, der nach einer früheren Übernahme erstellt wurde, kann der
-   neue Stand selbst ein früher übernommener Tag sein. Dann bei jedem Trockenlauf und jeder Übernahme
-   dieses neuen Vorfalls zusätzlich `--neue-wiederherstellung` angeben und den neuen Stand im
-   Vorfallprotokoll festhalten. Beim ersten Aufruf muss dieser Stand der aktuelle letzte
-   Datenbankmanifesttag sein; für alle Folgeaufrufe bleibt er unverändert. Die Ablehnung ohne Schalter
-   nennt den Stand, unter dem der Tag bereits übernommen wurde, und weist darauf hin, dass der Schalter
-   nur nach einem neuen Restore gilt, nie für Folgeaufrufe desselben Vorfalls. Diese Meldung ist kein
-   Grund, den Schalter bei einem vermuteten Eingabefehler zu setzen: erst den tatsächlich
-   wiederhergestellten Datenbankstand klären.
-
-   Ein Folgetag ausserhalb des angeforderten Bereichs wird nur auf kanonische Form, Mandant, Datum,
-   Signatur und die Verweise auf den Vortag geprüft; seine Zeitstempel müssen dafür nicht vollständig sein.
-   Fehlt dem Folgemanifest die Signatur, wird auch der Vortag abgelehnt: stoppen und klären. Bei einem
-   unvollständigen letzten Tag können gültige Tage bis zu dessen Vortag übernommen werden. Für den
-   unvollständigen Tag selbst stoppen und klären; er darf nicht übersprungen werden.
-   Nach Abschluss aller Teilaufrufe für alle Mandanten die App wieder starten und unmittelbar danach
-   je Mandant einen regulären Prüflauf veranlassen; seine Abweichungen prüfen. Der Prüflauf erfolgt
-   nicht zwischen Teilaufrufen. Der manuelle Startweg im Produktivbetrieb ist
-   weiterhin offen (siehe oben), bis zum Nachweis keine Freigabe erteilen. Eine ältere App-Version kennt
-   die Protokollaktion `WIEDERHERSTELLUNG` möglicherweise nicht; vor einem Rückwechsel berücksichtigen.
 5. **Bucket-Kette zusammenstellen.** Der folgende Abgleich verwendet für jeden Eintrag im ausgewählten
    Lauf-Manifest einen Bucket-Snapshot mit passender Chiffrat-SHA-256, eigenem vollständigem Laufmarker
    und passendem Eintrag in dessen `SHA256SUMS`. Er prüft auch die Zuordnung der Pflichtartefakte des
@@ -493,8 +432,9 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    **Danach:** Exit `0` und `Bucket-Kette vollständig geprüft.`; `kette.tsv` enthält je Mandant die
    Positionen ab null. **Abweichung:** Bei `STOP`, Python-Fehler, fehlendem Snapshot oder
    Prüfsummenabweichung abbrechen; keine fehlenden Teile überspringen.
-6. **Entschlüsseln.** Nur nach erfolgreicher Prüfung ausführen; der private Sicherungsschlüssel ist
-   ausschliesslich die lokale Kopie aus dem Formular, nicht der Probe-Schlüssel.
+6. **Entschlüsseln.** Erst nach der unabhängigen Prüfung von Manifesten und Sicherungsregister gemäss
+   [Reihenfolge](#reihenfolge), Schritte 3 und 4, ausführen. Solange dieser Nachweis fehlt, stoppen.
+   Der private Sicherungsschlüssel ist ausschliesslich die lokale Kopie aus dem Formular, nicht der Probe-Schlüssel.
 
    ```sh
    entschluesseln() {
@@ -521,11 +461,16 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
 
 1. **Schlüssel bereitstellen.** Den privaten Entschlüsselungsschlüssel und den Manifest-Schlüssel aus den
    Notfallunterlagen beziehen. Den öffentlichen Manifest-Schlüssel aus dem Repository zur Prüfung verwenden.
-   Den Datenschlüssel mit der Version bereitstellen, die zum ausgewählten Sicherungsstand gehört; die Versionen
-   stehen in den Notfallunterlagen. Mit einem anderen Schlüssel sind die gespeicherten Postfach- und Quellenzugänge
-   nicht lesbar. Danach nach [Datenschlüssel wechseln](betrieb/datenschluessel-wechsel.md#nach-einer-wiederherstellung)
-   auf die aktuelle Version umstellen, bevor Eingänge geöffnet werden.
-2. **Snapshots auswählen und prüfen.** Einen vollständigen Lauf vor dem jüngsten Lauf auswählen und den
+   Die zum ausgewählten Sicherungsstand gehörenden Datenschlüssel mit ihren Versionen bereitstellen; die Versionen
+   stehen in den Notfallunterlagen. Nach einem unterbrochenen Wechsel können zwei Versionen nötig sein.
+   Mit einem anderen Schlüssel sind die gespeicherten Postfach- und Quellenzugänge nicht lesbar. Danach gemäss
+   [Datenschlüssel wechseln](betrieb/datenschluessel-wechsel.md#nach-einer-wiederherstellung) die Zugänge prüfen
+   und bei Bedarf auf die aktuelle Version umstellen, bevor Eingänge geöffnet werden.
+2. **Läufe aus der Zweitkopie abrufen.** Im Ablauf «Zweitkopie auf einem Mac abrufen» oben die Schritte 1
+   bis 5 verwenden; der echte Abruf ist noch nicht geprobt. Die Bucket-Zuwächse liegen in eigenen Snapshots
+   und umfassen auch Chiffrate aus früheren Läufen. Bei fehlendem oder nicht eindeutig nachgewiesenem Artefakt
+   abbrechen. Schritt 6 dort erst nach den folgenden Nachweisen zur Entschlüsselung ausführen.
+3. **Snapshots auswählen und prüfen.** Einen vollständigen Lauf vor dem jüngsten Lauf auswählen und den
    Datenverlust seit diesem Lauf protokollieren; eine Ausnahme für den jüngsten Lauf ist nicht vorgesehen.
    Seine Summen können im eigenen Datenbank-Dump noch fehlen und das spätere Tagesmanifest steht nicht
    unmittelbar bereit. Nur Snapshots verwenden, deren SHA-256 in einem gültigen Manifest im Feld
@@ -547,9 +492,6 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    späteren, unabhängig und getrennt bereitgestellten Datenbankstand nachgewiesen werden; ein geprüfter
    Schritt-für-Schritt-Weg dafür ist **offen**. Keinen ungeprüften Stand freigeben. Ein «neuester» Snapshot ohne
    Manifestnachweis wird nicht eingespielt.
-3. **Läufe aus der Zweitkopie abrufen.** Den Ablauf «Zweitkopie auf einem Mac abrufen» oben verwenden;
-   der echte Abruf ist noch nicht geprobt. Die Bucket-Zuwächse liegen in eigenen Snapshots und umfassen
-   auch Chiffrate aus früheren Läufen. Bei fehlendem oder nicht eindeutig nachgewiesenem Artefakt abbrechen.
 4. **Prüfsummen prüfen und Artefakte entschlüsseln.** Das Laufverzeichnis des ausgewählten Laufs muss `FERTIG`,
    `LAUF-MANIFEST` und `SHA256SUMS` enthalten. Das `LAUF-MANIFEST` nennt keine Dateinamen und steht selbst nicht in
    `SHA256SUMS`; deshalb wird jede dort aufgeführte SHA-256 über die `SHA256SUMS`-Datei des Laufs, der das
@@ -621,9 +563,8 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    letzten Stromabschnitts muss der Lauf-ID des Inventars entsprechen. So werden unpassende Kombinationen vor dem
    Schreiben abgewiesen. V1-Sicherungen lassen sich weiterhin als Vorinventar für einen neuen Export verwenden, aber
    nicht wiederherstellen, da ihnen dieser Bezug fehlt; Restore endet dafür mit Exit 3. Ein Zusammenkopieren ist nicht
-   nötig; eine bereits zusammengefügte Datei ist weiterhin zulässig. V1-Inventare können als Vorinventar gelesen
-   werden, lösen beim ersten Sicherungslauf mit diesem Stand aber automatisch einen Vollexport «Format-Wechsel» aus;
-   der folgende Lauf verwendet wieder V2-Zuwächse. V1-Inventare oder -Ströme lassen sich nicht wiederherstellen.
+   nötig; eine bereits zusammengefügte Datei ist weiterhin zulässig. V1-Inventare lösen beim ersten Sicherungslauf
+   mit diesem Stand automatisch einen Vollexport «Format-Wechsel» aus; der folgende Lauf verwendet wieder V2-Zuwächse.
    Dafür einen neuen V2-Vollexport erzeugen (`ARCHIV_VOLLEXPORT=1`) und dessen Inventar sowie Bucket-Strom verwenden.
    Massgeblich ist das Inventar des ausgewählten Laufs: Versionen aus älteren Strömen, die dort fehlen, werden nicht
    geschrieben oder gesperrt und als `seitherGeloescht` gezählt. Überzählige Versionen im letzten Stromabschnitt
@@ -675,10 +616,94 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    im neuen Bucket nicht existieren. Manifestdateien werden für Prüfung und Export über Schlüssel und SHA-256
    aufgelöst (Aufgabe 5.12); die alten Versions-IDs sind dafür nicht massgeblich.
 7. **Prüfen und Löschfolgen abgleichen.** Die Anzahl wiederhergestellter Objekte mit den Datenbankeinträgen
-   abgleichen, Manifeste prüfen und den vorgesehenen Prüflauf erfolgreich abschliessen. Vor erneutem Nutzerzugriff
-   müssen auch spätere Löschungen und Mandantenabbauten berücksichtigt werden. Der
+   abgleichen und Manifeste prüfen. Bei intaktem Bucket den [Manifest-Abgleich](#manifest-abgleich-bei-intaktem-bucket)
+   durchführen und danach den [Prüflauf von Hand](betrieb/prueflauf-von-hand.md) erfolgreich abschliessen.
+   Vor erneutem Nutzerzugriff müssen auch spätere Löschungen und Mandantenabbauten berücksichtigt werden. Der
    [Verfahrensentwurf zu Löschfolgen](betrieb/loeschfolgen-nach-restore.md) ist noch nicht freigegeben; fehlende
    Nachweise oder ein ungeklärter Ablauf verhindern die Freigabe. Abweichungen sind vor der Freigabe zu klären.
+
+## Manifest-Abgleich bei intaktem Bucket
+
+Erst Datenbank und Realm wie unter [Reihenfolge](#reihenfolge) wiederherstellen; den intakten Bucket
+unverändert lassen. Den regulären App-Dienst angehalten lassen und die folgenden Kommandos als kurzlebigen
+`api`-Lauf nach dem oben gezeigten `docker compose run`-Muster ausführen.
+Nach dem Restore je Mandant den letzten in der Datenbank festgehaltenen
+Manifesttag ermitteln. `--stand` ist genau dieser Manifesttag unmittelbar nach dem Restore, nicht das
+Datum des Datenbank-Dumps: Ein Dump vom Tag D kann als letztes Manifest den Vortag D−1 enthalten.
+Ist noch kein Manifest in der Datenbank, gilt als `--stand` der Tag vor der Anlage des Mandanten.
+Zum Ermitteln denselben beliebigen Tag zweimal einsetzen:
+
+   ```sh
+   archiv manifest wiederherstellen <datum> --mandant <code> --stand <datum> --wer <name> --trockenlauf
+   ```
+
+Der Aufruf wird abgelehnt und nennt den letzten Datenbankmanifesttag oder den Tag vor der
+Mandantenanlage. Den unmittelbar nach dem Restore ermittelten Stand und die ausführende Person
+im Vorfallprotokoll notieren. Spätere Datenbankstände ändern ihn nicht, ausser wenn vor der ersten
+Übernahme abweichungsfreie Anfangstage regulär manifestiert werden; dann den Stand neu ermitteln.
+Einen Stand aus einem früheren Wiederherstellungsfall nie wiederverwenden. Die Datenbank allein kann
+den ursprünglichen Stand nach zwischenzeitlichen Manifestläufen nicht sicher nachweisen.
+Zuerst für die fehlenden Tage direkt nach dem letzten Datenbankmanifest einen Trockenlauf ausführen
+(höchstens sieben Tage je Aufruf):
+
+   ```sh
+   archiv manifest wiederherstellen <erster-tag> <letzter-tag> --mandant <code> \
+     --stand <letzter-manifesttag> --wer <name> --trockenlauf
+   ```
+
+Bei fehlenden Einträgen nennt die Ausgabe «Datenverlust seit …»; bei Abweichungen ohne gemeldeten
+Verlust «Datenabweichung seit …». Je Tag erscheinen fehlende und überzählige Dateieinträge sowie
+Soll/Ist der Protokolltabellen. Betroffene Dokument-IDs und Varianten werden ausgegeben; ein
+Zusatz in der Datenbank, der im Manifest fehlt, ist ebenfalls eine Abweichung. Wenn Anzahl oder Hash
+einer Protokolltabelle abweichen, zeigen Soll/Ist nicht, welche einzelnen Zeilen fehlen oder zusätzlich
+sind; eine kleinere Ist-Anzahl beweist nicht, dass alle Ist-Zeilen im Soll enthalten sind. Fehlende
+Zeitstempeldienste nennt die Ausgabe ebenfalls. Mindestens ein gültiger Zeitstempel genügt; ein Tag
+ohne gültigen Zeitstempel wird abgelehnt. Diese Angaben im Vorfallprotokoll festhalten. Vor der ersten
+Übernahme irgendeines Mandanten alle Mandanten im Trockenlauf prüfen und aus der Tagesausgabe je
+Mandant die abweichungsfreien Anfangstage bestimmen. Die Zusammenfassung kann einen späteren Verlust
+nennen, obwohl bereits früher eine Abweichung vorliegt; massgeblich ist daher die Tagesausgabe.
+Beim Start kann die App Manifestläufe für mehrere Mandanten auslösen. Diese ruhigen Anfangstage deshalb
+für alle Mandanten mit dem normalen Manifestlauf festhalten, bevor irgendeine Übernahme erfolgt.
+Dazu die App beziehungsweise den Worker vorübergehend starten, den Lauf abschliessen lassen und danach
+wieder anhalten. Den letzten Datenbankmanifesttag für jeden Mandanten neu ermitteln und diesen
+aktualisierten Stand für die erste Übernahme verwenden. Der normale Lauf kann am ersten Tag mit
+gemeldetem Datenverlust oder gemeldeter Datenabweichung erwartungsgemäss abbrechen; dieser Abbruch
+markiert das Ende der abweichungsfreien Anfangstage.
+Andere Fehler des normalen Laufs sind zu klären. Sobald die erste Übernahme für irgendeinen
+Mandanten erfolgt ist, bis zum Abschluss aller Teilaufrufe keinen normalen Manifestlauf starten;
+App und Worker bleiben angehalten.
+Bei einer anderen Ablehnung oder einem technischen Fehler stoppen und klären. Nur nach Prüfung des
+Trockenlaufs denselben Aufruf mit `--uebernehmen` statt `--trockenlauf` ausführen. Für weitere Tage
+wieder mit dem unmittelbar nächsten Tag und einem Trockenlauf beginnen; je Aufruf höchstens sieben Tage
+und immer denselben ursprünglichen `--stand` angeben. Jeder Tag danach muss durch einen Protokolleintrag
+`WIEDERHERSTELLUNG` desselben Stands belegt sein. Abweichungsfreie Tage nach einer ersten
+Übernahme dürfen mit demselben `--stand` übernommen werden, wenn der Trockenlauf keine Abweichung
+zeigt; das Kommando protokolliert auch diese Tage als `WIEDERHERSTELLUNG`. Ein abweichungsfreier
+Bereich vor der ersten Übernahme wird dagegen nicht übernommen, sondern regulär manifestiert.
+Ein normaler Manifestlauf zwischen Teilaufrufen ist nicht zulässig; der alte Stand wird dann abgelehnt
+und ein neuer Stand wäre kein Teilaufruf desselben Wiederherstellungsfalls. Der Bucket wird dabei nicht
+überschrieben.
+
+Stammt ein neuer Restore aus einem Dump, der nach einer früheren Übernahme erstellt wurde, kann der
+neue Stand selbst ein früher übernommener Tag sein. Dann bei jedem Trockenlauf und jeder Übernahme
+dieses neuen Vorfalls zusätzlich `--neue-wiederherstellung` angeben und den neuen Stand im
+Vorfallprotokoll festhalten. Beim ersten Aufruf muss dieser Stand der aktuelle letzte
+Datenbankmanifesttag sein; für alle Folgeaufrufe bleibt er unverändert. Die Ablehnung ohne Schalter
+nennt den Stand, unter dem der Tag bereits übernommen wurde, und weist darauf hin, dass der Schalter
+nur nach einem neuen Restore gilt, nie für Folgeaufrufe desselben Vorfalls. Diese Meldung ist kein
+Grund, den Schalter bei einem vermuteten Eingabefehler zu setzen: erst den tatsächlich
+wiederhergestellten Datenbankstand klären.
+
+Ein Folgetag ausserhalb des angeforderten Bereichs wird nur auf kanonische Form, Mandant, Datum,
+Signatur und die Verweise auf den Vortag geprüft; seine Zeitstempel müssen dafür nicht vollständig sein.
+Fehlt dem Folgemanifest die Signatur, wird auch der Vortag abgelehnt: stoppen und klären. Bei einem
+unvollständigen letzten Tag können gültige Tage bis zu dessen Vortag übernommen werden. Für den
+unvollständigen Tag selbst stoppen und klären; er darf nicht übersprungen werden.
+Nach Abschluss aller Teilaufrufe für alle Mandanten die App wieder starten und unmittelbar danach
+je Mandant den [Prüflauf von Hand](betrieb/prueflauf-von-hand.md) durchführen und seine Abweichungen prüfen.
+Der Prüflauf erfolgt nicht zwischen Teilaufrufen; bis zum erfolgreichen Nachweis keine Freigabe erteilen.
+Eine ältere App-Version kennt die Protokollaktion `WIEDERHERSTELLUNG` möglicherweise nicht;
+vor einem Rückwechsel berücksichtigen.
 
 ## Sperrprüfung der Restore-Probe
 

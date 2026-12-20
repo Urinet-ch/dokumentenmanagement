@@ -30,6 +30,14 @@ class BerechtigungTest {
     }
 
     @Test
+    void nichtGefundenMeldetGrundUndLiefertFehlercode() {
+        assertThatThrownBy(() -> mit(false).nichtGefunden(TREUHAENDER))
+                .isInstanceOfSatisfying(Verweigerung.class,
+                        v -> assertThat(v.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+        assertThat(gemeldet).containsExactly(Verweigerung.Grund.NICHT_ERLAUBT);
+    }
+
+    @Test
     void unsichtbarUndOhneRechtGibt404Nicht403() {
         assertThatThrownBy(() -> mit(false).dokumentAktion(TREUHAENDER, Aktion.A9, DOKUMENT))
                 .isInstanceOfSatisfying(Verweigerung.class,

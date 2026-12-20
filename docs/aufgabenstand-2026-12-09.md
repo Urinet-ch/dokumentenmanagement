@@ -6,6 +6,8 @@ der Specs 01–14 auf dieser Basis 316 erledigte und 106 offene Checkboxen; Spec
 Taskdatei. Ein Repository-Test ersetzt keinen Betriebsnachweis und diese
 Übersicht keine Abnahme. Massgeblich bleiben die verlinkten Aufgaben und ihre Abhängigkeiten.
 
+SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
+
 Version 1.0 beginnt mit dem separaten Go für echte Belege (01, 31.8). Das Go für Stufe B
 ohne echte Belege ist bereits erteilt. Scan folgt erst nach dem synthetischen Probelauf;
 Upload und Mail sind ab dem gesonderten Go zulässig. Grundlage:
@@ -63,7 +65,7 @@ ein Teilnachweis schliesst nicht zwingend die gesamte Aufgabe ab.
 |---|---|---|---|
 | 13-42.5 | Sicherheitsprüfung | – | Offen; Abhängigkeit von 42.6. |
 | 13-42.6 | Erste Auswertung | – | Offen; Abhängigkeit von 44.5. |
-| 13-44.2 | Testnachweise | – | Teilnachweise vorhanden; Gesamtaufgabe offen. |
+| 13-44.2 | Testnachweise | – | Massstab für das Go festgelegt; [Abgleich](sicherheit/review-2026-12.md#liste-der-angriffs-tests) und Gesamtaufgabe offen. |
 | 13-44.4 | Betriebsprüfung | – | Teilweise nachgewiesen; Abschluss offen. |
 | 13-44.5 | Abschlussbericht | – | Offen; Freigabe ausstehend. |
 | 13-44.6 | Nachprüfung | – | Teilweise nachgewiesen; Gesamtaufgabe offen. |
@@ -97,7 +99,8 @@ Quelle für diese Aufgaben: [Spec 13](../.kiro/specs/13-security-review/tasks.md
 | 13-45.3 | Abnahme Priorität 2 | – | Offen; vor Gate Phase 3. |
 | 13-45.4 | Externer Test | – | Nach dem Start bis Ende März 2027. |
 | 13-45.5 | Prüfung B15 | – | Offen; nach 45.3. |
-| 13-46.124 / SR-B3-06 | Befund B3-06 | tief | Offen; frühestens ab 19.12.2026. |
+| 13-45.6 | Weitere Testnachweise | – | Nach dem Start bis 31.03.2027; nur Nachweise über den Go-Massstab hinaus. |
+| 13-46.124 / SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | Nachgeprüft am 19.12.2026 (Claude), bestanden. |
 | 13-46.150 / SR-B11-01 | Befund B11-01 | mittel | Beobachtung aktiv; Go währenddessen zulässig. |
 | 13-46.154 / SR-B13-03 | Befund B13-03 | mittel | Bis zur ersten Löschung echter Daten angenommen; Verfahren vorher erforderlich. |
 

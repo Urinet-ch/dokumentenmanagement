@@ -104,9 +104,9 @@ class SicherungRestoreUebungTest {
         boolean quelleAngelegt = false;
         UUID archivId = UUID.randomUUID();
         UUID eingangId = UUID.randomUUID();
-        String archivOriginal = "archiv/2026/" + archivId + "/original.pdf";
+        String archivOriginal = "archiv/2026/" + archivId + "/1-original.pdf";
         String archivPdfa = "archiv/2026/" + archivId + "/pdfa.pdf";
-        String eingangOriginal = "eingang/2026/" + eingangId + "/original.pdf";
+        String eingangOriginal = "eingang/2026/" + eingangId + "/1-original.pdf";
         String eingangPdfa = "eingang/2026/" + eingangId + "/pdfa.pdf";
         String manifest = "manifest/2026-01-01.json";
         byte[] archivOriginalBytes = "synthetisches archiviertes Original".getBytes(StandardCharsets.UTF_8);

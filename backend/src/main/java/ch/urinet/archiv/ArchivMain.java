@@ -319,6 +319,7 @@ public class ArchivMain implements QuarkusApplication {
                     : Optional.of(ManifestKommando.AUFRUF + System.lineSeparator()
                             + ManifestWiederherstellenKommando.AUFRUF);
             case "restore" -> rest.isEmpty() || rest.equals(List.of("anmeldung"))
+                    || rest.equals(List.of("anmeldung", "datei"))
                     || rest.equals(List.of("vorbereiten")) ? Optional.empty()
                     : Optional.of(rest.getFirst().equals("anmeldung")
                             ? RestoreAnmeldungKommando.AUFRUF : RestoreProbeKommando.AUFRUF);

@@ -74,6 +74,7 @@ public final class TestHandler {
     public static final AtomicInteger HOOK_STUR_JETZT = new AtomicInteger();
     public static final AtomicInteger HOOK_STUR_HOECHSTENS = new AtomicInteger();
     private static volatile CountDownLatch sturFreigabe = new CountDownLatch(1);
+    private static volatile CountDownLatch gestartet = new CountDownLatch(1);
 
     /** Schema ({@code current_schema()}), Hibernate-Tenant und Backend-Prozess der Verbindung. */
     public record Sicht(String schema, Object tenant, int pid) {
@@ -85,6 +86,7 @@ public final class TestHandler {
     public static void zuruecksetzen() {
         sturFreigeben();
         sturFreigabe = new CountDownLatch(1);
+        gestartet = new CountDownLatch(1);
         SCHEMAS.clear();
         NACH_LETZTEM.clear();
         NACH_LETZTEM_FEHLER.clear();
@@ -106,6 +108,10 @@ public final class TestHandler {
     /** Lässt alle laufenden {@code TEST_STUR}-Handler enden. */
     public static void sturFreigeben() {
         sturFreigabe.countDown();
+    }
+
+    public static boolean aufStartWarten() throws InterruptedException {
+        return gestartet.await(10, TimeUnit.SECONDS);
     }
 
     static Sicht sicht(EntityManager em) {
@@ -186,6 +192,7 @@ public final class TestHandler {
 
         @Override
         public void ausfuehren(Auftrag auftrag) throws InterruptedException {
+            gestartet.countDown();
             try {
                 Thread.sleep(60_000);
             } catch (InterruptedException e) {
@@ -205,6 +212,7 @@ public final class TestHandler {
 
         @Override
         public void ausfuehren(Auftrag auftrag) {
+            gestartet.countDown();
             try {
                 Thread.sleep(60_000);
             } catch (InterruptedException e) {
@@ -226,6 +234,7 @@ public final class TestHandler {
             STUR_GESTARTET.incrementAndGet();
             int jetzt = STUR_JETZT.computeIfAbsent(auftrag.id(), id -> new AtomicInteger()).incrementAndGet();
             STUR_HOECHSTENS.computeIfAbsent(auftrag.id(), id -> new AtomicInteger()).accumulateAndGet(jetzt, Math::max);
+            gestartet.countDown();
             try {
                 if (sturWarten()) {
                     UNTERBROCHEN.add(auftrag.id());

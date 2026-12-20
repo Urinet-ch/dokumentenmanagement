@@ -11,10 +11,8 @@ services:
       - archiv_db_owner
       - archiv_db_app
       - keycloak_db
-    # Daten nur im tmpfs des Containers: «compose down» räumt sie mit weg, ohne Dateien fremder uid im Temp-Verzeichnis.
-    tmpfs:
-      - /var/lib/postgresql/data
     volumes:
+      - postgres_daten:/var/lib/postgresql/data
       - ./restore-db-init.sh:/docker-entrypoint-initdb.d/10-restore-test.sh:ro
     networks: [intern, hostzugang]
     ports:
@@ -31,11 +29,26 @@ services:
     environment:
       MINIO_ROOT_USER: archiv-dev
       MINIO_ROOT_PASSWORD: archiv-dev-zugang
-    tmpfs:
-      - /tmp/daten
+    volumes:
+      - minio_daten:/tmp/daten
+    depends_on:
+      minio_daten_vorbereiten:
+        condition: service_completed_successfully
     networks: [intern, hostzugang]
     ports:
       - 127.0.0.1::9000
+
+  minio_daten_vorbereiten:
+    image: pgvector/pgvector:0.8.7-pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7
+    user: "0:0"
+    read_only: true
+    entrypoint: ["/bin/bash", "-eu", "-c"]
+    command: ["chown 65532:65532 /daten && chmod 0700 /daten"]
+    tmpfs:
+      - /tmp:size=8m
+    volumes:
+      - minio_daten:/daten
+    networks: [intern]
 
   kc:
     image: archiv:restore-roundtrip-kc-${COMPOSE_PROJECT_NAME:?}
@@ -361,7 +374,7 @@ services:
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
       JAVA_OPTS_APPEND: >-
         -Djava.util.logging.manager=org.jboss.logmanager.LogManager
-        -Xmx96m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=24m
+        -Xmx96m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=24m
         -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
@@ -446,7 +459,7 @@ services:
     tmpfs:
       - /tmp:size=16m
       - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
-    mem_limit: 256m
+    mem_limit: 1024m
     command:
       - sh
       - -c
@@ -473,8 +486,8 @@ services:
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
       JAVA_OPTS_APPEND: >-
         -Djava.util.logging.manager=org.jboss.logmanager.LogManager
-        -Xmx64m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=8m -XX:MaxDirectMemorySize=8m
-        -Xss256k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+        -Xmx384m -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=32m
+        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
       - archiv_api_token_pepper
@@ -522,6 +535,8 @@ secrets:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/keycloak_verwaltung_secret
   namenssperre_salz:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/namenssperre_salz
+  tsa_test_ca:
+    file: ${ARCHIV_RESTORE_TMP:?}/secrets/tsa_test_ca
 # Docker veröffentlicht auf einem Netz mit «internal: true» keine Ports. Darum hängen nur PostgreSQL und MinIO, die die
 # Maven-Phasen vom Host aus brauchen, zusätzlich an «hostzugang» (Ports nur an 127.0.0.1). Keycloak und APIs bleiben
 # allein im internen Netz; ihre HTTP-Prüfungen laufen aus Containern des Stacks.
@@ -531,4 +546,6 @@ networks:
   hostzugang: {}
 
 volumes:
+  postgres_daten: {}
+  minio_daten: {}
   restore_sammlung: {}

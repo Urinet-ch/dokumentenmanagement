@@ -33,9 +33,21 @@ class WissenszaehlvergleichTest {
                 "wissenszaehler.tsv").start();
         assertThat(tar.waitFor()).isZero();
 
-        assertThat(new Wissenszaehlvergleich(null).soll(paket, MANDANTEN))
+        Wissenszaehlvergleich vergleich = new Wissenszaehlvergleich(null);
+        assertThat(vergleich.soll(paket, MANDANTEN))
                 .isEqualTo(Map.of(URINET, new Wissenszaehler.Anzahl(2, 3, OptionalLong.of(5)),
                         PRIVAT, new Wissenszaehler.Anzahl(0, 0, OptionalLong.of(0))));
+        assertThat(Wissenszaehlvergleich.lesen(vergleich.ausTar(paket, MANDANTEN), MANDANTEN))
+                .isEqualTo(vergleich.soll(paket, MANDANTEN));
+
+        Files.writeString(temp.resolve("wissenszaehler.tsv"),
+                "urinet-wissenszaehler-v1\nurinet\t2\t3\nfabian-aschwanden\t0\t0\n",
+                StandardCharsets.UTF_8);
+        tar = new ProcessBuilder("tar", "-cf", paket.toString(), "-C", temp.toString(),
+                "wissenszaehler.tsv").start();
+        assertThat(tar.waitFor()).isZero();
+        assertThat(Wissenszaehlvergleich.lesen(vergleich.ausTar(paket, MANDANTEN), MANDANTEN))
+                .isEqualTo(vergleich.soll(paket, MANDANTEN));
     }
 
     @Test
@@ -53,6 +65,7 @@ class WissenszaehlvergleichTest {
 
         assertThat(vergleich.stimmt(URINET, new Wissenszaehler.Anzahl(2, 3))).isTrue();
         assertThat(vergleich.stimmt(URINET, new Wissenszaehler.Anzahl(2, 4))).isFalse();
+        assertThat(vergleich.stimmt(URINET, new Wissenszaehler.Anzahl(2, 3, OptionalLong.of(4)))).isFalse();
     }
 
     @Test

@@ -88,7 +88,9 @@ public class SteuerMappeResource {
     @APIResponse(responseCode = "404", description = "Mappe nicht gefunden")
     public Response status(@PathParam("jahr") int jahr, @PathParam("id") String id) {
         aufloesung.pruefen();
-        SteuerMappe mappe = verwaltung.status(benutzer(), jahr, uuid(id));
+        Benutzer benutzer = benutzer();
+        verwaltung.rollePruefen(benutzer);
+        SteuerMappe mappe = verwaltung.status(benutzer, jahr, uuid(id));
         return Response.ok(dto(mappe)).header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }
 
@@ -108,6 +110,7 @@ public class SteuerMappeResource {
                                   @HeaderParam("X-Real-Ip") @Parameter(hidden = true) String ip) {
         MandantCode mandant = aufloesung.pruefen();
         Benutzer benutzer = benutzer();
+        verwaltung.rollePruefen(benutzer);
         UUID mappeId = uuid(id);
         SteuerMappeVerwaltung.Download download = verwaltung.download(benutzer, jahr, mappeId);
         protokoll.schreiben(benutzer, jahr, mappeId, ProtokollAktion.HERUNTERLADEN, "DOWNLOAD",

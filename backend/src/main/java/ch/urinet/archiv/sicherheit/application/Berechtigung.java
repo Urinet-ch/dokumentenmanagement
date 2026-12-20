@@ -125,6 +125,13 @@ public class Berechtigung {
         verweigern(benutzerId, rolle, aktion, Optional.empty(), Verweigerung.Grund.NICHT_ERLAUBT);
     }
 
+    /** Das Protokoll hält den fachlichen Grund fest; die Antwort verwendet den einheitlichen Fehlercode für ID-Abfragen. */
+    public void nichtGefunden(Benutzer benutzer) {
+        melder.verweigert(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.empty(), Optional.empty(),
+                Verweigerung.Grund.NICHT_ERLAUBT);
+        throw new Verweigerung(Verweigerung.Grund.NICHT_GEFUNDEN);
+    }
+
     /** Ohne gültigen, aktiven Mandanten (Req 1.3): 403 {@code MANDANT_FEHLT}, bevor Daten gelesen werden. */
     public void ohneMandant(Optional<String> benutzerId) {
         verweigern(benutzerId, Optional.empty(), Optional.empty(), Optional.empty(), Verweigerung.Grund.MANDANT_FEHLT);
