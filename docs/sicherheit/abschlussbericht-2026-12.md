@@ -194,8 +194,8 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B12-07 | Image: Bau- und Teststand | tief | offen |
 | SR-B12-08 | Agentenregeln im öffentlichen Repo | tief | offen |
 | SR-B12-09 | Deploy-Nachweis: geforderte Jobs | Hinweis | offen |
-| SR-B12-10 | Dokumentation Branch-Schutz | Hinweis | offen |
-| SR-B12-11 | Rollback-Konzept | Hinweis | offen |
+| SR-B12-10 | Dokumentation Branch-Schutz | Hinweis | umgesetzt, Nachprüfung offen |
+| SR-B12-11 | Rollback-Konzept | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B12-12 | Skill-Prüfung: Umfang | Hinweis | offen |
 | SR-B13-01 | Rollen im Wiederherstellungsverfahren | mittel | nachgeprüft (15.12.2026; PR #1286) |
 | SR-B13-02 | Prüfumfang der Restore-Probe | mittel | nachgeprüft (15.12.2026; PR #1352, #1406) |
