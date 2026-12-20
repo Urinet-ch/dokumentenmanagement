@@ -70,6 +70,30 @@ class WorkflowDeploySicherheitTest {
                         "ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM");
     }
 
+    @Test
+    @Tag("spec-13")
+    void prWorkflowsHabenNurLeserechte() throws Exception {
+        for (String datei : java.util.List.of("ci.yml", "ceph.yml", "sicherheit.yml")) {
+            String inhalt = Files.readString(GemeinsamSchritte.REPO.resolve(".github/workflows").resolve(datei));
+            Map<?, ?> workflow = new Yaml(new SafeConstructor(new LoaderOptions())).load(inhalt);
+            Map<?, ?> ausloeser = (Map<?, ?>) workflow.get(Boolean.TRUE);
+            assertThat(ausloeser.containsKey("pull_request")).isTrue();
+            assertThat(ausloeser.containsKey("pull_request_target")).isFalse();
+            assertThat(workflow.get("permissions")).isEqualTo(Map.of("contents", "read"));
+            Map<?, ?> jobs = (Map<?, ?>) workflow.get("jobs");
+            assertThat(jobs.values()).allSatisfy(job -> assertThat(((Map<?, ?>) job).containsKey("permissions")).isFalse());
+        }
+    }
+
+    @Test
+    @Tag("spec-13")
+    void prWorkflowsVerwendenKeineSecrets() throws Exception {
+        for (String datei : java.util.List.of("ci.yml", "ceph.yml", "sicherheit.yml")) {
+            String inhalt = Files.readString(GemeinsamSchritte.REPO.resolve(".github/workflows").resolve(datei));
+            assertThat(inhalt).doesNotContain("secrets.");
+        }
+    }
+
     private static java.util.List<String> aktionen(Map<?, ?> job) {
         return ((java.util.List<?>) job.get("steps")).stream().map(schritt -> ((Map<?, ?>) schritt).get("uses"))
                 .filter(java.util.Objects::nonNull).map(uses -> uses.toString().replaceFirst("@.*", "")).toList();
