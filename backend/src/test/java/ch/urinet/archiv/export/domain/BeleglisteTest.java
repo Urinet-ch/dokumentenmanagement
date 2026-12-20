@@ -61,6 +61,20 @@ class BeleglisteTest {
     }
 
     @Test
+    void exportzeileSchuetztUndZitiertTextfelderMitTrennzeichenUndSteuerzeichen() {
+        for (String praefix : new String[]{"=", "+", "-", "@", "\t", "\r"}) {
+            String wert = praefix + "A;\"B\"\nC";
+            String feld = "\"'" + praefix + "A;\"\"B\"\"\nC\"";
+            var eintrag = new Belegliste.Zeile(ID, wert, LocalDate.of(2026, 1, 2), wert, wert, wert,
+                    new BigDecimal("-12.50"), wert, SHA, wert);
+
+            assertThat(new String(Belegliste.zeile(eintrag), StandardCharsets.UTF_8))
+                    .isEqualTo(ID + ";" + feld + ";2026-01-02;" + feld + ";" + feld + ";" + feld
+                            + ";-12.50;" + feld + ";" + SHA + ";" + feld + "\r\n");
+        }
+    }
+
+    @Test
     void pruefsummenImFormatVonSha256sum() {
         assertThat(new String(Pruefsummen.zeile(SHA, "belege/x.pdf"), StandardCharsets.US_ASCII))
                 .isEqualTo(SHA + "  belege/x.pdf\n");

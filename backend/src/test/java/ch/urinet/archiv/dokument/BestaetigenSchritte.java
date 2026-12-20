@@ -278,6 +278,15 @@ public class BestaetigenSchritte {
                 + "bestaetigt = now(), bestaetigt_von = 'probe' where id = ?", ort.id());
     }
 
+    @Angenommen("das Dokument «{word}» hat die bestätigte Vertraulichkeit «{word}» für «{word}»")
+    public void vertraulichkeitFuer(String name, String vertraulichkeit, String person) throws SQLException {
+        assertThat(vertraulichkeit).isIn("INTERN", "PERSONAL");
+        Ort ort = ort(name);
+        ausfuehren("update " + schema(ort.mandant()) + ".dokument set art = 'KORRESPONDENZ', vertraulichkeit = ?, "
+                        + "bestaetigt = now(), bestaetigt_von = 'probe', person_benutzer = ? where id = ?",
+                vertraulichkeit, person.equals("niemand") ? null : Testanmeldung.sub(person), ort.id());
+    }
+
     @Angenommen("im Mandanten «{word}» gibt es den Kontakt «{word}»")
     public void kontakt(String mandant, String name) throws SQLException {
         UUID id = UUID.randomUUID();
