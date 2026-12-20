@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import org.junit.jupiter.api.Test;
 
 import java.sql.SQLException;
@@ -8,6 +9,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Ursache zur Fehler-ID ohne Meldungen (Req 16.7, Kann 7 aus dem Review von PR #37). */
 class ProblemAntwortTest {
+
+    @Test
+    void fehlerantwortEnthaeltKeineUrsachenwerte() {
+        var fehler = new IllegalArgumentException("probe-inhalt", new SQLException("probe-betrag", "23505"));
+        var antwort = ProblemAntwort.fuer(Fehlercode.INTERNER_FEHLER, fehler);
+        assertThat(antwort.json()).doesNotContain("probe-inhalt", "probe-betrag", "SQLException", "23505");
+        assertThat(antwort.json()).contains(antwort.fehlerId(), Fehlercode.INTERNER_FEHLER.name());
+    }
+
+    @Test
+    void unterdrueckteUrsachenErscheinenNichtInDerUrsachenkette() {
+        var fehler = new IllegalStateException("probe-inhalt");
+        fehler.addSuppressed(new IllegalArgumentException("probe-zusatz"));
+        assertThat(ProblemAntwort.ursachen(fehler)).isEqualTo("java.lang.IllegalStateException");
+    }
 
     @Test
     void ursachenNennenKlassenUndSqlStateOhneMeldung() {

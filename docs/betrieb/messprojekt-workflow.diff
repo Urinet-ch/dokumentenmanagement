@@ -1,0 +1,28 @@
+--- a/.github/workflows/infomaniak-deploy.yml
++++ b/.github/workflows/infomaniak-deploy.yml
+@@ -9,5 +9,12 @@
+ on:
+   workflow_dispatch:
++    inputs:
++      ziel:
++        description: Deploy-Ziel
++        type: choice
++        required: true
++        default: archiv
++        options: [archiv, messprojekt]
+ 
+ permissions:
+   contents: read
+@@ -49,6 +56,12 @@
+       artefakt: ${{ steps.packen.outputs.artefakt }}
+       summe: ${{ steps.packen.outputs.summe }}
+     steps:
++      - name: Messziel noch gesperrt
++        if: github.event_name == 'workflow_dispatch' && github.event.inputs.ziel != 'archiv'
++        run: |
++          echo "::error::Messziel ist noch nicht freigegeben."
++          exit 1
++
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false

@@ -762,7 +762,6 @@ class ComposePruefungTest(unittest.TestCase):
 
     def test_isolierte_stacks_aktivieren_migration_vor_der_readiness(self):
         erwartete_dienste = {
-            "deploy/last/compose.yml": ("api",),
             "deploy/backup/test/restore-compose.yml": ("api", "api_restore"),
             "deploy/probe/compose.yml": ("api",),
         }
@@ -791,6 +790,25 @@ class ComposePruefungTest(unittest.TestCase):
                         )
                     else:
                         self.assertIn("namenssperre_salz", geheimnisse, name)
+
+        antwort = subprocess.run(
+            ["docker", "compose", "-f", str(pruefung.REPO / "deploy/last/compose.yml"), "config",
+             "--no-interpolate", "--no-env-resolution", "--no-path-resolution", "--format", "json"],
+            check=True, capture_output=True, text=True,
+        )
+        dienste = json.loads(antwort.stdout)["services"]
+        api = dienste["api"]
+        migration = dienste["migration"]
+        self.assertEqual("true", api["environment"]["ARCHIV_DB_MIGRATION_SEPARAT"])
+        self.assertEqual("service_completed_successfully", api["depends_on"]["migration"]["condition"])
+        self.assertEqual("migration", migration["environment"]["ARCHIV_ROLLE"])
+        self.assertEqual(api["image"], migration["image"])
+        self.assertEqual(["datenbank", "migrieren"], migration["command"][-2:])
+        self.assertIn("/q/health/ready", " ".join(api["healthcheck"]["test"]))
+        api_secrets = {s["source"] if isinstance(s, dict) else s for s in api["secrets"]}
+        migration_secrets = {s["source"] if isinstance(s, dict) else s for s in migration["secrets"]}
+        self.assertNotIn("archiv_db_owner", api_secrets)
+        self.assertTrue({"archiv_db_app", "archiv_db_owner", "namenssperre_salz"} <= migration_secrets)
 
     def test_probe_modus_prueft_probe_statt_produktionsvorlage(self):
         antwort = pruefung.subprocess.CompletedProcess([], 0, stdout=json.dumps(probemodell()))
