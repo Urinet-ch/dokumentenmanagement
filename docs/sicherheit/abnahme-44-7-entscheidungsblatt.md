@@ -31,6 +31,7 @@ Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offe
 **Entscheide Fabian vom 20.12.2026:** SR-B4-03 und SR-B6-04: Restrisiko bis zur
 Umsetzung angenommen. SR-B3-08: weitere Nachweise bis 31.03.2027. SR-B14-03 und
 SR-B14-04: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
+Die Nachprüfung des Archivteils ist inzwischen bestanden; die Überwachung bleibt offen.
 MF-38: Deploy nur von `main` (#1617); Umgebungsnachprüfung offen.
 
 ## Befundübersicht
@@ -46,7 +47,7 @@ alle Befunde.
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | mittel | 26 | 22 | 0 | 1 | 0 | 1 | 0 | 2 |
-| tief | 47 | 11 | 0 | 0 | 21 | 5 | 6 | 4 |
+| tief | 47 | 12 | 0 | 0 | 19 | 5 | 7 | 4 |
 | Hinweis | 46 | 4 | 0 | 6 | 33 | 0 | 2 | 1 |
 
 Die Stufenzahlen beruhen auf den 126 Zeilen des öffentlichen Kurzformenregisters;
@@ -82,9 +83,9 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | SR-B3-Z2 | Rechteprüfung von Importentwürfen | tief | bestanden |
 | SR-B4-02 | Quellangaben im Protokoll | tief | bestanden |
 | SR-B4-03 | Vertrauensnetz | tief | nicht bestanden; Restrisiko bis zum nächsten Infra-Wartungsfenster angenommen |
-| SR-B4-04 | Schlüsselereignisse | tief | bestanden mit Rest |
-| SR-B5-05 | Grenzen der Stapelvorschau | tief | bestanden mit Rest |
-| SR-B5-Z3 | Ressourcen bei Uploads | tief | nicht bestanden, Nachbesserung offen |
+| SR-B4-04 | Schlüsselereignisse | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen |
+| SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
+| SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
 | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nicht bestanden; Restrisiko bis zur Umsetzung nach dem Start angenommen |
 | SR-B7-03 | Erfassung: Ausgabegrenzen | tief | bestanden mit Rest |
@@ -93,8 +94,8 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | SR-B9-04 | Browser-Richtlinie | tief | bestanden |
 | SR-B12-06 | Fehlermeldungs-Workflow: Herkunft der Läufe | tief | bestanden |
 | SR-B14-02 | Protokoll fehlgeschlagener Schlüsselprüfungen | tief | bestanden |
-| SR-B14-03 | Protokoll der Anfragegrenzen | tief | nicht bestanden; Nachbesserung vor und Überwachung nach dem Start offen |
-| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | bestanden mit Rest; Nachbesserung vor und Überwachung nach dem Start offen |
+| SR-B14-03 | Protokoll der Anfragegrenzen | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.164) |
+| SR-B14-04 | Protokoll bei Schreibfehler der Verweigerung | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.165) |
 
 ## Befunde ab Stufe hoch
 
@@ -165,7 +166,7 @@ Lesend am Stand `0878b73` des Infra-Repos, ohne Eingriff auf der VPS:
 - SR-B4-03 | Vertrauensnetz | tief | angenommen bis zur Umsetzung im nächsten Infra-Wartungsfenster (Fabian, 20.12.2026); Aufgabe 46.162 offen.
 - SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | angenommen bis zur Umsetzung nach dem Start (Fabian, 20.12.2026); Aufgabe 46.163 offen.
 - SR-B3-08 | Zuordnung der Laufzeittests | tief | weitere Nachweise bis 31.03.2027 offen (Aufgabe 46.161).
-- SR-B14-03 und SR-B14-04 | tief | Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start offen (Aufgaben 46.164 und 46.165).
+- SR-B14-03 und SR-B14-04 | tief | Teil im Archiv bestanden, Überwachung nach dem Start offen (Aufgaben 46.164 und 46.165).
 - MF-38 | Umgebungsnachprüfung | Stufe nicht festgelegt | offen vor dem Go für echte Belege (Aufgabe 44.8); Deploy nur von `main` (#1617).
 - SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026).
 - SR-B13-03: angenommen bis zur ersten Löschung echter Daten; bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten (Fabian, 19.12.2026; Verfahrensentwurf PR #1291).
