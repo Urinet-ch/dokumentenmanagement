@@ -69,4 +69,21 @@ class AnsichtTest {
         assertThat(Ansicht.typVonSchluessel("x/1-original.pdf.html")).isEmpty();
         assertThat(Ansicht.typVonSchluessel("x/1-original.html.pdf")).hasValue("application/pdf");
     }
+
+    @Test
+    void dateirollenLiefernNurIhreVorgesehenenVorschautypen() {
+        UUID id = UUID.randomUUID();
+        assertThat(Ansicht.anzeigbarerTyp(DateiSchluessel.pdfa(2026, id))).hasValue("application/pdf");
+        assertThat(Ansicht.anzeigbarerTyp(DateiSchluessel.arbeitsfassung(2026, id, 1))).hasValue("image/jpeg");
+        assertThat(Ansicht.anzeigbarerTyp(DateiSchluessel.original(2026, id, 1, "svg"))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"svg", "html", "xhtml"})
+    void dateinameFuerOriginalBleibtAuchBeiNichtAnzeigbarerEndungFest(String endung) {
+        UUID id = UUID.randomUUID();
+        DateiSchluessel datei = DateiSchluessel.original(2026, id, 2, endung);
+        assertThat(Ansicht.dateiname(datei)).isEqualTo(id + "-2-original." + endung);
+        assertThat(Ansicht.typVonSchluessel(datei.pfad(Ablageort.ARCHIV))).isEmpty();
+    }
 }

@@ -101,6 +101,21 @@ class TrennblattCodeTest {
         assertThatThrownBy(() -> TrennblattCode.trenn("A;B")).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void titelMitTrennzeichenBleibtEinTitel() {
+        TrennblattCode code = TrennblattCode.ordner("Ordner;art=QUITTUNG");
+        assertThat(TrennblattCode.lesen(code.inhalt())).contains(code);
+        assertThat(TrennblattCode.lesen(code.inhalt()).orElseThrow().art()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"URINET-TRENN;v=1;art=QUITTUNG;art=VERTRAG",
+            "URINET-TRENN;v=1;art=QUITTUNG;titel=Ordner",
+            "URINET-ORDNER;v=1;titel=Ordner;art=QUITTUNG"})
+    void mehrdeutigeFelderErgebenKeinenCode(String inhalt) {
+        assertThat(TrennblattCode.lesen(inhalt)).isEmpty();
+    }
+
     private static void ungueltig(String titel) {
         assertThatThrownBy(() -> TrennblattCode.ordner(titel)).isInstanceOfSatisfying(FachFehler.class,
                 f -> assertThat(f.code()).isEqualTo(Fehlercode.TRENNBLATT_UNGUELTIG));
