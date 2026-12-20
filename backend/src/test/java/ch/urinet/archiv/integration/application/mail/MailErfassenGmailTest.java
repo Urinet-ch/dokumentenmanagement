@@ -53,6 +53,34 @@ class MailErfassenGmailTest {
     }
 
     @Test
+    void postfachOhneBestaetigungErfasstKeineDokumente() {
+        TestRegister register = new TestRegister();
+        TestDokumente dokumente = new TestDokumente();
+        var nachricht = new PostfachPort.Nachricht(MESSAGE_ID, Optional.of("a@example.invalid"), Optional.empty(),
+                Optional.empty(), Path.of("synthetisch.eml"), List.of(), "", false);
+
+        assertThat(new MailErfassen(register, dokumente, null, null).erfassen(MANDANT, nachricht,
+                Zulassungsliste.aus(List.of("a@example.invalid")))).isEqualTo(PostfachPort.Ziel.QUARANTAENE);
+        assertThat(register.eintraege).containsEntry(MESSAGE_ID, MailStatus.QUARANTAENE);
+        assertThat(register.herkunftJeId).containsEntry(MESSAGE_ID, MailHerkunft.POSTFACH);
+        assertThat(dokumente.ids).isEmpty();
+    }
+
+    @Test
+    void postfachOhneZulassungErfasstKeineDokumente() {
+        TestRegister register = new TestRegister();
+        TestDokumente dokumente = new TestDokumente();
+        var nachricht = new PostfachPort.Nachricht(MESSAGE_ID, Optional.of("b@example.invalid"), Optional.empty(),
+                Optional.empty(), Path.of("synthetisch.eml"), List.of(), "", true);
+
+        assertThat(new MailErfassen(register, dokumente, null, null).erfassen(MANDANT, nachricht,
+                Zulassungsliste.aus(List.of("a@example.invalid")))).isEqualTo(PostfachPort.Ziel.QUARANTAENE);
+        assertThat(register.eintraege).containsEntry(MESSAGE_ID, MailStatus.QUARANTAENE);
+        assertThat(register.herkunftJeId).containsEntry(MESSAGE_ID, MailHerkunft.POSTFACH);
+        assertThat(dokumente.ids).isEmpty();
+    }
+
+    @Test
     void abgelehnterAnhangHatEigenePositionUndGrundNebenAngenommenemAnhang() throws IOException {
         TestDokumente dokumente = new TestDokumente();
         dokumente.letztenAblehnen = true;
