@@ -4,15 +4,19 @@ import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.Kopie;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
+import org.apache.commons.csv.CSVFormat;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
+import java.io.StringReader;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +41,40 @@ class MandantVollexportSchreiberTest {
     @Test
     void csvEntschaerftAuchTabulatorUndWagenruecklauf() {
         assertThat(MandantVollexportSchreiber.csvZeile("\t=cmd", "\rx")).isEqualTo("\"'\t=cmd\",\"'\rx\"\r\n");
+    }
+
+    @Test
+    void beideCsvDateienImZipSchuetzenTextfelder(@TempDir Path temp) throws Exception {
+        List<String> werte = List.of("=1", "+1", "-1", "@test", "\ttest", "\rtest");
+        List<MandantVollexportDaten.Dokument> dokumente = new java.util.ArrayList<>();
+        List<MandantVollexportDaten.Manifestdatei> manifeste = new java.util.ArrayList<>();
+        Map<String, byte[]> inhalt = new java.util.HashMap<>();
+        for (int i = 0; i < werte.size(); i++) {
+            String wert = werte.get(i);
+            String schluessel = wert + i;
+            byte[] daten = ("manifest" + i).getBytes(StandardCharsets.UTF_8);
+            inhalt.put(schluessel, daten);
+            dokumente.add(new MandantVollexportDaten.Dokument(new UUID(0, i + 1), wert, wert, "{}", List.of()));
+            manifeste.add(new MandantVollexportDaten.Manifestdatei(LocalDate.of(2026, 1, i + 1),
+                    wert, schluessel, wert, sha(daten)));
+        }
+
+        Path zipPfad = schreiben(temp, daten(dokumente, manifeste), ablage(inhalt));
+        try (ZipFile zip = new ZipFile(zipPfad.toFile())) {
+            var metadaten = CSVFormat.DEFAULT.parse(new StringReader(text(zip, "metadaten.csv"))).getRecords();
+            var manifest = CSVFormat.DEFAULT.parse(new StringReader(text(zip, "manifeste.csv"))).getRecords();
+            assertThat(metadaten).hasSize(werte.size() + 1);
+            assertThat(manifest).hasSize(werte.size() + 1);
+            for (int i = 0; i < werte.size(); i++) {
+                String wert = werte.get(i);
+                assertThat(metadaten.get(i + 1).get(1)).isEqualTo("'" + wert);
+                assertThat(metadaten.get(i + 1).get(2)).isEqualTo("'" + wert);
+                assertThat(manifest.get(i + 1).get(0)).isEqualTo(LocalDate.of(2026, 1, i + 1).toString());
+                assertThat(manifest.get(i + 1).get(1)).isEqualTo("'" + wert);
+                assertThat(manifest.get(i + 1).get(2)).isEqualTo("'" + wert + i);
+                assertThat(manifest.get(i + 1).get(3)).isEqualTo("'" + wert);
+            }
+        }
     }
 
     @Test

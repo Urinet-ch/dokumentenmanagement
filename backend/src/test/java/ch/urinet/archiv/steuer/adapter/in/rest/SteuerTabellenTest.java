@@ -114,6 +114,49 @@ class SteuerTabellenTest {
     }
 
     @Test
+    void alleTextspaltenUndZahlenInCsvUndXlsx(@TempDir Path temp) throws Exception {
+        List<String> werte = List.of("=1", "+1", "-1", "@test", "\ttest", "\rtest");
+        List<SteuerExportZeile> zeilen = werte.stream().map(wert -> new SteuerExportZeile(2026, wert, wert,
+                LocalDate.of(2026, 1, 2), wert, new BigDecimal("-12.50"), wert, wert, DOKUMENT, false, wert,
+                new BigDecimal("-23.45"), new BigDecimal("-34.56"))).toList();
+        ByteArrayOutputStream csv = new ByteArrayOutputStream();
+        ByteArrayOutputStream xlsx = new ByteArrayOutputStream();
+        SteuerTabellen.csv(csv, zeilen);
+        SteuerTabellen.xlsx(xlsx, zeilen);
+        var records = CSVFormat.DEFAULT.builder().setDelimiter(';').get()
+                .parse(new StringReader(csv.toString(StandardCharsets.UTF_8).substring(1))).getRecords();
+        assertThat(records).hasSize(werte.size() + 1);
+        for (int i = 0; i < werte.size(); i++) {
+            var record = records.get(i + 1);
+            for (int spalte : new int[]{1, 2, 4, 6, 7, 10}) {
+                assertThat(record.get(spalte)).isEqualTo("'" + werte.get(i));
+            }
+            assertThat(record.get(0)).isEqualTo("2026");
+            assertThat(record.get(5)).isEqualTo("-12.50");
+            assertThat(record.get(11)).isEqualTo("-23.45");
+            assertThat(record.get(12)).isEqualTo("-34.56");
+        }
+
+        Path datei = temp.resolve("spalten.xlsx");
+        Files.write(datei, xlsx.toByteArray());
+        try (ZipFile zip = new ZipFile(datei.toFile());
+             var inhalt = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml"))) {
+            String blatt = new String(inhalt.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(blatt).doesNotContain("<f>");
+            for (int i = 0; i < werte.size(); i++) {
+                int zeile = i + 2;
+                for (String spalte : List.of("B", "C", "E", "G", "H", "K")) {
+                    assertThat(blatt).contains("<c r=\"" + spalte + zeile + "\" t=\"inlineStr\" s=\"1\">");
+                }
+                assertThat(blatt).contains("<c r=\"A" + zeile + "\"><v>2026</v></c>",
+                        "<c r=\"F" + zeile + "\" s=\"2\"><v>-12.50</v></c>",
+                        "<c r=\"L" + zeile + "\" s=\"2\"><v>-23.45</v></c>",
+                        "<c r=\"M" + zeile + "\" s=\"2\"><v>-34.56</v></c>");
+            }
+        }
+    }
+
+    @Test
     void xlsxSchliesstDenAntwortstromNicht() throws Exception {
         TrackingOutputStream ausgabe = new TrackingOutputStream();
         SteuerTabellen.xlsx(ausgabe, List.of(zeile("Partner")));
