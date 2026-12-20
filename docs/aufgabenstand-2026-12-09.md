@@ -52,7 +52,7 @@ ein Teilnachweis schliesst nicht zwingend die gesamte Aufgabe ab.
 |---|---|
 | [01: 5.4, 5.5](../.kiro/specs/01-archiv-kern/tasks.md) | Produktivbetrieb, Sicherung und Wiederherstellung: verbleibende Betriebsnachweise aus 31.4 und 31.7. [Startcheckliste](betrieb/start-echtbelege.md) |
 | [01: 5.6, 5.9](../.kiro/specs/01-archiv-kern/tasks.md) | Für das Go erforderliche Überwachungs- und Alarmnachweise aus 31.5; weitere Kennzahlen können später folgen. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) |
-| [01: 5.7, 5.10](../.kiro/specs/01-archiv-kern/tasks.md) | Aktuelle Verfahrensbeschreibung freigeben und Notfallunterlagen nachweisen; das Gegenlesen zur Verfahrensbeschreibung folgt nach dem Go. [Startcheckliste](betrieb/start-echtbelege.md) |
+| [01: 5.7, 5.10](../.kiro/specs/01-archiv-kern/tasks.md) | Aktuelle Verfahrensbeschreibung am 20.12.2026 durch Fabian freigegeben; Notfallunterlagen und Ablage als PDF/A bleiben offen, Gegenlesen folgt nach dem Go bis 31.01.2027. [Startcheckliste](betrieb/start-echtbelege.md) |
 | [01: 31.2](../.kiro/specs/01-archiv-kern/tasks.md) | Tatsächliche Stufenwerte und verbleibende Prüfungen belegen. |
 | [01: 31.4](../.kiro/specs/01-archiv-kern/tasks.md) | Ergänzende Sicherungs- und Restore-Nachweise; der Lauf für beide Mandanten ist ein Teilnachweis. [Laufprotokoll](betrieb/restore-probe-lauf-2026-12.md) |
 | [01: 31.5](../.kiro/specs/01-archiv-kern/tasks.md) | Übrige Überwachungs- und Alarmnachweise. |

@@ -574,13 +574,11 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Anforderungen: 16.4, 16.5, 16.7, 16.25_
 
 - [ ] 5.7 Verfahrensbeschreibung «Erfassen und Archivieren» [Fabian]
-  - Entscheid Fabian 19.12.2026: Der Inhaber gibt die aktuelle Fassung vor dem Go für echte Belege frei;
-    der Treuhänder liest sie nach dem Go bis spätestens 31.01.2027 gegen. Freigabe und Gegenlesen sind offen.
-  - Entwurf nachgeführt 02.12.2026 (PR #874); Prüfung, Freigabe und Gegenlesen bleiben offen.
-  - Eine frühere Fassung wurde am 03.12.2026 freigegeben; die aktuelle Fassung ist erneut freizugeben.
-    Gegenlesen durch den Treuhänder und Ablage als PDF/A im Archiv bleiben offen.
+  - Fabian hat die Fassung vom 19.12.2026 am 20.12.2026 freigegeben; gültig ab dem Go für echte Belege.
+    Gegenlesen durch den Treuhänder nach dem Go bis 31.01.2027 und Ablage als PDF/A im Archiv bleiben offen.
+  - Entwurf nachgeführt 02.12.2026 (PR #874); eine frühere Fassung wurde am 03.12.2026 freigegeben.
   - `docs/verfahrensbeschreibung.md` (≤ 2 Seiten, neu anzulegen): Eingänge, Scan-Regeln (ganze Seite, lesbar, ≥ 300 dpi), Prüfung im Eingangskorb, Sperre, Manifest, Zugriffe (Frist nach Req 10.9, Zweck Nachweis nach GeBüV und Datensicherheit, keine Auswertung des Verhaltens, Einsicht nur Inhaber nach A13; vorgemerkt mit 4.9-E6), Umgang mit Papier (Konzept-Entscheid E5, entschieden 15.11.2026: Papieroriginale werden nach dem Scan nicht vernichtet, sondern aufbewahrt, das Archiv ist eine Kopie; darum keine Vernichtungskontrolle und kein Vernichtungsprotokoll im Verfahren), Notfallablauf für den Treuhänder und Ort der Notfallunterlagen (ohne Zugangsdaten); vom Treuhänder gegenlesen lassen (K3)
-  - Die früheren Entwürfe unter `docs/verfahren/erfassen-und-archivieren.md` und `docs/verfahrensbeschreibung-erfassen-archivieren.md` verweisen auf den ungeprüften Entwurf am Zielpfad. Prüfung und Freigabe durch Fabian sowie Gegenlesen durch den Treuhänder bleiben offen; der Haken 5.7 bleibt offen.
+  - Die früheren Entwürfe unter `docs/verfahren/erfassen-und-archivieren.md` und `docs/verfahrensbeschreibung-erfassen-archivieren.md` verweisen auf den Zielpfad. Gegenlesen und Ablage bleiben offen; der Haken 5.7 bleibt offen.
   - jede freigegebene Fassung mit «gültig ab» als PDF/A im Archiv ablegen
   - _Anforderungen: 10.9, 16.6, 16.12_
 

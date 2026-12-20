@@ -75,12 +75,12 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
   - _Anforderungen: 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Abhängig von: 42.1_
 
-- [ ] 42.6 Erste Auswertung der automatischen Analyse [Review]
+- [x] 42.6 Erste Auswertung der automatischen Analyse [Review]
   - Jede Meldung des ersten Laufs aus 42.5 als Befund oder begründeten Fehlalarm bewerten. Entscheid Fabian
     20.12.2026: Angenommene Meldungen nur in der privaten Liste führen, je mit Datum, Begründung und Überprüfung
     spätestens am 31.03.2027, nicht in einer Datei des öffentlichen Repos. Die Annahme filtert sie nicht aus dem
     Lauf; «hoch» und «kritisch» mit verfügbarer Korrektur machen ihn weiterhin rot.
-  - Härtung W1/W2: Der Deploy mit dem neuen Ablauf ist nach #1638 belegt; die Bewertung aller Meldungen bleibt offen.
+  - Auswertung am 19. und 20.12.2026 abgeschlossen; öffentliche Zusammenfassung und private Befundliste sind getrennt geführt.
   - _Anforderungen: 4.1_
   - _Abhängig von: 42.4, 42.5_
 
