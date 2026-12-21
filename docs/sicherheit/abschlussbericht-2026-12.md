@@ -1,8 +1,8 @@
-# Sicherheitsabnahme Dezember 2026 – Abschlussbericht (zur Freigabe)
+# Abschlussbericht
 
 ## Zusammenfassung
 
-**Stand 20.12.2026: zur Freigabe durch Fabian.** Alle Bereiche der Priorität 1 (B1 bis B9 ohne öffentlichen Chat, B11 bis B14) sind gelesen und haben eine Abdeckungsnotiz; die Zweitlesungen für B1, B3, B5 und B8 sind erfolgt (Aufgaben 43.1 bis 43.14). Die automatische Analyse (42.6) ist ausgewertet, der Abgleich der Angriffs-Tests nach dem Go-Massstab ist abgeschlossen (44.2), und Fabian hat die Prüfliste Betrieb am 20.12.2026 abgenommen (44.4). Offen sind die Freigabe dieses Berichts und der Eintrag 44.7. B10 und der öffentliche Chat (Priorität 2) sowie B15 (Priorität 3) folgen vor dem Gate Phase 3.
+**Stand: freigegeben durch Fabian am 21.12.2026.** Alle Bereiche der Priorität 1 (B1 bis B9 ohne öffentlichen Chat, B11 bis B14) sind gelesen und haben eine Abdeckungsnotiz; die Zweitlesungen für B1, B3, B5 und B8 sind erfolgt (Aufgaben 43.1 bis 43.14). Die automatische Analyse (42.6) ist ausgewertet, der Abgleich der Angriffs-Tests nach dem Go-Massstab ist abgeschlossen (44.2), und Fabian hat die Prüfliste Betrieb am 20.12.2026 abgenommen (44.4). Offen sind die Freigabe dieses Berichts und der Eintrag 44.7. B10 und der öffentliche Chat (Priorität 2) sowie B15 (Priorität 3) folgen vor dem Gate Phase 3.
 
 Die öffentliche Kurzformenliste enthält 132 Einträge: keine kritisch, 7 hoch, 29 mittel, 48 tief und 48 Hinweise. Hoch: alle 7 nachgeprüft. Mittel: 25 nachgeprüft, 1 nachgeprüft mit angenommenem Rest (SR-B13-04) und 3 angenommen (SR-B12-02, SR-B13-03 sowie SR-B11-01 bis zur Durchsetzung). Die zwei Hoch-Befunde des
 Infrastruktur-Reviews sind separat im privaten Register geführt und in diesen Zahlen nicht enthalten;
@@ -322,8 +322,9 @@ Die Annahme eines Befunds erfordert Fabians Entscheid mit Datum und Begründung.
 
 **Empfehlung:** Die Bedingungen der Abnahme nach Requirement 8.2 sind erfüllt oder durch Entscheide Fabians gedeckt. Aus Sicht der Prüfung spricht nach Freigabe dieses Berichts nichts gegen das Go 31.8. Die befristet angenommenen Restrisiken und die Nacharbeiten bis 31.01.2027 und 31.03.2027 sind in den Abschnitten «Restrisiken» und «Nacharbeiten mit Frist» aufgeführt.
 
-## Vor der Freigabe offen
+## Freigabe
 
-- Freigabe dieses Berichts und Eintrag 44.7 im Go/No-go (Fabian).
+Fabian hat diesen Bericht am 21.12.2026 freigegeben und die Security-Abnahme 44.7 erteilt.
+Die Angaben zur noch offenen Freigabe im übrigen Bericht geben den Stand vor diesem Entscheid wieder.
 
 Nicht Teil dieser Abnahme, aber vor echten Belegen nötig: die übrigen Punkte der [Checkliste](../betrieb/start-echtbelege.md), darunter Spec 01, Req 16.18, und Fabians gesonderter Entscheid 31.8.

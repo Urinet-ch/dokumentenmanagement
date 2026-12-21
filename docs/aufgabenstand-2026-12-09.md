@@ -23,6 +23,7 @@ und Abhängigkeiten gelten weiter.
 | Aufgabe | Stand und Beleg |
 |---|---|
 | [14: 47.11](../.kiro/specs/14-qr-rechnung/tasks.md) | [Lauf](spikes/golden-ergebnis.md#lauf-4711-nach-qr-rechnung-18122026) erfüllt Req 0.3 und 0.9; abgenommen durch Fabian am 19.12.2026. |
+| [13: 44.5, 44.7](../.kiro/specs/13-security-review/tasks.md) | [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) am 21.12.2026 durch Fabian freigegeben; Security-Abnahme erteilt. Das gesonderte Go 31.8 bleibt offen. |
 
 ## b) Umsetzung vorhanden, Nachweis oder Abnahme offen
 
@@ -66,10 +67,8 @@ ein Teilnachweis schliesst nicht zwingend die gesamte Aufgabe ab.
 | 13-42.5 | Sicherheitsprüfung | – | Offen; Abhängigkeit von 42.6. |
 | 13-42.6 | Erste Auswertung | – | Offen; Abhängigkeit von 44.5. |
 | 13-44.2 | Testnachweise | – | [Abgleich](sicherheit/review-2026-12.md#liste-der-angriffs-tests) abgeschlossen: 46 von 46 nach dem Go-Massstab belegt; weitere Nachweise in 45.6. |
-| 13-44.4 | Betriebsprüfung | – | S01 und P-B11-06 bestanden; alle Punkte der Prüfliste belegt oder durch Entscheid gedeckt; Abnahme durch Fabian offen. |
-| 13-44.5 | Abschlussbericht | – | Offen; Freigabe ausstehend. |
-| 13-44.6 | Nachprüfung | – | Teilweise nachgewiesen; Gesamtaufgabe offen. |
-| 13-44.7 | Abnahme Priorität 1 | – | Vor 31.8 offen. |
+| 13-44.4 | Betriebsprüfung | – | Prüfliste am 20.12.2026 durch Fabian abgenommen. |
+| 13-44.6 | Nachprüfung | – | Abgeschlossen; Nachweise in [Spec 13](../.kiro/specs/13-security-review/tasks.md). |
 | 13-46.44 / SR-B8-05 | Schlüsselwechsel des Datenschlüssels | tief | nachgeprüft am 19.12.2026 (Claude), bestanden. |
 | 13-46.60 / SR-B2-01 | Befund B2-01 | hoch | Nachprüfung bestanden; Gesamtaufgabe offen. |
 | 13-46.100 / SR-B6-01 | Befund B6-01 | hoch | Teilnachweise vorhanden; Betriebsprüfung offen. |

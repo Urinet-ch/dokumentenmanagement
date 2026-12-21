@@ -1,11 +1,11 @@
 # Entscheidungsblatt: Security-Abnahme 44.7
 
-**Stand: 20.12.2026 (erste Fassung 13.12.).** Dieses Blatt ist eine
-Entscheidungsgrundlage, keine Abnahme und kein Betriebsnachweis.
+**Stand: 21.12.2026 (erste Fassung 13.12.).** Fabian hat den Abschlussbericht am 21.12.2026
+freigegeben und die Security-Abnahme 44.7 erteilt. Dieses Blatt ist kein Betriebsnachweis.
 
 **Entscheid Fabian vom 16.12.2026:** Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des
 Abschlussberichts blockieren den Wechsel nicht mehr. Sie bleiben vor den ersten echten Belegen
-und dem gesonderten Go 31.8 erforderlich; die Abnahme und der Taskhaken sind offen.
+und dem gesonderten Go 31.8 erforderlich.
 
 **Entscheid Fabian vom 12.12.2026:** Geplant ist ein Go für Stufe B am 18.12.
 ohne echte Belege; echte Eingänge und Kopien echter Belege bleiben ausgeschlossen.
@@ -212,7 +212,7 @@ SR-B12-03 ist nachgeprüft, der Betriebsnachweis zu SR-B14-01 erbracht (19.12.20
 | Golden-Lauf vom 18.12.2026 abgenommen (19.12.2026). | [Spec 14, Aufgabe 47.11](../../.kiro/specs/14-qr-rechnung/tasks.md) |
 | Bewusste Annahme der fehlenden unabhängigen Freigabe auf `main` als mittleres Restrisiko beachten: Entscheid Fabian vom 12.12.2026, bereits getroffen. | [Abschlussbericht, Restrisiken](abschlussbericht-2026-12.md#restrisiken) |
 | Pentest nach dem Start bis Ende März 2027 durchführen; getrennte Testinstanz, externen Prüfer und Umfang festlegen. | [Spec 13, Aufgabe 45.4](../../.kiro/specs/13-security-review/tasks.md); [Abschlussbericht](abschlussbericht-2026-12.md) |
-| Bericht freigeben und 44.7 im Go/No-go festhalten; echte Belege bleiben bis zur gesonderten Freigabe ausgeschlossen. | [Spec 13, Requirement 8.2–8.3](../../.kiro/specs/13-security-review/requirements.md); [Go/No-go 18.12.](../betrieb/go-no-go-18-12.md); [Checkliste echte Belege](../betrieb/start-echtbelege.md) |
+| Bericht am 21.12.2026 freigegeben und 44.7 erteilt; echte Belege bleiben bis zur gesonderten Freigabe ausgeschlossen. | [Spec 13, Requirement 8.2–8.3](../../.kiro/specs/13-security-review/requirements.md); [Go/No-go 18.12.](../betrieb/go-no-go-18-12.md); [Checkliste echte Belege](../betrieb/start-echtbelege.md) |
 
 ## Abnahme erteilt, wenn …
 
@@ -232,11 +232,10 @@ aktiven Penetrationstest. Für echte Belege gelten die gesonderte Freigabe und d
 ## Abschlussbericht
 
 Der [Abschlussbericht 2026-12](abschlussbericht-2026-12.md)
-ist die Grundlage für Fabians Freigabe.
+wurde von Fabian am 21.12.2026 freigegeben.
 
 ## Empfehlung
 
 Die Bedingungen der Abnahme nach Requirement 8.2 sind erfüllt oder durch Entscheide Fabians gedeckt. Aus Sicht der Prüfung spricht nach Freigabe dieses Berichts nichts gegen das Go 31.8. Die befristet angenommenen Restrisiken und die Nacharbeiten bis 31.01.2027 und 31.03.2027 sind in den Abschnitten «Restrisiken» und «Nacharbeiten mit Frist» des [Abschlussberichts](abschlussbericht-2026-12.md) aufgeführt.
 
-Die Freigabe dieses Berichts und der Entscheid über das Go für
-echte Belege bleiben offen für Fabian.
+Der Entscheid über das gesonderte Go für echte Belege bleibt offen für Fabian.
