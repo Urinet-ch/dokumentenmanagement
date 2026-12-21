@@ -111,6 +111,40 @@ class SicherungsregisterAbgleichDateienTest {
     }
 
     @Test
+    void weistZuGrossesManifestteilAlsUngueltigZurueck(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Path pruefordner = pruefordnerAnlegen(temp, schluessel);
+        Path manifest = pruefordner.resolve("manifeste").resolve(MANDANT.wert()).resolve("2026-01-02.json");
+        Files.write(manifest, new byte[8 * 1024 * 1024 + 1]);
+
+        assertThat(ausfuehren(pruefordner, schluessel)).isEqualTo(Status.MANIFEST_UNGUELTIG.exitCode());
+    }
+
+    @Test
+    void weistSymlinkAlsManifestteilAlsNachweisUngueltigZurueck(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Path pruefordner = pruefordnerAnlegen(temp, schluessel);
+        Path manifest = pruefordner.resolve("manifeste").resolve(MANDANT.wert()).resolve("2026-01-02.json");
+        Path ziel = temp.resolve("synthetisches-manifest");
+        Files.writeString(ziel, "synthetisch");
+        Files.delete(manifest);
+        Files.createSymbolicLink(manifest, ziel);
+
+        assertThat(ausfuehren(pruefordner, schluessel)).isEqualTo(Status.NACHWEIS_UNGUELTIG.exitCode());
+    }
+
+    @Test
+    void weistNichtDateiAlsManifestteilAlsNachweisUngueltigZurueck(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Path pruefordner = pruefordnerAnlegen(temp, schluessel);
+        Path manifest = pruefordner.resolve("manifeste").resolve(MANDANT.wert()).resolve("2026-01-02.json");
+        Files.delete(manifest);
+        Files.createDirectory(manifest);
+
+        assertThat(ausfuehren(pruefordner, schluessel)).isEqualTo(Status.NACHWEIS_UNGUELTIG.exitCode());
+    }
+
+    @Test
     void weistUeberzaehligesChiffratZurueckOhneHashausgabe(@TempDir Path temp) throws Exception {
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         Path pruefordner = pruefordnerAnlegen(temp, schluessel);

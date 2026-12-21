@@ -368,12 +368,8 @@ public class SicherungsregisterAbgleichDateien {
                         if (liste.size() >= maxManifestteileProMandant) {
                             throw new Fehler(Status.MANIFEST_UNGUELTIG);
                         }
-                        byte[] bytes;
-                        try {
-                            bytes = lies(teil, Math.min(MAX_SEITENTEIL, verbleibendeBytes));
-                        } catch (Fehler e) {
-                            throw new Fehler(Status.MANIFEST_UNGUELTIG);
-                        }
+                        byte[] bytes = lies(teil, Math.min(MAX_SEITENTEIL, verbleibendeBytes),
+                                Status.MANIFEST_UNGUELTIG);
                         verbleibendeBytes -= bytes.length;
                         liste.add(new GelesenesManifest(datum, endung, bytes));
                     }
@@ -515,16 +511,20 @@ public class SicherungsregisterAbgleichDateien {
     }
 
     private static byte[] lies(Path datei, long maximum) throws IOException {
-        pruefeDatei(datei, maximum);
+        return lies(datei, maximum, Status.NACHWEIS_UNGUELTIG);
+    }
+
+    private static byte[] lies(Path datei, long maximum, Status groessenfehler) throws IOException {
+        pruefeDatei(datei, maximum, groessenfehler);
         try (SeekableByteChannel kanal = Files.newByteChannel(datei,
                 Set.<OpenOption>of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS))) {
             if (kanal.size() > maximum) {
-                throw new Fehler(Status.NACHWEIS_UNGUELTIG);
+                throw new Fehler(groessenfehler);
             }
             try (InputStream stream = Channels.newInputStream(kanal)) {
                 byte[] inhalt = stream.readNBytes(Math.toIntExact(maximum) + 1);
                 if (inhalt.length > maximum) {
-                    throw new Fehler(Status.NACHWEIS_UNGUELTIG);
+                    throw new Fehler(groessenfehler);
                 }
                 return inhalt;
             }
@@ -539,9 +539,15 @@ public class SicherungsregisterAbgleichDateien {
     }
 
     private static void pruefeDatei(Path datei, long maximum) throws IOException {
-        if (Files.isSymbolicLink(datei) || !Files.isRegularFile(datei, LinkOption.NOFOLLOW_LINKS)
-                || Files.size(datei) > maximum) {
+        pruefeDatei(datei, maximum, Status.NACHWEIS_UNGUELTIG);
+    }
+
+    private static void pruefeDatei(Path datei, long maximum, Status groessenfehler) throws IOException {
+        if (Files.isSymbolicLink(datei) || !Files.isRegularFile(datei, LinkOption.NOFOLLOW_LINKS)) {
             throw new Fehler(Status.NACHWEIS_UNGUELTIG);
+        }
+        if (Files.size(datei) > maximum) {
+            throw new Fehler(groessenfehler);
         }
     }
 
