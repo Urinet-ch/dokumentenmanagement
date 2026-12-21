@@ -2,7 +2,7 @@
 
 | Version | 1.0 | Stand | 19.12.2026 |
 | --- | --- | --- | --- |
-| Gültig ab | Tag des Go für echte Belege (noch offen) | Freigabe durch / am | Fabian, 20.12.2026 |
+| Gültig ab | 21.12.2026 | Freigabe durch / am | Fabian, 20.12.2026 |
 | Gegenlesen Treuhänder / am |  | Status | freigegeben; kein Betriebsnachweis |
 
 Fabian hat die aktuelle Fassung am 20.12.2026 freigegeben. Offen ist nur das Gegenlesen durch den Treuhänder

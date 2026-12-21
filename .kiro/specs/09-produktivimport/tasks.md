@@ -417,9 +417,9 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
   - _Anforderungen: 16.5, 16.8_
   - _Abhängig von: Spec 01: 31.8, 30.2a; für übrige Eingänge 30.1, für Scan zusätzlich 29.10_
 
-- [ ] 30.2a Jahresregel bei der Umstellung prüfen [Fabian] [QA]
+- [x] 30.2a Jahresregel bei der Umstellung prüfen [Fabian] [QA]
   - Vor Aktivierung der normalen Eingänge den vor dem Go erbrachten Nachweis aus 29.11 prüfen: Geschäftsjahr nach Rechnungs- bzw. Belegdatum, Steuerjahr daraus vorbelegt und für begründete Korrekturen änderbar.
-  - Automatisierter Nachweis: `docs/abnahme/09-jahresregel.md`; die Prüfung durch Fabian bleibt offen.
+  - Automatisierter Nachweis: `docs/abnahme/09-jahresregel.md`; geprüft durch Fabian am 21.12.2026.
   - _Anforderungen: 16.8_
   - _Abhängig von: 29.11; Prüfung vor dem gesonderten Go 31.8_
 
