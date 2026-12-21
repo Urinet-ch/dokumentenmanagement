@@ -665,7 +665,9 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
   - Weg zum leeren Start festlegen (z. B. neue Volume-Namen für Datenbank und Arbeitsverzeichnis der Stufe B, die Volumes der Stufe A danach entfernen [Fabian]); im PR begründen
   - `api` und `kc` am internen Netz und am eigenen Netz von Traefik und Archiv aus 31.10 (statt «web»; Traefik-Label `traefik.docker.network`, `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE` auf dieses Netz); `api` zusätzlich am Netz `werkzeuge`. `tools/pruefe_compose_konsistenz.py` und `DeployHaertungTest` entsprechend
   - Test der Compose-Datei: Secret-Dateien nur an den Diensten, die sie brauchen (16.29); Netze und Ports nach 16.28; `deploy/probe/compose.yml` mit Limits zusammen höchstens 2048 MiB / 0.6 CPU (Entscheid Fabian 05.12.2026, #945); `probe-gate.sh` (Infra-Repo) hält `api` statt des Workers an und startet es mit `trap` bei jedem Ende wieder (16.30)
-  - Ergänzung von `docs/wiederherstellung.md` um den Wiederaufbau auf einer neuen VPS (16.31)
+  - Ergänzung von `docs/wiederherstellung.md` um den Wiederaufbau auf einer neuen VPS (16.31);
+    Werkzeuglücken als Vorschläge 31.16 und 31.17 festgehalten. Der Nachweis auf einer echten neuen
+    VPS folgt bis 31.03.2027 und ist kein lokaler Probenachweis.
   - _Anforderungen: 6.11, 15.4, 16.1, 16.28, 16.29, 16.30, 16.31_
   - _Abhängig von: 31.10 (Name des Netzes)_
 
@@ -788,6 +790,29 @@ Probe»; Req 16.23, 16.28). Sie gehen dem ersten Lauf der Probe in 31.4 voraus.
   - Nachweis im Wechselprotokoll (nur Namen, keine Werte)
   - _Anforderungen: 16.8, 16.23, 16.29_
   - _Abhängig von: 31.12 (Format des Lauf-Manifests), 31.11_
+
+- [ ] 31.16 Vorschlag: Produktions-Wiederherstellungsziel und Deploy-Übergang [Infra] [Backend] [QA]
+  - Für Req 16.31 einen freigegebenen Einstieg für ein abgeschottetes, leeres Ziel und das Einspielen
+    geprüfter Datenbanken, Realm und Bucket-Ketten bereitstellen; produktive Sperren unverändert erhalten.
+    Einen vollständigen lesenden Abgleich produktiver Sperren gegen Inventar und Datenbank bereitstellen;
+    das bestehende `sperren-pruefen` ist auf die isolierte Probe beschränkt.
+    Den Übergang zum regulären Deploy-Workflow und zu dessen wiederhergestellten Daten ohne manuelles
+    Compose-Deploy sowie die Prüfung der Zusatzdienste festlegen und prüfen. Ein Teilrestore darf nicht
+    als Erfolg gelten.
+  - Mit synthetischen Daten Erfolg, Fehler, Abbruch, getrennte Ziele und Wiederanlauf nachweisen;
+    anschliessend die Probe auf einer echten neuen VPS bis 31.03.2027 durchführen und gesondert belegen.
+    Keine Betriebswerte oder echten Daten in den Nachweis übernehmen.
+  - _Anforderungen: 16.3, 16.10, 16.27, 16.31_
+
+- [ ] 31.17 Vorschlag: Getrennter Sicherungsregister-Abgleich [Backend] [Infra] [QA]
+  - Einen freigegebenen Prüfweg für einen unabhängig manifestbestätigten späteren Datenbank-Dump
+    in einer isolierten Prüfumgebung bereitstellen. Alle benötigten Chiffrate des gewählten Laufs
+    einschliesslich Inventaren und Bucket-Kette eindeutig gegen gültige Manifeste und passende
+    `public.sicherung_export`-Einträge abgleichen; kein Prüfstand wird zum Produktivziel.
+  - Fehlende, mehrdeutige, unpassende und veränderte Nachweise sowie fehlende unabhängige
+    Manifestquelle müssen den Ablauf vor dem Produktivrestore stoppen. Tests mit synthetischen Daten
+    und Nachweis der sicheren Bereinigung ergänzen.
+  - _Anforderungen: 15.5, 16.3, 16.31_
 
 ## Optionen
 Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spec 02, O.4–O.6 in Spec 04, O.7–O.11 in Spec 01).

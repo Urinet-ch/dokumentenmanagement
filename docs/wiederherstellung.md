@@ -18,9 +18,8 @@ Wiederherstellung; ein Exit-Code zeigt an, ob ein Befehl erfolgreich war. Bei un
 bezeichnete Hilfe beiziehen und nicht improvisieren.
 
 Stufe B ist der Produktivbetrieb auf derselben VPS wie Stufe A; die Restore-Probe läuft getrennt auf dieser VPS.
-Ein früher geplanter Wechsel und Go sind kein Nachweis des erfolgten Betriebs. Diese Anleitung ergänzt die
-Datenwiederherstellung um den Wiederaufbau einer VPS; ein vollständiger durchgespielter Wiederaufbau ist damit
-nicht belegt.
+Das Go für echte Belege vom 21.12.2026 ist kein Nachweis eines Wiederaufbaus auf einer neuen VPS.
+Diese Anleitung beschreibt den Weg; ein vollständiger durchgespielter Wiederaufbau ist damit nicht belegt.
 
 ## Voraussetzungen
 
@@ -46,12 +45,25 @@ bezeichneten Anbieteroberflächen; sie werden nicht in dieses Repository übertr
 Vorlagen: vor dem Ausführen die Platzhalter durch Werte aus diesen privaten Unterlagen ersetzen. Ausgabe,
 Exit-Code und Ergebnis mit Datum und Lauf-ID protokollieren, nie mit Werten oder Dokumentinhalten.
 
-**Wichtige Grenze:** Der nachfolgende Abruf aus der restic-Zweitkopie ist mit echten Daten **noch nicht
-geprobt**. Es gibt keinen freigegebenen Weg, damit ein Laie auf einer leeren VPS den abgeschotteten
-Restore-Stack erzeugt und Datenbanken, Realm und Bucket produktiv einspielt. Die
-Restore-Probe und lokale Restore-Übung sind keine Produktionswiederherstellung. Darum sind die folgenden
-Prüfschritte keine Behauptung, dass ein Nicht-Techniker heute den kompletten Wiederaufbau selbständig
-abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvisieren und nicht freigeben.
+**Nachweisstand und Fristen:** Fabian entschied am 20.12.2026, dass die lokale Probe für das Go genügt;
+der Weg für echte Daten auf eine neue VPS ist bis 31.01.2027 zu beschreiben und die Probe auf einer
+echten neuen VPS bis 31.03.2027 durchzuführen. Die
+[lokale Generalprobe](abnahme/restore-probe-nachweise.md#lokale-generalprobe-314-synthetische-daten)
+vom 20.12. belegt mit synthetischen Daten und Probe-Einstellungen Export, isoliertes Einspielen von
+Datenbanken, Realm und Bucket-Ketten, Manifestprüfung, Anmeldung und Dokumentöffnung. Sie belegt weder
+den hier beschriebenen Abruf echter Daten noch produktive Sperren, neue VPS, Workflow-Deploy oder Zielzeit.
+Die gesondert dokumentierte Restore-Probe aus der Zweitkopie am 20.12. fand nicht auf einer neuen VPS statt.
+Die noch ausstehende neue-VPS-Probe muss insbesondere diese Übergänge und die Dauer ab Entscheid bis
+Health UP mit dem gewählten Sicherungsstand belegen; Health allein ist keine Betriebsfreigabe.
+
+**Sperren:** Für einen produktiven Restore fehlen ein freigegebener Einstieg für ein abgeschottetes
+Wiederherstellungsziel samt Übergang zum Deploy, ein freigegebener vollständiger produktiver
+Sperrabgleich und ein geprüftes Werkzeug für den unabhängigen Registerabgleich mit einem späteren
+Datenbankstand. Die Aufgaben sind in
+[Spec 01, 31.16 und 31.17](../.kiro/specs/01-archiv-kern/tasks.md) vorgeschlagen.
+Die folgenden Schritte beschreiben auch das Vorgehen nach deren Bereitstellung, sind aber keine
+Behauptung, dass diese Werkzeuge bereits existieren. Fehlt eine Voraussetzung, stoppen; nicht
+improvisieren und nicht freigeben.
 
 1. **Notfall eröffnen und Zugang prüfen – Notfallkontakt.** Nichts am Bestand ändern und neue Eingänge
    anhalten lassen. Das Formular mit der Inventarliste öffnen und sicherstellen, dass der versiegelte Satz,
@@ -176,8 +188,8 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
    produktive Restore und der Übergang zum freigegebenen Workflow-Deploy sind damit nicht geprobt.
    Es gibt keinen freigegebenen Workflow-Eingang für diesen Übergang. Für Produktivdaten hier stoppen
    und fachkundige Hilfe beiziehen; weder den regulären Deploy als Restore-Ersatz auslösen noch Compose
-   von Hand auf einer VPS starten. Die folgenden Schritte beschreiben weitere Voraussetzungen, sind aber
-   keine Freigabe zur Fortsetzung. Ergebnis der lokalen Übung:
+   von Hand auf einer VPS starten. Nach Bereitstellung des freigegebenen Produktionswegs folgen die
+   weiteren Schritte; bis dahin keine Freigabe zur Fortsetzung. Ergebnis der lokalen Übung:
    [Restore-Nachweise](abnahme/restore-probe-nachweise.md).
 6. **Sicherungsstand beziehen – Notfallkontakt, abhängig vom Ausfallort.** Ist die ursprüngliche VPS noch
    verfügbar, kann der archivierte VPS-Abrufweg die dort vollständigen Läufe auflisten und ein Laufarchiv
@@ -224,12 +236,13 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
    fehlendem `FERTIG`, unklarer Zuordnung oder einer
    falschen Prüfsumme sofort stoppen; nicht entschlüsseln und keine Sicherung freigeben. Die in dieser
    Anleitung beschriebenen Prüfsummen belegen noch nicht unabhängig die Signatur der Manifeste.
-8. **Bucket-Zustand feststellen und Manifest prüfen.** Bei intaktem, erreichbarem Bucket diesen unverändert
-   lassen und das Manifest vor dem Einspielen der Datenbank wie unten prüfen. Bei verlorenem Bucket ist
-   die Manifestprüfung aus der Ablage erst möglich, nachdem dessen Inhalt in ein neues, leeres Ziel
-   eingespielt wurde. Die Reihenfolge für diesen Fall ist produktiv noch nicht belegt; hier stoppen und
-   fachkundige Hilfe beiziehen. Fehlt vorab ein unabhängiger Nachweis für das ausgewählte Material,
-   ebenfalls stoppen: Der fehlende Produktionsweg ist nicht durch eine Prüfsumme allein ersetzt.
+8. **Bucket-Zustand feststellen und Manifest prüfen – fachkundige Hilfe.** Voraussetzung: Lauf und
+   vollständige Kette sind nach Schritt 7 und gegebenenfalls «Zweitkopie auf einem Mac abrufen» geprüft;
+   ein unabhängig bereitgestelltes, signiertes Manifest deckt die zu prüfenden Chiffrate ab. Bei
+   intaktem, erreichbarem Bucket diesen unverändert lassen und die Manifeste wie unten prüfen. Bei
+   verlorenem Bucket die unabhängig gesicherte Manifestquelle verwenden; ein neues Ziel ersetzt diesen
+   Herkunftsnachweis nicht. Fehlt eine solche Quelle oder der freigegebene Prüfweg, stoppen: Eine
+   Prüfsumme allein genügt nicht.
 
    Das App-Kommando unterstützt
    ausdrücklich den Betrieb ohne Datenbank und benötigt dann einen Mandantencode. Auf einem freigegebenen,
@@ -250,19 +263,51 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
    festgehaltenen Datenbankmanifeste. Der Befehl ist im App-Quelltext und in
    [Manifest-Schlüssel](manifest-schluessel.md) belegt; seine Ausführung mit einer aus der Zweitkopie
    bereitgestellten Ablage ist nicht als produktiver Ablauf getestet.
-9. **Datenbank und Realm wiederherstellen – nur nach Schliessung der offenen Schritte.**
-   Die [Reihenfolge](#reihenfolge) unten führt vom Abruf über Auswahl, Prüfung und Entschlüsselung bis
-   zur Wiederherstellung von Datenbanken, Realm und gegebenenfalls Bucket. Sie enthält die konkreten
-   App-Befehle und setzt ein korrekt abgeschottetes, frisch initialisiertes
-   Ziel und vollständig bereitgestellte, zusammengehörige Artefakte voraus. **Befehl:** die dort
-   angegebenen `age`, `pg_restore` und `kc.sh import`-Befehle; nur bei verlorenem Bucket zusätzlich
-   `archiv sicherung wiederherstellen` in einen neuen, leeren Bucket. Einen intakten Bucket unverändert lassen;
-   niemals `--kappen`. **Danach:** Bei verlorenem Bucket stammen Datenbank, Realm und Bucket aus demselben
-   geprüften Lauf; Sperren entsprechen dem Inventar. Bei intaktem Bucket stammen Datenbank und Realm aus
-   demselben geprüften Lauf. Der Bucket kann neuere Dateien enthalten: diese auflisten, nicht löschen oder
-   überschreiben. **Abweichung:** Ziel nicht nochmals befüllen oder überschreiben. Ein Teilrestore ist kein
-   fortsetzbarer Restore; neuen leeren Ziel-Bucket und Unterstützung gemäss privatem Notfallformular organisieren.
-10. **Abschluss und Freigabe – Notfallkontakt.** Die Anmeldung für jede benötigte Rolle und jeden Mandanten
+9. **Registerabgleich und getrenntes Ziel – fachkundige Hilfe.** Voraussetzung: Schritt 8 und ein
+   unabhängig nachgewiesener späterer Datenbankstand mit den Registereinträgen des gewählten Laufs.
+   Der konkrete Abgleich einschliesslich Vorbereitung des späteren Stands steht in
+   [Reihenfolge, Schritt 3](#reihenfolge). **Werkzeug:** Manifestprüfung, `age`, `pg_restore` und
+   lesende SQL-Abfrage; für die sichere Orchestrierung fehlt das Werkzeug aus Aufgabe 31.17.
+   **Prüfung:** Jeder benötigte Chiffrat-Hash stimmt mit gültigem Manifest und passendem
+   Registereintrag überein; alle Mandanten und Kettenpositionen sind zugeordnet.
+   **Abbruch:** Bei fehlendem späterem Stand, fehlender isolierter Prüfumgebung, fehlendem Eintrag
+   oder Abweichung keine Produktionsdaten einspielen.
+10. **Datenbanken und Realm einspielen – fachkundige Hilfe.** Voraussetzung: Schritte 1–9 bestanden;
+    vollständige Artefakte sind nach [Reihenfolge, Schritt 4](#reihenfolge) entschlüsselt, ein neues,
+    abgeschottetes Ziel mit leeren Datenbanken, passenden Rollen, Erweiterungen und geschützten
+    Zugangsdaten ist über den freigegebenen Wiederherstellungsweg bereitgestellt. Reguläre API, Worker,
+    Keycloak und Eingänge bleiben angehalten. **Werkzeug:** `pg_restore` und bei gestopptem Keycloak
+    `kc.sh import` wie in [Reihenfolge, Schritt 5](#reihenfolge). Realm-Import nur in diesem Ziel;
+    bestehende Realms nicht überschreiben. **Prüfung:** Beide Dumps und der Realm-Import enden mit
+    Exit `0`; Eigentümer und freier Liquibase-Lock stimmen. App-Rechte nach dem kontrollierten Start
+    vor der Freigabe prüfen, da die Anwendung sie dabei vergibt. **Abbruch:** Bei Fehler,
+    unklarem Ziel oder fehlendem freigegebenem Einstieg stoppen; Teilstände nicht freigeben oder
+    blind erneut befüllen. Die Probe-Compose-Datei ist kein Produktions-Deploy.
+11. **Bucket und Manifeste abgleichen – fachkundige Hilfe.** Voraussetzung: Schritt 10 bestanden;
+    Inventar und vollständige Kette gehören zum gewählten Lauf. Bei intaktem Bucket diesen unverändert
+    lassen und den [Manifest-Abgleich](#manifest-abgleich-bei-intaktem-bucket) durchführen; neuere
+    Dateien und spätere Löschfolgen gesondert prüfen, nicht löschen oder überschreiben. Bei verlorenem
+    Bucket ein neues leeres Ziel mit Versionierung und Object Lock bereitstellen und
+    `archiv sicherung wiederherstellen` mit Inventar und allen `--strom`-Argumenten in Reihenfolge
+    gemäss [Reihenfolge, Schritt 6](#reihenfolge) ausführen, ohne `--kappen`.
+    **Prüfung:** Exit `0`, keine ungeklärten Abweichungen; Bestand und Sperren gegen Inventar und
+    Datenbank, Manifeste und Zeitstempel prüfen. Für den vollständigen produktiven Sperrabgleich fehlt
+    ein freigegebener Prüfweg (Vorschlag 31.16); `sperren-pruefen` ist nur für Probe-Buckets zulässig.
+    **Abbruch:** Bei fehlendem Prüfweg, fehlender Kette, Abweichung,
+    ungeklärten Löschfolgen oder Fehler stoppen. Ein teilbefüllter Bucket ist nicht fortsetzbar;
+    für einen erneuten Versuch ein anderes leeres Ziel verwenden.
+12. **Deploy und Betriebsprüfung – Notfallkontakt mit Infrastrukturhilfe.** Voraussetzung: Schritte
+    1–11 bestanden, Zielidentität und geschützte Deploy-Einstellungen aus den Notfallunterlagen
+    unabhängig geprüft; ein freigegebener Übergang von den wiederhergestellten Daten zum Deploy liegt vor.
+    **Werkzeug:** GitHub-Actions-Workflow `Infomaniak Deploy` (`.github/workflows/infomaniak-deploy.yml`)
+    über `workflow_dispatch` auf freigegebenem `main` mit gültigem CI-Nachweis. Dieser Workflow
+    stellt die Anwendung bereit, importiert aber keine Sicherung. Er darf den Restore nicht ersetzen.
+    **Prüfung:** Workflow erfolgreich, Health UP mit dem wiederhergestellten Stand, Dienste und
+    Überwachung gemäss Infrastruktur-Anleitung gesund. **Abbruch:** Fehlender Übergang, fehlgeschlagener
+    Workflow, Rollback oder Health nicht UP: Eingänge und Nutzerzugriff geschlossen halten, Ursache
+    klären; kein manueller Compose-Start als Ersatz.
+13. **Abschluss und Freigabe – Notfallkontakt.** Voraussetzung: Schritt 12 bestanden und alle
+    Zusatzdienste gemäss folgendem Absatz geprüft. Die Anmeldung für jede benötigte Rolle und jeden Mandanten
     mit den im privaten Formular bezeichneten Testzugängen im Browser prüfen. Dokumentzahl mit dem gesicherten
     Nachweis vergleichen und je Mandant ausgewählte Dokumente öffnen und auf Lesbarkeit prüfen. Fehlende
     Vergleichswerte sind kein Nullbestand. **Befehl:** keiner für diese Handprüfung. **Danach:** Anmeldung
@@ -279,9 +324,14 @@ abschliessen kann. Wo die angegebene Vorbedingung fehlt, stoppen; nicht improvis
 
 Die folgenden Zusatzdienste bleiben ebenfalls Voraussetzung für die Betriebsfreigabe: SFTP- und
 Mail-Eingänge sowie Alarmierung, Sicherung und Überwachung anhand der privaten Infrastruktur-Anleitung
-wieder einrichten und prüfen. Für diese VPS-Neueinrichtung sind in diesem App-Repository keine
-selbständigen Shell-Befehle samt erwarteter Ausgabe dokumentiert. Kein Ersatzkommando raten; bis diese
-Lücke durch ein geprüftes Verfahren geschlossen und der Nachweis erbracht ist, bleibt der Betrieb gesperrt.
+wieder einrichten und prüfen. **Voraussetzung:** Der Deploy-Übergang ist freigegeben, Eingänge sind noch
+geschlossen. **Werkzeug:** freigegebene Infrastruktur- und Anbieteranleitungen sowie
+`archiv alarm testen` für den Alarmweg. **Prüfung:** kontrollierte Übertragung beziehungsweise
+Mail-Eingang, Alarmzustellung, ein erfolgreicher verschlüsselter Sicherungslauf mit Zweitkopie und
+gesunde Überwachung sind einzeln nachgewiesen. **Abbruch:** Bei fehlendem Verfahren, gescheiterter
+Prüfung oder ungeklärtem Ergebnis keine Eingänge öffnen und nicht freigeben. Für die Neueinrichtung
+gibt es in diesem App-Repository keine selbständigen Shell-Befehle samt erwarteter Ausgabe; kein
+Ersatzkommando raten. Prüfung und Nachweis des gesamten Übergangs gehören zum Vorschlag 31.16.
 
 ## Zweitkopie auf einem Mac abrufen
 
@@ -289,7 +339,8 @@ Lücke durch ein geprüftes Verfahren geschlossen und der Nachweis erbracht ist,
 `origin/main` aus dem Verzeichnis `scripts` und den Dateien `lib.sh`, `archiv-backup.sh` und
 `archiv-restore-probe.sh` ab. Sie laden Lauf- und Bucket-Snapshots getrennt; die Probe selbst und ihre
 Probe-Schlüssel sind hierfür nicht erforderlich. Dieser Abruf ist kein Einspielen in eine VPS.
-Nur auf einem vertrauenswürdigen Mac mit `age`, `restic`, `ssh`, `python3` und `nano` ausführen.
+Nur auf einem dafür zugelassenen, vertrauenswürdigen Mac in der Schweiz mit `age`, `restic`, `ssh`,
+`python3` und `nano` ausführen; Klartext nicht über einen Cloud- oder CI-Runner übertragen.
 Der Mac benötigt genug freien, verschlüsselten Speicher für die heruntergeladenen Snapshots und Klartexte.
 Die privaten Unterlagen enthalten die Werte für Repository, Zugriffsziel, Tags und Dateipfade;
 sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlermeldung stoppen.
@@ -547,12 +598,38 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    ORDER BY erstellt, id;
    ```
 
-   Die SHA-256 muss exakt einem Hash im Feld `sicherung` eines geprüften Manifests und dem passenden `sha256`-Eintrag
-   in `public.sicherung_export` entsprechen. Da der eigene Dump vor der Registrierung seiner Chiffrate erstellt
-   wird, kann er den eigenen Eintrag nicht enthalten. Die Einträge des gewählten Laufs müssen deshalb in einem
-   späteren, unabhängig und getrennt bereitgestellten Datenbankstand nachgewiesen werden; ein geprüfter
-   Schritt-für-Schritt-Weg dafür ist **offen**. Keinen ungeprüften Stand freigeben. Ein «neuester» Snapshot ohne
-   Manifestnachweis wird nicht eingespielt.
+   **Getrennter Registerabgleich:** Der eigene Dump enthält seine eigenen Export-Einträge noch nicht.
+   Ein späterer Dump dient deshalb ausschliesslich als Prüfquelle, nie als produktives Restore-Ziel:
+
+   1. Einen späteren vollständigen Lauf aus der Zweitkopie auswählen, dessen Archiv-Dump die
+      Einträge des gewählten Laufs zeitlich enthalten kann. `FERTIG`, `SHA256SUMS` und das
+      Lauf-Manifest dieses späteren Laufs prüfen. Dessen Dump-Chiffrat muss zusätzlich im Feld
+      `sicherung` eines unabhängig verfügbaren, mit `archiv manifest pruefen --ohne-datenbank`
+      gültig geprüften späteren Tagesmanifests stehen. Bei fehlendem Manifest, unklarem Zeitbezug
+      oder abweichendem Hash stoppen. Auch bei verlorenem Bucket braucht es eine unabhängig
+      bereitgestellte Manifestquelle; den ungeprüften Ziel-Bucket nicht als eigene Bestätigung verwenden.
+   2. Nur dieses geprüfte Dump-Chiffrat mit `age --decrypt --identity <private-schluessel-datei>
+      --output <geschuetzter-pruefordner>/archiv.dump <spaeterer-lauf>/archiv.dump.age`
+      entschlüsseln. Exit `0` und eine geschützte Ausgabedatei sind erforderlich; sonst stoppen.
+      Den Dump mit `pg_restore` wie in Schritt 5 in eine **andere**, neue, abgeschottete leere
+      Prüfdatenbank mit passenden Rollen und Erweiterungen einspielen. Sie darf weder die
+      Produktionsdatenbank noch den wiederherzustellenden Bucket verändern. Exit `0`, korrekte
+      Eigentümerschaft und ausschliesslich lesender Prüfzugang sind Voraussetzung.
+   3. In dieser Prüfdatenbank die SQL-Abfrage oben je Mandant mit lesendem Zugang ausführen.
+      Globalen Einträgen `mandant IS NULL` und jedem Mandantenartefakt die Art und den
+      Chiffrat-Hash aus dem gewählten Lauf-Manifest beziehungsweise dessen vollständiger
+      Bucket-Kette zuordnen. Jeden Hash zusätzlich mit dem Feld `sicherung` eines gültig
+      geprüften Tagesmanifests für den zugehörigen Export vergleichen. Alle Pflichtartefakte,
+      Inventare und Kettenpositionen müssen eindeutig abgedeckt sein. Fehlende, mehrdeutige oder
+      abweichende Einträge bedeuten Stopp; Ergebnisse nur geschützt auswerten, nicht veröffentlichen.
+   4. Prüfergebnis und Bezug der geprüften Stände ohne Hashwerte im geschützten Vorfallprotokoll
+      festhalten; Prüfdatenbank und Klartext nach dem freigegebenen Verfahren sichern oder
+      beseitigen. Erst danach den gewählten Lauf nach Schritt 4 entschlüsseln.
+
+   **Werkzeuglücke:** Ein freigegebener, geprüfter Einstieg zum isolierten Bereitstellen des späteren
+   Dumps und zum vollständigen Registervergleich fehlt (Vorschlag 31.17). Die vorhandenen Einzelbefehle
+   belegen diesen Gesamtweg nicht. Ohne diesen Einstieg oder unabhängige Manifestquelle nicht
+   fortfahren. Ein «neuester» Snapshot ohne Manifest- und Registernachweis wird nicht eingespielt.
 4. **Prüfsummen prüfen und Artefakte entschlüsseln.** Das Laufverzeichnis des ausgewählten Laufs muss `FERTIG`,
    `LAUF-MANIFEST` und `SHA256SUMS` enthalten. Das `LAUF-MANIFEST` nennt keine Dateinamen und steht selbst nicht in
    `SHA256SUMS`; deshalb wird jede dort aufgeführte SHA-256 über die `SHA256SUMS`-Datei des Laufs, der das
