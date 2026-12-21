@@ -211,21 +211,21 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 6.2_
   - _Abhängig von: 43.10, 43.12_
 
-- [ ] 44.4 Prüfliste Betrieb ausführen, ZAP-Baseline gegen Staging [Fabian]
+- [x] 44.4 Prüfliste Betrieb ausführen, ZAP-Baseline gegen Staging [Fabian]
   - Auf der VPS, im Infra-Repo und gegen Staging; passive ZAP-Baseline im Wartungsfenster nach
     `docs/betrieb/zap-baseline-staging.md`; Resultate in der Prüfliste, Abweichungen als Befunde im Bericht.
-  - Ergebnisse bis 20.12.2026 in `docs/sicherheit/pruefliste-betrieb.md`; S01 und P-B11-06 bestanden, passive Baseline vom 16.12. vollständig und bewertet. Alle Punkte der Prüfliste sind belegt oder durch Entscheid gedeckt; Fabians Abnahme der Prüfliste bleibt offen.
+  - Ergebnisse bis 20.12.2026 in `docs/sicherheit/pruefliste-betrieb.md`; S01 und P-B11-06 bestanden, passive Baseline vom 16.12. vollständig und bewertet. Alle Punkte der Prüfliste sind belegt oder durch Entscheid gedeckt; Prüfliste von Fabian am 20.12.2026 abgenommen.
   - _Anforderungen: 5.3, 6.1_
   - _Abhängig von: 44.3_
 
 - [ ] 44.5 Bericht fertigstellen [Review]
   - Zusammenfassung, Quellstand, Befundliste mit Status, ASVS-Zuordnung, Liste der Angriffs-Tests, Restrisiken,
     Empfehlung für das Go/No-go.
-  - Stand 20.12.2026: Berichtsentwurf und Register liegen vor; Fertigstellung und Freigabe bleiben Aufgabe 44.5.
+  - Stand 20.12.2026: Abschlussbericht zur Freigabe und Register liegen vor; Fabians Freigabe bleibt offen.
   - _Anforderungen: 1.2, 8.1_
   - _Abhängig von: 42.6, 43.1 bis 43.14, 44.1, 44.2, 44.4_
 
-- [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
+- [x] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
   - Nachprüfung 20.12.2026 (Claude):
 
@@ -240,6 +240,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     | SR-B4-02 | Quellangaben im Protokoll | tief | bestanden |
     | SR-B4-03 | Vertrauensnetz | tief | nicht bestanden; Restrisiko angenommen bis zum nächsten Infra-Wartungsfenster, Aufgabe 46.162 |
     | SR-B4-04 | Schlüsselereignisse | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen |
+    | SR-B4-Z1 | Löschschutz-Prüfung beim Wechsel | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden |
     | SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
     | SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
     | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
@@ -259,6 +260,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Entscheid Fabian
     19.12.2026); die übrigen Voraussetzungen bleiben bestehen. SR-B11-02: umgesetzt und ausgeliefert (19.12.2026),
     betriebliche Nachprüfung erfolgt.
+  - SR-A426-03: Nachprüfung bestanden; unabhängig gemäss Entscheid Fabian vom 20.12.2026 (Behebung und Nachprüfung in getrennten Sessions, Merge durch Fabian).
   - _Anforderungen: 7.3, 7.5_
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 
@@ -295,6 +297,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Anbieter, Umfang, Zielumgebung und Kosten wählen (`[offen: …]` in 9.1 ersetzen); Befunde nach Requirement 7 in den
     Bericht.
   - Entscheid Fabian 19.12.2026: nach dem Start, bis Ende März 2027, auf getrennter Testinstanz mit externem Prüfer.
+  - Voraussetzung «Hoch-Befunde behoben» erfüllt (15.12.2026).
   - _Anforderungen: 9.1, 9.2_
   - _Abhängig von: 44.7_
 
@@ -381,8 +384,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
-- [ ] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
-  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`; der Registerabgleich folgt in 44.6.
+- [x] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`; Registerabgleich am 20.12.2026 erfolgt.
   - Betroffen: Spec 06, Req 4.9; Spec 01, Req 2.1. Prüfbereich B2, ASVS V7, V10.
   - Realm-Export und Nachrüstung für Stufe A; Nachweis gegen echtes Keycloak (`ExportKeycloak`).
   - _Anforderungen: 7.3, 7.4, 7.5_
@@ -400,12 +403,10 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.4_
 
-- [ ] 46.100 SR-B6-01 Absenderprüfung des E-Mail-Eingangs (`hoch`) [Backend]
-  - Nachprüfung 09.12.2026 (7.5): PR #1057 bestanden. Offen bis zum Abhaken: Herkunftsnachweis (PR #1112) und die
-    Punkte für die Prüfliste Betrieb (44.3) vor dem Ausrollen.
+- [x] 46.100 SR-B6-01 Absenderprüfung des E-Mail-Eingangs (`hoch`) [Backend]
+  - Nachprüfung 09.12.2026 (7.5): PR #1057 bestanden. Herkunftsnachweis (PR #1112) ausgeliefert; Prüfschritte E01 bis E04 der Prüfliste Betrieb am 20.12.2026 ausgeführt, ohne Abweichung (E03 durch Tests und Testmails).
   - Code-/Testnachweis auf `main`: `MailTeileTest#absenderbestaetigungVerlangtErgebnisDesKonfiguriertenEmpfangsservers`
-    und die Szenarien in `mail-eingang.feature`. Der Prüfschritt in `docs/sicherheit/pruefliste-betrieb.md` ist noch
-    nicht ausgeführt; die Aufgabe bleibt offen.
+    und die Szenarien in `mail-eingang.feature`.
   - Betroffen: Spec 02, Req 1.2, 1.4. Prüfbereich B6, ASVS V2, V16.
   - Ändert voraussichtlich Spec 02, Req 1.4 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
@@ -512,7 +513,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 
 - [ ] 46.150 SR-B11-01 Netzwerkzugriff und Dienstgrenzen (Stufe `mittel`)
   - Entscheid Fabian 19.12.2026: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
-    Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen.
+    Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen. Restrisiko bis zur Durchsetzung angenommen.
 - [x] 46.151 SR-B11-02 Zugangskontrollen für Verwaltungsfunktionen (Stufe `mittel`)
   - Umgesetzt in #1551 und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
 - [x] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
@@ -525,8 +526,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
     Systemlauf bleibt ein separates Gate aus Spec 01, Aufgabe 31.4.
 - [ ] 46.154 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
   - Entscheid Fabian 19.12.2026: angenommen bis zur ersten Löschung echter Daten. Bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten.
-- [ ] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
-  - angenommen (Fabian, 19.12.2026).
+- [x] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
+  - Nachprüfung 20.12.2026 (Claude): bestanden mit Rest; Rest (Alarm nicht eigens ausgelöst) angenommen (Fabian, 19.12.2026).
 - [x] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
   - Umgesetzt in PR #1293, nachgeprüft am 15.12.2026.
 - [ ] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
