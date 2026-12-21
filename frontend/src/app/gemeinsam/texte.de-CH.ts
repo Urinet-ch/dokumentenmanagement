@@ -1103,6 +1103,8 @@ export const TEXTE = {
       FEHLER: 'Fehler bei der Verarbeitung',
       ARCHIVIERUNG_FEHLER: 'Archivierung fehlgeschlagen',
     } as Record<string, string>,
+    texterkennungFehler:
+      'Die Texterkennung konnte nicht abgeschlossen werden. Das Original ist unverändert. Bitte verwenden Sie eine andere Fassung des Dokuments oder verwerfen Sie es',
     probe: {
       marker: 'Probe',
       titel: 'KI-Probe bewerten',

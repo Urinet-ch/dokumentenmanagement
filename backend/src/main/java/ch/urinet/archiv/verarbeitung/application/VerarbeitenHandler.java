@@ -159,6 +159,15 @@ public class VerarbeitenHandler implements AuftragHandler {
 
     @Override
     public void nachLetztemFehlversuch(Auftrag auftrag, AuftragFehler fehler) {
+        if (fehler.art().equals("ocr_texterkennung")) {
+            auftrag.nutzlast().uuid(DOKUMENT_ID).ifPresent(id -> {
+                if (speichern.fehlerSetzen(id, texterkennungFehlertext(fehler))) {
+                    LOG.infof("Dokument %s nach fehlgeschlagener Texterkennung auf FEHLER (fehler-id=%s)",
+                            id, fehler.fehlerId());
+                }
+            });
+            return;
+        }
         if (!List.of("zeitgrenze", "ocr_zeitgrenze", "ocr_ressourcengrenze", "ocr_pixelgrenze", "ocr_seitengrenze")
                 .contains(fehler.art())) {
             nachLetztemFehlversuch(auftrag, fehler.fehlerId());
@@ -177,6 +186,12 @@ public class VerarbeitenHandler implements AuftragHandler {
     static String fehlertext(UUID fehlerId) {
         return "Die Verarbeitung ist nach " + Wiederholung.MAX_VERSUCHE + " Versuchen gescheitert. Das Original ist "
                 + "unverändert. Verarbeitung wiederholen oder das Dokument verwerfen (Fehler-ID " + fehlerId + ").";
+    }
+
+    static String texterkennungFehlertext(AuftragFehler fehler) {
+        return "Die Texterkennung konnte nicht abgeschlossen werden. Das Original ist unverändert. "
+                + "Bitte verwenden Sie eine andere Fassung des Dokuments oder verwerfen Sie es (Fehler-ID "
+                + fehler.fehlerId() + ").";
     }
 
     static String grenzfehlertext(AuftragFehler fehler) {

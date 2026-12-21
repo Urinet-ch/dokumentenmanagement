@@ -62,6 +62,7 @@ public class OcrMyPdfAdapter implements OcrPort {
     static final int OCRMYPDF_EINGABE = 2;
     /** Seite hat schon Text, obwohl {@code pdftotext} keinen fand (z. B. erst ab Seite 51 oder nur Satzzeichen). */
     static final int OCRMYPDF_TEXT_VORHANDEN = 6;
+    static final int OCRMYPDF_TEXTERKENNUNG = 7;
     static final int OCRMYPDF_VERSCHLUESSELT = 8;
     static final int OCRMYPDF_PDFA_GESCHEITERT = 10;
     static final int OCRMYPDF_BILDGROESSE = 15;
@@ -537,7 +538,7 @@ public class OcrMyPdfAdapter implements OcrPort {
             return lauf.ausgabe().toLowerCase(Locale.ROOT).contains("digital signature");
         }
 
-        /** Req 5.9: verschlüsselt oder keine gültige PDF/A → {@code pdfa_fehlt}; jeder andere Fehler wiederholt sich. */
+        /** Req 5.9: verschlüsselt oder keine gültige PDF/A → {@code pdfa_fehlt}. */
         private Optional<PdfaFehlt> pdfaFehlt(Werkzeugstarter.Lauf lauf) throws IOException {
             return switch (lauf.exitCode()) {
                 case 0 -> {
@@ -805,6 +806,10 @@ public class OcrMyPdfAdapter implements OcrPort {
         if (lauf.exitCode() == -9 || lauf.exitCode() == 137 || SPEICHER_FEHLER.matcher(lauf.ausgabe()).find()) {
             return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE,
                     programm + " wurde wegen einer Ressourcengrenze beendet");
+        }
+        if (programm.equals("ocrmypdf") && lauf.exitCode() == OCRMYPDF_TEXTERKENNUNG) {
+            return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.TEXTERKENNUNG,
+                    "ocrmypdf: Texterkennung fehlgeschlagen");
         }
         return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG, programm + " endete mit Exit-Code "
                 + lauf.exitCode());
