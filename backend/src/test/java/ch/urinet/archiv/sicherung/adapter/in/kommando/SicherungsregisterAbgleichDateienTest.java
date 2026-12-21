@@ -80,6 +80,37 @@ class SicherungsregisterAbgleichDateienTest {
     }
 
     @Test
+    void begrenztManifestteileJeMandant(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Path pruefordner = pruefordnerAnlegen(temp, schluessel, 2, false);
+
+        assertThat(ausfuehren(pruefordner, kommando(schluessel, 10, 100_000))).isZero();
+        assertThat(ausfuehren(pruefordner, kommando(schluessel, 9, 100_000)))
+                .isEqualTo(Status.MANIFEST_UNGUELTIG.exitCode());
+    }
+
+    @Test
+    void begrenztSummeAllerManifestteilBytes(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Path pruefordner = pruefordnerAnlegen(temp, schluessel, 2, false);
+        Path manifeste = pruefordner.resolve("manifeste");
+        MandantCode andererMandant = new MandantCode("synthetisch-zwei");
+        Path andererOrdner = Files.createDirectory(manifeste.resolve(andererMandant.wert()));
+        manifestKetteAnlegen(andererOrdner, List.of(), hash("spaeter-db"), schluessel,
+                2, false, false, andererMandant);
+        long gesamt = 0;
+        try (var dateien = Files.walk(manifeste)) {
+            for (Path datei : dateien.filter(Files::isRegularFile).toList()) {
+                gesamt += Files.size(datei);
+            }
+        }
+
+        assertThat(ausfuehren(pruefordner, kommando(schluessel, 10, gesamt))).isZero();
+        assertThat(ausfuehren(pruefordner, kommando(schluessel, 10, gesamt - 1)))
+                .isEqualTo(Status.MANIFEST_UNGUELTIG.exitCode());
+    }
+
+    @Test
     void weistUeberzaehligesChiffratZurueckOhneHashausgabe(@TempDir Path temp) throws Exception {
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         Path pruefordner = pruefordnerAnlegen(temp, schluessel);
@@ -158,6 +189,17 @@ class SicherungsregisterAbgleichDateienTest {
     }
 
     private SicherungsregisterAbgleichKommando kommando(KeyPair schluessel, boolean isoliert, String stufe) {
+        return kommando(schluessel, isoliert, stufe,
+                SicherungsregisterAbgleichDateien.MAX_MANIFESTTEILE_PRO_MANDANT,
+                SicherungsregisterAbgleichDateien.MAX_MANIFEST_BYTES);
+    }
+
+    private SicherungsregisterAbgleichKommando kommando(KeyPair schluessel, int maxTeile, long maxBytes) {
+        return kommando(schluessel, true, "P", maxTeile, maxBytes);
+    }
+
+    private SicherungsregisterAbgleichKommando kommando(KeyPair schluessel, boolean isoliert, String stufe,
+                                                        int maxTeile, long maxBytes) {
         ManifestSchluessel manifest = new ManifestSchluessel() {
             @Override
             public java.security.PrivateKey privat() {
@@ -196,7 +238,7 @@ class SicherungsregisterAbgleichDateienTest {
                 return BIS;
             }
         };
-        var dateien = new SicherungsregisterAbgleichDateien(manifest, json, zeitstempel);
+        var dateien = new SicherungsregisterAbgleichDateien(manifest, json, zeitstempel, maxTeile, maxBytes);
         return new SicherungsregisterAbgleichKommando(dateien, json, Optional.of(stufe), isoliert);
     }
 
@@ -278,6 +320,13 @@ class SicherungsregisterAbgleichDateienTest {
 
     private void manifestKetteAnlegen(Path mandant, List<String> hashes, String sourceDbHash, KeyPair schluessel,
                                       int tage, boolean kettenbruch, boolean zeitstempelVerweisbruch) throws Exception {
+        manifestKetteAnlegen(mandant, hashes, sourceDbHash, schluessel, tage, kettenbruch,
+                zeitstempelVerweisbruch, MANDANT);
+    }
+
+    private void manifestKetteAnlegen(Path mandant, List<String> hashes, String sourceDbHash, KeyPair schluessel,
+                                      int tage, boolean kettenbruch, boolean zeitstempelVerweisbruch,
+                                      MandantCode mandantCode) throws Exception {
         byte[] vorherManifest = null;
         byte[] vorherSignatur = null;
         byte[][] vorherNachweise = null;
@@ -298,7 +347,7 @@ class SicherungsregisterAbgleichDateienTest {
             Vorher vorher = vorherManifest == null ? null : new Vorher(Sha256.hexVon(vorherSignatur),
                     List.of(new ZeitstempelVerweis("test", tsrHash,
                             List.of(Sha256.hexVon(vorherNachweise[1]), Sha256.hexVon(vorherNachweise[2])))));
-            ManifestInhalt inhalt = new ManifestInhalt(MANDANT.wert(), datum, von, ManifestFenster.bis(datum),
+            ManifestInhalt inhalt = new ManifestInhalt(mandantCode.wert(), datum, von, ManifestFenster.bis(datum),
                     vorherSha, vorher, List.of(), new TreeMap<>(), sicherungen);
             byte[] manifest = inhalt.kanonisch();
             byte[] signatur = ManifestSignatur.signieren(schluessel.getPrivate(), manifest);
@@ -316,7 +365,11 @@ class SicherungsregisterAbgleichDateienTest {
     }
 
     private int ausfuehren(Path pruefordner, KeyPair schluessel) {
-        return kommando(schluessel, true, "P").ausfuehren(List.of("register-abgleichen",
+        return ausfuehren(pruefordner, kommando(schluessel, true, "P"));
+    }
+
+    private int ausfuehren(Path pruefordner, SicherungsregisterAbgleichKommando kommando) {
+        return kommando.ausfuehren(List.of("register-abgleichen",
                 pruefordner.toString(), "lauf-auswahl", "lauf-spaeter"),
                 stream(new ByteArrayOutputStream()), stream(new ByteArrayOutputStream()));
     }
