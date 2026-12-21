@@ -17,6 +17,7 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.jboss.logging.Logger;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -90,6 +91,9 @@ public class OcrMyPdfAdapter implements OcrPort {
     static final int RENDER_DPI = 300;
     private static final int VORSCHAU_DPI = 72;
     static final int MIN_DPI = 10;
+    private static final long MAX_SEITENINHALT_BYTES = 16L * 1024 * 1024;
+    private static final long MAX_INHALT_BYTES = 64L * 1024 * 1024;
+    private static final int INHALT_PRUEFINTERVALL = 1024;
 
     private final OcrEinstellungen einstellungen;
     private final Werkzeugstarter starter;
@@ -425,16 +429,14 @@ public class OcrMyPdfAdapter implements OcrPort {
         private Set<Integer> reineBildseiten(Path pdf, int anzahl) {
             Set<Integer> seiten = new HashSet<>();
             var cache = MemoryUsageSetting.setupTempFileOnly(512L * 1024 * 1024).setTempDir(verzeichnis.toFile());
+            if (!pruefungAktiv(frist, uhr)) {
+                return seiten;
+            }
             try (PDDocument dokument = Loader.loadPDF(pdf.toFile(), cache.streamCache)) {
-                if (dokument.getNumberOfPages() != anzahl) {
+                if (!pruefungAktiv(frist, uhr) || dokument.getNumberOfPages() != anzahl) {
                     return Set.of();
                 }
-                for (int nummer = 1; nummer <= anzahl; nummer++) {
-                    if (istReineBildseite(dokument.getPage(nummer - 1))) {
-                        seiten.add(nummer);
-                    }
-                }
-                return seiten;
+                return OcrMyPdfAdapter.reineBildseiten(dokument, frist, uhr);
             } catch (IOException | RuntimeException e) {
                 LOG.warn("PDF-Inhaltsprüfung fehlgeschlagen; bisherige Seitenprüfung bleibt aktiv");
                 return Set.of();
@@ -697,18 +699,71 @@ public class OcrMyPdfAdapter implements OcrPort {
         }
     }
 
-    static boolean istReineBildseite(PDPage seite) throws IOException {
-        if (seite.getAnnotations().stream().anyMatch(a -> a.getCOSObject().containsKey(COSName.AP))) {
+    static Set<Integer> reineBildseiten(PDDocument dokument, Instant frist, Clock uhr) throws IOException {
+        Set<Integer> seiten = new HashSet<>();
+        long gelesenGesamt = 0;
+        for (int nummer = 1; nummer <= dokument.getNumberOfPages(); nummer++) {
+            if (!pruefungAktiv(frist, uhr)) {
+                continue;
+            }
+            long verbleibend = MAX_INHALT_BYTES - gelesenGesamt;
+            if (verbleibend <= 0) {
+                continue;
+            }
+            Seiteninhalt inhalt = leseSeiteninhalt(dokument.getPage(nummer - 1),
+                    Math.min(MAX_SEITENINHALT_BYTES, verbleibend), frist, uhr);
+            gelesenGesamt += inhalt.gelesen();
+            if (inhalt.vollstaendig()
+                    && istReineBildseite(dokument.getPage(nummer - 1), inhalt.bytes(), frist, uhr)) {
+                seiten.add(nummer);
+            }
+        }
+        return seiten;
+    }
+
+    private static Seiteninhalt leseSeiteninhalt(PDPage seite, long grenze, Instant prueffrist, Clock uhr) {
+        long gelesen = 0;
+        ByteArrayOutputStream inhalt = new ByteArrayOutputStream();
+        try (InputStream strom = seite.getContents()) {
+            byte[] puffer = new byte[8192];
+            while (true) {
+                if (!pruefungAktiv(prueffrist, uhr)) {
+                    return new Seiteninhalt(null, gelesen, false);
+                }
+                int anfrage = (int) Math.min(puffer.length, grenze - gelesen + 1);
+                int anzahl = strom.read(puffer, 0, anfrage);
+                if (anzahl < 0) {
+                    return new Seiteninhalt(inhalt.toByteArray(), gelesen, true);
+                }
+                gelesen += anzahl;
+                if (gelesen > grenze) {
+                    return new Seiteninhalt(null, gelesen, false);
+                }
+                inhalt.write(puffer, 0, anzahl);
+            }
+        } catch (IOException | RuntimeException e) {
+            return new Seiteninhalt(null, gelesen, false);
+        }
+    }
+
+    static boolean istReineBildseite(PDPage seite, byte[] inhalt, Instant frist, Clock uhr) throws IOException {
+        if (!pruefungAktiv(frist, uhr)) {
             return false;
         }
-        PDFStreamParser parser = new PDFStreamParser(seite);
+        for (var annotation : seite.getAnnotations()) {
+            if (!pruefungAktiv(frist, uhr) || annotation.getCOSObject().containsKey(COSName.AP)) {
+                return false;
+            }
+        }
+        PDFStreamParser parser = new PDFStreamParser(inhalt);
         Object letzterOperand = null;
         int operanden = 0;
         int tokenzahl = 0;
         boolean bild = false;
         Object token;
         while ((token = parser.parseNextToken()) != null) {
-            if (++tokenzahl > 100_000) {
+            if (++tokenzahl > 100_000
+                    || tokenzahl % INHALT_PRUEFINTERVALL == 0 && !pruefungAktiv(frist, uhr)) {
                 return false;
             }
             if (token instanceof Operator operator) {
@@ -730,7 +785,14 @@ public class OcrMyPdfAdapter implements OcrPort {
                 operanden++;
             }
         }
-        return bild && operanden == 0;
+        return bild && operanden == 0 && pruefungAktiv(frist, uhr);
+    }
+
+    private static boolean pruefungAktiv(Instant frist, Clock uhr) {
+        return !Thread.currentThread().isInterrupted() && uhr.instant().isBefore(frist);
+    }
+
+    private record Seiteninhalt(byte[] bytes, long gelesen, boolean vollstaendig) {
     }
 
     static OcrFehlgeschlagen werkzeugFehler(String programm, Werkzeugstarter.Lauf lauf) {

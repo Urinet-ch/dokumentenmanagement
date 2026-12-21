@@ -223,6 +223,17 @@ class OcrMyPdfAdapterTest {
     }
 
     @Test
+    void uebergrosserKomprimierterInhaltsstromWirdKonservativMitPixelgrenzeAbgelehnt() throws Exception {
+        byte[] pdf = OcrTestdateien.pdfMitInhaltsstroemen(2121, 2903, 20 * 1024 * 1024);
+
+        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE));
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo", "pdfinfo", "pdfimages");
+    }
+
+    @Test
     void textPdfMitHochaufgeloestemLogoWirdNichtStrengerGeprueft() throws Exception {
         byte[] pdf;
         try (PDDocument dokument = new PDDocument(); var ausgabe = new ByteArrayOutputStream()) {
