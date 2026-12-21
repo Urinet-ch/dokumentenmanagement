@@ -1515,8 +1515,9 @@ prüft den Datenbank-Dump des späteren Laufs separat als unabhängige Register-
 Für globale Arten muss die Registerzeit in jedem Manifestfenster liegen, in dem ihr Hash vorkommt.
 
 Der Prozess verlangt Stufe P (sonst Exit `16`) und setzt vor dem Start Datasource, Hibernate, Liquibase und Scheduler
-aus; HTTP ist im Kommandomodus deaktiviert. Der Adapter liest ausschliesslich lokale Dateien und hat
-keine Datenbank- oder Ablageaufrufe. Er schreibt keine Dateien und entschlüsselt keine Chiffrate.
+aus; HTTP ist im Kommandomodus deaktiviert. `archiv.kommando.nur-lesen=true` verhindert die
+Arbeitsverzeichnis-Probe und -Bereinigung; S3-Zugangsdaten sind anonym. Der Adapter liest ausschliesslich
+lokale Dateien und hat keine Datenbank- oder Ablageaufrufe. Er schreibt keine Dateien und entschlüsselt keine Chiffrate.
 stdout enthält ein JSON-Ergebnis mit Status, Zählern und gegebenenfalls Art, Mandant und
 Kettenposition des Stopps, nie Hashwerte oder Klartexte.
 
