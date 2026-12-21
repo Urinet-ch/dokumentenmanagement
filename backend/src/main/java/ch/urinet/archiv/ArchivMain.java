@@ -18,6 +18,7 @@ import ch.urinet.archiv.sicherheit.adapter.in.kommando.DatenschluesselKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.TokenKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.WebseitenSchluesselKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SicherungKommando;
+import ch.urinet.archiv.sicherung.adapter.in.kommando.SicherungsregisterAbgleichKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.RestoreProbeKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.RestoreAnmeldungKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SperrpruefungKommando;
@@ -85,6 +86,14 @@ public class ArchivMain implements QuarkusApplication {
             "quarkus.hibernate-orm.active", "false",
             "quarkus.liquibase.migrate-at-start", "false",
             "archiv.db.url-pflicht", "false");
+    /** Der Registerabgleich verarbeitet nur lokale Prüfnachweise, ohne Datenbank, Scheduler oder Ablagezugang. */
+    public static final Map<String, String> ISOLIERTER_REGISTERABGLEICH = Map.of(
+            "quarkus.datasource.active", "false",
+            "quarkus.hibernate-orm.active", "false",
+            "quarkus.liquibase.migrate-at-start", "false",
+            "quarkus.scheduler.enabled", "false",
+            "archiv.db.url-pflicht", "false",
+            "archiv.sicherung.registerabgleich.isoliert", "true");
 
     static final int FACHLICHER_FEHLER = 1;
     static final int FALSCHER_AUFRUF = 2;
@@ -137,6 +146,9 @@ public class ArchivMain implements QuarkusApplication {
 
     @Inject
     SicherungKommando sicherung;
+
+    @Inject
+    SicherungsregisterAbgleichKommando sicherungsregisterAbgleich;
 
     @Inject
     RestoreProbeKommando restoreProbe;
@@ -194,6 +206,13 @@ public class ArchivMain implements QuarkusApplication {
         (argumente[0].equals("datenbank") ? MIGRATION : KOMMANDO).forEach(System::setProperty);
         eigentuemerZugangSetzen(argumente);
         Map<String, String> vorher = new HashMap<>();
+        if (argumente[0].equals("sicherung") && argumente.length > 1
+                && argumente[1].equals("register-abgleichen")) {
+            ISOLIERTER_REGISTERABGLEICH.forEach((name, wert) -> {
+                vorher.put(name, System.getProperty(name));
+                System.setProperty(name, wert);
+            });
+        }
         if (argumente[0].equals("alarm") || argumente[0].equals("mandant") && argumente[1].equals("pruefen")) {
             Map.of("quarkus.liquibase.migrate-at-start", "false",
                     "quarkus.scheduler.enabled", "false",
@@ -323,7 +342,8 @@ public class ArchivMain implements QuarkusApplication {
                     || rest.equals(List.of("vorbereiten")) ? Optional.empty()
                     : Optional.of(rest.getFirst().equals("anmeldung")
                             ? RestoreAnmeldungKommando.AUFRUF : RestoreProbeKommando.AUFRUF);
-            case "sicherung" -> SicherungKommando.lesen(rest).isPresent()
+            case "sicherung" -> SicherungsregisterAbgleichKommando.lesen(rest).isPresent()
+                    || SicherungKommando.lesen(rest).isPresent()
                     || SperrpruefungKommando.lesen(rest).isPresent()
                     || PrueflaufKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(SicherungKommando.AUFRUF + System.lineSeparator() + PrueflaufKommando.AUFRUF);
@@ -402,6 +422,8 @@ public class ArchivMain implements QuarkusApplication {
                     : restoreAnmeldung.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err);
             case "sicherung" -> SperrpruefungKommando.lesen(rest).isPresent()
                     ? sperrpruefung.ausfuehren(rest, ergebnis, System.err)
+                    : SicherungsregisterAbgleichKommando.lesen(rest).isPresent()
+                    ? sicherungsregisterAbgleich.ausfuehren(rest, ergebnis, System.err)
                     : PrueflaufKommando.lesen(rest).isPresent()
                     ? probePrueflauf.ausfuehren(rest, ergebnis, System.err)
                     : sicherung.ausfuehren(rest, ergebnis, System.err);

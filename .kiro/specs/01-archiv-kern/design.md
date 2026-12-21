@@ -1504,23 +1504,28 @@ Entscheide 4.9-E2 bis 4.9-E5 aus Aufgabe 4.9: vorgeschlagen 12.11.2026, entschie
 - Umsetzung (Aufgabe 5.5, Nachtrag 26.11.2026): Der lokale Roundtrip prüft in beiden Ziel-Buckets auch, dass weder Versionen noch Löschmarken des fremden PDF/A-Schlüssels vorhanden sind (Req 16.3).
 - Umsetzung (Aufgabe 5.12, lokaler Nachweis, 28.11.2026): Der vollständige synthetische Roundtrip stellt Archiv- und Keycloak-Datenbank sowie den Realm wieder her und vergleicht je Mandant die Zahlen für Wissensseiten, Versionen, Quelleneinträge, Dokumente, Webfreigaben, öffentliche Fragen und Benutzereinladungen. Exportintegrität, Zurückweisung eines falschen Schlüssels und manipulierter Prüfsummen sowie die Erreichbarkeit des wiederhergestellten Realms werden ebenfalls geprüft. Der Quell-Keycloak läuft mit den Produktionsvorgaben `read_only`, tmpfs und uid/gid 1000; der Realm-Export nutzt ein eigenes Volume mit einem für uid 1000 vorbereiteten Zielordner, das auch bei Fehlern entfernt wird. Der Lauf vom 28.11.2026 dauerte 282 s (Exit 0; `docs/wiederherstellung.md`). Die betriebliche Restore-Probe bleibt ein separater Nachweis; Aufgabe 5.5 und Spec 04, Aufgabe 13.7 bleiben offen.
 
-#### Getrennter Sicherungsregister-Abgleich (31.17, Teilstand)
-Der Abgleichskern nimmt einen mit `RestoreIndex.lesen` geprüften vollständigen Artefaktindex sowie
-getrennt bereitgestellte Chiffrat-, Register- und Tagesmanifestnachweise entgegen. Er gleicht globale
-Arten, Inventare und jede lückenlose Bucket-Kettenposition nach Hash, Art, Mandant und Registerzeit
-gegen passende Manifestfenster ab. Widersprüchliche Hashbelege stoppen auch bei vorhandenen passenden
-Nachweisen; globale Arten dürfen in Manifesten verschiedener Mandanten stehen. Fehlende, mehrdeutige,
-unpassende und veränderte Nachweise haben getrennte Ergebnis- und Exit-Codes. Der Stopp nennt Art,
-Mandant und gegebenenfalls Kettenposition, nie Hashwerte. Der Kern verändert keine Quelle und erhält
-keine Produktionsrechte.
+#### Getrennter Sicherungsregister-Abgleich (31.17)
+`archiv sicherung register-abgleichen <pruefordner> <lauf-id> <spaeterer-lauf-id>` verbindet den
+Abgleichskern mit einem lokalen Adapter: `index`, `register.tsv`, die beiden ausgewählten
+Laufverzeichnisse samt `FERTIG`, `LAUF-MANIFEST`, `SHA256SUMS` und Chiffraten sowie vollständige
+Tagesmanifestketten unter `manifeste/<mandant>/`. Der Adapter prüft Prüfsummen, Signaturen,
+Zeitstempel und Manifestketten offline; er liest nur den ausgewählten Lauf als Abgleichsmenge und
+prüft den Datenbank-Dump des späteren Laufs separat als unabhängige Register- und Manifestquelle.
+Überzählige oder fehlende Chiffrate in einem der beiden verwendeten Läufe stoppen den Abgleich.
+Für globale Arten muss die Registerzeit in jedem Manifestfenster liegen, in dem ihr Hash vorkommt.
 
-Der Kern prüft selbst weder die Herkunft seiner Eingaben noch Signaturen, Zeitstempel oder die
-Unabhängigkeit der Manifestquelle. Der Adapter muss auch überzählige Chiffrate der verwendeten Läufe
-erkennen und zurückweisen. Für den noch ausstehenden freigegebenen Einstieg sind
-`archiv manifest pruefen --ohne-datenbank`, die Prüfung der Laufdateien, die unabhängige
-Manifestbestätigung des späteren Dumps, eine ausschliesslich isolierte Prüfdatenbank und deren
-Bereinigung zu verbinden und mit synthetischen Daten durchgehend nachzuweisen. Das Ergebnis des Kerns
-allein ist keine Restore-Freigabe; 31.17 bleibt offen.
+Der Prozess erzwingt Stufe P und setzt vor dem Start Datasource, Hibernate, Liquibase und Scheduler
+aus; HTTP ist im Kommandomodus deaktiviert. Der Adapter liest ausschliesslich lokale Dateien und hat
+keine Datenbank- oder Ablageaufrufe. Er schreibt keine Dateien und entschlüsselt keine Chiffrate.
+stdout enthält ein JSON-Ergebnis mit Status, Zählern und gegebenenfalls Art, Mandant und
+Kettenposition des Stopps, nie Hashwerte oder Klartexte.
+
+Exit `0` bedeutet Übereinstimmung; `2` falscher Aufruf und `3` technischer Fehler verwenden die
+bestehenden `ArchivMain`-Codes. Die fachlichen Codes `10`–`18` sind neu und kollidieren nicht:
+`10` fehlt, `11` mehrdeutig, `12` unpassend, `13` verändert, `14` ungültiger Index,
+`15` überzählig, `16` keine isolierte Prüfumgebung, `17` ungültiges Manifest und `18` ungültiger
+Nachweis. Der Kommando- und Adapterpfad ist mit synthetischen Daten getestet; 31.17 bleibt offen,
+bis auch die vollständige Freigabe und unabhängige Bereitstellung des späteren Dumps belegt sind.
 
 ### Frontend
 - Routen: `/erfassen`, `/eingangskorb`, `/suche`, `/dokument/:id`, `/importe`, `/importe/:id`, `/verwaltung/dokumentarten`, `/verwaltung/protokoll`, `/verwaltung/api-tokens`; Spec 02 ergänzt `/chat` (Spec 02, Aufgabe 7.4; Recht wie A2, Menüpunkt erst mit Aufgabe 7.4, Teil b).
