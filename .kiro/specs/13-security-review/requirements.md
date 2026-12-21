@@ -261,8 +261,8 @@ Zugriff hat.
    in Welle 46).
 5. Jede Behebung ab Stufe `mittel` SOLL der Agent nachprüfen, der sie nicht geschrieben hat; erst danach wechselt der
    Status auf `nachgeprüft`. Nachweis: Dokument.
-6. Ein Befund SOLL nur durch Fabian als Restrisiko angenommen werden, mit Datum und Begründung im Bericht. Nachweis:
-   manuell [Fabian].
+6. Ein Befund SOLL nur durch Fabian als Restrisiko angenommen werden, mit Datum und Begründung im Bericht.
+   Nachweis: manuell [Fabian].
 7. FALLS eine Behebung eine Anforderung, Rechte oder Produktverhalten ändert, DANN SOLL der PR die Änderung ausdrücklich
    ausweisen und unter «Offen für Fabian» führen. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`,
    Abschnitt «Weg eines Befunds»; PR-Text der Behebung).

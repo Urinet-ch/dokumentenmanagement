@@ -6,10 +6,10 @@ ein echter Beleg, auch wenn das Original anderswo führend ist. Ein Häkchen ist
 Betriebsnachweis vorliegt; eine Spec, ein Test oder diese Checkliste allein belegt keinen erfolgreichen Betrieb.
 Betriebswerte (Hostnamen, Adressen, Kapazitäten) gehören nicht in diese Datei.
 
-**Stand 20.12.2026:** Fabian hat am 18.12. das Go für Stufe B ohne echte Belege erteilt; echte Eingänge bleiben
+**Stand 21.12.2026:** Fabian hat am 18.12. das Go für Stufe B ohne echte Belege erteilt; echte Eingänge bleiben
 geschlossen. Die passive Staging-Baseline ist dokumentiert (#1468); alle Punkte der Prüfliste Betrieb sind belegt
-oder durch Entscheid gedeckt. Fabian hat die Prüfliste am 20.12.2026 abgenommen; die Freigabe des Abschlussberichts bleibt vor den
-ersten echten Belegen offen. **Entscheid Fabian 19.12.2026:** Version 1.0
+oder durch Entscheid gedeckt. Fabian hat die Prüfliste am 20.12.2026 abgenommen und den Abschlussbericht am
+21.12.2026 freigegeben; die Security-Abnahme 44.7 ist erteilt. **Entscheid Fabian 19.12.2026:** Version 1.0
 gilt erst mit der Freigabe für echte Belege (31.8). Der aktive externe Penetrationstest folgt nach dem Start,
 bis Ende März 2027, auf einer getrennten Testinstanz.
 Upload und Mail sind ab dem gesonderten Go zulässig; der Scan-Eingang erst nach dem erfolgreich ausgewerteten
@@ -117,7 +117,7 @@ Verweis.
 | Req 16.6, 16.12 – Verfahren und Notfallunterlagen | Teilweise: Fabian hat die aktuelle Verfahrensbeschreibung am 20.12.2026 freigegeben. Die Notfallunterlagen sind laut Fabian am 20.12.2026 bereitgestellt, versiegelt und versorgt, ohne privaten Probe-Schlüssel; nicht durch Claude geprüft. Offen sind das Gegenlesen durch den Treuhänder nach dem Go bis 31.01.2027 und die Ablage als PDF/A. | Fabian; Gegenlesen und Ablage nachholen. |
 | Req 16.15, 16.17, 16.19 – Testdaten und Bereinigung | Teilweise: Das [Go/No-go](./go-no-go-18-12.md) hält fest, dass A-Volumes gelöscht sind und der A-Test-Bucket noch besteht. Ein vollständiges Inventar und der abgeschlossene Bereinigungsnachweis fehlen. | Fabian/Infra; verbleibenden Testbestand und alle Bereinigungsnachweise im Wechselprotokoll prüfen und freigeben. |
 | Spec 09 – Geschäftsjahr und Steuerjahr | Teilweise: Die Regel ist für den privaten Mandanten wirksam; der tatsächliche Jahreswechseltest bleibt offen (siehe Abschnitt «Geschäftsjahr nach Belegdatum»). | Fabian/QA; Jahreswechsel und fachliche Kriterien prüfen und im Abnahmeprotokoll nachweisen. |
-| Spec 13, Req 8.2 – Security-Abnahme 44.7 | Teilweise: Baseline dokumentiert; SR-B12-03 nachgeprüft, SR-B14-01 betrieblich nachgewiesen. SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Entscheid Fabian 19.12.2026). SR-B11-02: umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. P-B11-06: bestanden am 20.12.2026; zweiter Faktor befristet angenommen bis 31.03.2027 (Fabian, 19.12.2026). SR-B13-04: behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026). Die Prüfliste ist durch Fabian am 20.12.2026 abgenommen; die Berichtsfreigabe bleibt offen. | Review/Zweitlesung/Fabian; erforderliche Nachweise und Freigabe im [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) dokumentieren. |
+| Spec 13, Req 8.2 – Security-Abnahme 44.7 | Erfüllt am 21.12.2026: Fabian hat den [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md) freigegeben und die Security-Abnahme erteilt. | Fabian; das gesonderte Go 31.8 und die übrigen Voraussetzungen bleiben offen. |
 | Aufgabe 31.8 – Go für echte Belege | Offen: Der Entscheid für echte Belege ist nicht erteilt; das Go für Stufe B ohne echte Belege öffnet keine Eingänge. | Fabian/QA; nach Prüfung aller Pflichtnachweise gesondert im Wechselprotokoll entscheiden. |
 | Req 16.16, 16.26 – Leistungsmessung 31.6 | Offen und nach dem Start zulässig; kein Wechsel- oder Go-Gate (Entscheid 11.12.2026). | Fabian/Infra; freigegebenes Messprojekt durchführen und Messbericht gemäss [Vorbereitung Stufe B](./leistungsmessung-stufe-b.md) ablegen. |
 | Aufgabe 31.9 – spätere Restore-Probe | Offen: Die Probe erfolgt nach dem Echtbeleg-Probelauf und vor dem Bestandsimport; sie ist nicht die am 20.12. bestandene Probe. | Fabian/Infra/QA; freigegebene Gate-Kopie und Quellstufe prüfen und die Probe gemäss [Laufprotokoll](./restore-probe-lauf-2026-12.md) und Spec 01 nachweisen. |
@@ -148,7 +148,7 @@ freigegebenem Deploy-Weg; kein Rückbau auf A. Siehe
 Die folgenden Punkte sind vor der gesonderten Freigabe für echte Belege zu belegen; sie sind nicht durch
 den Wechsel oder das Go ohne echte Belege erfüllt (Entscheide Fabian 16.12.2026):
 
-- **44.7:** Siehe [Einzelvoraussetzungen](#einzelvoraussetzungen-status-zuständigkeit-und-nachweis); die passive Staging-Baseline ist dokumentiert (#1468).
+- **44.7:** Security-Abnahme am 21.12.2026 erteilt; siehe [Einzelvoraussetzungen](#einzelvoraussetzungen-status-zuständigkeit-und-nachweis).
 - **31.4:** Sicherung und Restore-Probe beider Mandanten vom 20.12.2026 sind belegt
   ([Restore-Nachweis](../abnahme/restore-probe-nachweise.md)); offene Ergänzungen bleiben gemäss diesem Nachweis und
   Spec 01 vor echten Belegen erforderlich.
@@ -290,11 +290,12 @@ nach dem Echtbeleg-Probelauf und vor dem Bestandsimport ist davon getrennt.
   Datum vorbelegt und bleibt für begründete Korrekturen änderbar. Eine fachliche Dublettenwarnung verwirft nichts
   automatisch; eine berechtigte Person kann nach Req 11.6 manuell verwerfen. Fabian prüft den Steuerjahresabschluss
   vor dem Go. Beleg: grüner CI-Lauf und fachlicher Nachweis; [Aufgabe 29.11](../../.kiro/specs/09-produktivimport/tasks.md).
-- [ ] **Spec 13, Req 8.2 – Security Review der Priorität 1 abgenommen:** jeder Bereich der Priorität 1 mit
+- [x] **Spec 13, Req 8.2 – Security Review der Priorität 1 abgenommen:** jeder Bereich der Priorität 1 mit
   Abdeckungsnotiz, Prüfliste Betrieb ausgefüllt, kein Befund «kritisch» oder «hoch» offen, jeder Befund «mittel»
   nachgeprüft oder von Fabian angenommen (Entscheid Fabian 07.12.2026, E2). Beleg: freigegebener Bericht;
   [Prüfliste Betrieb](../sicherheit/pruefliste-betrieb.md) und
-  [Spec 13, Aufgaben 44.4–44.7](../../.kiro/specs/13-security-review/tasks.md).
+  [Spec 13, Aufgaben 44.4–44.7](../../.kiro/specs/13-security-review/tasks.md);
+  [Abschlussbericht](../sicherheit/abschlussbericht-2026-12.md), freigegeben durch Fabian am 21.12.2026.
 - [ ] **Aufgabe 31.8 – Go:** alle Punkte oben abgehakt; Ergebnis im Wechselprotokoll;
   [Wechseldrehbuch, Schritt 13](./wechsel-stufe-b.md). Bei No-go kein echter Beleg; Fabian entscheidet über
   Stichtag und Massnahmen. Version 1.0 gilt erst mit dieser Freigabe (Entscheid Fabian 19.12.2026).
@@ -325,7 +326,7 @@ Bis das Verfahren steht, werden weder Dokumente noch Mandanten gelöscht.
 | --- | --- |
 | 02.12.2026 | 31.1 Zielzeit für den Wiederanlauf – erledigt: ein Arbeitstag (entschieden 30.11.2026) |
 | 09.12.2026 | 31.10 eigenes Netz für Traefik und das Archiv (Infra-Repo) |
-| vor echten Belegen | Offene Nachweise zu 44.7 gemäss [Einzelvoraussetzungen](#einzelvoraussetzungen-status-zuständigkeit-und-nachweis) erbringen; die passive Staging-Baseline ist dokumentiert (#1468) |
+| 21.12.2026 | Security-Abnahme 44.7 durch Fabian erteilt; gesondertes Go und übrige Voraussetzungen bleiben offen |
 | vor echten Belegen | Sicherung vom 20.12.2026, 16:57–17:12, erfolgreich und in der Zweitkopie; Restore-Probe 17:18–17:42 für beide Mandanten bestanden, je 34 Versionen, Sperrprüfung und Prüflauf mit 0 Abweichungen. Verbleibende Nachweise zu 31.4 und 31.5 abschliessen. |
 | vor Scan-Nutzung | Synthetischen Probelauf 29.10 erfolgreich auswerten; kein Gate für Upload und Mail |
 | 16.12.2026 | Schreibstopp Stufe A; ab Schreibstopp keine Uploads mehr. Der Lauf 31.4 für `urinet` vom 15.12. genügt für den Wechsel |

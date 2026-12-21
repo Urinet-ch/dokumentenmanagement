@@ -218,10 +218,10 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 5.3, 6.1_
   - _Abhängig von: 44.3_
 
-- [ ] 44.5 Bericht fertigstellen [Review]
+- [x] 44.5 Bericht fertigstellen [Review]
   - Zusammenfassung, Quellstand, Befundliste mit Status, ASVS-Zuordnung, Liste der Angriffs-Tests, Restrisiken,
     Empfehlung für das Go/No-go.
-  - Stand 20.12.2026: Abschlussbericht zur Freigabe und Register liegen vor; Fabians Freigabe bleibt offen.
+  - Freigabe durch Fabian am 21.12.2026.
   - _Anforderungen: 1.2, 8.1_
   - _Abhängig von: 42.6, 43.1 bis 43.14, 44.1, 44.2, 44.4_
 
@@ -264,9 +264,10 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 7.3, 7.5_
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 
-- [ ] 44.7 Abnahme Priorität 1 und Eintrag im Go/No-go [Fabian]
+- [x] 44.7 Abnahme Priorität 1 und Eintrag im Go/No-go [Fabian]
   - **Entscheid Fabian 16.12.2026:** Die Bedingungen Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts sind vor den ersten echten Belegen (Spec 01, 31.8) zu erfüllen, nicht vor dem Wechsel.
-  - Das Go vom 18.12.2026 gilt ohne echte Belege; Abnahme und gesondertes Go 31.8 bleiben offen. Das Review wird nicht gekürzt.
+  - Das Go vom 18.12.2026 gilt ohne echte Belege; das gesonderte Go 31.8 bleibt offen. Das Review wird nicht gekürzt.
+  - Freigabe durch Fabian am 21.12.2026; Security-Abnahme erteilt.
   - Restrisiken mit Datum und Begründung annehmen oder Behebung verlangen; Bericht freigeben; Punkt «Security Review» in
     `docs/betrieb/start-echtbelege.md` mit Verweis auf den Bericht abhaken.
   - _Anforderungen: 7.6, 8.2, 8.3_
