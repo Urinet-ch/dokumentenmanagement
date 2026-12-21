@@ -18,6 +18,7 @@ import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -67,6 +68,9 @@ public class SicherungsregisterAbgleichDateien {
     private static final int MAX_SUMMEN = 16 * 1024 * 1024;
     private static final int MAX_SEITENTEIL = 8 * 1024 * 1024;
     private static final int MAX_ZEILEN = 200_000;
+    // Zehn Jahre mit 366 Tagen und acht Teilen pro Tag (zwei Zeitstempeldienste).
+    static final int MAX_MANIFESTTEILE_PRO_MANDANT = 10 * 366 * 8;
+    static final long MAX_MANIFEST_BYTES = 128L * 1024 * 1024;
     private static final Pattern LAUF_ID = Pattern.compile("lauf-[A-Za-z0-9][A-Za-z0-9._-]{0,80}");
     private static final Pattern SUMMEN_ZEILE = Pattern.compile("([0-9a-f]{64})  ([A-Za-z0-9][A-Za-z0-9._-]*\\.age)");
     private static final Pattern MANIFEST_DATEI = Pattern.compile("([0-9]{4}-[0-9]{2}-[0-9]{2})\\.(.+)");
@@ -74,12 +78,23 @@ public class SicherungsregisterAbgleichDateien {
     private final ManifestSchluessel schluessel;
     private final ObjectMapper json;
     private final ZeitstempelPort zeitstempel;
+    private final int maxManifestteileProMandant;
+    private final long maxManifestBytes;
 
+    @Inject
     public SicherungsregisterAbgleichDateien(ManifestSchluessel schluessel, ObjectMapper json,
                                              ZeitstempelPort zeitstempel) {
+        this(schluessel, json, zeitstempel, MAX_MANIFESTTEILE_PRO_MANDANT, MAX_MANIFEST_BYTES);
+    }
+
+    SicherungsregisterAbgleichDateien(ManifestSchluessel schluessel, ObjectMapper json,
+                                      ZeitstempelPort zeitstempel, int maxManifestteileProMandant,
+                                      long maxManifestBytes) {
         this.schluessel = schluessel;
         this.json = json;
         this.zeitstempel = zeitstempel;
+        this.maxManifestteileProMandant = maxManifestteileProMandant;
+        this.maxManifestBytes = maxManifestBytes;
     }
 
     public record Eingaben(String index, List<Chiffrat> chiffrate, List<Registereintrag> register,
@@ -319,6 +334,7 @@ public class SicherungsregisterAbgleichDateien {
     private List<Manifestnachweis> manifesteLesen(Path wurzel) throws IOException {
         List<Manifestnachweis> ergebnis = new ArrayList<>();
         Map<MandantCode, List<GelesenesManifest>> nachMandant = new HashMap<>();
+        long verbleibendeBytes = maxManifestBytes;
         List<String> dienste = zeitstempel.dienste();
         if (dienste.isEmpty()) {
             throw new Fehler(Status.MANIFEST_UNGUELTIG);
@@ -335,7 +351,6 @@ public class SicherungsregisterAbgleichDateien {
                 List<GelesenesManifest> liste = new ArrayList<>();
                 try (DirectoryStream<Path> teile = Files.newDirectoryStream(mandantPfad)) {
                     for (Path teil : teile) {
-                        pruefeDatei(teil, MAX_SEITENTEIL);
                         var match = MANIFEST_DATEI.matcher(teil.getFileName().toString());
                         if (!match.matches()) {
                             throw new Fehler(Status.MANIFEST_UNGUELTIG);
@@ -350,10 +365,17 @@ public class SicherungsregisterAbgleichDateien {
                         if (!endung.matches("json|sig|[a-z0-9][a-z0-9-]{0,31}\\.(tsr|kette\\.pem|ocsp\\.der|crl\\.der)")) {
                             throw new Fehler(Status.MANIFEST_UNGUELTIG);
                         }
-                        if (liste.size() >= MAX_ZEILEN) {
+                        if (liste.size() >= maxManifestteileProMandant) {
                             throw new Fehler(Status.MANIFEST_UNGUELTIG);
                         }
-                        liste.add(new GelesenesManifest(datum, endung, lies(teil, MAX_SEITENTEIL)));
+                        byte[] bytes;
+                        try {
+                            bytes = lies(teil, Math.min(MAX_SEITENTEIL, verbleibendeBytes));
+                        } catch (Fehler e) {
+                            throw new Fehler(Status.MANIFEST_UNGUELTIG);
+                        }
+                        verbleibendeBytes -= bytes.length;
+                        liste.add(new GelesenesManifest(datum, endung, bytes));
                     }
                 }
                 List<GelesenesManifest> jsonDateien = liste.stream()

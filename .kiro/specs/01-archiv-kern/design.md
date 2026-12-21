@@ -1513,6 +1513,10 @@ Zeitstempel und Manifestketten offline; er liest nur den ausgewählten Lauf als 
 prüft den Datenbank-Dump des späteren Laufs separat als unabhängige Register- und Manifestquelle.
 Überzählige oder fehlende Chiffrate in einem der beiden verwendeten Läufe stoppen den Abgleich.
 Für globale Arten muss die Registerzeit in jedem Manifestfenster liegen, in dem ihr Hash vorkommt.
+Pro Mandant sind höchstens 29'280 Manifestteile zulässig (zehn Jahre à 366 Tage mit je acht
+Teilen für zwei Zeitstempeldienste), insgesamt höchstens 128 MiB eingelesene Manifestteile
+über alle Mandanten. Dies sind Grenzen des Abgleichs, keine Aufbewahrungsfristen.
+Bei Überschreitung gilt `MANIFEST_UNGUELTIG`.
 
 Der Prozess verlangt Stufe P (sonst Exit `16`) und setzt vor dem Start Datasource, Hibernate, Liquibase und Scheduler
 aus; HTTP ist im Kommandomodus deaktiviert. `archiv.kommando.nur-lesen=true` verhindert die
