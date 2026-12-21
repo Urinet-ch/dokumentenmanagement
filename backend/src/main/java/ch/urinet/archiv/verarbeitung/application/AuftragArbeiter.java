@@ -411,6 +411,7 @@ public class AuftragArbeiter {
                 || f.art() == OcrFehlgeschlagen.Art.PIXEL_GRENZE
                 || f.art() == OcrFehlgeschlagen.Art.SEITEN_GRENZE).orElse(false);
         boolean verarbeitungZeitgrenze = auftrag.typ().equals(VerarbeitenHandler.TYP) && ZEITGRENZE.equals(art);
+        boolean ocrTexterkennung = ocrFehler.map(f -> f.art() == OcrFehlgeschlagen.Art.TEXTERKENNUNG).orElse(false);
         if (ocrGrenze) {
             art = switch (ocrFehler.orElseThrow().art()) {
                 case ZEITUEBERSCHREITUNG -> "ocr_zeitgrenze";
@@ -418,6 +419,8 @@ public class AuftragArbeiter {
                 case SEITEN_GRENZE -> "ocr_seitengrenze";
                 default -> "ocr_ressourcengrenze";
             };
+        } else if (ocrTexterkennung) {
+            art = "ocr_texterkennung";
         }
         String wertefreieUrsache = ursache != null && Ursachen.enthaelt(ursache, WertefreieMeldung.class)
                 ? Ursachen.ketteMitMeldung(ursache) : null;
@@ -426,7 +429,7 @@ public class AuftragArbeiter {
         Optional<Duration> wartezeit =
                 deaktiviert || ursache != null && Ursachen.enthaelt(ursache,
                         ch.urinet.archiv.ki.application.SteuerNachlaufBudgetErschoepft.class)
-                        || ocrGrenze || verarbeitungZeitgrenze
+                        || ocrGrenze || ocrTexterkennung || verarbeitungZeitgrenze
                         ? Optional.empty() : Wiederholung.nachFehlversuch(versuch);
         String ursachen = ursache == null ? "-" : Ursachen.ketteMitMeldung(ursache);
         if (!schlange.fehlversuch(auftrag, fehler.text(), wartezeit)) {
@@ -442,6 +445,13 @@ public class AuftragArbeiter {
         }
         if (ocrGrenze || verarbeitungZeitgrenze) {
             LOG.errorf("Auftrag %d (%s, Mandant %s): Zeit- oder Ressourcengrenze im Versuch %d, keine automatische "
+                            + "Wiederholung, Fehler %s, Status FEHLER, ursache=%s", auftrag.id(), auftrag.typ(),
+                    auftrag.mandant().wert(), versuch, fehler.fehlerId(), ursachen);
+            nachbearbeitenImPlatz(auftrag, fehler);
+            return;
+        }
+        if (ocrTexterkennung) {
+            LOG.errorf("Auftrag %d (%s, Mandant %s): Texterkennung im Versuch %d fehlgeschlagen, keine automatische "
                             + "Wiederholung, Fehler %s, Status FEHLER, ursache=%s", auftrag.id(), auftrag.typ(),
                     auftrag.mandant().wert(), versuch, fehler.fehlerId(), ursachen);
             nachbearbeitenImPlatz(auftrag, fehler);

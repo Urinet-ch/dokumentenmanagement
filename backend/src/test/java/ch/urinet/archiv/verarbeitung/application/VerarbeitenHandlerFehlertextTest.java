@@ -8,6 +8,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class VerarbeitenHandlerFehlertextTest {
 
     @Test
+    void texterkennungErklaertFehlerOhneFalscheGrenze() {
+        String text = VerarbeitenHandler.texterkennungFehlertext(AuftragFehler.neu("ocr_texterkennung"));
+        assertThat(text).contains("Texterkennung", "Original ist unverändert", "andere Fassung", "Fehler-ID")
+                .doesNotContain("Pixelgrenze", "Ressourcengrenze", "3 Versuchen");
+    }
+
+    @Test
     void pixelgrenzeErklaertUrsacheUndNaechstenSchritt() {
         String text = VerarbeitenHandler.grenzfehlertext(AuftragFehler.neu("ocr_pixelgrenze"));
 

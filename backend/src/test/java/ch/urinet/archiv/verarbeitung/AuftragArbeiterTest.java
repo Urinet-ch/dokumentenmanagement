@@ -321,7 +321,7 @@ class AuftragArbeiterTest {
         AuftragArbeiter worker = arbeiter(schlange, 1);
         for (OcrFehlgeschlagen.Art art : List.of(OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG,
                 OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE, OcrFehlgeschlagen.Art.PIXEL_GRENZE,
-                OcrFehlgeschlagen.Art.SEITEN_GRENZE)) {
+                OcrFehlgeschlagen.Art.SEITEN_GRENZE, OcrFehlgeschlagen.Art.TEXTERKENNUNG)) {
             TestHandler.OCR_GRENZE_ART.set(art);
             long id = einreihen("urinet", TestHandler.FEHLER);
             starten(worker, 1);
@@ -334,6 +334,7 @@ class AuftragArbeiterTest {
                         case ZEITUEBERSCHREITUNG -> "ocr_zeitgrenze";
                         case PIXEL_GRENZE -> "ocr_pixelgrenze";
                         case SEITEN_GRENZE -> "ocr_seitengrenze";
+                        case TEXTERKENNUNG -> "ocr_texterkennung";
                         default -> "ocr_ressourcengrenze";
                     });
             assertThat(worker.abholen()).isEmpty();

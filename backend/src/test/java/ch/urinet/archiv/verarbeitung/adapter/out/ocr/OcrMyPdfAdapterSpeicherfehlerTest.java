@@ -43,6 +43,17 @@ class OcrMyPdfAdapterSpeicherfehlerTest {
         assertThat(fehler.art()).isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE);
         assertThat(OcrMyPdfAdapter.werkzeugFehler("ocrmypdf",
                 new Werkzeugstarter.Lauf(7, "SubprocessOutputError")).art())
+                .isEqualTo(OcrFehlgeschlagen.Art.TEXTERKENNUNG);
+    }
+
+    @Test
+    void texterkennungsfehlerGiltNurFuerOcrMyPdf() {
+        OcrFehlgeschlagen fehler = OcrMyPdfAdapter.werkzeugFehler("ocrmypdf", new Werkzeugstarter.Lauf(7, ""));
+        assertThat(fehler.art()).isEqualTo(OcrFehlgeschlagen.Art.TEXTERKENNUNG);
+        assertThat(fehler.getMessage()).isEqualTo("ocrmypdf: Texterkennung fehlgeschlagen");
+        assertThat(OcrMyPdfAdapter.werkzeugFehler("img2pdf", new Werkzeugstarter.Lauf(7, "")).art())
+                .isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG);
+        assertThat(OcrMyPdfAdapter.werkzeugFehler("ocrmypdf", new Werkzeugstarter.Lauf(1, "")).art())
                 .isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG);
     }
 

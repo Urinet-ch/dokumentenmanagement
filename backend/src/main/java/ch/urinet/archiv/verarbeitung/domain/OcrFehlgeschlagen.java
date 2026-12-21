@@ -17,6 +17,8 @@ public class OcrFehlgeschlagen extends RuntimeException {
         PIXEL_GRENZE,
         /** Die Eingabe hat zu viele Seiten. */
         SEITEN_GRENZE,
+        /** OCRmyPDF konnte die Texterkennung nicht abschliessen. */
+        TEXTERKENNUNG,
         /** Ein Werkzeug endete mit einem Fehler. */
         WERKZEUG,
         /** Lesen oder Schreiben im Arbeitsverzeichnis ist gescheitert. */

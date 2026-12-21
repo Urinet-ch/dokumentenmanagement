@@ -290,6 +290,52 @@ class OcrMyPdfAdapterTest {
     }
 
     @Test
+    void texterkennungsfehlerWirdAlsNichtWiederholbarBehandelt() throws Exception {
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, BASIS,
+                Optional.of(URI.create(dienstAdresse)), "/usr/bin:/bin");
+        var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC()) {
+            @Override
+            Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
+                befehle.add(befehl);
+                return befehl.programm().equals("ocrmypdf")
+                        ? new Lauf(7, "synthetisch")
+                        : super.ausfuehren(befehl, laufverzeichnis, frist);
+            }
+        };
+        adapter = new OcrMyPdfAdapter(einstellungen, starter, Clock.systemUTC());
+
+        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, einPixelPdf())),
+                ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.TEXTERKENNUNG));
+        assertThat(befehle).filteredOn(b -> b.programm().equals("ocrmypdf")).hasSize(1);
+    }
+
+    @Test
+    void einPixelBildPdfEndetOhneWiederholbarenWerkzeugfehler() throws Exception {
+        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, einPixelPdf())),
+                ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.TEXTERKENNUNG));
+        assertThat(befehle).filteredOn(b -> b.programm().equals("ocrmypdf")).hasSize(1);
+    }
+
+    private static byte[] einPixelPdf() throws IOException {
+        try (PDDocument dokument = new PDDocument(); var ausgabe = new ByteArrayOutputStream()) {
+            PDPage seite = new PDPage(PDRectangle.A4);
+            dokument.addPage(seite);
+            var bild = LosslessFactory.createFromImage(dokument, new BufferedImage(1, 1, BufferedImage.TYPE_BYTE_GRAY));
+            try (var inhalt = new PDPageContentStream(dokument, seite)) {
+                inhalt.drawImage(bild, 72, 650, 6, 6);
+            }
+            dokument.save(ausgabe);
+            return ausgabe.toByteArray();
+        }
+    }
+
+    @Test
     void pdfBildUeber36MegapixelnWirdAbgelehnt() throws Exception {
         BufferedImage bild = new BufferedImage(6001, 6000, BufferedImage.TYPE_BYTE_GRAY);
         byte[] pdf = OcrTestdateien.bildPdf(List.of(bild));

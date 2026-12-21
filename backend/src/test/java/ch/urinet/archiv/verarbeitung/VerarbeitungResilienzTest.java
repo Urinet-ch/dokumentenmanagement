@@ -160,6 +160,40 @@ class VerarbeitungResilienzTest {
     }
 
     @Test
+    void texterkennungsfehlerBeendetVerarbeitungOhneGrenzkontingent() throws Exception {
+        AtomicInteger aufrufe = new AtomicInteger();
+        OcrPort fehlerhaft = new OcrPort() {
+            @Override
+            public <T> T verarbeiten(OcrEingabe eingabe, Verwertung<T> verwertung) {
+                aufrufe.incrementAndGet();
+                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.TEXTERKENNUNG, "Synthetischer Fehler");
+            }
+
+            @Override
+            public String layoutText(Path pdf, Duration zeitgrenze) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        for (int i = 0; i < 4; i++) {
+            UUID id = dokument();
+            long auftrag = hilfe.einreihen(MANDANT, id);
+            starten(worker(ablage, fehlerhaft)).get(30, TimeUnit.SECONDS);
+            assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FEHLER");
+            assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
+            assertThat(hilfe.dokument(MANDANT, id)).containsEntry("status", "FEHLER");
+            assertThat((String) hilfe.dokument(MANDANT, id).get("fehler"))
+                    .contains("Texterkennung", "Original ist unverändert", "andere Fassung")
+                    .doesNotContain("Pixelgrenze", "Ressourcengrenze", "3 Versuchen");
+        }
+        assertThat(aufrufe).hasValue(4);
+    }
+
+    @Test
     @DisplayName("SR-B5-02: Kontingent je Quelle und Absender")
     void nachDreiGrenzfehlernWirdWeitereDateiOhneUmwandlungInEingangskorbGelegt() throws Exception {
         AtomicInteger umwandlungen = new AtomicInteger();
