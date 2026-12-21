@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
  * nie direkt archiviert (Req 12.8). Exit-Codes: 0 alles übertragen oder schon vorhanden, 1 mindestens eine Datei
  * abgelehnt, 2 Aufruf oder Token-Datei ungültig, 3 Lauf abgebrochen (Token abgelehnt).
  */
-@Command(name = "drive-import", version = "drive-import 0.1.0", sortOptions = false, synopsisHeading = "Aufruf: ",
+@Command(name = "drive-import", version = "drive-import 1.0.0", sortOptions = false, synopsisHeading = "Aufruf: ",
         subcommands = {EingangBefehl.class, VorschlaegeBefehl.class},
         description = {"Lädt einen lokalen Ordner (Google Drive für Desktop) rekursiv ins UriNet Archiv.",
                 "Jede Datei kommt mit ihrem Ordnerpfad als Hinweis in den Eingangskorb."},

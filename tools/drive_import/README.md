@@ -9,7 +9,7 @@ Eingangskorb. Es archiviert nie direkt (Req 12.8; Spec 09, Req 10.7).
 
 ```sh
 mvn -B -ntp -f tools/drive_import/pom.xml verify
-# ergibt tools/drive_import/target/drive-import-0.1.0-SNAPSHOT.jar (Java 25)
+# ergibt tools/drive_import/target/drive-import-1.0.0.jar (Java 25)
 ```
 
 ## Token
@@ -51,7 +51,7 @@ Unterordners ist der Hinweis; der Dateiname wird separat als Multipart-Dateiname
    ```
 3. Den Eingangsordner und den LaunchAgent einrichten:
    ```sh
-   java -jar tools/drive_import/target/drive-import-0.1.0-SNAPSHOT.jar eingang einrichten
+   java -jar tools/drive_import/target/drive-import-1.0.0.jar eingang einrichten
    ```
 4. `~/.config/urinet-archiv/eingang.properties` bearbeiten. Beispiel:
    ```properties
@@ -62,7 +62,7 @@ Unterordners ist der Hinweis; der Dateiname wird separat als Multipart-Dateiname
 5. Den Agenten jetzt laden und die Einrichtung prüfen; beim nächsten Anmelden startet launchd ihn automatisch:
    ```sh
    launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/ch.urinet.archiv-eingang.plist"
-   java -jar tools/drive_import/target/drive-import-0.1.0-SNAPSHOT.jar eingang status
+   java -jar tools/drive_import/target/drive-import-1.0.0.jar eingang status
    ```
 
 `eingang einrichten` erstellt zusätzlich `hochgeladen/`, `fehler/` und die Standard-Konfiguration, überschreibt eine
@@ -80,15 +80,15 @@ die Grunddatei nennt den Status und weist auf das zu prüfende Token hin.
 
 ```sh
 # Trockenlauf: fragt Prüfsummen ab und zählt; überträgt keine PDFs (Req 12.3, Spec 09, Req 10.7)
-java -jar tools/drive_import/target/drive-import-0.1.0-SNAPSHOT.jar --trockenlauf \
+java -jar tools/drive_import/target/drive-import-1.0.0.jar --trockenlauf \
   --quelle <quellcode> "PFAD_ZUM_ORDNER"
 
 # Import
-java -jar tools/drive_import/target/drive-import-0.1.0-SNAPSHOT.jar \
+java -jar tools/drive_import/target/drive-import-1.0.0.jar \
   --quelle <quellcode> "PFAD_ZUM_ORDNER"
 
 # Synthetisches Beispiel für VHF/GSK; Fachgebiet als Klassifikationscode übergeben
-java -jar tools/drive_import/target/drive-import-0.1.0-SNAPSHOT.jar --altbestand \
+java -jar tools/drive_import/target/drive-import-1.0.0.jar --altbestand \
   --klassifikation fachgebiet=bad "$HOME/Altbestand-Synthetisch"
 ```
 

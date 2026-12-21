@@ -8,7 +8,7 @@
 
     <groupId>ch.urinet.archiv</groupId>
     <artifactId>scan-eingang-sftp</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>UriNet Archiv – Scan-Eingang SFTP</name>
 
     <properties>

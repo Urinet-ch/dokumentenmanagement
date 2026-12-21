@@ -5,7 +5,7 @@ declare const ARCHIV_BUILD: string | undefined;
 declare const ARCHIV_GEBAUT: string | undefined;
 
 export interface BuildInfo {
-  /** Version des Archivs (pom.xml), z. B. `0.1.0-SNAPSHOT`. */
+  /** Version des Archivs (pom.xml), z. B. `1.0.0`. */
   readonly version: string;
   /** Gekürzter Commit des Builds oder `lokal`. */
   readonly build: string;
