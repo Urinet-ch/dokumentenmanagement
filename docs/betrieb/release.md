@@ -1,8 +1,9 @@
 # Release vorbereiten und durchführen
 
-**Offen für Fabian: Freigabe Version 1.0.0.** Bis zu dieser Freigabe den PR als
-Entwurf führen und weder Tag noch Release anlegen. Seit #1617 löst ein Tag
-keinen Deploy mehr aus; der Deploy wird separat von Hand gestartet.
+Version 1.0.0 hat Fabian am 21.12.2026 freigegeben: Sie wird mit dem nächsten
+freigegebenen Deploy ausgeliefert; den Go-Stand markiert bis dahin der Tag
+`v1.0.0-go`. Seit #1617 löst ein Tag keinen Deploy mehr aus; der Deploy wird
+separat von Hand gestartet, der Tag folgt nach Deploy und Nachprüfung.
 
 1. **Vorprobe:** Zielstand und aktuelle Vorversion festhalten. Migration,
    Bereitschaft und technischen sowie fachlichen Rückweg mit einem getrennten
