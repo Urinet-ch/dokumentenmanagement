@@ -98,7 +98,8 @@ class OcrMyPdfAdapterRenderTest {
             Werkzeugstarter starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
             Werkzeugstarter.Lauf ocr = starter.ausfuehren(Befehl.von("ocrmypdf", "--output-type", "pdfa-2",
                     "--rotate-pages", "--deskew", "--max-image-mpixels", "8.75", "-l", "deu+eng", "--jobs", "1",
-                    eingang.toString(), job.resolve("pdfa.pdf").toString()), job, Instant.now().plus(Duration.ofMinutes(8)));
+                    "--oversample", "10", eingang.toString(), job.resolve("pdfa.pdf").toString()), job,
+                    Instant.now().plus(Duration.ofMinutes(8)));
             assertThat(ocr.exitCode()).as(ocr.ausgabe()).isZero();
 
             long gerenderteBytes = 0;

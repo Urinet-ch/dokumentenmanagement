@@ -59,7 +59,8 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
   - `.github/workflows/sicherheit.yml` nach design.md «Geplanter Workflow»; Wahl zwischen OSV-Scanner und Trivy nach
     einer Probe, im PR begründet; FindSecBugs und Semgrep mit eigenen Regeln im Repo und dem
     Semgrep-Regelwerk, das der Lauf auf festem Commit holt; Werkzeuge mit fester Version und Prüfsumme bzw. Digest
-    (Maven-Plugins nur mit fester Version); Datei für datierte Ausnahmen.
+    (Maven-Plugins nur mit fester Version). Entscheid Fabian 20.12.2026: Angenommene Meldungen nur in der privaten
+    Liste, nicht in einer Datei des öffentlichen Repos.
   - `ci-fehler.yml` um den Workflow ergänzen; `.github/dependabot.yml` um Composer und pip; `tech.md`, «Tests und
     Qualität», um einen Absatz zum geplanten Lauf (Entscheid Fabian 07.12.2026, E4).
   - Der Workflow gehört nicht zum Deploy-Nachweis (`pruefe-ci-nachweis.py` unverändert); `mvn verify` der PR-CI bleibt
@@ -70,14 +71,16 @@ die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Sec
     Korrektur in derselben Version des Betriebssystems (Req 4.5, geändert 07.12.2026, Entscheid Fabian).
   - Stand 19.12.2026: Der Lauf prüft auch die Images `api` und `sftp` und das npm-Lockfile des WordPress-Plugins und nennt
     die Lücken ohne Korrektur je Image als Anzahl. Die Rot-Regel ist unverändert.
+  - Der Zeitplan des Workflows gilt seit dem Merge von #1009 auf `main`.
   - _Anforderungen: 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Abhängig von: 42.1_
 
-- [ ] 42.6 Erste Auswertung der automatischen Analyse [Review]
-  - Jede Meldung des ersten Laufs aus 42.5 im Bericht als Befund oder als begründeter Fehlalarm; Ausnahmen datiert in
-    der Ausnahmedatei.
-  - Entscheid Fabian 19.12.2026: Den geplanten Sicherheits-Workflow (#1009) nach erledigter Auswertung 42.6 aktivieren.
-  - Härtung W1/W2 (19.12.2026, freigegeben von Fabian): Deploy-Workflow in `bauen` und `deploy` getrennt, Betriebswerte als Secrets der Umgebung `produktion`. Nachweis `WorkflowDeploySicherheitTest`; offen ist der erste Deploy mit dem neuen Ablauf.
+- [x] 42.6 Erste Auswertung der automatischen Analyse [Review]
+  - Jede Meldung des ersten Laufs aus 42.5 als Befund oder begründeten Fehlalarm bewerten. Entscheid Fabian
+    20.12.2026: Angenommene Meldungen nur in der privaten Liste führen, je mit Datum, Begründung und Überprüfung
+    spätestens am 31.03.2027, nicht in einer Datei des öffentlichen Repos. Die Annahme filtert sie nicht aus dem
+    Lauf; «hoch» und «kritisch» mit verfügbarer Korrektur machen ihn weiterhin rot.
+  - Auswertung am 19. und 20.12.2026 abgeschlossen; öffentliche Zusammenfassung und private Befundliste sind getrennt geführt.
   - _Anforderungen: 4.1_
   - _Abhängig von: 42.4, 42.5_
 
@@ -184,30 +187,21 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 5.1_
   - _Abhängig von: 42.4_
 
-- [ ] 44.2 Angriffs-Tests aus den Missbrauchsfällen [QA] [Backend]
+- [x] 44.2 Angriffs-Tests aus den Missbrauchsfällen [QA] [Backend]
   - **Entscheid Fabian 19.12.2026:** Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der
     wichtigsten Abwehr. Weitere Nachweise folgen nach dem Start bis 31.03.2027 zusammen mit 45.4. Der Massstab
     ersetzt weder die übrigen Voraussetzungen für 44.7 und 31.8 noch eine vollständige Abdeckung.
-  - Der Abgleich nach diesem Massstab ist noch offen; für 45 von 46 Fällen ist die wichtigste Abwehr nachgewiesen.
-    Der Stand je Kennung steht im Review-Bericht.
+  - Abgleich 20.12.2026: Für alle 46 Fälle ist die wichtigste Abwehr nachgewiesen. Der Stand je Kennung steht im
+    Review-Bericht; weitere Nachweise folgen in 45.6.
   - Tests nach 5.2 in den Features bzw. JUnit-Tests der Spec, deren Anforderung sie belegen (mit deren `@spec-NN` und
     `@req-<x.y>`); KI-Fälle gegen WireMock, Läufe gegen Infomaniak nur mit synthetischen Belegen und von Hand.
   - Liste der Tests im Bericht; fehlschlagende Tests sind Befunde und werden nicht abgeschwächt.
-  - Teilweise auf `main`: Nachweise u. a. `MailTeileTest`, `mail-eingang.feature` und `quellen.feature`; der Abgleich
-    der Angriffs-Tests ist noch offen (siehe `docs/sicherheit/review-2026-12.md`, «Liste der Angriffs-Tests»).
-  - Teil Import und QR: vorhandene Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
-  - Teil lokal vorbereitete Vorschläge: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
-  - Teil ohne Tags: Nachweise zugeordnet und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
-  - Teil Webseiten-Schnittstelle und Chat: Nachweise abgeglichen und ausgewählte Tests ergänzt; die Aufgabe bleibt offen.
-  - Teil Mandantenkontext: zusätzliche Teilnachweise für MF-01 und MF-03; die Aufgabe bleibt offen.
-  - Teil MF-02 und MF-04 bis MF-16: Zuordnungen abgeglichen, Teilnachweise für MF-06, MF-13 und MF-16 ergänzt;
-    die Aufgabe bleibt offen.
+  - Nachweise u. a. `MailTeileTest`, `mail-eingang.feature` und `quellen.feature` sowie die Liste in
+    `docs/sicherheit/review-2026-12.md`, «Liste der Angriffs-Tests».
+  - Vorhandene Nachweise für Import, QR, lokale Vorschläge, Webseiten-Schnittstelle, Chat und Mandantenkontext
+    abgeglichen und ausgewählte Tests ergänzt.
   - Abgleich 19.12.2026: Von 46 Fällen sind 40 für automatische Tests vorgesehen und jeweils mit mindestens einem
     Teilnachweis zugeordnet; sechs sind anders nachzustellen. Eine vollständige Abdeckung ist damit nicht belegt.
-  - Weitere Nachweise zur vollständigen Abdeckung: MF-01, MF-02, MF-03, MF-04, MF-05, MF-06, MF-07, MF-08, MF-09, MF-10, MF-11,
-    MF-13, MF-14, MF-15, MF-16, MF-17, MF-18, MF-19, MF-20, MF-21, MF-22, MF-23, MF-24,
-    MF-25, MF-26, MF-27, MF-28, MF-29, MF-30, MF-31, MF-32, MF-33, MF-34, MF-35, MF-36,
-    MF-37, MF-38, MF-39, MF-40, MF-41, MF-42, MF-43, MF-44, MF-45, MF-46.
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
@@ -217,22 +211,21 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 6.2_
   - _Abhängig von: 43.10, 43.12_
 
-- [ ] 44.4 Prüfliste Betrieb ausführen, ZAP-Baseline gegen Staging [Fabian]
+- [x] 44.4 Prüfliste Betrieb ausführen, ZAP-Baseline gegen Staging [Fabian]
   - Auf der VPS, im Infra-Repo und gegen Staging; passive ZAP-Baseline im Wartungsfenster nach
     `docs/betrieb/zap-baseline-staging.md`; Resultate in der Prüfliste, Abweichungen als Befunde im Bericht.
-  - Teilnachweise bis 19.12.2026 in `docs/sicherheit/pruefliste-betrieb.md`; passive Baseline am 16.12. dokumentiert.
-    Vollständige Prüfung und Abnahme bleiben offen.
+  - Ergebnisse bis 20.12.2026 in `docs/sicherheit/pruefliste-betrieb.md`; S01 und P-B11-06 bestanden, passive Baseline vom 16.12. vollständig und bewertet. Alle Punkte der Prüfliste sind belegt oder durch Entscheid gedeckt; Prüfliste von Fabian am 20.12.2026 abgenommen.
   - _Anforderungen: 5.3, 6.1_
   - _Abhängig von: 44.3_
 
-- [ ] 44.5 Bericht fertigstellen [Review]
+- [x] 44.5 Bericht fertigstellen [Review]
   - Zusammenfassung, Quellstand, Befundliste mit Status, ASVS-Zuordnung, Liste der Angriffs-Tests, Restrisiken,
     Empfehlung für das Go/No-go.
-  - Stand 19.12.2026 nachgeführt; ausstehende Voraussetzungen und Fabians Freigabe bleiben offen.
+  - Freigabe durch Fabian am 21.12.2026.
   - _Anforderungen: 1.2, 8.1_
   - _Abhängig von: 42.6, 43.1 bis 43.14, 44.1, 44.2, 44.4_
 
-- [ ] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
+- [x] 44.6 Nachprüfung der Behebungen [Review] [Zweitlesung]
   - Jede Behebung ab Stufe `mittel` durch den Agenten, der sie nicht geschrieben hat; Status im Bericht.
   - Nachprüfung 20.12.2026 (Claude):
 
@@ -247,6 +240,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     | SR-B4-02 | Quellangaben im Protokoll | tief | bestanden |
     | SR-B4-03 | Vertrauensnetz | tief | nicht bestanden; Restrisiko angenommen bis zum nächsten Infra-Wartungsfenster, Aufgabe 46.162 |
     | SR-B4-04 | Schlüsselereignisse | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen |
+    | SR-B4-Z1 | Löschschutz-Prüfung beim Wechsel | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden |
     | SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
     | SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
     | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
@@ -266,19 +260,22 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Entscheid Fabian
     19.12.2026); die übrigen Voraussetzungen bleiben bestehen. SR-B11-02: umgesetzt und ausgeliefert (19.12.2026),
     betriebliche Nachprüfung erfolgt.
+  - SR-A426-03: Nachprüfung bestanden; unabhängig gemäss Entscheid Fabian vom 20.12.2026 (Behebung und Nachprüfung in getrennten Sessions, Merge durch Fabian).
   - _Anforderungen: 7.3, 7.5_
   - _Abhängig von: den Aufgaben der Welle 46 zu Befunden `kritisch`, `hoch` und `mittel`_
 
-- [ ] 44.7 Abnahme Priorität 1 und Eintrag im Go/No-go [Fabian]
+- [x] 44.7 Abnahme Priorität 1 und Eintrag im Go/No-go [Fabian]
   - **Entscheid Fabian 16.12.2026:** Die Bedingungen Prüfliste Betrieb, passiver ZAP-Lauf und Freigabe des Abschlussberichts sind vor den ersten echten Belegen (Spec 01, 31.8) zu erfüllen, nicht vor dem Wechsel.
-  - Das Go vom 18.12.2026 gilt ohne echte Belege; Abnahme und gesondertes Go 31.8 bleiben offen. Das Review wird nicht gekürzt.
+  - Das Go vom 18.12.2026 gilt ohne echte Belege; das gesonderte Go 31.8 bleibt offen. Das Review wird nicht gekürzt.
+  - Freigabe durch Fabian am 21.12.2026; Security-Abnahme erteilt.
   - Restrisiken mit Datum und Begründung annehmen oder Behebung verlangen; Bericht freigeben; Punkt «Security Review» in
     `docs/betrieb/start-echtbelege.md` mit Verweis auf den Bericht abhaken.
   - _Anforderungen: 7.6, 8.2, 8.3_
   - _Abhängig von: 44.5, 44.6_
 
-- [ ] 44.8 MF-38 Umgebungsnachprüfung (Stufe nicht festgelegt) [Fabian] [Review]
-  - Deploy nur von `main` (#1617); Umgebungsnachprüfung vor dem Go für echte Belege offen.
+- [x] 44.8 MF-38 Umgebungsnachprüfung (Stufe nicht festgelegt) [Fabian] [Review]
+  - Lesend nachgeprüft am 20.12.2026 (Claude), bestanden: Umgebung `produktion` nur für Branch `main`,
+    keine Tags; alle Deploy-Secrets des Archivs in der Umgebung, keine auf Repo-Ebene. Der Deploy lief damit.
   - _Anforderungen: 5.2_
   - _Abhängig von: 43.11_
 
@@ -301,6 +298,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Anbieter, Umfang, Zielumgebung und Kosten wählen (`[offen: …]` in 9.1 ersetzen); Befunde nach Requirement 7 in den
     Bericht.
   - Entscheid Fabian 19.12.2026: nach dem Start, bis Ende März 2027, auf getrennter Testinstanz mit externem Prüfer.
+  - Voraussetzung «Hoch-Befunde behoben» erfüllt (15.12.2026).
   - _Anforderungen: 9.1, 9.2_
   - _Abhängig von: 44.7_
 
@@ -309,12 +307,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Abhängig von: 45.3_
 
 - [ ] 45.6 Weitere Nachweise zu den Missbrauchsfällen [QA] [Backend]
-  - Nach dem Start bis 31.03.2027, zusammen mit 45.4. Nur Nachweise über den Go-Massstab hinaus; offene
-    Nachweise der wichtigsten Abwehr bleiben Gegenstand von 44.2 vor dem Go.
-  - MF-01, MF-02, MF-03, MF-04, MF-05, MF-06, MF-07, MF-08, MF-09, MF-10, MF-11,
-    MF-13, MF-14, MF-15, MF-16, MF-17, MF-18, MF-19, MF-20, MF-21, MF-22, MF-23, MF-24,
-    MF-25, MF-26, MF-27, MF-28, MF-29, MF-30, MF-31, MF-32, MF-33, MF-34, MF-35, MF-36,
-    MF-37, MF-38, MF-39, MF-40, MF-41, MF-42, MF-43, MF-44, MF-45, MF-46.
+  - Nach dem Start bis 31.03.2027, zusammen mit 45.4: weitere Nachweise über den in 44.2 erfüllten Go-Massstab hinaus.
+  - Weitere Teilnachweise sind mit #1618, #1619, #1620 und #1621 auf `main`; die vollständigen weiteren Nachweise
+    bleiben offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
@@ -348,7 +343,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.5_
 
 - [x] 46.23 SR-B5-Z2 Grenzen des Anfragekörpers (`mittel`) [Backend]
-  - Umgesetzt in PR #1219, nachgeprüft am 15.12.2026. Entscheid zur Deploy-Wirkung steht noch aus.
+  - Umgesetzt in PR #1219, nachgeprüft am 15.12.2026.
   - Betroffen: Spec 01, Req 3.6. Prüfbereich B5, ASVS V15, V5. Aus der Zweitlesung, im Abgleich der Lesungen (43.14)
     als neu eingestuft; Klartext privat (E8).
   - Ändert die Behebung den Betrieb (Eingang), steht das im PR unter «Offen für Fabian» (7.7).
@@ -377,7 +372,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.8_
 
 - [x] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
-  - Behoben durch PR #1115, #1162, #1218 und #1416; Nachprüfung durch Claude am 15.12.2026 bestanden (Autor: Copilot). Auf der VPS wirksam nach dem nächsten Deploy.
+  - Behoben durch PR #1115, #1162, #1218 und #1416; Nachprüfung durch Claude am 15.12.2026 bestanden (Autor: Copilot).
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
@@ -390,8 +385,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
 
-- [ ] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
-  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`.
+- [x] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`; Registerabgleich am 20.12.2026 erfolgt.
   - Betroffen: Spec 06, Req 4.9; Spec 01, Req 2.1. Prüfbereich B2, ASVS V7, V10.
   - Realm-Export und Nachrüstung für Stufe A; Nachweis gegen echtes Keycloak (`ExportKeycloak`).
   - _Anforderungen: 7.3, 7.4, 7.5_
@@ -409,12 +404,10 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.4_
 
-- [ ] 46.100 SR-B6-01 Absenderprüfung des E-Mail-Eingangs (`hoch`) [Backend]
-  - Nachprüfung 09.12.2026 (7.5): PR #1057 bestanden. Offen bis zum Abhaken: Herkunftsnachweis (PR #1112) und die
-    Punkte für die Prüfliste Betrieb (44.3) vor dem Ausrollen.
+- [x] 46.100 SR-B6-01 Absenderprüfung des E-Mail-Eingangs (`hoch`) [Backend]
+  - Nachprüfung 09.12.2026 (7.5): PR #1057 bestanden. Herkunftsnachweis (PR #1112) ausgeliefert; Prüfschritte E01 bis E04 der Prüfliste Betrieb am 20.12.2026 ausgeführt, ohne Abweichung (E03 durch Tests und Testmails).
   - Code-/Testnachweis auf `main`: `MailTeileTest#absenderbestaetigungVerlangtErgebnisDesKonfiguriertenEmpfangsservers`
-    und die Szenarien in `mail-eingang.feature`. Der Prüfschritt in `docs/sicherheit/pruefliste-betrieb.md` ist noch
-    nicht ausgeführt; die Aufgabe bleibt offen.
+    und die Szenarien in `mail-eingang.feature`.
   - Betroffen: Spec 02, Req 1.2, 1.4. Prüfbereich B6, ASVS V2, V16.
   - Ändert voraussichtlich Spec 02, Req 1.4 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
@@ -472,7 +465,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.9_
 
 - [x] 46.142 SR-B9-03 Zuordnung von Aufnahmen ohne Anmeldung (`tief`) [Frontend]
-  - Umgesetzt in PR #1113, Nachprüfung offen.
+  - Umgesetzt in PR #1113; Nachprüfung am 20.12.2026 (Claude) bestanden.
   - Betroffen: Spec 01, Req 4.10. Prüfbereich B9, ASVS V2, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.9_
@@ -521,7 +514,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 
 - [ ] 46.150 SR-B11-01 Netzwerkzugriff und Dienstgrenzen (Stufe `mittel`)
   - Entscheid Fabian 19.12.2026: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
-    Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen.
+    Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen. Restrisiko bis zur Durchsetzung angenommen.
 - [x] 46.151 SR-B11-02 Zugangskontrollen für Verwaltungsfunktionen (Stufe `mittel`)
   - Umgesetzt in #1551 und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
 - [x] 46.152 SR-B13-01 Rollen im Wiederherstellungsverfahren (Stufe `mittel`)
@@ -534,12 +527,13 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
     Systemlauf bleibt ein separates Gate aus Spec 01, Aufgabe 31.4.
 - [ ] 46.154 SR-B13-03 Löschfolgen in Sicherungskopien (Stufe `mittel`)
   - Entscheid Fabian 19.12.2026: angenommen bis zur ersten Löschung echter Daten. Bis das Verfahren steht, keine Löschung von Dokumenten oder Mandanten.
-- [ ] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
-  - angenommen (Fabian, 19.12.2026).
+- [x] 46.155 SR-B13-04 Konfiguration der Sicherungsüberwachung (Stufe `mittel`)
+  - Nachprüfung 20.12.2026 (Claude): bestanden mit Rest; Rest (Alarm nicht eigens ausgelöst) angenommen (Fabian, 19.12.2026).
 - [x] 46.156 SR-B13-05 Zuordnung von Sicherungsdaten (Stufe `mittel`)
   - Umgesetzt in PR #1293, nachgeprüft am 15.12.2026.
-- [x] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
-  - Umgesetzt, Nachprüfung offen.
+- [ ] 46.160 SR-B7-03 Ausgabegrenze der Erfassung (`tief`) [Backend]
+  - Umgesetzt; Nachprüfung am 20.12.2026 (Claude) teilweise bestanden. Rest der Stufe `tief` in
+    `docs/qa-backlog.md`, nach dem Start; kein Gate für das Go.
   - _Anforderungen: 7.3, 7.4, 7.5_
 
 - [ ] 46.161 SR-B3-08 Zuordnung der Laufzeittests (`tief`) [QA]

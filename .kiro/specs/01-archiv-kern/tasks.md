@@ -240,6 +240,7 @@ Arbeitsweise je Aufgabe (Claude Code):
   - Nachprüfung 26.11.2026: Die Code- und Testnachweise zu Unterpunkten a–d und f sind auf main vorhanden; `tools/last/verarbeitung_foto.py` nimmt zusätzlich mit `--begleit-pdf` einen synthetischen 20-seitigen Scan vor den Messläufen an. Für g ergänzt dieser PR `JdbcDokumentArchivierungSperre` samt PostgreSQL-Integrationstest, weil der Worker verwaiste Handler über JVMs hinweg erneut starten kann. Nur die Leistungsmessung gemäss 5.5 bleibt Stufe B/Fabian; Checkbox bleibt offen.
   - Nachtrag 20.12.2026: `img2pdf` erhält 768 MiB je Prozess; `ocrmypdf` und das Containerlimit bleiben bei 1 GiB. Das Nachreview zu #1595 mass für synthetische Eingaben 370 MiB (TIFF 36 MP RGB, LZW), 471 MiB (TIFF unkomprimiert), 374 MiB (TIFF mit JPEG), 512 MiB (PNG 36 MP mit Alpha), 292 MiB (30 Fotos zu 12 MP) und 333 MiB (10 Fotos zu 36 MP); alle Läufe waren erfolgreich. Weitere Messwerte stehen in design.md. Der offene Stufe-B-Leistungsnachweis 5.5 bleibt davon unberührt.
   - Nachtrag KBGROSSPDF3 (12.12.2026): Adressraumgrenze des Werkzeug-Dienstes 1 GiB, Pixelgrenze 36 MP; Adapter-Frist 2 min Sockel plus 10 s je Seite bis höchstens 25 min, Auftragsgrenze 30 min (bei ausgeschöpfter OCR-Frist bleiben höchstens 5 min für die übrigen Schritte). Ein synthetischer 35-MP-OCR-Test und ein Test der verständlichen Pixelgrenzenmeldung ergänzen die Abdeckung. Produktions-Compose: Werkzeugdienst 1024m; Budget 3040 MiB / 1.7 CPU (Entscheid Fabian 12.12.2026). Der RSS wird nach dem Deploy bei einer 35-MP-Seite gemessen; das Budget ist in den Workflow übernommen (#1253). Leistungsnachweis 5.5 auf Stufe B bleibt ebenfalls offen.
+  - Ergänzung N53IOSPDF (21.12.2026): Die Seitenprüfung nutzt nur bei reinen Bildseiten höchstens deren höchste ppi aus `pdfimages -list`; die übrigen Seiten behalten 300 dpi. PDFBox liest höchstens 16 MiB Inhaltsstrom je Seite und 64 MiB je Dokument; Frist und Unterbrechung führen zur bisherigen konservativen Prüfung. Der synthetische Scan 2121 × 2903 pt / Pixel wird mit PDF/A-Textebene verarbeitet. Die 36-MP-Grenze bleibt für Bilder und Seiten aktiv.
   - Review-Nachtrag zu PR #638 (25.11.2026): Begrenzte Wartezeit, Umgang mit Freigabefehlern und ergänzende Sperr- und Handler-Tests; Einzelheiten und Grenzen in design.md «Umsetzung (Aufgabe 2.6, 25.11.2026)». Die Checkbox bleibt für den Stufe-B-Nachweis offen.
 
 - [x] 2.7 Frontend-Grundgerüst und Upload [Frontend]
@@ -574,13 +575,11 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Anforderungen: 16.4, 16.5, 16.7, 16.25_
 
 - [ ] 5.7 Verfahrensbeschreibung «Erfassen und Archivieren» [Fabian]
-  - Entscheid Fabian 19.12.2026: Der Inhaber gibt die aktuelle Fassung vor dem Go für echte Belege frei;
-    der Treuhänder liest sie nach dem Go bis spätestens 31.01.2027 gegen. Freigabe und Gegenlesen sind offen.
-  - Entwurf nachgeführt 02.12.2026 (PR #874); Prüfung, Freigabe und Gegenlesen bleiben offen.
-  - Eine frühere Fassung wurde am 03.12.2026 freigegeben; die aktuelle Fassung ist erneut freizugeben.
-    Gegenlesen durch den Treuhänder und Ablage als PDF/A im Archiv bleiben offen.
+  - Fabian hat die Fassung vom 19.12.2026 am 20.12.2026 freigegeben; gültig ab dem Go für echte Belege.
+    Gegenlesen durch den Treuhänder nach dem Go bis 31.01.2027 und Ablage als PDF/A im Archiv bleiben offen.
+  - Entwurf nachgeführt 02.12.2026 (PR #874); eine frühere Fassung wurde am 03.12.2026 freigegeben.
   - `docs/verfahrensbeschreibung.md` (≤ 2 Seiten, neu anzulegen): Eingänge, Scan-Regeln (ganze Seite, lesbar, ≥ 300 dpi), Prüfung im Eingangskorb, Sperre, Manifest, Zugriffe (Frist nach Req 10.9, Zweck Nachweis nach GeBüV und Datensicherheit, keine Auswertung des Verhaltens, Einsicht nur Inhaber nach A13; vorgemerkt mit 4.9-E6), Umgang mit Papier (Konzept-Entscheid E5, entschieden 15.11.2026: Papieroriginale werden nach dem Scan nicht vernichtet, sondern aufbewahrt, das Archiv ist eine Kopie; darum keine Vernichtungskontrolle und kein Vernichtungsprotokoll im Verfahren), Notfallablauf für den Treuhänder und Ort der Notfallunterlagen (ohne Zugangsdaten); vom Treuhänder gegenlesen lassen (K3)
-  - Die früheren Entwürfe unter `docs/verfahren/erfassen-und-archivieren.md` und `docs/verfahrensbeschreibung-erfassen-archivieren.md` verweisen auf den ungeprüften Entwurf am Zielpfad. Prüfung und Freigabe durch Fabian sowie Gegenlesen durch den Treuhänder bleiben offen; der Haken 5.7 bleibt offen.
+  - Die früheren Entwürfe unter `docs/verfahren/erfassen-und-archivieren.md` und `docs/verfahrensbeschreibung-erfassen-archivieren.md` verweisen auf den Zielpfad. Gegenlesen und Ablage bleiben offen; der Haken 5.7 bleibt offen.
   - jede freigegebene Fassung mit «gültig ab» als PDF/A im Archiv ablegen
   - _Anforderungen: 10.9, 16.6, 16.12_
 
@@ -609,12 +608,11 @@ Arbeitsweise je Aufgabe (Claude Code):
   - _Abhängig von: 5.11_
 
 - [ ] 5.10 Notfallunterlagen [Fabian]
-  - Entwurf nachgeführt 02.12.2026 (PR #874); Prüfung, Freigabe und Ausfüllen bleiben offen.
-  - Struktur und Inhalt freigegeben durch Fabian am 03.12.2026. Offen: Platzhalter ausfüllen (u.a. age-Sicherungsschlüssel, restic-Passwort und -Schlüssel vom 03.12.2026), versiegeln, Vollständigkeit mit dem Notfallablauf aus 5.7 prüfen; der Haken folgt danach.
+  - Struktur und Inhalt freigegeben durch Fabian am 03.12.2026. Laut Fabian am 20.12.2026 bereitgestellt, versiegelt und versorgt, ohne privaten Probe-Schlüssel; nicht durch Claude geprüft.
   - versiegelt zusammenstellen: Keycloak-Admin-Zugang, TOTP-Backup-Codes, restic-Schlüssel, privater Sicherungsschlüssel (Export-Verschlüsselung), S3-Zugang des Inhabers (Inhaber-Zugang, 6.10), öffentlicher Manifest-Schlüssel, zweiter SSH-Schlüssel für das Ausdünnen der Zweitkopie auf dem Hostpoint-Webhosting (16.2); Ablage ausserhalb des Systems am Ort aus der Verfahrensbeschreibung, nie im Repository
   - nicht hinein gehört der Probe-Schlüssel: Er ist ersetzbar (neuer Empfänger, danach neuer Vollexport, 16.23)
   - Vollständigkeit einmal mit dem Notfallablauf aus 5.7 prüfen
-  - Ungeprüfter Entwurf gemäss Auftrag: `docs/notfall/notfallunterlagen.md`; Prüfung, Freigabe und Platzhalter füllen durch Fabian offen. Der Haken 5.10 bleibt offen.
+  - `docs/notfall/notfallunterlagen.md`: Der gesonderte Nachweis des Abgleichs der Vollständigkeit mit dem Notfallablauf aus 5.7 liegt nicht vor; der Haken 5.10 bleibt offen.
   - _Anforderungen: 6.10, 16.12_
 
 - [ ] 5.11 Wechsel auf Stufe B [Infra] [Fabian]
@@ -649,8 +647,9 @@ Arbeitsweise je Aufgabe (Claude Code):
 Entschieden von Fabian am 28.11.2026 (ersetzt PR #731, Entscheidungshilfe `docs/betrieb/start-echtbelege.md`): Die
 bestehende VPS wird produktiv, eine zweite VPS wird nicht bestellt (ADR-020, Req 16.15, 16.17, 16.28–16.31). Die
 Nummer folgt auf Spec 09 (Welle 30); die Welle läuft parallel zu Spec 09, Wellen 27 bis 29, und muss vor Spec 09,
-Aufgabe 30.1 abgeschlossen sein, ausgenommen die Leistungsmessung 31.6. Go und Stichtag sind der 18.12.2026
-(Entscheid Fabian 11.12.2026, bisher Go bis 31.12.2026 und Stichtag 01.01.2027); die übrigen Termine sind Planwerte;
+Aufgabe 30.1 abgeschlossen sein, ausgenommen die Leistungsmessung 31.6. Go für Stufe B ohne echte Belege und
+Stichtag waren der 18.12.2026 (Entscheid Fabian 11.12.2026, bisher Go bis 31.12.2026 und Stichtag 01.01.2027);
+das gesonderte Go für echte Belege (31.8) erteilte Fabian am 21.12.2026. Die übrigen Termine sind Planwerte;
 der Bestand 2026 ist bis 31.01.2027 importiert. Kein Agent greift auf die VPS, das Infra-Repo der VPS, Secrets oder
 `.github/workflows/` zu und deployt nicht; solche Schritte sind **[Fabian]**, vorbereitet als Patch oder Anleitung im Repo.
 Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen nur mit Betriebsnachweis.
@@ -684,16 +683,18 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
   - Erster Lauf der Restore-Probe mit synthetischen Daten der Stufe A grün, mit Zählvergleich nach Spec 04, Aufgabe 13.7 (Stände mit eigenem Tag, beim nächsten Ausdünnen von Hand entfernt); in einem Wartungsfenster (z. B. nachts) mit angehaltenem Dienst `api` und dem ausschliesslich für die Probe freigegebenen Anteil von 2048 MiB / 0.6 CPU (Entscheid Fabian 05.12.2026, #945); Laufzeit und Speicher messen und die Länge des Wartungsfensters festhalten
   - Ergänzt 29.11.2026 (Entscheid Fabian): Probe-Schlüssel und Hash-Spiegel in 31.15; die Sammelfrist des Gates (Startwert 6 h) nach der gemessenen Übertragungsdauer nachführen
   - [Infra] [Fabian], geplant bis zur Probe am 16.12.2026: isolierten Systemweg für einen vollständigen synthetischen Sicherungs-, Zweitkopie- und Restore-Lauf mit eigenem Testbestand einschliesslich `backup`, `check`, `restore` und abgelehntem `forget` bereitstellen und belegen; Forced-Command- und Workflow-Fehlerfälle samt Bereinigung und Alarmtests nachweisen. Lesend Gate-Compose, ältere Zweitkopiekette, Schlüsselrechte, Mounts und Hash-Spiegel prüfen. Messung und Auswertung von Probe-Budget, Spitzenverbrauch, Wartungsfenster, Wiederanlauf und Alarmen einschliesslich Werkzeug-Dienst und anderer Apps belegen. Quelle: PR #1251, «Offene Lücken»; Termin und Zuständigkeit: `docs/betrieb/wechsel-stufe-b.md`, Reihenfolge nach Tagen.
+  - Teilweise erledigt: Sicherung und Restore-Probe für beide Mandanten am 20.12.2026 bestanden; Prüfläufe ohne Abweichung. Zustellung der Probe-Meldungen bestätigt. Nicht eigens ausgelöste Alarmfälle sind als Restrisiko bis 31.03.2027 angenommen (Fabian, 21.12.2026). Offen bleiben die Gate-Ergänzungen und der maintenance-Workflow sowie Probe-Schlüssel und Hash-Spiegel (31.11, 31.14, 31.15).
   - _Anforderungen: 16.2, 16.3, 16.8, 16.23, 16.24, 16.25, 16.27_
   - _Abhängig von: 31.2 (Probe-Compose), 5.5 (Teile im Repo), 31.11, 31.12, 31.13, 31.14, 31.15_
 
-- [ ] 31.5 Überwachung auf der VPS [Infra] [Fabian]
-  - Der Inhaber bestätigte am 19.12.2026 den Empfang der Ausfall- und Restore-Meldungen; übrige Nachweise bleiben offen.
+- [x] 31.5 Überwachung auf der VPS [Infra] [Fabian]
+  - Für das Go erfüllt: Alarmweg beider Mandanten sowie Ausfall-, Neustart- und Restore-Meldungen zugestellt; nicht eigens ausgelöste Alarmfälle sind als Restrisiko bis 31.03.2027 angenommen (Fabian, 21.12.2026).
   - Testweg: `archiv alarm testen`
   - **Entscheid Fabian 16.12.2026:** Der Alarm für fehlgeschlagene Aufträge folgt nach dem Wechsel und vor den ersten echten Belegen (31.8); bis dahin die Aufträge täglich von Hand prüfen. Die übrigen Nachweise bleiben unverändert.
   - Richtwert bis 15.12.2026, zwingend vor 31.7. Rest von 5.9: interne Kennzahlen und Detail-Health an das Monitoring der VPS, Alarme für Erreichbarkeit, Health, Fehleraufträge und Restore-Probe (16.25); Alarm bei Speicherabbruch auf der VPS oder kranker anderer App (16.30); Mail-Alarme aus 5.6 mit gesetzten Werten
   - Wartungsfenster der Restore-Probe (16.30): Ausfallalarme von Erreichbarkeit und Health des Archivs im Fenster gelten als erwartet (im Monitoring als Fenster hinterlegt); Alarm, wenn `api` nach dem Ende des Fensters nicht wieder gesund ist oder die Probe scheitert (16.25)
   - Bekannte Lücke nach Entscheid 28.11.2026: keine eigene externe Prüfung des Anmelde-Hosts; fällt nur Keycloak aus, meldet die externe Erreichbarkeitsprüfung das nicht eigens
+  - Erledigt: Alarmweg beider Mandanten sowie Ausfall-, Neustart- und Restore-Meldungen zugestellt. Nicht eigens ausgelöste Alarmfälle sind als Restrisiko bis 31.03.2027 angenommen (Fabian, 21.12.2026).
   - _Anforderungen: 16.4, 16.5, 16.25, 16.30_
   - _Abhängig von: 5.6, 5.9 (Teile im Repo)_
 
@@ -701,30 +702,33 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
   - Repo-Vorbereitung: `deploy/last/compose.yml`, `seed/last/konfiguration.json`, Generator und Prüfung des Suchbestands, HEIC-/Bild-PDF-Generator sowie Auswertung der Serverhistogramme und Auftragszeitstempel unter `tools/last/`; Ablauf und Grenzen in `docs/betrieb/leistungsmessung-stufe-b.md`. Messprojekt-Ziel im freigegebenen Deploy-Betriebsweg, Hybrid-Nachweis und Durchführung bleiben offen; kein Betriebsnachweis.
   - Foto-Messweg (PR #876): gepacktes Artefakt mit `ARCHIV_KI_STUB=false`, OCR- und Ablageadapter ohne Dev-Stubs. KI bleibt im Mandanten `last` nicht freigegeben; Export und Auswertung messen nur `VERARBEITEN` und verlangen PDF/A, OCR-Text und Vorschau, KI ist «nicht gemessen». Fehlerbehebung des Mess-Histogramms: Der HTTP-Timer führt den URI-Tag relativ zum Root-Pfad (`/dokumente`); das fachliche Produktivverhalten bleibt unverändert. Keine Abschwächung der Startschutzprüfung.
   - Lokale Generalprobe auf Mac 2 am 03.12.2026 (PR #876): gepacktes Artefakt mit unveränderter Startschutzprüfung, synthetischer Mandant `last` und ein Foto mit echtem OCR-/Ablageadapter; PDF/A, OCR-Text und PNG-Vorschau geprüft. SQL bestätigte KI nicht freigegeben, genau einen erfolgreichen Erstversuch `VERARBEITEN` und keinen KI-Folgeauftrag. Ein lokaler Einzellauf ist kein Leistungsnachweis. Messprojekt-Ziel, vollständige VPS-Messung und freigegebener Deploy-Betriebsweg bleiben offen.
-  - Entscheid Fabian 11.12.2026: Die Messung darf nach dem Start erfolgen; kein Wechsel- oder Go-Gate (bisher vor dem Wechsel, Richtwert 22.12.2026). Messung nach 16.26 als eigenes Compose-Projekt (z. B. `archiv-last`) mit Mandant `last` und Bucket `urinet-archiv-a-last`, Limits nach 16.30, nur synthetische Daten; Messbedingungen, Bildweg und Dateinamen wie in 5.11; der Archiv-Stack ruht während der Messung; Health der anderen Apps prüfen; danach Projekt, Messdaten und Bucket verwerfen. Das Abbruchkriterium 16.18 gilt weiterhin: Bei einem Budgetverstoss, einem speicherbedingten Containerabbruch oder einer fehlgeschlagenen Health-Prüfung einer anderen App Messung sofort abbrechen und Fabian informieren. Ein Termin ist noch festzulegen.
+  - Entscheid Fabian 11.12.2026: Die Messung darf nach dem Start erfolgen; kein Wechsel- oder Go-Gate (bisher vor dem Wechsel, Richtwert 22.12.2026). Messung nach 16.26 als eigenes Compose-Projekt (z. B. `archiv-last`) mit Mandant `last` und Bucket `urinet-archiv-a-last`, Limits nach 16.30, nur synthetische Daten; Messbedingungen, Bildweg und Dateinamen wie in 5.11; der Archiv-Stack ruht während der Messung; Health der anderen Apps prüfen; danach Projekt, Messdaten und Bucket verwerfen. Das Abbruchkriterium 16.18 gilt weiterhin: Bei einem Budgetverstoss, einem speicherbedingten Containerabbruch oder einer fehlgeschlagenen Health-Prüfung einer anderen App Messung sofort abbrechen und Fabian informieren. Termin: 27.12.2026.
   - Verfehlt die Messung ein Leistungsziel: Ergebnis Fabian als Entscheid vorlegen (16.17, 16.26); kein automatischer Stopp und kein Aufrüsten ohne Entscheid, sofern kein Abbruchkriterium nach 16.18 eintritt.
   - [Fabian] [Infra], Termin offen: p95-Leistungsnachweis für 5.5 unter den festgelegten Stufe-B-Messbedingungen erbringen; ein Unit- oder CI-Test ersetzt ihn nicht. Quelle: `docs/abnahme/testluecken-spec01.md`.
   - _Anforderungen: 3.2, 5.5, 14.3, 16.16, 16.26_
   - _Abhängig von: 2.4, 2.6, 4.5_
 
-- [ ] 31.7 Wechsel: Testdaten bereinigen und Stufe B starten [Fabian] [Infra]
+- [x] 31.7 Wechsel: Testdaten bereinigen und Stufe B starten [Fabian] [Infra]
   - Entscheid Fabian 19.12.2026: Der Probestapel 29.10 ist nicht Voraussetzung des Starts mit Upload und Mail,
-    sondern des späteren Scan-Eingangs.
+    sondern des späteren Scan-Eingangs; Scan erst nach dem Probestapel 29.10.
+  - Entscheid Fabian 21.12.2026: Messung 31.6 am 27.12.2026 vor Öffnung des Scan-Eingangs.
   - **Entscheid Fabian 16.12.2026:** Ein letzter Stufe-A-Deploy entfällt. Auf die laufende Stufe A folgt nach Schreibstopp und Bereinigung direkt der Stufe-B-Deploy. Bei dessen Fehlschlag bleiben die Eingänge geschlossen; Korrektur per PR und erneutem Deploy, kein Rückbau auf A. Die in 31.4 und 31.5 ausdrücklich verschobenen Nachweise sowie die Bedingungen der Abnahme 44.7 sind erst vor den ersten echten Belegen (31.8) erforderlich; die übrigen Wechselvoraussetzungen bleiben bestehen.
   - Geplant 17.12.2026, nach dem synthetischen Probelauf auf Stufe A (Spec 09, 29.10); Schreibstopp am 16.12.2026. Am 17.12. zuerst den letzten Stufe-A-Deploy ausführen, ohne Schreibzugriff wieder zu öffnen; Testbestand erst nach Ablauf sämtlicher Objektsperren und frühestens 24 Stunden seit dem letzten Upload vollständig löschen, danach am selben Tag den Stufe-B-Deploy ausführen. Die Datumsangaben allein belegen die 24 Stunden nicht; falls Frist oder Sperren noch nicht abgelaufen sind, Löschung und Stufe-B-Deploy verschieben. Kein Bypass und keine verkürzte Sperre.
-  - Sämtliche Testdaten verwerfen: Test-Buckets `urinet-archiv-a-<code>` (auch `manifest/` mit Sperre P1D) mit dem App-Schlüssel ohne Bypass-Header vollständig leeren und löschen (ohne Inhaber-Zugang, entschieden von Fabian am 09.11.2026); Archiv- und Keycloak-Datenbank leer neu nach dem Weg aus 31.2 (damit sind auch die Testbenutzer in Keycloak weg); Testschlüsselpaar nach 16.19 verwerfen; Zugangsdaten, Daten- und Manifest-Schlüssel bleiben (entschieden von Fabian am 28.11.2026); prüfen und im Wechselprotokoll festhalten, dass keine Testbenutzer, Test-API-Tokens und Test-Webseiten-Schlüssel übrig sind (16.29). Das Ressourceninventar bleibt für Zielabgleich und sichere Bereinigung; keine Testdatensätze müssen erhalten, übernommen oder einzeln dokumentiert werden. Bestätigen, dass Stufe A nur synthetische oder anonymisierte Daten enthielt (16.15).
+  - Sämtliche Stufe-A-Testdaten verwerfen: Test-Buckets `urinet-archiv-a-<code>` (auch `manifest/` mit Sperre P1D) mit dem App-Schlüssel ohne Bypass-Header vollständig leeren und löschen (ohne Inhaber-Zugang, entschieden von Fabian am 09.11.2026); Archiv- und Keycloak-Datenbank leer neu nach dem Weg aus 31.2 (damit sind auch die Testbenutzer in Keycloak weg); Testschlüsselpaar nach 16.19 verwerfen; Zugangsdaten, Daten- und Manifest-Schlüssel bleiben (entschieden von Fabian am 28.11.2026); prüfen und im Wechselprotokoll festhalten, dass keine Testbenutzer, Test-API-Tokens und Test-Webseiten-Schlüssel übrig sind (16.29). Das Ressourceninventar bleibt für Zielabgleich und sichere Bereinigung. Entscheid Fabian 21.12.2026: je zwei bekannte Testbelege pro Mandant bleiben als gekennzeichnete Testbelege. Bestätigen, dass Stufe A nur synthetische oder anonymisierte Daten enthielt (16.15).
   - **Entscheid Fabian 17.12.2026:** Der Stufe-A-Test-Bucket wird erst nach dem Go-live gelöscht (Abweichung von der Reihenfolge oben). Die Bereinigung muss vor dem ersten echten Beleg (31.8) abgeschlossen und im Wechselprotokoll nachgewiesen sein.
+  - Erledigt: Stufe-A-Test-Bucket am 18.12.2026 gelöscht; lesende Prüfungen vom 17. und 20.12.2026 ersetzen `wechsel_pruefen.py`. Je zwei bekannte Testbelege pro Mandant bleiben als gekennzeichnete Testbelege.
   - Produktiv einrichten (Rest von 5.4): Bucket `urinet-archiv-urinet` mit Versionierung, Object Lock und Bucket Policy (Deny auf `s3:BypassGovernanceRetention`); PR aus 31.2 mergen und über den Workflow deployen; Realm mit TOTP; Mandant `urinet` im Wegwerf-Container anlegen; Zeitstempeldienst angebunden (15.3); `archiv.ueberwachung.sicherung-aktiv` einschalten, sobald die tägliche Sicherung läuft
   - [Fabian] [Infra], geplant 17.12.2026: den durchgehenden Schreibschutz für sämtliche Eingänge und schreibenden Worker über Deploy, Probe-Wiederanlauf und API-Start zum Sicherungsexport freigeben und nachweisen; ohne Nachweis No-go. Vollständiges Inventar und freigegebene Bedienwege für Sender, Scan-Eingang, frische Datenbanken, Realm/TOTP, Testschlüsselpaar und tatsächliche Rollenzuweisungen sowie S3-Zuordnung und Berechtigungen prüfen. Erste B-Sicherung mit Zweitkopie, Überwachung und beide produktiven Zeitstempel sowie tatsächliche Gate-Quellstufe B für 31.9 belegen. Quelle: PR #1251, «Offene Lücken»; Termin und Zuständigkeit: `docs/betrieb/wechsel-stufe-b.md`, Reihenfolge nach Tagen.
   - _Anforderungen: 6.11, 15.3, 15.4, 16.15, 16.17, 16.19_
   - _Abhängig von: 31.2, 31.3, 31.4, 31.5, Spec 13: 44.7 (Req 16.17); für Scan Spec 09: 29.10_
 
-- [ ] 31.8 Go/No-go vor dem ersten echten Beleg [Fabian] [QA]
+- [x] 31.8 Go/No-go vor dem ersten echten Beleg [Fabian] [QA]
   - Entscheid Fabian 19.12.2026: Der Inhaber gibt die aktuelle Verfahrensbeschreibung vor dem Go frei;
     das Gegenlesen des Treuhänders folgt nach dem Go bis 31.01.2027. Upload und Mail sind ab dem Go zulässig,
     Scan erst nach erfolgreich ausgewertetem Probestapel 29.10; SFTP läuft weiter (organisatorische Regel).
+  - Entscheid Fabian 21.12.2026: Messung 31.6 am 27.12.2026 vor Öffnung des Scan-Eingangs.
   - **Entscheid Fabian 16.12.2026:** Die verschobenen Nachweise aus 31.4, 31.5 und 44.7 sind vor diesem Go zu erbringen, nicht erlassen.
-  - Geplant 18.12.2026, vor Spec 09, 30.1: Checkliste in `docs/betrieb/start-echtbelege.md` mit Betriebsnachweisen abgehakt, Ergebnis im Wechselprotokoll; bei No-go kommt kein echter Beleg ins Archiv, Fabian entscheidet über Stichtag und Massnahmen
+  - Go durch Fabian am 21.12.2026; Ergebnis im Wechselprotokoll und in `docs/betrieb/start-echtbelege.md`. Noch offene Teilaufgaben zu 31.4 stehen dort und in 31.11, 31.14 und 31.15.
   - _Anforderungen: 16.17_
   - **Ergänzt 07.12.2026 (Entscheid Fabian, Spec 13, E2):** Zur Checkliste gehört die Abnahme des Security Review der Priorität 1 (Spec 13, Requirement 8.2 und 8.3).
   - _Abhängig von: 31.7; Spec 13, 44.7 (ergänzt 07.12.2026)_

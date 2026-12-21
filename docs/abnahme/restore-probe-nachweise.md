@@ -1,13 +1,16 @@
 # Entwurf: Nachweise zur Restore-Probe
 
-Stand: 17.12.2026. Dieser Entwurf sammelt den Nachweisstand für die Aufgaben
+Stand: 20.12.2026. Dieser Entwurf sammelt den Nachweisstand für die Aufgaben
 31.4 und 31.11–31.15, ohne Taskhaken zu ändern. Die ausführlichen Systemläufe
 und deren Grenzen stehen ausschliesslich im [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
 ## Laufnachweis
 
-Die Restore-Probe auf Stufe B bestand am 17.12. für beide Mandanten aus der
-Zweitkopie; ergänzende Prüfungen und Nachweisgrenzen stehen im
+Die Sicherung vom 20.12.2026 war von 16:57 bis 17:12 erfolgreich; die
+Zweitkopie enthält sie. Die Restore-Probe lief von 17:18 bis 17:42 und bestand
+für beide Mandanten aus der Zweitkopie der Sicherung vom selben Tag. Je Mandant
+umfasste sie 34 Versionen; Sperrprüfung und Prüflauf meldeten 0 Abweichungen.
+Ergänzende Prüfungen und Nachweisgrenzen stehen im
 [Laufprotokoll](../betrieb/restore-probe-lauf-2026-12.md).
 
 ## Vor Beginn
@@ -66,6 +69,20 @@ der Lauf allein ist kein Wechsel-Go.
    oder abweichende Dienstliste. Dies liest nur die lokale Compose-Datei.
 
 ### Lokale Generalprobe 31.4 (synthetische Daten)
+
+**20.12.2026 – Wiederaufbau, Schritt 5:** Auf App-Stand
+`897f99432b457ee55bb5f034f0031fdf6dd88bc3` wurde die lokale Schrittfolge mit zwei
+synthetischen Mandanten durchgeführt. Die benötigten Images waren vorhanden.
+`deploy/backup/restore-uebung-lokal.sh` erzeugte einen Voll- und einen Zuwachslauf und
+exportierte die Übungsdaten. `tools/restore_uebung.sh vorbereiten` und `einspielen`
+endeten mit Exit `0`: Das isolierte Ziel stellte Datenbanken, Realm und Bucket-Ketten
+wieder her; die Übungs-API startete. `pruefen` meldete für beide Mandanten gültige
+Manifeste und `BESTANDEN` (Exit `0`), einschliesslich Anmeldung und Dokumentöffnung.
+`aufraeumen` meldete «Übungsdaten entfernt.» (Exit `0`).
+
+Das ist ausschliesslich ein lokaler Nachweis mit Probe-Einstellungen. Abruf aus der
+Zweitkopie, Wiederaufbau auf einer neuen VPS, produktive Sperren, Workflow-Deploy und
+Zielzeit wurden damit nicht geprobt; der Übergang zum Produktivbetrieb bleibt offen.
 
 **Stand 15.12.2026:** `deploy/backup/restore-uebung-lokal.sh` lief erstmals vollständig
 durch (Exit 0, drei synthetische Mandanten): Sicherung mit zwei Wegwerf-Schlüsseln,

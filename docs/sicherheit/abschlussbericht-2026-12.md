@@ -1,66 +1,61 @@
-# Sicherheitsabnahme Dezember 2026 – öffentlicher Berichtsentwurf
+# Sicherheitsabnahme Dezember 2026 – Abschlussbericht
 
 ## Zusammenfassung
 
-SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
+**Stand: freigegeben durch Fabian am 21.12.2026.** Alle Bereiche der Priorität 1 (B1 bis B9 ohne öffentlichen Chat, B11 bis B14) sind gelesen und haben eine Abdeckungsnotiz; die Zweitlesungen für B1, B3, B5 und B8 sind erfolgt (Aufgaben 43.1 bis 43.14). Die automatische Analyse (42.6) ist ausgewertet, der Abgleich der Angriffs-Tests nach dem Go-Massstab ist abgeschlossen (44.2), und Fabian hat die Prüfliste Betrieb am 20.12.2026 abgenommen (44.4). Offen sind die Freigabe dieses Berichts und der Eintrag 44.7. B10 und der öffentliche Chat (Priorität 2) sowie B15 (Priorität 3) folgen vor dem Gate Phase 3.
 
-**Stand 20.12.2026: Entwurf, keine Abnahme.** Die Erstlesungen für B1 bis B9 und B11 bis B14 sind
-durchgeführt; die Zweitlesungen für B1, B3, B5 und B8 ebenfalls. Die Kurzformen aller dieser Bereiche
-stehen seit PR #1258 (15.12.2026) in der öffentlichen Registerquelle. Weitere Bereiche der Priorität 1,
-die automatische Analyse, Teile der Angriffs-Tests und die Betriebsprüfung sind offen.
-
-Die öffentliche Kurzformenliste enthält 126 Einträge: keine kritisch, 7 hoch, 26 mittel,
-47 tief und 46 Hinweise. Hoch: alle 7 nachgeprüft (bei einigen bleibt die Gesamtaufgabe
-oder ein Teilpunkt offen). Mittel: 22 nachgeprüft, 1 behoben mit offenem Alarmnachweis, 2 angenommen und
-1 in Beobachtung. Die zwei Hoch-Befunde des
+Die öffentliche Kurzformenliste enthält 132 Einträge: keine kritisch, 7 hoch, 29 mittel, 48 tief und 48 Hinweise. Hoch: alle 7 nachgeprüft. Mittel: 25 nachgeprüft, 1 nachgeprüft mit angenommenem Rest (SR-B13-04) und 3 angenommen (SR-B12-02, SR-B13-03 sowie SR-B11-01 bis zur Durchsetzung). Die zwei Hoch-Befunde des
 Infrastruktur-Reviews sind separat im privaten Register geführt und in diesen Zahlen nicht enthalten;
 beide wurden am 15.12.2026 nachgeprüft. Die Zahlen sind eine Momentaufnahme der öffentlichen
 Kurzformen und keine Aussage über noch ausstehende Prüfungen.
 
-Entscheid Fabian vom 12.12.2026: **Go Stufe B am 18.12.2026 ohne echte Belege.** Die
-Security-Abnahme sperrt dieses Go nicht. Echte Dokumente bleiben bis zur Behebung der
-Hoch-Befunde und zur erforderlichen Security-Abnahme ausgeschlossen. Dieser Berichtsentwurf
-nimmt keine darüber hinausgehende Freigabe vorweg.
+Entscheid Fabian vom 12.12.2026: **Go Stufe B ohne echte Belege**, erteilt am 18.12.2026. Die Hoch-Befunde sind behoben und nachgeprüft. Echte Belege bleiben bis zur Abnahme 44.7 und zum gesonderten Go 31.8 ausgeschlossen.
 
-Entscheid Fabian vom 15.12.2026: **Go für die Security-Abnahme 44.7**, im
-[Go/No-go](../betrieb/go-no-go-18-12.md) vermerkt. Die Bedingungen des
-[Entscheidungsblatts](abnahme-44-7-entscheidungsblatt.md) sind damit nicht nachgewiesen; offen sind
-insbesondere Teile der Prüfliste Betrieb und die
-Freigabe dieses Berichts. Die passive Staging-Baseline ist dokumentiert; SR-B12-03 und
-SR-B14-01 sind am 19.12. nachgeprüft.
+Das am 15.12.2026 vermerkte «Go für die Security-Abnahme 44.7» ersetzt die Abnahme nach Requirement 8.2 nicht. Deren Bedingungen sind heute erfüllt oder durch Entscheide gedeckt; es fehlt die Freigabe dieses Berichts durch Fabian.
 
 **Entscheide Fabian vom 19.12.2026:** Version 1.0 gilt erst mit der Freigabe für echte
-Belege nach 31.8. SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen.
+Belege nach 31.8. SR-B11-01: Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Restrisiko bis zur Durchsetzung angenommen.
 Echte Belege dürfen während der Beobachtung beginnen; die übrigen Voraussetzungen bleiben bestehen.
 SR-B11-02: umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt.
 SR-B13-03 bleibt bis zur ersten Löschung echter Daten angenommen: Bis das Verfahren steht,
 werden weder Dokumente noch Mandanten gelöscht. Der aktive externe Penetrationstest folgt
-nach dem Start bis Ende März 2027 auf einer getrennten Testinstanz. Der geplante
-Sicherheits-Workflow (#1009) wird nach erledigter Auswertung 42.6 aktiviert.
+nach dem Start bis Ende März 2027 auf einer getrennten Testinstanz. Der Sicherheits-Workflow
+(#1009) ist aktiv; der letzte Lauf auf `main` am 20.12.2026 war grün.
 
 Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichtigsten Abwehr;
 weitere Nachweise folgen bis 31.03.2027 zusammen mit 45.4 (Entscheid Fabian, 19.12.2026).
-Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) und 44.2 bleiben offen.
+Der [Abgleich](review-2026-12.md#liste-der-angriffs-tests) belegt diesen Massstab für alle 46 Fälle; 44.2 ist abgeschlossen.
 
 **Entscheide Fabian vom 20.12.2026:** SR-B4-03 und SR-B6-04: Restrisiko bis zur
 Umsetzung angenommen. SR-B3-08: weitere Nachweise bis 31.03.2027. SR-B14-03 und
 SR-B14-04: Nachbesserung im Archiv vor dem Start, Überwachung nach dem Start.
 Die Nachprüfung des Archivteils ist inzwischen bestanden; die Überwachung bleibt offen.
-MF-38: Deploy nur von `main` (#1617); Umgebungsnachprüfung offen.
+
+Wiederaufbau (A13): Die lokale Probe mit synthetischen Daten genügt für das Go; der Weg auf eine neue VPS wird bis 31.01.2027 beschrieben, eine Probe auf einer neuen VPS folgt bis 31.03.2027. Angenommene Meldungen der automatischen Analyse sind befristet und datiert in einer privaten Liste geführt; Überprüfung bei jedem Lauf, spätestens 31.03.2027. Die Verfahrensbeschreibung ist freigegeben und gilt ab dem Go; das externe Gegenlesen folgt bis 31.01.2027.
+
+MF-38: Umgebungsnachprüfung am 20.12.2026 lesend durch Claude nachgeprüft, bestanden.
+
+**Prüfliste Betrieb, 20.12.2026:** A09 und S01 bestanden; P-B11-03 lesend durch Claude
+geprüft, ohne Abweichung. P-B11-09: geprüft. A14: Notfallunterlagen laut Fabian bereitgestellt, versiegelt und versorgt,
+ohne privaten Probe-Schlüssel; nicht durch Claude geprüft. P-B11-05: Ablage, Berechtigungen
+und Bereinigung ohne Abweichung; Verschlüsselung des Datenträgers nicht belegt, Restrisiko
+angenommen bis 31.03.2027 (Fabian, 20.12.2026). P-B11-06 bestanden; Schutz gegen Durchprobieren im Verwaltungsbereich am 20.12.2026 eingeschaltet und nachgeprüft; zweiter Faktor befristet
+angenommen bis 31.03.2027 (Fabian, 19.12.2026). Sicherung und Restore-Probe vom 20.12.2026 für beide Mandanten bestanden (A09 bis A12); A13 durch Entscheid gedeckt (siehe oben); B13-P6 laut Fabian erledigt, nicht durch Claude geprüft. Alle Punkte der Prüfliste sind belegt oder
+durch Entscheid gedeckt; Fabian hat die Prüfliste am 20.12.2026 abgenommen. Einzelheiten und Nachweise:
+[Prüfliste](pruefliste-betrieb.md).
 
 ## Quellstand
 
 | Gegenstand | Stand |
 | --- | --- |
 | Grundlage der ursprünglichen Bereichslesungen | `357fef3b9d990c5c742ba2767afe775c0bf80be1`, 15.12.2026 |
-| Lesende Betriebsnachprüfung durch Claude | 19.12.2026, Live-Stand `d83711989`; Abnahme durch Fabian offen |
-| Backend-Version auf diesem Stand | `0.1.0-SNAPSHOT` |
-| Frontend-Version auf diesem Stand | `0.0.0` |
+| Lesende Betriebsnachprüfung durch Claude | 19.12.2026 |
+| Lesende Betriebsprüfung | 20.12.2026; A08 und B13-P1 sind gesondert belegt beziehungsweise angenommen. B13-P6 laut Fabian erledigt, nicht durch Claude geprüft; Prüfliste durch Fabian abgenommen |
 | Einzelne Lesungen und Prüfungen | Unterschiedliche ältere Stände; jeweils in den Abdeckungsnotizen des [Arbeitsberichts](review-2026-12.md) angegeben |
-| Abgleich aller zwischen den Lesungen und dem obigen Stand geänderten Prüfbereiche | offen |
+| Abgleich aller zwischen den Lesungen und dem obigen Stand geänderten Prüfbereiche | Grundlage der Bereichslesungen ist 357fef3b9 (15.12.2026). Alle danach bis zum ausgelieferten Stand 9b7999898 (20.12.2026) geänderten Teile wurden am 20.12.2026 je Prüfbereich B1 bis B15 abgeglichen (Claude): 116 Pull Requests mit Änderungen an Code, Betrieb, Workflows oder Werkzeugen. Für 109 liegt ein unabhängiges Review mit positiver Empfehlung am gemergten Stand vor; die übrigen sieben wurden beim Abgleich durchgesehen. Für die Zeit zwischen den ersten Lesungen (ab 07.12.2026) und dem Basisstand wurde das Vorliegen der Reviews geprüft: 206 Pull Requests, 173 mit positiver Empfehlung am gemergten Stand; von den übrigen wurden 13 nur nach Titel oder Umfang gesehen, vor allem Versionsupdates, Budgetwerte und CI. Keine neuen Befunde ab Stufe tief; zwei neue Hinweise (SR-B6-08, SR-B6-09) werden nach dem Start bearbeitet. Der Abgleich ersetzt weder die Prüfung der Bereiche B10 und B15 noch den externen Penetrationstest. |
 
 Der Basis-Commit bezeichnet den ausgewerteten Dokumenten- und Quellstand, nicht eine erneute
-Prüfung sämtlicher Änderungen oder den Commit dieses Entwurfs.
+Prüfung sämtlicher Änderungen oder den Commit dieses Berichts.
 
 ## Umfang und Methode
 
@@ -71,10 +66,9 @@ Inventarprüfung, automatische Analyse, lokale dynamische Prüfung und Angriffs-
 Fabians Betriebsprüfung. Ergänzende Massstäbe gelten für API, KI und Plattform gemäss Spec 13.
 
 Die Erstlesungen B7, B11, B12, B13 und B14 sind durchgeführt und öffentlich erfasst (PR #1258 und
-Vorarbeiten); die ASVS-Einzelzuordnung von SR-B7-Z2 bis Z6 ist ausstehend. B10 und der öffentliche Chat folgen in
-Priorität 2, B15 in Priorität 3. Die erste Auswertung der geplanten automatischen Analyse
-(42.6) ist offen. Die [Betriebsprüfliste](pruefliste-betrieb.md) ist erstellt und
-teilweise nachgewiesen; die passive Staging-Baseline ist dokumentiert. Aktive Angriffs-Tests erfolgen
+Vorarbeiten); für SR-B7-Z2 bis Z6 ist keine passende ASVS-Anforderung zugeordnet. B10 und der öffentliche Chat folgen in
+Priorität 2, B15 in Priorität 3. Die automatische Analyse (42.6) ist ausgewertet.
+Die [Betriebsprüfliste](pruefliste-betrieb.md) ist erstellt und am 20.12.2026 durch Fabian abgenommen; alle Punkte sind belegt oder durch Entscheid gedeckt, die passive Staging-Baseline ist dokumentiert. Aktive Angriffs-Tests erfolgen
 nicht mit echten Dokumenten. Betriebswerte und vertrauliche Nachweise gehören nicht in diesen
 Bericht.
 
@@ -103,7 +97,7 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B1-Z5 | Cache-Konfiguration | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B1-Z6 | Tests zur Mandantentrennung | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B1-Z7 | Begrenzung des öffentlichen Chats | Hinweis | offen |
-| SR-B2-01 | Sitzung und Token-Widerruf | hoch | nachgeprüft; Gesamtaufgabe offen |
+| SR-B2-01 | Sitzung und Token-Widerruf | hoch | nachgeprüft und ausgeliefert |
 | SR-B2-02 | Verwaltung von Zugangsdaten | mittel | nachgeprüft |
 | SR-B2-03 | An- und Abmeldeziele | tief | offen |
 | SR-B2-04 | Sitzungsdauer | tief | offen |
@@ -129,22 +123,25 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B4-04 | Schlüsselereignisse | tief | teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen |
 | SR-B4-05 | Absenderregel für Webseiten-Schlüssel | tief | offen |
 | SR-B4-06 | Protokollierung der Prüfsummen-Abfrage | Hinweis | offen |
+| SR-B4-Z1 | Löschschutz-Prüfung beim Wechsel | mittel | umgesetzt (PR #1242), unabhängig reviewt am 12.12.2026; nachgeprüft am 20.12.2026 (Claude), bestanden |
 | SR-B5-01 | Abschottung der Datei-Werkzeuge | hoch | nachgeprüft |
 | SR-B5-02 | Ressourcengrenzen der Verarbeitung | mittel | nachgeprüft |
 | SR-B5-03 | Verarbeitung eingehender Mails | mittel | nachgeprüft |
 | SR-B5-04 | Erkennung der Trennblätter | tief | angenommen |
 | SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
 | SR-B5-06 | Härtung der Dateiauslieferung | Hinweis | teilweise nachgeprüft |
-| SR-B5-Z2 | Grenzen des Anfragekörpers | mittel | nachgeprüft (15.12.2026; PR #1219) |
+| SR-B5-Z2 | Grenzen des Anfragekörpers | mittel | nachgeprüft (15.12.2026; PR #1219) und ausgeliefert |
 | SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B5-Z7 | Regeln für Exporte | Hinweis | umgesetzt, Nachprüfung offen |
-| SR-B6-01 | Absenderprüfung des E-Mail-Eingangs | hoch | nachgeprüft; Gesamtaufgabe offen |
-| SR-B6-02 | Schutz des Zugangs der Gmail-Quelle | hoch | nachgeprüft; Teilpunkt offen |
+| SR-B6-01 | Absenderprüfung des E-Mail-Eingangs | hoch | nachgeprüft und ausgeliefert |
+| SR-B6-02 | Schutz des Zugangs der Gmail-Quelle | hoch | nachgeprüft und ausgeliefert |
 | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | angenommen bis zur Umsetzung nach dem Start; Nachprüfung nicht bestanden |
 | SR-B6-05 | Zuordnung von Eingangsereignissen | Hinweis | offen |
 | SR-B6-06 | Herkunft von Uploads | Hinweis | offen |
 | SR-B6-07 | Netzanschluss des Eingangsdienstes | Hinweis | offen |
+| SR-B6-08 | Rechte im Mail-Eingang | Hinweis | offen, nach dem Start |
+| SR-B6-09 | Zuordnung zugelassener Absender | Hinweis | offen, nach dem Start |
 | SR-B7-01 | Erfassung: Abgrenzung aller Belegdaten im Prompt | mittel | nachgeprüft (15.12.2026) |
 | SR-B7-02 | Chat: Abgrenzung gespeicherter Metadaten | mittel | nachgeprüft (Dezember 2026) |
 | SR-B7-03 | Erfassung: Ausgabegrenzen | tief | teilweise nachgeprüft, bestanden mit Rest |
@@ -156,8 +153,8 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B7-Z6 | Hinweis zur KI | Hinweis | offen |
 | SR-B8-01 | Datenbankrollen im Laufzeitbetrieb | hoch | nachgeprüft |
 | SR-B8-02 | Integritätsprüfung der Protokolle | mittel | nachgeprüft |
-| SR-B8-03 | Vollständigkeitsabgleich des Bestands | mittel | nachgeprüft (Claude, 15.12.2026; #1115, #1162, #1218, #1416; VPS nach nächstem Deploy) |
-| SR-B8-04 | Aufbewahrung des Zugriffsprotokolls | hoch | nachgeprüft; Gesamtaufgabe offen |
+| SR-B8-03 | Vollständigkeitsabgleich des Bestands | mittel | nachgeprüft (Claude, 15.12.2026; #1115, #1162, #1218, #1416) und ausgeliefert |
+| SR-B8-04 | Aufbewahrung des Zugriffsprotokolls | hoch | nachgeprüft und ausgeliefert |
 | SR-B8-05 | Schlüsselwechsel des Datenschlüssels | tief | nachgeprüft am 19.12.2026 (Claude), bestanden |
 | SR-B8-06 | Zuordnung zum Manifest | Hinweis | nachgeprüft |
 | SR-B8-07 | Prüfung der Speicherkonfiguration | Hinweis | offen |
@@ -174,8 +171,8 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B9-05 | Skript-Richtlinie | Hinweis | angenommen |
 | SR-B9-06 | Richtlinie für eingebettete Inhalte | Hinweis | offen |
 | SR-B9-07 | Vorgehen bei Geräteverlust | Hinweis | offen |
-| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen |
-| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt |
+| SR-B11-01 | Netzwerkzugriff der Dienste | mittel | Restrisiko bis zur Durchsetzung angenommen (Fabian, 19.12.2026); Beobachtung seit 19.12.2026, Durchsetzung frühestens nach 14 Tagen |
+| SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt und ausgeliefert; im Betrieb nachgeprüft am 19.12.2026, bestanden |
 | SR-B11-03 | Prozess- und Protokollgrenzen | tief | offen |
 | SR-B11-04 | Begrenzung von Laufzeitdaten | tief | offen |
 | SR-B11-05 | Prüfung von Netzwerkkonfigurationen | tief | offen |
@@ -201,7 +198,7 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B13-01 | Rollen im Wiederherstellungsverfahren | mittel | nachgeprüft (15.12.2026; PR #1286) |
 | SR-B13-02 | Prüfumfang der Restore-Probe | mittel | nachgeprüft (15.12.2026; PR #1352, #1406) |
 | SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | angenommen bis zur ersten Löschung echter Daten (Fabian, 19.12.2026); Verfahren vorher erforderlich |
-| SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026) |
+| SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026) |
 | SR-B13-05 | Zuordnung von Sicherungsdaten | mittel | nachgeprüft (15.12.2026; PR #1293) |
 | SR-B13-06 | Bereinigung temporärer Sicherungsdaten | tief | in Arbeit |
 | SR-B13-07 | Umfang des Wiederherstellungsabgleichs | tief | in Arbeit |
@@ -220,6 +217,9 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B14-07 | Aufbewahrung der Container-Logs | Hinweis | offen |
 | SR-B14-08 | Durchsetzung wertefreier Meldungen | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B14-09 | Konfigurationsänderungen im Protokoll | Hinweis | offen |
+| SR-A426-01 | Robustheit des Mail-Abrufs | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden |
+| SR-A426-02 | Robustheit des Wissenspaket-Imports | tief | nachgeprüft am 20.12.2026 (Claude), bestanden |
+| SR-A426-03 | Trennung von Bauen und Ausliefern | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden; unabhängig gemäss Entscheid Fabian vom 20.12.2026 (Behebung und Nachprüfung in getrennten Sessions, Merge durch Fabian) |
 
 ## ASVS-Abdeckung
 
@@ -229,7 +229,7 @@ noch offene Zuordnungen; ein genannter Befund kann inzwischen behoben oder nachg
 
 | Kapitel | Ergebnis auf Basis der vorhandenen Bereichsnotizen |
 | --- | --- |
-| V1 Encoding and Sanitization | teilweise: B1, B5 und B9; B7-Erstlesung erfolgt, öffentlich erfasst, Einzelzuordnung teils ausstehend |
+| V1 Encoding and Sanitization | teilweise: B1, B5 und B9; B7-Erstlesung erfolgt, öffentlich erfasst |
 | V2 Validation and Business Logic | teilweise: B3, B4, B5, B6 und B9 |
 | V3 Web Frontend Security | teilweise: B9 mit Befunden |
 | V4 API and Web Service | teilweise: B3 und B4 geprüft; B10 offen |
@@ -240,7 +240,7 @@ noch offene Zuordnungen; ein genannter Befund kann inzwischen behoben oder nachg
 | V9 Self-contained Tokens | teilweise: B2 Level 2 erfüllt; B4 nicht anwendbar |
 | V10 OAuth and OIDC | teilweise: B2 mit Befunden |
 | V11 Cryptography | teilweise: B4 geprüft, B8 Level 3 mit Befund; B13-Erstlesung erfolgt, öffentlich erfasst |
-| V12 Secure Communication | teilweise: B7-Erstlesung erfolgt, öffentlich erfasst, Einzelzuordnung teils ausstehend; B11-Erstlesung erfolgt, öffentlich erfasst |
+| V12 Secure Communication | teilweise: B7- und B11-Erstlesung erfolgt, öffentlich erfasst |
 | V13 Configuration | teilweise: B2, B4, B5, B6 und B8; B11-Erstlesung erfolgt, öffentlich erfasst; B12-Erstlesung erfolgt, öffentlich erfasst, Einzelzuordnung teils ausstehend |
 | V14 Data Protection | teilweise: B1 Level 3, B3, B8 und B9; B14-Erstlesung erfolgt, öffentlich erfasst, Einzelzuordnung teils ausstehend |
 | V15 Secure Coding and Architecture | teilweise: B5; B12-Erstlesung erfolgt, öffentlich erfasst, Einzelzuordnung teils ausstehend |
@@ -249,31 +249,14 @@ noch offene Zuordnungen; ein genannter Befund kann inzwischen behoben oder nachg
 
 ## Angriffs-Tests
 
-Die [Testliste im Arbeitsbericht](review-2026-12.md#liste-der-angriffs-tests) weist Teilnachweise
-für B1 bis B15 aus; sie belegen nicht die vollständigen Missbrauchsfälle. Der dort genannte
-grüne CI-Lauf betrifft einen älteren Quellstand und ist kein Nachweis für den Basis-Commit
-dieses Entwurfs. Die Zuordnung der Regressionstests steht separat in
-[regressionstests-2026-12.md](regressionstests-2026-12.md).
-
-Geplant sind die vollständigen automatisierten Tests zu den Missbrauchsfällen, einschliesslich
-Mandanten- und Rollenabgrenzung, Dateiverarbeitung und KI-Fällen. KI-Tests verwenden WireMock;
-wo das echte Modell massgeblich ist, sind manuelle Prüfungen mit synthetischen Daten beim
-vorgesehenen Anbieter nötig. Das Bedrohungsmodell umfasst 46 Fälle: 40 sind für automatische Tests vorgesehen und
-haben laut Arbeitsbericht jeweils mindestens einen Teilnachweis; sechs sind anders nachzustellen. Die Teilnachweise
-belegen keine vollständige Abdeckung; der Abgleich bleibt offen (44.2). Fehlgeschlagene Tests
-werden als Befunde behandelt, nicht abgeschwächt.
+Für das Go zu echten Belegen genügt je Missbrauchsfall ein Nachweis der wichtigsten Abwehr (Entscheid Fabian, 19.12.2026). Der Abgleich in der [Testliste](review-2026-12.md#liste-der-angriffs-tests) weist diesen Nachweis für alle 46 Fälle aus (44.2 abgeschlossen); eine vollständige Abdeckung der Missbrauchsfälle belegt er nicht. Weitere Nachweise folgen nach dem Start bis 31.03.2027 in Aufgabe 45.6, zusammen mit dem Penetrationstest (45.4). KI-Tests verwenden WireMock; wo das echte Modell massgeblich ist, prüfen Menschen mit synthetischen Daten. Fehlgeschlagene Tests werden als Befunde behandelt, nicht abgeschwächt. Der Sicherheits-Workflow lief am 20.12.2026 auf `main` grün. Die Zuordnung der Regressionstests steht in [regressionstests-2026-12.md](regressionstests-2026-12.md).
 
 Die lokale dynamische Prüfung ist auf einem älteren Stand dokumentiert (44.1). Die passive
 Staging-Baseline lief am 16.12.2026 ohne FAIL und ohne neuen Sicherheitsbefund
-([Review-Bericht](review-2026-12.md#dynamische-prüfung)); Teile der Betriebsprüfung bleiben offen (44.4);
+([Review-Bericht](review-2026-12.md#dynamische-prüfung)); die Prüfliste Betrieb ist am 20.12.2026 durch Fabian abgenommen (44.4);
 eine erneute Prüfung auf dem Basis-Commit ist nicht belegt.
 
-Der aktive externe Penetrationstest (45.4) ist **offen**. Er erfolgt erst nach Behebung der
-Hoch-Befunde, auf einer getrennten Testinstanz und durch einen menschlichen externen Tester.
-Die Bedingung umfasst auch Hoch-Befunde des Infrastruktur-Reviews, die separat im privaten
-Register geführt sind. Entscheid Fabian 19.12.2026: nach dem Start, bis Ende März 2027,
-auf einer getrennten Testinstanz mit externem Prüfer. Anbieter, Umfang und Kosten sind offen.
-Der Pentest ist vor dem Gate Phase 3 vorgesehen.
+Der aktive externe Penetrationstest (45.4) ist offen. Er folgt nach dem Start bis 31.03.2027 auf einer getrennten Testinstanz mit einem menschlichen externen Prüfer (Entscheid Fabian, 19.12.2026). Die Voraussetzung, dass alle Hoch-Befunde behoben sind, ist erfüllt, einschliesslich der beiden Hoch-Punkte des Infrastruktur-Reviews. Anbieter, Umfang und Kosten wählt Fabian; der Test liegt vor dem Gate Phase 3.
 
 ## Restrisiken
 
@@ -281,45 +264,66 @@ Der Pentest ist vor dem Gate Phase 3 vorgesehen.
 | --- | --- |
 | Unabhängige Freigabe auf `main` | Bleibt unverändert. Bewusster Entscheid Fabian, 12.12.2026; mittleres Restrisiko. |
 | SR-B3-07 und SR-B5-04 | Fabian hat diese tiefen Restrisiken am 11.12.2026 angenommen. |
+| SR-B3-08 | Zuordnung der Laufzeittests; tief; Nachprüfung nicht bestanden; fehlende Nachweise je Rolle und Endpunkt bis 31.03.2027 (Fabian, 20.12.2026); Aufgabe 46.161. |
 | SR-B4-03 | Vertrauensnetz; tief; angenommen bis zur Umsetzung im nächsten Infra-Wartungsfenster (Fabian, 20.12.2026); Aufgabe 46.162 offen. |
 | SR-B6-04 | Mengen und Vorrang der Eingangskanäle; tief; angenommen bis zur Umsetzung nach dem Start (Fabian, 20.12.2026); Aufgabe 46.163 offen. |
 | SR-B9-05 | Fabian hat das Restrisiko am 08.12.2026 angenommen; Überprüfung am 08.12.2027 vorgesehen. |
-| SR-B11-01 | Beobachtung seit 19.12.2026 aktiv; Durchsetzung frühestens nach 14 Tagen. Echte Belege dürfen während der Beobachtung beginnen (Fabian, 19.12.2026). |
-| SR-B11-02 | Umgesetzt und ausgeliefert (19.12.2026), betriebliche Nachprüfung erfolgt. |
+| SR-B11-01 | Netzwerkzugriff der Dienste; mittel; Restrisiko bis zur Durchsetzung angenommen (Fabian, 19.12.2026); Beobachtung seit 19.12.2026, Durchsetzung frühestens nach 14 Tagen; echte Belege dürfen währenddessen beginnen. |
 | SR-B13-03 | Angenommen bis zur ersten Löschung echter Daten; vorher Verfahren erstellen und keine Dokumente oder Mandanten löschen (Fabian, 19.12.2026). |
-| P-B11-06 | Identitätsverwaltung; Stufe nicht festgelegt; Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen. |
-| SR-B13-04 | Konfiguration der Sicherungsüberwachung; mittel; behoben; Restrisiko des nicht ausgelösten Alarms angenommen (Fabian, 19.12.2026). |
-| A08 | Object-Storage-Berechtigungen; Stufe nicht festgelegt; Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start; Prüfung offen. |
-| B13-P5 | Zugangsumfang der Probe; Stufe nicht festgelegt; Entscheid vom 03.12.2026, siehe ADR-008; Prüfung offen. |
+| P-B11-05 | Geheimnisdateien; Stufe nicht festgelegt; Verschlüsselung des Datenträgers nicht belegt, Restrisiko angenommen bis 31.03.2027 (Fabian, 20.12.2026). |
+| P-B11-06 | Identitätsverwaltung; Stufe nicht festgelegt; bestanden 20.12.2026; Schutz gegen Durchprobieren eingeschaltet; zweiter Faktor befristet angenommen bis 31.03.2027 (Fabian, 19.12.2026); Neubeurteilung beim Penetrationstest. |
+| SR-B13-04 | Konfiguration der Sicherungsüberwachung; mittel; nachgeprüft am 20.12.2026 (Claude), bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026). |
+| A08 | Object-Storage-Berechtigungen; Stufe nicht festgelegt; laut Fabian geprüft und am 20.12.2026 lesend bestätigt; Restrisiko befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; Anbieter-Auskunft folgt nach dem Start. |
+| B13-P5 | Zugangsumfang der Probe; Stufe nicht festgelegt; geprüft 20.12.2026, Restrisiko gemäss Entscheid vom 03.12.2026 angenommen, siehe ADR-008. |
 | SR-B12-02 | Merge-Gate: Umfang der Schutzliste; mittel; angenommen (Fabian, 15.12.2026). |
+| SR-B14-03 und SR-B14-04 | tief; Teil im Archiv nachgeprüft; Überwachung nach dem Start (Fabian, 20.12.2026); Aufgaben 46.164 und 46.165. |
+| A13 | Wiederaufbau auf neuer VPS; Stufe nicht festgelegt; lokale Probe mit synthetischen Daten bestanden und für das Go ausreichend (Fabian, 20.12.2026); Beschreibung des Wegs bis 31.01.2027, Probe auf einer neuen VPS bis 31.03.2027. |
+| Automatische Analyse (42.6) | Nicht behebbare oder nicht erreichbare Meldungen der Images; befristet angenommen (Fabian, 19. und 20.12.2026); Liste nur privat; Überprüfung bei jedem Lauf, spätestens 31.03.2027. |
+| SR-B6-01 | Eine Ausnahme in der Zulassungsliste des privaten Mandanten; angenommen (Fabian, 19.12.2026); Absenderprüfung unverändert. |
 | Stile im Browser, lokale ZAP-Meldung | Fabian hat das Restrisiko am 05.12.2026 angenommen; auf Staging am 16.12.2026 unverändert gemeldet, keine neue Stufe. |
 
 Die befristeten Annahmen zu SR-B13-02 und SR-B13-05 sind mit den Nachprüfungen vom
 15.12.2026 entfallen. SR-B12-03 und SR-B14-01 sind am 19.12. nachgeprüft.
 
-Weitere offene Befunde sind nicht allein durch diesen Entwurf als Restrisiko angenommen.
+Weitere offene Befunde sind nicht allein durch diesen Bericht als Restrisiko angenommen.
 Die Annahme eines Befunds erfordert Fabians Entscheid mit Datum und Begründung.
+
+## Nacharbeiten mit Frist
+
+**Bis 31.01.2027:**
+- Weg für den Wiederaufbau auf einer neuen VPS beschreiben (A13).
+- Externes Gegenlesen der Verfahrensbeschreibung.
+
+**Bis 31.03.2027:**
+- Externer Penetrationstest (45.4).
+- Weitere Nachweise zu den Missbrauchsfällen (45.6).
+- SR-B3-08 (46.161).
+- Probe des Wiederaufbaus auf einer neuen VPS (A13).
+- Überprüfung der angenommenen Scanner-Meldungen.
+- P-B11-05: Verschlüsselung des Datenträgers beim Anbieter klären.
+- P-B11-06: zweiter Faktor.
+- A08: Auskunft des Anbieters.
+
+**Nach dem Start, ohne festes Datum:**
+- SR-B11-01: Durchsetzung frühestens nach 14 Tagen Beobachtung.
+- SR-B4-03: im nächsten Infra-Wartungsfenster (46.162).
+- SR-B6-04 (46.163).
+- SR-B14-03 und SR-B14-04: Überwachung (46.164, 46.165).
+- SR-B6-08 und SR-B6-09.
+- Rest von SR-B7-03 (46.160).
+
+**Vor der ersten Löschung echter Daten:** Verfahren zu SR-B13-03.
+
+**08.12.2027:** Überprüfung SR-B9-05.
+
+**Vor Gate Phase 3:** B10, öffentlicher Chat und Abnahme Priorität 2 (45.1 bis 45.3), danach B15.
 
 ## Empfehlung für das Go/No-go
 
-**Go Stufe B ohne echte Belege am 18.12.2026 erteilt.** Dieses Go hängt nicht von der Security-Abnahme ab. Der Einsatz echter Dokumente
-bleibt separat gesperrt, bis die Hoch-Befunde behoben und die Voraussetzungen der Security-
-Abnahme nach Spec 13, Requirement 8.2, erfüllt sind. Der aktive Pentest folgt nach dem Start
-bis Ende März 2027 auf einer getrennten Testinstanz durch einen externen Prüfer.
-Offene mittlere Befunde müssen vor einer Freigabe für echte Dokumente nach Requirement 8.2
-nachgeprüft oder von Fabian angenommen sein; für SR-B11-01 gilt der Entscheid vom 19.12.2026 zur Beobachtung.
-Dieser Abschnitt ist ein Entwurf, kein Go für
-echte Dokumente; Fabian entscheidet über Abnahme und spätere Freigaben.
+**Empfehlung:** Die Bedingungen der Abnahme nach Requirement 8.2 sind erfüllt oder durch Entscheide Fabians gedeckt. Aus Sicht der Prüfung spricht nach Freigabe dieses Berichts nichts gegen das Go 31.8. Die befristet angenommenen Restrisiken und die Nacharbeiten bis 31.01.2027 und 31.03.2027 sind in den Abschnitten «Restrisiken» und «Nacharbeiten mit Frist» aufgeführt.
 
-Die Gesamtaufgaben von SR-B2-01, SR-B6-01, SR-B6-02 und SR-B8-04 sind noch offen und gelten
-für die Sperre weiter. Fabians ausdrückliche Freigabe dieses Berichts und die Abnahme 44.7
-stehen aus.
+## Freigabe
 
-## Vor der Freigabe noch offen
+Fabian hat diesen Bericht am 21.12.2026 freigegeben und die Security-Abnahme 44.7 erteilt.
 
-- SR-B14-03 und SR-B14-04: Teil im Archiv bestanden; Überwachung nach dem Start offen (46.164 und 46.165).
-- MF-38: Umgebungsnachprüfung vor dem Go für echte Belege.
-- SR-B11-01 bleibt während der Beobachtung offen.
-- Offene Betriebsprüfung und Nachweise einschliesslich Req 16.18 nach Ausrollen von #1550 abschliessen.
-- Offene Review- und Registerabgleiche, Auswertung 42.6 sowie Bericht und Abnahme 44.7 abschliessen.
-- Übrige Voraussetzungen und Fabians gesonderten Entscheid 31.8 nach der [Checkliste](../betrieb/start-echtbelege.md) erfüllen.
+Nicht Teil dieser Abnahme, aber vor echten Belegen nötig: die übrigen Punkte der [Checkliste](../betrieb/start-echtbelege.md), darunter Spec 01, Req 16.18, und Fabians gesonderter Entscheid 31.8.

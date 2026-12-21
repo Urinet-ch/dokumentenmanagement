@@ -342,6 +342,24 @@ Stufe A wurde am 08.12.2026 nachgerüstet. Der lokale Nachweis:
 Fehler bei Abfragen prüft `bash deploy/infomaniak/keycloak/test/sr-b2-01-nachruesten-vorlage-test.sh`
 (kcadm-Attrappe, kein Docker).
 
+## Anmeldeschutz im Verwaltungs-Realm (P-B11-06)
+
+[`verwaltung-anmeldeschutz-vorlage.sh`](./verwaltung-anmeldeschutz-vorlage.sh) gleicht im Realm `master` fünf
+Einstellungen für vorübergehende Anmeldesperren an: `bruteForceProtected=true`, `failureFactor=5`,
+`maxFailureWaitSeconds=900`, `waitIncrementSeconds=60` und `permanentLockout=false`.
+`--pruefen` liest nur (Exit 0: nichts zu tun, 10: Änderung nötig, 1: Fehler).
+Ohne Option gleicht die Vorlage ab und prüft nach; `--zurueck` schaltet ausschliesslich
+`bruteForceProtected` aus und prüft nach.
+
+Aufruf über den Wegwerf-Container wie im Abschnitt «Kontoverwaltung einschränken», mit
+`/arbeit/vorlage-ausfuehren.sh /arbeit/verwaltung-anmeldeschutz-vorlage.sh --pruefen` als Container-Befehl.
+Zum Angleichen `--pruefen` weglassen; für den Rückweg durch `--zurueck` ersetzen.
+`vorlage-ausfuehren.sh` gibt die Ursache einer fehlgeschlagenen Anmeldung nicht aus; nach dieser Meldung nicht mehrfach
+wiederholen, sondern bis zu 15 Minuten warten.
+
+Tests: `bash deploy/infomaniak/keycloak/test/verwaltung-anmeldeschutz-vorlage-test.sh` (kcadm-Attrappe)
+und `bash deploy/infomaniak/keycloak/test/verwaltung-anmeldeschutz-keycloak-test.sh` (Wegwerf-Keycloak).
+
 ## Kontoverwaltung einschränken (Aufgabe 26.2)
 Spec 06, Req 11.5: In der Kontoverwaltung ändert ein Benutzer weder Benutzername, Name, E-Mail noch Mandant und verknüpft kein
 Google-Konto (eine bestehende Verknüpfung darf er lösen, entschieden von Fabian am 28.11.2026). Der Realm-Export regelt das seit 26.2 selbst (Vor- und Nachname nur für `admin` änderbar; die Pflichtaktion

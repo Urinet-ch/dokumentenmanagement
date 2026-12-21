@@ -1,5 +1,7 @@
 # Prüfliste Betrieb
 
+**Abgenommen durch Fabian am 20.12.2026.**
+
 Diese Liste ist für die Prüfung auf der VPS, im Infra-Repo und gegen Staging bestimmt. Für
 jeden Punkt sind Vorgehen und erwartetes Ergebnis festgehalten. Betriebswerte, Adressen,
 Schlüssel, Zugangsdaten, Mailinhalte und personenbezogene Angaben gehören weder in dieses
@@ -9,6 +11,17 @@ ausserhalb davon; hier nur Datum und ein knappes Ergebnis ohne Betriebswerte ein
 Ein Punkt gilt erst als erledigt, wenn das erwartete Ergebnis geprüft und der Nachweis
 geschützt festgehalten ist. Abweichungen nicht als bestanden markieren, sondern im
 Security-Review-Bericht als Befund behandeln.
+
+**Lesende Betriebsprüfung 20.12.2026:** Live-Stand `9b7999898`, 131 OK, 0 Abweichungen.
+A08 und B13-P1 waren auf dem Server nicht prüfbar; sie sind gesondert belegt beziehungsweise angenommen. A09, A11 und A12: Restore-Probe vom 20.12.2026,
+17:18 bis 17:42, für beide Mandanten bestanden; je 34 Versionen, Sperrprüfung und
+Prüflauf mit 0 Abweichungen; Quelle war die Zweitkopie der Sicherung vom selben Tag.
+A10: Sicherung vom 20.12.2026, 16:57 bis 17:12, erfolgreich; die Zweitkopie enthält sie.
+A13: lokale Probe mit synthetischen Daten bestanden (#1644; Nachweis in
+`docs/abnahme/restore-probe-nachweise.md`). Entscheid Fabian 20.12.2026: genügt für das Go.
+Der Weg auf eine neue VPS ist bis 31.01.2027 zu beschreiben; eine Probe auf einer echten
+neuen VPS folgt bis 31.03.2027. B13-P6: Abruf einer Sicherung nur mit dem Notfall-Stick laut
+Fabian am 20.12.2026 erledigt; nicht durch Claude geprüft.
 
 ## Prüfbarkeit
 
@@ -119,15 +132,13 @@ die Steuer-Mappe auslösen. Den Empfang in der geschützten Mail-Ansicht verifiz
 keine Konfiguration oder Mailinhalte ins Repository übernehmen.
 **Nachweis:** Datum, Ergebnis und Mailweg; keine Werte, Empfänger oder Inhalte.
 
-- [ ] **Prüfschritt A01:** Mail-Versand konfiguriert und Testmail zugestellt.
+- [x] **Prüfschritt A01:** Mail-Versand konfiguriert und Testmail zugestellt.
 - **Prüfmittel:** Interne `/q/metrics`-Ansicht sowie geschützte Empfangsansicht für eine
   kontrollierte Alarmmail oder Steuer-Mappe-Mail.
 - **Erwartetes Ergebnis:** Die Kennzahl meldet «konfiguriert» und die synthetische
   Testmail ist zugestellt. Zugangsdaten, Empfänger und Mailinhalte bleiben geschützt.
-- **Datum:** ____________________  **Ergebnis:** ____________________
-
-**Teilnachweis 18.12.2026:** Auftragsalarm-Testmails für beide Mandanten zugestellt und von
-Fabian bestätigt. Die übrigen Teile von A01 bleiben offen.
+- **Ergebnis:** Bestanden, 20.12.2026: Kennzahl lesend geprüft (Claude); Testmails beider
+  Mandanten am 18.12.2026 zugestellt, Empfang laut Fabian bestätigt.
 
 ### Lesende Docker-Ansichten
 
@@ -243,7 +254,7 @@ Compose-Konfiguration und die ihm übergebenen Grenzen aus; er misst nicht die L
 und belegt keinen Alarm. Ein veraltetes Deploy-Gate oder ein fehlender Alarmnachweis ist
 offen. **Nachweis:** Namen der beiden Alarmarten und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt A05:** Das Ressourcenbudget gegen die freigegebene Konfiguration und die
+- [x] **Prüfschritt A05:** Das Ressourcenbudget gegen die freigegebene Konfiguration und die
   Überwachung nach dem letzten Deploy prüfen. Alarmregeln für einen speicherbedingten
   Container-Abbruch und eine fehlgeschlagene Health-Prüfung einer anderen App kontrollieren.
 - **Prüfmittel:** Budget-Prüfskript, Mess- und Deploy-Protokoll sowie Monitoring- und
@@ -252,11 +263,10 @@ offen. **Nachweis:** Namen der beiden Alarmarten und Anzahl Abweichungen.
 - **Erwartetes Ergebnis:** Das Budget wird eingehalten. Bei einem Speicherabbruch oder
   einer kranken anderen App wird Fabian alarmiert; bis zu seinem Entscheid wird nicht
   weiter deployt.
-- **Datum:** ____________________  **Ergebnis:** ____________________
-
-**Teilnachweis 19.12.2026:** Das Budget wurde eingehalten. Ein Speicherabbruch im
-SFTP-Dienst trat dennoch auf; #1550 behebt ihn, das Ausrollen steht aus. Req 16.18 und
-die übrigen Teile von A05 bleiben offen.
+- **Ergebnis:** Bestanden, 20.12.2026: Budget eingehalten, keine Speicherabbrüche seit dem
+  letzten Start, alle Apps gesund; Alarmregeln vorhanden, Empfang einer Neustart- und einer
+  Ausfallmeldung laut Fabian bestätigt. Die Leistungsmessung 31.6 folgt nach dem Start.
+  #1550 ist seit 19.12.2026 ausgerollt.
 
 ### Datenbankrollen und Secrets
 
@@ -287,7 +297,7 @@ Container-Inspektion oder Umgebungswerte ausgeben. Die Entfernung von Testzugän
 erst beim vorgesehenen Wechsel zu belegen. **Nachweis:** Dienst- und Secret-Namen sowie
 Anzahl verbliebener Testzugänge und Abweichungen.
 
-- [ ] **Prüfschritt A07:** Prüfen, welche Secret-Dateien an welche Dienste übergeben werden und
+- [x] **Prüfschritt A07:** Prüfen, welche Secret-Dateien an welche Dienste übergeben werden und
   ob sie ausschliesslich den Archivdiensten gehören, die sie benötigen. Dabei nur
   Dateinamen und Zuweisungen prüfen, nie Inhalte anzeigen.
 - **Prüfmittel:** Compose- und Secret-Zuweisungen im Infra-Repo; geschützte Ansicht der
@@ -297,7 +307,9 @@ Anzahl verbliebener Testzugänge und Abweichungen.
   anderen Apps geteilt. Produktionszugänge werden nicht mit anderen Apps geteilt; nicht
   mehr benötigte Testbenutzer, Test-API-Tokens und Test-Webseiten-Schlüssel sind entfernt.
   Ausgabe und Nachweis enthalten keine Secret-Werte.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** Bestanden, 20.12.2026: Secret-Zuordnung aller fünf Dienste wie freigegeben,
+  keine Geheimnisse in Umgebungsvariablen, kein Zugriff anderer Apps; Testbenutzer am
+  17.12.2026 als entfernt geprüft.
 
 **Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 6.10, 16.29.
 **Ansicht / Ablauf:** In der geschützten Object-Storage-Verwaltung jeden vorgesehenen
@@ -309,7 +321,7 @@ Ist-Rechte schliessen. Ablauf, Abbruchregeln und Grenzen der ergänzenden Testbu
 [Nachweis der Object-Storage-Sperren](../betrieb/sperren-nachweis.md).
 **Nachweis:** Anzahl geprüfter Mandanten und Abweichungen.
 
-- [ ] **Prüfschritt A08:** Für jeden Mandanten die Bucket-Policy und die Rechte des
+- [x] **Prüfschritt A08:** Für jeden Mandanten die Bucket-Policy und die Rechte des
   Anwendungsschlüssels prüfen. Sicherstellen, dass die Policy das Umgehen einer
   Governance-Sperre ausdrücklich verweigert und dass die Anwendung keinen Bypass-Header
   verwendet. Schlüsselwerte nie auslesen oder dokumentieren.
@@ -319,7 +331,9 @@ Ist-Rechte schliessen. Ablauf, Abbruchregeln und Grenzen der ergänzenden Testbu
 - **Erwartetes Ergebnis:** Die Policy schützt vor dem Umgehen von Governance-Sperren; der
   Anwendungsschlüssel ist nur für den vorgesehenen Archivzugriff berechtigt. Es werden
   weder Schlüsselwerte noch Objektadressen in Nachweise übernommen.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** Durch Entscheid: Policy laut Fabian am 18.12.2026 geprüft und am 20.12.2026
+  lesend bestätigt; Auskunft des Anbieters ausstehend, Restrisiko angenommen bis 31.03.2027
+  (Fabian, 19.12.2026).
 
 ### Restore-Probe und Probe-Schlüssel
 
@@ -332,7 +346,7 @@ einschliesslich Werkzeug-Dienst prüfen. Die Probe nicht aus dieser Prüfliste s
 `docs/betrieb/restore-probe-diagnose.md` benennt den fehlenden freigegebenen isolierten
 Systemweg und die Schranke. **Nachweis:** Dienstnamen und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt A09:** Probe-Compose, Netzzuordnungen und die eng begrenzte sudo-Regel mit
+- [x] **Prüfschritt A09:** Probe-Compose, Netzzuordnungen und die eng begrenzte sudo-Regel mit
   der freigegebenen Konfiguration vergleichen. Die Verwahrung und Berechtigungen des
   privaten Probe-Schlüssels prüfen, ohne den Schlüssel zu lesen. Bei einem Probe-Lauf
   kontrollieren, dass die API während des Wartungsfensters angehalten und anschliessend
@@ -346,7 +360,8 @@ Systemweg und die Schranke. **Nachweis:** Dienstnamen und Anzahl Abweichungen.
   root-lesbar, in keinem Container oder Runner und nicht Teil der Notfallunterlagen. Die
   Probe erhält keine Produktions-Secrets; die API startet nach dem Wartungsfenster wieder
   gesund.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** Bestanden, 20.12.2026: Restore-Probe und lesende Prüfung von Netz,
+  Berechtigungen und sudo-Regeln ohne Abweichung; Probe-Schlüssel laut Fabian nicht Teil der Notfallunterlagen.
 
 ## Sicherung und Notfallvorsorge
 
@@ -373,7 +388,9 @@ starten. In Stufe A ist dies ein Funktionstest, kein Aufbewahrungsnachweis für 
   zur Zweitkopie kann nur anhängen; Ausdünnen erfolgt getrennt und nur nach dem
   freigegebenen Verfahren. Bucket-Zuwächse bleiben von der automatischen Ausdünnung
   ausgenommen.
-- **Ergebnis:** geprüft 19.12.2026, ohne Abweichung
+- **Ergebnis:** Bestanden, 20.12.2026: Sicherung 16:57 bis 17:12 für beide Mandanten,
+  Zweitkopie enthält sie; Artefakte verschlüsselt; Löschen mit dem täglichen Zugang am
+  18.12.2026 abgelehnt.
 
 **Teilnachweis 18.12.2026:** `forget` wurde mit dem täglichen Zugang abgelehnt; der
 Trockenlauf des Ausdünnens bestand; ergänzt durch die vollständige Prüfung vom 19.12.2026.
@@ -388,7 +405,7 @@ der Quellstufe aus `docs/wiederherstellung.md` beachten. Fehlender Lauf oder feh
 Teilnachweis bleibt offen; den bestehenden Dispatch nicht ersatzweise auslösen.
 **Nachweis:** Namen der geprüften Teilprüfungen und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt A11:** Status und Alter des letzten vollständigen Restore-Probelaufs,
+- [x] **Prüfschritt A11:** Status und Alter des letzten vollständigen Restore-Probelaufs,
   Prüflauf-Ergebnis sowie die Alarmierung bei fehlgeschlagenem oder überfälligem Lauf
   prüfen. Sicherstellen, dass der Test in der isolierten Probe-Umgebung mit synthetischen
   Daten erfolgt und die Sperrprüfung Teil des Nachweises ist.
@@ -399,7 +416,10 @@ Teilnachweis bleibt offen; den bestehenden Dispatch nicht ersatzweise auslösen.
   und Sperrfrist gegen das Inventar; die Löschprobe bleibt auf den wegwerfbaren Probe-Bucket
   beschränkt. Sie endet mit einem erfolgreichen Prüflauf. Ergebnisse und Alarme enthalten
   nur IDs und Zähler.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** bestanden, 20.12.2026, 17:18 bis 17:42; beide Mandanten, je 34 Versionen,
+  Sperrprüfung und Prüflauf mit 0 Abweichungen; Quelle: Zweitkopie der Sicherung vom selben Tag.
+  Empfang von Fehlermeldungen früherer Läufe laut Fabian bestätigt; der Alarm für überfällige
+  Läufe ist eingerichtet, aber nicht ausgelöst worden.
 
 ### Integrität des Restore-Index
 
@@ -410,7 +430,7 @@ nachvollziehen; mit der Implementierung und dem freigegebenen Ablauf abgleichen.
 der Nachweis nicht für alle drei Schritte, offen lassen und als Befund behandeln.
 **Nachweis:** Namen der geprüften Schritte und Anzahl Abweichungen.
 
-- [ ] **Prüfschritt A12:** Im freigegebenen Restore-Ablauf prüfen, wie der Index für die
+- [x] **Prüfschritt A12:** Im freigegebenen Restore-Ablauf prüfen, wie der Index für die
   Wiederherstellung aus Export und Inventar aufgebaut, geschützt und vor dem Schreiben
   verwendet wird. Die Prüfung umfasst einen vollständigen Lauf in der isolierten Probe,
   nicht eine Änderung an produktiven Sicherungsdaten.
@@ -419,28 +439,33 @@ der Nachweis nicht für alle drei Schritte, offen lassen und als Befund behandel
 - **Erwartetes Ergebnis:** Der Index beruht auf den geprüften Sicherungsartefakten, ist
   während des Laufs vor unbefugter Änderung geschützt und Abweichungen werden vor dem
   Schreiben erkannt. Falls dies nicht belegt werden kann, den Punkt als Befund melden.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** Bestanden, 20.12.2026: Aufbau des Index aus geprüften Artefakten, Schreibschutz
+  und Abbruch bei Abweichungen durch Code und Tests belegt; vollständiger Lauf ohne Abweichung.
 
 ### Wiederaufbau auf neuer VPS
 
 **Zuständig:** Fabian, Infra. **Anforderung:** Spec 01, 16.3, 16.31.
 **Ansicht / Ablauf:** `docs/wiederherstellung.md` und das geschützte Übungsprotokoll
-öffnen. Vorbereitete Umgebung, vollständigen Neuaufbau, Pipeline-Deploy, Daten- und
-Bucket-Restore, Sperren sowie Zielzeit und Übungsnachweis einzeln abhaken. Die Anleitung
-bezeichnet den vollständigen Neuaufbau derzeit ausdrücklich als offen; daher diesen Punkt
-nicht allein aufgrund der Datenwiederherstellung bestehen lassen.
+öffnen. Die Anleitung und den Übungsnachweis einzeln prüfen. **Entscheid Fabian
+20.12.2026:** Für das Go genügt eine lokale Probe mit synthetischen Daten; die Probe auf
+einer echten neuen VPS folgt bis 31.03.2027. Der Weg auf eine neue VPS ist bis 31.01.2027
+zu beschreiben.
 **Nachweis:** Namen der geprüften Schritte und Anzahl fehlender Nachweise.
 
-- [ ] **Prüfschritt A13:** Die Wiederherstellungsanleitung darauf prüfen, ob sie den
+- [x] **Prüfschritt A13:** Die Wiederherstellungsanleitung darauf prüfen, ob sie den
   Wiederaufbau auf einer neuen VPS, den Deploy ausschliesslich über den freigegebenen
   Workflow und die Wiederherstellung aus Bucket und Zweitkopie beschreibt. Den
-  dokumentierten Zielzeitraum und den letzten Übungsnachweis gegen die Vorgabe prüfen.
+  dokumentierten Zielzeitraum und den Übungsnachweis gegen die Vorgabe prüfen. Für das Go
+  die lokale Probe mit synthetischen Daten nachweisen; die Probe auf einer echten neuen
+  VPS folgt bis 31.03.2027.
 - **Prüfmittel:** `docs/wiederherstellung.md` und geschütztes Restore- beziehungsweise
   Übungsprotokoll; keine Zugangsdaten oder Betriebswerte übernehmen.
 - **Erwartetes Ergebnis:** Die Anleitung deckt den vollständigen Wiederaufbau einschliesslich
   der Sperren ab und weist den festgelegten Zielzeitraum aus. Der Nachweis enthält keine
   Betriebswerte oder echten Dokumentdaten.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** lokale Probe mit synthetischen Daten bestanden, 20.12.2026; Nachweisart:
+  #1644 und `docs/abnahme/restore-probe-nachweise.md`. Entscheid Fabian: genügt für das Go.
+  Weg auf eine neue VPS bis 31.01.2027 beschreiben; Probe auf einer echten neuen VPS bis 31.03.2027.
 
 ### Notfallunterlagen
 
@@ -452,7 +477,7 @@ Die Anleitung ist als Entwurf gekennzeichnet; Freigabe, Verwahrung und Vollstän
 müssen gesondert nachgewiesen sein. Den ausgeschlossenen Probe-Schlüssel gesondert
 kontrollieren. **Nachweis:** Namen der geprüften Kategorien und Anzahl fehlender Kategorien.
 
-- [ ] **Prüfschritt A14:** Die versiegelten Notfallunterlagen ausserhalb des Systems anhand der
+- [x] **Prüfschritt A14:** Die versiegelten Notfallunterlagen ausserhalb des Systems anhand der
   freigegebenen Liste auf Vollständigkeit und Erreichbarkeit prüfen. Keine Zugangsdaten
   öffnen, kopieren oder in ein Protokoll übernehmen. Bestätigen, dass der private
   Probe-Schlüssel nicht darin liegt.
@@ -462,7 +487,8 @@ kontrollieren. **Nachweis:** Namen der geprüften Kategorien und Anzahl fehlende
 - **Erwartetes Ergebnis:** Der vorgesehene Satz ist vollständig, versiegelt und erreichbar;
   Geheimnisse stehen weder im Repository noch im Prüfprotokoll. Der ersetzbare private
   Probe-Schlüssel ist ausgeschlossen.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** Laut Fabian am 20.12.2026 bereitgestellt, versiegelt und versorgt, ohne
+  privaten Probe-Schlüssel; nicht durch Claude geprüft.
 
 ### Realm-Ereignisse für Zugangsdaten-Änderungen
 
@@ -478,42 +504,55 @@ gefunden wurden, obwohl Ereignisse und angeforderte Typen aktiviert sind. Exit-C
 Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
 **Nachweis:** Datum, Ergebnis und Anzahl geprüfter Ereignistypen; keine Ereigniszeilen.
 
-- [ ] **Prüfschritt A15:** Ereignisse für Zugangsdaten-Änderungen im Realm aktiv.
+- [x] **Prüfschritt A15:** Ereignisse für Zugangsdaten-Änderungen im Realm aktiv.
 - **Prüfmittel:** Freigegebener lesender Keycloak-Prüfweg; `deploy/infomaniak/keycloak/ereignisse-auflisten-vorlage.sh`.
 - **Erwartetes Ergebnis:** Realm-Ereignisse sind aktiv und die vorgesehenen Zugangsdaten-Änderungstypen sind aktiviert.
-- **Datum:** ____________________  **Ergebnis:** ____________________
-
-**Betriebsnachweis 19.12.2026:** Claude prüfte lesend: Realm-Ereignisse einschliesslich
-Änderung und Entfernung von Zugangsdaten sind aktiv. Fabians Abnahme bleibt offen.
+- **Ergebnis:** Bestanden, 20.12.2026: Realm-Ereignisse und die vorgesehenen Typen für
+  Zugangsdaten-Änderungen sind aktiv (lesend geprüft, Claude).
 
 ### Ergänzende Prüfpunkte aus B11 und B13
 
 #### Plattform und Deploy (B11)
 
-- [ ] **P-B11-01:** Proxy-, Transport- und Protokollierungskonfiguration mit dem freigegebenen Sollstand vergleichen.
-- [ ] **P-B11-02:** Öffentliche Antworten und Zugangsbeschränkungen für freigegebene und nicht öffentliche Pfade passiv prüfen.
-- [ ] **P-B11-03:** Host- und Containergrundschutz, Zugriffsrechte, Ressourcenüberwachung und Wartungsstand prüfen.
-- [ ] **P-B11-04:** Netzwerkgrenzen der Dienste mit dem freigegebenen Sollstand vergleichen.
-- [ ] **P-B11-05:** Ablage, Berechtigungen, Verschlüsselung und Bereinigung von Geheimnisdateien prüfen; Inhalte nicht öffnen.
-- [ ] **P-B11-06:** Administrationsbereich der Identitätsverwaltung auf Schutz, Rollen, zusätzliche Faktoren und sichere Einbindung prüfen.
-  Teilbefund befristet angenommen (Fabian, 19.12.2026) bis 31.03.2027; übrige Prüfung offen.
+- [x] **P-B11-01:** Proxy-, Transport- und Protokollierungskonfiguration mit dem freigegebenen Sollstand vergleichen.
+  - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung (lesend, Claude); ein tiefer Befund ist bis zum nächsten Wartungsfenster angenommen (Fabian, 20.12.2026).
+- [x] **P-B11-02:** Öffentliche Antworten und Zugangsbeschränkungen für freigegebene und nicht öffentliche Pfade passiv prüfen.
+  - **Ergebnis:** Geprüft 20.12.2026 am Live-Stand: Go-Probe 21/21 und Rauchtest 23/23, nicht öffentliche Pfade gesperrt.
+- [x] **P-B11-03:** Host- und Containergrundschutz, Zugriffsrechte, Ressourcenüberwachung und Wartungsstand prüfen.
+  - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung (lesend, Claude).
+- [x] **P-B11-04:** Netzwerkgrenzen der Dienste mit dem freigegebenen Sollstand vergleichen.
+  - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung; Beobachtung ausgehender Verbindungen aktiv, Durchsetzung frühestens nach 14 Tagen (Entscheid Fabian, 19.12.2026).
+- [x] **P-B11-05:** Ablage, Berechtigungen, Verschlüsselung und Bereinigung von Geheimnisdateien prüfen; Inhalte nicht öffnen.
+  - **Ergebnis:** Ablage, Berechtigungen und Bereinigung geprüft 20.12.2026, ohne Abweichung; Verschlüsselung des Datenträgers nicht belegt, Restrisiko angenommen bis 31.03.2027 (Fabian, 20.12.2026).
+- [x] **P-B11-06:** Administrationsbereich der Identitätsverwaltung auf Schutz, Rollen, zusätzliche Faktoren und sichere Einbindung prüfen.
+  - **Ergebnis:** Bestanden, 20.12.2026: Schutz gegen Durchprobieren im Verwaltungs-Realm mit der Vorlage aus #1648 eingeschaltet und nachgeprüft (Claude, Entscheid Fabian 20.12.2026); Sperren nur vorübergehend. Zweiter Faktor für das Verwaltungskonto befristet angenommen bis 31.03.2027 (Fabian, 19.12.2026).
 - [x] **P-B11-07:** Deploy-Zugang und Protokollumfang gegen den freigegebenen Sollstand prüfen.
   Ergebnis: geprüft 19.12.2026, ohne Abweichung.
-- [ ] **P-B11-08:** Namens- und Zertifikatsverwaltung sowie Ablaufüberwachung mit dem freigegebenen Sollstand abgleichen.
-- [ ] **P-B11-09:** Belegung der Volumes `arbeit`, `ocr_arbeit`, `eingang` und `daten` sowie des gemeinsamen Dateisystems beobachten; Alarm bei mehr als 80 % Belegung und den Alarmweg prüfen. Benannte lokale Volumes erhalten hier keine unbelegten Quoten. Die belegten Arbeitsgrenzen gelten je Vorgang, nicht als Volumenquote: Upload bis 500 MB je Anfrage/50 MB je Datei, Scan bis 200 MiB (`archiv.scan.max-groesse`), Werkzeugdatei bis 1 GiB und insgesamt bis 4 GiB je Auftrag. `daten` wächst mit dem Archivbestand; vor festen Grössenquoten sind Volumenverbrauch und verfügbares Dateisystem zu messen. Bei der Prüfung 35-MP- und 100-Seiten-Läufe berücksichtigen; keine Daten automatisch löschen. Protokolle (Docker-Logs) wachsen auf demselben Dateisystem; Log-Rotation und Schlüssel `ulimits` lässt die Infra-Compose-Policy derzeit nicht zu (Docker-Daemon-Standard der VPS gilt), Prozessgrenzen `pids_limit` setzt die App nur für db, sftp und werkzeuge, bis die Thread-Spitze von api und kc unter Scan-Last gemessen ist.
+- [x] **P-B11-08:** Namens- und Zertifikatsverwaltung sowie Ablaufüberwachung mit dem freigegebenen Sollstand abgleichen.
+  - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung: Namenszuordnung wie vorgesehen, Zertifikate gültig, Ablaufalarm eingerichtet.
+- [x] **P-B11-09:** Belegung der Volumes `arbeit`, `ocr_arbeit`, `eingang` und `daten` sowie des gemeinsamen Dateisystems beobachten; Alarm bei mehr als 80 % Belegung und den Alarmweg prüfen. Benannte lokale Volumes erhalten hier keine unbelegten Quoten. Die belegten Arbeitsgrenzen gelten je Vorgang, nicht als Volumenquote: Upload bis 500 MB je Anfrage/50 MB je Datei, Scan bis 200 MiB (`archiv.scan.max-groesse`), Werkzeugdatei bis 1 GiB und insgesamt bis 4 GiB je Auftrag. `daten` wächst mit dem Archivbestand; vor festen Grössenquoten sind Volumenverbrauch und verfügbares Dateisystem zu messen. Bei der Prüfung 35-MP- und 100-Seiten-Läufe berücksichtigen; keine Daten automatisch löschen. Protokolle (Docker-Logs) wachsen auf demselben Dateisystem; Log-Rotation und Schlüssel `ulimits` lässt die Infra-Compose-Policy derzeit nicht zu (Docker-Daemon-Standard der VPS gilt), Prozessgrenzen `pids_limit` setzt die App nur für db, sftp und werkzeuge, bis die Thread-Spitze von api und kc unter Scan-Last gemessen ist.
+  - **Ergebnis:** Belegung geprüft 20.12.2026, deutlich unter 80 %; Alarmschwelle 80 % im Monitoring aktiv.
 
 #### Sicherung und Wiederherstellung (B13)
 
-- [ ] **B13-P1 (P1):** Trennung des Zweitkopie-Zugangs sowie die zugehörigen Rechte und Alarme prüfen.
-- [ ] **B13-P2 (P2):** Herkunft, Freigabe und Ausführungsberechtigungen des Sicherungsskripts prüfen.
-- [ ] **B13-P3 (P3):** Abgleich von Artefaktart, Mandant und Prüfsumme mit unabhängigen Nachweisen prüfen.
-- [ ] **B13-P4 (P4):** Nach einem Prüflauf und bei Abbruch den definierten Abbau von Arbeitsdaten und Testressourcen kontrollieren.
-- [ ] **B13-P5 (P5):** Zugangsumfang der Probe gegen den freigegebenen Sollstand prüfen.
-  Entscheid vom 03.12.2026, siehe ADR-008.
-- [ ] **B13-P6 (P6):** Unabhängige Nachweisquellen und Wiederherstellbarkeit bei Ausfall der primären Umgebung überprüfen.
-- [ ] **B13-P7 (P7):** Aktivierung der Sicherungsüberwachung sowie Empfang und Vollständigkeit der Alarme prüfen.
-- [ ] **B13-P8 (P8):** Dokumentiertes Vorgehen für Löschungen nach Wiederherstellung und Aufbewahrung prüfen.
-- [ ] **B13-P9 (P9):** Aufbewahrung temporärer Sicherungsartefakte kontrollieren.
+- [x] **B13-P1 (P1):** Trennung des Zweitkopie-Zugangs sowie die zugehörigen Rechte und Alarme prüfen.
+  - **Ergebnis:** Geprüft 18. und 20.12.2026: Löschen mit dem täglichen Zugang abgelehnt, Ausdünnen getrennt, Abholalarme eingerichtet; Schutz des Ausdünn-Zugangs laut Fabian erledigt.
+- [x] **B13-P2 (P2):** Herkunft, Freigabe und Ausführungsberechtigungen des Sicherungsskripts prüfen.
+  - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung: Herkunft aus dem freigegebenen Stand, Berechtigungen wie vorgesehen.
+- [x] **B13-P3 (P3):** Abgleich von Artefaktart, Mandant und Prüfsumme mit unabhängigen Nachweisen prüfen.
+  - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung: Prüfsummen gegen Lauf-Manifest und unabhängigen Spiegel; Zuordnung je Mandant durch die Restore-Probe bestätigt.
+- [x] **B13-P4 (P4):** Nach einem Prüflauf und bei Abbruch den definierten Abbau von Arbeitsdaten und Testressourcen kontrollieren.
+  - **Ergebnis:** Geprüft 17. und 20.12.2026: nach bestandenem und nach gescheitertem Lauf keine Reste.
+- [x] **B13-P5 (P5):** Zugangsumfang der Probe gegen den freigegebenen Sollstand prüfen.
+  - **Ergebnis:** Durch Entscheid: geprüft 20.12.2026; Zugangsumfang gemäss Entscheid Fabian vom 03.12.2026 (ADR-008), Restrisiko dort angenommen.
+- [x] **B13-P6 (P6):** Unabhängige Nachweisquellen und Wiederherstellbarkeit bei Ausfall der primären Umgebung überprüfen.
+  - **Ergebnis:** laut Fabian am 20.12.2026 erledigt; Nachweisart: Abruf einer Sicherung nur mit dem Notfall-Stick. Nicht durch Claude geprüft.
+- [x] **B13-P7 (P7):** Aktivierung der Sicherungsüberwachung sowie Empfang und Vollständigkeit der Alarme prüfen.
+  - **Ergebnis:** Durch Entscheid: Überwachung aktiv (geprüft 20.12.2026), Empfang der Meldungen zu gescheiterten Restore-Proben laut Fabian bestätigt; Sicherungsalarm nicht eigens ausgelöst, Restrisiko angenommen (Fabian, 19.12.2026).
+- [x] **B13-P8 (P8):** Dokumentiertes Vorgehen für Löschungen nach Wiederherstellung und Aufbewahrung prüfen.
+  - **Ergebnis:** Durch Entscheid: Verfahrensentwurf liegt vor (#1291); angenommen bis zur ersten Löschung echter Daten, bis dahin keine Löschung (Fabian, 19.12.2026).
+- [x] **B13-P9 (P9):** Aufbewahrung temporärer Sicherungsartefakte kontrollieren.
+  - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung: keine liegen gebliebenen Arbeitsverzeichnisse, keine unverschlüsselten oder nicht vorgesehenen Dateien im letzten Lauf.
 
 ## Staging
 
@@ -530,7 +569,7 @@ Abbruch und Auswertung. Fehlende Freigabe, fehlender Bericht oder nicht abschlie
 bewertete Meldungen bedeuten offen. **Nachweis:** Anzahl geprüfter Routen und
 aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
 
-- [ ] **Prüfschritt S01:** Die freigegebenen öffentlichen Routen gegen die Konfiguration prüfen
+- [x] **Prüfschritt S01:** Die freigegebenen öffentlichen Routen gegen die Konfiguration prüfen
   und die passive ZAP-Baseline für Staging nach
   `docs/betrieb/zap-baseline-staging.md` im genehmigten Wartungsfenster ausführen.
   Keine Zugangsdaten verwenden und keinen aktiven Scan starten.
@@ -548,9 +587,10 @@ aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
   [Review-Bericht](review-2026-12.md#dynamische-prüfung). Geprüft wurde nur die App-Adresse, unangemeldet.
   Zusätzlich 15 Pfade von App und Anmeldedienst ohne Anmeldung abgefragt: 2 öffentlich wie vorgesehen,
   13 mit 401 oder 404, darunter Admin-Konsole, Detail-Health und Kennzahlen.
-  **Offen:** Vergleich der freigegebenen Routenliste mit der Traefik-Konfiguration und Prüfung der
-  Sicherheitsheader am Anmeldedienst. Das Häkchen bleibt deshalb leer.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+  Der damals noch offene Vergleich der Routenliste und die Prüfung der Sicherheitsheader am
+  Anmeldedienst wurden am 20.12.2026 abgeschlossen.
+- **Ergebnis:** Bestanden, 20.12.2026: Wortlaut der Routen gleich der freigegebenen Liste,
+  Sicherheitsheader am Anmeldedienst vorhanden; passive Baseline vom 16.12.2026 vollständig und bewertet.
 
 ## E-Mail-Eingang
 
@@ -563,14 +603,14 @@ aggregierte ZAP-Zähler; Befunde nur in der oben genannten Kurzform.
 jeweiligen Domain vergleichen. Keine Adresse kopieren. Fehlt ein Nachweis, bleibt der
 Eintrag offen. **Nachweis:** Anzahl Einträge und Anzahl ohne Nachweis.
 
-- [ ] **Prüfschritt E01:** Die Zulassungsliste des E-Mail-Eingangs prüfen und für jede
+- [x] **Prüfschritt E01:** Die Zulassungsliste des E-Mail-Eingangs prüfen und für jede
   eingetragene Adresse belegen, dass ihre Domain dem eigenen Unternehmen gehört.
 - **Prüfmittel:** Geschützte Konfigurationsansicht und geeigneter Nachweis der
   Domainzugehörigkeit. Adressen und Nachweise nicht in dieses Repository übernehmen.
 - **Erwartetes Ergebnis:** Die Liste enthält ausschliesslich Adressen eigener Domains. Der
   Nachweis belegt die Domainzugehörigkeit, nicht die Identität einer Person oder die
   Echtheit einer einzelnen Nachricht.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** Geprüft 20.12.2026: nur eigene Domains, mit einer von Fabian am 19.12.2026 angenommenen Ausnahme.
 
 ### DMARC-Kopf vor Aktivierung
 
@@ -582,7 +622,7 @@ vergleicht ausschliesslich den obersten Kopf mit der Serverkonfiguration und pr�
 Herkunft. Bei fehlendem Herkunftsnachweis `archiv.mail.authserv-id` nicht setzen.
 **Nachweis:** Anzahl geprüfter Testmails und Abweichungen.
 
-- [ ] **Prüfschritt E02:** Vor dem Setzen von `archiv.mail.authserv-id` eine kontrollierte
+- [x] **Prüfschritt E02:** Vor dem Setzen von `archiv.mail.authserv-id` eine kontrollierte
   Testmail anhand ihrer vollständigen Kopfzeilen und der Konfiguration des eigenen
   Mailservers prüfen. Keine Mailinhalte oder Kopfzeilen im Repository festhalten.
 - **Prüfmittel:** Geschützte Ansicht der Testmail und Konfigurationsansicht des eigenen
@@ -592,11 +632,7 @@ Herkunft. Bei fehlendem Herkunftsnachweis `archiv.mail.authserv-id` nicht setzen
   belegt, dass die ID und das Ergebnis vom eigenen Mailserver stammen und nicht aus einem
   tiefer liegenden, mitgelieferten Kopf übernommen werden. Erst danach wird die
   `authserv-id` gesetzt.
-- **Datum:** ____________________  **Ergebnis:** ____________________
-
-**Teilnachweis 18.12.2026:** Spec 02, Aufgabe 38.3, wurde von Fabian abgenommen;
-DMARC ist aktiv. Die dortige Abnahme belegt nicht die hier geforderte Kopf- und
-Herkunftsprüfung; E02 bleibt offen.
+- **Ergebnis:** Bestanden 18.12.2026 (Testmail); Kennung des eigenen Mailservers gesetzt, geprüft 20.12.2026.
 
 ### Anbieterformat und Quarantäne
 
@@ -608,7 +644,7 @@ kontrolliert zustellen und danach Quarantäne und fehlende Erfassung in den gesc
 Ansichten prüfen. Existiert kein freigegebener Testweg, offen lassen; keine produktiven
 Mails verändern. **Nachweis:** Anzahl geprüfter Fälle und Abweichungen.
 
-- [ ] **Prüfschritt E03:** Das tatsächlich verwendete Format des obersten
+- [x] **Prüfschritt E03:** Das tatsächlich verwendete Format des obersten
   `Authentication-Results`-Kopfs mit dem vom Archiv unterstützten Format vergleichen.
   Kontrolliert prüfen, wie der Mail-Eingang auf einen fehlenden, fremden, mehrdeutigen oder
   nicht lesbaren Kopf reagiert.
@@ -617,7 +653,7 @@ Mails verändern. **Nachweis:** Anzahl geprüfter Fälle und Abweichungen.
 - **Erwartetes Ergebnis:** Das Archiv wertet nur das Ergebnis des eigenen Mailservers aus.
   Kann es den Kopf nicht sicher lesen oder fehlt er, wird die Nachricht in Quarantäne
   verschoben und nicht als zugelassen verarbeitet.
-- **Datum:** ____________________  **Ergebnis:** ____________________
+- **Ergebnis:** Bestanden: vier Fehlerfälle durch automatische Tests, echtes Format durch Testmails vom 18.12.2026 belegt.
 
 ### Herkunftsnachweis in `mail_eingang`
 
@@ -628,7 +664,7 @@ einer geschützten Nur-Lese-Ansicht vergleichen. Keine Werte oder vollständigen
 ausgeben. Ohne freigegebenen Testweg oder Vorher-Nachher-Nachweis offen lassen.
 **Nachweis:** Anzahl verglichener Felder und Abweichungen.
 
-- [ ] **Prüfschritt E04:** Bei einer kontrollierten Testmail prüfen, dass der Herkunftsnachweis
+- [x] **Prüfschritt E04:** Bei einer kontrollierten Testmail prüfen, dass der Herkunftsnachweis
   in `mail_eingang` gespeichert wird und bei einer späteren Statusänderung nicht
   überschrieben wird. Nur Vorhandensein und erlaubte Ergebnis-Kategorie prüfen, keine
   Absenderadresse oder vollständigen Kopfzeilen ausgeben.
@@ -638,8 +674,4 @@ ausgeben. Ohne freigegebenen Testweg oder Vorher-Nachher-Nachweis offen lassen.
 - **Erwartetes Ergebnis:** `absender_bestaetigt`, `absender_pruefung_grund`, `authserv_id`
   und `dmarc_ergebnis` sind vorhanden und diese Prüfdaten bleiben unverändert. Logs und
   Nachweise enthalten keine Absender, Betreffzeilen oder Inhalte.
-- **Datum:** ____________________  **Ergebnis:** ____________________
-
-**Teilnachweis 18.12.2026:** Nach Spec 02, Aufgabe 38.3, wurde je Mandant eine
-synthetische Testmail archiviert. Ein Vorher-Nachher-Vergleich der hier geforderten
-Prüfdaten ist dadurch nicht belegt; E04 bleibt offen.
+- **Ergebnis:** Bestanden 20.12.2026: Prüfdaten gespeichert, Änderungsschutz in beiden Mandanten aktiv und durch Test belegt; kein Vorher-Nachher-Vergleich an einer echten Mail.

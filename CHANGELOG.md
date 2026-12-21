@@ -2,7 +2,7 @@
 
 ## 1.0.0
 
-Version 1.0.0 ist vorbereitet; die Freigabe und der Einsatz im Betrieb stehen noch aus.
+Version 1.0.0 ist der erste Stand für echte Belege (Go am 21.12.2026).
 Der verfügbare Umfang hängt von den eingerichteten Funktionen und Berechtigungen ab.
 
 ### Dokumente erfassen und archivieren
@@ -11,6 +11,7 @@ Der verfügbare Umfang hängt von den eingerichteten Funktionen und Berechtigung
 - Eingangskorb und Vorschläge für Dokumentart und Metadaten prüfen und bestätigen.
 - Dokumente mit Metadaten, Prüfsummen und Versionen ablegen; mögliche Dubletten
   erkennen und von einer berechtigten Person beurteilen lassen.
+- Scans vom Smartphone als PDF (reine Bildseiten) werden angenommen; die Pixelgrenze bleibt bestehen.
 - Bei vorübergehend unzureichendem Speicherplatz wird ein Upload nicht angenommen;
   die Hilfe erklärt, wie danach vorzugehen ist.
 

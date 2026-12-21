@@ -32,7 +32,7 @@ if [[ -z ${ARCHIV_PASSKEY_RP_ID:-} && ${ARCHIV_BASIS_URL:-} == https://* ]]; the
 fi
 
 # Befehlsersetzung entfernt den abschliessenden Zeilenumbruch; die Zuweisung gilt nur für diesen einen Aufruf.
-if ! KC_CLI_PASSWORD=$(< "$datei") "$kcadm" config credentials --server "$server" --realm master --user "$benutzer" >/dev/null; then
+if ! KC_CLI_PASSWORD=$(< "$datei") "$kcadm" config credentials --server "$server" --realm master --user "$benutzer" >/dev/null 2>&1; then
   echo "Die Anmeldung von kcadm am Realm master ist fehlgeschlagen (Server, Benutzer und Secret-Datei prüfen)." >&2
   exit 1
 fi

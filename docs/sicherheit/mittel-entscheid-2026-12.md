@@ -13,7 +13,7 @@ Stand: `origin/main` `7d90ea7d6`; spätere Nachprüfungen und Entscheide sind na
 | SR-B5-Z1 | Isolation der Datei-Werkzeuge im Worker | Nachgeprüft: Hauptbefund SR-B5-01, #1111 |
 | SR-B5-Z2 | Grenzen des Anfragekörpers | Nachgeprüft am 15.12.2026: PR #1219; Aufgabe 46.23 |
 | SR-B8-02 | Integritätsprüfung der Protokolle | Nachgeprüft: #1034, Ergänzung #1095 |
-| SR-B8-03 | Vollständigkeitsabgleich des Bestands | Nachgeprüft am 15.12.2026: #1115, #1162, #1218, #1416; VPS nach nächstem Deploy |
+| SR-B8-03 | Vollständigkeitsabgleich des Bestands | Nachgeprüft am 15.12.2026: #1115, #1162, #1218, #1416 |
 | SR-B8-Z1 | Rollenberechtigungen im Regelbetrieb | Behoben: Hauptbefund SR-B8-01, #1110 |
 | SR-B9-01 | Zwischenspeicherung von Antworten im Browser | Nachgeprüft: #1136 |
 | SR-B9-02 | Offline-Warteschlange nach dem Abmelden | Nachgeprüft: #1102 |
