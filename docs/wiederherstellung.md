@@ -628,11 +628,14 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
 
    **Werkzeug (31.17, Prüfschritt):** Der lokale Befehl
    `archiv sicherung register-abgleichen <pruefordner> <lauf-id> <spaeterer-lauf-id>` prüft die
-   Laufdateien und Manifeste und gleicht die Artefakte des ausgewählten Laufs mit dem Registerexport
-   sowie einer späteren, manifestbestätigten Datenbank-Sicherung ab. Der Prüfordner enthält `index`,
+   Laufdateien und Manifeste und gleicht die Artefakte des ausgewählten Laufs mit dem Registerexport ab.
+   Vom späteren Lauf prüft er nur, dass dessen Datenbank-Sicherung im Register und in genau einem
+   Manifest je Mandant steht. Dass `register.tsv` aus genau diesem Dump stammt, belegt der Befehl nicht:
+   `register.tsv` ist unsigniert und muss nach dem freigegebenen Verfahren aus dem isoliert
+   eingespielten Dump erzeugt werden. Der Prüfordner enthält `index`,
    `register.tsv`, `laeufe/<lauf-id>/` für beide IDs und die vollständigen Manifestketten unter
    `manifeste/<mandant>/`; Format und JSON-Ausgabe sind im Entwurf zu Spec 01 beschrieben. Der Befehl
-   verweigert die Ausführung ausserhalb der isolierten Prüfumgebung, nutzt ausschliesslich lokale
+   verweigert die Ausführung ausserhalb von Stufe P (Konfigurationsprüfung, kein Nachweis der Abschottung), nutzt ausschliesslich lokale
    Dateien, schreibt keine Dateien und gibt keine Hashwerte aus. Nur Exit `0` bestätigt den Abgleich;
    jeder andere Exit bedeutet Stopp. Der Werkzeugpfad ist mit synthetischen Daten geprüft; die unabhängige
    Bereitstellung des späteren Dumps bleibt bis zum Nachweis offen. Ohne diesen Nachweis oder eine

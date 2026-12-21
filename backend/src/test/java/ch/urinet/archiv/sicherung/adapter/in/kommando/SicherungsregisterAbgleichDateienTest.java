@@ -9,6 +9,8 @@ import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
 import ch.urinet.archiv.protokoll.domain.Pruefdaten;
 import ch.urinet.archiv.protokoll.domain.Sha256;
 import ch.urinet.archiv.protokoll.domain.Stempel;
+import ch.urinet.archiv.protokoll.domain.Vorher;
+import ch.urinet.archiv.protokoll.domain.ZeitstempelVerweis;
 import ch.urinet.archiv.sicherung.application.SicherungsregisterAbgleich.Status;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -56,6 +58,25 @@ class SicherungsregisterAbgleichDateienTest {
                 .contains("\"status\":\"UEBEREINSTIMMUNG\"", "\"laeufe\":2", "\"geprueft\":6")
                 .doesNotContain("sha256", "hash");
         assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
+    }
+
+    @Test
+    void gleichtMehrtaegigeManifestketteAbUndWeistGebrocheneKetteZurueck(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var kommando = kommando(schluessel, true, "P");
+        var ausgabe = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of("register-abgleichen",
+                pruefordnerAnlegen(temp.resolve("ganz"), schluessel, 3, false).toString(),
+                "lauf-auswahl", "lauf-spaeter"), stream(ausgabe), stream(new ByteArrayOutputStream()));
+        assertThat(exit).isZero();
+        assertThat(ausgabe.toString(StandardCharsets.UTF_8)).contains("\"status\":\"UEBEREINSTIMMUNG\"");
+
+        int gebrochen = kommando.ausfuehren(List.of("register-abgleichen",
+                pruefordnerAnlegen(temp.resolve("gebrochen"), schluessel, 3, true).toString(),
+                "lauf-auswahl", "lauf-spaeter"), stream(new ByteArrayOutputStream()),
+                stream(new ByteArrayOutputStream()));
+        assertThat(gebrochen).isEqualTo(Status.MANIFEST_UNGUELTIG.exitCode());
     }
 
     @Test
@@ -143,7 +164,11 @@ class SicherungsregisterAbgleichDateienTest {
     }
 
     private Path pruefordnerAnlegen(Path temp, KeyPair schluessel) throws Exception {
-        Path wurzel = Files.createDirectory(temp.resolve("pruefordner"));
+        return pruefordnerAnlegen(temp, schluessel, 1, false);
+    }
+
+    private Path pruefordnerAnlegen(Path temp, KeyPair schluessel, int tage, boolean kettenbruch) throws Exception {
+        Path wurzel = Files.createDirectories(temp.resolve("pruefordner"));
         Path laeufe = Files.createDirectory(wurzel.resolve("laeufe"));
         Path manifeste = Files.createDirectory(wurzel.resolve("manifeste"));
         Path mandant = Files.createDirectory(manifeste.resolve(MANDANT.wert()));
@@ -187,7 +212,7 @@ class SicherungsregisterAbgleichDateienTest {
         register.add("db\t-\t" + sourceDbHash + "\t" + ERSTELLT.plusSeconds(60));
         Files.writeString(wurzel.resolve(SicherungsregisterAbgleichDateien.REGISTER),
                 String.join("\n", register) + "\n");
-        manifestAnlegen(mandant, targetHashes, sourceDbHash, schluessel);
+        manifestKetteAnlegen(mandant, targetHashes, sourceDbHash, schluessel, tage, kettenbruch);
         return wurzel;
     }
 
@@ -208,20 +233,39 @@ class SicherungsregisterAbgleichDateienTest {
         Files.writeString(ordner.resolve(SicherungsregisterAbgleichDateien.SUMMEN), String.join("\n", summen) + "\n");
     }
 
-    private void manifestAnlegen(Path mandant, List<String> hashes, String sourceDbHash,
-                                 KeyPair schluessel) throws Exception {
-        List<String> sicherungen = new ArrayList<>(hashes);
-        sicherungen.add(sourceDbHash);
-        ManifestInhalt inhalt = new ManifestInhalt(MANDANT.wert(), DATUM, null, BIS, null, null,
-                List.of(), new TreeMap<>(), sicherungen);
-        byte[] manifest = inhalt.kanonisch();
-        byte[] signatur = ManifestSignatur.signieren(schluessel.getPrivate(), manifest);
-        Path dateipraefix = mandant.resolve(DATUM.toString());
-        Files.write(dateipraefix.resolveSibling(dateipraefix.getFileName() + ".json"), manifest);
-        Files.write(dateipraefix.resolveSibling(dateipraefix.getFileName() + ".sig"), signatur);
-        Files.write(dateipraefix.resolveSibling(dateipraefix.getFileName() + ".test.tsr"), bytes("tsr"));
-        Files.write(dateipraefix.resolveSibling(dateipraefix.getFileName() + ".test.kette.pem"), bytes("chain"));
-        Files.write(dateipraefix.resolveSibling(dateipraefix.getFileName() + ".test.ocsp.der"), bytes("ocsp"));
+    private void manifestKetteAnlegen(Path mandant, List<String> hashes, String sourceDbHash, KeyPair schluessel,
+                                      int tage, boolean kettenbruch) throws Exception {
+        byte[] vorherManifest = null;
+        byte[] vorherSignatur = null;
+        byte[][] vorherNachweise = null;
+        for (int i = tage - 1; i >= 0; i--) {
+            LocalDate datum = DATUM.minusDays(i);
+            List<String> sicherungen = new ArrayList<>();
+            if (i == 0) {
+                sicherungen.addAll(hashes);
+                sicherungen.add(sourceDbHash);
+            }
+            Instant von = vorherManifest == null ? null : ManifestFenster.bis(datum.minusDays(1));
+            String vorherSha = vorherManifest == null ? null
+                    : Sha256.hexVon(i == 0 && kettenbruch ? bytes("fremd") : vorherManifest);
+            Vorher vorher = vorherManifest == null ? null : new Vorher(Sha256.hexVon(vorherSignatur),
+                    List.of(new ZeitstempelVerweis("test", Sha256.hexVon(vorherNachweise[0]),
+                            List.of(Sha256.hexVon(vorherNachweise[1]), Sha256.hexVon(vorherNachweise[2])))));
+            ManifestInhalt inhalt = new ManifestInhalt(MANDANT.wert(), datum, von, ManifestFenster.bis(datum),
+                    vorherSha, vorher, List.of(), new TreeMap<>(), sicherungen);
+            byte[] manifest = inhalt.kanonisch();
+            byte[] signatur = ManifestSignatur.signieren(schluessel.getPrivate(), manifest);
+            byte[][] nachweise = {bytes("tsr-" + datum), bytes("chain-" + datum), bytes("ocsp-" + datum)};
+            String praefix = datum.toString();
+            Files.write(mandant.resolve(praefix + ".json"), manifest);
+            Files.write(mandant.resolve(praefix + ".sig"), signatur);
+            Files.write(mandant.resolve(praefix + ".test.tsr"), nachweise[0]);
+            Files.write(mandant.resolve(praefix + ".test.kette.pem"), nachweise[1]);
+            Files.write(mandant.resolve(praefix + ".test.ocsp.der"), nachweise[2]);
+            vorherManifest = manifest;
+            vorherSignatur = signatur;
+            vorherNachweise = nachweise;
+        }
     }
 
     private static String hash(String inhalt) {

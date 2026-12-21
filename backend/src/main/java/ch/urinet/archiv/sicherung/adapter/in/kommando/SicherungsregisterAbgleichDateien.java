@@ -397,7 +397,8 @@ public class SicherungsregisterAbgleichDateien {
                     Set<String> erwartet = new HashSet<>(Set.of(jsonDatei.datum() + "." + MANIFEST_JSON,
                             jsonDatei.datum() + "." + MANIFEST_SIG));
                     nachweise.keySet().forEach(n -> erwartet.add(jsonDatei.datum() + "." + n));
-                    Set<String> vorhanden = liste.stream().map(t -> t.datum() + "." + t.teil())
+                    Set<String> vorhanden = liste.stream().filter(t -> t.datum().equals(jsonDatei.datum()))
+                            .map(t -> t.datum() + "." + t.teil())
                             .collect(java.util.stream.Collectors.toSet());
                     if (!erwartet.equals(vorhanden)) {
                         throw new Fehler(Status.MANIFEST_UNGUELTIG);

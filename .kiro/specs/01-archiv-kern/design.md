@@ -1514,7 +1514,7 @@ prüft den Datenbank-Dump des späteren Laufs separat als unabhängige Register-
 Überzählige oder fehlende Chiffrate in einem der beiden verwendeten Läufe stoppen den Abgleich.
 Für globale Arten muss die Registerzeit in jedem Manifestfenster liegen, in dem ihr Hash vorkommt.
 
-Der Prozess erzwingt Stufe P und setzt vor dem Start Datasource, Hibernate, Liquibase und Scheduler
+Der Prozess verlangt Stufe P (sonst Exit `16`) und setzt vor dem Start Datasource, Hibernate, Liquibase und Scheduler
 aus; HTTP ist im Kommandomodus deaktiviert. Der Adapter liest ausschliesslich lokale Dateien und hat
 keine Datenbank- oder Ablageaufrufe. Er schreibt keine Dateien und entschlüsselt keine Chiffrate.
 stdout enthält ein JSON-Ergebnis mit Status, Zählern und gegebenenfalls Art, Mandant und
@@ -1524,7 +1524,9 @@ Exit `0` bedeutet Übereinstimmung; `2` falscher Aufruf und `3` technischer Fehl
 bestehenden `ArchivMain`-Codes. Die fachlichen Codes `10`–`18` sind neu und kollidieren nicht:
 `10` fehlt, `11` mehrdeutig, `12` unpassend, `13` verändert, `14` ungültiger Index,
 `15` überzählig, `16` keine isolierte Prüfumgebung, `17` ungültiges Manifest und `18` ungültiger
-Nachweis. Der Kommando- und Adapterpfad ist mit synthetischen Daten getestet; 31.17 bleibt offen,
+Nachweis. «Isoliert» heisst hier Stufe P mit abgeschalteter Datasource, nicht nachgewiesene
+Abschottung der Umgebung. Der Kommando- und Adapterpfad ist mit synthetischen Daten getestet, auch
+mit mehrtägigen und gebrochenen Manifestketten; 31.17 bleibt offen,
 bis auch die vollständige Freigabe und unabhängige Bereitstellung des späteren Dumps belegt sind.
 
 ### Frontend
