@@ -626,11 +626,23 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
       festhalten; Prüfdatenbank und Klartext nach dem freigegebenen Verfahren sichern oder
       beseitigen. Erst danach den gewählten Lauf nach Schritt 4 entschlüsseln.
 
-   **Werkzeuglücke:** Ein freigegebener, geprüfter Einstieg zum isolierten Bereitstellen des späteren
-   Dumps und zum vollständigen Registervergleich fehlt (Vorschlag 31.17). Die vorhandenen Einzelbefehle
-   und der Abgleichskern `SicherungsregisterAbgleich` belegen diesen Gesamtweg nicht; der Kern ist
-   kein aufrufbares Restore-Werkzeug. Ohne den Einstieg oder unabhängige Manifestquelle nicht fortfahren.
-   Ein «neuester» Snapshot ohne Manifest- und Registernachweis wird nicht eingespielt.
+   **Werkzeug (31.17, Prüfschritt):** Der lokale Befehl
+   `archiv sicherung register-abgleichen <pruefordner> <lauf-id> <spaeterer-lauf-id>` prüft die
+   Laufdateien und Manifeste und gleicht die Artefakte des ausgewählten Laufs mit dem Registerexport ab.
+   Vom späteren Lauf prüft er nur, dass dessen Datenbank-Sicherung im Register und in genau einem
+   Manifest je Mandant steht. Dass `register.tsv` aus genau diesem Dump stammt, belegt der Befehl nicht:
+   `register.tsv` ist unsigniert und muss nach dem freigegebenen Verfahren aus dem isoliert
+   eingespielten Dump erzeugt werden. Der Prüfordner enthält `index`,
+   `register.tsv`, `laeufe/<lauf-id>/` für beide IDs und die vollständigen Manifestketten unter
+   `manifeste/<mandant>/`; Format und JSON-Ausgabe sind im Entwurf zu Spec 01 beschrieben. Der Befehl
+   verweigert die Ausführung ausserhalb von Stufe P (Konfigurationsprüfung, kein Nachweis der Abschottung), nutzt ausschliesslich lokale
+   Dateien, schreibt keine Dateien und gibt keine Hashwerte aus. Nur Exit `0` bestätigt den Abgleich;
+   jeder andere Exit bedeutet Stopp. Der Werkzeugpfad ist mit synthetischen Daten geprüft; die unabhängige
+   Bereitstellung des späteren Dumps bleibt bis zum Nachweis offen. Ohne diesen Nachweis oder eine
+   gültige Manifestquelle nicht fortfahren.
+   Exit `2` bezeichnet einen falschen Aufruf, `3` einen technischen Fehler. Fachliche Stopps:
+   `10` fehlt, `11` mehrdeutig, `12` unpassend, `13` verändert, `14` ungültiger Index,
+   `15` überzählig, `16` keine isolierte Prüfumgebung, `17` ungültiges Manifest, `18` ungültiger Nachweis.
 4. **Prüfsummen prüfen und Artefakte entschlüsseln.** Das Laufverzeichnis des ausgewählten Laufs muss `FERTIG`,
    `LAUF-MANIFEST` und `SHA256SUMS` enthalten. Das `LAUF-MANIFEST` nennt keine Dateinamen und steht selbst nicht in
    `SHA256SUMS`; deshalb wird jede dort aufgeführte SHA-256 über die `SHA256SUMS`-Datei des Laufs, der das
