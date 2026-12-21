@@ -187,7 +187,9 @@ class VerarbeitungResilienzTest {
             assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
             assertThat(hilfe.dokument(MANDANT, id)).containsEntry("status", "FEHLER");
             assertThat((String) hilfe.dokument(MANDANT, id).get("fehler"))
-                    .contains("Texterkennung", "Original ist unverändert", "andere Fassung")
+                    .contains("Texterkennung", "Original ist unverändert",
+                            "Eine andere Fassung des Dokuments verwenden", "das Dokument verwerfen")
+                    .doesNotContain("Sie")
                     .doesNotContain("Pixelgrenze", "Ressourcengrenze", "3 Versuchen");
         }
         assertThat(aufrufe).hasValue(4);

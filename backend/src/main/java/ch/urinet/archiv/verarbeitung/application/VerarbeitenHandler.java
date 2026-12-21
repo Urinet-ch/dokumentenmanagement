@@ -190,7 +190,7 @@ public class VerarbeitenHandler implements AuftragHandler {
 
     static String texterkennungFehlertext(AuftragFehler fehler) {
         return "Die Texterkennung konnte nicht abgeschlossen werden. Das Original ist unverändert. "
-                + "Bitte verwenden Sie eine andere Fassung des Dokuments oder verwerfen Sie es (Fehler-ID "
+                + "Eine andere Fassung des Dokuments verwenden oder das Dokument verwerfen (Fehler-ID "
                 + fehler.fehlerId() + ").";
     }
 

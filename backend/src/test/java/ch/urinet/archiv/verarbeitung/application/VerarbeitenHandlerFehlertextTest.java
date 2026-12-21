@@ -10,7 +10,9 @@ class VerarbeitenHandlerFehlertextTest {
     @Test
     void texterkennungErklaertFehlerOhneFalscheGrenze() {
         String text = VerarbeitenHandler.texterkennungFehlertext(AuftragFehler.neu("ocr_texterkennung"));
-        assertThat(text).contains("Texterkennung", "Original ist unverändert", "andere Fassung", "Fehler-ID")
+        assertThat(text).contains("Texterkennung", "Original ist unverändert",
+                        "Eine andere Fassung des Dokuments verwenden", "das Dokument verwerfen", "Fehler-ID")
+                .doesNotContain("Sie")
                 .doesNotContain("Pixelgrenze", "Ressourcengrenze", "3 Versuchen");
     }
 
