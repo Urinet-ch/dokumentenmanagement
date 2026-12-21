@@ -628,8 +628,9 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
 
    **Werkzeuglücke:** Ein freigegebener, geprüfter Einstieg zum isolierten Bereitstellen des späteren
    Dumps und zum vollständigen Registervergleich fehlt (Vorschlag 31.17). Die vorhandenen Einzelbefehle
-   belegen diesen Gesamtweg nicht. Ohne diesen Einstieg oder unabhängige Manifestquelle nicht
-   fortfahren. Ein «neuester» Snapshot ohne Manifest- und Registernachweis wird nicht eingespielt.
+   und der Abgleichskern `SicherungsregisterAbgleich` belegen diesen Gesamtweg nicht; der Kern ist
+   kein aufrufbares Restore-Werkzeug. Ohne den Einstieg oder unabhängige Manifestquelle nicht fortfahren.
+   Ein «neuester» Snapshot ohne Manifest- und Registernachweis wird nicht eingespielt.
 4. **Prüfsummen prüfen und Artefakte entschlüsseln.** Das Laufverzeichnis des ausgewählten Laufs muss `FERTIG`,
    `LAUF-MANIFEST` und `SHA256SUMS` enthalten. Das `LAUF-MANIFEST` nennt keine Dateinamen und steht selbst nicht in
    `SHA256SUMS`; deshalb wird jede dort aufgeführte SHA-256 über die `SHA256SUMS`-Datei des Laufs, der das

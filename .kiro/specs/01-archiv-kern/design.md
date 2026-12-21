@@ -1446,6 +1446,21 @@ Chat (Req 10.2, 10.7; entschieden von Fabian am 14.11.2026, folgt mit Spec 02, 7
       - Ein erst nach dem Manifest-Lauf sichtbarer Protokolleintrag mit Zeitstempel im festgehaltenen Fenster führt beim monatlichen Prüflauf zu `MANIFEST_EINTRAG_FEHLT`. `features/verarbeitung/prueflauf.feature` prüft diesen Fall und die Gegenprobe ohne späte Zeile (KBB506FIX); eine Aussage zur Zuordnung in späteren Manifest-Fenstern ist damit nicht belegt.
 
 ### Sicherung und Wiederherstellung (Req 16.2, 16.3, 16.8, P4)
+#### Getrennter Sicherungsregister-Abgleich (31.17, Teilstand)
+Der Abgleichskern nimmt einen mit `RestoreIndex.lesen` geprüften vollständigen Artefaktindex sowie
+getrennt bereitgestellte Chiffrat-, Register- und Tagesmanifestnachweise entgegen. Er gleicht globale
+Arten, Inventare und jede lückenlose Bucket-Kettenposition nach Hash, Art, Mandant und Registerzeit
+gegen ein passendes Manifestfenster ab. Fehlende, mehrdeutige, unpassende und veränderte Nachweise
+haben getrennte Ergebnis- und Exit-Codes; Ergebnisse enthalten keine Hashwerte. Der Kern verändert
+keine Quelle und erhält keine Produktionsrechte.
+
+Der Kern prüft selbst weder die Herkunft seiner Eingaben noch Signaturen, Zeitstempel oder die
+Unabhängigkeit der Manifestquelle. Für den noch ausstehenden freigegebenen Einstieg sind
+`archiv manifest pruefen --ohne-datenbank`, die Prüfung der Laufdateien, die unabhängige
+Manifestbestätigung des späteren Dumps, eine ausschliesslich isolierte Prüfdatenbank und deren
+Bereinigung zu verbinden und mit synthetischen Daten durchgehend nachzuweisen. Das Ergebnis des Kerns
+allein ist keine Restore-Freigabe; 31.17 bleibt offen.
+
 Entscheide 4.9-E2 bis 4.9-E5 aus Aufgabe 4.9: vorgeschlagen 12.11.2026, entschieden mit dem Merge von PR #86 (ADR-008, Nachtrag 12.11.2026).
 - Ergänzung 17.12.2026: Für den Restore ist das Inventar des ausgewählten Laufs massgeblich. Eine Version aus einem älteren Strom, die dort fehlt, wird nicht geschrieben oder gesperrt und erhöht `seitherGeloescht` einmal je Schlüssel-/Versions-ID. `fehlendInKette` bleibt ein Fehler; `ueberzaehlig` bleibt ebenfalls ein Fehler für nicht inventarisierte Versionen im letzten Strom (gleiche Lauf-ID wie das Inventar). Inventar und letzter Strom werden nacheinander gelesen; ein Unterschied darin kann eine nach der Inventaraufnahme entstandene Version anzeigen und wird bewusst nicht stillschweigend übergangen. Prüfsummen und Format werden für alle Frames weiterhin geprüft. Das Restore-JSON und der von der Restore-Probe weitergereichte Bericht enthalten zusätzlich `seitherGeloescht`; `ueberzaehlig` und die bestehenden Zähler bleiben erhalten.
 - Ergänzung KBRESTOREZAEHLER: `seitherGeloeschtArchiv` zählt als Teilmenge die Versionen unter `archiv/` und `manifest/`. Bei einem Wert über null warnt das Kommando mit Anzahl und Mandant, ohne Objektschlüssel und ohne Änderung des Exit-Codes. Ein Bucketwechsel oder eine abgelaufene Aufbewahrung kann dies erklären; Bestand und Sperren sind gegen die wiederhergestellte Datenbank abzugleichen (in der Restore-Probe mit `sperren-pruefen`) und Abweichungen vor der Freigabe zu klären.
