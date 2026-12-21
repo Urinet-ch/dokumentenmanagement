@@ -235,8 +235,8 @@ Bis das Verfahren steht, werden weder Dokumente noch Mandanten gelöscht.
 ### Nach dem Go
 
 - [ ] **Verfahrensbeschreibung:** Treuhänder liest die vom Inhaber freigegebene Fassung bis 31.01.2027 gegen.
-- [ ] **Scan-Eingang:** Probestapel 29.10 erfolgreich auswerten, bevor echte Belege gescannt werden. Der
-  SFTP-Dienst läuft weiter; die Einschränkung ist organisatorisch.
+- [ ] **Scan-Eingang:** Probestapel 29.10 erfolgreich auswerten und Messung 31.6 am 27.12.2026 abschliessen,
+  bevor echte Belege gescannt werden. Der SFTP-Dienst läuft weiter; die Einschränkung ist organisatorisch.
 - [ ] **Req 16.16, 16.26 – Leistungsziele:** Messung 31.6 bleibt geschuldet, darf nach dem Start erfolgen
   (Entscheid Fabian 11.12.2026); Termin 27.12.2026, vor Öffnung des Scan-Eingangs. Ein verfehltes Ziel ist Fabian
   als Entscheid vorzulegen. Beleg: Messbericht; [Messvorbereitung Stufe B](./leistungsmessung-stufe-b.md).

@@ -709,7 +709,7 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
 
 - [x] 31.7 Wechsel: Testdaten bereinigen und Stufe B starten [Fabian] [Infra]
   - Entscheid Fabian 19.12.2026: Der Probestapel 29.10 ist nicht Voraussetzung des Starts mit Upload und Mail,
-    sondern des späteren Scan-Eingangs.
+    sondern des späteren Scan-Eingangs; Scan erst nach dem Probestapel und der Messung 31.6 am 27.12.2026.
   - **Entscheid Fabian 16.12.2026:** Ein letzter Stufe-A-Deploy entfällt. Auf die laufende Stufe A folgt nach Schreibstopp und Bereinigung direkt der Stufe-B-Deploy. Bei dessen Fehlschlag bleiben die Eingänge geschlossen; Korrektur per PR und erneutem Deploy, kein Rückbau auf A. Die in 31.4 und 31.5 ausdrücklich verschobenen Nachweise sowie die Bedingungen der Abnahme 44.7 sind erst vor den ersten echten Belegen (31.8) erforderlich; die übrigen Wechselvoraussetzungen bleiben bestehen.
   - Geplant 17.12.2026, nach dem synthetischen Probelauf auf Stufe A (Spec 09, 29.10); Schreibstopp am 16.12.2026. Am 17.12. zuerst den letzten Stufe-A-Deploy ausführen, ohne Schreibzugriff wieder zu öffnen; Testbestand erst nach Ablauf sämtlicher Objektsperren und frühestens 24 Stunden seit dem letzten Upload vollständig löschen, danach am selben Tag den Stufe-B-Deploy ausführen. Die Datumsangaben allein belegen die 24 Stunden nicht; falls Frist oder Sperren noch nicht abgelaufen sind, Löschung und Stufe-B-Deploy verschieben. Kein Bypass und keine verkürzte Sperre.
   - Sämtliche Stufe-A-Testdaten verwerfen: Test-Buckets `urinet-archiv-a-<code>` (auch `manifest/` mit Sperre P1D) mit dem App-Schlüssel ohne Bypass-Header vollständig leeren und löschen (ohne Inhaber-Zugang, entschieden von Fabian am 09.11.2026); Archiv- und Keycloak-Datenbank leer neu nach dem Weg aus 31.2 (damit sind auch die Testbenutzer in Keycloak weg); Testschlüsselpaar nach 16.19 verwerfen; Zugangsdaten, Daten- und Manifest-Schlüssel bleiben (entschieden von Fabian am 28.11.2026); prüfen und im Wechselprotokoll festhalten, dass keine Testbenutzer, Test-API-Tokens und Test-Webseiten-Schlüssel übrig sind (16.29). Das Ressourceninventar bleibt für Zielabgleich und sichere Bereinigung. Entscheid Fabian 21.12.2026: je zwei bekannte Testbelege pro Mandant bleiben als gekennzeichnete Testbelege. Bestätigen, dass Stufe A nur synthetische oder anonymisierte Daten enthielt (16.15).
@@ -723,7 +723,8 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
 - [x] 31.8 Go/No-go vor dem ersten echten Beleg [Fabian] [QA]
   - Entscheid Fabian 19.12.2026: Der Inhaber gibt die aktuelle Verfahrensbeschreibung vor dem Go frei;
     das Gegenlesen des Treuhänders folgt nach dem Go bis 31.01.2027. Upload und Mail sind ab dem Go zulässig,
-    Scan erst nach erfolgreich ausgewertetem Probestapel 29.10; SFTP läuft weiter (organisatorische Regel).
+    Scan erst nach erfolgreich ausgewertetem Probestapel 29.10 und der Messung 31.6 am 27.12.2026; SFTP läuft
+    weiter (organisatorische Regel).
   - **Entscheid Fabian 16.12.2026:** Die verschobenen Nachweise aus 31.4, 31.5 und 44.7 sind vor diesem Go zu erbringen, nicht erlassen.
   - Go durch Fabian am 21.12.2026; Ergebnis im Wechselprotokoll und in `docs/betrieb/start-echtbelege.md`. Noch offene Teilaufgaben zu 31.4 stehen dort und in 31.11, 31.14 und 31.15.
   - _Anforderungen: 16.17_
