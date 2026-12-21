@@ -7,8 +7,17 @@ import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import ch.urinet.archiv.verarbeitung.domain.OcrQuelle;
 import ch.urinet.archiv.verarbeitung.domain.PdfaFehlt;
 import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.io.MemoryUsageSetting;
+import org.apache.pdfbox.pdfparser.PDFStreamParser;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.jboss.logging.Logger;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -55,11 +64,14 @@ public class OcrMyPdfAdapter implements OcrPort {
     static final int OCRMYPDF_TEXT_VORHANDEN = 6;
     static final int OCRMYPDF_VERSCHLUESSELT = 8;
     static final int OCRMYPDF_PDFA_GESCHEITERT = 10;
+    static final int OCRMYPDF_BILDGROESSE = 15;
 
     private static final Pattern VORSCHAU = Pattern.compile("vorschau-(\\d+)\\.png");
     private static final Pattern HEIF_BILD = Pattern.compile("(?m)^image:\\s*(\\d+)x(\\d+)\\s+\\(id=\\d+\\)");
     private static final Pattern PDF_BILD =
-            Pattern.compile("(?m)^\\s*\\d+\\s+\\d+\\s+(?:image|mask|smask|stencil)\\s+(\\d+)\\s+(\\d+)\\b");
+            Pattern.compile("(?m)^\\s*(\\d+)\\s+\\d+\\s+(?:image|mask|smask|stencil)\\s+(\\d+)\\s+(\\d+)\\b[^\\r\\n]*");
+    private static final Set<String> BILDSEITEN_OPERATOREN = Set.of("q", "Q", "cm", "re", "W", "W*", "n",
+            "ri", "gs", "i", "d", "m", "l", "c", "v", "y", "h");
     private static final Pattern SPEICHER_FEHLER = Pattern.compile(
             "(?i)(cannot allocate memory|can not allocate memory|failed to allocate|memory allocation failed|"
                     + "out of memory|outofmemoryerror|not enough memory|std::bad_alloc|memoryerror|"
@@ -79,6 +91,9 @@ public class OcrMyPdfAdapter implements OcrPort {
     static final int RENDER_DPI = 300;
     private static final int VORSCHAU_DPI = 72;
     static final int MIN_DPI = 10;
+    private static final long MAX_SEITENINHALT_BYTES = 16L * 1024 * 1024;
+    private static final long MAX_INHALT_BYTES = 64L * 1024 * 1024;
+    private static final int INHALT_PRUEFINTERVALL = 1024;
 
     private final OcrEinstellungen einstellungen;
     private final Werkzeugstarter starter;
@@ -152,10 +167,14 @@ public class OcrMyPdfAdapter implements OcrPort {
      * oder Spalte mehr.
      */
     static OptionalInt dpi(double breitePt, double hoehePt, long pixelMax) {
+        return dpi(breitePt, hoehePt, pixelMax, RENDER_DPI);
+    }
+
+    private static OptionalInt dpi(double breitePt, double hoehePt, long pixelMax, int maxDpi) {
         if (!(breitePt > 0 && hoehePt > 0) || Double.isInfinite(breitePt) || Double.isInfinite(hoehePt)) {
             return OptionalInt.empty();
         }
-        for (int dpi = RENDER_DPI; dpi >= MIN_DPI; dpi = Math.min(dpi - 1,
+        for (int dpi = maxDpi; dpi >= MIN_DPI; dpi = Math.min(dpi - 1,
                 (int) Math.floor(72 * Math.sqrt(pixelMax / (breitePt * hoehePt))))) {
             if ((Math.ceil(breitePt * dpi / 72) + 1) * (Math.ceil(hoehePt * dpi / 72) + 1) <= pixelMax) {
                 return OptionalInt.of(dpi);
@@ -251,11 +270,10 @@ public class OcrMyPdfAdapter implements OcrPort {
             List<Path> quellen = kopieren(eingabe.quellen());
             Path eingang = eingabe.istPdf() ? quellen.getFirst() : bilderZuPdf(eingabe.quellen(), quellen);
             Optional<PdfaFehlt.Grund> pruefungsgrund =
-                    pruefeSeiten(eingang, eingabe.istPdf() ? RENDER_DPI : VORSCHAU_DPI);
+                    pruefeSeiten(eingang, eingabe.istPdf() ? RENDER_DPI : VORSCHAU_DPI, eingabe.istPdf(), true);
             if (pruefungsgrund.isPresent()) {
                 return ohnePdfa(pruefungsgrund.orElseThrow());
             }
-            pruefeBilder(eingang);
             boolean textebene = eingabe.istPdf() && hatTextebene(eingang);
             Path pdfa = datei("pdfa.pdf");
             Werkzeugstarter.Lauf ocr = ocrmypdf(eingang, pdfa, textebene, false);
@@ -361,6 +379,11 @@ public class OcrMyPdfAdapter implements OcrPort {
         }
 
         private Optional<PdfaFehlt.Grund> pruefeSeiten(Path pdf, int mindestDpi) throws InterruptedException {
+            return pruefeSeiten(pdf, mindestDpi, false, false);
+        }
+
+        private Optional<PdfaFehlt.Grund> pruefeSeiten(Path pdf, int mindestDpi, boolean bildDpiBeruecksichtigen,
+                boolean bilderPruefen) throws InterruptedException {
             Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pdfinfo", pdf.toString()), verzeichnis, frist);
             if (!lauf.erfolgreich()) {
                 if (VERSCHLUESSELT.matcher(lauf.ausgabe()).find()
@@ -387,35 +410,79 @@ public class OcrMyPdfAdapter implements OcrPort {
                 return Optional.empty();
             }
             Seiteninfo info = seiteninfo(pdf, 1, anzahl);
+            Map<Integer, Integer> bildDpi = bilderPruefen ? pruefeBilder(pdf) : Map.of();
+            Set<Integer> bildseiten = bildDpiBeruecksichtigen && !bildDpi.isEmpty()
+                    ? reineBildseiten(pdf, anzahl) : Set.of();
             for (int nummer = 1; nummer <= anzahl; nummer++) {
                 double[] format = info.formate().get(nummer);
+                int seitenDpi = bildseiten.contains(nummer)
+                        ? Math.min(mindestDpi, bildDpi.getOrDefault(nummer, mindestDpi)) : mindestDpi;
                 OptionalInt dpi = format == null ? OptionalInt.empty()
-                        : dpi(format[0], format[1], einstellungen.maxPixel());
-                if (dpi.isEmpty() || dpi.getAsInt() < mindestDpi) {
+                        : dpi(format[0], format[1], einstellungen.maxPixel(), Math.max(MIN_DPI, seitenDpi));
+                if (dpi.isEmpty() || dpi.getAsInt() < seitenDpi) {
                     throw pixelGrenze("PDF-Seite überschreitet die Pixelgrenze");
                 }
             }
             return Optional.empty();
         }
 
-        private void pruefeBilder(Path pdf) throws InterruptedException {
+        private Set<Integer> reineBildseiten(Path pdf, int anzahl) {
+            Set<Integer> seiten = new HashSet<>();
+            var cache = MemoryUsageSetting.setupTempFileOnly(512L * 1024 * 1024).setTempDir(verzeichnis.toFile());
+            if (!pruefungAktiv(frist, uhr)) {
+                return seiten;
+            }
+            try (PDDocument dokument = Loader.loadPDF(pdf.toFile(), cache.streamCache)) {
+                if (!pruefungAktiv(frist, uhr) || dokument.getNumberOfPages() != anzahl) {
+                    return Set.of();
+                }
+                return OcrMyPdfAdapter.reineBildseiten(dokument, frist, uhr);
+            } catch (IOException | RuntimeException e) {
+                LOG.warn("PDF-Inhaltsprüfung fehlgeschlagen; bisherige Seitenprüfung bleibt aktiv");
+                return Set.of();
+            }
+        }
+
+        private Map<Integer, Integer> pruefeBilder(Path pdf) throws InterruptedException {
             Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pdfimages", "-list", pdf.toString()),
                     verzeichnis, frist);
             if (!lauf.erfolgreich() || lauf.ausgabeAbgeschnitten()) {
                 throw werkzeugFehler("pdfimages", lauf);
             }
             Matcher bild = PDF_BILD.matcher(lauf.ausgabe());
+            Map<Integer, Integer> bildDpi = new HashMap<>();
             while (bild.find()) {
                 long pixel;
+                int seite;
+                int aufloesung;
                 try {
-                    pixel = Math.multiplyExact(Long.parseLong(bild.group(1)), Long.parseLong(bild.group(2)));
+                    pixel = Math.multiplyExact(Long.parseLong(bild.group(2)), Long.parseLong(bild.group(3)));
+                    seite = Integer.parseInt(bild.group(1));
+                    String[] spalten = bild.group().trim().split("\\s+");
+                    if (spalten.length < 14 || seite < 1) {
+                        throw new NumberFormatException("Unvollständige Bildauflösung");
+                    }
+                    aufloesung = Math.max(ppi(spalten[12]), ppi(spalten[13]));
                 } catch (NumberFormatException | ArithmeticException e) {
                     throw werkzeugFehler("pdfimages", lauf);
                 }
                 if (pixel > einstellungen.maxPixel()) {
                     throw pixelGrenze("Bild überschreitet die Pixelgrenze");
                 }
+                bildDpi.merge(seite, aufloesung, Math::max);
             }
+            return bildDpi;
+        }
+
+        private int ppi(String wert) {
+            if (wert.equals("-")) {
+                return RENDER_DPI;
+            }
+            double ppi = Double.parseDouble(wert);
+            if (!Double.isFinite(ppi)) {
+                throw new NumberFormatException("Ungültige Bildauflösung");
+            }
+            return ppi > 0 ? Math.max(MIN_DPI, (int) Math.ceil(ppi)) : RENDER_DPI;
         }
 
         /**
@@ -453,7 +520,8 @@ public class OcrMyPdfAdapter implements OcrPort {
             List<String> argumente = new ArrayList<>(List.of("--output-type", "pdfa-2", "--rotate-pages", "--deskew",
                     "--max-image-mpixels", BigDecimal.valueOf(einstellungen.maxPixel()).movePointLeft(6)
                             .stripTrailingZeros().toPlainString(),
-                    "-l", "deu+eng", "--jobs", Integer.toString(einstellungen.jobs())));
+                    "-l", "deu+eng", "--jobs", Integer.toString(einstellungen.jobs()), "--oversample",
+                    Integer.toString(MIN_DPI)));
             if (textebene) {
                 argumente.add("--skip-text");
             }
@@ -631,9 +699,109 @@ public class OcrMyPdfAdapter implements OcrPort {
         }
     }
 
+    static Set<Integer> reineBildseiten(PDDocument dokument, Instant frist, Clock uhr) throws IOException {
+        Set<Integer> seiten = new HashSet<>();
+        long gelesenGesamt = 0;
+        for (int nummer = 1; nummer <= dokument.getNumberOfPages(); nummer++) {
+            if (!pruefungAktiv(frist, uhr)) {
+                continue;
+            }
+            long verbleibend = MAX_INHALT_BYTES - gelesenGesamt;
+            if (verbleibend <= 0) {
+                continue;
+            }
+            Seiteninhalt inhalt = leseSeiteninhalt(dokument.getPage(nummer - 1),
+                    Math.min(MAX_SEITENINHALT_BYTES, verbleibend), frist, uhr);
+            gelesenGesamt += inhalt.gelesen();
+            if (inhalt.vollstaendig()
+                    && istReineBildseite(dokument.getPage(nummer - 1), inhalt.bytes(), frist, uhr)) {
+                seiten.add(nummer);
+            }
+        }
+        return seiten;
+    }
+
+    private static Seiteninhalt leseSeiteninhalt(PDPage seite, long grenze, Instant prueffrist, Clock uhr) {
+        long gelesen = 0;
+        ByteArrayOutputStream inhalt = new ByteArrayOutputStream();
+        try (InputStream strom = seite.getContents()) {
+            byte[] puffer = new byte[8192];
+            while (true) {
+                if (!pruefungAktiv(prueffrist, uhr)) {
+                    return new Seiteninhalt(null, gelesen, false);
+                }
+                int anfrage = (int) Math.min(puffer.length, grenze - gelesen + 1);
+                int anzahl = strom.read(puffer, 0, anfrage);
+                if (anzahl < 0) {
+                    return new Seiteninhalt(inhalt.toByteArray(), gelesen, true);
+                }
+                gelesen += anzahl;
+                if (gelesen > grenze) {
+                    return new Seiteninhalt(null, gelesen, false);
+                }
+                inhalt.write(puffer, 0, anzahl);
+            }
+        } catch (IOException | RuntimeException e) {
+            return new Seiteninhalt(null, gelesen, false);
+        }
+    }
+
+    static boolean istReineBildseite(PDPage seite, byte[] inhalt, Instant frist, Clock uhr) throws IOException {
+        if (!pruefungAktiv(frist, uhr)) {
+            return false;
+        }
+        for (var annotation : seite.getAnnotations()) {
+            if (!pruefungAktiv(frist, uhr) || annotation.getCOSObject().containsKey(COSName.AP)) {
+                return false;
+            }
+        }
+        PDFStreamParser parser = new PDFStreamParser(inhalt);
+        Object letzterOperand = null;
+        int operanden = 0;
+        int tokenzahl = 0;
+        boolean bild = false;
+        Object token;
+        while ((token = parser.parseNextToken()) != null) {
+            if (++tokenzahl > 100_000
+                    || tokenzahl % INHALT_PRUEFINTERVALL == 0 && !pruefungAktiv(frist, uhr)) {
+                return false;
+            }
+            if (token instanceof Operator operator) {
+                String name = operator.getName();
+                if (name.equals("Do")) {
+                    if (operanden != 1 || !(letzterOperand instanceof COSName bildname)
+                            || seite.getResources() == null
+                            || !(seite.getResources().getXObject(bildname) instanceof PDImageXObject)) {
+                        return false;
+                    }
+                    bild = true;
+                } else if (!BILDSEITEN_OPERATOREN.contains(name)) {
+                    return false;
+                }
+                letzterOperand = null;
+                operanden = 0;
+            } else {
+                letzterOperand = token;
+                operanden++;
+            }
+        }
+        return bild && operanden == 0 && pruefungAktiv(frist, uhr);
+    }
+
+    private static boolean pruefungAktiv(Instant frist, Clock uhr) {
+        return !Thread.currentThread().isInterrupted() && uhr.instant().isBefore(frist);
+    }
+
+    private record Seiteninhalt(byte[] bytes, long gelesen, boolean vollstaendig) {
+    }
+
     static OcrFehlgeschlagen werkzeugFehler(String programm, Werkzeugstarter.Lauf lauf) {
         LOG.warnf("Werkzeug %s endet mit Exit-Code %d (Kategorie %s)", programm, lauf.exitCode(),
                 Werkzeugstarter.fehlerkategorie(lauf.ausgabe()));
+        if (programm.equals("ocrmypdf") && lauf.exitCode() == OCRMYPDF_BILDGROESSE
+                && lauf.ausgabe().contains("DecompressionBombError")) {
+            return pixelGrenze("Bild überschreitet die Pixelgrenze");
+        }
         if (lauf.exitCode() == -9 || lauf.exitCode() == 137 || SPEICHER_FEHLER.matcher(lauf.ausgabe()).find()) {
             return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE,
                     programm + " wurde wegen einer Ressourcengrenze beendet");

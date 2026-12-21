@@ -45,4 +45,14 @@ class OcrMyPdfAdapterSpeicherfehlerTest {
                 new Werkzeugstarter.Lauf(7, "SubprocessOutputError")).art())
                 .isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG);
     }
+
+    @Test
+    void bildgroessenfehlerErfordertPassendesWerkzeugUndPassendeAusgabe() {
+        assertThat(OcrMyPdfAdapter.werkzeugFehler("ocrmypdf", new Werkzeugstarter.Lauf(15, "anderer Fehler")).art())
+                .isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG);
+        assertThat(OcrMyPdfAdapter.werkzeugFehler("img2pdf", new Werkzeugstarter.Lauf(15, "DecompressionBombError"))
+                .art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG);
+        assertThat(OcrMyPdfAdapter.werkzeugFehler("ocrmypdf", new Werkzeugstarter.Lauf(1, "DecompressionBombError"))
+                .art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG);
+    }
 }

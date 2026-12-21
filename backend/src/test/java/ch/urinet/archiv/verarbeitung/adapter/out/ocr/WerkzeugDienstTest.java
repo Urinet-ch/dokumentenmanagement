@@ -145,7 +145,8 @@ class WerkzeugDienstTest {
                     'timeout': 1800
                 })[3] == 1500
                 prefix = ['--output-type', 'pdfa-2', '--rotate-pages', '--deskew',
-                          '--max-image-mpixels', '36', '-l', 'deu+eng', '--jobs', '1']
+                          '--max-image-mpixels', '36', '-l', 'deu+eng', '--jobs', '1',
+                          '--oversample', '10']
                 assert dienst.checked_args('ocrmypdf', prefix + ['quelle-1.pdf', 'pdfa.pdf'],
                                            verzeichnis)[0] == '/usr/bin/ocrmypdf'
                 try:
@@ -155,6 +156,15 @@ class WerkzeugDienstTest {
                     pass
                 else:
                     raise AssertionError('Pixelgrenze wurde nicht angewendet')
+                for optionen in (prefix[:-2], prefix[:-1] + ['11'],
+                                 prefix + ['--oversample', '10'],
+                                 prefix[:-2] + ['--skip-text'] + prefix[-2:]):
+                    try:
+                        dienst.checked_args('ocrmypdf', optionen + ['quelle-1.pdf', 'pdfa.pdf'], verzeichnis)
+                    except ValueError:
+                        pass
+                    else:
+                        raise AssertionError('Ungültiges oversample akzeptiert')
                 """;
         Process prozess = new ProcessBuilder("python3", "-c", script,
                 Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), job.toString())

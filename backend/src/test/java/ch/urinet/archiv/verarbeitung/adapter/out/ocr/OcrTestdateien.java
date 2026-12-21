@@ -1,14 +1,18 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.common.PDStream;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.bouncycastle.asn1.x500.X500Name;
@@ -31,6 +35,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.security.KeyPair;
@@ -113,6 +118,50 @@ public final class OcrTestdateien {
                 }
             }
             return speichern(dok);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Einseitiges JPEG-PDF mit explizitem Seitenformat. */
+    public static byte[] jpegBildPdf(BufferedImage bild, float seitenBreite, float seitenHoehe) {
+        try (PDDocument dok = new PDDocument()) {
+            PDPage seite = new PDPage(new PDRectangle(seitenBreite, seitenHoehe));
+            dok.addPage(seite);
+            var bildObjekt = JPEGFactory.createFromImage(dok, bild, 0.95f);
+            try (var inhalt = new PDPageContentStream(dok, seite)) {
+                inhalt.drawImage(bildObjekt, 0, 0, seitenBreite, seitenHoehe);
+            }
+            return speichern(dok);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Bildseiten mit grossen, stark komprimierten Inhaltsströmen. */
+    public static byte[] pdfMitInhaltsstroemen(int seitenBreite, int seitenHoehe, int... stromBytes) {
+        try (PDDocument dokument = new PDDocument()) {
+            byte[] leerraum = new byte[8192];
+            for (int laenge : stromBytes) {
+                PDPage seite = new PDPage(new PDRectangle(seitenBreite, seitenHoehe));
+                dokument.addPage(seite);
+                var bild = LosslessFactory.createFromImage(dokument,
+                        new BufferedImage(10, 10, BufferedImage.TYPE_BYTE_GRAY));
+                COSName bildname = COSName.getPDFName("Img");
+                PDResources ressourcen = new PDResources();
+                ressourcen.put(bildname, bild);
+                seite.setResources(ressourcen);
+                PDStream inhalt = new PDStream(dokument);
+                try (OutputStream ausgabe = inhalt.createOutputStream(COSName.FLATE_DECODE)) {
+                    for (int rest = laenge; rest > 0; rest -= Math.min(rest, leerraum.length)) {
+                        ausgabe.write(leerraum, 0, Math.min(rest, leerraum.length));
+                    }
+                    ausgabe.write(("q 10 0 0 10 0 0 cm /" + bildname.getName() + " Do Q")
+                            .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                }
+                seite.setContents(inhalt);
+            }
+            return speichern(dokument);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
