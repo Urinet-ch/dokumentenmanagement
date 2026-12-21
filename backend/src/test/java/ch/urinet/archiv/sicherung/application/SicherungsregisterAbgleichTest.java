@@ -5,6 +5,7 @@ import ch.urinet.archiv.sicherung.application.SicherungsregisterAbgleich.Chiffra
 import ch.urinet.archiv.sicherung.application.SicherungsregisterAbgleich.Manifestnachweis;
 import ch.urinet.archiv.sicherung.application.SicherungsregisterAbgleich.Registereintrag;
 import ch.urinet.archiv.sicherung.application.SicherungsregisterAbgleich.Status;
+import ch.urinet.archiv.sicherung.application.SicherungsregisterAbgleich.Stopp;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import org.junit.jupiter.api.Test;
 
@@ -44,12 +45,15 @@ class SicherungsregisterAbgleichTest {
         assertThat(ergebnis.status()).isEqualTo(Status.UEBEREINSTIMMUNG);
         assertThat(ergebnis.geprueft()).isEqualTo(9);
         assertThat(ergebnis.status().exitCode()).isZero();
+        assertThat(ergebnis.stopp()).isEmpty();
     }
 
     @Test
     void fehlendeNachweiseStoppen() throws IOException {
         chiffrate.removeFirst();
-        assertThat(vergleichen().status()).isEqualTo(Status.FEHLEND);
+        var fehler = vergleichen();
+        assertThat(fehler.status()).isEqualTo(Status.FEHLEND);
+        assertThat(fehler.stopp()).contains(new Stopp(SicherungsArt.DB, Optional.empty(), Optional.empty()));
         chiffrate.add(new Chiffrat(hash(1), hash(1)));
         register.removeFirst();
         assertThat(vergleichen().status()).isEqualTo(Status.FEHLEND);
@@ -85,6 +89,20 @@ class SicherungsregisterAbgleichTest {
     }
 
     @Test
+    void fehlendeRegisterzeitStoppt() throws IOException {
+        register.set(4, new Registereintrag(SicherungsArt.INVENTAR, Optional.of(EINS), hash(5), null));
+        assertThat(vergleichen().status()).isEqualTo(Status.UNPASSEND);
+    }
+
+    @Test
+    void manifestfensterIstUntenInklusivUndErstesManifestHatKeineUntergrenze() throws IOException {
+        manifeste.set(4, new Manifestnachweis(EINS, ZEIT, ZEIT.plusSeconds(1), List.of(hash(5))));
+        assertThat(vergleichen().status()).isEqualTo(Status.UEBEREINSTIMMUNG);
+        manifeste.set(4, new Manifestnachweis(EINS, null, ZEIT.plusSeconds(1), List.of(hash(5))));
+        assertThat(vergleichen().status()).isEqualTo(Status.UEBEREINSTIMMUNG);
+    }
+
+    @Test
     void falschesManifestfensterOderFalscherMandantStoppt() throws IOException {
         manifeste.set(4, new Manifestnachweis(EINS, ZEIT.minusSeconds(1), ZEIT, List.of(hash(5))));
         assertThat(vergleichen().status()).isEqualTo(Status.UNPASSEND);
@@ -93,13 +111,35 @@ class SicherungsregisterAbgleichTest {
     }
 
     @Test
+    void zusaetzlicheWiderspruechlicheHashbelegeStoppenTrotzPassendemManifest() throws IOException {
+        manifeste.add(new Manifestnachweis(ZWEI, ZEIT.minusSeconds(1), ZEIT.plusSeconds(1), List.of(hash(5))));
+        assertThat(vergleichen().status()).isEqualTo(Status.UNPASSEND);
+        manifeste.removeLast();
+        manifeste.add(new Manifestnachweis(EINS, ZEIT.plusSeconds(1), ZEIT.plusSeconds(2), List.of(hash(5))));
+        assertThat(vergleichen().status()).isEqualTo(Status.UNPASSEND);
+        manifeste.removeLast();
+        manifeste.add(new Manifestnachweis(EINS, ZEIT.minusSeconds(1), ZEIT, List.of(hash(5))));
+        assertThat(vergleichen().status()).isEqualTo(Status.UNPASSEND);
+    }
+
+    @Test
+    void globalerWiderspruchImManifestfensterStoppt() throws IOException {
+        manifeste.add(new Manifestnachweis(ZWEI, ZEIT.plusSeconds(1), ZEIT.plusSeconds(2), List.of(hash(1))));
+        assertThat(vergleichen().status()).isEqualTo(Status.UNPASSEND);
+    }
+
+    @Test
     void veraendertesChiffratUndUnvollstaendigeKetteStoppen() throws IOException {
         chiffrate.set(6, new Chiffrat(hash(7), hash(10)));
-        assertThat(vergleichen().status()).isEqualTo(Status.VERAENDERT);
+        var fehler = vergleichen();
+        assertThat(fehler.status()).isEqualTo(Status.VERAENDERT);
+        assertThat(fehler.stopp()).contains(new Stopp(SicherungsArt.BUCKET, Optional.of(EINS), Optional.of(1)));
+        assertThat(fehler.toString()).doesNotContain(hash(7), hash(10));
         chiffrate.set(6, new Chiffrat(hash(7), hash(7)));
         String kaputt = index.toString().replace("bucket\ttest-eins\t1\t", "bucket\ttest-eins\t2\t");
-        assertThat(SicherungsregisterAbgleich.vergleichen(new StringReader(kaputt), chiffrate, register, manifeste)
-                .status()).isEqualTo(Status.INDEX_UNGUELTIG);
+        var ungueltig = SicherungsregisterAbgleich.vergleichen(new StringReader(kaputt), chiffrate, register, manifeste);
+        assertThat(ungueltig.status()).isEqualTo(Status.INDEX_UNGUELTIG);
+        assertThat(ungueltig.stopp()).isEmpty();
     }
 
     private void hinzufuegen(SicherungsArt art, MandantCode mandant, String position, int nummer) {

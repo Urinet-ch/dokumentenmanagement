@@ -33,7 +33,10 @@ public final class SicherungsregisterAbgleich {
         }
     }
 
-    public record Ergebnis(Status status, int geprueft) {
+    public record Stopp(SicherungsArt art, Optional<MandantCode> mandant, Optional<Integer> position) {
+    }
+
+    public record Ergebnis(Status status, int geprueft, Optional<Stopp> stopp) {
     }
 
     /** Ein aufgelöster Index-Hash und der tatsächlich gelesene Chiffrat-Hash. */
@@ -56,7 +59,11 @@ public final class SicherungsregisterAbgleich {
         }
     }
 
-    private record Artefakt(SicherungsArt art, Optional<MandantCode> mandant, String sha256) {
+    private record Artefakt(SicherungsArt art, Optional<MandantCode> mandant, Optional<Integer> position,
+                            String sha256) {
+        private Ergebnis stopp(Status status, int geprueft) {
+            return new Ergebnis(status, geprueft, Optional.of(new Stopp(art, mandant, position)));
+        }
     }
 
     public static Ergebnis vergleichen(Reader index, List<Chiffrat> chiffrate, List<Registereintrag> register,
@@ -65,14 +72,18 @@ public final class SicherungsregisterAbgleich {
         try {
             inhalt = RestoreIndex.lesen(index);
         } catch (IllegalArgumentException e) {
-            return new Ergebnis(Status.INDEX_UNGUELTIG, 0);
+            return new Ergebnis(Status.INDEX_UNGUELTIG, 0, Optional.empty());
         }
 
         List<Artefakt> artefakte = new ArrayList<>();
-        inhalt.allgemein().forEach((art, hash) -> artefakte.add(new Artefakt(art, Optional.empty(), hash)));
+        inhalt.allgemein().forEach((art, hash) -> artefakte.add(
+                new Artefakt(art, Optional.empty(), Optional.empty(), hash)));
         inhalt.mandanten().forEach((mandant, daten) -> {
-            artefakte.add(new Artefakt(SicherungsArt.INVENTAR, Optional.of(mandant), daten.inventar()));
-            daten.bucket().forEach(hash -> artefakte.add(new Artefakt(SicherungsArt.BUCKET, Optional.of(mandant), hash)));
+            artefakte.add(new Artefakt(SicherungsArt.INVENTAR, Optional.of(mandant), Optional.empty(), daten.inventar()));
+            for (int position = 0; position < daten.bucket().size(); position++) {
+                artefakte.add(new Artefakt(SicherungsArt.BUCKET, Optional.of(mandant), Optional.of(position),
+                        daten.bucket().get(position)));
+            }
         });
 
         int geprueft = 0;
@@ -80,46 +91,44 @@ public final class SicherungsregisterAbgleich {
             List<Chiffrat> dateien = chiffrate.stream()
                     .filter(c -> artefakt.sha256().equals(c.erwartet())).toList();
             if (dateien.isEmpty()) {
-                return new Ergebnis(Status.FEHLEND, geprueft);
+                return artefakt.stopp(Status.FEHLEND, geprueft);
             }
             if (dateien.size() != 1) {
-                return new Ergebnis(Status.MEHRDEUTIG, geprueft);
+                return artefakt.stopp(Status.MEHRDEUTIG, geprueft);
             }
             if (!artefakt.sha256().equals(dateien.getFirst().gelesen())) {
-                return new Ergebnis(Status.VERAENDERT, geprueft);
+                return artefakt.stopp(Status.VERAENDERT, geprueft);
             }
             List<Registereintrag> eintraege = register.stream()
                     .filter(e -> artefakt.sha256().equals(e.sha256())).toList();
             if (eintraege.isEmpty()) {
-                return new Ergebnis(Status.FEHLEND, geprueft);
+                return artefakt.stopp(Status.FEHLEND, geprueft);
             }
             if (eintraege.size() != 1) {
-                return new Ergebnis(Status.MEHRDEUTIG, geprueft);
+                return artefakt.stopp(Status.MEHRDEUTIG, geprueft);
             }
             Registereintrag eintrag = eintraege.getFirst();
             if (eintrag.art() != artefakt.art() || !artefakt.mandant().equals(eintrag.mandant())
                     || eintrag.erstellt() == null) {
-                return new Ergebnis(Status.UNPASSEND, geprueft);
+                return artefakt.stopp(Status.UNPASSEND, geprueft);
             }
             List<Manifestnachweis> hashbelege = manifeste.stream()
                     .filter(m -> m.sicherung().contains(artefakt.sha256())).toList();
             if (hashbelege.isEmpty()) {
-                return new Ergebnis(Status.FEHLEND, geprueft);
+                return artefakt.stopp(Status.FEHLEND, geprueft);
             }
-            List<Manifestnachweis> belege = hashbelege.stream()
-                    .filter(m -> artefakt.mandant().isEmpty() || artefakt.mandant().get().equals(m.mandant()))
-                    .filter(m -> (m.von() == null || !eintrag.erstellt().isBefore(m.von()))
-                            && eintrag.erstellt().isBefore(m.bis()))
-                    .toList();
-            if (belege.isEmpty()) {
-                return new Ergebnis(Status.UNPASSEND, geprueft);
+            if (hashbelege.stream().anyMatch(m ->
+                    artefakt.mandant().isPresent() && !artefakt.mandant().get().equals(m.mandant())
+                            || m.von() != null && eintrag.erstellt().isBefore(m.von())
+                            || !eintrag.erstellt().isBefore(m.bis()))) {
+                return artefakt.stopp(Status.UNPASSEND, geprueft);
             }
             Set<MandantCode> gesehen = new HashSet<>();
-            if (belege.stream().anyMatch(m -> !gesehen.add(m.mandant()))) {
-                return new Ergebnis(Status.MEHRDEUTIG, geprueft);
+            if (hashbelege.stream().anyMatch(m -> !gesehen.add(m.mandant()))) {
+                return artefakt.stopp(Status.MEHRDEUTIG, geprueft);
             }
             geprueft++;
         }
-        return new Ergebnis(Status.UEBEREINSTIMMUNG, geprueft);
+        return new Ergebnis(Status.UEBEREINSTIMMUNG, geprueft, Optional.empty());
     }
 }
