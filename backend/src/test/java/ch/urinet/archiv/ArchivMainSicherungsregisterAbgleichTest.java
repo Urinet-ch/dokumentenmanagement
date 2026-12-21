@@ -20,6 +20,8 @@ class ArchivMainSicherungsregisterAbgleichTest {
                 .containsEntry("quarkus.hibernate-orm.active", "false")
                 .containsEntry("quarkus.liquibase.migrate-at-start", "false")
                 .containsEntry("quarkus.scheduler.enabled", "false")
+                .containsEntry("quarkus.s3.aws.credentials.type", "anonymous")
+                .containsEntry("archiv.kommando.nur-lesen", "true")
                 .containsEntry("archiv.sicherung.registerabgleich.isoliert", "true");
         assertThat(SicherungsregisterAbgleichKommando.lesen(
                 java.util.List.of("register-abgleichen", "/synthetisch", "lauf-auswahl", "lauf-spaeter")))
@@ -33,5 +35,11 @@ class ArchivMainSicherungsregisterAbgleichTest {
                 Status.INDEX_UNGUELTIG, Status.UEBERZAEHLIG, Status.PRUEFUMGEBUNG_NICHT_ISOLIERT,
                 Status.MANIFEST_UNGUELTIG, Status.NACHWEIS_UNGUELTIG)
                 .stream().map(Status::exitCode)).doesNotContainAnyElementsOf(allgemeineCodes);
+    }
+
+    @Test
+    void falscheArgumentzahlZeigtSpezifischeAufrufhilfe() {
+        assertThat(ArchivMain.aufrufPruefen("sicherung", "register-abgleichen"))
+                .contains(SicherungsregisterAbgleichKommando.AUFRUF);
     }
 }

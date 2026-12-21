@@ -161,7 +161,7 @@ public class SicherungsregisterAbgleichDateien {
         }
         Set<MandantCode> mandanten = ausgewahlterIndex.mandanten().keySet();
         List<Manifestnachweis> belege = manifeste.stream().filter(m -> m.sicherung().contains(hash)).toList();
-        if (belege.stream().anyMatch(m -> m.von() != null && spaeter.erstellt().isBefore(m.von())
+        if (belege.stream().anyMatch(m -> (m.von() != null && spaeter.erstellt().isBefore(m.von()))
                 || !spaeter.erstellt().isBefore(m.bis()))) {
             throw new Fehler(Status.UNPASSEND);
         }
@@ -249,7 +249,11 @@ public class SicherungsregisterAbgleichDateien {
             }
             index.append(zeilen[i]).append('\n');
         }
-        if (!manifestHashes.equals(new HashSet<>(summen.values()))) {
+        Set<String> summenHashes = new HashSet<>(summen.values());
+        if (!summenHashes.containsAll(manifestHashes)) {
+            throw new Fehler(Status.FEHLEND);
+        }
+        if (!manifestHashes.containsAll(summenHashes)) {
             throw new Fehler(Status.UEBERZAEHLIG);
         }
         RestoreIndex.Inhalt inhalt = restoreIndex(index.toString());
@@ -291,6 +295,7 @@ public class SicherungsregisterAbgleichDateien {
     private Map<String, String> summenLesen(Path datei) throws IOException {
         pruefeDatei(datei, MAX_SUMMEN);
         Map<String, String> summen = new LinkedHashMap<>();
+        Set<String> hashes = new HashSet<>();
         try (BufferedReader leser = new BufferedReader(new StringReader(
                 new String(lies(datei, MAX_SUMMEN), StandardCharsets.UTF_8)))) {
             String zeile;
@@ -299,7 +304,8 @@ public class SicherungsregisterAbgleichDateien {
                     throw new Fehler(Status.NACHWEIS_UNGUELTIG);
                 }
                 var match = SUMMEN_ZEILE.matcher(zeile);
-                if (!match.matches() || summen.putIfAbsent(match.group(2), match.group(1)) != null) {
+                if (!match.matches() || summen.putIfAbsent(match.group(2), match.group(1)) != null
+                        || !hashes.add(match.group(1))) {
                     throw new Fehler(Status.NACHWEIS_UNGUELTIG);
                 }
             }
@@ -342,6 +348,9 @@ public class SicherungsregisterAbgleichDateien {
                         }
                         String endung = match.group(2);
                         if (!endung.matches("json|sig|[a-z0-9][a-z0-9-]{0,31}\\.(tsr|kette\\.pem|ocsp\\.der|crl\\.der)")) {
+                            throw new Fehler(Status.MANIFEST_UNGUELTIG);
+                        }
+                        if (liste.size() >= MAX_ZEILEN) {
                             throw new Fehler(Status.MANIFEST_UNGUELTIG);
                         }
                         liste.add(new GelesenesManifest(datum, endung, lies(teil, MAX_SEITENTEIL)));

@@ -636,7 +636,9 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    `register.tsv`, `laeufe/<lauf-id>/` für beide IDs und die vollständigen Manifestketten unter
    `manifeste/<mandant>/`; Format und JSON-Ausgabe sind im Entwurf zu Spec 01 beschrieben. Der Befehl
    verweigert die Ausführung ausserhalb von Stufe P (Konfigurationsprüfung, kein Nachweis der Abschottung), nutzt ausschliesslich lokale
-   Dateien, schreibt keine Dateien und gibt keine Hashwerte aus. Nur Exit `0` bestätigt den Abgleich;
+   Dateien, setzt `archiv.kommando.nur-lesen=true` und anonyme S3-Zugangsdaten, deaktiviert Datasource,
+   Liquibase und Scheduler, schreibt keine Dateien und gibt keine Hashwerte aus. Die Read-only-Einstellung
+   überspringt auch die übliche Arbeitsverzeichnis-Probe und -Bereinigung. Nur Exit `0` bestätigt den Abgleich;
    jeder andere Exit bedeutet Stopp. Der Werkzeugpfad ist mit synthetischen Daten geprüft; die unabhängige
    Bereitstellung des späteren Dumps bleibt bis zum Nachweis offen. Ohne diesen Nachweis oder eine
    gültige Manifestquelle nicht fortfahren.

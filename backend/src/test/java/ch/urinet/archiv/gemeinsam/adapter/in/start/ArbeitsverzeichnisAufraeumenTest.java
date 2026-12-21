@@ -111,11 +111,17 @@ class ArbeitsverzeichnisAufraeumenTest {
         Path arbeit = Files.createDirectories(wurzel.resolve("arbeit"));
         Path alt = datei(arbeit.resolve("alt"), ALT);
         Path ablage = wurzel.resolve("nicht-vorhanden");
+        Path fehlendesArbeit = wurzel.resolve("nicht-anlegen/arbeit");
+        Path fehlendeAblage = wurzel.resolve("nicht-anlegen/ablage");
 
         new ArbeitsverzeichnisAufraeumen().beimStart(null, true, arbeit, ablage, Duration.ofHours(1));
+        new ArbeitsverzeichnisAufraeumen().beimStart(null, true, fehlendesArbeit, fehlendeAblage,
+                Duration.ofHours(1));
 
         assertThat(alt).exists();
         assertThat(ablage).doesNotExist();
+        assertThat(fehlendesArbeit).doesNotExist();
+        assertThat(fehlendeAblage).doesNotExist();
     }
 
     @Test

@@ -97,6 +97,43 @@ class SicherungsregisterAbgleichDateienTest {
     }
 
     @Test
+    void unterscheidetFehlendeUeberzaehligeUndDoppelteSummenHashwerte(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Path pruefordner = pruefordnerAnlegen(temp, schluessel);
+        Path summen = pruefordner.resolve("laeufe/lauf-auswahl/SHA256SUMS");
+        List<String> zeilen = Files.readAllLines(summen);
+        String[] feld = zeilen.getFirst().split("  ", -1);
+        zeilen.set(0, hash("hash-ausserhalb-des-laufmanifests") + "  " + feld[1]);
+        Files.writeString(summen, String.join("\n", zeilen) + "\n");
+
+        assertThat(ausfuehren(pruefordner, schluessel)).isEqualTo(Status.FEHLEND.exitCode());
+
+        pruefordner = pruefordnerAnlegen(temp.resolve("ueberzaehlig"), schluessel);
+        summen = pruefordner.resolve("laeufe/lauf-auswahl/SHA256SUMS");
+        Files.writeString(summen, Files.readString(summen)
+                + hash("hash-zusaetzlich") + "  zusaetzlich.age\n");
+        assertThat(ausfuehren(pruefordner, schluessel)).isEqualTo(Status.UEBERZAEHLIG.exitCode());
+
+        pruefordner = pruefordnerAnlegen(temp.resolve("doppelt"), schluessel);
+        summen = pruefordner.resolve("laeufe/lauf-auswahl/SHA256SUMS");
+        zeilen = Files.readAllLines(summen);
+        feld = zeilen.getFirst().split("  ", -1);
+        zeilen.add(feld[0] + "  duplikat.age");
+        Files.writeString(summen, String.join("\n", zeilen) + "\n");
+        assertThat(ausfuehren(pruefordner, schluessel)).isEqualTo(Status.NACHWEIS_UNGUELTIG.exitCode());
+    }
+
+    @Test
+    void stopptBeiFalschemZeitstempelverweisImSigniertenFolgemanifest(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Path pruefordner = pruefordnerAnlegen(temp, schluessel, 2, false, true);
+
+        int exit = ausfuehren(pruefordner, schluessel);
+
+        assertThat(exit).isEqualTo(Status.MANIFEST_UNGUELTIG.exitCode());
+    }
+
+    @Test
     void verweigertAufrufOhneIsoliertePruefumgebungVorDateizugriff() {
         var ausgabe = new ByteArrayOutputStream();
         var kommando = new SicherungsregisterAbgleichKommando(null, json, Optional.of("P"), false);
@@ -168,6 +205,11 @@ class SicherungsregisterAbgleichDateienTest {
     }
 
     private Path pruefordnerAnlegen(Path temp, KeyPair schluessel, int tage, boolean kettenbruch) throws Exception {
+        return pruefordnerAnlegen(temp, schluessel, tage, kettenbruch, false);
+    }
+
+    private Path pruefordnerAnlegen(Path temp, KeyPair schluessel, int tage, boolean kettenbruch,
+                                    boolean zeitstempelVerweisbruch) throws Exception {
         Path wurzel = Files.createDirectories(temp.resolve("pruefordner"));
         Path laeufe = Files.createDirectory(wurzel.resolve("laeufe"));
         Path manifeste = Files.createDirectory(wurzel.resolve("manifeste"));
@@ -212,7 +254,8 @@ class SicherungsregisterAbgleichDateienTest {
         register.add("db\t-\t" + sourceDbHash + "\t" + ERSTELLT.plusSeconds(60));
         Files.writeString(wurzel.resolve(SicherungsregisterAbgleichDateien.REGISTER),
                 String.join("\n", register) + "\n");
-        manifestKetteAnlegen(mandant, targetHashes, sourceDbHash, schluessel, tage, kettenbruch);
+        manifestKetteAnlegen(mandant, targetHashes, sourceDbHash, schluessel, tage, kettenbruch,
+                zeitstempelVerweisbruch);
         return wurzel;
     }
 
@@ -234,7 +277,7 @@ class SicherungsregisterAbgleichDateienTest {
     }
 
     private void manifestKetteAnlegen(Path mandant, List<String> hashes, String sourceDbHash, KeyPair schluessel,
-                                      int tage, boolean kettenbruch) throws Exception {
+                                      int tage, boolean kettenbruch, boolean zeitstempelVerweisbruch) throws Exception {
         byte[] vorherManifest = null;
         byte[] vorherSignatur = null;
         byte[][] vorherNachweise = null;
@@ -248,8 +291,12 @@ class SicherungsregisterAbgleichDateienTest {
             Instant von = vorherManifest == null ? null : ManifestFenster.bis(datum.minusDays(1));
             String vorherSha = vorherManifest == null ? null
                     : Sha256.hexVon(i == 0 && kettenbruch ? bytes("fremd") : vorherManifest);
+            String tsrHash = vorherManifest == null ? null : Sha256.hexVon(vorherNachweise[0]);
+            if (i == 0 && zeitstempelVerweisbruch) {
+                tsrHash = hash("falscher-tsr-verweis");
+            }
             Vorher vorher = vorherManifest == null ? null : new Vorher(Sha256.hexVon(vorherSignatur),
-                    List.of(new ZeitstempelVerweis("test", Sha256.hexVon(vorherNachweise[0]),
+                    List.of(new ZeitstempelVerweis("test", tsrHash,
                             List.of(Sha256.hexVon(vorherNachweise[1]), Sha256.hexVon(vorherNachweise[2])))));
             ManifestInhalt inhalt = new ManifestInhalt(MANDANT.wert(), datum, von, ManifestFenster.bis(datum),
                     vorherSha, vorher, List.of(), new TreeMap<>(), sicherungen);
@@ -266,6 +313,12 @@ class SicherungsregisterAbgleichDateienTest {
             vorherSignatur = signatur;
             vorherNachweise = nachweise;
         }
+    }
+
+    private int ausfuehren(Path pruefordner, KeyPair schluessel) {
+        return kommando(schluessel, true, "P").ausfuehren(List.of("register-abgleichen",
+                pruefordner.toString(), "lauf-auswahl", "lauf-spaeter"),
+                stream(new ByteArrayOutputStream()), stream(new ByteArrayOutputStream()));
     }
 
     private static String hash(String inhalt) {

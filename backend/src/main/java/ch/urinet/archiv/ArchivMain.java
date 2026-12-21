@@ -92,7 +92,9 @@ public class ArchivMain implements QuarkusApplication {
             "quarkus.hibernate-orm.active", "false",
             "quarkus.liquibase.migrate-at-start", "false",
             "quarkus.scheduler.enabled", "false",
+            "quarkus.s3.aws.credentials.type", "anonymous",
             "archiv.db.url-pflicht", "false",
+            "archiv.kommando.nur-lesen", "true",
             "archiv.sicherung.registerabgleich.isoliert", "true");
 
     static final int FACHLICHER_FEHLER = 1;
@@ -342,7 +344,10 @@ public class ArchivMain implements QuarkusApplication {
                     || rest.equals(List.of("vorbereiten")) ? Optional.empty()
                     : Optional.of(rest.getFirst().equals("anmeldung")
                             ? RestoreAnmeldungKommando.AUFRUF : RestoreProbeKommando.AUFRUF);
-            case "sicherung" -> SicherungsregisterAbgleichKommando.lesen(rest).isPresent()
+            case "sicherung" -> !rest.isEmpty() && rest.getFirst().equals("register-abgleichen")
+                    ? SicherungsregisterAbgleichKommando.lesen(rest).isPresent() ? Optional.empty()
+                            : Optional.of(SicherungsregisterAbgleichKommando.AUFRUF)
+                    : SicherungsregisterAbgleichKommando.lesen(rest).isPresent()
                     || SicherungKommando.lesen(rest).isPresent()
                     || SperrpruefungKommando.lesen(rest).isPresent()
                     || PrueflaufKommando.lesen(rest).isPresent() ? Optional.empty()
