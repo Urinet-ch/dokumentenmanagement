@@ -28,6 +28,7 @@ import javax.imageio.ImageTypeSpecifier;
 import javax.imageio.metadata.IIOMetadataNode;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -131,7 +132,7 @@ class OcrMyPdfAdapterTest {
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild", "img2pdf", "pdfinfo", "pdfinfo",
                 "pdfimages", "ocrmypdf", "pdftotext", "pdfinfo", "pdfinfo", "pdftoppm");
         assertThat(ocrmypdf().argumente()).contains("--rotate-pages", "--deskew", "deu+eng", "pdfa-2")
-                .containsSubsequence("--max-image-mpixels", "36").doesNotContain("--skip-text");
+                .containsSubsequence("--max-image-mpixels", "36", "--oversample", "10").doesNotContain("--skip-text");
     }
 
     @Test
@@ -170,6 +171,55 @@ class OcrMyPdfAdapterTest {
         assertThat(p.pdfa).isTrue();
         assertThat(p.ergebnis.volltext()).contains("Testseite");
         assertThat(ocrmypdf().argumente()).containsSubsequence("--max-image-mpixels", "36");
+    }
+
+    @Test
+    void iosPdfMitBildBei72DpiWirdDurchsuchbarePdfa() throws Exception {
+        BufferedImage bild = new BufferedImage(2121, 2903, BufferedImage.TYPE_INT_RGB);
+        Graphics2D grafik = bild.createGraphics();
+        grafik.setColor(Color.WHITE);
+        grafik.fillRect(0, 0, bild.getWidth(), bild.getHeight());
+        grafik.setColor(Color.BLACK);
+        grafik.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 72));
+        grafik.drawString("SYNTHETIC SCAN TEST 12345", 150, 240);
+        grafik.dispose();
+        byte[] pdf = OcrTestdateien.jpegBildPdf(bild, 2121, 2903);
+        bild.flush();
+
+        Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)));
+
+        assertThat(p.pdfa).isTrue();
+        assertThat(p.ergebnis.ocrAusgefuehrt()).isTrue();
+        assertThat(p.ergebnis.volltext()).contains("SYNTHETIC").contains("12345");
+        assertThat(ocrmypdf().argumente()).contains("--oversample", "10");
+    }
+
+    @Test
+    void pdfBildUeber36MegapixelnWirdAbgelehnt() throws Exception {
+        BufferedImage bild = new BufferedImage(6001, 6000, BufferedImage.TYPE_BYTE_GRAY);
+        byte[] pdf = OcrTestdateien.bildPdf(List.of(bild));
+        bild.flush();
+
+        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE))
+                .hasMessageContaining("Pixelgrenze");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo", "pdfinfo", "pdfimages");
+        assertThat(laufverzeichnisse()).isEmpty();
+    }
+
+    @Test
+    void uebergrosseVektorseiteWirdAbgelehnt() throws Exception {
+        byte[] pdf = pdfMitFormat(2121, 2903);
+
+        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE))
+                .hasMessageContaining("Pixelgrenze");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo", "pdfinfo", "pdfimages");
+        assertThat(laufverzeichnisse()).isEmpty();
     }
 
     @Test
@@ -362,7 +412,7 @@ class OcrMyPdfAdapterTest {
         assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PNG, bild)), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class).hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild", "img2pdf", "pdfinfo",
-                "pdfinfo");
+                "pdfinfo", "pdfimages");
         assertThat(laufverzeichnisse()).isEmpty();
     }
 
@@ -453,7 +503,7 @@ class OcrMyPdfAdapterTest {
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
                         .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE))
                 .hasMessageContaining("Pixelgrenze");
-        assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo", "pdfinfo");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo", "pdfinfo", "pdfimages");
         assertThat(laufverzeichnisse()).isEmpty();
     }
 

@@ -328,11 +328,12 @@ def checked_args(program, args, directory):
                 pixels = 0
             fixed = ["-l", "deu+eng", "--jobs", "1"]
             options = args[6:-2]
-            if (not 0 < pixels <= PIXEL_LIMIT or len(options) not in (4, 5, 6)
+            if (not 0 < pixels <= PIXEL_LIMIT or len(options) not in (6, 7, 8)
                     or options[:4] != fixed
+                    or options[4:6] != ["--oversample", "10"]
                     or any(option not in ("--skip-text", "--invalidate-digital-signatures")
-                           for option in options[4:])
-                    or len(set(options[4:])) != len(options[4:])
+                           for option in options[6:])
+                    or len(set(options[6:])) != len(options[6:])
                     or not PDF.fullmatch(args[-2]) or args[-1] != "pdfa.pdf"):
                 result = None
             else:

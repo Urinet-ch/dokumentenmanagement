@@ -59,7 +59,7 @@ public class OcrMyPdfAdapter implements OcrPort {
     private static final Pattern VORSCHAU = Pattern.compile("vorschau-(\\d+)\\.png");
     private static final Pattern HEIF_BILD = Pattern.compile("(?m)^image:\\s*(\\d+)x(\\d+)\\s+\\(id=\\d+\\)");
     private static final Pattern PDF_BILD =
-            Pattern.compile("(?m)^\\s*\\d+\\s+\\d+\\s+(?:image|mask|smask|stencil)\\s+(\\d+)\\s+(\\d+)\\b");
+            Pattern.compile("(?m)^\\s*(\\d+)\\s+\\d+\\s+(?:image|mask|smask|stencil)\\s+(\\d+)\\s+(\\d+)\\b[^\\r\\n]*");
     private static final Pattern SPEICHER_FEHLER = Pattern.compile(
             "(?i)(cannot allocate memory|can not allocate memory|failed to allocate|memory allocation failed|"
                     + "out of memory|outofmemoryerror|not enough memory|std::bad_alloc|memoryerror|"
@@ -152,10 +152,14 @@ public class OcrMyPdfAdapter implements OcrPort {
      * oder Spalte mehr.
      */
     static OptionalInt dpi(double breitePt, double hoehePt, long pixelMax) {
+        return dpi(breitePt, hoehePt, pixelMax, RENDER_DPI);
+    }
+
+    private static OptionalInt dpi(double breitePt, double hoehePt, long pixelMax, int maxDpi) {
         if (!(breitePt > 0 && hoehePt > 0) || Double.isInfinite(breitePt) || Double.isInfinite(hoehePt)) {
             return OptionalInt.empty();
         }
-        for (int dpi = RENDER_DPI; dpi >= MIN_DPI; dpi = Math.min(dpi - 1,
+        for (int dpi = maxDpi; dpi >= MIN_DPI; dpi = Math.min(dpi - 1,
                 (int) Math.floor(72 * Math.sqrt(pixelMax / (breitePt * hoehePt))))) {
             if ((Math.ceil(breitePt * dpi / 72) + 1) * (Math.ceil(hoehePt * dpi / 72) + 1) <= pixelMax) {
                 return OptionalInt.of(dpi);
@@ -251,11 +255,10 @@ public class OcrMyPdfAdapter implements OcrPort {
             List<Path> quellen = kopieren(eingabe.quellen());
             Path eingang = eingabe.istPdf() ? quellen.getFirst() : bilderZuPdf(eingabe.quellen(), quellen);
             Optional<PdfaFehlt.Grund> pruefungsgrund =
-                    pruefeSeiten(eingang, eingabe.istPdf() ? RENDER_DPI : VORSCHAU_DPI);
+                    pruefeSeiten(eingang, eingabe.istPdf() ? RENDER_DPI : VORSCHAU_DPI, eingabe.istPdf(), true);
             if (pruefungsgrund.isPresent()) {
                 return ohnePdfa(pruefungsgrund.orElseThrow());
             }
-            pruefeBilder(eingang);
             boolean textebene = eingabe.istPdf() && hatTextebene(eingang);
             Path pdfa = datei("pdfa.pdf");
             Werkzeugstarter.Lauf ocr = ocrmypdf(eingang, pdfa, textebene, false);
@@ -361,6 +364,11 @@ public class OcrMyPdfAdapter implements OcrPort {
         }
 
         private Optional<PdfaFehlt.Grund> pruefeSeiten(Path pdf, int mindestDpi) throws InterruptedException {
+            return pruefeSeiten(pdf, mindestDpi, false, false);
+        }
+
+        private Optional<PdfaFehlt.Grund> pruefeSeiten(Path pdf, int mindestDpi, boolean bildDpiBeruecksichtigen,
+                boolean bilderPruefen) throws InterruptedException {
             Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pdfinfo", pdf.toString()), verzeichnis, frist);
             if (!lauf.erfolgreich()) {
                 if (VERSCHLUESSELT.matcher(lauf.ausgabe()).find()
@@ -387,35 +395,59 @@ public class OcrMyPdfAdapter implements OcrPort {
                 return Optional.empty();
             }
             Seiteninfo info = seiteninfo(pdf, 1, anzahl);
+            Map<Integer, Integer> bildDpi = bilderPruefen ? pruefeBilder(pdf) : Map.of();
             for (int nummer = 1; nummer <= anzahl; nummer++) {
                 double[] format = info.formate().get(nummer);
+                int seitenDpi = bildDpiBeruecksichtigen ? bildDpi.getOrDefault(nummer, mindestDpi) : mindestDpi;
                 OptionalInt dpi = format == null ? OptionalInt.empty()
-                        : dpi(format[0], format[1], einstellungen.maxPixel());
-                if (dpi.isEmpty() || dpi.getAsInt() < mindestDpi) {
+                        : dpi(format[0], format[1], einstellungen.maxPixel(), Math.max(MIN_DPI, seitenDpi));
+                if (dpi.isEmpty() || dpi.getAsInt() < seitenDpi) {
                     throw pixelGrenze("PDF-Seite überschreitet die Pixelgrenze");
                 }
             }
             return Optional.empty();
         }
 
-        private void pruefeBilder(Path pdf) throws InterruptedException {
+        private Map<Integer, Integer> pruefeBilder(Path pdf) throws InterruptedException {
             Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pdfimages", "-list", pdf.toString()),
                     verzeichnis, frist);
             if (!lauf.erfolgreich() || lauf.ausgabeAbgeschnitten()) {
                 throw werkzeugFehler("pdfimages", lauf);
             }
             Matcher bild = PDF_BILD.matcher(lauf.ausgabe());
+            Map<Integer, Integer> bildDpi = new HashMap<>();
             while (bild.find()) {
                 long pixel;
+                int seite;
+                int aufloesung;
                 try {
-                    pixel = Math.multiplyExact(Long.parseLong(bild.group(1)), Long.parseLong(bild.group(2)));
+                    pixel = Math.multiplyExact(Long.parseLong(bild.group(2)), Long.parseLong(bild.group(3)));
+                    seite = Integer.parseInt(bild.group(1));
+                    String[] spalten = bild.group().trim().split("\\s+");
+                    if (spalten.length < 14 || seite < 1) {
+                        throw new NumberFormatException("Unvollständige Bildauflösung");
+                    }
+                    aufloesung = Math.max(ppi(spalten[12]), ppi(spalten[13]));
                 } catch (NumberFormatException | ArithmeticException e) {
                     throw werkzeugFehler("pdfimages", lauf);
                 }
                 if (pixel > einstellungen.maxPixel()) {
                     throw pixelGrenze("Bild überschreitet die Pixelgrenze");
                 }
+                bildDpi.merge(seite, aufloesung, Math::max);
             }
+            return bildDpi;
+        }
+
+        private int ppi(String wert) {
+            if (wert.equals("-")) {
+                return RENDER_DPI;
+            }
+            double ppi = Double.parseDouble(wert);
+            if (!Double.isFinite(ppi)) {
+                throw new NumberFormatException("Ungültige Bildauflösung");
+            }
+            return ppi > 0 ? Math.max(MIN_DPI, (int) Math.ceil(ppi)) : RENDER_DPI;
         }
 
         /**
@@ -453,7 +485,8 @@ public class OcrMyPdfAdapter implements OcrPort {
             List<String> argumente = new ArrayList<>(List.of("--output-type", "pdfa-2", "--rotate-pages", "--deskew",
                     "--max-image-mpixels", BigDecimal.valueOf(einstellungen.maxPixel()).movePointLeft(6)
                             .stripTrailingZeros().toPlainString(),
-                    "-l", "deu+eng", "--jobs", Integer.toString(einstellungen.jobs())));
+                    "-l", "deu+eng", "--jobs", Integer.toString(einstellungen.jobs()), "--oversample",
+                    Integer.toString(MIN_DPI)));
             if (textebene) {
                 argumente.add("--skip-text");
             }

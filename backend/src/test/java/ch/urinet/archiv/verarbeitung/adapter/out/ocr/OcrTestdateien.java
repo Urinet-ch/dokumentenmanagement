@@ -9,6 +9,7 @@ import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.bouncycastle.asn1.x500.X500Name;
@@ -111,6 +112,21 @@ public final class OcrTestdateien {
                 try (var inhalt = new PDPageContentStream(dok, seite)) {
                     inhalt.drawImage(bildObjekt, 0, 0, PDRectangle.A4.getWidth(), PDRectangle.A4.getHeight());
                 }
+            }
+            return speichern(dok);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Einseitiges JPEG-PDF mit explizitem Seitenformat. */
+    public static byte[] jpegBildPdf(BufferedImage bild, float seitenBreite, float seitenHoehe) {
+        try (PDDocument dok = new PDDocument()) {
+            PDPage seite = new PDPage(new PDRectangle(seitenBreite, seitenHoehe));
+            dok.addPage(seite);
+            var bildObjekt = JPEGFactory.createFromImage(dok, bild, 0.95f);
+            try (var inhalt = new PDPageContentStream(dok, seite)) {
+                inhalt.drawImage(bildObjekt, 0, 0, seitenBreite, seitenHoehe);
             }
             return speichern(dok);
         } catch (IOException e) {

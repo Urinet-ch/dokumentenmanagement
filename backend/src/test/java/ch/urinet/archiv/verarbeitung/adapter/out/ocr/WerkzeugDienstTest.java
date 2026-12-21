@@ -145,7 +145,8 @@ class WerkzeugDienstTest {
                     'timeout': 1800
                 })[3] == 1500
                 prefix = ['--output-type', 'pdfa-2', '--rotate-pages', '--deskew',
-                          '--max-image-mpixels', '36', '-l', 'deu+eng', '--jobs', '1']
+                          '--max-image-mpixels', '36', '-l', 'deu+eng', '--jobs', '1',
+                          '--oversample', '10']
                 assert dienst.checked_args('ocrmypdf', prefix + ['quelle-1.pdf', 'pdfa.pdf'],
                                            verzeichnis)[0] == '/usr/bin/ocrmypdf'
                 try:

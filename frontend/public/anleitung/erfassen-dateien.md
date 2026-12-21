@@ -1,5 +1,7 @@
 Digitale Belege wie PDF-Rechnungen oder eingescannte Dokumente laden Sie unter «Erfassen» im Teil «Dateien hochladen» hoch, am Computer oder am Handy. Erlaubt sind PDF, JPEG, PNG, HEIC/HEIF und TIFF bis 50 MB pro Datei, auch mehrere auf einmal. Das Hochladen von Dateien braucht eine Anmeldung und eine Verbindung.
 
+Bei PDFs mit Bildseiten richtet sich die Auflösungsprüfung nach den eingebetteten Bildern; reine Vektorseiten werden weiterhin anhand des Seitenformats geprüft.
+
 ## So laden Sie Dateien hoch
 
 1. Ziehen Sie die Dateien auf das Feld «Dateien hierher ziehen» oder wählen Sie «Dateien auswählen».
