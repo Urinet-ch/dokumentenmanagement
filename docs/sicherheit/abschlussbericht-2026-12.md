@@ -1,4 +1,4 @@
-# Abschlussbericht
+# Sicherheitsabnahme Dezember 2026 – Abschlussbericht
 
 ## Zusammenfassung
 
@@ -325,6 +325,5 @@ Die Annahme eines Befunds erfordert Fabians Entscheid mit Datum und Begründung.
 ## Freigabe
 
 Fabian hat diesen Bericht am 21.12.2026 freigegeben und die Security-Abnahme 44.7 erteilt.
-Die Angaben zur noch offenen Freigabe im übrigen Bericht geben den Stand vor diesem Entscheid wieder.
 
 Nicht Teil dieser Abnahme, aber vor echten Belegen nötig: die übrigen Punkte der [Checkliste](../betrieb/start-echtbelege.md), darunter Spec 01, Req 16.18, und Fabians gesonderter Entscheid 31.8.
