@@ -12,9 +12,13 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
 import org.apache.pdfbox.pdmodel.PDEmbeddedFilesNameTreeNode;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification;
 import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -192,6 +196,86 @@ class OcrMyPdfAdapterTest {
         assertThat(p.ergebnis.ocrAusgefuehrt()).isTrue();
         assertThat(p.ergebnis.volltext()).contains("SYNTHETIC").contains("12345");
         assertThat(ocrmypdf().argumente()).contains("--oversample", "10");
+    }
+
+    @Test
+    void grosseBildseiteMitVektorstrichWirdVorOcrAbgelehnt() throws Exception {
+        BufferedImage bild = new BufferedImage(2121, 2903, BufferedImage.TYPE_BYTE_GRAY);
+        byte[] scan = OcrTestdateien.jpegBildPdf(bild, 2121, 2903);
+        bild.flush();
+        byte[] pdf;
+        try (PDDocument dokument = Loader.loadPDF(scan); var ausgabe = new ByteArrayOutputStream()) {
+            PDPage seite = dokument.getPage(0);
+            try (var inhalt = new PDPageContentStream(dokument, seite, PDPageContentStream.AppendMode.APPEND, true)) {
+                inhalt.moveTo(10, 10);
+                inhalt.lineTo(100, 100);
+                inhalt.stroke();
+            }
+            dokument.save(ausgabe);
+            pdf = ausgabe.toByteArray();
+        }
+
+        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE));
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo", "pdfinfo", "pdfimages");
+    }
+
+    @Test
+    void textPdfMitHochaufgeloestemLogoWirdNichtStrengerGeprueft() throws Exception {
+        byte[] pdf;
+        try (PDDocument dokument = new PDDocument(); var ausgabe = new ByteArrayOutputStream()) {
+            PDPage seite = new PDPage(PDRectangle.A4);
+            dokument.addPage(seite);
+            var logo = LosslessFactory.createFromImage(dokument, new BufferedImage(100, 100, BufferedImage.TYPE_BYTE_GRAY));
+            try (var inhalt = new PDPageContentStream(dokument, seite)) {
+                inhalt.beginText();
+                inhalt.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 18);
+                inhalt.newLineAtOffset(72, 700);
+                inhalt.showText("Synthetische Testseite");
+                inhalt.endText();
+                inhalt.drawImage(logo, 72, 650, 6, 6);
+            }
+            dokument.save(ausgabe);
+            pdf = ausgabe.toByteArray();
+        }
+        Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)));
+        assertThat(p.pdfa).isTrue();
+        assertThat(p.ergebnis.volltext()).contains("Synthetische Testseite");
+    }
+
+    @Test
+    void decompressionBombWirdOhneWiederholungAlsPixelgrenzeBehandelt() throws Exception {
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, BASIS,
+                Optional.of(URI.create(dienstAdresse)), "/usr/bin:/bin");
+        var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC()) {
+            @Override
+            Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
+                befehle.add(befehl);
+                return befehl.programm().equals("ocrmypdf")
+                        ? new Lauf(15, "PIL.Image.DecompressionBombError: synthetic")
+                        : super.ausfuehren(befehl, laufverzeichnis, frist);
+            }
+        };
+        adapter = new OcrMyPdfAdapter(einstellungen, starter, Clock.systemUTC());
+        byte[] pdf;
+        try (PDDocument dokument = new PDDocument(); var ausgabe = new ByteArrayOutputStream()) {
+            PDPage seite = new PDPage(PDRectangle.A4);
+            dokument.addPage(seite);
+            var bild = LosslessFactory.createFromImage(dokument, new BufferedImage(100, 100, BufferedImage.TYPE_BYTE_GRAY));
+            try (var inhalt = new PDPageContentStream(dokument, seite)) {
+                inhalt.drawImage(bild, 72, 650, 6, 6);
+            }
+            dokument.save(ausgabe);
+            pdf = ausgabe.toByteArray();
+        }
+
+        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.PIXEL_GRENZE));
+        assertThat(befehle).filteredOn(b -> b.programm().equals("ocrmypdf")).hasSize(1);
     }
 
     @Test

@@ -7,6 +7,14 @@ import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import ch.urinet.archiv.verarbeitung.domain.OcrQuelle;
 import ch.urinet.archiv.verarbeitung.domain.PdfaFehlt;
 import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.contentstream.operator.Operator;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.io.MemoryUsageSetting;
+import org.apache.pdfbox.pdfparser.PDFStreamParser;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.jboss.logging.Logger;
 
 import java.io.IOException;
@@ -55,11 +63,14 @@ public class OcrMyPdfAdapter implements OcrPort {
     static final int OCRMYPDF_TEXT_VORHANDEN = 6;
     static final int OCRMYPDF_VERSCHLUESSELT = 8;
     static final int OCRMYPDF_PDFA_GESCHEITERT = 10;
+    static final int OCRMYPDF_BILDGROESSE = 15;
 
     private static final Pattern VORSCHAU = Pattern.compile("vorschau-(\\d+)\\.png");
     private static final Pattern HEIF_BILD = Pattern.compile("(?m)^image:\\s*(\\d+)x(\\d+)\\s+\\(id=\\d+\\)");
     private static final Pattern PDF_BILD =
             Pattern.compile("(?m)^\\s*(\\d+)\\s+\\d+\\s+(?:image|mask|smask|stencil)\\s+(\\d+)\\s+(\\d+)\\b[^\\r\\n]*");
+    private static final Set<String> BILDSEITEN_OPERATOREN = Set.of("q", "Q", "cm", "re", "W", "W*", "n",
+            "ri", "gs", "i", "d", "m", "l", "c", "v", "y", "h");
     private static final Pattern SPEICHER_FEHLER = Pattern.compile(
             "(?i)(cannot allocate memory|can not allocate memory|failed to allocate|memory allocation failed|"
                     + "out of memory|outofmemoryerror|not enough memory|std::bad_alloc|memoryerror|"
@@ -396,9 +407,12 @@ public class OcrMyPdfAdapter implements OcrPort {
             }
             Seiteninfo info = seiteninfo(pdf, 1, anzahl);
             Map<Integer, Integer> bildDpi = bilderPruefen ? pruefeBilder(pdf) : Map.of();
+            Set<Integer> bildseiten = bildDpiBeruecksichtigen && !bildDpi.isEmpty()
+                    ? reineBildseiten(pdf, anzahl) : Set.of();
             for (int nummer = 1; nummer <= anzahl; nummer++) {
                 double[] format = info.formate().get(nummer);
-                int seitenDpi = bildDpiBeruecksichtigen ? bildDpi.getOrDefault(nummer, mindestDpi) : mindestDpi;
+                int seitenDpi = bildseiten.contains(nummer)
+                        ? Math.min(mindestDpi, bildDpi.getOrDefault(nummer, mindestDpi)) : mindestDpi;
                 OptionalInt dpi = format == null ? OptionalInt.empty()
                         : dpi(format[0], format[1], einstellungen.maxPixel(), Math.max(MIN_DPI, seitenDpi));
                 if (dpi.isEmpty() || dpi.getAsInt() < seitenDpi) {
@@ -406,6 +420,25 @@ public class OcrMyPdfAdapter implements OcrPort {
                 }
             }
             return Optional.empty();
+        }
+
+        private Set<Integer> reineBildseiten(Path pdf, int anzahl) {
+            Set<Integer> seiten = new HashSet<>();
+            var cache = MemoryUsageSetting.setupTempFileOnly(512L * 1024 * 1024).setTempDir(verzeichnis.toFile());
+            try (PDDocument dokument = Loader.loadPDF(pdf.toFile(), cache.streamCache)) {
+                if (dokument.getNumberOfPages() != anzahl) {
+                    return Set.of();
+                }
+                for (int nummer = 1; nummer <= anzahl; nummer++) {
+                    if (istReineBildseite(dokument.getPage(nummer - 1))) {
+                        seiten.add(nummer);
+                    }
+                }
+                return seiten;
+            } catch (IOException | RuntimeException e) {
+                LOG.warn("PDF-Inhaltsprüfung fehlgeschlagen; bisherige Seitenprüfung bleibt aktiv");
+                return Set.of();
+            }
         }
 
         private Map<Integer, Integer> pruefeBilder(Path pdf) throws InterruptedException {
@@ -664,9 +697,49 @@ public class OcrMyPdfAdapter implements OcrPort {
         }
     }
 
+    static boolean istReineBildseite(PDPage seite) throws IOException {
+        if (seite.getAnnotations().stream().anyMatch(a -> a.getCOSObject().containsKey(COSName.AP))) {
+            return false;
+        }
+        PDFStreamParser parser = new PDFStreamParser(seite);
+        Object letzterOperand = null;
+        int operanden = 0;
+        int tokenzahl = 0;
+        boolean bild = false;
+        Object token;
+        while ((token = parser.parseNextToken()) != null) {
+            if (++tokenzahl > 100_000) {
+                return false;
+            }
+            if (token instanceof Operator operator) {
+                String name = operator.getName();
+                if (name.equals("Do")) {
+                    if (operanden != 1 || !(letzterOperand instanceof COSName bildname)
+                            || seite.getResources() == null
+                            || !(seite.getResources().getXObject(bildname) instanceof PDImageXObject)) {
+                        return false;
+                    }
+                    bild = true;
+                } else if (!BILDSEITEN_OPERATOREN.contains(name)) {
+                    return false;
+                }
+                letzterOperand = null;
+                operanden = 0;
+            } else {
+                letzterOperand = token;
+                operanden++;
+            }
+        }
+        return bild && operanden == 0;
+    }
+
     static OcrFehlgeschlagen werkzeugFehler(String programm, Werkzeugstarter.Lauf lauf) {
         LOG.warnf("Werkzeug %s endet mit Exit-Code %d (Kategorie %s)", programm, lauf.exitCode(),
                 Werkzeugstarter.fehlerkategorie(lauf.ausgabe()));
+        if (programm.equals("ocrmypdf") && lauf.exitCode() == OCRMYPDF_BILDGROESSE
+                && lauf.ausgabe().contains("DecompressionBombError")) {
+            return pixelGrenze("Bild überschreitet die Pixelgrenze");
+        }
         if (lauf.exitCode() == -9 || lauf.exitCode() == 137 || SPEICHER_FEHLER.matcher(lauf.ausgabe()).find()) {
             return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE,
                     programm + " wurde wegen einer Ressourcengrenze beendet");
