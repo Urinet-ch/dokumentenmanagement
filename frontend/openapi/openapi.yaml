@@ -6389,6 +6389,7 @@ paths:
   /api/v1/dokumentarten:
     get:
       summary: Dokumentarten des Mandanten auflisten (aktive und inaktive)
+      description: "Auch für ein Lese-Token des Mandanten (Spec 15, Req 3.4)."
       tags:
       - Dokumentarten
       responses:
@@ -6413,6 +6414,7 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+        - api-token:lesen
     post:
       summary: Dokumentart anlegen
       description: "If-Match mit der Konfigurationsversion ist Pflicht; fehlt → 428,\
@@ -6782,7 +6784,9 @@ paths:
         \ ohne sortierung=DATUM, seite und groesse; höchstens 30 Treffer ohne Blä\
         ttern, degradiert bei Rückfall auf den Volltext. Klassifikationsfilter als\
         \ wiederholbare Parameter klassifikation.<code>=<wert>; Antwort enthält sichtbarkeitsgeprü\
-        fte Facetten. Ungültige Parameter → 400 ANFRAGE_UNGUELTIG."
+        fte Facetten. Ungültige Parameter → 400 ANFRAGE_UNGUELTIG. Ein Lese-Token\
+        \ (Spec 15) sucht mit der Sicht der Rolle inhaber; status=VERWORFEN ergibt\
+        \ für das Token keine Treffer."
       tags:
       - Dokumente
       parameters:
@@ -6910,6 +6914,7 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+        - api-token:lesen
   /api/v1/dokumente/belegnummer-aliase:
     put:
       summary: Belegnummer-Alias anlegen oder ändern
@@ -7093,7 +7098,8 @@ paths:
     get:
       summary: Metadaten eines Dokuments lesen
       description: "Unsichtbare und fremde Dokumente → 404 NICHT_GEFUNDEN (Req 1.4,\
-        \ 2.3)."
+        \ 2.3). Ein Lese-Token (Spec 15) liest mit der Sicht der Rolle inhaber; verworfene\
+        \ Dokumente → 404, ohne Verweise auf Wissensseiten (Wissensbasis ausgeschlossen)."
       tags:
       - Dokumente
       parameters:
@@ -7122,6 +7128,7 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+        - api-token:lesen
     patch:
       summary: Metadaten eines Dokuments ändern
       description: "Nur in EINGANGSKORB, FEHLER und ARCHIVIERT (sonst 409 STATUS_KONFLIKT).\
@@ -7248,7 +7255,10 @@ paths:
         \ original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard,\
         \ Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline\
         \ mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder,\
-        \ sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN."
+        \ sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.\
+        \ Ein Lese-Token (Spec 15) erhält immer den geschützten Stream, nie eine vorsignierte\
+        \ Adresse, und nur variante pdfa oder original mit ansicht download; arbeitsfassung\
+        \ und vorschau → 400 ANFRAGE_UNGUELTIG."
       tags:
       - Dokumente
       parameters:
@@ -7305,6 +7315,7 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+        - api-token:lesen
   /api/v1/dokumente/{id}/steuer-markierungen:
     get:
       summary: Steuermarkierungen eines archivierten Dokuments lesen

@@ -132,6 +132,15 @@ public class Berechtigung {
         throw new Verweigerung(Verweigerung.Grund.NICHT_GEFUNDEN);
     }
 
+    /**
+     * Lese-Token (Spec 15, Req 4.4): Dokument fremd, unbekannt, unsichtbar oder verworfen → 404 {@code NICHT_GEFUNDEN},
+     * protokolliert als {@code VERWEIGERT} ohne Rolle, weil das Token keine Archiv-Rolle hat.
+     */
+    public void leseTokenNichtGefunden(String tokenPrincipal, Aktion aktion, Optional<UUID> dokumentId) {
+        verweigern(Optional.of(tokenPrincipal), Optional.empty(), Optional.of(aktion), dokumentId,
+                Verweigerung.Grund.NICHT_GEFUNDEN);
+    }
+
     /** Ohne gültigen, aktiven Mandanten (Req 1.3): 403 {@code MANDANT_FEHLT}, bevor Daten gelesen werden. */
     public void ohneMandant(Optional<String> benutzerId) {
         verweigern(benutzerId, Optional.empty(), Optional.empty(), Optional.empty(), Verweigerung.Grund.MANDANT_FEHLT);

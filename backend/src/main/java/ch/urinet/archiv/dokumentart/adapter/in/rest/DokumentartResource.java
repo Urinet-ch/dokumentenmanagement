@@ -11,7 +11,9 @@ import ch.urinet.archiv.konfiguration.application.KonfigurationVerwaltung;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -151,8 +153,10 @@ public class DokumentartResource {
 
     @GET
     @AlleArchivRollen
-    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
-    @Operation(summary = "Dokumentarten des Mandanten auflisten (aktive und inaktive)")
+    @ErlaubtLesen
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
+    @Operation(summary = "Dokumentarten des Mandanten auflisten (aktive und inaktive)",
+            description = "Auch für ein Lese-Token des Mandanten (Spec 15, Req 3.4).")
     @APIResponse(responseCode = "200", description = "Dokumentarten",
             headers = @org.eclipse.microprofile.openapi.annotations.headers.Header(
                     name = "ETag", description = "Aktuelle Konfigurationsversion für If-Match"),

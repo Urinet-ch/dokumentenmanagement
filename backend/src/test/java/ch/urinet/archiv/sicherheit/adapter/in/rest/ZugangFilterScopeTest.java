@@ -6,6 +6,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
 import ch.urinet.archiv.sicherheit.application.ErlaubtScope;
 import ch.urinet.archiv.sicherheit.application.TokenWiderruf;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
@@ -73,7 +74,7 @@ class ZugangFilterScopeTest {
                 public int aufraeumen(Instant vor) {
                     return 0;
                 }
-            }, ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein());
+            }, ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), (benutzer, id) -> false);
 
     static class Endpunkte {
         @ErfordertAktion(Aktion.A1)
@@ -108,9 +109,126 @@ class ZugangFilterScopeTest {
         assertThat(verweigert).containsExactly(Optional.of(Aktion.A1), Optional.of(Aktion.A1));
     }
 
+    static class LeseEndpunkte {
+        @ErfordertAktion(Aktion.A2)
+        @ErlaubtLesen
+        void lesen() {
+        }
+
+        @AlleArchivRollen
+        @ErlaubtLesen
+        void artenLesen() {
+        }
+
+        @ErfordertAktion(Aktion.A2)
+        @ErlaubtScope(ApiTokenScope.LESEN)
+        void scopeLesen() {
+        }
+
+        @ErfordertAktion(Aktion.A2)
+        @ErlaubtLesen
+        @ErlaubtScope(ApiTokenScope.LESEN)
+        void beides() {
+        }
+    }
+
+    private record Meldung(Optional<String> benutzer, Optional<ch.urinet.archiv.sicherheit.domain.Rolle> rolle,
+                           Optional<Aktion> aktion, Optional<UUID> dokument, Verweigerung.Grund grund) {
+    }
+
+    private final List<Meldung> meldungen = new ArrayList<>();
+    private final List<Benutzer> gepruefteSicht = new ArrayList<>();
+    private final UUID sichtbar = UUID.randomUUID();
+
+    private ZugangFilter leseFilter(ApiTokenScope scope) {
+        return new ZugangFilter(tokenIdentitaet(scope),
+                new MandantAufloesung(null, () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")),
+                        code -> Optional.of("m_urinet")),
+                new Berechtigung((benutzer, id) -> true, (benutzerId, rolle, aktion, dokumentId, grund) ->
+                        meldungen.add(new Meldung(benutzerId, rolle, aktion, dokumentId, grund))),
+                keinWiderruf(), ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), (benutzer, id) -> {
+                    gepruefteSicht.add(benutzer);
+                    return sichtbar.equals(id);
+                });
+    }
+
     @Test
-    void leseScopeErhaeltOhneFreigabeKeinenZugang() {
-        TokenWiderruf widerruf = new TokenWiderruf() {
+    void leseScopeErreichtNurErlaubtLesenUndNieErlaubtScope() {
+        ZugangFilter lesen = leseFilter(ApiTokenScope.LESEN);
+        for (String methode : List.of("generator", "nurImport", "ohneScope")) {
+            assertThatThrownBy(() -> lesen.pruefen(ressource(methode), anfrage("GET", null)))
+                    .as(methode)
+                    .isInstanceOfSatisfying(Verweigerung.class,
+                            v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+        }
+        for (String methode : List.of("scopeLesen", "beides")) {
+            assertThatThrownBy(() -> lesen.pruefen(leseRessource(methode), anfrage("GET", null)))
+                    .as(methode)
+                    .isInstanceOfSatisfying(Verweigerung.class,
+                            v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+        }
+        assertThat(meldungen).allSatisfy(m -> assertThat(m.rolle()).isEmpty());
+    }
+
+    @Test
+    void leseScopeNurMitGet() {
+        ZugangFilter lesen = leseFilter(ApiTokenScope.LESEN);
+        lesen.pruefen(leseRessource("lesen"), anfrage("GET", null));
+        lesen.pruefen(leseRessource("artenLesen"), anfrage("GET", null));
+        assertThat(meldungen).isEmpty();
+        for (String verb : List.of("HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "get", "TRACE")) {
+            for (String methode : List.of("lesen", "artenLesen")) {
+                assertThatThrownBy(() -> lesen.pruefen(leseRessource(methode), anfrage(verb, sichtbar)))
+                        .as(verb + " " + methode)
+                        .isInstanceOfSatisfying(Verweigerung.class,
+                                v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+            }
+        }
+        assertThat(gepruefteSicht).isEmpty();
+    }
+
+    @Test
+    void andererScopeNutztDieLeseFreischaltungNicht() {
+        for (ApiTokenScope scope : List.of(ApiTokenScope.GENERATOR, ApiTokenScope.IMPORT,
+                ApiTokenScope.WEBSEITE_LESEN, ApiTokenScope.WEBSEITE_ERFASSUNG)) {
+            ZugangFilter fremd = leseFilter(scope);
+            for (String methode : List.of("lesen", "artenLesen")) {
+                assertThatThrownBy(() -> fremd.pruefen(leseRessource(methode), anfrage("GET", sichtbar)))
+                        .as(scope + " " + methode)
+                        .isInstanceOfSatisfying(Verweigerung.class,
+                                v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+            }
+        }
+        assertThat(gepruefteSicht).isEmpty();
+    }
+
+    @Test
+    void leseScopePrueftDieInhaberSichtVorDemLaden() {
+        ZugangFilter lesen = leseFilter(ApiTokenScope.LESEN);
+        lesen.pruefen(leseRessource("lesen"), anfrage("GET", sichtbar));
+        assertThat(gepruefteSicht).containsExactly(new Benutzer("api-token:abcdefghijkl",
+                ch.urinet.archiv.sicherheit.domain.Rolle.INHABER));
+        assertThat(meldungen).isEmpty();
+
+        UUID fremd = UUID.randomUUID();
+        assertThatThrownBy(() -> lesen.pruefen(leseRessource("lesen"), anfrage("GET", fremd)))
+                .isInstanceOfSatisfying(Verweigerung.class,
+                        v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_GEFUNDEN));
+        assertThat(meldungen).containsExactly(new Meldung(Optional.of("api-token:abcdefghijkl"), Optional.empty(),
+                Optional.of(Aktion.A2), Optional.of(fremd), Verweigerung.Grund.NICHT_GEFUNDEN));
+    }
+
+    @Test
+    void leseScopeMitUngueltigerIdErhaelt404() {
+        ZugangFilter lesen = leseFilter(ApiTokenScope.LESEN);
+        assertThatThrownBy(() -> lesen.pruefen(leseRessource("lesen"), anfrage("GET", "keine-uuid")))
+                .isInstanceOfSatisfying(Verweigerung.class,
+                        v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_GEFUNDEN));
+        assertThat(gepruefteSicht).isEmpty();
+    }
+
+    private static TokenWiderruf keinWiderruf() {
+        return new TokenWiderruf() {
             @Override
             public boolean widerrufen(String benutzer, Instant ausgestellt) {
                 return false;
@@ -125,19 +243,27 @@ class ZugangFilterScopeTest {
                 return 0;
             }
         };
-        ZugangFilter lesen = new ZugangFilter(tokenIdentitaet(ApiTokenScope.LESEN),
-                new MandantAufloesung(null, () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")),
-                        code -> Optional.of("m_urinet")),
-                new Berechtigung((benutzer, id) -> true,
-                        (benutzerId, rolle, aktion, dokumentId, grund) -> verweigert.add(aktion)),
-                widerruf, ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein());
+    }
 
-        for (String methode : List.of("generator", "nurImport", "ohneScope")) {
-            assertThatThrownBy(() -> lesen.pruefen(ressource(methode), anfrage()))
-                    .as(methode)
-                    .isInstanceOfSatisfying(Verweigerung.class,
-                            v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+    private static ResourceInfo leseRessource(String name) {
+        try {
+            return ressource(LeseEndpunkte.class.getDeclaredMethod(name));
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(e);
         }
+    }
+
+    private static ContainerRequestContext anfrage(String verb, Object dokumentId) {
+        MultivaluedHashMap<String, String> parameter = new MultivaluedHashMap<>();
+        if (dokumentId != null) {
+            parameter.add("id", dokumentId.toString());
+        }
+        return proxy(ContainerRequestContext.class, (m, args) -> switch (m) {
+            case "getUriInfo" -> proxy(UriInfo.class, (uriMethode, uriArgs) -> uriMethode.equals("getPathParameters")
+                    ? parameter : null);
+            case "getMethod" -> verb;
+            default -> null;
+        });
     }
 
     @Test
@@ -161,7 +287,7 @@ class ZugangFilterScopeTest {
                 () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of("m_urinet")),
                 new Berechtigung((benutzer, id) -> true,
                         (benutzerId, rolle, aktion, dokumentId, grund) -> verweigert.add(aktion)), widerruf,
-                ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein());
+                ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), (benutzer, id) -> false);
 
         assertThatThrownBy(() -> filter.pruefen(ressource("ohneScope"), anfrage()))
                 .isInstanceOfSatisfying(FachFehler.class, fehler ->
@@ -191,7 +317,7 @@ class ZugangFilterScopeTest {
                 () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of("m_urinet")),
                 new Berechtigung((benutzer, id) -> true,
                         (benutzerId, rolle, aktion, dokumentId, grund) -> verweigert.add(aktion)), widerruf,
-                ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein());
+                ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), (benutzer, id) -> false);
 
         filter.pruefen(ressource("ohneScope"), anfrage());
 
@@ -377,7 +503,7 @@ class ZugangFilterScopeTest {
         };
         return new ZugangFilter(benutzerIdentitaet(), new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of("m_urinet")),
-                rechte, keinWiderruf, ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein());
+                rechte, keinWiderruf, ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), (benutzer, id) -> false);
     }
 
     private static ResourceInfo ressource(String name) {

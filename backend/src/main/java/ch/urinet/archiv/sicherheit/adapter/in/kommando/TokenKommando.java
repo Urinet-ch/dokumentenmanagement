@@ -21,7 +21,8 @@ import java.util.Optional;
 public class TokenKommando {
 
     public static final String AUFRUF = "Aufruf: archiv token erstellen <mandant> <name> "
-            + "<scope: generator|import|lesen> [--gueltig-bis JJJJ-MM-TT --halter KENNUNG]";
+            + "<scope: generator|import|lesen> [--gueltig-bis JJJJ-MM-TT --halter BENUTZERKENNUNG]\n"
+            + "Für lesen: Benutzerkennung (sub) des Halters, nicht der Anzeigename.";
 
     private final ApiTokenVerwaltung verwaltung;
 

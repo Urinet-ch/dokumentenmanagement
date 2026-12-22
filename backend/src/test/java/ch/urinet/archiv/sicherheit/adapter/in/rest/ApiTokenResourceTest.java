@@ -85,5 +85,13 @@ class ApiTokenResourceTest {
         assertThat(gespeicherterHalter.get()).contains(halterId);
         assertThat(resource.liste()).singleElement().extracting(ApiTokenResource.ApiTokenDto::halter)
                 .isEqualTo(anzeigename);
+        ApiTokenResource ohneVerzeichnisname = new ApiTokenResource(verwaltung, mandant, identitaet,
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null));
+        assertThat(ohneVerzeichnisname.liste()).singleElement().extracting(ApiTokenResource.ApiTokenDto::halter)
+                .isEqualTo(halterId);
+        ApiTokenResource mitLeeremVerzeichnisnamen = new ApiTokenResource(verwaltung, mandant, identitaet,
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(halterId, " "));
+        assertThat(mitLeeremVerzeichnisnamen.liste()).singleElement().extracting(ApiTokenResource.ApiTokenDto::halter)
+                .isEqualTo(halterId);
     }
 }

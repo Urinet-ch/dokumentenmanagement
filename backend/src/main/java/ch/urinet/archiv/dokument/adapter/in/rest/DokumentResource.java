@@ -38,7 +38,11 @@ import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
+import ch.urinet.archiv.sicherheit.application.LeseToken;
+import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
@@ -384,21 +388,26 @@ public class DokumentResource {
     @GET
     @Path("/{id}")
     @ErfordertAktion(Aktion.A2)
-    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @ErlaubtLesen
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
     @Operation(summary = "Metadaten eines Dokuments lesen",
-            description = "Unsichtbare und fremde Dokumente → 404 NICHT_GEFUNDEN (Req 1.4, 2.3).")
+            description = "Unsichtbare und fremde Dokumente → 404 NICHT_GEFUNDEN (Req 1.4, 2.3). Ein Lese-Token "
+                    + "(Spec 15) liest mit der Sicht der Rolle inhaber; verworfene Dokumente → 404, ohne Verweise auf "
+                    + "Wissensseiten (Wissensbasis ausgeschlossen).")
     @APIResponse(responseCode = "200", description = "Dokument",
             headers = @Header(name = "ETag", description = "Version des Dokuments für If-Match"),
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = DokumentDto.class)))
     public Response dokument(@PathParam("id") UUID id) {
         aufloesung.pruefen();
-        Benutzer benutzer = benutzer(identitaet);
+        Benutzer benutzer = leseBenutzer();
         DokumentLesen.Ansicht ansicht = lesen.ansicht(benutzer, id);
         Dokument dokument = ansicht.dokument();
         Map<String, List<String>> klassifikationswerte = klassifikationen.laden(id);
-        List<WissensseitenVerweisDto> wissensseiten = wissenLesen.seitenFuerDokument(benutzer, id).stream()
+        // Lese-Token: Wissensbasis ausgeschlossen (Spec 15, OD-10, Req 10.1)
+        List<WissensseitenVerweisDto> wissensseiten = leseToken() ? List.of()
+                : wissenLesen.seitenFuerDokument(benutzer, id).stream()
                 .map(s -> new WissensseitenVerweisDto(s.id(), s.pfad(), s.titel())).toList();
         return Response.ok(dto(dokument, benutzer, json, ansicht.warnungen(), lesen.schwelle(), ansicht.fassungen(),
                 klassifikationswerte, klassifikationVerwaltung.markierteDokumentKlassifikationen(dokument.art(),
@@ -577,7 +586,8 @@ public class DokumentResource {
     @GET
     @Path("/{id}/datei")
     @ErfordertAktion(Aktion.A2)
-    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @ErlaubtLesen
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
     @Protokolliert(aktion = ProtokollAktion.HERUNTERLADEN)
     @Operation(summary = "Datei eines Dokuments herunterladen",
             description = "Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als "
@@ -589,7 +599,9 @@ public class DokumentResource {
                     + "ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder "
                     + "vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, "
                     + "sonst attachment). "
-                    + "Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.")
+                    + "Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN. Ein Lese-Token (Spec 15) "
+                    + "erhält immer den geschützten Stream, nie eine vorsignierte Adresse, und nur variante pdfa oder "
+                    + "original mit ansicht download; arbeitsfassung und vorschau → 400 ANFRAGE_UNGUELTIG.")
     @APIResponse(responseCode = "200", description = "Geschützter Stream oder URL als JSON",
             content = {@Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = DownloadAdresseDto.class)),
@@ -608,9 +620,15 @@ public class DokumentResource {
         MandantCode mandant = aufloesung.pruefen();
         DateiRolle rolle = rolle(variante);
         int nummer = nummer(rolle, nr);
-        Benutzer akteur = benutzer(identitaet);
+        Benutzer akteur = leseBenutzer();
         Ansicht darstellung = ansicht(ansicht);
-        if (akteur.rolle() == Rolle.TREUHAENDER
+        boolean leseToken = leseToken();
+        if (leseToken && (rolle == DateiRolle.ARBEITSFASSUNG || darstellung != Ansicht.DOWNLOAD)) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        // Lese-Token immer als Stream (Spec 15, OD-5, Req 3.5): Token, Ablauf, Widerruf und Sicht sind in dieser
+        // Anfrage geprüft; eine vorsignierte Adresse bliebe nach einem Widerruf gültig.
+        if (leseToken || akteur.rolle() == Rolle.TREUHAENDER
                 && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT) {
             DokumentDatei.DateiDownload download = datei.streamen(akteur, mandant, id, rolle, nummer, darstellung);
             DateiStrom strom = download.strom();
@@ -796,6 +814,16 @@ public class DokumentResource {
     /** Ein leerer Text leert das Feld wie {@code null}. */
     private static String text(String wert) {
         return wert == null || wert.isBlank() ? null : wert;
+    }
+
+    /** Leser an einem {@link ErlaubtLesen}-Endpunkt: Lese-Token mit Inhaber-Sicht, sonst die Archiv-Rolle. */
+    private Benutzer leseBenutzer() {
+        return LeseToken.benutzer(identitaet.getPrincipal().getName(),
+                identitaet.getAttribute(TokenIdentitaet.SCOPE), identitaet.getRoles());
+    }
+
+    private boolean leseToken() {
+        return LeseToken.ist(identitaet.getAttribute(TokenIdentitaet.SCOPE));
     }
 
     /** Der ZugangFilter hat Rolle und Benutzer-ID schon geprüft (sonst 403). */

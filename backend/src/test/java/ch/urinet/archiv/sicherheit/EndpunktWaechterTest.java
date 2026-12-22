@@ -4,6 +4,7 @@ import ch.urinet.archiv.protokoll.application.Protokolliert;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
 import ch.urinet.archiv.sicherheit.application.ErlaubtScope;
 import ch.urinet.archiv.sicherheit.application.NichtDokumentbezogen;
 import ch.urinet.archiv.sicherheit.application.Oeffentlich;
@@ -77,6 +78,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code POST /dokumente/generator} ({@code generator}), beide mit A1; {@code @RolesAllowed} nennt dort zusätzlich die
  * Scope-Rolle, sonst nirgends.
  * <p>
+ * Spec 15, Req 1.2–1.4, 3.1–3.4, 10.1, 10.2: {@link ErlaubtLesen} (Scope {@code lesen}) steht genau an den
+ * Lese-Endpunkten aus {@link #LESE_ENDPUNKTE}, nur mit {@code GET} und der dort genannten Erklärung, nie zusammen mit
+ * {@link ErlaubtScope}; {@code @RolesAllowed} nennt dort zusätzlich {@code api-token:lesen}, sonst nirgends.
+ * <p>
  * Spec 06, Req 4.8: Die Verwaltung deklariert keine direkten Request-Parameter {@code mandant} oder {@code X-Mandant}
  * und kein {@code {mandant}} im Pfad; der Mandant kommt aus der Anmeldung.
  * <p>
@@ -111,6 +116,16 @@ public class EndpunktWaechterTest {
      * Ausdrücklich gelistete Ausnahmen für den Scope {@code import} (Spec 09, 10.9, Aufgabe 27.6): Prüfsummen-Abfrage
      * mit A1 sowie Start und Abschluss von Quellläufen mit A28, je nur {@code POST}.
      */
+    /**
+     * Vollständige Liste der Lese-Endpunkte für den Scope {@code lesen} (Spec 15, Requirement 3) mit ihrer Erklärung:
+     * Aktion A2 oder {@code null} für {@link AlleArchivRollen}. Jede weitere Freischaltung verlangt einen Eintrag hier.
+     */
+    static final Map<String, Optional<Aktion>> LESE_ENDPUNKTE = Map.of(
+            "/dokumente", Optional.of(Aktion.A2),
+            "/dokumente/{id}", Optional.of(Aktion.A2),
+            "/dokumente/{id}/datei", Optional.of(Aktion.A2),
+            "/dokumentarten", Optional.empty());
+
     static final Map<String, Aktion> IMPORT_AUSNAHMEN = Map.of(
             "/dokumente/pruefsummen", Aktion.A1,
             "/quellen/{code}/laeufe", Aktion.A28,
@@ -164,6 +179,8 @@ public class EndpunktWaechterTest {
                         String mandantenbezug = webseitenZugang != null
                                 ? "Mandant aus Webseiten-Schlüssel"
                                 : scope != null ? "Mandant aus API-Token"
+                                : methode.get().isAnnotationPresent(ErlaubtLesen.class)
+                                ? "Mandant aus verifiziertem Token-Claim oder Lese-Token"
                                 : methode.get().isAnnotationPresent(Oeffentlich.class)
                                 ? "Kein Mandantenbezug (öffentlich)"
                                 : "Mandant aus verifiziertem Token-Claim";
@@ -176,10 +193,21 @@ public class EndpunktWaechterTest {
     }
 
     @Test
-    void leseScopeHatNochKeineFreigegebenenEndpunkte() {
-        assertThat(inventarEndpunkte())
-                .noneMatch(endpunkt -> endpunkt.rechte().contains(ApiTokenScope.ROLLE_LESEN)
-                        || endpunkt.rechte().contains("Scope lesen"));
+    void leseScopeErreichtGenauDieLeseEndpunkte() {
+        List<InventarEndpunkt> endpunkte = inventarEndpunkte();
+        assertThat(endpunkte.stream().filter(e -> e.rechte().contains("Lese-Token"))
+                .map(e -> e.methode() + " " + e.pfad()))
+                .containsExactlyInAnyOrderElementsOf(LESE_ENDPUNKTE.keySet().stream()
+                        .map(p -> "GET /api/v1" + p).toList());
+        assertThat(endpunkte.stream().filter(e -> e.rechte().contains(ApiTokenScope.ROLLE_LESEN))
+                .map(e -> e.methode() + " " + e.pfad()))
+                .containsExactlyInAnyOrderElementsOf(LESE_ENDPUNKTE.keySet().stream()
+                        .map(p -> "GET /api/v1" + p).toList());
+        assertThat(endpunkte).noneMatch(e -> e.rechte().contains("Scope lesen"));
+        // Req 1.4, 10.1, 10.2: nie /public/, Chat, Wissensbasis, Steuer, Export, Eingangskorb oder Verwaltung
+        assertThat(endpunkte.stream().filter(e -> e.rechte().contains("Lese-Token")).map(InventarEndpunkt::pfad))
+                .noneMatch(p -> p.startsWith("/public/") || p.matches(".*/(chat|wissen|wissensseiten|steuer|export"
+                        + "|exporte|eingangskorb|api-tokens|benutzer|konfiguration|protokoll|stapel|quellen).*"));
     }
 
     private static String rechte(Method methode, ErfordertAktion aktion, ErlaubtScope scope,
@@ -200,6 +228,9 @@ public class EndpunktWaechterTest {
         }
         if (scope != null) {
             teile.add("Scope " + scope.value().name().toLowerCase(java.util.Locale.ROOT));
+        }
+        if (methode.isAnnotationPresent(ErlaubtLesen.class)) {
+            teile.add("Lese-Token (@ErlaubtLesen, nur GET)");
         }
         RolesAllowed rollen = methode.getAnnotation(RolesAllowed.class);
         if (rollen != null) {
@@ -332,6 +363,9 @@ public class EndpunktWaechterTest {
             if (scope != null) {
                 erwarteteRollen.add(scope.value().rolle());
             }
+            if (methode.isAnnotationPresent(ErlaubtLesen.class)) {
+                erwarteteRollen.add(ApiTokenScope.ROLLE_LESEN);
+            }
             if (!rollenImVertrag.equals(erwarteteRollen)) {
                 abweichungen.add(schluessel + ": Rollen aus Matrix/Scope " + erwarteteRollen
                         + " statt OpenAPI-Rollen " + rollenImVertrag);
@@ -392,6 +426,13 @@ public class EndpunktWaechterTest {
         assertThat(verstoesse(ScopeAusnahmeFalscheAktion.class)).singleElement().asString()
                 .contains("@ErlaubtScope(IMPORT) nur an POST /dokumente");
         assertThat(verstoesse(KorrekteScopeAusnahme.class)).isEmpty();
+        assertThat(verstoesse(LesenFalscherPfad.class)).singleElement().asString()
+                .contains("@ErlaubtLesen nur mit GET");
+        assertThat(verstoesse(LesenMitPost.class)).singleElement().asString().contains("@ErlaubtLesen nur mit GET");
+        assertThat(verstoesse(LesenMitScope.class)).singleElement().asString().contains("@ErlaubtScope(LESEN)");
+        assertThat(verstoesse(LesenOhneRolle.class)).singleElement().asString().contains("@RolesAllowed");
+        assertThat(verstoesse(LeseRolleOhneErklaerung.class)).singleElement().asString().contains("@RolesAllowed");
+        assertThat(verstoesse(KorrektMitLesen.class)).isEmpty();
         assertThat(verstoesse(ScopeOhneRolle.class)).singleElement().asString().contains("@RolesAllowed");
         assertThat(verstoesse(ScopeRolleOhneErklaerung.class)).singleElement().asString().contains("@RolesAllowed");
         assertThat(verstoesse(IdMitRegex.class)).singleElement().asString()
@@ -548,6 +589,21 @@ public class EndpunktWaechterTest {
                     continue;
                 }
                 erwartet.add(scope.value().rolle());
+            }
+            if (methode.isAnnotationPresent(ErlaubtLesen.class)) {
+                boolean nurGet = deklarationen.stream().anyMatch(m -> m.isAnnotationPresent(GET.class))
+                        && deklarationen.stream().noneMatch(m -> HTTP.stream().filter(h -> h != GET.class)
+                        .anyMatch(m::isAnnotationPresent));
+                Optional<Aktion> erwarteteAktion = LESE_ENDPUNKTE.get(normalisiert(pfad));
+                if (scope != null || !nurGet || erwarteteAktion == null
+                        || !erwarteteAktion.equals(Optional.ofNullable(aktion).map(ErfordertAktion::value))
+                        || aktion != null && aktion.zusaetzlich().length > 0
+                        || methode.isAnnotationPresent(NichtDokumentbezogen.class)) {
+                    verstoesse.add(name + ": @ErlaubtLesen nur mit GET an den Lese-Endpunkten aus Spec 15 und nie "
+                            + "mit @ErlaubtScope (" + pfad + ")");
+                    continue;
+                }
+                erwartet.add(ApiTokenScope.ROLLE_LESEN);
             }
             Set<String> ist = rollen == null ? Set.of() : Set.of(rollen.value());
             if (!ist.equals(erwartet)) {
@@ -957,6 +1013,82 @@ public class EndpunktWaechterTest {
         @ErlaubtScope(ApiTokenScope.IMPORT)
         @RolesAllowed({"inhaber", ApiTokenScope.ROLLE_IMPORT})
         public void abschliessen() {
+        }
+    }
+
+    @IfBuildProperty(name = ATTRAPPE, stringValue = "an")
+    @Path("/dokumente")
+    static class LesenFalscherPfad {
+        @GET
+        @Path("/{id}/seiten/{seite}")
+        @ErfordertAktion(Aktion.A2)
+        @ErlaubtLesen
+        @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
+        @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
+        public void seite() {
+        }
+    }
+
+    @IfBuildProperty(name = ATTRAPPE, stringValue = "an")
+    @Path("/dokumente")
+    static class LesenMitPost {
+        @POST
+        @Path("/{id}")
+        @ErfordertAktion(Aktion.A2)
+        @ErlaubtLesen
+        @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
+        @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
+        public void dokument() {
+        }
+    }
+
+    @IfBuildProperty(name = ATTRAPPE, stringValue = "an")
+    @Path("/dokumente")
+    static class LesenMitScope {
+        @GET
+        @Path("/{id}")
+        @ErfordertAktion(Aktion.A2)
+        @ErlaubtLesen
+        @ErlaubtScope(ApiTokenScope.LESEN)
+        @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
+        @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
+        public void dokument() {
+        }
+    }
+
+    @IfBuildProperty(name = ATTRAPPE, stringValue = "an")
+    @Path("/dokumente")
+    static class LesenOhneRolle {
+        @GET
+        @Path("/{id}")
+        @ErfordertAktion(Aktion.A2)
+        @ErlaubtLesen
+        @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+        @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
+        public void dokument() {
+        }
+    }
+
+    @IfBuildProperty(name = ATTRAPPE, stringValue = "an")
+    @Path("/dokumente")
+    static class LeseRolleOhneErklaerung {
+        @GET
+        @Path("/{id}")
+        @ErfordertAktion(Aktion.A2)
+        @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
+        @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
+        public void dokument() {
+        }
+    }
+
+    @IfBuildProperty(name = ATTRAPPE, stringValue = "an")
+    @Path("/dokumentarten")
+    static class KorrektMitLesen {
+        @GET
+        @AlleArchivRollen
+        @ErlaubtLesen
+        @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
+        public void liste() {
         }
     }
 

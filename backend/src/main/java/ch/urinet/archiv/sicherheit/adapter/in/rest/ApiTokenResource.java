@@ -102,7 +102,9 @@ public class ApiTokenResource {
     public List<ApiTokenDto> liste() {
         MandantCode mandant = mandant();
         return verwaltung.liste(mandant).stream().map(client -> ApiTokenDto.aus(client,
-                client.halter().flatMap(halter -> benutzerVerzeichnis.anzeigename(mandant, halter)).orElse(null)))
+                client.halter().map(halter -> benutzerVerzeichnis.anzeigename(mandant, halter)
+                                .filter(name -> !name.isBlank()).orElse(halter))
+                        .orElse(null)))
                 .toList();
     }
 
