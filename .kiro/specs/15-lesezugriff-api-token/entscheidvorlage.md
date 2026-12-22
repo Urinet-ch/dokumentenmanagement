@@ -1,8 +1,8 @@
 # Entscheidvorlage: Lesezugriff per API-Token (OD-1 bis OD-12)
-**Offen für Fabian:** Je Frage eine Option wählen oder eine Abweichung auf der Antwortzeile notieren.
-Die Empfehlungen sind Vorschläge, keine Entscheide. Aufwand und Risiko sind qualitativ geschätzt.
-Die Anforderungen beziehen sich auf Spec 15, sofern keine andere Spec genannt ist. Die Entscheide
-werden in Aufgabe 49.1 in requirements.md und design.md nachgeführt.
+**Entschieden von Fabian am 22.12.2026** (Aufgabe 49.1). Je Frage steht der Entscheid unter der
+Empfehlung. Die Entscheide sind in requirements.md, design.md und tasks.md nachgeführt; die Folgen der
+von der Empfehlung abweichenden Entscheide stehen in design.md, «Sicherheitsfolgen der Entscheide».
+Die Anforderungen beziehen sich auf Spec 15, sofern keine andere Spec genannt ist.
 
 Reihenfolge: zuerst, was Umfang und Risiko bestimmt (OD-1 bis OD-5), dann Betrieb und Schutz.
 
@@ -22,7 +22,7 @@ Reihenfolge: zuerst, was Umfang und Risiko bestimmt (OD-1 bis OD-5), dann Betrie
 **Empfehlung:** B. Ein Lese-Token kann den ganzen sichtbaren Bestand eines Mandanten offenlegen;
 die zweite Schranke neben dem Token ist das wirksamste Mittel und für Fabians Mac kaum hinderlich.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): B – Nur im Tailnet (wie empfohlen).
 
 ## 2. OD-2 – Was darf ein Lese-Token sehen?
 **Frage:** Welche Vertraulichkeit sieht ein Lese-Token?
@@ -40,7 +40,7 @@ Entscheid Fabian: ____
 **Empfehlung:** A, Standard `INTERN`. Mit `PERSONAL` ist bei Bedarf dieselbe Sicht wie B möglich,
 aber als bewusster Entscheid bei der Ausstellung.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): B – Volle Inhaber-Sicht, einschliesslich `PERSONAL`; keine Lesestufe je Token (abweichend von der Empfehlung).
 
 ## 3. OD-3 – Umfang der Endpunkte
 **Frage:** Welche lesenden Funktionen soll das Token erreichen, und über welchen Weg?
@@ -57,7 +57,7 @@ Entscheid Fabian: ____
 
 **Empfehlung:** A. Erweiterungen später einzeln mit eigener Begründung.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): A – Suche, Metadaten, Datei (`pdfa`/`original`) und Dokumentarten über die bestehenden Endpunkte (wie empfohlen).
 
 ## 4. OD-4 – Suchmodus
 **Frage:** Darf das Token die semantische Suche (`modus=hybrid`) verwenden?
@@ -71,7 +71,7 @@ Entscheid Fabian: ____
 **Empfehlung:** A. Die Volltextsuche mit Filtern deckt den Zweck ab; hybrid kann später mit Budget
 folgen.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): B – Auch hybrid (abweichend von der Empfehlung); Kosten und Grenzen siehe design.md «Grenzen und Kosten».
 
 ## 5. OD-5 – Datei-Auslieferung
 **Frage:** Wie erhält das Token die Datei?
@@ -85,7 +85,7 @@ Entscheid Fabian: ____
 
 **Empfehlung:** A, wie beim Treuhänder im Privatmandanten.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): A – Stream über die API (wie empfohlen).
 
 ## 6. OD-6 – Ablaufdauer
 **Frage:** Wie lange darf ein Lese-Token höchstens gültig sein? (Ein Ablauf ist in jedem Fall
@@ -101,7 +101,7 @@ Pflicht.)
 
 **Empfehlung:** B, zusammen mit OD-1 B.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): B – Ablauf Pflicht, höchstens 1 Jahr (wie empfohlen).
 
 ## 7. OD-7 – Protokolltiefe
 **Frage:** Was wird bei Token-Abrufen protokolliert?
@@ -118,7 +118,7 @@ Entscheid Fabian: ____
 
 **Empfehlung:** A.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): A – Wie Benutzer, dazu `SUCHEN` mit Trefferzahl ohne Suchbegriff (wie empfohlen).
 
 ## 8. OD-8 – Dokumentstatus
 **Frage:** Sieht ein Lese-Token auch Dokumente, die noch nicht archiviert sind?
@@ -131,7 +131,7 @@ Entscheid Fabian: ____
 
 **Empfehlung:** A.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): B – Auch Dokumente im Eingangskorb, nicht nur archivierte (abweichend von der Empfehlung).
 
 ## 9. OD-9 – Privatmandant und besonders schützenswerte Kategorien
 **Frage:** Wie verhält sich ein Lese-Token bei privaten Unterlagen und heiklen Steuerkategorien?
@@ -148,7 +148,7 @@ Entscheid Fabian: ____
 **Empfehlung:** B für den Start; A später, wenn der Schutz nach Spec 11, 8.6 umgesetzt und B16
 abgenommen ist.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): C – Privatmandant voll lesbar, ohne Ausblendung (abweichend von der Empfehlung).
 
 ## 10. OD-10 – Chat und Wissensbasis
 **Frage:** Bleiben Chat (Spec 02) und Wissensbasis (Spec 04) für Lese-Tokens ausgeschlossen?
@@ -162,7 +162,7 @@ Entscheid Fabian: ____
 
 **Empfehlung:** A.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): A – Ausgeschlossen (wie empfohlen).
 
 ## 11. OD-11 – Ausstellung
 **Frage:** Wo wird ein Lese-Token ausgestellt?
@@ -176,7 +176,7 @@ Entscheid Fabian: ____
 
 **Empfehlung:** A.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): B – Zusätzlich zum Betreiber-Kommando auch in der Verwaltung durch den Inhaber (abweichend von der Empfehlung); Geheimnis einmalig anzeigen, Bestätigung und Protokoll nach Req 2.7 und 2.8.
 
 ## 12. OD-12 – Grenzen und Treffer-Obergrenze
 **Frage:** Welche Grenzen gelten je Lese-Token?
@@ -191,4 +191,4 @@ Entscheid Fabian: ____
 
 **Empfehlung:** A.
 
-Entscheid Fabian: ____
+Entscheid Fabian (22.12.2026): B – Grenzen und Startwerte der Lese-Schlüssel der Webseiten-Schnittstelle übernehmen, keine eigene Messung (abweichend von der Empfehlung).

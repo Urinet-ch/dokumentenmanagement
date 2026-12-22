@@ -1,7 +1,7 @@
 # Implementation Plan — 15 Lesezugriff per API-Token
 ## Status und Arbeitsweise
-Aufgaben vom 22.12.2026, Entwurf. Die Umsetzung beginnt nach dem Merge dieser Spec und nach
-Aufgabe 49.1 (Entscheide OD-1 bis OD-12). Der Start einer Aufgabe richtet sich nach ihren «Abhängig
+Aufgaben vom 22.12.2026, Entwurf. Die Entscheide OD-1 bis OD-12 sind am 22.12.2026 getroffen
+(Aufgabe 49.1); die Umsetzung beginnt nach dem Merge dieser Spec. Der Start einer Aufgabe richtet sich nach ihren «Abhängig
 von»-Angaben, nicht nach der Wellengrenze.
 
 Pro Aufgabe ein eigener Branch `feature/15-<aufgabe>-<stichwort>` und PR nach `CLAUDE.md`. Jede
@@ -14,11 +14,14 @@ und Abnahme). **[Infra]** bezeichnet Planung und Prüfung; es erlaubt keinen Age
 Server, Secrets oder VPS.
 
 ## Welle 49 — Entscheide und Grundlagen
-- [ ] 49.1 Entscheide OD-1 bis OD-12 festhalten [Fabian]
-  - Fragen, Optionen und Empfehlungen in der [Entscheidvorlage](entscheidvorlage.md).
-  - Entscheide mit Datum in der Vorlage eintragen; `[offen: OD-n]` in requirements.md durch den
-    Entscheid ersetzen und betroffene Kriterien ausdrücklich nachführen (Kriterium, alt, neu, Grund).
-  - _Anforderungen: 2.1, 2.2, 3.1, 3.3, 3.5, 4.2, 4.3, 5.2, 5.3, 6.2, 7.1, 7.3, 8.1, 10.1_
+- [x] 49.1 Entscheide OD-1 bis OD-12 festhalten [Fabian]
+  - Entschieden von Fabian am 22.12.2026; Fragen, Optionen, Empfehlungen und Entscheide in der
+    [Entscheidvorlage](entscheidvorlage.md).
+  - Abweichend von der Empfehlung: OD-2 (Inhaber-Sicht), OD-4 (auch hybrid), OD-8 (auch
+    Eingangskorb), OD-9 (Privatmandant voll lesbar), OD-11 (auch Verwaltung), OD-12 (Grenzen wie
+    Webseiten-Schlüssel); Folgen in design.md «Sicherheitsfolgen der Entscheide».
+  - Nachgeführt im Spec-Entwurf vor dem Merge (noch nicht umgesetzt): Kriterien 1.5, 2.1, 2.2,
+    2.4, 2.5, 2.7, 2.8, 3.1, 3.3, 3.5, 3.6, 4.2–4.4, 5.1–5.3, 6.2, 7.1–7.3, 8.1, 9.3, 10.1, 11.1.
 
 - [ ] 49.2 Folgeänderungen an bestehenden Dokumenten [Backend]
   - Gemäss design.md «Folgeänderungen»: Spec 01 (2.5, 2.6, 10.2), ADR-009, ADR-014, Spec 13
@@ -29,12 +32,13 @@ Server, Secrets oder VPS.
 
 - [ ] 49.3 Scope `lesen`, Datenmodell und Kommando [Backend]
   - `ApiTokenScope.LESEN` mit Rolle `api-token:lesen`; neues Changeset für `public.api_client`
-    (Lesestufe, Halter, `gueltig_bis` Pflicht für `lesen`).
-  - `TokenKommando`: Pflicht-Ablauf, Höchstdauer, Lesestufe, Halter, Regel zum Privatmandanten;
+    (Halter, `gueltig_bis` Pflicht für `lesen`).
+  - `TokenKommando`: Pflicht-Ablauf, höchstens 1 Jahr, Halter, auch für den Privatmandanten;
     Klartext nur einmal auf der Konsole. Halter im Benutzerverzeichnis.
-  - A14 (`ApiTokenResource`): `lesen` beim Erstellen ablehnen, Anzeigen, Verlängern und Widerruf
-    zulassen.
-  - _Anforderungen: 1.1, 2.1–2.5, 5.3, 6.3_
+  - A14 (`ApiTokenResource` und Verwaltung der App): Ausstellen von `lesen` durch den Inhaber mit
+    serverseitig erzwungener Bestätigung, Pflicht-Ablauf, einmaliger Anzeige des Geheimnisses;
+    Anzeigen, Verlängern und Widerruf. Protokoll von Ausstellen, Verlängern und Widerrufen.
+  - _Anforderungen: 1.1, 2.1–2.8, 5.3, 6.3_
   - _Abhängig von: 49.1_
 
 ## Welle 50 — Lesende Endpunkte
@@ -46,10 +50,10 @@ Server, Secrets oder VPS.
   - _Abhängig von: 49.3_
 
 - [ ] 50.2 Sichtbarkeit für Lese-Tokens [Backend]
-  - Leser-Typ «Lese-Token mit Lesestufe» in der bestehenden Sichtbarkeitsprüfung; nur archivierte
-    Dokumente; Ausschlüsse nach Requirement 5; 404 ununterscheidbar; Mandant nur aus dem Token.
-  - Steuermarkierungen aus den Antworten entfernen.
-  - _Anforderungen: 1.5, 3.6, 4.1–4.4, 5.1, 5.2, 5.5_
+  - Identität `api-token:lesen` in der bestehenden Sichtbarkeitsprüfung wie `inhaber` für A2–A4,
+    einschliesslich `PERSONAL`; archivierte Dokumente und Eingangskorb, verworfene nie; 404
+    ununterscheidbar; Mandant nur aus dem Token; keine Ausblendung im Privatmandanten.
+  - _Anforderungen: 1.5, 3.6, 4.1–4.4, 5.1–5.3, 5.5_
   - _Abhängig von: 50.1_
 
 - [ ] 50.3 Datei als Stream [Backend]
@@ -65,9 +69,11 @@ Server, Secrets oder VPS.
   - _Abhängig von: 50.1_
 
 - [ ] 50.5 Grenzen je Lese-Token [Backend]
-  - Token-Bucket für Suche und Dateiabruf, gleichzeitige Streams, Obergrenze fürs Blättern,
-    Fehlversuche je Quelle; Startwerte messen und in design.md «Grenzen» festhalten.
-  - _Anforderungen: 7.1–7.4_
+  - Grenzen der Lese-Schlüssel der Webseiten-Schnittstelle je Lese-Token übernehmen (Anfragen,
+    strengere Suchgrenze, Streams; Startwerte aus Spec 03 design.md «Grenzen») unter eigenen
+    Konfigurationsschlüsseln; Fehlversuche je Quelle. Keine eigene Messung (OD-12).
+  - Hybride Suche über das Token verbucht Embedding und Reranker mit Zweck `SUCHE`.
+  - _Anforderungen: 3.1, 7.1–7.4_
   - _Abhängig von: 50.1_
 
 ## Welle 51 — Zugangsweg, Mac und Prüfung
@@ -88,8 +94,9 @@ Server, Secrets oder VPS.
 
 - [ ] 51.3 Angriffs-Tests [QA]
   - Missbrauchsfälle nach design.md «Prüfbereich B16»: andere Methoden und Pfade, fremde Mandanten,
-    Lesestufen, Ablauf und Widerruf während eines Streams, Grenzen, Token in Logs.
-  - _Anforderungen: 1.2–1.4, 2.3, 2.4, 4.1–4.4, 7.1–7.4_
+    weitere Inhaber-Rechte über die Inhaber-Sicht, Ablauf und Widerruf während eines Streams,
+    Ausstellung in der Verwaltung ohne Bestätigung, Grenzen und hybride Suche, Token in Logs.
+  - _Anforderungen: 1.2–1.5, 2.3, 2.4, 2.7, 4.1–4.4, 7.1–7.4_
   - _Abhängig von: 50.1–50.5, 51.1_
 
 - [ ] 51.4 Security Review B16 [Review]
@@ -99,7 +106,7 @@ Server, Secrets oder VPS.
 
 - [ ] 51.5 Abnahme, Ausstellung und Ablage [Fabian]
   - B16 ohne offenen Befund `hoch` oder `kritisch` abnehmen.
-  - Token per Kommando ausstellen, direkt im Schlüsselbund ablegen (nie in Chat, Repository oder
+  - Token per Kommando oder in der Verwaltung ausstellen, direkt im Schlüsselbund ablegen (nie in Chat, Repository oder
     Logs), Abfrage-Skript ausprobieren, Protokolleinträge im Zugriffsprotokoll prüfen.
   - _Anforderungen: 8.1, 9.3, 11.2_
   - _Abhängig von: 51.2, 51.4_
